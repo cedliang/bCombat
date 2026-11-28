@@ -204,9 +204,10 @@ _nil = [] spawn
 	{
 		bdetect_enable = true;
 		bdetect_debug_enable = false;
-		bdetect_debug_levels = [];		
-		bdetect_debug_chat = true;			
-		bdetect_mp_enable = false; 
+		bdetect_debug_levels = [1,9];		
+		bdetect_debug_chat = false;			
+		bdetect_mp_enable = true; 
+        bdetect_mp_per_frame_emulation = true;
 		bdetect_degradation_distance = bcombat_degradation_distance;
 		bdetect_callback = "bcombat_fnc_bullet_incoming";
 		bdetect_startup_hint = false;
@@ -231,9 +232,9 @@ _nil = [] spawn
 
 		if( bdetect_enable ) then { call bdetect_fnc_benchmark; }; // Uncomment this line to activate bDetect live stats panel (as alternative to bcombat_fnc_fps)
 		//[] spawn bcombat_fnc_fps; // Uncomment this line to activate FPS stats panel (as alternative to bdetect_fnc_benchmark;)
-		// call bcombat_fnc_stats;
+		call bcombat_fnc_stats;
 		
-		OnMapSingleClick "player setpos _pos"; // Uncomment this line to make player able to instantly move to any position by single clicking the map
+		// OnMapSingleClick "player setpos _pos"; // Uncomment this line to make player able to instantly move to any position by single clicking the map
 	};
 
 	// -----------------------------

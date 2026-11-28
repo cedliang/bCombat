@@ -106,7 +106,7 @@ bcombat_allow_lowerground_penalty = true;			// (Boolean) Toggle feature on / off
 // Effect: formation is breaked, units move individually towards destination picking different routes and using cover
 // Known issues: units may sometimes bunch at destination
 
-bcombat_allow_fast_move = false;					// (Boolean) Toggle feature on / off
+bcombat_allow_fast_move = true;					// (Boolean) Toggle feature on / off
 
 // Description: fast rotation
 // Triggered: if a known target is on flank / back
@@ -159,7 +159,7 @@ bcombat_fire_back_group_max_friend_distance = 250; 	// (Number) Maximum distance
 
 bcombat_allow_suppressive_fire = true;				// (Boolean) Toggle feature on / off
 bcombat_suppressive_fire_duration = [0.1, 0.1]; 	// (Array) [seconds of suppressive fire for common unit, seconds of suppressive fire for for autorifleman/machinegunner]
-bcombat_suppressive_fire_distance = [50, 150]; 		// (Array) [minimum distance from target, maximum distance from target]
+bcombat_suppressive_fire_distance = [50, 300]; 		// (Array) [minimum distance from target, maximum distance from target]
 
 // Description: enhanced hearing
 // Triggered: whenever some nearby explosion / gunshot is heard
@@ -200,7 +200,7 @@ bcombat_investigate_max_distance = 250;				// (Number) maximum distance from uni
 // Description: allow fatigue
 // Effect: allows for vanilla fatigue effects
 
-bcombat_allow_fatigue = false;						// (Boolean) Toggle feature on / off
+bcombat_allow_fatigue = true;						// (Boolean) Toggle feature on / off
 
 // Description: evasive movement to (nearby) cover
 // Triggered: whenever under fire and enemy is in line of sight or unit is close to roads
@@ -209,7 +209,7 @@ bcombat_allow_fatigue = false;						// (Boolean) Toggle feature on / off
 
 bcombat_allow_cover = true;							// (Boolean) Toggle feature on / off
 bcombat_cover_mode = 1;								// (0,1) 0 = apply only to leader, 1 = apply to all units
-bcombat_cover_radius = [15, 0]; 					// (Array) [ maximum distance from object, maximum distance from building] 
+bcombat_cover_radius = [40, 0]; 					// (Array) [ maximum distance from object, maximum distance from building] 
 
 // Description: "target and chase" behaviour
 // Triggered: whenever unit has no target and it's close to a enemy
