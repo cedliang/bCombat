@@ -203,12 +203,13 @@ _nil = [] spawn
 	else
 	{
 		bdetect_enable = true;
-		bdetect_debug_enable = false;
-		bdetect_debug_levels = [1,9];		
-		bdetect_debug_chat = false;			
+		if (isNil "bdetect_debug_enable") then { bdetect_debug_enable = false; };
+		if (isNil "bdetect_debug_levels") then { bdetect_debug_levels = [1,9]; };
+		if (isNil "bdetect_debug_chat") then { bdetect_debug_chat = false; };
 		bdetect_mp_enable = true; 
         bdetect_mp_per_frame_emulation = true;
 		bdetect_degradation_distance = bcombat_degradation_distance;
+		bdetect_fnc_is_near_player = bcombat_fnc_is_near_player;
 		bdetect_callback = "bcombat_fnc_bullet_incoming";
 		bdetect_startup_hint = false;
 		

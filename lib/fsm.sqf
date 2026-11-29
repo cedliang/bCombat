@@ -107,14 +107,15 @@ bcombat_fnc_process_danger_queue =
 		[0, 0, 0, 0]	//9 close bullet detection
 	];
 
-	 // 0, 1, 2, 3, 4, 5, 6, 7, 8
-	_priors = [20, 4, 8, 3, 5, 12, 1, 0, 15];
+	_priors = [20, 4, 8, 3, 5, 12, 1, 0, 15, 0]; // Cause 9 has low priority.
+	private _selectedPriority = -1;
 
 	{
 		_cause = _x select 0;
 		_dangerPos = _x select 1;
 		_dangerUntil = _x select 2;
 		_enemy = _x select 3;
+		private _priority = _priors param [_cause, -1];
 		
 		_hash = format["%1-%2", _enemy, _cause ];
 		_p = 0;
@@ -129,7 +130,8 @@ bcombat_fnc_process_danger_queue =
 		// Filter out non-suppressing / problematic events such as "fired near" and "dead enemy"
 		// which are causing problems within campaign intro
 		// Filtering events of type "enemy detected" having null enemy
-		if(  !(_cause in [1,6]) 
+		if(  _priority >= 0
+			&& { !(_cause in [1,6]) }
 			&& { vehicle _unit != vehicle _enemy }
 			&& { _cause != 0 || count _targets == 0 }
 			&& { ( !(_cause in [3,8]) || !isNull(_enemy) ) } 
@@ -174,8 +176,9 @@ bcombat_fnc_process_danger_queue =
 				[_unit, _enemy] call bcombat_fnc_reveal;
 			};
 
-			if( _priors select _cause > _ret select 0 ) then
+			if (_priority > _selectedPriority) then
 			{
+				_selectedPriority = _priority;
 				_ret = _x;
 			};
 			

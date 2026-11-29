@@ -72,6 +72,13 @@ if(isNil "bdetect_frame_min_duration") then { bdetect_frame_min_duration = 0.015
 // Functions
 // -------------------------------------------------------------------------------------------
 
+if (isNil "bdetect_fnc_is_near_player") then {
+	bdetect_fnc_is_near_player = {
+		params ["_unit", "_distance"];
+		_unit distance player < _distance
+	};
+};
+
 bdetect_fnc_per_frame_emulation = 
 {
     private ["_fnc", "_msg"];   
@@ -250,7 +257,7 @@ bdetect_fnc_fired =
 		_time = time; //diag_tickTime
 		_dt = _time - ( _unit getVariable ["bdetect_fired_time", 0] );
 		
-		if( _unit distance player < bdetect_degradation_distance  ) then
+		if ([_unit, bdetect_degradation_distance] call bdetect_fnc_is_near_player) then
 		{
 			bdetect_fired_bullets_count = bdetect_fired_bullets_count + 1;
 		
@@ -357,12 +364,12 @@ bdetect_fnc_detect_sub =
 			};
 		};			
 
-		if( isNull _bullet 
-		|| !(alive _bullet) 
-		|| _t - _time > bdetect_bullet_max_lifespan 
-		|| _dist > bdetect_bullet_max_distance	
-		|| speed _bullet < bdetect_bullet_initial_min_speed // funny rebounds handling
-		|| ( ( _bpos select 2) > bdetect_bullet_max_height && ( ( vectordir _bullet ) select 2 ) > 0.2 ) 
+		if (isNull _bullet
+			|| { !alive _bullet }
+			|| { _t - _time > bdetect_bullet_max_lifespan }
+			|| { _dist > bdetect_bullet_max_distance }
+			|| { speed _bullet < bdetect_bullet_initial_min_speed } // Ignore slow rebounds.
+			|| { (_bpos select 2) > bdetect_bullet_max_height && { (vectorDir _bullet select 2) > 0.2 } }
 		) then {
 			
 			[ _bullet ] call bdetect_fnc_bullet_tag_remove;

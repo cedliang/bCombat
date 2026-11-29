@@ -8,7 +8,7 @@ bcombat_fnc_bullet_incoming =
 	_penalty = 0;
 	
 	if( [_unit] call bcombat_fnc_is_active 
-		&& { _unit distance player < bcombat_degradation_distance }  ) then
+		&& { [_unit, bcombat_degradation_distance] call bcombat_fnc_is_near_player } ) then
 	{
 		if( 
 			 _unit != _shooter 
@@ -18,7 +18,7 @@ bcombat_fnc_bullet_incoming =
 	
 		) then {
 		
-player setVariable ["bcombat_stats_incoming_bullets1", (player getVariable ["bcombat_stats_incoming_bullets1", 0]) + 1];
+			"bcombat_stats_incoming_bullets1" call bcombat_fnc_increment_player_stat;
 
 			_bullet = _this select 2;	// bullet object
 			_bpos = _this select 3;	// bullet position
@@ -41,7 +41,7 @@ player setVariable ["bcombat_stats_incoming_bullets1", (player getVariable ["bco
 
 			if( time - (_unit getVariable ["bcombat_suppression_time", 0 ]) > bcombat_incoming_bullet_timeout ) then 
 			{
-player setVariable ["bcombat_stats_incoming_bullets2", (player getVariable ["bcombat_stats_incoming_bullets2", 0]) + 1];
+				"bcombat_stats_incoming_bullets2" call bcombat_fnc_increment_player_stat;
 
 				_unit setVariable ["bcombat_suppression_time", time ];
 				
@@ -150,7 +150,9 @@ player setVariable ["bcombat_stats_incoming_bullets2", (player getVariable ["bco
 						
 							_throw_smoke = [_unit, _shooter] call bcombat_fnc_handle_smoke_grenade;
 							
-	if( _throw_smoke) then { player setVariable ["bcombat_stats_throw_smoke", (player getVariable ["bcombat_stats_throw_smoke", 0]) + 1]; };
+							if (_throw_smoke) then {
+								"bcombat_stats_throw_smoke" call bcombat_fnc_increment_player_stat;
+							};
 							
 							_unit setVariable ["bcombat_smoke_grenades_checktime", time + 10 ];
 						};
@@ -227,7 +229,7 @@ player setVariable ["bcombat_stats_incoming_bullets2", (player getVariable ["bco
 						
 								//player globalchat format["#2 ---> %1 MOVE TO COVER (distance = %2 [%3] - kn = %4)", _unit, _unit distance _shooter, _unit distance (_cover select 0), _shooter knowsabout _unit];
 
-player setVariable ["bcombat_stats_move_cover", (player getVariable ["bcombat_stats_move_cover", 0]) + 1];
+								"bcombat_stats_move_cover" call bcombat_fnc_increment_player_stat;
 
 								[_unit, "bcombat_fnc_task_move_to_cover", 100, [_cover]] call bcombat_fnc_task_set; 
 							}
@@ -263,7 +265,7 @@ player setVariable ["bcombat_stats_move_cover", (player getVariable ["bcombat_st
 						{
 							_nil = [ _unit ] spawn bcombat_surrender;
 							
-player setVariable ["bcombat_stats_surrender", (player getVariable ["bcombat_stats_surrender", 0]) + 1];
+							"bcombat_stats_surrender" call bcombat_fnc_increment_player_stat;
 						}; 
 					};
 	
@@ -286,7 +288,7 @@ player setVariable ["bcombat_stats_surrender", (player getVariable ["bcombat_sta
 						&& { !( currentCommand _unit in ["HIDE", "HEAL", "HEAL SELF", "REPAIR", "REFUEL", "REARM", "SUPPORT", "GET IN", "GET OUT"])  }
 					) then
 					{
-player setVariable ["bcombat_stats_incoming_bullets3", (player getVariable ["bcombat_stats_incoming_bullets3", 0]) + 1];
+						"bcombat_stats_incoming_bullets3" call bcombat_fnc_increment_player_stat;
 
 						// RETURN FIRE
 						if ( 
@@ -300,7 +302,7 @@ player setVariable ["bcombat_stats_incoming_bullets3", (player getVariable ["bco
 						) then { 
 						
 						
-player setVariable ["bcombat_stats_return_fire", (player getVariable ["bcombat_stats_return_fire", 0]) + 1];
+							"bcombat_stats_return_fire" call bcombat_fnc_increment_player_stat;
 
 							// player globalchat format["%1 RETURN FIRE", _unit];
 							[_unit, "bcombat_fnc_task_fire", 10, [_shooter, 2] ] call bcombat_fnc_task_set;
@@ -326,7 +328,7 @@ player setVariable ["bcombat_stats_return_fire", (player getVariable ["bcombat_s
 
 							)  then {
 						
-player setVariable ["bcombat_stats_suppress", (player getVariable ["bcombat_stats_suppress", 0]) + 1];
+								"bcombat_stats_suppress" call bcombat_fnc_increment_player_stat;
 
 								if( [currentWeapon _unit] call bcombat_fnc_is_mgun ) then {
 									[_unit, _shooter, (bcombat_suppressive_fire_duration select 1)] call bcombat_fnc_suppress; 
@@ -382,7 +384,7 @@ player setVariable ["bcombat_stats_suppress", (player getVariable ["bcombat_stat
 							&& { !( currentCommand _x in ["HIDE", "HEAL", "HEAL SELF",  "REPAIR", "REFUEL", "REARM", "SUPPORT", "GET IN", "GET OUT"])  }
 						) then {
 
-player setVariable ["bcombat_stats_watch_six", (player getVariable ["bcombat_stats_watch_six", 0]) + 1];
+							"bcombat_stats_watch_six" call bcombat_fnc_increment_player_stat;
  
 							[_x, "bcombat_fnc_task_fire", 2 ,[_shooter, 1] ] call bcombat_fnc_task_set;
 // player globalchat format["----> %1 support %2", _x, _unit];

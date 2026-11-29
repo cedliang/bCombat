@@ -44,6 +44,18 @@ bcombat_fnc_is_curator = {
 };
 */
 
+bcombat_fnc_is_near_player = {
+	params ["_unit", "_distance"];
+
+	if (hasInterface) exitWith {
+		!isNull player && { _unit distance player < _distance }
+	};
+
+	(allPlayers findIf {
+		!(_x isKindOf "VirtualMan_F") && { _unit distance _x < _distance }
+	}) >= 0
+};
+
 // Benchmarking: 0.13s x 1000
 bcombat_fnc_is_active = {	// bCombat is on, unit is man, alive, activated and on foot
 

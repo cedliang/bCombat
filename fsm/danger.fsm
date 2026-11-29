@@ -118,7 +118,7 @@ class FSM
        "" \n
        "_bcombat_fsm = false;" \n
        "" \n
-       "if( !(isNil ""bcombat_init_done"") && { bcombat_enable } && { [_this] call bcombat_fnc_is_active } && { _this distance player < bcombat_degradation_distance } ) then " \n
+       "if( !(isNil ""bcombat_init_done"") && { bcombat_enable } && { [_this] call bcombat_fnc_is_active } && { [_this, bcombat_degradation_distance] call bcombat_fnc_is_near_player } ) then " \n
        "{" \n
        "	_bcombat_fsm = true;" \n
        "}" \n
@@ -128,19 +128,18 @@ class FSM
        "	// Retrieve the highest priority event from the _queue" \n
        "	private [""_priors"",""_priorCur""];" \n
        "" \n
-       "	_priors = [3, 4, 5, 1, 4, 1, 1, 2, 2];" \n
-       "	_priorCur=-1;" \n
-       "" \n
-       "	if (_dangerCause>0) then {_priorCur = _priors select _dangerCause}" \n
-       "	else {_priorCur=-1};" \n
+       "	_priors = [3, 4, 5, 1, 4, 1, 1, 2, 2, 0];" \n
+       "	_priorCur = _priors param [_dangerCause, -1];" \n
        "" \n
        "" \n
        "	{" \n
        "	  private [""_cause""];" \n
        "	  _cause = _x select 0;" \n
        "" \n
-       "	  if ((_priors select _cause)>_priorCur) then" \n
+       "	  private _priority = _priors param [_cause, -1];" \n
+       "	  if (_priority > _priorCur) then" \n
        "	  {" \n
+       "		_priorCur = _priority;" \n
        "		_dangerCause = _cause;" \n
        "		_dangerPos = _x select 1;" \n
        "		_dangerUntil = _x select 2;" \n
@@ -594,13 +593,13 @@ class FSM
        "			) then //&& random 1 < _this skill ""general"" " \n
        "			{" \n
        "				if( bcombat_debug_enable ) then {" \n
-       "					_msg = format[""danger.fsm - OPEN FIRE: unit=%1, enemy=%2, distance=%4, angle=%5"", _this, _dangerCausedBy, _this distance _dangerCausedBy, [_this, _dangerCausedBy] call bcombat_fnc_relativeDirTo ];" \n
+       "					_msg = format[""danger.fsm - OPEN FIRE: unit=%1, enemy=%2, distance=%3, angle=%4"", _this, _dangerCausedBy, _this distance _dangerCausedBy, [_this, _dangerCausedBy] call bcombat_fnc_relativeDirTo ];" \n
        "					[ _msg, 8 ] call bcombat_fnc_debug;" \n
        "				};" \n
        "" \n
        "" \n
        "				[_this, ""bcombat_fnc_task_fire"", 1 , [_dangerCausedBy, 1]] call bcombat_fnc_task_set; " \n
-       " player setVariable [""bcombat_stats_fire"", (player getVariable [""bcombat_stats_fire"", 0]) + 1];  " \n
+       "				""bcombat_stats_fire"" call bcombat_fnc_increment_player_stat;" \n
        "			};" \n
        "		};" \n
        "	};" \n

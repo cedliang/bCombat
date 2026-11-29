@@ -42,6 +42,13 @@ bcombat_fnc_debug =
 	};
 };
 
+bcombat_fnc_increment_player_stat = {
+	private _player = player;
+	if (!isNull _player) then {
+		_player setVariable [_this, (_player getVariable [_this, 0]) + 1];
+	};
+};
+
 bcombat_fnc_stats = {
 
 	[] spawn {

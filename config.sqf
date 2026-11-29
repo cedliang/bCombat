@@ -28,7 +28,7 @@ bcombat_danger_fsm_timeout = 0.1;					// (Seconds)
 bcombat_danger_distance = 250; 						// (Meters) Minimum distance from shooter, for groups to automatically switch to "combat" behaviour
 bcombat_features_clock = 3;							// (Seconds) Additional features clocking 
 bcombat_damage_multiplier = 1.0;					// (0-1) Damage multiplier. Received damage is multiplied by this value. Only infantrymen are affected. Zero makes units invulnerable.
-bcombat_degradation_distance = 1250;				// (Meters) some bCombat features are cut when some unit is farther than this from player
+bcombat_degradation_distance = 1250;				// (Meters) Distance cutoff for some bCombat features. Ballistics uses nearby human players on dedicated servers.
 
 //><
 // -----------------------------------------------------------------------------------------------------
