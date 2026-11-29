@@ -1,10 +1,9 @@
 bcombat_fnc_bullet_incoming = 
 {
-	private [ "_unit", "_shooter", "_bullet",  "_bpos", "_pos", "_time", "_proximity", "_grp", "_visible", "_dist", "_penalty", "_speed", "_ang", "_x", "_hdiff", "_cover" ];
-	private ["_move_to_cover", "_nenemy"];
+	params ["_unit", "_shooter", ["_dangerPos", [0, 0, 0]]];
+	private [ "_proximity", "_grp", "_visible", "_dist", "_penalty", "_speed", "_ang", "_x", "_hdiff", "_cover" ];
+	private ["_move_to_cover", "_nenemy", "_throw_smoke", "_msg"];
 	
-	_unit = _this select 0;		// unit being under fire
-	_shooter = _this select 1;	// shooter
 	_penalty = 0;
 	
 	if( [_unit] call bcombat_fnc_is_active 
@@ -20,11 +19,7 @@ bcombat_fnc_bullet_incoming =
 		
 			"bcombat_stats_incoming_bullets1" call bcombat_fnc_increment_player_stat;
 
-			_bullet = _this select 2;	// bullet object
-			_bpos = _this select 3;	// bullet position
-			_pos = _this select 4;	// starting position of bullet
-			_time = _this select 5; // starting time of bullet
-			_proximity = _pos distance _unit;	// distance between _bullet and _unit
+			_proximity = _dangerPos distance _unit;	// distance between close bullet position and _unit
 			_grp = group _unit;
 			_visible = [_unit, _shooter] call bcombat_fnc_is_visible;
 			_dist = _unit distance _shooter;
@@ -398,7 +393,7 @@ bcombat_fnc_bullet_incoming =
 			};
 			
 			if( bcombat_debug_enable ) then {
-				_msg = format["bcombat_fnc_bullet_incoming() - Unit=%1, bullet=%2, shooter=%3, proximity=%4, distance=%5, penalty=%6, skill=%7", _unit, _bullet, _shooter, _proximity, _unit distance _pos, _penalty, _unit getVariable "bcombat_skill" ];
+				_msg = format["bcombat_fnc_bullet_incoming() - Unit=%1, shooter=%2, proximity=%3, distance=%4, penalty=%5, skill=%6", _unit, _shooter, _proximity, _dist, _penalty, _unit getVariable "bcombat_skill" ];
 				[ _msg, 9 ] call bcombat_fnc_debug;
 			};
 		};

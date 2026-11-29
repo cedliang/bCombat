@@ -120,11 +120,14 @@ bcombat_fnc_process_danger_queue =
 		_hash = format["%1-%2", _enemy, _cause ];
 		_p = 0;
 		
-		if(
-			bcombat_ballistics_native_handler 
-			&& { _cause == 9 } ) then 
+		// Native close-bullet suppression (danger cause 9 / DCBulletClose).
+		// Policy: intentionally dispatched before bcombat_danger_max_distance because a bullet
+		// passing within meters of _unit is inherently local regardless of shooter distance.
+		// Player-proximity LOD gating is enforced inside bcombat_fnc_bullet_incoming via
+		// bcombat_fnc_is_in_detail_range.
+		if (_cause == 9) then
 		{
-			[_unit, _enemy, objNull, _dangerPos, getPos _enemy, time] spawn bcombat_fnc_bullet_incoming;
+			[_unit, _enemy, _dangerPos] spawn bcombat_fnc_bullet_incoming;
 		};
 		
 		// Filter out non-suppressing / problematic events such as "fired near" and "dead enemy"

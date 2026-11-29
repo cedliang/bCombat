@@ -7,10 +7,6 @@
 
 bcombat_enable = true;								// (Boolean) Toggle feature on / off
 
-// Description: use BIS native close-cullet detection (true) or bDetect (false)
-
-bcombat_ballistics_native_handler = true;			// (Boolean) Toggle feature on / off
-
 // Description: toggle debugging information on (true) or off (false)
 
 bcombat_dev_mode = false;							// (Boolean) Toggle feature on / off

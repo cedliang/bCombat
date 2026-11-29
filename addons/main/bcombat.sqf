@@ -47,7 +47,7 @@ if(isNil "bcombat_enable") then { bcombat_enable = true }; 													// Toggl
 if(isNil "bcombat_dev_mode") then { bcombat_dev_mode = false }; 											// Toggle mod on / off 
 
 // Debug
-if(isNil "bcombat_startup_hint") then { bcombat_startup_hint = true; }; 									// toggle to Enable / Disable bDetect startup Hint.
+if(isNil "bcombat_startup_hint") then { bcombat_startup_hint = true; }; 									// toggle to Enable / Disable bCombat startup Hint.
 if(isNil "bcombat_debug_enable") then { bcombat_debug_enable = false; }; 									// toggle to Enable / Disable debug messages.
 if(isNil "bcombat_debug_chat") then { bcombat_debug_chat = false; }; 										// show debug messages also in globalChat.
 if(isNil "bcombat_debug_levels") then { bcombat_debug_levels = []; }; 										// filter debug messages by included levels. 
@@ -186,18 +186,14 @@ if(isNil "bcombat_skill_multiplier") then { bcombat_skill_multiplier = 1; };
 // Skill linearity
 if(isNil "bcombat_skill_linearity") then { bcombat_skill_linearity = 1; }; 
 
-// Ballistics handler
-if(isNil "bcombat_ballistics_native_handler") then { bcombat_ballistics_native_handler  = false; }; 
-
 // -----------------------------
 // Libs loading
 // -----------------------------
 
 if (isDedicated) then {
-	private _detector = ["bDetect", "native"] select bcombat_ballistics_native_handler;
 	diag_log format [
-		"[bcombat] config=%1 enable=%2 detector=%3 native=%4 debugEnable=%5 debugLevels=%6 filePatching=%7",
-		_configSource, bcombat_enable, _detector, bcombat_ballistics_native_handler, bcombat_debug_enable, bcombat_debug_levels, isFilePatchingEnabled
+		"[bcombat] config=%1 enable=%2 detector=native debugEnable=%3 debugLevels=%4 filePatching=%5",
+		_configSource, bcombat_enable, bcombat_debug_enable, bcombat_debug_levels, isFilePatchingEnabled
 	];
 };
 
@@ -208,49 +204,15 @@ call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\suppression.s
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\fsm.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\task.sqf";
 
-bdetect_enable = false;
-
 _nil = [] spawn 
 {
-	// -----------------------------
-	// bDetect init
-	// -----------------------------
-
-	if( bcombat_ballistics_native_handler ) then
-	{
-	}
-	else
-	{
-		bdetect_enable = true;
-		if (isNil "bdetect_debug_enable") then { bdetect_debug_enable = false; };
-		if (isNil "bdetect_debug_levels") then { bdetect_debug_levels = [1,9]; };
-		if (isNil "bdetect_debug_chat") then { bdetect_debug_chat = false; };
-		bdetect_mp_enable = true; 
-        bdetect_mp_per_frame_emulation = true;
-		bdetect_fnc_should_track = bcombat_fnc_is_in_detail_range;
-		bdetect_callback = "bcombat_fnc_bullet_incoming";
-		bdetect_startup_hint = false;
-		
-		bdetect_bullet_max_distance = 600;  				// (Meters) Maximum travelled distance for a bullet (to cause suppression)
-		bdetect_bullet_max_lifespan = 2.5; 					// (Seconds) Maximum lifespan for bullet
-		bdetect_bullet_max_proximity = 7.5; 				// (Meters) Maximum distance from unit for bullet (to cause suppression)
-		bdetect_bullet_max_height =  7.5;  					// (Meters) Maximum height on ground for bullet (to cause suppression)
-		
-		if( bdetect_enable ) then {
-			call compile preprocessFileLineNumbers "\x\bcombat\addons\main\bdetect.sqf";
-			call bdetect_fnc_init;
-			waitUntil { !(isNil "bdetect_init_done") };
-		};
-	};
-	
 	if ( bcombat_dev_mode ) then
 	{
 	
 		//[] spawn bcombat_fnc_debug_text;  // Uncomment this line to activare bCombat debug text overlays (as alternative to bcombat_fnc_debug_balloons or bcombat_fnc_fps)
 		call bcombat_fnc_debug_balloons; // Uncomment this line to activare bCombat debug balloons (as alternative to bcombat_fnc_debug_text or bcombat_fnc_fps)
 
-		if( bdetect_enable ) then { call bdetect_fnc_benchmark; }; // Uncomment this line to activate bDetect live stats panel (as alternative to bcombat_fnc_fps)
-		//[] spawn bcombat_fnc_fps; // Uncomment this line to activate FPS stats panel (as alternative to bdetect_fnc_benchmark;)
+		//[] spawn bcombat_fnc_fps; // Uncomment this line to activate FPS stats panel
 		call bcombat_fnc_stats;
 		
 		// OnMapSingleClick "player setpos _pos"; // Uncomment this line to make player able to instantly move to any position by single clicking the map

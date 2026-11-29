@@ -11,10 +11,8 @@
 // Master toggle (packed default: true)
 // bcombat_enable = true;
 
-// Ballistics detector (packed default: true)
-// true  = BIS native close-bullet detection (danger cause 9)
-// false = bDetect script tracker
-// bcombat_ballistics_native_handler = false;
+// Note: Legacy bDetect (bcombat_ballistics_native_handler = false, bdetect_*) has been retired.
+// bCombat always uses Arma 3's native close-bullet detection (danger cause 9 / DCBulletClose).
 
 // bCombat diagnostics (packed defaults: isDedicated, [0], !isDedicated)
 // Common levels (see addons/main/lib/debug.sqf):
@@ -23,13 +21,6 @@
 // bcombat_debug_enable = true;
 // bcombat_debug_levels = [0];
 // bcombat_debug_chat = false;
-
-// bDetect diagnostics (only used when bcombat_ballistics_native_handler = false)
-// Defaults when unset: false, [1, 9], false
-// Common levels: 0 = init, 1 = fired, 9 = detected
-// bdetect_debug_enable = true;
-// bdetect_debug_levels = [0, 1, 9];
-// bdetect_debug_chat = false;
 
 // Performance / scale knobs for crowded missions
 // bcombat_degradation_distance = 1250; // (meters) player-proximity LOD cutoff (-1 disables degradation)

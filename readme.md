@@ -20,14 +20,14 @@ hemtt utils pbo inspect .hemttout/build/addons/bcombat_main.pbo
 ## Configuration and Optional Loose Override
 
 - **Packed defaults**: `addons/main/config.sqf` is bundled inside `bcombat_main.pbo` and loaded on every mission start. Servers can run bCombat with `-filePatching` disabled using only the packed defaults.
-- **Optional server override (`\@bcombat\config.sqf`)**: When the server is launched with `-filePatching` and `\@bcombat\config.sqf` is readable under the Arma 3 server root, bCombat executes it after the packed defaults and before starting mission logic or selecting a ballistics detector.
+- **Optional server override (`\@bcombat\config.sqf`)**: When the server is launched with `-filePatching` and `\@bcombat\config.sqf` is readable under the Arma 3 server root, bCombat executes it after the packed defaults and before starting mission logic.
   - Start from `config.sqf.example` (copied into `.hemttout/build/`), copy it to `\@bcombat\config.sqf`, and uncomment only the variables you want to override so redeploys do not overwrite active server settings.
   - Edits to `\@bcombat\config.sqf` take effect on the next mission without rebuilding the PBO.
 - **Startup log & diagnostics**:
   - Dedicated servers emit a startup line in the RPT:
-    `[bcombat] config=... enable=... detector=... native=... debugEnable=... debugLevels=... filePatching=...`
-  - `bcombat_ballistics_native_handler = true` (packed default) uses native close-bullet detection; `bcombat_ballistics_native_handler = false;` selects `bDetect`.
-  - `bcombat_debug_enable` / `bcombat_debug_levels` / `bcombat_debug_chat` control bCombat logging independently of `bdetect_debug_enable` / `bdetect_debug_levels` / `bdetect_debug_chat`.
+    `[bcombat] config=... enable=... detector=native debugEnable=... debugLevels=... filePatching=...`
+  - `bcombat_debug_enable` / `bcombat_debug_levels` / `bcombat_debug_chat` control bCombat logging.
+  - **Compatibility note**: The legacy `bDetect` ballistics fallback (`bcombat_ballistics_native_handler = false` and all `bdetect_*` settings) has been retired. bCombat always uses Arma 3's native close-bullet detection (`danger.fsm` Cause 9 / `DCBulletClose`); servers that previously set `bcombat_ballistics_native_handler = false` or `bdetect_*` overrides should remove those settings.
 
 ## Deployment & Smoke Test
 
@@ -35,8 +35,8 @@ hemtt utils pbo inspect .hemttout/build/addons/bcombat_main.pbo
 2. Remove any older `bcombat.pbo` from that `addons/` directory so both PBOs do not register `CfgPatches.bcombat`.
 3. Restart the Arma 3 server after swapping PBOs.
 4. **Smoke test**:
-   - Start a mission with no loose `\@bcombat\config.sqf` (or with `-filePatching` disabled) and confirm the RPT logs `config=packed defaults`, `detector=native`, `native=true`.
-   - With `-filePatching` enabled and `\@bcombat\config.sqf` mounted, set `bcombat_ballistics_native_handler = false;` (and optionally `bdetect_debug_enable = true; bdetect_debug_levels = [0,1,9];`), start the next mission without restarting Arma, and confirm the RPT logs `config=\@bcombat\config.sqf`, `detector=bDetect`, `native=false` along with independent bDetect diagnostics if enabled.
+   - Start a mission with no loose `\@bcombat\config.sqf` (or with `-filePatching` disabled) and confirm the RPT logs `config=packed defaults`, `detector=native`.
+   - With `-filePatching` enabled and `\@bcombat\config.sqf` mounted, set `bcombat_debug_enable = true; bcombat_debug_levels = [0, 9];`, start the next mission without restarting Arma, and confirm the RPT logs `config=\@bcombat\config.sqf`, `detector=native`, `debugEnable=true`, `debugLevels=[0,9]`.
    - Use server-owned AI on both sides when testing server-side suppression.
 
 ## Automated Testing
@@ -140,7 +140,7 @@ Core features include:
 
 +   Full-featured morale system: morale affects both AI behaviour and combat effectiveness. AI will act aggressively or passively depending on circumstances.
 +   Event driven AI behaviour: any environmental events such as enemies inbound, heard gunfire, suppressive fire, nearby explosions and ricochets or casualties have an effect on AI behaviour.
-+   Real-time suppression effects: bCombat relies on (included) bDetect framework for accessing real-time ballistic information on any bullets flying by on the battlefield.
++   Real-time suppression effects: bCombat relies on Arma 3's native close-bullet detection (`danger.fsm` Cause 9 / `DCBulletClose`) for real-time near-miss bullet suppression.
 +   Automatic, gunfire aware stance handling: units will crouch, sprint or go prone according to situation
 +   Enhanced fire & movement routines
 

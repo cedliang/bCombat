@@ -11,6 +11,7 @@ private _tests = [
 	["test_smoke_init", "tests\test_smoke_init.sqf"],
 	["test_degradation", "tests\test_degradation.sqf"],
 	["test_danger_queue", "tests\test_danger_queue.sqf"],
+	["test_native_cause9", "tests\test_native_cause9.sqf"],
 	["test_suppression_fsm", "tests\test_suppression_fsm.sqf"],
 	["test_tasks", "tests\test_tasks.sqf"],
 	["test_hc_locality", "tests\test_hc_locality.sqf"]
