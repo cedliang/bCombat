@@ -55,20 +55,19 @@ bcombat_fnc_stats = {
 
 		while {true} do 
 		{
-			_str2 = player getVariable ["bcombat_stats_throw_smoke", 0];
-			_str3 = player getVariable ["bcombat_stats_move_cover", 0];
-			_str4 = player getVariable ["bcombat_stats_surrender", 0];
-			_str5 = player getVariable ["bcombat_stats_fire", 0];
-			_str6 = player getVariable ["bcombat_stats_return_fire", 0];
-			_str7 = player getVariable ["bcombat_stats_suppress", 0];
-			_str8 = player getVariable ["bcombat_stats_watch_six", 0];
-			_str9 = player getVariable ["bcombat_stats_hear", 0];
-			_str10 = player getVariable ["bcombat_stats_hear_grenade", 0];
-			_str11 = player getVariable ["bcombat_stats_hear_raw", 0];
-			_str12 = player getVariable ["bcombat_stats_incoming_bullets1", 0];
-			_str13 = player getVariable ["bcombat_stats_incoming_bullets2", 0];
-			_str14 = player getVariable ["bcombat_stats_incoming_bullets3", 0];
-			hintsilent format["TIME: %1\n--------\nsmoke: %2\ncover: %3\nsurrend: %4\nfire: %5\nreturn fire: %6\nsuppress: %7\nwatchsix: %8\nhear: %9\nhear grenade: %10\nhear RAW: %11\n BULLETS1: %12\n BULLETS2: %13\n BULLETS3: %14", time, _str2, _str3, _str4, _str5, _str6, _str7, _str8, _str9, _str10, _str11, _str12, _str13, _str14];
+			private _str2 = player getVariable ["bcombat_stats_throw_smoke", 0];
+			private _str3 = player getVariable ["bcombat_stats_move_cover", 0];
+			private _str5 = player getVariable ["bcombat_stats_fire", 0];
+			private _str6 = player getVariable ["bcombat_stats_return_fire", 0];
+			private _str7 = player getVariable ["bcombat_stats_suppress", 0];
+			private _str8 = player getVariable ["bcombat_stats_watch_six", 0];
+			private _str9 = player getVariable ["bcombat_stats_hear", 0];
+			private _str10 = player getVariable ["bcombat_stats_hear_grenade", 0];
+			private _str11 = player getVariable ["bcombat_stats_hear_raw", 0];
+			private _str12 = player getVariable ["bcombat_stats_incoming_bullets1", 0];
+			private _str13 = player getVariable ["bcombat_stats_incoming_bullets2", 0];
+			private _str14 = player getVariable ["bcombat_stats_incoming_bullets3", 0];
+			hintSilent format ["TIME: %1\n--------\nsmoke: %2\ncover: %3\nfire: %4\nreturn fire: %5\nsuppress: %6\nwatchsix: %7\nhear: %8\nhear grenade: %9\nhear RAW: %10\n BULLETS1: %11\n BULLETS2: %12\n BULLETS3: %13", time, _str2, _str3, _str5, _str6, _str7, _str8, _str9, _str10, _str11, _str12, _str13, _str14];
 			sleep 1;
 		};
 	};

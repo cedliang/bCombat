@@ -90,8 +90,6 @@ bCombat is designed to cope with campaign, just set the following parameters wit
 
 	bcombat_damage_multiplier = 1.0;
 	bcombat_allow_investigate = false;
-	bcombat_allow_fleeing = false;	
-	bcombat_allow_surrender = false;
 	
 __Running crowded missions:__ 
 if you're running missions involving hundreds of units please consider deactivating enhanced hearing and CQB routines into _config.sqf_, as they're resource intensive.
@@ -158,8 +156,6 @@ Optional (toggleable) features include, as of v0.15:
 +   Mutual covering behaviour
 +   Suppressive fire behaviour
 +   Specialized suppressive / overwatch behaviour
-+   Custom fleeing behaviour
-+   Surrendering behaviour
 +   CQB enhancements
 +   Enhanced hearing: units do hear gunfire and explosions at distance
 +   Investigate behaviour: units alerted by casualties or gunfire may move to nearby places to investigate enemy presence

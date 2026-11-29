@@ -80,9 +80,9 @@ bcombat = true; // avoid having multiple instances running
 									if( _unit distance ((expecteddestination _unit) select 0) < 100000) then
 									{
 
-										_stop = false;
-										_p1 = ((expecteddestination _unit) select 0);
-										_follow = objNull;
+										private _stop = false;
+										private _p1 = ((expecteddestination _unit) select 0);
+										private _follow = objNull;
 										
 										Scopename "regroupLoop";
 										
@@ -91,12 +91,12 @@ bcombat = true; // avoid having multiple instances running
 											
 											if( ! _stop ) then
 											{
-												_p2 = ((expecteddestination _x) select 0);
+												private _p2 = ((expecteddestination _x) select 0);
+												private _distUnit = _unit distance _x;
 												
-												if ( _x distance _unit < 25 
-													//&& _p1 distance _p2 < 50 
-													&& (_x distance _p2) / (_unit distance _x) >= 3 
-													
+												if ( _distUnit > 0
+													&& { _distUnit < 25 }
+													&& { (_x distance _p2) / _distUnit >= 3 }
 												) then
 												{
 													_follow = _x;
@@ -132,7 +132,7 @@ bcombat = true; // avoid having multiple instances running
 							};
 						};
 						
-						_enemy = _unit findnearestEnemy _unit;
+						private _enemy = _unit findnearestEnemy _unit;
 						
 						// If leader and alone, pick nearest enemy as target
 						/*
@@ -166,9 +166,9 @@ bcombat = true; // avoid having multiple instances running
 							&& { !([_unit] call bcombat_fnc_is_stopped) }
 						) then {
 						
-							_target = assignedTarget _unit;
-							_dist = _unit distance _target;
-							_prec = [_unit, _target] call bcombat_fnc_knprec;
+							private _target = assignedTarget _unit;
+							private _dist = _unit distance _target;
+							private _prec = [_unit, _target] call bcombat_fnc_knprec;
 							
 							if( !(isNull _target)
 								&& { _enemy == _target }
@@ -219,24 +219,9 @@ bcombat = true; // avoid having multiple instances running
 							[_unit, bcombat_cqb_radar_clock, bcombat_cqb_radar_max_distance, bcombat_cqb_radar_params] spawn bcombat_fnc_cqb;
 						};
 
-						/*
-						if( 
-							bcombat_allow_fleeing
-							&& { !(player in (units (group _unit))) }
-							&& { !(fleeing _unit) }
-						) then {
-							[_unit] call bcombat_fnc_unit_handle_fleeing;
-						}
-						else
-						{
-							 _unit allowFleeing 0;
-						};
-						*/
-						 _unit allowFleeing 0;
-						
 						if( !([_unit] call bcombat_fnc_has_task) ) then 
 						{
-							_throw_grenade = false;
+							private _throw_grenade = false;
 							
 							if( bcombat_allow_grenades 
 								&& { combatmode _unit in ["RED", "YELLOW"] }

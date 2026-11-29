@@ -10,8 +10,13 @@ private _initialized = [_unit, 8] call BCT_waitUnitInit;
 
 private _baseAc = _unit getVariable "bcombat_skill_ac";
 private _baseSd = _unit getVariable "bcombat_skill_sd";
+private _baseCourage = _unit skill "courage";
 private _vis = _unit call bcombat_fnc_visibility_multiplier;
 private _expectedBaseSd = _baseSd * _vis;
+
+// Mission-configured allowFleeing must not be overridden by bCombat (R7).
+_unit allowFleeing 0.5;
+[isNil { _unit getVariable "bcombat_skill_cr" }, "bcombat_skill_cr should no longer be written"] call BCT_assertTrue;
 
 private _fsm = [_unit, 1, 40, time + 1, time + 3, time + 6, objNull] call bcombat_fnc_fsm_trigger;
 
@@ -24,9 +29,11 @@ if (!isNil "_fsm") then {
 private _initialLevel = _unit getVariable ["bcombat_suppression_level", 0];
 [_initialLevel == 40, format ["suppression level should elevate to 40 (got %1)", _initialLevel]] call BCT_assertTrue;
 
-// Wait for suppression.fsm to apply skills, then confirm spotDistance matches composed formula (no oscillation).
+// Wait for suppression.fsm to apply skills, then confirm spotDistance matches composed formula (no oscillation)
+// and that suppression does NOT lower skill "courage" (R7).
 private _skillsApplied = [{ (_unit skill "aimingAccuracy") < _baseAc }, 3, 0.05] call BCT_waitUntil;
 [_skillsApplied, "suppression.fsm should lower aimingAccuracy under suppression"] call BCT_assertTrue;
+[_unit skill "courage", _baseCourage, 0.001, "suppression should leave skill courage untouched"] call BCT_assertNear;
 
 private _curLevel = _unit getVariable ["bcombat_suppression_level", 0];
 private _sdAfterFsm = _unit skill "spotDistance";

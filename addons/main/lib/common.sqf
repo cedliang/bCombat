@@ -335,30 +335,20 @@ bcombat_fnc_relativeDirTo = { // (0 to 180)
 };
 
 // Benchmarking: 0.1s x 1000
-bcombat_fnc_is_enemy = 
-{
-	private ["_ret"];
-	
-	_ret = false;
-	if( (side (_this select 0)) getFriend (side (_this select 1)) < 0.6 ) then
-	{
-		_ret = true;
-	};
-	
-	_ret;
+bcombat_fnc_is_enemy = {
+	params [["_unit1", objNull, [objNull]], ["_unit2", objNull, [objNull]]];
+
+	if (isNull _unit1 || { isNull _unit2 }) exitWith { false };
+
+	(side _unit1) getFriend (side _unit2) < 0.6
 };
 
-bcombat_fnc_is_friendly = 
-{
-	private ["_ret"];
-	
-	_ret = false;
-	if( (side (_this select 0)) getFriend (side (_this select 1)) >= 0.6 ) then
-	{
-		_ret = true;
-	};
-	
-	_ret;
+bcombat_fnc_is_friendly = {
+	params [["_unit1", objNull, [objNull]], ["_unit2", objNull, [objNull]]];
+
+	if (isNull _unit1 || { isNull _unit2 }) exitWith { false };
+
+	(side _unit1) getFriend (side _unit2) >= 0.6
 };
 
 // Benchmarking: <0.1s x 1000
@@ -583,45 +573,46 @@ bcombat_fnc_find_cover_pos = {
 };
 
 // Benchmarking: 0.23s x 1000
-bcombat_fnc_grenade_throwable = 
-{
-	private ["_unit", "_enemy", "_safedist",  "_mindist", "_maxdist", "_safedist", "_maxhdiff", "_hdiff", "_distance", "_h", "_p", "_p1", "_p2", "_pm", "_list", "_fn", "_ret"];
+bcombat_fnc_grenade_throwable = {
+	params [
+		["_unit", objNull, [objNull]],
+		["_enemy", objNull, [objNull]],
+		["_distParams", [0, 0, 0], [[]]],
+		["_maxhdiff", 0, [0]]
+	];
 
-	_unit = _this select 0; 
-	_enemy = _this select 1; 
-	_mindist = (_this select 2) select 0;
-	_maxdist = (_this select 2) select 1;
-	_safedist = (_this select 2) select 2;
-	_maxhdiff = _this select 3;
-	
-	_hdiff 	=  abs(((getPosATL _unit) select 2) - ((getPosATL _enemy) select 2));
-	_distance = _unit distance _enemy;
-	_ret = false;
-		
-	_h = (getPosATL _enemy) select 2;
-	
-	if( _distance > _mindist 
+	if (isNull _unit || { isNull _enemy } || { count _distParams < 3 }) exitWith { false };
+
+	_distParams params ["_mindist", "_maxdist", "_safedist"];
+
+	private _hdiff = abs (((getPosASL _unit) select 2) - ((getPosASL _enemy) select 2));
+	private _distance = _unit distance _enemy;
+	private _ret = false;
+	private _h = (getPosATL _enemy) select 2;
+
+	if (
+		_distance > _mindist
 		&& { _distance < _maxdist }
 		&& { _hdiff < _maxhdiff }
-		&& { _h < 0.5 } ) then
-	{
-		_p = getPosASL _unit;
-		_p set[2, (eyepos _unit) select 2];
+		&& { _h < 0.5 }
+	) then {
+		private _p = getPosASL _unit;
+		_p set [2, (eyePos _unit) select 2];
 
-		_p1 = [_p select 0, _p select 1, _p select 2]; 
-		
-		_p2 = eyepos _enemy;
-		_pm = [((_p1 select 0) + (_p2 select 0))/2, ((_p1 select 1) + (_p2 select 1))/2, ((_p1 select 2) + (_p2 select 2))/2 +_distance/2];
+		private _p1 = [_p select 0, _p select 1, _p select 2];
+		private _p2 = eyePos _enemy;
+		private _pm = [
+			((_p1 select 0) + (_p2 select 0)) / 2,
+			((_p1 select 1) + (_p2 select 1)) / 2,
+			((_p1 select 2) + (_p2 select 2)) / 2 + _distance / 2
+		];
 
-		_list = nearestObjects [(getPosATL _enemy), ["CaManBase", "Car"], _safedist] - [_unit];
-		_fn  = _unit countFriendly _list;
+		private _list = nearestObjects [getPosATL _enemy, ["CAManBase", "Car"], _safedist] - [_unit];
+		private _fn = _unit countFriendly _list;
 
-		if( _fn == 0 ) then 
-		{
-			if( !(terrainintersectasl [_p1, _pm]) && !(terrainintersectasl [_p2, _pm]) ) then
-			{
-				if( !(lineintersects [_p1, _pm, _unit, _enemy]) && !(lineintersects [_p2, _pm, _unit, _enemy]) ) then
-				{
+		if (_fn == 0) then {
+			if (!(terrainIntersectASL [_p1, _pm]) && { !(terrainIntersectASL [_p2, _pm]) }) then {
+				if (!(lineIntersects [_p1, _pm, _unit, _enemy]) && { !(lineIntersects [_p2, _pm, _unit, _enemy]) }) then {
 					_ret = true;
 				};
 			};
@@ -876,7 +867,6 @@ bcombat_fnc_unit_skill_set = {
 	_unit setVariable ["bcombat_skill_st", _skill];
 	_unit setVariable ["bcombat_skill_cm", _skill];
 	_unit setVariable ["bcombat_skill_ac", _unit skill "aimingAccuracy"];
-	_unit setVariable ["bcombat_skill_cr", _unit skill "courage"];
 
 	if (bcombat_debug_enable) then {
 		private _msg = format ["bcombat_fnc_unit_skill_set() - unit=%1, weapon=%2, exp=%3, general=%4, accuracy=%5, skill=%6,", _unit, primaryWeapon _unit, 0, _unit skill "general", _unit skill "aimingAccuracy", skill _unit];
@@ -1135,64 +1125,57 @@ bcombat_fnc_fall_into_formation = {
 };
 
 bcombat_fnc_fast_move = {
+	params [["_unit", objNull, [objNull]]];
 
-	private [ "_unit", "_grp", "_leader", "_formleader", "_speed", "_expos", "_dest", "_mode"];
+	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith {};
 
-	_unit = _this select 0;	
-	_grp = group _unit;
-	_leader = leader _grp;
-	_formleader = formationLeader _unit;
+	private _grp = group _unit;
+	private _leader = leader _grp;
+	private _formleader = formationLeader _unit;
 
-	if( 
-		[_unit] call bcombat_fnc_is_active
-		&& { ( behaviour _unit == "COMBAT" ) } // || _mode == "LEADER PLANNED"
-		&& { currentcommand _unit == "MOVE" }
-		&& { !(isPlayer _unit) }
+	if (
+		behaviour _unit == "COMBAT"
+		&& { currentCommand _unit == "MOVE" }
 		&& { !(fleeing _unit) }
 		&& { !(captive _unit) }
-		&& { [_leader] call bcombat_fnc_is_active }		
+		&& { [_leader] call bcombat_fnc_is_active }
 		&& { !(fleeing _leader) }
 		&& { !(captive _leader) }
 		&& { [_formleader] call bcombat_fnc_is_active }
 		&& { !(fleeing _formleader) }
 		&& { !(captive _formleader) }
 		&& { _formleader != _unit }
-		&& { !( [_unit] call bcombat_fnc_has_task ) }
-		&& { !( [_unit] call bcombat_fnc_is_stopped ) }
-		) then
-	{	
+		&& { !([_unit] call bcombat_fnc_has_task) }
+		&& { !([_unit] call bcombat_fnc_is_stopped) }
+	) then {
+		private _speed = [_unit] call bcombat_fnc_speed;
+		private _expos = getPosATL _formleader;
+		private _dest = expectedDestination _formleader;
+		private _enemy = _unit findNearestEnemy _unit;
 
-		_speed = [ _unit ] call bcombat_fnc_speed;
-		_expos = getposATL _formleader;
-		_mode = (expecteddestination _unit) select 1;
-		_dest = expecteddestination _formleader;
-		_enemy = _unit findnearestenemy _unit;
-
-		if( count _dest > 0) then { _expos = _dest select 0; };
-
-		if (_unit != formLeader _unit && _unit != leader _unit) then { 
-			_expos  = [_expos, 15] call bcombat_fnc_random_pos;
+		if (count _dest > 0) then {
+			_expos = _dest select 0;
 		};
 
-		if(  count _expos > 0
-			&& { !(isNull _enemy) && _enemy distance _formleader < 250 }
-			&& { _unit distance _expos > 100 }
-			&& { _unit distance _expos < 1000  }
-			&& { (_unit distance _expos) > (_formleader distance _expos)  }
-			&& _speed < 3.5
-			 ) then 
-		{
+		if (_unit != _formleader && { _unit != _leader }) then {
+			_expos = [_expos, 15] call bcombat_fnc_random_pos;
+		};
 
-			if (_unit != formLeader _unit && _unit != leader _unit) then { 
-				dostop _unit; 
+		if (
+			count _expos > 0
+			&& { !(isNull _enemy) && { _enemy distance _formleader < 250 } }
+			&& { _unit distance _expos > 100 }
+			&& { _unit distance _expos < 1000 }
+			&& { (_unit distance _expos) > (_formleader distance _expos) }
+			&& { _speed < 3.5 }
+		) then {
+			if (_unit != _formleader && { _unit != _leader }) then {
+				doStop _unit;
 			};
 
-			_unit dowatch objNull;
-			// _unit setDestination [ _expos, "LEADER PLANNED", true];
-			_unit forcespeed -1;
-			
-			_unit domove _expos;
-			// player globalchat format["%1 - %2 MOVE TO %3 [dist: %4]", time, _unit, _expos,  (_unit distance _expos) ];
+			_unit doWatch objNull;
+			_unit forceSpeed -1;
+			_unit doMove _expos;
 		};
 	};
 };
@@ -1242,31 +1225,32 @@ bcombat_fnc_lookat = {
 	};
 };
 
-bcombat_fnc_move_team =
-{
-	private ["_unit", "_pos", "_members"];
-	
-	_unit = _this select 0;
-	_pos = _this select 1;
-	
-	_members = [];
-	
-	if (count units _unit > 1) then
-	{
-		{ 
-			if( _x != _unit && _unit == formLeader _x) then {
-				_members set [count _members, _x];
+bcombat_fnc_move_team = {
+	params [["_unit", objNull, [objNull]], ["_pos", [], [[]]]];
+
+	if (isNull _unit || { !local _unit } || { !alive _unit } || { count _pos < 2 }) exitWith {};
+
+	private _members = [];
+
+	if (count units _unit > 1) then {
+		{
+			if (
+				_x != _unit
+				&& { alive _x }
+				&& { local _x }
+				&& { !isPlayer _x }
+				&& { _unit == formLeader _x }
+			) then {
+				_members pushBack _x;
 			};
-			
-		} foreach units _unit;
+		} forEach units _unit;
 	};
-	
-	_unit domove _pos;
-	
+
+	_unit doMove _pos;
+
 	{
-		_x dofollow _unit;
-		
-	} foreach _members;
+		_x doFollow _unit;
+	} forEach _members;
 };
 
 
@@ -1621,52 +1605,39 @@ bcombat_fnc_visibility_multiplier  = {
 
 // Benchmarking: 0.88s x 1000
 bcombat_fnc_reveal = {
+	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
 
-	private [ "_unit", "_enemy", "_visible", "_p", "_prc",  "_dist", "_ang",  "_rv", "_isSilenced" ];
+	if (!bcombat_allow_reveal || { isNull _unit } || { isNull _enemy } || { !local _unit } || { !alive _unit }) exitWith {};
 
-	if ( bcombat_allow_reveal ) then
-	{
-		_unit = _this select 0;
-		_enemy = _this select 1;
-		_visible = [_unit, _enemy] call bcombat_fnc_is_visible;
-		_p = _unit getHideFrom _enemy;
-		_prc = _p distance _enemy;
-		_dist = _unit distance _enemy;
-		_ang = [_unit, _enemy] call bcombat_fnc_relativeDirTo; // (0-180)
-		
-		_isSilenced = [_enemy, currentWeapon _enemy] call bcombat_fnc_weapon_is_silenced;
-		
-		if(_prc < 2 
-			&& { _ang < 104 } 
-			&& { _visible } 
-			
-			&& { !(_isSilenced) }
-			
-			&& { _dist < ( 150 * ( _unit call bcombat_fnc_visibility_multiplier ) ) } ) then
-		{
-			_unit reveal [_enemy, 4 ];	
-			_unit glanceAt _enemy;
-		}
-		else
-		{
-			_rv = ( 4 /  ( ( _dist / 100 ) max 1)  / ( ( _ang / 45 ) max 1 ) ) / ( ((count units (group _unit)) max 1 ) ^ 0.5 ); 
+	private _visible = [_unit, _enemy] call bcombat_fnc_is_visible;
+	private _p = _unit getHideFrom _enemy;
+	private _prc = _p distance _enemy;
+	private _dist = _unit distance _enemy;
+	private _ang = [_unit, _enemy] call bcombat_fnc_relativeDirTo; // (0-180)
+	private _isSilenced = [_enemy, currentWeapon _enemy] call bcombat_fnc_weapon_is_silenced;
 
-			if( !(_visible) ) then {_rv = _rv * .25;};
-			if( _isSilenced ) then {_rv = _rv * .25;};
-			
-			//diag_log format["%1 (ang:%2) (dist:%3)", _rv, _ang, _dist];
-			// player globalchat format["%1 (ang:%2) (dist:%3)", _rv, _ang, _dist];
+	if (
+		_prc < 2
+		&& { _ang < 104 }
+		&& { _visible }
+		&& { !_isSilenced }
+		&& { _dist < (150 * (_unit call bcombat_fnc_visibility_multiplier)) }
+	) then {
+		_unit reveal [_enemy, 4];
+		_unit glanceAt _enemy;
+	} else {
+		private _rv = (4 / ((_dist / 100) max 1) / ((_ang / 45) max 1)) / (((count units (group _unit)) max 1) ^ 0.5);
 
-			_unit reveal [_enemy, _rv max 0.01 ];	
-			
-			if (_prc / _dist < .5 && !([_unit] call bcombat_fnc_has_task) ) then
-			{
-				_unit glanceAt _p;
-				
-				if( !(combatMode _unit in ["COMBAT","STEALTH"]) ) then
-				{
-					_unit dowatch _p;
-				};
+		if (!_visible) then { _rv = _rv * 0.25; };
+		if (_isSilenced) then { _rv = _rv * 0.25; };
+
+		_unit reveal [_enemy, _rv max 0.01];
+
+		if (_dist > 0 && { _prc / _dist < 0.5 } && { !([_unit] call bcombat_fnc_has_task) }) then {
+			_unit glanceAt _p;
+
+			if !(behaviour _unit in ["COMBAT", "STEALTH"]) then {
+				_unit doWatch _p;
 			};
 		};
 	};
@@ -1674,81 +1645,81 @@ bcombat_fnc_reveal = {
 
 // Benchmarking: 0.66s x 1000
 bcombat_fnc_stance_set = {
+	params [
+		["_unit", objNull, [objNull]],
+		["_timeout_min", 0, [0]],
+		["_timeout_mid", 0, [0]],
+		["_timeout_max", 0, [0]]
+	];
 
-	private ["_unit", "_timeout_min", "_timeout_mid", "_timeout_max",  "_stance", "_speed", "_st", "_time", "_enemy"];
-	
-	_unit = _this select 0;
-	_timeout_min = _this select 1;
-	_timeout_mid = _this select 2;
-	_timeout_max = _this select 3;
-	_stance = [ _unit ] call bcombat_fnc_stance_get;
-	_speed = [ _unit ] call bcombat_fnc_speed;
-	_st = "";
-	_time = time;
+	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { "" };
 
+	private _stance = [_unit] call bcombat_fnc_stance_get;
+	private _speed = [_unit] call bcombat_fnc_speed;
+	private _st = "";
+	private _time = time;
 	private _task = [_unit] call bcombat_fnc_task_get_name;
-	private _dest = (expectedDestination _unit) select 0;
-		
-	if( [_unit] call bcombat_fnc_is_active ) then
-	{
-		switch ( true ) do
-		{
-			// move to cover stance override
-			case ( _task == "bcombat_fnc_task_move_to_cover" && ( _unit distance _dest > 5 ) && _speed > 0 ): {
-				_st = "Up";
-				_unit forcespeed 20;
-			};
-		
-			case ( _time > _timeout_mid && _speed >= 2.75 ): {  // sprint
-				_st = "Up";
-			};
-			
-			case ( _time > _timeout_mid && (_stance in ["Middle", "Down", "Up"] && unitpos _unit != "Auto" ) ): {  // crouch to move faster, when moving fast while prone
-				_st = "Middle";
-			};
+	private _expDest = expectedDestination _unit;
+	private _dest = if (count _expDest > 0) then { _expDest select 0 } else { [] };
 
-			case ( _time > _timeout_min && _speed >= .8 ): {  // crouch to move faster, when moving fast while prone
+	switch (true) do {
+		// move to cover stance override
+		case (_task == "bcombat_fnc_task_move_to_cover" && { count _dest > 0 } && { _unit distance _dest > 5 } && { _speed > 0 }): {
+			_st = "Up";
+			_unit forceSpeed 20;
+		};
+
+		case (_time > _timeout_mid && { _speed >= 2.75 }): { // sprint
+			_st = "Up";
+		};
+
+		case (_time > _timeout_mid && { _stance in ["Middle", "Down", "Up"] && { unitPos _unit != "Auto" } }): {
+			_st = "Middle";
+		};
+
+		case (_time > _timeout_min && { _speed >= 0.8 }): {
+			_st = "Middle";
+		};
+
+		case (_time < _timeout_min): {
+			if ((getPosATL _unit) select 2 > 0.25) then {
 				_st = "Middle";
-			};
-			
-			case ( _time < _timeout_min  ): 
-			{ 
-				if( (getPosATL _unit) select 2 > .25 ) then 
-				{
+			} else {
+				private _enemy = _unit findNearestEnemy _unit;
+
+				if (!(isNull _enemy) && { _unit distance _enemy < bcombat_stance_prone_min_distance }) then {
 					_st = "Middle";
-				}
-				else
-				{
-					_enemy = _unit findnearestenemy _unit;
-					
-					if( !(isNull _enemy) && _unit distance _enemy < bcombat_stance_prone_min_distance ) then
-					{
-						_st = "Middle";
-					}
-					else
-					{
-						_st = "Down";
-					};
+				} else {
+					_st = "Down";
 				};
 			};
-			
-			case (  _time < _timeout_max  ): { 
-					_st = "Middle";
-			};
-			
-			case (  _time > _timeout_max): {  // ||  _speed <= 2 stay down, when lightly suppressed and under recent fire or moving slow
-				_st = "Auto";
-			};
-		};
-	
-		if( bcombat_debug_enable ) then {
-			private _msg = format["bcombat_fnc_stance_set() - unit=%1, stance=%2 (is=%5), current h=%3, speed=%4", _unit, _st, ((aimpos _unit) select 2) - ((getPosASL _unit) select 2),_speed, _stance ];
-			[ _msg, 7 ] call bcombat_fnc_debug;
 		};
 
-		if(_st == _stance ) then { _st = "";};
+		case (_time < _timeout_max): {
+			_st = "Middle";
+		};
+
+		case (_time > _timeout_max): {
+			_st = "Auto";
+		};
 	};
-	
+
+	if (bcombat_debug_enable) then {
+		private _msg = format [
+			"bcombat_fnc_stance_set() - unit=%1, stance=%2 (is=%5), current h=%3, speed=%4",
+			_unit,
+			_st,
+			((aimPos _unit) select 2) - ((getPosASL _unit) select 2),
+			_speed,
+			_stance
+		];
+		[_msg, 7] call bcombat_fnc_debug;
+	};
+
+	if (_st == _stance) then {
+		_st = "";
+	};
+
 	_st
 };
 

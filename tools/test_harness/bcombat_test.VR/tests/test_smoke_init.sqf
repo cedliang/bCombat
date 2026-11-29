@@ -77,4 +77,25 @@ sleep 0.5;
 [isNil { _vMan getVariable "bcombat_init_done" }, "VirtualMan_F should not have bcombat_init_done set"] call BCT_assertTrue;
 [[_vMan] call bcombat_fnc_is_ai_unit, "VirtualMan_F should never pass bcombat_fnc_is_ai_unit"] call BCT_assertFalse;
 
-[[_unit, _unit2, _vMan, _vGrp]] call BCT_cleanup;
+// R7 contract checks: objNull safety on is_enemy / is_friendly / grenade_throwable / reveal / move_team / fast_move / stance_set.
+private _opfor = [east, [2040, 2000, 0]] call BCT_spawnUnit;
+private _opforInit = [_opfor, 4] call BCT_waitUnitInit;
+[_opforInit, "OPFOR unit should initialize via InitPost"] call BCT_assertTrue;
+
+[[_unit, objNull] call bcombat_fnc_is_enemy, "is_enemy should return false for objNull target"] call BCT_assertFalse;
+[[objNull, _unit] call bcombat_fnc_is_enemy, "is_enemy should return false for objNull source"] call BCT_assertFalse;
+[[_unit, _opfor] call bcombat_fnc_is_enemy, "is_enemy should return true for WEST vs EAST"] call BCT_assertTrue;
+[[_unit, _unit2] call bcombat_fnc_is_enemy, "is_enemy should return false for WEST vs WEST"] call BCT_assertFalse;
+[[_unit, objNull] call bcombat_fnc_is_friendly, "is_friendly should return false for objNull"] call BCT_assertFalse;
+[[_unit, _unit2] call bcombat_fnc_is_friendly, "is_friendly should return true for WEST vs WEST"] call BCT_assertTrue;
+[[_unit, objNull, [6, 45, 6], 6] call bcombat_fnc_grenade_throwable, "grenade_throwable should return false for objNull"] call BCT_assertFalse;
+
+// Smoke-check null/edge guards (must incur zero script errors).
+[_unit, objNull] call bcombat_fnc_reveal;
+[_unit, _unit] call bcombat_fnc_reveal;
+[objNull, [2000, 2000, 0]] call bcombat_fnc_move_team;
+[_unit, []] call bcombat_fnc_move_team;
+[objNull] call bcombat_fnc_fast_move;
+[[objNull, 0, 0, 0] call bcombat_fnc_stance_set, "", "stance_set on objNull should return empty string"] call BCT_assertEqual;
+
+[[_unit, _unit2, _opfor, _vMan, _vGrp]] call BCT_cleanup;

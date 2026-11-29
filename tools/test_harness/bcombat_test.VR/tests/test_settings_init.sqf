@@ -26,7 +26,10 @@ if (isDedicated) then {
 [bcombat_penalty_enemy_close, 0, "bcombat_penalty_enemy_close default should be 0"] call BCT_assertEqual;
 [bcombat_damage_multiplier, 1, "bcombat_damage_multiplier default should be 1"] call BCT_assertEqual;
 [bcombat_allow_fatigue, "bcombat_allow_fatigue default should be true"] call BCT_assertTrue;
-[bcombat_allow_fleeing, "bcombat_allow_fleeing default should be false"] call BCT_assertFalse;
+[isNil "bcombat_allow_fleeing", "bcombat_allow_fleeing should be removed (nil)"] call BCT_assertTrue;
+[isNil "bcombat_allow_surrender", "bcombat_allow_surrender should be removed (nil)"] call BCT_assertTrue;
+[isNil "bcombat_surrender", "bcombat_surrender should be removed (nil)"] call BCT_assertTrue;
+[isNil "bcombat_fnc_unit_handle_fleeing", "bcombat_fnc_unit_handle_fleeing should be removed (nil)"] call BCT_assertTrue;
 [bcombat_allow_cover, "bcombat_allow_cover default should be true"] call BCT_assertTrue;
 [bcombat_cover_mode, 1, "bcombat_cover_mode default should be 1"] call BCT_assertEqual;
 [bcombat_cover_radius, [40, 0], "bcombat_cover_radius default should be [40, 0]"] call BCT_assertEqual;

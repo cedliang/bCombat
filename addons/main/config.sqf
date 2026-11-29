@@ -226,24 +226,6 @@ private _catSuppression = ["bCombat", "Suppression"];
 	1
 ] call CBA_fnc_addSetting;
 
-[
-	"bcombat_allow_fleeing",
-	"CHECKBOX",
-	["Allow Custom Fleeing", "Allow units with broken morale to flee temporarily and later rally."],
-	_catSuppression,
-	false,
-	1
-] call CBA_fnc_addSetting;
-
-[
-	"bcombat_allow_surrender",
-	"CHECKBOX",
-	["Allow Surrender", "Allow heavily suppressed units with broken morale to surrender."],
-	_catSuppression,
-	false,
-	1
-] call CBA_fnc_addSetting;
-
 // -----------------------
 // COMBAT & FIRE
 // -----------------------
