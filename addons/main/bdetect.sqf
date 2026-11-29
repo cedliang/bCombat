@@ -75,6 +75,7 @@ if(isNil "bdetect_frame_min_duration") then { bdetect_frame_min_duration = 0.015
 if (isNil "bdetect_fnc_is_near_player") then {
 	bdetect_fnc_is_near_player = {
 		params ["_unit", "_distance"];
+		if (_distance < 0) exitWith { true };
 		_unit distance player < _distance
 	};
 };

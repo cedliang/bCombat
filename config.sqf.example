@@ -32,6 +32,6 @@
 // bdetect_debug_chat = false;
 
 // Performance / scale knobs for crowded missions
-// bcombat_degradation_distance = 1250; // (meters) cutoff from nearest human player
+// bcombat_degradation_distance = 1250; // (meters) cutoff from nearest human player (-1 disables degradation)
 // bcombat_cqb_radar = true;            // disable for very high AI counts
 // bcombat_allow_hearing = true;        // disable for very high AI counts

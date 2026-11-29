@@ -47,6 +47,8 @@ bcombat_fnc_is_curator = {
 bcombat_fnc_is_near_player = {
 	params ["_unit", "_distance"];
 
+	if (_distance < 0) exitWith { true };
+
 	if (hasInterface) exitWith {
 		!isNull player && { _unit distance player < _distance }
 	};
@@ -631,7 +633,7 @@ bcombat_fnc_eh_fired = {
 	_bullet = _this select 6;
 	_bulletspeed = speed _bullet / 3.6;
 	
-	if( [_unit] call bcombat_fnc_is_active && { _unit distance player < bcombat_degradation_distance } ) then 
+	if( [_unit] call bcombat_fnc_is_active && { [_unit, bcombat_degradation_distance] call bcombat_fnc_is_near_player } ) then 
 	{
 		// throwing distance tweaks
 		if( _muzzle in ["HandGrenadeMuzzle", "SmokeShellMuzzle"] ) then
@@ -1731,7 +1733,7 @@ bcombat_fnc_cqb =
 	_t = time + 30;
 
 	while { time < _t 
-		&& { _unit distance player < bcombat_degradation_distance } 
+		&& { [_unit, bcombat_degradation_distance] call bcombat_fnc_is_near_player } 
 		&& { [_unit] call bcombat_fnc_is_alive } 
 		&& { !(fleeing _unit) } 
 		&& { !(captive _unit) } 
