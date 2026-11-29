@@ -135,7 +135,7 @@ bcombat_fnc_process_danger_queue =
 			&& { vehicle _unit != vehicle _enemy }
 			&& { _cause != 0 || count _targets == 0 }
 			&& { ( !(_cause in [3,8]) || !isNull(_enemy) ) } 
-			&& { bcombat_degradation_distance < 0 || { _unit distance _dangerPos < bcombat_degradation_distance } }
+			&& { bcombat_danger_max_distance < 0 || { _unit distance _dangerPos < bcombat_danger_max_distance } }
 			&& { _processed find _hash == -1 }
 		) then {
 

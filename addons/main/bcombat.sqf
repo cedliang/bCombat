@@ -59,6 +59,7 @@ if(isNil "bcombat_allowed_units") then { bcombat_allowed_units = []; };									
 
 // Features degradation threshold distance
 if(isNil "bcombat_degradation_distance") then { bcombat_degradation_distance = 1250; }; 
+if(isNil "bcombat_danger_max_distance") then { bcombat_danger_max_distance = 1250; };
 
 // Lower ground penalty
 if(isNil "bcombat_allow_lowerground_penalty") then { bcombat_allow_lowerground_penalty = true; }; 	
@@ -226,8 +227,7 @@ _nil = [] spawn
 		if (isNil "bdetect_debug_chat") then { bdetect_debug_chat = false; };
 		bdetect_mp_enable = true; 
         bdetect_mp_per_frame_emulation = true;
-		bdetect_degradation_distance = bcombat_degradation_distance;
-		bdetect_fnc_is_near_player = bcombat_fnc_is_near_player;
+		bdetect_fnc_should_track = bcombat_fnc_is_in_detail_range;
 		bdetect_callback = "bcombat_fnc_bullet_incoming";
 		bdetect_startup_hint = false;
 		
@@ -312,14 +312,11 @@ _nil = [] spawn
 					};
 					
 					if( 
-						[_unit] call bcombat_fnc_is_active
-						&& { !(isPlayer _unit) }
+						!(isPlayer _unit)
 						&& { !(isPlayer (leader  _unit)) }
 						&& { !(fleeing _unit) } 
 						&& { !(captive _unit) } 
 						&& { behaviour _unit == "COMBAT" } 
-						
-					//	&& { _unit distance player < bcombat_degradation_distance }
 					) then {
 						// unstuck unit
 						if( 

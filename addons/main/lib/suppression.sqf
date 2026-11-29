@@ -8,7 +8,7 @@ bcombat_fnc_bullet_incoming =
 	_penalty = 0;
 	
 	if( [_unit] call bcombat_fnc_is_active 
-		&& { [_unit, bcombat_degradation_distance] call bcombat_fnc_is_near_player } ) then
+		&& { [_unit] call bcombat_fnc_is_in_detail_range } ) then
 	{
 		if( 
 			 _unit != _shooter 
@@ -247,7 +247,7 @@ bcombat_fnc_bullet_incoming =
 							bcombat_allow_surrender
 							&& { !(_throw_smoke) }
 							&& { !(_move_to_cover) } 
-							&& { !([player] in units (group _unit)) }
+							&& { !([_unit] call bcombat_fnc_in_player_group) }
 							&& { _unit getVariable ["bcombat_suppression_level", 0] >= 75 }
 							&& { (leader _unit) getVariable ["bcombat_suppression_level", 0] >= 50 }
 							&& { !(captive _unit) }
@@ -567,7 +567,7 @@ bcombat_fnc_unit_handle_fleeing = {
 	if( [_unit] call bcombat_fnc_is_active 
 		&& { _unit getVariable ["bcombat_suppression_level", 0] > 75 }
 		&& { (leader _unit) getVariable ["bcombat_suppression_level", 0] > 50 }
-		&& { !([player] in units (group _unit)) }
+		&& { !([_unit] call bcombat_fnc_in_player_group) }
 		// && { random 100 > 65 }
 		 && { _unit != leader _unit || count (units (group _unit)) == 1}
 	) then {

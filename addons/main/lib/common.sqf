@@ -44,18 +44,70 @@ bcombat_fnc_is_curator = {
 };
 */
 
+bcombat_player_positions = [];
+bcombat_player_positions_until = -1;
+
+bcombat_fnc_get_player_positions = {
+	if (time < bcombat_player_positions_until) exitWith {
+		bcombat_player_positions
+	};
+
+	private _positions = if (!isMultiplayer) then {
+		if (!isNull player && { !(player isKindOf "VirtualMan_F") }) then {
+			[getPosASL player]
+		} else {
+			[]
+		}
+	} else {
+		private _res = [];
+		{
+			if (!(_x isKindOf "VirtualMan_F")) then {
+				_res pushBack (getPosASL _x);
+			};
+		} forEach allPlayers;
+		_res
+	};
+
+	bcombat_player_positions = _positions;
+	bcombat_player_positions_until = time + bcombat_features_clock;
+	_positions
+};
+
 bcombat_fnc_is_near_player = {
 	params ["_unit", "_distance"];
 
 	if (_distance < 0) exitWith { true };
 
-	if (hasInterface) exitWith {
-		!isNull player && { _unit distance player < _distance }
+	private _unitPos = getPosASL _unit;
+	private _distanceSqr = _distance * _distance;
+
+	((call bcombat_fnc_get_player_positions) findIf {
+		_unitPos distanceSqr _x < _distanceSqr
+	}) >= 0
+};
+
+bcombat_fnc_is_in_detail_range = {
+	params ["_unit"];
+
+	if (bcombat_degradation_distance < 0) exitWith { true };
+
+	private _cache = _unit getVariable "bcombat_degradation_cache";
+	if (
+		isNil "_cache"
+		|| { time >= (_cache select 1) }
+		|| { (_cache select 2) != bcombat_degradation_distance }
+	) then {
+		private _inRange = [_unit, bcombat_degradation_distance] call bcombat_fnc_is_near_player;
+		_cache = [_inRange, time + bcombat_features_clock, bcombat_degradation_distance];
+		_unit setVariable ["bcombat_degradation_cache", _cache];
 	};
 
-	(allPlayers findIf {
-		!(_x isKindOf "VirtualMan_F") && { _unit distance _x < _distance }
-	}) >= 0
+	_cache select 0
+};
+
+bcombat_fnc_in_player_group = {
+	params ["_unit"];
+	((units group _unit) findIf { isPlayer _x }) >= 0
 };
 
 // Benchmarking: 0.13s x 1000
@@ -633,7 +685,7 @@ bcombat_fnc_eh_fired = {
 	_bullet = _this select 6;
 	_bulletspeed = speed _bullet / 3.6;
 	
-	if( [_unit] call bcombat_fnc_is_active && { [_unit, bcombat_degradation_distance] call bcombat_fnc_is_near_player } ) then 
+	if( [_unit] call bcombat_fnc_is_active && { [_unit] call bcombat_fnc_is_in_detail_range } ) then 
 	{
 		// throwing distance tweaks
 		if( _muzzle in ["HandGrenadeMuzzle", "SmokeShellMuzzle"] ) then
@@ -687,7 +739,7 @@ bcombat_fnc_eh_fired = {
 				//&& { isNil { _unit getVariable ["bcombat_smoke_grenade_lock", nil ] } } 
 			) then
 			{
-player setVariable ["bcombat_stats_hear_grenade", (player getVariable ["bcombat_stats_hear_grenade", 0]) + 1];
+				"bcombat_stats_hear_grenade" call bcombat_fnc_increment_player_stat;
 				[ _unit, _bullet, getPosATL _bullet, bcombat_allow_hearing_grenade_distance ] spawn bcombat_fnc_soundalert_grenade;
 			} 
 			else 
@@ -696,7 +748,7 @@ player setVariable ["bcombat_stats_hear_grenade", (player getVariable ["bcombat_
 					&& { !(currentWeapon _unit in ["Throw", "Put"]) } 
 					&& { !([_unit, _weapon] call bcombat_fnc_weapon_is_silenced) }					
 				) then {
-player setVariable ["bcombat_stats_hear", (player getVariable ["bcombat_stats_hear", 0]) + 1];
+					"bcombat_stats_hear" call bcombat_fnc_increment_player_stat;
 					[ _unit, _bullet, getPosATL _bullet, ( _bulletspeed  / bcombat_allow_hearing_coef) ] call bcombat_fnc_soundalert;
 				}
 			};
@@ -872,7 +924,7 @@ bcombat_fnc_set_min_group_skill = {
 	_unit = _this select 0;
 	_skill = _this select 1;
 	
-	if ( player in (units group _unit)
+	if ( [_unit] call bcombat_fnc_in_player_group
 		&& { _skill > _unit getVariable [ "bcombat_skill", skill _unit ] }
 	) then {
 	
@@ -881,7 +933,7 @@ bcombat_fnc_set_min_group_skill = {
 	}
 	else
 	{
-		if ( !( player in (units group _unit) )
+		if ( !([_unit] call bcombat_fnc_in_player_group)
 			&& { _unit getVariable [ "bcombat_skill_orig", skill _unit ] < _unit getVariable [ "bcombat_skill", skill _unit ] }
 		) then {
 			[_unit, _unit getVariable [ "bcombat_skill_orig", skill _unit ] ] call bcombat_fnc_unit_skill_set;
@@ -1219,7 +1271,7 @@ bcombat_fnc_stop =
 			if(  
 				bcombat_stop_overwatch
 				&& { ( bcombat_stop_overwatch_mode == 1 || [currentWeapon _unit] call bcombat_fnc_is_mgun ) }
-				&& { leader _unit != player }
+				&& { !(isPlayer (leader _unit)) }
 				&& { _unit != (formationLeader _unit) }
 				&& { _unit != (leader _unit) }
 				&& { leader _unit distance _unit < (bcombat_stop_overwatch_max_distance select 0) }
@@ -1733,7 +1785,7 @@ bcombat_fnc_cqb =
 	_t = time + 30;
 
 	while { time < _t 
-		&& { [_unit, bcombat_degradation_distance] call bcombat_fnc_is_near_player } 
+		&& { [_unit] call bcombat_fnc_is_in_detail_range } 
 		&& { [_unit] call bcombat_fnc_is_alive } 
 		&& { !(fleeing _unit) } 
 		&& { !(captive _unit) } 

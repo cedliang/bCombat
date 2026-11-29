@@ -26,9 +26,10 @@ bcombat_debug_chat = !isDedicated;					// Mirror debug messages to chat on non-d
 bcombat_incoming_bullet_timeout = 0.1;				// (Seconds) minimum timeout between suppressing bullets
 bcombat_danger_fsm_timeout = 0.1;					// (Seconds) 
 bcombat_danger_distance = 250; 						// (Meters) Minimum distance from shooter, for groups to automatically switch to "combat" behaviour
+bcombat_danger_max_distance = 1250;					// (Meters) Maximum distance from danger event origin for AI to process it (-1 disables limit)
 bcombat_features_clock = 3;							// (Seconds) Additional features clocking 
 bcombat_damage_multiplier = 1.0;					// (0-1) Damage multiplier. Received damage is multiplied by this value. Only infantrymen are affected. Zero makes units invulnerable.
-bcombat_degradation_distance = 1250;				// (Meters) Distance cutoff for some bCombat features; set to -1 to disable degradation altogether. Ballistics uses nearby human players on dedicated servers.
+bcombat_degradation_distance = 1250;				// (Meters) Player-proximity LOD cutoff for bCombat features; set to -1 to disable degradation altogether.
 
 //><
 // -----------------------------------------------------------------------------------------------------

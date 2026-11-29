@@ -72,11 +72,11 @@ if(isNil "bdetect_frame_min_duration") then { bdetect_frame_min_duration = 0.015
 // Functions
 // -------------------------------------------------------------------------------------------
 
-if (isNil "bdetect_fnc_is_near_player") then {
-	bdetect_fnc_is_near_player = {
-		params ["_unit", "_distance"];
-		if (_distance < 0) exitWith { true };
-		_unit distance player < _distance
+if (isNil "bdetect_fnc_should_track") then {
+	bdetect_fnc_should_track = {
+		params ["_unit"];
+		if (bdetect_degradation_distance < 0) exitWith { true };
+		!isNull player && { _unit distance player < bdetect_degradation_distance }
 	};
 };
 
@@ -258,7 +258,7 @@ bdetect_fnc_fired =
 		_time = time; //diag_tickTime
 		_dt = _time - ( _unit getVariable ["bdetect_fired_time", 0] );
 		
-		if ([_unit, bdetect_degradation_distance] call bdetect_fnc_is_near_player) then
+		if ([_unit] call bdetect_fnc_should_track) then
 		{
 			bdetect_fired_bullets_count = bdetect_fired_bullets_count + 1;
 		
