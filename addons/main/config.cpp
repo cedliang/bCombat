@@ -4,7 +4,7 @@ class CfgPatches
 	{
 		units[] = { };
 		weapons[] = { };
-		requiredAddons[] = {"A3_Characters_F", "CBA_Extended_EventHandlers"};
+		requiredAddons[] = {"A3_Characters_F", "CBA_Extended_EventHandlers", "cba_main"};
 		requiredVersion = 2.14;
 		version = "0.18";
 		versionStr = "0.18";
@@ -14,11 +14,19 @@ class CfgPatches
 	};
 };
 
+class Extended_PreInit_EventHandlers
+{
+	class bcombat
+	{
+		init = "call compile preprocessFileLineNumbers '\x\bcombat\addons\main\XEH_preInit.sqf'";
+	};
+};
+
 class Extended_PostInit_EventHandlers
 {
 	class bcombat
 	{
-		init = "call compile preprocessFileLineNumbers '\x\bcombat\addons\main\bcombat.sqf'";
+		init = "call compile preprocessFileLineNumbers '\x\bcombat\addons\main\XEH_postInit.sqf'";
 	};
 };
 

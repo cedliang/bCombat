@@ -8,6 +8,44 @@ if (!_hcReady) exitWith {
 };
 
 private _hcOwner = owner HC1;
+
+// Probe HC1 directly to verify R2 role detection, headless debug defaults, and synced CBA Settings.
+BCT_hcProbeResult = nil;
+[{
+	BCT_hcProbeResult = [
+		!isNil "bcombat_init_done" && { bcombat_init_done },
+		call bcombat_fnc_get_role,
+		bcombat_debug_enable,
+		bcombat_debug_chat,
+		bcombat_smoke_grenades_additional_number,
+		bcombat_smoke_grenades_distance,
+		bcombat_smoke_grenades_timeout
+	];
+	publicVariableServer "BCT_hcProbeResult";
+}] remoteExec ["call", _hcOwner];
+
+private _probeReceived = [{ !isNil "BCT_hcProbeResult" }, 8, 0.1] call BCT_waitUntil;
+[_probeReceived, "HC1 should respond to settings/role probe"] call BCT_assertTrue;
+if (_probeReceived) then {
+	BCT_hcProbeResult params [
+		"_hcInitDone",
+		"_hcRole",
+		"_hcDebugEnable",
+		"_hcDebugChat",
+		"_hcSmokeAdd",
+		"_hcSmokeDist",
+		"_hcSmokeTimeout"
+	];
+	[_hcInitDone, "bcombat_init_done should be true on HC1"] call BCT_assertTrue;
+	[_hcRole, "HC", "bcombat_fnc_get_role should return HC on Headless Client"] call BCT_assertEqual;
+	[_hcDebugEnable, "bcombat_debug_enable should default to true on HC1"] call BCT_assertTrue;
+	[_hcDebugChat, "bcombat_debug_chat should be false on HC1"] call BCT_assertFalse;
+	[_hcSmokeAdd, 0, "bcombat_smoke_grenades_additional_number should be 0 on HC1"] call BCT_assertEqual;
+	[_hcSmokeDist, [75, 250, 0], "bcombat_smoke_grenades_distance should be [75, 250, 0] on HC1"] call BCT_assertEqual;
+	[_hcSmokeTimeout, [30, 10], "bcombat_smoke_grenades_timeout should be [30, 10] on HC1"] call BCT_assertEqual;
+};
+BCT_hcProbeResult = nil;
+
 private _unit = [west, [2500, 2000, 0]] call BCT_spawnUnit;
 private _initialized = [_unit, 8] call BCT_waitUnitInit;
 

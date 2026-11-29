@@ -3,12 +3,16 @@
 
 if (!isServer) exitWith {};
 
+// Capture PreInit readiness immediately on frame 0 before any sleep/wait.
+BCT_bootInitDoneImmediate = !isNil "bcombat_init_done" && { bcombat_init_done };
+
 call compile preprocessFileLineNumbers "tests\helpers.sqf";
 
 diag_log "[BCOMBAT_TEST] SUITE_START";
 
 private _tests = [
 	["test_smoke_init", "tests\test_smoke_init.sqf"],
+	["test_settings_init", "tests\test_settings_init.sqf"],
 	["test_degradation", "tests\test_degradation.sqf"],
 	["test_danger_queue", "tests\test_danger_queue.sqf"],
 	["test_native_cause9", "tests\test_native_cause9.sqf"],

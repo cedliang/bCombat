@@ -2,7 +2,7 @@
 
 ### Prerequisites
 - [HEMTT](https://hemtt.dev/) (`1.22.0` or newer)
-- Runtime dependency: `CBA_A3` (`CBA_Extended_EventHandlers`)
+- Runtime dependency: `CBA_A3` (`CBA_Extended_EventHandlers`, `cba_main` / CBA Settings)
 
 ### Build & Inspect Commands
 Run from the repository root:
@@ -17,16 +17,23 @@ hemtt utils pbo inspect .hemttout/build/addons/bcombat_main.pbo
 - **PBO prefix**: `x\bcombat\addons\main` (defined in `addons/main/$PBOPREFIX$` and `.hemtt/project.toml`).
 - `--no-bin` skips Windows Arma 3 Tools model binarization while still rapifying `addons/main/config.cpp` into `config.bin` and compiling SQF scripts to `.sqfc`.
 
-## Configuration and Optional Loose Override
+## Configuration (CBA Settings) & Migration
 
-- **Packed defaults**: `addons/main/config.sqf` is bundled inside `bcombat_main.pbo` and loaded on every mission start. Servers can run bCombat with `-filePatching` disabled using only the packed defaults.
-- **Optional server override (`\@bcombat\config.sqf`)**: When the server is launched with `-filePatching` and `\@bcombat\config.sqf` is readable under the Arma 3 server root, bCombat executes it after the packed defaults and before starting mission logic.
-  - Start from `config.sqf.example` (copied into `.hemttout/build/`), copy it to `\@bcombat\config.sqf`, and uncomment only the variables you want to override so redeploys do not overwrite active server settings.
-  - Edits to `\@bcombat\config.sqf` take effect on the next mission without rebuilding the PBO.
+bCombat registers all settings via **CBA Settings** (`CBA_fnc_addSetting`) during `PreInit` (`XEH_preInit.sqf` → `addons/main/config.sqf`), before any unit `Init`/`InitPost` runs.
+
+- **Authoritative sync across SP, Hosted, Dedicated, HC, Clients, and JIP**:
+  - All gameplay settings use `isGlobal = 1` and preserve existing `bcombat_*` variable names (with scalar CBA settings synchronizing into legacy array globals such as `bcombat_grenades_distance` and `bcombat_smoke_grenades_distance`).
+  - Machine-local diagnostics (`bcombat_debug_enable`, `bcombat_debug_chat`, `bcombat_debug_levels_str`, `bcombat_startup_hint`, `bcombat_dev_mode`) use `isGlobal = 0` with headless-safe defaults: Dedicated Servers and Headless Clients default to `bcombat_debug_enable = true` and `bcombat_debug_chat = false`, while SP/Host/Client default to `bcombat_debug_enable = false` and `bcombat_debug_chat = true`.
+- **Precedence** (highest to lowest):
+  1. CBA Settings `force` directives (`userconfig/cba_settings.sqf` on Server > Mission > Client).
+  2. CBA Settings overrides (Eden Addon Options / `cba_settings.sqf`).
+  3. Built-in bCombat defaults in `addons/main/config.sqf`.
+- **Migrating from legacy `\@bcombat\config.sqf`**:
+  - Legacy server-only `\@bcombat\config.sqf` overrides (loaded via `-filePatching`) are **no longer executed** so Server, Headless Clients, Clients, and JIP never diverge. If `\@bcombat\config.sqf` is detected with `-filePatching`, bCombat logs a migration reminder in the RPT.
+  - Move overrides into `userconfig/cba_settings.sqf` (or Eden Addon Options) — see `config.sqf.example` for copy-paste examples. `-filePatching` is no longer needed for bCombat.
 - **Startup log & diagnostics**:
-  - Dedicated servers emit a startup line in the RPT:
-    `[bcombat] config=... enable=... detector=native debugEnable=... debugLevels=... filePatching=...`
-  - `bcombat_debug_enable` / `bcombat_debug_levels` / `bcombat_debug_chat` control bCombat logging.
+  - Every instance emits a startup line in the RPT with an explicit role tag (`SP`, `HOST`, `DEDICATED`, `HC`, or `CLIENT`):
+    `[bcombat] role=DEDICATED version=0.18 config=CBA enable=true detector=native debugEnable=true debugChat=false debugLevels=[0] filePatching=false`
   - **Compatibility note**: The legacy `bDetect` ballistics fallback (`bcombat_ballistics_native_handler = false` and all `bdetect_*` settings) has been retired. bCombat always uses Arma 3's native close-bullet detection (`danger.fsm` Cause 9 / `DCBulletClose`); servers that previously set `bcombat_ballistics_native_handler = false` or `bdetect_*` overrides should remove those settings.
 
 ## Deployment & Smoke Test
@@ -35,9 +42,9 @@ hemtt utils pbo inspect .hemttout/build/addons/bcombat_main.pbo
 2. Remove any older `bcombat.pbo` from that `addons/` directory so both PBOs do not register `CfgPatches.bcombat`.
 3. Restart the Arma 3 server after swapping PBOs.
 4. **Smoke test**:
-   - Start a mission with no loose `\@bcombat\config.sqf` (or with `-filePatching` disabled) and confirm the RPT logs `config=packed defaults`, `detector=native`.
-   - With `-filePatching` enabled and `\@bcombat\config.sqf` mounted, set `bcombat_debug_enable = true; bcombat_debug_levels = [0, 9];`, start the next mission without restarting Arma, and confirm the RPT logs `config=\@bcombat\config.sqf`, `detector=native`, `debugEnable=true`, `debugLevels=[0,9]`.
-   - Use server-owned AI on both sides when testing server-side suppression.
+   - Start a mission and confirm the RPT logs `[bcombat] role=DEDICATED ... config=CBA ... detector=native debugEnable=true debugChat=false` (and `role=HC ... debugChat=false` on Headless Clients).
+   - Override settings via `userconfig/cba_settings.sqf` (for example `bcombat_debug_levels_str = "0, 9";` or `force bcombat_degradation_distance = -1;`) and confirm the RPT reflects the updated values across Server and HC.
+   - Use server-owned or HC-owned AI on both sides when testing suppression.
 
 ## Automated Testing
 

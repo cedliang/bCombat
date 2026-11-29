@@ -12,12 +12,7 @@ bcombat_danger_max_distance = 1250;
 private _target = [west, [2600, 2000, 0], "B_Soldier_F"] call BCT_spawnUnit;
 private _shooter = [east, [2600, 2035, 0], "O_Soldier_F"] call BCT_spawnUnit;
 
-private _initTarget = [_target, 8] call BCT_waitUnitInit;
-private _initShooter = [_shooter, 8] call BCT_waitUnitInit;
-[_initTarget && _initShooter, "both Cause-9 test units should initialize"] call BCT_assertTrue;
-[[_target] call bcombat_fnc_is_active, "Cause-9 target unit should be active"] call BCT_assertTrue;
-
-// Pacify target while keeping danger.fsm and AUTOCOMBAT active.
+// Pacify both units immediately before waiting for init so they cannot engage/kill each other.
 removeAllWeapons _target;
 _target disableAI "MOVE";
 _target disableAI "TARGET";
@@ -25,6 +20,18 @@ _target disableAI "AUTOTARGET";
 (group _target) setCombatMode "BLUE";
 _target setUnitPos "UP";
 _target allowDamage false;
+
+_shooter disableAI "MOVE";
+_shooter disableAI "TARGET";
+_shooter disableAI "AUTOTARGET";
+(group _shooter) setCombatMode "BLUE";
+_shooter setUnitPos "UP";
+_shooter allowDamage false;
+
+private _initTarget = [_target, 8] call BCT_waitUnitInit;
+private _initShooter = [_shooter, 8] call BCT_waitUnitInit;
+[_initTarget && _initShooter, "both Cause-9 test units should initialize"] call BCT_assertTrue;
+[[_target] call bcombat_fnc_is_active, "Cause-9 target unit should be active"] call BCT_assertTrue;
 
 BCT_c9_hitCount = 0;
 _target addEventHandler ["Hit", {

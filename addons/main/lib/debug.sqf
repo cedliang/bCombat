@@ -35,9 +35,9 @@ bcombat_fnc_debug =
 		
 		diag_log format["%1 [%2 v%3] Frame:%4 L%5: %6", time, bcombat_short_name, bcombat_version, diag_frameno, _level, _msg ];
 		
-		if( bcombat_debug_chat ) then 
+		if (bcombat_debug_chat && { hasInterface }) then 
 		{
-			player globalchat format["%1 - %2", time, _msg ];
+			player globalChat format["%1 - %2", time, _msg ];
 		};
 	};
 };

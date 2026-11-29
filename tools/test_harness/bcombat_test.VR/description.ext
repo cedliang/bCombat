@@ -9,3 +9,21 @@ class Header
 	minPlayers = 1;
 	maxPlayers = 8;
 };
+
+class Extended_InitPost_EventHandlers
+{
+	class CAManBase
+	{
+		class BCT_InitPostProbe
+		{
+			init = "params ['_u']; _u setVariable ['BCT_initPostSnapshot', [!isNil 'bcombat_init_done' && { bcombat_init_done }, !isNil 'bcombat_enable' && { bcombat_enable }, !isNil 'bcombat_degradation_distance' && { bcombat_degradation_distance == 1250 }, !isNil 'bcombat_smoke_grenades_distance' && { bcombat_smoke_grenades_distance isEqualTo [75, 250, 0] }, !isNil 'bcombat_fnc_is_active']];";
+		};
+	};
+	class HeadlessClient_F
+	{
+		class BCT_InitPostProbe
+		{
+			init = "params ['_u']; _u setVariable ['BCT_initPostSnapshot', [!isNil 'bcombat_init_done' && { bcombat_init_done }, !isNil 'bcombat_enable' && { bcombat_enable }, !isNil 'bcombat_degradation_distance' && { bcombat_degradation_distance == 1250 }, !isNil 'bcombat_smoke_grenades_distance' && { bcombat_smoke_grenades_distance isEqualTo [75, 250, 0] }, !isNil 'bcombat_fnc_is_active']];";
+		};
+	};
+};

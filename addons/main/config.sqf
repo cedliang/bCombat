@@ -1,285 +1,929 @@
-//><
+// ----------------------------------------
+// bCombat CBA Settings Registration
+// ----------------------------------------
+// Executed from XEH_preInit.sqf before any unit Init/InitPost runs.
+// All gameplay settings use isGlobal = 1 so Server, Headless Clients, Clients,
+// and JIP players share authoritative settings via CBA Settings (cba_settings.sqf
+// or Eden Addon Options). Machine-local diagnostics/UI settings use isGlobal = 0
+// with headless-safe defaults (!hasInterface / hasInterface).
+
 // -----------------------
-// CORE bCombat FEATURES
+// CORE
 // -----------------------
-
-// Description: toggle bCombat on (true) or off (false)
-
-bcombat_enable = true;								// (Boolean) Toggle feature on / off
-
-// Description: toggle debugging information on (true) or off (false)
-
-bcombat_dev_mode = false;							// (Boolean) Toggle feature on / off
-bcombat_debug_enable = isDedicated;					// Enable debug logging by default on dedicated servers.
-bcombat_debug_levels = [0];							// Startup messages. See lib/debug.sqf for more levels.
-bcombat_debug_chat = !isDedicated;					// Mirror debug messages to chat on non-dedicated instances.
-
-// Description: minimum timeout since last incoming bullet, for the current one to cause suppression.
-// As default no more than 5 ( = 1 / 0.2 ) bullets / second would cause suppression on a single AI unit.
-// Please be careful tweaking bcombat_incoming_bullet_timeout. 
-// Lowering it can cause CPU overhead as well as excessive suppression-related penalties.
-
-bcombat_incoming_bullet_timeout = 0.1;				// (Seconds) minimum timeout between suppressing bullets
-bcombat_danger_fsm_timeout = 0.1;					// (Seconds) 
-bcombat_danger_distance = 250; 						// (Meters) Minimum distance from shooter, for groups to automatically switch to "combat" behaviour
-bcombat_danger_max_distance = 1250;					// (Meters) Maximum distance from danger event origin for AI to process it (-1 disables limit)
-bcombat_features_clock = 3;							// (Seconds) Additional features clocking 
-bcombat_damage_multiplier = 1.0;					// (0-1) Damage multiplier. Received damage is multiplied by this value. Only infantrymen are affected. Zero makes units invulnerable.
-bcombat_degradation_distance = 1250;				// (Meters) Player-proximity LOD cutoff for bCombat features; set to -1 to disable degradation altogether.
-
-//><
-// -----------------------------------------------------------------------------------------------------
-// bCombat SUPPRESSION CONFIGURATION
-// -----------------------------------------------------------------------------------------------------
-
-// Description: Bullet penalty
-// Triggered: whenever under fire and a close bullet is intercepted
-// Effect: Up to 3% of skill penalty is applied
-
-bcombat_penalty_bullet = 3; 						// (Percent) %
-
-// Description: Flanking penalty
-// Triggered: whenever under fire and shooter is firing from flank / back, 
-// Effect: Adds up to 5% further skill penalty 
-
-bcombat_penalty_flanking = 5; 						// (Percent) %
-
-// Description: Enemy unknown penalty
-// Adds further penalty to bcombat_penalty_bullet
-// Triggered: whenever under fire, if shooter is unknown 
-// Effect: Adds up to 2% further skill penalty
-
-bcombat_penalty_enemy_unknown = 2; 					// (Percent) %
-
-// Description: Enemy contact penalty
-// Triggered: on first enemy contact or on further contact after area clear
-// Effect: up to 30% skill penalty, due to combat stress
-
-bcombat_penalty_enemy_contact = 25; 				// (Percent) %
-
-// Description: Explosion / ricochet penalty
-// Triggered: on shell exploding nearby, or close ricochet
-// Effect: up to 25% skill penalty
-
-bcombat_penalty_explosion = 2;						// (Percent) %
-
-// Description: Casualty penalty
-// Triggered: when a dead unit from same group is discovered
-// Effect: up to 15% skill penalty
-
-bcombat_penalty_casualty = 25; 						// (Percent) %
-
-// Description: wounds  penalty
-// Triggered: when a unit gets wounded
-// Effect: up to 10% skill penalty
-
-bcombat_penalty_wounded = 15; 						// (Percent) %
-
-// Description: penalty for SAFE / CARELESS mode
-// Triggered: if unit is in SAFE or CARELESS mode
-// Effect: sudden and massive loss of morale when being fired upon
-
-bcombat_penalty_safe_mode = 50; 					// (Percent) %
-
-// Description: penalty recovery rate
-// Triggered: once per second, if no penalty raising events have been triggered
-// Effect: up to 2% skill recovery, halved if unit is wounded
-
-bcombat_penalty_recovery = 2; 						// (Percent) %
-
-//><
-// -----------------------------------------------------------------------------------------------------
-// bCombat OPTIONAL FEATURES CONFIGURATION
-// -----------------------------------------------------------------------------------------------------
-
-// Description:
-// Triggered:
-// Effect: 
-
-bcombat_allow_lowerground_penalty = true;			// (Boolean) Toggle feature on / off
-
-// Description: fast movement
-// Triggered: if active and destination is at medium distance (50-500m.)
-// Effect: formation is breaked, units move individually towards destination picking different routes and using cover
-// Known issues: units may sometimes bunch at destination
-
-bcombat_allow_fast_move = true;					// (Boolean) Toggle feature on / off
-
-// Description: fast rotation
-// Triggered: if a known target is on flank / back
-// Effect: depending on stance, unit swivels faster towards target
-// Known issues: sometimes rotation "animation" is a bit rough
-// NOTE: Deprecated as of v0.15 - please keep it set to false
-
-bcombat_allow_fast_rotate = false;					// (Boolean) Toggle feature on / off
-
-// Description: custom fleeing behaviour
-// Triggered: when morale is broken
-// Effect: unit leaves formation and moves away. As long as group is not destroyed it will join it back after some morale recovery.
-
-bcombat_allow_fleeing = false; 						// (Boolean) Toggle feature on / off
-
-// Description: surrender behaviour
-// Triggered: seldom, when morale is broken and fleeing
-// Effect: unit plays a surrender animation and gets locked there as captive
-// Note: needs bcombat_allow_fleeing = true
-
-bcombat_allow_surrender = false;						// (Boolean) Toggle feature on / off
-
-// Description: slow down leader
-// Triggered: whenever a target of opportunity is spotted, or under fire
-// Effect: leader stops to shoot, further observe or to return fire
-// NOTE: Deprecated as of v0.14 - please keep it set to false
-
-bcombat_slow_leaders = false;						// (Boolean) Toggle feature on / off
-
-// Description: return fire on shooter
-// Triggered: if unit is under fire and has line of sight on shooter
-// Effect: return fire on shooter. Unit may blind fire as long as bcombat_allow_suppressive_fire = true
-
-bcombat_allow_fire_back = true; 					// (Boolean) Toggle feature on / off
-
-// Description: return fire onto enemy threatening another unit from same group
-// Triggered: when a close unit (same group) comes under fire
-// Effect: return fire on shooter. Unit may blind fire as long as bcombat_allow_suppressive_fire = true
-
-bcombat_allow_fire_back_group = true; 				// (Boolean) Toggle feature on / off
-bcombat_fire_back_group_max_enemy_distance = 500; 	// (Number) Maximum distance (meters) of the threatening enemy
-bcombat_fire_back_group_max_friend_distance = 250; 	// (Number) Maximum distance (meters) of the friendly unit being threatened
-
-// Description: suppressive fire / blind fire
-// Triggered: when unit has no clean line of sight on known enemy.
-// Effect: units bursts fire towards enemy perceived position, eventually through soft cover .
-// Known issues (tied to "suppressFor" scripting command problems / limitations): 
-// * much inaccurate at short distance 
-// * unit may fire through thick objects
-
-bcombat_allow_suppressive_fire = true;				// (Boolean) Toggle feature on / off
-bcombat_suppressive_fire_duration = [0.1, 0.1]; 	// (Array) [seconds of suppressive fire for common unit, seconds of suppressive fire for for autorifleman/machinegunner]
-bcombat_suppressive_fire_distance = [50, 300]; 		// (Array) [minimum distance from target, maximum distance from target]
-
-// Description: enhanced hearing
-// Triggered: whenever some nearby explosion / gunshot is heard
-// Effect: unit is hinted about the shooter, depending on criteria such as visibility and distance. 
-
-bcombat_allow_hearing = true;						// (Boolean) Toggle feature on / off
-bcombat_allow_hearing_coef = 2;					// (Number) Bullet speed / bcombat_allow_hearing_coef = max. hearing distance (e.g. 900 meters/sec : 3 = max. hearing distance 300m.)
-bcombat_allow_hearing_grenade_distance = 250;		// (Meters) Max. distance for grenade hearing
-
-// Description: CQB hand grenade throwing
-// Triggered: whenever unit has a hand grenade + enemy is known and near
-// Effect: a grenade is thrown
-// Known issues: possible frendly fire issues
-
-bcombat_allow_grenades = true;						// (Boolean) Toggle feature on / off
-bcombat_grenades_additional_number = 0; 			// (Number) number of additional grenades to be automatically ADDED to unit loadout
-bcombat_grenades_distance = [6,45,6]; 				// (Array) [ minimum distance, maximum distance, min. distance from target for friendly units] 
-bcombat_grenades_timeout = [15, 10];				// (Array) [ unit timeout, group timeout ]
-bcombat_grenades_no_los_only = true; 				// (Boolean) Whether enemy should be out of line-of-sight, for a unit to throw grenade
-
-// Description: smoke grenade throwing
-// Triggered: whenever unit get under fire while moving slow, or if unit is leader or formation leader
-// Effect: a smoke grenade is thrown
-
-bcombat_allow_smoke_grenades = true;					// (Boolean) Toggle feature on / off
-bcombat_smoke_grenades_additional_number = 0; 			// (Number) number of additional smoke grenades to be automatically ADDED to unit loadout
-bcombat_smoke_grenades_distance = [75, 250, 0]; 		// (Array) [ minimum distance, maximum distance, min. distance from target for friendly units] 
-bcombat_smoke_grenades_timeout = [30, 10];				// (Array) [ unit timeout, group timeout ]
-
-// Description: investigation behavoiur
-// Triggered: if no enemy is known and some explosion / gunshot is heard, or another unit from same group gets killed
-// Effect: unit may move to event position
-// Note: needs bcombat_allow_hearing = true
-
-bcombat_allow_investigate = true;					// (Boolean) Toggle feature on / off
-bcombat_investigate_max_distance = 250;				// (Number) maximum distance from unit, for position to be investigated
-	
-// Description: allow fatigue
-// Effect: allows for vanilla fatigue effects
-
-bcombat_allow_fatigue = true;						// (Boolean) Toggle feature on / off
-
-// Description: evasive movement to (nearby) cover
-// Triggered: whenever under fire and enemy is in line of sight or unit is close to roads
-// Effect: unit moves towards some nearby object / building to get some cover
-// Known issues: this behaviour is known to be overriden by vanilla AI under some circumstances
-
-bcombat_allow_cover = true;							// (Boolean) Toggle feature on / off
-bcombat_cover_mode = 1;								// (0,1) 0 = apply only to leader, 1 = apply to all units
-bcombat_cover_radius = [40, 0]; 					// (Array) [ maximum distance from object, maximum distance from building] 
-
-// Description: "target and chase" behaviour
-// Triggered: whenever unit has no target and it's close to a enemy
-// Effect: unit locks enemy as target moves towards its position
-
-bcombat_allow_targeting = true;						// (Boolean) Toggle feature on / off
-bcombat_targeting_max_distance = [100, 250];		// (Array) [ maximum distance, maximum distance if combatMode is "RED"] 
-
-// Description: tighten formation
-// Triggered: whenever some in-formation unit falls behind
-// Effect: unit is automatically ordered to fall back into formation
-// Known issues: for player led groups thightened formation is breaking the ADVANCE command
-
-bcombat_allow_tightened_formation = false;			// (Boolean) Toggle feature on / off
-bcombat_tightened_formation_max_distance = 50;		// (Meters) Maximum distance a unit can go off formation before being ordered to fall back
-
-// Description: friendly fire damage cap
-// Triggered: whenever unit is hit by a friendly unit (player excluded)
-// Effect: limit max. damage to 0-1( 1 = no limit)
-
-bcombat_allow_friendly_capped_damage = true;  		// (Boolean) Toggle feature on / off
-bcombat_friendly_fire_max_damage = 0.8;				// (0-1) damage cap ( 0 = allow no damage )
-
-// Description: stop / overwatch
-// Triggered: on unit following leader or formation leader
-// Effect: unit is allowed to provide prolonged suppressive fire, while rest of formation moves on
-
-bcombat_stop_overwatch = true;    					// (Boolean) Toggle feature on / off
-bcombat_stop_overwatch_mode = 0;    				// (0,1) 0 = apply only to machinegunners, 1 = apply to all units 
-bcombat_stop_overwatch_max_distance	= [75, 150];	// (Array) [max distance from leader to begin overwatch, max distance from leader to (force) end overwatch] 
-
-// Description: CQB awareness improvements
-// Triggered: on short distance
-// Effect: depending on skill, unit is made more aware of nearby known threats
-// NOTE: this feature may cause sensible computational overhead. Set options wisely.
-
-bcombat_cqb_radar = true;    						// (Boolean) Toggle feature on / off
-bcombat_cqb_radar_clock = [0.5, 2];    				// (Seconds) internal feaures clocking. Never use values below 0.1 ( = 10 times / second).
-bcombat_cqb_radar_max_distance = 75;    			// (Meters) Features are activated under this distance
-bcombat_cqb_radar_params = [104, 5, 0, 5];			// (Array) [max. angle, min. precision, min. knowsabout, max enemy .speed] - Don't edit this.
-
-// Description: misc animations as a tribute to "tonyRanger"
-// Triggered: seldom, when under fire
-// Effect: a prone rolling animation is played to evade enemy fire
-
-bcombat_fancy_moves = true;     					// (Boolean) Toggle feature on / off
-bcombat_fancy_moves_frequency = 0.03;    			// (0-1) Probability of occurring. 0=never (0%), 1=all the time (100%). 
-
-// Description: remove night vision devices from any created / spawned units
-// Triggered: on unit creation / spawn
-// Effect: any night vision device is removed from unit
-
-bcombat_remove_nvgoggles = false;					// (Boolean)
-
-// Description: Stance handling options
-// Triggered: when any events occur (suppression, enemy detected, ...)
-// Effect: control on unit stance
-
-bcombat_stance_prone_min_distance = 50;    			// (Meters) 
-
-// Description: Skill modifiers
-// Triggered:
-// Effect: 
-
-bcombat_skill_multiplier = 1;    					// (0-1) Unit skill is multiplied by this value. It affects accuracy as well. Allowed range is 0 to 1
-bcombat_skill_linearity = 1;    					// (0-1) linearity of skill: 2 means quadratic
-bcombat_skill_min_player_group = 0;				// (0-1) enforce minimum skill for units in player group 
-
-// Description: Toggles startup hint
-// Triggered: at mission start
-// Effect: show / hides bCombat startup hint
-
-bcombat_startup_hint = true;
-
-
-//><
+private _catCore = ["bCombat", "Core"];
+
+[
+	"bcombat_enable",
+	"CHECKBOX",
+	["Enable bCombat", "Master toggle to enable or disable bCombat AI behavior."],
+	_catCore,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_degradation_distance",
+	"SLIDER",
+	["Degradation LOD Distance (m)", "Player-proximity LOD cutoff for detailed bCombat features. Set to -1 to disable degradation altogether."],
+	_catCore,
+	[-1, 5000, 1250, 0],
+	1,
+	{
+		bcombat_player_positions_until = -1;
+		{
+			if (!isNil { _x getVariable "bcombat_degradation_cache" }) then {
+				_x setVariable ["bcombat_degradation_cache", nil];
+			};
+		} forEach allUnits;
+	}
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_danger_max_distance",
+	"SLIDER",
+	["Danger Event Max Distance (m)", "Maximum distance from danger event origin for AI to process it. Set to -1 to disable limit."],
+	_catCore,
+	[-1, 5000, 1250, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_danger_distance",
+	"SLIDER",
+	["Danger Escalation Distance (m)", "Maximum distance from shooter for groups to automatically switch to COMBAT behaviour."],
+	_catCore,
+	[0, 1000, 250, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_incoming_bullet_timeout",
+	"SLIDER",
+	["Incoming Bullet Timeout (s)", "Minimum time between suppressing bullets on a single AI unit."],
+	_catCore,
+	[0.05, 2, 0.1, 2],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_danger_fsm_timeout",
+	"SLIDER",
+	["Danger FSM Timeout (s)", "Minimum timeout for danger.fsm queue processing."],
+	_catCore,
+	[0.05, 2, 0.1, 2],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_features_clock",
+	"SLIDER",
+	["Maintenance Clock (s)", "Interval in seconds between bCombat maintenance loop ticks and player-position cache refreshes."],
+	_catCore,
+	[0.5, 10, 3, 1],
+	1,
+	{
+		bcombat_player_positions_until = -1;
+	}
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_damage_multiplier",
+	"SLIDER",
+	["Damage Multiplier", "Infantry received damage multiplier (0 = invulnerable, 1 = vanilla)."],
+	_catCore,
+	[0, 2, 1.0, 2],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_allow_friendly_capped_damage",
+	"CHECKBOX",
+	["Cap Friendly Fire Damage", "Limit maximum damage when an AI unit is hit by a friendly AI unit."],
+	_catCore,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_friendly_fire_max_damage",
+	"SLIDER",
+	["Friendly Fire Max Damage", "Maximum damage cap applied to friendly AI hits (0 = no damage, 1 = no cap)."],
+	_catCore,
+	[0, 1, 0.8, 2],
+	1
+] call CBA_fnc_addSetting;
+
+// -----------------------
+// SUPPRESSION
+// -----------------------
+private _catSuppression = ["bCombat", "Suppression"];
+
+[
+	"bcombat_penalty_bullet",
+	"SLIDER",
+	["Bullet Penalty (%)", "Base suppression penalty applied when a close bullet passes a unit."],
+	_catSuppression,
+	[0, 100, 3, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_penalty_flanking",
+	"SLIDER",
+	["Flanking Penalty (%)", "Additional suppression penalty when fired upon from the flank or rear."],
+	_catSuppression,
+	[0, 100, 5, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_penalty_enemy_unknown",
+	"SLIDER",
+	["Unknown Shooter Penalty (%)", "Additional suppression penalty when the shooter is not yet known."],
+	_catSuppression,
+	[0, 100, 2, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_penalty_enemy_contact",
+	"SLIDER",
+	["Enemy Contact Penalty (%)", "Suppression penalty applied on initial enemy contact."],
+	_catSuppression,
+	[0, 100, 25, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_penalty_enemy_close",
+	"SLIDER",
+	["Close Enemy Penalty (%)", "Suppression penalty applied when an enemy is detected nearby."],
+	_catSuppression,
+	[0, 100, 0, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_penalty_explosion",
+	"SLIDER",
+	["Explosion / Ricochet Penalty (%)", "Suppression penalty applied on nearby explosions or ricochets."],
+	_catSuppression,
+	[0, 100, 2, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_penalty_casualty",
+	"SLIDER",
+	["Casualty Penalty (%)", "Suppression penalty when a dead group member is discovered."],
+	_catSuppression,
+	[0, 100, 25, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_penalty_wounded",
+	"SLIDER",
+	["Wounded Penalty (%)", "Suppression penalty applied when a unit is hit."],
+	_catSuppression,
+	[0, 100, 15, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_penalty_scream",
+	"SLIDER",
+	["Scream / Hit Nearby Penalty (%)", "Suppression penalty applied when a nearby unit screams or is hit."],
+	_catSuppression,
+	[0, 100, 0, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_penalty_safe_mode",
+	"SLIDER",
+	["SAFE / CARELESS Ambush Penalty (%)", "Suppression penalty when fired upon while in SAFE or CARELESS behaviour."],
+	_catSuppression,
+	[0, 100, 50, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_penalty_recovery",
+	"SLIDER",
+	["Recovery Rate (%/s)", "Suppression recovery per second when not receiving new penalties (halved when wounded)."],
+	_catSuppression,
+	[0, 50, 2, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_allow_lowerground_penalty",
+	"CHECKBOX",
+	["Lower-Ground Penalty", "Apply extra suppression penalty when fired upon from higher ground."],
+	_catSuppression,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_allow_fleeing",
+	"CHECKBOX",
+	["Allow Custom Fleeing", "Allow units with broken morale to flee temporarily and later rally."],
+	_catSuppression,
+	false,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_allow_surrender",
+	"CHECKBOX",
+	["Allow Surrender", "Allow heavily suppressed units with broken morale to surrender."],
+	_catSuppression,
+	false,
+	1
+] call CBA_fnc_addSetting;
+
+// -----------------------
+// COMBAT & FIRE
+// -----------------------
+private _catCombat = ["bCombat", "Combat & Fire"];
+
+[
+	"bcombat_allow_fire_back",
+	"CHECKBOX",
+	["Return Fire on Shooter", "Allow units under fire with line of sight to return fire immediately."],
+	_catCombat,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_allow_fire_back_group",
+	"CHECKBOX",
+	["Group Mutual Support Fire", "Allow groupmates to return fire on enemies threatening a nearby squadmate."],
+	_catCombat,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_fire_back_group_max_enemy_distance",
+	"SLIDER",
+	["Support Fire Max Enemy Distance (m)", "Maximum distance to the threatening enemy for group mutual support fire."],
+	_catCombat,
+	[0, 1500, 500, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_fire_back_group_max_friend_distance",
+	"SLIDER",
+	["Support Fire Max Squadmate Distance (m)", "Maximum distance to the threatened squadmate for group mutual support fire."],
+	_catCombat,
+	[0, 1000, 250, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_allow_suppressive_fire",
+	"CHECKBOX",
+	["Allow Suppressive Fire", "Allow AI units to lay suppressive fire towards known enemies without clear LOS."],
+	_catCombat,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_suppressive_fire_duration_infantry",
+	"SLIDER",
+	["Suppressive Fire Duration - Rifleman (s)", "Suppressive fire burst duration for standard infantry."],
+	_catCombat,
+	[0, 10, 0.1, 2],
+	1,
+	{
+		params ["_value"];
+		bcombat_suppressive_fire_duration set [0, _value];
+	}
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_suppressive_fire_duration_mg",
+	"SLIDER",
+	["Suppressive Fire Duration - MG (s)", "Suppressive fire burst duration for autoriflemen and machinegunners."],
+	_catCombat,
+	[0, 10, 0.1, 2],
+	1,
+	{
+		params ["_value"];
+		bcombat_suppressive_fire_duration set [1, _value];
+	}
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_suppressive_fire_distance_min",
+	"SLIDER",
+	["Suppressive Fire Min Distance (m)", "Minimum target distance for suppressive fire."],
+	_catCombat,
+	[0, 1000, 50, 0],
+	1,
+	{
+		params ["_value"];
+		bcombat_suppressive_fire_distance set [0, _value];
+	}
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_suppressive_fire_distance_max",
+	"SLIDER",
+	["Suppressive Fire Max Distance (m)", "Maximum target distance for suppressive fire."],
+	_catCombat,
+	[0, 2000, 300, 0],
+	1,
+	{
+		params ["_value"];
+		bcombat_suppressive_fire_distance set [1, _value];
+	}
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_stop_overwatch",
+	"CHECKBOX",
+	["Allow Stop / Overwatch", "Allow trailing units to halt and provide overwatch fire while the formation moves."],
+	_catCombat,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_stop_overwatch_mode",
+	"LIST",
+	["Overwatch Eligible Units", "Which units may stop to provide overwatch fire."],
+	_catCombat,
+	[[0, 1], ["Machinegunners only", "All units"], 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_stop_overwatch_max_distance_start",
+	"SLIDER",
+	["Overwatch Max Start Distance (m)", "Maximum distance from leader to begin overwatch."],
+	_catCombat,
+	[0, 500, 75, 0],
+	1,
+	{
+		params ["_value"];
+		bcombat_stop_overwatch_max_distance set [0, _value];
+	}
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_stop_overwatch_max_distance_end",
+	"SLIDER",
+	["Overwatch Max End Distance (m)", "Maximum distance from leader before overwatch is forcibly ended."],
+	_catCombat,
+	[0, 1000, 150, 0],
+	1,
+	{
+		params ["_value"];
+		bcombat_stop_overwatch_max_distance set [1, _value];
+	}
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_allow_targeting",
+	"CHECKBOX",
+	["Allow Target & Chase", "Allow units to lock onto and pursue nearby known enemies."],
+	_catCombat,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_targeting_max_distance_default",
+	"SLIDER",
+	["Targeting Max Distance (m)", "Maximum distance for target-and-chase under normal combat modes."],
+	_catCombat,
+	[0, 1000, 100, 0],
+	1,
+	{
+		params ["_value"];
+		bcombat_targeting_max_distance set [0, _value];
+	}
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_targeting_max_distance_red",
+	"SLIDER",
+	["Targeting Max Distance - RED (m)", "Maximum distance for target-and-chase when combat mode is RED."],
+	_catCombat,
+	[0, 1000, 250, 0],
+	1,
+	{
+		params ["_value"];
+		bcombat_targeting_max_distance set [1, _value];
+	}
+] call CBA_fnc_addSetting;
+
+// -----------------------
+// GRENADES & SMOKE
+// -----------------------
+private _catGrenades = ["bCombat", "Grenades & Smoke"];
+
+[
+	"bcombat_allow_grenades",
+	"CHECKBOX",
+	["Allow Hand Grenades", "Allow AI units to throw hand grenades at nearby enemies."],
+	_catGrenades,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_grenades_additional_number",
+	"SLIDER",
+	["Additional Hand Grenades", "Number of extra hand grenades added to AI units on initialization."],
+	_catGrenades,
+	[0, 6, 0, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_grenades_distance_min",
+	"SLIDER",
+	["Hand Grenade Min Distance (m)", "Minimum distance to target for throwing a hand grenade."],
+	_catGrenades,
+	[0, 100, 6, 0],
+	1,
+	{
+		params ["_value"];
+		bcombat_grenades_distance set [0, _value];
+	}
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_grenades_distance_max",
+	"SLIDER",
+	["Hand Grenade Max Distance (m)", "Maximum distance to target for throwing a hand grenade."],
+	_catGrenades,
+	[0, 150, 45, 0],
+	1,
+	{
+		params ["_value"];
+		bcombat_grenades_distance set [1, _value];
+	}
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_grenades_distance_friendly",
+	"SLIDER",
+	["Hand Grenade Friendly Clearance (m)", "Minimum clearance of friendly units from target before throwing a hand grenade."],
+	_catGrenades,
+	[0, 50, 6, 0],
+	1,
+	{
+		params ["_value"];
+		bcombat_grenades_distance set [2, _value];
+	}
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_grenades_timeout_unit",
+	"SLIDER",
+	["Hand Grenade Unit Cooldown (s)", "Minimum seconds between hand grenade throws for the same unit."],
+	_catGrenades,
+	[0, 300, 15, 0],
+	1,
+	{
+		params ["_value"];
+		bcombat_grenades_timeout set [0, _value];
+	}
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_grenades_timeout_group",
+	"SLIDER",
+	["Hand Grenade Group Cooldown (s)", "Minimum seconds between hand grenade throws within the same group."],
+	_catGrenades,
+	[0, 300, 10, 0],
+	1,
+	{
+		params ["_value"];
+		bcombat_grenades_timeout set [1, _value];
+	}
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_grenades_no_los_only",
+	"CHECKBOX",
+	["Hand Grenades Only Without LOS", "Only throw hand grenades when the unit lacks direct line of sight to the enemy."],
+	_catGrenades,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_allow_smoke_grenades",
+	"CHECKBOX",
+	["Allow Smoke Grenades", "Allow suppressed AI units to deploy smoke grenades for concealment."],
+	_catGrenades,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_smoke_grenades_additional_number",
+	"SLIDER",
+	["Additional Smoke Grenades", "Number of extra smoke grenades added to AI units on initialization."],
+	_catGrenades,
+	[0, 6, 0, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_smoke_grenades_distance_min",
+	"SLIDER",
+	["Smoke Grenade Min Distance (m)", "Minimum enemy distance for throwing a smoke grenade."],
+	_catGrenades,
+	[0, 500, 75, 0],
+	1,
+	{
+		params ["_value"];
+		bcombat_smoke_grenades_distance set [0, _value];
+	}
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_smoke_grenades_distance_max",
+	"SLIDER",
+	["Smoke Grenade Max Distance (m)", "Maximum enemy distance for throwing a smoke grenade."],
+	_catGrenades,
+	[0, 1000, 250, 0],
+	1,
+	{
+		params ["_value"];
+		bcombat_smoke_grenades_distance set [1, _value];
+	}
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_smoke_grenades_distance_friendly",
+	"SLIDER",
+	["Smoke Grenade Friendly Clearance (m)", "Minimum clearance of friendly units from target before throwing a smoke grenade."],
+	_catGrenades,
+	[0, 100, 0, 0],
+	1,
+	{
+		params ["_value"];
+		bcombat_smoke_grenades_distance set [2, _value];
+	}
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_smoke_grenades_timeout_unit",
+	"SLIDER",
+	["Smoke Grenade Unit Cooldown (s)", "Minimum seconds between smoke grenade throws for the same unit."],
+	_catGrenades,
+	[0, 300, 30, 0],
+	1,
+	{
+		params ["_value"];
+		bcombat_smoke_grenades_timeout set [0, _value];
+	}
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_smoke_grenades_timeout_group",
+	"SLIDER",
+	["Smoke Grenade Group Cooldown (s)", "Minimum seconds between smoke grenade throws within the same group."],
+	_catGrenades,
+	[0, 300, 10, 0],
+	1,
+	{
+		params ["_value"];
+		bcombat_smoke_grenades_timeout set [1, _value];
+	}
+] call CBA_fnc_addSetting;
+
+// -----------------------
+// AWARENESS & HEARING
+// -----------------------
+private _catAwareness = ["bCombat", "Awareness & Hearing"];
+
+[
+	"bcombat_allow_hearing",
+	"CHECKBOX",
+	["Enhanced Hearing", "Alert AI units to nearby gunshots and grenade explosions."],
+	_catAwareness,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_allow_hearing_coef",
+	"SLIDER",
+	["Hearing Distance Divisor", "Max gunshot hearing distance = bullet speed / divisor."],
+	_catAwareness,
+	[0.5, 10, 2, 1],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_allow_hearing_grenade_distance",
+	"SLIDER",
+	["Grenade Hearing Distance (m)", "Maximum hearing distance for hand grenade detonations."],
+	_catAwareness,
+	[0, 1000, 250, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_allow_investigate",
+	"CHECKBOX",
+	["Allow Investigation", "Allow alerted AI units without known enemies to move toward heard gunfire or explosions."],
+	_catAwareness,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_investigate_max_distance",
+	"SLIDER",
+	["Investigate Max Distance (m)", "Maximum distance from unit to investigate an unknown sound or casualty."],
+	_catAwareness,
+	[0, 1000, 250, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_allow_reveal",
+	"CHECKBOX",
+	["Allow Enhanced Reveal", "Allow bCombat to incrementally boost AI knowledge of visible or heard threats."],
+	_catAwareness,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_cqb_radar",
+	"CHECKBOX",
+	["CQB Awareness Radar", "Improve short-range awareness of nearby known threats (disable for very high AI counts)."],
+	_catAwareness,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_cqb_radar_max_distance",
+	"SLIDER",
+	["CQB Radar Max Distance (m)", "Distance threshold under which CQB awareness activates."],
+	_catAwareness,
+	[0, 300, 75, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_cqb_radar_clock_min",
+	"SLIDER",
+	["CQB Radar Min Interval (s)", "Minimum polling interval for CQB awareness loop."],
+	_catAwareness,
+	[0.1, 10, 0.5, 2],
+	1,
+	{
+		params ["_value"];
+		bcombat_cqb_radar_clock set [0, _value];
+	}
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_cqb_radar_clock_max",
+	"SLIDER",
+	["CQB Radar Max Interval (s)", "Maximum polling interval for CQB awareness loop."],
+	_catAwareness,
+	[0.1, 10, 2, 2],
+	1,
+	{
+		params ["_value"];
+		bcombat_cqb_radar_clock set [1, _value];
+	}
+] call CBA_fnc_addSetting;
+
+// -----------------------
+// MOVEMENT & SKILLS
+// -----------------------
+private _catMovement = ["bCombat", "Movement & Skills"];
+
+[
+	"bcombat_allow_cover",
+	"CHECKBOX",
+	["Allow Move to Cover", "Allow suppressed AI units to seek nearby cover objects or buildings."],
+	_catMovement,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_cover_mode",
+	"LIST",
+	["Move to Cover Scope", "Which units may move to cover when suppressed."],
+	_catMovement,
+	[[0, 1], ["Leader only", "All units"], 1],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_cover_radius_object",
+	"SLIDER",
+	["Cover Object Search Radius (m)", "Maximum search radius for terrain objects used as cover."],
+	_catMovement,
+	[0, 200, 40, 0],
+	1,
+	{
+		params ["_value"];
+		bcombat_cover_radius set [0, _value];
+	}
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_cover_radius_building",
+	"SLIDER",
+	["Cover Building Search Radius (m)", "Maximum search radius for buildings used as cover (0 disables building search)."],
+	_catMovement,
+	[0, 200, 0, 0],
+	1,
+	{
+		params ["_value"];
+		bcombat_cover_radius set [1, _value];
+	}
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_allow_fast_move",
+	"CHECKBOX",
+	["Allow Fast Movement", "Allow units moving 50-500m in combat to break formation and advance individually."],
+	_catMovement,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_allow_fast_rotate",
+	"CHECKBOX",
+	["Allow Fast Rotation (Legacy)", "Deprecated fast swivel toward flanking threats; keep disabled unless desired."],
+	_catMovement,
+	false,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_slow_leaders",
+	"CHECKBOX",
+	["Slow Down Leaders (Legacy)", "Deprecated leader stop-to-engage behavior; keep disabled unless desired."],
+	_catMovement,
+	false,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_allow_tightened_formation",
+	"CHECKBOX",
+	["Tighten Formation", "Automatically order straggling units back into formation."],
+	_catMovement,
+	false,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_tightened_formation_max_distance",
+	"SLIDER",
+	["Formation Max Drift Distance (m)", "Maximum distance a unit may drift off formation before being ordered back."],
+	_catMovement,
+	[5, 250, 50, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_allow_fatigue",
+	"CHECKBOX",
+	["Allow Vanilla Fatigue", "Keep Arma 3 vanilla fatigue enabled on AI units."],
+	_catMovement,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_fancy_moves",
+	"CHECKBOX",
+	["Allow Evasive Prone Rolls", "Occasionally play an evasive prone roll animation when under fire."],
+	_catMovement,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_fancy_moves_frequency",
+	"SLIDER",
+	["Evasive Roll Probability", "Probability (0-1) of performing an evasive prone roll when triggered."],
+	_catMovement,
+	[0, 1, 0.03, 2],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_remove_nvgoggles",
+	"CHECKBOX",
+	["Remove AI Night Vision", "Remove night vision goggles from initialized AI units."],
+	_catMovement,
+	false,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_stance_prone_min_distance",
+	"SLIDER",
+	["Prone Stance Min Distance (m)", "Minimum enemy distance before suppressed units drop prone."],
+	_catMovement,
+	[0, 250, 50, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_skill_multiplier",
+	"SLIDER",
+	["Skill Multiplier", "Multiplier applied to AI unit skills on initialization (0-1)."],
+	_catMovement,
+	[0, 1, 1, 2],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_skill_linearity",
+	"SLIDER",
+	["Skill Linearity Exponent", "Exponent applied to AI skill curve (1 = linear, 2 = quadratic)."],
+	_catMovement,
+	[0.25, 3, 1, 2],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_skill_min_player_group",
+	"SLIDER",
+	["Min Skill in Player Group", "Minimum skill floor enforced for AI units inside a player's group (0 = disabled)."],
+	_catMovement,
+	[0, 1, 0, 2],
+	1
+] call CBA_fnc_addSetting;
+
+// -----------------------
+// DIAGNOSTICS (Machine-local)
+// -----------------------
+private _catDiag = ["bCombat", "Diagnostics"];
+
+[
+	"bcombat_debug_enable",
+	"CHECKBOX",
+	["Enable Debug Logging", "Write filtered bCombat debug messages to the RPT log (enabled by default on Dedicated/HC)."],
+	_catDiag,
+	!hasInterface,
+	0
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_debug_chat",
+	"CHECKBOX",
+	["Mirror Debug to Chat", "Mirror enabled debug messages to chat on machines with an interface (always off on Dedicated/HC)."],
+	_catDiag,
+	hasInterface,
+	0
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_debug_levels_str",
+	"EDITBOX",
+	["Debug Levels", "Comma-separated debug levels (e.g. 0, 6, 9). See lib/debug.sqf for level IDs."],
+	_catDiag,
+	"0",
+	0,
+	{
+		params ["_value"];
+		bcombat_debug_levels = [_value] call bcombat_fnc_parse_debug_levels;
+	}
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_startup_hint",
+	"CHECKBOX",
+	["Show Startup Hint", "Display a brief hintSilent banner on mission start (clients/SP/host only)."],
+	_catDiag,
+	true,
+	0
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_dev_mode",
+	"CHECKBOX",
+	["Developer Visual Overlays", "Enable legacy developer debug balloons and stats panel on machines with an interface."],
+	_catDiag,
+	false,
+	0
+] call CBA_fnc_addSetting;
