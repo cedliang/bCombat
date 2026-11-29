@@ -14,9 +14,9 @@ bcombat_ballistics_native_handler = true;			// (Boolean) Toggle feature on / off
 // Description: toggle debugging information on (true) or off (false)
 
 bcombat_dev_mode = false;							// (Boolean) Toggle feature on / off
-bcombat_debug_enable = false;
-bcombat_debug_levels = [];							// Debug levels
-bcombat_debug_chat = true;							// Debug in chat
+bcombat_debug_enable = isDedicated;					// Enable debug logging by default on dedicated servers.
+bcombat_debug_levels = [0];							// Startup messages. See lib/debug.sqf for more levels.
+bcombat_debug_chat = !isDedicated;					// Mirror debug messages to chat on non-dedicated instances.
 
 // Description: minimum timeout since last incoming bullet, for the current one to cause suppression.
 // As default no more than 5 ( = 1 / 0.2 ) bullets / second would cause suppression on a single AI unit.

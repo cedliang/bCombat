@@ -15,7 +15,7 @@ class CfgPatches
 
 class Extended_PostInit_EventHandlers {
     class bcombat {
-        clientInit = "call compile preprocessFileLineNumbers '\@bcombat\bcombat.sqf'";
+        init = "call compile preprocessFileLineNumbers '\@bcombat\bcombat.sqf'";
     };
 }; 
 
