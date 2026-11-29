@@ -1,6 +1,6 @@
 # bCombat Modernization & Refactor Roadmap
 
-> **Baseline**: Branch `master` (mod code at `8465095`, headless test harness at `c3a40b1`). Every refactor is calibrated against commit `8465095` — cohesive, reviewable PRs with clear responsibilities and full compatibility across **SP, Hosted Server, Dedicated Server, Clients, Headless Clients (HC), Zeus/Curator, and JIP**.
+> **Baseline & Progress**: Calibrated against `master` (`8465095` mod code, `c3a40b1` headless test harness); **R1** (`7b69a0e`) is complete and merged to `master`. Every refactor is structured as cohesive, reviewable PRs with clear responsibilities and full compatibility across **SP, Hosted Server, Dedicated Server, Clients, Headless Clients (HC), Zeus/Curator, and JIP**.
 
 ---
 
@@ -40,12 +40,13 @@ Headless `arma3server_x64` cannot exercise client UI or human player interaction
 
 ## 3. Current State of the Branch
 
-Recent commits (`8e828d7`, `e0bdc10`, `4f6ce64`, `8465095`, `c3a40b1`) established:
+Recent commits (`8e828d7`, `e0bdc10`, `4f6ce64`, `8465095`, `c3a40b1`, `7b69a0e`) established:
 - Formalized HEMTT project (`.hemtt/project.toml`), `$PBOPREFIX$`, `requiredVersion = 2.14` (`addons/main/config.cpp`), and Dockerized headless Dedicated + HC test harness (`tools/run_tests.py`).
 - Centralized LOD gating (`bcombat_fnc_is_in_detail_range`), separated `bcombat_danger_max_distance` from `bcombat_degradation_distance`, TTL-cached ASL player positions with `distanceSqr`, and initial `player`/`hasInterface` cleanups (`8465095`).
+- **R1 (`7b69a0e`)**: Proved live engine `danger.fsm` Cause-9 (`DCBulletClose`) delivery in VR (`test_native_cause9.sqf`), retired `bdetect.sqf`, `bdetect_fnc_benchmark`, and `bcombat_ballistics_native_handler`, simplified `bcombat_fnc_bullet_incoming` to 3 args (`[_unit, _shooter, _dangerPos]`), and documented Cause-9 LOD/distance policy.
 
 ### Key Gaps Remaining
-1. **Legacy `bDetect` Surface**: `bdetect.sqf` (~609 LOC + benchmark/config/init wiring) is superseded by native `DCBulletClose`, adds a startup `spawn` race, forces a 6-arg `bcombat_fnc_bullet_incoming` shim, and carries MP/memory-leak bugs (`find objNull`).
+1. ~~**Legacy `bDetect` Surface**~~ *(Resolved in R1, `7b69a0e`)*: `bdetect.sqf`, `bdetect_fnc_benchmark`, and `bcombat_ballistics_native_handler` removed; `bcombat_fnc_bullet_incoming` simplified to 3 args.
 2. **Coupled Init, Locality & Cleanup Gaps**: Polling `allUnits` on every machine, local-only `bcombat_skill_orig` corrupted on Server ↔ HC ↔ Zeus transfers, missing `remoteControlled` Zeus guards, `suppression.fsm` / `task_clear` leaking skills/speed/weapon/locks on exit or handoff, and `isDedicated` misclassifying Headless Clients.
 3. **Unverified MP Event Paths**: `eh_fired` drops remote shots on Dedicated/HC (`local _unit` gate), `soundalert` → `danger` fails on `objNull` distance, and remote `FiredMan`/`Fired` camera-range behavior needs live verification before finalizing hearing design.
 4. **Split-Brain & Duplicated Config**: Server-only `\@bcombat\config.sqf` and ~60 conflicting `isNil` fallbacks in `bcombat.sqf`.
@@ -58,7 +59,7 @@ Recent commits (`8e828d7`, `e0bdc10`, `4f6ce64`, `8465095`, `c3a40b1`) establish
 ```mermaid
 flowchart TD
     subgraph P0["Phase 1: P0 Foundation (Native Path, Settings, Locality & MP Correctness)"]
-        R1["R1: Prove Native Cause-9 & Retire bDetect"]
+        R1["✅ R1: Prove Native Cause-9 & Retire bDetect"]
         R2["R2: Minimal XEH PreInit/PostInit, CBA Settings & HC Role"]
         R3["R3: Unified Locality, Lifecycle & Cleanup Contract"]
         R4["R4: Prove & Fix MP Hearing, Grenades, danger & investigate"]
@@ -104,7 +105,8 @@ flowchart TD
 
 ## 5. Phase 1 (P0) — Native Path, Settings, Locality Contract & MP Correctness
 
-### R1. Prove Native Cause-9 Live & Retire `bDetect`
+### R1. Prove Native Cause-9 Live & Retire `bDetect` ✅
+- **Status**: **Done** (`7b69a0e`, merged to `master`) — verified with `hemtt check`, `hemtt build --no-bin`, `run_tests.py self-test`, and live `run_tests.py --hc` (7/7 passing, `Script Errors: 0`, including live near-miss `test_native_cause9.sqf`).
 - **Files**: `addons/main/bdetect.sqf` *(delete)*, `addons/main/bcombat.sqf:190-255`, `addons/main/config.sqf:10-12`, `addons/main/lib/fsm.sqf:123-128`, `addons/main/lib/suppression.sqf:1-35,401`, `addons/main/lib/debug.sqf:447-484`, `config.sqf.example:16-32`, `readme.md:29-39,125`
 - **Pre-removal Proof & Policy**:
   - Add a **live near-miss VR test** (spawn an enemy shooter firing past an AI target so Arma 3's engine emits real `danger.fsm` Cause 9 → `bcombat_suppression_level > 0`) *before* deleting `bDetect`, proving the native path end-to-end (not just synthetic queue calls).
