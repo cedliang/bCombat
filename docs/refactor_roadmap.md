@@ -1,6 +1,6 @@
 # bCombat Modernization & Refactor Roadmap
 
-> **Baseline & Progress**: Calibrated against `master` (`8465095` mod code, `c3a40b1` headless test harness); **R1** (`7b69a0e`), **R2** (`2196def`), **R3** (`40949ab`), **R6** (`a4603b9`), and **R7** (`7fbf20f`) are complete (**R3** and **R7** on `refactor_r3`, ready to merge after playtest). Every refactor is structured as cohesive, reviewable PRs with clear responsibilities and full compatibility across **SP, Hosted Server, Dedicated Server, Clients, Headless Clients (HC), Zeus/Curator, and JIP**.
+> **Baseline & Progress**: Calibrated against `master` (`8465095` mod code, `c3a40b1` headless test harness); **all of Phase 1 (P0 Foundation)** is complete — **R1** (`7b69a0e`), **R2** (`2196def`), **R3** (`40949ab`), **R6** (`a4603b9`), and **R7** (`7fbf20f`) are merged to `master`, and **R4** (`9e60a7a`) + **R5** (`6fea062`) are complete on `refactor_r4` (ready to merge after playtest). Every refactor is structured as cohesive, reviewable PRs with clear responsibilities and full compatibility across **SP, Hosted Server, Dedicated Server, Clients, Headless Clients (HC), Zeus/Curator, and JIP**.
 
 ---
 
@@ -40,21 +40,23 @@ Headless `arma3server_x64` cannot exercise client UI or human player interaction
 
 ## 3. Current State of the Branch
 
-Recent commits (`8e828d7`, `e0bdc10`, `4f6ce64`, `8465095`, `c3a40b1`, `7b69a0e`, `a4603b9`, `2196def`, `40949ab`, `7fbf20f`) established:
+Recent commits (`8e828d7`, `e0bdc10`, `4f6ce64`, `8465095`, `c3a40b1`, `7b69a0e`, `a4603b9`, `2196def`, `40949ab`, `7fbf20f`, `9e60a7a`, `6fea062`) established:
 - Formalized HEMTT project (`.hemtt/project.toml`), `$PBOPREFIX$`, `requiredVersion = 2.14` (`addons/main/config.cpp`), and Dockerized headless Dedicated + HC test harness (`tools/run_tests.py`).
 - Centralized LOD gating (`bcombat_fnc_is_in_detail_range`), separated `bcombat_danger_max_distance` from `bcombat_degradation_distance`, TTL-cached ASL player positions with `distanceSqr`, and initial `player`/`hasInterface` cleanups (`8465095`).
 - **R1 (`7b69a0e`)**: Proved live engine `danger.fsm` Cause-9 (`DCBulletClose`) delivery in VR (`test_native_cause9.sqf`), retired `bdetect.sqf`, `bdetect_fnc_benchmark`, and `bcombat_ballistics_native_handler`, simplified `bcombat_fnc_bullet_incoming` to 3 args (`[_unit, _shooter, _dangerPos]`), and documented Cause-9 LOD/distance policy.
 - **R2 (`2196def`)**: Wired `XEH_preInit.sqf` / `XEH_postInit.sqf` and `cba_main`, migrated all gameplay settings to `CBA_fnc_addSetting` (`isGlobal = 1`) with live cache-invalidation and scalar-to-array sync callbacks, compiled core libraries unconditionally and set `bcombat_init_done` deterministically before `InitPost`, added `bcombat_fnc_get_role` (`DEDICATED`/`HC`/`SP`/`HOST`/`CLIENT`) and `hasInterface` UI/chat guards, removed duplicated `bcombat.sqf` fallbacks and the 1s startup sleep, and added `test_settings_init.sqf` + HC1 live probe.
 - **R3 (`40949ab`)**: Implemented `bcombat_fnc_is_ai_unit` (Zeus `remoteControlled` guard), once-per-class `CAManBase` `"InitPost"`/`"Local"`/`"Hit"`/`"FiredMan"` EHs excluding `"VirtualMan_F"`, public `bcombat_initialized` & `bcombat_skill_orig`, `hmd` NVG removal and exact `from 1 to N` additional grenades, exit-safe `bcombat_fnc_suppression_end` and composed `bcombat_fnc_suppression_apply_skills`, and expanded `test_smoke_init.sqf`, `test_suppression_fsm.sqf`, and Server ↔ HC1 ↔ Server round-trip `test_hc_locality.sqf`.
+- **R4 (`9e60a7a`)**: Verified live HC `FiredMan` delivery on Dedicated Server at 300 m / 600 m, split `bcombat_fnc_eh_fired` into local AI combat handling + throttled ≤1 Hz `CBA_fnc_globalEvent` hearing relays (`bcombat_gunshot`, `Explode`-based `bcombat_grenadeExploded` matching `isKindOf "GrenadeHand"`, with Server-side fallback for `-serverMod` remote players), deleted `bcombat_fnc_soundalert_grenade`, fixed `bcombat_fnc_danger` (`objNull` + `local _grp`), updated `bcombat_fnc_soundalert` and `bcombat_fnc_investigate` (`local && is_ai_unit`, `bcombat_allow_investigate`, `apply`/`sort` + `distanceSqr`), and added `test_mp_hearing.sqf`.
+- **R5 (`6fea062`)**: Fixed `danger.fsm` `Next_cause_bComb` loop-back re-processing by clearing `_dangerCause = -1` and `_queue = []` immediately upon consumption, switched empty `bcombat_fnc_process_danger_queue` return to `[]` with gated LOS/bearing checks, added Cause `0` to the null-enemy filter, switched Cause `9` to synchronous post-dedup dispatch excluded from open-fire `_ret`, mapped Cause `10` (`DCVehicleThreat`), and expanded `test_danger_queue.sqf` and `test_native_cause9.sqf`.
 - **R6 (`a4603b9`)**: Replaced `call compile format` task dispatch with static `bcombat_task_registry` + `BCOMBAT_TASK_PRIO_*` constants, added `!scriptDone` liveness checks and `bcombat_fnc_task_get_name`, added per-task cleanup handlers + `bcombat_fnc_stop_clear`, throttled `bcombat_fnc_stop` to `0.25s`, added `alive && local` yield guards, fixed throw cooldown burn on rejection and `task_fire` precondition ordering, and expanded `test_tasks.sqf`.
 - **R7 (`7fbf20f`)**: Removed out-of-scope custom surrender (`bcombat_surrender`, `bcombat_allow_surrender`), custom fleeing (`bcombat_fnc_unit_handle_fleeing`, `bcombat_allow_fleeing`), unconditional `_unit allowFleeing 0`, dynamic `skill "courage"` penalties (`bcombat_skill_cr`), and `bcombat_stats_surrender`; fixed `is_enemy`/`is_friendly` `objNull`, `grenade_throwable` `getPosASL`, `reveal` `behaviour`, div-by-zero hazards, locality/bounds guards, and leaked locals.
 
 ### Key Gaps Remaining
 1. ~~**Legacy `bDetect` Surface**~~ *(Resolved in R1, `7b69a0e`)*: `bdetect.sqf`, `bdetect_fnc_benchmark`, and `bcombat_ballistics_native_handler` removed; `bcombat_fnc_bullet_incoming` simplified to 3 args.
 2. ~~**Coupled Init, Locality & Cleanup Gaps**~~ *(Resolved in R2 `2196def`, R3 `40949ab`, R6 `a4603b9`)*: Class-level `InitPost`/`Local`/`Hit`/`FiredMan` EHs, public `bcombat_initialized`/`bcombat_skill_orig`, `bcombat_fnc_is_ai_unit` Zeus guards, exit-safe `bcombat_fnc_suppression_end` + composed `spotDistance`, and task/stop cleanup handoffs verified across Server ↔ HC1 ↔ Server round-trips.
-3. **Unverified MP Event Paths**: `eh_fired` drops remote shots on Dedicated/HC (`local _unit` gate), `soundalert` → `danger` fails on `objNull` distance, and remote `FiredMan`/`Fired` camera-range behavior needs live verification before finalizing hearing design.
+3. ~~**Unverified MP Event Paths**~~ *(Resolved in R4 `9e60a7a`, R5 `6fea062`)*: Bidirectional Dedicated ↔ HC hearing verified live (`test_mp_hearing.sqf`), grenade alerts moved to `"Explode"` + `bcombat_grenadeExploded`, `bcombat_fnc_danger` `objNull` escalation fixed, and `danger.fsm` loop-back re-processing / Cause-9 dedup / Cause-10 mapping fixed.
 4. ~~**Split-Brain & Duplicated Config**~~ *(Resolved in R2, `2196def`)*: Migrated to authoritative CBA Settings (`isGlobal = 1` for gameplay, `isGlobal = 0` headless-safe diagnostics) and removed duplicated `bcombat.sqf` fallbacks and server-only `\@bcombat\config.sqf` execution.
-5. **Monolithic Files & Thick FSMs**: `lib/common.sqf` (~2,000 LOC), `bcombat.sqf` maintenance loop (~255 LOC), `bcombat_fnc_bullet_incoming` (~375 LOC), 70–75 line escaped-string FSM blocks, remaining 2013 hardcoded classnames, and MP-unsafe global debug objects/chat.
+5. **Monolithic Files & Thick FSMs**: `lib/common.sqf` (~1,940 LOC), `bcombat.sqf` maintenance loop (~255 LOC), `bcombat_fnc_bullet_incoming` (~375 LOC), 70–75 line escaped-string FSM blocks, remaining 2013 hardcoded classnames, and MP-unsafe global debug objects/chat.
 
 ---
 
@@ -66,8 +68,8 @@ flowchart TD
         R1["✅ R1: Prove Native Cause-9 & Retire bDetect"]
         R2["✅ R2: Minimal XEH PreInit/PostInit, CBA Settings & HC Role"]
         R3["✅ R3: Unified Locality, Lifecycle & Cleanup Contract"]
-        R4["R4: Prove & Fix MP Hearing, Grenades, danger & investigate"]
-        R5["R5: danger.fsm Queue & Cause-9/10 Fixes"]
+        R4["✅ R4: Prove & Fix MP Hearing, Grenades, danger & investigate"]
+        R5["✅ R5: danger.fsm Queue & Cause-9/10 Fixes"]
         R6["✅ R6: Task Registry, Cleanup & Stop Coordination"]
         R7["✅ R7: Remove Surrender/Fleeing & Active Logic Bug Sweep"]
     end
@@ -143,7 +145,7 @@ flowchart TD
 ---
 
 ### R3. Unified Locality, Lifecycle & Cleanup Contract (`InitPost` + `Local` + `suppression_end` + `stop_clear`) ✅
-- **Status**: **Done** (`40949ab`, on `refactor_r3`) — verified with `hemtt check`, `hemtt build --no-bin`, `run_tests.py self-test`, and live `run_tests.py --hc` (8/8 passing, `Script Errors: 0`, including expanded `test_smoke_init.sqf`, `test_suppression_fsm.sqf`, and round-trip Server ↔ HC1 ↔ Server `test_hc_locality.sqf`).
+- **Status**: **Done** (`40949ab`, merged to `master`) — verified with `hemtt check`, `hemtt build --no-bin`, `run_tests.py self-test`, and live `run_tests.py --hc` (8/8 passing, `Script Errors: 0`, including expanded `test_smoke_init.sqf`, `test_suppression_fsm.sqf`, and round-trip Server ↔ HC1 ↔ Server `test_hc_locality.sqf`).
 - **Files**: `addons/main/XEH_postInit.sqf`, `addons/main/bcombat.sqf:292-308`, `addons/main/lib/common.sqf:114-166,853-1014,1237-1347`, `addons/main/fsm/suppression.fsm:56-93,178-187`, `addons/main/lib/suppression.sqf:409-460`
 - **Why Unified**: Initialization, locality transfer, and suppression/stop/task cleanup share one state contract (`bcombat_skill_orig`, EHs, active handles, and exit guards). Landing them together prevents half-wired handoffs.
 - **Problems**:
@@ -170,7 +172,8 @@ flowchart TD
 
 ---
 
-### R4. Prove & Fix MP/Dedicated/HC Hearing, Grenade Detonation Alerts, `danger` & `investigate`
+### R4. Prove & Fix MP/Dedicated/HC Hearing, Grenade Detonation Alerts, `danger` & `investigate` ✅
+- **Status**: **Done** (`9e60a7a`, on `refactor_r4`) — verified with `hemtt check`, `hemtt build --no-bin`, `run_tests.py self-test`, and live `run_tests.py --hc` (9/9 passing, `Script Errors: 0`, including live `test_mp_hearing.sqf` covering `MiniGrenade` `Explode` alerts and bidirectional Server ↔ HC1 gunfire hearing).
 - **Files**: `addons/main/lib/common.sqf:675-768,1021-1044,1349-1361,1449-1531,1953-2008`
 - **Pre-implementation Engine Proof**:
   - Bohemia documents camera/relevance range limits for remote `FiredMan` events and notes remote-controlled units behave differently (`Fired` vs `FiredMan`). Before committing to a zero-relay hearing path, add a live `--hc` test firing an HC-owned shooter at varying distances from a Server-owned AI listener (e.g. 50 m, 300 m, 600 m) to empirically verify whether `FiredMan`/`Fired` reaches the Server reliably across the full hearing envelope — if remote events drop below hearing range, fall back cleanly to a throttled `CBA_fnc_globalEvent` (at most 1 Hz per shooter).
@@ -188,7 +191,8 @@ flowchart TD
 
 ---
 
-### R5. `danger.fsm` Queue Re-Processing, Null-Enemy Raycasts & Native Cause-9/10 Fixes
+### R5. `danger.fsm` Queue Re-Processing, Null-Enemy Raycasts & Native Cause-9/10 Fixes ✅
+- **Status**: **Done** (`6fea062`, on `refactor_r4`) — verified with `hemtt check`, `hemtt build --no-bin`, `run_tests.py self-test`, and live `run_tests.py --hc` (9/9 passing, `Script Errors: 0`, including expanded `test_danger_queue.sqf` and `test_native_cause9.sqf`).
 - **Files**: `addons/main/fsm/danger.fsm:532-637`, `addons/main/lib/fsm.sqf:81-208`
 - **Problems**:
   - `check_queue__bCo` overwrites `_dangerCause.._dangerCausedBy` and clears `_queue = []`; on `Next_cause_bComb` loop-back, `:541` re-prepends and double-processes the previous cycle's top event.
@@ -220,7 +224,7 @@ flowchart TD
 ---
 
 ### R7. Remove Surrender & Custom Fleeing + Active Logic Bug Sweep ✅
-- **Status**: **Done** (`7fbf20f`, on `refactor_r3`) — verified with `hemtt check`, `hemtt build --no-bin`, `run_tests.py self-test`, and live `run_tests.py --hc` (8/8 passing, `Script Errors: 0`).
+- **Status**: **Done** (`7fbf20f`, merged to `master`) — verified with `hemtt check`, `hemtt build --no-bin`, `run_tests.py self-test`, and live `run_tests.py --hc` (8/8 passing, `Script Errors: 0`).
 - **Files**: `addons/main/lib/suppression.sqf:237-265,425-528,554-607`, `addons/main/bcombat.sqf:218-231,358`, `addons/main/config.sqf:229-244`, `addons/main/lib/common.sqf:334-345,593,770-795,883,1103-1235,1598-1605`, `addons/main/lib/debug.sqf:60`, `config.sqf.example`, `readme.md`
 - **Problems**:
   - **Out-of-scope surrender & custom fleeing**: `bcombat_surrender` splits groups (`joinSilent grpNull`), sets `captive true` (breaking side triggers, ACE Captives, and Antistasi POW/garrison tracking), strips weapons into untracked EL `GroundWeaponHolder`s, permanently disables AI (`ANIM`/`FSM`/`TARGET`/`AUTOTARGET`), and has been silently broken against players since 2014 (`L256` inverted shooter suppression check). `bcombat_fnc_unit_handle_fleeing` is commented-out dead code with the same group-splitting hazards, while `bcombat.sqf:231` unconditionally forces `_unit allowFleeing 0` every tick (overriding mission morale settings), `suppression.sqf:441-446` overrides `forceSpeed`/`doWatch` on fleeing units, and `suppression.sqf:425-439` dynamically tanks `skill "courage"` to `0.05` (which in modern Arma 3 would trigger hair-trigger vanilla fleeing and compounded engine suppression once `allowFleeing 0` is removed).
