@@ -1,6 +1,6 @@
 # bCombat Modernization & Refactor Roadmap
 
-> **Baseline & Progress**: Calibrated against `master` (`8465095` mod code, `c3a40b1` headless test harness); **R1** (`7b69a0e`) is complete and merged to `master`. Every refactor is structured as cohesive, reviewable PRs with clear responsibilities and full compatibility across **SP, Hosted Server, Dedicated Server, Clients, Headless Clients (HC), Zeus/Curator, and JIP**.
+> **Baseline & Progress**: Calibrated against `master` (`8465095` mod code, `c3a40b1` headless test harness); **R1** (`7b69a0e`) is complete and merged to `master`, and **R6** (`a4603b9`) is complete on `implement_refactor_r6`. Every refactor is structured as cohesive, reviewable PRs with clear responsibilities and full compatibility across **SP, Hosted Server, Dedicated Server, Clients, Headless Clients (HC), Zeus/Curator, and JIP**.
 
 ---
 
@@ -40,14 +40,15 @@ Headless `arma3server_x64` cannot exercise client UI or human player interaction
 
 ## 3. Current State of the Branch
 
-Recent commits (`8e828d7`, `e0bdc10`, `4f6ce64`, `8465095`, `c3a40b1`, `7b69a0e`) established:
+Recent commits (`8e828d7`, `e0bdc10`, `4f6ce64`, `8465095`, `c3a40b1`, `7b69a0e`, `a4603b9`) established:
 - Formalized HEMTT project (`.hemtt/project.toml`), `$PBOPREFIX$`, `requiredVersion = 2.14` (`addons/main/config.cpp`), and Dockerized headless Dedicated + HC test harness (`tools/run_tests.py`).
 - Centralized LOD gating (`bcombat_fnc_is_in_detail_range`), separated `bcombat_danger_max_distance` from `bcombat_degradation_distance`, TTL-cached ASL player positions with `distanceSqr`, and initial `player`/`hasInterface` cleanups (`8465095`).
 - **R1 (`7b69a0e`)**: Proved live engine `danger.fsm` Cause-9 (`DCBulletClose`) delivery in VR (`test_native_cause9.sqf`), retired `bdetect.sqf`, `bdetect_fnc_benchmark`, and `bcombat_ballistics_native_handler`, simplified `bcombat_fnc_bullet_incoming` to 3 args (`[_unit, _shooter, _dangerPos]`), and documented Cause-9 LOD/distance policy.
+- **R6 (`a4603b9`)**: Replaced `call compile format` task dispatch with static `bcombat_task_registry` + `BCOMBAT_TASK_PRIO_*` constants, added `!scriptDone` liveness checks and `bcombat_fnc_task_get_name`, added per-task cleanup handlers + `bcombat_fnc_stop_clear`, throttled `bcombat_fnc_stop` to `0.25s`, added `alive && local` yield guards, fixed throw cooldown burn on rejection and `task_fire` precondition ordering, and expanded `test_tasks.sqf`.
 
 ### Key Gaps Remaining
 1. ~~**Legacy `bDetect` Surface**~~ *(Resolved in R1, `7b69a0e`)*: `bdetect.sqf`, `bdetect_fnc_benchmark`, and `bcombat_ballistics_native_handler` removed; `bcombat_fnc_bullet_incoming` simplified to 3 args.
-2. **Coupled Init, Locality & Cleanup Gaps**: Polling `allUnits` on every machine, local-only `bcombat_skill_orig` corrupted on Server ↔ HC ↔ Zeus transfers, missing `remoteControlled` Zeus guards, `suppression.fsm` / `task_clear` leaking skills/speed/weapon/locks on exit or handoff, and `isDedicated` misclassifying Headless Clients.
+2. **Coupled Init, Locality & Cleanup Gaps**: Polling `allUnits` on every machine, local-only `bcombat_skill_orig` corrupted on Server ↔ HC ↔ Zeus transfers, missing `remoteControlled` Zeus guards, `suppression.fsm` leaking skills/stance on exit or handoff, and `isDedicated` misclassifying Headless Clients *(task/stop speed, weapon, and lock leaks resolved in R6, `a4603b9`, with `bcombat_fnc_stop_clear` ready for R3's `Local` EH)*.
 3. **Unverified MP Event Paths**: `eh_fired` drops remote shots on Dedicated/HC (`local _unit` gate), `soundalert` → `danger` fails on `objNull` distance, and remote `FiredMan`/`Fired` camera-range behavior needs live verification before finalizing hearing design.
 4. **Split-Brain & Duplicated Config**: Server-only `\@bcombat\config.sqf` and ~60 conflicting `isNil` fallbacks in `bcombat.sqf`.
 5. **Monolithic Files & Thick FSMs**: `lib/common.sqf` (2,008 LOC), `bcombat.sqf` (535 LOC), `bcombat_fnc_bullet_incoming` (406 LOC), 70–75 line escaped-string FSM blocks, 2013 hardcoded classnames, leaked locals across 20+ functions, and MP-unsafe global debug objects/chat.
@@ -64,7 +65,7 @@ flowchart TD
         R3["R3: Unified Locality, Lifecycle & Cleanup Contract"]
         R4["R4: Prove & Fix MP Hearing, Grenades, danger & investigate"]
         R5["R5: danger.fsm Queue & Cause-9/10 Fixes"]
-        R6["R6: Task Registry, Cleanup & Stop Coordination"]
+        R6["✅ R6: Task Registry, Cleanup & Stop Coordination"]
         R7["R7: MP Surrender & Active Logic Bug Sweep"]
     end
 
@@ -197,7 +198,8 @@ flowchart TD
 
 ---
 
-### R6. Task Registry, Cleanup Guarantees & Stop/Task Coordination
+### R6. Task Registry, Cleanup Guarantees & Stop/Task Coordination ✅
+- **Status**: **Done** (`a4603b9`, branch `implement_refactor_r6`) — verified with `hemtt check`, `hemtt build --no-bin`, `run_tests.py self-test`, and live `run_tests.py --hc` (7/7 passing, `Script Errors: 0`). Implemented `bcombat_fnc_stop_clear` directly here so R3's `Local` EH can call it without overlap.
 - **Files**: `addons/main/lib/task.sqf:1-491`, `addons/main/lib/common.sqf:155-166,1151-1347,1705-1891`
 - **Problems**:
   - `task_clear` never restores `forceSpeed`, saved weapon (`"Throw"` lock), `bcombat_grenade_lock`/`bcombat_smoke_grenade_lock`, or `bcombat_rotating`.
