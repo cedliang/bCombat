@@ -1,3 +1,46 @@
+## HEMTT Build (Linux)
+
+### Prerequisites
+- [HEMTT](https://hemtt.dev/) (`1.22.0` or newer)
+- Runtime dependency: `CBA_A3` (`CBA_Extended_EventHandlers`)
+
+### Build & Inspect Commands
+Run from the repository root:
+
+```bash
+hemtt check
+hemtt build --no-bin
+hemtt utils pbo inspect .hemttout/build/addons/bcombat_main.pbo
+```
+
+- **Build output**: `.hemttout/build/` (complete mod folder containing `mod.cpp`, `bcombat.paa`, `config.sqf.example`, docs, and `addons/bcombat_main.pbo`).
+- **PBO prefix**: `x\bcombat\addons\main` (defined in `addons/main/$PBOPREFIX$` and `.hemtt/project.toml`).
+- `--no-bin` skips Windows Arma 3 Tools model binarization while still rapifying `addons/main/config.cpp` into `config.bin` and compiling SQF scripts to `.sqfc`.
+
+## Configuration and Optional Loose Override
+
+- **Packed defaults**: `addons/main/config.sqf` is bundled inside `bcombat_main.pbo` and loaded on every mission start. Servers can run bCombat with `-filePatching` disabled using only the packed defaults.
+- **Optional server override (`\@bcombat\config.sqf`)**: When the server is launched with `-filePatching` and `\@bcombat\config.sqf` is readable under the Arma 3 server root, bCombat executes it after the packed defaults and before starting mission logic or selecting a ballistics detector.
+  - Start from `config.sqf.example` (copied into `.hemttout/build/`), copy it to `\@bcombat\config.sqf`, and uncomment only the variables you want to override so redeploys do not overwrite active server settings.
+  - Edits to `\@bcombat\config.sqf` take effect on the next mission without rebuilding the PBO.
+- **Startup log & diagnostics**:
+  - Dedicated servers emit a startup line in the RPT:
+    `[bcombat] config=... enable=... detector=... native=... debugEnable=... debugLevels=... filePatching=...`
+  - `bcombat_ballistics_native_handler = true` (packed default) uses native close-bullet detection; `bcombat_ballistics_native_handler = false;` selects `bDetect`.
+  - `bcombat_debug_enable` / `bcombat_debug_levels` / `bcombat_debug_chat` control bCombat logging independently of `bdetect_debug_enable` / `bdetect_debug_levels` / `bdetect_debug_chat`.
+
+## Deployment & Smoke Test
+
+1. Copy `.hemttout/build/addons/bcombat_main.pbo` into your server mod's `addons/` directory (for example `servermods/@bcombat/addons/`).
+2. Remove any older `bcombat.pbo` from that `addons/` directory so both PBOs do not register `CfgPatches.bcombat`.
+3. Restart the Arma 3 server after swapping PBOs.
+4. **Smoke test**:
+   - Start a mission with no loose `\@bcombat\config.sqf` (or with `-filePatching` disabled) and confirm the RPT logs `config=packed defaults`, `detector=native`, `native=true`.
+   - With `-filePatching` enabled and `\@bcombat\config.sqf` mounted, set `bcombat_ballistics_native_handler = false;` (and optionally `bdetect_debug_enable = true; bdetect_debug_levels = [0,1,9];`), start the next mission without restarting Arma, and confirm the RPT logs `config=\@bcombat\config.sqf`, `detector=bDetect`, `native=false` along with independent bDetect diagnostics if enabled.
+   - Use server-owned AI on both sides when testing server-side suppression.
+
+---
+
 bCombat v0.18 [SP]
 =========================================
 

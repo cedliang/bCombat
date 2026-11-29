@@ -1,0 +1,37 @@
+// Optional per-server bCombat overrides (requires -filePatching).
+//
+// Packed defaults live in addons/main/config.sqf inside bcombat_main.pbo and
+// always load first. To override settings for a specific server instance:
+//   1. Copy this file to \@bcombat\config.sqf (e.g. /arma3/@bcombat/config.sqf).
+//   2. Uncomment only the variables you want to change.
+//   3. Start the next mission (no PBO rebuild or server restart required).
+//
+// Any setting left commented out continues to inherit the packed defaults.
+
+// Master toggle (packed default: true)
+// bcombat_enable = true;
+
+// Ballistics detector (packed default: true)
+// true  = BIS native close-bullet detection (danger cause 9)
+// false = bDetect script tracker
+// bcombat_ballistics_native_handler = false;
+
+// bCombat diagnostics (packed defaults: isDedicated, [0], !isDedicated)
+// Common levels (see addons/main/lib/debug.sqf):
+//   0 = startup/general, 1 = danger queue / FSM loop, 5 = suppression.fsm,
+//   6 = danger.fsm / tasks, 9 = incoming fire
+// bcombat_debug_enable = true;
+// bcombat_debug_levels = [0];
+// bcombat_debug_chat = false;
+
+// bDetect diagnostics (only used when bcombat_ballistics_native_handler = false)
+// Defaults when unset: false, [1, 9], false
+// Common levels: 0 = init, 1 = fired, 9 = detected
+// bdetect_debug_enable = true;
+// bdetect_debug_levels = [0, 1, 9];
+// bdetect_debug_chat = false;
+
+// Performance / scale knobs for crowded missions
+// bcombat_degradation_distance = 1250; // (meters) cutoff from nearest human player
+// bcombat_cqb_radar = true;            // disable for very high AI counts
+// bcombat_allow_hearing = true;        // disable for very high AI counts

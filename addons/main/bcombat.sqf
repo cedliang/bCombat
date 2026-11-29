@@ -25,8 +25,18 @@ bcombat_version 	= "0.18";
 // files preload
 // -----------------------------
 
-call compile preprocessFileLineNumbers "\@bcombat\lib\debug.sqf"; 
-call compile preprocessFileLineNumbers "\@bcombat\config.sqf"; 
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\debug.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\config.sqf";
+
+private _configSource = "packed defaults";
+if (isServer && isFilePatchingEnabled) then {
+	private _overridePath = "\@bcombat\config.sqf";
+	private _override = preprocessFileLineNumbers _overridePath;
+	if (_override isNotEqualTo "") then {
+		call compile _override;
+		_configSource = _overridePath;
+	};
+};
 
 // -----------------------------
 // Configuration defaults
@@ -182,12 +192,20 @@ if(isNil "bcombat_ballistics_native_handler") then { bcombat_ballistics_native_h
 // Libs loading
 // -----------------------------
 
+if (isDedicated) then {
+	private _detector = ["bDetect", "native"] select bcombat_ballistics_native_handler;
+	diag_log format [
+		"[bcombat] config=%1 enable=%2 detector=%3 native=%4 debugEnable=%5 debugLevels=%6 filePatching=%7",
+		_configSource, bcombat_enable, _detector, bcombat_ballistics_native_handler, bcombat_debug_enable, bcombat_debug_levels, isFilePatchingEnabled
+	];
+};
+
 if( !(bcombat_enable) ) exitWith{};
 
-call compile preprocessFileLineNumbers "\@bcombat\lib\common.sqf";  
-call compile preprocessFileLineNumbers "\@bcombat\lib\suppression.sqf"; 
-call compile preprocessFileLineNumbers "\@bcombat\lib\fsm.sqf";  
-call compile preprocessFileLineNumbers "\@bcombat\lib\task.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\common.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\suppression.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\fsm.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\task.sqf";
 
 bdetect_enable = false;
 
@@ -219,7 +237,7 @@ _nil = [] spawn
 		bdetect_bullet_max_height =  7.5;  					// (Meters) Maximum height on ground for bullet (to cause suppression)
 		
 		if( bdetect_enable ) then {
-			call compile preprocessFileLineNumbers "\@bcombat\bdetect.sqf"; 
+			call compile preprocessFileLineNumbers "\x\bcombat\addons\main\bdetect.sqf";
 			call bdetect_fnc_init;
 			waitUntil { !(isNil "bdetect_init_done") };
 		};

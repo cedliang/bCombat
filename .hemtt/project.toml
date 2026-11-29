@@ -1,0 +1,20 @@
+name = "bCombat"
+prefix = "bcombat"
+author = "fabrizio_T"
+mainprefix = "x"
+
+[version]
+major = 0
+minor = 18
+patch = 0
+git_hash = 0
+
+[files]
+include = [
+    "bcombat.paa",
+    "mod.cpp",
+    "config.sqf.example",
+    "readme.md",
+    "changelog.txt",
+    "features.txt",
+]

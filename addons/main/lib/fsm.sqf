@@ -34,7 +34,7 @@ bcombat_fnc_fsm_trigger =
 		
 		if( isNil "_fsm" ) then
 		{
-			_fsm = _unit execFSM "\@bcombat\fsm\suppression.fsm";
+			_fsm = _unit execFSM "\x\bcombat\addons\main\fsm\suppression.fsm";
 			_unit setVariable [ "bcombat_fsm", _fsm ];
 			
 			if( bcombat_debug_enable && side _unit == WEST) then {
