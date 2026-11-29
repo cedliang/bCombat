@@ -1,0 +1,58 @@
+// bCombat Headless Automated Test Suite Entrypoint
+// Executed automatically on the server at mission start (scheduled environment).
+
+if (!isServer) exitWith {};
+
+call compile preprocessFileLineNumbers "tests\helpers.sqf";
+
+diag_log "[BCOMBAT_TEST] SUITE_START";
+
+private _tests = [
+	["test_smoke_init", "tests\test_smoke_init.sqf"],
+	["test_degradation", "tests\test_degradation.sqf"],
+	["test_danger_queue", "tests\test_danger_queue.sqf"],
+	["test_suppression_fsm", "tests\test_suppression_fsm.sqf"],
+	["test_tasks", "tests\test_tasks.sqf"],
+	["test_hc_locality", "tests\test_hc_locality.sqf"]
+];
+
+private _passed = 0;
+private _failed = 0;
+private _skipped = 0;
+
+private _bootReady = [{ !isNil "bcombat_init_done" && { bcombat_init_done } }, 20, 0.1] call BCT_waitUntil;
+
+if (!_bootReady) then {
+	diag_log "[BCOMBAT_TEST] FAIL bootstrap: timed out waiting for bcombat_init_done";
+	_failed = 1;
+	diag_log format ["[BCOMBAT_TEST] SUITE_DONE total=%1 passed=%2 failed=%3 skipped=%4", 1, _passed, _failed, _skipped];
+} else {
+	// Briefly observe if an HC1 entity is present and already connected.
+	private _hcConnected = !isNil "HC1" && { !isNull HC1 } && { owner HC1 > 2 };
+	diag_log format ["[BCOMBAT_TEST] INFO bcombat_init_done=true hc1_connected=%1", _hcConnected];
+
+	{
+		_x params ["_testName", "_testPath"];
+		BCT_currentTest = _testName;
+		BCT_currentFailures = [];
+		BCT_currentSkipped = "";
+
+		call compile preprocessFileLineNumbers _testPath;
+
+		if (BCT_currentSkipped != "" && { count BCT_currentFailures == 0 }) then {
+			_skipped = _skipped + 1;
+			diag_log format ["[BCOMBAT_TEST] SKIP %1 (%2)", _testName, BCT_currentSkipped];
+		} else {
+			if (count BCT_currentFailures == 0) then {
+				_passed = _passed + 1;
+				diag_log format ["[BCOMBAT_TEST] PASS %1", _testName];
+			} else {
+				_failed = _failed + 1;
+				diag_log format ["[BCOMBAT_TEST] FAIL %1: %2", _testName, BCT_currentFailures joinString "; "];
+			};
+		};
+	} forEach _tests;
+
+	private _total = _passed + _failed + _skipped;
+	diag_log format ["[BCOMBAT_TEST] SUITE_DONE total=%1 passed=%2 failed=%3 skipped=%4", _total, _passed, _failed, _skipped];
+};

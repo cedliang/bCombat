@@ -39,6 +39,24 @@ hemtt utils pbo inspect .hemttout/build/addons/bcombat_main.pbo
    - With `-filePatching` enabled and `\@bcombat\config.sqf` mounted, set `bcombat_ballistics_native_handler = false;` (and optionally `bdetect_debug_enable = true; bdetect_debug_levels = [0,1,9];`), start the next mission without restarting Arma, and confirm the RPT logs `config=\@bcombat\config.sqf`, `detector=bDetect`, `native=false` along with independent bDetect diagnostics if enabled.
    - Use server-owned AI on both sides when testing server-side suppression.
 
+## Automated Testing
+
+bCombat includes a zero-host-pollution headless Arma 3 test harness (`tools/run_tests.py`) backed by Docker (`ghcr.io/brettmayson/arma3server/arma3server:latest`) and a persistent named Docker volume, plus a vendor-agnostic AI agent skill at [`.agents/skills/bcombat-testing/SKILL.md`](.agents/skills/bcombat-testing/SKILL.md).
+
+```bash
+# Offline harness self-test (PBO pack/unpack round-trip via HEMTT + RPT parser tests)
+python3 tools/run_tests.py self-test
+
+# One-time interactive seeding of Arma 3 Dedicated Server + CBA_A3 into the Docker volume
+python3 tools/run_tests.py seed
+
+# Run the headless dedicated-server contract suite (add --hc to include Headless Client HC1)
+python3 tools/run_tests.py
+python3 tools/run_tests.py --hc --verbose
+```
+
+See [`.agents/skills/bcombat-testing/SKILL.md`](.agents/skills/bcombat-testing/SKILL.md) for container mount details, flags (`--no-build`, `--timeout`, `--save-log`, `--image`, `--volume`), and instructions for adding new SQF tests under `tools/test_harness/bcombat_test.VR/tests/`.
+
 ---
 
 bCombat v0.18 [SP]

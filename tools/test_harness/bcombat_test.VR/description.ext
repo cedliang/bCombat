@@ -1,0 +1,11 @@
+disabledAI = 1;
+respawn = 0;
+author = "bCombat Test Harness";
+onLoadName = "bCombat Automated Test Suite";
+
+class Header
+{
+	gameType = "Coop";
+	minPlayers = 1;
+	maxPlayers = 8;
+};
