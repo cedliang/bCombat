@@ -38,5 +38,28 @@ if (hasInterface && { bcombat_enable } && { bcombat_startup_hint }) then {
 ["CAManBase", "Hit", { _this call bcombat_fnc_eh_hit; }, true, ["VirtualMan_F"]] call CBA_fnc_addClassEventHandler;
 ["CAManBase", "FiredMan", { _this call bcombat_fnc_eh_fired; }, true, ["VirtualMan_F"]] call CBA_fnc_addClassEventHandler;
 
+// Register MP hearing and grenade-detonation CBA events so every machine alerts its own local AI
+["bcombat_gunshot", {
+	params [["_shooter", objNull, [objNull]], ["_pos", [], [[]]], ["_maxdist", 0, [0]]];
+	if (!bcombat_enable || { !bcombat_allow_hearing } || { isNull _shooter } || { count _pos < 2 } || { _maxdist <= 0 }) exitWith {};
+	[_shooter, objNull, _pos, _maxdist] call bcombat_fnc_soundalert;
+}] call CBA_fnc_addEventHandler;
+
+["bcombat_grenadeExploded", {
+	params [["_shooter", objNull, [objNull]], ["_posASL", [], [[]]], ["_maxdist", bcombat_allow_hearing_grenade_distance, [0]]];
+	if (!bcombat_enable || { !bcombat_allow_hearing } || { isNull _shooter } || { count _posASL < 2 } || { _maxdist <= 0 }) exitWith {};
+	[_shooter, objNull, ASLToATL _posASL, _maxdist] call bcombat_fnc_soundalert;
+}] call CBA_fnc_addEventHandler;
+
+// Mark local player units on clients running @bcombat so Server avoids duplicating remote player hearing relays
+if (hasInterface) then {
+	["unit", {
+		params [["_newPlayer", objNull, [objNull]]];
+		if (!isNull _newPlayer && { local _newPlayer }) then {
+			_newPlayer setVariable ["bcombat_client_mod", true, true];
+		};
+	}, true] call CBA_fnc_addPlayerEventHandler;
+};
+
 // Launch the maintenance loop (body extracted to lib/maintenance.sqf in R8)
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\bcombat.sqf";

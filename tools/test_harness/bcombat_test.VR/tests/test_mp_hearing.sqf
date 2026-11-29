@@ -1,0 +1,182 @@
+// R4 contract test:
+// 1. bcombat_fnc_soundalert_grenade removed (replaced by Explode EH + bcombat_grenadeExploded).
+// 2. bcombat_fnc_danger with objNull escalates SAFE AI group to COMBAT.
+// 3. MiniGrenade (isKindOf "GrenadeHand") Explode EH alerts listener at true detonation position.
+// 4. bcombat_fnc_investigate respects bcombat_allow_investigate and local/is_ai_unit guards.
+// 5. Bidirectional MP hearing across Dedicated Server <-> HC1 when HC1 is connected.
+
+[isNil "bcombat_fnc_soundalert_grenade", "bcombat_fnc_soundalert_grenade should be removed in R4"] call BCT_assertTrue;
+
+// Disable degradation LOD during headless VR test (no human players connected) on both Server and HC1.
+private _origDegrade = bcombat_degradation_distance;
+["bcombat_degradation_distance", -1, 1, "mission"] remoteExec ["CBA_settings_fnc_set", 0];
+sleep 0.2;
+
+// --- 1. bcombat_fnc_danger with objNull ---
+private _dangerUnit = [west, [3100, 3000, 0]] call BCT_spawnUnit;
+_dangerUnit disableAI "MOVE";
+_dangerUnit setCombatMode "BLUE";
+(group _dangerUnit) setBehaviour "SAFE";
+[_dangerUnit, 4] call BCT_waitUnitInit;
+
+[behaviour _dangerUnit, "SAFE", "fresh unit should start SAFE before bcombat_fnc_danger"] call BCT_assertEqual;
+[_dangerUnit, objNull] call bcombat_fnc_danger;
+[behaviour _dangerUnit, "COMBAT", "bcombat_fnc_danger with objNull should escalate SAFE group to COMBAT"] call BCT_assertEqual;
+
+// --- 2. Grenade Explode EH alerts at true detonation position (MiniGrenade isKindOf GrenadeHand) ---
+private _gListener = [west, [3200, 3000, 0]] call BCT_spawnUnit;
+private _gThrower = [east, [3200, 3160, 0]] call BCT_spawnUnit; // 160m away (> 100m grenade hearing range)
+
+{
+	_x disableAI "MOVE";
+	_x disableAI "AUTOTARGET";
+	_x setCombatMode "BLUE";
+	_x allowDamage false;
+} forEach [_gListener, _gThrower];
+_gListener setDir 180; // facing away from thrower
+(group _gListener) setBehaviour "SAFE";
+
+[_gListener, 4] call BCT_waitUnitInit;
+[_gThrower, 4] call BCT_waitUnitInit;
+
+private _gren = createVehicle ["mini_Grenade", [3200, 3015, 0.5], [], 0, "CAN_COLLIDE"];
+_gren setShotParents [_gThrower, _gThrower];
+[_gThrower, "Throw", "MiniGrenadeMuzzle", "MiniGrenadeMuzzle", "mini_Grenade", "MiniGrenade", _gren] call bcombat_fnc_eh_fired;
+triggerAmmo _gren;
+
+private _grenHeard = [{ behaviour _gListener == "COMBAT" && { (_gListener getVariable ["bcombat_suppression_level", 0]) > 0 } }, 4, 0.05] call BCT_waitUntil;
+[_grenHeard, "MiniGrenade Explode EH should alert listener at detonation site (15m) even when thrower is 160m away"] call BCT_assertTrue;
+
+// --- 3. bcombat_fnc_investigate respects bcombat_allow_investigate ---
+private _origInvestigate = bcombat_allow_investigate;
+bcombat_allow_investigate = false;
+_dangerUnit setVariable ["bcombat_investigate_time", nil];
+[_dangerUnit, [3120, 3000, 0], 10] call bcombat_fnc_investigate;
+[isNil { _dangerUnit getVariable "bcombat_investigate_time" }, "bcombat_fnc_investigate should do nothing when bcombat_allow_investigate is false"] call BCT_assertTrue;
+bcombat_allow_investigate = true;
+[_dangerUnit, [3120, 3000, 0], 10] call bcombat_fnc_investigate;
+bcombat_allow_investigate = _origInvestigate;
+
+// --- 4. Live Dedicated <-> HC1 bidirectional MP gunfire hearing ---
+private _hcReady = [{ !isNil "HC1" && { !isNull HC1 } && { owner HC1 > 2 } }, 5, 0.25] call BCT_waitUntil;
+if (_hcReady) then {
+	private _hcOwner = owner HC1;
+
+	// 4a. HC1-owned shooter -> Server-owned SAFE listener (120m apart, listener facing away).
+	private _srvListener = [west, [3300, 3000, 0]] call BCT_spawnUnit;
+	private _hcShooter = [east, [3420, 3000, 0]] call BCT_spawnUnit;
+
+	{
+		_x disableAI "MOVE";
+		_x disableAI "AUTOTARGET";
+		_x setCombatMode "BLUE";
+		_x allowDamage false;
+	} forEach [_srvListener, _hcShooter];
+	_srvListener setDir 270; // facing west, away from east shooter
+	_hcShooter setDir 90;    // firing east, away from listener (so no Cause-9 bullet pass)
+	(group _srvListener) setBehaviour "SAFE";
+
+	[_srvListener, 4] call BCT_waitUnitInit;
+	[_hcShooter, 4] call BCT_waitUnitInit;
+
+	(group _hcShooter) setGroupOwner _hcOwner;
+	private _tx1 = [{ !local _hcShooter && { owner _hcShooter == _hcOwner } }, 8, 0.1] call BCT_waitUntil;
+	[_tx1, "HC shooter should transfer to HC1"] call BCT_assertTrue;
+
+	// Wait briefly for HC1 Local EH and ensure CBA degradation=-1 reached HC1, then fire a real round.
+	BCT_r4HcFired = nil;
+	[[_hcShooter], {
+		params ["_u"];
+		private _w = primaryWeapon _u;
+		private _m = (getArray (configFile >> "CfgWeapons" >> _w >> "muzzles")) param [0, _w];
+		if (_m == "this") then { _m = _w; };
+		private _startAmmo = _u ammo _w;
+		private _deadline = diag_tickTime + 4;
+		while { diag_tickTime < _deadline && { (_u ammo _w) >= _startAmmo } } do {
+			_u forceWeaponFire [_m, "Single"];
+			sleep 0.15;
+		};
+		BCT_r4HcFired = (_u ammo _w) < _startAmmo;
+		publicVariableServer "BCT_r4HcFired";
+	}] remoteExec ["spawn", _hcOwner];
+
+	private _hcFiredOk = [{ !isNil "BCT_r4HcFired" && { BCT_r4HcFired } }, 6, 0.1] call BCT_waitUntil;
+	[_hcFiredOk, "HC1-owned shooter should fire a live rifle round"] call BCT_assertTrue;
+	BCT_r4HcFired = nil;
+
+	private _srvHeard = [{ behaviour _srvListener == "COMBAT" && { (_srvListener getVariable ["bcombat_suppression_level", 0]) > 0 } }, 5, 0.1] call BCT_waitUntil;
+	[_srvHeard, "Server-owned SAFE AI should be alerted to COMBAT by HC1-owned gunfire"] call BCT_assertTrue;
+
+	// 4b. Server-owned shooter -> HC1-owned SAFE listener (120m apart, listener facing away).
+	private _hcListener = [west, [3600, 3000, 0]] call BCT_spawnUnit;
+	private _srvShooter = [east, [3720, 3000, 0]] call BCT_spawnUnit;
+
+	{
+		_x disableAI "MOVE";
+		_x disableAI "AUTOTARGET";
+		_x setCombatMode "BLUE";
+		_x allowDamage false;
+	} forEach [_hcListener, _srvShooter];
+	_hcListener setDir 270;
+	_srvShooter setDir 90;
+	(group _hcListener) setBehaviour "SAFE";
+
+	[_hcListener, 4] call BCT_waitUnitInit;
+	[_srvShooter, 4] call BCT_waitUnitInit;
+
+	(group _hcListener) setGroupOwner _hcOwner;
+	private _tx2 = [{ !local _hcListener && { owner _hcListener == _hcOwner } }, 8, 0.1] call BCT_waitUntil;
+	[_tx2, "HC listener should transfer to HC1"] call BCT_assertTrue;
+
+	// Wait for HC1 Local EH to finish local setup before firing on Server.
+	BCT_r4HcReady = nil;
+	[[_hcListener], {
+		params ["_u"];
+		private _deadline = diag_tickTime + 4;
+		waitUntil { diag_tickTime >= _deadline || { local _u && { _u getVariable ["bcombat_init_done", false] } } };
+		(group _u) setBehaviour "SAFE";
+		BCT_r4HcReady = local _u && { _u getVariable ["bcombat_init_done", false] };
+		publicVariableServer "BCT_r4HcReady";
+	}] remoteExec ["spawn", _hcOwner];
+	[{ !isNil "BCT_r4HcReady" && { BCT_r4HcReady } }, 6, 0.1] call BCT_waitUntil;
+	BCT_r4HcReady = nil;
+
+	// Fire a live round on Server.
+	private _sw = primaryWeapon _srvShooter;
+	private _sm = (getArray (configFile >> "CfgWeapons" >> _sw >> "muzzles")) param [0, _sw];
+	if (_sm == "this") then { _sm = _sw; };
+	private _sStartAmmo = _srvShooter ammo _sw;
+	private _sDeadline = diag_tickTime + 4;
+	while { diag_tickTime < _sDeadline && { (_srvShooter ammo _sw) >= _sStartAmmo } } do {
+		_srvShooter forceWeaponFire [_sm, "Single"];
+		sleep 0.15;
+	};
+	[(_srvShooter ammo _sw) < _sStartAmmo, "Server-owned shooter should fire a live rifle round"] call BCT_assertTrue;
+
+	// Probe HC1 listener state.
+	BCT_r4HcHeard = nil;
+	[[_hcListener], {
+		params ["_u"];
+		private _deadline = diag_tickTime + 4;
+		waitUntil {
+			diag_tickTime >= _deadline
+			|| { behaviour _u == "COMBAT" && { (_u getVariable ["bcombat_suppression_level", 0]) > 0 } }
+		};
+		BCT_r4HcHeard = [behaviour _u, _u getVariable ["bcombat_suppression_level", 0]];
+		publicVariableServer "BCT_r4HcHeard";
+	}] remoteExec ["spawn", _hcOwner];
+
+	private _hcProbeOk = [{ !isNil "BCT_r4HcHeard" }, 6, 0.1] call BCT_waitUntil;
+	[_hcProbeOk, "HC1 should report listener state after Server gunfire"] call BCT_assertTrue;
+	if (_hcProbeOk) then {
+		BCT_r4HcHeard params ["_hcBeh", "_hcSup"];
+		[_hcBeh, "COMBAT", "HC1-owned SAFE AI should escalate to COMBAT from Server gunfire"] call BCT_assertEqual;
+		[_hcSup > 0, format ["HC1-owned AI should receive suppression tick from Server gunfire (got %1)", _hcSup]] call BCT_assertTrue;
+	};
+	BCT_r4HcHeard = nil;
+
+	[[_srvListener, _hcShooter, _hcListener, _srvShooter]] call BCT_cleanup;
+};
+
+["bcombat_degradation_distance", _origDegrade, 1, "mission"] remoteExec ["CBA_settings_fnc_set", 0];
+[[_dangerUnit, _gListener, _gThrower]] call BCT_cleanup;

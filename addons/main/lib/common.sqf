@@ -668,97 +668,99 @@ bcombat_fnc_set_firemode = {
 // ---------------------------------------
 
 bcombat_fnc_eh_fired = {
+	params [
+		["_unit", objNull, [objNull]],
+		["_weapon", "", [""]],
+		["_muzzle", "", [""]],
+		["_mode", "", [""]],
+		["_ammo", "", [""]],
+		["_magazine", "", [""]],
+		["_bullet", objNull, [objNull]]
+	];
 
-	private ["_unit", "_weapon", "_muzzle", "_mode", "_ammo", "_magazine", "_bullet", "_bulletspeed", "_msg"];
-	
-	_unit = _this select 0; 
-	_weapon = _this select 1;
-	_muzzle = _this select 2;
-	//_mode = _this select 3;
-	//_ammo = _this select 4;
-	//_magazine = _this select 5;
-	_bullet = _this select 6;
-	_bulletspeed = speed _bullet / 3.6;
-	
-	if( [_unit] call bcombat_fnc_is_active && { [_unit] call bcombat_fnc_is_in_detail_range } ) then 
-	{
-		// throwing distance tweaks
-		if( _muzzle in ["HandGrenadeMuzzle", "SmokeShellMuzzle"] ) then
-		{
-			private ["_p", "_v", "_k", "_vx", "_vy", "_vz"]; 
-			
-			// Grenade
-			if( !(isNil {_unit getVariable ["bcombat_grenade_lock", nil ]}) ) then
-			{
-				_p = getPosASL _bullet;
-				_v = velocity _bullet;
-				_k = ( (( _unit getvariable "bcombat_grenade_distance")   ) / 65) ^ 0.5;
+	if (!bcombat_enable || { isNull _unit } || { !alive _unit } || { _unit isKindOf "VirtualMan_F" }) exitWith {};
 
-				_vx = (_v select 0) * _k * 1.0;
-				_vz = (_v select 1) * _k * 1.0;
-				_vy = (_vx ^ 2 + _vz ^ 2 ) ^ 0.5;//(_v select 2) * _k * 3;
-				
-				_bullet setPosASL [_p select 0, _p select 1, (_p select 2) + 0.5]; 
-				_bullet setvelocity [_vx, _vz, _vy];
-				
-				_unit setvariable ["bcombat_grenade_lock", nil];
-				_unit setvariable ["bcombat_grenade_distance", nil];
-				_unit setvariable ["bcombat_grenade_h", nil];
-			
-			}
-			else
-			{
-				if( !(isNil {_unit getVariable ["bcombat_smoke_grenade_lock", nil ]})  ) then 
-				{
-					_p = getPosASL _bullet;
-					_v = velocity _bullet;
-					_k = ( ((( _unit getvariable "bcombat_smoke_grenade_distance") * 1 ) min 100 )  / 45) ^ 0.5 ;
-					
-					_vx = (_v select 0) * _k * 0.5;
-					_vz = (_v select 1) * _k * 0.5;
-					//_vy = (_v select 2) * _k * 1.1;
-					_vy = ((_vx ^ 2 + _vz ^ 2 ) ^ 0.5) ;//(_v select 2) * _k * 3;
-					
-					_bullet setPosASL [_p select 0, _p select 1, (_p select 2) + 0.5]; 
-					_bullet setvelocity [_vx, _vz, _vy];
+	// 1. Local AI combat handling: throwable velocity override and fire timestamp for bcombat_fnc_stop
+	if ([_unit] call bcombat_fnc_is_ai_unit) then {
+		if (!isNull _bullet && { _muzzle in ["HandGrenadeMuzzle", "SmokeShellMuzzle"] } && { [_unit] call bcombat_fnc_is_in_detail_range }) then {
+			if (!isNil { _unit getVariable "bcombat_grenade_lock" }) then {
+				private _p = getPosASL _bullet;
+				private _v = velocity _bullet;
+				private _k = ((_unit getVariable ["bcombat_grenade_distance", 25]) / 65) ^ 0.5;
+				private _vx = (_v select 0) * _k;
+				private _vz = (_v select 1) * _k;
+				private _vy = (_vx ^ 2 + _vz ^ 2) ^ 0.5;
 
-					_unit setvariable ["bcombat_smoke_grenade_distance", nil];
-					_unit setvariable ["bcombat_smoke_grenade_lock", nil];
+				_bullet setPosASL [_p select 0, _p select 1, (_p select 2) + 0.5];
+				_bullet setVelocity [_vx, _vz, _vy];
+
+				_unit setVariable ["bcombat_grenade_lock", nil];
+				_unit setVariable ["bcombat_grenade_distance", nil];
+				_unit setVariable ["bcombat_grenade_h", nil];
+			} else {
+				if (!isNil { _unit getVariable "bcombat_smoke_grenade_lock" }) then {
+					private _p = getPosASL _bullet;
+					private _v = velocity _bullet;
+					private _k = (((_unit getVariable ["bcombat_smoke_grenade_distance", 45]) min 100) / 45) ^ 0.5;
+					private _vx = (_v select 0) * _k * 0.5;
+					private _vz = (_v select 1) * _k * 0.5;
+					private _vy = (_vx ^ 2 + _vz ^ 2) ^ 0.5;
+
+					_bullet setPosASL [_p select 0, _p select 1, (_p select 2) + 0.5];
+					_bullet setVelocity [_vx, _vz, _vy];
+
+					_unit setVariable ["bcombat_smoke_grenade_distance", nil];
+					_unit setVariable ["bcombat_smoke_grenade_lock", nil];
 				};
 			};
 		};
-		
-		if( bcombat_allow_hearing && { time - (_unit getVariable ["bcombat_fire_time", 0 ]) > 1 } ) then 
-		{
-			if( typeof _bullet == "GrenadeHand" 
-				//&& { isNil { _unit getVariable ["bcombat_smoke_grenade_lock", nil ] } } 
-			) then
-			{
-				"bcombat_stats_hear_grenade" call bcombat_fnc_increment_player_stat;
-				[ _unit, _bullet, getPosATL _bullet, bcombat_allow_hearing_grenade_distance ] spawn bcombat_fnc_soundalert_grenade;
-			} 
-			else 
-			{
-				if( _bulletspeed  > 360 
-					&& { !(currentWeapon _unit in ["Throw", "Put"]) } 
-					&& { !([_unit, _weapon] call bcombat_fnc_weapon_is_silenced) }					
+
+		_unit setVariable ["bcombat_fire_time", time];
+
+		if (bcombat_debug_enable) then {
+			private _msg = format ["bcombat_fnc_eh_fired() - unit=%1", _unit];
+			[_msg, 10] call bcombat_fnc_debug;
+		};
+	};
+
+	// 2. Hearing & grenade detonation relay:
+	// Originate on the shooter's local machine (AI on Server/HC or players with @bcombat),
+	// or on Server for remote players running without @bcombat (-serverMod compatibility).
+	// Throttled to <= 1 Hz per shooter via CBA_fnc_globalEvent so HCs/clients outside
+	// engine camera range still alert their local AI reliably.
+	if (
+		bcombat_allow_hearing
+		&& { !isNull _bullet }
+		&& {
+			local _unit
+			|| { isServer && { isPlayer _unit } && { !(_unit getVariable ["bcombat_client_mod", false]) } }
+		}
+		&& { [_unit] call bcombat_fnc_is_in_detail_range }
+	) then {
+		if (_bullet isKindOf "GrenadeHand") then {
+			"bcombat_stats_hear_grenade" call bcombat_fnc_increment_player_stat;
+			_bullet addEventHandler ["Explode", {
+				params ["_projectile", "_posASL"];
+				(getShotParents _projectile) params [["_parent", objNull], ["_instigator", objNull]];
+				private _shooter = [_parent, _instigator] select (!isNull _instigator);
+				if (!isNull _shooter && { bcombat_enable } && { bcombat_allow_hearing }) then {
+					["bcombat_grenadeExploded", [_shooter, _posASL, bcombat_allow_hearing_grenade_distance]] call CBA_fnc_globalEvent;
+				};
+			}];
+		} else {
+			if (time - (_unit getVariable ["bcombat_hearing_time", -10]) > 1) then {
+				private _bulletspeed = (speed _bullet) / 3.6;
+				if (
+					_bulletspeed > 360
+					&& { !(_weapon in ["Throw", "Put"]) }
+					&& { !([_unit, _weapon] call bcombat_fnc_weapon_is_silenced) }
 				) then {
+					_unit setVariable ["bcombat_hearing_time", time];
 					"bcombat_stats_hear" call bcombat_fnc_increment_player_stat;
-					[ _unit, _bullet, getPosATL _bullet, ( _bulletspeed  / bcombat_allow_hearing_coef) ] call bcombat_fnc_soundalert;
-				}
+					["bcombat_gunshot", [_unit, getPosATL _unit, _bulletspeed / bcombat_allow_hearing_coef]] call CBA_fnc_globalEvent;
+				};
 			};
 		};
-		
-		//[ _unit, objNull] call bcombat_fnc_danger;
-		_unit setVariable ["bcombat_fire_time", time]; 
-		
-		if( bcombat_debug_enable ) then {
-			_msg = format["bcombat_fnc_eh_fired() - unit=%1", _unit ];
-			[ _msg, 10 ] call bcombat_fnc_debug;
-		};
-	}
-	else
-	{
 	};
 };
 
@@ -1058,28 +1060,27 @@ bcombat_fnc_remove_nvg = {
 // ---------------------------------------
 
 // Benchmarking: 0.1s x 1000
-bcombat_fnc_danger =
-{
-	private [ "_unit", "_enemy", "_leader", "_grp", "_cmode"];
-	
-	_unit = _this select 0;	
-	_enemy = _this select 1;	
-	_leader = leader _unit;
-	
-	if( !(behaviour _leader in ["COMBAT", "STEALTH"]) && _unit distance _enemy < bcombat_danger_distance ) then
-	{
-		if( bcombat_debug_enable ) then {
-			_msg = format["bcombat_fnc_danger() - unit=%1, enemy=%2, distance=%3", _unit, _enemy,_unit distance _enemy ];
-			[ _msg, 50 ] call bcombat_fnc_debug;
+bcombat_fnc_danger = {
+	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
+
+	if (isNull _unit || { !alive _unit }) exitWith {};
+
+	private _grp = group _unit;
+	private _leader = leader _grp;
+
+	if (isNull _grp || { !local _grp } || { isPlayer _leader }) exitWith {};
+
+	if (
+		!(behaviour _leader in ["COMBAT", "STEALTH"])
+		&& { isNull _enemy || { _unit distance _enemy < bcombat_danger_distance } }
+	) then {
+		if (bcombat_debug_enable) then {
+			private _dist = if (isNull _enemy) then { -1 } else { _unit distance _enemy };
+			private _msg = format ["bcombat_fnc_danger() - unit=%1, enemy=%2, distance=%3", _unit, _enemy, _dist];
+			[_msg, 50] call bcombat_fnc_debug;
 		};
-		/*
-		if( !( isPlayer _leader ) ) then 
-		{
-			(group _unit) setSpeedMode "FULL";
-		};*/
-		
-		_leader setBehaviour "COMBAT";
-		
+
+		_grp setBehaviour "COMBAT";
 	};
 };
 
@@ -1394,20 +1395,6 @@ bcombat_fnc_stop = {
 	};
 };
 
-bcombat_fnc_soundalert_grenade = {
-
-	private [ "_unit", "_grenade", "_pos", "_maxdist"];
-	
-	_unit  = _this select 0;
-	_grenade = _this select 1;
-	_pos =  _this select 2;
-	_maxdist = _this select 3;
-	
-	waitUntil { isNull _grenade };
-
-	[ _unit, _grenade, _pos, _maxdist ] call bcombat_fnc_soundalert;
-};
-
 bcombat_fnc_unit_get_destination = {
 
 	private [ "_pos", "_dist" ];
@@ -1495,87 +1482,65 @@ bcombat_fnc_group_get_waypoint = {
 
 // Benchmarking: 0.78s x 1000
 bcombat_fnc_soundalert = {
+	params [
+		["_unit", objNull, [objNull]],
+		["_bullet", objNull, [objNull]],
+		["_pos", [], [[]]],
+		["_maxdist", 0, [0]]
+	];
 
-	private [ "_unit", "_bullet", "_pos", "_maxdist", "_units", "_groups", "_x", "_prec", "_ppos", "_wtype", "_nenemy" ];
+	if (isNull _unit || { count _pos < 2 } || { _maxdist <= 0 }) exitWith {};
 
-	_unit = _this select 0;
-	_bullet = _this select 1;
-	_pos =  (_this select 2) ;
-	_maxdist = _this select 3;
-	_units = (_pos nearEntities ["CAManBase", _maxdist]) - [_unit];
-	//_groups = [];
+	private _units = (_pos nearEntities ["CAManBase", _maxdist]) - [_unit];
 
 	{
-		if( [_x] call bcombat_fnc_is_active
+		if (
+			[_x] call bcombat_fnc_is_ai_unit
 			&& { _x == leader _x }
-			&& { !(isPlayer _x ) }
 			&& { [_x, _unit] call bcombat_fnc_is_enemy }
-			
 		) then {
-		
-			if( bcombat_debug_enable ) then {
-				_msg = format["bcombat_fnc_soundalert() - unit = %1, bullet = %2, distance = %3, prec = %4", _unit, _bullet, _pos distance _x, [_x, _unit] call bcombat_fnc_knprec];
-				[ _msg, 60 ] call bcombat_fnc_debug;   
+			private _posDist = _pos distance _x;
+			private _prec = [_x, _unit] call bcombat_fnc_knprec;
+
+			if (bcombat_debug_enable) then {
+				private _msg = format ["bcombat_fnc_soundalert() - unit = %1, bullet = %2, distance = %3, prec = %4", _unit, _bullet, _posDist, _prec];
+				[_msg, 60] call bcombat_fnc_debug;
 			};
-		
-			// player setVariable ["bcombat_stats_hear_raw", (player getVariable ["bcombat_stats_hear_raw", 0]) + 1];
-			// player globalchat format["%1 [%2/%4] HEARD -> %3", _unit, _maxdist, _x, _unit distance _x];
-			// diag_log format["%1 [%2] HEARD -> %3", _unit, _maxdist, _x];
-			
+
 			[_x, _unit] call bcombat_fnc_reveal;
-			
-			/*
-			// reveal once per group
-			if( !(group _x in _groups) ) then
-			{
-				_groups = _groups + [group _x];
-				[_x, _unit] call bcombat_fnc_reveal;
-			};*/
-			
-			if( !(isPlayer(leader _x)) && { [_x, _unit] call bcombat_fnc_knprec >= 2 } ) then
-			{
-				private ["_nenemy", "_d1", "_d2"];
-				
+
+			if (!(isPlayer (leader _x)) && { _prec >= 2 }) then {
+				private _grp = group _x;
+
 				// Switch to aware if needed
-				if( behaviour _x in ["SAFE"] ) then
-				{
-					_x setBehaviour "AWARE";
+				if (behaviour _x == "SAFE" && { local _grp }) then {
+					_grp setBehaviour "AWARE";
 				};
 
-				if ( _pos distance _x < bcombat_danger_distance ) then {
-					[ _x, objNull] call bcombat_fnc_danger;
+				if (_posDist < bcombat_danger_distance) then {
+					[_x, objNull] call bcombat_fnc_danger;
 				};
-				
-				if(  _x getVariable ["bcombat_suppression_level", 0] < 5) then {
-					[ _x, 10, 1, 0, 5 + random 10, 30 + random 30, objNull ] call bcombat_fnc_fsm_trigger;
+
+				if (_x getVariable ["bcombat_suppression_level", 0] < 5) then {
+					[_x, 10, 1, 0, 5 + random 10, 30 + random 30, objNull] call bcombat_fnc_fsm_trigger;
 				};
-				
-				if ( _x distance _unit < bcombat_investigate_max_distance 
-					&& { _x distance _unit > 25 }
-					// && { [_x, _unit] call bcombat_fnc_knprec > 5}
+
+				if (
+					_posDist < bcombat_investigate_max_distance
+					&& { _posDist > 25 }
 					&& { !([_x, _unit] call bcombat_fnc_is_visible) }
-					&& { time - ( _x getVariable ["bcombat_investigate_time", -15]) > 15  }
-					&& { [_x, _pos] call bcombat_fnc_unit_can_inspect_pos } 
-				) then
-				{
-				
+					&& { time - (_x getVariable ["bcombat_investigate_time", -15]) > 15 }
+					&& { [_x, _pos] call bcombat_fnc_unit_can_inspect_pos }
+				) then {
+					private _nenemy = _x findNearestEnemy _x;
 
-	
-//	player globalchat format["Sending %1 %2 meters away", _x, _x distance _unit];
-	
-					_nenemy = _x findNearestEnemy _x;
-					
-					if(  isNull _nenemy  || _nenemy == _unit  || assignedTarget _x == _unit ) then 
-					{
-						//_prec =  [_x, _unit] call bcombat_fnc_knprec;
-						//_ppos = [_pos, ((_pos distance _x) / 10) min _prec] call bcombat_fnc_random_pos; // perceived enemy position
-				
-						[_x, _pos, [_x, _unit] call bcombat_fnc_knprec] call bcombat_fnc_investigate;
+					if (isNull _nenemy || { _nenemy == _unit } || { assignedTarget _x == _unit }) then {
+						[_x, _pos, _prec] call bcombat_fnc_investigate;
 					};
 				};
 			};
 		};
-	} foreach _units;
+	} forEach _units;
 }; 
 
 bcombat_fnc_visibility_multiplier  = {
@@ -1941,58 +1906,42 @@ bcombat_fnc_targets =
 };
 
 bcombat_fnc_investigate = {
+	params [["_leader", objNull, [objNull]], ["_pos", [], [[]]], ["_prec", 0, [0]]];
 
-	private ["_leader", "_group", "_prec", "_unit", "_pos", "_rand", "_nearpos", "_unitsByDistance"];
-	
-	_leader = _this select 0;
-	_pos = _this select 1;
-	_prec = _this select 2;
-	_group = group _leader ;
-	//_rand = 0.9;
-	
-	_cnt = floor (random ((count units _group) / 2));
-	
-	//if( count units _group == 1 ) then { _rand = 0.45; };
-	//if( _pos distance _leader > 50 )  then { _rand = _rand / 2; };
-	
-	_unitsByDistance = [ units _group,[],{_pos distance _x},"ASCEND"] call BIS_fnc_sortBy;
-	
-//player globalchat format["----> %1 investigate [%2]", _leader, _rand];
-	
+	if (!bcombat_allow_investigate || { isNull _leader } || { count _pos < 2 }) exitWith {};
+
+	private _group = group _leader;
+	if (isNull _group) exitWith {};
+
+	private _groupUnits = units _group;
+	private _cnt = floor (random ((count _groupUnits) / 2));
+
+	private _sortable = _groupUnits apply { [_pos distanceSqr _x, _x] };
+	_sortable sort true;
+
 	{
-		if( 
-			canfire _x
-			&& { _cnt < 2 }
-			// && { random 1 < _rand }
-			//&& { _x != _leader || count units _group == 1}
-			&& { canMove _x }
-			//&& { [_x] call bcombat_fnc_in_formation }
-			&& { !(fleeing _x) }
-			&& { !(captive _x) }
-			&& { !( [_x] call bcombat_fnc_has_task ) }
-			&& { !( [_x] call bcombat_fnc_is_stopped ) }
-			
+		private _unit = _x select 1;
+
+		if (
+			_cnt < 2
+			&& { local _unit }
+			&& { [_unit] call bcombat_fnc_is_ai_unit }
+			&& { canFire _unit }
+			&& { canMove _unit }
+			&& { !(fleeing _unit) }
+			&& { !(captive _unit) }
+			&& { !([_unit] call bcombat_fnc_has_task) }
+			&& { !([_unit] call bcombat_fnc_is_stopped) }
 		) then {
-		
-// player globalchat format["--------------> %1 investigate %2 [d=%3]", _x, _pos, _pos distance _x];
-			if( _prec > 5 ) then 
-			{
-				_nearpos = [_pos, (_prec min ((_leader distance _pos) / 2) ) max 5 ] call bcombat_fnc_random_pos;
-				_x domove _nearpos;
-				//player setpos _nearpos;
-				//hintc("NEAR");
-			}
-			else
-			{
-				_x domove _pos;
-				//player setpos _pos;
-				//hintc("EXACT");
+			if (_prec > 5) then {
+				private _nearpos = [_pos, (_prec min ((_leader distance _pos) / 2)) max 5] call bcombat_fnc_random_pos;
+				_unit doMove _nearpos;
+			} else {
+				_unit doMove _pos;
 			};
-			
+
 			_leader setVariable ["bcombat_investigate_time", time];
-			
 			_cnt = _cnt + 1;
 		};
-	
-	} foreach _unitsByDistance;
+	} forEach _sortable;
 };
