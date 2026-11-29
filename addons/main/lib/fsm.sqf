@@ -13,7 +13,7 @@ bcombat_fnc_fsm_trigger =
 	
 	// if( isNil { _penalty } ) then { _penalty = 0; };
 
-	if ( !(isPlayer _unit ) && { [_unit] call bcombat_fnc_is_active } ) then //&& lifestate _unit == "HEALTHY"
+	if ([_unit] call bcombat_fnc_is_ai_unit && { !(captive _unit) } && { !(fleeing _unit) }) then //&& lifestate _unit == "HEALTHY"
 	{
 		if (_penalty > 5) then {
 			[ _unit, _enemy] call bcombat_fnc_danger;

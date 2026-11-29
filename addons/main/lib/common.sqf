@@ -112,43 +112,51 @@ bcombat_fnc_in_player_group = {
 
 // Benchmarking: 0.13s x 1000
 bcombat_fnc_is_active = {	// bCombat is on, unit is man, alive, activated and on foot
+	params [["_unit", objNull, [objNull]]];
 
-	private [ "_unit", "_ret" ];
-	
-	_unit = _this select 0;
-	_ret = false;
-	
-	// diag_log format["%1 - unit=%2 isplayer=%3 - %4 - %5", time, _unit, isplayer _unit, (_unit call BIS_fnc_isCurator), _unit call bcombat_fnc_is_curator ];
-	
-	if( bcombat_enable 
-		&& !(isNil "bcombat_init_done")
-		&& { _unit getVariable ["bcombat_init_done", false ] }
+	if (isNull _unit) exitWith { false };
+
+	private _ret = false;
+
+	if (
+		bcombat_enable
+		&& { !isNil "bcombat_init_done" }
+		&& { _unit getVariable ["bcombat_init_done", false] }
 		&& { alive _unit }
 		&& { local _unit }
 		&& { simulationEnabled _unit }
 		&& { (vehicle _unit) isKindOf "CAManBase" }
 		&& { str (side _unit) != "CIV" }
-		&& { vehicle _unit == _unit }
-	) then
-	{
-		if( count bcombat_allowed_sides > 0
-			|| count bcombat_allowed_groups > 0
-			|| count bcombat_allowed_units > 0 ) then
-		{
-			if(  side _unit in bcombat_allowed_sides 
-			 || group _unit in bcombat_allowed_groups 
-			 || _unit in bcombat_allowed_units) then
-			{
+		&& { isNull objectParent _unit }
+	) then {
+		if (
+			count bcombat_allowed_sides > 0
+			|| { count bcombat_allowed_groups > 0 }
+			|| { count bcombat_allowed_units > 0 }
+		) then {
+			if (
+				side _unit in bcombat_allowed_sides
+				|| { group _unit in bcombat_allowed_groups }
+				|| { _unit in bcombat_allowed_units }
+			) then {
 				_ret = true;
 			};
-		}
-		else
-		{
+		} else {
 			_ret = true;
 		};
 	};
 
 	_ret
+};
+
+// Active AI-control predicate: excludes players and Zeus/Curator remote-controlled units.
+bcombat_fnc_is_ai_unit = {
+	params [["_unit", objNull, [objNull]]];
+
+	[_unit] call bcombat_fnc_is_active
+	&& { !isPlayer _unit }
+	&& { isNull (remoteControlled _unit) }
+	&& { isNull (_unit getVariable ["BIS_fnc_moduleRemoteControl_owner", objNull]) }
 };
 
 // Benchmarking: <0.1s x 1000
@@ -764,28 +772,23 @@ bcombat_fnc_eh_fired = {
 };
 
 bcombat_fnc_eh_hit = {
+	params ["_unit", "_enemy", "_damage"];
 
-	private ["_unit", "_enemy", "_damage", "_isenemy"];
-	
-	_unit = _this select 0;
-	_enemy = _this select 1; 
-	_damage = _this select 2;
-	_isenemy = [_unit, _enemy ] call bcombat_fnc_is_enemy;
-	
-	if( _damage > .01 && { _isenemy || isNull _enemy }  && { [_unit] call bcombat_fnc_is_active } ) then 
-	{
-		//	player globalchat format["%1 hit by %2 (%3)", _unit, _enemy, _damage];
-		[ _unit, 11, bcombat_penalty_wounded, time + 5 + random 5, time + 10 + random 5, time + 15 + random 15, _enemy ] call bcombat_fnc_fsm_trigger;
-		
-		if( _isenemy 
+	if (isNull _unit || { !local _unit }) exitWith {};
+
+	private _isenemy = [_unit, _enemy] call bcombat_fnc_is_enemy;
+
+	if (_damage > .01 && { _isenemy || { isNull _enemy } } && { [_unit] call bcombat_fnc_is_ai_unit }) then {
+		[_unit, 11, bcombat_penalty_wounded, time + 5 + random 5, time + 10 + random 5, time + 15 + random 15, _enemy] call bcombat_fnc_fsm_trigger;
+
+		if (
+			_isenemy
 			&& { [_unit, _enemy] call bcombat_fnc_knprec < 2 }
-			&& { _unit ammo (currentWeapon _unit) > 0  }
-			&& { canfire _unit }
-			//&& { [_unit, _shooter] call bcombat_fnc_relativeDirTo < 75 }
+			&& { _unit ammo (currentWeapon _unit) > 0 }
+			&& { canFire _unit }
 			&& { _unit getVariable ["bcombat_suppression_level", 0] < 50 }
 		) then {
 			[_unit, "bcombat_fnc_task_fire", BCOMBAT_TASK_PRIO_HIT_RETURN_FIRE, [_enemy, 2]] call bcombat_fnc_task_set;
-			// player globalchat format["%1 RETURN FIRE ON by %2", _unit, _enemy];
 		};
 	};
 };
@@ -846,45 +849,38 @@ bcombat_fnc_eh_killed = {
 };
 
 // Benchmarking: 0.16s x 1000
-bcombat_fnc_unit_skill_set = 
-{
-	private [ "_unit", "_skill", "_k" ];
-	
-	_unit = _this select 0;
-	_skill = _this select 1;
+bcombat_fnc_unit_skill_set = {
+	params [["_unit", objNull, [objNull]], ["_skill", 0.5, [0]]];
 
-	if( isNil { _unit getVariable [ "bcombat_skill_orig", nil] } ) then
-	{
-		_unit setVariable [ "bcombat_skill_orig", skill _unit ];
+	if (isNull _unit || { !local _unit } || { isPlayer _unit }) exitWith {};
+
+	if (isNil { _unit getVariable "bcombat_skill_orig" }) then {
+		_unit setVariable ["bcombat_skill_orig", skill _unit, true];
 	};
-	
+
 	_unit setSkill ((_skill * bcombat_skill_multiplier) ^ bcombat_skill_linearity);
-	// hintc format["%1 %2 %3", _unit, _unit skill "general", _unit skill "aimingAccuracy" ];
-	
-	_k = _skill ^ .5 ;
-	
-	_unit setskill [ "Commanding", _k];
-	_unit setSkill [ "courage", _k min 0.9];
-	_unit setSkill [ "AimingSpeed", _k];
-	// _unit setSkill [ "aimingShake", _k];
-	//_unit setSkill [ "SpotTime", _k];
-	//_unit setskill [ "Endurance", _k];
-	
-	if( [currentWeapon _unit] call bcombat_fnc_is_mgun ) then {
-		_unit setSkill [ "aimingAccuracy", (_skill ^ 0.75) ];
+
+	private _k = _skill ^ 0.5;
+
+	_unit setSkill ["Commanding", _k];
+	_unit setSkill ["courage", _k min 0.9];
+	_unit setSkill ["AimingSpeed", _k];
+
+	if ([currentWeapon _unit] call bcombat_fnc_is_mgun) then {
+		_unit setSkill ["aimingAccuracy", (_skill ^ 0.75)];
 	};
 
-	_unit setVariable [ "bcombat_skill", _skill ];
-	_unit setVariable [ "bcombat_skill_sh", _skill];
-	_unit setVariable [ "bcombat_skill_sd", _skill];
-	_unit setVariable [ "bcombat_skill_st", _skill];
-	_unit setVariable [ "bcombat_skill_cm", _skill];
-	_unit setVariable [ "bcombat_skill_ac", _unit skill "aimingAccuracy"];
-	_unit setVariable [ "bcombat_skill_cr", _unit skill "courage"];
-	
-	if( bcombat_debug_enable ) then {
-		_msg = format["bcombat_fnc_unit_skill_set() - unit=%1, weapon=%2, exp=%3, general=%4, accuracy=%5, skill=%6,", _unit, primaryWeapon _unit, 0, _unit skill "general", _unit skill "aimingAccuracy", skill _unit];
-		[ _msg, 2 ] call bcombat_fnc_debug;
+	_unit setVariable ["bcombat_skill", _skill];
+	_unit setVariable ["bcombat_skill_sh", _skill];
+	_unit setVariable ["bcombat_skill_sd", _skill];
+	_unit setVariable ["bcombat_skill_st", _skill];
+	_unit setVariable ["bcombat_skill_cm", _skill];
+	_unit setVariable ["bcombat_skill_ac", _unit skill "aimingAccuracy"];
+	_unit setVariable ["bcombat_skill_cr", _unit skill "courage"];
+
+	if (bcombat_debug_enable) then {
+		private _msg = format ["bcombat_fnc_unit_skill_set() - unit=%1, weapon=%2, exp=%3, general=%4, accuracy=%5, skill=%6,", _unit, primaryWeapon _unit, 0, _unit skill "general", _unit skill "aimingAccuracy", skill _unit];
+		[_msg, 2] call bcombat_fnc_debug;
 	};
 };
 
@@ -914,99 +910,157 @@ bcombat_fnc_blacklist_purge = {
 };
 
 bcombat_fnc_set_min_group_skill = {
+	params [["_unit", objNull, [objNull]], ["_skill", 0, [0]]];
 
-	private["_unit", "_skill"];
-	
-	_unit = _this select 0;
-	_skill = _this select 1;
-	
-	if ( [_unit] call bcombat_fnc_in_player_group
-		&& { _skill > _unit getVariable [ "bcombat_skill", skill _unit ] }
+	if (isNull _unit || { !local _unit } || { isPlayer _unit }) exitWith {};
+
+	if (
+		[_unit] call bcombat_fnc_in_player_group
+		&& { _skill > (_unit getVariable ["bcombat_skill", skill _unit]) }
 	) then {
-	
-		[_unit, _skill ] call bcombat_fnc_unit_skill_set;
-		// player globalchat format ["%1 is given %2 skill", _unit, bcombat_skill_min_player_group];
-	}
-	else
-	{
-		if ( !([_unit] call bcombat_fnc_in_player_group)
-			&& { _unit getVariable [ "bcombat_skill_orig", skill _unit ] < _unit getVariable [ "bcombat_skill", skill _unit ] }
+		[_unit, _skill] call bcombat_fnc_unit_skill_set;
+		[_unit, _unit getVariable ["bcombat_suppression_level", 0]] call bcombat_fnc_suppression_apply_skills;
+	} else {
+		private _origSkill = _unit getVariable ["bcombat_skill_orig", skill _unit];
+		if (
+			!([_unit] call bcombat_fnc_in_player_group)
+			&& { _origSkill < (_unit getVariable ["bcombat_skill", skill _unit]) }
 		) then {
-			[_unit, _unit getVariable [ "bcombat_skill_orig", skill _unit ] ] call bcombat_fnc_unit_skill_set;
-			// player globalchat format ["%1 has skill reset to %2", _unit, _unit getVariable [ "bcombat_skill_orig", skill _unit ]];
+			[_unit, _origSkill] call bcombat_fnc_unit_skill_set;
+			[_unit, _unit getVariable ["bcombat_suppression_level", 0]] call bcombat_fnc_suppression_apply_skills;
 		};
 	};
 };
-				
+
+// Locality-bound setup executed on initial owner (after one-time init) and on new owner upon locality gain.
+bcombat_fnc_unit_setup_local = {
+	params [["_unit", objNull, [objNull]]];
+
+	if (
+		isNull _unit
+		|| { !local _unit }
+		|| { !alive _unit }
+		|| { isPlayer _unit }
+		|| { _unit isKindOf "VirtualMan_F" }
+	) exitWith {};
+
+	if (!bcombat_allow_fatigue) then {
+		_unit enableFatigue false;
+	};
+
+	private _origSkill = _unit getVariable ["bcombat_skill_orig", skill _unit];
+	[_unit, _origSkill] call bcombat_fnc_unit_skill_set;
+
+	_unit setVariable ["bcombat_suppression_level", 0];
+	_unit setVariable ["bcombat_suppression_penalty", 0];
+	_unit setVariable ["bcombat_suppression_event", 0];
+	_unit setVariable ["bcombat_suppression_enemy", objNull];
+	_unit setVariable ["bcombat_init_done", true];
+
+	[_unit, 0] call bcombat_fnc_suppression_apply_skills;
+};
+
+// One-time authoritative unit initialization (bound to CAManBase InitPost, excluding VirtualMan_F).
+bcombat_fnc_on_unit_init_post = {
+	params [["_unit", objNull, [objNull]]];
+
+	if (
+		isNull _unit
+		|| { !bcombat_enable }
+		|| { !local _unit }
+		|| { !alive _unit }
+		|| { isPlayer _unit }
+		|| { _unit isKindOf "VirtualMan_F" }
+	) exitWith {};
+
+	if (isNil { _unit getVariable "bcombat_initialized" }) then {
+		if (isNil { _unit getVariable "bcombat_skill_orig" }) then {
+			_unit setVariable ["bcombat_skill_orig", skill _unit, true];
+		};
+
+		private _isEligibleCombatant =
+			side _unit != civilian
+			&& {
+				(
+					count bcombat_allowed_sides == 0
+					&& { count bcombat_allowed_groups == 0 }
+					&& { count bcombat_allowed_units == 0 }
+				)
+				|| { side _unit in bcombat_allowed_sides }
+				|| { group _unit in bcombat_allowed_groups }
+				|| { _unit in bcombat_allowed_units }
+			};
+
+		if (_isEligibleCombatant) then {
+			if (bcombat_remove_nvgoggles) then {
+				[_unit] call bcombat_fnc_remove_nvg;
+			};
+
+			if (bcombat_allow_grenades && { bcombat_grenades_additional_number > 0 }) then {
+				for "_n" from 1 to bcombat_grenades_additional_number do {
+					_unit addMagazine "HandGrenade";
+				};
+			};
+
+			if (bcombat_allow_smoke_grenades && { bcombat_smoke_grenades_additional_number > 0 }) then {
+				for "_n" from 1 to bcombat_smoke_grenades_additional_number do {
+					_unit addMagazine "SmokeShell";
+				};
+			};
+		};
+
+		_unit setVariable ["bcombat_initialized", true, true];
+	};
+
+	[_unit] call bcombat_fnc_unit_setup_local;
+};
+
+// Locality transfer handler (bound to CAManBase Local, excluding VirtualMan_F).
+bcombat_fnc_on_unit_local = {
+	params [["_unit", objNull, [objNull]], ["_isLocal", false, [false]]];
+
+	if (isNull _unit || { _unit isKindOf "VirtualMan_F" }) exitWith {};
+
+	if (!_isLocal) exitWith {
+		// Lost locality: cancel local handles and clear transient local state
+		// without executing AL/EG unit mutations on the now-remote unit.
+		[_unit] call bcombat_fnc_task_clear;
+		[_unit] call bcombat_fnc_stop_clear;
+		_unit setVariable ["bcombat_cqb_lock", nil];
+		_unit setVariable ["bcombat_suppression_level", 0];
+		_unit setVariable ["bcombat_suppression_penalty", 0];
+		_unit setVariable ["bcombat_suppression_event", 0];
+		_unit setVariable ["bcombat_suppression_enemy", objNull];
+		_unit setVariable ["bcombat_fsm", nil];
+		_unit setVariable ["bcombat_degradation_cache", nil];
+		_unit setVariable ["bcombat_init_done", nil];
+	};
+
+	// Gained locality
+	if (!bcombat_enable || { !alive _unit } || { isPlayer _unit }) exitWith {};
+
+	if (isNil { _unit getVariable "bcombat_initialized" }) then {
+		[_unit] call bcombat_fnc_on_unit_init_post;
+	} else {
+		[_unit] call bcombat_fnc_unit_setup_local;
+	};
+};
+
+// Compatibility wrapper preserving legacy `_unit call bcombat_fnc_unit_initialize` entry point.
 bcombat_fnc_unit_initialize = {
-
-	private ["_e", "_n"];
-
-	//player globalchat format["Initializing %1 ...", _this];
-	
-	if( bcombat_remove_nvgoggles ) then
-	{
-		_this call bcombat_fnc_remove_nvg;
-	};
-
-	if( !(bcombat_allow_fatigue) ) then
-	{
-		_this enableFatigue false;
-	};
-	
-	[_this, skill _this] call bcombat_fnc_unit_skill_set;
-
-	if( isNil { _this getvariable ["bcombat_eh_fired", nil ] } ) then {
-		_e = _this addEventHandler ["Fired", bcombat_fnc_eh_fired];
-		_this setvariable ["bcombat_eh_fired", _e ];
-	};
-
-	if( isNil { _this getvariable ["bcombat_fnc_eh_hit", nil ] } ) then {
-		_e = _this addEventHandler ["Hit", bcombat_fnc_eh_hit];
-		_this setvariable [ "bcombat_eh_hit", _e ];
-	};
-
-	//if( isNil { _this getvariable ["bcombat_fnc_eh_killed", nil ] } ) then {
-	//	_e = _this addEventHandler ["Killed", bcombat_fnc_eh_killed];
-	//	_this setvariable [ "bcombat_eh_killed", _e ];
-	//};
-
-	//if( isNil { _this getvariable ["bcombat_eh_handledamage", nil ] } ) then {
-	//	_e = _this addEventHandler ["HandleDamage", bcombat_fnc_eh_handledamage]; 
-	//	_this setvariable ["bcombat_eh_handledamage", _e ];
-	//};
-	
-	_this setVariable ["bcombat_init_done", true ];
-	
-	if( [_this] call bcombat_fnc_is_active
-		&& bcombat_allow_grenades 
-		&& bcombat_grenades_additional_number > 0) then
-	{
-		for "_n" from 0 to bcombat_grenades_additional_number step 1 do 
-		{
-			_this addMagazine "HandGrenade"; 
-		};
-	};
-	
-	if( [_this] call bcombat_fnc_is_active
-		&& bcombat_allow_smoke_grenades 
-		&& bcombat_smoke_grenades_additional_number > 0) then
-	{
-		for "_n" from 0 to bcombat_smoke_grenades_additional_number step 1 do 
-		{
-			_this addMagazine "SmokeShell"; 
-		};
-	};
+	private _unit = if (_this isEqualType []) then { _this param [0, objNull, [objNull]] } else { _this };
+	[_unit] call bcombat_fnc_on_unit_init_post;
 };
 
 bcombat_fnc_remove_nvg = {
+	private _unit = if (_this isEqualType []) then { _this param [0, objNull, [objNull]] } else { _this };
 
-	_this unassignitem "NVGoggles"; 
-	_this unassignitem "NVGoggles_OPFOR"; 
-	_this unassignitem "NVGoggles_INDEP"; 
-	_this removeitem "NVGoggles";
-	_this removeitem "NVGoggles_OPFOR";
-	_this removeitem "NVGoggles_INDEP";
+	if (isNull _unit || { !local _unit } || { isPlayer _unit }) exitWith {};
+
+	private _nvg = hmd _unit;
+	if (_nvg != "") then {
+		_unit unlinkItem _nvg;
+	};
 };
 
 // ---------------------------------------
@@ -1248,7 +1302,7 @@ bcombat_fnc_stop_clear = {
 bcombat_fnc_stop = {
 	params ["_unit", "_timeout", "_timeout_max", "_timeout_fire", ["_enemydist", 0]];
 
-	if (isNull _unit || { !(alive _unit) } || { !(local _unit) } || { isPlayer _unit }) exitWith {};
+	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith {};
 
 	_unit setVariable ["bcombat_stop_dt", _timeout_fire];
 	_unit setVariable ["bcombat_stop_t1", time + _timeout];
@@ -1299,7 +1353,7 @@ bcombat_fnc_stop = {
 						isNull _unit
 						|| { !(alive _unit) }
 						|| { !(local _unit) }
-						|| { !([_unit] call bcombat_fnc_is_active) }
+						|| { !([_unit] call bcombat_fnc_is_ai_unit) }
 						|| { _stopow && (((leader _unit) distance _unit) > (bcombat_stop_overwatch_max_distance select 1) || leader _unit == _unit) }
 						|| { time > _unit getVariable ["bcombat_stop_t2", 0] }
 						|| { time > _unit getVariable ["bcombat_stop_t1", 0] && { time - (_unit getVariable ["bcombat_fire_time", 0]) > _unit getVariable ["bcombat_stop_dt", 0] } }

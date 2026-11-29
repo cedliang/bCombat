@@ -26,33 +26,37 @@ bcombat = true; // avoid having multiple instances running
 			// diag_log format["%1 - looping internal", time];
 			
 			{
-				_unit = _x;
-				
-				if( isNil { _unit getvariable ["bcombat_init_done", nil ] } ) then 
-				{
-					_unit call bcombat_fnc_unit_initialize;
+				private _unit = _x;
+
+				// Fallback init for units spawned while bcombat_enable was false
+				if (
+					local _unit
+					&& { alive _unit }
+					&& { !isPlayer _unit }
+					&& { !(_unit isKindOf "VirtualMan_F") }
+					&& { !(_unit getVariable ["bcombat_init_done", false]) }
+				) then {
+					[_unit] call bcombat_fnc_on_unit_init_post;
 				};
-					
-				if(  [_unit] call bcombat_fnc_is_active ) then 
-				{
+
+				if ([_unit] call bcombat_fnc_is_ai_unit) then {
 					/*	if(  _unit ammo (currentweapon _unit) ==0) then { hintc format["%1 ... %2 ... %3", _unit, (currentweapon _unit), _unit ammo (currentweapon _unit)]; }; */
-					
-					_unit setskill [ "SpotDistance", ( _unit getVariable [ "bcombat_skill_sd", 0] )  * ( _unit call bcombat_fnc_visibility_multiplier ) ];
-					
-					if( behaviour (leader _unit) == "COMBAT" && speedMode (group _unit) != "FULL") then {
+
+					[_unit, _unit getVariable ["bcombat_suppression_level", 0]] call bcombat_fnc_suppression_apply_skills;
+
+					if (behaviour (leader _unit) == "COMBAT" && { speedMode (group _unit) != "FULL" }) then {
 						(group _unit) setSpeedMode "FULL";
 					};
-					
-					if( bcombat_skill_min_player_group > 0 ) then {
+
+					if (bcombat_skill_min_player_group > 0) then {
 						[_unit, bcombat_skill_min_player_group] call bcombat_fnc_set_min_group_skill;
 					};
-					
-					if( 
-						!(isPlayer _unit)
-						&& { !(isPlayer (leader  _unit)) }
-						&& { !(fleeing _unit) } 
-						&& { !(captive _unit) } 
-						&& { behaviour _unit == "COMBAT" } 
+
+					if (
+						!(isPlayer (leader _unit))
+						&& { !(fleeing _unit) }
+						&& { !(captive _unit) }
+						&& { behaviour _unit == "COMBAT" }
 					) then {
 						// unstuck unit
 						if( 

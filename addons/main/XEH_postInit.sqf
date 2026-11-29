@@ -32,5 +32,11 @@ if (hasInterface && { bcombat_enable } && { bcombat_startup_hint }) then {
 	hintSilent format ["%1 v%2 started", bcombat_short_name, bcombat_version];
 };
 
+// Register authoritative class event handlers once per machine (excluding VirtualMan_F / HCs / Curators)
+["CAManBase", "InitPost", { _this call bcombat_fnc_on_unit_init_post; }, true, ["VirtualMan_F"], true] call CBA_fnc_addClassEventHandler;
+["CAManBase", "Local", { _this call bcombat_fnc_on_unit_local; }, true, ["VirtualMan_F"]] call CBA_fnc_addClassEventHandler;
+["CAManBase", "Hit", { _this call bcombat_fnc_eh_hit; }, true, ["VirtualMan_F"]] call CBA_fnc_addClassEventHandler;
+["CAManBase", "FiredMan", { _this call bcombat_fnc_eh_fired; }, true, ["VirtualMan_F"]] call CBA_fnc_addClassEventHandler;
+
 // Launch the maintenance loop (body extracted to lib/maintenance.sqf in R8)
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\bcombat.sqf";

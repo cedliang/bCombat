@@ -51,16 +51,112 @@ private _initialized = [_unit, 8] call BCT_waitUnitInit;
 
 [_initialized, "unit should initialize on server before HC transfer"] call BCT_assertTrue;
 [local _unit, "unit should initially be local to server"] call BCT_assertTrue;
+[_unit getVariable ["bcombat_initialized", false], "bcombat_initialized should be true on server before HC transfer"] call BCT_assertTrue;
+
+private _origSkill = _unit getVariable "bcombat_skill_orig";
+private _baseAc = _unit getVariable "bcombat_skill_ac";
+private _origMags = count (magazines _unit);
+
+// Suppress unit and start an active stop + task on Server before handing off to HC1.
+private _fsm = [_unit, 1, 80, time + 20, time + 25, time + 30, objNull] call bcombat_fnc_fsm_trigger;
+private _suppressedOnServer = [{ (_unit skill "aimingAccuracy") < (_baseAc - 0.05) }, 3, 0.05] call BCT_waitUntil;
+[_suppressedOnServer, "unit should be suppressed on server before HC transfer"] call BCT_assertTrue;
+
+// Register a temporary synthetic task and start both a task and a stop on Server before handoff.
+bcombat_task_registry set [
+	"bcombat_test_hc_task",
+	[
+		{
+			params ["_u"];
+			sleep 15;
+			[_u, _thisScript, true] call bcombat_fnc_task_self_clear;
+		},
+		{
+			params ["_u"];
+			_u setVariable ["bcombat_test_hc_task_cleaned", true];
+		}
+	]
+];
+private _taskStarted = [_unit, "bcombat_test_hc_task", 50, []] call bcombat_fnc_task_set;
+[_taskStarted, "test task should start on server before transfer"] call BCT_assertTrue;
+
+[_unit, 10, 15, 2, 0] call bcombat_fnc_stop;
+[[_unit] call bcombat_fnc_is_stopped, "bcombat_fnc_stop should be active on server before transfer"] call BCT_assertTrue;
 
 private _grp = group _unit;
 private _transferIssued = _grp setGroupOwner _hcOwner;
 [_transferIssued, "setGroupOwner to HC1 should return true"] call BCT_assertTrue;
 
-private _transferred = [{ !isNull _unit && { !local _unit } && { owner _unit == _hcOwner } }, 10, 0.2] call BCT_waitUntil;
+private _transferred = [{ !isNull _unit && { !local _unit } && { owner _unit == _hcOwner } }, 10, 0.1] call BCT_waitUntil;
 [_transferred, "unit locality should transfer to HC1"] call BCT_assertTrue;
 [alive _unit, "unit should remain alive after HC transfer"] call BCT_assertTrue;
 
-// Give HC a brief tick to verify zero runtime script errors on the transferred unit.
-sleep 1;
+// Old owner (Server) must cancel local task/stop handles and exit suppression.fsm cleanly.
+private _oldOwnerCleaned = [{
+	!([_unit] call bcombat_fnc_has_task)
+	&& { !([_unit] call bcombat_fnc_is_stopped) }
+	&& { completedFSM _fsm }
+}, 5, 0.05] call BCT_waitUntil;
+[_oldOwnerCleaned, "server should clear task, stop, and suppression FSM upon losing locality"] call BCT_assertTrue;
+[isNil { _unit getVariable "bcombat_init_done" }, "server should clear local bcombat_init_done upon losing locality"] call BCT_assertTrue;
+
+// Probe HC1 (new owner) to verify R3 locality-gain contract.
+BCT_hcUnitProbe = nil;
+[[_unit], {
+	params ["_u"];
+	private _deadline = diag_tickTime + 4;
+	waitUntil {
+		diag_tickTime >= _deadline
+		|| { local _u && { _u getVariable ["bcombat_init_done", false] } }
+	};
+	BCT_hcUnitProbe = [
+		local _u,
+		_u getVariable ["bcombat_initialized", false],
+		_u getVariable ["bcombat_init_done", false],
+		_u getVariable ["bcombat_skill_orig", -1],
+		_u skill "aimingAccuracy",
+		_u getVariable ["bcombat_suppression_level", -1],
+		count (magazines _u),
+		[_u] call bcombat_fnc_is_ai_unit
+	];
+	publicVariableServer "BCT_hcUnitProbe";
+}] remoteExec ["spawn", _hcOwner];
+
+private _hcUnitReceived = [{ !isNil "BCT_hcUnitProbe" }, 8, 0.1] call BCT_waitUntil;
+[_hcUnitReceived, "HC1 should report unit state after locality transfer"] call BCT_assertTrue;
+if (_hcUnitReceived) then {
+	BCT_hcUnitProbe params [
+		"_hcLocal",
+		"_hcInitialized",
+		"_hcInitDone",
+		"_hcOrigSkill",
+		"_hcAc",
+		"_hcSupLevel",
+		"_hcMags",
+		"_hcIsAi"
+	];
+	[_hcLocal, "unit should be local on HC1"] call BCT_assertTrue;
+	[_hcInitialized, "public bcombat_initialized should remain true on HC1"] call BCT_assertTrue;
+	[_hcInitDone, "HC1 Local EH should complete local setup (bcombat_init_done=true)"] call BCT_assertTrue;
+	[_hcOrigSkill, _origSkill, 0.001, "public bcombat_skill_orig must survive Server -> HC1 transfer intact"] call BCT_assertNear;
+	[_hcAc, _baseAc, 0.005, "HC1 Local EH should restore clean baseline aimingAccuracy from bcombat_skill_orig"] call BCT_assertNear;
+	[_hcSupLevel, 0, "HC1 Local EH should reset local bcombat_suppression_level to 0"] call BCT_assertEqual;
+	[_hcMags, _origMags, "HC1 must not duplicate one-time loadout mutations on locality gain"] call BCT_assertEqual;
+	[_hcIsAi, "unit should pass bcombat_fnc_is_ai_unit on HC1"] call BCT_assertTrue;
+};
+BCT_hcUnitProbe = nil;
+
+// Round-trip transfer back: HC1 -> Server (owner 2).
+private _returnIssued = _grp setGroupOwner 2;
+[_returnIssued, "setGroupOwner back to server (2) should return true"] call BCT_assertTrue;
+
+private _returned = [{ !isNull _unit && { local _unit } && { _unit getVariable ["bcombat_init_done", false] } }, 10, 0.1] call BCT_waitUntil;
+[_returned, "unit should transfer back to server and re-run local setup cleanly"] call BCT_assertTrue;
+[_unit getVariable ["bcombat_initialized", false], "bcombat_initialized should remain true after HC1 -> Server return"] call BCT_assertTrue;
+[_unit getVariable ["bcombat_skill_orig", -1], _origSkill, 0.001, "bcombat_skill_orig should remain intact after round-trip"] call BCT_assertNear;
+[_unit skill "aimingAccuracy", _baseAc, 0.005, "baseline aimingAccuracy should be restored on Server after round-trip"] call BCT_assertNear;
+[[_unit] call bcombat_fnc_is_ai_unit, "unit should pass bcombat_fnc_is_ai_unit on Server after round-trip"] call BCT_assertTrue;
+
+bcombat_task_registry deleteAt "bcombat_test_hc_task";
 
 [[_unit]] call BCT_cleanup;

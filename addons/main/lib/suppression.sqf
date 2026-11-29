@@ -400,57 +400,72 @@ bcombat_fnc_bullet_incoming =
 	};
 };
 
-// Called ONLY from within danger.fsm
-bcombat_fnc_suppression = 
-{
-	private [ "_unit", "_level", "_leader", "_grp", "_enemy", "_dist", "_k", "_msg"];
+// Applies composed aimingAccuracy and spotDistance for the given suppression level (0..100).
+// Shared by bcombat_fnc_suppression (1s tick), bcombat.sqf (3s tick), locality setup, and suppression_end.
+bcombat_fnc_suppression_apply_skills = {
+	params [["_unit", objNull, [objNull]], ["_level", 0, [0]]];
 
-	_unit = _this select 0;
-	_level = _this select 1;
-	_leader = leader _unit;
-	_grp = group _unit;
-	_enemy = _unit findNearestEnemy _unit;
-	_dist = _unit distance _enemy;
-	
-	if( [_unit] call bcombat_fnc_is_active ) then {
-	
-		_k = (( 100 - _level ) / 100) ^ 1.33; 
+	if (isNull _unit || { !local _unit } || { !alive _unit } || { isPlayer _unit }) exitWith {};
 
-		// diag_log format["%1 - %2 - %3 %4 - %5", time, _unit, _k, ( ( _unit getVariable "bcombat_skill_ac" ) * _k ) max 0.1, vehicle _unit ];
-		
-		_unit setSkill ["aimingAccuracy", ( ( _unit getVariable "bcombat_skill_ac" ) * _k ) max 0.1 ];
-		//_unit setSkill ["aimingShake", ( ( _unit getVariable "bcombat_skill_sh" ) * _k  ) max 0.1 ];
-		_unit setSkill ["spotDistance", ( ( _unit getVariable "bcombat_skill_sd" ) * _k  ) max 0.1 ];
-		
-		_courage = (_unit getVariable ["bcombat_skill_cr", 0] ) * (_k ^ .5) * ( 1 - damage _unit / 2) ;
-		_lcourage = (leader _unit) skill "courage";
-		
-		/*
-		if(	!(fleeing _unit) 
-			&& { _dist < 100 }
-			&& { _unit ammo (primaryWeapon _unit) == 0 }
-			&& { !(someammo _unit) }
-		) then {
-			_courage = .05;
+	private _baseAc = _unit getVariable "bcombat_skill_ac";
+	private _baseSd = _unit getVariable "bcombat_skill_sd";
+	if (isNil "_baseAc" || { isNil "_baseSd" }) exitWith {};
+
+	_level = (_level max 0) min 100;
+	private _k = ((100 - _level) / 100) ^ 1.33;
+	private _vis = _unit call bcombat_fnc_visibility_multiplier;
+	private _targetSd = _baseSd * _vis;
+
+	_unit setSkill ["aimingAccuracy", (_baseAc * _k) max (0.1 min _baseAc)];
+	_unit setSkill ["spotDistance", (_targetSd * _k) max (0.1 min _targetSd)];
+};
+
+// Exit-safe cleanup invoked by suppression.fsm END state.
+// Intentionally NOT gated on bcombat_fnc_is_ai_unit so exits caused by bcombat_enable = false,
+// vehicle mount, captive, fleeing, or Zeus takeover still restore baseline skills and weak stance.
+bcombat_fnc_suppression_end = {
+	params [["_unit", objNull, [objNull]], ["_fsm", -1]];
+
+	if (isNull _unit) exitWith {};
+
+	if (bcombat_debug_enable) then {
+		private _msg = format ["[%1] suppression.fsm end state", _unit];
+		[_msg, 1] call bcombat_fnc_debug;
+	};
+
+	_unit setVariable ["bcombat_suppression_level", 0];
+	_unit setVariable ["bcombat_suppression_penalty", 0];
+	_unit setVariable ["bcombat_suppression_event", 0];
+	_unit setVariable ["bcombat_suppression_enemy", objNull];
+
+	if (_fsm isEqualTo -1 || { (_unit getVariable ["bcombat_fsm", -1]) isEqualTo _fsm }) then {
+		_unit setVariable ["bcombat_fsm", nil];
+	};
+
+	if (local _unit && { alive _unit } && { !isPlayer _unit }) then {
+		[_unit, 0] call bcombat_fnc_suppression_apply_skills;
+		_unit setUnitPosWeak "AUTO";
+	};
+};
+
+// Called ONLY from within suppression.fsm
+bcombat_fnc_suppression = {
+	params [["_unit", objNull, [objNull]], ["_level", 0, [0]]];
+
+	if ([_unit] call bcombat_fnc_is_ai_unit && { !(captive _unit) } && { !(fleeing _unit) }) then {
+		[_unit, _level] call bcombat_fnc_suppression_apply_skills;
+
+		if (bcombat_debug_enable) then {
+			private _msg = format [
+				"bcombat_fnc_suppression() - Unit=%1, suppression=%2, aimingAccuracy=[%3/%4], fleeing=%5",
+				_unit,
+				_level,
+				_unit skill "aimingAccuracy",
+				_unit getVariable "bcombat_skill_ac",
+				fleeing _unit
+			];
+			[_msg, 9] call bcombat_fnc_debug;
 		};
-		*/
-		
-		_courage = _courage max 0.05;
-		_unit setSkill ["courage", 	_courage ];
-		
-		// fleeing
-		if( fleeing _unit) then
-		{
-			_unit forcespeed 20;
-			_unit doWatch objNull;
-		};
-	
-		if( bcombat_debug_enable ) then { 
-
-			_msg = format["bcombat_fnc_suppression() - Unit=%1, suppression=%2, aimingAccuracy=[%3/%4], fleeing=%5", _unit, _level, ( _unit Skill "aimingAccuracy"), _unit getVariable "bcombat_skill_ac", fleeing _unit   ];
-			[ _msg, 9 ] call bcombat_fnc_debug;
-		};
-
 	};
 };
 
