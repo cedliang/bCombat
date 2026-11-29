@@ -10,12 +10,12 @@
 2. **CBA Settings Early in Phase 1 (R2)**: CBA is already a dependency. Move `CBA_fnc_addSetting` (`isGlobal = 1`) directly into Phase 1 alongside minimal `XEH_preInit.sqf`/`XEH_postInit.sqf` rather than building a throwaway `publicVariable` sync layer, guaranteeing authoritative settings are ready in `PreInit` before unit `InitPost` alters loadouts or skills. Document precedence and migration for legacy `\@bcombat\config.sqf` users.
 3. **Module Layout — Option B (R2/R8/R9)**: Use `XEH_preInit.sqf` + `XEH_postInit.sqf` compiling cohesive multi-function `addons/main/lib/*.sqf` domain modules (plain readable `bcombat_fnc_*` SQF, incremental PRs, no ACE3 macro boilerplate).
 4. **Keep Extraction PRs Strictly Mechanical (R8/R9)**: Separate pure structural file/function extractions from behavior-affecting optimizations (e.g., switching `nearestObjects ["house"]` to `nearestTerrainObjects` changes whether Eden/Zeus-placed buildings count and belongs in its own evaluated optimization PR in R12).
-5. **Damage Handlers vs Fleeing (R14)**: Remove `bcombat_fnc_eh_handledamage`, `bcombat_fnc_eh_killed`, and the 3 damage-multiplier / friendly-fire cap config flags (outside an AI mod's remit and incompatible with Antistasi Ultimate / revive mods). Keep `bcombat_allow_fleeing` / `bcombat_fnc_unit_handle_fleeing` and fix its bugs cleanly.
+5. **Out-of-Scope Mission/Framework Systems — Damage Handlers, Surrender & Custom Fleeing (R7/R14)**: Remove `bcombat_fnc_eh_handledamage`, `bcombat_fnc_eh_killed`, and the 3 damage-multiplier / friendly-fire cap config flags (outside an AI mod's remit and incompatible with Antistasi Ultimate / revive mods). Likewise remove custom surrender (`bcombat_surrender`, `bcombat_allow_surrender`) and custom fleeing (`bcombat_fnc_unit_handle_fleeing`, `bcombat_allow_fleeing`) because group-splitting (`joinSilent grpNull`), `setCaptive true`, weapon stripping, and forced `allowFleeing 0` interfere with mission triggers, ACE Captives, Antistasi POW/garrison scripts, and vanilla morale settings. Stop forcing `_unit allowFleeing 0`, remove the `if (fleeing _unit)` `forceSpeed`/`doWatch` override, and stop dynamically lowering `skill "courage"` under suppression (in vanilla Arma 3, `courage` is a static input controlling engine suppression recovery and group fleeing thresholds). Keep all read-only `!(fleeing _unit)` and `!(captive _unit)` guards so bCombat yields cleanly whenever a mission, mod, or the engine makes a unit flee or go captive.
 6. **Maintenance Tick Range Parity (R8)**: Keep the 3s tactical maintenance tick **ungated** by `bcombat_fnc_is_in_detail_range` in the initial refactor (only gate spawning no-op `cqb` threads out of detail range).
 7. **Dead First-Contact Ambush Bonus (R10)**: Drop the unreachable lines 62–65 in `bcombat_fnc_bullet_incoming` to preserve current gameplay balance (can be intentionally designed and reintroduced later if desired).
 8. **Compatibility & Naming Policy**:
    - Keep existing `bcombat_*` configuration variable names stable across the CBA Settings migration so existing mission scripts continue to work.
-   - When normalizing legacy helper names to `bcombat_fnc_*` (`bcombat_surrender`, `bcombat_is_on_foot`, `bcombat_is_targetable`, `bcombat_weapon_max_range`), keep thin one-line compatibility aliases (e.g., `bcombat_surrender = bcombat_fnc_surrender;`).
+   - When normalizing legacy helper names to `bcombat_fnc_*` (`bcombat_is_on_foot`, `bcombat_is_targetable`, `bcombat_weapon_max_range`), keep thin one-line compatibility aliases (e.g., `bcombat_is_on_foot = bcombat_fnc_is_on_foot;`).
 
 ---
 
@@ -67,7 +67,7 @@ flowchart TD
         R4["R4: Prove & Fix MP Hearing, Grenades, danger & investigate"]
         R5["R5: danger.fsm Queue & Cause-9/10 Fixes"]
         R6["✅ R6: Task Registry, Cleanup & Stop Coordination"]
-        R7["R7: MP Surrender & Active Logic Bug Sweep"]
+        R7["R7: Remove Surrender/Fleeing & Active Logic Bug Sweep"]
     end
 
     subgraph P1["Phase 2: P1 Mechanical Decomposition & Evaluated Optimization"]
@@ -79,8 +79,8 @@ flowchart TD
         R13["R13: MP-Safe Debug & Diagnostics Isolation"]
     end
 
-    subgraph P2["Phase 3: P2 Hygiene, Fleeing & Packaging"]
-        R14["R14: Dead Code, Suppress & Fleeing Repair"]
+    subgraph P2["Phase 3: P2 Hygiene, Suppress Fix & Packaging"]
+        R14["R14: Dead Code, Suppress Fix & Naming Sweep"]
         R15["R15: HEMTT, config.cpp & Docs Hygiene"]
     end
 
@@ -152,11 +152,11 @@ flowchart TD
   1. **Predicates**: Introduce `bcombat_fnc_is_ai_unit` (`[_unit] call bcombat_fnc_is_active && { !isPlayer _unit } && { isNull (remoteControlled _unit) } && { isNull (_unit getVariable ["BIS_fnc_moduleRemoteControl_owner", objNull]) }`) for *active AI control* decisions.
   2. **One-time authoritative init (`InitPost` class EH on `"CAManBase"`, excluding `"VirtualMan_F"`)**: When `local _unit && { !isPlayer _unit }` and `isNil { _unit getVariable "bcombat_initialized" }`: snapshot & publish baseline skills (`bcombat_skill_orig` via `setVariable [..., true]`), apply one-time NVG removal (`hmd _unit`) and additional grenades (`from 1 to N`), publish `bcombat_initialized = true`, then run locality-bound setup.
   3. **Old owner on locality loss (`Local` class EH when `!local _unit`)**: Cancel local script handles (`task_clear`, `stop_clear`) and clear local transient handles/vars without executing AL/EG unit mutations on the now-remote unit.
-  4. **New owner on locality gain (`Local` class EH when `local _unit`)**: Apply AL settings (`enableFatigue`), restore clean baseline skills from public `bcombat_skill_orig` via `bcombat_fnc_suppression_apply_skills`, and re-apply `bcombat_surrendered` EL flags if set.
+  4. **New owner on locality gain (`Local` class EH when `local _unit`)**: Apply AL settings (`enableFatigue`) and restore clean baseline skills from public `bcombat_skill_orig` via `bcombat_fnc_suppression_apply_skills`.
   5. **Exit-safe cleanup helpers (`bcombat_fnc_suppression_end` & `bcombat_fnc_stop_clear`)**:
-     - `bcombat_fnc_suppression_end` restores baseline skills and `setUnitPosWeak "AUTO"` gated strictly on **`local _unit && { alive _unit } && { !isPlayer _unit }`** — intentionally **NOT** `bcombat_fnc_is_ai_unit` (which returns `false` on `bcombat_enable = false`, vehicle mount, `captive`, and Zeus takeover — the exact exits that must still restore skills!).
+     - `bcombat_fnc_suppression_end` restores baseline skills and `setUnitPosWeak "AUTO"` gated strictly on **`local _unit && { alive _unit } && { !isPlayer _unit }`** — intentionally **NOT** `bcombat_fnc_is_ai_unit` (which returns `false` on `bcombat_enable = false`, vehicle mount, `captive`, `fleeing`, and Zeus takeover — the exact exits that must still restore skills!).
      - `bcombat_fnc_suppression_apply_skills` composes `spotDistance = bcombat_skill_sd * visibility_multiplier * _k` (used by both `bcombat_fnc_suppression` and the maintenance tick, ending oscillation).
-     - Exclude `captive _unit` from `suppression.fsm`.
+     - Exclude `captive _unit` and `fleeing _unit` from `suppression.fsm`.
      - Track `bcombat_fnc_stop`'s handle so `bcombat_fnc_stop_clear` terminates it cleanly on preemption or locality loss.
   6. **Class EHs for `"Hit"` / `"FiredMan"`**: Register once per class in `XEH_postInit.sqf` (eliminating per-unit EH bookkeeping and the `bcombat_eh_hit` typo; `"Hit"` short-circuits on `!local _unit`).
 - **Behavioral Impact**: Preserves SP/Server AI feel; fixes HC/Zeus/JIP transfers, skill leaks, `spotDistance` flicker, mission `setUnitPos` clobbering, +1 grenade off-by-one, and 0–3s spawn delay.
@@ -216,16 +216,17 @@ flowchart TD
 
 ---
 
-### R7. MP-Safe Surrender (`bcombat_fnc_surrender`) & Active Logic Bug Sweep
-- **Files**: `addons/main/lib/suppression.sqf:246-269,462-533`, `addons/main/lib/common.sqf:334-345,593,770-795,1103-1235,1598-1605`, `addons/main/bcombat.sqf:358`
+### R7. Remove Surrender & Custom Fleeing + Active Logic Bug Sweep
+- **Files**: `addons/main/lib/suppression.sqf:237-265,425-528,554-607`, `addons/main/bcombat.sqf:218-231,358`, `addons/main/config.sqf:229-244`, `addons/main/lib/common.sqf:334-345,593,770-795,883,1103-1235,1598-1605`, `addons/main/lib/debug.sqf:60`, `config.sqf.example`, `readme.md`
 - **Problems**:
-  - **Surrender**: EL `addWeaponCargo`/`addMagazineCargo` (invisible to MP clients, strips attachments), `setPos [x,y,0]` drops gear through building floors, double-`spawn` with no lock or post-sleep `alive`/`local`/`isAI` check, never calls `task_clear`, inverted `L261` (`_shooter` suppression `>= 50` blocks surrendering to players!), duplicate skill roll (`L255,L262`), legacy `count allGroups < 100`.
+  - **Out-of-scope surrender & custom fleeing**: `bcombat_surrender` splits groups (`joinSilent grpNull`), sets `captive true` (breaking side triggers, ACE Captives, and Antistasi POW/garrison tracking), strips weapons into untracked EL `GroundWeaponHolder`s, permanently disables AI (`ANIM`/`FSM`/`TARGET`/`AUTOTARGET`), and has been silently broken against players since 2014 (`L256` inverted shooter suppression check). `bcombat_fnc_unit_handle_fleeing` is commented-out dead code with the same group-splitting hazards, while `bcombat.sqf:231` unconditionally forces `_unit allowFleeing 0` every tick (overriding mission morale settings), `suppression.sqf:441-446` overrides `forceSpeed`/`doWatch` on fleeing units, and `suppression.sqf:425-439` dynamically tanks `skill "courage"` to `0.05` (which in modern Arma 3 would trigger hair-trigger vanilla fleeing and compounded engine suppression once `allowFleeing 0` is removed).
   - **Active bugs**: `reveal:1602` checks `combatMode` instead of `behaviour`; `is_enemy:339` returns `true` for `objNull` (causing `eh_hit` to dispatch `task_fire` against `objNull`); `grenade_throwable:593` uses `getPosATL` instead of `getPosASL` for `_hdiff`; div-by-zero in `bcombat.sqf:358` & `suppression.sqf:82`; locality/nil hazards in `fast_move`, `move_team`, `stop`, `stance_set`; leaked locals across 15+ functions.
 - **Proposed Refactor**:
-  - Rename `bcombat_surrender` → `bcombat_fnc_surrender` (keeping `bcombat_surrender = bcombat_fnc_surrender;` alias): immediate public lock `bcombat_surrendered`, `task_clear`, single scheduled step re-validating `alive && local && is_ai_unit`, `CAN_COLLIDE` `GroundWeaponHolder` at `getPosATL` with `addWeaponWithAttachmentsCargoGlobal` + `addMagazineCargoGlobal`, `createGroup [side _unit, true]`, re-applied in R3's `Local` EH, fix `L261` (`< 50`) + per-side group cap (`< 250`).
-  - Fix all concrete bugs above and enforce `params` + `private _var` across touched functions.
-- **Behavioral Impact**: Fixes surrender in MP and against players, stops `objNull` fire tasks, fixes slope grenades and `behaviour`/`combatMode` mismatch, eliminates leaked locals.
-- **Tests**: Assert surrender creates `GroundWeaponHolder` at `ATL` height with weapons/mags + `captive` + `bcombat_surrendered`, and `is_enemy` returns `false` for `objNull`.
+  - Remove `bcombat_surrender`, the surrender trigger block in `bcombat_fnc_bullet_incoming`, `bcombat_fnc_unit_handle_fleeing`, the commented fleeing block and unconditional `_unit allowFleeing 0` in `bcombat.sqf`, the `bcombat_allow_surrender` / `bcombat_allow_fleeing` CBA settings (plus `config.sqf.example` / `readme.md` mentions), and `bcombat_stats_surrender` in `lib/debug.sqf`.
+  - Remove dynamic `skill "courage"` reduction (`bcombat_skill_cr`) and the `if (fleeing _unit)` `forceSpeed`/`doWatch` mutation from `bcombat_fnc_suppression`, leaving `courage` and `allowFleeing` entirely to mission/engine control while retaining all read-only `!(fleeing _unit)` and `!(captive _unit)` guards so bCombat yields cleanly when a unit flees or is made captive externally.
+  - Fix all concrete active bugs above and enforce `params` + `private _var` across touched functions.
+- **Behavioral Impact**: Eliminates mission/ACE/Antistasi conflicts from surrender, forced `allowFleeing 0`, and dynamic `courage` tanking; stops `objNull` fire tasks; fixes slope grenades and `behaviour`/`combatMode` mismatch; eliminates leaked locals.
+- **Tests**: Assert `bcombat_surrender` and `bcombat_fnc_unit_handle_fleeing` are `nil`, suppression leaves `skill "courage"` and mission `allowFleeing` untouched, bCombat yields on `captive`/`fleeing` units, and `is_enemy` returns `false` for `objNull`.
 
 ---
 
@@ -267,7 +268,7 @@ flowchart TD
 - **Proposed Refactor**:
   - Reduce `danger.fsm` `check_queue__bCo` to `[_this, _q] call bcombat_fnc_danger_handle_queue;`, remove 5 dead empty vanilla states, fix `Signal_enemy` and `Stop_to_fire` (`forceSpeed -1` / exit on death or vehicle mount).
   - Reduce `suppression.fsm` to a single lazy `bcombat_fnc_suppression_can_run` exit guard + `bcombat_fnc_suppression_step` + `bcombat_fnc_suppression_end`, split recovery (`_level > 0`) from stance-timeout refresh (eliminating ~95% of idle cooldown raycasts), guard rifle prone dive with `currentWeapon _unit == primaryWeapon _unit`, and fix deterministic penalty accumulation + event priority in `bcombat_fnc_fsm_trigger`.
-  - Extract `bcombat_fnc_is_command_busy` (shared across `suppression.sqf` and `danger.fsm`) and decompose `bullet_incoming` into cohesive helpers (`calc_bullet_penalty` — dropping dead `L62-65` first-contact branch — `react_safe_ambush`, `react_smoke`, `react_cover`, `react_surrender`, `react_return_fire`, `react_watch_six`), fixing group-locality guards and Watch-My-Six (`bcombat_fnc_speed`, `bcombat_fire_back_group_max_enemy_distance`, `bcombat_return_fire_checktime`).
+  - Extract `bcombat_fnc_is_command_busy` (shared across `suppression.sqf` and `danger.fsm`) and decompose `bullet_incoming` into cohesive helpers (`calc_bullet_penalty` — dropping dead `L62-65` first-contact branch — `react_safe_ambush`, `react_smoke`, `react_cover`, `react_return_fire`, `react_watch_six`), fixing group-locality guards and Watch-My-Six (`bcombat_fnc_speed`, `bcombat_fire_back_group_max_enemy_distance`, `bcombat_return_fire_checktime`).
 - **Behavioral Impact**: Preserves current balance (dead ambush bonus dropped); cleaner deterministic suppression and fixed Watch-My-Six/rifle-dive/fallback bugs.
 - **Tests**: Expand `test_suppression_fsm.sqf` for multi-event accumulation and idle cooldown stability; full `--hc` suite green.
 
@@ -307,17 +308,16 @@ flowchart TD
 
 ---
 
-## 7. Phase 3 (P2) — Dead Code, Fleeing Repair & Packaging Hygiene
+## 7. Phase 3 (P2) — Dead Code, Suppress Fix & Packaging Hygiene
 
-### R14. Dead Code Removal, `bcombat_fnc_suppress` & `bcombat_fnc_unit_handle_fleeing` Repair
+### R14. Dead Code Removal, `bcombat_fnc_suppress` Fix & Naming Sweep
 - **Files**: `addons/main/lib/misc.sqf` *(delete)*, `addons/main/lib/event_handlers.sqf`, `addons/main/lib/suppression.sqf`, `addons/main/XEH_preInit.sqf`
 - **Proposed Refactor**:
   - Delete `lib/misc.sqf`, `eh_handledamage`, `eh_killed`, `bcombat_damage_multiplier`, `bcombat_allow_friendly_capped_damage`, `bcombat_friendly_fire_max_damage`, `set_firemode`, and unused write-only vars (`bcombat_skill_sh`/`st`/`cm`, `bcombat_formleader`, `bcombat_grenade_h`).
-  - Rebuild `bcombat_fnc_unit_handle_fleeing` as non-blocking `spawn` (with `bcombat_fleeing_active` lock), auto-deleting temp group (`createGroup [side _unit, true]`), rallying on `bcombat_suppression_level < 25` instead of raw `courage < 0.25`, guarding `local && is_ai_unit` across yields, and restoring `allowFleeing 0`, `forceSpeed -1`, and original combat mode on rally; wire behind `bcombat_allow_fleeing` (default `false`).
   - Update `bcombat_fnc_suppress` to issue `doSuppressiveFire (getPosASL _enemy)` (or ensure target assignment) and align `combatMode _unit`.
   - Normalize naming to `bcombat_fnc_*` (keeping compat aliases per Section 1 #8), sweep `params` / `private _var` / `pushBack` / `findIf`, and remove `WEST`-only debug bias in `fsm.sqf:40`.
-- **Behavioral Impact**: Removes incompatible damage handlers and dead code; makes `bcombat_allow_fleeing` safe when enabled; fixes `bcombat_fnc_suppress`.
-- **Tests**: Verify `bcombat_fnc_unit_handle_fleeing` rallies cleanly without deadlock or state leak when triggered.
+- **Behavioral Impact**: Removes incompatible damage handlers and dead code; fixes `bcombat_fnc_suppress`.
+- **Tests**: Verify `bcombat_fnc_suppress` issues suppressive fire cleanly and legacy helper compat aliases resolve as expected.
 
 ---
 
