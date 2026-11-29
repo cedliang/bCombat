@@ -152,17 +152,13 @@ bcombat_fnc_is_active = {	// bCombat is on, unit is man, alive, activated and on
 };
 
 // Benchmarking: <0.1s x 1000
-bcombat_fnc_is_stopped =
-{
-	private [ "_unit", "_handle", "_ret" ];
-	
-	_unit = _this select 0;
-	_handle = _unit getVariable ["bcombat_stop_handle", nil];
-	_ret = false;
-	
-	if( !(isNil "_handle") ) then { _ret = true; };
-	
-	_ret
+bcombat_fnc_is_stopped = {
+	params ["_unit"];
+
+	if (isNull _unit) exitWith { false };
+
+	private _handle = _unit getVariable "bcombat_stop_handle";
+	!isNil "_handle" && { _handle isEqualType scriptNull } && { !scriptDone _handle }
 };
 
 // Benchmarking: <0.1s x 1000
@@ -788,7 +784,7 @@ bcombat_fnc_eh_hit = {
 			//&& { [_unit, _shooter] call bcombat_fnc_relativeDirTo < 75 }
 			&& { _unit getVariable ["bcombat_suppression_level", 0] < 50 }
 		) then {
-			[_unit, "bcombat_fnc_task_fire", 11, [_enemy, 2] ] call bcombat_fnc_task_set;
+			[_unit, "bcombat_fnc_task_fire", BCOMBAT_TASK_PRIO_HIT_RETURN_FIRE, [_enemy, 2]] call bcombat_fnc_task_set;
 			// player globalchat format["%1 RETURN FIRE ON by %2", _unit, _enemy];
 		};
 	};
@@ -1149,60 +1145,46 @@ bcombat_fnc_fast_move = {
 
 // Benchmarking: 0.12s x 1000
 bcombat_fnc_lookat = {
+	params ["_unit1", "_unit2", "_minang", "_force"];
 
-	private ["_unit1", "_unit2", "_minang", "_force", "_ang", "_steps", "_step", "_dt", "_n"];
-	
-	_unit1 = _this select 0;
-	_unit2 = _this select 1;
-	_minang = _this select 2;
-	_force = _this select 3;
-	
-	_unit1 dowatch _unit2;
+	if (isNull _unit1 || { isNull _unit2 } || { !(alive _unit1) } || { !(local _unit1) }) exitWith {};
 
-	if ( ( bcombat_allow_fast_rotate || _force )
-		&& { isNil { _unit1 getVariable ["bcombat_rotating", nil] } }  
+	_unit1 doWatch _unit2;
+
+	if (
+		(bcombat_allow_fast_rotate || _force)
+		&& { isNil { _unit1 getVariable "bcombat_rotating" } }
 		&& { !(isPlayer _unit1) }
-		//&& { [ _unit1 ] call bcombat_fnc_speed < 3 } 
 	) then {
-
 		_unit1 setVariable ["bcombat_rotating", true];
-	
-		_ang = [_unit1, _unit2] call bcombat_fnc_relativeDirTo_signed;
-		_dir = direction _unit1;
-		
-		if(stance _unit1 == "PRONE") then
-		{
-			_step = 6;
-			_dt = 0.03;
-		}
-		else
-		{
-			_step = 12;
-			_dt = 0.03;
-		};
-		
-		if( abs _ang > _minang ) then 
-		{
-			_steps = ceil ((abs _ang) / _step);
-			_step = round(_ang * 10 / _steps) / 10;
 
-			_n=0;
+		private _ang = [_unit1, _unit2] call bcombat_fnc_relativeDirTo_signed;
+		private _dir = direction _unit1;
+		private _step = 12;
+		private _dt = 0.03;
+
+		if (stance _unit1 == "PRONE") then {
+			_step = 6;
+		};
+
+		if (abs _ang > _minang) then {
+			private _steps = ceil ((abs _ang) / _step);
+			_step = round (_ang * 10 / _steps) / 10;
+
 			for "_n" from 1 to _steps do {
-				_unit1 setDir (_dir + _n * _step  );
-				sleep (_dt);
+				if (isNull _unit1 || { isNull _unit2 } || { !(alive _unit1) } || { !(local _unit1) }) exitWith {};
+				_unit1 setDir (_dir + _n * _step);
+				sleep _dt;
 			};
-			
-			//_unit1 setDir (_dir + _ang );
-		};	
-		
-		_unit1 setVariable ["bcombat_rotating", nil ];
-	}
-	else
-	{
-		if( [ _unit1 ] call bcombat_fnc_speed == 0 ) then
-		{
+		};
+
+		if (!isNull _unit1) then {
+			_unit1 setVariable ["bcombat_rotating", nil];
+		};
+	} else {
+		if ([_unit1] call bcombat_fnc_speed == 0) then {
 			_unit1 lookAt _unit2;
-		}
+		};
 	};
 };
 
@@ -1234,116 +1216,144 @@ bcombat_fnc_move_team =
 };
 
 
-bcombat_fnc_stop =
-{
-	private [ "_unit", "_timeout", "_timeout_max", "_enemydist", "_msg", "_handle" ];
-	
-	_unit = _this select 0;
-	_timeout = _this select 1;
-	_timeout_max = _this select 2;
-	_timeout_fire = _this select 3;
-	_enemydist = _this select 4; // optional
-	
-	_unit setVariable ["bcombat_stop_dt", _timeout_fire ];
-	_unit setVariable ["bcombat_stop_t1", time + _timeout ];
-	_unit setVariable ["bcombat_stop_t2", time + _timeout_max ];
-	
-	if( !(isPlayer _unit) && { !([_unit] call bcombat_fnc_is_stopped) } ) then
-	{
-		if( bcombat_debug_enable ) then {
-			_msg = format["bcombat_fnc_stop() - BEGIN, unit=%1, timeout=%2, timeout_max=%3, firetime=%4", _unit, _unit getVariable ["bcombat_stop_t1", 0 ], _unit getVariable ["bcombat_stop_t2", 0 ], _unit getVariable ["bcombat_fire_time", 0]];
-			[ _msg, 20 ] call bcombat_fnc_debug;
-		};
-			
-		_unit forcespeed 0;
-		
-		_handle = [_unit, _enemydist] spawn 
-		{
-			private [ "_unit", "_enemydist", "_msg", "_level_unstop"];
+bcombat_fnc_stop_clear = {
+	params ["_unit"];
 
-			_unit = _this select 0;
-			_enemydist = _this select 1;
-			_enemydist = _this select 1;
-			_stopow = false;
+	if (isNull _unit) exitWith {};
 
-			//player globalchat format["%1 %2", _unit, currentWeapon _unit];
-			
-			if(  
-				bcombat_stop_overwatch
-				&& { ( bcombat_stop_overwatch_mode == 1 || [currentWeapon _unit] call bcombat_fnc_is_mgun ) }
-				&& { !(isPlayer (leader _unit)) }
-				&& { _unit != (formationLeader _unit) }
-				&& { _unit != (leader _unit) }
-				&& { leader _unit distance _unit < (bcombat_stop_overwatch_max_distance select 0) }
-				&& { random 100 > _unit getVariable ["bcombat_suppression_level", 0] }
-			) then {
-		
-				_stopow = true;
-				_unit setVariable["bcombat_stop_overwatch", true];
-				dostop _unit;
-				_unit disableAI "target";
-			};
-			
-			_level_unstop = ( ( _unit getVariable ["bcombat_suppression_level", 0] ) + 10) max 30;
-			
-			sleep .5;
-			waitUntil { 
-				(!([_unit] call bcombat_fnc_is_active)
-					//|| { [ _unit ] call bcombat_fnc_speed > 0.5 }
-					//|| !(canfire _unit) 
-					// || { leader _unit == _unit }
-					|| { _stopow && (((leader _unit) distance _unit) > (bcombat_stop_overwatch_max_distance select 1) || leader _unit == _unit ) } 
-					|| { time > _unit getVariable ["bcombat_stop_t2", 0 ] }
-					|| { time > _unit getVariable ["bcombat_stop_t1", 0 ] && time - ( _unit getVariable ["bcombat_fire_time", 0]) > _unit getVariable ["bcombat_stop_dt", 0] }
-					|| { (_enemydist == 0 || _enemydist  > 25) && time > _unit getVariable ["bcombat_stop_t1", 0 ] && _unit getVariable ["bcombat_suppression_level", 0] > _level_unstop }
-					//|| ( random 100 > 90 && random 100 < _unit getVariable ["bcombat_suppression_level", 0]  )
-				); 
-			}; 
-			
-			if( alive _unit ) then
-			{
-				_unit forcespeed -1;
-				
-				if( _stopow ) then 
-				{
-					_unit setVariable["bcombat_stop_overwatch", false];
-					
-					_unit enableAI "target";
-					
-					// _unit domove (position (formationLeader _unit));
-					
-					if( formationLeader _unit != _unit) then 
-					{
-						_unit dofollow (formationLeader _unit);  
-					}
-					else
-					{
-						_unit dofollow (leader _unit);  
-					};
-					
-					
-				};
-				
-				if( bcombat_debug_enable ) then {
-					_msg = format["bcombat_fnc_stop() - END, unit=%1, timeout=%2, timeout_max=%3, Deltafiretime=%4 [%5], level=%6", _unit, _unit getVariable ["bcombat_stop_t1", 0 ], _unit getVariable ["bcombat_stop_t2", 0 ], time - ( _unit getVariable ["bcombat_fire_time", 0]), _unit getVariable ["bcombat_fire_time", 0],  _unit getVariable ["bcombat_suppression_level", 0] ];
-					[ _msg, 20 ] call bcombat_fnc_debug;
-				};
-				
-				_unit setVariable ["bcombat_stop_handle", nil];
-			};
-		};
-		
-		_unit setVariable ["bcombat_stop_handle", _handle];
-	}
-	else
-	{
-		if( bcombat_debug_enable ) then {
-			_msg = format["bcombat_fnc_stop() - CONTINUE, unit=%1, timeout=%2, timeout_max=%3, firetime=%4", _unit, _unit getVariable ["bcombat_stop_t1", 0 ], _unit getVariable ["bcombat_stop_t2", 0 ], _unit getVariable ["bcombat_fire_time", 0]];
-			[ _msg, 20 ] call bcombat_fnc_debug;
+	private _handle = _unit getVariable "bcombat_stop_handle";
+	private _wasOverwatch = _unit getVariable ["bcombat_stop_overwatch", false];
+	private _hadStop = (!isNil "_handle") || _wasOverwatch;
+
+	_unit setVariable ["bcombat_stop_handle", nil];
+	_unit setVariable ["bcombat_stop_dt", nil];
+	_unit setVariable ["bcombat_stop_t1", nil];
+	_unit setVariable ["bcombat_stop_t2", nil];
+	_unit setVariable ["bcombat_stop_overwatch", nil];
+
+	private _isSelf = !isNil "_thisScript" && { !isNil "_handle" } && { _handle isEqualTo _thisScript };
+	if (!isNil "_handle" && { _handle isEqualType scriptNull } && { !scriptDone _handle } && { !_isSelf }) then {
+		terminate _handle;
+	};
+
+	if (_hadStop && { alive _unit } && { local _unit }) then {
+		_unit forceSpeed -1;
+		if (_wasOverwatch) then {
+			_unit enableAI "TARGET";
+			_unit doFollow ([leader _unit, formationLeader _unit] select (formationLeader _unit != _unit));
 		};
 	};
-	
-	if (true) exitWith {};
+};
+
+bcombat_fnc_stop = {
+	params ["_unit", "_timeout", "_timeout_max", "_timeout_fire", ["_enemydist", 0]];
+
+	if (isNull _unit || { !(alive _unit) } || { !(local _unit) } || { isPlayer _unit }) exitWith {};
+
+	_unit setVariable ["bcombat_stop_dt", _timeout_fire];
+	_unit setVariable ["bcombat_stop_t1", time + _timeout];
+	_unit setVariable ["bcombat_stop_t2", time + _timeout_max];
+
+	if !([_unit] call bcombat_fnc_is_stopped) then {
+		if (bcombat_debug_enable) then {
+			private _msg = format [
+				"bcombat_fnc_stop() - BEGIN, unit=%1, timeout=%2, timeout_max=%3, firetime=%4",
+				_unit,
+				_unit getVariable ["bcombat_stop_t1", 0],
+				_unit getVariable ["bcombat_stop_t2", 0],
+				_unit getVariable ["bcombat_fire_time", 0]
+			];
+			[_msg, 20] call bcombat_fnc_debug;
+		};
+
+		_unit forceSpeed 0;
+
+		private _handle = scriptNull;
+		isNil {
+			_handle = [_unit, _enemydist] spawn {
+				params ["_unit", "_enemydist"];
+
+				private _stopow = false;
+
+				if (
+					bcombat_stop_overwatch
+					&& { bcombat_stop_overwatch_mode == 1 || [currentWeapon _unit] call bcombat_fnc_is_mgun }
+					&& { !(isPlayer (leader _unit)) }
+					&& { _unit != (formationLeader _unit) }
+					&& { _unit != (leader _unit) }
+					&& { leader _unit distance _unit < (bcombat_stop_overwatch_max_distance select 0) }
+					&& { random 100 > _unit getVariable ["bcombat_suppression_level", 0] }
+				) then {
+					_stopow = true;
+					_unit setVariable ["bcombat_stop_overwatch", true];
+					doStop _unit;
+					_unit disableAI "TARGET";
+				};
+
+				private _level_unstop = ((_unit getVariable ["bcombat_suppression_level", 0]) + 10) max 30;
+
+				sleep 0.5;
+
+				waitUntil {
+					if (
+						isNull _unit
+						|| { !(alive _unit) }
+						|| { !(local _unit) }
+						|| { !([_unit] call bcombat_fnc_is_active) }
+						|| { _stopow && (((leader _unit) distance _unit) > (bcombat_stop_overwatch_max_distance select 1) || leader _unit == _unit) }
+						|| { time > _unit getVariable ["bcombat_stop_t2", 0] }
+						|| { time > _unit getVariable ["bcombat_stop_t1", 0] && { time - (_unit getVariable ["bcombat_fire_time", 0]) > _unit getVariable ["bcombat_stop_dt", 0] } }
+						|| { (_enemydist == 0 || _enemydist > 25) && { time > _unit getVariable ["bcombat_stop_t1", 0] } && { _unit getVariable ["bcombat_suppression_level", 0] > _level_unstop } }
+					) exitWith { true };
+					sleep 0.25;
+					false
+				};
+
+				if (!isNull _unit && { (_unit getVariable ["bcombat_stop_handle", scriptNull]) isEqualTo _thisScript }) then {
+					if (alive _unit && { local _unit }) then {
+						_unit forceSpeed -1;
+
+						if (_stopow) then {
+							_unit enableAI "TARGET";
+							_unit doFollow ([leader _unit, formationLeader _unit] select (formationLeader _unit != _unit));
+						};
+
+						if (bcombat_debug_enable) then {
+							private _msg = format [
+								"bcombat_fnc_stop() - END, unit=%1, timeout=%2, timeout_max=%3, Deltafiretime=%4 [%5], level=%6",
+								_unit,
+								_unit getVariable ["bcombat_stop_t1", 0],
+								_unit getVariable ["bcombat_stop_t2", 0],
+								time - (_unit getVariable ["bcombat_fire_time", 0]),
+								_unit getVariable ["bcombat_fire_time", 0],
+								_unit getVariable ["bcombat_suppression_level", 0]
+							];
+							[_msg, 20] call bcombat_fnc_debug;
+						};
+					};
+
+					_unit setVariable ["bcombat_stop_handle", nil];
+					_unit setVariable ["bcombat_stop_dt", nil];
+					_unit setVariable ["bcombat_stop_t1", nil];
+					_unit setVariable ["bcombat_stop_t2", nil];
+					_unit setVariable ["bcombat_stop_overwatch", nil];
+				};
+			};
+
+			_unit setVariable ["bcombat_stop_handle", _handle];
+		};
+	} else {
+		if (bcombat_debug_enable) then {
+			private _msg = format [
+				"bcombat_fnc_stop() - CONTINUE, unit=%1, timeout=%2, timeout_max=%3, firetime=%4",
+				_unit,
+				_unit getVariable ["bcombat_stop_t1", 0],
+				_unit getVariable ["bcombat_stop_t2", 0],
+				_unit getVariable ["bcombat_fire_time", 0]
+			];
+			[_msg, 20] call bcombat_fnc_debug;
+		};
+	};
 };
 
 bcombat_fnc_soundalert_grenade = {
@@ -1622,8 +1632,8 @@ bcombat_fnc_stance_set = {
 	_st = "";
 	_time = time;
 
-	_task = (_unit getVariable ["bcombat_task", [nil,""] ]) select 1;
-	_dest = (expecteddestination _unit) select 0;
+	private _task = [_unit] call bcombat_fnc_task_get_name;
+	private _dest = (expectedDestination _unit) select 0;
 		
 	if( [_unit] call bcombat_fnc_is_active ) then
 	{
@@ -1678,7 +1688,7 @@ bcombat_fnc_stance_set = {
 		};
 	
 		if( bcombat_debug_enable ) then {
-			_msg = format["bcombat_fnc_stance_set() - unit=%1, stance=%2 (is=%5), current h=%3, speed=%4", _unit, _st, ((aimpos _unit) select 2) - ((getPosASL _unit) select 2),_speed, _stance ];
+			private _msg = format["bcombat_fnc_stance_set() - unit=%1, stance=%2 (is=%5), current h=%3, speed=%4", _unit, _st, ((aimpos _unit) select 2) - ((getPosASL _unit) select 2),_speed, _stance ];
 			[ _msg, 7 ] call bcombat_fnc_debug;
 		};
 
@@ -1702,192 +1712,147 @@ bcombat_fnc_allow_fire =
 };
 */
 
-bcombat_fnc_handle_grenade = 
-{
-	private  ["_unit", "_targets", "_enemy", "_gtime", "_utime", "_ret"];
-	
-	_unit = _this select 0;
-	_targets = _unit nearTargets (bcombat_grenades_distance select 1);
-	_ret = false;
-	
-	Scopename "grenadeTargetsLoop";
-		
-	{
-		_enemy = (_x select 4);
-		
-		if( !(isNull _enemy) 
-			&& { [ _unit, _enemy] call bcombat_fnc_is_enemy }
-			&& { [_unit, _enemy] call bcombat_fnc_knprec < 5  }
-			&& { [_enemy] call bcombat_is_targetable }
-			&& { [ _enemy ] call bcombat_fnc_speed < 3 }
-			&& { ( !(bcombat_grenades_no_los_only) || !([_unit, _enemy] call bcombat_fnc_is_visible_simple) ) }
-		) then
-		{
-			_gtime = (group _unit) getvariable["bcombat_grenade_time", -99];
-			_utime = _unit getvariable ["bcombat_grenade_time", -99];
+bcombat_fnc_handle_grenade = {
+	params ["_unit"];
 
-			if( 
-				time - _utime > ( bcombat_grenades_timeout select 0 )
-				&& { time - _gtime > ( bcombat_grenades_timeout select 1 ) }
+	private _targets = _unit nearTargets (bcombat_grenades_distance select 1);
+	private _ret = false;
+
+	scopeName "grenadeTargetsLoop";
+
+	{
+		private _enemy = _x select 4;
+
+		if (
+			!(isNull _enemy)
+			&& { [_unit, _enemy] call bcombat_fnc_is_enemy }
+			&& { [_unit, _enemy] call bcombat_fnc_knprec < 5 }
+			&& { [_enemy] call bcombat_is_targetable }
+			&& { [_enemy] call bcombat_fnc_speed < 3 }
+			&& { !(bcombat_grenades_no_los_only) || !([_unit, _enemy] call bcombat_fnc_is_visible_simple) }
+		) then {
+			private _gtime = (group _unit) getVariable ["bcombat_grenade_time", -99];
+			private _utime = _unit getVariable ["bcombat_grenade_time", -99];
+
+			if (
+				time - _utime > (bcombat_grenades_timeout select 0)
+				&& { time - _gtime > (bcombat_grenades_timeout select 1) }
 				&& { [_unit, _enemy, bcombat_grenades_distance, 5] call bcombat_fnc_grenade_throwable }
 			) then {
-			
-
-				(group _unit) setvariable ["bcombat_grenade_time", time];
-				_unit setvariable ["bcombat_grenade_time", time];
-				
-				[_unit, "bcombat_fnc_task_throw_grenade", 100, [_enemy]] call bcombat_fnc_task_set;
-				_ret = true;
-				breakTo "grenadeTargetsLoop";
+				if ([_unit, "bcombat_fnc_task_throw_grenade", BCOMBAT_TASK_PRIO_THROW, [_enemy]] call bcombat_fnc_task_set) then {
+					(group _unit) setVariable ["bcombat_grenade_time", time];
+					_unit setVariable ["bcombat_grenade_time", time];
+					_ret = true;
+					breakTo "grenadeTargetsLoop";
+				};
 			};
 		};
-	} foreach _targets;
-	
+	} forEach _targets;
+
 	_ret
 };
 
-bcombat_fnc_handle_smoke_grenade = 
-{
-	private  ["_unit", "_enemy", "_gtime", "_utime", "_ret"];
-	
-	_unit = _this select 0;
-	_enemy = _this select 1;
-	_gtime = (group _unit) getvariable ["bcombat_smoke_grenade_time", -99];
-	_utime = _unit getvariable ["bcombat_smoke_grenade_time", -99];
-	_ret = false;
+bcombat_fnc_handle_smoke_grenade = {
+	params ["_unit", "_enemy"];
 
-	if( 
-		[_unit, _enemy, bcombat_smoke_grenades_distance, 5] call bcombat_fnc_grenade_throwable 
-		&& { time - _utime > ( bcombat_smoke_grenades_timeout select 0 ) }
-		&& { time - _gtime > ( bcombat_smoke_grenades_timeout select 1 ) }
+	private _gtime = (group _unit) getVariable ["bcombat_smoke_grenade_time", -99];
+	private _utime = _unit getVariable ["bcombat_smoke_grenade_time", -99];
+	private _ret = false;
+
+	if (
+		time - _utime > (bcombat_smoke_grenades_timeout select 0)
+		&& { time - _gtime > (bcombat_smoke_grenades_timeout select 1) }
+		&& { [_unit, _enemy, bcombat_smoke_grenades_distance, 5] call bcombat_fnc_grenade_throwable }
 	) then {
-	
-		(group _unit) setvariable ["bcombat_smoke_grenade_time", time];
-		_unit setvariable ["bcombat_smoke_grenade_time", time];
-		
-		[_unit, "bcombat_fnc_task_throw_smoke_grenade", 100, [_enemy]] call bcombat_fnc_task_set;
-		_ret = true;
+		if ([_unit, "bcombat_fnc_task_throw_smoke_grenade", BCOMBAT_TASK_PRIO_THROW, [_enemy]] call bcombat_fnc_task_set) then {
+			(group _unit) setVariable ["bcombat_smoke_grenade_time", time];
+			_unit setVariable ["bcombat_smoke_grenade_time", time];
+			_ret = true;
+		};
 	};
-	
+
 	_ret
 };
 
-bcombat_fnc_cqb = 
-{
-	private  ["_unit", "_timeout", "_maxdist", "_params", "_nenemy", "_targets", "_target", "_targetLow", "_x", "_t", "_sl", "_targetDist", "_targetDistLow"];
-	
-	_unit = _this select 0;
-	_timeout = _this select 1;
-	_maxdist = _this select 2;
-	_params = _this select 3;
-	_targets = [];
-	
-	_t = time + 30;
+bcombat_fnc_cqb = {
+	params ["_unit", "_timeout", "_maxdist", "_params"];
 
-	while { time < _t 
-		&& { [_unit] call bcombat_fnc_is_in_detail_range } 
-		&& { [_unit] call bcombat_fnc_is_alive } 
-		&& { !(fleeing _unit) } 
-		&& { !(captive _unit) } 
-		// && { random 1 <= (_unit skill "general" ) } // ^ .5 
+	private _t = time + 30;
+
+	while {
+		time < _t
+		&& { !(isNull _unit) }
+		&& { alive _unit }
+		&& { local _unit }
+		&& { [_unit] call bcombat_fnc_is_in_detail_range }
+		&& { !(fleeing _unit) }
+		&& { !(captive _unit) }
 	} do {
-	
-		_nenemy = _unit findnearestenemy _unit;
-	
-		if( !(isNull _nenemy) && { _unit distance _nenemy < bcombat_cqb_radar_max_distance * 1.1 } ) then
-		{
+		private _nenemy = _unit findNearestEnemy _unit;
+		private _sl = _timeout select 1;
+
+		if (!(isNull _nenemy) && { _unit distance _nenemy < bcombat_cqb_radar_max_distance * 1.1 }) then {
 			_t = time + 60;
-			_sl = (_timeout select 0);
-		}
-		else
-		{
-			_sl = (_timeout select 1);
+			_sl = _timeout select 0;
 		};
-			
-		if( random 1 <= (_unit skill "general" )  
-			&& { !([_unit] call bcombat_fnc_has_task) } 
-			&& { random 100 > _unit getVariable ["bcombat_suppression_level", 0]  }
-		) then
-		{	
-			_targets = [_unit, _maxdist, _params] call bcombat_fnc_targets;
-			//_targets = [_targets] call bcombat_fnc_array_invert;
-			
-			_target = objNull;
-			_targetLow = objNull;
-			_targetDist = 1000;
-			_targetDistLow = 1000;
-				
-			if( count _targets > 0 ) then 
-			{
+
+		if (
+			random 1 <= (_unit skill "general")
+			&& { !([_unit] call bcombat_fnc_has_task) }
+			&& { random 100 > _unit getVariable ["bcombat_suppression_level", 0] }
+		) then {
+			private _targets = [_unit, _maxdist, _params] call bcombat_fnc_targets;
+			private _target = objNull;
+			private _targetDist = 1000;
+
+			if (count _targets > 0) then {
 				{
-					if( 
-						[_unit, _x] call bcombat_fnc_is_visible 
-						&& {  [_unit, _x] call bcombat_fnc_relativeDirTo < 104 } 
+					if (
+						[_unit, _x] call bcombat_fnc_is_visible
+						&& { [_unit, _x] call bcombat_fnc_relativeDirTo < 104 }
 					) then {
-					
 						_unit reveal [_x, 4];
 						_unit glanceAt _x;
-						
-						if( ( isNull (assignedTarget _unit) || _x == (assignedTarget _unit) || !([_unit, (assignedTarget _unit)] call bcombat_fnc_is_visible) )
-							&& { _unit distance _x < _targetDist } 
+
+						if (
+							(isNull (assignedTarget _unit) || _x == (assignedTarget _unit) || !([_unit, assignedTarget _unit] call bcombat_fnc_is_visible))
+							&& { _unit distance _x < _targetDist }
 						) then {
 							_target = _x;
 							_targetDist = _unit distance _x;
 						};
-						
-					}
-					else
-					{
-						_unit reveal [_x, (_unit knowsabout _x) * 1.001];
-						//_unit glanceAt _x;
-						/*
-						if( ( isNull (assignedTarget _unit) || _x == (assignedTarget _unit) || !([_unit, (assignedTarget _unit)] call bcombat_fnc_is_visible) )
-							&& { _unit distance _x < _targetDistLow } 
-						) then {
-							_targetLow = _x;
-							_targetDistLow = _unit distance _x;
-						};
-						*/
+					} else {
+						_unit reveal [_x, (_unit knowsAbout _x) * 1.001];
 					};
+				} forEach _targets;
+			};
 
-				} foreach _targets;
-			};
-			
-			
-			//player globalchat format["%1 -----> %2 ---> [%3 %4]", time, _targets,  _target, _targetLow];	
-			
-			if( !(isNull _target) && combatMode _unit in ["RED", "YELLOW"] ) then {
+			if (!(isNull _target) && { combatMode _unit in ["RED", "YELLOW"] }) then {
 				_unit glanceAt _target;
-				_unit dowatch _target;
+				_unit doWatch _target;
 			};
-			
-			//if( isNull _target && !(isNull _targetLow)) then { _target = _targetLow; };
-			
-			if( combatMode _unit in ["RED", "YELLOW"]
-				// && { _unit distance _target < bcombat_cqb_radar_max_distance }
-				
+
+			if (
+				combatMode _unit in ["RED", "YELLOW"]
 				&& { !(isNull _target) }
-				&& { [_unit, _target] call bcombat_fnc_is_visible  }
-				&& { canfire _unit  }
-				&& { _unit ammo (currentWeapon _unit) > 0  }
-				&& { alive _target } 
+				&& { [_unit, _target] call bcombat_fnc_is_visible }
+				&& { canFire _unit }
+				&& { _unit ammo (currentWeapon _unit) > 0 }
+				&& { alive _target }
 				&& { !([_unit] call bcombat_fnc_has_task) }
-				&& { [_unit, _target] call bcombat_fnc_knprec < 2 } 
-				&& { [_unit, _target] call bcombat_fnc_relativeDirTo < 104 } ) then 
-			{
-				//player globalchat  format["----> %1 attack %2", _unit, _target];
-				[_unit, "bcombat_fnc_task_fire", 1 , [_target, 1]] call bcombat_fnc_task_set; 
-				
+				&& { [_unit, _target] call bcombat_fnc_knprec < 2 }
+				&& { [_unit, _target] call bcombat_fnc_relativeDirTo < 104 }
+			) then {
+				[_unit, "bcombat_fnc_task_fire", BCOMBAT_TASK_PRIO_FIRE_NORMAL, [_target, 1]] call bcombat_fnc_task_set;
 			};
-			
 		};
-		
+
 		sleep _sl;
 	};
-	
-	_unit setVariable ["bcombat_cqb_lock", nil];
-	
-	if(true) exitWith{};
+
+	if (!isNull _unit) then {
+		_unit setVariable ["bcombat_cqb_lock", nil];
+	};
 };
 
 bcombat_is_targetable = 
