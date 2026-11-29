@@ -166,6 +166,7 @@ diag_log format [
 [BCT_c9_shotsFired > 0, format ["shooter should fire rounds (got %1)", BCT_c9_shotsFired]] call BCT_assertTrue;
 [BCT_c9_hitCount, 0, "near-miss shots should not hit target"] call BCT_assertEqual;
 [count BCT_c9_cause9Events > 0, format ["engine danger.fsm should deliver Cause 9 (causes=%1)", BCT_c9_allCauses]] call BCT_assertTrue;
+[count BCT_c9_cause9Events <= BCT_c9_shotsFired, format ["danger.fsm must not re-process Cause 9 across loop-back (cause9=%1 shots=%2)", count BCT_c9_cause9Events, BCT_c9_shotsFired]] call BCT_assertTrue;
 [_supTimeAfterBurst > _fireStartTime, format ["bcombat_suppression_time should update after fireStartTime (%1 > %2)", _supTimeAfterBurst, _fireStartTime]] call BCT_assertTrue;
 [_peakSuppression > 0, format ["suppression level should elevate above 0 (peak=%1)", _peakSuppression]] call BCT_assertTrue;
 

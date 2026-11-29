@@ -118,7 +118,7 @@ class FSM
        "" \n
        "_bcombat_fsm = false;" \n
        "" \n
-       "if( !(isNil ""bcombat_init_done"") && { [_this] call bcombat_fnc_is_active } && { [_this] call bcombat_fnc_is_in_detail_range } ) then " \n
+       "if( !(isNil ""bcombat_init_done"") && { [_this] call bcombat_fnc_is_ai_unit } && { [_this] call bcombat_fnc_is_in_detail_range } ) then " \n
        "{" \n
        "	_bcombat_fsm = true;" \n
        "}" \n
@@ -128,8 +128,8 @@ class FSM
        "	// Retrieve the highest priority event from the _queue" \n
        "	private [""_priors"",""_priorCur""];" \n
        "" \n
-       "	_priors = [3, 4, 5, 1, 4, 1, 1, 2, 2, 0];" \n
-       "	_priorCur = _priors param [_dangerCause, -1];" \n
+       "	_priors = [3, 4, 5, 1, 4, 1, 1, 2, 2, 0, 1];" \n
+       "	_priorCur = if (_dangerCause >= 0) then { _priors param [_dangerCause, -1] } else { -1 };" \n
        "" \n
        "" \n
        "	{" \n
@@ -532,83 +532,83 @@ class FSM
     class check_queue__bCo
     {
       name = "check_queue__bCo";
-      init = /*%FSM<STATEINIT""">*/"" \n
-       "" \n
-       "	if( !(isPlayer _this) ) then " \n
-       "	{" \n
-       "		_beh = behaviour _this;" \n
-       "" \n
-       "		_q =   [ [_dangerCause, _dangerPos, _dangerUntil, _dangerCausedBy] ] + _queue;" \n
-       "" \n
-       "		// player globalchat format[""%1 %2"", _this, _q];" \n
-       "		// diag_log format[""%1 %2"", _this, _q];" \n
-       "		// diag_log format[""%1 %2 [%3, %4] d: %5"", _this, _dangerCausedBy, _this knowsabout _dangerCausedBy, [ _this, _dangerCausedBy ] call bcombat_fnc_knprec, _dangerPos distance _dangerCausedBy];" \n
-       "" \n
-       "		_data = [_this, _q] call bcombat_fnc_process_danger_queue; " \n
-       "		" \n
-       "		if(count _data >0) then" \n
-       "		{" \n
-       "			_dangerCause = _data select 0;" \n
-       "			_dangerPos = _data select 1;" \n
-       "			_dangerUntil = _data select 2;" \n
-       "			_dangerCausedBy = _data select 3;" \n
+      init = /*%FSM<STATEINIT""">*/"	if ([_this] call bcombat_fnc_is_ai_unit) then {" \n
+       "		private _q = if (_dangerCause >= 0) then {" \n
+       "			[[_dangerCause, _dangerPos, _dangerUntil, _dangerCausedBy]] + _queue" \n
+       "		} else {" \n
+       "			+_queue" \n
        "		};" \n
        "" \n
-       "		_visible = [_this, _dangerCausedBy] call bcombat_fnc_is_visible;" \n
-       "		_ang = [_this, _dangerCausedBy] call bcombat_fnc_relativeDirTo;" \n
+       "		// Consume initial engine event and queue immediately so Next_cause_bComb loop-backs" \n
+       "		// process only genuinely new _queue entries." \n
+       "		_dangerCause = -1;" \n
+       "		_dangerPos = [0, 0, 0];" \n
+       "		_dangerUntil = 0;" \n
+       "		_dangerCausedBy = objNull;" \n
+       "		_queue = [];" \n
        "" \n
-       "		if(  ( _dangerCause == 8 && _ang < 104 ) || (  _dangerCause in [0,3]  && [_this, _dangerCausedBy] call bcombat_fnc_knprec < 2 && _ang < 75) ) then" \n
-       "		{ 	" \n
-       "			_dist = _this distance _dangerCausedBy;" \n
-       "			_speed = [ _this ] call bcombat_fnc_speed;" \n
+       "		private _data = [_this, _q] call bcombat_fnc_process_danger_queue;" \n
        "" \n
-       "			if( canfire _this " \n
-       "				&& ( _visible )" \n
-       "				&& { !(fleeing _this) }" \n
-       "				&& { !(captive _this) }" \n
-       "				&& { canFire _this }" \n
-       "				&& { _speed <= 3.5 || _dist  < 50 || (assignedTarget _this) == _dangerCausedBy }" \n
-       "				&& { combatmode _this in [""RED"", ""YELLOW""] }" \n
-       "				&& { [_this, _dangerCausedBy] call bcombat_fnc_knprec < 2 || _dist  < 50 }" \n
-       "				&& { random 100 > _this getVariable [""bcombat_suppression_level"", 0] || _dist  < 50}" \n
-       "				&& { _dist  < [_this] call bcombat_weapon_max_range  }" \n
-       "				&& { !( currentCommand _this in [""HIDE"", ""MOVE"", ""HEAL"", ""HEAL SELF"",  ""REPAIR"", ""REFUEL"", ""REARM"", ""SUPPORT"", ""GET IN"", ""GET OUT""]) || _dist  < 50 }" \n
-       "				&& " \n
-       "				{ ( " \n
-       "					" \n
-       "					 ( _dist < 150)" \n
-       "					|| combatMode _this in [""RED""]" \n
-       "					|| ( _speed < 3.5 )" \n
-       "					|| ( [currentWeapon _this] call bcombat_fnc_is_mgun )" \n
-       "					|| (assignedTarget _this) == _dangerCausedBy" \n
-       "					|| (bcombat_slow_leaders && _this == formleader _this )" \n
-       "					|| ( " \n
-       "						_ang < 60 &&" \n
-       "						(" \n
-       "							(waypointPosition [group _this, currentWaypoint (group _this) ]) distance _dangerCausedBy < 150 " \n
-       "							 || ((expecteddestination _this) select 0) distance _dangerCausedBy < 150" \n
-       "						)" \n
-       "					)" \n
-       "				) }" \n
-       "			) then //&& random 1 < _this skill ""general"" " \n
-       "			{" \n
-       "				if( bcombat_debug_enable ) then {" \n
-       "					_msg = format[""danger.fsm - OPEN FIRE: unit=%1, enemy=%2, distance=%3, angle=%4"", _this, _dangerCausedBy, _this distance _dangerCausedBy, [_this, _dangerCausedBy] call bcombat_fnc_relativeDirTo ];" \n
-       "					[ _msg, 8 ] call bcombat_fnc_debug;" \n
+       "		if (count _data >= 4) then {" \n
+       "			private _topCause = _data select 0;" \n
+       "			private _topEnemy = _data select 3;" \n
+       "" \n
+       "			if (_topCause in [0, 3, 8] && { !isNull _topEnemy } && { alive _topEnemy }) then {" \n
+       "				private _ang = [_this, _topEnemy] call bcombat_fnc_relativeDirTo;" \n
+       "" \n
+       "				if (" \n
+       "					(_topCause == 8 && { _ang < 104 })" \n
+       "					|| { _topCause in [0, 3] && { _ang < 75 } && { [_this, _topEnemy] call bcombat_fnc_knprec < 2 } }" \n
+       "				) then {" \n
+       "					private _visible = [_this, _topEnemy] call bcombat_fnc_is_visible;" \n
+       "					private _dist = _this distance _topEnemy;" \n
+       "					private _speed = [_this] call bcombat_fnc_speed;" \n
+       "					private _expDest = expectedDestination _this;" \n
+       "" \n
+       "					if (" \n
+       "						canFire _this" \n
+       "						&& { _visible }" \n
+       "						&& { !(fleeing _this) }" \n
+       "						&& { !(captive _this) }" \n
+       "						&& { _speed <= 3.5 || { _dist < 50 } || { (assignedTarget _this) == _topEnemy } }" \n
+       "						&& { combatMode _this in [""RED"", ""YELLOW""] }" \n
+       "						&& { _dist < 50 || { [_this, _topEnemy] call bcombat_fnc_knprec < 2 } }" \n
+       "						&& { _dist < 50 || { random 100 > (_this getVariable [""bcombat_suppression_level"", 0]) } }" \n
+       "						&& { _dist < ([_this] call bcombat_weapon_max_range) }" \n
+       "						&& { _dist < 50 || { !(currentCommand _this in [""HIDE"", ""MOVE"", ""HEAL"", ""HEAL SELF"", ""REPAIR"", ""REFUEL"", ""REARM"", ""SUPPORT"", ""GET IN"", ""GET OUT""]) } }" \n
+       "						&& {" \n
+       "							_dist < 150" \n
+       "							|| { combatMode _this == ""RED"" }" \n
+       "							|| { _speed < 3.5 }" \n
+       "							|| { [currentWeapon _this] call bcombat_fnc_is_mgun }" \n
+       "							|| { (assignedTarget _this) == _topEnemy }" \n
+       "							|| { bcombat_slow_leaders && { _this == formLeader _this } }" \n
+       "							|| {" \n
+       "								_ang < 60" \n
+       "								&& {" \n
+       "									(waypointPosition [group _this, currentWaypoint (group _this)]) distance _topEnemy < 150" \n
+       "									|| { count _expDest > 0 && { (_expDest select 0) distance _topEnemy < 150 } }" \n
+       "								}" \n
+       "							}" \n
+       "						}" \n
+       "					) then {" \n
+       "						if (bcombat_debug_enable) then {" \n
+       "							private _msg = format [""danger.fsm - OPEN FIRE: unit=%1, enemy=%2, distance=%3, angle=%4"", _this, _topEnemy, _dist, _ang];" \n
+       "							[_msg, 8] call bcombat_fnc_debug;" \n
+       "						};" \n
+       "" \n
+       "						[_this, ""bcombat_fnc_task_fire"", BCOMBAT_TASK_PRIO_FIRE_NORMAL, [_topEnemy, 1]] call bcombat_fnc_task_set;" \n
+       "						""bcombat_stats_fire"" call bcombat_fnc_increment_player_stat;" \n
+       "					};" \n
        "				};" \n
-       "" \n
-       "" \n
-       "				[_this, ""bcombat_fnc_task_fire"", 1 , [_dangerCausedBy, 1]] call bcombat_fnc_task_set; " \n
-       "				""bcombat_stats_fire"" call bcombat_fnc_increment_player_stat;" \n
        "			};" \n
        "		};" \n
+       "	} else {" \n
+       "		_dangerCause = -1;" \n
+       "		_queue = [];" \n
        "	};" \n
        "" \n
-       "" \n
-       "" \n
-       "" \n
        "_t = time + bcombat_danger_fsm_timeout;" \n
-       "_queue = [];" \n
        ""/*%FSM</STATEINIT""">*/;
       precondition = /*%FSM<STATEPRECONDITION""">*/""/*%FSM</STATEPRECONDITION""">*/;
       class Links
