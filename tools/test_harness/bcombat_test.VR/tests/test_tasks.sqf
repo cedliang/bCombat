@@ -223,6 +223,7 @@ private _range2 = [_unit] call bcombat_weapon_max_range;
 [(primaryWeapon _unit) in bcombat_cache_weapon_range, "primaryWeapon should be cached in bcombat_cache_weapon_range"] call BCT_assertTrue;
 
 [["LMG_Mk200_F"] call bcombat_fnc_is_mgun, "LMG_Mk200_F should be detected as MG"] call BCT_assertTrue;
+[["arifle_MX_SW_F"] call bcombat_fnc_is_mgun, "arifle_MX_SW_F should be detected as MG via BIS_fnc_itemType"] call BCT_assertTrue;
 [[primaryWeapon _unit] call bcombat_fnc_is_mgun, "standard rifle should not be detected as MG"] call BCT_assertFalse;
 ["LMG_Mk200_F" in bcombat_cache_mgun && { (primaryWeapon _unit) in bcombat_cache_mgun }, "checked weapons should be cached in bcombat_cache_mgun"] call BCT_assertTrue;
 

@@ -80,7 +80,7 @@ bcombat_fnc_is_mgun = {
 	private _cached = bcombat_cache_mgun get _gun;
 	if (!isNil "_cached") exitWith { _cached };
 
-	private _isMgun = (getNumber (configFile >> "CfgWeapons" >> _gun >> "aiDispersionCoefX")) > 10;
+	private _isMgun = (([_gun] call BIS_fnc_itemType) param [1, ""]) == "MachineGun";
 	bcombat_cache_mgun set [_gun, _isMgun];
 	_isMgun
 };
