@@ -370,6 +370,153 @@ bcombat_danger_max_distance = _savedDangerMaxDist;
 bcombat_degradation_distance = _savedDegradeDist;
 bcombat_player_positions_until = -1;
 
+// 12. Phase 1 (T3): unified task_fire+stop, in-place refresh, post-cover rejoin, and bullet_incoming cover race.
+private _t3Grp = createGroup [west, true];
+private _t3Leader = _t3Grp createUnit ["B_Soldier_F", [2420, 2000, 0], [], 0, "NONE"];
+private _t3Unit = _t3Grp createUnit ["B_Soldier_F", [2420, 1995, 0], [], 0, "NONE"];
+private _t3Enemy1 = [east, [2420, 2040, 0]] call BCT_spawnUnit;
+private _t3Enemy2 = [east, [2425, 2040, 0]] call BCT_spawnUnit;
+
+{
+	_x allowDamage false;
+	_x allowFleeing 0;
+} forEach [_t3Leader, _t3Unit, _t3Enemy1, _t3Enemy2];
+_t3Leader disableAI "ALL";
+{
+	removeAllWeapons _x;
+	_x disableAI "ALL";
+} forEach [_t3Enemy1, _t3Enemy2];
+
+[_t3Leader, 8] call BCT_waitUnitInit;
+[_t3Unit, 8] call BCT_waitUnitInit;
+[_t3Enemy1, 8] call BCT_waitUnitInit;
+[_t3Enemy2, 8] call BCT_waitUnitInit;
+
+private _savedOverwatchMode = bcombat_stop_overwatch_mode;
+private _savedDegradeT3 = bcombat_degradation_distance;
+bcombat_stop_overwatch_mode = 1;
+bcombat_degradation_distance = -1;
+bcombat_player_positions_until = -1;
+
+_t3Unit disableAI "AUTOCOMBAT";
+_t3Grp setCombatMode "YELLOW";
+_t3Unit setDir 0;
+_t3Unit doFollow _t3Leader;
+private _inFormReady = [{ [_t3Unit] call bcombat_fnc_in_formation }, 3, 0.05] call BCT_waitUntil;
+[_inFormReady, "T3 subordinate should start in formation before task_fire checks"] call BCT_assertTrue;
+
+_t3Unit reveal [_t3Enemy1, 4];
+_t3Unit reveal [_t3Enemy2, 4];
+
+// 12a. Unified task_fire + stop: no bcombat_stop_handle, stays active past 2.5s without premature doFollow.
+private _t3FireStart = [_t3Unit, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_t3Enemy1, 1]] call bcombat_fnc_task_set;
+[_t3FireStart, "T3 unified task_fire should dispatch"] call BCT_assertTrue;
+private _t3Stopped = [{ [_t3Unit] call bcombat_fnc_is_stopped }, 2, 0.05] call BCT_waitUntil;
+[_t3Stopped, "T3 unified task_fire should report stopped"] call BCT_assertTrue;
+[isNil { _t3Unit getVariable "bcombat_stop_handle" }, "T3 unified task_fire must not spawn standalone bcombat_stop_handle"] call BCT_assertTrue;
+[getForcedSpeed _t3Unit, 0, "T3 unified task_fire should enforce forceSpeed 0"] call BCT_assertEqual;
+
+private _t3OrigHandle = (_t3Unit getVariable ["bcombat_task", [scriptNull]]) select 0;
+sleep 2.6;
+[[_t3Unit] call bcombat_fnc_has_task, "T3 unified task_fire should still be active past 2.5s while paused"] call BCT_assertTrue;
+[[_t3Unit] call bcombat_fnc_is_stopped, "T3 unified task_fire should still hold stop past 2.5s"] call BCT_assertTrue;
+
+// 12b. In-place escalation on same target and smooth switch to second target without forceSpeed reset.
+private _t3EscSame = [_t3Unit, "bcombat_fnc_task_fire", bcombat_task_prio_return_fire, [_t3Enemy1, 2]] call bcombat_fnc_task_set;
+[_t3EscSame, "T3 same-target escalation should return true"] call BCT_assertTrue;
+[((_t3Unit getVariable ["bcombat_task", [scriptNull]]) select 0) isEqualTo _t3OrigHandle, "same-target escalation must preserve running task handle"] call BCT_assertTrue;
+[((_t3Unit getVariable ["bcombat_task", []]) param [2, -1]), bcombat_task_prio_return_fire, "same-target escalation should upgrade task priority in place"] call BCT_assertEqual;
+[getForcedSpeed _t3Unit, 0, "same-target escalation must keep forceSpeed 0 without reset"] call BCT_assertEqual;
+
+private _t3EscDiff = [_t3Unit, "bcombat_fnc_task_fire", bcombat_task_prio_hit_return_fire, [_t3Enemy2, 2]] call bcombat_fnc_task_set;
+[_t3EscDiff, "T3 new-target escalation should return true"] call BCT_assertTrue;
+[((_t3Unit getVariable ["bcombat_task", [scriptNull]]) select 0) isEqualTo _t3OrigHandle, "new-target escalation must switch target on same task handle"] call BCT_assertTrue;
+[((_t3Unit getVariable ["bcombat_fire_state", []]) param [0, objNull]), _t3Enemy2, "new-target escalation should update target inside bcombat_fire_state"] call BCT_assertEqual;
+[getForcedSpeed _t3Unit, 0, "new-target escalation must preserve forceSpeed 0"] call BCT_assertEqual;
+
+[_t3Unit] call bcombat_fnc_task_clear;
+
+// 12c. Mission doStop unit must NOT receive doFollow when task_fire finishes naturally.
+_t3Unit setPosATL [2420, 1995, 0];
+doStop _t3Unit;
+_t3Leader setPosATL [2450, 2000, 0];
+sleep 0.2;
+[_t3Unit, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_t3Enemy1, 2]] call bcombat_fnc_task_set;
+private _t3SoloDone = [{ !([_t3Unit] call bcombat_fnc_has_task) }, 12, 0.1] call BCT_waitUntil;
+[_t3SoloDone, "T3 task_fire on mission doStop unit should complete naturally"] call BCT_assertTrue;
+private _postFirePos = getPosATL _t3Unit;
+sleep 1.0;
+[_t3Unit distance _postFirePos < 2, format ["task_fire completion must not trigger movement on mission doStop unit (dist=%1)", _t3Unit distance _postFirePos]] call BCT_assertTrue;
+[_t3Unit distance _t3Leader > 20, format ["mission doStop unit must not be pulled toward leader 30m away (distToLeader=%1)", _t3Unit distance _t3Leader]] call BCT_assertTrue;
+[(expectedDestination _t3Unit) param [1, ""] != "FORMATION PLANNED", format ["mission doStop unit must not re-enter FORMATION PLANNED (mode=%1)", (expectedDestination _t3Unit) param [1, ""]]] call BCT_assertTrue;
+
+// 12d. task_move_to_cover on formation subordinate restores formation following after cover hold.
+_t3Unit setPosATL [2420, 1995, 0];
+_t3Leader setPosATL [2420, 2000, 0];
+_t3Unit doFollow _t3Leader;
+private _t3Reformed = [{ [_t3Unit] call bcombat_fnc_in_formation }, 3, 0.05] call BCT_waitUntil;
+[_t3Reformed, "T3 subordinate should rejoin formation before cover handoff test"] call BCT_assertTrue;
+
+[_t3Unit, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[[2420, 2015, 0], objNull, 2], _t3Enemy1]] call bcombat_fnc_task_set;
+private _t3CoverDone = [{ !([_t3Unit] call bcombat_fnc_has_task) }, 12, 0.1] call BCT_waitUntil;
+[_t3CoverDone, "T3 task_move_to_cover should finish moving to cover"] call BCT_assertTrue;
+[_t3Unit getVariable ["bcombat_cover_rejoin", false], "task_move_to_cover arrival should arm bcombat_cover_rejoin"] call BCT_assertTrue;
+
+_t3Leader enableAI "MOVE";
+_t3Leader enableAI "PATH";
+_t3Leader setPosATL [2465, 2000, 0];
+_t3Leader doMove [2470, 2000, 0];
+private _t3Rejoined = [{
+	!(_t3Unit getVariable ["bcombat_cover_rejoin", false])
+		&& { ((expectedDestination _t3Unit) param [1, ""]) == "FORMATION PLANNED" || { _t3Unit distance _t3Leader < 35 } }
+}, 10, 0.1] call BCT_waitUntil;
+[_t3Rejoined, format ["T3 task_move_to_cover should restore formation following after cover hold (rejoin=%1 mode=%2 dist=%3)", _t3Unit getVariable ["bcombat_cover_rejoin", false], (expectedDestination _t3Unit) param [1, ""], _t3Unit distance _t3Leader]] call BCT_assertTrue;
+
+// 12e. bullet_incoming evaluates react_cover before prone dive/3s stance lock.
+private _t3CoverUnit = [west, [2480, 2000, 0]] call BCT_spawnUnit;
+private _t3CoverShooter = [east, [2480, 2080, 0]] call BCT_spawnUnit;
+private _t3CoverHouse = createVehicle ["Land_Cargo_House_V1_F", [2495, 2000, 0], [], 0, "CAN_COLLIDE"];
+{
+	_x allowDamage false;
+	_x allowFleeing 0;
+} forEach [_t3CoverUnit, _t3CoverShooter];
+removeAllWeapons _t3CoverShooter;
+_t3CoverShooter disableAI "ALL";
+_t3CoverUnit disableAI "AUTOCOMBAT";
+(group _t3CoverUnit) setBehaviour "COMBAT";
+(group _t3CoverUnit) setCombatMode "BLUE";
+_t3CoverUnit setUnitPos "AUTO";
+_t3CoverUnit setDir 0;
+
+[_t3CoverUnit, 8] call BCT_waitUnitInit;
+[_t3CoverShooter, 8] call BCT_waitUnitInit;
+_t3CoverUnit reveal [_t3CoverShooter, 4];
+
+private _savedCoverRadT3 = bcombat_cover_radius;
+private _savedPenaltyBulletT3 = bcombat_penalty_bullet;
+private _savedAllowSmokeT3 = bcombat_allow_smoke_grenades;
+bcombat_cover_radius = [40, 30];
+bcombat_penalty_bullet = 25;
+bcombat_allow_smoke_grenades = false;
+_t3CoverUnit setVariable ["bcombat_suppression_time", -999];
+
+[_t3CoverUnit, _t3CoverShooter, getPosATL _t3CoverUnit] call bcombat_fnc_bullet_incoming;
+
+[[_t3CoverUnit] call bcombat_fnc_task_get_name, "bcombat_fnc_task_move_to_cover", "bullet_incoming should dispatch task_move_to_cover before applying prone lock"] call BCT_assertEqual;
+[(_t3CoverUnit getVariable ["bcombat_suppression_stance_wait", 0]) <= time, "task_move_to_cover under bullet_incoming must not hold a 3s prone stance wait"] call BCT_assertTrue;
+[unitPos _t3CoverUnit != "Down", format ["unit moving to cover must not be forced prone (unitPos=%1)", unitPos _t3CoverUnit]] call BCT_assertTrue;
+
+[_t3CoverUnit] call bcombat_fnc_task_clear;
+[_t3CoverUnit] call bcombat_fnc_suppression_end;
+deleteVehicle _t3CoverHouse;
+
+bcombat_cover_radius = _savedCoverRadT3;
+bcombat_penalty_bullet = _savedPenaltyBulletT3;
+bcombat_allow_smoke_grenades = _savedAllowSmokeT3;
+bcombat_stop_overwatch_mode = _savedOverwatchMode;
+bcombat_degradation_distance = _savedDegradeT3;
+bcombat_player_positions_until = -1;
+
 bcombat_task_registry deleteAt "BCT_fnc_dummy_task";
 bcombat_task_registry deleteAt "BCT_fnc_zombie_task";
 BCT_fnc_dummy_task = nil;
@@ -377,4 +524,4 @@ BCT_fnc_dummy_cleanup = nil;
 BCT_fnc_zombie_task = nil;
 BCT_test_cleanup_count = nil;
 
-[[_unit, _enemy]] call BCT_cleanup;
+[[_unit, _enemy, _t3Leader, _t3Unit, _t3Enemy1, _t3Enemy2, _t3Grp, _t3CoverUnit, _t3CoverShooter]] call BCT_cleanup;

@@ -1,12 +1,15 @@
-// Contract test: suppression FSM trigger, elevation, recovery tick,
+// Contract test: pure-SQF suppression trigger, synchronous step, PFH recovery tick,
 // composed spotDistance consistency, and exit-safe baseline restoration across
 // captive, vehicle mount, and bcombat_enable = false exits.
+
+[!(fileExists "\x\bcombat\addons\main\fsm\suppression.fsm"), "legacy suppression.fsm should be removed"] call BCT_assertTrue;
 
 private _unit = [west, [2300, 2000, 0]] call BCT_spawnUnit;
 private _initialized = [_unit, 8] call BCT_waitUnitInit;
 
-[_initialized, "unit should initialize before triggering suppression FSM"] call BCT_assertTrue;
+[_initialized, "unit should initialize before triggering suppression"] call BCT_assertTrue;
 [_unit getVariable ["bcombat_suppression_level", 0], 0, "fresh unit should start at suppression level 0"] call BCT_assertEqual;
+[[_unit] call bcombat_fnc_suppression_is_active, "fresh unit should not be suppression-active"] call BCT_assertFalse;
 
 private _baseAc = _unit getVariable "bcombat_skill_ac";
 private _baseSd = _unit getVariable "bcombat_skill_sd";
@@ -18,57 +21,52 @@ private _expectedBaseSd = _baseSd * _vis;
 _unit allowFleeing 0.5;
 [isNil { _unit getVariable "bcombat_skill_cr" }, "bcombat_skill_cr should no longer be written"] call BCT_assertTrue;
 
-private _fsm = [_unit, 1, 40, time + 1, time + 3, time + 6, objNull] call bcombat_fnc_fsm_trigger;
+private _triggered = [_unit, 1, 40, time + 1, time + 3, time + 6, objNull] call bcombat_fnc_fsm_trigger;
 
-[!isNil "_fsm", "bcombat_fnc_fsm_trigger should return an FSM handle"] call BCT_assertTrue;
-if (!isNil "_fsm") then {
-	[!completedFSM _fsm, "newly triggered suppression.fsm should be active"] call BCT_assertTrue;
-	[_unit getVariable ["bcombat_fsm", -1], _fsm, "bcombat_fsm variable should match returned handle"] call BCT_assertEqual;
-};
+[_triggered, "bcombat_fnc_fsm_trigger should return true"] call BCT_assertTrue;
+[[_unit] call bcombat_fnc_suppression_is_active, "newly triggered unit should be active in pure-SQF suppression"] call BCT_assertTrue;
+[isNil { _unit getVariable "bcombat_fsm" }, "legacy bcombat_fsm handle should not be set"] call BCT_assertTrue;
 
 private _initialLevel = _unit getVariable ["bcombat_suppression_level", 0];
 [_initialLevel == 40, format ["suppression level should elevate to 40 (got %1)", _initialLevel]] call BCT_assertTrue;
 
-// Wait for suppression.fsm to apply skills, then confirm spotDistance matches composed formula (no oscillation)
-// and that suppression does NOT lower skill "courage".
-private _skillsApplied = [{ (_unit skill "aimingAccuracy") < _baseAc }, 3, 0.05] call BCT_waitUntil;
-[_skillsApplied, "suppression.fsm should lower aimingAccuracy under suppression"] call BCT_assertTrue;
+// Skills should be applied synchronously on trigger without frame delay.
+[(_unit skill "aimingAccuracy") < _baseAc, "bcombat_fnc_fsm_trigger should synchronously lower aimingAccuracy under suppression"] call BCT_assertTrue;
 [_unit skill "courage", _baseCourage, 0.001, "suppression should leave skill courage untouched"] call BCT_assertNear;
 
 private _curLevel = _unit getVariable ["bcombat_suppression_level", 0];
-private _sdAfterFsm = _unit skill "spotDistance";
+private _sdAfterStep = _unit skill "spotDistance";
 [_unit, _curLevel] call bcombat_fnc_suppression_apply_skills;
-[_unit skill "spotDistance", _sdAfterFsm, 0.005, "spotDistance should be consistent between suppression tick and apply_skills"] call BCT_assertNear;
+[_unit skill "spotDistance", _sdAfterStep, 0.005, "spotDistance should be consistent between suppression step and apply_skills"] call BCT_assertNear;
 
-// Wait for suppression.fsm 1 Hz recovery tick to lower suppression level.
+// Wait for PFH 1 Hz recovery tick to lower suppression level.
 private _recovered = [{ (_unit getVariable ["bcombat_suppression_level", 40]) < 40 }, 6, 0.2] call BCT_waitUntil;
-[_recovered, "suppression.fsm should actively recover suppression level over time"] call BCT_assertTrue;
+[_recovered, "pure-SQF suppression PFH should actively recover suppression level over time"] call BCT_assertTrue;
 
 // --- Early exit 1: setCaptive true ---
-_fsm = [_unit, 1, 80, time + 20, time + 25, time + 30, objNull] call bcombat_fnc_fsm_trigger;
-private _suppressed1 = [{ (_unit skill "aimingAccuracy") < (_baseAc - 0.05) }, 3, 0.05] call BCT_waitUntil;
-[_suppressed1, "unit should become heavily suppressed before captive exit test"] call BCT_assertTrue;
+[_unit, 1, 80, time + 20, time + 25, time + 30, objNull] call bcombat_fnc_fsm_trigger;
+[(_unit skill "aimingAccuracy") < (_baseAc - 0.05), "unit should become heavily suppressed before captive exit test"] call BCT_assertTrue;
 
 _unit setCaptive true;
-private _captiveEnded = [{ completedFSM _fsm }, 4, 0.05] call BCT_waitUntil;
-[_captiveEnded, "suppression.fsm should exit promptly when unit becomes captive"] call BCT_assertTrue;
+private _captiveEnded = [{ !([_unit] call bcombat_fnc_suppression_is_active) }, 4, 0.05] call BCT_waitUntil;
+[_captiveEnded, "suppression should exit promptly when unit becomes captive"] call BCT_assertTrue;
 [_unit getVariable ["bcombat_suppression_level", -1], 0, "captive exit should reset bcombat_suppression_level to 0"] call BCT_assertEqual;
 [_unit skill "aimingAccuracy", _baseAc, 0.005, "captive exit should restore baseline aimingAccuracy"] call BCT_assertNear;
 [_unit skill "spotDistance", _expectedBaseSd, 0.005, "captive exit should restore baseline spotDistance"] call BCT_assertNear;
 
 private _captiveTrigger = [_unit, 1, 50, time + 5, time + 8, time + 10, objNull] call bcombat_fnc_fsm_trigger;
-[isNil "_captiveTrigger", "bcombat_fnc_fsm_trigger should not start FSM on captive unit"] call BCT_assertTrue;
+[_captiveTrigger, "bcombat_fnc_fsm_trigger should return false on captive unit"] call BCT_assertFalse;
+[[_unit] call bcombat_fnc_suppression_is_active, "captive unit should not become suppression-active"] call BCT_assertFalse;
 _unit setCaptive false;
 
 // --- Early exit 2: vehicle mount ---
 private _veh = createVehicle ["C_Offroad_01_F", [2315, 2000, 0], [], 0, "NONE"];
-_fsm = [_unit, 1, 80, time + 20, time + 25, time + 30, objNull] call bcombat_fnc_fsm_trigger;
-private _suppressed2 = [{ (_unit skill "aimingAccuracy") < (_baseAc - 0.05) }, 3, 0.05] call BCT_waitUntil;
-[_suppressed2, "unit should become heavily suppressed before vehicle mount exit test"] call BCT_assertTrue;
+[_unit, 1, 80, time + 20, time + 25, time + 30, objNull] call bcombat_fnc_fsm_trigger;
+[(_unit skill "aimingAccuracy") < (_baseAc - 0.05), "unit should become heavily suppressed before vehicle mount exit test"] call BCT_assertTrue;
 
 _unit moveInCargo _veh;
-private _vehEnded = [{ completedFSM _fsm }, 4, 0.05] call BCT_waitUntil;
-[_vehEnded, "suppression.fsm should exit promptly on vehicle mount"] call BCT_assertTrue;
+private _vehEnded = [{ !([_unit] call bcombat_fnc_suppression_is_active) }, 4, 0.05] call BCT_waitUntil;
+[_vehEnded, "suppression should exit promptly on vehicle mount"] call BCT_assertTrue;
 [_unit getVariable ["bcombat_suppression_level", -1], 0, "vehicle mount exit should reset bcombat_suppression_level to 0"] call BCT_assertEqual;
 [_unit skill "aimingAccuracy", _baseAc, 0.005, "vehicle mount exit should restore baseline aimingAccuracy"] call BCT_assertNear;
 [_unit skill "spotDistance", _expectedBaseSd, 0.005, "vehicle mount exit should restore baseline spotDistance"] call BCT_assertNear;
@@ -77,29 +75,26 @@ moveOut _unit;
 _unit setPosATL [2300, 2000, 0];
 
 // --- Early exit 3: bcombat_enable = false ---
-_fsm = [_unit, 1, 80, time + 20, time + 25, time + 30, objNull] call bcombat_fnc_fsm_trigger;
-private _suppressed3 = [{ (_unit skill "aimingAccuracy") < (_baseAc - 0.05) }, 3, 0.05] call BCT_waitUntil;
-[_suppressed3, "unit should become heavily suppressed before bcombat_enable=false exit test"] call BCT_assertTrue;
+[_unit, 1, 80, time + 20, time + 25, time + 30, objNull] call bcombat_fnc_fsm_trigger;
+[(_unit skill "aimingAccuracy") < (_baseAc - 0.05), "unit should become heavily suppressed before bcombat_enable=false exit test"] call BCT_assertTrue;
 
 bcombat_enable = false;
-private _disableEnded = [{ completedFSM _fsm }, 4, 0.05] call BCT_waitUntil;
-[_disableEnded, "suppression.fsm should exit promptly when bcombat_enable becomes false"] call BCT_assertTrue;
+private _disableEnded = [{ !([_unit] call bcombat_fnc_suppression_is_active) }, 4, 0.05] call BCT_waitUntil;
+[_disableEnded, "suppression should exit promptly when bcombat_enable becomes false"] call BCT_assertTrue;
 [_unit getVariable ["bcombat_suppression_level", -1], 0, "bcombat_enable=false exit should reset bcombat_suppression_level to 0"] call BCT_assertEqual;
 [_unit skill "aimingAccuracy", _baseAc, 0.005, "bcombat_enable=false exit should restore baseline aimingAccuracy"] call BCT_assertNear;
 [_unit skill "spotDistance", _expectedBaseSd, 0.005, "bcombat_enable=false exit should restore baseline spotDistance"] call BCT_assertNear;
 bcombat_enable = true;
 
 // A new alert after an early exit should expire on its own deadline.
-_fsm = [_unit, 10, 0, 0, 0, time + 0.25, objNull] call bcombat_fnc_fsm_trigger;
-private _shortAlertEnded = [{ completedFSM _fsm }, 1.5, 0.05] call BCT_waitUntil;
-[_shortAlertEnded, "new alert should not inherit suppression deadlines from the previous FSM"] call BCT_assertTrue;
+[_unit, 10, 0, 0, 0, time + 0.25, objNull] call bcombat_fnc_fsm_trigger;
+private _shortAlertEnded = [{ !([_unit] call bcombat_fnc_suppression_is_active) }, 1.5, 0.05] call BCT_waitUntil;
+[_shortAlertEnded, "new alert should not inherit suppression deadlines from previous suppression tracking"] call BCT_assertTrue;
 if (!_shortAlertEnded) then {
-	_unit setCaptive true;
-	[{ completedFSM _fsm }, 4, 0.05] call BCT_waitUntil;
-	_unit setCaptive false;
+	[_unit] call bcombat_fnc_suppression_end;
 };
 
-// --- Deterministic multi-event accumulation & event priority preservation ---
+// --- Deterministic multi-event accumulation & stance wait preservation ---
 _unit allowFleeing 0;
 private _enemy = [east, [2340, 2000, 0]] call BCT_spawnUnit;
 removeAllWeapons _enemy;
@@ -110,57 +105,45 @@ _enemy disableAI "AUTOCOMBAT";
 private _enemyInit = [_enemy, 8] call BCT_waitUnitInit;
 [_enemyInit, "dummy enemy unit should initialize for suppression tests"] call BCT_assertTrue;
 
-// 1. Multi-event accumulation: smaller second penalty arriving before FSM clears penalty must still accumulate.
+// 1. Multi-event accumulation: smaller second penalty must accumulate deterministically.
 private _accumLevel = -1;
 isNil {
-	_unit setVariable ["bcombat_suppression_level", 0];
-	_unit setVariable ["bcombat_suppression_penalty", 0];
-	_unit setVariable ["bcombat_suppression_event", 0];
-	_unit setVariable ["bcombat_suppression_enemy", objNull];
-
+	[_unit] call bcombat_fnc_suppression_end;
 	[_unit, 1, 30, time + 1, time + 3, time + 10, _enemy] call bcombat_fnc_fsm_trigger;
-	_fsm = [_unit, 1, 20, time + 1, time + 3, time + 10, _enemy] call bcombat_fnc_fsm_trigger;
+	[_unit, 1, 20, time + 1, time + 3, time + 10, _enemy] call bcombat_fnc_fsm_trigger;
 	_accumLevel = _unit getVariable ["bcombat_suppression_level", -1];
 };
 private _expectedAccum = ceil (30 + (100 - 30) * 20 / 100);
 [_accumLevel, _expectedAccum, "smaller second suppression penalty should accumulate deterministically"] call BCT_assertEqual;
 
-// 2. Event priority: lower-priority event 9 (danger queue) must not clobber pending event 1 (bullet) or its enemy,
-// while still accumulating its penalty.
-private _prioEvent = -1;
-private _prioEnemy = objNull;
+// 2. Following lower-priority event 9 accumulates penalty without clobbering event 1's stance wait.
+private _stanceWait1 = -1;
+private _stanceWait9 = -1;
 private _prioLevel = -1;
+_unit setUnitPos "UP";
 isNil {
-	_unit setVariable ["bcombat_suppression_level", 0];
-	_unit setVariable ["bcombat_suppression_penalty", 0];
-	_unit setVariable ["bcombat_suppression_event", 0];
-	_unit setVariable ["bcombat_suppression_enemy", objNull];
-
+	[_unit] call bcombat_fnc_suppression_end;
 	[_unit, 1, 20, time + 1, time + 3, time + 10, _enemy] call bcombat_fnc_fsm_trigger;
-	_fsm = [_unit, 9, 10, time + 1, time + 3, time + 10, objNull] call bcombat_fnc_fsm_trigger;
-	_prioEvent = _unit getVariable ["bcombat_suppression_event", -1];
-	_prioEnemy = _unit getVariable ["bcombat_suppression_enemy", objNull];
+	_stanceWait1 = _unit getVariable ["bcombat_suppression_stance_wait", -1];
+	[_unit, 9, 10, time + 1, time + 3, time + 10, objNull] call bcombat_fnc_fsm_trigger;
+	_stanceWait9 = _unit getVariable ["bcombat_suppression_stance_wait", -1];
 	_prioLevel = _unit getVariable ["bcombat_suppression_level", -1];
 };
 private _expectedPrioLevel = ceil (20 + (100 - 20) * 10 / 100);
-[_prioEvent, 1, "lower-priority event 9 should not clobber pending bullet event 1"] call BCT_assertEqual;
-[_prioEnemy, _enemy, "lower-priority event 9 should not clobber pending bullet enemy"] call BCT_assertEqual;
+[_stanceWait1 > time, format ["event 1 should set stance wait ahead of current time (%1 > %2)", _stanceWait1, time]] call BCT_assertTrue;
+[_stanceWait9, _stanceWait1, "following lower-priority event 9 should not clobber event 1 stance wait"] call BCT_assertEqual;
 [_prioLevel, _expectedPrioLevel, "lower-priority event 9 should still accumulate suppression penalty"] call BCT_assertEqual;
 
 // 3. Idle cooldown stability: once level decays to 0 while time < timeout_max,
-// suppression.fsm should sit in IDLE without invoking recover or is_visible_head raycasts.
+// suppression tracking stays active in idle cooldown without invoking recover or is_visible_head raycasts.
 isNil {
-	_unit setVariable ["bcombat_suppression_level", 0];
-	_unit setVariable ["bcombat_suppression_penalty", 0];
-	_unit setVariable ["bcombat_suppression_event", 0];
-	_unit setVariable ["bcombat_suppression_enemy", objNull];
-	_fsm = [_unit, 1, 5, time + 1, time + 2, time + 12, _enemy] call bcombat_fnc_fsm_trigger;
+	[_unit] call bcombat_fnc_suppression_end;
+	[_unit, 1, 5, time + 1, time + 2, time + 12, _enemy] call bcombat_fnc_fsm_trigger;
 };
 
 private _decayedToZero = [{ (_unit getVariable ["bcombat_suppression_level", 1]) == 0 }, 8, 0.1] call BCT_waitUntil;
 [_decayedToZero, "small suppression penalty should decay to 0 before idle cooldown check"] call BCT_assertTrue;
 
-// Allow MAIN -> IDLE transition.
 sleep 0.25;
 
 BCT_sf_origRecover = bcombat_fnc_suppression_recover;
@@ -189,7 +172,7 @@ sleep 2.5;
 bcombat_fnc_suppression_recover = BCT_sf_origRecover;
 bcombat_fnc_is_visible_head = BCT_sf_origVisHead;
 
-[!completedFSM _fsm, "suppression.fsm should stay active in IDLE while time < timeout_max"] call BCT_assertTrue;
+[[_unit] call bcombat_fnc_suppression_is_active, "suppression should stay active in idle cooldown while time < timeout_max"] call BCT_assertTrue;
 [BCT_sf_recoverCalls, 0, "IDLE cooldown should not invoke bcombat_fnc_suppression_recover"] call BCT_assertEqual;
 [BCT_sf_visCalls, 0, "IDLE cooldown should not invoke bcombat_fnc_is_visible_head raycasts"] call BCT_assertEqual;
 
@@ -198,6 +181,7 @@ BCT_sf_origVisHead = nil;
 BCT_sf_recoverCalls = nil;
 BCT_sf_visCalls = nil;
 BCT_sf_unit = nil;
+[_unit] call bcombat_fnc_suppression_end;
 
 // 4. Unit-level helper checks: bcombat_fnc_is_command_busy and bcombat_fnc_calc_bullet_penalty.
 [!([objNull] call bcombat_fnc_is_command_busy), "bcombat_fnc_is_command_busy should return false for objNull"] call BCT_assertTrue;

@@ -22,7 +22,8 @@ private _tests = [
 	["test_throwables", "tests\test_throwables.sqf"],
 	["test_cover_geometry", "tests\test_cover_geometry.sqf"],
 	["test_hc_locality", "tests\test_hc_locality.sqf"],
-	["test_mp_hearing", "tests\test_mp_hearing.sqf"]
+	["test_mp_hearing", "tests\test_mp_hearing.sqf"],
+	["test_mission_compat", "tests\test_mission_compat.sqf"]
 ];
 
 private _passed = 0;

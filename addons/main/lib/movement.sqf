@@ -21,6 +21,8 @@ bcombat_fnc_is_stopped = {
 
 	if (isNull _unit) exitWith { false };
 
+	if (_unit getVariable ["bcombat_fire_stopped", false] && { [_unit] call bcombat_fnc_has_task }) exitWith { true };
+
 	private _handle = _unit getVariable "bcombat_stop_handle";
 	!isNil "_handle" && { _handle isEqualType scriptNull } && { !scriptDone _handle }
 };
@@ -33,11 +35,12 @@ bcombat_fnc_fall_into_formation = {
 	private _leader = formLeader _unit;
 
 	if (
-		canMove _unit
+		[_unit] call bcombat_fnc_can_reposition
 		&& { _unit != _leader }
 		&& { [_unit] call bcombat_fnc_in_formation }
 		&& { !([_unit] call bcombat_fnc_is_stopped) }
 		&& { !([_unit] call bcombat_fnc_has_task) }
+		&& { time >= (_unit getVariable ["bcombat_investigate_until", 0]) }
 	) then {
 		private _dest = expectedDestination _unit;
 		if (_dest isNotEqualTo []) then {
@@ -54,52 +57,26 @@ bcombat_fnc_fast_move = {
 	params [["_unit", objNull, [objNull]]];
 
 	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith {};
-
-	private _grp = group _unit;
-	private _leader = leader _grp;
-	private _formleader = formationLeader _unit;
+	if !([_unit] call bcombat_fnc_can_reposition) exitWith {};
 
 	if (
 		behaviour _unit == "COMBAT"
 		&& { currentCommand _unit == "MOVE" }
-		&& { [_leader] call bcombat_fnc_is_active }
-		&& { !(fleeing _leader) }
-		&& { !(captive _leader) }
-		&& { [_formleader] call bcombat_fnc_is_active }
-		&& { !(fleeing _formleader) }
-		&& { !(captive _formleader) }
-		&& { _formleader != _unit }
 		&& { !([_unit] call bcombat_fnc_has_task) }
 		&& { !([_unit] call bcombat_fnc_is_stopped) }
+		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
 	) then {
-		private _speed = vectorMagnitude (velocity _unit);
-		private _expos = getPosATL _formleader;
-		private _dest = expectedDestination _formleader;
-		private _enemy = _unit findNearestEnemy _unit;
-
-		if (count _dest > 0) then {
-			_expos = _dest select 0;
-		};
-
-		if (_unit != _formleader && { _unit != _leader }) then {
-			_expos = [_expos, 15] call bcombat_fnc_random_pos;
-		};
-
-		if (
-			count _expos > 0
-			&& { !(isNull _enemy) && { _enemy distance _formleader < 250 } }
-			&& { _unit distance _expos > 100 }
-			&& { _unit distance _expos < 1000 }
-			&& { (_unit distance _expos) > (_formleader distance _expos) }
-			&& { _speed < 3.5 }
-		) then {
-			if (_unit != _formleader && { _unit != _leader }) then {
-				doStop _unit;
+		private _dest = expectedDestination _unit;
+		if (_dest isNotEqualTo []) then {
+			private _destDist = _unit distance (_dest select 0);
+			if (_destDist > 50 && { _destDist < 1000 }) then {
+				if (getForcedSpeed _unit == 0) then {
+					_unit forceSpeed -1;
+				};
+				if (unitPos _unit == "DOWN" && { time > (_unit getVariable ["bcombat_suppression_timeout_min", 0]) }) then {
+					_unit setUnitPosWeak "AUTO";
+				};
 			};
-
-			_unit doWatch objNull;
-			_unit forceSpeed -1;
-			_unit doMove _expos;
 		};
 	};
 };
@@ -112,7 +89,7 @@ bcombat_fnc_lookat = {
 	_unit1 doWatch _unit2;
 
 	if (
-		(bcombat_allow_fast_rotate || _force)
+		_force
 		&& { isNil { _unit1 getVariable "bcombat_rotating" } }
 		&& { !(isPlayer _unit1) }
 	) then {
@@ -151,7 +128,7 @@ bcombat_fnc_lookat = {
 bcombat_fnc_move_team = {
 	params [["_unit", objNull, [objNull]], ["_pos", [], [[]]]];
 
-	if (isNull _unit || { !local _unit } || { !alive _unit } || { count _pos < 2 }) exitWith {};
+	if (isNull _unit || { !local _unit } || { !alive _unit } || { !([_unit] call bcombat_fnc_can_reposition) } || { count _pos < 2 }) exitWith {};
 
 	private _members = [];
 
@@ -163,6 +140,7 @@ bcombat_fnc_move_team = {
 				&& { local _x }
 				&& { !isPlayer _x }
 				&& { _unit == formLeader _x }
+				&& { [_x] call bcombat_fnc_can_reposition }
 			) then {
 				_members pushBack _x;
 			};
@@ -327,7 +305,7 @@ bcombat_fnc_unit_can_inspect_pos = {
 	private _wpPos = _wpdata param [0, []];
 	private _wpRadius = _wpdata param [1, 0];
 	private _dstPos = _dstdata param [0, []];
-	if (_wpPos isEqualTo [] || { _dstPos isEqualTo [] }) exitWith { false };
+	if (_wpRadius <= 0 || { _wpPos isEqualTo [] } || { _dstPos isEqualTo [] }) exitWith { false };
 
 	_pos distance _wpPos < _wpRadius && { _pos distance _dstPos < _wpRadius }
 };
@@ -336,34 +314,37 @@ bcombat_fnc_group_get_waypoint = {
 	private _grp = if (_this isEqualType []) then { _this param [0, grpNull, [grpNull]] } else { _this };
 	if (isNull _grp) exitWith { [[0, 0, 0], 0, "", true] };
 
+	private _wps = waypoints _grp;
 	private _n = currentWaypoint _grp;
-	private _wtype = waypointType [_grp, _n];
-	private _radius = waypointCompletionRadius [_grp, _n];
-	private _done = false;
+	private _hasActive = _n >= 0 && { _n < count _wps };
+	private _wtype = if (_hasActive) then { waypointType [_grp, _n] } else { "" };
+	private _radius = if (_hasActive) then { waypointCompletionRadius [_grp, _n] } else { 0 };
+	private _done = !_hasActive || { _wtype == "" };
 
-	// GUARD, CYCLE, DISMISS are not terminating WP types
-	if (_wtype == "") then {
-		_n = _n - 1;
-		_wtype = waypointType [_grp, _n];
-		_radius = waypointCompletionRadius [_grp, _n];
-		_done = true;
+	if (_done) then {
+		_n = (_n - 1) max 0;
+		if (_n < count _wps) then {
+			_wtype = waypointType [_grp, _n];
+			_radius = waypointCompletionRadius [_grp, _n];
+		} else {
+			_wtype = "";
+			_radius = 0;
+		};
 	};
 
 	if (combatMode _grp in ["GREEN", "BLUE"]) then {
 		_radius = 0;
 	} else {
-		if (_radius == 0 && { _wtype in ["HOLD", "SENTRY"] }) then {
-			_radius = 100;
+		if (!_done && { _radius == 0 }) then {
+			if (_wtype == "MOVE") then { _radius = 250; };
+			if (_wtype in ["SAD", "DESTROY"]) then { _radius = 500; };
 		};
-		if (_radius == 0 && { _wtype in ["MOVE"] }) then {
-			_radius = 250;
-		};
-		if (_radius == 0 && { _wtype in ["SAD", "DESTROY", "GUARD", ""] }) then {
-			_radius = 500;
+
+		if (!_done && { _wtype in ["MOVE", "SAD", "DESTROY"] } && { combatMode _grp in ["RED", "WHITE"] }) then {
+			_radius = _radius * 2;
 		};
 	};
 
-	if (combatMode _grp in ["RED", "WHITE"]) then { _radius = _radius * 2; };
-
-	[waypointPosition [_grp, _n], _radius, _wtype, _done]
+	private _wpPos = if (_n < count _wps) then { waypointPosition [_grp, _n] } else { getPosATL (leader _grp) };
+	[_wpPos, _radius, _wtype, _done]
 };

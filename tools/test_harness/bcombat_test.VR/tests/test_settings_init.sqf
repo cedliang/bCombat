@@ -42,6 +42,9 @@ if (isDedicated) then {
 [bcombat_allow_cover, "bcombat_allow_cover default should be true"] call BCT_assertTrue;
 [bcombat_cover_mode, 1, "bcombat_cover_mode default should be 1"] call BCT_assertEqual;
 [bcombat_cover_radius, [40, 0], "bcombat_cover_radius default should be [40, 0]"] call BCT_assertEqual;
+[bcombat_allow_urban_attack_control, "bcombat_allow_urban_attack_control default should be true"] call BCT_assertTrue;
+[isNil "bcombat_allow_fast_rotate", "deprecated bcombat_allow_fast_rotate should be removed (nil)"] call BCT_assertTrue;
+[isNil "bcombat_slow_leaders", "deprecated bcombat_slow_leaders should be removed (nil)"] call BCT_assertTrue;
 
 // 5. Mission-placed entity InitPost (runs BEFORE PostInit) must already see PreInit + CBA Settings.
 [BCT_bootSuppressionDuration, [0.2, 0.2], "mission force override should reach the scalar and backing array by InitPost"] call BCT_assertEqual;

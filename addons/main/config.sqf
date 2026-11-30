@@ -380,6 +380,31 @@ private _catCombat = ["bCombat", "Combat & Fire"];
 	}
 ] call CBA_fnc_addSetting;
 
+[
+	"bcombat_allow_urban_attack_control",
+	"CHECKBOX",
+	["Urban Attack Control", "Temporarily disable leader attack orders in dense urban areas (>= 4 houses within 75m) when mission originally enabled attack."],
+	_catCombat,
+	true,
+	1,
+	{
+		params ["_value"];
+		if (!_value) then {
+			{
+				if (local _x) then {
+					private _orig = _x getVariable "bcombat_orig_attack_enabled";
+					if (!isNil "_orig") then {
+						if ((attackEnabled _x) isNotEqualTo _orig) then {
+							_x enableAttack _orig;
+						};
+						_x setVariable ["bcombat_orig_attack_enabled", nil, true];
+					};
+				};
+			} forEach allGroups;
+		};
+	}
+] call CBA_fnc_addSetting;
+
 // -----------------------
 // GRENADES & SMOKE
 // -----------------------
@@ -718,24 +743,6 @@ private _catMovement = ["bCombat", "Movement & Skills"];
 	["Allow Fast Movement", "Allow units moving 50-500m in combat to break formation and advance individually."],
 	_catMovement,
 	true,
-	1
-] call CBA_fnc_addSetting;
-
-[
-	"bcombat_allow_fast_rotate",
-	"CHECKBOX",
-	["Allow Fast Rotation (Legacy)", "Deprecated fast swivel toward flanking threats; keep disabled unless desired."],
-	_catMovement,
-	false,
-	1
-] call CBA_fnc_addSetting;
-
-[
-	"bcombat_slow_leaders",
-	"CHECKBOX",
-	["Slow Down Leaders (Legacy)", "Deprecated leader stop-to-engage behavior; keep disabled unless desired."],
-	_catMovement,
-	false,
 	1
 ] call CBA_fnc_addSetting;
 

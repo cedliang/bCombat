@@ -1,7 +1,10 @@
 // ----------------------------------------
 // bCombat Library: suppression.sqf
 // ----------------------------------------
-// Incoming-bullet reactions, suppression FSM step/recovery/stance helpers, and skill modulation.
+// Incoming-bullet reactions, pure-SQF suppression PFH/recovery/stance helpers, and skill modulation.
+
+bcombat_suppression_units = [];
+bcombat_suppression_pfh = -1;
 
 bcombat_fnc_calc_bullet_penalty = {
 	params [
@@ -37,15 +40,19 @@ bcombat_fnc_react_safe_ambush = {
 	private _leader = leader _grp;
 	if !(behaviour _leader in ["SAFE", "CARELESS"]) exitWith {};
 
-	if (local _grp && { !isPlayer _leader }) then {
-		_leader setBehaviour "COMBAT";
+	private _isCareless = behaviour _leader == "CARELESS";
+
+	if (local _grp && { [_leader] call bcombat_fnc_can_escalate }) then {
+		_grp setBehaviour "COMBAT";
 	};
 
-	{
-		if (local _x) then {
-			[_x, 15, bcombat_penalty_safe_mode, time, time + 15 + random 15, time + 30 + random 30, _shooter] call bcombat_fnc_fsm_trigger;
-		};
-	} forEach units _grp;
+	if (!_isCareless) then {
+		{
+			if (local _x) then {
+				[_x, 15, bcombat_penalty_safe_mode, time, time + 15 + random 15, time + 30 + random 30, _shooter] call bcombat_fnc_fsm_trigger;
+			};
+		} forEach units _grp;
+	};
 };
 
 bcombat_fnc_react_smoke = {
@@ -89,19 +96,27 @@ bcombat_fnc_react_cover = {
 		["_shooter", objNull, [objNull]],
 		["_visible", false, [false]],
 		["_dist", 0, [0]],
-		["_speed", 0, [0]]
+		["_speed", 0, [0]],
+		["_incomingPenalty", 0, [0]]
 	];
 	private _priority = bcombat_task_prio_cover;
 
 	if (
 		isPlayer (leader _unit)
 		|| { !bcombat_allow_cover }
+		|| { !([_unit] call bcombat_fnc_can_reposition) }
 		|| { time - (_unit getVariable ["bcombat_move_to_cover_checktime", 0]) <= 1 }
 		|| { !([_unit, _priority] call bcombat_fnc_task_check_priority) }
 	) exitWith { false };
 
 	private _moveToCover = false;
 	private _nenemy = _unit findNearestEnemy _unit;
+	private _curLevel = _unit getVariable ["bcombat_suppression_level", 0];
+	private _effLevel = if (_incomingPenalty > 0) then {
+		((ceil (_curLevel + (100 - _curLevel) * _incomingPenalty / 100)) max 0) min 100
+	} else {
+		_curLevel
+	};
 
 	// Unknown enemy: seek cover if exposed or on a road
 	if (
@@ -116,9 +131,9 @@ bcombat_fnc_react_cover = {
 			&& { _visible }
 			&& { !(isHidden _unit) || { (_unit nearRoads 10) isNotEqualTo [] } }
 			&& {
-				(_unit getVariable ["bcombat_suppression_level", 0]) > 5
+				_effLevel > 5
 				|| { (_unit nearRoads 5) isNotEqualTo [] }
-				|| { random 50 < (_unit getVariable ["bcombat_suppression_level", 0]) }
+				|| { random 50 < _effLevel }
 			}
 			&& { _speed < 3 }
 			&& { _unit == leader _unit || { bcombat_cover_mode == 1 } }
@@ -137,7 +152,7 @@ bcombat_fnc_react_cover = {
 		false
 	};
 
-	if !([_unit, "bcombat_fnc_task_move_to_cover", _priority, [_cover]] call bcombat_fnc_task_set) exitWith { false };
+	if !([_unit, "bcombat_fnc_task_move_to_cover", _priority, [_cover, _shooter]] call bcombat_fnc_task_set) exitWith { false };
 
 	[_unit, _cover select 0, 15] call bcombat_fnc_cover_blacklist_add;
 	_unit setVariable ["bcombat_move_to_cover_checktime", time + 10];
@@ -291,13 +306,8 @@ bcombat_fnc_bullet_incoming = {
 	"bcombat_stats_incoming_bullets1" call bcombat_fnc_increment_player_stat;
 
 	private _proximity = _dangerPos distance _unit;
-	private _grp = group _unit;
 	private _dist = _unit distance _shooter;
 	private _penalty = 0;
-
-	if (local _grp) then {
-		_grp setSpeedMode "FULL";
-	};
 
 	if (time - (_unit getVariable ["bcombat_suppression_time", 0]) > bcombat_incoming_bullet_timeout) then {
 		"bcombat_stats_incoming_bullets2" call bcombat_fnc_increment_player_stat;
@@ -311,16 +321,6 @@ bcombat_fnc_bullet_incoming = {
 
 		_penalty = [_unit, _shooter, _visible, _dist, _ang, _hdiff] call bcombat_fnc_calc_bullet_penalty;
 
-		if (_dist > bcombat_danger_distance && { (_unit getVariable ["bcombat_suppression_level", 0]) < 10 }) then {
-			if (_speed > 3.5) then {
-				[_unit, 1, _penalty, time, time + 10 + random 10, time + 15 + random 15, _shooter] call bcombat_fnc_fsm_trigger;
-			} else {
-				[_unit, 1, _penalty, time + 5, time + 10 + random 10, time + 15 + random 15, _shooter] call bcombat_fnc_fsm_trigger;
-			};
-		} else {
-			[_unit, 1, _penalty, time + 5 + random 5, time + 10 + random 5, time + 15 + random 15, _shooter] call bcombat_fnc_fsm_trigger;
-		};
-
 		[_unit, _shooter] call bcombat_fnc_react_safe_ambush;
 
 		if (!_isSilenced) then {
@@ -329,9 +329,19 @@ bcombat_fnc_bullet_incoming = {
 
 		private _throwSmoke = [_unit, _shooter, _dist] call bcombat_fnc_react_smoke;
 		private _moveToCover = if (!_throwSmoke) then {
-			[_unit, _shooter, _visible, _dist, _speed] call bcombat_fnc_react_cover
+			[_unit, _shooter, _visible, _dist, _speed, _penalty] call bcombat_fnc_react_cover
 		} else {
 			false
+		};
+
+		if (_dist > bcombat_danger_distance && { (_unit getVariable ["bcombat_suppression_level", 0]) < 10 }) then {
+			if (_speed > 3.5) then {
+				[_unit, 1, _penalty, time, time + 10 + random 10, time + 15 + random 15, _shooter] call bcombat_fnc_fsm_trigger;
+			} else {
+				[_unit, 1, _penalty, time + 5, time + 10 + random 10, time + 15 + random 15, _shooter] call bcombat_fnc_fsm_trigger;
+			};
+		} else {
+			[_unit, 1, _penalty, time + 5 + random 5, time + 10 + random 5, time + 15 + random 15, _shooter] call bcombat_fnc_fsm_trigger;
 		};
 
 		if (!_throwSmoke && { !_moveToCover }) then {
@@ -355,31 +365,36 @@ bcombat_fnc_bullet_incoming = {
 	};
 };
 
-// Shared exit guard for suppression.fsm INIT, MAIN, and IDLE states.
+bcombat_fnc_suppression_is_active = {
+	params [["_unit", objNull, [objNull]]];
+
+	!isNull _unit && { _unit getVariable ["bcombat_suppression_active", false] }
+};
+
+// Shared exit guard for pure-SQF suppression tracking.
 bcombat_fnc_suppression_can_run = {
-	params [["_unit", objNull, [objNull]], ["_fsm", -1]];
+	params [["_unit", objNull, [objNull]]];
 
 	!isNull _unit
 		&& { alive _unit }
 		&& { !isNil "bcombat_init_done" }
-		&& { _fsm == -1 || { _fsm == (_unit getVariable ["bcombat_fsm", -1]) } }
 		&& { [_unit] call bcombat_fnc_is_ai_unit }
 };
 
-// Thin suppression.fsm MAIN step handler.
+// Synchronous suppression step handler (invoked on trigger and on 1 Hz recovery ticks).
 // Computes head visibility lazily ONLY on bullet/hit events (1, 11) so recovery ticks run zero raycasts.
 bcombat_fnc_suppression_step = {
 	params [
 		["_unit", objNull, [objNull]],
-		["_event", 0, [0]],
-		["_timeoutStanceAnim", -3, [0]],
-		["_timeoutStanceWait", 0, [0]]
+		["_event", 0, [0]]
 	];
 
 	private _level = _unit getVariable ["bcombat_suppression_level", 0];
 	private _timeoutMin = _unit getVariable ["bcombat_suppression_timeout_min", 0];
 	private _timeoutMid = _unit getVariable ["bcombat_suppression_timeout_mid", 0];
 	private _timeoutMax = _unit getVariable ["bcombat_suppression_timeout_max", 0];
+	private _timeoutStanceAnim = _unit getVariable ["bcombat_suppression_stance_anim", -3];
+	private _timeoutStanceWait = _unit getVariable ["bcombat_suppression_stance_wait", 0];
 	private _enemy = _unit getVariable ["bcombat_suppression_enemy", objNull];
 
 	_unit setVariable ["bcombat_suppression_penalty", 0];
@@ -389,11 +404,13 @@ bcombat_fnc_suppression_step = {
 	if ([_unit] call bcombat_fnc_is_on_foot) then {
 		private _st = [_unit, _timeoutMin, _timeoutMid, _timeoutMax] call bcombat_fnc_stance_set;
 		private _isHighEvent = _event in [1, 11];
+		private _movingToCover = ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover";
 
 		if (_st != "") then {
 			if (_isHighEvent || { time > _timeoutStanceWait }) then {
 				if (
-					_isHighEvent
+					!_movingToCover
+					&& { _isHighEvent }
 					&& { _st == "Down" }
 					&& { stance _unit != "PRONE" }
 					&& { currentWeapon _unit == primaryWeapon _unit }
@@ -407,11 +424,14 @@ bcombat_fnc_suppression_step = {
 
 				_unit setUnitPosWeak _st;
 				_unit setVariable ["bcombat_stance", _st];
-				_timeoutStanceWait = time + 3;
+				if (!_movingToCover) then {
+					_timeoutStanceWait = time + 3;
+				};
 			};
 		} else {
 			if (
-				bcombat_fancy_moves
+				!_movingToCover
+				&& { bcombat_fancy_moves }
 				&& { _isHighEvent }
 				&& { !isPlayer _unit }
 				&& { random 1 < bcombat_fancy_moves_frequency }
@@ -438,9 +458,12 @@ bcombat_fnc_suppression_step = {
 			};
 		};
 
+		_unit setVariable ["bcombat_suppression_stance_anim", _timeoutStanceAnim];
+		_unit setVariable ["bcombat_suppression_stance_wait", _timeoutStanceWait];
+
 		if (bcombat_debug_enable && { 1 in bcombat_debug_levels }) then {
 			private _msg = format [
-				"[%1] suppression.fsm step - level=%2, event=%3, stance=%4, timeout=%5, enemy=%6, skill=%7",
+				"[%1] suppression step - level=%2, event=%3, stance=%4, timeout=%5, enemy=%6, skill=%7",
 				_unit,
 				_level,
 				_event,
@@ -455,10 +478,10 @@ bcombat_fnc_suppression_step = {
 		[_unit, _level] call bcombat_fnc_suppression;
 	};
 
-	[_level, _timeoutMin, _timeoutMid, _timeoutMax, _timeoutStanceAnim, _timeoutStanceWait]
+	[_level, _timeoutStanceAnim, _timeoutStanceWait]
 };
 
-// Lightweight idle-cooldown stance refresh (runs in suppression.fsm IDLE state when _level == 0).
+// Lightweight idle-cooldown stance refresh (runs when _level == 0 and time < timeout_max).
 // Performs zero raycasts and zero skill updates.
 bcombat_fnc_suppression_refresh_stance = {
 	params [
@@ -474,7 +497,9 @@ bcombat_fnc_suppression_refresh_stance = {
 		if (_st != "") then {
 			_unit setUnitPosWeak _st;
 			_unit setVariable ["bcombat_stance", _st];
-			_timeoutStanceWait = time + 3;
+			if (([_unit] call bcombat_fnc_task_get_name) != "bcombat_fnc_task_move_to_cover") then {
+				_timeoutStanceWait = time + 3;
+			};
 		};
 	};
 
@@ -493,7 +518,7 @@ bcombat_fnc_suppression_recover = {
 	_unit setVariable ["bcombat_suppression_level", _newLevel];
 
 	if (bcombat_debug_enable && { 1 in bcombat_debug_levels }) then {
-		private _msg = format ["[%1] FSM recovery state. Recovered %2, was %3, now=%4", _unit, _l, _level, _newLevel];
+		private _msg = format ["[%1] suppression recovery - recovered %2, was %3, now=%4", _unit, _l, _level, _newLevel];
 		[_msg, 1] call bcombat_fnc_debug;
 	};
 
@@ -523,6 +548,7 @@ bcombat_fnc_suppression_apply_skills = {
 bcombat_fnc_suppression_reset = {
 	params ["_unit"];
 
+	_unit setVariable ["bcombat_suppression_active", nil];
 	_unit setVariable ["bcombat_suppression_level", 0];
 	_unit setVariable ["bcombat_suppression_penalty", 0];
 	_unit setVariable ["bcombat_suppression_event", 0];
@@ -530,19 +556,23 @@ bcombat_fnc_suppression_reset = {
 	_unit setVariable ["bcombat_suppression_timeout_min", nil];
 	_unit setVariable ["bcombat_suppression_timeout_mid", nil];
 	_unit setVariable ["bcombat_suppression_timeout_max", nil];
-	_unit setVariable ["bcombat_fsm", nil];
+	_unit setVariable ["bcombat_suppression_stance_anim", nil];
+	_unit setVariable ["bcombat_suppression_stance_wait", nil];
+	_unit setVariable ["bcombat_suppression_next_recover", nil];
+	_unit setVariable ["bcombat_suppression_next_stance", nil];
+	_unit setVariable ["bcombat_suppression_is_idle", nil];
 };
 
-// Exit-safe cleanup invoked by suppression.fsm END state.
+// Exit-safe cleanup invoked when suppression ends or unit becomes ineligible.
 // Intentionally NOT gated on bcombat_fnc_is_ai_unit so exits caused by bcombat_enable = false,
 // vehicle mount, captive, fleeing, or Zeus takeover still restore baseline skills and weak stance.
 bcombat_fnc_suppression_end = {
-	params [["_unit", objNull, [objNull]], ["_fsm", -1]];
+	params [["_unit", objNull, [objNull]]];
 
-	if (isNull _unit || { _fsm != -1 && { _fsm != (_unit getVariable ["bcombat_fsm", -1]) } }) exitWith {};
+	if (isNull _unit) exitWith {};
 
 	if (bcombat_debug_enable && { 1 in bcombat_debug_levels }) then {
-		private _msg = format ["[%1] suppression.fsm end state", _unit];
+		private _msg = format ["[%1] suppression end", _unit];
 		[_msg, 1] call bcombat_fnc_debug;
 	};
 
@@ -554,7 +584,6 @@ bcombat_fnc_suppression_end = {
 	};
 };
 
-// Called ONLY from within suppression.fsm
 bcombat_fnc_suppression = {
 	params [["_unit", objNull, [objNull]], ["_level", 0, [0]]];
 
@@ -572,6 +601,80 @@ bcombat_fnc_suppression = {
 			];
 			[_msg, 9] call bcombat_fnc_debug;
 		};
+	};
+};
+
+bcombat_fnc_suppression_pfh_tick = {
+	if (bcombat_suppression_units isEqualTo []) exitWith {
+		if (bcombat_suppression_pfh != -1) then {
+			[bcombat_suppression_pfh] call CBA_fnc_removePerFrameHandler;
+			bcombat_suppression_pfh = -1;
+		};
+	};
+
+	private _now = time;
+	private _remaining = [];
+
+	{
+		private _unit = _x;
+		if (isNull _unit || { !(_unit getVariable ["bcombat_suppression_active", false]) }) then {
+			continue;
+		};
+
+		if !([_unit] call bcombat_fnc_suppression_can_run) then {
+			[_unit] call bcombat_fnc_suppression_end;
+			continue;
+		};
+
+		private _level = _unit getVariable ["bcombat_suppression_level", 0];
+		private _timeoutMax = _unit getVariable ["bcombat_suppression_timeout_max", 0];
+
+		if (_level <= 0 && { _now > _timeoutMax }) then {
+			[_unit] call bcombat_fnc_suppression_end;
+			continue;
+		};
+
+		if (_level > 0) then {
+			private _nextRecover = _unit getVariable ["bcombat_suppression_next_recover", 0];
+			if (_now >= _nextRecover) then {
+				_level = [_unit] call bcombat_fnc_suppression_recover;
+				[_unit, 0] call bcombat_fnc_suppression_step;
+				_unit setVariable ["bcombat_suppression_next_recover", _now + 1];
+				private _stanceWait = _unit getVariable ["bcombat_suppression_stance_wait", 0];
+				_unit setVariable ["bcombat_suppression_next_stance", _stanceWait max (_now + 3)];
+				_unit setVariable ["bcombat_suppression_is_idle", _level <= 0];
+
+				if (_level <= 0 && { _now > _timeoutMax }) then {
+					[_unit] call bcombat_fnc_suppression_end;
+					continue;
+				};
+			};
+		} else {
+			private _nextStance = _unit getVariable ["bcombat_suppression_next_stance", 0];
+			if (_now >= _nextStance) then {
+				private _timeoutMin = _unit getVariable ["bcombat_suppression_timeout_min", 0];
+				private _timeoutMid = _unit getVariable ["bcombat_suppression_timeout_mid", 0];
+				private _stanceWait = _unit getVariable ["bcombat_suppression_stance_wait", 0];
+				private _newWait = [_unit, _timeoutMin, _timeoutMid, _timeoutMax, _stanceWait] call bcombat_fnc_suppression_refresh_stance;
+				_unit setVariable ["bcombat_suppression_stance_wait", _newWait];
+				_unit setVariable ["bcombat_suppression_next_stance", _newWait max (_now + 3)];
+			};
+		};
+
+		_remaining pushBack _unit;
+	} forEach bcombat_suppression_units;
+
+	bcombat_suppression_units = _remaining;
+
+	if (_remaining isEqualTo [] && { bcombat_suppression_pfh != -1 }) then {
+		[bcombat_suppression_pfh] call CBA_fnc_removePerFrameHandler;
+		bcombat_suppression_pfh = -1;
+	};
+};
+
+bcombat_fnc_suppression_ensure_pfh = {
+	if (bcombat_suppression_pfh == -1 && { bcombat_suppression_units isNotEqualTo [] }) then {
+		bcombat_suppression_pfh = [bcombat_fnc_suppression_pfh_tick, 0.1] call CBA_fnc_addPerFrameHandler;
 	};
 };
 
@@ -617,7 +720,13 @@ bcombat_fnc_stance_set = {
 
 	switch (true) do {
 		// move to cover stance override
-		case (_task == "bcombat_fnc_task_move_to_cover" && { _dest isNotEqualTo [] } && { _unit distance _dest > 5 } && { _speed > 0 }): {
+		case (
+			_task == "bcombat_fnc_task_move_to_cover"
+			&& {
+				private _coverPos = _unit getVariable ["bcombat_cover_pos", _dest];
+				_coverPos isEqualTo [] || { _unit distance _coverPos > 5 }
+			}
+		): {
 			_st = "Up";
 		};
 

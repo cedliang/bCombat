@@ -49,10 +49,12 @@ if (!isNil "_coverHouse") then {
 	bcombat_cover_radius = [40, 30];
 	private _dispatched = false;
 	isNil {
+		_unit enableAI "MOVE";
 		_unit setVariable ["bcombat_move_to_cover_checktime", -2];
 		[_unit, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [_coverHouse]] call bcombat_fnc_task_set;
 		_dispatched = [_unit, _enemy, true, 40, 0] call bcombat_fnc_react_cover;
 		[_unit] call bcombat_fnc_task_clear;
+		_unit disableAI "MOVE";
 	};
 	[_dispatched, "cover reaction should report rejection when an equal-priority task is queued"] call BCT_assertFalse;
 	[(group _unit) getVariable ["bcombat_cover_blacklist", []], [], "rejected cover task must leave its position available"] call BCT_assertEqual;

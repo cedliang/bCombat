@@ -17,7 +17,7 @@ bcombat_fnc_suppression_event_priority = {
 	}
 };
 
-// _thisFSM (to get handle from within FSM)
+// Pure-SQF suppression trigger (synchronous step + PFH recovery/idle tracking).
 bcombat_fnc_fsm_trigger = {
 	params [
 		["_unit", objNull, [objNull]],
@@ -29,31 +29,23 @@ bcombat_fnc_fsm_trigger = {
 		["_enemy", objNull, [objNull]]
 	];
 
-	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith {};
+	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { false };
 
 	if (_penalty > 5) then {
 		[_unit, _enemy] call bcombat_fnc_danger;
 	};
 
-	private _fsm = nil;
-	private _isNewFsm = false;
-
-	if !(isNil { _unit getVariable "bcombat_fsm" }) then {
-		_fsm = _unit getVariable "bcombat_fsm";
-
-		if (completedFSM _fsm) then {
-			_unit setVariable ["bcombat_fsm", nil];
-			_fsm = nil;
-		};
-	};
-
-	if (isNil "_fsm") then {
-		_fsm = _unit execFSM "\x\bcombat\addons\main\fsm\suppression.fsm";
-		_unit setVariable ["bcombat_fsm", _fsm];
-		_isNewFsm = true;
+	private _isNew = !(_unit getVariable ["bcombat_suppression_active", false]);
+	if (_isNew) then {
+		_unit setVariable ["bcombat_suppression_active", true];
+		_unit setVariable ["bcombat_suppression_stance_anim", -3];
+		_unit setVariable ["bcombat_suppression_stance_wait", 0];
+		_unit setVariable ["bcombat_suppression_is_idle", false];
+		bcombat_suppression_units pushBackUnique _unit;
+		call bcombat_fnc_suppression_ensure_pfh;
 
 		if (bcombat_debug_enable && { 5 in bcombat_debug_levels }) then {
-			private _msg = format ["FSM unit=%1 - started", _unit];
+			private _msg = format ["Suppression tracking unit=%1 - started", _unit];
 			[_msg, 5] call bcombat_fnc_debug;
 		};
 	};
@@ -82,25 +74,23 @@ bcombat_fnc_fsm_trigger = {
 		_unit setVariable ["bcombat_suppression_timeout_max", _timeout_max];
 	};
 
-	// Preserve higher-priority pending events (e.g. bullet/hit over danger-queue) until consumed.
-	private _curEvent = _unit getVariable ["bcombat_suppression_event", 0];
-	private _newPrio = [_event] call bcombat_fnc_suppression_event_priority;
-	private _curPrio = [_curEvent] call bcombat_fnc_suppression_event_priority;
-
-	if (_isNewFsm || { _newPrio >= _curPrio }) then {
-		_unit setVariable ["bcombat_suppression_event", _event];
-		if (!isNull _enemy || { _isNewFsm } || { _newPrio > _curPrio }) then {
-			_unit setVariable ["bcombat_suppression_enemy", _enemy];
-		};
-		_fsm setFSMVariable ["_event", _event];
-	};
+	_unit setVariable ["bcombat_suppression_event", _event];
+	_unit setVariable ["bcombat_suppression_enemy", _enemy];
 
 	if (bcombat_debug_enable && { 5 in bcombat_debug_levels }) then {
-		private _msg = format ["FSM event=%2, unit=%1, penalty=%3, timeout=%4", _unit, _event, _penalty, _timeout_max];
+		private _msg = format ["Suppression event=%2, unit=%1, penalty=%3, timeout=%4", _unit, _event, _penalty, _timeout_max];
 		[_msg, 5] call bcombat_fnc_debug;
 	};
 
-	_fsm
+	private _stepRes = [_unit, _event] call bcombat_fnc_suppression_step;
+	private _level = _stepRes select 0;
+	private _stanceWait = _stepRes select 2;
+
+	_unit setVariable ["bcombat_suppression_next_recover", time + 1];
+	_unit setVariable ["bcombat_suppression_next_stance", _stanceWait max (time + 3)];
+	_unit setVariable ["bcombat_suppression_is_idle", _level == 0];
+
+	true
 };
 
 bcombat_fnc_process_danger_queue = {
@@ -274,7 +264,6 @@ bcombat_fnc_danger_handle_queue = {
 			|| { _speed < 3.5 }
 			|| { [currentWeapon _unit] call bcombat_fnc_is_mgun }
 			|| { (assignedTarget _unit) == _topEnemy }
-			|| { bcombat_slow_leaders && { _unit == formLeader _unit } }
 			|| {
 				_ang < 60
 				&& {

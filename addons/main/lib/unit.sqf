@@ -27,33 +27,71 @@ bcombat_fnc_restore_ai_state = {
 	if (count _state > 1) then { _unit forceSpeed (_state select 1); };
 };
 
+bcombat_skill_subskills = [
+	"aimingAccuracy",
+	"aimingShake",
+	"aimingSpeed",
+	"spotDistance",
+	"spotTime",
+	"courage",
+	"reloadSpeed",
+	"commanding",
+	"general"
+];
+
+bcombat_fnc_snapshot_unit_skills = {
+	params [["_unit", objNull, [objNull]]];
+
+	if (isNull _unit) exitWith { [] };
+
+	private _orig = _unit getVariable "bcombat_skill_orig";
+	if (!isNil "_orig" && { _orig isEqualType [] } && { count _orig == count bcombat_skill_subskills }) exitWith {
+		if (isNil { _unit getVariable "bcombat_skill_orig_scalar" }) then {
+			_unit setVariable ["bcombat_skill_orig_scalar", skill _unit, true];
+		};
+		_orig
+	};
+
+	private _snapshot = bcombat_skill_subskills apply { _unit skill _x };
+	_unit setVariable ["bcombat_skill_orig", _snapshot, true];
+	_unit setVariable ["bcombat_skill_orig_scalar", skill _unit, true];
+	_snapshot
+};
+
 bcombat_fnc_unit_skill_set = {
-	params [["_unit", objNull, [objNull]], ["_skill", 0.5, [0]]];
+	params [["_unit", objNull, [objNull]], ["_skill", -1, [0]]];
 
 	if (isNull _unit || { !local _unit } || { isPlayer _unit }) exitWith {};
 
-	if (isNil { _unit getVariable "bcombat_skill_orig" }) then {
-		_unit setVariable ["bcombat_skill_orig", skill _unit, true];
+	private _snapshot = [_unit] call bcombat_fnc_snapshot_unit_skills;
+	private _origScalar = _unit getVariable ["bcombat_skill_orig_scalar", skill _unit];
+	if (_skill < 0) then {
+		_skill = _origScalar;
 	};
 
-	private _courage = _unit skill "courage";
-	_unit setSkill ((_skill * bcombat_skill_multiplier) ^ bcombat_skill_linearity);
-	// Scalar setSkill can reset subskills, including mission-configured courage.
-	if ((_unit skill "courage") != _courage) then {
-		_unit setSkill ["courage", _courage];
-	};
+	private _ratio = if (_origScalar > 0) then { _skill / _origScalar } else { 1 };
+	private _isIdentity = (abs (_ratio - 1) < 0.0001)
+		&& { abs (bcombat_skill_multiplier - 1) < 0.0001 }
+		&& { abs (bcombat_skill_linearity - 1) < 0.0001 };
 
-	private _k = _skill ^ 0.5;
+	{
+		if (_x != "courage") then {
+			private _baseVal = _snapshot param [_forEachIndex, _origScalar];
+			private _targetVal = if (_isIdentity) then {
+				_baseVal
+			} else {
+				private _scaledBase = if (_origScalar > 0) then { _baseVal * _ratio } else { _baseVal max _skill };
+				(((_scaledBase * bcombat_skill_multiplier) max 0) ^ bcombat_skill_linearity) min 1
+			};
 
-	_unit setSkill ["Commanding", _k];
-	_unit setSkill ["AimingSpeed", _k];
-
-	if ([currentWeapon _unit] call bcombat_fnc_is_mgun) then {
-		_unit setSkill ["aimingAccuracy", (_skill ^ 0.75)];
-	};
+			if (abs ((_unit skill _x) - _targetVal) > 0.0001) then {
+				_unit setSkill [_x, _targetVal];
+			};
+		};
+	} forEach bcombat_skill_subskills;
 
 	_unit setVariable ["bcombat_skill", _skill];
-	_unit setVariable ["bcombat_skill_sd", _skill];
+	_unit setVariable ["bcombat_skill_sd", _unit skill "spotDistance"];
 	_unit setVariable ["bcombat_skill_ac", _unit skill "aimingAccuracy"];
 
 	if (bcombat_debug_enable && { 2 in bcombat_debug_levels }) then {
@@ -74,7 +112,7 @@ bcombat_fnc_set_min_group_skill = {
 		[_unit, _skill] call bcombat_fnc_unit_skill_set;
 		[_unit, _unit getVariable ["bcombat_suppression_level", 0]] call bcombat_fnc_suppression_apply_skills;
 	} else {
-		private _origSkill = _unit getVariable ["bcombat_skill_orig", skill _unit];
+		private _origSkill = _unit getVariable ["bcombat_skill_orig_scalar", skill _unit];
 		if (
 			!([_unit] call bcombat_fnc_in_player_group)
 			&& { _origSkill < (_unit getVariable ["bcombat_skill", skill _unit]) }
@@ -100,7 +138,7 @@ bcombat_fnc_unit_setup_local = {
 		_unit enableFatigue false;
 	};
 
-	private _origSkill = _unit getVariable ["bcombat_skill_orig", skill _unit];
+	private _origSkill = _unit getVariable ["bcombat_skill_orig_scalar", skill _unit];
 	[_unit, _origSkill] call bcombat_fnc_unit_skill_set;
 
 	[_unit] call bcombat_fnc_suppression_reset;
@@ -122,9 +160,7 @@ bcombat_fnc_on_unit_init_post = {
 	) exitWith {};
 
 	if (isNil { _unit getVariable "bcombat_initialized" }) then {
-		if (isNil { _unit getVariable "bcombat_skill_orig" }) then {
-			_unit setVariable ["bcombat_skill_orig", skill _unit, true];
-		};
+		[_unit] call bcombat_fnc_snapshot_unit_skills;
 
 		private _isEligibleCombatant =
 			side _unit != civilian
@@ -179,6 +215,15 @@ bcombat_fnc_on_unit_local = {
 		[_unit] call bcombat_fnc_suppression_reset;
 		_unit setVariable ["bcombat_degradation_cache", nil];
 		_unit setVariable ["bcombat_init_done", nil];
+		_unit setVariable ["bcombat_cover_rejoin", nil];
+		_unit setVariable ["bcombat_cover_rejoin_token", nil];
+		_unit setVariable ["bcombat_cover_pos", nil];
+		_unit setVariable ["bcombat_cover_was_in_formation", nil];
+		_unit setVariable ["bcombat_cover_did_stop", nil];
+		_unit setVariable ["bcombat_cover_threat", nil];
+		_unit setVariable ["bcombat_fire_state", nil];
+		_unit setVariable ["bcombat_fire_stopped", nil];
+		_unit setVariable ["bcombat_investigate_until", nil];
 	};
 
 	// Gained locality

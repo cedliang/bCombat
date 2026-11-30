@@ -27,6 +27,7 @@ bcombat_fnc_danger = {
 
 	if (
 		!(behaviour _leader in ["COMBAT", "STEALTH"])
+		&& { [_leader] call bcombat_fnc_can_escalate }
 		&& { isNull _enemy || { _unit distance _enemy < bcombat_danger_distance } }
 	) then {
 		if (bcombat_debug_enable && { 50 in bcombat_debug_levels }) then {
@@ -71,7 +72,7 @@ bcombat_fnc_soundalert = {
 				private _grp = group _x;
 
 				// Switch to aware if needed
-				if (behaviour _x == "SAFE" && { local _grp }) then {
+				if (behaviour _x == "SAFE" && { local _grp } && { [_x] call bcombat_fnc_can_escalate }) then {
 					_grp setBehaviour "AWARE";
 				};
 
@@ -105,6 +106,7 @@ bcombat_fnc_investigate = {
 	params [["_leader", objNull, [objNull]], ["_pos", [], [[]]], ["_prec", 0, [0]]];
 
 	if (!bcombat_allow_investigate || { isNull _leader } || { count _pos < 2 }) exitWith {};
+	if !([_leader, _pos] call bcombat_fnc_unit_can_inspect_pos) exitWith {};
 
 	private _group = group _leader;
 	if (isNull _group) exitWith {};
@@ -123,9 +125,10 @@ bcombat_fnc_investigate = {
 			&& { local _unit }
 			&& { [_unit] call bcombat_fnc_is_ai_unit }
 			&& { canFire _unit }
-			&& { canMove _unit }
+			&& { [_unit] call bcombat_fnc_can_reposition }
 			&& { !([_unit] call bcombat_fnc_has_task) }
 			&& { !([_unit] call bcombat_fnc_is_stopped) }
+			&& { [_unit, _pos] call bcombat_fnc_unit_can_inspect_pos }
 		) then {
 			if (_prec > 5) then {
 				private _nearpos = [_pos, (_prec min ((_leader distance _pos) / 2)) max 5] call bcombat_fnc_random_pos;
@@ -134,6 +137,7 @@ bcombat_fnc_investigate = {
 				_unit doMove _pos;
 			};
 
+			_unit setVariable ["bcombat_investigate_until", time + 20];
 			_leader setVariable ["bcombat_investigate_time", time];
 			_cnt = _cnt + 1;
 		};

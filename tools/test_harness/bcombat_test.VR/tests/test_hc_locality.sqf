@@ -75,7 +75,8 @@ _unit setSkill ["courage", 0.2];
 private _missionCourage = _unit skill "courage";
 
 // Suppress unit and start an active stop + task on Server before handing off to HC1.
-private _fsm = [_unit, 1, 80, time + 20, time + 25, time + 30, objNull] call bcombat_fnc_fsm_trigger;
+private _triggered = [_unit, 1, 80, time + 20, time + 25, time + 30, objNull] call bcombat_fnc_fsm_trigger;
+[_triggered, "bcombat_fnc_fsm_trigger should activate suppression on server before transfer"] call BCT_assertTrue;
 private _suppressedOnServer = [{ (_unit skill "aimingAccuracy") < (_baseAc - 0.05) }, 3, 0.05] call BCT_waitUntil;
 [_suppressedOnServer, "unit should be suppressed on server before HC transfer"] call BCT_assertTrue;
 
@@ -102,15 +103,15 @@ private _transferred = [{ !isNull _unit && { !local _unit } && { owner _unit == 
 [_transferred, "unit locality should transfer to HC1"] call BCT_assertTrue;
 [alive _unit, "unit should remain alive after HC transfer"] call BCT_assertTrue;
 
-// Old owner (Server) must cancel local task/stop handles and exit suppression.fsm cleanly.
+// Old owner (Server) must cancel local task/stop handles and exit pure-SQF suppression cleanly.
 private _oldOwnerCleaned = [{
 	!([_unit] call bcombat_fnc_has_task)
 	&& { !([_unit] call bcombat_fnc_is_stopped) }
 	&& { scriptDone _fireHandle }
 	&& { scriptDone _stopHandle }
-	&& { completedFSM _fsm }
+	&& { !([_unit] call bcombat_fnc_suppression_is_active) }
 }, 5, 0.05] call BCT_waitUntil;
-[_oldOwnerCleaned, "server should clear task, stop, and suppression FSM upon losing locality"] call BCT_assertTrue;
+[_oldOwnerCleaned, "server should clear task, stop, and suppression state upon losing locality"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_init_done" }, "server should clear local bcombat_init_done upon losing locality"] call BCT_assertTrue;
 
 // Probe HC1 (new owner) to verify locality-gain contract.
@@ -157,7 +158,12 @@ if (_hcUnitReceived) then {
 	[_hcLocal, "unit should be local on HC1"] call BCT_assertTrue;
 	[_hcInitialized, "public bcombat_initialized should remain true on HC1"] call BCT_assertTrue;
 	[_hcInitDone, "HC1 Local EH should complete local setup (bcombat_init_done=true)"] call BCT_assertTrue;
-	[_hcOrigSkill, _origSkill, 0.001, "public bcombat_skill_orig must survive Server -> HC1 transfer intact"] call BCT_assertNear;
+	[_hcOrigSkill isEqualType [] && { count _hcOrigSkill == 9 }, format ["public bcombat_skill_orig array should survive Server -> HC1 transfer (got %1)", _hcOrigSkill]] call BCT_assertTrue;
+	if (_hcOrigSkill isEqualType [] && { count _hcOrigSkill == count _origSkill }) then {
+		{
+			[_x, _origSkill select _forEachIndex, 0.001, format ["bcombat_skill_orig[%1] should survive Server -> HC1 transfer", _forEachIndex]] call BCT_assertNear;
+		} forEach _hcOrigSkill;
+	};
 	[_hcAc, _baseAc, 0.005, "HC1 Local EH should restore clean baseline aimingAccuracy from bcombat_skill_orig"] call BCT_assertNear;
 	[_hcSupLevel, 0, "HC1 Local EH should reset local bcombat_suppression_level to 0"] call BCT_assertEqual;
 	[_hcMags, _origMags, "HC1 must not duplicate one-time loadout mutations on locality gain"] call BCT_assertEqual;
@@ -175,7 +181,13 @@ private _returnIssued = _grp setGroupOwner 2;
 private _returned = [{ !isNull _unit && { local _unit } && { _unit getVariable ["bcombat_init_done", false] } }, 10, 0.1] call BCT_waitUntil;
 [_returned, "unit should transfer back to server and re-run local setup cleanly"] call BCT_assertTrue;
 [_unit getVariable ["bcombat_initialized", false], "bcombat_initialized should remain true after HC1 -> Server return"] call BCT_assertTrue;
-[_unit getVariable ["bcombat_skill_orig", -1], _origSkill, 0.001, "bcombat_skill_orig should remain intact after round-trip"] call BCT_assertNear;
+private _retOrigSkill = _unit getVariable ["bcombat_skill_orig", []];
+[_retOrigSkill isEqualType [] && { count _retOrigSkill == 9 }, "bcombat_skill_orig should remain a 9-element array after round-trip"] call BCT_assertTrue;
+if (_retOrigSkill isEqualType [] && { count _retOrigSkill == count _origSkill }) then {
+	{
+		[_x, _origSkill select _forEachIndex, 0.001, format ["bcombat_skill_orig[%1] should remain intact after round-trip", _forEachIndex]] call BCT_assertNear;
+	} forEach _retOrigSkill;
+};
 [_unit skill "aimingAccuracy", _baseAc, 0.005, "baseline aimingAccuracy should be restored on Server after round-trip"] call BCT_assertNear;
 [[_unit] call bcombat_fnc_is_ai_unit, "unit should pass bcombat_fnc_is_ai_unit on Server after round-trip"] call BCT_assertTrue;
 [_unit checkAIFeature "AUTOTARGET", "interrupted fire task must restore AUTOTARGET on the Server after round-trip"] call BCT_assertTrue;

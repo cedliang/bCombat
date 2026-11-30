@@ -9,10 +9,11 @@ bcombat_fnc_unstuck_unit = {
 	params ["_unit"];
 
 	if (
-		canMove _unit
+		[_unit] call bcombat_fnc_can_reposition
 		&& { vectorMagnitude (velocity _unit) == 0 }
 		&& { !([_unit] call bcombat_fnc_is_stopped) }
 		&& { !([_unit] call bcombat_fnc_has_task) }
+		&& { time >= (_unit getVariable ["bcombat_investigate_until", 0]) }
 		&& { _unit == formLeader _unit }
 		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
 		&& { !([_unit] call bcombat_fnc_is_command_busy) }
@@ -78,7 +79,7 @@ bcombat_fnc_try_chase_target = {
 
 	if (
 		bcombat_allow_targeting
-		&& { canMove _unit }
+		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { canFire _unit }
 		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
 		&& { random 100 > (_unit getVariable ["bcombat_suppression_level", 0]) }
@@ -106,15 +107,35 @@ bcombat_fnc_update_leader_attack = {
 
 	_unit call bcombat_fnc_cover_blacklist_purge;
 
-	if !(fleeing _unit) then {
-		if (
-			!isNull _enemy
-			&& { _unit distance _enemy <= 500 }
-			&& { count (_unit nearObjects ["House", 75]) < 4 }
-		) then {
-			_unit enableAttack true;
-		} else {
-			_unit enableAttack false;
+	private _grp = group _unit;
+	if (isNull _grp || { !local _grp } || { fleeing _unit }) exitWith {};
+
+	if (!bcombat_allow_urban_attack_control) exitWith {
+		private _orig = _grp getVariable "bcombat_orig_attack_enabled";
+		if (!isNil "_orig") then {
+			if ((attackEnabled _grp) isNotEqualTo _orig) then {
+				_grp enableAttack _orig;
+			};
+			_grp setVariable ["bcombat_orig_attack_enabled", nil, true];
+		};
+	};
+
+	private _orig = _grp getVariable "bcombat_orig_attack_enabled";
+	if (isNil "_orig") then {
+		_orig = attackEnabled _grp;
+		_grp setVariable ["bcombat_orig_attack_enabled", _orig, true];
+	};
+
+	// Never turn a mission-configured enableAttack false group back on.
+	if (!_orig) exitWith {};
+
+	if (count (_unit nearObjects ["House", 75]) >= 4) then {
+		if (attackEnabled _grp) then {
+			_grp enableAttack false;
+		};
+	} else {
+		if !(attackEnabled _grp) then {
+			_grp enableAttack true;
 		};
 	};
 };
@@ -184,11 +205,6 @@ bcombat_fnc_maintenance_tick = {
 
 		if ([_unit] call bcombat_fnc_is_ai_unit) then {
 			[_unit, _unit getVariable ["bcombat_suppression_level", 0]] call bcombat_fnc_suppression_apply_skills;
-
-			private _grp = group _unit;
-			if (local _grp && { behaviour (leader _unit) == "COMBAT" } && { speedMode _grp != "FULL" }) then {
-				_grp setSpeedMode "FULL";
-			};
 
 			if (bcombat_skill_min_player_group > 0) then {
 				[_unit, bcombat_skill_min_player_group] call bcombat_fnc_set_min_group_skill;

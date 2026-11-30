@@ -119,6 +119,29 @@ bcombat_fnc_is_ai_unit = {
 		&& { isNull (_unit getVariable ["BIS_fnc_moduleRemoteControl_owner", objNull]) }
 };
 
+// True when a soldier is physically and mission-script permitted to reposition.
+bcombat_fnc_can_reposition = {
+	params [["_unit", objNull, [objNull]]];
+
+	!isNull _unit
+		&& { canMove _unit }
+		&& { !(stopped _unit) }
+		&& { _unit checkAIFeature "PATH" }
+		&& { _unit checkAIFeature "MOVE" }
+		&& { !(_unit getVariable ["bcombat_garrisoned", false]) }
+};
+
+// True when a unit/leader is permitted to escalate behaviour (SAFE/AWARE -> COMBAT).
+bcombat_fnc_can_escalate = {
+	params [["_unit", objNull, [objNull]]];
+
+	!isNull _unit
+		&& { alive _unit }
+		&& { !isPlayer _unit }
+		&& { _unit checkAIFeature "AUTOCOMBAT" }
+		&& { behaviour _unit != "CARELESS" }
+};
+
 bcombat_fnc_is_enemy = {
 	params [["_unit1", objNull, [objNull]], ["_unit2", objNull, [objNull]]];
 
@@ -149,9 +172,10 @@ bcombat_fnc_in_formation = {
 	_unit != leader _unit
 		&& { _unit != formLeader _unit }
 		&& { !(isPlayer _unit) }
+		&& { !(stopped _unit) }
 		&& { [_unit] call bcombat_fnc_is_active }
 		&& { _cmd in ["", "MOVE"] }
-		&& { _planMode in ["DoNotPlanFormation", "DoNotPlan", "FORMATION PLANNED"] }
+		&& { _planMode in ["DoNotPlanFormation", "FORMATION PLANNED"] }
 };
 
 bcombat_fnc_is_on_foot = {
