@@ -69,7 +69,8 @@ bcombat_fnc_in_player_group = {
 	((units group _unit) findIf { isPlayer _x }) >= 0
 };
 
-bcombat_fnc_is_active = {	// bCombat is on, unit is man, alive, activated and on foot
+// bCombat is on, unit is man, alive, local, non-civilian, initialized, and on foot.
+bcombat_fnc_is_active = {
 	params [["_unit", objNull, [objNull]]];
 
 	if (isNull _unit) exitWith { false };
@@ -78,19 +79,19 @@ bcombat_fnc_is_active = {	// bCombat is on, unit is man, alive, activated and on
 
 	if (
 		bcombat_enable
-		&& { !isNil "bcombat_init_done" }
-		&& { _unit getVariable ["bcombat_init_done", false] }
 		&& { alive _unit }
 		&& { local _unit }
-		&& { simulationEnabled _unit }
-		&& { (vehicle _unit) isKindOf "CAManBase" }
-		&& { str (side _unit) != "CIV" }
 		&& { isNull objectParent _unit }
+		&& { side _unit != civilian }
+		&& { simulationEnabled _unit }
+		&& { !isNil "bcombat_init_done" }
+		&& { _unit getVariable ["bcombat_init_done", false] }
+		&& { _unit isKindOf "CAManBase" }
 	) then {
 		if (
-			count bcombat_allowed_sides > 0
-			|| { count bcombat_allowed_groups > 0 }
-			|| { count bcombat_allowed_units > 0 }
+			bcombat_allowed_sides isNotEqualTo []
+			|| { bcombat_allowed_groups isNotEqualTo [] }
+			|| { bcombat_allowed_units isNotEqualTo [] }
 		) then {
 			if (
 				side _unit in bcombat_allowed_sides
@@ -111,9 +112,9 @@ bcombat_fnc_is_ai_unit = {
 	params [["_unit", objNull, [objNull]]];
 
 	[_unit] call bcombat_fnc_is_active
-	&& { !isPlayer _unit }
-	&& { isNull (remoteControlled _unit) }
-	&& { isNull (_unit getVariable ["BIS_fnc_moduleRemoteControl_owner", objNull]) }
+		&& { !isPlayer _unit }
+		&& { isNull (remoteControlled _unit) }
+		&& { isNull (_unit getVariable ["BIS_fnc_moduleRemoteControl_owner", objNull]) }
 };
 
 bcombat_fnc_is_enemy = {
@@ -132,69 +133,38 @@ bcombat_fnc_is_friendly = {
 	(side _unit1) getFriend (side _unit2) >= 0.6
 };
 
-bcombat_fnc_is_alive = 
-{
-	private ["_unit", "_ret"];
-	
-	_unit = _this select 0;
-	_ret = true;
-	
-	if( isNull _unit || !( alive _unit ) ) then { _ret = false; };
-	
-	_ret
+bcombat_fnc_is_alive = {
+	params [["_unit", objNull, [objNull]]];
+	!isNull _unit && { alive _unit }
 };
 
-bcombat_fnc_in_formation = 
-{
-	private [ "_unit", "_expos", "_cmd", "_ret" ];
-	
-	_unit = _this select 0;
-	_expos = expecteddestination _unit;
-	_ret = false;
-	_cmd = currentCommand _unit;
-	
-	if( count _expos  > 0) then
-	{
-		if( _unit != leader _unit 
-			&& { _unit != formLeader _unit }
-			&& { !(isPlayer _unit) } 
-			&& { [_unit] call bcombat_fnc_is_active }
-			&& { 
-				(_cmd in  ['', 'MOVE'] && (_expos select 1) in ["DoNotPlanFormation",  "DoNotPlan"]) 
-				|| (_cmd in ['', 'MOVE'] && (_expos select 1) in ["FORMATION PLANNED"]) // danger mode
-			} 
-			
-		) then {
-			_ret = true;
-		};
-	};
-	
-	_ret
+bcombat_fnc_in_formation = {
+	params [["_unit", objNull, [objNull]]];
+
+	if (isNull _unit) exitWith { false };
+
+	private _expos = expectedDestination _unit;
+	if (_expos isEqualTo []) exitWith { false };
+
+	private _cmd = currentCommand _unit;
+	private _planMode = _expos select 1;
+
+	_unit != leader _unit
+		&& { _unit != formLeader _unit }
+		&& { !(isPlayer _unit) }
+		&& { [_unit] call bcombat_fnc_is_active }
+		&& { _cmd in ["", "MOVE"] }
+		&& { _planMode in ["DoNotPlanFormation", "DoNotPlan", "FORMATION PLANNED"] }
 };
 
-bcombat_is_targetable = 
-{
-	private  ["_ret", "_unit"];
-	_unit = _this select 0;
-	
-	_ret = [_unit] call bcombat_is_on_foot;
-
-	_ret
+bcombat_is_targetable = {
+	params [["_unit", objNull, [objNull]]];
+	[_unit] call bcombat_is_on_foot
 };
 
-bcombat_is_on_foot = 
-{
-	private  ["_unit"];
-	
-	_unit = _this select 0;
-	_ret = false;
-	
-	if( vehicle _unit == _unit 
-		&& { alive _unit }
-		&& { _unit isKindOf "CAManBase" }
-	) then { _ret = true; };
-	
-	_ret
+bcombat_is_on_foot = {
+	params [["_unit", objNull, [objNull]]];
+	!isNull _unit && { isNull objectParent _unit } && { alive _unit } && { _unit isKindOf "CAManBase" }
 };
 
 bcombat_fnc_is_command_busy = {

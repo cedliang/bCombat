@@ -240,7 +240,7 @@ bcombat_fnc_task_fire = {
 
 	private _timeout = 2;
 	private _dist = _unit distance _enemy;
-	private _speed = [_unit] call bcombat_fnc_speed;
+	private _speed = vectorMagnitude (velocity _unit);
 	private _visible = [_unit, _enemy] call bcombat_fnc_is_visible;
 
 	if (bcombat_debug_enable) then {
@@ -445,9 +445,8 @@ bcombat_fnc_task_throw = {
 			[_unit, _enemy, 0, true] call bcombat_fnc_lookat;
 
 			if (alive _unit && { local _unit } && { !(isNull _enemy) }) then {
-				private _ang = [_unit, _enemy] call bcombat_fnc_relativeDirTo_signed;
 				_unit forceSpeed 0;
-				_unit setDir ((direction _unit) + _ang);
+				_unit setDir (_unit getDir _enemy);
 				_unit forceWeaponFire [_muzzle, _muzzle];
 
 				sleep 2.5;

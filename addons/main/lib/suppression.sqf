@@ -67,9 +67,9 @@ bcombat_fnc_react_smoke = {
 		&& { random 100 > (_unit getVariable ["bcombat_suppression_level", 0]) }
 		&& { _dist > 50 }
 		&& { ([_unit, "smoke"] call bcombat_fnc_find_throwable_muzzle) != "" }
-		&& { _unit == leader _unit || { _unit == formLeader _unit } || { [_unit] call bcombat_fnc_speed < 3 } }
+		&& { _unit == leader _unit || { _unit == formLeader _unit } || { vectorMagnitude (velocity _unit) < 3 } }
 		&& { [_unit, _shooter] call bcombat_fnc_knprec < 25 }
-		&& { [_shooter] call bcombat_fnc_speed < 3 }
+		&& { vectorMagnitude (velocity _shooter) < 3 }
 	) then {
 		_throwSmoke = [_unit, _shooter] call bcombat_fnc_handle_smoke_grenade;
 
@@ -247,7 +247,7 @@ bcombat_fnc_react_watch_six = {
 			&& { random 100 > (_x getVariable ["bcombat_suppression_level", 0]) }
 			&& { _x ammo (currentWeapon _x) > 0 }
 		) then {
-			private _helperSpeed = [_x] call bcombat_fnc_speed;
+			private _helperSpeed = vectorMagnitude (velocity _x);
 
 			if (
 				_helperSpeed < 3.5
@@ -306,7 +306,7 @@ bcombat_fnc_bullet_incoming = {
 		_unit setVariable ["bcombat_suppression_time", time];
 
 		private _visible = [_unit, _shooter] call bcombat_fnc_is_visible;
-		private _speed = [_unit] call bcombat_fnc_speed;
+		private _speed = vectorMagnitude (velocity _unit);
 		private _ang = [_unit, _shooter] call bcombat_fnc_relativeDirTo;
 		private _hdiff = ((getPosASL _shooter) select 2) - ((getPosASL _unit) select 2);
 		private _isSilenced = [_shooter, currentWeapon _shooter] call bcombat_fnc_weapon_is_silenced;
@@ -420,7 +420,7 @@ bcombat_fnc_suppression_step = {
 				&& { !isPlayer _unit }
 				&& { random 1 < bcombat_fancy_moves_frequency }
 				&& { currentWeapon _unit == primaryWeapon _unit }
-				&& { [_unit] call bcombat_fnc_speed < 1 }
+				&& { vectorMagnitude (velocity _unit) < 1 }
 				&& { time - _timeoutStanceAnim > 3 }
 				&& { stance _unit == "PRONE" }
 				&& { !isNull _enemy }
@@ -603,7 +603,7 @@ bcombat_fnc_stance_set = {
 	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { "" };
 
 	private _stance = [_unit] call bcombat_fnc_stance_get;
-	private _speed = [_unit] call bcombat_fnc_speed;
+	private _speed = vectorMagnitude (velocity _unit);
 	private _st = "";
 	private _time = time;
 	private _task = [_unit] call bcombat_fnc_task_get_name;

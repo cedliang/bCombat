@@ -91,7 +91,7 @@ bcombat_fnc_fast_move = {
 		&& { !([_unit] call bcombat_fnc_has_task) }
 		&& { !([_unit] call bcombat_fnc_is_stopped) }
 	) then {
-		private _speed = [_unit] call bcombat_fnc_speed;
+		private _speed = vectorMagnitude (velocity _unit);
 		private _expos = getPosATL _formleader;
 		private _dest = expectedDestination _formleader;
 		private _enemy = _unit findNearestEnemy _unit;
@@ -161,7 +161,7 @@ bcombat_fnc_lookat = {
 			_unit1 setVariable ["bcombat_rotating", nil];
 		};
 	} else {
-		if ([_unit1] call bcombat_fnc_speed == 0) then {
+		if (vectorMagnitude (velocity _unit1) == 0) then {
 			_unit1 lookAt _unit2;
 		};
 	};

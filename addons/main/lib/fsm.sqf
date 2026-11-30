@@ -114,7 +114,7 @@ bcombat_fnc_process_danger_queue = {
 	private _timeout_max = 0;
 	private _processed = [];
 	private _ret = [];
-	private _targets = _unit nearTargets 500;
+	private _targets = nil;
 
 	private _dictionary = [
 		[bcombat_penalty_enemy_contact, 0, (15 + random 15), (60 + random 30)],	// 0 DCEnemyDetected
@@ -172,7 +172,7 @@ bcombat_fnc_process_danger_queue = {
 			_priority >= 0
 			&& { !(_cause in [1, 6]) }
 			&& { isNull _enemy || { vehicle _unit != vehicle _enemy } }
-			&& { _cause != 0 || { _targets isEqualTo [] } }
+			&& { _cause != 0 || { if (isNil "_targets") then { _targets = _unit nearTargets 500; }; _targets isEqualTo [] } }
 			&& { !(_cause in [0, 3, 8]) || { !isNull _enemy } }
 			&& { bcombat_danger_max_distance < 0 || { _unit distance _dangerPos < bcombat_danger_max_distance } }
 			&& { _processed find _hash == -1 }
@@ -254,7 +254,7 @@ bcombat_fnc_danger_handle_queue = {
 
 	private _visible = [_unit, _topEnemy] call bcombat_fnc_is_visible;
 	private _dist = _unit distance _topEnemy;
-	private _speed = [_unit] call bcombat_fnc_speed;
+	private _speed = vectorMagnitude (velocity _unit);
 	private _expDest = expectedDestination _unit;
 
 	if (

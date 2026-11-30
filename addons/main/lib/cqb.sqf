@@ -1,6 +1,7 @@
 // ----------------------------------------
 // bCombat Library: cqb.sqf
 // ----------------------------------------
+// CQB radar loop and filtered target acquisition.
 
 bcombat_fnc_cqb = {
 	params ["_unit", "_timeout", "_maxdist", "_params"];
@@ -19,7 +20,7 @@ bcombat_fnc_cqb = {
 		private _nenemy = _unit findNearestEnemy _unit;
 		private _sl = _timeout select 1;
 
-		if (!(isNull _nenemy) && { _unit distance _nenemy < bcombat_cqb_radar_max_distance * 1.1 }) then {
+		if (!(isNull _nenemy) && { _unit distance _nenemy < (bcombat_cqb_radar_max_distance * 1.1) }) then {
 			_t = time + 60;
 			_sl = _timeout select 0;
 		};
@@ -27,13 +28,16 @@ bcombat_fnc_cqb = {
 		if (
 			random 1 <= (_unit skill "general")
 			&& { !([_unit] call bcombat_fnc_has_task) }
-			&& { random 100 > _unit getVariable ["bcombat_suppression_level", 0] }
+			&& { random 100 > (_unit getVariable ["bcombat_suppression_level", 0]) }
 		) then {
 			private _targets = [_unit, _maxdist, _params] call bcombat_fnc_targets;
 			private _target = objNull;
-			private _targetDist = 1000;
+			private _targetDistSqr = 1000000;
 
-			if (count _targets > 0) then {
+			if (_targets isNotEqualTo []) then {
+				private _curAssigned = assignedTarget _unit;
+				private _curAssignedVis = !isNull _curAssigned && { [_unit, _curAssigned] call bcombat_fnc_is_visible };
+
 				{
 					if (
 						[_unit, _x] call bcombat_fnc_is_visible
@@ -42,12 +46,13 @@ bcombat_fnc_cqb = {
 						_unit reveal [_x, 4];
 						_unit glanceAt _x;
 
+						private _distSqr = _unit distanceSqr _x;
 						if (
-							(isNull (assignedTarget _unit) || _x == (assignedTarget _unit) || !([_unit, assignedTarget _unit] call bcombat_fnc_is_visible))
-							&& { _unit distance _x < _targetDist }
+							(isNull _curAssigned || { _x == _curAssigned } || { !_curAssignedVis })
+							&& { _distSqr < _targetDistSqr }
 						) then {
 							_target = _x;
-							_targetDist = _unit distance _x;
+							_targetDistSqr = _distSqr;
 						};
 					} else {
 						_unit reveal [_x, (_unit knowsAbout _x) * 1.001];
@@ -55,13 +60,14 @@ bcombat_fnc_cqb = {
 				} forEach _targets;
 			};
 
-			if (!(isNull _target) && { combatMode _unit in ["RED", "YELLOW"] }) then {
+			private _combatMode = combatMode _unit;
+			if (!(isNull _target) && { _combatMode in ["RED", "YELLOW"] }) then {
 				_unit glanceAt _target;
 				_unit doWatch _target;
 			};
 
 			if (
-				combatMode _unit in ["RED", "YELLOW"]
+				_combatMode in ["RED", "YELLOW"]
 				&& { !(isNull _target) }
 				&& { [_unit, _target] call bcombat_fnc_is_visible }
 				&& { canFire _unit }
@@ -83,37 +89,34 @@ bcombat_fnc_cqb = {
 	};
 };
 
-bcombat_fnc_targets = 
-{
-	private  ["_unit", "_maxdist", "_maxangle", "_minprec", "_minkn", "_maxspeed", "_targets", "_x", "_enemy", "_ret"];
-	
-	_unit = _this select 0;
-	_maxdist = _this select 1;
-	_maxangle = (_this select 2) select 0;
-	_minprec = (_this select 2) select 1;
-	_minkn = (_this select 2) select 2;
-	_maxspeed = (_this select 2) select 3;
-	_targets = _unit nearTargets _maxdist;
-	_ret = [];
-	
-	{
-		_enemy = (_x select 4);
+bcombat_fnc_targets = {
+	params [
+		["_unit", objNull, [objNull]],
+		["_maxdist", 50, [0]],
+		["_params", [104, 5, 0, 5], [[]]]
+	];
 
-		//diag_log format["%1 - %2 - %3 - %4 - %5", _enemy, _maxspeed, alive _enemy, damage _enemy, typeof _enemy];
-		if(  !(isNull _enemy) 
-			&& { [ _enemy ] call bcombat_is_targetable }
-			&& { [ _enemy ] call bcombat_fnc_speed < _maxspeed }
-			&& { [ _unit, _enemy ] call bcombat_fnc_is_enemy }
-			&& { [ _unit, _enemy ] call bcombat_fnc_relativeDirTo < _maxangle }
-			&& { [ _unit, _enemy ] call bcombat_fnc_knprec < _minprec }
-			&& { _unit distance _enemy < ( 200 * ( _unit call bcombat_fnc_visibility_multiplier ) ) }
-			&& { _unit distance _enemy < _maxdist }
-		) then
-		{
-			_ret set[ count _ret, _enemy];
+	if (isNull _unit) exitWith { [] };
+
+	_params params [["_maxangle", 104, [0]], ["_minprec", 5, [0]], ["_minkn", 0, [0]], ["_maxspeed", 5, [0]]];
+
+	private _effMaxDist = _maxdist min (200 * (_unit call bcombat_fnc_visibility_multiplier));
+	private _candidates = _unit nearEntities [["CAManBase"], _effMaxDist];
+	private _ret = [];
+
+	{
+		if (
+			_x != _unit
+			&& { isNull objectParent _x }
+			&& { (_unit knowsAbout _x) > _minkn }
+			&& { [_unit, _x] call bcombat_fnc_is_enemy }
+			&& { vectorMagnitude (velocity _x) < _maxspeed }
+			&& { [_unit, _x] call bcombat_fnc_relativeDirTo < _maxangle }
+			&& { [_unit, _x] call bcombat_fnc_knprec < _minprec }
+		) then {
+			_ret pushBack _x;
 		};
-		
-	} foreach _targets;
-	
+	} forEach _candidates;
+
 	_ret
 };

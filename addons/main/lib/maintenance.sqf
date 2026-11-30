@@ -10,7 +10,7 @@ bcombat_fnc_unstuck_unit = {
 
 	if (
 		canMove _unit
-		&& { [_unit] call bcombat_fnc_speed == 0 }
+		&& { vectorMagnitude (velocity _unit) == 0 }
 		&& { !([_unit] call bcombat_fnc_is_stopped) }
 		&& { !([_unit] call bcombat_fnc_has_task) }
 		&& { _unit == formLeader _unit }
@@ -110,7 +110,7 @@ bcombat_fnc_update_leader_attack = {
 		if (
 			!isNull _enemy
 			&& { _unit distance _enemy <= 500 }
-			&& { count (nearestObjects [_unit, ["house"], 75]) < 4 }
+			&& { count (_unit nearObjects ["House", 75]) < 4 }
 		) then {
 			_unit enableAttack true;
 		} else {

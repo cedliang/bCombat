@@ -1,125 +1,72 @@
 // ----------------------------------------
 // bCombat Library: geometry.sqf
 // ----------------------------------------
+// Visibility raycasts, bearings, speed, perception, and reveal helpers.
 
 bcombat_fnc_knprec = {
-
-	private ["_enemy"];
-	
-	_enemy = _this select 1;
-
-	((_this select 0) getHideFrom _enemy) distance _enemy
+	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
+	(_unit getHideFrom _enemy) distance _enemy
 };
 
 bcombat_fnc_is_visible = {
+	params [["_o1", objNull, [objNull]], ["_o2", objNull, [objNull]]];
 
-	private [ "_o1", "_o2", "_ret" ];
-	
-	_o1 = _this select 0;
-	_o2 = _this select 1;
-	_ret = true;
-	
-	if( terrainintersectasl [eyepos _o1, eyepos _o2] ) then { 
-		_ret = false; 
-	} 
-	else 
-	{ 
-		if( lineintersects [eyepos _o1, eyepos _o2, _o1, _o2] ) then 
-		{ 
-			if( _o1 distance _o2 < 150 ) then 
-			{ 
-				if(lineintersects [aimpos _o1, aimpos _o2, _o1, _o2]) then
-				{
-					_ret = false; 
-				}
-			}
-			else
-			{
-				_ret = false; 
-			};
+	private _eye1 = eyePos _o1;
+	private _eye2 = eyePos _o2;
+
+	if (terrainIntersectASL [_eye1, _eye2]) exitWith { false };
+
+	if (lineIntersects [_eye1, _eye2, _o1, _o2]) exitWith {
+		if ((_o1 distanceSqr _o2) < 22500) then {
+			!(lineIntersects [aimPos _o1, aimPos _o2, _o1, _o2])
+		} else {
+			false
 		};
 	};
 
-	_ret
+	true
 };
 
 bcombat_fnc_is_visible_head = {
+	params [["_o1", objNull, [objNull]], ["_o2", objNull, [objNull]]];
 
-	private [ "_o1", "_o2", "_dist", "_ret" ];
-	
-	_o1 = _this select 0;
-	_o2 = _this select 1;
-	_dist = _o1 distance _o2;
-	_ret = true;
-	
-	if( terrainintersectasl [eyepos _o1, aimpos _o2] ) then 
-	{ 
-		_ret = false; 
-	} 
-	else 
-	{ 
-		if(lineintersects [eyepos _o1, aimpos _o2, _o1, _o2]) then
-		{
-			_ret = false; 
-		};
-	};
+	private _eye1 = eyePos _o1;
+	private _aim2 = aimPos _o2;
 
-	_ret
+	!(terrainIntersectASL [_eye1, _aim2]) && { !(lineIntersects [_eye1, _aim2, _o1, _o2]) }
 };
 
 bcombat_fnc_is_visible_simple = {
+	params [["_o1", objNull, [objNull]], ["_o2", objNull, [objNull]]];
 
-	private [ "_o1", "_o2", "_dist", "_ret" ];
-	
-	_o1 = _this select 0;
-	_o2 = _this select 1;
-	_dist = _o1 distance _o2;
-	_ret = true;
-	
-	if( terrainintersectasl [aimpos _o1, aimpos _o2] ) then { 
-		_ret = false; 
-	} 
-	else 
-	{ 
-		if(lineintersects [aimpos _o1, aimpos _o2, _o1, _o2]) then
-		{
-			_ret = false; 
-		};
-	};
+	private _aim1 = aimPos _o1;
+	private _aim2 = aimPos _o2;
 
-	_ret
+	!(terrainIntersectASL [_aim1, _aim2]) && { !(lineIntersects [_aim1, _aim2, _o1, _o2]) }
 };
 
 bcombat_fnc_speed = {
-	[0,0] distance (velocity (_this select 0))
+	params [["_unit", objNull, [objNull]]];
+	vectorMagnitude (velocity _unit)
 };
 
-bcombat_fnc_relativeDirTo_signed = { // (-180 to 180)
-
-	private ["_posA","_posB","_dir"];
-
-	_posA = getPosATL (_this select 0);
-	_posB = getPosATL (_this select 1);
-
-	_dir = (((_posB select 0) - (_posA select 0)) atan2 ((_posB select 1) - (_posA select 1)) - getdir (_this select 0))  % 360;
-
-	if (_dir < -180) then { _dir = _dir + 360 };
-	if (_dir > 180) then {_dir = _dir - 360};
-	
-	_dir
+// Signed relative bearing in [-180, 180] degrees using native getRelDir.
+bcombat_fnc_relativeDirTo_signed = {
+	params ["_from", "_to"];
+	private _dir = _from getRelDir _to;
+	[_dir, _dir - 360] select (_dir > 180)
 };
 
-bcombat_fnc_relativeDirTo = { // (0 to 180)
-	abs (_this call bcombat_fnc_relativeDirTo_signed)
+// Unsigned relative bearing in [0, 180] degrees using native getRelDir.
+bcombat_fnc_relativeDirTo = {
+	params ["_from", "_to"];
+	private _dir = _from getRelDir _to;
+	[_dir, 360 - _dir] select (_dir > 180)
 };
 
 bcombat_fnc_random_pos = {
-	private ["_pos", "_radius", "_ret"];
-	
-	_pos = _this select 0;
-	_radius = _this select 1;
-	
-	[ (_pos select 0) - _radius + random ( _radius * 2), (_pos select 1) - _radius + random ( _radius * 2), (_pos select 2)  ]
+	params ["_pos", "_radius"];
+	[(_pos select 0) - _radius + random (_radius * 2), (_pos select 1) - _radius + random (_radius * 2), _pos select 2]
 };
 
 bcombat_fnc_visibility_multiplier = {
