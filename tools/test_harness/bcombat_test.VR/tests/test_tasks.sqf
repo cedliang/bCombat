@@ -279,6 +279,89 @@ _unit linkItem _nvgClass;
 private _visWithHmd = _unit call bcombat_fnc_visibility_multiplier;
 [_visWithHmd >= 0.1 && { _visWithHmd <= 1 }, format ["visibility_multiplier with HMD should be in [0.1, 1] (got %1)", _visWithHmd]] call BCT_assertTrue;
 
+// 11. Behavioral test: optic-aware maxRange gates danger.fsm open-fire dispatch across iron sights / tier-1 / tier-2 optics.
+diag_log format ["[BCOMBAT_TEST] INFO test_tasks optic_ranges iron=%1 hamr=%2 dms=%3", _range1, _rangeOptic1, _rangeOptic2];
+
+private _savedDangerMaxDist = bcombat_danger_max_distance;
+private _savedDegradeDist = bcombat_degradation_distance;
+bcombat_danger_max_distance = -1;
+bcombat_degradation_distance = -1;
+bcombat_player_positions_until = -1;
+
+[_unit] call bcombat_fnc_task_clear;
+_unit allowFleeing 0;
+_unit disableAI "MOVE";
+_unit disableAI "AUTOTARGET";
+_unit disableAI "AUTOCOMBAT";
+_unit setUnitPos "UP";
+(group _unit) setCombatMode "RED";
+_unit selectWeapon (primaryWeapon _unit);
+_unit setVariable ["bcombat_suppression_level", 0];
+
+private _curOptic = (_unit weaponAccessories (primaryWeapon _unit)) param [2, ""];
+if (_curOptic != "") then { _unit removePrimaryWeaponItem _curOptic; };
+
+private _mid01 = (_range1 + _rangeOptic1) / 2;
+private _unitPos = getPosATL _unit;
+_enemy setPosATL [_unitPos select 0, (_unitPos select 1) + _mid01, 0];
+_enemy setUnitPos "UP";
+_unit setDir 0;
+_unit doWatch _enemy;
+_unit reveal [_enemy, 4];
+sleep 0.1;
+
+[[_unit, _enemy] call bcombat_fnc_is_visible, format ["behavioral maxRange target at %1m should be visible", _mid01]] call BCT_assertTrue;
+[[_unit, _enemy] call bcombat_fnc_knprec < 2, format ["behavioral maxRange target at %1m should have knprec < 2", _mid01]] call BCT_assertTrue;
+
+// Tier 0 (iron sights): _mid01 > _range1 -> danger_handle_queue must NOT dispatch task_fire.
+[_unit] call bcombat_fnc_task_clear;
+_unit setVariable ["bcombat_suppression_level", 0];
+[_unit, [[8, getPosATL _enemy, time + 5, _enemy]]] call bcombat_fnc_danger_handle_queue;
+[[_unit] call bcombat_fnc_task_get_name, "", format ["iron-sight soldier should hold fire at %1m (maxRange=%2m)", _mid01, _range1]] call BCT_assertEqual;
+
+// Tier 1 (optic_Hamr): _mid01 < _rangeOptic1 -> danger_handle_queue MUST dispatch task_fire.
+_unit addPrimaryWeaponItem "optic_Hamr";
+[_unit] call bcombat_fnc_task_clear;
+_unit setVariable ["bcombat_suppression_level", 0];
+[_unit, [[8, getPosATL _enemy, time + 5, _enemy]]] call bcombat_fnc_danger_handle_queue;
+[[_unit] call bcombat_fnc_task_get_name, "bcombat_fnc_task_fire", format ["optic_Hamr soldier should open fire at %1m (maxRange=%2m)", _mid01, _rangeOptic1]] call BCT_assertEqual;
+[_unit] call bcombat_fnc_task_clear;
+
+// Tier 2 (optic_DMS): if range extends further beyond optic_Hamr, verify tier-1 holds fire while tier-2 opens fire.
+if (_rangeOptic2 > (_rangeOptic1 + 20)) then {
+	private _mid12 = (_rangeOptic1 + _rangeOptic2) / 2;
+	_unit disableAI "MOVE";
+	_unit disableAI "AUTOTARGET";
+	_unit disableAI "AUTOCOMBAT";
+	_unit forgetTarget _enemy;
+	_enemy setPosATL [_unitPos select 0, (_unitPos select 1) + _mid12, 0];
+	_unit setDir 0;
+	_unit doWatch _enemy;
+	_unit reveal [_enemy, 4];
+
+	private _knOk12 = [{ [_unit, _enemy] call bcombat_fnc_knprec < 2 }, 2, 0.05] call BCT_waitUntil;
+	[_knOk12, format ["behavioral maxRange target at %1m should have knprec < 2 (got %2)", _mid12, [_unit, _enemy] call bcombat_fnc_knprec]] call BCT_assertTrue;
+	[[_unit, _enemy] call bcombat_fnc_is_visible, format ["behavioral maxRange target at %1m should be visible", _mid12]] call BCT_assertTrue;
+
+	_unit setVariable ["bcombat_suppression_level", 0];
+	[_unit, [[8, getPosATL _enemy, time + 5, _enemy]]] call bcombat_fnc_danger_handle_queue;
+	[[_unit] call bcombat_fnc_task_get_name, "", format ["optic_Hamr soldier should hold fire at %1m (maxRange=%2m)", _mid12, _rangeOptic1]] call BCT_assertEqual;
+
+	_unit addPrimaryWeaponItem "optic_DMS";
+	[_unit] call bcombat_fnc_task_clear;
+	_unit disableAI "MOVE";
+	_unit disableAI "AUTOTARGET";
+	_unit disableAI "AUTOCOMBAT";
+	_unit setVariable ["bcombat_suppression_level", 0];
+	[_unit, [[8, getPosATL _enemy, time + 5, _enemy]]] call bcombat_fnc_danger_handle_queue;
+	[[_unit] call bcombat_fnc_task_get_name, "bcombat_fnc_task_fire", format ["optic_DMS soldier should open fire at %1m (maxRange=%2m)", _mid12, _rangeOptic2]] call BCT_assertEqual;
+	[_unit] call bcombat_fnc_task_clear;
+};
+
+bcombat_danger_max_distance = _savedDangerMaxDist;
+bcombat_degradation_distance = _savedDegradeDist;
+bcombat_player_positions_until = -1;
+
 bcombat_task_registry deleteAt "BCT_fnc_dummy_task";
 bcombat_task_registry deleteAt "BCT_fnc_zombie_task";
 BCT_fnc_dummy_task = nil;

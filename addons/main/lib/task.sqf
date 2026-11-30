@@ -86,7 +86,9 @@ bcombat_fnc_task_clear = {
 	_unit setVariable ["bcombat_task", nil];
 
 	if (bcombat_debug_enable) then {
-		private _msg = format ["bcombat_fnc_task_clear() - unit=%1, task=%2", _unit, _task];
+		private _taskLog = "<nil>";
+		if (!isNil "_task") then { _taskLog = _task; };
+		private _msg = format ["bcombat_fnc_task_clear() - unit=%1, task=%2", _unit, _taskLog];
 		[_msg, 6] call bcombat_fnc_debug;
 	};
 

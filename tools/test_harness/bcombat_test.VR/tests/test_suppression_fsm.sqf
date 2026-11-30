@@ -90,6 +90,7 @@ private _disableEnded = [{ completedFSM _fsm }, 4, 0.05] call BCT_waitUntil;
 bcombat_enable = true;
 
 // --- R10: Deterministic multi-event accumulation & event priority preservation ---
+_unit allowFleeing 0;
 private _enemy = [east, [2340, 2000, 0]] call BCT_spawnUnit;
 removeAllWeapons _enemy;
 _enemy disableAI "TARGET";
