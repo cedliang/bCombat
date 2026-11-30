@@ -1,87 +1,112 @@
+// ----------------------------------------
+// bCombat Library: fsm.sqf
+// ----------------------------------------
+// Suppression FSM trigger, danger queue processing, and thin danger.fsm handlers.
+
+bcombat_fnc_suppression_event_priority = {
+	params [["_event", 0, [0]]];
+
+	switch (_event) do {
+		case 11: { 50 }; // wounded (eh_hit)
+		case 1: { 40 };  // incoming bullet (bullet_incoming)
+		case 15: { 30 }; // SAFE/CARELESS ambush
+		case 9: { 20 };  // danger queue
+		case 10: { 10 }; // sound / danger alert
+		case 0: { 0 };
+		default { [0, 5] select (_event > 0) };
+	}
+};
+
 // _thisFSM (to get handle from within FSM)
-bcombat_fnc_fsm_trigger = 
-{
-	private [ "_unit", "_event", "_penalty", "_timeout_min", "_timeout_mid", "_timeout_max", "_enemy", "_fsm", "_msg" ];
-	
-	_unit = _this select 0;	
-	_event = _this select 1;	
-	_penalty = _this select 2;	
-	_timeout_min = _this select 3;	
-	_timeout_mid = _this select 4;	
-	_timeout_max = _this select 5;	
-	_enemy = _this select 6;	
-	
-	// if( isNil { _penalty } ) then { _penalty = 0; };
+bcombat_fnc_fsm_trigger = {
+	params [
+		["_unit", objNull, [objNull]],
+		["_event", 0, [0]],
+		["_penalty", 0, [0]],
+		["_timeout_min", 0, [0]],
+		["_timeout_mid", 0, [0]],
+		["_timeout_max", 0, [0]],
+		["_enemy", objNull, [objNull]]
+	];
 
-	if ([_unit] call bcombat_fnc_is_ai_unit && { !(captive _unit) } && { !(fleeing _unit) }) then //&& lifestate _unit == "HEALTHY"
-	{
-		if (_penalty > 5) then {
-			[ _unit, _enemy] call bcombat_fnc_danger;
-		};
+	if !([_unit] call bcombat_fnc_is_ai_unit && { !(captive _unit) } && { !(fleeing _unit) }) exitWith {};
 
-		_fsm = nil;
-		
-		if( !( isNil { _unit getVariable "bcombat_fsm" } ) ) then
-		{
-			_fsm = ( _unit getVariable "bcombat_fsm" );
-			
-			if( completedFSM _fsm ) then
-			{
-				_unit setVariable [ "bcombat_fsm", nil ];
-				_fsm = nil;
-			};
-		};
-		
-		if( isNil "_fsm" ) then
-		{
-			_fsm = _unit execFSM "\x\bcombat\addons\main\fsm\suppression.fsm";
-			_unit setVariable [ "bcombat_fsm", _fsm ];
-			
-			if( bcombat_debug_enable && side _unit == WEST) then {
-				_msg = format["FSM unit=%1 - started", _unit ];
-				[ _msg, 5 ] call bcombat_fnc_debug;
-			};
-		};
-
-		if(_penalty > _unit getVariable ["bcombat_suppression_penalty", 0 ]) then {
-		
-			_unit setVariable ["bcombat_suppression_penalty", _penalty ];
-			
-			_penalty_hit = (100 - (_unit getVariable ["bcombat_suppression_level", 0])) * _penalty / 100;
-		
-			_unit setVariable ["bcombat_suppression_level",  ceil((_unit getVariable ["bcombat_suppression_level", 0]) + _penalty_hit) max 0 min 100 ];
-		};
-		
-		if( _timeout_min > _unit getVariable ["bcombat_suppression_timeout_min", 0 ]) then {
-			_unit setVariable ["bcombat_suppression_timeout_min", _timeout_min ];
-		};
-		
-		if( _timeout_mid > _unit getVariable ["bcombat_suppression_timeout_mid", 0 ]) then {
-			_unit setVariable ["bcombat_suppression_timeout_mid", _timeout_mid ];
-		};
-		
-		if( _timeout_max > _unit getVariable ["bcombat_suppression_timeout_max", 0 ]) then {
-			_unit setVariable ["bcombat_suppression_timeout_max", _timeout_max ];
-		};
-		
-		_unit setVariable ["bcombat_suppression_enemy", _enemy ];
-		_unit setVariable ["bcombat_suppression_event", _event ];
-		
-		_fsm setFSMVariable [ "_event", _event ]; // instantly trigger fsm event
-
-		if( bcombat_debug_enable ) then {
-			_msg = format["FSM event=%2, unit=%1, penalty=%3, timeout=%4", _unit, _event, _penalty, _timeout_max];
-			[ _msg, 5 ] call bcombat_fnc_debug;
-		};
-		
-		_fsm
+	if (_penalty > 5) then {
+		[_unit, _enemy] call bcombat_fnc_danger;
 	};
+
+	private _fsm = nil;
+	private _isNewFsm = false;
+
+	if !(isNil { _unit getVariable "bcombat_fsm" }) then {
+		_fsm = _unit getVariable "bcombat_fsm";
+
+		if (completedFSM _fsm) then {
+			_unit setVariable ["bcombat_fsm", nil];
+			_fsm = nil;
+		};
+	};
+
+	if (isNil "_fsm") then {
+		_fsm = _unit execFSM "\x\bcombat\addons\main\fsm\suppression.fsm";
+		_unit setVariable ["bcombat_fsm", _fsm];
+		_isNewFsm = true;
+
+		if (bcombat_debug_enable) then {
+			private _msg = format ["FSM unit=%1 - started", _unit];
+			[_msg, 5] call bcombat_fnc_debug;
+		};
+	};
+
+	// Deterministic diminishing-returns accumulation across rapid back-to-back events.
+	if (_penalty > 0) then {
+		private _prevPenalty = _unit getVariable ["bcombat_suppression_penalty", 0];
+		if (_penalty > _prevPenalty) then {
+			_unit setVariable ["bcombat_suppression_penalty", _penalty];
+		};
+
+		private _curLevel = _unit getVariable ["bcombat_suppression_level", 0];
+		private _penaltyHit = (100 - _curLevel) * _penalty / 100;
+		_unit setVariable ["bcombat_suppression_level", ((ceil (_curLevel + _penaltyHit)) max 0) min 100];
+	};
+
+	if (_timeout_min > (_unit getVariable ["bcombat_suppression_timeout_min", 0])) then {
+		_unit setVariable ["bcombat_suppression_timeout_min", _timeout_min];
+	};
+
+	if (_timeout_mid > (_unit getVariable ["bcombat_suppression_timeout_mid", 0])) then {
+		_unit setVariable ["bcombat_suppression_timeout_mid", _timeout_mid];
+	};
+
+	if (_timeout_max > (_unit getVariable ["bcombat_suppression_timeout_max", 0])) then {
+		_unit setVariable ["bcombat_suppression_timeout_max", _timeout_max];
+	};
+
+	// Preserve higher-priority pending events (e.g. bullet/hit over danger-queue) until consumed.
+	private _curEvent = _unit getVariable ["bcombat_suppression_event", 0];
+	private _newPrio = [_event] call bcombat_fnc_suppression_event_priority;
+	private _curPrio = [_curEvent] call bcombat_fnc_suppression_event_priority;
+
+	if (_isNewFsm || { _newPrio >= _curPrio }) then {
+		_unit setVariable ["bcombat_suppression_event", _event];
+		if (!isNull _enemy || { _isNewFsm } || { _newPrio > _curPrio }) then {
+			_unit setVariable ["bcombat_suppression_enemy", _enemy];
+		};
+		_fsm setFSMVariable ["_event", _event];
+	};
+
+	if (bcombat_debug_enable) then {
+		private _msg = format ["FSM event=%2, unit=%1, penalty=%3, timeout=%4", _unit, _event, _penalty, _timeout_max];
+		[_msg, 5] call bcombat_fnc_debug;
+	};
+
+	_fsm
 };
 
 bcombat_fnc_process_danger_queue = {
 	params [["_unit", objNull, [objNull]], ["_queue", [], [[]]]];
 
-	if (isNull _unit || { !local _unit } || { !alive _unit } || { count _queue == 0 }) exitWith { [] };
+	if (isNull _unit || { !local _unit } || { !alive _unit } || { _queue isEqualTo [] }) exitWith { [] };
 
 	private _penalty = 0;
 	private _timeout_min = 0;
@@ -147,7 +172,7 @@ bcombat_fnc_process_danger_queue = {
 			_priority >= 0
 			&& { !(_cause in [1, 6]) }
 			&& { isNull _enemy || { vehicle _unit != vehicle _enemy } }
-			&& { _cause != 0 || { count _targets == 0 } }
+			&& { _cause != 0 || { _targets isEqualTo [] } }
 			&& { !(_cause in [0, 3, 8]) || { !isNull _enemy } }
 			&& { bcombat_danger_max_distance < 0 || { _unit distance _dangerPos < bcombat_danger_max_distance } }
 			&& { _processed find _hash == -1 }
@@ -199,11 +224,88 @@ bcombat_fnc_process_danger_queue = {
 
 	if (_penalty > 0) then {
 		_penalty = ((_penalty * (1 - (_unit getVariable ["bcombat_skill", 1]))) min 100) max 1;
-
-		if (_unit getVariable ["bcombat_suppression_event", 0] != 1) then {
-			[_unit, 9, _penalty, _timeout_min, _timeout_mid, _timeout_max, objNull] call bcombat_fnc_fsm_trigger;
-		};
+		[_unit, 9, _penalty, _timeout_min, _timeout_mid, _timeout_max, objNull] call bcombat_fnc_fsm_trigger;
 	};
 
 	_ret
+};
+
+// Thin danger.fsm bCombat queue handler (extracted from check_queue__bCo).
+bcombat_fnc_danger_handle_queue = {
+	params [["_unit", objNull, [objNull]], ["_queue", [], [[]]]];
+
+	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith {};
+
+	private _data = [_unit, _queue] call bcombat_fnc_process_danger_queue;
+
+	if (count _data < 4) exitWith {};
+
+	private _topCause = _data select 0;
+	private _topEnemy = _data select 3;
+
+	if !(_topCause in [0, 3, 8] && { !isNull _topEnemy } && { alive _topEnemy }) exitWith {};
+
+	private _ang = [_unit, _topEnemy] call bcombat_fnc_relativeDirTo;
+
+	if !(
+		(_topCause == 8 && { _ang < 104 })
+		|| { _topCause in [0, 3] && { _ang < 75 } && { [_unit, _topEnemy] call bcombat_fnc_knprec < 2 } }
+	) exitWith {};
+
+	private _visible = [_unit, _topEnemy] call bcombat_fnc_is_visible;
+	private _dist = _unit distance _topEnemy;
+	private _speed = [_unit] call bcombat_fnc_speed;
+	private _expDest = expectedDestination _unit;
+
+	if (
+		canFire _unit
+		&& { _visible }
+		&& { !(fleeing _unit) }
+		&& { !(captive _unit) }
+		&& { _speed <= 3.5 || { _dist < 50 } || { (assignedTarget _unit) == _topEnemy } }
+		&& { combatMode _unit in ["RED", "YELLOW"] }
+		&& { _dist < 50 || { [_unit, _topEnemy] call bcombat_fnc_knprec < 2 } }
+		&& { _dist < 50 || { random 100 > (_unit getVariable ["bcombat_suppression_level", 0]) } }
+		&& { _dist < ([_unit] call bcombat_weapon_max_range) }
+		&& { _dist < 50 || { !([_unit, true] call bcombat_fnc_is_command_busy) } }
+		&& {
+			_dist < 150
+			|| { combatMode _unit == "RED" }
+			|| { _speed < 3.5 }
+			|| { [currentWeapon _unit] call bcombat_fnc_is_mgun }
+			|| { (assignedTarget _unit) == _topEnemy }
+			|| { bcombat_slow_leaders && { _unit == formLeader _unit } }
+			|| {
+				_ang < 60
+				&& {
+					(waypointPosition [group _unit, currentWaypoint (group _unit)]) distance _topEnemy < 150
+					|| { _expDest isNotEqualTo [] && { (_expDest select 0) distance _topEnemy < 150 } }
+				}
+			}
+		}
+	) then {
+		if (bcombat_debug_enable) then {
+			private _msg = format ["danger.fsm - OPEN FIRE: unit=%1, enemy=%2, distance=%3, angle=%4", _unit, _topEnemy, _dist, _ang];
+			[_msg, 8] call bcombat_fnc_debug;
+		};
+
+		[_unit, "bcombat_fnc_task_fire", BCOMBAT_TASK_PRIO_FIRE_NORMAL, [_topEnemy, 1]] call bcombat_fnc_task_set;
+		"bcombat_stats_fire" call bcombat_fnc_increment_player_stat;
+	};
+};
+
+// Vanilla fallback gesture handler for danger.fsm Signal_enemy (used when out of detail range or bcombat_enable = false).
+bcombat_fnc_danger_signal_enemy = {
+	params [["_unit", objNull, [objNull]]];
+
+	if (isNull _unit || { !alive _unit } || { !local _unit } || { isPlayer _unit }) exitWith {};
+
+	private _last = _unit getVariable ["lastGestFreezeT", -1000];
+	if (_last + 25 < time) then {
+		if (random 10 < 3 && { count (units (group _unit)) > 1 }) then {
+			_unit playAction "gestureFreeze";
+		};
+
+		_unit setVariable ["lastGestFreezeT", time];
+	};
 };

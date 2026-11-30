@@ -20,6 +20,7 @@ _target disableAI "AUTOTARGET";
 (group _target) setCombatMode "BLUE";
 _target setUnitPos "UP";
 _target allowDamage false;
+_target allowFleeing 0;
 
 _shooter disableAI "MOVE";
 _shooter disableAI "TARGET";
@@ -27,6 +28,7 @@ _shooter disableAI "AUTOTARGET";
 (group _shooter) setCombatMode "BLUE";
 _shooter setUnitPos "UP";
 _shooter allowDamage false;
+_shooter allowFleeing 0;
 
 private _initTarget = [_target, 8] call BCT_waitUnitInit;
 private _initShooter = [_shooter, 8] call BCT_waitUnitInit;

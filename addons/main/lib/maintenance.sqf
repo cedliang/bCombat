@@ -15,7 +15,7 @@ bcombat_fnc_unstuck_unit = {
 		&& { !([_unit] call bcombat_fnc_has_task) }
 		&& { _unit == formLeader _unit }
 		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
-		&& { !(currentCommand _unit in ["HIDE", "HEAL", "HEAL SELF", "REPAIR", "REFUEL", "REARM", "SUPPORT", "GET IN", "GET OUT"]) }
+		&& { !([_unit] call bcombat_fnc_is_command_busy) }
 	) then {
 		private _assignedTarget = assignedTarget _unit;
 		if (isNull _assignedTarget || { !([_unit, _assignedTarget] call bcombat_fnc_is_visible) }) then {

@@ -108,6 +108,12 @@ bcombat_danger_max_distance = -1;
 private _selectedFarUncapped = [_unit, [[4, _farPos, time + 5, objNull]]] call bcombat_fnc_process_danger_queue;
 [_selectedFarUncapped select 0, 4, "bcombat_danger_max_distance = -1 should disable distance cap"] call BCT_assertEqual;
 
+// 9. Thin danger.fsm handlers (R10): verify bcombat_fnc_danger_handle_queue and bcombat_fnc_danger_signal_enemy exist and run cleanly.
+[!isNil "bcombat_fnc_danger_handle_queue", "bcombat_fnc_danger_handle_queue should be defined"] call BCT_assertTrue;
+[!isNil "bcombat_fnc_danger_signal_enemy", "bcombat_fnc_danger_signal_enemy should be defined"] call BCT_assertTrue;
+[_unit, []] call bcombat_fnc_danger_handle_queue;
+[_unit] call bcombat_fnc_danger_signal_enemy;
+
 // Restore global state and clean up.
 bcombat_danger_max_distance = _origDangerMaxDist;
 bcombat_degradation_distance = _origDegradeDist;

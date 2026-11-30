@@ -196,3 +196,14 @@ bcombat_is_on_foot =
 	
 	_ret
 };
+
+bcombat_fnc_is_command_busy = {
+	params [["_unit", objNull, [objNull]], ["_includeMove", false, [false]]];
+
+	if (isNull _unit) exitWith { false };
+
+	private _cmd = currentCommand _unit;
+	if (_includeMove && { _cmd == "MOVE" }) exitWith { true };
+
+	_cmd in ["HIDE", "HEAL", "HEAL SELF", "REPAIR", "REFUEL", "REARM", "SUPPORT", "GET IN", "GET OUT"]
+};
