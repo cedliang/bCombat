@@ -215,12 +215,28 @@ _unit setVariable ["bcombat_stop_handle", _doneStopHandle];
 [[_unit] call bcombat_fnc_is_stopped, "is_stopped should return false for scriptDone stop handle"] call BCT_assertFalse;
 _unit setVariable ["bcombat_stop_handle", nil];
 
-// 10. R11: Cached weapon queries, dynamic suppressor/throwable resolution, and HMD NVG detection.
+// 10. R11: Cached weapon queries, dynamic optic/suppressor/throwable resolution, and HMD NVG detection.
+private _origOptic = (_unit weaponAccessories (primaryWeapon _unit)) param [2, ""];
+if (_origOptic != "") then { _unit removePrimaryWeaponItem _origOptic; };
 private _range1 = [_unit] call bcombat_fnc_weapon_max_range;
 private _range2 = [_unit] call bcombat_weapon_max_range;
 [_range1, _range2, "bcombat_fnc_weapon_max_range and legacy bcombat_weapon_max_range alias should match"] call BCT_assertEqual;
-[_range1 >= 50 && { _range1 <= 1500 }, format ["weapon max range should be realistic (got %1)", _range1]] call BCT_assertTrue;
+[_range1 >= 50 && { _range1 <= 1500 }, format ["iron-sight weapon max range should be realistic (got %1)", _range1]] call BCT_assertTrue;
 [(primaryWeapon _unit) in bcombat_cache_weapon_range, "primaryWeapon should be cached in bcombat_cache_weapon_range"] call BCT_assertTrue;
+
+// Dynamic optic-aware range scaling: tier-1 (optic_Hamr) and tier-2 (optic_DMS) should extend range over iron sights.
+_unit addPrimaryWeaponItem "optic_Hamr";
+private _rangeOptic1 = [_unit] call bcombat_fnc_weapon_max_range;
+[_rangeOptic1 > _range1, format ["tier-1 optic_Hamr range (%1) should exceed iron-sight range (%2)", _rangeOptic1, _range1]] call BCT_assertTrue;
+["optic_Hamr" in bcombat_cache_optic_type, "optic_Hamr should be cached in bcombat_cache_optic_type"] call BCT_assertTrue;
+
+_unit addPrimaryWeaponItem "optic_DMS";
+private _rangeOptic2 = [_unit] call bcombat_fnc_weapon_max_range;
+[_rangeOptic2 >= _rangeOptic1, format ["tier-2 optic_DMS range (%1) should be >= tier-1 range (%2)", _rangeOptic2, _rangeOptic1]] call BCT_assertTrue;
+["optic_DMS" in bcombat_cache_optic_type, "optic_DMS should be cached in bcombat_cache_optic_type"] call BCT_assertTrue;
+
+_unit removePrimaryWeaponItem "optic_DMS";
+if (_origOptic != "") then { _unit addPrimaryWeaponItem _origOptic; };
 
 [["LMG_Mk200_F"] call bcombat_fnc_is_mgun, "LMG_Mk200_F should be detected as MG"] call BCT_assertTrue;
 [["arifle_MX_SW_F"] call bcombat_fnc_is_mgun, "arifle_MX_SW_F should be detected as MG via BIS_fnc_itemType"] call BCT_assertTrue;

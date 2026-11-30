@@ -4,6 +4,7 @@
 // Cached weapon/config queries (R11) and dynamic throwable muzzle resolution.
 
 bcombat_cache_weapon_range = createHashMap;
+bcombat_cache_optic_type = createHashMap;
 bcombat_cache_silencer = createHashMap;
 bcombat_cache_mgun = createHashMap;
 bcombat_cache_throw_muzzles = createHashMap;
@@ -19,28 +20,48 @@ bcombat_fnc_weapon_max_range = {
 	};
 	if (_weapon == "") exitWith { 50 };
 
-	private _max = bcombat_cache_weapon_range get _weapon;
+	private _optic = (_unit weaponAccessories _weapon) param [2, ""];
+	private _opticType = 0;
+	if (_optic != "") then {
+		_opticType = bcombat_cache_optic_type get _optic;
+		if (isNil "_opticType") then {
+			_opticType = ((getNumber (configFile >> "CfgWeapons" >> _optic >> "ItemInfo" >> "opticType")) max 0) min 2;
+			bcombat_cache_optic_type set [_optic, _opticType];
+		};
+	};
 
-	if (isNil "_max") then {
+	private _ranges = bcombat_cache_weapon_range get _weapon;
+
+	if (isNil "_ranges") then {
 		private _weaponCfg = configFile >> "CfgWeapons" >> _weapon;
 		private _modes = getArray (_weaponCfg >> "modes");
-		private _maxBase = 0;
+		private _max0 = 0;
+		private _max1 = 0;
+		private _max2 = 0;
 		private _maxAny = 0;
 
 		{
 			private _modeCfg = if (_x == "this") then { _weaponCfg } else { _weaponCfg >> _x };
 			private _range = getNumber (_modeCfg >> "maxRange");
-			if (_range > _maxAny) then {
-				_maxAny = _range;
-			};
-			if (getNumber (_modeCfg >> "requiredOpticType") <= 0 && { _range > _maxBase }) then {
-				_maxBase = _range;
-			};
+			private _reqOptic = getNumber (_modeCfg >> "requiredOpticType");
+
+			if (_range > _maxAny) then { _maxAny = _range; };
+			if (_reqOptic <= 0 && { _range > _max0 }) then { _max0 = _range; };
+			if (_reqOptic <= 1 && { _range > _max1 }) then { _max1 = _range; };
+			if (_reqOptic <= 2 && { _range > _max2 }) then { _max2 = _range; };
 		} forEach _modes;
 
-		_max = [_maxAny, _maxBase] select (_maxBase >= 50);
-		bcombat_cache_weapon_range set [_weapon, _max];
+		if (_max0 < 50 && { _maxAny >= 50 }) then {
+			_max0 = _maxAny;
+		};
+		_max1 = _max1 max _max0;
+		_max2 = _max2 max _max1;
+
+		_ranges = [_max0, _max1, _max2];
+		bcombat_cache_weapon_range set [_weapon, _ranges];
 	};
+
+	private _max = _ranges select _opticType;
 
 	if (_max < 50 && { _weapon == primaryWeapon _unit }) then {
 		_max = 500;
