@@ -2,6 +2,8 @@
 // bCombat Library: movement.sqf
 // ----------------------------------------
 
+bcombat_stop_seq = 0;
+
 bcombat_fnc_stance_get = {
 	params [["_unit", objNull, [objNull]]];
 
@@ -184,6 +186,7 @@ bcombat_fnc_stop_clear = {
 	private _wasOverwatch = _unit getVariable ["bcombat_stop_overwatch", false];
 
 	_unit setVariable ["bcombat_stop_handle", nil];
+	_unit setVariable ["bcombat_stop_token", nil];
 	_unit setVariable ["bcombat_stop_dt", nil];
 	_unit setVariable ["bcombat_stop_t1", nil];
 	_unit setVariable ["bcombat_stop_t2", nil];
@@ -197,6 +200,40 @@ bcombat_fnc_stop_clear = {
 	[_unit, "bcombat_stop_ai_state"] call bcombat_fnc_restore_ai_state;
 	if (_wasOverwatch && { [_unit] call bcombat_fnc_is_ai_unit }) then {
 		_unit doFollow ([leader _unit, formationLeader _unit] select (formationLeader _unit != _unit));
+	};
+};
+
+bcombat_fnc_stop_loop = {
+	params ["_unit", "_enemydist", "_overwatch", ["_token", -1]];
+	private _levelUnstop = ((_unit getVariable ["bcombat_suppression_level", 0]) + 10) max 30;
+
+	sleep 0.25;
+	waitUntil {
+		if (
+			!([_unit] call bcombat_fnc_is_ai_unit)
+			|| { _overwatch && (((leader _unit) distance _unit) > (bcombat_stop_overwatch_max_distance select 1) || leader _unit == _unit) }
+			|| { time > _unit getVariable ["bcombat_stop_t2", 0] }
+			|| { time > _unit getVariable ["bcombat_stop_t1", 0] && { time - (_unit getVariable ["bcombat_fire_time", 0]) > _unit getVariable ["bcombat_stop_dt", 0] } }
+			|| { (_enemydist == 0 || _enemydist > 25) && { time > _unit getVariable ["bcombat_stop_t1", 0] } && { _unit getVariable ["bcombat_suppression_level", 0] > _levelUnstop } }
+		) exitWith { true };
+		sleep 0.25;
+		false
+	};
+
+	if (!isNull _unit && { (_unit getVariable ["bcombat_stop_token", -1]) == _token }) then {
+		if (bcombat_debug_enable && { 20 in bcombat_debug_levels } && { alive _unit } && { local _unit }) then {
+			private _msg = format [
+				"bcombat_fnc_stop() - END, unit=%1, timeout=%2, timeout_max=%3, Deltafiretime=%4 [%5], level=%6",
+				_unit,
+				_unit getVariable ["bcombat_stop_t1", 0],
+				_unit getVariable ["bcombat_stop_t2", 0],
+				time - (_unit getVariable ["bcombat_fire_time", 0]),
+				_unit getVariable ["bcombat_fire_time", 0],
+				_unit getVariable ["bcombat_suppression_level", 0]
+			];
+			[_msg, 20] call bcombat_fnc_debug;
+		};
+		[_unit, _unit getVariable ["bcombat_stop_handle", scriptNull]] call bcombat_fnc_stop_clear;
 	};
 };
 
@@ -237,39 +274,10 @@ bcombat_fnc_stop = {
 			doStop _unit;
 		};
 
-		private _handle = [_unit, _enemydist, _overwatch] spawn {
-			params ["_unit", "_enemydist", "_overwatch"];
-			private _levelUnstop = ((_unit getVariable ["bcombat_suppression_level", 0]) + 10) max 30;
-
-			sleep 0.25;
-			waitUntil {
-				if (
-					!([_unit] call bcombat_fnc_is_ai_unit)
-					|| { _overwatch && (((leader _unit) distance _unit) > (bcombat_stop_overwatch_max_distance select 1) || leader _unit == _unit) }
-					|| { time > _unit getVariable ["bcombat_stop_t2", 0] }
-					|| { time > _unit getVariable ["bcombat_stop_t1", 0] && { time - (_unit getVariable ["bcombat_fire_time", 0]) > _unit getVariable ["bcombat_stop_dt", 0] } }
-					|| { (_enemydist == 0 || _enemydist > 25) && { time > _unit getVariable ["bcombat_stop_t1", 0] } && { _unit getVariable ["bcombat_suppression_level", 0] > _levelUnstop } }
-				) exitWith { true };
-				sleep 0.25;
-				false
-			};
-
-			if (!isNull _unit && { (_unit getVariable ["bcombat_stop_handle", scriptNull]) isEqualTo _thisScript }) then {
-				if (bcombat_debug_enable && { 20 in bcombat_debug_levels } && { alive _unit } && { local _unit }) then {
-					private _msg = format [
-						"bcombat_fnc_stop() - END, unit=%1, timeout=%2, timeout_max=%3, Deltafiretime=%4 [%5], level=%6",
-						_unit,
-						_unit getVariable ["bcombat_stop_t1", 0],
-						_unit getVariable ["bcombat_stop_t2", 0],
-						time - (_unit getVariable ["bcombat_fire_time", 0]),
-						_unit getVariable ["bcombat_fire_time", 0],
-						_unit getVariable ["bcombat_suppression_level", 0]
-					];
-					[_msg, 20] call bcombat_fnc_debug;
-				};
-				[_unit, _thisScript] call bcombat_fnc_stop_clear;
-			};
-		};
+		bcombat_stop_seq = bcombat_stop_seq + 1;
+		private _token = bcombat_stop_seq;
+		_unit setVariable ["bcombat_stop_token", _token];
+		private _handle = [_unit, _enemydist, _overwatch, _token] spawn bcombat_fnc_stop_loop;
 		_unit setVariable ["bcombat_stop_handle", _handle];
 	} else {
 		if (bcombat_debug_enable && { 20 in bcombat_debug_levels }) then {

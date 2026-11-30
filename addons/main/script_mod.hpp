@@ -1,0 +1,6 @@
+#include "script_version.hpp"
+
+#define _BCOMBAT_STR_IMPL(x) #x
+#define _BCOMBAT_STR(x) _BCOMBAT_STR_IMPL(x)
+#define BCOMBAT_VERSION_STR _BCOMBAT_STR(MAJOR.MINOR)
+#define BCOMBAT_VERSION_AR MAJOR,MINOR,PATCH

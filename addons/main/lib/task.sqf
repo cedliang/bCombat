@@ -1,9 +1,9 @@
-BCOMBAT_TASK_PRIO_FIRE_NORMAL = 1;
-BCOMBAT_TASK_PRIO_WATCH_SIX = 2;
-BCOMBAT_TASK_PRIO_RETURN_FIRE = 10;
-BCOMBAT_TASK_PRIO_HIT_RETURN_FIRE = 11;
-BCOMBAT_TASK_PRIO_COVER = 100;
-BCOMBAT_TASK_PRIO_THROW = 100;
+bcombat_task_prio_fire_normal = 1;
+bcombat_task_prio_watch_six = 2;
+bcombat_task_prio_return_fire = 10;
+bcombat_task_prio_hit_return_fire = 11;
+bcombat_task_prio_cover = 100;
+bcombat_task_prio_throw = 100;
 
 bcombat_fnc_has_task = {
 	params ["_unit"];

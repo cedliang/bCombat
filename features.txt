@@ -44,8 +44,13 @@ Here is the task logic:
 * A higher priority task will override and terminate a currently active lower priority task.
 * A Lower priority task activation is refused whenever a higher priority task is active.
 
-The only task type currently implemented in bCombat is the "Fire" task.
-More task types may be declared and plugged in.
+The task types currently implemented in bCombat are:
+
+* Fire (return fire, watch-six cover fire, target of opportunity)
+* Move to Cover
+* Throw (frag and smoke grenades)
+
+Additional task types may be declared and plugged in.
 
 
 FIRE TASK
@@ -242,14 +247,14 @@ The more an unit is exposed to enemy event, the less it's able to use abilities:
 		* unit moves slower, trying to stay low
 		* unit engages targets of opportunity
 		* unit spends time to return fire
-		* unit suffers light penalty in firing accuracy, courage and spotting distance
+		* unit suffers light penalty in firing accuracy and spotting distance
 
 	* medium morale penalty (FEAR), 25% up to 50% penalty
 
 		* unit moves slower, trying to stay low
 		* unit still engages targets of opportunity
 		* unit spends less time to return fire, trying getting into cover instead
-		* unit suffers medium penalty in firing accuracy, courage and spotting distance
+		* unit suffers medium penalty in firing accuracy and spotting distance
 
 	* high morale penalty (PANIC), 50% up to 75% penalty
 
@@ -262,6 +267,5 @@ The more an unit is exposed to enemy event, the less it's able to use abilities:
 
 		* unit may stick (pinned) or move around blindly
 		* unit ignores most targets and usually avoids returning fire
-		* unit suffers high penalty in firing accuracy, courage and spotting distance
-		* unit may flee
-		* unit may surrender if fired upon from close distance [ALPHA feature]
+		* unit suffers high penalty in firing accuracy and spotting distance
+		* unit courage / fleeing remains governed by vanilla Arma 3 and mission `allowFleeing` settings

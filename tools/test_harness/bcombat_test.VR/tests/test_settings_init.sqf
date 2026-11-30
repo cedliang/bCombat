@@ -1,8 +1,12 @@
-// R2 contract test: PreInit determinism, CBA Settings defaults/callbacks, role detection,
+// Contract test: PreInit determinism, CBA Settings defaults/callbacks, role detection,
 // and InitPost availability before unit initialization runs.
 
 // 1. bcombat_init_done must already be true at mission start (no 1s post-init blind spot).
 [BCT_bootInitDoneImmediate, "bcombat_init_done should already be true on frame 0 of initServer.sqf"] call BCT_assertTrue;
+[bcombat_version, "1.19", "bcombat_version should be 1.19"] call BCT_assertEqual;
+[getText (configFile >> "CfgPatches" >> "bcombat" >> "versionStr"), "1.19", "CfgPatches versionStr should be 1.19"] call BCT_assertEqual;
+[getArray (configFile >> "CfgPatches" >> "bcombat" >> "versionAr"), [1, 19, 0], "CfgPatches versionAr should be [1, 19, 0]"] call BCT_assertEqual;
+[getText (configFile >> "CfgPatches" >> "bcombat" >> "author"), "fabrizio_T", "CfgPatches author should be string fabrizio_T"] call BCT_assertEqual;
 
 // 2. Role detection & headless-safe debug defaults on Dedicated Server.
 if (isDedicated) then {
@@ -87,27 +91,27 @@ private _initialized = [_unit, 8] call BCT_waitUnitInit;
 [bcombat_smoke_grenades_distance, [75, 250, 0], "bcombat_smoke_grenades_distance should restore to [75, 250, 0]"] call BCT_assertEqual;
 [bcombat_debug_levels, [0], "bcombat_debug_levels should restore to [0]"] call BCT_assertEqual;
 
-// 8. R13 MP-safe debug, telemetry HashMap, lazy gating, and headless overlay isolation.
+// 8. MP-safe debug, telemetry HashMap, lazy gating, and headless overlay isolation.
 [!isNil "bcombat_stats" && { bcombat_stats isEqualType createHashMap }, "bcombat_stats should be a missionNamespace HashMap"] call BCT_assertTrue;
 
 private _origDevMode = bcombat_dev_mode;
 bcombat_dev_mode = false;
-bcombat_stats deleteAt "bcombat_stats_r13_test";
-"bcombat_stats_r13_test" call bcombat_fnc_increment_player_stat;
-[!("bcombat_stats_r13_test" in bcombat_stats), "bcombat_fnc_increment_player_stat should no-op when bcombat_dev_mode is false"] call BCT_assertTrue;
+bcombat_stats deleteAt "bcombat_stats_test";
+"bcombat_stats_test" call bcombat_fnc_increment_player_stat;
+[!("bcombat_stats_test" in bcombat_stats), "bcombat_fnc_increment_player_stat should no-op when bcombat_dev_mode is false"] call BCT_assertTrue;
 
 bcombat_dev_mode = true;
-"bcombat_stats_r13_test" call bcombat_fnc_increment_player_stat;
-"bcombat_stats_r13_test" call bcombat_fnc_increment_player_stat;
-[bcombat_stats getOrDefault ["bcombat_stats_r13_test", 0], 2, "bcombat_stats should increment cleanly on Dedicated without player object"] call BCT_assertEqual;
-bcombat_stats deleteAt "bcombat_stats_r13_test";
+"bcombat_stats_test" call bcombat_fnc_increment_player_stat;
+"bcombat_stats_test" call bcombat_fnc_increment_player_stat;
+[bcombat_stats getOrDefault ["bcombat_stats_test", 0], 2, "bcombat_stats should increment cleanly on Dedicated without player object"] call BCT_assertEqual;
+bcombat_stats deleteAt "bcombat_stats_test";
 bcombat_dev_mode = _origDevMode;
 
 // Lazy level gating in bcombat_fnc_debug must skip code evaluation when level is disabled.
-BCT_r13_lazyEval = false;
-[{ BCT_r13_lazyEval = true; "lazy" }, 99] call bcombat_fnc_debug;
-[BCT_r13_lazyEval, "bcombat_fnc_debug should not evaluate lazy message code for disabled debug level"] call BCT_assertFalse;
-BCT_r13_lazyEval = nil;
+BCT_debugLazyEval = false;
+[{ BCT_debugLazyEval = true; "lazy" }, 99] call bcombat_fnc_debug;
+[BCT_debugLazyEval, "bcombat_fnc_debug should not evaluate lazy message code for disabled debug level"] call BCT_assertFalse;
+BCT_debugLazyEval = nil;
 
 // Headless overlay / FPS entrypoints must be safe no-ops and never clobber bcombat_fnc_is_active.
 call bcombat_fnc_debug_balloons;

@@ -4,9 +4,7 @@ author = "fabrizio_T"
 mainprefix = "x"
 
 [version]
-major = 0
-minor = 18
-patch = 0
+path = "addons/main/script_version.hpp"
 git_hash = 0
 
 [files]

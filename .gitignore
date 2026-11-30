@@ -220,4 +220,6 @@ pip-log.txt
 
 .hemttout/
 releases/
+*.hemttprivatekey
+*.biprivatekey
 

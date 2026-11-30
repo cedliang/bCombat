@@ -74,7 +74,7 @@ bcombat_fnc_cqb = {
 				&& { [_unit, _target] call bcombat_fnc_knprec < 2 }
 				&& { [_unit, _target] call bcombat_fnc_relativeDirTo < 104 }
 			) then {
-				[_unit, "bcombat_fnc_task_fire", BCOMBAT_TASK_PRIO_FIRE_NORMAL, [_target, 1]] call bcombat_fnc_task_set;
+				[_unit, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_target, 1]] call bcombat_fnc_task_set;
 			};
 		};
 

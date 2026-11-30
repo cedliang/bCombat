@@ -1,3 +1,5 @@
+#include "script_mod.hpp"
+
 // ----------------------------------------
 // bCombat PreInit
 // ----------------------------------------
@@ -9,7 +11,7 @@ bcombat_preinit_done = true;
 
 bcombat_name = "bcombat AI Infantry mod";
 bcombat_short_name = "bcombat";
-bcombat_version = "0.18";
+bcombat_version = BCOMBAT_VERSION_STR;
 
 bcombat_fnc_get_role = {
 	if (isDedicated) exitWith { "DEDICATED" };

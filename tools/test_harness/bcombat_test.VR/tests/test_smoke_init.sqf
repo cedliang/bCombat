@@ -1,4 +1,4 @@
-// Baseline & R3 contract test: bCombat bootstrap, InitPost initialization,
+// Contract test: bCombat bootstrap, InitPost initialization,
 // public bcombat_initialized / bcombat_skill_orig, exact grenade count, NVG removal,
 // VirtualMan_F exclusion, and Zeus remoteControlled guard.
 
@@ -48,7 +48,7 @@ _unit setVariable ["BIS_fnc_moduleRemoteControl_owner", nil];
 private _baseFrags = { _x == "HandGrenade" } count (magazines _unit);
 private _baseSmokes = { _x == "SmokeShell" } count (magazines _unit);
 
-// Exact additional grenade count (R3 off-by-one fix: from 1 to N) and hmd NVG removal.
+// Exact additional grenade count (from 1 to N) and hmd NVG removal.
 private _origAddFrag = bcombat_grenades_additional_number;
 private _origAddSmoke = bcombat_smoke_grenades_additional_number;
 private _origRemoveNvg = bcombat_remove_nvgoggles;
@@ -80,7 +80,7 @@ sleep 0.5;
 [isNil { _vMan getVariable "bcombat_init_done" }, "VirtualMan_F should not have bcombat_init_done set"] call BCT_assertTrue;
 [[_vMan] call bcombat_fnc_is_ai_unit, "VirtualMan_F should never pass bcombat_fnc_is_ai_unit"] call BCT_assertFalse;
 
-// R7 contract checks: objNull safety on is_enemy / is_friendly / grenade_throwable / reveal / move_team / fast_move / stance_set.
+// objNull safety checks on is_enemy / is_friendly / grenade_throwable / reveal / move_team / fast_move / stance_set.
 private _opfor = [east, [2040, 2000, 0]] call BCT_spawnUnit;
 private _opforInit = [_opfor, 4] call BCT_waitUnitInit;
 [_opforInit, "OPFOR unit should initialize via InitPost"] call BCT_assertTrue;

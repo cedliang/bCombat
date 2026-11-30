@@ -1,4 +1,4 @@
-// R6/R11 contract test for live throwable dispatch and cleanup.
+// Contract test for live throwable dispatch and cleanup.
 
 private _unit = [west, [2900, 2200, 0]] call BCT_spawnUnit;
 private _target = [west, [2900, 2170, 0]] call BCT_spawnUnit;
@@ -30,7 +30,7 @@ _unit addEventHandler ["FiredMan", {
 {
 	_x params ["_throwType", "_magazine"];
 	_unit addMagazine _magazine;
-	private _started = [_unit, "bcombat_fnc_task_throw", BCOMBAT_TASK_PRIO_THROW, [_target, _throwType]] call bcombat_fnc_task_set;
+	private _started = [_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_target, _throwType]] call bcombat_fnc_task_set;
 	[_started, format ["%1 task should be accepted", _throwType]] call BCT_assertTrue;
 	// Freshly added magazines can take several seconds to reload into the Throw muzzle.
 	private _fired = [{ _magazine in (_unit getVariable "BCT_throwMagazines") }, 7, 0.02] call BCT_waitUntil;
@@ -51,7 +51,7 @@ private _firedBeforeTakeover = count (_unit getVariable "BCT_throwMagazines");
 private _clockBeforeTakeover = _unit getVariable ["bcombat_grenade_time", -1];
 private _startedBeforeTakeover = false;
 isNil {
-	_startedBeforeTakeover = [_unit, "bcombat_fnc_task_throw", BCOMBAT_TASK_PRIO_THROW, [_target, "frag"]] call bcombat_fnc_task_set;
+	_startedBeforeTakeover = [_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_target, "frag"]] call bcombat_fnc_task_set;
 	_unit setVariable ["BIS_fnc_moduleRemoteControl_owner", _unit];
 };
 [_startedBeforeTakeover, "frag task should be accepted before takeover"] call BCT_assertTrue;

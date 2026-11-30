@@ -1,11 +1,11 @@
-// R4 contract test:
+// Multiplayer hearing & grenade alert contract test:
 // 1. bcombat_fnc_soundalert_grenade removed (replaced by Explode EH + bcombat_grenadeExploded).
 // 2. bcombat_fnc_danger with objNull escalates SAFE AI group to COMBAT.
 // 3. MiniGrenade (isKindOf "GrenadeHand") Explode EH alerts listener at true detonation position.
 // 4. bcombat_fnc_investigate respects bcombat_allow_investigate and local/is_ai_unit guards.
 // 5. Bidirectional MP hearing across Dedicated Server <-> HC1 when HC1 is connected.
 
-[isNil "bcombat_fnc_soundalert_grenade", "bcombat_fnc_soundalert_grenade should be removed in R4"] call BCT_assertTrue;
+[isNil "bcombat_fnc_soundalert_grenade", "bcombat_fnc_soundalert_grenade should not be defined"] call BCT_assertTrue;
 
 // Disable degradation through CBA's authoritative server setting because VR has no human players.
 private _origDegrade = ["bcombat_degradation_distance", "server"] call CBA_settings_fnc_get;
@@ -88,7 +88,7 @@ if (_hcReady) then {
 	[_tx1, "HC shooter should transfer to HC1"] call BCT_assertTrue;
 
 	// Wait briefly for HC1 Local EH and ensure CBA degradation=-1 reached HC1, then fire a real round.
-	BCT_r4HcFired = nil;
+	BCT_hcFired = nil;
 	[[_hcShooter], {
 		params ["_u"];
 		private _w = primaryWeapon _u;
@@ -100,18 +100,18 @@ if (_hcReady) then {
 			_u forceWeaponFire [_m, "Single"];
 			sleep 0.15;
 		};
-		BCT_r4HcFired = [(_u ammo _w) < _startAmmo, bcombat_degradation_distance];
-		publicVariableServer "BCT_r4HcFired";
+		BCT_hcFired = [(_u ammo _w) < _startAmmo, bcombat_degradation_distance];
+		publicVariableServer "BCT_hcFired";
 	}] remoteExec ["spawn", _hcOwner];
 
-	private _hcFiredReported = [{ !isNil "BCT_r4HcFired" }, 6, 0.1] call BCT_waitUntil;
+	private _hcFiredReported = [{ !isNil "BCT_hcFired" }, 6, 0.1] call BCT_waitUntil;
 	[_hcFiredReported, "HC1 should report its shot and degradation setting"] call BCT_assertTrue;
 	if (_hcFiredReported) then {
-		BCT_r4HcFired params ["_hcFired", "_hcDegrade"];
+		BCT_hcFired params ["_hcFired", "_hcDegrade"];
 		[_hcFired, "HC1-owned shooter should fire a live rifle round"] call BCT_assertTrue;
 		[_hcDegrade, -1, "CBA should replicate the server's degradation setting to HC1"] call BCT_assertEqual;
 	};
-	BCT_r4HcFired = nil;
+	BCT_hcFired = nil;
 
 	private _srvHeard = [{ behaviour _srvListener == "COMBAT" && { (_srvListener getVariable ["bcombat_suppression_level", 0]) > 0 } }, 5, 0.1] call BCT_waitUntil;
 	[_srvHeard, "Server-owned SAFE AI should be alerted to COMBAT by HC1-owned gunfire"] call BCT_assertTrue;
@@ -138,17 +138,17 @@ if (_hcReady) then {
 	[_tx2, "HC listener should transfer to HC1"] call BCT_assertTrue;
 
 	// Wait for HC1 Local EH to finish local setup before firing on Server.
-	BCT_r4HcReady = nil;
+	BCT_hcReady = nil;
 	[[_hcListener], {
 		params ["_u"];
 		private _deadline = diag_tickTime + 4;
 		waitUntil { diag_tickTime >= _deadline || { local _u && { _u getVariable ["bcombat_init_done", false] } } };
 		(group _u) setBehaviour "SAFE";
-		BCT_r4HcReady = local _u && { _u getVariable ["bcombat_init_done", false] };
-		publicVariableServer "BCT_r4HcReady";
+		BCT_hcReady = local _u && { _u getVariable ["bcombat_init_done", false] };
+		publicVariableServer "BCT_hcReady";
 	}] remoteExec ["spawn", _hcOwner];
-	[{ !isNil "BCT_r4HcReady" && { BCT_r4HcReady } }, 6, 0.1] call BCT_waitUntil;
-	BCT_r4HcReady = nil;
+	[{ !isNil "BCT_hcReady" && { BCT_hcReady } }, 6, 0.1] call BCT_waitUntil;
+	BCT_hcReady = nil;
 
 	// Fire a live round on Server.
 	private _sw = primaryWeapon _srvShooter;
@@ -163,7 +163,7 @@ if (_hcReady) then {
 	[(_srvShooter ammo _sw) < _sStartAmmo, "Server-owned shooter should fire a live rifle round"] call BCT_assertTrue;
 
 	// Probe HC1 listener state.
-	BCT_r4HcHeard = nil;
+	BCT_hcHeard = nil;
 	[[_hcListener], {
 		params ["_u"];
 		private _deadline = diag_tickTime + 4;
@@ -171,18 +171,18 @@ if (_hcReady) then {
 			diag_tickTime >= _deadline
 			|| { behaviour _u == "COMBAT" && { (_u getVariable ["bcombat_suppression_level", 0]) > 0 } }
 		};
-		BCT_r4HcHeard = [behaviour _u, _u getVariable ["bcombat_suppression_level", 0]];
-		publicVariableServer "BCT_r4HcHeard";
+		BCT_hcHeard = [behaviour _u, _u getVariable ["bcombat_suppression_level", 0]];
+		publicVariableServer "BCT_hcHeard";
 	}] remoteExec ["spawn", _hcOwner];
 
-	private _hcProbeOk = [{ !isNil "BCT_r4HcHeard" }, 6, 0.1] call BCT_waitUntil;
+	private _hcProbeOk = [{ !isNil "BCT_hcHeard" }, 6, 0.1] call BCT_waitUntil;
 	[_hcProbeOk, "HC1 should report listener state after Server gunfire"] call BCT_assertTrue;
 	if (_hcProbeOk) then {
-		BCT_r4HcHeard params ["_hcBeh", "_hcSup"];
+		BCT_hcHeard params ["_hcBeh", "_hcSup"];
 		[_hcBeh, "COMBAT", "HC1-owned SAFE AI should escalate to COMBAT from Server gunfire"] call BCT_assertEqual;
 		[_hcSup > 0, format ["HC1-owned AI should receive suppression tick from Server gunfire (got %1)", _hcSup]] call BCT_assertTrue;
 	};
-	BCT_r4HcHeard = nil;
+	BCT_hcHeard = nil;
 
 	// Spawn a remotely owned grenade on HC1 and feed it through server-side bcombat_fnc_eh_fired
 	// to verify the -serverMod !local _bullet Deleted fallback relays at the replicated detonation site.

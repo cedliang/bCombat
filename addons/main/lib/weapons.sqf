@@ -1,7 +1,7 @@
 // ----------------------------------------
 // bCombat Library: weapons.sqf
 // ----------------------------------------
-// Cached weapon/config queries (R11) and dynamic throwable muzzle resolution.
+// Cached weapon/config queries and dynamic throwable muzzle resolution.
 
 bcombat_cache_weapon_range = createHashMap;
 bcombat_cache_optic_type = createHashMap;

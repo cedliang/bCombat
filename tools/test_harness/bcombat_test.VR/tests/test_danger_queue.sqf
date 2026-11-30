@@ -1,4 +1,4 @@
-// Baseline & R5 contract test: danger queue priority selection, empty [] return,
+// Contract test: danger queue priority selection, empty [] return,
 // Cause-0 objNull filtering, Cause-9 sync dedup & _ret exclusion, Cause-10 mapping,
 // deduplication, and distance filtering.
 
@@ -108,7 +108,7 @@ bcombat_danger_max_distance = -1;
 private _selectedFarUncapped = [_unit, [[4, _farPos, time + 5, objNull]]] call bcombat_fnc_process_danger_queue;
 [_selectedFarUncapped select 0, 4, "bcombat_danger_max_distance = -1 should disable distance cap"] call BCT_assertEqual;
 
-// 9. Thin danger.fsm handlers (R10): verify bcombat_fnc_danger_handle_queue and bcombat_fnc_danger_signal_enemy exist and run cleanly.
+// 9. Thin danger.fsm handlers: verify bcombat_fnc_danger_handle_queue and bcombat_fnc_danger_signal_enemy exist and run cleanly.
 [!isNil "bcombat_fnc_danger_handle_queue", "bcombat_fnc_danger_handle_queue should be defined"] call BCT_assertTrue;
 [!isNil "bcombat_fnc_danger_signal_enemy", "bcombat_fnc_danger_signal_enemy should be defined"] call BCT_assertTrue;
 [_unit, []] call bcombat_fnc_danger_handle_queue;

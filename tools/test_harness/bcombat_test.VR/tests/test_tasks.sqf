@@ -39,12 +39,12 @@ private _initialized = [_unit, 8] call BCT_waitUnitInit;
 ];
 ["bcombat_fnc_task_throw_grenade" in bcombat_task_registry, "legacy throw_grenade should be unified into task_throw"] call BCT_assertFalse;
 ["bcombat_fnc_task_throw_smoke_grenade" in bcombat_task_registry, "legacy throw_smoke_grenade should be unified into task_throw"] call BCT_assertFalse;
-[!isNil "BCOMBAT_TASK_PRIO_FIRE_NORMAL", "BCOMBAT_TASK_PRIO_FIRE_NORMAL should be defined"] call BCT_assertTrue;
-[!isNil "BCOMBAT_TASK_PRIO_WATCH_SIX", "BCOMBAT_TASK_PRIO_WATCH_SIX should be defined"] call BCT_assertTrue;
-[!isNil "BCOMBAT_TASK_PRIO_RETURN_FIRE", "BCOMBAT_TASK_PRIO_RETURN_FIRE should be defined"] call BCT_assertTrue;
-[!isNil "BCOMBAT_TASK_PRIO_HIT_RETURN_FIRE", "BCOMBAT_TASK_PRIO_HIT_RETURN_FIRE should be defined"] call BCT_assertTrue;
-[!isNil "BCOMBAT_TASK_PRIO_COVER", "BCOMBAT_TASK_PRIO_COVER should be defined"] call BCT_assertTrue;
-[!isNil "BCOMBAT_TASK_PRIO_THROW", "BCOMBAT_TASK_PRIO_THROW should be defined"] call BCT_assertTrue;
+[!isNil "bcombat_task_prio_fire_normal", "bcombat_task_prio_fire_normal should be defined"] call BCT_assertTrue;
+[!isNil "bcombat_task_prio_watch_six", "bcombat_task_prio_watch_six should be defined"] call BCT_assertTrue;
+[!isNil "bcombat_task_prio_return_fire", "bcombat_task_prio_return_fire should be defined"] call BCT_assertTrue;
+[!isNil "bcombat_task_prio_hit_return_fire", "bcombat_task_prio_hit_return_fire should be defined"] call BCT_assertTrue;
+[!isNil "bcombat_task_prio_cover", "bcombat_task_prio_cover should be defined"] call BCT_assertTrue;
+[!isNil "bcombat_task_prio_throw", "bcombat_task_prio_throw should be defined"] call BCT_assertTrue;
 [!isNil "bcombat_fnc_task_get_name", "bcombat_fnc_task_get_name should be defined"] call BCT_assertTrue;
 [!isNil "bcombat_fnc_stop_clear", "bcombat_fnc_stop_clear should be defined"] call BCT_assertTrue;
 
@@ -106,7 +106,7 @@ private _replaceZombieOk = [_unit, "BCT_fnc_dummy_task", 1, []] call bcombat_fnc
 [BCT_test_cleanup_count, 4, "clearing replacement task should run its cleanup"] call BCT_assertEqual;
 
 // 5. Built-in task cleanup guarantees: move_to_cover.
-private _coverSet = [_unit, "bcombat_fnc_task_move_to_cover", BCOMBAT_TASK_PRIO_COVER, [[[2445, 2000, 0], objNull, 2]]] call bcombat_fnc_task_set;
+private _coverSet = [_unit, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[[2445, 2000, 0], objNull, 2]]] call bcombat_fnc_task_set;
 [_coverSet, "move_to_cover task_set should return true"] call BCT_assertTrue;
 private _coverStarted = [{ getForcedSpeed _unit > 0 }, 3, 0.02] call BCT_waitUntil;
 [_coverStarted, "move_to_cover should apply forceSpeed > 0"] call BCT_assertTrue;
@@ -137,7 +137,7 @@ private _origWeapon = primaryWeapon _unit;
 _unit selectWeapon _origWeapon;
 _unit setDir 0;
 
-private _grenadeSet = [_unit, "bcombat_fnc_task_throw", BCOMBAT_TASK_PRIO_THROW, [_enemy, "frag"]] call bcombat_fnc_task_set;
+private _grenadeSet = [_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_enemy, "frag"]] call bcombat_fnc_task_set;
 [_grenadeSet, "task_throw (frag) task_set should return true"] call BCT_assertTrue;
 private _grenadeLocked = [{ !isNil { _unit getVariable "bcombat_throw_override" } }, 3, 0.02] call BCT_waitUntil;
 [_grenadeLocked, "task_throw (frag) should set bcombat_throw_override"] call BCT_assertTrue;
@@ -156,7 +156,7 @@ private _weaponRestoredGrenade = [{ currentWeapon _unit == _origWeapon }, 2, 0.0
 [_weaponRestoredGrenade, "task_clear after task_throw (frag) should restore original weapon"] call BCT_assertTrue;
 
 _unit setDir 0;
-private _smokeSet = [_unit, "bcombat_fnc_task_throw", BCOMBAT_TASK_PRIO_THROW, [_enemy, "smoke"]] call bcombat_fnc_task_set;
+private _smokeSet = [_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_enemy, "smoke"]] call bcombat_fnc_task_set;
 [_smokeSet, "task_throw (smoke) task_set should return true"] call BCT_assertTrue;
 private _smokeLocked = [{ !isNil { _unit getVariable "bcombat_throw_override" } }, 3, 0.02] call BCT_waitUntil;
 [_smokeLocked, "task_throw (smoke) should set bcombat_throw_override"] call BCT_assertTrue;
@@ -183,7 +183,7 @@ bcombat_smoke_grenades_distance = _savedSmokeDist;
 [_unit] call bcombat_fnc_task_clear;
 
 // 8. task_fire precondition guard must not leave AUTOTARGET disabled on invalid args.
-private _fireInvalidSet = [_unit, "bcombat_fnc_task_fire", BCOMBAT_TASK_PRIO_FIRE_NORMAL, [objNull, 1]] call bcombat_fnc_task_set;
+private _fireInvalidSet = [_unit, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [objNull, 1]] call bcombat_fnc_task_set;
 [_fireInvalidSet, "task_fire dispatch with objNull should return true from task_set"] call BCT_assertTrue;
 private _fireExited = [{ !([_unit] call bcombat_fnc_has_task) }, 3, 0.02] call BCT_waitUntil;
 [_fireExited, "task_fire with objNull enemy should exit and self-clear"] call BCT_assertTrue;
@@ -210,7 +210,7 @@ _unit forceSpeed -1;
 // Starting move_to_cover while stopped (and with no prior task) must clear the lingering stop.
 [_unit, 10, 20, 5, 50] call bcombat_fnc_stop;
 [[_unit] call bcombat_fnc_is_stopped, "unit should be stopped before move_to_cover"] call BCT_assertTrue;
-[_unit, "bcombat_fnc_task_move_to_cover", BCOMBAT_TASK_PRIO_COVER, [[[2445, 2000, 0], objNull, 2]]] call bcombat_fnc_task_set;
+[_unit, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[[2445, 2000, 0], objNull, 2]]] call bcombat_fnc_task_set;
 private _stopClearedByCover = [{ !([_unit] call bcombat_fnc_is_stopped) }, 3, 0.02] call BCT_waitUntil;
 [_stopClearedByCover, "move_to_cover should clear lingering bcombat_fnc_stop"] call BCT_assertTrue;
 [_unit] call bcombat_fnc_task_clear;
@@ -223,7 +223,7 @@ _unit setVariable ["bcombat_stop_handle", _doneStopHandle];
 [[_unit] call bcombat_fnc_is_stopped, "is_stopped should return false for scriptDone stop handle"] call BCT_assertFalse;
 _unit setVariable ["bcombat_stop_handle", nil];
 
-// 10. R11: Cached weapon queries, dynamic optic/suppressor/throwable resolution, and HMD NVG detection.
+// 10. Cached weapon queries, dynamic optic/suppressor/throwable resolution, and HMD NVG detection.
 private _origOptic = (_unit weaponAccessories (primaryWeapon _unit)) param [2, ""];
 if (_origOptic != "") then { _unit removePrimaryWeaponItem _origOptic; };
 private _range1 = [_unit] call bcombat_fnc_weapon_max_range;

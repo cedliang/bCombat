@@ -1,7 +1,7 @@
 /*%FSM<COMPILE "scriptedFSM.cfg, Danger">*/
 /*%FSM<HEAD>*/
 /*
-Thin danger.fsm wrapper (R10):
+Thin danger.fsm wrapper:
 - Routes active in-detail-range AI to bcombat_fnc_danger_handle_queue (lib/fsm.sqf).
 - Preserves vanilla fallback for Signal_enemy (Cause 0) and Stop_to_fire (Cause 8)
   with clean death/locality/vehicle-mount exit guards.

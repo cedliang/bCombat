@@ -1,3 +1,32 @@
+v1.19
+-----
+
+* Multiplayer, Dedicated Server, Headless Client, Zeus & JIP Support:
+  * Replaced 1s PostInit delay and singleplayer-only initialization with deterministic PreInit/InitPost lifecycle and CBA Settings registration before unit init.
+  * Added Local EH locality handoff: transferring AI groups between Dedicated Server and Headless Clients cleanly cancels in-flight tasks/stops/suppression FSMs on the previous owner and re-binds on the new owner without duplicating grenades or overwriting original skills.
+  * Fixed Zeus remote-control interference so bCombat yields cleanly while a curator controls a unit, and excluded VirtualMan_F / Logic entities.
+  * Replaced per-bullet local loops with MP-safe FiredMan gunfire hearing and grenade Explode / remote-relay alerts across Dedicated Server and Headless Clients.
+  * Eliminated singleplayer `player` assumptions across tactical, hearing, degradation, and diagnostic codepaths.
+
+* Configuration & Breaking Changes:
+  * Migrated all settings to CBA Settings (`CBA_fnc_addSetting`) for authoritative Server/HC/Client/JIP synchronization via Eden Addon Options or `userconfig/cba_settings.sqf` (`-filePatching` is no longer needed; legacy `\@bcombat\config.sqf` is no longer executed).
+  * Retired legacy `bDetect` ballistics fallback (`bcombat_ballistics_native_handler`, `bdetect_*`) in favor of Arma 3's native close-bullet detection (`danger.fsm` Cause 9 / `DCBulletClose`).
+  * Removed incompatible `HandleDamage`/`Killed` damage-multiplier and friendly-fire-cap handlers (`bcombat_damage_multiplier`, `bcombat_allow_friendly_capped_damage`, `bcombat_friendly_fire_max_damage`).
+  * Removed custom fleeing/surrender mechanics (`bcombat_allow_fleeing`, `bcombat_allow_surrender`) and `courage` skill mutations so vanilla AI and mission `allowFleeing` configuration are respected.
+
+* AI Behavior, Reliability & Performance:
+  * Rebuilt `danger.fsm` and `suppression.fsm` as thin wrappers delegating to compiled SQF helpers (`fsm.sqf`, `suppression.sqf`) with deterministic multi-event suppression accumulation, event-priority preservation, and leak-free AI feature/skill restoration on exit or preemption.
+  * Unified task scheduling (`task.sqf`) across Fire, Move-to-Cover, and Throw (`fire` muzzle action) tasks with priority preemption, non-blocking group throw cooldowns, and zombie-handle cleanup.
+  * Added cached weapon/optic/suppressor/NVG (`hmd`) and dynamic throwable muzzle resolution (`weapons.sqf`) for full compatibility with modded weapons and grenades.
+  * Fixed `find_cover_pos` cover geometry, restored support for editor/script-placed `House` structures alongside terrain cover, and eliminated redundant per-tick scans (`nearEntities`, `distanceSqr`, lazy `nearTargets`).
+  * Fixed `bcombat_fnc_suppress` to evaluate per-unit `combatMode`, respect active high-priority engine commands (`ATTACK`, `HEAL`, etc.), assign targets safely when none is assigned, and call `suppressFor`.
+  * Replaced global debug markers and `player`-attached stats with `missionNamespace` HashMap telemetry (`bcombat_stats`) and client-only `Draw3D` overlays.
+
+* Packaging, Build & Testing:
+  * Updated addon metadata for Arma 3 `2.14+` (`config.cpp`), centralized version macros via `script_version.hpp` / `script_mod.hpp`, and configured zero-warning HEMTT builds.
+  * Added a Docker-based headless Arma 3 Dedicated Server & Headless Client automated regression test suite (`tools/run_tests.py`).
+
+
 v0.18
 -----
 

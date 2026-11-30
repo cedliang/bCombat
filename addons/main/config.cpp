@@ -1,3 +1,5 @@
+#include "script_mod.hpp"
+
 class CfgPatches
 {
 	class bcombat
@@ -6,11 +8,11 @@ class CfgPatches
 		weapons[] = { };
 		requiredAddons[] = {"A3_Characters_F", "CBA_Extended_EventHandlers", "cba_main"};
 		requiredVersion = 2.14;
-		version = "0.18";
-		versionStr = "0.18";
+		version = BCOMBAT_VERSION_STR;
+		versionStr = BCOMBAT_VERSION_STR;
 		versionDesc = "bCombat | infantry AI mod";
-		versionAr[] = {0,18,0};
-		author[] = {"fabrizio_T"};
+		versionAr[] = {BCOMBAT_VERSION_AR};
+		author = "fabrizio_T";
 	};
 };
 
@@ -32,8 +34,7 @@ class Extended_PostInit_EventHandlers
 
 class CfgVehicles
 {
-	class Land;
-	class Man: Land{};
+	class Man;
 	class CAManBase: Man
 	{
 		fsmDanger = "x\bcombat\addons\main\fsm\danger.fsm";

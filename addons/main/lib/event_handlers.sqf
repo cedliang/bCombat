@@ -115,7 +115,7 @@ bcombat_fnc_eh_hit = {
 			&& { canFire _unit }
 			&& { _unit getVariable ["bcombat_suppression_level", 0] < 50 }
 		) then {
-			[_unit, "bcombat_fnc_task_fire", BCOMBAT_TASK_PRIO_HIT_RETURN_FIRE, [_enemy, 2]] call bcombat_fnc_task_set;
+			[_unit, "bcombat_fnc_task_fire", bcombat_task_prio_hit_return_fire, [_enemy, 2]] call bcombat_fnc_task_set;
 		};
 	};
 };

@@ -289,7 +289,7 @@ bcombat_fnc_danger_handle_queue = {
 			[_msg, 8] call bcombat_fnc_debug;
 		};
 
-		[_unit, "bcombat_fnc_task_fire", BCOMBAT_TASK_PRIO_FIRE_NORMAL, [_topEnemy, 1]] call bcombat_fnc_task_set;
+		[_unit, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_topEnemy, 1]] call bcombat_fnc_task_set;
 		"bcombat_stats_fire" call bcombat_fnc_increment_player_stat;
 	};
 };

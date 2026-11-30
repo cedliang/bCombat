@@ -331,7 +331,8 @@ flowchart TD
 
 ## 7. Phase 3 (P2) — Dead Code, Suppress Fix & Packaging Hygiene
 
-### R14. Dead Code Removal, `bcombat_fnc_suppress` Fix & Naming Sweep
+### R14. Dead Code Removal, `bcombat_fnc_suppress` Fix & Naming Sweep ✅
+- **Status**: **Done** (`c5f7828`, merged to `master`) — removed `lib/misc.sqf` / damage handlers / unused globals, updated `bcombat_fnc_suppress` (per-unit `combatMode`, safe `doTarget` + `suppressFor`, busy-command check), normalized `bcombat_fnc_*` naming, and verified with HEMTT + full `--hc` suite.
 - **Files**: `addons/main/lib/misc.sqf` *(delete)*, `addons/main/lib/event_handlers.sqf`, `addons/main/lib/suppression.sqf`, `addons/main/XEH_preInit.sqf`
 - **Proposed Refactor**:
   - Delete `lib/misc.sqf`, `eh_handledamage`, `eh_killed`, `bcombat_damage_multiplier`, `bcombat_allow_friendly_capped_damage`, `bcombat_friendly_fire_max_damage`, `set_firemode`, and unused write-only vars (`bcombat_skill_sh`/`st`/`cm`, `bcombat_formleader`, `bcombat_grenade_h`).
@@ -342,7 +343,8 @@ flowchart TD
 
 ---
 
-### R15. HEMTT, `config.cpp`, `.gitignore` & Docs Hygiene
+### R15. HEMTT, `config.cpp`, `.gitignore` & Docs Hygiene ✅
+- **Status**: **Done** (`refactor_r15`) — centralized version via `script_version.hpp` / `script_mod.hpp` and bumped to `1.19` (`1.19.0`), fixed `config.cpp` `author` and `class Man;`, updated `.gitignore`, resolved all HEMTT `L-S17`/`L-S13` diagnostics, stripped roadmap stage comments across code/tests, modernized `readme.md` / `features.txt` / `mod.cpp`, and added `v1.19` release notes in `changelog.txt`.
 - **Files**: `addons/main/config.cpp`, `.hemtt/project.toml`, `.gitignore`, `mod.cpp`, `readme.md`
 - **Proposed Refactor**:
   - Fix deprecated `author[] = {"fabrizio_T"};` string syntax and `class Man;` forward declaration in `config.cpp`.

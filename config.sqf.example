@@ -1,6 +1,6 @@
 // bCombat CBA Settings Example (userconfig/cba_settings.sqf)
 //
-// As of R2, bCombat configuration is managed authoritatively via CBA Settings
+// bCombat configuration is managed authoritatively via CBA Settings
 // (Eden Editor Addon Options or userconfig/cba_settings.sqf), ensuring identical
 // gameplay settings across Server, Headless Clients (HC), Clients, and JIP.
 //

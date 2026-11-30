@@ -54,7 +54,7 @@ bcombat_fnc_grenade_throwable = {
 bcombat_fnc_throw_is_ready = {
 	params ["_unit", "_type"];
 
-	if !([_unit, BCOMBAT_TASK_PRIO_THROW] call bcombat_fnc_task_check_priority) exitWith { false };
+	if !([_unit, bcombat_task_prio_throw] call bcombat_fnc_task_check_priority) exitWith { false };
 	private _frag = _type == "frag";
 	private _clock = ["bcombat_smoke_grenade_time", "bcombat_grenade_time"] select _frag;
 	private _timeouts = [bcombat_smoke_grenades_timeout, bcombat_grenades_timeout] select _frag;
@@ -79,7 +79,7 @@ bcombat_fnc_queue_throw = {
 	params ["_unit", "_enemy", "_type", "_muzzle"];
 
 	[_unit, _type] call bcombat_fnc_throw_is_ready
-		&& { [_unit, "bcombat_fnc_task_throw", BCOMBAT_TASK_PRIO_THROW, [_enemy, _type, _muzzle]] call bcombat_fnc_task_set }
+		&& { [_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_enemy, _type, _muzzle]] call bcombat_fnc_task_set }
 };
 
 bcombat_fnc_handle_grenade = {

@@ -9,8 +9,8 @@ if (!_hcReady) exitWith {
 
 private _hcOwner = owner HC1;
 
-// Probe HC1 directly to verify R2 role detection, headless debug defaults, synced CBA Settings,
-// and R13 headless bcombat_stats HashMap telemetry.
+// Probe HC1 directly to verify role detection, headless debug defaults, synced CBA Settings,
+// and headless bcombat_stats HashMap telemetry.
 BCT_hcProbeResult = nil;
 [{
 	private _origDev = bcombat_dev_mode;
@@ -83,7 +83,7 @@ private _suppressedOnServer = [{ (_unit skill "aimingAccuracy") < (_baseAc - 0.0
 private _watchTarget = [west, [2500, 2110, 0]] call BCT_spawnUnit;
 _watchTarget disableAI "ALL";
 (group _unit) setCombatMode "BLUE";
-private _taskStarted = [_unit, "bcombat_fnc_task_fire", BCOMBAT_TASK_PRIO_FIRE_NORMAL, [_watchTarget, 1]] call bcombat_fnc_task_set;
+private _taskStarted = [_unit, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_watchTarget, 1]] call bcombat_fnc_task_set;
 [_taskStarted, "fire task should start on server before transfer"] call BCT_assertTrue;
 private _fireHandle = (_unit getVariable ["bcombat_task", [scriptNull]]) select 0;
 private _taskApplied = [{ !(_unit checkAIFeature "AUTOTARGET") }, 1, 0.02] call BCT_waitUntil;
@@ -113,7 +113,7 @@ private _oldOwnerCleaned = [{
 [_oldOwnerCleaned, "server should clear task, stop, and suppression FSM upon losing locality"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_init_done" }, "server should clear local bcombat_init_done upon losing locality"] call BCT_assertTrue;
 
-// Probe HC1 (new owner) to verify R3 locality-gain contract.
+// Probe HC1 (new owner) to verify locality-gain contract.
 BCT_hcUnitProbe = nil;
 [[_unit], {
 	params ["_u"];

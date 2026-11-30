@@ -1,7 +1,7 @@
 /*%FSM<COMPILE "scriptedFSM.cfg, bcombat">*/
 /*%FSM<HEAD>*/
 /*
-Thin suppression.fsm wrapper (R10):
+Thin suppression.fsm wrapper:
 - INIT -> MAIN -> (recover while _level > 0) -> IDLE (stance_refresh every ~3s, zero raycasts) -> END.
 - Delegates all logic to bcombat_fnc_suppression_can_run, bcombat_fnc_suppression_step,
   bcombat_fnc_suppression_refresh_stance, bcombat_fnc_suppression_recover, and bcombat_fnc_suppression_end.

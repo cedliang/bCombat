@@ -1,4 +1,4 @@
-// R12 contract test: editor/script-placed House cover & urban detection,
+// Contract test: editor/script-placed House cover & urban detection,
 // native getRelDir bearings, cached raycasts, predicates, and CQB targets.
 
 private _savedDangerMax = bcombat_danger_max_distance;
@@ -50,7 +50,7 @@ if (!isNil "_coverHouse") then {
 	private _dispatched = false;
 	isNil {
 		_unit setVariable ["bcombat_move_to_cover_checktime", -2];
-		[_unit, "bcombat_fnc_task_move_to_cover", BCOMBAT_TASK_PRIO_COVER, [_coverHouse]] call bcombat_fnc_task_set;
+		[_unit, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [_coverHouse]] call bcombat_fnc_task_set;
 		_dispatched = [_unit, _enemy, true, 40, 0] call bcombat_fnc_react_cover;
 		[_unit] call bcombat_fnc_task_clear;
 	};

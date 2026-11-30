@@ -91,7 +91,7 @@ bcombat_fnc_react_cover = {
 		["_dist", 0, [0]],
 		["_speed", 0, [0]]
 	];
-	private _priority = BCOMBAT_TASK_PRIO_COVER;
+	private _priority = bcombat_task_prio_cover;
 
 	if (
 		isPlayer (leader _unit)
@@ -181,7 +181,7 @@ bcombat_fnc_react_return_fire = {
 		&& { random 100 > (_unit getVariable ["bcombat_suppression_level", 0]) }
 	) then {
 		"bcombat_stats_return_fire" call bcombat_fnc_increment_player_stat;
-		[_unit, "bcombat_fnc_task_fire", BCOMBAT_TASK_PRIO_RETURN_FIRE, [_shooter, 2]] call bcombat_fnc_task_set;
+		[_unit, "bcombat_fnc_task_fire", bcombat_task_prio_return_fire, [_shooter, 2]] call bcombat_fnc_task_set;
 		_unit setVariable ["bcombat_return_fire_checktime", time];
 
 		if (bcombat_debug_enable && { 8 in bcombat_debug_levels }) then {
@@ -255,7 +255,7 @@ bcombat_fnc_react_watch_six = {
 				&& { [_x, _shooter] call bcombat_fnc_is_visible }
 			) then {
 				"bcombat_stats_watch_six" call bcombat_fnc_increment_player_stat;
-				[_x, "bcombat_fnc_task_fire", BCOMBAT_TASK_PRIO_WATCH_SIX, [_shooter, 1]] call bcombat_fnc_task_set;
+				[_x, "bcombat_fnc_task_fire", bcombat_task_prio_watch_six, [_shooter, 1]] call bcombat_fnc_task_set;
 				_x setVariable ["bcombat_return_fire_checktime", time];
 
 				if (bcombat_debug_enable && { 8 in bcombat_debug_levels }) then {

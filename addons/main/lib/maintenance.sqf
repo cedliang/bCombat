@@ -1,7 +1,7 @@
 // ----------------------------------------
-// bCombat Tactical Maintenance Loop (Option B — R8)
+// bCombat Tactical Maintenance Loop
 // ----------------------------------------
-// Cohesive helpers extracted mechanically from legacy bcombat.sqf.
+// Periodic AI unstuck, formation, CQB radar, and stance/target maintenance helpers.
 // The 3s maintenance tick remains ungated by bcombat_fnc_is_in_detail_range
 // (only spawning CQB radar threads is gated on detail range).
 

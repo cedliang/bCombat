@@ -1,4 +1,4 @@
-// Baseline & R3 contract test: suppression FSM trigger, elevation, recovery tick,
+// Contract test: suppression FSM trigger, elevation, recovery tick,
 // composed spotDistance consistency, and exit-safe baseline restoration across
 // captive, vehicle mount, and bcombat_enable = false exits.
 
@@ -14,7 +14,7 @@ private _baseCourage = _unit skill "courage";
 private _vis = _unit call bcombat_fnc_visibility_multiplier;
 private _expectedBaseSd = _baseSd * _vis;
 
-// Mission-configured allowFleeing must not be overridden by bCombat (R7).
+// Mission-configured allowFleeing must not be overridden by bCombat.
 _unit allowFleeing 0.5;
 [isNil { _unit getVariable "bcombat_skill_cr" }, "bcombat_skill_cr should no longer be written"] call BCT_assertTrue;
 
@@ -30,7 +30,7 @@ private _initialLevel = _unit getVariable ["bcombat_suppression_level", 0];
 [_initialLevel == 40, format ["suppression level should elevate to 40 (got %1)", _initialLevel]] call BCT_assertTrue;
 
 // Wait for suppression.fsm to apply skills, then confirm spotDistance matches composed formula (no oscillation)
-// and that suppression does NOT lower skill "courage" (R7).
+// and that suppression does NOT lower skill "courage".
 private _skillsApplied = [{ (_unit skill "aimingAccuracy") < _baseAc }, 3, 0.05] call BCT_waitUntil;
 [_skillsApplied, "suppression.fsm should lower aimingAccuracy under suppression"] call BCT_assertTrue;
 [_unit skill "courage", _baseCourage, 0.001, "suppression should leave skill courage untouched"] call BCT_assertNear;
@@ -99,7 +99,7 @@ if (!_shortAlertEnded) then {
 	_unit setCaptive false;
 };
 
-// --- R10: Deterministic multi-event accumulation & event priority preservation ---
+// --- Deterministic multi-event accumulation & event priority preservation ---
 _unit allowFleeing 0;
 private _enemy = [east, [2340, 2000, 0]] call BCT_spawnUnit;
 removeAllWeapons _enemy;
@@ -108,7 +108,7 @@ _enemy disableAI "AUTOTARGET";
 _enemy disableAI "AUTOCOMBAT";
 (group _enemy) setCombatMode "BLUE";
 private _enemyInit = [_enemy, 8] call BCT_waitUnitInit;
-[_enemyInit, "dummy enemy unit should initialize for R10 suppression tests"] call BCT_assertTrue;
+[_enemyInit, "dummy enemy unit should initialize for suppression tests"] call BCT_assertTrue;
 
 // 1. Multi-event accumulation: smaller second penalty arriving before FSM clears penalty must still accumulate.
 private _accumLevel = -1;
@@ -208,7 +208,7 @@ private _penVisible = [_unit, _enemy, true, 50, 45, 0] call bcombat_fnc_calc_bul
 [_penHidden, 1, "non-visible bullet penalty should clamp to minimum 1"] call BCT_assertEqual;
 [_penVisible > 1 && { _penVisible <= 100 }, format ["visible bullet penalty should be in (1, 100] (got %1)", _penVisible]] call BCT_assertTrue;
 
-// --- R14: bcombat_fnc_suppress (per-unit combatMode + safe doTarget + suppressFor) ---
+// --- bcombat_fnc_suppress (per-unit combatMode + safe doTarget + suppressFor) ---
 unassignVehicle _unit;
 deleteVehicle _veh;
 
