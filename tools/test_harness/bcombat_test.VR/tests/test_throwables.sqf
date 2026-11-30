@@ -5,7 +5,7 @@ private _target = [west, [2900, 2170, 0]] call BCT_spawnUnit;
 _unit allowDamage false;
 _target allowDamage false;
 _target disableAI "ALL";
-_unit disableAI "MOVE";
+_unit disableAI "PATH";
 _unit setDir 0;
 _unit setUnitPos "UP";
 (group _unit) setCombatMode "YELLOW";
@@ -13,8 +13,7 @@ _unit setUnitPos "UP";
 
 private _initialized = [_unit, 4] call BCT_waitUnitInit;
 [_initialized, "unit should initialize before live throwable tests"] call BCT_assertTrue;
-[[_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_target, "frag"]] call bcombat_fnc_task_set, "throw should be blocked by a mission MOVE lock"] call BCT_assertFalse;
-_unit enableAI "MOVE";
+private _post = getPosATL _unit;
 
 private _savedDegrade = bcombat_degradation_distance;
 bcombat_degradation_distance = -1;
@@ -32,19 +31,37 @@ _unit addEventHandler ["FiredMan", {
 {
 	_x params ["_throwType", "_magazine"];
 	_unit addMagazine _magazine;
+	_unit setUnitCombatMode "GREEN";
+	if (_throwType == "frag") then {
+		[[_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_target, _throwType]] call bcombat_fnc_task_set, "individual hold fire should block fragmentation grenades"] call BCT_assertFalse;
+		_unit setUnitCombatMode "YELLOW";
+	};
+	if (_throwType == "smoke") then {
+		_unit enableAI "PATH";
+		doStop _unit;
+	};
 	private _started = [_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_target, _throwType]] call bcombat_fnc_task_set;
 	[_started, format ["%1 task should be accepted", _throwType]] call BCT_assertTrue;
+	[{ currentWeapon _unit == "Throw" }, 2, 0.02] call BCT_waitUntil;
+	[_unit checkAIFeature "AUTOTARGET" && { _unit checkAIFeature "TARGET" }, "stationary throw should preserve targeting during the throw"] call BCT_assertTrue;
 	// Freshly added magazines can take several seconds to reload into the Throw muzzle.
 	private _fired = [{ _magazine in (_unit getVariable "BCT_throwMagazines") }, 7, 0.02] call BCT_waitUntil;
 	[_fired, format ["%1 task should fire %2 via FiredMan", _throwType, _magazine]] call BCT_assertTrue;
 	private _finished = [{ !([_unit] call bcombat_fnc_has_task) }, 4, 0.05] call BCT_waitUntil;
 	[_finished, format ["%1 task should complete", _throwType]] call BCT_assertTrue;
-	[_unit checkAIFeature "MOVE", "throw cleanup should preserve mission-enabled MOVE"] call BCT_assertTrue;
+	[_unit distance2D _post < 2, "defender should throw in place"] call BCT_assertTrue;
+	if (_throwType == "frag") then {
+		[_unit checkAIFeature "PATH", "frag should preserve the mission PATH lock"] call BCT_assertFalse;
+	} else {
+		[currentCommand _unit, "STOP", "smoke should preserve the mission STOP"] call BCT_assertEqual;
+	};
 	private _clock = ["bcombat_grenade_time", "bcombat_smoke_grenade_time"] select (_throwType == "smoke");
 	[!isNil { _unit getVariable _clock }, format ["%1 cooldown should start after FiredMan", _throwType]] call BCT_assertTrue;
 	if (!_finished) then { [_unit] call bcombat_fnc_task_clear; };
 	_unit removeMagazines _magazine;
 } forEach [["frag", "MiniGrenade"], ["smoke", "SmokeShellRed"]];
+
+_unit setUnitCombatMode "YELLOW";
 
 // Model a same-owner Zeus takeover between dispatch and scheduled execution.
 _unit addMagazine "MiniGrenade";

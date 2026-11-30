@@ -74,6 +74,19 @@ bcombat_fnc_unstuck_unit = {
 	};
 };
 
+bcombat_fnc_can_chase_pos = {
+	params ["_unit", "_pos"];
+	private _wp = (group _unit) call bcombat_fnc_group_get_waypoint;
+	if (_wp select 3) exitWith {
+		bcombat_allow_waypointless_chase
+			&& { !(combatMode (group _unit) in ["GREEN", "BLUE"]) }
+			&& { _unit distance2D _pos <= bcombat_waypointless_chase_radius }
+	};
+
+	_unit distance2D _pos <= (bcombat_targeting_max_distance select (combatMode _unit == "RED"))
+		&& { [_unit, _pos, _wp] call bcombat_fnc_unit_can_inspect_pos }
+};
+
 bcombat_fnc_try_chase_target = {
 	params ["_unit", "_enemy"];
 
@@ -98,11 +111,9 @@ bcombat_fnc_try_chase_target = {
 			&& { !([_unit, _target] call bcombat_fnc_is_visible) }
 		) then {
 			private _pos = _unit getHideFrom _target;
-			private _range = bcombat_targeting_max_distance select (combatMode _unit == "RED");
 			if (
 				_pos isNotEqualTo [0, 0, 0]
-				&& { _unit distance2D _pos <= _range }
-				&& { [_unit, _pos] call bcombat_fnc_unit_can_inspect_pos }
+				&& { [_unit, _pos] call bcombat_fnc_can_chase_pos }
 			) then {
 				[_unit, [_pos select 0, _pos select 1, 0]] call bcombat_fnc_move_team;
 			};
@@ -112,58 +123,24 @@ bcombat_fnc_try_chase_target = {
 
 bcombat_fnc_release_urban_attack = {
 	params ["_grp"];
-
-	if (!local _grp) exitWith {};
-	if (
-		(_grp getVariable ["bcombat_urban_attack_override", ""]) == "disabled"
-		&& { !attackEnabled _grp }
-	) then {
+	if (_grp getVariable ["bcombat_urban_attack_disabled", false]) then {
 		_grp enableAttack true;
+		_grp setVariable ["bcombat_urban_attack_disabled", nil, true];
 	};
-	_grp setVariable ["bcombat_urban_attack_override", nil, true];
 };
 
 bcombat_fnc_update_leader_attack = {
 	params ["_unit"];
-
-	if (_unit != leader _unit) exitWith {};
 	private _grp = group _unit;
-	if (isNull _grp || { !local _grp }) exitWith {};
+	if (!bcombat_allow_urban_attack_control || { !local _grp }) exitWith {};
 
-	private _override = _grp getVariable ["bcombat_urban_attack_override", ""];
-	if (
-		!bcombat_enable || { !bcombat_allow_urban_attack_control }
-		|| { !([_unit] call bcombat_fnc_is_ai_unit) }
-		|| { behaviour _unit != "COMBAT" }
-	) exitWith {
-		if (_override != "") then {
-			[_grp] call bcombat_fnc_release_urban_attack;
+	if (behaviour _unit == "COMBAT" && { [_unit] call bcombat_fnc_is_ai_unit } && { count (_unit nearObjects ["House", 75]) >= 4 }) then {
+		if (attackEnabled _grp) then {
+			_grp enableAttack false;
+			_grp setVariable ["bcombat_urban_attack_disabled", true, true];
 		};
-		if (!bcombat_allow_urban_attack_control && { !isNil { _grp getVariable "bcombat_orig_attack_enabled" } }) then {
-			_grp setVariable ["bcombat_orig_attack_enabled", nil, true];
-		};
-	};
-
-	private _orig = _grp getVariable "bcombat_orig_attack_enabled";
-	if (isNil "_orig") then {
-		_orig = attackEnabled _grp;
-		_grp setVariable ["bcombat_orig_attack_enabled", _orig, true];
-	};
-
-	if (count (_unit nearObjects ["House", 75]) < 4) exitWith {
-		if (_override != "") then {
-			[_grp] call bcombat_fnc_release_urban_attack;
-		};
-	};
-
-	if (_override == "disabled" && { attackEnabled _grp }) exitWith {
-		// The mission explicitly re-enabled attacks. Yield until the group leaves town.
-		_grp setVariable ["bcombat_urban_attack_override", "released", true];
-	};
-
-	if (_orig && { _override == "" } && { attackEnabled _grp }) then {
-		_grp setVariable ["bcombat_urban_attack_override", "disabled", true];
-		_grp enableAttack false;
+	} else {
+		[_grp] call bcombat_fnc_release_urban_attack;
 	};
 };
 
@@ -230,6 +207,10 @@ bcombat_fnc_maintenance_tick = {
 			[_unit] call bcombat_fnc_on_unit_init_post;
 		};
 
+		if (_unit == leader _unit) then {
+			[_unit] call bcombat_fnc_update_leader_attack;
+		};
+
 		if ([_unit] call bcombat_fnc_is_ai_unit) then {
 			[_unit, _unit getVariable ["bcombat_suppression_level", 0]] call bcombat_fnc_suppression_apply_skills;
 
@@ -259,14 +240,6 @@ bcombat_fnc_maintenance_tick = {
 	} forEach (allUnits select { local _x });
 };
 
-bcombat_fnc_urban_attack_tick = {
-	{
-		if (local _x && { !isNull leader _x }) then {
-			[leader _x] call bcombat_fnc_update_leader_attack;
-		};
-	} forEach allGroups;
-};
-
 bcombat_fnc_maintenance_start = {
 	if (!isNil "bcombat") exitWith {};
 	bcombat = true;
@@ -276,7 +249,6 @@ bcombat_fnc_maintenance_start = {
 			if (bcombat_enable) then {
 				call bcombat_fnc_maintenance_tick;
 			};
-			call bcombat_fnc_urban_attack_tick;
 
 			sleep bcombat_features_clock;
 		};

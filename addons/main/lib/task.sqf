@@ -127,11 +127,13 @@ bcombat_fnc_task_set = {
 
 	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { false };
 
+	private _isFragThrow = _task == "bcombat_fnc_task_throw" && { (_args param [1, "frag"]) == "frag" };
+	if ((_task == "bcombat_fnc_task_fire" || _isFragThrow) && { !([_unit] call bcombat_fnc_may_open_fire) }) exitWith { false };
+
 	if (_task == "bcombat_fnc_task_move_to_cover" && {
 		private _pos = (_args param [0, []]) param [0, []];
 		_pos isEqualTo [] || { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
 	}) exitWith { false };
-	if (_task == "bcombat_fnc_task_throw" && { !([_unit] call bcombat_fnc_can_reposition) }) exitWith { false };
 
 	private _curTask = _unit getVariable "bcombat_task";
 	if (
@@ -217,7 +219,7 @@ bcombat_fnc_task_fire_engage = {
 	private _dist = _unit distance _enemy;
 	_state set ["enemyDistance", _dist];
 
-	if !(combatMode (group _unit) in ["RED", "YELLOW"]) exitWith {};
+	if !([_unit] call bcombat_fnc_may_open_fire) exitWith {};
 
 	private _mgun = [currentWeapon _unit] call bcombat_fnc_is_mgun;
 	private _speed = vectorMagnitude (velocity _unit);
@@ -634,7 +636,7 @@ bcombat_fnc_task_throw = {
 	params ["_unit", "_task", "_priority", "_args"];
 	_args params [["_enemy", objNull], ["_type", "frag"], ["_muzzle", ""]];
 
-	if (!([_unit] call bcombat_fnc_is_ai_unit) || { !([_unit] call bcombat_fnc_can_reposition) } || { isNull _enemy }) exitWith {
+	if (!([_unit] call bcombat_fnc_is_ai_unit) || { isNull _enemy }) exitWith {
 		[_unit, _thisScript, false] call bcombat_fnc_task_self_clear;
 	};
 
@@ -658,8 +660,11 @@ bcombat_fnc_task_throw = {
 		_distance = _distance + random ((_distance / 5) * (1 - (_unit skill "aimingAccuracy")));
 	};
 
-	[_unit, "bcombat_task_ai_state", ["TARGET", "AUTOTARGET", "FSM"], true, 0] call bcombat_fnc_save_ai_state;
-	_unit forceSpeed 0;
+	// Only mobile throwers need a scripted pause.
+	if ([_unit] call bcombat_fnc_can_reposition) then {
+		[_unit, "bcombat_task_ai_state", ["TARGET", "AUTOTARGET", "FSM"], true, 0] call bcombat_fnc_save_ai_state;
+		_unit forceSpeed 0;
+	};
 	_unit setVariable ["bcombat_throw_override", [_type, _muzzle, _distance]];
 
 	private _muzzleConfig = configFile >> "CfgWeapons" >> "Throw" >> _muzzle;
@@ -669,15 +674,13 @@ bcombat_fnc_task_throw = {
 	if (_unit selectWeapon ["Throw", _muzzle, _mode]) then {
 		// A newly selected muzzle can report phase zero before its reload starts.
 		sleep 0.25;
-		if ([_unit, true] call bcombat_fnc_can_reposition) then {
-			[_unit, _enemy, 0, true] call bcombat_fnc_lookat;
-		};
+		[_unit, _enemy, 0, true] call bcombat_fnc_lookat;
 
 		// The engine can spend several seconds loading a newly selected throwable.
 		private _deadline = time + (5 max (1 + getNumber (_muzzleConfig >> "magazineReloadTime")));
 		private _ready = false;
 		waitUntil {
-			if (time >= _deadline || { !([_unit] call bcombat_fnc_is_ai_unit) } || { !([_unit, true] call bcombat_fnc_can_reposition) } || { isNull _enemy }) exitWith { true };
+			if (time >= _deadline || { !([_unit] call bcombat_fnc_is_ai_unit) } || { isNull _enemy }) exitWith { true };
 			private _state = _unit weaponState _muzzle;
 			_ready = (_state select 4) > 0 && { (_state select 5) == 0 } && { (_state select 6) == 0 };
 			if (_ready) exitWith { true };
@@ -685,14 +688,19 @@ bcombat_fnc_task_throw = {
 			false
 		};
 
-		if (_ready && { [_unit] call bcombat_fnc_is_ai_unit } && { [_unit, true] call bcombat_fnc_can_reposition } && { !isNull _enemy }) then {
+		if (
+			_ready
+			&& { [_unit] call bcombat_fnc_is_ai_unit }
+			&& { !isNull _enemy }
+			&& { _type != "frag" || { [_unit] call bcombat_fnc_may_open_fire } }
+		) then {
 			_unit setDir (_unit getDir _enemy);
 			_unit forceWeaponFire [_muzzle, _mode];
 
 			private _releaseAt = time + 2.5;
 			waitUntil {
 				sleep 0.1;
-				time >= _releaseAt || { !([_unit] call bcombat_fnc_is_ai_unit) } || { !([_unit, true] call bcombat_fnc_can_reposition) }
+				time >= _releaseAt || { !([_unit] call bcombat_fnc_is_ai_unit) }
 			};
 		};
 	};

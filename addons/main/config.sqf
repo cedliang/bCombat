@@ -10,6 +10,17 @@
 // -----------------------
 // CORE
 // -----------------------
+private _releaseUrbanAttackWhenDisabled = {
+	params ["_enabled"];
+	if (!_enabled) then {
+		{
+			if (local _x && { _x getVariable ["bcombat_urban_attack_disabled", false] }) then {
+				[_x] call bcombat_fnc_release_urban_attack;
+			};
+		} forEach allGroups;
+	};
+};
+
 private _catCore = ["bCombat", "Core"];
 
 [
@@ -18,7 +29,8 @@ private _catCore = ["bCombat", "Core"];
 	["Enable bCombat", "Master toggle to enable or disable bCombat AI behavior."],
 	_catCore,
 	true,
-	1
+	1,
+	_releaseUrbanAttackWhenDisabled
 ] call CBA_fnc_addSetting;
 
 [
@@ -355,6 +367,24 @@ private _catCombat = ["bCombat", "Combat & Fire"];
 ] call CBA_fnc_addSetting;
 
 [
+	"bcombat_allow_waypointless_chase",
+	"CHECKBOX",
+	["Allow Waypointless Chase", "Allow Target & Chase to pursue known enemies when the group has no active waypoint."],
+	_catCombat,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_waypointless_chase_radius",
+	"SLIDER",
+	["Waypointless Chase Radius (m)", "Maximum distance from the soldier to the perceived target position when issuing a waypointless pursuit order."],
+	_catCombat,
+	[0, 1000, 500, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
 	"bcombat_targeting_max_distance_default",
 	"SLIDER",
 	["Targeting Max Distance (m)", "Maximum distance for target-and-chase under normal combat modes."],
@@ -387,21 +417,7 @@ private _catCombat = ["bCombat", "Combat & Fire"];
 	_catCombat,
 	true,
 	1,
-	{
-		params ["_value"];
-		if (!_value) then {
-			{
-				if (local _x) then {
-					if (!isNil { _x getVariable "bcombat_urban_attack_override" }) then {
-						[_x] call bcombat_fnc_release_urban_attack;
-					};
-					if (!isNil { _x getVariable "bcombat_orig_attack_enabled" }) then {
-						_x setVariable ["bcombat_orig_attack_enabled", nil, true];
-					};
-				};
-			} forEach allGroups;
-		};
-	}
+	_releaseUrbanAttackWhenDisabled
 ] call CBA_fnc_addSetting;
 
 // -----------------------

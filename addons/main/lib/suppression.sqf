@@ -148,7 +148,7 @@ bcombat_fnc_react_cover = {
 	private _cover = nil;
 	if (_moveToCover) then {
 		((group _unit) call bcombat_fnc_group_get_waypoint) params ["_wpPos", "_radius", "_type"];
-		private _area = if (_type in ["HOLD", "SENTRY", "GUARD"]) then { [_wpPos, _radius, _radius, 0, false] } else { [] };
+		private _area = if (_radius > 0 && { _type in ["HOLD", "SENTRY", "GUARD"] }) then { [_wpPos, _radius, _radius, 0, false] } else { [] };
 		_cover = [_unit, _shooter, bcombat_cover_radius, _area] call bcombat_fnc_find_cover_pos;
 	};
 
@@ -696,7 +696,7 @@ bcombat_fnc_suppress = {
 		[_unit] call bcombat_fnc_is_ai_unit
 		&& { !isNull _enemy }
 		&& { canFire _unit }
-		&& { combatMode _unit in ["RED", "YELLOW"] }
+		&& { [_unit] call bcombat_fnc_may_open_fire }
 		&& { !([_unit] call bcombat_fnc_is_command_busy) }
 	) then {
 		if (bcombat_allow_targeting && { isNull (assignedTarget _unit) }) then {

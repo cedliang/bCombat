@@ -34,7 +34,6 @@ _garUnit disableAI "PATH";
 _garUnit setVariable ["bcombat_move_to_cover_checktime", -10];
 [[_garUnit, _garEnemy, true, 80, 0, 30] call bcombat_fnc_react_cover, "react_cover must return false when PATH is disabled"] call BCT_assertFalse;
 [[_garUnit, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[[4015, 2000, 0], _garHouse, 1], _garEnemy]] call bcombat_fnc_task_set, "task_move_to_cover should reject a PATH lock at dispatch"] call BCT_assertFalse;
-[[_garUnit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_garEnemy, "frag"]] call bcombat_fnc_task_set, "task_throw should reject a PATH lock at dispatch"] call BCT_assertFalse;
 _garEnemy setPosATL [4000, 2030, 0];
 (group _garUnit) setCombatMode "YELLOW";
 [[_garUnit, "bcombat_fnc_task_fire", bcombat_task_prio_return_fire, [_garEnemy, 2]] call bcombat_fnc_task_set, "PATH-disabled unit should accept in-place fire"] call BCT_assertTrue;
@@ -106,14 +105,16 @@ _escUnit enableAI "AUTOCOMBAT";
 [_escShooter, objNull, getPosATL _escShooter, 200] call bcombat_fnc_soundalert;
 [behaviour _escUnit, "CARELESS", "soundalert must not escalate CARELESS group"] call BCT_assertEqual;
 
-// An eligible leader must also respect a protected subordinate.
+// Group behaviour follows the leader even when a subordinate has its own AUTOCOMBAT lock.
 private _escMember = (group _escUnit) createUnit ["B_Soldier_F", [4095, 2000, 0], [], 0, "NONE"];
+[_escMember] call BCT_waitUnitInit;
 _escMember disableAI "AUTOCOMBAT";
 (group _escUnit) setBehaviour "SAFE";
 [_escUnit, _escShooter] call bcombat_fnc_danger;
-[behaviour _escUnit, "SAFE", "danger should leave a mixed group SAFE when a subordinate has AUTOCOMBAT disabled"] call BCT_assertEqual;
-[behaviour _escMember, "SAFE", "danger should preserve the behaviour of a protected subordinate"] call BCT_assertEqual;
-[_escMember] call BCT_waitUnitInit;
+[behaviour _escUnit, "COMBAT", "an eligible leader should escalate a mixed group"] call BCT_assertEqual;
+[_escMember checkAIFeature "AUTOCOMBAT", "group escalation should preserve the subordinate's feature lock"] call BCT_assertFalse;
+_escUnit disableAI "AUTOCOMBAT";
+(group _escUnit) setBehaviour "SAFE";
 (group _escUnit) setVariable ["bcombat_ambush_until", nil];
 [_escUnit, _escShooter] call bcombat_fnc_react_safe_ambush;
 private _ambushLevel = _escMember getVariable ["bcombat_suppression_level", 0];
@@ -163,9 +164,9 @@ _atkGrpYes enableAttack true;
 [_atkUnitYes, 8] call BCT_waitUnitInit;
 _atkGrpYes setBehaviour "COMBAT";
 
-[_atkUnitYes, _escShooter] call bcombat_fnc_update_leader_attack;
+[_atkUnitYes] call bcombat_fnc_update_leader_attack;
 _atkGrpYes enableAttack false;
-[_atkUnitYes, _escShooter] call bcombat_fnc_update_leader_attack;
+[_atkUnitYes] call bcombat_fnc_update_leader_attack;
 [attackEnabled _atkGrpYes, "a mission's later enableAttack false must survive maintenance in open terrain"] call BCT_assertFalse;
 _atkGrpYes enableAttack true;
 
@@ -178,15 +179,20 @@ private _uHouses = [
 private _uHousesReady = [{ count (_atkUnitYes nearObjects ["House", 75]) >= 4 }, 2, 0.05] call BCT_waitUntil;
 [_uHousesReady, "4 houses should be visible within 75m for urban attack control check"] call BCT_assertTrue;
 
-[_atkUnitYes, _escShooter] call bcombat_fnc_update_leader_attack;
+[_atkUnitYes] call bcombat_fnc_update_leader_attack;
 [attackEnabled _atkGrpYes, "urban area should suppress enableAttack when bcombat_allow_urban_attack_control is true"] call BCT_assertFalse;
-[_atkGrpYes getVariable ["bcombat_orig_attack_enabled", false], "bcombat_orig_attack_enabled should snapshot true"] call BCT_assertTrue;
+
+["bcombat_enable", false, 1, "mission"] call CBA_settings_fnc_set;
+[attackEnabled _atkGrpYes, "master disable should restore the urban override"] call BCT_assertTrue;
+[attackEnabled _atkGrpNo, "master disable should preserve mission-disabled attacks"] call BCT_assertFalse;
+["bcombat_enable", true, 1, "mission"] call CBA_settings_fnc_set;
+call bcombat_fnc_maintenance_tick;
+[attackEnabled _atkGrpYes, "normal maintenance should apply urban attack control"] call BCT_assertFalse;
 
 ["bcombat_allow_urban_attack_control", false, 1, "mission"] call CBA_settings_fnc_set;
 [attackEnabled _atkGrpYes, "toggling bcombat_allow_urban_attack_control=false should live-restore original attackEnabled"] call BCT_assertTrue;
-[isNil { _atkGrpYes getVariable "bcombat_orig_attack_enabled" }, "toggling bcombat_allow_urban_attack_control=false should clear snapshot"] call BCT_assertTrue;
 
-[_atkUnitYes, _escShooter] call bcombat_fnc_update_leader_attack;
+[_atkUnitYes] call bcombat_fnc_update_leader_attack;
 [attackEnabled _atkGrpYes, "update_leader_attack should leave attackEnabled untouched when toggle is false"] call BCT_assertTrue;
 
 ["bcombat_allow_urban_attack_control", true, 1, "mission"] call CBA_settings_fnc_set;
@@ -235,7 +241,7 @@ _wpEnemy disableAI "ALL";
 private _wpGrp = group _wpUnit;
 _wpGrp setCombatMode "RED";
 
-// 6a. Waypointless group even in RED -> radius 0, blocks investigate and chase
+// 6a. Waypointless pursuit has its own bounds. Investigation still needs a waypoint.
 private _wpNo = _wpGrp call bcombat_fnc_group_get_waypoint;
 [_wpNo select 1, 0, "waypointless group in RED should have roam radius 0"] call BCT_assertEqual;
 [[_wpUnit, [4480, 2000, 0]] call bcombat_fnc_unit_can_inspect_pos, "waypointless unit should not inspect outside radius"] call BCT_assertFalse;
@@ -244,22 +250,30 @@ _wpUnit setVariable ["bcombat_investigate_time", nil];
 [_wpUnit, [4480, 2000, 0], 3] call bcombat_fnc_investigate;
 [isNil { _wpUnit getVariable "bcombat_investigate_time" }, "investigate must not pull waypointless defenders"] call BCT_assertTrue;
 
-_wpUnit reveal [_wpEnemy, 4];
-_wpUnit doTarget _wpEnemy;
-private _chaseBlockedPos = expectedDestination _wpUnit;
-[_wpUnit, _wpEnemy] call bcombat_fnc_try_chase_target;
-[expectedDestination _wpUnit, _chaseBlockedPos, "try_chase_target must not pull waypointless defenders"] call BCT_assertEqual;
+private _within = _wpUnit getPos [450, 90];
+[[_wpUnit, _within] call bcombat_fnc_can_chase_pos, "default waypointless chase should allow 450m"] call BCT_assertTrue;
+[[_wpUnit, _wpUnit getPos [550, 90]] call bcombat_fnc_can_chase_pos, "default waypointless chase should reject 550m"] call BCT_assertFalse;
+private _radius = bcombat_waypointless_chase_radius;
+bcombat_waypointless_chase_radius = 300;
+[[_wpUnit, _within] call bcombat_fnc_can_chase_pos, "configured 300m radius should reject 450m"] call BCT_assertFalse;
+bcombat_waypointless_chase_radius = _radius;
+bcombat_allow_waypointless_chase = false;
+[[_wpUnit, _within] call bcombat_fnc_can_chase_pos, "disabled waypointless chase should reject an in-range target"] call BCT_assertFalse;
+bcombat_allow_waypointless_chase = true;
 
-// 6b. HOLD, SENTRY, GUARD with default radius 0 -> radius 0 even in RED; explicit radius preserved
+// 6b. Defensive waypoints block pursuit even with explicit slack.
 {
 	while { (count waypoints _wpGrp) > 0 } do {
 		deleteWaypoint [_wpGrp, 0];
 	};
 	private _wp = _wpGrp addWaypoint [[4450, 2000, 0], 0];
 	_wp setWaypointType _x;
+	_wp setWaypointCompletionRadius 0;
 	_wpGrp setCurrentWaypoint _wp;
-	private _wpData = _wpGrp call bcombat_fnc_group_get_waypoint;
-	[_wpData select 1, 0, format ["%1 waypoint with default radius should return 0 even in RED", _x]] call BCT_assertEqual;
+	[[_wpUnit, [4480, 2000, 0]] call bcombat_fnc_can_move_to_cover, format ["%1 should permit nearby cover at zero radius", _x]] call BCT_assertTrue;
+	[[_wpUnit, [4480, 2000, 0]] call bcombat_fnc_unit_can_inspect_pos, format ["%1 should block sound investigation", _x]] call BCT_assertFalse;
+	_wp setWaypointCompletionRadius 35;
+	[[_wpUnit, getPosATL _wpUnit] call bcombat_fnc_can_chase_pos, format ["%1 must block pursuit even inside its radius", _x]] call BCT_assertFalse;
 } forEach ["HOLD", "SENTRY", "GUARD"];
 
 private _wpHold = _wpGrp addWaypoint [[4450, 2000, 0], 0];

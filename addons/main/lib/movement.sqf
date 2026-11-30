@@ -110,7 +110,7 @@ bcombat_fnc_lookat = {
 			_step = round (_ang * 10 / _steps) / 10;
 
 			for "_n" from 1 to _steps do {
-				if (isNull _unit2 || { !([_unit1] call bcombat_fnc_is_ai_unit) } || { !([_unit1, true] call bcombat_fnc_can_reposition) }) exitWith {};
+				if (isNull _unit2 || { !([_unit1] call bcombat_fnc_is_ai_unit) }) exitWith {};
 				_unit1 setDir (_dir + _n * _step);
 				sleep _dt;
 			};
@@ -310,6 +310,5 @@ bcombat_fnc_can_move_to_cover = {
 	if (_type in ["MOVE", "SAD", "DESTROY"]) exitWith { true };
 
 	_type in ["HOLD", "SENTRY", "GUARD"]
-		&& { _radius > 0 }
-		&& { _pos isEqualTo [] || { _pos distance2D _wpPos <= _radius } }
+		&& { _radius <= 0 || { _pos isEqualTo [] } || { _pos distance2D _wpPos <= _radius } }
 };

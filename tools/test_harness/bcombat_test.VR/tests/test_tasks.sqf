@@ -525,7 +525,11 @@ _t3CoverUnit setDir 0;
 
 [_t3CoverUnit, 8] call BCT_waitUnitInit;
 [_t3CoverShooter, 8] call BCT_waitUnitInit;
-// Waypointless soldiers may still use nearby cover.
+// An active zero-radius HOLD permits a soldier to use the nearby cover object.
+private _coverPost = (group _t3CoverUnit) addWaypoint [getPosATL _t3CoverUnit, 0];
+_coverPost setWaypointType "HOLD";
+_coverPost setWaypointCompletionRadius 0;
+(group _t3CoverUnit) setCurrentWaypoint _coverPost;
 _t3CoverUnit reveal [_t3CoverShooter, 4];
 
 private _savedCoverRadT3 = bcombat_cover_radius;

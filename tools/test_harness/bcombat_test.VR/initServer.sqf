@@ -18,6 +18,7 @@ private _tests = [
 	["test_danger_queue", "tests\test_danger_queue.sqf"],
 	["test_native_cause9", "tests\test_native_cause9.sqf"],
 	["test_suppression_fsm", "tests\test_suppression_fsm.sqf"],
+	["test_hold_fire", "tests\test_hold_fire.sqf"],
 	["test_tasks", "tests\test_tasks.sqf"],
 	["test_throwables", "tests\test_throwables.sqf"],
 	["test_cover_geometry", "tests\test_cover_geometry.sqf"],
