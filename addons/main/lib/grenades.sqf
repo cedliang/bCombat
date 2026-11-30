@@ -51,17 +51,41 @@ bcombat_fnc_grenade_throwable = {
 	_ret
 };
 
+bcombat_fnc_throw_is_ready = {
+	params ["_unit", "_type"];
+
+	if !([_unit, BCOMBAT_TASK_PRIO_THROW] call bcombat_fnc_task_check_priority) exitWith { false };
+	private _frag = _type == "frag";
+	private _clock = ["bcombat_smoke_grenade_time", "bcombat_grenade_time"] select _frag;
+	private _timeouts = [bcombat_smoke_grenades_timeout, bcombat_grenades_timeout] select _frag;
+	private _grp = group _unit;
+
+	if (
+		time - (_unit getVariable [_clock, -1e9]) <= (_timeouts select 0)
+		|| { time - (_grp getVariable [_clock, -1e9]) <= (_timeouts select 1) }
+	) exitWith { false };
+
+	// A pending throw reserves the group cooldown until it fires or is canceled.
+	(_timeouts select 1) == 0 || {
+		(units _grp findIf {
+			([_x] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_throw"
+			&& { ((_x getVariable ["bcombat_task", []]) param [3, []]) param [1, "frag"] == _type }
+		}) == -1
+	}
+};
+
+bcombat_fnc_queue_throw = {
+	if (canSuspend) exitWith { [bcombat_fnc_queue_throw, _this] call CBA_fnc_directCall };
+	params ["_unit", "_enemy", "_type", "_muzzle"];
+
+	[_unit, _type] call bcombat_fnc_throw_is_ready
+		&& { [_unit, "bcombat_fnc_task_throw", BCOMBAT_TASK_PRIO_THROW, [_enemy, _type, _muzzle]] call bcombat_fnc_task_set }
+};
+
 bcombat_fnc_handle_grenade = {
 	params ["_unit"];
 
-	private _grp = group _unit;
-	private _utime = _unit getVariable ["bcombat_grenade_time", -99];
-	private _gtime = _grp getVariable ["bcombat_grenade_time", -99];
-	if (
-		time - _utime <= (bcombat_grenades_timeout select 0)
-		|| { time - _gtime <= (bcombat_grenades_timeout select 1) }
-	) exitWith { false };
-
+	if !([_unit, "frag"] call bcombat_fnc_throw_is_ready) exitWith { false };
 	private _muzzle = [_unit, "frag"] call bcombat_fnc_find_throwable_muzzle;
 	if (_muzzle == "") exitWith { false };
 
@@ -82,9 +106,7 @@ bcombat_fnc_handle_grenade = {
 			&& { !(bcombat_grenades_no_los_only) || { !([_unit, _enemy] call bcombat_fnc_is_visible_simple) } }
 			&& { [_unit, _enemy, bcombat_grenades_distance, 5] call bcombat_fnc_grenade_throwable }
 		) then {
-			if ([_unit, "bcombat_fnc_task_throw", BCOMBAT_TASK_PRIO_THROW, [_enemy, "frag", _muzzle]] call bcombat_fnc_task_set) then {
-				_grp setVariable ["bcombat_grenade_time", time];
-				_unit setVariable ["bcombat_grenade_time", time];
+			if ([_unit, _enemy, "frag", _muzzle] call bcombat_fnc_queue_throw) then {
 				_ret = true;
 				breakTo "grenadeTargetsLoop";
 			};
@@ -97,24 +119,11 @@ bcombat_fnc_handle_grenade = {
 bcombat_fnc_handle_smoke_grenade = {
 	params ["_unit", "_enemy"];
 
-	private _grp = group _unit;
-	private _utime = _unit getVariable ["bcombat_smoke_grenade_time", -99];
-	private _gtime = _grp getVariable ["bcombat_smoke_grenade_time", -99];
-	if (
-		time - _utime <= (bcombat_smoke_grenades_timeout select 0)
-		|| { time - _gtime <= (bcombat_smoke_grenades_timeout select 1) }
-	) exitWith { false };
-
+	if !([_unit, "smoke"] call bcombat_fnc_throw_is_ready) exitWith { false };
 	private _muzzle = [_unit, "smoke"] call bcombat_fnc_find_throwable_muzzle;
 	if (_muzzle == "") exitWith { false };
 
 	if !([_unit, _enemy, bcombat_smoke_grenades_distance, 5] call bcombat_fnc_grenade_throwable) exitWith { false };
 
-	if ([_unit, "bcombat_fnc_task_throw", BCOMBAT_TASK_PRIO_THROW, [_enemy, "smoke", _muzzle]] call bcombat_fnc_task_set) exitWith {
-		_grp setVariable ["bcombat_smoke_grenade_time", time];
-		_unit setVariable ["bcombat_smoke_grenade_time", time];
-		true
-	};
-
-	false
+	[_unit, _enemy, "smoke", _muzzle] call bcombat_fnc_queue_throw
 };

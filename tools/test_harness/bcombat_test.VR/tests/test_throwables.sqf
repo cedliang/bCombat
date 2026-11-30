@@ -32,11 +32,14 @@ _unit addEventHandler ["FiredMan", {
 	_unit addMagazine _magazine;
 	private _started = [_unit, "bcombat_fnc_task_throw", BCOMBAT_TASK_PRIO_THROW, [_target, _throwType]] call bcombat_fnc_task_set;
 	[_started, format ["%1 task should be accepted", _throwType]] call BCT_assertTrue;
-	private _fired = [{ _magazine in (_unit getVariable "BCT_throwMagazines") }, 3, 0.02] call BCT_waitUntil;
+	// Freshly added magazines can take several seconds to reload into the Throw muzzle.
+	private _fired = [{ _magazine in (_unit getVariable "BCT_throwMagazines") }, 7, 0.02] call BCT_waitUntil;
 	[_fired, format ["%1 task should fire %2 via FiredMan", _throwType, _magazine]] call BCT_assertTrue;
 	private _finished = [{ !([_unit] call bcombat_fnc_has_task) }, 4, 0.05] call BCT_waitUntil;
 	[_finished, format ["%1 task should complete", _throwType]] call BCT_assertTrue;
 	[_unit checkAIFeature "MOVE", "throw cleanup should preserve mission-disabled MOVE"] call BCT_assertFalse;
+	private _clock = ["bcombat_grenade_time", "bcombat_smoke_grenade_time"] select (_throwType == "smoke");
+	[!isNil { _unit getVariable _clock }, format ["%1 cooldown should start after FiredMan", _throwType]] call BCT_assertTrue;
 	if (!_finished) then { [_unit] call bcombat_fnc_task_clear; };
 	_unit removeMagazines _magazine;
 	_unit disableAI "MOVE";
@@ -45,6 +48,7 @@ _unit addEventHandler ["FiredMan", {
 // Model a same-owner Zeus takeover between dispatch and scheduled execution.
 _unit addMagazine "MiniGrenade";
 private _firedBeforeTakeover = count (_unit getVariable "BCT_throwMagazines");
+private _clockBeforeTakeover = _unit getVariable ["bcombat_grenade_time", -1];
 private _startedBeforeTakeover = false;
 isNil {
 	_startedBeforeTakeover = [_unit, "bcombat_fnc_task_throw", BCOMBAT_TASK_PRIO_THROW, [_target, "frag"]] call bcombat_fnc_task_set;
@@ -56,6 +60,7 @@ private _actedDuringTakeover = [{ getForcedSpeed _unit == 0 }, 1, 0.02] call BCT
 private _released = [{ !([_unit] call bcombat_fnc_has_task) }, 4, 0.05] call BCT_waitUntil;
 [_released, "queued frag task should exit on takeover"] call BCT_assertTrue;
 [count (_unit getVariable "BCT_throwMagazines"), _firedBeforeTakeover, "queued frag task must not fire once Zeus owns control"] call BCT_assertEqual;
+[_unit getVariable ["bcombat_grenade_time", -1], _clockBeforeTakeover, "canceled throw must preserve the previous frag cooldown"] call BCT_assertEqual;
 _unit setVariable ["BIS_fnc_moduleRemoteControl_owner", nil];
 [_unit] call bcombat_fnc_task_clear;
 

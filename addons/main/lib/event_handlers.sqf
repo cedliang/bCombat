@@ -16,16 +16,17 @@ bcombat_fnc_eh_fired = {
 	if (!bcombat_enable || { isNull _unit } || { !alive _unit } || { _unit isKindOf "VirtualMan_F" }) exitWith {};
 
 	// 1. Local AI combat handling: throwable velocity override and fire timestamp for bcombat_fnc_stop
-	if ([_unit] call bcombat_fnc_is_ai_unit) then {
-		private _throwOverride = _unit getVariable "bcombat_throw_override";
-		if (
-			!isNull _bullet
-			&& { _weapon == "Throw" }
-			&& { !isNil "_throwOverride" }
-			&& { [_unit] call bcombat_fnc_is_in_detail_range }
-		) then {
-			_throwOverride params [["_throwType", "frag"], ["_expectedMuzzle", ""], ["_throwDist", 25]];
-			if (_expectedMuzzle == "" || { _muzzle == _expectedMuzzle }) then {
+	private _isAi = [_unit] call bcombat_fnc_is_ai_unit;
+	if (_weapon == "Throw" && { local _unit } && { !isNull _bullet }) then {
+		private _override = _unit getVariable ["bcombat_throw_override", []];
+		_override params [["_throwType", ""], ["_expectedMuzzle", ""], ["_throwDist", 25]];
+		if (_throwType != "" && { _expectedMuzzle == "" || { _muzzle == _expectedMuzzle } }) then {
+			_unit setVariable ["bcombat_throw_override", nil];
+			private _clock = ["bcombat_grenade_time", "bcombat_smoke_grenade_time"] select (_throwType == "smoke");
+			_unit setVariable [_clock, time];
+			(group _unit) setVariable [_clock, time];
+
+			if (_isAi && { local _bullet } && { [_unit] call bcombat_fnc_is_in_detail_range }) then {
 				private _p = getPosASL _bullet;
 				private _v = velocity _bullet;
 				private _scale = if (_throwType == "smoke") then {
@@ -36,16 +37,16 @@ bcombat_fnc_eh_fired = {
 				private _vx = (_v select 0) * _scale;
 				private _vz = (_v select 1) * _scale;
 				private _vy = (_vx ^ 2 + _vz ^ 2) ^ 0.5;
-
 				_bullet setPosASL [_p select 0, _p select 1, (_p select 2) + 0.5];
 				_bullet setVelocity [_vx, _vz, _vy];
-				_unit setVariable ["bcombat_throw_override", nil];
 			};
 		};
+	};
 
+	if (_isAi) then {
 		_unit setVariable ["bcombat_fire_time", time];
 
-		if (bcombat_debug_enable) then {
+		if (bcombat_debug_enable && { 10 in bcombat_debug_levels }) then {
 			private _msg = format ["bcombat_fnc_eh_fired() - unit=%1", _unit];
 			[_msg, 10] call bcombat_fnc_debug;
 		};
@@ -54,8 +55,6 @@ bcombat_fnc_eh_fired = {
 	// 2. Hearing & grenade detonation relay:
 	// Originate on the shooter's local machine (AI on Server/HC or players with @bcombat),
 	// or on Server for remote players running without @bcombat (-serverMod compatibility).
-	// Throttled to <= 1 Hz per shooter via CBA_fnc_globalEvent so HCs/clients outside
-	// engine camera range still alert their local AI reliably.
 	if (
 		bcombat_allow_hearing
 		&& { !isNull _bullet }
@@ -66,15 +65,22 @@ bcombat_fnc_eh_fired = {
 		&& { [_unit] call bcombat_fnc_is_in_detail_range }
 	) then {
 		if (_bullet isKindOf "GrenadeHand") then {
-			"bcombat_stats_hear_grenade" call bcombat_fnc_increment_player_stat;
-			_bullet addEventHandler ["Explode", {
-				params ["_projectile", "_posASL"];
-				(getShotParents _projectile) params [["_parent", objNull], ["_instigator", objNull]];
-				private _shooter = [_parent, _instigator] select (!isNull _instigator);
-				if (!isNull _shooter && { bcombat_enable } && { bcombat_allow_hearing }) then {
-					["bcombat_grenadeExploded", [_shooter, _posASL, bcombat_allow_hearing_grenade_distance]] call CBA_fnc_globalEvent;
-				};
-			}];
+			if (local _bullet) then {
+				_bullet addEventHandler ["Explode", {
+					params ["_projectile", "_posASL"];
+					[_projectile call bcombat_fnc_grenade_shooter, _posASL] call bcombat_fnc_relay_grenade_explosion;
+				}];
+			} else {
+				// Explode only fires on the projectile's owner. For remote -serverMod players,
+				// fall back to Deleted on the server using the FiredMan shooter and final position.
+				_bullet setVariable ["bcombat_remote_grenade_shooter", _unit];
+				_bullet addEventHandler ["Deleted", {
+					params ["_projectile"];
+					private _shooter = _projectile getVariable ["bcombat_remote_grenade_shooter", objNull];
+					if (_shooter getVariable ["bcombat_client_mod", false]) exitWith {};
+					[_shooter, getPosASL _projectile] call bcombat_fnc_relay_grenade_explosion;
+				}];
+			};
 		} else {
 			if (time - (_unit getVariable ["bcombat_hearing_time", -10]) > 1) then {
 				private _bulletspeed = (speed _bullet) / 3.6;

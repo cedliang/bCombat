@@ -24,7 +24,7 @@ if (hasInterface && { bcombat_enable } && { bcombat_dev_mode }) then {
 	call bcombat_fnc_stats;
 };
 
-if (bcombat_enable && { bcombat_debug_enable }) then {
+if (bcombat_enable && { bcombat_debug_enable } && { 0 in bcombat_debug_levels }) then {
 	[format ["%1 v%2 started (%3)", bcombat_short_name, bcombat_version, _role], 0] call bcombat_fnc_debug;
 };
 

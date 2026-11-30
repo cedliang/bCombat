@@ -99,7 +99,7 @@ bcombat_fnc_find_cover_pos = {
 	};
 
 	if (!isNil "_ret") exitWith {
-		if (bcombat_debug_enable) then {
+		if (bcombat_debug_enable && { 30 in bcombat_debug_levels }) then {
 			private _msg = format ["bcombat_fnc_find_cover_pos() - FOUND: unit = %1, ret = %2, blacklist = %3", _unit, _ret, _blacklist];
 			[_msg, 30] call bcombat_fnc_debug;
 		};
@@ -107,7 +107,7 @@ bcombat_fnc_find_cover_pos = {
 		_ret
 	};
 
-	if (bcombat_debug_enable) then {
+	if (bcombat_debug_enable && { 30 in bcombat_debug_levels }) then {
 		private _msg = format ["bcombat_fnc_find_cover_pos() - FAILED: unit = %1", _unit];
 		[_msg, 30] call bcombat_fnc_debug;
 	};

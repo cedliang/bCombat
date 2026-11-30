@@ -26,7 +26,7 @@ class FSM
        "_delay = 0;" \n
        "_stance_delay = 0;" \n
        "" \n
-       "if (bcombat_debug_enable) then {" \n
+       "if (bcombat_debug_enable && { 1 in bcombat_debug_levels }) then {" \n
        "	private _msg = format [""[%1] suppression.fsm initialized"", _unit];" \n
        "	[_msg, 1] call bcombat_fnc_debug;" \n
        "};"/*%FSM</STATEINIT""">*/;
@@ -39,7 +39,7 @@ class FSM
           priority = 1.000000;
           to="END";
           precondition = /*%FSM<CONDPRECONDITION""">*/""/*%FSM</CONDPRECONDITION""">*/;
-          condition=/*%FSM<CONDITION""">*/"!([_unit] call bcombat_fnc_suppression_can_run)"/*%FSM</CONDITION""">*/;
+          condition=/*%FSM<CONDITION""">*/"!([_unit, _thisFSM] call bcombat_fnc_suppression_can_run)"/*%FSM</CONDITION""">*/;
           action=/*%FSM<ACTION""">*/""/*%FSM</ACTION""">*/;
         };
         /*%FSM</LINK>*/
@@ -71,7 +71,8 @@ class FSM
     class MAIN
     {
       name = "MAIN";
-      init = /*%FSM<STATEINIT""">*/"private _res = [_unit, _event, _timeout_stance_anim, _timeout_stance_wait] call bcombat_fnc_suppression_step;" \n
+      init = /*%FSM<STATEINIT""">*/"if !([_unit, _thisFSM] call bcombat_fnc_suppression_can_run) exitWith {};" \n
+       "private _res = [_unit, _event, _timeout_stance_anim, _timeout_stance_wait] call bcombat_fnc_suppression_step;" \n
        "_level = _res select 0;" \n
        "_timeout_min = _res select 1;" \n
        "_timeout_mid = _res select 2;" \n
@@ -90,7 +91,7 @@ class FSM
           priority = 20.000000;
           to="END";
           precondition = /*%FSM<CONDPRECONDITION""">*/""/*%FSM</CONDPRECONDITION""">*/;
-          condition=/*%FSM<CONDITION""">*/"!([_unit] call bcombat_fnc_suppression_can_run) || { _level == 0 && { time > _timeout_max } }"/*%FSM</CONDITION""">*/;
+          condition=/*%FSM<CONDITION""">*/"!([_unit, _thisFSM] call bcombat_fnc_suppression_can_run) || { _level == 0 && { time > _timeout_max } }"/*%FSM</CONDITION""">*/;
           action=/*%FSM<ACTION""">*/""/*%FSM</ACTION""">*/;
         };
         /*%FSM</LINK>*/
@@ -141,7 +142,7 @@ class FSM
           priority = 20.000000;
           to="END";
           precondition = /*%FSM<CONDPRECONDITION""">*/""/*%FSM</CONDPRECONDITION""">*/;
-          condition=/*%FSM<CONDITION""">*/"!([_unit] call bcombat_fnc_suppression_can_run) || { time > _timeout_max }"/*%FSM</CONDITION""">*/;
+          condition=/*%FSM<CONDITION""">*/"!([_unit, _thisFSM] call bcombat_fnc_suppression_can_run) || { time > _timeout_max }"/*%FSM</CONDITION""">*/;
           action=/*%FSM<ACTION""">*/""/*%FSM</ACTION""">*/;
         };
         /*%FSM</LINK>*/
@@ -194,7 +195,7 @@ class FSM
     class incoming_event
     {
       name = "incoming_event";
-      init = /*%FSM<STATEINIT""">*/"if (bcombat_debug_enable) then {" \n
+      init = /*%FSM<STATEINIT""">*/"if (bcombat_debug_enable && { 1 in bcombat_debug_levels }) then {" \n
        "	private _msg = format [""[%1] suppression.fsm event=%2"", _unit, _event];" \n
        "	[_msg, 1] call bcombat_fnc_debug;" \n
        "};"/*%FSM</STATEINIT""">*/;

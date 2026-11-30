@@ -184,6 +184,45 @@ if (_hcReady) then {
 	};
 	BCT_r4HcHeard = nil;
 
+	// Spawn a remotely owned grenade on HC1 and feed it through server-side bcombat_fnc_eh_fired
+	// to verify the -serverMod !local _bullet Deleted fallback relays at the replicated detonation site.
+	BCT_remoteGrenadeDetonation = [];
+	BCT_remoteGrenadeRelays = [];
+	BCT_remoteGrenadeHooked = 0;
+	BCT_remoteGrenadeShooter = _srvShooter;
+	private _grenadeRelayEH = ["bcombat_grenadeExploded", {
+		params ["_source", "_posASL"];
+		if (_source isEqualTo BCT_remoteGrenadeShooter) then { BCT_remoteGrenadeRelays pushBack _posASL; };
+	}] call CBA_fnc_addEventHandler;
+	private _testProjEH = addMissionEventHandler ["ProjectileCreated", {
+		params ["_proj"];
+		if (!local _proj && { _proj isKindOf "GrenadeHand" }) then {
+			BCT_remoteGrenadeHooked = BCT_remoteGrenadeHooked + 1;
+			[BCT_remoteGrenadeShooter, "Throw", "MiniGrenadeMuzzle", "MiniGrenadeMuzzle", "mini_Grenade", "MiniGrenade", _proj] call bcombat_fnc_eh_fired;
+		};
+	}];
+	[{
+		private _timed = createVehicle ["mini_Grenade", [3520, 3160, 0.2], [], 0, "CAN_COLLIDE"];
+		_timed setShotParents [player, player];
+		_timed setVelocity [0, 12, 8];
+		_timed addEventHandler ["Explode", {
+			BCT_remoteGrenadeDetonation = _this select 1;
+			publicVariableServer "BCT_remoteGrenadeDetonation";
+		}];
+	}] remoteExec ["call", _hcOwner];
+	private _relayArrived = [{ BCT_remoteGrenadeRelays isNotEqualTo [] && { BCT_remoteGrenadeDetonation isNotEqualTo [] } }, 8, 0.05] call BCT_waitUntil;
+	removeMissionEventHandler ["ProjectileCreated", _testProjEH];
+	[BCT_remoteGrenadeHooked, 1, "server should receive the remote grenade from HC1"] call BCT_assertEqual;
+	[_relayArrived, "server should relay a remotely owned grenade at detonation via Deleted fallback"] call BCT_assertTrue;
+	if (_relayArrived) then {
+		[(BCT_remoteGrenadeRelays select 0) distance BCT_remoteGrenadeDetonation, 0, 2, "server relay should use the replicated detonation position"] call BCT_assertNear;
+	};
+	["bcombat_grenadeExploded", _grenadeRelayEH] call CBA_fnc_removeEventHandler;
+	BCT_remoteGrenadeShooter = nil;
+	BCT_remoteGrenadeHooked = nil;
+	BCT_remoteGrenadeRelays = nil;
+	BCT_remoteGrenadeDetonation = nil;
+
 	[[_srvListener, _hcShooter, _hcListener, _srvShooter]] call BCT_cleanup;
 };
 

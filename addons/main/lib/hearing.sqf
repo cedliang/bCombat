@@ -2,6 +2,19 @@
 // bCombat Library: hearing.sqf
 // ----------------------------------------
 
+bcombat_fnc_grenade_shooter = {
+	(getShotParents _this) params [["_parent", objNull], ["_instigator", objNull]];
+	[_parent, _instigator] select (!isNull _instigator)
+};
+
+bcombat_fnc_relay_grenade_explosion = {
+	params ["_shooter", "_posASL"];
+
+	if (!bcombat_enable || { !bcombat_allow_hearing } || { isNull _shooter } || { bcombat_allow_hearing_grenade_distance <= 0 }) exitWith {};
+	"bcombat_stats_hear_grenade" call bcombat_fnc_increment_player_stat;
+	["bcombat_grenadeExploded", [_shooter, _posASL, bcombat_allow_hearing_grenade_distance]] call CBA_fnc_globalEvent;
+};
+
 bcombat_fnc_danger = {
 	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
 
@@ -16,7 +29,7 @@ bcombat_fnc_danger = {
 		!(behaviour _leader in ["COMBAT", "STEALTH"])
 		&& { isNull _enemy || { _unit distance _enemy < bcombat_danger_distance } }
 	) then {
-		if (bcombat_debug_enable) then {
+		if (bcombat_debug_enable && { 50 in bcombat_debug_levels }) then {
 			private _dist = if (isNull _enemy) then { -1 } else { _unit distance _enemy };
 			private _msg = format ["bcombat_fnc_danger() - unit=%1, enemy=%2, distance=%3", _unit, _enemy, _dist];
 			[_msg, 50] call bcombat_fnc_debug;
@@ -47,7 +60,7 @@ bcombat_fnc_soundalert = {
 			private _posDist = _pos distance _x;
 			private _prec = [_x, _unit] call bcombat_fnc_knprec;
 
-			if (bcombat_debug_enable) then {
+			if (bcombat_debug_enable && { 60 in bcombat_debug_levels }) then {
 				private _msg = format ["bcombat_fnc_soundalert() - unit = %1, bullet = %2, distance = %3, prec = %4", _unit, _bullet, _posDist, _prec];
 				[_msg, 60] call bcombat_fnc_debug;
 			};

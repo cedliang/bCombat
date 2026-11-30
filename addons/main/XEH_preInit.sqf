@@ -39,19 +39,6 @@ if (isNil "bcombat_allowed_units") then { bcombat_allowed_units = []; };
 // Internal CQB radar tuning tuple: [maxAngle, minPrecision, minKnowsAbout, maxEnemySpeed]
 bcombat_cqb_radar_params = [104, 5, 0, 5];
 
-// Backing arrays synchronized by scalar CBA Settings callbacks
-bcombat_debug_levels = [0];
-bcombat_suppressive_fire_duration = [0.1, 0.1];
-bcombat_suppressive_fire_distance = [50, 300];
-bcombat_grenades_distance = [6, 45, 6];
-bcombat_grenades_timeout = [15, 10];
-bcombat_smoke_grenades_distance = [75, 250, 0];
-bcombat_smoke_grenades_timeout = [30, 10];
-bcombat_cover_radius = [40, 0];
-bcombat_targeting_max_distance = [100, 250];
-bcombat_stop_overwatch_max_distance = [75, 150];
-bcombat_cqb_radar_clock = [0.5, 2];
-
 // Compile all core libraries unconditionally so runtime false -> true toggling works
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\debug.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\predicates.sqf";
@@ -71,5 +58,19 @@ call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\maintenance.s
 
 // Register authoritative CBA Settings (synced across Server / HC / Clients / JIP)
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\config.sqf";
+
+// CBA applies scalar values during registration and runs change callbacks after PostInit.
+// Initialize the combined settings immediately so InitPost also sees mission overrides.
+bcombat_debug_levels = [bcombat_debug_levels_str] call bcombat_fnc_parse_debug_levels;
+bcombat_suppressive_fire_duration = [bcombat_suppressive_fire_duration_infantry, bcombat_suppressive_fire_duration_mg];
+bcombat_suppressive_fire_distance = [bcombat_suppressive_fire_distance_min, bcombat_suppressive_fire_distance_max];
+bcombat_grenades_distance = [bcombat_grenades_distance_min, bcombat_grenades_distance_max, bcombat_grenades_distance_friendly];
+bcombat_grenades_timeout = [bcombat_grenades_timeout_unit, bcombat_grenades_timeout_group];
+bcombat_smoke_grenades_distance = [bcombat_smoke_grenades_distance_min, bcombat_smoke_grenades_distance_max, bcombat_smoke_grenades_distance_friendly];
+bcombat_smoke_grenades_timeout = [bcombat_smoke_grenades_timeout_unit, bcombat_smoke_grenades_timeout_group];
+bcombat_cover_radius = [bcombat_cover_radius_object, bcombat_cover_radius_building];
+bcombat_targeting_max_distance = [bcombat_targeting_max_distance_default, bcombat_targeting_max_distance_red];
+bcombat_stop_overwatch_max_distance = [bcombat_stop_overwatch_max_distance_start, bcombat_stop_overwatch_max_distance_end];
+bcombat_cqb_radar_clock = [bcombat_cqb_radar_clock_min, bcombat_cqb_radar_clock_max];
 
 bcombat_init_done = true;

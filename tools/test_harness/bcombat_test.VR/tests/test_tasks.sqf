@@ -199,6 +199,14 @@ private _fireExited = [{ !([_unit] call bcombat_fnc_has_task) }, 3, 0.02] call B
 [isNil { _unit getVariable "bcombat_stop_handle" }, "bcombat_fnc_stop_clear should clear bcombat_stop_handle"] call BCT_assertTrue;
 [getForcedSpeed _unit, -1, "bcombat_fnc_stop_clear should restore forceSpeed -1"] call BCT_assertEqual;
 
+_unit forceSpeed 2;
+[_unit, 0.25, 0.75, 5, 50] call bcombat_fnc_stop;
+private _stopExpired = [{ !([_unit] call bcombat_fnc_is_stopped) }, 3, 0.05] call BCT_waitUntil;
+[_stopExpired, "stop should clear itself at its deadline"] call BCT_assertTrue;
+[getForcedSpeed _unit, 2, "expired stop should restore the mission's previous speed cap"] call BCT_assertEqual;
+[_unit] call bcombat_fnc_stop_clear;
+_unit forceSpeed -1;
+
 // Starting move_to_cover while stopped (and with no prior task) must clear the lingering stop.
 [_unit, 10, 20, 5, 50] call bcombat_fnc_stop;
 [[_unit] call bcombat_fnc_is_stopped, "unit should be stopped before move_to_cover"] call BCT_assertTrue;
@@ -308,10 +316,10 @@ _enemy setUnitPos "UP";
 _unit setDir 0;
 _unit doWatch _enemy;
 _unit reveal [_enemy, 4];
-sleep 0.1;
 
 [[_unit, _enemy] call bcombat_fnc_is_visible, format ["behavioral maxRange target at %1m should be visible", _mid01]] call BCT_assertTrue;
-[[_unit, _enemy] call bcombat_fnc_knprec < 2, format ["behavioral maxRange target at %1m should have knprec < 2", _mid01]] call BCT_assertTrue;
+private _knOk01 = [{ [_unit, _enemy] call bcombat_fnc_knprec < 2 }, 2, 0.05] call BCT_waitUntil;
+[_knOk01, format ["behavioral maxRange target at %1m should have knprec < 2", _mid01]] call BCT_assertTrue;
 
 // Tier 0 (iron sights): _mid01 > _range1 -> danger_handle_queue must NOT dispatch task_fire.
 [_unit] call bcombat_fnc_task_clear;

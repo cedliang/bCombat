@@ -10,12 +10,9 @@ bcombat_fnc_cqb = {
 
 	while {
 		time < _t
-		&& { !(isNull _unit) }
-		&& { alive _unit }
-		&& { local _unit }
+		&& { bcombat_cqb_radar }
+		&& { [_unit] call bcombat_fnc_is_ai_unit }
 		&& { [_unit] call bcombat_fnc_is_in_detail_range }
-		&& { !(fleeing _unit) }
-		&& { !(captive _unit) }
 	} do {
 		private _nenemy = _unit findNearestEnemy _unit;
 		private _sl = _timeout select 1;
@@ -84,7 +81,8 @@ bcombat_fnc_cqb = {
 		sleep _sl;
 	};
 
-	if (!isNull _unit) then {
+	if (!isNull _unit && { (_unit getVariable ["bcombat_cqb_handle", _thisScript]) isEqualTo _thisScript }) then {
+		_unit setVariable ["bcombat_cqb_handle", nil];
 		_unit setVariable ["bcombat_cqb_lock", nil];
 	};
 };

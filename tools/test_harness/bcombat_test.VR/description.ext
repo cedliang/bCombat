@@ -2,6 +2,7 @@ disabledAI = 1;
 respawn = 0;
 author = "bCombat Test Harness";
 onLoadName = "bCombat Automated Test Suite";
+cba_settings_hasSettingsFile = 1;
 
 class Header
 {
@@ -16,7 +17,7 @@ class Extended_InitPost_EventHandlers
 	{
 		class BCT_InitPostProbe
 		{
-			init = "params ['_u']; _u setVariable ['BCT_initPostSnapshot', [!isNil 'bcombat_init_done' && { bcombat_init_done }, !isNil 'bcombat_enable' && { bcombat_enable }, !isNil 'bcombat_degradation_distance' && { bcombat_degradation_distance == 1250 }, !isNil 'bcombat_smoke_grenades_distance' && { bcombat_smoke_grenades_distance isEqualTo [75, 250, 0] }, !isNil 'bcombat_fnc_is_active']];";
+			init = "params ['_u']; _u setVariable ['BCT_initPostSnapshot', [!isNil 'bcombat_init_done' && { bcombat_init_done }, !isNil 'bcombat_enable' && { bcombat_enable }, !isNil 'bcombat_degradation_distance' && { bcombat_degradation_distance == 1250 }, !isNil 'bcombat_smoke_grenades_distance' && { bcombat_smoke_grenades_distance isEqualTo [75, 250, 0] }, !isNil 'bcombat_fnc_is_active']]; if (isServer && { local _u } && { isNil 'BCT_initPostSuppressionDuration' }) then { BCT_initPostSuppressionDuration = [bcombat_suppressive_fire_duration_infantry, bcombat_suppressive_fire_duration select 0]; };";
 		};
 	};
 	class HeadlessClient_F

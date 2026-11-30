@@ -68,7 +68,7 @@ class Mission
 			side="West";
 			class Entities
 			{
-				items=1;
+				items=2;
 				class Item0
 				{
 					dataType="Object";
@@ -83,6 +83,21 @@ class Mission
 						isPlayable=1;
 					};
 					id=3;
+					type="B_Soldier_F";
+				};
+				class Item1
+				{
+					dataType="Object";
+					class PositionInfo
+					{
+						position[]={1012,5,1012};
+					};
+					side="West";
+					flags=7;
+					class Attributes
+					{
+					};
+					id=4;
 					type="B_Soldier_F";
 				};
 			};

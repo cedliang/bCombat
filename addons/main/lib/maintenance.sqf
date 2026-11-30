@@ -130,8 +130,11 @@ bcombat_fnc_try_cqb_radar = {
 		&& { random 1 <= (_unit skill "general") }
 		&& { isNil { _unit getVariable "bcombat_cqb_lock" } }
 	) then {
-		_unit setVariable ["bcombat_cqb_lock", true];
-		[_unit, bcombat_cqb_radar_clock, bcombat_cqb_radar_max_distance, bcombat_cqb_radar_params] spawn bcombat_fnc_cqb;
+		isNil {
+			_unit setVariable ["bcombat_cqb_lock", true];
+			private _handle = [_unit, bcombat_cqb_radar_clock, bcombat_cqb_radar_max_distance, bcombat_cqb_radar_params] spawn bcombat_fnc_cqb;
+			_unit setVariable ["bcombat_cqb_handle", _handle];
+		};
 	};
 };
 

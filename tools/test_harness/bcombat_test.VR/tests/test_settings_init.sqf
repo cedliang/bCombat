@@ -35,6 +35,7 @@ if (isDedicated) then {
 [bcombat_cover_radius, [40, 0], "bcombat_cover_radius default should be [40, 0]"] call BCT_assertEqual;
 
 // 5. Mission-placed entity InitPost (runs BEFORE PostInit) must already see PreInit + CBA Settings.
+[BCT_bootSuppressionDuration, [0.2, 0.2], "mission force override should reach the scalar and backing array by InitPost"] call BCT_assertEqual;
 if (!isNil "HC1" && { !isNull HC1 }) then {
 	private _hcSnap = HC1 getVariable "BCT_initPostSnapshot";
 	[!isNil "_hcSnap", "mission-placed HC1 should record BCT_initPostSnapshot during InitPost"] call BCT_assertTrue;

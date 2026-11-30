@@ -43,6 +43,21 @@ if (!isNil "_coverHouse") then {
 	[_coverHouse select 2, 1, "cover type for House should be 1"] call BCT_assertEqual;
 	[(_coverHouse select 0) in _housePositions, "cover position should match buildingPos slot"] call BCT_assertTrue;
 
+	private _savedCoverRadius = bcombat_cover_radius;
+	bcombat_cover_radius = [40, 30];
+	private _dispatched = false;
+	isNil {
+		_unit setVariable ["bcombat_move_to_cover_checktime", -2];
+		[_unit, "bcombat_fnc_task_move_to_cover", BCOMBAT_TASK_PRIO_COVER, [_coverHouse]] call bcombat_fnc_task_set;
+		_dispatched = [_unit, _enemy, true, 40, 0] call bcombat_fnc_react_cover;
+		[_unit] call bcombat_fnc_task_clear;
+	};
+	[_dispatched, "cover reaction should report rejection when an equal-priority task is queued"] call BCT_assertFalse;
+	[(group _unit) getVariable ["bcombat_cover_blacklist", []], [], "rejected cover task must leave its position available"] call BCT_assertEqual;
+	[_unit getVariable "bcombat_move_to_cover_checktime", -2, "rejected cover task must leave the cooldown alone"] call BCT_assertEqual;
+	_unit setVariable ["bcombat_move_to_cover_checktime", nil];
+	bcombat_cover_radius = _savedCoverRadius;
+
 	[_unit, _coverHouse select 0, 15] call bcombat_fnc_cover_blacklist_add;
 
 	private _coverAfterBlacklist = [_unit, _enemy, [40, 30]] call bcombat_fnc_find_cover_pos;

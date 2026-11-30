@@ -2,6 +2,31 @@
 // bCombat Library: unit.sqf
 // ----------------------------------------
 
+// Task and stop overrides are machine-local and may outlive a change of owner.
+bcombat_fnc_save_ai_state = {
+	params ["_unit", "_stateKey", "_features", ["_saveSpeed", false]];
+
+	private _enabledFeatures = _features select { _unit checkAIFeature _x };
+	private _state = [_enabledFeatures];
+	if (_saveSpeed) then { _state pushBack (getForcedSpeed _unit); };
+	_unit setVariable [_stateKey, _state];
+	{ _unit disableAI _x; } forEach _enabledFeatures;
+};
+
+bcombat_fnc_restore_ai_state = {
+	params ["_unit", "_stateKey"];
+
+	// Keep the snapshot until this machine can write the engine state again.
+	if (!local _unit) exitWith {};
+	private _state = _unit getVariable [_stateKey, []];
+	if (_state isEqualTo []) exitWith {};
+	_unit setVariable [_stateKey, nil];
+	if (!alive _unit) exitWith {};
+
+	{ _unit enableAI _x; } forEach (_state select 0);
+	if (count _state > 1) then { _unit forceSpeed (_state select 1); };
+};
+
 bcombat_fnc_unit_skill_set = {
 	params [["_unit", objNull, [objNull]], ["_skill", 0.5, [0]]];
 
@@ -11,12 +36,16 @@ bcombat_fnc_unit_skill_set = {
 		_unit setVariable ["bcombat_skill_orig", skill _unit, true];
 	};
 
+	private _courage = _unit skill "courage";
 	_unit setSkill ((_skill * bcombat_skill_multiplier) ^ bcombat_skill_linearity);
+	// Scalar setSkill can reset subskills, including mission-configured courage.
+	if ((_unit skill "courage") != _courage) then {
+		_unit setSkill ["courage", _courage];
+	};
 
 	private _k = _skill ^ 0.5;
 
 	_unit setSkill ["Commanding", _k];
-	_unit setSkill ["courage", _k min 0.9];
 	_unit setSkill ["AimingSpeed", _k];
 
 	if ([currentWeapon _unit] call bcombat_fnc_is_mgun) then {
@@ -30,7 +59,7 @@ bcombat_fnc_unit_skill_set = {
 	_unit setVariable ["bcombat_skill_cm", _skill];
 	_unit setVariable ["bcombat_skill_ac", _unit skill "aimingAccuracy"];
 
-	if (bcombat_debug_enable) then {
+	if (bcombat_debug_enable && { 2 in bcombat_debug_levels }) then {
 		private _msg = format ["bcombat_fnc_unit_skill_set() - unit=%1, weapon=%2, exp=%3, general=%4, accuracy=%5, skill=%6,", _unit, primaryWeapon _unit, 0, _unit skill "general", _unit skill "aimingAccuracy", skill _unit];
 		[_msg, 2] call bcombat_fnc_debug;
 	};
@@ -77,10 +106,7 @@ bcombat_fnc_unit_setup_local = {
 	private _origSkill = _unit getVariable ["bcombat_skill_orig", skill _unit];
 	[_unit, _origSkill] call bcombat_fnc_unit_skill_set;
 
-	_unit setVariable ["bcombat_suppression_level", 0];
-	_unit setVariable ["bcombat_suppression_penalty", 0];
-	_unit setVariable ["bcombat_suppression_event", 0];
-	_unit setVariable ["bcombat_suppression_enemy", objNull];
+	[_unit] call bcombat_fnc_suppression_reset;
 	_unit setVariable ["bcombat_init_done", true];
 
 	[_unit, 0] call bcombat_fnc_suppression_apply_skills;
@@ -149,18 +175,18 @@ bcombat_fnc_on_unit_local = {
 		// Lost locality: cancel local handles and clear transient local state
 		// without executing AL/EG unit mutations on the now-remote unit.
 		[_unit] call bcombat_fnc_task_clear;
-		[_unit] call bcombat_fnc_stop_clear;
+		private _cqb = _unit getVariable ["bcombat_cqb_handle", scriptNull];
+		if (!scriptDone _cqb) then { terminate _cqb; };
+		_unit setVariable ["bcombat_cqb_handle", nil];
 		_unit setVariable ["bcombat_cqb_lock", nil];
-		_unit setVariable ["bcombat_suppression_level", 0];
-		_unit setVariable ["bcombat_suppression_penalty", 0];
-		_unit setVariable ["bcombat_suppression_event", 0];
-		_unit setVariable ["bcombat_suppression_enemy", objNull];
-		_unit setVariable ["bcombat_fsm", nil];
+		[_unit] call bcombat_fnc_suppression_reset;
 		_unit setVariable ["bcombat_degradation_cache", nil];
 		_unit setVariable ["bcombat_init_done", nil];
 	};
 
 	// Gained locality
+	[_unit, "bcombat_stop_ai_state"] call bcombat_fnc_restore_ai_state;
+	[_unit, "bcombat_task_ai_state"] call bcombat_fnc_restore_ai_state;
 	if (!bcombat_enable || { !alive _unit } || { isPlayer _unit }) exitWith {};
 
 	if (isNil { _unit getVariable "bcombat_initialized" }) then {

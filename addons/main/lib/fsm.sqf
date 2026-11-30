@@ -52,7 +52,7 @@ bcombat_fnc_fsm_trigger = {
 		_unit setVariable ["bcombat_fsm", _fsm];
 		_isNewFsm = true;
 
-		if (bcombat_debug_enable) then {
+		if (bcombat_debug_enable && { 5 in bcombat_debug_levels }) then {
 			private _msg = format ["FSM unit=%1 - started", _unit];
 			[_msg, 5] call bcombat_fnc_debug;
 		};
@@ -95,7 +95,7 @@ bcombat_fnc_fsm_trigger = {
 		_fsm setFSMVariable ["_event", _event];
 	};
 
-	if (bcombat_debug_enable) then {
+	if (bcombat_debug_enable && { 5 in bcombat_debug_levels }) then {
 		private _msg = format ["FSM event=%2, unit=%1, penalty=%3, timeout=%4", _unit, _event, _penalty, _timeout_max];
 		[_msg, 5] call bcombat_fnc_debug;
 	};
@@ -148,7 +148,7 @@ bcombat_fnc_process_danger_queue = {
 			if (!isNull _enemy && { _processed find _hash == -1 }) then {
 				_processed pushBack _hash;
 
-				if (bcombat_debug_enable) then {
+				if (bcombat_debug_enable && { 1 in bcombat_debug_levels }) then {
 					private _msg = format [
 						"bcombat_fnc_process_danger_queue() - Unit=%1, Enemy=%2, Cause=9, distance1=%3, distance2=%4",
 						_unit,
@@ -205,7 +205,7 @@ bcombat_fnc_process_danger_queue = {
 				_ret = _x;
 			};
 
-			if (bcombat_debug_enable) then {
+			if (bcombat_debug_enable && { 1 in bcombat_debug_levels }) then {
 				private _enemyDist = if (isNull _enemy) then { -1 } else { _unit distance _enemy };
 				private _msg = format [
 					"bcombat_fnc_process_danger_queue() - Unit=%1, Enemy=%2, Cause=%3, Penalty=%4, Penalty sum=%5, distance1=%6, distance2=%7",
@@ -284,7 +284,7 @@ bcombat_fnc_danger_handle_queue = {
 			}
 		}
 	) then {
-		if (bcombat_debug_enable) then {
+		if (bcombat_debug_enable && { 8 in bcombat_debug_levels }) then {
 			private _msg = format ["danger.fsm - OPEN FIRE: unit=%1, enemy=%2, distance=%3, angle=%4", _unit, _topEnemy, _dist, _ang];
 			[_msg, 8] call bcombat_fnc_debug;
 		};
