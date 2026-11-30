@@ -54,7 +54,16 @@ bcombat_cqb_radar_clock = [0.5, 2];
 
 // Compile all core libraries unconditionally so runtime false -> true toggling works
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\debug.sqf";
-call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\common.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\predicates.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\geometry.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\weapons.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\unit.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\cover.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\movement.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\hearing.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\grenades.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\cqb.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\event_handlers.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\suppression.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\fsm.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\task.sqf";

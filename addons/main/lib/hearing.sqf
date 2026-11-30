@@ -1,0 +1,130 @@
+// ----------------------------------------
+// bCombat Library: hearing.sqf
+// ----------------------------------------
+
+bcombat_fnc_danger = {
+	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
+
+	if (isNull _unit || { !alive _unit }) exitWith {};
+
+	private _grp = group _unit;
+	private _leader = leader _grp;
+
+	if (isNull _grp || { !local _grp } || { isPlayer _leader }) exitWith {};
+
+	if (
+		!(behaviour _leader in ["COMBAT", "STEALTH"])
+		&& { isNull _enemy || { _unit distance _enemy < bcombat_danger_distance } }
+	) then {
+		if (bcombat_debug_enable) then {
+			private _dist = if (isNull _enemy) then { -1 } else { _unit distance _enemy };
+			private _msg = format ["bcombat_fnc_danger() - unit=%1, enemy=%2, distance=%3", _unit, _enemy, _dist];
+			[_msg, 50] call bcombat_fnc_debug;
+		};
+
+		_grp setBehaviour "COMBAT";
+	};
+};
+
+bcombat_fnc_soundalert = {
+	params [
+		["_unit", objNull, [objNull]],
+		["_bullet", objNull, [objNull]],
+		["_pos", [], [[]]],
+		["_maxdist", 0, [0]]
+	];
+
+	if (isNull _unit || { count _pos < 2 } || { _maxdist <= 0 }) exitWith {};
+
+	private _units = (_pos nearEntities ["CAManBase", _maxdist]) - [_unit];
+
+	{
+		if (
+			[_x] call bcombat_fnc_is_ai_unit
+			&& { _x == leader _x }
+			&& { [_x, _unit] call bcombat_fnc_is_enemy }
+		) then {
+			private _posDist = _pos distance _x;
+			private _prec = [_x, _unit] call bcombat_fnc_knprec;
+
+			if (bcombat_debug_enable) then {
+				private _msg = format ["bcombat_fnc_soundalert() - unit = %1, bullet = %2, distance = %3, prec = %4", _unit, _bullet, _posDist, _prec];
+				[_msg, 60] call bcombat_fnc_debug;
+			};
+
+			[_x, _unit] call bcombat_fnc_reveal;
+
+			if (!(isPlayer (leader _x)) && { _prec >= 2 }) then {
+				private _grp = group _x;
+
+				// Switch to aware if needed
+				if (behaviour _x == "SAFE" && { local _grp }) then {
+					_grp setBehaviour "AWARE";
+				};
+
+				if (_posDist < bcombat_danger_distance) then {
+					[_x, objNull] call bcombat_fnc_danger;
+				};
+
+				if (_x getVariable ["bcombat_suppression_level", 0] < 5) then {
+					[_x, 10, 1, 0, 5 + random 10, 30 + random 30, objNull] call bcombat_fnc_fsm_trigger;
+				};
+
+				if (
+					_posDist < bcombat_investigate_max_distance
+					&& { _posDist > 25 }
+					&& { !([_x, _unit] call bcombat_fnc_is_visible) }
+					&& { time - (_x getVariable ["bcombat_investigate_time", -15]) > 15 }
+					&& { [_x, _pos] call bcombat_fnc_unit_can_inspect_pos }
+				) then {
+					private _nenemy = _x findNearestEnemy _x;
+
+					if (isNull _nenemy || { _nenemy == _unit } || { assignedTarget _x == _unit }) then {
+						[_x, _pos, _prec] call bcombat_fnc_investigate;
+					};
+				};
+			};
+		};
+	} forEach _units;
+}; 
+
+bcombat_fnc_investigate = {
+	params [["_leader", objNull, [objNull]], ["_pos", [], [[]]], ["_prec", 0, [0]]];
+
+	if (!bcombat_allow_investigate || { isNull _leader } || { count _pos < 2 }) exitWith {};
+
+	private _group = group _leader;
+	if (isNull _group) exitWith {};
+
+	private _groupUnits = units _group;
+	private _cnt = floor (random ((count _groupUnits) / 2));
+
+	private _sortable = _groupUnits apply { [_pos distanceSqr _x, _x] };
+	_sortable sort true;
+
+	{
+		private _unit = _x select 1;
+
+		if (
+			_cnt < 2
+			&& { local _unit }
+			&& { [_unit] call bcombat_fnc_is_ai_unit }
+			&& { canFire _unit }
+			&& { canMove _unit }
+			&& { !(fleeing _unit) }
+			&& { !(captive _unit) }
+			&& { !([_unit] call bcombat_fnc_has_task) }
+			&& { !([_unit] call bcombat_fnc_is_stopped) }
+		) then {
+			if (_prec > 5) then {
+				private _nearpos = [_pos, (_prec min ((_leader distance _pos) / 2)) max 5] call bcombat_fnc_random_pos;
+				_unit doMove _nearpos;
+			} else {
+				_unit doMove _pos;
+			};
+
+			_leader setVariable ["bcombat_investigate_time", time];
+			_cnt = _cnt + 1;
+		};
+	} forEach _sortable;
+};

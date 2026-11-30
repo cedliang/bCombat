@@ -207,11 +207,7 @@ bcombat_fnc_bullet_incoming =
 							if( !(isNil "_cover") ) then
 							{
 								// add to blacklist
-								private ["_blacklist"];
-								_blacklist = (group _unit) getVariable ["bcombat_cover_blacklist", []];
-								_blacklist set [count _blacklist, str (_cover select 0) ];
-								_blacklist set [count _blacklist, time + 15  ];
-								(group _unit)  setvariable ["bcombat_cover_blacklist", _blacklist];
+								[_unit, _cover select 0, 15] call bcombat_fnc_cover_blacklist_add;
 							
 								// no further cover search for some time
 								_unit setVariable ["bcombat_move_to_cover_checktime", time + 10 ];
@@ -451,4 +447,83 @@ bcombat_fnc_suppress = {
 	) then {
 		_unit suppressFor _duration;
 	};
+};
+
+bcombat_fnc_stance_set = {
+	params [
+		["_unit", objNull, [objNull]],
+		["_timeout_min", 0, [0]],
+		["_timeout_mid", 0, [0]],
+		["_timeout_max", 0, [0]]
+	];
+
+	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { "" };
+
+	private _stance = [_unit] call bcombat_fnc_stance_get;
+	private _speed = [_unit] call bcombat_fnc_speed;
+	private _st = "";
+	private _time = time;
+	private _task = [_unit] call bcombat_fnc_task_get_name;
+	private _expDest = expectedDestination _unit;
+	private _dest = if (count _expDest > 0) then { _expDest select 0 } else { [] };
+
+	switch (true) do {
+		// move to cover stance override
+		case (_task == "bcombat_fnc_task_move_to_cover" && { count _dest > 0 } && { _unit distance _dest > 5 } && { _speed > 0 }): {
+			_st = "Up";
+			_unit forceSpeed 20;
+		};
+
+		case (_time > _timeout_mid && { _speed >= 2.75 }): { // sprint
+			_st = "Up";
+		};
+
+		case (_time > _timeout_mid && { _stance in ["Middle", "Down", "Up"] && { unitPos _unit != "Auto" } }): {
+			_st = "Middle";
+		};
+
+		case (_time > _timeout_min && { _speed >= 0.8 }): {
+			_st = "Middle";
+		};
+
+		case (_time < _timeout_min): {
+			if ((getPosATL _unit) select 2 > 0.25) then {
+				_st = "Middle";
+			} else {
+				private _enemy = _unit findNearestEnemy _unit;
+
+				if (!(isNull _enemy) && { _unit distance _enemy < bcombat_stance_prone_min_distance }) then {
+					_st = "Middle";
+				} else {
+					_st = "Down";
+				};
+			};
+		};
+
+		case (_time < _timeout_max): {
+			_st = "Middle";
+		};
+
+		case (_time > _timeout_max): {
+			_st = "Auto";
+		};
+	};
+
+	if (bcombat_debug_enable) then {
+		private _msg = format [
+			"bcombat_fnc_stance_set() - unit=%1, stance=%2 (is=%5), current h=%3, speed=%4",
+			_unit,
+			_st,
+			((aimPos _unit) select 2) - ((getPosASL _unit) select 2),
+			_speed,
+			_stance
+		];
+		[_msg, 7] call bcombat_fnc_debug;
+	};
+
+	if (_st == _stance) then {
+		_st = "";
+	};
+
+	_st
 };
