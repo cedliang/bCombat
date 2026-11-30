@@ -1,444 +1,274 @@
 // -----------------------------------
-// DEBUG LEVELS: From 0-9 are reserved.
+// bCombat Debug, Telemetry & Diagnostics (MP-Safe)
 // -----------------------------------
-/*
-0 = unclassified messages
-1 =  bcombat FSM rinternal loop
-2 = Skill related messages
-3 = Target related messages
-4 = Cover related messaged
-5 = suppression.fsm event only
-6 = danger.fsm
-6 = tasks
-7 = stance
-8 = suppression help
-9 = Incoming fire messages
-10 = Event Handlers
-
-30 = Move to cover
-40 = Suppressive fire
-50 = danger (bcombat_fnc_danger)
-60 = hearing
-
-*/
+// DEBUG LEVELS (0-9 reserved):
+//  0 = unclassified / startup messages
+//  1 = bCombat FSM internal loop
+//  2 = Skill related messages
+//  3 = Target related messages
+//  4 = Cover related messages
+//  5 = suppression.fsm event only
+//  6 = tasks
+//  7 = stance
+//  8 = suppression help / open fire / return fire
+//  9 = Incoming fire messages
+// 10 = Event Handlers
+// 20 = Stop / overwatch
+// 30 = Move to cover
+// 40 = Suppressive fire
+// 50 = danger (bcombat_fnc_danger)
+// 60 = hearing (bcombat_fnc_soundalert)
 // -----------------------------------
 
-bcombat_fnc_debug =
-{
-	private [ "_msg", "_level"];
+if (isNil "bcombat_stats") then {
+	bcombat_stats = createHashMap;
+};
+if (isNil "bcombat_debug_markers") then {
+	bcombat_debug_markers = createHashMap;
+};
+if (isNil "bcombat_debug_show_text") then {
+	bcombat_debug_show_text = false;
+};
+if (isNil "bcombat_stats_handle") then {
+	bcombat_stats_handle = scriptNull;
+};
+if (isNil "bcombat_debug_marker_handle") then {
+	bcombat_debug_marker_handle = scriptNull;
+};
+if (isNil "bcombat_fps_handle") then {
+	bcombat_fps_handle = scriptNull;
+};
 
-	_level = _this select 1;
-	
-	if( bcombat_debug_enable && _level in bcombat_debug_levels) then
-	{
-		_msg = _this select 0;
-		
-		diag_log format["%1 [%2 v%3] Frame:%4 L%5: %6", time, bcombat_short_name, bcombat_version, diag_frameno, _level, _msg ];
-		
-		if (bcombat_debug_chat && { hasInterface }) then 
-		{
-			player globalChat format["%1 - %2", time, _msg ];
-		};
+// Emits filtered RPT logs and strictly local systemChat (never globalChat).
+// Accepts either a pre-formatted string or a lazy code block evaluated only when enabled.
+bcombat_fnc_debug = {
+	params [["_msg", "", ["", {}]], ["_level", 0, [0]]];
+
+	if (!bcombat_debug_enable) exitWith {};
+	if !(_level in bcombat_debug_levels) exitWith {};
+
+	private _text = if (_msg isEqualType {}) then { call _msg } else { _msg };
+
+	diag_log format ["%1 [%2 v%3] Frame:%4 L%5: %6", time, bcombat_short_name, bcombat_version, diag_frameNo, _level, _text];
+
+	if (bcombat_debug_chat && { hasInterface }) then {
+		systemChat format ["%1 - %2", time, _text];
 	};
 };
 
+// Headless-safe telemetry counter backed by missionNamespace HashMap `bcombat_stats`.
+// Guarded by bcombat_dev_mode so production runs incur zero allocation overhead.
 bcombat_fnc_increment_player_stat = {
-	private _player = player;
-	if (!isNull _player) then {
-		_player setVariable [_this, (_player getVariable [_this, 0]) + 1];
-	};
+	if (!bcombat_dev_mode) exitWith {};
+
+	private _key = if (_this isEqualType []) then { _this param [0, "", [""]] } else { _this };
+	if !(_key isEqualType "" && { _key != "" }) exitWith {};
+
+	bcombat_stats set [_key, (bcombat_stats getOrDefault [_key, 0]) + 1];
 };
 
+// Local-only HUD stats readout reading from bcombat_stats (never touches `player`).
 bcombat_fnc_stats = {
+	if (!hasInterface) exitWith {};
 
-	[] spawn {
+	if (!scriptDone bcombat_stats_handle) exitWith {};
 
-		while {true} do 
-		{
-			private _str2 = player getVariable ["bcombat_stats_throw_smoke", 0];
-			private _str3 = player getVariable ["bcombat_stats_move_cover", 0];
-			private _str5 = player getVariable ["bcombat_stats_fire", 0];
-			private _str6 = player getVariable ["bcombat_stats_return_fire", 0];
-			private _str7 = player getVariable ["bcombat_stats_suppress", 0];
-			private _str8 = player getVariable ["bcombat_stats_watch_six", 0];
-			private _str9 = player getVariable ["bcombat_stats_hear", 0];
-			private _str10 = player getVariable ["bcombat_stats_hear_grenade", 0];
-			private _str11 = player getVariable ["bcombat_stats_hear_raw", 0];
-			private _str12 = player getVariable ["bcombat_stats_incoming_bullets1", 0];
-			private _str13 = player getVariable ["bcombat_stats_incoming_bullets2", 0];
-			private _str14 = player getVariable ["bcombat_stats_incoming_bullets3", 0];
-			hintSilent format ["TIME: %1\n--------\nsmoke: %2\ncover: %3\nfire: %4\nreturn fire: %5\nsuppress: %6\nwatchsix: %7\nhear: %8\nhear grenade: %9\nhear RAW: %10\n BULLETS1: %11\n BULLETS2: %12\n BULLETS3: %13", time, _str2, _str3, _str5, _str6, _str7, _str8, _str9, _str10, _str11, _str12, _str13, _str14];
+	bcombat_stats_handle = [] spawn {
+		while { bcombat_dev_mode } do {
+			private _str2 = bcombat_stats getOrDefault ["bcombat_stats_throw_smoke", 0];
+			private _str3 = bcombat_stats getOrDefault ["bcombat_stats_move_cover", 0];
+			private _str5 = bcombat_stats getOrDefault ["bcombat_stats_fire", 0];
+			private _str6 = bcombat_stats getOrDefault ["bcombat_stats_return_fire", 0];
+			private _str7 = bcombat_stats getOrDefault ["bcombat_stats_suppress", 0];
+			private _str8 = bcombat_stats getOrDefault ["bcombat_stats_watch_six", 0];
+			private _str9 = bcombat_stats getOrDefault ["bcombat_stats_hear", 0];
+			private _str10 = bcombat_stats getOrDefault ["bcombat_stats_hear_grenade", 0];
+			private _str11 = bcombat_stats getOrDefault ["bcombat_stats_hear_raw", 0];
+			private _str12 = bcombat_stats getOrDefault ["bcombat_stats_incoming_bullets1", 0];
+			private _str13 = bcombat_stats getOrDefault ["bcombat_stats_incoming_bullets2", 0];
+			private _str14 = bcombat_stats getOrDefault ["bcombat_stats_incoming_bullets3", 0];
+
+			hintSilent format [
+				"TIME: %1\n--------\nsmoke: %2\ncover: %3\nfire: %4\nreturn fire: %5\nsuppress: %6\nwatchsix: %7\nhear: %8\nhear grenade: %9\nhear RAW: %10\nBULLETS1: %11\nBULLETS2: %12\nBULLETS3: %13",
+				round time, _str2, _str3, _str5, _str6, _str7, _str8, _str9, _str10, _str11, _str12, _str13, _str14
+			];
 			sleep 1;
 		};
+
+		bcombat_stats_handle = scriptNull;
 	};
 };
 
+// Removes all local Draw3D / marker / stats overlays cleanly.
+bcombat_fnc_debug_stop = {
+	if (!isNil "bcombat_debug_draw3d_eh") then {
+		removeMissionEventHandler ["Draw3D", bcombat_debug_draw3d_eh];
+		bcombat_debug_draw3d_eh = nil;
+	};
 
-bcombat_fnc_debug_text = 
-{
-	sleep 1;
+	if (!scriptDone bcombat_debug_marker_handle) then {
+		terminate bcombat_debug_marker_handle;
+	};
+	bcombat_debug_marker_handle = scriptNull;
 
-	while {true} do 
 	{
-		private ["_x"];
-		
-		waitUntil { bcombat_enable };
-		{
-			if(  !(_x getVariable["bcombat_text_debug", false]) && [_x] call bcombat_fnc_is_active) then // [_x] call bcombat_fnc_is_active &&
+		deleteMarkerLocal _y;
+	} forEach bcombat_debug_markers;
+	bcombat_debug_markers = createHashMap;
+
+	if (!scriptDone bcombat_stats_handle) then {
+		terminate bcombat_stats_handle;
+	};
+	bcombat_stats_handle = scriptNull;
+};
+
+// Single hasInterface-only Draw3D MissionEH + *Local map marker overlay (zero global objects/markers).
+bcombat_fnc_debug_balloons = {
+	if (!hasInterface) exitWith {};
+
+	if (isNil "bcombat_debug_draw3d_eh") then {
+		bcombat_debug_draw3d_eh = addMissionEventHandler ["Draw3D", {
+			if (!bcombat_enable || { !bcombat_dev_mode } || { visibleMap }) exitWith {};
+
+			private _camPos = positionCameraToWorld [0, 0, 0];
+			private _maxDistSqr = 150 * 150;
+
 			{
-				_x setVariable["bcombat_text_debug", true];
-				
-				_nul = [_x] spawn
-				{
-					disableserialization;
-					private ["_unit", "_text","_pos","_display","_control","_w","_h","_minsDis","_dis","_alpha","_pos2D", "_color", "_marker"];
-					
-					_unit = _this select 0;
-					if (isnil "BIS_fnc_3dCredits_n") then {BIS_fnc_3dCredits_n = 2733;};
-
-					BIS_fnc_3dCredits_n cutrsc ["rscDynamicText","plain"];
-					BIS_fnc_3dCredits_n = BIS_fnc_3dCredits_n + 1;
-
-					_display = uinamespace getvariable "BIS_dynamicText";
-					_control = _display displayctrl 9999;
-
-					_w = 1;
-					_h = 1.33;
-					_fadeDis = 150;
-					
-					
-					if( isNil { _unit getVariable "bcombat_debug_marker" } ) then
-					{
-						if( (side _unit) getFriend WEST < 0.6 ) then { _color = "ColorRed"; } else { _color = "ColorBlue"; };
-						
-						_marker = createMarker[ format["bcombat_markers_%1", _unit], position _unit];
-						_marker setMarkerShape "ICON";
-						_marker setMarkerType "mil_triangle";
-						_marker setMarkerColor _color;
-
-						_unit setVariable ["bcombat_debug_marker", _marker ];
-					}
-					else
-					{
-						_marker = _unit getVariable "bcombat_debug_marker";
-					};
-
-					while { alive _unit} do 
-					{
-						_pos = position _unit;
-						_dis = player distance _pos;
-						_alpha = (_dis / _fadeDis) min 1;
-						_pos2D = worldtoscreen _pos;
-						
-
-						if (  ! ( visibleMap ) && count _pos2D  > 0 ) then
-						{
-							_level = _unit getVariable ["bcombat_suppression_level", 0];
-						
-							switch ( true ) do
-							{
-								case ( fleeing _unit ): { _color =  "#FF00FF"; };
-								case ( _level == 0 ): { _color =  "#FFFFFF"; };
-								case ( _level <= 25 ): { _color =  "#00CC00"; };
-								case ( _level <= 50 ): { _color =  "#5555CC"; };
-								case ( _level <= 75 ): { _color =  "#CCCC00"; };
-								case ( _level <= 100 ): { _color =  "#CC0000"; };
-							};
-			
-							_tgt = assignedTarget _unit;
-							if(isnull _tgt) then { _tgt = "";};
-
-							_tpos = (expecteddestination _unit) select 0;
-							_mode = (expecteddestination _unit) select 1;
-							_cmd = currentCommand _unit;
-							_d = _unit distance _tpos;
-								
-							_task = "none";
-							_t = _unit getVariable ["bcombat_task", nil];
-							if( !(isNil "_t") ) then { _task = _t select 1; };
-							
-							_tgt = assignedtarget _unit;
-							_tgt_dist =0;
-							_kn =0;
-							if(isNull _tgt ) then
-							{
-								_tgt = "";
-	
-								
-							}
-							else
-							{
-								_tgt_dist = _unit distance _tgt;
-								_kn = _unit knowsabout _tgt;
-							};
-							
-							_text = format["<t color='%1' size='0.42'>
-								%2 Ld=%5<br/>
-								Dmg=%18 Stp=%9 dst=%19<br/>
-								lv=%3 (t=%4) Ac=%6 Cr=%7 Gn=%8<br/>
-								Fle=%10 Atk=%11 Hid=%12<br/>
-								%13 %14<br/>
-								Cmd=%15 Mode=%23<br/>
-								Tgt=%17 d=%21 kn=%22<br/>
-								Tsk=%16<br/>
-								Rng=%20<br/>
-								OW=%24<br/>
-								form=%25<br/>
-								</t>",
-								
-								_color,
-								
-								_unit,
-								_level, 
-								( (_unit getVariable ["bcombat_suppression_timeout_mid", 0 ]) - time) max 0,
-								formationleader _unit,
-								
-								ceil( (_unit skill "aimingAccuracy") * 10) / 10, 
-								ceil( (_unit skill "courage") * 10) / 10, 
-								ceil( (_unit skill "general") * 10) / 10,
-								
-								[_unit] call bcombat_fnc_is_stopped,
-								fleeing _unit, 
-								attackenabled _unit,
-								isHidden _unit,
-								
-								combatmode _unit,
-								behaviour _unit,
-								currentCommand _unit,
-								_task,
-								
-								format["%1", _tgt],
-								ceil( damage _unit * 10) / 10,
-								_d,
-								[_unit ] call bcombat_weapon_max_range,
-								_tgt_dist,
-								_kn,
-								_mode,
-								_unit getVariable["bcombat_stop_overwatch", false],
-								[_unit] call bcombat_fnc_in_formation
-							];
-								
-							_control ctrlsetposition [
-								(_pos2D select 0) - _w/2,
-								(_pos2D select 1) - _h/2,
-								_w,
-								_h
-							];
-
-							_control ctrlsetstructuredtext parsetext ( format ["%1", _text ] );
-							_control ctrlsetfade _alpha;
-							_control ctrlcommit 0.01;
-						}
-						else
-						{
-							if( fleeing _unit) then 
-							{
-								_marker setMarkerType "mil_dot";
-							}
-							else
-							{
-								_marker setMarkerType "mil_triangle";
-								_marker setMarkerDir (getdir _unit);
-							};
-							
-							_marker setMarkerPos _pos;
-							
-							_control ctrlsetfade 1;
-							_control ctrlcommit 0.01;
+				if (alive _x && { !(_x isKindOf "VirtualMan_F") } && { _x getVariable ["bcombat_initialized", false] }) then {
+					private _pos = ASLToAGL (getPosASLVisual _x);
+					if ((_camPos distanceSqr _pos) <= _maxDistSqr) then {
+						private _level = _x getVariable ["bcombat_suppression_level", 0];
+						private _color = switch (true) do {
+							case (fleeing _x): { [0.9, 0.0, 0.9, 0.95] };
+							case (_level == 0): { [1, 1, 1, 0.9] };
+							case (_level <= 25): { [0.1, 0.9, 0.1, 0.95] };
+							case (_level <= 50): { [0.2, 0.4, 1.0, 0.95] };
+							case (_level <= 75): { [0.95, 0.9, 0.1, 0.95] };
+							default { [0.95, 0.15, 0.15, 0.95] };
 						};
 
-						sleep 0.1;
+						private _label = if (bcombat_debug_show_text) then {
+							private _taskName = [_x] call bcombat_fnc_task_get_name;
+							if (_taskName == "") then { _taskName = "none"; };
+							format [
+								"%1 lv=%2 ac=%3 %4 %5 tsk=%6%7",
+								_x,
+								_level,
+								(round ((_x skill "aimingAccuracy") * 10)) / 10,
+								behaviour _x,
+								combatMode _x,
+								_taskName,
+								["", " [OW]"] select (_x getVariable ["bcombat_stop_overwatch", false])
+							]
+						} else {
+							format [
+								"lv=%1%2",
+								_level,
+								["", " [OW]"] select (_x getVariable ["bcombat_stop_overwatch", false])
+							]
+						};
+
+						private _iconPos = [_pos select 0, _pos select 1, (_pos select 2) + 2.2];
+						drawIcon3D ["\a3\ui_f\data\map\markers\military\dot_ca.paa", _color, _iconPos, 0.6, 0.6, 0, _label, 1, 0.032, "RobotoCondensed"];
 					};
-					
-					_control ctrlsetfade 1;
-					_control ctrlcommit 0.01;
-					
-					_marker = ( _unit getVariable "bcombat_debug_marker" );
-					_marker setMarkerType "mil_destroy";
 				};
+			} forEach allUnits;
+		}];
+	};
+
+	if (scriptDone bcombat_debug_marker_handle) then {
+		bcombat_debug_marker_handle = [] spawn {
+			while { bcombat_dev_mode } do {
+				if (bcombat_enable && { visibleMap }) then {
+					private _activeKeys = createHashMap;
+
+					{
+						if (alive _x && { !(_x isKindOf "VirtualMan_F") } && { _x getVariable ["bcombat_initialized", false] }) then {
+							private _key = str _x;
+							_activeKeys set [_key, true];
+
+							private _marker = bcombat_debug_markers get _key;
+							if (isNil "_marker") then {
+								_marker = createMarkerLocal [format ["bcombat_local_m_%1", _key], getPosATL _x];
+								_marker setMarkerShapeLocal "ICON";
+								_marker setMarkerTypeLocal "mil_triangle";
+								_marker setMarkerColorLocal (["ColorBlue", "ColorRed"] select ((side _x) getFriend west < 0.6));
+								bcombat_debug_markers set [_key, _marker];
+							};
+
+							_marker setMarkerPosLocal (getPosATL _x);
+							if (fleeing _x) then {
+								_marker setMarkerTypeLocal "mil_dot";
+							} else {
+								_marker setMarkerTypeLocal "mil_triangle";
+								_marker setMarkerDirLocal (getDir _x);
+							};
+						};
+					} forEach allUnits;
+
+					// Remove local markers for dead or deleted units
+					private _staleKeys = [];
+					{
+						if !(_x in _activeKeys) then {
+							deleteMarkerLocal _y;
+							_staleKeys pushBack _x;
+						};
+					} forEach bcombat_debug_markers;
+
+					{
+						bcombat_debug_markers deleteAt _x;
+					} forEach _staleKeys;
+				};
+
+				sleep 0.5;
 			};
-			
-		} foreach allUnits;
-		
-		sleep 5;
-	};
-	
-};
-
-bcombat_fnc_debug_balloons = 
-{
-	private ["_handle"];
-
-	_handle = [] spawn 
-	{
-		private ["_ball", "_marker", "_level", "_x", "_nul", "_color"];
-		
-		while { true } do
-		{
-			waitUntil { bcombat_enable };
 
 			{
-				if( [_x] call bcombat_fnc_is_active) then
-				{
-					if( isNil { _x getVariable "bcombat_debug_ball" } ) then
-					{
-						_ball = "Sign_Sphere25cm_F" createvehicle getposATL _x;  
-						//_ball setObjectTexture [0,"#(argb,8,8,3)color(0.99,0.99,0.99,0.7,ca)"];  // white
-						_ball attachTo [_x,[0,0,2.2]];   
-						//_ball hideobject true;  
-						
-						if( (side _x) getFriend WEST < 0.6 ) then { _color = "ColorRed"; } else { _color = "ColorBlue"; };
-						
-						_marker = createMarker[ format["bcombat_markers_%1", _x], position _x];
-						_marker setMarkerShape "ICON";
-						_marker setMarkerType "mil_triangle";
-						_marker setMarkerColor _color;
-
-						_x setVariable ["bcombat_debug_ball", _ball ];
-						_x setVariable ["bcombat_debug_marker", _marker ];
-
-					}
-					else
-					{
-						_ball = _x getVariable "bcombat_debug_ball";
-						_marker = _x getVariable "bcombat_debug_marker";
-					};
-
-					if ( visibleMap  ) then
-					{
-						_marker setMarkerPos (position _x);
-						
-						if( fleeing _x) then 
-						{
-							_marker setMarkerType "mil_dot";
-						}
-						else
-						{
-							_marker setMarkerType "mil_triangle";
-							_marker setMarkerDir (getDir _x);
-						};
-					};
-	
-					_level = _x getVariable ["bcombat_suppression_level", 0];
-				
-					switch ( true ) do
-					{
-		
-						case ( fleeing _x ): {  
-							_ball hideobject false;  
-							_ball setObjectTexture [0,"#(argb,8,8,3)color(0.9,0.0,0.9,0.95,ca)"];  // purple
-						};
-						
-						case ( _level == 0 ): {  
-							_ball hideobject false;  
-							_ball setObjectTexture [0,"#(argb,8,8,3)color(1,1,1,1)"];  // white
-						};
-						
-						case ( _level <= 25 ): {  
-							_ball hideobject false;  
-							_ball setObjectTexture [0,"#(argb,8,8,3)color(0.1,0.9,0.1,0.95,ca)"];  // green
-						};
-					
-						case ( _level <= 50 ): {  
-							_ball hideobject false; 
-							_ball setObjectTexture [0,"#(argb,8,8,3)color(0.1,0.1,0.9,0.95,ca)"];  // blue
-						};
-						
-						case ( _level <= 75 ): {  
-							_ball hideobject false; 
-							_ball setObjectTexture [0,"#(argb,8,8,3)color(0.9,0.9,0.1,0.95,ca)"]; //yellow
-						};
-						
-						case ( _level <= 100 ): {  
-							_ball hideobject false; 
-							_ball setObjectTexture [0,"#(argb,8,8,3)color(0.9,0.1,0.1,0.95,ca)"]; //red  
-						};
-					};
-					
-					// Stop / overwatch
-					_so = _x getVariable["bcombat_stop_overwatch", false];
-					_ball_so = _x getVariable ["bcombat_debug_ball_so", objNull ];
-						
-					if( _so ) then
-					{
-					
-						if( isNull _ball_so ) then {
-
-							_ball_so = "Sign_Sphere25cm_F" createvehicle getposATL _x;  
-							_ball_so hideobject false;  
-							_ball_so setObjectTexture [0,"#(argb,8,8,3)color(1,1,1,1)"];  // white
-							_ball_so attachTo [_x,[0,0,2.7]];  
-							_x setVariable ["bcombat_debug_ball_so", _ball_so ];
-						};
-					}
-					else
-					{
-						if( !(isNull _ball_so) ) then {
-							deletevehicle _ball_so;
-						};
-					};
-				
-				}
-				else
-				{
-					if(  !(isNil { _x getVariable "bcombat_debug_ball" })  ) then
-					{
-						deleteVehicle ( _x getVariable "bcombat_debug_ball" );
-						deleteMarker( _x getVariable "bcombat_debug_marker" );
-						deletevehicle ( _x getVariable ["bcombat_debug_ball_so", objNull ] );
-					};
-				};
-				
-				
-			} foreach allUnits;
-
-			{
-				if( !([_x] call bcombat_fnc_is_active) && ! ( isNil { _x getVariable "bcombat_debug_ball" } ) ) then
-				{
-					deleteVehicle ( _x getVariable "bcombat_debug_ball" );
-					deleteMarker( _x getVariable "bcombat_debug_marker" );
-					deletevehicle ( _x getVariable ["bcombat_debug_ball_so", objNull ] );
-				};
-				
-			} foreach allDead;
-			
-
-			
-			sleep 1;
+				deleteMarkerLocal _y;
+			} forEach bcombat_debug_markers;
+			bcombat_debug_markers = createHashMap;
+			bcombat_debug_marker_handle = scriptNull;
 		};
 	};
 };
 
-bcombat_fnc_fps = 
-{
-	private ["_min", "_minfps", "_t0", "_t1", "_sum", "_dt"];
-	
-	sleep 1;
-	
-	_min = -1;
-	_minfps = -1;
-	_t0 = 0;
-	_t1 = 0;
-	_sum = 0;
-	_dt=0;
-	bcombat_fnc_is_active  = {true};
+// Detailed 3D overlay toggle (reuses the single Draw3D MissionEH instead of spawning per-unit threads).
+bcombat_fnc_debug_text = {
+	if (!hasInterface) exitWith {};
+	bcombat_debug_show_text = true;
+	call bcombat_fnc_debug_balloons;
+};
 
-	while {true } do {
-		
-		_t0 = time;
-		sleep .1;
-		
-		_t1 = time;
-		_dt = _dt + _t1 - _t0;
-		_minfps = diag_fpsmin;
-		_sum = _sum + (diag_fps * (_t1 - _t0));
+// Local-only FPS readout (no longer mutates bcombat_fnc_is_active).
+bcombat_fnc_fps = {
+	if (!hasInterface) exitWith {};
+	if (!scriptDone bcombat_fps_handle) exitWith {};
 
-		if(_min == -1 || _minfps < _min) then 
-		{
-			_min = _minfps;
+	bcombat_fps_handle = [] spawn {
+		sleep 1;
+
+		private _min = -1;
+		private _sum = 0;
+		private _dt = 0;
+
+		while { bcombat_dev_mode } do {
+			private _t0 = diag_tickTime;
+			sleep 0.1;
+			private _t1 = diag_tickTime;
+			private _step = (_t1 - _t0) max 0.001;
+
+			_dt = _dt + _step;
+			private _minfps = diag_fpsMin;
+			_sum = _sum + (diag_fps * _step);
+
+			if (_min == -1 || { _minfps < _min }) then {
+				_min = _minfps;
+			};
+
+			private _msg = format ["Time: %1\nFPS: %2\nFPS MIN: %3\nFPS AVG: %4", round time, round diag_fps, round _min, round (_sum / _dt)];
+			hintSilent _msg;
 		};
-		
-		_msg = format["Time: %1\n FPS: %2\nFPS MIN: %3\nFPS AVG: %4", round(time), round(diag_fps), round(_min), round(_sum / _dt)];
-		hintsilent _msg;
+
+		bcombat_fps_handle = scriptNull;
 	};
 };

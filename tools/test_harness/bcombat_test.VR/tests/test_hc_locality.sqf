@@ -9,9 +9,18 @@ if (!_hcReady) exitWith {
 
 private _hcOwner = owner HC1;
 
-// Probe HC1 directly to verify R2 role detection, headless debug defaults, and synced CBA Settings.
+// Probe HC1 directly to verify R2 role detection, headless debug defaults, synced CBA Settings,
+// and R13 headless bcombat_stats HashMap telemetry.
 BCT_hcProbeResult = nil;
 [{
+	private _origDev = bcombat_dev_mode;
+	bcombat_dev_mode = true;
+	bcombat_stats deleteAt "bcombat_stats_hc_probe";
+	"bcombat_stats_hc_probe" call bcombat_fnc_increment_player_stat;
+	private _hcStatVal = bcombat_stats getOrDefault ["bcombat_stats_hc_probe", 0];
+	bcombat_stats deleteAt "bcombat_stats_hc_probe";
+	bcombat_dev_mode = _origDev;
+
 	BCT_hcProbeResult = [
 		!isNil "bcombat_init_done" && { bcombat_init_done },
 		call bcombat_fnc_get_role,
@@ -19,7 +28,9 @@ BCT_hcProbeResult = nil;
 		bcombat_debug_chat,
 		bcombat_smoke_grenades_additional_number,
 		bcombat_smoke_grenades_distance,
-		bcombat_smoke_grenades_timeout
+		bcombat_smoke_grenades_timeout,
+		bcombat_stats isEqualType createHashMap,
+		_hcStatVal
 	];
 	publicVariableServer "BCT_hcProbeResult";
 }] remoteExec ["call", _hcOwner];
@@ -34,7 +45,9 @@ if (_probeReceived) then {
 		"_hcDebugChat",
 		"_hcSmokeAdd",
 		"_hcSmokeDist",
-		"_hcSmokeTimeout"
+		"_hcSmokeTimeout",
+		"_hcStatsMap",
+		"_hcStatVal"
 	];
 	[_hcInitDone, "bcombat_init_done should be true on HC1"] call BCT_assertTrue;
 	[_hcRole, "HC", "bcombat_fnc_get_role should return HC on Headless Client"] call BCT_assertEqual;
@@ -43,6 +56,8 @@ if (_probeReceived) then {
 	[_hcSmokeAdd, 0, "bcombat_smoke_grenades_additional_number should be 0 on HC1"] call BCT_assertEqual;
 	[_hcSmokeDist, [75, 250, 0], "bcombat_smoke_grenades_distance should be [75, 250, 0] on HC1"] call BCT_assertEqual;
 	[_hcSmokeTimeout, [30, 10], "bcombat_smoke_grenades_timeout should be [30, 10] on HC1"] call BCT_assertEqual;
+	[_hcStatsMap, "bcombat_stats should be a HashMap on HC1"] call BCT_assertTrue;
+	[_hcStatVal, 1, "bcombat_fnc_increment_player_stat should increment bcombat_stats on HC1 without player errors"] call BCT_assertEqual;
 };
 BCT_hcProbeResult = nil;
 

@@ -81,4 +81,34 @@ private _initialized = [_unit, 8] call BCT_waitUnitInit;
 [bcombat_smoke_grenades_distance, [75, 250, 0], "bcombat_smoke_grenades_distance should restore to [75, 250, 0]"] call BCT_assertEqual;
 [bcombat_debug_levels, [0], "bcombat_debug_levels should restore to [0]"] call BCT_assertEqual;
 
+// 8. R13 MP-safe debug, telemetry HashMap, lazy gating, and headless overlay isolation.
+[!isNil "bcombat_stats" && { bcombat_stats isEqualType createHashMap }, "bcombat_stats should be a missionNamespace HashMap"] call BCT_assertTrue;
+
+private _origDevMode = bcombat_dev_mode;
+bcombat_dev_mode = false;
+bcombat_stats deleteAt "bcombat_stats_r13_test";
+"bcombat_stats_r13_test" call bcombat_fnc_increment_player_stat;
+[!("bcombat_stats_r13_test" in bcombat_stats), "bcombat_fnc_increment_player_stat should no-op when bcombat_dev_mode is false"] call BCT_assertTrue;
+
+bcombat_dev_mode = true;
+"bcombat_stats_r13_test" call bcombat_fnc_increment_player_stat;
+"bcombat_stats_r13_test" call bcombat_fnc_increment_player_stat;
+[bcombat_stats getOrDefault ["bcombat_stats_r13_test", 0], 2, "bcombat_stats should increment cleanly on Dedicated without player object"] call BCT_assertEqual;
+bcombat_stats deleteAt "bcombat_stats_r13_test";
+bcombat_dev_mode = _origDevMode;
+
+// Lazy level gating in bcombat_fnc_debug must skip code evaluation when level is disabled.
+BCT_r13_lazyEval = false;
+[{ BCT_r13_lazyEval = true; "lazy" }, 99] call bcombat_fnc_debug;
+[BCT_r13_lazyEval, "bcombat_fnc_debug should not evaluate lazy message code for disabled debug level"] call BCT_assertFalse;
+BCT_r13_lazyEval = nil;
+
+// Headless overlay / FPS entrypoints must be safe no-ops and never clobber bcombat_fnc_is_active.
+call bcombat_fnc_debug_balloons;
+call bcombat_fnc_debug_text;
+call bcombat_fnc_stats;
+call bcombat_fnc_fps;
+[isNil "bcombat_debug_draw3d_eh", "headless server must not attach Draw3D debug handler"] call BCT_assertTrue;
+[[objNull] call bcombat_fnc_is_active, "bcombat_fnc_fps must not overwrite bcombat_fnc_is_active"] call BCT_assertFalse;
+
 [[_unit]] call BCT_cleanup;

@@ -904,8 +904,20 @@ private _catDiag = ["bCombat", "Diagnostics"];
 [
 	"bcombat_dev_mode",
 	"CHECKBOX",
-	["Developer Visual Overlays", "Enable legacy developer debug balloons and stats panel on machines with an interface."],
+	["Developer Visual Overlays", "Enable local Draw3D/map developer overlays and bcombat_stats telemetry counters."],
 	_catDiag,
 	false,
-	0
+	0,
+	{
+		params ["_value"];
+		if (isNil "bcombat_postinit_done") exitWith {};
+		if (_value) then {
+			if (hasInterface && { bcombat_enable }) then {
+				call bcombat_fnc_debug_balloons;
+				call bcombat_fnc_stats;
+			};
+		} else {
+			call bcombat_fnc_debug_stop;
+		};
+	}
 ] call CBA_fnc_addSetting;
