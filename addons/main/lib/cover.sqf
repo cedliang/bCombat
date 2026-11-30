@@ -151,18 +151,3 @@ bcombat_fnc_cover_blacklist_add = {
 
 	_array
 };
-
-bcombat_fnc_cover_blacklist_has = {
-	params ["_unitOrGroup", "_pos"];
-
-	private _grp = if (_unitOrGroup isEqualType grpNull) then { _unitOrGroup } else { group _unitOrGroup };
-	if (isNull _grp) exitWith { false };
-
-	private _array = [_grp] call bcombat_fnc_cover_blacklist_purge;
-	(str _pos) in _array
-};
-
-// Compatibility alias for legacy `_unit call bcombat_fnc_blacklist_purge` callers.
-bcombat_fnc_blacklist_purge = {
-	_this call bcombat_fnc_cover_blacklist_purge
-};

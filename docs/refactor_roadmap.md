@@ -15,7 +15,7 @@
 7. **Dead First-Contact Ambush Bonus (R10)**: Drop the unreachable lines 62–65 in `bcombat_fnc_bullet_incoming` to preserve current gameplay balance (can be intentionally designed and reintroduced later if desired).
 8. **Compatibility & Naming Policy**:
    - Keep existing `bcombat_*` configuration variable names stable across the CBA Settings migration so existing mission scripts continue to work.
-   - When normalizing legacy helper names to `bcombat_fnc_*` (`bcombat_is_on_foot`, `bcombat_is_targetable`, `bcombat_weapon_max_range`), keep thin one-line compatibility aliases (e.g., `bcombat_is_on_foot = bcombat_fnc_is_on_foot;`).
+   - When normalizing legacy helper names to `bcombat_fnc_*` (`bcombat_is_on_foot`, `bcombat_weapon_max_range`), keep thin one-line compatibility aliases (e.g., `bcombat_is_on_foot = bcombat_fnc_is_on_foot;`).
 
 ---
 
@@ -304,14 +304,15 @@ flowchart TD
 ---
 
 ### R12. Hot-Path Performance & Terrain Query Pass (Cover, Urban Threshold, Predicates, LOS, CQB) ✅
-- **Status**: **Done** (`0602113`, on `refactor_r12`) — verified with `hemtt check` (`warning[L-S18]` and all `help` hints in touched files cleared), `hemtt build --no-bin`, `run_tests.py self-test`, and live `run_tests.py --hc` (10/10 passing, `Script Errors: 0`, including `test_cover_geometry.sqf` covering script-placed `Land_Cargo_House_V1_F` cover/urban detection, `getRelDir`, `vectorMagnitude`, visibility raycasts, and `nearEntities` CQB targets).
+- **Status**: **Done** (`0602113`, on `refactor_r12`) — verified with `hemtt check` (`warning[L-S18]` and all `help` hints in touched files cleared), `hemtt build --no-bin`, `run_tests.py self-test`, and live `run_tests.py --hc` (10/10 passing, `Script Errors: 0`, including `test_cover_geometry.sqf` covering script-placed `Land_Cargo_House_V1_F` cover/urban detection, cover blacklist filtering, `getRelDir`, visibility raycasts, and `nearEntities` CQB targets).
 - **Files**: `addons/main/lib/cover.sqf`, `addons/main/lib/maintenance.sqf`, `addons/main/lib/predicates.sqf`, `addons/main/lib/geometry.sqf`, `addons/main/lib/cqb.sqf`, `addons/main/lib/fsm.sqf`
 - **Proposed Refactor**:
   - **Cover & urban building queries (behavior-evaluated)**: Fix `find_cover_pos`'s broken array subtractions (`nearTargets`/`_blacklist` subtracted from objects), use `_building buildingPos -1` + `distanceSqr`, and evaluate `nearestTerrainObjects` vs `nearObjects ["House", ...]` carefully — note `nearestTerrainObjects` omits Eden/Zeus-placed buildings (e.g., Antistasi outposts), so either combine `nearestTerrainObjects` + `nearObjects ["House", ...]` or keep `nearObjects ["House", 75]` for urban threshold after testing on a real map with editor-placed structures.
   - Compute `nearTargets 500` lazily in `process_danger_queue` only when Cause `0` is present.
   - Reorder fast checks in `is_active` + `side _unit != civilian`, switch to `getRelDir`, `vectorMagnitude`, `nearEntities`, cached `eyePos`/`aimPos` + `distanceSqr`, and hoist loop-invariant checks in `targets`/`cqb`.
+  - Remove unused `bcombat_fnc_speed` and `bcombat_fnc_is_alive`, the test-only `bcombat_fnc_cover_blacklist_has`, and the `bcombat_is_targetable` and `bcombat_fnc_blacklist_purge` wrappers. Call `bcombat_is_on_foot` and `bcombat_fnc_cover_blacklist_purge` directly.
 - **Behavioral Impact**: Functionally equivalent (with explicit check on editor-placed buildings), substantial CPU savings in dense firefights.
-- **Tests**: Full `--hc` suite green + explicit VR test verifying editor/script-placed `"House"` objects still register in cover/urban detection, plus `relativeDirTo*` and `speed` contract checks.
+- **Tests**: Full `--hc` suite green + explicit VR test verifying editor/script-placed `"House"` objects still register in cover/urban detection, blacklisted positions are skipped, and `relativeDirTo*` returns the expected bearings.
 
 ---
 

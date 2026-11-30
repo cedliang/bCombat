@@ -1,7 +1,7 @@
 // ----------------------------------------
 // bCombat Library: geometry.sqf
 // ----------------------------------------
-// Visibility raycasts, bearings, speed, perception, and reveal helpers.
+// Visibility raycasts, bearings, perception, and reveal helpers.
 
 bcombat_fnc_knprec = {
 	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
@@ -43,11 +43,6 @@ bcombat_fnc_is_visible_simple = {
 	private _aim2 = aimPos _o2;
 
 	!(terrainIntersectASL [_aim1, _aim2]) && { !(lineIntersects [_aim1, _aim2, _o1, _o2]) }
-};
-
-bcombat_fnc_speed = {
-	params [["_unit", objNull, [objNull]]];
-	vectorMagnitude (velocity _unit)
 };
 
 // Signed relative bearing in [-180, 180] degrees using native getRelDir.

@@ -1,5 +1,5 @@
 // R12 contract test: editor/script-placed House cover & urban detection,
-// native getRelDir/vectorMagnitude geometry, cached raycasts, predicates, and CQB targets.
+// native getRelDir bearings, cached raycasts, predicates, and CQB targets.
 
 private _savedDangerMax = bcombat_danger_max_distance;
 private _savedDegrade = bcombat_degradation_distance;
@@ -44,7 +44,6 @@ if (!isNil "_coverHouse") then {
 	[(_coverHouse select 0) in _housePositions, "cover position should match buildingPos slot"] call BCT_assertTrue;
 
 	[_unit, _coverHouse select 0, 15] call bcombat_fnc_cover_blacklist_add;
-	[[_unit, _coverHouse select 0] call bcombat_fnc_cover_blacklist_has, "cover position should be blacklisted after add"] call BCT_assertTrue;
 
 	private _coverAfterBlacklist = [_unit, _enemy, [40, 30]] call bcombat_fnc_find_cover_pos;
 	[isNil "_coverAfterBlacklist", "blacklisted single House should not be returned again"] call BCT_assertTrue;
@@ -74,7 +73,7 @@ private _urbanCleared = [{ count (_unit nearObjects ["House", 75]) < 4 }, 2, 0.0
 private _allHousesCleared = [{ count (_unit nearObjects ["House", 75]) == 0 }, 2, 0.05] call BCT_waitUntil;
 [_allHousesCleared, "all deleted houses should clear from nearObjects before visibility checks"] call BCT_assertTrue;
 
-// 3. Geometry contracts: native getRelDir signed/unsigned bearings, vectorMagnitude speed, visibility.
+// 3. Geometry contracts: native getRelDir signed/unsigned bearings and visibility.
 private _uPos = getPosATL _unit;
 _unit setDir 0;
 
@@ -94,7 +93,6 @@ _enemy setPosATL [_uPos select 0, (_uPos select 1) - 50, 0]; // Due South
 [[_unit, _enemy] call bcombat_fnc_relativeDirTo, 180, 1, "due South unsigned relativeDirTo should be ~180"] call BCT_assertNear;
 [abs ([_unit, _enemy] call bcombat_fnc_relativeDirTo_signed), 180, 1, "due South signed relativeDirTo magnitude should be ~180"] call BCT_assertNear;
 
-[[_unit] call bcombat_fnc_speed, vectorMagnitude (velocity _unit), 0.001, "bcombat_fnc_speed should match vectorMagnitude (velocity)"] call BCT_assertNear;
 [[_unit, _enemy] call bcombat_fnc_is_visible, "unobstructed VR line of sight should pass is_visible"] call BCT_assertTrue;
 [[_unit, _enemy] call bcombat_fnc_is_visible_head, "unobstructed VR line of sight should pass is_visible_head"] call BCT_assertTrue;
 [[_unit, _enemy] call bcombat_fnc_is_visible_simple, "unobstructed VR line of sight should pass is_visible_simple"] call BCT_assertTrue;

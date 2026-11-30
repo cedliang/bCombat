@@ -104,7 +104,7 @@ bcombat_fnc_update_leader_attack = {
 
 	if (_unit != leader _unit) exitWith {};
 
-	_unit call bcombat_fnc_blacklist_purge;
+	_unit call bcombat_fnc_cover_blacklist_purge;
 
 	if !(fleeing _unit) then {
 		if (

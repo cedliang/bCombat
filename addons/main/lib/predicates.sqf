@@ -133,11 +133,6 @@ bcombat_fnc_is_friendly = {
 	(side _unit1) getFriend (side _unit2) >= 0.6
 };
 
-bcombat_fnc_is_alive = {
-	params [["_unit", objNull, [objNull]]];
-	!isNull _unit && { alive _unit }
-};
-
 bcombat_fnc_in_formation = {
 	params [["_unit", objNull, [objNull]]];
 
@@ -155,11 +150,6 @@ bcombat_fnc_in_formation = {
 		&& { [_unit] call bcombat_fnc_is_active }
 		&& { _cmd in ["", "MOVE"] }
 		&& { _planMode in ["DoNotPlanFormation", "DoNotPlan", "FORMATION PLANNED"] }
-};
-
-bcombat_is_targetable = {
-	params [["_unit", objNull, [objNull]]];
-	[_unit] call bcombat_is_on_foot
 };
 
 bcombat_is_on_foot = {
