@@ -165,7 +165,7 @@ bcombat_fnc_react_return_fire = {
 		&& { canFire _unit }
 		&& { _unit ammo (currentWeapon _unit) > 0 }
 		&& { !(combatMode _unit in ["BLUE", "GREEN"]) }
-		&& { _dist < ([_unit] call bcombat_weapon_max_range) }
+		&& { _dist < ([_unit] call bcombat_fnc_weapon_max_range) }
 		&& { time - (_unit getVariable ["bcombat_return_fire_checktime", 0]) > 1 }
 		&& { !([_unit] call bcombat_fnc_is_command_busy) }
 	) exitWith {};
@@ -240,7 +240,7 @@ bcombat_fnc_react_watch_six = {
 			&& { [_x] call bcombat_fnc_is_active }
 			&& { _unit distance _x < bcombat_fire_back_group_max_friend_distance }
 			&& { _x distance _shooter < bcombat_fire_back_group_max_enemy_distance }
-			&& { _x distance _shooter < ([_x] call bcombat_weapon_max_range) }
+			&& { _x distance _shooter < ([_x] call bcombat_fnc_weapon_max_range) }
 			&& { (_x getVariable ["bcombat_suppression_level", 0]) <= 50 }
 			&& { time - (_x getVariable ["bcombat_suppression_time", 1]) > bcombat_incoming_bullet_timeout }
 			&& { !([_x] call bcombat_fnc_has_task) }
@@ -285,8 +285,6 @@ bcombat_fnc_bullet_incoming = {
 		[_unit] call bcombat_fnc_is_ai_unit
 		&& { [_unit] call bcombat_fnc_is_in_detail_range }
 		&& { _unit != _shooter }
-		&& { !(captive _unit) }
-		&& { !(fleeing _unit) }
 		&& { [_unit, _shooter] call bcombat_fnc_is_enemy }
 	) exitWith {};
 
@@ -325,7 +323,7 @@ bcombat_fnc_bullet_incoming = {
 
 		[_unit, _shooter] call bcombat_fnc_react_safe_ambush;
 
-		if (!(fleeing _unit) && { !(captive _unit) } && { !_isSilenced }) then {
+		if (!_isSilenced) then {
 			[_unit, _shooter] call bcombat_fnc_reveal;
 		};
 
@@ -388,7 +386,7 @@ bcombat_fnc_suppression_step = {
 	_unit setVariable ["bcombat_suppression_event", 0];
 	_unit setVariable ["bcombat_suppression_enemy", objNull];
 
-	if ([_unit] call bcombat_is_on_foot) then {
+	if ([_unit] call bcombat_fnc_is_on_foot) then {
 		private _st = [_unit, _timeoutMin, _timeoutMid, _timeoutMax] call bcombat_fnc_stance_set;
 		private _isHighEvent = _event in [1, 11];
 
@@ -471,7 +469,7 @@ bcombat_fnc_suppression_refresh_stance = {
 		["_timeoutStanceWait", 0, [0]]
 	];
 
-	if ([_unit] call bcombat_is_on_foot && { time > _timeoutStanceWait }) then {
+	if ([_unit] call bcombat_fnc_is_on_foot && { time > _timeoutStanceWait }) then {
 		private _st = [_unit, _timeoutMin, _timeoutMid, _timeoutMax] call bcombat_fnc_stance_set;
 		if (_st != "") then {
 			_unit setUnitPosWeak _st;
@@ -560,7 +558,7 @@ bcombat_fnc_suppression_end = {
 bcombat_fnc_suppression = {
 	params [["_unit", objNull, [objNull]], ["_level", 0, [0]]];
 
-	if ([_unit] call bcombat_fnc_is_ai_unit && { !(captive _unit) } && { !(fleeing _unit) }) then {
+	if ([_unit] call bcombat_fnc_is_ai_unit) then {
 		[_unit, _level] call bcombat_fnc_suppression_apply_skills;
 
 		if (bcombat_debug_enable && { 9 in bcombat_debug_levels }) then {
@@ -587,11 +585,14 @@ bcombat_fnc_suppress = {
 
 	if (
 		[_unit] call bcombat_fnc_is_ai_unit
-		&& { !(fleeing _unit) }
-		&& { !(captive _unit) }
+		&& { !isNull _enemy }
 		&& { canFire _unit }
-		&& { combatMode (group _unit) in ["RED", "YELLOW"] }
+		&& { combatMode _unit in ["RED", "YELLOW"] }
+		&& { !([_unit] call bcombat_fnc_is_command_busy) }
 	) then {
+		if (bcombat_allow_targeting && { isNull (assignedTarget _unit) }) then {
+			_unit doTarget _enemy;
+		};
 		_unit suppressFor _duration;
 	};
 };

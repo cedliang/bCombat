@@ -3,13 +3,10 @@
 // ----------------------------------------
 
 bcombat_fnc_stance_get = {
+	params [["_unit", objNull, [objNull]]];
 
-	private ["_ret"];
-	
-	_ret = "Up";
-	
-	switch ( stance (_this select 0) ) do
-	{
+	private _ret = "Up";
+	switch (stance _unit) do {
 		case "CROUCH": { _ret = "Middle"; };
 		case "PRONE": { _ret = "Down"; };
 	};
@@ -27,41 +24,25 @@ bcombat_fnc_is_stopped = {
 };
 
 bcombat_fnc_fall_into_formation = {
+	params [["_unit", objNull, [objNull]]];
 
-	private [ "_unit", "_leader", "_pos"];
-	
-	// AI led: formation planned + no order = reached destination
-	// Player led: doNotPlan + no order = reached destination
-	
-	_unit = _this select 0;
-	_leader = formLeader _unit;
-	
-	if(
-		[_unit] call bcombat_fnc_is_active
-		&& { !(isPlayer _unit) }
-		&& { !(fleeing _unit) }
-		&& { !(captive _unit) }
-		&& { canmove _unit }
-		//&& [_leader] call bcombat_fnc_is_active
-		//&& _formleader == _leader
+	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith {};
+
+	private _leader = formLeader _unit;
+
+	if (
+		canMove _unit
 		&& { _unit != _leader }
-		//&& _unit distance _leader > (( count (units _grp) * 6 ) max 25)
 		&& { [_unit] call bcombat_fnc_in_formation }
 		&& { !([_unit] call bcombat_fnc_is_stopped) }
 		&& { !([_unit] call bcombat_fnc_has_task) }
-	) then
-	{
-		_dest = expecteddestination _unit;
-		
-		if( count _dest > 0) then { 
-		
-			_pos = _dest select 0; 
-
-			if( _unit distance _pos > bcombat_tightened_formation_max_distance ) then
-			{
-				//player globalchat format["---> %1 fall into formation", _unit];
-				_unit dowatch objNull;
-				_unit dofollow _leader;
+	) then {
+		private _dest = expectedDestination _unit;
+		if (_dest isNotEqualTo []) then {
+			private _pos = _dest select 0;
+			if (_unit distance _pos > bcombat_tightened_formation_max_distance) then {
+				_unit doWatch objNull;
+				_unit doFollow _leader;
 			};
 		};
 	};
@@ -79,8 +60,6 @@ bcombat_fnc_fast_move = {
 	if (
 		behaviour _unit == "COMBAT"
 		&& { currentCommand _unit == "MOVE" }
-		&& { !(fleeing _unit) }
-		&& { !(captive _unit) }
 		&& { [_leader] call bcombat_fnc_is_active }
 		&& { !(fleeing _leader) }
 		&& { !(captive _leader) }
@@ -307,85 +286,76 @@ bcombat_fnc_stop = {
 };
 
 bcombat_fnc_unit_get_destination = {
+	private _unit = if (_this isEqualType []) then { _this param [0, objNull, [objNull]] } else { _this };
+	if (isNull _unit) exitWith { [[], 0] };
 
-	private [ "_pos", "_dist" ];
-	_pos = (expecteddestination _this) select 0;
-	_distance = _this distance _pos;
-	if(_distance > 99999) then { _distance = 0; };
-	
+	private _expDest = expectedDestination _unit;
+	if (_expDest isEqualTo []) exitWith { [[], 0] };
+
+	private _pos = _expDest select 0;
+	private _distance = _unit distance _pos;
+	if (_distance > 99999) then { _distance = 0; };
+
 	[_pos, _distance]
 };
 
 bcombat_fnc_unit_can_inspect_pos = {
-	
-	private [ "_unit", "_pos", "_wpdata", "_dstdata", "_dist", "_ret" ];
-	
-	_unit = _this select 0;
-	_pos = _this select 1;
-	_ret = false;
-	
-	if( count _this < 3 ) then {
+	params [
+		["_unit", objNull, [objNull]],
+		["_pos", [], [[]]],
+		["_wpdata", [], [[]]],
+		["_dstdata", [], [[]]]
+	];
+
+	if (isNull _unit || { count _pos < 2 }) exitWith { false };
+
+	if (_wpdata isEqualTo []) then {
 		_wpdata = (group _unit) call bcombat_fnc_group_get_waypoint;
-	} else {
-		_wpdata = _this select 2;
 	};
-	
-	if( count _this < 4 ) then {
+	if (_dstdata isEqualTo []) then {
 		_dstdata = _unit call bcombat_fnc_unit_get_destination;
-	} else {
-		_dstdata = _this select 3;
 	};
-	
-	if (  _pos distance (_wpdata select 0) < (_wpdata select 1) 
-		// && ( _pos distance _unit ) < (_dstdata select 1) / 2
-		&&  _pos distance (_dstdata select 0) < (_wpdata select 1) 
-	) then {
-		_ret = true;
-	};
-	
-	// player globalchat format["%6 - %1 <--- %2 < %3  - %4 < %5", _ret, _pos distance (_wpdata select 0), (_wpdata select 1) , (_dstdata select 1), (_pos distance _unit) / 2, _unit ];
-	_ret
+
+	private _wpPos = _wpdata param [0, []];
+	private _wpRadius = _wpdata param [1, 0];
+	private _dstPos = _dstdata param [0, []];
+	if (_wpPos isEqualTo [] || { _dstPos isEqualTo [] }) exitWith { false };
+
+	_pos distance _wpPos < _wpRadius && { _pos distance _dstPos < _wpRadius }
 };
 
 bcombat_fnc_group_get_waypoint = {
+	private _grp = if (_this isEqualType []) then { _this param [0, grpNull, [grpNull]] } else { _this };
+	if (isNull _grp) exitWith { [[0, 0, 0], 0, "", true] };
 
-	private [  "_n", "_wtype", "_radius", "_done" ];
-	
-	_n = (currentWaypoint _this);
-	_wtype = WaypointType [_this, _n];
-	_radius =  waypointCompletionRadius [_this, _n];
-	_done = false;
+	private _n = currentWaypoint _grp;
+	private _wtype = waypointType [_grp, _n];
+	private _radius = waypointCompletionRadius [_grp, _n];
+	private _done = false;
 
-	// GUARD, CYCLE, DISMISS are not terminating WP typres
-	
-	if(  _wtype == "" ) then
-	{
+	// GUARD, CYCLE, DISMISS are not terminating WP types
+	if (_wtype == "") then {
 		_n = _n - 1;
-		_wtype = WaypointType [_this, _n];
-		_radius =  waypointCompletionRadius [_this, _n];
+		_wtype = waypointType [_grp, _n];
+		_radius = waypointCompletionRadius [_grp, _n];
 		_done = true;
 	};
-	
-	if( combatMode _this in  ["GREEN", "BLUE"] ) then { 
-		_radius = 0; 
-	}
-	else
-	{
-		if(_radius == 0 && _wtype in ["HOLD", "SENTRY"]) then { 
-			_radius = 100; 
+
+	if (combatMode _grp in ["GREEN", "BLUE"]) then {
+		_radius = 0;
+	} else {
+		if (_radius == 0 && { _wtype in ["HOLD", "SENTRY"] }) then {
+			_radius = 100;
 		};
-		
-		if(_radius == 0 && _wtype in ["MOVE"]) then { 
-			_radius = 250; 
+		if (_radius == 0 && { _wtype in ["MOVE"] }) then {
+			_radius = 250;
 		};
-		
-		if(_radius == 0 && _wtype in ["SAD", "DESTROY", "GUARD", ""]) then { 
-			_radius = 500; 
+		if (_radius == 0 && { _wtype in ["SAD", "DESTROY", "GUARD", ""] }) then {
+			_radius = 500;
 		};
 	};
-	
-	if( combatMode _this in  ["RED", "WHITE"] ) then { _radius = _radius * 2; };
 
-	[  waypointPosition [_this, _n], _radius, _wtype, _done ]
-	
+	if (combatMode _grp in ["RED", "WHITE"]) then { _radius = _radius * 2; };
+
+	[waypointPosition [_grp, _n], _radius, _wtype, _done]
 };

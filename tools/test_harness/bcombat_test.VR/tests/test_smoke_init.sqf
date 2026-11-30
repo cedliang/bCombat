@@ -32,6 +32,9 @@ private _initialized = [_unit, 4] call BCT_waitUnitInit;
 [_initialized, "spawned AI infantryman should complete InitPost initialization"] call BCT_assertTrue;
 [_unit getVariable ["bcombat_initialized", false], "bcombat_initialized should be true on initialized unit"] call BCT_assertTrue;
 [!isNil { _unit getVariable "bcombat_skill_orig" }, "bcombat_skill_orig should be recorded on initialized unit"] call BCT_assertTrue;
+[isNil { _unit getVariable "bcombat_skill_sh" }, "unused bcombat_skill_sh should not be written"] call BCT_assertTrue;
+[isNil { _unit getVariable "bcombat_skill_st" }, "unused bcombat_skill_st should not be written"] call BCT_assertTrue;
+[isNil { _unit getVariable "bcombat_skill_cm" }, "unused bcombat_skill_cm should not be written"] call BCT_assertTrue;
 [[_unit] call bcombat_fnc_is_active, "initialized local AI infantryman should be active"] call BCT_assertTrue;
 [[_unit] call bcombat_fnc_is_ai_unit, "initialized local AI infantryman should pass bcombat_fnc_is_ai_unit"] call BCT_assertTrue;
 

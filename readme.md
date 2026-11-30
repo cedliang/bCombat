@@ -88,7 +88,6 @@ Please avoid running mods directly tweaking CfgAISkill config or using customize
 __Running ArmA 3 campaign:__
 bCombat is designed to cope with campaign, just set the following parameters within config.sqf:
 
-	bcombat_damage_multiplier = 1.0;
 	bcombat_allow_investigate = false;
 	
 __Running crowded missions:__ 

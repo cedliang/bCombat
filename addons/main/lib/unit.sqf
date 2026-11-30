@@ -53,10 +53,7 @@ bcombat_fnc_unit_skill_set = {
 	};
 
 	_unit setVariable ["bcombat_skill", _skill];
-	_unit setVariable ["bcombat_skill_sh", _skill];
 	_unit setVariable ["bcombat_skill_sd", _skill];
-	_unit setVariable ["bcombat_skill_st", _skill];
-	_unit setVariable ["bcombat_skill_cm", _skill];
 	_unit setVariable ["bcombat_skill_ac", _unit skill "aimingAccuracy"];
 
 	if (bcombat_debug_enable && { 2 in bcombat_debug_levels }) then {

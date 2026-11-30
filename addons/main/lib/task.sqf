@@ -151,7 +151,6 @@ bcombat_fnc_task_fire_cleanup = {
 bcombat_fnc_task_move_to_cover_cleanup = {
 	params ["_unit"];
 
-	_unit setVariable ["bcombat_formleader", nil];
 	[_unit, "bcombat_task_ai_state"] call bcombat_fnc_restore_ai_state;
 };
 
@@ -319,10 +318,6 @@ bcombat_fnc_task_move_to_cover = {
 
 		if (_dist > 5) then {
 			[_unit] call bcombat_fnc_stop_clear;
-
-			if (_unit != formationLeader _unit) then {
-				_unit setVariable ["bcombat_formleader", formationLeader _unit];
-			};
 
 			[_unit, "bcombat_task_ai_state", ["TARGET", "AUTOTARGET"], true] call bcombat_fnc_save_ai_state;
 

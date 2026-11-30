@@ -29,7 +29,7 @@ bcombat_fnc_fsm_trigger = {
 		["_enemy", objNull, [objNull]]
 	];
 
-	if !([_unit] call bcombat_fnc_is_ai_unit && { !(captive _unit) } && { !(fleeing _unit) }) exitWith {};
+	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith {};
 
 	if (_penalty > 5) then {
 		[_unit, _enemy] call bcombat_fnc_danger;
@@ -266,7 +266,7 @@ bcombat_fnc_danger_handle_queue = {
 		&& { combatMode _unit in ["RED", "YELLOW"] }
 		&& { _dist < 50 || { [_unit, _topEnemy] call bcombat_fnc_knprec < 2 } }
 		&& { _dist < 50 || { random 100 > (_unit getVariable ["bcombat_suppression_level", 0]) } }
-		&& { _dist < ([_unit] call bcombat_weapon_max_range) }
+		&& { _dist < ([_unit] call bcombat_fnc_weapon_max_range) }
 		&& { _dist < 50 || { !([_unit, true] call bcombat_fnc_is_command_busy) } }
 		&& {
 			_dist < 150

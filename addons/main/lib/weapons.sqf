@@ -174,18 +174,3 @@ bcombat_fnc_find_throwable_muzzle = {
 
 	_found
 };
-
-bcombat_fnc_set_firemode = {
-
-	private ["_unit", "_enemy ", "_dist", "_weapon", "_ammo"];
-	
-	_unit = _this select 0;
-	_enemy = _this select 1;
-	_dist = _unit distance _enemy;
-	_weapon = currentWeapon player;
-	_ammo = _unit ammo _weapon;
-	
-	_unit setAmmo [_weapon, 0];
-	_unit forceWeaponFire [_weapon, "Single"];//"FullAuto"
-	_unit setAmmo [_weapon, _ammo];
-};

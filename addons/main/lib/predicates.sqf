@@ -154,10 +154,13 @@ bcombat_fnc_in_formation = {
 		&& { _planMode in ["DoNotPlanFormation", "DoNotPlan", "FORMATION PLANNED"] }
 };
 
-bcombat_is_on_foot = {
+bcombat_fnc_is_on_foot = {
 	params [["_unit", objNull, [objNull]]];
 	!isNull _unit && { isNull objectParent _unit } && { alive _unit } && { _unit isKindOf "CAManBase" }
 };
+
+// Compatibility alias for legacy callers.
+bcombat_is_on_foot = bcombat_fnc_is_on_foot;
 
 bcombat_fnc_is_command_busy = {
 	params [["_unit", objNull, [objNull]], ["_includeMove", false, [false]]];

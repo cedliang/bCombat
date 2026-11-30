@@ -86,33 +86,6 @@ private _catCore = ["bCombat", "Core"];
 	}
 ] call CBA_fnc_addSetting;
 
-[
-	"bcombat_damage_multiplier",
-	"SLIDER",
-	["Damage Multiplier", "Infantry received damage multiplier (0 = invulnerable, 1 = vanilla)."],
-	_catCore,
-	[0, 2, 1.0, 2],
-	1
-] call CBA_fnc_addSetting;
-
-[
-	"bcombat_allow_friendly_capped_damage",
-	"CHECKBOX",
-	["Cap Friendly Fire Damage", "Limit maximum damage when an AI unit is hit by a friendly AI unit."],
-	_catCore,
-	true,
-	1
-] call CBA_fnc_addSetting;
-
-[
-	"bcombat_friendly_fire_max_damage",
-	"SLIDER",
-	["Friendly Fire Max Damage", "Maximum damage cap applied to friendly AI hits (0 = no damage, 1 = no cap)."],
-	_catCore,
-	[0, 1, 0.8, 2],
-	1
-] call CBA_fnc_addSetting;
-
 // -----------------------
 // SUPPRESSION
 // -----------------------

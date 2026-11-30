@@ -116,7 +116,7 @@ private _coverStarted = [{ getForcedSpeed _unit > 0 }, 3, 0.02] call BCT_waitUnt
 [_unit checkAIFeature "TARGET", "task_clear after move_to_cover should restore TARGET"] call BCT_assertTrue;
 [_unit checkAIFeature "MOVE", "task_clear after move_to_cover should restore MOVE"] call BCT_assertTrue;
 [_unit checkAIFeature "FSM", "task_clear after move_to_cover should restore FSM"] call BCT_assertTrue;
-[isNil { _unit getVariable "bcombat_formleader" }, "task_clear after move_to_cover should clear bcombat_formleader"] call BCT_assertTrue;
+[isNil { _unit getVariable "bcombat_formleader" }, "move_to_cover should not write unused bcombat_formleader"] call BCT_assertTrue;
 [[_unit] call bcombat_fnc_has_task, "unit should have no task after move_to_cover clear"] call BCT_assertFalse;
 
 // 6. Built-in task cleanup guarantees: throw_grenade and throw_smoke_grenade.

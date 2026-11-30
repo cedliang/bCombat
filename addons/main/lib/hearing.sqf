@@ -124,8 +124,6 @@ bcombat_fnc_investigate = {
 			&& { [_unit] call bcombat_fnc_is_ai_unit }
 			&& { canFire _unit }
 			&& { canMove _unit }
-			&& { !(fleeing _unit) }
-			&& { !(captive _unit) }
 			&& { !([_unit] call bcombat_fnc_has_task) }
 			&& { !([_unit] call bcombat_fnc_is_stopped) }
 		) then {

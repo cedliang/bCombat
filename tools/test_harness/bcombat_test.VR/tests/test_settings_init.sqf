@@ -24,7 +24,12 @@ if (isDedicated) then {
 [bcombat_allow_reveal, "bcombat_allow_reveal default should be true"] call BCT_assertTrue;
 [bcombat_penalty_scream, 0, "bcombat_penalty_scream default should be 0"] call BCT_assertEqual;
 [bcombat_penalty_enemy_close, 0, "bcombat_penalty_enemy_close default should be 0"] call BCT_assertEqual;
-[bcombat_damage_multiplier, 1, "bcombat_damage_multiplier default should be 1"] call BCT_assertEqual;
+[isNil "bcombat_damage_multiplier", "bcombat_damage_multiplier should be removed (nil)"] call BCT_assertTrue;
+[isNil "bcombat_allow_friendly_capped_damage", "bcombat_allow_friendly_capped_damage should be removed (nil)"] call BCT_assertTrue;
+[isNil "bcombat_friendly_fire_max_damage", "bcombat_friendly_fire_max_damage should be removed (nil)"] call BCT_assertTrue;
+[isNil "bcombat_fnc_eh_handledamage", "bcombat_fnc_eh_handledamage should be removed (nil)"] call BCT_assertTrue;
+[isNil "bcombat_fnc_eh_killed", "bcombat_fnc_eh_killed should be removed (nil)"] call BCT_assertTrue;
+[isNil "bcombat_fnc_set_firemode", "bcombat_fnc_set_firemode should be removed (nil)"] call BCT_assertTrue;
 [bcombat_allow_fatigue, "bcombat_allow_fatigue default should be true"] call BCT_assertTrue;
 [isNil "bcombat_allow_fleeing", "bcombat_allow_fleeing should be removed (nil)"] call BCT_assertTrue;
 [isNil "bcombat_allow_surrender", "bcombat_allow_surrender should be removed (nil)"] call BCT_assertTrue;

@@ -208,5 +208,60 @@ private _penVisible = [_unit, _enemy, true, 50, 45, 0] call bcombat_fnc_calc_bul
 [_penHidden, 1, "non-visible bullet penalty should clamp to minimum 1"] call BCT_assertEqual;
 [_penVisible > 1 && { _penVisible <= 100 }, format ["visible bullet penalty should be in (1, 100] (got %1)", _penVisible]] call BCT_assertTrue;
 
+// --- R14: bcombat_fnc_suppress (per-unit combatMode + safe doTarget + suppressFor) ---
+unassignVehicle _unit;
 deleteVehicle _veh;
-[[_unit, _enemy]] call BCT_cleanup;
+
+private _supGrp = createGroup [west, true];
+private _supLeader = _supGrp createUnit ["B_Soldier_F", [2300, 1995, 0], [], 0, "NONE"];
+private _supUnit = _supGrp createUnit ["B_Soldier_F", [2300, 2000, 0], [], 0, "NONE"];
+_supLeader allowDamage false;
+_supLeader disableAI "ALL";
+_supUnit allowDamage false;
+_supUnit disableAI "MOVE";
+_supUnit disableAI "AUTOTARGET";
+_supUnit disableAI "AUTOCOMBAT";
+_supUnit setDir 180; // facing away from _enemy so danger.fsm / visual cone cannot auto-target
+
+_enemy allowDamage false;
+_enemy setPosATL [2300, 2060, 0];
+
+private _supInit = [_supUnit, 8] call BCT_waitUnitInit;
+[_supInit, "suppress test subordinate should initialize"] call BCT_assertTrue;
+
+_supUnit setCombatMode "BLUE";
+_supUnit reveal [_enemy, 4];
+sleep 0.1;
+
+[combatMode _supUnit, "BLUE", "suppress test unit should be BLUE"] call BCT_assertEqual;
+[isNull (assignedTarget _supUnit), format ["subordinate should start with no assignedTarget (target=%1)", assignedTarget _supUnit]] call BCT_assertTrue;
+
+// BLUE unit must NOT target/suppress.
+[_supUnit, _enemy, 0.1] call bcombat_fnc_suppress;
+sleep 0.15;
+[isNull (assignedTarget _supUnit), format ["BLUE unit must not assign suppress target (target=%1)", assignedTarget _supUnit]] call BCT_assertTrue;
+
+// objNull enemy must NOT suppress even in YELLOW.
+_supUnit setCombatMode "YELLOW";
+[_supUnit, objNull, 0.1] call bcombat_fnc_suppress;
+sleep 0.15;
+[isNull (assignedTarget _supUnit), format ["objNull enemy must not assign suppress target (target=%1)", assignedTarget _supUnit]] call BCT_assertTrue;
+
+// Valid YELLOW unit + enemy assigns target when empty and preserves currentCommand (no SUPPRESS clobber).
+[_supUnit, _enemy, 0.5] call bcombat_fnc_suppress;
+private _supTargeted = [{ assignedTarget _supUnit == _enemy }, 2, 0.05] call BCT_waitUntil;
+[_supTargeted, format ["bcombat_fnc_suppress should assign _enemy when assignedTarget is null (target=%1)", assignedTarget _supUnit]] call BCT_assertTrue;
+[currentCommand _supUnit != "SUPPRESS", format ["suppressFor must not overwrite currentCommand with SUPPRESS (cmd=%1)", currentCommand _supUnit]] call BCT_assertTrue;
+
+// Existing assignedTarget must not be hijacked by another enemy.
+private _enemy2 = [east, [2310, 2060, 0]] call BCT_spawnUnit;
+removeAllWeapons _enemy2;
+_enemy2 disableAI "ALL";
+_enemy2 allowDamage false;
+[_enemy2, 8] call BCT_waitUnitInit;
+_supUnit reveal [_enemy2, 4];
+[_supUnit, _enemy2, 0.5] call bcombat_fnc_suppress;
+sleep 0.15;
+[assignedTarget _supUnit == _enemy, format ["bcombat_fnc_suppress must preserve existing assignedTarget (expected=%1 got=%2)", _enemy, assignedTarget _supUnit]] call BCT_assertTrue;
+
+[[_unit, _enemy, _enemy2, _supUnit, _supLeader, _supGrp]] call BCT_cleanup;

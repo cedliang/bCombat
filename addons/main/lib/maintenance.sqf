@@ -196,8 +196,6 @@ bcombat_fnc_maintenance_tick = {
 
 			if (
 				!(isPlayer (leader _unit))
-				&& { !(fleeing _unit) }
-				&& { !(captive _unit) }
 				&& { behaviour _unit == "COMBAT" }
 			) then {
 				[_unit] call bcombat_fnc_unstuck_unit;

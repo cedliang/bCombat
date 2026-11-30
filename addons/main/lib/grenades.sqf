@@ -101,7 +101,7 @@ bcombat_fnc_handle_grenade = {
 			!(isNull _enemy)
 			&& { [_unit, _enemy] call bcombat_fnc_is_enemy }
 			&& { [_unit, _enemy] call bcombat_fnc_knprec < 5 }
-			&& { [_enemy] call bcombat_is_on_foot }
+			&& { [_enemy] call bcombat_fnc_is_on_foot }
 			&& { vectorMagnitude (velocity _enemy) < 3 }
 			&& { !(bcombat_grenades_no_los_only) || { !([_unit, _enemy] call bcombat_fnc_is_visible_simple) } }
 			&& { [_unit, _enemy, bcombat_grenades_distance, 5] call bcombat_fnc_grenade_throwable }
