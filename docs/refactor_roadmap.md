@@ -1,6 +1,6 @@
 # bCombat Modernization & Refactor Roadmap
 
-> **Baseline & Progress**: Calibrated against `master` (`8465095` mod code, `c3a40b1` headless test harness); **all of Phase 1 (P0 Foundation — R1–R7)** and **R13** (`0689864`) are complete and merged to `master`, and **R8** (`ecac4bd`) + **R9** (`5fc05c7`) are complete on `refactor_r8and9`. Every refactor is structured as cohesive, reviewable PRs with clear responsibilities and full compatibility across **SP, Hosted Server, Dedicated Server, Clients, Headless Clients (HC), Zeus/Curator, and JIP**.
+> **Baseline & Progress**: Calibrated against `master` (`8465095` mod code, `c3a40b1` headless test harness); **all of Phase 1 (P0 Foundation — R1–R7)** plus **R8** (`ecac4bd`), **R9** (`5fc05c7`), and **R13** (`0689864`) are complete and merged to `master`, and **R10** (`3ccd8e6`) is complete on `refactor_r10`. Every refactor is structured as cohesive, reviewable PRs with clear responsibilities and full compatibility across **SP, Hosted Server, Dedicated Server, Clients, Headless Clients (HC), Zeus/Curator, and JIP**.
 
 ---
 
@@ -40,7 +40,7 @@ Headless `arma3server_x64` cannot exercise client UI or human player interaction
 
 ## 3. Current State of the Branch
 
-Recent commits (`8e828d7`, `e0bdc10`, `4f6ce64`, `8465095`, `c3a40b1`, `7b69a0e`, `a4603b9`, `2196def`, `40949ab`, `7fbf20f`, `9e60a7a`, `6fea062`, `0689864`, `ecac4bd`, `5fc05c7`) established:
+Recent commits (`8e828d7`, `e0bdc10`, `4f6ce64`, `8465095`, `c3a40b1`, `7b69a0e`, `a4603b9`, `2196def`, `40949ab`, `7fbf20f`, `9e60a7a`, `6fea062`, `0689864`, `ecac4bd`, `5fc05c7`, `3ccd8e6`) established:
 - Formalized HEMTT project (`.hemtt/project.toml`), `$PBOPREFIX$`, `requiredVersion = 2.14` (`addons/main/config.cpp`), and Dockerized headless Dedicated + HC test harness (`tools/run_tests.py`).
 - Centralized LOD gating (`bcombat_fnc_is_in_detail_range`), separated `bcombat_danger_max_distance` from `bcombat_degradation_distance`, TTL-cached ASL player positions with `distanceSqr`, and initial `player`/`hasInterface` cleanups (`8465095`).
 - **R1 (`7b69a0e`)**: Proved live engine `danger.fsm` Cause-9 (`DCBulletClose`) delivery in VR (`test_native_cause9.sqf`), retired `bdetect.sqf`, `bdetect_fnc_benchmark`, and `bcombat_ballistics_native_handler`, simplified `bcombat_fnc_bullet_incoming` to 3 args (`[_unit, _shooter, _dangerPos]`), and documented Cause-9 LOD/distance policy.
@@ -53,13 +53,14 @@ Recent commits (`8e828d7`, `e0bdc10`, `4f6ce64`, `8465095`, `c3a40b1`, `7b69a0e`
 - **R13 (`0689864`)**: Removed `bcombat_fnc_is_active = {true};` from `bcombat_fnc_fps`, switched `bcombat_fnc_debug` to `diag_log` + local `systemChat` with lazy level gating, replaced `player`-attached telemetry with `missionNamespace` `bcombat_stats` HashMap guarded by `bcombat_dev_mode`, replaced global `Sign_Sphere25cm_F` / global markers / per-unit threads with a single `hasInterface`-only `Draw3D` MissionEH + `*Local` markers with live `bcombat_dev_mode` cleanup, and verified Dedicated + HC telemetry in `test_settings_init.sqf` and `test_hc_locality.sqf`.
 - **R8 (`ecac4bd`)**: Extracted the 255-line inline maintenance loop from `addons/main/bcombat.sqf` into cohesive helpers in `addons/main/lib/maintenance.sqf` (`bcombat_fnc_unstuck_unit`, `bcombat_fnc_try_chase_target`, `bcombat_fnc_update_leader_attack`, `bcombat_fnc_try_cqb_radar`, `bcombat_fnc_try_combat_actions`, `bcombat_fnc_maintenance_tick`, `bcombat_fnc_maintenance_start`), compiled in `XEH_preInit.sqf`, started in `XEH_postInit.sqf`, deleted `addons/main/bcombat.sqf`, added `local (group _unit)` guard on `setSpeedMode "FULL"`, and gated `cqb` spawn on `is_in_detail_range` while keeping the maintenance tick ungated and `nearestObjects [_unit, ["house"], 75]` unchanged.
 - **R9 (`5fc05c7`)**: Mechanically decomposed all 62 symbols from `addons/main/lib/common.sqf` into 10 domain modules (`lib/predicates.sqf`, `lib/geometry.sqf`, `lib/weapons.sqf`, `lib/unit.sqf`, `lib/cover.sqf`, `lib/movement.sqf`, `lib/hearing.sqf`, `lib/grenades.sqf`, `lib/cqb.sqf`, `lib/event_handlers.sqf`), moved `bcombat_fnc_stance_set` into `lib/suppression.sqf`, encapsulated cover blacklist helpers (`cover_blacklist_add`/`has`/`purge` with `blacklist_purge` alias), wired compilation in `XEH_preInit.sqf`, and deleted `addons/main/lib/common.sqf`.
+- **R10 (`3ccd8e6`)**: Thinned `danger.fsm` (delegating `check_queue__bCo` to `bcombat_fnc_danger_handle_queue` and `Signal_enemy` to `bcombat_fnc_danger_signal_enemy`, removing 5 empty vanilla pass-through states, and fixing `Stop_to_fire` exit/reset on death/locality/vehicle mount), thinned `suppression.fsm` into a 7-state wrapper with dedicated `IDLE` + `stance_refresh` (eliminating idle 1 Hz recovery ticks and raycasts, guarding rifle prone dive with `currentWeapon == primaryWeapon`, and making `bcombat_fnc_fsm_trigger` penalty accumulation deterministic with event priority preservation), extracted `bcombat_fnc_is_command_busy`, decomposed `bcombat_fnc_bullet_incoming` into 6 cohesive helpers (`calc_bullet_penalty`, `react_safe_ambush`, `react_smoke`, `react_cover`, `react_return_fire`, `react_watch_six`) fixing group-locality guards and Watch-My-Six (`bcombat_fnc_speed`, `bcombat_fire_back_group_max_enemy_distance`, `bcombat_return_fire_checktime`), and expanded `test_suppression_fsm.sqf` & `test_danger_queue.sqf`.
 
 ### Key Gaps Remaining
 1. ~~**Legacy `bDetect` Surface**~~ *(Resolved in R1, `7b69a0e`)*: `bdetect.sqf`, `bdetect_fnc_benchmark`, and `bcombat_ballistics_native_handler` removed; `bcombat_fnc_bullet_incoming` simplified to 3 args.
 2. ~~**Coupled Init, Locality & Cleanup Gaps**~~ *(Resolved in R2 `2196def`, R3 `40949ab`, R6 `a4603b9`)*: Class-level `InitPost`/`Local`/`Hit`/`FiredMan` EHs, public `bcombat_initialized`/`bcombat_skill_orig`, `bcombat_fnc_is_ai_unit` Zeus guards, exit-safe `bcombat_fnc_suppression_end` + composed `spotDistance`, and task/stop cleanup handoffs verified across Server ↔ HC1 ↔ Server round-trips.
 3. ~~**Unverified MP Event Paths**~~ *(Resolved in R4 `9e60a7a`, R5 `6fea062`)*: Bidirectional Dedicated ↔ HC hearing verified live (`test_mp_hearing.sqf`), grenade alerts moved to `"Explode"` + `bcombat_grenadeExploded`, `bcombat_fnc_danger` `objNull` escalation fixed, and `danger.fsm` loop-back re-processing / Cause-9 dedup / Cause-10 mapping fixed.
 4. ~~**Split-Brain & Duplicated Config**~~ *(Resolved in R2, `2196def`)*: Migrated to authoritative CBA Settings (`isGlobal = 1` for gameplay, `isGlobal = 0` headless-safe diagnostics) and removed duplicated `bcombat.sqf` fallbacks and server-only `\@bcombat\config.sqf` execution.
-5. **Thick FSMs & Remaining Hot-Path Modernization**: `bcombat_fnc_bullet_incoming` (~375 LOC), 70–75 line escaped-string FSM blocks, and remaining 2013 hardcoded classnames *(MP-unsafe global debug objects/chat resolved in R13 `0689864`; `bcombat.sqf` maintenance loop and `lib/common.sqf` monolith decomposed and removed in R8 `ecac4bd` & R9 `5fc05c7`)*.
+5. **Remaining Hot-Path Modernization & Packaging**: Weapon/throwable config caching and remaining 2013 hardcoded classnames (R11), hot-path terrain/cover/LOS optimization pass (R12), dead code + `bcombat_fnc_suppress` fix (R14), and HEMTT/`config.cpp`/docs hygiene (R15) *(MP-unsafe debug resolved in R13 `0689864`; `bcombat.sqf` & `lib/common.sqf` decomposed in R8 `ecac4bd` & R9 `5fc05c7`; thick FSMs & `bullet_incoming` resolved in R10 `3ccd8e6`)*.
 
 ---
 
@@ -80,7 +81,7 @@ flowchart TD
     subgraph P1["Phase 2: P1 Mechanical Decomposition & Evaluated Optimization"]
         R8["✅ R8: Mechanical Maintenance Tick Extraction"]
         R9["✅ R9: Mechanical lib/common.sqf Decomposition"]
-        R10["R10: Thin FSMs & Decompose bullet_incoming"]
+        R10["✅ R10: Thin FSMs & Decompose bullet_incoming"]
         R11["R11: Unify Throwables/Fire Tasks & Cache Weapons"]
         R12["R12: Hot-Path Performance & Terrain Query Pass"]
         R13["✅ R13: MP-Safe Debug & Diagnostics Isolation"]
@@ -244,7 +245,7 @@ flowchart TD
 ## 6. Phase 2 (P1) — Mechanical Decomposition & Evaluated Optimization
 
 ### R8. Mechanical Maintenance Tick Extraction (`lib/maintenance.sqf`) *(Option B)* ✅
-- **Status**: **Done** (`ecac4bd`, on `refactor_r8and9`) — verified with `hemtt check`, `hemtt build --no-bin`, `run_tests.py self-test`, and live `run_tests.py --hc` (9/9 passing, `Script Errors: 0`).
+- **Status**: **Done** (`ecac4bd`, merged to `master`) — verified with `hemtt check`, `hemtt build --no-bin`, `run_tests.py self-test`, and live `run_tests.py --hc` (9/9 passing, `Script Errors: 0`).
 - **Files**: `addons/main/bcombat.sqf:279-535`, `addons/main/lib/maintenance.sqf` *(new)*, `addons/main/XEH_preInit.sqf`, `addons/main/XEH_postInit.sqf`
 - **Proposed Refactor** *(strictly mechanical — no behavior-changing query swaps)*:
   - Extract the 255-line inline maintenance loop out of `bcombat.sqf` into cohesive, `params`/`private`-scoped helpers in `lib/maintenance.sqf` (`fnc_maintenance_tick` iterating `allUnits select { local _x }`, `fnc_unstuck_unit`, `fnc_try_chase_target`, `fnc_update_leader_attack`, `fnc_try_cqb_radar`, `fnc_try_combat_actions`), removing `bcombat.sqf` once empty.
@@ -256,7 +257,7 @@ flowchart TD
 ---
 
 ### R9. Mechanical Decomposition of `lib/common.sqf` into `lib/*.sqf` Domain Modules *(Option B)* ✅
-- **Status**: **Done** (`5fc05c7`, on `refactor_r8and9`) — verified with `hemtt check` (19 SQF files compiled, zero new warnings), `hemtt build --no-bin`, `run_tests.py self-test`, and live `run_tests.py --hc` (9/9 passing, `Script Errors: 0`).
+- **Status**: **Done** (`5fc05c7`, merged to `master`) — verified with `hemtt check` (19 SQF files compiled, zero new warnings), `hemtt build --no-bin`, `run_tests.py self-test`, and live `run_tests.py --hc` (9/9 passing, `Script Errors: 0`).
 - **Files**: `addons/main/lib/common.sqf:1-2008`, `addons/main/XEH_preInit.sqf`
 - **Proposed Refactor** *(strictly mechanical, zero behavior change)*:
   Split `common.sqf` incrementally into cohesive `addons/main/lib/*.sqf` modules (keeping `bcombat_fnc_*` names):
@@ -276,7 +277,8 @@ flowchart TD
 
 ---
 
-### R10. Thin FSMs (`danger.fsm` & `suppression.fsm`) & Decompose `bcombat_fnc_bullet_incoming`
+### R10. Thin FSMs (`danger.fsm` & `suppression.fsm`) & Decompose `bcombat_fnc_bullet_incoming` ✅
+- **Status**: **Done** (`3ccd8e6`, on `refactor_r10`) — verified with `hemtt check` (both `FNL` warnings and all `help` hints in `fsm.sqf`/`suppression.sqf`/`maintenance.sqf` cleared), `hemtt build --no-bin`, `run_tests.py self-test`, and live `run_tests.py --hc` (9/9 passing, `Script Errors: 0`, including multi-event accumulation, event priority, and `IDLE` cooldown stability checks).
 - **Files**: `addons/main/fsm/danger.fsm:104-638`, `addons/main/fsm/suppression.fsm:37-266`, `addons/main/lib/fsm.sqf:2-208`, `addons/main/lib/suppression.sqf:1-406`
 - **Proposed Refactor**:
   - Reduce `danger.fsm` `check_queue__bCo` to `[_this, _q] call bcombat_fnc_danger_handle_queue;`, remove 5 dead empty vanilla states, fix `Signal_enemy` and `Stop_to_fire` (`forceSpeed -1` / exit on death or vehicle mount).
