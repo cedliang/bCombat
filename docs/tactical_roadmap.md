@@ -1,0 +1,438 @@
+# bCombat Next-Generation Tactical AI Audit & Roadmap
+
+> **Baseline**: Audited against `v1.19` (`3a3d831`, post-[`refactor_roadmap.md`](./refactor_roadmap.md) completion). With MP/HC locality contracts, CBA Settings, modular `addons/main/lib/*.sqf` domains, thin FSM wrappers, and the Dockerized Dedicated + HC VR test harness in place, bCombat is ready to evolve from a stabilized 2014 port into a modern, decisive, mission-friendly **individual infantry tactical AI** for Arma 3 (`2.14+`).
+
+---
+
+## 1. Design Charter, Core Pillars & Anti-Goals
+
+Every behavioral change and architectural simplification in this roadmap is governed by four principles:
+
+### 1.1 Focus on the Individual Soldier
+bCombat's remit is **individual infantry tactical behavior** on foot:
+- **Firing**: target acquisition, return fire, line-of-fire (LOF) safety, optic/weapon-appropriate engagement, and purposeful suppressive fire.
+- **Cover**: directional, threat-aware cover selection, hard-cover vs. soft-concealment distinction, and cover-aware posture/peeking.
+- **Suppression & Morale**: realistic reaction to close ballistic fire, flanks, ambushes, and casualties, with cover-sensitive recovery.
+- **Micro-Movement**: decisive combat pauses, crisp cover bounds, CQB responsiveness, and clean return to formation/mission orders once an immediate engagement action ends.
+
+Group-level emergent behavior (such as fire-and-maneuver when one soldier is pinned/smoking while an unsuppressed squadmate with clear LOF returns fire) is a **welcome byproduct of smart individual decisions**, not a top-down squad choreography system.
+
+### 1.2 Mission Tangentiality (Minimize Conflict with Missions)
+bCombat should operate **tangentially** to mission scripts, Eden Editor attributes, Zeus, and large dynamic frameworks (Antistasi, Liberation, campaigns, custom COOPs):
+- Respect engine AI feature locks (`checkAIFeature "PATH"`, `"MOVE"`, `"AUTOCOMBAT"`, `"COVER"`, `"SUPPRESSION"`).
+- Respect mission waypoint semantics (`HOLD`, `GUARD`, `SENTRY`, `GET IN`, `LOITER`, scripted `doStop` garrisons) rather than pulling defenders off posts.
+- Preserve mission-configured group settings (`speedMode`, `enableAttack`, per-subskill ratios, `allowFleeing`, `combatMode`).
+
+### 1.3 Behavioral Intelligence Over Artificial Cheats
+Tactical problems should be solved by making the soldier's decision-making smarter, never by overriding game rules or cheating with omniscient state:
+- Prevent friendly fire by checking **muzzle-to-target friendly clearance** before firing or suppressing — not by capping `HandleDamage`.
+- Evaluate cover and fire against the unit's **perceived threat state** (`targetKnowledge` / `getHideFrom` / incoming-bullet bearing) — never ground-truth coordinates of unspotted shooters.
+- Respect **visual concealment** (smoke screens, foliage, darkness) consistently across both engine AI and bCombat's scripted raycasts.
+
+### 1.4 Explicit Anti-Goals (Out of Scope)
+To prevent feature sprawl and mission interference, bCombat will **not** implement:
+- Vehicle piloting, crew/turret AI, or autonomous vehicle mounting/dismounting.
+- Static weapon mounting, backpack weapon assembly, mortar/artillery deployment, or drone/support call-ins.
+- Squad-level operational planners, synthetic waypoint creation/modification, autonomous squad-splitting/flanking waypoints, or building-garrison assignment scripts.
+- Custom damage handlers, custom medical/revive logic, custom captive/surrender states, or forced group fleeing overrides.
+
+### 1.5 Locked-In Scoping & Experimentation Decisions
+1. **Group Speed & `enableAttack` Policy (`T1`)**: Remove `_grp setSpeedMode "FULL"` completely so mission/waypoint speeds are never overridden. For urban `enableAttack` control, snapshot each group's initial `attackEnabled` state so mission-configured `false` is **never** turned `true`, and expose a CBA toggle (`bcombat_allow_urban_attack_control`, default `true`, restoring baseline when disabled) to A/B test keeping vs. retiring urban `enableAttack` suppression in the long term.
+2. **Waypoint-Guarded Target & Chase (`T2`)**: Keep `bcombat_allow_targeting` enabled by default with radii close to current defaults (`[100, 250]`) for qualitative evaluation over time, strictly guarded by `bcombat_fnc_can_reposition` and non-invented waypoint bounds so `HOLD`/`SENTRY`/`GUARD` and waypointless defenders never abandon their posts.
+3. **Pure-SQF Suppression State (`T3`)**: Retire `addons/main/fsm/suppression.fsm` in `T3` in favor of pure unscheduled SQF (`lib/suppression.sqf` + CBA Per-Frame Handler), leaving `danger.fsm` as the sole engine `.fsm` file and eliminating FSM/SQF race conditions and split state variables.
+4. **Safe Building Cover Enabled by Default (`T5`)**: Enable `bcombat_cover_radius_building` by default (`20–25m`) once `bcombat_fnc_building_position` is occlusion-scored and multi-unit safe.
+5. **Experimental LOF Micro-Sidestep (`T7`)**: Enforce friendly Line-of-Fire hold-fire by default, and ship the `~2m` lateral sidestep behind an experimental default-`false` CBA setting (`bcombat_allow_lof_sidestep`) with potential to promote it later.
+
+---
+
+## 2. Codebase Investigation & Behavioral Audit (`v1.19`)
+
+A line-by-line audit of `addons/main/` reveals why bCombat `v1.19` is structurally clean after the Phase 1–3 refactor, yet still exhibits legacy 2013–2014 behavioral quirks, occasional AI indecisiveness, cover pathologies, and subtle mission conflicts.
+
+### 2.1 Control-Loop Friction & Sources of AI Indecisiveness
+
+Today, a single soldier can be simultaneously manipulated by **five separate control loops** without a unified per-unit tactical state:
+1. `danger.fsm` → `bcombat_fnc_danger_handle_queue` / `bcombat_fnc_bullet_incoming` (`addons/main/lib/fsm.sqf`, `addons/main/lib/suppression.sqf`)
+2. `suppression.fsm` → `bcombat_fnc_suppression_step` / `stance_set` (`addons/main/lib/suppression.sqf`)
+3. Per-unit task thread → `bcombat_fnc_task_fire` / `task_move_to_cover` / `task_throw` (`addons/main/lib/task.sqf`)
+4. Per-unit stop thread → `bcombat_fnc_stop_loop` (`addons/main/lib/movement.sqf`)
+5. Periodic maintenance & CQB threads → `bcombat_fnc_maintenance_tick` (`addons/main/lib/maintenance.sqf`) and `bcombat_fnc_cqb` (`addons/main/lib/cqb.sqf`)
+
+Tracing their interactions exposes five concrete causes of indecisiveness and animation/facing thrash:
+
+| Issue | Exact Location | Mechanical Cause & Observable Symptom |
+| --- | --- | --- |
+| **1. `task_fire` (2s) vs. `stop_loop` (3–50s) + `doFollow` tug-of-war** | `lib/task.sqf:146-148, 201, 245-250`<br>`lib/movement.sqf:262-281` | `task_fire` spawns `bcombat_fnc_stop` (`forceSpeed 0` for `3–10s` rifle / `10–50s` MG, plus `doStop` if overwatch), then exits after a fixed **2.0s** window and runs `task_fire_cleanup`, which calls `_unit doFollow (formationLeader _unit)`. Calling `doFollow` cancels `doStop` overwatch and turns the unit toward its leader while `stop_loop` still holds `forceSpeed 0`! Moments later `danger.fsm` or `cqb` re-fires `task_fire`, whipping the unit back toward the enemy in a 2s loop. |
+| **2. Same-target priority preemption churn** | `lib/task.sqf:1-6, 124-128` | Priorities escalate across `fire_normal (1)` → `watch_six (2)` → `return_fire (10)` → `hit_return_fire (11)`. If a unit already firing at Enemy A (`prio 1`) takes a near-miss from Enemy A (`prio 10`) and then a graze (`prio 11`), `task_set` **terminates** `task_fire`, runs `task_clear` → `stop_clear` (briefly unpinning `forceSpeed -1` and restoring `AUTOTARGET`), sleeps, and restarts `task_fire` from scratch against the exact same enemy. |
+| **3. Prone-dive before sprint-to-cover race** | `lib/suppression.sqf:316-335, 394-410, 620` | In `bcombat_fnc_bullet_incoming`, `bcombat_fnc_fsm_trigger` runs *before* `bcombat_fnc_react_cover`. On event `1`, `suppression_step` executes `_unit playMoveNow "AmovPpneMstpSrasWrflDnon"` (hard prone dive) and locks `_timeoutStanceWait = time + 3` *before* `react_cover` sets `task_move_to_cover`. Even though `stance_set` has a `"Up"` rule for `task_move_to_cover` (`L620`), the unit belly-flops in the open and crawls on the ground for up to 3 seconds before standing up to sprint. |
+| **4. Post-cover permanent `doStop` stranding** | `lib/task.sqf:151-155, 325`<br>`lib/movement.sqf:28-51, 64` | `task_move_to_cover` calls `doStop _unit` (`L325`) and `moveTo _pos`, but `task_move_to_cover_cleanup` (`L151-155`) never restores formation following (`doFollow`). With `bcombat_allow_tightened_formation = false` by default (`config.sqf:747`), `fast_move` gated on `currentCommand == "MOVE"`, and `unstuck_unit` gated on `_unit == formLeader _unit`, squadmates who move to cover can remain stranded in `STOP` state indefinitely after their squad advances. |
+| **5. `fast_move` 3s random-offset zig-zag** | `lib/movement.sqf:84-103` | Every 3s in `COMBAT`, if a moving subordinate's speed dips below `3.5 m/s` (which happens routinely while crouched under suppression or climbing slopes), `fast_move` picks a brand-new `[_expos, 15] call bcombat_fnc_random_pos`, calls `doStop`, wipes `doWatch objNull`, and issues a fresh `doMove` — causing path recalculation jitter and target amnesia. |
+
+Additionally, `bcombat_fnc_task_throw` (`lib/task.sqf:388-415`) steps `setDir` in a scripted `0.03s` loop (`bcombat_fnc_lookat`) and then holds `forceSpeed 0` with `TARGET`/`AUTOTARGET`/`FSM` disabled for a hardcoded **`2.5s`** after `forceWeaponFire`, leaving soldiers frozen in CQB long after the grenade has left their hand.
+
+---
+
+### 2.2 Cover System Audit (`lib/cover.sqf`, `lib/suppression.sqf`, `lib/task.sqf`)
+
+Cover selection is currently bCombat's largest gap between intent and execution:
+
+1. **Center-of-Mass Destinations (`getPosATL _x`)**:
+   - For all non-building cover (`cover.sqf:86`), `bcombat_fnc_find_cover_pos` returns `_r = getPosATL _x` — the **center of the object**.
+   - Solid rocks, boulders, walls, and thick trees block the unit from reaching `< 2m` (`task.sqf:336`) and cause the soldier to stop on whichever face they approached from. If the soldier starts between the shooter and a wall, moving to `getPosATL _x` places them on the **exposed front face** of the wall with cover behind their back.
+2. **Zero Threat-Direction or Occlusion Evaluation**:
+   - `bcombat_fnc_find_cover_pos` receives `_enemy` (`cover.sqf:33`) and **never uses it** for terrain objects (`L70-97`).
+   - It neither projects a leeward (away-from-threat) standoff point nor verifies raycast occlusion (`lineIntersectsSurfaces`), nor penalizes candidate objects that force the soldier to sprint *closer* to the shooter across open ground.
+3. **Counter-Productive Object & Bounding-Box Filters (`cover.sqf:52, 78-85`)**:
+   - **Walls rejected by aspect ratio**: `_max / _min < 3.5` (`L84`) rejects virtually every stone wall, concrete barrier, fence, and hedgerow segment in Arma 3 (where length-to-width ratios are typically `6:1` to `25:1`), despite `"WALL"` and `"FENCE"` being requested on `L52`.
+   - **Crouch-height hard cover rejected**: `_dz > 1.5` (`L80`) rejects `0.8–1.4m` boulders, low stone walls, sandbags, and jersey barriers — ideal infantry firing cover.
+   - **Bushes prioritized equally with hard cover**: `nearestTerrainObjects` (`L52`) sorts nearest-first and `breakTo`s on the first match (`L94`). A soldier `6m` from a `"BUSH"` (zero ballistic protection) and `9m` from a `"ROCK"` always sprints into the center of the bush.
+   - **Early-abort `< 5m` bug (`cover.sqf:63-65, 88-90`)**: Because `scopeName "bcombat_fnc_find_cover_pos_loop"` sits *outside* the `forEach _objects` loop (`L55`), if the closest matching tree or bush is within `5m` (`distanceSqr < 25`) — even if the unit is standing on its exposed side — `breakTo` immediately aborts the **entire** search and returns `nil` instead of checking the next object!
+   - **Blind to placed cover & terrain defilade**: `nearestTerrainObjects` ignores Eden/Zeus/mission-placed cover (`Land_HBarrier_*`, `Land_BagFence_*`, `Land_CncBarrier_*`, wrecks), and object-only queries ignore terrain micro-relief (reverse slopes, ditches, craters) when caught in open terrain.
+4. **Building Cover Flaws (`cover.sqf:6-28, 59-69`)**:
+   - `bcombat_fnc_building_position` (`L20-21`) selects the `buildingPos` **closest to `_enemy`** (`_distSqr < _bestDistSqr`), sending suppressed units to front-facing windows/balconies directly exposed to incoming fire (and degenerating when `isNull _enemy`).
+   - Blacklist filtering (`L62`) happens *after* `building_position` returns a single slot: once one soldier blacklists that slot, `building_position` keeps returning the same slot for every squadmate and `find_cover_pos` skips the entire building regardless of how many free interior positions remain.
+   - String-exact blacklisting (`str _r`, `L148`) breaks once cover positions become continuous directional standoff coordinates rather than discrete object origins.
+
+---
+
+### 2.3 Firing, Friendly LOF Safety, Visibility & Throwables Audit
+
+1. **Zero Friendly Line-of-Fire (LOF) Clearance**:
+   - Neither `danger_handle_queue` (`fsm.sqf:260-294`), `react_return_fire` (`suppression.sqf:175-211`), `react_watch_six` (`suppression.sqf:252-259`), `cqb` (`cqb.sqf:66-78`), `task_fire` (`task.sqf:252-270`), nor `bcombat_fnc_suppress` (`suppression.sqf:578-598`) checks whether a friendly unit stands in the firing corridor between shooter and target.
+   - Because `task_fire` disables `"AUTOTARGET"` and forces `doFire` / `suppressFor` (especially from trailing units via `watch_six` and `stop_overwatch`), trailing soldiers can fire directly into advancing squadmates.
+2. **Smoke Screens & Foliage Are Transparent to `bcombat_fnc_is_visible` (`lib/geometry.sqf:11-46`)**:
+   - `bcombat_fnc_is_visible`, `is_visible_head`, and `is_visible_simple` rely on `terrainIntersectASL` + `lineIntersects`.
+   - In Arma 3, `lineIntersects` tests the `FIRE` geometry LOD, which **completely ignores `SmokeShell` particle clouds and most bush/canopy `VIEW` occlusion**.
+   - As a result, a unit can pop a defensive smoke grenade, and bCombat's own `reveal`, `cqb`, and `danger_handle_queue` routines still see straight through the smoke (`_visible == true`), immediately calling `_unit reveal [_enemy, 4]` and `_unit doFire _enemy`!
+3. **Dead Cause 0 (`DCEnemyDetected`) in `bcombat_fnc_process_danger_queue` (`lib/fsm.sqf:175`)**:
+   - Line 175 filters Cause 0 with: `_cause != 0 || { if (isNil "_targets") then { _targets = _unit nearTargets 500; }; _targets isEqualTo [] }`.
+   - `nearTargets 500` includes **friendly squadmates, empty vehicles, and the newly detected enemy itself**. Thus `_targets isEqualTo []` is false in virtually every real scenario, silently dropping `DCEnemyDetected` (`bcombat_penalty_enemy_contact = 25` and priority-20 open-fire evaluation).
+4. **Return Fire & Suppressive Fire Limitations (`lib/suppression.sqf:175-211, 578-598`, `config.sqf:257, 270`)**:
+   - `react_return_fire` (`L179`) requires `isHidden _unit || [currentWeapon _unit] call bcombat_fnc_is_mgun` for direct return fire. An unsuppressed rifleman with clear LOS to an ambusher at 40m refuses direct return fire whenever engine `isHidden _unit` is `false`, falling through to `0.1s` `suppressFor` instead!
+   - Default suppressive fire durations (`bcombat_suppressive_fire_duration_infantry = 0.1`, `_mg = 0.1`) are legacy 2013 workarounds too short (`100 ms`) to produce sustained suppressive bursts in Arma 3 `2.14`.
+   - In `bcombat_fnc_suppress` (`L593-596`), if `assignedTarget _unit` is already Enemy A (or if `bcombat_allow_targeting = false` leaving `assignedTarget` null), calling `[_unit, _enemyB, _duration] call bcombat_fnc_suppress` calls `_unit suppressFor _duration` **without retargeting**, either suppressing the wrong target or doing nothing. (Note: replacing `suppressFor` with `doSuppressiveFire` must be avoided or handled carefully because `doSuppressiveFire` overwrites `currentCommand` with `"SUPPRESS"`.)
+5. **Defensive Smoke Checked at Enemy Position (`75–250m`) Instead of Screen Position (`lib/grenades.sqf:17-51, 119-128`)**:
+   - `bcombat_fnc_handle_smoke_grenade` calls `[_unit, _enemy, bcombat_smoke_grenades_distance, 5] call bcombat_fnc_grenade_throwable`.
+   - Because `bcombat_smoke_grenades_distance` is `[75, 250, 0]`, `grenade_throwable` requires `abs (z_unit - z_enemy) < 5` (`< 1.5°` slope at 200m!) and an unobstructed `100m`-high raycast triangle all the way to the enemy 200m away! If a sniper 200m away is 6m uphill on a ridge or behind distant trees, the pinned soldier refuses to pop smoke at their own feet.
+6. **Frag Grenade Arcs & Stale Target Knowledge (`lib/grenades.sqf:26, 33-48`, `lib/event_handlers.sqf:38-41`)**:
+   - `_h < 0.5` (`grenades.sqf:26`) blocks throwing grenades at enemies standing on raised building foundations/porches (`0.5–1.2m` ATL).
+   - `eh_fired` (`L40-41`) teleports thrown grenades `+0.5m` upward and forces a `45°` launch vector (`_vy = sqrt(_vx^2 + _vz^2)`), causing indoor/forest/window throws to clip ceilings or canopies.
+   - Neither `handle_grenade` nor `suppress` checks `targetKnowledge` `lastSeenTime`, allowing AI to lob grenades or suppress based solely on `knprec` long after contact was stale.
+
+---
+
+### 2.4 Suppression, Perception & Stance Audit (`lib/suppression.sqf`)
+
+1. **Close Near-Misses Ignored When Direct Eye-to-Eye `_visible` Is False (`suppression.sqf:6-31, 293`)**:
+   - `bcombat_fnc_bullet_incoming` computes `_proximity = _dangerPos distance _unit` (`L293`) and **never passes it to `bcombat_fnc_calc_bullet_penalty`**.
+   - Inside `calc_bullet_penalty` (`L18`), the entire penalty calculation is wrapped in `if (_visible) then { ... }`. Whenever a unit's eye-to-eye ray to the shooter is blocked by a low wall, window frame, bush, or smoke, incoming bullets (`DCBulletClose`) deal a flat **`1%`** penalty regardless of whether heavy MG rounds are snapping `0.2m` from their head or arriving from a flank! This severely blunts player and AI suppressive fire against targets in partial cover.
+2. **Cover- & Slope-Blind Prone Forcing (`bcombat_fnc_stance_set`, `suppression.sqf:636-648`)**:
+   - Whenever `time < _timeout_min` and nearest enemy > `50m`, `stance_set` forces `"Down"` (`PRONE`).
+   - Behind `0.8–1.2m` walls, boulders, sandbags, or window sills — or on grassy slopes — going `PRONE` drops `eyePos` to `~0.18m` AGL, burying the AI's sightline and muzzle into solid cover or ground clutter so they can neither spot nor return fire.
+3. **Context-Blind Recovery & Uncalibrated Dual Suppression (`suppression.sqf:485-521`)**:
+   - `bcombat_fnc_suppression_recover` recovers at the exact same rate whether the soldier has reached hard cover out of LOS or is pinned in open ground, and clamps recovery with `max 1` (`L491`), overriding `bcombat_penalty_recovery = 0`.
+   - Arma 3 `2.14` natively tracks per-unit suppression (`getSuppression` / `setSuppression`, added in `1.42`), which already adds weapon sway/aiming penalties; bCombat's `aimingAccuracy` reduction (`((100 - _level)/100)^1.33`) currently operates completely blind to native engine suppression.
+
+---
+
+### 2.5 Mission Tangentiality & Scope Audit (`lib/maintenance.sqf`, `lib/hearing.sqf`, `lib/movement.sqf`, `lib/unit.sqf`)
+
+Even after removing `HandleDamage`, surrender, and custom fleeing in `v1.19`, six mission-conflict vectors remain:
+
+1. **Missing `checkAIFeature "PATH"` & `"MOVE"` Guards (Lobotomizing Garrisoned AI)**:
+   - `canMove _unit` only checks leg health — it returns **`true`** on units locked in place with `_unit disableAI "PATH"` or `disableAI "MOVE"` (standard across Eden garrisons, Zeus, Antistasi, Liberation, and campaign scripts).
+   - When garrisoned defenders come under fire, `react_cover` dispatches `task_move_to_cover`, which disables `"TARGET"` and `"AUTOTARGET"` and calls `doWatch objNull` for **10–30 seconds** while waiting for a `PATH`-disabled soldier to walk to cover (`task.sqf:322-345`)! `investigate`, `try_chase_target`, `fast_move`, `unstuck_unit`, and `fall_into_formation` likewise ignore `PATH`/`MOVE`.
+2. **Missing `checkAIFeature "AUTOCOMBAT"` Guards (`hearing.sqf:38, 75`, `suppression.sqf:41`)**:
+   - `bcombat_fnc_danger`, `soundalert`, and `react_safe_ambush` force `_grp setBehaviour "COMBAT"` / `"AWARE"` even when a mission script explicitly ran `_unit disableAI "AUTOCOMBAT"` (or `setBehaviourStrong`) for stealth, insertion, or scripted sequences.
+3. **Unconditional `_unit enableAttack true / false` (`maintenance.sqf:115-117`)**:
+   - Overwrites mission/Eden `enableAttack false` settings on every group leader in `COMBAT` every 3 seconds.
+4. **Unconditional `_grp setSpeedMode "FULL"` (`maintenance.sqf:190`, `suppression.sqf:299`)**:
+   - Clobbers mission waypoint speed modes (`LIMITED` patrols, armor-infantry `NORMAL` advances, escorts).
+5. **Invented `500–1000m` Chase/Investigate Radii (`movement.sqf:335-369`)**:
+   - When a spawned defender group has no waypoints (`_wtype == ""`), `bcombat_fnc_group_get_waypoint` invents a `500m` (`1000m` in `RED`/`WHITE`!) radius (`100–200m` on `HOLD`/`SENTRY`), allowing `investigate` and `try_chase_target` (`move_team`) to pull base defenders hundreds of meters away from objectives.
+6. **Scalar `setSkill` Overwriting Mission Subskills (`unit.sqf:40-50`)**:
+   - Even with `bcombat_skill_multiplier = 1` and `bcombat_skill_linearity = 1`, `_unit setSkill ...` resets custom per-subskill profiles (`aimingShake`, `spotTime`, `reloadSpeed`, `general`) set by Eden/Zeus/`CfgAISkill` (only `courage` is currently preserved).
+
+---
+
+### 2.6 Scheduler & Network Efficiency Audit
+
+1. **Ungated 3s Maintenance Spike (`maintenance.sqf:171-212`)**: Iterates all local `allUnits` in one burst every 3s without `bcombat_fnc_is_in_detail_range` gating, running `findNearestEnemy` and `nearObjects ["House", 75]` even on AI 4 km from any player.
+2. **Spawned Per-Unit `cqb` & `stop_loop` Threads (`cqb.sqf:6-88`, `movement.sqf:206-238`)**: Dense urban fights spawn dozens of concurrent `while` / `waitUntil` SQF scheduler threads.
+3. **Unfiltered `CBA_fnc_globalEvent` Gunshot Traffic (`event_handlers.sqf:88-95`, `XEH_postInit.sqf:42-52`)**:
+   - Broadcasts `bcombat_gunshot` over the network to *every* connected player client (even 50+ pure-player clients owning zero AI), which then execute `nearEntities ["CAManBase", _maxdist]` locally for nothing.
+   - `_bulletspeed > 360` (`event_handlers.sqf:88`) makes unsuppressed subsonic `.45 ACP` weapons, shotguns, 40mm grenade launchers, and RPG/AT launchers completely silent to bCombat's hearing system.
+
+---
+
+## 3. Target Architecture: Clean Division of Responsibilities
+
+To make individual soldiers fast, decisive, and conflict-free, bCombat's internal responsibilities should separate cleanly into four layers where **only one controller owns unit action/posture at a time**:
+
+```mermaid
+flowchart TD
+    subgraph Boundary["1. Mission Boundary & Predicates (Read-Only Guards)"]
+        G1["is_ai_unit + is_in_detail_range"]
+        G2["can_reposition (canMove + PATH + MOVE + waypoint hold guard)"]
+        G3["can_escalate (AUTOCOMBAT guard)"]
+    end
+
+    subgraph Sensors["2. Perception & Event Sensors"]
+        S1["danger.fsm Queue + Native Cause-9 (DCBulletClose)"]
+        S2["Class EHs: Hit, FiredMan, Explode + Targeted MP Hearing"]
+        S3["Engine Perception: checkVisibility (smoke/foliage) + targetKnowledge (freshness/posError)"]
+    end
+
+    subgraph State["3. Pure-SQF Individual Suppression & Morale State"]
+        M1["Proximity + Visibility + Flank/Ambush Penalty Model"]
+        M2["Cover-Aware Decay & Native getSuppression Calibration"]
+        M3["Non-Destructive Subskill Scaling (preserves mission ratios)"]
+    end
+
+    subgraph Controller["4. Unified Individual Tactical Controller (Single Action Owner)"]
+        A1["Action: Engage / Tactical Pause-to-Fire (owns stop & in-place target refresh)"]
+        A2["Action: Reposition to Directional Cover (leeward standoff + clean formation handoff)"]
+        A3["Action: Deploy Throwable (local smoke screen / multi-segment frag arc)"]
+        A4["Cover- & LOS-Aware Stance Resolver (Up / Middle / Down / Peek)"]
+        A5["LOF Friendly Corridor Gate (blocks FF on direct & suppressive fire)"]
+    end
+
+    Boundary --> Sensors
+    Sensors --> State
+    State --> Controller
+    Sensors --> Controller
+```
+
+### Key Architectural Shifts
+1. **Pure-SQF Deterministic Suppression (`suppression.fsm` Retired)**: Replace per-unit `execFSM "suppression.fsm"` instances with unscheduled SQF state + CBA PFH ticking so suppression, stance timers, and active tasks share a single race-free source of truth (leaving `danger.fsm` as the sole `.fsm` entry point).
+2. **Fold `stop` into Engagement**: Stopping to shoot (`forceSpeed 0` / overwatch pause) is part of the `Engage` state, not an orphan background thread fighting `task_fire_cleanup`'s `doFollow`.
+3. **In-Place Action Refresh Instead of Self-Preemption**: Escalating from opportunity fire to return fire on the *same* threat updates priority and deadlines in place without tearing down AI state.
+4. **Action-First, Stance-Second**: Decide *what* the soldier is doing (`Reposition to Cover` vs. `Engage from Cover` vs. `Pinned in Open`) *before* resolving stance/animations, eliminating prone-dive-before-sprint races.
+5. **Individual Micro-Tactics In, Squad Macro-Overrides Guarded/Pruned**: Keep bCombat's core movement horizon focused on the individual soldier (`~5–40m` cover/peeking/CQB), removing group `setSpeedMode` overrides and strictly bounding any optional pursuit/urban helpers behind mission-safe guards.
+
+---
+
+## 4. Phased Evolution Roadmap (`T1`–`T12`)
+
+```mermaid
+flowchart TD
+    subgraph Phase1["Phase 1: Mission Tangentiality, Streamlining & De-Thrashing"]
+        T1["T1: Mission Boundary & AI Feature Respect"]
+        T2["T2: Scope Streamlining & Macro-Movement Pruning"]
+        T3["T3: Unified Action Lifecycle & Pure-SQF Suppression"]
+    end
+
+    subgraph Phase2["Phase 2: Directional Cover & Cover-Aware Stance"]
+        T4["T4: Threat-Directional Cover Solver & Hard/Soft Scoring"]
+        T5["T5: Occlusion-Scored Building & Threshold Cover"]
+        T6["T6: Cover- & LOS-Aware Stance & Firing Posture"]
+    end
+
+    subgraph Phase3["Phase 3: Smart Firing, LOF Safety & Modern Perception"]
+        T7["T7: Friendly Line-of-Fire (LOF) Corridor Gate"]
+        T8["T8: checkVisibility, targetKnowledge & Cause-0 Fix"]
+        T9["T9: Proximity Suppression, Cover Recovery & Suppress Rework"]
+        T10["T10: Local Defensive Smoke & Multi-Segment Frag Arcs"]
+    end
+
+    subgraph Phase4["Phase 4: Time-Sliced Scheduler, MP Hearing & Benchmark Suite"]
+        T11["T11: Time-Sliced CBA Scheduler & Targeted MP Hearing"]
+        T12["T12: Config Consolidation & Tactical Scenario Benchmark Suite"]
+    end
+
+    T1 --> T2
+    T1 --> T3
+    T2 --> T3
+    T3 --> T4
+    T4 --> T5
+    T4 --> T6
+    T3 --> T7
+    T3 --> T8
+    T8 --> T6
+    T8 --> T9
+    T7 --> T9
+    T8 --> T10
+    T3 --> T11
+    T6 --> T12
+    T9 --> T12
+    T10 --> T12
+    T11 --> T12
+```
+
+---
+
+### Phase 1 — Mission Tangentiality, Scope Streamlining & Decision-Loop De-Thrashing
+
+#### T1. Mission Boundary & AI Feature Respect (`PATH`, `MOVE`, `AUTOCOMBAT`, `setSpeedMode`, `enableAttack`, Subskills)
+- **Goal**: Guarantee bCombat never fights mission scripts, Eden/Zeus garrisons, stealth sequences, waypoint speeds, defensive `enableAttack false` groups, or custom skill profiles.
+- **Files**: `addons/main/lib/predicates.sqf`, `addons/main/lib/unit.sqf`, `addons/main/lib/hearing.sqf`, `addons/main/lib/suppression.sqf`, `addons/main/lib/maintenance.sqf`, `addons/main/lib/task.sqf`, `addons/main/config.sqf`
+- **Proposed Changes**:
+  - Introduce `bcombat_fnc_can_reposition`: checks `canMove _unit && { _unit checkAIFeature "PATH" } && { _unit checkAIFeature "MOVE" }` (plus `!(_unit getVariable ["bcombat_garrisoned", false])` optional mission hook). Gate `react_cover`, `task_move_to_cover`, `unstuck_unit`, `fall_into_formation`, `fast_move`, `investigate`, and `try_chase_target` on it so `PATH`-disabled garrison soldiers still duck, peek, suppress, and return fire in place without ever losing `TARGET`/`AUTOTARGET`.
+  - Gate all `setBehaviour "COMBAT"` / `"AWARE"` escalations (`danger`, `soundalert`, `react_safe_ambush`) on `_leader checkAIFeature "AUTOCOMBAT"` and `behaviour _leader != "CARELESS"`.
+  - **Remove `_grp setSpeedMode "FULL"` completely** (`maintenance.sqf:190`, `suppression.sqf:299`) so mission/waypoint speeds (`LIMITED`, `NORMAL`, `FULL`) are preserved unconditionally while urgent unit bounds rely on unit-level `forceSpeed`.
+  - **Snapshot-guard `enableAttack` with an A/B toggle**: Snapshot initial `attackEnabled _grp` (`bcombat_orig_attack_enabled`) before touching leader attack state. If a mission configured `enableAttack false`, bCombat **never** enables it. Add `bcombat_allow_urban_attack_control` (default `true`, live-restoring `bcombat_orig_attack_enabled` when toggled `false` to A/B test full removal toward eventual retirement): when `true` and baseline was `true`, temporarily suppress `enableAttack false` in dense urban areas (`>= 4` houses in `75m`) and restore baseline upon leaving.
+  - Snapshot the full baseline subskill array (`aimingAccuracy`, `aimingShake`, `aimingSpeed`, `spotDistance`, `spotTime`, `courage`, `reloadSpeed`, `commanding`, `general`) in `bcombat_skill_orig` so `unit_skill_set` scales relative to mission-configured subskills instead of flattening them with scalar `setSkill`.
+- **Tests**: Add `test_mission_compat.sqf` asserting `disableAI "PATH"` units never enter `task_move_to_cover` or lose `AUTOTARGET`, `disableAI "AUTOCOMBAT"` groups remain in `"SAFE"`/`"AWARE"` under `soundalert`/`danger`, group `speedMode "LIMITED"`/`"NORMAL"` is never overwritten, `enableAttack false` groups remain `false` in open terrain while `bcombat_allow_urban_attack_control = false` leaves `attackEnabled` untouched everywhere, and custom Eden subskills are preserved when `bcombat_skill_multiplier == 1`.
+
+#### T2. Scope Streamlining & Macro-Movement Pruning (`chase_target`, `investigate`, `fast_move`, Legacy Knobs)
+- **Goal**: Align movement strictly with the **individual soldier** philosophy and eliminate squad-level overrides that pull AI off waypoints or cause 3s pathing jitter.
+- **Files**: `addons/main/lib/movement.sqf`, `addons/main/lib/maintenance.sqf`, `addons/main/lib/hearing.sqf`, `addons/main/config.sqf`
+- **Proposed Changes**:
+  - **Fix `group_get_waypoint` (`movement.sqf:335-369`)**: Stop inventing `500–1000m` radii for waypointless groups (`_wtype == ""`) and `100–200m` radii for `HOLD`/`SENTRY`/`GUARD`/`LOITER`/`GET IN`/`LOAD`/`UNLOAD` waypoints. Units holding a defensive post or lacking an active offensive waypoint should stay at their post unless mission `waypointCompletionRadius` explicitly grants roam slack.
+  - **Guard & keep `try_chase_target` (`move_team`) configurable + replace `fast_move` jitter**:
+    - Keep `bcombat_fnc_try_chase_target` (`bcombat_allow_targeting`, enabled by default with existing `bcombat_targeting_max_distance` defaults `[100, 250]` for qualitative evaluation over time), but strictly guard it with `bcombat_fnc_can_reposition` and the fixed waypoint bounds above so units on `HOLD`/`SENTRY`/`GUARD` or waypointless defender setups never abandon their posts.
+    - Replace `fast_move`'s 3s random-15m `doStop + doWatch objNull + doMove` loop (`movement.sqf:53-105`) — which causes zig-zagging whenever crouch speed drops below `3.5 m/s` — with clean stance/speed allowance so advancing units simply keep moving smoothly along their existing engine path without wiping `doWatch`.
+  - **Tighten `investigate` (`hearing.sqf:104-141`)**: Keep optional (`bcombat_allow_investigate`), strictly respect `can_reposition` and active defensive waypoints, and record a per-unit investigation timestamp so maintenance ticks don't immediately pull investigating scouts back.
+  - **Retire dead/deprecated legacy knobs**: Remove deprecated off-by-default legacy workarounds (`bcombat_allow_fast_rotate` scripted `setDir` spinning, `bcombat_slow_leaders`) to simplify hot-path branches and config surface.
+- **Tests**: Verify waypointless defenders and `HOLD`/`SENTRY` groups are not pulled away by `soundalert`/`investigate`, and verify advancing squads do not have `doWatch` wiped every 3s.
+
+#### T3. Unified Action Lifecycle & Pure-SQF Suppression — Eliminate Indecisiveness & Retire `suppression.fsm`
+- **Goal**: Retire `suppression.fsm` into deterministic unscheduled SQF and make individual combat transitions crisp, smooth, and free of self-canceling commands.
+- **Files**: `addons/main/fsm/suppression.fsm` *(delete)*, `addons/main/lib/fsm.sqf`, `addons/main/lib/suppression.sqf`, `addons/main/lib/task.sqf`, `addons/main/lib/movement.sqf`
+- **Proposed Changes**:
+  - **Retire `suppression.fsm` into Pure SQF + CBA PFH**: Delete `addons/main/fsm/suppression.fsm` (leaving `danger.fsm` as the sole `.fsm` file). Store all per-unit suppression & stance timers (`bcombat_suppression_stance_wait`, `bcombat_suppression_stance_anim`, `bcombat_suppression_active`) directly in SQF, execute immediate event reactions synchronously inside `bcombat_fnc_fsm_trigger` (zero frame delay, zero `setFSMVariable` race conditions), and drive `1s` recovery / `3s` idle stance refresh + exit cleanup (`bcombat_fnc_suppression_end`) from an unscheduled CBA Per-Frame Handler over tracked active units.
+  - **Unify `task_fire` and `stop`**: Absorb pause-to-fire / overwatch stopping directly into `task_fire` (retiring the separate `bcombat_fnc_stop_loop` thread for firing tasks). Only call `doFollow (formationLeader _unit)` when the **entire** firing pause completes (and only if the unit was previously in formation, never if mission-stopped!).
+  - **In-place target refresh / priority upgrade**: When `task_set` receives `bcombat_fnc_task_fire` while `task_fire` is *already* running:
+    - If targeting the **same `_enemy`**, upgrade priority and extend the engagement deadline in-place with zero `terminate` / `stop_clear` / `sleep` interruption.
+    - If preempting for a **higher-priority threat** (e.g., `return_fire` against a sudden flanker while shooting a distant target), switch `doWatch`/`doFire` smoothly inside the active fire state without unpinning `forceSpeed` for a frame.
+  - **Fix post-cover formation handoff (`task_move_to_cover`)**: Record whether the unit was in formation (`bcombat_fnc_in_formation`) prior to `task_move_to_cover`. Upon arrival at cover (or timeout), orient the unit toward the threat (`doWatch` perceived threat pos), hold cover briefly (`3–6s` while suppressed or engaging), and then cleanly restore `doFollow` if the squad moves beyond cohesion range — ending permanent `doStop` stranding.
+  - **Reorder `bullet_incoming` reaction vs. prone dive (`suppression.sqf:312-341`)**: Evaluate `react_smoke` and `react_cover` *before* applying a hard `playMoveNow` prone dive or `3s` stance lock, and clear `bcombat_suppression_stance_wait` directly when `task_move_to_cover` starts so units sprint cleanly into nearby cover instead of belly-flopping and crawling first.
+- **Tests**: Update `test_suppression_fsm.sqf` (verifying pure-SQF active-state lifecycle across captive, vehicle-mount, HC-transfer, and `bcombat_enable = false` exits) and expand `test_tasks.sqf` to verify: (1) `task_fire` does not issue premature `doFollow` while still stopped/overwatching, (2) escalating `fire_normal` → `return_fire` on the same target preserves the running task without reset, (3) `task_move_to_cover` restores squad cohesion afterward, and (4) `react_cover` under `bullet_incoming` transitions directly to upright movement without a 3s prone lock.
+
+---
+
+### Phase 2 — Directional Cover & Cover-Aware Stance / Peeking
+
+#### T4. Threat-Directional Cover Solver & Hard/Soft Cover Scoring (`lib/cover.sqf`)
+- **Goal**: Replace center-of-mass `getPosATL` cover with true directional, occlusion-verified cover positions on the safe side of hard obstacles.
+- **Files**: `addons/main/lib/cover.sqf`, `addons/main/lib/suppression.sqf`
+- **Proposed Design**:
+  1. **Perceived Threat Anchor**: Determine threat origin from `(_unit targetKnowledge _enemy)` perceived ASL position when known (`positionError < 15m`), falling back to `_dangerPos` / incoming shot direction when the shooter is unspotted (never using ground-truth `getPosASL _enemy` when unknown).
+  2. **Broadened Candidate Gathering**:
+     - Combine `nearestTerrainObjects [_p, ["ROCK", "ROCKS", "WALL", "FENCE", "TREE", "SMALL TREE", "HIDE"], _r1, false]` with nearby `nearObjects ["Static", ...]` / wrecks (`"AllVehicles"` dead / `"ThingX"` barriers) so mission-placed `HBarrier`s, `BagFence`s, concrete barriers, and vehicle wrecks count as cover alongside map rocks and walls.
+     - Fix the early-abort bug (`cover.sqf:63, 88`): if the unit is already within `< 2.5m` of an object *and* occluded by it from the threat, report "already in cover" (`react_cover` stays put!); if standing on the *exposed* side of a nearby wall/rock, still compute and move to its leeward side!
+  3. **Geometry & Hard vs. Soft Classification**:
+     - Query `boundingBoxReal [_obj, "FireGeometry"]` (falling back to visual `boundingBoxReal` when empty) to distinguish **hard ballistic cover** (`ROCK`, `WALL`, buildings, barriers, thick trunks $\ge 0.35\text{ m}$, height $\ge 0.75\text{ m}$) from **soft concealment** (`BUSH`, thin saplings).
+     - Remove the broken `_max / _min < 3.5` wall-rejection rule and lower minimum hard-cover height from `1.5m` to **`0.75m`** (enabling crouch-height stone walls, sandbags, and boulders!). For elongated walls (`_max / _min >= 3.5`), project onto the closest point along the wall's centerline segment rather than the wall's midpoint so a soldier steps directly behind the nearest section of a 12m wall.
+  4. **Leeward Standoff Projection & Occlusion Check**:
+     - Project candidate destination $\mathbf{p}_{\text{cover}}$ along the unit ray from $\mathbf{p}_{\text{threat}} \to \mathbf{p}_{\text{anchor}}$ past the back face of the oriented bounding box plus a `0.85m` soldier clearance margin (snapped to ground ASL and checked free of water / overlapping solid geometry).
+     - Verify occlusion with `lineIntersectsSurfaces [_threatEyeASL, _coverChestASL, _unit, _enemy, true, 1, "FIRE", "VIEW"]` and classify cover height (`Full / Standing` $\ge 1.5\text{ m}$ vs. `Low / Crouch` $0.75\text{–}1.5\text{ m}$).
+  5. **Multi-Factor Utility Score & Defilade Fallback**:
+     - Score candidates by: $+\text{HardCoverBonus} + \text{OcclusionScore} - w_d \cdot d(\text{unit}, \mathbf{p}_{\text{cover}}) - w_{\text{advance}} \cdot \max(0, d(\text{unit}, \text{threat}) - d(\mathbf{p}_{\text{cover}}, \text{threat}))$ (heavily penalizing sprinting *toward* the shooter or crossing wide open ground for marginal concealment).
+     - Replace `str _pos` blacklist strings with spatial reservation tuples `[_posAGL, _expiryTime, _unit]` checking `distanceSqr < 3.0` (`~1.7m` spacing, allowing multiple squadmates to line up along a long wall without stacking on one point).
+     - **Terrain Defilade Fallback**: When no object cover scores above threshold in open terrain, sample 6–8 short radial offsets (`8–15m` away from threat / lateral) using fast `terrainIntersectASL` to find reverse-slope / ditch defilade.
+- **Tests**: Expand `test_cover_geometry.sqf` to spawn a wall (`Land_Stone_8m_F`), sandbag (`Land_BagFence_Long_F`), bush, and boulder between/beside unit and shooter: assert chosen destination is on the **leeward** side of hard cover (not object center, not exposed side, not bush when rock/wall is comparable), occludes threat raycast, and allows two squadmates to share a long wall without colliding.
+
+#### T5. Occlusion-Scored Building & Threshold Cover (`bcombat_fnc_building_position`)
+- **Goal**: Make building cover viable, safe, and squad-friendly so `bcombat_cover_radius_building` can be usefully enabled.
+- **Files**: `addons/main/lib/cover.sqf`, `addons/main/config.sqf`
+- **Proposed Changes**:
+  - Rewrite `bcombat_fnc_building_position` to filter spatially reserved/occupied `buildingPos` slots *inside* the candidate loop (fixing single-slot whole-building blacklisting).
+  - Score `buildingPos` slots by: (1) **occlusion from perceived threat** (`lineIntersectsSurfaces` from threat eye to slot chest height — preferring interior rooms, doorways, or protected ground-floor corners over exposed front balconies/rooftops), and (2) **travel distance from `_unit`** (preferring ground/1st floor reachable within seconds rather than 4th-floor roof climbs under fire).
+  - Once occlusion-scored and multi-unit safe, enable `bcombat_cover_radius_building` by default at a modest individual radius (e.g. `20–25m`).
+- **Tests**: Spawn a multi-position building under fire from North; assert `building_position` avoids exposed North exterior balcony slots, picks an occluded reachable slot, and assigns distinct slots to two squadmates.
+
+#### T6. Cover- & LOS-Aware Stance & Firing Posture (`stance_set` Evolution)
+- **Goal**: Stop soldiers from blinding themselves by going prone behind low walls, window sills, or slopes, and introduce natural cover posture (duck when pinned/reloading, rise to crouch/stand to fire over low cover).
+- **Files**: `addons/main/lib/suppression.sqf`, `addons/main/lib/geometry.sqf`
+- **Proposed Changes**:
+  - Pass cover metadata / local muzzle clearance into `bcombat_fnc_stance_set`:
+    - **Low-cover guard**: Before returning `"Down"` (`PRONE`), test a short `2.5m` forward raycast at prone muzzle height (`+0.22m` AGL) vs. crouch muzzle height (`+0.85m` AGL) toward the threat sector. If prone is blocked by low cover/terrain/sill while crouch Torso/LowerBody is protected (or crouch clears the sill to fire), select `"Middle"` instead of `"Down"`!
+    - **Active-fire peek**: When `task_fire` is actively engaging a visible target from behind low cover and suppression is moderate (`<= 60`), step stance up one notch (`Down -> Middle` or `Middle -> Up`) if needed for muzzle clearance, dropping back to `Middle`/`Down` once the burst finishes or heavy suppression (`> 65`) pins the unit.
+    - Gate `bcombat_fancy_moves` prone rolls so units never roll *out* from behind narrow cover into open fire or clip through walls.
+- **Tests**: Place a suppressed AI behind a `1.0m` wall (`Land_BagFence_Long_F`) facing an enemy at `80m`; assert `stance_set` selects `"Middle"` (crouch) rather than blinding the unit in `"Down"` (prone).
+
+---
+
+### Phase 3 — Smart Firing, Friendly LOF Safety, Perception & Suppression Modernization
+
+#### T7. Friendly Line-of-Fire (LOF) Corridor Check
+- **Goal**: Prevent friendly-fire casualties behaviorally by verifying friendly clearance before bCombat forces `doFire` or `suppressFor`.
+- **Files**: `addons/main/lib/geometry.sqf`, `addons/main/lib/fsm.sqf`, `addons/main/lib/suppression.sqf`, `addons/main/lib/task.sqf`, `addons/main/lib/cqb.sqf`
+- **Proposed Design**:
+  - Implement `bcombat_fnc_is_lof_clear`:
+    1. Fast geometric pre-filter over nearby friendlies (squadmates first via `units group _unit`, plus `nearEntities ["CAManBase", ...]` when needed): for any friendly $\mathbf{f}$ with $0 < (\mathbf{f} - \mathbf{u}) \cdot \hat{\mathbf{d}} < d_{\text{target}} + 3\text{ m}$, compute perpendicular distance $d_\perp$ from the muzzle-to-target segment.
+    2. Reject fire if $d_\perp < r_{\text{safe}}$, where $r_{\text{safe}}$ scales with dispersion mode: `~0.85m + 0.015 * dist` for aimed direct `doFire`, widening to `~2.0m + 0.035 * dist` for `bcombat_fnc_suppress` (`suppressFor`) and suppressed/low-accuracy shooters.
+    3. Also reject if `lineIntersectsSurfaces [_muzzleASL, _targetAimASL, _unit, _enemy, true, 1, "FIRE", "NONE"]` hits a friendly `CAManBase` or friendly occupied vehicle.
+  - Integrate `bcombat_fnc_is_lof_clear` into `danger_handle_queue`, `react_return_fire`, `react_watch_six`, `cqb`, `task_fire` (including mid-burst check!), and `bcombat_fnc_suppress`.
+  - **Experimental micro-sidestep (default `false`, opt-in CBA setting)**: Add `bcombat_allow_lof_sidestep` (default `false`) so that when an unsuppressed unit with `can_reposition` has LOF blocked solely by an adjacent stationary squadmate within `3m`, opting in allows a `~2m` lateral step to clear its sector of fire, with potential to promote to default once battle-tested.
+- **Tests**: Add `test_lof_safety.sqf`: place a friendly unit directly on the line between shooter and enemy; assert `danger_handle_queue`, `watch_six`, `cqb`, and `bcombat_fnc_suppress` all hold fire until the friendly clears the corridor.
+
+#### T8. Visibility & Perception Upgrade (`checkVisibility` + `targetKnowledge` + Cause-0 Fix)
+- **Goal**: Make smoke screens, foliage, and target-memory decay work realistically without psychic AI behavior.
+- **Files**: `addons/main/lib/geometry.sqf`, `addons/main/lib/fsm.sqf`, `addons/main/lib/cqb.sqf`, `addons/main/lib/grenades.sqf`
+- **Proposed Changes**:
+  - **Smoke- & foliage-aware visibility (`checkVisibility`)**: Replace `terrainIntersectASL` + `lineIntersects` in `bcombat_fnc_is_visible` and `is_visible_head` with `[ _o1, "VIEW", _o2 ] checkVisibility [ eyePos _o1, eyePos _o2 ] > _threshold` (with aimPos fallback at `< 150m`). Smoke clouds (`SmokeShell`) and dense bushes now genuinely reduce visibility below threshold, stopping bCombat from revealing (`reveal 4`) and firing accurately straight through smoke!
+  - **Adopt `targetKnowledge`**: Add a lightweight `bcombat_fnc_get_target_knowledge` wrapper around `_unit targetKnowledge _enemy` returning `[isKnown, ageSeconds, posError, perceivedPosASL]`. Gate `bcombat_fnc_suppress` and `bcombat_fnc_handle_grenade` on `ageSeconds < 12` (so AI don't suppress or grenade 45-second-old ghosts).
+  - **Fix `process_danger_queue` Cause 0 (`fsm.sqf:175`)**: Replace `(_unit nearTargets 500) isEqualTo []` with an actual check for prior combat awareness (e.g., checking whether `_unit` already had an active known enemy with recent contact, or `behaviour _unit != "COMBAT"`), restoring `bcombat_penalty_enemy_contact` on genuine initial contact and allowing Cause-0 open-fire evaluation.
+- **Tests**: Deploy a live `SmokeShell` between shooter and target in VR; assert `bcombat_fnc_is_visible` drops to `false` once smoke blooms and blocks `danger_handle_queue` direct `task_fire`. Verify Cause 0 (`DCEnemyDetected`) with squadmates nearby is no longer dropped.
+
+#### T9. Proximity-Driven Suppression, Cover Recovery & Suppressive Fire Rework
+- **Goal**: Make incoming fire and suppressive bursts feel tactically authentic for both riflemen and machinegunners.
+- **Files**: `addons/main/lib/suppression.sqf`, `addons/main/config.sqf`
+- **Proposed Changes**:
+  - **Proximity-weighted `calc_bullet_penalty`**: Pass `_proximity` (`_dangerPos distance _unit`) into `bcombat_fnc_calc_bullet_penalty`. Apply close-pass suppression (`0m..6m` inverse distance curve) **even when `_visible == false`**, applying a cover mitigation factor (e.g., `0.55x` when behind hard `FIRE`-LOD cover, `0.85x` behind soft concealment/smoke, `1.0x` when exposed) instead of collapsing to `1%`!
+  - **Cover-sensitive recovery & native `getSuppression` calibration**:
+    - In `suppression_recover`, honor `bcombat_penalty_recovery == 0` (removing unconditional `max 1` when setting is `0`), and scale recovery rate by `1.35x` when occluded behind hard cover vs. `0.75x` when exposed in open ground.
+    - Calibrate `suppression_apply_skills` against `getSuppression _unit` so bCombat's `aimingAccuracy` curve complements rather than over-penalizes native Arma 3 suppression sway.
+  - **Rework `react_return_fire` & `bcombat_fnc_suppress`**:
+    - Relax `isHidden _unit` in `react_return_fire` (`suppression.sqf:179`): allow unsuppressed/lightly-suppressed riflemen (`level <= 35`) with clear LOS and LOF to return direct fire immediately even in the open, reserving cover-first refusal for heavier suppression or nearby cover availability.
+    - Increase default suppressive fire burst durations from `0.1s` to realistic tactical bursts (e.g., **`1.5s` rifleman / `4.0s` MG**) and ensure `bcombat_fnc_suppress` only fires when `assignedTarget _unit` is null or matches `_enemy` (using `doWatch` on perceived `_enemy` cover pos + `suppressFor` so `currentCommand` is never clobbered with `"SUPPRESS"`).
+- **Tests**: Verify a unit behind a wall receiving `0.5m` Cause-9 near-misses accumulates meaningful suppression (`> 1%`), recovers faster in cover than in open ground, and holds `currentCommand` intact during `bcombat_fnc_suppress`.
+
+#### T10. Local Defensive Smoke & Multi-Segment Frag Arcs
+- **Goal**: Make defensive smoke reliable on real sloped/wooded terrain and make frag throws fast and ceiling-safe in CQB.
+- **Files**: `addons/main/lib/grenades.sqf`, `addons/main/lib/task.sqf`, `addons/main/lib/event_handlers.sqf`
+- **Proposed Changes**:
+  - **Screen-targeted defensive smoke**: Decouple smoke validation from `grenade_throwable` at `_enemy` (`75–250m`). Instead, compute a **screen landing point `12–18m` from `_unit` toward the perceived threat** (biased slightly upwind using Arma's `wind` vector!), verify local overhead/terrain clearance along that `15m` lob, and scale throw velocity to land the smoke screen between the pinned unit and the shooter — regardless of whether the shooter 200m away is on a hilltop!
+  - **Multi-segment frag ballistic check & building porches**:
+    - Relax `_h < 0.5` (`grenades.sqf:26`) to allow ground-floor building interiors/porches (`<= 2.0m` ATL when LOS/window/doorway arc clears) and sample 4 points along a realistic parabolic trajectory with `lineIntersectsSurfaces` (`"GEOM"`/`"FIRE"`) instead of a single `+dist/2` high apex + `+0.5m` teleport, computing exact launch velocity `(vx, vy, vz)` for shallow indoor/canopy throws vs. high outdoor lobs over walls.
+  - **Snappy post-throw release (`task_throw`)**: Replace the scripted `0.03s` `setDir` loop and hardcoded `2.5s` post-fire freeze (`task.sqf:409`) with event-driven release (`bcombat_throw_override` consumption + brief `~0.6s` follow-through until weapon switches back), cutting CQB vulnerability window by >60%.
+- **Tests**: Expand `test_throwables.sqf` to verify a suppressed unit can deploy defensive smoke against an enemy `25m` uphill at `180m` range, and verify `task_throw` releases control promptly after projectile spawn.
+
+---
+
+### Phase 4 — Time-Sliced Scheduler, MP Hearing & Tactical Benchmark Suite
+
+#### T11. Time-Sliced CBA Scheduler & Targeted MP Hearing
+- **Goal**: Eliminate 3s frame-time spikes, per-unit spawned `cqb` loops, and wasted client network/CPU work in 100–250 AI missions.
+- **Files**: `addons/main/lib/maintenance.sqf`, `addons/main/lib/cqb.sqf`, `addons/main/lib/event_handlers.sqf`, `addons/main/XEH_postInit.sqf`
+- **Proposed Changes**:
+  - **Time-sliced CBA Per-Frame Handler (`CBA_fnc_addPerFrameHandler`)**:
+    - Consolidate the monolithic `while { true } do { ... forEach allUnits; sleep 3; }` maintenance loop with `T3`'s pure-SQF suppression tick into a unified, frame-budgeted CBA scheduler using a rolling cursor over local AI, skipping tactical checks on out-of-detail-range (`!is_in_detail_range`) units while keeping lightweight initialization/cleanup intact.
+    - Fold `cqb.sqf`'s target-of-opportunity scan into a fast-cadence (`0.5s`) CQB bucket inside the scheduler rather than spawning/terminating dozens of `bcombat_fnc_cqb` SQF threads.
+  - **AI-Owner-Targeted Hearing & Audible Config**:
+    - Route `bcombat_gunshot` / `bcombat_grenadeExploded` locally in SP, and in MP target only machines that own AI (`Server`, `HC`s, and players leading local AI units via `CBA_fnc_targetEvent`) rather than every connected player client.
+    - Replace `_bulletspeed > 360` (`event_handlers.sqf:88`) with cached `CfgAmmo` `audibleFire` / `caliber` loudness scaling so unsuppressed subsonic SMGs, shotguns, UGLs, and launchers alert nearby AI appropriately while suppressed subsonic weapons remain quiet.
+- **Tests**: Expand `test_mp_hearing.sqf` to verify unsuppressed subsonic fire alerts nearby AI while suppressed subsonic fire does not, and verify Dedicated ↔ HC hearing continues passing `--hc` with zero global client spam.
+
+#### T12. Configuration Surface Consolidation & Tactical Scenario Benchmark Suite
+- **Goal**: Keep CBA Settings clean and intuitive, make optional equipment helpers faction-agnostic, and complement unit contract tests with live tactical scenario tests.
+- **Files**: `addons/main/config.sqf`, `addons/main/lib/unit.sqf`, `tools/test_harness/bcombat_test.VR/tests/`
+- **Proposed Changes**:
+  - **Faction-agnostic optional extra grenades (`unit.sqf:147-157`)**: If `bcombat_grenades_additional_number > 0` or `bcombat_smoke_grenades_additional_number > 0`, clone the unit's existing frag/smoke magazine class first (so WW2 / Vietnam / Cold War mod units get period-accurate grenades rather than modern vanilla `HandGrenade`/`SmokeShell`).
+  - **Settings audit**: Group settings clearly under *Core*, *Suppression & Morale*, *Cover & Stance*, *Fire & LOF Safety*, *Grenades & Smoke*, *Awareness & Hearing*, and *Diagnostics*, deprecating removed legacy toggles cleanly with RPT notices if needed.
+  - **Live Tactical Scenario Suite in `bcombat_test.VR`**: Add end-to-end multi-second combat tests measuring behavioral outcomes (not just isolated function outputs):
+    1. *Directional Cover Duel*: AI caught in open near a wall + bush moves behind the leeward face of the wall, crouches (`Middle`), and returns fire.
+    2. *Garrison Integrity*: `disableAI "PATH"` rooftop/window defender under fire stays put, retains `AUTOTARGET`, ducks/peeks, and returns fire.
+    3. *Friendly Crossfire Hold*: Trailing AI with `watch_six` / `cqb` holds fire while a squadmate crosses its muzzle line, then engages once clear.
+    4. *Smoke Concealment & Relocation*: Pinned AI deploys smoke `~15m` toward an elevated sniper; once smoke blooms, shooter LOS (`checkVisibility`) drops and pinned AI relocates cleanly.
+
+---
+
+## 5. Summary Priority Matrix
+
+| Item | Primary Pillar | Behavioral Impact | Mission-Conflict Reduction | Complexity |
+| --- | --- | --- | --- | --- |
+| **T1. Mission Boundary & AI Feature Respect** | Tangentiality | High (fixes garrison AI, drops `setSpeedMode`, snapshot-guards `enableAttack`) | **Critical** | Low |
+| **T2. Scope Streamlining & Macro-Movement Pruning** | Individual Focus | High (waypoint-guards chase/investigate & ends 3s zig-zag) | **High** | Low–Med |
+| **T3. Unified Action Lifecycle & Pure-SQF Suppression** | Decisiveness | **Critical** (retires `suppression.fsm`, ends head-whip, crawl-before-sprint & cover stranding) | Medium | Medium |
+| **T4. Threat-Directional Cover Solver** | Cover | **Critical** (leeward hard cover vs. center-of-mass/bush) | Low | High |
+| **T5. Occlusion-Scored Building Cover** | Cover | Medium–High (safe default multi-unit building cover) | Low | Medium |
+| **T6. Cover- & LOS-Aware Stance / Peeking** | Cover & Firing | **High** (ends prone-blindness behind low walls) | Low | Medium |
+| **T7. Friendly Line-of-Fire (LOF) Gate** | Firing | **High** (prevents FF without damage caps + opt-in sidestep) | Medium | Medium |
+| **T8. `checkVisibility`, `targetKnowledge` & Cause-0** | Perception | **High** (smoke/foliage work; no stale-contact cheats) | Low | Medium |
+| **T9. Proximity Suppression & Suppress Rework** | Suppression | **High** (effective suppressive fire & cover recovery) | Low | Medium |
+| **T10. Local Defensive Smoke & Frag Arcs** | Grenades & CQB | Medium–High (reliable uphill smoke & fast CQB throws) | Low | Medium |
+| **T11. Time-Sliced Scheduler & Targeted Hearing** | Engine / Perf | Medium (smoother FPS + subsonic/launcher hearing) | Low | Medium |
+| **T12. Config Polish & Scenario Benchmark Suite** | Quality / DX | High confidence for future tuning | Low | Low–Med |
