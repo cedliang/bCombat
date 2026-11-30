@@ -58,6 +58,7 @@ call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\common.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\suppression.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\fsm.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\task.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\maintenance.sqf";
 
 // Register authoritative CBA Settings (synced across Server / HC / Clients / JIP)
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\config.sqf";

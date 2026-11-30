@@ -200,15 +200,20 @@ sleep 0.4;
 [_target getVariable ["bcombat_suppression_level", 0], 0, "Cause 9 out of detail range should not elevate bcombat_suppression_level"] call BCT_assertEqual;
 
 // Policy Subtest C: Direct 3-arg bcombat_fnc_bullet_incoming contract & retired bDetect symbols.
-_target setVariable ["bcombat_suppression_time", -999];
-_target setVariable ["bcombat_suppression_level", 0];
-_target setVariable ["bcombat_suppression_penalty", 0];
-_target setVariable ["bcombat_suppression_event", 0];
-bcombat_degradation_distance = -1;
-bcombat_player_positions_until = -1;
+// Run atomically (unscheduled) so an active suppression.fsm recovery tick cannot interleave before read.
+private _subtestCLevel = 0;
+isNil {
+	_target setVariable ["bcombat_suppression_time", -999];
+	_target setVariable ["bcombat_suppression_level", 0];
+	_target setVariable ["bcombat_suppression_penalty", 0];
+	_target setVariable ["bcombat_suppression_event", 0];
+	bcombat_degradation_distance = -1;
+	bcombat_player_positions_until = -1;
 
-[_target, _shooter, getPosATL _target] call bcombat_fnc_bullet_incoming;
-[(_target getVariable ["bcombat_suppression_level", 0]) > 0, "direct 3-arg bcombat_fnc_bullet_incoming call should elevate suppression"] call BCT_assertTrue;
+	[_target, _shooter, getPosATL _target] call bcombat_fnc_bullet_incoming;
+	_subtestCLevel = _target getVariable ["bcombat_suppression_level", 0];
+};
+[_subtestCLevel > 0, format ["direct 3-arg bcombat_fnc_bullet_incoming call should elevate suppression (got %1)", _subtestCLevel]] call BCT_assertTrue;
 
 [isNil "bdetect_fnc_init", "bdetect_fnc_init should be nil after retiring bDetect"] call BCT_assertTrue;
 [isNil "bdetect_enable", "bdetect_enable should be nil after retiring bDetect"] call BCT_assertTrue;

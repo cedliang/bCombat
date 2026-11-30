@@ -61,5 +61,5 @@ if (hasInterface) then {
 	}, true] call CBA_fnc_addPlayerEventHandler;
 };
 
-// Launch the maintenance loop (body extracted to lib/maintenance.sqf in R8)
-call compile preprocessFileLineNumbers "\x\bcombat\addons\main\bcombat.sqf";
+// Launch the tactical maintenance loop
+call bcombat_fnc_maintenance_start;
