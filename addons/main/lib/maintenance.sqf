@@ -86,36 +86,60 @@ bcombat_fnc_try_chase_target = {
 		&& { damage _unit < 0.5 }
 		&& { !([_unit] call bcombat_fnc_has_task) }
 		&& { !([_unit] call bcombat_fnc_is_stopped) }
+		&& { time >= (_unit getVariable ["bcombat_investigate_until", 0]) }
+		&& { !([_unit] call bcombat_fnc_is_command_busy) }
 	) then {
 		private _target = assignedTarget _unit;
 
 		if (
 			!isNull _target
+			&& { alive _target }
 			&& { _enemy == _target }
 			&& { !([_unit, _target] call bcombat_fnc_is_visible) }
-			&& { [_unit, getPosATL _target] call bcombat_fnc_unit_can_inspect_pos }
 		) then {
-			[_unit, getPosATL _target] call bcombat_fnc_move_team;
+			private _pos = _unit getHideFrom _target;
+			private _range = bcombat_targeting_max_distance select (combatMode _unit == "RED");
+			if (
+				_pos isNotEqualTo [0, 0, 0]
+				&& { _unit distance2D _pos <= _range }
+				&& { [_unit, _pos] call bcombat_fnc_unit_can_inspect_pos }
+			) then {
+				[_unit, [_pos select 0, _pos select 1, 0]] call bcombat_fnc_move_team;
+			};
 		};
 	};
 };
 
+bcombat_fnc_release_urban_attack = {
+	params ["_grp"];
+
+	if (!local _grp) exitWith {};
+	if (
+		(_grp getVariable ["bcombat_urban_attack_override", ""]) == "disabled"
+		&& { !attackEnabled _grp }
+	) then {
+		_grp enableAttack true;
+	};
+	_grp setVariable ["bcombat_urban_attack_override", nil, true];
+};
+
 bcombat_fnc_update_leader_attack = {
-	params ["_unit", "_enemy"];
+	params ["_unit"];
 
 	if (_unit != leader _unit) exitWith {};
-
-	_unit call bcombat_fnc_cover_blacklist_purge;
-
 	private _grp = group _unit;
-	if (isNull _grp || { !local _grp } || { fleeing _unit }) exitWith {};
+	if (isNull _grp || { !local _grp }) exitWith {};
 
-	if (!bcombat_allow_urban_attack_control) exitWith {
-		private _orig = _grp getVariable "bcombat_orig_attack_enabled";
-		if (!isNil "_orig") then {
-			if ((attackEnabled _grp) isNotEqualTo _orig) then {
-				_grp enableAttack _orig;
-			};
+	private _override = _grp getVariable ["bcombat_urban_attack_override", ""];
+	if (
+		!bcombat_enable || { !bcombat_allow_urban_attack_control }
+		|| { !([_unit] call bcombat_fnc_is_ai_unit) }
+		|| { behaviour _unit != "COMBAT" }
+	) exitWith {
+		if (_override != "") then {
+			[_grp] call bcombat_fnc_release_urban_attack;
+		};
+		if (!bcombat_allow_urban_attack_control && { !isNil { _grp getVariable "bcombat_orig_attack_enabled" } }) then {
 			_grp setVariable ["bcombat_orig_attack_enabled", nil, true];
 		};
 	};
@@ -126,17 +150,20 @@ bcombat_fnc_update_leader_attack = {
 		_grp setVariable ["bcombat_orig_attack_enabled", _orig, true];
 	};
 
-	// Never turn a mission-configured enableAttack false group back on.
-	if (!_orig) exitWith {};
+	if (count (_unit nearObjects ["House", 75]) < 4) exitWith {
+		if (_override != "") then {
+			[_grp] call bcombat_fnc_release_urban_attack;
+		};
+	};
 
-	if (count (_unit nearObjects ["House", 75]) >= 4) then {
-		if (attackEnabled _grp) then {
-			_grp enableAttack false;
-		};
-	} else {
-		if !(attackEnabled _grp) then {
-			_grp enableAttack true;
-		};
+	if (_override == "disabled" && { attackEnabled _grp }) exitWith {
+		// The mission explicitly re-enabled attacks. Yield until the group leaves town.
+		_grp setVariable ["bcombat_urban_attack_override", "released", true];
+	};
+
+	if (_orig && { _override == "" } && { attackEnabled _grp }) then {
+		_grp setVariable ["bcombat_urban_attack_override", "disabled", true];
+		_grp enableAttack false;
 	};
 };
 
@@ -210,21 +237,34 @@ bcombat_fnc_maintenance_tick = {
 				[_unit, bcombat_skill_min_player_group] call bcombat_fnc_set_min_group_skill;
 			};
 
+			if (!isNil { _unit getVariable "bcombat_cover_handoff" }) then {
+				if !([_unit] call bcombat_fnc_has_task) then { [_unit] call bcombat_fnc_task_rejoin; };
+			};
+
 			if (
 				!(isPlayer (leader _unit))
 				&& { behaviour _unit == "COMBAT" }
+				&& { isNil { _unit getVariable "bcombat_cover_handoff" } }
 			) then {
 				[_unit] call bcombat_fnc_unstuck_unit;
 
 				private _enemy = _unit findNearestEnemy _unit;
 
 				[_unit, _enemy] call bcombat_fnc_try_chase_target;
-				[_unit, _enemy] call bcombat_fnc_update_leader_attack;
+				if (_unit == leader _unit) then { _unit call bcombat_fnc_cover_blacklist_purge; };
 				[_unit, _enemy] call bcombat_fnc_try_cqb_radar;
 				[_unit, _enemy] call bcombat_fnc_try_combat_actions;
 			};
 		};
 	} forEach (allUnits select { local _x });
+};
+
+bcombat_fnc_urban_attack_tick = {
+	{
+		if (local _x && { !isNull leader _x }) then {
+			[leader _x] call bcombat_fnc_update_leader_attack;
+		};
+	} forEach allGroups;
 };
 
 bcombat_fnc_maintenance_start = {
@@ -236,6 +276,7 @@ bcombat_fnc_maintenance_start = {
 			if (bcombat_enable) then {
 				call bcombat_fnc_maintenance_tick;
 			};
+			call bcombat_fnc_urban_attack_tick;
 
 			sleep bcombat_features_clock;
 		};

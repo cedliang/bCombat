@@ -74,29 +74,39 @@ private _origMags = count (magazines _unit);
 _unit setSkill ["courage", 0.2];
 private _missionCourage = _unit skill "courage";
 
-// Suppress unit and start an active stop + task on Server before handing off to HC1.
+// Suppress the unit and start a firing pause on Server before handing off to HC1.
 private _triggered = [_unit, 1, 80, time + 20, time + 25, time + 30, objNull] call bcombat_fnc_fsm_trigger;
 [_triggered, "bcombat_fnc_fsm_trigger should activate suppression on server before transfer"] call BCT_assertTrue;
 private _suppressedOnServer = [{ (_unit skill "aimingAccuracy") < (_baseAc - 0.05) }, 3, 0.05] call BCT_waitUntil;
 [_suppressedOnServer, "unit should be suppressed on server before HC transfer"] call BCT_assertTrue;
 
 // Use a real fire task so the round trip can detect leaked AI feature flags.
-private _watchTarget = [west, [2500, 2110, 0]] call BCT_spawnUnit;
+private _watchTarget = [east, [2500, 2110, 0]] call BCT_spawnUnit;
 _watchTarget disableAI "ALL";
-(group _unit) setCombatMode "BLUE";
+(group _unit) setCombatMode "YELLOW";
 private _taskStarted = [_unit, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_watchTarget, 1]] call bcombat_fnc_task_set;
 [_taskStarted, "fire task should start on server before transfer"] call BCT_assertTrue;
 private _fireHandle = (_unit getVariable ["bcombat_task", [scriptNull]]) select 0;
 private _taskApplied = [{ !(_unit checkAIFeature "AUTOTARGET") }, 1, 0.02] call BCT_waitUntil;
 [_taskApplied, "fire task should disable AUTOTARGET before transfer"] call BCT_assertTrue;
 
-[_unit, 10, 15, 2, 0] call bcombat_fnc_stop;
-[[_unit] call bcombat_fnc_is_stopped, "bcombat_fnc_stop should be active on server before transfer"] call BCT_assertTrue;
-private _stopHandle = _unit getVariable ["bcombat_stop_handle", scriptNull];
+[{
+	_unit getVariable ["bcombat_fire_stopped", false]
+}, 1, 0.02] call BCT_waitUntil;
+[_unit getVariable ["bcombat_fire_stopped", false], "the fire task should own the firing pause before transfer"] call BCT_assertTrue;
+[isNil { _unit getVariable "bcombat_stop_handle" }, "the fire task should own its pause across transfer"] call BCT_assertTrue;
 [getForcedSpeed _unit, 0, "stop should apply an engine speed cap before transfer"] call BCT_assertEqual;
 
+private _speedSnapshot = _unit getVariable ["bcombat_stop_ai_state", []];
+[_speedSnapshot param [1, -2], -1, "the interrupted pause should have captured unrestricted movement"] call BCT_assertEqual;
 private _grp = group _unit;
-private _transferIssued = _grp setGroupOwner _hcOwner;
+private _transferIssued = false;
+isNil {
+	// Leave the active pause for the Local EH to clear and prevent fresh engagements on either owner.
+	_grp setCombatMode "BLUE";
+	_watchTarget setCaptive true;
+	_transferIssued = _grp setGroupOwner _hcOwner;
+};
 [_transferIssued, "setGroupOwner to HC1 should return true"] call BCT_assertTrue;
 
 private _transferred = [{ !isNull _unit && { !local _unit } && { owner _unit == _hcOwner } }, 10, 0.1] call BCT_waitUntil;
@@ -108,7 +118,6 @@ private _oldOwnerCleaned = [{
 	!([_unit] call bcombat_fnc_has_task)
 	&& { !([_unit] call bcombat_fnc_is_stopped) }
 	&& { scriptDone _fireHandle }
-	&& { scriptDone _stopHandle }
 	&& { !([_unit] call bcombat_fnc_suppression_is_active) }
 }, 5, 0.05] call BCT_waitUntil;
 [_oldOwnerCleaned, "server should clear task, stop, and suppression state upon losing locality"] call BCT_assertTrue;
@@ -192,5 +201,8 @@ if (_retOrigSkill isEqualType [] && { count _retOrigSkill == count _origSkill })
 [[_unit] call bcombat_fnc_is_ai_unit, "unit should pass bcombat_fnc_is_ai_unit on Server after round-trip"] call BCT_assertTrue;
 [_unit checkAIFeature "AUTOTARGET", "interrupted fire task must restore AUTOTARGET on the Server after round-trip"] call BCT_assertTrue;
 [getForcedSpeed _unit, -1, "interrupted stop must restore normal speed on the Server after round-trip"] call BCT_assertEqual;
+
+sleep 0.25;
+[getForcedSpeed _unit, -1, "speed restoration should survive engine updates after locality returns"] call BCT_assertEqual;
 
 [[_unit, _watchTarget]] call BCT_cleanup;

@@ -7,7 +7,8 @@ bcombat_fnc_building_position = {
 	params [
 		["_building", objNull, [objNull]],
 		["_unit", objNull, [objNull]],
-		["_enemy", objNull, [objNull]]
+		["_enemy", objNull, [objNull]],
+		["_area", [], [[]]]
 	];
 
 	private _positions = _building buildingPos -1;
@@ -17,6 +18,7 @@ bcombat_fnc_building_position = {
 	private _ret = nil;
 
 	{
+		if (_area isNotEqualTo [] && { !(_x inArea _area) }) then { continue; };
 		private _distSqr = _enemy distanceSqr _x;
 		if (_bestDistSqr == -1 || { _distSqr < _bestDistSqr }) then {
 			_bestDistSqr = _distSqr;
@@ -31,7 +33,8 @@ bcombat_fnc_find_cover_pos = {
 	params [
 		["_unit", objNull, [objNull]],
 		["_enemy", objNull, [objNull]],
-		["_dist", [40, 0], [[]]]
+		["_dist", [40, 0], [[]]],
+		["_area", [], [[]]]
 	];
 
 	_dist params [["_r1", 40, [0]], ["_r2", 0, [0]]];
@@ -57,7 +60,7 @@ bcombat_fnc_find_cover_pos = {
 	if (_objects isNotEqualTo []) then {
 		{
 			if (_x isKindOf "House" && { ((_x buildingPos 0) select 0) != 0 }) then {
-				private _r = [_x, _unit, _enemy] call bcombat_fnc_building_position;
+				private _r = [_x, _unit, _enemy, _area] call bcombat_fnc_building_position;
 
 				if (!isNil "_r" && { _blacklist find (str _r) == -1 }) then {
 					if ((_unit distanceSqr _r) < 25) then {
@@ -84,6 +87,7 @@ bcombat_fnc_find_cover_pos = {
 					&& { _max / _min < 3.5 }
 				) then {
 					private _r = getPosATL _x;
+					if (_area isNotEqualTo [] && { !(_r inArea _area) }) then { continue; };
 
 					if ((_unit distanceSqr _r) < 25) then {
 						breakTo "bcombat_fnc_find_cover_pos_loop";

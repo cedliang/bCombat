@@ -26,17 +26,24 @@ bcombat_cover_radius = [40, 30];
 _garUnit disableAI "AUTOCOMBAT";
 (group _garUnit) setBehaviour "COMBAT";
 (group _garUnit) setCombatMode "BLUE";
+[_garUnit] call BCT_allowCoverAtPost;
 
 // 1a. disableAI "PATH"
 _garUnit disableAI "PATH";
 [[_garUnit] call bcombat_fnc_can_reposition, "disableAI PATH should fail bcombat_fnc_can_reposition"] call BCT_assertFalse;
 _garUnit setVariable ["bcombat_move_to_cover_checktime", -10];
 [[_garUnit, _garEnemy, true, 80, 0, 30] call bcombat_fnc_react_cover, "react_cover must return false when PATH is disabled"] call BCT_assertFalse;
-[_garUnit, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[[4015, 2000, 0], _garHouse, 1], _garEnemy]] call bcombat_fnc_task_set;
-private _pathExited = [{ !([_garUnit] call bcombat_fnc_has_task) }, 2, 0.05] call BCT_waitUntil;
-[_pathExited, "task_move_to_cover should exit immediately when PATH is disabled"] call BCT_assertTrue;
+[[_garUnit, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[[4015, 2000, 0], _garHouse, 1], _garEnemy]] call bcombat_fnc_task_set, "task_move_to_cover should reject a PATH lock at dispatch"] call BCT_assertFalse;
+[[_garUnit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_garEnemy, "frag"]] call bcombat_fnc_task_set, "task_throw should reject a PATH lock at dispatch"] call BCT_assertFalse;
+_garEnemy setPosATL [4000, 2030, 0];
+(group _garUnit) setCombatMode "YELLOW";
+[[_garUnit, "bcombat_fnc_task_fire", bcombat_task_prio_return_fire, [_garEnemy, 2]] call bcombat_fnc_task_set, "PATH-disabled unit should accept in-place fire"] call BCT_assertTrue;
+sleep 0.2;
+[[_garUnit] call bcombat_fnc_has_task, "the in-place fire task should still be active while checking the locks"] call BCT_assertTrue;
 [_garUnit checkAIFeature "AUTOTARGET", "PATH-disabled unit must keep AUTOTARGET enabled"] call BCT_assertTrue;
 [_garUnit checkAIFeature "TARGET", "PATH-disabled unit must keep TARGET enabled"] call BCT_assertTrue;
+[_garUnit] call bcombat_fnc_task_clear;
+(group _garUnit) setCombatMode "BLUE";
 
 // 1b. disableAI "MOVE"
 _garUnit enableAI "PATH";
@@ -51,6 +58,10 @@ _garUnit setVariable ["bcombat_garrisoned", true];
 _garUnit setVariable ["bcombat_move_to_cover_checktime", -10];
 [[_garUnit, _garEnemy, true, 80, 0, 30] call bcombat_fnc_react_cover, "react_cover must return false when bcombat_garrisoned is true"] call BCT_assertFalse;
 _garUnit setVariable ["bcombat_garrisoned", nil];
+_garUnit disableAI "COVER";
+[[_garUnit, [4015, 2000, 0]] call bcombat_fnc_can_move_to_cover, "engine COVER lock should block scripted cover on a waypoint that otherwise permits it"] call BCT_assertFalse;
+_garUnit enableAI "COVER";
+[[_garUnit, [4015, 2000, 0]] call bcombat_fnc_can_move_to_cover, "waypoint should permit cover after COVER is enabled"] call BCT_assertTrue;
 
 bcombat_cover_radius = _savedCoverRadius;
 deleteVehicle _garHouse;
@@ -95,6 +106,25 @@ _escUnit enableAI "AUTOCOMBAT";
 [_escShooter, objNull, getPosATL _escShooter, 200] call bcombat_fnc_soundalert;
 [behaviour _escUnit, "CARELESS", "soundalert must not escalate CARELESS group"] call BCT_assertEqual;
 
+// An eligible leader must also respect a protected subordinate.
+private _escMember = (group _escUnit) createUnit ["B_Soldier_F", [4095, 2000, 0], [], 0, "NONE"];
+_escMember disableAI "AUTOCOMBAT";
+(group _escUnit) setBehaviour "SAFE";
+[_escUnit, _escShooter] call bcombat_fnc_danger;
+[behaviour _escUnit, "SAFE", "danger should leave a mixed group SAFE when a subordinate has AUTOCOMBAT disabled"] call BCT_assertEqual;
+[behaviour _escMember, "SAFE", "danger should preserve the behaviour of a protected subordinate"] call BCT_assertEqual;
+[_escMember] call BCT_waitUnitInit;
+(group _escUnit) setVariable ["bcombat_ambush_until", nil];
+[_escUnit, _escShooter] call bcombat_fnc_react_safe_ambush;
+private _ambushLevel = _escMember getVariable ["bcombat_suppression_level", 0];
+[_escUnit, _escShooter] call bcombat_fnc_react_safe_ambush;
+[_ambushLevel > 0, "SAFE member should receive initial surprise"] call BCT_assertTrue;
+[_escMember getVariable ["bcombat_suppression_level", 0], _ambushLevel, "same SAFE ambush should penalize a squadmate once"] call BCT_assertEqual;
+_escUnit disableAI "SUPPRESSION";
+[_escUnit] call bcombat_fnc_suppression_end;
+[[_escUnit, 1, 40, time + 1, time + 3, time + 6, _escShooter] call bcombat_fnc_fsm_trigger, "engine SUPPRESSION lock should block scripted suppression"] call BCT_assertFalse;
+[_escUnit getVariable ["bcombat_suppression_level", 0], 0, "engine SUPPRESSION lock should leave level unchanged"] call BCT_assertEqual;
+
 // --- 3. T1: group speedMode preservation ---
 private _spdUnit = [west, [4200, 2000, 0]] call BCT_spawnUnit;
 _spdUnit allowDamage false;
@@ -122,6 +152,7 @@ private _atkUnitNo = [west, [4300, 2000, 0]] call BCT_spawnUnit;
 private _atkGrpNo = group _atkUnitNo;
 _atkGrpNo enableAttack false;
 [_atkUnitNo, 8] call BCT_waitUnitInit;
+_atkGrpNo setBehaviour "COMBAT";
 
 [_atkUnitNo, _escShooter] call bcombat_fnc_update_leader_attack;
 [attackEnabled _atkGrpNo, "mission enableAttack false must never be turned true in open terrain"] call BCT_assertFalse;
@@ -130,6 +161,13 @@ private _atkUnitYes = [west, [4350, 2000, 0]] call BCT_spawnUnit;
 private _atkGrpYes = group _atkUnitYes;
 _atkGrpYes enableAttack true;
 [_atkUnitYes, 8] call BCT_waitUnitInit;
+_atkGrpYes setBehaviour "COMBAT";
+
+[_atkUnitYes, _escShooter] call bcombat_fnc_update_leader_attack;
+_atkGrpYes enableAttack false;
+[_atkUnitYes, _escShooter] call bcombat_fnc_update_leader_attack;
+[attackEnabled _atkGrpYes, "a mission's later enableAttack false must survive maintenance in open terrain"] call BCT_assertFalse;
+_atkGrpYes enableAttack true;
 
 private _uHouses = [
 	createVehicle ["Land_Cargo_House_V1_F", [4335, 2000, 0], [], 0, "CAN_COLLIDE"],
@@ -230,8 +268,11 @@ _wpHold setWaypointCompletionRadius 35;
 _wpGrp setCurrentWaypoint _wpHold;
 private _wpHoldExplicit = _wpGrp call bcombat_fnc_group_get_waypoint;
 [_wpHoldExplicit select 1, 35, "HOLD waypoint explicit completionRadius should be preserved without RED doubling"] call BCT_assertEqual;
+[[_wpUnit, [4480, 2000, 0]] call bcombat_fnc_unit_can_inspect_pos, "HOLD slack should never permit chase or investigation"] call BCT_assertFalse;
+[[_wpUnit, [4480, 2000, 0]] call bcombat_fnc_can_move_to_cover, "HOLD slack should permit nearby cover within its radius"] call BCT_assertTrue;
+[[_wpUnit, [4490, 2000, 0]] call bcombat_fnc_can_move_to_cover, "HOLD slack should reject cover outside its radius"] call BCT_assertFalse;
 
-// 6c. Active MOVE waypoint with default radius 0 -> 250 (YELLOW) / 500 (RED)
+// 6c. Active MOVE requires explicit chase or investigation slack in all combat modes.
 while { (count waypoints _wpGrp) > 0 } do {
 	deleteWaypoint [_wpGrp, 0];
 };
@@ -239,12 +280,28 @@ private _wpMove = _wpGrp addWaypoint [[4485, 2000, 0], 0];
 _wpMove setWaypointType "MOVE";
 _wpGrp setCurrentWaypoint _wpMove;
 _wpGrp setCombatMode "YELLOW";
-[(_wpGrp call bcombat_fnc_group_get_waypoint) select 1, 250, "active MOVE waypoint in YELLOW should return 250"] call BCT_assertEqual;
+[(_wpGrp call bcombat_fnc_group_get_waypoint) select 1, 0, "active MOVE should preserve a zero completion radius"] call BCT_assertEqual;
+[[_wpUnit, [4480, 2000, 0]] call bcombat_fnc_unit_can_inspect_pos, "default MOVE should permit a nearby investigation"] call BCT_assertTrue;
+_wpMove setWaypointCompletionRadius 15;
 _wpGrp setCombatMode "RED";
-[(_wpGrp call bcombat_fnc_group_get_waypoint) select 1, 500, "active MOVE waypoint in RED should return 500"] call BCT_assertEqual;
-private _wpDestReady = [{ ((_wpUnit call bcombat_fnc_unit_get_destination) select 0) distance [4485, 2000, 0] < 100 }, 2, 0.05] call BCT_waitUntil;
-[_wpDestReady, "unit with active MOVE waypoint should populate expectedDestination"] call BCT_assertTrue;
+[(_wpGrp call bcombat_fnc_group_get_waypoint) select 1, 15, "explicit MOVE radius should remain exact in RED"] call BCT_assertEqual;
 [[_wpUnit, [4480, 2000, 0]] call bcombat_fnc_unit_can_inspect_pos, "unit with active MOVE waypoint should allow inspecting pos within radius"] call BCT_assertTrue;
+[[_wpUnit, [4467, 2000, 0]] call bcombat_fnc_unit_can_inspect_pos, "RED should not extend explicit MOVE slack"] call BCT_assertFalse;
+_wpEnemy setCaptive true;
+_wpUnit forgetTarget _wpEnemy;
+[_wpUnit] call bcombat_fnc_task_clear;
+private _investigatePos = [4475, 2000, 0];
+isNil {
+	private _randomPos = bcombat_fnc_random_pos;
+	bcombat_fnc_random_pos = { [4530, 2000, 0] };
+	[_wpUnit, _investigatePos, 20] call bcombat_fnc_investigate;
+	bcombat_fnc_random_pos = _randomPos;
+};
+[_wpUnit getVariable ["bcombat_investigate_until", 0] > time, "an eligible scout should start investigating an in-bounds sound"] call BCT_assertTrue;
+private _insideDestination = [{
+	((expectedDestination _wpUnit) param [0, [0, 0, 0]]) distance2D _investigatePos < 2
+}, 2, 0.05] call BCT_waitUntil;
+[_insideDestination, format ["investigate should fall back to the valid sound position (command=%1 destination=%2)", currentCommand _wpUnit, expectedDestination _wpUnit]] call BCT_assertTrue;
 
 // --- 7. T2: fast_move must not issue doStop or wipe doWatch ---
 private _fmGrp = createGroup [west, true];
@@ -266,6 +323,9 @@ private _fmMoving = [{ currentCommand _fmUnit == "MOVE" }, 2, 0.05] call BCT_wai
 [_fmUnit] call bcombat_fnc_fast_move;
 [currentCommand _fmUnit, "MOVE", "fast_move must not issue doStop on advancing subordinate"] call BCT_assertEqual;
 [getForcedSpeed _fmUnit, 2, "fast_move must preserve mission forceSpeed cap > 0"] call BCT_assertEqual;
+_fmUnit forceSpeed 0;
+[_fmUnit] call bcombat_fnc_fast_move;
+[getForcedSpeed _fmUnit, 0, "fast_move must preserve a mission forceSpeed 0 cap"] call BCT_assertEqual;
 
 bcombat_degradation_distance = _savedDegrade;
 bcombat_danger_max_distance = _savedDangerMax;
@@ -276,7 +336,7 @@ bcombat_player_positions_until = -1;
 
 [[
 	_garUnit, _garEnemy,
-	_escUnit, _escShooter,
+	_escUnit, _escMember, _escShooter,
 	_spdUnit,
 	_atkUnitNo, _atkGrpNo,
 	_atkUnitYes, _atkGrpYes,

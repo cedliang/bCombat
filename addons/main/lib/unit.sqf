@@ -4,11 +4,14 @@
 
 // Task and stop overrides are machine-local and may outlive a change of owner.
 bcombat_fnc_save_ai_state = {
-	params ["_unit", "_stateKey", "_features", ["_saveSpeed", false]];
+	params ["_unit", "_stateKey", "_features", ["_saveSpeed", false], ["_forcedSpeed", -1]];
 
 	private _enabledFeatures = _features select { _unit checkAIFeature _x };
 	private _state = [_enabledFeatures];
-	if (_saveSpeed) then { _state pushBack (getForcedSpeed _unit); };
+	if (_saveSpeed) then {
+		_state pushBack (getForcedSpeed _unit);
+		if (_forcedSpeed >= 0) then { _state pushBack _forcedSpeed; };
+	};
 	_unit setVariable [_stateKey, _state];
 	{ _unit disableAI _x; } forEach _enabledFeatures;
 };
@@ -24,7 +27,9 @@ bcombat_fnc_restore_ai_state = {
 	if (!alive _unit) exitWith {};
 
 	{ _unit enableAI _x; } forEach (_state select 0);
-	if (count _state > 1) then { _unit forceSpeed (_state select 1); };
+	if (count _state > 1 && { count _state < 3 || { getForcedSpeed _unit == (_state select 2) } }) then {
+		_unit forceSpeed (_state select 1);
+	};
 };
 
 bcombat_skill_subskills = [
@@ -215,12 +220,9 @@ bcombat_fnc_on_unit_local = {
 		[_unit] call bcombat_fnc_suppression_reset;
 		_unit setVariable ["bcombat_degradation_cache", nil];
 		_unit setVariable ["bcombat_init_done", nil];
-		_unit setVariable ["bcombat_cover_rejoin", nil];
-		_unit setVariable ["bcombat_cover_rejoin_token", nil];
 		_unit setVariable ["bcombat_cover_pos", nil];
-		_unit setVariable ["bcombat_cover_was_in_formation", nil];
-		_unit setVariable ["bcombat_cover_did_stop", nil];
-		_unit setVariable ["bcombat_cover_threat", nil];
+		_unit setVariable ["bcombat_cover_move", nil];
+		_unit setVariable ["bcombat_cover_handoff", nil];
 		_unit setVariable ["bcombat_fire_state", nil];
 		_unit setVariable ["bcombat_fire_stopped", nil];
 		_unit setVariable ["bcombat_investigate_until", nil];

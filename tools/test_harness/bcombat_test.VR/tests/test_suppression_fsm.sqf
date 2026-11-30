@@ -134,6 +134,18 @@ private _expectedPrioLevel = ceil (20 + (100 - 20) * 10 / 100);
 [_stanceWait9, _stanceWait1, "following lower-priority event 9 should not clobber event 1 stance wait"] call BCT_assertEqual;
 [_prioLevel, _expectedPrioLevel, "lower-priority event 9 should still accumulate suppression penalty"] call BCT_assertEqual;
 
+// A bullet may add suppression immediately but must honor the wound's stance priority.
+isNil {
+	[_unit] call bcombat_fnc_suppression_end;
+	[_unit, 11, 20, time + 1, time + 3, time + 10, _enemy] call bcombat_fnc_fsm_trigger;
+	_stanceWait1 = _unit getVariable ["bcombat_suppression_stance_wait", -1];
+	[_unit, 1, 10, time + 2, time + 4, time + 11, _enemy] call bcombat_fnc_fsm_trigger;
+	_stanceWait9 = _unit getVariable ["bcombat_suppression_stance_wait", -1];
+};
+[_unit getVariable ["bcombat_suppression_stance_priority", -1], [11] call bcombat_fnc_suppression_event_priority, "incoming bullet should preserve wound stance priority"] call BCT_assertEqual;
+[_stanceWait9, _stanceWait1, "incoming bullet should preserve an active wound stance lock"] call BCT_assertEqual;
+[_unit getVariable ["bcombat_suppression_level", 0], _expectedPrioLevel, "incoming bullet should still add its penalty during a wound stance lock"] call BCT_assertEqual;
+
 // 3. Idle cooldown stability: once level decays to 0 while time < timeout_max,
 // suppression tracking stays active in idle cooldown without invoking recover or is_visible_head raycasts.
 isNil {

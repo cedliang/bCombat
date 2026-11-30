@@ -78,7 +78,7 @@ class FSM
           priority = 1.000000;
           to="Stop_to_fire";
           precondition = /*%FSM<CONDPRECONDITION""">*/""/*%FSM</CONDPRECONDITION""">*/;
-          condition=/*%FSM<CONDITION""">*/"_dangerCause == 8"/*%FSM</CONDITION""">*/;
+          condition=/*%FSM<CONDITION""">*/"_dangerCause == 8 && { local _this } && { isNull objectParent _this } && { combatMode _this in [""RED"", ""YELLOW""] } && { getForcedSpeed _this < 0 }"/*%FSM</CONDITION""">*/;
           action=/*%FSM<ACTION""">*/""/*%FSM</ACTION""">*/;
         };
         /*%FSM</LINK>*/
@@ -142,7 +142,7 @@ class FSM
     class Continue_after_stop
     {
       name = "Continue_after_stop";
-      init = /*%FSM<STATEINIT""">*/"if (local _this && { alive _this }) then { _this forceSpeed -1; };"/*%FSM</STATEINIT""">*/;
+      init = /*%FSM<STATEINIT""">*/"if (local _this && { alive _this } && { getForcedSpeed _this == 0 }) then { _this forceSpeed -1; };"/*%FSM</STATEINIT""">*/;
       precondition = /*%FSM<STATEPRECONDITION""">*/""/*%FSM</STATEPRECONDITION""">*/;
       class Links
       {

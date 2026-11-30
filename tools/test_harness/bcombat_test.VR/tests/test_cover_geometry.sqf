@@ -48,14 +48,16 @@ if (!isNil "_coverHouse") then {
 	private _savedCoverRadius = bcombat_cover_radius;
 	bcombat_cover_radius = [40, 30];
 	private _dispatched = false;
+	private _seeded = false;
 	isNil {
 		_unit enableAI "MOVE";
 		_unit setVariable ["bcombat_move_to_cover_checktime", -2];
-		[_unit, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [_coverHouse]] call bcombat_fnc_task_set;
+		_seeded = [_unit, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [_coverHouse]] call bcombat_fnc_task_set;
 		_dispatched = [_unit, _enemy, true, 40, 0] call bcombat_fnc_react_cover;
 		[_unit] call bcombat_fnc_task_clear;
 		_unit disableAI "MOVE";
 	};
+	[_seeded, "cover test should queue the competing cover task"] call BCT_assertTrue;
 	[_dispatched, "cover reaction should report rejection when an equal-priority task is queued"] call BCT_assertFalse;
 	[(group _unit) getVariable ["bcombat_cover_blacklist", []], [], "rejected cover task must leave its position available"] call BCT_assertEqual;
 	[_unit getVariable "bcombat_move_to_cover_checktime", -2, "rejected cover task must leave the cooldown alone"] call BCT_assertEqual;
@@ -79,6 +81,7 @@ private _house3 = createVehicle ["Land_Cargo_House_V1_F", [2800, 2015, 0], [], 0
 private _house4 = createVehicle ["Land_Cargo_House_V1_F", [2800, 1985, 0], [], 0, "CAN_COLLIDE"];
 
 [count (_unit nearObjects ["House", 75]) >= 4, "4 placed houses within 75m should be counted by nearObjects House"] call BCT_assertTrue;
+(group _unit) setBehaviour "COMBAT";
 [_unit, _enemy] call bcombat_fnc_update_leader_attack;
 [!(attackEnabled _unit), "urban area (>= 4 houses within 75m) should disable leader enableAttack"] call BCT_assertTrue;
 

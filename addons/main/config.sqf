@@ -392,11 +392,10 @@ private _catCombat = ["bCombat", "Combat & Fire"];
 		if (!_value) then {
 			{
 				if (local _x) then {
-					private _orig = _x getVariable "bcombat_orig_attack_enabled";
-					if (!isNil "_orig") then {
-						if ((attackEnabled _x) isNotEqualTo _orig) then {
-							_x enableAttack _orig;
-						};
+					if (!isNil { _x getVariable "bcombat_urban_attack_override" }) then {
+						[_x] call bcombat_fnc_release_urban_attack;
+					};
+					if (!isNil { _x getVariable "bcombat_orig_attack_enabled" }) then {
 						_x setVariable ["bcombat_orig_attack_enabled", nil, true];
 					};
 				};
@@ -740,7 +739,7 @@ private _catMovement = ["bCombat", "Movement & Skills"];
 [
 	"bcombat_allow_fast_move",
 	"CHECKBOX",
-	["Allow Fast Movement", "Allow units moving 50-500m in combat to break formation and advance individually."],
+	["Allow Fast Movement", "Release bCombat's expired prone stance on advancing units while preserving their current route and speed cap."],
 	_catMovement,
 	true,
 	1

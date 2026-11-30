@@ -77,6 +77,16 @@ BCT_waitUnitInit = {
 	[{ !isNull _unit && { _unit getVariable ["bcombat_init_done", false] } }, _timeout, 0.1] call BCT_waitUntil
 };
 
+BCT_allowCoverAtPost = {
+	params ["_unit"];
+	private _grp = group _unit;
+	private _wp = _grp addWaypoint [getPosATL _unit, 0];
+	_wp setWaypointType "HOLD";
+	_wp setWaypointCompletionRadius 50;
+	_grp setCurrentWaypoint _wp;
+	_wp
+};
+
 BCT_cleanup = {
 	params [["_items", []]];
 	if !(_items isEqualType []) then {

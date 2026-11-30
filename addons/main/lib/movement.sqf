@@ -70,11 +70,12 @@ bcombat_fnc_fast_move = {
 		if (_dest isNotEqualTo []) then {
 			private _destDist = _unit distance (_dest select 0);
 			if (_destDist > 50 && { _destDist < 1000 }) then {
-				if (getForcedSpeed _unit == 0) then {
-					_unit forceSpeed -1;
-				};
-				if (unitPos _unit == "DOWN" && { time > (_unit getVariable ["bcombat_suppression_timeout_min", 0]) }) then {
+				if (
+					(_unit getVariable ["bcombat_stance", ""]) == "Down"
+					&& { time > (_unit getVariable ["bcombat_suppression_timeout_min", 0]) }
+				) then {
 					_unit setUnitPosWeak "AUTO";
+					_unit setVariable ["bcombat_stance", nil];
 				};
 			};
 		};
@@ -109,7 +110,7 @@ bcombat_fnc_lookat = {
 			_step = round (_ang * 10 / _steps) / 10;
 
 			for "_n" from 1 to _steps do {
-				if (isNull _unit2 || { !([_unit1] call bcombat_fnc_is_ai_unit) }) exitWith {};
+				if (isNull _unit2 || { !([_unit1] call bcombat_fnc_is_ai_unit) } || { !([_unit1, true] call bcombat_fnc_can_reposition) }) exitWith {};
 				_unit1 setDir (_dir + _n * _step);
 				sleep _dt;
 			};
@@ -130,28 +131,7 @@ bcombat_fnc_move_team = {
 
 	if (isNull _unit || { !local _unit } || { !alive _unit } || { !([_unit] call bcombat_fnc_can_reposition) } || { count _pos < 2 }) exitWith {};
 
-	private _members = [];
-
-	if (count units _unit > 1) then {
-		{
-			if (
-				_x != _unit
-				&& { alive _x }
-				&& { local _x }
-				&& { !isPlayer _x }
-				&& { _unit == formLeader _x }
-				&& { [_x] call bcombat_fnc_can_reposition }
-			) then {
-				_members pushBack _x;
-			};
-		} forEach units _unit;
-	};
-
 	_unit doMove _pos;
-
-	{
-		_x doFollow _unit;
-	} forEach _members;
 };
 
 bcombat_fnc_stop_clear = {
@@ -289,8 +269,7 @@ bcombat_fnc_unit_can_inspect_pos = {
 	params [
 		["_unit", objNull, [objNull]],
 		["_pos", [], [[]]],
-		["_wpdata", [], [[]]],
-		["_dstdata", [], [[]]]
+		["_wpdata", [], [[]]]
 	];
 
 	if (isNull _unit || { count _pos < 2 }) exitWith { false };
@@ -298,16 +277,11 @@ bcombat_fnc_unit_can_inspect_pos = {
 	if (_wpdata isEqualTo []) then {
 		_wpdata = (group _unit) call bcombat_fnc_group_get_waypoint;
 	};
-	if (_dstdata isEqualTo []) then {
-		_dstdata = _unit call bcombat_fnc_unit_get_destination;
-	};
-
-	private _wpPos = _wpdata param [0, []];
-	private _wpRadius = _wpdata param [1, 0];
-	private _dstPos = _dstdata param [0, []];
-	if (_wpRadius <= 0 || { _wpPos isEqualTo [] } || { _dstPos isEqualTo [] }) exitWith { false };
-
-	_pos distance _wpPos < _wpRadius && { _pos distance _dstPos < _wpRadius }
+	_wpdata params ["_wpPos", "_wpRadius", "_wpType", "_done"];
+	!_done
+		&& { _wpType in ["MOVE", "SAD", "DESTROY"] }
+		&& { !(combatMode (group _unit) in ["GREEN", "BLUE"]) }
+		&& { _pos distance2D _wpPos <= (if (_wpRadius > 0) then { _wpRadius } else { bcombat_targeting_max_distance select (combatMode _unit == "RED") }) }
 };
 
 bcombat_fnc_group_get_waypoint = {
@@ -316,35 +290,26 @@ bcombat_fnc_group_get_waypoint = {
 
 	private _wps = waypoints _grp;
 	private _n = currentWaypoint _grp;
-	private _hasActive = _n >= 0 && { _n < count _wps };
-	private _wtype = if (_hasActive) then { waypointType [_grp, _n] } else { "" };
-	private _radius = if (_hasActive) then { waypointCompletionRadius [_grp, _n] } else { 0 };
-	private _done = !_hasActive || { _wtype == "" };
+	if (_n < 0 || { _n >= count _wps }) exitWith { [[0, 0, 0], 0, "", true] };
+	private _wp = [_grp, _n];
+	private _type = waypointType _wp;
+	[waypointPosition _wp, waypointCompletionRadius _wp, _type, _type == ""]
+};
 
-	if (_done) then {
-		_n = (_n - 1) max 0;
-		if (_n < count _wps) then {
-			_wtype = waypointType [_grp, _n];
-			_radius = waypointCompletionRadius [_grp, _n];
-		} else {
-			_wtype = "";
-			_radius = 0;
-		};
-	};
+bcombat_fnc_can_move_to_cover = {
+	params ["_unit", ["_pos", []]];
 
-	if (combatMode _grp in ["GREEN", "BLUE"]) then {
-		_radius = 0;
-	} else {
-		if (!_done && { _radius == 0 }) then {
-			if (_wtype == "MOVE") then { _radius = 250; };
-			if (_wtype in ["SAD", "DESTROY"]) then { _radius = 500; };
-		};
+	if !(
+		bcombat_allow_cover
+		&& { [_unit] call bcombat_fnc_can_reposition }
+		&& { _unit checkAIFeature "COVER" }
+	) exitWith { false };
 
-		if (!_done && { _wtype in ["MOVE", "SAD", "DESTROY"] } && { combatMode _grp in ["RED", "WHITE"] }) then {
-			_radius = _radius * 2;
-		};
-	};
+	((group _unit) call bcombat_fnc_group_get_waypoint) params ["_wpPos", "_radius", "_type", "_done"];
+	if (_done) exitWith { true };
+	if (_type in ["MOVE", "SAD", "DESTROY"]) exitWith { true };
 
-	private _wpPos = if (_n < count _wps) then { waypointPosition [_grp, _n] } else { getPosATL (leader _grp) };
-	[_wpPos, _radius, _wtype, _done]
+	_type in ["HOLD", "SENTRY", "GUARD"]
+		&& { _radius > 0 }
+		&& { _pos isEqualTo [] || { _pos distance2D _wpPos <= _radius } }
 };

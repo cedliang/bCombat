@@ -121,7 +121,7 @@ bcombat_fnc_is_ai_unit = {
 
 // True when a soldier is physically and mission-script permitted to reposition.
 bcombat_fnc_can_reposition = {
-	params [["_unit", objNull, [objNull]]];
+	params [["_unit", objNull, [objNull]], ["_ownsSpeedCap", false]];
 
 	!isNull _unit
 		&& { canMove _unit }
@@ -129,6 +129,12 @@ bcombat_fnc_can_reposition = {
 		&& { _unit checkAIFeature "PATH" }
 		&& { _unit checkAIFeature "MOVE" }
 		&& { !(_unit getVariable ["bcombat_garrisoned", false]) }
+		&& {
+			currentCommand _unit != "STOP"
+			|| { !isNil { _unit getVariable "bcombat_cover_handoff" } }
+			|| { [_unit] call bcombat_fnc_is_stopped }
+		}
+		&& { _ownsSpeedCap || { getForcedSpeed _unit != 0 } || { [_unit] call bcombat_fnc_is_stopped } }
 };
 
 // True when a unit/leader is permitted to escalate behaviour (SAFE/AWARE -> COMBAT).
@@ -140,6 +146,14 @@ bcombat_fnc_can_escalate = {
 		&& { !isPlayer _unit }
 		&& { _unit checkAIFeature "AUTOCOMBAT" }
 		&& { behaviour _unit != "CARELESS" }
+};
+
+bcombat_fnc_group_can_escalate = {
+	params ["_grp"];
+
+	local _grp
+		&& { !isNull leader _grp }
+		&& { (units _grp findIf { alive _x && { !([_x] call bcombat_fnc_can_escalate) } }) == -1 }
 };
 
 bcombat_fnc_is_enemy = {

@@ -17,30 +17,22 @@ bcombat_fnc_suppression_event_priority = {
 	}
 };
 
-// Pure-SQF suppression trigger (synchronous step + PFH recovery/idle tracking).
-bcombat_fnc_fsm_trigger = {
+bcombat_fnc_suppression_accumulate = {
 	params [
 		["_unit", objNull, [objNull]],
-		["_event", 0, [0]],
 		["_penalty", 0, [0]],
 		["_timeout_min", 0, [0]],
 		["_timeout_mid", 0, [0]],
-		["_timeout_max", 0, [0]],
-		["_enemy", objNull, [objNull]]
+		["_timeout_max", 0, [0]]
 	];
 
-	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { false };
-
-	if (_penalty > 5) then {
-		[_unit, _enemy] call bcombat_fnc_danger;
-	};
+	if !([_unit] call bcombat_fnc_suppression_can_run) exitWith { false };
 
 	private _isNew = !(_unit getVariable ["bcombat_suppression_active", false]);
 	if (_isNew) then {
 		_unit setVariable ["bcombat_suppression_active", true];
 		_unit setVariable ["bcombat_suppression_stance_anim", -3];
 		_unit setVariable ["bcombat_suppression_stance_wait", 0];
-		_unit setVariable ["bcombat_suppression_is_idle", false];
 		bcombat_suppression_units pushBackUnique _unit;
 		call bcombat_fnc_suppression_ensure_pfh;
 
@@ -52,11 +44,6 @@ bcombat_fnc_fsm_trigger = {
 
 	// Deterministic diminishing-returns accumulation across rapid back-to-back events.
 	if (_penalty > 0) then {
-		private _prevPenalty = _unit getVariable ["bcombat_suppression_penalty", 0];
-		if (_penalty > _prevPenalty) then {
-			_unit setVariable ["bcombat_suppression_penalty", _penalty];
-		};
-
 		private _curLevel = _unit getVariable ["bcombat_suppression_level", 0];
 		private _penaltyHit = (100 - _curLevel) * _penalty / 100;
 		_unit setVariable ["bcombat_suppression_level", ((ceil (_curLevel + _penaltyHit)) max 0) min 100];
@@ -74,22 +61,36 @@ bcombat_fnc_fsm_trigger = {
 		_unit setVariable ["bcombat_suppression_timeout_max", _timeout_max];
 	};
 
-	_unit setVariable ["bcombat_suppression_event", _event];
-	_unit setVariable ["bcombat_suppression_enemy", _enemy];
+	true
+};
 
-	if (bcombat_debug_enable && { 5 in bcombat_debug_levels }) then {
-		private _msg = format ["Suppression event=%2, unit=%1, penalty=%3, timeout=%4", _unit, _event, _penalty, _timeout_max];
-		[_msg, 5] call bcombat_fnc_debug;
-	};
+bcombat_fnc_suppression_react = {
+	params ["_unit", "_event", "_enemy"];
 
-	private _stepRes = [_unit, _event] call bcombat_fnc_suppression_step;
-	private _level = _stepRes select 0;
-	private _stanceWait = _stepRes select 2;
+	[_unit, _event, _enemy] call bcombat_fnc_suppression_step;
+	private _stanceWait = _unit getVariable ["bcombat_suppression_stance_wait", 0];
 
 	_unit setVariable ["bcombat_suppression_next_recover", time + 1];
 	_unit setVariable ["bcombat_suppression_next_stance", _stanceWait max (time + 3)];
-	_unit setVariable ["bcombat_suppression_is_idle", _level == 0];
+};
 
+// Pure-SQF suppression trigger for callers that do not choose an action first.
+bcombat_fnc_fsm_trigger = {
+	if (canSuspend) exitWith { [bcombat_fnc_fsm_trigger, _this] call CBA_fnc_directCall };
+	params [
+		["_unit", objNull, [objNull]],
+		["_event", 0, [0]],
+		["_penalty", 0, [0]],
+		["_timeoutMin", 0, [0]],
+		["_timeoutMid", 0, [0]],
+		["_timeoutMax", 0, [0]],
+		["_enemy", objNull, [objNull]]
+	];
+
+	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { false };
+	if (_penalty > 5) then { [_unit, _enemy] call bcombat_fnc_danger; };
+	if !([_unit, _penalty, _timeoutMin, _timeoutMid, _timeoutMax] call bcombat_fnc_suppression_accumulate) exitWith { false };
+	[_unit, _event, _enemy] call bcombat_fnc_suppression_react;
 	true
 };
 
