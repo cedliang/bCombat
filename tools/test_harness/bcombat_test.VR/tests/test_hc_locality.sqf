@@ -71,32 +71,28 @@ private _initialized = [_unit, 8] call BCT_waitUnitInit;
 private _origSkill = _unit getVariable "bcombat_skill_orig";
 private _baseAc = _unit getVariable "bcombat_skill_ac";
 private _origMags = count (magazines _unit);
+_unit setSkill ["courage", 0.2];
+private _missionCourage = _unit skill "courage";
 
 // Suppress unit and start an active stop + task on Server before handing off to HC1.
 private _fsm = [_unit, 1, 80, time + 20, time + 25, time + 30, objNull] call bcombat_fnc_fsm_trigger;
 private _suppressedOnServer = [{ (_unit skill "aimingAccuracy") < (_baseAc - 0.05) }, 3, 0.05] call BCT_waitUntil;
 [_suppressedOnServer, "unit should be suppressed on server before HC transfer"] call BCT_assertTrue;
 
-// Register a temporary synthetic task and start both a task and a stop on Server before handoff.
-bcombat_task_registry set [
-	"bcombat_test_hc_task",
-	[
-		{
-			params ["_u"];
-			sleep 15;
-			[_u, _thisScript, true] call bcombat_fnc_task_self_clear;
-		},
-		{
-			params ["_u"];
-			_u setVariable ["bcombat_test_hc_task_cleaned", true];
-		}
-	]
-];
-private _taskStarted = [_unit, "bcombat_test_hc_task", 50, []] call bcombat_fnc_task_set;
-[_taskStarted, "test task should start on server before transfer"] call BCT_assertTrue;
+// Use a real fire task so the round trip can detect leaked AI feature flags.
+private _watchTarget = [west, [2500, 2110, 0]] call BCT_spawnUnit;
+_watchTarget disableAI "ALL";
+(group _unit) setCombatMode "BLUE";
+private _taskStarted = [_unit, "bcombat_fnc_task_fire", BCOMBAT_TASK_PRIO_FIRE_NORMAL, [_watchTarget, 1]] call bcombat_fnc_task_set;
+[_taskStarted, "fire task should start on server before transfer"] call BCT_assertTrue;
+private _fireHandle = (_unit getVariable ["bcombat_task", [scriptNull]]) select 0;
+private _taskApplied = [{ !(_unit checkAIFeature "AUTOTARGET") }, 1, 0.02] call BCT_waitUntil;
+[_taskApplied, "fire task should disable AUTOTARGET before transfer"] call BCT_assertTrue;
 
 [_unit, 10, 15, 2, 0] call bcombat_fnc_stop;
 [[_unit] call bcombat_fnc_is_stopped, "bcombat_fnc_stop should be active on server before transfer"] call BCT_assertTrue;
+private _stopHandle = _unit getVariable ["bcombat_stop_handle", scriptNull];
+[getForcedSpeed _unit, 0, "stop should apply an engine speed cap before transfer"] call BCT_assertEqual;
 
 private _grp = group _unit;
 private _transferIssued = _grp setGroupOwner _hcOwner;
@@ -110,6 +106,8 @@ private _transferred = [{ !isNull _unit && { !local _unit } && { owner _unit == 
 private _oldOwnerCleaned = [{
 	!([_unit] call bcombat_fnc_has_task)
 	&& { !([_unit] call bcombat_fnc_is_stopped) }
+	&& { scriptDone _fireHandle }
+	&& { scriptDone _stopHandle }
 	&& { completedFSM _fsm }
 }, 5, 0.05] call BCT_waitUntil;
 [_oldOwnerCleaned, "server should clear task, stop, and suppression FSM upon losing locality"] call BCT_assertTrue;
@@ -132,7 +130,10 @@ BCT_hcUnitProbe = nil;
 		_u skill "aimingAccuracy",
 		_u getVariable ["bcombat_suppression_level", -1],
 		count (magazines _u),
-		[_u] call bcombat_fnc_is_ai_unit
+		[_u] call bcombat_fnc_is_ai_unit,
+		_u checkAIFeature "AUTOTARGET",
+		getForcedSpeed _u,
+		_u skill "courage"
 	];
 	publicVariableServer "BCT_hcUnitProbe";
 }] remoteExec ["spawn", _hcOwner];
@@ -148,7 +149,10 @@ if (_hcUnitReceived) then {
 		"_hcAc",
 		"_hcSupLevel",
 		"_hcMags",
-		"_hcIsAi"
+		"_hcIsAi",
+		"_hcAutoTarget",
+		"_hcForcedSpeed",
+		"_hcCourage"
 	];
 	[_hcLocal, "unit should be local on HC1"] call BCT_assertTrue;
 	[_hcInitialized, "public bcombat_initialized should remain true on HC1"] call BCT_assertTrue;
@@ -158,6 +162,9 @@ if (_hcUnitReceived) then {
 	[_hcSupLevel, 0, "HC1 Local EH should reset local bcombat_suppression_level to 0"] call BCT_assertEqual;
 	[_hcMags, _origMags, "HC1 must not duplicate one-time loadout mutations on locality gain"] call BCT_assertEqual;
 	[_hcIsAi, "unit should pass bcombat_fnc_is_ai_unit on HC1"] call BCT_assertTrue;
+	[_hcAutoTarget, "interrupted Server fire task must not leave AUTOTARGET disabled on HC1"] call BCT_assertTrue;
+	[_hcForcedSpeed, -1, "interrupted Server stop must not leave a speed cap on HC1"] call BCT_assertEqual;
+	[_hcCourage, _missionCourage, 0.005, "locality setup on HC1 should preserve mission-configured courage"] call BCT_assertNear;
 };
 BCT_hcUnitProbe = nil;
 
@@ -171,7 +178,7 @@ private _returned = [{ !isNull _unit && { local _unit } && { _unit getVariable [
 [_unit getVariable ["bcombat_skill_orig", -1], _origSkill, 0.001, "bcombat_skill_orig should remain intact after round-trip"] call BCT_assertNear;
 [_unit skill "aimingAccuracy", _baseAc, 0.005, "baseline aimingAccuracy should be restored on Server after round-trip"] call BCT_assertNear;
 [[_unit] call bcombat_fnc_is_ai_unit, "unit should pass bcombat_fnc_is_ai_unit on Server after round-trip"] call BCT_assertTrue;
+[_unit checkAIFeature "AUTOTARGET", "interrupted fire task must restore AUTOTARGET on the Server after round-trip"] call BCT_assertTrue;
+[getForcedSpeed _unit, -1, "interrupted stop must restore normal speed on the Server after round-trip"] call BCT_assertEqual;
 
-bcombat_task_registry deleteAt "bcombat_test_hc_task";
-
-[[_unit]] call BCT_cleanup;
+[[_unit, _watchTarget]] call BCT_cleanup;

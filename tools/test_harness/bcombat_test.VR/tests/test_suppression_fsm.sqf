@@ -89,6 +89,16 @@ private _disableEnded = [{ completedFSM _fsm }, 4, 0.05] call BCT_waitUntil;
 [_unit skill "spotDistance", _expectedBaseSd, 0.005, "bcombat_enable=false exit should restore baseline spotDistance"] call BCT_assertNear;
 bcombat_enable = true;
 
+// A new alert after an early exit should expire on its own deadline.
+_fsm = [_unit, 10, 0, 0, 0, time + 0.25, objNull] call bcombat_fnc_fsm_trigger;
+private _shortAlertEnded = [{ completedFSM _fsm }, 1.5, 0.05] call BCT_waitUntil;
+[_shortAlertEnded, "new alert should not inherit suppression deadlines from the previous FSM"] call BCT_assertTrue;
+if (!_shortAlertEnded) then {
+	_unit setCaptive true;
+	[{ completedFSM _fsm }, 4, 0.05] call BCT_waitUntil;
+	_unit setCaptive false;
+};
+
 // --- R10: Deterministic multi-event accumulation & event priority preservation ---
 _unit allowFleeing 0;
 private _enemy = [east, [2340, 2000, 0]] call BCT_spawnUnit;

@@ -108,6 +108,17 @@ private _cqbTargets = [_unit, 50, [104, 5, 0, 5]] call bcombat_fnc_targets;
 [_enemy in _cqbTargets, "revealed enemy at 30m ahead should be returned by bcombat_fnc_targets"] call BCT_assertTrue;
 [!(_civ in _cqbTargets), "civilian should not be returned by bcombat_fnc_targets"] call BCT_assertTrue;
 
+// A running CQB radar should release its lock when bCombat is disabled.
+private _savedEnable = bcombat_enable;
+_unit setSkill ["general", 1];
+[_unit, _enemy] call bcombat_fnc_try_cqb_radar;
+[(_unit getVariable ["bcombat_cqb_lock", false]), "nearby contact should start the CQB radar"] call BCT_assertTrue;
+sleep 0.1;
+bcombat_enable = false;
+private _cqbEnded = [{ isNil { _unit getVariable "bcombat_cqb_lock" } }, 3, 0.05] call BCT_waitUntil;
+[_cqbEnded, "running CQB radar should stop when bcombat_enable becomes false"] call BCT_assertTrue;
+bcombat_enable = _savedEnable;
+
 bcombat_danger_max_distance = _savedDangerMax;
 bcombat_degradation_distance = _savedDegrade;
 bcombat_player_positions_until = -1;

@@ -1,0 +1,63 @@
+// R6/R11 contract test for live throwable dispatch and cleanup.
+
+private _unit = [west, [2900, 2200, 0]] call BCT_spawnUnit;
+private _target = [west, [2900, 2170, 0]] call BCT_spawnUnit;
+_unit allowDamage false;
+_target allowDamage false;
+_target disableAI "ALL";
+_unit disableAI "MOVE";
+_unit setDir 0;
+_unit setUnitPos "UP";
+(group _unit) setCombatMode "YELLOW";
+(group _unit) setBehaviour "COMBAT";
+
+private _initialized = [_unit, 4] call BCT_waitUnitInit;
+[_initialized, "unit should initialize before live throwable tests"] call BCT_assertTrue;
+
+private _savedDegrade = bcombat_degradation_distance;
+bcombat_degradation_distance = -1;
+
+{ _unit removeMagazines _x; } forEach ["HandGrenade", "MiniGrenade", "SmokeShell", "SmokeShellGreen", "SmokeShellRed"];
+
+_unit setVariable ["BCT_throwMagazines", []];
+_unit addEventHandler ["FiredMan", {
+	params ["_thrower", "_weapon", "_muzzle", "_mode", "_ammo", "_magazine"];
+	if (_weapon == "Throw") then {
+		(_thrower getVariable "BCT_throwMagazines") pushBack _magazine;
+	};
+}];
+
+{
+	_x params ["_throwType", "_magazine"];
+	_unit addMagazine _magazine;
+	private _started = [_unit, "bcombat_fnc_task_throw", BCOMBAT_TASK_PRIO_THROW, [_target, _throwType]] call bcombat_fnc_task_set;
+	[_started, format ["%1 task should be accepted", _throwType]] call BCT_assertTrue;
+	private _fired = [{ _magazine in (_unit getVariable "BCT_throwMagazines") }, 3, 0.02] call BCT_waitUntil;
+	[_fired, format ["%1 task should fire %2 via FiredMan", _throwType, _magazine]] call BCT_assertTrue;
+	private _finished = [{ !([_unit] call bcombat_fnc_has_task) }, 4, 0.05] call BCT_waitUntil;
+	[_finished, format ["%1 task should complete", _throwType]] call BCT_assertTrue;
+	[_unit checkAIFeature "MOVE", "throw cleanup should preserve mission-disabled MOVE"] call BCT_assertFalse;
+	if (!_finished) then { [_unit] call bcombat_fnc_task_clear; };
+	_unit removeMagazines _magazine;
+	_unit disableAI "MOVE";
+} forEach [["frag", "MiniGrenade"], ["smoke", "SmokeShellRed"]];
+
+// Model a same-owner Zeus takeover between dispatch and scheduled execution.
+_unit addMagazine "MiniGrenade";
+private _firedBeforeTakeover = count (_unit getVariable "BCT_throwMagazines");
+private _startedBeforeTakeover = false;
+isNil {
+	_startedBeforeTakeover = [_unit, "bcombat_fnc_task_throw", BCOMBAT_TASK_PRIO_THROW, [_target, "frag"]] call bcombat_fnc_task_set;
+	_unit setVariable ["BIS_fnc_moduleRemoteControl_owner", _unit];
+};
+[_startedBeforeTakeover, "frag task should be accepted before takeover"] call BCT_assertTrue;
+private _actedDuringTakeover = [{ getForcedSpeed _unit == 0 }, 1, 0.02] call BCT_waitUntil;
+[_actedDuringTakeover, "queued frag task must not force a stop once Zeus owns control"] call BCT_assertFalse;
+private _released = [{ !([_unit] call bcombat_fnc_has_task) }, 4, 0.05] call BCT_waitUntil;
+[_released, "queued frag task should exit on takeover"] call BCT_assertTrue;
+[count (_unit getVariable "BCT_throwMagazines"), _firedBeforeTakeover, "queued frag task must not fire once Zeus owns control"] call BCT_assertEqual;
+_unit setVariable ["BIS_fnc_moduleRemoteControl_owner", nil];
+[_unit] call bcombat_fnc_task_clear;
+
+bcombat_degradation_distance = _savedDegrade;
+[[_unit, _target]] call BCT_cleanup;

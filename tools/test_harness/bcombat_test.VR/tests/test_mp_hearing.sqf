@@ -7,10 +7,11 @@
 
 [isNil "bcombat_fnc_soundalert_grenade", "bcombat_fnc_soundalert_grenade should be removed in R4"] call BCT_assertTrue;
 
-// Disable degradation LOD during headless VR test (no human players connected) on both Server and HC1.
-private _origDegrade = bcombat_degradation_distance;
-["bcombat_degradation_distance", -1, 1, "mission"] remoteExec ["CBA_settings_fnc_set", 0];
-sleep 0.2;
+// Disable degradation through CBA's authoritative server setting because VR has no human players.
+private _origDegrade = ["bcombat_degradation_distance", "server"] call CBA_settings_fnc_get;
+private _origDegradePriority = ["bcombat_degradation_distance", "server"] call CBA_settings_fnc_priority;
+["bcombat_degradation_distance", -1, 2, "server"] call CBA_settings_fnc_set;
+[bcombat_degradation_distance, -1, "CBA server setting should disable degradation on the server"] call BCT_assertEqual;
 
 // --- 1. bcombat_fnc_danger with objNull ---
 private _dangerUnit = [west, [3100, 3000, 0]] call BCT_spawnUnit;
@@ -24,6 +25,8 @@ _dangerUnit setCombatMode "BLUE";
 [behaviour _dangerUnit, "COMBAT", "bcombat_fnc_danger with objNull should escalate SAFE group to COMBAT"] call BCT_assertEqual;
 
 // --- 2. Grenade Explode EH alerts at true detonation position (MiniGrenade isKindOf GrenadeHand) ---
+private _origGrenadeRange = bcombat_allow_hearing_grenade_distance;
+bcombat_allow_hearing_grenade_distance = 100;
 private _gListener = [west, [3200, 3000, 0]] call BCT_spawnUnit;
 private _gThrower = [east, [3200, 3160, 0]] call BCT_spawnUnit; // 160m away (> 100m grenade hearing range)
 
@@ -46,6 +49,7 @@ triggerAmmo _gren;
 
 private _grenHeard = [{ behaviour _gListener == "COMBAT" && { (_gListener getVariable ["bcombat_suppression_level", 0]) > 0 } }, 4, 0.05] call BCT_waitUntil;
 [_grenHeard, "MiniGrenade Explode EH should alert listener at detonation site (15m) even when thrower is 160m away"] call BCT_assertTrue;
+bcombat_allow_hearing_grenade_distance = _origGrenadeRange;
 
 // --- 3. bcombat_fnc_investigate respects bcombat_allow_investigate ---
 private _origInvestigate = bcombat_allow_investigate;
@@ -96,12 +100,17 @@ if (_hcReady) then {
 			_u forceWeaponFire [_m, "Single"];
 			sleep 0.15;
 		};
-		BCT_r4HcFired = (_u ammo _w) < _startAmmo;
+		BCT_r4HcFired = [(_u ammo _w) < _startAmmo, bcombat_degradation_distance];
 		publicVariableServer "BCT_r4HcFired";
 	}] remoteExec ["spawn", _hcOwner];
 
-	private _hcFiredOk = [{ !isNil "BCT_r4HcFired" && { BCT_r4HcFired } }, 6, 0.1] call BCT_waitUntil;
-	[_hcFiredOk, "HC1-owned shooter should fire a live rifle round"] call BCT_assertTrue;
+	private _hcFiredReported = [{ !isNil "BCT_r4HcFired" }, 6, 0.1] call BCT_waitUntil;
+	[_hcFiredReported, "HC1 should report its shot and degradation setting"] call BCT_assertTrue;
+	if (_hcFiredReported) then {
+		BCT_r4HcFired params ["_hcFired", "_hcDegrade"];
+		[_hcFired, "HC1-owned shooter should fire a live rifle round"] call BCT_assertTrue;
+		[_hcDegrade, -1, "CBA should replicate the server's degradation setting to HC1"] call BCT_assertEqual;
+	};
 	BCT_r4HcFired = nil;
 
 	private _srvHeard = [{ behaviour _srvListener == "COMBAT" && { (_srvListener getVariable ["bcombat_suppression_level", 0]) > 0 } }, 5, 0.1] call BCT_waitUntil;
@@ -178,5 +187,5 @@ if (_hcReady) then {
 	[[_srvListener, _hcShooter, _hcListener, _srvShooter]] call BCT_cleanup;
 };
 
-["bcombat_degradation_distance", _origDegrade, 1, "mission"] remoteExec ["CBA_settings_fnc_set", 0];
+["bcombat_degradation_distance", _origDegrade, _origDegradePriority, "server"] call CBA_settings_fnc_set;
 [[_dangerUnit, _gListener, _gThrower]] call BCT_cleanup;
