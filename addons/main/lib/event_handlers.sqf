@@ -17,36 +17,29 @@ bcombat_fnc_eh_fired = {
 
 	// 1. Local AI combat handling: throwable velocity override and fire timestamp for bcombat_fnc_stop
 	if ([_unit] call bcombat_fnc_is_ai_unit) then {
-		if (!isNull _bullet && { _muzzle in ["HandGrenadeMuzzle", "SmokeShellMuzzle"] } && { [_unit] call bcombat_fnc_is_in_detail_range }) then {
-			if (!isNil { _unit getVariable "bcombat_grenade_lock" }) then {
+		private _throwOverride = _unit getVariable "bcombat_throw_override";
+		if (
+			!isNull _bullet
+			&& { _weapon == "Throw" }
+			&& { !isNil "_throwOverride" }
+			&& { [_unit] call bcombat_fnc_is_in_detail_range }
+		) then {
+			_throwOverride params [["_throwType", "frag"], ["_expectedMuzzle", ""], ["_throwDist", 25]];
+			if (_expectedMuzzle == "" || { _muzzle == _expectedMuzzle }) then {
 				private _p = getPosASL _bullet;
 				private _v = velocity _bullet;
-				private _k = ((_unit getVariable ["bcombat_grenade_distance", 25]) / 65) ^ 0.5;
-				private _vx = (_v select 0) * _k;
-				private _vz = (_v select 1) * _k;
+				private _scale = if (_throwType == "smoke") then {
+					(((_throwDist min 100) / 45) ^ 0.5) * 0.5
+				} else {
+					(_throwDist / 65) ^ 0.5
+				};
+				private _vx = (_v select 0) * _scale;
+				private _vz = (_v select 1) * _scale;
 				private _vy = (_vx ^ 2 + _vz ^ 2) ^ 0.5;
 
 				_bullet setPosASL [_p select 0, _p select 1, (_p select 2) + 0.5];
 				_bullet setVelocity [_vx, _vz, _vy];
-
-				_unit setVariable ["bcombat_grenade_lock", nil];
-				_unit setVariable ["bcombat_grenade_distance", nil];
-				_unit setVariable ["bcombat_grenade_h", nil];
-			} else {
-				if (!isNil { _unit getVariable "bcombat_smoke_grenade_lock" }) then {
-					private _p = getPosASL _bullet;
-					private _v = velocity _bullet;
-					private _k = (((_unit getVariable ["bcombat_smoke_grenade_distance", 45]) min 100) / 45) ^ 0.5;
-					private _vx = (_v select 0) * _k * 0.5;
-					private _vz = (_v select 1) * _k * 0.5;
-					private _vy = (_vx ^ 2 + _vz ^ 2) ^ 0.5;
-
-					_bullet setPosASL [_p select 0, _p select 1, (_p select 2) + 0.5];
-					_bullet setVelocity [_vx, _vz, _vy];
-
-					_unit setVariable ["bcombat_smoke_grenade_distance", nil];
-					_unit setVariable ["bcombat_smoke_grenade_lock", nil];
-				};
+				_unit setVariable ["bcombat_throw_override", nil];
 			};
 		};
 

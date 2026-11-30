@@ -180,39 +180,12 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 	};
 };
 
-bcombat_fnc_task_throw_grenade_cleanup = {
+bcombat_fnc_task_throw_cleanup = {
 	params ["_unit"];
 
 	private _savedWeapon = _unit getVariable ["bcombat_task_saved_weapon", ""];
 	_unit setVariable ["bcombat_task_saved_weapon", nil];
-	_unit setVariable ["bcombat_grenade_lock", nil];
-	_unit setVariable ["bcombat_grenade_distance", nil];
-	_unit setVariable ["bcombat_grenade_h", nil];
-	_unit setVariable ["bcombat_rotating", nil];
-
-	if (alive _unit && { local _unit }) then {
-		if (_savedWeapon == "" || { _savedWeapon == "Throw" }) then {
-			_savedWeapon = primaryWeapon _unit;
-		};
-		if (_savedWeapon != "" && { currentWeapon _unit != _savedWeapon }) then {
-			_unit selectWeapon _savedWeapon;
-		};
-
-		_unit enableAI "TARGET";
-		_unit enableAI "AUTOTARGET";
-		_unit enableAI "MOVE";
-		_unit enableAI "FSM";
-		_unit forceSpeed -1;
-	};
-};
-
-bcombat_fnc_task_throw_smoke_grenade_cleanup = {
-	params ["_unit"];
-
-	private _savedWeapon = _unit getVariable ["bcombat_task_saved_weapon", ""];
-	_unit setVariable ["bcombat_task_saved_weapon", nil];
-	_unit setVariable ["bcombat_smoke_grenade_lock", nil];
-	_unit setVariable ["bcombat_smoke_grenade_distance", nil];
+	_unit setVariable ["bcombat_throw_override", nil];
 	_unit setVariable ["bcombat_rotating", nil];
 
 	if (alive _unit && { local _unit }) then {
@@ -299,41 +272,22 @@ bcombat_fnc_task_fire = {
 			};
 
 			if (_visible) then {
-				if (_mode == 2) then {
-					if (
-						_speed < 3.5
-						|| (assignedTarget _unit) == _enemy
-						|| _dist < 25
-						|| [_unit, _enemy] call bcombat_fnc_relativeDirTo < 75
-						|| isHidden _unit
-						|| {
-							_dist < 250
-							&& (!([_unit] call bcombat_fnc_in_formation) || _unit distance (formationLeader _unit) < 50)
-						}
-					) then {
-						if (_mgun) then {
-							[_unit, 10 + random 10, 20 + random 30, 5, _dist] call bcombat_fnc_stop;
-						} else {
-							[_unit, 3, 5 + random 5, 3, _dist] call bcombat_fnc_stop;
-						};
-					};
-				} else {
-					if (
-						_speed < 3
-						|| (assignedTarget _unit) == _enemy
-						|| _dist < 25
-						|| isHidden _unit
-						|| [_unit, _enemy] call bcombat_fnc_relativeDirTo < 75
-						|| {
-							_dist < 250
-							&& (!([_unit] call bcombat_fnc_in_formation) || _unit distance (formationLeader _unit) < 50)
-						}
-					) then {
-						if (_mgun) then {
-							[_unit, 10 + random 10, 20 + random 30, 5, _dist] call bcombat_fnc_stop;
-						} else {
-							[_unit, 3, 5 + random 5, 3, _dist] call bcombat_fnc_stop;
-						};
+				private _maxSpeed = [3, 3.5] select (_mode == 2);
+				if (
+					_speed < _maxSpeed
+					|| { (assignedTarget _unit) == _enemy }
+					|| { _dist < 25 }
+					|| { isHidden _unit }
+					|| { [_unit, _enemy] call bcombat_fnc_relativeDirTo < 75 }
+					|| {
+						_dist < 250
+						&& { !([_unit] call bcombat_fnc_in_formation) || { _unit distance (formationLeader _unit) < 50 } }
+					}
+				) then {
+					if (_mgun) then {
+						[_unit, 10 + random 10, 20 + random 30, 5, _dist] call bcombat_fnc_stop;
+					} else {
+						[_unit, 3, 5 + random 5, 3, _dist] call bcombat_fnc_stop;
 					};
 				};
 
@@ -439,11 +393,18 @@ bcombat_fnc_task_move_to_cover = {
 	[_unit, _thisScript] call bcombat_fnc_task_self_clear;
 };
 
-bcombat_fnc_task_throw_grenade = {
+bcombat_fnc_task_throw = {
 	params ["_unit", "_task", "_priority", "_args"];
-	private _enemy = _args select 0;
+	_args params [["_enemy", objNull], ["_type", "frag"], ["_muzzle", ""]];
 
 	if (isNull _unit || { !(alive _unit) } || { !(local _unit) } || { isNull _enemy }) exitWith {
+		[_unit, _thisScript] call bcombat_fnc_task_self_clear;
+	};
+
+	if (_muzzle == "") then {
+		_muzzle = [_unit, _type] call bcombat_fnc_find_throwable_muzzle;
+	};
+	if (_muzzle == "") exitWith {
 		[_unit, _thisScript] call bcombat_fnc_task_self_clear;
 	};
 
@@ -464,17 +425,16 @@ bcombat_fnc_task_throw_grenade = {
 		};
 
 		private _distance = _unit distance _enemy;
-		_distance = _distance + random ((_distance / 5) * (1 - (_unit skill "aimingAccuracy")));
-		private _h = 0;
+		if (_type == "frag") then {
+			_distance = _distance + random ((_distance / 5) * (1 - (_unit skill "aimingAccuracy")));
+		};
 
 		_unit forceSpeed 0;
 		_unit disableAI "TARGET";
 		_unit disableAI "AUTOTARGET";
 		_unit disableAI "FSM";
 
-		_unit setVariable ["bcombat_grenade_lock", true];
-		_unit setVariable ["bcombat_grenade_distance", _distance];
-		_unit setVariable ["bcombat_grenade_h", _h];
+		_unit setVariable ["bcombat_throw_override", [_type, _muzzle, _distance]];
 		_unit selectWeapon "Throw";
 
 		sleep 0.05;
@@ -486,61 +446,7 @@ bcombat_fnc_task_throw_grenade = {
 				private _ang = [_unit, _enemy] call bcombat_fnc_relativeDirTo_signed;
 				_unit forceSpeed 0;
 				_unit setDir ((direction _unit) + _ang);
-				_unit forceWeaponFire ["HandGrenadeMuzzle", "HandGrenadeMuzzle"];
-
-				sleep 2.5;
-			};
-		};
-	};
-
-	[_unit, _thisScript] call bcombat_fnc_task_self_clear;
-};
-
-bcombat_fnc_task_throw_smoke_grenade = {
-	params ["_unit", "_task", "_priority", "_args"];
-	private _enemy = _args select 0;
-
-	if (isNull _unit || { !(alive _unit) } || { !(local _unit) } || { isNull _enemy }) exitWith {
-		[_unit, _thisScript] call bcombat_fnc_task_self_clear;
-	};
-
-	[_unit] call bcombat_fnc_stop_clear;
-
-	private _w = currentWeapon _unit;
-	if (_w == "" || { _w == "Throw" }) then {
-		_w = primaryWeapon _unit;
-	};
-	_unit setVariable ["bcombat_task_saved_weapon", _w];
-
-	sleep 0.01;
-
-	if (alive _unit && { local _unit } && { !(isNull _enemy) }) then {
-		if (_w == "" || { _w == "Throw" }) then {
-			_w = primaryWeapon _unit;
-			_unit setVariable ["bcombat_task_saved_weapon", _w];
-		};
-
-		private _distance = _unit distance _enemy;
-
-		_unit forceSpeed 0;
-		_unit disableAI "FSM";
-		_unit disableAI "TARGET";
-		_unit disableAI "AUTOTARGET";
-
-		_unit setVariable ["bcombat_smoke_grenade_lock", true];
-		_unit setVariable ["bcombat_smoke_grenade_distance", _distance];
-		_unit selectWeapon "Throw";
-
-		sleep 0.05;
-
-		if (alive _unit && { local _unit } && { !(isNull _enemy) }) then {
-			[_unit, _enemy, 0, true] call bcombat_fnc_lookat;
-
-			if (alive _unit && { local _unit } && { !(isNull _enemy) }) then {
-				private _ang = [_unit, _enemy] call bcombat_fnc_relativeDirTo_signed;
-				_unit forceSpeed 0;
-				_unit setDir ((direction _unit) + _ang);
-				_unit forceWeaponFire ["SmokeShellMuzzle", "SmokeShellMuzzle"];
+				_unit forceWeaponFire [_muzzle, _muzzle];
 
 				sleep 2.5;
 			};
@@ -553,6 +459,5 @@ bcombat_fnc_task_throw_smoke_grenade = {
 bcombat_task_registry = createHashMapFromArray [
 	["bcombat_fnc_task_fire", [bcombat_fnc_task_fire, bcombat_fnc_task_fire_cleanup]],
 	["bcombat_fnc_task_move_to_cover", [bcombat_fnc_task_move_to_cover, bcombat_fnc_task_move_to_cover_cleanup]],
-	["bcombat_fnc_task_throw_grenade", [bcombat_fnc_task_throw_grenade, bcombat_fnc_task_throw_grenade_cleanup]],
-	["bcombat_fnc_task_throw_smoke_grenade", [bcombat_fnc_task_throw_smoke_grenade, bcombat_fnc_task_throw_smoke_grenade_cleanup]]
+	["bcombat_fnc_task_throw", [bcombat_fnc_task_throw, bcombat_fnc_task_throw_cleanup]]
 ];

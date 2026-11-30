@@ -1,85 +1,157 @@
 // ----------------------------------------
 // bCombat Library: weapons.sqf
 // ----------------------------------------
+// Cached weapon/config queries (R11) and dynamic throwable muzzle resolution.
 
-bcombat_weapon_max_range =
-{
-	private ["_unit", "_weapon", "_max"];
-	
-	_unit = _this select 0;
-	_weapon = currentWeapon _unit;//format["%1", currentWeapon _unit];
-	
-	if( _weapon == "" ) then {
-		_weapon = format["%1", primaryWeapon _unit];
+bcombat_cache_weapon_range = createHashMap;
+bcombat_cache_silencer = createHashMap;
+bcombat_cache_mgun = createHashMap;
+bcombat_cache_throw_muzzles = createHashMap;
+
+bcombat_fnc_weapon_max_range = {
+	params [["_unit", objNull, [objNull]]];
+
+	if (isNull _unit) exitWith { 50 };
+
+	private _weapon = currentWeapon _unit;
+	if (_weapon == "") then {
+		_weapon = primaryWeapon _unit;
+	};
+	if (_weapon == "") exitWith { 50 };
+
+	private _max = bcombat_cache_weapon_range get _weapon;
+
+	if (isNil "_max") then {
+		private _weaponCfg = configFile >> "CfgWeapons" >> _weapon;
+		private _modes = getArray (_weaponCfg >> "modes");
+		private _maxBase = 0;
+		private _maxAny = 0;
+
+		{
+			private _modeCfg = if (_x == "this") then { _weaponCfg } else { _weaponCfg >> _x };
+			private _range = getNumber (_modeCfg >> "maxRange");
+			if (_range > _maxAny) then {
+				_maxAny = _range;
+			};
+			if (getNumber (_modeCfg >> "requiredOpticType") <= 0 && { _range > _maxBase }) then {
+				_maxBase = _range;
+			};
+		} forEach _modes;
+
+		_max = [_maxAny, _maxBase] select (_maxBase >= 50);
+		bcombat_cache_weapon_range set [_weapon, _max];
 	};
 
-	_max = getNumber(configFile >> "cfgWeapons" >> _weapon >> "Single" >> "maxRange" );
-	
-	if(_max < 50) then { 
-		_max = getNumber(configFile >> "cfgWeapons" >> _weapon >> "far_optic2" >> "maxRange" ); 
-	};
-	
-	if(_max < 50) then { 
-		_max = getNumber(configFile >> "cfgWeapons" >> _weapon >> "far_optic1" >> "maxRange" ); 
-	};
-	
-	if(_max < 50) then { 
-		//player globalchat format["%1 %2", _weapon, getNumber(configFile >> "cfgWeapons" >> _weapon  )];
-		if( _weapon == primaryWeapon _unit) then { _max = 500; };
+	if (_max < 50 && { _weapon == primaryWeapon _unit }) then {
+		_max = 500;
 	};
 
-	//diag_log format["error: %1  [%2] %3 %4 %5 - %6", _unit,  currentweapon _unit, side _unit, behaviour _unit,  primaryweapon _unit, getNumber(configFile >> "cfgWeapons" >> _weapon >> "Single" >> "maxRange" ) ];
-	(_max  * 1.0 * (skill _unit ^ 0.15)) max 50
+	(_max * ((skill _unit) ^ 0.15)) max 50
 };
+
+// Compatibility alias for legacy callers.
+bcombat_weapon_max_range = bcombat_fnc_weapon_max_range;
 
 bcombat_fnc_weapon_is_silenced = {
+	params [["_unit", objNull, [objNull]], ["_weapon", "", [""]]];
 
-	private ["_unit", "_weapon", "_items", "_ret"];
+	if (isNull _unit || { _weapon == "" }) exitWith { false };
 
-	_unit  = _this select 0; 
-	_weapon  = _this select 1; 
-	_ret = false;
+	private _muzzle = (_unit weaponAccessories _weapon) param [0, ""];
+	if (_muzzle == "") exitWith { false };
 
-	if ( _weapon == primaryWeapon _unit ) then
-	{
-		_items = primaryWeaponItems _unit;
-		
-		if ( !isNil "_items" ) then
-		{
-			if ("muzzle_snds_H" in _items || 
-				"muzzle_snds_L" in _items || 
-				"muzzle_snds_acp" in _items
-			) then { _ret = true; };
-		};
-	}
-	else
-	{
-		if (_weapon == handgunWeapon _unit) then
-		{
-			_items = handgunItems _unit;
-			
-			if ("muzzle_snds_L" in _items || 
-				"muzzle_snds_H" in _items || 
-				"muzzle_snds_acp" in _items
-			) then { _ret = true; };
-		};
-	};
-	
-	_ret
+	private _cached = bcombat_cache_silencer get _muzzle;
+	if (!isNil "_cached") exitWith { _cached };
+
+	private _itemInfo = configFile >> "CfgWeapons" >> _muzzle >> "ItemInfo";
+	private _ammoCoef = _itemInfo >> "AmmoCoef";
+	private _isSilenced = (getNumber (_itemInfo >> "soundTypeIndex") > 0)
+		|| { isNumber (_ammoCoef >> "audibleFire") && { getNumber (_ammoCoef >> "audibleFire") < 0.5 } };
+
+	bcombat_cache_silencer set [_muzzle, _isSilenced];
+	_isSilenced
 };
 
-bcombat_fnc_is_mgun =
-{
-	private ["_gun", "_ret", "_d"];
+bcombat_fnc_is_mgun = {
+	params [["_gun", "", [""]]];
 
-	_gun = _this select 0;
-	_ret = false;
-	
-	_d = getNumber (configFile >> "CfgWeapons" >> format["%1", _gun]  >> "aidispersioncoefx") ;
-	
-	if(_d > 10) then { _ret = true; };
+	if (_gun == "") exitWith { false };
 
-	_ret
+	private _cached = bcombat_cache_mgun get _gun;
+	if (!isNil "_cached") exitWith { _cached };
+
+	private _isMgun = (getNumber (configFile >> "CfgWeapons" >> _gun >> "aiDispersionCoefX")) > 10;
+	bcombat_cache_mgun set [_gun, _isMgun];
+	_isMgun
+};
+
+// Dynamically resolves a Throw muzzle ("frag" or "smoke") matching the unit's current magazines.
+// Populates bcombat_cache_throw_muzzles once per mission from CfgWeapons >> "Throw" >> "muzzles".
+bcombat_fnc_find_throwable_muzzle = {
+	params [["_unit", objNull, [objNull]], ["_type", "frag", [""]]];
+
+	if (isNull _unit) exitWith { "" };
+
+	if !("frag" in bcombat_cache_throw_muzzles) then {
+		private _throwCfg = configFile >> "CfgWeapons" >> "Throw";
+		private _fragEntries = [];
+		private _smokeEntries = [];
+
+		{
+			private _muzzle = _x;
+			private _mags = getArray (_throwCfg >> _muzzle >> "magazines");
+			private _fragMags = [];
+			private _smokeMags = [];
+
+			{
+				private _ammo = getText (configFile >> "CfgMagazines" >> _x >> "ammo");
+				if (_ammo != "") then {
+					private _ammoCfg = configFile >> "CfgAmmo" >> _ammo;
+					if (_ammo isKindOf ["SmokeShell", configFile >> "CfgAmmo"]) then {
+						if (
+							!(_ammo isKindOf ["Chemlight_base", configFile >> "CfgAmmo"])
+							&& { !(_ammo isKindOf ["IRStrobeBase", configFile >> "CfgAmmo"]) }
+							&& { toLower (getText (_ammoCfg >> "simulation")) in ["shotsmokex", "shotsmoke"] }
+						) then {
+							_smokeMags pushBack _x;
+						};
+					} else {
+						if (
+							_ammo isKindOf ["GrenadeHand", configFile >> "CfgAmmo"]
+							&& { getNumber (_ammoCfg >> "indirectHit") >= 2 }
+						) then {
+							_fragMags pushBack _x;
+						};
+					};
+				};
+			} forEach _mags;
+
+			if (_fragMags isNotEqualTo []) then {
+				_fragEntries pushBack [_muzzle, _fragMags];
+			};
+			if (_smokeMags isNotEqualTo []) then {
+				_smokeEntries pushBack [_muzzle, _smokeMags];
+			};
+		} forEach (getArray (_throwCfg >> "muzzles"));
+
+		bcombat_cache_throw_muzzles set ["frag", _fragEntries];
+		bcombat_cache_throw_muzzles set ["smoke", _smokeEntries];
+	};
+
+	private _unitMags = magazines _unit;
+	if (_unitMags isEqualTo []) exitWith { "" };
+
+	private _entries = bcombat_cache_throw_muzzles getOrDefault [_type, []];
+	private _found = "";
+
+	{
+		_x params ["_muzzle", "_mags"];
+		if ((_mags findIf { _x in _unitMags }) != -1) exitWith {
+			_found = _muzzle;
+		};
+	} forEach _entries;
+
+	_found
 };
 
 bcombat_fnc_set_firemode = {

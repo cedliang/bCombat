@@ -66,7 +66,7 @@ bcombat_fnc_react_smoke = {
 		&& { random 1 <= ((_unit skill "general") ^ 0.5) }
 		&& { random 100 > (_unit getVariable ["bcombat_suppression_level", 0]) }
 		&& { _dist > 50 }
-		&& { "SmokeShell" in (magazines _unit) }
+		&& { ([_unit, "smoke"] call bcombat_fnc_find_throwable_muzzle) != "" }
 		&& { _unit == leader _unit || { _unit == formLeader _unit } || { [_unit] call bcombat_fnc_speed < 3 } }
 		&& { [_unit, _shooter] call bcombat_fnc_knprec < 25 }
 		&& { [_shooter] call bcombat_fnc_speed < 3 }

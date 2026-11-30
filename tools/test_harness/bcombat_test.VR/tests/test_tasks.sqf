@@ -35,9 +35,10 @@ private _initialized = [_unit, 8] call BCT_waitUnitInit;
 } forEach [
 	"bcombat_fnc_task_fire",
 	"bcombat_fnc_task_move_to_cover",
-	"bcombat_fnc_task_throw_grenade",
-	"bcombat_fnc_task_throw_smoke_grenade"
+	"bcombat_fnc_task_throw"
 ];
+["bcombat_fnc_task_throw_grenade" in bcombat_task_registry, "legacy throw_grenade should be unified into task_throw"] call BCT_assertFalse;
+["bcombat_fnc_task_throw_smoke_grenade" in bcombat_task_registry, "legacy throw_smoke_grenade should be unified into task_throw"] call BCT_assertFalse;
 [!isNil "BCOMBAT_TASK_PRIO_FIRE_NORMAL", "BCOMBAT_TASK_PRIO_FIRE_NORMAL should be defined"] call BCT_assertTrue;
 [!isNil "BCOMBAT_TASK_PRIO_WATCH_SIX", "BCOMBAT_TASK_PRIO_WATCH_SIX should be defined"] call BCT_assertTrue;
 [!isNil "BCOMBAT_TASK_PRIO_RETURN_FIRE", "BCOMBAT_TASK_PRIO_RETURN_FIRE should be defined"] call BCT_assertTrue;
@@ -136,36 +137,39 @@ private _origWeapon = primaryWeapon _unit;
 _unit selectWeapon _origWeapon;
 _unit setDir 0;
 
-private _grenadeSet = [_unit, "bcombat_fnc_task_throw_grenade", BCOMBAT_TASK_PRIO_THROW, [_enemy]] call bcombat_fnc_task_set;
-[_grenadeSet, "throw_grenade task_set should return true"] call BCT_assertTrue;
-private _grenadeLocked = [{ !isNil { _unit getVariable "bcombat_grenade_lock" } }, 3, 0.02] call BCT_waitUntil;
-[_grenadeLocked, "throw_grenade should set bcombat_grenade_lock"] call BCT_assertTrue;
+private _grenadeSet = [_unit, "bcombat_fnc_task_throw", BCOMBAT_TASK_PRIO_THROW, [_enemy, "frag"]] call bcombat_fnc_task_set;
+[_grenadeSet, "task_throw (frag) task_set should return true"] call BCT_assertTrue;
+private _grenadeLocked = [{ !isNil { _unit getVariable "bcombat_throw_override" } }, 3, 0.02] call BCT_waitUntil;
+[_grenadeLocked, "task_throw (frag) should set bcombat_throw_override"] call BCT_assertTrue;
+private _fragOverride = _unit getVariable ["bcombat_throw_override", []];
+[_fragOverride param [0, ""], "frag", "frag bcombat_throw_override type should be frag"] call BCT_assertEqual;
+[(_fragOverride param [1, ""]) != "", "frag bcombat_throw_override should resolve a non-empty muzzle"] call BCT_assertTrue;
 [_unit] call bcombat_fnc_task_clear;
-[isNil { _unit getVariable "bcombat_grenade_lock" }, "task_clear should clear bcombat_grenade_lock"] call BCT_assertTrue;
-[isNil { _unit getVariable "bcombat_grenade_distance" }, "task_clear should clear bcombat_grenade_distance"] call BCT_assertTrue;
-[isNil { _unit getVariable "bcombat_grenade_h" }, "task_clear should clear bcombat_grenade_h"] call BCT_assertTrue;
+[isNil { _unit getVariable "bcombat_throw_override" }, "task_clear should clear bcombat_throw_override after frag"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_rotating" }, "task_clear should clear bcombat_rotating"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_task_saved_weapon" }, "task_clear should clear bcombat_task_saved_weapon"] call BCT_assertTrue;
-[getForcedSpeed _unit, -1, "task_clear after throw_grenade should restore forceSpeed -1"] call BCT_assertEqual;
-[_unit checkAIFeature "AUTOTARGET", "task_clear after throw_grenade should restore AUTOTARGET"] call BCT_assertTrue;
-[_unit checkAIFeature "TARGET", "task_clear after throw_grenade should restore TARGET"] call BCT_assertTrue;
-[_unit checkAIFeature "FSM", "task_clear after throw_grenade should restore FSM"] call BCT_assertTrue;
+[getForcedSpeed _unit, -1, "task_clear after task_throw (frag) should restore forceSpeed -1"] call BCT_assertEqual;
+[_unit checkAIFeature "AUTOTARGET", "task_clear after task_throw (frag) should restore AUTOTARGET"] call BCT_assertTrue;
+[_unit checkAIFeature "TARGET", "task_clear after task_throw (frag) should restore TARGET"] call BCT_assertTrue;
+[_unit checkAIFeature "FSM", "task_clear after task_throw (frag) should restore FSM"] call BCT_assertTrue;
 private _weaponRestoredGrenade = [{ currentWeapon _unit == _origWeapon }, 2, 0.05] call BCT_waitUntil;
-[_weaponRestoredGrenade, "task_clear after throw_grenade should restore original weapon"] call BCT_assertTrue;
+[_weaponRestoredGrenade, "task_clear after task_throw (frag) should restore original weapon"] call BCT_assertTrue;
 
 _unit setDir 0;
-private _smokeSet = [_unit, "bcombat_fnc_task_throw_smoke_grenade", BCOMBAT_TASK_PRIO_THROW, [_enemy]] call bcombat_fnc_task_set;
-[_smokeSet, "throw_smoke_grenade task_set should return true"] call BCT_assertTrue;
-private _smokeLocked = [{ !isNil { _unit getVariable "bcombat_smoke_grenade_lock" } }, 3, 0.02] call BCT_waitUntil;
-[_smokeLocked, "throw_smoke_grenade should set bcombat_smoke_grenade_lock"] call BCT_assertTrue;
+private _smokeSet = [_unit, "bcombat_fnc_task_throw", BCOMBAT_TASK_PRIO_THROW, [_enemy, "smoke"]] call bcombat_fnc_task_set;
+[_smokeSet, "task_throw (smoke) task_set should return true"] call BCT_assertTrue;
+private _smokeLocked = [{ !isNil { _unit getVariable "bcombat_throw_override" } }, 3, 0.02] call BCT_waitUntil;
+[_smokeLocked, "task_throw (smoke) should set bcombat_throw_override"] call BCT_assertTrue;
+private _smokeOverride = _unit getVariable ["bcombat_throw_override", []];
+[_smokeOverride param [0, ""], "smoke", "smoke bcombat_throw_override type should be smoke"] call BCT_assertEqual;
+[(_smokeOverride param [1, ""]) != "", "smoke bcombat_throw_override should resolve a non-empty muzzle"] call BCT_assertTrue;
 [_unit] call bcombat_fnc_task_clear;
-[isNil { _unit getVariable "bcombat_smoke_grenade_lock" }, "task_clear should clear bcombat_smoke_grenade_lock"] call BCT_assertTrue;
-[isNil { _unit getVariable "bcombat_smoke_grenade_distance" }, "task_clear should clear bcombat_smoke_grenade_distance"] call BCT_assertTrue;
+[isNil { _unit getVariable "bcombat_throw_override" }, "task_clear should clear bcombat_throw_override after smoke"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_rotating" }, "task_clear after smoke should clear bcombat_rotating"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_task_saved_weapon" }, "task_clear after smoke should clear bcombat_task_saved_weapon"] call BCT_assertTrue;
-[getForcedSpeed _unit, -1, "task_clear after throw_smoke_grenade should restore forceSpeed -1"] call BCT_assertEqual;
+[getForcedSpeed _unit, -1, "task_clear after task_throw (smoke) should restore forceSpeed -1"] call BCT_assertEqual;
 private _weaponRestoredSmoke = [{ currentWeapon _unit == _origWeapon }, 2, 0.05] call BCT_waitUntil;
-[_weaponRestoredSmoke, "task_clear after throw_smoke_grenade should restore original weapon"] call BCT_assertTrue;
+[_weaponRestoredSmoke, "task_clear after task_throw (smoke) should restore original weapon"] call BCT_assertTrue;
 
 // 7. Throw cooldown must not be burned when task_set rejects dispatch.
 private _savedSmokeDist = bcombat_smoke_grenades_distance;
@@ -210,6 +214,53 @@ private _doneStopHandle = [] spawn {};
 _unit setVariable ["bcombat_stop_handle", _doneStopHandle];
 [[_unit] call bcombat_fnc_is_stopped, "is_stopped should return false for scriptDone stop handle"] call BCT_assertFalse;
 _unit setVariable ["bcombat_stop_handle", nil];
+
+// 10. R11: Cached weapon queries, dynamic suppressor/throwable resolution, and HMD NVG detection.
+private _range1 = [_unit] call bcombat_fnc_weapon_max_range;
+private _range2 = [_unit] call bcombat_weapon_max_range;
+[_range1, _range2, "bcombat_fnc_weapon_max_range and legacy bcombat_weapon_max_range alias should match"] call BCT_assertEqual;
+[_range1 >= 50 && { _range1 <= 1500 }, format ["weapon max range should be realistic (got %1)", _range1]] call BCT_assertTrue;
+[(primaryWeapon _unit) in bcombat_cache_weapon_range, "primaryWeapon should be cached in bcombat_cache_weapon_range"] call BCT_assertTrue;
+
+[["LMG_Mk200_F"] call bcombat_fnc_is_mgun, "LMG_Mk200_F should be detected as MG"] call BCT_assertTrue;
+[[primaryWeapon _unit] call bcombat_fnc_is_mgun, "standard rifle should not be detected as MG"] call BCT_assertFalse;
+["LMG_Mk200_F" in bcombat_cache_mgun && { (primaryWeapon _unit) in bcombat_cache_mgun }, "checked weapons should be cached in bcombat_cache_mgun"] call BCT_assertTrue;
+
+// Dynamic suppressor detection via weaponAccessories + soundTypeIndex/audibleFire (prefer Apex suppressor outside 2013 list).
+[[_unit, primaryWeapon _unit] call bcombat_fnc_weapon_is_silenced, "unsuppressed rifle should report false"] call BCT_assertFalse;
+private _supClass = if (isClass (configFile >> "CfgWeapons" >> "muzzle_snds_H_khk_F")) then { "muzzle_snds_H_khk_F" } else { "muzzle_snds_H" };
+_unit addPrimaryWeaponItem _supClass;
+[[_unit, primaryWeapon _unit] call bcombat_fnc_weapon_is_silenced, format ["suppressed rifle (%1) should report true", _supClass]] call BCT_assertTrue;
+[_supClass in bcombat_cache_silencer, format ["%1 should be cached in bcombat_cache_silencer", _supClass]] call BCT_assertTrue;
+_unit removePrimaryWeaponItem _supClass;
+[[_unit, primaryWeapon _unit] call bcombat_fnc_weapon_is_silenced, "rifle should report false after removing suppressor"] call BCT_assertFalse;
+
+// Dynamic throwable muzzle resolution (MiniGrenade, SmokeShellRed, Chemlight exclusion).
+{ _unit removeMagazines _x; } forEach ["HandGrenade", "MiniGrenade", "SmokeShell", "SmokeShellRed", "SmokeShellGreen", "Chemlight_green"];
+_unit addMagazine "MiniGrenade";
+[[_unit, "frag"] call bcombat_fnc_find_throwable_muzzle, "MiniGrenadeMuzzle", "MiniGrenade should resolve MiniGrenadeMuzzle"] call BCT_assertEqual;
+[[_unit, "smoke"] call bcombat_fnc_find_throwable_muzzle, "", "unit without smokes should resolve empty smoke muzzle"] call BCT_assertEqual;
+
+_unit addMagazine "SmokeShellRed";
+[[_unit, "smoke"] call bcombat_fnc_find_throwable_muzzle, "SmokeShellRedMuzzle", "SmokeShellRed should resolve SmokeShellRedMuzzle"] call BCT_assertEqual;
+
+_unit removeMagazines "MiniGrenade";
+_unit removeMagazines "SmokeShellRed";
+_unit addMagazine "Chemlight_green";
+[[_unit, "frag"] call bcombat_fnc_find_throwable_muzzle, "", "Chemlight must not be classified as frag"] call BCT_assertEqual;
+[[_unit, "smoke"] call bcombat_fnc_find_throwable_muzzle, "", "Chemlight must not be classified as smoke"] call BCT_assertEqual;
+
+// HMD NVG detection in bcombat_fnc_visibility_multiplier.
+if (hmd _unit != "") then { _unit unlinkItem (hmd _unit); };
+[hmd _unit == "", "hmd should be empty after unlinkItem"] call BCT_assertTrue;
+private _visNoHmd = _unit call bcombat_fnc_visibility_multiplier;
+[_visNoHmd >= 0.1 && { _visNoHmd <= 1 }, format ["visibility_multiplier without HMD should be in [0.1, 1] (got %1)", _visNoHmd]] call BCT_assertTrue;
+
+private _nvgClass = if (isClass (configFile >> "CfgWeapons" >> "NVGoggles_tna_F")) then { "NVGoggles_tna_F" } else { "NVGoggles" };
+_unit linkItem _nvgClass;
+[hmd _unit != "", format ["hmd should be non-empty after linking %1", _nvgClass]] call BCT_assertTrue;
+private _visWithHmd = _unit call bcombat_fnc_visibility_multiplier;
+[_visWithHmd >= 0.1 && { _visWithHmd <= 1 }, format ["visibility_multiplier with HMD should be in [0.1, 1] (got %1)", _visWithHmd]] call BCT_assertTrue;
 
 bcombat_task_registry deleteAt "BCT_fnc_dummy_task";
 bcombat_task_registry deleteAt "BCT_fnc_zombie_task";

@@ -147,7 +147,7 @@ bcombat_fnc_try_combat_actions = {
 		&& { combatMode _unit in ["RED", "YELLOW"] }
 		&& { !isNull _enemy }
 		&& { _unit distance _enemy < (bcombat_grenades_distance select 1) }
-		&& { "HandGrenade" in (magazines _unit) }
+		&& { ([_unit, "frag"] call bcombat_fnc_find_throwable_muzzle) != "" }
 		&& { random 1 <= ((_unit skill "general") ^ 0.5) }
 		&& { random 100 > (_unit getVariable ["bcombat_suppression_level", 0]) }
 	) then {

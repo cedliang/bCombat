@@ -122,29 +122,14 @@ bcombat_fnc_random_pos = {
 	[ (_pos select 0) - _radius + random ( _radius * 2), (_pos select 1) - _radius + random ( _radius * 2), (_pos select 2)  ]
 };
 
-bcombat_fnc_visibility_multiplier  = {
+bcombat_fnc_visibility_multiplier = {
+	private _maxdist = 1;
 
-	private [ "_maxdist", "_items" ];
-	
-	_maxdist = 1;
-	_items = assignedItems _this;
-
-	if( sunOrMoon == 0 ) then
-	{ 
-		if( "NVGoggles" in _items
-			|| "NVGoggles_OPFOR" in _items
-			|| "NVGoggles_INDEP" in _items
-		) then {
-	
-			_maxdist = 0.8;
-		} else {
-			_maxdist = 0.5; //( 0.65 * ( moonIntensity ) ) max .1;
-		};
+	if (sunOrMoon == 0) then {
+		_maxdist = [0.5, 0.8] select (hmd _this != "");
 	};
-	
-	// player globalchat format["%6, ---> %1 [%2] [%3] [%4] [%5]", ( _maxdist * ( 1 - ( fog ^ 2 ) / 2 ) * ( skill _unit ^ 0.5 ) ) max 0.1, sunormoon, fog, skill _unit, moonintensity, _unit ];
-	( _maxdist * ( 1 - ( fog ^ 2 ) / 2 ) ) max 0.1
-	
+
+	(_maxdist * (1 - ((fog ^ 2) / 2))) max 0.1
 };
 
 bcombat_fnc_reveal = {
