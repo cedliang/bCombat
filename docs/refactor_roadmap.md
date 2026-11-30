@@ -1,6 +1,6 @@
 # bCombat Modernization & Refactor Roadmap
 
-> **Baseline & Progress**: Calibrated against `master` (`8465095` mod code, `c3a40b1` headless test harness); **all of Phase 1 (P0 Foundation — R1–R7)** plus **R8** (`ecac4bd`), **R9** (`5fc05c7`), and **R13** (`0689864`) are complete and merged to `master`, and **R10** (`3ccd8e6`) is complete on `refactor_r10`. Every refactor is structured as cohesive, reviewable PRs with clear responsibilities and full compatibility across **SP, Hosted Server, Dedicated Server, Clients, Headless Clients (HC), Zeus/Curator, and JIP**.
+> **Baseline & Progress**: Calibrated against `master` (`8465095` mod code, `c3a40b1` headless test harness); **all of Phase 1 (P0 Foundation — R1–R7)** plus **R8** (`ecac4bd`), **R9** (`5fc05c7`), **R10** (`3ccd8e6`), and **R13** (`0689864`) are complete and merged to `master`, and **R11** (`40fa618`) is complete on `refactor_r11`. Every refactor is structured as cohesive, reviewable PRs with clear responsibilities and full compatibility across **SP, Hosted Server, Dedicated Server, Clients, Headless Clients (HC), Zeus/Curator, and JIP**.
 
 ---
 
@@ -40,7 +40,7 @@ Headless `arma3server_x64` cannot exercise client UI or human player interaction
 
 ## 3. Current State of the Branch
 
-Recent commits (`8e828d7`, `e0bdc10`, `4f6ce64`, `8465095`, `c3a40b1`, `7b69a0e`, `a4603b9`, `2196def`, `40949ab`, `7fbf20f`, `9e60a7a`, `6fea062`, `0689864`, `ecac4bd`, `5fc05c7`, `3ccd8e6`) established:
+Recent commits (`8e828d7`, `e0bdc10`, `4f6ce64`, `8465095`, `c3a40b1`, `7b69a0e`, `a4603b9`, `2196def`, `40949ab`, `7fbf20f`, `9e60a7a`, `6fea062`, `0689864`, `ecac4bd`, `5fc05c7`, `3ccd8e6`, `40fa618`) established:
 - Formalized HEMTT project (`.hemtt/project.toml`), `$PBOPREFIX$`, `requiredVersion = 2.14` (`addons/main/config.cpp`), and Dockerized headless Dedicated + HC test harness (`tools/run_tests.py`).
 - Centralized LOD gating (`bcombat_fnc_is_in_detail_range`), separated `bcombat_danger_max_distance` from `bcombat_degradation_distance`, TTL-cached ASL player positions with `distanceSqr`, and initial `player`/`hasInterface` cleanups (`8465095`).
 - **R1 (`7b69a0e`)**: Proved live engine `danger.fsm` Cause-9 (`DCBulletClose`) delivery in VR (`test_native_cause9.sqf`), retired `bdetect.sqf`, `bdetect_fnc_benchmark`, and `bcombat_ballistics_native_handler`, simplified `bcombat_fnc_bullet_incoming` to 3 args (`[_unit, _shooter, _dangerPos]`), and documented Cause-9 LOD/distance policy.
@@ -54,13 +54,14 @@ Recent commits (`8e828d7`, `e0bdc10`, `4f6ce64`, `8465095`, `c3a40b1`, `7b69a0e`
 - **R8 (`ecac4bd`)**: Extracted the 255-line inline maintenance loop from `addons/main/bcombat.sqf` into cohesive helpers in `addons/main/lib/maintenance.sqf` (`bcombat_fnc_unstuck_unit`, `bcombat_fnc_try_chase_target`, `bcombat_fnc_update_leader_attack`, `bcombat_fnc_try_cqb_radar`, `bcombat_fnc_try_combat_actions`, `bcombat_fnc_maintenance_tick`, `bcombat_fnc_maintenance_start`), compiled in `XEH_preInit.sqf`, started in `XEH_postInit.sqf`, deleted `addons/main/bcombat.sqf`, added `local (group _unit)` guard on `setSpeedMode "FULL"`, and gated `cqb` spawn on `is_in_detail_range` while keeping the maintenance tick ungated and `nearestObjects [_unit, ["house"], 75]` unchanged.
 - **R9 (`5fc05c7`)**: Mechanically decomposed all 62 symbols from `addons/main/lib/common.sqf` into 10 domain modules (`lib/predicates.sqf`, `lib/geometry.sqf`, `lib/weapons.sqf`, `lib/unit.sqf`, `lib/cover.sqf`, `lib/movement.sqf`, `lib/hearing.sqf`, `lib/grenades.sqf`, `lib/cqb.sqf`, `lib/event_handlers.sqf`), moved `bcombat_fnc_stance_set` into `lib/suppression.sqf`, encapsulated cover blacklist helpers (`cover_blacklist_add`/`has`/`purge` with `blacklist_purge` alias), wired compilation in `XEH_preInit.sqf`, and deleted `addons/main/lib/common.sqf`.
 - **R10 (`3ccd8e6`)**: Thinned `danger.fsm` (delegating `check_queue__bCo` to `bcombat_fnc_danger_handle_queue` and `Signal_enemy` to `bcombat_fnc_danger_signal_enemy`, removing 5 empty vanilla pass-through states, and fixing `Stop_to_fire` exit/reset on death/locality/vehicle mount), thinned `suppression.fsm` into a 7-state wrapper with dedicated `IDLE` + `stance_refresh` (eliminating idle 1 Hz recovery ticks and raycasts, guarding rifle prone dive with `currentWeapon == primaryWeapon`, and making `bcombat_fnc_fsm_trigger` penalty accumulation deterministic with event priority preservation), extracted `bcombat_fnc_is_command_busy`, decomposed `bcombat_fnc_bullet_incoming` into 6 cohesive helpers (`calc_bullet_penalty`, `react_safe_ambush`, `react_smoke`, `react_cover`, `react_return_fire`, `react_watch_six`) fixing group-locality guards and Watch-My-Six (`bcombat_fnc_speed`, `bcombat_fire_back_group_max_enemy_distance`, `bcombat_return_fire_checktime`), and expanded `test_suppression_fsm.sqf` & `test_danger_queue.sqf`.
+- **R11 (`40fa618`)**: Unified frag/smoke throw tasks into `bcombat_fnc_task_throw` + `bcombat_fnc_task_throw_cleanup` + single `bcombat_throw_override` tuple, dynamically resolved throwable muzzles from `CfgWeapons >> "Throw" >> "muzzles"` (`bcombat_fnc_find_throwable_muzzle`, excluding `Chemlight_base`/`IRStrobeBase`/`GrenadeHand_stone`), checked cooldowns before `nearTargets`/`grenade_throwable`, collapsed duplicated `task_fire` mode 1/2 branches, added lazy `createHashMap` caches (`bcombat_cache_weapon_range`, `bcombat_cache_silencer`, `bcombat_cache_mgun`, `bcombat_cache_throw_muzzles`) with dynamic `modes`/`weaponAccessories`/`soundTypeIndex`/`audibleFire` config detection, switched `bcombat_fnc_visibility_multiplier` to `hmd _this != ""`, and expanded `test_tasks.sqf`.
 
 ### Key Gaps Remaining
 1. ~~**Legacy `bDetect` Surface**~~ *(Resolved in R1, `7b69a0e`)*: `bdetect.sqf`, `bdetect_fnc_benchmark`, and `bcombat_ballistics_native_handler` removed; `bcombat_fnc_bullet_incoming` simplified to 3 args.
 2. ~~**Coupled Init, Locality & Cleanup Gaps**~~ *(Resolved in R2 `2196def`, R3 `40949ab`, R6 `a4603b9`)*: Class-level `InitPost`/`Local`/`Hit`/`FiredMan` EHs, public `bcombat_initialized`/`bcombat_skill_orig`, `bcombat_fnc_is_ai_unit` Zeus guards, exit-safe `bcombat_fnc_suppression_end` + composed `spotDistance`, and task/stop cleanup handoffs verified across Server ↔ HC1 ↔ Server round-trips.
 3. ~~**Unverified MP Event Paths**~~ *(Resolved in R4 `9e60a7a`, R5 `6fea062`)*: Bidirectional Dedicated ↔ HC hearing verified live (`test_mp_hearing.sqf`), grenade alerts moved to `"Explode"` + `bcombat_grenadeExploded`, `bcombat_fnc_danger` `objNull` escalation fixed, and `danger.fsm` loop-back re-processing / Cause-9 dedup / Cause-10 mapping fixed.
 4. ~~**Split-Brain & Duplicated Config**~~ *(Resolved in R2, `2196def`)*: Migrated to authoritative CBA Settings (`isGlobal = 1` for gameplay, `isGlobal = 0` headless-safe diagnostics) and removed duplicated `bcombat.sqf` fallbacks and server-only `\@bcombat\config.sqf` execution.
-5. **Remaining Hot-Path Modernization & Packaging**: Weapon/throwable config caching and remaining 2013 hardcoded classnames (R11), hot-path terrain/cover/LOS optimization pass (R12), dead code + `bcombat_fnc_suppress` fix (R14), and HEMTT/`config.cpp`/docs hygiene (R15) *(MP-unsafe debug resolved in R13 `0689864`; `bcombat.sqf` & `lib/common.sqf` decomposed in R8 `ecac4bd` & R9 `5fc05c7`; thick FSMs & `bullet_incoming` resolved in R10 `3ccd8e6`)*.
+5. **Remaining Hot-Path Optimization & Packaging**: Hot-path terrain/cover/LOS optimization pass (R12), dead code + `bcombat_fnc_suppress` fix (R14), and HEMTT/`config.cpp`/docs hygiene (R15) *(debug resolved in R13 `0689864`; `bcombat.sqf` & `lib/common.sqf` decomposed in R8 `ecac4bd` & R9 `5fc05c7`; thick FSMs & `bullet_incoming` resolved in R10 `3ccd8e6`; throwables & cached weapon/HMD config lookups resolved in R11 `40fa618`)*.
 
 ---
 
@@ -82,7 +83,7 @@ flowchart TD
         R8["✅ R8: Mechanical Maintenance Tick Extraction"]
         R9["✅ R9: Mechanical lib/common.sqf Decomposition"]
         R10["✅ R10: Thin FSMs & Decompose bullet_incoming"]
-        R11["R11: Unify Throwables/Fire Tasks & Cache Weapons"]
+        R11["✅ R11: Unify Throwables/Fire Tasks & Cache Weapons"]
         R12["R12: Hot-Path Performance & Terrain Query Pass"]
         R13["✅ R13: MP-Safe Debug & Diagnostics Isolation"]
     end
@@ -278,7 +279,7 @@ flowchart TD
 ---
 
 ### R10. Thin FSMs (`danger.fsm` & `suppression.fsm`) & Decompose `bcombat_fnc_bullet_incoming` ✅
-- **Status**: **Done** (`3ccd8e6`, on `refactor_r10`) — verified with `hemtt check` (both `FNL` warnings and all `help` hints in `fsm.sqf`/`suppression.sqf`/`maintenance.sqf` cleared), `hemtt build --no-bin`, `run_tests.py self-test`, and live `run_tests.py --hc` (9/9 passing, `Script Errors: 0`, including multi-event accumulation, event priority, and `IDLE` cooldown stability checks).
+- **Status**: **Done** (`3ccd8e6`, merged to `master`) — verified with `hemtt check` (both `FNL` warnings and all `help` hints in `fsm.sqf`/`suppression.sqf`/`maintenance.sqf` cleared), `hemtt build --no-bin`, `run_tests.py self-test`, and live `run_tests.py --hc` (9/9 passing, `Script Errors: 0`, including multi-event accumulation, event priority, and `IDLE` cooldown stability checks).
 - **Files**: `addons/main/fsm/danger.fsm:104-638`, `addons/main/fsm/suppression.fsm:37-266`, `addons/main/lib/fsm.sqf:2-208`, `addons/main/lib/suppression.sqf:1-406`
 - **Proposed Refactor**:
   - Reduce `danger.fsm` `check_queue__bCo` to `[_this, _q] call bcombat_fnc_danger_handle_queue;`, remove 5 dead empty vanilla states, fix `Signal_enemy` and `Stop_to_fire` (`forceSpeed -1` / exit on death or vehicle mount).
@@ -289,7 +290,8 @@ flowchart TD
 
 ---
 
-### R11. Collapse Duplicated Throwable & Fire-Task Branches + Weapon/Config Caching
+### R11. Collapse Duplicated Throwable & Fire-Task Branches + Weapon/Config Caching ✅
+- **Status**: **Done** (`40fa618`, on `refactor_r11`) — verified with `hemtt check`, `hemtt build --no-bin`, `run_tests.py self-test`, and live `run_tests.py --hc` (9/9 passing, `Script Errors: 0`, including cached weapon range/MG/Apex suppressor, dynamic `MiniGrenade`/`SmokeShellRed`/`Chemlight` exclusion, and `hmd` NVG checks).
 - **Files**: `addons/main/lib/task.sqf`, `addons/main/lib/weapons.sqf`, `addons/main/lib/grenades.sqf`, `addons/main/lib/geometry.sqf`, `addons/main/lib/event_handlers.sqf`
 - **Proposed Refactor**:
   - Unify frag/smoke throw tasks into `bcombat_fnc_task_throw` + single `bcombat_throw_override` tuple, dynamically resolving throwable muzzles from `CfgWeapons >> "Throw" >> "muzzles"` + unit magazines; check cooldowns before `grenade_throwable` and only write timestamps when `task_set` returns `true`.
