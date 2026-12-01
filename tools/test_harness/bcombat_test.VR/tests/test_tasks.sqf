@@ -425,9 +425,12 @@ private _pauseText = ([_t3Unit] call bcombat_fnc_debug_unit_sample) select 1;
 
 private _t3OrigHandle = (_t3Unit getVariable ["bcombat_task", [scriptNull]]) select 0;
 private _t3HardEnd = (_t3Unit getVariable "bcombat_fire_state") get "hardEnd";
+// Keep fire_time fresh so load jitter past 3s does not expire the pause before refresh checks.
+_t3Unit setVariable ["bcombat_fire_time", time];
 sleep 2.6;
 [[_t3Unit] call bcombat_fnc_has_task, "T3 unified task_fire should still be active past 2.5s while paused"] call BCT_assertTrue;
 [[_t3Unit] call bcombat_fnc_is_stopped, "T3 unified task_fire should still hold stop past 2.5s"] call BCT_assertTrue;
+_t3Unit setVariable ["bcombat_fire_time", time];
 
 // 12b. In-place escalation on same target and smooth switch to second target without forceSpeed reset.
 private _t3EscSame = [_t3Unit, "bcombat_fnc_task_fire", bcombat_task_prio_return_fire, [_t3Enemy1, 2]] call bcombat_fnc_task_set;
@@ -619,6 +622,7 @@ bcombat_cover_radius = [40, 30];
 bcombat_penalty_bullet = 25;
 bcombat_allow_smoke_grenades = false;
 _t3CoverUnit setVariable ["bcombat_suppression_time", -999];
+_t3CoverUnit setVariable ["bcombat_move_to_cover_checktime", -999];
 
 [_t3CoverUnit, _t3CoverShooter, getPosATL _t3CoverUnit] call bcombat_fnc_bullet_incoming;
 

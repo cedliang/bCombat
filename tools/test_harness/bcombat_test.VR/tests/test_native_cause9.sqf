@@ -64,9 +64,10 @@ bcombat_fnc_process_danger_queue = {
 	_this call BCT_c9_origProcessDangerQueue
 };
 
-// Reveal shooter and let any initial Cause-0 contact settle so nearTargets 500 is populated.
+// Reveal shooter and wait for initial Cause-0 contact to flush before opening the burst window.
 _target reveal [_shooter, 4];
-sleep 0.5;
+[{ count BCT_c9_preRevealCauses > 0 }, 2.5, 0.05] call BCT_waitUntil;
+sleep 0.15;
 
 _target setVariable ["bcombat_suppression_level", 0];
 _target setVariable ["bcombat_suppression_penalty", 0];

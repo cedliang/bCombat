@@ -450,6 +450,11 @@ bcombat_fnc_task_rejoin = {
 	if (_handoff isEqualTo []) exitWith {};
 	_handoff params ["_anchor", "_destination", "_priorMove", ["_holdUntil", -1], ["_maxHold", -1]];
 
+	if (!local _unit || { !alive _unit }) exitWith {
+		_unit setVariable ["bcombat_cover_handoff", nil];
+		[_unit] call bcombat_fnc_cover_blacklist_release;
+	};
+
 	// If the recorded formation leader died or changed groups mid-cover, fall back to a surviving squadmate
 	// (or _unit itself), even before Arma finishes promoting group leadership after a death report.
 	if (!isNull _anchor && { !alive _anchor || { group _anchor != group _unit } }) then {
@@ -480,12 +485,17 @@ bcombat_fnc_task_rejoin = {
 		&& { time < _holdUntil || { (_unit getVariable ["bcombat_suppression_level", 0]) > 25 } };
 	if (_canHold) exitWith {};
 
-	// While the group's engine leader is dead (before radio death-report promotion), Arma ignores
-	// doFollow on stopped subordinates. Keep bcombat_cover_handoff until a living leader takes over.
+	// Retain bcombat_cover_handoff while we still own STOP but cannot issue a rejoin yet
+	// (e.g., dead-leader radio promotion delay, temporary PATH/MOVE/speed lock, unconscious/revive,
+	// captive/fleeing, Zeus takeover, vehicle mount, or bcombat_enable = false).
+	// maintenance_tick -> task_rejoin will release STOP cleanly once the unit becomes eligible again.
 	if (
 		currentCommand _unit == "STOP"
-		&& { [_unit] call bcombat_fnc_is_ai_unit }
-		&& { !isNull (leader _unit) && { !alive (leader _unit) } }
+		&& {
+			!([_unit] call bcombat_fnc_is_ai_unit)
+			|| { !([_unit] call bcombat_fnc_can_reposition) }
+			|| { !isNull (leader _unit) && { !alive (leader _unit) } }
+		}
 	) exitWith {};
 
 	if (
@@ -546,7 +556,8 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 		[_unit] call bcombat_fnc_cover_blacklist_release;
 	};
 	if (
-		_issuedMove isNotEqualTo [] && { local _unit } && { alive _unit }
+		_issuedMove isNotEqualTo []
+		&& { [_unit] call bcombat_fnc_is_ai_unit }
 		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { currentCommand _unit == "MOVE" }
 		&& { [_unit, _issuedMove] call bcombat_fnc_task_cover_order_intact }
@@ -711,6 +722,7 @@ bcombat_fnc_task_move_to_cover = {
 		|| { !([_unit] call bcombat_fnc_is_ai_unit) }
 		|| { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
 	) exitWith {
+		[_unit] call bcombat_fnc_cover_blacklist_release;
 		[_unit, _thisScript] call bcombat_fnc_task_self_clear;
 	};
 
@@ -752,7 +764,15 @@ bcombat_fnc_task_move_to_cover = {
 		_priorMove = [];
 	} else {
 		if (_previousCover isEqualTo [] && { currentCommand _unit == "MOVE" }) then {
-			_priorMove = (expectedDestination _unit) param [0, []];
+			(expectedDestination _unit) params [["_planned", []], ["_planMode", ""]];
+			if (
+				!(_planMode in ["", "DoNotPlan", "DoNotPlanFormation"])
+				&& { _planned isEqualType [] }
+				&& { count _planned >= 2 }
+				&& { (_planned select [0, 2]) isNotEqualTo [0, 0] }
+			) then {
+				_priorMove = _planned;
+			};
 		};
 		// Free subordinates not in FORMATION PLANNED (e.g., executing leader ATTACK or idle in COMBAT)
 		// must still capture their squad leader so cover cleanup never strands them in STOP.

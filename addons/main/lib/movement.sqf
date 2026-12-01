@@ -173,8 +173,13 @@ bcombat_fnc_stop_clear = {
 	};
 
 	[_unit, "bcombat_stop_ai_state"] call bcombat_fnc_restore_ai_state;
-	if (_wasOverwatch && { [_unit] call bcombat_fnc_is_ai_unit }) then {
-		_unit doFollow ([leader _unit, formationLeader _unit] select (formationLeader _unit != _unit));
+	if (_wasOverwatch && { [_unit] call bcombat_fnc_is_ai_unit } && { isNil { _unit getVariable "bcombat_cover_handoff" } }) then {
+		private _ldr = leader _unit;
+		if (!isNull _ldr && { alive _ldr }) then {
+			private _fl = formationLeader _unit;
+			private _target = [_ldr, _fl] select (!isNull _fl && { alive _fl } && { _fl != _unit });
+			_unit doFollow _target;
+		};
 	};
 };
 
@@ -216,7 +221,7 @@ bcombat_fnc_stop = {
 	if (canSuspend) exitWith { [bcombat_fnc_stop, _this] call CBA_fnc_directCall };
 	params ["_unit", "_timeout", "_timeout_max", "_timeout_fire", ["_enemydist", 0]];
 
-	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith {};
+	if !([_unit] call bcombat_fnc_is_ai_unit && { [_unit] call bcombat_fnc_can_reposition }) exitWith {};
 
 	_unit setVariable ["bcombat_stop_dt", _timeout_fire];
 	_unit setVariable ["bcombat_stop_t1", time + _timeout];
@@ -242,11 +247,11 @@ bcombat_fnc_stop = {
 			&& { leader _unit distance _unit < (bcombat_stop_overwatch_max_distance select 0) }
 			&& { random 100 > _unit getVariable ["bcombat_suppression_level", 0] };
 
+		// A speed cap pauses the engine's path without detaching from formation via doStop.
 		[_unit, "bcombat_stop_ai_state", [[], ["TARGET"]] select _overwatch, true, 0] call bcombat_fnc_save_ai_state;
 		_unit forceSpeed 0;
 		if (_overwatch) then {
 			_unit setVariable ["bcombat_stop_overwatch", true];
-			doStop _unit;
 		};
 
 		bcombat_stop_seq = bcombat_stop_seq + 1;

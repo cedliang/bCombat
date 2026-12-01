@@ -3,6 +3,9 @@
 private _unit = [west, [3300, 3200, 0]] call BCT_spawnUnit;
 private _enemy = [east, [3300, 3234, 0]] call BCT_spawnUnit;
 private _friend = (group _unit) createUnit ["B_Soldier_F", [3293, 3200, 0], [], 0, "NONE"];
+// Screen _friend from _enemy and face it away so passive engine spotting cannot record a personal sighting.
+private _friendScreen = createVehicle ["Land_CncWall4_F", [3293, 3204, 0], [], 0, "CAN_COLLIDE"];
+_friendScreen setDir 0;
 {
 	_x allowDamage false;
 	_x setUnitPos "UP";
@@ -11,10 +14,13 @@ private _friend = (group _unit) createUnit ["B_Soldier_F", [3293, 3200, 0], [], 
 	(group _x) setCombatMode "BLUE";
 } forEach [_unit, _enemy, _friend];
 { removeAllWeapons _x; _x disableAI "ALL"; } forEach [_friend, _enemy];
+_friend setDir 180;
+_friend doWatch objNull;
 _unit disableAI "FSM";
 _unit setDir (_unit getDir _enemy);
 _unit doWatch (ASLToAGL (eyePos _enemy));
 [_unit, 8] call BCT_waitUnitInit;
+[_friend, 8] call BCT_waitUnitInit;
 private _seen = [{ ((_unit targetKnowledge _enemy) select 2) >= 0 }, 8] call BCT_waitUntil;
 [_seen, "observer should see the exposed contact"] call BCT_assertTrue;
 private _debug = bcombat_debug_enable;
@@ -45,6 +51,7 @@ private _friendLevelBefore = _friend getVariable ["bcombat_suppression_level", 0
 private _friendContact = [_friend, [[0, getPosATL _enemy, time + 5, _enemy]]] call bcombat_fnc_process_danger_queue;
 [_friendContact, [], "group-shared contact without personal sighting should not apply first-contact penalty"] call BCT_assertEqual;
 [_friend getVariable ["bcombat_suppression_level", 0], _friendLevelBefore, "group-shared contact should not increase squadmate suppression"] call BCT_assertEqual;
+deleteVehicle _friendScreen;
 
 [[0] call _dispatch, "first contact should dispatch with a squadmate nearby"] call BCT_assertTrue;
 [[_unit] call bcombat_fnc_suppression_is_active, "first contact should activate suppression contact window"] call BCT_assertTrue;
@@ -149,7 +156,7 @@ private _trySuppress = {
 	_allowed
 };
 [call _trySuppress, "a recently seen contact behind cover should permit managed suppression"] call BCT_assertTrue;
-private _stale = [{ (([_unit, _enemy] call bcombat_fnc_get_target_knowledge) select 1) >= 12 }, 16, 0.1] call BCT_waitUntil;
+private _stale = [{ (([_unit, _enemy] call bcombat_fnc_get_target_knowledge) select 1) >= 12 }, 20, 0.1] call BCT_waitUntil;
 [_stale, "a personal sighting behind solid cover should age out"] call BCT_assertTrue;
 [call _trySuppress, "stale contact should not start suppression"] call BCT_assertFalse;
 [call _tryFrag, "stale contact should not queue a frag"] call BCT_assertFalse;

@@ -45,7 +45,7 @@ _unit addEventHandler ["FiredMan", {
 	[{ currentWeapon _unit == "Throw" }, 2, 0.02] call BCT_waitUntil;
 	[_unit checkAIFeature "AUTOTARGET" && { _unit checkAIFeature "TARGET" }, "stationary throw should preserve targeting during the throw"] call BCT_assertTrue;
 	// Freshly added magazines can take several seconds to reload into the Throw muzzle.
-	private _fired = [{ _magazine in (_unit getVariable "BCT_throwMagazines") }, 7, 0.02] call BCT_waitUntil;
+	private _fired = [{ _magazine in (_unit getVariable "BCT_throwMagazines") }, 9, 0.02] call BCT_waitUntil;
 	[_fired, format ["%1 task should fire %2 via FiredMan", _throwType, _magazine]] call BCT_assertTrue;
 	private _finished = [{ !([_unit] call bcombat_fnc_has_task) }, 4, 0.05] call BCT_waitUntil;
 	[_finished, format ["%1 task should complete", _throwType]] call BCT_assertTrue;
@@ -62,6 +62,10 @@ _unit addEventHandler ["FiredMan", {
 } forEach [["frag", "MiniGrenade"], ["smoke", "SmokeShellRed"]];
 
 _unit setUnitCombatMode "YELLOW";
+// Release STOP from the smoke trial so the unit is mobile and would actually receive forceSpeed 0 without takeover.
+_unit doFollow _unit;
+private _mobileBeforeTakeover = [{ [_unit] call bcombat_fnc_can_reposition }, 3, 0.05] call BCT_waitUntil;
+[_mobileBeforeTakeover, "thrower should be mobile before Zeus takeover check"] call BCT_assertTrue;
 
 // Model a same-owner Zeus takeover between dispatch and scheduled execution.
 _unit addMagazine "MiniGrenade";

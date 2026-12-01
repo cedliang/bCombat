@@ -32,42 +32,46 @@ bcombat_fnc_unstuck_unit = {
 				if (_destDist < 100000) then {
 					private _stop = false;
 					private _follow = objNull;
+					private _ldr = leader _unit;
 
-					scopeName "regroupLoop";
+					if (!isNull _ldr && { alive _ldr }) then {
+						scopeName "regroupLoop";
 
-					{
-						if (_unit == _x) then { _stop = true; };
+						{
+							if (_unit == _x) then { _stop = true; };
 
-						if (!_stop) then {
-							private _otherExp = expectedDestination _x;
-							if (count _otherExp > 0) then {
-								private _p2 = _otherExp select 0;
-								private _distUnit = _unit distance _x;
+							if (!_stop && { alive _x }) then {
+								private _otherExp = expectedDestination _x;
+								if (count _otherExp > 0) then {
+									private _p2 = _otherExp select 0;
+									private _distUnit = _unit distance _x;
 
-								if (
-									_distUnit > 0
-									&& { _distUnit < 25 }
-									&& { (_x distance _p2) / _distUnit >= 3 }
-								) then {
-									_follow = _x;
-									breakTo "regroupLoop";
+									if (
+										_distUnit > 0
+										&& { _distUnit < 25 }
+										&& { (_x distance _p2) / _distUnit >= 3 }
+									) then {
+										_follow = _x;
+										breakTo "regroupLoop";
+									};
 								};
 							};
-						};
-					} forEach units (group _unit);
+						} forEach units (group _unit);
+					};
 
 					if (!isNull _follow) then {
-						doStop _unit;
 						_unit doFollow _follow;
 					} else {
 						_unit doMove _destPos;
 					};
 				} else {
-					_unit doFollow (formationLeader _unit);
+					private _fl = formationLeader _unit;
+					if (!isNull _fl && { alive _fl }) then { _unit doFollow _fl; };
 				};
 			} else {
 				if (unitReady _unit || { _destDist < 5 }) then {
-					_unit doFollow (formationLeader _unit);
+					private _fl = formationLeader _unit;
+					if (!isNull _fl && { alive _fl }) then { _unit doFollow _fl; };
 				};
 			};
 		};

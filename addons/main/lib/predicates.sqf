@@ -121,6 +121,7 @@ bcombat_fnc_is_ai_unit = {
 		&& { !isPlayer _unit }
 		&& { !captive _unit }
 		&& { !fleeing _unit }
+		&& { lifeState _unit != "INCAPACITATED" }
 		&& { isNull (remoteControlled _unit) }
 		&& { isNull (_unit getVariable ["BIS_fnc_moduleRemoteControl_owner", objNull]) }
 };

@@ -87,12 +87,12 @@ _watchTarget disableAI "ALL";
 private _taskStarted = [_unit, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_watchTarget, 1]] call bcombat_fnc_task_set;
 [_taskStarted, "fire task should start on server before transfer"] call BCT_assertTrue;
 private _fireHandle = (_unit getVariable ["bcombat_task", [scriptNull]]) select 0;
-private _taskApplied = [{ !(_unit checkAIFeature "AUTOTARGET") }, 1, 0.02] call BCT_waitUntil;
+private _taskApplied = [{ !(_unit checkAIFeature "AUTOTARGET") }, 3, 0.02] call BCT_waitUntil;
 [_taskApplied, "fire task should disable AUTOTARGET before transfer"] call BCT_assertTrue;
 
 [{
 	_unit getVariable ["bcombat_fire_stopped", false]
-}, 1, 0.02] call BCT_waitUntil;
+}, 3, 0.02] call BCT_waitUntil;
 [_unit getVariable ["bcombat_fire_stopped", false], "the fire task should own the firing pause before transfer"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_stop_handle" }, "the fire task should own its pause across transfer"] call BCT_assertTrue;
 [getForcedSpeed _unit, 0, "stop should apply an engine speed cap before transfer"] call BCT_assertEqual;

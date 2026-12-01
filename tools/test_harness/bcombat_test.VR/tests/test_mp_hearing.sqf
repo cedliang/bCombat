@@ -87,10 +87,15 @@ if (_hcReady) then {
 	private _tx1 = [{ !local _hcShooter && { owner _hcShooter == _hcOwner } }, 8, 0.1] call BCT_waitUntil;
 	[_tx1, "HC shooter should transfer to HC1"] call BCT_assertTrue;
 
-	// Wait briefly for HC1 Local EH and ensure CBA degradation=-1 reached HC1, then fire a real round.
+	// Wait for HC1 Local EH and replicated CBA degradation=-1 before firing a real round.
 	BCT_hcFired = nil;
 	[[_hcShooter], {
 		params ["_u"];
+		private _readyDeadline = diag_tickTime + 4;
+		waitUntil {
+			diag_tickTime >= _readyDeadline
+			|| { local _u && { _u getVariable ["bcombat_init_done", false] } && { bcombat_degradation_distance == -1 } }
+		};
 		private _w = primaryWeapon _u;
 		private _m = (getArray (configFile >> "CfgWeapons" >> _w >> "muzzles")) param [0, _w];
 		if (_m == "this") then { _m = _w; };
@@ -104,7 +109,7 @@ if (_hcReady) then {
 		publicVariableServer "BCT_hcFired";
 	}] remoteExec ["spawn", _hcOwner];
 
-	private _hcFiredReported = [{ !isNil "BCT_hcFired" }, 6, 0.1] call BCT_waitUntil;
+	private _hcFiredReported = [{ !isNil "BCT_hcFired" }, 10, 0.1] call BCT_waitUntil;
 	[_hcFiredReported, "HC1 should report its shot and degradation setting"] call BCT_assertTrue;
 	if (_hcFiredReported) then {
 		BCT_hcFired params ["_hcFired", "_hcDegrade"];

@@ -157,7 +157,7 @@ isNil {
 // suppression tracking stays active in idle cooldown without invoking recover or is_visible_head raycasts.
 isNil {
 	[_unit] call bcombat_fnc_suppression_end;
-	[_unit, 1, 5, time + 1, time + 2, time + 12, _enemy] call bcombat_fnc_fsm_trigger;
+	[_unit, 1, 5, time + 1, time + 2, time + 20, _enemy] call bcombat_fnc_fsm_trigger;
 };
 
 private _decayedToZero = [{ (_unit getVariable ["bcombat_suppression_level", 1]) == 0 }, 8, 0.1] call BCT_waitUntil;

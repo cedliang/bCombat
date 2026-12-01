@@ -27,7 +27,9 @@ private _tests = [
 	["test_phase2_cover_stance", "tests\test_phase2_cover_stance.sqf"],
 	["test_hc_locality", "tests\test_hc_locality.sqf"],
 	["test_mp_hearing", "tests\test_mp_hearing.sqf"],
-	["test_mission_compat", "tests\test_mission_compat.sqf"]
+	["test_mission_compat", "tests\test_mission_compat.sqf"],
+	["test_task_invariants", "tests\test_task_invariants.sqf"],
+	["test_combat_stress", "tests\test_combat_stress.sqf"]
 ];
 
 // Optional per-shard test manifest injected into ephemeral PBOs by tools/run_tests.py (-j / -k).

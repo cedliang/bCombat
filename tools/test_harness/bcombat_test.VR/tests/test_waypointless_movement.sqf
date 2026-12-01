@@ -15,7 +15,8 @@ private _garrison = _members select 2;
 _free doFollow _leader;
 doStop _stopped;
 _garrison disableAI "PATH";
-[{ [_free] call bcombat_fnc_in_formation && { currentCommand _stopped == "STOP" } }, 3, 0.05] call BCT_waitUntil;
+private _setupReady = [{ [_free] call bcombat_fnc_in_formation && { currentCommand _stopped == "STOP" } }, 3, 0.05] call BCT_waitUntil;
+[_setupReady, "free follower should enter formation and stopped follower should enter STOP"] call BCT_assertTrue;
 
 private _sound = _leader getPos [100, 90];
 private _screen = createVehicle ["Land_Cargo20_blue_F", _leader getPos [50, 90], [], 0, "CAN_COLLIDE"];

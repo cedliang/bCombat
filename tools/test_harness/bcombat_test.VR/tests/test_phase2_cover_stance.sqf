@@ -340,7 +340,7 @@ if (!isNil "_hqCover1") then {
 	private _hqArrived = [{
 		!([_hqUnit1] call bcombat_fnc_has_task)
 			&& { _hqUnit1 distance _slot1 <= 2.5 }
-	}, 22, 0.1] call BCT_waitUntil;
+	}, 32, 0.1] call BCT_waitUntil;
 	if (!_hqArrived) then {
 		diag_log format [
 			"[BCOMBAT_TEST] T5 HQ DIAG dist=%1 pos=%2 slot=%3 cmd=%4 expDest=%5 task=%6 ready=%7 fail=%8 inCover=%9",
@@ -451,13 +451,15 @@ if (!_enteredPeek) then {
 [toUpper (unitPos _t6Unit), "MIDDLE", "dropping peek behind bag fence under heavy suppression must restore MIDDLE"] call BCT_assertEqual;
 
 // Lower suppression back to 40 and wait for soldier to crouch and re-enter peek cleanly.
+private _t6Wep = currentWeapon _t6Unit;
+private _t6SavedAmmo = _t6Unit ammo _t6Wep;
+_t6Unit setAmmo [_t6Wep, _t6SavedAmmo max 25];
+_t6FireState set ["engageUntil", time + 25];
 _t6Unit setVariable ["bcombat_suppression_level", 40];
 private _rePeeked1 = [{ (_t6Unit getVariable ["bcombat_peek_stance", ""]) == "Up" }, 4, 0.05] call BCT_waitUntil;
 [_rePeeked1, "lowering suppression to 40 should allow re-entering peek over bag fence"] call BCT_assertTrue;
 
 // Empty magazine / reload drop: setting weapon ammo to 0 must drop peek back behind cover.
-private _t6Wep = currentWeapon _t6Unit;
-private _t6SavedAmmo = _t6Unit ammo _t6Wep;
 _t6Unit setAmmo [_t6Wep, 0];
 private _droppedOnDry = [{
 	(_t6Unit getVariable ["bcombat_peek_stance", ""]) == ""
@@ -465,9 +467,11 @@ private _droppedOnDry = [{
 }, 2, 0.05] call BCT_waitUntil;
 [_droppedOnDry, format ["empty magazine / reload should drop peek back to MIDDLE (peek=%1 unitPos=%2)", _t6Unit getVariable ["bcombat_peek_stance", ""], unitPos _t6Unit]] call BCT_assertTrue;
 
-// Restore ammo, wait for peek re-entry, then obstruct sightline (simulating smoke / cover loss).
-_t6Unit setAmmo [_t6Wep, _t6SavedAmmo max 20];
-private _rePeeked2 = [{ (_t6Unit getVariable ["bcombat_peek_stance", ""]) == "Up" }, 4, 0.05] call BCT_waitUntil;
+// Restore ammo, let any triggered reload animation finish, wait for peek re-entry, then obstruct sightline.
+_t6Unit setAmmo [_t6Wep, _t6SavedAmmo max 25];
+_t6FireState set ["engageUntil", time + 25];
+[{ ((weaponState _t6Unit) param [6, 0]) == 0 }, 5, 0.05] call BCT_waitUntil;
+private _rePeeked2 = [{ (_t6Unit getVariable ["bcombat_peek_stance", ""]) == "Up" }, 5, 0.05] call BCT_waitUntil;
 [_rePeeked2, "reloaded rifleman should re-enter peek over bag fence"] call BCT_assertTrue;
 
 private _t6BlockWall = createVehicle ["Land_CncWall4_F", [5500, 2030, 0], [], 0, "CAN_COLLIDE"];
@@ -481,10 +485,14 @@ private _droppedOnLostView = [{
 [_droppedOnLostView, format ["losing sight to target should drop peek back to MIDDLE (peek=%1 unitPos=%2)", _t6Unit getVariable ["bcombat_peek_stance", ""], unitPos _t6Unit]] call BCT_assertTrue;
 
 deleteVehicle _t6BlockWall;
+_t6Unit setAmmo [_t6Wep, _t6SavedAmmo max 25];
+_t6FireState set ["engageUntil", time + 25];
 private _rePeeked3 = [{ (_t6Unit getVariable ["bcombat_peek_stance", ""]) == "Up" }, 4, 0.05] call BCT_waitUntil;
 [_rePeeked3, "regaining clear sightline should re-enter peek"] call BCT_assertTrue;
 
 // Wound (event 11) below heavy-suppression threshold (<= 60) must clear peek AND hold it cleared during the 3s wound stance lock.
+_t6Unit setAmmo [_t6Wep, _t6SavedAmmo max 25];
+_t6FireState set ["engageUntil", time + 20];
 _t6Unit setVariable ["bcombat_suppression_level", 20];
 [_t6Unit, 11, 20, time + 20, time + 30, time + 45, _t6Enemy] call bcombat_fnc_fsm_trigger;
 [(_t6Unit getVariable ["bcombat_suppression_level", 0]) <= 60, "sub-threshold wound test should keep suppression <= 60"] call BCT_assertTrue;

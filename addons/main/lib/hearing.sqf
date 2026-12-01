@@ -81,7 +81,7 @@ bcombat_fnc_soundalert = {
 				};
 
 				if (_x getVariable ["bcombat_suppression_level", 0] < 5) then {
-					[_x, 10, 1, 0, 5 + random 10, 30 + random 30, objNull] call bcombat_fnc_fsm_trigger;
+					[_x, 10, 1, 0, time + 5 + random 10, time + 30 + random 30, objNull] call bcombat_fnc_fsm_trigger;
 				};
 
 				if (

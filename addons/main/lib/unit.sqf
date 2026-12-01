@@ -149,6 +149,10 @@ bcombat_fnc_unit_setup_local = {
 	[_unit] call bcombat_fnc_suppression_reset;
 	_unit setVariable ["bcombat_init_done", true];
 
+	if (currentWeapon _unit == "Throw" && { primaryWeapon _unit != "" }) then {
+		_unit selectWeapon (primaryWeapon _unit);
+	};
+
 	[_unit, 0] call bcombat_fnc_suppression_apply_skills;
 };
 
