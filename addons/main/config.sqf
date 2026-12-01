@@ -731,6 +731,15 @@ private _catMovement = ["bCombat", "Movement & Skills"];
 ] call CBA_fnc_addSetting;
 
 [
+	"bcombat_allow_player_group_cover",
+	"CHECKBOX",
+	["Allow Player-Led Micro-Cover", "Allow AI subordinates in player-led groups to seek cover when suppressed, honoring Stop, Move, and formation commands."],
+	_catMovement,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
 	"bcombat_allow_fast_move",
 	"CHECKBOX",
 	["Allow Fast Movement", "Release bCombat's expired prone stance on advancing units while preserving their current route and speed cap."],

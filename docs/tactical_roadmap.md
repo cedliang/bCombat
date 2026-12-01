@@ -2,7 +2,7 @@
 
 > **Baseline**: Audited against `v1.19` (`3a3d831`, post-[`refactor_roadmap.md`](./refactor_roadmap.md) completion). With MP/HC locality contracts, CBA Settings, modular `addons/main/lib/*.sqf` domains, thin FSM wrappers, and the Dockerized Dedicated + HC VR test harness in place, bCombat is ready to evolve from a stabilized 2014 port into a modern, decisive, mission-friendly **individual infantry tactical AI** for Arma 3 (`2.14+`).
 >
-> **Progress**: **Phase 1 (`T1`–`T3`)**, **Phase 2 (`T4`–`T6`)**, and **`T8`** are **Complete** (verified 16/16 passing on Dedicated Server + Headless Client with zero RPT errors). Remaining phases: **Phase 3 (`T7`, `T9`, `T10`)** and **Phase 4 (`T11`–`T12`)**.
+> **Progress**: **Phase 1 (`T1`–`T3`)**, **Phase 2 (`T4`–`T6` + player-led micro-cover)**, and **`T8`** are **Complete** (verified 18/18 passing on Dedicated Server + Headless Client with zero RPT errors). Remaining phases: **Phase 3 (`T7`, `T9`, `T10`)** and **Phase 4 (`T11`–`T12`)**.
 
 ---
 
@@ -44,7 +44,7 @@ To prevent feature sprawl and mission interference, bCombat will **not** impleme
 3. **Pure-SQF Suppression State (`T3` — Done)**: Retired `addons/main/fsm/suppression.fsm` in favor of pure unscheduled SQF (`lib/suppression.sqf` + CBA Per-Frame Handler), leaving `danger.fsm` as the sole engine `.fsm` file and eliminating FSM/SQF race conditions and split state variables.
 4. **Safe Building Cover Enabled by Default (`T5` — Done)**: Enabled `bcombat_cover_radius_building` by default (`25m`) alongside occlusion-scored, floor-aware, multi-unit safe building cover selection (`bcombat_cover_radius = [40, 25]`).
 5. **Experimental LOF Micro-Sidestep (`T7`)**: Enforce friendly Line-of-Fire hold-fire by default, and ship the `~2m` lateral sidestep behind an experimental default-`false` CBA setting (`bcombat_allow_lof_sidestep`) with potential to promote it later.
-6. **Player-Led Squad Cover & Engage-at-Will *(Deferred to Phase 2+)*:** Keep AI-led gating on `react_cover` and `try_chase_target` until directional cover (`T4`–`T6`) lands, then evaluate enabling individual micro-cover for player-led subordinates (and independent pursuit only when explicitly given Engage at Will).
+6. **Player-Led Squad Micro-Cover *(Done)* & Engage-at-Will *(Deferred)*:** Enabled individual cover for formation subordinates in player-led groups (`bcombat_allow_player_group_cover = true`), sharing the exact same `bcombat_cover_radius` and cohesion limit as AI squads while strictly honoring explicit player `STOP`, `Move`, `Attack`, busy orders (`GET IN`/`HEAL`/etc.), and `1-1` Return to Formation cancellations. Autonomous chase/pursuit (`try_chase_target`) remains AI-led only.
 
 ---
 
@@ -313,7 +313,8 @@ flowchart TD
   - Unified ballistic occlusion onto `bcombat_fnc_hard_occlusion_hit` / `bcombat_fnc_is_hard_occluded` (`lineIntersectsSurfaces` `"FIRE"/"NONE"` ignoring `CAManBase` + `terrainIntersectASL` fallback), resolving the `T8 → T4` sequencing note by also backing `bcombat_fnc_is_visible_simple` with the same shared occlusion predicate.
   - Added `bcombat_fnc_unit_in_cover` checking nearby hard occlusion (`<= 3m` hugging an obstacle, inside an enterable `House`'s bounding box, or terrain defilade). Fixed the `< 5m` early-abort bug and `task_move_to_cover`'s `<= 5m` self-clear floor (lowered to `<= 1.2m` with occlusion-verified arrival): soldiers already behind hard cover stay put (and may return fire), while exposed soldiers `< 5m` in front of a rotated wall step around to its leeward side.
   - Broadened candidate gathering to combine intact map terrain (`ROCK`, `ROCKS`, `WALL`, `FENCE`, `TREE`, `SMALL TREE`, `HIDE`), placed `"Static"` obstacles, destroyed `"LandVehicle"`/`"Air"` wrecks, sizable `"ThingX"` props, and separate soft `"BUSH"` concealment (capped to bounded shortlists). Removed the `_max / _min < 3.5` wall-rejection rule and lowered minimum exposed hard-cover height to **`0.65m`** (covering `0.71m` `Land_CncBarrier_F` and `0.91m` `Land_BagFence_Long_F`).
-  - Projected oriented model-space leeward standoff points (`+0.85m` clearance, nearest centerline + lateral sharing slots on elongated walls so squadmates can line up along one wall), classified hard (`"FIRE"`) vs. soft (`"VIEW"` only / bush models) and `"full"` vs. `"low"` height, scored via unified utility (`bcombat_fnc_cover_score` penalizing travel and advancing toward the threat), and added an 8-ray radial `terrainIntersectASL` reverse-slope defilade fallback in open ground.
+  - Projected oriented model-space leeward standoff points (`+0.85m` clearance, nearest centerline + lateral sharing slots + far-end candidates on elongated walls so squadmates can line up along one wall), verified solid-geometry standing clearance (`bcombat_fnc_cover_pos_clear`), classified hard (`"FIRE"`) vs. soft (`"VIEW"` only / bush models) and `"full"` vs. `"low"` height, scored via unified utility (`bcombat_fnc_cover_score` penalizing travel and advancing toward the threat), and added an 8-ray radial `terrainIntersectASL` reverse-slope defilade fallback in open ground.
+  - Enabled **player-led individual micro-cover** (`bcombat_allow_player_group_cover = true`) sharing the unified `bcombat_cover_radius` and cohesion limit with AI squads for formation subordinates in player-led groups while strictly honoring explicit player `STOP`, `Move` (transit and assigned posts), `Attack`, busy orders, and immediate `1-1` Return to Formation cancellation mid-sprint or mid-hold.
 
 #### ✅ T5. Occlusion-Scored Building & Threshold Cover (`bcombat_fnc_building_position`)
 - **Status**: **Complete** (`test_phase2_cover_stance.sqf`, `test_cover_geometry.sqf`, `test_settings_init.sqf`, `test_hc_locality.sqf`).
@@ -417,12 +418,12 @@ flowchart TD
 
 | Item | Status | Primary Pillar | Behavioral Impact | Mission-Conflict Reduction | Complexity |
 | --- | --- | --- | --- | --- | --- |
-| **T1. Mission Boundary & AI Feature Respect** | **Done** | Tangentiality | High (fixes garrison AI, hold-fire, drops `setSpeedMode`, guards `enableAttack`) | **Critical** | Low |
+| **T1. Mission Boundary & AI Feature Respect** | **Done** | Tangentiality | High (fixes garrison AI, hold-fire, drops `setSpeedMode` & `enableAttack` overrides) | **Critical** | Low |
 | **T2. Scope Streamlining & Macro-Movement Pruning** | **Done** | Individual Focus | High (waypoint-guards chase/investigate, fixes scouts & ends 3s zig-zag) | **High** | Low–Med |
 | **T3. Unified Action Lifecycle & Pure-SQF Suppression** | **Done** | Decisiveness | **Critical** (retires `suppression.fsm`, ends head-whip, crawl-before-sprint & cover stranding) | Medium | Medium |
-| **T4. Threat-Directional Cover Solver** | Pending | Cover | **Critical** (leeward hard cover vs. center-of-mass/bush) | Low | High |
-| **T5. Occlusion-Scored Building Cover** | Pending | Cover | Medium–High (safe default multi-unit building cover) | Low | Medium |
-| **T6. Cover- & LOS-Aware Stance / Peeking** | Pending | Cover & Firing | **High** (ends prone-blindness behind low walls) | Low | Medium |
+| **T4. Threat-Directional Cover Solver** | **Done** | Cover | **Critical** (leeward hard cover + player-led micro-cover vs. center-of-mass/bush) | Low | High |
+| **T5. Occlusion-Scored Building Cover** | **Done** | Cover | Medium–High (safe default multi-unit building cover) | Low | Medium |
+| **T6. Cover- & LOS-Aware Stance / Peeking** | **Done** | Cover & Firing | **High** (ends prone-blindness behind low walls) | Low | Medium |
 | **T7. Friendly Line-of-Fire (LOF) Gate** | Pending | Firing | **High** (prevents FF without damage caps + opt-in sidestep) | Medium | Medium |
 | **T8. `checkVisibility`, `targetKnowledge` & Cause-0** | **Done** | Perception | **High** (smoke/foliage work; no stale-contact cheats) | Low | Medium |
 | **T9. Proximity Suppression & Suppress Rework** | Pending | Suppression | **High** (effective suppressive fire & cover recovery) | Low | Medium |

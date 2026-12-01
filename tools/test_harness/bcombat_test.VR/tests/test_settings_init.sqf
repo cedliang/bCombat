@@ -42,6 +42,7 @@ if (isDedicated) then {
 [bcombat_allow_cover, "bcombat_allow_cover default should be true"] call BCT_assertTrue;
 [bcombat_cover_mode, 1, "bcombat_cover_mode default should be 1"] call BCT_assertEqual;
 [bcombat_cover_radius, [40, 25], "bcombat_cover_radius default should be [40, 25]"] call BCT_assertEqual;
+[bcombat_allow_player_group_cover, "bcombat_allow_player_group_cover default should be true"] call BCT_assertTrue;
 [isNil "bcombat_allow_urban_attack_control", "removed bcombat_allow_urban_attack_control setting should be nil"] call BCT_assertTrue;
 [isNil "bcombat_fnc_update_leader_attack", "removed bcombat_fnc_update_leader_attack should be nil"] call BCT_assertTrue;
 [isNil "bcombat_fnc_release_urban_attack", "removed bcombat_fnc_release_urban_attack should be nil"] call BCT_assertTrue;

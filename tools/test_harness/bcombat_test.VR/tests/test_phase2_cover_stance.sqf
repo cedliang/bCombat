@@ -640,6 +640,148 @@ _cleanupUnits append [_depUnit, _depGrpA, _depGrpB];
 [_depUnit] joinSilent _depGrpB;
 [([_depGrpA] call bcombat_fnc_cover_blacklist_purge), [], "original group purge must invalidate reservation once owner joins another group"] call BCT_assertEqual;
 
+// =========================================================================
+// T4.9: Player-led individual micro-cover (shared cover radius, CBA toggle, STOP/Move/1-1 respect, tether rejoin)
+// =========================================================================
+private _savedAllowPlayerCover = bcombat_allow_player_group_cover;
+private _origIsPlayerLed = bcombat_fnc_is_player_led;
+
+private _plGrp = createGroup [west, true];
+private _plLdr = _plGrp createUnit ["B_Soldier_F", [5815, 2015, 0], [], 0, "NONE"];
+private _plSub = _plGrp createUnit ["B_Soldier_F", [5820, 2010, 0], [], 0, "NONE"];
+private _plEnemy = [east, [5820, 2075, 0]] call BCT_spawnUnit;
+private _plWall = createVehicle ["Land_Stone_8m_F", [5820, 2004, 0], [], 0, "CAN_COLLIDE"];
+_plWall setDir 0;
+_cleanupObjs pushBack _plWall;
+_cleanupUnits append [_plLdr, _plSub, _plEnemy, _plGrp];
+
+{
+	_x allowDamage false;
+	_x allowFleeing 0;
+	[_x, 8] call BCT_waitUnitInit;
+} forEach [_plLdr, _plSub, _plEnemy];
+removeAllWeapons _plLdr;
+removeAllWeapons _plEnemy;
+_plLdr disableAI "MOVE";
+_plLdr disableAI "PATH";
+_plLdr setDir 0;
+_plEnemy disableAI "ALL";
+_plGrp setCombatMode "BLUE";
+_plSub reveal [_plEnemy, 4];
+
+BCT_fakePlayerLeader = _plLdr;
+bcombat_fnc_is_player_led = {
+	params [["_u", objNull, [objNull]]];
+	!isNull _u && { leader _u == BCT_fakePlayerLeader }
+};
+
+private _plFormReady = [{ [_plSub] call bcombat_fnc_can_move_to_cover }, 4, 0.05] call BCT_waitUntil;
+[_plFormReady, format ["freshly spawned player-led subordinate in formation should pass can_move_to_cover (cmd=%1 dest=%2 fl=%3)", currentCommand _plSub, expectedDestination _plSub, formLeader _plSub]] call BCT_assertTrue;
+
+bcombat_cover_radius = [40, 25];
+bcombat_allow_player_group_cover = true;
+_plSub setVariable ["bcombat_suppression_level", 40];
+_plSub setVariable ["bcombat_move_to_cover_checktime", -999];
+
+// 1. CBA toggle false blocks player-led cover.
+bcombat_allow_player_group_cover = false;
+[[_plSub, _plEnemy, true, 65, 0] call bcombat_fnc_react_cover, "bcombat_allow_player_group_cover=false must block player-led micro-cover"] call BCT_assertFalse;
+bcombat_allow_player_group_cover = true;
+
+// 2. Shared cover radius: player-led subordinates use global bcombat_cover_radius (22m wall valid at 40m, excluded at 15m).
+_plWall setPosATL [5820, 1988, 0];
+bcombat_cover_radius = [15, 0];
+_plSub setVariable ["bcombat_move_to_cover_checktime", -999];
+[[_plSub, _plEnemy, true, 65, 0] call bcombat_fnc_react_cover, "player-led cover must respect global bcombat_cover_radius when narrowed"] call BCT_assertFalse;
+bcombat_cover_radius = [40, 25];
+_plSub setVariable ["bcombat_move_to_cover_checktime", -999];
+[[_plSub, _plEnemy, true, 65, 0] call bcombat_fnc_react_cover, "player-led cover should share full global bcombat_cover_radius (40m) when enabled"] call BCT_assertTrue;
+[_plSub] call bcombat_fnc_task_clear;
+_plSub doFollow _plLdr;
+[{ [_plSub] call bcombat_fnc_can_move_to_cover }, 4, 0.05] call BCT_waitUntil;
+
+// 3. Explicit player STOP (1-6) blocks micro-cover.
+_plWall setPosATL [5820, 2004, 0];
+doStop _plSub;
+[{ currentCommand _plSub == "STOP" }, 2, 0.05] call BCT_waitUntil;
+_plSub setVariable ["bcombat_move_to_cover_checktime", -999];
+[[_plSub, _plEnemy, true, 65, 0] call bcombat_fnc_react_cover, "player-issued STOP must block player-led micro-cover"] call BCT_assertFalse;
+
+// 4. Explicit player Move there (in transit AND arrived out-of-formation) blocks micro-cover.
+_plSub doMove [5832, 2010, 0];
+private _plMoving = [{ currentCommand _plSub == "MOVE" && { !([_plSub] call bcombat_fnc_in_formation) } }, 3, 0.05] call BCT_waitUntil;
+[_plMoving, "player doMove should place subordinate into explicit MOVE outside formation"] call BCT_assertTrue;
+_plSub setVariable ["bcombat_move_to_cover_checktime", -999];
+[[_plSub, _plEnemy, true, 65, 0] call bcombat_fnc_react_cover, "explicit player Move transit must not be hijacked by micro-cover"] call BCT_assertFalse;
+
+_plSub setPosATL [5832, 2010, 0];
+private _plMoveDone = [{ currentCommand _plSub != "MOVE" }, 4, 0.05] call BCT_waitUntil;
+[_plMoveDone, "player doMove should complete at assigned post"] call BCT_assertTrue;
+_plWall setPosATL [5832, 2004, 0];
+_plSub setVariable ["bcombat_move_to_cover_checktime", -999];
+[[_plSub, _plEnemy, true, 65, 0] call bcombat_fnc_react_cover, format ["subordinate holding an explicit player-assigned Move post must not be pulled back into formation (cmd=%1 dest=%2 fl=%3)", currentCommand _plSub, expectedDestination _plSub, formLeader _plSub]] call BCT_assertFalse;
+
+// 5. Formation subordinate takes nearby micro-cover (<= 15m), arrives occluded, and honors tether rejoin.
+_plWall setPosATL [5820, 2004, 0];
+_plSub setPosATL [5820, 2010, 0];
+_plSub doFollow _plLdr;
+private _plReformed1 = [{ [_plSub] call bcombat_fnc_can_move_to_cover }, 4, 0.05] call BCT_waitUntil;
+[_plReformed1, format ["subordinate should return to player formation before live micro-cover test (cmd=%1 dest=%2 fl=%3 ready=%4)", currentCommand _plSub, expectedDestination _plSub, formLeader _plSub, unitReady _plSub]] call BCT_assertTrue;
+_plSub setVariable ["bcombat_move_to_cover_checktime", -999];
+private _plReacted = [_plSub, _plEnemy, true, 65, 0] call bcombat_fnc_react_cover;
+[_plReacted, format ["suppressed formation subordinate in player-led group should take nearby micro-cover (can=%1 hidden=%2 lvl=%3 dest=%4)", [_plSub] call bcombat_fnc_can_move_to_cover, isHidden _plSub, _plSub getVariable ["bcombat_suppression_level", 0], expectedDestination _plSub]] call BCT_assertTrue;
+
+private _plArrived = [{
+	!([_plSub] call bcombat_fnc_has_task)
+		&& { !isNil { _plSub getVariable "bcombat_cover_handoff" } }
+		&& { currentCommand _plSub == "STOP" }
+}, 12, 0.05] call BCT_waitUntil;
+[_plArrived, format ["player-led subordinate should arrive and hold behind nearby wall (pos=%1 cmd=%2 handoff=%3)", getPosATL _plSub, currentCommand _plSub, _plSub getVariable ["bcombat_cover_handoff", "NIL"]]] call BCT_assertTrue;
+if (_plArrived) then {
+	private _plThreatASL = ([_plSub, _plEnemy] call bcombat_fnc_get_threat_anchor) select 1;
+	[([_plSub, _plThreatASL, _plEnemy] call bcombat_fnc_unit_in_cover) select 0, "player-led subordinate should be hard-occluded behind leeward wall face on arrival"] call BCT_assertTrue;
+	[(_plSub getVariable "bcombat_cover_handoff") select 0, _plLdr, "player-led cover handoff should anchor to player leader"] call BCT_assertEqual;
+};
+
+// 5a. Player pressing 1-1 Return to Formation during cover hold clears handoff cleanly via task_rejoin.
+_plSub doFollow _plLdr;
+[{ currentCommand _plSub != "STOP" }, 2, 0.05] call BCT_waitUntil;
+[_plSub] call bcombat_fnc_task_rejoin;
+[isNil { _plSub getVariable "bcombat_cover_handoff" }, "1-1 Return to Formation during cover hold should clear bcombat_cover_handoff"] call BCT_assertTrue;
+
+// 5b. Player walking beyond cohesion tether (> 25m) releases cover hold via task_rejoin.
+doStop _plSub;
+[{ currentCommand _plSub == "STOP" }, 2, 0.05] call BCT_waitUntil;
+_plSub setVariable ["bcombat_suppression_level", 40];
+_plSub setVariable ["bcombat_cover_handoff", [_plLdr, getPosATL _plSub, [], time + 6, time + 12]];
+_plLdr setPosATL [5855, 2015, 0];
+[_plSub] call bcombat_fnc_task_rejoin;
+private _plTetherReleased = [{ currentCommand _plSub != "STOP" && { isNil { _plSub getVariable "bcombat_cover_handoff" } } }, 3, 0.05] call BCT_waitUntil;
+[_plTetherReleased, "player moving past cohesion tether must release subordinate cover hold"] call BCT_assertTrue;
+
+// 6. Player pressing 1-1 Return to Formation mid-cover-sprint immediately cancels task_move_to_cover without STOP.
+_plLdr setPosATL [5815, 2015, 0];
+_plSub setPosATL [5820, 2010, 0];
+_plWall setPosATL [5820, 1998, 0];
+_plSub doFollow _plLdr;
+[{ [_plSub] call bcombat_fnc_can_move_to_cover }, 4, 0.05] call BCT_waitUntil;
+_plSub setVariable ["bcombat_move_to_cover_checktime", -999];
+[[_plSub, _plEnemy, true, 65, 0] call bcombat_fnc_react_cover, format ["subordinate should start micro-cover sprint before 1-1 cancel (can=%1 dest=%2)", [_plSub] call bcombat_fnc_can_move_to_cover, expectedDestination _plSub]] call BCT_assertTrue;
+private _plSprintStarted = [{ currentCommand _plSub == "MOVE" && { getForcedSpeed _plSub == 20 } }, 4, 0.05] call BCT_waitUntil;
+[_plSprintStarted, "micro-cover sprint should enter MOVE before 1-1 Return to Formation"] call BCT_assertTrue;
+sleep 0.2;
+_plSub doFollow _plLdr;
+private _plCancelDone = [{ !([_plSub] call bcombat_fnc_has_task) }, 2, 0.05] call BCT_waitUntil;
+[_plCancelDone, "1-1 Return to Formation mid-cover-sprint must cancel task_move_to_cover promptly"] call BCT_assertTrue;
+[currentCommand _plSub != "STOP", format ["1-1 cancel mid-sprint must not leave unit in STOP (cmd=%1)", currentCommand _plSub]] call BCT_assertTrue;
+[isNil { _plSub getVariable "bcombat_cover_handoff" }, "1-1 cancel mid-sprint must clear bcombat_cover_handoff"] call BCT_assertTrue;
+[_plSub checkAIFeature "AUTOTARGET", "1-1 cancel mid-sprint must restore AUTOTARGET"] call BCT_assertTrue;
+[getForcedSpeed _plSub, -1, "1-1 cancel mid-sprint must restore forceSpeed"] call BCT_assertEqual;
+
+bcombat_fnc_is_player_led = _origIsPlayerLed;
+BCT_fakePlayerLeader = nil;
+bcombat_allow_player_group_cover = _savedAllowPlayerCover;
+
 // Restore globals & clean up all fixtures.
 bcombat_danger_max_distance = _savedDangerMax;
 bcombat_degradation_distance = _savedDegrade;

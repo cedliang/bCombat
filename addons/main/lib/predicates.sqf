@@ -75,6 +75,11 @@ bcombat_fnc_in_player_group = {
 	((units group _unit) findIf { isPlayer _x }) >= 0
 };
 
+bcombat_fnc_is_player_led = {
+	params [["_unit", objNull, [objNull]]];
+	!isNull _unit && { isPlayer (leader _unit) }
+};
+
 // bCombat is on, unit is man, alive, local, non-civilian, initialized, and on foot.
 bcombat_fnc_is_active = {
 	params [["_unit", objNull, [objNull]]];

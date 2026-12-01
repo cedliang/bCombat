@@ -333,7 +333,23 @@ bcombat_fnc_can_move_to_cover = {
 		bcombat_allow_cover
 		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { _unit checkAIFeature "COVER" }
+		&& { !([_unit] call bcombat_fnc_is_command_busy) }
 	) exitWith { false };
+
+	if ([_unit] call bcombat_fnc_is_player_led) exitWith {
+		if (!bcombat_allow_player_group_cover) exitWith { false };
+		private _cmd = currentCommand _unit;
+		(expectedDestination _unit) params [["_planned", []], ["_planMode", ""]];
+		private _hasPlanPos = _planned isEqualType [] && { count _planned >= 2 } && { (_planned select [0, 2]) isNotEqualTo [0, 0] };
+		private _inPlayerFormation = _unit != leader _unit
+			&& { _unit != formLeader _unit }
+			&& { !(stopped _unit) }
+			&& {
+				(_cmd == "" && { _planMode in ["DoNotPlanFormation", "FORMATION PLANNED"] || { _planMode == "DoNotPlan" && { _hasPlanPos } } })
+					|| { _cmd == "MOVE" && { _planMode in ["DoNotPlanFormation", "FORMATION PLANNED"] } }
+			};
+		_inPlayerFormation || { !isNil { _unit getVariable "bcombat_cover_handoff" } }
+	};
 
 	((group _unit) call bcombat_fnc_group_get_waypoint) params ["_wpPos", "_radius", "_type", "_done"];
 	if (_done) exitWith { true };

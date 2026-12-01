@@ -111,8 +111,7 @@ bcombat_fnc_react_cover = {
 	private _priority = bcombat_task_prio_cover;
 
 	if (
-		isPlayer (leader _unit)
-		|| { !([_unit] call bcombat_fnc_can_move_to_cover) }
+		!([_unit] call bcombat_fnc_can_move_to_cover)
 		|| { time - (_unit getVariable ["bcombat_move_to_cover_checktime", 0]) <= 1 }
 		|| { !([_unit, _priority] call bcombat_fnc_task_check_priority) }
 	) exitWith { false };
@@ -163,10 +162,12 @@ bcombat_fnc_react_cover = {
 		};
 
 		if (!_alreadyCovered) then {
-			((group _unit) call bcombat_fnc_group_get_waypoint) params ["_wpPos", "_radius", "_type"];
-			private _area = if (_type in ["HOLD", "SENTRY", "GUARD"]) then {
-				private _bound = if (_radius > 0) then { _radius } else { (bcombat_cover_radius select 0) max (bcombat_cover_radius select 1) };
-				[_wpPos, _bound, _bound, 0, false]
+			private _area = if !([_unit] call bcombat_fnc_is_player_led) then {
+				((group _unit) call bcombat_fnc_group_get_waypoint) params ["_wpPos", "_radius", "_type"];
+				if (_type in ["HOLD", "SENTRY", "GUARD"]) then {
+					private _bound = if (_radius > 0) then { _radius } else { (bcombat_cover_radius select 0) max (bcombat_cover_radius select 1) };
+					[_wpPos, _bound, _bound, 0, false]
+				} else { [] }
 			} else { [] };
 			_cover = [_unit, _shooter, bcombat_cover_radius, _area] call bcombat_fnc_find_cover_pos;
 		};

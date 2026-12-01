@@ -12,6 +12,7 @@
 	"bcombat_fnc_is_ai_unit",
 	"bcombat_fnc_is_in_detail_range",
 	"bcombat_fnc_in_player_group",
+	"bcombat_fnc_is_player_led",
 	"bcombat_fnc_unit_initialize",
 	"bcombat_fnc_on_unit_init_post",
 	"bcombat_fnc_on_unit_local",

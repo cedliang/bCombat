@@ -71,7 +71,7 @@ private _cleanupUnits = [];
 private _l2Grp = createGroup [west, true];
 private _l2Ldr = _l2Grp createUnit ["B_Soldier_F", [7150, 5000, 0], [], 0, "NONE"];
 private _l2Sub = _l2Grp createUnit ["B_Soldier_F", [7155, 5000, 0], [], 0, "NONE"];
-private _l2Enemy = [east, [7155, 5045, 0]] call BCT_spawnUnit;
+private _l2Enemy = [east, [7155, 5055, 0]] call BCT_spawnUnit;
 _l2Enemy disableAI "ALL";
 _l2Enemy allowDamage false;
 removeAllWeapons _l2Enemy;
@@ -98,13 +98,16 @@ private _l2aReleased = [{ currentCommand _l2Sub != "STOP" && { isNil { _l2Sub ge
 [[_l2Sub] call bcombat_fnc_can_reposition, "Lead2a: unit must pass can_reposition after cover hold release"] call BCT_assertTrue;
 
 // 2b. Unconscious during concurrent task_fire exit while holding cover
+[_l2Sub] call bcombat_fnc_task_clear;
 doStop _l2Sub;
 [{ currentCommand _l2Sub == "STOP" }, 2, 0.05] call BCT_waitUntil;
 _l2Sub setVariable ["bcombat_cover_handoff", [_l2Ldr, [7155, 5000, 0], [], time - 1, time + 12]];
 _l2Grp setCombatMode "YELLOW";
+_l2Sub setUnitCombatMode "YELLOW";
+[{ [_l2Sub] call bcombat_fnc_may_open_fire }, 2, 0.05] call BCT_waitUntil;
 _l2Sub reveal [_l2Enemy, 4];
 private _l2FireOk = [_l2Sub, "bcombat_fnc_task_fire", bcombat_task_prio_return_fire, [_l2Enemy, 2]] call bcombat_fnc_task_set;
-[_l2FireOk, "Lead2b: task_fire should start while holding cover"] call BCT_assertTrue;
+[_l2FireOk, format ["Lead2b: task_fire should start while holding cover (mayFire=%1 task=%2 prio=%3)", [_l2Sub] call bcombat_fnc_may_open_fire, [_l2Sub] call bcombat_fnc_task_get_name, (_l2Sub getVariable ["bcombat_task", []]) param [2, -1]]] call BCT_assertTrue;
 sleep 0.15;
 _l2Sub setUnconscious true;
 private _l2FireExited = [{ !([_l2Sub] call bcombat_fnc_has_task) }, 3, 0.05] call BCT_waitUntil;

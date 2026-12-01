@@ -476,7 +476,9 @@ bcombat_fnc_task_rejoin = {
 	private _cohesionLimit = bcombat_tightened_formation_max_distance min 25;
 	private _withinAnchor = !_hasAnchor || { _unit distance2D _anchor <= _cohesionLimit };
 	private _canHold = _holdUntil >= 0
+		&& { currentCommand _unit == "STOP" }
 		&& { time < _maxHold }
+		&& { !([_unit] call bcombat_fnc_is_player_led) || { bcombat_allow_player_group_cover } }
 		&& { _hasAnchor || { _priorMove isNotEqualTo [] } }
 		&& { _withinAnchor }
 		&& { [_unit] call bcombat_fnc_is_ai_unit }
@@ -499,7 +501,8 @@ bcombat_fnc_task_rejoin = {
 	) exitWith {};
 
 	if (
-		[_unit] call bcombat_fnc_is_ai_unit
+		(_holdUntil < 0 || { currentCommand _unit == "STOP" })
+		&& { [_unit] call bcombat_fnc_is_ai_unit }
 		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { [_unit, _destination] call bcombat_fnc_task_cover_order_intact }
 	) then {
@@ -788,21 +791,29 @@ bcombat_fnc_task_move_to_cover = {
 	private _travelUntil = time + ([10, 20 + random 10] select ((_cover select 2) == 1));
 	_unit setVariable ["bcombat_cover_move", _pos];
 	private _travelStarted = currentCommand _unit != "STOP";
+	private _moveObserved = false;
 	_unit setVariable ["bcombat_debug_cover_stop", nil];
 	_unit doMove _pos;
 	if (_speedCap < 0 && { getForcedSpeed _unit == _speedCap }) then { _unit forceSpeed 20; };
 	waitUntil {
 		sleep 0.1;
-		if (currentCommand _unit == "MOVE") then { _travelStarted = true; };
+		if (currentCommand _unit == "MOVE") then {
+			_travelStarted = true;
+			_moveObserved = true;
+		};
 		!([_unit] call bcombat_fnc_is_ai_unit)
 			|| { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
 			|| { !([_unit, _pos] call bcombat_fnc_task_cover_order_intact) }
 			|| { _travelStarted && { currentCommand _unit == "STOP" } }
+			|| { _moveObserved && { currentCommand _unit == "" } }
 			|| { time >= _travelUntil }
 			|| { call _isArrived }
 	};
 
-	if (_travelStarted && { currentCommand _unit == "STOP" }) exitWith {
+	if (
+		(_travelStarted && { currentCommand _unit == "STOP" })
+		|| { _moveObserved && { currentCommand _unit == "" } && { !(call _isArrived) } }
+	) exitWith {
 		_unit setVariable ["bcombat_cover_handoff", nil];
 		[_unit] call bcombat_fnc_cover_blacklist_release;
 		[_unit, _thisScript] call bcombat_fnc_task_self_clear;
