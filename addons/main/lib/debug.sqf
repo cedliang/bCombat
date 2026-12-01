@@ -99,6 +99,62 @@ bcombat_fnc_stats = {
 	};
 };
 
+// Sample on the AI owner, where currentCommand, task handles and cover state are authoritative.
+bcombat_fnc_debug_unit_sample = {
+	params ["_unit"];
+	private _cmd = currentCommand _unit;
+	if (_cmd == "") then { _cmd = "no cmd"; };
+	if (lifeState _unit == "INCAPACITATED") then { _cmd = "down"; };
+	private _task = [_unit] call bcombat_fnc_task_get_name;
+	private _taskLabel = switch (_task) do {
+		case "": { "idle" };
+		case "bcombat_fnc_task_fire": {
+			["fire", "overwatch"] select (_unit getVariable ["bcombat_stop_overwatch", false])
+		};
+		case "bcombat_fnc_task_move_to_cover": { "cover" };
+		case "bcombat_fnc_task_throw": {
+			((_unit getVariable "bcombat_task") select 3) param [1, "frag"]
+		};
+		default { _task };
+	};
+	private _cover = _unit getVariable ["bcombat_cover_pos", []];
+	private _coverLabel = if (_cover isNotEqualTo []) then {
+		format [" | cover %1m", round (_unit distance2D _cover)]
+	} else {
+		private _handoff = _unit getVariable ["bcombat_cover_handoff", []];
+		["", " | holding cover"] select ((_handoff param [3, -1]) >= 0)
+	};
+	private _level = _unit getVariable ["bcombat_suppression_level", 0];
+	private _danger = _unit getVariable ["bcombat_debug_danger_state", "idle"];
+	if !(_unit checkAIFeature "FSM") then { _danger = "off"; };
+	// A doMove can be superseded by Arma or the mission. Attribute only the order we issued.
+	(_unit getVariable ["bcombat_debug_last_move", ["", -100]]) params ["_lastMove", "_issued"];
+	private _moveLabel = if (time - _issued <= 20) then {
+		format [" | last %1 %2s", _lastMove, floor (time - _issued)]
+	} else { "" };
+	[_level, format ["%1 | task %2 | FSM %3 | sup %4%5%6", _cmd, _taskLabel, _danger, _level, _coverLabel, _moveLabel]]
+};
+
+// One batched request per observing client. Only owners of nearby soldiers reply.
+["bcombat_debug_sample_request", {
+	params ["_viewer", "_units"];
+	if (isNull _viewer) exitWith {};
+	private _rows = (_units select { local _x && { alive _x } }) apply {
+		[_x, [_x] call bcombat_fnc_debug_unit_sample]
+	};
+	if (_rows isNotEqualTo []) then {
+		["bcombat_debug_sample_reply", _rows, _viewer] call CBA_fnc_targetEvent;
+	};
+}] call CBA_fnc_addEventHandler;
+
+["bcombat_debug_sample_reply", {
+	if (!bcombat_dev_mode) exitWith {};
+	{
+		_x params ["_unit", "_sample"];
+		_unit setVariable ["bcombat_debug_sample", [diag_tickTime, _sample]];
+	} forEach _this;
+}] call CBA_fnc_addEventHandler;
+
 // Removes all local Draw3D / marker / stats overlays cleanly.
 bcombat_fnc_debug_stop = {
 	if (!isNil "bcombat_debug_draw3d_eh") then {
@@ -110,6 +166,7 @@ bcombat_fnc_debug_stop = {
 		terminate bcombat_debug_marker_handle;
 	};
 	bcombat_debug_marker_handle = scriptNull;
+	bcombat_debug_nearby = [];
 
 	{
 		deleteMarkerLocal _y;
@@ -137,7 +194,9 @@ bcombat_fnc_debug_balloons = {
 				if (alive _x && { !(_x isKindOf "VirtualMan_F") } && { _x getVariable ["bcombat_initialized", false] }) then {
 					private _pos = ASLToAGL (getPosASLVisual _x);
 					if ((_camPos distanceSqr _pos) <= _maxDistSqr) then {
-						private _level = _x getVariable ["bcombat_suppression_level", 0];
+						(_x getVariable ["bcombat_debug_sample", [-10, []]]) params ["_sampleTime", "_sample"];
+						if (diag_tickTime - _sampleTime > 2) then { continue; };
+						_sample params ["_level", "_label"];
 						private _color = switch (true) do {
 							case (fleeing _x): { [0.9, 0.0, 0.9, 0.95] };
 							case (_level == 0): { [1, 1, 1, 0.9] };
@@ -147,38 +206,27 @@ bcombat_fnc_debug_balloons = {
 							default { [0.95, 0.15, 0.15, 0.95] };
 						};
 
-						private _label = if (bcombat_debug_show_text) then {
-							private _taskName = [_x] call bcombat_fnc_task_get_name;
-							if (_taskName == "") then { _taskName = "none"; };
-							format [
-								"%1 lv=%2 ac=%3 %4 %5 tsk=%6%7",
-								_x,
-								_level,
-								(round ((_x skill "aimingAccuracy") * 10)) / 10,
-								behaviour _x,
-								combatMode _x,
-								_taskName,
-								["", " [OW]"] select (_x getVariable ["bcombat_stop_overwatch", false])
-							]
-						} else {
-							format [
-								"lv=%1%2",
-								_level,
-								["", " [OW]"] select (_x getVariable ["bcombat_stop_overwatch", false])
-							]
+						if (bcombat_debug_show_text) then {
+							_label = format ["%1 %2 %3 ac=%4 | %5", _x, behaviour _x, unitCombatMode _x, (_x skill "aimingAccuracy") toFixed 1, _label];
 						};
 
 						private _iconPos = [_pos select 0, _pos select 1, (_pos select 2) + 2.2];
 						drawIcon3D ["\a3\ui_f\data\map\markers\military\dot_ca.paa", _color, _iconPos, 0.6, 0.6, 0, _label, 1, 0.032, "RobotoCondensed"];
 					};
 				};
-			} forEach allUnits;
+			} forEach (missionNamespace getVariable ["bcombat_debug_nearby", []]);
 		}];
 	};
 
 	if (scriptDone bcombat_debug_marker_handle) then {
 		bcombat_debug_marker_handle = [] spawn {
 			while { bcombat_dev_mode } do {
+				if (bcombat_enable && { !visibleMap } && { !isNull player }) then {
+					bcombat_debug_nearby = ((positionCameraToWorld [0, 0, 0]) nearEntities ["CAManBase", 150]) select {
+						alive _x && { !isPlayer _x } && { _x getVariable ["bcombat_initialized", false] }
+					};
+					["bcombat_debug_sample_request", [player, bcombat_debug_nearby], bcombat_debug_nearby] call CBA_fnc_targetEvent;
+				};
 				if (bcombat_enable && { visibleMap }) then {
 					private _activeKeys = createHashMap;
 

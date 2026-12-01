@@ -132,6 +132,7 @@ bcombat_fnc_move_team = {
 	if (isNull _unit || { !local _unit } || { !alive _unit } || { !([_unit] call bcombat_fnc_can_reposition) } || { count _pos < 2 }) exitWith {};
 
 	_unit doMove _pos;
+	_unit setVariable ["bcombat_debug_last_move", ["chase", time]];
 };
 
 bcombat_fnc_stop_clear = {

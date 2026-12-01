@@ -212,6 +212,8 @@ bcombat_fnc_on_unit_local = {
 	if (!_isLocal) exitWith {
 		// Lost locality: cancel local handles and clear transient local state
 		// without executing AL/EG unit mutations on the now-remote unit.
+		_unit setVariable ["bcombat_debug_last_move", nil];
+		_unit setVariable ["bcombat_debug_danger_state", nil];
 		[_unit] call bcombat_fnc_task_clear;
 		private _cqb = _unit getVariable ["bcombat_cqb_handle", scriptNull];
 		if (!scriptDone _cqb) then { terminate _cqb; };

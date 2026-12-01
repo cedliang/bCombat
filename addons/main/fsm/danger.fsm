@@ -16,7 +16,7 @@ class FSM
     class End
     {
       name = "End";
-      init = /*%FSM<STATEINIT""">*/""/*%FSM</STATEINIT""">*/;
+      init = /*%FSM<STATEINIT""">*/"_this setVariable [""bcombat_debug_danger_state"", nil];"/*%FSM</STATEINIT""">*/;
       precondition = /*%FSM<STATEPRECONDITION""">*/""/*%FSM</STATEPRECONDITION""">*/;
       class Links
       {
@@ -27,7 +27,8 @@ class FSM
     class Reacting_on_danger
     {
       name = "Reacting_on_danger";
-      init = /*%FSM<STATEINIT""">*/"_bcombat_fsm = !(isNil ""bcombat_init_done"")" \n
+      init = /*%FSM<STATEINIT""">*/"_this setVariable [""bcombat_debug_danger_state"", ""react""];" \n
+       "_bcombat_fsm = !(isNil ""bcombat_init_done"")" \n
        "	&& { [_this] call bcombat_fnc_is_ai_unit }" \n
        "	&& { [_this] call bcombat_fnc_is_in_detail_range };" \n
        "" \n
@@ -99,7 +100,8 @@ class FSM
     class Signal_enemy
     {
       name = "Signal_enemy";
-      init = /*%FSM<STATEINIT""">*/"if (!isNil ""bcombat_fnc_danger_signal_enemy"") then { [_this] call bcombat_fnc_danger_signal_enemy; };"/*%FSM</STATEINIT""">*/;
+      init = /*%FSM<STATEINIT""">*/"_this setVariable [""bcombat_debug_danger_state"", ""signal""];" \n
+       "if (!isNil ""bcombat_fnc_danger_signal_enemy"") then { [_this] call bcombat_fnc_danger_signal_enemy; };"/*%FSM</STATEINIT""">*/;
       precondition = /*%FSM<STATEPRECONDITION""">*/""/*%FSM</STATEPRECONDITION""">*/;
       class Links
       {
@@ -120,7 +122,8 @@ class FSM
     class Stop_to_fire
     {
       name = "Stop_to_fire";
-      init = /*%FSM<STATEINIT""">*/"_stopUntil = time + 4 + random 4;" \n
+      init = /*%FSM<STATEINIT""">*/"_this setVariable [""bcombat_debug_danger_state"", ""stop/fire""];" \n
+       "_stopUntil = time + 4 + random 4;" \n
        "if (isNull objectParent _this) then { _this forceSpeed 0; };"/*%FSM</STATEINIT""">*/;
       precondition = /*%FSM<STATEPRECONDITION""">*/""/*%FSM</STATEPRECONDITION""">*/;
       class Links
@@ -142,7 +145,8 @@ class FSM
     class Continue_after_stop
     {
       name = "Continue_after_stop";
-      init = /*%FSM<STATEINIT""">*/"if (local _this && { alive _this } && { getForcedSpeed _this == 0 }) then { _this forceSpeed -1; };"/*%FSM</STATEINIT""">*/;
+      init = /*%FSM<STATEINIT""">*/"_this setVariable [""bcombat_debug_danger_state"", ""resume""];" \n
+       "if (local _this && { alive _this } && { getForcedSpeed _this == 0 }) then { _this forceSpeed -1; };"/*%FSM</STATEINIT""">*/;
       precondition = /*%FSM<STATEPRECONDITION""">*/""/*%FSM</STATEPRECONDITION""">*/;
       class Links
       {
@@ -163,7 +167,7 @@ class FSM
     class Check_queue
     {
       name = "Check_queue";
-      init = /*%FSM<STATEINIT""">*/""/*%FSM</STATEINIT""">*/;
+      init = /*%FSM<STATEINIT""">*/"_this setVariable [""bcombat_debug_danger_state"", ""check""];"/*%FSM</STATEINIT""">*/;
       precondition = /*%FSM<STATEPRECONDITION""">*/""/*%FSM</STATEPRECONDITION""">*/;
       class Links
       {
@@ -194,7 +198,8 @@ class FSM
     class check_queue__bCo
     {
       name = "check_queue__bCo";
-      init = /*%FSM<STATEINIT""">*/"private _q = if (_dangerCause >= 0) then {" \n
+      init = /*%FSM<STATEINIT""">*/"_this setVariable [""bcombat_debug_danger_state"", ""queue""];" \n
+       "private _q = if (_dangerCause >= 0) then {" \n
        "	[[_dangerCause, _dangerPos, _dangerUntil, _dangerCausedBy]] + _queue" \n
        "} else {" \n
        "	+_queue" \n

@@ -123,6 +123,19 @@ private _oldOwnerCleaned = [{
 [_oldOwnerCleaned, "server should clear task, stop, and suppression state upon losing locality"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_init_done" }, "server should clear local bcombat_init_done upon losing locality"] call BCT_assertTrue;
 
+// Exercise the overlay's real request/reply path without a graphical client.
+private _savedDevMode = bcombat_dev_mode;
+bcombat_dev_mode = true;
+_unit setVariable ["bcombat_debug_sample", nil];
+["bcombat_debug_sample_request", [_watchTarget, [_unit]], _unit] call CBA_fnc_targetEvent;
+private _sampleReceived = [{ !isNil { _unit getVariable "bcombat_debug_sample" } }, 3, 0.05] call BCT_waitUntil;
+[_sampleReceived, "viewer should receive the HC owner's overhead sample"] call BCT_assertTrue;
+if (_sampleReceived) then {
+	private _sample = (_unit getVariable "bcombat_debug_sample") select 1;
+	[(_sample select 1) find "task idle | FSM " >= 0, "overhead sample should report the cleared task and danger FSM"] call BCT_assertTrue;
+};
+bcombat_dev_mode = _savedDevMode;
+
 // Probe HC1 (new owner) to verify locality-gain contract.
 BCT_hcUnitProbe = nil;
 [[_unit], {
