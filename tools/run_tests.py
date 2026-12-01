@@ -2,23 +2,26 @@
 """bCombat headless Arma 3 automated test runner (Docker + pure-Python PBO packer).
 
 Subcommands:
-  run (default)  Build bCombat with HEMTT, pack the VR test mission PBO, launch
-                 `./arma3server_x64` (plus optional Headless Client) inside an
-                 ephemeral BrettMayson/Arma3Server container, and verify both
-                 SQF assertions and zero Arma 3 runtime script errors.
+  run (default)  Build bCombat with HEMTT, pack per-shard VR test mission PBOs,
+                 launch one or more ephemeral BrettMayson/Arma3Server containers
+                 in parallel (`-j N` / `-j auto`), and verify both SQF assertions
+                 and zero Arma 3 runtime script errors.
   seed           One-time interactive seeding of the persistent named Docker volume
                  via native `/steamcmd/steamcmd.sh` for Arma 3 Dedicated Server
                  (233780) and CBA_A3 Workshop (450814997).
   self-test      Offline deterministic validation of PBO packing (round-tripped
-                 through `hemtt utils pbo inspect` & `unpack`) and RPT log parsing.
+                 through `hemtt utils pbo inspect` & `unpack`), shard planning,
+                 and RPT log parsing.
 """
 
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import dataclasses
 import getpass
 import hashlib
+import json
 import os
 import queue
 import re
@@ -36,16 +39,49 @@ from typing import Iterable, Sequence
 REPO_ROOT = Path(__file__).resolve().parent.parent
 HARNESS_DIR = REPO_ROOT / "tools" / "test_harness"
 MISSION_SRC_DIR = HARNESS_DIR / "bcombat_test.VR"
+INIT_SERVER_PATH = MISSION_SRC_DIR / "initServer.sqf"
 SERVER_CFG_PATH = HARNESS_DIR / "server.cfg"
 CBA_PRESET_PATH = HARNESS_DIR / "cba_preset.html"
 HEMTT_BUILD_DIR = REPO_ROOT / ".hemttout" / "build"
 TEST_OUT_DIR = REPO_ROOT / ".hemttout" / "test"
 MISSION_PBO_PATH = TEST_OUT_DIR / "bcombat_test.VR.pbo"
+TIMINGS_CACHE_PATH = TEST_OUT_DIR / "timings.json"
 
 DEFAULT_IMAGE = "ghcr.io/brettmayson/arma3server/arma3server:latest"
 DEFAULT_VOLUME = "bcombat_arma3_test"
 DEFAULT_TIMEOUT = 120
 SUBCOMMANDS = {"run", "seed", "self-test"}
+
+# Tests that interact with Headless Client `HC1` when `--hc` is enabled.
+# Kept together on the HC-enabled shard during parallel execution so other shards
+# skip the redundant HC1 process and 4s client boot delay.
+HC_TESTS: tuple[str, ...] = (
+    "test_settings_init",
+    "test_hc_locality",
+    "test_mp_hearing",
+)
+
+# Baseline test weights (seconds) for LPT shard balancing before timings.json is populated.
+DEFAULT_TEST_WEIGHTS: dict[str, float] = {
+    "test_phase2_cover_stance": 30.0,
+    "test_perception": 23.0,
+    "test_tasks": 17.0,
+    "test_throwables": 14.0,
+    "test_suppression_fsm": 11.0,
+    "test_mp_hearing": 7.0,
+    "test_hold_fire": 6.0,
+    "test_native_cause9": 2.0,
+    "test_cover_geometry": 2.0,
+    "test_hc_locality": 2.0,
+    "test_smoke_init": 1.0,
+    "test_settings_init": 1.0,
+    "test_mission_compat": 1.0,
+    "test_degradation": 0.5,
+    "test_danger_queue": 0.5,
+    "test_waypointless_movement": 0.5,
+}
+DEFAULT_UNKNOWN_TEST_WEIGHT = 5.0
+HC_BOOT_OVERHEAD_WEIGHT = 4.0
 
 # Structured test log markers emitted by initServer.sqf.
 # Arma 3 `diag_log` wraps logged strings in double quotes; strip optional trailing quote.
@@ -56,6 +92,7 @@ RE_SKIP = re.compile(r'\[BCOMBAT_TEST\]\s+SKIP\s+(.+?)"?\s*$')
 RE_SUITE_DONE = re.compile(
     r"\[BCOMBAT_TEST\]\s+SUITE_DONE\s+total=(\d+)\s+passed=(\d+)\s+failed=(\d+)\s+skipped=(\d+)"
 )
+RE_REGISTERED_TEST = re.compile(r'\[\s*"(test_[A-Za-z0-9_]+)"\s*,\s*"tests\\[^"]+\.sqf"\s*\]')
 
 # Arma 3 runtime script error / warning patterns.
 SCRIPT_ERROR_PATTERNS: tuple[re.Pattern[str], ...] = (
@@ -110,7 +147,191 @@ class TestReport:
         return True
 
 
-def pack_pbo(src_dir: Path, dst_pbo: Path) -> None:
+@dataclasses.dataclass
+class ShardSpec:
+    index: int
+    tests: list[str]
+    use_hc: bool
+    est_weight: float
+
+
+@dataclasses.dataclass
+class ShardResult:
+    spec: ShardSpec
+    container_name: str
+    elapsed: float
+    report: TestReport
+    captured_lines: list[str]
+    timings: dict[str, float]
+
+
+def parse_registered_tests(init_server_path: Path = INIT_SERVER_PATH) -> list[str]:
+    """Read the ordered list of registered test names from initServer.sqf."""
+    content = init_server_path.read_text(encoding="utf-8")
+    tests: list[str] = []
+    for match in RE_REGISTERED_TEST.finditer(content):
+        name = match.group(1)
+        if name not in tests:
+            tests.append(name)
+    if not tests:
+        raise RuntimeError(f"No registered tests found in {init_server_path}")
+    return tests
+
+
+def filter_tests(tests: Sequence[str], expr: str | None) -> list[str]:
+    """Filter test names by comma-separated case-insensitive substrings."""
+    if not expr:
+        return list(tests)
+    tokens = [tok.strip().lower() for tok in expr.split(",") if tok.strip()]
+    if not tokens:
+        return list(tests)
+    selected = [t for t in tests if any(tok in t.lower() for tok in tokens)]
+    if not selected:
+        raise RuntimeError(
+            f"Filter `{expr}` matched 0 tests. Available: {', '.join(tests)}"
+        )
+    return selected
+
+
+def resolve_jobs(raw: str | int, max_auto: int = 6) -> int:
+    """Resolve `-j` / `--jobs` specification (positive int, `0`, or `auto`)."""
+    if isinstance(raw, int):
+        val = raw
+    else:
+        text = str(raw).strip().lower()
+        if text == "auto":
+            val = 0
+        else:
+            try:
+                val = int(text)
+            except ValueError as exc:
+                raise RuntimeError(f"Invalid --jobs value `{raw}` (expected positive integer or `auto`).") from exc
+    if val < 0:
+        raise RuntimeError(f"Invalid --jobs value `{raw}` (must be >= 1 or `auto`).")
+    if val == 0:
+        cpus = os.cpu_count() or 4
+        return max(1, min(max_auto, cpus // 2))
+    return val
+
+
+def load_test_weights(cache_path: Path = TIMINGS_CACHE_PATH) -> dict[str, float]:
+    """Load test duration weights, preferring measured timings over static defaults."""
+    weights = dict(DEFAULT_TEST_WEIGHTS)
+    try:
+        if cache_path.is_file():
+            raw = json.loads(cache_path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                for key, val in raw.items():
+                    if isinstance(key, str) and isinstance(val, (int, float)) and val >= 0:
+                        weights[key] = float(val)
+    except (OSError, ValueError):
+        pass
+    return weights
+
+
+def save_test_weights(measured: dict[str, float], cache_path: Path = TIMINGS_CACHE_PATH) -> None:
+    """Persist measured per-test timings for better shard balancing on subsequent runs."""
+    if not measured:
+        return
+    try:
+        existing = load_test_weights(cache_path)
+        for key, val in measured.items():
+            if val >= 0:
+                existing[key] = round(val, 2)
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        cache_path.write_text(json.dumps(existing, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
+def partition_tests(
+    tests: Sequence[str],
+    jobs: int,
+    *,
+    enable_hc: bool = False,
+    weights: dict[str, float] | None = None,
+) -> list[ShardSpec]:
+    """Partition tests across up to `jobs` balanced shards using LPT bin-packing.
+
+    When `enable_hc` is True and `jobs > 1`, all HC-aware tests are colocated on Shard 1
+    (the only shard that spawns HC1), with non-HC tests on that shard ordered first so
+    HC1 finishes connecting in the background before `test_hc_locality` / `test_mp_hearing`.
+    """
+    test_list = list(tests)
+    if not test_list:
+        return []
+
+    wmap = weights if weights is not None else DEFAULT_TEST_WEIGHTS
+
+    def _weight(name: str) -> float:
+        return float(wmap.get(name, DEFAULT_UNKNOWN_TEST_WEIGHT))
+
+    effective_jobs = max(1, min(jobs, len(test_list)))
+    if effective_jobs == 1:
+        total_w = sum(_weight(t) for t in test_list) + (HC_BOOT_OVERHEAD_WEIGHT if enable_hc else 0.0)
+        return [ShardSpec(index=1, tests=test_list, use_hc=enable_hc, est_weight=total_w)]
+
+    hc_set = set(HC_TESTS)
+    hc_selected = [t for t in HC_TESTS if t in test_list] if enable_hc else []
+    non_hc = [t for t in test_list if t not in hc_selected]
+
+    # Initialize buckets: [tests_list, est_weight, use_hc]
+    buckets: list[list[object]] = [[[], 0.0, False] for _ in range(effective_jobs)]
+    if hc_selected:
+        buckets[0][0] = list(hc_selected)
+        buckets[0][1] = sum(_weight(t) for t in hc_selected) + HC_BOOT_OVERHEAD_WEIGHT
+        buckets[0][2] = True
+
+    # Longest Processing Time first (stable tie-break by original order).
+    indexed_non_hc = list(enumerate(non_hc))
+    indexed_non_hc.sort(key=lambda item: (-_weight(item[1]), item[0]))
+
+    for _orig_idx, name in indexed_non_hc:
+        target = min(buckets, key=lambda b: float(b[1]))
+        cast_tests: list[str] = target[0]  # type: ignore[assignment]
+        cast_tests.append(name)
+        target[1] = float(target[1]) + _weight(name)
+
+    shards: list[ShardSpec] = []
+    for bucket in buckets:
+        b_tests: list[str] = bucket[0]  # type: ignore[assignment]
+        if not b_tests:
+            continue
+        use_hc = bool(bucket[2])
+        if use_hc:
+            # Run non-HC tests (and test_settings_init) before test_hc_locality / test_mp_hearing
+            # so HC1 connects cleanly in parallel with early tests.
+            early = [t for t in b_tests if t not in ("test_hc_locality", "test_mp_hearing")]
+            late = [t for t in ("test_hc_locality", "test_mp_hearing") if t in b_tests]
+            ordered = early + late
+        else:
+            # Preserve registration order inside each non-HC shard for predictable output.
+            order_pos = {name: idx for idx, name in enumerate(test_list)}
+            ordered = sorted(b_tests, key=lambda n: order_pos[n])
+        shards.append(
+            ShardSpec(
+                index=len(shards) + 1,
+                tests=ordered,
+                use_hc=use_hc,
+                est_weight=float(bucket[1]),
+            )
+        )
+
+    return shards
+
+
+def render_test_manifest(test_names: Sequence[str]) -> bytes:
+    """Render SQF manifest array consumed by initServer.sqf."""
+    escaped = ", ".join(f'"{name}"' for name in test_names)
+    return f"[{escaped}]\n".encode("utf-8")
+
+
+def pack_pbo(
+    src_dir: Path,
+    dst_pbo: Path,
+    *,
+    overrides: dict[str, bytes] | None = None,
+) -> str:
     """Pack a directory into an uncompressed Arma 3 PBO with SHA-1 footer.
 
     Layout:
@@ -119,13 +340,16 @@ def pack_pbo(src_dir: Path, dst_pbo: Path) -> None:
       3. 21 zero bytes terminating the header table
       4. Raw file payloads in header order
       5. b"\\0" + 20-byte SHA-1 digest of all bytes preceding this trailing b"\\0"
+
+    Optional `overrides` maps relative POSIX or backslash paths to raw bytes to inject or
+    replace in the PBO without modifying `src_dir` on disk. Returns the hex SHA-1 digest.
     """
     src_dir = Path(src_dir).resolve()
     dst_pbo = Path(dst_pbo)
     if not src_dir.is_dir():
         raise FileNotFoundError(f"PBO source directory does not exist: {src_dir}")
 
-    entries: list[tuple[str, int, bytes]] = []
+    entry_map: dict[str, tuple[str, int, bytes]] = {}
     for path in sorted(src_dir.rglob("*")):
         if not path.is_file():
             continue
@@ -133,13 +357,17 @@ def pack_pbo(src_dir: Path, dst_pbo: Path) -> None:
         rel_arma = rel_posix.replace("/", "\\")
         data = path.read_bytes()
         mtime = int(path.stat().st_mtime) & 0xFFFFFFFF
-        entries.append((rel_arma, mtime, data))
+        entry_map[rel_arma.lower()] = (rel_arma, mtime, data)
 
+    if overrides:
+        now_ts = int(time.time()) & 0xFFFFFFFF
+        for raw_rel, data in overrides.items():
+            rel_arma = raw_rel.replace("/", "\\").lstrip("\\")
+            entry_map[rel_arma.lower()] = (rel_arma, now_ts, data)
+
+    entries = [entry_map[k] for k in sorted(entry_map.keys())]
     if not entries:
         raise ValueError(f"Refusing to pack empty PBO directory: {src_dir}")
-
-    # Preserve deterministic Arma ordering by lowercase relative path.
-    entries.sort(key=lambda item: item[0].lower())
 
     buf = bytearray()
 
@@ -164,12 +392,13 @@ def pack_pbo(src_dir: Path, dst_pbo: Path) -> None:
         buf.extend(data)
 
     # 5. Trailing null byte + 20-byte SHA-1 checksum over all preceding bytes.
-    digest = hashlib.sha1(buf).digest()
+    digest_bytes = hashlib.sha1(buf).digest()
     buf.append(0)
-    buf.extend(digest)
+    buf.extend(digest_bytes)
 
     dst_pbo.parent.mkdir(parents=True, exist_ok=True)
     dst_pbo.write_bytes(buf)
+    return digest_bytes.hex()
 
 
 def parse_preset_workshop_ids(preset_path: Path) -> list[str]:
@@ -222,6 +451,74 @@ def parse_rpt_log(lines: Iterable[str], *, timed_out: bool = False) -> TestRepor
             report.script_errors.append(line)
 
     return report
+
+
+def _extract_test_name(entry: str) -> str:
+    """Extract the leading test identifier from a PASS/FAIL/SKIP report entry."""
+    return entry.split(":", 1)[0].split(" ", 1)[0].strip()
+
+
+def merge_reports(
+    shard_results: Sequence[ShardResult],
+    *,
+    expected_tests: Sequence[str] | None = None,
+) -> TestReport:
+    """Merge per-shard TestReports into one deterministic aggregate TestReport."""
+    ordered = sorted(shard_results, key=lambda r: r.spec.index)
+    multi = len(ordered) > 1
+    merged = TestReport()
+
+    if not ordered:
+        return merged
+
+    merged.suite_started = all(r.report.suite_started for r in ordered)
+    merged.timed_out = any(r.report.timed_out for r in ordered)
+    merged.suite_done = all(r.report.suite_done and not r.report.timed_out for r in ordered)
+
+    total_reported = 0
+    passed_reported = 0
+    failed_reported = 0
+    skipped_reported = 0
+    all_have_reported = True
+
+    for res in ordered:
+        prefix = f"[S{res.spec.index}] " if multi else ""
+        r = res.report
+        merged.passed.extend(r.passed)
+        merged.failed.extend(f"{prefix}{item}" if multi else item for item in r.failed)
+        merged.skipped.extend(f"{prefix}{item}" if multi else item for item in r.skipped)
+        merged.script_errors.extend(f"{prefix}{err}" if multi else err for err in r.script_errors)
+
+        if r.reported_total is None:
+            all_have_reported = False
+        else:
+            total_reported += r.reported_total
+            passed_reported += r.reported_passed or 0
+            failed_reported += r.reported_failed or 0
+            skipped_reported += r.reported_skipped or 0
+
+    if expected_tests:
+        seen_names: set[str] = set()
+        for res in ordered:
+            for item in res.report.passed:
+                seen_names.add(_extract_test_name(item))
+            for item in res.report.failed:
+                seen_names.add(_extract_test_name(item))
+            for item in res.report.skipped:
+                seen_names.add(_extract_test_name(item))
+
+        for name in expected_tests:
+            if name not in seen_names:
+                merged.failed.append(f"{name}: missing from shard output")
+                failed_reported += 1
+
+    if all_have_reported:
+        merged.reported_total = total_reported
+        merged.reported_passed = passed_reported
+        merged.reported_failed = failed_reported
+        merged.reported_skipped = skipped_reported
+
+    return merged
 
 
 def _hemtt_env() -> dict[str, str]:
@@ -424,70 +721,9 @@ def _stop_container(container_name: str) -> None:
     )
 
 
-def _print_summary(report: TestReport, elapsed: float, *, require_hc: bool = False) -> None:
-    print("\n================ bCombat Test Summary ================")
-    print(f"Elapsed:       {elapsed:.1f}s")
-    print(f"Suite Done:    {report.suite_done} (timed_out={report.timed_out})")
-    print(f"Passed:        {len(report.passed)}")
-    print(f"Failed:        {len(report.failed)}")
-    print(f"Skipped:       {len(report.skipped)}")
-    print(f"Script Errors: {len(report.script_errors)}")
-    if require_hc:
-        hc_passed = "test_hc_locality" in report.passed
-        print(f"HC Required:   True (test_hc_locality passed={hc_passed})")
-
-    if report.failed:
-        print("\nFailed tests:")
-        for item in report.failed:
-            print(f"  - {item}")
-
-    if require_hc and "test_hc_locality" not in report.passed:
-        print("\nHeadless Client requirement failed:")
-        print("  - --hc was requested, but `test_hc_locality` did not pass (check HC1 connection).")
-
-    if report.script_errors:
-        print("\nDetected Arma 3 script errors / warnings:")
-        for err in report.script_errors[:25]:
-            print(f"  ! {err}")
-        if len(report.script_errors) > 25:
-            print(f"  ... ({len(report.script_errors) - 25} more)")
-
-    verdict = "PASS" if report.is_success(require_hc=require_hc) else "FAIL"
-    print(f"\nVerdict:       {verdict}")
-    print("======================================================")
-
-
-def cmd_run(args: argparse.Namespace) -> int:
-    """Build mod, pack VR mission PBO, run Docker Arma 3 server, and evaluate logs."""
-    try:
-        if not args.no_build:
-            run_hemtt_build()
-
-        built_pbo = HEMTT_BUILD_DIR / "addons" / "bcombat_main.pbo"
-        if not built_pbo.is_file():
-            raise RuntimeError(
-                f"Built mod PBO not found at {built_pbo}. Run without `--no-build` first."
-            )
-
-        print(f"[run_tests] Packing mission PBO -> {MISSION_PBO_PATH}")
-        pack_pbo(MISSION_SRC_DIR, MISSION_PBO_PATH)
-
-        check_docker_available()
-        if not docker_volume_exists(args.volume):
-            raise RuntimeError(
-                f"Docker volume `{args.volume}` does not exist. "
-                f"Run `python3 tools/run_tests.py seed --volume {args.volume}` first."
-            )
-    except RuntimeError as exc:
-        print(f"[run_tests] ERROR: {exc}", file=sys.stderr)
-        return 2
-
-    container_name = f"bcombat-test-{uuid.uuid4().hex[:10]}"
-    hc_count = "1" if args.hc else "0"
-
-    # Bypass upstream `/launch.py` (which has mod-path and HC-cwd bugs) and invoke
-    # `./arma3server_x64` directly in `/arma3/server` with ephemeral `/tmp/arma3_profiles`.
-    launch_script = r"""
+# Bypass upstream `/launch.py` (which has mod-path and HC-cwd bugs) and invoke
+# `./arma3server_x64` directly in `/arma3/server` with ephemeral `/tmp/arma3_profiles`.
+CONTAINER_LAUNCH_SCRIPT = r"""
 set -euo pipefail
 
 if [ ! -x ./arma3server_x64 ] || [ ! -d workshop/450814997 ]; then
@@ -545,6 +781,29 @@ else
 fi
 """
 
+
+def _run_single_shard(
+    spec: ShardSpec,
+    *,
+    run_id: str,
+    pbo_path: Path,
+    image: str,
+    volume: str,
+    timeout: int,
+    verbose: bool,
+    multi_shard: bool,
+    print_lock: threading.Lock,
+    active_containers: set[str],
+    containers_lock: threading.Lock,
+    cancel_event: threading.Event,
+) -> ShardResult:
+    """Execute one test shard in an isolated Docker container and parse its RPT output."""
+    container_name = (
+        f"bcombat-test-{run_id}-s{spec.index}" if multi_shard else f"bcombat-test-{run_id}"
+    )
+    hc_count = "1" if spec.use_hc else "0"
+    prefix = f"[S{spec.index}] " if multi_shard else ""
+
     docker_cmd = [
         "docker",
         "run",
@@ -558,26 +817,40 @@ fi
         "-e",
         f"HEADLESS_CLIENTS={hc_count}",
         "-v",
-        f"{args.volume}:/arma3/server",
+        f"{volume}:/arma3/server",
         "-v",
         f"{HEMTT_BUILD_DIR}:/arma3/server/mods/@bcombat:ro",
         "-v",
         f"{SERVER_CFG_PATH}:/arma3/server/configs/test.cfg:ro",
         "-v",
-        f"{MISSION_PBO_PATH}:/arma3/server/mpmissions/bcombat_test.VR.pbo:ro",
-        args.image,
+        f"{pbo_path}:/arma3/server/mpmissions/bcombat_test.VR.pbo:ro",
+        image,
         "-c",
-        launch_script,
+        CONTAINER_LAUNCH_SCRIPT,
     ]
 
-    print(
-        f"[run_tests] Starting container `{container_name}` "
-        f"(image={args.image}, volume={args.volume}, hc={hc_count}, timeout={args.timeout}s)..."
-    )
+    with print_lock:
+        if multi_shard:
+            print(
+                f"{prefix}Starting `{container_name}` (hc={hc_count}, tests={len(spec.tests)}: "
+                f"{', '.join(spec.tests)})...",
+                flush=True,
+            )
+        else:
+            print(
+                f"[run_tests] Starting container `{container_name}` "
+                f"(image={image}, volume={volume}, hc={hc_count}, timeout={timeout}s)...",
+                flush=True,
+            )
 
     start_time = time.monotonic()
     captured_lines: list[str] = []
+    timings: dict[str, float] = {}
+    last_marker_time: float | None = None
     line_queue: queue.Queue[str | None] = queue.Queue()
+
+    with containers_lock:
+        active_containers.add(container_name)
 
     proc = subprocess.Popen(
         docker_cmd,
@@ -602,16 +875,21 @@ fi
 
     suite_done_at: float | None = None
     timed_out = False
-    deadline = start_time + args.timeout
+    deadline = start_time + timeout
 
     try:
-        while True:
+        while not cancel_event.is_set():
             now = time.monotonic()
             if suite_done_at is not None and now - suite_done_at >= 1.5:
                 break
             if suite_done_at is None and now >= deadline:
                 timed_out = True
-                print(f"[run_tests] TIMEOUT reached after {args.timeout}s.", file=sys.stderr)
+                with print_lock:
+                    print(
+                        f"{prefix}[run_tests] TIMEOUT reached after {timeout}s.",
+                        file=sys.stderr,
+                        flush=True,
+                    )
                 break
 
             wait_s = 0.25
@@ -632,22 +910,32 @@ fi
 
             captured_lines.append(item)
             stripped = item.rstrip("\r\n")
+            now_line = time.monotonic()
+
+            if RE_SUITE_START.search(stripped):
+                last_marker_time = now_line
+            else:
+                m_test = RE_PASS.search(stripped) or RE_FAIL.search(stripped) or RE_SKIP.search(stripped)
+                if m_test and last_marker_time is not None:
+                    tname = _extract_test_name(m_test.group(1))
+                    timings[tname] = max(0.0, now_line - last_marker_time)
+                    last_marker_time = now_line
+
             if (
-                args.verbose
+                verbose
                 or "[BCOMBAT_TEST]" in stripped
                 or stripped.startswith("[run]")
                 or _is_script_error(stripped)
             ):
-                print(stripped, flush=True)
+                with print_lock:
+                    print(f"{prefix}{stripped}", flush=True)
 
             if suite_done_at is None and RE_SUITE_DONE.search(stripped):
                 suite_done_at = time.monotonic()
-    except KeyboardInterrupt:
-        print("\n[run_tests] Interrupted by user; stopping container...", file=sys.stderr)
-        _stop_container(container_name)
-        return 130
     finally:
         _stop_container(container_name)
+        with containers_lock:
+            active_containers.discard(container_name)
         try:
             proc.wait(timeout=10)
         except subprocess.TimeoutExpired:
@@ -656,23 +944,225 @@ fi
         reader_thread.join(timeout=2)
 
     elapsed = time.monotonic() - start_time
-
-    if args.save_log:
-        log_path = Path(args.save_log)
-        log_path.parent.mkdir(parents=True, exist_ok=True)
-        log_path.write_text("".join(captured_lines), encoding="utf-8")
-        print(f"[run_tests] Saved captured log to {log_path}")
-
     report = parse_rpt_log(captured_lines, timed_out=timed_out)
-    _print_summary(report, elapsed, require_hc=args.hc)
+    return ShardResult(
+        spec=spec,
+        container_name=container_name,
+        elapsed=elapsed,
+        report=report,
+        captured_lines=captured_lines,
+        timings=timings,
+    )
 
-    if report.is_success(require_hc=args.hc):
-        return 0
-    return 2 if report.timed_out else 1
+
+def _print_summary(
+    report: TestReport,
+    elapsed: float,
+    *,
+    require_hc: bool = False,
+    shard_results: Sequence[ShardResult] | None = None,
+) -> None:
+    print("\n================ bCombat Test Summary ================")
+    print(f"Elapsed:       {elapsed:.1f}s")
+    if shard_results and len(shard_results) > 1:
+        print(f"Workers:       {len(shard_results)} parallel shards")
+    print(f"Suite Done:    {report.suite_done} (timed_out={report.timed_out})")
+    print(f"Passed:        {len(report.passed)}")
+    print(f"Failed:        {len(report.failed)}")
+    print(f"Skipped:       {len(report.skipped)}")
+    print(f"Script Errors: {len(report.script_errors)}")
+    if require_hc:
+        hc_passed = "test_hc_locality" in report.passed
+        print(f"HC Required:   True (test_hc_locality passed={hc_passed})")
+
+    if shard_results and len(shard_results) > 1:
+        print("\nShard breakdown:")
+        for res in sorted(shard_results, key=lambda r: r.spec.index):
+            r = res.report
+            status = "PASS" if r.is_success(require_hc=(require_hc and res.spec.use_hc)) else (
+                "TIMEOUT" if r.timed_out else "FAIL"
+            )
+            hc_tag = " hc=1" if res.spec.use_hc else ""
+            print(
+                f"  - S{res.spec.index} [{status}] {res.elapsed:5.1f}s{hc_tag} "
+                f"pass={len(r.passed)} fail={len(r.failed)} skip={len(r.skipped)} err={len(r.script_errors)} "
+                f"({', '.join(res.spec.tests)})"
+            )
+
+    if report.failed:
+        print("\nFailed tests:")
+        for item in report.failed:
+            print(f"  - {item}")
+
+    if require_hc and "test_hc_locality" not in report.passed:
+        print("\nHeadless Client requirement failed:")
+        print("  - --hc was requested, but `test_hc_locality` did not pass (check HC1 connection).")
+
+    if report.script_errors:
+        print("\nDetected Arma 3 script errors / warnings:")
+        for err in report.script_errors[:25]:
+            print(f"  ! {err}")
+        if len(report.script_errors) > 25:
+            print(f"  ... ({len(report.script_errors) - 25} more)")
+
+    verdict = "PASS" if report.is_success(require_hc=require_hc) else "FAIL"
+    print(f"\nVerdict:       {verdict}")
+    print("======================================================")
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    """Build mod, pack per-shard VR mission PBOs, run Docker Arma 3 servers, and evaluate logs."""
+    try:
+        jobs = resolve_jobs(args.jobs)
+        all_tests = parse_registered_tests(INIT_SERVER_PATH)
+        selected_tests = filter_tests(all_tests, args.filter)
+        weights = load_test_weights()
+        shards = partition_tests(selected_tests, jobs, enable_hc=args.hc, weights=weights)
+
+        if not args.no_build:
+            run_hemtt_build()
+
+        built_pbo = HEMTT_BUILD_DIR / "addons" / "bcombat_main.pbo"
+        if not built_pbo.is_file():
+            raise RuntimeError(
+                f"Built mod PBO not found at {built_pbo}. Run without `--no-build` first."
+            )
+
+        check_docker_available()
+        if not docker_volume_exists(args.volume):
+            raise RuntimeError(
+                f"Docker volume `{args.volume}` does not exist. "
+                f"Run `python3 tools/run_tests.py seed --volume {args.volume}` first."
+            )
+    except RuntimeError as exc:
+        print(f"[run_tests] ERROR: {exc}", file=sys.stderr)
+        return 2
+
+    run_id = uuid.uuid4().hex[:8]
+    run_dir = TEST_OUT_DIR / "runs" / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    multi_shard = len(shards) > 1
+    need_manifest = multi_shard or bool(args.filter)
+
+    shard_pbos: list[tuple[ShardSpec, Path]] = []
+    try:
+        if not need_manifest:
+            print(f"[run_tests] Packing mission PBO -> {MISSION_PBO_PATH}")
+            digest = pack_pbo(MISSION_SRC_DIR, MISSION_PBO_PATH)
+            isolated_pbo = run_dir / f"shard_1_{digest[:8]}.VR.pbo"
+            shutil.copy2(MISSION_PBO_PATH, isolated_pbo)
+            shard_pbos.append((shards[0], isolated_pbo))
+        else:
+            print(
+                f"[run_tests] Packing {len(shards)} shard mission PBO(s) "
+                f"({len(selected_tests)} test(s), run_id={run_id})..."
+            )
+            for shard in shards:
+                manifest_bytes = render_test_manifest(shard.tests)
+                tmp_pbo = run_dir / f"shard_{shard.index}.VR.pbo"
+                digest = pack_pbo(
+                    MISSION_SRC_DIR,
+                    tmp_pbo,
+                    overrides={"test_manifest.sqf": manifest_bytes},
+                )
+                hashed_pbo = run_dir / f"shard_{shard.index}_{digest[:8]}.VR.pbo"
+                tmp_pbo.rename(hashed_pbo)
+                shard_pbos.append((shard, hashed_pbo))
+
+        start_time = time.monotonic()
+        print_lock = threading.Lock()
+        containers_lock = threading.Lock()
+        active_containers: set[str] = set()
+        cancel_event = threading.Event()
+        shard_results: list[ShardResult] = []
+
+        try:
+            if len(shard_pbos) == 1:
+                spec, pbo_path = shard_pbos[0]
+                shard_results.append(
+                    _run_single_shard(
+                        spec,
+                        run_id=run_id,
+                        pbo_path=pbo_path,
+                        image=args.image,
+                        volume=args.volume,
+                        timeout=args.timeout,
+                        verbose=args.verbose,
+                        multi_shard=False,
+                        print_lock=print_lock,
+                        active_containers=active_containers,
+                        containers_lock=containers_lock,
+                        cancel_event=cancel_event,
+                    )
+                )
+            else:
+                with ThreadPoolExecutor(max_workers=len(shard_pbos)) as pool:
+                    futures = [
+                        pool.submit(
+                            _run_single_shard,
+                            spec,
+                            run_id=run_id,
+                            pbo_path=pbo_path,
+                            image=args.image,
+                            volume=args.volume,
+                            timeout=args.timeout,
+                            verbose=args.verbose,
+                            multi_shard=True,
+                            print_lock=print_lock,
+                            active_containers=active_containers,
+                            containers_lock=containers_lock,
+                            cancel_event=cancel_event,
+                        )
+                        for spec, pbo_path in shard_pbos
+                    ]
+                    for fut in as_completed(futures):
+                        shard_results.append(fut.result())
+        except KeyboardInterrupt:
+            cancel_event.set()
+            print("\n[run_tests] Interrupted by user; stopping container(s)...", file=sys.stderr)
+            with containers_lock:
+                names = list(active_containers)
+            for cname in names:
+                _stop_container(cname)
+            return 130
+
+        elapsed = time.monotonic() - start_time
+        ordered_results = sorted(shard_results, key=lambda r: r.spec.index)
+
+        if args.save_log:
+            log_path = Path(args.save_log)
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            if len(ordered_results) == 1:
+                log_path.write_text("".join(ordered_results[0].captured_lines), encoding="utf-8")
+            else:
+                sections: list[str] = []
+                for res in ordered_results:
+                    header = (
+                        f"===== SHARD {res.spec.index}/{len(ordered_results)} "
+                        f"(container={res.container_name}, hc={int(res.spec.use_hc)}, "
+                        f"elapsed={res.elapsed:.1f}s, tests={','.join(res.spec.tests)}) =====\n"
+                    )
+                    sections.append(header + "".join(res.captured_lines))
+                log_path.write_text("\n".join(sections), encoding="utf-8")
+            print(f"[run_tests] Saved captured log to {log_path}")
+
+        require_hc = bool(args.hc and "test_hc_locality" in selected_tests)
+        report = merge_reports(ordered_results, expected_tests=selected_tests)
+        _print_summary(report, elapsed, require_hc=require_hc, shard_results=ordered_results)
+
+        if report.is_success(require_hc=require_hc):
+            measured_timings: dict[str, float] = {}
+            for res in ordered_results:
+                measured_timings.update(res.timings)
+            save_test_weights(measured_timings)
+            return 0
+        return 2 if report.timed_out else 1
+    finally:
+        shutil.rmtree(run_dir, ignore_errors=True)
 
 
 def _run_parser_unit_tests() -> None:
-    """Verify RPT log parsing & verdict logic against synthetic logs."""
+    """Verify RPT log parsing, sharding, filtering, and merge verdict logic."""
     # 1. Clean pass with skip (diag_log quoted format) -> PASS without --hc, FAIL with --hc
     clean_log = [
         "20:00:01 [bcombat] config=packed defaults enable=true detector=native",
@@ -766,9 +1256,63 @@ def _run_parser_unit_tests() -> None:
     r = parse_rpt_log(zero_pass_log)
     assert not r.is_success(), "Expected 0 passed tests to fail verdict"
 
+    # 7. Registered test discovery, filtering, and LPT sharding with HC colocation
+    registered = parse_registered_tests(INIT_SERVER_PATH)
+    assert "test_hc_locality" in registered and "test_smoke_init" in registered
+    assert filter_tests(registered, "hc_locality,smoke") == ["test_smoke_init", "test_hc_locality"]
+
+    shards_hc = partition_tests(registered, 4, enable_hc=True, weights=DEFAULT_TEST_WEIGHTS)
+    assert len(shards_hc) == 4, f"Expected 4 shards, got {len(shards_hc)}"
+    flat = [t for s in shards_hc for t in s.tests]
+    assert sorted(flat) == sorted(registered), "Shards must cover every registered test exactly once"
+    assert sum(1 for s in shards_hc if s.use_hc) == 1, "Only the HC shard should launch HC1"
+    hc_shard = next(s for s in shards_hc if s.use_hc)
+    for hc_name in HC_TESTS:
+        assert hc_name in hc_shard.tests, f"{hc_name} must be placed on the HC shard"
+    assert hc_shard.tests.index("test_hc_locality") < hc_shard.tests.index("test_mp_hearing")
+
+    # Clamping when jobs > len(tests)
+    shards_clamped = partition_tests(["test_smoke_init", "test_tasks"], 8, enable_hc=False)
+    assert len(shards_clamped) == 2
+
+    # resolve_jobs edge cases
+    assert resolve_jobs("4") == 4
+    assert resolve_jobs("auto") >= 1
+    assert resolve_jobs(0) >= 1
+
+    # 8. Multi-shard report merging & missing-test detection
+    s1 = ShardResult(
+        spec=ShardSpec(1, ["test_smoke_init", "test_hc_locality"], True, 10.0),
+        container_name="c1",
+        elapsed=12.0,
+        report=parse_rpt_log(hc_pass_log),
+        captured_lines=hc_pass_log,
+        timings={"test_smoke_init": 1.0, "test_hc_locality": 2.0},
+    )
+    s2_log = [
+        '20:00:02 "[BCOMBAT_TEST] SUITE_START"',
+        '20:00:05 "[BCOMBAT_TEST] PASS test_tasks"',
+        '20:00:05 "[BCOMBAT_TEST] SUITE_DONE total=1 passed=1 failed=0 skipped=0"',
+    ]
+    s2 = ShardResult(
+        spec=ShardSpec(2, ["test_tasks"], False, 17.0),
+        container_name="c2",
+        elapsed=18.0,
+        report=parse_rpt_log(s2_log),
+        captured_lines=s2_log,
+        timings={"test_tasks": 17.0},
+    )
+    m_ok = merge_reports([s2, s1], expected_tests=["test_smoke_init", "test_hc_locality", "test_tasks"])
+    assert m_ok.is_success(require_hc=True), f"Expected merged shards to pass: {m_ok}"
+    assert m_ok.passed == ["test_smoke_init", "test_hc_locality", "test_tasks"]
+
+    m_missing = merge_reports([s1], expected_tests=["test_smoke_init", "test_hc_locality", "test_tasks"])
+    assert not m_missing.is_success(require_hc=True), "Missing expected test must fail merged verdict"
+    assert any("test_tasks: missing" in f for f in m_missing.failed)
+
 
 def cmd_self_test(_args: argparse.Namespace) -> int:
-    """Offline self-test: PBO pack + HEMTT inspect/unpack round-trip + RPT parser unit tests."""
+    """Offline self-test: PBO pack + manifest injection round-trip + sharding & RPT parser unit tests."""
     print("[self-test] 1/3 Checking CBA preset parsing...")
     workshop_ids = parse_preset_workshop_ids(CBA_PRESET_PATH)
     if workshop_ids != ["450814997"]:
@@ -850,18 +1394,42 @@ def cmd_self_test(_args: argparse.Namespace) -> int:
                 )
                 return 1
 
+        # Also verify in-memory test_manifest.sqf injection round-trips cleanly without dirtying MISSION_SRC_DIR.
+        shard_pbo = tmp_path / "shard.VR.pbo"
+        shard_unpack = tmp_path / "shard_unpacked"
+        manifest_bytes = render_test_manifest(["test_smoke_init", "test_tasks"])
+        pack_pbo(MISSION_SRC_DIR, shard_pbo, overrides={"test_manifest.sqf": manifest_bytes})
+        unpack_shard = subprocess.run(
+            ["hemtt", "utils", "pbo", "unpack", str(shard_pbo), str(shard_unpack)],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            env=hemtt_env,
+            check=False,
+        )
+        if unpack_shard.returncode != 0:
+            print(
+                f"[self-test] FAIL: shard PBO unpack failed:\n{unpack_shard.stdout}",
+                file=sys.stderr,
+            )
+            return 1
+        unpacked_manifest = (shard_unpack / "test_manifest.sqf").read_bytes()
+        if unpacked_manifest != manifest_bytes or (MISSION_SRC_DIR / "test_manifest.sqf").exists():
+            print("[self-test] FAIL: shard manifest override verification failed.", file=sys.stderr)
+            return 1
+
         print(
-            f"[self-test]     OK: {len(src_files)} files packed, inspected, and unpacked "
-            f"with byte-for-byte equality."
+            f"[self-test]     OK: {len(src_files)} files + injected shard manifest packed, "
+            f"inspected, and unpacked with byte-for-byte equality."
         )
 
-    print("[self-test] 3/3 Running RPT parser & verdict unit tests...")
+    print("[self-test] 3/3 Running sharding, filtering & RPT parser unit tests...")
     try:
         _run_parser_unit_tests()
     except AssertionError as exc:
-        print(f"[self-test] FAIL: RPT parser assertion failed: {exc}", file=sys.stderr)
+        print(f"[self-test] FAIL: unit test assertion failed: {exc}", file=sys.stderr)
         return 1
-    print("[self-test]     OK: All synthetic pass/fail/script-error/timeout cases passed.")
+    print("[self-test]     OK: All sharding, filtering, merge, and RPT parser cases passed.")
 
     print("[self-test] PASS")
     return 0
@@ -870,6 +1438,7 @@ def cmd_self_test(_args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     default_image = os.environ.get("BCOMBAT_ARMA3_IMAGE", DEFAULT_IMAGE)
     default_volume = os.environ.get("BCOMBAT_ARMA3_VOLUME", DEFAULT_VOLUME)
+    default_jobs = os.environ.get("BCOMBAT_TEST_JOBS", "1")
 
     parser = argparse.ArgumentParser(
         prog="run_tests.py",
@@ -880,9 +1449,25 @@ def build_parser() -> argparse.ArgumentParser:
     # run
     p_run = subparsers.add_parser(
         "run",
-        help="Build mod, pack test mission PBO, run headless Arma 3 test suite (default).",
+        help="Build mod, pack test mission PBO(s), run headless Arma 3 test suite (default).",
     )
-    p_run.add_argument("--hc", action="store_true", help="Launch 1 Headless Client (HC1).")
+    p_run.add_argument("--hc", action="store_true", help="Launch 1 Headless Client (HC1) on the HC shard.")
+    p_run.add_argument(
+        "-j",
+        "--jobs",
+        default=default_jobs,
+        metavar="N|auto",
+        help=(
+            f"Parallel Docker test shards (default: {default_jobs} or $BCOMBAT_TEST_JOBS; "
+            "use `-j 4` or `-j auto` on multi-core hosts)."
+        ),
+    )
+    p_run.add_argument(
+        "-k",
+        "--filter",
+        metavar="EXPR",
+        help="Run only tests matching comma-separated case-insensitive substrings (e.g. `-k phase2,perception`).",
+    )
     p_run.add_argument(
         "--no-build",
         action="store_true",
@@ -892,7 +1477,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--timeout",
         type=int,
         default=DEFAULT_TIMEOUT,
-        help=f"Maximum wall-clock seconds to wait for SUITE_DONE (default: {DEFAULT_TIMEOUT}).",
+        help=f"Maximum wall-clock seconds per shard to wait for SUITE_DONE (default: {DEFAULT_TIMEOUT}).",
     )
     p_run.add_argument(
         "--verbose",
@@ -902,7 +1487,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument(
         "--save-log",
         metavar="PATH",
-        help="Write the full captured container RPT/stdout log to PATH.",
+        help="Write the full captured container RPT/stdout log (sectioned per shard if -j > 1) to PATH.",
     )
     p_run.add_argument(
         "--image",
@@ -936,7 +1521,7 @@ def build_parser() -> argparse.ArgumentParser:
     # self-test
     p_self = subparsers.add_parser(
         "self-test",
-        help="Offline deterministic check of PBO packer (via HEMTT) and RPT log parser.",
+        help="Offline deterministic check of PBO packer (via HEMTT), sharding, and RPT log parser.",
     )
     p_self.set_defaults(func=cmd_self_test)
 
@@ -945,7 +1530,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     raw_argv = list(sys.argv[1:] if argv is None else argv)
-    # Default to `run` when invoked with no subcommand or directly with `run` flags (e.g. `--hc`).
+    # Default to `run` when invoked with no subcommand or directly with `run` flags (e.g. `--hc`, `-j 4`).
     if not raw_argv:
         raw_argv = ["run"]
     elif raw_argv[0] not in SUBCOMMANDS and raw_argv[0] not in ("-h", "--help"):

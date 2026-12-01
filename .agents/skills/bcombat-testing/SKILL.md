@@ -30,13 +30,29 @@ Run tiers in order during any refactor:
    # Dedicated server only (HC test skips cleanly)
    python3 tools/run_tests.py
 
-   # Dedicated server + 1 Headless Client (HC1)
+   # Dedicated server + 1 Headless Client (HC1) — single container
    python3 tools/run_tests.py --hc
 
+   # Parallel sharded run (recommended for full suites on multi-core hosts)
+   # Splits registered tests into balanced shards across isolated containers
+   # (only the HC shard launches HC1 when --hc is set).
+   python3 tools/run_tests.py --hc -j 4
+   python3 tools/run_tests.py --hc -j auto
+
+   # Targeted test iteration (substring/comma filter)
+   python3 tools/run_tests.py --no-build -k phase2
+   python3 tools/run_tests.py --no-build --hc -k hc_locality,mp_hearing
+
    # Useful flags
-   python3 tools/run_tests.py --hc --verbose --save-log /tmp/bcombat-test.rpt --timeout 120
+   python3 tools/run_tests.py --hc -j 4 --verbose --save-log /tmp/bcombat-test.rpt --timeout 120
    python3 tools/run_tests.py --no-build
    ```
+
+   **Parallel Worker Sizing (`-j` / `--jobs` / `BCOMBAT_TEST_JOBS`)**:
+   - Each Arma 3 VR shard container uses ~1–1.5 GB RAM and ~1–2 logical CPUs (with isolated loopback networking, per-run content-hashed shard PBOs via injected `test_manifest.sqf`, and zero mutation of `tools/test_harness/bcombat_test.VR/`).
+   - For full test runs on multi-core, high-RAM workstations (e.g., 12 logical processors / 64 GB RAM), **prefer running in parallel with `-j 4` to `-j 6` (or `-j auto`, which picks `min(6, cpus // 2)`)** — cutting full Dedicated + HC suite wall-clock time from ~125s to ~40–45s.
+   - Shard balancing uses LPT (Longest-Processing-Time-First) bin-packing fed by measured durations cached in `.hemttout/test/timings.json`, and automatically colocates all HC-aware tests (`test_settings_init`, `test_hc_locality`, `test_mp_hearing`) onto a single HC-enabled shard with non-HC warmup tests ordered ahead of HC assertions.
+   - When `--save-log PATH` is passed with `-j > 1`, `PATH` receives all shards in deterministic order separated by `===== SHARD i/N (...) =====` headers.
 
 ## Prerequisites & One-Time Seeding
 

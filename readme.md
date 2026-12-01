@@ -120,9 +120,16 @@ python3 tools/run_tests.py seed
 # Run the headless dedicated-server contract suite (add --hc to include Headless Client HC1)
 python3 tools/run_tests.py
 python3 tools/run_tests.py --hc --verbose
+
+# Run in parallel across isolated containers (e.g. -j 4 or -j auto; ~3x faster on multi-core hosts)
+python3 tools/run_tests.py --hc -j 4
+python3 tools/run_tests.py --hc -j auto
+
+# Run a targeted subset of tests while iterating
+python3 tools/run_tests.py --no-build -k phase2,cover_geometry
 ```
 
-See [`.agents/skills/bcombat-testing/SKILL.md`](.agents/skills/bcombat-testing/SKILL.md) for container mount details, flags (`--no-build`, `--timeout`, `--save-log`, `--image`, `--volume`), and instructions for adding new SQF tests under `tools/test_harness/bcombat_test.VR/tests/`.
+See [`.agents/skills/bcombat-testing/SKILL.md`](.agents/skills/bcombat-testing/SKILL.md) for container mount details, flags (`-j`/`--jobs`, `-k`/`--filter`, `--no-build`, `--timeout`, `--save-log`, `--image`, `--volume`), and instructions for adding new SQF tests under `tools/test_harness/bcombat_test.VR/tests/`.
 
 ---
 

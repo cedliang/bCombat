@@ -30,6 +30,21 @@ private _tests = [
 	["test_mission_compat", "tests\test_mission_compat.sqf"]
 ];
 
+// Optional per-shard test manifest injected into ephemeral PBOs by tools/run_tests.py (-j / -k).
+if (fileExists "test_manifest.sqf") then {
+	private _manifest = call compile preprocessFileLineNumbers "test_manifest.sqf";
+	if (_manifest isEqualType [] && { count _manifest > 0 }) then {
+		private _byName = createHashMap;
+		{ _byName set [_x select 0, _x]; } forEach _tests;
+		private _ordered = [];
+		{
+			private _entry = _byName get _x;
+			if (!isNil "_entry") then { _ordered pushBack _entry; };
+		} forEach _manifest;
+		_tests = _ordered;
+	};
+};
+
 private _passed = 0;
 private _failed = 0;
 private _skipped = 0;
