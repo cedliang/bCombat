@@ -450,6 +450,23 @@ bcombat_fnc_task_rejoin = {
 	if (_handoff isEqualTo []) exitWith {};
 	_handoff params ["_anchor", "_destination", "_priorMove", ["_holdUntil", -1], ["_maxHold", -1]];
 
+	// If the recorded formation leader died or changed groups mid-cover, fall back to a surviving squadmate
+	// (or _unit itself), even before Arma finishes promoting group leadership after a death report.
+	if (!isNull _anchor && { !alive _anchor || { group _anchor != group _unit } }) then {
+		private _fl = formationLeader _unit;
+		if (!isNull _fl && { alive _fl } && { _fl != _unit } && { group _fl == group _unit }) then {
+			_anchor = _fl;
+		} else {
+			private _ldr = leader _unit;
+			if (!isNull _ldr && { alive _ldr } && { _ldr != _unit } && { group _ldr == group _unit }) then {
+				_anchor = _ldr;
+			} else {
+				private _aliveMates = (units group _unit) select { alive _x && { _x != _unit } };
+				_anchor = if (_aliveMates isNotEqualTo []) then { _aliveMates select 0 } else { _unit };
+			};
+		};
+	};
+
 	private _hasAnchor = !isNull _anchor && { alive _anchor } && { group _anchor == group _unit };
 	private _cohesionLimit = bcombat_tightened_formation_max_distance min 25;
 	private _withinAnchor = !_hasAnchor || { _unit distance2D _anchor <= _cohesionLimit };
@@ -463,6 +480,14 @@ bcombat_fnc_task_rejoin = {
 		&& { time < _holdUntil || { (_unit getVariable ["bcombat_suppression_level", 0]) > 25 } };
 	if (_canHold) exitWith {};
 
+	// While the group's engine leader is dead (before radio death-report promotion), Arma ignores
+	// doFollow on stopped subordinates. Keep bcombat_cover_handoff until a living leader takes over.
+	if (
+		currentCommand _unit == "STOP"
+		&& { [_unit] call bcombat_fnc_is_ai_unit }
+		&& { !isNull (leader _unit) && { !alive (leader _unit) } }
+	) exitWith {};
+
 	if (
 		[_unit] call bcombat_fnc_is_ai_unit
 		&& { [_unit] call bcombat_fnc_can_reposition }
@@ -474,8 +499,24 @@ bcombat_fnc_task_rejoin = {
 			if (_priorMove isNotEqualTo []) then {
 				_unit doMove _priorMove;
 			} else {
-				if (_unit == leader _unit && { currentCommand _unit == "STOP" }) then {
-					_unit doFollow _unit;
+				if (currentCommand _unit == "STOP") then {
+					private _rejoinTarget = if (_unit == leader _unit) then {
+						_unit
+					} else {
+						private _fl = formationLeader _unit;
+						private _ldr = leader _unit;
+						if (!isNull _fl && { alive _fl } && { _fl != _unit }) then {
+							_fl
+						} else {
+							if (!isNull _ldr && { alive _ldr } && { _ldr != _unit }) then {
+								_ldr
+							} else {
+								private _aliveMates = (units group _unit) select { alive _x && { _x != _unit } };
+								if (_aliveMates isNotEqualTo []) then { _aliveMates select 0 } else { _unit }
+							}
+						}
+					};
+					_unit doFollow _rejoinTarget;
 				};
 			};
 		};
@@ -506,6 +547,7 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 	};
 	if (
 		_issuedMove isNotEqualTo [] && { local _unit } && { alive _unit }
+		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { currentCommand _unit == "MOVE" }
 		&& { [_unit, _issuedMove] call bcombat_fnc_task_cover_order_intact }
 	) then {
@@ -712,6 +754,12 @@ bcombat_fnc_task_move_to_cover = {
 		if (_previousCover isEqualTo [] && { currentCommand _unit == "MOVE" }) then {
 			_priorMove = (expectedDestination _unit) param [0, []];
 		};
+		// Free subordinates not in FORMATION PLANNED (e.g., executing leader ATTACK or idle in COMBAT)
+		// must still capture their squad leader so cover cleanup never strands them in STOP.
+		if (isNull _anchor && { _priorMove isEqualTo [] } && { _unit != leader _unit }) then {
+			private _fl = formationLeader _unit;
+			_anchor = [leader _unit, _fl] select (!isNull _fl && { alive _fl } && { _fl != _unit });
+		};
 	};
 	_unit setVariable ["bcombat_cover_handoff", [_anchor, _pos, _priorMove]];
 	private _speedCap = getForcedSpeed _unit;
@@ -741,13 +789,18 @@ bcombat_fnc_task_move_to_cover = {
 	};
 	private _ownsMove = [_unit, _pos] call bcombat_fnc_task_cover_order_intact;
 	private _canFinish = [_unit] call bcombat_fnc_is_ai_unit && { [_unit, _pos] call bcombat_fnc_can_move_to_cover };
-	private _arrived = _ownsMove && { _canFinish } && { call _isArrived };
+	private _reached = call _isArrived;
+	if (!_ownsMove && { _reached } && { ((expectedDestination _unit) param [1, ""]) == "FORMATION PLANNED" }) then {
+		_ownsMove = true;
+	};
+	private _arrived = _ownsMove && { _canFinish } && { _reached };
 	private _shouldHold = _arrived && { !isNull _anchor || { _priorMove isNotEqualTo [] } };
 	if (!_arrived) then {
 		[_unit] call bcombat_fnc_cover_blacklist_release;
 	};
 	if (
 		_ownsMove && { [_unit] call bcombat_fnc_is_ai_unit }
+		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { _shouldHold || { !_canFinish } }
 	) then {
 		doStop _unit;
