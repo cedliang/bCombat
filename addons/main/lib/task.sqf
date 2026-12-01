@@ -542,7 +542,7 @@ bcombat_fnc_task_cover_order_intact = {
 	params ["_unit", "_destination"];
 
 	if ([_unit] call bcombat_fnc_is_command_busy) exitWith { false };
-	!(currentCommand _unit in ["MOVE", "ATTACK", "ATTACK AND FIRE"]) || {
+	!(currentCommand _unit in ["MOVE", "ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"]) || {
 		(expectedDestination _unit) params [["_planned", []], ["_mode", ""]];
 		_mode == "DoNotPlan" || { _planned isNotEqualTo [] && { _planned distance2D _destination <= 2 } }
 	}

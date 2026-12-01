@@ -664,8 +664,11 @@ removeAllWeapons _plLdr;
 removeAllWeapons _plEnemy;
 _plLdr disableAI "MOVE";
 _plLdr disableAI "PATH";
+_plLdr disableAI "AUTOCOMBAT";
+_plSub disableAI "AUTOCOMBAT";
 _plLdr setDir 0;
 _plEnemy disableAI "ALL";
+_plGrp setBehaviour "AWARE";
 _plGrp setCombatMode "BLUE";
 _plSub reveal [_plEnemy, 4];
 
@@ -724,12 +727,17 @@ _plSub setVariable ["bcombat_move_to_cover_checktime", -999];
 // 5. Formation subordinate takes nearby micro-cover (<= 15m), arrives occluded, and honors tether rejoin.
 _plWall setPosATL [5820, 2004, 0];
 _plSub setPosATL [5820, 2010, 0];
+[_plSub] call bcombat_fnc_suppression_end;
+_plSub setUnitPos "UP";
+[{ stance _plSub == "STAND" }, 3, 0.05] call BCT_waitUntil;
+_plSub setUnitPos "AUTO";
+_plSub setVariable ["bcombat_suppression_level", 40];
 _plSub doFollow _plLdr;
 private _plReformed1 = [{ [_plSub] call bcombat_fnc_can_move_to_cover }, 4, 0.05] call BCT_waitUntil;
 [_plReformed1, format ["subordinate should return to player formation before live micro-cover test (cmd=%1 dest=%2 fl=%3 ready=%4)", currentCommand _plSub, expectedDestination _plSub, formLeader _plSub, unitReady _plSub]] call BCT_assertTrue;
 _plSub setVariable ["bcombat_move_to_cover_checktime", -999];
 private _plReacted = [_plSub, _plEnemy, true, 65, 0] call bcombat_fnc_react_cover;
-[_plReacted, format ["suppressed formation subordinate in player-led group should take nearby micro-cover (can=%1 hidden=%2 lvl=%3 dest=%4)", [_plSub] call bcombat_fnc_can_move_to_cover, isHidden _plSub, _plSub getVariable ["bcombat_suppression_level", 0], expectedDestination _plSub]] call BCT_assertTrue;
+[_plReacted, format ["suppressed formation subordinate in player-led group should take nearby micro-cover (can=%1 hidden=%2 stance=%3 lvl=%4 dest=%5)", [_plSub] call bcombat_fnc_can_move_to_cover, isHidden _plSub, stance _plSub, _plSub getVariable ["bcombat_suppression_level", 0], expectedDestination _plSub]] call BCT_assertTrue;
 
 private _plArrived = [{
 	!([_plSub] call bcombat_fnc_has_task)
@@ -763,10 +771,15 @@ private _plTetherReleased = [{ currentCommand _plSub != "STOP" && { isNil { _plS
 _plLdr setPosATL [5815, 2015, 0];
 _plSub setPosATL [5820, 2010, 0];
 _plWall setPosATL [5820, 1998, 0];
+[_plSub] call bcombat_fnc_suppression_end;
+_plSub setUnitPos "UP";
+[{ stance _plSub == "STAND" }, 3, 0.05] call BCT_waitUntil;
+_plSub setUnitPos "AUTO";
+_plSub setVariable ["bcombat_suppression_level", 40];
 _plSub doFollow _plLdr;
 [{ [_plSub] call bcombat_fnc_can_move_to_cover }, 4, 0.05] call BCT_waitUntil;
 _plSub setVariable ["bcombat_move_to_cover_checktime", -999];
-[[_plSub, _plEnemy, true, 65, 0] call bcombat_fnc_react_cover, format ["subordinate should start micro-cover sprint before 1-1 cancel (can=%1 dest=%2)", [_plSub] call bcombat_fnc_can_move_to_cover, expectedDestination _plSub]] call BCT_assertTrue;
+[[_plSub, _plEnemy, true, 65, 0] call bcombat_fnc_react_cover, format ["subordinate should start micro-cover sprint before 1-1 cancel (can=%1 hidden=%2 stance=%3 dest=%4)", [_plSub] call bcombat_fnc_can_move_to_cover, isHidden _plSub, stance _plSub, expectedDestination _plSub]] call BCT_assertTrue;
 private _plSprintStarted = [{ currentCommand _plSub == "MOVE" && { getForcedSpeed _plSub == 20 } }, 4, 0.05] call BCT_waitUntil;
 [_plSprintStarted, "micro-cover sprint should enter MOVE before 1-1 Return to Formation"] call BCT_assertTrue;
 sleep 0.2;
@@ -777,6 +790,19 @@ private _plCancelDone = [{ !([_plSub] call bcombat_fnc_has_task) }, 2, 0.05] cal
 [isNil { _plSub getVariable "bcombat_cover_handoff" }, "1-1 cancel mid-sprint must clear bcombat_cover_handoff"] call BCT_assertTrue;
 [_plSub checkAIFeature "AUTOTARGET", "1-1 cancel mid-sprint must restore AUTOTARGET"] call BCT_assertTrue;
 [getForcedSpeed _plSub, -1, "1-1 cancel mid-sprint must restore forceSpeed"] call BCT_assertEqual;
+
+// 7. Player-led subordinate engaging under COMBAT + RED (commandTarget/doTarget) remains cover-eligible.
+_plSub enableAI "AUTOCOMBAT";
+_plGrp setBehaviour "COMBAT";
+_plGrp setCombatMode "RED";
+_plSub setUnitCombatMode "RED";
+_plGrp enableAttack true;
+_plSub commandTarget _plEnemy;
+_plSub doTarget _plEnemy;
+sleep 0.2;
+[[_plSub] call bcombat_fnc_can_move_to_cover, format ["player-led subordinate engaging in COMBAT RED should remain eligible for cover (cmd=%1 dest=%2)", currentCommand _plSub, expectedDestination _plSub]] call BCT_assertTrue;
+[_plSub] call bcombat_fnc_task_clear;
+_plGrp setCombatMode "BLUE";
 
 bcombat_fnc_is_player_led = _origIsPlayerLed;
 BCT_fakePlayerLeader = nil;
