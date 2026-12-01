@@ -77,14 +77,8 @@ bcombat_fnc_unstuck_unit = {
 bcombat_fnc_can_chase_pos = {
 	params ["_unit", "_pos"];
 	private _wp = (group _unit) call bcombat_fnc_group_get_waypoint;
-	if (_wp select 3) exitWith {
-		bcombat_allow_waypointless_chase
-			&& { !(combatMode (group _unit) in ["GREEN", "BLUE"]) }
-			&& { _unit distance2D _pos <= bcombat_waypointless_chase_radius }
-	};
-
-	_unit distance2D _pos <= (bcombat_targeting_max_distance select (combatMode _unit == "RED"))
-		&& { [_unit, _pos, _wp] call bcombat_fnc_unit_can_inspect_pos }
+	[_unit, _pos, _wp, bcombat_waypointless_chase_radius] call bcombat_fnc_unit_can_inspect_pos
+		&& { (_wp select 3) || { _unit distance2D _pos <= (bcombat_targeting_max_distance select (combatMode _unit == "RED")) } }
 };
 
 bcombat_fnc_try_chase_target = {

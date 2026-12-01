@@ -89,7 +89,6 @@ bcombat_fnc_soundalert = {
 					&& { _posDist > 25 }
 					&& { !([_x, _unit] call bcombat_fnc_is_visible) }
 					&& { time - (_x getVariable ["bcombat_investigate_time", -15]) > 15 }
-					&& { [_x, _pos] call bcombat_fnc_unit_can_inspect_pos }
 				) then {
 					private _nenemy = _x findNearestEnemy _x;
 
@@ -112,21 +111,22 @@ bcombat_fnc_investigate = {
 	if (isNull _group) exitWith {};
 
 	private _groupUnits = units _group;
-	private _cnt = floor (random ((count _groupUnits) / 2));
+	private _scoutsSent = 0;
 
 	private _sortable = _groupUnits apply { [_pos distanceSqr _x, _x] };
 	_sortable sort true;
 
 	{
+		if (_scoutsSent >= 2) exitWith {};
 		private _unit = _x select 1;
 
 		if (
-			_cnt < 2
-			&& { local _unit }
-			&& { [_unit] call bcombat_fnc_is_ai_unit }
+			[_unit] call bcombat_fnc_is_ai_unit
 			&& { canFire _unit }
 			&& { [_unit] call bcombat_fnc_can_reposition }
 			&& { !([_unit] call bcombat_fnc_has_task) }
+			&& { !([_unit] call bcombat_fnc_is_command_busy) }
+			&& { isNil { _unit getVariable "bcombat_cover_handoff" } }
 			&& { !([_unit] call bcombat_fnc_is_stopped) }
 			&& { time >= (_unit getVariable ["bcombat_investigate_until", 0]) }
 			&& { [_unit, _pos] call bcombat_fnc_unit_can_inspect_pos }
@@ -143,7 +143,7 @@ bcombat_fnc_investigate = {
 			_unit setVariable ["bcombat_debug_last_move", ["investigate", time]];
 			_unit setVariable ["bcombat_investigate_until", time + 20];
 			_leader setVariable ["bcombat_investigate_time", time];
-			_cnt = _cnt + 1;
+			_scoutsSent = _scoutsSent + 1;
 		};
 	} forEach _sortable;
 };

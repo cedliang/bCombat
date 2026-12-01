@@ -369,7 +369,7 @@ private _catCombat = ["bCombat", "Combat & Fire"];
 [
 	"bcombat_allow_waypointless_chase",
 	"CHECKBOX",
-	["Allow Waypointless Chase", "Allow Target & Chase to pursue known enemies when the group has no active waypoint."],
+	["Waypointless Investigation & Pursuit", "For AI-led groups without an active waypoint, permit Allow Investigation and Allow Target & Chase within their respective distance limits."],
 	_catCombat,
 	true,
 	1

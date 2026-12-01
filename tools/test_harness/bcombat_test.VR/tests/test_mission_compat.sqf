@@ -241,23 +241,22 @@ _wpEnemy disableAI "ALL";
 private _wpGrp = group _wpUnit;
 _wpGrp setCombatMode "RED";
 
-// 6a. Waypointless pursuit has its own bounds. Investigation still needs a waypoint.
+// 6a. One waypointless toggle, independent investigation and pursuit distances.
 private _wpNo = _wpGrp call bcombat_fnc_group_get_waypoint;
-[_wpNo select 1, 0, "waypointless group in RED should have roam radius 0"] call BCT_assertEqual;
-[[_wpUnit, [4480, 2000, 0]] call bcombat_fnc_unit_can_inspect_pos, "waypointless unit should not inspect outside radius"] call BCT_assertFalse;
-
-_wpUnit setVariable ["bcombat_investigate_time", nil];
-[_wpUnit, [4480, 2000, 0], 3] call bcombat_fnc_investigate;
-[isNil { _wpUnit getVariable "bcombat_investigate_time" }, "investigate must not pull waypointless defenders"] call BCT_assertTrue;
-
+[_wpNo select 1, 0, "waypointless movement must not invent a waypoint radius"] call BCT_assertEqual;
+private _sound = _wpUnit getPos [100, 90];
+[[_wpUnit, _sound] call bcombat_fnc_unit_can_inspect_pos, "a waypointless squad may investigate a sound 100m away"] call BCT_assertTrue;
 private _within = _wpUnit getPos [450, 90];
 [[_wpUnit, _within] call bcombat_fnc_can_chase_pos, "default waypointless chase should allow 450m"] call BCT_assertTrue;
 [[_wpUnit, _wpUnit getPos [550, 90]] call bcombat_fnc_can_chase_pos, "default waypointless chase should reject 550m"] call BCT_assertFalse;
+[[_wpUnit, _within] call bcombat_fnc_unit_can_inspect_pos, "450m exceeds the investigation range"] call BCT_assertFalse;
 private _radius = bcombat_waypointless_chase_radius;
 bcombat_waypointless_chase_radius = 300;
 [[_wpUnit, _within] call bcombat_fnc_can_chase_pos, "configured 300m radius should reject 450m"] call BCT_assertFalse;
 bcombat_waypointless_chase_radius = _radius;
 bcombat_allow_waypointless_chase = false;
+[_wpUnit, _sound, 3] call bcombat_fnc_investigate;
+[isNil { _wpUnit getVariable "bcombat_investigate_time" }, "disabled waypointless movement should block nearby scouts"] call BCT_assertTrue;
 [[_wpUnit, _within] call bcombat_fnc_can_chase_pos, "disabled waypointless chase should reject an in-range target"] call BCT_assertFalse;
 bcombat_allow_waypointless_chase = true;
 

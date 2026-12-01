@@ -131,8 +131,24 @@ bcombat_fnc_move_team = {
 
 	if (isNull _unit || { !local _unit } || { !alive _unit } || { !([_unit] call bcombat_fnc_can_reposition) } || { count _pos < 2 }) exitWith {};
 
+	// Snapshot formation membership before doMove can change the engine's plan.
+	private _followers = (units group _unit) select {
+		_x != _unit && { formLeader _x == _unit }
+			&& { [_x] call bcombat_fnc_is_ai_unit }
+			&& { [_x] call bcombat_fnc_can_reposition }
+			&& { currentCommand _x == "" || { [_x] call bcombat_fnc_in_formation } }
+			&& { !([_x] call bcombat_fnc_has_task) }
+			&& { !([_x] call bcombat_fnc_is_stopped) }
+			&& { isNil { _x getVariable "bcombat_cover_handoff" } }
+			&& { time >= (_x getVariable ["bcombat_investigate_until", 0]) }
+	};
+
 	_unit doMove _pos;
 	_unit setVariable ["bcombat_debug_last_move", ["chase", time]];
+	{
+		_x doFollow _unit;
+		_x setVariable ["bcombat_debug_last_move", ["follow chase", time]];
+	} forEach _followers;
 };
 
 bcombat_fnc_stop_clear = {
@@ -270,7 +286,8 @@ bcombat_fnc_unit_can_inspect_pos = {
 	params [
 		["_unit", objNull, [objNull]],
 		["_pos", [], [[]]],
-		["_wpdata", [], [[]]]
+		["_wpdata", [], [[]]],
+		["_waypointlessRadius", bcombat_investigate_max_distance, [0]]
 	];
 
 	if (isNull _unit || { count _pos < 2 }) exitWith { false };
@@ -279,9 +296,12 @@ bcombat_fnc_unit_can_inspect_pos = {
 		_wpdata = (group _unit) call bcombat_fnc_group_get_waypoint;
 	};
 	_wpdata params ["_wpPos", "_wpRadius", "_wpType", "_done"];
-	!_done
-		&& { _wpType in ["MOVE", "SAD", "DESTROY"] }
-		&& { !(combatMode (group _unit) in ["GREEN", "BLUE"]) }
+	if (combatMode (group _unit) in ["GREEN", "BLUE"]) exitWith { false };
+	if (_done) exitWith {
+		bcombat_allow_waypointless_chase && { _unit distance2D _pos <= _waypointlessRadius }
+	};
+
+	_wpType in ["MOVE", "SAD", "DESTROY"]
 		&& { _pos distance2D _wpPos <= (if (_wpRadius > 0) then { _wpRadius } else { bcombat_targeting_max_distance select (combatMode _unit == "RED") }) }
 };
 
