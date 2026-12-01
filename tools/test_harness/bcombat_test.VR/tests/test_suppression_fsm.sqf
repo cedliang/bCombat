@@ -16,6 +16,12 @@ private _baseSd = _unit getVariable "bcombat_skill_sd";
 private _baseCourage = _unit skill "courage";
 private _vis = _unit call bcombat_fnc_visibility_multiplier;
 private _expectedBaseSd = _baseSd * _vis;
+// Dedicated servers can publish the active flag before the next skill readback.
+private _restored = {
+	!([_unit] call bcombat_fnc_suppression_is_active)
+		&& { abs ((_unit skill "aimingAccuracy") - _baseAc) < 0.005 }
+		&& { abs ((_unit skill "spotDistance") - _expectedBaseSd) < 0.005 }
+};
 
 // Mission-configured allowFleeing must not be overridden by bCombat.
 _unit allowFleeing 0.5;
@@ -48,7 +54,7 @@ private _recovered = [{ (_unit getVariable ["bcombat_suppression_level", 40]) < 
 [(_unit skill "aimingAccuracy") < (_baseAc - 0.05), "unit should become heavily suppressed before captive exit test"] call BCT_assertTrue;
 
 _unit setCaptive true;
-private _captiveEnded = [{ !([_unit] call bcombat_fnc_suppression_is_active) }, 4, 0.05] call BCT_waitUntil;
+private _captiveEnded = [_restored, 4, 0.05] call BCT_waitUntil;
 [_captiveEnded, "suppression should exit promptly when unit becomes captive"] call BCT_assertTrue;
 [_unit getVariable ["bcombat_suppression_level", -1], 0, "captive exit should reset bcombat_suppression_level to 0"] call BCT_assertEqual;
 [_unit skill "aimingAccuracy", _baseAc, 0.005, "captive exit should restore baseline aimingAccuracy"] call BCT_assertNear;
@@ -65,7 +71,7 @@ private _veh = createVehicle ["C_Offroad_01_F", [2315, 2000, 0], [], 0, "NONE"];
 [(_unit skill "aimingAccuracy") < (_baseAc - 0.05), "unit should become heavily suppressed before vehicle mount exit test"] call BCT_assertTrue;
 
 _unit moveInCargo _veh;
-private _vehEnded = [{ !([_unit] call bcombat_fnc_suppression_is_active) }, 4, 0.05] call BCT_waitUntil;
+private _vehEnded = [_restored, 4, 0.05] call BCT_waitUntil;
 [_vehEnded, "suppression should exit promptly on vehicle mount"] call BCT_assertTrue;
 [_unit getVariable ["bcombat_suppression_level", -1], 0, "vehicle mount exit should reset bcombat_suppression_level to 0"] call BCT_assertEqual;
 [_unit skill "aimingAccuracy", _baseAc, 0.005, "vehicle mount exit should restore baseline aimingAccuracy"] call BCT_assertNear;
@@ -79,7 +85,7 @@ _unit setPosATL [2300, 2000, 0];
 [(_unit skill "aimingAccuracy") < (_baseAc - 0.05), "unit should become heavily suppressed before bcombat_enable=false exit test"] call BCT_assertTrue;
 
 bcombat_enable = false;
-private _disableEnded = [{ !([_unit] call bcombat_fnc_suppression_is_active) }, 4, 0.05] call BCT_waitUntil;
+private _disableEnded = [_restored, 4, 0.05] call BCT_waitUntil;
 [_disableEnded, "suppression should exit promptly when bcombat_enable becomes false"] call BCT_assertTrue;
 [_unit getVariable ["bcombat_suppression_level", -1], 0, "bcombat_enable=false exit should reset bcombat_suppression_level to 0"] call BCT_assertEqual;
 [_unit skill "aimingAccuracy", _baseAc, 0.005, "bcombat_enable=false exit should restore baseline aimingAccuracy"] call BCT_assertNear;
@@ -97,6 +103,7 @@ if (!_shortAlertEnded) then {
 // --- Deterministic multi-event accumulation & stance wait preservation ---
 _unit allowFleeing 0;
 private _enemy = [east, [2340, 2000, 0]] call BCT_spawnUnit;
+_enemy allowDamage false;
 removeAllWeapons _enemy;
 _enemy disableAI "TARGET";
 _enemy disableAI "AUTOTARGET";
@@ -209,27 +216,31 @@ unassignVehicle _unit;
 deleteVehicle _veh;
 
 private _supGrp = createGroup [west, true];
-private _supLeader = _supGrp createUnit ["B_Soldier_F", [2300, 1995, 0], [], 0, "NONE"];
-private _supUnit = _supGrp createUnit ["B_Soldier_F", [2300, 2000, 0], [], 0, "NONE"];
+private _supLeader = _supGrp createUnit ["B_Soldier_F", [2500, 1995, 0], [], 0, "NONE"];
+private _supUnit = _supGrp createUnit ["B_Soldier_F", [2500, 2000, 0], [], 0, "NONE"];
 _supLeader allowDamage false;
 _supLeader disableAI "ALL";
 _supUnit allowDamage false;
+_supUnit setUnitPos "UP";
 _supUnit disableAI "MOVE";
 _supUnit disableAI "AUTOTARGET";
 _supUnit disableAI "AUTOCOMBAT";
+_supUnit disableAI "FSM";
 _supUnit setDir 180; // facing away from _enemy so danger.fsm / visual cone cannot auto-target
 
-_enemy allowDamage false;
-_enemy setPosATL [2300, 2060, 0];
+_enemy disableAI "MOVE";
+_enemy setUnitPos "UP";
+_enemy setPosATL [2500, 2030, 0];
 
 private _supInit = [_supUnit, 8] call BCT_waitUnitInit;
 [_supInit, "suppress test subordinate should initialize"] call BCT_assertTrue;
 
-_supUnit setCombatMode "BLUE";
+_supGrp setCombatMode "YELLOW";
+_supUnit setUnitCombatMode "BLUE";
 _supUnit reveal [_enemy, 4];
 sleep 0.1;
 
-[combatMode _supUnit, "BLUE", "suppress test unit should be BLUE"] call BCT_assertEqual;
+[unitCombatMode _supUnit, "BLUE", "suppress test unit should be BLUE"] call BCT_assertEqual;
 [isNull (assignedTarget _supUnit), format ["subordinate should start with no assignedTarget (target=%1)", assignedTarget _supUnit]] call BCT_assertTrue;
 
 // BLUE unit must NOT target/suppress.
@@ -238,19 +249,29 @@ sleep 0.15;
 [isNull (assignedTarget _supUnit), format ["BLUE unit must not assign suppress target (target=%1)", assignedTarget _supUnit]] call BCT_assertTrue;
 
 // objNull enemy must NOT suppress even in YELLOW.
-_supUnit setCombatMode "YELLOW";
+_supUnit setUnitCombatMode "YELLOW";
 [_supUnit, objNull, 0.1] call bcombat_fnc_suppress;
 sleep 0.15;
 [isNull (assignedTarget _supUnit), format ["objNull enemy must not assign suppress target (target=%1)", assignedTarget _supUnit]] call BCT_assertTrue;
 
+// A script reveal alone has no personal sighting time. Let the subordinate see the enemy.
+_supUnit setUnitCombatMode "BLUE";
+_supUnit setDir (_supUnit getDir _enemy);
+_supUnit doWatch (ASLToAGL (eyePos _enemy));
+private _seen = [{ ((_supUnit targetKnowledge _enemy) select 2) >= 0 }, 8, 0.1] call BCT_waitUntil;
+[_seen, format ["subordinate should acquire a personal sighting before suppressing (targetAlive=%1 stance=%2 view=%3)", alive _enemy, stance _enemy, [_supUnit, _enemy] call bcombat_fnc_visibility]] call BCT_assertTrue;
+_supUnit setDir 180;
+_supUnit setUnitCombatMode "YELLOW";
+
 // Valid YELLOW unit + enemy assigns target when empty and preserves currentCommand (no SUPPRESS clobber).
-[_supUnit, _enemy, 0.5] call bcombat_fnc_suppress;
+private _issued = [_supUnit, _enemy, 0.5] call bcombat_fnc_suppress;
+[_issued, format ["fresh sighting should allow suppressFor (knowledge=%1, groupMode=%2, unitMode=%3, canFire=%4, assigned=%5, ai=%6)", [_supUnit, _enemy] call bcombat_fnc_get_target_knowledge, combatMode _supGrp, unitCombatMode _supUnit, canFire _supUnit, assignedTarget _supUnit, [_supUnit] call bcombat_fnc_is_ai_unit]] call BCT_assertTrue;
 private _supTargeted = [{ assignedTarget _supUnit == _enemy }, 2, 0.05] call BCT_waitUntil;
 [_supTargeted, format ["bcombat_fnc_suppress should assign _enemy when assignedTarget is null (target=%1)", assignedTarget _supUnit]] call BCT_assertTrue;
 [currentCommand _supUnit != "SUPPRESS", format ["suppressFor must not overwrite currentCommand with SUPPRESS (cmd=%1)", currentCommand _supUnit]] call BCT_assertTrue;
 
 // Existing assignedTarget must not be hijacked by another enemy.
-private _enemy2 = [east, [2310, 2060, 0]] call BCT_spawnUnit;
+private _enemy2 = [east, [2510, 2060, 0]] call BCT_spawnUnit;
 removeAllWeapons _enemy2;
 _enemy2 disableAI "ALL";
 _enemy2 allowDamage false;

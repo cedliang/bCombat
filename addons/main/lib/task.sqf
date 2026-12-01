@@ -210,7 +210,7 @@ bcombat_fnc_task_set = {
 };
 
 bcombat_fnc_task_fire_engage = {
-	params ["_unit", "_state"];
+	params ["_unit", "_state", ["_view", -1]];
 
 	private _enemy = _state get "enemy";
 	private _mode = _state get "mode";
@@ -223,22 +223,26 @@ bcombat_fnc_task_fire_engage = {
 
 	private _mgun = [currentWeapon _unit] call bcombat_fnc_is_mgun;
 	private _speed = vectorMagnitude (velocity _unit);
-	private _visible = [_unit, _enemy] call bcombat_fnc_is_visible;
-
-	if (
-		bcombat_allow_targeting
-		&& { [_unit] call bcombat_fnc_can_reposition }
-		&& { _dist < (bcombat_targeting_max_distance select 0) || { combatMode _unit == "RED" && { _dist < (bcombat_targeting_max_distance select 1) } } }
-		&& { !(isPlayer (leader _unit)) }
-		&& { damage _unit < 0.25 }
-		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
-		&& { random 100 > (_unit getVariable ["bcombat_suppression_level", 0]) }
-	) then {
-		_unit doWatch _enemy;
-		_unit doTarget _enemy;
-	};
+	if (_view < 0) then { _view = [_unit, _enemy] call bcombat_fnc_visibility; };
+	private _visible = _view > bcombat_visibility_threshold;
+	_state set ["visible", _visible];
+	[{ format ["T8 fire-task unit=%1 enemy=%2 mode=%3 view=%4 direct=%5", _unit, _enemy, _mode, _view, _visible] }, 3] call bcombat_fnc_debug;
 
 	if (_visible) then {
+		_unit glanceAt _enemy;
+		_unit doWatch (ASLToAGL (eyePos _enemy));
+		if (
+			bcombat_allow_targeting
+			&& { [_unit] call bcombat_fnc_can_reposition }
+			&& { _dist < (bcombat_targeting_max_distance select 0) || { combatMode _unit == "RED" && { _dist < (bcombat_targeting_max_distance select 1) } } }
+			&& { !(isPlayer (leader _unit)) }
+			&& { damage _unit < 0.25 }
+			&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
+			&& { random 100 > (_unit getVariable ["bcombat_suppression_level", 0]) }
+		) then {
+			_unit doTarget _enemy;
+		};
+
 		private _maxSpeed = [3, 3.5] select (_mode == 2);
 		if (
 			[_unit] call bcombat_fnc_can_reposition
@@ -302,12 +306,8 @@ bcombat_fnc_task_fire_engage = {
 			&& { _dist < (bcombat_suppressive_fire_distance select 1) }
 			&& { _dist > (bcombat_suppressive_fire_distance select 0) }
 		) then {
-			_unit suppressFor 0;
-			if (_mgun) then {
-				[_unit, _enemy, (bcombat_suppressive_fire_duration select 1)] call bcombat_fnc_suppress;
-			} else {
-				[_unit, _enemy, (bcombat_suppressive_fire_duration select 0)] call bcombat_fnc_suppress;
-			};
+			private _duration = bcombat_suppressive_fire_duration select _mgun;
+			[_unit, _enemy, _duration] call bcombat_fnc_suppress;
 		};
 	};
 };
@@ -332,9 +332,6 @@ bcombat_fnc_task_fire_refresh = {
 		_state set ["enemy", _newEnemy];
 		_state set ["enemyDistance", _unit distance _newEnemy];
 	};
-
-	_unit glanceAt _newEnemy;
-	_unit doWatch _newEnemy;
 
 	if (_engaged) then {
 		[_unit, _state] call bcombat_fnc_task_fire_engage;
@@ -472,21 +469,15 @@ bcombat_fnc_task_fire = {
 			_enemy = _atarget;
 			_state set ["enemy", _atarget];
 			_state set ["enemyDistance", _unit distance _atarget];
-			_unit doWatch _atarget;
 		};
 	};
 
-	private _dist = _unit distance _enemy;
-	private _visible = [_unit, _enemy] call bcombat_fnc_is_visible;
-
 	if (bcombat_debug_enable && { 6 in bcombat_debug_levels }) then {
+		private _dist = _unit distance _enemy;
+		private _visible = [_unit, _enemy] call bcombat_fnc_is_visible;
 		private _msg = format ["bcombat_fnc_task_fire() - BEGIN, unit=%1, enemy=%2, distance=%3, mode=%4, vis=%5, firetime=%6", _unit, _enemy, _dist, _mode, _visible, _unit getVariable ["bcombat_fire_time", 0]];
 		[_msg, 6] call bcombat_fnc_debug;
 	};
-
-	_unit glanceAt _enemy;
-	_unit doWatch _enemy;
-	sleep 0.01;
 
 	if (
 		[_unit] call bcombat_fnc_is_ai_unit
@@ -509,6 +500,24 @@ bcombat_fnc_task_fire = {
 			private _minEnd = _state get "engageUntil";
 			private _stopped = _state get "paused";
 
+			if (_curEnemy != _contactEnemy) then {
+				_contactEnemy = _curEnemy;
+				_lastContact = time;
+			};
+			if (time >= _nextContactCheck) then {
+				_nextContactCheck = time + 1;
+				private _view = [_unit, _curEnemy] call bcombat_fnc_visibility;
+				if (_view > bcombat_visibility_threshold) then {
+					_lastContact = time;
+				} else {
+					// One suppression decision when a direct engagement loses sight.
+					if (_state getOrDefault ["visible", false]) then {
+						_state set ["visible", false];
+						[_unit, _state, _view] call bcombat_fnc_task_fire_engage;
+					};
+				};
+			};
+
 			if (!_stopped) exitWith {
 				time >= _minEnd
 			};
@@ -522,14 +531,6 @@ bcombat_fnc_task_fire = {
 
 			if (time >= _t2) exitWith { true };
 			if (time < _stopCheckDelay) exitWith { false };
-			if (_curEnemy != _contactEnemy) then {
-				_contactEnemy = _curEnemy;
-				_lastContact = time;
-			};
-			if (time >= _nextContactCheck) then {
-				_nextContactCheck = time + 1;
-				if ([_unit, _curEnemy] call bcombat_fnc_is_visible) then { _lastContact = time; };
-			};
 
 			(_overwatch && { ((leader _unit) distance _unit) > (bcombat_stop_overwatch_max_distance select 1) || { leader _unit == _unit } })
 				|| { time - _lastContact > _dt }

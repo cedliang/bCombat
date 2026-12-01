@@ -3,37 +3,46 @@
 // ----------------------------------------
 // Visibility raycasts, bearings, perception, and reveal helpers.
 
+// VIEW attenuation is continuous, even inside a smoke cloud.
+bcombat_visibility_threshold = 0.5;
+bcombat_target_memory_seconds = 12;
+
+// Group reports and scripted reveal can give a position without a personal sighting.
+// Age -1 means the engine has no sighting time. Positions from targetKnowledge are ASL.
+bcombat_fnc_get_target_knowledge = {
+	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
+	if (isNull _unit || { isNull _enemy }) exitWith { [false, -1, 1000, []] };
+	private _knowledge = _unit targetKnowledge _enemy;
+	_knowledge params ["_groupKnows", "_unitKnows", "_lastSeen", "", "", "_error", "_posASL"];
+	[_groupKnows || _unitKnows, if (_lastSeen < 0) then { -1 } else { (time - _lastSeen) max 0 }, _error, _posASL]
+};
+
 bcombat_fnc_knprec = {
 	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
-	(_unit getHideFrom _enemy) distance _enemy
+	if (isNull _unit || { isNull _enemy }) exitWith { 1000 };
+	(_unit targetKnowledge _enemy) select 5
+};
+
+bcombat_fnc_visibility = {
+	params [["_observer", objNull, [objNull]], ["_target", objNull, [objNull]]];
+	if (isNull _observer || { isNull _target }) exitWith { 0 };
+	private _view = [_observer, "VIEW", _target];
+	private _score = _view checkVisibility [eyePos _observer, eyePos _target];
+	if (_score <= bcombat_visibility_threshold && { _observer distanceSqr _target < 22500 }) then {
+		_score = _score max (_view checkVisibility [aimPos _observer, aimPos _target]);
+	};
+	_score
 };
 
 bcombat_fnc_is_visible = {
-	params [["_o1", objNull, [objNull]], ["_o2", objNull, [objNull]]];
-
-	private _eye1 = eyePos _o1;
-	private _eye2 = eyePos _o2;
-
-	if (terrainIntersectASL [_eye1, _eye2]) exitWith { false };
-
-	if (lineIntersects [_eye1, _eye2, _o1, _o2]) exitWith {
-		if ((_o1 distanceSqr _o2) < 22500) then {
-			!(lineIntersects [aimPos _o1, aimPos _o2, _o1, _o2])
-		} else {
-			false
-		};
-	};
-
-	true
+	(_this call bcombat_fnc_visibility) > bcombat_visibility_threshold
 };
 
 bcombat_fnc_is_visible_head = {
-	params [["_o1", objNull, [objNull]], ["_o2", objNull, [objNull]]];
-
-	private _eye1 = eyePos _o1;
-	private _aim2 = aimPos _o2;
-
-	!(terrainIntersectASL [_eye1, _aim2]) && { !(lineIntersects [_eye1, _aim2, _o1, _o2]) }
+	params [["_observer", objNull, [objNull]], ["_target", objNull, [objNull]]];
+	!isNull _observer && { !isNull _target } && {
+		([_observer, "VIEW", _target] checkVisibility [eyePos _observer, aimPos _target]) > bcombat_visibility_threshold
+	}
 };
 
 bcombat_fnc_is_visible_simple = {
@@ -81,7 +90,7 @@ bcombat_fnc_reveal = {
 
 	private _visible = [_unit, _enemy] call bcombat_fnc_is_visible;
 	private _p = _unit getHideFrom _enemy;
-	private _prc = _p distance _enemy;
+	private _prc = [_unit, _enemy] call bcombat_fnc_knprec;
 	private _dist = _unit distance _enemy;
 	private _ang = [_unit, _enemy] call bcombat_fnc_relativeDirTo; // (0-180)
 	private _isSilenced = [_enemy, currentWeapon _enemy] call bcombat_fnc_weapon_is_silenced;
@@ -101,7 +110,10 @@ bcombat_fnc_reveal = {
 		if (!_visible) then { _rv = _rv * 0.25; };
 		if (_isSilenced) then { _rv = _rv * 0.25; };
 
-		_unit reveal [_enemy, _rv max 0.01];
+		_rv = _rv max 0.01;
+		if (_visible || { (_unit knowsAbout _enemy) < _rv }) then {
+			_unit reveal [_enemy, _rv];
+		};
 
 		if (_dist > 0 && { _prc / _dist < 0.5 } && { !([_unit] call bcombat_fnc_has_task) }) then {
 			_unit glanceAt _p;

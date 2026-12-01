@@ -218,14 +218,14 @@ bcombat_fnc_react_return_fire = {
 			&& { _dist > (bcombat_suppressive_fire_distance select 0) }
 			&& { _dist < (bcombat_suppressive_fire_distance select 1) }
 		) then {
-			"bcombat_stats_suppress" call bcombat_fnc_increment_player_stat;
-
 			private _duration = if ([currentWeapon _unit] call bcombat_fnc_is_mgun) then {
 				bcombat_suppressive_fire_duration select 1
 			} else {
 				bcombat_suppressive_fire_duration select 0
 			};
-			[_unit, _shooter, _duration] call bcombat_fnc_suppress;
+			if ([_unit, _shooter, _duration] call bcombat_fnc_suppress) then {
+				"bcombat_stats_suppress" call bcombat_fnc_increment_player_stat;
+			};
 			_unit setVariable ["bcombat_return_fire_checktime", time];
 		};
 	};
@@ -687,23 +687,29 @@ bcombat_fnc_suppression_ensure_pfh = {
 bcombat_fnc_suppress = {
 	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]], ["_duration", 0.1, [0]]];
 
-	if (bcombat_debug_enable && { 40 in bcombat_debug_levels }) then {
-		private _msg = format ["bcombat_fnc_suppress() - unit=%1, enemy=%2, duration=%3", _unit, _enemy, _duration];
-		[_msg, 40] call bcombat_fnc_debug;
-	};
+	if (!([_unit] call bcombat_fnc_is_ai_unit) || { isNull _enemy } || { !canFire _unit }
+		|| { !([_unit] call bcombat_fnc_may_open_fire) } || { [_unit] call bcombat_fnc_is_command_busy }
+	) exitWith { false };
 
-	if (
-		[_unit] call bcombat_fnc_is_ai_unit
-		&& { !isNull _enemy }
-		&& { canFire _unit }
-		&& { [_unit] call bcombat_fnc_may_open_fire }
-		&& { !([_unit] call bcombat_fnc_is_command_busy) }
-	) then {
-		if (bcombat_allow_targeting && { isNull (assignedTarget _unit) }) then {
-			_unit doTarget _enemy;
+	private _assigned = assignedTarget _unit;
+	if (!isNull _assigned && { _assigned != _enemy }) exitWith { false };
+
+	private _knowledge = [_unit, _enemy] call bcombat_fnc_get_target_knowledge;
+	_knowledge params ["_known", "_age", "_error", "_posASL"];
+	private _fresh = _known && { _age >= 0 && _age < bcombat_target_memory_seconds };
+	[{ format ["T8 suppress unit=%1 enemy=%2 fresh=%3 age=%4 error=%5 posASL=%6", _unit, _enemy, _fresh, _age, _error, _posASL] }, 3] call bcombat_fnc_debug;
+	if (!_fresh) exitWith { false };
+
+	if (bcombat_allow_targeting) then {
+		if ([_unit, _enemy] call bcombat_fnc_is_visible) then {
+			if (isNull _assigned) then { _unit doTarget _enemy; };
+		} else {
+			_unit doWatch (ASLToAGL _posASL);
 		};
-		_unit suppressFor _duration;
 	};
+	_unit suppressFor _duration;
+	[{ format ["bcombat_fnc_suppress() - unit=%1, enemy=%2, duration=%3", _unit, _enemy, _duration] }, 40] call bcombat_fnc_debug;
+	true
 };
 
 bcombat_fnc_stance_set = {

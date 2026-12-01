@@ -196,7 +196,8 @@ if (_hcReady) then {
 	}] call CBA_fnc_addEventHandler;
 	private _testProjEH = addMissionEventHandler ["ProjectileCreated", {
 		params ["_proj"];
-		if (!local _proj && { _proj isKindOf "GrenadeHand" }) then {
+		// Other HC-owned soldiers can throw grenades during this trial.
+		if (!local _proj && { typeOf _proj == "mini_Grenade" } && { _proj distance2D [3520, 3160] < 15 }) then {
 			BCT_remoteGrenadeHooked = BCT_remoteGrenadeHooked + 1;
 			[BCT_remoteGrenadeShooter, "Throw", "MiniGrenadeMuzzle", "MiniGrenadeMuzzle", "mini_Grenade", "MiniGrenade", _proj] call bcombat_fnc_eh_fired;
 		};

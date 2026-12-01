@@ -100,7 +100,13 @@ bcombat_fnc_handle_grenade = {
 		if (
 			!(isNull _enemy)
 			&& { [_unit, _enemy] call bcombat_fnc_is_enemy }
-			&& { [_unit, _enemy] call bcombat_fnc_knprec < 5 }
+			&& {
+				private _knowledge = [_unit, _enemy] call bcombat_fnc_get_target_knowledge;
+				_knowledge params ["_known", "_age", "_error"];
+				private _eligible = _known && { _age >= 0 && _age < bcombat_target_memory_seconds } && { _error < 5 };
+				[{ format ["T8 frag-memory unit=%1 enemy=%2 eligible=%3 age=%4 error=%5", _unit, _enemy, _eligible, _age, _error] }, 3] call bcombat_fnc_debug;
+				_eligible
+			}
 			&& { [_enemy] call bcombat_fnc_is_on_foot }
 			&& { vectorMagnitude (velocity _enemy) < 3 }
 			&& { !(bcombat_grenades_no_los_only) || { !([_unit, _enemy] call bcombat_fnc_is_visible_simple) } }

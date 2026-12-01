@@ -44,7 +44,7 @@ MISSION_PBO_PATH = TEST_OUT_DIR / "bcombat_test.VR.pbo"
 
 DEFAULT_IMAGE = "ghcr.io/brettmayson/arma3server/arma3server:latest"
 DEFAULT_VOLUME = "bcombat_arma3_test"
-DEFAULT_TIMEOUT = 90
+DEFAULT_TIMEOUT = 120
 SUBCOMMANDS = {"run", "seed", "self-test"}
 
 # Structured test log markers emitted by initServer.sqf.

@@ -105,7 +105,7 @@ bcombat_fnc_process_danger_queue = {
 	private _timeout_max = 0;
 	private _processed = [];
 	private _ret = [];
-	private _targets = nil;
+	private _hadContact = nil;
 
 	private _dictionary = [
 		[bcombat_penalty_enemy_contact, 0, (15 + random 15), (60 + random 30)],	// 0 DCEnemyDetected
@@ -163,11 +163,21 @@ bcombat_fnc_process_danger_queue = {
 			_priority >= 0
 			&& { !(_cause in [1, 6]) }
 			&& { isNull _enemy || { vehicle _unit != vehicle _enemy } }
-			&& { _cause != 0 || { if (isNil "_targets") then { _targets = _unit nearTargets 500; }; _targets isEqualTo [] } }
 			&& { !(_cause in [0, 3, 8]) || { !isNull _enemy } }
 			&& { bcombat_danger_max_distance < 0 || { _unit distance _dangerPos < bcombat_danger_max_distance } }
 			&& { _processed find _hash == -1 }
 		) then {
+			if (_cause == 0) then {
+				if (isNil "_hadContact") then {
+					// The engine can already list the enemies first reported in this batch.
+					private _detected = (_queue select { (_x param [0, -1]) == 0 }) apply { _x param [3, objNull] };
+					private _recent = _unit targets [true, 500, [], bcombat_target_memory_seconds];
+					_hadContact = (_recent - _detected) findIf { alive _x } >= 0;
+				};
+				[{ format ["T8 contact unit=%1 enemy=%2 first=%3", _unit, _enemy, !_hadContact] }, 3] call bcombat_fnc_debug;
+				if (_hadContact) then { continue };
+				_hadContact = true;
+			};
 			_processed pushBack _hash;
 			private _c = _dictionary select _cause;
 			private _p = _c select 0;
@@ -243,14 +253,16 @@ bcombat_fnc_danger_handle_queue = {
 		|| { _topCause in [0, 3] && { _ang < 75 } && { [_unit, _topEnemy] call bcombat_fnc_knprec < 2 } }
 	) exitWith {};
 
-	private _visible = [_unit, _topEnemy] call bcombat_fnc_is_visible;
+	private _view = [_unit, _topEnemy] call bcombat_fnc_visibility;
+	if (_view <= bcombat_visibility_threshold) exitWith {
+		[{ format ["T8 danger unit=%1 enemy=%2 cause=%3 view=%4 direct=false", _unit, _topEnemy, _topCause, _view] }, 3] call bcombat_fnc_debug;
+	};
 	private _dist = _unit distance _topEnemy;
 	private _speed = vectorMagnitude (velocity _unit);
 	private _expDest = expectedDestination _unit;
 
 	if (
 		canFire _unit
-		&& { _visible }
 		&& { !(fleeing _unit) }
 		&& { !(captive _unit) }
 		&& { _speed <= 3.5 || { _dist < 50 } || { (assignedTarget _unit) == _topEnemy } }

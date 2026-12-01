@@ -68,6 +68,7 @@ bCombat registers all settings via **CBA Settings** (`CBA_fnc_addSetting`) durin
 - **Startup log & diagnostics**:
   - Every instance emits a startup line in the RPT with an explicit role tag (`SP`, `HOST`, `DEDICATED`, `HC`, or `CLIENT`):
     `[bcombat] role=DEDICATED version=1.19 config=CBA enable=true detector=native debugEnable=true debugChat=false debugLevels=[0] filePatching=false`
+  - To monitor perception, turn on **Enable Debug Logging** and include `3` in **Debug Levels** on the machine that owns the AI. Filter its RPT for `T8`. The fire-task and danger messages show the VIEW score (above `0.5` permits direct fire). Suppression and frag messages show seconds since the soldier last saw the contact (`-1` means never seen) and the engine's estimated position error in metres. At 12 seconds bCombat stops using that sighting to start suppression or select a frag target. The contact message shows whether a detection counted as first contact.
   - **Compatibility note**: Legacy `bDetect`, custom `HandleDamage`/`Killed` damage handlers, and custom surrender/fleeing scripts have been removed. Remove any obsolete `bdetect_*`, `bcombat_ballistics_native_handler`, `bcombat_damage_multiplier`, `bcombat_allow_friendly_capped_damage`, `bcombat_allow_fleeing`, or `bcombat_allow_surrender` overrides from `cba_settings.sqf`.
 
 ---
