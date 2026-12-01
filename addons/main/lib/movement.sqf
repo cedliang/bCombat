@@ -341,14 +341,19 @@ bcombat_fnc_can_move_to_cover = {
 		private _cmd = currentCommand _unit;
 		(expectedDestination _unit) params [["_planned", []], ["_planMode", ""]];
 		private _hasPlanPos = _planned isEqualType [] && { count _planned >= 2 } && { (_planned select [0, 2]) isNotEqualTo [0, 0] };
-		private _inPlayerFormation = _unit != leader _unit
-			&& { _unit != formLeader _unit }
+		private _playerOrderFree = _unit != leader _unit
 			&& { !(stopped _unit) }
 			&& {
-				(_cmd == "" && { _planMode in ["DoNotPlanFormation", "FORMATION PLANNED"] || { _planMode == "DoNotPlan" && { _hasPlanPos } } })
-					|| { _cmd == "MOVE" && { _planMode in ["DoNotPlanFormation", "FORMATION PLANNED"] } }
+				_cmd in ["ATTACK", "ATTACK AND FIRE", "FIRE"]
+					|| {
+						_unit != formLeader _unit
+							&& {
+								(_cmd == "" && { _planMode in ["DoNotPlanFormation", "FORMATION PLANNED"] || { _planMode == "DoNotPlan" && { _hasPlanPos } } })
+									|| { _cmd == "MOVE" && { _planMode in ["DoNotPlanFormation", "FORMATION PLANNED"] } }
+							}
+					}
 			};
-		_inPlayerFormation || { !isNil { _unit getVariable "bcombat_cover_handoff" } }
+		_playerOrderFree || { !isNil { _unit getVariable "bcombat_cover_handoff" } }
 	};
 
 	((group _unit) call bcombat_fnc_group_get_waypoint) params ["_wpPos", "_radius", "_type", "_done"];

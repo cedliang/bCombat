@@ -778,6 +778,29 @@ private _plCancelDone = [{ !([_plSub] call bcombat_fnc_has_task) }, 2, 0.05] cal
 [_plSub checkAIFeature "AUTOTARGET", "1-1 cancel mid-sprint must restore AUTOTARGET"] call BCT_assertTrue;
 [getForcedSpeed _plSub, -1, "1-1 cancel mid-sprint must restore forceSpeed"] call BCT_assertEqual;
 
+// 7. Player-led subordinate executing ATTACK / ATTACK AND FIRE / FIRE is also allowed to take cover.
+_plWall setPosATL [5820, 2004, 0];
+_plSub setPosATL [5820, 2010, 0];
+_plGrp setBehaviour "COMBAT";
+_plGrp setCombatMode "RED";
+_plSub setUnitCombatMode "RED";
+_plGrp enableAttack true;
+_plEnemy setCaptive false;
+_plGrp reveal [_plEnemy, 4];
+_plSub commandTarget _plEnemy;
+_plSub commandFire _plEnemy;
+private _plAttacking = [{ currentCommand _plSub in ["ATTACK", "ATTACK AND FIRE", "FIRE"] }, 4, 0.05] call BCT_waitUntil;
+[_plAttacking, format ["player-led subordinate should enter ATTACK/FIRE for cover-during-attack check (cmd=%1)", currentCommand _plSub]] call BCT_assertTrue;
+if (_plAttacking) then {
+	[[_plSub] call bcombat_fnc_can_move_to_cover, "player-led subordinate in ATTACK should pass bcombat_fnc_can_move_to_cover"] call BCT_assertTrue;
+	[_plSub] call bcombat_fnc_task_clear;
+	_plSub setVariable ["bcombat_move_to_cover_checktime", -999];
+	[[_plSub, _plEnemy, true, 65, 0] call bcombat_fnc_react_cover, format ["player-led subordinate in ATTACK should accept react_cover (cmd=%1 task=%2)", currentCommand _plSub, [_plSub] call bcombat_fnc_task_get_name]] call BCT_assertTrue;
+	_plEnemy setCaptive true;
+	_plGrp setCombatMode "BLUE";
+	[_plSub] call bcombat_fnc_task_clear;
+};
+
 bcombat_fnc_is_player_led = _origIsPlayerLed;
 BCT_fakePlayerLeader = nil;
 bcombat_allow_player_group_cover = _savedAllowPlayerCover;
