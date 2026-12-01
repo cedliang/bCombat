@@ -242,7 +242,7 @@ bcombat_fnc_stop = {
 			&& { leader _unit distance _unit < (bcombat_stop_overwatch_max_distance select 0) }
 			&& { random 100 > _unit getVariable ["bcombat_suppression_level", 0] };
 
-		[_unit, "bcombat_stop_ai_state", [[], ["TARGET"]] select _overwatch, true] call bcombat_fnc_save_ai_state;
+		[_unit, "bcombat_stop_ai_state", [[], ["TARGET"]] select _overwatch, true, 0] call bcombat_fnc_save_ai_state;
 		_unit forceSpeed 0;
 		if (_overwatch) then {
 			_unit setVariable ["bcombat_stop_overwatch", true];
@@ -301,8 +301,12 @@ bcombat_fnc_unit_can_inspect_pos = {
 		bcombat_allow_waypointless_chase && { _unit distance2D _pos <= _waypointlessRadius }
 	};
 
-	_wpType in ["MOVE", "SAD", "DESTROY"]
-		&& { _pos distance2D _wpPos <= (if (_wpRadius > 0) then { _wpRadius } else { bcombat_targeting_max_distance select (combatMode _unit == "RED") }) }
+	if !(_wpType in ["MOVE", "SAD", "DESTROY"]) exitWith { false };
+	if (_wpRadius > 0) exitWith { _pos distance2D _wpPos <= _wpRadius };
+
+	private _range = bcombat_targeting_max_distance select (combatMode _unit == "RED");
+	_pos distance2D _wpPos <= _range
+		|| { _unit distance2D _pos <= _range && { (_pos distance2D _wpPos) <= ((_unit distance2D _wpPos) + 50) } }
 };
 
 bcombat_fnc_group_get_waypoint = {
@@ -330,6 +334,7 @@ bcombat_fnc_can_move_to_cover = {
 	if (_done) exitWith { true };
 	if (_type in ["MOVE", "SAD", "DESTROY"]) exitWith { true };
 
-	_type in ["HOLD", "SENTRY", "GUARD"]
-		&& { _radius <= 0 || { _pos isEqualTo [] } || { _pos distance2D _wpPos <= _radius } }
+	if !(_type in ["HOLD", "SENTRY", "GUARD"]) exitWith { false };
+	private _bound = if (_radius > 0) then { _radius } else { (bcombat_cover_radius select 0) max (bcombat_cover_radius select 1) };
+	_pos isEqualTo [] || { _pos distance2D _wpPos <= _bound }
 };

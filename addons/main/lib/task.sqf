@@ -230,7 +230,7 @@ bcombat_fnc_task_fire_engage = {
 
 	if (_visible) then {
 		_unit glanceAt _enemy;
-		_unit doWatch (ASLToAGL (eyePos _enemy));
+		_unit doWatch _enemy;
 		if (
 			bcombat_allow_targeting
 			&& { [_unit] call bcombat_fnc_can_reposition }
@@ -298,6 +298,7 @@ bcombat_fnc_task_fire_engage = {
 		_unit suppressFor 0;
 		_unit doFire _enemy;
 	} else {
+		private _suppressed = false;
 		if (
 			bcombat_allow_suppressive_fire
 			&& { _mode == 1 }
@@ -307,7 +308,13 @@ bcombat_fnc_task_fire_engage = {
 			&& { _dist > (bcombat_suppressive_fire_distance select 0) }
 		) then {
 			private _duration = bcombat_suppressive_fire_duration select _mgun;
-			[_unit, _enemy, _duration] call bcombat_fnc_suppress;
+			_suppressed = [_unit, _enemy, _duration] call bcombat_fnc_suppress;
+		};
+		if (!_suppressed) then {
+			([_unit, _enemy] call bcombat_fnc_get_target_knowledge) params ["_known", "_age", "", "_posASL"];
+			if (_known && { _age >= 0 } && { _age < bcombat_target_memory_seconds } && { _posASL isNotEqualTo [0, 0, 0] }) then {
+				_unit doWatch (ASLToAGL _posASL);
+			};
 		};
 	};
 };
@@ -359,21 +366,27 @@ bcombat_fnc_task_rejoin = {
 
 	private _handoff = _unit getVariable ["bcombat_cover_handoff", []];
 	if (_handoff isEqualTo []) exitWith {};
-	_handoff params ["_anchor", "_destination", "_priorMove", ["_holdUntil", -1]];
-	if (_holdUntil >= 0
+	_handoff params ["_anchor", "_destination", "_priorMove", ["_holdUntil", -1], ["_maxHold", -1]];
+
+	private _hasAnchor = !isNull _anchor && { alive _anchor } && { group _anchor == group _unit };
+	private _cohesionLimit = bcombat_tightened_formation_max_distance min 25;
+	private _withinAnchor = !_hasAnchor || { _unit distance2D _anchor <= _cohesionLimit };
+	private _canHold = _holdUntil >= 0
+		&& { time < _maxHold }
+		&& { _hasAnchor || { _priorMove isNotEqualTo [] } }
+		&& { _withinAnchor }
 		&& { [_unit] call bcombat_fnc_is_ai_unit }
 		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { [_unit, _destination] call bcombat_fnc_task_cover_order_intact }
-		&& { alive _anchor && { group _anchor == group _unit } }
-		&& { _unit distance2D _anchor <= bcombat_tightened_formation_max_distance }
-		&& { time < _holdUntil || { (_unit getVariable ["bcombat_suppression_level", 0]) > 0 } || { !isNull (_unit findNearestEnemy _unit) } }
-	) exitWith {};
+		&& { time < _holdUntil || { (_unit getVariable ["bcombat_suppression_level", 0]) > 25 } };
+	if (_canHold) exitWith {};
+
 	if (
 		[_unit] call bcombat_fnc_is_ai_unit
 		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { [_unit, _destination] call bcombat_fnc_task_cover_order_intact }
 	) then {
-		if (!isNull _anchor && { alive _anchor } && { group _anchor == group _unit }) then {
+		if (_hasAnchor) then {
 			_unit doFollow _anchor;
 		} else {
 			if (_priorMove isNotEqualTo []) then {
@@ -493,6 +506,7 @@ bcombat_fnc_task_fire = {
 		waitUntil {
 			sleep 0.1;
 			if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { true };
+			if !([_unit] call bcombat_fnc_may_open_fire) exitWith { true };
 			if (_canReposition && { !([_unit] call bcombat_fnc_can_reposition) }) exitWith { true };
 
 			private _curEnemy = _state get "enemy";
@@ -509,8 +523,11 @@ bcombat_fnc_task_fire = {
 				private _view = [_unit, _curEnemy] call bcombat_fnc_visibility;
 				if (_view > bcombat_visibility_threshold) then {
 					_lastContact = time;
+					if !(_state getOrDefault ["visible", false]) then {
+						[_unit, _state, _view] call bcombat_fnc_task_fire_engage;
+					};
 				} else {
-					// One suppression decision when a direct engagement loses sight.
+					// One suppression / watch-pin decision when a direct engagement loses sight.
 					if (_state getOrDefault ["visible", false]) then {
 						_state set ["visible", false];
 						[_unit, _state, _view] call bcombat_fnc_task_fire_engage;
@@ -615,9 +632,10 @@ bcombat_fnc_task_move_to_cover = {
 	private _ownsMove = [_unit, _pos] call bcombat_fnc_task_cover_order_intact;
 	private _canFinish = [_unit] call bcombat_fnc_is_ai_unit && { [_unit, _pos] call bcombat_fnc_can_move_to_cover };
 	private _arrived = _ownsMove && { _canFinish } && { _unit distance _pos <= 2 };
+	private _shouldHold = _arrived && { !isNull _anchor || { _priorMove isNotEqualTo [] } };
 	if (
 		_ownsMove && { [_unit] call bcombat_fnc_is_ai_unit }
-		&& { (_arrived && { !isNull _anchor }) || { !_canFinish } }
+		&& { _shouldHold || { !_canFinish } }
 	) then {
 		doStop _unit;
 		if (!_arrived) then { _unit setVariable ["bcombat_debug_cover_stop", time]; };
@@ -629,8 +647,10 @@ bcombat_fnc_task_move_to_cover = {
 			private _perceivedPos = _unit getHideFrom _threat;
 			if (_perceivedPos isNotEqualTo [0, 0, 0]) then { _unit doWatch _perceivedPos; };
 		};
-		if (!isNull _anchor) then {
-			(_unit getVariable "bcombat_cover_handoff") set [3, time + 3 + random 3];
+		if (_shouldHold) then {
+			private _handoff = _unit getVariable "bcombat_cover_handoff";
+			_handoff set [3, time + 3 + random 3];
+			_handoff set [4, time + 12];
 		};
 	};
 	[_unit, _thisScript] call bcombat_fnc_task_self_clear;

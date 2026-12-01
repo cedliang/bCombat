@@ -79,7 +79,7 @@ class FSM
           priority = 1.000000;
           to="Stop_to_fire";
           precondition = /*%FSM<CONDPRECONDITION""">*/""/*%FSM</CONDPRECONDITION""">*/;
-          condition=/*%FSM<CONDITION""">*/"_dangerCause == 8 && { local _this } && { isNull objectParent _this } && { combatMode _this in [""RED"", ""YELLOW""] } && { getForcedSpeed _this < 0 }"/*%FSM</CONDITION""">*/;
+          condition=/*%FSM<CONDITION""">*/"_dangerCause == 8 && { local _this } && { isNull objectParent _this } && { combatMode (group _this) in [""RED"", ""YELLOW""] } && { unitCombatMode _this in [""RED"", ""YELLOW""] } && { getForcedSpeed _this < 0 }"/*%FSM</CONDITION""">*/;
           action=/*%FSM<ACTION""">*/""/*%FSM</ACTION""">*/;
         };
         /*%FSM</LINK>*/

@@ -117,7 +117,7 @@ bcombat_fnc_try_chase_target = {
 
 bcombat_fnc_release_urban_attack = {
 	params ["_grp"];
-	if (_grp getVariable ["bcombat_urban_attack_disabled", false]) then {
+	if (local _grp && { _grp getVariable ["bcombat_urban_attack_disabled", false] }) then {
 		_grp enableAttack true;
 		_grp setVariable ["bcombat_urban_attack_disabled", nil, true];
 	};
@@ -158,7 +158,7 @@ bcombat_fnc_try_cqb_radar = {
 };
 
 bcombat_fnc_try_combat_actions = {
-	params ["_unit", "_enemy"];
+	params ["_unit", "_enemy", ["_holdingCover", false]];
 
 	if ([_unit] call bcombat_fnc_has_task) exitWith {};
 
@@ -166,7 +166,7 @@ bcombat_fnc_try_combat_actions = {
 
 	if (
 		bcombat_allow_grenades
-		&& { combatMode _unit in ["RED", "YELLOW"] }
+		&& { [_unit] call bcombat_fnc_may_open_fire }
 		&& { !isNull _enemy }
 		&& { _unit distance _enemy < (bcombat_grenades_distance select 1) }
 		&& { ([_unit, "frag"] call bcombat_fnc_find_throwable_muzzle) != "" }
@@ -176,7 +176,7 @@ bcombat_fnc_try_combat_actions = {
 		_throwGrenade = [_unit] call bcombat_fnc_handle_grenade;
 	};
 
-	if (!_throwGrenade) then {
+	if (!_throwGrenade && { !_holdingCover }) then {
 		if (bcombat_allow_fast_move) then {
 			[_unit] call bcombat_fnc_fast_move;
 		};
@@ -206,7 +206,12 @@ bcombat_fnc_maintenance_tick = {
 		};
 
 		if ([_unit] call bcombat_fnc_is_ai_unit) then {
-			[_unit, _unit getVariable ["bcombat_suppression_level", 0]] call bcombat_fnc_suppression_apply_skills;
+			// Apply composed skills atomically so scheduled ticks cannot race unscheduled suppression_end.
+			isNil {
+				if ([_unit] call bcombat_fnc_is_ai_unit) then {
+					[_unit, _unit getVariable ["bcombat_suppression_level", 0]] call bcombat_fnc_suppression_apply_skills;
+				};
+			};
 
 			if (bcombat_skill_min_player_group > 0) then {
 				[_unit, bcombat_skill_min_player_group] call bcombat_fnc_set_min_group_skill;
@@ -219,16 +224,17 @@ bcombat_fnc_maintenance_tick = {
 			if (
 				!(isPlayer (leader _unit))
 				&& { behaviour _unit == "COMBAT" }
-				&& { isNil { _unit getVariable "bcombat_cover_handoff" } }
 			) then {
-				[_unit] call bcombat_fnc_unstuck_unit;
-
+				private _holdingCover = !isNil { _unit getVariable "bcombat_cover_handoff" };
 				private _enemy = _unit findNearestEnemy _unit;
 
-				[_unit, _enemy] call bcombat_fnc_try_chase_target;
+				if (!_holdingCover) then {
+					[_unit] call bcombat_fnc_unstuck_unit;
+					[_unit, _enemy] call bcombat_fnc_try_chase_target;
+				};
 				if (_unit == leader _unit) then { _unit call bcombat_fnc_cover_blacklist_purge; };
 				[_unit, _enemy] call bcombat_fnc_try_cqb_radar;
-				[_unit, _enemy] call bcombat_fnc_try_combat_actions;
+				[_unit, _enemy, _holdingCover] call bcombat_fnc_try_combat_actions;
 			};
 		};
 	} forEach (allUnits select { local _x });

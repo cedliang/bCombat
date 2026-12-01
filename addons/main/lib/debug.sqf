@@ -7,7 +7,7 @@
 //  2 = Skill related messages
 //  3 = Target related messages
 //  4 = Cover related messages
-//  5 = suppression.fsm event only
+//  5 = suppression tracking events
 //  6 = tasks
 //  7 = stance
 //  8 = suppression help / open fire / return fire
@@ -113,7 +113,7 @@ bcombat_fnc_debug_unit_sample = {
 		};
 		case "bcombat_fnc_task_move_to_cover": { "cover" };
 		case "bcombat_fnc_task_throw": {
-			((_unit getVariable "bcombat_task") select 3) param [1, "frag"]
+			((_unit getVariable ["bcombat_task", []]) param [3, []]) param [1, "frag"]
 		};
 		default { _task };
 	};
@@ -238,7 +238,9 @@ bcombat_fnc_debug_balloons = {
 					bcombat_debug_nearby = ((positionCameraToWorld [0, 0, 0]) nearEntities ["CAManBase", 150]) select {
 						alive _x && { !isPlayer _x } && { _x getVariable ["bcombat_initialized", false] }
 					};
-					["bcombat_debug_sample_request", [player, bcombat_debug_nearby], bcombat_debug_nearby] call CBA_fnc_targetEvent;
+					if (bcombat_debug_nearby isNotEqualTo []) then {
+						["bcombat_debug_sample_request", [player, bcombat_debug_nearby], bcombat_debug_nearby] call CBA_fnc_targetEvent;
+					};
 				};
 				if (bcombat_enable && { visibleMap }) then {
 					private _activeKeys = createHashMap;

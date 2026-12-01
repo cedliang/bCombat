@@ -45,6 +45,12 @@ private _dispatch = {
 
 private _second = [east, [3340, 3200, 0]] call BCT_spawnUnit;
 _second disableAI "ALL";
+private _unknownRaw = _unit targetKnowledge _second;
+private _unknownKnowledge = [_unit, _second] call bcombat_fnc_get_target_knowledge;
+diag_log format ["[BCOMBAT_TEST] T8 unknownRaw=%1 unknownWrapped=%2 knprec=%3", _unknownRaw, _unknownKnowledge, [_unit, _second] call bcombat_fnc_knprec];
+[_unknownKnowledge select 0, "unknown enemy should report isKnown=false"] call BCT_assertFalse;
+[_unknownKnowledge select 1, -1, "unknown enemy should report age=-1"] call BCT_assertEqual;
+[[_unit, _second] call bcombat_fnc_knprec, 1000, "unknown enemy knprec should report 1000"] call BCT_assertEqual;
 private _additional = [_unit, [[0, getPosATL _second, time + 5, _second]]] call bcombat_fnc_process_danger_queue;
 [_additional, [], "detecting another enemy during contact should not repeat the first-contact penalty"] call BCT_assertEqual;
 [[_second]] call BCT_cleanup;
@@ -116,14 +122,20 @@ private _reacquired = [{
 private _started = [_unit, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_enemy, 1]] call bcombat_fnc_task_set;
 [_started, "reacquired contact should accept a normal fire task"] call BCT_assertTrue;
 private _state = _unit getVariable ["bcombat_fire_state", createHashMap];
+_state set ["engageUntil", time + 6];
 [{ _state getOrDefault ["visible", false] }, 1, 0.05] call BCT_waitUntil;
 [_state getOrDefault ["visible", false], "fire task should start in direct fire"] call BCT_assertTrue;
 _wall = createVehicle ["Land_CncWall4_F", [3330, 3230, 0], [], 0, "CAN_COLLIDE"];
 _wall setDir 45;
 private _lost = [{ !(_state getOrDefault ["visible", true]) }, 2, 0.05] call BCT_waitUntil;
 [_lost, "running fire task should detect lost sight at its next contact check"] call BCT_assertTrue;
+deleteVehicle _wall;
+_wall = objNull;
+private _regained = [{ _state getOrDefault ["visible", false] }, 2, 0.05] call BCT_waitUntil;
+[_regained, "running fire task should resume direct fire when sight is regained"] call BCT_assertTrue;
 
+[_unit] call bcombat_fnc_task_clear;
 bcombat_debug_enable = _debug;
 bcombat_debug_levels = _levels;
-deleteVehicle _wall;
+if (!isNull _wall) then { deleteVehicle _wall; };
 [[_unit, _friend, _enemy]] call BCT_cleanup;

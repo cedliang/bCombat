@@ -148,7 +148,10 @@ bcombat_fnc_react_cover = {
 	private _cover = nil;
 	if (_moveToCover) then {
 		((group _unit) call bcombat_fnc_group_get_waypoint) params ["_wpPos", "_radius", "_type"];
-		private _area = if (_radius > 0 && { _type in ["HOLD", "SENTRY", "GUARD"] }) then { [_wpPos, _radius, _radius, 0, false] } else { [] };
+		private _area = if (_type in ["HOLD", "SENTRY", "GUARD"]) then {
+			private _bound = if (_radius > 0) then { _radius } else { (bcombat_cover_radius select 0) max (bcombat_cover_radius select 1) };
+			[_wpPos, _bound, _bound, 0, false]
+		} else { [] };
 		_cover = [_unit, _shooter, bcombat_cover_radius, _area] call bcombat_fnc_find_cover_pos;
 	};
 
@@ -184,7 +187,7 @@ bcombat_fnc_react_return_fire = {
 		&& { !(captive _unit) }
 		&& { canFire _unit }
 		&& { _unit ammo (currentWeapon _unit) > 0 }
-		&& { !(combatMode _unit in ["BLUE", "GREEN"]) }
+		&& { [_unit] call bcombat_fnc_may_open_fire }
 		&& { _dist < ([_unit] call bcombat_fnc_weapon_max_range) }
 		&& { time - (_unit getVariable ["bcombat_return_fire_checktime", 0]) > 1 }
 		&& { !([_unit] call bcombat_fnc_is_command_busy) }
@@ -255,7 +258,7 @@ bcombat_fnc_react_watch_six = {
 			&& { !(captive _x) }
 			&& { !(fleeing _x) }
 			&& { canFire _x }
-			&& { !(combatMode _x in ["BLUE", "GREEN"]) }
+			&& { [_x] call bcombat_fnc_may_open_fire }
 			&& { random 1 <= (_x skill "general") || { isPlayer (leader _x) } }
 			&& { [_x] call bcombat_fnc_is_active }
 			&& { _unit distance _x < bcombat_fire_back_group_max_friend_distance }
@@ -700,10 +703,10 @@ bcombat_fnc_suppress = {
 	[{ format ["T8 suppress unit=%1 enemy=%2 fresh=%3 age=%4 error=%5 posASL=%6", _unit, _enemy, _fresh, _age, _error, _posASL] }, 3] call bcombat_fnc_debug;
 	if (!_fresh) exitWith { false };
 
-	if (bcombat_allow_targeting) then {
-		if ([_unit, _enemy] call bcombat_fnc_is_visible) then {
-			if (isNull _assigned) then { _unit doTarget _enemy; };
-		} else {
+	if ([_unit, _enemy] call bcombat_fnc_is_visible) then {
+		if (bcombat_allow_targeting && { isNull _assigned }) then { _unit doTarget _enemy; };
+	} else {
+		if (_posASL isNotEqualTo [0, 0, 0]) then {
 			_unit doWatch (ASLToAGL _posASL);
 		};
 	};

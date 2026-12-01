@@ -26,7 +26,6 @@ bcombat_cover_radius = [40, 30];
 _garUnit disableAI "AUTOCOMBAT";
 (group _garUnit) setBehaviour "COMBAT";
 (group _garUnit) setCombatMode "BLUE";
-[_garUnit] call BCT_allowCoverAtPost;
 
 // 1a. disableAI "PATH"
 _garUnit disableAI "PATH";
@@ -270,6 +269,7 @@ bcombat_allow_waypointless_chase = true;
 	_wp setWaypointCompletionRadius 0;
 	_wpGrp setCurrentWaypoint _wp;
 	[[_wpUnit, [4480, 2000, 0]] call bcombat_fnc_can_move_to_cover, format ["%1 should permit nearby cover at zero radius", _x]] call BCT_assertTrue;
+	[[_wpUnit, [4520, 2000, 0]] call bcombat_fnc_can_move_to_cover, format ["%1 at zero radius should anchor cover near the post", _x]] call BCT_assertFalse;
 	[[_wpUnit, [4480, 2000, 0]] call bcombat_fnc_unit_can_inspect_pos, format ["%1 should block sound investigation", _x]] call BCT_assertFalse;
 	_wp setWaypointCompletionRadius 35;
 	[[_wpUnit, getPosATL _wpUnit] call bcombat_fnc_can_chase_pos, format ["%1 must block pursuit even inside its radius", _x]] call BCT_assertFalse;
@@ -295,6 +295,12 @@ _wpGrp setCurrentWaypoint _wpMove;
 _wpGrp setCombatMode "YELLOW";
 [(_wpGrp call bcombat_fnc_group_get_waypoint) select 1, 0, "active MOVE should preserve a zero completion radius"] call BCT_assertEqual;
 [[_wpUnit, [4480, 2000, 0]] call bcombat_fnc_unit_can_inspect_pos, "default MOVE should permit a nearby investigation"] call BCT_assertTrue;
+
+// Distant zero-radius MOVE allows inspecting contacts ahead along the route, not far behind it.
+_wpMove setWaypointPosition [[4950, 2000, 0], 0];
+[[_wpUnit, [4530, 2000, 0]] call bcombat_fnc_unit_can_inspect_pos, "distant default MOVE should permit contact 80m ahead on route"] call BCT_assertTrue;
+[[_wpUnit, [4370, 2000, 0]] call bcombat_fnc_unit_can_inspect_pos, "distant default MOVE should reject contact 80m behind unit"] call BCT_assertFalse;
+_wpMove setWaypointPosition [[4485, 2000, 0], 0];
 _wpMove setWaypointCompletionRadius 15;
 _wpGrp setCombatMode "RED";
 [(_wpGrp call bcombat_fnc_group_get_waypoint) select 1, 15, "explicit MOVE radius should remain exact in RED"] call BCT_assertEqual;

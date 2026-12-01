@@ -266,7 +266,7 @@ bcombat_fnc_danger_handle_queue = {
 		&& { !(fleeing _unit) }
 		&& { !(captive _unit) }
 		&& { _speed <= 3.5 || { _dist < 50 } || { (assignedTarget _unit) == _topEnemy } }
-		&& { combatMode _unit in ["RED", "YELLOW"] }
+		&& { [_unit] call bcombat_fnc_may_open_fire }
 		&& { _dist < 50 || { [_unit, _topEnemy] call bcombat_fnc_knprec < 2 } }
 		&& { _dist < 50 || { random 100 > (_unit getVariable ["bcombat_suppression_level", 0]) } }
 		&& { _dist < ([_unit] call bcombat_fnc_weapon_max_range) }

@@ -444,6 +444,12 @@ private _t3EscDiff = [_t3Unit, "bcombat_fnc_task_fire", bcombat_task_prio_hit_re
 [getForcedSpeed _t3Unit, 0, "new-target escalation must preserve forceSpeed 0"] call BCT_assertEqual;
 [(_t3Unit getVariable "bcombat_fire_state") get "hardEnd", _t3HardEnd, "priority refresh must preserve the original maximum deadline"] call BCT_assertEqual;
 
+// Live individual hold-fire should exit an active fire task promptly.
+_t3Unit setUnitCombatMode "GREEN";
+private _holdFireExited = [{ !([_t3Unit] call bcombat_fnc_has_task) }, 2, 0.05] call BCT_waitUntil;
+[_holdFireExited, "individual hold-fire mid-engagement should exit active task_fire"] call BCT_assertTrue;
+_t3Unit setUnitCombatMode "YELLOW";
+
 [_t3Unit] call bcombat_fnc_task_clear;
 
 // 12c. Mission doStop unit must NOT receive doFollow when task_fire finishes naturally.
@@ -488,6 +494,16 @@ _t3Unit setVariable ["bcombat_suppression_level", 35];
 [[_t3Unit, "bcombat_fnc_task_fire", bcombat_task_prio_return_fire, [_t3Enemy1, 2]] call bcombat_fnc_task_set, "arrival should release cover priority for return fire"] call BCT_assertTrue;
 [_t3Unit] call bcombat_fnc_task_clear;
 [!isNil { _t3Unit getVariable "bcombat_cover_handoff" }, "a suppressed follower should retain nearby cover after firing"] call BCT_assertTrue;
+
+// Once suppression drops and hold expires, the follower must rejoin even if an enemy is known nearby.
+_t3Unit setVariable ["bcombat_suppression_level", 0];
+(_t3Unit getVariable "bcombat_cover_handoff") set [3, time - 0.1];
+[_t3Unit] call bcombat_fnc_task_rejoin;
+[isNil { _t3Unit getVariable "bcombat_cover_handoff" }, "expired cover hold with low suppression should release handoff instead of freezing in STOP"] call BCT_assertTrue;
+
+// Re-arm a cover handoff and verify leader moving away beyond cohesion limit also triggers rejoin.
+_t3Unit setVariable ["bcombat_suppression_level", 35];
+_t3Unit setVariable ["bcombat_cover_handoff", [_t3Leader, _t3CoverPos, [], time + 6, time + 12]];
 _t3Leader enableAI "MOVE";
 _t3Leader enableAI "PATH";
 _t3Leader setPosATL [2480, 2000, 0];

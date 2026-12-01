@@ -7,20 +7,32 @@
 bcombat_visibility_threshold = 0.5;
 bcombat_target_memory_seconds = 12;
 
-// Group reports and scripted reveal can give a position without a personal sighting.
-// Age -1 means the engine has no sighting time. Positions from targetKnowledge are ASL.
+// Group reports and scripted reveal can give a position without a personal sighting or incoming fire.
+// Age -1 means the engine has no sighting or threat timestamp. Positions from targetKnowledge are ASL.
 bcombat_fnc_get_target_knowledge = {
 	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
 	if (isNull _unit || { isNull _enemy }) exitWith { [false, -1, 1000, []] };
 	private _knowledge = _unit targetKnowledge _enemy;
-	_knowledge params ["_groupKnows", "_unitKnows", "_lastSeen", "", "", "_error", "_posASL"];
-	[_groupKnows || _unitKnows, if (_lastSeen < 0) then { -1 } else { (time - _lastSeen) max 0 }, _error, _posASL]
+	_knowledge params ["_groupKnows", "_unitKnows", "_lastSeen", "_lastEndangered", "", "_error", "_posASL"];
+	private _known = _groupKnows || { _unitKnows };
+	private _lastContact = _lastSeen;
+	if (_lastEndangered > 0 && { _lastEndangered > _lastContact }) then {
+		_lastContact = _lastEndangered;
+	};
+	[
+		_known,
+		if (_lastContact < 0) then { -1 } else { (time - _lastContact) max 0 },
+		[1000, _error] select _known,
+		_posASL
+	]
 };
 
 bcombat_fnc_knprec = {
 	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
 	if (isNull _unit || { isNull _enemy }) exitWith { 1000 };
-	(_unit targetKnowledge _enemy) select 5
+	private _knowledge = _unit targetKnowledge _enemy;
+	if !((_knowledge select 0) || { _knowledge select 1 }) exitWith { 1000 };
+	_knowledge select 5
 };
 
 bcombat_fnc_visibility = {

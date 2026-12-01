@@ -55,14 +55,14 @@ bcombat_fnc_cqb = {
 				} forEach _targets;
 			};
 
-			private _combatMode = combatMode _unit;
-			if (!(isNull _target) && { _combatMode in ["RED", "YELLOW"] }) then {
+			private _mayFire = [_unit] call bcombat_fnc_may_open_fire;
+			if (!(isNull _target) && { _mayFire }) then {
 				_unit glanceAt _target;
-				_unit doWatch (ASLToAGL (eyePos _target));
+				_unit doWatch _target;
 			};
 
 			if (
-				_combatMode in ["RED", "YELLOW"]
+				_mayFire
 				&& { !(isNull _target) }
 				&& { [_unit, _target] call bcombat_fnc_is_visible }
 				&& { canFire _unit }
