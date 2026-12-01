@@ -414,6 +414,7 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 		&& { [_unit, _issuedMove] call bcombat_fnc_task_cover_order_intact }
 	) then {
 		doStop _unit;
+		_unit setVariable ["bcombat_debug_cover_stop", time];
 	};
 	[_unit, "bcombat_task_ai_state"] call bcombat_fnc_restore_ai_state;
 	if (_moving && { local _unit } && { alive _unit } && { (_unit getVariable ["bcombat_stance", ""]) == "Up" }) then {
@@ -592,6 +593,7 @@ bcombat_fnc_task_move_to_cover = {
 	private _travelUntil = time + ([10, 15 + random 15] select ((_cover select 2) == 1));
 	_unit setVariable ["bcombat_cover_move", _pos];
 	private _travelStarted = currentCommand _unit != "STOP";
+	_unit setVariable ["bcombat_debug_cover_stop", nil];
 	_unit doMove _pos;
 	if (_speedCap < 0 && { getForcedSpeed _unit == _speedCap }) then { _unit forceSpeed 20; };
 	waitUntil {
@@ -617,6 +619,7 @@ bcombat_fnc_task_move_to_cover = {
 		&& { (_arrived && { !isNull _anchor }) || { !_canFinish } }
 	) then {
 		doStop _unit;
+		if (!_arrived) then { _unit setVariable ["bcombat_debug_cover_stop", time]; };
 	};
 	[_unit] call bcombat_fnc_task_move_to_cover_cleanup;
 	if (_ownsMove && { _canFinish } && { _arrived || { time >= _travelUntil } }) then {

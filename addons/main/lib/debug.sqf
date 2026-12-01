@@ -118,11 +118,24 @@ bcombat_fnc_debug_unit_sample = {
 		default { _task };
 	};
 	private _cover = _unit getVariable ["bcombat_cover_pos", []];
+	private _handoff = _unit getVariable ["bcombat_cover_handoff", []];
+	private _holding = (_handoff param [3, -1]) >= 0;
 	private _coverLabel = if (_cover isNotEqualTo []) then {
 		format [" | cover %1m", round (_unit distance2D _cover)]
 	} else {
-		private _handoff = _unit getVariable ["bcombat_cover_handoff", []];
-		["", " | holding cover"] select ((_handoff param [3, -1]) >= 0)
+		["", " | holding cover"] select (_holding && { _cmd != "STOP" })
+	};
+	private _pauseLabel = "";
+	if (_cmd == "STOP") then {
+		private _coverStop = _unit getVariable ["bcombat_debug_cover_stop", -10];
+		private _stopLabel = if (time - _coverStop <= 2) then { "cover move ended" } else {
+			["source unknown", "holding cover"] select _holding
+		};
+		_cmd = format ["STOP (%1)", _stopLabel];
+	} else {
+		if (getForcedSpeed _unit == 0 && { [_unit] call bcombat_fnc_is_stopped }) then {
+			_pauseLabel = " | paused to fire";
+		};
 	};
 	private _level = _unit getVariable ["bcombat_suppression_level", 0];
 	private _danger = _unit getVariable ["bcombat_debug_danger_state", "idle"];
@@ -132,7 +145,7 @@ bcombat_fnc_debug_unit_sample = {
 	private _moveLabel = if (time - _issued <= 20) then {
 		format [" | last %1 %2s", _lastMove, floor (time - _issued)]
 	} else { "" };
-	[_level, format ["%1 | task %2 | FSM %3 | sup %4%5%6", _cmd, _taskLabel, _danger, _level, _coverLabel, _moveLabel]]
+	[_level, format ["%1 | task %2 | FSM %3 | sup %4%5%6%7", _cmd, _taskLabel, _danger, _level, _coverLabel, _pauseLabel, _moveLabel]]
 };
 
 // One batched request per observing client. Only owners of nearby soldiers reply.

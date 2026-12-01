@@ -420,6 +420,8 @@ private _t3Stopped = [{ [_t3Unit] call bcombat_fnc_is_stopped }, 2, 0.05] call B
 [_t3Stopped, "T3 unified task_fire should report stopped"] call BCT_assertTrue;
 [isNil { _t3Unit getVariable "bcombat_stop_handle" }, "T3 unified task_fire must not spawn standalone bcombat_stop_handle"] call BCT_assertTrue;
 [getForcedSpeed _t3Unit, 0, "T3 unified task_fire should enforce forceSpeed 0"] call BCT_assertEqual;
+private _pauseText = ([_t3Unit] call bcombat_fnc_debug_unit_sample) select 1;
+[_pauseText find "paused to fire" >= 0 && { _pauseText find "STOP (" == -1 }, "overhead should distinguish a firing pause from a stop order"] call BCT_assertTrue;
 
 private _t3OrigHandle = (_t3Unit getVariable ["bcombat_task", [scriptNull]]) select 0;
 private _t3HardEnd = (_t3Unit getVariable "bcombat_fire_state") get "hardEnd";
@@ -480,6 +482,8 @@ private _t3Arrived = [{
 }, 11, 0.05] call BCT_waitUntil;
 [_t3Arrived, format ["T3 follower should arrive at cover with targeting restored (position=%1 command=%2 destination=%3 task=%4)", getPosATL _t3Unit, currentCommand _t3Unit, expectedDestination _t3Unit, [_t3Unit] call bcombat_fnc_task_get_name]] call BCT_assertTrue;
 
+private _coverText = ([_t3Unit] call bcombat_fnc_debug_unit_sample) select 1;
+[_coverText find "STOP (holding cover)" >= 0, "overhead should attribute a cover hold to bCombat"] call BCT_assertTrue;
 _t3Unit setVariable ["bcombat_suppression_level", 35];
 [[_t3Unit, "bcombat_fnc_task_fire", bcombat_task_prio_return_fire, [_t3Enemy1, 2]] call bcombat_fnc_task_set, "arrival should release cover priority for return fire"] call BCT_assertTrue;
 [_t3Unit] call bcombat_fnc_task_clear;
@@ -506,6 +510,8 @@ doStop _t3Unit;
 [{ !([_t3Unit] call bcombat_fnc_has_task) }, 2, 0.05] call BCT_waitUntil;
 [[_t3Unit] call bcombat_fnc_has_task, "mission STOP should cancel cover travel"] call BCT_assertFalse;
 [currentCommand _t3Unit, "STOP", "cover cleanup should preserve the mission stop"] call BCT_assertEqual;
+private _missionStopText = ([_t3Unit] call bcombat_fnc_debug_unit_sample) select 1;
+[_missionStopText find "STOP (source unknown)" >= 0, "overhead should leave a mission-issued STOP unattributed"] call BCT_assertTrue;
 
 // 12e. bullet_incoming evaluates react_cover before prone dive/3s stance lock.
 private _t3CoverUnit = [west, [2480, 2000, 0]] call BCT_spawnUnit;
