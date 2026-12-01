@@ -190,7 +190,7 @@ bcombat_fnc_task_set = {
 	if (_task == "bcombat_fnc_task_move_to_cover") then {
 		private _coverPos = (_args select 0) select 0;
 		_unit setVariable ["bcombat_cover_pos", _coverPos];
-		if (_unit distance _coverPos > 5) then {
+		if (_unit distance _coverPos > 4 || { stance _unit == "PRONE" }) then {
 			_unit setUnitPosWeak "Up";
 			_unit setVariable ["bcombat_stance", "Up"];
 		};
@@ -207,6 +207,78 @@ bcombat_fnc_task_set = {
 	};
 
 	true
+};
+
+// T6 active-fire peek controller: steps stance up one notch (Down->Middle or Middle->Up) when firing from
+// behind low cover under moderate suppression (<= 60), dropping back on > 65, reload, sight loss, or hold-fire.
+bcombat_fnc_task_fire_update_peek = {
+	params ["_unit", "_state", ["_forceProbe", false]];
+
+	private _curPeek = _unit getVariable ["bcombat_peek_stance", ""];
+	private _level = _unit getVariable ["bcombat_suppression_level", 0];
+	private _enemy = _state get "enemy";
+	private _weapon = currentWeapon _unit;
+	private _wState = weaponState _unit;
+	private _reloading = _weapon == "" || { (_unit ammo _weapon) <= 0 } || { (_wState param [6, 0]) > 0 };
+	private _movingToCover = (_unit getVariable ["bcombat_cover_pos", []]) isNotEqualTo [];
+
+	if (
+		_movingToCover
+		|| { _reloading }
+		|| { isNull _enemy }
+		|| { !alive _enemy }
+		|| { !([_unit] call bcombat_fnc_may_open_fire) }
+		|| { _curPeek != "" && { _level > 65 } }
+		|| { _curPeek == "" && { _level > 60 } }
+	) exitWith {
+		if (_curPeek != "") then {
+			[_unit] call bcombat_fnc_peek_clear;
+		};
+	};
+
+	private _nextProbe = _state getOrDefault ["nextPeekProbe", 0];
+	if (!_forceProbe && { time < _nextProbe }) exitWith {};
+	_state set ["nextPeekProbe", time + 0.5];
+
+	private _anchor = [_unit, _enemy] call bcombat_fnc_get_threat_anchor;
+	_anchor params ["_hasAnchor", "_threatASL"];
+	if (!_hasAnchor) exitWith {
+		if (_curPeek != "") then { [_unit] call bcombat_fnc_peek_clear; };
+	};
+
+	if (_curPeek != "") exitWith {
+		private _baseStance = _state getOrDefault ["peekBaseStance", "Middle"];
+		private _peekEyeZ = [1.05, 1.55] select (_curPeek == "Up");
+		private _baseASL = getPosASL _unit;
+		private _peekEyeASL = [_baseASL select 0, _baseASL select 1, (_baseASL select 2) + _peekEyeZ];
+		private _peekCanSee = ([_unit, "VIEW", _enemy] checkVisibility [_peekEyeASL, aimPos _enemy]) > bcombat_visibility_threshold;
+		private _baseMuzzleZ = [0.22, 0.80] select (_baseStance == "Middle");
+		private _baseBlocked = !([_unit, _threatASL, _baseMuzzleZ, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear);
+		if (!_peekCanSee || { !_baseBlocked }) then {
+			[_unit] call bcombat_fnc_peek_clear;
+		};
+	};
+
+	private _stance = [_unit] call bcombat_fnc_stance_get;
+	if (_stance == "Up") exitWith {};
+
+	private _curMuzzleZ = [0.22, 0.80] select (_stance == "Middle");
+	if ([_unit, _threatASL, _curMuzzleZ, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear) exitWith {};
+
+	private _nextStance = ["Middle", "Up"] select (_stance == "Middle");
+	private _nextMuzzleZ = [0.80, 1.50] select (_nextStance == "Up");
+	private _nextEyeZ = [1.05, 1.55] select (_nextStance == "Up");
+	if !([_unit, _threatASL, _nextMuzzleZ, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear) exitWith {};
+
+	private _baseASL = getPosASL _unit;
+	private _nextEyeASL = [_baseASL select 0, _baseASL select 1, (_baseASL select 2) + _nextEyeZ];
+	if (([_unit, "VIEW", _enemy] checkVisibility [_nextEyeASL, aimPos _enemy]) <= bcombat_visibility_threshold) exitWith {};
+
+	_state set ["peekBaseStance", _stance];
+	_unit setVariable ["bcombat_peek_stance", _nextStance];
+	_unit setUnitPosWeak _nextStance;
+	_unit setVariable ["bcombat_stance", _nextStance];
+	[{ format ["T6 peek enter unit=%1 from=%2 to=%3 level=%4", _unit, _stance, _nextStance, _level] }, 7] call bcombat_fnc_debug;
 };
 
 bcombat_fnc_task_fire_engage = {
@@ -299,8 +371,11 @@ bcombat_fnc_task_fire_engage = {
 		_unit doFire _enemy;
 	} else {
 		private _suppressed = false;
+		private _peekTarget = _unit getVariable ["bcombat_peek_stance", ""];
+		private _risingToPeek = _peekTarget != "" && { ([_unit] call bcombat_fnc_stance_get) != _peekTarget };
 		if (
-			bcombat_allow_suppressive_fire
+			!_risingToPeek
+			&& { bcombat_allow_suppressive_fire }
 			&& { _mode == 1 }
 			&& { currentWeapon _unit == primaryWeapon _unit }
 			&& { _unit ammo (currentWeapon _unit) > 10 }
@@ -338,9 +413,11 @@ bcombat_fnc_task_fire_refresh = {
 	if (_newEnemy != _curEnemy) then {
 		_state set ["enemy", _newEnemy];
 		_state set ["enemyDistance", _unit distance _newEnemy];
+		_state set ["nextPeekProbe", 0];
 	};
 
 	if (_engaged) then {
+		[_unit, _state, true] call bcombat_fnc_task_fire_update_peek;
 		[_unit, _state] call bcombat_fnc_task_fire_engage;
 	};
 };
@@ -352,6 +429,8 @@ bcombat_fnc_task_fire_cleanup = {
 
 	_unit setVariable ["bcombat_fire_state", nil];
 	_unit setVariable ["bcombat_fire_stopped", nil];
+
+	[_unit] call bcombat_fnc_peek_clear;
 
 	if (_wasFireStopped) then {
 		_unit setVariable ["bcombat_stop_overwatch", nil];
@@ -399,6 +478,7 @@ bcombat_fnc_task_rejoin = {
 		};
 	};
 	_unit setVariable ["bcombat_cover_handoff", nil];
+	[_unit] call bcombat_fnc_cover_blacklist_release;
 };
 
 bcombat_fnc_task_cover_order_intact = {
@@ -412,12 +492,15 @@ bcombat_fnc_task_cover_order_intact = {
 };
 
 bcombat_fnc_task_move_to_cover_cleanup = {
-	params ["_unit"];
+	params ["_unit", ["_task", []], ["_preempted", false]];
 
 	private _moving = (_unit getVariable ["bcombat_cover_pos", []]) isNotEqualTo [];
 	private _issuedMove = _unit getVariable ["bcombat_cover_move", []];
 	_unit setVariable ["bcombat_cover_pos", nil];
 	_unit setVariable ["bcombat_cover_move", nil];
+	if (_preempted) then {
+		[_unit] call bcombat_fnc_cover_blacklist_release;
+	};
 	if (
 		_issuedMove isNotEqualTo [] && { local _unit } && { alive _unit }
 		&& { currentCommand _unit == "MOVE" }
@@ -496,6 +579,7 @@ bcombat_fnc_task_fire = {
 		[_unit] call bcombat_fnc_is_ai_unit
 		&& { !(isNull (_state get "enemy")) }
 	) then {
+		[_unit, _state, true] call bcombat_fnc_task_fire_update_peek;
 		[_unit, _state] call bcombat_fnc_task_fire_engage;
 		_state set ["engaged", true];
 
@@ -513,6 +597,12 @@ bcombat_fnc_task_fire = {
 			if (isNull _curEnemy || { !alive _curEnemy }) exitWith { true };
 			private _minEnd = _state get "engageUntil";
 			private _stopped = _state get "paused";
+
+			[_unit, _state, false] call bcombat_fnc_task_fire_update_peek;
+			private _peekStance = _unit getVariable ["bcombat_peek_stance", ""];
+			if (_peekStance != "" && { !(_state getOrDefault ["visible", false]) } && { ([_unit] call bcombat_fnc_stance_get) == _peekStance }) then {
+				_nextContactCheck = time;
+			};
 
 			if (_curEnemy != _contactEnemy) then {
 				_contactEnemy = _curEnemy;
@@ -589,9 +679,25 @@ bcombat_fnc_task_move_to_cover = {
 	if (
 		!([_unit] call bcombat_fnc_is_ai_unit)
 		|| { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
-		|| { _unit distance _pos <= 5 }
+		|| { _unit distance _pos <= 1.2 }
 	) exitWith {
+		[_unit] call bcombat_fnc_cover_blacklist_release;
 		[_unit, _thisScript] call bcombat_fnc_task_self_clear;
+	};
+
+	private _coverMeta = _cover param [3, createHashMap];
+	private _hasMetaMap = _coverMeta isEqualType createHashMap;
+	private _threatASL = if (_hasMetaMap) then { _coverMeta getOrDefault ["threatASL", []] } else { [] };
+	private _coverClass = if (_hasMetaMap) then { _coverMeta getOrDefault ["class", "hard"] } else { "hard" };
+	private _coverHeight = if (_hasMetaMap) then { _coverMeta getOrDefault ["height", "full"] } else { "full" };
+
+	private _isArrived = {
+		private _d = _unit distance _pos;
+		if (_threatASL isNotEqualTo []) then {
+			_d <= 1.0 || { _d <= 2.2 && { ([_unit, _threatASL, _threat] call bcombat_fnc_unit_in_cover) select 0 } }
+		} else {
+			_d <= 2.0
+		}
 	};
 
 	[_unit] call bcombat_fnc_stop_clear;
@@ -608,7 +714,7 @@ bcombat_fnc_task_move_to_cover = {
 	private _speedCap = getForcedSpeed _unit;
 	[_unit, "bcombat_task_ai_state", ["TARGET", "AUTOTARGET"], _speedCap < 0, 20] call bcombat_fnc_save_ai_state;
 	_unit doWatch objNull;
-	private _travelUntil = time + ([10, 15 + random 15] select ((_cover select 2) == 1));
+	private _travelUntil = time + ([10, 20 + random 10] select ((_cover select 2) == 1));
 	_unit setVariable ["bcombat_cover_move", _pos];
 	private _travelStarted = currentCommand _unit != "STOP";
 	_unit setVariable ["bcombat_debug_cover_stop", nil];
@@ -622,17 +728,21 @@ bcombat_fnc_task_move_to_cover = {
 			|| { !([_unit, _pos] call bcombat_fnc_task_cover_order_intact) }
 			|| { _travelStarted && { currentCommand _unit == "STOP" } }
 			|| { time >= _travelUntil }
-			|| { _unit distance _pos <= 2 }
+			|| { call _isArrived }
 	};
 
 	if (_travelStarted && { currentCommand _unit == "STOP" }) exitWith {
 		_unit setVariable ["bcombat_cover_handoff", nil];
+		[_unit] call bcombat_fnc_cover_blacklist_release;
 		[_unit, _thisScript] call bcombat_fnc_task_self_clear;
 	};
 	private _ownsMove = [_unit, _pos] call bcombat_fnc_task_cover_order_intact;
 	private _canFinish = [_unit] call bcombat_fnc_is_ai_unit && { [_unit, _pos] call bcombat_fnc_can_move_to_cover };
-	private _arrived = _ownsMove && { _canFinish } && { _unit distance _pos <= 2 };
+	private _arrived = _ownsMove && { _canFinish } && { call _isArrived };
 	private _shouldHold = _arrived && { !isNull _anchor || { _priorMove isNotEqualTo [] } };
+	if (!_arrived) then {
+		[_unit] call bcombat_fnc_cover_blacklist_release;
+	};
 	if (
 		_ownsMove && { [_unit] call bcombat_fnc_is_ai_unit }
 		&& { _shouldHold || { !_canFinish } }
@@ -641,6 +751,13 @@ bcombat_fnc_task_move_to_cover = {
 		if (!_arrived) then { _unit setVariable ["bcombat_debug_cover_stop", time]; };
 	};
 	[_unit] call bcombat_fnc_task_move_to_cover_cleanup;
+	if (_arrived) then {
+		_unit setVariable ["bcombat_cover_meta", [getPosASL _unit, _cover param [1, objNull], _coverClass, _coverHeight, _threatASL, time]];
+		if ([_unit] call bcombat_fnc_suppression_is_active) then {
+			_unit setVariable ["bcombat_suppression_stance_wait", 0];
+			[_unit, 0] call bcombat_fnc_suppression_step;
+		};
+	};
 	if (_ownsMove && { _canFinish } && { _arrived || { time >= _travelUntil } }) then {
 		if (isNull _threat || { !alive _threat }) then { _threat = _unit findNearestEnemy _unit; };
 		if (!isNull _threat) then {

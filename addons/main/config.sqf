@@ -744,7 +744,7 @@ private _catMovement = ["bCombat", "Movement & Skills"];
 	"SLIDER",
 	["Cover Building Search Radius (m)", "Maximum search radius for buildings used as cover (0 disables building search)."],
 	_catMovement,
-	[0, 200, 0, 0],
+	[0, 200, 25, 0],
 	1,
 	{
 		params ["_value"];

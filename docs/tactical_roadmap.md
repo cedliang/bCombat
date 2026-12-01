@@ -2,7 +2,7 @@
 
 > **Baseline**: Audited against `v1.19` (`3a3d831`, post-[`refactor_roadmap.md`](./refactor_roadmap.md) completion). With MP/HC locality contracts, CBA Settings, modular `addons/main/lib/*.sqf` domains, thin FSM wrappers, and the Dockerized Dedicated + HC VR test harness in place, bCombat is ready to evolve from a stabilized 2014 port into a modern, decisive, mission-friendly **individual infantry tactical AI** for Arma 3 (`2.14+`).
 >
-> **Progress**: **T1**, **T2**, **T3**, and **T8** are **Complete** (verified 15/15 passing on Dedicated Server + Headless Client with zero RPT errors). Remaining phases: **Phase 2 (`T4`–`T6`)**, **Phase 3 (`T7`, `T9`, `T10`)**, and **Phase 4 (`T11`–`T12`)**.
+> **Progress**: **Phase 1 (`T1`–`T3`)**, **Phase 2 (`T4`–`T6`)**, and **`T8`** are **Complete** (verified 16/16 passing on Dedicated Server + Headless Client with zero RPT errors). Remaining phases: **Phase 3 (`T7`, `T9`, `T10`)** and **Phase 4 (`T11`–`T12`)**.
 
 ---
 
@@ -42,7 +42,7 @@ To prevent feature sprawl and mission interference, bCombat will **not** impleme
 1. **Group Speed & `enableAttack` Policy (`T1` — Done)**: Remove `_grp setSpeedMode "FULL"` completely so mission/waypoint speeds are never overridden. For urban `enableAttack` control, track groups whose attacks bCombat disabled (`bcombat_urban_attack_disabled`) and restore only those groups when leaving urban combat or toggling off either `bcombat_allow_urban_attack_control` (default `true`) or `bcombat_enable`.
 2. **Waypoint-Guarded Target & Chase (`T2` — Done)**: Keep `bcombat_allow_targeting` enabled by default (`[100, 250]`), strictly guarded by `bcombat_fnc_can_reposition` and active waypoint bounds (protecting `HOLD`/`SENTRY`/`GUARD` and non-combat waypoints like `GET IN`/`LOAD`/`UNLOAD`). For AI-led groups with no active waypoint, permit investigation (`bcombat_investigate_max_distance`, default `250m`) and pursuit (`bcombat_waypointless_chase_radius`, default `500m`) under one default-on CBA toggle (`bcombat_allow_waypointless_chase`). When a formation leader pursues a lost contact, free formation followers accompany them via `doFollow`.
 3. **Pure-SQF Suppression State (`T3` — Done)**: Retired `addons/main/fsm/suppression.fsm` in favor of pure unscheduled SQF (`lib/suppression.sqf` + CBA Per-Frame Handler), leaving `danger.fsm` as the sole engine `.fsm` file and eliminating FSM/SQF race conditions and split state variables.
-4. **Safe Building Cover Enabled by Default (`T5`)**: Enable `bcombat_cover_radius_building` by default (`20–25m`) once `bcombat_fnc_building_position` is occlusion-scored and multi-unit safe.
+4. **Safe Building Cover Enabled by Default (`T5` — Done)**: Enabled `bcombat_cover_radius_building` by default (`25m`) alongside occlusion-scored, floor-aware, multi-unit safe building cover selection (`bcombat_cover_radius = [40, 25]`).
 5. **Experimental LOF Micro-Sidestep (`T7`)**: Enforce friendly Line-of-Fire hold-fire by default, and ship the `~2m` lateral sidestep behind an experimental default-`false` CBA setting (`bcombat_allow_lof_sidestep`) with potential to promote it later.
 6. **Player-Led Squad Cover & Engage-at-Will *(Deferred to Phase 2+)*:** Keep AI-led gating on `react_cover` and `try_chase_target` until directional cover (`T4`–`T6`) lands, then evaluate enabling individual micro-cover for player-led subordinates (and independent pursuit only when explicitly given Engage at Will).
 
@@ -302,47 +302,36 @@ flowchart TD
 
 ---
 
-### Phase 2 — Directional Cover & Cover-Aware Stance / Peeking
+### Phase 2 — Directional Cover & Cover-Aware Stance / Peeking *(Complete)*
 
-#### T4. Threat-Directional Cover Solver & Hard/Soft Cover Scoring (`lib/cover.sqf`)
+#### ✅ T4. Threat-Directional Cover Solver & Hard/Soft Cover Scoring (`lib/cover.sqf`, `lib/geometry.sqf`, `lib/suppression.sqf`, `lib/task.sqf`)
+- **Status**: **Complete** (`test_phase2_cover_stance.sqf`, `test_cover_geometry.sqf`, `test_tasks.sqf`, `test_hc_locality.sqf`).
 - **Goal**: Replace center-of-mass `getPosATL` cover with true directional, occlusion-verified cover positions on the safe side of hard obstacles.
-- **Files**: `addons/main/lib/cover.sqf`, `addons/main/lib/suppression.sqf`
-- **Proposed Design**:
-  1. **Perceived Threat Anchor**: Determine threat origin from `(_unit targetKnowledge _enemy)` perceived ASL position when known (`positionError < 15m`), falling back to `_dangerPos` / incoming shot direction when the shooter is unspotted (never using ground-truth `getPosASL _enemy` when unknown).
-  2. **Broadened Candidate Gathering**:
-     - Combine `nearestTerrainObjects [_p, ["ROCK", "ROCKS", "WALL", "FENCE", "TREE", "SMALL TREE", "HIDE"], _r1, false]` with nearby `nearObjects ["Static", ...]` / wrecks (`"AllVehicles"` dead / `"ThingX"` barriers) so mission-placed `HBarrier`s, `BagFence`s, concrete barriers, and vehicle wrecks count as cover alongside map rocks and walls.
-     - Fix the early-abort bug (`cover.sqf:63, 88`): if the unit is already within `< 2.5m` of an object *and* occluded by it from the threat, report "already in cover" (`react_cover` stays put!); if standing on the *exposed* side of a nearby wall/rock, still compute and move to its leeward side!
-  3. **Geometry & Hard vs. Soft Classification**:
-     - Query `boundingBoxReal [_obj, "FireGeometry"]` (falling back to visual `boundingBoxReal` when empty) to distinguish **hard ballistic cover** (`ROCK`, `WALL`, buildings, barriers, thick trunks $\ge 0.35\text{ m}$, height $\ge 0.75\text{ m}$) from **soft concealment** (`BUSH`, thin saplings).
-     - Remove the broken `_max / _min < 3.5` wall-rejection rule and lower minimum hard-cover height from `1.5m` to **`0.75m`** (enabling crouch-height stone walls, sandbags, and boulders!). For elongated walls (`_max / _min >= 3.5`), project onto the closest point along the wall's centerline segment rather than the wall's midpoint so a soldier steps directly behind the nearest section of a 12m wall.
-  4. **Leeward Standoff Projection & Occlusion Check**:
-     - Project candidate destination $\mathbf{p}_{\text{cover}}$ along the unit ray from $\mathbf{p}_{\text{threat}} \to \mathbf{p}_{\text{anchor}}$ past the back face of the oriented bounding box plus a `0.85m` soldier clearance margin (snapped to ground ASL and checked free of water / overlapping solid geometry).
-     - Verify occlusion with `lineIntersectsSurfaces [_threatEyeASL, _coverChestASL, _unit, _enemy, true, 1, "FIRE", "VIEW"]` and classify cover height (`Full / Standing` $\ge 1.5\text{ m}$ vs. `Low / Crouch` $0.75\text{–}1.5\text{ m}$).
-  5. **Multi-Factor Utility Score & Defilade Fallback**:
-     - Score candidates by: $+\text{HardCoverBonus} + \text{OcclusionScore} - w_d \cdot d(\text{unit}, \mathbf{p}_{\text{cover}}) - w_{\text{advance}} \cdot \max(0, d(\text{unit}, \text{threat}) - d(\mathbf{p}_{\text{cover}}, \text{threat}))$ (heavily penalizing sprinting *toward* the shooter or crossing wide open ground for marginal concealment).
-     - Replace `str _pos` blacklist strings with spatial reservation tuples `[_posAGL, _expiryTime, _unit]` checking `distanceSqr < 3.0` (`~1.7m` spacing, allowing multiple squadmates to line up along a long wall without stacking on one point).
-     - **Terrain Defilade Fallback**: When no object cover scores above threshold in open terrain, sample 6–8 short radial offsets (`8–15m` away from threat / lateral) using fast `terrainIntersectASL` to find reverse-slope / ditch defilade.
-- **Tests**: Expand `test_cover_geometry.sqf` to spawn a wall (`Land_Stone_8m_F`), sandbag (`Land_BagFence_Long_F`), bush, and boulder between/beside unit and shooter: assert chosen destination is on the **leeward** side of hard cover (not object center, not exposed side, not bush when rock/wall is comparable), occludes threat raycast, and allows two squadmates to share a long wall without colliding.
-- **Sequencing Note (T8 → T4)**: Because `T8` was implemented ahead of `T4`/`T9`, switching `bcombat_fnc_is_visible` to `VIEW`-LOD `checkVisibility (> 0.5)` initially caused foliage, grass, and smoke to suppress `react_cover` and clamp `calc_bullet_penalty` to `1%`. As a clean interim decoupling in `T8`, `bcombat_fnc_bullet_incoming` separates visual LOS (`bcombat_fnc_is_visible`, used for `reveal` / return fire) from ballistic exposure (`_visible || { [_unit, _shooter] call bcombat_fnc_is_visible_simple }`, used for `calc_bullet_penalty` and `react_cover`). When implementing `T4`'s hard-vs-soft cover occlusion check (e.g., current-position occlusion via `lineIntersectsSurfaces` `"FIRE"`/`"VIEW"`), evaluate unifying this ballistic exposure check with `T4`'s shared occlusion predicate rather than maintaining parallel raycast paths.
+- **Files**: `addons/main/lib/geometry.sqf`, `addons/main/lib/cover.sqf`, `addons/main/lib/suppression.sqf`, `addons/main/lib/task.sqf`, `addons/main/lib/unit.sqf`
+- **Implemented**:
+  - Added perceived threat anchor (`bcombat_fnc_get_threat_anchor`) using `bcombat_fnc_get_target_knowledge` without ever leaking ground-truth enemy coordinates or Arma's raw Cause-9 `_dangerPos` ATL on unknown contacts; clamps `targetKnowledge`'s torso-height ASL Z against underground noise without double-offsetting. When threat direction is unknown, falls back cleanly to position-free hard shelter (zero dependency on hidden shooter coordinates).
+  - Unified ballistic occlusion onto `bcombat_fnc_hard_occlusion_hit` / `bcombat_fnc_is_hard_occluded` (`lineIntersectsSurfaces` `"FIRE"/"NONE"` ignoring `CAManBase` + `terrainIntersectASL` fallback), resolving the `T8 → T4` sequencing note by also backing `bcombat_fnc_is_visible_simple` with the same shared occlusion predicate.
+  - Added `bcombat_fnc_unit_in_cover` checking nearby hard occlusion (`<= 3m` hugging an obstacle, inside an enterable `House`'s bounding box, or terrain defilade). Fixed the `< 5m` early-abort bug and `task_move_to_cover`'s `<= 5m` self-clear floor (lowered to `<= 1.2m` with occlusion-verified arrival): soldiers already behind hard cover stay put (and may return fire), while exposed soldiers `< 5m` in front of a rotated wall step around to its leeward side.
+  - Broadened candidate gathering to combine intact map terrain (`ROCK`, `ROCKS`, `WALL`, `FENCE`, `TREE`, `SMALL TREE`, `HIDE`), placed `"Static"` obstacles, destroyed `"LandVehicle"`/`"Air"` wrecks, sizable `"ThingX"` props, and separate soft `"BUSH"` concealment (capped to bounded shortlists). Removed the `_max / _min < 3.5` wall-rejection rule and lowered minimum exposed hard-cover height to **`0.65m`** (covering `0.71m` `Land_CncBarrier_F` and `0.91m` `Land_BagFence_Long_F`).
+  - Projected oriented model-space leeward standoff points (`+0.85m` clearance, nearest centerline + lateral sharing slots on elongated walls so squadmates can line up along one wall), classified hard (`"FIRE"`) vs. soft (`"VIEW"` only / bush models) and `"full"` vs. `"low"` height, scored via unified utility (`bcombat_fnc_cover_score` penalizing travel and advancing toward the threat), and added an 8-ray radial `terrainIntersectASL` reverse-slope defilade fallback in open ground.
 
-#### T5. Occlusion-Scored Building & Threshold Cover (`bcombat_fnc_building_position`)
+#### ✅ T5. Occlusion-Scored Building & Threshold Cover (`bcombat_fnc_building_position`)
+- **Status**: **Complete** (`test_phase2_cover_stance.sqf`, `test_cover_geometry.sqf`, `test_settings_init.sqf`, `test_hc_locality.sqf`).
 - **Goal**: Make building cover viable, safe, and squad-friendly so `bcombat_cover_radius_building` can be usefully enabled.
-- **Files**: `addons/main/lib/cover.sqf`, `addons/main/config.sqf`
-- **Proposed Changes**:
-  - Rewrite `bcombat_fnc_building_position` to filter spatially reserved/occupied `buildingPos` slots *inside* the candidate loop (fixing single-slot whole-building blacklisting).
-  - Score `buildingPos` slots by: (1) **occlusion from perceived threat** (`lineIntersectsSurfaces` from threat eye to slot chest height — preferring interior rooms, doorways, or protected ground-floor corners over exposed front balconies/rooftops), and (2) **travel distance from `_unit`** (preferring ground/1st floor reachable within seconds rather than 4th-floor roof climbs under fire).
-  - Once occlusion-scored and multi-unit safe, enable `bcombat_cover_radius_building` by default at a modest individual radius (e.g. `20–25m`).
-- **Tests**: Spawn a multi-position building under fire from North; assert `building_position` avoids exposed North exterior balcony slots, picks an occluded reachable slot, and assigns distinct slots to two squadmates.
+- **Files**: `addons/main/lib/cover.sqf`, `addons/main/config.sqf`, `addons/main/lib/suppression.sqf`, `addons/main/lib/task.sqf`, `addons/main/lib/unit.sqf`
+- **Implemented**:
+  - Replaced string-exact blacklisting with atomic (`isNil {}`) floor-aware 3D ASL spatial reservations (`[_posASL, _expiry, _owner]`, `distanceSqr < 3.0`, separating vertically stacked floors) plus `bcombat_fnc_cover_is_occupied` physical occupancy filtering (`CAManBase` within `1.5m` 3D), with lifecycle-aligned TTLs (`25s` outdoor / `45s` building) and explicit release on cancellation, preemption, cover-hold rejoin, death, or HC locality loss.
+  - Rewrote `bcombat_fnc_building_position` / `bcombat_fnc_building_position_eval` to filter area bounds, reservations, physical occupants, and threat occlusion (`+0.85m` / `+1.35m` `"FIRE"` occlusion keeping the building in the ray) *inside* the `buildingPos -1` loop, scoring slots on the same unified utility scale as outdoor cover (with `4.0 * deltaZ` vertical climb cost favoring ground-floor interior cover over exposed balconies/rooftops).
+  - Enabled `bcombat_cover_radius_building` by default at **`25m`** (`bcombat_cover_radius = [40, 25]`), keeping `r2 = 0` strictly excluding enterable `House` objects.
 
-#### T6. Cover- & LOS-Aware Stance & Firing Posture (`stance_set` Evolution)
+#### ✅ T6. Cover- & LOS-Aware Stance & Firing Posture (`stance_set` Evolution)
+- **Status**: **Complete** (`test_phase2_cover_stance.sqf`, `test_suppression_fsm.sqf`, `test_tasks.sqf`, `test_hc_locality.sqf`).
 - **Goal**: Stop soldiers from blinding themselves by going prone behind low walls, window sills, or slopes, and introduce natural cover posture (duck when pinned/reloading, rise to crouch/stand to fire over low cover).
-- **Files**: `addons/main/lib/suppression.sqf`, `addons/main/lib/geometry.sqf`
-- **Proposed Changes**:
-  - Pass cover metadata / local muzzle clearance into `bcombat_fnc_stance_set`:
-    - **Low-cover guard**: Before returning `"Down"` (`PRONE`), test a short `2.5m` forward raycast at prone muzzle height (`+0.22m` AGL) vs. crouch muzzle height (`+0.85m` AGL) toward the threat sector. If prone is blocked by low cover/terrain/sill while crouch Torso/LowerBody is protected (or crouch clears the sill to fire), select `"Middle"` instead of `"Down"`!
-    - **Active-fire peek**: When `task_fire` is actively engaging a visible target from behind low cover and suppression is moderate (`<= 60`), step stance up one notch (`Down -> Middle` or `Middle -> Up`) if needed for muzzle clearance, dropping back to `Middle`/`Down` once the burst finishes or heavy suppression (`> 65`) pins the unit.
-    - Gate `bcombat_fancy_moves` prone rolls so units never roll *out* from behind narrow cover into open fire or clip through walls.
-- **Tests**: Place a suppressed AI behind a `1.0m` wall (`Land_BagFence_Long_F`) facing an enemy at `80m`; assert `stance_set` selects `"Middle"` (crouch) rather than blinding the unit in `"Down"` (prone).
+- **Files**: `addons/main/lib/geometry.sqf`, `addons/main/lib/suppression.sqf`, `addons/main/lib/task.sqf`, `addons/main/lib/unit.sqf`
+- **Implemented**:
+  - Added `bcombat_fnc_muzzle_probe_clear` (`2.5m` threat-directed `"FIRE"` probe from support floor) and separated the **low-cover prone guard** from active-fire peeking in `bcombat_fnc_stance_set`: whenever a ground-level soldier inside `_timeout_min` would go `"Down"` (`PRONE`), blocking at `+0.22m` selects `"Middle"` (`CROUCH`) instead — protecting soldiers behind `0.71m` `Land_CncBarrier_F`, `0.91m` `Land_BagFence_Long_F`, low walls, and crests while preserving open-ground prone behavior and zero-raycast idle cooldowns.
+  - Added active-fire peeking (`bcombat_fnc_task_fire_update_peek` + `bcombat_fnc_peek_clear`): during `task_fire` with suppression `<= 60` and live weapon ammo (works for mobile and `PATH`-locked garrison defenders alike), steps stance up one notch (`Down -> Middle` at `0.80m` or `Middle -> Up` at `1.50m`) when current muzzle height is blocked, the higher stance clears, and `VIEW` `checkVisibility` clears from the peek eye height; holds through `<= 65` and drops immediately back to cover on heavy suppression (`> 65`), wounds (event `11`), magazine reload (`weaponState` `magazineReloadPhase > 0` or empty ammo), sight loss (e.g., smoke/obstruction), hold-fire, cover transit, `task_fire` completion, or locality loss.
+  - Gated `bcombat_fancy_moves` prone rolls on `bcombat_fnc_can_reposition`, `!bcombat_cover_handoff`, `!unit_in_cover`, and `2.2m` lateral `"FIRE"` clearance so garrisoned or covered soldiers never roll off posts, out of cover, or into walls.
 
 ---
 

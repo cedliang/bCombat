@@ -57,13 +57,98 @@ bcombat_fnc_is_visible_head = {
 	}
 };
 
+// Resolves the soldier's perceived threat eye position (ASL) without ever reading ground-truth enemy coordinates.
+// Returns [_hasAnchor, _threatEyeASL, _error].
+bcombat_fnc_get_threat_anchor = {
+	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
+	if (isNull _unit) exitWith { [false, [], 1000] };
+
+	private _target = _enemy;
+	if (isNull _target) then {
+		_target = _unit findNearestEnemy _unit;
+	};
+	if (isNull _target) exitWith { [false, [], 1000] };
+
+	([_unit, _target] call bcombat_fnc_get_target_knowledge) params ["_known", "_age", "_error", "_posASL"];
+	if (!_known || { _posASL isEqualTo [] } || { _posASL isEqualTo [0, 0, 0] }) exitWith { [false, [], 1000] };
+	if (_age > 60) exitWith { [false, [], _error] };
+
+	private _unitASL = getPosASL _unit;
+	private _dist2D = _unitASL distance2D _posASL;
+	// Accept tight perceived precision (< 15m) or a credible distant bearing (< ~25 deg uncertainty).
+	if (_error >= 15 && { _error >= 75 || { _dist2D < 25 } || { (_error / _dist2D) >= 0.45 } }) exitWith {
+		[false, [], _error]
+	};
+
+	// targetKnowledge posASL is already at aim/torso height; clamp only against noisy underground Z.
+	private _z = (_posASL select 2) max ((getTerrainHeightASL _posASL) + 1.5);
+	[true, [_posASL select 0, _posASL select 1, _z], _error]
+};
+
+// Casts a FIRE-geometry ray from _targetASL toward _threatASL (closest hard cover to _targetASL first).
+// Ignores CAManBase so soldiers never count as hard ballistic cover.
+// Returns [_blocked, _hitPosASL, _hitObj].
+bcombat_fnc_hard_occlusion_hit = {
+	params [
+		["_threatASL", [], [[]]],
+		["_targetASL", [], [[]]],
+		["_ignore1", objNull, [objNull]],
+		["_ignore2", objNull, [objNull]]
+	];
+
+	if (_threatASL isEqualTo [] || { _targetASL isEqualTo [] }) exitWith { [false, [], objNull] };
+
+	private _hits = lineIntersectsSurfaces [_targetASL, _threatASL, _ignore1, _ignore2, true, 4, "FIRE", "NONE"];
+	private _idx = _hits findIf {
+		private _obj = _x select 2;
+		private _parent = _x select 3;
+		(isNull _obj && { isNull _parent })
+			|| { !(_obj isKindOf "CAManBase") && { !(_parent isKindOf "CAManBase") } }
+	};
+	if (_idx >= 0) exitWith {
+		private _hit = _hits select _idx;
+		private _hitObj = _hit select 3;
+		if (isNull _hitObj) then { _hitObj = _hit select 2; };
+		[true, _hit select 0, _hitObj]
+	};
+
+	if (terrainIntersectASL [_targetASL, _threatASL]) exitWith { [true, _targetASL, objNull] };
+	[false, [], objNull]
+};
+
+bcombat_fnc_is_hard_occluded = {
+	(_this call bcombat_fnc_hard_occlusion_hit) select 0
+};
+
+// Tests whether a short local muzzle ray (default 2.5m) from _unit at _heightAboveFloor toward _threatASL clears hard cover.
+bcombat_fnc_muzzle_probe_clear = {
+	params [
+		["_unit", objNull, [objNull]],
+		["_threatASL", [], [[]]],
+		["_heightAboveFloor", 0.85, [0]],
+		["_enemy", objNull, [objNull]],
+		["_probeDist", 2.5, [0]]
+	];
+
+	if (isNull _unit) exitWith { true };
+
+	private _baseASL = getPosASL _unit;
+	private _originASL = [_baseASL select 0, _baseASL select 1, (_baseASL select 2) + _heightAboveFloor];
+	private _dir = if (_threatASL isNotEqualTo []) then {
+		private _v = _threatASL vectorDiff _originASL;
+		if ((vectorMagnitude _v) > 0.01) then { vectorNormalized _v } else { vectorDir _unit };
+	} else {
+		vectorDir _unit
+	};
+
+	private _endASL = _originASL vectorAdd (_dir vectorMultiply _probeDist);
+	!([_endASL, _originASL, _unit, _enemy] call bcombat_fnc_is_hard_occluded)
+};
+
 bcombat_fnc_is_visible_simple = {
 	params [["_o1", objNull, [objNull]], ["_o2", objNull, [objNull]]];
-
-	private _aim1 = aimPos _o1;
-	private _aim2 = aimPos _o2;
-
-	!(terrainIntersectASL [_aim1, _aim2]) && { !(lineIntersects [_aim1, _aim2, _o1, _o2]) }
+	if (isNull _o1 || { isNull _o2 }) exitWith { false };
+	!([aimPos _o2, aimPos _o1, _o1, _o2] call bcombat_fnc_is_hard_occluded)
 };
 
 // Signed relative bearing in [-180, 180] degrees using native getRelDir.

@@ -99,6 +99,9 @@ private _taskApplied = [{ !(_unit checkAIFeature "AUTOTARGET") }, 1, 0.02] call 
 
 private _speedSnapshot = _unit getVariable ["bcombat_stop_ai_state", []];
 [_speedSnapshot param [1, -2], -1, "the interrupted pause should have captured unrestricted movement"] call BCT_assertEqual;
+[_unit, [2510, 2005, 0], 30] call bcombat_fnc_cover_blacklist_add;
+_unit setVariable ["bcombat_cover_meta", [getPosASL _unit, objNull, "hard", "low", [2500, 2110, 6.5], time]];
+_unit setVariable ["bcombat_peek_stance", "Up"];
 private _grp = group _unit;
 private _transferIssued = false;
 isNil {
@@ -122,6 +125,9 @@ private _oldOwnerCleaned = [{
 }, 5, 0.05] call BCT_waitUntil;
 [_oldOwnerCleaned, "server should clear task, stop, and suppression state upon losing locality"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_init_done" }, "server should clear local bcombat_init_done upon losing locality"] call BCT_assertTrue;
+[isNil { _unit getVariable "bcombat_cover_meta" }, "server should clear local bcombat_cover_meta upon losing locality"] call BCT_assertTrue;
+[isNil { _unit getVariable "bcombat_peek_stance" }, "server should clear local bcombat_peek_stance upon losing locality"] call BCT_assertTrue;
+[(_grp getVariable ["bcombat_cover_blacklist", []]), [], "server should release local unit cover reservations upon losing locality"] call BCT_assertEqual;
 
 // Exercise the overlay's real request/reply path without a graphical client.
 private _savedDevMode = bcombat_dev_mode;

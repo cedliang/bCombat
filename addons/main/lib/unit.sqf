@@ -223,9 +223,12 @@ bcombat_fnc_on_unit_local = {
 		[_unit] call bcombat_fnc_suppression_reset;
 		_unit setVariable ["bcombat_degradation_cache", nil];
 		_unit setVariable ["bcombat_init_done", nil];
+		[_unit] call bcombat_fnc_cover_blacklist_release;
 		_unit setVariable ["bcombat_cover_pos", nil];
 		_unit setVariable ["bcombat_cover_move", nil];
 		_unit setVariable ["bcombat_cover_handoff", nil];
+		_unit setVariable ["bcombat_cover_meta", nil];
+		_unit setVariable ["bcombat_peek_stance", nil];
 		_unit setVariable ["bcombat_fire_state", nil];
 		_unit setVariable ["bcombat_fire_stopped", nil];
 		_unit setVariable ["bcombat_investigate_until", nil];

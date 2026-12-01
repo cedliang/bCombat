@@ -145,15 +145,34 @@ bcombat_fnc_react_cover = {
 		};
 	};
 
+	private _alreadyCovered = false;
 	private _cover = nil;
 	if (_moveToCover) then {
-		((group _unit) call bcombat_fnc_group_get_waypoint) params ["_wpPos", "_radius", "_type"];
-		private _area = if (_type in ["HOLD", "SENTRY", "GUARD"]) then {
-			private _bound = if (_radius > 0) then { _radius } else { (bcombat_cover_radius select 0) max (bcombat_cover_radius select 1) };
-			[_wpPos, _bound, _bound, 0, false]
-		} else { [] };
-		_cover = [_unit, _shooter, bcombat_cover_radius, _area] call bcombat_fnc_find_cover_pos;
+		private _anchor = [_unit, _shooter] call bcombat_fnc_get_threat_anchor;
+		_anchor params ["_hasAnchor", "_threatASL"];
+		if (_hasAnchor && { (_unit nearRoads 5) isEqualTo [] }) then {
+			private _curCover = [_unit, _threatASL, _shooter] call bcombat_fnc_unit_in_cover;
+			if (_curCover select 0) then {
+				_unit setVariable [
+					"bcombat_cover_meta",
+					[getPosASL _unit, _curCover select 2, "hard", ["low", "full"] select (_curCover select 1), _threatASL, time]
+				];
+				_unit setVariable ["bcombat_move_to_cover_checktime", time + 2];
+				_alreadyCovered = true;
+			};
+		};
+
+		if (!_alreadyCovered) then {
+			((group _unit) call bcombat_fnc_group_get_waypoint) params ["_wpPos", "_radius", "_type"];
+			private _area = if (_type in ["HOLD", "SENTRY", "GUARD"]) then {
+				private _bound = if (_radius > 0) then { _radius } else { (bcombat_cover_radius select 0) max (bcombat_cover_radius select 1) };
+				[_wpPos, _bound, _bound, 0, false]
+			} else { [] };
+			_cover = [_unit, _shooter, bcombat_cover_radius, _area] call bcombat_fnc_find_cover_pos;
+		};
 	};
+
+	if (_alreadyCovered) exitWith { false };
 
 	if (isNil "_cover") exitWith {
 		_unit setVariable ["bcombat_move_to_cover_checktime", time];
@@ -162,7 +181,8 @@ bcombat_fnc_react_cover = {
 
 	if !([_unit, "bcombat_fnc_task_move_to_cover", _priority, [_cover, _shooter]] call bcombat_fnc_task_set) exitWith { false };
 
-	[_unit, _cover select 0, 15] call bcombat_fnc_cover_blacklist_add;
+	private _ttl = [25, 45] select ((_cover select 2) == 1);
+	[_unit, _cover select 0, _ttl] call bcombat_fnc_cover_blacklist_add;
 	_unit setVariable ["bcombat_move_to_cover_checktime", time + 10];
 	"bcombat_stats_move_cover" call bcombat_fnc_increment_player_stat;
 	true
@@ -323,8 +343,7 @@ bcombat_fnc_bullet_incoming = {
 		_unit setVariable ["bcombat_suppression_time", time];
 
 		// Separate visual LOS (VIEW LOD, attenuated by smoke/foliage, used for aiming/return fire)
-		// from ballistic exposure (solid geometry, used for bullet suppression & cover seeking;
-		// see T4/T9 roadmap notes for unifying with hard/soft cover occlusion).
+		// from ballistic exposure (unified with T4 FIRE-geometry occlusion for suppression & cover seeking).
 		private _visible = [_unit, _shooter] call bcombat_fnc_is_visible;
 		private _exposed = _visible || { [_unit, _shooter] call bcombat_fnc_is_visible_simple };
 		private _speed = vectorMagnitude (velocity _unit);
@@ -410,17 +429,26 @@ bcombat_fnc_suppression_step = {
 	private _priority = [_event] call bcombat_fnc_suppression_event_priority;
 	private _previousPriority = _unit getVariable ["bcombat_suppression_stance_priority", 0];
 
+	private _droppedPeek = false;
+	if ((_event == 11 || { _level > 65 }) && { (_unit getVariable ["bcombat_peek_stance", ""]) != "" }) then {
+		_unit setVariable ["bcombat_peek_stance", nil];
+		_droppedPeek = true;
+	};
+
 	if (
 		[_unit] call bcombat_fnc_is_on_foot
-		&& { time >= _timeoutStanceWait || { _priority >= _previousPriority } }
+		&& { _droppedPeek || { time >= _timeoutStanceWait } || { _priority >= _previousPriority } }
 	) then {
 		private _st = [_unit, _timeoutMin, _timeoutMid, _timeoutMax] call bcombat_fnc_stance_set;
+		if (_droppedPeek && { _st == "" }) then {
+			_st = [_unit] call bcombat_fnc_stance_get;
+		};
 		private _isHighEvent = _event in [1, 11];
 		private _movingToCover = (_unit getVariable ["bcombat_cover_pos", []]) isNotEqualTo [];
 		private _throwing = ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_throw";
 
 		if (_st != "" && { !_throwing }) then {
-			if (_isHighEvent || { time > _timeoutStanceWait }) then {
+			if (_droppedPeek || { _isHighEvent } || { time > _timeoutStanceWait }) then {
 				if (
 					!_movingToCover
 					&& { _isHighEvent }
@@ -449,6 +477,8 @@ bcombat_fnc_suppression_step = {
 				&& { bcombat_fancy_moves }
 				&& { _isHighEvent }
 				&& { !isPlayer _unit }
+				&& { [_unit] call bcombat_fnc_can_reposition }
+				&& { isNil { _unit getVariable "bcombat_cover_handoff" } }
 				&& { random 1 < bcombat_fancy_moves_frequency }
 				&& { currentWeapon _unit == primaryWeapon _unit }
 				&& { vectorMagnitude (velocity _unit) < 1 }
@@ -457,17 +487,32 @@ bcombat_fnc_suppression_step = {
 				&& { !isNull _enemy }
 				&& { [_unit, _enemy] call bcombat_fnc_is_visible_head }
 			) then {
-				_timeoutStanceAnim = time;
+				// Never roll out from behind nearby hard cover or clip sideways into solid obstacles.
+				private _rollAnchor = [_unit, _enemy] call bcombat_fnc_get_threat_anchor;
+				private _inCover = (_rollAnchor select 0) && { ([_unit, _rollAnchor select 1, _enemy] call bcombat_fnc_unit_in_cover) select 0 };
+				if (!_inCover) then {
+					private _uASL = getPosASL _unit;
+					private _originASL = [_uASL select 0, _uASL select 1, (_uASL select 2) + 0.30];
+					private _fwd = vectorDir _unit;
+					private _right = [_fwd select 1, -(_fwd select 0), 0];
+					private _left = [-(_fwd select 1), _fwd select 0, 0];
+					private _rightClear = !([_originASL vectorAdd (_right vectorMultiply 2.2), _originASL, _unit, _enemy] call bcombat_fnc_is_hard_occluded);
+					private _leftClear = !([_originASL vectorAdd (_left vectorMultiply 2.2), _originASL, _unit, _enemy] call bcombat_fnc_is_hard_occluded);
 
-				if (random 1 > 0.5) then {
-					_unit playMoveNow "amovppnemstpsraswrfldnon_amovppnemevaslowwrfldl";
-					if (random 1 > 0.5) then {
-						_unit playMove "amovppnemstpsraswrfldnon_amovppnemevaslowwrfldl";
+					private _rollAnim = "";
+					if (_leftClear && { _rightClear }) then {
+						_rollAnim = ["amovppnemstpsraswrfldnon_amovppnemevaslowwrfldr", "amovppnemstpsraswrfldnon_amovppnemevaslowwrfldl"] select (random 1 > 0.5);
+					} else {
+						if (_leftClear) then { _rollAnim = "amovppnemstpsraswrfldnon_amovppnemevaslowwrfldl"; };
+						if (_rightClear) then { _rollAnim = "amovppnemstpsraswrfldnon_amovppnemevaslowwrfldr"; };
 					};
-				} else {
-					_unit playMoveNow "amovppnemstpsraswrfldnon_amovppnemevaslowwrfldr";
-					if (random 1 > 0.5) then {
-						_unit playMove "amovppnemstpsraswrfldnon_amovppnemevaslowwrfldr";
+
+					if (_rollAnim != "") then {
+						_timeoutStanceAnim = time;
+						_unit playMoveNow _rollAnim;
+						if (random 1 > 0.5) then {
+							_unit playMove _rollAnim;
+						};
 					};
 				};
 			};
@@ -591,7 +636,7 @@ bcombat_fnc_suppression_end = {
 
 	if (local _unit && { alive _unit } && { !isPlayer _unit }) then {
 		[_unit, 0] call bcombat_fnc_suppression_apply_skills;
-		if ((_unit getVariable ["bcombat_cover_pos", []]) isEqualTo []) then {
+		if ((_unit getVariable ["bcombat_cover_pos", []]) isEqualTo [] && { (_unit getVariable ["bcombat_peek_stance", ""]) == "" }) then {
 			_unit setUnitPosWeak "AUTO";
 			_unit setVariable ["bcombat_stance", nil];
 		};
@@ -719,6 +764,38 @@ bcombat_fnc_suppress = {
 	true
 };
 
+// Clears any active T6 firing-peek posture override and immediately restores suppression or default stance.
+bcombat_fnc_peek_clear = {
+	params [["_unit", objNull, [objNull]]];
+	if (isNull _unit) exitWith {};
+
+	private _wasPeek = _unit getVariable ["bcombat_peek_stance", ""];
+	if (_wasPeek == "") exitWith {};
+	_unit setVariable ["bcombat_peek_stance", nil];
+
+	if (!local _unit || { !alive _unit } || { isPlayer _unit }) exitWith {};
+	if ((_unit getVariable ["bcombat_cover_pos", []]) isNotEqualTo []) exitWith {};
+
+	if ([_unit] call bcombat_fnc_suppression_is_active) then {
+		private _tMin = _unit getVariable ["bcombat_suppression_timeout_min", 0];
+		private _tMid = _unit getVariable ["bcombat_suppression_timeout_mid", 0];
+		private _tMax = _unit getVariable ["bcombat_suppression_timeout_max", 0];
+		private _st = [_unit, _tMin, _tMid, _tMax] call bcombat_fnc_stance_set;
+		if (_st == "") then { _st = [_unit] call bcombat_fnc_stance_get; };
+		if (_st != "") then {
+			_unit setUnitPosWeak _st;
+			_unit setVariable ["bcombat_stance", _st];
+		};
+	} else {
+		if ((_unit getVariable ["bcombat_stance", ""]) == _wasPeek) then {
+			_unit setUnitPosWeak "AUTO";
+			_unit setVariable ["bcombat_stance", nil];
+		};
+	};
+
+	[{ format ["T6 peek clear unit=%1 was=%2", _unit, _wasPeek] }, 7] call bcombat_fnc_debug;
+};
+
 bcombat_fnc_stance_set = {
 	params [
 		["_unit", objNull, [objNull]],
@@ -736,6 +813,7 @@ bcombat_fnc_stance_set = {
 	private _speed = vectorMagnitude (velocity _unit);
 	private _st = "";
 	private _time = time;
+	private _peek = _unit getVariable ["bcombat_peek_stance", ""];
 
 	switch (true) do {
 		// move to cover stance override
@@ -743,6 +821,15 @@ bcombat_fnc_stance_set = {
 			(_unit getVariable ["bcombat_cover_pos", []]) isNotEqualTo []
 		): {
 			_st = "Up";
+		};
+
+		// T6 active-fire peek posture (held while firing under moderate suppression <= 65)
+		case (
+			_peek != ""
+			&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 65 }
+			&& { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_fire" }
+		): {
+			_st = _peek;
 		};
 
 		case (_time > _timeout_mid && { _speed >= 2.75 }): { // sprint
@@ -766,7 +853,25 @@ bcombat_fnc_stance_set = {
 				if (!(isNull _enemy) && { _unit distance _enemy < bcombat_stance_prone_min_distance }) then {
 					_st = "Middle";
 				} else {
-					_st = "Down";
+					// T6 low-cover prone guard: stay crouched behind low cover/walls/crests where prone (+0.22m) is blocked.
+					private _threatASL = [];
+					if (!isNull _enemy) then {
+						private _anchor = [_unit, _enemy] call bcombat_fnc_get_threat_anchor;
+						if (_anchor select 0) then { _threatASL = _anchor select 1; };
+					};
+					if (_threatASL isEqualTo []) then {
+						private _meta = _unit getVariable ["bcombat_cover_meta", []];
+						if (
+							count _meta >= 6
+							&& { time - (_meta select 5) <= 20 }
+							&& { (getPosASL _unit) distance2D (_meta select 0) <= 2.5 }
+						) then {
+							_threatASL = _meta select 4;
+						};
+					};
+
+					private _proneClear = [_unit, _threatASL, 0.22, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear;
+					_st = ["Middle", "Down"] select _proneClear;
 				};
 			};
 		};

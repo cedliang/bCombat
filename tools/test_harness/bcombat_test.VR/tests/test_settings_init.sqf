@@ -41,7 +41,7 @@ if (isDedicated) then {
 [isNil "bcombat_fnc_unit_handle_fleeing", "bcombat_fnc_unit_handle_fleeing should be removed (nil)"] call BCT_assertTrue;
 [bcombat_allow_cover, "bcombat_allow_cover default should be true"] call BCT_assertTrue;
 [bcombat_cover_mode, 1, "bcombat_cover_mode default should be 1"] call BCT_assertEqual;
-[bcombat_cover_radius, [40, 0], "bcombat_cover_radius default should be [40, 0]"] call BCT_assertEqual;
+[bcombat_cover_radius, [40, 25], "bcombat_cover_radius default should be [40, 25]"] call BCT_assertEqual;
 [bcombat_allow_urban_attack_control, "bcombat_allow_urban_attack_control default should be true"] call BCT_assertTrue;
 [isNil "bcombat_allow_fast_rotate", "deprecated bcombat_allow_fast_rotate should be removed (nil)"] call BCT_assertTrue;
 [isNil "bcombat_slow_leaders", "deprecated bcombat_slow_leaders should be removed (nil)"] call BCT_assertTrue;

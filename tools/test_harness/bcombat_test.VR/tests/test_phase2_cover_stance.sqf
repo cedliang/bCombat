@@ -1,0 +1,535 @@
+// Phase 2 integration tests:
+// T4 (threat-directional cover solver, hard/soft scoring, rotated walls, <5m exposed vs occluded, unknown non-leak),
+// T5 (occlusion-scored building cover, multi-unit slot sharing, floor-aware reservations & physical occupancy),
+// T6 (low-cover prone guard, active-fire peeking & drop-back lifecycle, cover-transit priority, roll safety).
+
+private _savedDangerMax = bcombat_danger_max_distance;
+private _savedDegrade = bcombat_degradation_distance;
+private _savedCoverRadius = bcombat_cover_radius;
+private _savedFancy = bcombat_fancy_moves;
+private _savedFancyFreq = bcombat_fancy_moves_frequency;
+private _savedAllowSmoke = bcombat_allow_smoke_grenades;
+
+bcombat_danger_max_distance = -1;
+bcombat_degradation_distance = -1;
+bcombat_player_positions_until = -1;
+bcombat_allow_smoke_grenades = false;
+
+private _cleanupObjs = [];
+private _cleanupUnits = [];
+
+// =========================================================================
+// T4.1: Rotated wall (Land_Stone_8m_F) - exposed < 5m moves to leeward side;
+//       already-occluded soldier on leeward side stays put.
+// =========================================================================
+private _wall = createVehicle ["Land_Stone_8m_F", [5000, 2000, 0], [], 0, "CAN_COLLIDE"];
+_wall setDir 35;
+_cleanupObjs pushBack _wall;
+
+private _enemy4 = [east, [5000, 2065, 0]] call BCT_spawnUnit;
+_enemy4 allowDamage false;
+removeAllWeapons _enemy4;
+_enemy4 disableAI "ALL";
+_cleanupUnits pushBack _enemy4;
+[_enemy4, 8] call BCT_waitUnitInit;
+
+// Compute exact world positions 2.0m on the exposed (enemy-facing) side and 1.2m on the leeward side.
+private _wallThreatModel = _wall worldToModel (getPosATL _enemy4);
+private _exposedSide = [-1, 1] select ((_wallThreatModel select 1) > 0);
+private _exposedPos = _wall modelToWorld [0, _exposedSide * 2.0, 0];
+_exposedPos set [2, 0];
+private _leewardPos = _wall modelToWorld [0, -(_exposedSide) * 1.2, 0];
+_leewardPos set [2, 0];
+
+private _uExposed = [west, _exposedPos] call BCT_spawnUnit;
+private _uCovered = [west, _leewardPos] call BCT_spawnUnit;
+{
+	_x allowDamage false;
+	_x allowFleeing 0;
+	removeAllWeapons _x;
+	_x disableAI "AUTOCOMBAT";
+	(group _x) setBehaviour "COMBAT";
+	(group _x) setCombatMode "BLUE";
+	_cleanupUnits pushBack _x;
+	[_x, 8] call BCT_waitUnitInit;
+	_x reveal [_enemy4, 4];
+} forEach [_uExposed, _uCovered];
+
+private _t4AnchorExp = [_uExposed, _enemy4] call bcombat_fnc_get_threat_anchor;
+[_t4AnchorExp select 0, "T4 revealed enemy should provide a valid perceived threat anchor"] call BCT_assertTrue;
+private _t4ThreatASL = _t4AnchorExp select 1;
+
+// Exposed soldier < 5m from rotated wall must NOT be considered in cover and MUST receive a leeward destination.
+[([_uExposed, _t4ThreatASL, _enemy4] call bcombat_fnc_unit_in_cover) select 0, "exposed soldier 2m in front of rotated wall must not count as in cover"] call BCT_assertFalse;
+
+private _wallCover = [_uExposed, _enemy4, [25, 0]] call bcombat_fnc_find_cover_pos;
+[!isNil "_wallCover", "exposed soldier within 5m of rotated wall should find leeward cover instead of early-aborting"] call BCT_assertTrue;
+if (!isNil "_wallCover") then {
+	private _cPos = _wallCover select 0;
+	private _cObj = _wallCover select 1;
+	private _cKind = _wallCover select 2;
+	private _cMeta = _wallCover select 3;
+
+	[_cObj, _wall, "rotated wall should be selected as cover object"] call BCT_assertEqual;
+	[_cKind, 2, "outdoor wall cover kind should be 2"] call BCT_assertEqual;
+	[_cMeta get "class", "hard", "stone wall should be classified as hard cover"] call BCT_assertEqual;
+	[_cMeta get "height", "full", "2.4m stone wall should be classified as full height cover"] call BCT_assertEqual;
+
+	// Leeward side must be opposite the enemy in wall model space and not at object center.
+	private _cPosModel = _wall worldToModel _cPos;
+	[(_cPosModel select 1) * _exposedSide < -0.5, format ["cover point must lie on leeward side of rotated wall (modelY=%1 exposedSide=%2)", _cPosModel select 1, _exposedSide]] call BCT_assertTrue;
+	[_cPos distance2D (getPosATL _wall) > 0.7, "cover point must use standoff clearance, not wall origin"] call BCT_assertTrue;
+
+	private _cLowASL = (AGLToASL _cPos) vectorAdd [0, 0, 0.60];
+	[[_t4ThreatASL, _cLowASL, _uExposed, _enemy4] call bcombat_fnc_is_hard_occluded, "projected leeward cover point must be FIRE-occluded from threat"] call BCT_assertTrue;
+
+	// Execute real task_move_to_cover for the short (< 5m) step around the wall and verify arrival occlusion.
+	private _dispatchedWall = [_uExposed, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [_wallCover, _enemy4]] call bcombat_fnc_task_set;
+	[_dispatchedWall, "short move (< 5m) to leeward side of rotated wall should dispatch"] call BCT_assertTrue;
+
+	private _movedBehindWall = [{
+		!([_uExposed] call bcombat_fnc_has_task)
+			&& { ([_uExposed, _t4ThreatASL, _enemy4] call bcombat_fnc_unit_in_cover) select 0 }
+	}, 12, 0.1] call BCT_waitUntil;
+	[_movedBehindWall, format ["exposed soldier should walk around rotated wall and arrive occluded (pos=%1 model=%2)", getPosATL _uExposed, _wall worldToModel (getPosATL _uExposed)]] call BCT_assertTrue;
+	[_uExposed] call bcombat_fnc_task_clear;
+};
+
+// Soldier already occluded on the leeward side of the rotated wall must stay put.
+[([_uCovered, _t4ThreatASL, _enemy4] call bcombat_fnc_unit_in_cover) select 0, "soldier on leeward side of rotated wall should report already in cover"] call BCT_assertTrue;
+private _alreadyCoverRes = [_uCovered, _enemy4, [25, 0]] call bcombat_fnc_find_cover_pos;
+[isNil "_alreadyCoverRes", "already-occluded soldier should not receive a new cover move"] call BCT_assertTrue;
+
+bcombat_cover_radius = [25, 0];
+_uCovered setVariable ["bcombat_move_to_cover_checktime", -10];
+_uCovered setVariable ["bcombat_suppression_level", 40];
+private _reactCovered = [_uCovered, _enemy4, true, 65, 0] call bcombat_fnc_react_cover;
+[_reactCovered, "react_cover should return false (stay put) when soldier is already occluded behind wall"] call BCT_assertFalse;
+[!([_uCovered] call bcombat_fnc_has_task), "already-occluded soldier must not start a cover move task"] call BCT_assertTrue;
+
+// =========================================================================
+// T4.2: Low hard cover (Land_BagFence_Long_F 0.91m & Land_CncBarrier_F 0.71m)
+// =========================================================================
+private _bagFence = createVehicle ["Land_BagFence_Long_F", [5100, 2000, 0], [], 0, "CAN_COLLIDE"];
+_bagFence setDir 0;
+_cleanupObjs pushBack _bagFence;
+
+private _uBag = [west, [5106, 1995, 0]] call BCT_spawnUnit;
+private _eBag = [east, [5100, 2065, 0]] call BCT_spawnUnit;
+{
+	_x allowDamage false;
+	removeAllWeapons _x;
+	_x disableAI "ALL";
+	_cleanupUnits pushBack _x;
+	[_x, 8] call BCT_waitUnitInit;
+} forEach [_uBag, _eBag];
+_uBag reveal [_eBag, 4];
+
+private _bagCover = [_uBag, _eBag, [25, 0]] call bcombat_fnc_find_cover_pos;
+[!isNil "_bagCover", "0.91m Land_BagFence_Long_F should be accepted as hard low cover"] call BCT_assertTrue;
+if (!isNil "_bagCover") then {
+	[_bagCover select 1, _bagFence, "bag fence should be selected"] call BCT_assertEqual;
+	[(_bagCover select 3) get "class", "hard", "bag fence should be classified hard"] call BCT_assertEqual;
+	[(_bagCover select 3) get "height", "low", "0.91m bag fence should be classified low height"] call BCT_assertEqual;
+	[((_bagCover select 0) select 1) < 2000, "bag fence cover spot should lie south (leeward) of fence"] call BCT_assertTrue;
+};
+
+private _cncBarrier = createVehicle ["Land_CncBarrier_F", [5150, 2000, 0], [], 0, "CAN_COLLIDE"];
+_cncBarrier setDir 0;
+_cleanupObjs pushBack _cncBarrier;
+
+private _uCnc = [west, [5155, 1995, 0]] call BCT_spawnUnit;
+private _eCnc = [east, [5150, 2065, 0]] call BCT_spawnUnit;
+{
+	_x allowDamage false;
+	removeAllWeapons _x;
+	_x disableAI "ALL";
+	_cleanupUnits pushBack _x;
+	[_x, 8] call BCT_waitUnitInit;
+} forEach [_uCnc, _eCnc];
+_uCnc reveal [_eCnc, 4];
+
+private _cncCover = [_uCnc, _eCnc, [25, 0]] call bcombat_fnc_find_cover_pos;
+[!isNil "_cncCover", "0.71m Land_CncBarrier_F should pass 0.65m height threshold as hard low cover"] call BCT_assertTrue;
+if (!isNil "_cncCover") then {
+	[_cncCover select 1, _cncBarrier, "concrete barrier should be selected"] call BCT_assertEqual;
+	[(_cncCover select 3) get "class", "hard", "concrete barrier should be classified hard"] call BCT_assertEqual;
+	[(_cncCover select 3) get "height", "low", "0.71m concrete barrier should be classified low height"] call BCT_assertEqual;
+};
+
+// =========================================================================
+// T4.3: Utility scoring - hard vs soft & away-from-threat vs advancing-toward-threat
+// =========================================================================
+private _uScore = [west, [5200, 2000, 0]] call BCT_spawnUnit;
+private _eScore = [east, [5200, 2070, 0]] call BCT_spawnUnit;
+{
+	_x allowDamage false;
+	removeAllWeapons _x;
+	_x disableAI "ALL";
+	_cleanupUnits pushBack _x;
+	[_x, 8] call BCT_waitUnitInit;
+} forEach [_uScore, _eScore];
+_uScore reveal [_eScore, 4];
+
+private _wallToward = createVehicle ["Land_Stone_8m_F", [5200, 2009, 0], [], 0, "CAN_COLLIDE"];
+private _wallAway = createVehicle ["Land_Stone_8m_F", [5200, 1989, 0], [], 0, "CAN_COLLIDE"];
+_cleanupObjs append [_wallToward, _wallAway];
+
+private _dirScoreCover = [_uScore, _eScore, [30, 0]] call bcombat_fnc_find_cover_pos;
+[!isNil "_dirScoreCover", "directional score test should find cover"] call BCT_assertTrue;
+if (!isNil "_dirScoreCover") then {
+	[_dirScoreCover select 1, _wallAway, "solver should prefer cover 11m away over sprinting 9m toward the shooter"] call BCT_assertEqual;
+};
+deleteVehicle _wallToward;
+deleteVehicle _wallAway;
+
+// Hard cover vs soft concealment score comparison at comparable distance (hard 10m vs soft 7m).
+private _uSoftPos = getPosASL _uScore;
+private _tSoftASL = ([_uScore, _eScore] call bcombat_fnc_get_threat_anchor) select 1;
+private _hardScore10 = [_uSoftPos, _uSoftPos vectorAdd [10, 0, 0], _tSoftASL, true, "hard", "low", false, 0] call bcombat_fnc_cover_score;
+private _softScore7 = [_uSoftPos, _uSoftPos vectorAdd [7, 0, 0], _tSoftASL, true, "soft", "low", false, 0] call bcombat_fnc_cover_score;
+[_hardScore10 > _softScore7, format ["hard low cover at 10m (%1) should decisively outscore soft concealment at 7m (%2)", _hardScore10, _softScore7]] call BCT_assertTrue;
+
+// =========================================================================
+// T4.4: Two same-group squadmates sharing a long wall without stacking
+// =========================================================================
+private _shareWall = createVehicle ["Land_Stone_8m_F", [5250, 2000, 0], [], 0, "CAN_COLLIDE"];
+_shareWall setDir 0;
+_cleanupObjs pushBack _shareWall;
+
+private _shareGrp = createGroup [west, true];
+private _mate1 = _shareGrp createUnit ["B_Soldier_F", [5250, 1994, 0], [], 0, "NONE"];
+private _mate2 = _shareGrp createUnit ["B_Soldier_F", [5250.4, 1994, 0], [], 0, "NONE"];
+private _shareEnemy = [east, [5250, 2065, 0]] call BCT_spawnUnit;
+{
+	_x allowDamage false;
+	removeAllWeapons _x;
+	_x disableAI "ALL";
+	_cleanupUnits pushBack _x;
+	[_x, 8] call BCT_waitUnitInit;
+} forEach [_mate1, _mate2, _shareEnemy];
+_cleanupUnits pushBack _shareGrp;
+_mate1 reveal [_shareEnemy, 4];
+_mate2 reveal [_shareEnemy, 4];
+
+private _mate1Cover = [_mate1, _shareEnemy, [25, 0]] call bcombat_fnc_find_cover_pos;
+[!isNil "_mate1Cover", "first squadmate should find a slot on long wall"] call BCT_assertTrue;
+if (!isNil "_mate1Cover") then {
+	[_mate1, _mate1Cover select 0, 25] call bcombat_fnc_cover_blacklist_add;
+	private _mate2Cover = [_mate2, _shareEnemy, [25, 0]] call bcombat_fnc_find_cover_pos;
+	[!isNil "_mate2Cover", "second squadmate should find an alternate slot on the same 8m wall"] call BCT_assertTrue;
+	if (!isNil "_mate2Cover") then {
+		[_mate2Cover select 1, _shareWall, "second squadmate should share the same long wall"] call BCT_assertEqual;
+		private _sepSqr = (AGLToASL (_mate1Cover select 0)) distanceSqr (AGLToASL (_mate2Cover select 0));
+		[_sepSqr >= 3.0, format ["squadmates sharing a wall should be spaced >= 1.73m apart (distSqr=%1)", _sepSqr]] call BCT_assertTrue;
+	};
+	[_mate1] call bcombat_fnc_cover_blacklist_release;
+	[(_shareGrp getVariable ["bcombat_cover_blacklist", []]), [], "cover_blacklist_release should clear unit's reservation"] call BCT_assertEqual;
+};
+
+// =========================================================================
+// T4.5: Unknown contact non-leak invariance check
+// =========================================================================
+private _unkWall = createVehicle ["Land_Stone_8m_F", [5300, 2000, 0], [], 0, "CAN_COLLIDE"];
+_unkWall setDir 0;
+_cleanupObjs pushBack _unkWall;
+
+private _uUnk = [west, [5300, 1994, 0]] call BCT_spawnUnit;
+private _eUnk = [east, [5300, 2065, 0]] call BCT_spawnUnit;
+{
+	_x allowDamage false;
+	removeAllWeapons _x;
+	_x disableAI "ALL";
+	_cleanupUnits pushBack _x;
+	[_x, 8] call BCT_waitUnitInit;
+} forEach [_uUnk, _eUnk];
+
+[([_uUnk, _eUnk] call bcombat_fnc_get_target_knowledge) select 0, "unknown contact should have isKnown=false"] call BCT_assertFalse;
+private _unkCoverN = [_uUnk, _eUnk, [25, 0]] call bcombat_fnc_find_cover_pos;
+_eUnk setPosATL [5300, 1935, 0]; // Move hidden shooter to opposite South side
+private _unkCoverS = [_uUnk, _eUnk, [25, 0]] call bcombat_fnc_find_cover_pos;
+_eUnk setPosATL [5365, 2000, 0]; // Move hidden shooter to East
+private _unkCoverE = [_uUnk, _eUnk, [25, 0]] call bcombat_fnc_find_cover_pos;
+
+[!isNil "_unkCoverN" && { !isNil "_unkCoverS" } && { !isNil "_unkCoverE" }, "unknown-contact fallback should still find nearby hard shelter"] call BCT_assertTrue;
+if (!isNil "_unkCoverN" && { !isNil "_unkCoverS" } && { !isNil "_unkCoverE" }) then {
+	[(_unkCoverN select 0) distance2D (_unkCoverS select 0) < 0.01, "unknown contact cover choice must not leak shooter North vs South position"] call BCT_assertTrue;
+	[(_unkCoverN select 0) distance2D (_unkCoverE select 0) < 0.01, "unknown contact cover choice must not leak shooter North vs East position"] call BCT_assertTrue;
+};
+
+// =========================================================================
+// T5: Occlusion-scored building cover (Land_Cargo_HQ_V1_F, 13 slots, enemy 80m North)
+//     + multi-unit reservation + physical occupancy + 3D floor separation + real travel
+// =========================================================================
+private _hq = createVehicle ["Land_Cargo_HQ_V1_F", [5400, 2000, 0], [], 0, "CAN_COLLIDE"];
+_hq setDir 0;
+_cleanupObjs pushBack _hq;
+
+private _hqSlots = _hq buildingPos -1;
+[count _hqSlots >= 10, format ["Land_Cargo_HQ_V1_F should expose >= 10 buildingPos slots (got %1)", count _hqSlots]] call BCT_assertTrue;
+
+private _hqEnemy = [east, [5400, 2080, 0]] call BCT_spawnUnit;
+_hqEnemy allowDamage false;
+removeAllWeapons _hqEnemy;
+_hqEnemy disableAI "ALL";
+_cleanupUnits pushBack _hqEnemy;
+[_hqEnemy, 8] call BCT_waitUnitInit;
+
+private _hqGrp = createGroup [west, true];
+private _hqUnit1 = _hqGrp createUnit ["B_Soldier_F", [5400, 1986, 0], [], 0, "NONE"];
+private _hqUnit2 = _hqGrp createUnit ["B_Soldier_F", [5402, 1986, 0], [], 0, "NONE"];
+private _hqOcc = [west, [5380, 1986, 0]] call BCT_spawnUnit; // Separate group garrison occupant
+{
+	_x allowDamage false;
+	_x allowFleeing 0;
+	removeAllWeapons _x;
+	_x disableAI "AUTOCOMBAT";
+	(group _x) setBehaviour "COMBAT";
+	(group _x) setCombatMode "BLUE";
+	_cleanupUnits pushBack _x;
+	[_x, 8] call BCT_waitUnitInit;
+} forEach [_hqUnit1, _hqUnit2, _hqOcc];
+_cleanupUnits pushBack _hqGrp;
+_hqOcc disableAI "ALL";
+_hqUnit1 reveal [_hqEnemy, 4];
+_hqUnit2 reveal [_hqEnemy, 4];
+
+private _hqThreatASL = ([_hqUnit1, _hqEnemy] call bcombat_fnc_get_threat_anchor) select 1;
+// Verify fixture geometry: at least one exposed slot and multiple occluded slots from 80m North.
+private _exposedSlots = _hqSlots select {
+	!([_hqThreatASL, (AGLToASL _x) vectorAdd [0, 0, 0.85], _hqUnit1, _hqEnemy] call bcombat_fnc_is_hard_occluded)
+};
+private _occludedSlots = _hqSlots - _exposedSlots;
+[count _exposedSlots >= 1 && { count _occludedSlots >= 4 }, format ["Cargo HQ north fixture should have both exposed (%1) and occluded (%2) slots", count _exposedSlots, count _occludedSlots]] call BCT_assertTrue;
+
+private _hqCover1 = [_hqUnit1, _hqEnemy, [0, 30]] call bcombat_fnc_find_cover_pos;
+[!isNil "_hqCover1", "T5 should find an occluded building slot in Cargo HQ"] call BCT_assertTrue;
+if (!isNil "_hqCover1") then {
+	private _slot1 = _hqCover1 select 0;
+	[_hqCover1 select 1, _hq, "T5 cover object should be Cargo HQ"] call BCT_assertEqual;
+	[_hqCover1 select 2, 1, "T5 cover kind should be 1 (building)"] call BCT_assertEqual;
+	[!(_slot1 in _exposedSlots), "T5 must avoid exposed north roof/balcony slots"] call BCT_assertTrue;
+	[[_hqThreatASL, (AGLToASL _slot1) vectorAdd [0, 0, 0.85], _hqUnit1, _hqEnemy] call bcombat_fnc_is_hard_occluded, "T5 chosen slot must be occluded from North threat"] call BCT_assertTrue;
+	[(_slot1 select 2) < 1.5, format ["T5 should prefer ground-floor occluded slot over upper floor (z=%1)", _slot1 select 2]] call BCT_assertTrue;
+
+	// 3D floor separation check: reserving _slot1 must NOT block a point 3.4m vertically above it.
+	[_hqUnit1, _slot1, 35] call bcombat_fnc_cover_blacklist_add;
+	[[_hqGrp, AGLToASL _slot1] call bcombat_fnc_cover_is_reserved, "reserved building slot should report reserved"] call BCT_assertTrue;
+	[[_hqGrp, (AGLToASL _slot1) vectorAdd [0, 0, 3.4]] call bcombat_fnc_cover_is_reserved, "reservation on ground floor must not block vertically stacked upper floor"] call BCT_assertFalse;
+
+	// Pick next best slot for _hqUnit2, then physically place _hqOcc on it to verify physical occupancy skipping too.
+	private _hqCover2Preview = [_hqUnit2, _hqEnemy, [0, 30]] call bcombat_fnc_find_cover_pos;
+	[!isNil "_hqCover2Preview", "second squadmate should find a second occluded slot in the same Cargo HQ"] call BCT_assertTrue;
+	if (!isNil "_hqCover2Preview") then {
+		private _slot2 = _hqCover2Preview select 0;
+		[_slot2 isNotEqualTo _slot1, "second squadmate must receive a distinct slot from reserved slot1"] call BCT_assertTrue;
+
+		_hqOcc setPosATL _slot2;
+		sleep 0.05;
+		private _hqCover2AfterOcc = [_hqUnit2, _hqEnemy, [0, 30]] call bcombat_fnc_find_cover_pos;
+		[!isNil "_hqCover2AfterOcc", "second squadmate should skip physically occupied slot and pick a third occluded slot"] call BCT_assertTrue;
+		if (!isNil "_hqCover2AfterOcc") then {
+			private _slot3 = _hqCover2AfterOcc select 0;
+			[_slot3 isNotEqualTo _slot1 && { _slot3 isNotEqualTo _slot2 }, "third slot must avoid both reserved slot1 and physically occupied slot2"] call BCT_assertTrue;
+		};
+	};
+
+	// Real AI travel to the chosen ground-floor Cargo HQ slot.
+	private _hqMoved = [_hqUnit1, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [_hqCover1, _hqEnemy]] call bcombat_fnc_task_set;
+	[_hqMoved, "T5 ground-floor building cover task should dispatch"] call BCT_assertTrue;
+	private _hqArrived = [{
+		!([_hqUnit1] call bcombat_fnc_has_task)
+			&& { _hqUnit1 distance _slot1 <= 2.5 }
+	}, 22, 0.1] call BCT_waitUntil;
+	if (!_hqArrived) then {
+		diag_log format [
+			"[BCOMBAT_TEST] T5 HQ DIAG dist=%1 pos=%2 slot=%3 cmd=%4 expDest=%5 task=%6 ready=%7 fail=%8 inCover=%9",
+			_hqUnit1 distance _slot1,
+			getPosATL _hqUnit1,
+			_slot1,
+			currentCommand _hqUnit1,
+			expectedDestination _hqUnit1,
+			[_hqUnit1] call bcombat_fnc_task_get_name,
+			unitReady _hqUnit1,
+			moveToFailed _hqUnit1,
+			[_hqUnit1, _hqThreatASL, _hqEnemy] call bcombat_fnc_unit_in_cover
+		];
+	};
+	[_hqArrived, format ["soldier should navigate into reachable Cargo HQ ground-floor slot (dist=%1 pos=%2 target=%3)", _hqUnit1 distance _slot1, getPosATL _hqUnit1, _slot1]] call BCT_assertTrue;
+	[_hqUnit1] call bcombat_fnc_task_clear;
+	[_hqUnit1] call bcombat_fnc_cover_blacklist_release;
+};
+
+// =========================================================================
+// T6.1: Low-cover prone guard (open ground -> Down; bag fence & CncBarrier -> Middle)
+// =========================================================================
+private _t6Enemy = [east, [5500, 2080, 0]] call BCT_spawnUnit;
+_t6Enemy allowDamage false;
+removeAllWeapons _t6Enemy;
+_t6Enemy disableAI "ALL";
+_t6Enemy setUnitPos "UP";
+_cleanupUnits pushBack _t6Enemy;
+[_t6Enemy, 8] call BCT_waitUnitInit;
+
+private _t6Unit = [west, [5500, 2000, 0]] call BCT_spawnUnit;
+_t6Unit allowDamage false;
+_t6Unit allowFleeing 0;
+_t6Unit disableAI "PATH";
+_t6Unit disableAI "AUTOCOMBAT";
+_t6Unit disableAI "FSM";
+(group _t6Unit) setBehaviour "COMBAT";
+(group _t6Unit) setCombatMode "BLUE";
+_t6Unit setDir 0;
+_t6Unit setUnitPos "UP";
+_cleanupUnits pushBack _t6Unit;
+[_t6Unit, 8] call BCT_waitUnitInit;
+_t6Unit reveal [_t6Enemy, 4];
+
+// Open-ground control (> 50m enemy, inside timeout_min): baseline must still choose "Down".
+private _openStance = [_t6Unit, time + 10, time + 20, time + 30] call bcombat_fnc_stance_set;
+[_openStance, "Down", "open-ground rifleman with threat at 80m inside timeout_min should choose Down"] call BCT_assertEqual;
+
+// Behind Land_BagFence_Long_F (0.91m): low-cover prone guard must select "Middle" instead of blinding in "Down".
+private _t6Fence = createVehicle ["Land_BagFence_Long_F", [5500, 2001.2, 0], [], 0, "CAN_COLLIDE"];
+_t6Fence setDir 0;
+_cleanupObjs pushBack _t6Fence;
+
+private _bagStance = [_t6Unit, time + 10, time + 20, time + 30] call bcombat_fnc_stance_set;
+[_bagStance, "Middle", "rifleman behind 0.91m Land_BagFence_Long_F should select Middle instead of Down"] call BCT_assertEqual;
+
+// Trigger suppression and verify actual physical stance settles into CROUCH behind bag fence.
+_t6Unit setUnitPos "AUTO";
+[_t6Unit, 1, 40, time + 20, time + 30, time + 45, _t6Enemy] call bcombat_fnc_fsm_trigger;
+private _crouchedBehindBag = [{ stance _t6Unit == "CROUCH" }, 4, 0.05] call BCT_waitUntil;
+[_crouchedBehindBag, format ["suppressed rifleman behind bag fence should physically crouch (stance=%1 unitPos=%2)", stance _t6Unit, unitPos _t6Unit]] call BCT_assertTrue;
+
+// Cover-transit priority override: moving to cover must still return "Up" even when crouched behind low cover.
+_t6Unit setVariable ["bcombat_cover_pos", [5510, 2000, 0]];
+[[_t6Unit, time + 10, time + 20, time + 30] call bcombat_fnc_stance_set, "Up", "cover-transit override must still take priority over low-cover Middle"] call BCT_assertEqual;
+_t6Unit setVariable ["bcombat_cover_pos", nil];
+
+// =========================================================================
+// T6.2: Active-fire peek lifecycle on PATH-disabled garrison defender behind bag fence
+//       (entry at level 40 -> drop on level > 65 -> re-enter -> drop on empty mag ->
+//        re-enter -> drop on sight loss -> re-enter -> drop on task_fire end)
+// =========================================================================
+(group _t6Unit) setCombatMode "YELLOW";
+private _peekStarted = [_t6Unit, "bcombat_fnc_task_fire", bcombat_task_prio_return_fire, [_t6Enemy, 2]] call bcombat_fnc_task_set;
+[_peekStarted, "garrisoned defender behind bag fence should start task_fire"] call BCT_assertTrue;
+private _t6FireState = _t6Unit getVariable ["bcombat_fire_state", createHashMap];
+_t6FireState set ["engageUntil", time + 30];
+
+private _enteredPeek = [{
+	(_t6Unit getVariable ["bcombat_peek_stance", ""]) == "Up"
+		&& { (toUpper (unitPos _t6Unit)) == "UP" }
+}, 3, 0.05] call BCT_waitUntil;
+if (!_enteredPeek) then {
+	private _dbgAnc = [_t6Unit, _t6Enemy] call bcombat_fnc_get_threat_anchor;
+	private _dbgASL = _dbgAnc select 1;
+	private _dbgBase = getPosASL _t6Unit;
+	private _dbgEye = [_dbgBase select 0, _dbgBase select 1, (_dbgBase select 2) + 1.55];
+	diag_log format [
+		"[BCOMBAT_TEST] T6 PEEK DIAG task=%1 lvl=%2 wep=%3 wState=%4 anc=%5 clr85=%6 clr150=%7 visUp=%8 stance=%9 unitPos=%10",
+		[_t6Unit] call bcombat_fnc_task_get_name,
+		_t6Unit getVariable ["bcombat_suppression_level", -1],
+		currentWeapon _t6Unit,
+		weaponState _t6Unit,
+		_dbgAnc,
+		[_t6Unit, _dbgASL, 0.80, _t6Enemy, 2.5] call bcombat_fnc_muzzle_probe_clear,
+		[_t6Unit, _dbgASL, 1.50, _t6Enemy, 2.5] call bcombat_fnc_muzzle_probe_clear,
+		[_t6Unit, "VIEW", _t6Enemy] checkVisibility [_dbgEye, aimPos _t6Enemy],
+		stance _t6Unit,
+		unitPos _t6Unit
+	];
+};
+[_enteredPeek, format ["crouched soldier behind 0.91m bag fence should peek Up at suppression 40 (peek=%1 unitPos=%2 stance=%3)", _t6Unit getVariable ["bcombat_peek_stance", ""], unitPos _t6Unit, stance _t6Unit]] call BCT_assertTrue;
+
+// Heavy suppression (> 65) must drop peek immediately back to Middle.
+[_t6Unit, 1, 60, time + 20, time + 30, time + 45, _t6Enemy] call bcombat_fnc_fsm_trigger;
+[(_t6Unit getVariable ["bcombat_suppression_level", 0]) > 65, "heavy bullet trigger should push suppression above 65"] call BCT_assertTrue;
+[_t6Unit getVariable ["bcombat_peek_stance", ""], "", "suppression > 65 should immediately clear bcombat_peek_stance"] call BCT_assertEqual;
+[toUpper (unitPos _t6Unit), "MIDDLE", "dropping peek behind bag fence under heavy suppression must restore MIDDLE"] call BCT_assertEqual;
+
+// Lower suppression back to 40 and wait for soldier to crouch and re-enter peek cleanly.
+_t6Unit setVariable ["bcombat_suppression_level", 40];
+private _rePeeked1 = [{ (_t6Unit getVariable ["bcombat_peek_stance", ""]) == "Up" }, 4, 0.05] call BCT_waitUntil;
+[_rePeeked1, "lowering suppression to 40 should allow re-entering peek over bag fence"] call BCT_assertTrue;
+
+// Empty magazine / reload drop: setting weapon ammo to 0 must drop peek back behind cover.
+private _t6Wep = currentWeapon _t6Unit;
+private _t6SavedAmmo = _t6Unit ammo _t6Wep;
+_t6Unit setAmmo [_t6Wep, 0];
+private _droppedOnDry = [{
+	(_t6Unit getVariable ["bcombat_peek_stance", ""]) == ""
+		&& { (toUpper (unitPos _t6Unit)) == "MIDDLE" }
+}, 2, 0.05] call BCT_waitUntil;
+[_droppedOnDry, format ["empty magazine / reload should drop peek back to MIDDLE (peek=%1 unitPos=%2)", _t6Unit getVariable ["bcombat_peek_stance", ""], unitPos _t6Unit]] call BCT_assertTrue;
+
+// Restore ammo, wait for peek re-entry, then obstruct sightline (simulating smoke / cover loss).
+_t6Unit setAmmo [_t6Wep, _t6SavedAmmo max 20];
+private _rePeeked2 = [{ (_t6Unit getVariable ["bcombat_peek_stance", ""]) == "Up" }, 4, 0.05] call BCT_waitUntil;
+[_rePeeked2, "reloaded rifleman should re-enter peek over bag fence"] call BCT_assertTrue;
+
+private _t6BlockWall = createVehicle ["Land_CncWall4_F", [5500, 2030, 0], [], 0, "CAN_COLLIDE"];
+_t6BlockWall setDir 0;
+_cleanupObjs pushBack _t6BlockWall;
+
+private _droppedOnLostView = [{
+	(_t6Unit getVariable ["bcombat_peek_stance", ""]) == ""
+		&& { (toUpper (unitPos _t6Unit)) == "MIDDLE" }
+}, 3, 0.05] call BCT_waitUntil;
+[_droppedOnLostView, format ["losing sight to target should drop peek back to MIDDLE (peek=%1 unitPos=%2)", _t6Unit getVariable ["bcombat_peek_stance", ""], unitPos _t6Unit]] call BCT_assertTrue;
+
+deleteVehicle _t6BlockWall;
+private _rePeeked3 = [{ (_t6Unit getVariable ["bcombat_peek_stance", ""]) == "Up" }, 4, 0.05] call BCT_waitUntil;
+[_rePeeked3, "regaining clear sightline should re-enter peek"] call BCT_assertTrue;
+
+// Post-fire release: clearing task_fire must drop peek back to MIDDLE while suppressed.
+[_t6Unit] call bcombat_fnc_task_clear;
+[_t6Unit getVariable ["bcombat_peek_stance", ""], "", "task_fire cleanup must clear bcombat_peek_stance"] call BCT_assertEqual;
+[toUpper (unitPos _t6Unit), "MIDDLE", "post-fire release behind bag fence while suppressed must restore MIDDLE"] call BCT_assertEqual;
+
+// Behind shorter 0.71m Land_CncBarrier_F: prone guard still selects Middle (and crouch clears 0.85m without needing to stand!).
+deleteVehicle _t6Fence;
+private _t6Cnc = createVehicle ["Land_CncBarrier_F", [5500, 2001.2, 0], [], 0, "CAN_COLLIDE"];
+_t6Cnc setDir 0;
+_cleanupObjs pushBack _t6Cnc;
+[_t6Unit] call bcombat_fnc_suppression_end;
+_t6Unit setUnitPos "UP";
+[{ stance _t6Unit == "STAND" }, 4, 0.05] call BCT_waitUntil;
+_t6Unit setUnitPos "AUTO";
+[[_t6Unit, time + 10, time + 20, time + 30] call bcombat_fnc_stance_set, "Middle", "rifleman behind 0.71m Land_CncBarrier_F should also select Middle"] call BCT_assertEqual;
+[[_t6Unit, aimPos _t6Enemy, 0.85, _t6Enemy, 2.5] call bcombat_fnc_muzzle_probe_clear, "0.85m crouch muzzle probe should clear 0.71m Land_CncBarrier_F"] call BCT_assertTrue;
+deleteVehicle _t6Cnc;
+
+// =========================================================================
+// T6.3: Prone roll safety (garrisoned / PATH-locked unit must NOT play roll anim)
+// =========================================================================
+bcombat_fancy_moves = true;
+bcombat_fancy_moves_frequency = 1;
+[_t6Unit] call bcombat_fnc_suppression_end;
+(group _t6Unit) setCombatMode "BLUE";
+_t6Unit setUnitPos "DOWN";
+private _wentProne = [{ stance _t6Unit == "PRONE" }, 4, 0.05] call BCT_waitUntil;
+[_wentProne, "roll safety unit should settle into PRONE"] call BCT_assertTrue;
+
+private _posBeforeRoll = getPosATL _t6Unit;
+_t6Unit setVariable ["bcombat_suppression_stance_anim", -10];
+[_t6Unit, 1, 30, time + 10, time + 20, time + 30, _t6Enemy] call bcombat_fnc_fsm_trigger;
+sleep 0.3;
+[(toLower (animationState _t6Unit)) find "evas" == -1, format ["PATH-locked unit must not trigger evasive prone roll (anim=%1)", animationState _t6Unit]] call BCT_assertTrue;
+[_t6Unit distance2D _posBeforeRoll < 0.3, "PATH-locked prone unit must not translate on roll trigger"] call BCT_assertTrue;
+
+[_t6Unit] call bcombat_fnc_suppression_end;
+
+// Restore globals & clean up all fixtures.
+bcombat_danger_max_distance = _savedDangerMax;
+bcombat_degradation_distance = _savedDegrade;
+bcombat_cover_radius = _savedCoverRadius;
+bcombat_fancy_moves = _savedFancy;
+bcombat_fancy_moves_frequency = _savedFancyFreq;
+bcombat_allow_smoke_grenades = _savedAllowSmoke;
+bcombat_player_positions_until = -1;
+
+{ if (!isNull _x) then { deleteVehicle _x; }; } forEach _cleanupObjs;
+[_cleanupUnits] call BCT_cleanup;
