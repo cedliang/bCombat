@@ -40,7 +40,21 @@ private _dispatch = {
 	};
 	_dispatched
 };
+[((_friend targetKnowledge _enemy) select 2) < 0, "pacified squadmate should have no personal sighting of _enemy"] call BCT_assertTrue;
+private _friendLevelBefore = _friend getVariable ["bcombat_suppression_level", 0];
+private _friendContact = [_friend, [[0, getPosATL _enemy, time + 5, _enemy]]] call bcombat_fnc_process_danger_queue;
+[_friendContact, [], "group-shared contact without personal sighting should not apply first-contact penalty"] call BCT_assertEqual;
+[_friend getVariable ["bcombat_suppression_level", 0], _friendLevelBefore, "group-shared contact should not increase squadmate suppression"] call BCT_assertEqual;
+
 [[0] call _dispatch, "first contact should dispatch with a squadmate nearby"] call BCT_assertTrue;
+[[_unit] call bcombat_fnc_suppression_is_active, "first contact should activate suppression contact window"] call BCT_assertTrue;
+
+// Re-emitting Cause 0 for the same lone enemy after level decays to 0 during active contact must not re-apply shock.
+_unit setVariable ["bcombat_suppression_level", 0];
+private _repeatSame = [_unit, [[0, getPosATL _enemy, time + 5, _enemy]]] call bcombat_fnc_process_danger_queue;
+[_repeatSame, [], "repeated Cause-0 for same lone enemy during active contact window should not re-apply penalty"] call BCT_assertEqual;
+[_unit getVariable ["bcombat_suppression_level", 0], 0, "repeated Cause-0 for same lone enemy must not raise suppression"] call BCT_assertEqual;
+
 [[8] call _dispatch, "clear DCCanFire should dispatch a direct fire task"] call BCT_assertTrue;
 
 private _second = [east, [3340, 3200, 0]] call BCT_spawnUnit;
@@ -139,6 +153,20 @@ private _stale = [{ (([_unit, _enemy] call bcombat_fnc_get_target_knowledge) sel
 [_stale, "a personal sighting behind solid cover should age out"] call BCT_assertTrue;
 [call _trySuppress, "stale contact should not start suppression"] call BCT_assertFalse;
 [call _tryFrag, "stale contact should not queue a frag"] call BCT_assertFalse;
+private _staleUnitLevel = _unit getVariable ["bcombat_suppression_level", 0];
+// Even after suppression_end and 12s memory expiry, _enemy remains known in targets [true, 500].
+[_enemy in (_unit targets [true, 500]), "contact behind cover should remain in unit targets after 12s memory expiry"] call BCT_assertTrue;
+private _third = [east, [3300, 3210, 0]] call BCT_spawnUnit;
+_third allowDamage false;
+removeAllWeapons _third;
+_third disableAI "ALL";
+_third setUnitPos "UP";
+private _thirdSeen = [{ ((_unit targetKnowledge _third) select 2) >= 0 }, 6, 0.1] call BCT_waitUntil;
+[_thirdSeen, "observer should personally see _third in front of the wall"] call BCT_assertTrue;
+private _afterMemory = [_unit, [[0, getPosATL _third, time + 5, _third]]] call bcombat_fnc_process_danger_queue;
+[_afterMemory, [], "Cause-0 on new seen contact after 12s memory expiry of prior known enemy should not repeat first-contact penalty"] call BCT_assertEqual;
+[_unit getVariable ["bcombat_suppression_level", 0], _staleUnitLevel, "Cause-0 after target memory expiry should not raise suppression"] call BCT_assertEqual;
+[[_third]] call BCT_cleanup;
 diag_log format ["[BCOMBAT_TEST] T8 clear=%1 foliage=%2 gap=%3 covered=%4 knowledge=%5", _clear, _foliage, _gap, [_unit, _enemy] call bcombat_fnc_visibility, [_unit, _enemy] call bcombat_fnc_get_target_knowledge];
 
 // Start an ordinary engagement outside the default 50 m suppression minimum,

@@ -168,13 +168,19 @@ bcombat_fnc_process_danger_queue = {
 			&& { _processed find _hash == -1 }
 		) then {
 			if (_cause == 0) then {
-				if (isNil "_hadContact") then {
-					// The engine can already list the enemies first reported in this batch.
-					private _detected = (_queue select { (_x param [0, -1]) == 0 }) apply { _x param [3, objNull] };
-					private _recent = _unit targets [true, 500, [], bcombat_target_memory_seconds];
-					_hadContact = (_recent - _detected) findIf { alive _x } >= 0;
+				private _seen = ((_unit targetKnowledge _enemy) select 2) >= 0;
+				if (!_seen) then {
+					[{ format ["T8 contact unit=%1 enemy=%2 first=false seen=false", _unit, _enemy] }, 3] call bcombat_fnc_debug;
+					continue;
 				};
-				[{ format ["T8 contact unit=%1 enemy=%2 first=%3", _unit, _enemy, !_hadContact] }, 3] call bcombat_fnc_debug;
+				if (isNil "_hadContact") then {
+					// Treat active suppression/contact cooldown or any prior live known enemy as already in contact.
+					_hadContact = ([_unit] call bcombat_fnc_suppression_is_active) || {
+						private _detected = (_queue select { (_x param [0, -1]) == 0 }) apply { _x param [3, objNull] };
+						((_unit targets [true, 500]) - _detected) findIf { alive _x } >= 0
+					};
+				};
+				[{ format ["T8 contact unit=%1 enemy=%2 first=%3 seen=true", _unit, _enemy, !_hadContact] }, 3] call bcombat_fnc_debug;
 				if (_hadContact) then { continue };
 				_hadContact = true;
 			};
