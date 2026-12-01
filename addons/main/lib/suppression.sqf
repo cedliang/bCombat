@@ -10,7 +10,7 @@ bcombat_fnc_calc_bullet_penalty = {
 	params [
 		["_unit", objNull, [objNull]],
 		["_shooter", objNull, [objNull]],
-		["_visible", false, [false]],
+		["_exposed", false, [false]],
 		["_dist", 0, [0]],
 		["_ang", 0, [0]],
 		["_hdiff", 0, [0]]
@@ -18,7 +18,7 @@ bcombat_fnc_calc_bullet_penalty = {
 
 	private _penalty = 0;
 
-	if (_visible) then {
+	if (_exposed) then {
 		_penalty = bcombat_penalty_bullet + ((_ang / 180) * bcombat_penalty_flanking);
 
 		if ([_unit, _shooter] call bcombat_fnc_knprec > 10) then {
@@ -104,7 +104,7 @@ bcombat_fnc_react_cover = {
 	params [
 		["_unit", objNull, [objNull]],
 		["_shooter", objNull, [objNull]],
-		["_visible", false, [false]],
+		["_exposed", false, [false]],
 		["_dist", 0, [0]],
 		["_speed", 0, [0]]
 	];
@@ -131,7 +131,7 @@ bcombat_fnc_react_cover = {
 	} else {
 		if (
 			_dist > 25
-			&& { _visible }
+			&& { _exposed }
 			&& { !(isHidden _unit) || { (_unit nearRoads 10) isNotEqualTo [] } }
 			&& {
 				_level > 5
@@ -322,13 +322,17 @@ bcombat_fnc_bullet_incoming = {
 		"bcombat_stats_incoming_bullets2" call bcombat_fnc_increment_player_stat;
 		_unit setVariable ["bcombat_suppression_time", time];
 
+		// Separate visual LOS (VIEW LOD, attenuated by smoke/foliage, used for aiming/return fire)
+		// from ballistic exposure (solid geometry, used for bullet suppression & cover seeking;
+		// see T4/T9 roadmap notes for unifying with hard/soft cover occlusion).
 		private _visible = [_unit, _shooter] call bcombat_fnc_is_visible;
+		private _exposed = _visible || { [_unit, _shooter] call bcombat_fnc_is_visible_simple };
 		private _speed = vectorMagnitude (velocity _unit);
 		private _ang = [_unit, _shooter] call bcombat_fnc_relativeDirTo;
 		private _hdiff = ((getPosASL _shooter) select 2) - ((getPosASL _unit) select 2);
 		private _isSilenced = [_shooter, currentWeapon _shooter] call bcombat_fnc_weapon_is_silenced;
 
-		_penalty = [_unit, _shooter, _visible, _dist, _ang, _hdiff] call bcombat_fnc_calc_bullet_penalty;
+		_penalty = [_unit, _shooter, _exposed, _dist, _ang, _hdiff] call bcombat_fnc_calc_bullet_penalty;
 
 		private _distant = _dist > bcombat_danger_distance && { (_unit getVariable ["bcombat_suppression_level", 0]) < 10 };
 		private _min = time + (if (_distant) then { [5, 0] select (_speed > 3.5) } else { 5 + random 5 });
@@ -344,7 +348,7 @@ bcombat_fnc_bullet_incoming = {
 
 		private _throwSmoke = [_unit, _shooter, _dist] call bcombat_fnc_react_smoke;
 		private _moveToCover = if (!_throwSmoke) then {
-			[_unit, _shooter, _visible, _dist, _speed] call bcombat_fnc_react_cover
+			[_unit, _shooter, _exposed, _dist, _speed] call bcombat_fnc_react_cover
 		} else {
 			false
 		};

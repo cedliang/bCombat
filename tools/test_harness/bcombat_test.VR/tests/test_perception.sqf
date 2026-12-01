@@ -87,10 +87,44 @@ private _bloom = [{
 }, 16, 0.05] call BCT_waitUntil;
 [_bloom, "live smoke should obscure both sight checks"] call BCT_assertTrue;
 [[8] call _dispatch, "DCCanFire through bloomed smoke should not dispatch direct fire"] call BCT_assertFalse;
+[[_unit, _enemy] call bcombat_fnc_is_visible_simple, "bloomed smoke must not count as ballistic hard cover"] call BCT_assertTrue;
+
+// Incoming fire through bloomed smoke must still suppress and trigger react_cover.
+private _smokeCoverHouse = createVehicle ["Land_Cargo_House_V1_F", [3315, 3200, 0], [], 0, "CAN_COLLIDE"];
+private _savedCoverRadP = bcombat_cover_radius;
+private _savedPenaltyBulletP = bcombat_penalty_bullet;
+private _savedAllowSmokeP = bcombat_allow_smoke_grenades;
+private _savedDegradeP = bcombat_degradation_distance;
+bcombat_cover_radius = [40, 30];
+bcombat_penalty_bullet = 25;
+bcombat_allow_smoke_grenades = false;
+bcombat_degradation_distance = -1;
+bcombat_player_positions_until = -1;
+_unit enableAI "MOVE";
+(group _unit) setBehaviour "COMBAT";
+[_unit] call bcombat_fnc_suppression_end;
+[_unit] call bcombat_fnc_task_clear;
+_unit setVariable ["bcombat_suppression_time", -999];
+_unit setVariable ["bcombat_move_to_cover_checktime", -999];
+[_unit, _enemy, getPosATL _unit] call bcombat_fnc_bullet_incoming;
+[(_unit getVariable ["bcombat_suppression_level", 0]) > 5, format ["incoming fire through smoke should build full suppression (level=%1)", _unit getVariable ["bcombat_suppression_level", 0]]] call BCT_assertTrue;
+[[_unit] call bcombat_fnc_task_get_name, "bcombat_fnc_task_move_to_cover", "incoming fire through smoke should still trigger react_cover for known shooter"] call BCT_assertEqual;
+[_unit] call bcombat_fnc_task_clear;
+[_unit] call bcombat_fnc_suppression_end;
+_unit setVariable ["bcombat_cover_handoff", nil];
+_unit setPosATL [3300, 3200, 0];
+_unit disableAI "MOVE";
+deleteVehicle _smokeCoverHouse;
+bcombat_cover_radius = _savedCoverRadP;
+bcombat_penalty_bullet = _savedPenaltyBulletP;
+bcombat_allow_smoke_grenades = _savedAllowSmokeP;
+bcombat_degradation_distance = _savedDegradeP;
+bcombat_player_positions_until = -1;
 
 private _wall = createVehicle ["Land_CncWall4_F", [3300, 3217, 0], [], 0, "CAN_COLLIDE"];
 _wall setDir 0;
 deleteVehicle _shell;
+[[_unit, _enemy] call bcombat_fnc_is_visible_simple, "solid concrete wall should block ballistic exposure"] call BCT_assertFalse;
 private _trySuppress = {
 	private _allowed = false;
 	isNil {
