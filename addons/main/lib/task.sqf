@@ -221,10 +221,13 @@ bcombat_fnc_task_fire_update_peek = {
 	private _wState = weaponState _unit;
 	private _reloading = _weapon == "" || { (_unit ammo _weapon) <= 0 } || { (_wState param [6, 0]) > 0 };
 	private _movingToCover = (_unit getVariable ["bcombat_cover_pos", []]) isNotEqualTo [];
+	private _woundLocked = (_unit getVariable ["bcombat_suppression_stance_priority", 0]) >= ([11] call bcombat_fnc_suppression_event_priority)
+		&& { time < (_unit getVariable ["bcombat_suppression_stance_wait", 0]) };
 
 	if (
 		_movingToCover
 		|| { _reloading }
+		|| { _woundLocked }
 		|| { isNull _enemy }
 		|| { !alive _enemy }
 		|| { !([_unit] call bcombat_fnc_may_open_fire) }

@@ -484,6 +484,18 @@ deleteVehicle _t6BlockWall;
 private _rePeeked3 = [{ (_t6Unit getVariable ["bcombat_peek_stance", ""]) == "Up" }, 4, 0.05] call BCT_waitUntil;
 [_rePeeked3, "regaining clear sightline should re-enter peek"] call BCT_assertTrue;
 
+// Wound (event 11) below heavy-suppression threshold (<= 60) must clear peek AND hold it cleared during the 3s wound stance lock.
+_t6Unit setVariable ["bcombat_suppression_level", 20];
+[_t6Unit, 11, 20, time + 20, time + 30, time + 45, _t6Enemy] call bcombat_fnc_fsm_trigger;
+[(_t6Unit getVariable ["bcombat_suppression_level", 0]) <= 60, "sub-threshold wound test should keep suppression <= 60"] call BCT_assertTrue;
+[_t6Unit getVariable ["bcombat_peek_stance", ""], "", "wound event 11 should immediately clear active peek"] call BCT_assertEqual;
+[toUpper (unitPos _t6Unit), "MIDDLE", "wound event 11 should drop peeking unit back to MIDDLE"] call BCT_assertEqual;
+sleep 0.8;
+[_t6Unit getVariable ["bcombat_peek_stance", ""], "", "wound priority-50 stance lock must block immediate peek re-entry below suppression 60"] call BCT_assertEqual;
+_t6Unit setVariable ["bcombat_suppression_stance_wait", time - 0.1];
+private _rePeekedAfterWound = [{ (_t6Unit getVariable ["bcombat_peek_stance", ""]) == "Up" }, 3, 0.05] call BCT_waitUntil;
+[_rePeekedAfterWound, "peek should be allowed again once wound stance lock expires"] call BCT_assertTrue;
+
 // Post-fire release: clearing task_fire must drop peek back to MIDDLE while suppressed.
 [_t6Unit] call bcombat_fnc_task_clear;
 [_t6Unit getVariable ["bcombat_peek_stance", ""], "", "task_fire cleanup must clear bcombat_peek_stance"] call BCT_assertEqual;
@@ -521,6 +533,104 @@ sleep 0.3;
 [_t6Unit distance2D _posBeforeRoll < 0.3, "PATH-locked prone unit must not translate on roll trigger"] call BCT_assertTrue;
 
 [_t6Unit] call bcombat_fnc_suppression_end;
+
+// =========================================================================
+// Review Regressions:
+//   - T4.6: End-on elongated wall (far-end candidate behind wall long axis)
+//   - T4.7: Parallel walls 1.1m apart (solid GEOM standing-space clearance)
+//   - T4.8: Local object deduplication by identity (netId 0:0 / same hashValue)
+//   - T5.2: Departed group member reservation invalidated during purge
+// =========================================================================
+
+// T4.6: End-on elongated wall (threat aligned with wall's long axis).
+private _endWall = createVehicle ["Land_Stone_8m_F", [5600, 2000, 0], [], 0, "CAN_COLLIDE"];
+_endWall setDir 90;
+_cleanupObjs pushBack _endWall;
+
+private _uEnd = [west, [5608, 1995, 0]] call BCT_spawnUnit;
+private _eEnd = [east, [5600, 2065, 0]] call BCT_spawnUnit;
+{
+	_x allowDamage false;
+	removeAllWeapons _x;
+	_x disableAI "ALL";
+	_cleanupUnits pushBack _x;
+	[_x, 8] call BCT_waitUnitInit;
+} forEach [_uEnd, _eEnd];
+_uEnd reveal [_eEnd, 4];
+
+private _endCover = [_uEnd, _eEnd, [25, 0]] call bcombat_fnc_find_cover_pos;
+[!isNil "_endCover", "end-on elongated wall should offer occluded cover behind its far end"] call BCT_assertTrue;
+if (!isNil "_endCover") then {
+	[_endCover select 1, _endWall, "end-on wall should be selected"] call BCT_assertEqual;
+	[((_endCover select 0) select 1) < 1996, format ["end-on cover spot should lie behind far South end of wall (pos=%1)", _endCover select 0]] call BCT_assertTrue;
+	private _endThreatASL = ([_uEnd, _eEnd] call bcombat_fnc_get_threat_anchor) select 1;
+	[[_endThreatASL, (AGLToASL (_endCover select 0)) vectorAdd [0, 0, 0.60], _uEnd, _eEnd] call bcombat_fnc_is_hard_occluded, "end-on cover spot must be FIRE-occluded by the wall"] call BCT_assertTrue;
+};
+
+// T4.7: Two parallel walls 1.1m apart must not place cover inside the second wall's solid geometry.
+private _pWall1 = createVehicle ["Land_Stone_8m_F", [5650, 2000, 0], [], 0, "CAN_COLLIDE"];
+private _pWall2 = createVehicle ["Land_Stone_8m_F", [5650, 1998.9, 0], [], 0, "CAN_COLLIDE"];
+_pWall1 setDir 0;
+_pWall2 setDir 0;
+_cleanupObjs append [_pWall1, _pWall2];
+
+private _uPar = [west, [5656, 1995, 0]] call BCT_spawnUnit;
+private _ePar = [east, [5650, 2065, 0]] call BCT_spawnUnit;
+{
+	_x allowDamage false;
+	removeAllWeapons _x;
+	_x disableAI "ALL";
+	_cleanupUnits pushBack _x;
+	[_x, 8] call BCT_waitUnitInit;
+} forEach [_uPar, _ePar];
+_uPar reveal [_ePar, 4];
+
+private _parCover = [_uPar, _ePar, [25, 0]] call bcombat_fnc_find_cover_pos;
+[!isNil "_parCover", "parallel walls 1.1m apart should still yield a clear leeward cover spot"] call BCT_assertTrue;
+if (!isNil "_parCover") then {
+	private _parPos = _parCover select 0;
+	[[AGLToASL _parPos, _uPar] call bcombat_fnc_cover_pos_clear, format ["chosen spot between/behind parallel walls must clear solid GEOM (pos=%1)", _parPos]] call BCT_assertTrue;
+	[(_parPos select 1) < 1998.5, format ["solver must reject spot inside second wall and step behind Wall 2 (pos=%1)", _parPos]] call BCT_assertTrue;
+};
+
+// T4.8: Distinct locally created objects (shared netId 0:0 / hashValue) must not collide during deduplication.
+private _locWallFar = "Land_Stone_8m_F" createVehicleLocal [5700, 2016, 0];
+private _locWallNear = "Land_Stone_8m_F" createVehicleLocal [5700, 1992, 0];
+_locWallFar setDir 0;
+_locWallNear setDir 0;
+_cleanupObjs append [_locWallFar, _locWallNear];
+
+private _uLoc = [west, [5700, 2000, 0]] call BCT_spawnUnit;
+private _eLoc = [east, [5700, 2070, 0]] call BCT_spawnUnit;
+{
+	_x allowDamage false;
+	removeAllWeapons _x;
+	_x disableAI "ALL";
+	_cleanupUnits pushBack _x;
+	[_x, 8] call BCT_waitUnitInit;
+} forEach [_uLoc, _eLoc];
+_uLoc reveal [_eLoc, 4];
+
+[hashValue _locWallFar, hashValue _locWallNear, "two createVehicleLocal walls should share identical hashValue in repro"] call BCT_assertEqual;
+private _locCover = [_uLoc, _eLoc, [30, 0]] call bcombat_fnc_find_cover_pos;
+[!isNil "_locCover", "local-object cover search should find cover"] call BCT_assertTrue;
+if (!isNil "_locCover") then {
+	[_locCover select 1, _locWallNear, "deduplication by object identity must evaluate both local walls and pick the better nearer away wall"] call BCT_assertEqual;
+};
+
+// T5.2: Reservation owned by a soldier who leaves the group must be invalidated on purge.
+private _depGrpA = createGroup [west, true];
+private _depGrpB = createGroup [west, true];
+private _depUnit = _depGrpA createUnit ["B_Soldier_F", [5750, 2000, 0], [], 0, "NONE"];
+_depUnit allowDamage false;
+_depUnit disableAI "ALL";
+_cleanupUnits append [_depUnit, _depGrpA, _depGrpB];
+[_depUnit, 8] call BCT_waitUnitInit;
+
+[_depUnit, [5755, 2000, 0], 30] call bcombat_fnc_cover_blacklist_add;
+[count ([_depGrpA] call bcombat_fnc_cover_blacklist_purge), 1, "original group should hold active reservation while unit belongs to it"] call BCT_assertEqual;
+[_depUnit] joinSilent _depGrpB;
+[([_depGrpA] call bcombat_fnc_cover_blacklist_purge), [], "original group purge must invalidate reservation once owner joins another group"] call BCT_assertEqual;
 
 // Restore globals & clean up all fixtures.
 bcombat_danger_max_distance = _savedDangerMax;

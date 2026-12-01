@@ -87,7 +87,7 @@ bcombat_fnc_cover_blacklist_purge = {
 			{
 				if (_x isEqualType [] && { count _x >= 2 }) then {
 					_x params ["_posASL", "_expiry", ["_owner", objNull]];
-					private _ownerValid = isNull _owner || { alive _owner && { local _owner } };
+					private _ownerValid = isNull _owner || { alive _owner && { local _owner } && { group _owner == _grp } };
 					if (_expiry >= _now && { _ownerValid } && { _posASL isEqualType [] } && { count _posASL >= 3 }) then {
 						_filtered pushBack [_posASL, _expiry, _owner];
 					};
@@ -164,6 +164,34 @@ bcombat_fnc_cover_is_occupied = {
 			&& { alive _x }
 			&& { (_posASL distanceSqr (getPosASL _x)) < 2.25 }
 	}) >= 0
+};
+
+// Verifies standing space at _posASL is clear of overlapping solid GEOM obstacles within soldier radius (0.45m).
+bcombat_fnc_cover_pos_clear = {
+	params ["_posASL", ["_ignoreUnit", objNull, [objNull]]];
+
+	private _x = _posASL select 0;
+	private _y = _posASL select 1;
+	private _z = (_posASL select 2) + 0.60;
+	private _clear = true;
+
+	{
+		_x params ["_a", "_b"];
+		private _hits = lineIntersectsSurfaces [_a, _b, _ignoreUnit, objNull, true, 4, "GEOM", "NONE"];
+		if ((_hits findIf {
+			private _o = _x select 2;
+			private _p = _x select 3;
+			(!isNull _o || { !isNull _p })
+				&& { !(_o isKindOf "CAManBase") && { !(_p isKindOf "CAManBase") } }
+		}) >= 0) exitWith {
+			_clear = false;
+		};
+	} forEach [
+		[[_x - 0.45, _y, _z], [_x + 0.45, _y, _z]],
+		[[_x, _y - 0.45, _z], [_x, _y + 0.45, _z]]
+	];
+
+	_clear
 };
 
 // Internal scored evaluator for enterable House buildingPos slots (T5).
@@ -342,6 +370,14 @@ bcombat_fnc_cover_eval_outdoor = {
 				_ptASL set [2, getTerrainHeightASL _ptASL];
 				_candidatePoints pushBack _ptASL;
 			} forEach _xs;
+
+			// Also consider stepping behind the far end when incoming fire runs along the wall's long axis.
+			if (_hasAnchor) then {
+				private _endSide = [1, -1] select ((_threatModel select 0) > _cx);
+				private _endASL = _obj modelToWorldWorld [_cx + _endSide * (_hx + 0.85), _cy, _bMin select 2];
+				_endASL set [2, getTerrainHeightASL _endASL];
+				_candidatePoints pushBack _endASL;
+			};
 		} else {
 			private _inset = (_hy - 0.55) max 0;
 			private _anchorY = ((_unitModel select 1) max (_cy - _inset)) min (_cy + _inset);
@@ -365,6 +401,13 @@ bcombat_fnc_cover_eval_outdoor = {
 				_ptASL set [2, getTerrainHeightASL _ptASL];
 				_candidatePoints pushBack _ptASL;
 			} forEach _ys;
+
+			if (_hasAnchor) then {
+				private _endSide = [1, -1] select ((_threatModel select 1) > _cy);
+				private _endASL = _obj modelToWorldWorld [_cx, _cy + _endSide * (_hy + 0.85), _bMin select 2];
+				_endASL set [2, getTerrainHeightASL _endASL];
+				_candidatePoints pushBack _endASL;
+			};
 		};
 	} else {
 		private _objCenterASL = _obj modelToWorldWorld [_cx, _cy, _bMin select 2];
@@ -415,6 +458,7 @@ bcombat_fnc_cover_eval_outdoor = {
 		if (_unitASL distance2D _candASL < 1.2) then { continue; };
 		if ([_grp, _candASL, _reservations] call bcombat_fnc_cover_is_reserved) then { continue; };
 		if ([_candASL, _unit] call bcombat_fnc_cover_is_occupied) then { continue; };
+		if !([_candASL, _unit] call bcombat_fnc_cover_pos_clear) then { continue; };
 
 		private _class = "";
 		private _heightClass = "low";
@@ -500,6 +544,7 @@ bcombat_fnc_cover_find_defilade = {
 		if (_area isNotEqualTo [] && { !(_candAGL inArea _area) }) then { continue; };
 		if ([_grp, _candASL, _reservations] call bcombat_fnc_cover_is_reserved) then { continue; };
 		if ([_candASL, _unit] call bcombat_fnc_cover_is_occupied) then { continue; };
+		if !([_candASL, _unit] call bcombat_fnc_cover_pos_clear) then { continue; };
 
 		private _candLowASL = [_candASL select 0, _candASL select 1, (_candASL select 2) + 0.60];
 		if !(terrainIntersectASL [_candLowASL, _threatASL]) then { continue; };
@@ -588,49 +633,30 @@ bcombat_fnc_find_cover_pos = {
 
 	// 2. Outdoor hard obstacles + placed cover + wrecks + soft bushes (T4).
 	if (_r1 > 0) then {
-		private _seen = createHashMap;
-		private _hardList = [];
+		// Deduplicate by true object identity (pushBackUnique), never hashValue (which collides for netId 0:0 / SP objects).
+		private _hardObjs = [];
 
 		{
-			if (damage _x < 1) then {
-				private _key = hashValue _x;
-				if !(_key in _seen) then {
-					_seen set [_key, true];
-					_hardList pushBack [_unitASL distanceSqr (getPosASL _x), _x];
-				};
-			};
+			if (damage _x < 1) then { _hardObjs pushBackUnique _x; };
 		} forEach (nearestTerrainObjects [_p, ["ROCK", "ROCKS", "WALL", "FENCE", "TREE", "SMALL TREE", "HIDE"], _r1, true]);
 
 		{
 			if (alive _x && { !(_x isKindOf "House") || { ((_x buildingPos 0) select 0) == 0 } }) then {
-				private _key = hashValue _x;
-				if !(_key in _seen) then {
-					_seen set [_key, true];
-					_hardList pushBack [_unitASL distanceSqr (getPosASL _x), _x];
-				};
+				_hardObjs pushBackUnique _x;
 			};
 		} forEach (_p nearObjects ["Static", _r1]);
 
 		{
-			if (!alive _x) then {
-				private _key = hashValue _x;
-				if !(_key in _seen) then {
-					_seen set [_key, true];
-					_hardList pushBack [_unitASL distanceSqr (getPosASL _x), _x];
-				};
-			};
+			if (!alive _x) then { _hardObjs pushBackUnique _x; };
 		} forEach (nearestObjects [_p, ["LandVehicle", "Air"], _r1]);
 
 		{
 			if (!(_x isKindOf "WeaponHolder") && { !(_x isKindOf "WeaponHolderSimulated") }) then {
-				private _key = hashValue _x;
-				if !(_key in _seen) then {
-					_seen set [_key, true];
-					_hardList pushBack [_unitASL distanceSqr (getPosASL _x), _x];
-				};
+				_hardObjs pushBackUnique _x;
 			};
 		} forEach (_p nearObjects ["ThingX", _r1]);
 
+		private _hardList = _hardObjs apply { [_unitASL distanceSqr (getPosASL _x), _x] };
 		_hardList sort true;
 		if (count _hardList > 16) then { _hardList resize 16; };
 
