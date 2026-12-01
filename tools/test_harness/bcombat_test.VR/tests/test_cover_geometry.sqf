@@ -75,25 +75,9 @@ if (!isNil "_coverHouse") then {
 private _coverDisabledHouses = [_unit, _enemy, [40, 0]] call bcombat_fnc_find_cover_pos;
 [isNil "_coverDisabledHouses", "find_cover_pos with r2=0 should exclude House objects"] call BCT_assertTrue;
 
-// Urban threshold in maintenance.sqf: >= 4 houses within 75m disables leader enableAttack; < 4 enables it.
-private _house2 = createVehicle ["Land_Cargo_House_V1_F", [2785, 2000, 0], [], 0, "CAN_COLLIDE"];
-private _house3 = createVehicle ["Land_Cargo_House_V1_F", [2800, 2015, 0], [], 0, "CAN_COLLIDE"];
-private _house4 = createVehicle ["Land_Cargo_House_V1_F", [2800, 1985, 0], [], 0, "CAN_COLLIDE"];
-
-[count (_unit nearObjects ["House", 75]) >= 4, "4 placed houses within 75m should be counted by nearObjects House"] call BCT_assertTrue;
-(group _unit) setBehaviour "COMBAT";
-[_unit, _enemy] call bcombat_fnc_update_leader_attack;
-[!(attackEnabled _unit), "urban area (>= 4 houses within 75m) should disable leader enableAttack"] call BCT_assertTrue;
-
-deleteVehicle _house4;
-private _urbanCleared = [{ count (_unit nearObjects ["House", 75]) < 4 }, 2, 0.05] call BCT_waitUntil;
-[_urbanCleared, format ["3 placed houses within 75m should fall below urban threshold (got %1)", count (_unit nearObjects ["House", 75])]] call BCT_assertTrue;
-[_unit, _enemy] call bcombat_fnc_update_leader_attack;
-[attackEnabled _unit, "non-urban area (< 4 houses within 75m) should enable leader enableAttack"] call BCT_assertTrue;
-
-{ deleteVehicle _x; } forEach [_house1, _house2, _house3];
+deleteVehicle _house1;
 private _allHousesCleared = [{ count (_unit nearObjects ["House", 75]) == 0 }, 2, 0.05] call BCT_waitUntil;
-[_allHousesCleared, "all deleted houses should clear from nearObjects before visibility checks"] call BCT_assertTrue;
+[_allHousesCleared, "deleted house should clear from nearObjects before visibility checks"] call BCT_assertTrue;
 
 // 3. Geometry contracts: native getRelDir signed/unsigned bearings and visibility.
 private _uPos = getPosATL _unit;

@@ -10,17 +10,6 @@
 // -----------------------
 // CORE
 // -----------------------
-private _releaseUrbanAttackWhenDisabled = {
-	params ["_enabled"];
-	if (!_enabled) then {
-		{
-			if (local _x && { _x getVariable ["bcombat_urban_attack_disabled", false] }) then {
-				[_x] call bcombat_fnc_release_urban_attack;
-			};
-		} forEach allGroups;
-	};
-};
-
 private _catCore = ["bCombat", "Core"];
 
 [
@@ -29,8 +18,7 @@ private _catCore = ["bCombat", "Core"];
 	["Enable bCombat", "Master toggle to enable or disable bCombat AI behavior."],
 	_catCore,
 	true,
-	1,
-	_releaseUrbanAttackWhenDisabled
+	1
 ] call CBA_fnc_addSetting;
 
 [
@@ -408,16 +396,6 @@ private _catCombat = ["bCombat", "Combat & Fire"];
 		params ["_value"];
 		bcombat_targeting_max_distance set [1, _value];
 	}
-] call CBA_fnc_addSetting;
-
-[
-	"bcombat_allow_urban_attack_control",
-	"CHECKBOX",
-	["Urban Attack Control", "Temporarily disable leader attack orders in dense urban areas (>= 4 houses within 75m) when mission originally enabled attack."],
-	_catCombat,
-	true,
-	1,
-	_releaseUrbanAttackWhenDisabled
 ] call CBA_fnc_addSetting;
 
 // -----------------------

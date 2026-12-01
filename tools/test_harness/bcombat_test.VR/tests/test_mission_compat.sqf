@@ -147,27 +147,18 @@ _spdGrp setSpeedMode "NORMAL";
 call bcombat_fnc_maintenance_tick;
 [speedMode _spdGrp, "NORMAL", "maintenance_tick must preserve group speedMode NORMAL"] call BCT_assertEqual;
 
-// --- 4. T1: enableAttack snapshot guard & bcombat_allow_urban_attack_control ---
+// --- 4. T1: Mission enableAttack must never be overridden (open terrain or dense urban) ---
 private _atkUnitNo = [west, [4300, 2000, 0]] call BCT_spawnUnit;
 private _atkGrpNo = group _atkUnitNo;
 _atkGrpNo enableAttack false;
 [_atkUnitNo, 8] call BCT_waitUnitInit;
 _atkGrpNo setBehaviour "COMBAT";
 
-[_atkUnitNo, _escShooter] call bcombat_fnc_update_leader_attack;
-[attackEnabled _atkGrpNo, "mission enableAttack false must never be turned true in open terrain"] call BCT_assertFalse;
-
 private _atkUnitYes = [west, [4350, 2000, 0]] call BCT_spawnUnit;
 private _atkGrpYes = group _atkUnitYes;
 _atkGrpYes enableAttack true;
 [_atkUnitYes, 8] call BCT_waitUnitInit;
 _atkGrpYes setBehaviour "COMBAT";
-
-[_atkUnitYes] call bcombat_fnc_update_leader_attack;
-_atkGrpYes enableAttack false;
-[_atkUnitYes] call bcombat_fnc_update_leader_attack;
-[attackEnabled _atkGrpYes, "a mission's later enableAttack false must survive maintenance in open terrain"] call BCT_assertFalse;
-_atkGrpYes enableAttack true;
 
 private _uHouses = [
 	createVehicle ["Land_Cargo_House_V1_F", [4335, 2000, 0], [], 0, "CAN_COLLIDE"],
@@ -176,25 +167,12 @@ private _uHouses = [
 	createVehicle ["Land_Cargo_House_V1_F", [4350, 1985, 0], [], 0, "CAN_COLLIDE"]
 ];
 private _uHousesReady = [{ count (_atkUnitYes nearObjects ["House", 75]) >= 4 }, 2, 0.05] call BCT_waitUntil;
-[_uHousesReady, "4 houses should be visible within 75m for urban attack control check"] call BCT_assertTrue;
+[_uHousesReady, "4 houses should be visible within 75m for urban enableAttack preservation check"] call BCT_assertTrue;
 
-[_atkUnitYes] call bcombat_fnc_update_leader_attack;
-[attackEnabled _atkGrpYes, "urban area should suppress enableAttack when bcombat_allow_urban_attack_control is true"] call BCT_assertFalse;
-
-["bcombat_enable", false, 1, "mission"] call CBA_settings_fnc_set;
-[attackEnabled _atkGrpYes, "master disable should restore the urban override"] call BCT_assertTrue;
-[attackEnabled _atkGrpNo, "master disable should preserve mission-disabled attacks"] call BCT_assertFalse;
-["bcombat_enable", true, 1, "mission"] call CBA_settings_fnc_set;
 call bcombat_fnc_maintenance_tick;
-[attackEnabled _atkGrpYes, "normal maintenance should apply urban attack control"] call BCT_assertFalse;
+[attackEnabled _atkGrpNo, "mission enableAttack false must never be turned true in open terrain"] call BCT_assertFalse;
+[attackEnabled _atkGrpYes, "dense urban buildings (>= 4 houses within 75m) must no longer disable group enableAttack"] call BCT_assertTrue;
 
-["bcombat_allow_urban_attack_control", false, 1, "mission"] call CBA_settings_fnc_set;
-[attackEnabled _atkGrpYes, "toggling bcombat_allow_urban_attack_control=false should live-restore original attackEnabled"] call BCT_assertTrue;
-
-[_atkUnitYes] call bcombat_fnc_update_leader_attack;
-[attackEnabled _atkGrpYes, "update_leader_attack should leave attackEnabled untouched when toggle is false"] call BCT_assertTrue;
-
-["bcombat_allow_urban_attack_control", true, 1, "mission"] call CBA_settings_fnc_set;
 { deleteVehicle _x; } forEach _uHouses;
 
 // --- 5. T1: Custom Eden subskills preserved when multiplier/linearity == 1, scaled proportionally otherwise ---

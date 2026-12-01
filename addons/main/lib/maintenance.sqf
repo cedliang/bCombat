@@ -115,29 +115,6 @@ bcombat_fnc_try_chase_target = {
 	};
 };
 
-bcombat_fnc_release_urban_attack = {
-	params ["_grp"];
-	if (local _grp && { _grp getVariable ["bcombat_urban_attack_disabled", false] }) then {
-		_grp enableAttack true;
-		_grp setVariable ["bcombat_urban_attack_disabled", nil, true];
-	};
-};
-
-bcombat_fnc_update_leader_attack = {
-	params ["_unit"];
-	private _grp = group _unit;
-	if (!bcombat_allow_urban_attack_control || { !local _grp }) exitWith {};
-
-	if (behaviour _unit == "COMBAT" && { [_unit] call bcombat_fnc_is_ai_unit } && { count (_unit nearObjects ["House", 75]) >= 4 }) then {
-		if (attackEnabled _grp) then {
-			_grp enableAttack false;
-			_grp setVariable ["bcombat_urban_attack_disabled", true, true];
-		};
-	} else {
-		[_grp] call bcombat_fnc_release_urban_attack;
-	};
-};
-
 bcombat_fnc_try_cqb_radar = {
 	params ["_unit", "_enemy"];
 
@@ -199,10 +176,6 @@ bcombat_fnc_maintenance_tick = {
 			&& { !(_unit getVariable ["bcombat_init_done", false]) }
 		) then {
 			[_unit] call bcombat_fnc_on_unit_init_post;
-		};
-
-		if (_unit == leader _unit) then {
-			[_unit] call bcombat_fnc_update_leader_attack;
 		};
 
 		if ([_unit] call bcombat_fnc_is_ai_unit) then {
