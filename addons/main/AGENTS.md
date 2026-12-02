@@ -1,0 +1,75 @@
+# AGENTS.md — `addons/main` (mod code)
+
+Read the root `AGENTS.md` first for the charter and workflow. This file covers the rules that keep bCombat correct in multiplayer and fair to missions.
+
+## Module layout
+
+All libraries are plain SQF files that define global `bcombat_fnc_*` code variables. `XEH_preInit.sqf` compiles them **in order**. When you add a file, register it there and respect its dependencies.
+
+| File | Owns |
+| --- | --- |
+| `lib/debug.sqf` | `bcombat_fnc_debug` (lazy, level-gated), stats, dev overlay |
+| `lib/predicates.sqf` | **The guards**: `is_active`, `is_ai_unit`, `can_reposition`, `may_open_fire`, `can_escalate`, `is_player_led`, `in_formation`, `is_command_busy`, detail-range LOD |
+| `lib/geometry.sqf` | Visibility (`checkVisibility`), `targetKnowledge` wrappers, threat anchor, FIRE-LOD occlusion, LOF helpers |
+| `lib/weapons.sqf` | Cached config lookups (range, MG, silencer, throwables) |
+| `lib/unit.sqf` | `save_ai_state` / `restore_ai_state`, skill snapshot, init and locality lifecycle |
+| `lib/cover.sqf` | Cover solver, scoring, building slots, defilade, reservations |
+| `lib/movement.sqf` | Stance helpers, waypoint/leash queries, `can_move_to_cover`, team moves |
+| `lib/hearing.sqf` | Gunshot and grenade alerts, escalation, investigation |
+| `lib/grenades.sqf` | Throw eligibility and queuing |
+| `lib/cqb.sqf` | CQB radar |
+| `lib/event_handlers.sqf` | `FiredMan`, `Hit`, `Suppressed` handlers |
+| `lib/suppression.sqf` | Incoming-fire reactions, suppression PFH, recovery, stance resolver |
+| `lib/fsm.sqf` | Danger-queue processing, suppression accumulate/react |
+| `lib/task.sqf` | Task registry (`fire`, `move_to_cover`, `throw`), priorities, cleanup, rejoin |
+| `lib/maintenance.sqf` | Periodic sweep (chase, CQB radar spawn, combat actions) |
+
+Put new code in the domain that owns it. Do not create grab-bag files such as `common.sqf`; one was deliberately decomposed in R9.
+
+## Hard invariants (violations are bugs)
+
+1. **Locality.** Every command that mutates a unit (`doMove`, `forceSpeed`, `disableAI`, `setUnitPos*`, `setSkill`, …) must run where `local _unit` is true. Re-check `local`/`alive` after any `sleep`/`waitUntil`. Handle locality loss in `bcombat_fnc_on_unit_local`: clear every transient variable you add there.
+2. **Guard every entry point** with the right predicate:
+   - `is_ai_unit` before acting at all (excludes players, Zeus remote control, captive, fleeing, incapacitated).
+   - `can_reposition` before any move: respects `PATH`/`MOVE`, mission `STOP`, `forceSpeed 0` and garrison.
+   - `may_open_fire` before any forced fire or frag: group **and** unit combat mode.
+   - `can_escalate`/`group_can_escalate` before changing behaviour (`AUTOCOMBAT`, `CARELESS`).
+   - `checkAIFeature "<FEATURE>"` for any feature you emulate (`COVER`, `SUPPRESSION`, `HEARING`, …).
+   - Player-led units only act within the player-order rules in `can_move_to_cover`.
+
+   Add a new predicate to `predicates.sqf` rather than inlining a variant.
+3. **Every AI override has an owner and a restore path.** Use `bcombat_fnc_save_ai_state` / `bcombat_fnc_restore_ai_state` with a named state key for `disableAI` and `forceSpeed`. Never disable a feature the mission already disabled, and never re-enable one you did not disable. Every exit path must restore: task cleanup, preemption, death, locality loss and `bcombat_enable = false`. Stranded `STOP`, `forceSpeed 0` or `FIREWEAPON` states are the most common class of bug in this codebase's history.
+4. **One action owner.** Unit actions go through the task registry (`bcombat_fnc_task_set`, with priorities in `lib/task.sqf`), or through its successor controller once that exists. Do not issue competing `doMove`/`doStop`/`doFollow` from side systems. Same-target escalation refreshes the running task in place and must not tear it down.
+5. **Perceived knowledge only.** Threat positions come from `bcombat_fnc_get_threat_anchor`, `bcombat_fnc_get_target_knowledge` or `getHideFrom`. `getPos` of an enemy is allowed only after a visibility or knowledge check justifies it.
+6. **Mission settings are read-only.** Never write group speed mode, attack enabled state, formation, skills (other than bCombat's own suppression skill composition from the snapshot baseline), loadouts or fatigue.
+
+## Concurrency patterns
+
+- Synchronous entry points that may be called from scheduled code begin with `if (canSuspend) exitWith { [fnc, _this] call CBA_fnc_directCall };`.
+- Shared read-modify-write state, such as group cover reservations, is wrapped in `isNil { … }` so it runs atomically.
+- Prefer CBA per-frame handlers that stop themselves when idle (see the suppression and LOF PFHs) over new `spawn`+`while` loops. New per-unit spawned threads need a justification.
+- Store task-local state in one HashMap (as `bcombat_fire_state` does), not in a dozen loose `setVariable` keys. Name every new unit variable with the `bcombat_` prefix and clear it on cleanup and locality loss.
+
+## Performance
+
+- `bcombat_fnc_bullet_incoming` and the `Suppressed`/`FiredMan` handlers run **per bullet** across every AI. Treat them as hot paths:
+  - cheap checks first
+  - `distanceSqr`
+  - cached config lookups via the `bcombat_cache_*` HashMaps
+  - bounded candidate lists
+  - few `lineIntersectsSurfaces`/`checkVisibility` calls, since raycasts are main-thread
+- Gate non-essential work with `bcombat_fnc_is_in_detail_range`.
+- Debug calls use the lazy code form so formatting costs nothing when disabled: `[{ format [...] }, LEVEL] call bcombat_fnc_debug;`. Levels are listed at the top of `lib/debug.sqf`. Stats go through `bcombat_fnc_increment_player_stat` (only active in dev mode).
+
+## Settings (`config.sqf`)
+
+- Gameplay settings use `isGlobal = 1`. Machine-local diagnostics use `isGlobal = 0` with headless-safe defaults.
+- Keep existing `bcombat_*` names stable. If you remove or rename a setting, note it in `changelog.txt`/`readme.md` and remove leftover references.
+- Scalar settings that feed legacy array globals must be synced both in their change callback and in `XEH_preInit.sqf`.
+- Prefer fewer, intent-named settings. Experimental behaviour ships opt-in, labelled `Experimental:`.
+
+## Style
+
+- Use `params` with types and defaults, `private` for every local, and `isEqualTo`/`isNotEqualTo` for array comparisons.
+- Write short comments that explain *why*: the mission or engine constraint, or the bug avoided. Do not narrate code.
+- Do not leave dead code or compatibility aliases unless something external depends on them. Say which in a comment.

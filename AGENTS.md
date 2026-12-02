@@ -1,0 +1,83 @@
+# AGENTS.md — bCombat
+
+bCombat is an **individual-infantry AI mod for Arma 3 (engine ≥ 2.22, CBA required)**. It runs in SP, hosted MP, on dedicated servers, on Headless Clients, under Zeus and with JIP. The product is *qualitative*: the goal is soldiers that feel smart, decisive and fair. Judge every change by how fights play, then prove it does not break missions.
+
+More specific guides live next to the code:
+
+- [`addons/main/AGENTS.md`](addons/main/AGENTS.md): SQF conventions, locality, AI-state ownership, hot paths.
+- [`tools/AGENTS.md`](tools/AGENTS.md): the headless test harness and how to write tests.
+- [`docs/AGENTS.md`](docs/AGENTS.md): roadmaps and how to keep them truthful.
+
+---
+
+## 1. Charter: what bCombat is and is not
+
+**In scope**: decisions made by an individual soldier on foot. That covers firing (acquisition, return and suppressive fire, line-of-fire safety), cover (threat-directional selection, posture, peeking), suppression and morale, micro-movement (cover moves, fire pauses, CQB reactions, clean return to formation) and throwables. Group-level effects such as fire-and-movement or covering fire should *emerge* from individual decisions.
+
+**Anti-goals: do not implement these, and push back if asked to "just add" one**:
+- vehicle, crew or turret AI; static weapons; artillery; drones; support call-ins
+- squad planners, synthetic waypoints, flanking or bounding orders, garrison assignment
+- custom damage handlers, medical, revive, drag, surrender, captive or forced fleeing
+- changing group `setSpeedMode`, `enableAttack`, `setFormation`, skills or loadouts, or world settings (fatigue and similar)
+- anything that cheats: `setAnimSpeedCoef`, `HandleDamage` caps, reading the ground-truth position of an enemy the soldier has not perceived
+
+**Guiding principles**, from `docs/tactical_roadmap.md` §1 and `docs/checkpoint_roadmap_2026_12.md` §3:
+
+1. **Mission tangentiality.** Missions, Eden, Zeus and frameworks (Antistasi, Liberation, campaigns) own the unit. bCombat yields to `disableAI` locks (`PATH`, `MOVE`, `AUTOCOMBAT`, `COVER`, `SUPPRESSION`, `FIREWEAPON`, `HEARING`, …), to waypoint semantics (`HOLD`/`GUARD`/`SENTRY`/`GET IN`…), to player orders (`STOP`, `Move`, return-to-formation), to hold-fire combat modes, to mission `doStop` and `forceSpeed`, and to `captive`/`fleeing`/incapacitated states. When in doubt, do less.
+2. **Perceived knowledge only.** Decisions use `targetKnowledge`, `getHideFrom`, `knowsAbout`, `checkVisibility` and incoming-fire cues. Never use the position of an enemy the unit has not perceived.
+3. **Engine first.** If Arma has a native mechanism (event handler, native FSM, command, config parameter), use, read or tune it before scripting a parallel one. Scripts fill the gaps. Note that the engine floor is 2.22, so newer commands are available.
+4. **Orders > formation > initiative.** Every repositioning feature respects one leash hierarchy: explicit orders first, then the formation slot or waypoint area, then the soldier's own initiative.
+5. **Decide once, act decisively.** Avoid per-event dice rolls and self-cancelling commands (`doFollow` fighting `doStop`, re-issued `doMove`). Use persistent state and hysteresis. Exactly one controller owns a unit's actions at any moment.
+6. **Measure the qualitative.** A behaviour change ships with a test or scenario that shows the intended outcome. Write playtest observations down.
+
+---
+
+## 2. Repository map
+
+| Path | What |
+| --- | --- |
+| `addons/main/config.cpp` | `CfgPatches` (`requiredVersion = 2.22`), XEH hooks, `CAManBase.fsmDanger` override |
+| `addons/main/XEH_preInit.sqf` | Compiles `lib/*.sqf` in dependency order, registers CBA settings, syncs array settings |
+| `addons/main/XEH_postInit.sqf` | Class EHs (`InitPost`, `Local`, `Hit`, `FiredMan`, …), CBA events, maintenance start |
+| `addons/main/config.sqf` | Every `CBA_fnc_addSetting` (the full user-facing configuration surface) |
+| `addons/main/lib/*.sqf` | Domain modules defining `bcombat_fnc_*` (see `addons/main/AGENTS.md`) |
+| `addons/main/fsm/danger.fsm` | Thin danger FSM that delegates to `lib/fsm.sqf` |
+| `tools/run_tests.py`, `tools/test_harness/` | Docker dedicated-server + HC test harness |
+| `.agents/skills/bcombat-testing/SKILL.md` | **Load this before verifying anything** |
+| `docs/` | Roadmaps (living plans; see `docs/AGENTS.md`) |
+
+Build: `hemtt check && hemtt build --no-bin` (HEMTT ≥ 1.22; PBO prefix `x\bcombat\addons\main`).
+
+---
+
+## 3. Workflow for any change
+
+1. **Locate the roadmap item** the work belongs to (`docs/checkpoint_roadmap_2026_12.md` is the current menu). If there is none, say so and describe the gap.
+2. **Plan before coding** for anything behavioural. State the trigger, the decision, the commands issued, how the unit returns to engine control, which guards apply (locality, mission locks, player orders), and how it will be tested. Roadmap items are deliberately not blueprints, so expect to fill gaps.
+3. **Keep mechanical and behavioural changes in separate commits or PRs.** Pure refactors must not change behaviour. An optimisation that changes semantics (for example which objects count as cover) is a behaviour change.
+4. **Verify** with the tiers in `.agents/skills/bcombat-testing/SKILL.md`:
+   - Tier 1: `hemtt check`, `hemtt build --no-bin`.
+   - Tier 2: `python3 tools/run_tests.py self-test`.
+   - Tier 3: `python3 tools/run_tests.py --hc -j auto`.
+
+   A run passes only with **zero RPT script errors** and `test_hc_locality` passing. Add or extend a VR test for every behaviour or invariant you touch.
+5. **Update the docs** after the change: mark the roadmap item's status, record what was *actually* implemented and any deviations, and update `readme.md` and settings descriptions when the user-facing surface changes.
+6. **Report honestly**: what was verified automatically, what still needs a human playtest (UI, feel, SP and hosted MP; see the manual release matrix in `docs/refactor_roadmap.md` §2), and any engine facts you could not confirm.
+
+Branches follow the existing pattern (`new_horizons_tN`, `refactor_rN`, descriptive `snake_case`). Do not commit, push or merge unless asked.
+
+---
+
+## 4. Engine facts: verify, don't guess
+
+- The BI wiki (`community.bistudio.com`) **refuses automated fetches** (HTTP 403). Do not rely on remembered syntax for anything newer than about 2.10. Ways to verify:
+  - Official changelogs at `dev.arma3.com/post/spotrep-*`: 2.18 = #00115, 2.20 = #00118, 2.22 = #00120.
+  - The seeded server in Docker volume `bcombat_arma3_test`. Grep `arma3server_x64` for command, event handler and feature names. Unpack game configs (`dta/bin.pbo`, `addons/characters_f.pbo`) with `hemtt utils pbo extract` + `hemtt utils config derapify` into the scratchpad, never into the repo.
+  - A small VR probe test that logs actual parameters and return values.
+- Mark anything still unconfirmed as *verify* in plans and docs, and write down how you confirmed the things you did confirm.
+- Known traps:
+  - `combatPace` is player-only.
+  - The `EnemyDetected` group EH is reported never to fire.
+  - Arma 3 has no navmesh API.
+  - `calculatePath` fires its event handler twice and returns only the first segment of a long path.
+  - Native scripted FSMs cannot call native-FSM condition functions.

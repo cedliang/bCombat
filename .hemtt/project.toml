@@ -16,3 +16,6 @@ include = [
     "changelog.txt",
     "features.txt",
 ]
+exclude = [
+    "**/AGENTS.md",
+]
