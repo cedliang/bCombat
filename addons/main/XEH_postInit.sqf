@@ -51,13 +51,6 @@ if (hasInterface && { bcombat_enable } && { bcombat_startup_hint }) then {
 	[_shooter, objNull, ASLToATL _posASL, _maxdist] call bcombat_fnc_soundalert;
 }] call CBA_fnc_addEventHandler;
 
-// Restores LOF-disabled AI features (e.g. FIREWEAPON) on the new owner if locality transferred while inhibited.
-["bcombat_lof_restore_ai", {
-	params [["_unit", objNull, [objNull]], ["_features", [], [[]]]];
-	if (isNull _unit || { !local _unit } || { !alive _unit }) exitWith {};
-	{ _unit enableAI _x; } forEach _features;
-}] call CBA_fnc_addEventHandler;
-
 // Mark local player units on clients running @bcombat so Server avoids duplicating remote player hearing relays
 if (hasInterface) then {
 	["unit", {

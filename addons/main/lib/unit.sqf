@@ -204,19 +204,14 @@ bcombat_fnc_on_unit_local = {
 		_unit setVariable ["bcombat_fire_state", nil];
 		_unit setVariable ["bcombat_fire_stopped", nil];
 		_unit setVariable ["bcombat_investigate_until", nil];
-		[_unit] call bcombat_fnc_lof_suppress_stop;
-		private _lofState = _unit getVariable ["bcombat_lof_ai_state", []];
-		// Keep bcombat_lof_ai_state on the old owner (matching task/stop AI state) so a round-trip
-		// restores this machine's local engine flags; also notify the new owner in case flags replicated.
+		// disableAI "FIREWEAPON" is machine-local (matching task/stop AI state), so keep bcombat_lof_ai_state
+		// on the departing owner for round-trip restoration without touching the new owner's independent flags.
+		_unit setVariable ["bcombat_lof_watch", nil];
 		_unit setVariable ["bcombat_lof_blocked", nil];
 		_unit setVariable ["bcombat_lof_blocked_since", nil];
 		_unit setVariable ["bcombat_lof_suppress_until", nil];
-		_unit setVariable ["bcombat_lof_suppress_target", nil];
 		_unit setVariable ["bcombat_lof_sidestep_until", nil];
 		_unit setVariable ["bcombat_lof_sidestep_active", nil];
-		if (_lofState isNotEqualTo [] && { (_lofState select 0) isNotEqualTo [] }) then {
-			["bcombat_lof_restore_ai", [_unit, _lofState select 0], _unit] call CBA_fnc_targetEvent;
-		};
 	};
 
 	// Gained locality

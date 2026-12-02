@@ -5,8 +5,8 @@
 
 bcombat_suppression_units = [];
 bcombat_suppression_pfh = -1;
-bcombat_lof_suppress_units = [];
-bcombat_lof_suppress_pfh = -1;
+bcombat_lof_units = [];
+bcombat_lof_pfh = -1;
 
 bcombat_fnc_calc_bullet_penalty = {
 	params [
@@ -745,30 +745,78 @@ bcombat_fnc_suppression_ensure_pfh = {
 	};
 };
 
-// Stops any standalone active-suppression LOF watcher on _unit and releases LOF inhibit if owned.
-bcombat_fnc_lof_suppress_stop = {
-	params [["_unit", objNull, [objNull]], ["_clearInhibit", false, [false]]];
-
-	if (isNull _unit) exitWith {};
-	_unit setVariable ["bcombat_lof_suppress_watch", nil];
-	if (_clearInhibit) then {
-		if ((_unit getVariable ["bcombat_lof_suppress_until", 0]) > time && { local _unit } && { alive _unit }) then {
-			_unit suppressFor 0;
-		};
-		_unit setVariable ["bcombat_lof_suppress_until", nil];
-		_unit setVariable ["bcombat_lof_suppress_target", nil];
-		if (([_unit] call bcombat_fnc_task_get_name) != "bcombat_fnc_task_fire") then {
-			[_unit] call bcombat_fnc_lof_inhibit_clear;
-		};
+bcombat_fnc_lof_ensure_pfh = {
+	if (bcombat_lof_pfh == -1 && { bcombat_lof_units isNotEqualTo [] }) then {
+		bcombat_lof_pfh = [bcombat_fnc_lof_pfh_tick, 0.2] call CBA_fnc_addPerFrameHandler;
 	};
 };
 
-// Auto-stopping 0.2s owner-local PFH monitoring standalone bcombat_fnc_suppress durations > 0.2s.
-bcombat_fnc_lof_suppress_pfh_tick = {
-	if (bcombat_lof_suppress_units isEqualTo []) exitWith {
-		if (bcombat_lof_suppress_pfh != -1) then {
-			[bcombat_lof_suppress_pfh] call CBA_fnc_removePerFrameHandler;
-			bcombat_lof_suppress_pfh = -1;
+// Registers or updates the unit-owned LOF engagement monitor without resetting active inhibit state.
+// Watch tuple: [_enemy, _isSuppress, _endTime, _directFired, _clearSince]
+bcombat_fnc_lof_watch_set = {
+	params [
+		["_unit", objNull, [objNull]],
+		["_enemy", objNull, [objNull]],
+		["_isSuppress", false, [false]],
+		["_endTime", -1, [0]],
+		["_directFired", false, [false]],
+		["_resetClear", false, [false]]
+	];
+
+	if (isNull _unit || { !local _unit } || { !alive _unit }) exitWith {};
+
+	private _prev = _unit getVariable "bcombat_lof_watch";
+	private _hasPrev = !isNil "_prev" && { _prev isEqualType [] } && { count _prev >= 5 };
+	private _keepDirect = _directFired || { !_isSuppress && { _hasPrev } && { _prev select 3 } };
+	private _clearSince = if (!_resetClear && { _hasPrev } && { _unit getVariable ["bcombat_lof_blocked", false] }) then {
+		_prev select 4
+	} else {
+		-1
+	};
+
+	_unit setVariable ["bcombat_lof_watch", [_enemy, _isSuppress, _endTime, _keepDirect, _clearSince]];
+	bcombat_lof_units pushBackUnique _unit;
+	call bcombat_fnc_lof_ensure_pfh;
+};
+
+// Stops active LOF engagement monitoring. When _forceRelease is false (normal task exit),
+// retains the watcher while bcombat_lof_blocked is active so FIREWEAPON stays inhibited until clear.
+bcombat_fnc_lof_watch_stop = {
+	params [["_unit", objNull, [objNull]], ["_forceRelease", false, [false]]];
+
+	if (isNull _unit) exitWith {};
+	[_unit] call bcombat_fnc_lof_retire_suppress;
+
+	if (
+		!_forceRelease
+		&& { _unit getVariable ["bcombat_lof_blocked", false] }
+		&& { local _unit }
+		&& { alive _unit }
+		&& { bcombat_enable }
+		&& { bcombat_allow_lof_safety }
+		&& { [_unit] call bcombat_fnc_is_ai_unit }
+	) exitWith {
+		private _watch = _unit getVariable "bcombat_lof_watch";
+		if (!isNil "_watch" && { _watch isEqualType [] } && { count _watch >= 5 }) then {
+			_watch set [1, false];
+			_watch set [2, -1];
+		} else {
+			[_unit, objNull, false, -1, false, true] call bcombat_fnc_lof_watch_set;
+		};
+	};
+
+	_unit setVariable ["bcombat_lof_watch", nil];
+	if (_forceRelease || { ([_unit] call bcombat_fnc_task_get_name) != "bcombat_fnc_task_fire" }) then {
+		[_unit] call bcombat_fnc_lof_inhibit_clear;
+	};
+};
+
+// Auto-stopping 0.2s owner-local PFH monitoring active direct/suppressive fire orders and blocked holds.
+bcombat_fnc_lof_pfh_tick = {
+	if (bcombat_lof_units isEqualTo []) exitWith {
+		if (bcombat_lof_pfh != -1) then {
+			[bcombat_lof_pfh] call CBA_fnc_removePerFrameHandler;
+			bcombat_lof_pfh = -1;
 		};
 	};
 
@@ -778,95 +826,150 @@ bcombat_fnc_lof_suppress_pfh_tick = {
 	{
 		private _unit = _x;
 		if (isNull _unit) then { continue };
-		private _watch = _unit getVariable "bcombat_lof_suppress_watch";
+		private _watch = _unit getVariable "bcombat_lof_watch";
 		if (isNil "_watch" || { !(_watch isEqualType []) } || { count _watch < 5 }) then { continue };
 
-		_watch params ["_enemy", "_lastASL", "_endTime", "_blocked", "_clearSince"];
+		if (!local _unit) then {
+			_unit setVariable ["bcombat_lof_watch", nil];
+			continue;
+		};
 
-		private _inFireTask = ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_fire";
 		if (
-			_inFireTask
-			|| { _now >= _endTime }
+			!alive _unit
+			|| { isPlayer _unit }
+			|| { !bcombat_enable }
+			|| { !bcombat_allow_lof_safety }
 			|| { !([_unit] call bcombat_fnc_is_ai_unit) }
-			|| { !([_unit] call bcombat_fnc_may_open_fire) }
-			|| { isNull _enemy }
-			|| { !alive _enemy }
 		) then {
-			_unit setVariable ["bcombat_lof_suppress_watch", nil];
-			if (!_inFireTask) then {
-				if ((_unit getVariable ["bcombat_lof_suppress_until", 0]) > _now && { local _unit } && { alive _unit }) then {
-					_unit suppressFor 0;
-				};
-				_unit setVariable ["bcombat_lof_suppress_until", nil];
-				_unit setVariable ["bcombat_lof_suppress_target", nil];
+			if (!bcombat_allow_lof_safety && { alive _unit } && { [_unit] call bcombat_fnc_is_ai_unit }) then {
+				_unit setVariable ["bcombat_lof_watch", nil];
 				[_unit] call bcombat_fnc_lof_inhibit_clear;
+			} else {
+				[_unit, true] call bcombat_fnc_lof_watch_stop;
 			};
 			continue;
 		};
 
-		// Re-resolve endpoint without ever leaking ground-truth unseen coordinates.
-		([_unit, _enemy, true] call bcombat_fnc_lof_resolve_endpoint) params ["_valid", "_curASL"];
-		if (!_valid) then {
-			_unit setVariable ["bcombat_lof_suppress_watch", nil];
-			if ((_unit getVariable ["bcombat_lof_suppress_until", 0]) > _now && { local _unit } && { alive _unit }) then {
-				_unit suppressFor 0;
-			};
-			_unit setVariable ["bcombat_lof_suppress_until", nil];
-			_unit setVariable ["bcombat_lof_suppress_target", nil];
-			[_unit] call bcombat_fnc_lof_inhibit_clear;
+		_watch params ["_enemy", "_isSuppress", "_endTime", "_directFired", "_clearSince"];
+		private _fState = _unit getVariable "bcombat_fire_state";
+		private _inFireTask = !isNil "_fState" && { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_fire" };
+		if (_inFireTask && { _fState getOrDefault ["sidestepActive", false] }) then {
+			_remaining pushBack _unit;
 			continue;
 		};
 
-		private _clear = [_unit, _curASL, true, _enemy] call bcombat_fnc_is_lof_clear;
-		if (_clear) then {
-			private _atk = getAttackTarget _unit;
-			if (!isNull _atk && { _atk != _enemy } && { alive _atk }) then {
-				([_unit, _atk, true] call bcombat_fnc_lof_resolve_endpoint) params ["_atkValid", "_atkASL"];
-				if (_atkValid && { !([_unit, _atkASL, true, _atk] call bcombat_fnc_is_lof_clear) }) then {
-					_clear = false;
+		private _wasBlocked = _unit getVariable ["bcombat_lof_blocked", false];
+		private _mayFire = [_unit] call bcombat_fnc_may_open_fire;
+
+		// 1. Active suppressFor lifecycle & T8 memory-expiry retirement
+		private _supASL = [];
+		if (_isSuppress && { _endTime > 0 }) then {
+			private _supValid = false;
+			if (!isNull _enemy && { alive _enemy } && { _mayFire } && { _now < _endTime }) then {
+				([_unit, _enemy, true] call bcombat_fnc_lof_resolve_endpoint) params ["_v", "_asl"];
+				_supValid = _v;
+				_supASL = _asl;
+			};
+			if (!_supValid) then {
+				[_unit] call bcombat_fnc_lof_retire_suppress;
+				_isSuppress = false;
+				_endTime = -1;
+				_watch set [1, false];
+				_watch set [2, -1];
+				if (_inFireTask) then { _fState set ["suppressActiveUntil", 0]; };
+				if (!_wasBlocked && { !_inFireTask }) then {
+					_unit setVariable ["bcombat_lof_watch", nil];
+					continue;
 				};
 			};
 		};
 
+		if (!_inFireTask && { !_wasBlocked } && { !_isSuppress || { _endTime <= 0 } }) then {
+			_unit setVariable ["bcombat_lof_watch", nil];
+			continue;
+		};
+
+		// 2. Corridor evaluation (direct, hidden-direct, suppression, post-task hold, alternate getAttackTarget)
+		private _clear = true;
+		private _blockers = [];
+		private _wantBlockers = _inFireTask
+			&& { !_isSuppress }
+			&& { bcombat_allow_lof_sidestep }
+			&& { !(_fState getOrDefault ["sidestepAttempted", false]) };
+
+		if (_isSuppress && { _endTime > 0 }) then {
+			_clear = ([_unit, _supASL, true, _enemy] call bcombat_fnc_is_lof_clear)
+				&& { [_unit, _enemy, true] call bcombat_fnc_lof_is_attack_target_clear };
+		} else {
+			if (!isNull _enemy && { alive _enemy }) then {
+				private _vis = if (_inFireTask) then { _fState getOrDefault ["visible", false] } else { [_unit, _enemy] call bcombat_fnc_is_visible };
+				if (_vis) then {
+					([_unit, _enemy, false, _enemy, _wantBlockers] call bcombat_fnc_lof_eval) params ["_c", "_b"];
+					_clear = _c;
+					_blockers = _b;
+				} else {
+					private _targeted = (getAttackTarget _unit) == _enemy || { (assignedTarget _unit) == _enemy };
+					if (_directFired || { _targeted }) then {
+						([_unit, _enemy, true, false] call bcombat_fnc_lof_resolve_endpoint) params ["_mValid", "_mASL"];
+						if (_mValid) then {
+							_clear = [_unit, _mASL, false, _enemy] call bcombat_fnc_is_lof_clear;
+						} else {
+							if (_targeted) then { _clear = false; };
+						};
+					};
+				};
+			};
+			if (_clear && { _directFired || { _wasBlocked } || { !_inFireTask } } && { !([_unit, _enemy, false] call bcombat_fnc_lof_is_attack_target_clear) }) then {
+				_clear = false;
+			};
+			if (_clear && { _wasBlocked } && { _directFired } && { !_mayFire } && { !isNull _enemy } && { alive _enemy }) then {
+				_clear = false;
+			};
+		};
+
+		// 3. Unified inhibit / 0.2s clear-hysteresis transition
 		if (!_clear) then {
 			[_unit] call bcombat_fnc_lof_inhibit_set;
-			_watch set [1, _curASL];
-			_watch set [3, true];
+			[_unit] call bcombat_fnc_peek_clear;
 			_watch set [4, -1];
+			if (_wantBlockers && { _inFireTask } && { _fState getOrDefault ["visible", false] }) then {
+				[_unit, _fState, _blockers] call bcombat_fnc_task_fire_try_sidestep;
+			};
 		} else {
-			_watch set [1, _curASL];
-			if (_blocked) then {
+			if (_wasBlocked) then {
 				if (_clearSince < 0) then {
 					_watch set [4, _now];
 				} else {
 					if ((_now - _clearSince) >= 0.2) then {
 						[_unit] call bcombat_fnc_lof_inhibit_clear;
-						private _rem = (_endTime - _now) max 0;
-						if (_rem > 0.1) then {
-							_unit suppressFor _rem;
-							_unit setVariable ["bcombat_lof_suppress_until", _endTime];
-							_unit setVariable ["bcombat_lof_suppress_target", [_enemy, _curASL]];
-						};
-						_watch set [3, false];
 						_watch set [4, -1];
+						if (_isSuppress && { _endTime > _now }) then {
+							private _rem = _endTime - _now;
+							if (_rem > 0.1 && { _supASL isNotEqualTo [] }) then {
+								_unit suppressFor _rem;
+								_unit setVariable ["bcombat_lof_suppress_until", _endTime];
+							};
+						} else {
+							if (_inFireTask && { _fState getOrDefault ["visible", false] }) then {
+								[_unit, _fState] call bcombat_fnc_task_fire_engage;
+							};
+						};
+						if (!_inFireTask && { !_isSuppress || { _endTime <= _now } }) then {
+							_unit setVariable ["bcombat_lof_watch", nil];
+							continue;
+						};
 					};
 				};
 			};
 		};
 
 		_remaining pushBack _unit;
-	} forEach bcombat_lof_suppress_units;
+	} forEach bcombat_lof_units;
 
-	bcombat_lof_suppress_units = _remaining;
-	if (_remaining isEqualTo [] && { bcombat_lof_suppress_pfh != -1 }) then {
-		[bcombat_lof_suppress_pfh] call CBA_fnc_removePerFrameHandler;
-		bcombat_lof_suppress_pfh = -1;
-	};
-};
-
-bcombat_fnc_lof_suppress_ensure_pfh = {
-	if (bcombat_lof_suppress_pfh == -1 && { bcombat_lof_suppress_units isNotEqualTo [] }) then {
-		bcombat_lof_suppress_pfh = [bcombat_fnc_lof_suppress_pfh_tick, 0.2] call CBA_fnc_addPerFrameHandler;
+	bcombat_lof_units = _remaining;
+	if (_remaining isEqualTo [] && { bcombat_lof_pfh != -1 }) then {
+		[bcombat_lof_pfh] call CBA_fnc_removePerFrameHandler;
+		bcombat_lof_pfh = -1;
 	};
 };
 
@@ -910,18 +1013,10 @@ bcombat_fnc_suppress = {
 		false
 	};
 
-	// suppressFor takes no target operand: if engine attack target differs, verify its lane via perception too.
-	private _attackTarget = getAttackTarget _unit;
-	private _atkBlocked = false;
-	if (!isNull _attackTarget && { _attackTarget != _enemy } && { alive _attackTarget }) then {
-		([_unit, _attackTarget, true] call bcombat_fnc_lof_resolve_endpoint) params ["_atkValid", "_atkASL"];
-		if (_atkValid && { !([_unit, _atkASL, true, _attackTarget] call bcombat_fnc_is_lof_clear) }) then {
-			_atkBlocked = true;
-		};
-	};
-	if (_atkBlocked) exitWith {
+	// suppressFor takes no target operand: if engine attack target differs, verify its lane via perception (fail closed).
+	if !([_unit, _enemy, true] call bcombat_fnc_lof_is_attack_target_clear) exitWith {
 		"bcombat_stats_lof_blocked" call bcombat_fnc_increment_player_stat;
-		[{ format ["T7 lof suppress-attackTarget-blocked unit=%1 enemy=%2 attackTarget=%3", _unit, _enemy, _attackTarget] }, 8] call bcombat_fnc_debug;
+		[{ format ["T7 lof suppress-attackTarget-blocked unit=%1 enemy=%2 attackTarget=%3", _unit, _enemy, getAttackTarget _unit] }, 8] call bcombat_fnc_debug;
 		false
 	};
 
@@ -935,13 +1030,17 @@ bcombat_fnc_suppress = {
 
 	private _endTime = time + (_duration max 0);
 	_unit setVariable ["bcombat_lof_suppress_until", _endTime];
-	_unit setVariable ["bcombat_lof_suppress_target", [_enemy, _targetASL]];
 	_unit suppressFor _duration;
 
-	if (_duration > 0.2 && { ([_unit] call bcombat_fnc_task_get_name) != "bcombat_fnc_task_fire" }) then {
-		_unit setVariable ["bcombat_lof_suppress_watch", [_enemy, _targetASL, _endTime, false, -1]];
-		bcombat_lof_suppress_units pushBackUnique _unit;
-		call bcombat_fnc_lof_suppress_ensure_pfh;
+	if (
+		bcombat_allow_lof_safety
+		&& {
+			_duration > 0.2
+			|| { _unit getVariable ["bcombat_lof_blocked", false] }
+			|| { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_fire" }
+		}
+	) then {
+		[_unit, _enemy, true, _endTime, false, false] call bcombat_fnc_lof_watch_set;
 	};
 
 	[{ format ["bcombat_fnc_suppress() - unit=%1, enemy=%2, duration=%3", _unit, _enemy, _duration] }, 40] call bcombat_fnc_debug;

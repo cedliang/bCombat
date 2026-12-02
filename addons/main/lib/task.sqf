@@ -166,9 +166,13 @@ bcombat_fnc_task_set = {
 		[_unit, scriptNull, true] call bcombat_fnc_task_clear;
 	};
 
-	// Cleanly hand off any active standalone suppression watcher & LOF inhibit before spawning a new task.
-	if (!isNil { _unit getVariable "bcombat_lof_suppress_watch" }) then {
-		[_unit, true] call bcombat_fnc_lof_suppress_stop;
+	// Retire standalone suppression before spawning a new task; keep blocked LOF holds active until clear.
+	if (_task != "bcombat_fnc_task_fire") then {
+		if (!isNil { _unit getVariable "bcombat_lof_watch" }) then {
+			[_unit, false] call bcombat_fnc_lof_watch_stop;
+		};
+	} else {
+		[_unit] call bcombat_fnc_lof_retire_suppress;
 	};
 
 	if (_task == "bcombat_fnc_task_fire") then {
@@ -187,13 +191,10 @@ bcombat_fnc_task_set = {
 				["wasInFormation", _wasInFormation],
 				["paused", false],
 				["engaged", false],
+				["directActive", false],
 				["enemyDistance", _unit distance _enemy],
-				["lofBlocked", false],
-				["lofBlockedSince", -1],
-				["lofClearSince", -1],
-				["nextLofCheck", 0],
+				["lofBlocked", _unit getVariable ["bcombat_lof_blocked", false]],
 				["suppressActiveUntil", 0],
-				["suppressEndpointASL", []],
 				["sidestepActive", false],
 				["sidestepAttempted", false],
 				["sidestepPos", []],
@@ -248,7 +249,7 @@ bcombat_fnc_task_fire_update_peek = {
 		_movingToCover
 		|| { _reloading }
 		|| { _woundLocked }
-		|| { _state getOrDefault ["lofBlocked", false] }
+		|| { _unit getVariable ["bcombat_lof_blocked", false] }
 		|| { _state getOrDefault ["sidestepActive", false] }
 		|| { isNull _enemy }
 		|| { !alive _enemy }
@@ -304,6 +305,31 @@ bcombat_fnc_task_fire_update_peek = {
 	_unit setUnitPosWeak _nextStance;
 	_unit setVariable ["bcombat_stance", _nextStance];
 	[{ format ["T6 peek enter unit=%1 from=%2 to=%3 level=%4", _unit, _stance, _nextStance, _level] }, 7] call bcombat_fnc_debug;
+};
+
+bcombat_fnc_task_fire_sidestep_release_move = {
+	params ["_unit", "_state", ["_destAGL", []]];
+
+	if (
+		!([_unit] call bcombat_fnc_is_ai_unit)
+		|| { !([_unit] call bcombat_fnc_can_reposition) }
+		|| { currentCommand _unit == "STOP" }
+	) exitWith {};
+
+	if (_destAGL isNotEqualTo [] && { !([_unit, _destAGL] call bcombat_fnc_task_cover_order_intact) }) exitWith {};
+
+	if (_state getOrDefault ["wasInFormation", false]) then {
+		private _anchor = _state getOrDefault ["sidestepAnchor", objNull];
+		if (!isNull _anchor && { alive _anchor } && { group _anchor == group _unit } && { _anchor != _unit }) exitWith {
+			_unit doFollow _anchor;
+			_state set ["sidestepUsedMove", false];
+		};
+	};
+
+	if (currentCommand _unit == "MOVE" && { _unit == leader _unit || { _unit == formLeader _unit } }) then {
+		_unit doFollow _unit;
+		_state set ["sidestepUsedMove", false];
+	};
 };
 
 bcombat_fnc_task_fire_sidestep_cancel = {
@@ -395,18 +421,7 @@ bcombat_fnc_task_fire_step_sidestep = {
 		if (_orderBroken) then {
 			_state set ["sidestepUsedMove", false];
 		} else {
-			if (
-				(_state getOrDefault ["wasInFormation", false])
-				&& { [_unit] call bcombat_fnc_is_ai_unit }
-				&& { [_unit] call bcombat_fnc_can_reposition }
-				&& { _cmd != "STOP" }
-			) then {
-				private _anchor = _state getOrDefault ["sidestepAnchor", objNull];
-				if (!isNull _anchor && { alive _anchor } && { group _anchor == group _unit } && { _anchor != _unit }) then {
-					_unit doFollow _anchor;
-					_state set ["sidestepUsedMove", false];
-				};
-			};
+			[_unit, _state, _destAGL] call bcombat_fnc_task_fire_sidestep_release_move;
 		};
 		[_unit, _state] call bcombat_fnc_task_fire_sidestep_cancel;
 		[{ format ["T7 lof sidestep-abort unit=%1 orderBroken=%2 cmd=%3", _unit, _orderBroken, _cmd] }, 8] call bcombat_fnc_debug;
@@ -416,7 +431,6 @@ bcombat_fnc_task_fire_step_sidestep = {
 	private _timedOut = time >= (_state getOrDefault ["sidestepUntil", 0]);
 	if (_arrived || { _timedOut }) then {
 		[_unit, _state] call bcombat_fnc_task_fire_sidestep_cancel;
-		_state set ["nextLofCheck", 0];
 		private _curEnemy = _state get "enemy";
 		private _actualClear = !isNull _curEnemy
 			&& { alive _curEnemy }
@@ -425,9 +439,6 @@ bcombat_fnc_task_fire_step_sidestep = {
 
 		[{ format ["T7 lof sidestep-end unit=%1 arrived=%2 actualClear=%3", _unit, _arrived, _actualClear] }, 8] call bcombat_fnc_debug;
 		if (_actualClear) then {
-			_state set ["lofBlocked", false];
-			_state set ["lofBlockedSince", -1];
-			_state set ["lofClearSince", -1];
 			[_unit] call bcombat_fnc_lof_inhibit_clear;
 			[_unit, _state] call bcombat_fnc_task_fire_engage;
 		};
@@ -459,14 +470,10 @@ bcombat_fnc_task_fire_engage = {
 
 		([_unit, _enemy, false, _enemy, bcombat_allow_lof_sidestep] call bcombat_fnc_lof_eval) params ["_lofClear", "_lofBlockers"];
 		if (!_lofClear) exitWith {
-			_state set ["lofBlocked", true];
-			if ((_state getOrDefault ["lofBlockedSince", -1]) < 0) then {
-				_state set ["lofBlockedSince", time];
-			};
-			_state set ["lofClearSince", -1];
 			_state set ["suppressActiveUntil", 0];
-			_state set ["suppressEndpointASL", []];
+			[_unit] call bcombat_fnc_lof_retire_suppress;
 			[_unit] call bcombat_fnc_lof_inhibit_set;
+			[_unit, _enemy, false, -1, _state getOrDefault ["directActive", false], true] call bcombat_fnc_lof_watch_set;
 			[_unit] call bcombat_fnc_peek_clear;
 			if (bcombat_allow_lof_sidestep) then {
 				[_unit, _state, _lofBlockers] call bcombat_fnc_task_fire_try_sidestep;
@@ -474,11 +481,8 @@ bcombat_fnc_task_fire_engage = {
 			[{ format ["T7 lof engage-blocked unit=%1 enemy=%2 blockers=%3", _unit, _enemy, _lofBlockers] }, 8] call bcombat_fnc_debug;
 		};
 
-		_state set ["lofBlocked", false];
-		_state set ["lofBlockedSince", -1];
-		_state set ["lofClearSince", -1];
 		_state set ["suppressActiveUntil", 0];
-		_state set ["suppressEndpointASL", []];
+		[_unit] call bcombat_fnc_lof_retire_suppress;
 		[_unit] call bcombat_fnc_lof_inhibit_clear;
 
 		if (
@@ -545,10 +549,12 @@ bcombat_fnc_task_fire_engage = {
 			};
 		};
 
-		_unit suppressFor 0;
-		_unit setVariable ["bcombat_lof_suppress_until", nil];
-		_unit setVariable ["bcombat_lof_suppress_target", nil];
+		[_unit] call bcombat_fnc_lof_retire_suppress;
+		_state set ["directActive", true];
 		_unit doFire _enemy;
+		if (bcombat_allow_lof_safety) then {
+			[_unit, _enemy, false, -1, true, true] call bcombat_fnc_lof_watch_set;
+		};
 	} else {
 		private _suppressed = false;
 		private _peekTarget = _unit getVariable ["bcombat_peek_stance", ""];
@@ -566,15 +572,16 @@ bcombat_fnc_task_fire_engage = {
 			_suppressed = [_unit, _enemy, _duration] call bcombat_fnc_suppress;
 		};
 		if (_suppressed) then {
-			_state set ["lofBlocked", false];
-			_state set ["lofBlockedSince", -1];
-			_state set ["lofClearSince", -1];
 			[_unit] call bcombat_fnc_lof_inhibit_clear;
 			_state set ["suppressActiveUntil", _unit getVariable ["bcombat_lof_suppress_until", 0]];
-			_state set ["suppressEndpointASL", (_unit getVariable ["bcombat_lof_suppress_target", [objNull, []]]) select 1];
 		} else {
 			_state set ["suppressActiveUntil", 0];
-			_state set ["suppressEndpointASL", []];
+			if (_state getOrDefault ["directActive", false]) then {
+				[_unit, _enemy] call bcombat_fnc_lof_cancel_fire_order;
+				if (bcombat_allow_lof_safety) then {
+					[_unit, _enemy, false, -1, true, false] call bcombat_fnc_lof_watch_set;
+				};
+			};
 			([_unit, _enemy] call bcombat_fnc_get_target_knowledge) params ["_known", "_age", "", "_posASL"];
 			if (_known && { _age >= 0 } && { _age < bcombat_target_memory_seconds } && { _posASL isNotEqualTo [0, 0, 0] }) then {
 				_unit doWatch (ASLToAGL _posASL);
@@ -598,22 +605,21 @@ bcombat_fnc_task_fire_refresh = {
 
 	_state set ["mode", _curMode max _newMode];
 	_state set ["engageUntil", (_state get "engageUntil") max (time + 2)];
-	_state set ["nextLofCheck", 0];
-	_state set ["lofClearSince", -1];
 
 	if (_newEnemy != _curEnemy) then {
 		if (_state getOrDefault ["sidestepActive", false]) then {
+			[_unit, _state, _state getOrDefault ["sidestepPos", []]] call bcombat_fnc_task_fire_sidestep_release_move;
 			[_unit, _state] call bcombat_fnc_task_fire_sidestep_cancel;
 		};
 		_state set ["sidestepAttempted", false];
 		_state set ["suppressActiveUntil", 0];
-		_state set ["suppressEndpointASL", []];
+		[_unit] call bcombat_fnc_lof_retire_suppress;
 		_state set ["enemy", _newEnemy];
 		_state set ["enemyDistance", _unit distance _newEnemy];
 		_state set ["nextPeekProbe", 0];
 	};
 
-	if (_engaged) then {
+	if (_engaged && { !(_state getOrDefault ["sidestepActive", false]) }) then {
 		[_unit, _state, true] call bcombat_fnc_task_fire_update_peek;
 		[_unit, _state] call bcombat_fnc_task_fire_engage;
 	};
@@ -624,18 +630,18 @@ bcombat_fnc_task_fire_cleanup = {
 
 	private _state = _unit getVariable "bcombat_fire_state";
 	private _wasFireStopped = _unit getVariable ["bcombat_fire_stopped", false];
+	private _curEnemy = if (!isNil "_state") then { _state getOrDefault ["enemy", objNull] } else { objNull };
+	private _wasDirect = if (!isNil "_state") then { _state getOrDefault ["directActive", false] } else { false };
+	private _wasBlocked = _unit getVariable ["bcombat_lof_blocked", false];
 
 	_unit setVariable ["bcombat_fire_state", nil];
 	_unit setVariable ["bcombat_fire_stopped", nil];
 	_unit setVariable ["bcombat_lof_sidestep_active", nil];
 
-	[_unit] call bcombat_fnc_lof_suppress_stop;
-	if ((_unit getVariable ["bcombat_lof_suppress_until", 0]) > time && { local _unit } && { alive _unit }) then {
-		_unit suppressFor 0;
+	if (_wasDirect && { local _unit } && { alive _unit } && { _wasBlocked || { !([_unit] call bcombat_fnc_may_open_fire) } }) then {
+		[_unit, _curEnemy] call bcombat_fnc_lof_cancel_fire_order;
 	};
-	_unit setVariable ["bcombat_lof_suppress_until", nil];
-	_unit setVariable ["bcombat_lof_suppress_target", nil];
-	[_unit] call bcombat_fnc_lof_inhibit_clear;
+	[_unit, false] call bcombat_fnc_lof_watch_stop;
 
 	[_unit] call bcombat_fnc_peek_clear;
 
@@ -646,21 +652,8 @@ bcombat_fnc_task_fire_cleanup = {
 
 	[_unit, "bcombat_task_ai_state"] call bcombat_fnc_restore_ai_state;
 
-	if (
-		!isNil "_state"
-		&& { _state getOrDefault ["sidestepUsedMove", false] }
-		&& { _state getOrDefault ["wasInFormation", false] }
-		&& { [_unit] call bcombat_fnc_is_ai_unit }
-		&& { [_unit] call bcombat_fnc_can_reposition }
-		&& { currentCommand _unit != "STOP" }
-	) then {
-		private _destAGL = _state getOrDefault ["sidestepLastPos", []];
-		if (_destAGL isEqualTo [] || { [_unit, _destAGL] call bcombat_fnc_task_cover_order_intact }) then {
-			private _anchor = _state getOrDefault ["sidestepAnchor", objNull];
-			if (!isNull _anchor && { alive _anchor } && { group _anchor == group _unit } && { _anchor != _unit }) then {
-				_unit doFollow _anchor;
-			};
-		};
+	if (!isNil "_state" && { _state getOrDefault ["sidestepUsedMove", false] }) then {
+		[_unit, _state, _state getOrDefault ["sidestepLastPos", []]] call bcombat_fnc_task_fire_sidestep_release_move;
 	};
 };
 
@@ -871,7 +864,6 @@ bcombat_fnc_task_fire = {
 		[_unit, _state, true] call bcombat_fnc_task_fire_update_peek;
 		[_unit, _state] call bcombat_fnc_task_fire_engage;
 		_state set ["engaged", true];
-		_state set ["nextLofCheck", time + 0.2];
 
 		private _stopCheckDelay = time + 0.25;
 		private _nextContactCheck = time + 1;
@@ -917,108 +909,12 @@ bcombat_fnc_task_fire = {
 						};
 					};
 				};
-
-				// T7: Continuous 0.2s friendly LOF corridor monitor (independent of visibility transitions).
-				if (time >= (_state getOrDefault ["nextLofCheck", 0])) then {
-					_state set ["nextLofCheck", time + 0.2];
-					private _visNow = _state getOrDefault ["visible", false];
-					private _supUntil = _state getOrDefault ["suppressActiveUntil", 0];
-					private _supActive = !_visNow && { time < _supUntil };
-					private _wasBlocked = _state getOrDefault ["lofBlocked", false];
-
-					if (_visNow) then {
-						private _wantAll = bcombat_allow_lof_sidestep && { !(_state getOrDefault ["sidestepAttempted", false]) };
-						([_unit, _curEnemy, false, _curEnemy, _wantAll] call bcombat_fnc_lof_eval) params ["_clearNow", "_blockersNow"];
-						if (!_clearNow) then {
-							_state set ["lofBlocked", true];
-							if ((_state getOrDefault ["lofBlockedSince", -1]) < 0) then {
-								_state set ["lofBlockedSince", time];
-							};
-							_state set ["lofClearSince", -1];
-							[_unit] call bcombat_fnc_lof_inhibit_set;
-							[_unit] call bcombat_fnc_peek_clear;
-							if (_wantAll) then {
-								[_unit, _state, _blockersNow] call bcombat_fnc_task_fire_try_sidestep;
-							};
-						} else {
-							if (_wasBlocked) then {
-								private _cs = _state getOrDefault ["lofClearSince", -1];
-								if (_cs < 0) then {
-									_state set ["lofClearSince", time];
-								} else {
-									if ((time - _cs) >= 0.2) then {
-										_state set ["lofBlocked", false];
-										_state set ["lofBlockedSince", -1];
-										_state set ["lofClearSince", -1];
-										[_unit] call bcombat_fnc_lof_inhibit_clear;
-										[_unit, _state] call bcombat_fnc_task_fire_engage;
-									};
-								};
-							};
-						};
-					} else {
-						if (_supActive || { _wasBlocked }) then {
-							([_unit, _curEnemy, true, false] call bcombat_fnc_lof_resolve_endpoint) params ["_supValid", "_supASL"];
-							if (!_supValid) then {
-								_state set ["suppressActiveUntil", 0];
-								_state set ["suppressEndpointASL", []];
-								if (_wasBlocked) then {
-									_state set ["lofBlocked", false];
-									_state set ["lofBlockedSince", -1];
-									_state set ["lofClearSince", -1];
-									[_unit] call bcombat_fnc_lof_inhibit_clear;
-								};
-							} else {
-								_state set ["suppressEndpointASL", _supASL];
-								private _clearSup = [_unit, _supASL, true, _curEnemy] call bcombat_fnc_is_lof_clear;
-								if (_clearSup) then {
-									private _atk = getAttackTarget _unit;
-									if (!isNull _atk && { _atk != _curEnemy } && { alive _atk }) then {
-										([_unit, _atk, true] call bcombat_fnc_lof_resolve_endpoint) params ["_atkValid", "_atkASL"];
-										if (_atkValid && { !([_unit, _atkASL, true, _atk] call bcombat_fnc_is_lof_clear) }) then {
-											_clearSup = false;
-										};
-									};
-								};
-								if (!_clearSup) then {
-									_state set ["lofBlocked", true];
-									if ((_state getOrDefault ["lofBlockedSince", -1]) < 0) then {
-										_state set ["lofBlockedSince", time];
-									};
-									_state set ["lofClearSince", -1];
-									[_unit] call bcombat_fnc_lof_inhibit_set;
-								} else {
-									if (_wasBlocked) then {
-										private _cs = _state getOrDefault ["lofClearSince", -1];
-										if (_cs < 0) then {
-											_state set ["lofClearSince", time];
-										} else {
-											if ((time - _cs) >= 0.2) then {
-												_state set ["lofBlocked", false];
-												_state set ["lofBlockedSince", -1];
-												_state set ["lofClearSince", -1];
-												[_unit] call bcombat_fnc_lof_inhibit_clear;
-												private _rem = (_supUntil - time) max 0;
-												if (_rem > 0.1) then {
-													_unit suppressFor _rem;
-													_unit setVariable ["bcombat_lof_suppress_until", _supUntil];
-													_unit setVariable ["bcombat_lof_suppress_target", [_curEnemy, _supASL]];
-												};
-											};
-										};
-									};
-								};
-							};
-						};
-					};
-				};
 			};
 
 			if (
 				!(_state getOrDefault ["sidestepActive", false])
-				&& { _state getOrDefault ["lofBlocked", false] }
-				&& { (_state getOrDefault ["lofBlockedSince", -1]) >= 0 }
-				&& { (time - (_state get "lofBlockedSince")) >= 4.0 }
+				&& { _unit getVariable ["bcombat_lof_blocked", false] }
+				&& { (time - (_unit getVariable ["bcombat_lof_blocked_since", time])) >= 4.0 }
 			) exitWith { true };
 
 			private _minEnd = _state get "engageUntil";

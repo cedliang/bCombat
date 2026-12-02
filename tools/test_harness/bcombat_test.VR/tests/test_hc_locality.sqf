@@ -302,4 +302,73 @@ private _lofReturned = [{ local _unit && { _unit getVariable ["bcombat_init_done
 [_lofReturned, "unit should return to server after T7 HC check"] call BCT_assertTrue;
 [_unit checkAIFeature "FIREWEAPON", "FIREWEAPON should remain enabled on Server after T7 round-trip"] call BCT_assertTrue;
 
-[[_unit, _watchTarget, _lofAlly]] call BCT_cleanup;
+// T7-04: Machine-local FIREWEAPON locks on HC1 must survive Server inhibit + round-trip without override
+private _ctrlGrp = createGroup [west, true];
+private _ctrlUnit = _ctrlGrp createUnit ["B_Soldier_F", [2505, 2000, 0], [], 0, "NONE"];
+_ctrlUnit allowDamage false;
+_ctrlUnit allowFleeing 0;
+_ctrlGrp setCombatMode "BLUE";
+[_ctrlUnit, 8] call BCT_waitUnitInit;
+
+[_grp setGroupOwner _hcOwner, "T7-04 transfer _unit to HC1 should return true"] call BCT_assertTrue;
+[_ctrlGrp setGroupOwner _hcOwner, "T7-04 transfer _ctrlUnit to HC1 should return true"] call BCT_assertTrue;
+private _bothOnHc = [{
+	!local _unit && { owner _unit == _hcOwner }
+		&& { !local _ctrlUnit } && { owner _ctrlUnit == _hcOwner }
+}, 10, 0.1] call BCT_waitUntil;
+[_bothOnHc, "T7-04 both units should arrive on HC1"] call BCT_assertTrue;
+
+BCT_hcLockProbe = nil;
+[[_unit, _ctrlUnit], {
+	params ["_u", "_c"];
+	private _deadline = diag_tickTime + 5;
+	waitUntil { diag_tickTime >= _deadline || { local _u && { local _c } && { _u getVariable ["bcombat_init_done", false] } && { _c getVariable ["bcombat_init_done", false] } } };
+	_u disableAI "FIREWEAPON";
+	_c disableAI "FIREWEAPON";
+	BCT_hcLockProbe = [_u checkAIFeature "FIREWEAPON", _c checkAIFeature "FIREWEAPON"];
+	publicVariableServer "BCT_hcLockProbe";
+}] remoteExec ["spawn", _hcOwner];
+private _hcLocked = [{ !isNil "BCT_hcLockProbe" }, 8, 0.1] call BCT_waitUntil;
+[_hcLocked && { BCT_hcLockProbe isEqualTo [false, false] }, format ["T7-04 HC1 mission FIREWEAPON locks should apply on both units (got %1)", BCT_hcLockProbe]] call BCT_assertTrue;
+BCT_hcLockProbe = nil;
+
+[_grp setGroupOwner 2, "T7-04 return _unit to Server should return true"] call BCT_assertTrue;
+[_ctrlGrp setGroupOwner 2, "T7-04 return _ctrlUnit to Server should return true"] call BCT_assertTrue;
+private _bothOnSrv = [{ local _unit && { local _ctrlUnit } }, 10, 0.1] call BCT_waitUntil;
+[_bothOnSrv, "T7-04 both units should return to Server"] call BCT_assertTrue;
+[_unit checkAIFeature "FIREWEAPON", "T7-04 _unit FIREWEAPON should be enabled on Server before inhibit"] call BCT_assertTrue;
+[_ctrlUnit checkAIFeature "FIREWEAPON", "T7-04 _ctrlUnit FIREWEAPON should be enabled on Server"] call BCT_assertTrue;
+
+[_unit] call bcombat_fnc_lof_inhibit_set;
+[_unit checkAIFeature "FIREWEAPON", "T7-04 Server inhibit should disable FIREWEAPON on _unit"] call BCT_assertFalse;
+
+[_grp setGroupOwner _hcOwner, "T7-04 return _unit to HC1 while inhibited should return true"] call BCT_assertTrue;
+[_ctrlGrp setGroupOwner _hcOwner, "T7-04 return _ctrlUnit to HC1 should return true"] call BCT_assertTrue;
+private _bothBackHc = [{
+	!local _unit && { owner _unit == _hcOwner }
+		&& { !local _ctrlUnit } && { owner _ctrlUnit == _hcOwner }
+}, 10, 0.1] call BCT_waitUntil;
+[_bothBackHc, "T7-04 both units should return to HC1"] call BCT_assertTrue;
+
+BCT_hcLockProbe = nil;
+[[_unit, _ctrlUnit], {
+	params ["_u", "_c"];
+	private _deadline = diag_tickTime + 5;
+	waitUntil { diag_tickTime >= _deadline || { local _u && { local _c } && { _u getVariable ["bcombat_init_done", false] } && { _c getVariable ["bcombat_init_done", false] } } };
+	sleep 0.25;
+	BCT_hcLockProbe = [_u checkAIFeature "FIREWEAPON", _c checkAIFeature "FIREWEAPON"];
+	_u enableAI "FIREWEAPON";
+	_c enableAI "FIREWEAPON";
+	publicVariableServer "BCT_hcLockProbe";
+}] remoteExec ["spawn", _hcOwner];
+private _hcPreserved = [{ !isNil "BCT_hcLockProbe" }, 8, 0.1] call BCT_waitUntil;
+[_hcPreserved && { BCT_hcLockProbe isEqualTo [false, false] }, format ["T7-04 returning LOF-inhibited unit to HC1 must NOT override HC1 mission FIREWEAPON locks (got %1)", BCT_hcLockProbe]] call BCT_assertTrue;
+BCT_hcLockProbe = nil;
+
+[_grp setGroupOwner 2, "T7-04 return _unit to Server for cleanup"] call BCT_assertTrue;
+[_ctrlGrp setGroupOwner 2, "T7-04 return _ctrlUnit to Server for cleanup"] call BCT_assertTrue;
+[{ local _unit && { local _ctrlUnit } }, 10, 0.1] call BCT_waitUntil;
+[_unit] call bcombat_fnc_lof_inhibit_clear;
+[_unit checkAIFeature "FIREWEAPON", "T7-04 Server round-trip should restore _unit FIREWEAPON cleanly"] call BCT_assertTrue;
+
+[[_unit, _ctrlUnit, _watchTarget, _lofAlly]] call BCT_cleanup;

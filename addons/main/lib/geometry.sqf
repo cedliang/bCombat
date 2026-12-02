@@ -540,6 +540,35 @@ bcombat_fnc_is_lof_clear = {
 	([_unit, _target, _isSuppress, _enemyObj, false, _overrideFeetASL] call bcombat_fnc_lof_eval) select 0
 };
 
+// Verifies that any distinct live engine attack target has a resolved, clear firing corridor.
+// Fails closed when an alternate attack target cannot be resolved via perception (without leaking
+// ground-truth coordinates), since suppressFor takes no target operand and residual native fire
+// may follow getAttackTarget.
+bcombat_fnc_lof_is_attack_target_clear = {
+	params [["_unit", objNull, [objNull]], ["_excludeEnemy", objNull, [objNull]], ["_isSuppress", false, [false]]];
+
+	if (!bcombat_allow_lof_safety || { isNull _unit }) exitWith { true };
+
+	private _atk = getAttackTarget _unit;
+	if (isNull _atk || { _atk == _excludeEnemy } || { !alive _atk }) exitWith { true };
+
+	([_unit, _atk, true] call bcombat_fnc_lof_resolve_endpoint) params ["_atkValid", "_atkASL"];
+	if (!_atkValid) exitWith { false };
+
+	[_unit, _atkASL, _isSuppress, _atk] call bcombat_fnc_is_lof_clear
+};
+
+// Cancels bCombat-owned suppressFor if still active; never touches mission-authored suppressFor.
+bcombat_fnc_lof_retire_suppress = {
+	params [["_unit", objNull, [objNull]]];
+
+	if (isNull _unit) exitWith {};
+	if ((_unit getVariable ["bcombat_lof_suppress_until", 0]) > time && { local _unit } && { alive _unit }) then {
+		_unit suppressFor 0;
+	};
+	_unit setVariable ["bcombat_lof_suppress_until", nil];
+};
+
 // Idempotently inhibits firing on _unit using a dedicated snapshot key ("bcombat_lof_ai_state")
 // so task_ai_state, stop_ai_state, and pre-existing mission FIREWEAPON locks are never clobbered.
 bcombat_fnc_lof_inhibit_set = {
@@ -551,17 +580,16 @@ bcombat_fnc_lof_inhibit_set = {
 		[_unit, "bcombat_lof_ai_state", ["FIREWEAPON"]] call bcombat_fnc_save_ai_state;
 	};
 
-	// Cancel only bCombat-owned suppression; never stomp mission-authored suppressFor.
-	if ((_unit getVariable ["bcombat_lof_suppress_until", 0]) > time) then {
-		_unit suppressFor 0;
-		_unit setVariable ["bcombat_lof_suppress_until", nil];
-	};
+	[_unit] call bcombat_fnc_lof_retire_suppress;
 
 	if !(_unit getVariable ["bcombat_lof_blocked", false]) then {
 		_unit setVariable ["bcombat_lof_blocked", true];
 		_unit setVariable ["bcombat_lof_blocked_since", time];
 		"bcombat_stats_lof_blocked" call bcombat_fnc_increment_player_stat;
 	};
+
+	private _fState = _unit getVariable "bcombat_fire_state";
+	if (!isNil "_fState") then { _fState set ["lofBlocked", true]; };
 };
 
 // Releases bCombat's LOF fire inhibit, restoring FIREWEAPON only if bCombat disabled it.
@@ -572,7 +600,21 @@ bcombat_fnc_lof_inhibit_clear = {
 
 	_unit setVariable ["bcombat_lof_blocked", nil];
 	_unit setVariable ["bcombat_lof_blocked_since", nil];
+	private _fState = _unit getVariable "bcombat_fire_state";
+	if (!isNil "_fState") then { _fState set ["lofBlocked", false]; };
 	[_unit, "bcombat_lof_ai_state"] call bcombat_fnc_restore_ai_state;
+};
+
+// Clears bCombat's own forced direct-fire target/watch without disturbing unrelated mission movement.
+bcombat_fnc_lof_cancel_fire_order = {
+	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
+
+	if (isNull _unit || { !local _unit } || { !alive _unit }) exitWith {};
+
+	if (isNull _enemy || { (assignedTarget _unit) == _enemy } || { !([_unit] call bcombat_fnc_may_open_fire) }) then {
+		_unit doTarget objNull;
+	};
+	_unit doWatch objNull;
 };
 
 // True when _unit is eligible to perform an experimental ~2m LOF micro-sidestep.
