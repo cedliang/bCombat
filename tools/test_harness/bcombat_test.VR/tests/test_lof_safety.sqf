@@ -172,6 +172,31 @@ moveOut _allyOtherGrp;
 _allyOtherGrp setPosATL [4225, 4220, 0];
 deleteVehicle _mrap;
 
+// Long-range (>150m) rotated corridors (East 90 deg and NE 45 deg) using non-group ally & occupied vehicle
+// to verify Arma 3 2.22 oriented rectangular nearEntities area axes & angle directly.
+_enemy setPosATL [4400, 4200, 0]; // 200m due East (90 deg)
+_allyOtherGrp setPosATL [4350, 4201.5, 0]; // 150m East, 1.5m lateral (direct r_safe ~ 3.1m)
+[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "200m East (90 deg) rotated corridor should catch non-group ally at 150m"] call BCT_assertFalse;
+_allyOtherGrp setPosATL [4350, 4215, 0]; // 15m off-axis -> clear
+[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "200m East (90 deg) rotated corridor should clear off-axis ally"] call BCT_assertTrue;
+
+// Diagonal NE 45 deg (~212m) with non-group ally and occupied vehicle at ~155m
+_enemy setPosATL [4350, 4350, 0];
+_allyOtherGrp setPosATL [4310, 4310, 0]; // ~155m along 45 deg diagonal
+[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "212m NE (45 deg) diagonal corridor should catch non-group ally at ~155m"] call BCT_assertFalse;
+private _rotMrap = createVehicle ["B_MRAP_01_F", [4310, 4313, 0], [], 0, "CAN_COLLIDE"];
+_rotMrap allowDamage false;
+_cleanupObjs pushBack _rotMrap;
+_allyOtherGrp moveInDriver _rotMrap;
+private _rotMounted = [{ vehicle _allyOtherGrp == _rotMrap }, 2, 0.05] call BCT_waitUntil;
+[_rotMounted, "friendly driver should mount MRAP for rotated corridor test"] call BCT_assertTrue;
+[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "212m NE (45 deg) diagonal corridor should catch occupied friendly vehicle at ~155m"] call BCT_assertFalse;
+moveOut _allyOtherGrp;
+_allyOtherGrp setPosATL [4225, 4220, 0];
+deleteVehicle _rotMrap;
+[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "212m NE (45 deg) diagonal corridor should clear once occupied vehicle removed"] call BCT_assertTrue;
+_enemy setPosATL [4200, 4250, 0];
+
 // =========================================================================
 // 2. All Selectors & Sinks (Atomic Dispatch + Positive Controls)
 // =========================================================================
@@ -405,14 +430,12 @@ private _subState = _shooter getVariable ["bcombat_fire_state", createHashMap];
 [_shooter, "bcombat_fnc_task_fire", bcombat_task_prio_return_fire, [_enemy, 2]] call bcombat_fnc_task_set;
 private _refBlocked = [{
 	(_subState getOrDefault ["lofBlocked", false])
-		&& { !bcombat_has_fireweapon_ai || { !(_shooter checkAIFeature "FIREWEAPON") } }
+		&& { !(_shooter checkAIFeature "FIREWEAPON") }
 }, 2, 0.05] call BCT_waitUntil;
 [_refBlocked, "in-place task_fire_refresh to a blocked target should immediately inhibit firing"] call BCT_assertTrue;
 [_shooter] call bcombat_fnc_task_clear;
 _geoGrp setCombatMode "BLUE";
-if (bcombat_has_fireweapon_ai) then {
-	[_shooter checkAIFeature "FIREWEAPON", "task_clear must restore FIREWEAPON after LOF-blocked refresh"] call BCT_assertTrue;
-};
+[_shooter checkAIFeature "FIREWEAPON", "task_clear must restore FIREWEAPON after LOF-blocked refresh"] call BCT_assertTrue;
 deleteVehicle _altEnemy;
 _mate setPosATL [4215, 4220, 0];
 
@@ -456,25 +479,23 @@ private _firedInitial = [{ (_liveShooter getVariable ["BCT_shots", 0]) > 0 }, 5,
 _liveFriend setPosATL [4400.8, 4220, 0];
 private _midBlocked = [{
 	(_liveState getOrDefault ["lofBlocked", false])
-		&& { !bcombat_has_fireweapon_ai || { !(_liveShooter checkAIFeature "FIREWEAPON") } }
+		&& { !(_liveShooter checkAIFeature "FIREWEAPON") }
 }, 2, 0.05] call BCT_waitUntil;
 [_midBlocked, "mid-burst friendly crossing should inhibit active task_fire while enemy stays visible"] call BCT_assertTrue;
 [[_liveShooter, _liveEnemy] call bcombat_fnc_is_visible, "enemy should remain visible during mid-burst near-line crossing"] call BCT_assertTrue;
 
-// Verify zero shots in settled blocked window (on 2.18+ where FIREWEAPON is supported; allow in-flight MX SW 8-round burst ~1.0s to complete)
-if (bcombat_has_fireweapon_ai) then {
-	sleep 1.0;
-	private _shotsAtBlock = _liveShooter getVariable ["BCT_shots", 0];
-	sleep 1.5;
-	[_liveShooter getVariable ["BCT_shots", 0], _shotsAtBlock, "FIREWEAPON inhibit should produce zero shots during settled mid-burst blocked window"] call BCT_assertEqual;
-};
+// Verify zero shots in settled blocked window (allow in-flight MX SW 8-round burst ~1.0s to complete)
+sleep 1.0;
+private _shotsAtBlock = _liveShooter getVariable ["BCT_shots", 0];
+sleep 1.5;
+[_liveShooter getVariable ["BCT_shots", 0], _shotsAtBlock, "FIREWEAPON inhibit should produce zero shots during settled mid-burst blocked window"] call BCT_assertEqual;
 
 // Clear the corridor -> hysteresis resume -> FIREWEAPON restored & shooting resumes!
 _liveFriend setPosATL [4420, 4220, 0];
 private _shotsBeforeResume = _liveShooter getVariable ["BCT_shots", 0];
 private _resumed = [{
 	!(_liveState getOrDefault ["lofBlocked", true])
-		&& { !bcombat_has_fireweapon_ai || { _liveShooter checkAIFeature "FIREWEAPON" } }
+		&& { _liveShooter checkAIFeature "FIREWEAPON" }
 }, 3, 0.05] call BCT_waitUntil;
 [_resumed, "active task_fire should release LOF inhibit once friendly leaves corridor"] call BCT_assertTrue;
 private _firedAfterResume = [{ (_liveShooter getVariable ["BCT_shots", 0]) > _shotsBeforeResume }, 5, 0.05] call BCT_waitUntil;
@@ -487,22 +508,18 @@ private _reBlocked = [{ _liveState getOrDefault ["lofBlocked", false] }, 2, 0.05
 _liveShooter setUnitCombatMode "GREEN";
 private _hfExit = [{ !([_liveShooter] call bcombat_fnc_has_task) }, 2, 0.05] call BCT_waitUntil;
 [_hfExit, "hold-fire while LOF-inhibited should exit task_fire cleanly"] call BCT_assertTrue;
-if (bcombat_has_fireweapon_ai) then {
-	[_liveShooter checkAIFeature "FIREWEAPON", "exiting task_fire via hold-fire must restore FIREWEAPON"] call BCT_assertTrue;
-};
+[_liveShooter checkAIFeature "FIREWEAPON", "exiting task_fire via hold-fire must restore FIREWEAPON"] call BCT_assertTrue;
 _liveShooter setUnitCombatMode "YELLOW";
 
 // Pre-existing mission FIREWEAPON lock preservation
-if (bcombat_has_fireweapon_ai) then {
-	_liveShooter disableAI "FIREWEAPON";
-	[_liveShooter, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_liveEnemy, 1]] call bcombat_fnc_task_set;
-	sleep 0.35;
-	_liveFriend setPosATL [4420, 4220, 0];
-	sleep 0.55;
-	[_liveShooter] call bcombat_fnc_task_clear;
-	[_liveShooter checkAIFeature "FIREWEAPON", "T7 must preserve a pre-existing mission FIREWEAPON lock after block/clear/cleanup"] call BCT_assertFalse;
-	_liveShooter enableAI "FIREWEAPON";
-};
+_liveShooter disableAI "FIREWEAPON";
+[_liveShooter, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_liveEnemy, 1]] call bcombat_fnc_task_set;
+sleep 0.35;
+_liveFriend setPosATL [4420, 4220, 0];
+sleep 0.55;
+[_liveShooter] call bcombat_fnc_task_clear;
+[_liveShooter checkAIFeature "FIREWEAPON", "T7 must preserve a pre-existing mission FIREWEAPON lock after block/clear/cleanup"] call BCT_assertFalse;
+_liveShooter enableAI "FIREWEAPON";
 
 // Standalone bcombat_fnc_suppress 3s watcher: blocks on mid-suppression crossing and restores cleanly on expiry/stop
 _liveFriend setPosATL [4420, 4220, 0];
@@ -512,13 +529,11 @@ private _supWatchStarted = [_liveShooter, _liveEnemy, 3.0] call bcombat_fnc_supp
 _liveFriend setPosATL [4401.5, 4220, 0];
 private _supBlocked = [{
 	(_liveShooter getVariable ["bcombat_lof_blocked", false])
-		&& { !bcombat_has_fireweapon_ai || { !(_liveShooter checkAIFeature "FIREWEAPON") } }
+		&& { !(_liveShooter checkAIFeature "FIREWEAPON") }
 }, 2, 0.05] call BCT_waitUntil;
 [_supBlocked, "standalone suppress watcher should inhibit when friendly enters suppressive corridor"] call BCT_assertTrue;
 [_liveShooter, true] call bcombat_fnc_lof_suppress_stop;
-if (bcombat_has_fireweapon_ai) then {
-	[_liveShooter checkAIFeature "FIREWEAPON", "stopping standalone suppress watcher must restore FIREWEAPON"] call BCT_assertTrue;
-};
+[_liveShooter checkAIFeature "FIREWEAPON", "stopping standalone suppress watcher must restore FIREWEAPON"] call BCT_assertTrue;
 _liveGrp setCombatMode "BLUE";
 
 // =========================================================================

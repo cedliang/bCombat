@@ -1,6 +1,6 @@
 # bCombat v1.19
 
-**bCombat** is an infantry AI enhancement mod for **Arma 3 (2.14+)** supporting Singleplayer, Hosted Multiplayer, Dedicated Server, Headless Clients (HC), Zeus, and Join-in-Progress (JIP). It requires **CBA_A3**.
+**bCombat** is an infantry AI enhancement mod for **Arma 3 (2.22+)** supporting Singleplayer, Hosted Multiplayer, Dedicated Server, Headless Clients (HC), Zeus, and Join-in-Progress (JIP). It requires **CBA_A3**.
 
 ---
 
@@ -41,7 +41,7 @@ All options can be configured at runtime or server/mission level via **CBA Setti
 
 ## Requirements & Installation
 
-- **Arma 3**: `2.14` or newer
+- **Arma 3**: `2.22` or newer
 - **Dependency**: `CBA_A3` (`CBA_Extended_EventHandlers`, `cba_main` / CBA Settings)
 
 1. Remove any older `@bcombat` installation (and any obsolete `userconfig\bcombat*` `.hpp` config files).

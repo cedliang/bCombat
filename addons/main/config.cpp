@@ -7,7 +7,7 @@ class CfgPatches
 		units[] = { };
 		weapons[] = { };
 		requiredAddons[] = {"A3_Characters_F", "CBA_Extended_EventHandlers", "cba_main"};
-		requiredVersion = 2.14;
+		requiredVersion = 2.22;
 		version = BCOMBAT_VERSION_STR;
 		versionStr = BCOMBAT_VERSION_STR;
 		versionDesc = "bCombat | infantry AI mod";

@@ -493,31 +493,16 @@ bcombat_fnc_lof_eval = {
 		[false, _blockers, "corridor_group"]
 	};
 
-	// 2. Bounded overlapping segment queries for allied infantry and occupied vehicles.
+	// 2. Single oriented rectangular corridor query (Arma 3 2.22+ nearEntities area syntax).
 	private _queryTypes = ["CAManBase", "LandVehicle", "Air", "Ship", "StaticWeapon"];
-	private _segments = [];
-	if (_maxDepth <= 120) then {
-		_segments pushBack [_maxDepth * 0.5, (_maxDepth * 0.5) + 12];
-	} else {
-		private _posD = 50;
-		while { _posD < _maxDepth } do {
-			_segments pushBack [_posD, 62];
-			_posD = _posD + 100;
-		};
-		if (_maxDepth - (_posD - 100) > 50) then {
-			_segments pushBack [_maxDepth - 30, 62];
-		};
-	};
-
+	private _midAGL = ASLToAGL (_muzzleASL vectorAdd (_dir vectorMultiply (_maxDepth * 0.5)));
+	private _shotAngle = (((_dir select 0) atan2 (_dir select 1)) + 360) mod 360;
+	private _corridorHalfW = ([4.5, 8.0] select _isSuppress) + 12;
+	private _corridorArea = [_midAGL, _corridorHalfW, (_maxDepth * 0.5) + 6, _shotAngle, true];
+	private _near = _corridorArea nearEntities [_queryTypes, false, true, false];
 	{
-		_x params ["_segDist", "_segRad"];
-		private _centerAGL = ASLToAGL (_muzzleASL vectorAdd (_dir vectorMultiply _segDist));
-		private _near = _centerAGL nearEntities [_queryTypes, _segRad];
-		{
-			if ([_x] call _checkCandidate && { !_collectAll }) exitWith {};
-		} forEach _near;
-		if (!_collectAll && { _blockers isNotEqualTo [] }) exitWith {};
-	} forEach _segments;
+		if ([_x] call _checkCandidate && { !_collectAll }) exitWith {};
+	} forEach _near;
 
 	if (!_collectAll && { _blockers isNotEqualTo [] }) exitWith {
 		[false, _blockers, "corridor_near"]
@@ -563,11 +548,7 @@ bcombat_fnc_lof_inhibit_set = {
 	if (isNull _unit || { !local _unit } || { !alive _unit }) exitWith {};
 
 	if (isNil { _unit getVariable "bcombat_lof_ai_state" }) then {
-		if (bcombat_has_fireweapon_ai) then {
-			[_unit, "bcombat_lof_ai_state", ["FIREWEAPON"]] call bcombat_fnc_save_ai_state;
-		} else {
-			_unit setVariable ["bcombat_lof_ai_state", [[]]];
-		};
+		[_unit, "bcombat_lof_ai_state", ["FIREWEAPON"]] call bcombat_fnc_save_ai_state;
 	};
 
 	// Cancel only bCombat-owned suppression; never stomp mission-authored suppressFor.

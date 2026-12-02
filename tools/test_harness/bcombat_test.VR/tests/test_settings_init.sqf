@@ -7,6 +7,8 @@
 [getText (configFile >> "CfgPatches" >> "bcombat" >> "versionStr"), "1.19", "CfgPatches versionStr should be 1.19"] call BCT_assertEqual;
 [getArray (configFile >> "CfgPatches" >> "bcombat" >> "versionAr"), [1, 19, 0], "CfgPatches versionAr should be [1, 19, 0]"] call BCT_assertEqual;
 [getText (configFile >> "CfgPatches" >> "bcombat" >> "author"), "fabrizio_T", "CfgPatches author should be string fabrizio_T"] call BCT_assertEqual;
+[getNumber (configFile >> "CfgPatches" >> "bcombat" >> "requiredVersion"), 2.22, 0.001, "CfgPatches requiredVersion should be 2.22"] call BCT_assertNear;
+[isNil "bcombat_has_fireweapon_ai", "removed pre-2.22 bcombat_has_fireweapon_ai flag should be nil"] call BCT_assertTrue;
 
 // 2. Role detection & headless-safe debug defaults on Dedicated Server.
 if (isDedicated) then {

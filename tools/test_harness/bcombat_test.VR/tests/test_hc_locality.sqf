@@ -241,7 +241,7 @@ private _lofStarted = [_unit, "bcombat_fnc_task_fire", bcombat_task_prio_fire_no
 [_lofStarted, "T7 HC test fire task should start on server"] call BCT_assertTrue;
 private _lofInhibited = [{
 	(_unit getVariable ["bcombat_lof_blocked", false])
-		&& { !bcombat_has_fireweapon_ai || { !(_unit checkAIFeature "FIREWEAPON") } }
+		&& { !(_unit checkAIFeature "FIREWEAPON") }
 }, 3, 0.05] call BCT_waitUntil;
 [_lofInhibited, "T7 fire task should enter LOF-inhibited state before HC transfer"] call BCT_assertTrue;
 
@@ -262,10 +262,10 @@ BCT_hcLofProbe = nil;
 	private _deadline = diag_tickTime + 4;
 	waitUntil {
 		diag_tickTime >= _deadline
-		|| { local _u && { _u getVariable ["bcombat_init_done", false] } && { !bcombat_has_fireweapon_ai || { _u checkAIFeature "FIREWEAPON" } } }
+		|| { local _u && { _u getVariable ["bcombat_init_done", false] } && { _u checkAIFeature "FIREWEAPON" } }
 	};
 	BCT_hcLofProbe = [
-		if (bcombat_has_fireweapon_ai) then { _u checkAIFeature "FIREWEAPON" } else { true },
+		_u checkAIFeature "FIREWEAPON",
 		[_u, _t, false, _t] call bcombat_fnc_is_lof_clear
 	];
 	publicVariableServer "BCT_hcLofProbe";
@@ -300,8 +300,6 @@ private _lofReturn = _grp setGroupOwner 2;
 [_lofReturn, "setGroupOwner back to server after T7 HC check should return true"] call BCT_assertTrue;
 private _lofReturned = [{ local _unit && { _unit getVariable ["bcombat_init_done", false] } }, 10, 0.1] call BCT_waitUntil;
 [_lofReturned, "unit should return to server after T7 HC check"] call BCT_assertTrue;
-if (bcombat_has_fireweapon_ai) then {
-	[_unit checkAIFeature "FIREWEAPON", "FIREWEAPON should remain enabled on Server after T7 round-trip"] call BCT_assertTrue;
-};
+[_unit checkAIFeature "FIREWEAPON", "FIREWEAPON should remain enabled on Server after T7 round-trip"] call BCT_assertTrue;
 
 [[_unit, _watchTarget, _lofAlly]] call BCT_cleanup;
