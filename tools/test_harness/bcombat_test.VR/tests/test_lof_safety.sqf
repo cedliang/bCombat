@@ -456,6 +456,18 @@ deleteVehicle _altEnemy;
 // =========================================================================
 // 3. Live Mid-Action Crossing, Resume, Mission Lock & Standalone Suppress Watcher
 // =========================================================================
+// FIREWEAPON inhibit does not cut a burst the engine has already started: an MX SW AI burst is 8 rounds at
+// ~0.2s spacing (up to ~1.6s). Wait until the shot counter _var on _u has been quiet for 0.6s (max 3s).
+private _waitQuiet = {
+	params ["_u", "_var"];
+	private _n = _u getVariable [_var, 0];
+	private _since = time;
+	[{
+		private _now = _u getVariable [_var, 0];
+		if (_now != _n) then { _n = _now; _since = time; };
+		(time - _since) >= 0.6
+	}, 3, 0.05] call BCT_waitUntil
+};
 private _liveGrp = createGroup [west, true];
 private _liveShooter = _liveGrp createUnit ["B_Soldier_AR_F", [4400, 4200, 0], [], 0, "NONE"];
 private _liveFriend = _liveGrp createUnit ["B_Soldier_F", [4420, 4220, 0], [], 0, "NONE"];
@@ -498,8 +510,8 @@ private _midBlocked = [{
 [_midBlocked, "mid-burst friendly crossing should inhibit active task_fire while enemy stays visible"] call BCT_assertTrue;
 [[_liveShooter, _liveEnemy] call bcombat_fnc_is_visible, "enemy should remain visible during mid-burst near-muzzle crossing"] call BCT_assertTrue;
 
-// Verify zero shots in settled blocked window (allow in-flight MX SW 8-round burst ~1.0s to complete)
-sleep 1.0;
+// Verify zero shots in the settled blocked window, once the in-flight burst has finished.
+[_liveShooter, "BCT_shots"] call _waitQuiet;
 private _shotsAtBlock = _liveShooter getVariable ["BCT_shots", 0];
 sleep 1.5;
 [_liveShooter getVariable ["BCT_shots", 0], _shotsAtBlock, "FIREWEAPON inhibit should produce zero shots during settled mid-burst blocked window"] call BCT_assertEqual;
@@ -880,7 +892,7 @@ private _advBlockedAfterSmoke = [{
 		&& { !(_advShooter checkAIFeature "FIREWEAPON") }
 }, 3, 0.05] call BCT_waitUntil;
 [_advBlockedAfterSmoke, "T7-02a crossing after smoke VIEW loss must inhibit active direct order"] call BCT_assertTrue;
-sleep 1.0;
+[_advShooter, "BCT_advShots"] call _waitQuiet;
 private _advShotsBlocked = _advShooter getVariable ["BCT_advShots", 0];
 sleep 1.5;
 [_advShooter getVariable ["BCT_advShots", 0], _advShotsBlocked, "T7-02a inhibited unit after smoke VIEW loss must emit zero shots"] call BCT_assertEqual;
@@ -964,8 +976,11 @@ _t3Shooter addEventHandler ["FiredMan", {
 	private _u = _this select 0;
 	_u setVariable ["BCT_t3Shots", (_u getVariable ["BCT_t3Shots", 0]) + 1];
 }];
+// Keep B out of play while the engine acquires A, or AUTOTARGET can settle on B instead.
+_t3EnemyB setCaptive true;
 _t3Shooter doFire _t3EnemyA;
 private _gotAtkA = [{ (getAttackTarget _t3Shooter) == _t3EnemyA && { (_t3Shooter getVariable ["BCT_t3Shots", 0]) > 0 } }, 5, 0.05] call BCT_waitUntil;
+_t3EnemyB setCaptive false;
 [_gotAtkA, "T7-03 setup should acquire engine getAttackTarget == _t3EnemyA"] call BCT_assertTrue;
 _t3Shooter doWatch objNull;
 [(getAttackTarget _t3Shooter) == _t3EnemyA, "T7-03 pre-check should still have getAttackTarget == _t3EnemyA"] call BCT_assertTrue;

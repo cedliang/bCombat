@@ -382,6 +382,8 @@ bcombat_fnc_task_fire_try_sidestep = {
 	_state set ["sidestepUntil", time + 3.5];
 	_state set ["sidestepIssuedAt", time];
 	_state set ["sidestepMoveObserved", false];
+	_state set ["sidestepProgressPos", []];
+	_state set ["sidestepReissues", 0];
 	_state set ["sidestepAnchor", _anchor];
 	_state set ["sidestepUsedMove", true];
 	_state set ["engageUntil", (_state get "engageUntil") max (time + 4.0)];
@@ -437,6 +439,26 @@ bcombat_fnc_task_fire_step_sidestep = {
 
 	private _arrived = (_unit distance2D _destAGL <= 0.65) || { (_state getOrDefault ["sidestepMoveObserved", false]) && { unitReady _unit } };
 	private _timedOut = time >= (_state getOrDefault ["sidestepUntil", 0]);
+
+	// The engine's planned doMove for a ~2m step beside a squadmate sometimes stalls part-way (still MOVE, not
+	// ready, no progress). Re-issuing the same order unsticks it; bounded by the step's own timeout.
+	if (!_arrived && { !_timedOut } && { _orderGraceDone }) then {
+		private _progressPos = _state getOrDefault ["sidestepProgressPos", []];
+		if (_progressPos isEqualTo [] || { (_unit distance2D _progressPos) > 0.1 }) then {
+			_state set ["sidestepProgressPos", getPosATL _unit];
+			_state set ["sidestepProgressAt", time];
+		} else {
+			if (
+				(time - (_state getOrDefault ["sidestepProgressAt", time])) > 0.6
+				&& { (_state getOrDefault ["sidestepReissues", 0]) < 3 }
+			) then {
+				_state set ["sidestepReissues", (_state getOrDefault ["sidestepReissues", 0]) + 1];
+				_state set ["sidestepProgressAt", time];
+				_unit doMove _destAGL;
+				[{ format ["T7 lof sidestep-reissue unit=%1 dest=%2 n=%3", _unit, _destAGL, _state get "sidestepReissues"] }, 8] call bcombat_fnc_debug;
+			};
+		};
+	};
 	if (_arrived || { _timedOut }) then {
 		[_unit, _state] call bcombat_fnc_task_fire_sidestep_cancel;
 		private _curEnemy = _state get "enemy";
