@@ -194,6 +194,7 @@ bcombat_fnc_task_set = {
 				["directActive", false],
 				["enemyDistance", _unit distance _enemy],
 				["lofBlocked", _unit getVariable ["bcombat_lof_blocked", false]],
+				["lofRejected", false],
 				["suppressActiveUntil", 0],
 				["sidestepActive", false],
 				["sidestepAttempted", false],
@@ -424,6 +425,13 @@ bcombat_fnc_task_fire_step_sidestep = {
 			[_unit, _state, _destAGL] call bcombat_fnc_task_fire_sidestep_release_move;
 		};
 		[_unit, _state] call bcombat_fnc_task_fire_sidestep_cancel;
+		if !(_state getOrDefault ["directActive", false]) then {
+			private _w = _unit getVariable "bcombat_lof_watch";
+			private _hasDirect = !isNil "_w" && { _w isEqualType [] } && { count _w >= 5 } && { _w select 3 };
+			if (!_hasDirect) then {
+				_state set ["lofRejected", true];
+			};
+		};
 		[{ format ["T7 lof sidestep-abort unit=%1 orderBroken=%2 cmd=%3", _unit, _orderBroken, _cmd] }, 8] call bcombat_fnc_debug;
 	};
 
@@ -441,6 +449,14 @@ bcombat_fnc_task_fire_step_sidestep = {
 		if (_actualClear) then {
 			[_unit] call bcombat_fnc_lof_inhibit_clear;
 			[_unit, _state] call bcombat_fnc_task_fire_engage;
+		} else {
+			if !(_state getOrDefault ["directActive", false]) then {
+				private _w = _unit getVariable "bcombat_lof_watch";
+				private _hasDirect = !isNil "_w" && { _w isEqualType [] } && { count _w >= 5 } && { _w select 3 };
+				if (!_hasDirect) then {
+					_state set ["lofRejected", true];
+				};
+			};
 		};
 	};
 };
@@ -454,6 +470,7 @@ bcombat_fnc_task_fire_engage = {
 
 	private _dist = _unit distance _enemy;
 	_state set ["enemyDistance", _dist];
+	_state set ["lofRejected", false];
 
 	if !([_unit] call bcombat_fnc_may_open_fire) exitWith {};
 
@@ -465,21 +482,39 @@ bcombat_fnc_task_fire_engage = {
 	[{ format ["T8 fire-task unit=%1 enemy=%2 mode=%3 view=%4 direct=%5", _unit, _enemy, _mode, _view, _visible] }, 3] call bcombat_fnc_debug;
 
 	if (_visible) then {
-		_unit glanceAt _enemy;
-		_unit doWatch _enemy;
-
 		([_unit, _enemy, false, _enemy, bcombat_allow_lof_sidestep] call bcombat_fnc_lof_eval) params ["_lofClear", "_lofBlockers"];
 		if (!_lofClear) exitWith {
+			private _prevWatch = _unit getVariable "bcombat_lof_watch";
+			private _hasPrevDirect = !isNil "_prevWatch" && { _prevWatch isEqualType [] } && { count _prevWatch >= 5 } && { _prevWatch select 3 };
+			private _hasDirect = (_state getOrDefault ["directActive", false]) || { _hasPrevDirect && { _unit getVariable ["bcombat_lof_blocked", false] } };
+			private _hadSuppress = (_unit getVariable ["bcombat_lof_suppress_until", 0]) > time;
+
 			_state set ["suppressActiveUntil", 0];
 			[_unit] call bcombat_fnc_lof_retire_suppress;
-			[_unit] call bcombat_fnc_lof_inhibit_set;
-			[_unit, _enemy, false, -1, _state getOrDefault ["directActive", false], true] call bcombat_fnc_lof_watch_set;
 			[_unit] call bcombat_fnc_peek_clear;
+
+			private _sidestepped = false;
 			if (bcombat_allow_lof_sidestep) then {
-				[_unit, _state, _lofBlockers] call bcombat_fnc_task_fire_try_sidestep;
+				_sidestepped = [_unit, _state, _lofBlockers] call bcombat_fnc_task_fire_try_sidestep;
 			};
-			[{ format ["T7 lof engage-blocked unit=%1 enemy=%2 blockers=%3", _unit, _enemy, _lofBlockers] }, 8] call bcombat_fnc_debug;
+
+			if (_hasDirect || { _hadSuppress } || { _sidestepped }) then {
+				_unit glanceAt _enemy;
+				_unit doWatch _enemy;
+				[_unit] call bcombat_fnc_lof_inhibit_set;
+				[_unit, _enemy, false, -1, _hasDirect, true] call bcombat_fnc_lof_watch_set;
+			} else {
+				_state set ["lofRejected", true];
+				if (_unit getVariable ["bcombat_lof_blocked", false]) then {
+					[_unit] call bcombat_fnc_lof_inhibit_clear;
+				};
+				"bcombat_stats_lof_blocked" call bcombat_fnc_increment_player_stat;
+			};
+			[{ format ["T7 lof engage-blocked unit=%1 enemy=%2 blockers=%3 direct=%4 sidestep=%5", _unit, _enemy, _lofBlockers, _hasDirect, _sidestepped] }, 8] call bcombat_fnc_debug;
 		};
+
+		_unit glanceAt _enemy;
+		_unit doWatch _enemy;
 
 		_state set ["suppressActiveUntil", 0];
 		[_unit] call bcombat_fnc_lof_retire_suppress;
@@ -865,79 +900,84 @@ bcombat_fnc_task_fire = {
 		[_unit, _state] call bcombat_fnc_task_fire_engage;
 		_state set ["engaged", true];
 
-		private _stopCheckDelay = time + 0.25;
-		private _nextContactCheck = time + 1;
-		private _lastContact = time;
-		private _contactEnemy = _state get "enemy";
-		waitUntil {
-			sleep 0.1;
-			if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { true };
-			if !([_unit] call bcombat_fnc_may_open_fire) exitWith { true };
-			if (_canReposition && { !([_unit] call bcombat_fnc_can_reposition) }) exitWith { true };
+		if !(_state getOrDefault ["lofRejected", false]) then {
+			private _stopCheckDelay = time + 0.25;
+			private _nextContactCheck = time + 1;
+			private _lastContact = time;
+			private _contactEnemy = _state get "enemy";
+			waitUntil {
+				sleep 0.1;
+				if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { true };
+				if !([_unit] call bcombat_fnc_may_open_fire) exitWith { true };
+				if (_canReposition && { !([_unit] call bcombat_fnc_can_reposition) }) exitWith { true };
+				if (_state getOrDefault ["lofRejected", false]) exitWith { true };
 
-			private _curEnemy = _state get "enemy";
-			if (isNull _curEnemy || { !alive _curEnemy }) exitWith { true };
+				private _curEnemy = _state get "enemy";
+				if (isNull _curEnemy || { !alive _curEnemy }) exitWith { true };
 
-			if (_state getOrDefault ["sidestepActive", false]) then {
-				[_unit, _state] call bcombat_fnc_task_fire_step_sidestep;
-			};
-
-			if !(_state getOrDefault ["sidestepActive", false]) then {
-				[_unit, _state, false] call bcombat_fnc_task_fire_update_peek;
-				private _peekStance = _unit getVariable ["bcombat_peek_stance", ""];
-				if (_peekStance != "" && { !(_state getOrDefault ["visible", false]) } && { ([_unit] call bcombat_fnc_stance_get) == _peekStance }) then {
-					_nextContactCheck = time;
+				if (_state getOrDefault ["sidestepActive", false]) then {
+					[_unit, _state] call bcombat_fnc_task_fire_step_sidestep;
 				};
+				if (_state getOrDefault ["lofRejected", false]) exitWith { true };
 
-				if (_curEnemy != _contactEnemy) then {
-					_contactEnemy = _curEnemy;
-					_lastContact = time;
-				};
-				if (time >= _nextContactCheck) then {
-					_nextContactCheck = time + 1;
-					private _view = [_unit, _curEnemy] call bcombat_fnc_visibility;
-					if (_view > bcombat_visibility_threshold) then {
+				if !(_state getOrDefault ["sidestepActive", false]) then {
+					[_unit, _state, false] call bcombat_fnc_task_fire_update_peek;
+					private _peekStance = _unit getVariable ["bcombat_peek_stance", ""];
+					if (_peekStance != "" && { !(_state getOrDefault ["visible", false]) } && { ([_unit] call bcombat_fnc_stance_get) == _peekStance }) then {
+						_nextContactCheck = time;
+					};
+
+					if (_curEnemy != _contactEnemy) then {
+						_contactEnemy = _curEnemy;
 						_lastContact = time;
-						if !(_state getOrDefault ["visible", false]) then {
-							[_unit, _state, _view] call bcombat_fnc_task_fire_engage;
-						};
-					} else {
-						// One suppression / watch-pin decision when a direct engagement loses sight.
-						if (_state getOrDefault ["visible", false]) then {
-							_state set ["visible", false];
-							[_unit, _state, _view] call bcombat_fnc_task_fire_engage;
+					};
+					if (time >= _nextContactCheck) then {
+						_nextContactCheck = time + 1;
+						private _view = [_unit, _curEnemy] call bcombat_fnc_visibility;
+						if (_view > bcombat_visibility_threshold) then {
+							_lastContact = time;
+							if !(_state getOrDefault ["visible", false]) then {
+								[_unit, _state, _view] call bcombat_fnc_task_fire_engage;
+							};
+						} else {
+							// One suppression / watch-pin decision when a direct engagement loses sight.
+							if (_state getOrDefault ["visible", false]) then {
+								_state set ["visible", false];
+								[_unit, _state, _view] call bcombat_fnc_task_fire_engage;
+							};
 						};
 					};
 				};
+				if (_state getOrDefault ["lofRejected", false]) exitWith { true };
+
+				if (
+					!(_state getOrDefault ["sidestepActive", false])
+					&& { _unit getVariable ["bcombat_lof_blocked", false] }
+					&& { (time - (_unit getVariable ["bcombat_lof_blocked_since", time])) >= 4.0 }
+				) exitWith { true };
+
+				private _minEnd = _state get "engageUntil";
+				private _stopped = _state get "paused";
+
+				if (!_stopped) exitWith {
+					!(_state getOrDefault ["sidestepActive", false]) && { time >= _minEnd }
+				};
+
+				private _t1 = _state get "pauseUntil";
+				private _t2 = _state get "hardEnd";
+				private _dt = _state get "contactDelay";
+				private _levelUnstop = _state get "releaseLevel";
+				private _overwatch = _state get "overwatch";
+				private _enemyDist = _state get "enemyDistance";
+
+				if (time >= _t2) exitWith { true };
+				if (time < _stopCheckDelay) exitWith { false };
+
+				(_overwatch && { ((leader _unit) distance _unit) > (bcombat_stop_overwatch_max_distance select 1) || { leader _unit == _unit } })
+					|| { time - _lastContact > _dt }
+					|| { time >= (_t1 max _minEnd) && { time - (_unit getVariable ["bcombat_fire_time", 0]) > _dt } }
+					|| { (_enemyDist == 0 || { _enemyDist > 25 }) && { time >= (_t1 max _minEnd) } && { (_unit getVariable ["bcombat_suppression_level", 0]) > _levelUnstop } }
 			};
-
-			if (
-				!(_state getOrDefault ["sidestepActive", false])
-				&& { _unit getVariable ["bcombat_lof_blocked", false] }
-				&& { (time - (_unit getVariable ["bcombat_lof_blocked_since", time])) >= 4.0 }
-			) exitWith { true };
-
-			private _minEnd = _state get "engageUntil";
-			private _stopped = _state get "paused";
-
-			if (!_stopped) exitWith {
-				!(_state getOrDefault ["sidestepActive", false]) && { time >= _minEnd }
-			};
-
-			private _t1 = _state get "pauseUntil";
-			private _t2 = _state get "hardEnd";
-			private _dt = _state get "contactDelay";
-			private _levelUnstop = _state get "releaseLevel";
-			private _overwatch = _state get "overwatch";
-			private _enemyDist = _state get "enemyDistance";
-
-			if (time >= _t2) exitWith { true };
-			if (time < _stopCheckDelay) exitWith { false };
-
-			(_overwatch && { ((leader _unit) distance _unit) > (bcombat_stop_overwatch_max_distance select 1) || { leader _unit == _unit } })
-				|| { time - _lastContact > _dt }
-				|| { time >= (_t1 max _minEnd) && { time - (_unit getVariable ["bcombat_fire_time", 0]) > _dt } }
-				|| { (_enemyDist == 0 || { _enemyDist > 25 }) && { time >= (_t1 max _minEnd) } && { (_unit getVariable ["bcombat_suppression_level", 0]) > _levelUnstop } }
 		};
 	};
 

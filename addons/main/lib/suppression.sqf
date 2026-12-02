@@ -767,7 +767,7 @@ bcombat_fnc_lof_watch_set = {
 
 	private _prev = _unit getVariable "bcombat_lof_watch";
 	private _hasPrev = !isNil "_prev" && { _prev isEqualType [] } && { count _prev >= 5 };
-	private _keepDirect = _directFired || { !_isSuppress && { _hasPrev } && { _prev select 3 } };
+	private _keepDirect = _directFired || { _hasPrev && { _prev select 3 } };
 	private _clearSince = if (!_resetClear && { _hasPrev } && { _unit getVariable ["bcombat_lof_blocked", false] }) then {
 		_prev select 4
 	} else {
@@ -780,15 +780,19 @@ bcombat_fnc_lof_watch_set = {
 };
 
 // Stops active LOF engagement monitoring. When _forceRelease is false (normal task exit),
-// retains the watcher while bcombat_lof_blocked is active so FIREWEAPON stays inhibited until clear.
+// retains the watcher only while an outstanding bCombat direct-fire order is still LOF-inhibited.
 bcombat_fnc_lof_watch_stop = {
 	params [["_unit", objNull, [objNull]], ["_forceRelease", false, [false]]];
 
 	if (isNull _unit) exitWith {};
 	[_unit] call bcombat_fnc_lof_retire_suppress;
 
+	private _watch = _unit getVariable "bcombat_lof_watch";
+	private _hasDirectOrder = !isNil "_watch" && { _watch isEqualType [] } && { count _watch >= 5 } && { _watch select 3 };
+
 	if (
 		!_forceRelease
+		&& { _hasDirectOrder }
 		&& { _unit getVariable ["bcombat_lof_blocked", false] }
 		&& { local _unit }
 		&& { alive _unit }
@@ -796,13 +800,8 @@ bcombat_fnc_lof_watch_stop = {
 		&& { bcombat_allow_lof_safety }
 		&& { [_unit] call bcombat_fnc_is_ai_unit }
 	) exitWith {
-		private _watch = _unit getVariable "bcombat_lof_watch";
-		if (!isNil "_watch" && { _watch isEqualType [] } && { count _watch >= 5 }) then {
-			_watch set [1, false];
-			_watch set [2, -1];
-		} else {
-			[_unit, objNull, false, -1, false, true] call bcombat_fnc_lof_watch_set;
-		};
+		_watch set [1, false];
+		_watch set [2, -1];
 	};
 
 	_unit setVariable ["bcombat_lof_watch", nil];
@@ -877,6 +876,11 @@ bcombat_fnc_lof_pfh_tick = {
 				_watch set [1, false];
 				_watch set [2, -1];
 				if (_inFireTask) then { _fState set ["suppressActiveUntil", 0]; };
+				if (!_directFired && { _wasBlocked }) then {
+					[_unit] call bcombat_fnc_lof_inhibit_clear;
+					_wasBlocked = false;
+					_watch set [4, -1];
+				};
 				if (!_wasBlocked && { !_inFireTask }) then {
 					_unit setVariable ["bcombat_lof_watch", nil];
 					continue;
@@ -884,8 +888,11 @@ bcombat_fnc_lof_pfh_tick = {
 			};
 		};
 
-		if (!_inFireTask && { !_wasBlocked } && { !_isSuppress || { _endTime <= 0 } }) then {
+		if (!_inFireTask && { !_isSuppress || { _endTime <= 0 } } && { !_wasBlocked || { !_directFired } }) then {
 			_unit setVariable ["bcombat_lof_watch", nil];
+			if (_wasBlocked) then {
+				[_unit] call bcombat_fnc_lof_inhibit_clear;
+			};
 			continue;
 		};
 

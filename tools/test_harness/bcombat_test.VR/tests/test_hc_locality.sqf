@@ -224,7 +224,7 @@ sleep 0.25;
 // T7 LOF HC locality contract:
 // Transferring a unit to HC1 while LOF-inhibited must clear old-owner state, never leak a permanent
 // FIREWEAPON lock onto HC1, and HC1 must still detect a Server-owned (remote) friendly blocker.
-private _lofAlly = [west, [2500, 2030, 0]] call BCT_spawnUnit;
+private _lofAlly = [west, [2530, 2030, 0]] call BCT_spawnUnit;
 _lofAlly allowDamage false;
 removeAllWeapons _lofAlly;
 _lofAlly disableAI "ALL";
@@ -239,6 +239,11 @@ _grp setCombatMode "YELLOW";
 
 private _lofStarted = [_unit, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_watchTarget, 1]] call bcombat_fnc_task_set;
 [_lofStarted, "T7 HC test fire task should start on server"] call BCT_assertTrue;
+private _lofState = _unit getVariable ["bcombat_fire_state", createHashMap];
+_lofState set ["engageUntil", time + 10];
+private _lofEngaged = [{ _lofState getOrDefault ["directActive", false] }, 3, 0.05] call BCT_waitUntil;
+[_lofEngaged, "T7 HC test fire task should issue direct fire on clear lane before ally enters"] call BCT_assertTrue;
+_lofAlly setPosATL [2500, 2030, 0];
 private _lofInhibited = [{
 	(_unit getVariable ["bcombat_lof_blocked", false])
 		&& { !(_unit checkAIFeature "FIREWEAPON") }

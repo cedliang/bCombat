@@ -475,7 +475,7 @@ private _liveStart = [_liveShooter, "bcombat_fnc_task_fire", bcombat_task_prio_f
 private _liveState = _liveShooter getVariable ["bcombat_fire_state", createHashMap];
 _liveState set ["engageUntil", time + 10];
 
-private _firedInitial = [{ (_liveShooter getVariable ["BCT_shots", 0]) > 0 }, 5, 0.05] call BCT_waitUntil;
+private _firedInitial = [{ (_liveState getOrDefault ["directActive", false]) && { (_liveShooter getVariable ["BCT_shots", 0]) > 0 } }, 5, 0.05] call BCT_waitUntil;
 [_firedInitial, "positive control: clear-lane task_fire should emit actual FiredMan shots"] call BCT_assertTrue;
 
 // Cross friendly into the corridor while enemy stays visible!
@@ -538,9 +538,9 @@ _liveShooter doWatch (ASLToAGL (eyePos _liveEnemy));
 private _toStarted = [_liveShooter, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_liveEnemy, 2]] call bcombat_fnc_task_set;
 [_toStarted, "YELLOW timeout test task_fire should start"] call BCT_assertTrue;
 private _toState = _liveShooter getVariable ["bcombat_fire_state", createHashMap];
-_toState set ["engageUntil", time + 8];
+_toState set ["engageUntil", time + 12];
 private _toShotsStart = _liveShooter getVariable ["BCT_shots", 0];
-private _toFired = [{ (_toState getOrDefault ["engaged", false]) && { (_liveShooter getVariable ["BCT_shots", 0]) > _toShotsStart } }, 5, 0.05] call BCT_waitUntil;
+private _toFired = [{ (_toState getOrDefault ["directActive", false]) && { (_liveShooter getVariable ["BCT_shots", 0]) > _toShotsStart } }, 6, 0.05] call BCT_waitUntil;
 [_toFired, "YELLOW timeout test should emit initial shots on clear lane"] call BCT_assertTrue;
 _liveFriend setPosATL [4400.8, 4220, 0];
 private _toInhibited = [{ (_toState getOrDefault ["lofBlocked", false]) && { !(_liveShooter checkAIFeature "FIREWEAPON") } }, 3, 0.05] call BCT_waitUntil;
@@ -609,6 +609,54 @@ private _renewRecovered = [{
 
 [_liveShooter, true] call bcombat_fnc_lof_watch_stop;
 [_liveShooter checkAIFeature "FIREWEAPON", "stopping standalone suppress watcher must restore FIREWEAPON"] call BCT_assertTrue;
+
+// Standalone suppress that stays blocked until duration expiry must release FIREWEAPON on expiry (no permanent hold)
+_liveFriend setPosATL [4420, 4220, 0];
+private _supExpStarted = [_liveShooter, _liveEnemy, 1.0] call bcombat_fnc_suppress;
+[_supExpStarted, "short standalone suppress should start on clear lane"] call BCT_assertTrue;
+_liveFriend setPosATL [4401.5, 4220, 0];
+private _supExpBlocked = [{
+	(_liveShooter getVariable ["bcombat_lof_blocked", false])
+		&& { !(_liveShooter checkAIFeature "FIREWEAPON") }
+}, 2, 0.05] call BCT_waitUntil;
+[_supExpBlocked, "short standalone suppress should inhibit when ally enters corridor"] call BCT_assertTrue;
+private _supExpReleased = [{
+	!(_liveShooter getVariable ["bcombat_lof_blocked", false])
+		&& { _liveShooter checkAIFeature "FIREWEAPON" }
+		&& { isNil { _liveShooter getVariable "bcombat_lof_watch" } }
+}, 3, 0.05] call BCT_waitUntil;
+[_supExpReleased, "expired standalone suppress must release FIREWEAPON even while ally remains on lane"] call BCT_assertTrue;
+
+// Late-entering ally after danger_handle_queue dispatch (sidestep off, no fire order issued):
+// final gate must withhold doFire, exit cleanly, and NEVER disable/hold FIREWEAPON.
+bcombat_allow_lof_sidestep = false;
+_liveFriend setPosATL [4420, 4220, 0];
+_liveShooter setVariable ["bcombat_suppression_level", 0];
+_liveShooter setDir 0;
+_liveShooter doWatch (ASLToAGL (eyePos _liveEnemy));
+_liveShooter reveal [_liveEnemy, 4];
+private _lateReady = [{ [_liveShooter, _liveEnemy] call bcombat_fnc_is_visible && { ([_liveShooter, _liveEnemy] call bcombat_fnc_knprec) < 2 } }, 5, 0.05] call BCT_waitUntil;
+[_lateReady, "shooter should clearly perceive enemy before late-entry danger-queue check"] call BCT_assertTrue;
+private _lateTaskName = "";
+private _lateState = createHashMap;
+isNil {
+	[_liveShooter, [[8, getPosATL _liveEnemy, time + 5, _liveEnemy]]] call bcombat_fnc_danger_handle_queue;
+	_lateTaskName = [_liveShooter] call bcombat_fnc_task_get_name;
+	_lateState = _liveShooter getVariable ["bcombat_fire_state", createHashMap];
+	_liveFriend setPosATL [4400, 4220, 0];
+};
+[_lateTaskName, "bcombat_fnc_task_fire", "clear danger_handle_queue dispatch should queue task_fire before ally steps in"] call BCT_assertEqual;
+private _lateExited = [{ !([_liveShooter] call bcombat_fnc_has_task) }, 2, 0.05] call BCT_waitUntil;
+[_lateExited, "rejected task_fire with no issued fire order should exit immediately"] call BCT_assertTrue;
+[_lateState getOrDefault ["directActive", false], "late-entry final gate must withhold doFire"] call BCT_assertFalse;
+[_lateState getOrDefault ["lofRejected", false], "late-entry rejected request should mark lofRejected=true"] call BCT_assertTrue;
+[_liveShooter checkAIFeature "FIREWEAPON", "rejected shot with no fire order must NOT disable FIREWEAPON"] call BCT_assertTrue;
+[_liveShooter getVariable ["bcombat_lof_blocked", false], "rejected shot with no fire order must NOT leave bcombat_lof_blocked set"] call BCT_assertFalse;
+[isNil { _liveShooter getVariable "bcombat_lof_watch" }, "rejected shot with no fire order must NOT leave a persistent LOF watcher"] call BCT_assertTrue;
+[_liveShooter checkAIFeature "AUTOTARGET", "rejected shot exit must restore AUTOTARGET"] call BCT_assertTrue;
+sleep 1.0;
+[_liveShooter checkAIFeature "FIREWEAPON", "FIREWEAPON must remain enabled after rejected shot exit while ally stays on lane"] call BCT_assertTrue;
+_liveFriend setPosATL [4420, 4220, 0];
 _liveGrp setCombatMode "BLUE";
 
 // =========================================================================
@@ -639,13 +687,15 @@ _ssUnit addEventHandler ["FiredMan", {
 	_u setVariable ["BCT_ssShots", (_u getVariable ["BCT_ssShots", 0]) + 1];
 }];
 
-// 4a. Default false -> zero movement
+// 4a. Default false -> zero movement and no weapon inhibit
 bcombat_allow_lof_sidestep = false;
 private _ssStartPos = getPosATL _ssUnit;
 _ssGrp setCombatMode "YELLOW";
 [_ssUnit, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_ssEnemy, 1]] call bcombat_fnc_task_set;
-sleep 0.8;
+private _ss4aDone = [{ !([_ssUnit] call bcombat_fnc_has_task) }, 2, 0.05] call BCT_waitUntil;
+[_ss4aDone, "blocked task_fire with sidestep=false and no fire order should exit cleanly"] call BCT_assertTrue;
 [_ssUnit distance2D _ssStartPos < 0.3, format ["default bcombat_allow_lof_sidestep=false must not move shooter (dist=%1)", _ssUnit distance2D _ssStartPos]] call BCT_assertTrue;
+[_ssUnit checkAIFeature "FIREWEAPON", "blocked task_fire with sidestep=false must not leave FIREWEAPON disabled"] call BCT_assertTrue;
 [_ssUnit] call bcombat_fnc_task_clear;
 _ssGrp setCombatMode "BLUE";
 
@@ -715,22 +765,19 @@ private _ssClearedAndFired = [{
 [_ssClearedAndFired, "after sidestepping clear of squadmate, shooter should verify clear LOF and fire"] call BCT_assertTrue;
 [_ssUnit] call bcombat_fnc_task_clear;
 
-// 4d. Mid-step cancellation via setting toggle / mission doStop keeps weapon inhibited while still blocked
+// 4d. Mid-step cancellation via setting toggle inhibits during the step and restores FIREWEAPON on exit when no fire order was issued
 _ssUnit setPosATL [4500, 4200, 0];
 _ssUnit setDir 0;
 _ssUnit setVariable ["bcombat_lof_sidestep_until", -100];
 [_ssUnit, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_ssEnemy, 1]] call bcombat_fnc_task_set;
 private _ssEntered = [{ _ssUnit getVariable ["bcombat_lof_sidestep_active", false] }, 2, 0.02] call BCT_waitUntil;
 [_ssEntered, "sidestep should enter active state before mid-step cancel check"] call BCT_assertTrue;
+[_ssUnit checkAIFeature "FIREWEAPON", "active sidestep must inhibit FIREWEAPON while stepping"] call BCT_assertFalse;
 bcombat_allow_lof_sidestep = false;
-private _ssCancelled = [{ !(_ssUnit getVariable ["bcombat_lof_sidestep_active", false]) }, 2, 0.05] call BCT_waitUntil;
-[_ssCancelled, "toggling bcombat_allow_lof_sidestep=false mid-step should cancel sidestep cleanly"] call BCT_assertTrue;
-[_ssUnit] call bcombat_fnc_task_clear;
-private _ssClearAfterCancel = [{ _ssUnit checkAIFeature "FIREWEAPON" }, 2, 0.05] call BCT_waitUntil;
-[_ssClearAfterCancel, "cancelled sidestep should remain inhibited until blocker clears or task ends without blocker"] call BCT_assertFalse;
-_ssBlocker setPosATL [4520, 4202, 0];
-private _ssHoldCleared = [{ _ssUnit checkAIFeature "FIREWEAPON" }, 2, 0.05] call BCT_waitUntil;
-[_ssHoldCleared, "post-task hold after cancelled sidestep should release once blocker clears"] call BCT_assertTrue;
+private _ssCancelled = [{ !(_ssUnit getVariable ["bcombat_lof_sidestep_active", false]) && { !([_ssUnit] call bcombat_fnc_has_task) } }, 2, 0.05] call BCT_waitUntil;
+[_ssCancelled, "toggling bcombat_allow_lof_sidestep=false mid-step should cancel sidestep and exit task_fire cleanly"] call BCT_assertTrue;
+[_ssUnit checkAIFeature "FIREWEAPON", "cancelled sidestep with no issued bCombat fire order must restore FIREWEAPON on exit"] call BCT_assertTrue;
+[_ssUnit getVariable ["bcombat_lof_blocked", false], "cancelled sidestep with no fire order must not leave bcombat_lof_blocked set"] call BCT_assertFalse;
 _ssGrp setCombatMode "BLUE";
 
 // 4e. T7-07: Same-target task_fire refresh during active sidestep must NOT stall move or re-enable FIREWEAPON
@@ -804,7 +851,7 @@ _advGrp setCombatMode "YELLOW";
 [_advShooter, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_advEnemyA, 2]] call bcombat_fnc_task_set;
 private _advState = _advShooter getVariable ["bcombat_fire_state", createHashMap];
 _advState set ["engageUntil", time + 18];
-private _advInitFired = [{ (_advShooter getVariable ["BCT_advShots", 0]) >= 2 }, 5, 0.05] call BCT_waitUntil;
+private _advInitFired = [{ (_advState getOrDefault ["directActive", false]) && { (_advShooter getVariable ["BCT_advShots", 0]) >= 2 } }, 5, 0.05] call BCT_waitUntil;
 [_advInitFired, "T7-02a positive control: clear direct task should emit >= 2 shots before smoke"] call BCT_assertTrue;
 
 private _advSmoke = "SmokeShell" createVehicle [4700, 4230, 0];
