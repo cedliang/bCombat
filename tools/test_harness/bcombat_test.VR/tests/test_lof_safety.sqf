@@ -1,4 +1,4 @@
-// T7 Friendly Line-of-Fire (LOF) Corridor Gate & Experimental Micro-Sidestep Test Suite
+// T7 Friendly Line-of-Fire (LOF) Ray Gate & Experimental Micro-Sidestep Test Suite
 
 private _savedDegrade = bcombat_degradation_distance;
 private _savedLofSafety = bcombat_allow_lof_safety;
@@ -66,36 +66,40 @@ bcombat_allow_lof_safety = false;
 [[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "bcombat_allow_lof_safety=false should bypass LOF check"] call BCT_assertTrue;
 bcombat_allow_lof_safety = true;
 
-// Near-line 0.9m lateral offset at 20m (exact FIRE ray misses, direct corridor r_safe=1.15m catches!)
+// Near-muzzle side rays (+/-0.25m, <=15m): 0.35m lateral at 3m blocks (catches right-shoulder offset/crossers)
+_mate setPosATL [4200.35, 4203, 0];
+([_shooter, _enemy, false, _enemy] call bcombat_fnc_lof_eval) params ["_nearClear", "", "_nearReason"];
+[_nearClear, "0.35m near-muzzle ally at 3m should block via side ray"] call BCT_assertFalse;
+[_nearReason, "near_ray_hit", "0.35m near-muzzle ally at 3m should report near_ray_hit"] call BCT_assertEqual;
+_mate setPosATL [4199.65, 4203, 0];
+[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "-0.35m near-muzzle ally at 3m should block via left side ray"] call BCT_assertFalse;
+
+// Same 0.35m lateral offset beyond 15m (at 25m): off centerline & past near-muzzle side rays -> clears (no distance expansion!)
+_mate setPosATL [4200.35, 4225, 0];
+[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "0.35m off-axis ally at 25m should clear (no expanding corridor)"] call BCT_assertTrue;
+[[_shooter, _enemy, true, _enemy] call bcombat_fnc_is_lof_clear, "0.35m off-axis ally at 25m should clear suppressive LOF (no expanding corridor)"] call BCT_assertTrue;
+
+// Off-axis 0.9m and 1.6m at 20m clear both direct and suppressive LOF even when heavily suppressed
 _mate setPosATL [4200.9, 4220, 0];
-[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "0.9m near-line ally at 20m should block direct corridor (r=1.15m)"] call BCT_assertFalse;
-[[_shooter, _enemy, true, _enemy] call bcombat_fnc_is_lof_clear, "0.9m near-line ally at 20m should block suppressive corridor"] call BCT_assertFalse;
+_shooter setVariable ["bcombat_suppression_level", 90];
+[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "0.9m off-axis ally at 20m should clear direct LOF even under heavy suppression"] call BCT_assertTrue;
+[[_shooter, _enemy, true, _enemy] call bcombat_fnc_is_lof_clear, "0.9m off-axis ally at 20m should clear suppressive LOF even under heavy suppression"] call BCT_assertTrue;
+_shooter setVariable ["bcombat_suppression_level", 0];
 
-// 1.6m lateral offset at 20m: clears direct (1.15m) but blocks suppressive (2.70m)
-_mate setPosATL [4201.6, 4220, 0];
-[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "1.6m offset at 20m should clear direct corridor (r=1.15m)"] call BCT_assertTrue;
-[[_shooter, _enemy, true, _enemy] call bcombat_fnc_is_lof_clear, "1.6m offset at 20m should block wider suppressive corridor (r=2.70m)"] call BCT_assertFalse;
-
-// Near-muzzle abreast squadmate (1.5m lateral, 0.25m forward): must NOT false-block either direct or suppressive
+// Abreast squadmates (1.5m and tight 0.8m lateral, 0.25m forward): must NOT false-block either side ray
 _mate setPosATL [4201.5, 4200.25, 0];
 [[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "abreast squadmate 1.5m to side should clear direct LOF"] call BCT_assertTrue;
-[[_shooter, _enemy, true, _enemy] call bcombat_fnc_is_lof_clear, "abreast squadmate 1.5m to side should clear near-muzzle suppressive cone"] call BCT_assertTrue;
+[[_shooter, _enemy, true, _enemy] call bcombat_fnc_is_lof_clear, "abreast squadmate 1.5m to side should clear suppressive LOF"] call BCT_assertTrue;
+_mate setPosATL [4200.8, 4200.25, 0];
+[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "tight abreast squadmate 0.8m to side should clear +/-0.25m near-muzzle rays"] call BCT_assertTrue;
 
-// Suppressed shooter widens direct corridor: 1.3m offset at 20m clears unsuppressed, blocks at sup=90
-_mate setPosATL [4201.3, 4220, 0];
-_shooter setVariable ["bcombat_suppression_level", 0];
-[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "1.3m offset at 20m should clear unsuppressed direct corridor"] call BCT_assertTrue;
-_shooter setVariable ["bcombat_suppression_level", 90];
-[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "1.3m offset at 20m should block heavily suppressed direct corridor"] call BCT_assertFalse;
-_shooter setVariable ["bcombat_suppression_level", 0];
-
-// Behind shooter (-5m), post-target inside +3m margin (+1.5m), and beyond margin (+6m)
+// Behind shooter (-5m) and past target (+1.5m, +6m) should clear (ray ends at target)
 _mate setPosATL [4200, 4195, 0];
 [[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "ally behind shooter should not block LOF"] call BCT_assertTrue;
 _mate setPosATL [4200, 4251.5, 0];
-[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "ally 1.5m past target (within +3m margin) should block LOF"] call BCT_assertFalse;
+[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "ally 1.5m past target should not block ray-based LOF"] call BCT_assertTrue;
 _mate setPosATL [4200, 4256, 0];
-[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "ally 6m past target (beyond +3m margin) should not block LOF"] call BCT_assertTrue;
+[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "ally 6m past target should not block LOF"] call BCT_assertTrue;
 _mate setPosATL [4215, 4220, 0];
 
 // Vertical separation / stacked floors: shooter & enemy at +4.0m ASL (2nd floor), standing ally on ground floor at 0m
@@ -109,13 +113,14 @@ _mate setPosASL [4200, 4225, _baseGroundZ];
 [[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "ground-floor ally below 2nd-floor shot should clear direct LOF"] call BCT_assertTrue;
 [[_shooter, _enemy, true, _enemy] call bcombat_fnc_is_lof_clear, "ground-floor ally below 2nd-floor shot should clear suppressive LOF (stacked-floor vertical cap)"] call BCT_assertTrue;
 // Raise ally onto the 2nd-floor ray -> must block
-_mate setPosASL [4200, 4225, _baseGroundZ + 3.5];
+_mate setPosASL [4200, 4225, _baseGroundZ + 4.0];
 [[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "ally intersecting elevated 2nd-floor ray should block LOF"] call BCT_assertFalse;
 deleteVehicle _floorA;
 deleteVehicle _floorB;
 _shooter setPosATL [4200, 4200, 0];
 _enemy setPosATL [4200, 4250, 0];
 _mate setPosATL [4215, 4220, 0];
+sleep 0.1;
 
 // Separate friendly group, civilian, captive, incapacitated, dynamic side relations
 _allyOtherGrp setPosATL [4200, 4220, 0];
@@ -167,34 +172,36 @@ private _enemyMounted = [{ vehicle _enemy == _mrap }, 2, 0.05] call BCT_waitUnti
 [_enemyMounted, "enemy should mount MRAP cargo for mixed-crew test"] call BCT_assertTrue;
 [[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "enemy soldier riding inside a vehicle with a friendly occupant must block LOF"] call BCT_assertFalse;
 moveOut _enemy;
+_enemy switchMove "";
 _enemy setPosATL [4200, 4250, 0];
 moveOut _allyOtherGrp;
+_allyOtherGrp switchMove "";
 _allyOtherGrp setPosATL [4225, 4220, 0];
 deleteVehicle _mrap;
+sleep 0.1;
 
-// Long-range (>150m) rotated corridors (East 90 deg and NE 45 deg) using non-group ally & occupied vehicle
-// to verify Arma 3 2.22 oriented rectangular nearEntities area axes & angle directly.
+// Long-range (>150m) rotated rays (East 90 deg and NE 45 deg) using non-group ally & occupied vehicle
 _enemy setPosATL [4400, 4200, 0]; // 200m due East (90 deg)
-_allyOtherGrp setPosATL [4350, 4201.5, 0]; // 150m East, 1.5m lateral (direct r_safe ~ 3.1m)
-[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "200m East (90 deg) rotated corridor should catch non-group ally at 150m"] call BCT_assertFalse;
-_allyOtherGrp setPosATL [4350, 4215, 0]; // 15m off-axis -> clear
-[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "200m East (90 deg) rotated corridor should clear off-axis ally"] call BCT_assertTrue;
+_allyOtherGrp setPosATL [4350, 4200, 0]; // 150m East on-axis
+[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "200m East (90 deg) ray should catch on-axis non-group ally at 150m"] call BCT_assertFalse;
+_allyOtherGrp setPosATL [4350, 4201.5, 0]; // 1.5m off-axis at 150m -> clear (no expanding corridor!)
+[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "200m East (90 deg) ray should clear 1.5m off-axis ally at 150m"] call BCT_assertTrue;
 
 // Diagonal NE 45 deg (~212m) with non-group ally and occupied vehicle at ~155m
 _enemy setPosATL [4350, 4350, 0];
 _allyOtherGrp setPosATL [4310, 4310, 0]; // ~155m along 45 deg diagonal
-[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "212m NE (45 deg) diagonal corridor should catch non-group ally at ~155m"] call BCT_assertFalse;
-private _rotMrap = createVehicle ["B_MRAP_01_F", [4310, 4313, 0], [], 0, "CAN_COLLIDE"];
+[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "212m NE (45 deg) diagonal ray should catch non-group ally at ~155m"] call BCT_assertFalse;
+private _rotMrap = createVehicle ["B_MRAP_01_F", [4310, 4310, 0], [], 0, "CAN_COLLIDE"];
 _rotMrap allowDamage false;
 _cleanupObjs pushBack _rotMrap;
 _allyOtherGrp moveInDriver _rotMrap;
 private _rotMounted = [{ vehicle _allyOtherGrp == _rotMrap }, 2, 0.05] call BCT_waitUntil;
-[_rotMounted, "friendly driver should mount MRAP for rotated corridor test"] call BCT_assertTrue;
-[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "212m NE (45 deg) diagonal corridor should catch occupied friendly vehicle at ~155m"] call BCT_assertFalse;
+[_rotMounted, "friendly driver should mount MRAP for long-range ray test"] call BCT_assertTrue;
+[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "212m NE (45 deg) diagonal ray should catch occupied friendly vehicle at ~155m"] call BCT_assertFalse;
 moveOut _allyOtherGrp;
 _allyOtherGrp setPosATL [4225, 4220, 0];
 deleteVehicle _rotMrap;
-[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "212m NE (45 deg) diagonal corridor should clear once occupied vehicle removed"] call BCT_assertTrue;
+[[_shooter, _enemy, false, _enemy] call bcombat_fnc_is_lof_clear, "212m NE (45 deg) diagonal ray should clear once occupied vehicle removed"] call BCT_assertTrue;
 _enemy setPosATL [4200, 4250, 0];
 
 // =========================================================================
@@ -222,8 +229,10 @@ private _runDangerDispatch = {
 [call _runDangerDispatch, "danger_handle_queue Cause 8 should dispatch on clear lane"] call BCT_assertTrue;
 _mate setPosATL [4200, 4220, 0];
 [call _runDangerDispatch, "danger_handle_queue Cause 8 should hold fire with on-axis friendly"] call BCT_assertFalse;
+_mate setPosATL [4200.35, 4203, 0];
+[call _runDangerDispatch, "danger_handle_queue Cause 8 should hold fire with close-in 0.35m near-muzzle friendly"] call BCT_assertFalse;
 _mate setPosATL [4200.9, 4220, 0];
-[call _runDangerDispatch, "danger_handle_queue Cause 8 should hold fire with 0.9m near-line friendly"] call BCT_assertFalse;
+[call _runDangerDispatch, "danger_handle_queue Cause 8 should dispatch when friendly is 0.9m off-axis at 20m"] call BCT_assertTrue;
 _mate setPosATL [4215, 4220, 0];
 
 // react_return_fire: MG shooter direct return fire must block AND must NOT slip into bcombat_fnc_suppress!
@@ -398,7 +407,9 @@ private _trySup = {
 };
 [[0.1] call _trySup, "bcombat_fnc_suppress should allow clear visible target"] call BCT_assertTrue;
 _mate setPosATL [4201.6, 4220, 0];
-[[0.1] call _trySup, "bcombat_fnc_suppress should reject ally inside wider suppressive corridor (1.6m at 20m)"] call BCT_assertFalse;
+[[0.1] call _trySup, "bcombat_fnc_suppress should allow 1.6m off-axis ally at 20m (no expanding corridor)"] call BCT_assertTrue;
+_mate setPosATL [4200, 4220, 0];
+[[0.1] call _trySup, "bcombat_fnc_suppress should reject on-axis ally on visible firing line"] call BCT_assertFalse;
 
 // Behind wall with fresh T8 remembered position
 private _supWall = createVehicle ["Land_CncWall4_F", [4200, 4235, 0], [], 0, "CAN_COLLIDE"];
@@ -406,9 +417,9 @@ _supWall setDir 0;
 _cleanupObjs pushBack _supWall;
 _mate setPosATL [4215, 4220, 0];
 [[_shooter, _enemy] call bcombat_fnc_is_visible, "wall should block visibility for remembered suppression test"] call BCT_assertFalse;
-[[0.1] call _trySup, "bcombat_fnc_suppress should allow fresh remembered suppression when corridor is clear"] call BCT_assertTrue;
-_mate setPosATL [4201.5, 4215, 0];
-[[0.1] call _trySup, "bcombat_fnc_suppress should reject remembered suppression when friendly is in remembered corridor"] call BCT_assertFalse;
+[[0.1] call _trySup, "bcombat_fnc_suppress should allow fresh remembered suppression when ray is clear"] call BCT_assertTrue;
+_mate setPosATL [4200, 4215, 0];
+[[0.1] call _trySup, "bcombat_fnc_suppress should reject remembered suppression when friendly is on remembered ray"] call BCT_assertFalse;
 deleteVehicle _supWall;
 _mate setPosATL [4215, 4220, 0];
 
@@ -478,14 +489,14 @@ _liveState set ["engageUntil", time + 10];
 private _firedInitial = [{ (_liveState getOrDefault ["directActive", false]) && { (_liveShooter getVariable ["BCT_shots", 0]) > 0 } }, 5, 0.05] call BCT_waitUntil;
 [_firedInitial, "positive control: clear-lane task_fire should emit actual FiredMan shots"] call BCT_assertTrue;
 
-// Cross friendly into the corridor while enemy stays visible!
-_liveFriend setPosATL [4400.8, 4220, 0];
+// Cross friendly into the near-muzzle side ray while enemy stays visible on centerline!
+_liveFriend setPosATL [4400.35, 4203, 0];
 private _midBlocked = [{
 	(_liveState getOrDefault ["lofBlocked", false])
 		&& { !(_liveShooter checkAIFeature "FIREWEAPON") }
 }, 2, 0.05] call BCT_waitUntil;
 [_midBlocked, "mid-burst friendly crossing should inhibit active task_fire while enemy stays visible"] call BCT_assertTrue;
-[[_liveShooter, _liveEnemy] call bcombat_fnc_is_visible, "enemy should remain visible during mid-burst near-line crossing"] call BCT_assertTrue;
+[[_liveShooter, _liveEnemy] call bcombat_fnc_is_visible, "enemy should remain visible during mid-burst near-muzzle crossing"] call BCT_assertTrue;
 
 // Verify zero shots in settled blocked window (allow in-flight MX SW 8-round burst ~1.0s to complete)
 sleep 1.0;
@@ -505,7 +516,7 @@ private _firedAfterResume = [{ (_liveShooter getVariable ["BCT_shots", 0]) > _sh
 [_firedAfterResume, "shooter should resume firing after friendly clears corridor"] call BCT_assertTrue;
 
 // T7-01a: Hold-fire mid-inhibit must retain LOF inhibit while blocked, cancel buffered doFire, and emit zero shots
-_liveFriend setPosATL [4400.8, 4220, 0];
+_liveFriend setPosATL [4400.35, 4203, 0];
 private _reBlocked = [{ _liveState getOrDefault ["lofBlocked", false] && { !(_liveShooter checkAIFeature "FIREWEAPON") } }, 2, 0.05] call BCT_waitUntil;
 [_reBlocked, "second crossing should re-inhibit task_fire"] call BCT_assertTrue;
 sleep 1.2; // allow any pre-inhibit MX SW burst tail to settle before BLUE switch
@@ -542,7 +553,7 @@ _toState set ["engageUntil", time + 12];
 private _toShotsStart = _liveShooter getVariable ["BCT_shots", 0];
 private _toFired = [{ (_toState getOrDefault ["directActive", false]) && { (_liveShooter getVariable ["BCT_shots", 0]) > _toShotsStart } }, 6, 0.05] call BCT_waitUntil;
 [_toFired, "YELLOW timeout test should emit initial shots on clear lane"] call BCT_assertTrue;
-_liveFriend setPosATL [4400.8, 4220, 0];
+_liveFriend setPosATL [4400.35, 4203, 0];
 private _toInhibited = [{ (_toState getOrDefault ["lofBlocked", false]) && { !(_liveShooter checkAIFeature "FIREWEAPON") } }, 3, 0.05] call BCT_waitUntil;
 [_toInhibited, "YELLOW timeout test should inhibit when blocker enters"] call BCT_assertTrue;
 private _toExited = [{ !([_liveShooter] call bcombat_fnc_has_task) }, 6, 0.05] call BCT_waitUntil;
@@ -581,12 +592,12 @@ _liveFriend setPosATL [4420, 4220, 0];
 private _supWatchStarted = [_liveShooter, _liveEnemy, 6.0] call bcombat_fnc_suppress;
 [_supWatchStarted, "standalone 6s bcombat_fnc_suppress should start on clear lane"] call BCT_assertTrue;
 [!isNil { _liveShooter getVariable "bcombat_lof_watch" }, "standalone 6s suppress should attach LOF watcher"] call BCT_assertTrue;
-_liveFriend setPosATL [4401.5, 4220, 0];
+_liveFriend setPosATL [4400, 4220, 0];
 private _supBlocked = [{
 	(_liveShooter getVariable ["bcombat_lof_blocked", false])
 		&& { !(_liveShooter checkAIFeature "FIREWEAPON") }
 }, 2, 0.05] call BCT_waitUntil;
-[_supBlocked, "standalone suppress watcher should inhibit when friendly enters suppressive corridor"] call BCT_assertTrue;
+[_supBlocked, "standalone suppress watcher should inhibit when friendly enters firing ray"] call BCT_assertTrue;
 
 // Renewal while still blocked must fail and keep FIREWEAPON inhibited
 private _renewWhileBlocked = [_liveShooter, _liveEnemy, 4.0] call bcombat_fnc_suppress;
@@ -614,7 +625,7 @@ private _renewRecovered = [{
 _liveFriend setPosATL [4420, 4220, 0];
 private _supExpStarted = [_liveShooter, _liveEnemy, 1.0] call bcombat_fnc_suppress;
 [_supExpStarted, "short standalone suppress should start on clear lane"] call BCT_assertTrue;
-_liveFriend setPosATL [4401.5, 4220, 0];
+_liveFriend setPosATL [4400, 4220, 0];
 private _supExpBlocked = [{
 	(_liveShooter getVariable ["bcombat_lof_blocked", false])
 		&& { !(_liveShooter checkAIFeature "FIREWEAPON") }
@@ -862,7 +873,7 @@ private _advSmokeHidden = [{
 }, 16, 0.1] call BCT_waitUntil;
 [_advSmokeHidden, "T7-02a SmokeShell should obscure enemy and flip task_fire visible=false"] call BCT_assertTrue;
 
-_advFriend setPosATL [4700.88, 4225, 0];
+_advFriend setPosATL [4700, 4225, 0];
 private _advBlockedAfterSmoke = [{
 	(_advState getOrDefault ["lofBlocked", false])
 		&& { !(_advShooter checkAIFeature "FIREWEAPON") }
@@ -921,7 +932,8 @@ BCT_t7KnowledgeAge = nil;
 BCT_t7KnowledgePos = nil;
 BCT_t7AdvEnemyA = nil;
 
-// T7-03: Suppression must fail closed when a distinct live getAttackTarget is unresolved or blocked
+// T7-03: Suppression checks resolved alternate getAttackTarget without failing closed on unresolved targets,
+// and direct-fire watching never false-blocks on an alternate or unresolved getAttackTarget.
 // (placed in an isolated smoke-free lane at X=4850)
 private _t3Grp = createGroup [west, true];
 private _t3Shooter = _t3Grp createUnit ["B_Soldier_AR_F", [4850, 4200, 0], [], 0, "NONE"];
@@ -979,19 +991,23 @@ bcombat_fnc_get_target_knowledge = {
 
 private _t703ClearCtrl = false;
 private _t703VisBlocked = true;
-private _t703StaleBlocked = true;
+private _t703StaleAllowed = false;
 private _t703SafetyBypass = false;
 isNil {
-	// Block A's lane while B's lane stays clear and getAttackTarget == A
-	_t3Friend setPosATL [4850.9, 4225, 0];
+	// Block A's ray while B's ray stays clear and getAttackTarget == A
+	_t3Friend setPosATL [4850, 4225, 0];
 	BCT_t7EnemyAVis = 1;
 	BCT_t7EnemyAAge = 0.5;
 	_t703VisBlocked = [_t3Shooter, _t3EnemyB, 2.0] call bcombat_fnc_suppress;
 
-	// Make A hidden & memory-stale (unresolved) while getAttackTarget remains A
+	// Make A hidden & memory-stale (unresolved) while getAttackTarget remains A -> must NOT fail closed
 	BCT_t7EnemyAVis = 0;
 	BCT_t7EnemyAAge = 13.0;
-	_t703StaleBlocked = [_t3Shooter, _t3EnemyB, 2.0] call bcombat_fnc_suppress;
+	_t703StaleAllowed = [_t3Shooter, _t3EnemyB, 2.0] call bcombat_fnc_suppress;
+	if (_t703StaleAllowed) then { [_t3Shooter, true] call bcombat_fnc_lof_watch_stop; };
+
+	BCT_t7EnemyAVis = 1;
+	BCT_t7EnemyAAge = 0.5;
 	bcombat_allow_lof_safety = false;
 	_t703SafetyBypass = [_t3Shooter, _t3EnemyB, true] call bcombat_fnc_lof_is_attack_target_clear;
 	bcombat_allow_lof_safety = true;
@@ -1003,6 +1019,16 @@ isNil {
 	_t703ClearCtrl = [_t3Shooter, _t3EnemyB, 2.0] call bcombat_fnc_suppress;
 	if (_t703ClearCtrl) then { [_t3Shooter, true] call bcombat_fnc_lof_watch_stop; };
 };
+// Direct-fire watcher must NOT false-block clear B when alternate getAttackTarget A is blocked or unresolved
+_t3Friend setPosATL [4850, 4225, 0];
+BCT_t7EnemyAVis = 0;
+BCT_t7EnemyAAge = 13.0;
+[_t3Shooter, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_t3EnemyB, 1]] call bcombat_fnc_task_set;
+sleep 0.5;
+private _t703DirectNoFalseBlock = !(_t3Shooter getVariable ["bcombat_lof_blocked", false]) && { _t3Shooter checkAIFeature "FIREWEAPON" };
+[_t3Shooter] call bcombat_fnc_task_clear;
+[_t3Shooter, true] call bcombat_fnc_lof_watch_stop;
+
 bcombat_allow_targeting = _savedAllowTargeting3;
 bcombat_fnc_visibility = _origVis3;
 bcombat_fnc_get_target_knowledge = _origKnow3;
@@ -1014,7 +1040,8 @@ _t3Grp setCombatMode "BLUE";
 _t3Friend setPosATL [4870, 4220, 0];
 [_t703ClearCtrl, "T7-03 positive control: bcombat_fnc_suppress for B should succeed when alternate attackTarget A is clear"] call BCT_assertTrue;
 [_t703VisBlocked, "T7-03 bcombat_fnc_suppress for B must refuse when alternate attackTarget A is visible & blocked"] call BCT_assertFalse;
-[_t703StaleBlocked, "T7-03 bcombat_fnc_suppress for B must fail closed when alternate attackTarget A is unresolved"] call BCT_assertFalse;
+[_t703StaleAllowed, "T7-03 bcombat_fnc_suppress for B must not fail closed when alternate attackTarget A is unresolved"] call BCT_assertTrue;
+[_t703DirectNoFalseBlock, "T7-03 direct-fire watcher for clear B must not false-block on unresolved/blocked alternate attackTarget A"] call BCT_assertTrue;
 [_t703SafetyBypass, "T7-03 bcombat_allow_lof_safety=false must bypass alternate attackTarget gate"] call BCT_assertTrue;
 
 // T7-06: Direct engagement cancels only bCombat-owned suppression (not mission-authored suppressFor)

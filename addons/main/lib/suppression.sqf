@@ -896,38 +896,46 @@ bcombat_fnc_lof_pfh_tick = {
 			continue;
 		};
 
-		// 2. Corridor evaluation (direct, hidden-direct, suppression, post-task hold, alternate getAttackTarget)
+		// 2. Ray evaluation (direct, hidden-direct, suppression, post-task hold, resolved alternate getAttackTarget for suppress)
 		private _clear = true;
 		private _blockers = [];
+		private _reason = "";
+		private _checkedTarget = _enemy;
 		private _wantBlockers = _inFireTask
 			&& { !_isSuppress }
 			&& { bcombat_allow_lof_sidestep }
 			&& { !(_fState getOrDefault ["sidestepAttempted", false]) };
 
 		if (_isSuppress && { _endTime > 0 }) then {
-			_clear = ([_unit, _supASL, true, _enemy] call bcombat_fnc_is_lof_clear)
-				&& { [_unit, _enemy, true] call bcombat_fnc_lof_is_attack_target_clear };
+			([_unit, _supASL, true, _enemy] call bcombat_fnc_lof_eval) params ["_c", "_b", "_r"];
+			_clear = _c;
+			_blockers = _b;
+			_reason = _r;
+			if (_clear && { !([_unit, _enemy, true] call bcombat_fnc_lof_is_attack_target_clear) }) then {
+				_clear = false;
+				_reason = "alternate_attack_target";
+				_checkedTarget = getAttackTarget _unit;
+			};
 		} else {
 			if (!isNull _enemy && { alive _enemy }) then {
 				private _vis = if (_inFireTask) then { _fState getOrDefault ["visible", false] } else { [_unit, _enemy] call bcombat_fnc_is_visible };
 				if (_vis) then {
-					([_unit, _enemy, false, _enemy, _wantBlockers] call bcombat_fnc_lof_eval) params ["_c", "_b"];
+					([_unit, _enemy, false, _enemy, _wantBlockers] call bcombat_fnc_lof_eval) params ["_c", "_b", "_r"];
 					_clear = _c;
 					_blockers = _b;
+					_reason = _r;
 				} else {
 					private _targeted = (getAttackTarget _unit) == _enemy || { (assignedTarget _unit) == _enemy };
 					if (_directFired || { _targeted }) then {
 						([_unit, _enemy, true, false] call bcombat_fnc_lof_resolve_endpoint) params ["_mValid", "_mASL"];
 						if (_mValid) then {
-							_clear = [_unit, _mASL, false, _enemy] call bcombat_fnc_is_lof_clear;
-						} else {
-							if (_targeted) then { _clear = false; };
+							([_unit, _mASL, false, _enemy] call bcombat_fnc_lof_eval) params ["_c", "_b", "_r"];
+							_clear = _c;
+							_blockers = _b;
+							_reason = _r;
 						};
 					};
 				};
-			};
-			if (_clear && { _directFired || { _wasBlocked } || { !_inFireTask } } && { !([_unit, _enemy, false] call bcombat_fnc_lof_is_attack_target_clear) }) then {
-				_clear = false;
 			};
 			if (_clear && { _wasBlocked } && { _directFired } && { !_mayFire } && { !isNull _enemy } && { alive _enemy }) then {
 				_clear = false;
@@ -937,6 +945,9 @@ bcombat_fnc_lof_pfh_tick = {
 		// 3. Unified inhibit / 0.2s clear-hysteresis transition
 		if (!_clear) then {
 			[_unit] call bcombat_fnc_lof_inhibit_set;
+			if (!_wasBlocked) then {
+				[{ format ["T7 lof watch-blocked unit=%1 target=%2 suppress=%3 reason=%4 blockers=%5", _unit, _checkedTarget, _isSuppress, _reason, _blockers] }, 8] call bcombat_fnc_debug;
+			};
 			[_unit] call bcombat_fnc_peek_clear;
 			_watch set [4, -1];
 			if (_wantBlockers && { _inFireTask } && { _fState getOrDefault ["visible", false] }) then {
@@ -1020,7 +1031,7 @@ bcombat_fnc_suppress = {
 		false
 	};
 
-	// suppressFor takes no target operand: if engine attack target differs, verify its lane via perception (fail closed).
+	// suppressFor takes no target operand: if engine attack target differs and is resolved, verify its ray is clear.
 	if !([_unit, _enemy, true] call bcombat_fnc_lof_is_attack_target_clear) exitWith {
 		"bcombat_stats_lof_blocked" call bcombat_fnc_increment_player_stat;
 		[{ format ["T7 lof suppress-attackTarget-blocked unit=%1 enemy=%2 attackTarget=%3", _unit, _enemy, getAttackTarget _unit] }, 8] call bcombat_fnc_debug;

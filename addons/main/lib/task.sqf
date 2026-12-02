@@ -379,12 +379,12 @@ bcombat_fnc_task_fire_try_sidestep = {
 	_state set ["sidestepActive", true];
 	_state set ["sidestepPos", _destAGL];
 	_state set ["sidestepLastPos", _destAGL];
-	_state set ["sidestepUntil", time + 2.5];
+	_state set ["sidestepUntil", time + 3.5];
 	_state set ["sidestepIssuedAt", time];
 	_state set ["sidestepMoveObserved", false];
 	_state set ["sidestepAnchor", _anchor];
 	_state set ["sidestepUsedMove", true];
-	_state set ["engageUntil", (_state get "engageUntil") max (time + 3.0)];
+	_state set ["engageUntil", (_state get "engageUntil") max (time + 4.0)];
 	_unit setVariable ["bcombat_lof_sidestep_active", true];
 	_unit setVariable ["bcombat_debug_last_move", ["lof sidestep", time]];
 	_unit doMove _destAGL;
@@ -482,7 +482,7 @@ bcombat_fnc_task_fire_engage = {
 	[{ format ["T8 fire-task unit=%1 enemy=%2 mode=%3 view=%4 direct=%5", _unit, _enemy, _mode, _view, _visible] }, 3] call bcombat_fnc_debug;
 
 	if (_visible) then {
-		([_unit, _enemy, false, _enemy, bcombat_allow_lof_sidestep] call bcombat_fnc_lof_eval) params ["_lofClear", "_lofBlockers"];
+		([_unit, _enemy, false, _enemy, bcombat_allow_lof_sidestep] call bcombat_fnc_lof_eval) params ["_lofClear", "_lofBlockers", "_lofReason"];
 		if (!_lofClear) exitWith {
 			private _prevWatch = _unit getVariable "bcombat_lof_watch";
 			private _hasPrevDirect = !isNil "_prevWatch" && { _prevWatch isEqualType [] } && { count _prevWatch >= 5 } && { _prevWatch select 3 };
@@ -510,7 +510,7 @@ bcombat_fnc_task_fire_engage = {
 				};
 				"bcombat_stats_lof_blocked" call bcombat_fnc_increment_player_stat;
 			};
-			[{ format ["T7 lof engage-blocked unit=%1 enemy=%2 blockers=%3 direct=%4 sidestep=%5", _unit, _enemy, _lofBlockers, _hasDirect, _sidestepped] }, 8] call bcombat_fnc_debug;
+			[{ format ["T7 lof engage-blocked unit=%1 enemy=%2 reason=%3 blockers=%4 direct=%5 sidestep=%6", _unit, _enemy, _lofReason, _lofBlockers, _hasDirect, _sidestepped] }, 8] call bcombat_fnc_debug;
 		};
 
 		_unit glanceAt _enemy;

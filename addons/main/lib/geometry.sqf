@@ -223,7 +223,7 @@ bcombat_fnc_reveal = {
 };
 
 // ----------------------------------------
-// T7: Friendly Line-of-Fire (LOF) Corridor Gate & Experimental Micro-Sidestep
+// T7: Friendly Line-of-Fire (LOF) Ray Gate & Experimental Micro-Sidestep
 // ----------------------------------------
 
 // True when _cand (man or occupied vehicle) must be protected from friendly fire by _unit.
@@ -250,7 +250,7 @@ bcombat_fnc_lof_is_protected = {
 	}) >= 0
 };
 
-// Stance-adaptive ASL muzzle estimate (between aimPos and eyePos; supports virtual feet ASL override).
+// Stance-adaptive ASL muzzle estimate (upper torso/shoulder height between aimPos and eyePos; supports virtual feet ASL override).
 bcombat_fnc_lof_muzzle_pos = {
 	params [["_unit", objNull, [objNull]], ["_overrideFeetASL", [], [[]]]];
 
@@ -258,7 +258,7 @@ bcombat_fnc_lof_muzzle_pos = {
 
 	private _aim = aimPos _unit;
 	private _eye = eyePos _unit;
-	private _muzzle = _aim vectorAdd ((_eye vectorDiff _aim) vectorMultiply 0.6);
+	private _muzzle = _aim vectorAdd ((_eye vectorDiff _aim) vectorMultiply 0.2);
 
 	if (_overrideFeetASL isNotEqualTo []) exitWith {
 		_overrideFeetASL vectorAdd (_muzzle vectorDiff (getPosASL _unit))
@@ -310,33 +310,10 @@ bcombat_fnc_lof_resolve_endpoint = {
 	[true, [_posASL select 0, _posASL select 1, _z], _target]
 };
 
-// Depth-evaluated safe corridor half-width r_safe(t) for direct and suppressive fire.
-bcombat_fnc_lof_safe_radius = {
-	params [["_unit", objNull, [objNull]], ["_depth", 0, [0]], ["_isSuppress", false, [false]]];
-
-	private _t = _depth max 0;
-	private _sup = ((_unit getVariable ["bcombat_suppression_level", 0]) max 0) min 100;
-
-	if (_isSuppress) exitWith {
-		private _base = (2.0 + 0.035 * _t) + ((_sup / 100) * (0.50 + 0.010 * _t));
-		// Smoothly widen from a generous near-muzzle cone so abreast squadmates (~1.5m side) aren't false-blocked.
-		(_base min (0.95 + 0.35 * _t)) min 8.0
-	};
-
-	private _base = 0.85 + 0.015 * _t;
-	private _extra = 0;
-	if (_sup > 10) then {
-		_extra = _extra + (((_sup - 10) / 90) * (0.40 + 0.008 * _t));
-	};
-	private _acc = _unit skill "aimingAccuracy";
-	if (_acc < 0.35) then {
-		_extra = _extra + (((0.35 - _acc) / 0.35) * (0.25 + 0.005 * _t));
-	};
-	(_base + _extra) min 4.5
-};
-
-// Evaluates friendly clearance along _unit's firing corridor to _target (object or ASL position).
-// Returns [_clear, _blockers, _reason]. All internal corridor math stays in ASL.
+// Evaluates friendly clearance along _unit's firing line to _target (object or ASL position)
+// using native FIRE-LOD raycasts: a full-range center ray plus two short near-muzzle parallel
+// side rays (+/-0.25m lateral, capped at 15m) to cover close-range barrel offset and crossers
+// without any distance-expanding corridor. Returns [_clear, _blockers, _reason].
 bcombat_fnc_lof_eval = {
 	params [
 		["_unit", objNull, [objNull]],
@@ -380,149 +357,54 @@ bcombat_fnc_lof_eval = {
 	private _dist = vectorMagnitude _shotVec;
 	if (_dist < 0.25) exitWith { [true, [], "clear"] };
 
+	private _unitVeh = vehicle _unit;
+	private _rayIgnore2 = if (!isNull _enemyObj) then { _enemyObj } else { objNull };
+	private _blockers = [];
+	private _reason = "";
+
+	private _castRay = {
+		params ["_fromASL", "_toASL", "_hitReason"];
+		private _hits = lineIntersectsSurfaces [_fromASL, _toASL, _unit, _rayIgnore2, true, 4, "FIRE", "NONE"];
+		private _found = false;
+		{
+			private _hitObj = _x select 2;
+			private _hitParent = _x select 3;
+			private _resolved = if (!isNull _hitParent) then { vehicle _hitParent } else { vehicle _hitObj };
+			if (!isNull _resolved && { _resolved != _unit } && { _resolved != _unitVeh } && { [_unit, _resolved] call bcombat_fnc_lof_is_protected }) then {
+				_blockers pushBackUnique _resolved;
+				_found = true;
+				if (_reason == "") then { _reason = _hitReason; };
+			};
+			if (!_collectAll && { _found }) exitWith {};
+		} forEach _hits;
+		_found
+	};
+
+	// 1. Full-range center FIRE-LOD ray (maxResults=4 so thin glass/foliage cannot mask a friendly behind it).
+	if ([_muzzleASL, _targetASL, "ray_hit"] call _castRay && { !_collectAll }) exitWith {
+		[false, _blockers, _reason]
+	};
+
+	// 2. Two short near-muzzle parallel side rays (+/-0.25m, capped at 15m) inside shooter shoulder width.
 	private _dir = _shotVec vectorMultiply (1 / _dist);
 	private _hLen = sqrt (((_dir select 0) ^ 2) + ((_dir select 1) ^ 2));
-	private _perp2D = if (_hLen > 0.001) then {
-		[-(_dir select 1) / _hLen, (_dir select 0) / _hLen, 0]
+	private _right2D = if (_hLen > 0.001) then {
+		[(_dir select 1) / _hLen, -(_dir select 0) / _hLen, 0]
 	} else {
 		[1, 0, 0]
 	};
+	private _nearEndASL = _muzzleASL vectorAdd (_dir vectorMultiply (_dist min 15));
+	private _sideOff = _right2D vectorMultiply 0.25;
 
-	private _sweepDist = _dist min 1000;
-	private _maxDepth = _sweepDist + 3.0;
-	private _unitVeh = vehicle _unit;
-	private _checked = [];
-	private _blockers = [];
-
-	private _checkCandidate = {
-		params ["_cand"];
-		if (isNull _cand) exitWith { false };
-		private _ent = vehicle _cand;
-		if (isNull _ent || { _ent == _unit } || { _ent == _unitVeh } || { _ent in _checked }) exitWith { false };
-		_checked pushBack _ent;
-
-		if !([_unit, _ent] call bcombat_fnc_lof_is_protected) exitWith { false };
-
-		private _hit = false;
-
-		if (_ent isKindOf "CAManBase") then {
-			private _feetASL = getPosASL _ent;
-			private _aimASL = aimPos _ent;
-			private _eyeASL = eyePos _ent;
-			private _zMin = (_feetASL select 2) + 0.15;
-			private _zMax = ((_eyeASL select 2) + 0.20) max (_zMin + 0.20);
-			private _vel = velocity _ent;
-			private _velMag = vectorMagnitude _vel;
-			private _offsets = [[0, 0, 0]];
-			if (_velMag > 0.5) then {
-				_offsets pushBack (_vel vectorMultiply (0.35 min (2.5 / _velMag)));
-			};
-
-			{
-				private _p = _aimASL vectorAdd _x;
-				private _t = (_p vectorDiff _muzzleASL) vectorDotProduct _dir;
-				if (_t > 0.15 && { _t < _maxDepth }) then {
-					private _rayPt = _muzzleASL vectorAdd (_dir vectorMultiply _t);
-					private _offZ = _x select 2;
-					private _bodyZ = ((_rayPt select 2) max (_zMin + _offZ)) min (_zMax + _offZ);
-					private _closest = [_p select 0, _p select 1, _bodyZ];
-					private _dPerp = _rayPt distance _closest;
-					private _dz = abs ((_rayPt select 2) - _bodyZ);
-					private _rSafe = [_unit, _t, _isSuppress] call bcombat_fnc_lof_safe_radius;
-					if (_dPerp < _rSafe && { _dz < (_rSafe min 1.5) }) exitWith {
-						_hit = true;
-					};
-				};
-			} forEach _offsets;
-		} else {
-			private _bbox = boundingBoxReal _ent;
-			_bbox params ["_bMin", "_bMax"];
-			private _cx = ((_bMin select 0) + (_bMax select 0)) * 0.5;
-			private _cy = ((_bMin select 1) + (_bMax select 1)) * 0.5;
-			private _cz = ((_bMin select 2) + (_bMax select 2)) * 0.5;
-			private _hx = ((_bMax select 0) - (_bMin select 0)) * 0.5;
-			private _hy = ((_bMax select 1) - (_bMin select 1)) * 0.5;
-			private _centerASL = _ent modelToWorldWorld [_cx, _cy, _cz];
-			private _botASL = _ent modelToWorldWorld [_cx, _cy, _bMin select 2];
-			private _topASL = _ent modelToWorldWorld [_cx, _cy, _bMax select 2];
-			private _zMin = (_botASL select 2) min (_topASL select 2);
-			private _zMax = (_botASL select 2) max (_topASL select 2);
-
-			private _axisX = (_ent modelToWorldWorld [_cx + 1, _cy, _cz]) vectorDiff _centerASL;
-			private _axisY = (_ent modelToWorldWorld [_cx, _cy + 1, _cz]) vectorDiff _centerASL;
-			private _projHalfPerp = (abs (_axisX vectorDotProduct _perp2D) * _hx) + (abs (_axisY vectorDotProduct _perp2D) * _hy);
-			private _projHalfFwd = (abs (_axisX vectorDotProduct _dir) * _hx) + (abs (_axisY vectorDotProduct _dir) * _hy);
-
-			private _vel = velocity _ent;
-			private _velMag = vectorMagnitude _vel;
-			private _offsets = [[0, 0, 0]];
-			if (_velMag > 0.5) then {
-				_offsets pushBack (_vel vectorMultiply (0.35 min (3.5 / _velMag)));
-			};
-
-			{
-				private _p = _centerASL vectorAdd _x;
-				private _t = (_p vectorDiff _muzzleASL) vectorDotProduct _dir;
-				if ((_t + _projHalfFwd) > 0.15 && { (_t - _projHalfFwd) < _maxDepth }) then {
-					private _tEval = (_t max 0.15) min _maxDepth;
-					private _rayPt = _muzzleASL vectorAdd (_dir vectorMultiply _tEval);
-					private _offZ = _x select 2;
-					private _bodyZ = ((_rayPt select 2) max (_zMin + _offZ)) min (_zMax + _offZ);
-					private _dHoriz = _rayPt distance2D _p;
-					private _dz = abs ((_rayPt select 2) - _bodyZ);
-					private _rSafe = [_unit, _tEval, _isSuppress] call bcombat_fnc_lof_safe_radius;
-					if (_dHoriz < (_rSafe + _projHalfPerp) && { _dz < (_rSafe min 2.0) }) exitWith {
-						_hit = true;
-					};
-				};
-			} forEach _offsets;
-		};
-
-		if (_hit) then {
-			_blockers pushBackUnique _ent;
-		};
-		_hit
+	if ([_muzzleASL vectorAdd _sideOff, _nearEndASL vectorAdd _sideOff, "near_ray_hit"] call _castRay && { !_collectAll }) exitWith {
+		[false, _blockers, _reason]
 	};
-
-	// 1. Fast squadmate pre-filter.
-	{
-		if ([_x] call _checkCandidate && { !_collectAll }) exitWith {};
-	} forEach (units (group _unit));
-
-	if (!_collectAll && { _blockers isNotEqualTo [] }) exitWith {
-		[false, _blockers, "corridor_group"]
+	if ([_muzzleASL vectorDiff _sideOff, _nearEndASL vectorDiff _sideOff, "near_ray_hit"] call _castRay && { !_collectAll }) exitWith {
+		[false, _blockers, _reason]
 	};
-
-	// 2. Single oriented rectangular corridor query (Arma 3 2.22+ nearEntities area syntax).
-	private _queryTypes = ["CAManBase", "LandVehicle", "Air", "Ship", "StaticWeapon"];
-	private _midAGL = ASLToAGL (_muzzleASL vectorAdd (_dir vectorMultiply (_maxDepth * 0.5)));
-	private _shotAngle = (((_dir select 0) atan2 (_dir select 1)) + 360) mod 360;
-	private _corridorHalfW = ([4.5, 8.0] select _isSuppress) + 12;
-	private _corridorArea = [_midAGL, _corridorHalfW, (_maxDepth * 0.5) + 6, _shotAngle, true];
-	private _near = _corridorArea nearEntities [_queryTypes, false, true, false];
-	{
-		if ([_x] call _checkCandidate && { !_collectAll }) exitWith {};
-	} forEach _near;
-
-	if (!_collectAll && { _blockers isNotEqualTo [] }) exitWith {
-		[false, _blockers, "corridor_near"]
-	};
-
-	// 3. Exact FIRE-LOD ray check (maxResults=4 so thin glass/foliage cannot mask a friendly behind it).
-	private _rayIgnore2 = if (!isNull _enemyObj) then { _enemyObj } else { objNull };
-	private _hits = lineIntersectsSurfaces [_muzzleASL, _targetASL, _unit, _rayIgnore2, true, 4, "FIRE", "NONE"];
-	{
-		private _hitObj = _x select 2;
-		private _hitParent = _x select 3;
-		private _resolved = if (!isNull _hitParent) then { vehicle _hitParent } else { vehicle _hitObj };
-		if (!isNull _resolved && { _resolved != _unit } && { _resolved != _unitVeh } && { [_unit, _resolved] call bcombat_fnc_lof_is_protected }) then {
-			_blockers pushBackUnique _resolved;
-		};
-		if (!_collectAll && { _blockers isNotEqualTo [] }) exitWith {};
-	} forEach _hits;
 
 	if (_blockers isNotEqualTo []) exitWith {
-		[false, _blockers, "ray_hit"]
+		[false, _blockers, _reason]
 	};
 
 	[true, [], "clear"]
@@ -540,10 +422,8 @@ bcombat_fnc_is_lof_clear = {
 	([_unit, _target, _isSuppress, _enemyObj, false, _overrideFeetASL] call bcombat_fnc_lof_eval) select 0
 };
 
-// Verifies that any distinct live engine attack target has a resolved, clear firing corridor.
-// Fails closed when an alternate attack target cannot be resolved via perception (without leaking
-// ground-truth coordinates), since suppressFor takes no target operand and residual native fire
-// may follow getAttackTarget.
+// Verifies that any distinct live engine attack target, when resolved via perception, has a clear LOF ray.
+// Used for suppressFor (which takes no target operand); never fails closed on unseen/stale/radio-only targets.
 bcombat_fnc_lof_is_attack_target_clear = {
 	params [["_unit", objNull, [objNull]], ["_excludeEnemy", objNull, [objNull]], ["_isSuppress", false, [false]]];
 
@@ -553,7 +433,7 @@ bcombat_fnc_lof_is_attack_target_clear = {
 	if (isNull _atk || { _atk == _excludeEnemy } || { !alive _atk }) exitWith { true };
 
 	([_unit, _atk, true] call bcombat_fnc_lof_resolve_endpoint) params ["_atkValid", "_atkASL"];
-	if (!_atkValid) exitWith { false };
+	if (!_atkValid) exitWith { true };
 
 	[_unit, _atkASL, _isSuppress, _atk] call bcombat_fnc_is_lof_clear
 };

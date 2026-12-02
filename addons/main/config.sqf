@@ -216,9 +216,9 @@ private _catCombat = ["bCombat", "Combat & Fire"];
 [
 	"bcombat_allow_lof_safety",
 	"CHECKBOX",
-	["Friendly Line-of-Fire Safety", "Check muzzle-to-target friendly clearance before bCombat issues direct or suppressive fire and recheck active engagements."],
+	["Experimental: Friendly Line-of-Fire Safety", "Opt-in experimental check for muzzle-to-target friendly clearance before bCombat issues direct or suppressive fire and during active engagements."],
 	_catCombat,
-	true,
+	false,
 	1
 ] call CBA_fnc_addSetting;
 

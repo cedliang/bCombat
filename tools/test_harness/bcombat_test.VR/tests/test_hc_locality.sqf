@@ -224,6 +224,9 @@ sleep 0.25;
 // T7 LOF HC locality contract:
 // Transferring a unit to HC1 while LOF-inhibited must clear old-owner state, never leak a permanent
 // FIREWEAPON lock onto HC1, and HC1 must still detect a Server-owned (remote) friendly blocker.
+private _savedLofSafety = bcombat_allow_lof_safety;
+bcombat_allow_lof_safety = true;
+publicVariable "bcombat_allow_lof_safety";
 private _lofAlly = [west, [2530, 2030, 0]] call BCT_spawnUnit;
 _lofAlly allowDamage false;
 removeAllWeapons _lofAlly;
@@ -267,7 +270,7 @@ BCT_hcLofProbe = nil;
 	private _deadline = diag_tickTime + 4;
 	waitUntil {
 		diag_tickTime >= _deadline
-		|| { local _u && { _u getVariable ["bcombat_init_done", false] } && { _u checkAIFeature "FIREWEAPON" } }
+		|| { bcombat_allow_lof_safety && { local _u } && { _u getVariable ["bcombat_init_done", false] } && { _u checkAIFeature "FIREWEAPON" } }
 	};
 	BCT_hcLofProbe = [
 		_u checkAIFeature "FIREWEAPON",
@@ -376,4 +379,6 @@ BCT_hcLockProbe = nil;
 [_unit] call bcombat_fnc_lof_inhibit_clear;
 [_unit checkAIFeature "FIREWEAPON", "T7-04 Server round-trip should restore _unit FIREWEAPON cleanly"] call BCT_assertTrue;
 
+bcombat_allow_lof_safety = _savedLofSafety;
+publicVariable "bcombat_allow_lof_safety";
 [[_unit, _ctrlUnit, _watchTarget, _lofAlly]] call BCT_cleanup;
