@@ -7,6 +7,12 @@ bcombat_suppression_units = [];
 bcombat_suppression_pfh = -1;
 bcombat_lof_units = [];
 bcombat_lof_pfh = -1;
+bcombat_suppress_burst_units = [];
+bcombat_suppress_burst_pfh = -1;
+bcombat_bullet_window_seq = 0;
+// Longest wait for a measured Suppressed pass distance after an unknown-proximity Cause 9 before reacting anyway.
+// On 2.22 dedicated servers, Suppressed for the same round arrives one simulation frame after Cause 9.
+bcombat_bullet_proximity_grace = 0.25;
 
 bcombat_fnc_calc_bullet_penalty = {
 	params [
@@ -363,7 +369,7 @@ bcombat_fnc_bullet_incoming = {
 
 	"bcombat_stats_incoming_bullets1" call bcombat_fnc_increment_player_stat;
 
-	private _proximity = if (_measuredProximity >= 0) then { _measuredProximity } else { _dangerPos distance _unit };
+	// Cause 9's _dangerPos is the shooter's position, not the pass point, so its proximity stays unknown (-1).
 	private _dist = _unit distance _shooter;
 	private _penalty = 0;
 	private _lastSupTime = _unit getVariable ["bcombat_suppression_time", -999];
@@ -376,7 +382,6 @@ bcombat_fnc_bullet_incoming = {
 
 		// Unified three-tier cover classification ("hard" FIRE-occluded, "soft" smoke/foliage, "exposed").
 		([_unit, _shooter] call bcombat_fnc_classify_cover) params ["_coverTier", "_visible"];
-		private _exposed = _coverTier != "hard";
 		private _speed = vectorMagnitude (velocity _unit);
 		private _ang = [_unit, _shooter] call bcombat_fnc_relativeDirTo;
 		private _hdiff = ((getPosASL _shooter) select 2) - ((getPosASL _unit) select 2);
@@ -391,9 +396,12 @@ bcombat_fnc_bullet_incoming = {
 		private _max = _now + 15 + random 15;
 		private _suppressed = [_unit, _penalty, _min, _mid, _max] call bcombat_fnc_suppression_accumulate;
 		private _levelAfterAccum = _unit getVariable ["bcombat_suppression_level", 0];
+		bcombat_bullet_window_seq = bcombat_bullet_window_seq + 1;
+		private _windowId = bcombat_bullet_window_seq;
+		// [time, shooter, proximity, levelBefore, levelAfterAccum, penalty, coverTier, dist, ang, hdiff, suppressed, id, reacted, [visible, speed, silenced]]
 		_unit setVariable [
 			"bcombat_bullet_last_window",
-			[_now, _shooter, _measuredProximity, _levelBefore, _levelAfterAccum, _penalty, _coverTier, _dist, _ang, _hdiff, _suppressed]
+			[_now, _shooter, _measuredProximity, _levelBefore, _levelAfterAccum, _penalty, _coverTier, _dist, _ang, _hdiff, _suppressed, _windowId, false, [_visible, _speed, _isSilenced]]
 		];
 		[_unit, _shooter, true] call bcombat_fnc_react_safe_ambush;
 		if (_penalty > 5) then { [_unit, _shooter] call bcombat_fnc_danger; };
@@ -402,63 +410,58 @@ bcombat_fnc_bullet_incoming = {
 			[_unit, _shooter] call bcombat_fnc_reveal;
 		};
 
-		private _throwSmoke = [_unit, _shooter, _dist] call bcombat_fnc_react_smoke;
-		private _moveToCover = if (!_throwSmoke) then {
-			[_unit, _shooter, _exposed, _dist, _speed] call bcombat_fnc_react_cover
-		} else {
-			false
-		};
-
-		if (!_throwSmoke && { !_moveToCover }) then {
-			[_unit, _shooter, _visible, _dist, _speed, _ang, _isSilenced] call bcombat_fnc_react_return_fire;
-		};
-
-		if (_suppressed) then { [_unit, 1, _shooter] call bcombat_fnc_suppression_react; };
-		[_unit, _shooter, _isSilenced] call bcombat_fnc_react_watch_six;
-	} else {
+		// Choose the window's single reaction from its best proximity estimate. A measured pass reacts now.
+		// An unknown-proximity Cause 9 waits for the Suppressed refinement that normally follows a frame later,
+		// or for the grace to expire, so callback order cannot change smoke/cover/return-fire choices.
 		if (_measuredProximity >= 0) then {
-			private _win = _unit getVariable ["bcombat_bullet_last_window", []];
-			if (count _win >= 11) then {
-				_win params [
-					"_winTime", "_winShooter", "_winProx", "_levelBefore", "_levelAfterAccum",
-					"_prevPenalty", "_winCoverTier", "_winDist", "_winAng", "_winHdiff", "_winSuppressed"
-				];
-				if (
-					_winSuppressed
-					&& { _winTime == _lastSupTime }
-					&& { _winProx < 0 || { _measuredProximity < _winProx } }
-				) then {
-					private _useCover = _winCoverTier;
-					private _useDist = _winDist;
-					private _useAng = _winAng;
-					private _useHdiff = _winHdiff;
-					if (_shooter != _winShooter) then {
-						_useCover = ([_unit, _shooter] call bcombat_fnc_classify_cover) select 0;
-						_useDist = _dist;
-						_useAng = [_unit, _shooter] call bcombat_fnc_relativeDirTo;
-						_useHdiff = ((getPosASL _shooter) select 2) - ((getPosASL _unit) select 2);
+			[_unit, _windowId] call bcombat_fnc_bullet_react;
+		} else {
+			[bcombat_fnc_bullet_react, [_unit, _windowId], bcombat_bullet_proximity_grace] call CBA_fnc_waitAndExecute;
+		};
+	} else {
+		private _win = _unit getVariable ["bcombat_bullet_last_window", []];
+		if (_measuredProximity >= 0 && { count _win >= 14 } && { (_win select 0) == _lastSupTime }) then {
+			_win params [
+				"_winTime", "_winShooter", "_winProx", "_levelBefore", "_levelAfterAccum",
+				"_prevPenalty", "_winCoverTier", "_winDist", "_winAng", "_winHdiff", "_winSuppressed", "_windowId"
+			];
+			if (
+				_winSuppressed
+				&& { _winProx < 0 || { _measuredProximity < _winProx } }
+			) then {
+				private _useCover = _winCoverTier;
+				private _useDist = _winDist;
+				private _useAng = _winAng;
+				private _useHdiff = _winHdiff;
+				if (_shooter != _winShooter) then {
+					_useCover = ([_unit, _shooter] call bcombat_fnc_classify_cover) select 0;
+					_useDist = _dist;
+					_useAng = [_unit, _shooter] call bcombat_fnc_relativeDirTo;
+					_useHdiff = ((getPosASL _shooter) select 2) - ((getPosASL _unit) select 2);
+				};
+				_penalty = [_unit, _shooter, _useCover, _useDist, _useAng, _useHdiff, _measuredProximity] call bcombat_fnc_calc_bullet_penalty;
+				private _replaceExact = (_winProx < 0 && { _winShooter == _shooter });
+				if (_replaceExact || { _penalty > _prevPenalty }) then {
+					private _desiredAccum = ((ceil (_levelBefore + ((100 - _levelBefore) * _penalty / 100))) max 0) min 100;
+					private _curLevel = _unit getVariable ["bcombat_suppression_level", 0];
+					private _newLevel = if (_curLevel == _levelAfterAccum) then {
+						if (_replaceExact) then { _desiredAccum } else { _curLevel max _desiredAccum }
+					} else {
+						(_curLevel + ((_desiredAccum - _levelAfterAccum) max 0)) min 100
 					};
-					_penalty = [_unit, _shooter, _useCover, _useDist, _useAng, _useHdiff, _measuredProximity] call bcombat_fnc_calc_bullet_penalty;
-					private _replaceExact = (_winProx < 0 && { _winShooter == _shooter });
-					if (_replaceExact || { _penalty > _prevPenalty }) then {
-						private _desiredAccum = ((ceil (_levelBefore + ((100 - _levelBefore) * _penalty / 100))) max 0) min 100;
-						private _curLevel = _unit getVariable ["bcombat_suppression_level", 0];
-						private _newLevel = if (_curLevel == _levelAfterAccum) then {
-							if (_replaceExact) then { _desiredAccum } else { _curLevel max _desiredAccum }
-						} else {
-							(_curLevel + ((_desiredAccum - _levelAfterAccum) max 0)) min 100
-						};
-						_unit setVariable ["bcombat_suppression_level", _newLevel];
-						[_unit, _newLevel] call bcombat_fnc_suppression;
-						if (_penalty > 5 && { _prevPenalty <= 5 }) then {
-							[_unit, _shooter] call bcombat_fnc_danger;
-						};
-						_win set [2, _measuredProximity];
-						_win set [4, _desiredAccum];
-						_win set [5, _penalty];
+					_unit setVariable ["bcombat_suppression_level", _newLevel];
+					[_unit, _newLevel] call bcombat_fnc_suppression;
+					if (_penalty > 5 && { _prevPenalty <= 5 }) then {
+						[_unit, _shooter] call bcombat_fnc_danger;
 					};
+					_win set [2, _measuredProximity];
+					_win set [4, _desiredAccum];
+					_win set [5, _penalty];
 				};
 			};
+
+			// The measured pass is the best estimate this window will get: resolve a pending Cause-9 reaction now.
+			[_unit, _windowId] call bcombat_fnc_bullet_react;
 		};
 	};
 
@@ -467,13 +470,46 @@ bcombat_fnc_bullet_incoming = {
 			"bcombat_fnc_bullet_incoming() - Unit=%1, shooter=%2, proximity=%3, distance=%4, penalty=%5, skill=%6",
 			_unit,
 			_shooter,
-			_proximity,
+			_measuredProximity,
 			_dist,
 			_penalty,
 			_unit getVariable "bcombat_skill"
 		];
 		[_msg, 9] call bcombat_fnc_debug;
 	};
+};
+
+// Runs the window's single reaction (smoke -> cover -> return fire, stance dive, group support) once per
+// bullet window, reading the refined suppression level. Stale, superseded, or already-resolved windows are ignored.
+bcombat_fnc_bullet_react = {
+	params [["_unit", objNull, [objNull]], ["_windowId", -1, [0]]];
+
+	if (isNull _unit) exitWith {};
+	private _win = _unit getVariable ["bcombat_bullet_last_window", []];
+	if (count _win < 14 || { (_win select 11) != _windowId } || { _win select 12 }) exitWith {};
+	_win set [12, true];
+
+	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith {};
+
+	_win params ["", "_shooter", "", "", "", "", "_coverTier", "_dist", "_ang", "", "_suppressed", "", "", "_ctx"];
+	_ctx params ["_visible", "_speed", "_isSilenced"];
+	if (isNull _shooter) exitWith {};
+
+	if (alive _shooter) then {
+		private _throwSmoke = [_unit, _shooter, _dist] call bcombat_fnc_react_smoke;
+		private _moveToCover = if (!_throwSmoke) then {
+			[_unit, _shooter, _coverTier != "hard", _dist, _speed] call bcombat_fnc_react_cover
+		} else {
+			false
+		};
+
+		if (!_throwSmoke && { !_moveToCover }) then {
+			[_unit, _shooter, _visible, _dist, _speed, _ang, _isSilenced] call bcombat_fnc_react_return_fire;
+		};
+	};
+
+	if (_suppressed) then { [_unit, 1, _shooter] call bcombat_fnc_suppression_react; };
+	[_unit, _shooter, _isSilenced] call bcombat_fnc_react_watch_six;
 };
 
 bcombat_fnc_suppression_is_active = {
@@ -647,6 +683,16 @@ bcombat_fnc_suppression_refresh_stance = {
 	_timeoutStanceWait
 };
 
+// True when nearby hard cover protects _unit's current posture from _threatASL. Full-height cover always does;
+// low cover only does when the aim-height ray (the same ray incoming fire is classified with) is occluded,
+// so a soldier standing behind a waist-high wall is exposed for both suppression and recovery.
+bcombat_fnc_recovery_cover_protects = {
+	params [["_unit", objNull, [objNull]], ["_threatASL", [], [[]]], ["_enemy", objNull, [objNull]]];
+
+	([_unit, _threatASL, _enemy] call bcombat_fnc_unit_in_cover) params ["_inCover", "_fullHeight"];
+	_inCover && { _fullHeight || { [_threatASL, aimPos _unit, _unit, _enemy] call bcombat_fnc_is_hard_occluded } }
+};
+
 // Evaluates cover-sensitive recovery multiplier from perceived threat context only (1.35 hard cover, 1.0 soft/unknown, 0.75 exposed).
 bcombat_fnc_suppression_recovery_factor = {
 	params [["_unit", objNull, [objNull]]];
@@ -679,7 +725,7 @@ bcombat_fnc_suppression_recovery_factor = {
 				if (_rEnemy != _threatEnemy) then {
 					private _rAnchor = [_unit, _rEnemy] call bcombat_fnc_get_threat_anchor;
 					if (_rAnchor select 0) then {
-						private _rCov = ([_unit, _rAnchor select 1, _rEnemy] call bcombat_fnc_unit_in_cover) select 0;
+						private _rCov = [_unit, _rAnchor select 1, _rEnemy] call bcombat_fnc_recovery_cover_protects;
 						if (!_rCov) then {
 							_threatEnemy = _rEnemy;
 							_threatASL = _rAnchor select 1;
@@ -708,7 +754,7 @@ bcombat_fnc_suppression_recovery_factor = {
 	private _inHardCover = if (!isNil "_nearestInCover") then {
 		_nearestInCover
 	} else {
-		([_unit, _threatASL, _threatEnemy] call bcombat_fnc_unit_in_cover) select 0
+		[_unit, _threatASL, _threatEnemy] call bcombat_fnc_recovery_cover_protects
 	};
 	if (_inHardCover) exitWith { 1.35 };
 	if (!isNull _threatEnemy && { !([_unit, _threatEnemy] call bcombat_fnc_is_visible) }) exitWith { 1.0 };
@@ -723,10 +769,12 @@ bcombat_fnc_suppression_recover = {
 	if (_level <= 0) exitWith { 0 };
 	if (bcombat_penalty_recovery <= 0) exitWith { _level };
 
+	// Pre-T9 pacing (proportional term floored at 1 point/s, so 100 -> 0 in ~100s at defaults), scaled only by
+	// cover context. The floor tapers to 0 with the rate so bcombat_penalty_recovery == 0 freezes the level.
 	private _coverMult = [_unit] call bcombat_fnc_suppression_recovery_factor;
-	private _levelFactor = ((100 - _level) / 100) max 0.25;
-	private _skillFactor = (_unit getVariable ["bcombat_skill", skill _unit]) max 0.2;
-	private _raw = bcombat_penalty_recovery * _levelFactor * _skillFactor * (1 - (damage _unit / 2)) * _coverMult;
+	private _skill = _unit getVariable ["bcombat_skill", skill _unit];
+	private _proportional = bcombat_penalty_recovery * ((100 - _level) / 100) * _skill * (1 - (damage _unit / 2));
+	private _raw = (_proportional max (bcombat_penalty_recovery min 1)) * _coverMult;
 	private _acc = (_unit getVariable ["bcombat_suppression_recover_rem", 0]) + _raw;
 	private _drop = floor _acc;
 	private _newLevel = (_level - _drop) max 0;
@@ -904,6 +952,91 @@ bcombat_fnc_lof_ensure_pfh = {
 	};
 };
 
+// True while _unit may keep laying its bCombat-owned suppressive burst on _enemy.
+// Shared by the always-on burst monitor and the opt-in T7 LOF watcher.
+bcombat_fnc_suppress_burst_owned = {
+	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
+
+	if (
+		!bcombat_allow_suppressive_fire
+		|| { isNull _enemy }
+		|| { !alive _enemy }
+		|| { !([_unit] call bcombat_fnc_is_ai_unit) }
+		|| { !canFire _unit }
+		|| { !([_unit] call bcombat_fnc_may_open_fire) }
+		|| { [_unit] call bcombat_fnc_is_command_busy }
+	) exitWith { false };
+
+	private _asg = assignedTarget _unit;
+	if (!isNull _asg && { _asg != _enemy }) exitWith { false };
+
+	!([_unit, _enemy] call bcombat_fnc_lof_is_protected)
+		&& { isNull (objectParent _enemy) || { !([_unit, objectParent _enemy] call bcombat_fnc_lof_is_protected) } }
+};
+
+// Retires _unit's owned burst for good: stops suppressFor, drops the burst record, prevents a T7 re-arm,
+// and releases the task_fire hold that waits on the burst.
+bcombat_fnc_suppress_burst_end = {
+	params [["_unit", objNull, [objNull]], ["_reason", "", [""]]];
+
+	if (isNull _unit) exitWith {};
+	[_unit] call bcombat_fnc_lof_retire_suppress;
+
+	private _watch = _unit getVariable "bcombat_lof_watch";
+	if (!isNil "_watch" && { _watch isEqualType [] } && { count _watch >= 5 } && { _watch select 1 }) then {
+		_watch set [1, false];
+		_watch set [2, -1];
+	};
+
+	private _fState = _unit getVariable "bcombat_fire_state";
+	if (!isNil "_fState") then { _fState set ["suppressActiveUntil", 0]; };
+
+	[{ format ["T9 suppress burst-end unit=%1 reason=%2 asg=%3", _unit, _reason, assignedTarget _unit] }, 40] call bcombat_fnc_debug;
+};
+
+// Owner-local 0.1s monitor for owned suppressive bursts. Runs whether or not T7 LOF safety is enabled, so
+// a reassigned target or withdrawn firing permission ends the burst promptly instead of at its deadline.
+bcombat_fnc_suppress_burst_tick = {
+	private _now = time;
+	private _remaining = [];
+
+	{
+		private _unit = _x;
+		if (isNull _unit) then { continue };
+		private _burst = _unit getVariable "bcombat_suppress_burst";
+		if (isNil "_burst") then { continue };
+		if (!local _unit) then {
+			_unit setVariable ["bcombat_suppress_burst", nil];
+			continue;
+		};
+
+		_burst params ["_enemy", "_endTime"];
+		if (_now >= _endTime) then {
+			_unit setVariable ["bcombat_suppress_burst", nil];
+			continue;
+		};
+
+		if !([_unit, _enemy] call bcombat_fnc_suppress_burst_owned) then {
+			[_unit, "ownership"] call bcombat_fnc_suppress_burst_end;
+			continue;
+		};
+
+		_remaining pushBack _unit;
+	} forEach bcombat_suppress_burst_units;
+
+	bcombat_suppress_burst_units = _remaining;
+	if (_remaining isEqualTo [] && { bcombat_suppress_burst_pfh != -1 }) then {
+		[bcombat_suppress_burst_pfh] call CBA_fnc_removePerFrameHandler;
+		bcombat_suppress_burst_pfh = -1;
+	};
+};
+
+bcombat_fnc_suppress_burst_ensure_pfh = {
+	if (bcombat_suppress_burst_pfh == -1 && { bcombat_suppress_burst_units isNotEqualTo [] }) then {
+		bcombat_suppress_burst_pfh = [bcombat_fnc_suppress_burst_tick, 0.1] call CBA_fnc_addPerFrameHandler;
+	};
+};
+
 // Registers or updates the unit-owned LOF engagement monitor without resetting active inhibit state.
 // Watch tuple: [_enemy, _isSuppress, _endTime, _directFired, _clearSince]
 bcombat_fnc_lof_watch_set = {
@@ -1025,13 +1158,10 @@ bcombat_fnc_lof_pfh_tick = {
 		private _supASL = [];
 		if (_isSuppress && { _endTime > 0 }) then {
 			private _supValid = false;
-			if (bcombat_allow_suppressive_fire && { !isNull _enemy } && { alive _enemy } && { _mayFire } && { _now < _endTime }) then {
-				private _asg = assignedTarget _unit;
-				if (isNull _asg || { _asg == _enemy }) then {
-					([_unit, _enemy, true] call bcombat_fnc_lof_resolve_endpoint) params ["_v", "_asl"];
-					_supValid = _v;
-					_supASL = _asl;
-				};
+			if (_now < _endTime && { [_unit, _enemy] call bcombat_fnc_suppress_burst_owned }) then {
+				([_unit, _enemy, true] call bcombat_fnc_lof_resolve_endpoint) params ["_v", "_asl"];
+				_supValid = _v;
+				_supASL = _asl;
 			};
 			if (!_supValid) then {
 				[_unit] call bcombat_fnc_lof_retire_suppress;
@@ -1248,6 +1378,10 @@ bcombat_fnc_suppress = {
 	private _endTime = time + _duration;
 	_unit setVariable ["bcombat_lof_suppress_until", _endTime];
 	_unit suppressFor _duration;
+
+	_unit setVariable ["bcombat_suppress_burst", [_enemy, _endTime]];
+	bcombat_suppress_burst_units pushBackUnique _unit;
+	call bcombat_fnc_suppress_burst_ensure_pfh;
 
 	if (
 		bcombat_allow_lof_safety

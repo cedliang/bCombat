@@ -625,6 +625,8 @@ _t3CoverUnit setVariable ["bcombat_suppression_time", -999];
 _t3CoverUnit setVariable ["bcombat_move_to_cover_checktime", -999];
 
 [_t3CoverUnit, _t3CoverShooter, getPosATL _t3CoverUnit] call bcombat_fnc_bullet_incoming;
+// A Cause-9-only window (unknown proximity) reacts once the T9 measured-proximity grace expires.
+[{ ([_t3CoverUnit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover" }, 1.5, 0.05] call BCT_waitUntil;
 
 [[_t3CoverUnit] call bcombat_fnc_task_get_name, "bcombat_fnc_task_move_to_cover", "bullet_incoming should dispatch task_move_to_cover before applying prone lock"] call BCT_assertEqual;
 [(_t3CoverUnit getVariable ["bcombat_suppression_stance_wait", 0]) <= time, "task_move_to_cover under bullet_incoming must not hold a 3s prone stance wait"] call BCT_assertTrue;

@@ -456,14 +456,17 @@ bcombat_fnc_lof_is_attack_target_clear = {
 };
 
 // Cancels bCombat-owned suppressFor if still active; never touches mission-authored suppressFor.
+// _keepBurst retains the owned-burst record across a temporary T7 inhibit so the LOF watcher can re-arm it;
+// every other caller ends the burst for good.
 bcombat_fnc_lof_retire_suppress = {
-	params [["_unit", objNull, [objNull]]];
+	params [["_unit", objNull, [objNull]], ["_keepBurst", false, [false]]];
 
 	if (isNull _unit) exitWith {};
 	if ((_unit getVariable ["bcombat_lof_suppress_until", 0]) > time && { local _unit } && { alive _unit }) then {
 		_unit suppressFor 0;
 	};
 	_unit setVariable ["bcombat_lof_suppress_until", nil];
+	if (!_keepBurst) then { _unit setVariable ["bcombat_suppress_burst", nil]; };
 };
 
 // Idempotently inhibits firing on _unit using a dedicated snapshot key ("bcombat_lof_ai_state")
@@ -477,7 +480,7 @@ bcombat_fnc_lof_inhibit_set = {
 		[_unit, "bcombat_lof_ai_state", ["FIREWEAPON"]] call bcombat_fnc_save_ai_state;
 	};
 
-	[_unit] call bcombat_fnc_lof_retire_suppress;
+	[_unit, true] call bcombat_fnc_lof_retire_suppress;
 
 	if !(_unit getVariable ["bcombat_lof_blocked", false]) then {
 		_unit setVariable ["bcombat_lof_blocked", true];

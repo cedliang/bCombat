@@ -608,10 +608,9 @@ bcombat_fnc_task_fire_engage = {
 		};
 		if (_suppressed) then {
 			[_unit] call bcombat_fnc_lof_inhibit_clear;
-			private _supUntil = _unit getVariable ["bcombat_lof_suppress_until", 0];
-			_state set ["suppressActiveUntil", _supUntil];
-			if (_supUntil > (_state get "engageUntil")) then { _state set ["engageUntil", _supUntil]; };
-			if (_supUntil > (_state get "hardEnd")) then { _state set ["hardEnd", _supUntil]; };
+			// The task loop holds on the live burst record (not a copied deadline), so a burst retired early
+			// for reassignment or withdrawn permission releases the task at once.
+			_state set ["suppressActiveUntil", _unit getVariable ["bcombat_lof_suppress_until", 0]];
 		} else {
 			_state set ["suppressActiveUntil", 0];
 			if (_state getOrDefault ["directActive", false]) then {
@@ -966,8 +965,9 @@ bcombat_fnc_task_fire = {
 
 				private _minEnd = _state get "engageUntil";
 				private _stopped = _state get "paused";
+				// Burst record survives a temporary T7 inhibit (so the hold covers the re-arm) but not ownership loss.
 				private _supActive = time < (_state getOrDefault ["suppressActiveUntil", 0])
-					&& { (_unit getVariable ["bcombat_lof_suppress_until", 0]) > time };
+					&& { ((_unit getVariable ["bcombat_suppress_burst", []]) param [1, 0]) > time };
 
 				if (!_stopped) exitWith {
 					!(_state getOrDefault ["sidestepActive", false]) && { !_supActive } && { time >= _minEnd }
@@ -980,7 +980,7 @@ bcombat_fnc_task_fire = {
 				private _overwatch = _state get "overwatch";
 				private _enemyDist = _state get "enemyDistance";
 
-				if (time >= _t2) exitWith { true };
+				if (time >= _t2 && { !_supActive }) exitWith { true };
 				if (time < _stopCheckDelay) exitWith { false };
 
 				(_overwatch && { ((leader _unit) distance _unit) > (bcombat_stop_overwatch_max_distance select 1) || { leader _unit == _unit } })

@@ -148,6 +148,7 @@ bcombat_fnc_on_unit_local = {
 		_unit setVariable ["bcombat_lof_blocked", nil];
 		_unit setVariable ["bcombat_lof_blocked_since", nil];
 		_unit setVariable ["bcombat_lof_suppress_until", nil];
+		_unit setVariable ["bcombat_suppress_burst", nil];
 		_unit setVariable ["bcombat_lof_sidestep_until", nil];
 		_unit setVariable ["bcombat_lof_sidestep_active", nil];
 	};

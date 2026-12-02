@@ -128,6 +128,8 @@ _unit enableAI "MOVE";
 _unit setVariable ["bcombat_suppression_time", -999];
 _unit setVariable ["bcombat_move_to_cover_checktime", -999];
 [_unit, _enemy, getPosATL _unit] call bcombat_fnc_bullet_incoming;
+// A Cause-9-only window (unknown proximity) reacts once the T9 measured-proximity grace expires.
+[{ ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover" }, 1.5, 0.05] call BCT_waitUntil;
 [(_unit getVariable ["bcombat_suppression_level", 0]) > 5, format ["incoming fire through smoke should build full suppression (level=%1)", _unit getVariable ["bcombat_suppression_level", 0]]] call BCT_assertTrue;
 [[_unit] call bcombat_fnc_task_get_name, "bcombat_fnc_task_move_to_cover", "incoming fire through smoke should still trigger react_cover for known shooter"] call BCT_assertEqual;
 [_unit] call bcombat_fnc_task_clear;
