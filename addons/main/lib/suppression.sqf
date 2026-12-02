@@ -122,10 +122,10 @@ bcombat_fnc_react_cover = {
 	private _nenemy = _unit findNearestEnemy _unit;
 	private _level = _unit getVariable ["bcombat_suppression_level", 0];
 
-	// Unknown enemy: seek cover if exposed or on a road
+	// Unknown enemy: seek cover if exposed
 	if (
 		(isNull _nenemy || { [_unit, _nenemy] call bcombat_fnc_knprec > 5 })
-		&& { !(isHidden _unit) || { (_unit nearRoads 5) isNotEqualTo [] } }
+		&& { !(isHidden _unit) }
 		&& { _dist > 25 }
 	) then {
 		_moveToCover = true;
@@ -133,10 +133,9 @@ bcombat_fnc_react_cover = {
 		if (
 			_dist > 25
 			&& { _exposed }
-			&& { !(isHidden _unit) || { (_unit nearRoads 10) isNotEqualTo [] } }
+			&& { !(isHidden _unit) }
 			&& {
 				_level > 5
-				|| { (_unit nearRoads 5) isNotEqualTo [] }
 				|| { random 50 < _level }
 			}
 			&& { _speed < 3 }
@@ -151,7 +150,7 @@ bcombat_fnc_react_cover = {
 	if (_moveToCover) then {
 		private _anchor = [_unit, _shooter] call bcombat_fnc_get_threat_anchor;
 		_anchor params ["_hasAnchor", "_threatASL"];
-		if (_hasAnchor && { (_unit nearRoads 5) isEqualTo [] }) then {
+		if (_hasAnchor) then {
 			private _curCover = [_unit, _threatASL, _shooter] call bcombat_fnc_unit_in_cover;
 			if (_curCover select 0) then {
 				_unit setVariable [

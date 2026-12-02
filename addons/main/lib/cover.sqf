@@ -589,8 +589,8 @@ bcombat_fnc_find_cover_pos = {
 	private _threatInfo = [_unit, _enemy] call bcombat_fnc_get_threat_anchor;
 	_threatInfo params ["_hasAnchor", "_threatASL"];
 
-	// If already hugging hard cover against the perceived threat (and not on a road), stay put.
-	private _curCover = if (_hasAnchor && { (_unit nearRoads 5) isEqualTo [] }) then {
+	// If already hugging hard cover against the perceived threat, stay put.
+	private _curCover = if (_hasAnchor) then {
 		[_unit, _threatASL, _enemy] call bcombat_fnc_unit_in_cover
 	} else {
 		[false, false, objNull, -1]
