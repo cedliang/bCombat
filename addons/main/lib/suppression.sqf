@@ -773,13 +773,13 @@ bcombat_fnc_lof_watch_set = {
 		-1
 	};
 
-	_unit setVariable ["bcombat_lof_watch", [_enemy, _isSuppress, _endTime, _keepDirect, _clearSince]];
+	_unit setVariable ["bcombat_lof_watch", [_enemy, _isSuppress, _endTime, _keepDirect, _clearSince, -1]];
 	bcombat_lof_units pushBackUnique _unit;
 	call bcombat_fnc_lof_ensure_pfh;
 };
 
 // Stops active LOF engagement monitoring. When _forceRelease is false (normal task exit),
-// retains the watcher only while an outstanding bCombat direct-fire order is still LOF-inhibited.
+// retains a bounded post-task watcher only while an outstanding bCombat direct-fire order is still LOF-inhibited.
 bcombat_fnc_lof_watch_stop = {
 	params [["_unit", objNull, [objNull]], ["_forceRelease", false, [false]]];
 
@@ -801,12 +801,15 @@ bcombat_fnc_lof_watch_stop = {
 	) exitWith {
 		_watch set [1, false];
 		_watch set [2, -1];
+		if ((_watch param [5, -1]) < 0) then {
+			_watch set [5, time + 6.0];
+		};
+		bcombat_lof_units pushBackUnique _unit;
+		call bcombat_fnc_lof_ensure_pfh;
 	};
 
 	_unit setVariable ["bcombat_lof_watch", nil];
-	if (_forceRelease || { ([_unit] call bcombat_fnc_task_get_name) != "bcombat_fnc_task_fire" }) then {
-		[_unit] call bcombat_fnc_lof_inhibit_clear;
-	};
+	[_unit] call bcombat_fnc_lof_inhibit_clear;
 };
 
 // Auto-stopping 0.2s owner-local PFH monitoring active direct/suppressive fire orders and blocked holds.
@@ -825,7 +828,12 @@ bcombat_fnc_lof_pfh_tick = {
 		private _unit = _x;
 		if (isNull _unit) then { continue };
 		private _watch = _unit getVariable "bcombat_lof_watch";
-		if (isNil "_watch" || { !(_watch isEqualType []) } || { count _watch < 5 }) then { continue };
+		if (isNil "_watch" || { !(_watch isEqualType []) } || { count _watch < 5 }) then {
+			if (local _unit && { _unit getVariable ["bcombat_lof_blocked", false] }) then {
+				[_unit] call bcombat_fnc_lof_inhibit_clear;
+			};
+			continue;
+		};
 
 		if (!local _unit) then {
 			_unit setVariable ["bcombat_lof_watch", nil];
@@ -893,6 +901,34 @@ bcombat_fnc_lof_pfh_tick = {
 				[_unit] call bcombat_fnc_lof_inhibit_clear;
 			};
 			continue;
+		};
+
+		// Bounded post-task hold: release if timeout expires, watched target becomes protected, or unit moves on to a new order/target.
+		if (!_inFireTask && { !_isSuppress || { _endTime <= 0 } } && { _wasBlocked } && { _directFired } && { _mayFire }) then {
+			private _postUntil = _watch param [5, -1];
+			private _postRelease = (_postUntil > 0 && { _now >= _postUntil })
+				|| {
+					!isNull _enemy && { alive _enemy } && {
+						([_unit, _enemy] call bcombat_fnc_lof_is_protected)
+							|| { !isNull (objectParent _enemy) && { [_unit, objectParent _enemy] call bcombat_fnc_lof_is_protected } }
+					}
+				}
+				|| {
+					private _cmd = currentCommand _unit;
+					private _atk = getAttackTarget _unit;
+					private _asg = assignedTarget _unit;
+					(_cmd in ["MOVE", "ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"] && { _atk != _enemy } && { _asg != _enemy })
+						|| { !isNull _asg && { _asg != _enemy } && { alive _asg } }
+				};
+			if (_postRelease) then {
+				if (!isNull _enemy && { alive _enemy }) then {
+					[_unit, _enemy] call bcombat_fnc_lof_cancel_fire_order;
+				};
+				_unit setVariable ["bcombat_lof_watch", nil];
+				[_unit] call bcombat_fnc_lof_inhibit_clear;
+				[{ format ["T7 lof post-task-release unit=%1 enemy=%2 cmd=%3 atk=%4 asg=%5", _unit, _enemy, currentCommand _unit, getAttackTarget _unit, assignedTarget _unit] }, 8] call bcombat_fnc_debug;
+				continue;
+			};
 		};
 
 		// 2. Ray evaluation (direct, hidden-direct, suppression, post-task hold, resolved alternate getAttackTarget for suppress)

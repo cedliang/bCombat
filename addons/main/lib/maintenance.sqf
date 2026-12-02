@@ -183,6 +183,21 @@ bcombat_fnc_maintenance_tick = {
 		};
 
 		if ([_unit] call bcombat_fnc_is_ai_unit) then {
+			// Self-heal any orphaned LOF inhibit without a live watcher or when LOF safety is disabled.
+			if (
+				_unit getVariable ["bcombat_lof_blocked", false]
+				&& {
+					!bcombat_allow_lof_safety
+						|| { isNil { _unit getVariable "bcombat_lof_watch" } }
+						|| { !(_unit in bcombat_lof_units) }
+						|| { bcombat_lof_pfh == -1 }
+				}
+			) then {
+				_unit setVariable ["bcombat_lof_watch", nil];
+				[_unit] call bcombat_fnc_lof_inhibit_clear;
+				[{ format ["T7 lof maintenance-heal unit=%1", _unit] }, 8] call bcombat_fnc_debug;
+			};
+
 			// Apply composed skills atomically so scheduled ticks cannot race unscheduled suppression_end.
 			isNil {
 				if ([_unit] call bcombat_fnc_is_ai_unit) then {

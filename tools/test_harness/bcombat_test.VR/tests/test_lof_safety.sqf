@@ -759,6 +759,7 @@ _holdWp setWaypointCompletionRadius 1.0;
 _ssGrp setCurrentWaypoint _holdWp;
 [[_ssUnit, _ssEnemy, [_ssBlocker], false] call bcombat_fnc_lof_find_sidestep_pos, [], "sidestep must respect tight HOLD waypoint completion radius"] call BCT_assertEqual;
 deleteWaypoint _holdWp;
+sleep 0.1;
 
 // 4c. Live opt-in sidestep execution -> steps ~2m laterally, clears corridor, and opens fire!
 _ssUnit setPosATL [4500, 4200, 0];
@@ -1076,6 +1077,72 @@ _t3Shooter setVariable ["bcombat_fire_stopped", nil];
 [_t3Shooter, "bcombat_stop_ai_state"] call bcombat_fnc_restore_ai_state;
 _t3Shooter doTarget objNull;
 _t3Shooter doWatch objNull;
+
+// T7-08: Stuck-LOF guards: protected target release, post-task target switch release,
+// bounded post-task timeout, and maintenance self-heal of orphaned bcombat_lof_blocked.
+_t3Grp setCombatMode "YELLOW";
+_t3Friend setPosATL [4870, 4220, 0];
+[_t3Shooter, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_t3EnemyA, 1]] call bcombat_fnc_task_set;
+private _t708State = _t3Shooter getVariable ["bcombat_fire_state", createHashMap];
+private _t708Direct = [{ _t708State getOrDefault ["directActive", false] }, 3, 0.05] call BCT_waitUntil;
+[_t708Direct, "T7-08 shooter should enter directActive on clear A before captive test"] call BCT_assertTrue;
+_t3Friend setPosATL [4850, 4225, 0];
+private _t708Blocked = [{ (_t3Shooter getVariable ["bcombat_lof_blocked", false]) && { !(_t3Shooter checkAIFeature "FIREWEAPON") } }, 2, 0.05] call BCT_waitUntil;
+[_t708Blocked, "T7-08 friendly on A's ray should inhibit shooter"] call BCT_assertTrue;
+
+// 8a. Watched enemy turning captive/protected must exit task_fire and release LOF hold (never stick on target_protected)
+_t3EnemyA setCaptive true;
+private _t708CaptiveReleased = [{
+	!([_t3Shooter] call bcombat_fnc_has_task)
+		&& { !(_t3Shooter getVariable ["bcombat_lof_blocked", false]) }
+		&& { _t3Shooter checkAIFeature "FIREWEAPON" }
+}, 3, 0.05] call BCT_waitUntil;
+[_t708CaptiveReleased, "T7-08 watched enemy turning captive must exit task_fire and release FIREWEAPON"] call BCT_assertTrue;
+_t3EnemyA setCaptive false;
+
+// 8b. Post-task hold must release when unit switches assignedTarget to another live enemy
+_t3Friend setPosATL [4870, 4220, 0];
+[_t3Shooter, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_t3EnemyA, 1]] call bcombat_fnc_task_set;
+private _t708State2 = _t3Shooter getVariable ["bcombat_fire_state", createHashMap];
+[{ _t708State2 getOrDefault ["directActive", false] }, 3, 0.05] call BCT_waitUntil;
+_t3Friend setPosATL [4850, 4225, 0];
+[{ (_t3Shooter getVariable ["bcombat_lof_blocked", false]) && { !(_t3Shooter checkAIFeature "FIREWEAPON") } }, 2, 0.05] call BCT_waitUntil;
+[_t3Shooter] call bcombat_fnc_task_clear;
+[_t3Shooter checkAIFeature "FIREWEAPON", "T7-08b task_clear while blocked should enter post-task hold"] call BCT_assertFalse;
+_t3Shooter doTarget _t3EnemyB;
+private _t708SwitchReleased = [{
+	!(_t3Shooter getVariable ["bcombat_lof_blocked", false])
+		&& { _t3Shooter checkAIFeature "FIREWEAPON" }
+		&& { isNil { _t3Shooter getVariable "bcombat_lof_watch" } }
+}, 2, 0.05] call BCT_waitUntil;
+[_t708SwitchReleased, "T7-08b post-task hold must release when unit switches assignedTarget to another enemy"] call BCT_assertTrue;
+_t3Shooter doTarget objNull;
+
+// 8c. Post-task hold must expire once its bounded deadline passes even if old blocker remains
+_t3Friend setPosATL [4870, 4220, 0];
+[_t3Shooter, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_t3EnemyA, 1]] call bcombat_fnc_task_set;
+private _t708State3 = _t3Shooter getVariable ["bcombat_fire_state", createHashMap];
+[{ _t708State3 getOrDefault ["directActive", false] }, 3, 0.05] call BCT_waitUntil;
+_t3Friend setPosATL [4850, 4225, 0];
+[{ (_t3Shooter getVariable ["bcombat_lof_blocked", false]) && { !(_t3Shooter checkAIFeature "FIREWEAPON") } }, 2, 0.05] call BCT_waitUntil;
+[_t3Shooter] call bcombat_fnc_task_clear;
+private _t708Watch = _t3Shooter getVariable ["bcombat_lof_watch", []];
+[(_t708Watch param [5, -1]) > time, "T7-08c post-task hold should stamp a bounded expiry deadline"] call BCT_assertTrue;
+_t708Watch set [5, time - 0.1];
+private _t708Expired = [{
+	!(_t3Shooter getVariable ["bcombat_lof_blocked", false])
+		&& { _t3Shooter checkAIFeature "FIREWEAPON" }
+		&& { isNil { _t3Shooter getVariable "bcombat_lof_watch" } }
+}, 2, 0.05] call BCT_waitUntil;
+[_t708Expired, "T7-08c expired post-task hold must release FIREWEAPON even while blocker remains"] call BCT_assertTrue;
+
+// 8d. Maintenance tick must self-heal an orphaned bcombat_lof_blocked without an active watcher
+[_t3Shooter] call bcombat_fnc_lof_inhibit_set;
+[_t3Shooter getVariable ["bcombat_lof_blocked", false] && { !(_t3Shooter checkAIFeature "FIREWEAPON") }, "T7-08d setup should inhibit shooter without watcher"] call BCT_assertTrue;
+call bcombat_fnc_maintenance_tick;
+[!(_t3Shooter getVariable ["bcombat_lof_blocked", false]) && { _t3Shooter checkAIFeature "FIREWEAPON" }, "T7-08d maintenance_tick must heal orphaned bcombat_lof_blocked and restore FIREWEAPON"] call BCT_assertTrue;
+_t3Friend setPosATL [4870, 4220, 0];
+_t3Grp setCombatMode "BLUE";
 
 // =========================================================================
 // Cleanup & Setting Restoration

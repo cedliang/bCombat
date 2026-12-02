@@ -485,7 +485,7 @@ bcombat_fnc_task_fire_engage = {
 		([_unit, _enemy, false, _enemy, bcombat_allow_lof_sidestep] call bcombat_fnc_lof_eval) params ["_lofClear", "_lofBlockers", "_lofReason"];
 		if (!_lofClear) exitWith {
 			private _prevWatch = _unit getVariable "bcombat_lof_watch";
-			private _hasPrevDirect = !isNil "_prevWatch" && { _prevWatch isEqualType [] } && { count _prevWatch >= 5 } && { _prevWatch select 3 };
+			private _hasPrevDirect = !isNil "_prevWatch" && { _prevWatch isEqualType [] } && { count _prevWatch >= 5 } && { _prevWatch select 3 } && { (_prevWatch select 0) == _enemy };
 			private _hasDirect = (_state getOrDefault ["directActive", false]) || { _hasPrevDirect && { _unit getVariable ["bcombat_lof_blocked", false] } };
 			private _hadSuppress = (_unit getVariable ["bcombat_lof_suppress_until", 0]) > time;
 
@@ -913,7 +913,12 @@ bcombat_fnc_task_fire = {
 				if (_state getOrDefault ["lofRejected", false]) exitWith { true };
 
 				private _curEnemy = _state get "enemy";
-				if (isNull _curEnemy || { !alive _curEnemy }) exitWith { true };
+				if (
+					isNull _curEnemy
+					|| { !alive _curEnemy }
+					|| { !([_unit, _curEnemy] call bcombat_fnc_is_enemy) }
+					|| { [_unit, _curEnemy] call bcombat_fnc_lof_is_protected }
+				) exitWith { true };
 
 				if (_state getOrDefault ["sidestepActive", false]) then {
 					[_unit, _state] call bcombat_fnc_task_fire_step_sidestep;
