@@ -145,7 +145,12 @@ bcombat_fnc_debug_unit_sample = {
 	private _moveLabel = if (time - _issued <= 20) then {
 		format [" | last %1 %2s", _lastMove, floor (time - _issued)]
 	} else { "" };
-	[_level, format ["%1 | task %2 | FSM %3 | sup %4%5%6%7", _cmd, _taskLabel, _danger, _level, _coverLabel, _pauseLabel, _moveLabel]]
+	private _lofLabel = if (_unit getVariable ["bcombat_lof_sidestep_active", false]) then {
+		" | LOF sidestep"
+	} else {
+		["", " | LOF blocked"] select (_unit getVariable ["bcombat_lof_blocked", false])
+	};
+	[_level, format ["%1 | task %2 | FSM %3 | sup %4%5%6%7%8", _cmd, _taskLabel, _danger, _level, _coverLabel, _pauseLabel, _lofLabel, _moveLabel]]
 };
 
 // One batched request per observing client. Only owners of nearby soldiers reply.

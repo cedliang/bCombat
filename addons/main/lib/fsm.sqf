@@ -292,6 +292,11 @@ bcombat_fnc_danger_handle_queue = {
 			}
 		}
 	) then {
+		if !([_unit, _topEnemy, false] call bcombat_fnc_lof_can_dispatch) exitWith {
+			"bcombat_stats_lof_blocked" call bcombat_fnc_increment_player_stat;
+			[{ format ["T7 lof danger-blocked unit=%1 enemy=%2 cause=%3 dist=%4", _unit, _topEnemy, _topCause, _dist] }, 8] call bcombat_fnc_debug;
+		};
+
 		if (bcombat_debug_enable && { 8 in bcombat_debug_levels }) then {
 			private _msg = format ["danger.fsm - OPEN FIRE: unit=%1, enemy=%2, distance=%3, angle=%4", _unit, _topEnemy, _dist, _ang];
 			[_msg, 8] call bcombat_fnc_debug;

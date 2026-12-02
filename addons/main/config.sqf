@@ -214,6 +214,24 @@ private _catCombat = ["bCombat", "Combat & Fire"];
 ] call CBA_fnc_addSetting;
 
 [
+	"bcombat_allow_lof_safety",
+	"CHECKBOX",
+	["Friendly Line-of-Fire Safety", "Check muzzle-to-target friendly clearance before bCombat issues direct or suppressive fire and recheck active engagements."],
+	_catCombat,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_allow_lof_sidestep",
+	"CHECKBOX",
+	["Experimental: LOF Micro-Sidestep", "When line of fire is blocked solely by a stationary adjacent squadmate within 3m, allow an unsuppressed soldier to step ~2m sideways to clear their firing lane."],
+	_catCombat,
+	false,
+	1
+] call CBA_fnc_addSetting;
+
+[
 	"bcombat_allow_fire_back_group",
 	"CHECKBOX",
 	["Group Mutual Support Fire", "Allow groupmates to return fire on enemies threatening a nearby squadmate."],

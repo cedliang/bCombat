@@ -65,6 +65,7 @@ HC_TESTS: tuple[str, ...] = (
 DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_phase2_cover_stance": 30.0,
     "test_perception": 23.0,
+    "test_lof_safety": 22.0,
     "test_tasks": 17.0,
     "test_throwables": 14.0,
     "test_suppression_fsm": 11.0,

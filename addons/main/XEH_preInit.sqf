@@ -12,6 +12,7 @@ bcombat_preinit_done = true;
 bcombat_name = "bcombat AI Infantry mod";
 bcombat_short_name = "bcombat";
 bcombat_version = BCOMBAT_VERSION_STR;
+bcombat_has_fireweapon_ai = (productVersion param [2, 0]) >= 218;
 
 bcombat_fnc_get_role = {
 	if (isDedicated) exitWith { "DEDICATED" };

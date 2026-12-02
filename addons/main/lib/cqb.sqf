@@ -30,10 +30,15 @@ bcombat_fnc_cqb = {
 			private _targets = [_unit, _maxdist, _params] call bcombat_fnc_targets;
 			private _target = objNull;
 			private _targetDistSqr = 1000000;
+			private _watchTarget = objNull;
+			private _watchDistSqr = 1000000;
+			private _sidestepTarget = objNull;
+			private _sidestepDistSqr = 1000000;
 
 			if (_targets isNotEqualTo []) then {
 				private _curAssigned = assignedTarget _unit;
 				private _curAssignedVis = !isNull _curAssigned && { [_unit, _curAssigned] call bcombat_fnc_is_visible };
+				private _curAssignedClear = _curAssignedVis && { [_unit, _curAssigned, false, _curAssigned] call bcombat_fnc_is_lof_clear };
 
 				{
 					if (
@@ -46,19 +51,39 @@ bcombat_fnc_cqb = {
 						private _distSqr = _unit distanceSqr _x;
 						if (
 							(isNull _curAssigned || { _x == _curAssigned } || { !_curAssignedVis })
-							&& { _distSqr < _targetDistSqr }
+							&& { _distSqr < _watchDistSqr }
 						) then {
-							_target = _x;
-							_targetDistSqr = _distSqr;
+							_watchTarget = _x;
+							_watchDistSqr = _distSqr;
+						};
+
+						if ([_unit, _x, false, _x] call bcombat_fnc_is_lof_clear) then {
+							if (
+								(isNull _curAssigned || { _x == _curAssigned } || { !_curAssignedClear })
+								&& { _distSqr < _targetDistSqr }
+							) then {
+								_target = _x;
+								_targetDistSqr = _distSqr;
+							};
+						} else {
+							if (bcombat_allow_lof_sidestep && { _distSqr < _sidestepDistSqr } && { [_unit, _x, false] call bcombat_fnc_lof_can_dispatch }) then {
+								_sidestepTarget = _x;
+								_sidestepDistSqr = _distSqr;
+							};
 						};
 					};
 				} forEach _targets;
 			};
 
+			if (isNull _target && { !isNull _sidestepTarget }) then {
+				_target = _sidestepTarget;
+			};
+
 			private _mayFire = [_unit] call bcombat_fnc_may_open_fire;
-			if (!(isNull _target) && { _mayFire }) then {
-				_unit glanceAt _target;
-				_unit doWatch _target;
+			private _focus = [_target, _watchTarget] select (isNull _target);
+			if (!(isNull _focus) && { _mayFire }) then {
+				_unit glanceAt _focus;
+				_unit doWatch _focus;
 			};
 
 			if (
@@ -71,6 +96,7 @@ bcombat_fnc_cqb = {
 				&& { !([_unit] call bcombat_fnc_has_task) }
 				&& { [_unit, _target] call bcombat_fnc_knprec < 2 }
 				&& { [_unit, _target] call bcombat_fnc_relativeDirTo < 104 }
+				&& { [_unit, _target, false] call bcombat_fnc_lof_can_dispatch }
 			) then {
 				[_unit, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_target, 1]] call bcombat_fnc_task_set;
 			};

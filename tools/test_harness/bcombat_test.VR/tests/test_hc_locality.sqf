@@ -221,4 +221,87 @@ if (_retOrigSkill isEqualType [] && { count _retOrigSkill == count _origSkill })
 sleep 0.25;
 [getForcedSpeed _unit, -1, "speed restoration should survive engine updates after locality returns"] call BCT_assertEqual;
 
-[[_unit, _watchTarget]] call BCT_cleanup;
+// T7 LOF HC locality contract:
+// Transferring a unit to HC1 while LOF-inhibited must clear old-owner state, never leak a permanent
+// FIREWEAPON lock onto HC1, and HC1 must still detect a Server-owned (remote) friendly blocker.
+private _lofAlly = [west, [2500, 2030, 0]] call BCT_spawnUnit;
+_lofAlly allowDamage false;
+removeAllWeapons _lofAlly;
+_lofAlly disableAI "ALL";
+_lofAlly setUnitPos "UP";
+_watchTarget setPosATL [2500, 2080, 0];
+_watchTarget setCaptive false;
+_unit setPosATL [2500, 2000, 0];
+_unit setDir (_unit getDir _watchTarget);
+_unit doWatch (ASLToAGL (eyePos _watchTarget));
+_unit reveal [_watchTarget, 4];
+_grp setCombatMode "YELLOW";
+
+private _lofStarted = [_unit, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_watchTarget, 1]] call bcombat_fnc_task_set;
+[_lofStarted, "T7 HC test fire task should start on server"] call BCT_assertTrue;
+private _lofInhibited = [{
+	(_unit getVariable ["bcombat_lof_blocked", false])
+		&& { !bcombat_has_fireweapon_ai || { !(_unit checkAIFeature "FIREWEAPON") } }
+}, 3, 0.05] call BCT_waitUntil;
+[_lofInhibited, "T7 fire task should enter LOF-inhibited state before HC transfer"] call BCT_assertTrue;
+
+private _lofTransfer = false;
+isNil {
+	_grp setCombatMode "BLUE";
+	_lofTransfer = _grp setGroupOwner _hcOwner;
+};
+[_lofTransfer, "setGroupOwner to HC1 while LOF-inhibited should return true"] call BCT_assertTrue;
+
+private _lofTransferred = [{ !local _unit && { owner _unit == _hcOwner } }, 10, 0.1] call BCT_waitUntil;
+[_lofTransferred, "unit should transfer to HC1 while LOF-inhibited"] call BCT_assertTrue;
+[isNil { _unit getVariable "bcombat_lof_blocked" }, "old owner should clear bcombat_lof_blocked on locality loss"] call BCT_assertTrue;
+
+BCT_hcLofProbe = nil;
+[[_unit, _watchTarget], {
+	params ["_u", "_t"];
+	private _deadline = diag_tickTime + 4;
+	waitUntil {
+		diag_tickTime >= _deadline
+		|| { local _u && { _u getVariable ["bcombat_init_done", false] } && { !bcombat_has_fireweapon_ai || { _u checkAIFeature "FIREWEAPON" } } }
+	};
+	BCT_hcLofProbe = [
+		if (bcombat_has_fireweapon_ai) then { _u checkAIFeature "FIREWEAPON" } else { true },
+		[_u, _t, false, _t] call bcombat_fnc_is_lof_clear
+	];
+	publicVariableServer "BCT_hcLofProbe";
+}] remoteExec ["spawn", _hcOwner];
+
+private _hcLofRec = [{ !isNil "BCT_hcLofProbe" }, 8, 0.1] call BCT_waitUntil;
+[_hcLofRec, "HC1 should respond to T7 LOF probe"] call BCT_assertTrue;
+if (_hcLofRec) then {
+	BCT_hcLofProbe params ["_hcFireWeapon", "_hcClearWithRemoteAlly"];
+	[_hcFireWeapon, "HC1 must not inherit a leaked FIREWEAPON lock after mid-inhibit transfer"] call BCT_assertTrue;
+	[_hcClearWithRemoteAlly, "HC1 LOF check must detect a Server-owned remote friendly on the firing line"] call BCT_assertFalse;
+};
+BCT_hcLofProbe = nil;
+
+// Move the Server-owned ally clear of the lane and confirm HC1 sees a clear corridor.
+_lofAlly setPosATL [2530, 2030, 0];
+sleep 0.3;
+[[_unit, _watchTarget], {
+	params ["_u", "_t"];
+	private _deadline = diag_tickTime + 3;
+	waitUntil {
+		diag_tickTime >= _deadline || { [_u, _t, false, _t] call bcombat_fnc_is_lof_clear }
+	};
+	BCT_hcLofProbe = [_u, _t, false, _t] call bcombat_fnc_is_lof_clear;
+	publicVariableServer "BCT_hcLofProbe";
+}] remoteExec ["spawn", _hcOwner];
+private _hcLofClearRec = [{ !isNil "BCT_hcLofProbe" }, 8, 0.1] call BCT_waitUntil;
+[_hcLofClearRec && { BCT_hcLofProbe }, "HC1 LOF check should clear once remote Server-owned ally moves aside"] call BCT_assertTrue;
+BCT_hcLofProbe = nil;
+
+private _lofReturn = _grp setGroupOwner 2;
+[_lofReturn, "setGroupOwner back to server after T7 HC check should return true"] call BCT_assertTrue;
+private _lofReturned = [{ local _unit && { _unit getVariable ["bcombat_init_done", false] } }, 10, 0.1] call BCT_waitUntil;
+[_lofReturned, "unit should return to server after T7 HC check"] call BCT_assertTrue;
+if (bcombat_has_fireweapon_ai) then {
+	[_unit checkAIFeature "FIREWEAPON", "FIREWEAPON should remain enabled on Server after T7 round-trip"] call BCT_assertTrue;
+};
+
+[[_unit, _watchTarget, _lofAlly]] call BCT_cleanup;

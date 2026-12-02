@@ -2,7 +2,7 @@
 
 > **Baseline**: Audited against `v1.19` (`3a3d831`, post-[`refactor_roadmap.md`](./refactor_roadmap.md) completion). With MP/HC locality contracts, CBA Settings, modular `addons/main/lib/*.sqf` domains, thin FSM wrappers, and the Dockerized Dedicated + HC VR test harness in place, bCombat is ready to evolve from a stabilized 2014 port into a modern, decisive, mission-friendly **individual infantry tactical AI** for Arma 3 (`2.14+`).
 >
-> **Progress**: **Phase 1 (`T1`–`T3`)**, **Phase 2 (`T4`–`T6` + player-led micro-cover)**, and **`T8`** are **Complete** (verified 18/18 passing on Dedicated Server + Headless Client with zero RPT errors). Remaining phases: **Phase 3 (`T7`, `T9`, `T10`)** and **Phase 4 (`T11`–`T12`)**.
+> **Progress**: **Phase 1 (`T1`–`T3`)**, **Phase 2 (`T4`–`T6` + player-led micro-cover)**, **`T7`**, and **`T8`** are **Complete** (verified 19/19 passing on Dedicated Server + Headless Client with zero RPT errors). Remaining phases: **Phase 3 (`T9`, `T10`)** and **Phase 4 (`T11`–`T12`)**.
 
 ---
 
@@ -43,7 +43,7 @@ To prevent feature sprawl and mission interference, bCombat will **not** impleme
 2. **Waypoint-Guarded Target & Chase (`T2` — Done)**: Keep `bcombat_allow_targeting` enabled by default (`[100, 250]`), strictly guarded by `bcombat_fnc_can_reposition` and active waypoint bounds (protecting `HOLD`/`SENTRY`/`GUARD` and non-combat waypoints like `GET IN`/`LOAD`/`UNLOAD`). For AI-led groups with no active waypoint, permit investigation (`bcombat_investigate_max_distance`, default `250m`) and pursuit (`bcombat_waypointless_chase_radius`, default `500m`) under one default-on CBA toggle (`bcombat_allow_waypointless_chase`). When a formation leader pursues a lost contact, free formation followers accompany them via `doFollow`.
 3. **Pure-SQF Suppression State (`T3` — Done)**: Retired `addons/main/fsm/suppression.fsm` in favor of pure unscheduled SQF (`lib/suppression.sqf` + CBA Per-Frame Handler), leaving `danger.fsm` as the sole engine `.fsm` file and eliminating FSM/SQF race conditions and split state variables.
 4. **Safe Building Cover Enabled by Default (`T5` — Done)**: Enabled `bcombat_cover_radius_building` by default (`25m`) alongside occlusion-scored, floor-aware, multi-unit safe building cover selection (`bcombat_cover_radius = [40, 25]`).
-5. **Experimental LOF Micro-Sidestep (`T7`)**: Enforce friendly Line-of-Fire hold-fire by default, and ship the `~2m` lateral sidestep behind an experimental default-`false` CBA setting (`bcombat_allow_lof_sidestep`) with potential to promote it later.
+5. **Experimental LOF Micro-Sidestep (`T7` — Done)**: Enforced friendly Line-of-Fire hold-fire by default (`bcombat_allow_lof_safety = true`), and shipped the `~2m` lateral sidestep behind an experimental default-`false` CBA setting (`bcombat_allow_lof_sidestep`) with potential to promote it later.
 6. **Player-Led Squad Micro-Cover *(Done)* & Engage-at-Will *(Deferred)*:** Enabled individual cover for player-led subordinates (`bcombat_allow_player_group_cover = true`), sharing the exact same `bcombat_cover_radius` and cohesion limit as AI squads (including while executing `"ATTACK"` / `"ATTACKFIRE"` / `"FIRE"` under Engage at Will) while strictly honoring explicit player `STOP`, `Move`, busy orders (`GET IN`/`HEAL`/etc.), and `1-1` Return to Formation cancellations. Autonomous chase/pursuit (`try_chase_target`) remains AI-led only.
 
 ---
@@ -338,17 +338,16 @@ flowchart TD
 
 ### Phase 3 — Smart Firing, Friendly LOF Safety, Perception & Suppression Modernization
 
-#### T7. Friendly Line-of-Fire (LOF) Corridor Check
+#### ✅ T7. Friendly Line-of-Fire (LOF) Corridor Check
+- **Status**: **Complete** (`test_lof_safety.sqf`, `test_hc_locality.sqf`, `test_settings_init.sqf`).
 - **Goal**: Prevent friendly-fire casualties behaviorally by verifying friendly clearance before bCombat forces `doFire` or `suppressFor`.
-- **Files**: `addons/main/lib/geometry.sqf`, `addons/main/lib/fsm.sqf`, `addons/main/lib/suppression.sqf`, `addons/main/lib/task.sqf`, `addons/main/lib/cqb.sqf`
-- **Proposed Design**:
-  - Implement `bcombat_fnc_is_lof_clear`:
-    1. Fast geometric pre-filter over nearby friendlies (squadmates first via `units group _unit`, plus `nearEntities ["CAManBase", ...]` when needed): for any friendly $\mathbf{f}$ with $0 < (\mathbf{f} - \mathbf{u}) \cdot \hat{\mathbf{d}} < d_{\text{target}} + 3\text{ m}$, compute perpendicular distance $d_\perp$ from the muzzle-to-target segment.
-    2. Reject fire if $d_\perp < r_{\text{safe}}$, where $r_{\text{safe}}$ scales with dispersion mode: `~0.85m + 0.015 * dist` for aimed direct `doFire`, widening to `~2.0m + 0.035 * dist` for `bcombat_fnc_suppress` (`suppressFor`) and suppressed/low-accuracy shooters.
-    3. Also reject if `lineIntersectsSurfaces [_muzzleASL, _targetAimASL, _unit, _enemy, true, 1, "FIRE", "NONE"]` hits a friendly `CAManBase` or friendly occupied vehicle.
-  - Integrate `bcombat_fnc_is_lof_clear` into `danger_handle_queue`, `react_return_fire`, `react_watch_six`, `cqb`, `task_fire` (including mid-burst check!), and `bcombat_fnc_suppress`.
-  - **Experimental micro-sidestep (default `false`, opt-in CBA setting)**: Add `bcombat_allow_lof_sidestep` (default `false`) so that when an unsuppressed unit with `can_reposition` has LOF blocked solely by an adjacent stationary squadmate within `3m`, opting in allows a `~2m` lateral step to clear its sector of fire, with potential to promote to default once battle-tested.
-- **Tests**: Add `test_lof_safety.sqf`: place a friendly unit directly on the line between shooter and enemy; assert `danger_handle_queue`, `watch_six`, `cqb`, and `bcombat_fnc_suppress` all hold fire until the friendly clears the corridor.
+- **Files**: `addons/main/XEH_preInit.sqf`, `addons/main/XEH_postInit.sqf`, `addons/main/config.sqf`, `addons/main/lib/geometry.sqf`, `addons/main/lib/fsm.sqf`, `addons/main/lib/suppression.sqf`, `addons/main/lib/cqb.sqf`, `addons/main/lib/event_handlers.sqf`, `addons/main/lib/task.sqf`, `addons/main/lib/unit.sqf`, `addons/main/lib/debug.sqf`
+- **Implemented**:
+  - Added `bcombat_allow_lof_safety` (default `true`) and experimental `bcombat_allow_lof_sidestep` (default `false`) global CBA settings in `Combat & Fire`, plus Arma 3 `2.18+` capability detection (`bcombat_has_fireweapon_ai`) preserving `2.14+` compatibility.
+  - Implemented `bcombat_fnc_lof_eval` / `bcombat_fnc_is_lof_clear` (`lib/geometry.sqf`) in ASL with stance-adaptive muzzle estimation, depth-based direct (`0.85 + 0.015*t`, widening under suppression/low accuracy, capped at `4.5m`) and suppressive (`2.0 + 0.035*t`, near-muzzle abreast-cone clamp, capped at `8.0m`) corridors, `+3m` post-target margin, infantry `[feetZ+0.15, eyeZ+0.20]` vertical span with stacked-floor vertical cap (`<= 1.5m`), `0.35s` moving-ally crossing lead, oriented 2D/ASL vehicle bounds with living-crew protection (including civilians, captives, players, remote/incapacitated allies, and enemy vehicles carrying friendly crew), fast groupmate pre-pass, bounded overlapping segment queries, and 4-hit `"FIRE"` ray verification.
+  - Integrated LOF gating across all firing callers and action boundaries: `danger_handle_queue`, `react_return_fire` (blocked direct lane never slips into `bcombat_fnc_suppress`), `react_watch_six`, `cqb` (preserves `reveal`/`glanceAt` and selects clear-LOF alternative targets), `eh_hit`, `bcombat_fnc_task_fire` (including mode-1 `assignedTarget` substitution, in-place refresh, continuous `0.2s` mid-burst direct & remembered-suppression rechecks, T6 peek drop while blocked, `0.2s` clear hysteresis, and `4s` continuous-block bound), and `bcombat_fnc_suppress` (visible vs. fresh T8 remembered ASL endpoint, `getAttackTarget` lane check, and auto-stopping `0.2s` owner-local standalone suppression watcher PFH).
+  - Implemented dedicated `"bcombat_lof_ai_state"` inhibit ownership (`bcombat_fnc_lof_inhibit_set` / `bcombat_fnc_lof_inhibit_clear`) that preserves pre-existing mission `"FIREWEAPON"` locks, cancels only bCombat-owned `suppressFor`, and cleans up cleanly across hold-fire, `bcombat_enable = false`, preemption, and Server ↔ Headless Client locality transfers (`bcombat_lof_restore_ai`).
+  - Implemented opt-in `bcombat_allow_lof_sidestep` as a bounded `task_fire` substate for a sole stationary squadmate blocker within `3m` and an unsuppressed (`<= 10`) eligible shooter, validating floor support, standing space, occupancy, reservations, travel occlusion, waypoint/player-order bounds, destination LOF, and destination visibility while keeping fire inhibited until actual-position arrival LOF clears.
 
 #### ✅ T8. Visibility & Perception Upgrade (`checkVisibility` + `targetKnowledge` + Cause-0 Fix)
 - **Status**: **Complete** (`test_perception.sqf`).

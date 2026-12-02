@@ -114,6 +114,7 @@ bcombat_fnc_eh_hit = {
 			&& { _unit ammo (currentWeapon _unit) > 0 }
 			&& { canFire _unit }
 			&& { _unit getVariable ["bcombat_suppression_level", 0] < 50 }
+			&& { [_unit, _enemy, false] call bcombat_fnc_lof_can_dispatch }
 		) then {
 			[_unit, "bcombat_fnc_task_fire", bcombat_task_prio_hit_return_fire, [_enemy, 2]] call bcombat_fnc_task_set;
 		};

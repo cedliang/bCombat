@@ -375,7 +375,7 @@ bcombat_player_positions_until = -1;
 
 // 12. Phase 1 (T3): unified task_fire+stop, in-place refresh, post-cover rejoin, and bullet_incoming cover race.
 private _t3Grp = createGroup [west, true];
-private _t3Leader = _t3Grp createUnit ["B_Soldier_F", [2420, 2000, 0], [], 0, "NONE"];
+private _t3Leader = _t3Grp createUnit ["B_Soldier_F", [2412, 2000, 0], [], 0, "NONE"];
 private _t3Unit = _t3Grp createUnit ["B_Soldier_F", [2420, 1995, 0], [], 0, "NONE"];
 private _t3Enemy1 = [east, [2420, 2040, 0]] call BCT_spawnUnit;
 private _t3Enemy2 = [east, [2425, 2040, 0]] call BCT_spawnUnit;
@@ -385,7 +385,7 @@ private _t3Enemy2 = [east, [2425, 2040, 0]] call BCT_spawnUnit;
 	_x allowFleeing 0;
 } forEach [_t3Leader, _t3Unit, _t3Enemy1, _t3Enemy2];
 // Keep the anchor stationary without disabling its command of the formation.
-{ _t3Leader disableAI _x; } forEach ["MOVE", "PATH", "AUTOCOMBAT", "TARGET", "AUTOTARGET"];
+{ _t3Leader disableAI _x; } forEach ["MOVE", "PATH", "AUTOCOMBAT", "TARGET", "AUTOTARGET", "FSM"];
 removeAllWeapons _t3Leader;
 {
 	removeAllWeapons _x;
@@ -450,7 +450,7 @@ private _t3EscDiff = [_t3Unit, "bcombat_fnc_task_fire", bcombat_task_prio_hit_re
 // Live individual hold-fire should exit an active fire task promptly.
 _t3Unit setUnitCombatMode "GREEN";
 private _holdFireExited = [{ !([_t3Unit] call bcombat_fnc_has_task) }, 2, 0.05] call BCT_waitUntil;
-[_holdFireExited, "individual hold-fire mid-engagement should exit active task_fire"] call BCT_assertTrue;
+[_holdFireExited, format ["individual hold-fire mid-engagement should exit active task_fire (unitMode=%1 grpMode=%2 task=%3)", unitCombatMode _t3Unit, combatMode _t3Grp, [_t3Unit] call bcombat_fnc_task_get_name]] call BCT_assertTrue;
 _t3Unit setUnitCombatMode "YELLOW";
 
 [_t3Unit] call bcombat_fnc_task_clear;
@@ -471,7 +471,7 @@ sleep 1.0;
 
 // 12d. task_move_to_cover on formation subordinate restores formation following after cover hold.
 _t3Unit setPosATL [2420, 1995, 0];
-_t3Leader setPosATL [2420, 2000, 0];
+_t3Leader setPosATL [2412, 2000, 0];
 _t3Unit doFollow _t3Leader;
 private _t3Reformed = [{ [_t3Unit] call bcombat_fnc_in_formation }, 3, 0.05] call BCT_waitUntil;
 [_t3Reformed, "T3 subordinate should rejoin formation before cover handoff test"] call BCT_assertTrue;
