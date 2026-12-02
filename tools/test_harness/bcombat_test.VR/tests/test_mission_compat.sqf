@@ -5,8 +5,6 @@
 private _savedDegrade = bcombat_degradation_distance;
 private _savedDangerMax = bcombat_danger_max_distance;
 private _savedCoverRadius = bcombat_cover_radius;
-private _savedSkillMult = bcombat_skill_multiplier;
-private _savedSkillLin = bcombat_skill_linearity;
 
 bcombat_degradation_distance = -1;
 bcombat_danger_max_distance = -1;
@@ -175,7 +173,7 @@ call bcombat_fnc_maintenance_tick;
 
 { deleteVehicle _x; } forEach _uHouses;
 
-// --- 5. T1: Custom Eden subskills preserved when multiplier/linearity == 1, scaled proportionally otherwise ---
+// --- 5. T1: Custom subskills preserved at initialization and during local setup ---
 bcombat_enable = false;
 private _skUnit = [west, [4400, 2000, 0]] call BCT_spawnUnit;
 private _skArUnit = [west, [4405, 2000, 0], "B_Soldier_AR_F"] call BCT_spawnUnit;
@@ -187,6 +185,7 @@ private _customProfile = [0.77, 0.63, 0.81, 0.72, 0.68, 0.44, 0.91, 0.52, 0.66];
 		_target setSkill [_x, _customProfile select _forEachIndex];
 	} forEach bcombat_skill_subskills;
 } forEach [_skUnit, _skArUnit];
+private _customScalar = skill _skUnit;
 
 bcombat_enable = true;
 [_skUnit] call bcombat_fnc_on_unit_init_post;
@@ -195,16 +194,17 @@ bcombat_enable = true;
 private _origArr = _skUnit getVariable ["bcombat_skill_orig", []];
 [count _origArr, 9, "bcombat_skill_orig should snapshot all 9 subskills"] call BCT_assertEqual;
 {
-	[_skUnit skill _x, _customProfile select _forEachIndex, 0.001, format ["rifleman subskill %1 should be preserved at multiplier=1", _x]] call BCT_assertNear;
-	[_skArUnit skill _x, _customProfile select _forEachIndex, 0.001, format ["AR subskill %1 should be preserved at multiplier=1", _x]] call BCT_assertNear;
+	[_skUnit skill _x, _customProfile select _forEachIndex, 0.001, format ["rifleman subskill %1 should be preserved at initialization", _x]] call BCT_assertNear;
+	[_skArUnit skill _x, _customProfile select _forEachIndex, 0.001, format ["AR subskill %1 should be preserved at initialization", _x]] call BCT_assertNear;
 } forEach bcombat_skill_subskills;
 
-bcombat_skill_multiplier = 0.5;
-[_skUnit] call bcombat_fnc_unit_skill_set;
-[_skUnit skill "aimingAccuracy", 0.77 * 0.5, 0.002, "multiplier=0.5 should scale aimingAccuracy proportionally"] call BCT_assertNear;
-[_skUnit skill "reloadSpeed", 0.91 * 0.5, 0.002, "multiplier=0.5 should scale reloadSpeed proportionally"] call BCT_assertNear;
-[_skUnit skill "courage", 0.44, 0.001, "multiplier=0.5 must preserve mission courage"] call BCT_assertNear;
-bcombat_skill_multiplier = 1;
+_skUnit setSkill ["reloadSpeed", 0.48];
+[_skUnit] call bcombat_fnc_unit_setup_local;
+call bcombat_fnc_maintenance_tick;
+[_skUnit skill "reloadSpeed", 0.48, 0.001, "local setup and maintenance should preserve mission changes to reloadSpeed"] call BCT_assertNear;
+[_skUnit getVariable "bcombat_skill", _customScalar, 0.001, "local setup should cache mission scalar skill for suppression"] call BCT_assertNear;
+[_skUnit getVariable "bcombat_skill_ac", 0.77, 0.001, "local setup should cache mission aimingAccuracy for suppression"] call BCT_assertNear;
+[_skUnit getVariable "bcombat_skill_sd", 0.72, 0.001, "local setup should cache mission spotDistance for suppression"] call BCT_assertNear;
 
 // --- 6. T2: Waypoint-guarded group_get_waypoint, investigate, and try_chase_target ---
 private _wpUnit = [west, [4450, 2000, 0]] call BCT_spawnUnit;
@@ -327,8 +327,6 @@ _fmUnit forceSpeed 0;
 bcombat_degradation_distance = _savedDegrade;
 bcombat_danger_max_distance = _savedDangerMax;
 bcombat_cover_radius = _savedCoverRadius;
-bcombat_skill_multiplier = _savedSkillMult;
-bcombat_skill_linearity = _savedSkillLin;
 bcombat_player_positions_until = -1;
 
 [[

@@ -190,10 +190,6 @@ bcombat_fnc_maintenance_tick = {
 				};
 			};
 
-			if (bcombat_skill_min_player_group > 0) then {
-				[_unit, bcombat_skill_min_player_group] call bcombat_fnc_set_min_group_skill;
-			};
-
 			if (!isNil { _unit getVariable "bcombat_cover_handoff" }) then {
 				if !([_unit] call bcombat_fnc_has_task) then { [_unit] call bcombat_fnc_task_rejoin; };
 			};

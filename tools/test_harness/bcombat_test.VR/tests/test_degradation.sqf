@@ -1,4 +1,4 @@
-// Baseline contract test: commit 8465095 degradation LOD policy, cache invalidation, and group check.
+// Baseline contract test: degradation LOD policy and cache invalidation.
 
 private _origDegradationDist = bcombat_degradation_distance;
 private _unit = [west, [2100, 2000, 0]] call BCT_spawnUnit;
@@ -25,9 +25,6 @@ if (!isNil "_cache") then {
 	[_cache select 0, false, "cached in-range value should be false"] call BCT_assertEqual;
 	[_cache select 2, 500, "cached distance key should reflect updated 500m cutoff"] call BCT_assertEqual;
 };
-
-// Pure AI group must not be treated as a player group.
-[[_unit] call bcombat_fnc_in_player_group, "pure AI group should return false for bcombat_fnc_in_player_group"] call BCT_assertFalse;
 
 // Restore global state and clean up.
 bcombat_degradation_distance = _origDegradationDist;

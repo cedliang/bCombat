@@ -4,7 +4,6 @@
 // DEBUG LEVELS (0-9 reserved):
 //  0 = unclassified / startup messages
 //  1 = bCombat FSM internal loop
-//  2 = Skill related messages
 //  3 = Target related messages
 //  4 = Cover related messages
 //  5 = suppression tracking events

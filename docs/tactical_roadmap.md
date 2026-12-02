@@ -153,8 +153,8 @@ Even after removing `HandleDamage`, surrender, and custom fleeing in `v1.19`, si
    - Clobbers mission waypoint speed modes (`LIMITED` patrols, armor-infantry `NORMAL` advances, escorts).
 5. **Invented `500–1000m` Chase/Investigate Radii (`movement.sqf:335-369`)**:
    - When a spawned defender group has no waypoints (`_wtype == ""`), `bcombat_fnc_group_get_waypoint` invents a `500m` (`1000m` in `RED`/`WHITE`!) radius (`100–200m` on `HOLD`/`SENTRY`), allowing `investigate` and `try_chase_target` (`move_team`) to pull base defenders hundreds of meters away from objectives.
-6. **Scalar `setSkill` Overwriting Mission Subskills (`unit.sqf:40-50`)**:
-   - Even with `bcombat_skill_multiplier = 1` and `bcombat_skill_linearity = 1`, `_unit setSkill ...` resets custom per-subskill profiles (`aimingShake`, `spotTime`, `reloadSpeed`, `general`) set by Eden/Zeus/`CfgAISkill` (only `courage` is currently preserved).
+6. **Scalar `setSkill` Overwriting Mission Subskills (resolved in T1)**
+   - The audited version reset custom subskill profiles from Eden, Zeus, and `CfgAISkill` even at the default scaling values.
 
 ---
 
@@ -189,7 +189,7 @@ flowchart TD
     subgraph State["3. Pure-SQF Individual Suppression & Morale State"]
         M1["Proximity + Visibility + Flank/Ambush Penalty Model"]
         M2["Cover-Aware Decay & Native getSuppression Calibration"]
-        M3["Non-Destructive Subskill Scaling (preserves mission ratios)"]
+        M3["Mission Skill Baselines for Temporary Suppression Effects"]
     end
 
     subgraph Controller["4. Unified Individual Tactical Controller (Single Action Owner)"]
@@ -276,7 +276,7 @@ flowchart TD
   - Gated all `setBehaviour "COMBAT"` / `"AWARE"` escalations (`danger`, `soundalert`, `react_safe_ambush`) on leader `checkAIFeature "AUTOCOMBAT"` and `behaviour != "CARELESS"`, with a 30s per-group ambush cooldown when a mission holds a group `SAFE`.
   - Removed `_grp setSpeedMode "FULL"` completely and preserved mission `forceSpeed` caps across tasks and HC locality transfers.
   - Permanently removed urban `enableAttack` control (`bcombat_allow_urban_attack_control`, `bcombat_fnc_update_leader_attack`, `bcombat_fnc_release_urban_attack`, and the 4-building `nearObjects ["House", 75]` check) so group `enableAttack` orders are never modified by bCombat.
-  - Snapshotted all 9 baseline subskills in `bcombat_skill_orig` so `unit_skill_set` preserves custom mission profiles when multiplier/linearity == 1 and scales proportionally otherwise (leaving `courage` untouched).
+  - Removed the global skill multiplier, linearity exponent, and player-group skill floor. Unit setup reads the published mission skill snapshot on initialization and locality gain. The suppression system uses the original scalar skill, `aimingAccuracy`, and `spotDistance` as baselines.
 
 #### ✅ T2. Scope Streamlining & Macro-Movement Pruning (`chase_target`, `investigate`, `fast_move`, Legacy Knobs)
 - **Status**: **Complete** (`test_mission_compat.sqf`, `test_waypointless_movement.sqf`).
@@ -366,7 +366,7 @@ flowchart TD
   - **Proximity-weighted `calc_bullet_penalty`**: Pass `_proximity` (`_dangerPos distance _unit`) into `bcombat_fnc_calc_bullet_penalty`. Apply close-pass suppression (`0m..6m` inverse distance curve) **even when `_visible == false`**, applying a cover mitigation factor (e.g., `0.55x` when behind hard `FIRE`-LOD cover, `0.85x` behind soft concealment/smoke, `1.0x` when exposed) instead of collapsing to `1%`!
   - **Cover-sensitive recovery & native `getSuppression` calibration**:
     - In `suppression_recover`, honor `bcombat_penalty_recovery == 0` (removing unconditional `max 1` when setting is `0`), and scale recovery rate by `1.35x` when occluded behind hard cover vs. `0.75x` when exposed in open ground.
-    - Calibrate `suppression_apply_skills` against `getSuppression _unit` so bCombat's `aimingAccuracy` curve complements rather than over-penalizes native Arma 3 suppression sway.
+    - Calibrate `suppression_apply_skills` against `getSuppression _unit`. Start from the mission-defined `aimingAccuracy` baseline so bCombat's temporary penalty complements native Arma 3 suppression sway.
   - **Rework `react_return_fire` & `bcombat_fnc_suppress`**:
     - Relax `isHidden _unit` in `react_return_fire` (`suppression.sqf:179`): allow unsuppressed/lightly-suppressed riflemen (`level <= 35`) with clear LOS and LOF to return direct fire immediately even in the open, reserving cover-first refusal for heavier suppression or nearby cover availability.
     - Increase default suppressive fire burst durations from `0.1s` to realistic tactical bursts (e.g., **`1.5s` rifleman / `4.0s` MG**) and ensure `bcombat_fnc_suppress` only fires when `assignedTarget _unit` is null or matches `_enemy` (using `doWatch` on perceived `_enemy` cover pos + `suppressFor` so `currentCommand` is never clobbered with `"SUPPRESS"`).

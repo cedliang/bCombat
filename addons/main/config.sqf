@@ -682,9 +682,9 @@ private _catAwareness = ["bCombat", "Awareness & Hearing"];
 ] call CBA_fnc_addSetting;
 
 // -----------------------
-// MOVEMENT & SKILLS
+// MOVEMENT
 // -----------------------
-private _catMovement = ["bCombat", "Movement & Skills"];
+private _catMovement = ["bCombat", "Movement"];
 
 [
 	"bcombat_allow_cover",
@@ -799,33 +799,6 @@ private _catMovement = ["bCombat", "Movement & Skills"];
 	["Prone Stance Min Distance (m)", "Minimum enemy distance before suppressed units drop prone."],
 	_catMovement,
 	[0, 250, 50, 0],
-	1
-] call CBA_fnc_addSetting;
-
-[
-	"bcombat_skill_multiplier",
-	"SLIDER",
-	["Skill Multiplier", "Multiplier applied to AI unit skills on initialization (0-1)."],
-	_catMovement,
-	[0, 1, 1, 2],
-	1
-] call CBA_fnc_addSetting;
-
-[
-	"bcombat_skill_linearity",
-	"SLIDER",
-	["Skill Linearity Exponent", "Exponent applied to AI skill curve (1 = linear, 2 = quadratic)."],
-	_catMovement,
-	[0.25, 3, 1, 2],
-	1
-] call CBA_fnc_addSetting;
-
-[
-	"bcombat_skill_min_player_group",
-	"SLIDER",
-	["Min Skill in Player Group", "Minimum skill floor enforced for AI units inside a player's group (0 = disabled)."],
-	_catMovement,
-	[0, 1, 0, 2],
 	1
 ] call CBA_fnc_addSetting;
 

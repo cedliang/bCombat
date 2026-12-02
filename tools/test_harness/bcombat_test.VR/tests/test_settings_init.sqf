@@ -39,6 +39,9 @@ if (isDedicated) then {
 [isNil "bcombat_fnc_eh_killed", "bcombat_fnc_eh_killed should be removed (nil)"] call BCT_assertTrue;
 [isNil "bcombat_fnc_set_firemode", "bcombat_fnc_set_firemode should be removed (nil)"] call BCT_assertTrue;
 [bcombat_allow_fatigue, "bcombat_allow_fatigue default should be true"] call BCT_assertTrue;
+[isNil "bcombat_skill_multiplier", "removed bcombat_skill_multiplier setting should be nil"] call BCT_assertTrue;
+[isNil "bcombat_skill_linearity", "removed bcombat_skill_linearity setting should be nil"] call BCT_assertTrue;
+[isNil "bcombat_skill_min_player_group", "removed bcombat_skill_min_player_group setting should be nil"] call BCT_assertTrue;
 [isNil "bcombat_allow_fleeing", "bcombat_allow_fleeing should be removed (nil)"] call BCT_assertTrue;
 [isNil "bcombat_allow_surrender", "bcombat_allow_surrender should be removed (nil)"] call BCT_assertTrue;
 [isNil "bcombat_surrender", "bcombat_surrender should be removed (nil)"] call BCT_assertTrue;

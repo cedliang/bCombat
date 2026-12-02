@@ -63,71 +63,6 @@ bcombat_fnc_snapshot_unit_skills = {
 	_snapshot
 };
 
-bcombat_fnc_unit_skill_set = {
-	params [["_unit", objNull, [objNull]], ["_skill", -1, [0]]];
-
-	if (isNull _unit || { !local _unit } || { isPlayer _unit }) exitWith {};
-
-	private _snapshot = [_unit] call bcombat_fnc_snapshot_unit_skills;
-	private _origScalar = _unit getVariable ["bcombat_skill_orig_scalar", skill _unit];
-	if (_skill < 0) then {
-		_skill = _origScalar;
-	};
-
-	private _ratio = if (_origScalar > 0) then { _skill / _origScalar } else { 1 };
-	private _isIdentity = (abs (_ratio - 1) < 0.0001)
-		&& { abs (bcombat_skill_multiplier - 1) < 0.0001 }
-		&& { abs (bcombat_skill_linearity - 1) < 0.0001 };
-
-	{
-		if (_x != "courage") then {
-			private _baseVal = _snapshot param [_forEachIndex, _origScalar];
-			private _targetVal = if (_isIdentity) then {
-				_baseVal
-			} else {
-				private _scaledBase = if (_origScalar > 0) then { _baseVal * _ratio } else { _baseVal max _skill };
-				(((_scaledBase * bcombat_skill_multiplier) max 0) ^ bcombat_skill_linearity) min 1
-			};
-
-			if (abs ((_unit skill _x) - _targetVal) > 0.0001) then {
-				_unit setSkill [_x, _targetVal];
-			};
-		};
-	} forEach bcombat_skill_subskills;
-
-	_unit setVariable ["bcombat_skill", _skill];
-	_unit setVariable ["bcombat_skill_sd", _unit skill "spotDistance"];
-	_unit setVariable ["bcombat_skill_ac", _unit skill "aimingAccuracy"];
-
-	if (bcombat_debug_enable && { 2 in bcombat_debug_levels }) then {
-		private _msg = format ["bcombat_fnc_unit_skill_set() - unit=%1, weapon=%2, exp=%3, general=%4, accuracy=%5, skill=%6,", _unit, primaryWeapon _unit, 0, _unit skill "general", _unit skill "aimingAccuracy", skill _unit];
-		[_msg, 2] call bcombat_fnc_debug;
-	};
-};
-
-bcombat_fnc_set_min_group_skill = {
-	params [["_unit", objNull, [objNull]], ["_skill", 0, [0]]];
-
-	if (isNull _unit || { !local _unit } || { isPlayer _unit }) exitWith {};
-
-	if (
-		[_unit] call bcombat_fnc_in_player_group
-		&& { _skill > (_unit getVariable ["bcombat_skill", skill _unit]) }
-	) then {
-		[_unit, _skill] call bcombat_fnc_unit_skill_set;
-		[_unit, _unit getVariable ["bcombat_suppression_level", 0]] call bcombat_fnc_suppression_apply_skills;
-	} else {
-		private _origSkill = _unit getVariable ["bcombat_skill_orig_scalar", skill _unit];
-		if (
-			!([_unit] call bcombat_fnc_in_player_group)
-			&& { _origSkill < (_unit getVariable ["bcombat_skill", skill _unit]) }
-		) then {
-			[_unit, _origSkill] call bcombat_fnc_unit_skill_set;
-			[_unit, _unit getVariable ["bcombat_suppression_level", 0]] call bcombat_fnc_suppression_apply_skills;
-		};
-	};
-};
-
 bcombat_fnc_unit_setup_local = {
 	params [["_unit", objNull, [objNull]]];
 
@@ -143,8 +78,11 @@ bcombat_fnc_unit_setup_local = {
 		_unit enableFatigue false;
 	};
 
-	private _origSkill = _unit getVariable ["bcombat_skill_orig_scalar", skill _unit];
-	[_unit, _origSkill] call bcombat_fnc_unit_skill_set;
+	// Use the published baseline on locality gain, when current skills may still reflect suppression.
+	private _baseline = [_unit] call bcombat_fnc_snapshot_unit_skills;
+	_unit setVariable ["bcombat_skill", _unit getVariable "bcombat_skill_orig_scalar"];
+	_unit setVariable ["bcombat_skill_ac", _baseline select (bcombat_skill_subskills find "aimingAccuracy")];
+	_unit setVariable ["bcombat_skill_sd", _baseline select (bcombat_skill_subskills find "spotDistance")];
 
 	[_unit] call bcombat_fnc_suppression_reset;
 	_unit setVariable ["bcombat_init_done", true];

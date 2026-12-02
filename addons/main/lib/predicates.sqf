@@ -70,11 +70,6 @@ bcombat_fnc_may_open_fire = {
 	combatMode (group _unit) in ["YELLOW", "RED"] && { unitCombatMode _unit in ["YELLOW", "RED"] }
 };
 
-bcombat_fnc_in_player_group = {
-	params ["_unit"];
-	((units group _unit) findIf { isPlayer _x }) >= 0
-};
-
 bcombat_fnc_is_player_led = {
 	params [["_unit", objNull, [objNull]]];
 	!isNull _unit && { isPlayer (leader _unit) }
