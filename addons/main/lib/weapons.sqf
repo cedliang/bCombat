@@ -8,6 +8,7 @@ bcombat_cache_optic_type = createHashMap;
 bcombat_cache_silencer = createHashMap;
 bcombat_cache_mgun = createHashMap;
 bcombat_cache_throw_muzzles = createHashMap;
+bcombat_cache_suppressed_bullet = createHashMap;
 
 bcombat_fnc_weapon_max_range = {
 	params [["_unit", objNull, [objNull]]];
@@ -104,6 +105,28 @@ bcombat_fnc_is_mgun = {
 	private _isMgun = (([_gun] call BIS_fnc_itemType) param [1, ""]) == "MachineGun";
 	bcombat_cache_mgun set [_gun, _isMgun];
 	_isMgun
+};
+
+bcombat_fnc_is_bullet_ammo = {
+	params [["_ammoClass", "", [""]]];
+
+	if (_ammoClass == "") exitWith { false };
+
+	private _cached = bcombat_cache_suppressed_bullet get _ammoClass;
+	if (!isNil "_cached") exitWith { _cached };
+
+	private _ammoCfg = configFile >> "CfgAmmo" >> _ammoClass;
+	private _isBullet = isClass _ammoCfg
+		&& { !(_ammoClass isKindOf ["GrenadeCore", configFile >> "CfgAmmo"]) }
+		&& { !(_ammoClass isKindOf ["Grenade", configFile >> "CfgAmmo"]) }
+		&& { !(_ammoClass isKindOf ["SmokeShell", configFile >> "CfgAmmo"]) }
+		&& {
+			_ammoClass isKindOf ["BulletCore", configFile >> "CfgAmmo"]
+				|| { toLower (getText (_ammoCfg >> "simulation")) == "shotbullet" }
+		};
+
+	bcombat_cache_suppressed_bullet set [_ammoClass, _isBullet];
+	_isBullet
 };
 
 // Dynamically resolves a Throw muzzle ("frag" or "smoke") matching the unit's current magazines.

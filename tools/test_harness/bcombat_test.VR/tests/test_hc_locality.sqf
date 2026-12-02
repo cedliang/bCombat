@@ -379,6 +379,140 @@ BCT_hcLockProbe = nil;
 [_unit] call bcombat_fnc_lof_inhibit_clear;
 [_unit checkAIFeature "FIREWEAPON", "T7-04 Server round-trip should restore _unit FIREWEAPON cleanly"] call BCT_assertTrue;
 
+// T9 HC locality contract:
+// 1) T9 transient suppression variables must be cleared on locality loss.
+// 2) Cross-owner Suppressed delivery (HC shooter -> Server receiver, Server shooter -> HC receiver)
+//    must elevate suppression on the receiver's owner machine.
+private _t9SavedDegrade = bcombat_degradation_distance;
+bcombat_degradation_distance = -1;
+publicVariable "bcombat_degradation_distance";
+bcombat_player_positions_until = -1;
+
+_unit setVariable ["bcombat_suppression_recover_rem", 0.75];
+_unit setVariable ["bcombat_suppression_threat", [_watchTarget, time]];
+_unit setVariable ["bcombat_bullet_last_window", [time, _watchTarget, 0.5, 0, 2, 2, "exposed", 35, 0, 0, true]];
+[_grp setGroupOwner _hcOwner, "T9 transfer _unit to HC1 should return true"] call BCT_assertTrue;
+private _t9OnHc = [{ !local _unit && { owner _unit == _hcOwner } }, 10, 0.1] call BCT_waitUntil;
+[_t9OnHc, "T9 _unit should arrive on HC1"] call BCT_assertTrue;
+[isNil { _unit getVariable "bcombat_suppression_recover_rem" }, "old owner should clear bcombat_suppression_recover_rem on locality loss"] call BCT_assertTrue;
+[isNil { _unit getVariable "bcombat_suppression_threat" }, "old owner should clear bcombat_suppression_threat on locality loss"] call BCT_assertTrue;
+[isNil { _unit getVariable "bcombat_bullet_last_window" }, "old owner should clear bcombat_bullet_last_window on locality loss"] call BCT_assertTrue;
+
+// Cross-owner Suppressed delivery: HC1 shooter (_unit) -> Server receiver (_t9SrvRecv),
+// and Server shooter (_t9SrvRecv) -> HC1 receiver (_unit).
+private _t9SrvGrp = createGroup [east, true];
+private _t9SrvRecv = _t9SrvGrp createUnit ["O_Soldier_F", [2500, 2035, 0], [], 0, "NONE"];
+_t9SrvRecv allowDamage false;
+_t9SrvRecv allowFleeing 0;
+_t9SrvRecv disableAI "MOVE";
+_t9SrvRecv disableAI "TARGET";
+_t9SrvRecv disableAI "AUTOTARGET";
+_t9SrvRecv setUnitPos "UP";
+_t9SrvGrp setCombatMode "BLUE";
+[_t9SrvRecv, 8] call BCT_waitUnitInit;
+_t9SrvRecv setVariable ["bcombat_suppression_level", 0];
+_t9SrvRecv setVariable ["bcombat_suppression_time", -999];
+
+BCT_t9SrvSupHits = 0;
+_t9SrvRecv addEventHandler ["Suppressed", {
+	params ["_u", "_dist", "_sh", "_inst", "_ao", "_ac"];
+	if (local _u && { _dist >= 0 }) then { BCT_t9SrvSupHits = BCT_t9SrvSupHits + 1; };
+}];
+
+[[_unit, _t9SrvRecv], {
+	params ["_hcU", "_srvU"];
+	private _deadline = diag_tickTime + 5;
+	waitUntil { diag_tickTime >= _deadline || { local _hcU && { _hcU getVariable ["bcombat_init_done", false] } } };
+	bcombat_player_positions_until = -1;
+	_hcU allowDamage false;
+	_hcU allowFleeing 0;
+	_hcU enableAI "ALL";
+	_hcU disableAI "MOVE";
+	_hcU disableAI "TARGET";
+	_hcU disableAI "AUTOTARGET";
+	_hcU setUnitPos "UP";
+	_hcU setBehaviour "COMBAT";
+	(group _hcU) setCombatMode "BLUE";
+	_hcU setPosATL [2500, 2000, 0];
+	private _aim = [2500.6, 2045, 1.3];
+	_hcU setDir (_hcU getDir _aim);
+	_hcU doWatch _aim;
+	sleep 0.8;
+	private _w = primaryWeapon _hcU;
+	private _m = (getArray (configFile >> "CfgWeapons" >> _w >> "modes")) param [0, "Single"];
+	if (_m == "this") then { _m = _w; };
+	private _aimDeadline = diag_tickTime + 2.0;
+	private _dirToAim = vectorNormalized ((ATLToASL _aim) vectorDiff (eyePos _hcU));
+	waitUntil {
+		diag_tickTime >= _aimDeadline || { (_dirToAim vectorCos (_hcU weaponDirection _w)) > 0.99 }
+	};
+	for "_i" from 1 to 6 do {
+		_hcU forceWeaponFire [_w, _m];
+		sleep 0.2;
+	};
+}] remoteExec ["spawn", _hcOwner];
+
+private _hcToSrvDelivered = [{ BCT_t9SrvSupHits > 0 && { (_t9SrvRecv getVariable ["bcombat_suppression_level", 0]) > 0 } }, 8, 0.1] call BCT_waitUntil;
+[_hcToSrvDelivered, format ["HC shooter firing past Server receiver should trigger Suppressed and elevate suppression (hits=%1 lvl=%2)", BCT_t9SrvSupHits, _t9SrvRecv getVariable ["bcombat_suppression_level", 0]]] call BCT_assertTrue;
+
+// Reverse direction: Server shooter (_t9SrvRecv) firing past HC1 receiver (_unit).
+BCT_t9HcSupProbe = nil;
+[[_unit], {
+	params ["_hcU"];
+	_hcU allowFleeing 0;
+	_hcU setVariable ["bcombat_suppression_level", 0];
+	_hcU setVariable ["bcombat_suppression_time", -999];
+	private _eh = _hcU addEventHandler ["Suppressed", {
+		params ["_u", "_dist"];
+		if (local _u && { _dist >= 0 }) then { _u setVariable ["BCT_t9HcSupHits", (_u getVariable ["BCT_t9HcSupHits", 0]) + 1]; };
+	}];
+	_hcU setVariable ["BCT_t9HcSupEh", _eh];
+	_hcU setVariable ["BCT_t9HcSupHits", 0];
+}] remoteExec ["call", _hcOwner];
+sleep 0.2;
+
+_t9SrvRecv setPosATL [2500, 2035, 0];
+_t9SrvRecv setBehaviour "COMBAT";
+private _revAim = [2500.6, 1990, 1.3];
+_t9SrvRecv setDir (_t9SrvRecv getDir _revAim);
+_t9SrvRecv doWatch _revAim;
+sleep 0.8;
+private _sw = primaryWeapon _t9SrvRecv;
+private _sm = (getArray (configFile >> "CfgWeapons" >> _sw >> "modes")) param [0, "Single"];
+if (_sm == "this") then { _sm = _sw; };
+[{
+	private _dirToRev = vectorNormalized ((ATLToASL _revAim) vectorDiff (eyePos _t9SrvRecv));
+	(_dirToRev vectorCos (_t9SrvRecv weaponDirection _sw)) > 0.99
+}, 2.0, 0.1] call BCT_waitUntil;
+for "_i" from 1 to 6 do {
+	_t9SrvRecv forceWeaponFire [_sw, _sm];
+	sleep 0.2;
+};
+sleep 0.4;
+
+[[_unit], {
+	params ["_hcU"];
+	private _eh = _hcU getVariable ["BCT_t9HcSupEh", -1];
+	if (_eh >= 0) then { _hcU removeEventHandler ["Suppressed", _eh]; };
+	BCT_t9HcSupProbe = [_hcU getVariable ["BCT_t9HcSupHits", 0], _hcU getVariable ["bcombat_suppression_level", 0]];
+	publicVariableServer "BCT_t9HcSupProbe";
+}] remoteExec ["call", _hcOwner];
+
+private _srvToHcRec = [{ !isNil "BCT_t9HcSupProbe" }, 6, 0.1] call BCT_waitUntil;
+[_srvToHcRec, "HC1 should report reverse cross-owner Suppressed probe"] call BCT_assertTrue;
+if (_srvToHcRec) then {
+	BCT_t9HcSupProbe params ["_hcSupHits", "_hcSupLvl"];
+	[_hcSupHits > 0 && { _hcSupLvl > 0 }, format ["Server shooter firing past HC receiver should trigger Suppressed and elevate suppression (hits=%1 lvl=%2)", _hcSupHits, _hcSupLvl]] call BCT_assertTrue;
+};
+BCT_t9HcSupProbe = nil;
+BCT_t9SrvSupHits = nil;
+
+[_grp setGroupOwner 2, "T9 return _unit to Server for cleanup"] call BCT_assertTrue;
+[{ local _unit }, 10, 0.1] call BCT_waitUntil;
+bcombat_degradation_distance = _t9SavedDegrade;
+publicVariable "bcombat_degradation_distance";
+bcombat_player_positions_until = -1;
+
 bcombat_allow_lof_safety = _savedLofSafety;
 publicVariable "bcombat_allow_lof_safety";
-[[_unit, _ctrlUnit, _watchTarget, _lofAlly]] call BCT_cleanup;
+[[_unit, _ctrlUnit, _watchTarget, _lofAlly, _t9SrvRecv, _t9SrvGrp]] call BCT_cleanup;

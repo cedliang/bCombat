@@ -23,6 +23,7 @@ private _tests = [
 	["test_tasks", "tests\test_tasks.sqf"],
 	["test_throwables", "tests\test_throwables.sqf"],
 	["test_perception", "tests\test_perception.sqf"],
+	["test_t9_suppression", "tests\test_t9_suppression.sqf"],
 	["test_lof_safety", "tests\test_lof_safety.sqf"],
 	["test_cover_geometry", "tests\test_cover_geometry.sqf"],
 	["test_phase2_cover_stance", "tests\test_phase2_cover_stance.sqf"],

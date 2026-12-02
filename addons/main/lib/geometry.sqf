@@ -103,7 +103,11 @@ bcombat_fnc_hard_occlusion_hit = {
 		private _obj = _x select 2;
 		private _parent = _x select 3;
 		(isNull _obj && { isNull _parent })
-			|| { !(_obj isKindOf "CAManBase") && { !(_parent isKindOf "CAManBase") } }
+			|| {
+				!(_obj isKindOf "CAManBase")
+					&& { !(_parent isKindOf "CAManBase") }
+					&& { (toLower ((getModelInfo ([_obj, _parent] select (!isNull _parent))) param [1, ""])) find "\bush\" < 0 }
+			}
 	};
 	if (_idx >= 0) exitWith {
 		private _hit = _hits select _idx;
@@ -149,6 +153,19 @@ bcombat_fnc_is_visible_simple = {
 	params [["_o1", objNull, [objNull]], ["_o2", objNull, [objNull]]];
 	if (isNull _o1 || { isNull _o2 }) exitWith { false };
 	!([aimPos _o2, aimPos _o1, _o1, _o2] call bcombat_fnc_is_hard_occluded)
+};
+
+// Unified three-tier cover classification against _shooter ("hard" | "soft" | "exposed").
+// Returns [_coverTier, _visible, _hardOccluded].
+bcombat_fnc_classify_cover = {
+	params [["_unit", objNull, [objNull]], ["_shooter", objNull, [objNull]]];
+	if (isNull _unit || { isNull _shooter }) exitWith { ["exposed", false, false] };
+
+	private _hardOccluded = [aimPos _shooter, aimPos _unit, _unit, _shooter] call bcombat_fnc_is_hard_occluded;
+	private _visible = [_unit, _shooter] call bcombat_fnc_is_visible;
+	if (_hardOccluded) exitWith { ["hard", _visible, true] };
+	if (!_visible) exitWith { ["soft", false, false] };
+	["exposed", true, false]
 };
 
 // Signed relative bearing in [-180, 180] degrees using native getRelDir.

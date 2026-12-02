@@ -272,7 +272,7 @@ private _catCombat = ["bCombat", "Combat & Fire"];
 	"SLIDER",
 	["Suppressive Fire Duration - Rifleman (s)", "Suppressive fire burst duration for standard infantry."],
 	_catCombat,
-	[0, 10, 0.1, 2],
+	[0, 10, 1.5, 2],
 	1,
 	{
 		params ["_value"];
@@ -285,7 +285,7 @@ private _catCombat = ["bCombat", "Combat & Fire"];
 	"SLIDER",
 	["Suppressive Fire Duration - MG (s)", "Suppressive fire burst duration for autoriflemen and machinegunners."],
 	_catCombat,
-	[0, 10, 0.1, 2],
+	[0, 10, 4, 2],
 	1,
 	{
 		params ["_value"];

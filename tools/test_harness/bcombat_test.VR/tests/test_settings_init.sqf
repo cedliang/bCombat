@@ -52,6 +52,10 @@ if (isDedicated) then {
 [bcombat_allow_player_group_cover, "bcombat_allow_player_group_cover default should be true"] call BCT_assertTrue;
 [bcombat_allow_lof_safety, "bcombat_allow_lof_safety default should be false"] call BCT_assertFalse;
 [bcombat_allow_lof_sidestep, "bcombat_allow_lof_sidestep default should be false"] call BCT_assertFalse;
+[bcombat_suppressive_fire_duration_mg, 4, "bcombat_suppressive_fire_duration_mg default should be 4"] call BCT_assertEqual;
+[bcombat_suppressive_fire_duration select 1, 4, "bcombat_suppressive_fire_duration MG slot should default to 4"] call BCT_assertEqual;
+private _infDefault = (cba_settings_default getVariable ["bcombat_suppressive_fire_duration_infantry", []]) param [0, -1];
+[_infDefault, 1.5, 0.001, "shipped bcombat_suppressive_fire_duration_infantry default should be 1.5"] call BCT_assertNear;
 [isNil "bcombat_fnc_lof_safe_radius", "removed bcombat_fnc_lof_safe_radius corridor helper should be nil"] call BCT_assertTrue;
 [isNil "bcombat_allow_urban_attack_control", "removed bcombat_allow_urban_attack_control setting should be nil"] call BCT_assertTrue;
 [isNil "bcombat_fnc_update_leader_attack", "removed bcombat_fnc_update_leader_attack should be nil"] call BCT_assertTrue;

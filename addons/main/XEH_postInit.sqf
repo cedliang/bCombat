@@ -37,6 +37,7 @@ if (hasInterface && { bcombat_enable } && { bcombat_startup_hint }) then {
 ["CAManBase", "Local", { _this call bcombat_fnc_on_unit_local; }, true, ["VirtualMan_F"]] call CBA_fnc_addClassEventHandler;
 ["CAManBase", "Hit", { _this call bcombat_fnc_eh_hit; }, true, ["VirtualMan_F"]] call CBA_fnc_addClassEventHandler;
 ["CAManBase", "FiredMan", { _this call bcombat_fnc_eh_fired; }, true, ["VirtualMan_F"]] call CBA_fnc_addClassEventHandler;
+["CAManBase", "Suppressed", { _this call bcombat_fnc_eh_suppressed; }, true, ["VirtualMan_F"]] call CBA_fnc_addClassEventHandler;
 
 // Register MP hearing and grenade-detonation CBA events so every machine alerts its own local AI
 ["bcombat_gunshot", {

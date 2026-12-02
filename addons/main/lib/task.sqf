@@ -608,7 +608,10 @@ bcombat_fnc_task_fire_engage = {
 		};
 		if (_suppressed) then {
 			[_unit] call bcombat_fnc_lof_inhibit_clear;
-			_state set ["suppressActiveUntil", _unit getVariable ["bcombat_lof_suppress_until", 0]];
+			private _supUntil = _unit getVariable ["bcombat_lof_suppress_until", 0];
+			_state set ["suppressActiveUntil", _supUntil];
+			if (_supUntil > (_state get "engageUntil")) then { _state set ["engageUntil", _supUntil]; };
+			if (_supUntil > (_state get "hardEnd")) then { _state set ["hardEnd", _supUntil]; };
 		} else {
 			_state set ["suppressActiveUntil", 0];
 			if (_state getOrDefault ["directActive", false]) then {
@@ -963,9 +966,11 @@ bcombat_fnc_task_fire = {
 
 				private _minEnd = _state get "engageUntil";
 				private _stopped = _state get "paused";
+				private _supActive = time < (_state getOrDefault ["suppressActiveUntil", 0])
+					&& { (_unit getVariable ["bcombat_lof_suppress_until", 0]) > time };
 
 				if (!_stopped) exitWith {
-					!(_state getOrDefault ["sidestepActive", false]) && { time >= _minEnd }
+					!(_state getOrDefault ["sidestepActive", false]) && { !_supActive } && { time >= _minEnd }
 				};
 
 				private _t1 = _state get "pauseUntil";
@@ -979,9 +984,9 @@ bcombat_fnc_task_fire = {
 				if (time < _stopCheckDelay) exitWith { false };
 
 				(_overwatch && { ((leader _unit) distance _unit) > (bcombat_stop_overwatch_max_distance select 1) || { leader _unit == _unit } })
-					|| { time - _lastContact > _dt }
-					|| { time >= (_t1 max _minEnd) && { time - (_unit getVariable ["bcombat_fire_time", 0]) > _dt } }
-					|| { (_enemyDist == 0 || { _enemyDist > 25 }) && { time >= (_t1 max _minEnd) } && { (_unit getVariable ["bcombat_suppression_level", 0]) > _levelUnstop } }
+					|| { !_supActive && { time - _lastContact > _dt } }
+					|| { !_supActive && { time >= (_t1 max _minEnd) } && { time - (_unit getVariable ["bcombat_fire_time", 0]) > _dt } }
+					|| { !_supActive && { _enemyDist == 0 || { _enemyDist > 25 } } && { time >= (_t1 max _minEnd) } && { (_unit getVariable ["bcombat_suppression_level", 0]) > _levelUnstop } }
 			};
 		};
 	};

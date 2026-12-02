@@ -47,6 +47,7 @@ bcombat_fnc_suppression_accumulate = {
 		private _curLevel = _unit getVariable ["bcombat_suppression_level", 0];
 		private _penaltyHit = (100 - _curLevel) * _penalty / 100;
 		_unit setVariable ["bcombat_suppression_level", ((ceil (_curLevel + _penaltyHit)) max 0) min 100];
+		_unit setVariable ["bcombat_suppression_recover_rem", 0];
 	};
 
 	if (_timeout_min > (_unit getVariable ["bcombat_suppression_timeout_min", 0])) then {
@@ -88,6 +89,7 @@ bcombat_fnc_fsm_trigger = {
 	];
 
 	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { false };
+	if (!isNull _enemy) then { _unit setVariable ["bcombat_suppression_threat", [_enemy, time]]; };
 	if (_penalty > 5) then { [_unit, _enemy] call bcombat_fnc_danger; };
 	if !([_unit, _penalty, _timeoutMin, _timeoutMid, _timeoutMax] call bcombat_fnc_suppression_accumulate) exitWith { false };
 	[_unit, _event, _enemy] call bcombat_fnc_suppression_react;

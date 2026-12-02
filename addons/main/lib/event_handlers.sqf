@@ -120,3 +120,32 @@ bcombat_fnc_eh_hit = {
 		};
 	};
 };
+
+bcombat_fnc_eh_suppressed = {
+	params [
+		["_unit", objNull, [objNull]],
+		["_distance", -1, [0]],
+		["_shooter", objNull, [objNull]],
+		["_instigator", objNull, [objNull]],
+		["_ammoObject", objNull, [objNull]],
+		["_ammoClassName", "", [""]]
+	];
+
+	if (!bcombat_enable || { isNull _unit } || { !local _unit } || { _distance < 0 } || { _unit isKindOf "VirtualMan_F" }) exitWith {};
+
+	private _ammoClass = if (_ammoClassName != "") then {
+		_ammoClassName
+	} else {
+		if (!isNull _ammoObject) then { typeOf _ammoObject } else { "" }
+	};
+	if !([_ammoClass] call bcombat_fnc_is_bullet_ammo) exitWith {};
+
+	private _resolvedShooter = if (!isNull _instigator && { isNull objectParent _instigator }) then {
+		_instigator
+	} else {
+		[_instigator, _shooter] select (!isNull _shooter)
+	};
+	if (isNull _resolvedShooter) exitWith {};
+
+	[_unit, _resolvedShooter, getPosATL _resolvedShooter, _distance] call bcombat_fnc_bullet_incoming;
+};
