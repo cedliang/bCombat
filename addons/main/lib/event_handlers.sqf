@@ -99,25 +99,37 @@ bcombat_fnc_eh_fired = {
 };
 
 bcombat_fnc_eh_hit = {
-	params ["_unit", "_enemy", "_damage"];
+	if (canSuspend) exitWith { [bcombat_fnc_eh_hit, _this] call CBA_fnc_directCall };
+	params ["_unit", "_source", "_damage", ["_instigator", objNull]];
 
-	if (isNull _unit || { !local _unit }) exitWith {};
+	if (!([_unit] call bcombat_fnc_is_ai_unit) || { _damage <= .01 }) exitWith {};
 
-	private _isenemy = [_unit, _enemy] call bcombat_fnc_is_enemy;
+	// A vehicle source alone does not identify who caused the hit. Prefer the engine's instigator.
+	private _enemy = _instigator;
+	if (isNull _enemy && { _source isKindOf "CAManBase" }) then { _enemy = _source; };
+	private _isEnemy = [_unit, _enemy] call bcombat_fnc_is_enemy;
+	private _attributedSource = [_source, _enemy] select (!isNull _enemy);
+	if (!isNull _attributedSource && { !([_unit, _attributedSource] call bcombat_fnc_is_enemy) }) exitWith {};
 
-	if (_damage > .01 && { _isenemy || { isNull _enemy } } && { [_unit] call bcombat_fnc_is_ai_unit }) then {
-		[_unit, 11, bcombat_penalty_wounded, time + 5 + random 5, time + 10 + random 5, time + 15 + random 15, _enemy] call bcombat_fnc_fsm_trigger;
+	private _cover = "";
+	if (_isEnemy && { [_unit] call bcombat_fnc_is_in_detail_range }) then {
+		_cover = [_unit, vehicle _enemy, true, true] call bcombat_fnc_evasive_cover;
+	};
+	[_unit, 11, bcombat_penalty_wounded, time + 5 + random 5, time + 10 + random 5, time + 15 + random 15, _enemy] call bcombat_fnc_fsm_trigger;
 
-		if (
-			_isenemy
-			&& { [_unit, _enemy] call bcombat_fnc_knprec < 2 }
-			&& { _unit ammo (currentWeapon _unit) > 0 }
-			&& { canFire _unit }
-			&& { _unit getVariable ["bcombat_suppression_level", 0] < 50 }
-			&& { [_unit, _enemy, false] call bcombat_fnc_lof_can_dispatch }
-		) then {
-			[_unit, "bcombat_fnc_task_fire", bcombat_task_prio_hit_return_fire, [_enemy, 2]] call bcombat_fnc_task_set;
-		};
+	if (
+		_cover in ["", "stay"]
+		&& { _isEnemy }
+		&& { !([_unit] call bcombat_fnc_is_command_busy) }
+		&& { [_unit] call bcombat_fnc_may_open_fire }
+		&& { [_unit, _enemy] call bcombat_fnc_knprec < 2 }
+		&& { [_unit, _enemy] call bcombat_fnc_is_visible }
+		&& { _unit ammo (currentWeapon _unit) > 0 }
+		&& { canFire _unit }
+		&& { _unit getVariable ["bcombat_suppression_level", 0] < 50 }
+		&& { [_unit, _enemy, false] call bcombat_fnc_lof_can_dispatch }
+	) then {
+		[_unit, "bcombat_fnc_task_fire", bcombat_task_prio_hit_return_fire, [_enemy, 2]] call bcombat_fnc_task_set;
 	};
 };
 

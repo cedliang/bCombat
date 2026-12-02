@@ -17,6 +17,7 @@ private _tests = [
 	["test_degradation", "tests\test_degradation.sqf"],
 	["test_danger_queue", "tests\test_danger_queue.sqf"],
 	["test_native_cause9", "tests\test_native_cause9.sqf"],
+	["test_evasive_cover", "tests\test_evasive_cover.sqf"],
 	["test_suppression_fsm", "tests\test_suppression_fsm.sqf"],
 	["test_hold_fire", "tests\test_hold_fire.sqf"],
 	["test_waypointless_movement", "tests\test_waypointless_movement.sqf"],

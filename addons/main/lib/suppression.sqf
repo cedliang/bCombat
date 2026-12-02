@@ -125,92 +125,169 @@ bcombat_fnc_react_smoke = {
 	_throwSmoke
 };
 
-bcombat_fnc_react_cover = {
-	params [
-		["_unit", objNull, [objNull]],
-		["_shooter", objNull, [objNull]],
-		["_exposed", false, [false]],
-		["_dist", 0, [0]],
-		["_speed", 0, [0]]
-	];
-	private _priority = bcombat_task_prio_cover;
+// Returns "stay", "continue", "move", "smoke", or "" when another reaction may be useful.
+// Native events compare short, hard-cover options. Explicit cover requests use the configured search radii.
+bcombat_fnc_evasive_cover = {
+	params ["_unit", "_shooter", ["_incoming", true], ["_requireBearing", false], ["_smokeDistance", -1]];
 
+	if !(
+		[_unit] call bcombat_fnc_is_ai_unit
+		&& { bcombat_allow_cover }
+		&& { _unit checkAIFeature "COVER" }
+		&& { !([_unit] call bcombat_fnc_is_command_busy) }
+	) exitWith { "" };
+	if (([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover") exitWith { ["", "move"] select _incoming };
+
+	private _baseASL = getPosASL _unit;
+	private _command = currentCommand _unit;
+	private _inMotion = vectorMagnitude (velocity _unit) >= 1.5;
+	private _plan = if (_incoming && { _command == "MOVE" || { _inMotion } }) then { expectedDestination _unit } else { [] };
+	_plan params [["_destination", []], ["_planMode", ""]];
+	private _hasDestination = count _destination >= 2 && { (_destination select [0, 2]) isNotEqualTo [0, 0] };
+	private _moving = _inMotion || { _hasDestination && { _baseASL distance2D _destination > 1.2 } };
+	private _explicitMove = _command == "MOVE" && { _moving || { [_unit] call bcombat_fnc_is_player_led } } && {
+		!([_unit] call bcombat_fnc_in_formation)
+		&& {
+			[_unit] call bcombat_fnc_is_player_led
+			|| { _planMode in ["", "DoNotPlan", "DoNotPlanFormation"] }
+			|| { !_hasDestination }
+		}
+	};
+	private _recent = _unit getVariable ["bcombat_evasive_cover", []];
+	_recent params [["_previous", ""], ["_previousShooter", objNull], ["_previousPos", []], ["_expires", 0], ["_posture", ""], ["_previousDest", []]];
 	if (
-		!([_unit] call bcombat_fnc_can_move_to_cover)
+		_incoming && { time < _expires } && { _shooter == _previousShooter }
+		&& { _baseASL distance _previousPos <= 1.25 }
+		&& { _destination isEqualTo _previousDest }
+		&& { _previous != "stay" || { !_moving } }
+	) exitWith { _previous };
+	if (_incoming) then { _unit setVariable ["bcombat_evasive_cover", nil]; };
+
+	private _canMove = [_unit] call bcombat_fnc_can_move_to_cover;
+	private _priority = bcombat_task_prio_cover;
+	if (!_incoming && {
+		!_canMove
 		|| { time - (_unit getVariable ["bcombat_move_to_cover_checktime", 0]) <= 1 }
 		|| { !([_unit, _priority] call bcombat_fnc_task_check_priority) }
-	) exitWith { false };
+	}) exitWith { "" };
 
-	private _moveToCover = false;
-	private _nenemy = _unit findNearestEnemy _unit;
-	private _level = _unit getVariable ["bcombat_suppression_level", 0];
-
-	// Unknown enemy: seek cover if exposed
-	if (
-		(isNull _nenemy || { [_unit, _nenemy] call bcombat_fnc_knprec > 5 })
-		&& { !(isHidden _unit) }
-		&& { _dist > 25 }
-	) then {
-		_moveToCover = true;
-	} else {
-		if (
-			_dist > 25
-			&& { _exposed }
-			&& { !(isHidden _unit) }
-			&& {
-				_level > 5
-				|| { random 50 < _level }
-			}
-			&& { _speed < 3 }
-			&& { _unit == leader _unit || { bcombat_cover_mode == 1 } }
-		) then {
-			_moveToCover = true;
-		};
+	private _anchor = [_unit, _shooter] call bcombat_fnc_get_threat_anchor;
+	_anchor params ["_hasAnchor", "_threatASL", "_error"];
+	// A rough bearing is adequate for general caution. Precise sidestepping needs a tighter lane.
+	if (_incoming && { _hasAnchor } && { _error > 2 max (0.2 * (_baseASL distance2D _threatASL)) }) then {
+		_hasAnchor = false;
+		_threatASL = [];
+		_anchor = [false, [], _error];
 	};
 
-	private _alreadyCovered = false;
-	private _cover = nil;
-	if (_moveToCover) then {
-		private _anchor = [_unit, _shooter] call bcombat_fnc_get_threat_anchor;
-		_anchor params ["_hasAnchor", "_threatASL"];
-		if (_hasAnchor) then {
-			private _curCover = [_unit, _threatASL, _shooter] call bcombat_fnc_unit_in_cover;
-			if (_curCover select 0) then {
-				_unit setVariable [
-					"bcombat_cover_meta",
-					[getPosASL _unit, _curCover select 2, "hard", ["low", "full"] select (_curCover select 1), _threatASL, time]
-				];
-				_unit setVariable ["bcombat_move_to_cover_checktime", time + 2];
-				_alreadyCovered = true;
+	if (_requireBearing && { !_hasAnchor }) exitWith { ["", "continue"] select _explicitMove };
+
+	private _decision = "";
+	if (_hasAnchor && { !_moving || { !_incoming } }) then {
+		private _currentStance = stance _unit;
+		private _heights = switch (_currentStance) do {
+			case "PRONE": { [[0.30, "Down"]] };
+			case "CROUCH": { [[1.0, "Middle"], [0.30, "Down"]] };
+			default { [[1.45, ""], [1.0, "Middle"], [0.30, "Down"]] };
+		};
+		// Strong mission posture orders outrank a weak suppression preference.
+		private _missionStance = toUpper (unitPos _unit);
+		private _canDuck = _unit checkAIFeature "SUPPRESSION"
+			&& { _missionStance == "AUTO" || { _missionStance == toUpper (_unit getVariable ["bcombat_stance", ""]) } };
+		{
+			_x params ["_height", "_preferred"];
+			if (_forEachIndex > 0 && { !_canDuck }) exitWith {};
+			([_baseASL, _height, _threatASL, _unit, _shooter] call bcombat_fnc_close_cover_probe) params ["_blocked", "_object"];
+			if (_blocked) exitWith {
+				_decision = "stay";
+				_posture = [_preferred, ""] select (!_canDuck);
+				_unit setVariable ["bcombat_cover_meta", [_baseASL, _object, "hard", ["low", "full"] select (_height >= 1.45), _threatASL, time]];
 			};
-		};
+		} forEach _heights;
+	};
 
-		if (!_alreadyCovered) then {
-			private _area = if !([_unit] call bcombat_fnc_is_player_led) then {
-				((group _unit) call bcombat_fnc_group_get_waypoint) params ["_wpPos", "_radius", "_type"];
-				if (_type in ["HOLD", "SENTRY", "GUARD"]) then {
-					private _bound = if (_radius > 0) then { _radius } else { (bcombat_cover_radius select 0) max (bcombat_cover_radius select 1) };
-					[_wpPos, _bound, _bound, 0, false]
-				} else { [] }
-			} else { [] };
-			_cover = [_unit, _shooter, bcombat_cover_radius, _area] call bcombat_fnc_find_cover_pos;
+	if (_decision == "" && { _hasAnchor && { _hasDestination } }) then {
+		private _destASL = AGLToASL _destination;
+		private _travel = _baseASL distance _destASL;
+		if (
+			_travel > 1.2 && { _travel <= 8 }
+			&& { abs ((_destASL select 2) - (_baseASL select 2)) < 1.5 }
+			&& { ([_destASL, 1.45, _threatASL, _unit, _shooter] call bcombat_fnc_close_cover_probe) select 0 }
+		) then {
+			_decision = "continue";
+			_posture = "";
 		};
 	};
 
-	if (_alreadyCovered) exitWith { false };
+	if (_decision != "") exitWith {
+		if (_incoming) then {
+			_unit setVariable ["bcombat_evasive_cover", [_decision, _shooter, _baseASL, time + 1, _posture, _destination]];
+		};
+		_decision
+	};
 
+	// Only interrupt an ongoing MOVE when the task can hand it back to the AI or formation.
+	if (_incoming && { _explicitMove }) exitWith { "continue" };
+
+	if (
+		!_canMove
+		|| { _unit != leader _unit && { bcombat_cover_mode != 1 } }
+		|| { time - (_unit getVariable ["bcombat_move_to_cover_checktime", -2]) <= 1 }
+		|| { !([_unit, _priority] call bcombat_fnc_task_check_priority) }
+	) exitWith { "" };
+
+	private _area = [];
+	if !([_unit] call bcombat_fnc_is_player_led) then {
+		((group _unit) call bcombat_fnc_group_get_waypoint) params ["_wpPos", "_radius", "_type"];
+		if (_type in ["HOLD", "SENTRY", "GUARD"]) then {
+			private _bound = if (_radius > 0) then { _radius } else { (bcombat_cover_radius select 0) max (bcombat_cover_radius select 1) };
+			_area = [_wpPos, _bound, _bound, 0, false];
+		};
+	};
+
+	private _radius = bcombat_cover_radius;
+	private _search = [];
+	if (_incoming) then {
+		// Cap an exposed runner's detour. A short engine-planned step at walking pace is not a run:
+		// COMBAT units often have one queued by the time a Cause-9 window resolves after the T9 grace.
+		// With an uncertain bearing, only consider very close outdoor shelter.
+		private _reach = ((_radius select 0) max (_radius select 1)) max 1;
+		if (_inMotion) then { _reach = _reach min 14; };
+		if (!_hasAnchor) then { _reach = _reach min 5; };
+		_radius = [(_radius select 0) min _reach, [0, (_radius select 1) min _reach] select _hasAnchor];
+		_search = [_anchor, _reach];
+	};
+
+	_unit setVariable ["bcombat_move_to_cover_checktime", time];
+	private _cover = [_unit, _shooter, _radius, _area, _search] call bcombat_fnc_find_cover_pos;
 	if (isNil "_cover") exitWith {
-		_unit setVariable ["bcombat_move_to_cover_checktime", time];
-		false
+		if (_incoming) then {
+			_unit setVariable ["bcombat_evasive_cover", ["", _shooter, _baseASL, time + 1, "", _destination]];
+		};
+		""
 	};
 
-	if !([_unit, "bcombat_fnc_task_move_to_cover", _priority, [_cover, _shooter]] call bcombat_fnc_task_set) exitWith { false };
+	// A longer exposed run can wait if the existing smoke reaction is viable.
+	if (
+		_smokeDistance >= 0
+		&& { _baseASL distance (AGLToASL (_cover select 0)) > 14 }
+		&& { [_unit, _shooter, _smokeDistance] call bcombat_fnc_react_smoke }
+	) exitWith { "smoke" };
+
+	if !([_unit, "bcombat_fnc_task_move_to_cover", _priority, [_cover, _shooter]] call bcombat_fnc_task_set) exitWith { "" };
 
 	private _ttl = [25, 45] select ((_cover select 2) == 1);
 	[_unit, _cover select 0, _ttl] call bcombat_fnc_cover_blacklist_add;
 	_unit setVariable ["bcombat_move_to_cover_checktime", time + 10];
 	"bcombat_stats_move_cover" call bcombat_fnc_increment_player_stat;
-	true
+	"move"
+};
+
+// Backward-compatible explicit request. True only if a new cover move was queued.
+bcombat_fnc_react_cover = {
+	params [["_unit", objNull, [objNull]], ["_shooter", objNull, [objNull]]];
+
+	([_unit, _shooter, false] call bcombat_fnc_evasive_cover) == "move"
 };
 
 bcombat_fnc_react_return_fire = {
@@ -491,19 +568,19 @@ bcombat_fnc_bullet_react = {
 
 	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith {};
 
-	_win params ["", "_shooter", "", "", "", "", "_coverTier", "_dist", "_ang", "", "_suppressed", "", "", "_ctx"];
+	_win params ["", "_shooter", "", "", "", "", "", "_dist", "_ang", "", "_suppressed", "", "", "_ctx"];
 	_ctx params ["_visible", "_speed", "_isSilenced"];
 	if (isNull _shooter) exitWith {};
 
 	if (alive _shooter) then {
-		private _throwSmoke = [_unit, _shooter, _dist] call bcombat_fnc_react_smoke;
-		private _moveToCover = if (!_throwSmoke) then {
-			[_unit, _shooter, _coverTier != "hard", _dist, _speed] call bcombat_fnc_react_cover
-		} else {
-			false
-		};
+		// Close shelter is compared first. Smoke is left for when no cover answer applies,
+		// or for a longer exposed run that evasive_cover hands back as "smoke".
+		private _cover = [_unit, _shooter, true, false, _dist] call bcombat_fnc_evasive_cover;
+		private _throwSmoke = _cover == ""
+			&& { !([_unit] call bcombat_fnc_is_command_busy) }
+			&& { [_unit, _shooter, _dist] call bcombat_fnc_react_smoke };
 
-		if (!_throwSmoke && { !_moveToCover }) then {
+		if (!_throwSmoke && { _cover in ["", "stay"] }) then {
 			[_unit, _shooter, _visible, _dist, _speed, _ang, _isSilenced] call bcombat_fnc_react_return_fire;
 		};
 	};
@@ -558,6 +635,9 @@ bcombat_fnc_suppression_step = {
 		&& { _droppedPeek || { time >= _timeoutStanceWait } || { _priority >= _previousPriority } }
 	) then {
 		private _st = [_unit, _timeoutMin, _timeoutMid, _timeoutMax] call bcombat_fnc_stance_set;
+		private _evasive = _unit getVariable ["bcombat_evasive_cover", []];
+		private _maintainMove = (_evasive param [0, ""]) == "continue"
+			&& { time < (_evasive param [3, 0]) };
 		if (_droppedPeek && { _st == "" }) then {
 			_st = [_unit] call bcombat_fnc_stance_get;
 		};
@@ -591,6 +671,7 @@ bcombat_fnc_suppression_step = {
 		} else {
 			if (
 				!_movingToCover
+				&& { !_maintainMove }
 				&& { !_throwing }
 				&& { bcombat_fancy_moves }
 				&& { _isHighEvent }
@@ -827,6 +908,7 @@ bcombat_fnc_suppression_reset = {
 	_unit setVariable ["bcombat_suppression_recover_rem", nil];
 	_unit setVariable ["bcombat_suppression_threat", nil];
 	_unit setVariable ["bcombat_bullet_last_window", nil];
+	_unit setVariable ["bcombat_evasive_cover", nil];
 };
 
 // Exit-safe cleanup invoked when suppression ends or unit becomes ineligible.
@@ -1448,6 +1530,9 @@ bcombat_fnc_stance_set = {
 	private _st = "";
 	private _time = time;
 	private _peek = _unit getVariable ["bcombat_peek_stance", ""];
+	(_unit getVariable ["bcombat_evasive_cover", []]) params [
+		["_choice", ""], "_coverShooter", ["_coverASL", []], ["_coverUntil", 0], ["_duck", ""], ["_protectedDest", []]
+	];
 
 	switch (true) do {
 		// move to cover stance override
@@ -1464,6 +1549,21 @@ bcombat_fnc_stance_set = {
 			&& { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_fire" }
 		): {
 			_st = _peek;
+		};
+
+		case (
+			_choice == "continue" && { _time < _coverUntil }
+			&& { ((expectedDestination _unit) param [0, []]) isEqualTo _protectedDest }
+		): {};
+		case (
+			_choice == "stay" && { _duck != "" } && { _time < _coverUntil }
+			&& { currentCommand _unit != "MOVE" } && { _speed < 1.5 }
+			&& { (getPosASL _unit) distance _coverASL <= 1.25 }
+			&& { _unit checkAIFeature "COVER" } && { bcombat_allow_cover }
+			&& { !([_unit] call bcombat_fnc_is_command_busy) }
+			&& { unitPos _unit == "AUTO" || { toUpper (unitPos _unit) == toUpper (_unit getVariable ["bcombat_stance", ""]) } }
+		): {
+			_st = _duck;
 		};
 
 		case (_time > _timeout_mid && { _speed >= 2.75 }): { // sprint

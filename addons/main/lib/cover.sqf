@@ -4,7 +4,30 @@
 // Threat-directional cover solver (T4), occlusion-scored building cover (T5),
 // and atomic floor-aware spatial cover reservations.
 
-// Evaluates whether _unit's current position has nearby hard ballistic cover or terrain defilade against _threatASL.
+// Probes for occupiable hard cover at one height. Terrain can protect without a nearby object.
+bcombat_fnc_close_cover_probe = {
+	params ["_baseASL", "_height", "_threatASL", "_unit", "_enemy"];
+
+	private _probe = _baseASL vectorAdd [0, 0, _height];
+	([_threatASL, _probe, _unit, _enemy] call bcombat_fnc_hard_occlusion_hit) params ["_blocked", "_hitPos", "_hitObj"];
+	if (!_blocked) exitWith { [false, objNull, -1] };
+	if (isNull _hitObj) exitWith { [true, objNull, 0] };
+
+	private _hitDist = _baseASL distance2D _hitPos;
+	if (_hitDist <= 3) exitWith { [true, _hitObj, _hitDist] };
+
+	private _insideHouse = false;
+	if (_hitObj isKindOf "House") then {
+		(boundingBoxReal _hitObj) params ["_mn", "_mx"];
+		private _rel = _hitObj worldToModel (ASLToAGL _baseASL);
+		_insideHouse =
+			(_rel select 0) >= (_mn select 0) && { (_rel select 0) <= (_mx select 0) }
+			&& { (_rel select 1) >= (_mn select 1) } && { (_rel select 1) <= (_mx select 1) }
+			&& { (_rel select 2) >= ((_mn select 2) - 0.5) } && { (_rel select 2) <= (_mx select 2) };
+	};
+	[_insideHouse, [objNull, _hitObj] select _insideHouse, _hitDist]
+};
+
 // Returns [_inHardCover, _fullHeight, _coverObj, _hitDist].
 bcombat_fnc_unit_in_cover = {
 	params [
@@ -16,28 +39,21 @@ bcombat_fnc_unit_in_cover = {
 	if (isNull _unit || { _threatASL isEqualTo [] }) exitWith { [false, false, objNull, -1] };
 
 	private _baseASL = getPosASL _unit;
-	private _lowProbe = [_baseASL select 0, _baseASL select 1, (_baseASL select 2) + 0.60];
-	([_threatASL, _lowProbe, _unit, _enemy] call bcombat_fnc_hard_occlusion_hit) params ["_blockedLow", "_hitPosLow", "_hitObjLow"];
-	if (!_blockedLow) exitWith { [false, false, objNull, -1] };
+	([_baseASL, 0.60, _threatASL, _unit, _enemy] call bcombat_fnc_close_cover_probe) params ["_blockedLow", "_hitObj", "_hitDist"];
+	if (!_blockedLow) exitWith { [false, false, objNull, _hitDist] };
 
-	// Terrain defilade (objNull) protects at any crest distance; object cover requires hugging the obstacle (<= 3m)
-	// or standing inside an enterable House's bounding box.
-	private _isTerrain = isNull _hitObjLow;
-	private _hitDist = if (_isTerrain) then { 0 } else { _baseASL distance2D _hitPosLow };
-	private _insideHouse = false;
-	if (!_isTerrain && { _hitObjLow isKindOf "House" }) then {
-		private _bb = boundingBoxReal _hitObjLow;
-		private _rel = _hitObjLow worldToModel (ASLToAGL _baseASL);
-		_bb params ["_mn", "_mx"];
-		_insideHouse = (_rel select 0) >= (_mn select 0) && { (_rel select 0) <= (_mx select 0) }
-			&& { (_rel select 1) >= (_mn select 1) && { (_rel select 1) <= (_mx select 1) } }
-			&& { (_rel select 2) >= ((_mn select 2) - 0.5) && { (_rel select 2) <= (_mx select 2) } };
+	private _fullHeight = [_threatASL, _baseASL vectorAdd [0, 0, 1.35], _unit, _enemy] call bcombat_fnc_is_hard_occluded;
+	[true, _fullHeight, _hitObj, _hitDist]
+};
+
+// Incoming moves require hard protection at the destination itself.
+bcombat_fnc_cover_destination_protected = {
+	params ["_posASL", "_height", "_threatASL", "_unit", "_enemy", "_requireClose"];
+
+	if (_requireClose) exitWith {
+		([_posASL, _height, _threatASL, _unit, _enemy] call bcombat_fnc_close_cover_probe) select 0
 	};
-	if (!_isTerrain && { !_insideHouse } && { _hitDist > 3.0 }) exitWith { [false, false, objNull, _hitDist] };
-
-	private _highProbe = [_baseASL select 0, _baseASL select 1, (_baseASL select 2) + 1.35];
-	private _fullHeight = [_threatASL, _highProbe, _unit, _enemy] call bcombat_fnc_is_hard_occluded;
-	[true, _fullHeight, _hitObjLow, _hitDist]
+	[_threatASL, _posASL vectorAdd [0, 0, _height], _unit, _enemy] call bcombat_fnc_is_hard_occluded
 };
 
 // Unified utility score shared across outdoor hard/soft cover, building slots, and terrain defilade.
@@ -50,7 +66,8 @@ bcombat_fnc_cover_score = {
 		"_class",
 		"_heightClass",
 		["_isBuilding", false],
-		["_extraBonus", 0]
+		["_extraBonus", 0],
+		["_incoming", false]
 	];
 
 	private _base = if (_class == "hard") then {
@@ -67,7 +84,8 @@ bcombat_fnc_cover_score = {
 		0
 	};
 
-	_base + _extraBonus - _travelDist - (2.0 * _advanceDist) - (_verticalWeight * _deltaZ)
+	private _extraExposure = if (_incoming) then { 1.5 * ((_travelDist - 14) max 0) } else { 0 };
+	_base + _extraBonus - _travelDist - _extraExposure - (2.0 * _advanceDist) - (_verticalWeight * _deltaZ)
 };
 
 // Atomic purge of expired or dead/remote-owner spatial reservations on a group.
@@ -203,7 +221,8 @@ bcombat_fnc_building_position_eval = {
 		["_enemy", objNull, [objNull]],
 		["_area", [], [[]]],
 		["_threatInfo", [], [[]]],
-		["_reservations", [], [[]]]
+		["_reservations", [], [[]]],
+		["_maxTravel", 0, [0]]
 	];
 
 	if (isNull _building || { isNull _unit }) exitWith { nil };
@@ -226,7 +245,8 @@ bcombat_fnc_building_position_eval = {
 		if (_area isNotEqualTo [] && { !(_slotAGL inArea _area) }) then { continue; };
 
 		private _slotASL = AGLToASL _slotAGL;
-		if (_unitASL distanceSqr _slotASL < 1.44) then { continue; };
+		private _travelSqr = _unitASL distanceSqr _slotASL;
+		if (_travelSqr < 1.44 || { _maxTravel > 0 && { _travelSqr > _maxTravel ^ 2 } }) then { continue; };
 		if ([_grp, _slotASL, _reservations] call bcombat_fnc_cover_is_reserved) then { continue; };
 		if ([_slotASL, _unit] call bcombat_fnc_cover_is_occupied) then { continue; };
 
@@ -234,11 +254,8 @@ bcombat_fnc_building_position_eval = {
 		private _extraBonus = 0;
 
 		if (_hasAnchor) then {
-			private _slotLowASL = [_slotASL select 0, _slotASL select 1, (_slotASL select 2) + 0.85];
-			if !([_threatASL, _slotLowASL, _unit, _enemy] call bcombat_fnc_is_hard_occluded) then { continue; };
-
-			private _slotHighASL = [_slotASL select 0, _slotASL select 1, (_slotASL select 2) + 1.35];
-			private _hardHigh = [_threatASL, _slotHighASL, _unit, _enemy] call bcombat_fnc_is_hard_occluded;
+			if !([_slotASL, 0.85, _threatASL, _unit, _enemy, _maxTravel > 0] call bcombat_fnc_cover_destination_protected) then { continue; };
+			private _hardHigh = [_slotASL, 1.35, _threatASL, _unit, _enemy, _maxTravel > 0] call bcombat_fnc_cover_destination_protected;
 			_heightClass = ["low", "full"] select _hardHigh;
 		} else {
 			// Without a known threat direction, prefer roofed interior rooms over open balconies/rooftops.
@@ -255,7 +272,7 @@ bcombat_fnc_building_position_eval = {
 			if (_roofHits isNotEqualTo []) then { _extraBonus = 10; };
 		};
 
-		private _score = [_unitASL, _slotASL, _threatASL, _hasAnchor, "hard", _heightClass, true, _extraBonus] call bcombat_fnc_cover_score;
+		private _score = [_unitASL, _slotASL, _threatASL, _hasAnchor, "hard", _heightClass, true, _extraBonus, _maxTravel > 0] call bcombat_fnc_cover_score;
 		if (_score > _bestScore) then {
 			_bestScore = _score;
 			_bestResult = [_slotAGL, _score, _heightClass];
@@ -293,7 +310,8 @@ bcombat_fnc_cover_eval_outdoor = {
 		"_hasAnchor",
 		"_area",
 		"_grp",
-		"_reservations"
+		"_reservations",
+		["_maxTravel", 0]
 	];
 
 	if (isNull _obj) exitWith { nil };
@@ -455,24 +473,32 @@ bcombat_fnc_cover_eval_outdoor = {
 
 		private _candAGL = ASLToAGL _candASL;
 		if (_area isNotEqualTo [] && { !(_candAGL inArea _area) }) then { continue; };
-		if (_unitASL distance2D _candASL < 1.2) then { continue; };
+		if (_unitASL distance2D _candASL < 1.2 || { _maxTravel > 0 && { _unitASL distance _candASL > _maxTravel } }) then { continue; };
 		if ([_grp, _candASL, _reservations] call bcombat_fnc_cover_is_reserved) then { continue; };
 		if ([_candASL, _unit] call bcombat_fnc_cover_is_occupied) then { continue; };
 		if !([_candASL, _unit] call bcombat_fnc_cover_pos_clear) then { continue; };
 
 		private _class = "";
 		private _heightClass = "low";
+		private _approachBonus = 0;
 
 		if (_hasAnchor) then {
-			private _candLowASL = [_candASL select 0, _candASL select 1, (_candASL select 2) + 0.60];
-			private _candHighASL = [_candASL select 0, _candASL select 1, (_candASL select 2) + 1.35];
-
-			if (_allowHard && { [_threatASL, _candLowASL, _unit, _enemy] call bcombat_fnc_is_hard_occluded }) then {
+			if (_allowHard && { [_candASL, 0.60, _threatASL, _unit, _enemy, _maxTravel > 0] call bcombat_fnc_cover_destination_protected }) then {
 				_class = "hard";
-				private _hardHigh = [_threatASL, _candHighASL, _unit, _enemy] call bcombat_fnc_is_hard_occluded;
+				private _hardHigh = [_candASL, 1.35, _threatASL, _unit, _enemy, _maxTravel > 0] call bcombat_fnc_cover_destination_protected;
 				_heightClass = ["low", "full"] select _hardHigh;
+				if (_maxTravel > 0) then {
+					// Arma can finish a move short of the exact coordinates. Favor a slot
+					// that already shields the approach inside the task's arrival tolerance.
+					private _approach = _candASL vectorAdd (vectorNormalized (_unitASL vectorDiff _candASL));
+					_approach set [2, getTerrainHeightASL _approach];
+					if ([_approach, 0.60, _threatASL, _unit, _enemy, true] call bcombat_fnc_cover_destination_protected) then {
+						_approachBonus = 8;
+					};
+				};
 			} else {
-				private _viewHits = lineIntersectsSurfaces [_candLowASL, _threatASL, _unit, _enemy, true, 1, "VIEW", "NONE"];
+				if (_maxTravel > 0) then { continue; };
+				private _viewHits = lineIntersectsSurfaces [_candASL vectorAdd [0, 0, 0.60], _threatASL, _unit, _enemy, true, 1, "VIEW", "NONE"];
 				if (_viewHits isNotEqualTo []) then {
 					_class = "soft";
 					_heightClass = "low";
@@ -485,7 +511,7 @@ bcombat_fnc_cover_eval_outdoor = {
 
 		if (_class == "") then { continue; };
 
-		private _score = [_unitASL, _candASL, _threatASL, _hasAnchor, _class, _heightClass, false, 0] call bcombat_fnc_cover_score;
+		private _score = [_unitASL, _candASL, _threatASL, _hasAnchor, _class, _heightClass, false, _approachBonus, _maxTravel > 0] call bcombat_fnc_cover_score;
 		if (_score > _bestScore) then {
 			_bestScore = _score;
 			private _meta = createHashMapFromArray [
@@ -504,7 +530,7 @@ bcombat_fnc_cover_eval_outdoor = {
 
 // Short radial reverse-slope / ditch defilade fallback in open terrain using fast terrainIntersectASL.
 bcombat_fnc_cover_find_defilade = {
-	params ["_unit", "_unitASL", "_threatASL", "_r1", "_area", "_grp", "_reservations"];
+	params ["_unit", "_unitASL", "_threatASL", "_r1", "_area", "_grp", "_reservations", ["_maxTravel", 0]];
 
 	private _vec = [(_unitASL select 0) - (_threatASL select 0), (_unitASL select 1) - (_threatASL select 1), 0];
 	if ((vectorMagnitude _vec) < 0.01) exitWith { nil };
@@ -536,6 +562,8 @@ bcombat_fnc_cover_find_defilade = {
 
 		private _candASL = _unitASL vectorAdd (_dir2D vectorMultiply _dist);
 		_candASL set [2, getTerrainHeightASL _candASL];
+
+		if (_maxTravel > 0 && { _unitASL distance _candASL > _maxTravel }) then { continue; };
 
 		if (surfaceIsWater _candASL) then { continue; };
 		if (((surfaceNormal _candASL) select 2) < 0.75) then { continue; };
@@ -576,7 +604,8 @@ bcombat_fnc_find_cover_pos = {
 		["_unit", objNull, [objNull]],
 		["_enemy", objNull, [objNull]],
 		["_dist", [40, 25], [[]]],
-		["_area", [], [[]]]
+		["_area", [], [[]]],
+		["_incoming", [], [[]]]
 	];
 
 	if (isNull _unit) exitWith { nil };
@@ -586,11 +615,16 @@ bcombat_fnc_find_cover_pos = {
 	private _grp = group _unit;
 	private _p = getPosATL _unit;
 	private _unitASL = getPosASL _unit;
-	private _threatInfo = [_unit, _enemy] call bcombat_fnc_get_threat_anchor;
+	_incoming params [["_threatInfo", []], ["_maxTravel", 0]];
+	if (_threatInfo isEqualTo []) then {
+		_threatInfo = [_unit, _enemy] call bcombat_fnc_get_threat_anchor;
+	};
 	_threatInfo params ["_hasAnchor", "_threatASL"];
+	private _outdoorReach = _r1 min _maxTravel;
+	private _buildingReach = _r2 min _maxTravel;
 
-	// If already hugging hard cover against the perceived threat, stay put.
-	private _curCover = if (_hasAnchor) then {
+	// Incoming reactions already compared the current position at the relevant body height.
+	private _curCover = if (_hasAnchor && { _incoming isEqualTo [] }) then {
 		[_unit, _threatASL, _enemy] call bcombat_fnc_unit_in_cover
 	} else {
 		[false, false, objNull, -1]
@@ -614,7 +648,7 @@ bcombat_fnc_find_cover_pos = {
 		if (count _houses > 4) then { _houses resize 4; };
 
 		{
-			private _eval = [_x, _unit, _enemy, _area, _threatInfo, _reservations] call bcombat_fnc_building_position_eval;
+			private _eval = [_x, _unit, _enemy, _area, _threatInfo, _reservations, _buildingReach] call bcombat_fnc_building_position_eval;
 			if (!isNil "_eval") then {
 				_eval params ["_slotAGL", "_score", "_heightClass"];
 				if (_score > _bestScore) then {
@@ -661,7 +695,7 @@ bcombat_fnc_find_cover_pos = {
 		if (count _hardList > 16) then { _hardList resize 16; };
 
 		{
-			private _eval = [_x select 1, true, _unit, _enemy, _unitASL, _threatASL, _hasAnchor, _area, _grp, _reservations] call bcombat_fnc_cover_eval_outdoor;
+			private _eval = [_x select 1, true, _unit, _enemy, _unitASL, _threatASL, _hasAnchor, _area, _grp, _reservations, _outdoorReach] call bcombat_fnc_cover_eval_outdoor;
 			if (!isNil "_eval") then {
 				private _score = _eval select 4;
 				if (_score > _bestScore) then {
@@ -672,11 +706,11 @@ bcombat_fnc_find_cover_pos = {
 		} forEach _hardList;
 
 		// Soft terrain bushes (only evaluated when threat direction is known and no close hard cover already won comfortably).
-		if (_hasAnchor && { _bestScore < 18 }) then {
+		if (_maxTravel == 0 && { _hasAnchor } && { _bestScore < 18 }) then {
 			private _bushes = nearestTerrainObjects [_p, ["BUSH"], _r1 min 20, true];
 			if (count _bushes > 6) then { _bushes resize 6; };
 			{
-				private _eval = [_x, false, _unit, _enemy, _unitASL, _threatASL, _hasAnchor, _area, _grp, _reservations] call bcombat_fnc_cover_eval_outdoor;
+				private _eval = [_x, false, _unit, _enemy, _unitASL, _threatASL, _hasAnchor, _area, _grp, _reservations, _outdoorReach] call bcombat_fnc_cover_eval_outdoor;
 				if (!isNil "_eval") then {
 					private _score = _eval select 4;
 					if (_score > _bestScore) then {
@@ -689,7 +723,7 @@ bcombat_fnc_find_cover_pos = {
 
 		// 3. Terrain defilade fallback in open terrain when no nearby hard cover scored well.
 		if (_hasAnchor && { _bestScore < 30 }) then {
-			private _defilade = [_unit, _unitASL, _threatASL, _r1, _area, _grp, _reservations] call bcombat_fnc_cover_find_defilade;
+			private _defilade = [_unit, _unitASL, _threatASL, _r1, _area, _grp, _reservations, _outdoorReach] call bcombat_fnc_cover_find_defilade;
 			if (!isNil "_defilade" && { (_defilade select 4) > _bestScore }) then {
 				_bestScore = _defilade select 4;
 				_bestRet = [_defilade select 0, _defilade select 1, _defilade select 2, _defilade select 3];

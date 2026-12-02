@@ -15,7 +15,7 @@
 
 Master also contains the removal of the road-proximity check, group speed and urban attack overrides, loadout modifications and general skill scaling settings. Its HEMTT check/build, offline harness self-test and all **19/19** dedicated-server/headless-client tests passed on 2.22.154089, with zero skips or detected script errors. The gameplay comparisons below are proposed playtests. [Registered master tests](../tools/test_harness/bcombat_test.VR/initServer.sqf#L15)
 
-## What makes a soldier take cover today?
+## What triggered cover at the December checkpoint?
 
 1. **A close bullet starts the scripted decision.** On master the sole gameplay caller is the native danger FSM's Cause 9. It requires a valid hostile source, eligible owner-local infantry inside detail range, and a per-unit timeout (default 0.1 s). A sighting, a hit handler or an idle `COMBAT` maintenance tick can trigger other reactions. None of those independently requests a bCombat cover position. Arma still runs its own combat movement. [Danger dispatch](../addons/main/lib/fsm.sqf#L133) · [Incoming reaction](../addons/main/lib/suppression.sqf#L328) · [Maintenance](../addons/main/lib/maintenance.sqf#L212)
 2. **Smoke gets first refusal.** It needs daylight according to `sunOrMoon`, a free task, a smoke muzzle, sufficiently precise knowledge, a slow shooter, and successful skill and suppression rolls. The shared throwable test also applies the default 75–250 m enemy range and checks the enemy's elevation and clearance. If smoke queues, the soldier skips cover and its own return-fire decision for this event. Cover and throw have equal task priority. A wall one step away never enters the comparison. Higher suppression also makes the smoke roll *less* likely. [Reaction order](../addons/main/lib/suppression.sqf#L376) · [Smoke gates](../addons/main/lib/suppression.sqf#L70) · [Throwable validation](../addons/main/lib/grenades.sqf#L5) · [Task priorities](../addons/main/lib/task.sqf#L1)
@@ -27,6 +27,10 @@ The authority checks, cooldowns and test for existing protection earn their keep
 ## First gameplay changes
 
 ### Evasive cover under fire
+
+**First implementation.** A close-bullet event or an attributed hostile hit can now send an exposed soldier to nearby hard cover. The comparison starts at the soldier's feet. A useful change of posture or an existing move into shelter can settle the decision without a new order. Stationary soldiers with a known threat can still use the configured search range. A moving soldier considers a shorter detour. Close shelter takes priority over smoke. The next gameplay check is a human-led squad crossing uneven terrain, where arrival time and how promptly followers respond to the next order both matter. [Dedicated-server regression scenario](../tools/test_harness/bcombat_test.VR/tests/test_evasive_cover.sqf)
+
+In a separate VR comparison with a known enemy about 20 m away, the checkpoint queued no cover move for an exposed soldier on either a close pass or a hit. With this change, each cue sent the soldier about 4 m around a stone wall. Both moves ended in confirmed shelter in about 6.4 seconds. A soldier starting on the sheltered side stayed put in both builds.
 
 Let a credible close pass, or a damaging hit with a usable threat cue, prompt one cheap comparison. Can the soldier stay protected by changing posture? Is the current move already reaching shelter? Is there an available spot that reduces exposure soon enough to justify interrupting? If none pays off, a soldier with a permitted visible target can return fire, and one with no usable target can duck or keep moving. Repeated fire should reinforce a good choice. A runner crossing an exposed gap or a soldier just inside the 25 m cutoff deserves the same comparison.
 
