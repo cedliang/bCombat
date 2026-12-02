@@ -1,5 +1,5 @@
 // Contract test: bCombat bootstrap, InitPost initialization,
-// public bcombat_initialized / bcombat_skill_orig, exact grenade count, NVG removal,
+// public bcombat_initialized / bcombat_skill_orig,
 // VirtualMan_F exclusion, and Zeus remoteControlled guard.
 
 [!isNil "bcombat_init_done" && { bcombat_init_done }, "bcombat_init_done should be true"] call BCT_assertTrue;
@@ -45,33 +45,9 @@ _unit setVariable ["BIS_fnc_moduleRemoteControl_owner", _unit];
 _unit setVariable ["BIS_fnc_moduleRemoteControl_owner", nil];
 [[_unit] call bcombat_fnc_is_ai_unit, "bcombat_fnc_is_ai_unit should return true once Zeus control clears"] call BCT_assertTrue;
 
-// Record baseline grenade & smoke counts for B_Soldier_F before testing additional-grenade settings.
-private _baseFrags = { _x == "HandGrenade" } count (magazines _unit);
-private _baseSmokes = { _x == "SmokeShell" } count (magazines _unit);
-
-// Exact additional grenade count (from 1 to N) and hmd NVG removal.
-private _origAddFrag = bcombat_grenades_additional_number;
-private _origAddSmoke = bcombat_smoke_grenades_additional_number;
-private _origRemoveNvg = bcombat_remove_nvgoggles;
-
-["bcombat_grenades_additional_number", 2, 1, "mission"] call CBA_settings_fnc_set;
-["bcombat_smoke_grenades_additional_number", 1, 1, "mission"] call CBA_settings_fnc_set;
-["bcombat_remove_nvgoggles", true, 1, "mission"] call CBA_settings_fnc_set;
-
 private _unit2 = [west, [2015, 2000, 0]] call BCT_spawnUnit;
 private _init2 = [_unit2, 4] call BCT_waitUnitInit;
 [_init2, "second unit should initialize via InitPost"] call BCT_assertTrue;
-
-private _actualFrags = { _x == "HandGrenade" } count (magazines _unit2);
-private _actualSmokes = { _x == "SmokeShell" } count (magazines _unit2);
-[_actualFrags, _baseFrags + 2, "bcombat_grenades_additional_number=2 should add exactly 2 HandGrenades"] call BCT_assertEqual;
-[_actualSmokes, _baseSmokes + 1, "bcombat_smoke_grenades_additional_number=1 should add exactly 1 SmokeShell"] call BCT_assertEqual;
-[hmd _unit2, "", "bcombat_remove_nvgoggles=true should remove unit HMD NVGs"] call BCT_assertEqual;
-
-// Restore settings.
-["bcombat_grenades_additional_number", _origAddFrag, 1, "mission"] call CBA_settings_fnc_set;
-["bcombat_smoke_grenades_additional_number", _origAddSmoke, 1, "mission"] call CBA_settings_fnc_set;
-["bcombat_remove_nvgoggles", _origRemoveNvg, 1, "mission"] call CBA_settings_fnc_set;
 
 // VirtualMan_F must never be initialized or controlled by bCombat.
 private _vGrp = createGroup [sideLogic, true];

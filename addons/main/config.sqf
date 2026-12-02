@@ -413,15 +413,6 @@ private _catGrenades = ["bCombat", "Grenades & Smoke"];
 ] call CBA_fnc_addSetting;
 
 [
-	"bcombat_grenades_additional_number",
-	"SLIDER",
-	["Additional Hand Grenades", "Number of extra hand grenades added to AI units on initialization."],
-	_catGrenades,
-	[0, 6, 0, 0],
-	1
-] call CBA_fnc_addSetting;
-
-[
 	"bcombat_grenades_distance_min",
 	"SLIDER",
 	["Hand Grenade Min Distance (m)", "Minimum distance to target for throwing a hand grenade."],
@@ -501,15 +492,6 @@ private _catGrenades = ["bCombat", "Grenades & Smoke"];
 	["Allow Smoke Grenades", "Allow suppressed AI units to deploy smoke grenades for concealment."],
 	_catGrenades,
 	true,
-	1
-] call CBA_fnc_addSetting;
-
-[
-	"bcombat_smoke_grenades_additional_number",
-	"SLIDER",
-	["Additional Smoke Grenades", "Number of extra smoke grenades added to AI units on initialization."],
-	_catGrenades,
-	[0, 6, 0, 0],
 	1
 ] call CBA_fnc_addSetting;
 
@@ -790,15 +772,6 @@ private _catMovement = ["bCombat", "Movement & Skills"];
 	["Evasive Roll Probability", "Probability (0-1) of performing an evasive prone roll when triggered."],
 	_catMovement,
 	[0, 1, 0.03, 2],
-	1
-] call CBA_fnc_addSetting;
-
-[
-	"bcombat_remove_nvgoggles",
-	"CHECKBOX",
-	["Remove AI Night Vision", "Remove night vision goggles from initialized AI units."],
-	_catMovement,
-	false,
 	1
 ] call CBA_fnc_addSetting;
 

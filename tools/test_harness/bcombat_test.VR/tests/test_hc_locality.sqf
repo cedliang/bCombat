@@ -26,7 +26,6 @@ BCT_hcProbeResult = nil;
 		call bcombat_fnc_get_role,
 		bcombat_debug_enable,
 		bcombat_debug_chat,
-		bcombat_smoke_grenades_additional_number,
 		bcombat_smoke_grenades_distance,
 		bcombat_smoke_grenades_timeout,
 		bcombat_stats isEqualType createHashMap,
@@ -43,7 +42,6 @@ if (_probeReceived) then {
 		"_hcRole",
 		"_hcDebugEnable",
 		"_hcDebugChat",
-		"_hcSmokeAdd",
 		"_hcSmokeDist",
 		"_hcSmokeTimeout",
 		"_hcStatsMap",
@@ -53,7 +51,6 @@ if (_probeReceived) then {
 	[_hcRole, "HC", "bcombat_fnc_get_role should return HC on Headless Client"] call BCT_assertEqual;
 	[_hcDebugEnable, "bcombat_debug_enable should default to true on HC1"] call BCT_assertTrue;
 	[_hcDebugChat, "bcombat_debug_chat should be false on HC1"] call BCT_assertFalse;
-	[_hcSmokeAdd, 0, "bcombat_smoke_grenades_additional_number should be 0 on HC1"] call BCT_assertEqual;
 	[_hcSmokeDist, [75, 250, 0], "bcombat_smoke_grenades_distance should be [75, 250, 0] on HC1"] call BCT_assertEqual;
 	[_hcSmokeTimeout, [30, 10], "bcombat_smoke_grenades_timeout should be [30, 10] on HC1"] call BCT_assertEqual;
 	[_hcStatsMap, "bcombat_stats should be a HashMap on HC1"] call BCT_assertTrue;

@@ -170,38 +170,6 @@ bcombat_fnc_on_unit_init_post = {
 
 	if (isNil { _unit getVariable "bcombat_initialized" }) then {
 		[_unit] call bcombat_fnc_snapshot_unit_skills;
-
-		private _isEligibleCombatant =
-			side _unit != civilian
-			&& {
-				(
-					count bcombat_allowed_sides == 0
-					&& { count bcombat_allowed_groups == 0 }
-					&& { count bcombat_allowed_units == 0 }
-				)
-				|| { side _unit in bcombat_allowed_sides }
-				|| { group _unit in bcombat_allowed_groups }
-				|| { _unit in bcombat_allowed_units }
-			};
-
-		if (_isEligibleCombatant) then {
-			if (bcombat_remove_nvgoggles) then {
-				[_unit] call bcombat_fnc_remove_nvg;
-			};
-
-			if (bcombat_allow_grenades && { bcombat_grenades_additional_number > 0 }) then {
-				for "_n" from 1 to bcombat_grenades_additional_number do {
-					_unit addMagazine "HandGrenade";
-				};
-			};
-
-			if (bcombat_allow_smoke_grenades && { bcombat_smoke_grenades_additional_number > 0 }) then {
-				for "_n" from 1 to bcombat_smoke_grenades_additional_number do {
-					_unit addMagazine "SmokeShell";
-				};
-			};
-		};
-
 		_unit setVariable ["bcombat_initialized", true, true];
 	};
 
@@ -253,15 +221,4 @@ bcombat_fnc_on_unit_local = {
 bcombat_fnc_unit_initialize = {
 	private _unit = if (_this isEqualType []) then { _this param [0, objNull, [objNull]] } else { _this };
 	[_unit] call bcombat_fnc_on_unit_init_post;
-};
-
-bcombat_fnc_remove_nvg = {
-	private _unit = if (_this isEqualType []) then { _this param [0, objNull, [objNull]] } else { _this };
-
-	if (isNull _unit || { !local _unit } || { isPlayer _unit }) exitWith {};
-
-	private _nvg = hmd _unit;
-	if (_nvg != "") then {
-		_unit unlinkItem _nvg;
-	};
 };

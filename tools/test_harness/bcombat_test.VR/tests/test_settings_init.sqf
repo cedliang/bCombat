@@ -17,12 +17,14 @@ if (isDedicated) then {
 [bcombat_debug_levels, [0], "bcombat_debug_levels should default to [0]"] call BCT_assertEqual;
 
 // 3. Smoke grenade and hand grenade defaults (previously broken by copy-paste isNil checks in bcombat.sqf).
-[bcombat_smoke_grenades_additional_number, 0, "bcombat_smoke_grenades_additional_number default should be 0"] call BCT_assertEqual;
+[isNil "bcombat_smoke_grenades_additional_number", "removed bcombat_smoke_grenades_additional_number setting should be nil"] call BCT_assertTrue;
 [bcombat_smoke_grenades_distance, [75, 250, 0], "bcombat_smoke_grenades_distance default should be [75, 250, 0]"] call BCT_assertEqual;
 [bcombat_smoke_grenades_timeout, [30, 10], "bcombat_smoke_grenades_timeout default should be [30, 10]"] call BCT_assertEqual;
-[bcombat_grenades_additional_number, 0, "bcombat_grenades_additional_number default should be 0"] call BCT_assertEqual;
+[isNil "bcombat_grenades_additional_number", "removed bcombat_grenades_additional_number setting should be nil"] call BCT_assertTrue;
 [bcombat_grenades_distance, [6, 45, 6], "bcombat_grenades_distance default should be [6, 45, 6]"] call BCT_assertEqual;
 [bcombat_grenades_timeout, [15, 10], "bcombat_grenades_timeout default should be [15, 10]"] call BCT_assertEqual;
+[isNil "bcombat_remove_nvgoggles", "removed bcombat_remove_nvgoggles setting should be nil"] call BCT_assertTrue;
+[isNil "bcombat_fnc_remove_nvg", "removed bcombat_fnc_remove_nvg should be nil"] call BCT_assertTrue;
 
 // 4. Key gameplay defaults previously duplicated with conflicting values in bcombat.sqf.
 [bcombat_allow_reveal, "bcombat_allow_reveal default should be true"] call BCT_assertTrue;

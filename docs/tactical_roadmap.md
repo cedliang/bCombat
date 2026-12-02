@@ -401,10 +401,9 @@ flowchart TD
 - **Tests**: Expand `test_mp_hearing.sqf` to verify unsuppressed subsonic fire alerts nearby AI while suppressed subsonic fire does not, and verify Dedicated ↔ HC hearing continues passing `--hc` with zero global client spam.
 
 #### T12. Configuration Surface Consolidation & Tactical Scenario Benchmark Suite
-- **Goal**: Keep CBA Settings clean and intuitive, make optional equipment helpers faction-agnostic, and complement unit contract tests with live tactical scenario tests.
-- **Files**: `addons/main/config.sqf`, `addons/main/lib/unit.sqf`, `tools/test_harness/bcombat_test.VR/tests/`
+- **Goal**: Keep CBA Settings clean and intuitive and complement unit contract tests with live tactical scenario tests.
+- **Files**: `addons/main/config.sqf`, `tools/test_harness/bcombat_test.VR/tests/`
 - **Proposed Changes**:
-  - **Faction-agnostic optional extra grenades (`unit.sqf:147-157`)**: If `bcombat_grenades_additional_number > 0` or `bcombat_smoke_grenades_additional_number > 0`, clone the unit's existing frag/smoke magazine class first (so WW2 / Vietnam / Cold War mod units get period-accurate grenades rather than modern vanilla `HandGrenade`/`SmokeShell`).
   - **Settings audit**: Group settings clearly under *Core*, *Suppression & Morale*, *Cover & Stance*, *Fire & LOF Safety*, *Grenades & Smoke*, *Awareness & Hearing*, and *Diagnostics*, deprecating removed legacy toggles cleanly with RPT notices if needed.
   - **Live Tactical Scenario Suite in `bcombat_test.VR`**: Add end-to-end multi-second combat tests measuring behavioral outcomes (not just isolated function outputs):
     1. *Directional Cover Duel*: AI caught in open near a wall + bush moves behind the leeward face of the wall, crouches (`Middle`), and returns fire.
