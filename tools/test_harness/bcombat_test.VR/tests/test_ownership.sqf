@@ -1,7 +1,8 @@
 // B3a (roadmap): the owner record lets a new order end bCombat's cover STOP (lib/owner.sqf). A mission doStop or
 // a leader-radio commandStop during a hold used to be overridden when the hold expired (command_ownership.md
 // §4.1); now the hold ends at once, without a command, and the new STOP stands. A mission doMove is still
-// followed (§4.3), and bCombat's own new cover move from a hold is not taken for a new order.
+// followed (§4.3), and bCombat's own new cover move from a hold is not taken for a new order. Step 2: the owner's
+// admission rule, which every bCombat action asks before it acts (O6).
 
 private _cleanupUnits = [];
 
@@ -159,5 +160,57 @@ if (_bothHold) then {
 	[_mateReleased && { [_mateLast param [4, ""], _mateLast param [5, ""]] isEqualTo ["doFollow anchor", "expired"] }, format ["O5 squadmate: the squadmate's hold should end by expiry (log=%1)", [_mate] call BCT_ownerEntries]] call BCT_assertTrue;
 	[[_stopped] call bcombat_fnc_can_reposition, "O5 squadmate: the stopped soldier should stay pinned"] call BCT_assertFalse;
 };
+
+// 6. The owner's admission rule (B3a step 2): a running task is in the way of every resource at its priority and
+// below; the cover hold and a scout hold "move"; a running burst holds "fire"; nothing holds "watch" beyond a task.
+// A task request (no resource) is never blocked by a holder. Each holder is set up and dropped inside one atomic
+// block, so neither the maintenance tick nor a task can change it in between.
+private _u6 = [west, [3500, 5500, 0]] call BCT_spawnUnit;
+_u6 allowDamage false;
+(group _u6) setCombatMode "BLUE";
+_cleanupUnits pushBack _u6;
+[_u6, 8] call BCT_waitUnitInit;
+// [background move, background fire, background watch, reaction move, reaction fire, reaction watch, cover task]
+private _o6Matrix = {
+	(
+		[
+			[bcombat_owner_prio_background, "move"], [bcombat_owner_prio_background, "fire"], [bcombat_owner_prio_background, "watch"],
+			[bcombat_owner_prio_reaction, "move"], [bcombat_owner_prio_reaction, "fire"], [bcombat_owner_prio_reaction, "watch"]
+		] apply { [_u6, _x select 0, _x select 1] call bcombat_fnc_owner_may_act }
+	) + [[_u6, bcombat_task_prio_cover] call bcombat_fnc_owner_may_act]
+};
+private _o6Task = {
+	params ["_priority"];
+	private _handle = [] spawn { sleep 10; };
+	_u6 setVariable ["bcombat_task", [_handle, "BCT_o6_task", _priority, []]];
+	private _seen = call _o6Matrix;
+	terminate _handle;
+	_u6 setVariable ["bcombat_task", nil];
+	_seen
+};
+private _o6Seen = [];
+isNil {
+	_o6Seen pushBack ["idle", call _o6Matrix, [true, true, true, true, true, true, true]];
+	_o6Seen pushBack ["initiative task", [bcombat_task_prio_initiative] call _o6Task, [false, false, false, true, true, true, true]];
+	_o6Seen pushBack ["reactive task", [bcombat_task_prio_fire_normal] call _o6Task, [false, false, false, false, false, false, true]];
+	_o6Seen pushBack ["cover task", [bcombat_task_prio_cover] call _o6Task, [false, false, false, false, false, false, false]];
+
+	[_u6, objNull, getPosATL _u6, [], time + 60, time + 60] call BCT_fakeCoverHold;
+	_o6Seen pushBack ["cover hold", call _o6Matrix, [false, true, true, false, true, true, true]];
+	[_u6, "move"] call bcombat_fnc_owner_release;
+
+	_u6 setVariable ["bcombat_investigate_until", time + 20];
+	_o6Seen pushBack ["scout", call _o6Matrix, [false, true, true, false, true, true, true]];
+	_u6 setVariable ["bcombat_investigate_until", nil];
+
+	_u6 setVariable ["bcombat_lof_suppress_until", time + 5];
+	_o6Seen pushBack ["burst", call _o6Matrix, [true, false, true, true, false, true, true]];
+	_u6 setVariable ["bcombat_lof_suppress_until", nil];
+};
+{
+	_x params ["_label", "_seen", "_expected"];
+	[_seen, _expected, format ["O6 admission: %1 (background move/fire/watch, reaction move/fire/watch, cover task)", _label]] call BCT_assertEqual;
+} forEach _o6Seen;
+[isNil { _u6 getVariable "bcombat_owner" }, "O6 admission: the released hold should leave no record"] call BCT_assertTrue;
 
 [_cleanupUnits] call BCT_cleanup;

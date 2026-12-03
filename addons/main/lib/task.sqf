@@ -7,6 +7,12 @@ bcombat_task_prio_hit_return_fire = 11;
 bcombat_task_prio_cover = 100;
 bcombat_task_prio_throw = 100;
 
+// Side systems outside the registry ask the owner (bcombat_fnc_owner_may_act) at these priorities. Background
+// activities yield to every task. Reactions that run alongside an initiative action, ending it first, yield only
+// to reactive tasks: priorities are whole numbers, so one above initiative is has_reactive_task's threshold.
+bcombat_owner_prio_background = bcombat_task_prio_initiative;
+bcombat_owner_prio_reaction = bcombat_task_prio_initiative + 1;
+
 bcombat_fnc_has_task = {
 	params ["_unit"];
 
@@ -58,28 +64,6 @@ bcombat_fnc_task_get_name = {
 	if (!(_handle isEqualType scriptNull) || { scriptDone _handle }) exitWith { "" };
 
 	_task select 1
-};
-
-bcombat_fnc_task_check_priority = {
-	params ["_unit", "_priority"];
-
-	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { false };
-
-	private _task = _unit getVariable "bcombat_task";
-	if (isNil "_task" || { !(_task isEqualType []) } || { count _task < 3 }) exitWith { true };
-
-	private _handle = _task select 0;
-	if (!(_handle isEqualType scriptNull) || { scriptDone _handle }) exitWith { true };
-
-	if (_priority <= (_task select 2)) exitWith {
-		if (bcombat_debug_enable && { 6 in bcombat_debug_levels }) then {
-			private _msg = format ["bcombat_fnc_task_check_priority() - BLOCKED, unit=%1, priority=%2", _unit, _priority];
-			[_msg, 6] call bcombat_fnc_debug;
-		};
-		false
-	};
-
-	true
 };
 
 bcombat_fnc_task_self_clear = {
@@ -192,7 +176,10 @@ bcombat_fnc_task_set = {
 		true
 	};
 
-	if !([_unit, _priority] call bcombat_fnc_task_check_priority) exitWith { false };
+	if !([_unit, _priority] call bcombat_fnc_owner_may_act) exitWith {
+		[{ format ["bcombat_fnc_task_set() - BLOCKED, unit=%1, task=%2, priority=%3", _unit, _task, _priority] }, 6] call bcombat_fnc_debug;
+		false
+	};
 
 	if (!isNil "_curTask") then {
 		[_unit, scriptNull, true, format ["preempted by %1", _task select [17, 40]]] call bcombat_fnc_task_clear;

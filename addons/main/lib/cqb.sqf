@@ -24,7 +24,7 @@ bcombat_fnc_cqb = {
 
 		if (
 			random 1 <= (_unit skill "general")
-			&& { !([_unit] call bcombat_fnc_has_reactive_task) }
+			&& { [_unit, bcombat_owner_prio_reaction, "watch"] call bcombat_fnc_owner_may_act }
 			&& { random 100 > (_unit getVariable ["bcombat_suppression_level", 0]) }
 		) then {
 			private _targets = [_unit, _maxdist, _params] call bcombat_fnc_targets;
@@ -83,7 +83,7 @@ bcombat_fnc_cqb = {
 			private _focus = [_target, _watchTarget] select (isNull _target);
 			// Only an idle soldier turns to watch; an initiative task keeps its own aim, and a CQB fire task
 			// below preempts it through task_set.
-			if (!(isNull _focus) && { _mayFire } && { !([_unit] call bcombat_fnc_has_task) }) then {
+			if (!(isNull _focus) && { _mayFire } && { [_unit, bcombat_owner_prio_background, "watch"] call bcombat_fnc_owner_may_act }) then {
 				_unit glanceAt _focus;
 				_unit doWatch _focus;
 			};

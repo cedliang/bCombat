@@ -44,9 +44,7 @@ bcombat_fnc_fall_into_formation = {
 		[_unit] call bcombat_fnc_can_reposition
 		&& { _unit != _leader }
 		&& { [_unit] call bcombat_fnc_in_formation }
-		&& { !([_unit] call bcombat_fnc_is_stopped) }
-		&& { !([_unit] call bcombat_fnc_has_task) }
-		&& { time >= (_unit getVariable ["bcombat_investigate_until", 0]) }
+		&& { [_unit, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act }
 	) then {
 		private _dest = expectedDestination _unit;
 		if (_dest isNotEqualTo []) then {
@@ -68,8 +66,7 @@ bcombat_fnc_fast_move = {
 	if (
 		behaviour _unit == "COMBAT"
 		&& { currentCommand _unit == "MOVE" }
-		&& { !([_unit] call bcombat_fnc_has_task) }
-		&& { !([_unit] call bcombat_fnc_is_stopped) }
+		&& { [_unit, bcombat_owner_prio_background, "stance"] call bcombat_fnc_owner_may_act }
 		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
 	) then {
 		private _dest = expectedDestination _unit;
@@ -143,10 +140,7 @@ bcombat_fnc_move_team = {
 			&& { [_x] call bcombat_fnc_is_ai_unit }
 			&& { [_x] call bcombat_fnc_can_reposition }
 			&& { currentCommand _x == "" || { [_x] call bcombat_fnc_in_formation } }
-			&& { !([_x] call bcombat_fnc_has_task) }
-			&& { !([_x] call bcombat_fnc_is_stopped) }
-			&& { !([_x, "move"] call bcombat_fnc_owner_holds) }
-			&& { time >= (_x getVariable ["bcombat_investigate_until", 0]) }
+			&& { [_x, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act }
 	};
 
 	_unit doMove _pos;

@@ -124,11 +124,8 @@ bcombat_fnc_investigate = {
 			[_unit] call bcombat_fnc_is_ai_unit
 			&& { canFire _unit }
 			&& { [_unit] call bcombat_fnc_can_reposition }
-			&& { !([_unit] call bcombat_fnc_has_task) }
 			&& { !([_unit] call bcombat_fnc_is_command_busy) }
-			&& { !([_unit, "move"] call bcombat_fnc_owner_holds) }
-			&& { !([_unit] call bcombat_fnc_is_stopped) }
-			&& { time >= (_unit getVariable ["bcombat_investigate_until", 0]) }
+			&& { [_unit, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act }
 			&& { [_unit, _pos] call bcombat_fnc_unit_can_inspect_pos }
 		) then {
 			private _destination = _pos;

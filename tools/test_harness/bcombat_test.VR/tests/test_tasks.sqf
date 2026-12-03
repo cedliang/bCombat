@@ -50,7 +50,7 @@ private _initialized = [_unit, 8] call BCT_waitUnitInit;
 
 [[_unit] call bcombat_fnc_has_task, "fresh unit should have no active task"] call BCT_assertFalse;
 [[_unit] call bcombat_fnc_task_get_name, "", "fresh unit task_get_name should be empty string"] call BCT_assertEqual;
-[[_unit, 5] call bcombat_fnc_task_check_priority, "idle unit should allow priority 5 task"] call BCT_assertTrue;
+[[_unit, 5] call bcombat_fnc_owner_may_act, "idle unit should allow priority 5 task"] call BCT_assertTrue;
 
 // 2. Unknown task name returns false and leaves unit idle.
 private _unknownOk = [_unit, "BCT_fnc_nonexistent_task", 5, []] call bcombat_fnc_task_set;
@@ -64,12 +64,12 @@ private _setOk = [_unit, "BCT_fnc_dummy_task", 5, ["arg1"]] call bcombat_fnc_tas
 [[_unit] call bcombat_fnc_has_task, "unit should report active task after bcombat_fnc_task_set"] call BCT_assertTrue;
 [[_unit] call bcombat_fnc_task_get_name, "BCT_fnc_dummy_task", "task_get_name should report active task name"] call BCT_assertEqual;
 
-[[_unit, 3] call bcombat_fnc_task_check_priority, "lower priority 3 should be blocked by priority 5"] call BCT_assertFalse;
-[[_unit, 5] call bcombat_fnc_task_check_priority, "equal priority 5 should be blocked by priority 5"] call BCT_assertFalse;
+[[_unit, 3] call bcombat_fnc_owner_may_act, "lower priority 3 should be blocked by priority 5"] call BCT_assertFalse;
+[[_unit, 5] call bcombat_fnc_owner_may_act, "equal priority 5 should be blocked by priority 5"] call BCT_assertFalse;
 [[_unit, "BCT_fnc_dummy_task", 3, []] call bcombat_fnc_task_set, "rejected lower-priority task_set should return false"] call BCT_assertFalse;
 [[_unit, "BCT_fnc_dummy_task", 5, []] call bcombat_fnc_task_set, "rejected equal-priority task_set should return false"] call BCT_assertFalse;
 [BCT_test_cleanup_count, 0, "rejected task_set must not trigger cleanup"] call BCT_assertEqual;
-[[_unit, 10] call bcombat_fnc_task_check_priority, "higher priority 10 should preempt priority 5"] call BCT_assertTrue;
+[[_unit, 10] call bcombat_fnc_owner_may_act, "higher priority 10 should preempt priority 5"] call BCT_assertTrue;
 
 private _preemptOk = [_unit, "BCT_fnc_dummy_task", 10, ["arg2"]] call bcombat_fnc_task_set;
 [_preemptOk, "preempting task_set should return true"] call BCT_assertTrue;
@@ -98,7 +98,7 @@ private _zombieDone = [{ !isNil "_zombieData" && { scriptDone (_zombieData selec
 [_zombieDone, "zombie task handle should reach scriptDone"] call BCT_assertTrue;
 [[_unit] call bcombat_fnc_has_task, "has_task should return false for scriptDone zombie handle"] call BCT_assertFalse;
 [[_unit] call bcombat_fnc_task_get_name, "", "task_get_name should return empty string for scriptDone zombie handle"] call BCT_assertEqual;
-[[_unit, 1] call bcombat_fnc_task_check_priority, "priority check should allow low priority when existing handle is scriptDone"] call BCT_assertTrue;
+[[_unit, 1] call bcombat_fnc_owner_may_act, "priority check should allow low priority when existing handle is scriptDone"] call BCT_assertTrue;
 private _replaceZombieOk = [_unit, "BCT_fnc_dummy_task", 1, []] call bcombat_fnc_task_set;
 [_replaceZombieOk, "task_set should allow replacing a scriptDone zombie task at priority 1"] call BCT_assertTrue;
 [BCT_test_cleanup_count, 3, "replacing zombie task should run its cleanup"] call BCT_assertEqual;

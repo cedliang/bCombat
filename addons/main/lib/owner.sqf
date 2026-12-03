@@ -3,7 +3,8 @@
 // ----------------------------------------
 // The per-soldier owner record (roadmap B3a): what bCombat holds on a soldier beyond a running task script,
 // and for which activity. It is machine-local, like the engine state it describes, and locality loss drops it
-// without issuing commands. A soldier bCombat holds nothing on has no record.
+// without issuing commands. A soldier bCombat holds nothing on has no record. Every bCombat action asks one
+// admission rule before it acts, bcombat_fnc_owner_may_act (below), which knows the running task and every holder.
 //
 // bcombat_owner (HashMap):
 //   "claims" resource -> [activity, since, value, frame]
@@ -113,6 +114,44 @@ bcombat_fnc_owner_clear = {
 	params ["_unit"];
 	_unit setVariable ["bcombat_owner", nil];
 	_unit setVariable ["bcombat_owner_log", nil];
+};
+
+// --- Admission ---
+
+// The one rule for every bCombat action, in the task registry and outside it (roadmap B3a step 2): may an
+// activity at _priority act on the soldier now, or is bCombat already acting on it?
+// - A running task at the same or a higher priority is in the way. One task runs per soldier and it holds
+//   everything it touches, so the resource does not matter to it.
+// - With _resource, so is an activity that holds the resource beyond any task:
+//     "move"   the cover hold (the "move" claim) and a hearing scout
+//     "fire"   a suppressive burst still running (bcombat_fnc_suppress)
+//   Nothing holds "watch" or "stance" beyond a task: target and watch are fire-and-forget, and the stance tags
+//   keep their own ownership (bcombat_stance).
+// It issues nothing and ends nothing. The mission and engine guards (is_ai_unit, can_reposition,
+// is_command_busy) stay with the caller. A caller that issues its own commands ends a lower-priority task first
+// (task_yield_initiative); task_set preempts through task_clear. Side systems ask at bcombat_owner_prio_background
+// or bcombat_owner_prio_reaction (task.sqf).
+bcombat_fnc_owner_may_act = {
+	params ["_unit", "_priority", ["_resource", ""]];
+
+	private _task = _unit getVariable "bcombat_task";
+	if (
+		!isNil "_task"
+		&& { _task isEqualType [] }
+		&& { count _task >= 3 }
+		&& { (_task select 0) isEqualType scriptNull }
+		&& { !scriptDone (_task select 0) }
+		&& { _priority <= (_task select 2) }
+	) exitWith { false };
+
+	switch (_resource) do {
+		case "move": {
+			!([_unit, "move"] call bcombat_fnc_owner_holds)
+				&& { time >= (_unit getVariable ["bcombat_investigate_until", 0]) }
+		};
+		case "fire": { time >= (_unit getVariable ["bcombat_lof_suppress_until", 0]) };
+		default { true };
+	}
 };
 
 // --- Decision log ---

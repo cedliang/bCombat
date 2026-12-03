@@ -91,10 +91,17 @@ _u1 setVariable ["bcombat_initiative", [time, 1, "fire"]];
 [{ unitReady _u2 && { vectorMagnitude (velocity _u2) < 0.1 } }, 6, 0.1] call BCT_waitUntil;
 [!([_u2, _t2] call bcombat_fnc_is_visible), "shift: fixture subject should start hidden behind the wall"] call BCT_assertTrue;
 private _start2 = getPosATL _u2;
-// The engine's ATTACK and a bCombat cover hold each rule out a peek shift on an otherwise eligible soldier.
-[[_u2, false, false] call bcombat_fnc_initiative_can_shift, "shift: the fixture soldier should be free to shift"] call BCT_assertTrue;
-[[_u2, true, false] call bcombat_fnc_initiative_can_shift, "shift: an engine ATTACK must rule out a peek shift"] call BCT_assertFalse;
-[[_u2, false, true] call bcombat_fnc_initiative_can_shift, "shift: a cover hold must rule out a peek shift"] call BCT_assertFalse;
+// The engine's ATTACK and a bCombat cover hold each rule out a peek shift on an otherwise eligible soldier. The
+// hold is built and dropped in one atomic block, so the maintenance tick cannot release it in between.
+[[_u2, false] call bcombat_fnc_initiative_can_shift, "shift: the fixture soldier should be free to shift"] call BCT_assertTrue;
+[[_u2, true] call bcombat_fnc_initiative_can_shift, "shift: an engine ATTACK must rule out a peek shift"] call BCT_assertFalse;
+private _shiftHeld = true;
+isNil {
+	[_u2, objNull, getPosATL _u2, [], time + 60, time + 60] call BCT_fakeCoverHold;
+	_shiftHeld = [_u2, false] call bcombat_fnc_initiative_can_shift;
+	[_u2, "move"] call bcombat_fnc_owner_release;
+};
+[_shiftHeld, "shift: a cover hold must rule out a peek shift"] call BCT_assertFalse;
 [_u2] call _iniQuiet;
 private _r2 = [_u2, _t2] call _iniTry;
 [_r2, "shift", "shift: hidden soldier with a firing spot along the wall should shift"] call BCT_assertEqual;
@@ -188,10 +195,14 @@ private _longWall = [["Land_Stone_8m_F", [-3.9, 0, 0]], ["Land_Stone_8m_F", [3.9
 	private _st = [];
 	private _hbFree = false;
 	private _hbAttack = true;
+	private _hbHeld = true;
 	isNil {
 		(group _u) setCombatMode _mode;
-		_hbFree = [_u, false, false] call bcombat_fnc_initiative_can_handback;
-		_hbAttack = [_u, true, false] call bcombat_fnc_initiative_can_handback;
+		_hbFree = [_u, false] call bcombat_fnc_initiative_can_handback;
+		_hbAttack = [_u, true] call bcombat_fnc_initiative_can_handback;
+		[_u, objNull, getPosATL _u, [], time + 60, time + 60] call BCT_fakeCoverHold;
+		_hbHeld = [_u, false] call bcombat_fnc_initiative_can_handback;
+		[_u, "move"] call bcombat_fnc_owner_release;
 		bcombat_allow_initiative = true;
 		_first = [_u, _t, false] call bcombat_fnc_initiative_try;
 		_st = +(_u getVariable ["bcombat_initiative", []]);
@@ -205,6 +216,7 @@ private _longWall = [["Land_Stone_8m_F", [-3.9, 0, 0]], ["Land_Stone_8m_F", [3.9
 	[_second, _expect, format ["handback-%1: second attempt", _mode]] call BCT_assertEqual;
 	[_hbFree, _expect == "handback", format ["handback-%1: predicate without an engine attack", _mode]] call BCT_assertEqual;
 	[_hbAttack, format ["handback-%1: an engine ATTACK must rule out a handback", _mode]] call BCT_assertFalse;
+	[_hbHeld, format ["handback-%1: a cover hold must rule out a handback", _mode]] call BCT_assertFalse;
 	if (_expect == "handback") then {
 		[assignedTarget _u == _t, format ["handback-%1: the engine should hold the target again (assigned=%2)", _mode, assignedTarget _u]] call BCT_assertTrue;
 	};

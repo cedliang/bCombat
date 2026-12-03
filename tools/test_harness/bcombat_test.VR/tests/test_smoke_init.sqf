@@ -22,7 +22,7 @@
 	"bcombat_fnc_fsm_trigger",
 	"bcombat_fnc_task_set",
 	"bcombat_fnc_has_task",
-	"bcombat_fnc_task_check_priority",
+	"bcombat_fnc_owner_may_act",
 	"bcombat_fnc_task_clear"
 ];
 

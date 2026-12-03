@@ -178,7 +178,7 @@ bcombat_fnc_evasive_cover = {
 	if (!_incoming && {
 		!_canMove
 		|| { time - (_unit getVariable ["bcombat_move_to_cover_checktime", 0]) <= 1 }
-		|| { !([_unit, _priority] call bcombat_fnc_task_check_priority) }
+		|| { !([_unit, _priority] call bcombat_fnc_owner_may_act) }
 	}) exitWith { "" };
 
 	private _anchor = [_unit, _shooter] call bcombat_fnc_get_threat_anchor;
@@ -245,7 +245,7 @@ bcombat_fnc_evasive_cover = {
 		!_canMove
 		|| { _unit != leader _unit && { bcombat_cover_mode != 1 } }
 		|| { time - (_unit getVariable ["bcombat_move_to_cover_checktime", -2]) <= 1 }
-		|| { !([_unit, _priority] call bcombat_fnc_task_check_priority) }
+		|| { !([_unit, _priority] call bcombat_fnc_owner_may_act) }
 	) exitWith { "" };
 
 	private _area = [];
@@ -356,10 +356,10 @@ bcombat_fnc_react_return_fire = {
 	} else {
 		if (
 			bcombat_allow_suppressive_fire
-			&& { !([_unit] call bcombat_fnc_has_reactive_task) }
+			// Not alongside a reactive task or a burst still running; an initiative task is ended below.
+			&& { [_unit, bcombat_owner_prio_reaction, "fire"] call bcombat_fnc_owner_may_act }
 			// An initiative fire task on this shooter already lays the same burst (task_fire_engage, mode 1).
 			&& { !([_unit, _shooter] call bcombat_fnc_task_fires_at) }
-			&& { time >= (_unit getVariable ["bcombat_lof_suppress_until", 0]) }
 			&& { _ang < 75 || { _speed == 0 } }
 			&& { [_unit, _shooter] call bcombat_fnc_knprec < 10 }
 			&& { _level <= 50 }

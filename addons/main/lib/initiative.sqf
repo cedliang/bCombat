@@ -92,13 +92,13 @@ bcombat_fnc_initiative_burst_allowed_at = {
 };
 
 // True when the soldier may walk to a peek spot on its own initiative. Never while the engine's ATTACK steers
-// it, a bCombat cover hold or a mission order pins it, the mission or the user has switched cover off, or a
-// formation slot leashes it (orders > formation > initiative).
+// it, bCombat already holds its movement (a cover hold or a scout), a mission order pins it, the mission or the
+// user has switched cover off, or a formation slot leashes it (orders > formation > initiative).
 bcombat_fnc_initiative_can_shift = {
-	params [["_unit", objNull, [objNull]], ["_engineAttack", false, [false]], ["_holdingCover", false, [false]]];
+	params [["_unit", objNull, [objNull]], ["_engineAttack", false, [false]]];
 
 	!_engineAttack
-		&& { !_holdingCover }
+		&& { [_unit, bcombat_task_prio_initiative, "move"] call bcombat_fnc_owner_may_act }
 		&& { bcombat_allow_cover }
 		&& { _unit checkAIFeature "COVER" }
 		&& { [_unit] call bcombat_fnc_can_reposition }
@@ -109,13 +109,14 @@ bcombat_fnc_initiative_can_shift = {
 };
 
 // True when a stalled soldier may hand its target back to the engine: a group leader the mission lets attack
-// (RED, attack enabled), not pinned by a hold, and not already in an engine ATTACK.
+// (RED, attack enabled), whose movement bCombat does not hold (the engine's attack moves it), and not already in
+// an engine ATTACK.
 bcombat_fnc_initiative_can_handback = {
-	params [["_unit", objNull, [objNull]], ["_engineAttack", false, [false]], ["_holdingCover", false, [false]]];
+	params [["_unit", objNull, [objNull]], ["_engineAttack", false, [false]]];
 
 	private _grp = group _unit;
 	!_engineAttack
-		&& { !_holdingCover }
+		&& { [_unit, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act }
 		&& { bcombat_allow_targeting }
 		&& { _unit == leader _unit }
 		&& { combatMode _grp == "RED" }
@@ -222,7 +223,7 @@ bcombat_fnc_initiative_try = {
 	if ([_unit] call bcombat_fnc_has_task) exitWith { "fire" };
 
 	// 2. Suppressive burst or 3. peek shift, whichever suits this soldier better (B4 can absorb these scores).
-	private _canMove = [_unit, _engineAttack, _holdingCover] call bcombat_fnc_initiative_can_shift;
+	private _canMove = [_unit, _engineAttack] call bcombat_fnc_initiative_can_shift;
 
 	private _buddyFiring = ((units _grp) findIf {
 		_x != _unit && { alive _x } && { time - (_x getVariable ["bcombat_fire_time", -1e6]) < 5 }
@@ -253,9 +254,9 @@ bcombat_fnc_initiative_try = {
 	// 4. Hand the target back to the engine. Disabling TARGET for a cover sprint ends the engine's attack
 	// plan and nothing revives it, so a leader in an engage-at-will group stays hidden for good. Only
 	// after an attempt that drew no contact, and only where the mission lets the group attack. This bare
-	// doTarget is issued outside a task (addons/main/AGENTS.md invariant 4, docs/command_ownership.md): it
-	// starts no movement and leaves nothing to restore.
-	if (_fails >= 1 && { [_unit, _engineAttack, _holdingCover] call bcombat_fnc_initiative_can_handback }) exitWith {
+	// doTarget is issued outside a task, after asking the owner (addons/main/AGENTS.md invariant 4,
+	// docs/command_ownership.md): it starts no bCombat movement and leaves nothing to restore.
+	if (_fails >= 1 && { [_unit, _engineAttack] call bcombat_fnc_initiative_can_handback }) exitWith {
 		_unit doTarget _target;
 		_state set [2, "handback"];
 		[{ format ["initiative handback unit=%1 target=%2", _unit, _target] }, 6] call bcombat_fnc_debug;

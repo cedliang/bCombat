@@ -602,6 +602,12 @@ Planning pass on `b3a_step1` @ `c75aa1b`; line references are to that commit. Br
      - `is_stopped` implies `has_task`.
      - Priorities are whole numbers, so "a task at priority 1 or more" is `has_reactive_task`.
      - Each hold check a caller made is now made inside, in the same tick.
+   - *Implemented* as planned. **✅ Done.**
+     - The CQB loop's fire dispatch keeps its `!has_reactive_task` pre-check: it starts a task, and `task_set` applies the rule itself.
+     - `task_set` logs a refused request at debug level 6, as `task_check_priority` did. `throw_is_ready` keeps the `is_ai_unit` guard that `task_check_priority` carried; `task_set` and `evasive_cover` check it already.
+     - `initiative_can_shift` and `initiative_can_handback` lost their `_holdingCover` parameter. `initiative_try` keeps it, for the one `STOP` it may act from.
+     - Tests: `test_tasks` §1 and `test_smoke_init` use `owner_may_act`. `test_ownership` O6 checks seven holder cases (idle, an initiative, a reactive and a cover task, the cover hold, a scout, a burst) against `"move"`, `"fire"` and `"watch"` at both side priorities, plus a task request. `test_initiative` builds a real hold for the shift and handback cases.
+     - Verified: the full suite at `--hc -j auto` passed apart from `test_t9_suppression` V08, the known flake. V08 alone at `--repeat 10` passed 8 of 10, its rate on the previous commit (2 failures in 10 suite copies). No RPT errors; `test_hc_locality` passed.
 2. **The hearing scout on the record.** `bcombat_investigate_until` becomes the record's `"scout"` entry: `until` (20 s, as today) and the trigger.
    - The scout claims no command. Its `doMove` is the engine's to finish, and a subordinate returns to formation by itself after it (§2.2). So the scout holds the soldier's movement by time only, and releases nothing.
    - Decision log: *moving* (`doMove`, with the distance) and *released* ("expired"). The maintenance tick drops an ended scout, and the record is dropped once every entry is empty.

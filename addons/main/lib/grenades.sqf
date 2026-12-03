@@ -54,7 +54,7 @@ bcombat_fnc_grenade_throwable = {
 bcombat_fnc_throw_is_ready = {
 	params ["_unit", "_type"];
 
-	if !([_unit, bcombat_task_prio_throw] call bcombat_fnc_task_check_priority) exitWith { false };
+	if !([_unit] call bcombat_fnc_is_ai_unit && { [_unit, bcombat_task_prio_throw] call bcombat_fnc_owner_may_act }) exitWith { false };
 	private _frag = _type == "frag";
 	private _clock = ["bcombat_smoke_grenade_time", "bcombat_grenade_time"] select _frag;
 	private _timeouts = [bcombat_smoke_grenades_timeout, bcombat_grenades_timeout] select _frag;

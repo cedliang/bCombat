@@ -229,7 +229,7 @@ bcombat_fnc_reveal = {
 			_unit reveal [_enemy, _rv];
 		};
 
-		if (_dist > 0 && { _prc / _dist < 0.5 } && { !([_unit] call bcombat_fnc_has_task) }) then {
+		if (_dist > 0 && { _prc / _dist < 0.5 } && { [_unit, bcombat_owner_prio_background, "watch"] call bcombat_fnc_owner_may_act }) then {
 			_unit glanceAt _p;
 
 			if !(behaviour _unit in ["COMBAT", "STEALTH"]) then {

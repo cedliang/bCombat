@@ -11,9 +11,7 @@ bcombat_fnc_unstuck_unit = {
 	if (
 		[_unit] call bcombat_fnc_can_reposition
 		&& { vectorMagnitude (velocity _unit) == 0 }
-		&& { !([_unit] call bcombat_fnc_is_stopped) }
-		&& { !([_unit] call bcombat_fnc_has_task) }
-		&& { time >= (_unit getVariable ["bcombat_investigate_until", 0]) }
+		&& { [_unit, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act }
 		&& { _unit == formLeader _unit }
 		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
 		&& { !([_unit] call bcombat_fnc_is_command_busy) }
@@ -95,9 +93,7 @@ bcombat_fnc_try_chase_target = {
 		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
 		&& { random 100 > (_unit getVariable ["bcombat_suppression_level", 0]) }
 		&& { damage _unit < 0.5 }
-		&& { !([_unit] call bcombat_fnc_has_task) }
-		&& { !([_unit] call bcombat_fnc_is_stopped) }
-		&& { time >= (_unit getVariable ["bcombat_investigate_until", 0]) }
+		&& { [_unit, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act }
 		&& { !([_unit] call bcombat_fnc_is_command_busy) }
 	) then {
 		private _target = assignedTarget _unit;
@@ -217,10 +213,9 @@ bcombat_fnc_maintenance_tick = {
 				private _holdingCover = [_unit, "move"] call bcombat_fnc_owner_holds;
 				private _enemy = _unit findNearestEnemy _unit;
 
-				if (!_holdingCover) then {
-					[_unit] call bcombat_fnc_unstuck_unit;
-					[_unit, _enemy] call bcombat_fnc_try_chase_target;
-				};
+				// Both ask the owner, so neither acts during a cover hold.
+				[_unit] call bcombat_fnc_unstuck_unit;
+				[_unit, _enemy] call bcombat_fnc_try_chase_target;
 				if (_unit == leader _unit) then { _unit call bcombat_fnc_cover_blacklist_purge; };
 				[_unit, _enemy] call bcombat_fnc_try_cqb_radar;
 				[_unit, _enemy, _holdingCover] call bcombat_fnc_try_combat_actions;
