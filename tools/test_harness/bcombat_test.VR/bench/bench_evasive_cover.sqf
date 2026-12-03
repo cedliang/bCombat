@@ -62,7 +62,7 @@ private _scenarios = [
 			// The shooter holds its ground so both builds face the same firing position.
 			_shooter disableAI "PATH";
 		} else {
-			[_unit] call BCB_prepUnarmed;
+			[_unit] call BCB_prepPassive;
 			[_shooter] call BCB_prepUnarmed;
 			_shooter disableAI "ALL";
 		};

@@ -23,7 +23,18 @@ BCB_isExposed = {
 	(lineIntersectsSurfaces [eyePos _shooter, _target, _unit, _shooter, true, 1, "FIRE", "GEOM"]) isEqualTo []
 };
 
-// A soldier who must not take part in the fight: no weapons, no damage, no AUTOCOMBAT.
+// A subject who keeps its rifle but never fires: hold-fire combat mode, no damage, no AUTOCOMBAT.
+// Keep the rifle. Weaponless soldiers animate differently (slower stance changes, no rifle poses).
+BCB_prepPassive = {
+	params ["_unit"];
+	_unit allowDamage false;
+	_unit allowFleeing 0;
+	_unit disableAI "AUTOCOMBAT";
+	(group _unit) setBehaviour "COMBAT";
+	(group _unit) setCombatMode "BLUE";
+};
+
+// A scripted shooter that must not take part in the fight: no weapons, no damage, no AUTOCOMBAT.
 BCB_prepUnarmed = {
 	params ["_unit"];
 	_unit allowDamage false;
