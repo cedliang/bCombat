@@ -324,3 +324,18 @@ bcombat_fnc_danger_signal_enemy = {
 		_unit setVariable ["lastGestFreezeT", time];
 	};
 };
+
+// Vanilla fallback for danger.fsm Cause 8 (CAN FIRE): may this soldier pause its movement to fire? An
+// unconscious soldier cannot fire, and a pause taken while it is down outlives the revive (command_ownership.md
+// §4.5), so it never pauses.
+bcombat_fnc_danger_fallback_may_stop = {
+	params [["_unit", objNull, [objNull]]];
+
+	local _unit
+		&& { alive _unit }
+		&& { lifeState _unit != "INCAPACITATED" }
+		&& { isNull objectParent _unit }
+		&& { combatMode (group _unit) in ["RED", "YELLOW"] }
+		&& { unitCombatMode _unit in ["RED", "YELLOW"] }
+		&& { getForcedSpeed _unit < 0 }
+};

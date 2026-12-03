@@ -4,7 +4,7 @@
 Thin danger.fsm wrapper:
 - Routes active in-detail-range AI to bcombat_fnc_danger_handle_queue (lib/fsm.sqf).
 - Preserves vanilla fallback for Signal_enemy (Cause 0) and Stop_to_fire (Cause 8)
-  with clean death/locality/vehicle-mount exit guards.
+  with clean death/locality/vehicle-mount exit guards; Stop_to_fire skips unconscious soldiers.
 */
 /*%FSM</HEAD>*/
 class FSM
@@ -79,7 +79,7 @@ class FSM
           priority = 1.000000;
           to="Stop_to_fire";
           precondition = /*%FSM<CONDPRECONDITION""">*/""/*%FSM</CONDPRECONDITION""">*/;
-          condition=/*%FSM<CONDITION""">*/"_dangerCause == 8 && { local _this } && { isNull objectParent _this } && { combatMode (group _this) in [""RED"", ""YELLOW""] } && { unitCombatMode _this in [""RED"", ""YELLOW""] } && { getForcedSpeed _this < 0 }"/*%FSM</CONDITION""">*/;
+          condition=/*%FSM<CONDITION""">*/"_dangerCause == 8 && { !isNil ""bcombat_fnc_danger_fallback_may_stop"" } && { [_this] call bcombat_fnc_danger_fallback_may_stop }"/*%FSM</CONDITION""">*/;
           action=/*%FSM<ACTION""">*/""/*%FSM</ACTION""">*/;
         };
         /*%FSM</LINK>*/

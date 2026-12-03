@@ -114,6 +114,24 @@ private _selectedFarUncapped = [_unit, [[4, _farPos, time + 5, objNull]]] call b
 [_unit, []] call bcombat_fnc_danger_handle_queue;
 [_unit] call bcombat_fnc_danger_signal_enemy;
 
+// 10. The Cause-8 fallback (Stop_to_fire) never pauses an unconscious soldier: it cannot fire, and the pause
+// would outlive a revive and keep a cover hold's STOP (command_ownership.md §4.5, test_task_invariants Lead2b).
+(group _unit) setCombatMode "YELLOW";
+_unit setUnitCombatMode "YELLOW";
+_unit forceSpeed -1;
+[[_unit] call bcombat_fnc_danger_fallback_may_stop, format ["Cause-8 fallback should accept a conscious soldier in YELLOW (cm=%1/%2 speed=%3)", combatMode group _unit, unitCombatMode _unit, getForcedSpeed _unit]] call BCT_assertTrue;
+_unit setUnconscious true;
+[{ lifeState _unit == "INCAPACITATED" }, 3, 0.05] call BCT_waitUntil;
+[[_unit] call bcombat_fnc_danger_fallback_may_stop, format ["Cause-8 fallback must skip an unconscious soldier (lifeState=%1)", lifeState _unit]] call BCT_assertFalse;
+_unit setUnconscious false;
+[{ lifeState _unit != "INCAPACITATED" }, 3, 0.05] call BCT_waitUntil;
+[[_unit] call bcombat_fnc_danger_fallback_may_stop, format ["Cause-8 fallback should accept the revived soldier (lifeState=%1)", lifeState _unit]] call BCT_assertTrue;
+_unit forceSpeed 0;
+[[_unit] call bcombat_fnc_danger_fallback_may_stop, "Cause-8 fallback must leave a forced speed alone"] call BCT_assertFalse;
+_unit forceSpeed -1;
+_unit setUnitCombatMode "BLUE";
+(group _unit) setCombatMode "BLUE";
+
 // Restore global state and clean up.
 bcombat_danger_max_distance = _origDangerMaxDist;
 bcombat_degradation_distance = _origDegradeDist;

@@ -188,7 +188,7 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 - Nothing releases them except the next writer. *Verify*: how long an engine `doWatch` on a position persists, and whether it overrides formation watch sectors.
 - Low risk, but it is the kind of residue a claim model would make visible.
 
-### 4.5 Danger-FSM fallback speed — *confirmed (probe)*
+### 4.5 Danger-FSM fallback speed — *confirmed (probe); unconscious case fixed*
 
 - `Stop_to_fire` and `Continue_after_stop` (`danger.fsm:125-149`) set `forceSpeed` directly, outside `save_ai_state`.
 - They run only for units bCombat is not handling, and only when the speed is unforced on entry. Those units are the ones out of detail range, unconscious, captive or fleeing, or outside bCombat's scope.
@@ -201,7 +201,9 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
     - No bCombat speed snapshot was set.
     - The speed came back by itself after 4.3–7.5 s.
   - Effect: a soldier revived inside that window keeps a cover hold (*retained*, "speed lock") until the resume, and the next rejoin releases it. This is the cause of Lead2b's rare failure, which waits only 2 s for the release.
-- Edge case; note it for B2, which replaces this FSM. A guard that keeps `Stop_to_fire` off incapacitated soldiers, who cannot fire, would remove it.
+- **Fixed** (B3a step 1, after commit 4): the Cause 8 link now calls `bcombat_fnc_danger_fallback_may_stop` (`lib/fsm.sqf`), which refuses an incapacitated soldier, who cannot fire. Its other checks are the link's old ones plus `alive`.
+  - Test: `test_danger_queue` §10 checks the predicate for a conscious, an unconscious and a revived soldier, and for a forced speed. Lead2b passed 20 of 20 copies afterwards; at the probe's 3-in-200 rate that is evidence, not proof.
+- The mission `forceSpeed 0` case above remains; note it for B2, which replaces this FSM.
 
 ### 4.6 A locality transfer during a cover move or hold strands nothing — *confirmed (test)*
 

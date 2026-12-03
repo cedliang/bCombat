@@ -407,6 +407,7 @@ Planning pass on `master` @ `a9754ef`; line references are to that commit. Branc
      - Verified: the full suite at `--hc --repeat 10` passed 228 of 230 with no RPT errors.
        - One failure was `test_t9_suppression` (V08, the known flake).
        - The other was Lead2b once: the revived soldier kept the hold ("speed lock") past the test's 2 s wait. This is pre-existing. The fallback danger FSM can stop the unconscious soldier again after the fire task's cleanup restores its speed (`command_ownership.md` §4.5, seen 3 times in 200 probe runs).
+       - *Fixed after commit 4*: the fallback's Cause 8 stop now skips unconscious soldiers (`bcombat_fnc_danger_fallback_may_stop`, tested in `test_danger_queue` §10). Lead2b then passed 20 of 20 copies.
      - Benchmark: `ab -k bench_evasive --repeat 3` against `master`.
        - The eight scripted scenarios have identical categorical outcomes. Their timing deltas are the size seen between runs of the same code: the largest is `ordered_move_into_shelter_pass` tProtected +0.22 s, against −0.22 s in commit 2's run and +0.14 s between two `master` runs.
        - `live_duel_40m` moved: end stance CROUCH×10, PRONE×1, STAND×1 against CROUCH×12, and 5 more subject shots. Its `master` side was itself the outlier, with 8.25 subject shots against 14.8–21.9 in four earlier `master` samples, and an earlier `master` run also ended one trial PRONE. The commit issues no new commands.
