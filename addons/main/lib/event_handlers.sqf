@@ -15,7 +15,7 @@ bcombat_fnc_eh_fired = {
 
 	if (!bcombat_enable || { isNull _unit } || { !alive _unit } || { _unit isKindOf "VirtualMan_F" }) exitWith {};
 
-	// 1. Local AI combat handling: throwable velocity override and fire timestamp for bcombat_fnc_stop
+	// 1. Local AI combat handling: throwable velocity override and the fire timestamp (fire pauses, initiative lulls)
 	private _isAi = [_unit] call bcombat_fnc_is_ai_unit;
 	if (_weapon == "Throw" && { local _unit } && { !isNull _bullet }) then {
 		private _override = _unit getVariable ["bcombat_throw_override", []];

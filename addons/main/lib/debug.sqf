@@ -12,7 +12,6 @@
 //  8 = suppression help / open fire / return fire
 //  9 = Incoming fire messages
 // 10 = Event Handlers
-// 20 = Stop / overwatch
 // 30 = Move to cover
 // 40 = Suppressive fire
 // 50 = danger (bcombat_fnc_danger)

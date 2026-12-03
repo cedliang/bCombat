@@ -48,7 +48,7 @@
 - **Six concurrency mechanisms run per soldier**: `danger.fsm`, the suppression PFH (0.1 s), the LOF PFH (0.2 s), spawned task scripts with `waitUntil` polling, spawned CQB loops, and a 3 s `while {true}` maintenance sweep over all local units.
 - **About 60 distinct `bcombat_*` keys** are written with `setVariable`, spread over unit and group namespaces, with no schema.
 - **Roughly 40 `random` call sites.** Many are per-event dice rolls (`random 100 > suppression`, `random 1 <= skill "general"`). They make the same soldier act inconsistently from one second to the next, which players read as indecision.
-- **Dead code**: `bcombat_fnc_stop`/`bcombat_fnc_stop_loop` (`lib/movement.sqf:186-274`) have no callers since T3.
+- **Dead code**: `bcombat_fnc_stop`/`bcombat_fnc_stop_loop` (`lib/movement.sqf:186-274`) have no callers since T3. *Removed in B3a step 1 (December 2026).*
 
 ---
 
@@ -371,13 +371,17 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 Planning pass on `master` @ `a9754ef`; line references are to that commit. Branch `b3a_step1`.
 
 **Commits, in order.** Mechanical and behavioural changes stay in separate commits.
-1. **Delete the dead stop helpers** (part of H4, mechanical).
+1. **Delete the dead stop helpers** (part of H4, mechanical). **✅ Done.**
    - Remove `bcombat_fnc_stop`, `bcombat_fnc_stop_loop`, `bcombat_stop_seq`, the `bcombat_stop_handle`/`_token`/`_t1`/`_t2`/`_dt` variables, and the handle branch of `is_stopped` (`movement.sqf:5`, `29-38`, `163-284`).
    - `stop_clear` stays: the fire task's pause uses it to restore `bcombat_stop_ai_state` and for the overwatch exit.
    - Tests:
      - drop `test_tasks` §9 and `test_task_invariants` Lead6a
      - port Lead6b/6c (overwatch exit on `bcombat_enable = false` and on a dead leader) to the fire pause that `test_tasks` already forces around line 400, since that pause is now the only overwatch stop
      - drop `test_hc_locality`'s `bcombat_stop_handle` assertion
+   - *Implemented*:
+     - The case of switching bCombat off is now `test_tasks` 12c+. It uses a real fire pause, and also checks that the pause restores a mission speed cap, as §9 did.
+     - *Deviation*: Lead6 keeps the dead-leader case in `test_task_invariants`, with the pause state set up as the fire task sets it. A real pause would mean killing the `test_tasks` T3 leader in the middle of that fixture.
+     - Debug level 20 (stop/overwatch) had no other user and was dropped from the level list.
 2. **The owner record, and cover migrated onto it** (mechanical). New `lib/owner.sqf`. Details below.
 3. **The decision log** (additive, debug only).
 4. **A mission stop during a hold survives** (behaviour change; fixes `command_ownership.md` §4.1).
@@ -572,7 +576,7 @@ The original proposal, kept for reference:
 - `bcombat_fnc_unstuck_unit` (`maintenance.sqf:8-79`): replace with **progress-based stuck detection**. Flag a unit only after it has had `MOVE` and `!unitReady` for ≥ N s while its position has not changed, then re-issue its **own** destination once. Today `velocity == 0` on a sample re-routes leaders who were legitimately stopped.
 - `bcombat_fnc_fall_into_formation` / `bcombat_allow_tightened_formation` (default off): delete, or fold into A5 rejoin.
 - `bcombat_fnc_fast_move`: re-examine once C1/A8 exist. It mainly undoes bCombat's own prone stance.
-- Dead `bcombat_fnc_stop`/`stop_loop` (and the `bcombat_stop_handle` branch of `is_stopped`): delete (H4).
+- Dead `bcombat_fnc_stop`/`stop_loop` (and the `bcombat_stop_handle` branch of `is_stopped`): delete (H4). **✅ Done** in B3a step 1.
 - `bcombat_fnc_lookat` stepping `setDir` every 0.03 s: delete (F1).
 
 ---
@@ -842,7 +846,7 @@ Against `master` the duel subject fires less, because `master` never takes cover
 - Add a **preset** selector (`Vanilla+`, `Tactical` (default), `Cautious`, `Aggressive`) that sets groups of values. Individual settings still override.
 
 #### H4. Dead code & legacy alias sweep — ★ · S · High
-- `bcombat_fnc_stop`/`stop_loop`, `bcombat_is_on_foot`, `bcombat_weapon_max_range` aliases, `bcombat_fnc_lookat`, `bcombat_fnc_danger_signal_enemy` (only meaningful while the FSM exists), `bcombat_cqb_radar_params` tuple.
+- ~~`bcombat_fnc_stop`/`stop_loop`~~ (✅ removed in B3a step 1), `bcombat_is_on_foot`, `bcombat_weapon_max_range` aliases, `bcombat_fnc_lookat`, `bcombat_fnc_danger_signal_enemy` (only meaningful while the FSM exists), `bcombat_cqb_radar_params` tuple.
 
 #### H5. Hot-path performance budget — ★ · S · High
 - Measure per-event cost of `bullet_incoming` (visibility, classify, cover solve) with `diag_codePerformance` in a 60-AI firefight. Set budgets, e.g. ≤ 0.3 ms per bullet event and ≤ 1 ms per frame total for bCombat on a dedicated server, and track them in H1 reports.

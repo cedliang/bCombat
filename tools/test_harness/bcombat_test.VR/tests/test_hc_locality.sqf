@@ -91,7 +91,6 @@ private _taskApplied = [{ !(_unit checkAIFeature "AUTOTARGET") }, 3, 0.02] call 
 	_unit getVariable ["bcombat_fire_stopped", false]
 }, 3, 0.02] call BCT_waitUntil;
 [_unit getVariable ["bcombat_fire_stopped", false], "the fire task should own the firing pause before transfer"] call BCT_assertTrue;
-[isNil { _unit getVariable "bcombat_stop_handle" }, "the fire task should own its pause across transfer"] call BCT_assertTrue;
 [getForcedSpeed _unit, 0, "stop should apply an engine speed cap before transfer"] call BCT_assertEqual;
 
 private _speedSnapshot = _unit getVariable ["bcombat_stop_ai_state", []];

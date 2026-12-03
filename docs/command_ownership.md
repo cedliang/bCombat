@@ -30,7 +30,7 @@
    - a mission `doStop` issued during the hold is overridden when the hold ends (open)
    - `bcombat_enable = false` kept the hold's `STOP` in place until bCombat was re-enabled (**fixed**, §4.2)
    - a mission `doMove` during the hold is obeyed correctly (control case)
-5. **`bcombat_fnc_stop`/`stop_loop` (`movement.sqf:196-284`) still have no production caller.** Only `test_tasks` and `test_task_invariants` call them. The fire task's pause replaced them in T3. H4 already lists them for removal; delete the tests' uses with them.
+5. **`bcombat_fnc_stop`/`stop_loop` are removed** (B3a step 1, commit 1). They had had no production caller since T3, when the fire task's pause replaced them. That pause is now bCombat's only stop: `is_stopped` reads `bcombat_fire_stopped`, and `stop_clear` ends the pause.
 
 ---
 
@@ -84,14 +84,13 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 | `unit.sqf:78, 91` | `unit_setup_local` | `enableFatigue false` (setting `bcombat_allow_fatigue`), `selectWeapon` primary (repairs a unit left on `Throw`) | — | not restored. Fatigue is already listed in H3/G4 |
 | `fsm.sqf:321` | `danger_signal_enemy` (vanilla fallback) | `playAction "gestureFreeze"` | — | — |
 | `danger.fsm:127, 149` | `Stop_to_fire` / `Continue_after_stop` (vanilla fallback, only for units bCombat is not handling) | `forceSpeed 0`, then `forceSpeed -1` | entered only with `getForcedSpeed < 0` | Not through `save_ai_state`. *By reading*: the resume clears any `forceSpeed 0` that a mission sets during the 4–8 s pause |
-| `movement.sqf:262` | `bcombat_fnc_stop` | `forceSpeed 0` via `bcombat_stop_ai_state` | — | `stop_clear`. **No production caller** (§1.5) |
 
 ### 2.3 By engine resource
 
 | Resource | Writers | Shared release mechanism | Notes |
 | --- | --- | --- | --- |
 | **Movement order** (`doMove`/`doStop`/`doFollow`) | cover, sidestep and peek tasks; `task_rejoin`; unstuck; chase; formation tightening; hearing scouts; `stop_clear` overwatch exit | none. Each task stops its own walk; the cover hold relies on the handoff record | Ownership is inferred from `currentCommand`/`expectedDestination` (`task_cover_order_intact`, `task.sqf:849-857`). bCombat cannot tell its own `STOP` from a mission's (§4.1) |
-| **Forced speed** | fire pause, throw, cover sprint, `bcombat_fnc_stop`, vanilla `Stop_to_fire` | `save_ai_state`/`restore_ai_state` with three keys (`bcombat_task_ai_state`, `bcombat_stop_ai_state`, `bcombat_lof_ai_state`) | Restores only if the speed is still the value bCombat set (`unit.sqf:30`). The danger-FSM fallback bypasses this |
+| **Forced speed** | fire pause, throw, cover sprint, vanilla `Stop_to_fire` | `save_ai_state`/`restore_ai_state` with three keys (`bcombat_task_ai_state`, `bcombat_stop_ai_state`, `bcombat_lof_ai_state`) | Restores only if the speed is still the value bCombat set (`unit.sqf:30`). The danger-FSM fallback bypasses this |
 | **AI features** (`TARGET`, `AUTOTARGET`, `FSM`, `FIREWEAPON`) | cover, fire, throw, fire pause, LOF inhibit | same three keys | Never disables a feature the mission already disabled. Locality loss keeps the snapshot on the departing machine, and it is restored if locality comes back (`unit.sqf:149-163`) |
 | **Engine target** (`doTarget`) | fire engage, standalone suppress, initiative handback | `lof_cancel_fire_order` (some paths) | Last writer wins |
 | **Watch direction** (`doWatch`/`glanceAt`/`lookAt`/`setDir`) | cover move (clear) and arrival, fire engage, sight loss, throw, peek, CQB, reveal, standalone suppress, formation tightening (clear) | none | Last writer wins; most writers never clear it. The checkpoint TL;DR lists `doWatch objNull` blindness as a self-inflicted stall |

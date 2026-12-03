@@ -189,40 +189,6 @@ private _fireExited = [{ !([_unit] call bcombat_fnc_has_task) }, 3, 0.02] call B
 [_fireExited, "task_fire with objNull enemy should exit and self-clear"] call BCT_assertTrue;
 [_unit checkAIFeature "AUTOTARGET", "task_fire precondition exit must leave AUTOTARGET enabled"] call BCT_assertTrue;
 
-// 9. Stop / task coordination and zombie stop detection.
-[_unit, 10, 20, 5, 50] call bcombat_fnc_stop;
-[[_unit] call bcombat_fnc_is_stopped, "unit should be stopped after bcombat_fnc_stop"] call BCT_assertTrue;
-[getForcedSpeed _unit, 0, "bcombat_fnc_stop should set forceSpeed 0"] call BCT_assertEqual;
-
-[_unit] call bcombat_fnc_stop_clear;
-[[_unit] call bcombat_fnc_is_stopped, "unit should not be stopped after bcombat_fnc_stop_clear"] call BCT_assertFalse;
-[isNil { _unit getVariable "bcombat_stop_handle" }, "bcombat_fnc_stop_clear should clear bcombat_stop_handle"] call BCT_assertTrue;
-[getForcedSpeed _unit, -1, "bcombat_fnc_stop_clear should restore forceSpeed -1"] call BCT_assertEqual;
-
-_unit forceSpeed 2;
-[_unit, 0.25, 0.75, 5, 50] call bcombat_fnc_stop;
-private _stopExpired = [{ !([_unit] call bcombat_fnc_is_stopped) }, 3, 0.05] call BCT_waitUntil;
-[_stopExpired, "stop should clear itself at its deadline"] call BCT_assertTrue;
-[getForcedSpeed _unit, 2, "expired stop should restore the mission's previous speed cap"] call BCT_assertEqual;
-[_unit] call bcombat_fnc_stop_clear;
-_unit forceSpeed -1;
-
-// Starting move_to_cover while stopped (and with no prior task) must clear the lingering stop.
-[_unit, 10, 20, 5, 50] call bcombat_fnc_stop;
-[[_unit] call bcombat_fnc_is_stopped, "unit should be stopped before move_to_cover"] call BCT_assertTrue;
-[_unit, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[[2445, 2000, 0], objNull, 2]]] call bcombat_fnc_task_set;
-private _stopClearedByCover = [{ !([_unit] call bcombat_fnc_is_stopped) }, 3, 0.02] call BCT_waitUntil;
-[_stopClearedByCover, "move_to_cover should clear lingering bcombat_fnc_stop"] call BCT_assertTrue;
-[_unit] call bcombat_fnc_task_clear;
-[getForcedSpeed _unit, -1, "task_clear should leave forceSpeed -1 after stop+cover preemption"] call BCT_assertEqual;
-
-// Completed stop handle should not be reported as stopped.
-private _doneStopHandle = [] spawn {};
-[{ scriptDone _doneStopHandle }, 2, 0.02] call BCT_waitUntil;
-_unit setVariable ["bcombat_stop_handle", _doneStopHandle];
-[[_unit] call bcombat_fnc_is_stopped, "is_stopped should return false for scriptDone stop handle"] call BCT_assertFalse;
-_unit setVariable ["bcombat_stop_handle", nil];
-
 // 10. Cached weapon queries, dynamic optic/suppressor/throwable resolution, and HMD NVG detection.
 private _origOptic = (_unit weaponAccessories (primaryWeapon _unit)) param [2, ""];
 if (_origOptic != "") then { _unit removePrimaryWeaponItem _origOptic; };
@@ -413,12 +379,11 @@ private _inFormReady = [{ [_t3Unit] call bcombat_fnc_in_formation }, 3, 0.05] ca
 _t3Unit reveal [_t3Enemy1, 4];
 _t3Unit reveal [_t3Enemy2, 4];
 
-// 12a. Unified task_fire + stop: no bcombat_stop_handle, stays active past 2.5s without premature doFollow.
+// 12a. Unified task_fire + stop: stays active past 2.5s without premature doFollow.
 private _t3FireStart = [_t3Unit, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_t3Enemy1, 1]] call bcombat_fnc_task_set;
 [_t3FireStart, "T3 unified task_fire should dispatch"] call BCT_assertTrue;
 private _t3Stopped = [{ [_t3Unit] call bcombat_fnc_is_stopped }, 2, 0.05] call BCT_waitUntil;
 [_t3Stopped, "T3 unified task_fire should report stopped"] call BCT_assertTrue;
-[isNil { _t3Unit getVariable "bcombat_stop_handle" }, "T3 unified task_fire must not spawn standalone bcombat_stop_handle"] call BCT_assertTrue;
 [getForcedSpeed _t3Unit, 0, "T3 unified task_fire should enforce forceSpeed 0"] call BCT_assertEqual;
 private _pauseText = ([_t3Unit] call bcombat_fnc_debug_unit_sample) select 1;
 [_pauseText find "paused to fire" >= 0 && { _pauseText find "STOP (" == -1 }, "overhead should distinguish a firing pause from a stop order"] call BCT_assertTrue;
@@ -481,6 +446,27 @@ sleep 1.0;
 [_t3Unit distance _postFirePos < 2, format ["task_fire completion must not trigger movement on mission doStop unit (dist=%1)", _t3Unit distance _postFirePos]] call BCT_assertTrue;
 [_t3Unit distance _t3Leader > 20, format ["mission doStop unit must not be pulled toward leader 30m away (distToLeader=%1)", _t3Unit distance _t3Leader]] call BCT_assertTrue;
 [(expectedDestination _t3Unit) param [1, ""] != "FORMATION PLANNED", format ["mission doStop unit must not re-enter FORMATION PLANNED (mode=%1)", (expectedDestination _t3Unit) param [1, ""]]] call BCT_assertTrue;
+
+// 12c+. Switching bCombat off during a fire pause ends it cleanly: the mission's speed cap and TARGET come back
+// and no STOP is left behind. Ported from the removed bcombat_fnc_stop cases (test_tasks §9, Lead6b).
+_t3Unit setPosATL [2420, 1995, 0];
+_t3Leader setPosATL [2412, 2000, 0];
+_t3Unit doFollow _t3Leader;
+private _t3OffReformed = [{ [_t3Unit] call bcombat_fnc_in_formation }, 3, 0.05] call BCT_waitUntil;
+[_t3OffReformed, "12c+: subordinate should rejoin formation before the pause"] call BCT_assertTrue;
+_t3Unit forceSpeed 2;
+[_t3Unit, "bcombat_fnc_task_fire", bcombat_task_prio_return_fire, [_t3Enemy1, 2]] call bcombat_fnc_task_set;
+private _t3OffPaused = [{ getForcedSpeed _t3Unit == 0 && { [_t3Unit] call bcombat_fnc_is_stopped } }, 2, 0.02] call BCT_waitUntil;
+[_t3OffPaused, format ["12c+: fire should pause the follower (speed=%1 task=%2)", getForcedSpeed _t3Unit, [_t3Unit] call bcombat_fnc_task_get_name]] call BCT_assertTrue;
+bcombat_enable = false;
+private _t3OffEnded = [{ !([_t3Unit] call bcombat_fnc_has_task) }, 3, 0.05] call BCT_waitUntil;
+bcombat_enable = true;
+[_t3OffEnded, "12c+: switching bCombat off should end the paused fire task"] call BCT_assertTrue;
+[getForcedSpeed _t3Unit, 2, "12c+: the end of the pause must restore the mission's speed cap"] call BCT_assertEqual;
+[currentCommand _t3Unit != "STOP", format ["12c+: the end of the pause must not leave STOP behind (cmd=%1)", currentCommand _t3Unit]] call BCT_assertTrue;
+[_t3Unit checkAIFeature "TARGET" && { _t3Unit checkAIFeature "AUTOTARGET" }, "12c+: TARGET and AUTOTARGET must be restored"] call BCT_assertTrue;
+[[_t3Unit] call bcombat_fnc_can_reposition, "12c+: the follower must stay reposition-eligible"] call BCT_assertTrue;
+_t3Unit forceSpeed -1;
 
 // 12d. task_move_to_cover on formation subordinate restores formation following after cover hold.
 _t3Unit setPosATL [2420, 1995, 0];

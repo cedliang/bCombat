@@ -4,8 +4,6 @@
 private _savedEnable = bcombat_enable;
 private _savedDegrade = bcombat_degradation_distance;
 private _savedDangerMax = bcombat_danger_max_distance;
-private _savedOverwatch = bcombat_stop_overwatch;
-private _savedOverwatchMode = bcombat_stop_overwatch_mode;
 private _savedCoverRadius = bcombat_cover_radius;
 private _savedAllowSmoke = bcombat_allow_smoke_grenades;
 
@@ -212,11 +210,10 @@ _l5Unit setUnconscious true;
 _l5Unit setUnconscious false;
 
 // =========================================================================
-// 5. Lead #6: bcombat_fnc_stop respects can_reposition & never strands on overwatch exit
+// 5. Lead #6: ending an overwatch fire pause never strands a soldier in STOP, even while the leader is dead.
+//    The pause is set up as task_fire_engage sets it (saved speed and TARGET, overwatch flag), so the case does
+//    not depend on a live firefight. bCombat switched off during a real pause is test_tasks 12c+.
 // =========================================================================
-bcombat_stop_overwatch = true;
-bcombat_stop_overwatch_mode = 1;
-
 private _l6Grp = createGroup [west, true];
 private _l6Ldr = _l6Grp createUnit ["B_Soldier_F", [7340, 5000, 0], [], 0, "NONE"];
 private _l6Sub = _l6Grp createUnit ["B_Soldier_F", [7345, 5000, 0], [], 0, "NONE"];
@@ -231,41 +228,22 @@ _l6Grp setCombatMode "BLUE";
 _cleanupUnits append [_l6Ldr, _l6Sub, _l6Sub2, _l6Grp];
 { [_x, 8] call BCT_waitUnitInit; } forEach [_l6Ldr, _l6Sub, _l6Sub2];
 
-// 5a. PATH-locked unit must not be stopped by bcombat_fnc_stop
-_l6Sub disableAI "PATH";
-[_l6Sub, 5, 10, 3, 50] call bcombat_fnc_stop;
-[[_l6Sub] call bcombat_fnc_is_stopped, "Lead6a: bcombat_fnc_stop must ignore PATH-disabled unit"] call BCT_assertFalse;
-[getForcedSpeed _l6Sub, -1, "Lead6a: bcombat_fnc_stop must not apply forceSpeed 0 to PATH-disabled unit"] call BCT_assertEqual;
-[currentCommand _l6Sub != "STOP", "Lead6a: bcombat_fnc_stop must not issue doStop to PATH-disabled unit"] call BCT_assertTrue;
-_l6Sub enableAI "PATH";
-
-// 5b. Overwatch stop + bcombat_enable=false -> true must not strand in STOP
 _l6Sub doFollow _l6Ldr;
 [{ [_l6Sub] call bcombat_fnc_in_formation }, 3, 0.05] call BCT_waitUntil;
-_l6Sub setVariable ["bcombat_suppression_level", 0];
-[_l6Sub, 5, 10, 3, 50] call bcombat_fnc_stop;
-[[_l6Sub] call bcombat_fnc_is_stopped, "Lead6b: mobile subordinate should enter bcombat_fnc_stop"] call BCT_assertTrue;
-bcombat_enable = false;
-private _l6bDone = [{ !([_l6Sub] call bcombat_fnc_is_stopped) }, 3, 0.05] call BCT_waitUntil;
-[_l6bDone, "Lead6b: stop_loop should exit when bcombat_enable becomes false"] call BCT_assertTrue;
-bcombat_enable = true;
-sleep 0.2;
-[currentCommand _l6Sub != "STOP", format ["Lead6b: overwatch stop exit on bcombat_enable=false must not strand in STOP (cmd=%1)", currentCommand _l6Sub]] call BCT_assertTrue;
-[getForcedSpeed _l6Sub, -1, "Lead6b: forceSpeed must restore to -1"] call BCT_assertEqual;
-[[_l6Sub] call bcombat_fnc_can_reposition, "Lead6b: subordinate must stay reposition-eligible"] call BCT_assertTrue;
-
-// 5c. Overwatch stop + dead leader must not strand in STOP
-_l6Sub doFollow _l6Ldr;
-[{ [_l6Sub] call bcombat_fnc_in_formation }, 3, 0.05] call BCT_waitUntil;
-[_l6Sub, 5, 10, 3, 50] call bcombat_fnc_stop;
+[_l6Sub, "bcombat_stop_ai_state", ["TARGET"], true, 0] call bcombat_fnc_save_ai_state;
+_l6Sub forceSpeed 0;
+_l6Sub setVariable ["bcombat_stop_overwatch", true];
 _l6Ldr allowDamage true;
 _l6Ldr setDamage 1;
 [{ !alive _l6Ldr }, 3, 0.05] call BCT_waitUntil;
 [_l6Sub] call bcombat_fnc_stop_clear;
 _l6Grp selectLeader _l6Sub2;
 sleep 0.2;
-[currentCommand _l6Sub != "STOP", format ["Lead6c: overwatch stop cleared during dead-leader window must not strand in STOP (cmd=%1)", currentCommand _l6Sub]] call BCT_assertTrue;
-[[_l6Sub] call bcombat_fnc_can_reposition, "Lead6c: subordinate must stay reposition-eligible after dead-leader stop_clear"] call BCT_assertTrue;
+[currentCommand _l6Sub != "STOP", format ["Lead6: overwatch pause cleared during dead-leader window must not strand in STOP (cmd=%1)", currentCommand _l6Sub]] call BCT_assertTrue;
+[[_l6Sub] call bcombat_fnc_can_reposition, "Lead6: subordinate must stay reposition-eligible after dead-leader stop_clear"] call BCT_assertTrue;
+[getForcedSpeed _l6Sub, -1, "Lead6: stop_clear must restore forceSpeed -1"] call BCT_assertEqual;
+[_l6Sub checkAIFeature "TARGET", "Lead6: stop_clear must restore TARGET"] call BCT_assertTrue;
+[isNil { _l6Sub getVariable "bcombat_stop_overwatch" }, "Lead6: stop_clear must clear the overwatch flag"] call BCT_assertTrue;
 
 // =========================================================================
 // 6. Lead #7: task_move_to_cover must never capture [0,0,0] as _priorMove
@@ -464,8 +442,6 @@ private _pfhDrained = [{ bcombat_suppression_units isEqualTo [] && { bcombat_sup
 bcombat_enable = _savedEnable;
 bcombat_degradation_distance = _savedDegrade;
 bcombat_danger_max_distance = _savedDangerMax;
-bcombat_stop_overwatch = _savedOverwatch;
-bcombat_stop_overwatch_mode = _savedOverwatchMode;
 bcombat_cover_radius = _savedCoverRadius;
 bcombat_allow_smoke_grenades = _savedAllowSmoke;
 bcombat_player_positions_until = -1;
