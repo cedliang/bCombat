@@ -136,7 +136,7 @@ private _settled = [{
 	(_westSurvivors findIf {
 		([_x] call bcombat_fnc_has_task)
 			|| { [_x] call bcombat_fnc_is_stopped }
-			|| { !isNil { _x getVariable "bcombat_cover_handoff" } }
+			|| { [_x, "move"] call bcombat_fnc_owner_holds }
 			|| { currentCommand _x == "STOP" }
 	}) == -1
 }, 32, 0.1] call BCT_waitUntil;
@@ -149,7 +149,7 @@ if (!_settled) then {
 			currentCommand _x,
 			[_x] call bcombat_fnc_task_get_name,
 			[_x] call bcombat_fnc_is_stopped,
-			_x getVariable ["bcombat_cover_handoff", "NIL"],
+			_x getVariable ["bcombat_owner", "NIL"],
 			getForcedSpeed _x,
 			[_x] call bcombat_fnc_can_reposition,
 			_x checkAIFeature "AUTOTARGET",
@@ -158,7 +158,7 @@ if (!_settled) then {
 			_x checkAIFeature "MOVE",
 			_x checkAIFeature "PATH",
 			_x getVariable ["bcombat_peek_stance", ""],
-			_x getVariable ["bcombat_cover_pos", []],
+			[_x] call bcombat_fnc_cover_target,
 			_x getVariable ["bcombat_suppression_level", 0],
 			time
 		];
@@ -178,8 +178,9 @@ if (!_settled) then {
 	[_u checkAIFeature "MOVE", format ["survivor %1 must not leak disableAI MOVE", _u]] call BCT_assertTrue;
 	[_u checkAIFeature "PATH", format ["survivor %1 must not leak disableAI PATH", _u]] call BCT_assertTrue;
 	[isNil { _u getVariable "bcombat_peek_stance" }, format ["survivor %1 must not leak bcombat_peek_stance", _u]] call BCT_assertTrue;
-	[isNil { _u getVariable "bcombat_cover_pos" }, format ["survivor %1 must not leak bcombat_cover_pos", _u]] call BCT_assertTrue;
-	[isNil { _u getVariable "bcombat_cover_move" }, format ["survivor %1 must not leak bcombat_cover_move", _u]] call BCT_assertTrue;
+	[!([_u] call bcombat_fnc_cover_moving), format ["survivor %1 must not leak a cover move", _u]] call BCT_assertTrue;
+	[([_u] call bcombat_fnc_cover_issued_move) isEqualTo [], format ["survivor %1 must not leak an issued cover move", _u]] call BCT_assertTrue;
+	[isNil { _u getVariable "bcombat_owner" }, format ["survivor %1 must not keep an owner record once bCombat holds nothing (record=%2)", _u, _u getVariable ["bcombat_owner", "NIL"]]] call BCT_assertTrue;
 	[isNil { _u getVariable "bcombat_rotating" }, format ["survivor %1 must not leak bcombat_rotating", _u]] call BCT_assertTrue;
 	[isNil { _u getVariable "bcombat_throw_override" }, format ["survivor %1 must not leak bcombat_throw_override", _u]] call BCT_assertTrue;
 	[isNil { _u getVariable "bcombat_fire_stopped" }, format ["survivor %1 must not leak bcombat_fire_stopped", _u]] call BCT_assertTrue;

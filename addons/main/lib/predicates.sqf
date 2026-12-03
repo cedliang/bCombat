@@ -137,7 +137,7 @@ bcombat_fnc_can_reposition = {
 		&& { !(_unit getVariable ["bcombat_garrisoned", false]) }
 		&& {
 			currentCommand _unit != "STOP"
-			|| { !isNil { _unit getVariable "bcombat_cover_handoff" } }
+			|| { [_unit, "move"] call bcombat_fnc_owner_holds }
 			|| { [_unit] call bcombat_fnc_is_stopped }
 		}
 		&& { getForcedSpeed _unit != 0 || { [_unit] call bcombat_fnc_is_stopped } }

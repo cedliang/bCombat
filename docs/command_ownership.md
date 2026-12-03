@@ -4,6 +4,12 @@
 >
 > **Baseline**: `master` @ `aaefa23`. Line numbers refer to that commit.
 >
+> **Since B3a step 1** (branch `b3a_step1`), the cover activity's state lives in the owner record `bcombat_owner` (`lib/owner.sqf`). The sections below keep the baseline names and line numbers; the renames are:
+> - `bcombat_cover_handoff` → the `"move"` claim plus the `hold` field, checked with `bcombat_fnc_owner_holds [_unit, "move"]` and read with `bcombat_fnc_cover_hold`
+> - `bcombat_cover_pos` → the `movingTo` field (`bcombat_fnc_cover_moving`, `bcombat_fnc_cover_target`)
+> - `bcombat_cover_move` → the `issuedMove` field (`bcombat_fnc_cover_issued_move`)
+> - `bcombat_fnc_task_cover_order_intact` → `bcombat_fnc_owner_move_intact`, unchanged
+>
 > **Method**:
 > - Grepped `addons/main` for every command that changes a unit or its group: movement, speed, AI features, target and watch, fire, stance, animation, weapon, skill, behaviour and knowledge.
 > - Read each call site to find its caller, its guard and what undoes it.
@@ -17,7 +23,7 @@
 1. **bCombat decides whether a soldier is free from a running script, not from what it is holding.**
    - `bcombat_fnc_has_task` and `task_check_priority` (`task.sqf:10-20`, `63-83`) answer "is a task script still running" (`!scriptDone`).
    - Any engine state that outlives the script lives in a side record that other modules have to know about (§3).
-   - The cover hold is the main case. `bcombat_cover_handoff` is read at 18 sites in 9 files.
+   - The cover hold is the main case. `bcombat_cover_handoff` is read at 18 sites in 9 files. B3a step 1 moved it onto the owner record; the sites now ask `bcombat_fnc_owner_holds`.
 2. **Many commands are issued outside the task registry.**
    - Maintenance unstuck and chase, formation tightening, hearing scouts, the CQB and reveal watches, standalone suppressive fire and the initiative handback all issue commands directly (§2.2).
    - Each relies on `!has_task` (or `!has_reactive_task`) plus its own list of exceptions.
@@ -89,7 +95,7 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 
 | Resource | Writers | Shared release mechanism | Notes |
 | --- | --- | --- | --- |
-| **Movement order** (`doMove`/`doStop`/`doFollow`) | cover, sidestep and peek tasks; `task_rejoin`; unstuck; chase; formation tightening; hearing scouts; `stop_clear` overwatch exit | none. Each task stops its own walk; the cover hold relies on the handoff record | Ownership is inferred from `currentCommand`/`expectedDestination` (`task_cover_order_intact`, `task.sqf:849-857`). bCombat cannot tell its own `STOP` from a mission's (§4.1) |
+| **Movement order** (`doMove`/`doStop`/`doFollow`) | cover, sidestep and peek tasks; `task_rejoin`; unstuck; chase; formation tightening; hearing scouts; `stop_clear` overwatch exit | none. Each task stops its own walk; the cover hold relies on the handoff record (since B3a step 1, the `"move"` claim in the owner record) | Ownership is inferred from `currentCommand`/`expectedDestination` (`task_cover_order_intact`, `task.sqf:849-857`; now `owner_move_intact`). bCombat cannot tell its own `STOP` from a mission's (§4.1) |
 | **Forced speed** | fire pause, throw, cover sprint, vanilla `Stop_to_fire` | `save_ai_state`/`restore_ai_state` with three keys (`bcombat_task_ai_state`, `bcombat_stop_ai_state`, `bcombat_lof_ai_state`) | Restores only if the speed is still the value bCombat set (`unit.sqf:30`). The danger-FSM fallback bypasses this |
 | **AI features** (`TARGET`, `AUTOTARGET`, `FSM`, `FIREWEAPON`) | cover, fire, throw, fire pause, LOF inhibit | same three keys | Never disables a feature the mission already disabled. Locality loss keeps the snapshot on the departing machine, and it is restored if locality comes back (`unit.sqf:149-163`) |
 | **Engine target** (`doTarget`) | fire engage, standalone suppress, initiative handback | `lof_cancel_fire_order` (some paths) | Last writer wins |
@@ -109,7 +115,7 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 
 | Claim | Engine state held | Record | Released by | Read by |
 | --- | --- | --- | --- | --- |
-| **Cover hold** | `STOP` | `bcombat_cover_handoff` `[anchor, destination, priorMove, holdUntil, maxHold]` (`task.sqf:1130`, `1197-1200`) | `task_rejoin` (`task.sqf:754-847`), called from `task_self_clear`/`task_clear` and from the maintenance tick (`maintenance.sqf:209-211`, every `bcombat_features_clock`, default 3 s). Since §4.2's fix, also from `maintenance_release_out_of_scope` for units bCombat no longer manages | 18 sites in 9 files. Decisions: `predicates.sqf:141` (`can_reposition` treats a handoff `STOP` as bCombat's own), `maintenance.sqf:209, 217` (rejoin; skips unstuck and chase; passes "holding cover" to combat actions and initiative), `initiative.sqf:144` (via that flag: the one `STOP` initiative may act from), `hearing.sqf:129` (no scouts), `movement.sqf:152` (no team-move followers), `movement.sqf:186` (no overwatch `doFollow`), `movement.sqf:366` (lets a player-led soldier take cover again), `geometry.sqf:533` (no T7 sidestep), `suppression.sqf:696` (no evasive rolls). Bookkeeping: `task.sqf` (7 sites), `unit.sqf:139`, `debug.sqf:120` |
+| **Cover hold** | `STOP` | `bcombat_cover_handoff` `[anchor, destination, priorMove, holdUntil, maxHold]` (`task.sqf:1130`, `1197-1200`). Since B3a step 1: the `"move"` claim and the cover `hold` field of `bcombat_owner`, the same array | `task_rejoin` (`task.sqf:754-847`), called from `task_self_clear`/`task_clear` and from the maintenance tick (`maintenance.sqf:209-211`, every `bcombat_features_clock`, default 3 s). Since §4.2's fix, also from `maintenance_release_out_of_scope` for units bCombat no longer manages | 18 sites in 9 files. Decisions: `predicates.sqf:141` (`can_reposition` treats a handoff `STOP` as bCombat's own), `maintenance.sqf:209, 217` (rejoin; skips unstuck and chase; passes "holding cover" to combat actions and initiative), `initiative.sqf:144` (via that flag: the one `STOP` initiative may act from), `hearing.sqf:129` (no scouts), `movement.sqf:152` (no team-move followers), `movement.sqf:186` (no overwatch `doFollow`), `movement.sqf:366` (lets a player-led soldier take cover again), `geometry.sqf:533` (no T7 sidestep), `suppression.sqf:696` (no evasive rolls). Bookkeeping: `task.sqf` (7 sites), `unit.sqf:139`, `debug.sqf:120` |
 | **LOF post-task hold** | `FIREWEAPON` disabled | `bcombat_lof_watch` + `bcombat_lof_ai_state` | LOF PFH (≤ 6 s after the task), `lof_watch_stop`, maintenance self-heal | `initiative.sqf:155`, `task.sqf:228, 286, 1019`, `maintenance.sqf:189` |
 | **Standalone suppressive burst** | `suppressFor`, plus a `doTarget`/`doWatch` | `bcombat_suppress_burst`, `bcombat_lof_suppress_until` | burst PFH (`suppression.sqf:1097`), LOF PFH | `react_return_fire` (`time >= bcombat_lof_suppress_until`), `task_fire` |
 | **Hearing scout** | `doMove` | `bcombat_investigate_until` (20 s) | time only | unstuck, chase, formation tightening, team moves, initiative, further scouting |
@@ -178,6 +184,13 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 - They run only for units bCombat is not handling (out of detail range, or bCombat disabled), and only when the speed is unforced on entry.
 - A mission `forceSpeed 0` issued during the 4–8 s window is cleared by the resume.
 - Edge case; note it for B2, which replaces this FSM.
+
+### 4.6 A locality transfer during a cover move or hold strands nothing — *confirmed (test)*
+
+- **Test**: `test_hc_locality` "cover moving" and "cover holding" (B3a step 1). A subordinate is moving to cover 60 m out, or holding at cover 8 m out with the hold stretched past the transfer, when its group goes to HC1. 6/6 runs agreed.
+- The departing server drops the owner record and the task without issuing commands (`task_rejoin`'s `!local` branch, then `owner_clear`).
+- **Engine fact**: the movement order does not cross `setGroupOwner`. On HC1 `currentCommand` was `""` on arrival in both phases, and `"STOP"` was never seen in the following 12 s. The soldier walked away from the cover spot (39–42 m from the 60 m spot, 8–13 m from the 8 m one), consistent with rejoining formation.
+- So HC1 starting without a record is safe: there is no `STOP` for it to release. Transfers took 6.6–9.1 s on the harness (once 15.7 s).
 
 ---
 

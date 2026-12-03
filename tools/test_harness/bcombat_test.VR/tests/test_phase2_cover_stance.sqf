@@ -404,9 +404,9 @@ private _crouchedBehindBag = [{ stance _t6Unit == "CROUCH" }, 4, 0.05] call BCT_
 [_crouchedBehindBag, format ["suppressed rifleman behind bag fence should physically crouch (stance=%1 unitPos=%2)", stance _t6Unit, unitPos _t6Unit]] call BCT_assertTrue;
 
 // Cover-transit priority override: moving to cover must still return "Up" even when crouched behind low cover.
-_t6Unit setVariable ["bcombat_cover_pos", [5510, 2000, 0]];
+[_t6Unit, [5510, 2000, 0]] call bcombat_fnc_cover_begin;
 [[_t6Unit, time + 10, time + 20, time + 30] call bcombat_fnc_stance_set, "Up", "cover-transit override must still take priority over low-cover Middle"] call BCT_assertEqual;
-_t6Unit setVariable ["bcombat_cover_pos", nil];
+[_t6Unit] call bcombat_fnc_cover_end_move;
 
 // =========================================================================
 // T6.2: Active-fire peek lifecycle on PATH-disabled garrison defender behind bag fence
@@ -750,31 +750,31 @@ private _plReacted = [_plSub, _plEnemy, true, 65, 0] call bcombat_fnc_react_cove
 
 private _plArrived = [{
 	!([_plSub] call bcombat_fnc_has_task)
-		&& { !isNil { _plSub getVariable "bcombat_cover_handoff" } }
+		&& { [_plSub, "move"] call bcombat_fnc_owner_holds }
 		&& { currentCommand _plSub == "STOP" }
 }, 12, 0.05] call BCT_waitUntil;
 diag_log format ["[BCOMBAT_TEST] INFO test_phase2_cover_stance: player-led micro-cover arrived=%1 after %2 s at %3", _plArrived, (time - _plCoverT0) toFixed 2, getPosATL _plSub];
-[_plArrived, format ["player-led subordinate should arrive and hold behind nearby wall (pos=%1 cmd=%2 handoff=%3)", getPosATL _plSub, currentCommand _plSub, _plSub getVariable ["bcombat_cover_handoff", "NIL"]]] call BCT_assertTrue;
+[_plArrived, format ["player-led subordinate should arrive and hold behind nearby wall (pos=%1 cmd=%2 handoff=%3)", getPosATL _plSub, currentCommand _plSub, _plSub getVariable ["bcombat_owner", "NIL"]]] call BCT_assertTrue;
 if (_plArrived) then {
 	private _plThreatASL = ([_plSub, _plEnemy] call bcombat_fnc_get_threat_anchor) select 1;
 	[([_plSub, _plThreatASL, _plEnemy] call bcombat_fnc_unit_in_cover) select 0, "player-led subordinate should be hard-occluded behind leeward wall face on arrival"] call BCT_assertTrue;
-	[(_plSub getVariable "bcombat_cover_handoff") select 0, _plLdr, "player-led cover handoff should anchor to player leader"] call BCT_assertEqual;
+	[([_plSub] call bcombat_fnc_cover_hold) select 0, _plLdr, "player-led cover handoff should anchor to player leader"] call BCT_assertEqual;
 };
 
 // 5a. Player pressing 1-1 Return to Formation during cover hold clears handoff cleanly via task_rejoin.
 _plSub doFollow _plLdr;
 [{ currentCommand _plSub != "STOP" }, 2, 0.05] call BCT_waitUntil;
 [_plSub] call bcombat_fnc_task_rejoin;
-[isNil { _plSub getVariable "bcombat_cover_handoff" }, "1-1 Return to Formation during cover hold should clear bcombat_cover_handoff"] call BCT_assertTrue;
+[!([_plSub, "move"] call bcombat_fnc_owner_holds), "1-1 Return to Formation during cover hold should release the cover hold"] call BCT_assertTrue;
 
 // 5b. Player walking beyond cohesion tether (> 25m) releases cover hold via task_rejoin.
 doStop _plSub;
 [{ currentCommand _plSub == "STOP" }, 2, 0.05] call BCT_waitUntil;
 _plSub setVariable ["bcombat_suppression_level", 40];
-_plSub setVariable ["bcombat_cover_handoff", [_plLdr, getPosATL _plSub, [], time + 6, time + 12]];
+[_plSub, _plLdr, getPosATL _plSub, [], time + 6, time + 12] call BCT_fakeCoverHold;
 _plLdr setPosATL [5855, 2015, 0];
 [_plSub] call bcombat_fnc_task_rejoin;
-private _plTetherReleased = [{ currentCommand _plSub != "STOP" && { isNil { _plSub getVariable "bcombat_cover_handoff" } } }, 3, 0.05] call BCT_waitUntil;
+private _plTetherReleased = [{ currentCommand _plSub != "STOP" && { !([_plSub, "move"] call bcombat_fnc_owner_holds) } }, 3, 0.05] call BCT_waitUntil;
 [_plTetherReleased, "player moving past cohesion tether must release subordinate cover hold"] call BCT_assertTrue;
 
 // 6. Player pressing 1-1 Return to Formation mid-cover-sprint immediately cancels task_move_to_cover without STOP.
@@ -799,7 +799,7 @@ _plSub doFollow _plLdr;
 private _plCancelDone = [{ !([_plSub] call bcombat_fnc_has_task) }, 2, 0.05] call BCT_waitUntil;
 [_plCancelDone, "1-1 Return to Formation mid-cover-sprint must cancel task_move_to_cover promptly"] call BCT_assertTrue;
 [currentCommand _plSub != "STOP", format ["1-1 cancel mid-sprint must not leave unit in STOP (cmd=%1)", currentCommand _plSub]] call BCT_assertTrue;
-[isNil { _plSub getVariable "bcombat_cover_handoff" }, "1-1 cancel mid-sprint must clear bcombat_cover_handoff"] call BCT_assertTrue;
+[!([_plSub, "move"] call bcombat_fnc_owner_holds), "1-1 cancel mid-sprint must release the cover hold"] call BCT_assertTrue;
 [_plSub checkAIFeature "AUTOTARGET", "1-1 cancel mid-sprint must restore AUTOTARGET"] call BCT_assertTrue;
 [getForcedSpeed _plSub, -1, "1-1 cancel mid-sprint must restore forceSpeed"] call BCT_assertEqual;
 

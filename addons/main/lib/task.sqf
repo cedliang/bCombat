@@ -243,7 +243,7 @@ bcombat_fnc_task_set = {
 
 	if (_task == "bcombat_fnc_task_move_to_cover") then {
 		private _coverPos = (_args select 0) select 0;
-		_unit setVariable ["bcombat_cover_pos", _coverPos];
+		[_unit, _coverPos] call bcombat_fnc_cover_begin;
 		if (_unit distance _coverPos > 4 || { stance _unit == "PRONE" }) then {
 			_unit setUnitPosWeak "Up";
 			_unit setVariable ["bcombat_stance", "Up"];
@@ -275,7 +275,7 @@ bcombat_fnc_task_fire_update_peek = {
 	private _weapon = currentWeapon _unit;
 	private _wState = weaponState _unit;
 	private _reloading = _weapon == "" || { (_unit ammo _weapon) <= 0 } || { (_wState param [6, 0]) > 0 };
-	private _movingToCover = (_unit getVariable ["bcombat_cover_pos", []]) isNotEqualTo [];
+	private _movingToCover = [_unit] call bcombat_fnc_cover_moving;
 	private _woundLocked = (_unit getVariable ["bcombat_suppression_stance_priority", 0]) >= ([11] call bcombat_fnc_suppression_event_priority)
 		&& { time < (_unit getVariable ["bcombat_suppression_stance_wait", 0]) };
 
@@ -352,7 +352,7 @@ bcombat_fnc_task_fire_sidestep_release_move = {
 		|| { currentCommand _unit == "STOP" }
 	) exitWith {};
 
-	if (_destAGL isNotEqualTo [] && { !([_unit, _destAGL] call bcombat_fnc_task_cover_order_intact) }) exitWith {};
+	if (_destAGL isNotEqualTo [] && { !([_unit, _destAGL] call bcombat_fnc_owner_move_intact) }) exitWith {};
 
 	if (_state getOrDefault ["wasInFormation", false]) then {
 		private _anchor = _state getOrDefault ["sidestepAnchor", objNull];
@@ -448,7 +448,7 @@ bcombat_fnc_task_fire_step_sidestep = {
 	private _orderGraceDone = (_state getOrDefault ["sidestepMoveObserved", false]) || { (time - (_state getOrDefault ["sidestepIssuedAt", 0])) > 0.35 };
 	private _orderBroken = _cmd == "STOP"
 		|| { [_unit] call bcombat_fnc_is_command_busy }
-		|| { _orderGraceDone && { !([_unit, _destAGL] call bcombat_fnc_task_cover_order_intact) } };
+		|| { _orderGraceDone && { !([_unit, _destAGL] call bcombat_fnc_owner_move_intact) } };
 
 	if (
 		!bcombat_allow_lof_sidestep
@@ -754,12 +754,12 @@ bcombat_fnc_task_fire_cleanup = {
 bcombat_fnc_task_rejoin = {
 	params ["_unit"];
 
-	private _handoff = _unit getVariable ["bcombat_cover_handoff", []];
+	private _handoff = [_unit] call bcombat_fnc_cover_hold;
 	if (_handoff isEqualTo []) exitWith {};
 	_handoff params ["_anchor", "_destination", "_priorMove", ["_holdUntil", -1], ["_maxHold", -1]];
 
 	if (!local _unit || { !alive _unit }) exitWith {
-		_unit setVariable ["bcombat_cover_handoff", nil];
+		[_unit, "move"] call bcombat_fnc_owner_release;
 		[_unit] call bcombat_fnc_cover_blacklist_release;
 	};
 
@@ -795,11 +795,11 @@ bcombat_fnc_task_rejoin = {
 		&& { _withinAnchor }
 		&& { _aiUnit }
 		&& { [_unit] call bcombat_fnc_can_reposition }
-		&& { [_unit, _destination] call bcombat_fnc_task_cover_order_intact }
+		&& { [_unit, _destination] call bcombat_fnc_owner_move_intact }
 		&& { time < _holdUntil || { (_unit getVariable ["bcombat_suppression_level", 0]) > 25 } };
 	if (_canHold) exitWith {};
 
-	// Retain bcombat_cover_handoff while we still own STOP but cannot issue a rejoin yet
+	// Retain the cover hold while we still own STOP but cannot issue a rejoin yet
 	// (e.g., dead-leader radio promotion delay, temporary PATH/MOVE/speed lock, unconscious/revive,
 	// captive/fleeing, Zeus takeover or vehicle mount). maintenance_tick -> task_rejoin releases STOP
 	// cleanly once the unit becomes eligible again. Leaving bCombat's scope is not one of these cases.
@@ -816,7 +816,7 @@ bcombat_fnc_task_rejoin = {
 		(_holdUntil < 0 || { currentCommand _unit == "STOP" })
 		&& { _aiUnit }
 		&& { [_unit] call bcombat_fnc_can_reposition }
-		&& { [_unit, _destination] call bcombat_fnc_task_cover_order_intact }
+		&& { [_unit, _destination] call bcombat_fnc_owner_move_intact }
 	) then {
 		if (_hasAnchor) then {
 			_unit doFollow _anchor;
@@ -846,27 +846,16 @@ bcombat_fnc_task_rejoin = {
 			};
 		};
 	};
-	_unit setVariable ["bcombat_cover_handoff", nil];
+	[_unit, "move"] call bcombat_fnc_owner_release;
 	[_unit] call bcombat_fnc_cover_blacklist_release;
-};
-
-bcombat_fnc_task_cover_order_intact = {
-	params ["_unit", "_destination"];
-
-	if ([_unit] call bcombat_fnc_is_command_busy) exitWith { false };
-	!(currentCommand _unit in ["MOVE", "ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"]) || {
-		(expectedDestination _unit) params [["_planned", []], ["_mode", ""]];
-		_mode == "DoNotPlan" || { _planned isNotEqualTo [] && { _planned distance2D _destination <= 2 } }
-	}
 };
 
 bcombat_fnc_task_move_to_cover_cleanup = {
 	params ["_unit", ["_task", []], ["_preempted", false]];
 
-	private _moving = (_unit getVariable ["bcombat_cover_pos", []]) isNotEqualTo [];
-	private _issuedMove = _unit getVariable ["bcombat_cover_move", []];
-	_unit setVariable ["bcombat_cover_pos", nil];
-	_unit setVariable ["bcombat_cover_move", nil];
+	private _moving = [_unit] call bcombat_fnc_cover_moving;
+	private _issuedMove = [_unit] call bcombat_fnc_cover_issued_move;
+	[_unit] call bcombat_fnc_cover_end_move;
 	if (_preempted) then {
 		[_unit] call bcombat_fnc_cover_blacklist_release;
 	};
@@ -875,9 +864,10 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 		&& { [_unit] call bcombat_fnc_is_ai_unit }
 		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { currentCommand _unit == "MOVE" }
-		&& { [_unit, _issuedMove] call bcombat_fnc_task_cover_order_intact }
+		&& { [_unit, _issuedMove] call bcombat_fnc_owner_move_intact }
 	) then {
 		doStop _unit;
+		[_unit, "move", ["STOP", _issuedMove]] call bcombat_fnc_owner_note_issued;
 		_unit setVariable ["bcombat_debug_cover_stop", time];
 	};
 	[_unit, "bcombat_task_ai_state"] call bcombat_fnc_restore_ai_state;
@@ -1108,7 +1098,9 @@ bcombat_fnc_task_move_to_cover = {
 	};
 
 	[_unit] call bcombat_fnc_stop_clear;
-	(_unit getVariable ["bcombat_cover_handoff", [objNull, [], []]]) params ["_anchor", "_previousCover", "_priorMove"];
+	private _previousHold = [_unit] call bcombat_fnc_cover_hold;
+	if (_previousHold isEqualTo []) then { _previousHold = [objNull, [], []]; };
+	_previousHold params ["_anchor", "_previousCover", "_priorMove"];
 	if ([_unit] call bcombat_fnc_in_formation) then {
 		_anchor = formationLeader _unit;
 		_priorMove = [];
@@ -1131,16 +1123,17 @@ bcombat_fnc_task_move_to_cover = {
 			_anchor = [leader _unit, _fl] select (!isNull _fl && { alive _fl } && { _fl != _unit });
 		};
 	};
-	_unit setVariable ["bcombat_cover_handoff", [_anchor, _pos, _priorMove]];
+	[_unit, _anchor, _pos, _priorMove] call bcombat_fnc_cover_claim_move;
 	private _speedCap = getForcedSpeed _unit;
 	[_unit, "bcombat_task_ai_state", ["TARGET", "AUTOTARGET"], _speedCap < 0, 20] call bcombat_fnc_save_ai_state;
 	_unit doWatch objNull;
 	private _travelUntil = time + ([10, 20 + random 10] select ((_cover select 2) == 1));
-	_unit setVariable ["bcombat_cover_move", _pos];
+	[_unit, _pos] call bcombat_fnc_cover_issue_move;
 	private _travelStarted = currentCommand _unit != "STOP";
 	private _moveObserved = false;
 	_unit setVariable ["bcombat_debug_cover_stop", nil];
 	_unit doMove _pos;
+	[_unit, "move", ["MOVE", _pos]] call bcombat_fnc_owner_note_issued;
 	if (_speedCap < 0 && { getForcedSpeed _unit == _speedCap }) then { _unit forceSpeed 20; };
 	waitUntil {
 		sleep 0.1;
@@ -1150,7 +1143,7 @@ bcombat_fnc_task_move_to_cover = {
 		};
 		!([_unit] call bcombat_fnc_is_ai_unit)
 			|| { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
-			|| { !([_unit, _pos] call bcombat_fnc_task_cover_order_intact) }
+			|| { !([_unit, _pos] call bcombat_fnc_owner_move_intact) }
 			|| { _travelStarted && { currentCommand _unit == "STOP" } }
 			|| { _moveObserved && { currentCommand _unit == "" } }
 			|| { time >= _travelUntil }
@@ -1161,11 +1154,11 @@ bcombat_fnc_task_move_to_cover = {
 		(_travelStarted && { currentCommand _unit == "STOP" })
 		|| { _moveObserved && { currentCommand _unit == "" } && { !(call _isArrived) } }
 	) exitWith {
-		_unit setVariable ["bcombat_cover_handoff", nil];
+		[_unit, "move"] call bcombat_fnc_owner_release;
 		[_unit] call bcombat_fnc_cover_blacklist_release;
 		[_unit, _thisScript] call bcombat_fnc_task_self_clear;
 	};
-	private _ownsMove = [_unit, _pos] call bcombat_fnc_task_cover_order_intact;
+	private _ownsMove = [_unit, _pos] call bcombat_fnc_owner_move_intact;
 	private _canFinish = [_unit] call bcombat_fnc_is_ai_unit && { [_unit, _pos] call bcombat_fnc_can_move_to_cover };
 	private _reached = call _isArrived;
 	if (!_ownsMove && { _reached } && { ((expectedDestination _unit) param [1, ""]) == "FORMATION PLANNED" }) then {
@@ -1182,6 +1175,7 @@ bcombat_fnc_task_move_to_cover = {
 		&& { _shouldHold || { !_canFinish } }
 	) then {
 		doStop _unit;
+		[_unit, "move", ["STOP", _pos]] call bcombat_fnc_owner_note_issued;
 		if (!_arrived) then { _unit setVariable ["bcombat_debug_cover_stop", time]; };
 	};
 	[_unit] call bcombat_fnc_task_move_to_cover_cleanup;
@@ -1199,9 +1193,7 @@ bcombat_fnc_task_move_to_cover = {
 			if (_perceivedPos isNotEqualTo [0, 0, 0]) then { _unit doWatch _perceivedPos; };
 		};
 		if (_shouldHold) then {
-			private _handoff = _unit getVariable "bcombat_cover_handoff";
-			_handoff set [3, time + 3 + random 3];
-			_handoff set [4, time + 12];
+			[_unit, time + 3 + random 3, time + 12] call bcombat_fnc_cover_hold_begin;
 		};
 	};
 	[_unit, _thisScript] call bcombat_fnc_task_self_clear;
@@ -1292,7 +1284,7 @@ bcombat_fnc_task_peek_stop_walk = {
 	if !(
 		[_unit] call bcombat_fnc_is_ai_unit
 		&& { currentCommand _unit == "MOVE" }
-		&& { [_unit, _pos] call bcombat_fnc_task_cover_order_intact }
+		&& { [_unit, _pos] call bcombat_fnc_owner_move_intact }
 	) exitWith {};
 
 	if (_unit == leader _unit || { _unit == formLeader _unit }) then {
@@ -1382,7 +1374,7 @@ bcombat_fnc_task_peek = {
 			|| { time >= _until }
 			|| { _unit distance2D _pos <= 0.8 }
 			|| { _moveObserved && { unitReady _unit } }
-			|| { (_moveObserved || { time - _issuedAt > 0.5 }) && { !([_unit, _pos] call bcombat_fnc_task_cover_order_intact) } }
+			|| { (_moveObserved || { time - _issuedAt > 0.5 }) && { !([_unit, _pos] call bcombat_fnc_owner_move_intact) } }
 	};
 
 	[_unit, _pos] call bcombat_fnc_task_peek_stop_walk;

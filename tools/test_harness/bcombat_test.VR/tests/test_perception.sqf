@@ -134,7 +134,7 @@ _unit setVariable ["bcombat_move_to_cover_checktime", -999];
 [[_unit] call bcombat_fnc_task_get_name, "bcombat_fnc_task_move_to_cover", "incoming fire through smoke should still trigger react_cover for known shooter"] call BCT_assertEqual;
 [_unit] call bcombat_fnc_task_clear;
 [_unit] call bcombat_fnc_suppression_end;
-_unit setVariable ["bcombat_cover_handoff", nil];
+[_unit, "move"] call bcombat_fnc_owner_release;
 _unit setPosATL [3300, 3200, 0];
 _unit disableAI "MOVE";
 deleteVehicle _smokeCoverHouse;

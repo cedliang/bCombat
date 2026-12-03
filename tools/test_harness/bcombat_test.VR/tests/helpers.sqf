@@ -77,6 +77,14 @@ BCT_waitUnitInit = {
 	[{ !isNull _unit && { _unit getVariable ["bcombat_init_done", false] } }, _timeout, 0.1] call BCT_waitUntil
 };
 
+// Records a cover hold through the owner API, as task_move_to_cover leaves one on arrival. It does not stop the
+// unit; tests that need the hold's STOP issue doStop themselves.
+BCT_fakeCoverHold = {
+	params ["_unit", "_anchor", "_destination", "_priorMove", "_holdUntil", "_maxHold"];
+	[_unit, _anchor, _destination, _priorMove] call bcombat_fnc_cover_claim_move;
+	[_unit, _holdUntil, _maxHold] call bcombat_fnc_cover_hold_begin;
+};
+
 BCT_cleanup = {
 	params [["_items", []]];
 	if !(_items isEqualType []) then {

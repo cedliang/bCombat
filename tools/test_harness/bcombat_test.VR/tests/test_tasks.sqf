@@ -484,7 +484,7 @@ _t3Enemy2 setCaptive true;
 _t3Grp setBehaviour "COMBAT";
 [[_t3Unit, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_t3CoverPos, objNull, 2], _t3Enemy1]] call bcombat_fnc_task_set, "cover should preempt fire"] call BCT_assertTrue;
 private _t3Arrived = [{
-	!isNil { _t3Unit getVariable "bcombat_cover_handoff" }
+	[_t3Unit, "move"] call bcombat_fnc_owner_holds
 		&& { _t3Unit distance2D _t3CoverPos <= 3 }
 		&& { _t3Unit checkAIFeature "AUTOTARGET" }
 }, 11, 0.05] call BCT_waitUntil;
@@ -495,17 +495,17 @@ private _coverText = ([_t3Unit] call bcombat_fnc_debug_unit_sample) select 1;
 _t3Unit setVariable ["bcombat_suppression_level", 35];
 [[_t3Unit, "bcombat_fnc_task_fire", bcombat_task_prio_return_fire, [_t3Enemy1, 2]] call bcombat_fnc_task_set, "arrival should release cover priority for return fire"] call BCT_assertTrue;
 [_t3Unit] call bcombat_fnc_task_clear;
-[!isNil { _t3Unit getVariable "bcombat_cover_handoff" }, "a suppressed follower should retain nearby cover after firing"] call BCT_assertTrue;
+[[_t3Unit, "move"] call bcombat_fnc_owner_holds, "a suppressed follower should retain nearby cover after firing"] call BCT_assertTrue;
 
 // Once suppression drops and hold expires, the follower must rejoin even if an enemy is known nearby.
 _t3Unit setVariable ["bcombat_suppression_level", 0];
-(_t3Unit getVariable "bcombat_cover_handoff") set [3, time - 0.1];
+[_t3Unit, time - 0.1, ([_t3Unit] call bcombat_fnc_cover_hold) param [4, -1]] call bcombat_fnc_cover_hold_begin;
 [_t3Unit] call bcombat_fnc_task_rejoin;
-[isNil { _t3Unit getVariable "bcombat_cover_handoff" }, "expired cover hold with low suppression should release handoff instead of freezing in STOP"] call BCT_assertTrue;
+[!([_t3Unit, "move"] call bcombat_fnc_owner_holds), "expired cover hold with low suppression should release handoff instead of freezing in STOP"] call BCT_assertTrue;
 
 // Re-arm a cover handoff and verify leader moving away beyond cohesion limit also triggers rejoin.
 _t3Unit setVariable ["bcombat_suppression_level", 35];
-_t3Unit setVariable ["bcombat_cover_handoff", [_t3Leader, _t3CoverPos, [], time + 6, time + 12]];
+[_t3Unit, _t3Leader, _t3CoverPos, [], time + 6, time + 12] call BCT_fakeCoverHold;
 _t3Leader enableAI "MOVE";
 _t3Leader enableAI "PATH";
 _t3Leader setPosATL [2480, 2000, 0];
@@ -563,30 +563,30 @@ private _subCovDest = [2451, 2040, 0];
 [[_atkCovSub1, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_subCovDest, objNull, 2], _atkCovTarget]] call bcombat_fnc_task_set, "combat subordinate outside formation should accept cover move"] call BCT_assertTrue;
 private _subCovDone = [{ !([_atkCovSub1] call bcombat_fnc_has_task) }, 10, 0.05] call BCT_waitUntil;
 [_subCovDone, "combat subordinate cover move should complete"] call BCT_assertTrue;
-private _subHandoff = _atkCovSub1 getVariable ["bcombat_cover_handoff", []];
+private _subHandoff = [_atkCovSub1] call bcombat_fnc_cover_hold;
 [_subHandoff isNotEqualTo [] && { !isNull (_subHandoff select 0) }, format ["combat subordinate must record a squad anchor for cover handoff (handoff=%1)", _subHandoff]] call BCT_assertTrue;
 
 // Kill the recorded leader mid-hold: while Arma's group leader is still dead, task_rejoin must retain
-// bcombat_cover_handoff (avoiding STOP source unknown), then release STOP cleanly once a living leader takes over.
+// the cover hold (avoiding STOP source unknown), then release STOP cleanly once a living leader takes over.
 [_atkCovSub1] call bcombat_fnc_task_clear;
 _atkCovLdr allowDamage true;
 _atkCovLdr setDamage 1;
 private _ldrDead = [{ !alive _atkCovLdr }, 3, 0.05] call BCT_waitUntil;
 [_ldrDead, "recorded formation leader should be dead before rejoin check"] call BCT_assertTrue;
 _atkCovSub1 setVariable ["bcombat_suppression_level", 0];
-if (!isNil { _atkCovSub1 getVariable "bcombat_cover_handoff" }) then {
-	(_atkCovSub1 getVariable "bcombat_cover_handoff") set [3, time - 0.1];
+if ([_atkCovSub1, "move"] call bcombat_fnc_owner_holds) then {
+	[_atkCovSub1, time - 0.1, ([_atkCovSub1] call bcombat_fnc_cover_hold) param [4, -1]] call bcombat_fnc_cover_hold_begin;
 };
 [_atkCovSub1] call bcombat_fnc_task_rejoin;
 if (!alive (leader _atkCovGrp)) then {
-	[!isNil { _atkCovSub1 getVariable "bcombat_cover_handoff" }, "task_rejoin must retain handoff while engine leader is still dead"] call BCT_assertTrue;
+	[[_atkCovSub1, "move"] call bcombat_fnc_owner_holds, "task_rejoin must retain handoff while engine leader is still dead"] call BCT_assertTrue;
 	[[_atkCovSub1] call bcombat_fnc_can_reposition, "subordinate waiting on dead leader promotion must stay reposition-eligible"] call BCT_assertTrue;
 	_atkCovGrp selectLeader _atkCovSub2;
 	[_atkCovSub1] call bcombat_fnc_task_rejoin;
 };
 private _subReleased = [{ currentCommand _atkCovSub1 != "STOP" && { [_atkCovSub1] call bcombat_fnc_can_reposition } }, 2, 0.05] call BCT_waitUntil;
 [_subReleased, format ["cover rejoin after ATTACK + dead anchor must release STOP once living leader takes command (cmd=%1 canRep=%2 sample=%3)", currentCommand _atkCovSub1, [_atkCovSub1] call bcombat_fnc_can_reposition, ([_atkCovSub1] call bcombat_fnc_debug_unit_sample) select 1]] call BCT_assertTrue;
-[isNil { _atkCovSub1 getVariable "bcombat_cover_handoff" }, "cover handoff should clear once STOP is released"] call BCT_assertTrue;
+[!([_atkCovSub1, "move"] call bcombat_fnc_owner_holds), "cover handoff should clear once STOP is released"] call BCT_assertTrue;
 [[_atkCovLdr, _atkCovSub1, _atkCovSub2, _atkCovTarget, _atkCovGrp]] call BCT_cleanup;
 
 // 12e. bullet_incoming evaluates react_cover before prone dive/3s stance lock.

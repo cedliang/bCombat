@@ -98,6 +98,8 @@ private _speedSnapshot = _unit getVariable ["bcombat_stop_ai_state", []];
 [_unit, [2510, 2005, 0], 30] call bcombat_fnc_cover_blacklist_add;
 _unit setVariable ["bcombat_cover_meta", [getPosASL _unit, objNull, "hard", "low", [2500, 2110, 6.5], time]];
 _unit setVariable ["bcombat_peek_stance", "Up"];
+// An owner record that nothing but locality loss clears: no hold for task_rejoin to release, no move to end.
+_unit setVariable ["bcombat_owner", createHashMapFromArray [["claims", createHashMap], ["cover", createHashMapFromArray [["probe", true]]]]];
 private _grp = group _unit;
 private _transferIssued = false;
 isNil {
@@ -123,6 +125,7 @@ private _oldOwnerCleaned = [{
 [isNil { _unit getVariable "bcombat_init_done" }, "server should clear local bcombat_init_done upon losing locality"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_cover_meta" }, "server should clear local bcombat_cover_meta upon losing locality"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_peek_stance" }, "server should clear local bcombat_peek_stance upon losing locality"] call BCT_assertTrue;
+[isNil { _unit getVariable "bcombat_owner" }, "server should drop the local owner record upon losing locality"] call BCT_assertTrue;
 [(_grp getVariable ["bcombat_cover_blacklist", []]), [], "server should release local unit cover reservations upon losing locality"] call BCT_assertEqual;
 
 // Exercise the overlay's real request/reply path without a graphical client.
@@ -514,4 +517,113 @@ bcombat_player_positions_until = -1;
 
 bcombat_allow_lof_safety = _savedLofSafety;
 publicVariable "bcombat_allow_lof_safety";
-[[_unit, _ctrlUnit, _watchTarget, _lofAlly, _t9SrvRecv, _t9SrvGrp]] call BCT_cleanup;
+
+// B3a: a cover move and a cover hold handed to HC1 mid-way. The departing machine must drop its owner record
+// without commands. HC1 starts with no record, so what it does with the engine's command is recorded, not
+// asserted: a STOP that HC1 keeps indefinitely would be a defect for its own commit.
+private _coverCleanup = [];
+{
+	_x params ["_phase", "_baseX", "_coverDist"];
+	private _cGrp = createGroup [west, true];
+	private _cLdr = _cGrp createUnit ["B_Soldier_F", [_baseX, 2300, 0], [], 0, "NONE"];
+	private _cSub = _cGrp createUnit ["B_Soldier_F", [_baseX + 4, 2300, 0], [], 0, "NONE"];
+	_coverCleanup append [_cLdr, _cSub, _cGrp];
+	{ _x allowDamage false; } forEach [_cLdr, _cSub];
+	_cLdr disableAI "MOVE";
+	_cLdr disableAI "PATH";
+	_cGrp setBehaviour "COMBAT";
+	_cGrp setCombatMode "BLUE";
+	{ [_x, 8] call BCT_waitUnitInit; } forEach [_cLdr, _cSub];
+	_cSub doFollow _cLdr;
+	[{ [_cSub] call bcombat_fnc_in_formation }, 3, 0.05] call BCT_waitUntil;
+
+	private _coverPos = [_baseX + 4, 2300 + _coverDist, 0];
+	private _started = [_cSub, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_coverPos, objNull, 2]]] call bcombat_fnc_task_set;
+	[_started, format ["cover %1: task_move_to_cover should dispatch on the server", _phase]] call BCT_assertTrue;
+	private _ready = if (_phase == "moving") then {
+		[{
+			[_cSub] call bcombat_fnc_cover_moving
+			&& { [_cSub, "move"] call bcombat_fnc_owner_holds }
+			&& { currentCommand _cSub == "MOVE" }
+		}, 5, 0.05] call BCT_waitUntil
+	} else {
+		[{
+			!([_cSub] call bcombat_fnc_has_task)
+			&& { currentCommand _cSub == "STOP" }
+			&& { (([_cSub] call bcombat_fnc_cover_hold) param [3, -1]) > 0 }
+		}, 15, 0.05] call BCT_waitUntil
+	};
+	[_ready, format ["cover %1: the server should reach the phase before transfer (cmd=%2 record=%3)", _phase, currentCommand _cSub, _cSub getVariable ["bcombat_owner", "NIL"]]] call BCT_assertTrue;
+
+	if (_ready) then {
+		// A transfer takes several seconds here (6-16 s seen), longer than a 3-6 s hold, so stretch the hold.
+		if (_phase == "holding") then {
+			[_cSub, time + 60, time + 60] call bcombat_fnc_cover_hold_begin;
+		};
+		private _cmdBefore = currentCommand _cSub;
+		private _tTransfer = time;
+		private _phaseAtFlip = false;
+		[_cGrp setGroupOwner _hcOwner, format ["cover %1: setGroupOwner to HC1 should return true", _phase]] call BCT_assertTrue;
+		private _onHc = [{
+			if (local _cSub) then {
+				_phaseAtFlip = if (_phase == "moving") then {
+					[_cSub] call bcombat_fnc_cover_moving && { currentCommand _cSub == "MOVE" }
+				} else {
+					!([_cSub] call bcombat_fnc_cover_moving) && { currentCommand _cSub == "STOP" } && { [_cSub, "move"] call bcombat_fnc_owner_holds }
+				};
+			};
+			!local _cSub && { owner _cSub == _hcOwner }
+		}, 30, 0.1] call BCT_waitUntil;
+		_tTransfer = time - _tTransfer;
+		[_onHc, format ["cover %1: the subordinate should transfer to HC1 (waited %2 s)", _phase, _tTransfer toFixed 1]] call BCT_assertTrue;
+		[_phaseAtFlip, format ["cover %1: the server should still be in the phase when locality moves (cmd=%2)", _phase, currentCommand _cSub]] call BCT_assertTrue;
+		private _dropped = [{
+			isNil { _cSub getVariable "bcombat_owner" } && { !([_cSub] call bcombat_fnc_has_task) }
+		}, 5, 0.05] call BCT_waitUntil;
+		[_dropped, format ["cover %1: the server should drop its owner record and task upon losing locality (record=%2)", _phase, _cSub getVariable ["bcombat_owner", "NIL"]]] call BCT_assertTrue;
+
+		BCT_hcCoverProbe = nil;
+		[[_cSub, _coverPos], {
+			params ["_u", "_dest"];
+			private _deadline = diag_tickTime + 4;
+			waitUntil { diag_tickTime >= _deadline || { local _u && { _u getVariable ["bcombat_init_done", false] } } };
+			private _cmdOnArrival = currentCommand _u;
+			private _stopFor = 0;
+			private _t0 = time;
+			private _end = time + 12;
+			while { time < _end } do {
+				if (currentCommand _u == "STOP") then { _stopFor = time - _t0; };
+				sleep 0.25;
+			};
+			BCT_hcCoverProbe = [
+				local _u,
+				isNil { _u getVariable "bcombat_owner" },
+				_cmdOnArrival,
+				_stopFor,
+				currentCommand _u,
+				(getPosATL _u) distance2D _dest
+			];
+			publicVariableServer "BCT_hcCoverProbe";
+		}] remoteExec ["spawn", _hcOwner];
+
+		private _probed = [{ !isNil "BCT_hcCoverProbe" }, 22, 0.1] call BCT_waitUntil;
+		[_probed, format ["cover %1: HC1 should report the transferred soldier", _phase]] call BCT_assertTrue;
+		if (_probed) then {
+			BCT_hcCoverProbe params ["_hcLocal", "_hcNoRecord", "_hcCmdOnArrival", "_hcStopFor", "_hcCmdEnd", "_hcDistCover"];
+			[_hcLocal, format ["cover %1: the subordinate should be local on HC1", _phase]] call BCT_assertTrue;
+			[_hcNoRecord, format ["cover %1: HC1 should start without an owner record", _phase]] call BCT_assertTrue;
+			diag_log format [
+				"[BCOMBAT_TEST] INFO test_hc_locality: cover %1 transferred to HC1 in %7 s: server cmd=%2, HC1 cmd on arrival=%3, last STOP seen %4 s after arrival (window 12 s), cmd at end=%5, %6 m from cover",
+				_phase, _cmdBefore, _hcCmdOnArrival, _hcStopFor toFixed 2, _hcCmdEnd, _hcDistCover toFixed 1, _tTransfer toFixed 1
+			];
+		};
+		BCT_hcCoverProbe = nil;
+		_cGrp setGroupOwner 2;
+		[{ local _cSub }, 10, 0.1] call BCT_waitUntil;
+	};
+} forEach [
+	["moving", 2600, 60],
+	["holding", 2700, 8]
+];
+
+[[_unit, _ctrlUnit, _watchTarget, _lofAlly, _t9SrvRecv, _t9SrvGrp] + _coverCleanup] call BCT_cleanup;

@@ -55,7 +55,7 @@ private _cleanupUnits = [];
 	[[_sub] call bcombat_fnc_can_reposition, format ["Lead1(%1): restored unit must remain reposition-eligible", _label]] call BCT_assertTrue;
 	[getForcedSpeed _sub, -1, format ["Lead1(%1): forceSpeed must restore to -1", _label]] call BCT_assertEqual;
 	[_sub checkAIFeature "TARGET" && { _sub checkAIFeature "AUTOTARGET" }, format ["Lead1(%1): TARGET/AUTOTARGET must be restored", _label]] call BCT_assertTrue;
-	[isNil { _sub getVariable "bcombat_cover_pos" }, format ["Lead1(%1): bcombat_cover_pos must be cleared", _label]] call BCT_assertTrue;
+	[!([_sub] call bcombat_fnc_cover_moving), format ["Lead1(%1): the cover move must be over", _label]] call BCT_assertTrue;
 } forEach [
 	["bcombat_disable", { bcombat_enable = false; }, { bcombat_enable = true; }],
 	["unconscious", { params ["_u"]; _u setUnconscious true; }, { params ["_u"]; _u setUnconscious false; [{ lifeState _u != "INCAPACITATED" }, 3, 0.05] call BCT_waitUntil; }],
@@ -85,21 +85,21 @@ _cleanupUnits append [_l2Ldr, _l2Sub, _l2Enemy, _l2Grp];
 // 2a. Temporary disableAI "PATH" during cover hold + task_rejoin
 doStop _l2Sub;
 [{ currentCommand _l2Sub == "STOP" }, 2, 0.05] call BCT_waitUntil;
-_l2Sub setVariable ["bcombat_cover_handoff", [_l2Ldr, [7155, 5000, 0], [], time - 1, time + 12]];
+[_l2Sub, _l2Ldr, [7155, 5000, 0], [], time - 1, time + 12] call BCT_fakeCoverHold;
 _l2Sub disableAI "PATH";
 [_l2Sub] call bcombat_fnc_task_rejoin;
-[!isNil { _l2Sub getVariable "bcombat_cover_handoff" }, "Lead2a: task_rejoin must retain bcombat_cover_handoff while STOP cannot be released due to PATH lock"] call BCT_assertTrue;
+[[_l2Sub, "move"] call bcombat_fnc_owner_holds, "Lead2a: task_rejoin must keep the cover hold while STOP cannot be released due to PATH lock"] call BCT_assertTrue;
 _l2Sub enableAI "PATH";
 [_l2Sub] call bcombat_fnc_task_rejoin;
-private _l2aReleased = [{ currentCommand _l2Sub != "STOP" && { isNil { _l2Sub getVariable "bcombat_cover_handoff" } } }, 2, 0.05] call BCT_waitUntil;
-[_l2aReleased, format ["Lead2a: restoring PATH + task_rejoin must release STOP (cmd=%1 handoff=%2)", currentCommand _l2Sub, _l2Sub getVariable ["bcombat_cover_handoff", "NIL"]]] call BCT_assertTrue;
+private _l2aReleased = [{ currentCommand _l2Sub != "STOP" && { !([_l2Sub, "move"] call bcombat_fnc_owner_holds) } }, 2, 0.05] call BCT_waitUntil;
+[_l2aReleased, format ["Lead2a: restoring PATH + task_rejoin must release STOP (cmd=%1 handoff=%2)", currentCommand _l2Sub, _l2Sub getVariable ["bcombat_owner", "NIL"]]] call BCT_assertTrue;
 [[_l2Sub] call bcombat_fnc_can_reposition, "Lead2a: unit must pass can_reposition after cover hold release"] call BCT_assertTrue;
 
 // 2b. Unconscious during concurrent task_fire exit while holding cover
 [_l2Sub] call bcombat_fnc_task_clear;
 doStop _l2Sub;
 [{ currentCommand _l2Sub == "STOP" }, 2, 0.05] call BCT_waitUntil;
-_l2Sub setVariable ["bcombat_cover_handoff", [_l2Ldr, [7155, 5000, 0], [], time - 1, time + 12]];
+[_l2Sub, _l2Ldr, [7155, 5000, 0], [], time - 1, time + 12] call BCT_fakeCoverHold;
 _l2Grp setCombatMode "YELLOW";
 _l2Sub setUnitCombatMode "YELLOW";
 [{ [_l2Sub] call bcombat_fnc_may_open_fire }, 2, 0.05] call BCT_waitUntil;
@@ -110,12 +110,12 @@ sleep 0.15;
 _l2Sub setUnconscious true;
 private _l2FireExited = [{ !([_l2Sub] call bcombat_fnc_has_task) }, 3, 0.05] call BCT_waitUntil;
 [_l2FireExited, "Lead2b: task_fire should exit when unit becomes unconscious"] call BCT_assertTrue;
-[!isNil { _l2Sub getVariable "bcombat_cover_handoff" }, "Lead2b: task_fire exit while unconscious must retain bcombat_cover_handoff while STOP persists"] call BCT_assertTrue;
+[[_l2Sub, "move"] call bcombat_fnc_owner_holds, "Lead2b: task_fire exit while unconscious must keep the cover hold while STOP persists"] call BCT_assertTrue;
 _l2Sub setUnconscious false;
 [{ lifeState _l2Sub != "INCAPACITATED" && { [_l2Sub] call bcombat_fnc_is_ai_unit } }, 3, 0.05] call BCT_waitUntil;
 [_l2Sub] call bcombat_fnc_task_rejoin;
-private _l2bReleased = [{ currentCommand _l2Sub != "STOP" && { isNil { _l2Sub getVariable "bcombat_cover_handoff" } } }, 2, 0.05] call BCT_waitUntil;
-[_l2bReleased, format ["Lead2b: reviving + task_rejoin must release STOP cleanly (cmd=%1 handoff=%2)", currentCommand _l2Sub, _l2Sub getVariable ["bcombat_cover_handoff", "NIL"]]] call BCT_assertTrue;
+private _l2bReleased = [{ currentCommand _l2Sub != "STOP" && { !([_l2Sub, "move"] call bcombat_fnc_owner_holds) } }, 2, 0.05] call BCT_waitUntil;
+[_l2bReleased, format ["Lead2b: reviving + task_rejoin must release STOP cleanly (cmd=%1 handoff=%2)", currentCommand _l2Sub, _l2Sub getVariable ["bcombat_owner", "NIL"]]] call BCT_assertTrue;
 [[_l2Sub] call bcombat_fnc_can_reposition, "Lead2b: revived unit must pass can_reposition"] call BCT_assertTrue;
 _l2Grp setCombatMode "BLUE";
 
@@ -146,16 +146,16 @@ private _savedAllowedUnits = +bcombat_allowed_units;
 	private _holding = [{
 		!([_sub] call bcombat_fnc_has_task)
 		&& { currentCommand _sub == "STOP" }
-		&& { ((_sub getVariable ["bcombat_cover_handoff", []]) param [3, -1]) > 0 }
+		&& { (([_sub] call bcombat_fnc_cover_hold) param [3, -1]) > 0 }
 	}, 15, 0.05] call BCT_waitUntil;
-	[_holding, format ["Lead2%1: subordinate should reach a cover hold (cmd=%2 handoff=%3)", _label, currentCommand _sub, _sub getVariable ["bcombat_cover_handoff", "NIL"]]] call BCT_assertTrue;
+	[_holding, format ["Lead2%1: subordinate should reach a cover hold (cmd=%2 handoff=%3)", _label, currentCommand _sub, _sub getVariable ["bcombat_owner", "NIL"]]] call BCT_assertTrue;
 
 	if (_holding) then {
 		[_sub] call _leaveCode;
 		private _t0 = time;
 		// One maintenance cycle plus margin; the hold itself would last 3-6 s or more under suppression.
-		private _released = [{ currentCommand _sub != "STOP" && { isNil { _sub getVariable "bcombat_cover_handoff" } } }, bcombat_features_clock + 3, 0.1] call BCT_waitUntil;
-		[_released, format ["Lead2%1: leaving bCombat's scope must release the hold's STOP within one maintenance cycle (after %2 s cmd=%3 handoff=%4)", _label, time - _t0, currentCommand _sub, _sub getVariable ["bcombat_cover_handoff", "NIL"]]] call BCT_assertTrue;
+		private _released = [{ currentCommand _sub != "STOP" && { !([_sub, "move"] call bcombat_fnc_owner_holds) } }, bcombat_features_clock + 3, 0.1] call BCT_waitUntil;
+		[_released, format ["Lead2%1: leaving bCombat's scope must release the hold's STOP within one maintenance cycle (after %2 s cmd=%3 handoff=%4)", _label, time - _t0, currentCommand _sub, _sub getVariable ["bcombat_owner", "NIL"]]] call BCT_assertTrue;
 		[!([group _sub, AGLToASL _coverPos] call bcombat_fnc_cover_is_reserved), format ["Lead2%1: the released hold must free its cover reservation", _label]] call BCT_assertTrue;
 		[_sub] call _returnCode;
 		sleep 1;
@@ -263,10 +263,10 @@ _l7Sub doMove [0, 0, 0];
 [{ currentCommand _l7Sub == "MOVE" }, 2, 0.05] call BCT_waitUntil;
 private _l7Started = [_l7Sub, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[[7440, 5000, 0], objNull, 2]]] call bcombat_fnc_task_set;
 [_l7Started, "Lead7: task_move_to_cover should dispatch"] call BCT_assertTrue;
-private _l7HandoffReady = [{ !isNil { _l7Sub getVariable "bcombat_cover_handoff" } }, 3, 0.05] call BCT_waitUntil;
-[_l7HandoffReady, "Lead7: task_move_to_cover should record bcombat_cover_handoff"] call BCT_assertTrue;
+private _l7HandoffReady = [{ [_l7Sub, "move"] call bcombat_fnc_owner_holds }, 3, 0.05] call BCT_waitUntil;
+[_l7HandoffReady, "Lead7: task_move_to_cover should record a cover hold"] call BCT_assertTrue;
 if (_l7HandoffReady) then {
-	private _l7Handoff = _l7Sub getVariable "bcombat_cover_handoff";
+	private _l7Handoff = [_l7Sub] call bcombat_fnc_cover_hold;
 	[(_l7Handoff select 2) isEqualTo [], format ["Lead7: [0,0,0] expectedDestination must not be stored as _priorMove (got %1)", _l7Handoff select 2]] call BCT_assertTrue;
 	[!isNull (_l7Handoff select 0), format ["Lead7: subordinate must still capture squad anchor when [0,0,0] move is rejected (handoff=%1)", _l7Handoff]] call BCT_assertTrue;
 };

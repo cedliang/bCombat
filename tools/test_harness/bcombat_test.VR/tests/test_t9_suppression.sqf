@@ -710,7 +710,7 @@ bcombat_allow_smoke_grenades = false;
 isNil {
 	[_v6Unit] call bcombat_fnc_task_clear;
 	[_v6Unit] call bcombat_fnc_suppression_end;
-	_v6Unit setVariable ["bcombat_cover_handoff", nil];
+	[_v6Unit, "move"] call bcombat_fnc_owner_release;
 	_v6Unit setVariable ["bcombat_suppression_level", 10];
 	_v6Unit setVariable ["bcombat_suppression_time", -999];
 	_v6Unit setVariable ["bcombat_move_to_cover_checktime", -999];
@@ -723,7 +723,7 @@ isNil {
 [[_v6Unit] call bcombat_fnc_task_get_name, "bcombat_fnc_task_move_to_cover", "V06 accepted cover move should take precedence over open rifleman return fire"] call BCT_assertEqual;
 
 [_v6Unit] call bcombat_fnc_task_clear;
-_v6Unit setVariable ["bcombat_cover_handoff", nil];
+[_v6Unit, "move"] call bcombat_fnc_owner_release;
 _v6Unit setPosATL [5550, 2000, 0];
 
 // Return fire keeps its random 100 > level roll (~14% refusal at this level), so allow a few windows.

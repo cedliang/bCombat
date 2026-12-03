@@ -126,7 +126,7 @@ bcombat_fnc_investigate = {
 			&& { [_unit] call bcombat_fnc_can_reposition }
 			&& { !([_unit] call bcombat_fnc_has_task) }
 			&& { !([_unit] call bcombat_fnc_is_command_busy) }
-			&& { isNil { _unit getVariable "bcombat_cover_handoff" } }
+			&& { !([_unit, "move"] call bcombat_fnc_owner_holds) }
 			&& { !([_unit] call bcombat_fnc_is_stopped) }
 			&& { time >= (_unit getVariable ["bcombat_investigate_until", 0]) }
 			&& { [_unit, _pos] call bcombat_fnc_unit_can_inspect_pos }

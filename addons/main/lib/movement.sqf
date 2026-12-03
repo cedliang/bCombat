@@ -145,7 +145,7 @@ bcombat_fnc_move_team = {
 			&& { currentCommand _x == "" || { [_x] call bcombat_fnc_in_formation } }
 			&& { !([_x] call bcombat_fnc_has_task) }
 			&& { !([_x] call bcombat_fnc_is_stopped) }
-			&& { isNil { _x getVariable "bcombat_cover_handoff" } }
+			&& { !([_x, "move"] call bcombat_fnc_owner_holds) }
 			&& { time >= (_x getVariable ["bcombat_investigate_until", 0]) }
 	};
 
@@ -169,7 +169,7 @@ bcombat_fnc_stop_clear = {
 	_unit setVariable ["bcombat_stop_overwatch", nil];
 
 	[_unit, "bcombat_stop_ai_state"] call bcombat_fnc_restore_ai_state;
-	if (_wasOverwatch && { [_unit] call bcombat_fnc_is_ai_unit } && { isNil { _unit getVariable "bcombat_cover_handoff" } }) then {
+	if (_wasOverwatch && { [_unit] call bcombat_fnc_is_ai_unit } && { !([_unit, "move"] call bcombat_fnc_owner_holds) }) then {
 		private _ldr = leader _unit;
 		if (!isNull _ldr && { alive _ldr }) then {
 			private _fl = formationLeader _unit;
@@ -259,7 +259,7 @@ bcombat_fnc_can_move_to_cover = {
 							}
 					}
 			};
-		_playerOrderFree || { !isNil { _unit getVariable "bcombat_cover_handoff" } }
+		_playerOrderFree || { [_unit, "move"] call bcombat_fnc_owner_holds }
 	};
 
 	((group _unit) call bcombat_fnc_group_get_waypoint) params ["_wpPos", "_radius", "_type", "_done"];

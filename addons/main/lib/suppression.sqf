@@ -657,7 +657,7 @@ bcombat_fnc_suppression_step = {
 			_st = [_unit] call bcombat_fnc_stance_get;
 		};
 		private _isHighEvent = _event in [1, 11];
-		private _movingToCover = (_unit getVariable ["bcombat_cover_pos", []]) isNotEqualTo [];
+		private _movingToCover = [_unit] call bcombat_fnc_cover_moving;
 		private _throwing = ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_throw";
 
 		if (_st != "" && { !_throwing }) then {
@@ -693,7 +693,7 @@ bcombat_fnc_suppression_step = {
 				&& { _isHighEvent }
 				&& { !isPlayer _unit }
 				&& { [_unit] call bcombat_fnc_can_reposition }
-				&& { isNil { _unit getVariable "bcombat_cover_handoff" } }
+				&& { !([_unit, "move"] call bcombat_fnc_owner_holds) }
 				&& { random 1 < bcombat_fancy_moves_frequency }
 				&& { primaryWeapon _unit != "" } && { currentWeapon _unit == primaryWeapon _unit }
 				&& { vectorMagnitude (velocity _unit) < 1 }
@@ -771,7 +771,7 @@ bcombat_fnc_suppression_refresh_stance = {
 		if (_st != "") then {
 			_unit setUnitPosWeak _st;
 			_unit setVariable ["bcombat_stance", _st];
-			if ((_unit getVariable ["bcombat_cover_pos", []]) isEqualTo []) then {
+			if (!([_unit] call bcombat_fnc_cover_moving)) then {
 				_timeoutStanceWait = time + 3;
 			};
 		};
@@ -944,7 +944,7 @@ bcombat_fnc_suppression_end = {
 
 	if (local _unit && { alive _unit } && { !isPlayer _unit }) then {
 		[_unit, 0] call bcombat_fnc_suppression_apply_skills;
-		if ((_unit getVariable ["bcombat_cover_pos", []]) isEqualTo [] && { (_unit getVariable ["bcombat_peek_stance", ""]) == "" }) then {
+		if (!([_unit] call bcombat_fnc_cover_moving) && { (_unit getVariable ["bcombat_peek_stance", ""]) == "" }) then {
 			_unit setUnitPosWeak "AUTO";
 			_unit setVariable ["bcombat_stance", nil];
 		};
@@ -1506,7 +1506,7 @@ bcombat_fnc_peek_clear = {
 	_unit setVariable ["bcombat_peek_stance", nil];
 
 	if (!local _unit || { !alive _unit } || { isPlayer _unit }) exitWith {};
-	if ((_unit getVariable ["bcombat_cover_pos", []]) isNotEqualTo []) exitWith {};
+	if ([_unit] call bcombat_fnc_cover_moving) exitWith {};
 
 	if ([_unit] call bcombat_fnc_suppression_is_active) then {
 		private _tMin = _unit getVariable ["bcombat_suppression_timeout_min", 0];
@@ -1553,7 +1553,7 @@ bcombat_fnc_stance_set = {
 	switch (true) do {
 		// move to cover stance override
 		case (
-			(_unit getVariable ["bcombat_cover_pos", []]) isNotEqualTo []
+			[_unit] call bcombat_fnc_cover_moving
 		): {
 			_st = "Up";
 		};

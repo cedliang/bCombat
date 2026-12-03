@@ -382,7 +382,15 @@ Planning pass on `master` @ `a9754ef`; line references are to that commit. Branc
      - The case of switching bCombat off is now `test_tasks` 12c+. It uses a real fire pause, and also checks that the pause restores a mission speed cap, as §9 did.
      - *Deviation*: Lead6 keeps the dead-leader case in `test_task_invariants`, with the pause state set up as the fire task sets it. A real pause would mean killing the `test_tasks` T3 leader in the middle of that fixture.
      - Debug level 20 (stop/overwatch) had no other user and was dropped from the level list.
-2. **The owner record, and cover migrated onto it** (mechanical). New `lib/owner.sqf`. Details below.
+2. **The owner record, and cover migrated onto it** (mechanical). New `lib/owner.sqf`. Details below. **✅ Done.**
+   - *Implemented*:
+     - `lib/owner.sqf` (compiled after `unit.sqf`) holds the record and its API as planned. The record is created on first write and dropped (`bcombat_owner` set to nil) once it holds no claim and no cover field, so an idle soldier carries none.
+     - Every call site in the table below moved to the API, including two that the table missed: the sidestep and peek tasks also called `task_cover_order_intact`, and now call `owner_move_intact`.
+     - The move task's cleanup and arrival record their `doStop` with `owner_note_issued`, and the `doMove` records its `MOVE`. Nothing reads these yet.
+     - No production code reads `bcombat_owner` outside `owner.sqf`; invariant 4 in `addons/main/AGENTS.md` now says so.
+     - Tests: about 45 rewrites across eight test files, with unchanged assertions. `BCT_fakeCoverHold` in `helpers.sqf`. `test_combat_stress` also asserts that no survivor keeps a record after the fight.
+     - `test_hc_locality` checks that the departing machine drops the record, and transfers a soldier during a cover move and during a hold. Neither strands the soldier: the movement order does not cross `setGroupOwner`, so HC1 receives no `STOP` to release (`command_ownership.md` §4.6).
+     - Verified: the full suite 10/10 at `--hc --repeat 10` (230/230, no RPT errors). `ab -k bench_evasive --repeat 3` against `master`, next to an A/A run of `master` against itself: the cover, protection, stance and fire-task outcomes are identical, and every timing delta is within the A/A spread (for example `reachedOrder` ±0.17 in both, `live_duel_40m` shots ±7 between two `master` runs).
 3. **The decision log** (additive, debug only).
 4. **A mission stop during a hold survives** (behaviour change; fixes `command_ownership.md` §4.1).
 
@@ -477,7 +485,7 @@ Each commit updates the docs it touches: invariant 4 in `addons/main/AGENTS.md`,
     - `test_evasive_cover` (71)
   - A helper, `BCT_fakeCoverHold`, builds a hold through the API.
   - `test_hc_locality` asserts that the record is gone on the departing machine.
-  - `test_hc_locality` gains a locality transfer during the moving phase and one during the holding phase, recording what the new owner sees. If a soldier is stranded in `STOP`, that is a defect for its own commit.
+  - `test_hc_locality` gains a locality transfer during the moving phase and one during the holding phase, recording what the new owner sees. If a soldier is stranded in `STOP`, that is a defect for its own commit. *Result*: none is (`command_ownership.md` §4.6).
 - **Commit 3**: `test_task_invariants` asserts log entries:
   - requested → moving → holding → released ("expired") in Lead7
   - released ("out of scope") in Lead2c/2d
@@ -492,7 +500,7 @@ Each commit updates the docs it touches: invariant 4 in `addons/main/AGENTS.md`,
 **Verification.**
 - **Commits 1–3**:
   - the full suite at `--hc -j auto --repeat 10`, with zero RPT errors
-  - `ab --base master --head . -k bench_evasive`, where the scripted scenarios must be identical to `master`
+  - `ab --base master --head . -k bench_evasive`, where the scripted scenarios must be identical to `master`. *Correction (commit 2)*: they are not deterministic (hold lengths and engine timing vary), so the bar is an A/A run at the same `--repeat`: categorical outcomes identical, timing deltas within the A/A spread
   - a grep showing no production read of the three old variables outside `owner.sqf`
 - **Commit 4**:
   - the new tests at `--repeat 10`

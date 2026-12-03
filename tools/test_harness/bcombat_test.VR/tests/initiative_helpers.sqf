@@ -44,7 +44,7 @@ private _iniTry = {
 	isNil {
 		(group _u) setCombatMode (_u getVariable ["BCT_mode", "YELLOW"]);
 		bcombat_allow_initiative = true;
-		_res = [_u, _tgt, !isNil { _u getVariable "bcombat_cover_handoff" }] call bcombat_fnc_initiative_try;
+		_res = [_u, _tgt, [_u, "move"] call bcombat_fnc_owner_holds] call bcombat_fnc_initiative_try;
 		bcombat_allow_initiative = false;
 		if (_holdAfter) then { (group _u) setCombatMode "BLUE"; };
 	};

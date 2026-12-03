@@ -530,8 +530,8 @@ bcombat_fnc_lof_can_sidestep_unit = {
 		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { !([_unit] call bcombat_fnc_is_command_busy) }
 		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 10 }
-		&& { isNil { _unit getVariable "bcombat_cover_handoff" } }
-		&& { (_unit getVariable ["bcombat_cover_pos", []]) isEqualTo [] }
+		&& { !([_unit, "move"] call bcombat_fnc_owner_holds) }
+		&& { !([_unit] call bcombat_fnc_cover_moving) }
 		&& { time >= (_unit getVariable ["bcombat_lof_sidestep_until", 0]) }
 	) exitWith { false };
 

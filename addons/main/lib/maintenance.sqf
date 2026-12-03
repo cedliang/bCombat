@@ -206,7 +206,7 @@ bcombat_fnc_maintenance_tick = {
 				};
 			};
 
-			if (!isNil { _unit getVariable "bcombat_cover_handoff" }) then {
+			if ([_unit, "move"] call bcombat_fnc_owner_holds) then {
 				if !([_unit] call bcombat_fnc_has_task) then { [_unit] call bcombat_fnc_task_rejoin; };
 			};
 
@@ -214,7 +214,7 @@ bcombat_fnc_maintenance_tick = {
 				!(isPlayer (leader _unit))
 				&& { behaviour _unit == "COMBAT" }
 			) then {
-				private _holdingCover = !isNil { _unit getVariable "bcombat_cover_handoff" };
+				private _holdingCover = [_unit, "move"] call bcombat_fnc_owner_holds;
 				private _enemy = _unit findNearestEnemy _unit;
 
 				if (!_holdingCover) then {
@@ -236,7 +236,7 @@ bcombat_fnc_maintenance_tick = {
 bcombat_fnc_maintenance_release_out_of_scope = {
 	{
 		if (
-			!isNil { _x getVariable "bcombat_cover_handoff" }
+			[_x, "move"] call bcombat_fnc_owner_holds
 			&& { !([_x] call bcombat_fnc_in_scope) }
 			&& { !([_x] call bcombat_fnc_has_task) }
 		) then {

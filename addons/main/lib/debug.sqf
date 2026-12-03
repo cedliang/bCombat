@@ -115,8 +115,8 @@ bcombat_fnc_debug_unit_sample = {
 		};
 		default { _task };
 	};
-	private _cover = _unit getVariable ["bcombat_cover_pos", []];
-	private _handoff = _unit getVariable ["bcombat_cover_handoff", []];
+	private _cover = [_unit] call bcombat_fnc_cover_target;
+	private _handoff = [_unit] call bcombat_fnc_cover_hold;
 	private _holding = (_handoff param [3, -1]) >= 0;
 	private _coverLabel = if (_cover isNotEqualTo []) then {
 		format [" | cover %1m", round (_unit distance2D _cover)]

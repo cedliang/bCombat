@@ -13,6 +13,7 @@ All libraries are plain SQF files that define global `bcombat_fnc_*` code variab
 | `lib/geometry.sqf` | Visibility (`checkVisibility`), `targetKnowledge` wrappers, threat anchor, FIRE-LOD occlusion, LOF helpers |
 | `lib/weapons.sqf` | Cached config lookups (range, MG, silencer, throwables) |
 | `lib/unit.sqf` | `save_ai_state` / `restore_ai_state`, skill snapshot, init and locality lifecycle |
+| `lib/owner.sqf` | The per-soldier owner record `bcombat_owner` (B3a): claims on engine resources, and the cover activity's move and hold |
 | `lib/cover.sqf` | Cover solver, scoring, building slots, defilade, reservations, lateral peek spots |
 | `lib/movement.sqf` | Stance helpers and measured stance heights, waypoint/leash queries, `can_move_to_cover`, team moves |
 | `lib/hearing.sqf` | Gunshot and grenade alerts, escalation, investigation |
@@ -50,7 +51,7 @@ Put new code in the domain that owns it. Do not create grab-bag files such as `c
      - the initiative handback (`doTarget`)
 
      `docs/command_ownership.md` lists every site with its guard and release. Do not add another one. If you touch one, keep it on that list's terms and update the inventory.
-   - **A cover hold outlives its task.** After `task_move_to_cover` ends, bCombat still owns the soldier's `STOP` through `bcombat_cover_handoff` until `bcombat_fnc_task_rejoin` releases it. `has_task` is false during the hold, so anything that moves or stops a soldier must also check the handoff.
+   - **A cover hold outlives its task.** After `task_move_to_cover` ends, bCombat still owns the soldier's `STOP` through the `"move"` claim in the owner record (`lib/owner.sqf`) until `bcombat_fnc_task_rejoin` releases it. `has_task` is false during the hold, so anything that moves or stops a soldier must also check `[_unit, "move"] call bcombat_fnc_owner_holds`. Read and write the record only through `owner.sqf`'s functions, never with `getVariable "bcombat_owner"` (tests excepted).
 5. **Perceived knowledge only.** Threat positions come from `bcombat_fnc_get_threat_anchor`, `bcombat_fnc_get_target_knowledge` or `getHideFrom`. `getPos` of an enemy is allowed only after a visibility or knowledge check justifies it.
 6. **Mission settings are read-only.** Never write group speed mode, attack enabled state, formation, skills (other than bCombat's own suppression skill composition from the snapshot baseline), loadouts or fatigue.
 

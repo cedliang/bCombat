@@ -68,7 +68,7 @@ isNil {
 	[_exposed, _shooter] call _sendClosePass;
 	_moveTask = [_exposed] call bcombat_fnc_task_get_name;
 	private _task = _exposed getVariable ["bcombat_task", [scriptNull]];
-	_coverTarget = _exposed getVariable ["bcombat_cover_pos", []];
+	_coverTarget = [_exposed] call bcombat_fnc_cover_target;
 	[_exposed, _shooter] call _sendClosePass;
 	[_exposed, _shooter, 0.2] call bcombat_fnc_eh_hit;
 	_sameHandle = (_task select 0) isEqualTo ((_exposed getVariable ["bcombat_task", [scriptNull]]) select 0);
