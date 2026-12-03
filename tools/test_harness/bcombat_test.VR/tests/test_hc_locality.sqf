@@ -583,6 +583,10 @@ private _coverCleanup = [];
 			isNil { _cSub getVariable "bcombat_owner" } && { !([_cSub] call bcombat_fnc_has_task) }
 		}, 5, 0.05] call BCT_waitUntil;
 		[_dropped, format ["cover %1: the server should drop its owner record and task upon losing locality (record=%2)", _phase, _cSub getVariable ["bcombat_owner", "NIL"]]] call BCT_assertTrue;
+		// The hold's STOP had the group watched on the server; a group that comes back must be watched afresh.
+		if (_phase == "holding") then {
+			[[{ isNil { _cGrp getVariable "bcombat_owner_watch" } }, 5, 0.05] call BCT_waitUntil, "cover holding: the server should stop watching the group it gave away"] call BCT_assertTrue;
+		};
 
 		BCT_hcCoverProbe = nil;
 		[[_cSub, _coverPos], {
@@ -627,5 +631,60 @@ private _coverCleanup = [];
 	["moving", 2600, 60],
 	["holding", 2700, 8]
 ];
+
+// B3a commit 4: a new order ends a cover hold through CommandChanged, a group event that HC1 must add and handle
+// for its own groups. HC1 creates a soldier and records a hold as the cover task leaves one on arrival: bCombat's
+// STOP, then the claim, the STOP noted under it, and the hold times. HC1 then stops the soldier again, as an HC-side
+// mission script would (a doStop issued on the server does nothing to a soldier local to HC1).
+// test_ownership covers a real cover move on the server.
+BCT_hcOrderProbe = nil;
+[[], {
+	private _grp = createGroup [west, true];
+	private _ldr = _grp createUnit ["B_Soldier_F", [2800, 2300, 0], [], 0, "NONE"];
+	private _sub = _grp createUnit ["B_Soldier_F", [2804, 2300, 0], [], 0, "NONE"];
+	{ _x allowDamage false; } forEach [_ldr, _sub];
+	_ldr disableAI "MOVE";
+	_ldr disableAI "PATH";
+	_grp setBehaviour "COMBAT";
+	_grp setCombatMode "BLUE";
+	private _d = diag_tickTime + 8;
+	waitUntil { sleep 0.1; diag_tickTime >= _d || { ([_ldr, _sub] findIf { !(_x getVariable ["bcombat_init_done", false]) }) < 0 } };
+	doStop _sub;
+	_d = diag_tickTime + 3;
+	waitUntil { sleep 0.05; diag_tickTime >= _d || { currentCommand _sub == "STOP" } };
+	[_sub, _ldr, getPosATL _sub, []] call bcombat_fnc_cover_claim_move;
+	[_sub, "move", ["STOP", getPosATL _sub]] call bcombat_fnc_owner_note_issued;
+	[_sub, time + 60, time + 60] call bcombat_fnc_cover_hold_begin;
+	private _holding = [_sub, "move"] call bcombat_fnc_owner_holds && { currentCommand _sub == "STOP" };
+	// Past the frames in which bCombat's own STOP fires CommandChanged.
+	sleep 0.5;
+	doStop _sub;
+	_d = diag_tickTime + 3;
+	waitUntil { sleep 0.05; diag_tickTime >= _d || { !([_sub, "move"] call bcombat_fnc_owner_holds) } };
+	sleep 0.3;
+	BCT_hcOrderProbe = [
+		local _sub,
+		_holding,
+		!isNil { _grp getVariable "bcombat_owner_watch" },
+		!([_sub, "move"] call bcombat_fnc_owner_holds),
+		([_sub] call bcombat_fnc_owner_log_last) select [2, 4],
+		currentCommand _sub
+	];
+	publicVariableServer "BCT_hcOrderProbe";
+	{ deleteVehicle _x; } forEach [_ldr, _sub];
+}] remoteExec ["spawn", _hcOwner];
+
+private _hcOrderProbed = [{ !isNil "BCT_hcOrderProbe" }, 20, 0.1] call BCT_waitUntil;
+[_hcOrderProbed, "new order: HC1 should report its soldier"] call BCT_assertTrue;
+if (_hcOrderProbed) then {
+	BCT_hcOrderProbe params ["_hcLocal", "_hcHolding", "_hcWatching", "_hcReleased", "_hcEntry", "_hcCmd"];
+	[_hcLocal, "new order: the soldier should be local on HC1"] call BCT_assertTrue;
+	[_hcHolding, "new order: the soldier should hold cover on HC1 before the new STOP"] call BCT_assertTrue;
+	[_hcWatching, "new order: HC1 should watch the soldier's group for new orders"] call BCT_assertTrue;
+	[_hcReleased, format ["new order: HC1 should end the hold at once (entry=%1 cmd=%2)", _hcEntry, _hcCmd]] call BCT_assertTrue;
+	[_hcEntry, ["released", "", "none", "new order"], "new order: HC1's log should record the release without a command"] call BCT_assertEqual;
+	[_hcCmd, "STOP", "new order: the new STOP should stand on HC1"] call BCT_assertEqual;
+};
+BCT_hcOrderProbe = nil;
 
 [[_unit, _ctrlUnit, _watchTarget, _lofAlly, _t9SrvRecv, _t9SrvGrp] + _coverCleanup] call BCT_cleanup;

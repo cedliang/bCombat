@@ -134,6 +134,7 @@ bcombat_fnc_on_unit_local = {
 		_unit setVariable ["bcombat_init_done", nil];
 		[_unit] call bcombat_fnc_cover_blacklist_release;
 		[_unit] call bcombat_fnc_owner_clear;
+		[group _unit] call bcombat_fnc_owner_unwatch_group;
 		_unit setVariable ["bcombat_cover_meta", nil];
 		_unit setVariable ["bcombat_peek_stance", nil];
 		_unit setVariable ["bcombat_fire_state", nil];

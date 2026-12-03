@@ -757,7 +757,10 @@ bcombat_fnc_task_fire_cleanup = {
 	};
 };
 
+// Runs unscheduled, so a decision to release cannot interleave with the release of a hold by a new order
+// (lib/owner.sqf).
 bcombat_fnc_task_rejoin = {
+	if (canSuspend) exitWith { [bcombat_fnc_task_rejoin, _this] call CBA_fnc_directCall };
 	params ["_unit"];
 
 	private _handoff = [_unit] call bcombat_fnc_cover_hold;
@@ -830,7 +833,11 @@ bcombat_fnc_task_rejoin = {
 		[_unit, _blocker] call bcombat_fnc_cover_log_retained;
 	};
 
+	// Choose the hand-back while the claim still stands, but issue it only after the release: the command fires
+	// CommandChanged inside itself, and the handler must not find bCombat's STOP still claimed (lib/owner.sqf).
 	private _issued = "none";
+	private _follow = objNull;
+	private _moveTo = [];
 	if (
 		(_holdUntil < 0 || { currentCommand _unit == "STOP" })
 		&& { _aiUnit }
@@ -838,15 +845,15 @@ bcombat_fnc_task_rejoin = {
 		&& { [_unit, _destination] call bcombat_fnc_owner_move_intact }
 	) then {
 		if (_hasAnchor) then {
-			_unit doFollow _anchor;
+			_follow = _anchor;
 			_issued = "doFollow anchor";
 		} else {
 			if (_priorMove isNotEqualTo []) then {
-				_unit doMove _priorMove;
+				_moveTo = _priorMove;
 				_issued = "doMove prior move";
 			} else {
 				if (currentCommand _unit == "STOP") then {
-					private _rejoinTarget = if (_unit == leader _unit) then {
+					_follow = if (_unit == leader _unit) then {
 						_unit
 					} else {
 						private _fl = formationLeader _unit;
@@ -862,8 +869,7 @@ bcombat_fnc_task_rejoin = {
 							}
 						}
 					};
-					_unit doFollow _rejoinTarget;
-					_issued = ["doFollow leader", "doFollow self"] select (_rejoinTarget == _unit);
+					_issued = ["doFollow leader", "doFollow self"] select (_follow == _unit);
 				};
 			};
 		};
@@ -871,6 +877,8 @@ bcombat_fnc_task_rejoin = {
 	[_unit, "cover", "released", _issued, _releaseWhy] call bcombat_fnc_owner_log;
 	[_unit, "move"] call bcombat_fnc_owner_release;
 	[_unit] call bcombat_fnc_cover_blacklist_release;
+	if (!isNull _follow) then { _unit doFollow _follow; };
+	if (_moveTo isNotEqualTo []) then { _unit doMove _moveTo; };
 };
 
 // Returns true when it stopped the walk. _reason names what preempted the task, for the decision log.

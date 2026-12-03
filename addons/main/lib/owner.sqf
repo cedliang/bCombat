@@ -34,6 +34,13 @@
 //   released   the claim is let go. reason: the first hold condition that failed
 //   retained   the claim is kept because bCombat cannot command the soldier yet. reason: why not; logged once
 //              per reason and hold
+//
+// A new order ends bCombat's STOP (roadmap B3a step 1, commit 4; command_ownership.md §4.1). Once bCombat has
+// issued a STOP under the "move" claim, the soldier's group gets a CommandChanged handler on this machine. When
+// the soldier's command changes from STOP more than bcombat_owner_own_frames frames after bCombat's own command,
+// someone else gave an order: a mission doStop or doMove, a leader-radio or player order. The handler then
+// releases the claim at once, without commands, and logs "released" with the reason "new order". Only this event
+// can see a STOP issued to a soldier already in STOP: currentCommand reads "STOP" before and after it.
 
 // The record, created on demand. Readers use the queries below, which never create one.
 bcombat_fnc_owner_record = {
@@ -64,7 +71,7 @@ bcombat_fnc_owner_holds = {
 	!isNil "_record" && { _resource in (_record get "claims") }
 };
 
-// Records the command bCombat just issued under a claim it holds.
+// Records the command bCombat just issued under a claim it holds. A STOP is watched for a new order.
 bcombat_fnc_owner_note_issued = {
 	params ["_unit", "_resource", "_value"];
 
@@ -76,6 +83,9 @@ bcombat_fnc_owner_note_issued = {
 	_claim set [2, _value];
 	_claim set [3, diag_frameNo];
 	_claims set [_resource, _claim];
+	if ((_value param [0, ""]) == "STOP") then {
+		[group _unit] call bcombat_fnc_owner_watch_group;
+	};
 };
 
 // Releases a claim without issuing commands; the caller has already handed the resource back. Releasing
@@ -89,8 +99,11 @@ bcombat_fnc_owner_release = {
 	if (_resource == "move") then {
 		private _cover = _record get "cover";
 		_cover deleteAt "hold";
-		_cover deleteAt "trigger";
 		_cover deleteAt "retained";
+		// A new cover request still on its way keeps its own trigger.
+		if !("movingTo" in _cover) then {
+			_cover deleteAt "trigger";
+		};
 	};
 	[_unit, _record] call bcombat_fnc_owner_compact;
 };
@@ -133,6 +146,69 @@ bcombat_fnc_owner_log_last = {
 	private _log = _unit getVariable ["bcombat_owner_log", []];
 	if (_log isEqualTo []) exitWith { [] };
 	_log select -1
+};
+
+// --- New orders ---
+
+// bCombat's own commands fire CommandChanged in the frame they are issued and in the next one. A change within
+// this many frames of the command a claim records is taken for bCombat's own.
+bcombat_owner_own_frames = 3;
+
+// Adds the group's CommandChanged handler on this machine, once per group. On 2.22 it is a group event,
+// [group, newCommand], that does not name the member. A command given to a soldier who already has one fires
+// "NO CMD" first, with currentCommand "", and the new command a frame later. The first event can fire inside the
+// command, before it returns, so task_rejoin releases the claim before it issues its hand-back.
+bcombat_fnc_owner_watch_group = {
+	params ["_grp"];
+
+	if (isNull _grp) exitWith {};
+	// Two squadmates' scheduled arrivals must not both install it.
+	isNil {
+		if (isNil { _grp getVariable "bcombat_owner_watch" }) then {
+			_grp setVariable ["bcombat_owner_watch", _grp addEventHandler ["CommandChanged", {
+				_this call bcombat_fnc_owner_on_command_changed
+			}]];
+		};
+	};
+};
+
+// The group left this machine: drop its handler and the mark, so that a group that comes back is watched afresh
+// rather than trusting a handler the transfer may not have kept.
+bcombat_fnc_owner_unwatch_group = {
+	params ["_grp"];
+
+	if (isNull _grp || { local _grp }) exitWith {};
+	private _handler = _grp getVariable "bcombat_owner_watch";
+	if (isNil "_handler") exitWith {};
+	_grp removeEventHandler ["CommandChanged", _handler];
+	_grp setVariable ["bcombat_owner_watch", nil];
+};
+
+// CommandChanged: a local soldier whose claim's last command is bCombat's STOP, and whose command is no longer
+// STOP after bCombat's own frames, has a new order. Whoever gave it owns the soldier now. The claim is released at
+// once and without commands:
+// - AI commands issued from this event crashed the engine before 2.22.
+// - A release left to the next task_rejoin would leave can_reposition taking the new STOP for bCombat's own.
+bcombat_fnc_owner_on_command_changed = {
+	params ["_grp"];
+
+	{
+		private _record = _x getVariable "bcombat_owner";
+		// A dead soldier's command change is no order.
+		if (!isNil "_record" && { local _x } && { alive _x }) then {
+			private _claim = (_record get "claims") getOrDefault ["move", []];
+			if (
+				((_claim param [2, []]) param [0, ""]) == "STOP"
+				&& { currentCommand _x != "STOP" }
+				&& { diag_frameNo - (_claim select 3) > bcombat_owner_own_frames }
+			) then {
+				[_x, _claim select 0, "released", "none", "new order"] call bcombat_fnc_owner_log;
+				[_x, "move"] call bcombat_fnc_owner_release;
+				// Only the cover activity takes the movement claim in step 1.
+				[_x] call bcombat_fnc_cover_blacklist_release;
+			};
+		};
+	} forEach units _grp;
 };
 
 // True when bCombat's own order still stands: no busy command (HEAL, GET IN, ...) and, if the unit moves,

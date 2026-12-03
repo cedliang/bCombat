@@ -33,7 +33,7 @@
    - Only forced speed and AI features go through a shared save/restore primitive (`save_ai_state`/`restore_ai_state`).
    - Watch direction has no owner at all: most writers never release it.
 4. **The probe checked three cases in the cover hold** (§4):
-   - a mission `doStop` issued during the hold is overridden when the hold ends (open)
+   - a mission `doStop` issued during the hold was overridden when the hold ended (**fixed** in B3a step 1, §4.1)
    - `bcombat_enable = false` kept the hold's `STOP` in place until bCombat was re-enabled (**fixed**, §4.2)
    - a mission `doMove` during the hold is obeyed correctly (control case)
 5. **`bcombat_fnc_stop`/`stop_loop` are removed** (B3a step 1, commit 1). They had had no production caller since T3, when the fire task's pause replaced them. That pause is now bCombat's only stop: `is_stopped` reads `bcombat_fire_stopped`, and `stop_clear` ends the pause.
@@ -52,7 +52,7 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 | `task.sqf:1132` | `task_move_to_cover` | `disableAI TARGET, AUTOTARGET` (+ saved speed) | `move_to_cover_cleanup` `:879` | No |
 | `task.sqf:1133` | `task_move_to_cover` | `doWatch objNull` | — (clears any watch) | — |
 | `task.sqf:1139-1140` | `task_move_to_cover` | `doMove` cover spot, `forceSpeed 20` | arrival `doStop` `:1180`, or `move_to_cover_cleanup` `doStop` `:876`; speed via `task_ai_state` | — |
-| `task.sqf:1180` | `task_move_to_cover` (arrival) | `doStop` (the **hold**) | `task_rejoin` `:818/821/840` (`doFollow` anchor, `doMove` prior move, or `doFollow` leader) | **Yes**, through `bcombat_cover_handoff` (§3) |
+| `task.sqf:1180` | `task_move_to_cover` (arrival) | `doStop` (the **hold**) | `task_rejoin` `:818/821/840` (`doFollow` anchor, `doMove` prior move, or `doFollow` leader). Since B3a commit 4, a new order from anyone else ends the hold without a command (§4.1) | **Yes**, through `bcombat_cover_handoff` (§3) |
 | `task.sqf:1195` | `task_move_to_cover` (arrival) | `doWatch` perceived threat position | nothing | **Yes** (watch residue) |
 | `task.sqf:916` | `task_fire` | `disableAI AUTOTARGET` | `task_fire_cleanup` `:747` | No |
 | `task.sqf:559-560, 573-574` | `task_fire_engage` | `glanceAt`/`doWatch` enemy | `lof_cancel_fire_order` (`geometry.sqf:509`), only when the cleanup finds a blocked or no-longer-permitted direct order (`task.sqf:735-737`) | Usually yes (watch residue) |
@@ -115,7 +115,7 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 
 | Claim | Engine state held | Record | Released by | Read by |
 | --- | --- | --- | --- | --- |
-| **Cover hold** | `STOP` | `bcombat_cover_handoff` `[anchor, destination, priorMove, holdUntil, maxHold]` (`task.sqf:1130`, `1197-1200`). Since B3a step 1: the `"move"` claim and the cover `hold` field of `bcombat_owner`, the same array | `task_rejoin` (`task.sqf:754-847`), called from `task_self_clear`/`task_clear` and from the maintenance tick (`maintenance.sqf:209-211`, every `bcombat_features_clock`, default 3 s). Since §4.2's fix, also from `maintenance_release_out_of_scope` for units bCombat no longer manages | 18 sites in 9 files. Decisions: `predicates.sqf:141` (`can_reposition` treats a handoff `STOP` as bCombat's own), `maintenance.sqf:209, 217` (rejoin; skips unstuck and chase; passes "holding cover" to combat actions and initiative), `initiative.sqf:144` (via that flag: the one `STOP` initiative may act from), `hearing.sqf:129` (no scouts), `movement.sqf:152` (no team-move followers), `movement.sqf:186` (no overwatch `doFollow`), `movement.sqf:366` (lets a player-led soldier take cover again), `geometry.sqf:533` (no T7 sidestep), `suppression.sqf:696` (no evasive rolls). Bookkeeping: `task.sqf` (7 sites), `unit.sqf:139`, `debug.sqf:120` |
+| **Cover hold** | `STOP` | `bcombat_cover_handoff` `[anchor, destination, priorMove, holdUntil, maxHold]` (`task.sqf:1130`, `1197-1200`). Since B3a step 1: the `"move"` claim and the cover `hold` field of `bcombat_owner`, the same array | `task_rejoin` (`task.sqf:754-847`), called from `task_self_clear`/`task_clear` and from the maintenance tick (`maintenance.sqf:209-211`, every `bcombat_features_clock`, default 3 s). Since §4.2's fix, also from `maintenance_release_out_of_scope` for units bCombat no longer manages. Since §4.1's fix, also by the group's `CommandChanged` handler when someone else gives the soldier an order | 18 sites in 9 files. Decisions: `predicates.sqf:141` (`can_reposition` treats a handoff `STOP` as bCombat's own), `maintenance.sqf:209, 217` (rejoin; skips unstuck and chase; passes "holding cover" to combat actions and initiative), `initiative.sqf:144` (via that flag: the one `STOP` initiative may act from), `hearing.sqf:129` (no scouts), `movement.sqf:152` (no team-move followers), `movement.sqf:186` (no overwatch `doFollow`), `movement.sqf:366` (lets a player-led soldier take cover again), `geometry.sqf:533` (no T7 sidestep), `suppression.sqf:696` (no evasive rolls). Bookkeeping: `task.sqf` (7 sites), `unit.sqf:139`, `debug.sqf:120` |
 | **LOF post-task hold** | `FIREWEAPON` disabled | `bcombat_lof_watch` + `bcombat_lof_ai_state` | LOF PFH (≤ 6 s after the task), `lof_watch_stop`, maintenance self-heal | `initiative.sqf:155`, `task.sqf:228, 286, 1019`, `maintenance.sqf:189` |
 | **Standalone suppressive burst** | `suppressFor`, plus a `doTarget`/`doWatch` | `bcombat_suppress_burst`, `bcombat_lof_suppress_until` | burst PFH (`suppression.sqf:1097`), LOF PFH | `react_return_fire` (`time >= bcombat_lof_suppress_until`), `task_fire` |
 | **Hearing scout** | `doMove` | `bcombat_investigate_until` (20 s) | time only | unstuck, chase, formation tightening, team moves, initiative, further scouting |
@@ -126,15 +126,24 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 
 ## 4. Gaps found
 
-### 4.1 A mission `doStop` during a cover hold is overridden — *confirmed (probe)*
+### 4.1 A mission `doStop` during a cover hold is overridden — *confirmed (probe)*, ✅ fixed
 
 - **Probe**: a subordinate reaches cover and holds; the mission then issues `doStop`. In all three copies the soldier left `STOP` 6.1–6.4 s later, when the hold expired. The handoff was cleared, and the soldier was planned back into formation (`currentCommand ""`, `FORMATION PLANNED` or `DoNotPlan`).
 - **Cause (by reading)**: both stops show up as `currentCommand "STOP"`, so nothing tells bCombat that ownership changed hands.
   - `task_rejoin`'s hold test, `can_reposition` (`predicates.sqf:139-143`) and `task_cover_order_intact` all accept any `STOP` while a handoff exists.
   - The release path then `doFollow`s the anchor (`task.sqf:811-818`).
 - **Violates** the charter's "mission `doStop`" rule and invariant 2 (`can_reposition` respects mission `STOP`).
-- **Not fixed here.** B3a's first acceptance test. A fix needs bCombat to notice that the order changed: either a `CommandChanged` EH (B6), or remembering the frame in which bCombat issued its own `doStop` and treating any later stop as foreign.
-- **Resolved (VR probe, December 2026, two copies)**: `CommandChanged` is a group EH. A `STOP` issued to a soldier already in `STOP` fires it as `"NO CMD"`, then `"STOP"` in the next frame, and the soldier's `currentCommand` is `""` in the `"NO CMD"` frame. A leader-radio `commandStop` during a hold is overridden the same way, 3.2 s later. The planned fix is commit 4 of B3a step 1 (`checkpoint_roadmap_2026_12.md`).
+- **Engine facts (VR probe, December 2026, two copies)**: `CommandChanged` is a group EH. A `STOP` issued to a soldier already in `STOP` fires it as `"NO CMD"`, then `"STOP"` in the next frame, and the soldier's `currentCommand` is `""` in the `"NO CMD"` event. A leader-radio `commandStop` during a hold was overridden the same way, 3.2 s later.
+  - The `"NO CMD"` event can fire inside the command call itself (found while testing the fix).
+  - A `doStop` issued on the server to a soldier local to an HC does nothing: no event, no change of command (probe, two copies).
+- **Fix (B3a step 1, commit 4)**: when bCombat records its own `STOP` under the `"move"` claim, the soldier's group gets one `CommandChanged` handler on that machine (`lib/owner.sqf`).
+  - An event that finds a local, living member whose claim last recorded bCombat's `STOP`, whose command is no longer `"STOP"`, and more than 3 frames after bCombat's command, means someone else gave an order.
+  - The handler then releases the claim and the cover reservation at once, issues nothing, and logs *released* ("new order"). The new `STOP` stands, and `can_reposition` no longer takes it for bCombat's.
+  - `task_rejoin` releases the claim before it issues its own hand-back, so its `doFollow` is not taken for a new order.
+  - A machine that gives the group away removes its handler, so a group that comes back is watched afresh.
+  - A probe of engine-side events during a hold (leader killed, `selectLeader`, formation, combat mode, behaviour, a new waypoint, a leader `doMove`) found none that touched the holding soldier's `STOP`, so none ends a hold as a new order.
+  - Limit: an order given within 3 frames of bCombat's `STOP` is still taken for bCombat's own. A `STOP` given then is overridden at expiry as before; any other command is still caught by the rejoin's polling.
+- **Test**: `test_ownership` O1 (mission `doStop`) and O2 (leader-radio `commandStop`) take a real hold and check that it ends at the order, that the `STOP` outlives the hold's expiry and the next maintenance cycle, that the soldier stays at the cover spot and that the reservation is freed. `test_hc_locality` checks the handler on HC1 for HC1's own group. O5 checks that an order to one soldier leaves a squadmate's hold alone. O1 and O2 fail on `8ae468c`.
 
 ### 4.2 `bcombat_enable = false` kept the hold's `STOP` until re-enabled — *confirmed (probe)*, ✅ fixed
 
@@ -165,6 +174,7 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 - **Probe**: in all three copies the soldier walked to the mission's destination (within 0.11 m) and was never pulled back to formation in the 15 s window. The handoff was dropped, and the engine returned the soldier to formation afterwards.
 - `task_cover_order_intact` sees the new `MOVE` and the different destination, so the rejoin drops the handoff instead of issuing `doFollow`.
 - This is the acceptance test the B3 discussion proposed. It already passes, so B3a must keep it passing.
+- Since §4.1's fix the hold ends at the `doMove` itself ("new order") rather than at the next rejoin. `test_ownership` O3 checks that the soldier still walks to the mission's destination.
 
 ### 4.4 Watch residue — *by reading*
 

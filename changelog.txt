@@ -8,7 +8,7 @@ v1.20
 
 * Mission Compatibility:
   * Respects AI feature locks (`PATH`, `MOVE`, `AUTOCOMBAT`, `COVER`, `SUPPRESSION`, `FIREWEAPON`, `TARGET`, `AUTOTARGET`), group speed mode, mission subskills, mission `doStop` and `forceSpeed`, and individual hold-fire combat modes.
-  * Cover moves and firing pauses yield to mission stops and player orders (`STOP`, `Move`, `Return to Formation`); soldiers return to formation cleanly after cover.
+  * Cover moves, cover holds and firing pauses yield to mission stops and player orders (`STOP`, `Move`, `Return to Formation`); soldiers return to formation cleanly after cover. A mission `doStop` or an AI leader's `STOP` given while a soldier holds cover now stands; it was overridden when the hold ended.
   * Investigation and pursuit are bounded by waypoint intent (`HOLD`, `GUARD` and `SENTRY` block them). New setting `bcombat_allow_waypointless_chase` (default on) with `bcombat_waypointless_chase_radius` (default 500 m) controls pursuit for AI-led groups without a waypoint.
   * Fixed subordinates being stranded in a permanent `STOP` after cover moves, including when the squad leader dies mid-move.
 

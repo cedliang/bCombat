@@ -264,7 +264,7 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 
 ##### B3a. Action ownership: one owner per soldier, claims instead of script handles — ★★★ · M–L · Med–High
 
-**Status: ⏳ In progress.** Step 1 (*B3a step 1: implementation plan*, below) is on branch `b3a_step1`: commits 1–3 are done, commit 4 (a mission stop during a hold survives) is next. Supporting inventory: [`command_ownership.md`](command_ownership.md).
+**Status: ⏳ In progress.** Step 1 (*B3a step 1: implementation plan*, below) is done on branch `b3a_step1` (commits 1–4). It still needs the manual checks listed under commit 4. Step 2 is not planned yet. Supporting inventory: [`command_ownership.md`](command_ownership.md).
 
 **Problem.**
 - **bCombat decides whether a soldier is free from a running script.** `has_task` and `task_check_priority` (`task.sqf:10-20`, `63-83`) check `scriptDone` on the task's handle. Engine state that outlives the script has to live in side records that other modules must recognise (`command_ownership.md` §3).
@@ -410,7 +410,35 @@ Planning pass on `master` @ `a9754ef`; line references are to that commit. Branc
      - Benchmark: `ab -k bench_evasive --repeat 3` against `master`.
        - The eight scripted scenarios have identical categorical outcomes. Their timing deltas are the size seen between runs of the same code: the largest is `ordered_move_into_shelter_pass` tProtected +0.22 s, against −0.22 s in commit 2's run and +0.14 s between two `master` runs.
        - `live_duel_40m` moved: end stance CROUCH×10, PRONE×1, STAND×1 against CROUCH×12, and 5 more subject shots. Its `master` side was itself the outlier, with 8.25 subject shots against 14.8–21.9 in four earlier `master` samples, and an earlier `master` run also ended one trial PRONE. The commit issues no new commands.
-4. **A mission stop during a hold survives** (behaviour change; fixes `command_ownership.md` §4.1).
+4. **A mission stop during a hold survives** (behaviour change; fixes `command_ownership.md` §4.1). **✅ Done.**
+   - *Implemented*:
+     - When `owner_note_issued` records a `STOP`, the soldier's group gets one `CommandChanged` handler on this machine (`bcombat_fnc_owner_watch_group`, kept in the machine-local group variable `bcombat_owner_watch`). A machine that loses a member's locality while the group is no longer local removes the handler (`bcombat_fnc_owner_unwatch_group`, from `on_unit_local`), so a group that comes back is watched afresh.
+     - On every event, `bcombat_fnc_owner_on_command_changed` checks each local, living member whose `"move"` claim last recorded bCombat's `STOP`. If that member's `currentCommand` is no longer `"STOP"`, and more than `bcombat_owner_own_frames` (3) frames have passed since bCombat's command, someone else gave an order. The handler releases the claim and the cover reservation, issues nothing, and logs *released* with outcome `none` and reason "new order".
+     - So a mission `doStop` or a leader-radio `commandStop` during a hold now stands: the soldier stays at the cover spot, and `can_reposition` is false. A mission `doMove` is still followed, and the hold now ends at the order rather than at the next rejoin.
+     - `task_rejoin` now runs unscheduled (a `directCall` guard). It chooses its hand-back while the claim stands, then logs, releases, and only then issues the `doFollow` or `doMove`.
+     - `owner_release` keeps the trigger of a cover request that is still on its way (`movingTo` set), so a hold released by a new order does not take the next move's trigger with it.
+   - *Deviations*:
+     - The handler releases the hold itself instead of flagging it for the next `task_rejoin`. A flag would leave `can_reposition` taking the new `STOP` for bCombat's own until then. The handler issues no commands, so B6's warning about commands issued from this event does not apply.
+     - The handler also ends at once a hold whose command changed to anything else (a mission `doMove`, an engine order). Polling used to release those at the next maintenance tick, logged "STOP replaced by …". That case stays in `task_rejoin` as the fallback, for example for a soldier whose group is not watched.
+     - The plan's engine fact that the event fires one frame after the command was wrong: the first event can fire inside the command (engine facts below).
+   - *Known limits*:
+     - An order given within 3 frames of bCombat's own `STOP` is taken for bCombat's. A `STOP` given then is overridden at expiry, as before; any other command is still released by the polling.
+     - A soldier who changes groups during a hold is not watched in the new group until bCombat's next `STOP` there.
+     - The release reason is always "new order": a soldier in `STOP` reports `"NO CMD"` first, before the new command is known.
+     - A new cover move from a hold can still override a mission order that lands between the task's checks and its `doMove`, as any cover move could before.
+   - Tests: the new `test_ownership` takes real holds:
+     - O1 (mission `doStop`) and O2 (leader-radio `commandStop`): the hold ends at the order (0.00 s and 0.03 s later in three runs), the `STOP` outlives the hold's expiry and the next maintenance cycle, the soldier stays at the cover spot, `can_reposition` is false and the reservation is freed.
+     - O3: the mission `doMove` is followed to its destination.
+     - O4: bCombat's own new cover move from a hold is not taken for a new order. The soldier holds again, and that hold ends by expiry with `doFollow anchor`.
+     - O5: two subordinates of one group hold; a mission `doStop` to one leaves the other's hold to end by expiry.
+     - `test_hc_locality` has HC1 build a hold on its own soldier, stop it again, and report the release, the log entry and the standing `STOP`. Its cover-holding transfer also checks that the server stops watching the group it gave away.
+     - O1 and O2 fail on the previous commit (`8ae468c`, 0/2 runs).
+   - Verified: the full suite at `--hc --repeat 10` passed 238 of 240 with no RPT errors. Both failures were `test_t9_suppression` V08, the known flake; `test_ownership` and `test_hc_locality` passed 10/10.
+   - Benchmark: `ab -k bench_evasive --repeat 3`, then `--repeat 6`, against `master`.
+     - The scripted scenarios keep identical categorical outcomes. `ordered_move_into_shelter_pass` reachedOrder read −0.25 at 3 repeats and +0.17 at 6, inside its spread on `master` (0.67–1.00).
+     - `live_duel_40m` subject shots read 8.3 and 10.0 against 19.0 and 17.4 on `master`, and 12.0 against 10.4 in a third, instrumented run. `master` alone has ranged from 8.25 to 21.9.
+     - The instrumented run logged every hold release: none came from the new handler, since no benchmark issues orders during a hold.
+   - *Engine events during a hold (probe, not committed, two copies)*: killing the leader, `selectLeader`, `setFormation`, `setCombatMode "RED"`, a new waypoint, `setBehaviour "AWARE"` and a leader `doMove` never changed the holding soldier's `STOP` or fired an event for it. Every hold ended by expiry with `doFollow anchor`, and none was taken for a new order. After the leader was killed the hold was *retained* for the whole 12 s window, as before.
 
 Each commit updates the docs it touches: invariant 4 in `addons/main/AGENTS.md`, `command_ownership.md` and this item.
 
@@ -419,7 +447,7 @@ Each commit updates the docs it touches: invariant 4 in `addons/main/AGENTS.md`,
 - `"claims"` maps a resource to `[activity, since, value, frame]`.
   - Step 1 has one resource, `"move"`, the movement order.
   - `value` is the command bCombat last issued under the claim (`["MOVE", pos]` or `["STOP", pos]`), and `frame` is its `diag_frameNo`.
-  - Nothing reads `value` or `frame` before commit 4.
+  - Commit 4's new-order handler reads `value` and `frame`.
 - `"cover"` holds the cover activity's state, field for field from today's three variables:
 
   | Field | Replaces |
@@ -473,9 +501,11 @@ Each commit updates the docs it touches: invariant 4 in `addons/main/AGENTS.md`,
 *Engine facts* (VR probe `test_probe_cmdchanged`, not committed; two concurrent copies with identical event sequences):
 - `CommandChanged` is a **group** EH on 2.22, with params `[group, newCommand]`. Adding it to a unit fails with "Unknown enum value". It does not say which member changed.
 - It fires one frame after the command, not inside the command call. Command names seen: `"STOP"`, `"MOVE"`, `"JOIN"` (formation, `doFollow`) and `"NO CMD"`.
+  - *Correction (commit 4)*: the first event can fire inside the command call. In O4's first run, `task_rejoin`'s own `doFollow`, issued from unscheduled code, ran the handler before the `doFollow` returned.
 - A `STOP` issued to a soldier already in `STOP`, by `doStop` or by the leader radio's `commandStop`, fires `"NO CMD"` and then `"STOP"` in consecutive frames. In the `"NO CMD"` frame the soldier's `currentCommand` is `""`. A repeated `doMove` does the same with `"MOVE"`.
 - bCombat's own commands fire it too (the arrival `doStop`, the rejoin `doFollow`).
 - A leader-radio `commandStop` during a hold is overridden as well, 3.2 s later in both copies. The mission `doStop` case was overridden 4.5 and 7.6 s later.
+- *Found in commit 4 (probe, two copies)*: a `doStop` issued on the server to a soldier local to HC1 does nothing. The command stays as it was, and no event fires on HC1. A mission has to command a soldier on the machine where it is local.
 
 *Design*:
 - When a soldier starts a hold, its group gets one `CommandChanged` handler on this machine. It is installed once per group and exits early when no member holds.
@@ -487,8 +517,9 @@ Each commit updates the docs it touches: invariant 4 in `addons/main/AGENTS.md`,
 - The next `task_rejoin` releases a superseded hold without any command, and logs who took over.
 - Polling already releases, without a command, a hold whose command changed to anything other than `STOP` (`task.sqf:815-820`). So the flag changes only the case of a repeated `STOP`.
 - *Verify* in this commit:
-  - that the handler fires on an HC for that HC's groups (a `--hc` test)
-  - that it fires for player-led groups on the player's machine (manual playtest)
+  - that the handler fires on an HC for that HC's groups (a `--hc` test). *Confirmed*: `test_hc_locality`.
+  - that it fires for player-led groups on the player's machine (manual playtest). *Still open.*
+- *As built*, the handler releases the hold itself rather than flagging it. See commit 4's deviations above.
 
 **Tests.**
 - **Commit 2**:
@@ -508,7 +539,7 @@ Each commit updates the docs it touches: invariant 4 in `addons/main/AGENTS.md`,
   - requested → moving → holding → released ("expired") in Lead7 (*done in a new Lead2e*)
   - released ("out of scope") in Lead2c/2d
   - retained (`PATH` lock) in Lead2a
-- **Commit 4**, new cases:
+- **Commit 4**, new cases (*done*: `test_ownership` O1–O4 and a `test_hc_locality` section):
   - a mission `doStop` during a hold survives past the hold's expiry (fails today)
   - a leader-radio `commandStop` during a hold survives
   - the `doMove` control case (`command_ownership.md` §4.3) still passes
@@ -523,11 +554,11 @@ Each commit updates the docs it touches: invariant 4 in `addons/main/AGENTS.md`,
 - **Commit 4**:
   - the new tests at `--repeat 10`
   - the full suite
-  - `ab`, expecting no difference, because no benchmark issues mission stops
+  - `ab`, expecting no difference, because no benchmark issues mission stops. *Result*: as expected (commit 4 above).
 
 **Risks.**
 - **A wrong window in the mapping** would change behaviour without failing loudly. The guards are the field-for-field mapping, the call-site table above, and the exact parity of the scripted benchmarks.
-- **Commit 4 depends on a group EH** whose behaviour on HCs and player machines is not yet confirmed.
+- **Commit 4 depends on a group EH** whose behaviour on HCs and player machines is not yet confirmed. *Update*: HCs are confirmed by `test_hc_locality`; player machines still need the playtest.
 
 **Size.**
 - Commit 1: S.
@@ -561,6 +592,7 @@ The original proposal, kept for reference:
 #### B6. `CommandChanged`-driven order awareness — ★★ · S–M · Med
 - `CommandChanged` fires when a unit's command changes. Use it to detect player orders, mission `doStop`, engine re-plans and "the leader moved on" **at the moment they happen**, instead of polling `task_cover_order_intact` in loops (`task.sqf:853-861`) and in the maintenance rejoin.
   - *Correction (VR probe, December 2026)*: it is a **group** EH with params `[group, newCommand]`, not a unit EH, and it does not name the unit. B3a step 1's plan lists the full probe results.
+  - *First use (B3a step 1, commit 4)*: a new order from anyone else ends bCombat's cover hold at once (`lib/owner.sqf`). The handler issues no commands.
   - *Verify*: whether it also fires when only `expectedDestination` changes.
 - Defer any command *issued* from inside the EH to the next frame. 2.22 fixed a crash caused by issuing AI commands from this EH, which shows it is fragile.
 
@@ -984,7 +1016,7 @@ The BI wiki refused automated fetches during this research. Exact parameters mar
 | `Suppressed` entity EH; grenade suppression + `suppressionRadiusGrenadeClose`/`dangerRadiusGrenadeClose` | code (T9), log 2.22 | B1, A3, F2 |
 | `AmmoExplodedNear` entity EH | bin, log 2.22 (*verify params*) | B2, B5 |
 | `UnitKilled` group EH | log 2.18 | A2, B2, F3 |
-| `CommandChanged` **group** EH, `[group, newCommand]` (`"STOP"`, `"MOVE"`, `"JOIN"`, `"NO CMD"`); fires one frame after the command | bin, VR probe (December 2026, B3a step 1 plan) | B3a, B6, A5 |
+| `CommandChanged` **group** EH, `[group, newCommand]` (`"STOP"`, `"MOVE"`, `"JOIN"`, `"NO CMD"`). A command to a soldier who has one fires `"NO CMD"`, which can fire inside the command call, then the new command a frame later | bin, VR probe (December 2026, B3a step 1 plan), `test_ownership` | B3a (in use), B6, A5 |
 | `KnowsAboutChanged`, `CombatModeChanged`, `FormationChanged`, `LeaderChanged`, `WaypointComplete`, `SpeedModeChanged`, `EnableAttackChanged` group EHs | bin (*verify params*) | B2 (contact), A5 (halt detection) |
 | `FiredNear`, `Fired`/`FiredMan` (non-local delivery) | bin, code | B5 |
 | `MagazineReloading`, `WeaponChanged` (+Throw muzzles 2.22) EHs | log 2.18/2.22 | E1, F1 |
