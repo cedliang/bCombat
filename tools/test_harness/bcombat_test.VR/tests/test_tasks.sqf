@@ -490,8 +490,10 @@ private _t3Arrived = [{
 }, 11, 0.05] call BCT_waitUntil;
 [_t3Arrived, format ["T3 follower should arrive at cover with targeting restored (position=%1 command=%2 destination=%3 task=%4)", getPosATL _t3Unit, currentCommand _t3Unit, expectedDestination _t3Unit, [_t3Unit] call bcombat_fnc_task_get_name]] call BCT_assertTrue;
 
+[{ (([_t3Unit] call BCT_ownerLastEntry) param [2, ""]) == "holding" }, 1, 0.02] call BCT_waitUntil;
 private _coverText = ([_t3Unit] call bcombat_fnc_debug_unit_sample) select 1;
 [_coverText find "STOP (holding cover)" >= 0, "overhead should attribute a cover hold to bCombat"] call BCT_assertTrue;
+[_coverText find " | cover holding " >= 0, format ["overhead should show the newest decision-log entry (sample=%1)", _coverText]] call BCT_assertTrue;
 _t3Unit setVariable ["bcombat_suppression_level", 35];
 [[_t3Unit, "bcombat_fnc_task_fire", bcombat_task_prio_return_fire, [_t3Enemy1, 2]] call bcombat_fnc_task_set, "arrival should release cover priority for return fire"] call BCT_assertTrue;
 [_t3Unit] call bcombat_fnc_task_clear;

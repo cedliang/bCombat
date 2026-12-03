@@ -264,7 +264,7 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 
 ##### B3a. Action ownership: one owner per soldier, claims instead of script handles — ★★★ · M–L · Med–High
 
-**Status: ⏳ Planned.** Step 1 has an implementation plan (*B3a step 1: implementation plan*, below), on branch `b3a_step1`. Supporting inventory: [`command_ownership.md`](command_ownership.md).
+**Status: ⏳ In progress.** Step 1 (*B3a step 1: implementation plan*, below) is on branch `b3a_step1`: commits 1–3 are done, commit 4 (a mission stop during a hold survives) is next. Supporting inventory: [`command_ownership.md`](command_ownership.md).
 
 **Problem.**
 - **bCombat decides whether a soldier is free from a running script.** `has_task` and `task_check_priority` (`task.sqf:10-20`, `63-83`) check `scriptDone` on the task's handle. Engine state that outlives the script has to live in side records that other modules must recognise (`command_ownership.md` §3).
@@ -391,7 +391,25 @@ Planning pass on `master` @ `a9754ef`; line references are to that commit. Branc
      - Tests: about 45 rewrites across eight test files, with unchanged assertions. `BCT_fakeCoverHold` in `helpers.sqf`. `test_combat_stress` also asserts that no survivor keeps a record after the fight.
      - `test_hc_locality` checks that the departing machine drops the record, and transfers a soldier during a cover move and during a hold. Neither strands the soldier: the movement order does not cross `setGroupOwner`, so HC1 receives no `STOP` to release (`command_ownership.md` §4.6).
      - Verified: the full suite 10/10 at `--hc --repeat 10` (230/230, no RPT errors). `ab -k bench_evasive --repeat 3` against `master`, next to an A/A run of `master` against itself: the cover, protection, stance and fire-task outcomes are identical, and every timing delta is within the A/A spread (for example `reachedOrder` ±0.17 in both, `live_duel_40m` shots ±7 between two `master` runs).
-3. **The decision log** (additive, debug only).
+3. **The decision log** (additive, debug only). **✅ Done.**
+   - *Implemented*:
+     - `bcombat_fnc_owner_log` appends `[time, activity, phase, trigger, outcome, reason]`, keeps the newest ten (`bcombat_owner_log_size`) and prints each entry at the new debug level 70. The dev overlay appends the newest entry for 20 s (`| cover released 3s: expired, doFollow anchor`), and its `STOP` attribution reads the log instead of `bcombat_debug_cover_stop`, which is gone.
+     - Transitions are logged where they happen: *requested* in `task_set`; *moving*, *abandoned*, *holding* and *arrived* in `task_move_to_cover`; *abandoned* for a preempted move in its cleanup; *released* and *retained* in `task_rejoin`. Every claim release logs, except the abort after another order took over, which logs *abandoned* and drops the claim at once.
+     - Triggers: `evasive_cover` passes `"incoming fire"` or `"request"` through the task arguments, the `Hit` handler passes `"hit"`, and `task_set` called without one logs `"direct"`.
+     - Reasons come from the decision itself. `task_rejoin`'s hold check is now a `switch` that names the first failing condition (same conditions, same order, so the same outcome); retained holds name the ineligibility through `bcombat_fnc_describe_ineligibility` (`predicates.sqf`), abandoned moves through it and `bcombat_fnc_describe_cover_block` (`movement.sqf`). `task_clear` takes an optional reason that it hands to the cleanup, and `task_set` passes "preempted by <task>".
+     - *Deviations*:
+       - The log lives in its own variable, `bcombat_owner_log`, not in `bcombat_owner`, so that the record is still dropped once it holds nothing. `owner_clear` drops both on locality loss.
+       - One phase was added: *arrived*, for a soldier that reaches cover with no anchor or prior move and so does not hold (an idle leader, for example). Without it, that case logged nothing between *moving* and *released*.
+       - A retained hold is logged once per reason within a hold rather than once per hold, so a later, different blocker still shows. A new hold logs its reasons afresh.
+       - The *requested → moving → holding → released ("expired")* test is a new section, Lead2e, rather than Lead7, whose task is cleared before it can hold.
+     - Tests: `test_task_invariants` Lead2a (retained "PATH lock" once per hold, released "expired"), Lead2b (retained "unconscious"), Lead2c/2d (the hold's whole life, released "out of scope" with `doFollow anchor`), Lead2e (expiry, triggers, the ring buffer of ten) and Lead9 (a `react_cover` request abandoned on a "COVER lock"); `test_perception` (trigger "incoming fire"); `test_tasks` (the overlay shows the newest entry); `test_hc_locality` (locality loss drops the log).
+     - First readings, from a probe that printed every log after two runs of `test_combat_stress` (not committed): three of the WEST soldiers' 10–12 m cover moves ended *timed out* at the 10 s travel budget, and one EAST move ended *order replaced* 0.1 s after its `doMove`. Not investigated here; they are leads for A8 and the playtest.
+     - Verified: the full suite at `--hc --repeat 10` passed 228 of 230 with no RPT errors.
+       - One failure was `test_t9_suppression` (V08, the known flake).
+       - The other was Lead2b once: the revived soldier kept the hold ("speed lock") past the test's 2 s wait. This is pre-existing. The fallback danger FSM can stop the unconscious soldier again after the fire task's cleanup restores its speed (`command_ownership.md` §4.5, seen 3 times in 200 probe runs).
+     - Benchmark: `ab -k bench_evasive --repeat 3` against `master`.
+       - The eight scripted scenarios have identical categorical outcomes. Their timing deltas are the size seen between runs of the same code: the largest is `ordered_move_into_shelter_pass` tProtected +0.22 s, against −0.22 s in commit 2's run and +0.14 s between two `master` runs.
+       - `live_duel_40m` moved: end stance CROUCH×10, PRONE×1, STAND×1 against CROUCH×12, and 5 more subject shots. Its `master` side was itself the outlier, with 8.25 subject shots against 14.8–21.9 in four earlier `master` samples, and an earlier `master` run also ended one trial PRONE. The commit issues no new commands.
 4. **A mission stop during a hold survives** (behaviour change; fixes `command_ownership.md` §4.1).
 
 Each commit updates the docs it touches: invariant 4 in `addons/main/AGENTS.md`, `command_ownership.md` and this item.
@@ -487,7 +505,7 @@ Each commit updates the docs it touches: invariant 4 in `addons/main/AGENTS.md`,
   - `test_hc_locality` asserts that the record is gone on the departing machine.
   - `test_hc_locality` gains a locality transfer during the moving phase and one during the holding phase, recording what the new owner sees. If a soldier is stranded in `STOP`, that is a defect for its own commit. *Result*: none is (`command_ownership.md` §4.6).
 - **Commit 3**: `test_task_invariants` asserts log entries:
-  - requested → moving → holding → released ("expired") in Lead7
+  - requested → moving → holding → released ("expired") in Lead7 (*done in a new Lead2e*)
   - released ("out of scope") in Lead2c/2d
   - retained (`PATH` lock) in Lead2a
 - **Commit 4**, new cases:
@@ -846,6 +864,7 @@ Against `master` the duel subject fires less, because `master` never takes cover
 - **A/B**: `bcombat_allowed_sides` already lets one side run bCombat and the other run vanilla, or settings preset A vs B. Run N seeds in parallel containers (`-j`), output a CSV and a small markdown report. This turns "feels better" into "won 64 % vs 41 %, time-to-cover 1.1 s vs 3.8 s".
 
 #### H2. Decision log & "why" overlay — ★★ (DX) · S–M · High
+**Status: ⏳ Slice done** in B3a step 1, commit 3: a per-soldier log of the cover activity's transitions (`bcombat_owner_log`), printed at debug level 70 and shown in the dev overlay. Still open: utilities and leash per decision, once decisions are scored (A1/B4), and the cover visualiser.
 - Per-unit ring buffer of the last ~10 decisions, e.g. `[time, action, top-3 utilities, trigger, leash]`, shown in the existing `bcombat_dev_mode` overlay. It answers "why did he throw smoke instead of moving?" during playtests.
 - Cover visualiser: draw candidate points coloured by score and intent, plus reservations, in dev mode.
 

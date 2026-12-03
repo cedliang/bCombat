@@ -107,7 +107,7 @@ bcombat_fnc_task_self_clear = {
 
 bcombat_fnc_task_clear = {
 	if (canSuspend) exitWith { [bcombat_fnc_task_clear, _this] call CBA_fnc_directCall };
-	params ["_unit", ["_callerScript", scriptNull], ["_handoff", false]];
+	params ["_unit", ["_callerScript", scriptNull], ["_handoff", false], ["_reason", "interrupted"]];
 
 	if (isNull _unit) exitWith {};
 
@@ -131,7 +131,7 @@ bcombat_fnc_task_clear = {
 
 		private _entry = bcombat_task_registry get _taskId;
 		if (!isNil "_entry" && { _entry isEqualType [] } && { count _entry >= 2 }) then {
-			[_unit, _task, true] call (_entry select 1);
+			[_unit, _task, true, _reason] call (_entry select 1);
 		} else {
 			_unit setVariable ["bcombat_rotating", nil];
 			[_unit, "bcombat_task_ai_state"] call bcombat_fnc_restore_ai_state;
@@ -195,7 +195,7 @@ bcombat_fnc_task_set = {
 	if !([_unit, _priority] call bcombat_fnc_task_check_priority) exitWith { false };
 
 	if (!isNil "_curTask") then {
-		[_unit, scriptNull, true] call bcombat_fnc_task_clear;
+		[_unit, scriptNull, true, format ["preempted by %1", _task select [17, 40]]] call bcombat_fnc_task_clear;
 	};
 
 	// Retire standalone suppression before spawning a new task; keep blocked LOF holds active until clear.
@@ -242,8 +242,14 @@ bcombat_fnc_task_set = {
 	};
 
 	if (_task == "bcombat_fnc_task_move_to_cover") then {
-		private _coverPos = (_args select 0) select 0;
-		[_unit, _coverPos] call bcombat_fnc_cover_begin;
+		private _cover = _args select 0;
+		private _coverPos = _cover select 0;
+		[_unit, _coverPos, _args param [2, "direct"]] call bcombat_fnc_cover_begin;
+		private _meta = _cover param [3, createHashMap];
+		private _kind = if (_meta isEqualType createHashMap) then {
+			trim format ["%1 %2", _meta getOrDefault ["class", ""], _meta getOrDefault ["height", ""]]
+		} else { "" };
+		[_unit, "cover", "requested", "", trim format ["%1 m %2", round (_unit distance2D _coverPos), _kind]] call bcombat_fnc_owner_log;
 		if (_unit distance _coverPos > 4 || { stance _unit == "PRONE" }) then {
 			_unit setUnitPosWeak "Up";
 			_unit setVariable ["bcombat_stance", "Up"];
@@ -759,6 +765,7 @@ bcombat_fnc_task_rejoin = {
 	_handoff params ["_anchor", "_destination", "_priorMove", ["_holdUntil", -1], ["_maxHold", -1]];
 
 	if (!local _unit || { !alive _unit }) exitWith {
+		[_unit, "cover", "released", "none", ["remote", "dead"] select (local _unit)] call bcombat_fnc_owner_log;
 		[_unit, "move"] call bcombat_fnc_owner_release;
 		[_unit] call bcombat_fnc_cover_blacklist_release;
 	};
@@ -786,18 +793,25 @@ bcombat_fnc_task_rejoin = {
 	// bCombat switched off, or the unit dropped from the mission's allowed lists: release now (invariant 3).
 	private _inScope = [_unit] call bcombat_fnc_in_scope;
 	private _aiUnit = [_unit, !_inScope] call bcombat_fnc_is_ai_unit;
-	private _canHold = _holdUntil >= 0
-		&& { _inScope }
-		&& { currentCommand _unit == "STOP" }
-		&& { time < _maxHold }
-		&& { !([_unit] call bcombat_fnc_is_player_led) || { bcombat_allow_player_group_cover } }
-		&& { _hasAnchor || { _priorMove isNotEqualTo [] } }
-		&& { _withinAnchor }
-		&& { _aiUnit }
-		&& { [_unit] call bcombat_fnc_can_reposition }
-		&& { [_unit, _destination] call bcombat_fnc_owner_move_intact }
-		&& { time < _holdUntil || { (_unit getVariable ["bcombat_suppression_level", 0]) > 25 } };
-	if (_canHold) exitWith {};
+	// The hold stands while every condition below is false. The first one that is true names the release in
+	// the decision log.
+	private _releaseWhy = switch (true) do {
+		case (_holdUntil < 0): { "move ended" };
+		case (!_inScope): { "out of scope" };
+		case (currentCommand _unit != "STOP"): {
+			format ["STOP replaced by %1", [currentCommand _unit, "no command"] select (currentCommand _unit == "")]
+		};
+		case (time >= _maxHold): { "max hold reached" };
+		case ([_unit] call bcombat_fnc_is_player_led && { !bcombat_allow_player_group_cover }): { "player-led" };
+		case (!_hasAnchor && { _priorMove isEqualTo [] }): { "nothing to return to" };
+		case (!_withinAnchor): { "anchor too far" };
+		case (!_aiUnit): { "not eligible" };
+		case (!([_unit] call bcombat_fnc_can_reposition)): { "cannot reposition" };
+		case (!([_unit, _destination] call bcombat_fnc_owner_move_intact)): { "order replaced" };
+		case (time >= _holdUntil && { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }): { "expired" };
+		default { "" };
+	};
+	if (_releaseWhy == "") exitWith {};
 
 	// Retain the cover hold while we still own STOP but cannot issue a rejoin yet
 	// (e.g., dead-leader radio promotion delay, temporary PATH/MOVE/speed lock, unconscious/revive,
@@ -810,8 +824,13 @@ bcombat_fnc_task_rejoin = {
 			|| { !([_unit] call bcombat_fnc_can_reposition) }
 			|| { !isNull (leader _unit) && { !alive (leader _unit) } }
 		}
-	) exitWith {};
+	) exitWith {
+		private _blocker = [_unit, !_inScope] call bcombat_fnc_describe_ineligibility;
+		if (_blocker == "") then { _blocker = "dead leader"; };
+		[_unit, _blocker] call bcombat_fnc_cover_log_retained;
+	};
 
+	private _issued = "none";
 	if (
 		(_holdUntil < 0 || { currentCommand _unit == "STOP" })
 		&& { _aiUnit }
@@ -820,9 +839,11 @@ bcombat_fnc_task_rejoin = {
 	) then {
 		if (_hasAnchor) then {
 			_unit doFollow _anchor;
+			_issued = "doFollow anchor";
 		} else {
 			if (_priorMove isNotEqualTo []) then {
 				_unit doMove _priorMove;
+				_issued = "doMove prior move";
 			} else {
 				if (currentCommand _unit == "STOP") then {
 					private _rejoinTarget = if (_unit == leader _unit) then {
@@ -842,23 +863,26 @@ bcombat_fnc_task_rejoin = {
 						}
 					};
 					_unit doFollow _rejoinTarget;
+					_issued = ["doFollow leader", "doFollow self"] select (_rejoinTarget == _unit);
 				};
 			};
 		};
 	};
+	[_unit, "cover", "released", _issued, _releaseWhy] call bcombat_fnc_owner_log;
 	[_unit, "move"] call bcombat_fnc_owner_release;
 	[_unit] call bcombat_fnc_cover_blacklist_release;
 };
 
+// Returns true when it stopped the walk. _reason names what preempted the task, for the decision log.
 bcombat_fnc_task_move_to_cover_cleanup = {
-	params ["_unit", ["_task", []], ["_preempted", false]];
+	params ["_unit", ["_task", []], ["_preempted", false], ["_reason", "interrupted"]];
 
 	private _moving = [_unit] call bcombat_fnc_cover_moving;
 	private _issuedMove = [_unit] call bcombat_fnc_cover_issued_move;
-	[_unit] call bcombat_fnc_cover_end_move;
 	if (_preempted) then {
 		[_unit] call bcombat_fnc_cover_blacklist_release;
 	};
+	private _stopped = false;
 	if (
 		_issuedMove isNotEqualTo []
 		&& { [_unit] call bcombat_fnc_is_ai_unit }
@@ -868,13 +892,19 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 	) then {
 		doStop _unit;
 		[_unit, "move", ["STOP", _issuedMove]] call bcombat_fnc_owner_note_issued;
-		_unit setVariable ["bcombat_debug_cover_stop", time];
+		_stopped = true;
 	};
+	// The task logs its own ending; a preempted one cannot.
+	if (_preempted && { _moving }) then {
+		[_unit, "cover", "abandoned", ["none", "doStop"] select _stopped, _reason] call bcombat_fnc_owner_log;
+	};
+	[_unit] call bcombat_fnc_cover_end_move;
 	[_unit, "bcombat_task_ai_state"] call bcombat_fnc_restore_ai_state;
 	if (_moving && { local _unit } && { alive _unit } && { (_unit getVariable ["bcombat_stance", ""]) == "Up" }) then {
 		_unit setUnitPosWeak "AUTO";
 		_unit setVariable ["bcombat_stance", nil];
 	};
+	_stopped
 };
 
 bcombat_fnc_task_throw_cleanup = {
@@ -1057,11 +1087,18 @@ bcombat_fnc_task_move_to_cover = {
 	_args params [["_cover", []], ["_threat", objNull]];
 
 	private _pos = _cover param [0, []];
+	// Why the move cannot start or go on, for the decision log.
+	private _whyNot = {
+		if (_pos isEqualTo []) exitWith { "no position" };
+		if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { [_unit] call bcombat_fnc_describe_ineligibility };
+		[_unit, _pos] call bcombat_fnc_describe_cover_block
+	};
 	if (
 		_pos isEqualTo []
 		|| { !([_unit] call bcombat_fnc_is_ai_unit) }
 		|| { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
 	) exitWith {
+		[_unit, "cover", "abandoned", "none", call _whyNot] call bcombat_fnc_owner_log;
 		[_unit] call bcombat_fnc_cover_blacklist_release;
 		[_unit, _thisScript] call bcombat_fnc_task_self_clear;
 	};
@@ -1078,6 +1115,9 @@ bcombat_fnc_task_move_to_cover = {
 		|| { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
 		|| { _unit distance _pos <= 1.2 }
 	) exitWith {
+		private _why = call _whyNot;
+		if (_why == "") then { _why = "already there"; };
+		[_unit, "cover", "abandoned", "none", _why] call bcombat_fnc_owner_log;
 		[_unit] call bcombat_fnc_cover_blacklist_release;
 		[_unit, _thisScript] call bcombat_fnc_task_self_clear;
 	};
@@ -1131,9 +1171,9 @@ bcombat_fnc_task_move_to_cover = {
 	[_unit, _pos] call bcombat_fnc_cover_issue_move;
 	private _travelStarted = currentCommand _unit != "STOP";
 	private _moveObserved = false;
-	_unit setVariable ["bcombat_debug_cover_stop", nil];
 	_unit doMove _pos;
 	[_unit, "move", ["MOVE", _pos]] call bcombat_fnc_owner_note_issued;
+	[_unit, "cover", "moving", "doMove", format ["%1 m", round (_unit distance2D _pos)]] call bcombat_fnc_owner_log;
 	if (_speedCap < 0 && { getForcedSpeed _unit == _speedCap }) then { _unit forceSpeed 20; };
 	waitUntil {
 		sleep 0.1;
@@ -1154,6 +1194,8 @@ bcombat_fnc_task_move_to_cover = {
 		(_travelStarted && { currentCommand _unit == "STOP" })
 		|| { _moveObserved && { currentCommand _unit == "" } && { !(call _isArrived) } }
 	) exitWith {
+		private _why = ["move order dropped", "stopped by another order"] select (currentCommand _unit == "STOP");
+		[_unit, "cover", "abandoned", "none", _why] call bcombat_fnc_owner_log;
 		[_unit, "move"] call bcombat_fnc_owner_release;
 		[_unit] call bcombat_fnc_cover_blacklist_release;
 		[_unit, _thisScript] call bcombat_fnc_task_self_clear;
@@ -1169,6 +1211,7 @@ bcombat_fnc_task_move_to_cover = {
 	if (!_arrived) then {
 		[_unit] call bcombat_fnc_cover_blacklist_release;
 	};
+	private _stopIssued = false;
 	if (
 		_ownsMove && { [_unit] call bcombat_fnc_is_ai_unit }
 		&& { [_unit] call bcombat_fnc_can_reposition }
@@ -1176,9 +1219,20 @@ bcombat_fnc_task_move_to_cover = {
 	) then {
 		doStop _unit;
 		[_unit, "move", ["STOP", _pos]] call bcombat_fnc_owner_note_issued;
-		if (!_arrived) then { _unit setVariable ["bcombat_debug_cover_stop", time]; };
+		_stopIssued = true;
 	};
-	[_unit] call bcombat_fnc_task_move_to_cover_cleanup;
+	private _cleanupStopped = [_unit] call bcombat_fnc_task_move_to_cover_cleanup;
+	private _stopOutcome = ["none", "doStop"] select (_stopIssued || _cleanupStopped);
+	if (!_arrived) then {
+		private _why = switch (true) do {
+			case (!_ownsMove): { "order replaced" };
+			case (!_canFinish): { call _whyNot };
+			case (time >= _travelUntil): { "timed out" };
+			default { "not reached" };
+		};
+		if (_why == "") then { _why = "cannot finish"; };
+		[_unit, "cover", "abandoned", _stopOutcome, _why] call bcombat_fnc_owner_log;
+	};
 	if (_arrived) then {
 		_unit setVariable ["bcombat_cover_meta", [getPosASL _unit, _cover param [1, objNull], _coverClass, _coverHeight, _threatASL, time]];
 		if ([_unit] call bcombat_fnc_suppression_is_active) then {
@@ -1193,8 +1247,13 @@ bcombat_fnc_task_move_to_cover = {
 			if (_perceivedPos isNotEqualTo [0, 0, 0]) then { _unit doWatch _perceivedPos; };
 		};
 		if (_shouldHold) then {
-			[_unit, time + 3 + random 3, time + 12] call bcombat_fnc_cover_hold_begin;
+			private _holdFor = 3 + random 3;
+			[_unit, time + _holdFor, time + 12] call bcombat_fnc_cover_hold_begin;
+			[_unit, "cover", "holding", _stopOutcome, format ["%1 s", _holdFor toFixed 1]] call bcombat_fnc_owner_log;
 		};
+	};
+	if (_arrived && { !_shouldHold }) then {
+		[_unit, "cover", "arrived", _stopOutcome, "nothing to return to"] call bcombat_fnc_owner_log;
 	};
 	[_unit, _thisScript] call bcombat_fnc_task_self_clear;
 };

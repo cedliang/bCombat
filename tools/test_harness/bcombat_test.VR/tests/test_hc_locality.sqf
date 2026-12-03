@@ -100,6 +100,7 @@ _unit setVariable ["bcombat_cover_meta", [getPosASL _unit, objNull, "hard", "low
 _unit setVariable ["bcombat_peek_stance", "Up"];
 // An owner record that nothing but locality loss clears: no hold for task_rejoin to release, no move to end.
 _unit setVariable ["bcombat_owner", createHashMapFromArray [["claims", createHashMap], ["cover", createHashMapFromArray [["probe", true]]]]];
+_unit setVariable ["bcombat_owner_log", [[time, "cover", "probe", "", "none", ""]]];
 private _grp = group _unit;
 private _transferIssued = false;
 isNil {
@@ -126,6 +127,7 @@ private _oldOwnerCleaned = [{
 [isNil { _unit getVariable "bcombat_cover_meta" }, "server should clear local bcombat_cover_meta upon losing locality"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_peek_stance" }, "server should clear local bcombat_peek_stance upon losing locality"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_owner" }, "server should drop the local owner record upon losing locality"] call BCT_assertTrue;
+[isNil { _unit getVariable "bcombat_owner_log" }, "server should drop the local decision log upon losing locality"] call BCT_assertTrue;
 [(_grp getVariable ["bcombat_cover_blacklist", []]), [], "server should release local unit cover reservations upon losing locality"] call BCT_assertEqual;
 
 // Exercise the overlay's real request/reply path without a graphical client.

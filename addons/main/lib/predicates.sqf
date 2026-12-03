@@ -143,6 +143,43 @@ bcombat_fnc_can_reposition = {
 		&& { getForcedSpeed _unit != 0 || { [_unit] call bcombat_fnc_is_stopped } }
 };
 
+// Names the first check of is_ai_unit, then of can_reposition, that _unit fails, or "" when both pass. For the
+// decision log only: the two predicates stay the source of truth, and anything not named here is reported by
+// their generic fallbacks.
+bcombat_fnc_describe_ineligibility = {
+	params [["_unit", objNull, [objNull]], ["_ignoreScope", false, [false]]];
+
+	switch (true) do {
+		case (isNull _unit): { "no unit" };
+		case (!alive _unit): { "dead" };
+		case (!local _unit): { "remote" };
+		case (!_ignoreScope && { !([_unit] call bcombat_fnc_in_scope) }): { "out of scope" };
+		case (!isNull objectParent _unit): { "in a vehicle" };
+		case (isPlayer _unit): { "player" };
+		case (captive _unit): { "captive" };
+		case (fleeing _unit): { "fleeing" };
+		case (lifeState _unit == "INCAPACITATED"): { "unconscious" };
+		case (
+			!isNull (remoteControlled _unit)
+			|| { !isNull (_unit getVariable ["BIS_fnc_moduleRemoteControl_owner", objNull]) }
+		): { "remote controlled" };
+		case (!([_unit, _ignoreScope] call bcombat_fnc_is_ai_unit)): { "not eligible" };
+		case (!canMove _unit): { "cannot move" };
+		case (stopped _unit): { "stopped" };
+		case (!(_unit checkAIFeature "PATH")): { "PATH lock" };
+		case (!(_unit checkAIFeature "MOVE")): { "MOVE lock" };
+		case (_unit getVariable ["bcombat_garrisoned", false]): { "garrisoned" };
+		case (
+			currentCommand _unit == "STOP"
+			&& { !([_unit, "move"] call bcombat_fnc_owner_holds) }
+			&& { !([_unit] call bcombat_fnc_is_stopped) }
+		): { "foreign STOP" };
+		case (getForcedSpeed _unit == 0 && { !([_unit] call bcombat_fnc_is_stopped) }): { "speed lock" };
+		case (!([_unit] call bcombat_fnc_can_reposition)): { "cannot reposition" };
+		default { "" };
+	}
+};
+
 // True when a unit/leader is permitted to escalate behaviour (SAFE/AWARE -> COMBAT).
 bcombat_fnc_can_escalate = {
 	params [["_unit", objNull, [objNull]]];

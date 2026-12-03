@@ -89,10 +89,19 @@ doStop _l2Sub;
 _l2Sub disableAI "PATH";
 [_l2Sub] call bcombat_fnc_task_rejoin;
 [[_l2Sub, "move"] call bcombat_fnc_owner_holds, "Lead2a: task_rejoin must keep the cover hold while STOP cannot be released due to PATH lock"] call BCT_assertTrue;
+[_l2Sub] call bcombat_fnc_task_rejoin;
+private _l2aRetained = [_l2Sub, "retained"] call BCT_ownerEntries;
+[_l2aRetained apply { _x select 5 }, ["PATH lock"], "Lead2a: the decision log should record the retained hold once, naming the PATH lock"] call BCT_assertEqual;
+// A new hold logs its retained reason again.
+[_l2Sub, _l2Ldr, [7155, 5000, 0], [], time - 1, time + 12] call BCT_fakeCoverHold;
+[_l2Sub] call bcombat_fnc_task_rejoin;
+[([_l2Sub, "retained"] call BCT_ownerEntries) apply { _x select 5 }, ["PATH lock", "PATH lock"], "Lead2a: a new hold should log its retained reason again"] call BCT_assertEqual;
 _l2Sub enableAI "PATH";
 [_l2Sub] call bcombat_fnc_task_rejoin;
 private _l2aReleased = [{ currentCommand _l2Sub != "STOP" && { !([_l2Sub, "move"] call bcombat_fnc_owner_holds) } }, 2, 0.05] call BCT_waitUntil;
 [_l2aReleased, format ["Lead2a: restoring PATH + task_rejoin must release STOP (cmd=%1 handoff=%2)", currentCommand _l2Sub, _l2Sub getVariable ["bcombat_owner", "NIL"]]] call BCT_assertTrue;
+private _l2aLast = [_l2Sub] call BCT_ownerLastEntry;
+[[_l2aLast param [2, ""], _l2aLast param [4, ""], _l2aLast param [5, ""]], ["released", "doFollow anchor", "expired"], format ["Lead2a: the release should name the expired hold and the doFollow (entry=%1)", _l2aLast]] call BCT_assertEqual;
 [[_l2Sub] call bcombat_fnc_can_reposition, "Lead2a: unit must pass can_reposition after cover hold release"] call BCT_assertTrue;
 
 // 2b. Unconscious during concurrent task_fire exit while holding cover
@@ -111,6 +120,7 @@ _l2Sub setUnconscious true;
 private _l2FireExited = [{ !([_l2Sub] call bcombat_fnc_has_task) }, 3, 0.05] call BCT_waitUntil;
 [_l2FireExited, "Lead2b: task_fire should exit when unit becomes unconscious"] call BCT_assertTrue;
 [[_l2Sub, "move"] call bcombat_fnc_owner_holds, "Lead2b: task_fire exit while unconscious must keep the cover hold while STOP persists"] call BCT_assertTrue;
+[([_l2Sub] call BCT_ownerLastEntry) param [5, ""], "unconscious", "Lead2b: the decision log should name the unconscious soldier's retained hold"] call BCT_assertEqual;
 _l2Sub setUnconscious false;
 [{ lifeState _l2Sub != "INCAPACITATED" && { [_l2Sub] call bcombat_fnc_is_ai_unit } }, 3, 0.05] call BCT_waitUntil;
 [_l2Sub] call bcombat_fnc_task_rejoin;
@@ -156,6 +166,10 @@ private _savedAllowedUnits = +bcombat_allowed_units;
 		// One maintenance cycle plus margin; the hold itself would last 3-6 s or more under suppression.
 		private _released = [{ currentCommand _sub != "STOP" && { !([_sub, "move"] call bcombat_fnc_owner_holds) } }, bcombat_features_clock + 3, 0.1] call BCT_waitUntil;
 		[_released, format ["Lead2%1: leaving bCombat's scope must release the hold's STOP within one maintenance cycle (after %2 s cmd=%3 handoff=%4)", _label, time - _t0, currentCommand _sub, _sub getVariable ["bcombat_owner", "NIL"]]] call BCT_assertTrue;
+		private _log = [_sub] call BCT_ownerEntries;
+		[_log apply { _x select 2 }, ["requested", "moving", "holding", "released"], format ["Lead2%1: the decision log should record the hold's life (log=%2)", _label, _log]] call BCT_assertEqual;
+		private _last = [_sub] call BCT_ownerLastEntry;
+		[[_last param [4, ""], _last param [5, ""]], ["doFollow anchor", "out of scope"], format ["Lead2%1: the release should name the scope and the doFollow (entry=%2)", _label, _last]] call BCT_assertEqual;
 		[!([group _sub, AGLToASL _coverPos] call bcombat_fnc_cover_is_reserved), format ["Lead2%1: the released hold must free its cover reservation", _label]] call BCT_assertTrue;
 		[_sub] call _returnCode;
 		sleep 1;
@@ -167,6 +181,45 @@ private _savedAllowedUnits = +bcombat_allowed_units;
 	["d(allowedUnits)", 6600, { bcombat_allowed_units = [objNull]; }, { bcombat_allowed_units = +_savedAllowedUnits; }]
 ];
 bcombat_allowed_units = +_savedAllowedUnits;
+
+// 2e. The decision log (B3a step 1) follows a real cover hold through its expiry, and keeps ten entries.
+// Level 70 prints each entry, so a formatting error shows up as an RPT script error.
+private _l2eSavedDebug = [bcombat_debug_enable, +bcombat_debug_levels];
+bcombat_debug_enable = true;
+bcombat_debug_levels pushBackUnique 70;
+private _l2eGrp = createGroup [west, true];
+private _l2eLdr = _l2eGrp createUnit ["B_Soldier_F", [6700, 3000, 0], [], 0, "NONE"];
+private _l2eSub = _l2eGrp createUnit ["B_Soldier_F", [6704, 3000, 0], [], 0, "NONE"];
+{ _x allowDamage false; } forEach [_l2eLdr, _l2eSub];
+_l2eLdr disableAI "MOVE";
+_l2eLdr disableAI "PATH";
+_l2eGrp setBehaviour "COMBAT";
+_l2eGrp setCombatMode "BLUE";
+_cleanupUnits append [_l2eLdr, _l2eSub, _l2eGrp];
+{ [_x, 8] call BCT_waitUnitInit; } forEach [_l2eLdr, _l2eSub];
+_l2eSub doFollow _l2eLdr;
+[{ [_l2eSub] call bcombat_fnc_in_formation }, 3, 0.05] call BCT_waitUntil;
+private _l2eStarted = [_l2eSub, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[[6704, 3008, 0], objNull, 2]]] call bcombat_fnc_task_set;
+[_l2eStarted, "Lead2e: task_move_to_cover should dispatch"] call BCT_assertTrue;
+private _l2eHolding = [{ (([_l2eSub] call bcombat_fnc_cover_hold) param [3, -1]) > 0 }, 15, 0.05] call BCT_waitUntil;
+[_l2eHolding, format ["Lead2e: the subordinate should reach a cover hold (log=%1)", [_l2eSub] call BCT_ownerEntries]] call BCT_assertTrue;
+// The hold lasts 3-6 s, and the maintenance tick releases it within one more cycle.
+private _l2eReleased = [{ !([_l2eSub, "move"] call bcombat_fnc_owner_holds) }, 6 + bcombat_features_clock + 2, 0.1] call BCT_waitUntil;
+[_l2eReleased, format ["Lead2e: the hold should expire and be released (cmd=%1 record=%2)", currentCommand _l2eSub, _l2eSub getVariable ["bcombat_owner", "NIL"]]] call BCT_assertTrue;
+private _l2eLog = [_l2eSub] call BCT_ownerEntries;
+[_l2eLog apply { _x select 2 }, ["requested", "moving", "holding", "released"], format ["Lead2e: the decision log should record the hold's life (log=%1)", _l2eLog]] call BCT_assertEqual;
+[_l2eLog apply { _x select 3 }, ["direct", "direct", "direct", "direct"], "Lead2e: every entry should carry the request's trigger"] call BCT_assertEqual;
+[(_l2eLog param [2, []]) param [4, ""], "doStop", "Lead2e: the holding entry should record the arrival doStop"] call BCT_assertEqual;
+private _l2eLast = [_l2eSub] call BCT_ownerLastEntry;
+[[_l2eLast param [4, ""], _l2eLast param [5, ""]], ["doFollow anchor", "expired"], format ["Lead2e: the release should name the expiry and the doFollow (entry=%1)", _l2eLast]] call BCT_assertEqual;
+[isNil { _l2eSub getVariable "bcombat_owner" }, format ["Lead2e: a released soldier should keep no owner record (record=%1)", _l2eSub getVariable ["bcombat_owner", "NIL"]]] call BCT_assertTrue;
+for "_i" from 1 to 12 do {
+	[_l2eSub, "probe", "probe", "none", str _i] call bcombat_fnc_owner_log;
+};
+private _l2eRing = [_l2eSub] call BCT_ownerEntries;
+[[count _l2eRing, (_l2eRing param [0, []]) param [5, ""], (_l2eRing param [9, []]) param [5, ""]], [10, "3", "12"], "Lead2e: the decision log should keep only the newest ten entries"] call BCT_assertEqual;
+bcombat_debug_enable = _l2eSavedDebug select 0;
+bcombat_debug_levels = _l2eSavedDebug select 1;
 
 // =========================================================================
 // 3. Lead #3: unstuck_unit must not strand subordinates in STOP during dead-leader window
@@ -325,6 +378,9 @@ isNil {
 private _l9Exited = [{ !([_l9Unit] call bcombat_fnc_has_task) }, 3, 0.05] call BCT_waitUntil;
 [_l9Exited, "Lead9: task_move_to_cover should exit immediately on early COVER disable"] call BCT_assertTrue;
 [(group _l9Unit) getVariable ["bcombat_cover_blacklist", []], [], "Lead9: early exit of task_move_to_cover must release cover blacklist reservation"] call BCT_assertEqual;
+private _l9Log = [_l9Unit] call BCT_ownerEntries;
+[_l9Log apply { [_x select 2, _x select 3] }, [["requested", "request"], ["abandoned", "request"]], format ["Lead9: the decision log should record the request from react_cover and its early end (log=%1)", _l9Log]] call BCT_assertEqual;
+[([_l9Unit] call BCT_ownerLastEntry) param [5, ""], "COVER lock", "Lead9: the abandoned move should name the COVER lock"] call BCT_assertEqual;
 _l9Unit enableAI "COVER";
 
 // =========================================================================

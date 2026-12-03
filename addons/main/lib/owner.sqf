@@ -16,6 +16,24 @@
 //            "issuedMove" destination of the doMove the task issued
 //            "hold"       [anchor, destination, priorMove, holdUntil, maxHold], present exactly while cover
 //                         holds the "move" claim. holdUntil and maxHold are set on arrival.
+//            "trigger"    what asked for the move, for the decision log; kept until the move ends without a
+//                         claim or the claim is released
+//            "retained"   the reason last logged for keeping the claim (see "retained" below)
+//
+// bcombat_owner_log (array): the decision log (roadmap H2 slice), the soldier's last bcombat_owner_log_size
+// transitions, oldest first, each [time, activity, phase, trigger, outcome, reason]. It sits beside the record
+// rather than in it, so that the record is still dropped once it holds nothing; locality loss drops both.
+// trigger is what started the activity: "incoming fire", "hit", "request" (react_cover) or "direct" (task_set
+// called without one). outcome is the command bCombat issued, or "none". The cover phases:
+//   requested  task_set accepted a cover move. reason: distance and cover kind
+//   moving     the doMove is issued and the movement order claimed
+//   abandoned  the move ended before arrival. reason: what ended it. If another order took over, the claim is
+//              dropped at once; otherwise a released or retained entry follows
+//   arrived    reached cover with no anchor or prior move to return to, so no hold
+//   holding    reached cover and stopped there. reason: the hold length
+//   released   the claim is let go. reason: the first hold condition that failed
+//   retained   the claim is kept because bCombat cannot command the soldier yet. reason: why not; logged once
+//              per reason and hold
 
 // The record, created on demand. Readers use the queries below, which never create one.
 bcombat_fnc_owner_record = {
@@ -69,7 +87,10 @@ bcombat_fnc_owner_release = {
 	if (isNil "_record") exitWith {};
 	(_record get "claims") deleteAt _resource;
 	if (_resource == "move") then {
-		(_record get "cover") deleteAt "hold";
+		private _cover = _record get "cover";
+		_cover deleteAt "hold";
+		_cover deleteAt "trigger";
+		_cover deleteAt "retained";
 	};
 	[_unit, _record] call bcombat_fnc_owner_compact;
 };
@@ -78,6 +99,40 @@ bcombat_fnc_owner_release = {
 bcombat_fnc_owner_clear = {
 	params ["_unit"];
 	_unit setVariable ["bcombat_owner", nil];
+	_unit setVariable ["bcombat_owner_log", nil];
+};
+
+// --- Decision log ---
+
+bcombat_owner_log_size = 10;
+
+// Appends a transition to the decision log, with the trigger of _activity's current request, and prints it
+// at debug level 70.
+bcombat_fnc_owner_log = {
+	params ["_unit", "_activity", "_phase", ["_outcome", ""], ["_reason", ""]];
+
+	private _trigger = "";
+	private _record = _unit getVariable "bcombat_owner";
+	if (!isNil "_record") then {
+		_trigger = (_record getOrDefault [_activity, createHashMap]) getOrDefault ["trigger", ""];
+	};
+	private _log = _unit getVariable ["bcombat_owner_log", []];
+	_log pushBack [time, _activity, _phase, _trigger, _outcome, _reason];
+	if (count _log > bcombat_owner_log_size) then { _log deleteAt 0; };
+	_unit setVariable ["bcombat_owner_log", _log];
+
+	[{
+		format ["owner %1: %2 %3 [%4] %5%6", _unit, _activity, _phase, _trigger, _reason, ["", " -> " + _outcome] select (_outcome != "")]
+	}, 70] call bcombat_fnc_debug;
+};
+
+// The newest decision-log entry, else [].
+bcombat_fnc_owner_log_last = {
+	params ["_unit"];
+
+	private _log = _unit getVariable ["bcombat_owner_log", []];
+	if (_log isEqualTo []) exitWith { [] };
+	_log select -1
 };
 
 // True when bCombat's own order still stands: no busy command (HEAL, GET IN, ...) and, if the unit moves,
@@ -126,10 +181,13 @@ bcombat_fnc_cover_hold = {
 	[_unit, "hold", []] call bcombat_fnc_cover_field
 };
 
-// task_set accepted a cover move.
+// task_set accepted a cover move. _trigger is kept for the decision log.
 bcombat_fnc_cover_begin = {
-	params ["_unit", "_pos"];
-	(([_unit] call bcombat_fnc_owner_record) get "cover") set ["movingTo", _pos];
+	params ["_unit", "_pos", ["_trigger", "direct"]];
+
+	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
+	_cover set ["movingTo", _pos];
+	_cover set ["trigger", _trigger];
 };
 
 // The cover task takes the movement order just before its doMove. A hold already recorded (a new cover move
@@ -139,7 +197,10 @@ bcombat_fnc_cover_claim_move = {
 
 	private _record = [_unit] call bcombat_fnc_owner_record;
 	(_record get "claims") set ["move", ["cover", time, [], -1]];
-	(_record get "cover") set ["hold", [_anchor, _destination, _priorMove]];
+	private _cover = _record get "cover";
+	_cover set ["hold", [_anchor, _destination, _priorMove]];
+	// A new hold logs its retained reasons afresh.
+	_cover deleteAt "retained";
 };
 
 bcombat_fnc_cover_issue_move = {
@@ -158,7 +219,8 @@ bcombat_fnc_cover_hold_begin = {
 	(([_unit] call bcombat_fnc_owner_record) get "cover") set ["hold", _hold];
 };
 
-// The move task's cleanup: the move is over, whether or not a hold follows.
+// The move task's cleanup: the move is over, whether or not a hold follows. Without a claim the request is
+// over too.
 bcombat_fnc_cover_end_move = {
 	params ["_unit"];
 
@@ -167,5 +229,21 @@ bcombat_fnc_cover_end_move = {
 	private _cover = _record get "cover";
 	_cover deleteAt "movingTo";
 	_cover deleteAt "issuedMove";
+	if !("move" in (_record get "claims")) then {
+		_cover deleteAt "trigger";
+	};
 	[_unit, _record] call bcombat_fnc_owner_compact;
+};
+
+// task_rejoin keeps the claim because bCombat cannot command the soldier yet. Logs once per reason, since the
+// maintenance tick asks again every few seconds.
+bcombat_fnc_cover_log_retained = {
+	params ["_unit", "_reason"];
+
+	private _record = _unit getVariable "bcombat_owner";
+	if (isNil "_record") exitWith {};
+	private _cover = _record get "cover";
+	if ((_cover getOrDefault ["retained", ""]) == _reason) exitWith {};
+	_cover set ["retained", _reason];
+	[_unit, "cover", "retained", "none", _reason] call bcombat_fnc_owner_log;
 };

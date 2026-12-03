@@ -85,6 +85,20 @@ BCT_fakeCoverHold = {
 	[_unit, _holdUntil, _maxHold] call bcombat_fnc_cover_hold_begin;
 };
 
+// The soldier's decision-log entries (lib/owner.sqf), oldest first; only those of _phase when given.
+BCT_ownerEntries = {
+	params ["_unit", ["_phase", ""]];
+	(_unit getVariable ["bcombat_owner_log", []]) select { _phase == "" || { (_x select 2) == _phase } }
+};
+
+// The newest decision-log entry, of _phase when given, else [].
+BCT_ownerLastEntry = {
+	params ["_unit", ["_phase", ""]];
+	private _entries = [_unit, _phase] call BCT_ownerEntries;
+	if (_entries isEqualTo []) exitWith { [] };
+	_entries select -1
+};
+
 BCT_cleanup = {
 	params [["_items", []]];
 	if !(_items isEqualType []) then {

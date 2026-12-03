@@ -16,6 +16,7 @@
 // 40 = Suppressive fire
 // 50 = danger (bcombat_fnc_danger)
 // 60 = hearing (bcombat_fnc_soundalert)
+// 70 = ownership: the decision log of lib/owner.sqf (cover requested, moving, holding, released, ...)
 // -----------------------------------
 
 if (isNil "bcombat_stats") then {
@@ -123,11 +124,23 @@ bcombat_fnc_debug_unit_sample = {
 	} else {
 		["", " | holding cover"] select (_holding && { _cmd != "STOP" })
 	};
+	private _log = _unit getVariable ["bcombat_owner_log", []];
+	private _last = [_unit] call bcombat_fnc_owner_log_last;
 	private _pauseLabel = "";
 	if (_cmd == "STOP") then {
-		private _coverStop = _unit getVariable ["bcombat_debug_cover_stop", -10];
-		private _stopLabel = if (time - _coverStop <= 2) then { "cover move ended" } else {
-			["source unknown", "holding cover"] select _holding
+		private _stopLabel = ["source unknown", "holding cover"] select _holding;
+		if ((_last param [2, ""]) == "retained" && { [_unit, "move"] call bcombat_fnc_owner_holds }) then {
+			_stopLabel = format ["cover stop kept: %1", _last select 5];
+		} else {
+			if (!_holding) then {
+				// A cover move that bCombat stopped short in the last 2 s.
+				private _lastStop = [];
+				{ if ((_x select 4) == "doStop") then { _lastStop = _x; }; } forEach _log;
+				if (
+					(_lastStop param [2, ""]) in ["abandoned", "arrived"]
+					&& { time - (_lastStop select 0) <= 2 }
+				) then { _stopLabel = "cover move ended"; };
+			};
 		};
 		_cmd = format ["STOP (%1)", _stopLabel];
 	} else {
@@ -148,7 +161,15 @@ bcombat_fnc_debug_unit_sample = {
 	} else {
 		["", " | LOF blocked"] select (_unit getVariable ["bcombat_lof_blocked", false])
 	};
-	[_level, format ["%1 | task %2 | FSM %3 | sup %4%5%6%7%8", _cmd, _taskLabel, _danger, _level, _coverLabel, _pauseLabel, _lofLabel, _moveLabel]]
+	// The newest decision-log entry, for 20 s: "cover released 3s: expired, doFollow anchor".
+	private _logLabel = "";
+	if (_last isNotEqualTo [] && { time - (_last select 0) <= 20 }) then {
+		_last params ["_logTime", "_activity", "_phase", "", "_outcome", "_reason"];
+		private _detail = [_reason, _outcome] select (_reason == "");
+		if (_reason != "" && { !(_outcome in ["", "none"]) }) then { _detail = format ["%1, %2", _reason, _outcome]; };
+		_logLabel = format [" | %1 %2 %3s%4", _activity, _phase, floor (time - _logTime), ["", ": " + _detail] select (_detail != "")];
+	};
+	[_level, format ["%1 | task %2 | FSM %3 | sup %4%5%6%7%8%9", _cmd, _taskLabel, _danger, _level, _coverLabel, _pauseLabel, _lofLabel, _moveLabel, _logLabel]]
 };
 
 // One batched request per observing client. Only owners of nearby soldiers reply.

@@ -270,3 +270,15 @@ bcombat_fnc_can_move_to_cover = {
 	private _bound = if (_radius > 0) then { _radius } else { (bcombat_cover_radius select 0) max (bcombat_cover_radius select 1) };
 	_pos isEqualTo [] || { _pos distance2D _wpPos <= _bound }
 };
+
+// Names the first can_move_to_cover check that fails for _unit, or "" when it passes. For the decision log only.
+bcombat_fnc_describe_cover_block = {
+	params ["_unit", ["_pos", []]];
+
+	if (!bcombat_allow_cover) exitWith { "cover setting off" };
+	if !([_unit] call bcombat_fnc_can_reposition) exitWith { [_unit] call bcombat_fnc_describe_ineligibility };
+	if !(_unit checkAIFeature "COVER") exitWith { "COVER lock" };
+	if ([_unit] call bcombat_fnc_is_command_busy) exitWith { "busy command" };
+	if ([_unit, _pos] call bcombat_fnc_can_move_to_cover) exitWith { "" };
+	["outside the waypoint area", "player orders"] select ([_unit] call bcombat_fnc_is_player_led)
+};

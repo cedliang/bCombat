@@ -132,6 +132,7 @@ _unit setVariable ["bcombat_move_to_cover_checktime", -999];
 [{ ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover" }, 1.5, 0.05] call BCT_waitUntil;
 [(_unit getVariable ["bcombat_suppression_level", 0]) > 5, format ["incoming fire through smoke should build full suppression (level=%1)", _unit getVariable ["bcombat_suppression_level", 0]]] call BCT_assertTrue;
 [[_unit] call bcombat_fnc_task_get_name, "bcombat_fnc_task_move_to_cover", "incoming fire through smoke should still trigger react_cover for known shooter"] call BCT_assertEqual;
+[([_unit, "requested"] call BCT_ownerLastEntry) param [3, ""], "incoming fire", "the decision log should name incoming fire as the cover request's trigger"] call BCT_assertEqual;
 [_unit] call bcombat_fnc_task_clear;
 [_unit] call bcombat_fnc_suppression_end;
 [_unit, "move"] call bcombat_fnc_owner_release;

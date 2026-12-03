@@ -178,12 +178,20 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 - Nothing releases them except the next writer. *Verify*: how long an engine `doWatch` on a position persists, and whether it overrides formation watch sectors.
 - Low risk, but it is the kind of residue a claim model would make visible.
 
-### 4.5 Danger-FSM fallback speed — *by reading*
+### 4.5 Danger-FSM fallback speed — *confirmed (probe)*
 
 - `Stop_to_fire` and `Continue_after_stop` (`danger.fsm:125-149`) set `forceSpeed` directly, outside `save_ai_state`.
-- They run only for units bCombat is not handling (out of detail range, or bCombat disabled), and only when the speed is unforced on entry.
+- They run only for units bCombat is not handling, and only when the speed is unforced on entry. Those units are the ones out of detail range, unconscious, captive or fleeing, or outside bCombat's scope.
 - A mission `forceSpeed 0` issued during the 4–8 s window is cleared by the resume.
-- Edge case; note it for B2, which replaces this FSM.
+- **Probe** (B3a step 1, commit 3): an unconscious soldier is one of these units.
+  - The case: the fire task exits because its soldier went down during a fire pause. Its cleanup restores the speed to -1. The fallback can then pick a queued "can fire" event (cause 8) and stop the soldier again.
+  - Frequency: seen in 3 of 200 runs of `test_task_invariants` Lead2b's sequence.
+  - Evidence:
+    - `bcombat_debug_danger_state` read `"stop/fire"` right after the exit.
+    - No bCombat speed snapshot was set.
+    - The speed came back by itself after 4.3–7.5 s.
+  - Effect: a soldier revived inside that window keeps a cover hold (*retained*, "speed lock") until the resume, and the next rejoin releases it. This is the cause of Lead2b's rare failure, which waits only 2 s for the release.
+- Edge case; note it for B2, which replaces this FSM. A guard that keeps `Stop_to_fire` off incapacitated soldiers, who cannot fire, would remove it.
 
 ### 4.6 A locality transfer during a cover move or hold strands nothing — *confirmed (test)*
 

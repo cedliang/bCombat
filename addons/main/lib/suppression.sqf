@@ -130,8 +130,9 @@ bcombat_fnc_react_smoke = {
 
 // Returns "stay", "continue", "move", "smoke", or "" when another reaction may be useful.
 // Native events compare short, hard-cover options. Explicit cover requests use the configured search radii.
+// _trigger names the request in the decision log; it defaults to "incoming fire" or "request".
 bcombat_fnc_evasive_cover = {
-	params ["_unit", "_shooter", ["_incoming", true], ["_requireBearing", false], ["_smokeDistance", -1]];
+	params ["_unit", "_shooter", ["_incoming", true], ["_requireBearing", false], ["_smokeDistance", -1], ["_trigger", ""]];
 
 	if !(
 		[_unit] call bcombat_fnc_is_ai_unit
@@ -285,7 +286,8 @@ bcombat_fnc_evasive_cover = {
 		&& { [_unit, _shooter, _smokeDistance] call bcombat_fnc_react_smoke }
 	) exitWith { "smoke" };
 
-	if !([_unit, "bcombat_fnc_task_move_to_cover", _priority, [_cover, _shooter]] call bcombat_fnc_task_set) exitWith { "" };
+	if (_trigger == "") then { _trigger = ["request", "incoming fire"] select _incoming; };
+	if !([_unit, "bcombat_fnc_task_move_to_cover", _priority, [_cover, _shooter, _trigger]] call bcombat_fnc_task_set) exitWith { "" };
 
 	private _ttl = [25, 45] select ((_cover select 2) == 1);
 	[_unit, _cover select 0, _ttl] call bcombat_fnc_cover_blacklist_add;
