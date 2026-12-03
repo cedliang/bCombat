@@ -4,6 +4,16 @@
 
 bcombat_stop_seq = 0;
 
+// [muzzle height, eye height] above the floor per bCombat stance, for "can this soldier fire over its cover"
+// probes. Measured in VR for a rifleman (B_Soldier_F, MX): FiredMan projectiles spawn 0.27 / 0.92 / 1.40 m
+// up and eyePos sits at 0.38 / 1.05 / 1.53 m. The muzzle values keep a 0.1 m margin, so a round that would
+// graze the top of the cover does not count as a clear shot.
+bcombat_stance_heights = createHashMapFromArray [
+	["Down", [0.17, 0.38]],
+	["Middle", [0.82, 1.05]],
+	["Up", [1.30, 1.53]]
+];
+
 bcombat_fnc_stance_get = {
 	params [["_unit", objNull, [objNull]]];
 
