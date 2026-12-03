@@ -30,6 +30,8 @@ The full procedure lives in [`.agents/skills/bcombat-testing/SKILL.md`](../.agen
 - **Every invariant from `addons/main/AGENTS.md` that a change touches needs a test**, especially restoring AI state on every exit path (preemption, death, locality transfer, `bcombat_enable = false`).
 - Locality and multiplayer behaviour (HC transfer, hearing across machines) belongs in tests that run with `--hc`.
 - Avoid timing flakiness: wait on conditions with deadlines (`BCT_waitUntil`), not fixed sleeps, and give generous but bounded timeouts.
+- Fixture traps seen in practice:
+  - Keep fixtures well inside the VR terrain. A wall placed at y = 8600 did not block `checkVisibility` (`test_initiative`, December 2026).
 - When an engine fact is uncertain (event parameters, command return values), a small probe test that logs the real values is a legitimate deliverable.
 
 ## Comparing builds (`run_tests.py ab`)

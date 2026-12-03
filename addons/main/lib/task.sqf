@@ -19,6 +19,33 @@ bcombat_fnc_has_task = {
 	_handle isEqualType scriptNull && { !scriptDone _handle }
 };
 
+// True when the unit runs a task above initiative priority. Reactions gate on this, not on has_task, so an
+// initiative action never blocks one: a reaction that starts a task preempts it through task_set, and one
+// that issues its own commands first calls bcombat_fnc_task_yield_initiative.
+bcombat_fnc_has_reactive_task = {
+	params ["_unit"];
+
+	[_unit] call bcombat_fnc_has_task
+		&& { ((_unit getVariable ["bcombat_task", []]) param [2, bcombat_task_prio_initiative]) > bcombat_task_prio_initiative }
+};
+
+// True when the unit's running task is a fire task on _enemy.
+bcombat_fnc_task_fires_at = {
+	params ["_unit", "_enemy"];
+
+	([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_fire"
+		&& { ((_unit getVariable ["bcombat_fire_state", createHashMap]) getOrDefault ["enemy", objNull]) == _enemy }
+};
+
+// Ends a running initiative task so that a reaction issuing its own commands owns the unit alone.
+bcombat_fnc_task_yield_initiative = {
+	params ["_unit"];
+
+	if ([_unit] call bcombat_fnc_has_task && { !([_unit] call bcombat_fnc_has_reactive_task) }) then {
+		[_unit] call bcombat_fnc_task_clear;
+	};
+};
+
 bcombat_fnc_task_get_name = {
 	params ["_unit"];
 
@@ -1252,10 +1279,39 @@ bcombat_fnc_task_throw = {
 	[_unit, _thisScript] call bcombat_fnc_task_self_clear;
 };
 
+// Ends a peek walk that is still under way and still ours, leaving the soldier where it stands with no bCombat
+// order behind: a leader goes back to its waypoint or formation, anyone else completes a move to where it is.
+// A walk left running would carry on under nobody's control, and evasive cover would treat it as an order.
+bcombat_fnc_task_peek_stop_walk = {
+	params ["_unit", "_pos"];
+
+	if !(
+		[_unit] call bcombat_fnc_is_ai_unit
+		&& { currentCommand _unit == "MOVE" }
+		&& { [_unit, _pos] call bcombat_fnc_task_cover_order_intact }
+	) exitWith {};
+
+	if (_unit == leader _unit || { _unit == formLeader _unit }) then {
+		_unit doFollow _unit;
+	} else {
+		_unit doMove (ASLToAGL (getPosASL _unit));
+	};
+};
+
 bcombat_fnc_task_peek_cleanup = {
 	params ["_unit", ["_task", []], ["_preempted", false]];
 
+	// The task's own destination, so a peek preempted before its script ran still releases its reservation.
+	private _pos = (_task param [3, []]) param [0, []];
+	if (_pos isNotEqualTo []) then {
+		[_unit, _pos] call bcombat_fnc_task_peek_stop_walk;
+		[_unit, AGLToASL _pos] call bcombat_fnc_cover_blacklist_release;
+	};
 	_unit setVariable ["bcombat_peek_move", nil];
+	if (_unit getVariable ["bcombat_peek_watch", false]) then {
+		_unit setVariable ["bcombat_peek_watch", nil];
+		if (local _unit && { alive _unit }) then { _unit doWatch objNull; };
+	};
 	// Hand the walking stance back unless something else (suppression, a peek, a cover move) took it over.
 	private _stance = ((_task param [3, []]) param [2, ""]);
 	if (
@@ -1273,8 +1329,9 @@ bcombat_fnc_task_peek_cleanup = {
 
 // Initiative peek shift: a short walk along the soldier's cover to a spot that sees the perceived threat.
 // It is deliberate, not an evasion, so TARGET and AUTOTARGET stay on (C2): an enemy who shows on the way
-// is engaged by the engine and the danger queue. On arrival a visible enemy gets a fire task, otherwise
-// the soldier faces the perceived position. Incoming fire hands the soldier back to evasive cover.
+// is engaged by the engine and the danger queue. The walk stops on arrival, when the enemy shows, or after
+// 6 s. A visible enemy then gets a fire task; otherwise the soldier watches the perceived position for a few
+// seconds and the cleanup releases the watch. Incoming fire hands the soldier back to evasive cover.
 bcombat_fnc_task_peek = {
 	params ["_unit", "_task", "_priority", "_args"];
 	_args params [["_pos", []], ["_enemy", objNull], ["_stance", "Middle"], ["_threatASL", []]];
@@ -1285,11 +1342,15 @@ bcombat_fnc_task_peek = {
 		|| { !([_unit] call bcombat_fnc_is_ai_unit) }
 		|| { !([_unit] call bcombat_fnc_can_reposition) }
 	) exitWith {
-		[_unit, _thisScript, false] call bcombat_fnc_task_self_clear;
+		// The cleanup releases the spot reservation the caller may already hold.
+		[_unit, _thisScript] call bcombat_fnc_task_self_clear;
 	};
 
 	[_unit] call bcombat_fnc_stop_clear;
 	_unit setVariable ["bcombat_peek_move", _pos];
+	// Hold the spot for the walk and the look, so a squadmate does not pick it too (initiative_try already
+	// reserved it when it chose the spot; this covers any other caller).
+	[_unit, _pos, 12] call bcombat_fnc_cover_blacklist_add;
 	private _missionStance = toUpper (unitPos _unit);
 	if (_missionStance == "AUTO" || { _missionStance == toUpper (_unit getVariable ["bcombat_stance", ""]) }) then {
 		_unit setUnitPosWeak _stance;
@@ -1320,14 +1381,29 @@ bcombat_fnc_task_peek = {
 			|| { (_moveObserved || { time - _issuedAt > 0.5 }) && { !([_unit, _pos] call bcombat_fnc_task_cover_order_intact) } }
 	};
 
-	private _canAct = [_unit] call bcombat_fnc_is_ai_unit && { alive _enemy };
-	[_unit, _thisScript] call bcombat_fnc_task_self_clear;
-	if (!_canAct) exitWith {};
+	[_unit, _pos] call bcombat_fnc_task_peek_stop_walk;
 
-	if ([_unit, _enemy] call bcombat_fnc_is_visible) then {
+	if (
+		!_seen
+		&& { _threatASL isNotEqualTo [] }
+		&& { [_unit] call bcombat_fnc_is_ai_unit }
+		&& { alive _enemy }
+		&& { !([_unit, _enemy] call bcombat_fnc_is_visible) }
+	) then {
+		_unit doWatch (ASLToAGL _threatASL);
+		_unit setVariable ["bcombat_peek_watch", true];
+		private _lookUntil = time + 3;
+		waitUntil {
+			sleep 0.3;
+			_seen = alive _enemy && { [_unit, _enemy] call bcombat_fnc_is_visible };
+			_seen || { time >= _lookUntil } || { !alive _enemy } || { !([_unit] call bcombat_fnc_is_ai_unit) }
+		};
+	};
+
+	private _fire = [_unit] call bcombat_fnc_is_ai_unit && { alive _enemy } && { [_unit, _enemy] call bcombat_fnc_is_visible };
+	[_unit, _thisScript] call bcombat_fnc_task_self_clear;
+	if (_fire) then {
 		[_unit, "bcombat_fnc_task_fire", bcombat_task_prio_initiative, [_enemy, 1]] call bcombat_fnc_task_set;
-	} else {
-		if (_threatASL isNotEqualTo []) then { _unit doWatch (ASLToAGL _threatASL); };
 	};
 };
 

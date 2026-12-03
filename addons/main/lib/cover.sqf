@@ -143,9 +143,9 @@ bcombat_fnc_cover_blacklist_add = {
 	_result
 };
 
-// Atomically releases any active cover reservation owned by _unit.
+// Atomically releases any active cover reservation owned by _unit, or with _onlyASL only the one at that position.
 bcombat_fnc_cover_blacklist_release = {
-	params [["_unit", objNull, [objNull]]];
+	params [["_unit", objNull, [objNull]], ["_onlyASL", [], [[]]]];
 
 	if (isNull _unit) exitWith {};
 	private _grp = group _unit;
@@ -154,7 +154,10 @@ bcombat_fnc_cover_blacklist_release = {
 	isNil {
 		private _array = _grp getVariable ["bcombat_cover_blacklist", []];
 		if (_array isNotEqualTo []) then {
-			private _filtered = _array select { (_x param [2, objNull]) != _unit };
+			private _filtered = _array select {
+				(_x param [2, objNull]) != _unit
+					|| { _onlyASL isNotEqualTo [] && { ((_x select 0) distanceSqr _onlyASL) > 0.01 } }
+			};
 			if (count _filtered != count _array) then {
 				_grp setVariable ["bcombat_cover_blacklist", _filtered];
 			};
@@ -794,7 +797,10 @@ bcombat_fnc_cover_find_peek_pos = {
 
 			private _down = lineIntersectsSurfaces [[_cx, _cy, _uz + 0.8], [_cx, _cy, _uz - 1.2], _unit, objNull, true, 1, "GEOM", "FIRE"];
 			private _floorZ = if (_down isNotEqualTo []) then { ((_down select 0) select 0) select 2 } else { getTerrainHeightASL [_cx, _cy] };
-			if (abs (_floorZ - _uz) > 0.6) then { continue };
+			// Terrain may rise or fall 0.6 m over the shift. An object surface that far from the feet is the top
+			// of a sandbag row, barrier or crate, not a floor (a building floor sits level with the soldier).
+			private _onObject = _down isNotEqualTo [] && { !isNull ((_down select 0) select 2) || { !isNull ((_down select 0) select 3) } };
+			if (abs (_floorZ - _uz) > ([0.6, 0.3] select _onObject)) then { continue };
 
 			private _candASL = [_cx, _cy, _floorZ];
 			if !([_candASL, _unit] call bcombat_fnc_cover_pos_clear) then { continue };

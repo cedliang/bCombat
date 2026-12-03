@@ -24,7 +24,7 @@ bcombat_fnc_cqb = {
 
 		if (
 			random 1 <= (_unit skill "general")
-			&& { !([_unit] call bcombat_fnc_has_task) }
+			&& { !([_unit] call bcombat_fnc_has_reactive_task) }
 			&& { random 100 > (_unit getVariable ["bcombat_suppression_level", 0]) }
 		) then {
 			private _targets = [_unit, _maxdist, _params] call bcombat_fnc_targets;
@@ -81,7 +81,9 @@ bcombat_fnc_cqb = {
 
 			private _mayFire = [_unit] call bcombat_fnc_may_open_fire;
 			private _focus = [_target, _watchTarget] select (isNull _target);
-			if (!(isNull _focus) && { _mayFire }) then {
+			// Only an idle soldier turns to watch; an initiative task keeps its own aim, and a CQB fire task
+			// below preempts it through task_set.
+			if (!(isNull _focus) && { _mayFire } && { !([_unit] call bcombat_fnc_has_task) }) then {
 				_unit glanceAt _focus;
 				_unit doWatch _focus;
 			};
@@ -93,7 +95,7 @@ bcombat_fnc_cqb = {
 				&& { canFire _unit }
 				&& { _unit ammo (currentWeapon _unit) > 0 }
 				&& { alive _target }
-				&& { !([_unit] call bcombat_fnc_has_task) }
+				&& { !([_unit] call bcombat_fnc_has_reactive_task) }
 				&& { [_unit, _target] call bcombat_fnc_knprec < 2 }
 				&& { [_unit, _target] call bcombat_fnc_relativeDirTo < 104 }
 				&& { [_unit, _target, false] call bcombat_fnc_lof_can_dispatch }

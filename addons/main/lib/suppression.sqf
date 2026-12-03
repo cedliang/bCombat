@@ -107,7 +107,7 @@ bcombat_fnc_react_smoke = {
 	private _throwSmoke = false;
 
 	if (
-		!([_unit] call bcombat_fnc_has_task)
+		!([_unit] call bcombat_fnc_has_reactive_task)
 		&& { random 1 <= ((_unit skill "general") ^ 0.5) }
 		&& { random 100 > (_unit getVariable ["bcombat_suppression_level", 0]) }
 		&& { _dist > 50 }
@@ -354,7 +354,9 @@ bcombat_fnc_react_return_fire = {
 	} else {
 		if (
 			bcombat_allow_suppressive_fire
-			&& { !([_unit] call bcombat_fnc_has_task) }
+			&& { !([_unit] call bcombat_fnc_has_reactive_task) }
+			// An initiative fire task on this shooter already lays the same burst (task_fire_engage, mode 1).
+			&& { !([_unit, _shooter] call bcombat_fnc_task_fires_at) }
 			&& { time >= (_unit getVariable ["bcombat_lof_suppress_until", 0]) }
 			&& { _ang < 75 || { _speed == 0 } }
 			&& { [_unit, _shooter] call bcombat_fnc_knprec < 10 }
@@ -367,6 +369,8 @@ bcombat_fnc_react_return_fire = {
 			} else {
 				bcombat_suppressive_fire_duration select 0
 			};
+			// Standalone suppression issues its own commands, so an initiative action steps aside first.
+			[_unit] call bcombat_fnc_task_yield_initiative;
 			if ([_unit, _shooter, _duration] call bcombat_fnc_suppress) then {
 				"bcombat_stats_suppress" call bcombat_fnc_increment_player_stat;
 			};
@@ -407,7 +411,7 @@ bcombat_fnc_react_watch_six = {
 			&& { _x distance _shooter < ([_x] call bcombat_fnc_weapon_max_range) }
 			&& { (_x getVariable ["bcombat_suppression_level", 0]) <= 50 }
 			&& { time - (_x getVariable ["bcombat_suppression_time", 1]) > bcombat_incoming_bullet_timeout }
-			&& { !([_x] call bcombat_fnc_has_task) }
+			&& { !([_x] call bcombat_fnc_has_reactive_task) }
 			&& { random 100 > (_x getVariable ["bcombat_suppression_level", 0]) }
 			&& { _x ammo (currentWeapon _x) > 0 }
 		) then {
@@ -1599,7 +1603,7 @@ bcombat_fnc_stance_set = {
 				if (!(isNull _enemy) && { _unit distance _enemy < bcombat_stance_prone_min_distance }) then {
 					_st = "Middle";
 				} else {
-					// T6 low-cover prone guard: stay crouched behind low cover/walls/crests where prone (+0.22m) is blocked.
+					// T6 low-cover prone guard: stay crouched behind low cover/walls/crests where the prone muzzle is blocked.
 					private _threatASL = [];
 					if (!isNull _enemy) then {
 						private _anchor = [_unit, _enemy] call bcombat_fnc_get_threat_anchor;
@@ -1616,7 +1620,7 @@ bcombat_fnc_stance_set = {
 						};
 					};
 
-					private _proneClear = [_unit, _threatASL, 0.22, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear;
+					private _proneClear = [_unit, _threatASL, (bcombat_stance_heights get "Down") select 0, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear;
 					_st = ["Middle", "Down"] select _proneClear;
 				};
 			};

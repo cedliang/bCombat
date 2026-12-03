@@ -141,7 +141,8 @@ bcombat_fnc_try_cqb_radar = {
 bcombat_fnc_try_combat_actions = {
 	params ["_unit", "_enemy", ["_holdingCover", false]];
 
-	if ([_unit] call bcombat_fnc_has_task) exitWith {};
+	// A grenade preempts an initiative action through task_set; fast_move and formation keep their own gates.
+	if ([_unit] call bcombat_fnc_has_reactive_task) exitWith {};
 
 	private _throwGrenade = false;
 

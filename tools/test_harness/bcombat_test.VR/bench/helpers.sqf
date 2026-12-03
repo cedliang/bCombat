@@ -34,9 +34,11 @@ BCB_trackShots = {
 	}];
 };
 
-// Build-independent "idle with knowledge": the soldier is in COMBAT, knows an enemy within weapon range,
-// and has no bCombat task, has not fired for 3 s and is standing still. This is the lull the
-// initiative layer targets. bcombat_fnc_task_get_name exists in every build the bench compares.
+// Build-independent "idle with knowledge": the soldier is in COMBAT, perceives an enemy within 400 m, has
+// not fired for 3 s, is standing still and runs no reactive bCombat task. This is the lull the initiative
+// layer targets. Initiative tasks (priority 0, which no older build has) count as idle unless they produce
+// a shot or a move, so the metric cannot improve just because a task is running. bcombat_fnc_task_get_name
+// and the bcombat_task layout [handle, name, priority, args] exist in every build the bench compares.
 BCB_isIdleWithKnowledge = {
 	params ["_unit"];
 	if (!alive _unit || { behaviour _unit != "COMBAT" }) exitWith { false };
@@ -44,7 +46,7 @@ BCB_isIdleWithKnowledge = {
 	if (isNull _enemy) exitWith { false };
 	private _perceived = (_unit targetKnowledge _enemy) param [6, [0, 0, 0]];
 	if (_perceived isEqualTo [0, 0, 0] || { (getPosASL _unit) distance2D _perceived > 400 }) exitWith { false };
-	([_unit] call bcombat_fnc_task_get_name) == ""
+	(([_unit] call bcombat_fnc_task_get_name) == "" || { ((_unit getVariable ["bcombat_task", []]) param [2, 1]) <= 0 })
 		&& { time - (BCB_lastShot getOrDefault [netId _unit, -100]) > 3 }
 		&& { vectorMagnitude (velocity _unit) < 0.5 }
 };

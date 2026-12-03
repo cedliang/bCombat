@@ -375,7 +375,7 @@ private _catCombat = ["bCombat", "Combat & Fire"];
 [
 	"bcombat_allow_initiative",
 	"CHECKBOX",
-	["Initiative in Lulls", "A soldier who knows where the enemy is, but has had nothing to react to for a few seconds, takes one short action: fires or peeks from where it is, lays a short suppressive burst, steps a few metres along its cover to a firing spot, or (for an engage-at-will group leader) hands its target back to the engine's attack. Respects hold-fire, movement locks and HOLD/GUARD/SENTRY waypoints."],
+	["Initiative in Lulls", "A soldier who knows where the enemy is, but has had nothing to react to for a few seconds, takes one short action: fires or peeks from where it is, lays a short suppressive burst, steps a few metres along its cover to a firing spot, or (for an engage-at-will group leader) hands its target back to the engine's attack. Respects hold-fire, movement and targeting locks (PATH, MOVE, FIREWEAPON, TARGET, AUTOTARGET) and HOLD/GUARD/SENTRY waypoints; the step along cover also needs cover enabled (setting and COVER). Any reaction takes over from it."],
 	_catCombat,
 	true,
 	1

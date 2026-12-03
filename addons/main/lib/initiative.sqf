@@ -83,6 +83,49 @@ bcombat_fnc_initiative_target = {
 	_target
 };
 
+// True when a burst at _target can fire at all: bcombat_fnc_suppress refuses any target but the assigned one
+// while the soldier has an assignment.
+bcombat_fnc_initiative_burst_allowed_at = {
+	params ["_unit", "_target"];
+	private _assigned = assignedTarget _unit;
+	isNull _assigned || { _assigned == _target }
+};
+
+// True when the soldier may walk to a peek spot on its own initiative. Never while the engine's ATTACK steers
+// it, a bCombat cover hold or a mission order pins it, the mission or the user has switched cover off, or a
+// formation slot leashes it (orders > formation > initiative).
+bcombat_fnc_initiative_can_shift = {
+	params [["_unit", objNull, [objNull]], ["_engineAttack", false, [false]], ["_holdingCover", false, [false]]];
+
+	!_engineAttack
+		&& { !_holdingCover }
+		&& { bcombat_allow_cover }
+		&& { _unit checkAIFeature "COVER" }
+		&& { [_unit] call bcombat_fnc_can_reposition }
+		&& { unitReady _unit }
+		&& { !((((group _unit) call bcombat_fnc_group_get_waypoint) select 2) in ["HOLD", "GUARD", "SENTRY"]) }
+		// Formation members follow their leader; the leader's own initiative moves the formation.
+		&& { _unit == leader _unit || { _unit == formLeader _unit } || { !([_unit] call bcombat_fnc_in_formation) } }
+};
+
+// True when a stalled soldier may hand its target back to the engine: a group leader the mission lets attack
+// (RED, attack enabled), not pinned by a hold, and not already in an engine ATTACK.
+bcombat_fnc_initiative_can_handback = {
+	params [["_unit", objNull, [objNull]], ["_engineAttack", false, [false]], ["_holdingCover", false, [false]]];
+
+	private _grp = group _unit;
+	!_engineAttack
+		&& { !_holdingCover }
+		&& { bcombat_allow_targeting }
+		&& { _unit == leader _unit }
+		&& { combatMode _grp == "RED" }
+		&& { attackEnabled _grp }
+		&& { _unit checkAIFeature "TARGET" }
+		&& { _unit checkAIFeature "AUTOTARGET" }
+		&& { [_unit] call bcombat_fnc_can_reposition }
+		&& { !(((_grp call bcombat_fnc_group_get_waypoint) select 2) in ["HOLD", "GUARD", "SENTRY"]) }
+};
+
 bcombat_fnc_initiative_try = {
 	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]], ["_holdingCover", false, [false]]];
 
@@ -103,9 +146,12 @@ bcombat_fnc_initiative_try = {
 		|| { time < (_unit getVariable ["bcombat_investigate_until", 0]) }
 		|| { !canFire _unit }
 		|| { !([_unit] call bcombat_fnc_is_in_detail_range) }
-		// Every action aims to engage, so hold-fire, a FIREWEAPON lock or a T7 inhibit means do nothing.
+		// Every action aims to engage, so hold-fire, a FIREWEAPON lock or a T7 inhibit means do nothing. So do
+		// mission TARGET/AUTOTARGET locks: no bCombat task or stop (which own those flags) is running here.
 		|| { !([_unit] call bcombat_fnc_may_open_fire) }
 		|| { !(_unit checkAIFeature "FIREWEAPON") }
+		|| { !(_unit checkAIFeature "TARGET") }
+		|| { !(_unit checkAIFeature "AUTOTARGET") }
 		|| { _unit getVariable ["bcombat_lof_blocked", false] }
 		|| { (_unit ammo (currentWeapon _unit)) <= 0 }
 	) exitWith { "" };
@@ -144,6 +190,7 @@ bcombat_fnc_initiative_try = {
 		&& { _dist > (bcombat_suppressive_fire_distance select 0) }
 		&& { _dist < (bcombat_suppressive_fire_distance select 1) }
 		&& { (([_unit, _target] call bcombat_fnc_get_target_knowledge) select 1) < bcombat_target_memory_seconds }
+		&& { [_unit, _target] call bcombat_fnc_initiative_burst_allowed_at }
 		// One volunteered burst per group every few seconds, so a squad does not fire as one.
 		&& { time - (_grp getVariable ["bcombat_initiative_burst_time", -1e6]) > 4 }
 		&& { [_unit, _threatASL, _target] call bcombat_fnc_initiative_burst_line_open };
@@ -175,14 +222,7 @@ bcombat_fnc_initiative_try = {
 	if ([_unit] call bcombat_fnc_has_task) exitWith { "fire" };
 
 	// 2. Suppressive burst or 3. peek shift, whichever suits this soldier better (B4 can absorb these scores).
-	private _wpType = (_grp call bcombat_fnc_group_get_waypoint) select 2;
-	private _canMove = !_engineAttack
-		&& { [_unit] call bcombat_fnc_can_reposition }
-		&& { !_holdingCover }
-		&& { unitReady _unit }
-		&& { !(_wpType in ["HOLD", "GUARD", "SENTRY"]) }
-		// Formation members follow their leader; the leader's own initiative moves the formation.
-		&& { _unit == leader _unit || { _unit == formLeader _unit } || { !([_unit] call bcombat_fnc_in_formation) } };
+	private _canMove = [_unit, _engineAttack, _holdingCover] call bcombat_fnc_initiative_can_shift;
 
 	private _buddyFiring = ((units _grp) findIf {
 		_x != _unit && { alive _x } && { time - (_x getVariable ["bcombat_fire_time", -1e6]) < 5 }
@@ -196,6 +236,9 @@ bcombat_fnc_initiative_try = {
 			_spot isNotEqualTo []
 			&& { [_unit, "bcombat_fnc_task_peek", bcombat_task_prio_initiative, [_spot select 0, _target, _spot select 1, _threatASL]] call bcombat_fnc_task_set }
 		) then {
+			// Reserve the spot now, not when the task's script first runs, so a squadmate deciding in the same
+			// maintenance sweep cannot pick it too. The task's cleanup releases it.
+			[_unit, _spot select 0, 12] call bcombat_fnc_cover_blacklist_add;
 			_state set [2, "shift"];
 		};
 	};
@@ -209,20 +252,10 @@ bcombat_fnc_initiative_try = {
 
 	// 4. Hand the target back to the engine. Disabling TARGET for a cover sprint ends the engine's attack
 	// plan and nothing revives it, so a leader in an engage-at-will group stays hidden for good. Only
-	// after an attempt that drew no contact, and only where the mission lets the group attack.
-	if (
-		_fails >= 1
-		&& { !_engineAttack }
-		&& { bcombat_allow_targeting }
-		&& { _unit == leader _unit }
-		&& { combatMode _grp == "RED" }
-		&& { attackEnabled _grp }
-		&& { _unit checkAIFeature "TARGET" }
-		&& { _unit checkAIFeature "AUTOTARGET" }
-		&& { [_unit] call bcombat_fnc_can_reposition }
-		&& { !_holdingCover }
-		&& { !(_wpType in ["HOLD", "GUARD", "SENTRY"]) }
-	) exitWith {
+	// after an attempt that drew no contact, and only where the mission lets the group attack. This bare
+	// doTarget is the one command issued outside a task (addons/main/AGENTS.md invariant 4): it starts no
+	// movement and leaves nothing to restore.
+	if (_fails >= 1 && { [_unit, _engineAttack, _holdingCover] call bcombat_fnc_initiative_can_handback }) exitWith {
 		_unit doTarget _target;
 		_state set [2, "handback"];
 		[{ format ["initiative handback unit=%1 target=%2", _unit, _target] }, 6] call bcombat_fnc_debug;
