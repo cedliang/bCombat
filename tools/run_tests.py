@@ -6,6 +6,9 @@ Subcommands:
                  launch one or more ephemeral BrettMayson/Arma3Server containers
                  in parallel (`-j N` / `-j auto`), and verify both SQF assertions
                  and zero Arma 3 runtime script errors.
+  ab             Build two git refs (or the working tree), run the opt-in benchmark
+                 scenarios against each in parallel containers, and write a
+                 markdown comparison plus raw CSV rows.
   seed           One-time interactive seeding of the persistent named Docker volume
                  via native `/steamcmd/steamcmd.sh` for Arma 3 Dedicated Server
                  (233780) and CBA_A3 Workshop (450814997).
@@ -17,6 +20,7 @@ Subcommands:
 from __future__ import annotations
 
 import argparse
+import csv
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import dataclasses
 import getpass
@@ -50,7 +54,7 @@ TIMINGS_CACHE_PATH = TEST_OUT_DIR / "timings.json"
 DEFAULT_IMAGE = "ghcr.io/brettmayson/arma3server/arma3server:latest"
 DEFAULT_VOLUME = "bcombat_arma3_test"
 DEFAULT_TIMEOUT = 120
-SUBCOMMANDS = {"run", "seed", "self-test"}
+SUBCOMMANDS = {"run", "ab", "seed", "self-test"}
 
 # Tests that interact with Headless Client `HC1` when `--hc` is enabled.
 # Kept together on the HC-enabled shard during parallel execution so other shards
@@ -94,6 +98,11 @@ RE_SUITE_DONE = re.compile(
     r"\[BCOMBAT_TEST\]\s+SUITE_DONE\s+total=(\d+)\s+passed=(\d+)\s+failed=(\d+)\s+skipped=(\d+)"
 )
 RE_REGISTERED_TEST = re.compile(r'\[\s*"(test_[A-Za-z0-9_]+)"\s*,\s*"tests\\[^"]+\.sqf"\s*\]')
+RE_REGISTERED_BENCH = re.compile(r'\[\s*"(bench_[A-Za-z0-9_]+)"\s*,\s*"bench\\[^"]+\.sqf"\s*\]')
+# Metric rows emitted by bench/helpers.sqf (BCB_emit): space-separated key=value pairs.
+RE_BENCH_ROW = re.compile(r'\[BCOMBAT_BENCH\]\s+(.+?)"?\s*$')
+BENCH_ID_KEYS: tuple[str, ...] = ("bench", "scenario", "trial", "rep")
+DEFAULT_AB_TIMEOUT = 420
 
 # Arma 3 runtime script error / warning patterns.
 SCRIPT_ERROR_PATTERNS: tuple[re.Pattern[str], ...] = (
@@ -177,6 +186,16 @@ def parse_registered_tests(init_server_path: Path = INIT_SERVER_PATH) -> list[st
     if not tests:
         raise RuntimeError(f"No registered tests found in {init_server_path}")
     return tests
+
+
+def parse_registered_bench(init_server_path: Path = INIT_SERVER_PATH) -> list[str]:
+    """Read the ordered list of opt-in benchmark names from initServer.sqf."""
+    content = init_server_path.read_text(encoding="utf-8")
+    names: list[str] = []
+    for match in RE_REGISTERED_BENCH.finditer(content):
+        if match.group(1) not in names:
+            names.append(match.group(1))
+    return names
 
 
 def filter_tests(tests: Sequence[str], expr: str | None) -> list[str]:
@@ -522,6 +541,133 @@ def merge_reports(
     return merged
 
 
+def parse_bench_rows(lines: Iterable[str]) -> list[dict[str, str]]:
+    """Extract `[BCOMBAT_BENCH] key=value ...` metric rows from RPT/console lines."""
+    rows: list[dict[str, str]] = []
+    for raw_line in lines:
+        match = RE_BENCH_ROW.search(raw_line.rstrip("\r\n"))
+        if not match:
+            continue
+        fields: dict[str, str] = {}
+        for token in match.group(1).split():
+            key, sep, value = token.partition("=")
+            if sep:
+                fields[key] = value
+        if "scenario" in fields:
+            rows.append(fields)
+    return rows
+
+
+def _as_number(value: str) -> float | None:
+    try:
+        return float(value)
+    except ValueError:
+        return None
+
+
+def summarize_values(values: Sequence[str]) -> dict[str, object]:
+    """Summarise one metric across trials.
+
+    Numeric metrics report the mean over trials that produced a number ("na" means the event
+    never happened, e.g. never protected) plus how many did. Anything else is counted by value.
+    """
+    present = [v for v in values if v != "na"]
+    numbers = [_as_number(v) for v in present]
+    if not present:
+        return {"kind": "num", "mean": None, "n": 0, "total": len(values)}
+    if all(n is not None for n in numbers):
+        nums = [float(n) for n in numbers if n is not None]
+        return {"kind": "num", "mean": sum(nums) / len(nums), "n": len(nums), "total": len(values)}
+    counts: dict[str, int] = {}
+    for v in values:
+        counts[v] = counts.get(v, 0) + 1
+    return {"kind": "cat", "counts": counts, "total": len(values)}
+
+
+def format_summary(summary: dict[str, object] | None) -> str:
+    if summary is None:
+        return "–"
+    if summary["kind"] == "num":
+        if summary["mean"] is None:
+            return f"na (0/{summary['total']})"
+        text = f"{float(summary['mean']):.2f}"  # type: ignore[arg-type]
+        if summary["n"] != summary["total"]:
+            text += f" ({summary['n']}/{summary['total']})"
+        return text
+    counts: dict[str, int] = summary["counts"]  # type: ignore[assignment]
+    return ", ".join(f"{k}×{v}" for k, v in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
+
+
+def build_ab_report(
+    labels: tuple[str, str],
+    rows_by_label: dict[str, list[dict[str, str]]],
+    *,
+    header_lines: Sequence[str] = (),
+) -> str:
+    """Render a markdown comparison table: one row per (bench, scenario, metric)."""
+    base_label, head_label = labels
+    order: list[tuple[str, str, str]] = []
+    values: dict[tuple[str, str, str], dict[str, list[str]]] = {}
+    for label in labels:
+        for row in rows_by_label.get(label, []):
+            bench = row.get("bench", "?")
+            scenario = row.get("scenario", "?")
+            for metric, value in row.items():
+                if metric in BENCH_ID_KEYS:
+                    continue
+                key = (bench, scenario, metric)
+                if key not in values:
+                    values[key] = {}
+                    order.append(key)
+                values[key].setdefault(label, []).append(value)
+
+    lines = ["# bCombat A/B benchmark", ""]
+    lines.extend(header_lines)
+    current_bench = None
+    for key in order:
+        bench, scenario, metric = key
+        if bench != current_bench:
+            current_bench = bench
+            lines += [
+                "",
+                f"## {bench}",
+                "",
+                f"| Scenario | Metric | {base_label} | {head_label} | Δ |",
+                "| --- | --- | --- | --- | --- |",
+            ]
+        per_label = values[key]
+        base = summarize_values(per_label[base_label]) if base_label in per_label else None
+        head = summarize_values(per_label[head_label]) if head_label in per_label else None
+        delta = ""
+        if (
+            base and head and base["kind"] == "num" and head["kind"] == "num"
+            and base["mean"] is not None and head["mean"] is not None
+        ):
+            delta = f"{float(head['mean']) - float(base['mean']):+.2f}"  # type: ignore[arg-type]
+        lines.append(
+            f"| {scenario} | {metric} | {format_summary(base)} | {format_summary(head)} | {delta} |"
+        )
+    lines.append("")
+    return "\n".join(lines)
+
+
+def write_ab_csv(path: Path, rows_by_label: dict[str, list[dict[str, str]]]) -> None:
+    """Write every raw metric row with its build label, for analysis elsewhere."""
+    keys: list[str] = ["build", *BENCH_ID_KEYS]
+    for rows in rows_by_label.values():
+        for row in rows:
+            for k in row:
+                if k not in keys:
+                    keys.append(k)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=keys)
+        writer.writeheader()
+        for label, rows in rows_by_label.items():
+            for row in rows:
+                writer.writerow({"build": label, **row})
+
+
 def _hemtt_env() -> dict[str, str]:
     """Return environment for HEMTT, falling back to /tmp if XDG_DATA_HOME is read-only."""
     env = os.environ.copy()
@@ -538,11 +684,12 @@ def _hemtt_env() -> dict[str, str]:
     return env
 
 
-def run_hemtt_build() -> None:
-    print("[run_tests] Building mod with `hemtt build --no-bin`...")
+def run_hemtt_build(project_dir: Path = REPO_ROOT) -> None:
+    where = "" if project_dir == REPO_ROOT else f" in {project_dir}"
+    print(f"[run_tests] Building mod with `hemtt build --no-bin`{where}...")
     proc = subprocess.run(
         ["hemtt", "build", "--no-bin"],
-        cwd=REPO_ROOT,
+        cwd=project_dir,
         env=_hemtt_env(),
         check=False,
     )
@@ -797,13 +944,19 @@ def _run_single_shard(
     active_containers: set[str],
     containers_lock: threading.Lock,
     cancel_event: threading.Event,
+    mod_dir: Path = HEMTT_BUILD_DIR,
+    label: str | None = None,
 ) -> ShardResult:
     """Execute one test shard in an isolated Docker container and parse its RPT output."""
-    container_name = (
-        f"bcombat-test-{run_id}-s{spec.index}" if multi_shard else f"bcombat-test-{run_id}"
-    )
+    if label:
+        container_name = f"bcombat-test-{run_id}-{label}"
+        prefix = f"[{label}] "
+    else:
+        container_name = (
+            f"bcombat-test-{run_id}-s{spec.index}" if multi_shard else f"bcombat-test-{run_id}"
+        )
+        prefix = f"[S{spec.index}] " if multi_shard else ""
     hc_count = "1" if spec.use_hc else "0"
-    prefix = f"[S{spec.index}] " if multi_shard else ""
 
     docker_cmd = [
         "docker",
@@ -820,7 +973,7 @@ def _run_single_shard(
         "-v",
         f"{volume}:/arma3/server",
         "-v",
-        f"{HEMTT_BUILD_DIR}:/arma3/server/mods/@bcombat:ro",
+        f"{mod_dir}:/arma3/server/mods/@bcombat:ro",
         "-v",
         f"{SERVER_CFG_PATH}:/arma3/server/configs/test.cfg:ro",
         "-v",
@@ -831,7 +984,7 @@ def _run_single_shard(
     ]
 
     with print_lock:
-        if multi_shard:
+        if multi_shard or label:
             print(
                 f"{prefix}Starting `{container_name}` (hc={hc_count}, tests={len(spec.tests)}: "
                 f"{', '.join(spec.tests)})...",
@@ -1162,6 +1315,205 @@ def cmd_run(args: argparse.Namespace) -> int:
         shutil.rmtree(run_dir, ignore_errors=True)
 
 
+WORKTREE_REF = "."
+
+
+@dataclasses.dataclass
+class AbBuild:
+    label: str
+    ref: str
+    description: str
+    mod_dir: Path
+    worktree: Path | None
+
+
+def _git(*args: str, cwd: Path = REPO_ROOT) -> str:
+    proc = subprocess.run(
+        ["git", *args],
+        cwd=cwd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"`git {' '.join(args)}` failed: {proc.stderr.strip()}")
+    return proc.stdout.strip()
+
+
+def _prepare_ab_build(label: str, ref: str, tmp_root: Path, *, no_build: bool) -> AbBuild:
+    """Build one side of an A/B run: the working tree as-is, or a git ref in a temporary worktree."""
+    if ref == WORKTREE_REF:
+        sha = _git("rev-parse", "--short", "HEAD")
+        dirty = bool(_git("status", "--porcelain", "--untracked-files=no"))
+        description = f"working tree ({sha}{' + uncommitted changes' if dirty else ''})"
+        if not no_build:
+            run_hemtt_build()
+        mod_dir = HEMTT_BUILD_DIR
+        worktree = None
+    else:
+        sha = _git("rev-parse", "--verify", f"{ref}^{{commit}}")
+        subject = _git("log", "-1", "--format=%s", sha)
+        worktree = tmp_root / label
+        print(f"[run_tests] Checking out `{ref}` ({sha[:7]}) for {label}...")
+        _git("worktree", "add", "--detach", str(worktree), sha)
+        run_hemtt_build(worktree)
+        mod_dir = worktree / ".hemttout" / "build"
+        description = f"`{ref}` ({sha[:7]} {subject})"
+
+    if not (mod_dir / "addons" / "bcombat_main.pbo").is_file():
+        raise RuntimeError(f"Built mod PBO for {label} not found under {mod_dir}.")
+    return AbBuild(label=label, ref=ref, description=description, mod_dir=mod_dir, worktree=worktree)
+
+
+def cmd_ab(args: argparse.Namespace) -> int:
+    """Run the opt-in benchmark scenarios against two builds and compare their metrics."""
+    try:
+        benches = parse_registered_bench(INIT_SERVER_PATH)
+        if not benches:
+            raise RuntimeError(f"No benchmarks registered in the `_bench` list of {INIT_SERVER_PATH}.")
+        selected = filter_tests(benches, args.filter)
+        repeat = max(1, int(args.repeat))
+        jobs = resolve_jobs(args.jobs)
+        check_docker_available()
+        if not docker_volume_exists(args.volume):
+            raise RuntimeError(
+                f"Docker volume `{args.volume}` does not exist. "
+                f"Run `python3 tools/run_tests.py seed --volume {args.volume}` first."
+            )
+    except RuntimeError as exc:
+        print(f"[run_tests] ERROR: {exc}", file=sys.stderr)
+        return 2
+
+    run_id = uuid.uuid4().hex[:8]
+    out_dir = TEST_OUT_DIR / "ab" / run_id
+    out_dir.mkdir(parents=True, exist_ok=True)
+    tmp_root = Path(tempfile.mkdtemp(prefix=f"bcombat_ab_{run_id}_"))
+    builds: list[AbBuild] = []
+
+    try:
+        try:
+            for label, ref in (("base", args.base), ("head", args.head)):
+                builds.append(_prepare_ab_build(label, ref, tmp_root, no_build=args.no_build))
+        except RuntimeError as exc:
+            print(f"[run_tests] ERROR: {exc}", file=sys.stderr)
+            return 2
+
+        # Both builds run the same scenarios: the bench files come from this checkout.
+        pbo_path = out_dir / "bench.VR.pbo"
+        pack_pbo(MISSION_SRC_DIR, pbo_path, overrides={"test_manifest.sqf": render_test_manifest(selected)})
+        spec = ShardSpec(index=1, tests=list(selected), use_hc=False, est_weight=0.0)
+
+        # Interleave base and head so both see the same host load.
+        runs = [(build, rep) for rep in range(1, repeat + 1) for build in builds]
+        workers = max(1, min(jobs, len(runs)))
+        print(
+            f"[run_tests] A/B run {run_id}: {', '.join(selected)} × {repeat} repeat(s) per build, "
+            f"{workers} container(s) at a time..."
+        )
+
+        start_time = time.monotonic()
+        print_lock = threading.Lock()
+        containers_lock = threading.Lock()
+        active_containers: set[str] = set()
+        cancel_event = threading.Event()
+        results: list[tuple[AbBuild, int, ShardResult]] = []
+        try:
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                futures = {
+                    pool.submit(
+                        _run_single_shard,
+                        spec,
+                        run_id=run_id,
+                        pbo_path=pbo_path,
+                        image=args.image,
+                        volume=args.volume,
+                        timeout=args.timeout,
+                        verbose=args.verbose,
+                        multi_shard=True,
+                        print_lock=print_lock,
+                        active_containers=active_containers,
+                        containers_lock=containers_lock,
+                        cancel_event=cancel_event,
+                        mod_dir=build.mod_dir,
+                        label=f"{build.label}-r{rep}",
+                    ): (build, rep)
+                    for build, rep in runs
+                }
+                for fut in as_completed(futures):
+                    build, rep = futures[fut]
+                    results.append((build, rep, fut.result()))
+        except KeyboardInterrupt:
+            cancel_event.set()
+            print("\n[run_tests] Interrupted by user; stopping container(s)...", file=sys.stderr)
+            with containers_lock:
+                names = list(active_containers)
+            for cname in names:
+                _stop_container(cname)
+            return 130
+        elapsed = time.monotonic() - start_time
+
+        rows_by_label: dict[str, list[dict[str, str]]] = {b.label: [] for b in builds}
+        problems: list[str] = []
+        for build, rep, res in sorted(results, key=lambda r: (r[1], r[0].label)):
+            tag = f"{build.label}-r{rep}"
+            (out_dir / f"{tag}.log").write_text("".join(res.captured_lines), encoding="utf-8")
+            rows = parse_bench_rows(res.captured_lines)
+            for row in rows:
+                row["rep"] = str(rep)
+            rows_by_label[build.label].extend(rows)
+            report = res.report
+            if report.timed_out or not report.suite_done:
+                problems.append(f"{tag}: did not finish (timed_out={report.timed_out})")
+            problems.extend(f"{tag}: {item}" for item in report.failed)
+            problems.extend(f"{tag}: script error: {err.strip()}" for err in report.script_errors[:5])
+            if not rows:
+                problems.append(f"{tag}: emitted no benchmark rows")
+
+        header = [f"- **{b.label}**: {b.description}" for b in builds]
+        header += [
+            f"- Benchmarks: {', '.join(selected)}. {repeat} container(s) per build, {elapsed:.0f} s wall clock.",
+            "- Cells are means over all trials. `(n/N)` means only n of N trials produced a value "
+            "(for example, the rest were never protected). Δ is head minus base.",
+            "- Live scenarios vary from run to run. Use `--repeat`, or an A/A run (same ref twice), to judge noise.",
+        ]
+        if problems:
+            header.append(f"- **Run problems ({len(problems)})**, so read the numbers with care:")
+            header += [f"  - {p}" for p in problems]
+        else:
+            header.append("- Run health: every container finished with no fixture failures and no script errors.")
+
+        markdown = build_ab_report(("base", "head"), rows_by_label, header_lines=header)
+        report_path = out_dir / "report.md"
+        csv_path = out_dir / "rows.csv"
+        report_path.write_text(markdown, encoding="utf-8")
+        write_ab_csv(csv_path, rows_by_label)
+        if args.report:
+            Path(args.report).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(report_path, args.report)
+        if args.csv:
+            Path(args.csv).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(csv_path, args.csv)
+
+        print("\n" + markdown)
+        print(f"[run_tests] Report: {args.report or report_path}")
+        print(f"[run_tests] Raw rows: {args.csv or csv_path}")
+        print(f"[run_tests] Container logs: {out_dir}")
+        return 1 if problems else 0
+    finally:
+        for build in builds:
+            if build.worktree is not None:
+                try:
+                    _git("worktree", "remove", "--force", str(build.worktree))
+                except RuntimeError as exc:
+                    print(f"[run_tests] WARNING: {exc}", file=sys.stderr)
+        shutil.rmtree(tmp_root, ignore_errors=True)
+        try:
+            _git("worktree", "prune")
+        except RuntimeError:
+            pass
+
+
 def _run_parser_unit_tests() -> None:
     """Verify RPT log parsing, sharding, filtering, and merge verdict logic."""
     # 1. Clean pass with skip (diag_log quoted format) -> PASS without --hc, FAIL with --hc
@@ -1310,6 +1662,41 @@ def _run_parser_unit_tests() -> None:
     m_missing = merge_reports([s1], expected_tests=["test_smoke_init", "test_hc_locality", "test_tasks"])
     assert not m_missing.is_success(require_hc=True), "Missing expected test must fail merged verdict"
     assert any("test_tasks: missing" in f for f in m_missing.failed)
+
+    # 9. Opt-in benchmarks are registered separately and never join the default suite.
+    benches = parse_registered_bench(INIT_SERVER_PATH)
+    assert "bench_evasive_cover" in benches, f"Expected bench_evasive_cover in {benches}"
+    assert not set(benches) & set(registered), "Benchmarks must not be registered as default tests"
+    assert filter_tests(benches, "evasive") == ["bench_evasive_cover"]
+
+    # 10. Benchmark metric rows (quoted diag_log format), summaries and the A/B table.
+    bench_log = [
+        '20:00:01 "[BCOMBAT_TEST] SUITE_START"',
+        '20:00:02 "[BCOMBAT_BENCH] bench=bench_x scenario=s1 trial=0 coverTask=1 tProtected=1.5 endStance=CROUCH"',
+        '20:00:02 "[BCOMBAT_BENCH] bench=bench_x scenario=s1 trial=1 coverTask=0 tProtected=na endStance=PRONE"',
+        "20:00:03 unrelated line with [BCOMBAT_BENCH] but no scenario",
+        '20:00:04 "[BCOMBAT_TEST] PASS bench_x"',
+    ]
+    rows_a = parse_bench_rows(bench_log)
+    assert len(rows_a) == 2, f"Expected 2 bench rows, got {rows_a}"
+    assert rows_a[1] == {
+        "bench": "bench_x", "scenario": "s1", "trial": "1", "coverTask": "0", "tProtected": "na", "endStance": "PRONE"
+    }, f"Unexpected bench row: {rows_a[1]}"
+    t_prot = summarize_values(["1.5", "na"])
+    assert t_prot["kind"] == "num" and t_prot["n"] == 1 and t_prot["total"] == 2
+    assert format_summary(t_prot) == "1.50 (1/2)", format_summary(t_prot)
+    assert format_summary(summarize_values(["na", "na"])) == "na (0/2)"
+    assert format_summary(summarize_values(["CROUCH", "PRONE", "PRONE"])) == "PRONE×2, CROUCH×1"
+    rows_b = [
+        {"bench": "bench_x", "scenario": "s1", "trial": "0", "coverTask": "1", "tProtected": "2.5", "endStance": "PRONE"},
+    ]
+    table = build_ab_report(("base", "head"), {"base": rows_a, "head": rows_b})
+    assert "| s1 | coverTask | 0.50 | 1.00 | +0.50 |" in table, table
+    assert "| s1 | tProtected | 1.50 (1/2) | 2.50 | +1.00 |" in table, table
+    assert "| s1 | endStance | CROUCH×1, PRONE×1 | PRONE×1 |  |" in table, table
+    assert "| s1 | trial |" not in table, "Identity columns must not be reported as metrics"
+    never = build_ab_report(("base", "head"), {"base": [rows_a[1]], "head": rows_b})
+    assert "| s1 | tProtected | na (0/1) | 2.50 |  |" in never, never
 
 
 def cmd_self_test(_args: argparse.Namespace) -> int:
@@ -1501,6 +1888,57 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"Named Docker volume mounted at /arma3/server (default: {default_volume} or $BCOMBAT_ARMA3_VOLUME).",
     )
     p_run.set_defaults(func=cmd_run)
+
+    # ab
+    p_ab = subparsers.add_parser(
+        "ab",
+        help="Compare two builds on the opt-in benchmark scenarios and write a markdown + CSV report.",
+    )
+    p_ab.add_argument("--base", default="master", help="Git ref for the baseline build (default: master).")
+    p_ab.add_argument(
+        "--head",
+        default=WORKTREE_REF,
+        help="Git ref for the candidate build, or `.` for the working tree as it is (default: `.`).",
+    )
+    p_ab.add_argument(
+        "-k",
+        "--filter",
+        metavar="EXPR",
+        help="Run only benchmarks matching comma-separated case-insensitive substrings.",
+    )
+    p_ab.add_argument("--repeat", type=int, default=1, help="Containers per build (default: 1).")
+    p_ab.add_argument(
+        "-j",
+        "--jobs",
+        default="auto",
+        metavar="N|auto",
+        help="Containers to run at once across both builds (default: auto).",
+    )
+    p_ab.add_argument(
+        "--no-build",
+        action="store_true",
+        help="Reuse `.hemttout/build` for a `.` side instead of rebuilding. Git refs are always built.",
+    )
+    p_ab.add_argument(
+        "--timeout",
+        type=int,
+        default=DEFAULT_AB_TIMEOUT,
+        help=f"Maximum wall-clock seconds per container (default: {DEFAULT_AB_TIMEOUT}).",
+    )
+    p_ab.add_argument("--verbose", action="store_true", help="Stream all Arma 3 container output live.")
+    p_ab.add_argument("--report", metavar="PATH", help="Also copy the markdown report to PATH.")
+    p_ab.add_argument("--csv", metavar="PATH", help="Also copy the raw metric rows (CSV) to PATH.")
+    p_ab.add_argument(
+        "--image",
+        default=default_image,
+        help=f"Docker image (default: {default_image} or $BCOMBAT_ARMA3_IMAGE).",
+    )
+    p_ab.add_argument(
+        "--volume",
+        default=default_volume,
+        help=f"Named Docker volume mounted at /arma3/server (default: {default_volume} or $BCOMBAT_ARMA3_VOLUME).",
+    )
+    p_ab.set_defaults(func=cmd_ab)
 
     # seed
     p_seed = subparsers.add_parser(

@@ -412,6 +412,16 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 ### Theme H — Quality, tooling & configuration
 
 #### H1. Behaviour metrics & A/B "arena" — ★★★ (for the project) · M · High
+
+**Status: ⏳ In progress.** The build-versus-build part exists; the rest of the proposal below is still open.
+
+**Implemented** (branch `ab_arena`):
+- `python3 tools/run_tests.py ab --base <ref> --head <ref|.>` builds each side (a git ref in a temporary worktree, or `.` for the working tree), runs the opt-in benchmark scenarios against both in parallel containers, and writes a markdown table plus raw CSV rows to `.hemttout/test/ab/<run_id>/`.
+- Benchmarks live in `tools/test_harness/bcombat_test.VR/bench/` and are listed in the separate `_bench` array in `initServer.sqf`, so the default suite never runs them. They emit `[BCOMBAT_BENCH] key=value` rows and assert only fixture sanity.
+- First benchmark, `bench_evasive_cover`: exposed, running, sheltered and low-barrier soldiers under one close pass, a hit, sustained passes and an ordered move into shelter, plus a live 40 m duel. Metrics: time to first protection (build-independent FIRE-LOD ray), exposed and prone fractions, cover and fire tasks, distance moved, ordered-move arrival, rounds fired.
+- An A/A run (master against master plus the bench files) matched exactly on every scripted scenario. The live duel did not: exposed fraction was 0.97 on one side and 0.58 on the other with identical code, so live scenarios need several `--repeat` runs and an A/A baseline before a difference means anything.
+
+**Not done yet:** bCombat against vanilla via `bcombat_allowed_sides`, settings preset A against B, real-terrain missions, the squad-level metrics (stalls, friendly fire, casualties, kill ratio) and H5 script-time budgets.
 - **Scenarios** (extend `tools/test_harness/bcombat_test.VR` and add one or two real-terrain missions): open-field ambush, wall-and-bush duel, halted squad in contact, building assault, night contact, grenade into cover, player-led halt.
 - **Metrics per run**:
   - time-to-cover after first crack

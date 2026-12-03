@@ -1,0 +1,49 @@
+// Shared helpers for opt-in A/B benchmark scenarios (`run_tests.py ab`).
+// Benchmarks measure behaviour and emit metrics. They assert only fixture sanity, never outcomes,
+// because the same scenario runs against two different builds.
+// Keep scenarios to bCombat entry points that exist in every build you compare.
+
+// Emits one metric row: [BCOMBAT_BENCH] bench=<name> scenario=<id> trial=<n> key=value ...
+// Values must not contain spaces. Use 0/1 for flags and "na" for "not applicable / never".
+BCB_emit = {
+	params ["_scenario", "_trial", "_pairs"];
+	diag_log format [
+		"[BCOMBAT_BENCH] bench=%1 scenario=%2 trial=%3 %4",
+		BCT_currentTest, _scenario, _trial,
+		(_pairs apply { format ["%1=%2", _x select 0, _x select 1] }) joinString " "
+	];
+};
+
+// Build-independent exposure: a FIRE-LOD ray from the shooter's eyes to the target's chest,
+// or to a low point when the target is prone. Never uses bCombat's own cover helpers.
+BCB_isExposed = {
+	params ["_unit", "_shooter"];
+	private _height = [1.0, 0.35] select (stance _unit == "PRONE");
+	private _target = (getPosASL _unit) vectorAdd [0, 0, _height];
+	(lineIntersectsSurfaces [eyePos _shooter, _target, _unit, _shooter, true, 1, "FIRE", "GEOM"]) isEqualTo []
+};
+
+// A soldier who must not take part in the fight: no weapons, no damage, no AUTOCOMBAT.
+BCB_prepUnarmed = {
+	params ["_unit"];
+	_unit allowDamage false;
+	_unit allowFleeing 0;
+	removeAllWeapons _unit;
+	_unit disableAI "AUTOCOMBAT";
+	(group _unit) setBehaviour "COMBAT";
+	(group _unit) setCombatMode "BLUE";
+};
+
+// A measured close pass, as delivered by the engine's Suppressed EH. Builds whose
+// bullet_incoming takes three arguments ignore the proximity.
+BCB_closePass = {
+	params ["_unit", "_shooter"];
+	_unit setVariable ["bcombat_suppression_time", -999];
+	[_unit, _shooter, getPosATL _shooter, 1] call bcombat_fnc_bullet_incoming;
+};
+
+// A rifle hit as the engine's Hit EH reports it: source and instigator are the shooter.
+BCB_hit = {
+	params ["_unit", "_shooter"];
+	[_unit, _shooter, 0.2, _shooter] call bcombat_fnc_eh_hit;
+};

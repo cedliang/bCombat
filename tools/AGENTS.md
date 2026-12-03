@@ -32,6 +32,15 @@ The full procedure lives in [`.agents/skills/bcombat-testing/SKILL.md`](../.agen
 - Avoid timing flakiness: wait on conditions with deadlines (`BCT_waitUntil`), not fixed sleeps, and give generous but bounded timeouts.
 - When an engine fact is uncertain (event parameters, command return values), a small probe test that logs the real values is a legitimate deliverable.
 
+## Comparing builds (`run_tests.py ab`)
+
+- `python3 tools/run_tests.py ab --base master --head .` compares the working tree with master on the opt-in benchmarks. `--head` and `--base` take any git ref; `--repeat N` runs N containers per build; `-k` filters benchmarks. The report and CSV land in `.hemttout/test/ab/<run_id>/`.
+- Use it whenever a change is meant to alter behaviour. Quote the table, not impressions, in the PR or roadmap entry.
+- Benchmarks go in `bcombat_test.VR/bench/bench_<feature>.sqf` and are registered in the `_bench` array of `initServer.sqf`, never in `_tests`.
+  - Load `bench\helpers.sqf`, emit metrics with `BCB_emit`, and measure exposure with `BCB_isExposed`, which does not depend on bCombat's own cover code.
+  - Assert only fixture sanity. The same file runs against both builds, so only call bCombat entry points that exist in both.
+  - Scripted stimuli are deterministic. Live firefights are not: run an A/A comparison (same ref twice) and several `--repeat`s before trusting a live difference.
+
 ## Harness code (`run_tests.py`)
 
 - Use the Python standard library only.

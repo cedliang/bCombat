@@ -61,6 +61,7 @@ Build: `hemtt check && hemtt build --no-bin` (HEMTT ≥ 1.22; PBO prefix `x\bcom
    - Tier 3: `python3 tools/run_tests.py --hc -j auto`.
 
    A run passes only with **zero RPT script errors** and `test_hc_locality` passing. Add or extend a VR test for every behaviour or invariant you touch.
+   - For a behaviour change, also compare against master with `python3 tools/run_tests.py ab --base master --head .` and add or extend a benchmark when none covers the behaviour (see `tools/AGENTS.md`).
 5. **Update the docs** after the change: mark the roadmap item's status, record what was *actually* implemented and any deviations, and update `readme.md` and settings descriptions when the user-facing surface changes.
 6. **Report honestly**: what was verified automatically, what still needs a human playtest (UI, feel, SP and hosted MP; see the manual release matrix in `docs/refactor_roadmap.md` §2), and any engine facts you could not confirm.
 

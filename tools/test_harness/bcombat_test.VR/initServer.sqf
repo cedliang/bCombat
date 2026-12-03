@@ -34,12 +34,18 @@ private _tests = [
 	["test_combat_stress", "tests\test_combat_stress.sqf"]
 ];
 
+// Opt-in A/B benchmarks for `run_tests.py ab`. They measure behaviour and are never part of the
+// default suite; a manifest must name them.
+private _bench = [
+	["bench_evasive_cover", "bench\bench_evasive_cover.sqf"]
+];
+
 // Optional per-shard test manifest injected into ephemeral PBOs by tools/run_tests.py (-j / -k).
 if (fileExists "test_manifest.sqf") then {
 	private _manifest = call compile preprocessFileLineNumbers "test_manifest.sqf";
 	if (_manifest isEqualType [] && { count _manifest > 0 }) then {
 		private _byName = createHashMap;
-		{ _byName set [_x select 0, _x]; } forEach _tests;
+		{ _byName set [_x select 0, _x]; } forEach (_tests + _bench);
 		private _ordered = [];
 		{
 			private _entry = _byName get _x;

@@ -54,6 +54,24 @@ Run tiers in order during any refactor:
    - Shard balancing uses LPT (Longest-Processing-Time-First) bin-packing fed by measured durations cached in `.hemttout/test/timings.json`, and automatically colocates all HC-aware tests (`test_settings_init`, `test_hc_locality`, `test_mp_hearing`) onto a single HC-enabled shard with non-HC warmup tests ordered ahead of HC assertions.
    - When `--save-log PATH` is passed with `-j > 1`, `PATH` receives all shards in deterministic order separated by `===== SHARD i/N (...) =====` headers.
 
+## A/B Behaviour Benchmarks (`run_tests.py ab`)
+
+The regression suite proves nothing broke; it cannot show whether behaviour got better. For that, compare two builds on the opt-in benchmarks:
+
+```bash
+# Working tree against master, two containers per build
+python3 tools/run_tests.py ab --base master --head . --repeat 2
+
+# Two refs, one benchmark, report copied somewhere durable
+python3 tools/run_tests.py ab --base master --head my_branch -k evasive --report /tmp/ab.md --csv /tmp/ab.csv
+```
+
+- Each git ref is checked out into a temporary worktree and built there; `.` uses the working tree (`--no-build` reuses `.hemttout/build` for it).
+- The benchmark scenarios always come from the current checkout, so both builds receive identical stimuli.
+- Output: a markdown table per benchmark (base, head, Δ = head − base) and raw rows as CSV, plus each container's log, under `.hemttout/test/ab/<run_id>/`. The command exits non-zero if any container timed out, failed a fixture assertion or logged a script error.
+- Benchmarks live in `tools/test_harness/bcombat_test.VR/bench/` and are registered in the `_bench` array of `initServer.sqf`, so the default suite never runs them. See `tools/AGENTS.md` for how to write one.
+- Live scenarios are noisy. Run an A/A comparison (same ref on both sides) to see the noise before reading a difference.
+
 ## Prerequisites & One-Time Seeding
 
 Tier 3 uses the `BrettMayson/Arma3Server` Docker image (`ghcr.io/brettmayson/arma3server/arma3server:latest`, overridable via `--image` or `BCOMBAT_ARMA3_IMAGE`) backed by a persistent named Docker volume (`bcombat_arma3_test`, overridable via `--volume` or `BCOMBAT_ARMA3_VOLUME`). Note: use `:latest` (which includes native `/steamcmd/steamcmd.sh`), not `:v2` (whose legacy `ValvePython/steam` login protocol is rejected by Steam).
