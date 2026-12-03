@@ -128,7 +128,8 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
   - `task_rejoin`'s hold test, `can_reposition` (`predicates.sqf:139-143`) and `task_cover_order_intact` all accept any `STOP` while a handoff exists.
   - The release path then `doFollow`s the anchor (`task.sqf:811-818`).
 - **Violates** the charter's "mission `doStop`" rule and invariant 2 (`can_reposition` respects mission `STOP`).
-- **Not fixed here.** B3a's first acceptance test. A fix needs bCombat to notice that the order changed: either a `CommandChanged` EH (B6), or remembering the frame in which bCombat issued its own `doStop` and treating any later stop as foreign. *Verify*: whether `CommandChanged` fires for a repeated `STOP` command.
+- **Not fixed here.** B3a's first acceptance test. A fix needs bCombat to notice that the order changed: either a `CommandChanged` EH (B6), or remembering the frame in which bCombat issued its own `doStop` and treating any later stop as foreign.
+- **Resolved (VR probe, December 2026, two copies)**: `CommandChanged` is a group EH. A `STOP` issued to a soldier already in `STOP` fires it as `"NO CMD"`, then `"STOP"` in the next frame, and the soldier's `currentCommand` is `""` in the `"NO CMD"` frame. A leader-radio `commandStop` during a hold is overridden the same way, 3.2 s later. The planned fix is commit 4 of B3a step 1 (`checkpoint_roadmap_2026_12.md`).
 
 ### 4.2 `bcombat_enable = false` kept the hold's `STOP` until re-enabled — *confirmed (probe)*, ✅ fixed
 

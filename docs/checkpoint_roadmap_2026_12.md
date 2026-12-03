@@ -264,7 +264,7 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 
 ##### B3a. Action ownership: one owner per soldier, claims instead of script handles — ★★★ · M–L · Med–High
 
-**Status: ⏳ Pending.** Proposed as the next architectural milestone, before Wave 2. Supporting inventory: [`command_ownership.md`](command_ownership.md).
+**Status: ⏳ Planned.** Step 1 has an implementation plan (*B3a step 1: implementation plan*, below), on branch `b3a_step1`. Supporting inventory: [`command_ownership.md`](command_ownership.md).
 
 **Problem.**
 - **bCombat decides whether a soldier is free from a running script.** `has_task` and `task_check_priority` (`task.sqf:10-20`, `63-83`) check `scriptDone` on the task's handle. Engine state that outlives the script has to live in side records that other modules must recognise (`command_ownership.md` §3).
@@ -317,7 +317,7 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
    It needs inputs about conflicts, not about tactics.
 4. **Superseded-order detection belongs to the owner**, not to each module.
    - First version: remember the command and destination bCombat issued, and compare them where today's code already polls.
-   - B6's `CommandChanged` EH can replace the polling later. *Verify*: whether it fires when a `STOP` is issued to a unit already in `STOP`. That is the case behind the first defect above.
+   - B6's `CommandChanged` EH can replace the polling later. *Resolved (VR probe, December 2026)*: it is a group EH, and a `STOP` issued to a unit already in `STOP` fires it as `"NO CMD"` then `"STOP"`. See the step 1 plan below.
 5. **The decision-log slice of H2**: a per-unit ring buffer of transitions, `[time, activity, phase, trigger, outcome, reason]`. It goes in the dev overlay and is logged at a debug level. It is the debugging tool for the new owner, so it ships with it.
 
 **Scope.**
@@ -366,6 +366,145 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 - Done already: the command inventory, and the `--repeat` stability bar in `run_tests.py` for verification.
 - Wanted alongside: the H2 decision-log slice (folded in above).
 
+##### B3a step 1: implementation plan (December 2026)
+
+Planning pass on `master` @ `a9754ef`; line references are to that commit. Branch `b3a_step1`.
+
+**Commits, in order.** Mechanical and behavioural changes stay in separate commits.
+1. **Delete the dead stop helpers** (part of H4, mechanical).
+   - Remove `bcombat_fnc_stop`, `bcombat_fnc_stop_loop`, `bcombat_stop_seq`, the `bcombat_stop_handle`/`_token`/`_t1`/`_t2`/`_dt` variables, and the handle branch of `is_stopped` (`movement.sqf:5`, `29-38`, `163-284`).
+   - `stop_clear` stays: the fire task's pause uses it to restore `bcombat_stop_ai_state` and for the overwatch exit.
+   - Tests:
+     - drop `test_tasks` §9 and `test_task_invariants` Lead6a
+     - port Lead6b/6c (overwatch exit on `bcombat_enable = false` and on a dead leader) to the fire pause that `test_tasks` already forces around line 400, since that pause is now the only overwatch stop
+     - drop `test_hc_locality`'s `bcombat_stop_handle` assertion
+2. **The owner record, and cover migrated onto it** (mechanical). New `lib/owner.sqf`. Details below.
+3. **The decision log** (additive, debug only).
+4. **A mission stop during a hold survives** (behaviour change; fixes `command_ownership.md` §4.1).
+
+Each commit updates the docs it touches: invariant 4 in `addons/main/AGENTS.md`, `command_ownership.md` and this item.
+
+**The record (commit 2).** One HashMap per soldier, in `bcombat_owner`.
+- It is machine-local, like the variables it replaces, and is dropped without commands on locality loss (`unit.sqf:137-139` today).
+- `"claims"` maps a resource to `[activity, since, value, frame]`.
+  - Step 1 has one resource, `"move"`, the movement order.
+  - `value` is the command bCombat last issued under the claim (`["MOVE", pos]` or `["STOP", pos]`), and `frame` is its `diag_frameNo`.
+  - Nothing reads `value` or `frame` before commit 4.
+- `"cover"` holds the cover activity's state, field for field from today's three variables:
+
+  | Field | Replaces |
+  | --- | --- |
+  | `movingTo` | `bcombat_cover_pos` |
+  | `issuedMove` | `bcombat_cover_move` |
+  | `hold` | `bcombat_cover_handoff` |
+
+  The new fields are written at the same statements as the old variables, so scheduler interleaving is unchanged. `hold` is `[anchor, destination, priorMove, holdUntil, maxHold]`.
+- **The phase is derived, not stored**, so its windows match today's exactly:
+  - *moving* while `movingTo` is set, from `task_set` to the task's cleanup
+  - *holding* while the move claim has hold times and the soldier is not moving
+  - *releasing* while the claim has no hold times: the move ended without a hold, and the next `task_rejoin` releases it
+- **A new cover move from a hold** sets `movingTo` while the old hold is still recorded, and inherits its anchor and prior move (`task.sqf:1111`), as today. If it aborts before its `doMove`, the old hold resumes.
+- **The move claim starts at the `doMove`, not at `task_set`**, where the handoff is written today (`task.sqf:1134`). Starting it earlier would make `can_reposition` accept a mission `STOP` issued in the first 0.1 s of the task as bCombat's own.
+
+**Call sites (commit 2).**
+
+| Today | After step 1 |
+| --- | --- |
+| `!isNil { _u getVariable "bcombat_cover_handoff" }`: `predicates.sqf:140`, `maintenance.sqf:209, 217, 239`, `hearing.sqf:129`, `movement.sqf:152, 186, 366`, `geometry.sqf:533`, `suppression.sqf:696` | `[_u, "move"] call bcombat_fnc_owner_holds` (true while any activity holds the claim; in step 1 only cover can) |
+| `bcombat_cover_pos` reads: `task.sqf:278`, `suppression.sqf:660, 774, 947, 1509, 1556`, `geometry.sqf:534`, `debug.sqf:119` | `bcombat_fnc_cover_moving`, or `bcombat_fnc_cover_target` where the position is needed |
+| hold writes: `task.sqf:1134` (claim), `1164` (abort), `1202-1204` (hold times), `762`/`849` (rejoin) | `bcombat_fnc_cover_claim_move`, `bcombat_fnc_cover_hold_begin`, `bcombat_fnc_owner_release [_u, "move"]` |
+| `bcombat_cover_pos`/`_move` writes: `task.sqf:246`, `868-869`, `1139` | `bcombat_fnc_cover_begin`, `bcombat_fnc_cover_issue_move`, `bcombat_fnc_cover_end_move` |
+| `bcombat_fnc_task_cover_order_intact` (`task.sqf:853-861`) | `bcombat_fnc_owner_move_intact`: the same logic, now the owner's superseded-order check |
+| locality loss (`unit.sqf:137-139`) | `bcombat_fnc_owner_clear` |
+| dev overlay (`debug.sqf:119-120`) | reads the phase through the API. The labels stay as they are, because `test_tasks` asserts them |
+
+- `task_rejoin` keeps its name and logic. It is the cover activity's release, and tests call it; it now reads through the API.
+- `bcombat_cover_meta` stays as it is. It records *where* cover is, the in-place cover check also writes it (`suppression.sqf:213`), and it holds no engine state.
+
+**Left for step 2**, with reasons:
+- **The request entry point** that replaces `task_set`/`task_check_priority`. With one activity in the record it would arbitrate nothing. It arrives with the side systems it has to arbitrate, and until then `task_set` still spawns the cover task.
+- **Target and watch as claims**: decide together with standalone suppression and the CQB watch (`command_ownership.md` §4.4).
+- **Folding in `bcombat_fire_stopped` and the stance tags**: when fire and throw become activities.
+- **Renaming `task_rejoin`.**
+
+**The decision log (commit 3, the H2 slice).**
+- `bcombat_owner` gets `"log"`: the last 10 transitions as `[time, activity, phase, trigger, outcome, reason]`.
+- It is always recorded, since transitions are rare (a few per cover move), printed at a new debug level 70 (ownership), and its last entry shows in the dev overlay. It replaces `bcombat_debug_cover_stop`.
+- Transitions:
+  - *requested*, with the trigger (incoming fire or an explicit request, passed in by `evasive_cover`)
+  - *moving*
+  - *abandoned*, with the wait condition that ended the move
+  - *holding*, with the hold length
+  - *released*, with the hold condition that failed and the command issued: `doFollow` anchor, `doMove` prior move, `doFollow` leader, or none
+  - *retained*, once per hold, with the ineligibility (unconscious, `PATH` lock, dead leader…)
+
+**A mission stop during a hold (commit 4, behaviour).**
+
+*Engine facts* (VR probe `test_probe_cmdchanged`, not committed; two concurrent copies with identical event sequences):
+- `CommandChanged` is a **group** EH on 2.22, with params `[group, newCommand]`. Adding it to a unit fails with "Unknown enum value". It does not say which member changed.
+- It fires one frame after the command, not inside the command call. Command names seen: `"STOP"`, `"MOVE"`, `"JOIN"` (formation, `doFollow`) and `"NO CMD"`.
+- A `STOP` issued to a soldier already in `STOP`, by `doStop` or by the leader radio's `commandStop`, fires `"NO CMD"` and then `"STOP"` in consecutive frames. In the `"NO CMD"` frame the soldier's `currentCommand` is `""`. A repeated `doMove` does the same with `"MOVE"`.
+- bCombat's own commands fire it too (the arrival `doStop`, the rejoin `doFollow`).
+- A leader-radio `commandStop` during a hold is overridden as well, 3.2 s later in both copies. The mission `doStop` case was overridden 4.5 and 7.6 s later.
+
+*Design*:
+- When a soldier starts a hold, its group gets one `CommandChanged` handler on this machine. It is installed once per group and exits early when no member holds.
+- On an event, the handler flags a hold as *superseded* when all three are true:
+  - the member is local and holds a cover `STOP`
+  - its `currentCommand` is no longer `"STOP"`
+  - bCombat did not issue the claim's command in the last 3 frames
+- The handler only sets the flag. B6 warns that issuing commands from this EH once crashed the engine.
+- The next `task_rejoin` releases a superseded hold without any command, and logs who took over.
+- Polling already releases, without a command, a hold whose command changed to anything other than `STOP` (`task.sqf:815-820`). So the flag changes only the case of a repeated `STOP`.
+- *Verify* in this commit:
+  - that the handler fires on an HC for that HC's groups (a `--hc` test)
+  - that it fires for player-led groups on the player's machine (manual playtest)
+
+**Tests.**
+- **Commit 2**:
+  - Tests that read or fabricate the handoff move to the API with unchanged assertions:
+    - `test_tasks` (501–603)
+    - `test_task_invariants` (Lead1, Lead2a–d, Lead7)
+    - `test_phase2_cover_stance` (407–409, 750–805)
+    - `test_t9_suppression` (713, 726)
+    - `test_perception` (137)
+    - `test_combat_stress` (139–182)
+    - `initiative_helpers` (47)
+    - `test_evasive_cover` (71)
+  - A helper, `BCT_fakeCoverHold`, builds a hold through the API.
+  - `test_hc_locality` asserts that the record is gone on the departing machine.
+  - `test_hc_locality` gains a locality transfer during the moving phase and one during the holding phase, recording what the new owner sees. If a soldier is stranded in `STOP`, that is a defect for its own commit.
+- **Commit 3**: `test_task_invariants` asserts log entries:
+  - requested → moving → holding → released ("expired") in Lead7
+  - released ("out of scope") in Lead2c/2d
+  - retained (`PATH` lock) in Lead2a
+- **Commit 4**, new cases:
+  - a mission `doStop` during a hold survives past the hold's expiry (fails today)
+  - a leader-radio `commandStop` during a hold survives
+  - the `doMove` control case (`command_ownership.md` §4.3) still passes
+  - bCombat's own new cover move from a hold is not mistaken for a supersession
+  - an HC case for the handler's locality
+
+**Verification.**
+- **Commits 1–3**:
+  - the full suite at `--hc -j auto --repeat 10`, with zero RPT errors
+  - `ab --base master --head . -k bench_evasive`, where the scripted scenarios must be identical to `master`
+  - a grep showing no production read of the three old variables outside `owner.sqf`
+- **Commit 4**:
+  - the new tests at `--repeat 10`
+  - the full suite
+  - `ab`, expecting no difference, because no benchmark issues mission stops
+
+**Risks.**
+- **A wrong window in the mapping** would change behaviour without failing loudly. The guards are the field-for-field mapping, the call-site table above, and the exact parity of the scripted benchmarks.
+- **Commit 4 depends on a group EH** whose behaviour on HCs and player machines is not yet confirmed.
+
+**Size.**
+- Commit 1: S.
+- Commit 2: M. One new file of about 150 lines, about 30 call sites, about 10 test files.
+- Commit 3: S.
+- Commit 4: S–M.
+
 ##### B3b. Scheduler: CBA state machine / time-sliced PFH — ★★ · L · Med (was the original B3)
 
 **Status: ⏳ Deferred until it has evidence.** `gameplay_modernisation_roadmap.md` (*Spread background work across frames*) sets the bar: a common scheduler earns its complexity only if it improves slow frames or response latency under load. First spread the existing work, then measure with H5. If B3b goes ahead, B3a's activities become its states; it does not need its own ownership model.
@@ -390,7 +529,9 @@ The original proposal, kept for reference:
 - Also: loudness from `CfgAmmo` `audibleFire` × muzzle coefficients instead of `bulletspeed > 360` (T11). Respect `disableAI "HEARING"` (G1). Consider `FiredNear` (≤ ~69 m, engine-native) for the close-range bucket.
 
 #### B6. `CommandChanged`-driven order awareness — ★★ · S–M · Med
-- `CommandChanged` (unit EH) fires when `currentCommand` or `expectedDestination` changes. Use it to detect player orders, mission `doStop`, engine re-plans and "the leader moved on" **at the moment they happen**, instead of polling `task_cover_order_intact` in loops (`task.sqf:790-798`) and in the maintenance rejoin.
+- `CommandChanged` fires when a unit's command changes. Use it to detect player orders, mission `doStop`, engine re-plans and "the leader moved on" **at the moment they happen**, instead of polling `task_cover_order_intact` in loops (`task.sqf:853-861`) and in the maintenance rejoin.
+  - *Correction (VR probe, December 2026)*: it is a **group** EH with params `[group, newCommand]`, not a unit EH, and it does not name the unit. B3a step 1's plan lists the full probe results.
+  - *Verify*: whether it also fires when only `expectedDestination` changes.
 - Defer any command *issued* from inside the EH to the next frame. 2.22 fixed a crash caused by issuing AI commands from this EH, which shows it is fragile.
 
 #### B7. State object, compile pipeline, function finality — ★ (DX) · M · High
@@ -812,7 +953,7 @@ The BI wiki refused automated fetches during this research. Exact parameters mar
 | `Suppressed` entity EH; grenade suppression + `suppressionRadiusGrenadeClose`/`dangerRadiusGrenadeClose` | code (T9), log 2.22 | B1, A3, F2 |
 | `AmmoExplodedNear` entity EH | bin, log 2.22 (*verify params*) | B2, B5 |
 | `UnitKilled` group EH | log 2.18 | A2, B2, F3 |
-| `CommandChanged` unit EH | bin (*verify params*) | B6, A5 |
+| `CommandChanged` **group** EH, `[group, newCommand]` (`"STOP"`, `"MOVE"`, `"JOIN"`, `"NO CMD"`); fires one frame after the command | bin, VR probe (December 2026, B3a step 1 plan) | B3a, B6, A5 |
 | `KnowsAboutChanged`, `CombatModeChanged`, `FormationChanged`, `LeaderChanged`, `WaypointComplete`, `SpeedModeChanged`, `EnableAttackChanged` group EHs | bin (*verify params*) | B2 (contact), A5 (halt detection) |
 | `FiredNear`, `Fired`/`FiredMan` (non-local delivery) | bin, code | B5 |
 | `MagazineReloading`, `WeaponChanged` (+Throw muzzles 2.22) EHs | log 2.18/2.22 | E1, F1 |
