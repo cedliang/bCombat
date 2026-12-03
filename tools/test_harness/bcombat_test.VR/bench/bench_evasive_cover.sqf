@@ -11,6 +11,8 @@
 //   fireTask     1 if a bCombat fire task was ever active
 //   reachedOrder 1 if an ordered move reached its destination (ordered scenarios only)
 //   shotsSubject / shotsShooter  rounds fired (live scenarios only)
+//   idleS / maxIdleS  seconds the subject spent idle with knowledge of the shooter, in total and in
+//                the longest unbroken lull (live scenarios only; see BCB_isIdleWithKnowledge)
 //   endStance    stance at the end of the window
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
 
@@ -35,7 +37,7 @@ private _scenarios = [
 	["lowbarrier_standing_pass", "Land_CncBarrier_F", [0, -1.2], [0, 19], "pass", 12, createHashMapFromArray [["standUp", true]]],
 	["lowbarrier_standing_sustained", "Land_CncBarrier_F", [0, -1.2], [0, 19], "sustained", 12, createHashMapFromArray [["standUp", true]]],
 	["ordered_move_into_shelter_pass", "Land_Stone_8m_F", [1.8, 2], [0, 19], "pass", 12, createHashMapFromArray [["order", [1.8, -1.2]]]],
-	["live_duel_40m", "Land_Stone_8m_F", [6, -1.2], [0, 40], "live", 20, createHashMapFromArray [["spacing", 300]]]
+	["live_duel_40m", "Land_Stone_8m_F", [6, -1.2], [0, 40], "live", 30, createHashMapFromArray [["spacing", 300]]]
 ];
 
 {
@@ -78,17 +80,13 @@ private _scenarios = [
 	[_ready, format ["%1: fixture units should initialize", _name]] call BCT_assertTrue;
 
 	BCB_shots = createHashMap;
+	BCB_lastShot = createHashMap;
 	{
 		_x params ["_unit", "_shooter"];
 		_unit reveal [_shooter, 4];
 		if (_live) then {
 			_shooter reveal [_unit, 4];
-			{
-				_x addEventHandler ["FiredMan", {
-					params ["_who"];
-					BCB_shots set [netId _who, (BCB_shots getOrDefault [netId _who, 0]) + 1];
-				}];
-			} forEach [_unit, _shooter];
+			{ [_x] call BCB_trackShots; } forEach [_unit, _shooter];
 		};
 	} forEach _cases;
 
@@ -102,11 +100,13 @@ private _scenarios = [
 		[{ (_cases findIf { currentCommand (_x select 0) != "MOVE" }) == -1 }, 3, 0.05] call BCT_waitUntil;
 	};
 
-	// [first protected time, exposed samples, prone samples, cover task seen, start position, fire task seen]
-	private _stats = _cases apply { [-1, 0, 0, false, getPosASL (_x select 0), false] };
+	// [first protected time, exposed samples, prone samples, cover task seen, start position, fire task seen,
+	//  idle seconds, current idle streak, longest idle streak]
+	private _stats = _cases apply { [-1, 0, 0, false, getPosASL (_x select 0), false, 0, 0, 0] };
 	private _samples = 0;
 	private _t0 = time;
 	private _nextPass = _t0;
+	private _lastSample = _t0;
 
 	while { time - _t0 < _window } do {
 		if (_stimulus in ["pass", "hit", "sustained"] && { time >= _nextPass }) then {
@@ -121,9 +121,20 @@ private _scenarios = [
 		};
 
 		_samples = _samples + 1;
+		private _dt = time - _lastSample;
+		_lastSample = time;
 		{
 			_x params ["_unit", "_shooter"];
 			private _st = _stats select _forEachIndex;
+			if (_live) then {
+				if ([_unit] call BCB_isIdleWithKnowledge) then {
+					_st set [6, (_st select 6) + _dt];
+					_st set [7, (_st select 7) + _dt];
+					_st set [8, (_st select 8) max (_st select 7)];
+				} else {
+					_st set [7, 0];
+				};
+			};
 			if ([_unit, _shooter] call BCB_isExposed) then {
 				_st set [1, (_st select 1) + 1];
 			} else {
@@ -139,7 +150,7 @@ private _scenarios = [
 
 	{
 		_x params ["_unit", "_shooter", "_wall", "_base"];
-		(_stats select _forEachIndex) params ["_tProt", "_exposed", "_prone", "_coverTask", "_startASL", "_fireTask"];
+		(_stats select _forEachIndex) params ["_tProt", "_exposed", "_prone", "_coverTask", "_startASL", "_fireTask", "_idleS", "", "_maxIdleS"];
 		private _pairs = [
 			["coverTask", [0, 1] select _coverTask],
 			["protected", [0, 1] select (_tProt >= 0)],
@@ -158,6 +169,8 @@ private _scenarios = [
 		if (_live) then {
 			_pairs pushBack ["shotsSubject", BCB_shots getOrDefault [netId _unit, 0]];
 			_pairs pushBack ["shotsShooter", BCB_shots getOrDefault [netId _shooter, 0]];
+			_pairs pushBack ["idleS", _idleS toFixed 1];
+			_pairs pushBack ["maxIdleS", _maxIdleS toFixed 1];
 		};
 		[_name, _forEachIndex, _pairs] call BCB_emit;
 
@@ -168,6 +181,7 @@ private _scenarios = [
 } forEach _scenarios;
 
 BCB_shots = nil;
+BCB_lastShot = nil;
 bcombat_degradation_distance = _savedDetail;
 bcombat_cover_radius = _savedRadius;
 bcombat_player_positions_until = -1;

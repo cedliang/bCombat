@@ -23,6 +23,32 @@ BCB_isExposed = {
 	(lineIntersectsSurfaces [eyePos _shooter, _target, _unit, _shooter, true, 1, "FIRE", "GEOM"]) isEqualTo []
 };
 
+// Counts rounds per soldier in BCB_shots and remembers each soldier's last shot in BCB_lastShot.
+// Callers create both HashMaps before the fight.
+BCB_trackShots = {
+	params ["_unit"];
+	_unit addEventHandler ["FiredMan", {
+		params ["_who"];
+		BCB_shots set [netId _who, (BCB_shots getOrDefault [netId _who, 0]) + 1];
+		BCB_lastShot set [netId _who, time];
+	}];
+};
+
+// Build-independent "idle with knowledge": the soldier is in COMBAT, knows an enemy within weapon range,
+// and has no bCombat task, has not fired for 3 s and is standing still. This is the lull the
+// initiative layer targets. bcombat_fnc_task_get_name exists in every build the bench compares.
+BCB_isIdleWithKnowledge = {
+	params ["_unit"];
+	if (!alive _unit || { behaviour _unit != "COMBAT" }) exitWith { false };
+	private _enemy = _unit findNearestEnemy _unit;
+	if (isNull _enemy) exitWith { false };
+	private _perceived = (_unit targetKnowledge _enemy) param [6, [0, 0, 0]];
+	if (_perceived isEqualTo [0, 0, 0] || { (getPosASL _unit) distance2D _perceived > 400 }) exitWith { false };
+	([_unit] call bcombat_fnc_task_get_name) == ""
+		&& { time - (BCB_lastShot getOrDefault [netId _unit, -100]) > 3 }
+		&& { vectorMagnitude (velocity _unit) < 0.5 }
+};
+
 // A subject who keeps its rifle but never fires: hold-fire combat mode, no damage, no AUTOCOMBAT.
 // Keep the rifle. Weaponless soldiers animate differently (slower stance changes, no rifle poses).
 BCB_prepPassive = {

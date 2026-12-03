@@ -38,7 +38,8 @@ private _tests = [
 // Opt-in A/B benchmarks for `run_tests.py ab`. They measure behaviour and are never part of the
 // default suite; a manifest must name them.
 private _bench = [
-	["bench_evasive_cover", "bench\bench_evasive_cover.sqf"]
+	["bench_evasive_cover", "bench\bench_evasive_cover.sqf"],
+	["bench_lull", "bench\bench_lull.sqf"]
 ];
 
 // Optional per-shard test manifest injected into ephemeral PBOs by tools/run_tests.py (-j / -k).
