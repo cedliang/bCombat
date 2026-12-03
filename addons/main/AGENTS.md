@@ -40,7 +40,17 @@ Put new code in the domain that owns it. Do not create grab-bag files such as `c
 
    Add a new predicate to `predicates.sqf` rather than inlining a variant.
 3. **Every AI override has an owner and a restore path.** Use `bcombat_fnc_save_ai_state` / `bcombat_fnc_restore_ai_state` with a named state key for `disableAI` and `forceSpeed`. Never disable a feature the mission already disabled, and never re-enable one you did not disable. Every exit path must restore: task cleanup, preemption, death, locality loss and `bcombat_enable = false`. Stranded `STOP`, `forceSpeed 0` or `FIREWEAPON` states are the most common class of bug in this codebase's history.
-4. **One action owner.** Unit actions go through the task registry (`bcombat_fnc_task_set`, with priorities in `lib/task.sqf`), or through its successor controller once that exists. Do not issue competing `doMove`/`doStop`/`doFollow` from side systems. Same-target escalation refreshes the running task in place and must not tear it down. Initiative tasks run at `bcombat_task_prio_initiative`, below every reaction: gate reactions on `bcombat_fnc_has_reactive_task`, not `has_task`, and call `bcombat_fnc_task_yield_initiative` before a reaction that issues its own commands. The one sanctioned command outside a task is the initiative handback's bare `doTarget` (`lib/initiative.sqf`): it only gives the engine its own target back, starts no movement and leaves nothing to restore.
+4. **One action owner.** New unit actions go through the task registry (`bcombat_fnc_task_set`, with priorities in `lib/task.sqf`), or through its successor owner (roadmap B3a) once that exists. Same-target escalation refreshes the running task in place and must not tear it down. Initiative tasks run at `bcombat_task_prio_initiative`, below every reaction: gate reactions on `bcombat_fnc_has_reactive_task`, not `has_task`, and call `bcombat_fnc_task_yield_initiative` before a reaction that issues its own commands.
+   - **Today the registry is not the only issuer.** These existing side systems command units outside any task. Each acts only when no task runs (`!has_task`, or `!has_reactive_task` for standalone suppression). The ones that move a soldier also skip a cover hold:
+     - maintenance unstuck and chase/team moves (`doMove`/`doFollow`)
+     - formation tightening (`doFollow`)
+     - hearing scouts (`doMove`)
+     - the CQB and reveal watches (`doWatch`)
+     - standalone suppressive return fire (`doTarget`/`doWatch`/`suppressFor`)
+     - the initiative handback (`doTarget`)
+
+     `docs/command_ownership.md` lists every site with its guard and release. Do not add another one. If you touch one, keep it on that list's terms and update the inventory.
+   - **A cover hold outlives its task.** After `task_move_to_cover` ends, bCombat still owns the soldier's `STOP` through `bcombat_cover_handoff` until `bcombat_fnc_task_rejoin` releases it. `has_task` is false during the hold, so anything that moves or stops a soldier must also check the handoff.
 5. **Perceived knowledge only.** Threat positions come from `bcombat_fnc_get_threat_anchor`, `bcombat_fnc_get_target_knowledge` or `getHideFrom`. `getPos` of an enemy is allowed only after a visibility or knowledge check justifies it.
 6. **Mission settings are read-only.** Never write group speed mode, attack enabled state, formation, skills (other than bCombat's own suppression skill composition from the snapshot baseline), loadouts or fatigue.
 

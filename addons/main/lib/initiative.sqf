@@ -253,8 +253,8 @@ bcombat_fnc_initiative_try = {
 	// 4. Hand the target back to the engine. Disabling TARGET for a cover sprint ends the engine's attack
 	// plan and nothing revives it, so a leader in an engage-at-will group stays hidden for good. Only
 	// after an attempt that drew no contact, and only where the mission lets the group attack. This bare
-	// doTarget is the one command issued outside a task (addons/main/AGENTS.md invariant 4): it starts no
-	// movement and leaves nothing to restore.
+	// doTarget is issued outside a task (addons/main/AGENTS.md invariant 4, docs/command_ownership.md): it
+	// starts no movement and leaves nothing to restore.
 	if (_fails >= 1 && { [_unit, _engineAttack, _holdingCover] call bcombat_fnc_initiative_can_handback }) exitWith {
 		_unit doTarget _target;
 		_state set [2, "handback"];

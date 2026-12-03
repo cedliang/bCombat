@@ -39,7 +39,7 @@
 | T8 Perception | ✅ | `checkVisibility`, `targetKnowledge`, Cause-0 fix | Keep. **D4** audits `reveal` |
 | T9 Suppression rework | ✅ on branch, not playtested | `Suppressed` EH + Cause-9 dual source, proximity curve, cover-tier recovery, longer bursts | Basis for **B1** (single source) and **A2/A3** |
 | T10 Smoke & frag arcs | ⏳ not started | — | Refreshed as **F1** with 2.18/2.22 throwable commands; smoke logic moves to **A6** |
-| T11 Scheduler & hearing | ⏳ not started | — | Superseded by **B3** (controller) and **B5** (network-free hearing) |
+| T11 Scheduler & hearing | ⏳ not started | — | Superseded by **B3b** (scheduler) and **B5** (network-free hearing) |
 | T12 Config & scenarios | ⏳ not started | — | **H1** (arena), **H3** (settings/presets) |
 
 ### 1.1 Structural observations at this checkpoint
@@ -253,7 +253,124 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 - **Watch out**: with the override gone, vanilla `danger.fsm` runs again, including its own `Stop_to_fire` (4–8 s `forceSpeed 0` on Cause 8). Decide in C1 whether that is acceptable, or whether the core should clear such pauses.
 - `EnemyDetected` (group) is reported as never firing and does not appear in the 2.22 binary. **Do not use it.**
 
-#### B3. One per-unit tactical controller (CBA state machine / time-sliced PFH) — ★★★ · XL · Med–High
+#### B3. One per-unit tactical controller — split into B3a (ownership) and B3b (scheduler)
+
+> **Revised December 2026, after E6.** As first written, B3 bundled three changes:
+> - an ownership and lifecycle model: who holds a soldier, in which phase, and how control returns to the engine
+> - a scheduler: the CBA state machine replacing spawned scripts and the maintenance sweep
+> - B7's state object
+>
+> Only the first is urgent. The urgent part is **B3a** below, and it builds on the existing spawned scripts. The scheduler is **B3b**, the original text kept further down; it waits for evidence of a performance or latency problem. B3a's owner record is the first slice of B7's state object.
+
+##### B3a. Action ownership: one owner per soldier, claims instead of script handles — ★★★ · M–L · Med–High
+
+**Status: ⏳ Pending.** Proposed as the next architectural milestone, before Wave 2. Supporting inventory: [`command_ownership.md`](command_ownership.md).
+
+**Problem.**
+- **bCombat decides whether a soldier is free from a running script.** `has_task` and `task_check_priority` (`task.sqf:10-20`, `63-83`) check `scriptDone` on the task's handle. Engine state that outlives the script has to live in side records that other modules must recognise (`command_ownership.md` §3).
+- **The cover hold is the main case.** `task_move_to_cover` ends, but bCombat keeps the soldier's `STOP` through `bcombat_cover_handoff` (`task.sqf:1130`, `1197-1200`) until `task_rejoin` releases it (`task.sqf:754-847`). The release comes from the end of the next task or from the maintenance tick. The handoff record is read at 18 sites in 9 files, for example:
+  - `can_reposition` treats a handoff `STOP` as bCombat's own
+  - maintenance skips unstuck and chase
+  - initiative may act from this one kind of `STOP`
+  - hearing scouts, team moves, T7 sidesteps and evasive rolls all skip the soldier
+- **Commands are issued outside the registry.** Unstuck, chase/team moves, formation tightening, hearing scouts, the CQB and reveal watches, standalone suppression and the initiative handback each gate on `!has_task` plus their own exceptions (`command_ownership.md` §2.2). Invariant 4 in `addons/main/AGENTS.md` claimed otherwise until this revision.
+- **E6 already paid this cost.** Making initiative "the lowest priority" took changes in:
+  - suppression (smoke, standalone suppression, watch-six)
+  - maintenance (grenades)
+  - the CQB gates
+  - hearing
+
+  One attempt was reverted because it cut the duel subject's rounds from 13.6 to 8.6 (E6, *Review fixes*).
+- **Every major Wave 2 item adds another claimant on movement**: A4 pre-emptive Fight cover, A5 halt and slot cover, A8 hold and exit, A10 player halt cover. Built on the current model, each would have to learn the handoff exceptions as E6 did.
+- **Confirmed defects in the cover hold** (VR probe, 3 concurrent copies with the same outcome in each, `command_ownership.md` §4):
+  - A mission `doStop` issued during a hold is overridden when the hold expires, 6.1–6.4 s later. Both stops look like `currentCommand "STOP"`, and the rejoin `doFollow`s the anchor.
+  - `bcombat_enable = false` during a hold keeps the `STOP` for as long as bCombat stays disabled (15 s in the probe). The maintenance loop does not tick while disabled, and the rejoin deliberately waits for the unit to become eligible again. It is released 0.3–0.6 s after re-enabling.
+  - A mission `doMove` during a hold is obeyed and never pulled back. This control case must keep passing.
+
+**Proposal.** The specialists keep deciding; the owner only arbitrates:
+- the cover solver judges cover
+- suppression judges threat
+- initiative judges lulls
+- T7 judges lanes of fire
+
+1. **A per-unit claim record**: one HashMap under one variable. For each engine resource bCombat holds, it records:
+   - the resource: movement order, forced speed, AI features, fire, stance
+   - the activity holding it, and why
+   - since when
+   - the value bCombat set, so that a change by anyone else is detectable
+   - how to release it
+
+   "Is bCombat holding this soldier" becomes "does the record hold any claim", and the handoff record, `bcombat_fire_stopped` and the stance tags fold into it.
+   - Target and watch are fire-and-forget today (`command_ownership.md` §2.3, §4.4). Deciding whether they become claims is part of the planning pass.
+2. **Activities with phases.** For cover, the phases are *moving → holding → releasing*. Each phase declares:
+   - the claims it needs
+   - what counts as progress or completion
+   - what may interrupt it
+   - what it must release on exit
+
+   The existing task bodies stay as the implementation, and spawned scripts stay.
+3. **One request entry point**, replacing `task_set` and `task_check_priority`. A caller states what it wants, which claims it needs and how urgent it is. The owner answers three questions, in order:
+   1. **May bCombat act at all?** It checks the existing guards and locality, and whether a mission or player order has superseded bCombat's own.
+   2. **Does the current claim still hold, and is it making progress?**
+   3. **Is this request worth interrupting the current phase?** Priority plus the phase's interrupt rules.
+
+   It needs inputs about conflicts, not about tactics.
+4. **Superseded-order detection belongs to the owner**, not to each module.
+   - First version: remember the command and destination bCombat issued, and compare them where today's code already polls.
+   - B6's `CommandChanged` EH can replace the polling later. *Verify*: whether it fires when a `STOP` is issued to a unit already in `STOP`. That is the case behind the first defect above.
+5. **The decision-log slice of H2**: a per-unit ring buffer of transitions, `[time, activity, phase, trigger, outcome, reason]`. It goes in the dev overlay and is logged at a debug level. It is the debugging tool for the new owner, so it ships with it.
+
+**Scope.**
+- **Step 1**: cover move → hold → release, end to end. `task_rejoin`, the maintenance handoff call and every reader of `bcombat_cover_handoff` move to owner queries.
+- **Step 2**: route the side issuers through the owner: unstuck, chase/team move, formation tightening, hearing scouts, CQB watch, standalone suppression and the handback. Then fire and throw become activities in the same model.
+- **Out of scope**:
+  - the scheduler (B3b)
+  - utility scoring (B4)
+  - B7's general state object beyond the claim record
+  - changing when a hold starts or ends (A8)
+
+**Behaviour.**
+- The migration is mechanical: today's cover choices, hold timers and exit conditions stay as they are.
+- The two confirmed defects are behaviour changes. Fix them in their own PR, either before the migration (against the current model) or right after it, but not mixed into it.
+- **Decision for the maintainer**: should disabling bCombat release holds immediately? Recommended: yes. The other ineligible states keep the hold (unconscious, captive, Zeus remote control, a temporary `PATH` lock) because the unit comes back from them.
+
+**Guards and locality.**
+- The existing predicates are unchanged. Locality loss releases claims without issuing commands on the departing machine, as `on_unit_local` does today (`unit.sqf:117-158`).
+- AI-feature and speed snapshots still survive a locality round trip through `save_ai_state`/`restore_ai_state`.
+
+**Engine hooks.** Nothing new is required for step 1. Later:
+- `CommandChanged` (B6), for order supersession.
+- `formationPosition` (A5/A8), as the rejoin target.
+
+**Verification.**
+- **Equivalence** (the migration must not change behaviour):
+  - the full regression suite at `--hc -j 1 --repeat 10`
+  - the scripted `bench_evasive_cover` scenarios, which matched exactly in an A/A run (H1), must match `master` exactly
+
+  Live benchmarks are too noisy to prove equivalence (A/A exposure 0.97 against 0.58). They can only show "no regression beyond noise".
+- **New tests**, in `test_task_invariants` or a new `test_ownership`:
+  - a mission `doStop` during a hold survives (fails today)
+  - a mission `doMove` during a hold is followed and never revived
+  - `bcombat_enable = false` during a hold releases it (fails today, pending the maintainer's decision)
+  - HC locality transfer during the moving and the holding phase, with `test_hc_locality`'s pass rule
+  - preemption by a fire task during the move, followed by the hold being resumed or released
+  - the decision log records each transition with its reason
+- **Inventory check**: after step 2, `command_ownership.md` §2.2 should be empty apart from the vanilla FSM fallback and non-claim rows (reveal knowledge, group escalation, skills).
+
+**Size, impact, confidence.**
+- **Size**: M–L. Step 1 is about M and step 2 about M.
+- **Impact**: ★★★ for the project. Play itself changes only through the two defect fixes.
+- **Confidence**: Med–High. Every piece exists already, and the risk is in the locality and preemption edges, which the HC tests and the `--repeat` stability bar are built to catch.
+
+**Dependencies.** Unlocks A8, A4, A5 and A10, and B4 (whose arbiter needs the current commitment as an input) and B6.
+- Done already: the command inventory, and the `--repeat` stability bar in `run_tests.py` for verification.
+- Wanted alongside: the H2 decision-log slice (folded in above).
+
+##### B3b. Scheduler: CBA state machine / time-sliced PFH — ★★ · L · Med (was the original B3)
+
+**Status: ⏳ Deferred until it has evidence.** `gameplay_modernisation_roadmap.md` (*Spread background work across frames*) sets the bar: a common scheduler earns its complexity only if it improves slow frames or response latency under load. First spread the existing work, then measure with H5. If B3b goes ahead, B3a's activities become its states; it does not need its own ownership model.
+
+The original proposal, kept for reference:
 - **Replaces**: spawned task scripts with `waitUntil` loops (`task.sqf`), spawned CQB loops (`cqb.sqf`), the 3 s `while {true}` sweep (`maintenance.sqf:231-244`) and, eventually, the suppression and LOF PFHs.
 - **Shape**: CBA's state machine (`cba_statemachine` ships with CBA, already a dependency, and is present in the test harness) ticks a list of local, in-detail-range AI, a few units per frame. States: `Idle`, `Engage`, `Evade`, `Fight`, `Hold`, `Throw`, `SmokeDash`, `Rejoin`. Transitions come from the arbiter (B4) and from events (B1/B2/B6) that set flags consumed on the next tick.
 - **Wins**: no scheduler latency (C2); one owner per unit (T3's goal, finished); deterministic order; trivially time-sliced (T11's goal); one place to save, restore and debug state.
@@ -405,7 +522,7 @@ In team fights the commonest lull is different. A temporary gate probe classifie
      - no volunteered burst from the group in the last 4 s
      - an open burst line: the first hard surface on the muzzle line is within 6 m of the anchor (the enemy's cover) or at least 70 % of the way there, never the soldier's own wall
    - **Shift**: a short walk along the soldier's cover to a spot that sees the perceived position. Score `1.5 + boldness`. `bcombat_fnc_cover_find_peek_pos` (`cover.sqf`) checks spots 1.5, 3, 4.5 and 6 m to either side, perpendicular to the bearing. A spot qualifies if it has a floor (terrain within 0.6 m of the soldier's feet, or an object surface within 0.3 m, so the top of a sandbag row or crate does not count), is clear, free and unreserved, and the straight walk to it is not hard-occluded at 0.6 m. At crouch or standing height the muzzle must clear a 2.5 m probe and the eye must see the anchor. `bcombat_fnc_task_peek` (`task.sqf`) reserves the spot for the group and walks there with TARGET/AUTOTARGET left **on** (the C2 idea). The walk ends on arrival, as soon as the enemy shows, or after 6 s, and the task then stops any part of it still under way (a leader `doFollow`s itself, anyone else completes a move to where it stands), so no bCombat move outlives the task. A visible enemy gets a fire task at priority 0; otherwise the soldier watches the anchor for up to 3 s inside the task, and the cleanup releases the watch and the reservation. Only soldiers that may reposition, have cover enabled (`bcombat_allow_cover` and the `COVER` AI feature), are not in a bCombat cover hold or an engine ATTACK, are `unitReady`, are not on HOLD/GUARD/SENTRY, and are the leader or out of formation can shift (`bcombat_fnc_initiative_can_shift`). Formation members leave movement to the leader.
-3. **Handback**, the last resort. Only after an attempt that drew no contact, and only for a RED group's leader that is not already in an engine ATTACK, with `attackEnabled`, TARGET/AUTOTARGET on, permission to reposition and no HOLD/GUARD/SENTRY waypoint (`bcombat_fnc_initiative_can_handback`): `doTarget` gives the target back to the engine. It is the one command issued outside a task, recorded as such in `addons/main/AGENTS.md` invariant 4.
+3. **Handback**, the last resort. Only after an attempt that drew no contact, and only for a RED group's leader that is not already in an engine ATTACK, with `attackEnabled`, TARGET/AUTOTARGET on, permission to reposition and no HOLD/GUARD/SENTRY waypoint (`bcombat_fnc_initiative_can_handback`): `doTarget` gives the target back to the engine. It is issued outside a task. *Correction (December 2026)*: this item first recorded it as the only such command. It is not: `command_ownership.md` §2.2 lists the others, and invariant 4 in `addons/main/AGENTS.md` now names them.
 
 **Timing and dispositions (D6).**
 - Each soldier gets a boldness value once: `0.45 · courage + 0.25 · general + 0.30 · random`. It is published, so it survives a locality change.
@@ -619,6 +736,10 @@ flowchart LR
         B1["B1 Suppressed-only"]
         H1["H1 Arena metrics"]
     end
+    subgraph Own["Ownership — before Wave 2"]
+        B3a["B3a Action ownership"]
+        H2["H2 Decision log (slice)"]
+    end
     subgraph Wave2["Wave 2 — Cover intents (gameplay heart)"]
         A1["A1 Intent scoring"]
         A3["A3 Fire bearing"]
@@ -628,10 +749,9 @@ flowchart LR
         A4["A4 Pre-emptive Fight cover"]
         D1["D1 Suppression vs Alertness"]
         A11["A11 Cover caching"]
-        H2["H2 Decision log"]
     end
     subgraph Wave3["Wave 3 — Engine-native core"]
-        B3["B3 Controller"]
+        B3b["B3b Scheduler (if H5 shows need)"]
         B4["B4 Arbiter"]
         B6["B6 CommandChanged"]
         B5["B5 Network-free hearing"]
@@ -652,10 +772,12 @@ flowchart LR
         F3["F3 Smoke uses"]
         WC["W1–W7 Wildcards"]
     end
-    Wave1 --> Wave2 --> Wave3 --> Wave4
+    Wave1 --> Own --> Wave2 --> Wave3 --> Wave4
 ```
 
-**Alternative ordering:** if the controller (B3/B4) is wanted *before* the cover rework to avoid writing Wave 2 twice, swap Waves 2 and 3. The cost is a long stretch with no visible gameplay change. I'd lean toward building A1/A2/A5/A8 on the current task system first, then porting them into B3 as its first states. The intent model is the part that needs playtesting, and the architecture is easier to design once the states are known.
+**Revised ordering (December 2026, after E6):** build **B3a** (action ownership) with the H2 decision-log slice *before* Wave 2, and leave B3b (the scheduler) to evidence from H5. E6 showed that the porting cost compounds: making one low-priority behaviour interruptible took changes in suppression, maintenance, CQB and hearing, and every Wave 2 cover item adds another claimant on movement. B3a keeps today's cover behaviour, so the intent model in Wave 2 is still designed through playtests; it is built on the owner instead of being ported to it afterwards. Start Wave 2 with A8, which changes the hold that B3a's first migration takes over. See B3a and `command_ownership.md`.
+
+*Superseded:* **Alternative ordering:** if the controller (B3/B4) is wanted *before* the cover rework to avoid writing Wave 2 twice, swap Waves 2 and 3. The cost is a long stretch with no visible gameplay change. I'd lean toward building A1/A2/A5/A8 on the current task system first, then porting them into B3 as its first states. The intent model is the part that needs playtesting, and the architecture is easier to design once the states are known.
 
 ---
 

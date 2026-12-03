@@ -9,6 +9,7 @@ The roadmaps are the project's working memory. Agents implement from them and mu
 | `refactor_roadmap.md` | **Historical, complete** (R1–R15). Still authoritative for its locked-in decisions (§1) and the manual release matrix (§2). Do not add new work here |
 | `tactical_roadmap.md` | **T1–T12.** The charter (§1) still governs. T1–T6, T8 and T9 are done; T7 is opt-in experimental. Remaining items were re-dispositioned by the checkpoint roadmap |
 | `checkpoint_roadmap_2026_12.md` | **Current menu** (themes A–H plus W). Items are candidates. Each one gets an implementation-planning pass before code |
+| `command_ownership.md` | **Reference inventory** of every command bCombat issues to a unit, who issues it, what undoes it, and which records keep engine state after a task ends. Input for B3a. Update it when you add, move or remove such a command |
 | `gameplay_modernisation_roadmap.md` | A separately authored alternative roadmap. Reconcile it with the checkpoint roadmap item by item when both cover the same topic, and flag any conflicts to the maintainer |
 
 ## When implementing a roadmap item
