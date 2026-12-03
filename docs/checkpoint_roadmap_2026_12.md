@@ -264,7 +264,7 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 
 ##### B3a. Action ownership: one owner per soldier, claims instead of script handles — ★★★ · M–L · Med–High
 
-**Status: ⏳ In progress.** Step 1 (*B3a step 1: implementation plan*, below) is done on branch `b3a_step1` (commits 1–4). It still needs the manual checks listed under commit 4. Step 2 (*B3a step 2: implementation plan*, below) is in progress on branch `b3a_step2`, cut from `b3a_step1`. Supporting inventory: [`command_ownership.md`](command_ownership.md).
+**Status: ⏳ In progress.** Step 1 (*B3a step 1: implementation plan*, below) is done on branch `b3a_step1` (commits 1–4). It still needs the manual checks listed under commit 4. Step 2 (*B3a step 2: implementation plan*, below) is done on branch `b3a_step2`, cut from `b3a_step1` (commits 1–2 and the review fixes). Neither branch is merged yet. Supporting inventory: [`command_ownership.md`](command_ownership.md).
 
 **Problem.**
 - **bCombat decides whether a soldier is free from a running script.** `has_task` and `task_check_priority` (`task.sqf:10-20`, `63-83`) check `scriptDone` on the task's handle. Engine state that outlives the script has to live in side records that other modules must recognise (`command_ownership.md` §3).
@@ -331,7 +331,7 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 
 **Behaviour.**
 - The migration is mechanical: today's cover choices, hold timers and exit conditions stay as they are.
-- The confirmed defects are behaviour changes, so they are fixed in their own PRs, never mixed into the migration. The `bcombat_enable` defect is fixed already (above). The mission-`doStop` defect is still open; fix it before the migration (against the current model) or right after it.
+- The confirmed defects are behaviour changes, so they are fixed in their own PRs, never mixed into the migration. The `bcombat_enable` defect is fixed already (above). The mission-`doStop` defect was fixed by step 1's commit 4.
 - **Decided**: leaving bCombat's scope releases holds immediately. The other ineligible states still keep the hold (unconscious, captive, Zeus remote control, a temporary `PATH` lock), because the unit comes back from them.
 
 **Guards and locality.**
@@ -652,6 +652,15 @@ Planning pass on `b3a_step1` @ `c75aa1b`; line references are to that commit. Br
 **Verification.**
 - Each commit: the full suite at `--hc -j auto`, with zero RPT errors and `test_hc_locality` passing.
 - After commit 2: the full suite at `--hc --repeat 10`, and `ab --base master --head . -k bench_evasive --repeat 3`. Categorical outcomes must be identical and timings within the A/A spread.
+- *Done*, on `e24691d` (the review fixes included):
+  - The full suite at `--hc -j auto` passed with no RPT errors, and `test_hc_locality` passed. Commit 2's `--repeat 10` run is recorded above. `test_ownership` passed 10 of 10 again after the review fixes.
+  - The A/B ran against `b3a_step1`, not `master`. `master` lacks step 1, which had its own A/B against `master` (above). There were four runs (18 repeats per build, 72 trials per scenario) and an A/A run of `b3a_step1` (3 repeats).
+  - The other seven scripted scenarios have identical categorical outcomes, with timing deltas within ±0.1 s (the A/A run's largest was 0.13 s). The ordered move's other categorical outcomes match too. The live duel's deltas are within its run-to-run spread: 1.0 fewer subject shots, against 2.6 fewer in the A/A run. Its end stance was CROUCH×72, against CROUCH×68, STAND×3 and PRONE×1.
+  - `ordered_move_into_shelter_pass` reachedOrder read lower on step 2 in five of six runs, two probe runs included: 0.75 against 0.84 over 120 trials per build (per-repeat permutation p = 0.13). That is inside its spread on `master` (0.67–1.00, step 1 above). A temporary probe in the bench (not committed) traced every trial on both builds:
+    - Both builds ran the same sequence at every release: 87 of the 96 traced trials, 44 on `b3a_step1` and 43 on step 2 (in the rest the hold outlasted the 12 s window). The soldier moved to cover, held, and was released with `doMove prior move`. At the same `time`, `unstuck_unit` then found it at rest (velocity 0, `currentCommand` already `MOVE`, the plan still `DoNotPlan`) and ordered it to follow itself (`JOIN`). The soldier never resumed the order, on either build.
+    - So reachedOrder only tells where the soldier stopped at the cover spot. In the probe run that logged it, that was 1.20 m from the goal on `b3a_step1` and 1.21 m on step 2 (24 trials each), against the metric's 1.5 m threshold. `moved` matches as well: 4.055 m against 4.063 m over 120 trials.
+    - Step 2 changes no decision on this path. It does add scheduled work to the maintenance tick, which can shift frame timing: unstuck and chase now run their owner check during a hold, and `scout_expire` runs every tick.
+  - The cancelled hand-back is pre-existing (`master` runs the tick in the same order). Fixing it changes behaviour, so it is not part of this mechanical step; it is recorded under C5.
 
 **Inventory check.** After step 2, §2.2's rows split in two:
 - the ones that ask the owner: every side system above
@@ -725,6 +734,9 @@ The original proposal, kept for reference:
 
 #### C5. Retire legacy movement hacks — ★★ · S · High
 - `bcombat_fnc_unstuck_unit` (`maintenance.sqf:8-79`): replace with **progress-based stuck detection**. Flag a unit only after it has had `MOVE` and `!unitReady` for ≥ N s while its position has not changed, then re-issue its **own** destination once. Today `velocity == 0` on a sample re-routes leaders who were legitimately stopped.
+  - *Seen in B3a step 2's A/B (December 2026)*: it also drops a formation leader's order after cover. The maintenance tick runs `task_rejoin` and then `unstuck_unit` in the same frame. After the hand-back's `doMove prior move` the soldier is still at rest and its plan still reads `DoNotPlan`, so unstuck issues `doFollow` to the soldier itself and the order is gone. In `bench_evasive_cover`'s `ordered_move_into_shelter_pass` this happened at every release, on `b3a_step1` and on step 2, so that scenario's reachedOrder only measures where the soldier stopped. It is pre-existing: `master` runs the tick in the same order.
+  - It matters most for a leader whose move came from a `doMove`, such as a mission script's. What `doFollow` to itself does to a leader under waypoints is unchecked (*verify*).
+  - A narrow fix: skip unstuck and chase in the tick that released the hold. The scenario then needs a goal farther from the cover spot, so that reachedOrder shows the resumed order.
 - `bcombat_fnc_fall_into_formation` / `bcombat_allow_tightened_formation` (default off): delete, or fold into A5 rejoin.
 - `bcombat_fnc_fast_move`: re-examine once C1/A8 exist. It mainly undoes bCombat's own prone stance.
 - Dead `bcombat_fnc_stop`/`stop_loop` (and the `bcombat_stop_handle` branch of `is_stopped`): delete (H4). **✅ Done** in B3a step 1.
@@ -989,7 +1001,7 @@ Against `master` the duel subject fires less, because `master` never takes cover
 - **A/B**: `bcombat_allowed_sides` already lets one side run bCombat and the other run vanilla, or settings preset A vs B. Run N seeds in parallel containers (`-j`), output a CSV and a small markdown report. This turns "feels better" into "won 64 % vs 41 %, time-to-cover 1.1 s vs 3.8 s".
 
 #### H2. Decision log & "why" overlay — ★★ (DX) · S–M · High
-**Status: ⏳ Slice done** in B3a step 1, commit 3: a per-soldier log of the cover activity's transitions (`bcombat_owner_log`), printed at debug level 70 and shown in the dev overlay. Still open: utilities and leash per decision, once decisions are scored (A1/B4), and the cover visualiser.
+**Status: ⏳ Slice done** in B3a step 1, commit 3: a per-soldier log of the cover activity's transitions (`bcombat_owner_log`), printed at debug level 70 and shown in the dev overlay. B3a step 2 added the hearing scout's transitions. Still open: utilities and leash per decision, once decisions are scored (A1/B4), and the cover visualiser.
 - Per-unit ring buffer of the last ~10 decisions, e.g. `[time, action, top-3 utilities, trigger, leash]`, shown in the existing `bcombat_dev_mode` overlay. It answers "why did he throw smoke instead of moving?" during playtests.
 - Cover visualiser: draw candidate points coloured by score and intent, plus reservations, in dev mode.
 
@@ -1114,6 +1126,7 @@ The BI wiki refused automated fetches during this research. Exact parameters mar
 | `FiredNear`, `Fired`/`FiredMan` (non-local delivery) | bin, code | B5 |
 | `MagazineReloading`, `WeaponChanged` (+Throw muzzles 2.22) EHs | log 2.18/2.22 | E1, F1 |
 | `PathCalculated` + `calculatePath` | bin | A7 |
+| `doMove` sets `currentCommand` to `"MOVE"` at once, while `expectedDestination` can still show the previous plan (`DoNotPlan` after a `doStop`) until the engine plans the move | VR probe in `bench_evasive_cover` (December 2026, B3a step 2 A/B) | C5 |
 | `setDestination` modes `LEADER DIRECT` / `DoNotPlan` / `DoNotPlanFormation` / `FORMATION PLANNED`; `moveTo`/`moveToCompleted`/`moveToFailed` | bin | C3, A8 |
 | `formationPosition`, `formationDirection`, `formationTask`, `formationLeader` | bin | A5, A9 |
 | Native `CfgFSMs >> Formation` (states listed in §2.4) | bin (game config) | A9 |
