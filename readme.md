@@ -128,6 +128,9 @@ python3 tools/run_tests.py --hc -j auto
 
 # Run a targeted subset of tests while iterating
 python3 tools/run_tests.py --no-build -k phase2,cover_geometry
+
+# Compare benchmark results against master using spare workers to split scenarios
+python3 tools/run_tests.py ab --base master --head . -j auto
 ```
 
 See [`.agents/skills/bcombat-testing/SKILL.md`](.agents/skills/bcombat-testing/SKILL.md) for container mount details, flags (`-j`/`--jobs`, `-k`/`--filter`, `--no-build`, `--timeout`, `--save-log`, `--image`, `--volume`), and instructions for adding new SQF tests under `tools/test_harness/bcombat_test.VR/tests/`.

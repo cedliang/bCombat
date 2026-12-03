@@ -36,11 +36,13 @@ The full procedure lives in [`.agents/skills/bcombat-testing/SKILL.md`](../.agen
 
 ## Comparing builds (`run_tests.py ab`)
 
-- `python3 tools/run_tests.py ab --base master --head .` compares the working tree with master on the opt-in benchmarks. `--head` and `--base` take any git ref; `--repeat N` runs N containers per build; `-k` filters benchmarks. The report and CSV land in `.hemttout/test/ab/<run_id>/`.
+- `python3 tools/run_tests.py ab --base master --head .` compares the working tree with master on the opt-in benchmarks. `--repeat N` runs N complete sets of scenarios per build. Spare pairs of `-j` workers split those sets by scenario duration, using the same assignment for both builds. `-k` filters benchmarks. The report, CSV, and worker logs land in `.hemttout/test/ab/<run_id>/`. The timeout defaults to 600 seconds per worker.
 - Use it whenever a change is meant to alter behaviour. Quote the table, not impressions, in the PR or roadmap entry.
 - Benchmarks go in `bcombat_test.VR/bench/bench_<feature>.sqf` and are registered in the `_bench` array of `initServer.sqf`, never in `_tests`.
   - Load `bench\helpers.sqf`, emit metrics with `BCB_emit`, and measure exposure with `BCB_isExposed`, which does not depend on bCombat's own cover code.
   - Assert only fixture sanity. The same file runs against both builds, so only call bCombat entry points that exist in both.
+  - Put each `_scenarios` entry on its own line, starting with `["id", windowSeconds, trialCount,`. The runner reads these declarations to assign scenarios and verify that each trial emitted exactly one row. Use `BCB_runScenario` to apply the injected selection while retaining each scenario's original coordinates.
+  - Space concurrent live trials 3 km apart and use the isolation helpers to check for cross-trial hearing, assigned targets, suppression and hits. Run separate scenarios sequentially within a mission so they can temporarily apply their own bCombat settings.
   - Scripted stimuli are deterministic. Live firefights are not: run an A/A comparison (same ref twice) and several `--repeat`s before trusting a live difference.
 
 ## Harness code (`run_tests.py`)

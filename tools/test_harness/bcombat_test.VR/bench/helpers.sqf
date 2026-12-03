@@ -3,6 +3,71 @@
 // because the same scenario runs against two different builds.
 // Keep scenarios to bCombat entry points that exist in every build you compare.
 
+BCB_runScenario = {
+	params ["_name"];
+	if (isNil "BCB_scenarioManifest") exitWith { true };
+	[BCT_currentTest, _name] in BCB_scenarioManifest
+};
+
+BCB_countForeignEvent = {
+	params ["_unit", "_source", "_kind"];
+	if (isNull _source) exitWith {};
+	private _trial = _unit getVariable ["BCB_trial", -1];
+	private _sourceTrial = _source getVariable ["BCB_trial", -1];
+	if (_trial >= 0 && { _sourceTrial >= 0 } && { _trial != _sourceTrial }) then {
+		BCB_foreignEvents set [_kind, 1 + (BCB_foreignEvents get _kind)];
+	};
+};
+
+BCB_beginIsolationCheck = {
+	BCB_foreignEvents = createHashMapFromArray [["hearing", 0], ["assignedTarget", 0], ["suppressed", 0], ["hit", 0]];
+	// Observe the actual recipients of the mod's sound alert before forwarding the
+	// original call. The dynamic marker excludes reveals from other code paths.
+	BCB_originalSoundAlert = bcombat_fnc_soundalert;
+	BCB_originalReveal = bcombat_fnc_reveal;
+	bcombat_fnc_soundalert = {
+		private _bcbSoundAlert = true;
+		_this call BCB_originalSoundAlert
+	};
+	bcombat_fnc_reveal = {
+		if (!isNil "_bcbSoundAlert") then {
+			[_this select 0, _this select 1, "hearing"] call BCB_countForeignEvent;
+		};
+		_this call BCB_originalReveal
+	};
+};
+
+BCB_watchTrialUnit = {
+	params ["_unit", "_trial"];
+	_unit setVariable ["BCB_trial", _trial];
+	_unit addEventHandler ["Hit", {
+		params ["_unit", "_source", "", "_instigator"];
+		[_unit, [_source, _instigator] select (!isNull _instigator), "hit"] call BCB_countForeignEvent;
+	}];
+	_unit addEventHandler ["Suppressed", {
+		params ["_unit", "", "_source", "_instigator"];
+		[_unit, [_source, _instigator] select (!isNull _instigator), "suppressed"] call BCB_countForeignEvent;
+	}];
+};
+
+BCB_sampleTrialTargets = {
+	{ [_x, assignedTarget _x, "assignedTarget"] call BCB_countForeignEvent; } forEach _this;
+};
+
+BCB_endIsolationCheck = {
+	params ["_name"];
+	bcombat_fnc_soundalert = BCB_originalSoundAlert;
+	bcombat_fnc_reveal = BCB_originalReveal;
+	BCB_originalSoundAlert = nil;
+	BCB_originalReveal = nil;
+	private _counts = format ["%1 %2 hearing=%3 assignedTarget=%4 suppressed=%5 hit=%6",
+		BCT_currentTest, _name, BCB_foreignEvents get "hearing", BCB_foreignEvents get "assignedTarget",
+		BCB_foreignEvents get "suppressed", BCB_foreignEvents get "hit"];
+	diag_log format ["[BCOMBAT_TEST] INFO trial isolation %1", _counts];
+	[(values BCB_foreignEvents findIf { _x > 0 }) == -1, format ["cross-trial events in %1", _counts]] call BCT_assertTrue;
+	BCB_foreignEvents = nil;
+};
+
 // Emits one metric row: [BCOMBAT_BENCH] bench=<name> scenario=<id> trial=<n> key=value ...
 // Values must not contain spaces. Use 0/1 for flags and "na" for "not applicable / never".
 BCB_emit = {

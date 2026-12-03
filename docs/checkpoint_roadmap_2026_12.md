@@ -382,7 +382,7 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 
 #### E6. Initiative in lulls — ★★★ · M · Med
 
-**Status: ✅ Done on branch `evasive_cover_changes`, not playtested.** Tests: `test_initiative`. Benchmarks: `bench_lull`, and the idle metrics in `bench_evasive_cover`'s `live_duel_40m`.
+**Status: ✅ Done on branch `evasive_cover_changes`, not playtested.** Tests: `test_initiative` and `test_initiative_guards`. Benchmarks: `bench_lull`, and the idle metrics in `bench_evasive_cover`'s `live_duel_40m`.
 
 **Problem.** bCombat only reacts: to a close bullet, a hit, a sighting, a sound. Between those cues, a soldier who knows where the enemy is waits for the engine, and after a bCombat cover sprint the engine often has nothing running. The sprint disables TARGET/AUTOTARGET, the soldier arrives with `currentCommand ""`, and nothing revives the engine's ATTACK. Three things then block every way out in the 40 m wall duel:
 - Peeking by stance cannot see over a 2.6 m wall.
@@ -550,6 +550,14 @@ Against `master` the duel subject fires less, because `master` never takes cover
 - Benchmarks live in `tools/test_harness/bcombat_test.VR/bench/` and are listed in the separate `_bench` array in `initServer.sqf`, so the default suite never runs them. They emit `[BCOMBAT_BENCH] key=value` rows and assert only fixture sanity.
 - First benchmark, `bench_evasive_cover`: exposed, running, sheltered and low-barrier soldiers under one close pass, a hit, sustained passes and an ordered move into shelter, plus a live 40 m duel. Metrics: time to first protection (build-independent FIRE-LOD ray), exposed and prone fractions, cover and fire tasks, distance moved, ordered-move arrival, rounds fired.
 - An A/A run (master against master plus the bench files) matched exactly on every scripted scenario. The live duel did not: exposed fraction was 0.97 on one side and 0.58 on the other with identical code, so live scenarios need several `--repeat` runs and an A/A baseline before a difference means anything.
+
+**Harness batching** (branch `evasive_cover_changes`):
+
+- Spare worker pairs split each A/B repeat by scenario duration. Each side receives the same scenario assignment, and the runner checks for exactly one metric row per declared trial.
+- The live duel uses a 3 km grid. The 300 m VR probe observed cross-trial hearing, targeting and suppression in both runs. The 3 km reruns observed zero cross-trial events. Both live benchmarks check for those events and hits during normal runs.
+- `test_initiative_guards` gives the 14 lock and quiet-spell cases their own shard assignment. The decision and cleanup cases remain in `test_initiative`.
+- The `test_lof_safety` probe logged a native sidestep stall about 42 cm to the side, with the squadmate still blocking fire at timeout. The live fixture puts the blocker 2.8 m ahead within the existing 3 m gate, gives the wall probe a separate position, and clears the pending HOLD move before starting the live case.
+- Verification on six workers took 80 s for all 23 regression tests, including HC locality, and 160 s for one full master-versus-working-tree benchmark repeat. Both builds emitted all 42 trial rows, and the live isolation checks recorded zero events between trials. The 300 m control failed the isolation check.
 
 **Not done yet:** bCombat against vanilla via `bcombat_allowed_sides`, settings preset A against B, real-terrain missions, the squad-level metrics (stalls, friendly fire, casualties, kill ratio) and H5 script-time budgets.
 - **Scenarios** (extend `tools/test_harness/bcombat_test.VR` and add one or two real-terrain missions): open-field ambush, wall-and-bush duel, halted squad in contact, building assault, night contact, grenade into cover, player-led halt.

@@ -23,13 +23,11 @@ bcombat_degradation_distance = -1;
 bcombat_danger_max_distance = -1;
 bcombat_player_positions_until = -1;
 
-private _trials = missionNamespace getVariable ["BCB_lull_trials", 2];
-
-// [id, separation (m), combat mode, window (s), allow damage, bCombat sides ([] = both)]
+// [id, window (s), trials, separation (m), combat mode, allow damage, bCombat sides ([] = both)]
 private _scenarios = [
-	["teams_200m_yellow", 200, "YELLOW", 90, false, []],
-	["teams_150m_red", 150, "RED", 90, false, []],
-	["vanilla_180m_damage", 180, "YELLOW", 120, true, [west]]
+	["teams_200m_yellow", 90, 2, 200, "YELLOW", false, []],
+	["teams_150m_red", 90, 2, 150, "RED", false, []],
+	["vanilla_180m_damage", 120, 2, 180, "YELLOW", true, [west]]
 ];
 
 private _westClasses = ["B_Soldier_TL_F", "B_Soldier_AR_F", "B_Soldier_F", "B_Soldier_F"];
@@ -42,10 +40,12 @@ private _coverLine = [
 ];
 
 {
-	_x params ["_name", "_sep", "_mode", "_window", "_damage", "_sides"];
+	_x params ["_name", "_window", "_trials", "_sep", "_mode", "_damage", "_sides"];
+	if !([_name] call BCB_runScenario) then { continue; };
 	private _row = _forEachIndex;
 	bcombat_allowed_sides = +_sides;
 
+	call BCB_beginIsolationCheck;
 	private _cases = [];
 	for "_t" from 0 to (_trials - 1) do {
 		private _base = [1500 + _t * 3000, 6000 + _row * 900, 0];
@@ -65,6 +65,7 @@ private _coverLine = [
 			private _units = [];
 			{
 				private _u = _grp createUnit [_x, [(_base select 0) - 6 + _forEachIndex * 4, _lineY + _behind, 0], [], 0, "NONE"];
+				[_u, _t] call BCB_watchTrialUnit;
 				_u setDir _dir;
 				_u allowFleeing 0;
 				if (!_damage) then { _u allowDamage false; };
@@ -125,6 +126,7 @@ private _coverLine = [
 				if (isNil { _firstShot get _fsKey } && { (_mine findIf { (BCB_shots getOrDefault [netId _x, 0]) > 0 }) >= 0 }) then {
 					_firstShot set [_fsKey, time - _t0];
 				};
+				_mine call BCB_sampleTrialTargets;
 				private _liveEnemies = _theirs select { alive _x };
 				{
 					private _u = _x;
@@ -201,6 +203,7 @@ private _coverLine = [
 		[_w + _e] call BCT_cleanup;
 		{ deleteVehicle _x; } forEach _objs;
 	} forEach _cases;
+	[_name] call BCB_endIsolationCheck;
 	sleep 0.5;
 } forEach _scenarios;
 

@@ -754,39 +754,56 @@ _ssUnit disableAI "PATH";
 [[_ssUnit, _ssEnemy, [_ssBlocker], false] call bcombat_fnc_lof_find_sidestep_pos, [], "PATH-locked unit must not sidestep"] call BCT_assertEqual;
 _ssUnit enableAI "PATH";
 
-// Both lateral sides blocked by walls -> rejected
-private _wallL = createVehicle ["Land_CncWall4_F", [4498.5, 4200, 0], [], 0, "CAN_COLLIDE"];
-private _wallR = createVehicle ["Land_CncWall4_F", [4501.5, 4200, 0], [], 0, "CAN_COLLIDE"];
+// Probe wall rejection away from the live path, since the engine can retain deleted obstacles.
+_ssUnit setPosATL [4500, 4220, 0];
+_ssBlocker setPosATL [4500, 4222, 0];
+private _wallL = createVehicle ["Land_CncWall4_F", [4498.5, 4220, 0], [], 0, "CAN_COLLIDE"];
+private _wallR = createVehicle ["Land_CncWall4_F", [4501.5, 4220, 0], [], 0, "CAN_COLLIDE"];
 _wallL setDir 90;
 _wallR setDir 90;
 _cleanupObjs append [_wallL, _wallR];
 [[_ssUnit, _ssEnemy, [_ssBlocker], false] call bcombat_fnc_lof_find_sidestep_pos, [], "sidestep must reject when both lateral sides are walled"] call BCT_assertEqual;
 deleteVehicle _wallL;
 deleteVehicle _wallR;
+_ssUnit setPosATL [4500, 4200, 0];
+_ssBlocker setPosATL [4500, 4202, 0];
 
 // Protected HOLD waypoint with tight radius -> rejected
-private _holdWp = _ssGrp addWaypoint [[4500, 4200, 0], 0];
+private _holdWp = _ssGrp addWaypoint [[4500, 4200, 0], -1];
 _holdWp setWaypointType "HOLD";
 _holdWp setWaypointCompletionRadius 1.0;
 _ssGrp setCurrentWaypoint _holdWp;
 [[_ssUnit, _ssEnemy, [_ssBlocker], false] call bcombat_fnc_lof_find_sidestep_pos, [], "sidestep must respect tight HOLD waypoint completion radius"] call BCT_assertEqual;
 deleteWaypoint _holdWp;
+doStop _ssUnit;
 sleep 0.1;
+_ssUnit doFollow _ssUnit;
+private _ssIdle = [{ currentCommand _ssUnit == "" && { unitReady _ssUnit } }, 3, 0.05] call BCT_waitUntil;
+[_ssIdle, "shooter should be idle after the HOLD waypoint is removed"] call BCT_assertTrue;
 
-// 4c. Live opt-in sidestep execution -> steps ~2m laterally, clears corridor, and opens fire!
+// 4c. Give the native move room to turn. At 2 m on the centreline it could
+// stall partway, with the squadmate still blocking the shot at task timeout.
+private _ssLiveBlockerPos = [4500, 4202.8, 0];
 _ssUnit setPosATL [4500, 4200, 0];
+_ssBlocker setPosATL _ssLiveBlockerPos;
 _ssUnit setDir 0;
 _ssUnit setVariable ["bcombat_lof_sidestep_until", -100];
 _ssUnit setVariable ["BCT_ssShots", 0];
+private _ssInitialLof = [_ssUnit, _ssEnemy, false, _ssEnemy, true] call bcombat_fnc_lof_eval;
+[_ssInitialLof select 1, [_ssBlocker], "live sidestep must start with exactly one squadmate blocking the shot"] call BCT_assertEqual;
 private _ssStarted = [_ssUnit, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_ssEnemy, 1]] call bcombat_fnc_task_set;
 [_ssStarted, "opt-in sidestep task_fire should start"] call BCT_assertTrue;
+private _ssLiveState = _ssUnit getVariable ["bcombat_fire_state", createHashMap];
 private _ssMoved = [{ (_ssUnit distance2D [4500, 4200, 0]) > 1.2 }, 5, 0.05] call BCT_waitUntil;
 [_ssMoved, format ["opt-in sidestep should move shooter laterally to clear squadmate (dist=%1)", _ssUnit distance2D [4500, 4200, 0]]] call BCT_assertTrue;
 private _ssClearedAndFired = [{
 	([_ssUnit, _ssEnemy, false, _ssEnemy] call bcombat_fnc_is_lof_clear)
 		&& { (_ssUnit getVariable ["BCT_ssShots", 0]) > 0 }
 }, 6, 0.05] call BCT_waitUntil;
-[_ssClearedAndFired, "after sidestepping clear of squadmate, shooter should verify clear LOF and fire"] call BCT_assertTrue;
+[_ssClearedAndFired, format ["after sidestepping clear of squadmate, shooter should verify clear LOF and fire (pos=%1 goal=%2 command=%3 LOF=%4 shots=%5)",
+	getPosATL _ssUnit, _ssLiveState getOrDefault ["sidestepLastPos", []], currentCommand _ssUnit,
+	[_ssUnit, _ssEnemy, false, _ssEnemy, true] call bcombat_fnc_lof_eval, _ssUnit getVariable ["BCT_ssShots", 0]
+]] call BCT_assertTrue;
 [_ssUnit] call bcombat_fnc_task_clear;
 
 // 4d. Mid-step cancellation via setting toggle inhibits during the step and restores FIREWEAPON on exit when no fire order was issued
@@ -807,7 +824,7 @@ _ssGrp setCombatMode "BLUE";
 // 4e. T7-07: Same-target task_fire refresh during active sidestep must NOT stall move or re-enable FIREWEAPON
 bcombat_allow_lof_sidestep = true;
 _ssUnit setPosATL [4500, 4200, 0];
-_ssBlocker setPosATL [4500, 4202, 0];
+_ssBlocker setPosATL _ssLiveBlockerPos;
 _ssUnit setDir 0;
 _ssUnit doWatch (ASLToAGL (eyePos _ssEnemy));
 _ssUnit setVariable ["bcombat_lof_sidestep_until", -100];

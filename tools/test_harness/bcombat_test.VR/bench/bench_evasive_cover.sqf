@@ -22,39 +22,43 @@ bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_cover_radius = [40, 25];
 
-private _trials = missionNamespace getVariable ["BCB_trials", 4];
-
-// [id, wall class, subject offset, shooter offset, stimulus, window (s), options]
+// [id, window (s), trials, wall class, subject offset, shooter offset, stimulus, options]
 // Offsets are relative to the wall centre. The 8 m stone wall runs east-west; the shooter is north.
 // Stimuli: "pass" one close pass, "hit" one hit, "sustained" a close pass every 1.5 s for 9 s,
 // "live" both soldiers armed and free to fight.
 private _scenarios = [
-	["exposed_20m_pass", "Land_Stone_8m_F", [6, -1.2], [0, 19], "pass", 12, createHashMap],
-	["exposed_20m_hit", "Land_Stone_8m_F", [6, -1.2], [0, 19], "hit", 12, createHashMap],
-	["runner_20m_pass", "Land_Stone_8m_F", [6, -1.2], [0, 19], "pass", 12, createHashMapFromArray [["runner", true]]],
-	["exposed_40m_pass", "Land_Stone_8m_F", [6, -1.2], [0, 40], "pass", 12, createHashMap],
-	["sheltered_20m_pass", "Land_Stone_8m_F", [-1, -1.2], [0, 19], "pass", 12, createHashMap],
-	["lowbarrier_standing_pass", "Land_CncBarrier_F", [0, -1.2], [0, 19], "pass", 12, createHashMapFromArray [["standUp", true]]],
-	["lowbarrier_standing_sustained", "Land_CncBarrier_F", [0, -1.2], [0, 19], "sustained", 12, createHashMapFromArray [["standUp", true]]],
-	["ordered_move_into_shelter_pass", "Land_Stone_8m_F", [1.8, 2], [0, 19], "pass", 12, createHashMapFromArray [["order", [1.8, -1.2]]]],
-	["live_duel_40m", "Land_Stone_8m_F", [6, -1.2], [0, 40], "live", 30, createHashMapFromArray [["spacing", 300]]]
+	["exposed_20m_pass", 12, 4, "Land_Stone_8m_F", [6, -1.2], [0, 19], "pass", createHashMap],
+	["exposed_20m_hit", 12, 4, "Land_Stone_8m_F", [6, -1.2], [0, 19], "hit", createHashMap],
+	["runner_20m_pass", 12, 4, "Land_Stone_8m_F", [6, -1.2], [0, 19], "pass", createHashMapFromArray [["runner", true]]],
+	["exposed_40m_pass", 12, 4, "Land_Stone_8m_F", [6, -1.2], [0, 40], "pass", createHashMap],
+	["sheltered_20m_pass", 12, 4, "Land_Stone_8m_F", [-1, -1.2], [0, 19], "pass", createHashMap],
+	["lowbarrier_standing_pass", 12, 4, "Land_CncBarrier_F", [0, -1.2], [0, 19], "pass", createHashMapFromArray [["standUp", true]]],
+	["lowbarrier_standing_sustained", 12, 4, "Land_CncBarrier_F", [0, -1.2], [0, 19], "sustained", createHashMapFromArray [["standUp", true]]],
+	["ordered_move_into_shelter_pass", 12, 4, "Land_Stone_8m_F", [1.8, 2], [0, 19], "pass", createHashMapFromArray [["order", [1.8, -1.2]]]],
+	["live_duel_40m", 30, 4, "Land_Stone_8m_F", [6, -1.2], [0, 40], "live", createHashMap]
 ];
 
 {
-	_x params ["_name", "_wallClass", "_unitOff", "_shooterOff", "_stimulus", "_window", "_opts"];
+	_x params ["_name", "_window", "_trials", "_wallClass", "_unitOff", "_shooterOff", "_stimulus", "_opts"];
+	if !([_name] call BCB_runScenario) then { continue; };
 	private _row = _forEachIndex;
 	private _live = _stimulus == "live";
-	private _spacing = _opts getOrDefault ["spacing", 120];
 	private _order = _opts getOrDefault ["order", []];
 
+	if (_live) then { call BCB_beginIsolationCheck; };
 	private _cases = [];
 	for "_t" from 0 to (_trials - 1) do {
-		private _base = [3000 + _t * _spacing, 3000 + _row * 150, 0];
+		private _base = if (_live) then {
+			[1500 + (_t mod 2) * 3000, 2200 + (floor (_t / 2)) * 3000, 0]
+		} else {
+			[3000 + _t * 120, 3000 + _row * 150, 0]
+		};
 		private _wall = createVehicle [_wallClass, _base, [], 0, "CAN_COLLIDE"];
 		_wall setDir 0;
 		private _unit = [west, _base vectorAdd [_unitOff select 0, _unitOff select 1, 0]] call BCT_spawnUnit;
 		private _shooter = [east, _base vectorAdd [_shooterOff select 0, _shooterOff select 1, 0]] call BCT_spawnUnit;
 		if (_live) then {
+			{ [_x, _t] call BCB_watchTrialUnit; } forEach [_unit, _shooter];
 			{
 				_x allowDamage false;
 				_x allowFleeing 0;
@@ -127,6 +131,7 @@ private _scenarios = [
 			_x params ["_unit", "_shooter"];
 			private _st = _stats select _forEachIndex;
 			if (_live) then {
+				[_unit, _shooter] call BCB_sampleTrialTargets;
 				if ([_unit] call BCB_isIdleWithKnowledge) then {
 					_st set [6, (_st select 6) + _dt];
 					_st set [7, (_st select 7) + _dt];
@@ -177,6 +182,7 @@ private _scenarios = [
 		[[_unit, _shooter]] call BCT_cleanup;
 		deleteVehicle _wall;
 	} forEach _cases;
+	if (_live) then { [_name] call BCB_endIsolationCheck; };
 	sleep 0.5;
 } forEach _scenarios;
 

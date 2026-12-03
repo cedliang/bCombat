@@ -20,6 +20,7 @@ Subcommands:
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import csv
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import dataclasses
@@ -67,6 +68,8 @@ HC_TESTS: tuple[str, ...] = (
 
 # Baseline test weights (seconds) for LPT shard balancing before timings.json is populated.
 DEFAULT_TEST_WEIGHTS: dict[str, float] = {
+    "test_initiative": 55.0,
+    "test_initiative_guards": 43.0,
     "test_phase2_cover_stance": 30.0,
     "test_perception": 23.0,
     "test_lof_safety": 22.0,
@@ -102,7 +105,7 @@ RE_REGISTERED_BENCH = re.compile(r'\[\s*"(bench_[A-Za-z0-9_]+)"\s*,\s*"bench\\[^
 # Metric rows emitted by bench/helpers.sqf (BCB_emit): space-separated key=value pairs.
 RE_BENCH_ROW = re.compile(r'\[BCOMBAT_BENCH\]\s+(.+?)"?\s*$')
 BENCH_ID_KEYS: tuple[str, ...] = ("bench", "scenario", "trial", "rep")
-DEFAULT_AB_TIMEOUT = 420
+DEFAULT_AB_TIMEOUT = 600
 
 # Arma 3 runtime script error / warning patterns.
 SCRIPT_ERROR_PATTERNS: tuple[re.Pattern[str], ...] = (
@@ -553,7 +556,7 @@ def parse_bench_rows(lines: Iterable[str]) -> list[dict[str, str]]:
             key, sep, value = token.partition("=")
             if sep:
                 fields[key] = value
-        if "scenario" in fields:
+        if "bench" in fields and "scenario" in fields:
             rows.append(fields)
     return rows
 
@@ -1327,6 +1330,71 @@ class AbBuild:
     worktree: Path | None
 
 
+@dataclasses.dataclass(frozen=True)
+class BenchScenario:
+    bench: str
+    name: str
+    seconds: int
+    trials: int
+
+    @property
+    def key(self) -> str:
+        return f"{self.bench}/{self.name}"
+
+
+def load_bench_scenarios(
+    benches: Sequence[str], mission_dir: Path = MISSION_SRC_DIR
+) -> list[BenchScenario]:
+    """Read the shared SQF scenario headers: [name, window, trials, fixture arguments...]."""
+    scenarios: list[BenchScenario] = []
+    for bench in benches:
+        path = mission_dir / "bench" / f"{bench}.sqf"
+        source = path.read_text(encoding="utf-8")
+        block = re.search(r"^private _scenarios = \[\n(.*?)^\];", source, re.M | re.S)
+        if block is None:
+            raise RuntimeError(f"No scenario declarations in {path}.")
+        seen: set[str] = set()
+        for line in block[1].splitlines():
+            if not line.strip() or line.lstrip().startswith("//"):
+                continue
+            row = re.match(r'^\s*\["(\w+)",\s*([1-9]\d*),\s*([1-9]\d*),', line, re.ASCII)
+            if row is None or row[1] in seen:
+                raise RuntimeError(f"Invalid or duplicate scenario declaration in {path}: {line.strip()}")
+            seen.add(row[1])
+            scenarios.append(BenchScenario(bench, row[1], int(row[2]), int(row[3])))
+        if not seen:
+            raise RuntimeError(f"No scenario declarations in {path}.")
+    return scenarios
+
+
+def plan_bench_repeats(
+    scenarios: Sequence[BenchScenario], repeat: int, jobs: int
+) -> list[list[list[BenchScenario]]]:
+    """Spend idle slots on scenario shards, with equal shard counts on both builds."""
+    pairs = min(repeat * len(scenarios), max(repeat, jobs // 2))
+    per_repeat, extra = divmod(pairs, repeat)
+    by_key = {s.key: s for s in scenarios}
+    weights = {s.key: s.seconds for s in scenarios}
+    partitions = {}
+    for count in {per_repeat, per_repeat + bool(extra)}:
+        shards = partition_tests(list(by_key), count, weights=weights)
+        partitions[count] = [[by_key[key] for key in shard.tests] for shard in shards]
+    return [partitions[per_repeat + (index < extra)] for index in range(repeat)]
+
+
+def bench_row_problems(
+    rows: Sequence[dict[str, str]], scenarios: Sequence[BenchScenario]
+) -> list[str]:
+    """Require exactly one metric row per declared trial, including on partial runs."""
+    expected = Counter((s.bench, s.name, str(trial)) for s in scenarios for trial in range(s.trials))
+    actual = Counter((r["bench"], r["scenario"], r.get("trial", "")) for r in rows)
+    return [
+        f"{label} rows: {', '.join('/'.join(key) for key in sorted(difference))}"
+        for label, difference in (("missing", expected - actual), ("extra or duplicate", actual - expected))
+        if difference
+    ]
+
+
 def _git(*args: str, cwd: Path = REPO_ROOT) -> str:
     proc = subprocess.run(
         ["git", *args],
@@ -1373,15 +1441,17 @@ def cmd_ab(args: argparse.Namespace) -> int:
         if not benches:
             raise RuntimeError(f"No benchmarks registered in the `_bench` list of {INIT_SERVER_PATH}.")
         selected = filter_tests(benches, args.filter)
+        scenarios = load_bench_scenarios(selected)
         repeat = max(1, int(args.repeat))
         jobs = resolve_jobs(args.jobs)
+        plan = plan_bench_repeats(scenarios, repeat, jobs)
         check_docker_available()
         if not docker_volume_exists(args.volume):
             raise RuntimeError(
                 f"Docker volume `{args.volume}` does not exist. "
                 f"Run `python3 tools/run_tests.py seed --volume {args.volume}` first."
             )
-    except RuntimeError as exc:
+    except (OSError, RuntimeError) as exc:
         print(f"[run_tests] ERROR: {exc}", file=sys.stderr)
         return 2
 
@@ -1399,13 +1469,28 @@ def cmd_ab(args: argparse.Namespace) -> int:
             print(f"[run_tests] ERROR: {exc}", file=sys.stderr)
             return 2
 
-        # Both builds run the same scenarios: the bench files come from this checkout.
-        pbo_path = out_dir / "bench.VR.pbo"
-        pack_pbo(MISSION_SRC_DIR, pbo_path, overrides={"test_manifest.sqf": render_test_manifest(selected)})
-        spec = ShardSpec(index=1, tests=list(selected), use_hc=False, est_weight=0.0)
-
-        # Interleave base and head so both see the same host load.
-        runs = [(build, rep) for rep in range(1, repeat + 1) for build in builds]
+        # Pack each distinct assignment once from this checkout and give both builds that PBO.
+        missions: dict[tuple[BenchScenario, ...], Path] = {}
+        runs = []
+        for rep, shards in enumerate(plan, 1):
+            for index, shard in enumerate(shards, 1):
+                spec = ShardSpec(
+                    index, list(dict.fromkeys(s.bench for s in shard)), False, sum(s.seconds for s in shard)
+                )
+                assignment = tuple(shard)
+                if assignment not in missions:
+                    pbo_path = out_dir / f"bench-{len(missions) + 1}.VR.pbo"
+                    manifest = json.dumps([[s.bench, s.name] for s in shard])
+                    pack_pbo(MISSION_SRC_DIR, pbo_path, overrides={
+                        "test_manifest.sqf": render_test_manifest(spec.tests),
+                        "bench_manifest.sqf": manifest.encode("utf-8"),
+                    })
+                    missions[assignment] = pbo_path
+                for build in builds:
+                    label = f"{build.label}-r{rep}"
+                    if len(shards) > 1:
+                        label += f"-s{index}"
+                    runs.append((build, rep, label, spec, missions[assignment], shard))
         workers = max(1, min(jobs, len(runs)))
         print(
             f"[run_tests] A/B run {run_id}: {', '.join(selected)} × {repeat} repeat(s) per build, "
@@ -1417,9 +1502,9 @@ def cmd_ab(args: argparse.Namespace) -> int:
         containers_lock = threading.Lock()
         active_containers: set[str] = set()
         cancel_event = threading.Event()
-        results: list[tuple[AbBuild, int, ShardResult]] = []
-        try:
-            with ThreadPoolExecutor(max_workers=workers) as pool:
+        results: list[tuple[AbBuild, int, str, list[BenchScenario], ShardResult]] = []
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            try:
                 futures = {
                     pool.submit(
                         _run_single_shard,
@@ -1436,27 +1521,23 @@ def cmd_ab(args: argparse.Namespace) -> int:
                         containers_lock=containers_lock,
                         cancel_event=cancel_event,
                         mod_dir=build.mod_dir,
-                        label=f"{build.label}-r{rep}",
-                    ): (build, rep)
-                    for build, rep in runs
+                        label=label,
+                    ): (build, rep, label, shard)
+                    for build, rep, label, spec, pbo_path, shard in runs
                 }
                 for fut in as_completed(futures):
-                    build, rep = futures[fut]
-                    results.append((build, rep, fut.result()))
-        except KeyboardInterrupt:
-            cancel_event.set()
-            print("\n[run_tests] Interrupted by user; stopping container(s)...", file=sys.stderr)
-            with containers_lock:
-                names = list(active_containers)
-            for cname in names:
-                _stop_container(cname)
-            return 130
+                    build, rep, label, shard = futures[fut]
+                    results.append((build, rep, label, shard, fut.result()))
+            except KeyboardInterrupt:
+                cancel_event.set()
+                print("\n[run_tests] Interrupted by user; stopping container(s)...", file=sys.stderr)
+                pool.shutdown(wait=False, cancel_futures=True)
+                return 130
         elapsed = time.monotonic() - start_time
 
         rows_by_label: dict[str, list[dict[str, str]]] = {b.label: [] for b in builds}
         problems: list[str] = []
-        for build, rep, res in sorted(results, key=lambda r: (r[1], r[0].label)):
-            tag = f"{build.label}-r{rep}"
+        for build, rep, tag, shard, res in sorted(results, key=lambda r: (r[1], r[0].label, r[4].spec.index)):
             (out_dir / f"{tag}.log").write_text("".join(res.captured_lines), encoding="utf-8")
             rows = parse_bench_rows(res.captured_lines)
             for row in rows:
@@ -1467,12 +1548,20 @@ def cmd_ab(args: argparse.Namespace) -> int:
                 problems.append(f"{tag}: did not finish (timed_out={report.timed_out})")
             problems.extend(f"{tag}: {item}" for item in report.failed)
             problems.extend(f"{tag}: script error: {err.strip()}" for err in report.script_errors[:5])
-            if not rows:
-                problems.append(f"{tag}: emitted no benchmark rows")
+            if Counter(report.passed) != Counter(res.spec.tests) or report.skipped or report.reported_failed:
+                problems.append(f"{tag}: expected passes for {', '.join(res.spec.tests)}")
+            problems.extend(f"{tag}: {item}" for item in bench_row_problems(rows, shard))
+
+        scenario_order = {(s.bench, s.name): index for index, s in enumerate(scenarios)}
+        for rows in rows_by_label.values():
+            rows.sort(key=lambda row: (
+                int(row["rep"]), scenario_order.get((row["bench"], row["scenario"]), len(scenarios))
+            ))
 
         header = [f"- **{b.label}**: {b.description}" for b in builds]
         header += [
-            f"- Benchmarks: {', '.join(selected)}. {repeat} container(s) per build, {elapsed:.0f} s wall clock.",
+            f"- Benchmarks: {', '.join(selected)}. {repeat} repeat(s) and {sum(map(len, plan))} "
+            f"container(s) per build, {elapsed:.0f} s wall clock.",
             "- Cells are means over all trials. `(n/N)` means only n of N trials produced a value "
             "(for example, the rest were never protected). Δ is head minus base.",
             "- Live scenarios vary from run to run. Use `--repeat`, or an A/A run (same ref twice), to judge noise.",
@@ -1669,6 +1758,18 @@ def _run_parser_unit_tests() -> None:
     assert not set(benches) & set(registered), "Benchmarks must not be registered as default tests"
     assert filter_tests(benches, "evasive") == ["bench_evasive_cover"]
 
+    scenarios = load_bench_scenarios(benches)
+    for repeat, jobs, shard_counts in [(1, 1, [1]), (1, 6, [3]), (2, 5, [1, 1]), (2, 6, [2, 1]), (3, 6, [1, 1, 1])]:
+        plan = plan_bench_repeats(scenarios, repeat, jobs)
+        assert list(map(len, plan)) == shard_counts, (repeat, jobs, plan)
+        for shards in plan:
+            assert Counter(s for shard in shards for s in shard) == Counter(scenarios)
+    weighted = [BenchScenario("bench_x", f"s{i}", seconds, 1) for i, seconds in enumerate([6, 5, 4, 3, 2])]
+    split = plan_bench_repeats(weighted, 1, 4)[0]
+    assert [sum(s.seconds for s in shard) for shard in split] == [11, 9]
+    lone_scenario = scenarios[:1]
+    assert plan_bench_repeats(lone_scenario, 2, 20) == [[lone_scenario], [lone_scenario]]
+
     # 10. Benchmark metric rows (quoted diag_log format), summaries and the A/B table.
     bench_log = [
         '20:00:01 "[BCOMBAT_TEST] SUITE_START"',
@@ -1682,6 +1783,12 @@ def _run_parser_unit_tests() -> None:
     assert rows_a[1] == {
         "bench": "bench_x", "scenario": "s1", "trial": "1", "coverTask": "0", "tProtected": "na", "endStance": "PRONE"
     }, f"Unexpected bench row: {rows_a[1]}"
+    expected_scenario = [BenchScenario("bench_x", "s1", 12, 2)]
+    assert bench_row_problems(rows_a, expected_scenario) == []
+    assert bench_row_problems(rows_a[:1], expected_scenario) == ["missing rows: bench_x/s1/1"]
+    assert bench_row_problems([rows_a[0], rows_a[0]], expected_scenario) == [
+        "missing rows: bench_x/s1/1", "extra or duplicate rows: bench_x/s1/0"
+    ]
     t_prot = summarize_values(["1.5", "na"])
     assert t_prot["kind"] == "num" and t_prot["n"] == 1 and t_prot["total"] == 2
     assert format_summary(t_prot) == "1.50 (1/2)", format_summary(t_prot)
@@ -1906,13 +2013,13 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="EXPR",
         help="Run only benchmarks matching comma-separated case-insensitive substrings.",
     )
-    p_ab.add_argument("--repeat", type=int, default=1, help="Containers per build (default: 1).")
+    p_ab.add_argument("--repeat", type=int, default=1, help="Full sets of benchmark scenarios per build (default: 1).")
     p_ab.add_argument(
         "-j",
         "--jobs",
         default="auto",
         metavar="N|auto",
-        help="Containers to run at once across both builds (default: auto).",
+        help="Parallel containers across both builds. Spare pairs split scenarios within a repeat (default: auto).",
     )
     p_ab.add_argument(
         "--no-build",

@@ -33,6 +33,7 @@ private _tests = [
 	["test_mission_compat", "tests\test_mission_compat.sqf"],
 	["test_task_invariants", "tests\test_task_invariants.sqf"],
 	["test_initiative", "tests\test_initiative.sqf"],
+	["test_initiative_guards", "tests\test_initiative_guards.sqf"],
 	["test_combat_stress", "tests\test_combat_stress.sqf"]
 ];
 
@@ -42,6 +43,10 @@ private _bench = [
 	["bench_evasive_cover", "bench\bench_evasive_cover.sqf"],
 	["bench_lull", "bench\bench_lull.sqf"]
 ];
+
+if (fileExists "bench_manifest.sqf") then {
+	BCB_scenarioManifest = call compile preprocessFileLineNumbers "bench_manifest.sqf";
+};
 
 // Optional per-shard test manifest injected into ephemeral PBOs by tools/run_tests.py (-j / -k).
 if (fileExists "test_manifest.sqf") then {
