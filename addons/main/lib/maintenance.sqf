@@ -230,6 +230,21 @@ bcombat_fnc_maintenance_tick = {
 	} forEach (allUnits select { local _x });
 };
 
+// Releases cover holds on local units that bCombat no longer manages: bCombat switched off, or the unit dropped
+// from the mission's allowed lists. maintenance_tick skips those units, so without this pass their STOP would
+// last until bCombat took them back (invariant 3).
+bcombat_fnc_maintenance_release_out_of_scope = {
+	{
+		if (
+			!isNil { _x getVariable "bcombat_cover_handoff" }
+			&& { !([_x] call bcombat_fnc_in_scope) }
+			&& { !([_x] call bcombat_fnc_has_task) }
+		) then {
+			[_x] call bcombat_fnc_task_rejoin;
+		};
+	} forEach (allUnits select { local _x });
+};
+
 bcombat_fnc_maintenance_start = {
 	if (!isNil "bcombat") exitWith {};
 	bcombat = true;
@@ -238,6 +253,14 @@ bcombat_fnc_maintenance_start = {
 		while { true } do {
 			if (bcombat_enable) then {
 				call bcombat_fnc_maintenance_tick;
+			};
+			if (
+				!bcombat_enable
+				|| { bcombat_allowed_sides isNotEqualTo [] }
+				|| { bcombat_allowed_groups isNotEqualTo [] }
+				|| { bcombat_allowed_units isNotEqualTo [] }
+			) then {
+				call bcombat_fnc_maintenance_release_out_of_scope;
 			};
 
 			sleep bcombat_features_clock;

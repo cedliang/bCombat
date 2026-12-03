@@ -26,9 +26,9 @@
    - Movement orders, forced speed, AI features, target, watch direction, stance and the cover reservation all have their own writers and their own release paths (§2.3).
    - Only forced speed and AI features go through a shared save/restore primitive (`save_ai_state`/`restore_ai_state`).
    - Watch direction has no owner at all: most writers never release it.
-4. **Three gaps in the cover hold are confirmed by the probe** (§4):
-   - a mission `doStop` issued during the hold is overridden when the hold ends
-   - `bcombat_enable = false` keeps the hold's `STOP` in place until bCombat is re-enabled
+4. **The probe checked three cases in the cover hold** (§4):
+   - a mission `doStop` issued during the hold is overridden when the hold ends (open)
+   - `bcombat_enable = false` kept the hold's `STOP` in place until bCombat was re-enabled (**fixed**, §4.2)
    - a mission `doMove` during the hold is obeyed correctly (control case)
 5. **`bcombat_fnc_stop`/`stop_loop` (`movement.sqf:196-284`) still have no production caller.** Only `test_tasks` and `test_task_invariants` call them. The fire task's pause replaced them in T3. H4 already lists them for removal; delete the tests' uses with them.
 
@@ -110,7 +110,7 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 
 | Claim | Engine state held | Record | Released by | Read by |
 | --- | --- | --- | --- | --- |
-| **Cover hold** | `STOP` | `bcombat_cover_handoff` `[anchor, destination, priorMove, holdUntil, maxHold]` (`task.sqf:1130`, `1197-1200`) | `task_rejoin` (`task.sqf:754-847`), called from `task_self_clear`/`task_clear` and from the maintenance tick (`maintenance.sqf:209-211`, every `bcombat_features_clock`, default 3 s). | 18 sites in 9 files. Decisions: `predicates.sqf:141` (`can_reposition` treats a handoff `STOP` as bCombat's own), `maintenance.sqf:209, 217` (rejoin; skips unstuck and chase; passes "holding cover" to combat actions and initiative), `initiative.sqf:144` (via that flag: the one `STOP` initiative may act from), `hearing.sqf:129` (no scouts), `movement.sqf:152` (no team-move followers), `movement.sqf:186` (no overwatch `doFollow`), `movement.sqf:366` (lets a player-led soldier take cover again), `geometry.sqf:533` (no T7 sidestep), `suppression.sqf:696` (no evasive rolls). Bookkeeping: `task.sqf` (7 sites), `unit.sqf:139`, `debug.sqf:120` |
+| **Cover hold** | `STOP` | `bcombat_cover_handoff` `[anchor, destination, priorMove, holdUntil, maxHold]` (`task.sqf:1130`, `1197-1200`) | `task_rejoin` (`task.sqf:754-847`), called from `task_self_clear`/`task_clear` and from the maintenance tick (`maintenance.sqf:209-211`, every `bcombat_features_clock`, default 3 s). Since §4.2's fix, also from `maintenance_release_out_of_scope` for units bCombat no longer manages | 18 sites in 9 files. Decisions: `predicates.sqf:141` (`can_reposition` treats a handoff `STOP` as bCombat's own), `maintenance.sqf:209, 217` (rejoin; skips unstuck and chase; passes "holding cover" to combat actions and initiative), `initiative.sqf:144` (via that flag: the one `STOP` initiative may act from), `hearing.sqf:129` (no scouts), `movement.sqf:152` (no team-move followers), `movement.sqf:186` (no overwatch `doFollow`), `movement.sqf:366` (lets a player-led soldier take cover again), `geometry.sqf:533` (no T7 sidestep), `suppression.sqf:696` (no evasive rolls). Bookkeeping: `task.sqf` (7 sites), `unit.sqf:139`, `debug.sqf:120` |
 | **LOF post-task hold** | `FIREWEAPON` disabled | `bcombat_lof_watch` + `bcombat_lof_ai_state` | LOF PFH (≤ 6 s after the task), `lof_watch_stop`, maintenance self-heal | `initiative.sqf:155`, `task.sqf:228, 286, 1019`, `maintenance.sqf:189` |
 | **Standalone suppressive burst** | `suppressFor`, plus a `doTarget`/`doWatch` | `bcombat_suppress_burst`, `bcombat_lof_suppress_until` | burst PFH (`suppression.sqf:1097`), LOF PFH | `react_return_fire` (`time >= bcombat_lof_suppress_until`), `task_fire` |
 | **Hearing scout** | `doMove` | `bcombat_investigate_until` (20 s) | time only | unstuck, chase, formation tightening, team moves, initiative, further scouting |
@@ -130,14 +130,29 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 - **Violates** the charter's "mission `doStop`" rule and invariant 2 (`can_reposition` respects mission `STOP`).
 - **Not fixed here.** B3a's first acceptance test. A fix needs bCombat to notice that the order changed: either a `CommandChanged` EH (B6), or remembering the frame in which bCombat issued its own `doStop` and treating any later stop as foreign. *Verify*: whether `CommandChanged` fires for a repeated `STOP` command.
 
-### 4.2 `bcombat_enable = false` keeps the hold's `STOP` until re-enabled — *confirmed (probe)*
+### 4.2 `bcombat_enable = false` kept the hold's `STOP` until re-enabled — *confirmed (probe)*, ✅ fixed
 
 - **Probe**: in all three copies the `STOP` stayed in place for the full 15 s after `bcombat_enable` went false, with the handoff intact. It was released 0.3–0.6 s after re-enabling.
 - **Cause**:
   - The maintenance loop skips the whole tick while bCombat is disabled (`maintenance.sqf:239`).
   - `task_rejoin` deliberately keeps the `STOP` while `is_ai_unit` is false (`task.sqf:798-809`), expecting the unit to become eligible again.
 - **Conflicts with invariant 3**, which says every exit path, including `bcombat_enable = false`, must restore AI state. Today a mission that switches bCombat off mid-fight leaves any holding soldiers in `STOP` indefinitely.
-- **Decision for the maintainer**: should disabling bCombat release its holds? I recommend yes: release on the next tick, without waiting for re-enable. The other disable cases (unconscious, captive, Zeus, a `PATH` lock) are temporary and the unit returns, so keeping the hold is right for them.
+- **Decision (maintainer, December 2026)**: disabling bCombat releases its holds at once. The other ineligible states (unconscious, captive, fleeing, Zeus remote control, a vehicle mount, a `PATH` lock, a dead leader awaiting promotion) are temporary and the unit returns from them, so they still keep the hold.
+- **Fix**:
+  - New predicates in `predicates.sqf`:
+    - `bcombat_fnc_in_scope`: the master toggle plus the mission's allowed lists
+    - `bcombat_fnc_in_allowed_lists`
+    - `is_active`/`is_ai_unit` take an optional `_ignoreScope`
+  - `task_rejoin` no longer holds or keeps a `STOP` for a unit outside that scope. It releases the hold through the normal rejoin path instead: `doFollow` the anchor, `doMove` the prior move, or `doFollow` the leader.
+  - The maintenance loop runs `bcombat_fnc_maintenance_release_out_of_scope` whenever bCombat is off or an allowed list is set, because the main tick skips those units.
+  - The same rule covers a mission that drops a holding soldier from `bcombat_allowed_sides`/`groups`/`units`.
+  - A cover *move* cut short by leaving the scope also returns the soldier through the rejoin path. Before the fix, the engine finished bCombat's walk to the cover spot first.
+- **Test**: `test_task_invariants` Lead2c (`bcombat_enable = false`) and Lead2d (`bcombat_allowed_units`). Each takes a real cover hold, leaves the scope, and checks three things:
+  - the `STOP` and the handoff are gone within one maintenance cycle
+  - the reservation is freed
+  - taking the unit back does not restore the `STOP`
+
+  Both cases failed on `aaefa23`, with five assertions failing across them, and pass 10/10 at `--repeat 10`.
 
 ### 4.3 A mission `doMove` during a cover hold is obeyed — *confirmed (probe), control case*
 

@@ -121,6 +121,55 @@ private _l2bReleased = [{ currentCommand _l2Sub != "STOP" && { isNil { _l2Sub ge
 [[_l2Sub] call bcombat_fnc_can_reposition, "Lead2b: revived unit must pass can_reposition"] call BCT_assertTrue;
 _l2Grp setCombatMode "BLUE";
 
+// 2c/2d. Leaving bCombat's scope during a real cover hold releases the hold's STOP through the maintenance
+// loop, instead of keeping it until bCombat takes the unit back (invariant 3): bcombat_enable = false, and a
+// mission that drops the unit from bcombat_allowed_units.
+private _savedAllowedUnits = +bcombat_allowed_units;
+{
+	_x params ["_label", "_baseX", "_leaveCode", "_returnCode"];
+	private _grp = createGroup [west, true];
+	private _ldr = _grp createUnit ["B_Soldier_F", [_baseX, 3000, 0], [], 0, "NONE"];
+	private _sub = _grp createUnit ["B_Soldier_F", [_baseX + 4, 3000, 0], [], 0, "NONE"];
+	{ _x allowDamage false; } forEach [_ldr, _sub];
+	_ldr disableAI "MOVE";
+	_ldr disableAI "PATH";
+	_grp setBehaviour "COMBAT";
+	_grp setCombatMode "BLUE";
+	_cleanupUnits append [_ldr, _sub, _grp];
+	{ [_x, 8] call BCT_waitUnitInit; } forEach [_ldr, _sub];
+	_sub doFollow _ldr;
+	[{ [_sub] call bcombat_fnc_in_formation }, 3, 0.05] call BCT_waitUntil;
+
+	private _coverPos = [_baseX + 4, 3008, 0];
+	private _started = [_sub, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_coverPos, objNull, 2]]] call bcombat_fnc_task_set;
+	[_started, format ["Lead2%1: task_move_to_cover should dispatch", _label]] call BCT_assertTrue;
+	// Reserve the spot as evasive cover does, so the release can be checked.
+	[_sub, _coverPos, 45] call bcombat_fnc_cover_blacklist_add;
+	private _holding = [{
+		!([_sub] call bcombat_fnc_has_task)
+		&& { currentCommand _sub == "STOP" }
+		&& { ((_sub getVariable ["bcombat_cover_handoff", []]) param [3, -1]) > 0 }
+	}, 15, 0.05] call BCT_waitUntil;
+	[_holding, format ["Lead2%1: subordinate should reach a cover hold (cmd=%2 handoff=%3)", _label, currentCommand _sub, _sub getVariable ["bcombat_cover_handoff", "NIL"]]] call BCT_assertTrue;
+
+	if (_holding) then {
+		[_sub] call _leaveCode;
+		private _t0 = time;
+		// One maintenance cycle plus margin; the hold itself would last 3-6 s or more under suppression.
+		private _released = [{ currentCommand _sub != "STOP" && { isNil { _sub getVariable "bcombat_cover_handoff" } } }, bcombat_features_clock + 3, 0.1] call BCT_waitUntil;
+		[_released, format ["Lead2%1: leaving bCombat's scope must release the hold's STOP within one maintenance cycle (after %2 s cmd=%3 handoff=%4)", _label, time - _t0, currentCommand _sub, _sub getVariable ["bcombat_cover_handoff", "NIL"]]] call BCT_assertTrue;
+		[!([group _sub, AGLToASL _coverPos] call bcombat_fnc_cover_is_reserved), format ["Lead2%1: the released hold must free its cover reservation", _label]] call BCT_assertTrue;
+		[_sub] call _returnCode;
+		sleep 1;
+		[currentCommand _sub != "STOP", format ["Lead2%1: taking the unit back must not restore the released STOP (cmd=%2)", _label, currentCommand _sub]] call BCT_assertTrue;
+	};
+	[_sub] call _returnCode;
+} forEach [
+	["c(disable)", 6500, { bcombat_enable = false; }, { bcombat_enable = true; }],
+	["d(allowedUnits)", 6600, { bcombat_allowed_units = [objNull]; }, { bcombat_allowed_units = +_savedAllowedUnits; }]
+];
+bcombat_allowed_units = +_savedAllowedUnits;
+
 // =========================================================================
 // 3. Lead #3: unstuck_unit must not strand subordinates in STOP during dead-leader window
 // =========================================================================

@@ -9,7 +9,7 @@ All libraries are plain SQF files that define global `bcombat_fnc_*` code variab
 | File | Owns |
 | --- | --- |
 | `lib/debug.sqf` | `bcombat_fnc_debug` (lazy, level-gated), stats, dev overlay |
-| `lib/predicates.sqf` | **The guards**: `is_active`, `is_ai_unit`, `can_reposition`, `may_open_fire`, `can_escalate`, `is_player_led`, `in_formation`, `is_command_busy`, detail-range LOD |
+| `lib/predicates.sqf` | **The guards**: `in_scope` (master toggle + allowed lists), `is_active`, `is_ai_unit`, `can_reposition`, `may_open_fire`, `can_escalate`, `is_player_led`, `in_formation`, `is_command_busy`, detail-range LOD |
 | `lib/geometry.sqf` | Visibility (`checkVisibility`), `targetKnowledge` wrappers, threat anchor, FIRE-LOD occlusion, LOF helpers |
 | `lib/weapons.sqf` | Cached config lookups (range, MG, silencer, throwables) |
 | `lib/unit.sqf` | `save_ai_state` / `restore_ai_state`, skill snapshot, init and locality lifecycle |
@@ -39,7 +39,7 @@ Put new code in the domain that owns it. Do not create grab-bag files such as `c
    - Player-led units only act within the player-order rules in `can_move_to_cover`.
 
    Add a new predicate to `predicates.sqf` rather than inlining a variant.
-3. **Every AI override has an owner and a restore path.** Use `bcombat_fnc_save_ai_state` / `bcombat_fnc_restore_ai_state` with a named state key for `disableAI` and `forceSpeed`. Never disable a feature the mission already disabled, and never re-enable one you did not disable. Every exit path must restore: task cleanup, preemption, death, locality loss and `bcombat_enable = false`. Stranded `STOP`, `forceSpeed 0` or `FIREWEAPON` states are the most common class of bug in this codebase's history.
+3. **Every AI override has an owner and a restore path.** Use `bcombat_fnc_save_ai_state` / `bcombat_fnc_restore_ai_state` with a named state key for `disableAI` and `forceSpeed`. Never disable a feature the mission already disabled, and never re-enable one you did not disable. Every exit path must restore: task cleanup, preemption, death, locality loss and `bcombat_enable = false`. Leaving bCombat's scope (`bcombat_fnc_in_scope` false: the master toggle or the mission's allowed lists) is permanent from bCombat's point of view, so release at once. Temporary ineligibility (unconscious, captive, Zeus, a `PATH` lock) may keep a hold until the unit is eligible again. Stranded `STOP`, `forceSpeed 0` or `FIREWEAPON` states are the most common class of bug in this codebase's history.
 4. **One action owner.** New unit actions go through the task registry (`bcombat_fnc_task_set`, with priorities in `lib/task.sqf`), or through its successor owner (roadmap B3a) once that exists. Same-target escalation refreshes the running task in place and must not tear it down. Initiative tasks run at `bcombat_task_prio_initiative`, below every reaction: gate reactions on `bcombat_fnc_has_reactive_task`, not `has_task`, and call `bcombat_fnc_task_yield_initiative` before a reaction that issues its own commands.
    - **Today the registry is not the only issuer.** These existing side systems command units outside any task. Each acts only when no task runs (`!has_task`, or `!has_reactive_task` for standalone suppression). The ones that move a soldier also skip a cover hold:
      - maintenance unstuck and chase/team moves (`doMove`/`doFollow`)

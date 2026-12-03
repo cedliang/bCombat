@@ -284,7 +284,7 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 - **Every major Wave 2 item adds another claimant on movement**: A4 pre-emptive Fight cover, A5 halt and slot cover, A8 hold and exit, A10 player halt cover. Built on the current model, each would have to learn the handoff exceptions as E6 did.
 - **Confirmed defects in the cover hold** (VR probe, 3 concurrent copies with the same outcome in each, `command_ownership.md` §4):
   - A mission `doStop` issued during a hold is overridden when the hold expires, 6.1–6.4 s later. Both stops look like `currentCommand "STOP"`, and the rejoin `doFollow`s the anchor.
-  - `bcombat_enable = false` during a hold keeps the `STOP` for as long as bCombat stays disabled (15 s in the probe). The maintenance loop does not tick while disabled, and the rejoin deliberately waits for the unit to become eligible again. It is released 0.3–0.6 s after re-enabling.
+  - `bcombat_enable = false` during a hold kept the `STOP` for as long as bCombat stayed disabled (15 s in the probe). **✅ Fixed** (maintainer decision: release at once). Leaving bCombat's scope, whether through the master toggle or the mission's allowed lists, now releases the hold within one maintenance cycle. Covered by `test_task_invariants` Lead2c/2d (`command_ownership.md` §4.2).
   - A mission `doMove` during a hold is obeyed and never pulled back. This control case must keep passing.
 
 **Proposal.** The specialists keep deciding; the owner only arbitrates:
@@ -331,8 +331,8 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 
 **Behaviour.**
 - The migration is mechanical: today's cover choices, hold timers and exit conditions stay as they are.
-- The two confirmed defects are behaviour changes. Fix them in their own PR, either before the migration (against the current model) or right after it, but not mixed into it.
-- **Decision for the maintainer**: should disabling bCombat release holds immediately? Recommended: yes. The other ineligible states keep the hold (unconscious, captive, Zeus remote control, a temporary `PATH` lock) because the unit comes back from them.
+- The confirmed defects are behaviour changes, so they are fixed in their own PRs, never mixed into the migration. The `bcombat_enable` defect is fixed already (above). The mission-`doStop` defect is still open; fix it before the migration (against the current model) or right after it.
+- **Decided**: leaving bCombat's scope releases holds immediately. The other ineligible states still keep the hold (unconscious, captive, Zeus remote control, a temporary `PATH` lock), because the unit comes back from them.
 
 **Guards and locality.**
 - The existing predicates are unchanged. Locality loss releases claims without issuing commands on the departing machine, as `on_unit_local` does today (`unit.sqf:117-158`).
@@ -351,7 +351,7 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 - **New tests**, in `test_task_invariants` or a new `test_ownership`:
   - a mission `doStop` during a hold survives (fails today)
   - a mission `doMove` during a hold is followed and never revived
-  - `bcombat_enable = false` during a hold releases it (fails today, pending the maintainer's decision)
+  - `bcombat_enable = false`, or removal from the allowed lists, during a hold releases it (✅ exists: `test_task_invariants` Lead2c/2d)
   - HC locality transfer during the moving and the holding phase, with `test_hc_locality`'s pass rule
   - preemption by a fire task during the move, followed by the hold being resumed or released
   - the decision log records each transition with its reason

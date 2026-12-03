@@ -783,13 +783,17 @@ bcombat_fnc_task_rejoin = {
 	private _hasAnchor = !isNull _anchor && { alive _anchor } && { group _anchor == group _unit };
 	private _cohesionLimit = bcombat_tightened_formation_max_distance min 25;
 	private _withinAnchor = !_hasAnchor || { _unit distance2D _anchor <= _cohesionLimit };
+	// bCombat switched off, or the unit dropped from the mission's allowed lists: release now (invariant 3).
+	private _inScope = [_unit] call bcombat_fnc_in_scope;
+	private _aiUnit = [_unit, !_inScope] call bcombat_fnc_is_ai_unit;
 	private _canHold = _holdUntil >= 0
+		&& { _inScope }
 		&& { currentCommand _unit == "STOP" }
 		&& { time < _maxHold }
 		&& { !([_unit] call bcombat_fnc_is_player_led) || { bcombat_allow_player_group_cover } }
 		&& { _hasAnchor || { _priorMove isNotEqualTo [] } }
 		&& { _withinAnchor }
-		&& { [_unit] call bcombat_fnc_is_ai_unit }
+		&& { _aiUnit }
 		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { [_unit, _destination] call bcombat_fnc_task_cover_order_intact }
 		&& { time < _holdUntil || { (_unit getVariable ["bcombat_suppression_level", 0]) > 25 } };
@@ -797,12 +801,12 @@ bcombat_fnc_task_rejoin = {
 
 	// Retain bcombat_cover_handoff while we still own STOP but cannot issue a rejoin yet
 	// (e.g., dead-leader radio promotion delay, temporary PATH/MOVE/speed lock, unconscious/revive,
-	// captive/fleeing, Zeus takeover, vehicle mount, or bcombat_enable = false).
-	// maintenance_tick -> task_rejoin will release STOP cleanly once the unit becomes eligible again.
+	// captive/fleeing, Zeus takeover or vehicle mount). maintenance_tick -> task_rejoin releases STOP
+	// cleanly once the unit becomes eligible again. Leaving bCombat's scope is not one of these cases.
 	if (
 		currentCommand _unit == "STOP"
 		&& {
-			!([_unit] call bcombat_fnc_is_ai_unit)
+			!_aiUnit
 			|| { !([_unit] call bcombat_fnc_can_reposition) }
 			|| { !isNull (leader _unit) && { !alive (leader _unit) } }
 		}
@@ -810,7 +814,7 @@ bcombat_fnc_task_rejoin = {
 
 	if (
 		(_holdUntil < 0 || { currentCommand _unit == "STOP" })
-		&& { [_unit] call bcombat_fnc_is_ai_unit }
+		&& { _aiUnit }
 		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { [_unit, _destination] call bcombat_fnc_task_cover_order_intact }
 	) then {

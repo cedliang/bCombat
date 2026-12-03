@@ -75,16 +75,33 @@ bcombat_fnc_is_player_led = {
 	!isNull _unit && { isPlayer (leader _unit) }
 };
 
-// bCombat is on, unit is man, alive, local, non-civilian, initialized, and on foot.
-bcombat_fnc_is_active = {
+// True when the mission's allowed sides, groups and units (all empty means everyone) include _unit.
+bcombat_fnc_in_allowed_lists = {
 	params [["_unit", objNull, [objNull]]];
+
+	(bcombat_allowed_sides isEqualTo [] && { bcombat_allowed_groups isEqualTo [] } && { bcombat_allowed_units isEqualTo [] })
+		|| { side _unit in bcombat_allowed_sides }
+		|| { group _unit in bcombat_allowed_groups }
+		|| { _unit in bcombat_allowed_units }
+};
+
+// True when bCombat is switched on for _unit: the master toggle and the mission's allowed lists. Unlike
+// unconsciousness, captivity or a PATH lock, leaving this scope is not something the unit returns from by
+// itself, so anything bCombat still holds on the unit is released at once (task_rejoin).
+bcombat_fnc_in_scope = {
+	params [["_unit", objNull, [objNull]]];
+
+	bcombat_enable && { [_unit] call bcombat_fnc_in_allowed_lists }
+};
+
+// bCombat is on, unit is man, alive, local, non-civilian, initialized, and on foot.
+// _ignoreScope skips the master toggle and the allowed lists, for code that releases what bCombat still holds.
+bcombat_fnc_is_active = {
+	params [["_unit", objNull, [objNull]], ["_ignoreScope", false, [false]]];
 
 	if (isNull _unit) exitWith { false };
 
-	private _ret = false;
-
-	if (
-		bcombat_enable
+	(_ignoreScope || { bcombat_enable })
 		&& { alive _unit }
 		&& { local _unit }
 		&& { isNull objectParent _unit }
@@ -93,31 +110,13 @@ bcombat_fnc_is_active = {
 		&& { !isNil "bcombat_init_done" }
 		&& { _unit getVariable ["bcombat_init_done", false] }
 		&& { _unit isKindOf "CAManBase" }
-	) then {
-		if (
-			bcombat_allowed_sides isNotEqualTo []
-			|| { bcombat_allowed_groups isNotEqualTo [] }
-			|| { bcombat_allowed_units isNotEqualTo [] }
-		) then {
-			if (
-				side _unit in bcombat_allowed_sides
-				|| { group _unit in bcombat_allowed_groups }
-				|| { _unit in bcombat_allowed_units }
-			) then {
-				_ret = true;
-			};
-		} else {
-			_ret = true;
-		};
-	};
-
-	_ret
+		&& { _ignoreScope || { [_unit] call bcombat_fnc_in_allowed_lists } }
 };
 
 bcombat_fnc_is_ai_unit = {
-	params [["_unit", objNull, [objNull]]];
+	params [["_unit", objNull, [objNull]], ["_ignoreScope", false, [false]]];
 
-	[_unit] call bcombat_fnc_is_active
+	[_unit, _ignoreScope] call bcombat_fnc_is_active
 		&& { !isPlayer _unit }
 		&& { !captive _unit }
 		&& { !fleeing _unit }
