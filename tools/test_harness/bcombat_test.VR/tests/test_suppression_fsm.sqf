@@ -5,6 +5,8 @@
 [!(fileExists "\x\bcombat\addons\main\fsm\suppression.fsm"), "legacy suppression.fsm should be removed"] call BCT_assertTrue;
 
 private _unit = [west, [2300, 2000, 0]] call BCT_spawnUnit;
+// This soldier tests scripted suppression and recovery. Keep live fire and grenades out of the fixture.
+(group _unit) setCombatMode "BLUE";
 private _initialized = [_unit, 8] call BCT_waitUnitInit;
 
 [_initialized, "unit should initialize before triggering suppression"] call BCT_assertTrue;
@@ -78,7 +80,11 @@ private _vehEnded = [_restored, 4, 0.05] call BCT_waitUntil;
 [_unit skill "spotDistance", _expectedBaseSd, 0.005, "vehicle mount exit should restore baseline spotDistance"] call BCT_assertNear;
 
 moveOut _unit;
+// moveOut leaves a vehicle assignment that can give the AI a new GET IN order.
+unassignVehicle _unit;
+deleteVehicle _veh;
 _unit setPosATL [2300, 2000, 0];
+[isNull (objectParent _unit) && { isNull (assignedVehicle _unit) }, "vehicle fixture should leave the soldier on foot and unassigned"] call BCT_assertTrue;
 
 // --- Early exit 3: bcombat_enable = false ---
 [_unit, 1, 80, time + 20, time + 25, time + 30, objNull] call bcombat_fnc_fsm_trigger;
@@ -191,7 +197,10 @@ sleep 2.5;
 bcombat_fnc_suppression_recover = BCT_sf_origRecover;
 bcombat_fnc_is_visible_head = BCT_sf_origVisHead;
 
-[[_unit] call bcombat_fnc_suppression_is_active, "suppression should stay active in idle cooldown while time < timeout_max"] call BCT_assertTrue;
+[[_unit] call bcombat_fnc_suppression_is_active, format [
+	"suppression should stay active in idle cooldown while time < timeout_max (alive=%1, vehicle=%2, deadline=%3, time=%4)",
+	alive _unit, objectParent _unit, _unit getVariable ["bcombat_suppression_timeout_max", -1], time
+]] call BCT_assertTrue;
 [BCT_sf_recoverCalls, 0, "IDLE cooldown should not invoke bcombat_fnc_suppression_recover"] call BCT_assertEqual;
 [BCT_sf_visCalls, 0, "IDLE cooldown should not invoke bcombat_fnc_is_visible_head raycasts"] call BCT_assertEqual;
 
@@ -212,9 +221,6 @@ private _penVisible = [_unit, _enemy, true, 50, 45, 0] call bcombat_fnc_calc_bul
 [_penVisible > 1 && { _penVisible <= 100 }, format ["visible bullet penalty should be in (1, 100] (got %1)", _penVisible]] call BCT_assertTrue;
 
 // --- bcombat_fnc_suppress (per-unit combatMode + safe doTarget + suppressFor) ---
-unassignVehicle _unit;
-deleteVehicle _veh;
-
 private _supGrp = createGroup [west, true];
 private _supLeader = _supGrp createUnit ["B_Soldier_F", [2500, 1995, 0], [], 0, "NONE"];
 private _supUnit = _supGrp createUnit ["B_Soldier_F", [2500, 2000, 0], [], 0, "NONE"];
