@@ -214,6 +214,32 @@ isNil {
 } forEach _o6Seen;
 [isNil { _u6 getVariable "bcombat_owner" }, "O6 admission: the released hold and the ended scout should leave no record"] call BCT_assertTrue;
 
+// A soldier sent to scout again before the maintenance tick has dropped its ended scout: the ended one is logged as
+// released first. The log is shared, so owner_log_last finds one activity's newest entry behind another's (the
+// developer overlay reads the cover's). Atomic, so the tick cannot drop the ended scout itself.
+private _rescout = [];
+isNil {
+	[_u6, getPosATL _u6, time + 20] call bcombat_fnc_scout_begin;
+	((_u6 getVariable "bcombat_owner") get "scout") set ["until", time - 1];
+	[_u6, "cover", "retained", "none", "O6 test"] call bcombat_fnc_owner_log;
+	[_u6, getPosATL _u6, time + 20] call bcombat_fnc_scout_begin;
+	private _entries = [_u6] call BCT_ownerEntries;
+	_rescout = [
+		(_entries select [count _entries - 3, 3]) apply { _x select [1, 2] },
+		(_entries select (count _entries - 2)) select [1, 5],
+		[_u6] call bcombat_fnc_scout_active,
+		([_u6, "cover"] call bcombat_fnc_owner_log_last) select [1, 2]
+	];
+	((_u6 getVariable "bcombat_owner") get "scout") set ["until", time - 1];
+	[_u6] call bcombat_fnc_scout_expire;
+};
+_rescout params ["_rescoutPhases", "_rescoutRelease", "_rescoutActive", "_rescoutCover"];
+[_rescoutPhases, [["cover", "retained"], ["scout", "released"], ["scout", "moving"]], "O6 scout: a new scout should log the ended one's release first"] call BCT_assertEqual;
+[_rescoutRelease, ["scout", "released", "sound", "none", "expired"], "O6 scout: the ended scout's release should give its reason"] call BCT_assertEqual;
+[_rescoutActive, "O6 scout: the new scout should hold the soldier's movement"] call BCT_assertTrue;
+[_rescoutCover, ["cover", "retained"], "O6 log: owner_log_last should find the cover's newest entry behind the scout's"] call BCT_assertEqual;
+[isNil { _u6 getVariable "bcombat_owner" }, "O6 scout: the ended scouts should leave no record"] call BCT_assertTrue;
+
 // 7. A hearing scout on the record (B3a step 2): investigate sends the two nearest soldiers to the heard position.
 // Each holds its movement for 20 s by time alone, logged as "scout moving"; the maintenance tick drops an ended
 // scout ("released", "expired") together with the record.

@@ -617,7 +617,13 @@ Planning pass on `b3a_step1` @ `c75aa1b`; line references are to that commit. Br
      - The maintenance tick calls `scout_expire` for each soldier it handles (`is_ai_unit`). A soldier it skips keeps an ended entry, which holds nothing, until the tick handles it again or locality loss drops the record.
      - `owner_compact` drops the record once every entry is empty, so a new entry needs no change there.
      - Tests: `test_ownership` O7 runs a real `investigate` and checks the two scouts, the 20 s hold (`"move"` held, `"watch"` free), the *moving* entry with its distance, and the tick's drop with the *released* entry. O6's scout case uses `scout_begin` and `scout_expire`. `test_waypointless_movement` and `test_mission_compat` read the scout through `scout_active`. `test_combat_stress`'s idle-record sweep allows a scout's entry and nothing else.
-     - Verified: the full suite at `--hc -j auto` passed. No RPT errors; `test_hc_locality` passed.
+     - Verified: the full suite at `--hc -j auto` passed. At `--hc -j 1 --repeat 10` all 10 copies passed, every test 10 of 10 (`test_t9_suppression` included). No RPT errors; `test_hc_locality` passed.
+   - *Review fixes* (branch review after commit 2):
+     - `scout_expire` and `scout_begin` run atomically (`canSuspend` → `CBA_fnc_directCall`). The maintenance tick is scheduled: a scout begun between its "has the hold ended" check and the drop was dropped with the ended one, and the soldier lost its hold.
+     - `scout_begin` first drops an ended scout that the tick has not reached, logging its *released* entry. The investigate cooldown (15 s) is shorter than the hold (20 s), so the log could show two *moving* entries in a row.
+     - The developer overlay reads the cover's newest log entry (`owner_log_last` takes an optional activity), so a scout's entry no longer hides why a cover `STOP` is kept.
+     - The new functions take typed `params`. `command_ownership.md` §5 now lists the §2.2 rows that stay outside the owner by design (the inventory check below).
+     - Tests: `test_ownership` O6 sends a soldier to scout again over an ended scout, and reads a cover entry behind the scout's with `owner_log_last`.
 
 **Decisions on the rest of step 2's scope.**
 - **Target and watch stay fire-and-forget, not claims.**

@@ -229,3 +229,12 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
   - CQB watch
   - standalone suppression
   - handback
+
+  Step 2 also routed the `reveal` watch (`"watch"`) and fast move (`"stance"`).
+- **The rest of §2.2 stays outside the owner by design** (*decided in B3a step 2*). None of these rows starts an action that another bCombat action could be in the way of:
+  - the vanilla FSM fallback (`danger_signal_enemy`, `Stop_to_fire`), which runs only for units bCombat is not handling
+  - knowledge: `reveal` itself (the glance and watch that follow it ask the owner, above)
+  - group escalation (`setBehaviour`), behind `group_can_escalate`
+  - skills (`suppression_apply_skills`) and unit setup (`unit_setup_local`)
+  - the LOF inhibit, a safety veto that never starts an action and has its own release paths, and the LOF PFH's re-arm of a running burst, which the owner reads as holding `"fire"`
+  - the suppression reflexes (prone drop, evasive rolls) and the stance writers. They run alongside any task, already defer to the cover activity through the owner's queries, and keep their stance tags (`bcombat_stance`)

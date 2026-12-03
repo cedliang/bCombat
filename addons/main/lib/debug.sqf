@@ -125,7 +125,7 @@ bcombat_fnc_debug_unit_sample = {
 		["", " | holding cover"] select (_holding && { _cmd != "STOP" })
 	};
 	private _log = _unit getVariable ["bcombat_owner_log", []];
-	private _last = [_unit] call bcombat_fnc_owner_log_last;
+	private _last = [_unit, "cover"] call bcombat_fnc_owner_log_last;
 	private _pauseLabel = "";
 	if (_cmd == "STOP") then {
 		private _stopLabel = ["source unknown", "holding cover"] select _holding;

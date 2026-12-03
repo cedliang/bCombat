@@ -40,7 +40,8 @@
 //              per reason and hold
 // The scout phases:
 //   moving     the doMove to the heard position is issued. reason: its distance
-//   released   the hold ended. reason: "expired"; logged by the maintenance tick, up to a tick late
+//   released   the hold ended. reason: "expired"; logged by the maintenance tick up to a tick late, or by the
+//              soldier's next scout if that comes first
 //
 // A new order ends bCombat's STOP (roadmap B3a step 1, commit 4; command_ownership.md §4.1). Once bCombat has
 // issued a STOP under the "move" claim, the soldier's group gets a CommandChanged handler on this machine. When
@@ -138,7 +139,7 @@ bcombat_fnc_owner_clear = {
 // (task_yield_initiative); task_set preempts through task_clear. Side systems ask at bcombat_owner_prio_background
 // or bcombat_owner_prio_reaction (task.sqf).
 bcombat_fnc_owner_may_act = {
-	params ["_unit", "_priority", ["_resource", ""]];
+	params [["_unit", objNull, [objNull]], ["_priority", 0, [0]], ["_resource", "", [""]]];
 
 	private _task = _unit getVariable "bcombat_task";
 	if (
@@ -184,11 +185,13 @@ bcombat_fnc_owner_log = {
 	}, 70] call bcombat_fnc_debug;
 };
 
-// The newest decision-log entry, else [].
+// The newest decision-log entry, of _activity when given, else []. Activities share the log, so a reader that
+// explains one activity's state asks for that activity's entry.
 bcombat_fnc_owner_log_last = {
-	params ["_unit"];
+	params [["_unit", objNull, [objNull]], ["_activity", "", [""]]];
 
 	private _log = _unit getVariable ["bcombat_owner_log", []];
+	if (_activity != "") then { _log = _log select { (_x select 1) == _activity }; };
 	if (_log isEqualTo []) exitWith { [] };
 	_log select -1
 };
@@ -275,8 +278,12 @@ bcombat_fnc_owner_move_intact = {
 // it holds the soldier's movement by time alone, so that no other side system sends the soldier elsewhere
 // meanwhile (owner_may_act) and the initiative layer leaves it alone.
 bcombat_fnc_scout_begin = {
-	params ["_unit", "_destination", "_until"];
+	if (canSuspend) exitWith { [bcombat_fnc_scout_begin, _this] call CBA_fnc_directCall };
+	params [["_unit", objNull, [objNull]], ["_destination", [], [[]]], ["_until", 0, [0]]];
 
+	// The investigate cooldown (15 s) is shorter than the hold, so a soldier can be sent again before the
+	// maintenance tick has dropped its ended scout; log that one's release first.
+	[_unit] call bcombat_fnc_scout_expire;
 	private _scout = ([_unit] call bcombat_fnc_owner_record) get "scout";
 	_scout set ["until", _until];
 	_scout set ["trigger", "sound"];
@@ -285,16 +292,18 @@ bcombat_fnc_scout_begin = {
 
 // True while a scout holds the soldier's movement.
 bcombat_fnc_scout_active = {
-	params ["_unit"];
+	params [["_unit", objNull, [objNull]]];
 
 	private _record = _unit getVariable "bcombat_owner";
 	!isNil "_record" && { time < ((_record getOrDefault ["scout", createHashMap]) getOrDefault ["until", -1]) }
 };
 
 // The maintenance tick drops a scout whose hold has ended. Its end needs no command, so this only keeps the record
-// and the decision log tidy; scout_active reads the time itself.
+// and the decision log tidy; scout_active reads the time itself. The tick is scheduled, so the check and the drop
+// run as one step: a scout begun between them would be dropped with the ended one.
 bcombat_fnc_scout_expire = {
-	params ["_unit"];
+	if (canSuspend) exitWith { [bcombat_fnc_scout_expire, _this] call CBA_fnc_directCall };
+	params [["_unit", objNull, [objNull]]];
 
 	private _record = _unit getVariable "bcombat_owner";
 	if (isNil "_record") exitWith {};
