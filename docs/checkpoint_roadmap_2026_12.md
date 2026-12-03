@@ -264,7 +264,7 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 
 ##### B3a. Action ownership: one owner per soldier, claims instead of script handles — ★★★ · M–L · Med–High
 
-**Status: ⏳ In progress.** Step 1 (*B3a step 1: implementation plan*, below) is done on branch `b3a_step1` (commits 1–4). It still needs the manual checks listed under commit 4. Step 2 is not planned yet. Supporting inventory: [`command_ownership.md`](command_ownership.md).
+**Status: ⏳ In progress.** Step 1 (*B3a step 1: implementation plan*, below) is done on branch `b3a_step1` (commits 1–4). It still needs the manual checks listed under commit 4. Step 2 (*B3a step 2: implementation plan*, below) is in progress on branch `b3a_step2`, cut from `b3a_step1`. Supporting inventory: [`command_ownership.md`](command_ownership.md).
 
 **Problem.**
 - **bCombat decides whether a soldier is free from a running script.** `has_task` and `task_check_priority` (`task.sqf:10-20`, `63-83`) check `scriptDone` on the task's handle. Engine state that outlives the script has to live in side records that other modules must recognise (`command_ownership.md` §3).
@@ -567,6 +567,79 @@ Each commit updates the docs it touches: invariant 4 in `addons/main/AGENTS.md`,
 - Commit 2: M. One new file of about 150 lines, about 30 call sites, about 10 test files.
 - Commit 3: S.
 - Commit 4: S–M.
+
+##### B3a step 2: implementation plan (December 2026)
+
+Planning pass on `b3a_step1` @ `c75aa1b`; line references are to that commit. Branch `b3a_step2`, cut from `b3a_step1`.
+
+**Goal.** After step 1 the owner knows what bCombat holds on a soldier, but each side system still decides for itself whether bCombat is busy with the soldier. Each checks its own mix of `!has_task`, `!is_stopped`, a hold check made by the site or its caller, `bcombat_investigate_until` and `bcombat_lof_suppress_until` (`command_ownership.md` §2.2). Step 2 puts that question to the owner. A new claimant (A4, A5, A8, A10) then registers once with the owner, and every side system respects it without being edited.
+
+**Commits** (both mechanical):
+1. **The owner's admission rule.** `bcombat_fnc_owner_may_act [_unit, _priority, _resource]` (`owner.sqf`) answers one question: is bCombat already acting on this soldier in a way that `_priority` may not interrupt?
+   - The rule is the registry's: a running task at the same or a higher priority is in the way. One task runs per soldier and holds everything it touches, so the resource does not matter to it.
+   - With `_resource`, an activity that holds the resource beyond any task is in the way too:
+     - `"move"`: the cover hold (the `"move"` claim) and a hearing scout (`bcombat_investigate_until`)
+     - `"fire"`: a running suppressive burst (`bcombat_lof_suppress_until`)
+     - `"watch"`, `"stance"`: nothing beyond a task (see the decisions below)
+   - It issues nothing and ends nothing. The mission and engine guards (`is_ai_unit`, `can_reposition`, `is_command_busy`) stay with the callers. A caller that issues its own commands still ends a lower task first (`task_yield_initiative`).
+   - It replaces `task_check_priority` in `task_set`, `throw_is_ready` and `evasive_cover`, so tasks and side systems share one rule. `task_set` still spawns the task.
+   - Two side priorities sit next to the task priorities. `bcombat_owner_prio_background` equals the initiative priority, so it yields to every task. `bcombat_owner_prio_reaction` is one above, so it yields only to reactive tasks, as `has_reactive_task` does.
+   - Call sites:
+
+     | Site | Today | After (priority, resource) |
+     | --- | --- | --- |
+     | `unstuck_unit`, `try_chase_target` | `!is_stopped`, `!has_task`, not investigating; the maintenance tick skips both during a hold | background, `"move"`; the tick's hold check goes |
+     | `move_team` followers | `!has_task`, `!is_stopped`, no hold, not investigating | background, `"move"` |
+     | `fall_into_formation` | `!is_stopped`, `!has_task`, not investigating; its caller skips holds | background, `"move"` |
+     | `fast_move` | `!has_task`, `!is_stopped` | background, `"stance"` |
+     | `investigate` (scouts) | `!has_task`, no hold, `!is_stopped`, not investigating | background, `"move"` |
+     | CQB scan and watch (`cqb.sqf:24`, `87`) | `!has_reactive_task`; `!has_task` | reaction and background, `"watch"` |
+     | `reveal` watch (`geometry.sqf:232`) | `!has_task` | background, `"watch"` |
+     | standalone suppression (`react_return_fire`) | `!has_reactive_task`, no burst running | reaction, `"fire"` |
+     | `initiative_can_shift`, `initiative_can_handback` | `!_holdingCover`, passed in from the tick | initiative and background, `"move"`. The handback restarts the engine's attack, which moves the soldier |
+
+   - Equivalence:
+     - `is_stopped` implies `has_task`.
+     - Priorities are whole numbers, so "a task at priority 1 or more" is `has_reactive_task`.
+     - Each hold check a caller made is now made inside, in the same tick.
+2. **The hearing scout on the record.** `bcombat_investigate_until` becomes the record's `"scout"` entry: `until` (20 s, as today) and the trigger.
+   - The scout claims no command. Its `doMove` is the engine's to finish, and a subordinate returns to formation by itself after it (§2.2). So the scout holds the soldier's movement by time only, and releases nothing.
+   - Decision log: *moving* (`doMove`, with the distance) and *released* ("expired"). The maintenance tick drops an ended scout, and the record is dropped once every entry is empty.
+   - Readers: `owner_may_act` (`"move"`) and `initiative_try`, through `bcombat_fnc_scout_active`. Locality loss drops the scout with the record.
+
+**Decisions on the rest of step 2's scope.**
+- **Target and watch stay fire-and-forget, not claims.**
+  - The engine rewrites both all the time (auto-targeting, formation watch sectors), so a recorded value cannot tell a supersession from the engine's own update.
+  - Releasing them when an activity ends would add `doWatch objNull` or `doTarget objNull` commands, which change play (`command_ownership.md` §4.4).
+  - Their writers outside a task ask the owner, as `"watch"`.
+- **The suppressive burst stays with its machinery** (`bcombat_suppress_burst`, `bcombat_lof_suppress_until`, the burst and LOF PFHs). Its state is shared with the fire task and retired by one primitive, `lof_retire_suppress`. The owner reads it as holding `"fire"`.
+- **Fire and throw are activities through the registry.** A running task holds every resource at its priority (`owner_may_act`).
+  - Their engine state ends with the task (the cleanups, `stop_clear`), except the burst above and the LOF inhibit. The inhibit is a safety veto that never starts an action, with its own release paths (the LOF PFH, `lof_watch_stop`, the maintenance self-heal). So neither needs a claim on the record.
+  - `bcombat_fire_stopped` is read only while its task runs (`is_stopped`), and stays where it is.
+  - Phased fire and throw activities are left to B4, whose arbiter needs them.
+- **The stance tags stay** (`bcombat_stance`, `bcombat_peek_stance`, `bcombat_evasive_cover`). They already work as ownership tags, and the stance resolver runs in the per-frame suppression path. Folding them in is left for a later step.
+- **Suppression's reflexes keep their own gates.** The evasive rolls and the prone drop run alongside any task, and already defer to the cover activity through the owner's queries (`owner_holds`, `cover_moving`).
+- **`task_rejoin` keeps its name.** It still describes what it does (the hand-back to formation), and about 30 test call sites use it.
+
+**Tests.**
+- Commit 1:
+  - `test_tasks` §1 asserts the priority rule through `owner_may_act`.
+  - A new `test_ownership` section, O6, checks each holder against each resource at both side priorities: a task at each priority, the cover hold, a scout and a burst. Nothing holds `"watch"`.
+  - `test_initiative` builds a real hold for the shift and handback cases instead of passing the flag.
+- Commit 2:
+  - O7 in `test_ownership` sends a real scout (`investigate`) and checks the hold, the log entries, and the drop after expiry.
+  - `test_waypointless_movement` and `test_mission_compat` read the scout through the API.
+  - `test_combat_stress`'s idle-record sweep allows a scout's entry.
+
+**Verification.**
+- Each commit: the full suite at `--hc -j auto`, with zero RPT errors and `test_hc_locality` passing.
+- After commit 2: the full suite at `--hc --repeat 10`, and `ab --base master --head . -k bench_evasive --repeat 3`. Categorical outcomes must be identical and timings within the A/A spread.
+
+**Inventory check.** After step 2, §2.2's rows split in two:
+- the ones that ask the owner: every side system above
+- the ones that stay outside by design: the vanilla FSM fallback, knowledge (`reveal`), group escalation, skills, unit setup, the LOF inhibit (a veto), and the suppression reflexes and stance writers (above)
+
+**Size.** Commit 1: S–M, about 12 sites and 6 test files. Commit 2: S.
 
 ##### B3b. Scheduler: CBA state machine / time-sliced PFH — ★★ · L · Med (was the original B3)
 
