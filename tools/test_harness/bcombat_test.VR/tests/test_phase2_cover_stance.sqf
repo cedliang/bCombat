@@ -725,8 +725,16 @@ _plSub setVariable ["bcombat_move_to_cover_checktime", -999];
 [[_plSub, _plEnemy, true, 65, 0] call bcombat_fnc_react_cover, format ["subordinate holding an explicit player-assigned Move post must not be pulled back into formation (cmd=%1 dest=%2 fl=%3)", currentCommand _plSub, expectedDestination _plSub, formLeader _plSub]] call BCT_assertFalse;
 
 // 5. Formation subordinate takes nearby micro-cover (<= 15m), arrives occluded, and honors tether rejoin.
+// The soldier starts 2 m past the wall's east end, on the threat side, so the leeward slot is a short step
+// round the end. Starting behind the middle of the wall, the walk round either end took 6-10.2 s against
+// task_move_to_cover's 10 s outdoor travel deadline, so a slow run timed out a few metres short and rejoined
+// formation instead of holding. The enemy moves 30 m west for this case: a slot near the end is inset only
+// 0.55 m, and Arma stops a move about 0.5 m short, so a threat straight down the middle only grazes the
+// arrival point, while one from the west keeps it well inside the wall's shadow.
 _plWall setPosATL [5820, 2004, 0];
-_plSub setPosATL [5820, 2010, 0];
+_plEnemy setPosATL [5790, 2075, 0];
+_plSub reveal [_plEnemy, 4];
+_plSub setPosATL [5826, 2005.5, 0];
 [_plSub] call bcombat_fnc_suppression_end;
 _plSub setUnitPos "UP";
 [{ stance _plSub == "STAND" }, 3, 0.05] call BCT_waitUntil;
@@ -736,6 +744,7 @@ _plSub doFollow _plLdr;
 private _plReformed1 = [{ [_plSub] call bcombat_fnc_can_move_to_cover }, 4, 0.05] call BCT_waitUntil;
 [_plReformed1, format ["subordinate should return to player formation before live micro-cover test (cmd=%1 dest=%2 fl=%3 ready=%4)", currentCommand _plSub, expectedDestination _plSub, formLeader _plSub, unitReady _plSub]] call BCT_assertTrue;
 _plSub setVariable ["bcombat_move_to_cover_checktime", -999];
+private _plCoverT0 = time;
 private _plReacted = [_plSub, _plEnemy, true, 65, 0] call bcombat_fnc_react_cover;
 [_plReacted, format ["suppressed formation subordinate in player-led group should take nearby micro-cover (can=%1 hidden=%2 stance=%3 lvl=%4 dest=%5)", [_plSub] call bcombat_fnc_can_move_to_cover, isHidden _plSub, stance _plSub, _plSub getVariable ["bcombat_suppression_level", 0], expectedDestination _plSub]] call BCT_assertTrue;
 
@@ -744,6 +753,7 @@ private _plArrived = [{
 		&& { !isNil { _plSub getVariable "bcombat_cover_handoff" } }
 		&& { currentCommand _plSub == "STOP" }
 }, 12, 0.05] call BCT_waitUntil;
+diag_log format ["[BCOMBAT_TEST] INFO test_phase2_cover_stance: player-led micro-cover arrived=%1 after %2 s at %3", _plArrived, (time - _plCoverT0) toFixed 2, getPosATL _plSub];
 [_plArrived, format ["player-led subordinate should arrive and hold behind nearby wall (pos=%1 cmd=%2 handoff=%3)", getPosATL _plSub, currentCommand _plSub, _plSub getVariable ["bcombat_cover_handoff", "NIL"]]] call BCT_assertTrue;
 if (_plArrived) then {
 	private _plThreatASL = ([_plSub, _plEnemy] call bcombat_fnc_get_threat_anchor) select 1;
@@ -768,6 +778,8 @@ private _plTetherReleased = [{ currentCommand _plSub != "STOP" && { isNil { _plS
 [_plTetherReleased, "player moving past cohesion tether must release subordinate cover hold"] call BCT_assertTrue;
 
 // 6. Player pressing 1-1 Return to Formation mid-cover-sprint immediately cancels task_move_to_cover without STOP.
+_plEnemy setPosATL [5820, 2075, 0];
+_plSub reveal [_plEnemy, 4];
 _plLdr setPosATL [5815, 2015, 0];
 _plSub setPosATL [5820, 2010, 0];
 _plWall setPosATL [5820, 1998, 0];

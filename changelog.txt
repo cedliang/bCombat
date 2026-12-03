@@ -1,3 +1,43 @@
+v1.20
+-----
+
+* Requirements & Breaking Changes:
+  * Arma 3 `2.22` or newer is now required (`requiredVersion = 2.22`).
+  * bCombat no longer changes anything the mission owns. Removed settings: `bcombat_skill_multiplier`, `bcombat_skill_linearity`, `bcombat_skill_min_player_group` (skill scaling), `bcombat_remove_nvgoggles`, `bcombat_grenades_additional_number`, `bcombat_smoke_grenades_additional_number` (loadout changes), `bcombat_slow_leaders`, `bcombat_allow_fast_rotate` (movement hacks), and the urban attack control that toggled `enableAttack` near buildings. Remove any overrides for these from `cba_settings.sqf`.
+  * `suppression.fsm` is retired; suppression now runs as SQF state with a per-frame handler.
+
+* Mission Compatibility:
+  * Respects AI feature locks (`PATH`, `MOVE`, `AUTOCOMBAT`, `COVER`, `SUPPRESSION`, `FIREWEAPON`, `TARGET`, `AUTOTARGET`), group speed mode, mission subskills, mission `doStop` and `forceSpeed`, and individual hold-fire combat modes.
+  * Cover moves and firing pauses yield to mission stops and player orders (`STOP`, `Move`, `Return to Formation`); soldiers return to formation cleanly after cover.
+  * Investigation and pursuit are bounded by waypoint intent (`HOLD`, `GUARD` and `SENTRY` block them). New setting `bcombat_allow_waypointless_chase` (default on) with `bcombat_waypointless_chase_radius` (default 500 m) controls pursuit for AI-led groups without a waypoint.
+  * Fixed subordinates being stranded in a permanent `STOP` after cover moves, including when the squad leader dies mid-move.
+
+* Perception:
+  * Fire decisions use VIEW visibility, so smoke and foliage block aimed fire while rounds through them still build suppression and trigger cover.
+  * Suppressive fire and frag targeting require a personal sighting within the last 12 s.
+  * First-contact shock applies only to soldiers who saw the enemy themselves, and only once per contact.
+
+* Cover:
+  * New threat-directional cover solver: walls, rocks, trees, placed objects and wrecks are scored on one scale (hard vs soft cover, travel distance, moving toward the threat, climbing), with reverse-slope terrain as a fallback. Squadmates share long walls.
+  * Building cover picks `buildingPos` slots that actually block the threat, with per-floor reservations so soldiers do not pile onto one spot.
+  * Evasive cover: a close bullet or a hostile hit can send an exposed soldier to nearby hard cover. Close shelter takes priority over smoke, and a moving soldier only considers a short detour.
+  * Behind a low barrier, a soldier drops prone on a close pass and stays down until close fire has paused for 3 s, then crouches to fire over it.
+  * Player-led squads can take cover too (`bcombat_allow_player_group_cover`, default on), while still obeying the player's orders.
+  * Removed the road-proximity condition from cover checks.
+
+* Stance & Firing:
+  * Cover-aware stance: soldiers avoid going prone where low cover blocks the prone muzzle, and rise one or two stance levels while firing to shoot over cover, using measured muzzle and eye heights.
+  * Prone rolls only happen with room to roll and outside cover.
+  * Soldiers without a primary weapon no longer get stuck in rifle-only animations.
+  * Reworked suppression (T9): uses the engine's `Suppressed` event for measured pass distance, recovers faster in hard cover than in the open, and fires longer suppressive bursts. Suppressive bursts are cancelled when the target changes or firing permission is withdrawn.
+  * New: Initiative in lulls (`bcombat_allow_initiative`, default on; `bcombat_initiative_lull`, default 6 s). A soldier who knows where the enemy is but has had nothing to react to takes one short action: fire from a higher stance, lay a burst on the enemy's cover, or step a few metres along its own cover to get a line of sight. Each soldier has a fixed boldness, and fruitless attempts wait longer before the next.
+  * Experimental (opt-in, default off): friendly line-of-fire safety (`bcombat_allow_lof_safety`) and a short sidestep to clear a blocked firing lane (`bcombat_allow_lof_sidestep`).
+
+* Debugging & Testing:
+  * Developer overlay shows the owner-reported soldier state and stop reason; perception decisions are logged at debug level 3.
+  * Test harness: parallel runs (`-j`), filtering (`-k`), sharding, and `run_tests.py ab` build-versus-build behaviour benchmarks.
+
+
 v1.19
 -----
 

@@ -531,7 +531,9 @@ private _firedAfterResume = [{ (_liveShooter getVariable ["BCT_shots", 0]) > _sh
 _liveFriend setPosATL [4400.35, 4203, 0];
 private _reBlocked = [{ _liveState getOrDefault ["lofBlocked", false] && { !(_liveShooter checkAIFeature "FIREWEAPON") } }, 2, 0.05] call BCT_waitUntil;
 [_reBlocked, "second crossing should re-inhibit task_fire"] call BCT_assertTrue;
-sleep 1.2; // allow any pre-inhibit MX SW burst tail to settle before BLUE switch
+// Let any pre-inhibit MX SW burst tail finish before the BLUE switch, as for the first crossing.
+// A fixed 1.2 s sleep once counted one extra shot under parallel-shard load (9 vs 8), most likely a late tail round.
+[_liveShooter, "BCT_shots"] call _waitQuiet;
 private _shotsBeforeBlue = _liveShooter getVariable ["BCT_shots", 0];
 _liveGrp setCombatMode "BLUE";
 _liveShooter setUnitCombatMode "BLUE";
