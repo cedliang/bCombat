@@ -417,6 +417,7 @@ Planning pass on `master` @ `a9754ef`; line references are to that commit. Branc
      - So a mission `doStop` or a leader-radio `commandStop` during a hold now stands: the soldier stays at the cover spot, and `can_reposition` is false. A mission `doMove` is still followed, and the hold now ends at the order rather than at the next rejoin.
      - `task_rejoin` now runs unscheduled (a `directCall` guard). It chooses its hand-back while the claim stands, then logs, releases, and only then issues the `doFollow` or `doMove`.
      - `owner_release` keeps the trigger of a cover request that is still on its way (`movingTo` set), so a hold released by a new order does not take the next move's trigger with it.
+     - The arrival's `doStop` and its note run atomically (`isNil`), so no order given between them is taken for bCombat's `STOP` (found in the branch review).
    - *Deviations*:
      - The handler releases the hold itself instead of flagging it for the next `task_rejoin`. A flag would leave `can_reposition` taking the new `STOP` for bCombat's own until then. The handler issues no commands, so B6's warning about commands issued from this event does not apply.
      - The handler also ends at once a hold whose command changed to anything else (a mission `doMove`, an engine order). Polling used to release those at the next maintenance tick, logged "STOP replaced by …". That case stays in `task_rejoin` as the fallback, for example for a soldier whose group is not watched.

@@ -1220,14 +1220,17 @@ bcombat_fnc_task_move_to_cover = {
 		[_unit] call bcombat_fnc_cover_blacklist_release;
 	};
 	private _stopIssued = false;
-	if (
-		_ownsMove && { [_unit] call bcombat_fnc_is_ai_unit }
-		&& { [_unit] call bcombat_fnc_can_reposition }
-		&& { _shouldHold || { !_canFinish } }
-	) then {
-		doStop _unit;
-		[_unit, "move", ["STOP", _pos]] call bcombat_fnc_owner_note_issued;
-		_stopIssued = true;
+	// Atomic, so that no order given between the doStop and its note is taken for bCombat's STOP (lib/owner.sqf).
+	isNil {
+		if (
+			_ownsMove && { [_unit] call bcombat_fnc_is_ai_unit }
+			&& { [_unit] call bcombat_fnc_can_reposition }
+			&& { _shouldHold || { !_canFinish } }
+		) then {
+			doStop _unit;
+			[_unit, "move", ["STOP", _pos]] call bcombat_fnc_owner_note_issued;
+			_stopIssued = true;
+		};
 	};
 	private _cleanupStopped = [_unit] call bcombat_fnc_task_move_to_cover_cleanup;
 	private _stopOutcome = ["none", "doStop"] select (_stopIssued || _cleanupStopped);
