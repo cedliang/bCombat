@@ -32,6 +32,10 @@
 // force bcombat_cqb_radar = true;            // disable for very high AI counts
 // force bcombat_allow_hearing = true;        // disable for very high AI counts
 
+// --- Combat initiative ---
+// force bcombat_allow_initiative = true;     // short proactive actions when a contact goes quiet
+// force bcombat_initiative_lull = 6;         // seconds of quiet before a steady soldier acts
+
 // --- Array-backed gameplay settings use scalar CBA Settings ---
 // (These automatically update the legacy bcombat_* array globals at runtime.)
 // force bcombat_grenades_distance_min = 6;

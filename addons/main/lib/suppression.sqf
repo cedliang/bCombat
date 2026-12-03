@@ -148,8 +148,10 @@ bcombat_fnc_evasive_cover = {
 	_plan params [["_destination", []], ["_planMode", ""]];
 	private _hasDestination = count _destination >= 2 && { (_destination select [0, 2]) isNotEqualTo [0, 0] };
 	private _moving = _inMotion || { _hasDestination && { _baseASL distance2D _destination > 1.2 } };
+	// An initiative peek walk is bCombat's own, not an order, so incoming fire may interrupt it.
 	private _explicitMove = _command == "MOVE" && { _moving || { [_unit] call bcombat_fnc_is_player_led } } && {
 		!([_unit] call bcombat_fnc_in_formation)
+		&& { ([_unit] call bcombat_fnc_task_get_name) != "bcombat_fnc_task_peek" }
 		&& {
 			[_unit] call bcombat_fnc_is_player_led
 			|| { _planMode in ["", "DoNotPlan", "DoNotPlanFormation"] }

@@ -373,6 +373,24 @@ private _catCombat = ["bCombat", "Combat & Fire"];
 ] call CBA_fnc_addSetting;
 
 [
+	"bcombat_allow_initiative",
+	"CHECKBOX",
+	["Initiative in Lulls", "A soldier who knows where the enemy is, but has had nothing to react to for a few seconds, takes one short action: fires or peeks from where it is, lays a short suppressive burst, steps a few metres along its cover to a firing spot, or (for an engage-at-will group leader) hands its target back to the engine's attack. Respects hold-fire, movement locks and HOLD/GUARD/SENTRY waypoints."],
+	_catCombat,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_initiative_lull",
+	"SLIDER",
+	["Initiative Lull (s)", "Seconds of quiet before a steady soldier takes the initiative. Bold soldiers act after half of it, cautious ones after one and a half times it, and each attempt that draws no contact makes the next wait longer."],
+	_catCombat,
+	[2, 30, 6, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
 	"bcombat_allow_waypointless_chase",
 	"CHECKBOX",
 	["Waypointless Investigation & Pursuit", "For AI-led groups without an active waypoint, permit Allow Investigation and Allow Target & Chase within their respective distance limits."],

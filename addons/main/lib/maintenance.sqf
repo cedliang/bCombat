@@ -223,6 +223,7 @@ bcombat_fnc_maintenance_tick = {
 				if (_unit == leader _unit) then { _unit call bcombat_fnc_cover_blacklist_purge; };
 				[_unit, _enemy] call bcombat_fnc_try_cqb_radar;
 				[_unit, _enemy, _holdingCover] call bcombat_fnc_try_combat_actions;
+				[_unit, _enemy, _holdingCover] call bcombat_fnc_initiative_try;
 			};
 		};
 	} forEach (allUnits select { local _x });

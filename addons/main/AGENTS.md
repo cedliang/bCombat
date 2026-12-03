@@ -13,16 +13,17 @@ All libraries are plain SQF files that define global `bcombat_fnc_*` code variab
 | `lib/geometry.sqf` | Visibility (`checkVisibility`), `targetKnowledge` wrappers, threat anchor, FIRE-LOD occlusion, LOF helpers |
 | `lib/weapons.sqf` | Cached config lookups (range, MG, silencer, throwables) |
 | `lib/unit.sqf` | `save_ai_state` / `restore_ai_state`, skill snapshot, init and locality lifecycle |
-| `lib/cover.sqf` | Cover solver, scoring, building slots, defilade, reservations |
-| `lib/movement.sqf` | Stance helpers, waypoint/leash queries, `can_move_to_cover`, team moves |
+| `lib/cover.sqf` | Cover solver, scoring, building slots, defilade, reservations, lateral peek spots |
+| `lib/movement.sqf` | Stance helpers and measured stance heights, waypoint/leash queries, `can_move_to_cover`, team moves |
 | `lib/hearing.sqf` | Gunshot and grenade alerts, escalation, investigation |
 | `lib/grenades.sqf` | Throw eligibility and queuing |
 | `lib/cqb.sqf` | CQB radar |
 | `lib/event_handlers.sqf` | `FiredMan`, `Hit`, `Suppressed` handlers |
 | `lib/suppression.sqf` | Incoming-fire reactions, suppression PFH, recovery, stance resolver |
 | `lib/fsm.sqf` | Danger-queue processing, suppression accumulate/react |
-| `lib/task.sqf` | Task registry (`fire`, `move_to_cover`, `throw`), priorities, cleanup, rejoin |
-| `lib/maintenance.sqf` | Periodic sweep (chase, CQB radar spawn, combat actions) |
+| `lib/task.sqf` | Task registry (`fire`, `move_to_cover`, `throw`, `peek`), priorities, cleanup, rejoin |
+| `lib/initiative.sqf` | Initiative in lulls: per-soldier disposition, the one-action picker (fire, suppress, shift, handback) |
+| `lib/maintenance.sqf` | Periodic sweep (chase, CQB radar spawn, combat actions, initiative) |
 
 Put new code in the domain that owns it. Do not create grab-bag files such as `common.sqf`; one was deliberately decomposed in R9.
 

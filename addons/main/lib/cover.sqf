@@ -747,3 +747,74 @@ bcombat_fnc_find_cover_pos = {
 
 	nil
 };
+
+// Initiative peek shift (E1/C3): the nearest spot a few metres along the soldier's line of cover, at right
+// angles to the perceived threat, from which a crouching (else standing) soldier would see that position.
+// Rays only: floor support, standing room, a straight walk, a clear muzzle and eye-to-anchor visibility.
+// _threatASL comes from bcombat_fnc_get_threat_anchor, so the search never reads the enemy's true position.
+// Returns [_posAGL, _stance] or [].
+bcombat_fnc_cover_find_peek_pos = {
+	params [
+		["_unit", objNull, [objNull]],
+		["_threatASL", [], [[]]],
+		["_enemy", objNull, [objNull]],
+		["_maxShift", 6, [0]]
+	];
+
+	if (isNull _unit || { _threatASL isEqualTo [] }) exitWith { [] };
+
+	private _unitASL = getPosASL _unit;
+	private _to2D = [(_threatASL select 0) - (_unitASL select 0), (_threatASL select 1) - (_unitASL select 1), 0];
+	private _len2D = vectorMagnitude _to2D;
+	if (_len2D < 5) exitWith { [] };
+	private _fwd = _to2D vectorMultiply (1 / _len2D);
+	private _right = [_fwd select 1, -(_fwd select 0), 0];
+
+	// A mission stance order outranks the preferred peek stance.
+	private _missionStance = toUpper (unitPos _unit);
+	private _stances = ["Middle", "Up"] apply { [_x] + (bcombat_stance_heights get _x) };
+	if (_missionStance != "AUTO" && { _missionStance != toUpper (_unit getVariable ["bcombat_stance", ""]) }) then {
+		_stances = _stances select { toUpper (_x select 0) == _missionStance };
+	};
+	if (_stances isEqualTo []) exitWith { [] };
+
+	private _grp = group _unit;
+	private _reservations = [_grp] call bcombat_fnc_cover_blacklist_purge;
+	private _uz = _unitASL select 2;
+	private _travelFromASL = _unitASL vectorAdd [0, 0, 0.6];
+	private _result = [];
+
+	{
+		private _shift = _x;
+		if (_shift > _maxShift) then { continue };
+		{
+			private _cand = _unitASL vectorAdd (_x vectorMultiply _shift);
+			_cand params ["_cx", "_cy"];
+			if (surfaceIsWater [_cx, _cy]) then { continue };
+
+			private _down = lineIntersectsSurfaces [[_cx, _cy, _uz + 0.8], [_cx, _cy, _uz - 1.2], _unit, objNull, true, 1, "GEOM", "FIRE"];
+			private _floorZ = if (_down isNotEqualTo []) then { ((_down select 0) select 0) select 2 } else { getTerrainHeightASL [_cx, _cy] };
+			if (abs (_floorZ - _uz) > 0.6) then { continue };
+
+			private _candASL = [_cx, _cy, _floorZ];
+			if !([_candASL, _unit] call bcombat_fnc_cover_pos_clear) then { continue };
+			if ([_candASL, _unit] call bcombat_fnc_cover_is_occupied) then { continue };
+			if ([_grp, _candASL, _reservations] call bcombat_fnc_cover_is_reserved) then { continue };
+			if ([_candASL vectorAdd [0, 0, 0.6], _travelFromASL, _unit, _enemy] call bcombat_fnc_is_hard_occluded) then { continue };
+
+			private _toThreat = vectorNormalized (_threatASL vectorDiff _candASL);
+			{
+				_x params ["_stance", "_muzzleZ", "_eyeZ"];
+				private _muzzleASL = _candASL vectorAdd [0, 0, _muzzleZ];
+				if ([_muzzleASL vectorAdd (_toThreat vectorMultiply 2.5), _muzzleASL, _unit, _enemy] call bcombat_fnc_is_hard_occluded) then { continue };
+				if (([_unit, "VIEW", _enemy] checkVisibility [_candASL vectorAdd [0, 0, _eyeZ], _threatASL]) <= bcombat_visibility_threshold) then { continue };
+				_result = [ASLToAGL _candASL, _stance];
+				break;
+			} forEach _stances;
+			if (_result isNotEqualTo []) then { break };
+		} forEach [_right, _right vectorMultiply -1];
+		if (_result isNotEqualTo []) then { break };
+	} forEach [1.5, 3, 4.5, 6];
+
+	_result
+};

@@ -142,6 +142,9 @@ bcombat_fnc_on_unit_local = {
 		_unit setVariable ["bcombat_fire_state", nil];
 		_unit setVariable ["bcombat_fire_stopped", nil];
 		_unit setVariable ["bcombat_investigate_until", nil];
+		_unit setVariable ["bcombat_task_end_time", nil];
+		_unit setVariable ["bcombat_initiative", nil];
+		_unit setVariable ["bcombat_peek_move", nil];
 		// disableAI "FIREWEAPON" is machine-local (matching task/stop AI state), so keep bcombat_lof_ai_state
 		// on the departing owner for round-trip restoration without touching the new owner's independent flags.
 		_unit setVariable ["bcombat_lof_watch", nil];

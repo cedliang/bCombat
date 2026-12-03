@@ -1,3 +1,5 @@
+// Initiative actions sit below every reactive trigger, so any of them preempts or refreshes one.
+bcombat_task_prio_initiative = 0;
 bcombat_task_prio_fire_normal = 1;
 bcombat_task_prio_watch_six = 2;
 bcombat_task_prio_return_fire = 10;
@@ -64,6 +66,8 @@ bcombat_fnc_task_self_clear = {
 	if ((_task select 0) isNotEqualTo _scriptHandle) exitWith {};
 
 	_unit setVariable ["bcombat_task", nil];
+	// The initiative layer measures lulls from the end of the last task.
+	_unit setVariable ["bcombat_task_end_time", time];
 
 	if (_runCleanup) then {
 		private _entry = bcombat_task_registry get (_task select 1);
@@ -91,6 +95,7 @@ bcombat_fnc_task_clear = {
 	};
 
 	if (!isNil "_task" && { _task isEqualType [] } && { count _task >= 2 }) then {
+		_unit setVariable ["bcombat_task_end_time", time];
 		_task params ["_handle", "_taskId"];
 		private _isSelf = !isNull _callerScript && { _handle isEqualTo _callerScript };
 		if (_handle isEqualType scriptNull && { !scriptDone _handle } && { !_isSelf }) then {
@@ -1247,8 +1252,88 @@ bcombat_fnc_task_throw = {
 	[_unit, _thisScript] call bcombat_fnc_task_self_clear;
 };
 
+bcombat_fnc_task_peek_cleanup = {
+	params ["_unit", ["_task", []], ["_preempted", false]];
+
+	_unit setVariable ["bcombat_peek_move", nil];
+	// Hand the walking stance back unless something else (suppression, a peek, a cover move) took it over.
+	private _stance = ((_task param [3, []]) param [2, ""]);
+	if (
+		_stance != ""
+		&& { local _unit }
+		&& { alive _unit }
+		&& { (_unit getVariable ["bcombat_stance", ""]) == _stance }
+		&& { (_unit getVariable ["bcombat_peek_stance", ""]) == "" }
+		&& { !([_unit] call bcombat_fnc_suppression_is_active) }
+	) then {
+		_unit setUnitPosWeak "AUTO";
+		_unit setVariable ["bcombat_stance", nil];
+	};
+};
+
+// Initiative peek shift: a short walk along the soldier's cover to a spot that sees the perceived threat.
+// It is deliberate, not an evasion, so TARGET and AUTOTARGET stay on (C2): an enemy who shows on the way
+// is engaged by the engine and the danger queue. On arrival a visible enemy gets a fire task, otherwise
+// the soldier faces the perceived position. Incoming fire hands the soldier back to evasive cover.
+bcombat_fnc_task_peek = {
+	params ["_unit", "_task", "_priority", "_args"];
+	_args params [["_pos", []], ["_enemy", objNull], ["_stance", "Middle"], ["_threatASL", []]];
+
+	if (
+		_pos isEqualTo []
+		|| { isNull _enemy }
+		|| { !([_unit] call bcombat_fnc_is_ai_unit) }
+		|| { !([_unit] call bcombat_fnc_can_reposition) }
+	) exitWith {
+		[_unit, _thisScript, false] call bcombat_fnc_task_self_clear;
+	};
+
+	[_unit] call bcombat_fnc_stop_clear;
+	_unit setVariable ["bcombat_peek_move", _pos];
+	private _missionStance = toUpper (unitPos _unit);
+	if (_missionStance == "AUTO" || { _missionStance == toUpper (_unit getVariable ["bcombat_stance", ""]) }) then {
+		_unit setUnitPosWeak _stance;
+		_unit setVariable ["bcombat_stance", _stance];
+	};
+	_unit setVariable ["bcombat_debug_last_move", ["initiative peek", time]];
+	_unit doMove _pos;
+
+	private _issuedAt = time;
+	private _until = time + 6;
+	private _moveObserved = false;
+	private _seen = false;
+	private _nextLook = time;
+	waitUntil {
+		sleep 0.1;
+		if (currentCommand _unit == "MOVE") then { _moveObserved = true; };
+		if (time >= _nextLook) then {
+			_nextLook = time + 0.3;
+			_seen = alive _enemy && { [_unit, _enemy] call bcombat_fnc_is_visible };
+		};
+		!([_unit] call bcombat_fnc_is_ai_unit)
+			|| { !([_unit] call bcombat_fnc_can_reposition) }
+			|| { !alive _enemy }
+			|| { _seen }
+			|| { time >= _until }
+			|| { _unit distance2D _pos <= 0.8 }
+			|| { _moveObserved && { unitReady _unit } }
+			|| { (_moveObserved || { time - _issuedAt > 0.5 }) && { !([_unit, _pos] call bcombat_fnc_task_cover_order_intact) } }
+	};
+
+	private _canAct = [_unit] call bcombat_fnc_is_ai_unit && { alive _enemy };
+	[_unit, _thisScript] call bcombat_fnc_task_self_clear;
+	if (!_canAct) exitWith {};
+
+	if ([_unit, _enemy] call bcombat_fnc_is_visible) then {
+		[_unit, "bcombat_fnc_task_fire", bcombat_task_prio_initiative, [_enemy, 1]] call bcombat_fnc_task_set;
+	} else {
+		if (_threatASL isNotEqualTo []) then { _unit doWatch (ASLToAGL _threatASL); };
+	};
+};
+
 bcombat_task_registry = createHashMapFromArray [
 	["bcombat_fnc_task_fire", [bcombat_fnc_task_fire, bcombat_fnc_task_fire_cleanup]],
 	["bcombat_fnc_task_move_to_cover", [bcombat_fnc_task_move_to_cover, bcombat_fnc_task_move_to_cover_cleanup]],
-	["bcombat_fnc_task_throw", [bcombat_fnc_task_throw, bcombat_fnc_task_throw_cleanup]]
+	["bcombat_fnc_task_throw", [bcombat_fnc_task_throw, bcombat_fnc_task_throw_cleanup]],
+	["bcombat_fnc_task_peek", [bcombat_fnc_task_peek, bcombat_fnc_task_peek_cleanup]]
 ];

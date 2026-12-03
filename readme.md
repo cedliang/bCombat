@@ -18,6 +18,7 @@ bCombat features an event-driven AI morale, suppression, and tactical decision s
 All options can be configured at runtime or server/mission level via **CBA Settings** (`Addon Options` / `cba_settings.sqf`):
 - Move-to-cover behavior (evaluating terrain cover and buildings/houses)
 - Aggressive return fire and suppressive fire (`suppressFor`)
+- Initiative in lulls: a soldier who knows where the enemy is, but has had nothing to react to for a few seconds, takes one short action: rises to fire, lays a burst on the enemy's cover, or steps a few metres along its own cover to get a line of sight
 - Mutual covering / watch-six fire support for suppressed squadmates
 - Specialized overwatch stop behavior for machinegunners and fireteams
 - CQB target-of-opportunity radar

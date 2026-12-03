@@ -32,6 +32,7 @@ private _tests = [
 	["test_mp_hearing", "tests\test_mp_hearing.sqf"],
 	["test_mission_compat", "tests\test_mission_compat.sqf"],
 	["test_task_invariants", "tests\test_task_invariants.sqf"],
+	["test_initiative", "tests\test_initiative.sqf"],
 	["test_combat_stress", "tests\test_combat_stress.sqf"]
 ];
 
