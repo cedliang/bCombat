@@ -13,6 +13,9 @@ bcombat_bullet_window_seq = 0;
 // Longest wait for a measured Suppressed pass distance after an unknown-proximity Cause 9 before reacting anyway.
 // On 2.22 dedicated servers, Suppressed for the same round arrives one simulation frame after Cause 9.
 bcombat_bullet_proximity_grace = 0.25;
+// Seconds an evasive "stay" posture (for example prone behind a low barrier) outlasts the last
+// confirming close pass, before normal suppression posture (such as a crouch to fire over it) resumes.
+bcombat_evasive_duck_hold = 3;
 
 bcombat_fnc_calc_bullet_penalty = {
 	params [
@@ -160,7 +163,11 @@ bcombat_fnc_evasive_cover = {
 		&& { _baseASL distance _previousPos <= 1.25 }
 		&& { _destination isEqualTo _previousDest }
 		&& { _previous != "stay" || { !_moving } }
-	) exitWith { _previous };
+	) exitWith {
+		// Each confirming pass extends the protective posture.
+		if (_previous == "stay") then { _recent set [6, time + bcombat_evasive_duck_hold]; };
+		_previous
+	};
 	if (_incoming) then { _unit setVariable ["bcombat_evasive_cover", nil]; };
 
 	private _canMove = [_unit] call bcombat_fnc_can_move_to_cover;
@@ -221,7 +228,9 @@ bcombat_fnc_evasive_cover = {
 
 	if (_decision != "") exitWith {
 		if (_incoming) then {
-			_unit setVariable ["bcombat_evasive_cover", [_decision, _shooter, _baseASL, time + 1, _posture, _destination]];
+			// The decision is cached for 1 s. A protective posture lasts until close fire has paused
+			// for bcombat_evasive_duck_hold seconds, so suppression recovery does not undo it between rounds.
+			_unit setVariable ["bcombat_evasive_cover", [_decision, _shooter, _baseASL, time + 1, _posture, _destination, time + bcombat_evasive_duck_hold]];
 		};
 		_decision
 	};
@@ -1531,7 +1540,7 @@ bcombat_fnc_stance_set = {
 	private _time = time;
 	private _peek = _unit getVariable ["bcombat_peek_stance", ""];
 	(_unit getVariable ["bcombat_evasive_cover", []]) params [
-		["_choice", ""], "_coverShooter", ["_coverASL", []], ["_coverUntil", 0], ["_duck", ""], ["_protectedDest", []]
+		["_choice", ""], "_coverShooter", ["_coverASL", []], ["_coverUntil", 0], ["_duck", ""], ["_protectedDest", []], ["_duckUntil", 0]
 	];
 
 	switch (true) do {
@@ -1556,7 +1565,7 @@ bcombat_fnc_stance_set = {
 			&& { ((expectedDestination _unit) param [0, []]) isEqualTo _protectedDest }
 		): {};
 		case (
-			_choice == "stay" && { _duck != "" } && { _time < _coverUntil }
+			_choice == "stay" && { _duck != "" } && { _time < _duckUntil }
 			&& { currentCommand _unit != "MOVE" } && { _speed < 1.5 }
 			&& { (getPosASL _unit) distance _coverASL <= 1.25 }
 			&& { _unit checkAIFeature "COVER" } && { bcombat_allow_cover }
@@ -1631,7 +1640,9 @@ bcombat_fnc_stance_set = {
 		[_msg, 7] call bcombat_fnc_debug;
 	};
 
-	if (_st == _stance) then {
+	// Skip a redundant command. A different explicit posture still needs correcting while the body
+	// has not left the wanted stance yet, for example prone units already rising to a crouch.
+	if (_st == _stance && { toUpper (unitPos _unit) in [toUpper _st, "AUTO"] }) then {
 		_st = "";
 	};
 

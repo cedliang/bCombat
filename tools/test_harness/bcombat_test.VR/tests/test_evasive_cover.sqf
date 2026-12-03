@@ -116,6 +116,38 @@ isNil {
 	[_stay param [0, ""], "stay", "standing unit by low cover should choose posture in place"] call BCT_assertEqual;
 	[_stay param [4, ""], "Down", "low barrier should require a prone posture"] call BCT_assertEqual;
 	[_low getVariable ["bcombat_stance", ""], "Down", "the incoming reaction should use the protective posture"] call BCT_assertEqual;
+	[(_stay param [6, 0]) >= time + bcombat_evasive_duck_hold - 0.1, "the protective posture should outlast the 1 s decision cache"] call BCT_assertTrue;
+};
+
+// Between rounds, suppression recovery must not raise the soldier to fire over the barrier
+// as soon as the decision cache expires.
+private _cacheExpiry = (_low getVariable ["bcombat_evasive_cover", []]) param [3, 0];
+[{ time > _cacheExpiry + 0.1 }, 3, 0.05] call BCT_waitUntil;
+isNil {
+	private _between = [_low, time + 10, time + 20, time + 30] call bcombat_fnc_stance_set;
+	[_between in ["Down", ""], format ["low-barrier posture should hold between close passes (got %1)", _between]] call BCT_assertTrue;
+};
+
+// A prone soldier already ordered to crouch is re-ordered down by the next pass,
+// even though its body is still in the wanted stance.
+[[{ stance _low == "PRONE" }, 6, 0.05] call BCT_waitUntil, "low-barrier soldier should reach prone"] call BCT_assertTrue;
+isNil {
+	[_low, _lowShooter] call _sendClosePass;
+	// As suppression recovery issues it: the order and bCombat's record of it.
+	_low setUnitPosWeak "Middle";
+	_low setVariable ["bcombat_stance", "Middle"];
+	[toUpper (unitPos _low), "MIDDLE", "fixture: a crouch order should be pending"] call BCT_assertEqual;
+	[[_low, time + 10, time + 20, time + 30] call bcombat_fnc_stance_set, "Down", "a pending crouch should be corrected while close fire continues"] call BCT_assertEqual;
+	_low setUnitPosWeak "Down";
+	_low setVariable ["bcombat_stance", "Down"];
+};
+
+// Once close fire pauses, normal suppression posture resumes (here, a crouch to fire over the barrier).
+private _holdUntil = (_low getVariable ["bcombat_evasive_cover", []]) param [6, 0];
+[{ time > _holdUntil + 0.1 }, bcombat_evasive_duck_hold + 2, 0.05] call BCT_waitUntil;
+isNil {
+	private _after = [_low, time + 10, time + 20, time + 30] call bcombat_fnc_stance_set;
+	[_after != "Down", format ["posture hold should end after a pause in close fire (got %1)", _after]] call BCT_assertTrue;
 };
 
 // Use a fresh unit for the hit so it carries no earlier MOVE or cover handoff.
