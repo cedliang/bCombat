@@ -656,12 +656,13 @@ bcombat_fnc_suppression_step = {
 
 		if (_st != "" && { !_throwing }) then {
 			if (_droppedPeek || { _isHighEvent } || { time > _timeoutStanceWait }) then {
+				// Both forced animations below are rifle poses. A weaponless unit cannot hold one and stands up.
 				if (
 					!_movingToCover
 					&& { _isHighEvent }
 					&& { _st == "Down" }
 					&& { stance _unit != "PRONE" }
-					&& { currentWeapon _unit == primaryWeapon _unit }
+					&& { primaryWeapon _unit != "" } && { currentWeapon _unit == primaryWeapon _unit }
 					&& { time - _timeoutStanceAnim > 5 }
 					&& { !isNull _enemy }
 					&& { [_unit, _enemy] call bcombat_fnc_is_visible_head }
@@ -688,7 +689,7 @@ bcombat_fnc_suppression_step = {
 				&& { [_unit] call bcombat_fnc_can_reposition }
 				&& { isNil { _unit getVariable "bcombat_cover_handoff" } }
 				&& { random 1 < bcombat_fancy_moves_frequency }
-				&& { currentWeapon _unit == primaryWeapon _unit }
+				&& { primaryWeapon _unit != "" } && { currentWeapon _unit == primaryWeapon _unit }
 				&& { vectorMagnitude (velocity _unit) < 1 }
 				&& { time - _timeoutStanceAnim > 3 }
 				&& { stance _unit == "PRONE" }
