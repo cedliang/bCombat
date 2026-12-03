@@ -2,7 +2,7 @@
 // a leader-radio commandStop during a hold used to be overridden when the hold expired (command_ownership.md
 // §4.1); now the hold ends at once, without a command, and the new STOP stands. A mission doMove is still
 // followed (§4.3), and bCombat's own new cover move from a hold is not taken for a new order. Step 2: the owner's
-// admission rule, which every bCombat action asks before it acts (O6).
+// admission rule, which every bCombat action asks before it acts (O6), and the hearing scout on the record (O7).
 
 private _cleanupUnits = [];
 
@@ -199,9 +199,10 @@ isNil {
 	_o6Seen pushBack ["cover hold", call _o6Matrix, [false, true, true, false, true, true, true]];
 	[_u6, "move"] call bcombat_fnc_owner_release;
 
-	_u6 setVariable ["bcombat_investigate_until", time + 20];
+	[_u6, getPosATL _u6, time + 20] call bcombat_fnc_scout_begin;
 	_o6Seen pushBack ["scout", call _o6Matrix, [false, true, true, false, true, true, true]];
-	_u6 setVariable ["bcombat_investigate_until", nil];
+	((_u6 getVariable "bcombat_owner") get "scout") set ["until", time - 1];
+	[_u6] call bcombat_fnc_scout_expire;
 
 	_u6 setVariable ["bcombat_lof_suppress_until", time + 5];
 	_o6Seen pushBack ["burst", call _o6Matrix, [true, false, true, true, false, true, true]];
@@ -211,6 +212,40 @@ isNil {
 	_x params ["_label", "_seen", "_expected"];
 	[_seen, _expected, format ["O6 admission: %1 (background move/fire/watch, reaction move/fire/watch, cover task)", _label]] call BCT_assertEqual;
 } forEach _o6Seen;
-[isNil { _u6 getVariable "bcombat_owner" }, "O6 admission: the released hold should leave no record"] call BCT_assertTrue;
+[isNil { _u6 getVariable "bcombat_owner" }, "O6 admission: the released hold and the ended scout should leave no record"] call BCT_assertTrue;
+
+// 7. A hearing scout on the record (B3a step 2): investigate sends the two nearest soldiers to the heard position.
+// Each holds its movement for 20 s by time alone, logged as "scout moving"; the maintenance tick drops an ended
+// scout ("released", "expired") together with the record.
+private _grp7 = createGroup [west, true];
+private _units7 = [[3600, 5500, 0], [3604, 5500, 0], [3596, 5500, 0]] apply { _grp7 createUnit ["B_Soldier_F", _x, [], 0, "NONE"] };
+{ _x allowDamage false; } forEach _units7;
+_grp7 setBehaviour "AWARE";
+_grp7 setCombatMode "YELLOW";
+_cleanupUnits append (_units7 + [_grp7]);
+{ [_x, 8] call BCT_waitUnitInit; } forEach _units7;
+private _heard7 = [3600, 5560, 0];
+[leader _grp7, _heard7, 0] call bcombat_fnc_investigate;
+private _scouts7 = _units7 select { [_x] call bcombat_fnc_scout_active };
+[count _scouts7, 2, format ["O7 scout: investigate should send two scouts (sent=%1)", _scouts7]] call BCT_assertEqual;
+{
+	private _s = _x;
+	private _until = ((_s getVariable ["bcombat_owner", createHashMap]) getOrDefault ["scout", createHashMap]) getOrDefault ["until", -1];
+	[abs (_until - time - 20) < 1, format ["O7 scout: the hold should last 20 s (left=%1)", _until - time]] call BCT_assertTrue;
+	[[_s, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act, "O7 scout: the scout should hold the soldier's movement"] call BCT_assertFalse;
+	[[_s, bcombat_owner_prio_background, "watch"] call bcombat_fnc_owner_may_act, "O7 scout: the scout should not hold its watch"] call BCT_assertTrue;
+	private _last = [_s] call BCT_ownerLastEntry;
+	[_last select [1, 4], ["scout", "moving", "sound", "doMove"], format ["O7 scout: the log should record the scout's doMove (entry=%1)", _last]] call BCT_assertEqual;
+	[(_last param [5, ""]) == format ["%1 m", round (_s distance2D _heard7)], format ["O7 scout: the entry should give the distance (entry=%1)", _last]] call BCT_assertTrue;
+} forEach _scouts7;
+// End the holds now rather than in 20 s; the maintenance tick should notice within a cycle.
+{ ((_x getVariable "bcombat_owner") get "scout") set ["until", time - 1]; } forEach _scouts7;
+private _dropped7 = [{ (_scouts7 findIf { !isNil { _x getVariable "bcombat_owner" } }) < 0 }, bcombat_features_clock + 2, 0.1] call BCT_waitUntil;
+[_dropped7, format ["O7 scout: the maintenance tick should drop the ended scouts' records (logs=%1)", _scouts7 apply { [_x] call BCT_ownerEntries }]] call BCT_assertTrue;
+{
+	private _last = [_x] call BCT_ownerLastEntry;
+	[_last select [1, 5], ["scout", "released", "sound", "none", "expired"], format ["O7 scout: the log should record the end of the hold (entry=%1)", _last]] call BCT_assertEqual;
+	[[_x, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act, "O7 scout: an ended scout should free the soldier's movement"] call BCT_assertTrue;
+} forEach _scouts7;
 
 [_cleanupUnits] call BCT_cleanup;

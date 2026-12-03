@@ -205,6 +205,7 @@ bcombat_fnc_maintenance_tick = {
 			if ([_unit, "move"] call bcombat_fnc_owner_holds) then {
 				if !([_unit] call bcombat_fnc_has_task) then { [_unit] call bcombat_fnc_task_rejoin; };
 			};
+			[_unit] call bcombat_fnc_scout_expire;
 
 			if (
 				!(isPlayer (leader _unit))

@@ -612,6 +612,12 @@ Planning pass on `b3a_step1` @ `c75aa1b`; line references are to that commit. Br
    - The scout claims no command. Its `doMove` is the engine's to finish, and a subordinate returns to formation by itself after it (§2.2). So the scout holds the soldier's movement by time only, and releases nothing.
    - Decision log: *moving* (`doMove`, with the distance) and *released* ("expired"). The maintenance tick drops an ended scout, and the record is dropped once every entry is empty.
    - Readers: `owner_may_act` (`"move"`) and `initiative_try`, through `bcombat_fnc_scout_active`. Locality loss drops the scout with the record.
+   - *Implemented* as planned. **✅ Done.**
+     - `owner.sqf` gained `scout_begin` (called by `investigate` where it set `bcombat_investigate_until`), `scout_active` and `scout_expire`. `scout_active` reads the time itself, so the hold ends at 20 s whether or not the entry has been dropped yet.
+     - The maintenance tick calls `scout_expire` for each soldier it handles (`is_ai_unit`). A soldier it skips keeps an ended entry, which holds nothing, until the tick handles it again or locality loss drops the record.
+     - `owner_compact` drops the record once every entry is empty, so a new entry needs no change there.
+     - Tests: `test_ownership` O7 runs a real `investigate` and checks the two scouts, the 20 s hold (`"move"` held, `"watch"` free), the *moving* entry with its distance, and the tick's drop with the *released* entry. O6's scout case uses `scout_begin` and `scout_expire`. `test_waypointless_movement` and `test_mission_compat` read the scout through `scout_active`. `test_combat_stress`'s idle-record sweep allows a scout's entry and nothing else.
+     - Verified: the full suite at `--hc -j auto` passed. No RPT errors; `test_hc_locality` passed.
 
 **Decisions on the rest of step 2's scope.**
 - **Target and watch stay fire-and-forget, not claims.**

@@ -180,7 +180,9 @@ if (!_settled) then {
 	[isNil { _u getVariable "bcombat_peek_stance" }, format ["survivor %1 must not leak bcombat_peek_stance", _u]] call BCT_assertTrue;
 	[!([_u] call bcombat_fnc_cover_moving), format ["survivor %1 must not leak a cover move", _u]] call BCT_assertTrue;
 	[([_u] call bcombat_fnc_cover_issued_move) isEqualTo [], format ["survivor %1 must not leak an issued cover move", _u]] call BCT_assertTrue;
-	[isNil { _u getVariable "bcombat_owner" }, format ["survivor %1 must not keep an owner record once bCombat holds nothing (record=%2)", _u, _u getVariable ["bcombat_owner", "NIL"]]] call BCT_assertTrue;
+	// A hearing scout's hold (20 s, by time) may still be on the record; nothing else may.
+	private _record = _u getVariable "bcombat_owner";
+	[isNil "_record" || { ((keys _record) select { count (_record get _x) > 0 }) isEqualTo ["scout"] }, format ["survivor %1 must not keep an owner record once bCombat holds nothing (record=%2)", _u, _u getVariable ["bcombat_owner", "NIL"]]] call BCT_assertTrue;
 	[isNil { _u getVariable "bcombat_rotating" }, format ["survivor %1 must not leak bcombat_rotating", _u]] call BCT_assertTrue;
 	[isNil { _u getVariable "bcombat_throw_override" }, format ["survivor %1 must not leak bcombat_throw_override", _u]] call BCT_assertTrue;
 	[isNil { _u getVariable "bcombat_fire_stopped" }, format ["survivor %1 must not leak bcombat_fire_stopped", _u]] call BCT_assertTrue;

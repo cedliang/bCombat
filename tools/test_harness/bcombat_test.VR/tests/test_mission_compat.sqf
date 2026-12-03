@@ -294,7 +294,7 @@ isNil {
 	[_wpUnit, _investigatePos, 20] call bcombat_fnc_investigate;
 	bcombat_fnc_random_pos = _randomPos;
 };
-[_wpUnit getVariable ["bcombat_investigate_until", 0] > time, "an eligible scout should start investigating an in-bounds sound"] call BCT_assertTrue;
+[[_wpUnit] call bcombat_fnc_scout_active, "an eligible scout should start investigating an in-bounds sound"] call BCT_assertTrue;
 private _insideDestination = [{
 	((expectedDestination _wpUnit) param [0, [0, 0, 0]]) distance2D _investigatePos < 2
 }, 2, 0.05] call BCT_waitUntil;

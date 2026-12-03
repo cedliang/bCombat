@@ -20,12 +20,15 @@
 //            "trigger"    what asked for the move, for the decision log; kept until the move ends without a
 //                         claim or the claim is released
 //            "retained"   the reason last logged for keeping the claim (see "retained" below)
+//   "scout"  a hearing scout (roadmap B3a step 2), which holds the soldier's movement by time alone:
+//            "until"      when the hold ends
+//            "trigger"    "sound", for the decision log
 //
 // bcombat_owner_log (array): the decision log (roadmap H2 slice), the soldier's last bcombat_owner_log_size
 // transitions, oldest first, each [time, activity, phase, trigger, outcome, reason]. It sits beside the record
 // rather than in it, so that the record is still dropped once it holds nothing; locality loss drops both.
 // trigger is what started the activity: "incoming fire", "hit", "request" (react_cover) or "direct" (task_set
-// called without one). outcome is the command bCombat issued, or "none". The cover phases:
+// called without one), or "sound" for a scout. outcome is the command bCombat issued, or "none". The cover phases:
 //   requested  task_set accepted a cover move. reason: distance and cover kind
 //   moving     the doMove is issued and the movement order claimed
 //   abandoned  the move ended before arrival. reason: what ended it. If another order took over, the claim is
@@ -35,6 +38,9 @@
 //   released   the claim is let go. reason: the first hold condition that failed
 //   retained   the claim is kept because bCombat cannot command the soldier yet. reason: why not; logged once
 //              per reason and hold
+// The scout phases:
+//   moving     the doMove to the heard position is issued. reason: its distance
+//   released   the hold ended. reason: "expired"; logged by the maintenance tick, up to a tick late
 //
 // A new order ends bCombat's STOP (roadmap B3a step 1, commit 4; command_ownership.md §4.1). Once bCombat has
 // issued a STOP under the "move" claim, the soldier's group gets a CommandChanged handler on this machine. When
@@ -49,7 +55,7 @@ bcombat_fnc_owner_record = {
 
 	private _record = _unit getVariable "bcombat_owner";
 	if (isNil "_record") then {
-		_record = createHashMapFromArray [["claims", createHashMap], ["cover", createHashMap]];
+		_record = createHashMapFromArray [["claims", createHashMap], ["cover", createHashMap], ["scout", createHashMap]];
 		_unit setVariable ["bcombat_owner", _record];
 	};
 	_record
@@ -59,7 +65,7 @@ bcombat_fnc_owner_record = {
 bcombat_fnc_owner_compact = {
 	params ["_unit", "_record"];
 
-	if (count (_record get "claims") == 0 && { count (_record get "cover") == 0 }) then {
+	if (((values _record) findIf { count _x > 0 }) < 0) then {
 		_unit setVariable ["bcombat_owner", nil];
 	};
 };
@@ -147,7 +153,7 @@ bcombat_fnc_owner_may_act = {
 	switch (_resource) do {
 		case "move": {
 			!([_unit, "move"] call bcombat_fnc_owner_holds)
-				&& { time >= (_unit getVariable ["bcombat_investigate_until", 0]) }
+				&& { !([_unit] call bcombat_fnc_scout_active) }
 		};
 		case "fire": { time >= (_unit getVariable ["bcombat_lof_suppress_until", 0]) };
 		default { true };
@@ -260,6 +266,43 @@ bcombat_fnc_owner_move_intact = {
 		(expectedDestination _unit) params [["_planned", []], ["_mode", ""]];
 		_mode == "DoNotPlan" || { _planned isNotEqualTo [] && { _planned distance2D _destination <= 2 } }
 	}
+};
+
+// --- Hearing scout ---
+
+// A scout walks to a heard position (hearing.sqf). Its doMove is the engine's to finish: a subordinate returns to
+// formation by itself after it (command_ownership.md §2.2). So the scout claims no command and releases nothing;
+// it holds the soldier's movement by time alone, so that no other side system sends the soldier elsewhere
+// meanwhile (owner_may_act) and the initiative layer leaves it alone.
+bcombat_fnc_scout_begin = {
+	params ["_unit", "_destination", "_until"];
+
+	private _scout = ([_unit] call bcombat_fnc_owner_record) get "scout";
+	_scout set ["until", _until];
+	_scout set ["trigger", "sound"];
+	[_unit, "scout", "moving", "doMove", format ["%1 m", round (_unit distance2D _destination)]] call bcombat_fnc_owner_log;
+};
+
+// True while a scout holds the soldier's movement.
+bcombat_fnc_scout_active = {
+	params ["_unit"];
+
+	private _record = _unit getVariable "bcombat_owner";
+	!isNil "_record" && { time < ((_record getOrDefault ["scout", createHashMap]) getOrDefault ["until", -1]) }
+};
+
+// The maintenance tick drops a scout whose hold has ended. Its end needs no command, so this only keeps the record
+// and the decision log tidy; scout_active reads the time itself.
+bcombat_fnc_scout_expire = {
+	params ["_unit"];
+
+	private _record = _unit getVariable "bcombat_owner";
+	if (isNil "_record") exitWith {};
+	private _scout = _record getOrDefault ["scout", createHashMap];
+	if (count _scout == 0 || { time < (_scout getOrDefault ["until", -1]) }) exitWith {};
+	[_unit, "scout", "released", "none", "expired"] call bcombat_fnc_owner_log;
+	_record set ["scout", createHashMap];
+	[_unit, _record] call bcombat_fnc_owner_compact;
 };
 
 // --- Cover activity ---

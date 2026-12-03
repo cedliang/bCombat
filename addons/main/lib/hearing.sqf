@@ -138,7 +138,7 @@ bcombat_fnc_investigate = {
 
 			_unit doMove _destination;
 			_unit setVariable ["bcombat_debug_last_move", ["investigate", time]];
-			_unit setVariable ["bcombat_investigate_until", time + 20];
+			[_unit, _destination, time + 20] call bcombat_fnc_scout_begin;
 			_leader setVariable ["bcombat_investigate_time", time];
 			_scoutsSent = _scoutsSent + 1;
 		};

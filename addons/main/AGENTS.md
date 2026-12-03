@@ -13,7 +13,7 @@ All libraries are plain SQF files that define global `bcombat_fnc_*` code variab
 | `lib/geometry.sqf` | Visibility (`checkVisibility`), `targetKnowledge` wrappers, threat anchor, FIRE-LOD occlusion, LOF helpers |
 | `lib/weapons.sqf` | Cached config lookups (range, MG, silencer, throwables) |
 | `lib/unit.sqf` | `save_ai_state` / `restore_ai_state`, skill snapshot, init and locality lifecycle |
-| `lib/owner.sqf` | The per-soldier owner record `bcombat_owner` (B3a): claims on engine resources, the admission rule every action asks (`owner_may_act`), the cover activity's move and hold, and the decision log (`bcombat_owner_log`, debug level 70) |
+| `lib/owner.sqf` | The per-soldier owner record `bcombat_owner` (B3a): claims on engine resources, the admission rule every action asks (`owner_may_act`), the cover activity's move and hold, the hearing scout's hold, and the decision log (`bcombat_owner_log`, debug level 70) |
 | `lib/cover.sqf` | Cover solver, scoring, building slots, defilade, reservations, lateral peek spots |
 | `lib/movement.sqf` | Stance helpers and measured stance heights, waypoint/leash queries, `can_move_to_cover`, team moves |
 | `lib/hearing.sqf` | Gunshot and grenade alerts, escalation, investigation |

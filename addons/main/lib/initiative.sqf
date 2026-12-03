@@ -144,7 +144,7 @@ bcombat_fnc_initiative_try = {
 		|| { [_unit, true] call bcombat_fnc_is_command_busy }
 		|| { !(_cmd == "" || { _engineAttack } || { _cmd == "STOP" && { _holdingCover } }) }
 		|| { vectorMagnitude (velocity _unit) >= 0.5 }
-		|| { time < (_unit getVariable ["bcombat_investigate_until", 0]) }
+		|| { [_unit] call bcombat_fnc_scout_active }
 		|| { !canFire _unit }
 		|| { !([_unit] call bcombat_fnc_is_in_detail_range) }
 		// Every action aims to engage, so hold-fire, a FIREWEAPON lock or a T7 inhibit means do nothing. So do
