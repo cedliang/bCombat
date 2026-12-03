@@ -129,6 +129,9 @@ python3 tools/run_tests.py --hc -j auto
 # Run a targeted subset of tests while iterating
 python3 tools/run_tests.py --no-build -k phase2,cover_geometry
 
+# Hunt flaky tests: run the selection 10 times at once and count passes per test
+python3 tools/run_tests.py --no-build -k lof_safety --repeat 10 --timeout 500
+
 # Compare benchmark results against master using spare workers to split scenarios
 python3 tools/run_tests.py ab --base master --head . -j auto
 ```

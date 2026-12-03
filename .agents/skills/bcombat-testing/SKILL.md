@@ -43,6 +43,12 @@ Run tiers in order during any refactor:
    python3 tools/run_tests.py --no-build -k phase2
    python3 tools/run_tests.py --no-build --hc -k hc_locality,mp_hearing
 
+   # Flakiness hunt: run the selection N times at once (N × shards containers) and
+   # report how many copies each test passed in. Concurrent copies load the host
+   # harder than sequential runs, so a test that passes 10/10 here is solid.
+   python3 tools/run_tests.py --no-build -k lof_safety --repeat 10 --timeout 500
+   python3 tools/run_tests.py --no-build --hc -j 1 --repeat 10 --timeout 1500
+
    # Useful flags
    python3 tools/run_tests.py --hc -j 4 --verbose --save-log /tmp/bcombat-test.rpt --timeout 120
    python3 tools/run_tests.py --no-build

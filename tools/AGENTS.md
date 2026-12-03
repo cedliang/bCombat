@@ -30,8 +30,14 @@ The full procedure lives in [`.agents/skills/bcombat-testing/SKILL.md`](../.agen
 - **Every invariant from `addons/main/AGENTS.md` that a change touches needs a test**, especially restoring AI state on every exit path (preemption, death, locality transfer, `bcombat_enable = false`).
 - Locality and multiplayer behaviour (HC transfer, hearing across machines) belongs in tests that run with `--hc`.
 - Avoid timing flakiness: wait on conditions with deadlines (`BCT_waitUntil`), not fixed sleeps, and give generous but bounded timeouts.
+- Prove a new or changed live test is stable with `--no-build -k <test> --repeat 10 --timeout 500`: ten concurrent copies, which load the host harder than sequential runs. Anything below 10/10 is a flake to fix before merging. Raise `--timeout` with the repeat count, because each copy runs slower under the extra load.
+- To diagnose a flake, log a per-frame trace (`currentCommand`, `animationState`, `expectedDestination`, the task state) from a spawned loop and print it only when the assertion fails. Debug logging and busy probes change timings and can hide the failure.
 - Fixture traps seen in practice:
   - Keep fixtures well inside the VR terrain. A wall placed at y = 8600 did not block `checkVisibility` (`test_initiative`, December 2026).
+  - An AWARE soldier starts a move with the rifle lowered. Raising it mid-move can turn the soldier to face its target and stall the move (`test_lof_safety` sidestep).
+  - After sustained fire, the VIEW score to the target can stay below the threshold for 6-7 s, so wait for clear sight before a case that needs it (`test_lof_safety` YELLOW timeout).
+  - Arma can switch a unit's combat mode back on its own; re-apply it while a hold-fire case waits (`test_tasks`).
+  - A cover move must finish inside `task_move_to_cover`'s 10 s outdoor deadline, so keep detours short (`test_phase2_cover_stance`).
 - When an engine fact is uncertain (event parameters, command return values), a small probe test that logs the real values is a legitimate deliverable.
 
 ## Comparing builds (`run_tests.py ab`)

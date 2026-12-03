@@ -481,6 +481,31 @@ def _extract_test_name(entry: str) -> str:
     return entry.split(":", 1)[0].split(" ", 1)[0].strip()
 
 
+def expand_repeats(shards: Sequence[ShardSpec], repeat: int) -> list[tuple[int, ShardSpec]]:
+    """Copy one shard plan `repeat` times for concurrent flakiness runs.
+
+    Returns (repeat number, spec) pairs. Specs get globally unique indexes so container names and log
+    sections never collide; within each copy the tests, order and HC placement are unchanged.
+    """
+    count = len(shards)
+    return [
+        (r, dataclasses.replace(spec, index=(r - 1) * count + spec.index))
+        for r in range(1, max(1, repeat) + 1)
+        for spec in shards
+    ]
+
+
+def summarize_repeats(
+    reports: dict[int, TestReport], expected_tests: Sequence[str]
+) -> dict[str, tuple[int, int]]:
+    """Per test: (repeats it passed in, repeats run). A test missing from a repeat's output counts as failed."""
+    summary: dict[str, tuple[int, int]] = {}
+    for name in expected_tests:
+        passed = sum(1 for rep in reports.values() if name in rep.passed)
+        summary[name] = (passed, len(reports))
+    return summary
+
+
 def merge_reports(
     shard_results: Sequence[ShardResult],
     *,
@@ -1167,6 +1192,134 @@ def _print_summary(
     print("======================================================")
 
 
+def _run_repeats(
+    args: argparse.Namespace,
+    selected_tests: Sequence[str],
+    shards: Sequence[ShardSpec],
+    repeat: int,
+) -> int:
+    """Run the same shard plan `repeat` times at once and report how often each test passed.
+
+    Concurrent copies load the host more than sequential runs do, so they flush out timing flakes
+    faster. Timings are not cached from these runs because the extra load inflates them.
+    """
+    run_id = uuid.uuid4().hex[:8]
+    run_dir = TEST_OUT_DIR / "runs" / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    plan = expand_repeats(shards, repeat)
+    base_count = len(shards)
+
+    try:
+        print(
+            f"[run_tests] Flakiness run {run_id}: {len(selected_tests)} test(s) in {base_count} shard(s) "
+            f"× {repeat} concurrent repeat(s) = {len(plan)} container(s)"
+        )
+        base_pbos: dict[int, Path] = {}
+        for shard in shards:
+            tmp_pbo = run_dir / f"shard_{shard.index}.VR.pbo"
+            digest = pack_pbo(
+                MISSION_SRC_DIR,
+                tmp_pbo,
+                overrides={"test_manifest.sqf": render_test_manifest(shard.tests)},
+            )
+            hashed_pbo = run_dir / f"shard_{shard.index}_{digest[:8]}.VR.pbo"
+            tmp_pbo.rename(hashed_pbo)
+            base_pbos[shard.index] = hashed_pbo
+
+        start_time = time.monotonic()
+        print_lock = threading.Lock()
+        containers_lock = threading.Lock()
+        active_containers: set[str] = set()
+        cancel_event = threading.Event()
+        results: list[tuple[int, ShardResult]] = []
+
+        try:
+            with ThreadPoolExecutor(max_workers=len(plan)) as pool:
+                futures = {}
+                for rep, spec in plan:
+                    base_index = (spec.index - 1) % base_count + 1
+                    fut = pool.submit(
+                        _run_single_shard,
+                        spec,
+                        run_id=run_id,
+                        pbo_path=base_pbos[base_index],
+                        image=args.image,
+                        volume=args.volume,
+                        timeout=args.timeout,
+                        verbose=args.verbose,
+                        multi_shard=True,
+                        print_lock=print_lock,
+                        active_containers=active_containers,
+                        containers_lock=containers_lock,
+                        cancel_event=cancel_event,
+                        label=f"r{rep}s{base_index}",
+                    )
+                    futures[fut] = rep
+                for fut in as_completed(futures):
+                    results.append((futures[fut], fut.result()))
+        except KeyboardInterrupt:
+            cancel_event.set()
+            print("\n[run_tests] Interrupted by user; stopping container(s)...", file=sys.stderr)
+            with containers_lock:
+                names = list(active_containers)
+            for cname in names:
+                _stop_container(cname)
+            return 130
+
+        elapsed = time.monotonic() - start_time
+        results.sort(key=lambda item: item[1].spec.index)
+
+        if args.save_log:
+            log_path = Path(args.save_log)
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            sections = [
+                f"===== REPEAT {rep}/{repeat} SHARD {(res.spec.index - 1) % base_count + 1}/{base_count} "
+                f"(container={res.container_name}, hc={int(res.spec.use_hc)}, elapsed={res.elapsed:.1f}s, "
+                f"tests={','.join(res.spec.tests)}) =====\n" + "".join(res.captured_lines)
+                for rep, res in results
+            ]
+            log_path.write_text("\n".join(sections), encoding="utf-8")
+            print(f"[run_tests] Saved captured log to {log_path}")
+
+        require_hc = bool(args.hc and "test_hc_locality" in selected_tests)
+        reports: dict[int, TestReport] = {}
+        for rep in range(1, repeat + 1):
+            rep_results = [res for r, res in results if r == rep]
+            reports[rep] = merge_reports(rep_results, expected_tests=selected_tests)
+
+        print("\n================ bCombat Flakiness Summary ================")
+        print(f"Elapsed:       {elapsed:.1f}s ({len(plan)} concurrent containers)")
+        for rep, rep_report in reports.items():
+            ok = rep_report.is_success(require_hc=require_hc)
+            print(
+                f"  - R{rep} [{'PASS' if ok else 'FAIL'}] pass={len(rep_report.passed)} "
+                f"fail={len(rep_report.failed)} err={len(rep_report.script_errors)}"
+                f"{' TIMEOUT' if rep_report.timed_out else ''}"
+            )
+        print("\nPer test (repeats passed / run):")
+        for name, (passed, total) in summarize_repeats(reports, selected_tests).items():
+            flag = "" if passed == total else "   <-- flaky or failing"
+            print(f"  {passed:>3}/{total:<3} {name}{flag}")
+        failures = [(rep, item) for rep, rr in reports.items() for item in rr.failed]
+        if failures:
+            print("\nFailures:")
+            for rep, item in failures:
+                print(f"  - R{rep} {item}")
+        errors = [(rep, err) for rep, rr in reports.items() for err in rr.script_errors]
+        if errors:
+            print("\nDetected Arma 3 script errors / warnings:")
+            for rep, err in errors[:25]:
+                print(f"  ! R{rep} {err}")
+        all_ok = all(rr.is_success(require_hc=require_hc) for rr in reports.values())
+        print(f"\nVerdict:       {'PASS' if all_ok else 'FAIL'} ({sum(rr.is_success(require_hc=require_hc) for rr in reports.values())}/{repeat} repeats passed)")
+        print("===========================================================")
+        if all_ok:
+            return 0
+        return 2 if any(rr.timed_out for rr in reports.values()) else 1
+    finally:
+        shutil.rmtree(run_dir, ignore_errors=True)
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     """Build mod, pack per-shard VR mission PBOs, run Docker Arma 3 servers, and evaluate logs."""
     try:
@@ -1175,6 +1328,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         selected_tests = filter_tests(all_tests, args.filter)
         weights = load_test_weights()
         shards = partition_tests(selected_tests, jobs, enable_hc=args.hc, weights=weights)
+        repeat = max(1, int(getattr(args, "repeat", 1) or 1))
 
         if not args.no_build:
             run_hemtt_build()
@@ -1194,6 +1348,9 @@ def cmd_run(args: argparse.Namespace) -> int:
     except RuntimeError as exc:
         print(f"[run_tests] ERROR: {exc}", file=sys.stderr)
         return 2
+
+    if repeat > 1:
+        return _run_repeats(args, selected_tests, shards, repeat)
 
     run_id = uuid.uuid4().hex[:8]
     run_dir = TEST_OUT_DIR / "runs" / run_id
@@ -1752,6 +1909,21 @@ def _run_parser_unit_tests() -> None:
     assert not m_missing.is_success(require_hc=True), "Missing expected test must fail merged verdict"
     assert any("test_tasks: missing" in f for f in m_missing.failed)
 
+    # 8b. Concurrent repeats: unique indexes, unchanged tests and HC placement, per-test pass counts.
+    base_plan = partition_tests(registered, 3, enable_hc=True, weights=DEFAULT_TEST_WEIGHTS)
+    expanded = expand_repeats(base_plan, 3)
+    assert len(expanded) == 3 * len(base_plan)
+    assert len({spec.index for _rep, spec in expanded}) == len(expanded), "Repeat indexes must be unique"
+    for rep, spec in expanded:
+        base = base_plan[(spec.index - 1) % len(base_plan)]
+        assert spec.tests == base.tests and spec.use_hc == base.use_hc, (rep, spec, base)
+        assert (spec.index - 1) // len(base_plan) + 1 == rep
+    assert expand_repeats(base_plan, 0) == [(1, s) for s in base_plan]
+    rep_counts = summarize_repeats(
+        {1: m_ok, 2: m_missing}, ["test_smoke_init", "test_hc_locality", "test_tasks"]
+    )
+    assert rep_counts == {"test_smoke_init": (2, 2), "test_hc_locality": (2, 2), "test_tasks": (1, 2)}, rep_counts
+
     # 9. Opt-in benchmarks are registered separately and never join the default suite.
     benches = parse_registered_bench(INIT_SERVER_PATH)
     assert "bench_evasive_cover" in benches, f"Expected bench_evasive_cover in {benches}"
@@ -1962,6 +2134,17 @@ def build_parser() -> argparse.ArgumentParser:
         "--filter",
         metavar="EXPR",
         help="Run only tests matching comma-separated case-insensitive substrings (e.g. `-k phase2,perception`).",
+    )
+    p_run.add_argument(
+        "--repeat",
+        type=int,
+        default=1,
+        metavar="N",
+        help=(
+            "Run the selected tests N times at once, each copy split into -j shards (N × shards containers), "
+            "and report how many copies each test passed in. Use it to hunt flaky tests, e.g. "
+            "`--no-build -k lof_safety --repeat 10`."
+        ),
     )
     p_run.add_argument(
         "--no-build",

@@ -560,6 +560,17 @@ private _blueBackToYellow = [{ _liveShooter checkAIFeature "FIREWEAPON" }, 3, 0.
 [_blueBackToYellow, "returning to YELLOW on clear lane should release post-task LOF hold"] call BCT_assertTrue;
 [_liveShooter] call bcombat_fnc_task_clear;
 _liveShooter doWatch (ASLToAGL (eyePos _liveEnemy));
+// In one failing run the autorifleman had switched to its pistol and fired nothing in the window (most likely
+// an empty belt after the earlier cases; not confirmed), so refill. Start only once it sees the enemy clearly. Straight after the earlier bursts the
+// VIEW score to the enemy reads 0.1-0.5 and climbs back to 0.9 over about 6-7 s, as if a cloud (most likely
+// impact dust, not confirmed) were clearing. A task started inside that window opened without a direct
+// engagement (directActive stayed false), which this case needs.
+_liveShooter setVehicleAmmo 1;
+private _toSeeT0 = time;
+private _toView0 = [_liveShooter, _liveEnemy] call bcombat_fnc_visibility;
+private _toSees = [{ ([_liveShooter, _liveEnemy] call bcombat_fnc_visibility) >= 0.9 }, 20, 0.05] call BCT_waitUntil;
+diag_log format ["[BCOMBAT_TEST] INFO test_lof_safety: YELLOW timeout view %1 -> %2 after %3 s", _toView0 toFixed 2, ([_liveShooter, _liveEnemy] call bcombat_fnc_visibility) toFixed 2, (time - _toSeeT0) toFixed 1];
+[_toSees, format ["YELLOW timeout shooter should see the enemy clearly before the task starts (view=%1)", [_liveShooter, _liveEnemy] call bcombat_fnc_visibility]] call BCT_assertTrue;
 private _toStarted = [_liveShooter, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_liveEnemy, 2]] call bcombat_fnc_task_set;
 [_toStarted, "YELLOW timeout test task_fire should start"] call BCT_assertTrue;
 private _toState = _liveShooter getVariable ["bcombat_fire_state", createHashMap];
@@ -791,6 +802,12 @@ _ssBlocker setPosATL _ssLiveBlockerPos;
 _ssUnit setDir 0;
 _ssUnit setVariable ["bcombat_lof_sidestep_until", -100];
 _ssUnit setVariable ["BCT_ssShots", 0];
+// Raise the rifle first. An AWARE soldier starts the step with the rifle lowered and raises it on the way.
+// In about one run in four that raise turned the soldier back to face the enemy, and it stood there with the
+// move still pending, about 0.85 m along, until the step timed out (traced with per-frame animationState).
+_ssUnit playMoveNow "AmovPercMstpSrasWrflDnon";
+private _ssRaised = [{ animationState _ssUnit == "amovpercmstpsraswrfldnon" }, 3, 0.05] call BCT_waitUntil;
+[_ssRaised, format ["live sidestep shooter should start with the rifle raised (anim=%1)", animationState _ssUnit]] call BCT_assertTrue;
 private _ssInitialLof = [_ssUnit, _ssEnemy, false, _ssEnemy, true] call bcombat_fnc_lof_eval;
 [_ssInitialLof select 1, [_ssBlocker], "live sidestep must start with exactly one squadmate blocking the shot"] call BCT_assertEqual;
 private _ssStarted = [_ssUnit, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_ssEnemy, 1]] call bcombat_fnc_task_set;
