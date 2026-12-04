@@ -264,7 +264,7 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 
 ##### B3a. Action ownership: one owner per soldier, claims instead of script handles — ★★★ · M–L · Med–High
 
-**Status: ⏳ In progress.** Step 1 (*B3a step 1: implementation plan*, below) is done on branch `b3a_step1` (commits 1–4). It still needs the manual checks listed under commit 4. Step 2 (*B3a step 2: implementation plan*, below) is done on branch `b3a_step2`, cut from `b3a_step1` (commits 1–2 and the review fixes). Neither branch is merged yet. Supporting inventory: [`command_ownership.md`](command_ownership.md).
+**Status: ⏳ In progress.** Step 1 (*B3a step 1: implementation plan*, below) is done on branch `b3a_step1` (commits 1–4). It still needs the manual checks listed under commit 4. Step 2 (*B3a step 2: implementation plan*, below) is done on branch `b3a_step2`, cut from `b3a_step1` (commits 1–2 and the review fixes). Branch `handback_survives_unstuck`, cut from `b3a_step2`, adds C5's narrow hand-back fix and the outside review's fixes (step 2's *Outside review* note), so it holds all of this work and is the one to merge. None is merged yet. The user is playtesting it against `master`; the player-led `CommandChanged` check under commit 4 is still open. Supporting inventory: [`command_ownership.md`](command_ownership.md).
 
 **Problem.**
 - **bCombat decides whether a soldier is free from a running script.** `has_task` and `task_check_priority` (`task.sqf:10-20`, `63-83`) check `scriptDone` on the task's handle. Engine state that outlives the script has to live in side records that other modules must recognise (`command_ownership.md` §3).
@@ -740,6 +740,9 @@ The original proposal, kept for reference:
 - Wounded (`damage > 0.5`) → prefer crawl and shorter leashes.
 
 #### C5. Retire legacy movement hacks — ★★ · S · High
+
+**Status: ⏳ Partly done.** The cover hand-back no longer loses a leader's order to `unstuck_unit` (branch `handback_survives_unstuck`, below). Progress-based stuck detection and the other items are open.
+
 - `bcombat_fnc_unstuck_unit` (`maintenance.sqf:8-79`): replace with **progress-based stuck detection**. Flag a unit only after it has had `MOVE` and `!unitReady` for ≥ N s while its position has not changed, then re-issue its **own** destination once. Today `velocity == 0` on a sample re-routes leaders who were legitimately stopped.
   - *Seen in B3a step 2's A/B (December 2026)*: it also drops a formation leader's order after cover. The maintenance tick runs `task_rejoin` and then `unstuck_unit` in the same frame. After the hand-back's `doMove prior move` the soldier is still at rest and its plan still reads `DoNotPlan`, so unstuck issues `doFollow` to the soldier itself and the order is gone. In `bench_evasive_cover`'s `ordered_move_into_shelter_pass` this happened at every release, on `b3a_step1` and on step 2, so that scenario's reachedOrder only measures where the soldier stopped. It is pre-existing: `master` runs the tick in the same order.
   - It matters most for a leader whose move came from a `doMove`, such as a mission script's. What `doFollow` to itself does to a leader under waypoints is unchecked (*verify*).
