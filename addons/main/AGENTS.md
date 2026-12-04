@@ -10,7 +10,7 @@ All libraries are plain SQF files that define global `bcombat_fnc_*` code variab
 | --- | --- |
 | `lib/debug.sqf` | `bcombat_fnc_debug` (lazy, level-gated), stats, dev overlay |
 | `lib/predicates.sqf` | **The guards**: `in_scope` (master toggle + allowed lists), `is_active`, `is_ai_unit`, `can_reposition`, `may_open_fire`, `can_escalate`, `is_player_led`, `in_formation`, `is_command_busy`, detail-range LOD |
-| `lib/geometry.sqf` | Visibility (`checkVisibility`), `targetKnowledge` wrappers, threat anchor, FIRE-LOD occlusion, LOF helpers |
+| `lib/geometry.sqf` | Visibility (`checkVisibility`), `targetKnowledge` wrappers, threat anchor, incoming-fire bearing (A3), FIRE-LOD occlusion, LOF helpers |
 | `lib/weapons.sqf` | Cached config lookups (range, MG, silencer, throwables) |
 | `lib/unit.sqf` | `save_ai_state` / `restore_ai_state`, skill snapshot, init and locality lifecycle |
 | `lib/owner.sqf` | The per-soldier owner record `bcombat_owner` (B3a): claims on engine resources, the admission rule every action asks (`owner_may_act`), the cover activity's move and hold, the hearing scout's hold, and the decision log (`bcombat_owner_log`, debug level 70) |
@@ -53,7 +53,7 @@ Put new code in the domain that owns it. Do not create grab-bag files such as `c
 
      `docs/command_ownership.md` lists every site with its owner call, guard and release. Do not add another one; if one is unavoidable, it asks the owner before it acts. If you touch one, keep it on that list's terms and update the inventory.
    - **A cover hold outlives its task.** After `task_move_to_cover` ends, bCombat still owns the soldier's `STOP` through the `"move"` claim in the owner record (`lib/owner.sqf`) until `bcombat_fnc_task_rejoin` releases it, or until someone else gives the soldier an order: the group's `CommandChanged` handler then releases the claim at once, without commands. The handler knows bCombat's own commands only through the claim, and the event can fire inside the command. So a bCombat command to a soldier whose claim records a `STOP` must re-take the claim first (`cover_claim_move`) or release it first (`task_rejoin`). `has_task` is false during the hold, so anything that moves or stops a soldier outside a task asks `owner_may_act` with `"move"`, which checks it. Read and write the record only through `owner.sqf`'s functions, never with `getVariable "bcombat_owner"` (tests excepted). Log every transition of an activity on the record with `bcombat_fnc_owner_log`, with the reason taken from the decision itself, so the decision log can answer "why did he do that?".
-5. **Perceived knowledge only.** Threat positions come from `bcombat_fnc_get_threat_anchor`, `bcombat_fnc_get_target_knowledge` or `getHideFrom`. `getPos` of an enemy is allowed only after a visibility or knowledge check justifies it.
+5. **Perceived knowledge only.** Threat positions come from `bcombat_fnc_get_threat_anchor`, `bcombat_fnc_get_target_knowledge` or `getHideFrom`; for a shooter the soldier cannot place, a direction and a rough range come from `bcombat_fnc_get_fire_bearing` (the reversed velocity of its rounds and a noisy crack-thump range, roadmap A3), for cover tests only. `getPos` of an enemy is allowed only after a visibility or knowledge check justifies it.
 6. **Mission settings are read-only.** Never write group speed mode, attack enabled state, formation, skills (other than bCombat's own suppression skill composition from the snapshot baseline), loadouts or fatigue.
 
 ## Concurrency patterns
