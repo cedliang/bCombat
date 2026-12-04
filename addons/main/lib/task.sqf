@@ -249,7 +249,11 @@ bcombat_fnc_task_set = {
 		[_unit, _coverPos, _args param [2, "direct"]] call bcombat_fnc_cover_begin;
 		private _meta = _cover param [3, createHashMap];
 		private _kind = if (_meta isEqualType createHashMap) then {
-			trim format ["%1 %2", _meta getOrDefault ["class", ""], _meta getOrDefault ["height", ""]]
+			trim format [
+				"%1 %2 %3 %4",
+				_meta getOrDefault ["class", ""], _meta getOrDefault ["height", ""],
+				_meta getOrDefault ["intent", ""], _meta getOrDefault ["engage", ""]
+			]
 		} else { "" };
 		[_unit, "cover", "requested", "", trim format ["%1 m %2", round (_unit distance2D _coverPos), _kind]] call bcombat_fnc_owner_log;
 		if (_unit distance _coverPos > 4 || { stance _unit == "PRONE" }) then {

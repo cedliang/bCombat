@@ -4,6 +4,85 @@
 // Threat-directional cover solver (T4), occlusion-scored building cover (T5),
 // and atomic floor-aware spatial cover reservations.
 
+// Cover intents (roadmap A1). The solver scores every candidate for "evade": survive first, so full-height hard
+// cover wins (T4). "fight" re-ranks the best candidates for a spot the soldier can fire from: full height earns no
+// premium over low cover, and a spot with a clear line of fire earns bcombat_cover_fight_engage_bonus. Without such
+// a spot the evade pick stands.
+bcombat_cover_fight_full_discount = 10;
+bcombat_cover_fight_engage_bonus = 15;
+// At most this many finalists get the engage check (a FIRE ray and a VIEW check per stance).
+bcombat_cover_fight_finalists = 4;
+// A pass this close (m) or closer, or of unknown distance, is a close crack: the soldier evades (A2's bound).
+bcombat_cover_fight_min_pass = 3;
+// A non-enemy soldier within this width (m) of the first stretch of the line of fire rules a fight spot out.
+bcombat_cover_fight_lane_width = 1.5;
+bcombat_cover_fight_lane_length = 50;
+
+// The intent of a cover move that answers incoming fire. "fight" only under loose fire from a threat the soldier can
+// place: not a hit, the pass measured more than bcombat_cover_fight_min_pass away, suppression at most 25 (A8's line
+// for badly suppressed) and free to fire. bCombat's own line-of-fire lock (T7) does not count: a new spot with its
+// own clear lane is the answer to it. Anything else keeps "evade", a pass of unknown distance included.
+bcombat_fnc_cover_reactive_intent = {
+	params ["_unit", "_hasAnchor", ["_proximity", -1], ["_trigger", ""]];
+
+	if (
+		_hasAnchor
+		&& { _trigger != "hit" }
+		&& { _proximity > bcombat_cover_fight_min_pass }
+		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
+		&& { [_unit] call bcombat_fnc_may_open_fire }
+		&& {
+			_unit checkAIFeature "FIREWEAPON"
+				|| { "FIREWEAPON" in ((_unit getVariable ["bcombat_lof_ai_state", [[]]]) select 0) }
+		}
+	) exitWith { "fight" };
+	"evade"
+};
+
+// Where people stand who must not be in a fight spot's line of fire, as 2D ASL positions: every living non-enemy
+// soldier (any group, civilians included) within _range of _unit, and where groupmates now moving to cover are
+// heading (their reservations). One query per solve; the lane test itself is plain geometry.
+bcombat_fnc_cover_lane_blockers = {
+	params ["_unit", "_range", "_reservations"];
+
+	private _blockers = [];
+	{
+		if (_x != _unit && { alive _x } && { !([_unit, _x] call bcombat_fnc_is_enemy) }) then {
+			_blockers pushBack (getPosASL _x);
+		};
+	} forEach (_unit nearEntities ["CAManBase", _range]);
+	{
+		_x params ["_posASL", "", ["_owner", objNull]];
+		if (
+			!isNull _owner && { _owner != _unit }
+			&& { ([_owner] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover" }
+		) then {
+			_blockers pushBack _posASL;
+		};
+	} forEach _reservations;
+	_blockers
+};
+
+// True when one of _blockers stands in the first stretch of the line of fire from _posASL toward _threatASL: more
+// than 1 m out, within bcombat_cover_fight_lane_length, and within bcombat_cover_fight_lane_width of the line.
+bcombat_fnc_cover_lane_blocked = {
+	params ["_posASL", "_threatASL", "_blockers"];
+
+	private _dir = _threatASL vectorDiff _posASL;
+	_dir set [2, 0];
+	private _len = (vectorMagnitude _dir) min bcombat_cover_fight_lane_length;
+	if (_len < 1) exitWith { false };
+	_dir = vectorNormalized _dir;
+	(_blockers findIf {
+		private _rel = _x vectorDiff _posASL;
+		_rel set [2, 0];
+		private _along = _rel vectorDotProduct _dir;
+		_along > 1
+			&& { _along < _len }
+			&& { (vectorMagnitude (_rel vectorDiff (_dir vectorMultiply _along))) < bcombat_cover_fight_lane_width }
+	}) >= 0
+};
+
 // Probes for occupiable hard cover at one height. Terrain can protect without a nearby object.
 bcombat_fnc_close_cover_probe = {
 	params ["_baseASL", "_height", "_threatASL", "_unit", "_enemy"];
@@ -216,7 +295,8 @@ bcombat_fnc_cover_pos_clear = {
 };
 
 // Internal scored evaluator for enterable House buildingPos slots (T5).
-// Returns nil or [_bestPosAGL, _bestScore, _bestHeightClass].
+// Returns nil or [_bestPosAGL, _bestScore, _bestHeightClass, _bestLow], where _bestLow is the best "low" slot (one
+// the threat could see a standing soldier at, such as a window) as [_posAGL, _score], or [] when there is none.
 bcombat_fnc_building_position_eval = {
 	params [
 		["_building", objNull, [objNull]],
@@ -242,6 +322,7 @@ bcombat_fnc_building_position_eval = {
 	private _unitASL = getPosASL _unit;
 	private _bestScore = 0;
 	private _bestResult = nil;
+	private _bestLow = [];
 
 	{
 		private _slotAGL = _x;
@@ -280,9 +361,13 @@ bcombat_fnc_building_position_eval = {
 			_bestScore = _score;
 			_bestResult = [_slotAGL, _score, _heightClass];
 		};
+		if (_heightClass == "low" && { _score > (_bestLow param [1, 0]) }) then {
+			_bestLow = [_slotAGL, _score];
+		};
 	} forEach _positions;
 
 	if (isNil "_bestResult") exitWith { nil };
+	_bestResult pushBack _bestLow;
 	_bestResult
 };
 
@@ -601,14 +686,18 @@ bcombat_fnc_cover_find_defilade = {
 };
 
 // Threat-directional cover solver unifying buildings (T5), outdoor hard/soft cover (T4), and terrain defilade.
-// Returns nil or [_posAGL, _obj, _kind, _meta] where _kind is 1 (building slot) or 2 (outdoor/terrain).
+// _intent (roadmap A1): "evade" takes the best protected spot; "fight" re-ranks the best candidates for a spot the
+// soldier can fire from (see bcombat_cover_fight_full_discount), keeping the evade pick when there is none.
+// Returns nil or [_posAGL, _obj, _kind, _meta] where _kind is 1 (building slot) or 2 (outdoor/terrain); _meta
+// names the intent and the stance the soldier could fire from there ("" if none, or not checked).
 bcombat_fnc_find_cover_pos = {
 	params [
 		["_unit", objNull, [objNull]],
 		["_enemy", objNull, [objNull]],
 		["_dist", [40, 25], [[]]],
 		["_area", [], [[]]],
-		["_incoming", [], [[]]]
+		["_incoming", [], [[]]],
+		["_intent", "evade", [""]]
 	];
 
 	if (isNull _unit) exitWith { nil };
@@ -642,6 +731,8 @@ bcombat_fnc_find_cover_pos = {
 	private _reservations = [_grp] call bcombat_fnc_cover_blacklist_purge;
 	private _bestScore = 0;
 	private _bestRet = nil;
+	// Every evaluator's best (and each house's best low slot), as [score, result], for the fight re-ranking.
+	private _finalists = [];
 
 	// 1. Enterable buildings (T5, bounded to nearest 4 houses).
 	if (_r2 > 0) then {
@@ -653,16 +744,26 @@ bcombat_fnc_find_cover_pos = {
 		{
 			private _eval = [_x, _unit, _enemy, _area, _threatInfo, _reservations, _buildingReach] call bcombat_fnc_building_position_eval;
 			if (!isNil "_eval") then {
-				_eval params ["_slotAGL", "_score", "_heightClass"];
+				_eval params ["_slotAGL", "_score", "_heightClass", "_bestLow"];
+				private _house = _x;
+				private _slotRet = {
+					params ["_posAGL", "_slotScore", "_slotHeight"];
+					[_posAGL, _house, 1, createHashMapFromArray [
+						["class", "hard"],
+						["height", _slotHeight],
+						["threatASL", _threatASL],
+						["score", _slotScore]
+					]]
+				};
+				private _ret = [_slotAGL, _score, _heightClass] call _slotRet;
+				_finalists pushBack [_score, _ret];
+				// A window slot is where a soldier inside can fire from, so fight sees it even when an inner room wins.
+				if (_bestLow isNotEqualTo [] && { _heightClass == "full" }) then {
+					_finalists pushBack [_bestLow select 1, [_bestLow select 0, _bestLow select 1, "low"] call _slotRet];
+				};
 				if (_score > _bestScore) then {
 					_bestScore = _score;
-					private _meta = createHashMapFromArray [
-						["class", "hard"],
-						["height", _heightClass],
-						["threatASL", _threatASL],
-						["score", _score]
-					];
-					_bestRet = [_slotAGL, _x, 1, _meta];
+					_bestRet = _ret;
 				};
 			};
 		} forEach _houses;
@@ -701,9 +802,11 @@ bcombat_fnc_find_cover_pos = {
 			private _eval = [_x select 1, true, _unit, _enemy, _unitASL, _threatASL, _hasAnchor, _area, _grp, _reservations, _outdoorReach] call bcombat_fnc_cover_eval_outdoor;
 			if (!isNil "_eval") then {
 				private _score = _eval select 4;
+				private _ret = [_eval select 0, _eval select 1, _eval select 2, _eval select 3];
+				_finalists pushBack [_score, _ret];
 				if (_score > _bestScore) then {
 					_bestScore = _score;
-					_bestRet = [_eval select 0, _eval select 1, _eval select 2, _eval select 3];
+					_bestRet = _ret;
 				};
 			};
 		} forEach _hardList;
@@ -716,9 +819,11 @@ bcombat_fnc_find_cover_pos = {
 				private _eval = [_x, false, _unit, _enemy, _unitASL, _threatASL, _hasAnchor, _area, _grp, _reservations, _outdoorReach] call bcombat_fnc_cover_eval_outdoor;
 				if (!isNil "_eval") then {
 					private _score = _eval select 4;
+					private _ret = [_eval select 0, _eval select 1, _eval select 2, _eval select 3];
+					_finalists pushBack [_score, _ret];
 					if (_score > _bestScore) then {
 						_bestScore = _score;
-						_bestRet = [_eval select 0, _eval select 1, _eval select 2, _eval select 3];
+						_bestRet = _ret;
 					};
 				};
 			} forEach _bushes;
@@ -727,14 +832,60 @@ bcombat_fnc_find_cover_pos = {
 		// 3. Terrain defilade fallback in open terrain when no nearby hard cover scored well.
 		if (_hasAnchor && { _bestScore < 30 }) then {
 			private _defilade = [_unit, _unitASL, _threatASL, _r1, _area, _grp, _reservations, _outdoorReach] call bcombat_fnc_cover_find_defilade;
-			if (!isNil "_defilade" && { (_defilade select 4) > _bestScore }) then {
-				_bestScore = _defilade select 4;
-				_bestRet = [_defilade select 0, _defilade select 1, _defilade select 2, _defilade select 3];
+			if (!isNil "_defilade") then {
+				private _ret = [_defilade select 0, _defilade select 1, _defilade select 2, _defilade select 3];
+				_finalists pushBack [_defilade select 4, _ret];
+				if ((_defilade select 4) > _bestScore) then {
+					_bestScore = _defilade select 4;
+					_bestRet = _ret;
+				};
 			};
 		};
 	};
 
+	// Fight: re-rank with no premium for full height. Only a spot the soldier could fire from, with nobody in its
+	// lane, may displace the evade pick, by earning the engage bonus; best first, so the first such spot wins.
+	private _engage = "";
+	if (!isNil "_bestRet" && { _intent == "fight" } && { _hasAnchor }) then {
+		private _stances = [_unit] call bcombat_fnc_cover_peek_stances;
+		if (_stances isEqualTo []) exitWith {};
+		private _fightScore = {
+			params ["_score", "_ret"];
+			private _meta = _ret select 3;
+			private _full = (_meta getOrDefault ["class", ""]) == "hard" && { (_meta getOrDefault ["height", ""]) == "full" };
+			_score - ([0, bcombat_cover_fight_full_discount] select _full)
+		};
+		private _bestFinal = [_bestScore, _bestRet] call _fightScore;
+		// [fight score, -index]: sorted high first, an earlier candidate wins a tie, as in the evade loops.
+		private _keys = [];
+		{ _keys pushBack [_x call _fightScore, -_forEachIndex]; } forEach _finalists;
+		_keys sort false;
+		private _blockers = [_unit, (_r1 max _r2) + bcombat_cover_fight_lane_length, _reservations] call bcombat_fnc_cover_lane_blockers;
+		private _checked = 0;
+		{
+			_x params ["_final", "_negIdx"];
+			if (_checked >= bcombat_cover_fight_finalists || { _final + bcombat_cover_fight_engage_bonus <= _bestFinal }) then { break };
+			(_finalists select -_negIdx) params ["_score", "_ret"];
+			private _posASL = AGLToASL (_ret select 0);
+			if ([_posASL, _threatASL, _blockers] call bcombat_fnc_cover_lane_blocked) then { continue };
+			_checked = _checked + 1;
+			// The full line to the threat, not the peek walk's 2.5 m probe: a crest or rock further out can stop the
+			// muzzle while the eye, a little higher, still sees over it.
+			private _stance = [_unit, _posASL, _threatASL, _enemy, _stances, -1] call bcombat_fnc_cover_spot_engage_stance;
+			if (_stance == "") then { continue };
+			_bestFinal = _final + bcombat_cover_fight_engage_bonus;
+			_bestRet = _ret;
+			_bestScore = _score;
+			_engage = _stance;
+		} forEach _keys;
+	};
+
 	if (!isNil "_bestRet") exitWith {
+		private _meta = _bestRet select 3;
+		if (_meta isEqualType createHashMap) then {
+			_meta set ["intent", _intent];
+			_meta set ["engage", _engage];
+		};
 		if (bcombat_debug_enable && { 30 in bcombat_debug_levels }) then {
 			private _msg = format ["bcombat_fnc_find_cover_pos() - FOUND: unit = %1, ret = %2, score = %3", _unit, _bestRet, _bestScore];
 			[_msg, 30] call bcombat_fnc_debug;
@@ -765,16 +916,18 @@ bcombat_fnc_cover_peek_stances = {
 };
 
 // The first of _stances from which a soldier standing at _posASL could fire at _threatASL: its muzzle clears a
-// 2.5 m hard-cover probe toward the threat and its eye sees it. "" when none can. _threatASL is a perceived position.
+// hard-cover probe toward the threat (_probeDist m, or the whole line when negative) and its eye sees it. "" when
+// none can. _threatASL is a perceived position.
 bcombat_fnc_cover_spot_engage_stance = {
-	params ["_unit", "_posASL", "_threatASL", "_enemy", "_stances"];
+	params ["_unit", "_posASL", "_threatASL", "_enemy", "_stances", ["_probeDist", 2.5]];
 
 	private _toThreat = vectorNormalized (_threatASL vectorDiff _posASL);
 	private _result = "";
 	{
 		_x params ["_stance", "_muzzleZ", "_eyeZ"];
 		private _muzzleASL = _posASL vectorAdd [0, 0, _muzzleZ];
-		if ([_muzzleASL vectorAdd (_toThreat vectorMultiply 2.5), _muzzleASL, _unit, _enemy] call bcombat_fnc_is_hard_occluded) then { continue };
+		private _probeEnd = if (_probeDist < 0) then { _threatASL } else { _muzzleASL vectorAdd (_toThreat vectorMultiply _probeDist) };
+		if ([_probeEnd, _muzzleASL, _unit, _enemy] call bcombat_fnc_is_hard_occluded) then { continue };
 		if (([_unit, "VIEW", _enemy] checkVisibility [_posASL vectorAdd [0, 0, _eyeZ], _threatASL]) <= bcombat_visibility_threshold) then { continue };
 		_result = _stance;
 		break;

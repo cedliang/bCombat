@@ -130,9 +130,10 @@ bcombat_fnc_react_smoke = {
 
 // Returns "stay", "continue", "move", "smoke", or "" when another reaction may be useful.
 // Native events compare short, hard-cover options. Explicit cover requests use the configured search radii.
-// _trigger names the request in the decision log; it defaults to "incoming fire" or "request".
+// _trigger names the request in the decision log; it defaults to "incoming fire" or "request". _proximity is the
+// pass distance of the incoming round (-1 unknown), which picks the move's intent (roadmap A1).
 bcombat_fnc_evasive_cover = {
-	params ["_unit", "_shooter", ["_incoming", true], ["_requireBearing", false], ["_smokeDistance", -1], ["_trigger", ""]];
+	params ["_unit", "_shooter", ["_incoming", true], ["_requireBearing", false], ["_smokeDistance", -1], ["_trigger", ""], ["_proximity", -1]];
 
 	if !(
 		[_unit] call bcombat_fnc_is_ai_unit
@@ -271,7 +272,12 @@ bcombat_fnc_evasive_cover = {
 	};
 
 	_unit setVariable ["bcombat_move_to_cover_checktime", time];
-	private _cover = [_unit, _shooter, _radius, _area, _search] call bcombat_fnc_find_cover_pos;
+	private _intent = if (_incoming) then {
+		[_unit, _hasAnchor, _proximity, _trigger] call bcombat_fnc_cover_reactive_intent
+	} else {
+		"evade"
+	};
+	private _cover = [_unit, _shooter, _radius, _area, _search, _intent] call bcombat_fnc_find_cover_pos;
 	if (isNil "_cover") exitWith {
 		if (_incoming) then {
 			_unit setVariable ["bcombat_evasive_cover", ["", _shooter, _baseASL, time + 1, "", _destination]];
@@ -279,9 +285,12 @@ bcombat_fnc_evasive_cover = {
 		""
 	};
 
-	// A longer exposed run can wait if the existing smoke reaction is viable.
+	// A longer exposed run can wait if the existing smoke reaction is viable. Not toward a spot chosen to fire from
+	// (roadmap A1): the smoke would blind the line of fire it was chosen for.
+	private _coverMeta = _cover select 3;
 	if (
 		_smokeDistance >= 0
+		&& { !(_coverMeta isEqualType createHashMap && { (_coverMeta getOrDefault ["engage", ""]) != "" }) }
 		&& { _baseASL distance (AGLToASL (_cover select 0)) > 14 }
 		&& { [_unit, _shooter, _smokeDistance] call bcombat_fnc_react_smoke }
 	) exitWith { "smoke" };
@@ -585,14 +594,14 @@ bcombat_fnc_bullet_react = {
 
 	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith {};
 
-	_win params ["", "_shooter", "", "", "", "", "", "_dist", "_ang", "", "_suppressed", "", "", "_ctx"];
+	_win params ["", "_shooter", "_proximity", "", "", "", "", "_dist", "_ang", "", "_suppressed", "", "", "_ctx"];
 	_ctx params ["_visible", "_speed", "_isSilenced"];
 	if (isNull _shooter) exitWith {};
 
 	if (alive _shooter) then {
 		// Close shelter is compared first. Smoke is left for when no cover answer applies,
 		// or for a longer exposed run that evasive_cover hands back as "smoke".
-		private _cover = [_unit, _shooter, true, false, _dist] call bcombat_fnc_evasive_cover;
+		private _cover = [_unit, _shooter, true, false, _dist, "", _proximity] call bcombat_fnc_evasive_cover;
 		private _throwSmoke = _cover == ""
 			&& { !([_unit] call bcombat_fnc_is_command_busy) }
 			&& { [_unit, _shooter, _dist] call bcombat_fnc_react_smoke };
