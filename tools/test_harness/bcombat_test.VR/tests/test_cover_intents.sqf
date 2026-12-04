@@ -112,7 +112,7 @@ _sub setUnitPos "AUTO";
 [[["fight", _east] call _solve] call _wallOfResult, "low", "I4b: free to stand, fight should take the low wall it can fire over"] call BCT_assertEqual;
 
 // I5. Who stands in a fight spot's line of fire. A groupmate, a friendly of another group or a civilian counts, a
-// reservation whose owner is not moving to cover does not. A prone groupmate 10 m out on the low wall's line does
+// reservation whose owner is not moving to cover does not, nor someone well below the spot. A prone groupmate 10 m out on the low wall's line does
 // not stop the shot itself, so the lane rule alone sends fight to the tall wall.
 if (!isNil "_fight") then {
 	private _spotASL = AGLToASL (_fight select 0);
@@ -139,6 +139,12 @@ if (!isNil "_fight") then {
 	_mate setPosATL ((_fight select 0) vectorAdd [0, -3, 0]);
 	[[] call _laneBlocked, "I5: a groupmate behind the spot should not block the lane"] call BCT_assertFalse;
 	[[[[AGLToASL _inLane, time + 25, _mate]]] call _laneBlocked, "I5: a reservation whose owner is not moving to cover should not block the lane"] call BCT_assertFalse;
+	// Height: someone on the line 4 m below the spot (a street under a first-floor window) is not in its line of fire;
+	// someone 1.5 m below (a slope, a step) still is.
+	private _onLine = AGLToASL _inLane;
+	[[_spotASL, _threatASL, [_onLine]] call bcombat_fnc_cover_lane_blocked, "I5: a point on the line at the spot's height should block the lane"] call BCT_assertTrue;
+	[[_spotASL vectorAdd [0, 0, 4], _threatASL, [_onLine]] call bcombat_fnc_cover_lane_blocked, "I5: someone 4 m below the spot should not block the lane"] call BCT_assertFalse;
+	[[_spotASL vectorAdd [0, 0, 1.5], _threatASL, [_onLine]] call bcombat_fnc_cover_lane_blocked, "I5: someone 1.5 m below the spot should still block the lane"] call BCT_assertTrue;
 
 	{
 		_x params ["_side", "_class", "_label"];

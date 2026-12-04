@@ -17,6 +17,9 @@ bcombat_cover_fight_min_pass = 3;
 // A non-enemy soldier within this width (m) of the first stretch of the line of fire rules a fight spot out.
 bcombat_cover_fight_lane_width = 1.5;
 bcombat_cover_fight_lane_length = 50;
+// Only someone within this height (m) of the spot's floor counts: a squadmate on the street below a first-floor
+// window is not in that window's line of fire.
+bcombat_cover_fight_lane_height = 2;
 
 // The intent of a cover move that answers incoming fire. "fight" only under loose fire from a threat the soldier can
 // place: not a hit, the pass measured more than bcombat_cover_fight_min_pass away, suppression at most 25 (A8's line
@@ -64,7 +67,8 @@ bcombat_fnc_cover_lane_blockers = {
 };
 
 // True when one of _blockers stands in the first stretch of the line of fire from _posASL toward _threatASL: more
-// than 1 m out, within bcombat_cover_fight_lane_length, and within bcombat_cover_fight_lane_width of the line.
+// than 1 m out, within bcombat_cover_fight_lane_length, within bcombat_cover_fight_lane_width of the line and within
+// bcombat_cover_fight_lane_height of the spot's floor.
 bcombat_fnc_cover_lane_blocked = {
 	params ["_posASL", "_threatASL", "_blockers"];
 
@@ -75,9 +79,11 @@ bcombat_fnc_cover_lane_blocked = {
 	_dir = vectorNormalized _dir;
 	(_blockers findIf {
 		private _rel = _x vectorDiff _posASL;
+		private _dz = abs (_rel select 2);
 		_rel set [2, 0];
 		private _along = _rel vectorDotProduct _dir;
-		_along > 1
+		_dz <= bcombat_cover_fight_lane_height
+			&& { _along > 1 }
 			&& { _along < _len }
 			&& { (vectorMagnitude (_rel vectorDiff (_dir vectorMultiply _along))) < bcombat_cover_fight_lane_width }
 	}) >= 0
