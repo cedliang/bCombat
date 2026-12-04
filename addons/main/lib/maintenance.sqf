@@ -202,8 +202,12 @@ bcombat_fnc_maintenance_tick = {
 				};
 			};
 
+			private _releasedNow = false;
 			if ([_unit, "move"] call bcombat_fnc_owner_holds) then {
-				if !([_unit] call bcombat_fnc_has_task) then { [_unit] call bcombat_fnc_task_rejoin; };
+				if !([_unit] call bcombat_fnc_has_task) then {
+					[_unit] call bcombat_fnc_task_rejoin;
+					_releasedNow = !([_unit, "move"] call bcombat_fnc_owner_holds);
+				};
 			};
 			[_unit] call bcombat_fnc_scout_expire;
 
@@ -214,8 +218,9 @@ bcombat_fnc_maintenance_tick = {
 				private _holdingCover = [_unit, "move"] call bcombat_fnc_owner_holds;
 				private _enemy = _unit findNearestEnemy _unit;
 
-				// Both ask the owner, so neither acts during a cover hold.
-				[_unit] call bcombat_fnc_unstuck_unit;
+				// Both ask the owner, so neither acts during a cover hold. Unstuck also skips the tick that ended one: the
+				// engine has not planned the hand-back's doMove yet, so the soldier would look stuck and lose it (C5).
+				if (!_releasedNow) then { [_unit] call bcombat_fnc_unstuck_unit; };
 				[_unit, _enemy] call bcombat_fnc_try_chase_target;
 				if (_unit == leader _unit) then { _unit call bcombat_fnc_cover_blacklist_purge; };
 				[_unit, _enemy] call bcombat_fnc_try_cqb_radar;

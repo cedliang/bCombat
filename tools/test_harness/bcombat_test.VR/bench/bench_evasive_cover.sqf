@@ -9,7 +9,9 @@
 //   endExposed   1 if exposed at the end of the window
 //   moved        metres moved from the start position
 //   fireTask     1 if a bCombat fire task was ever active
-//   reachedOrder 1 if an ordered move reached its destination (ordered scenarios only)
+//   reachedOrder 1 if an ordered move reached its destination (ordered scenarios only). The order into shelter
+//                ends about where the cover move stops, so there it mostly measures that stop; the order past
+//                shelter lies 6 m beyond the wall and needs the order resumed after the hold
 //   shotsSubject / shotsShooter  rounds fired (live scenarios only)
 //   idleS / maxIdleS  seconds the subject spent idle with knowledge of the shooter, in total and in
 //                the longest unbroken lull (live scenarios only; see BCB_isIdleWithKnowledge)
@@ -35,7 +37,8 @@ private _scenarios = [
 	["lowbarrier_standing_pass", 12, 4, "Land_CncBarrier_F", [0, -1.2], [0, 19], "pass", createHashMapFromArray [["standUp", true]]],
 	["lowbarrier_standing_sustained", 12, 4, "Land_CncBarrier_F", [0, -1.2], [0, 19], "sustained", createHashMapFromArray [["standUp", true]]],
 	["ordered_move_into_shelter_pass", 12, 4, "Land_Stone_8m_F", [1.8, 2], [0, 19], "pass", createHashMapFromArray [["order", [1.8, -1.2]]]],
-	["live_duel_40m", 30, 4, "Land_Stone_8m_F", [6, -1.2], [0, 40], "live", createHashMap]
+	["live_duel_40m", 30, 4, "Land_Stone_8m_F", [6, -1.2], [0, 40], "live", createHashMap],
+	["ordered_move_past_shelter_pass", 20, 4, "Land_Stone_8m_F", [1.8, 2], [0, 19], "pass", createHashMapFromArray [["order", [1.8, -8]]]]
 ];
 
 {

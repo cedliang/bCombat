@@ -221,6 +221,38 @@ private _l2eRing = [_l2eSub] call BCT_ownerEntries;
 bcombat_debug_enable = _l2eSavedDebug select 0;
 bcombat_debug_levels = _l2eSavedDebug select 1;
 
+// 2f. A soldier who leads its own group resumes its ordered move after a hold (C5). The maintenance tick used to
+// run unstuck_unit in the frame of the hand-back's doMove, before the engine had planned it. The soldier was still
+// at rest with a DoNotPlan plan, so unstuck ordered it to follow itself and the order was lost.
+private _l2fUnit = [west, [6800, 3000, 0]] call BCT_spawnUnit;
+_l2fUnit allowDamage false;
+(group _l2fUnit) setBehaviour "COMBAT";
+(group _l2fUnit) setCombatMode "BLUE";
+_cleanupUnits pushBack _l2fUnit;
+[_l2fUnit, 8] call BCT_waitUnitInit;
+private _l2fGoal = [6800, 3030, 0];
+_l2fUnit doMove _l2fGoal;
+private _l2fPlanned = [{
+	currentCommand _l2fUnit == "MOVE" && { ((expectedDestination _l2fUnit) param [1, ""]) == "LEADER PLANNED" }
+}, 3, 0.05] call BCT_waitUntil;
+private _l2fStarted = _l2fPlanned && {
+	[_l2fUnit, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[[6806, 3004, 0], objNull, 2]]] call bcombat_fnc_task_set
+};
+[_l2fStarted, format ["Lead2f: the cover move should dispatch from the planned order (cmd=%1 plan=%2)", currentCommand _l2fUnit, expectedDestination _l2fUnit]] call BCT_assertTrue;
+private _l2fHolding = _l2fStarted && { [{ (([_l2fUnit] call bcombat_fnc_cover_hold) param [3, -1]) > 0 }, 15, 0.05] call BCT_waitUntil };
+[_l2fHolding, format ["Lead2f: the soldier should hold cover (log=%1)", [_l2fUnit] call BCT_ownerEntries]] call BCT_assertTrue;
+if (_l2fHolding) then {
+	[(([_l2fUnit] call bcombat_fnc_cover_hold) param [2, []]) isNotEqualTo [], "Lead2f: the hold should keep the order to resume"] call BCT_assertTrue;
+	private _l2fReleased = [{ !([_l2fUnit, "move"] call bcombat_fnc_owner_holds) }, 6 + bcombat_features_clock + 2, 0.1] call BCT_waitUntil;
+	[_l2fReleased, format ["Lead2f: the hold should expire and be released (cmd=%1)", currentCommand _l2fUnit]] call BCT_assertTrue;
+	private _l2fLast = [_l2fUnit] call BCT_ownerLastEntry;
+	[[_l2fLast param [4, ""], _l2fLast param [5, ""]], ["doMove prior move", "expired"], format ["Lead2f: the release should hand the order back (entry=%1)", _l2fLast]] call BCT_assertEqual;
+	// The cover spot is 27 m from the goal. Under load the walk has ended up to 4.3 m short (2 of 10 copies), so this
+	// asks only that the soldier walked on: before the fix it stayed at the cover spot.
+	private _l2fReached = [{ (_l2fUnit distance2D _l2fGoal) < 6 }, 25, 0.1] call BCT_waitUntil;
+	[_l2fReached, format ["Lead2f: the soldier should walk on to its order (%1 m away, cmd=%2)", (_l2fUnit distance2D _l2fGoal) toFixed 1, currentCommand _l2fUnit]] call BCT_assertTrue;
+};
+
 // =========================================================================
 // 3. Lead #3: unstuck_unit must not strand subordinates in STOP during dead-leader window
 // =========================================================================
