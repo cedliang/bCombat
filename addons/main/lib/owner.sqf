@@ -15,8 +15,11 @@
 //   "cover"  the cover activity's state:
 //            "movingTo"   cover position, from task_set until the move task's cleanup
 //            "issuedMove" destination of the doMove the task issued
-//            "hold"       [anchor, destination, priorMove, holdUntil, maxHold], present exactly while cover
-//                         holds the "move" claim. holdUntil and maxHold are set on arrival.
+//            "hold"       [anchor, destination, priorMove, holdUntil, maxHold, quiet, threat, anchorDist0,
+//                         coverWaitUntil], present exactly while cover holds the "move" claim. The first three are
+//                         set with the claim, the rest on arrival (roadmap A8): the earliest release, the cap, the
+//                         soldier's quiet window, the threat the move fled, the anchor's distance at arrival (-1
+//                         without one) and the covered rejoin's deadline (-1 while not waiting).
 //            "trigger"    what asked for the move, for the decision log; kept until the move ends without a
 //                         claim or the claim is released
 //            "retained"   the reason last logged for keeping the claim (see "retained" below)
@@ -34,10 +37,12 @@
 //   abandoned  the move ended before arrival. reason: what ended it. If another order took over, the claim is
 //              dropped at once; otherwise a released or retained entry follows
 //   arrived    reached cover with no anchor or prior move to return to, so no hold
-//   holding    reached cover and stopped there. reason: the hold length
-//   released   the claim is let go. reason: the first hold condition that failed
-//   retained   the claim is kept because bCombat cannot command the soldier yet. reason: why not; logged once
-//              per reason and hold
+//   holding    reached cover and stopped there. reason: the soldier's quiet window
+//   released   the claim is let go. reason: the first hold condition that failed, or what let the soldier go
+//              (roadmap A8: "threat lost", "order resumed", "leader moved off", or "covered" when a groupmate's
+//              fire covered the way back after the leader)
+//   retained   the claim is kept because bCombat cannot command the soldier yet, or because it waits for
+//              covering fire ("waiting for cover"). reason: why; logged once per reason and hold
 // The scout phases:
 //   moving     the doMove to the heard position is issued. reason: its distance
 //   released   the hold ended. reason: "expired"; logged by the maintenance tick up to a tick late, or by the
@@ -342,7 +347,7 @@ bcombat_fnc_cover_issued_move = {
 	[_unit, "issuedMove", []] call bcombat_fnc_cover_field
 };
 
-// [anchor, destination, priorMove, holdUntil, maxHold] while cover holds the movement order, else [].
+// The hold array (see "hold" at the top) while cover holds the movement order, else [].
 bcombat_fnc_cover_hold = {
 	params ["_unit"];
 	[_unit, "hold", []] call bcombat_fnc_cover_field
@@ -375,15 +380,39 @@ bcombat_fnc_cover_issue_move = {
 	(([_unit] call bcombat_fnc_owner_record) get "cover") set ["issuedMove", _pos];
 };
 
-// Arrival: the hold runs until _holdUntil (or longer while suppressed), and never past _maxHold.
+// Arrival: the hold may end once _holdUntil has passed and the threat lets the soldier go (roadmap A8,
+// bcombat_fnc_cover_exit_reason), and never lasts past _maxHold. _quiet is the soldier's quiet window and _threat
+// what the move fled. A later call that leaves them out (a test moving the deadlines) keeps the recorded ones.
+// Returns false when there is no hold any more: a new order released it after the arrival doStop. Unscheduled, so
+// that release cannot land between the check and the update.
 bcombat_fnc_cover_hold_begin = {
-	params ["_unit", "_holdUntil", "_maxHold"];
+	if (canSuspend) exitWith { [bcombat_fnc_cover_hold_begin, _this] call CBA_fnc_directCall };
+	params ["_unit", "_holdUntil", "_maxHold", ["_quiet", -1], "_threat"];
 
 	private _hold = [_unit] call bcombat_fnc_cover_hold;
-	if (_hold isEqualTo []) exitWith {};
+	if (_hold isEqualTo [] || { !([_unit, "move"] call bcombat_fnc_owner_holds) }) exitWith { false };
+	private _anchor = _hold param [0, objNull];
+	if (_quiet < 0) then { _quiet = _hold param [5, bcombat_cover_quiet_default]; };
+	if (isNil "_threat") then { _threat = _hold param [6, objNull]; };
 	_hold set [3, _holdUntil];
 	_hold set [4, _maxHold];
-	(([_unit] call bcombat_fnc_owner_record) get "cover") set ["hold", _hold];
+	_hold set [5, _quiet];
+	_hold set [6, _threat];
+	if (count _hold < 8) then {
+		_hold set [7, [-1, _unit distance2D _anchor] select (!isNull _anchor && { _anchor != _unit })];
+		_hold set [8, -1];
+	};
+	true
+};
+
+// The covered rejoin's deadline (roadmap A8): until then the hold waits for a squadmate's covering fire.
+// -1 ends the wait. The hold array is the record's own, so this updates it in place.
+bcombat_fnc_cover_hold_wait = {
+	params ["_unit", "_until"];
+
+	private _hold = [_unit] call bcombat_fnc_cover_hold;
+	if (count _hold < 9) exitWith {};
+	_hold set [8, _until];
 };
 
 // The move task's cleanup: the move is over, whether or not a hold follows. Without a claim the request is

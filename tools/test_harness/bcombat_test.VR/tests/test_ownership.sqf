@@ -103,7 +103,7 @@ if (_o3 isNotEqualTo []) then {
 };
 
 // 4. bCombat's own new cover move from a hold is not a new order: the soldier moves on and holds again, and that
-// hold ends by expiry with bCombat's doFollow.
+// hold ends with bCombat's doFollow once its quiet window is over (no enemy: "threat lost", roadmap A8).
 private _o4 = ["O4 own move", 3300, 5500] call _hold;
 if (_o4 isNotEqualTo []) then {
 	_o4 params ["_ldr", "_sub"];
@@ -123,11 +123,12 @@ if (_o4 isNotEqualTo []) then {
 	private _log = [_sub] call BCT_ownerEntries;
 	[_log apply { _x select 2 }, ["requested", "moving", "holding", "requested", "moving", "holding", "released"], format ["O4 own move: the log should show two holds and one release (log=%1)", _log]] call BCT_assertEqual;
 	private _last = [_sub] call BCT_ownerLastEntry;
-	[[_last param [4, ""], _last param [5, ""]], ["doFollow anchor", "expired"], format ["O4 own move: the second hold should end by expiry (entry=%1)", _last]] call BCT_assertEqual;
+	[[_last param [4, ""], _last param [5, ""]], ["doFollow anchor", "threat lost"], format ["O4 own move: the second hold should end on its own (entry=%1)", _last]] call BCT_assertEqual;
 };
 
 // 5. A new order to one soldier leaves a squadmate's hold alone: the group's handler checks each member on its
-// own. Both subordinates take cover together; the squadmate's hold must end by expiry, not as a new order.
+// own. Both subordinates take cover together; the squadmate's hold must end on its own ("threat lost": there is no
+// enemy), not as a new order.
 private _grp5 = createGroup [west, true];
 private _ldr5 = _grp5 createUnit ["B_Soldier_F", [3400, 5500, 0], [], 0, "NONE"];
 private _subs5 = [[3404, 5500, 0], [3396, 5500, 0]] apply { _grp5 createUnit ["B_Soldier_F", _x, [], 0, "NONE"] };
@@ -158,7 +159,7 @@ if (_bothHold) then {
 	["O5 squadmate", _stopped] call _assertReleasedByOrder;
 	private _mateReleased = [{ !([_mate, "move"] call bcombat_fnc_owner_holds) }, 6 + bcombat_features_clock + 2, 0.1] call BCT_waitUntil;
 	private _mateLast = [_mate] call BCT_ownerLastEntry;
-	[_mateReleased && { [_mateLast param [4, ""], _mateLast param [5, ""]] isEqualTo ["doFollow anchor", "expired"] }, format ["O5 squadmate: the squadmate's hold should end by expiry (log=%1)", [_mate] call BCT_ownerEntries]] call BCT_assertTrue;
+	[_mateReleased && { [_mateLast param [4, ""], _mateLast param [5, ""]] isEqualTo ["doFollow anchor", "threat lost"] }, format ["O5 squadmate: the squadmate's hold should end on its own (log=%1)", [_mate] call BCT_ownerEntries]] call BCT_assertTrue;
 	[[_stopped] call bcombat_fnc_can_reposition, "O5 squadmate: the stopped soldier should stay pinned"] call BCT_assertFalse;
 };
 
@@ -279,7 +280,9 @@ private _dropped7 = [{ (_scouts7 findIf { !isNil { _x getVariable "bcombat_owner
 
 // 8. Fighting from a hold (review R1). For a formation member a VR probe found that doFire and doTarget,
 // bCombat's fire task and its standalone suppression all leave bCombat's STOP in place: the soldier fires from
-// cover and the hold ends by expiry. In RED the group's engine attack can still replace the STOP with ATTACK
+// cover and the hold runs to its end. The enemy stays in view, so under roadmap A8 the soldier would hold until its
+// cap; the case shortens the cap to 6 s, and the hold ends there ("max hold reached"), or earlier if the leader moves off ("leader moved off", or
+// "covered" when a groupmate fires as it goes). In RED the group's engine attack can still replace the STOP with ATTACK
 // before then; the hold ends at once ("new order") and the soldier keeps the engine's attack, not a STOP bCombat
 // no longer owns. A leader holding on its way to an ordered move is the same, except that in RED a doFire
 // (bCombat's fire task issues one) can put it in ATTACK at once. Its order is not resumed: a probe found that the
@@ -299,6 +302,7 @@ private _fightFromHold = {
 	// unitCombatMode follows the group's a moment later; bCombat fires only once both allow it.
 	[{ [_unit] call bcombat_fnc_may_open_fire }, 2, 0.05] call BCT_waitUntil;
 	_unit reveal [_en, 4];
+	[_unit, ([_unit] call bcombat_fnc_cover_hold) param [3, time], time + 6] call bcombat_fnc_cover_hold_begin;
 	[_unit, _en] call _aim;
 	BCT_o8Shots = 0;
 	private _fired = _unit addEventHandler ["Fired", { BCT_o8Shots = BCT_o8Shots + 1; }];
@@ -309,14 +313,17 @@ private _fightFromHold = {
 	_unit removeEventHandler ["Fired", _fired];
 	private _last = [_unit] call BCT_ownerLastEntry;
 	private _how = [_last param [2, ""], _last param [4, ""], _last param [5, ""]];
-	private _byExpiry = _how isEqualTo ["released", _handBack, "expired"];
+	// A leader who moves off ends the hold before the cap, at once when a groupmate's fire covers the way back.
+	private _byExpiry = _how in [
+		["released", _handBack, "max hold reached"], ["released", _handBack, "leader moved off"], ["released", _handBack, "covered"]
+	];
 	private _byAttack = _mode == "RED" && { _how isEqualTo (["released"] + _onAttack) };
-	[_released && { _byExpiry || _byAttack }, format ["%1: the hold should end by expiry, or in RED by an attack (cmd=%2 log=%3)", _label, _cmd, [_unit] call BCT_ownerEntries]] call BCT_assertTrue;
+	[_released && { _byExpiry || _byAttack }, format ["%1: the hold should run to its cap or end on the leader moving off, or in RED end by an attack (cmd=%2 log=%3)", _label, _cmd, [_unit] call BCT_ownerEntries]] call BCT_assertTrue;
 	if (_byAttack) then {
 		[_cmd, "ATTACK", format ["%1: a soldier released by the attack should keep it", _label]] call BCT_assertEqual;
 	};
 	// Whether the engine fires in time is its own affair (none under load once in 10 runs), so it is only logged.
-	diag_log format ["[BCOMBAT_TEST] INFO test_ownership %1: the hold ended %2; %3 shots from the hold", _label, ["by the attack", "by expiry"] select _byExpiry, BCT_o8Shots];
+	diag_log format ["[BCOMBAT_TEST] INFO test_ownership %1: the hold ended %2; %3 shots from the hold", _label, ["by the attack", "at its cap"] select _byExpiry, BCT_o8Shots];
 	BCT_o8Shots = nil;
 };
 

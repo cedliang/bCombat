@@ -13,6 +13,21 @@ bcombat_task_prio_throw = 100;
 bcombat_owner_prio_background = bcombat_task_prio_initiative;
 bcombat_owner_prio_reaction = bcombat_task_prio_initiative + 1;
 
+// The cover hold's threat-driven end (roadmap A8; bcombat_fnc_cover_exit_reason).
+// Quiet window of a hold recorded without one, in seconds.
+bcombat_cover_quiet_default = 5;
+// Longest hold for a soldier returning to its formation leader, and for one returning to a prior move order (a
+// leader's STOP halts its whole squad).
+bcombat_cover_hold_max_anchor = 30;
+bcombat_cover_hold_max_prior = 15;
+// The threat counts as lost after this many seconds without a sighting or being endangered by it.
+bcombat_cover_threat_lost_age = 10;
+// A groupmate within this range who fired this recently, and knows the threat, covers the soldier's exit.
+bcombat_cover_covering_range = 100;
+bcombat_cover_covering_window = 3;
+// Longest wait for covering fire before an exposed rejoin.
+bcombat_cover_wait_for_cover = 4;
+
 bcombat_fnc_has_task = {
 	params ["_unit"];
 
@@ -744,6 +759,102 @@ bcombat_fnc_task_fire_cleanup = {
 	};
 };
 
+// The soldier's quiet window (roadmap A8): seconds without incoming fire before it leaves cover. 4 s for the
+// boldest, 6 s for the most cautious (E6's disposition).
+bcombat_fnc_cover_quiet_window = {
+	params ["_unit"];
+	4 + 2 * (1 - ([_unit] call bcombat_fnc_initiative_disposition))
+};
+
+// True when a groupmate other than _unit is firing on the threat: it fired within the covering window and knows
+// about the threat. bcombat_fire_time is set where the shooter is local, which is the group's machine in practice,
+// and on every AI shot or throw, so a smoke grenade counts too.
+bcombat_fnc_cover_is_covered = {
+	params ["_unit", "_threat"];
+
+	private _rangeSqr = bcombat_cover_covering_range ^ 2;
+	((units group _unit) findIf {
+		_x != _unit
+			&& { alive _x }
+			&& { time - (_x getVariable ["bcombat_fire_time", -1e6]) <= bcombat_cover_covering_window }
+			&& { _x distanceSqr _unit <= _rangeSqr }
+			&& { _x knowsAbout _threat >= 1 }
+	}) >= 0
+};
+
+// True when the straight way from _unit to _anchor is in view of the threat's perceived position: the midpoint or
+// the end, at standing eye height. Perceived knowledge only (get_threat_anchor). A threat the soldier cannot place
+// well enough, the usual case under fire from an unseen shooter, counts as exposed: nothing says the way is hidden.
+bcombat_fnc_cover_rejoin_exposed = {
+	params ["_unit", "_anchor", "_threat"];
+
+	([_unit, _threat] call bcombat_fnc_get_threat_anchor) params ["_hasAnchor", "_threatASL"];
+	if (!_hasAnchor) exitWith { true };
+	private _from = getPosASL _unit;
+	private _to = getPosASL _anchor;
+	private _mid = (_from vectorAdd _to) vectorMultiply 0.5;
+	_mid set [2, getTerrainHeightASL _mid];
+	([_mid, _to] findIf {
+		([_anchor, "VIEW", _threat] checkVisibility [_threatASL, _x vectorAdd [0, 0, 1.6]]) > bcombat_visibility_threshold
+	}) >= 0
+};
+
+// The threat-driven end of a cover hold (roadmap A8), asked by task_rejoin once every hard release has passed, so
+// the soldier is eligible and bCombat still owns its STOP. Returns what lets the soldier go, or "" to hold on.
+// Nothing lets it go before its minimum hold, or while its suppression is above 25. Then:
+// - after a quiet window without incoming fire: once it perceives no fresh threat ("threat lost"), or, with no
+//   formation leader to return to, to resume its ordered move ("order resumed");
+// - when its formation leader has moved off: 5 m farther than at arrival after the quiet window, 10 m even under
+//   fire, so a squad that advances does not leave it to the 25 m leash. With the way back in the threat's view it
+//   first waits up to bcombat_cover_wait_for_cover for a groupmate's covering fire ("covered").
+// Covering fire alone does not send it back: with the leader in place, its slot is the open ground it fled.
+bcombat_fnc_cover_exit_reason = {
+	params ["_unit", "_hold", "_anchor"];
+	_hold params [
+		"_holdAnchor", "", ["_priorMove", []], ["_holdUntil", -1], "",
+		["_quiet", bcombat_cover_quiet_default], ["_threat", objNull], ["_anchorDist0", -1], ["_waitUntil", -1]
+	];
+
+	// A wait for covering fire belongs to one stretch of "leader moved off"; any other answer ends it.
+	private _holdOn = {
+		if (_waitUntil >= 0) then { [_unit, -1] call bcombat_fnc_cover_hold_wait; };
+		""
+	};
+
+	if (time < _holdUntil) exitWith { call _holdOn };
+	if ((_unit getVariable ["bcombat_suppression_level", 0]) > 25) exitWith { call _holdOn };
+	private _quietNow = time - (_unit getVariable ["bcombat_suppression_time", -1e6]) >= _quiet;
+	private _leaderGap = if (
+		!isNull _anchor && { _anchor == _holdAnchor } && { _anchorDist0 >= 0 }
+	) then { (_unit distance2D _anchor) - _anchorDist0 } else { -1 };
+
+	// The threat the move fled, or else the nearest enemy the soldier perceives (one that showed up during the
+	// hold), as long as it is still hostile (not captive) and the soldier itself saw it or was endangered by it
+	// recently. A dead threat counts as gone at once: at worst 10 s sooner than its knowledge would age.
+	private _isFresh = {
+		params ["_enemy"];
+		if (isNull _enemy || { !alive _enemy } || { !([_unit, _enemy] call bcombat_fnc_is_enemy) }) exitWith { false };
+		([_unit, _enemy] call bcombat_fnc_get_target_knowledge) params ["_known", "_age"];
+		_known && { _age >= 0 } && { _age < bcombat_cover_threat_lost_age }
+	};
+	if !([_threat] call _isFresh) then { _threat = _unit findNearestEnemy _unit; };
+	private _fresh = [_threat] call _isFresh;
+
+	if (_quietNow && { !_fresh }) exitWith { "threat lost" };
+	// The order is the leash of a soldier with no formation leader to return to (orders before initiative).
+	if (_quietNow && { isNull _holdAnchor } && { _priorMove isNotEqualTo [] }) exitWith { "order resumed" };
+
+	// The leader moved off. Distance, not speed: a leader advancing in COMBAT stops and goes, and the soldier's slot
+	// has moved either way.
+	if (_leaderGap < ([10, 5] select _quietNow)) exitWith { call _holdOn };
+	if ([_unit, _threat] call bcombat_fnc_cover_is_covered) exitWith { "covered" };
+	if (_waitUntil >= 0) exitWith { ["", "leader moved off"] select (time >= _waitUntil) };
+	if !([_unit, _anchor, _threat] call bcombat_fnc_cover_rejoin_exposed) exitWith { "leader moved off" };
+	[_unit, time + bcombat_cover_wait_for_cover] call bcombat_fnc_cover_hold_wait;
+	[_unit, "waiting for cover"] call bcombat_fnc_cover_log_retained;
+	""
+};
+
 // Runs unscheduled, so a decision to release cannot interleave with the release of a hold by a new order
 // (lib/owner.sqf).
 bcombat_fnc_task_rejoin = {
@@ -798,8 +909,7 @@ bcombat_fnc_task_rejoin = {
 		case (!_aiUnit): { "not eligible" };
 		case (!([_unit] call bcombat_fnc_can_reposition)): { "cannot reposition" };
 		case (!([_unit, _destination] call bcombat_fnc_owner_move_intact)): { "order replaced" };
-		case (time >= _holdUntil && { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }): { "expired" };
-		default { "" };
+		default { [_unit, _handoff, _anchor] call bcombat_fnc_cover_exit_reason };
 	};
 	if (_releaseWhy == "") exitWith {};
 
@@ -1248,9 +1358,13 @@ bcombat_fnc_task_move_to_cover = {
 			if (_perceivedPos isNotEqualTo [0, 0, 0]) then { _unit doWatch _perceivedPos; };
 		};
 		if (_shouldHold) then {
-			private _holdFor = 3 + random 3;
-			[_unit, time + _holdFor, time + 12] call bcombat_fnc_cover_hold_begin;
-			[_unit, "cover", "holding", _stopOutcome, format ["%1 s", _holdFor toFixed 1]] call bcombat_fnc_owner_log;
+			// Roadmap A8: the hold ends on the threat, not a timer (bcombat_fnc_cover_exit_reason). The quiet window is
+			// also the minimum hold.
+			private _quiet = [_unit] call bcombat_fnc_cover_quiet_window;
+			private _maxHold = [bcombat_cover_hold_max_prior, bcombat_cover_hold_max_anchor] select (!isNull _anchor);
+			if ([_unit, time + _quiet, time + _maxHold, _quiet, _threat] call bcombat_fnc_cover_hold_begin) then {
+				[_unit, "cover", "holding", _stopOutcome, format ["quiet %1 s", _quiet toFixed 1]] call bcombat_fnc_owner_log;
+			};
 		};
 	};
 	if (_arrived && { !_shouldHold }) then {

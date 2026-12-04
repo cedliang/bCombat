@@ -163,7 +163,7 @@ bcombat_fnc_debug_unit_sample = {
 	} else {
 		["", " | LOF blocked"] select (_unit getVariable ["bcombat_lof_blocked", false])
 	};
-	// The newest decision-log entry, for 20 s: "cover released 3s: expired, doFollow anchor".
+	// The newest decision-log entry, for 20 s: "cover released 3s: threat lost, doFollow anchor".
 	private _logLabel = "";
 	if (_newest isNotEqualTo [] && { time - (_newest select 0) <= 20 }) then {
 		_newest params ["_logTime", "_activity", "_phase", "", "_outcome", "_reason"];
