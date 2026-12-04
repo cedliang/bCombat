@@ -263,6 +263,8 @@ private _scouts7 = _units7 select { [_x] call bcombat_fnc_scout_active };
 	private _last = [_s] call BCT_ownerLastEntry;
 	[_last select [1, 4], ["scout", "moving", "sound", "doMove"], format ["O7 scout: the log should record the scout's doMove (entry=%1)", _last]] call BCT_assertEqual;
 	[(_last param [5, ""]) == format ["%1 m", round (_s distance2D _heard7)], format ["O7 scout: the entry should give the distance (entry=%1)", _last]] call BCT_assertTrue;
+	private _label = ([_s] call bcombat_fnc_debug_unit_sample) select 1;
+	[(_label find "scout moving") >= 0, format ["O7 scout: the developer overlay should show the scout's entry (label=%1)", _label]] call BCT_assertTrue;
 } forEach _scouts7;
 // End the holds now rather than in 20 s; the maintenance tick should notice within a cycle.
 { ((_x getVariable "bcombat_owner") get "scout") set ["until", time - 1]; } forEach _scouts7;

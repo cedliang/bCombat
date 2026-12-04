@@ -125,7 +125,9 @@ bcombat_fnc_debug_unit_sample = {
 		["", " | holding cover"] select (_holding && { _cmd != "STOP" })
 	};
 	private _log = _unit getVariable ["bcombat_owner_log", []];
+	// The cover's own newest entry explains a STOP; the newest entry of any activity goes in the label.
 	private _last = [_unit, "cover"] call bcombat_fnc_owner_log_last;
+	private _newest = [_unit] call bcombat_fnc_owner_log_last;
 	private _pauseLabel = "";
 	if (_cmd == "STOP") then {
 		private _stopLabel = ["source unknown", "holding cover"] select _holding;
@@ -163,8 +165,8 @@ bcombat_fnc_debug_unit_sample = {
 	};
 	// The newest decision-log entry, for 20 s: "cover released 3s: expired, doFollow anchor".
 	private _logLabel = "";
-	if (_last isNotEqualTo [] && { time - (_last select 0) <= 20 }) then {
-		_last params ["_logTime", "_activity", "_phase", "", "_outcome", "_reason"];
+	if (_newest isNotEqualTo [] && { time - (_newest select 0) <= 20 }) then {
+		_newest params ["_logTime", "_activity", "_phase", "", "_outcome", "_reason"];
 		private _detail = [_reason, _outcome] select (_reason == "");
 		if (_reason != "" && { !(_outcome in ["", "none"]) }) then { _detail = format ["%1, %2", _reason, _outcome]; };
 		_logLabel = format [" | %1 %2 %3s%4", _activity, _phase, floor (time - _logTime), ["", ": " + _detail] select (_detail != "")];

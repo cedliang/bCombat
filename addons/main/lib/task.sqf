@@ -885,8 +885,11 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 		&& { currentCommand _unit == "MOVE" }
 		&& { [_unit, _issuedMove] call bcombat_fnc_owner_move_intact }
 	) then {
-		doStop _unit;
-		[_unit, "move", ["STOP", _issuedMove]] call bcombat_fnc_owner_note_issued;
+		// Atomic, as on arrival: an order given between the doStop and its note would be taken for bCombat's STOP.
+		isNil {
+			doStop _unit;
+			[_unit, "move", ["STOP", _issuedMove]] call bcombat_fnc_owner_note_issued;
+		};
 		_stopped = true;
 	};
 	// The task logs its own ending; a preempted one cannot.
