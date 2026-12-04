@@ -789,6 +789,7 @@ bcombat_fnc_cover_is_covered = {
 // True when the straight way from _unit to _anchor is in view of the threat's perceived position: the midpoint or
 // the end, at standing eye height. Perceived knowledge only (get_threat_anchor). A threat the soldier cannot place
 // well enough, the usual case under fire from an unseen shooter, counts as exposed: nothing says the way is hidden.
+// A fire bearing (roadmap A3) does not count either: it gives a direction, not a place to look from.
 bcombat_fnc_cover_rejoin_exposed = {
 	params ["_unit", "_anchor", "_threat"];
 

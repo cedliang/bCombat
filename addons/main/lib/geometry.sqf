@@ -85,6 +85,81 @@ bcombat_fnc_get_threat_anchor = {
 	[true, [_posASL select 0, _posASL select 1, _z], _error]
 };
 
+// Roadmap A3: where incoming fire came from, for a shooter the soldier cannot place. A soldier gets it from the
+// crack and the thump: the direction from the crack, a rough range from the delay to the thump. Both are perceived
+// cues, with the soldier's own error; neither is the shooter's position.
+bcombat_fire_bearing_lifetime = 10;
+// The perceived range, in metres, is the true one times a factor drawn once per shooter between 1 - this and 1,
+// clamped to bcombat_fire_bearing_range. Cover tests aim at a point that far out along the bearing. The point falls
+// short of the shooter rather than past it (bar the 2 m floor), because close_cover_probe counts terrain anywhere on
+// the ray, and a house's far wall when the soldier is inside it: past the shooter, those would count as cover.
+bcombat_fire_bearing_range_noise = 0.3;
+bcombat_fire_bearing_range = [2, 300];
+// How many shooters' draws a soldier remembers, least recently heard first out, so fire that alternates between
+// shooters keeps each one's error.
+bcombat_fire_bearing_draws_max = 8;
+
+// Records the bearing of a round passing _unit, from the Suppressed EH via bullet_incoming. Runs per bullet: no
+// raycasts, no config lookups. The reversed velocity is the line of fire: on 2.22 it matched the true line within
+// 0.14 deg on the server and on an HC (a ricochet's points back to where it deflected). The soldier's errors are an
+// angular offset and a range factor drawn once per shooter (decide once). The angular spread grows as skill falls
+// and as the distance grows: a distant shot is harder to place.
+// bcombat_fire_bearing: [time, passASL, backDir, shooter, offset (-1..1), spread (deg), perceived range (m)].
+// bcombat_fire_bearing_draws: [[shooter, offset, range factor], ...], most recently heard last.
+bcombat_fnc_fire_bearing_record = {
+	params ["_unit", "_shooter", "_projectile", "_dist"];
+
+	if (isNull _projectile) exitWith {};
+	private _vel = velocity _projectile;
+	private _speed = vectorMagnitude _vel;
+	if (_speed < 50) exitWith {};
+
+	private _draws = _unit getVariable ["bcombat_fire_bearing_draws", []];
+	private _i = _draws findIf { (_x select 0) isEqualTo _shooter };
+	private _draw = [];
+	if (_i >= 0) then {
+		_draw = _draws deleteAt _i;
+		_draws pushBack _draw;
+	} else {
+		_draw = [_shooter, -1 + random 2, 1 - random bcombat_fire_bearing_range_noise];
+		_draws pushBack _draw;
+		if (count _draws > bcombat_fire_bearing_draws_max) then { _draws deleteAt 0; };
+		_unit setVariable ["bcombat_fire_bearing_draws", _draws];
+	};
+	_draw params ["", "_offset", "_rangeFactor"];
+	private _skill = (_unit getVariable ["bcombat_skill", skill _unit]) min 1 max 0;
+	private _spread = (2 + 10 * (1 - _skill)) * (0.5 + (_dist min 300) / 300);
+	// The range runs from where the round passed, where the point is projected from, to the shooter's body. Both in
+	// ASL: `distance` would read the array as AGL against an object.
+	private _passASL = getPosASL _projectile;
+	bcombat_fire_bearing_range params ["_rangeMin", "_rangeMax"];
+	private _range = ((_passASL vectorDistance (aimPos _shooter)) * _rangeFactor) max _rangeMin min _rangeMax;
+	_unit setVariable ["bcombat_fire_bearing", [time, _passASL, _vel vectorMultiply (-1 / _speed), _shooter, _offset, _spread, _range]];
+};
+
+// The soldier's fire bearing as a threat anchor, in get_threat_anchor's shape [_has, _pointASL, _error]: the point
+// at the perceived range along the perceived bearing, and the error across the bearing there, in metres. Only while
+// the bearing is fresh, and only for _enemy's fire (any fire when _enemy is null).
+bcombat_fnc_get_fire_bearing = {
+	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
+
+	private _rec = _unit getVariable ["bcombat_fire_bearing", []];
+	if (count _rec < 7) exitWith { [false, [], 1000] };
+	_rec params ["_time", "_passASL", "_back", "_shooter", "_offset", "_spread", "_range"];
+	if (time - _time > bcombat_fire_bearing_lifetime || { !isNull _enemy && { _enemy != _shooter } }) exitWith { [false, [], 1000] };
+
+	// Turn the true bearing by the soldier's error about the vertical.
+	private _yaw = _offset * _spread;
+	private _c = cos _yaw;
+	private _s = sin _yaw;
+	_back params ["_bx", "_by", "_bz"];
+	private _dir = [_bx * _c + _by * _s, _by * _c - _bx * _s, _bz];
+	private _pointASL = _passASL vectorAdd (_dir vectorMultiply _range);
+	// Fire from below would otherwise put the point underground.
+	_pointASL set [2, (_pointASL select 2) max ((getTerrainHeightASL _pointASL) + 1.5)];
+	[true, _pointASL, _range * (tan _spread)]
+};
+
 // Casts a FIRE-geometry ray from _targetASL toward _threatASL (closest hard cover to _targetASL first).
 // Ignores CAManBase so soldiers never count as hard ballistic cover.
 // Returns [_blocked, _hitPosASL, _hitObj].

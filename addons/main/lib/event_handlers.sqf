@@ -159,5 +159,6 @@ bcombat_fnc_eh_suppressed = {
 	};
 	if (isNull _resolvedShooter) exitWith {};
 
-	[_unit, _resolvedShooter, getPosATL _resolvedShooter, _distance] call bcombat_fnc_bullet_incoming;
+	// The projectile is still in flight here, so bullet_incoming can read the direction it came from (roadmap A3).
+	[_unit, _resolvedShooter, getPosATL _resolvedShooter, _distance, _ammoObject] call bcombat_fnc_bullet_incoming;
 };

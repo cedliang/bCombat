@@ -37,7 +37,8 @@ private _tests = [
 	["test_cover_intents", "tests\test_cover_intents.sqf"],
 	["test_initiative", "tests\test_initiative.sqf"],
 	["test_initiative_guards", "tests\test_initiative_guards.sqf"],
-	["test_combat_stress", "tests\test_combat_stress.sqf"]
+	["test_combat_stress", "tests\test_combat_stress.sqf"],
+	["test_fire_bearing", "tests\test_fire_bearing.sqf"]
 ];
 
 // Opt-in A/B benchmarks for `run_tests.py ab`. They measure behaviour and are never part of the

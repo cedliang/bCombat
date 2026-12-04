@@ -395,12 +395,16 @@ bcombat_player_positions_until = -1;
 _unit setVariable ["bcombat_suppression_recover_rem", 0.75];
 _unit setVariable ["bcombat_suppression_threat", [_watchTarget, time]];
 _unit setVariable ["bcombat_bullet_last_window", [time, _watchTarget, 0.5, 0, 2, 2, "exposed", 35, 0, 0, true]];
+_unit setVariable ["bcombat_fire_bearing", [time, getPosASL _unit, [0, 1, 0], _watchTarget, 0, 5, 100]];
+_unit setVariable ["bcombat_fire_bearing_draws", [[_watchTarget, 0, 1]]];
 [_grp setGroupOwner _hcOwner, "T9 transfer _unit to HC1 should return true"] call BCT_assertTrue;
 private _t9OnHc = [{ !local _unit && { owner _unit == _hcOwner } }, 10, 0.1] call BCT_waitUntil;
 [_t9OnHc, "T9 _unit should arrive on HC1"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_suppression_recover_rem" }, "old owner should clear bcombat_suppression_recover_rem on locality loss"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_suppression_threat" }, "old owner should clear bcombat_suppression_threat on locality loss"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_bullet_last_window" }, "old owner should clear bcombat_bullet_last_window on locality loss"] call BCT_assertTrue;
+[isNil { _unit getVariable "bcombat_fire_bearing" }, "old owner should clear bcombat_fire_bearing on locality loss (A3)"] call BCT_assertTrue;
+[isNil { _unit getVariable "bcombat_fire_bearing_draws" }, "old owner should clear bcombat_fire_bearing_draws on locality loss (A3)"] call BCT_assertTrue;
 
 // Cross-owner Suppressed delivery: HC1 shooter (_unit) -> Server receiver (_t9SrvRecv),
 // and Server shooter (_t9SrvRecv) -> HC1 receiver (_unit).
@@ -494,19 +498,30 @@ for "_i" from 1 to 6 do {
 };
 sleep 0.4;
 
-[[_unit], {
-	params ["_hcU"];
+[[_unit, _t9SrvRecv], {
+	params ["_hcU", "_srvShooter"];
 	private _eh = _hcU getVariable ["BCT_t9HcSupEh", -1];
 	if (_eh >= 0) then { _hcU removeEventHandler ["Suppressed", _eh]; };
-	BCT_t9HcSupProbe = [_hcU getVariable ["BCT_t9HcSupHits", 0], _hcU getVariable ["bcombat_suppression_level", 0]];
+	// Roadmap A3: the HC's own copy of the server's round gives the HC-local soldier a fire bearing.
+	private _bearing = [_hcU, _srvShooter] call bcombat_fnc_get_fire_bearing;
+	private _azErr = 180;
+	if (_bearing select 0) then {
+		_azErr = abs ((_hcU getDir (_bearing select 1)) - (_hcU getDir _srvShooter));
+		_azErr = _azErr min (360 - _azErr);
+	};
+	BCT_t9HcSupProbe = [
+		_hcU getVariable ["BCT_t9HcSupHits", 0], _hcU getVariable ["bcombat_suppression_level", 0],
+		_bearing select 0, _azErr, (_hcU getVariable ["bcombat_fire_bearing", []]) param [5, -1]
+	];
 	publicVariableServer "BCT_t9HcSupProbe";
 }] remoteExec ["call", _hcOwner];
 
 private _srvToHcRec = [{ !isNil "BCT_t9HcSupProbe" }, 6, 0.1] call BCT_waitUntil;
 [_srvToHcRec, "HC1 should report reverse cross-owner Suppressed probe"] call BCT_assertTrue;
 if (_srvToHcRec) then {
-	BCT_t9HcSupProbe params ["_hcSupHits", "_hcSupLvl"];
+	BCT_t9HcSupProbe params ["_hcSupHits", "_hcSupLvl", "_hcBearing", "_hcBearingErr", "_hcSpread"];
 	[_hcSupHits > 0 && { _hcSupLvl > 0 }, format ["Server shooter firing past HC receiver should trigger Suppressed and elevate suppression (hits=%1 lvl=%2)", _hcSupHits, _hcSupLvl]] call BCT_assertTrue;
+	[_hcBearing && { _hcBearingErr <= _hcSpread + 2 }, format ["A3: the HC receiver should record a fire bearing toward the server shooter (has=%1 off=%2 spread=%3)", _hcBearing, _hcBearingErr, _hcSpread]] call BCT_assertTrue;
 };
 BCT_t9HcSupProbe = nil;
 BCT_t9SrvSupHits = nil;

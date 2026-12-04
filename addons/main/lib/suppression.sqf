@@ -190,6 +190,22 @@ bcombat_fnc_evasive_cover = {
 		_threatASL = [];
 		_anchor = [false, [], _error];
 	};
+	// Roadmap A3: under fire from a shooter it cannot place, the soldier uses where the fire came from, held to the
+	// same precision. The point stands for an enemy the soldier has not perceived: good for cover tests, never a
+	// place to look or fire at.
+	private _fromBearing = false;
+	if (_incoming && { !_hasAnchor }) then {
+		private _bearing = [_unit, _shooter] call bcombat_fnc_get_fire_bearing;
+		_bearing params ["_hasBearing", "_bearingASL", "_bearingError"];
+		if (_hasBearing && { _bearingError <= 2 max (0.2 * (_baseASL distance2D _bearingASL)) }) then {
+			_anchor = _bearing;
+			_hasAnchor = true;
+			_threatASL = _bearingASL;
+			_error = _bearingError;
+			_fromBearing = true;
+			[{ format ["A3 fire bearing unit=%1 shooter=%2 error=%3", _unit, _shooter, _error toFixed 1] }, 30] call bcombat_fnc_debug;
+		};
+	};
 
 	if (_requireBearing && { !_hasAnchor }) exitWith { ["", "continue"] select _explicitMove };
 
@@ -272,8 +288,10 @@ bcombat_fnc_evasive_cover = {
 	};
 
 	_unit setVariable ["bcombat_move_to_cover_checktime", time];
+	// A fire bearing always evades (roadmap A3): "fight" would pick a spot with a line to the bearing point, near an
+	// enemy the soldier has not perceived.
 	private _intent = if (_incoming) then {
-		[_unit, _hasAnchor, _proximity, _trigger] call bcombat_fnc_cover_reactive_intent
+		[_unit, _hasAnchor && { !_fromBearing }, _proximity, _trigger] call bcombat_fnc_cover_reactive_intent
 	} else {
 		"evade"
 	};
@@ -460,7 +478,8 @@ bcombat_fnc_bullet_incoming = {
 		["_unit", objNull, [objNull]],
 		["_shooter", objNull, [objNull]],
 		["_dangerPos", [0, 0, 0], [[]]],
-		["_measuredProximity", -1, [0]]
+		["_measuredProximity", -1, [0]],
+		["_projectile", objNull, [objNull]]
 	];
 
 	if !(
@@ -474,6 +493,9 @@ bcombat_fnc_bullet_incoming = {
 
 	// Cause 9's _dangerPos is the shooter's position, not the pass point, so its proximity stays unknown (-1).
 	private _dist = _unit distance _shooter;
+	// Roadmap A3: each round the Suppressed EH delivers refreshes where the fire came from, before the window below
+	// reacts to it. A Cause 9 has no projectile.
+	if (!isNull _projectile) then { [_unit, _shooter, _projectile, _dist] call bcombat_fnc_fire_bearing_record; };
 	private _penalty = 0;
 	private _lastSupTime = _unit getVariable ["bcombat_suppression_time", -999];
 	private _now = time;
@@ -936,6 +958,8 @@ bcombat_fnc_suppression_reset = {
 	_unit setVariable ["bcombat_suppression_threat", nil];
 	_unit setVariable ["bcombat_bullet_last_window", nil];
 	_unit setVariable ["bcombat_evasive_cover", nil];
+	_unit setVariable ["bcombat_fire_bearing", nil];
+	_unit setVariable ["bcombat_fire_bearing_draws", nil];
 };
 
 // Exit-safe cleanup invoked when suppression ends or unit becomes ineligible.
