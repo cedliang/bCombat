@@ -45,7 +45,8 @@ private _tests = [
 private _bench = [
 	["bench_evasive_cover", "bench\bench_evasive_cover.sqf"],
 	["bench_lull", "bench\bench_lull.sqf"],
-	["bench_cover_hold", "bench\bench_cover_hold.sqf"]
+	["bench_cover_hold", "bench\bench_cover_hold.sqf"],
+	["bench_cover_intents", "bench\bench_cover_intents.sqf"]
 ];
 
 if (fileExists "bench_manifest.sqf") then {
