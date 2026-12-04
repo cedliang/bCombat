@@ -277,14 +277,17 @@ private _dropped7 = [{ (_scouts7 findIf { !isNil { _x getVariable "bcombat_owner
 	[[_x, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act, "O7 scout: an ended scout should free the soldier's movement"] call BCT_assertTrue;
 } forEach _scouts7;
 
-// 8. Fighting from a hold (review R1). A VR probe found that doFire and doTarget, bCombat's fire task and its
-// standalone suppression all leave bCombat's STOP in place: the soldier fires from cover and the hold ends by
-// expiry. In RED the group's engine attack can still replace the STOP with ATTACK before then; that is the
-// engine's order, so the hold ends at once ("new order") and the soldier is not left in a STOP bCombat no longer
-// owns. A fire task may start from the hold. A leader holding on its way to an ordered move resumes that order. These units are outside the detail
-// range, so the vanilla danger-FSM fallback may add its 4-8 s Stop_to_fire pause, which holds the release back.
+// 8. Fighting from a hold (review R1). For a formation member a VR probe found that doFire and doTarget,
+// bCombat's fire task and its standalone suppression all leave bCombat's STOP in place: the soldier fires from
+// cover and the hold ends by expiry. In RED the group's engine attack can still replace the STOP with ATTACK
+// before then; the hold ends at once ("new order") and the soldier keeps the engine's attack, not a STOP bCombat
+// no longer owns. A leader holding on its way to an ordered move is the same, except that in RED a doFire
+// (bCombat's fire task issues one) can put it in ATTACK at once. Its order is not resumed: a probe found that the
+// engine drops a RED leader's doMove for ATTACK once it knows an enemy, cover or not, and overrides a doMove
+// re-issued then. These units are outside the detail range, so the vanilla danger-FSM fallback may add its 4-8 s
+// Stop_to_fire pause, which holds the release back.
 private _fightFromHold = {
-	params ["_label", "_unit", "_enemyPos", "_mode", "_aim", "_handBack"];
+	params ["_label", "_unit", "_enemyPos", "_mode", "_aim", "_handBack", "_onAttack"];
 
 	private _eg = createGroup [east, true];
 	private _en = _eg createUnit ["O_Soldier_F", _enemyPos, [], 0, "NONE"];
@@ -307,10 +310,13 @@ private _fightFromHold = {
 	private _last = [_unit] call BCT_ownerLastEntry;
 	private _how = [_last param [2, ""], _last param [4, ""], _last param [5, ""]];
 	private _byExpiry = _how isEqualTo ["released", _handBack, "expired"];
-	private _byAttack = _mode == "RED" && { _how isEqualTo ["released", "none", "new order"] } && { _cmd == "ATTACK" };
-	[_released && { _byExpiry || _byAttack }, format ["%1: the hold should end by expiry, or in RED by the engine's attack (cmd=%2 log=%3)", _label, _cmd, [_unit] call BCT_ownerEntries]] call BCT_assertTrue;
+	private _byAttack = _mode == "RED" && { _how isEqualTo (["released"] + _onAttack) };
+	[_released && { _byExpiry || _byAttack }, format ["%1: the hold should end by expiry, or in RED by an attack (cmd=%2 log=%3)", _label, _cmd, [_unit] call BCT_ownerEntries]] call BCT_assertTrue;
+	if (_byAttack) then {
+		[_cmd, "ATTACK", format ["%1: a soldier released by the attack should keep it", _label]] call BCT_assertEqual;
+	};
 	// Whether the engine fires in time is its own affair (none under load once in 10 runs), so it is only logged.
-	diag_log format ["[BCOMBAT_TEST] INFO test_ownership %1: the hold ended %2; %3 shots from the hold", _label, ["by the engine's attack", "by expiry"] select _byExpiry, BCT_o8Shots];
+	diag_log format ["[BCOMBAT_TEST] INFO test_ownership %1: the hold ended %2; %3 shots from the hold", _label, ["by the attack", "by expiry"] select _byExpiry, BCT_o8Shots];
 	BCT_o8Shots = nil;
 };
 
@@ -319,7 +325,7 @@ private _fightFromHold = {
 	private _fixture = [_label, _x0, 5500] call _hold;
 	if (_fixture isNotEqualTo []) then {
 		sleep 0.5;
-		[_label, _fixture select 1, [_x0 + 4, 5545, 0], _mode, _aim, "doFollow anchor"] call _fightFromHold;
+		[_label, _fixture select 1, [_x0 + 4, 5545, 0], _mode, _aim, "doFollow anchor", ["none", "new order"]] call _fightFromHold;
 	};
 } forEach [
 	["O8 member, YELLOW doFire", 3800, "YELLOW", { params ["_s", "_e"]; _s doFire _e; }],
@@ -331,21 +337,28 @@ private _fightFromHold = {
 	["O8 member, RED doFire", 4000, "RED", { params ["_s", "_e"]; _s doFire _e; }]
 ];
 
-private _grp8 = createGroup [west, true];
-private _ldr8 = _grp8 createUnit ["B_Soldier_F", [4100, 5500, 0], [], 0, "NONE"];
-_ldr8 allowDamage false;
-_grp8 setBehaviour "COMBAT";
-_grp8 setCombatMode "BLUE";
-_cleanupUnits append [_ldr8, _grp8];
-[_ldr8, 8] call BCT_waitUnitInit;
-_ldr8 doMove [4100, 5530, 0];
-[{ ((expectedDestination _ldr8) param [1, ""]) == "LEADER PLANNED" }, 5, 0.05] call BCT_waitUntil;
-private _started8 = [_ldr8, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[[4106, 5504, 0], objNull, 2]]] call bcombat_fnc_task_set;
-private _holding8 = _started8 && { [{ (([_ldr8] call bcombat_fnc_cover_hold) param [3, -1]) > 0 }, 15, 0.05] call BCT_waitUntil };
-[_holding8, format ["O8 leader: the leader should hold cover on its way (log=%1)", [_ldr8] call BCT_ownerEntries]] call BCT_assertTrue;
-if (_holding8) then {
-	sleep 0.5;
-	["O8 leader, RED doTarget", _ldr8, [4106, 5549, 0], "RED", { params ["_s", "_e"]; _s doTarget _e; }, "doMove prior move"] call _fightFromHold;
-};
+// A leader on its own ordered 30 m move, holding cover 6 m to the side on its way.
+{
+	_x params ["_label", "_x0", "_aim"];
+	private _grp8 = createGroup [west, true];
+	private _ldr8 = _grp8 createUnit ["B_Soldier_F", [_x0, 5500, 0], [], 0, "NONE"];
+	_ldr8 allowDamage false;
+	_grp8 setBehaviour "COMBAT";
+	_grp8 setCombatMode "BLUE";
+	_cleanupUnits append [_ldr8, _grp8];
+	[_ldr8, 8] call BCT_waitUnitInit;
+	_ldr8 doMove [_x0, 5530, 0];
+	[{ ((expectedDestination _ldr8) param [1, ""]) == "LEADER PLANNED" }, 5, 0.05] call BCT_waitUntil;
+	private _started8 = [_ldr8, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[[_x0 + 6, 5504, 0], objNull, 2]]] call bcombat_fnc_task_set;
+	private _holding8 = _started8 && { [{ (([_ldr8] call bcombat_fnc_cover_hold) param [3, -1]) > 0 }, 15, 0.05] call BCT_waitUntil };
+	[_holding8, format ["%1: the leader should hold cover on its way (log=%2)", _label, [_ldr8] call BCT_ownerEntries]] call BCT_assertTrue;
+	if (_holding8) then {
+		sleep 0.5;
+		[_label, _ldr8, [_x0 + 6, 5549, 0], "RED", _aim, "doMove prior move", ["none", "new order"]] call _fightFromHold;
+	};
+} forEach [
+	["O8 leader, RED doTarget", 4100, { params ["_s", "_e"]; _s doTarget _e; }],
+	["O8 leader, RED doFire", 4200, { params ["_s", "_e"]; _s doFire _e; }]
+];
 
 [_cleanupUnits] call BCT_cleanup;
