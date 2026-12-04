@@ -34,10 +34,7 @@ bcombat_fnc_cover_reactive_intent = {
 		&& { _proximity > bcombat_cover_fight_min_pass }
 		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
 		&& { [_unit] call bcombat_fnc_may_open_fire }
-		&& {
-			_unit checkAIFeature "FIREWEAPON"
-				|| { "FIREWEAPON" in ((_unit getVariable ["bcombat_lof_ai_state", [[]]]) select 0) }
-		}
+		&& { !([_unit] call bcombat_fnc_fire_locked_by_mission) }
 	) exitWith { "fight" };
 	"evade"
 };

@@ -70,6 +70,14 @@ bcombat_fnc_may_open_fire = {
 	combatMode (group _unit) in ["YELLOW", "RED"] && { unitCombatMode _unit in ["YELLOW", "RED"] }
 };
 
+// True when the mission has locked _unit's FIREWEAPON. bCombat's own line-of-fire lock (T7) does not count: its
+// snapshot records that FIREWEAPON was enabled before bCombat took it; a mission lock under it records nothing.
+bcombat_fnc_fire_locked_by_mission = {
+	params ["_unit"];
+	!(_unit checkAIFeature "FIREWEAPON")
+		&& { !("FIREWEAPON" in ((_unit getVariable ["bcombat_lof_ai_state", [[]]]) select 0)) }
+};
+
 bcombat_fnc_is_player_led = {
 	params [["_unit", objNull, [objNull]]];
 	!isNull _unit && { isPlayer (leader _unit) }

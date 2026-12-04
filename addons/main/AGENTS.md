@@ -9,7 +9,7 @@ All libraries are plain SQF files that define global `bcombat_fnc_*` code variab
 | File | Owns |
 | --- | --- |
 | `lib/debug.sqf` | `bcombat_fnc_debug` (lazy, level-gated), stats, dev overlay |
-| `lib/predicates.sqf` | **The guards**: `in_scope` (master toggle + allowed lists), `is_active`, `is_ai_unit`, `can_reposition`, `may_open_fire`, `can_escalate`, `is_player_led`, `in_formation`, `is_command_busy`, detail-range LOD |
+| `lib/predicates.sqf` | **The guards**: `in_scope` (master toggle + allowed lists), `is_active`, `is_ai_unit`, `can_reposition`, `may_open_fire`, `fire_locked_by_mission`, `can_escalate`, `is_player_led`, `in_formation`, `is_command_busy`, detail-range LOD |
 | `lib/geometry.sqf` | Visibility (`checkVisibility`), `targetKnowledge` wrappers, threat anchor, incoming-fire bearing (A3), FIRE-LOD occlusion, LOF helpers |
 | `lib/weapons.sqf` | Cached config lookups (range, MG, silencer, throwables) |
 | `lib/unit.sqf` | `save_ai_state` / `restore_ai_state`, skill snapshot, init and locality lifecycle |
