@@ -751,6 +751,37 @@ bcombat_fnc_find_cover_pos = {
 	nil
 };
 
+// The peek stances a soldier may use, as [stance, muzzle height, eye height]: crouch, then stand, unless a mission
+// stance order narrows them. A mission stance order outranks the preferred peek stance.
+bcombat_fnc_cover_peek_stances = {
+	params ["_unit"];
+
+	private _missionStance = toUpper (unitPos _unit);
+	private _stances = ["Middle", "Up"] apply { [_x] + (bcombat_stance_heights get _x) };
+	if (_missionStance != "AUTO" && { _missionStance != toUpper (_unit getVariable ["bcombat_stance", ""]) }) then {
+		_stances = _stances select { toUpper (_x select 0) == _missionStance };
+	};
+	_stances
+};
+
+// The first of _stances from which a soldier standing at _posASL could fire at _threatASL: its muzzle clears a
+// 2.5 m hard-cover probe toward the threat and its eye sees it. "" when none can. _threatASL is a perceived position.
+bcombat_fnc_cover_spot_engage_stance = {
+	params ["_unit", "_posASL", "_threatASL", "_enemy", "_stances"];
+
+	private _toThreat = vectorNormalized (_threatASL vectorDiff _posASL);
+	private _result = "";
+	{
+		_x params ["_stance", "_muzzleZ", "_eyeZ"];
+		private _muzzleASL = _posASL vectorAdd [0, 0, _muzzleZ];
+		if ([_muzzleASL vectorAdd (_toThreat vectorMultiply 2.5), _muzzleASL, _unit, _enemy] call bcombat_fnc_is_hard_occluded) then { continue };
+		if (([_unit, "VIEW", _enemy] checkVisibility [_posASL vectorAdd [0, 0, _eyeZ], _threatASL]) <= bcombat_visibility_threshold) then { continue };
+		_result = _stance;
+		break;
+	} forEach _stances;
+	_result
+};
+
 // Initiative peek shift (E1/C3): the nearest spot a few metres along the soldier's line of cover, at right
 // angles to the perceived threat, from which a crouching (else standing) soldier would see that position.
 // Rays only: floor support, standing room, a straight walk, a clear muzzle and eye-to-anchor visibility.
@@ -773,12 +804,7 @@ bcombat_fnc_cover_find_peek_pos = {
 	private _fwd = _to2D vectorMultiply (1 / _len2D);
 	private _right = [_fwd select 1, -(_fwd select 0), 0];
 
-	// A mission stance order outranks the preferred peek stance.
-	private _missionStance = toUpper (unitPos _unit);
-	private _stances = ["Middle", "Up"] apply { [_x] + (bcombat_stance_heights get _x) };
-	if (_missionStance != "AUTO" && { _missionStance != toUpper (_unit getVariable ["bcombat_stance", ""]) }) then {
-		_stances = _stances select { toUpper (_x select 0) == _missionStance };
-	};
+	private _stances = [_unit] call bcombat_fnc_cover_peek_stances;
 	if (_stances isEqualTo []) exitWith { [] };
 
 	private _grp = group _unit;
@@ -808,16 +834,11 @@ bcombat_fnc_cover_find_peek_pos = {
 			if ([_grp, _candASL, _reservations] call bcombat_fnc_cover_is_reserved) then { continue };
 			if ([_candASL vectorAdd [0, 0, 0.6], _travelFromASL, _unit, _enemy] call bcombat_fnc_is_hard_occluded) then { continue };
 
-			private _toThreat = vectorNormalized (_threatASL vectorDiff _candASL);
-			{
-				_x params ["_stance", "_muzzleZ", "_eyeZ"];
-				private _muzzleASL = _candASL vectorAdd [0, 0, _muzzleZ];
-				if ([_muzzleASL vectorAdd (_toThreat vectorMultiply 2.5), _muzzleASL, _unit, _enemy] call bcombat_fnc_is_hard_occluded) then { continue };
-				if (([_unit, "VIEW", _enemy] checkVisibility [_candASL vectorAdd [0, 0, _eyeZ], _threatASL]) <= bcombat_visibility_threshold) then { continue };
+			private _stance = [_unit, _candASL, _threatASL, _enemy, _stances] call bcombat_fnc_cover_spot_engage_stance;
+			if (_stance != "") then {
 				_result = [ASLToAGL _candASL, _stance];
 				break;
-			} forEach _stances;
-			if (_result isNotEqualTo []) then { break };
+			};
 		} forEach [_right, _right vectorMultiply -1];
 		if (_result isNotEqualTo []) then { break };
 	} forEach [1.5, 3, 4.5, 6];
