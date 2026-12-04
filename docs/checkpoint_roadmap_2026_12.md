@@ -161,6 +161,78 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
   - Add a **friendly-in-lane penalty** for Fight/Hold (feeds E2).
 - **Notes**: keep one solver with several weight tables. The solver already returns `class`/`height` metadata, so the intent mostly reweights existing candidates. It needs very few new raycasts: one VIEW check per finalist only.
 
+**Status: ✅ Done on branch `roadmap_a1` (December 2026), not yet playtested.** Plan, implementation notes and results below.
+
+**A1: implementation plan (December 2026).**
+
+- **Who asks the solver today.** The only caller of `bcombat_fnc_find_cover_pos` in the mod is `bcombat_fnc_evasive_cover` (`lib/suppression.sqf`), for incoming fire (`bullet_react`) and hits (`eh_hit`). `bcombat_fnc_react_cover`, the explicit request, has no caller in the mod; tests and missions may call it. So every cover move today is a reaction, and every one is scored for Evade.
+- **Why now.** Evade prefers full-height cover (base 55 against 45 for low), so a soldier under fire picks a tall wall it cannot fire over. Since A8, a hold lasts until the threat is lost, so that soldier now sits behind the wall for longer without firing: the "takes cover and goes idle" pattern the maintainer named as the bad case (static fights are fine, idle ones are not).
+- **Scope.** `find_cover_pos` takes an intent, `"evade"` or `"fight"`. Evade is today's solver, unchanged, so every existing call and test keeps its behaviour. *Deviation*: **Hold** is left to A5, its only caller, because a weight table nothing calls would be dead code. The weapon-side preference (marked minor) is not done.
+- **Fight scoring** (*deviation* from "one weight table per intent", after review: see below). The search itself is the Evade search, so its pick, its gates (bushes only below 18, defilade only below 30) and its candidates are exactly master's. Fight then re-ranks the candidates: each evaluator's best (each house, each outdoor object, the defilade spot) plus each house's best "low" slot (a window). Re-ranked, full-height hard cover earns no premium (−10, so it scores as low cover), and a spot the soldier can fire from, with nobody in its line of fire, earns +15. Only such a spot can displace the Evade pick. So a low wall with a line of sight beats a tall blind wall at up to 15 m more travel (6 m beyond 14 m under fire), and with no spot that can engage, Fight keeps the best protected spot.
+  - **Engage check** (`bcombat_fnc_cover_spot_engage_stance`, extracted from the initiative peek walk in a mechanical commit first): from the candidate, a crouching or else standing soldier (respecting a mission stance order) needs a clear FIRE/terrain ray from its muzzle to the threat anchor, and its eye must see the anchor (`checkVisibility` above `bcombat_visibility_threshold`). The peek walk keeps its 2.5 m muzzle probe; Fight checks the whole line, so a crest or rock beyond 2.5 m that stops the muzzle but not the eye does not count as a firing spot. At most 4 checks, best first; the loop stops at the first spot that engages, since nothing ranked lower can beat it.
+  - **Lane** (`bcombat_fnc_cover_lane_blockers`, `bcombat_fnc_cover_lane_blocked`): every living non-enemy soldier within the search radius + 50 m (any group, civilians too), and the reserved destination of every groupmate now moving to cover, rules a spot out when it stands more than 1 m out along the first 50 m of the line of fire and within 1.5 m of it. One `nearEntities` per Fight solve; the lane test is plain geometry and runs before the rays.
+- **Intent of a reactive move** (`bcombat_fnc_cover_reactive_intent`). Fight only when all of these hold:
+  - the move answers incoming fire, not a hit;
+  - the pass was measured more than 3 m away (A2's "first crack" bound); a pass of unknown distance counts as close;
+  - suppression is at most 25 (A8's line for badly suppressed);
+  - the threat can be placed (`get_threat_anchor`, within evasive cover's own tolerance);
+  - the soldier may fire (`may_open_fire` and the `FIREWEAPON` feature). bCombat's own line-of-fire lock (T7) does not count, since a new spot with a clear lane answers it; a mission lock under it still does.
+
+  Otherwise Evade. Deterministic, no dice. The gait does not change: both are reactions. An explicit request (`react_cover`) stays Evade.
+- **Guards.** No new command sites and no new commands. The eligibility checks, leash and waypoint area, reservations, blacklist and travel caps are unchanged; the intent only re-ranks candidates the solver already finds. Perceived knowledge only: the engage check aims at the threat anchor, never at the enemy. The smoke answer for a long exposed run is skipped when the chosen spot passed the engage check, because the smoke would blind the line of fire it was chosen for. That includes an Evade pick that Fight checked and found to be a firing spot. A spot that did not pass the check, or was not checked (only the best 4 are), keeps the smoke answer as before.
+- **Decision log.** The "requested" entry names the intent and the engage stance next to the cover class and height, e.g. `9 m hard low fight Up`.
+- **Tests.** A new `test_cover_intents`, the existing cover tests unchanged, and a new `bench_cover_intents` (below).
+
+- **Implemented** (December 2026), as planned above, plus:
+  - **Engine fact, confirmed by a temporary VR probe** (scripted rounds via `createVehicle` + `setShotParents` + `setVelocity` 800 m/s past a pacified soldier at known lateral offsets, logged with a raw `Suppressed` EH and a spy on the danger queue). For `B_65x39_Caseless` the `Suppressed` EH fired at measured distances 1.7, 2.4, 3.3, 5.2, 6.0, 6.6 and 7.6 m and not at 9 or 12 m. For `B_9x21_Ball` it fired at 1.7 and 3.3 m, not at 5 m. That matches `dangerRadiusBulletClose` (8 and 4 in `weapons_f`), not `suppressionRadiusBulletClose` (6 and 2). Cause 9 fired once, for a 1 m pass, and never for wider ones. So the measured pass covers the whole loose band, a pistol pass at 3–4 m can count as loose, and a window that stays unmeasured after the T9 grace is rare (timing, non-bullet ammo, a `SUPPRESSION`-locked soldier whose Cause 9 came first, or a lower-penalty second shooter). Keeping "unknown counts as close" is the conservative answer, chosen on purpose.
+  - **Known limits.** Each outdoor object contributes only its best Evade spot as a candidate, so a firing spot further along the same wall is not seen. The lane check sees where people stand now and where groupmates moving to cover are going, not where other groups are heading. Posture after arrival is unchanged: the soldier settles as before (a crouch behind low cover), and T6 peeks raise it to fire. Behind 0.88 m sandbags a crouching muzzle (0.82 m) is blocked, so it fires standing. The decision log names a stance only for a spot that was checked, so an Evade pick outside the best 4 shows "fight" with no stance. A mission `FIREWEAPON` lock set *after* T7's own lock looks like T7's lock, so that soldier still fights. The full-line FIRE ray reads at most 4 surfaces and skips men and bushes, so a line through 4 or more of them could miss a hard object beyond. The VIEW check usually catches it.
+  - **Tests.** New `test_cover_intents`, 10/10 at `--repeat 10`:
+    - I1–I3: Evade (and the default) picks the tall wall. Fight picks the low wall, records `engage = "Up"`, and the spot is hard cover at 0.6 m.
+    - I4: prone and crouch orders, under which the soldier cannot fire over the low wall, keep the tall wall.
+    - I4b: from 3 m east the blind low wall is nearer, and Fight still keeps the tall wall. The first implementation failed this (see the review).
+    - I5: who blocks a lane: a prone groupmate (which does not stop the shot itself), a friendly of another group and a civilian block it. A mate off the line, a mate behind the spot and a reservation whose owner is not moving to cover do not.
+    - I6: every case of the intent rule, including bCombat's own line-of-fire lock against a mission lock.
+    - I7: a live loose pass ends at the low wall. The log reads "fight Up", the soldier is protected at 0.6 m, and the test's own FIRE and VIEW rays from a standing soldier there reach the enemy.
+    - I8: a live close crack ends at the tall wall, logged "evade".
+  - **Review.** An independent review (December 2026) found:
+    - **High:** the first implementation scored the whole search with Fight weights. With no spot that could engage, Fight then took the *nearest* hard spot, not the best protected one. Fixed by the re-ranking design above.
+    - **Fixed:** house window slots were never candidates; the engage probe stopped at 2.5 m; the decision log did not name the stance; smoke could blind a firing spot; T7's own lock forced Evade; the lane check saw only groupmates' current positions; the loop did redundant rays; ties went to the later candidate.
+    - **Checked and kept:** "unknown proximity counts as close" (the probe above).
+    - **Second round:** nothing blocking. Fixed: wording on the "none" trials, the live exposure and smoke; the test's log check reads by time, and its fake line-of-fire snapshots are atomic. Documented: the edges under "Known limits".
+    - **Declined:** a shared constant for the suppression line 25. It is already a literal at five sites, so changing it is a separate mechanical refactor.
+  - **A/B, `bench_cover_intents`** (built for A1). A lone armed soldier 6 m from both a 3.6 m concrete wall and a 0.9 m sandbag row, square to an enemy 120 m north. Scripted passes at 6 m (loose) or 1 m (close), and a live duel at 100 m. `master` vs `roadmap_a1`, 3 repeats, 12 trials a side:
+
+    | Scenario | Metric | master | A1 |
+    | --- | --- | --- | --- |
+    | choice_loose_pass | first pick | full×12 | low×12 |
+    | choice_loose_pass | end cover | full×12 | low×8, none×4 |
+    | choice_loose_pass | engageFrac | 0.25 | 0.92 |
+    | choice_loose_pass | shots | 0.9 | 10.0 |
+    | choice_loose_pass | idle s / longest idle s | 14.1 / 11.9 | 3.9 / 2.8 |
+    | choice_loose_pass | exposedFrac (1.0 m) / protectedFrac (0.6 m) | 0.25 / 0.75 | 0.76 / 0.72 |
+    | choice_close_pass | first pick / end cover | full×12 / full×12 | full×12 / full×12 |
+    | live_choice_100m | first pick | full×12 | full×9, low×3 |
+    | live_choice_100m | engageFrac / idle s / shots | 0.23 / 20.0 / 9.8 | 0.57 / 17.1 / 7.9 |
+    | live_choice_100m | exposedFrac | 0.22 | 0.48 |
+
+    How to read it:
+    - Under loose fire, the soldier now fights from cover instead of idling behind a wall it cannot see past. Protection at 0.6 m is unchanged.
+    - The exposure metric samples at 1.0 m, so a soldier firing over sandbags counts as exposed by construction.
+    - The four "none" trials are not bCombat moves. The decision log shows "arrived, nothing to return to" and "released". Then the engine plans a move for the lone soldier, which leads its own group, toward the enemy it can now see (`expectedDestination` "LEADER PLANNED").
+      - This holds for any group leader without an ordered move, not only a one-man group. A leader is never `in_formation`, so A8 has nothing to hold it to and releases it at once. A squad member would be held.
+      - After A1 such a leader more often has a line of sight. Holding idle leaders belongs to A5 (halt posture).
+      - Why a YELLOW leader plans toward a visible enemy, and whether the mission's `enableAttack false` stops it, is *verify*. bCombat must not touch that setting either way.
+      - A bench scenario with the subject as a squad member, where the A8 hold applies, would measure the common case. It is not built yet.
+    - In the live duel, most rounds pass within 3 m or push suppression past 25, so 9 of 12 first picks stay Evade.
+    - The live engage and idle changes are within the A/A noise the bench's author measured (exposedFrac ±0.21, idle ±4.5 s, shots ±2.2). The exposure rise (+0.26) is not: it is the expected cost of the 3 fight picks, soldiers firing over a low wall.
+  - **A/B, `bench_evasive_cover`** (final tree, 3 repeats): every scripted scenario makes the same choices; the cover reached, protection and stance flags are identical. Times and distances moved differ by at most 0.1 s and 0.3 m. Ordered moves still reach the order. `live_duel_40m` varies run to run in both directions. On the first implementation it gave shots 6.6 → 19.4 and exposedFrac 0.17 → 0.37; on the final tree it gave shots 11.4 → 14.3, exposedFrac 0.24 → 0.28 and endExposed 0.25 → 0.58. Its stone wall offers no firing spot (a probe showed both intents pick the same spot), so the cover pick is master's. An A/A of `master` against itself spread just as widely (shots 15.3–17.7, exposedFrac 0.25–0.37).
+  - **Full suite** with `--hc -j auto` on the final tree: 26/26, no RPT script errors, `test_hc_locality` passed. An earlier full run of the same code failed `test_t9_suppression` V08 once: the fire task released 0.26 s after its deadline. That is a timing check on suppressive bursts, which A1 does not touch, and it passed 6/6 when repeated alone.
+- **Needs a playtest**:
+  - whether soldiers under loose fire now pick sensible fighting positions and use them (peek and fire, not stand and trade);
+  - whether 15 extra metres is too far to go for a line of sight;
+  - how often a soldier leading its own group walks off a firing spot toward a visible enemy, as in the bench;
+  - how it plays in towns, where window slots now compete.
+
 #### A2. Evade trigger rework — ★★★ · S–M · High
 - Remove the `_speed < 3` gate. Moving units evade within the **formation-slot leash** (A5 helper) instead.
 - Replace `_dist > 25` with scoring: reject candidates whose travel distance exceeds ~40 % of the threat distance, and allow ≤ 3 m "step behind" moves at any range.
@@ -185,6 +257,7 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 - **Detect "halted"**: leader `unitReady` or leader speed below ~0.3 m/s for ≥ 3 s, or waypoint complete or waypointless, or the current waypoint is `HOLD`/`GUARD`/`SENTRY`. Also for player-led squads, as opt-in A10.
 - **Behaviour**: each member solves Hold cover around **`formationPosition _unit`** (radius ~8 m, or the waypoint completion radius). It faces the threat bearing, or else `formationDirection` ± a slot-based sector offset, for cheap 360° security. It holds with the existing `bcombat_cover_handoff` machinery.
 - **Release**: the leader starts moving (speed or `expectedDestination` change), a `CommandChanged` EH fires on the member (B6), or contact turns the posture into Evade/Fight.
+- **Idle leaders** (found in A1's bench, December 2026): a group leader with no ordered move is never `in_formation`, so A8 releases it on arrival ("nothing to return to") and the engine may then walk it toward a visible enemy. A5's halt posture should hold the leader too, with its own position as the slot (see §2.4 rule 4).
 - **Why `formationPosition`**: anchoring to the slot, not the soldier's current position, keeps the formation shape recognisable and makes the rejoin a ~1–8 m move instead of a re-plan.
 - **Shared helper**: `bcombat_fnc_leash_area(unit, intent)` returns the allowed area for any reposition, derived from the §2.4 hierarchy. A2, A4, A5 and C3 all call it. It replaces the ad-hoc `_area` construction in `react_cover` (`:166-172`).
 
@@ -207,7 +280,7 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 - **Covered rejoin**: if the rejoin route crosses exposure against a live threat, wait briefly (≤ 4 s) for a "buddy covering" signal: a groupmate in `task_fire` or `suppress` on that threat. Optionally *request* covering fire (E3). This gives emergent fire-and-movement from individual decisions only.
 - **Rejoin target**: `formationPosition` (direct short move, C3) instead of `doFollow` re-planning from scratch, when the slot is within ~10 m.
 
-**Status: ✅ Done on branch `roadmap_a8`, not playtested.** Plan, implementation notes and results below.
+**Status: ✅ Done, playtested by the maintainer and merged to master (December 2026).** Plan, implementation notes and results below.
 
 **A8: implementation plan (December 2026).**
 
@@ -851,7 +924,7 @@ The original proposal, kept for reference:
 #### E2. Friendly LOF: prevent rather than inhibit (T7 rethink) — ★★ · M · Med
 - **Observation**: T7's continuous watcher (0.2 s PFH, `FIREWEAPON` inhibit ownership, post-task holds, sidestep substate) is large, and play results were mixed.
 - **Proposal**:
-  1. **Prevention by positioning**: A1's friendly-in-lane penalty, so Fight/Hold spots do not put squadmates between shooter and threat.
+  1. **Prevention by positioning**: A1's friendly-in-lane penalty, so Fight/Hold spots do not put squadmates between shooter and threat. *Done for Fight in A1* (a friendly, civilian or groupmate's reserved destination in the lane rules a spot out); Hold awaits A5.
   2. **Dispatch-time check only**: one ray when *bCombat* issues `doFire`/`suppressFor`. No continuous inhibit; the engine's autonomous fire remains the engine's business.
   3. Keep sidestep as a C3 direct hop, triggered only at dispatch.
 - Then delete the watcher, or keep it as a deep-experimental flag if H1 shows a measurable friendly-fire reduction.
