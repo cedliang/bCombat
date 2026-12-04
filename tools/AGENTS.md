@@ -38,6 +38,7 @@ The full procedure lives in [`.agents/skills/bcombat-testing/SKILL.md`](../.agen
   - After sustained fire, the VIEW score to the target can stay below the threshold for 6-7 s, so wait for clear sight before a case that needs it (`test_lof_safety` YELLOW timeout).
   - Arma can switch a unit's combat mode back on its own; re-apply it while a hold-fire case waits (`test_tasks`).
   - A cover move must finish inside `task_move_to_cover`'s 10 s outdoor deadline, so keep detours short (`test_phase2_cover_stance`).
+  - A task can end and a new task of the same kind start within one frame, so a poll for "no task of that kind" can miss the release. Wait on what the task is doing instead, such as its target (`test_t9_suppression` V08).
 - When an engine fact is uncertain (event parameters, command return values), a small probe test that logs the real values is a legitimate deliverable.
 
 ## Comparing builds (`run_tests.py ab`)
