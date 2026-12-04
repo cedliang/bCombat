@@ -1090,6 +1090,32 @@ Against `master` the duel subject fires less, because `master` never takes cover
 - **W6. Indoor rules** — ★★ · S · Med. When `insideBuilding` is true: no prone (clipping), no smoke, shorter fire pauses, frags only through confirmed openings (F1 arc), and Hold positions favour doorways that face the threat bearing.
 - **W7. "Crack-thump" distance hint** — ★ · S · Low. Beyond direction (A3), estimate *distance band* from the shooter's weapon class and whether the shot was supersonic. This decides whether a 30 m dash to better cover is reasonable. Speculative; spike only if A3 lands well.
 
+### Untriaged — ideas not yet sized, rated or sequenced
+
+Ideas the maintainer wants kept but that need measurement before they can be placed. They have no star rating, size or wave on purpose. **To a future agent:** feel free to plan one out (probe first, then an implementation plan as a sub-section, as `docs/AGENTS.md` describes) once the work around it makes the implementation clearer, for example after the item it depends on has landed. Then rate it, move it into its theme and add it to §5.
+
+- **U1. Route exposure before an advance** (December 2026, from a design discussion). *Untriaged.*
+  - **Problem.** Some advances on a target the soldier cannot see cross open ground in view of the target or of other enemies the soldier knows about, and that is where AI soldiers die. bCombat starts some of these advances itself, with no look at the route:
+    - the chase, a team `doMove` to the hidden assigned target's `getHideFrom` position (`bcombat_fnc_try_chase_target`, `lib/maintenance.sqf`), gated only by a dice roll against suppression, which goes against charter principle 5;
+    - the initiative handback, a `doTarget` that restarts a RED leader's engine attack (`lib/initiative.sqf`);
+    - possibly hearing scouts, which walk to a heard position.
+  - **Idea.** Measure the route before advancing. Sample the straight line every ~4 m. At each point, check whether any enemy the soldier knows about could see a standing man there (`checkVisibility` from each perceived position, never a true one). The measure is the **longest exposed stretch**, in seconds at running speed, weighted by how many enemies see it, how close they are and whether a groupmate is suppressing them (A8's covering-fire check). This follows the infantry rule of 3–5 second rushes, and is cheaper than a full cover search at every point. Rather than a yes/no gate, the soldier advances only to the last hidden point before a long exposed stretch. If the first stretch is already too long, it fires or suppresses from where it is (E6), waits for covering fire (A8) or uses smoke (A6). Repeated over ticks, this gives cover-to-cover movement from individual decisions, not a squad planner.
+  - **Fair knowledge.** Map and terrain knowledge is fair; threat positions come only from perception (`getHideFrom`, `targetKnowledge`, `get_threat_anchor`).
+  - **Scope.** Only bCombat's own advances. The engine's RED attack and player-ordered attacks are out of scope: bCombat cannot veto the engine's attack without fighting it (`doStop` against `ATTACK`), and player orders win.
+  - **Facts known so far.**
+    - `currentCommand "ATTACK"` comes from target assignment. AI-led RED groups got it within 0.5 s of a reveal, and YELLOW never did (E6 probe, December 2026).
+    - Soldiers in `ATTACK` stood still for most of that probe window. So `ATTACK` is not the same as advancing: the engine seems to move a soldier only when it cannot engage from where it stands (*verify*).
+    - Player-led groups probably get `ATTACK` only when the player orders an engagement (*verify*: the harness has no player, so this needs an editor check).
+  - **Measure first.** These decide whether U1 is worth doing:
+    1. How far and how often an AI-led RED group's engine attack moves soldiers when the target is hidden, against in view. Log `currentCommand`, `expectedDestination` and distance moved over ~30 s in a VR probe.
+    2. How often bCombat's chase and handback actually fire in a fight (`bench_lull`, `test_combat_stress`).
+    3. Whether the engine restarts an advance bCombat held back, which would make the check pointless.
+
+    If the engine does most of the advancing and bCombat's triggers are rare, U1 is small.
+  - **Dependencies and fit.** It shares its route measure with A7 (cover moves) and A6 (smoke as a way to move), so build that measure once, most naturally with A7, and reuse it. Keep the cost off the per-bullet path: about 75 raycasts for 100 m against 3 enemies is fine on the maintenance tick if cached per soldier for a few seconds (A11).
+  - **Static fights are fine; idle ones are not** (maintainer, December 2026). Trading shots across a valley is reasonable, as long as each soldier keeps acting: in cover, peeking, firing, and deciding to stay put. The bad outcomes are a soldier that takes cover and then goes idle without peeking, and one that stays in the open trading shots. So a benchmark for U1 should report idle time (as `bench_lull` and `bench_evasive_cover` do with `idleS`/`maxIdleS`), shots fired and exposure, alongside losses, with an A/A run to judge noise. Time to contact is context, not a target.
+  - **Risks.** A straight line misjudges routes that bend around buildings (`calculatePath` returns only the first segment of long paths and fires its handler twice).
+
 ---
 
 ## 5. One possible sequencing
