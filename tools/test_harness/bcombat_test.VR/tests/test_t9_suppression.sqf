@@ -974,8 +974,13 @@ private _v8Retired = [{ isNil { _v7Mg getVariable "bcombat_suppress_burst" } && 
 private _v8RetiredAt = time;
 [_v8Retired && { (_v8RetiredAt - _v8Reassigned) <= 0.5 }, format ["V08 T7-off reassignment should retire the burst within 0.5s (retired=%1 after=%2s)", _v8Retired, _v8RetiredAt - _v8Reassigned]] call BCT_assertTrue;
 [_v8RetiredAt < (_v8End - 1.0), format ["V08 retirement should land well before the original deadline (%1s left)", _v8End - _v8RetiredAt]] call BCT_assertTrue;
-private _v8Released = [{ ([_v7Mg] call bcombat_fnc_task_get_name) != "bcombat_fnc_task_fire" }, 2.5, 0.05] call BCT_waitUntil;
-[_v8Released && { time < _v8End }, format ["V08 task_fire should stop holding for the retired burst before its deadline (released=%1 left=%2s)", _v8Released, _v8End - time]] call BCT_assertTrue;
+// A new task_fire on the newly assigned enemy may start within one frame of the release, so wait for the
+// hold on the old enemy to end rather than for task_fire as a whole.
+private _v8Released = [{
+	([_v7Mg] call bcombat_fnc_task_get_name) != "bcombat_fnc_task_fire"
+		|| { ((_v7Mg getVariable ["bcombat_fire_state", createHashMap]) getOrDefault ["enemy", objNull]) != _v7Enemy }
+}, 2.5, 0.02] call BCT_waitUntil;
+[_v8Released && { time < _v8End }, format ["V08 task_fire should stop holding on the old enemy for the retired burst before its deadline (released=%1 left=%2s)", _v8Released, _v8End - time]] call BCT_assertTrue;
 
 sleep 1.0;
 // The engine may keep engaging the hidden enemy on its own after bCombat's burst is retired, so rounds
