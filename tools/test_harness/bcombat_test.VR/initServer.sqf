@@ -43,7 +43,8 @@ private _tests = [
 // default suite; a manifest must name them.
 private _bench = [
 	["bench_evasive_cover", "bench\bench_evasive_cover.sqf"],
-	["bench_lull", "bench\bench_lull.sqf"]
+	["bench_lull", "bench\bench_lull.sqf"],
+	["bench_cover_hold", "bench\bench_cover_hold.sqf"]
 ];
 
 if (fileExists "bench_manifest.sqf") then {
