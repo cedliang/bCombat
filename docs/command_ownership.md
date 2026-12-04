@@ -216,6 +216,14 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 
 ---
 
+### 4.7 Firing from a cover hold keeps the hold — *confirmed (probe and test)*
+
+- The question (outside review R1): does a fire command during a hold change `currentCommand`, so that the `CommandChanged` handler (§4.1) takes it for a new order?
+- **Probe** (December 2026, temporary VR test): `doFire`, `doTarget`, a bCombat fire task and standalone `suppress`, in YELLOW and RED, on a formation member and on a leader with an ordered move. `currentCommand` stayed `STOP` and no `CommandChanged` fired until bCombat's own release. The soldier fired from the hold (10–30 rounds) and the hold ended by expiry.
+- **Exception**: in RED the engine's group attack can replace the `STOP` with `ATTACK` before expiry, on leader and member in the same frame. The hold then ends as "new order", without a command. The soldier is left in the engine's `ATTACK`, not in a stranded `STOP`. A leader released this way does not resume its prior move (*verify* whether vanilla would).
+- Units outside the detail range use the vanilla fallback (§4.5), whose `Stop_to_fire` can add a 4–8 s `forceSpeed 0` during the hold. The release then waits (*retained*, "speed lock") until the resume.
+- Test: `test_ownership` O8.
+
 ## 5. What B3a should take from this
 
 - **The claim list** is the resource table in §2.3, restricted to the resources bCombat holds across time: movement order, forced speed, AI features, fire and stance. Target and watch are fire-and-forget today. Decide in B3a whether they become claims or stay "last writer wins".
