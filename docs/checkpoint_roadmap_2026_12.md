@@ -221,7 +221,7 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
     - The exposure metric samples at 1.0 m, so a soldier firing over sandbags counts as exposed by construction.
     - The four "none" trials are not bCombat moves. The decision log shows "arrived, nothing to return to" and "released". Then the engine plans a move for the lone soldier, which leads its own group, toward the enemy it can now see (`expectedDestination` "LEADER PLANNED").
       - This holds for any group leader without an ordered move, not only a one-man group. A leader is never `in_formation`, so A8 has nothing to hold it to and releases it at once. A squad member would be held.
-      - After A1 such a leader more often has a line of sight. Holding idle leaders belongs to A5 (halt posture).
+      - After A1 such a leader more often has a line of sight. Holding idle leaders belongs to A5 (halt posture). *A5 holds a halted leader that takes cover from the open; one that reached cover by this kind of move is still released on arrival (A5's notes).*
       - Why a YELLOW leader plans toward a visible enemy, and whether the mission's `enableAttack false` stops it, is *verify*. bCombat must not touch that setting either way.
       - A bench scenario with the subject as a squad member, where the A8 hold applies, would measure the common case. It is not built yet.
     - In the live duel, most rounds pass within 3 m or push suppression past 25, so 9 of 12 first picks stay Evade.
@@ -345,7 +345,7 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
   - **"threat lost"**, as A8 but with 60 s of memory (`bcombat_halt_threat_memory`) instead of 10 s: behind full cover the soldier stops seeing the enemy, and with 10 s it would walk back to its open slot, see the enemy again and repeat.
   - A8's "leader moved off" and "covered" still apply; "order resumed" cannot (a held soldier always has an anchor).
   - A cover move from incoming fire during a halt hold replaces it with an ordinary A8 hold (its own trigger, no epoch, A8's cap), inheriting the anchor.
-- **Not done**: facing a formation sector with no known threat (the proposal's "cheap 360° security"): it needs a `doWatch` per member with nothing to react to, and no evidence yet that halted members face one way; player-led squads (A10); coexistence probes of the native Formation FSM's cover states (A9). A soldier already in cover per the solver stays put, wherever the native FSM put it.
+- **Not done**: facing a formation sector with no known threat (the proposal's "cheap 360° security"): it needs a `doWatch` per member with nothing to react to, and no evidence yet that halted members face one way; player-led squads (done later on the same branch as A10's first half, opt-in); coexistence probes of the native Formation FSM's cover states (A9). A soldier already in cover per the solver stays put, wherever the native FSM put it.
 - **Guards**: no new command sites (the move, stop, hold and hand-back are `task_move_to_cover`'s and `task_rejoin`'s). Mission locks (`PATH`, `MOVE`, `COVER`, STOP, `forceSpeed 0`, garrison), waypoint areas, player orders and `CommandChanged` releases all apply through the existing predicates and hold machinery. Perceived knowledge only. Setting `bcombat_allow_halt_cover` (default on).
 
 **A5: implementation notes (December 2026).** Two commits: `bcombat_fnc_leash_area` extracted from evasive cover with no change in behaviour (d8ce87e), then the halt posture. What was built differs from the plan here:
@@ -356,6 +356,9 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 - **Hold cap**: 300 s for a member and 120 s for the leader (`bcombat_halt_hold_max`), not one 120 s cap. A member that reached the cap would only walk out to its slot and take the same cover again 12 s later. The leader keeps its squad halted while it holds, so its shorter cap backs up any halt end the halt state cannot see (*verify*: whether a waypoint's timeout runs while its leader holds under STOP).
 - **Long walls** (`cover_eval_outdoor`, all callers): leeward spots on an elongated object 5 m or longer are now kept 1.5 m in from its ends (0.55 m before). A soldier walking in from beyond the end stops up to a metre short of its spot, which left it at the edge of the lee or in the open; in `test_halt_cover` the leader's move ended "move order dropped" in 2 of 10 runs. This is a change for every cover move, not only A5's (the A8 arrival-tolerance lead).
 - **A leader with PATH disabled and a waypoint it has not reached never counts as halted** (it stays `unitReady false`); found while writing the waypoint-area test case.
+- **Idle leaders, partly**: a halted leader standing in the open takes cover and holds there as its own anchor. A leader that reached cover by an evasive or fight move is still released on arrival ("nothing to return to"), as A1's bench found, and may then be walked toward a visible enemy by the engine. Holding it too would change every halted leader's evasive cover (and `bench_evasive_cover`, whose subjects lead their own groups), so it is left for a decision after the playtest.
+
+- **Against `gameplay_modernisation_roadmap.md`** (*Preemptive cover at a halt*), which covers the same topic: they agree on the slot as the follower's anchor, the current post as an idle leader's, staying put when already sheltered, ending a follower's hold when the leader steps off, the mission's locks and waypoint bounds, and starting with AI-led groups. Two differences for the maintainer: it asks that successive choices never walk a leader's post across the map, and A5 re-centres the leader's 6 m leash wherever it stands (it moves again only when it is no longer in cover against the threat, 6–10 m at a time); and for player squads it asks for elective movement closer to the slot than for AI squads and time to regroup first, where A10's halt cover uses the same 8 m leash and relies on the 10 s settle.
 
 **A5: results (December 2026).**
 
@@ -457,6 +460,23 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 #### A10. Player-led squads: halt cover & order-aware initiative — ★★ · S–M · High
 - Opt-in setting (e.g. `bcombat_player_squad_halt_cover`): when the player halts in COMBAT/AWARE without issuing `STOP`, subordinates take A5 Hold positions around their slots and snap back on the player's next move. This is very visible in singleplayer, where "my squad stands in the open around me" is a top complaint.
 - Revisit the deferred **Engage-at-Will** item with CommandChanged-based order detection (B6), which makes respecting the player's order safer.
+
+**Status: ✅ Halt cover (the first bullet) done on branch `roadmap_a5`, folded into A5 (December 2026), default off, not yet playtested. ⏳ Engage-at-Will (the second bullet) open, waiting on B6.**
+
+**A10 halt cover: implementation notes (December 2026).** One commit on top of A5; it reuses A5's whole machinery (the search, the "hold" leash around the slot, the move, the hold and its releases) and changes only who may take it and when the squad counts as halted.
+
+- **Setting** `bcombat_player_squad_halt_cover` ("Halt Cover for Player Squads", default **off**). It also needs `bcombat_allow_halt_cover` and `bcombat_allow_player_group_cover` (player-led cover's own switch, which `can_move_to_cover` checks). With it off a player's group never counts as halted, so A5's AI-led behaviour is unchanged.
+- **Halted** (`bcombat_fnc_group_halt_state`, a player branch): the player is alive, local and on foot, and it is "still" from the moment it stands (below 0.5 m/s) until it has walked **3 m** from where it stood (`bcombat_halt_player_break`); the squad counts as halted after **10 s** of that (`bcombat_halt_player_settle`), not the AI leader's 3 s. A player stands still for many reasons (aiming, the map, talking) and shifts about while it waits, so the AI leader's rule (`unitReady`, 3 s, broken at 0.5 m/s) would scatter the squad into cover and back. The record keeps where the player stood. Getting into a vehicle, a waypoint change, or turning the setting off breaks the halt as well.
+- **Who**: AI members only; the player is never moved (`is_ai_unit`, plus an explicit leader check, since tests stand an AI in for the player). The player's orders lead: a member with an order of its own keeps it (A5's rule: no command or following the formation), and `can_move_to_cover`'s player-led rules apply (not stopped, no Move to a post, no busy order). A new order ends a hold through the `CommandChanged` release, as for every hold.
+- **Release**: A5's, anchored to the player: "squad moving" once the player has walked 3 m off or the setting is turned off, "combat over", "threat lost" (60 s), the member's 300 s cap, and A8's "leader moved off" and the player-led hard releases. The hand-back is `doFollow` the player.
+- **Deviations from the item**: COMBAT only, not COMBAT/AWARE: the halt posture runs in the maintenance tick's COMBAT branch, and a soldier in AWARE rarely has a placed threat to take cover from. No crouch or prone condition on the player: the settle time and the 3 m break already separate a halt from a pause, and a stance rule would surprise players who stand.
+- **Known limit, from the existing player-led rule**: a member that a `doFollow` ("return to formation") left next to its slot can read plan `DoNotPlan` with no destination, which `can_move_to_cover` takes for a post the player sent it to; it is left alone until it next walks. Found in `test_halt_player_squad`; *verify* how often a real player's "return to formation" does this.
+
+**A10 halt cover: results (December 2026).**
+
+- `test_halt_player_squad` (new), with an AI standing in for the player through `bcombat_fnc_is_player_led`, as `test_phase2_cover_stance` does: with the setting off a player's squad is never halted; with it on, not halted 5 s after the player stood and halted after 10 s; the player is never moved; the setting off, player-led cover off, or the player's STOP keep a member in place; a member takes cover near its slot and holds anchored to the player; the player shifting 2 m keeps the halt and the hold; walking 5 m off ends it ("squad moving", `doFollow` the player); after the player stands again the member takes cover again, and turning the setting off ends that hold. 10/10 with `--repeat 10 -j 10`.
+- No benchmark: the harness has no real player, and with the setting off (the default) nothing changes.
+- Needs a playtest in singleplayer and hosted MP, leading a squad with the setting on: whether 10 s and 3 m feel right (soldiers should not peel off while you aim or read the map, nor stay put once you walk on), how they behave around your orders (STOP, Move, return to formation, Engage at will), and whether the halt still triggers after you press "return to formation" (the `DoNotPlan` limit above).
 
 #### A11. Cover search budget, caching & "duck now, solve next frame" — ★★ · M · High
 - **Perceived reaction**: on an Evade trigger, apply the instant posture (crouch or prone if exposed, already partly done) in the same frame, then run the solver in the next frame or the controller tick (B3). This avoids frame spikes in the `Suppressed` EH during heavy firefights.
@@ -1331,7 +1351,7 @@ flowchart LR
     subgraph Wave2["Wave 2 — Cover intents (gameplay heart)"]
         A1["A1 Intent scoring"]
         A3["A3 Fire bearing"]
-        A5["A5 Halt/slot cover"]
+        A5["A5 Halt/slot cover (+ A10 player halt cover)"]
         A8["A8 Threat-driven hold & covered rejoin"]
         C1["C1 Fire-pause rethink"]
         A4["A4 Pre-emptive Fight cover"]
@@ -1353,7 +1373,7 @@ flowchart LR
         E["E1–E6 Firing"]
         F1["F1 Throwables"]
         A9["A9 Formation FSM tuning"]
-        A10["A10 Player halt cover"]
+        A10["A10 Engage-at-Will"]
         D["D2/D4/D5/D6"]
         G["G2/G3 API & interop"]
         H3["H3 Presets"]
@@ -1401,7 +1421,7 @@ The BI wiki refused automated fetches during this research. Exact parameters mar
 | `AmmoExplodedNear` entity EH | bin, log 2.22 (*verify params*) | B2, B5 |
 | `UnitKilled` group EH | log 2.18 | A2, B2, F3 |
 | `CommandChanged` **group** EH, `[group, newCommand]` (`"STOP"`, `"MOVE"`, `"JOIN"`, `"NO CMD"`). A command to a soldier who has one fires `"NO CMD"`, which can fire inside the command call, then the new command a frame later | bin, VR probe (December 2026, B3a step 1 plan), `test_ownership` | B3a (in use), B6, A5 |
-| `KnowsAboutChanged`, `CombatModeChanged`, `FormationChanged`, `LeaderChanged`, `WaypointComplete`, `SpeedModeChanged`, `EnableAttackChanged` group EHs | bin (*verify params*) | B2 (contact), A5 (halt detection) |
+| `KnowsAboutChanged`, `CombatModeChanged`, `FormationChanged`, `LeaderChanged`, `WaypointComplete`, `SpeedModeChanged`, `EnableAttackChanged` group EHs | bin (*verify params*) | B2 (contact); A5 detects a halt from `unitReady` instead (see A5) |
 | `FiredNear`, `Fired`/`FiredMan` (non-local delivery) | bin, code | B5 |
 | `MagazineReloading`, `WeaponChanged` (+Throw muzzles 2.22) EHs | log 2.18/2.22 | E1, F1 |
 | `PathCalculated` + `calculatePath` | bin | A7 |
@@ -1425,7 +1445,7 @@ The BI wiki refused automated fetches during this research. Exact parameters mar
 
 ## 8. Open questions for the maintainer
 
-1. **Default aggressiveness of pre-emptive cover (A4/A5)**: default-on for AI-led groups, with player squads opt-in (A10)? That is my recommendation.
+1. **Default aggressiveness of pre-emptive cover (A4/A5)**: default-on for AI-led groups, with player squads opt-in (A10)? That is my recommendation. *Settled for A5 (December 2026)*: halt cover is on by default for AI-led squads (`bcombat_allow_halt_cover`) and opt-in for player squads (`bcombat_player_squad_halt_cover`). A4 is still open.
 2. **Fire pauses (C1)**: is a more "assault-forward" feel desired for advancing squads, or is the current stop-and-shoot rhythm part of bCombat's identity?
 3. **B2 packaging**: is shipping two PBOs (core + optional `danger.fsm`) acceptable for distribution (Workshop and servers)?
 4. **A9**: is an optional config-tuning PBO for the native Formation FSM in scope, given that it affects all AI globally while loaded?

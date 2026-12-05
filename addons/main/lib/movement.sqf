@@ -250,28 +250,44 @@ bcombat_fnc_leash_area = {
 	[_wpPos, _bound, _bound, 0, false]
 };
 
-// Roadmap A5: whether _grp has halted, as [halted, epoch]. Halted: its leader is local, alive, on foot and AI, and
-// has stood still (below 0.5 m/s) with nowhere to go for bcombat_halt_settle seconds. Nowhere to go is unitReady, any
+// Roadmap A5: whether _grp has halted, as [halted, epoch]. Halted: its leader is local, alive and on foot, and an AI
+// leader has stood still (below 0.5 m/s) with nowhere to go for bcombat_halt_settle seconds. Nowhere to go is unitReady, any
 // STOP (a mission doStop halts the squad too) or the brief JOIN of a leader following itself; a leader walking to a
 // waypoint reads not ready through every pause of the walk (A5's probe). bCombat moving or holding the leader in cover
 // is not the squad moving off either. The epoch goes up whenever the halt breaks: the leader stops being still, or
 // the current waypoint changes (index, count or position), so a hold taken during one halt can tell that the squad has
-// moved on since. The record ([since, epoch, waypoint] in bcombat_halt) is machine-local and updated by every call.
+// moved on since.
+// A player leader (roadmap A10, only with bcombat_player_squad_halt_cover) is still from the moment it stands
+// (below 0.5 m/s) until it has walked bcombat_halt_player_break metres from where it stood, and the squad counts as
+// halted after bcombat_halt_player_settle seconds of that: a player stands still for many reasons, and shifts about
+// while it waits. With the setting off a player's group is never halted.
+// The record ([since, epoch, waypoint, where the leader stood] in bcombat_halt) is machine-local and updated by
+// every call.
 bcombat_fnc_group_halt_state = {
 	params [["_grp", grpNull, [grpNull]]];
 
 	if (isNull _grp) exitWith { [false, -1] };
-	(_grp getVariable ["bcombat_halt", [-1, 0, []]]) params ["_since", "_epoch", "_wp"];
+	(_grp getVariable ["bcombat_halt", [-1, 0, [], []]]) params ["_since", "_epoch", "_wp", ["_stood", []]];
 	private _ldr = leader _grp;
+	private _player = [_ldr] call bcombat_fnc_is_player_led;
 	private _n = currentWaypoint _grp;
 	private _wps = waypoints _grp;
 	private _wpNow = [_n, count _wps, [[], waypointPosition [_grp, _n]] select (_n >= 0 && { _n < count _wps })];
 	private _still = !isNull _ldr
 		&& { alive _ldr }
 		&& { local _ldr }
-		&& { !isPlayer _ldr }
 		&& { isNull objectParent _ldr }
 		&& {
+			if (_player) exitWith {
+				bcombat_player_squad_halt_cover
+				&& {
+					if (_since >= 0 && { _stood isNotEqualTo [] }) then {
+						_ldr distance2D _stood < bcombat_halt_player_break
+					} else {
+						vectorMagnitude (velocity _ldr) < 0.5
+					}
+				}
+			};
 			[_ldr, "move"] call bcombat_fnc_owner_holds
 			|| { [_ldr] call bcombat_fnc_cover_moving }
 			|| {
@@ -283,11 +299,16 @@ bcombat_fnc_group_halt_state = {
 	if (_broken) then { _epoch = _epoch + 1; };
 	if (!_still) then {
 		_since = -1;
+		_stood = [];
 	} else {
-		if (_since < 0 || { _broken }) then { _since = time; };
+		if (_since < 0 || { _broken }) then {
+			_since = time;
+			_stood = getPosATL _ldr;
+		};
 	};
-	_grp setVariable ["bcombat_halt", [_since, _epoch, _wpNow]];
-	[_still && { time - _since >= bcombat_halt_settle }, _epoch]
+	_grp setVariable ["bcombat_halt", [_since, _epoch, _wpNow, _stood]];
+	private _settle = [bcombat_halt_settle, bcombat_halt_player_settle] select _player;
+	[_still && { time - _since >= _settle }, _epoch]
 };
 
 bcombat_fnc_can_move_to_cover = {

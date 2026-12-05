@@ -24,7 +24,7 @@ All libraries are plain SQF files that define global `bcombat_fnc_*` code variab
 | `lib/fsm.sqf` | Danger-queue processing, suppression accumulate/react |
 | `lib/task.sqf` | Task registry (`fire`, `move_to_cover`, `throw`, `peek`), priorities, cleanup, rejoin |
 | `lib/initiative.sqf` | Initiative in lulls: per-soldier disposition, the one-action picker (fire, suppress, shift, handback) |
-| `lib/halt.sqf` | Halt posture (A5): when a halted squad's soldiers take cover near their slots (the move and hold are `task_move_to_cover`'s) |
+| `lib/halt.sqf` | Halt posture (A5, and A10's opt-in player squads): when a halted squad's soldiers take cover near their slots (the move and hold are `task_move_to_cover`'s) |
 | `lib/maintenance.sqf` | Periodic sweep (chase, CQB radar spawn, combat actions, halt posture, initiative) |
 
 Put new code in the domain that owns it. Do not create grab-bag files such as `common.sqf`; one was deliberately decomposed in R9.

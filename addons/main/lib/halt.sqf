@@ -3,12 +3,18 @@
 // ----------------------------------------
 // Halt posture (roadmap A5, the "no movement command" answer of §2.4): once a squad has halted in combat, each
 // soldier that stands in the open takes a position in cover near its formation slot, facing the threat it perceives,
-// and holds it until the squad moves on. The leader does the same around its own position. This file only decides
+// and holds it until the squad moves on. The leader does the same around its own position. With
+// bcombat_player_squad_halt_cover (roadmap A10, default off) a player's squad does too, once the player has stood a
+// while; the player itself is never moved. This file only decides
 // when and where: the move, the stop, the hold and the hand-back are the cover activity's (task_move_to_cover, the A8
 // hold in lib/owner.sqf and task_rejoin), and a halt hold's own releases live in bcombat_fnc_cover_exit_reason.
 
 // The leader must have stood still with nowhere to go this long (s) before the squad counts as halted.
 bcombat_halt_settle = 3;
+// A player leader (roadmap A10) must have stood this long (s), and its halt lasts until it has walked this far (m) from
+// where it stood: unlike an AI leader's, a player's standing still says little, and it shifts about while it waits.
+bcombat_halt_player_settle = 10;
+bcombat_halt_player_break = 3;
 // How far from its slot (m) a member may take cover, and the leader from where it stands (§2.4 rule 4).
 bcombat_halt_radius = [8, 6];
 // The longest halt move (m). A member farther than its radius from its slot is not at its slot (the engine's formation
@@ -35,6 +41,9 @@ bcombat_halt_threat_memory = 60;
 
 // The maintenance tick asks this for every local AI soldier in COMBAT, after the combat actions and before the
 // initiative layer. Returns "move" when it started a cover move, else "".
+// In a player's squad (roadmap A10) the player's orders lead: a soldier with an order of its own keeps it (below, and
+// can_move_to_cover's player-led rules: no STOP, no Move to a post, no busy order), and a new order ends its hold
+// (the CommandChanged release). It needs bcombat_allow_player_group_cover as well, as player-led cover always does.
 bcombat_fnc_halt_try = {
 	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]], ["_holdingCover", false, [false]]];
 
@@ -43,7 +52,7 @@ bcombat_fnc_halt_try = {
 	if !(
 		[_unit] call bcombat_fnc_is_ai_unit
 		&& { behaviour _unit == "COMBAT" }
-		&& { !([_unit] call bcombat_fnc_is_player_led) }
+		&& { bcombat_player_squad_halt_cover || { !([_unit] call bcombat_fnc_is_player_led) } }
 		&& { !([_unit] call bcombat_fnc_has_task) }
 		&& { [_unit, bcombat_task_prio_initiative, "move"] call bcombat_fnc_owner_may_act }
 		&& { vectorMagnitude (velocity _unit) < 0.5 }
@@ -55,8 +64,9 @@ bcombat_fnc_halt_try = {
 	private _grp = group _unit;
 	// Orders > formation > initiative: a member with an order of its own (an engine ATTACK, a doMove, a STOP) keeps it.
 	// One with no command follows its formation, whether or not the engine is planning a step to its slot just now.
+	// A player's squad: never its leader (bCombat does not move the player; with a real player is_ai_unit says so too).
 	if !(
-		_unit == leader _grp
+		(_unit == leader _grp && { !([_unit] call bcombat_fnc_is_player_led) })
 		|| { bcombat_cover_mode == 1 && { currentCommand _unit == "" || { [_unit] call bcombat_fnc_in_formation } } }
 	) exitWith { "" };
 	([_grp] call bcombat_fnc_group_halt_state) params ["_halted", "_epoch"];

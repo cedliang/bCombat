@@ -751,9 +751,18 @@ private _catMovement = ["bCombat", "Movement"];
 [
 	"bcombat_allow_halt_cover",
 	"CHECKBOX",
-	["Halt Cover", "When a squad halts in combat, each soldier in the open takes cover within a few metres of its formation slot (the leader near where it stands), facing the threat it knows, and rejoins when the squad moves on. Not for player-led squads."],
+	["Halt Cover", "When a squad halts in combat, each soldier in the open takes cover within a few metres of its formation slot (the leader near where it stands), facing the threat it knows, and rejoins when the squad moves on. Player-led squads only with Halt Cover for Player Squads."],
 	_catMovement,
 	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_player_squad_halt_cover",
+	"CHECKBOX",
+	["Halt Cover for Player Squads", "Halt Cover for the AI in a player's squad: once the player has stood still for about 10 seconds in combat, each soldier in the open with no order of its own takes cover within a few metres of its formation slot, and rejoins when the player walks off (about 3 metres), gives it an order, or the squad leaves combat. Needs Halt Cover and Allow Player-Led Micro-Cover."],
+	_catMovement,
+	false,
 	1
 ] call CBA_fnc_addSetting;
 
