@@ -803,15 +803,6 @@ private _catMovement = ["bCombat", "Movement"];
 ] call CBA_fnc_addSetting;
 
 [
-	"bcombat_allow_fatigue",
-	"CHECKBOX",
-	["Allow Vanilla Fatigue", "Keep Arma 3 vanilla fatigue enabled on AI units."],
-	_catMovement,
-	true,
-	1
-] call CBA_fnc_addSetting;
-
-[
 	"bcombat_fancy_moves",
 	"CHECKBOX",
 	["Allow Evasive Prone Rolls", "Occasionally play an evasive prone roll animation when under fire."],

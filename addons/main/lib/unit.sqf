@@ -74,10 +74,6 @@ bcombat_fnc_unit_setup_local = {
 		|| { _unit isKindOf "VirtualMan_F" }
 	) exitWith {};
 
-	if (!bcombat_allow_fatigue) then {
-		_unit enableFatigue false;
-	};
-
 	// Use the published baseline on locality gain, when current skills may still reflect suppression.
 	private _baseline = [_unit] call bcombat_fnc_snapshot_unit_skills;
 	_unit setVariable ["bcombat_skill", _unit getVariable "bcombat_skill_orig_scalar"];
