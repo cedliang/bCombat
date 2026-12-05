@@ -2,7 +2,8 @@
 // near its formation slot (the leader near where it stands) and holds it until the squad moves on. The fixture is a
 // leader and one member, BLUE so nobody fires, with an unarmed enemy 120 m north in the open. Walls are placed
 // relative to the member's slot once the squad has settled. Calls to halt_try run inside isNil, so the maintenance
-// tick cannot act between a case's set-up and its call.
+// tick cannot act between a case's set-up and its call. The solver's "hold" intent and the halt hold's threat memory
+// are in test_halt_cover_rules.
 
 private _savedDegrade = bcombat_degradation_distance;
 private _savedDangerMax = bcombat_danger_max_distance;
@@ -248,93 +249,6 @@ _rel = [_ldr, "released"] call BCT_ownerLastEntry;
 [_gone && { (_rel param [5, ""]) == "squad moving" }, format ["R4: a new waypoint should end the leader's hold (last entry %1)", [_ldr] call BCT_ownerLastEntry]] call BCT_assertTrue;
 private _goes = [{ currentCommand _ldr == "MOVE" || { vectorMagnitude (velocity _ldr) > 0.5 } }, 8, 0.1] call BCT_waitUntil;
 [_goes, format ["R4: the leader should take up its waypoint (command %1)", currentCommand _ldr]] call BCT_assertTrue;
-
-// S1. The solver's "hold" intent re-ranks like A1's "fight": with a tall wall and a low one both in the leash, it
-// takes the low one it can fire from, where "evade" takes the tall one.
-private _sBase = _base vectorAdd [60, 0, 0];
-private _sTall = createVehicle ["Land_Stone_8m_F", _sBase vectorAdd [-5, 3, 0], [], 0, "CAN_COLLIDE"];
-private _sLow = createVehicle ["Land_BagFence_Long_F", _sBase vectorAdd [5, 3, 0], [], 0, "CAN_COLLIDE"];
-{ _x setDir 0; } forEach [_sTall, _sLow];
-_cleanup append [_sTall, _sLow];
-private _solo = [west, _sBase] call BCT_spawnUnit;
-_solo allowDamage false;
-group _solo setBehaviour "COMBAT";
-_cleanup append [_solo, group _solo];
-[_solo, 8] call BCT_waitUnitInit;
-private _sEnemy = [east, _sBase vectorAdd [0, 120, 0]] call BCT_spawnUnit;
-_sEnemy disableAI "ALL";
-removeAllWeapons _sEnemy;
-_sEnemy allowDamage false;
-_cleanup append [_sEnemy, group _sEnemy];
-_solo reveal [_sEnemy, 4];
-[{ ([_solo, _sEnemy] call bcombat_fnc_get_threat_anchor) select 0 }, 8, 0.1] call BCT_waitUntil;
-private _sArea = [_sBase, 8, 8, 0, false];
-private _pick = {
-	params ["_intent"];
-	_solo setPosATL _sBase;
-	private _ret = [_solo, _sEnemy, [10, 10], _sArea, [], _intent] call bcombat_fnc_find_cover_pos;
-	if (isNil "_ret") exitWith { "nil" };
-	[["low", "tall"] select (((_ret select 0) distance2D _sTall) < ((_ret select 0) distance2D _sLow)), (_ret select 3) getOrDefault ["intent", ""]]
-};
-[["evade"] call _pick, ["tall", "evade"], "S1: evade should take the tall wall"] call BCT_assertEqual;
-[["hold"] call _pick, ["low", "hold"], "S1: hold should take the low wall it can fire from"] call BCT_assertEqual;
-// The leash: a wall farther than the area reaches is never a candidate.
-private _farArea = [_sBase vectorAdd [0, -20, 0], 8, 8, 0, false];
-_solo setPosATL (_sBase vectorAdd [0, -20, 0]);
-private _far = [_solo, _sEnemy, [30, 30], _farArea, [], "hold"] call bcombat_fnc_find_cover_pos;
-[isNil "_far" || { ((_far select 0) distance2D (_sBase vectorAdd [0, -20, 0])) <= 8.5 }, "S1: no spot outside the leash should be taken"] call BCT_assertTrue;
-
-// T1. A halt hold keeps a threat for 60 s, where an ordinary hold counts it lost after 10 s. The enemy is moved far
-// out of sight after the reveal, so the soldier's knowledge of it ages from the reveal.
-private _tBase = _base vectorAdd [-80, 0, 0];
-private _tGrp = createGroup [west, true];
-private _tLdr = _tGrp createUnit ["B_Soldier_F", _tBase, [], 0, "NONE"];
-private _tSub = _tGrp createUnit ["B_Soldier_F", _tBase vectorAdd [4, -4, 0], [], 0, "NONE"];
-{ _x allowDamage false; } forEach [_tLdr, _tSub];
-// The leader is pinned; the soldier may move, or its hold would be kept as "PATH lock" whatever the threat.
-_tLdr disableAI "PATH";
-_tGrp setBehaviour "COMBAT";
-_tGrp setCombatMode "BLUE";
-private _tEnemy = [east, _tBase vectorAdd [0, 80, 0]] call BCT_spawnUnit;
-_tEnemy disableAI "ALL";
-removeAllWeapons _tEnemy;
-_tEnemy allowDamage false;
-_cleanup append [_tLdr, _tSub, _tGrp, _tEnemy, group _tEnemy];
-{ [_x, 8] call BCT_waitUnitInit; } forEach [_tLdr, _tSub, _tEnemy];
-_tSub reveal [_tEnemy, 4];
-// Out of sight for good: the soldier's knowledge keeps the reveal's position and time and ages from there.
-sleep 0.5;
-_tEnemy setPosATL (_tBase vectorAdd [0, 1400, 0]);
-private _aged = [{
-	([_tSub, _tEnemy] call bcombat_fnc_get_target_knowledge) params ["_known", "_age"];
-	_known && { _age >= bcombat_cover_threat_lost_age + 1 }
-}, 25, 0.5] call BCT_waitUntil;
-[_aged, "T1 fixture: the soldier's knowledge of the hidden enemy should age past 10 s"] call BCT_assertTrue;
-private _tAsk = {
-	params ["_epoch"];
-	private _holds = false;
-	isNil {
-		[_tSub] call bcombat_fnc_task_clear;
-		if ([_tSub, "move"] call bcombat_fnc_owner_holds) then { [_tSub, "move"] call bcombat_fnc_owner_release; };
-		[_tSub, getPosATL _tSub, ["direct", "halt"] select (_epoch >= 0), _epoch] call bcombat_fnc_cover_begin;
-		[_tSub, _tLdr, getPosATL _tSub, []] call bcombat_fnc_cover_claim_move;
-		[_tSub] call bcombat_fnc_cover_end_move;
-		[_tSub, time - 1, time + 60, 1, _tEnemy] call bcombat_fnc_cover_hold_begin;
-		_tSub setVariable ["bcombat_suppression_time", -1e6];
-		_tSub setVariable ["bcombat_suppression_level", 0];
-		[_tSub] call bcombat_fnc_task_rejoin;
-		_holds = [_tSub, "move"] call bcombat_fnc_owner_holds;
-	};
-	_holds
-};
-doStop _tSub;
-[{ currentCommand _tSub == "STOP" }, 2, 0.05] call BCT_waitUntil;
-private _tEpoch = ([_tGrp] call bcombat_fnc_group_halt_state) select 1;
-[[_tEpoch] call _tAsk, format ["T1: a halt hold should keep a threat seen 11 s ago (last entry %1)", [_tSub] call BCT_ownerLastEntry]] call BCT_assertTrue;
-doStop _tSub;
-[{ currentCommand _tSub == "STOP" }, 2, 0.05] call BCT_waitUntil;
-[[-1] call _tAsk, "T1: an ordinary hold should count the same threat lost"] call BCT_assertFalse;
-[([_tSub, "released"] call BCT_ownerLastEntry) param [5, ""], "threat lost", "T1: the ordinary hold should end as threat lost"] call BCT_assertEqual;
 
 bcombat_allow_halt_cover = _savedAllow;
 bcombat_cover_mode = _savedMode;
