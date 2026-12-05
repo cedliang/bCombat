@@ -12,6 +12,7 @@
 //                   initiative attempts per soldier by outcome (fire, suppressive burst, peek shift,
 //                   handback, nothing viable). Read from bcombat_initiative, so always 0 on builds without it
 //   <side>IniExposed fraction of exposed samples spent in an initiative task (task priority 0)
+//   <side>Smoke     smoke grenades thrown per soldier
 // In the "vanilla" scenario only west runs bCombat (bcombat_allowed_sides = [west]), so west's
 // numbers compare the two builds against an unchanged opponent.
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
@@ -92,10 +93,17 @@ private _coverLine = [
 
 	BCB_shots = createHashMap;
 	BCB_lastShot = createHashMap;
+	BCB_smokes = createHashMap;
 	private _firstShot = createHashMap;
 	{
 		_x params ["_w", "_e"];
-		{ [_x] call BCB_trackShots; } forEach (_w + _e);
+		{
+			[_x] call BCB_trackShots;
+			_x addEventHandler ["FiredMan", {
+				params ["_who", "", "", "", "_ammo"];
+				if ((toLowerANSI _ammo) find "smoke" >= 0) then { BCB_smokes set [netId _who, (BCB_smokes getOrDefault [netId _who, 0]) + 1]; };
+			}];
+		} forEach (_w + _e);
 		// One sighting each way starts contact in every trial at the same moment.
 		(leader (_w select 0)) reveal [leader (_e select 0), 1.5];
 		(leader (_e select 0)) reveal [leader (_w select 0), 1.5];
@@ -168,6 +176,7 @@ private _coverLine = [
 			private _maxIdle = 0;
 			private _shots = 0;
 			private _iniExposed = 0;
+			private _smokes = 0;
 			private _iniCounts = createHashMapFromArray [["fire", 0], ["suppress", 0], ["shift", 0], ["handback", 0], ["", 0]];
 			{
 				(_stats get (netId _x)) params ["_idleS", "", "_maxS", "_aliveN", "_expN", "_iniExpN"];
@@ -177,6 +186,7 @@ private _coverLine = [
 				_iniExposed = _iniExposed + _iniExpN;
 				_maxIdle = _maxIdle + _maxS;
 				_shots = _shots + (BCB_shots getOrDefault [netId _x, 0]);
+				_smokes = _smokes + (BCB_smokes getOrDefault [netId _x, 0]);
 				{ _iniCounts set [_y, (_iniCounts getOrDefault [_y, 0]) + 1]; } forEach (_iniLog get (netId _x));
 			} forEach _units;
 			private _n = count _units;
@@ -192,7 +202,8 @@ private _coverLine = [
 				[_key + "IniShift", ((_iniCounts get "shift") / _n) toFixed 2],
 				[_key + "IniHand", ((_iniCounts get "handback") / _n) toFixed 2],
 				[_key + "IniNone", ((_iniCounts get "") / _n) toFixed 2],
-				[_key + "IniExposed", (_iniExposed / (_exposed max 1)) toFixed 2]
+				[_key + "IniExposed", (_iniExposed / (_exposed max 1)) toFixed 2],
+				[_key + "Smoke", (_smokes / _n) toFixed 2]
 			];
 			if (_damage) then {
 				_pairs pushBack [_key + "Alive", { alive _x } count _units];
@@ -208,6 +219,7 @@ private _coverLine = [
 } forEach _scenarios;
 
 BCB_shots = nil;
+BCB_smokes = nil;
 BCB_lastShot = nil;
 bcombat_allowed_sides = _savedSides;
 bcombat_degradation_distance = _savedDetail;

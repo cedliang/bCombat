@@ -93,12 +93,19 @@ bcombat_fnc_react_safe_ambush = {
 	};
 };
 
+// Chance (0-100) that a soldier under fire reaches for smoke. It rises with suppression: a pinned soldier
+// smokes, one taking a stray round mostly runs for the cover it found (roadmap A6).
+bcombat_fnc_smoke_chance = {
+	params [["_unit", objNull, [objNull]]];
+	25 + 0.75 * (((_unit getVariable ["bcombat_suppression_level", 0]) max 0) min 100)
+};
+
+// No day/night gate: smoke blocks night-vision sight lines as well as daylight ones (roadmap A6).
 bcombat_fnc_react_smoke = {
 	params [["_unit", objNull, [objNull]], ["_shooter", objNull, [objNull]], ["_dist", 0, [0]]];
 
 	if !(
 		bcombat_allow_smoke_grenades
-		&& { sunOrMoon != 0 }
 		&& { time - (_unit getVariable ["bcombat_smoke_grenades_checktime", 0]) > 1 }
 	) exitWith { false };
 
@@ -109,7 +116,7 @@ bcombat_fnc_react_smoke = {
 	if (
 		!([_unit] call bcombat_fnc_has_reactive_task)
 		&& { random 1 <= ((_unit skill "general") ^ 0.5) }
-		&& { random 100 > (_unit getVariable ["bcombat_suppression_level", 0]) }
+		&& { random 100 < ([_unit] call bcombat_fnc_smoke_chance) }
 		&& { _dist > 50 }
 		&& { ([_unit, "smoke"] call bcombat_fnc_find_throwable_muzzle) != "" }
 		&& { _unit == leader _unit || { _unit == formLeader _unit } || { vectorMagnitude (velocity _unit) < 3 } }
