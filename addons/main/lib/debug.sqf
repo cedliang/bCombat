@@ -147,7 +147,15 @@ bcombat_fnc_debug_unit_sample = {
 		_cmd = format ["STOP (%1)", _stopLabel];
 	} else {
 		if (getForcedSpeed _unit == 0 && { [_unit] call bcombat_fnc_is_stopped }) then {
-			_pauseLabel = " | paused to fire";
+			// Roadmap C1: "short" is one close burst, "full" the long-standing pause.
+			private _kind = (_unit getVariable ["bcombat_fire_state", createHashMap]) getOrDefault ["pauseKind", "full"];
+			_pauseLabel = format [" | paused to fire (%1)", _kind];
+		} else {
+			// Roadmap C1: an engagement that chose not to stop this soldier on the move, in the last 3 s.
+			(_unit getVariable ["bcombat_fire_move", [-100, 0]]) params ["_moveTime", "_moveDist"];
+			if (_task == "bcombat_fnc_task_fire" && { time - _moveTime <= 3 }) then {
+				_pauseLabel = format [" | fire on the move %1m %2m/s", _moveDist, (vectorMagnitude velocity _unit) toFixed 1];
+			};
 		};
 	};
 	private _level = _unit getVariable ["bcombat_suppression_level", 0];

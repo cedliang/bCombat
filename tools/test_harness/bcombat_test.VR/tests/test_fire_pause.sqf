@@ -92,6 +92,11 @@ private _cases = [
 	private _kind = if (_paused) then { _state getOrDefault ["pauseKind", "full"] } else { "" };
 	[_kind, _expect, format ["%1: pause kind (onTheMove=%2 speed=%3 speedMode=%4)", _tag, [_u] call bcombat_fnc_is_on_the_move, (vectorMagnitude velocity _u) toFixed 1, speedMode _grp]] call BCT_assertEqual;
 
+	// The dev overlay's label names the outcome (bcombat_fnc_debug_unit_sample, sampled where the soldier is local).
+	private _label = ([_u] call bcombat_fnc_debug_unit_sample) select 1;
+	private _want = ["fire on the move", format ["paused to fire (%1)", _expect]] select (_expect != "");
+	[_want in _label, format ["%1: the overlay label should say '%2' (label=%3)", _tag, _want, _label]] call BCT_assertTrue;
+
 	switch (_expect) do {
 		case "": {
 			// Never stopped by bCombat while the task runs, and still walking.

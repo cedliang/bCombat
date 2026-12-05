@@ -661,6 +661,8 @@ bcombat_fnc_task_fire_engage = {
 				[_unit, _enemy, _dist, _mgun] call bcombat_fnc_fire_pause_kind
 			};
 			if (_kind == "") exitWith {
+				// For the dev overlay (bcombat_fnc_debug_unit_sample): the decision leaves no state of its own behind.
+				_unit setVariable ["bcombat_fire_move", [time, round _dist]];
 				[{ format ["C1 fire on the move unit=%1 enemy=%2 dist=%3 speedMode=%4", _unit, _enemy, round _dist, speedMode (group _unit)] }, 6] call bcombat_fnc_debug;
 			};
 			private _short = _kind == "short";
