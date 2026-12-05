@@ -1,4 +1,4 @@
-# bCombat v1.21
+# bCombat v1.22
 
 **bCombat** is an infantry AI enhancement mod for **Arma 3 (2.22+)** supporting Singleplayer, Hosted Multiplayer, Dedicated Server, Headless Clients (HC), Zeus, and Join-in-Progress (JIP). It requires **CBA_A3**.
 
@@ -69,7 +69,7 @@ bCombat registers all settings via **CBA Settings** (`CBA_fnc_addSetting`) durin
   - Move overrides into `userconfig/cba_settings.sqf` (or Eden Addon Options) — see `config.sqf.example` for copy-paste examples.
 - **Startup log & diagnostics**:
   - Every instance emits a startup line in the RPT with an explicit role tag (`SP`, `HOST`, `DEDICATED`, `HC`, or `CLIENT`):
-    `[bcombat] role=DEDICATED version=1.21 config=CBA enable=true detector=native debugEnable=true debugChat=false debugLevels=[0] filePatching=false`
+    `[bcombat] role=DEDICATED version=1.22 config=CBA enable=true detector=native debugEnable=true debugChat=false debugLevels=[0] filePatching=false`
   - To monitor perception, turn on **Enable Debug Logging** and include `3` in **Debug Levels** on the machine that owns the AI. Filter its RPT for `T8`. The fire-task and danger messages show the VIEW score (above `0.5` permits direct fire). Suppression and frag messages show seconds since the soldier last saw or took fire from the contact (`-1` means no personal sighting or threat timestamp) and the engine's estimated position error in metres. At 12 seconds bCombat stops using that memory to start suppression or select a frag target. The contact message shows whether a detection counted as first contact.
   - To see why a soldier took, held or left cover, include `70` in **Debug Levels** on the machine that owns the AI and filter its RPT for `L70`. Each line is one decision: requested (by what: incoming fire, a hit, a request or a halt; and for what: "evade" for the most protective cover, "fight" for cover it can fire from, followed by the stance it can fire from there, such as "fight Up"), moving, abandoned, arrived, holding, released or retained, with the command bCombat issued and the reason (a hold ends on "threat lost", "order resumed", "leader moved off", "covered" when a squadmate's fire covers the run back to a leader who moved off, "squad moving" or "combat over" for halt cover, or a cap or new order; "waiting for cover" means the soldier waits for that fire before an exposed run back). Hearing scouts log their move to the heard position and its end the same way. With **Developer Visual Overlays** on, the soldier's overhead label shows the newest one for 20 seconds. The last ten are kept per soldier on that machine, with or without debug logging.
   - **Compatibility note**: Legacy `bDetect`, custom `HandleDamage`/`Killed` damage handlers, and custom surrender/fleeing scripts have been removed. Remove any obsolete `bdetect_*`, `bcombat_ballistics_native_handler`, `bcombat_damage_multiplier`, `bcombat_allow_friendly_capped_damage`, `bcombat_allow_fleeing`, or `bcombat_allow_surrender` overrides from `cba_settings.sqf`.
@@ -103,7 +103,7 @@ hemtt utils pbo inspect .hemttout/build/addons/bcombat_main.pbo
 2. Remove any older `bcombat.pbo` from that `addons/` directory so both PBOs do not register `CfgPatches.bcombat`.
 3. Restart the Arma 3 server after swapping PBOs.
 4. **Smoke test**:
-   - Start a mission and confirm the RPT logs `[bcombat] role=DEDICATED version=1.21 config=CBA ... detector=native debugEnable=true debugChat=false` (and `role=HC ... debugChat=false` on Headless Clients).
+   - Start a mission and confirm the RPT logs `[bcombat] role=DEDICATED version=1.22 config=CBA ... detector=native debugEnable=true debugChat=false` (and `role=HC ... debugChat=false` on Headless Clients).
    - Override settings via `userconfig/cba_settings.sqf` (for example `bcombat_debug_levels_str = "0, 9";` or `force bcombat_degradation_distance = -1;`) and confirm the RPT reflects the updated values across Server and HC.
    - Use server-owned or HC-owned AI on both sides when testing suppression.
 

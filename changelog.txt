@@ -1,5 +1,5 @@
-Unreleased
-----------
+v1.22
+-----
 
 * Cover:
   * A soldier who reaches cover now stays there while the fire lasts, instead of running back to formation after 3–6 s (12 s at most). It leaves once it has had a few seconds without incoming fire (4–6 s, shorter for bolder soldiers) and is no longer badly suppressed, and then only when it has lost sight of every enemy or its squad leader has moved off. It follows a leader who has moved 10 m off even while the fire lasts. A soldier on an ordered move (such as a squad leader following a mission `doMove`) goes on as soon as the fire has paused. A hold lasts at most 30 s (15 s for a leader on an ordered move), and the existing leash still brings it back if the squad leaves it behind.

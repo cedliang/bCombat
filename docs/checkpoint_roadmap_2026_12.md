@@ -161,7 +161,7 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
   - Add a **friendly-in-lane penalty** for Fight/Hold (feeds E2).
 - **Notes**: keep one solver with several weight tables. The solver already returns `class`/`height` metadata, so the intent mostly reweights existing candidates. It needs very few new raycasts: one VIEW check per finalist only.
 
-**Status: ✅ Done on branch `roadmap_a1` (December 2026), not yet playtested.** Plan, implementation notes and results below.
+**Status: ✅ Done on branch `roadmap_a1` (December 2026), playtested with A3, A5 and A10's halt cover on `roadmap_a5` and released in 1.22.** Plan, implementation notes and results below.
 
 **A1: implementation plan (December 2026).**
 
@@ -247,7 +247,7 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 - **Verify**: that the projectile object is still valid with a meaningful velocity at EH time, including for ricochets.
 - **Impact**: ambushes start to look right. Soldiers dive to the *correct* side of the wall before they ever see the shooter.
 
-**Status: ✅ Done on branch `claude/a3-fire-bearing-ca2ae8` (rebased onto `roadmap_a1`, A1 included), not playtested.** Probe, plan, implementation notes and results below.
+**Status: ✅ Done on branch `claude/a3-fire-bearing-ca2ae8` (rebased onto `roadmap_a1`, A1 included), playtested on `roadmap_a5` and released in 1.22.** Probe, plan, implementation notes and results below.
 
 **A3: engine probe (December 2026).** A temporary VR test (`test_a3_probe`, not committed) on the 2.22 dedicated server with HC1, logging every `Suppressed` event in full:
 
@@ -326,7 +326,7 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 - **Why `formationPosition`**: anchoring to the slot, not the soldier's current position, keeps the formation shape recognisable and makes the rejoin a ~1–8 m move instead of a re-plan.
 - **Shared helper**: `bcombat_fnc_leash_area(unit, intent)` returns the allowed area for any reposition, derived from the §2.4 hierarchy. A2, A4, A5 and C3 all call it. It replaces the ad-hoc `_area` construction in `react_cover` (`:166-172`).
 
-**Status: ✅ Done on branch `roadmap_a5` (December 2026), not yet playtested.** Plan, implementation notes and results below.
+**Status: ✅ Done on branch `roadmap_a5` (December 2026), playtested by the maintainer and released in 1.22.** Plan, implementation notes and results below.
 
 **A5: implementation plan (December 2026).**
 
@@ -461,7 +461,7 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 - Opt-in setting (e.g. `bcombat_player_squad_halt_cover`): when the player halts in COMBAT/AWARE without issuing `STOP`, subordinates take A5 Hold positions around their slots and snap back on the player's next move. This is very visible in singleplayer, where "my squad stands in the open around me" is a top complaint.
 - Revisit the deferred **Engage-at-Will** item with CommandChanged-based order detection (B6), which makes respecting the player's order safer.
 
-**Status: ✅ Halt cover (the first bullet) done on branch `roadmap_a5`, folded into A5 (December 2026), default off, not yet playtested. ⏳ Engage-at-Will (the second bullet) open, waiting on B6.**
+**Status: ✅ Halt cover (the first bullet) done on branch `roadmap_a5`, folded into A5 (December 2026), default off, playtested and released in 1.22. ⏳ Engage-at-Will (the second bullet) open, waiting on B6.**
 
 **A10 halt cover: implementation notes (December 2026).** One commit on top of A5; it reuses A5's whole machinery (the search, the "hold" leash around the slot, the move, the hold and its releases) and changes only who may take it and when the squad counts as halted.
 

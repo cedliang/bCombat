@@ -3,9 +3,9 @@
 
 // 1. bcombat_init_done must already be true at mission start (no 1s post-init blind spot).
 [BCT_bootInitDoneImmediate, "bcombat_init_done should already be true on frame 0 of initServer.sqf"] call BCT_assertTrue;
-[bcombat_version, "1.21", "bcombat_version should be 1.21"] call BCT_assertEqual;
-[getText (configFile >> "CfgPatches" >> "bcombat" >> "versionStr"), "1.21", "CfgPatches versionStr should be 1.21"] call BCT_assertEqual;
-[getArray (configFile >> "CfgPatches" >> "bcombat" >> "versionAr"), [1, 21, 0], "CfgPatches versionAr should be [1, 21, 0]"] call BCT_assertEqual;
+[bcombat_version, "1.22", "bcombat_version should be 1.22"] call BCT_assertEqual;
+[getText (configFile >> "CfgPatches" >> "bcombat" >> "versionStr"), "1.22", "CfgPatches versionStr should be 1.22"] call BCT_assertEqual;
+[getArray (configFile >> "CfgPatches" >> "bcombat" >> "versionAr"), [1, 22, 0], "CfgPatches versionAr should be [1, 22, 0]"] call BCT_assertEqual;
 [getText (configFile >> "CfgPatches" >> "bcombat" >> "author"), "fabrizio_T", "CfgPatches author should be string fabrizio_T"] call BCT_assertEqual;
 [getNumber (configFile >> "CfgPatches" >> "bcombat" >> "requiredVersion"), 2.22, 0.001, "CfgPatches requiredVersion should be 2.22"] call BCT_assertNear;
 [isNil "bcombat_has_fireweapon_ai", "removed pre-2.22 bcombat_has_fireweapon_ai flag should be nil"] call BCT_assertTrue;
