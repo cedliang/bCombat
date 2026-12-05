@@ -275,7 +275,10 @@ bcombat_fnc_visibility_multiplier = {
 bcombat_fnc_reveal = {
 	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
 
-	if (!bcombat_allow_reveal || { isNull _unit } || { isNull _enemy } || { !local _unit } || { !alive _unit }) exitWith {};
+	if (
+		!bcombat_allow_reveal || { isNull _unit } || { isNull _enemy } || { !local _unit } || { !alive _unit }
+		|| { [_unit, _enemy] call bcombat_fnc_is_target_ignored }
+	) exitWith {};
 
 	private _visible = [_unit, _enemy] call bcombat_fnc_is_visible;
 	private _p = _unit getHideFrom _enemy;

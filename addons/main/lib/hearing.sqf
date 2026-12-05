@@ -56,6 +56,7 @@ bcombat_fnc_soundalert = {
 		if (
 			[_x] call bcombat_fnc_is_ai_unit
 			&& { _x == leader _x }
+			&& { _x checkAIFeature "HEARING" }
 			&& { [_x, _unit] call bcombat_fnc_is_enemy }
 		) then {
 			private _posDist = _pos distance _x;

@@ -213,6 +213,14 @@ bcombat_fnc_is_enemy = {
 	(side _unit1) getFriend (side _unit2) < 0.6
 };
 
+// True when the unit's group was told to ignore _target (`ignoreTarget`, 2.18). targetKnowledge carries the
+// flag as its 8th element (VR probe, December 2026); the engine also drops the group's knowledge of it.
+bcombat_fnc_is_target_ignored = {
+	params [["_unit", objNull, [objNull]], ["_target", objNull, [objNull]]];
+	if (isNull _unit || { isNull _target }) exitWith { false };
+	(_unit targetKnowledge _target) param [7, false]
+};
+
 bcombat_fnc_is_friendly = {
 	params [["_unit1", objNull, [objNull]], ["_unit2", objNull, [objNull]]];
 

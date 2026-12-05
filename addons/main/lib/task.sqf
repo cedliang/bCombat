@@ -168,6 +168,8 @@ bcombat_fnc_task_set = {
 
 	private _isFragThrow = _task == "bcombat_fnc_task_throw" && { (_args param [1, "frag"]) == "frag" };
 	if ((_task == "bcombat_fnc_task_fire" || _isFragThrow) && { !([_unit] call bcombat_fnc_may_open_fire) }) exitWith { false };
+	// Never fire or throw at a target the mission told the group to ignore.
+	if (_task in ["bcombat_fnc_task_fire", "bcombat_fnc_task_throw"] && { [_unit, _args param [0, objNull]] call bcombat_fnc_is_target_ignored }) exitWith { false };
 
 	if (_task == "bcombat_fnc_task_move_to_cover" && {
 		private _pos = (_args param [0, []]) param [0, []];
@@ -1148,6 +1150,7 @@ bcombat_fnc_task_fire = {
 		&& { alive _atarget }
 		&& { _mode == 1 }
 		&& { [_unit, _atarget] call bcombat_fnc_is_enemy }
+		&& { !([_unit, _atarget] call bcombat_fnc_is_target_ignored) }
 		&& { !([_unit, _atarget] call bcombat_fnc_lof_is_protected) }
 		&& { isNull (objectParent _atarget) || { !([_unit, objectParent _atarget] call bcombat_fnc_lof_is_protected) } }
 	) then {
@@ -1196,6 +1199,7 @@ bcombat_fnc_task_fire = {
 					isNull _curEnemy
 					|| { !alive _curEnemy }
 					|| { !([_unit, _curEnemy] call bcombat_fnc_is_enemy) }
+					|| { [_unit, _curEnemy] call bcombat_fnc_is_target_ignored }
 					|| { [_unit, _curEnemy] call bcombat_fnc_lof_is_protected }
 				) exitWith { true };
 

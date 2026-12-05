@@ -1444,6 +1444,7 @@ bcombat_fnc_suppress = {
 
 	if (!([_unit] call bcombat_fnc_is_ai_unit) || { isNull _enemy } || { !canFire _unit }
 		|| { !([_unit] call bcombat_fnc_may_open_fire) } || { [_unit] call bcombat_fnc_is_command_busy }
+		|| { [_unit, _enemy] call bcombat_fnc_is_target_ignored }
 	) exitWith { false };
 
 	if (_duration < 0) then {
