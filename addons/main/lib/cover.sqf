@@ -451,13 +451,17 @@ bcombat_fnc_cover_eval_outdoor = {
 
 	// Generate candidate leeward ASL points (up to 3 slots for elongated walls / large rocks so squadmates can share cover).
 	private _candidatePoints = [];
+	// A soldier walking in from beyond a wall's end stops up to a metre short of its destination, so a spot just inside
+	// the end leaves it at the edge of the lee or in the open (roadmap A5; the A8 lead). Keep spots on a long wall 1.5 m
+	// in from its ends.
+	private _endMargin = [0.55, 1.5] select (_maxDim >= 5);
 
 	if (_isElongated) then {
 		private _unitModel = _obj worldToModel (ASLToAGL _unitASL);
 		private _threatModel = if (_hasAnchor) then { _obj worldToModel (ASLToAGL _threatASL) } else { [] };
 
 		if (_dx >= _dy) then {
-			private _inset = (_hx - 0.55) max 0;
+			private _inset = (_hx - _endMargin) max 0;
 			private _anchorX = ((_unitModel select 0) max (_cx - _inset)) min (_cx + _inset);
 			private _side = if (_hasAnchor) then {
 				[1, -1] select ((_threatModel select 1) > _cy)
@@ -488,7 +492,7 @@ bcombat_fnc_cover_eval_outdoor = {
 				_candidatePoints pushBack _endASL;
 			};
 		} else {
-			private _inset = (_hy - 0.55) max 0;
+			private _inset = (_hy - _endMargin) max 0;
 			private _anchorY = ((_unitModel select 1) max (_cy - _inset)) min (_cy + _inset);
 			private _side = if (_hasAnchor) then {
 				[1, -1] select ((_threatModel select 0) > _cx)
