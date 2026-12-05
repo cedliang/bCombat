@@ -1,5 +1,7 @@
 # bCombat gameplay and engine modernisation roadmap
 
+> **Reconciled, now historical (truth pass, 5 December 2026, after 1.22).** Every proposal below maps to an item in [`checkpoint_roadmap_2026_12.md`](./checkpoint_roadmap_2026_12.md), or became one there (U2, U3), or was folded into one as a note (D1, D3, E5). Its §9 has the section-by-section mapping and the state of each at 1.22. Plan new work from the checkpoint roadmap. This document is kept for its reasoning and its test scenes. Its description of the code is from `a7605d5` (before 1.20) and is not kept up to date.
+
 **Checkpoint, 2 December 2026.** The baseline is `master` at `a7605d5`, with Arma 3 2.22 and CBA. The first scene I would use to judge changes is a squad reaching a low wall after spotting an enemy. A soldier whose formation slot is already sheltered stays there. An exposed neighbour takes the few steps to a free spot. Both move off when the leader does. Most of the geometry for that scene already exists. The decisions that need work are when to use it, how far to let a soldier stray from an order, and when to give control back. [Previous tactical roadmap](./tactical_roadmap.md) · [Earlier refactor](./refactor_roadmap.md)
 
 ## Where the old roadmap stands
