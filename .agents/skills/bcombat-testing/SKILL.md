@@ -50,13 +50,15 @@ Run tiers in order during any refactor:
    python3 tools/run_tests.py --no-build --hc -j 1 --repeat 10 --timeout 1500
 
    # Useful flags
-   python3 tools/run_tests.py --hc -j 4 --verbose --save-log /tmp/bcombat-test.rpt --timeout 120
+   python3 tools/run_tests.py --hc -j 4 --verbose --save-log /tmp/bcombat-test.rpt --timeout 400
    python3 tools/run_tests.py --no-build
    ```
 
    **Parallel Worker Sizing (`-j` / `--jobs` / `BCOMBAT_TEST_JOBS`)**:
-   - Each Arma 3 VR shard container uses ~1–1.5 GB RAM and ~1–2 logical CPUs (with isolated loopback networking, per-run content-hashed shard PBOs via injected `test_manifest.sqf`, and zero mutation of `tools/test_harness/bcombat_test.VR/`).
-   - For full test runs on multi-core, high-RAM workstations (e.g., 12 logical processors / 64 GB RAM), **prefer running in parallel with `-j 4` to `-j 6` (or `-j auto`, which picks `min(6, cpus // 2)`)** — cutting full Dedicated + HC suite wall-clock time from ~125s to ~40–45s.
+   - Each Arma 3 VR shard container uses ~1.1 GB RAM but little CPU: the engine simulates in real time, so a container averages 5–30 % of one core and peaks near one core in a firefight (measured December 2026 on 12 logical CPUs). Boot to `SUITE_START` takes ~18–20 s (engine init, ~6 s of it loading `CfgMovesMaleSdr`); `docker run` itself adds ~0.5 s and teardown ~1.5 s. Everything else is the tests' own in-mission time, ~750 s for the full suite.
+   - `run -j auto` picks `min(10, cpus)`. The full `--hc` suite (~750 s of tests) took 152 s at `-j 6`, 119 s at `-j 8`, 97 s at `-j 10` and 100 s at `-j 12` on a 12-thread host. Past 10 shards the longest single test sets the pace: `test_halt_cover` (~65–80 s) and the HC shard (`test_hc_locality`, ~65 s, plus HC1's boot). Keep every test under about a minute so it never becomes the critical path; split a longer one into topic files with a shared helper file (as `test_ownership`, `_rules`, `_fight` and `ownership_helpers.sqf` do).
+   - `ab -j auto` picks `min(16, cpus)`: benchmark wall clock is the scenario windows (~800 s for the full set), and spare pairs split them, so more workers cut it almost linearly down to the longest scenario (`bench_lull` `vanilla_180m_damage`, 120 s).
+   - `--timeout` defaults to twice each container's expected in-mission time plus boot margin (at least 120 s for `run`, 600 s for `ab`), from `timings.json` or the scenario windows. Pass it explicitly for `--repeat` runs, where concurrent copies run slower.
    - Shard balancing uses LPT (Longest-Processing-Time-First) bin-packing fed by measured durations cached in `.hemttout/test/timings.json`, and automatically colocates all HC-aware tests (`test_settings_init`, `test_hc_locality`, `test_mp_hearing`) onto a single HC-enabled shard with non-HC warmup tests ordered ahead of HC assertions.
    - When `--save-log PATH` is passed with `-j > 1`, `PATH` receives all shards in deterministic order separated by `===== SHARD i/N (...) =====` headers.
 
