@@ -39,6 +39,7 @@ The full procedure lives in [`.agents/skills/bcombat-testing/SKILL.md`](../.agen
   - Arma can switch a unit's combat mode back on its own; re-apply it while a hold-fire case waits (`test_tasks`).
   - A cover move must finish inside `task_move_to_cover`'s 10 s outdoor deadline, so keep detours short (`test_phase2_cover_stance`).
   - A task can end and a new task of the same kind start within one frame, so a poll for "no task of that kind" can miss the release. Wait on what the task is doing instead, such as its target (`test_t9_suppression` V08).
+  - An engagement can hold a walking soldier for a few seconds while it turns to the target and switches to COMBAT, so "it kept walking" flakes under load. Check what bCombat did (no pause, no `forceSpeed 0`) and leave the distance walked to a benchmark (`test_fire_pause`).
 - When an engine fact is uncertain (event parameters, command return values), a small probe test that logs the real values is a legitimate deliverable.
 
 ## Comparing builds (`run_tests.py ab`)

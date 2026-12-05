@@ -52,7 +52,7 @@ Checked against `master` @ `d25a065` (release 1.22): the code, `changelog.txt` a
 | B5 Network-free hearing | ⏳ Open | — |
 | B6 `CommandChanged` order awareness | ⏳ Started (1.21) | Used only to end a cover hold (B3a). A10's Engage-at-Will waits on the rest |
 | B7 State object & compile pipeline | ⏳ Open | — |
-| C1 Fire-pause rethink | ⏳ Open | The `forceSpeed 0` pause (`task.sqf:604-650`) is unchanged: riflemen 3 s (hard end 5–10 s), MGs 10–20 s (hard end 20–50 s). Needs §8 Q2 answered |
+| C1 Fire-pause rethink | ✅ Implemented on branch `roadmap_c1` (not playtested) | For a soldier on the move the pause follows the mission's speed mode: `LIMITED` unchanged, `FULL` none, `NORMAL` split by role (support weapons pause; riflemen only from cover, or one burst inside 50 m at most every 6 s). A soldier standing still pauses as before. `bench_advance`: paused time down 40–70 %, exposure and survival unchanged within noise. Vanilla `Stop_to_fire` left to B2 |
 | C2 Dispatch latency trim | ⏳ Partly done (1.20, E6) | The peek walk keeps targeting on. Open: evade sprints still disable TARGET/AUTOTARGET and `doWatch objNull` (`task.sqf:1299-1300`), the `sleep (random 0.1)` (`:1237`), synchronous dispatch |
 | C3 Direct hops | ⏳ Open | — |
 | C4 Crawl vs dash | ⏳ Open | — |
@@ -1042,7 +1042,7 @@ The original proposal, kept for reference:
 ### Theme C — Movement responsiveness
 
 #### C1. Fire-pause rethink ("stop to shoot only when it pays") — ★★★ · M · High
-**Status: ⏳ Open** (checked at 1.22: the pause is unchanged). Waiting on the maintainer's answer to §8 Q2.
+**Status: ✅ Implemented on branch `roadmap_c1` (December 2026), awaiting a playtest.** §8 Q2 answered: build the recommendation (role split, pause only from cover, scale by the mission's speed mode) and playtest it. Plan and results below.
 
 - **Today**: almost any engagement within 250 m ahead triggers `forceSpeed 0` (`task.sqf:604-650` at 1.22). A squad advancing into contact stops repeatedly.
 - **Proposal**:
@@ -1051,6 +1051,44 @@ The original proposal, kept for reference:
   - **Overwatch/MG role** → keep long pauses, now bounded by leader distance (existing) and by the "buddy covering" signal from A8.
   - **Halted group** → no `forceSpeed` needed. The soldier is in Hold posture already.
 - Decide together with B2 how vanilla `Stop_to_fire` is handled.
+
+**C1: implementation plan (December 2026).**
+
+- **Audit (checked at 1.22, before planning).** The pause is `bcombat_fnc_task_fire_engage` (`task.sqf:604-654`): any *visible* direct engagement stops the soldier with `forceSpeed 0` if it can reposition and almost any condition holds (slower than 3 m/s, assigned target, closer than 25 m, hidden, target within 75° of its facing, or within 250 m while near its formation leader). Riflemen 3 s (hard end 5–10 s), MGs 10–20 s (hard end 20–50 s), plus the optional MG overwatch. **But the roadmap's premise is partly wrong**: the commonest source of fire tasks, the danger queue's open-fire (`fsm.sqf:272-307`), skips a soldier whose `currentCommand` is `"MOVE"` unless the target is closer than 50 m (`is_command_busy [_unit, true]`), and every member of a squad on a MOVE waypoint reads `"MOVE"` (probe below). So a squad advancing into a contact that does not fire back is never paused by bCombat. The pause reaches a squad on the move through the reactions to incoming fire, which do not check for MOVE: return fire (`react_return_fire`, mode 2), return fire on a hit (`eh_hit`), squadmates' watch-six (`react_watch_six`), the CQB radar, and danger engagements inside 50 m.
+- **Probe (VR, December 2026, temporary `test_probe_c1`).** A six-man AI squad on a MOVE waypoint 400 m north, COMBAT/YELLOW, with an armed, hold-fire, invulnerable enemy 180 m ahead, sampled every second for 40 s:
+  - Every member read `currentCommand "MOVE"`; members `FORMATION PLANNED` with the slot 0–40 m away, the leader `LEADER PLANNED` with the waypoint's distance. A member waiting for the formation read `FORMATION PLANNED` with its slot 0–2 m away.
+  - bCombat started no fire task in any run, yet the squad fired 145–223 rounds: the engine engaged on its own.
+  - The squad stood still in 62–79 % of samples and advanced 24–45 m in 40 s, about the same with bCombat off (24–26 m, 79–81 % still) as on (30–33 m, 70–75 %). Without any enemy it still stood 54 % of the time (61.6 m): the native Formation FSM's COMBAT bounding. So in this scene the stall is the engine's, not bCombat's.
+  - With bCombat off, members switched to `currentCommand "ATTACK"` with `expectedDestination` 0 m away and stood.
+- **What C1 changes**, for a soldier **on the move** only (moving at 1 m/s or more, or with an engine-planned destination, `LEADER PLANNED`/`LEADER DIRECT`/`FORMATION PLANNED`, more than 5 m away; new `bcombat_fnc_is_on_the_move`, `lib/movement.sqf`). A soldier standing still keeps today's pause: it loses no ground, and the pause keeps it from wandering off mid-burst. The kind of pause is decided when the pause would start (`bcombat_fnc_fire_pause_kind`, `lib/task.sqf`) and read from the group's speed mode, which bCombat only reads:
+  - `LIMITED`: today's pause (a deliberate advance).
+  - `FULL`: no pause; the soldier fires on the move (a hurried advance).
+  - `NORMAL` (the default): a support weapon (an MG, or every soldier when *Overwatch Eligible Units* is "All units") keeps today's pause and overwatch. A rifleman pauses fully only if it is in cover against the target (`unit_in_cover`), pauses for one burst (`bcombat_fire_pause_short`, 1.5 s; hard end 2.5 s) if the target is closer than `bcombat_fire_pause_close` (50 m) and it has not burst in the last `bcombat_fire_pause_short_gap` (6 s), and otherwise keeps moving and fires on the move.
+- **Not in C1, and why.**
+  - *Stepping to a fighting position first.* The only move bCombat has is `task_move_to_cover`, which turns targeting off for the run (C2): a step there in the middle of an engagement would blind the soldier. Left to A4 (Fight cover) and C2. In COMBAT the native Formation FSM already moves formation members cover to cover, and the pause no longer freezes them in the open.
+  - *The halted group.* Its soldiers are not on the move, so they keep today's pause.
+- **Guards.** Unchanged: the pause still needs `can_reposition` and `may_open_fire`, saves and restores the speed through `bcombat_stop_ai_state`, and ends on every existing exit path. Only the decision changes; no new command site.
+- **Tests.** New `test_fire_pause`: the on-the-move predicate, and for a soldier on the move against a visible enemy: no pause in the open beyond 50 m (and it keeps walking), a short pause inside 50 m that ends by itself, a full pause behind cover, a full pause for an MG, LIMITED → full, FULL → none even close, a soldier standing still → full; the speed cap restored each time.
+- **Benchmark.** New `bench_advance`: a six-man squad on a MOVE waypoint advancing on an enemy fire team that fires back from behind low walls 200 m away, past scattered cover, at NORMAL, LIMITED and FULL, invulnerable, plus a NORMAL run with damage. Metrics: advance, still and paused fractions, rounds, exposure, exposed-and-still, idle, and survivors in the damage run.
+
+**C1: implemented (December 2026).** As planned, with one addition and one item left out:
+
+- **Added: a gap after a burst.** Inside 50 m the danger queue starts a new fire task on a soldier on the move as soon as the last one ends, and each new task chose "short" again, so bursts chained into a near-standing halt. After a burst the soldier now fires on the move for `bcombat_fire_pause_short_gap` (6 s) before it may burst again (unit variable `bcombat_fire_short_time`, local, not carried across a locality change: a transferred soldier may burst at once).
+- **Left out: vanilla `Stop_to_fire`.** bCombat's `fsmDanger` override still replaces vanilla `danger.fsm`, so it does not run. It is B2's to decide when the override goes.
+- **Tests.** `test_fire_pause` passed 10 copies in parallel (10/10), and the full `--hc -j auto` suite passed (30/30, zero script errors, `test_hc_locality` passed). The test checks what bCombat does: the pause kind, `forceSpeed 0`, the release, the gap and the restored speed. It only logs how far the soldier walked. In 1 run of 10 the engagement itself held a walking soldier for a few seconds (turning to the target, switching to COMBAT), so the walk is the benchmark's to measure. Across the ten runs the C1a soldier walked 1.9–12.7 m in the 4 s after the engagement started.
+- **A/B against master** (`bench_advance`; 4 repeats × 2 trials, then the LIMITED control and the damage run again at 6 repeats × 2 trials, marked ²). Means, base → head:
+
+  | Scenario | wPaused | wStill | wExposed | wExpStill | wAdvance (m) | wShots | eShots | Survivors W / E |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | advance_normal | 0.07 → 0.04 | 0.60 → 0.58 | 0.31 → 0.33 | 0.20 → 0.19 | 56.5 → 54.3 | 17.2 → 15.4 | 9.8 → 10.1 | — |
+  | advance_full | 0.07 → 0.02 | 0.57 → 0.53 | 0.36 → 0.26 | 0.24 → 0.15 | 68.3 → 68.5 | 19.8 → 11.3 | 21.1 → 12.5 | — |
+  | advance_limited² (code path unchanged) | 0.09 → 0.07 | 0.61 → 0.62 | 0.33 → 0.30 | 0.21 → 0.19 | 53.3 → 50.9 | 13.9 → 16.9 | 9.1 → 9.0 | — |
+  | advance_normal_damage² | 0.06 → 0.02 | 0.59 → 0.57 | 0.33 → 0.33 | 0.21 → 0.19 | 64.0 → 68.3 | 16.9 → 16.2 | 10.8 → 10.7 | 5.00 → 5.25 / 2.75 → 2.75 |
+
+  - **Noise.** LIMITED runs the same code on both builds, yet its first run differed by +0.12 in exposure and −9 m in advance. The damage run's first pass showed +0.15 exposure and −16 m. At 12 trials it came out level. Differences below those sizes are noise.
+  - **What changed.** Paused time fell by 40–70 % at NORMAL and to almost none at FULL. Exposure, exposed-and-still and survival did not get worse. At FULL the squad stood exposed less (0.24 → 0.15) and both sides fired fewer rounds. The squad fires on the move instead of stopping to trade fire, and west idle time rose slightly (0.29 → 0.35, inside noise). A mission that picks FULL is asking for that trade.
+  - **What did not change.** West soldiers stand still in about 60 % of samples on both builds. As C1's probe found, nearly all of that is the native Formation FSM's COMBAT bounding, not bCombat. The advance distance is the engine's, and C1 does not move it.
+- **Needs a playtest:** how a NORMAL squad advancing into contact feels with riflemen firing on the move, the close-range burst rhythm, whether MG overwatch still reads as covering fire, and player-led squads (a rifleman under a player no longer stops in the open beyond 50 m).
 
 #### C2. Dispatch latency trim — ★★ · S · High
 
@@ -1476,7 +1514,7 @@ flowchart LR
 **Progress at 1.22 (truth pass, 5 December 2026).** The ownership step and the core of Wave 2 are done: B3a with the H2 slice (1.21), then A1, A3, A5 with A10's halt cover, and A8 (1.22). E6 from Wave 4 shipped first (1.20). Wave 1 is mostly *not* done. Only A6's ordering, parts of C2 and C5, and H1's build-against-build half have landed, and most of A2 landed through other items (§0.1). Of Wave 2, C1, A4, D1 and A11 are open. The diagram marks what is done.
 
 **Next, in order (truth pass recommendation):**
-1. **C1, fire-pause rethink.** It is the largest self-inflicted stall left (§2.5's first row), confidence is High, and the only blocker is §8 Q2: should advancing squads feel more assault-forward, or is stop-and-shoot part of bCombat's identity? Its benchmark should be an advancing squad meeting contact, judged by idle time, shots fired, exposure and time stalled with a MOVE order. Time to contact is context, not a target (U1's note on static fights).
+1. **C1, fire-pause rethink.** It is the largest self-inflicted stall left (§2.5's first row), confidence is High, and the only blocker is §8 Q2: should advancing squads feel more assault-forward, or is stop-and-shoot part of bCombat's identity? Its benchmark should be an advancing squad meeting contact, judged by idle time, shots fired, exposure and time stalled with a MOVE order. Time to contact is context, not a target (U1's note on static fights). *Done on branch `roadmap_c1` (December 2026), awaiting a playtest. The audit corrected the premise: bCombat's pause reached a squad on the move mostly through return fire and engagements inside 50 m, and most of an advancing squad's standing time is the native Formation FSM's bounding (C1's notes).*
 2. **A Wave 1 sweep, one commit per item, behaviour and mechanics kept apart.** Behaviour: A6's inverted roll and `sunOrMoon` gate, and D3. Mechanical: G1 (`HEARING`, `ignoreTarget`), G4 (`enableFatigue`), H4 (aliases) and C2's `sleep (random 0.1)`. Each is size S with High confidence.
 3. **D1, then A4.** D1's alertness channel is A4's trigger, and D1 also removes the accuracy penalty on first sighting.
 4. **A2's branch, in parallel with any of the above.** It depends on none of them. The clear gains are the casualty trigger (time to protection 6.7 s → 1.6 s in `bench_evasive_cover`'s `casualty_20m`) and the slot leash. The route rule and the crouch fallback came from trying to keep A2's reach rule without making soldiers take cover less. A playtest decides whether to merge the branch whole, merge only the triggers, or drop it.
@@ -1542,7 +1580,7 @@ The BI wiki refused automated fetches during this research. Exact parameters mar
 ## 8. Open questions for the maintainer
 
 1. **Default aggressiveness of pre-emptive cover (A4/A5)**: default-on for AI-led groups, with player squads opt-in (A10)? That is my recommendation. *Settled for A5 (December 2026)*: halt cover is on by default for AI-led squads (`bcombat_allow_halt_cover`) and opt-in for player squads (`bcombat_player_squad_halt_cover`). A4 is still open.
-2. **Fire pauses (C1)**: is a more "assault-forward" feel desired for advancing squads, or is the current stop-and-shoot rhythm part of bCombat's identity?
+2. **Fire pauses (C1)**: is a more "assault-forward" feel desired for advancing squads, or is the current stop-and-shoot rhythm part of bCombat's identity? *Answered (December 2026)*: both, chosen by the mission's speed mode. `LIMITED` keeps the stop-and-shoot rhythm, `FULL` fires on the move, and `NORMAL` splits by role: support weapons keep pausing, riflemen pause only from cover or for one close burst (C1, built on branch `roadmap_c1`, awaiting a playtest).
 3. **B2 packaging**: is shipping two PBOs (core + optional `danger.fsm`) acceptable for distribution (Workshop and servers)?
 4. **A9**: is an optional config-tuning PBO for the native Formation FSM in scope, given that it affects all AI globally while loaded?
 5. **T7**: delete the watcher after E2 lands, or keep it as deep-experimental?

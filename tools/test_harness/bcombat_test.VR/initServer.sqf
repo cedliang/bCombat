@@ -40,7 +40,8 @@ private _tests = [
 	["test_combat_stress", "tests\test_combat_stress.sqf"],
 	["test_fire_bearing", "tests\test_fire_bearing.sqf"],
 	["test_halt_cover", "tests\test_halt_cover.sqf"],
-	["test_halt_player_squad", "tests\test_halt_player_squad.sqf"]
+	["test_halt_player_squad", "tests\test_halt_player_squad.sqf"],
+	["test_fire_pause", "tests\test_fire_pause.sqf"]
 ];
 
 // Opt-in A/B benchmarks for `run_tests.py ab`. They measure behaviour and are never part of the
@@ -51,7 +52,8 @@ private _bench = [
 	["bench_cover_hold", "bench\bench_cover_hold.sqf"],
 	["bench_cover_intents", "bench\bench_cover_intents.sqf"],
 	["bench_fire_bearing", "bench\bench_fire_bearing.sqf"],
-	["bench_halt_cover", "bench\bench_halt_cover.sqf"]
+	["bench_halt_cover", "bench\bench_halt_cover.sqf"],
+	["bench_advance", "bench\bench_advance.sqf"]
 ];
 
 if (fileExists "bench_manifest.sqf") then {
