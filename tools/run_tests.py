@@ -55,6 +55,14 @@ TIMINGS_CACHE_PATH = TEST_OUT_DIR / "timings.json"
 DEFAULT_IMAGE = "ghcr.io/brettmayson/arma3server/arma3server:latest"
 DEFAULT_VOLUME = "bcombat_arma3_test"
 DEFAULT_TIMEOUT = 120
+
+
+def shard_timeout(explicit: int | None, est_seconds: float, floor: int, margin: int = 60) -> int:
+    """Per-container deadline: an explicit `--timeout` wins; otherwise twice the shard's expected
+    in-mission time plus boot margin, never below `floor`. A fixed default cut off long shards."""
+    if explicit is not None:
+        return int(explicit)
+    return max(floor, int(margin + 2.0 * max(0.0, est_seconds)))
 SUBCOMMANDS = {"run", "ab", "seed", "self-test"}
 
 # Tests that interact with Headless Client `HC1` when `--hc` is enabled.
@@ -68,25 +76,40 @@ HC_TESTS: tuple[str, ...] = (
 
 # Baseline test weights (seconds) for LPT shard balancing before timings.json is populated.
 DEFAULT_TEST_WEIGHTS: dict[str, float] = {
-    "test_initiative": 55.0,
-    "test_initiative_guards": 43.0,
-    "test_phase2_cover_stance": 30.0,
-    "test_perception": 23.0,
-    "test_lof_safety": 22.0,
-    "test_tasks": 17.0,
+    # Measured in-mission seconds (December 2026, a -j 12 run); used until timings.json has a value.
+    "test_halt_cover": 81.5,
+    "test_hc_locality": 67.0,
+    "test_initiative": 62.0,
+    "test_lof_safety": 53.5,
+    "test_halt_player_squad": 52.5,
+    "test_initiative_guards": 46.5,
+    "test_ownership": 44.5,
+    "test_ownership_fight": 43.0,
+    "test_task_invariants": 41.0,
+    "test_phase2_cover_stance": 40.5,
+    "test_t9_suppression": 38.0,
+    "test_fire_pause": 31.0,
+    "test_cover_hold": 27.0,
+    "test_perception": 24.0,
+    "test_tasks": 20.0,
+    "test_combat_stress": 17.5,
+    "test_ownership_rules": 15.0,
     "test_throwables": 14.0,
+    "test_halt_cover_rules": 11.5,
+    "test_cover_intents": 11.0,
     "test_suppression_fsm": 11.0,
-    "test_mp_hearing": 7.0,
+    "test_mp_hearing": 7.5,
+    "test_evasive_cover": 7.0,
+    "test_fire_bearing": 6.0,
     "test_hold_fire": 6.0,
-    "test_native_cause9": 2.0,
-    "test_cover_geometry": 2.0,
-    "test_hc_locality": 2.0,
-    "test_smoke_init": 1.0,
-    "test_settings_init": 1.0,
+    "test_native_cause9": 2.5,
     "test_mission_compat": 1.0,
-    "test_degradation": 0.5,
+    "test_smoke_init": 0.9,
+    "test_cover_geometry": 0.8,
+    "test_waypointless_movement": 0.6,
     "test_danger_queue": 0.5,
-    "test_waypointless_movement": 0.5,
+    "test_degradation": 0.5,
+    "test_settings_init": 0.5,
 }
 DEFAULT_UNKNOWN_TEST_WEIGHT = 5.0
 HC_BOOT_OVERHEAD_WEIGHT = 4.0
@@ -106,6 +129,12 @@ RE_REGISTERED_BENCH = re.compile(r'\[\s*"(bench_[A-Za-z0-9_]+)"\s*,\s*"bench\\[^
 RE_BENCH_ROW = re.compile(r'\[BCOMBAT_BENCH\]\s+(.+?)"?\s*$')
 BENCH_ID_KEYS: tuple[str, ...] = ("bench", "scenario", "trial", "rep")
 DEFAULT_AB_TIMEOUT = 600
+# `ab -j auto`: benchmark containers sit mostly idle waiting on real-time scenario windows, so give
+# every logical CPU a container. Spare pairs split scenarios, which cuts wall clock almost linearly.
+AB_MAX_AUTO_JOBS = 16
+# `run -j auto`: one shard per logical CPU, at most 10. On a 12-thread host the full `--hc` suite took 152 s at
+# -j 6, 119 s at -j 8, 97 s at -j 10 and 100 s at -j 12 (December 2026): past 10 the longest test sets the pace.
+RUN_MAX_AUTO_JOBS = 10
 
 # Arma 3 runtime script error / warning patterns.
 SCRIPT_ERROR_PATTERNS: tuple[re.Pattern[str], ...] = (
@@ -216,8 +245,13 @@ def filter_tests(tests: Sequence[str], expr: str | None) -> list[str]:
     return selected
 
 
-def resolve_jobs(raw: str | int, max_auto: int = 6) -> int:
-    """Resolve `-j` / `--jobs` specification (positive int, `0`, or `auto`)."""
+def resolve_jobs(raw: str | int, max_auto: int = 6, cpus_per_job: int = 2) -> int:
+    """Resolve `-j` / `--jobs` specification (positive int, `0`, or `auto`).
+
+    `auto` gives one container per `cpus_per_job` logical CPUs, at most `max_auto`. The Arma
+    servers are bound by real time, not CPU: a test or bench container averages 5-30 % of one
+    core and peaks near one core in a firefight, with about 1.1 GB of RAM (December 2026).
+    """
     if isinstance(raw, int):
         val = raw
     else:
@@ -233,7 +267,7 @@ def resolve_jobs(raw: str | int, max_auto: int = 6) -> int:
         raise RuntimeError(f"Invalid --jobs value `{raw}` (must be >= 1 or `auto`).")
     if val == 0:
         cpus = os.cpu_count() or 4
-        return max(1, min(max_auto, cpus // 2))
+        return max(1, min(max_auto, cpus // max(1, cpus_per_job)))
     return val
 
 
@@ -890,7 +924,9 @@ print("[seed] Seeding complete! Volume is ready for offline test runs.", flush=T
 
 def _stop_container(container_name: str) -> None:
     subprocess.run(
-        ["docker", "rm", "-f", container_name],
+        # `-v` also removes the image's anonymous volumes (/steamcmd, /arma3/<dlc>). Without it,
+        # every killed container leaked eight of them, which `--rm` would otherwise have removed.
+        ["docker", "rm", "-f", "-v", container_name],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         check=False,
@@ -1245,7 +1281,7 @@ def _run_repeats(
                         pbo_path=base_pbos[base_index],
                         image=args.image,
                         volume=args.volume,
-                        timeout=args.timeout,
+                        timeout=shard_timeout(args.timeout, spec.est_weight, DEFAULT_TIMEOUT),
                         verbose=args.verbose,
                         multi_shard=True,
                         print_lock=print_lock,
@@ -1323,7 +1359,7 @@ def _run_repeats(
 def cmd_run(args: argparse.Namespace) -> int:
     """Build mod, pack per-shard VR mission PBOs, run Docker Arma 3 servers, and evaluate logs."""
     try:
-        jobs = resolve_jobs(args.jobs)
+        jobs = resolve_jobs(args.jobs, max_auto=RUN_MAX_AUTO_JOBS, cpus_per_job=1)
         all_tests = parse_registered_tests(INIT_SERVER_PATH)
         selected_tests = filter_tests(all_tests, args.filter)
         weights = load_test_weights()
@@ -1400,7 +1436,7 @@ def cmd_run(args: argparse.Namespace) -> int:
                         pbo_path=pbo_path,
                         image=args.image,
                         volume=args.volume,
-                        timeout=args.timeout,
+                        timeout=shard_timeout(args.timeout, spec.est_weight, DEFAULT_TIMEOUT),
                         verbose=args.verbose,
                         multi_shard=False,
                         print_lock=print_lock,
@@ -1419,7 +1455,7 @@ def cmd_run(args: argparse.Namespace) -> int:
                             pbo_path=pbo_path,
                             image=args.image,
                             volume=args.volume,
-                            timeout=args.timeout,
+                            timeout=shard_timeout(args.timeout, spec.est_weight, DEFAULT_TIMEOUT),
                             verbose=args.verbose,
                             multi_shard=True,
                             print_lock=print_lock,
@@ -1600,7 +1636,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
         selected = filter_tests(benches, args.filter)
         scenarios = load_bench_scenarios(selected)
         repeat = max(1, int(args.repeat))
-        jobs = resolve_jobs(args.jobs)
+        jobs = resolve_jobs(args.jobs, max_auto=AB_MAX_AUTO_JOBS, cpus_per_job=1)
         plan = plan_bench_repeats(scenarios, repeat, jobs)
         check_docker_available()
         if not docker_volume_exists(args.volume):
@@ -1670,7 +1706,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
                         pbo_path=pbo_path,
                         image=args.image,
                         volume=args.volume,
-                        timeout=args.timeout,
+                        timeout=shard_timeout(args.timeout, spec.est_weight, DEFAULT_AB_TIMEOUT, margin=120),
                         verbose=args.verbose,
                         multi_shard=True,
                         print_lock=print_lock,
@@ -1878,6 +1914,14 @@ def _run_parser_unit_tests() -> None:
     assert resolve_jobs("4") == 4
     assert resolve_jobs("auto") >= 1
     assert resolve_jobs(0) >= 1
+    assert resolve_jobs("auto", max_auto=16, cpus_per_job=1) == max(1, min(16, os.cpu_count() or 4))
+    assert resolve_jobs("auto", max_auto=6, cpus_per_job=2) == max(1, min(6, (os.cpu_count() or 4) // 2))
+
+    # shard_timeout: an explicit value wins; otherwise it scales with the shard and keeps a floor.
+    assert shard_timeout(90, 500.0, DEFAULT_TIMEOUT) == 90
+    assert shard_timeout(None, 10.0, DEFAULT_TIMEOUT) == DEFAULT_TIMEOUT
+    assert shard_timeout(None, 140.0, DEFAULT_TIMEOUT) == 340
+    assert shard_timeout(None, 804.0, DEFAULT_AB_TIMEOUT, margin=120) == 1728
 
     # 8. Multi-shard report merging & missing-test detection
     s1 = ShardResult(
@@ -2154,8 +2198,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument(
         "--timeout",
         type=int,
-        default=DEFAULT_TIMEOUT,
-        help=f"Maximum wall-clock seconds per shard to wait for SUITE_DONE (default: {DEFAULT_TIMEOUT}).",
+        default=None,
+        help=(
+            "Maximum wall-clock seconds per shard to wait for SUITE_DONE (default: twice the shard's "
+            f"expected test time plus 60, at least {DEFAULT_TIMEOUT})."
+        ),
     )
     p_run.add_argument(
         "--verbose",
@@ -2212,8 +2259,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_ab.add_argument(
         "--timeout",
         type=int,
-        default=DEFAULT_AB_TIMEOUT,
-        help=f"Maximum wall-clock seconds per container (default: {DEFAULT_AB_TIMEOUT}).",
+        default=None,
+        help=(
+            "Maximum wall-clock seconds per container (default: twice its scenario windows plus 120, "
+            f"at least {DEFAULT_AB_TIMEOUT})."
+        ),
     )
     p_ab.add_argument("--verbose", action="store_true", help="Stream all Arma 3 container output live.")
     p_ab.add_argument("--report", metavar="PATH", help="Also copy the markdown report to PATH.")

@@ -20,6 +20,7 @@ The full procedure lives in [`.agents/skills/bcombat-testing/SKILL.md`](../.agen
 ## Writing tests (`tools/test_harness/bcombat_test.VR/tests/`)
 
 - One file per feature, `test_<feature>.sqf`, registered in the `_tests` list in `initServer.sqf`. HC-aware tests must also follow the sharding rules in the skill.
+- Keep each file under about a minute of in-mission time. Shards run in parallel, so the longest single test sets the suite's wall clock. Split a longer feature by topic into `test_<feature>_<topic>.sqf` files that load a shared `<feature>_helpers.sqf` (see `test_ownership`, `test_ownership_rules`, `test_ownership_fight`), and add each new file to `DEFAULT_TEST_WEIGHTS` in `run_tests.py`.
 - Use the helpers in `tests/helpers.sqf` (`BCT_assert*`, `BCT_waitUntil`, `BCT_spawnUnit`, `BCT_waitUnitInit`, `BCT_cleanup`).
 - **Isolation**: each test gets its own VR coordinates, restores every `bcombat_*` global or setting it changes, and cleans up every unit and group it spawns. Shards run in parallel and tests run in sequence within a shard, so leaked state causes flaky neighbours.
 - Test **behavioural outcomes**, not only function return values. Examples:
@@ -44,7 +45,7 @@ The full procedure lives in [`.agents/skills/bcombat-testing/SKILL.md`](../.agen
 
 ## Comparing builds (`run_tests.py ab`)
 
-- `python3 tools/run_tests.py ab --base master --head .` compares the working tree with master on the opt-in benchmarks. `--repeat N` runs N complete sets of scenarios per build. Spare pairs of `-j` workers split those sets by scenario duration, using the same assignment for both builds. `-k` filters benchmarks. The report, CSV, and worker logs land in `.hemttout/test/ab/<run_id>/`. The timeout defaults to 600 seconds per worker.
+- `python3 tools/run_tests.py ab --base master --head .` compares the working tree with master on the opt-in benchmarks. `--repeat N` runs N complete sets of scenarios per build. Spare pairs of `-j` workers split those sets by scenario duration, using the same assignment for both builds. `-k` filters benchmarks. The report, CSV, and worker logs land in `.hemttout/test/ab/<run_id>/`. `-j auto` uses every logical CPU (at most 16), since benchmark containers mostly wait on real time. The timeout defaults to twice each worker's scenario windows plus 120 seconds, at least 600.
 - Use it whenever a change is meant to alter behaviour. Quote the table, not impressions, in the PR or roadmap entry.
 - Benchmarks go in `bcombat_test.VR/bench/bench_<feature>.sqf` and are registered in the `_bench` array of `initServer.sqf`, never in `_tests`.
   - Load `bench\helpers.sqf`, emit metrics with `BCB_emit`, and measure exposure with `BCB_isExposed`, which does not depend on bCombat's own cover code.

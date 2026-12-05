@@ -33,6 +33,8 @@ private _tests = [
 	["test_mission_compat", "tests\test_mission_compat.sqf"],
 	["test_task_invariants", "tests\test_task_invariants.sqf"],
 	["test_ownership", "tests\test_ownership.sqf"],
+	["test_ownership_rules", "tests\test_ownership_rules.sqf"],
+	["test_ownership_fight", "tests\test_ownership_fight.sqf"],
 	["test_cover_hold", "tests\test_cover_hold.sqf"],
 	["test_cover_intents", "tests\test_cover_intents.sqf"],
 	["test_initiative", "tests\test_initiative.sqf"],
@@ -40,6 +42,7 @@ private _tests = [
 	["test_combat_stress", "tests\test_combat_stress.sqf"],
 	["test_fire_bearing", "tests\test_fire_bearing.sqf"],
 	["test_halt_cover", "tests\test_halt_cover.sqf"],
+	["test_halt_cover_rules", "tests\test_halt_cover_rules.sqf"],
 	["test_halt_player_squad", "tests\test_halt_player_squad.sqf"],
 	["test_fire_pause", "tests\test_fire_pause.sqf"]
 ];
