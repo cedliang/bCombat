@@ -13,6 +13,7 @@ bCombat features an event-driven AI morale, suppression, and tactical decision s
 - **Native real-time bullet suppression**: uses Arma 3's native close-bullet detection (`danger.fsm` Cause 9 / `DCBulletClose`) for real-time incoming-fire detection.
 - **Automatic gunfire-aware stance handling**: units crouch, sprint, or go prone dynamically based on danger level, movement state, and CQB distance.
 - **Event-driven task scheduler**: coordinates `Fire`, `Move to Cover`, and `Throw` tasks with priority preemption and full AI state restoration.
+- **Stop to shoot only when it pays**: a soldier on the move follows the squad's speed mode, which the mission sets. On `LIMITED` it stops to shoot, on `FULL` it fires on the move, and on `NORMAL` machine gunners stop to give covering fire while riflemen stop only from cover or for a single close-range burst.
 
 ### Optional (Toggleable) Features
 All options can be configured at runtime or server/mission level via **CBA Settings** (`Addon Options` / `cba_settings.sqf`):

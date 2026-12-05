@@ -173,6 +173,23 @@ bcombat_fnc_stop_clear = {
 	};
 };
 
+// Roadmap C1: whether _unit has somewhere to go, so that a fire pause would hold it back. It is moving, or the
+// engine has planned it a destination more than 5 m away: its formation slot as the squad walks on, a waypoint or an
+// order. A member waiting for its formation reads its slot 0-2 m away, and a soldier in an engine attack reads a
+// destination 0 m away, so neither counts (C1's probe).
+bcombat_fnc_is_on_the_move = {
+	params [["_unit", objNull, [objNull]]];
+
+	if (isNull _unit || { !isNull objectParent _unit }) exitWith { false };
+	if (vectorMagnitude (velocity _unit) >= 1) exitWith { true };
+	(expectedDestination _unit) params [["_dest", []], ["_mode", ""]];
+	_mode in ["LEADER PLANNED", "LEADER DIRECT", "FORMATION PLANNED"]
+		&& { _dest isEqualType [] }
+		&& { count _dest >= 2 }
+		&& { (_dest select [0, 2]) isNotEqualTo [0, 0] }
+		&& { _unit distance2D _dest > 5 }
+};
+
 bcombat_fnc_unit_get_destination = {
 	private _unit = if (_this isEqualType []) then { _this param [0, objNull, [objNull]] } else { _this };
 	if (isNull _unit) exitWith { [[], 0] };

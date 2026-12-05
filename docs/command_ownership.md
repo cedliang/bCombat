@@ -59,7 +59,7 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 | `task.sqf:916` | `task_fire` | `disableAI AUTOTARGET` | `task_fire_cleanup` `:747` | No |
 | `task.sqf:559-560, 573-574` | `task_fire_engage` | `glanceAt`/`doWatch` enemy | `lof_cancel_fire_order` (`geometry.sqf:509`), only when the cleanup finds a blocked or no-longer-permitted direct order (`task.sqf:735-737`) | Usually yes (watch residue) |
 | `task.sqf:589` | `task_fire_engage` | `doTarget` enemy | as above | Usually yes (the engine's own target) |
-| `task.sqf:633-634` | `task_fire_engage` (fire pause) | `disableAI TARGET` (overwatch only) + `forceSpeed 0` via `bcombat_stop_ai_state` | `task_fire_cleanup` `:742-745`, `task_fire_try_sidestep` `:400-406`, `stop_clear` | No |
+| `task.sqf:633-634` | `task_fire_engage` (fire pause; for a soldier on the move, whether and how long is `bcombat_fnc_fire_pause_kind`, roadmap C1) | `disableAI TARGET` (overwatch only) + `forceSpeed 0` via `bcombat_stop_ai_state` | `task_fire_cleanup` `:742-745`, `task_fire_try_sidestep` `:400-406`, `stop_clear` | No |
 | `task.sqf:646` | `task_fire_engage` | `doFire` | engine | — |
 | `task.sqf:681` | `task_fire_engage` (sight lost) | `doWatch` perceived position | nothing | Yes (watch residue) |
 | `task.sqf:341` | `task_fire_update_peek` (T6) | `setUnitPosWeak` peek stance + `bcombat_peek_stance` | `peek_clear` (`suppression.sqf:1500`), called from `task_fire_cleanup` `:740` | No |

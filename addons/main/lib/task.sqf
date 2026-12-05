@@ -28,6 +28,14 @@ bcombat_cover_covering_window = 3;
 // Longest wait for covering fire before an exposed rejoin.
 bcombat_cover_wait_for_cover = 4;
 
+// Fire pauses for a soldier on the move (roadmap C1; bcombat_fnc_fire_pause_kind). A target closer than this stops
+// a rifleman in the open for one burst: the pause and its hard end, in seconds. After a burst it fires on the move
+// for at least the gap, so a close fight does not chain bursts into a standing halt.
+bcombat_fire_pause_close = 50;
+bcombat_fire_pause_short = 1.5;
+bcombat_fire_pause_short_end = 2.5;
+bcombat_fire_pause_short_gap = 6;
+
 bcombat_fnc_has_task = {
 	params ["_unit"];
 
@@ -530,6 +538,36 @@ bcombat_fnc_task_fire_step_sidestep = {
 	};
 };
 
+// Roadmap C1: how a direct engagement on a visible _enemy stops the soldier. "full" is the long-standing pause (3 s
+// for a rifle, 10-20 s for an MG), "short" one burst (bcombat_fire_pause_short), "" none: the soldier fires on the
+// move. A soldier standing still loses nothing by a pause. One on the move stops to shoot only when it pays, read
+// from the group's speed mode, which the mission owns:
+// - LIMITED, a deliberate advance: the full pause.
+// - FULL, a hurried advance: none.
+// - NORMAL: a support weapon (an MG, or anyone when every soldier may give overwatch) pauses in full, as the
+//   squad's base of fire. A rifleman pauses in full only from cover against the target, for one burst at a target
+//   closer than bcombat_fire_pause_close (then none for bcombat_fire_pause_short_gap), and otherwise keeps up with
+//   the squad. In COMBAT the native Formation FSM moves formation members cover to cover, which a pause in the open
+//   would freeze.
+// The enemy is visible here, so its position is perceived, not omniscient.
+bcombat_fnc_fire_pause_kind = {
+	params ["_unit", "_enemy", "_dist", "_mgun"];
+
+	if !([_unit] call bcombat_fnc_is_on_the_move) exitWith { "full" };
+	switch (toUpper (speedMode (group _unit))) do {
+		case "LIMITED": { "full" };
+		case "FULL": { "" };
+		default {
+			if (_mgun || { bcombat_stop_overwatch && { bcombat_stop_overwatch_mode == 1 } }) exitWith { "full" };
+			if (([_unit, aimPos _enemy, _enemy] call bcombat_fnc_unit_in_cover) select 0) exitWith { "full" };
+			["", "short"] select (
+				_dist < bcombat_fire_pause_close
+				&& { time - (_unit getVariable ["bcombat_fire_short_time", -1e6]) > bcombat_fire_pause_short_gap }
+			)
+		};
+	}
+};
+
 bcombat_fnc_task_fire_engage = {
 	params ["_unit", "_state", ["_view", -1]];
 
@@ -616,17 +654,30 @@ bcombat_fnc_task_fire_engage = {
 				}
 			}
 		) then {
-			private _timeout = [3, 10 + random 10] select _mgun;
-			private _timeoutFire = [3, 5] select _mgun;
+			// Roadmap C1: decided when the pause starts; a refresh during the pause keeps its kind.
+			private _kind = if (_state get "paused") then {
+				_state getOrDefault ["pauseKind", "full"]
+			} else {
+				[_unit, _enemy, _dist, _mgun] call bcombat_fnc_fire_pause_kind
+			};
+			if (_kind == "") exitWith {
+				[{ format ["C1 fire on the move unit=%1 enemy=%2 dist=%3 speedMode=%4", _unit, _enemy, round _dist, speedMode (group _unit)] }, 6] call bcombat_fnc_debug;
+			};
+			private _short = _kind == "short";
+			private _timeout = [[3, 10 + random 10] select _mgun, bcombat_fire_pause_short] select _short;
+			private _timeoutFire = [[3, 5] select _mgun, bcombat_fire_pause_short] select _short;
 
 			_state set ["pauseUntil", (_state get "pauseUntil") max (time + _timeout)];
 			_state set ["contactDelay", (_state get "contactDelay") max _timeoutFire];
 			_state set ["releaseLevel", ((_unit getVariable ["bcombat_suppression_level", 0]) + 10) max 30];
 
 			if !(_state get "paused") then {
-				_state set ["hardEnd", time + ([5 + random 5, 20 + random 30] select _mgun)];
+				_state set ["pauseKind", _kind];
+				if (_short) then { _unit setVariable ["bcombat_fire_short_time", time]; };
+				_state set ["hardEnd", time + ([[5 + random 5, 20 + random 30] select _mgun, bcombat_fire_pause_short_end] select _short)];
 				private _wasInFormation = _state get "wasInFormation";
-				private _overwatch = bcombat_stop_overwatch
+				private _overwatch = !_short
+					&& { bcombat_stop_overwatch }
 					&& { _wasInFormation }
 					&& {
 						!(unitReady _unit)
