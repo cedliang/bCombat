@@ -131,6 +131,8 @@ bcombat_fnc_debug_unit_sample = {
 	private _pauseLabel = "";
 	if (_cmd == "STOP") then {
 		private _stopLabel = ["source unknown", "holding cover"] select _holding;
+		// The frame a cover walk starts from, or ends in, STOP, before the move or the hold is on record.
+		if (!_holding && { _task == "bcombat_fnc_task_move_to_cover" }) then { _stopLabel = "cover move"; };
 		if ((_last param [2, ""]) == "retained" && { [_unit, "move"] call bcombat_fnc_owner_holds }) then {
 			_stopLabel = format ["cover stop kept: %1", _last select 5];
 		} else {
@@ -142,6 +144,14 @@ bcombat_fnc_debug_unit_sample = {
 					(_lastStop param [2, ""]) in ["abandoned", "arrived"]
 					&& { time - (_lastStop select 0) <= 2 }
 				) then { _stopLabel = "cover move ended"; };
+				// A STOP that outlived bCombat's doFollow hand-back: the soldier followed someone who was stopped.
+				if (
+					_stopLabel == "source unknown"
+					&& { (_last param [2, ""]) == "released" }
+					&& { ((_last param [4, ""]) find "doFollow") == 0 }
+				) then {
+					_stopLabel = format ["after cover hand-back %1s: %2", floor (time - (_last select 0)), _last select 4];
+				};
 			};
 		};
 		_cmd = format ["STOP (%1)", _stopLabel];

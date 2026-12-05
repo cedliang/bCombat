@@ -40,7 +40,7 @@ Checked against `master` @ `d25a065` (release 1.22): the code, `changelog.txt` a
 | A5 Halt posture | ✅ Released in 1.22 | `bcombat_fnc_leash_area` is the shared leash helper |
 | A6 Smoke as a movement enabler | ⏳ Partly done (1.20) | Cover is searched first. Smoke is thrown only when there is no cover answer, or for a run longer than 14 m. Open: the throw → dash sequence, the inverted morale roll (`suppression.sqf:112`) and the `sunOrMoon` gate (`:101`) |
 | A7 Route exposure | ⏳ Open | A2's branch has a straight-line rule against running toward the shooter, not exposure scoring |
-| A8 Threat-driven hold & covered rejoin | ✅ Released in 1.22 | — |
+| A8 Threat-driven hold & covered rejoin | ✅ Released in 1.22 | Bug fixed after 1.22 (branch `cover_handback_fix`): a hand-back to a squadmate who was itself holding cover left the soldier in `STOP` (`command_ownership.md` §4.8) |
 | A9 Native Formation FSM | ⏳ Open (experimental) | §8 Q4 |
 | A10 Player-led squads | ✅ Halt cover released in 1.22 (default off). ⏳ Engage-at-Will open | Engage-at-Will waits on B6 |
 | A11 Cover caching | ⏳ Open | — |

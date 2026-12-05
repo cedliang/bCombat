@@ -1,6 +1,9 @@
 Unreleased
 ----------
 
+* Cover:
+  * Fixed soldiers left standing in `STOP` after a firefight. When a cover hold ended, or a cover move timed out, a soldier could be handed back to a squadmate who was itself holding cover, and then stayed stopped after that squadmate moved on. It now rejoins only a squadmate or leader who is free to move, and otherwise keeps its cover until the squad moves again.
+  * Developer overlay: a `STOP` left after a cover hand-back now says so, instead of "source unknown".
 * Stance & Firing:
   * Fire pauses for a soldier on the move now depend on the squad's speed mode, which the mission sets. At the default (`NORMAL`) a rifleman stops to shoot only from cover against its target, or for a single burst (about 1.5 s, at most one every 6 s) at a target closer than 50 m; otherwise it fires while keeping up with the squad. Machine gunners still stop and give covering fire. A squad on `LIMITED` keeps the old stop-and-shoot rhythm, and one on `FULL` no longer stops to shoot. A soldier standing still pauses as before.
 

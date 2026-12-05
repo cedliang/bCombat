@@ -225,6 +225,25 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 - Units outside the detail range use the vanilla fallback (§4.5), whose `Stop_to_fire` can add a 4–8 s `forceSpeed 0` during the hold. The release then waits (*retained*, "speed lock") until the resume.
 - Test: `test_ownership` O8.
 
+### 4.8 A hand-back that followed a stopped squadmate left the soldier in `STOP` — *confirmed (probe)*, ✅ fixed
+
+- Seen in a C1 playtest (December 2026): after a firefight some soldiers stayed in `STOP`, which the overlay labelled "source unknown".
+- **Probe 1** (temporary VR test, two six-man squads fighting across 150 m, the enemy deleted after 60 s, 4 copies, run twice): 17 soldiers in 32 squad fights were still in `STOP` 75 s after the fight. Every one had been handed back by `task_rejoin` with `doFollow anchor`, after a timed-out cover move or a hold's end. The anchor was the soldier's `formationLeader` at the start of its cover move: often a squadmate, not the group leader, and at the hand-back that squadmate was holding cover in `STOP` of its own. They chained: one soldier followed a second, the second followed a third, and the third was holding cover. `doMove prior move` hand-backs and `doFollow` to a moving anchor all worked (about 100 cases).
+- **Engine facts (probe 2, a four-man squad on a MOVE waypoint, two copies)**:
+  - `doFollow X` puts the soldier under X's own command. If X is in `STOP`, the soldier reads `STOP` with `formationLeader` X.
+  - When X then rejoins (`doFollow` leader), the follower is left behind: `STOP`, `formationLeader` itself, `DoNotPlan`, and nothing releases it. This is the stranded state.
+  - Following a squadmate on its own `doMove` makes the follower trail it. When that squadmate is stopped, the follower returns to the leader by itself.
+  - `doStop` on the group leader does not stop the squad: the next soldier leads the march (`LEADER PLANNED`). A member that then follows the stopped leader reads `STOP`. In this case `doFollow` self on the leader did not clear its `STOP` while the squad marched on.
+- **Fix**: `bcombat_fnc_cover_handback_target` (`lib/task.sqf`) picks whom the soldier follows:
+  - the anchor while it is free: not in `STOP`, with no cover hold and no cover walk of its own;
+  - else the group leader while it is not in `STOP` and holds no cover;
+  - a leader follows itself.
+
+  With nobody free to follow, the soldier's prior move is resumed if there is one. Otherwise the hold stands (*retained*, "squad stopped"), and the maintenance tick hands back once the squad moves again.
+- The overlay now labels a `STOP` that outlived a `doFollow` hand-back "after cover hand-back", and the frame a cover walk starts or ends in `STOP` "cover move", instead of "source unknown".
+- **Verified**: probe 1 on the fix (6 copies, 24 squad fights) left no soldier in `STOP`. The only "source unknown" labels were single 0.3 s samples while a cover task was running, which the overlay now labels "cover move". `test_cover_hold` H13 covers the hand-back with the anchor in `STOP`, and with the leader in `STOP` too. It fails on master and passes 10/10 on the fix.
+- **Not covered**: the maintenance unstuck path also hands a soldier to a squadmate or its formation leader with `doFollow` (§2.2). It runs only for a soldier that is not in `STOP`, and it was not probed.
+
 ## 5. What B3a should take from this
 
 - **The claim list** is the resource table in §2.3, restricted to the resources bCombat holds across time: movement order, forced speed, AI features, fire and stance. Target and watch are fire-and-forget today. Decide in B3a whether they become claims or stay "last writer wins".

@@ -121,6 +121,35 @@ _sub doFollow _ldr;
 [call _lastRelease, ["doMove prior move", "order resumed"], "H12: the release should resume the order"] call BCT_assertEqual;
 _sub doFollow _ldr;
 
+// H13. The hand-back never follows a soldier in STOP: doFollow puts the follower under that soldier's STOP, and it
+// stays stopped once that soldier moves on (VR probe, December 2026). The anchor is a squadmate standing in STOP.
+doStop _mate;
+[{ currentCommand _mate == "STOP" }, 2, 0.05] call BCT_waitUntil;
+// H13a. The leader is free: the soldier follows the leader instead and leaves STOP.
+[_enemy, time, time, _mate] call _startHold;
+[[] call _ask, "H13a: the max hold should end the hold"] call BCT_assertFalse;
+[(call _lastRelease) select 0, "doFollow leader", "H13a: with the anchor in STOP the soldier should follow the leader"] call BCT_assertEqual;
+private _h13Free = [{ currentCommand _sub != "STOP" }, 3, 0.05] call BCT_waitUntil;
+[_h13Free, format ["H13a: the soldier should leave STOP (cmd=%1 fl=%2)", currentCommand _sub, formationLeader _sub]] call BCT_assertTrue;
+[formationLeader _sub, _ldr, "H13a: the soldier should follow the leader"] call BCT_assertEqual;
+// H13b. The leader is stopped too: nobody is safe to follow, so the hold stands, and hands back once the leader is
+// free.
+doStop _ldr;
+[{ currentCommand _ldr == "STOP" }, 2, 0.05] call BCT_waitUntil;
+[_enemy, time, time, _mate] call _startHold;
+[[] call _ask, "H13b: with everyone stopped the hold should stand"] call BCT_assertTrue;
+[([_sub, "retained"] call BCT_ownerLastEntry) param [5, ""], "squad stopped", "H13b: the hold should name the stopped squad"] call BCT_assertEqual;
+[currentCommand _sub, "STOP", "H13b: the soldier should keep bCombat's STOP"] call BCT_assertEqual;
+_ldr doFollow _ldr;
+private _ldrFree = [{ currentCommand _ldr != "STOP" }, 3, 0.05] call BCT_waitUntil;
+[_ldrFree, format ["H13b fixture: the leader should leave STOP (cmd=%1)", currentCommand _ldr]] call BCT_assertTrue;
+[[] call _ask, "H13b: with the leader free the hold should end"] call BCT_assertFalse;
+[(call _lastRelease) select 0, "doFollow leader", "H13b: the soldier should follow the leader"] call BCT_assertEqual;
+private _h13bFree = [{ currentCommand _sub != "STOP" }, 3, 0.05] call BCT_waitUntil;
+[_h13bFree, format ["H13b: the soldier should leave STOP (cmd=%1)", currentCommand _sub]] call BCT_assertTrue;
+_mate doFollow _ldr;
+[{ currentCommand _mate != "STOP" }, 3, 0.05] call BCT_waitUntil;
+
 // H9. The leader moving off. Each case puts the leader back beside the squad, records the hold, then moves the
 // leader 12 m south: more than 5 m farther than at arrival, well inside the 25 m leash.
 private _leaderLeaves = {
