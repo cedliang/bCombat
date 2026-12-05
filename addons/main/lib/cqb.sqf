@@ -4,7 +4,7 @@
 // CQB radar loop and filtered target acquisition.
 
 bcombat_fnc_cqb = {
-	params ["_unit", "_timeout", "_maxdist", "_params"];
+	params ["_unit", "_timeout", "_maxdist"];
 
 	private _t = time + 30;
 
@@ -27,7 +27,7 @@ bcombat_fnc_cqb = {
 			&& { [_unit, bcombat_owner_prio_reaction, "watch"] call bcombat_fnc_owner_may_act }
 			&& { random 100 > (_unit getVariable ["bcombat_suppression_level", 0]) }
 		) then {
-			private _targets = [_unit, _maxdist, _params] call bcombat_fnc_targets;
+			private _targets = [_unit, _maxdist] call bcombat_fnc_targets;
 			private _target = objNull;
 			private _targetDistSqr = 1000000;
 			private _watchTarget = objNull;

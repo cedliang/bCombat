@@ -128,7 +128,7 @@ bcombat_fnc_try_cqb_radar = {
 	) then {
 		isNil {
 			_unit setVariable ["bcombat_cqb_lock", true];
-			private _handle = [_unit, bcombat_cqb_radar_clock, bcombat_cqb_radar_max_distance, bcombat_cqb_radar_params] spawn bcombat_fnc_cqb;
+			private _handle = [_unit, bcombat_cqb_radar_clock, bcombat_cqb_radar_max_distance] spawn bcombat_fnc_cqb;
 			_unit setVariable ["bcombat_cqb_handle", _handle];
 		};
 	};

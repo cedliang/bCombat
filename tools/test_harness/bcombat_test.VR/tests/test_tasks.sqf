@@ -193,8 +193,6 @@ private _fireExited = [{ !([_unit] call bcombat_fnc_has_task) }, 3, 0.02] call B
 private _origOptic = (_unit weaponAccessories (primaryWeapon _unit)) param [2, ""];
 if (_origOptic != "") then { _unit removePrimaryWeaponItem _origOptic; };
 private _range1 = [_unit] call bcombat_fnc_weapon_max_range;
-private _range2 = [_unit] call bcombat_weapon_max_range;
-[_range1, _range2, "bcombat_fnc_weapon_max_range and legacy bcombat_weapon_max_range alias should match"] call BCT_assertEqual;
 [_range1 >= 50 && { _range1 <= 1500 }, format ["iron-sight weapon max range should be realistic (got %1)", _range1]] call BCT_assertTrue;
 [(primaryWeapon _unit) in bcombat_cache_weapon_range, "primaryWeapon should be cached in bcombat_cache_weapon_range"] call BCT_assertTrue;
 

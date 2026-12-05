@@ -366,7 +366,7 @@ bcombat_fnc_task_set = {
 	};
 	true
 };
-private _cqbHandle = [_shooter, [0.1, 0.1], 75, bcombat_cqb_radar_params] spawn bcombat_fnc_cqb;
+private _cqbHandle = [_shooter, [0.1, 0.1], 75] spawn bcombat_fnc_cqb;
 private _cqbPicked = [{ !isNull BCT_cqbSelected }, 3, 0.05] call BCT_waitUntil;
 if (!scriptDone _cqbHandle) then { terminate _cqbHandle; };
 _geoGrp setCombatMode "BLUE";
@@ -383,7 +383,7 @@ bcombat_fnc_task_set = {
 	};
 	true
 };
-_cqbHandle = [_shooter, [0.1, 0.1], 75, bcombat_cqb_radar_params] spawn bcombat_fnc_cqb;
+_cqbHandle = [_shooter, [0.1, 0.1], 75] spawn bcombat_fnc_cqb;
 sleep 0.45;
 if (!scriptDone _cqbHandle) then { terminate _cqbHandle; };
 _geoGrp setCombatMode "BLUE";

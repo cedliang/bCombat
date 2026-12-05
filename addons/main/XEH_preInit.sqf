@@ -38,9 +38,6 @@ if (isNil "bcombat_allowed_sides") then { bcombat_allowed_sides = []; };
 if (isNil "bcombat_allowed_groups") then { bcombat_allowed_groups = []; };
 if (isNil "bcombat_allowed_units") then { bcombat_allowed_units = []; };
 
-// Internal CQB radar tuning tuple: [maxAngle, minPrecision, minKnowsAbout, maxEnemySpeed]
-bcombat_cqb_radar_params = [104, 5, 0, 5];
-
 // Compile all core libraries unconditionally so runtime false -> true toggling works
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\debug.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\predicates.sqf";

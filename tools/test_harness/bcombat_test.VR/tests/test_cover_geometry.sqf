@@ -30,8 +30,6 @@ private _initEnemy = [_enemy, 8] call BCT_waitUnitInit;
 [[_civ] call bcombat_fnc_is_active, "civilian unit should not be active"] call BCT_assertFalse;
 [[_unit] call bcombat_fnc_is_on_foot, "on-foot soldier should pass bcombat_fnc_is_on_foot"] call BCT_assertTrue;
 [[objNull] call bcombat_fnc_is_on_foot, "objNull should fail bcombat_fnc_is_on_foot"] call BCT_assertFalse;
-[[_unit] call bcombat_is_on_foot, "on-foot soldier should pass legacy bcombat_is_on_foot alias"] call BCT_assertTrue;
-[[objNull] call bcombat_is_on_foot, "objNull should fail legacy bcombat_is_on_foot alias"] call BCT_assertFalse;
 
 // 2. Editor/script-placed "House" objects register in cover search and 75m urban threshold.
 private _house1 = createVehicle ["Land_Cargo_House_V1_F", [2815, 2000, 0], [], 0, "CAN_COLLIDE"];

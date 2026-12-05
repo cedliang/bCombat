@@ -71,9 +71,6 @@ bcombat_fnc_weapon_max_range = {
 	(_max * ((skill _unit) ^ 0.15)) max 50
 };
 
-// Compatibility alias for legacy callers.
-bcombat_weapon_max_range = bcombat_fnc_weapon_max_range;
-
 bcombat_fnc_weapon_is_silenced = {
 	params [["_unit", objNull, [objNull]], ["_weapon", "", [""]]];
 
