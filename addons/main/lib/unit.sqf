@@ -75,6 +75,8 @@ bcombat_fnc_unit_setup_local = {
 	) exitWith {};
 
 	// Use the published baseline on locality gain, when current skills may still reflect suppression.
+	// Forget this machine's last write: another owner has written the skills since.
+	_unit setVariable ["bcombat_skill_applied", nil];
 	private _baseline = [_unit] call bcombat_fnc_snapshot_unit_skills;
 	_unit setVariable ["bcombat_skill", _unit getVariable "bcombat_skill_orig_scalar"];
 	_unit setVariable ["bcombat_skill_ac", _baseline select (bcombat_skill_subskills find "aimingAccuracy")];

@@ -262,14 +262,17 @@ bcombat_fnc_random_pos = {
 	[(_pos select 0) - _radius + random (_radius * 2), (_pos select 1) - _radius + random (_radius * 2), _pos select 2]
 };
 
+// Darkness and fog factor (0.1-1) for bCombat's own scripted perception ranges: the CQB radar and reveal.
+// The engine's spotting already models light and fog, so this never scales spotDistance (roadmap D3).
+// Ambient brightness is 5120 at noon, about 2.5 under a full moon and 0.1 on a moonless night (VR probe,
+// December 2026); sunOrMoon reads 0 under a full moon, so it is not used. Night vision counts only when on.
 bcombat_fnc_visibility_multiplier = {
-	private _maxdist = 1;
+	(getLightingAt _this) params ["", ["_ambient", 0], "", ["_dynamic", 0]];
+	private _light = linearConversion [-1, 2, log ((_ambient + _dynamic) max 0.1), 0.5, 1, true];
+	// currentVisionMode can still read 1 after the goggles are gone, so both must hold.
+	if (currentVisionMode _this == 1 && { hmd _this != "" }) then { _light = _light max 0.8; };
 
-	if (sunOrMoon == 0) then {
-		_maxdist = [0.5, 0.8] select (hmd _this != "");
-	};
-
-	(_maxdist * (1 - ((fog ^ 2) / 2))) max 0.1
+	(_light * (1 - ((fog ^ 2) / 2))) max 0.1
 };
 
 bcombat_fnc_reveal = {

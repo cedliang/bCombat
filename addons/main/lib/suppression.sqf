@@ -930,15 +930,34 @@ bcombat_fnc_suppression_apply_skills = {
 	private _baseSd = _unit getVariable "bcombat_skill_sd";
 	if (isNil "_baseAc" || { isNil "_baseSd" }) exitWith {};
 
+	// A skill the mission, Eden or Zeus changed since bCombat's last write becomes the new baseline (roadmap D3).
+	(_unit getVariable ["bcombat_skill_applied", []]) params ["_lastAc", "_lastSd"];
+	if (!isNil "_lastSd") then {
+		private _curAc = _unit skill "aimingAccuracy";
+		private _curSd = _unit skill "spotDistance";
+		private _acChanged = abs (_curAc - _lastAc) > 0.001;
+		private _sdChanged = abs (_curSd - _lastSd) > 0.001;
+		if (_acChanged || _sdChanged) then {
+			if (_acChanged) then { _baseAc = _curAc; _unit setVariable ["bcombat_skill_ac", _baseAc]; };
+			if (_sdChanged) then { _baseSd = _curSd; _unit setVariable ["bcombat_skill_sd", _baseSd]; };
+			// Republish so a new owner restores the mission's values, not the old ones.
+			private _orig = +(_unit getVariable ["bcombat_skill_orig", []]);
+			if (count _orig == count bcombat_skill_subskills) then {
+				_orig set [bcombat_skill_subskills find "aimingAccuracy", _baseAc];
+				_orig set [bcombat_skill_subskills find "spotDistance", _baseSd];
+				_unit setVariable ["bcombat_skill_orig", _orig, true];
+			};
+		};
+	};
+
 	_level = (_level max 0) min 100;
 	private _k = ((100 - _level) / 100) ^ 1.33;
 	private _nativeSup = ((getSuppression _unit) max 0) min 1;
 	private _kAc = 1 - ((1 - _k) * (1 - (0.5 * _nativeSup)));
-	private _vis = _unit call bcombat_fnc_visibility_multiplier;
-	private _targetSd = _baseSd * _vis;
-
+	// spotDistance is not scaled for night or fog: the engine already models both (roadmap D3).
 	_unit setSkill ["aimingAccuracy", (_baseAc * _kAc) max (0.1 min _baseAc)];
-	_unit setSkill ["spotDistance", (_targetSd * _k) max (0.1 min _targetSd)];
+	_unit setSkill ["spotDistance", (_baseSd * _k) max (0.1 min _baseSd)];
+	_unit setVariable ["bcombat_skill_applied", [_unit skill "aimingAccuracy", _unit skill "spotDistance"]];
 };
 
 bcombat_fnc_suppression_reset = {

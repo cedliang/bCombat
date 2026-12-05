@@ -206,6 +206,17 @@ call bcombat_fnc_maintenance_tick;
 [_skUnit getVariable "bcombat_skill_ac", 0.77, 0.001, "local setup should cache mission aimingAccuracy for suppression"] call BCT_assertNear;
 [_skUnit getVariable "bcombat_skill_sd", 0.72, 0.001, "local setup should cache mission spotDistance for suppression"] call BCT_assertNear;
 
+// Roadmap D3: a skill the mission changes later becomes the new baseline instead of being overwritten.
+[_skUnit, 50] call bcombat_fnc_suppression_apply_skills;
+_skUnit setSkill ["aimingAccuracy", 0.55];
+[_skUnit, 0] call bcombat_fnc_suppression_apply_skills;
+[_skUnit getVariable "bcombat_skill_ac", 0.55, 0.001, "a mission aimingAccuracy change during suppression should become the baseline"] call BCT_assertNear;
+[_skUnit skill "aimingAccuracy", 0.55, 0.001, "an unsuppressed soldier should keep the mission's new aimingAccuracy"] call BCT_assertNear;
+[_skUnit getVariable "bcombat_skill_sd", 0.72, 0.001, "an unchanged spotDistance baseline should stay"] call BCT_assertNear;
+[(_skUnit getVariable "bcombat_skill_orig") select (bcombat_skill_subskills find "aimingAccuracy"), 0.55, 0.001, "the published baseline should carry the mission's change"] call BCT_assertNear;
+[_skUnit, 0] call bcombat_fnc_suppression_apply_skills;
+[_skUnit getVariable "bcombat_skill_ac", 0.55, 0.001, "bCombat's own writes should not move the baseline"] call BCT_assertNear;
+
 // --- 6. T2: Waypoint-guarded group_get_waypoint, investigate, and try_chase_target ---
 private _wpUnit = [west, [4450, 2000, 0]] call BCT_spawnUnit;
 private _wpEnemy = [east, [4490, 2000, 0]] call BCT_spawnUnit;
