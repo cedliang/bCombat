@@ -873,6 +873,31 @@ bcombat_fnc_cover_exit_reason = {
 	""
 };
 
+// Whom a soldier leaving cover follows (doFollow), or objNull while there is nobody safe to follow. doFollow puts a
+// soldier under the followed soldier's own command. Following a squadmate in STOP leaves it in STOP, and once that
+// squadmate moves on the follower stays behind, stopped and out of formation, with nothing left to release it (VR
+// probes, December 2026: 17 soldiers in 32 squad fights). So: the anchor while it is free (not in STOP, not holding or
+// walking to cover of its own), else the group leader while it is not stopped. A leader follows itself.
+bcombat_fnc_cover_handback_target = {
+	params ["_unit", ["_anchor", objNull]];
+
+	private _ldr = leader _unit;
+	if (_unit == _ldr) exitWith { _unit };
+	if (
+		!isNull _anchor && { alive _anchor } && { _anchor != _unit } && { group _anchor == group _unit }
+		&& { currentCommand _anchor != "STOP" }
+		&& { ([_anchor] call bcombat_fnc_cover_hold) isEqualTo [] }
+		&& { !([_anchor] call bcombat_fnc_cover_moving) }
+	) exitWith { _anchor };
+	// A leader on its own cover walk is still safe to follow: when it stops there, its squad marches on.
+	if (
+		!isNull _ldr && { alive _ldr } && { group _ldr == group _unit }
+		&& { currentCommand _ldr != "STOP" }
+		&& { ([_ldr] call bcombat_fnc_cover_hold) isEqualTo [] }
+	) exitWith { _ldr };
+	objNull
+};
+
 // Runs unscheduled, so a decision to release cannot interleave with the release of a hold by a new order
 // (lib/owner.sqf).
 bcombat_fnc_task_rejoin = {
@@ -953,41 +978,33 @@ bcombat_fnc_task_rejoin = {
 	private _issued = "none";
 	private _follow = objNull;
 	private _moveTo = [];
+	private _nobodyToFollow = false;
 	if (
 		(_holdUntil < 0 || { currentCommand _unit == "STOP" })
 		&& { _aiUnit }
 		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { [_unit, _destination] call bcombat_fnc_owner_move_intact }
 	) then {
-		if (_hasAnchor) then {
-			_follow = _anchor;
-			_issued = "doFollow anchor";
+		if (_hasAnchor || { _priorMove isEqualTo [] && { currentCommand _unit == "STOP" } }) then {
+			_follow = [_unit, [objNull, _anchor] select _hasAnchor] call bcombat_fnc_cover_handback_target;
+			_issued = switch (true) do {
+				case (isNull _follow && { _priorMove isNotEqualTo [] }): { _moveTo = _priorMove; "doMove prior move" };
+				case (isNull _follow): { _nobodyToFollow = true; "none" };
+				case (_follow == _unit): { "doFollow self" };
+				case (_follow == _anchor): { "doFollow anchor" };
+				default { "doFollow leader" };
+			};
 		} else {
 			if (_priorMove isNotEqualTo []) then {
 				_moveTo = _priorMove;
 				_issued = "doMove prior move";
-			} else {
-				if (currentCommand _unit == "STOP") then {
-					_follow = if (_unit == leader _unit) then {
-						_unit
-					} else {
-						private _fl = formationLeader _unit;
-						private _ldr = leader _unit;
-						if (!isNull _fl && { alive _fl } && { _fl != _unit }) then {
-							_fl
-						} else {
-							if (!isNull _ldr && { alive _ldr } && { _ldr != _unit }) then {
-								_ldr
-							} else {
-								private _aliveMates = (units group _unit) select { alive _x && { _x != _unit } };
-								if (_aliveMates isNotEqualTo []) then { _aliveMates select 0 } else { _unit }
-							}
-						}
-					};
-					_issued = ["doFollow leader", "doFollow self"] select (_follow == _unit);
-				};
 			};
 		};
+	};
+	// Nobody free to follow: everyone it could follow is stopped. Keep bCombat's STOP and the hold, and hand back on
+	// a later tick, when the squad moves again, rather than leave the soldier in a STOP nobody releases.
+	if (_nobodyToFollow && { _inScope }) exitWith {
+		[_unit, "squad stopped"] call bcombat_fnc_cover_log_retained;
 	};
 	[_unit, "cover", "released", _issued, _releaseWhy] call bcombat_fnc_owner_log;
 	[_unit, "move"] call bcombat_fnc_owner_release;

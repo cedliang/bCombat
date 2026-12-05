@@ -1,3 +1,10 @@
+Unreleased
+----------
+
+* Cover:
+  * Fixed soldiers left standing in `STOP` after a firefight. When a cover hold ended, or a cover move timed out, a soldier could be handed back to a squadmate who was itself holding cover, and then stayed stopped after that squadmate moved on. It now rejoins only a squadmate or leader who is free to move, and otherwise keeps its cover until the squad moves again.
+  * Developer overlay: a `STOP` left after a cover hand-back now says so, instead of "source unknown".
+
 v1.22
 -----
 
