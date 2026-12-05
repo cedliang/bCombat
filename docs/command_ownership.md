@@ -89,7 +89,7 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 | `suppression.sqf:907-908` | `suppression_apply_skills` (incl. the maintenance tick) | `setSkill aimingAccuracy, spotDistance` | — | composed from the snapshot baseline; `suppression_end` re-applies level 0 |
 | `hearing.sqf:39, 76`, `suppression.sqf:74` | `danger`, `soundalert`, `react_safe_ambush` | group `setBehaviour COMBAT`/`AWARE` | `group_can_escalate` | not restored (escalation by design, as with `AUTOCOMBAT`) |
 | `initiative.sqf:259` | `initiative_try` handback | `doTarget` | no task at all; owner: background, `"move"` (the engine's attack moves the soldier) | nothing (gives the engine its own target back) |
-| `unit.sqf:78, 91` | `unit_setup_local` | `enableFatigue false` (setting `bcombat_allow_fatigue`), `selectWeapon` primary (repairs a unit left on `Throw`) | — | not restored. Fatigue is already listed in H3/G4 |
+| `unit.sqf:89` | `unit_setup_local` | `selectWeapon` primary (repairs a unit left on `Throw`) | — | not restored. The `enableFatigue false` call went with G4 |
 | `fsm.sqf:321` | `danger_signal_enemy` (vanilla fallback) | `playAction "gestureFreeze"` | — | — |
 | `danger.fsm:127, 149` | `Stop_to_fire` / `Continue_after_stop` (vanilla fallback, only for units bCombat is not handling) | `forceSpeed 0`, then `forceSpeed -1` | entered only with `getForcedSpeed < 0` | Not through `save_ai_state`. *By reading*: the resume clears any `forceSpeed 0` that a mission sets during the 4–8 s pause |
 

@@ -34,6 +34,7 @@ All options can be configured at runtime or server/mission level via **CBA Setti
 ## Compatibility & Notes
 
 - **Other AI mods**: Avoid running other AI mods that override `danger.fsm` or directly conflict with `CfgAISkill`.
+- **Mission control**: bCombat yields to the mission's AI locks (`disableAI` `PATH`, `MOVE`, `COVER`, `SUPPRESSION`, `FIREWEAPON`, `HEARING`, …), to `ignoreTarget`, and to skills set in Eden, by script or by Zeus, including changes made during the mission. It never changes stamina, loadouts or group orders.
 - **Arma 3 Campaigns**: To avoid disrupting scripted campaign pacing, disable investigation via CBA Settings:
   `bcombat_allow_investigate = false;`
 - **Crowded Missions (200+ AI)**: Consider disabling CQB radar and enhanced hearing for lower CPU load:

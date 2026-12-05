@@ -4,7 +4,20 @@ Unreleased
 * Cover:
   * Fixed soldiers left standing in `STOP` after a firefight. When a cover hold ended, or a cover move timed out, a soldier could be handed back to a squadmate who was itself holding cover, and then stayed stopped after that squadmate moved on. It now rejoins only a squadmate or leader who is free to move, and otherwise keeps its cover until the squad moves again.
   * Developer overlay: a `STOP` left after a cover hand-back now says so, instead of "source unknown".
+* Requirements & Breaking Changes:
+  * Removed the **Allow Vanilla Fatigue** setting (`bcombat_allow_fatigue`). Turning stamina off is the mission's call, not an AI mod's. On a server that had it off, AI soldiers now tire like everyone else; a mission that wants tireless AI can call `enableStamina false` itself. Remove the override from `cba_settings.sqf`.
+  * Removed the legacy aliases `bcombat_is_on_foot` and `bcombat_weapon_max_range`; use `bcombat_fnc_is_on_foot` and `bcombat_fnc_weapon_max_range`.
+* Mission Compatibility:
+  * A soldier whose mission disabled its hearing (`disableAI "HEARING"`) no longer reacts to bCombat's gunshot and grenade alerts: no reveal, no alert and no scouts sent to investigate.
+  * bCombat no longer fires, suppresses or throws at a target the group was told to ignore (`ignoreTarget`), and no longer reveals it to the soldier. A fire task already running ends when its target is ignored.
+  * A skill the mission, Eden or Zeus changes during the mission now sticks. bCombat used to rewrite aiming accuracy and spot distance from the values it read when the unit spawned; it now takes the new values as the soldier's baseline.
+* Perception:
+  * Night and fog no longer cut a soldier's spot distance a second time. The engine already makes soldiers see less in the dark and in fog, and bCombat halved the spot distance skill at night on top of that. In testing, an enemy walking in across open ground was spotted at the same range as before, because the engine's own darkness model decides it.
+  * bCombat's own short-range sensing (the CQB radar and its reveal of a nearby, visible enemy) now scales with how dark it actually is, not with whether the sun is up: a full moon counts for something, and night vision counts only when it is switched on.
+* Throwables:
+  * Smoke is now likelier the more suppressed a soldier is; it was the other way round. A soldier taking a stray round more often runs for the cover it found, and a pinned one smokes. Smoke is no longer reserved for daytime. In testing, overall smoke use in a sustained firefight barely changed, because soldiers are usually suppressed by the time they reach for it.
 * Stance & Firing:
+  * A soldier starting a cover move no longer waits a random fraction of a second first.
   * Fire pauses for a soldier on the move now depend on the squad's speed mode, which the mission sets. At the default (`NORMAL`) a rifleman stops to shoot only from cover against its target, or for a single burst (about 1.5 s, at most one every 6 s) at a target closer than 50 m; otherwise it fires while keeping up with the squad. Machine gunners still stop and give covering fire. A squad on `LIMITED` keeps the old stop-and-shoot rhythm, and one on `FULL` no longer stops to shoot. A soldier standing still pauses as before.
 
 v1.22
