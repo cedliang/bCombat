@@ -265,14 +265,7 @@ bcombat_fnc_evasive_cover = {
 		|| { !([_unit, _priority] call bcombat_fnc_owner_may_act) }
 	) exitWith { "" };
 
-	private _area = [];
-	if !([_unit] call bcombat_fnc_is_player_led) then {
-		((group _unit) call bcombat_fnc_group_get_waypoint) params ["_wpPos", "_radius", "_type"];
-		if (_type in ["HOLD", "SENTRY", "GUARD"]) then {
-			private _bound = if (_radius > 0) then { _radius } else { (bcombat_cover_radius select 0) max (bcombat_cover_radius select 1) };
-			_area = [_wpPos, _bound, _bound, 0, false];
-		};
-	};
+	private _area = [_unit, "evade"] call bcombat_fnc_leash_area;
 
 	private _radius = bcombat_cover_radius;
 	private _search = [];

@@ -226,6 +226,19 @@ bcombat_fnc_group_get_waypoint = {
 	[waypointPosition _wp, waypointCompletionRadius _wp, _type, _type == ""]
 };
 
+// The area a soldier may reposition into for _intent, in inArea form, or [] for no bound beyond the caller's own
+// search radius (roadmap A5: one leash for every reposition, after §2.4's hierarchy). "evade" and "fight": the
+// mission's HOLD/SENTRY/GUARD waypoint area, except for a player-led soldier, whose player's orders bound it instead.
+bcombat_fnc_leash_area = {
+	params [["_unit", objNull, [objNull]], ["_intent", "evade", [""]]];
+
+	if ([_unit] call bcombat_fnc_is_player_led) exitWith { [] };
+	((group _unit) call bcombat_fnc_group_get_waypoint) params ["_wpPos", "_radius", "_type"];
+	if !(_type in ["HOLD", "SENTRY", "GUARD"]) exitWith { [] };
+	private _bound = if (_radius > 0) then { _radius } else { (bcombat_cover_radius select 0) max (bcombat_cover_radius select 1) };
+	[_wpPos, _bound, _bound, 0, false]
+};
+
 bcombat_fnc_can_move_to_cover = {
 	params ["_unit", ["_pos", []]];
 
