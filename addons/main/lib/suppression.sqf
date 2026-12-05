@@ -16,6 +16,17 @@ bcombat_bullet_proximity_grace = 0.25;
 // Seconds an evasive "stay" posture (for example prone behind a low barrier) outlasts the last
 // confirming close pass, before normal suppression posture (such as a crouch to fire over it) resumes.
 bcombat_evasive_duck_hold = 3;
+// Roadmap A2. Under fire from a threat the soldier can place, a spot whose way there closes on the threat (passes
+// nearer to it than bcombat_evade_approach_keep of the soldier's distance) is taken only within this fraction of the
+// distance to the threat, or this many metres, whichever is more: no long run toward a close enemy, but a step behind
+// something is always allowed. A spot to the side or away keeps the full reach (bcombat_fnc_cover_route_ok).
+bcombat_evade_travel_ratio = 0.4;
+bcombat_evade_step = 3;
+bcombat_evade_approach_keep = 0.8;
+// A formation member evades within this many metres of its formation slot (bcombat_fnc_leash_area).
+bcombat_evade_slot_radius = 20;
+// A squadmate killed within this many metres makes a soldier evade from the killer (bcombat_fnc_eh_casualty).
+bcombat_evade_casualty_radius = 15;
 
 bcombat_fnc_calc_bullet_penalty = {
 	params [
@@ -166,11 +177,11 @@ bcombat_fnc_evasive_cover = {
 		_incoming && { time < _expires } && { _shooter == _previousShooter }
 		&& { _baseASL distance _previousPos <= 1.25 }
 		&& { _destination isEqualTo _previousDest }
-		&& { _previous != "stay" || { !_moving } }
+		&& { !(_previous in ["stay", "duck"]) || { !_moving } }
 	) exitWith {
-		// Each confirming pass extends the protective posture.
-		if (_previous == "stay") then { _recent set [6, time + bcombat_evasive_duck_hold]; };
-		_previous
+		// Each confirming pass extends the protective posture. A "duck" (no cover in reach) answers "" to the caller.
+		if (_previous in ["stay", "duck"]) then { _recent set [6, time + bcombat_evasive_duck_hold]; };
+		["", _previous] select (_previous != "duck")
 	};
 	if (_incoming) then { _unit setVariable ["bcombat_evasive_cover", nil]; };
 
@@ -276,8 +287,16 @@ bcombat_fnc_evasive_cover = {
 		private _reach = ((_radius select 0) max (_radius select 1)) max 1;
 		if (_inMotion) then { _reach = _reach min 14; };
 		if (!_hasAnchor) then { _reach = _reach min 5; };
-		_radius = [(_radius select 0) min _reach, [0, (_radius select 1) min _reach] select _hasAnchor];
-		_search = [_anchor, _reach];
+		// Roadmap A2: the closer the threat, the shorter a run that closes on it.
+		private _closeReach = if (_hasAnchor) then {
+			bcombat_evade_step max (bcombat_evade_travel_ratio * (_baseASL distance2D _threatASL))
+		} else { 0 };
+		// Objects are found by their centre, so with a threat to hide from, search a few metres past the reach (as the
+		// halt posture does): a wall or house whose middle is farther off can still have its lee within reach. The reach
+		// bounds the spots. Not without one: a spot near a wall says nothing about where the fire comes from.
+		private _find = [_reach, _reach + 5] select _hasAnchor;
+		_radius = [(_radius select 0) min _find, [0, (_radius select 1) min _find] select _hasAnchor];
+		_search = [_anchor, _reach, _closeReach];
 	};
 
 	_unit setVariable ["bcombat_move_to_cover_checktime", time];
@@ -291,7 +310,18 @@ bcombat_fnc_evasive_cover = {
 	private _cover = [_unit, _shooter, _radius, _area, _search, _intent] call bcombat_fnc_find_cover_pos;
 	if (isNil "_cover") exitWith {
 		if (_incoming) then {
-			_unit setVariable ["bcombat_evasive_cover", ["", _shooter, _baseASL, time + 1, "", _destination]];
+			// Roadmap A2: nowhere to go, so get low where it stands: a crouch, prone when badly suppressed. The same
+			// protective posture as a "stay", under the same mission stance rules, held while close fire continues.
+			private _duck = "";
+			if (
+				_hasAnchor && { !_moving }
+				&& { _unit checkAIFeature "SUPPRESSION" }
+				&& { toUpper (unitPos _unit) == "AUTO" || { toUpper (unitPos _unit) == toUpper (_unit getVariable ["bcombat_stance", ""]) } }
+			) then {
+				_duck = ["Middle", "Down"] select ((_unit getVariable ["bcombat_suppression_level", 0]) > 25 || { stance _unit == "PRONE" });
+				[{ format ["A2 no cover in reach unit=%1 shooter=%2 posture=%3", _unit, _shooter, _duck] }, 4] call bcombat_fnc_debug;
+			};
+			_unit setVariable ["bcombat_evasive_cover", [["", "duck"] select (_duck != ""), _shooter, _baseASL, time + 1, _duck, _destination, time + bcombat_evasive_duck_hold]];
 		};
 		""
 	};
@@ -1600,7 +1630,7 @@ bcombat_fnc_stance_set = {
 			&& { ((expectedDestination _unit) param [0, []]) isEqualTo _protectedDest }
 		): {};
 		case (
-			_choice == "stay" && { _duck != "" } && { _time < _duckUntil }
+			_choice in ["stay", "duck"] && { _duck != "" } && { _time < _duckUntil }
 			&& { currentCommand _unit != "MOVE" } && { _speed < 1.5 }
 			&& { (getPosASL _unit) distance _coverASL <= 1.25 }
 			&& { _unit checkAIFeature "COVER" } && { bcombat_allow_cover }

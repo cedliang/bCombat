@@ -27,7 +27,8 @@ bcombat_cover_radius = [40, 25];
 // [id, window (s), trials, wall class, subject offset, shooter offset, stimulus, options]
 // Offsets are relative to the wall centre. The 8 m stone wall runs east-west; the shooter is north.
 // Stimuli: "pass" one close pass, "hit" one hit, "sustained" a close pass every 1.5 s for 9 s,
-// "live" both soldiers armed and free to fight.
+// "live" both soldiers armed and free to fight, "casualty" a squadmate 4 m west of the subject killed by the shooter
+// (roadmap A2).
 private _scenarios = [
 	["exposed_20m_pass", 12, 4, "Land_Stone_8m_F", [6, -1.2], [0, 19], "pass", createHashMap],
 	["exposed_20m_hit", 12, 4, "Land_Stone_8m_F", [6, -1.2], [0, 19], "hit", createHashMap],
@@ -38,7 +39,10 @@ private _scenarios = [
 	["lowbarrier_standing_sustained", 12, 4, "Land_CncBarrier_F", [0, -1.2], [0, 19], "sustained", createHashMapFromArray [["standUp", true]]],
 	["ordered_move_into_shelter_pass", 12, 4, "Land_Stone_8m_F", [1.8, 2], [0, 19], "pass", createHashMapFromArray [["order", [1.8, -1.2]]]],
 	["live_duel_40m", 30, 4, "Land_Stone_8m_F", [6, -1.2], [0, 40], "live", createHashMap],
-	["ordered_move_past_shelter_pass", 20, 4, "Land_Stone_8m_F", [1.8, 2], [0, 19], "pass", createHashMapFromArray [["order", [1.8, -8]]]]
+	["ordered_move_past_shelter_pass", 20, 4, "Land_Stone_8m_F", [1.8, 2], [0, 19], "pass", createHashMapFromArray [["order", [1.8, -8]]]],
+	// Roadmap A2: the wall's lee is about 8 m off with the shooter 10 m away, and a squadmate killed beside the subject.
+	["far_wall_10m_pass", 12, 4, "Land_Stone_8m_F", [12, -1.2], [12, 9], "pass", createHashMap],
+	["casualty_20m", 12, 4, "Land_Stone_8m_F", [6, -1.2], [0, 19], "casualty", createHashMap]
 ];
 
 {
@@ -76,7 +80,13 @@ private _scenarios = [
 			_shooter disableAI "ALL";
 		};
 		_shooter setDir 180;
-		_cases pushBack [_unit, _shooter, _wall, _base];
+		private _victim = objNull;
+		if (_stimulus == "casualty") then {
+			_victim = (group _unit) createUnit ["B_Soldier_F", (getPosATL _unit) vectorAdd [-4, 0, 0], [], 0, "CAN_COLLIDE"];
+			_victim setPosATL ((getPosATL _unit) vectorAdd [-4, 0, 0]);
+			_victim disableAI "ALL";
+		};
+		_cases pushBack [_unit, _shooter, _wall, _base, _victim];
 	};
 
 	private _ready = true;
@@ -116,12 +126,16 @@ private _scenarios = [
 	private _lastSample = _t0;
 
 	while { time - _t0 < _window } do {
-		if (_stimulus in ["pass", "hit", "sustained"] && { time >= _nextPass }) then {
+		if (_stimulus in ["pass", "hit", "sustained", "casualty"] && { time >= _nextPass }) then {
 			isNil {
 				{
-					_x params ["_unit", "_shooter"];
+					_x params ["_unit", "_shooter", "", "", "_victim"];
 					if (_opts getOrDefault ["runner", false] && { _nextPass == _t0 }) then { _unit setVelocity [0, -4, 0]; };
-					if (_stimulus == "hit") then { [_unit, _shooter] call BCB_hit; } else { [_unit, _shooter] call BCB_closePass; };
+					switch (_stimulus) do {
+						case "hit": { [_unit, _shooter] call BCB_hit; };
+						case "casualty": { _victim setDamage [1, true, _shooter, _shooter]; };
+						default { [_unit, _shooter] call BCB_closePass; };
+					};
 				} forEach _cases;
 			};
 			_nextPass = if (_stimulus == "sustained" && { time - _t0 < 9 }) then { _nextPass + 1.5 } else { 1e9 };
@@ -157,7 +171,7 @@ private _scenarios = [
 	};
 
 	{
-		_x params ["_unit", "_shooter", "_wall", "_base"];
+		_x params ["_unit", "_shooter", "_wall", "_base", "_victim"];
 		(_stats select _forEachIndex) params ["_tProt", "_exposed", "_prone", "_coverTask", "_startASL", "_fireTask", "_idleS", "", "_maxIdleS"];
 		private _pairs = [
 			["coverTask", [0, 1] select _coverTask],
@@ -182,7 +196,7 @@ private _scenarios = [
 		};
 		[_name, _forEachIndex, _pairs] call BCB_emit;
 
-		[[_unit, _shooter]] call BCT_cleanup;
+		[[_unit, _shooter, _victim] - [objNull]] call BCT_cleanup;
 		deleteVehicle _wall;
 	} forEach _cases;
 	if (_live) then { [_name] call BCB_endIsolationCheck; };

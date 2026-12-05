@@ -23,15 +23,15 @@ bcombat_cover_fight_lane_length = 50;
 bcombat_cover_fight_lane_height = 2;
 
 // The intent of a cover move that answers incoming fire. "fight" only under loose fire from a threat the soldier can
-// place: not a hit, the pass measured more than bcombat_cover_fight_min_pass away, suppression at most 25 (A8's line
-// for badly suppressed) and free to fire. bCombat's own line-of-fire lock (T7) does not count: a new spot with its
-// own clear lane is the answer to it. Anything else keeps "evade", a pass of unknown distance included.
+// place: not a hit or a casualty (roadmap A2), the pass measured more than bcombat_cover_fight_min_pass away,
+// suppression at most 25 (A8's line for badly suppressed) and free to fire. bCombat's own line-of-fire lock (T7)
+// does not count: a new spot with its own clear lane is the answer to it. Anything else keeps "evade", a pass of unknown distance included.
 bcombat_fnc_cover_reactive_intent = {
 	params ["_unit", "_hasAnchor", ["_proximity", -1], ["_trigger", ""]];
 
 	if (
 		_hasAnchor
-		&& { _trigger != "hit" }
+		&& { !(_trigger in ["hit", "casualty"]) }
 		&& { _proximity > bcombat_cover_fight_min_pass }
 		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
 		&& { [_unit] call bcombat_fnc_may_open_fire }
@@ -298,6 +298,24 @@ bcombat_fnc_cover_pos_clear = {
 	_clear
 };
 
+// Roadmap A2: whether a reactive move from _fromASL to _toASL may be taken under _route, [threatASL, closeReach] or
+// [] for no rule. A move within closeReach always may; a longer one only if its straight line keeps at least
+// bcombat_evade_approach_keep of the soldier's distance from the threat (in 2D): to the side or away, not toward it.
+bcombat_fnc_cover_route_ok = {
+	params ["_fromASL", "_toASL", ["_route", []]];
+
+	if (_route isEqualTo []) exitWith { true };
+	_route params ["_threatASL", "_closeReach"];
+	if (_fromASL distance2D _toASL <= _closeReach) exitWith { true };
+	private _a = [_fromASL select 0, _fromASL select 1, 0];
+	private _ab = [(_toASL select 0) - (_a select 0), (_toASL select 1) - (_a select 1), 0];
+	private _ap = [(_threatASL select 0) - (_a select 0), (_threatASL select 1) - (_a select 1), 0];
+	private _len2 = _ab vectorDotProduct _ab;
+	private _t = if (_len2 > 0) then { ((_ap vectorDotProduct _ab) / _len2) max 0 min 1 } else { 0 };
+	private _closest = _a vectorAdd (_ab vectorMultiply _t);
+	(_closest distance2D _threatASL) >= bcombat_evade_approach_keep * (_a distance2D _threatASL)
+};
+
 // Internal scored evaluator for enterable House buildingPos slots (T5).
 // Returns nil or [_bestPosAGL, _bestScore, _bestHeightClass, _bestLow], where _bestLow is the best "low" slot (one
 // the threat could see a standing soldier at, such as a window) as [_posAGL, _score], or [] when there is none.
@@ -309,7 +327,8 @@ bcombat_fnc_building_position_eval = {
 		["_area", [], [[]]],
 		["_threatInfo", [], [[]]],
 		["_reservations", [], [[]]],
-		["_maxTravel", 0, [0]]
+		["_maxTravel", 0, [0]],
+		["_route", [], [[]]]
 	];
 
 	if (isNull _building || { isNull _unit }) exitWith { nil };
@@ -335,6 +354,7 @@ bcombat_fnc_building_position_eval = {
 		private _slotASL = AGLToASL _slotAGL;
 		private _travelSqr = _unitASL distanceSqr _slotASL;
 		if (_travelSqr < 1.44 || { _maxTravel > 0 && { _travelSqr > _maxTravel ^ 2 } }) then { continue; };
+		if !([_unitASL, _slotASL, _route] call bcombat_fnc_cover_route_ok) then { continue; };
 		if ([_grp, _slotASL, _reservations] call bcombat_fnc_cover_is_reserved) then { continue; };
 		if ([_slotASL, _unit] call bcombat_fnc_cover_is_occupied) then { continue; };
 
@@ -403,7 +423,8 @@ bcombat_fnc_cover_eval_outdoor = {
 		"_area",
 		"_grp",
 		"_reservations",
-		["_maxTravel", 0]
+		["_maxTravel", 0],
+		["_route", []]
 	];
 
 	if (isNull _obj) exitWith { nil };
@@ -570,6 +591,7 @@ bcombat_fnc_cover_eval_outdoor = {
 		private _candAGL = ASLToAGL _candASL;
 		if (_area isNotEqualTo [] && { !(_candAGL inArea _area) }) then { continue; };
 		if (_unitASL distance2D _candASL < 1.2 || { _maxTravel > 0 && { _unitASL distance _candASL > _maxTravel } }) then { continue; };
+		if !([_unitASL, _candASL, _route] call bcombat_fnc_cover_route_ok) then { continue; };
 		if ([_grp, _candASL, _reservations] call bcombat_fnc_cover_is_reserved) then { continue; };
 		if ([_candASL, _unit] call bcombat_fnc_cover_is_occupied) then { continue; };
 		if !([_candASL, _unit] call bcombat_fnc_cover_pos_clear) then { continue; };
@@ -626,7 +648,7 @@ bcombat_fnc_cover_eval_outdoor = {
 
 // Short radial reverse-slope / ditch defilade fallback in open terrain using fast terrainIntersectASL.
 bcombat_fnc_cover_find_defilade = {
-	params ["_unit", "_unitASL", "_threatASL", "_r1", "_area", "_grp", "_reservations", ["_maxTravel", 0]];
+	params ["_unit", "_unitASL", "_threatASL", "_r1", "_area", "_grp", "_reservations", ["_maxTravel", 0], ["_route", []]];
 
 	private _vec = [(_unitASL select 0) - (_threatASL select 0), (_unitASL select 1) - (_threatASL select 1), 0];
 	if ((vectorMagnitude _vec) < 0.01) exitWith { nil };
@@ -660,6 +682,7 @@ bcombat_fnc_cover_find_defilade = {
 		_candASL set [2, getTerrainHeightASL _candASL];
 
 		if (_maxTravel > 0 && { _unitASL distance _candASL > _maxTravel }) then { continue; };
+		if !([_unitASL, _candASL, _route] call bcombat_fnc_cover_route_ok) then { continue; };
 
 		if (surfaceIsWater _candASL) then { continue; };
 		if (((surfaceNormal _candASL) select 2) < 0.75) then { continue; };
@@ -715,11 +738,13 @@ bcombat_fnc_find_cover_pos = {
 	private _grp = group _unit;
 	private _p = getPosATL _unit;
 	private _unitASL = getPosASL _unit;
-	_incoming params [["_threatInfo", []], ["_maxTravel", 0]];
+	_incoming params [["_threatInfo", []], ["_maxTravel", 0], ["_closeReach", 0]];
 	if (_threatInfo isEqualTo []) then {
 		_threatInfo = [_unit, _enemy] call bcombat_fnc_get_threat_anchor;
 	};
 	_threatInfo params ["_hasAnchor", "_threatASL"];
+	// Roadmap A2: a long move must not close on the threat (bcombat_fnc_cover_route_ok).
+	private _route = [[], [_threatASL, _closeReach]] select (_hasAnchor && { _closeReach > 0 });
 	private _outdoorReach = _r1 min _maxTravel;
 	private _buildingReach = _r2 min _maxTravel;
 
@@ -750,7 +775,7 @@ bcombat_fnc_find_cover_pos = {
 		if (count _houses > 4) then { _houses resize 4; };
 
 		{
-			private _eval = [_x, _unit, _enemy, _area, _threatInfo, _reservations, _buildingReach] call bcombat_fnc_building_position_eval;
+			private _eval = [_x, _unit, _enemy, _area, _threatInfo, _reservations, _buildingReach, _route] call bcombat_fnc_building_position_eval;
 			if (!isNil "_eval") then {
 				_eval params ["_slotAGL", "_score", "_heightClass", "_bestLow"];
 				private _house = _x;
@@ -807,7 +832,7 @@ bcombat_fnc_find_cover_pos = {
 		if (count _hardList > 16) then { _hardList resize 16; };
 
 		{
-			private _eval = [_x select 1, true, _unit, _enemy, _unitASL, _threatASL, _hasAnchor, _area, _grp, _reservations, _outdoorReach] call bcombat_fnc_cover_eval_outdoor;
+			private _eval = [_x select 1, true, _unit, _enemy, _unitASL, _threatASL, _hasAnchor, _area, _grp, _reservations, _outdoorReach, _route] call bcombat_fnc_cover_eval_outdoor;
 			if (!isNil "_eval") then {
 				private _score = _eval select 4;
 				private _ret = [_eval select 0, _eval select 1, _eval select 2, _eval select 3];
@@ -824,7 +849,7 @@ bcombat_fnc_find_cover_pos = {
 			private _bushes = nearestTerrainObjects [_p, ["BUSH"], _r1 min 20, true];
 			if (count _bushes > 6) then { _bushes resize 6; };
 			{
-				private _eval = [_x, false, _unit, _enemy, _unitASL, _threatASL, _hasAnchor, _area, _grp, _reservations, _outdoorReach] call bcombat_fnc_cover_eval_outdoor;
+				private _eval = [_x, false, _unit, _enemy, _unitASL, _threatASL, _hasAnchor, _area, _grp, _reservations, _outdoorReach, _route] call bcombat_fnc_cover_eval_outdoor;
 				if (!isNil "_eval") then {
 					private _score = _eval select 4;
 					private _ret = [_eval select 0, _eval select 1, _eval select 2, _eval select 3];
@@ -839,7 +864,7 @@ bcombat_fnc_find_cover_pos = {
 
 		// 3. Terrain defilade fallback in open terrain when no nearby hard cover scored well.
 		if (_hasAnchor && { _bestScore < 30 }) then {
-			private _defilade = [_unit, _unitASL, _threatASL, _r1, _area, _grp, _reservations, _outdoorReach] call bcombat_fnc_cover_find_defilade;
+			private _defilade = [_unit, _unitASL, _threatASL, _r1, _area, _grp, _reservations, _outdoorReach, _route] call bcombat_fnc_cover_find_defilade;
 			if (!isNil "_defilade") then {
 				private _ret = [_defilade select 0, _defilade select 1, _defilade select 2, _defilade select 3];
 				_finalists pushBack [_defilade select 4, _ret];

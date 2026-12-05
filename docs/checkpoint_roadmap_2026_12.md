@@ -56,6 +56,8 @@
 
 ### 2.1 What currently triggers an AI to take cover, and do those conditions make sense?
 
+*As of 1.22 most of this table is out of date: the speed and shooter-distance gates, the dice and the nearest-enemy mix-up are gone. A2's audit lists what changed and when.*
+
 Cover is attempted **only** from `bcombat_fnc_bullet_incoming` (close bullet, via `danger.fsm` Cause 9 and, on the T9 branch, the `Suppressed` EH). Inside `bcombat_fnc_react_cover` (`lib/suppression.sqf:105-191`):
 
 | Gate | Code | Probable 2013 rationale | Verdict for 2026 |
@@ -240,6 +242,77 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 - **First-crack response**: when *exposed* and the pass is ≤ ~3 m (T9 gives the distance), evade immediately, with no `level > 5`/dice gate. Higher suppression extends hold and lowers peek willingness rather than gating the reaction.
 - New triggers routed to Evade: `Hit` (wounded soldiers currently only return fire, `event_handlers.sqf:101-122`), explosion near (B2), enemy grenade near (F2), squadmate killed within ~15 m (`UnitKilled`, 2.18).
 - Fix the `findNearestEnemy` vs shooter mix-up (§2.1).
+
+**Status: ✅ Done on branch `roadmap_a2` (December 2026), waiting for a playtest.** Plan, implementation notes and results below. Explosions and grenades were dropped from A2, for the reasons given in the plan.
+
+**A2: implementation plan (December 2026).**
+
+- **Audit: §2.1 describes the 1.19 code, and most of A2's first and fifth bullets landed since** (T9, the evasive-cover work, A1, A3, A8). In `master` at 1.22:
+  - *No speed gate.* `bcombat_fnc_evasive_cover` (`lib/suppression.sqf`) no longer gates on speed. A moving soldier skips the "stay" probe of its current spot, keeps an ordered move ("continue"), and otherwise searches with its reach capped at 14 m. A formation member on the move does evade.
+  - *No shooter-distance gate.* The `_dist > 25` test is gone. Travel is scored (`cover_score`: −1 per metre, −1.5 more per metre past 14 m under fire), but nothing ties the reach to how far away the threat is.
+  - *First crack already reacts.* `bcombat_fnc_bullet_react` asks evasive cover once per bullet window, with no suppression-level gate and no dice. Suppression lengthens the hold through A8 (`task_rejoin`).
+  - *The shooter, not the nearest enemy.* Evasive cover anchors on the shooter (`get_threat_anchor`, then A3's fire bearing); `findNearestEnemy` is out of that path.
+  - *Hit already triggers.* `bcombat_fnc_eh_hit` asks evasive cover with trigger `"hit"`, which always evades (A1).
+- **What is left, and so A2's scope:**
+  1. *(Replaced after the first A/B by a route rule, see Implemented.)* **Travel against threat distance.** Under fire with a placeable threat, the reach is capped at `max(bcombat_evade_step, bcombat_evade_travel_ratio × threat distance)`, 3 m and 0.4 by default. At 20 m a soldier looks no further than 8 m; at 50 m, 20 m (14 m on the move); a 3 m step behind something is allowed at any range. A cap on the search, not a scoring weight: a 30 m run with an enemy 20 m away is never the answer. The no-anchor cap (5 m) is unchanged.
+  2. **The formation leash for evasion.** A formation member (AI-led, following its formation, not the leader) evades within `bcombat_evade_slot_radius` (20 m) of its formation slot (`formationPosition`), so a member under fire does not take cover on the far side of the squad. A mission HOLD/GUARD/SENTRY area still wins; a player's soldiers keep their player-order rules; a leader has no slot.
+  3. **Casualty trigger.** A soldier whose squadmate is killed within `bcombat_evade_casualty_radius` (15 m) asks evasive cover against the killer, trigger `"casualty"`, Evade intent, as a hit does. Perceived knowledge only: the killer must be an enemy the soldier can place (`requireBearing`, as for a hit), else nothing happens.
+- **Dropped from A2, with the reason** (engine probe, below):
+  - *Explosion near.* `AmmoExplodedNear` delivers no shooter: the projectile is already null. So the only anchor is the blast point, which is not where the next round comes from. Left to B2/B5, where explosions feed alertness instead.
+  - *Enemy grenade near.* 2.22's native AI already evades a hand grenade; a bCombat move would fight the engine's. F2 owns it (do not pin a soldier next to a grenade).
+- **Trigger, commands, hand-back.** No new command site: every move is `evasive_cover` → `task_set` → `task_move_to_cover`, so the hold, hand-back, reservations, blacklist and the 10 s re-check budget are unchanged. The casualty trigger is the CBA class `Killed` handler on `CAManBase`, which runs where the dead soldier was local; it asks only local, AI, on-foot, in-detail-range squadmates. A squad's AI share its locality, and a player's AI soldiers are local to the player's machine with the player, so no group handler needs attaching. *Deviation*: the roadmap named the `UnitKilled` group handler, which fires with the same data but needs adding to every group on every machine it becomes local to.
+- **Guards.** Everything `evasive_cover` already checks (`COVER` lock, busy commands, `can_move_to_cover`'s waypoint and player-order rules, owner priority). The leash only narrows where a move may go.
+- **Tests (as planned; built as `test_evade_triggers`, below).** Extend `test_evasive_cover` (the reach cap at 20 m and 100 m, the 3 m step at close range, the slot leash) and add casualty cases (a killed squadmate within 15 m with a placeable killer: a move logged "casualty"; outside 15 m, an unplaceable killer, a friendly-fire death: none). A/B against master with `bench_evasive_cover`, plus a casualty scenario.
+- **Engine facts** (VR probe, December 2026, both confirmed in the 2.22 server binary):
+  - `UnitKilled` group handler: `[group, killed, killer, instigator, useEffects, <null>, true]`.
+  - `AmmoExplodedNear` on the soldier: `[unit, <null projectile>, position, [0,0,0], ammo class, 1, 8, 0.5, 0.108]` for a `GrenadeHand` 6 m away; it did not fire for a `G_40mm_HE` 20 m away. Indices 5–8 are unidentified (*verify*).
+
+- **Implemented** (December 2026). The plan's first item was replaced after the first A/B, and a fallback was added:
+  - *A plain reach cap was the wrong rule* (the first build). It capped every reactive search at `max(3 m, 0.4 × threat distance)`. In `bench_evasive_cover`'s new `far_wall_10m_pass` (a wall's lee 8.5 m to the side, the shooter 10 m north), `master` ran to the wall and was shielded after 3.7 s, while the capped build stayed exactly where it was: unarmed, it stood exposed for the whole window, STAND×12. Staying put is not the safe choice it was assumed to be. Return fire has its own gates (sight, skill, suppression ≤ 35 in the open), and nothing made the soldier get low. The 40 % figure came from the roadmap's text, not from a measurement, and the cap could not tell a run sideways or away from a run toward the enemy. The maintainer's line, recorded here: be wary of anything that makes the AI take cover less.
+  - **The route rule** (`bcombat_fnc_cover_route_ok`, `lib/cover.sqf`) replaces the cap. The reach is master's again: the cover radius, 14 m on the move, 5 m with no anchor. A spot farther than `max(bcombat_evade_step, bcombat_evade_travel_ratio × threat distance)` (3 m, 0.4) is refused only if the straight line to it passes within `bcombat_evade_approach_keep` (0.8) of the soldier's current distance from the threat (in 2D). That covers ending nearer the enemy and running past him. Runs to the side or away keep the full reach, and a short step is always allowed. Every evaluator of `find_cover_pos` checks it per candidate (building slots, outdoor objects and bushes, defilade), so a sideways spot can still win when the spot toward the enemy is refused. The rule applies only to reactive searches with a placeable threat (`_incoming`'s third element); halt cover, explicit requests and the initiative layer pass none.
+  - **Getting low when nothing is in reach** (§2.2's "no cover reachable" row). When an incoming search finds no spot and the soldier can place the threat, is not moving and is free to change stance (the `SUPPRESSION` feature, no mission stance order), evasive cover records `"duck"`, posture "Middle" (crouch), or "Down" (prone) above suppression 25 or if already prone. `stance_set` holds it like a "stay", until close fire pauses for `bcombat_evasive_duck_hold` (3 s). The caller still gets "", so smoke (beyond 50 m) and return fire are tried as before. Crouching keeps the rifle up.
+  - *The search radius.* Objects are found by their centre. With a threat to hide from, the search reaches 5 m past the reach (as the halt posture does), and the reach still bounds the spots. Without an anchor the search stays at the reach: widening it there made the A3 low-skill control walk 2 m to a wall that gave it no protection.
+  - *The slot leash.* A member already more than 20 m from its slot gets a leash as wide as its distance from the slot, plus 1 m, so the leash never rules out cover outright. Without that, `test_t9_suppression` V06 showed a member whose MOVE was locked 25 m from its slot with no cover allowed at all. The leash also applies to the explicit request (`react_cover`): orders > formation > initiative holds for a request too.
+  - *Naming.* The handler is `bcombat_fnc_eh_casualty`: `test_settings_init` checks that the R14-removed `bcombat_fnc_eh_killed` stays gone. The casualty handler only reads: no damage, rating or life-state writes, and `Killed` cannot change a death. So unlike the R14-removed damage handlers it cannot fight a revive system's downed state (Antistasi, ACE). A downed soldier is not killed, so going down is no trigger.
+- **Known limits.**
+  - The casualty trigger runs where the dead soldier was local. A player killed in an AI-led squad dies on the player's machine, away from the AI squadmates, so they do not react (hosted MP, client player). That the class `Killed` handler fires only where the dead unit is local is from memory, not from a probe (*verify*). Each squadmate also checks `local`, so nothing doubles if it fires elsewhere too.
+  - Under a revive system, a downed soldier who bleeds out or is finished off later fires `Killed` then. If the engine names the original enemy, the squadmates nearby take cover from him late. A freshness guard (react only if the dead soldier was hit in the last few seconds) is a possible follow-up.
+  - For a member already far from its slot, the leash is a circle around the slot as wide as the member is far from it, so a sideways spot inside the reach is allowed.
+  - The route rule looks at the straight line to the spot, not the path the engine walks.
+- **Tests.** New `test_evade_triggers`, 10/10 at `--repeat 10`:
+  - E0: the route rule. An 8 m run toward the threat, a 10 m run ending nearer it and a run past it are refused. A 5 m step toward it, 10 m to the side and 12 m away are allowed, and with no rule everything is allowed.
+  - E1/E1b: the only wall stands 8 m toward an enemy 15 m away. It is refused and the soldier records a crouch ("duck"). With the close reach raised to 15 m, the same soldier takes it.
+  - E2/E2b: a wall 9 m behind the soldier, and a wall's end about 7 m to the side (enemy 12 m away), are both taken, and the side spot does not close on the enemy.
+  - E6: in open ground the soldier crouches, chooses prone when badly suppressed, and leaves a mission `setUnitPos "UP"` alone.
+  - E3: a formation member's leash is its slot at 20 m. A leader has none, `fight` has none, a member on an ordered move has none, and a HOLD waypoint's area wins.
+  - E4: a squadmate 6 m from a killed soldier evades, logged `casualty`; one 25 m away does not.
+  - E5: a killer the mate cannot place, and a friendly's fire, cause no move.
+- **A/B** (`master` against the final tree):
+  - `bench_evasive_cover`, 6 repeats, 24 trials a side for each scenario (two new scenarios):
+
+    | Scenario | Metric | master | A2 |
+    | --- | --- | --- | --- |
+    | far_wall_10m_pass (lee 8.5 m to the side, shooter 10 m) | coverTask / protected | 1.00 / 1.00 | 1.00 / 1.00 |
+    | far_wall_10m_pass | tProtected / exposedFrac | 3.8 s / 0.31 | 4.1 s / 0.34 |
+    | casualty_20m (squadmate killed 4 m away, shooter 20 m) | tProtected | 6.7 s | 1.6 s |
+    | casualty_20m | exposedFrac | 0.56 | 0.13 |
+    | live_duel_40m | shots / idle s / exposedFrac | 32.2 / 8.6 / 0.35 | 31.0 / 9.2 / 0.37 |
+
+  - With the route rule, `far_wall_10m_pass` runs to the wall as `master` does. On the first build it read coverTask 0, exposedFrac 1.00, STAND×12.
+  - `casualty_20m`: `master` also reaches cover in the end, after about 6.7 s. With A2 it is in cover in 1.6 s.
+  - Every other scripted scenario keeps its cover, protection and stance outcomes. `reachedOrder` moved by at most one trial in 12 either way across runs, within its ±0.17 A/A spread (B3a step 1).
+  - `live_duel_40m` at 12 trials read shots −10 and idle +4.7 s once. At 24 trials it reads −1.2 and +0.7 s, within the noise.
+  - `bench_fire_bearing`, `bench_cover_hold`, `bench_cover_intents`, `bench_halt_cover` (3 repeats): no outcome changed beyond their noise, and the A3 low-skill control is unchanged. In `bench_cover_intents` the subject leads its own group and its threat is 120 m away, so A2 barely touches it, and its deltas (up to ±0.25 on 12 trials) serve as a free A/A.
+- **Full suite** with `--hc -j auto` on the final tree: 30 tests, no RPT script errors, `test_hc_locality` passed. Some runs failed one timing-sensitive test, each of which passed when rerun alone:
+  - `test_halt_cover` L1: the leader's short halt move ended "move order dropped", the engine short-move drop already marked *verify* in A5. It passed 6/6 rerun.
+  - `test_ownership` O8: a leader's hold ended "order resumed". It passed 8/8 rerun.
+  - `test_lof_safety`'s live sidestep: this one is pre-existing. `master` failed it 2 of 8 at `--repeat 8`, with the same numbers.
+- **Needs a playtest:**
+  - close-range fights: soldiers now refuse long runs toward the enemy, get low instead, and still run to the side or back;
+  - whether the crouch when nothing is in reach looks right, or too passive;
+  - whether squad members under fire stay with their squad (the slot leash);
+  - casualties: whether squadmates now react to a death beside them, and whether it looks like panic;
+  - hosted MP with a player killed in an AI-led squad (known limit above).
 
 #### A3. Incoming-fire bearing for unknown shooters — ★★★ · S · Med (*verify*)
 - **Problem**: `get_threat_anchor` needs `targetKnowledge`. Against an unseen ambusher, cover falls back to "any hard shelter", with no idea which side of the wall is safe.

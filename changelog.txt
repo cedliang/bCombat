@@ -1,3 +1,12 @@
+Unreleased
+----------
+
+* Cover:
+  * Under fire, a soldier no longer makes a long run toward a close enemy for cover: a spot whose way there closes on the enemy is taken only within about 40 % of the distance to it, or 3 m. Cover to the side or behind is still taken as far as before.
+  * Under fire with no cover in reach, a soldier now crouches where it stands (goes prone when badly suppressed) instead of staying upright, unless the mission has set its stance.
+  * A squad member under fire takes cover within 20 m of its formation slot, so it no longer ends up on the far side of the squad. A mission's HOLD, GUARD or SENTRY area still bounds the spot instead.
+  * When a squadmate is killed within 15 m, a soldier now takes cover from the killer, as it does when hit, provided it can place the killer.
+
 v1.22
 -----
 

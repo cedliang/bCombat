@@ -232,7 +232,8 @@ bcombat_fnc_group_get_waypoint = {
 //   squad keeps its shape and the way back is a few metres. The mission's waypoint area still bounds the spot through
 //   can_move_to_cover.
 // - "evade" and "fight": the mission's HOLD/SENTRY/GUARD waypoint area, except for a player-led soldier, whose
-//   player's orders bound it instead.
+//   player's orders bound it instead. Outside such an area, "evade" keeps a formation member within
+//   bcombat_evade_slot_radius of its slot (roadmap A2).
 bcombat_fnc_leash_area = {
 	params [["_unit", objNull, [objNull]], ["_intent", "evade", [""]]];
 
@@ -245,9 +246,25 @@ bcombat_fnc_leash_area = {
 	};
 	if ([_unit] call bcombat_fnc_is_player_led) exitWith { [] };
 	((group _unit) call bcombat_fnc_group_get_waypoint) params ["_wpPos", "_radius", "_type"];
-	if !(_type in ["HOLD", "SENTRY", "GUARD"]) exitWith { [] };
-	private _bound = if (_radius > 0) then { _radius } else { (bcombat_cover_radius select 0) max (bcombat_cover_radius select 1) };
-	[_wpPos, _bound, _bound, 0, false]
+	if (_type in ["HOLD", "SENTRY", "GUARD"]) exitWith {
+		private _bound = if (_radius > 0) then { _radius } else { (bcombat_cover_radius select 0) max (bcombat_cover_radius select 1) };
+		[_wpPos, _bound, _bound, 0, false]
+	};
+	// Roadmap A2: a member following its formation evades near its slot, so it does not take cover on the far side
+	// of the squad. A leader has no slot, and a member with an order of its own is bounded by that order.
+	if (
+		_intent == "evade"
+		&& { _unit != leader _unit }
+		&& { currentCommand _unit == "" || { [_unit] call bcombat_fnc_in_formation } }
+	) exitWith {
+		private _slot = formationPosition _unit;
+		if (count _slot < 2 || { (_slot select [0, 2]) isEqualTo [0, 0] }) exitWith { [] };
+		// A member already farther out (held back, or still on its way) may evade as far from its slot as it stands,
+		// so the leash never forbids cover outright: it only stops it from drifting further from the squad.
+		private _bound = bcombat_evade_slot_radius max ((_unit distance2D _slot) + 1);
+		[_slot, _bound, _bound, 0, false]
+	};
+	[]
 };
 
 // Roadmap A5: whether _grp has halted, as [halted, epoch]. Halted: its leader is local, alive and on foot, and an AI

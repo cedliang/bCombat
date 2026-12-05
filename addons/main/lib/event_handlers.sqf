@@ -98,6 +98,36 @@ bcombat_fnc_eh_fired = {
 	};
 };
 
+// Roadmap A2: a squadmate killed close by makes each local AI soldier within bcombat_evade_casualty_radius evade
+// from the killer, as a hit does. Runs where the dead soldier was local (the class Killed handler), which is where
+// its squad's AI are. Evasive cover places the killer from the soldier's own knowledge (or A3's fire bearing), and
+// does nothing when it cannot.
+bcombat_fnc_eh_casualty = {
+	if (canSuspend) exitWith { [bcombat_fnc_eh_casualty, _this] call CBA_fnc_directCall };
+	params ["_dead", "_killer", ["_instigator", objNull]];
+
+	if (!bcombat_enable || { isNull _dead }) exitWith {};
+	private _grp = group _dead;
+	if (isNull _grp) exitWith {};
+	private _enemy = _instigator;
+	if (isNull _enemy && { _killer isKindOf "CAManBase" }) then { _enemy = _killer; };
+	if (isNull _enemy || { !alive _enemy }) exitWith {};
+	private _from = getPosASL _dead;
+	{
+		if (
+			_x != _dead
+			&& { alive _x }
+			&& { local _x }
+			&& { (getPosASL _x) distance _from <= bcombat_evade_casualty_radius }
+			&& { [_x] call bcombat_fnc_is_on_foot }
+			&& { [_x, _enemy] call bcombat_fnc_is_enemy }
+			&& { [_x] call bcombat_fnc_is_in_detail_range }
+		) then {
+			[_x, vehicle _enemy, true, true, -1, "casualty"] call bcombat_fnc_evasive_cover;
+		};
+	} forEach (units _grp);
+};
+
 bcombat_fnc_eh_hit = {
 	if (canSuspend) exitWith { [bcombat_fnc_eh_hit, _this] call CBA_fnc_directCall };
 	params ["_unit", "_source", "_damage", ["_instigator", objNull]];
