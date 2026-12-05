@@ -22,6 +22,9 @@
 //                         without one) and the covered rejoin's deadline (-1 while not waiting).
 //            "trigger"    what asked for the move, for the decision log; kept until the move ends without a
 //                         claim or the claim is released
+//            "halt"       the group's halt epoch when the halt posture asked for the move (roadmap A5,
+//                         bcombat_fnc_group_halt_state); kept and dropped with "trigger". Its hold ends once the
+//                         epoch has moved on
 //            "retained"   the reason last logged for keeping the claim (see "retained" below)
 //   "scout"  a hearing scout (roadmap B3a step 2), which holds the soldier's movement by time alone:
 //            "until"      when the hold ends
@@ -30,8 +33,8 @@
 // bcombat_owner_log (array): the decision log (roadmap H2 slice), the soldier's last bcombat_owner_log_size
 // transitions, oldest first, each [time, activity, phase, trigger, outcome, reason]. It sits beside the record
 // rather than in it, so that the record is still dropped once it holds nothing; locality loss drops both.
-// trigger is what started the activity: "incoming fire", "hit", "request" (react_cover) or "direct" (task_set
-// called without one), or "sound" for a scout. outcome is the command bCombat issued, or "none". The cover phases:
+// trigger is what started the activity: "incoming fire", "hit", "request" (react_cover), "halt" (the halt posture,
+// roadmap A5) or "direct" (task_set called without one), or "sound" for a scout. outcome is the command bCombat issued, or "none". The cover phases:
 //   requested  task_set accepted a cover move. reason: distance and cover kind
 //   moving     the doMove is issued and the movement order claimed
 //   abandoned  the move ended before arrival. reason: what ended it. If another order took over, the claim is
@@ -40,7 +43,8 @@
 //   holding    reached cover and stopped there. reason: the soldier's quiet window
 //   released   the claim is let go. reason: the first hold condition that failed, or what let the soldier go
 //              (roadmap A8: "threat lost", "order resumed", "leader moved off", or "covered" when a groupmate's
-//              fire covered the way back after the leader)
+//              fire covered the way back after the leader; roadmap A5, for a halt hold: "squad moving" or
+//              "combat over")
 //   retained   the claim is kept because bCombat cannot command the soldier yet, or because it waits for
 //              covering fire ("waiting for cover"). reason: why; logged once per reason and hold
 // The scout phases:
@@ -116,6 +120,7 @@ bcombat_fnc_owner_release = {
 		// A new cover request still on its way keeps its own trigger.
 		if !("movingTo" in _cover) then {
 			_cover deleteAt "trigger";
+			_cover deleteAt "halt";
 		};
 	};
 	[_unit, _record] call bcombat_fnc_owner_compact;
@@ -353,13 +358,22 @@ bcombat_fnc_cover_hold = {
 	[_unit, "hold", []] call bcombat_fnc_cover_field
 };
 
-// task_set accepted a cover move. _trigger is kept for the decision log.
+// task_set accepted a cover move. _trigger is kept for the decision log, and _haltEpoch (-1 for none) when the halt
+// posture asked for it (roadmap A5).
 bcombat_fnc_cover_begin = {
-	params ["_unit", "_pos", ["_trigger", "direct"]];
+	params ["_unit", "_pos", ["_trigger", "direct"], ["_haltEpoch", -1]];
 
 	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
 	_cover set ["movingTo", _pos];
 	_cover set ["trigger", _trigger];
+	if (_haltEpoch >= 0) then { _cover set ["halt", _haltEpoch]; } else { _cover deleteAt "halt"; };
+};
+
+// The group's halt epoch the current cover request was taken in (roadmap A5), or -1 when the halt posture did not ask
+// for it.
+bcombat_fnc_cover_halt_epoch = {
+	params ["_unit"];
+	[_unit, "halt", -1] call bcombat_fnc_cover_field
 };
 
 // The cover task takes the movement order just before its doMove. A hold already recorded (a new cover move
@@ -427,6 +441,7 @@ bcombat_fnc_cover_end_move = {
 	_cover deleteAt "issuedMove";
 	if !("move" in (_record get "claims")) then {
 		_cover deleteAt "trigger";
+		_cover deleteAt "halt";
 	};
 	[_unit, _record] call bcombat_fnc_owner_compact;
 };

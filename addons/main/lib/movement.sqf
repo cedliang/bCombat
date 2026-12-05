@@ -227,16 +227,67 @@ bcombat_fnc_group_get_waypoint = {
 };
 
 // The area a soldier may reposition into for _intent, in inArea form, or [] for no bound beyond the caller's own
-// search radius (roadmap A5: one leash for every reposition, after §2.4's hierarchy). "evade" and "fight": the
-// mission's HOLD/SENTRY/GUARD waypoint area, except for a player-led soldier, whose player's orders bound it instead.
+// search radius (roadmap A5: one leash for every reposition, after §2.4's hierarchy).
+// - "hold" (the halt posture, lib/halt.sqf): around the soldier's formation slot, or the leader's own position, so the
+//   squad keeps its shape and the way back is a few metres. The mission's waypoint area still bounds the spot through
+//   can_move_to_cover.
+// - "evade" and "fight": the mission's HOLD/SENTRY/GUARD waypoint area, except for a player-led soldier, whose
+//   player's orders bound it instead.
 bcombat_fnc_leash_area = {
 	params [["_unit", objNull, [objNull]], ["_intent", "evade", [""]]];
 
+	if (_intent == "hold") exitWith {
+		private _isLeader = _unit == leader _unit;
+		// A member following its formation reads its slot here (A5's probe); a leader is its own slot.
+		private _center = if (_isLeader) then { getPosATL _unit } else { formationPosition _unit };
+		private _bound = bcombat_halt_radius select _isLeader;
+		[_center, _bound, _bound, 0, false]
+	};
 	if ([_unit] call bcombat_fnc_is_player_led) exitWith { [] };
 	((group _unit) call bcombat_fnc_group_get_waypoint) params ["_wpPos", "_radius", "_type"];
 	if !(_type in ["HOLD", "SENTRY", "GUARD"]) exitWith { [] };
 	private _bound = if (_radius > 0) then { _radius } else { (bcombat_cover_radius select 0) max (bcombat_cover_radius select 1) };
 	[_wpPos, _bound, _bound, 0, false]
+};
+
+// Roadmap A5: whether _grp has halted, as [halted, epoch]. Halted: its leader is local, alive, on foot and AI, and
+// has stood still (below 0.5 m/s) with nowhere to go for bcombat_halt_settle seconds. Nowhere to go is unitReady, any
+// STOP (a mission doStop halts the squad too) or the brief JOIN of a leader following itself; a leader walking to a
+// waypoint reads not ready through every pause of the walk (A5's probe). bCombat moving or holding the leader in cover
+// is not the squad moving off either. The epoch goes up whenever the halt breaks: the leader stops being still, or
+// the current waypoint changes (index, count or position), so a hold taken during one halt can tell that the squad has
+// moved on since. The record ([since, epoch, waypoint] in bcombat_halt) is machine-local and updated by every call.
+bcombat_fnc_group_halt_state = {
+	params [["_grp", grpNull, [grpNull]]];
+
+	if (isNull _grp) exitWith { [false, -1] };
+	(_grp getVariable ["bcombat_halt", [-1, 0, []]]) params ["_since", "_epoch", "_wp"];
+	private _ldr = leader _grp;
+	private _n = currentWaypoint _grp;
+	private _wps = waypoints _grp;
+	private _wpNow = [_n, count _wps, [[], waypointPosition [_grp, _n]] select (_n >= 0 && { _n < count _wps })];
+	private _still = !isNull _ldr
+		&& { alive _ldr }
+		&& { local _ldr }
+		&& { !isPlayer _ldr }
+		&& { isNull objectParent _ldr }
+		&& {
+			[_ldr, "move"] call bcombat_fnc_owner_holds
+			|| { [_ldr] call bcombat_fnc_cover_moving }
+			|| {
+				(unitReady _ldr || { currentCommand _ldr in ["STOP", "JOIN"] })
+				&& { vectorMagnitude (velocity _ldr) < 0.5 }
+			}
+		};
+	private _broken = _wpNow isNotEqualTo _wp || { !_still && { _since >= 0 } };
+	if (_broken) then { _epoch = _epoch + 1; };
+	if (!_still) then {
+		_since = -1;
+	} else {
+		if (_since < 0 || { _broken }) then { _since = time; };
+	};
+	_grp setVariable ["bcombat_halt", [_since, _epoch, _wpNow]];
+	[_still && { time - _since >= bcombat_halt_settle }, _epoch]
 };
 
 bcombat_fnc_can_move_to_cover = {

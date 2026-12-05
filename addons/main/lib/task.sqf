@@ -246,7 +246,7 @@ bcombat_fnc_task_set = {
 	if (_task == "bcombat_fnc_task_move_to_cover") then {
 		private _cover = _args select 0;
 		private _coverPos = _cover select 0;
-		[_unit, _coverPos, _args param [2, "direct"]] call bcombat_fnc_cover_begin;
+		[_unit, _coverPos, _args param [2, "direct"], _args param [3, -1]] call bcombat_fnc_cover_begin;
 		private _meta = _cover param [3, createHashMap];
 		private _kind = if (_meta isEqualType createHashMap) then {
 			trim format [
@@ -813,6 +813,10 @@ bcombat_fnc_cover_rejoin_exposed = {
 //   fire, so a squad that advances does not leave it to the 25 m leash. With the way back in the threat's view it
 //   first waits up to bcombat_cover_wait_for_cover for a groupmate's covering fire ("covered").
 // Covering fire alone does not send it back: with the leader in place, its slot is the open ground it fled.
+// A halt hold (roadmap A5: the halt posture asked for the move) also ends once its squad has moved on ("squad moving",
+// at once unless suppressed above 25) or the soldier left COMBAT ("combat over"), and its threat stays fresh for
+// bcombat_halt_threat_memory: behind full cover the soldier stops seeing the enemy, and walking back to its open slot
+// would only show it the enemy again.
 bcombat_fnc_cover_exit_reason = {
 	params ["_unit", "_hold", "_anchor"];
 	_hold params [
@@ -826,8 +830,16 @@ bcombat_fnc_cover_exit_reason = {
 		""
 	};
 
+	private _haltEpoch = [_unit] call bcombat_fnc_cover_halt_epoch;
+	private _halt = _haltEpoch >= 0;
+	if (
+		_halt
+		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
+		&& { (([group _unit] call bcombat_fnc_group_halt_state) select 1) != _haltEpoch }
+	) exitWith { "squad moving" };
 	if (time < _holdUntil) exitWith { call _holdOn };
 	if ((_unit getVariable ["bcombat_suppression_level", 0]) > 25) exitWith { call _holdOn };
+	if (_halt && { behaviour _unit != "COMBAT" }) exitWith { "combat over" };
 	private _quietNow = time - (_unit getVariable ["bcombat_suppression_time", -1e6]) >= _quiet;
 	private _leaderGap = if (
 		!isNull _anchor && { _anchor == _holdAnchor } && { _anchorDist0 >= 0 }
@@ -836,11 +848,12 @@ bcombat_fnc_cover_exit_reason = {
 	// The threat the move fled, or else the nearest enemy the soldier perceives (one that showed up during the
 	// hold), as long as it is still hostile (not captive) and the soldier itself saw it or was endangered by it
 	// recently. A dead threat counts as gone at once: at worst 10 s sooner than its knowledge would age.
+	private _memory = [bcombat_cover_threat_lost_age, bcombat_halt_threat_memory] select _halt;
 	private _isFresh = {
 		params ["_enemy"];
 		if (isNull _enemy || { !alive _enemy } || { !([_unit, _enemy] call bcombat_fnc_is_enemy) }) exitWith { false };
 		([_unit, _enemy] call bcombat_fnc_get_target_knowledge) params ["_known", "_age"];
-		_known && { _age >= 0 } && { _age < bcombat_cover_threat_lost_age }
+		_known && { _age >= 0 } && { _age < _memory }
 	};
 	if !([_threat] call _isFresh) then { _threat = _unit findNearestEnemy _unit; };
 	private _fresh = [_threat] call _isFresh;
@@ -1197,7 +1210,7 @@ bcombat_fnc_task_fire = {
 
 bcombat_fnc_task_move_to_cover = {
 	params ["_unit", "_task", "_priority", "_args"];
-	_args params [["_cover", []], ["_threat", objNull]];
+	_args params [["_cover", []], ["_threat", objNull], ["_trigger", ""]];
 
 	private _pos = _cover param [0, []];
 	// Why the move cannot start or go on, for the decision log.
@@ -1274,6 +1287,11 @@ bcombat_fnc_task_move_to_cover = {
 		if (isNull _anchor && { _priorMove isEqualTo [] } && { _unit != leader _unit }) then {
 			private _fl = formationLeader _unit;
 			_anchor = [leader _unit, _fl] select (!isNull _fl && { alive _fl } && { _fl != _unit });
+		};
+		// Roadmap A5: a leader that took cover where its squad halted holds there too, as its own slot; the hand-back
+		// (doFollow itself) resumes its waypoint.
+		if (isNull _anchor && { _priorMove isEqualTo [] } && { _trigger == "halt" } && { _unit == leader _unit }) then {
+			_anchor = _unit;
 		};
 	};
 	[_unit, _anchor, _pos, _priorMove] call bcombat_fnc_cover_claim_move;
@@ -1367,6 +1385,8 @@ bcombat_fnc_task_move_to_cover = {
 			// also the minimum hold.
 			private _quiet = [_unit] call bcombat_fnc_cover_quiet_window;
 			private _maxHold = [bcombat_cover_hold_max_prior, bcombat_cover_hold_max_anchor] select (!isNull _anchor);
+			// The squad is halted anyway (roadmap A5), so a halt hold may last longer than A8's.
+			if (([_unit] call bcombat_fnc_cover_halt_epoch) >= 0) then { _maxHold = bcombat_halt_hold_max select (_unit == leader _unit); };
 			if ([_unit, time + _quiet, time + _maxHold, _quiet, _threat] call bcombat_fnc_cover_hold_begin) then {
 				[_unit, "cover", "holding", _stopOutcome, format ["quiet %1 s", _quiet toFixed 1]] call bcombat_fnc_owner_log;
 			};

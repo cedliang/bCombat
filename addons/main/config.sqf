@@ -749,6 +749,15 @@ private _catMovement = ["bCombat", "Movement"];
 ] call CBA_fnc_addSetting;
 
 [
+	"bcombat_allow_halt_cover",
+	"CHECKBOX",
+	["Halt Cover", "When a squad halts in combat, each soldier in the open takes cover within a few metres of its formation slot (the leader near where it stands), facing the threat it knows, and rejoins when the squad moves on. Not for player-led squads."],
+	_catMovement,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
 	"bcombat_allow_player_group_cover",
 	"CHECKBOX",
 	["Allow Player-Led Micro-Cover", "Allow AI subordinates in player-led groups to seek cover when suppressed, honoring Stop, Move, and formation commands."],

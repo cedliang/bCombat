@@ -7,7 +7,8 @@
 // Cover intents (roadmap A1). The solver scores every candidate for "evade": survive first, so full-height hard
 // cover wins (T4). "fight" re-ranks the best candidates for a spot the soldier can fire from: full height earns no
 // premium over low cover, and a spot with a clear line of fire earns bcombat_cover_fight_engage_bonus. Without such
-// a spot the evade pick stands.
+// a spot the evade pick stands. "hold" (the halt posture, roadmap A5) re-ranks the same way: a spot to fight from near
+// the slot; only its trigger and leash differ (lib/halt.sqf).
 bcombat_cover_fight_full_discount = 10;
 bcombat_cover_fight_engage_bonus = 15;
 // At most this many finalists get the engage check (a FIRE ray and a VIEW check per stance).
@@ -850,10 +851,10 @@ bcombat_fnc_find_cover_pos = {
 		};
 	};
 
-	// Fight: re-rank with no premium for full height. Only a spot the soldier could fire from, with nobody in its
+	// Fight and hold: re-rank with no premium for full height. Only a spot the soldier could fire from, with nobody in its
 	// lane, may displace the evade pick, by earning the engage bonus; best first, so the first such spot wins.
 	private _engage = "";
-	if (!isNil "_bestRet" && { _intent == "fight" } && { _hasAnchor }) then {
+	if (!isNil "_bestRet" && { _intent in ["fight", "hold"] } && { _hasAnchor }) then {
 		private _stances = [_unit] call bcombat_fnc_cover_peek_stances;
 		if (_stances isEqualTo []) exitWith {};
 		private _fightScore = {
