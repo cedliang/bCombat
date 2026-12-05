@@ -1304,16 +1304,8 @@ bcombat_fnc_task_move_to_cover = {
 		[_msg, 30] call bcombat_fnc_debug;
 	};
 
-	sleep (random 0.1);
-
-	if (
-		!([_unit] call bcombat_fnc_is_ai_unit)
-		|| { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
-		|| { _unit distance _pos <= 1.2 }
-	) exitWith {
-		private _why = call _whyNot;
-		if (_why == "") then { _why = "already there"; };
-		[_unit, "cover", "abandoned", "none", _why] call bcombat_fnc_owner_log;
+	if (_unit distance _pos <= 1.2) exitWith {
+		[_unit, "cover", "abandoned", "none", "already there"] call bcombat_fnc_owner_log;
 		[_unit] call bcombat_fnc_cover_blacklist_release;
 		[_unit, _thisScript] call bcombat_fnc_task_self_clear;
 	};
