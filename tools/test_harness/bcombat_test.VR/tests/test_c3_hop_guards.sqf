@@ -50,14 +50,14 @@ private _plan = [_u, _clear] call bcombat_fnc_hop_probe;
 [_plan get "why", "", format ["G1 a clear 5 m hop should pass the probe (plan=%1)", _plan]] call BCT_assertEqual;
 [[_plan get "gait", _plan get "stance", _plan get "move"], ["crouch", "Middle", "AmovPknlMrunSrasWrflDf"], "G1 the default gait should be the crouched rifle run"] call BCT_assertEqual;
 [_u, _base vectorAdd [1, 0, 0]] call bcombat_fnc_hop_probe;
-[_u, _base vectorAdd [12, 0, 0]] call bcombat_fnc_hop_probe;
+[_u, _base vectorAdd [14, 0, 0]] call bcombat_fnc_hop_probe;
 [call _snapshot, _before, "G1 probing must change nothing on the soldier"] call BCT_assertEqual;
 sleep 0.3;
 [[_u] call bcombat_fnc_hop_active, "G1 probing must start no hop"] call BCT_assertFalse;
 
 // G2: what the probe refuses.
 [[_u, _base vectorAdd [1, 0, 0]] call _why, "too short", "G2 under 1.5 m"] call BCT_assertEqual;
-[[_u, _base vectorAdd [10, 0, 0]] call _why, "too far", "G2 over 8 m"] call BCT_assertEqual;
+[[_u, _base vectorAdd [13, 0, 0]] call _why, "too far", "G2 over 12 m"] call BCT_assertEqual;
 bcombat_allow_direct_hop = false;
 [[_u, _clear] call _why, "disabled", "G2 the setting off"] call BCT_assertEqual;
 bcombat_allow_direct_hop = true;
@@ -109,7 +109,10 @@ bcombat_hop_gaits = _savedGaits;
 // animation runs straight through it.
 private _pole = createVehicle ["Land_PowerPoleWooden_L_F", _base vectorAdd [2.5, 0.21, 0], [], 0, "CAN_COLLIDE"];
 _cleanup pushBack _pole;
-[[_u, _clear] call _why, "obstacle", "G2 a thin pole beside the line"] call BCT_assertEqual;
+[([_u, _clear, "", -1, false] call bcombat_fnc_hop_probe) get "why", "obstacle", "G2 a thin pole beside the line"] call BCT_assertEqual;
+// With corners allowed, the hop rounds the pole on two legs.
+private _polePlan = [_u, _clear] call bcombat_fnc_hop_probe;
+[[_polePlan get "why", count (_polePlan getOrDefault ["path", []])], ["", 2], "G2 a corner hop should round the pole"] call BCT_assertEqual;
 deleteVehicle _pole;
 [{ isNull _pole }, 2, 0.05] call BCT_waitUntil;
 [[_u, _clear] call _why, "", "G2 the line should be clear again without the pole"] call BCT_assertEqual;
@@ -155,7 +158,8 @@ _u3 allowDamage false;
 private _g3Dest = _g3Base vectorAdd [6, 0, 0];
 private _g3Plan = [_u3, _g3Dest] call bcombat_fnc_hop_probe;
 [_g3Plan get "why", "", "G3 the path should be clear when probed"] call BCT_assertEqual;
-private _g3Wall = createVehicle ["Land_CncWall4_F", _g3Base vectorAdd [3, 0, 0], [], 0, "CAN_COLLIDE"];
+// 8 m across the line, too long to round on a corner.
+private _g3Wall = createVehicle ["Land_Stone_8m_F", _g3Base vectorAdd [3, 0, 0], [], 0, "CAN_COLLIDE"];
 _g3Wall setDir 90;
 _cleanup pushBack _g3Wall;
 sleep 0.6;

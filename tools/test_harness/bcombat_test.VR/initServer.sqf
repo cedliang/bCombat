@@ -48,7 +48,8 @@ private _tests = [
 	["test_ai_locks", "tests\test_ai_locks.sqf"],
 	["test_night", "tests\test_night.sqf"],
 	["test_c3_direct_hop", "tests\test_c3_direct_hop.sqf"],
-	["test_c3_hop_guards", "tests\test_c3_hop_guards.sqf"]
+	["test_c3_hop_guards", "tests\test_c3_hop_guards.sqf"],
+	["test_c3_hop_extensions", "tests\test_c3_hop_extensions.sqf"]
 ];
 
 // Opt-in A/B benchmarks for `run_tests.py ab`. They measure behaviour and are never part of the

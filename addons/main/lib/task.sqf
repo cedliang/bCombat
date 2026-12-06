@@ -1377,33 +1377,60 @@ bcombat_fnc_task_move_to_cover = {
 	[_unit, "bcombat_task_ai_state", ["TARGET", "AUTOTARGET"], _speedCap < 0, 20] call bcombat_fnc_save_ai_state;
 	_unit doWatch objNull;
 
-	// Roadmap C3: a short clear outdoor move runs as a direct hop (lib/hop.sqf), which the engine's movement planner
-	// cannot hold under fire. Whatever the hop does not finish, doMove takes on from where it stopped.
+	// Roadmap C3: direct hops (lib/hop.sqf), which the engine's movement planner cannot hold under fire. A short
+	// clear move runs whole as a hop, straight or around a corner. A longer one under fire first launches out of the
+	// fire zone with a hop along the line to the cover. The doMove after either hands its last metres to a hop if it
+	// is held or under fire near the cover (the snap, below). Whatever a hop does not finish, doMove takes on from
+	// where it stopped.
+	// A hop into the cover ends where the doMove would, once in cover, not deeper at the spot: running on to the spot
+	// itself left soldiers behind full cover seeing nothing to shoot (A/B 8928ca94, roadmap C3).
+	private _hopArriveArgs = {
+		params ["_plan"];
+		[_hopArrival, [_pos, _threatASL, _threat, [1.45, 1.0] select ((_plan get "stance") == "Middle")]]
+	};
+	// Runs a hop to its end. Returns [how it ended, or "" if it did not start; why it did not start].
+	private _runHop = {
+		params ["_plan", "_arrive", "_kind"];
+		private _hop = [_unit, _plan, _arrive] call bcombat_fnc_hop_start;
+		if ((_hop get "result") != "") exitWith { ["", _hop get "result"] };
+		[_unit, _hop get "stance"] call bcombat_fnc_cover_note_hop;
+		private _legs = ["", ", corner"] select (count (_plan get "path") > 1);
+		[_unit, "cover", "moving", "direct hop", format ["%1 m%2%3", round (_plan get "dist"), _kind, _legs]] call bcombat_fnc_owner_log;
+		waitUntil {
+			sleep 0.05;
+			(_hop get "result") != "" || { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
+		};
+		if ((_hop get "result") == "") then { [_unit, "cannot reposition"] call bcombat_fnc_hop_stop; };
+		[_hop get "result", ""]
+	};
 	private _hopResult = "";
 	private _hopWhy = "indoor";
+	private _launched = false;
 	// Already in cover near the spot: the doMove path, which arrives at once, as before hops.
 	if (call _isArrived) then { _hopWhy = "in cover"; };
 	if ((_cover select 2) != 1 && { _hopWhy != "in cover" }) then {
 		private _plan = [_unit, _pos] call bcombat_fnc_hop_probe;
 		_hopWhy = _plan get "why";
 		if (_hopWhy == "") then {
-			// The hop ends where the doMove would, once in cover, not deeper at the spot: running on to the spot itself
-			// left soldiers behind full cover seeing nothing to shoot (A/B 8928ca94, roadmap C3).
-			private _hop = [_unit, _plan, [_hopArrival, [_pos, _threatASL, _threat, [1.45, 1.0] select ((_plan get "stance") == "Middle")]]] call bcombat_fnc_hop_start;
-			_hopResult = _hop get "result";
-			if (_hopResult == "") then {
-				[_unit, _hop get "stance"] call bcombat_fnc_cover_note_hop;
-				[_unit, "cover", "moving", "direct hop", format ["%1 m", round (_unit distance2D _pos)]] call bcombat_fnc_owner_log;
-				waitUntil {
-					sleep 0.05;
-					(_hop get "result") != "" || { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
-				};
-				if ((_hop get "result") == "") then { [_unit, "cannot reposition"] call bcombat_fnc_hop_stop; };
-				_hopResult = _hop get "result";
-			} else {
-				_hopWhy = _hopResult;
-				_hopResult = "";
-			};
+			([_plan, [_plan] call _hopArriveArgs, ""] call _runHop) params ["_ended", "_notStarted"];
+			_hopResult = _ended;
+			if (_ended == "") then { _hopWhy = _notStarted; };
+		};
+	};
+	// The launch: only under incoming fire, where getting out of the beaten zone at once is the point; never instead of a
+	// hop that ran, nor when the soldier is in cover already. Only the line's last metres, where the cover stands, may
+	// be blocked; the rest must look open, so that the doMove after it runs on rather than back.
+	if (
+		_hopResult == ""
+		&& { _trigger == "incoming fire" }
+		&& { !(_hopWhy in ["disabled", "in cover", "too short"]) }
+		&& { _unit distance2D _pos >= (bcombat_hop_launch_dists select ((count bcombat_hop_launch_dists) - 1)) + bcombat_hop_launch_rest }
+	) then {
+		private _plan = [_unit, _pos] call bcombat_fnc_hop_launch_probe;
+		if ((_plan get "why") == "") then {
+			([_plan, [], " launch"] call _runHop) params ["_ended", "_notStarted"];
+			_hopResult = _ended;
+			_launched = _ended != "";
 		};
 	};
 
@@ -1420,6 +1447,7 @@ bcombat_fnc_task_move_to_cover = {
 	// A hop may stop short of the spot yet in its cover; one that did not start leaves the soldier where he was.
 	private _reached = _hopResult != "" && { call _isArrived };
 	private _canFinish = [_unit] call bcombat_fnc_is_ai_unit && { [_unit, _pos] call bcombat_fnc_can_move_to_cover };
+	private _snapOrder = false;
 	if (!_reached && { _canFinish }) then {
 		if (_hopResult != "" && { _unit distance _pos > 4 || { stance _unit == "PRONE" } }) then {
 			_unit setUnitPosWeak "Up";
@@ -1433,27 +1461,86 @@ bcombat_fnc_task_move_to_cover = {
 		[_unit, "move", ["MOVE", _pos]] call bcombat_fnc_owner_note_issued;
 		// The decision log says why this move did not hop, or how the hop before it ended.
 		private _moveReason = switch (true) do {
+			case (_launched): { format ["%1 m after launch (%2)", round (_unit distance2D _pos), _hopResult] };
 			case (_hopResult != ""): { format ["%1 m after hop (%2)", round (_unit distance2D _pos), _hopResult] };
 			case (_hopWhy in ["disabled", "too far", "too short", "indoor", "in cover"]): { format ["%1 m", round (_unit distance2D _pos)] };
 			default { format ["%1 m, no hop (%2)", round (_unit distance2D _pos), _hopWhy] };
 		};
 		[_unit, "cover", "moving", "doMove", _moveReason] call bcombat_fnc_owner_log;
 		if (_speedCap < 0 && { getForcedSpeed _unit == _speedCap }) then { _unit forceSpeed 20; };
-		waitUntil {
-			sleep 0.1;
-			if (currentCommand _unit == "MOVE") then {
-				_travelStarted = true;
-				_moveObserved = true;
-			};
-			!([_unit] call bcombat_fnc_is_ai_unit)
-				|| { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
-				|| { !([_unit, _pos] call bcombat_fnc_owner_move_intact) }
-				|| { _travelStarted && { currentCommand _unit == "STOP" } }
-				|| { _moveObserved && { currentCommand _unit == "" } }
-				|| { time >= _travelUntil }
-				|| { call _isArrived }
-		};
 
+		// The snap (roadmap C3): near the cover, a doMove that makes no headway after its start-up, or that is under
+		// fire (where the planner holds it), hands the rest to a hop into the cover. Once per move: a snap that does
+		// not arrive leaves the doMove to finish. Probed at most twice a second and four times a move: a corner search
+		// costs up to a few hundred rays.
+		private _snapUsed = !bcombat_allow_direct_hop || { (_cover select 2) == 1 };
+		private _snapNext = 0;
+		private _snapTries = 0;
+		private _snapPlan = createHashMap;
+		private _issuedAt = time;
+		private _progPos = getPosASL _unit;
+		private _progT = time;
+		private _travelling = true;
+		while { _travelling } do {
+			_travelling = false;
+			waitUntil {
+				sleep 0.1;
+				if (currentCommand _unit == "MOVE") then {
+					_travelStarted = true;
+					_moveObserved = true;
+				};
+				if (_unit distance2D _progPos >= 0.4) then {
+					_progPos = getPosASL _unit;
+					_progT = time;
+				};
+				private _done = !([_unit] call bcombat_fnc_is_ai_unit)
+					|| { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
+					|| { !([_unit, _pos] call bcombat_fnc_owner_move_intact) }
+					|| { _travelStarted && { currentCommand _unit == "STOP" } }
+					|| { _moveObserved && { currentCommand _unit == "" } }
+					|| { time >= _travelUntil }
+					|| { call _isArrived };
+				if (
+					!_done && { !_snapUsed } && { time >= _snapNext }
+					&& { _unit distance2D _pos <= bcombat_hop_snap_dist }
+					&& {
+						(time - _issuedAt >= 1.5 && { time - _progT >= 1.0 })
+						|| { time - (_unit getVariable ["bcombat_suppression_time", -1e6]) <= 2 }
+					}
+				) then {
+					_snapNext = time + 0.5;
+					_snapTries = _snapTries + 1;
+					if (_snapTries >= 4) then { _snapUsed = true; };
+					private _plan = [_unit, _pos] call bcombat_fnc_hop_probe;
+					if ((_plan get "why") == "") then {
+						_snapPlan = _plan;
+						_done = true;
+					};
+				};
+				_done
+			};
+			if (count _snapPlan > 0) then {
+				_snapUsed = true;
+				private _plan = _snapPlan;
+				_snapPlan = createHashMap;
+				([_plan, [_plan] call _hopArriveArgs, " snap"] call _runHop) params ["_ended", "_notStarted"];
+				if (_ended == "order") exitWith { _snapOrder = true; };
+				if (_ended == "") then {
+					// It did not start after all: the doMove carries on.
+					_travelling = true;
+				} else {
+					_hopResult = _ended;
+					// The doMove still stands under the hop; whatever the hop did not finish, it takes on again.
+					if (!(call _isArrived) && { [_unit] call bcombat_fnc_is_ai_unit } && { [_unit, _pos] call bcombat_fnc_can_move_to_cover }) then {
+						_unit doMove _pos;
+						[_unit, "move", ["MOVE", _pos]] call bcombat_fnc_owner_note_issued;
+						[_unit, "cover", "moving", "doMove", format ["%1 m after hop (%2)", round (_unit distance2D _pos), _ended]] call bcombat_fnc_owner_log;
+						_travelling = true;
+					};
+				};
+			};
+		};
+		if (_snapOrder) exitWith {};
 		if (
 			(_travelStarted && { currentCommand _unit == "STOP" })
 			|| { _moveObserved && { currentCommand _unit == "" } && { !(call _isArrived) } }
@@ -1467,6 +1554,12 @@ bcombat_fnc_task_move_to_cover = {
 				_ownsMove = true;
 			};
 		};
+	};
+	if (_snapOrder) exitWith {
+		[_unit, "cover", "abandoned", "none", "order replaced"] call bcombat_fnc_owner_log;
+		[_unit, "move"] call bcombat_fnc_owner_release;
+		[_unit] call bcombat_fnc_cover_blacklist_release;
+		[_unit, _thisScript] call bcombat_fnc_task_self_clear;
 	};
 	if (_droppedMove) exitWith {
 		private _why = ["move order dropped", "stopped by another order"] select (currentCommand _unit == "STOP");

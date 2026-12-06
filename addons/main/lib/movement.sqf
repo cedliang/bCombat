@@ -257,6 +257,8 @@ bcombat_fnc_leash_area = {
 		private _isLeader = _unit == leader _unit;
 		// A member following its formation reads its slot here (A5's probe); a leader is its own slot.
 		private _center = if (_isLeader) then { getPosATL _unit } else { formationPosition _unit };
+		// No slot for a moment (formationPosition is [] while the group is torn down or regrouped): no area.
+		if (_center isEqualTo []) exitWith { [] };
 		private _bound = bcombat_halt_radius select _isLeader;
 		[_center, _bound, _bound, 0, false]
 	};

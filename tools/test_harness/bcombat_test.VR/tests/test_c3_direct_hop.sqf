@@ -1,7 +1,7 @@
 // Roadmap C3 direct hops inside the cover move (task_move_to_cover on lib/hop.sqf):
 //   C3-1: A clear ~6 m hop under sustained close fire runs as a "direct hop", holds MOVE/PATH off at speed 20 in
 //         the hop's stance, stops on the spot, and gives every override back.
-//   C3-2: A wall across the line refuses the hop; the move runs as a doMove and says why.
+//   C3-2: A wall across the line too long to round refuses the hop; the move runs as a doMove and says why.
 //   C3-3: A squadmate stepping into the path mid-run ends the hop ("blocked") short of him, and doMove takes over.
 //   C3-4: A run that does not begin in time ("no start") brakes and hands over to doMove.
 //   C3-5: A new order mid-hop ends the hop and the cover move, and the soldier follows the order.
@@ -154,7 +154,8 @@ diag_log format [
 // ============================================================================
 // C3-2: a wall across the line refuses the hop, doMove runs and says why
 // ============================================================================
-private _w2Mid = createVehicle ["Land_CncWall4_F", _c2Base vectorAdd [3.0, 0, 0], [], 0, "CAN_COLLIDE"];
+// 8 m across the line: no corner point within the hop's limits rounds it (a short wall is rounded, test_c3_hop_extensions).
+private _w2Mid = createVehicle ["Land_Stone_8m_F", _c2Base vectorAdd [3.0, 0, 0], [], 0, "CAN_COLLIDE"];
 _w2Mid setDir 90;
 private _w2Cov = createVehicle ["Land_Stone_8m_F", _c2Base vectorAdd [6.0, 1.5, 0], [], 0, "CAN_COLLIDE"];
 _w2Cov setDir 0;
