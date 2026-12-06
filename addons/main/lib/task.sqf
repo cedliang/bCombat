@@ -1098,6 +1098,14 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 	};
 	[_unit] call bcombat_fnc_cover_end_move;
 	[_unit, "bcombat_task_ai_state"] call bcombat_fnc_restore_ai_state;
+	private _savedBeh = _unit getVariable ["bcombat_cover_saved_beh", ""];
+	if (_savedBeh != "") then {
+		_unit setVariable ["bcombat_cover_saved_beh", nil];
+		if (local _unit && { alive _unit }) then {
+			private _restoreBeh = [_savedBeh, "COMBAT"] select (behaviour (leader _unit) == "COMBAT");
+			_unit setCombatBehaviour _restoreBeh;
+		};
+	};
 	if (_moving && { local _unit } && { alive _unit } && { (_unit getVariable ["bcombat_stance", ""]) == "Up" }) then {
 		_unit setUnitPosWeak "AUTO";
 		_unit setVariable ["bcombat_stance", nil];
@@ -1362,7 +1370,15 @@ bcombat_fnc_task_move_to_cover = {
 	};
 	[_unit, _anchor, _pos, _priorMove] call bcombat_fnc_cover_claim_move;
 	private _speedCap = getForcedSpeed _unit;
-	[_unit, "bcombat_task_ai_state", ["TARGET", "AUTOTARGET"], _speedCap < 0, 20] call bcombat_fnc_save_ai_state;
+	// Prototype (Option 2): temporarily switch to CARELESS during the cover dash to bypass Layer-1/2 holds.
+	private _behBefore = behaviour _unit;
+	private _useCareless = _behBefore in ["COMBAT", "AWARE"];
+	private _features = [["TARGET", "AUTOTARGET"], ["TARGET", "AUTOTARGET", "AUTOCOMBAT"]] select _useCareless;
+	[_unit, "bcombat_task_ai_state", _features, _speedCap < 0, 20] call bcombat_fnc_save_ai_state;
+	if (_useCareless) then {
+		_unit setVariable ["bcombat_cover_saved_beh", _behBefore];
+		_unit setCombatBehaviour "CARELESS";
+	};
 	_unit doWatch objNull;
 	private _travelUntil = time + ([10, 20 + random 10] select ((_cover select 2) == 1));
 	[_unit, _pos] call bcombat_fnc_cover_issue_move;
