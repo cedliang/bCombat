@@ -501,6 +501,17 @@ bcombat_fnc_bullet_incoming = {
 	private _now = time;
 
 	if (_now - _lastSupTime > bcombat_incoming_bullet_timeout) then {
+		// An earlier Cause-9 window waiting on its proximity grace (0.25 s > 0.10 s timeout)
+		// would be invalidated and starved under a sustained Cause-9-only burst when this new
+		// window overwrites bcombat_bullet_last_window. Resolve it before replacing it (a measured
+		// pass reacts synchronously below, so it supersedes the unmeasured window instead).
+		if (_measuredProximity < 0) then {
+			private _prevWin = _unit getVariable ["bcombat_bullet_last_window", []];
+			if (count _prevWin >= 14 && { !(_prevWin select 12) }) then {
+				[_unit, _prevWin select 11] call bcombat_fnc_bullet_react;
+			};
+		};
+
 		"bcombat_stats_incoming_bullets2" call bcombat_fnc_increment_player_stat;
 		_unit setVariable ["bcombat_suppression_time", _now];
 		_unit setVariable ["bcombat_suppression_threat", [_shooter, _now]];

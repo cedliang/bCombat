@@ -406,11 +406,50 @@ isNil {
 private _v3FbReacted = [{ BCT_t9_v3Reacts > 0 }, 1.5, 0.02] call BCT_waitUntil;
 private _v3FbLatency = diag_tickTime - _v3FbStart;
 sleep 0.4;
+[_v3FbReacted && { _v3FbLatency <= 0.75 }, format ["V03 Cause 9 alone should still react within the proximity grace (latency=%1)", _v3FbLatency]] call BCT_assertTrue;
+[BCT_t9_v3Reacts, 1, "V03 Cause 9 alone should react exactly once"] call BCT_assertEqual;
+
+// Sustained Cause-9-only stream (> 0.10 s timeout, < 0.25 s grace): new windows must flush the
+// pending unreacted window rather than starving bullet_react until the burst stops.
+BCT_t9_v3Reacts = 0;
+isNil {
+    [_v3Unit] call bcombat_fnc_suppression_end;
+    _v3Unit setVariable ["bcombat_skill", 0];
+    _v3Unit setVariable ["bcombat_suppression_level", 30];
+    _v3Unit setVariable ["bcombat_suppression_time", -999];
+    _v3Unit setVariable ["bcombat_return_fire_checktime", -100];
+    _v3Unit setVariable ["bcombat_move_to_cover_checktime", -999];
+    _v3Unit setVariable ["bcombat_smoke_grenades_checktime", -999];
+};
+for "_s" from 1 to 8 do {
+    [_v3Unit, _v3Enemy, getPosATL _v3Enemy] call bcombat_fnc_bullet_incoming;
+    sleep 0.12;
+};
+private _v3StreamReactsAtStop = BCT_t9_v3Reacts;
+[_v3StreamReactsAtStop > 0, format ["V03 sustained Cause-9-only stream must react during burst (got %1)", _v3StreamReactsAtStop]] call BCT_assertTrue;
+sleep 0.35;
+
+// Cause 9 followed by a measured Suppressed event after the throttle timeout (> 0.10 s) must
+// supersede the pending unmeasured window and react once, not twice.
+BCT_t9_v3Reacts = 0;
+isNil {
+    [_v3Unit] call bcombat_fnc_suppression_end;
+    _v3Unit setVariable ["bcombat_skill", 0];
+    _v3Unit setVariable ["bcombat_suppression_level", 30];
+    _v3Unit setVariable ["bcombat_suppression_time", -999];
+    _v3Unit setVariable ["bcombat_return_fire_checktime", -100];
+    _v3Unit setVariable ["bcombat_move_to_cover_checktime", -999];
+    _v3Unit setVariable ["bcombat_smoke_grenades_checktime", -999];
+    [_v3Unit, _v3Enemy, getPosATL _v3Enemy] call bcombat_fnc_bullet_incoming;
+    _v3Unit setVariable ["bcombat_suppression_time", time - bcombat_incoming_bullet_timeout - 0.02];
+    [_v3Unit, 0.5, _v3Enemy, _v3Enemy, objNull, "B_65x39_Caseless"] call bcombat_fnc_eh_suppressed;
+};
+sleep 0.35;
+[BCT_t9_v3Reacts, 1, "V03 late Suppressed after Cause 9 should react once, not double-fire"] call BCT_assertEqual;
+
 (group _v3Unit) setCombatMode "BLUE";
 bcombat_fnc_task_set = BCT_t9_v3OrigTaskSet;
 bcombat_fnc_suppress = BCT_t9_v3OrigSup;
-[_v3FbReacted && { _v3FbLatency <= 0.75 }, format ["V03 Cause 9 alone should still react within the proximity grace (latency=%1)", _v3FbLatency]] call BCT_assertTrue;
-[BCT_t9_v3Reacts, 1, "V03 Cause 9 alone should react exactly once"] call BCT_assertEqual;
 BCT_t9_v3Reacts = nil;
 BCT_t9_v3Unit = nil;
 BCT_t9_v3OrigTaskSet = nil;
