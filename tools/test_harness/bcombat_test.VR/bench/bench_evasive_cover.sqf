@@ -27,7 +27,10 @@ bcombat_cover_radius = [40, 25];
 // [id, window (s), trials, wall class, subject offset, shooter offset, stimulus, options]
 // Offsets are relative to the wall centre. The 8 m stone wall runs east-west; the shooter is north.
 // Stimuli: "pass" one close pass, "hit" one hit, "sustained" a close pass every 1.5 s for 9 s,
-// "live" both soldiers armed and free to fight.
+// "live" both soldiers armed and free to fight, "volley" one close pass, then real rounds fired just past the
+// subject ten times a second for 6 s: the scripted passes fire no rounds, so only "live" and "volley" let the
+// engine's own reaction to close fire hold a move (roadmap C3).
+// Options: "hop" turns on direct cover hops for the scenario where the build has them (roadmap C3).
 private _scenarios = [
 	["exposed_20m_pass", 12, 4, "Land_Stone_8m_F", [6, -1.2], [0, 19], "pass", createHashMap],
 	["exposed_20m_hit", 12, 4, "Land_Stone_8m_F", [6, -1.2], [0, 19], "hit", createHashMap],
@@ -38,20 +41,26 @@ private _scenarios = [
 	["lowbarrier_standing_sustained", 12, 4, "Land_CncBarrier_F", [0, -1.2], [0, 19], "sustained", createHashMapFromArray [["standUp", true]]],
 	["ordered_move_into_shelter_pass", 12, 4, "Land_Stone_8m_F", [1.8, 2], [0, 19], "pass", createHashMapFromArray [["order", [1.8, -1.2]]]],
 	["live_duel_40m", 30, 4, "Land_Stone_8m_F", [6, -1.2], [0, 40], "live", createHashMap],
-	["ordered_move_past_shelter_pass", 20, 4, "Land_Stone_8m_F", [1.8, 2], [0, 19], "pass", createHashMapFromArray [["order", [1.8, -8]]]]
+	["ordered_move_past_shelter_pass", 20, 4, "Land_Stone_8m_F", [1.8, 2], [0, 19], "pass", createHashMapFromArray [["order", [1.8, -8]]]],
+	["volley_20m", 12, 4, "Land_Stone_8m_F", [6, -1.2], [0, 19], "volley", createHashMapFromArray [["hop", true]]],
+	["volley_20m_far", 14, 4, "Land_Stone_8m_F", [9, -1.2], [0, 19], "volley", createHashMapFromArray [["hop", true]]]
 ];
+private _savedHop = if (isNil "bcombat_allow_direct_hop") then { nil } else { bcombat_allow_direct_hop };
 
 {
 	_x params ["_name", "_window", "_trials", "_wallClass", "_unitOff", "_shooterOff", "_stimulus", "_opts"];
 	if !([_name] call BCB_runScenario) then { continue; };
 	private _row = _forEachIndex;
 	private _live = _stimulus == "live";
+	private _volley = _stimulus == "volley";
 	private _order = _opts getOrDefault ["order", []];
+	if (_opts getOrDefault ["hop", false] && { !isNil "_savedHop" }) then { bcombat_allow_direct_hop = true; };
 
 	if (_live) then { call BCB_beginIsolationCheck; };
 	private _cases = [];
 	for "_t" from 0 to (_trials - 1) do {
-		private _base = if (_live) then {
+		// Real rounds carry on far past the trial, so they are spaced like live ones.
+		private _base = if (_live || _volley) then {
 			[1500 + (_t mod 2) * 3000, 2200 + (floor (_t / 2)) * 3000, 0]
 		} else {
 			[3000 + _t * 120, 3000 + _row * 150, 0]
@@ -72,10 +81,27 @@ private _scenarios = [
 			_shooter disableAI "PATH";
 		} else {
 			[_unit] call BCB_prepPassive;
-			[_shooter] call BCB_prepUnarmed;
-			_shooter disableAI "ALL";
+			if (_volley) then {
+				// Armed but scripted: it fires only when told, at a point 4 m beyond the subject and 0.6 m to its side.
+				_shooter allowDamage false;
+				_shooter allowFleeing 0;
+				{ _shooter disableAI _x; } forEach ["MOVE", "PATH", "TARGET", "AUTOTARGET", "AUTOCOMBAT"];
+				_shooter setUnitPos "UP";
+				_shooter setSkill ["aimingAccuracy", 1];
+				_shooter setSkill ["aimingShake", 1];
+				(group _shooter) setBehaviour "COMBAT";
+				(group _shooter) setCombatMode "BLUE";
+			} else {
+				[_shooter] call BCB_prepUnarmed;
+				_shooter disableAI "ALL";
+			};
 		};
 		_shooter setDir 180;
+		if (_volley) then {
+			private _aim = _base vectorAdd [(_unitOff select 0) + 0.6, (_unitOff select 1) - 4, 1.1];
+			_shooter setDir (_shooter getDir _aim);
+			_shooter doWatch _aim;
+		};
 		_cases pushBack [_unit, _shooter, _wall, _base];
 	};
 
@@ -116,7 +142,18 @@ private _scenarios = [
 	private _lastSample = _t0;
 
 	while { time - _t0 < _window } do {
-		if (_stimulus in ["pass", "hit", "sustained"] && { time >= _nextPass }) then {
+		if (_volley && { time - _t0 < 6 }) then {
+			{
+				private _shooter = _x select 1;
+				private _w = currentWeapon _shooter;
+				if (_w != "") then {
+					_shooter setAmmo [_w, 30];
+					_shooter setWeaponReloadingTime [_shooter, currentMuzzle _shooter, 0];
+					_shooter forceWeaponFire [_w, (getArray (configFile >> "CfgWeapons" >> _w >> "modes")) select 0];
+				};
+			} forEach _cases;
+		};
+		if (_stimulus in ["pass", "hit", "sustained", "volley"] && { time >= _nextPass }) then {
 			isNil {
 				{
 					_x params ["_unit", "_shooter"];
@@ -186,6 +223,7 @@ private _scenarios = [
 		deleteVehicle _wall;
 	} forEach _cases;
 	if (_live) then { [_name] call BCB_endIsolationCheck; };
+	if (!isNil "_savedHop") then { bcombat_allow_direct_hop = _savedHop; };
 	sleep 0.5;
 } forEach _scenarios;
 
