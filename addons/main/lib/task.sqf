@@ -28,6 +28,23 @@ bcombat_cover_covering_window = 3;
 // Longest wait for covering fire before an exposed rejoin.
 bcombat_cover_wait_for_cover = 4;
 
+// Reactive cover-move stall recovery: when Arma's engine holds a doMove stationary under active fire
+// (or in getUnitState "DELAY"), abort so the soldier can duck and return fire, then retry cover once
+// the incoming burst pauses. Requiring active fire avoids false aborts on normal single-pass startups.
+bcombat_cover_stall_timeout = 2.0;
+bcombat_cover_stall_prone_timeout = 2.8;
+bcombat_cover_stall_turn_cap = 2.4;
+bcombat_cover_stall_prone_turn_cap = 3.2;
+bcombat_cover_stall_delay_timeout = 0.8;
+bcombat_cover_stall_fire_window = 1.5;
+bcombat_cover_stall_move_dist = 0.5;
+bcombat_cover_stall_speed = 0.6;
+bcombat_cover_stall_turn_deg = 18;
+bcombat_cover_stall_cooldown = 4;
+bcombat_cover_stall_retry_min = 1.0;
+bcombat_cover_stall_retry_quiet = 0.8;
+bcombat_cover_stall_retry_ttl = 10;
+
 // Fire pauses for a soldier on the move (roadmap C1; bcombat_fnc_fire_pause_kind). A target closer than this stops
 // a rifleman in the open for one burst: the pause and its hard end, in seconds. After a burst it fires on the move
 // for at least the gap, so a close fight does not chain bursts into a standing halt.
@@ -1366,8 +1383,17 @@ bcombat_fnc_task_move_to_cover = {
 	_unit doWatch objNull;
 	private _travelUntil = time + ([10, 20 + random 10] select ((_cover select 2) == 1));
 	[_unit, _pos] call bcombat_fnc_cover_issue_move;
+	_unit setVariable ["bcombat_cover_stall_retry", nil];
 	private _travelStarted = currentCommand _unit != "STOP";
 	private _moveObserved = false;
+	private _detectStall = _trigger in ["incoming fire", "hit", "stall_retry"];
+	private _stallPos = getPosATL _unit;
+	private _stallDir = getDir _unit;
+	private _stallStance = stance _unit;
+	private _stallSince = time;
+	private _movePos = _stallPos;
+	private _moveSince = time;
+	private _stalled = false;
 	_unit doMove _pos;
 	[_unit, "move", ["MOVE", _pos]] call bcombat_fnc_owner_note_issued;
 	[_unit, "cover", "moving", "doMove", format ["%1 m", round (_unit distance2D _pos)]] call bcombat_fnc_owner_log;
@@ -1378,11 +1404,47 @@ bcombat_fnc_task_move_to_cover = {
 			_travelStarted = true;
 			_moveObserved = true;
 		};
+		if (_detectStall && { _moveObserved } && { currentCommand _unit == "MOVE" }) then {
+			private _curPos = getPosATL _unit;
+			private _curDir = getDir _unit;
+			private _curStance = stance _unit;
+			private _curSpd = vectorMagnitude (velocity _unit);
+			private _netTurn = abs (((_curDir - _stallDir + 540) mod 360) - 180);
+			private _stanceChanged = _curStance != _stallStance;
+			private _moved = _unit distance2D _movePos >= bcombat_cover_stall_move_dist || { _curSpd >= bcombat_cover_stall_speed };
+			if (_moved || { _stanceChanged }) then {
+				_movePos = _curPos;
+				_moveSince = time;
+			};
+			if (
+				_unit distance2D _stallPos >= bcombat_cover_stall_move_dist
+				|| { _curSpd >= bcombat_cover_stall_speed }
+				|| { _netTurn >= bcombat_cover_stall_turn_deg }
+				|| { _stanceChanged }
+			) then {
+				_stallPos = _curPos;
+				_stallDir = _curDir;
+				_stallStance = _curStance;
+				_stallSince = time;
+			};
+			private _stallAge = time - _stallSince;
+			private _noMoveAge = time - _moveSince;
+			private _underFire = (time - (_unit getVariable ["bcombat_suppression_time", -999])) <= bcombat_cover_stall_fire_window;
+			private _stallLim = [bcombat_cover_stall_timeout, bcombat_cover_stall_prone_timeout] select (_curStance == "PRONE");
+			private _turnCap = [bcombat_cover_stall_turn_cap, bcombat_cover_stall_prone_turn_cap] select (_curStance == "PRONE");
+			if (
+				(_underFire && { _stallAge >= _stallLim || { _noMoveAge >= _turnCap } })
+				|| { getUnitState _unit == "DELAY" && { _stallAge >= bcombat_cover_stall_delay_timeout } }
+			) then {
+				_stalled = true;
+			};
+		};
 		!([_unit] call bcombat_fnc_is_ai_unit)
 			|| { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
 			|| { !([_unit, _pos] call bcombat_fnc_owner_move_intact) }
 			|| { _travelStarted && { currentCommand _unit == "STOP" } }
 			|| { _moveObserved && { currentCommand _unit == "" } }
+			|| { _stalled }
 			|| { time >= _travelUntil }
 			|| { call _isArrived }
 	};
@@ -1427,6 +1489,7 @@ bcombat_fnc_task_move_to_cover = {
 		private _why = switch (true) do {
 			case (!_ownsMove): { "order replaced" };
 			case (!_canFinish): { call _whyNot };
+			case (_stalled): { "stalled" };
 			case (time >= _travelUntil): { "timed out" };
 			default { "not reached" };
 		};
@@ -1440,11 +1503,26 @@ bcombat_fnc_task_move_to_cover = {
 			[_unit, 0] call bcombat_fnc_suppression_step;
 		};
 	};
-	if (_ownsMove && { _canFinish } && { _arrived || { time >= _travelUntil } }) then {
+	if (_ownsMove && { _canFinish } && { _arrived || { _stalled } || { time >= _travelUntil } }) then {
 		if (isNull _threat || { !alive _threat }) then { _threat = _unit findNearestEnemy _unit; };
 		if (!isNull _threat) then {
 			private _perceivedPos = _unit getHideFrom _threat;
 			if (_perceivedPos isNotEqualTo [0, 0, 0]) then { _unit doWatch _perceivedPos; };
+		};
+		if (_stalled) then {
+			// Hold off bullet-triggered retries during continuous fire, drop out of forced standing immediately,
+			// and schedule one quiet-window retry so the soldier breaks for cover once the burst pauses.
+			_unit setVariable ["bcombat_move_to_cover_checktime", time + bcombat_cover_stall_cooldown - 1];
+			if ([_unit] call bcombat_fnc_suppression_is_active) then {
+				_unit setVariable ["bcombat_suppression_stance_wait", 0];
+				[_unit, 0] call bcombat_fnc_suppression_step;
+			};
+			if (_trigger in ["incoming fire", "hit"] && { [_unit] call bcombat_fnc_suppression_is_active }) then {
+				_unit setVariable [
+					"bcombat_cover_stall_retry",
+					[time + bcombat_cover_stall_retry_min, time + bcombat_cover_stall_retry_ttl, _threat, getPosATL _unit]
+				];
+			};
 		};
 		if (_shouldHold) then {
 			// Roadmap A8: the hold ends on the threat, not a timer (bcombat_fnc_cover_exit_reason). The quiet window is

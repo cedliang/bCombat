@@ -990,6 +990,7 @@ bcombat_fnc_suppression_reset = {
 	_unit setVariable ["bcombat_evasive_cover", nil];
 	_unit setVariable ["bcombat_fire_bearing", nil];
 	_unit setVariable ["bcombat_fire_bearing_draws", nil];
+	_unit setVariable ["bcombat_cover_stall_retry", nil];
 };
 
 // Exit-safe cleanup invoked when suppression ends or unit becomes ineligible.
@@ -1034,6 +1035,52 @@ bcombat_fnc_suppression = {
 			[_msg, 9] call bcombat_fnc_debug;
 		};
 	};
+};
+
+// Retries evasive cover once after a stalled cover move was aborted to duck and fight back,
+// waiting until incoming fire pauses so the fresh doMove is not immediately re-held by the engine.
+bcombat_fnc_cover_stall_retry_tick = {
+	params ["_unit", "_now"];
+
+	private _retry = _unit getVariable "bcombat_cover_stall_retry";
+	if (isNil "_retry") exitWith {};
+
+	_retry params ["_earliest", "_expires", ["_threat", objNull], ["_stallPos", []]];
+	if (
+		_now >= _expires
+		|| { !bcombat_allow_cover }
+		|| { [_unit] call bcombat_fnc_cover_moving }
+		|| { [_unit, "move"] call bcombat_fnc_owner_holds }
+		|| { !([_unit] call bcombat_fnc_is_ai_unit) }
+		|| { !([_unit] call bcombat_fnc_can_reposition) }
+		|| { !(_unit checkAIFeature "COVER") }
+		|| { _stallPos isNotEqualTo [] && { _unit distance2D _stallPos >= 4 } }
+	) exitWith {
+		_unit setVariable ["bcombat_cover_stall_retry", nil];
+	};
+
+	if (_now < _earliest) exitWith {};
+	if (_now - (_unit getVariable ["bcombat_suppression_time", -999]) < bcombat_cover_stall_retry_quiet) exitWith {};
+	if !([_unit, bcombat_task_prio_cover, "move"] call bcombat_fnc_owner_may_act) exitWith {};
+
+	if (isNull _threat || { !alive _threat } || { !([_unit, _threat] call bcombat_fnc_is_enemy) }) then {
+		_threat = _unit findNearestEnemy _unit;
+	};
+	if (isNull _threat) then {
+		private _ret = _unit getVariable ["bcombat_suppression_threat", []];
+		if (count _ret >= 2 && { _now - (_ret select 1) <= 15 }) then {
+			private _rEnemy = _ret select 0;
+			if (!isNull _rEnemy && { alive _rEnemy } && { [_unit, _rEnemy] call bcombat_fnc_is_enemy }) then {
+				_threat = _rEnemy;
+			};
+		};
+	};
+
+	_unit setVariable ["bcombat_cover_stall_retry", nil];
+	if (isNull _threat) exitWith {};
+
+	_unit setVariable ["bcombat_move_to_cover_checktime", -2];
+	[_unit, _threat, true, false, -1, "stall_retry"] call bcombat_fnc_evasive_cover;
 };
 
 bcombat_fnc_suppression_pfh_tick = {
@@ -1092,6 +1139,7 @@ bcombat_fnc_suppression_pfh_tick = {
 			};
 		};
 
+		[_unit, _now] call bcombat_fnc_cover_stall_retry_tick;
 		_remaining pushBack _unit;
 	} forEach bcombat_suppression_units;
 
