@@ -18,7 +18,7 @@
 
 ## 0. TL;DR
 
-*This TL;DR describes the code at the checkpoint (after 1.19). Where it stands at 1.22: point 1 no longer holds. The speed, distance and dice gates are gone, hits and halts trigger cover, the hold follows the threat, and cover is searched before smoke (T9, the evasive-cover work, A1, A3, A5, A8). Point 4 still holds: the fire pause, the 2.5 s throw freeze, the blind evade sprint and the random dispatch sleep are all in the code (C1, C2, F1). Points 2, 3 and 5 still hold, except that `CommandChanged` now ends a cover hold (B3a) and `Suppressed` carries bullets next to Cause 9 (T9). The build-against-build half of point 6 exists (H1). §0.1 has the item-by-item status.*
+*This TL;DR describes the code at the checkpoint (after 1.19). Where it stands on `master` (post-1.22, December 2026): point 1 no longer holds — the speed, distance and dice gates are gone, hits and halts trigger cover, the hold follows the threat, and cover is searched before smoke (T9, the evasive-cover work, A1, A3, A5, A8). In point 4, C1's fire-pause rethink and C2's random dispatch sleep are now on `master`; the 2.5 s throw freeze (F1), blind evade sprints (C2), and engine Layer 1/2 movement holds under close fire (C3) remain open. Points 2, 3 and 5 still hold, except that `CommandChanged` now ends a cover hold (B3a), `Suppressed` carries bullets next to Cause 9 (T9), and G1 (`HEARING`/`ignoreTarget`) is on `master`. The build-against-build half of point 6 exists (H1). §0.1 has the item-by-item status.*
 
 1. **Cover today is purely reactive and narrowly triggered.** Only close bullets can trigger it, and only when the shooter is more than 25 m away and, if the shooter is known, the soldier is moving slower than 3 m/s and a dice roll on accumulated suppression passes. Cover is then held for 3–6 s (12 s at most) before the soldier runs back to formation. Explosions, hits, sightings and halts never trigger cover. Smoke and cover are mutually exclusive purely because of call order. **Theme A** rebuilds cover around three *intents*: **Evade**, **Fight**, **Hold**.
 2. **The engine already has a combat-cover system that bCombat ignores.** The game config contains a native `CfgFSMs >> Formation` FSM. In `COMBAT` it moves formation members cover-to-cover (`searchPath`, `coverReached`, `formationProvideCover`, `formationHideInCover`). Leaders apparently do not search for cover in it (`searchPath {0, 0}`). bCombat should coexist with it, read it, and optionally tune it (**A9**). For "what happens with no movement command", the answer is `formationPosition`-anchored cover (**A5**).
@@ -38,9 +38,9 @@ Checked against `master` @ `d25a065` (release 1.22): the code, `changelog.txt` a
 | A3 Fire bearing | ✅ Released in 1.22 | — |
 | A4 Pre-emptive Fight cover | ⏳ Open | The halt half shipped as A5. §8 Q1 is still open for A4. Best built after D1, whose alertness channel is A4's trigger |
 | A5 Halt posture | ✅ Released in 1.22 | `bcombat_fnc_leash_area` is the shared leash helper |
-| A6 Smoke as a movement enabler | ⏳ Partly done (1.20; Wave 1 sweep on `wave1_sweep`) | Cover is searched first. Smoke is thrown only when there is no cover answer, or for a run longer than 14 m. The sweep fixed the inverted morale roll and dropped the `sunOrMoon` gate. Open: the throw → dash sequence |
+| A6 Smoke as a movement enabler | ⏳ Partly done (1.20; Wave 1 sweep merged to `master`) | Cover is searched first. Smoke is thrown only when there is no cover answer, or for a run longer than 14 m. The sweep fixed the inverted morale roll and dropped the `sunOrMoon` gate. Open: the throw → dash sequence |
 | A7 Route exposure | ⏳ Open | A2's branch has a straight-line rule against running toward the shooter, not exposure scoring |
-| A8 Threat-driven hold & covered rejoin | ✅ Released in 1.22 | Bug fixed after 1.22 (branch `cover_handback_fix`): a hand-back to a squadmate who was itself holding cover left the soldier in `STOP` (`command_ownership.md` §4.8) |
+| A8 Threat-driven hold & covered rejoin | ✅ Released in 1.22 | Bug fixed after 1.22 (merged to `master`, `cover_handback_fix`): a hand-back to a squadmate who was itself holding cover left the soldier in `STOP` (`command_ownership.md` §4.8) |
 | A9 Native Formation FSM | ⏳ Open (experimental) | §8 Q4 |
 | A10 Player-led squads | ✅ Halt cover released in 1.22 (default off). ⏳ Engage-at-Will open | Engage-at-Will waits on B6 |
 | A11 Cover caching | ⏳ Open | — |
@@ -53,13 +53,13 @@ Checked against `master` @ `d25a065` (release 1.22): the code, `changelog.txt` a
 | B6 `CommandChanged` order awareness | ⏳ Started (1.21) | Used only to end a cover hold (B3a). A10's Engage-at-Will waits on the rest |
 | B7 State object & compile pipeline | ⏳ Open | — |
 | C1 Fire-pause rethink | ✅ Merged to `master` (December 2026) | For a soldier on the move the pause follows the mission's speed mode: `LIMITED` unchanged, `FULL` none, `NORMAL` split by role (support weapons pause; riflemen only from cover, or one burst inside 50 m at most every 6 s). A soldier standing still pauses as before. `bench_advance`: paused time down 40–70 %, exposure and survival unchanged within noise. Vanilla `Stop_to_fire` left to B2 |
-| C2 Dispatch latency trim | ⏳ Partly done (1.20, E6; Wave 1 sweep) | The peek walk keeps targeting on, and the sweep removed the `sleep (random 0.1)` before a cover move. Open: evade sprints still disable TARGET/AUTOTARGET and `doWatch objNull`, synchronous dispatch |
+| C2 Dispatch latency trim | ⏳ Partly done (1.20, E6; Wave 1 sweep merged to `master`) | The peek walk keeps targeting on, and the sweep removed the `sleep (random 0.1)` before a cover move. Open: evade sprints still disable TARGET/AUTOTARGET and `doWatch objNull`, synchronous dispatch |
 | C3 Direct hops | ⏳ Open | Expanded scope (December 2026): also covers bypassing Layer-2 fire holds on clear short hops via raycast-gated animation movement (`LEADER DIRECT` / `moveTo` ruled out in probes) |
 | C4 Crawl vs dash | ⏳ Open | — |
 | C5 Legacy movement hacks | ⏳ Partly done (1.21) | Dead `stop`/`stop_loop` removed, and the hand-back survives `unstuck_unit`. Open: progress-based stuck detection (`velocity == 0` is still the test, `maintenance.sqf:13`), `fall_into_formation`, `fast_move`, `lookat` |
 | D1 Suppression vs alertness | ⏳ Open | First contact still applies a 25 % suppression penalty (`bcombat_penalty_enemy_contact`) |
 | D2 `courage` for suppression resistance | ⏳ Open | Only the E6 boldness reads `courage` |
-| D3 Night/fog double count | ✅ Done on `wave1_sweep` (not playtested) | `spotDistance` is no longer scaled for night or fog. The multiplier now reads `getLightingAt` and night vision in use, and only scales the CQB radar and reveal ranges. Mission skill changes become the new baseline. `bench_night` added |
+| D3 Night/fog double count | ✅ Merged to `master` (December 2026) | `spotDistance` is no longer scaled for night or fog. The multiplier now reads `getLightingAt` and night vision in use, and only scales the CQB radar and reveal ranges. Mission skill changes become the new baseline. `bench_night` added |
 | D4 `reveal` audit | ⏳ Open | — |
 | D5 Native suppression | ⏳ Open | T9 composes the two models |
 | D6 Dice → dispositions | ⏳ Started (1.20, E6) | Boldness is read by E6 and by A8's hold exit. 55 `random` calls remain in `lib/` |
@@ -72,14 +72,14 @@ Checked against `master` @ `d25a065` (release 1.22): the code, `changelog.txt` a
 | F1 Throwables refresh | ⏳ Open | The 2.5 s throw freeze (`task.sqf:1466`) and the `lookat` `setDir` loop (`movement.sqf:88-130`) are unchanged |
 | F2 Native grenade evasion | ⏳ Open | — |
 | F3 More smoke uses | ⏳ Open | — |
-| G1 Newer AI locks | ✅ Done on `wave1_sweep` | `HEARING` and `ignoreTarget` are respected. The 2.22 "leader commanding" lock was not found in the 2.22 binary's feature list, so nothing was built for it |
+| G1 Newer AI locks | ✅ Merged to `master` (December 2026) | `HEARING` and `ignoreTarget` are respected. The 2.22 "leader commanding" lock was not found in the 2.22 binary's feature list, so nothing was built for it |
 | G2 Opt-outs & events | ⏳ Open | Only `bcombat_garrisoned` and the `bcombat_allowed_*` lists exist |
 | G3 Interop detection | ⏳ Open | — |
-| G4 World config | ✅ Done on `wave1_sweep` | `bcombat_allow_fatigue` and its `enableFatigue false` are gone |
+| G4 World config | ✅ Merged to `master` (December 2026) | `bcombat_allow_fatigue` and its `enableFatigue false` are gone |
 | H1 A/B arena | ⏳ In progress | `run_tests.py ab` and eight benchmarks: `bench_advance`, `bench_cover_hold`, `bench_cover_intents`, `bench_evasive_cover`, `bench_fire_bearing`, `bench_halt_cover`, `bench_lull`, `bench_night`. Open: bCombat against vanilla, presets, real terrain, squad metrics |
 | H2 Decision log | ⏳ Slice done (1.21) | — |
 | H3 Settings & presets | ⏳ Open | 82 settings. `bcombat_cover_mode` and `bcombat_allow_tightened_formation` still exist (`bcombat_allow_fatigue` went with G4) |
-| H4 Dead code & aliases | ⏳ Mostly done (Wave 1 sweep) | `stop`/`stop_loop`, the two aliases and `bcombat_cqb_radar_params` removed. `bcombat_fnc_lookat` stays until F1 replaces the throw's `setDir` loop; `bcombat_fnc_danger_signal_enemy` stays until B2 |
+| H4 Dead code & aliases | ⏳ Mostly done (Wave 1 sweep merged to `master`) | `stop`/`stop_loop`, the two aliases and `bcombat_cqb_radar_params` removed. `bcombat_fnc_lookat` stays until F1 replaces the throw's `setDir` loop; `bcombat_fnc_danger_signal_enemy` stays until B2 |
 | H5 Hot-path budget | ⏳ Open | — |
 | W1–W7 Wildcards | ⏳ Open; W3 started (1.20) | E6's lull burst keeps the last magazine (`initiative.sqf:189`); other bursts do not |
 | U1 Route exposure before an advance | Untriaged | — |
@@ -381,8 +381,11 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 - **Trigger**: a fresh contact (personal or group `targetKnowledge`, age < ~10 s, error within anchor tolerance), within weapon range, while the soldier is *not* under fire and the group is in COMBAT (or AWARE with a hostile within ~150 m).
 - **Behaviour**: if the soldier is not already in cover against that bearing (`unit_in_cover`), find a **Fight** position within the leash (A5 helper), move deliberately (no sprint, keep TARGET/AUTOTARGET on), face the threat, and use T6 peeking when firing.
 - **Enabling piece, the "group threat picture"**: a cheap per-group cache, refreshed about every 2 s from the leader's `targets`/`targetKnowledge`, holding weighted threat bearings. Every member reads it instead of calling `findNearestEnemy` and `targetKnowledge` again. This uses group knowledge only and stays non-omniscient.
-- **Coexistence**: skip units for which the native Formation FSM is already in a cover state (A9 `formationTask` probe), and units with explicit orders.
+- **Coexistence**: skip units with explicit orders. *Correction (December 2026)*: the original proposal suggested checking `formationTask` (A9) to skip units already in a native Formation FSM cover state, but Altis Zeus probes confirmed `formationTask` reads `"NOTHING"` even while frozen in `Provide_cover__Out` (§7) — do not rely on it.
 - **Budget**: rate-limit to one solve per unit per ~5 s, with hysteresis. Do not move unless the new spot scores clearly better than the current one, e.g. +15.
+- **Recalibration notes (December 2026)**:
+  - *Value*: getting soldiers into cover on contact *before* heavy close fire starts reduces how often they are caught in the open where Arma's Layer 1/2 movement holds bite (C3).
+  - *Risk & verification bar*: C1's probe showed advancing squads already spend ~60 % of their time stopped in native COMBAT bounding. Pulling moving soldiers out of formation before shots are fired risks stalling advances, so treat A4 as an explicit go/no-go after D1 is playtested and gate it on `bench_advance` + `bench_lull` A/B alongside static cover benches.
 
 #### A5. Halt posture: `formationPosition`-anchored cover (the "no movement command" answer) — ★★★ · M · Med
 - **Detect "halted"**: leader `unitReady` or leader speed below ~0.3 m/s for ≥ 3 s, or waypoint complete or waypointless, or the current waypoint is `HOLD`/`GUARD`/`SENTRY`. Also for player-led squads, as opt-in A10.
@@ -455,7 +458,7 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 - Fix the inverted morale roll. Pinned soldiers should be *more* likely to smoke.
 - Replace `sunOrMoon != 0` with a light check (`getLighting`/`getLightingAt`, both present in 2.22) or drop the gate entirely, since smoke still blocks night-vision sight lines.
 
-*Wave 1 sweep (branch `wave1_sweep`, December 2026):* the roll is now `bcombat_fnc_smoke_chance`, 25 % plus 0.75 × suppression level (25 % calm, 100 % at level 100). Before, it was 100 % minus the level. The `sunOrMoon` gate is dropped, not replaced: smoke blocks night-vision sight lines too. A calm soldier now smokes far less often, so on a long exposed run it runs for the cover it found more often (`evasive_cover`'s "smoke" answer). `test_night` checks the order of the chances and that the night gate is gone. `bench_lull` now counts smoke grenades per soldier (`wSmoke`, `eSmoke`). Against `master` (16 trials per scenario per build), smoke use barely moved: 0.72 → 0.66, 0.75 → 0.72, 0.56 → 0.56 and 0.72 → 0.62 per soldier. Soldiers in a sustained exchange are suppressed by the time they reach for smoke, so the roll seldom decides. The other `bench_lull` metrics moved both ways by amounts typical of that live bench.
+*Wave 1 sweep (merged to `master`, December 2026):* the roll is now `bcombat_fnc_smoke_chance`, 25 % plus 0.75 × suppression level (25 % calm, 100 % at level 100). Before, it was 100 % minus the level. The `sunOrMoon` gate is dropped, not replaced: smoke blocks night-vision sight lines too. A calm soldier now smokes far less often, so on a long exposed run it runs for the cover it found more often (`evasive_cover`'s "smoke" answer). `test_night` checks the order of the chances and that the night gate is gone. `bench_lull` now counts smoke grenades per soldier (`wSmoke`, `eSmoke`). Against `master` (16 trials per scenario per build), smoke use barely moved: 0.72 → 0.66, 0.75 → 0.72, 0.56 → 0.56 and 0.72 → 0.62 per soldier. Soldiers in a sustained exchange are suppressed by the time they reach for smoke, so the roll seldom decides. The other `bench_lull` metrics moved both ways by amounts typical of that live bench.
 - Landing-point maths (screen point 12–18 m toward the threat, wind-biased) comes from T10 and lives in F1.
 
 #### A7. Route exposure & reachability — ★★ · M · Med
@@ -1044,7 +1047,7 @@ The original proposal, kept for reference:
 ### Theme C — Movement responsiveness
 
 #### C1. Fire-pause rethink ("stop to shoot only when it pays") — ★★★ · M · High
-**Status: ✅ Implemented on branch `roadmap_c1` (December 2026), awaiting a playtest.** §8 Q2 answered: build the recommendation (role split, pause only from cover, scale by the mission's speed mode) and playtest it. Plan and results below.
+**Status: ✅ Merged to `master` (December 2026).** §8 Q2 answered: build the recommendation (role split, pause only from cover, scale by the mission's speed mode) and playtest it. Plan and results below.
 
 - **Today**: almost any engagement within 250 m ahead triggers `forceSpeed 0` (`task.sqf:604-650` at 1.22). A squad advancing into contact stops repeatedly.
 - **Proposal**:
@@ -1094,7 +1097,7 @@ The original proposal, kept for reference:
 
 #### C2. Dispatch latency trim — ★★ · S · High
 
-**Status: ⏳ Partly done (E6; the random sleep went in the Wave 1 sweep).** The new peek walk (`task_peek`) keeps TARGET/AUTOTARGET on. Evade moves still disable them, because a `doTarget` right on arrival pulled a soldier back out of cover in a probe. A stalled engine attack is instead handed back later by E6's handback. Synchronous dispatch is still open. The Wave 1 sweep removed the `sleep (random 0.1)` and the duplicate eligibility check after it.
+**Status: ⏳ Partly done (E6; the random sleep went in the Wave 1 sweep, merged to `master`).** The new peek walk (`task_peek`) keeps TARGET/AUTOTARGET on. Evade moves still disable them, because a `doTarget` right on arrival pulled a soldier back out of cover in a probe. A stalled engine attack is instead handed back later by E6's handback. Synchronous dispatch is still open. The Wave 1 sweep removed the `sleep (random 0.1)` and the duplicate eligibility check after it.
 
 - Issue the first engine command (`doMove`, stance) **synchronously** in the unscheduled handler. Only the monitoring moves to a script or state. Remove `sleep (random 0.1)` (`task.sqf:1237` at 1.22). Poll at most per controller tick and stop sleeping in `waitUntil`.
 - Stop disabling TARGET/AUTOTARGET and `doWatch objNull` during *Fight/Hold* moves. Keep it only for urgent Evade sprints, and even then `doWatch` the threat bearing so the soldier arrives already facing it.
@@ -1127,10 +1130,10 @@ The original proposal, kept for reference:
   - **Visual & MP verification (*verify* in playtest):** steering smoothness (`setDir` vs `setFormDir`, remote-client MP/HC interpolation), deceleration overshoot, and live feel on real terrain.
 - **Verification bar when built:**
   - Dedicated VR tests: clear 6 m hop reaches cover under sustained fire; **obstacle-wall test proving C3 falls back to `doMove` and never clips through a wall**; mission `MOVE`/`PATH` lock honoured; clean exit on preemption, death, `bcombat_enable = false` and HC locality transfer (`test_hc_locality`).
-  - `run_tests.py ab --base master --head .` on `bench_evasive_cover`, `bench_cover_intents` and `bench_cover_hold`, checking `exposedFrac`, `tProtected`, arrivals and hits.
+  - `run_tests.py ab --base master --head .` on `bench_evasive_cover`, `bench_cover_intents` and `bench_cover_hold`, checking `exposedFrac`, `tProtected`, arrivals and hits, plus dynamic firefight sanity checks (`bench_lull`, `bench_advance`).
 - **Related alternatives noted during the same investigation (separate from C3):**
   - *Temporary `CARELESS` during `task_move_to_cover`* (parked for a separate visual prototype): achieved 8/8 arrivals even around a blocking concrete wall (5.96 s, zero clipping) and out of active `"DELAY"` (8/8), and `setCombatBehaviour "COMBAT"` + `enableAI "AUTOCOMBAT"` cleanly yields to later group `setBehaviour "SAFE"`. Trade-off: rifle is lowered/slung for the whole dash (2.6–6.6 s; `action ["WeaponInHand"]` breaks movement 0/8), adding ~1.4 s pre-move and ~1.46 s post-arrival fire delay.
-  - *Rolling stall abort + stop forcing `"Up"` at 0 speed* (C5/C4): cut upright frozen time in VR from 2.6–2.9 s to 0.4 s and returned fire 8.5 s sooner when already stalled, **but** an aggressive threshold risks aborting slow-starting valid cover moves and increasing overall exposure (`exposedFrac`) — must be judged via `run_tests.py ab` if pursued.
+  - *Rolling stall abort + quiet-window retry* (C5/C4; **tested on branch `cover_stall_recovery` @ `0f28b76` and dropped, December 2026**): in synthetic close-range freeze benches it looked strongly positive, **but** live playtest and dynamic multi-unit A/B (`bench_lull`, `bench_advance`) showed a regression (`vanilla_180m_damage` exposure `0.51 → 0.63`, survivors `2.83 → 2.33`). Telemetry across 332 reactive cover moves showed that a single loose ambient pass (`supLvl = 2–10`) during Arma's normal 2–3 s squad `COMBAT` path startup tripped the stall abort on ~15 % of moves, and more than half (`15/27`) of aborted moves never reached cover afterward. Dropped rather than adding a narrow heavy-pin-only special case.
 
 #### C4. Stance–move coupling: crawl vs dash — ★★ · S–M · Med
 - If suppression is high and Evade cover is ≤ ~5 m away, **stay prone and crawl** (`setUnitPos "DOWN"` + move) rather than standing up to sprint. Crawling is realistic and shrinks the exposure window, which also tests C3's direct moves.
@@ -1175,7 +1178,7 @@ The original proposal, kept for reference:
 - *Truth pass (1.22)*: the multiplier is now `geometry.sqf:265-273` and is applied in `suppression_apply_skills` (`suppression.sqf:930`). It still treats an equipped HMD as a night advantage (0.8 instead of 0.5) whether or not it is in use.
 - *Reconciled with `gameplay_modernisation_roadmap.md`*: its *vision and skill ownership* point adds a mission-tangentiality problem. `suppression_apply_skills` rewrites `aimingAccuracy` and `spotDistance` from a baseline snapshot taken when the unit became local (`unit.sqf:81-85`), so an Eden or Zeus skill change made during the mission is overwritten on the next tick. This is read from the code, not tested in play. Fix it with D3 (and D2, which also touches skills): refresh the baseline when the mission changes a skill, or adjust by deltas.
 
-**Status: ✅ Done on branch `wave1_sweep` (December 2026, not playtested).**
+**Status: ✅ Merged to `master` (December 2026).**
 - `suppression_apply_skills` no longer scales `spotDistance` by the multiplier. An unsuppressed soldier has the mission's spot distance by night and by day.
 - `bcombat_fnc_visibility_multiplier` now scales only bCombat's own ranges: the CQB radar's search radius and reveal's direct-sighting range. It is 0.5 at ambient brightness 0.1 and below, and 1 at 100 and above, linear in the log of brightness between those. It is about 0.73 under a full moon and at least 0.8 with night vision switched on. The fog term is unchanged. A VR probe gave the readings: `getLightingAt` returns `[ambientColour, ambientBrightness, dynamicColour, dynamicBrightness]`. Ambient brightness is 5120 at noon, 2.55 under a full moon and 0.10 on a moonless night. `sunOrMoon` reads 0 under a full moon, and `currentVisionMode` reads 1 for an AI with goggles at night. It can still read 1 after the goggles are removed, so the factor also requires `hmd`.
 - Skill ownership: `suppression_apply_skills` remembers the values it wrote (`bcombat_skill_applied`). If aiming accuracy or spot distance differs at the next tick, the mission changed it, and that value becomes the baseline and is republished in `bcombat_skill_orig`. Locality setup forgets the last write, because another machine wrote since. A probe confirmed that `skill` reads back exactly what `setSkill` wrote. Only those two subskills are tracked; bCombat writes no others.
@@ -1387,7 +1390,7 @@ Against `master` the duel subject fires less, because `master` never takes cover
 - `ignoreTarget` (2.18, group-level): never force fire (`doFire`/`suppressFor`/frag) at a target the group has been told to ignore. Read via `targetKnowledge`'s ignored flag.
 - `disableAI "FIREWEAPON"` already used by T7. If a mission set it, keep it (T7 already preserves it).
 
-**Status: ✅ Done on branch `wave1_sweep` (December 2026).**
+**Status: ✅ Merged to `master` (December 2026).**
 - `HEARING`: `bcombat_fnc_soundalert` skips a listener whose hearing is disabled. That covers gunshot and grenade alerts, and with them the reveal, the AWARE switch, the danger escalation and the scouts. The engine feature list in the 2.22 server binary ends `… RADIOPROTOCOL, FIREWEAPON, HEARING`.
 - Leader commanding: no such feature name is in that list (grep of `arma3server_x64`). Nothing was built; the item stays *verify*.
 - `ignoreTarget`: a VR probe showed that `targetKnowledge` gains an 8th element, the ignored flag. The engine also drops the group's knowledge (`knowsAbout` 0, gone from `targets` and `nearTargets`), so bCombat's knowledge-based paths already skip the target. Bullets are not knowledge-based, so `bcombat_fnc_is_target_ignored` now guards `task_set` (fire and throw tasks), `bcombat_fnc_suppress`, `bcombat_fnc_reveal`, `task_fire`'s switch to the assigned target, and its engage loop. There is no unary getter (`ignoreTarget group` fails to compile).
@@ -1403,7 +1406,7 @@ Against `master` the duel subject fires less, because `master` never takes cover
 #### G4. Stop mutating world/unit config that isn't ours — ★ · S · High
 - `bcombat_allow_fatigue` → `enableFatigue false` (`unit.sqf:77-79`) uses a deprecated command (stamina replaced fatigue) and is out of scope, like the inventory and skill mutations already removed. Remove it.
 
-**Status: ✅ Done on branch `wave1_sweep` (December 2026).** The setting and the call are removed. `test_settings_init` asserts that the variable is nil. Default installs see no change; servers that had the checkbox off get stamina back on AI.
+**Status: ✅ Merged to `master` (December 2026).** The setting and the call are removed. `test_settings_init` asserts that the variable is nil. Default installs see no change; servers that had the checkbox off get stamina back on AI.
 
 ---
 
@@ -1428,7 +1431,8 @@ Against `master` the duel subject fires less, because `master` never takes cover
 - Verification on six workers took 80 s for all 23 regression tests, including HC locality, and 160 s for one full master-versus-working-tree benchmark repeat. Both builds emitted all 42 trial rows, and the live isolation checks recorded zero events between trials. The 300 m control failed the isolation check.
 - The T9 cooldown assertion in `test_suppression_fsm` also failed in the old shard order. A trace showed the subject died before the cooldown deadline, and the engine identified its own hand grenade in a second reproduction. The suppression fixture now holds fire and clears the vehicle assignment and vehicle when the mount case ends.
 
-**Not done yet:** bCombat against vanilla via `bcombat_allowed_sides`, settings preset A against B, real-terrain missions, the squad-level metrics (stalls, friendly fire, casualties, kill ratio) and H5 script-time budgets.
+**Not done yet:** bCombat against vanilla on one real-terrain mission (hills/walls/foliage), H5 script-time budgets inside existing benchmarks, settings preset A against B, and squad-level metrics (stalls, friendly fire, casualties, kill ratio).
+- **Methodology note (December 2026, from `cover_stall_recovery`)**: synthetic single-unit benchmarks are great for mechanistic accuracy, **but** behaviour changes should also run a dynamic firefight A/B sanity check (`bench_lull` / `bench_advance`, mindful of run-to-run variance) as a proxy for live feel before merging — `cover_stall_recovery` won heavily in a lone-unit freeze bench while regressing in 4v4 dynamic fights.
 - **Scenarios** (extend `tools/test_harness/bcombat_test.VR` and add one or two real-terrain missions): open-field ambush, wall-and-bush duel, halted squad in contact, building assault, night contact, grenade into cover, player-led halt.
 - **Metrics per run**:
   - time-to-cover after first crack
@@ -1455,7 +1459,7 @@ Against `master` the duel subject fires less, because `master` never takes cover
 #### H4. Dead code & legacy alias sweep — ★ · S · High
 - ~~`bcombat_fnc_stop`/`stop_loop`~~ (✅ removed in B3a step 1), `bcombat_is_on_foot`, `bcombat_weapon_max_range` aliases, `bcombat_fnc_lookat`, `bcombat_fnc_danger_signal_enemy` (only meaningful while the FSM exists), `bcombat_cqb_radar_params` tuple.
 
-**Status: ⏳ Mostly done (Wave 1 sweep, December 2026).** The two aliases and the CQB tuple are removed; `bcombat_fnc_targets`' defaults already held the same values. `bcombat_fnc_lookat` is still the throw's aiming loop and goes with F1. `bcombat_fnc_danger_signal_enemy` goes with B2.
+**Status: ⏳ Mostly done (Wave 1 sweep merged to `master`, December 2026).** The two aliases and the CQB tuple are removed; `bcombat_fnc_targets`' defaults already held the same values. `bcombat_fnc_lookat` is still the throw's aiming loop and goes with F1. `bcombat_fnc_danger_signal_enemy` goes with B2.
 
 #### H5. Hot-path performance budget — ★ · S · High
 - Measure per-event cost of `bullet_incoming` (visibility, classify, cover solve) with `diag_codePerformance` in a 60-AI firefight. Set budgets, e.g. ≤ 0.3 ms per bullet event and ≤ 1 ms per frame total for bCombat on a dedicated server, and track them in H1 reports.
@@ -1519,13 +1523,11 @@ The waves are ordered by "unlocks the most behaviour for the least risk". H1 sho
 flowchart LR
     subgraph Wave1["Wave 1 — Quick wins & groundwork"]
         A2["A2 Evade triggers (mostly landed; rest on branch)"]
-        A6["A6 Smoke after cover (partly, 1.20)"]
-        G1["G1 New AI locks"]
-        D3["D3 Night double-count"]
+        A6["A6 Smoke after cover (partly: 1.20 + sweep)"]
+        G1["G1 New AI locks ✅ master"]
+        D3["D3 Night double-count ✅ master"]
         C2["C2 Latency trim (partly)"]
-        C5["C5/H4/G4 Legacy sweep (partly)"]
-        F2["F2 Grenade coexistence"]
-        B1["B1 Suppressed-only"]
+        C5["C5/H4/G4 Legacy sweep (G4 ✅, H4 mostly, C5 partly)"]
         H1["H1 Arena metrics (in progress)"]
     end
     subgraph Own["Ownership — before Wave 2"]
@@ -1537,45 +1539,56 @@ flowchart LR
         A3["A3 Fire bearing ✅ 1.22"]
         A5["A5 Halt/slot cover (+ A10 player halt cover) ✅ 1.22"]
         A8["A8 Threat-driven hold & covered rejoin ✅ 1.22"]
-        C1["C1 Fire-pause rethink"]
+        C1["C1 Fire-pause rethink ✅ master"]
         A4["A4 Pre-emptive Fight cover"]
         D1["D1 Suppression vs Alertness"]
         A11["A11 Cover caching"]
     end
-    subgraph Wave3["Wave 3 — Engine-native core"]
-        B3b["B3b Scheduler (if H5 shows need)"]
-        B4["B4 Arbiter"]
-        B6["B6 CommandChanged"]
+    subgraph Wave3a["Wave 3a — Engine unlockers & profiling (on demand)"]
+        B1["B1 Suppressed-only + F2 Grenade coexistence"]
+        B6["B6 CommandChanged (rest)"]
         B5["B5 Network-free hearing"]
-        B2["B2 danger.fsm optional"]
-        B7["B7 State/compile"]
+        H5["H5 Hot-path budget"]
     end
-    subgraph Wave4["Wave 4 — Depth & polish"]
+    subgraph Wave3b["Deferred architecture (evidence-gated)"]
+        B3b["B3b Scheduler (if H5 shows need)"]
+        B4["B4 Arbiter (if action conflicts hurt)"]
+        B2["B2 danger.fsm optional (§8 Q3)"]
+        B7["B7 State/compile (if H5/DX warrants)"]
+    end
+    subgraph Wave4["Wave 4 — Depth & polish (not blocked on Wave 3b)"]
+        F1["F1 Throwables (2.5 s freeze fix)"]
         A7["A7 Route exposure"]
-        C3["C3 Direct hops"]
+        C3["C3 Direct hops (experimental)"]
         C4["C4 Crawl vs dash"]
         E["E1–E6 Firing (E6 ✅ 1.20)"]
-        F1["F1 Throwables"]
         A9["A9 Formation FSM tuning"]
-        A10["A10 Engage-at-Will"]
+        A10["A10 Engage-at-Will (needs B6)"]
         D["D2/D4/D5/D6"]
         G["G2/G3 API & interop"]
         H3["H3 Presets"]
         F3["F3 Smoke uses"]
         WC["W1–W7 Wildcards"]
     end
-    Wave1 --> Own --> Wave2 --> Wave3 --> Wave4
+    Wave1 --> Own --> Wave2
+    Wave2 --> Wave3a
+    Wave2 --> Wave4
+    Wave3a --> Wave3b
 ```
 
 **Revised ordering (December 2026, after E6):** build **B3a** (action ownership) with the H2 decision-log slice *before* Wave 2, and leave B3b (the scheduler) to evidence from H5. E6 showed that the porting cost compounds: making one low-priority behaviour interruptible took changes in suppression, maintenance, CQB and hearing, and every Wave 2 cover item adds another claimant on movement. B3a keeps today's cover behaviour, so the intent model in Wave 2 is still designed through playtests; it is built on the owner instead of being ported to it afterwards. Start Wave 2 with A8, which changes the hold that B3a's first migration takes over. See B3a and `command_ownership.md`.
 
-**Progress at 1.22 (truth pass, 5 December 2026).** The ownership step and the core of Wave 2 are done: B3a with the H2 slice (1.21), then A1, A3, A5 with A10's halt cover, and A8 (1.22). E6 from Wave 4 shipped first (1.20). Wave 1 is mostly *not* done. Only A6's ordering, parts of C2 and C5, and H1's build-against-build half have landed, and most of A2 landed through other items (§0.1). Of Wave 2, C1, A4, D1 and A11 are open. The diagram marks what is done.
+**Recalibration (6 December 2026, post-Wave 1 sweep & freeze investigation):** Wave 3 is split so big architectural rewrites (**B3b, B4, B2, B7**) no longer sit conceptually in front of remaining gameplay work (**F1, E1, A7, C3, C4**). Pull **H5 (hot-path profiling)** into Wave 3a, since **A11, B3b** and **B7** all gate on its evidence, and pair **B1** with **F2** on the shared `Suppressed` EH boundary.
 
-**Next, in order (truth pass recommendation):**
-1. **C1, fire-pause rethink.** It is the largest self-inflicted stall left (§2.5's first row), confidence is High, and the only blocker is §8 Q2: should advancing squads feel more assault-forward, or is stop-and-shoot part of bCombat's identity? Its benchmark should be an advancing squad meeting contact, judged by idle time, shots fired, exposure and time stalled with a MOVE order. Time to contact is context, not a target (U1's note on static fights). *Done on branch `roadmap_c1` (December 2026), awaiting a playtest. The audit corrected the premise: bCombat's pause reached a squad on the move mostly through return fire and engagements inside 50 m, and most of an advancing squad's standing time is the native Formation FSM's bounding (C1's notes).*
-2. **A Wave 1 sweep, one commit per item, behaviour and mechanics kept apart.** Behaviour: A6's inverted roll and `sunOrMoon` gate, and D3. Mechanical: G1 (`HEARING`, `ignoreTarget`), G4 (`enableFatigue`), H4 (aliases) and C2's `sleep (random 0.1)`. Each is size S with High confidence. *Done on branch `wave1_sweep` (December 2026), awaiting a playtest. G1 and G4 turned out to change behaviour for missions that use the locks or had fatigue off. D3 also took the skill-ownership fix (a mission's skill change becomes the baseline).*
-3. **D1, then A4.** D1's alertness channel is A4's trigger, and D1 also removes the accuracy penalty on first sighting.
-4. **A2's branch, in parallel with any of the above.** It depends on none of them. The clear gains are the casualty trigger (time to protection 6.7 s → 1.6 s in `bench_evasive_cover`'s `casualty_20m`) and the slot leash. The route rule and the crouch fallback came from trying to keep A2's reach rule without making soldiers take cover less. A playtest decides whether to merge the branch whole, merge only the triggers, or drop it.
+**Progress on `master` (6 December 2026, post-1.22).** The ownership step (B3a + H2 slice, 1.21), E6 from Wave 4 (1.20), the core of Wave 2 (A1, A3, A5 + A10 halt cover, A8 in 1.22; C1 + the A8 `STOP` hand-back fix on `master`), and the Wave 1 sweep (A6 roll/night gate, C2 random sleep, D3 + skill baseline, G1, G4, H4 on `master`) are landed, along with the Cause-9 bullet-window starvation fix (`777df29`). In Wave 1, the rest of A6/C2/C5/H1 and the unmerged remainder of A2 (`roadmap_a2`) remain open (B1 and F2 are grouped into Wave 3a). In Wave 2, D1, A4 and A11 remain open. The diagram marks what is done.
+
+**Next, in order (recalibrated, 6 December 2026):**
+1. **C1, fire-pause rethink.** *Merged to `master` (December 2026).* The audit corrected the premise: bCombat's pause reached a squad on the move mostly through return fire and engagements inside 50 m, and most of an advancing squad's standing time is the native Formation FSM's bounding (C1's notes).
+2. **Wave 1 sweep (A6 roll/night gate, C2 random sleep, D3 + skill baseline, G1, G4, H4).** *Merged to `master` (December 2026).*
+3. **D1 (Suppression vs Alertness), then A4 as a go/no-go after D1 playtest.** D1 removes the 25 % accuracy penalty on first sighting and supplies A4's trigger. A4 reduces how often soldiers get caught in the open under fire, but must pass `bench_advance` + playtest so it doesn't stall advancing squads already spending ~60 % of their time in native COMBAT bounding.
+4. **B1 + F2, and F1 (throw freeze fix).** B1 retires the dual Cause-9/`Suppressed` bullet window (the race class behind `777df29`) and unlocks native 2.22 grenade evasion (F2). F1 removes the 2.5 s post-throw freeze and 0.03 s `setDir` loop — unblocked by Wave 3b.
+5. **A2's branch (`roadmap_a2`), in parallel with any of the above.** It depends on none of them, though it now trails `master` by C1, the `STOP` fix, the Wave 1 sweep, `777df29` and `fdd17e9` and needs `master` merged in before a playtest. The clear gains are the casualty trigger (time to protection 6.7 s → 1.6 s in `bench_evasive_cover`'s `casualty_20m`) and the slot leash. A playtest decides whether to merge the branch whole, cherry-pick only the triggers/leash, or drop it.
+6. **C3 (experimental, playtest-gated) & Wave 3a/3b.** C3 moves forward only if prototype playtesting proves the clearance/visual trade-off worth taking (rolling stall-abort was tested and dropped as a dynamic-firefight regression). Run **H5** before considering **A11, B3b, B4, B7** or **B2**.
 
 *Superseded:* **Alternative ordering:** if the controller (B3/B4) is wanted *before* the cover rework to avoid writing Wave 2 twice, swap Waves 2 and 3. The cost is a long stretch with no visible gameplay change. I'd lean toward building A1/A2/A5/A8 on the current task system first, then porting them into B3 as its first states. The intent model is the part that needs playtesting, and the architecture is easier to design once the states are known.
 
@@ -1639,7 +1652,7 @@ The BI wiki refused automated fetches during this research. Exact parameters mar
 ## 8. Open questions for the maintainer
 
 1. **Default aggressiveness of pre-emptive cover (A4/A5)**: default-on for AI-led groups, with player squads opt-in (A10)? That is my recommendation. *Settled for A5 (December 2026)*: halt cover is on by default for AI-led squads (`bcombat_allow_halt_cover`) and opt-in for player squads (`bcombat_player_squad_halt_cover`). A4 is still open.
-2. **Fire pauses (C1)**: is a more "assault-forward" feel desired for advancing squads, or is the current stop-and-shoot rhythm part of bCombat's identity? *Answered (December 2026)*: both, chosen by the mission's speed mode. `LIMITED` keeps the stop-and-shoot rhythm, `FULL` fires on the move, and `NORMAL` splits by role: support weapons keep pausing, riflemen pause only from cover or for one close burst (C1, built on branch `roadmap_c1`, awaiting a playtest).
+2. **Fire pauses (C1)**: is a more "assault-forward" feel desired for advancing squads, or is the current stop-and-shoot rhythm part of bCombat's identity? *Answered (December 2026)*: both, chosen by the mission's speed mode. `LIMITED` keeps the stop-and-shoot rhythm, `FULL` fires on the move, and `NORMAL` splits by role: support weapons keep pausing, riflemen pause only from cover or for one close burst (C1, merged to `master`).
 3. **B2 packaging**: is shipping two PBOs (core + optional `danger.fsm`) acceptable for distribution (Workshop and servers)?
 4. **A9**: is an optional config-tuning PBO for the native Formation FSM in scope, given that it affects all AI globally while loaded?
 5. **T7**: delete the watcher after E2 lands, or keep it as deep-experimental?
