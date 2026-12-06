@@ -189,7 +189,8 @@ bcombat_fnc_debug_unit_sample = {
 		if (_reason != "" && { !(_outcome in ["", "none"]) }) then { _detail = format ["%1, %2", _reason, _outcome]; };
 		_logLabel = format [" | %1 %2 %3s%4", _activity, _phase, floor (time - _logTime), ["", ": " + _detail] select (_detail != "")];
 	};
-	[_level, format ["%1 | task %2 | FSM %3 | sup %4%5%6%7%8%9", _cmd, _taskLabel, _danger, _level, _coverLabel, _pauseLabel, _lofLabel, _moveLabel, _logLabel]]
+	private _behLabel = format [" | %1/%2", behaviour _unit, combatMode _unit];
+	[_level, format ["%1 | task %2 | FSM %3 | sup %4%5%6%7%8%9%10", _cmd, _taskLabel, _danger, _level, _behLabel, _coverLabel, _pauseLabel, _lofLabel, _moveLabel, _logLabel]]
 };
 
 // One batched request per observing client. Only owners of nearby soldiers reply.
