@@ -123,6 +123,8 @@ bcombat_fnc_on_unit_local = {
 		_unit setVariable ["bcombat_debug_last_move", nil];
 		_unit setVariable ["bcombat_debug_danger_state", nil];
 		[_unit] call bcombat_fnc_task_clear;
+		[_unit, false] call bcombat_fnc_direct_hop_stop;
+		_unit setVariable ["bcombat_c3_ai_state", nil];
 		private _cqb = _unit getVariable ["bcombat_cqb_handle", scriptNull];
 		if (!scriptDone _cqb) then { terminate _cqb; };
 		_unit setVariable ["bcombat_cqb_handle", nil];

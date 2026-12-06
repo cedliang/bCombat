@@ -1074,6 +1074,8 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 
 	private _moving = [_unit] call bcombat_fnc_cover_moving;
 	private _issuedMove = [_unit] call bcombat_fnc_cover_issued_move;
+	private _wasDirectHop = !isNil { _unit getVariable "bcombat_c3_hop" } || { !isNil { _unit getVariable "bcombat_c3_ai_state" } };
+	[_unit, true] call bcombat_fnc_direct_hop_stop;
 	if (_preempted) then {
 		[_unit] call bcombat_fnc_cover_blacklist_release;
 	};
@@ -1098,7 +1100,7 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 	};
 	[_unit] call bcombat_fnc_cover_end_move;
 	[_unit, "bcombat_task_ai_state"] call bcombat_fnc_restore_ai_state;
-	if (_moving && { local _unit } && { alive _unit } && { (_unit getVariable ["bcombat_stance", ""]) == "Up" }) then {
+	if (_moving && { local _unit } && { alive _unit } && { (_unit getVariable ["bcombat_stance", ""]) == "Up" || { _wasDirectHop && { (_unit getVariable ["bcombat_stance", ""]) == "Middle" } } }) then {
 		_unit setUnitPosWeak "AUTO";
 		_unit setVariable ["bcombat_stance", nil];
 	};
@@ -1364,44 +1366,227 @@ bcombat_fnc_task_move_to_cover = {
 	private _speedCap = getForcedSpeed _unit;
 	[_unit, "bcombat_task_ai_state", ["TARGET", "AUTOTARGET"], _speedCap < 0, 20] call bcombat_fnc_save_ai_state;
 	_unit doWatch objNull;
-	private _travelUntil = time + ([10, 20 + random 10] select ((_cover select 2) == 1));
-	[_unit, _pos] call bcombat_fnc_cover_issue_move;
-	private _travelStarted = currentCommand _unit != "STOP";
-	private _moveObserved = false;
-	_unit doMove _pos;
-	[_unit, "move", ["MOVE", _pos]] call bcombat_fnc_owner_note_issued;
-	[_unit, "cover", "moving", "doMove", format ["%1 m", round (_unit distance2D _pos)]] call bcombat_fnc_owner_log;
-	if (_speedCap < 0 && { getForcedSpeed _unit == _speedCap }) then { _unit forceSpeed 20; };
-	waitUntil {
-		sleep 0.1;
-		if (currentCommand _unit == "MOVE") then {
-			_travelStarted = true;
-			_moveObserved = true;
+
+	// Roadmap C3 (prototype): clear short outdoor hops bypass Layer-1/2 doMove freezes via
+	// crouch-run animation locomotion, with strict pre-hop + live lookahead checks and fallback.
+	private _hopAnims = [_unit, _pos, _cover] call bcombat_fnc_direct_hop_anims;
+	private _usedDirectHop = false;
+	private _hopArrived = false;
+	private _hopOrderReplaced = false;
+	private _hopAbortWhy = "";
+
+	if (_hopAnims isNotEqualTo []) then {
+		_usedDirectHop = true;
+		_hopAnims params ["_animMove", "_animStop", "_hopWep"];
+		private _preHopCmd = currentCommand _unit;
+		private _preHopDest = (expectedDestination _unit) param [0, []];
+		[_unit, "bcombat_c3_ai_state", ["MOVE", "PATH"]] call bcombat_fnc_save_ai_state;
+		_unit setUnitPosWeak "Middle";
+		_unit setVariable ["bcombat_stance", "Middle"];
+
+		private _ehId = _unit addEventHandler ["AnimDone", {
+			params ["_u"];
+			private _h = _u getVariable "bcombat_c3_hop";
+			if (!isNil "_h" && { local _u } && { alive _u }) then {
+				_u playMoveNow (_h select 0);
+			};
+		}];
+		_unit setVariable ["bcombat_c3_hop", [_animMove, _animStop, _ehId]];
+		[_unit, "cover", "moving", "direct hop", format ["%1 m", round (_unit distance2D _pos)]] call bcombat_fnc_owner_log;
+		_unit setVariable ["bcombat_debug_last_move", ["c3 direct hop", time]];
+
+		private _hopUntil = time + bcombat_direct_hop_max_time;
+		private _hopProgPos = getPosATL _unit;
+		private _hopProgT = time;
+		private _hopMinDist = _unit distance2D _pos;
+		private _hopAnimStarted = false;
+		private _hopRunStarted = false;
+		private _hopTick = 0;
+
+		while { true } do {
+			sleep 0.04;
+			_hopTick = _hopTick + 1;
+
+			if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { _hopAbortWhy = "ineligible"; };
+			if !([_unit, _pos] call bcombat_fnc_can_move_to_cover) exitWith { _hopAbortWhy = "cannot reposition"; };
+
+			private _curCmd = currentCommand _unit;
+			private _extDest = expectedDestination _unit;
+			private _extPos = _extDest param [0, []];
+			private _extMode = _extDest param [1, ""];
+			if (
+				[_unit] call bcombat_fnc_is_command_busy
+				|| { _preHopCmd != "STOP" && { _curCmd == "STOP" } }
+				|| { _preHopCmd == "STOP" && { _extMode == "FORMATION PLANNED" } }
+				|| { _curCmd == "MOVE" && { _preHopCmd != "MOVE" || { _preHopDest isNotEqualTo [] && { _extPos isNotEqualTo [] } && { _extPos distance2D _preHopDest > 2 } } } }
+			) exitWith {
+				_hopOrderReplaced = true;
+			};
+
+			if (currentWeapon _unit != _hopWep) exitWith { _hopAbortWhy = "weapon"; };
+
+			private _distPos = _unit distance2D _pos;
+			private _arrivedNow = _distPos <= bcombat_direct_hop_arrive_dist || {
+				_threatASL isNotEqualTo []
+					&& { _distPos <= 1.6 }
+					&& { ([_unit, _threatASL, _threat] call bcombat_fnc_unit_in_cover) select 0 }
+			};
+			if (_arrivedNow) exitWith { _hopArrived = true; };
+			if (time >= _hopUntil) exitWith { _hopAbortWhy = "timeout"; };
+
+			private _curAnimL = toLowerANSI (animationState _unit);
+			if (_hopAnimStarted && { !_hopRunStarted } && { _curAnimL find "mrun" >= 0 || { vectorMagnitude (velocity _unit) >= 0.6 } }) then {
+				_hopRunStarted = true;
+				_hopProgPos = getPosATL _unit;
+				_hopProgT = time;
+			};
+
+			if (_hopAnimStarted && { (_hopTick mod 3) == 0 }) then {
+				private _laDist = (_distPos - 0.35) min 1.0;
+				if (_laDist > 0.35) then {
+					private _curASL = getPosASL _unit;
+					private _stepDir = _unit getDir _pos;
+					private _aheadX = (_curASL select 0) + (sin _stepDir) * _laDist;
+					private _aheadY = (_curASL select 1) + (cos _stepDir) * _laDist;
+					private _curTZ = getTerrainHeightASL _curASL;
+					private _aheadTZ = getTerrainHeightASL [_aheadX, _aheadY];
+					if (
+						surfaceIsWater [_aheadX, _aheadY]
+						|| { abs (_aheadTZ - _curTZ) > 0.45 }
+						|| {
+							([0.55, 1.05] findIf {
+								(lineIntersectsSurfaces [
+									[_curASL select 0, _curASL select 1, _curTZ + _x],
+									[_aheadX, _aheadY, _aheadTZ + _x],
+									_unit,
+									objNull,
+									true,
+									1,
+									"GEOM",
+									"NONE"
+								]) isNotEqualTo []
+							}) >= 0
+						}
+					) exitWith {
+						_hopAbortWhy = "blocked";
+					};
+				};
+				if (_hopAbortWhy != "") exitWith {};
+
+				_hopMinDist = _hopMinDist min _distPos;
+				if (_distPos > _hopMinDist + 1.5) exitWith { _hopAbortWhy = "overshoot"; };
+				if (_hopRunStarted) then {
+					if (_unit distance2D _hopProgPos >= 0.35) then {
+						_hopProgPos = getPosATL _unit;
+						_hopProgT = time;
+					} else {
+						if (time - _hopProgT >= bcombat_direct_hop_stall_time) exitWith { _hopAbortWhy = "stalled"; };
+					};
+				};
+			};
+			if (_hopAbortWhy != "") exitWith {};
+
+			private _targetDir = _unit getDir _pos;
+			private _curDir = getDir _unit;
+			private _diff = ((_targetDir - _curDir + 540) mod 360) - 180;
+			private _step = (_diff min 16) max -16;
+			_unit setDir (_curDir + _step);
+
+			if (!_hopAnimStarted) then {
+				if (abs _diff <= 35) then {
+					_hopAnimStarted = true;
+					_hopProgPos = getPosATL _unit;
+					_hopProgT = time;
+					_unit playMoveNow _animMove;
+				};
+			} else {
+				if (_curAnimL find "mstp" >= 0) then {
+					_unit playMoveNow _animMove;
+				};
+			};
 		};
-		!([_unit] call bcombat_fnc_is_ai_unit)
-			|| { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
-			|| { !([_unit, _pos] call bcombat_fnc_owner_move_intact) }
-			|| { _travelStarted && { currentCommand _unit == "STOP" } }
-			|| { _moveObserved && { currentCommand _unit == "" } }
-			|| { time >= _travelUntil }
-			|| { call _isArrived }
+
+		[_unit, true] call bcombat_fnc_direct_hop_stop;
 	};
 
-	if (
-		(_travelStarted && { currentCommand _unit == "STOP" })
-		|| { _moveObserved && { currentCommand _unit == "" } && { !(call _isArrived) } }
-	) exitWith {
+	if (_hopOrderReplaced) exitWith {
+		[_unit, "cover", "abandoned", "none", "order replaced"] call bcombat_fnc_owner_log;
+		[_unit, "move"] call bcombat_fnc_owner_release;
+		[_unit] call bcombat_fnc_cover_blacklist_release;
+		[_unit, _thisScript] call bcombat_fnc_task_self_clear;
+	};
+
+	private _droppedMove = false;
+	private _travelStarted = false;
+	private _moveObserved = false;
+	private _travelUntil = time;
+	private _ownsMove = true;
+	private _canFinish = true;
+	private _reached = _hopArrived;
+
+	if (!_hopArrived) then {
+		private _fallbackOk = true;
+		if (_usedDirectHop) then {
+			_fallbackOk = [_unit] call bcombat_fnc_is_ai_unit && { [_unit, _pos] call bcombat_fnc_can_move_to_cover };
+			if (_fallbackOk && { _unit distance _pos > 4 || { stance _unit == "PRONE" } }) then {
+				_unit setUnitPosWeak "Up";
+				_unit setVariable ["bcombat_stance", "Up"];
+			};
+		};
+		if (!_fallbackOk) then {
+			_canFinish = false;
+		} else {
+			_travelUntil = time + ([10, 20 + random 10] select ((_cover select 2) == 1));
+			[_unit, _pos] call bcombat_fnc_cover_issue_move;
+			_travelStarted = currentCommand _unit != "STOP";
+			_moveObserved = false;
+			_unit doMove _pos;
+			[_unit, "move", ["MOVE", _pos]] call bcombat_fnc_owner_note_issued;
+			private _moveReason = if (_usedDirectHop) then {
+				format ["%1 m fallback (%2)", round (_unit distance2D _pos), _hopAbortWhy]
+			} else {
+				format ["%1 m", round (_unit distance2D _pos)]
+			};
+			[_unit, "cover", "moving", "doMove", _moveReason] call bcombat_fnc_owner_log;
+			if (_speedCap < 0 && { getForcedSpeed _unit == _speedCap }) then { _unit forceSpeed 20; };
+			waitUntil {
+				sleep 0.1;
+				if (currentCommand _unit == "MOVE") then {
+					_travelStarted = true;
+					_moveObserved = true;
+				};
+				!([_unit] call bcombat_fnc_is_ai_unit)
+					|| { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
+					|| { !([_unit, _pos] call bcombat_fnc_owner_move_intact) }
+					|| { _travelStarted && { currentCommand _unit == "STOP" } }
+					|| { _moveObserved && { currentCommand _unit == "" } }
+					|| { time >= _travelUntil }
+					|| { call _isArrived }
+			};
+
+			if (
+				(_travelStarted && { currentCommand _unit == "STOP" })
+				|| { _moveObserved && { currentCommand _unit == "" } && { !(call _isArrived) } }
+			) then {
+				_droppedMove = true;
+			} else {
+				_ownsMove = [_unit, _pos] call bcombat_fnc_owner_move_intact;
+				_canFinish = [_unit] call bcombat_fnc_is_ai_unit && { [_unit, _pos] call bcombat_fnc_can_move_to_cover };
+				_reached = call _isArrived;
+				if (!_ownsMove && { _reached } && { ((expectedDestination _unit) param [1, ""]) == "FORMATION PLANNED" }) then {
+					_ownsMove = true;
+				};
+			};
+		};
+	} else {
+		_canFinish = [_unit] call bcombat_fnc_is_ai_unit && { [_unit, _pos] call bcombat_fnc_can_move_to_cover };
+	};
+	if (_droppedMove) exitWith {
 		private _why = ["move order dropped", "stopped by another order"] select (currentCommand _unit == "STOP");
 		[_unit, "cover", "abandoned", "none", _why] call bcombat_fnc_owner_log;
 		[_unit, "move"] call bcombat_fnc_owner_release;
 		[_unit] call bcombat_fnc_cover_blacklist_release;
 		[_unit, _thisScript] call bcombat_fnc_task_self_clear;
-	};
-	private _ownsMove = [_unit, _pos] call bcombat_fnc_owner_move_intact;
-	private _canFinish = [_unit] call bcombat_fnc_is_ai_unit && { [_unit, _pos] call bcombat_fnc_can_move_to_cover };
-	private _reached = call _isArrived;
-	if (!_ownsMove && { _reached } && { ((expectedDestination _unit) param [1, ""]) == "FORMATION PLANNED" }) then {
-		_ownsMove = true;
 	};
 	private _arrived = _ownsMove && { _canFinish } && { _reached };
 	private _shouldHold = _arrived && { !isNull _anchor || { _priorMove isNotEqualTo [] } };

@@ -765,3 +765,108 @@ bcombat_fnc_lof_can_dispatch = {
 
 	([_unit, _enemy, _blockers, false] call bcombat_fnc_lof_find_sidestep_pos) isNotEqualTo []
 };
+
+// Roadmap C3: fail-closed clearance check for animation-driven short cover hops.
+// Rejects water, non-terrain elevation (buildings/stairs/bridges/rocks), roofs, slopes/ledges,
+// low obstacles along the ground, any solid GEOM obstruction across a 3x3 shoulder capsule,
+// or an obstructed destination. Any failure falls back to engine doMove.
+bcombat_fnc_direct_hop_clear = {
+	params [["_unit", objNull, [objNull]], ["_destAGL", [], [[]]]];
+
+	if (isNull _unit || { _destAGL isEqualTo [] }) exitWith { false };
+
+	private _fromASL = getPosASL _unit;
+	private _toASL = AGLToASL _destAGL;
+	private _dist2D = _fromASL distance2D _toASL;
+	if (_dist2D < bcombat_direct_hop_min_dist || { _dist2D > bcombat_direct_hop_max_dist }) exitWith { false };
+	if (abs ((_toASL select 2) - (_fromASL select 2)) > 1.2) exitWith { false };
+
+	if (surfaceIsWater _fromASL || { surfaceIsWater _toASL }) exitWith { false };
+	if ((_fromASL select 2) < -0.1 || { (_toASL select 2) < -0.1 }) exitWith { false };
+
+	private _fromTZ = getTerrainHeightASL _fromASL;
+	private _toTZ = getTerrainHeightASL _toASL;
+	if (abs ((_fromASL select 2) - _fromTZ) > 0.35 || { abs ((_toASL select 2) - _toTZ) > 0.35 }) exitWith { false };
+
+	// Reject endpoints under a building geometry (interiors, overhangs, sheds).
+	private _underBuilding = false;
+	{
+		private _hits = lineIntersectsSurfaces [
+			[_x select 0, _x select 1, (_x select 2) + 0.5],
+			[_x select 0, _x select 1, (_x select 2) + 12],
+			_unit,
+			objNull,
+			true,
+			2,
+			"GEOM",
+			"FIRE"
+		];
+		if ((_hits findIf {
+			((_x select 2) isKindOf "Building") || { (_x select 3) isKindOf "Building" }
+		}) >= 0) exitWith {
+			_underBuilding = true;
+		};
+	} forEach [_fromASL, _toASL];
+	if (_underBuilding) exitWith { false };
+
+	// Continuous terrain slope, water, and low-obstacle check every ~1 m along the hop.
+	private _steps = (ceil _dist2D) max 2;
+	private _dx = (_toASL select 0) - (_fromASL select 0);
+	private _dy = (_toASL select 1) - (_fromASL select 1);
+	private _prevZ = _fromTZ;
+	private _pathBad = false;
+	for "_i" from 1 to _steps do {
+		private _f = _i / _steps;
+		private _sx = (_fromASL select 0) + _dx * _f;
+		private _sy = (_fromASL select 1) + _dy * _f;
+		if (surfaceIsWater [_sx, _sy]) exitWith { _pathBad = true; };
+
+		private _tz = getTerrainHeightASL [_sx, _sy];
+		if (abs (_tz - _prevZ) > 0.45) exitWith { _pathBad = true; };
+		_prevZ = _tz;
+
+		private _groundHits = lineIntersectsSurfaces [
+			[_sx, _sy, _tz + 1.5],
+			[_sx, _sy, _tz - 0.3],
+			_unit,
+			objNull,
+			true,
+			1,
+			"GEOM",
+			"FIRE"
+		];
+		if (_groundHits isNotEqualTo [] && { ((_groundHits select 0 select 0) select 2) > (_tz + 0.35) }) exitWith {
+			_pathBad = true;
+		};
+	};
+	if (_pathBad) exitWith { false };
+
+	// 3-lane x 3-height GEOM capsule along the line from start to destination.
+	private _fwd2D = [_dx / _dist2D, _dy / _dist2D, 0];
+	private _right2D = [_fwd2D select 1, -(_fwd2D select 0), 0];
+	private _blocked = false;
+	{
+		private _lat = _right2D vectorMultiply _x;
+		private _sXY = [_fromASL select 0, _fromASL select 1, 0] vectorAdd _lat;
+		private _eXY = [_toASL select 0, _toASL select 1, 0] vectorAdd _lat;
+		private _sZ = getTerrainHeightASL _sXY;
+		private _eZ = getTerrainHeightASL _eXY;
+		{
+			private _hits = lineIntersectsSurfaces [
+				[_sXY select 0, _sXY select 1, _sZ + _x],
+				[_eXY select 0, _eXY select 1, _eZ + _x],
+				_unit,
+				objNull,
+				true,
+				1,
+				"GEOM",
+				"NONE"
+			];
+			if (_hits isNotEqualTo []) exitWith { _blocked = true; };
+		} forEach [0.30, 0.80, 1.35];
+		if (_blocked) exitWith {};
+	} forEach [-0.42, 0, 0.42];
+	if (_blocked) exitWith { false };
+
+	[_toASL, _unit] call bcombat_fnc_cover_pos_clear
+};

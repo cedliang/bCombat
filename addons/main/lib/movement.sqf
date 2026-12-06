@@ -378,3 +378,72 @@ bcombat_fnc_describe_cover_block = {
 	if ([_unit, _pos] call bcombat_fnc_can_move_to_cover) exitWith { "" };
 	["outside the waypoint area", "player orders"] select ([_unit] call bcombat_fnc_is_player_led)
 };
+
+// Roadmap C3 (prototype): animation-driven short clear outdoor cover hops, falling back to doMove
+// whenever geometry, terrain, weapon, lock, or mid-hop clearance checks fail.
+bcombat_allow_direct_hop = true;
+bcombat_direct_hop_min_dist = 1.5;
+bcombat_direct_hop_max_dist = 8.0;
+bcombat_direct_hop_arrive_dist = 0.65;
+bcombat_direct_hop_max_time = 6.5;
+bcombat_direct_hop_stall_time = 1.2;
+
+bcombat_fnc_direct_hop_active = {
+	params [["_unit", objNull, [objNull]]];
+
+	!isNull _unit
+		&& { !isNil { _unit getVariable "bcombat_c3_hop" } }
+		&& { [_unit] call bcombat_fnc_has_task }
+};
+
+// Returns [animMove, animStop, weaponClass] if _unit may take _cover via C3 direct hop, else [].
+bcombat_fnc_direct_hop_anims = {
+	params [["_unit", objNull, [objNull]], ["_pos", [], [[]]], ["_cover", [], [[]]]];
+
+	if (!bcombat_allow_direct_hop || { isNull _unit } || { _pos isEqualTo [] }) exitWith { [] };
+	if ((_cover param [2, 2]) == 1) exitWith { [] }; // Indoor cover stays on doMove.
+	if (damage _unit >= 0.5 || { (_unit getHitPointDamage "hitLegs") >= 0.5 }) exitWith { [] };
+	if (!(_unit checkAIFeature "MOVE") || { !(_unit checkAIFeature "PATH") }) exitWith { [] };
+
+	// Respect strong mission prone orders; do not lift a pinned/ordered DOWN unit into crouch-run.
+	private _missionStance = toUpper (unitPos _unit);
+	if (_missionStance == "DOWN" && { _missionStance != toUpper (_unit getVariable ["bcombat_stance", ""]) }) exitWith { [] };
+
+	private _curWep = currentWeapon _unit;
+	private _anims = switch (true) do {
+		case (_curWep != "" && { _curWep == primaryWeapon _unit }): {
+			["AmovPknlMrunSrasWrflDf", "AmovPknlMstpSrasWrflDnon", _curWep]
+		};
+		case (_curWep != "" && { _curWep == handgunWeapon _unit }): {
+			["AmovPknlMrunSrasWpstDf", "AmovPknlMstpSrasWpstDnon", _curWep]
+		};
+		default { [] };
+	};
+	if (_anims isEqualTo []) exitWith { [] };
+
+	if !([_unit, _pos] call bcombat_fnc_direct_hop_clear) exitWith { [] };
+	_anims
+};
+
+// Ends an active C3 direct hop on every exit path: removes AnimDone EH, optionally plays stop anim,
+// and restores ONLY the MOVE/PATH features that C3 saved. Unscheduled so cleanup cannot interleave.
+bcombat_fnc_direct_hop_stop = {
+	if (canSuspend) exitWith { [bcombat_fnc_direct_hop_stop, _this] call CBA_fnc_directCall };
+	params [["_unit", objNull, [objNull]], ["_playStopAnim", true, [true]]];
+
+	if (isNull _unit) exitWith {};
+
+	private _hop = _unit getVariable "bcombat_c3_hop";
+	if (!isNil "_hop") then {
+		// Clear variable first so AnimDone cannot fire inside playMoveNow below.
+		_unit setVariable ["bcombat_c3_hop", nil];
+		_hop params ["", ["_animStop", ""], ["_ehId", -1]];
+		if (_ehId >= 0) then {
+			_unit removeEventHandler ["AnimDone", _ehId];
+		};
+		if (_playStopAnim && { local _unit } && { alive _unit } && { _animStop != "" }) then {
+			_unit playMoveNow _animStop;
+		};
+	};
+	[_unit, "bcombat_c3_ai_state"] call bcombat_fnc_restore_ai_state;
+};

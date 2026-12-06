@@ -1621,7 +1621,7 @@ bcombat_fnc_stance_set = {
 		case (
 			[_unit] call bcombat_fnc_cover_moving
 		): {
-			_st = "Up";
+			_st = ["Up", "Middle"] select ([_unit] call bcombat_fnc_direct_hop_active);
 		};
 
 		// T6 active-fire peek posture (held while firing under moderate suppression <= 65)
