@@ -1,13 +1,11 @@
-// Regression tests for Roadmap C3 prototype (animation-driven short clear outdoor cover hops):
-//   C3-1: Clear ~6 m outdoor hop under sustained close-range fire uses "direct hop", reaches hard
-//         cover quickly, and cleanly restores MOVE/PATH/TARGET/AUTOTARGET and C3 variables.
-//   C3-2: Solid wall blocking the hop path fails direct_hop_clear, falls back to "doMove" (never
-//         "direct hop"), and never clips straight through the blocking wall.
-//   C3-3: Distance bounds (< 1.5 m, > 8.0 m), unsupported weapons (unarmed), mission "DOWN" stance,
-//         mission PATH/MOVE locks, and pistol crouch-run animation selection.
-//   C3-4: Task preemption (task_clear mid-hop) removes AnimDone EH, plays stop anim, restores
-//         MOVE/PATH/TARGET/AUTOTARGET, clears bcombat_c3_hop/ai_state, and stops movement.
-//   C3-5: bcombat_allow_direct_hop = false disables direct hops cleanly.
+// Roadmap C3 direct hops inside the cover move (task_move_to_cover on lib/hop.sqf):
+//   C3-1: A clear ~6 m hop under sustained close fire runs as a "direct hop", holds MOVE/PATH off at speed 20 in
+//         the hop's stance, stops on the spot, and gives every override back.
+//   C3-2: A wall across the line refuses the hop; the move runs as a doMove and says why.
+//   C3-3: A squadmate stepping into the path mid-run ends the hop ("blocked") short of him, and doMove takes over.
+//   C3-4: A run that does not begin in time ("no start") brakes and hands over to doMove.
+//   C3-5: A new order mid-hop ends the hop and the cover move, and the soldier follows the order.
+//   C3-6: Preempting the task mid-hop brakes the soldier and gives every override back.
 
 private _savedDetail = bcombat_degradation_distance;
 private _savedAllowCover = bcombat_allow_cover;
@@ -15,6 +13,7 @@ private _savedAllowSmoke = bcombat_allow_smoke_grenades;
 private _savedAllowHop = bcombat_allow_direct_hop;
 private _savedSides = +bcombat_allowed_sides;
 private _savedFallback = bcombat_fnc_danger_fallback_may_stop;
+private _savedStartTime = bcombat_hop_start_time;
 
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
@@ -25,24 +24,52 @@ bcombat_allowed_sides = [west];
 bcombat_fnc_danger_fallback_may_stop = { false };
 
 private _cleanup = [];
+private _restored = {
+	params ["_u"];
+	_u checkAIFeature "MOVE" && { _u checkAIFeature "PATH" } && { _u checkAIFeature "TARGET" } && { _u checkAIFeature "AUTOTARGET" }
+		&& { getForcedSpeed _u == -1 }
+		&& { isNil { _u getVariable "bcombat_hop" } } && { isNil { _u getVariable "bcombat_hop_ai_state" } }
+};
+private _logHas = {
+	params ["_u", "_outcome", ["_reasonPart", ""]];
+	(([_u] call BCT_ownerEntries) findIf { (_x select 4) == _outcome && { _reasonPart == "" || { _reasonPart in (_x select 5) } } }) >= 0
+};
+private _spawnSubject = {
+	params ["_pos", "_dir"];
+	private _s = [west, _pos] call BCT_spawnUnit;
+	_s allowDamage false;
+	_s allowFleeing 0;
+	_s setDir _dir;
+	(group _s) setBehaviour "AWARE";
+	(group _s) setCombatMode "BLUE";
+	_cleanup pushBack _s;
+	_s
+};
+
+// Every subject first, so their inits overlap.
+private _c1Base = [4600, 5400, 0];
+private _u1 = [_c1Base, 0] call _spawnSubject;
+private _c2Base = [4750, 5400, 0];
+private _u2 = [_c2Base, 90] call _spawnSubject;
+private _c3Base = [4900, 5400, 0];
+private _u3 = [_c3Base, 90] call _spawnSubject;
+private _c4Base = [5050, 5400, 0];
+private _u4 = [_c4Base, 270] call _spawnSubject;
+private _c5Base = [5200, 5400, 0];
+private _u5 = [_c5Base, 90] call _spawnSubject;
+private _c6Base = [5350, 5400, 0];
+private _u6 = [_c6Base, 90] call _spawnSubject;
+{ [[_x, 8] call BCT_waitUnitInit, format ["C3 subject %1 init", _forEachIndex + 1]] call BCT_assertTrue; } forEach [_u1, _u2, _u3, _u4, _u5, _u6];
 
 // ============================================================================
-// C3-1: Clear ~6 m hop under sustained aimed fire reaches hard cover via "direct hop"
+// C3-1: a clear ~6 m hop under sustained aimed fire
 // ============================================================================
-private _c1Base = [4600, 5400, 0];
-private _u1 = [west, _c1Base] call BCT_spawnUnit;
 private _w1 = createVehicle ["Land_Stone_8m_F", _c1Base vectorAdd [6.0, 1.5, 0], [], 0, "CAN_COLLIDE"];
 _w1 setDir 0;
 private _e1a = [east, _c1Base vectorAdd [-1.5, 16, 0]] call BCT_spawnUnit;
 private _e1b = [east, _c1Base vectorAdd [1.5, 16, 0]] call BCT_spawnUnit;
-_cleanup append [_u1, _w1, _e1a, _e1b];
-
-_u1 allowDamage false;
-_u1 allowFleeing 0;
-_u1 setDir 0;
-(group _u1) setBehaviour "AWARE";
+_cleanup append [_w1, _e1a, _e1b];
 (group _u1) setCombatMode "YELLOW";
-
 {
 	_x allowDamage false;
 	_x setCaptive true;
@@ -59,17 +86,14 @@ _u1 setDir 0;
 	_x setDir (_x getDir _aimPos);
 	_x doWatch _aimPos;
 } forEach [_e1a, _e1b];
-
-[[_u1, 8] call BCT_waitUnitInit, "C3-1 subject unit init"] call BCT_assertTrue;
 sleep 2.0;
 { _x setCaptive false; } forEach [_e1a, _e1b];
 _u1 reveal [_e1a, 4];
 
-// Start direct hop straight to behind _w1 (~6.2 m clear line).
 private _c1Dest = _c1Base vectorAdd [6.0, -0.5, 0];
-[[_u1, _c1Dest] call bcombat_fnc_direct_hop_clear, "C3-1 clear 6 m hop should pass direct_hop_clear"] call BCT_assertTrue;
+[([_u1, _c1Dest] call bcombat_fnc_hop_probe) get "why", "", "C3-1 the 6 m line should pass the probe"] call BCT_assertEqual;
 
-// Fire continuously past _u1 so Layer-1/2 would fight doMove while _u1 runs to cover.
+// Fire continuously past _u1, so that the engine's planner would hold a doMove while he runs.
 BCT_c3Shooters = [[_e1a, time + 5.5, -1], [_e1b, time + 5.5, -1]];
 private _firePfh = [{
 	private _any = false;
@@ -92,142 +116,166 @@ private _firePfh = [{
 
 _u1 setVariable ["bcombat_owner_log", []];
 private _c1Cover = [_c1Dest, _w1, 2, createHashMapFromArray [["class", "hard"], ["height", "full"], ["threatASL", eyePos _e1a]]];
-private _c1Started = [_u1, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [_c1Cover, _e1a, "incoming fire"]] call bcombat_fnc_task_set;
-[_c1Started, "C3-1 cover task should start"] call BCT_assertTrue;
+[[_u1, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [_c1Cover, _e1a, "incoming fire"]] call bcombat_fnc_task_set, "C3-1 cover task should start"] call BCT_assertTrue;
 
-private _c1Done = [{
-	!([_u1] call bcombat_fnc_has_task) && { _u1 distance2D _c1Dest <= 1.5 }
-}, 7.0, 0.05] call BCT_waitUntil;
+// While it runs: MOVE and PATH off, speed 20 against the vanilla Stop_to_fire, the crouched stance.
+private _c1During = [];
+private _c1Hop = createHashMap;
+private _c1Running = [{
+	if ([_u1] call bcombat_fnc_hop_active) then {
+		_c1Hop = _u1 getVariable "bcombat_hop";
+		_c1During = [_u1 checkAIFeature "MOVE", _u1 checkAIFeature "PATH", getForcedSpeed _u1, _u1 getVariable ["bcombat_stance", ""]];
+	};
+	_c1During isNotEqualTo []
+}, 3, 0.03] call BCT_waitUntil;
+[_c1Running, format ["C3-1 the move should run as a hop (log=%1)", _u1 getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
+[_c1During, [false, false, 20, "Middle"], "C3-1 a running hop holds MOVE and PATH off at speed 20, crouched"] call BCT_assertEqual;
+
+private _c1Done = [{ !([_u1] call bcombat_fnc_has_task) && { _u1 distance2D _c1Dest <= 1.5 } }, 7.0, 0.05] call BCT_waitUntil;
 [_firePfh] call CBA_fnc_removePerFrameHandler;
 BCT_c3Shooters = nil;
-
-[_c1Done, format ["C3-1 soldier should arrive behind cover within 6 s under fire (pos=%1 dest=%2 log=%3)", getPosATL _u1, _c1Dest, _u1 getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
-
-private _c1HopLogs = (_u1 getVariable ["bcombat_owner_log", []]) select {
-	(_x select 1) == "cover" && { (_x select 2) == "moving" } && { (_x select 4) == "direct hop" }
-};
-[count _c1HopLogs > 0, format ["C3-1 log should record direct hop (log=%1)", _u1 getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
-[_u1 checkAIFeature "MOVE" && { _u1 checkAIFeature "PATH" } && { _u1 checkAIFeature "TARGET" } && { _u1 checkAIFeature "AUTOTARGET" }, "C3-1 MOVE/PATH/TARGET/AUTOTARGET must be restored on arrival"] call BCT_assertTrue;
-[isNil { _u1 getVariable "bcombat_c3_hop" } && { isNil { _u1 getVariable "bcombat_c3_ai_state" } }, "C3-1 transient C3 vars must be cleared after arrival"] call BCT_assertTrue;
+[_c1Done, format ["C3-1 the soldier should reach cover within 7 s under fire (pos=%1 dest=%2 log=%3)", getPosATL _u1, _c1Dest, _u1 getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
+[[_u1, "direct hop"] call _logHas, "C3-1 the log should record the direct hop"] call BCT_assertTrue;
+[[_u1, "doMove"] call _logHas, format ["C3-1 a clean hop needs no doMove (log=%1)", _u1 getVariable ["bcombat_owner_log", []]]] call BCT_assertFalse;
+[[_u1] call _restored, "C3-1 MOVE, PATH, TARGET, AUTOTARGET and speed must be back after arrival"] call BCT_assertTrue;
+[_u1 getVariable ["bcombat_stance", ""], "", "C3-1 the hop's stance must be released after arrival"] call BCT_assertEqual;
+// The brake one slide short of the spot lets the stop animation end on it.
+[{ vectorMagnitude (velocity _u1) < 0.2 }, 2, 0.05] call BCT_waitUntil;
+diag_log format [
+	"[BCOMBAT_TEST] INFO test_c3_direct_hop: C3-1 hop %1 %2 m from the spot after %3 s, came to rest %4 m from it",
+	_c1Hop getOrDefault ["result", "?"], ((_c1Hop getOrDefault ["endPos", [0, 0, 0]]) distance2D (AGLToASL _c1Dest)) toFixed 2,
+	((_c1Hop getOrDefault ["endedAt", 0]) - (_c1Hop getOrDefault ["start", 0])) toFixed 2, (_u1 distance2D _c1Dest) toFixed 2
+];
+[(_u1 distance2D _c1Dest) <= 0.8, format ["C3-1 the soldier should stop within 0.8 m of the spot (%1 m)", (_u1 distance2D _c1Dest) toFixed 2]] call BCT_assertTrue;
 
 // ============================================================================
-// C3-2: Blocking wall across hop line must reject direct hop and fall back to doMove
+// C3-2: a wall across the line refuses the hop, doMove runs and says why
 // ============================================================================
-private _c2Base = [4750, 5400, 0];
-private _u2 = [west, _c2Base] call BCT_spawnUnit;
 private _w2Mid = createVehicle ["Land_CncWall4_F", _c2Base vectorAdd [3.0, 0, 0], [], 0, "CAN_COLLIDE"];
-_w2Mid setDir 90; // runs north-south right across the eastbound path
+_w2Mid setDir 90;
 private _w2Cov = createVehicle ["Land_Stone_8m_F", _c2Base vectorAdd [6.0, 1.5, 0], [], 0, "CAN_COLLIDE"];
 _w2Cov setDir 0;
-_cleanup append [_u2, _w2Mid, _w2Cov];
-
-_u2 allowDamage false;
-_u2 allowFleeing 0;
-_u2 setDir 90;
-(group _u2) setBehaviour "AWARE";
-(group _u2) setCombatMode "BLUE";
-[[_u2, 8] call BCT_waitUnitInit, "C3-2 unit init"] call BCT_assertTrue;
-
+_cleanup append [_w2Mid, _w2Cov];
 private _c2Dest = _c2Base vectorAdd [6.0, -0.5, 0];
-[[_u2, _c2Dest] call bcombat_fnc_direct_hop_clear, "C3-2 wall across path must fail direct_hop_clear"] call BCT_assertFalse;
-
+[([_u2, _c2Dest] call bcombat_fnc_hop_probe) get "why", "obstacle", "C3-2 a wall across the line should fail the probe"] call BCT_assertEqual;
 _u2 setVariable ["bcombat_owner_log", []];
-private _c2Cover = [_c2Dest, _w2Cov, 2, createHashMapFromArray [["class", "hard"], ["height", "full"]]];
-private _c2Started = [_u2, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [_c2Cover, objNull, "incoming fire"]] call bcombat_fnc_task_set;
-[_c2Started, "C3-2 fallback cover task should start"] call BCT_assertTrue;
-
-private _c2Moving = [{
-	(({ (_x select 1) == "cover" && { (_x select 2) == "moving" } } count (_u2 getVariable ["bcombat_owner_log", []])) > 0)
-}, 3.0, 0.05] call BCT_waitUntil;
-[_c2Moving, "C3-2 should log moving fallback"] call BCT_assertTrue;
-
-private _c2Logs = _u2 getVariable ["bcombat_owner_log", []];
-[({ (_x select 4) == "direct hop" } count _c2Logs), 0, format ["C3-2 blocked path must never dispatch direct hop (log=%1)", _c2Logs]] call BCT_assertEqual;
-[({ (_x select 4) == "doMove" } count _c2Logs) > 0, format ["C3-2 blocked path must fall back to doMove (log=%1)", _c2Logs]] call BCT_assertTrue;
+[[_u2, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_c2Dest, _w2Cov, 2, createHashMap], objNull, "incoming fire"]] call bcombat_fnc_task_set, "C3-2 the cover task should start"] call BCT_assertTrue;
+private _c2Moving = [{ [_u2, "doMove"] call _logHas }, 3.0, 0.05] call BCT_waitUntil;
+[_c2Moving && { [_u2, "doMove", "no hop (obstacle)"] call _logHas }, format ["C3-2 the move should run as a doMove naming the obstacle (log=%1)", _u2 getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
+[[_u2, "direct hop"] call _logHas, "C3-2 a blocked line must never hop"] call BCT_assertFalse;
 [_u2] call bcombat_fnc_task_clear;
 
 // ============================================================================
-// C3-3: Distance bounds, unsupported weapons, mission stance/AI locks, pistol
+// C3-3: a squadmate steps into the path mid-run
 // ============================================================================
-private _c3Base = [4900, 5400, 0];
-private _u3 = [west, _c3Base] call BCT_spawnUnit;
-_cleanup pushBack _u3;
-_u3 allowDamage false;
-_u3 allowFleeing 0;
-[[_u3, 8] call BCT_waitUnitInit, "C3-3 unit init"] call BCT_assertTrue;
-
-// Too short (< 1.5 m) and too long (> 8.0 m)
-[[_u3, _c3Base vectorAdd [1.0, 0, 0]] call bcombat_fnc_direct_hop_clear, "C3-3 < 1.5 m hop should be rejected"] call BCT_assertFalse;
-[[_u3, _c3Base vectorAdd [10.0, 0, 0]] call bcombat_fnc_direct_hop_clear, "C3-3 > 8.0 m hop should be rejected"] call BCT_assertFalse;
-
-private _c3Clear = _c3Base vectorAdd [5.0, 0, 0];
-[[_u3, _c3Clear] call bcombat_fnc_direct_hop_clear, "C3-3 clear 5 m hop should pass geometry"] call BCT_assertTrue;
-
-// Mission PATH / MOVE locks
-_u3 disableAI "PATH";
-[([_u3, _c3Clear] call bcombat_fnc_direct_hop_anims) isEqualTo [], "C3-3 PATH lock must block direct hop"] call BCT_assertTrue;
-[([_u3] call bcombat_fnc_can_reposition), "C3-3 PATH lock must fail can_reposition"] call BCT_assertFalse;
-_u3 enableAI "PATH";
-
-_u3 disableAI "MOVE";
-[([_u3, _c3Clear] call bcombat_fnc_direct_hop_anims) isEqualTo [], "C3-3 MOVE lock must block direct hop"] call BCT_assertTrue;
-_u3 enableAI "MOVE";
-
-// Strong mission DOWN stance
-_u3 setUnitPos "DOWN";
-_u3 setVariable ["bcombat_stance", nil];
-[([_u3, _c3Clear] call bcombat_fnc_direct_hop_anims) isEqualTo [], "C3-3 mission DOWN stance must block crouch-run direct hop"] call BCT_assertTrue;
-_u3 setUnitPos "AUTO";
-
-// Pistol selection
-_u3 removeWeapon (primaryWeapon _u3);
-if (handgunWeapon _u3 == "") then {
-	_u3 addWeapon "hgun_P07_F";
-	_u3 addMagazine "16Rnd_9x21_Mag";
+private _c3Dest = _c3Base vectorAdd [7.0, 0, 0];
+private _m3 = (group _u3) createUnit ["B_Soldier_F", _c3Base vectorAdd [3.5, 8, 0], [], 0, "CAN_COLLIDE"];
+_cleanup pushBack _m3;
+_m3 allowDamage false;
+_m3 disableAI "MOVE";
+_m3 disableAI "PATH";
+[[_m3, 8] call BCT_waitUnitInit, "C3-3 squadmate init"] call BCT_assertTrue;
+_u3 setVariable ["bcombat_owner_log", []];
+[[_u3, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_c3Dest, objNull, 2, createHashMap], objNull, "incoming fire"]] call bcombat_fnc_task_set, "C3-3 the cover task should start"] call BCT_assertTrue;
+private _c3Hop = [];
+private _c3Running = [{
+	if ([_u3] call bcombat_fnc_hop_active && { vectorMagnitude (velocity _u3) > 1.5 }) then { _c3Hop = _u3 getVariable "bcombat_hop"; };
+	_c3Hop isNotEqualTo []
+}, 4, 0.02] call BCT_waitUntil;
+[_c3Running, format ["C3-3 the move should run as a hop (log=%1)", _u3 getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
+if (_c3Running) then {
+	// Put him 2.5 m ahead on the line, and track how close the runner ever gets.
+	private _ahead = (getPosASL _u3) vectorAdd ((vectorNormalized ((AGLToASL _c3Dest) vectorDiff (getPosASL _u3))) vectorMultiply 2.5);
+	_m3 setPosASL [_ahead select 0, _ahead select 1, getTerrainHeightASL _ahead];
+	private _m3Stance = stance _m3;
+	BCT_c3Closest = 99;
+	private _trackPfh = [{
+		params ["_args"];
+		_args params ["_a", "_b"];
+		BCT_c3Closest = BCT_c3Closest min (_a distance2D _b);
+	}, 0, [_u3, _m3]] call CBA_fnc_addPerFrameHandler;
+	private _c3Ended = [{ (_c3Hop get "result") != "" }, 3, 0.01] call BCT_waitUntil;
+	private _c3AtBrake = _u3 distance2D _m3;
+	[_c3Ended && { (_c3Hop get "result") == "blocked" }, format ["C3-3 the hop should end blocked (result=%1)", _c3Hop get "result"]] call BCT_assertTrue;
+	// Through the stop's slide only: the doMove after it is the engine's to path around him.
+	sleep 0.8;
+	[_trackPfh] call CBA_fnc_removePerFrameHandler;
+	diag_log format ["[BCOMBAT_TEST] INFO test_c3_direct_hop: C3-3 squadmate (%3) %1 m away at the brake, closest %2 m", _c3AtBrake toFixed 2, BCT_c3Closest toFixed 2, _m3Stance];
+	[BCT_c3Closest >= 0.4, format ["C3-3 the runner must stop short of the squadmate (closest %1 m, %2 m at the brake)", BCT_c3Closest toFixed 2, _c3AtBrake toFixed 2]] call BCT_assertTrue;
+	BCT_c3Closest = nil;
+	[{ [_u3, "doMove", "after hop (blocked)"] call _logHas }, 3, 0.05] call BCT_waitUntil;
+	[[_u3, "doMove", "after hop (blocked)"] call _logHas, format ["C3-3 doMove should take the move on (log=%1)", _u3 getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
 };
-_u3 selectWeapon (handgunWeapon _u3);
-[{ currentWeapon _u3 == handgunWeapon _u3 }, 2.0, 0.05] call BCT_waitUntil;
-private _pistAnims = [_u3, _c3Clear] call bcombat_fnc_direct_hop_anims;
-[_pistAnims param [0, ""], "AmovPknlMrunSrasWpstDf", "C3-3 pistol unit should select pistol crouch-run anim"] call BCT_assertEqual;
-
-// Unarmed unit falls back
-removeAllWeapons _u3;
-[([_u3, _c3Clear] call bcombat_fnc_direct_hop_anims) isEqualTo [], "C3-3 unarmed unit must fall back (empty direct_hop_anims)"] call BCT_assertTrue;
-
-// Toggle off (C3-5)
-private _c5Base = [5050, 5400, 0];
-private _u5 = [west, _c5Base] call BCT_spawnUnit;
-_cleanup pushBack _u5;
-_u5 allowDamage false;
-_u5 allowFleeing 0;
-[[_u5, 8] call BCT_waitUnitInit, "C3-4/5 unit init"] call BCT_assertTrue;
-
-bcombat_allow_direct_hop = false;
-[([_u5, _c5Base vectorAdd [6.0, 0, 0]] call bcombat_fnc_direct_hop_anims) isEqualTo [], "C3-5 bcombat_allow_direct_hop=false must disable direct hops"] call BCT_assertTrue;
-bcombat_allow_direct_hop = true;
+[_u3] call bcombat_fnc_task_clear;
 
 // ============================================================================
-// C3-4: Preemption (task_clear mid-hop) cleans up EH, AI locks, and motion
+// C3-4: a run that does not begin in time brakes and hands over to doMove
 // ============================================================================
-_u5 setDir 90;
-private _c4Dest = _c5Base vectorAdd [7.5, 0, 0];
-private _c4Cover = [_c4Dest, objNull, 2, createHashMap];
-private _c4Started = [_u5, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [_c4Cover, objNull, "incoming fire"]] call bcombat_fnc_task_set;
-[_c4Started, "C3-4 cover task should start"] call BCT_assertTrue;
+// Facing away, the turn alone outlasts the start window.
+bcombat_hop_start_time = 0.05;
+private _c4Dest = _c4Base vectorAdd [7.0, 0, 0];
+_u4 setVariable ["bcombat_owner_log", []];
+[[_u4, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_c4Dest, objNull, 2, createHashMap], objNull, "incoming fire"]] call bcombat_fnc_task_set, "C3-4 the cover task should start"] call BCT_assertTrue;
+private _c4Fallback = [{ [_u4, "doMove", "after hop (no start)"] call _logHas }, 3, 0.05] call BCT_waitUntil;
+bcombat_hop_start_time = _savedStartTime;
+[_c4Fallback, format ["C3-4 the move should go on as a doMove after no start (log=%1)", _u4 getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
+[!(_u4 checkAIFeature "TARGET") && { _u4 checkAIFeature "MOVE" } && { _u4 checkAIFeature "PATH" } && { isNil { _u4 getVariable "bcombat_hop_ai_state" } }, "C3-4 the doMove runs with MOVE and PATH back under the task's own overrides"] call BCT_assertTrue;
+private _c4Done = [{ !([_u4] call bcombat_fnc_has_task) }, 12, 0.1] call BCT_waitUntil;
+[_c4Done && { (_u4 distance2D _c4Dest) <= 2.0 }, format ["C3-4 the doMove should reach the spot (%1 m, log=%2)", (_u4 distance2D _c4Dest) toFixed 1, _u4 getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
+[[_u4] call _restored, "C3-4 every override must be back after the move"] call BCT_assertTrue;
 
-private _c4Active = [{ [_u5] call bcombat_fnc_direct_hop_active && { vectorMagnitude (velocity _u5) > 0.5 } }, 3.0, 0.04] call BCT_waitUntil;
-[_c4Active, "C3-4 direct hop should become active and moving"] call BCT_assertTrue;
+// ============================================================================
+// C3-5: a new order mid-hop ends the hop and the move; the soldier follows the order
+// ============================================================================
+private _c5Dest = _c5Base vectorAdd [7.0, 0, 0];
+private _c5Order = _c5Base vectorAdd [0, 25, 0];
+_u5 setVariable ["bcombat_owner_log", []];
+[[_u5, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_c5Dest, objNull, 2, createHashMap], objNull, "incoming fire"]] call bcombat_fnc_task_set, "C3-5 the cover task should start"] call BCT_assertTrue;
+private _c5Hop = [];
+private _c5Running = [{
+	if ([_u5] call bcombat_fnc_hop_active && { vectorMagnitude (velocity _u5) > 1 }) then { _c5Hop = _u5 getVariable "bcombat_hop"; };
+	_c5Hop isNotEqualTo []
+}, 4, 0.03] call BCT_waitUntil;
+[_c5Running, "C3-5 the move should run as a hop"] call BCT_assertTrue;
+if (_c5Running) then {
+	_u5 doMove _c5Order;
+	private _c5Ended = [{ (_c5Hop get "result") != "" }, 2, 0.03] call BCT_waitUntil;
+	[_c5Ended && { (_c5Hop get "result") == "order" }, format ["C3-5 the hop should end on the order (result=%1)", _c5Hop get "result"]] call BCT_assertTrue;
+	private _c5Abandoned = [{ (([_u5, "abandoned"] call BCT_ownerLastEntry) param [5, ""]) == "order replaced" }, 2, 0.05] call BCT_waitUntil;
+	[_c5Abandoned, format ["C3-5 the cover move should end as replaced (log=%1)", _u5 getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
+	private _c5From = _u5 distance2D _c5Order;
+	private _c5Follows = [{
+		currentCommand _u5 == "MOVE" && { (_c5From - (_u5 distance2D _c5Order)) >= 2 }
+	}, 6, 0.1] call BCT_waitUntil;
+	[_c5Follows, format ["C3-5 the soldier should follow the new order (cmd=%1, gained %2 m)", currentCommand _u5, (_c5From - (_u5 distance2D _c5Order)) toFixed 1]] call BCT_assertTrue;
+	[[_u5] call _restored, "C3-5 every override must be back after the order"] call BCT_assertTrue;
+};
 
-[_u5] call bcombat_fnc_task_clear;
-private _c4Cleared = [{ !([_u5] call bcombat_fnc_has_task) && { isNil { _u5 getVariable "bcombat_c3_hop" } } }, 1.5, 0.04] call BCT_waitUntil;
-[_c4Cleared, "C3-4 preemption must clear bcombat_c3_hop promptly"] call BCT_assertTrue;
-[isNil { _u5 getVariable "bcombat_c3_ai_state" }, "C3-4 preemption must clear bcombat_c3_ai_state"] call BCT_assertTrue;
-[_u5 checkAIFeature "MOVE" && { _u5 checkAIFeature "PATH" } && { _u5 checkAIFeature "TARGET" } && { _u5 checkAIFeature "AUTOTARGET" }, "C3-4 preemption must restore MOVE/PATH/TARGET/AUTOTARGET"] call BCT_assertTrue;
-
-sleep 0.6;
-private _pPre = getPosATL _u5;
+// ============================================================================
+// C3-6: preempting the task mid-hop
+// ============================================================================
+private _c6Dest = _c6Base vectorAdd [7.5, 0, 0];
+[[_u6, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_c6Dest, objNull, 2, createHashMap], objNull, "incoming fire"]] call bcombat_fnc_task_set, "C3-6 the cover task should start"] call BCT_assertTrue;
+private _c6Running = [{ [_u6] call bcombat_fnc_hop_active && { vectorMagnitude (velocity _u6) > 1 } }, 4, 0.03] call BCT_waitUntil;
+[_c6Running, "C3-6 the move should run as a hop"] call BCT_assertTrue;
+// A per-frame trace, printed only on failure.
+BCT_c3Trace = [];
+private _tracePfh = [{
+	params ["_u"];
+	BCT_c3Trace pushBack [time toFixed 2, (getPosATL _u select 0) toFixed 2, animationState _u, currentCommand _u, (vectorMagnitude (velocity _u)) toFixed 1];
+}, 0, _u6] call CBA_fnc_addPerFrameHandler;
+[_u6] call bcombat_fnc_task_clear;
+[[{ !([_u6] call bcombat_fnc_has_task) && { [_u6] call _restored } }, 1.5, 0.03] call BCT_waitUntil, "C3-6 preemption must end the hop and give every override back"] call BCT_assertTrue;
+[_u6 getVariable ["bcombat_stance", ""], "", "C3-6 preemption must release the hop's stance"] call BCT_assertEqual;
+sleep 1.0;
+private _pPre = getPosATL _u6;
 sleep 0.4;
-[(_u5 distance2D _pPre) < 0.3, format ["C3-4 preempted soldier must stop moving (drifted=%1 m)", (_u5 distance2D _pPre) toFixed 2]] call BCT_assertTrue;
+[_tracePfh] call CBA_fnc_removePerFrameHandler;
+if ((_u6 distance2D _pPre) >= 0.3) then {
+	{ diag_log format ["[BCOMBAT_TEST] INFO test_c3_direct_hop: C3-6 trace %1", _x]; } forEach (BCT_c3Trace select { _forEachIndex % 3 == 0 });
+};
+BCT_c3Trace = nil;
+[(_u6 distance2D _pPre) < 0.3, format ["C3-6 the preempted soldier must stop (drifted %1 m)", (_u6 distance2D _pPre) toFixed 2]] call BCT_assertTrue;
 
 [_cleanup] call BCT_cleanup;
 bcombat_degradation_distance = _savedDetail;
@@ -237,3 +285,4 @@ bcombat_allow_smoke_grenades = _savedAllowSmoke;
 bcombat_allow_direct_hop = _savedAllowHop;
 bcombat_allowed_sides = _savedSides;
 bcombat_fnc_danger_fallback_may_stop = _savedFallback;
+bcombat_hop_start_time = _savedStartTime;

@@ -1,0 +1,246 @@
+// Roadmap C3 direct hops (lib/hop.sqf), the helper's own contract:
+//   G1: bcombat_fnc_hop_probe is a dry run: it changes nothing on the soldier, passing or not.
+//   G2: The probe refuses what a hop must not do (distance, mission locks and stances, speed caps, wounds, weapons,
+//       busy or missing animations, thin obstacles, an occupied spot) and picks the gait from the mission's stance.
+//   G3: bcombat_fnc_hop_start probes a stale plan again and starts nothing on a path blocked since.
+//   G4: Every way out of a running hop inside a cover move (bcombat_enable = false, unconscious, captive, death,
+//       a leg wound) ends the hop and gives MOVE, PATH, speed and the task's AI features back.
+
+private _savedDetail = bcombat_degradation_distance;
+private _savedAllowSmoke = bcombat_allow_smoke_grenades;
+private _savedAllowHop = bcombat_allow_direct_hop;
+private _savedSides = +bcombat_allowed_sides;
+private _savedEnable = bcombat_enable;
+private _savedGaits = bcombat_hop_gaits;
+
+bcombat_degradation_distance = -1;
+bcombat_player_positions_until = -1;
+bcombat_allow_smoke_grenades = false;
+bcombat_allow_direct_hop = true;
+bcombat_allowed_sides = [west];
+
+private _cleanup = [];
+private _why = { params ["_u", "_dest"]; ([_u, _dest] call bcombat_fnc_hop_probe) get "why" };
+
+// ============================================================================
+// G1/G2: the probe
+// ============================================================================
+private _base = [4600, 5600, 0];
+private _u = [west, _base] call BCT_spawnUnit;
+_cleanup pushBack _u;
+_u allowDamage false;
+_u allowFleeing 0;
+(group _u) setBehaviour "AWARE";
+(group _u) setCombatMode "BLUE";
+[[_u, 8] call BCT_waitUnitInit, "G unit init"] call BCT_assertTrue;
+private _clear = _base vectorAdd [5, 0, 0];
+
+// G1: nothing the probe reads is written, whether it passes or refuses.
+private _snapshot = {
+	[
+		_u checkAIFeature "MOVE", _u checkAIFeature "PATH", getForcedSpeed _u, unitPos _u,
+		_u getVariable ["bcombat_stance", ""], currentCommand _u,
+		isNil { _u getVariable "bcombat_hop" }, isNil { _u getVariable "bcombat_hop_ai_state" },
+		_u getVariable ["bcombat_debug_last_move", []]
+	]
+};
+private _before = call _snapshot;
+private _plan = [_u, _clear] call bcombat_fnc_hop_probe;
+[_plan get "why", "", format ["G1 a clear 5 m hop should pass the probe (plan=%1)", _plan]] call BCT_assertEqual;
+[[_plan get "gait", _plan get "stance", _plan get "move"], ["crouch", "Middle", "AmovPknlMrunSrasWrflDf"], "G1 the default gait should be the crouched rifle run"] call BCT_assertEqual;
+[_u, _base vectorAdd [1, 0, 0]] call bcombat_fnc_hop_probe;
+[_u, _base vectorAdd [12, 0, 0]] call bcombat_fnc_hop_probe;
+[call _snapshot, _before, "G1 probing must change nothing on the soldier"] call BCT_assertEqual;
+sleep 0.3;
+[[_u] call bcombat_fnc_hop_active, "G1 probing must start no hop"] call BCT_assertFalse;
+
+// G2: what the probe refuses.
+[[_u, _base vectorAdd [1, 0, 0]] call _why, "too short", "G2 under 1.5 m"] call BCT_assertEqual;
+[[_u, _base vectorAdd [10, 0, 0]] call _why, "too far", "G2 over 8 m"] call BCT_assertEqual;
+bcombat_allow_direct_hop = false;
+[[_u, _clear] call _why, "disabled", "G2 the setting off"] call BCT_assertEqual;
+bcombat_allow_direct_hop = true;
+{
+	_u disableAI _x;
+	[[_u, _clear] call _why, "cannot reposition", format ["G2 a mission %1 lock", _x]] call BCT_assertEqual;
+	_u enableAI _x;
+} forEach ["PATH", "MOVE"];
+_u disableAI "ANIM";
+[[_u, _clear] call _why, "animation locked", "G2 a mission ANIM lock"] call BCT_assertEqual;
+_u enableAI "ANIM";
+
+// The mission's stance order picks the gait; prone is not a hop.
+_u setVariable ["bcombat_stance", nil];
+_u setUnitPos "DOWN";
+[[_u, _clear] call _why, "mission stance", "G2 a mission DOWN stance"] call BCT_assertEqual;
+_u setUnitPos "UP";
+private _upPlan = [_u, _clear] call bcombat_fnc_hop_probe;
+[[_upPlan get "why", _upPlan get "stance", _upPlan get "move"], ["", "Up", "AmovPercMrunSrasWrflDf"], "G2 a mission UP stance should run upright"] call BCT_assertEqual;
+_u setUnitPos "MIDDLE";
+[([_u, _clear] call bcombat_fnc_hop_probe) get "stance", "Middle", "G2 a mission MIDDLE stance should crouch"] call BCT_assertEqual;
+_u setUnitPos "AUTO";
+
+// A mission speed cap below the run's speed stays the mission's.
+_u forceSpeed 2;
+[[_u, _clear] call _why, "speed cap", "G2 forceSpeed 2"] call BCT_assertEqual;
+_u forceSpeed 5;
+[[_u, _clear] call _why, "", "G2 forceSpeed 5 is above the crouched run"] call BCT_assertEqual;
+_u forceSpeed -1;
+
+// allowDamage false blocks a scripted hit point too.
+_u allowDamage true;
+_u setHitPointDamage ["HitLegs", 0.6];
+[[_u, _clear] call _why, "wounded", format ["G2 wounded legs (%1)", _u getHitPointDamage "HitLegs"]] call BCT_assertEqual;
+_u setHitPointDamage ["HitLegs", 0];
+_u allowDamage false;
+
+// An action owns the body.
+_u switchMove "AinvPknlMstpSlayWrflDnon_medic";
+[[_u, _clear] call _why, "busy animation", format ["G2 an action animation (state=%1)", animationState _u]] call BCT_assertEqual;
+_u switchMove "AmovPercMstpSrasWrflDnon";
+
+// A skeleton without the run animation never hops (an unknown state does nothing, probe December 2026).
+bcombat_hop_gaits = createHashMapFromArray [["crouch", ["Middle", [["BCT_NoSuchRun", "BCT_NoSuchStop"], ["BCT_NoSuchRun", "BCT_NoSuchStop"]], 2.9, 0.6, [0.3]]]];
+[[_u, _clear] call _why, "no animation", "G2 a missing animation"] call BCT_assertEqual;
+bcombat_hop_gaits = _savedGaits;
+
+// Geometry the prototype missed: a 0.3 m pole 0.21 m off the line passed between its three lanes, and an
+// animation runs straight through it.
+private _pole = createVehicle ["Land_PowerPoleWooden_L_F", _base vectorAdd [2.5, 0.21, 0], [], 0, "CAN_COLLIDE"];
+_cleanup pushBack _pole;
+[[_u, _clear] call _why, "obstacle", "G2 a thin pole beside the line"] call BCT_assertEqual;
+deleteVehicle _pole;
+[{ isNull _pole }, 2, 0.05] call BCT_waitUntil;
+[[_u, _clear] call _why, "", "G2 the line should be clear again without the pole"] call BCT_assertEqual;
+private _mate = (group _u) createUnit ["B_Soldier_F", _clear vectorAdd [0.3, 0.2, 0], [], 0, "CAN_COLLIDE"];
+_cleanup pushBack _mate;
+_mate disableAI "MOVE";
+_mate disableAI "PATH";
+[{ _mate distance2D _clear < 0.8 }, 2, 0.05] call BCT_waitUntil;
+[[_u, _clear] call _why, "destination occupied", format ["G2 a squadmate on the spot (%1 m)", (_mate distance2D _clear) toFixed 2]] call BCT_assertEqual;
+_mate setPosASL AGLToASL (_base vectorAdd [2.5, 0.3, 0]);
+[[_u, _clear] call _why, "man in the way", "G2 a squadmate beside the line"] call BCT_assertEqual;
+_mate setUnitPos "DOWN";
+[{ stance _mate == "PRONE" }, 4, 0.05] call BCT_waitUntil;
+[[_u, _clear] call _why, "man in the way", format ["G2 a prone squadmate on the line (%1)", stance _mate]] call BCT_assertEqual;
+deleteVehicle _mate;
+[{ isNull _mate }, 2, 0.05] call BCT_waitUntil;
+
+// Weapons: the pistol has its own run; no weapon, no hop.
+_u removeWeapon (primaryWeapon _u);
+if (handgunWeapon _u == "") then {
+	_u addWeapon "hgun_P07_F";
+	_u addMagazine "16Rnd_9x21_Mag";
+};
+_u selectWeapon (handgunWeapon _u);
+[{ currentWeapon _u == handgunWeapon _u }, 3, 0.05] call BCT_waitUntil;
+[{ (toLowerANSI (animationState _u)) select [0, 4] in ["amov", "aidl"] }, 3, 0.05] call BCT_waitUntil;
+private _pistolPlan = [_u, _clear] call bcombat_fnc_hop_probe;
+[[_pistolPlan get "why", _pistolPlan get "move"], ["", "AmovPknlMrunSrasWpstDf"], format ["G2 a pistol should take the pistol run (state=%1 pos=%2 near=%3)", animationState _u, getPosATL _u, (nearestObjects [_u, [], 6]) apply { typeOf _x }]] call BCT_assertEqual;
+removeAllWeapons _u;
+[{ currentWeapon _u == "" }, 2, 0.05] call BCT_waitUntil;
+[[_u, _clear] call _why, "weapon", "G2 unarmed"] call BCT_assertEqual;
+
+// ============================================================================
+// G3: a stale plan is probed again before it starts
+// ============================================================================
+private _g3Base = [4700, 5600, 0];
+private _u3 = [west, _g3Base] call BCT_spawnUnit;
+_cleanup pushBack _u3;
+_u3 allowDamage false;
+(group _u3) setBehaviour "AWARE";
+(group _u3) setCombatMode "BLUE";
+[[_u3, 8] call BCT_waitUnitInit, "G3 unit init"] call BCT_assertTrue;
+private _g3Dest = _g3Base vectorAdd [6, 0, 0];
+private _g3Plan = [_u3, _g3Dest] call bcombat_fnc_hop_probe;
+[_g3Plan get "why", "", "G3 the path should be clear when probed"] call BCT_assertEqual;
+private _g3Wall = createVehicle ["Land_CncWall4_F", _g3Base vectorAdd [3, 0, 0], [], 0, "CAN_COLLIDE"];
+_g3Wall setDir 90;
+_cleanup pushBack _g3Wall;
+sleep 0.6;
+private _g3Hop = [_u3, _g3Plan] call bcombat_fnc_hop_start;
+[_g3Hop get "result", "obstacle", "G3 a plan probed before a wall went up should not start"] call BCT_assertEqual;
+[!([_u3] call bcombat_fnc_hop_active) && { _u3 checkAIFeature "MOVE" } && { _u3 checkAIFeature "PATH" } && { getForcedSpeed _u3 == -1 } && { isNil { _u3 getVariable "bcombat_hop_ai_state" } }, "G3 a hop that did not start must leave no trace"] call BCT_assertTrue;
+
+// ============================================================================
+// G4: every way out of a running hop inside a cover move gives the soldier back
+// ============================================================================
+private _cases = [
+	["disable", { bcombat_enable = false; }, { bcombat_enable = true; }],
+	["unconscious", { params ["_v"]; _v setUnconscious true; }, { params ["_v"]; _v setUnconscious false; [{ lifeState _v != "INCAPACITATED" }, 3, 0.05] call BCT_waitUntil; }],
+	["captive", { params ["_v"]; _v setCaptive true; }, { params ["_v"]; _v setCaptive false; }],
+	["dead", { params ["_v"]; _v setDamage 1; }, {}],
+	["wounded", { params ["_v"]; _v allowDamage true; _v setHitPointDamage ["HitLegs", 0.7]; }, {}]
+];
+private _subjects = [];
+{
+	private _p = [4800 + _forEachIndex * 60, 5600, 0];
+	private _s = [west, _p] call BCT_spawnUnit;
+	_s allowDamage false;
+	_s allowFleeing 0;
+	_s setDir 90;
+	(group _s) setBehaviour "AWARE";
+	(group _s) setCombatMode "BLUE";
+	_cleanup pushBack _s;
+	_subjects pushBack [_s, _p vectorAdd [7, 0, 0]];
+} forEach _cases;
+{ [[_x select 0, 8] call BCT_waitUnitInit, format ["G4 %1 unit init", (_cases select _forEachIndex) select 0]] call BCT_assertTrue; } forEach _subjects;
+
+// Disabling bCombat reaches every soldier, so that case runs on its own after the others.
+{
+	private _i = _x;
+	(_cases select _i) params ["_label", "_exitCode", "_restoreCode"];
+	(_subjects select _i) params ["_s", "_dest"];
+	_s setVariable ["bcombat_owner_log", []];
+	private _started = [_s, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_dest, objNull, 2], objNull, "incoming fire"]] call bcombat_fnc_task_set;
+	[_started, format ["G4 %1: the cover move should start", _label]] call BCT_assertTrue;
+	private _running = [{
+		[_s] call bcombat_fnc_hop_active && { vectorMagnitude (velocity _s) > 1 }
+	}, 4, 0.03] call BCT_waitUntil;
+	[_running, format ["G4 %1: the move should run as a hop (log=%2)", _label, _s getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
+	if (_running) then {
+		[!(_s checkAIFeature "MOVE") && { !(_s checkAIFeature "PATH") } && { getForcedSpeed _s == 20 }, format ["G4 %1: a running hop holds MOVE and PATH off at speed 20", _label]] call BCT_assertTrue;
+		private _hop = _s getVariable "bcombat_hop";
+		[_s] call _exitCode;
+		private _ended = [{ (_hop get "result") != "" }, 2, 0.03] call BCT_waitUntil;
+		[_ended, format ["G4 %1: the hop should end", _label]] call BCT_assertTrue;
+		// The cover task's own guard (every 0.05 s) may see it before the hop's next check, and leaving bCombat's
+		// scope may reach the hop through the maintenance loop's release first.
+		private _expect = [
+			["not eligible", "cannot reposition", "cover ended"], ["not eligible", "cannot reposition"],
+			["not eligible", "cannot reposition"], ["dead", "cannot reposition"], ["wounded"]
+		] select _i;
+		[(_hop get "result") in _expect, format ["G4 %1: the hop's result should be one of %2 (was %3)", _label, _expect, _hop get "result"]] call BCT_assertTrue;
+		[isNil { _s getVariable "bcombat_hop" } && { isNil { _s getVariable "bcombat_hop_ai_state" } }, format ["G4 %1: the hop must leave no state behind", _label]] call BCT_assertTrue;
+		if (_label == "unconscious") then {
+			[[_s] call bcombat_fnc_hop_may_brake, "G4 unconscious: no stop animation over the medical one"] call BCT_assertFalse;
+		};
+		if (_label == "wounded") then {
+			// The engine takes the limp on from where the hop stopped.
+			private _fallback = [{ (([_s] call BCT_ownerEntries) findIf { (_x select 4) == "doMove" && { "after hop (wounded)" in (_x select 5) } }) >= 0 }, 2, 0.05] call BCT_waitUntil;
+			[_fallback, format ["G4 wounded: the move should go on as a doMove (log=%1)", _s getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
+			[_s] call bcombat_fnc_task_clear;
+		};
+		[[{ !([_s] call bcombat_fnc_has_task) }, 4, 0.05] call BCT_waitUntil, format ["G4 %1: the cover task should end", _label]] call BCT_assertTrue;
+		[_s] call _restoreCode;
+		sleep 0.2;
+		if (alive _s) then {
+			[_s checkAIFeature "MOVE" && { _s checkAIFeature "PATH" } && { _s checkAIFeature "TARGET" } && { _s checkAIFeature "AUTOTARGET" }, format ["G4 %1: MOVE, PATH, TARGET and AUTOTARGET must be back", _label]] call BCT_assertTrue;
+			[getForcedSpeed _s, -1, format ["G4 %1: the speed must be back to -1", _label]] call BCT_assertEqual;
+			// The wounded soldier's doMove was preempted above, which stops him on purpose.
+			if (_label != "wounded") then {
+				[currentCommand _s != "STOP", format ["G4 %1: no stranded STOP (cmd=%2)", _label, currentCommand _s]] call BCT_assertTrue;
+			};
+			[_s getVariable ["bcombat_stance", ""], "", format ["G4 %1: the hop's stance must be released", _label]] call BCT_assertEqual;
+		};
+	};
+} forEach [1, 2, 3, 4, 0];
+
+[_cleanup] call BCT_cleanup;
+bcombat_degradation_distance = _savedDetail;
+bcombat_player_positions_until = -1;
+bcombat_allow_smoke_grenades = _savedAllowSmoke;
+bcombat_allow_direct_hop = _savedAllowHop;
+bcombat_allowed_sides = _savedSides;
+bcombat_enable = _savedEnable;
+bcombat_hop_gaits = _savedGaits;

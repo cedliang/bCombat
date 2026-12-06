@@ -28,6 +28,7 @@ All options can be configured at runtime or server/mission level via **CBA Setti
 - Threat investigation behavior for alerted units
 - Dynamic frag and smoke grenade throwing (supporting vanilla and modded throwables)
 - Automatic formation tightening and situational fast movement
+- Experimental, off by default: direct cover hops, a short crouched dash to cover over clear, open ground that close fire cannot freeze in place
 
 ---
 

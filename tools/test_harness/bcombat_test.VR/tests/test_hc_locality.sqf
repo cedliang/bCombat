@@ -647,6 +647,73 @@ private _coverCleanup = [];
 	["holding", 2700, 8]
 ];
 
+// C3: a direct hop handed to HC1 mid-run. Overrides are taken as machine-local (unit.sqf): the server keeps its
+// snapshot, HC1 must find the soldier free to move, and the server gives MOVE, PATH and speed back on return. A
+// transfer takes 6-16 s and a hop about 3, so the soldier is pinned (attached, he runs on the spot) and the start
+// and stall windows stretched.
+private _savedHopAllow = bcombat_allow_direct_hop;
+private _savedHopStart = bcombat_hop_start_time;
+private _savedHopStall = bcombat_hop_stall_time;
+bcombat_allow_direct_hop = true;
+bcombat_hop_start_time = 90;
+bcombat_hop_stall_time = 90;
+private _hGrp = createGroup [west, true];
+private _hU = _hGrp createUnit ["B_Soldier_F", [2800, 2300, 0], [], 0, "NONE"];
+private _hPin = createVehicle ["Land_HelipadEmpty_F", [2800, 2300, 0], [], 0, "CAN_COLLIDE"];
+_hU allowDamage false;
+_hGrp setBehaviour "AWARE";
+_hGrp setCombatMode "BLUE";
+[[_hU, 8] call BCT_waitUnitInit, "hop transfer: unit init"] call BCT_assertTrue;
+_hU setDir 90;
+private _hHop = [_hU, [_hU, (getPosATL _hU) vectorAdd [7, 0, 0]] call bcombat_fnc_hop_probe] call bcombat_fnc_hop_start;
+[_hHop get "result", "", "hop transfer: the hop should start on the server"] call BCT_assertEqual;
+_hU attachTo [_hPin];
+if ((_hHop get "result") == "") then {
+	[_hGrp setGroupOwner _hcOwner, "hop transfer: setGroupOwner to HC1 should return true"] call BCT_assertTrue;
+	private _hAtFlip = false;
+	private _hOnHc = [{
+		if (local _hU) then { _hAtFlip = [_hU] call bcombat_fnc_hop_active; };
+		!local _hU && { owner _hU == _hcOwner }
+	}, 30, 0.1] call BCT_waitUntil;
+	[_hOnHc, "hop transfer: the soldier should move to HC1"] call BCT_assertTrue;
+	[_hAtFlip, format ["hop transfer: the hop should still run when locality moves (result=%1)", _hHop get "result"]] call BCT_assertTrue;
+	private _hEnded = [{ (_hHop get "result") != "" }, 3, 0.05] call BCT_waitUntil;
+	[_hEnded && { (_hHop get "result") == "remote" }, format ["hop transfer: the server should end the hop as remote (result=%1)", _hHop get "result"]] call BCT_assertTrue;
+	[!isNil { _hU getVariable "bcombat_hop_ai_state" }, "hop transfer: the server must keep its snapshot while HC1 owns the soldier"] call BCT_assertTrue;
+
+	BCT_hcHopProbe = nil;
+	[[_hU], {
+		params ["_u"];
+		private _deadline = diag_tickTime + 4;
+		waitUntil { diag_tickTime >= _deadline || { local _u && { _u getVariable ["bcombat_init_done", false] } } };
+		BCT_hcHopProbe = [local _u, _u checkAIFeature "MOVE", _u checkAIFeature "PATH", getForcedSpeed _u, isNil { _u getVariable "bcombat_hop" }];
+		publicVariableServer "BCT_hcHopProbe";
+	}] remoteExec ["spawn", _hcOwner];
+	private _hProbed = [{ !isNil "BCT_hcHopProbe" }, 10, 0.1] call BCT_waitUntil;
+	[_hProbed, "hop transfer: HC1 should report the soldier"] call BCT_assertTrue;
+	if (_hProbed) then {
+		BCT_hcHopProbe params ["_hcLocal", "_hcMove", "_hcPath", "_hcSpeed", "_hcNoHop"];
+		diag_log format ["[BCOMBAT_TEST] INFO test_hc_locality: hop transfer, HC1 sees local=%1 MOVE=%2 PATH=%3 speed=%4 noHop=%5", _hcLocal, _hcMove, _hcPath, _hcSpeed, _hcNoHop];
+		[_hcLocal, "hop transfer: the soldier should be local on HC1"] call BCT_assertTrue;
+		[_hcMove && { _hcPath }, "hop transfer: HC1 must find MOVE and PATH on (the server's disableAI stays on the server)"] call BCT_assertTrue;
+		[_hcSpeed, -1, "hop transfer: HC1 must find no speed override"] call BCT_assertEqual;
+		[_hcNoHop, "hop transfer: HC1 must not find a hop record"] call BCT_assertTrue;
+	};
+	BCT_hcHopProbe = nil;
+
+	[_hGrp setGroupOwner 2, "hop transfer: setGroupOwner back to the server should return true"] call BCT_assertTrue;
+	[[{ local _hU }, 30, 0.1] call BCT_waitUntil, "hop transfer: the soldier should come back to the server"] call BCT_assertTrue;
+	private _hRestored = [{
+		_hU checkAIFeature "MOVE" && { _hU checkAIFeature "PATH" } && { isNil { _hU getVariable "bcombat_hop_ai_state" } } && { getForcedSpeed _hU == -1 }
+	}, 5, 0.05] call BCT_waitUntil;
+	[_hRestored, format ["hop transfer: the server should give MOVE, PATH and speed back on return (MOVE=%1 PATH=%2 speed=%3 snapshot=%4)", _hU checkAIFeature "MOVE", _hU checkAIFeature "PATH", getForcedSpeed _hU, _hU getVariable ["bcombat_hop_ai_state", "nil"]]] call BCT_assertTrue;
+};
+detach _hU;
+[[_hU, _hPin, _hGrp]] call BCT_cleanup;
+bcombat_allow_direct_hop = _savedHopAllow;
+bcombat_hop_start_time = _savedHopStart;
+bcombat_hop_stall_time = _savedHopStall;
+
 // B3a commit 4: a new order ends a cover hold through CommandChanged, a group event that HC1 must add and handle
 // for its own groups. HC1 creates a soldier and records a hold as the cover task leaves one on arrival: bCombat's
 // STOP, then the claim, the STOP noted under it, and the hold times. HC1 then stops the soldier again, as an HC-side

@@ -394,6 +394,12 @@ bcombat_fnc_cover_issue_move = {
 	(([_unit] call bcombat_fnc_owner_record) get "cover") set ["issuedMove", _pos];
 };
 
+// A direct hop (lib/hop.sqf) carried the move in _stance, which the move's cleanup releases like a doMove's "Up".
+bcombat_fnc_cover_note_hop = {
+	params ["_unit", "_stance"];
+	(([_unit] call bcombat_fnc_owner_record) get "cover") set ["hopStance", _stance];
+};
+
 // Arrival: the hold may end once _holdUntil has passed and the threat lets the soldier go (roadmap A8,
 // bcombat_fnc_cover_exit_reason), and never lasts past _maxHold. _quiet is the soldier's quiet window and _threat
 // what the move fled. A later call that leaves them out (a test moving the deadlines) keeps the recorded ones.
@@ -439,6 +445,7 @@ bcombat_fnc_cover_end_move = {
 	private _cover = _record get "cover";
 	_cover deleteAt "movingTo";
 	_cover deleteAt "issuedMove";
+	_cover deleteAt "hopStance";
 	if !("move" in (_record get "claims")) then {
 		_cover deleteAt "trigger";
 		_cover deleteAt "halt";

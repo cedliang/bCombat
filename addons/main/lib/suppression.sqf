@@ -721,7 +721,8 @@ bcombat_fnc_suppression_step = {
 					_unit playMoveNow "AmovPpneMstpSrasWrflDnon";
 				};
 
-				if (!([_unit] call bcombat_fnc_direct_hop_active) || { (_unit getVariable ["bcombat_stance", ""]) != _st }) then {
+				// Re-asserting the same stance every tick mid-hop is wasted work on an animation-driven run.
+				if (!([_unit] call bcombat_fnc_hop_active) || { (_unit getVariable ["bcombat_stance", ""]) != _st }) then {
 					_unit setUnitPosWeak _st;
 				};
 				_unit setVariable ["bcombat_stance", _st];
@@ -1619,11 +1620,16 @@ bcombat_fnc_stance_set = {
 	];
 
 	switch (true) do {
+		// A direct hop holds its gait's stance: anything else would fight its animation.
+		case ([_unit] call bcombat_fnc_hop_active): {
+			_st = [_unit] call bcombat_fnc_hop_stance;
+		};
+
 		// move to cover stance override
 		case (
 			[_unit] call bcombat_fnc_cover_moving
 		): {
-			_st = ["Up", "Middle"] select ([_unit] call bcombat_fnc_direct_hop_active);
+			_st = "Up";
 		};
 
 		// T6 active-fire peek posture (held while firing under moderate suppression <= 65)
