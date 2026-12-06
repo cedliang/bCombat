@@ -1625,11 +1625,16 @@ bcombat_fnc_stance_set = {
 			_st = [_unit] call bcombat_fnc_hop_stance;
 		};
 
-		// move to cover stance override
+		// move to cover stance override: keep the hop's gait stance across the 0.05 s gap between hop_end
+		// and task_move_to_cover waking up, so suppression ticks never flip a finished crouched hop to "Up".
 		case (
 			[_unit] call bcombat_fnc_cover_moving
 		): {
-			_st = "Up";
+			_st = if ([_unit, "inHop", false] call bcombat_fnc_cover_field) then {
+				[_unit, "hopStance", "Up"] call bcombat_fnc_cover_field
+			} else {
+				"Up"
+			};
 		};
 
 		// T6 active-fire peek posture (held while firing under moderate suppression <= 65)

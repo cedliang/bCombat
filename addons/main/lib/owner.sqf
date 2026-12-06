@@ -391,13 +391,18 @@ bcombat_fnc_cover_claim_move = {
 
 bcombat_fnc_cover_issue_move = {
 	params ["_unit", "_pos"];
-	(([_unit] call bcombat_fnc_owner_record) get "cover") set ["issuedMove", _pos];
+	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
+	_cover set ["issuedMove", _pos];
+	_cover deleteAt "inHop";
 };
 
 // A direct hop (lib/hop.sqf) carried the move in _stance, which the move's cleanup releases like a doMove's "Up".
+// "inHop" keeps stance_set from flipping to "Up" in the 0.05 s gap between hop_end and task_move_to_cover waking up.
 bcombat_fnc_cover_note_hop = {
 	params ["_unit", "_stance"];
-	(([_unit] call bcombat_fnc_owner_record) get "cover") set ["hopStance", _stance];
+	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
+	_cover set ["hopStance", _stance];
+	_cover set ["inHop", true];
 };
 
 // Arrival: the hold may end once _holdUntil has passed and the threat lets the soldier go (roadmap A8,
@@ -446,6 +451,7 @@ bcombat_fnc_cover_end_move = {
 	_cover deleteAt "movingTo";
 	_cover deleteAt "issuedMove";
 	_cover deleteAt "hopStance";
+	_cover deleteAt "inHop";
 	if !("move" in (_record get "claims")) then {
 		_cover deleteAt "trigger";
 		_cover deleteAt "halt";

@@ -6,6 +6,8 @@
 //   G4: Every way out of a running hop inside a cover move (bcombat_enable = false, unconscious, captive, death,
 //       a leg wound) ends the hop and gives MOVE, PATH, speed and the task's AI features back.
 //   G5: With no arrival test a hop stops on the spot; a caller's arrival test ends it there instead.
+//   G6: A snap's ownMoveDest lets the underlying doMove finish planning without tripping "order", while a different doMove does.
+//   G7: A crouched hop arriving under active suppression holds crouch (no transient prone drop in AUTO).
 
 private _savedDetail = bcombat_degradation_distance;
 private _savedAllowSmoke = bcombat_allow_smoke_grenades;
@@ -115,7 +117,13 @@ private _polePlan = [_u, _clear] call bcombat_fnc_hop_probe;
 [[_polePlan get "why", count (_polePlan getOrDefault ["path", []])], ["", 2], "G2 a corner hop should round the pole"] call BCT_assertEqual;
 deleteVehicle _pole;
 [{ isNull _pole }, 2, 0.05] call BCT_waitUntil;
-[[_u, _clear] call _why, "", "G2 the line should be clear again without the pole"] call BCT_assertEqual;
+// A tall house overlapping the line still fails hop_boxes_clear (modelToWorldWorld vertical bounds + wider search).
+private _bigHouse = createVehicle ["Land_i_House_Small_01_V1_F", _base vectorAdd [2.5, 4.0, 0], [], 0, "CAN_COLLIDE"];
+_cleanup pushBack _bigHouse;
+[[_u, getPosASL _u, AGLToASL _clear] call bcombat_fnc_hop_boxes_clear, "G2 a tall house crossing the line should fail hop_boxes_clear"] call BCT_assertFalse;
+deleteVehicle _bigHouse;
+[{ isNull _bigHouse }, 2, 0.05] call BCT_waitUntil;
+[[_u, _clear] call _why, "", "G2 the line should be clear again without the pole or building"] call BCT_assertEqual;
 private _mate = (group _u) createUnit ["B_Soldier_F", _clear vectorAdd [0.3, 0.2, 0], [], 0, "CAN_COLLIDE"];
 _cleanup pushBack _mate;
 _mate disableAI "MOVE";
@@ -270,6 +278,79 @@ private _subjects = [];
 	// Ends at the first check within 4 m of the spot (checks are 0.08 s apart), then slides on about 0.6-1.5 m.
 	["arrival test", { params ["_u", "_d"]; (_u distance2D _d) <= 4 }, 2.0, 4.0]
 ];
+
+// ============================================================================
+// G6: snap ownMoveDest ignores our own doMove planning, still catches a different order
+// ============================================================================
+private _g6Base = [5300, 5600, 0];
+private _u6a = [west, _g6Base] call BCT_spawnUnit;
+private _u6b = [west, _g6Base vectorAdd [0, 40, 0]] call BCT_spawnUnit;
+_cleanup append [_u6a, _u6b];
+{
+	_x allowDamage false;
+	_x setDir 90;
+	(group _x) setBehaviour "AWARE";
+	(group _x) setCombatMode "BLUE";
+	[[_x, 8] call BCT_waitUnitInit, "G6 unit init"] call BCT_assertTrue;
+} forEach [_u6a, _u6b];
+
+private _g6DestA = _g6Base vectorAdd [6, 0, 0];
+private _g6PlanA = [_u6a, _g6DestA] call bcombat_fnc_hop_probe;
+// Issue our own doMove to _g6DestA right before starting with _ownMoveDest = _g6DestA (as snap does).
+_u6a doMove _g6DestA;
+private _g6HopA = [_u6a, _g6PlanA, [], _g6DestA] call bcombat_fnc_hop_start;
+[_g6HopA get "result", "", "G6a snap hop with ownMoveDest should start"] call BCT_assertEqual;
+private _g6EndedA = [{ (_g6HopA get "result") != "" }, 8, 0.05] call BCT_waitUntil;
+[_g6EndedA && { (_g6HopA get "result") == "arrived" }, format ["G6a own doMove planning must not falsely trip 'order' (result=%1)", _g6HopA get "result"]] call BCT_assertTrue;
+
+private _g6DestB = (_g6Base vectorAdd [0, 40, 0]) vectorAdd [6, 0, 0];
+private _g6PlanB = [_u6b, _g6DestB] call bcombat_fnc_hop_probe;
+_u6b doMove _g6DestB;
+private _g6HopB = [_u6b, _g6PlanB, [], _g6DestB] call bcombat_fnc_hop_start;
+[_g6HopB get "result", "", "G6b snap hop should start"] call BCT_assertEqual;
+[{ vectorMagnitude (velocity _u6b) > 1 || { (_g6HopB get "result") != "" } }, 4, 0.03] call BCT_waitUntil;
+// External order to a different destination must still end the hop as "order".
+_u6b doMove ((_g6Base vectorAdd [0, 40, 0]) vectorAdd [0, 25, 0]);
+private _g6EndedB = [{ (_g6HopB get "result") != "" }, 3, 0.03] call BCT_waitUntil;
+[_g6EndedB && { (_g6HopB get "result") == "order" }, format ["G6b a different doMove must still end the snap as 'order' (result=%1)", _g6HopB get "result"]] call BCT_assertTrue;
+
+// ============================================================================
+// G7: crouched hop arriving under active suppression holds crouch without dropping prone
+// ============================================================================
+private _g7Base = [5450, 5600, 0];
+private _w7 = createVehicle ["Land_Stone_8m_F", _g7Base, [], 0, "CAN_COLLIDE"];
+_w7 setDir 0;
+private _u7 = [west, _g7Base vectorAdd [6, -1.2, 0]] call BCT_spawnUnit;
+private _e7 = [east, _g7Base vectorAdd [0, 19, 0]] call BCT_spawnUnit;
+_cleanup append [_w7, _u7, _e7];
+{
+	_x allowDamage false;
+	_x allowFleeing 0;
+	(group _x) setBehaviour "COMBAT";
+	(group _x) setCombatMode "BLUE";
+} forEach [_u7, _e7];
+removeAllWeapons _e7;
+_e7 disableAI "ALL";
+[[_u7, 8] call BCT_waitUnitInit, "G7 subject init"] call BCT_assertTrue;
+[[_e7, 8] call BCT_waitUnitInit, "G7 shooter init"] call BCT_assertTrue;
+_u7 reveal [_e7, 4];
+private _savedAllowCover7 = bcombat_allow_cover;
+bcombat_allow_cover = true;
+// Trigger a close pass (activates suppression + queues cover hop behind _w7).
+[_u7, _e7, getPosATL _u7, 0.6] call bcombat_fnc_bullet_incoming;
+private _g7Arrived = [{ !([_u7] call bcombat_fnc_has_task) && { (_u7 distance2D (_g7Base vectorAdd [6, -1.2, 0])) > 1.5 } }, 8, 0.05] call BCT_waitUntil;
+[_g7Arrived, format ["G7 suppressed soldier should hop into cover (log=%1)", _u7 getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
+if (_g7Arrived) then {
+	[_u7 getVariable ["bcombat_stance", ""], "Middle", "G7 arrival under active suppression should keep Middle stance"] call BCT_assertEqual;
+	private _droppedProne = false;
+	private _watchEnd = time + 2.5;
+	while { time < _watchEnd } do {
+		if (stance _u7 == "PRONE") exitWith { _droppedProne = true; };
+		sleep 0.1;
+	};
+	[_droppedProne, "G7 soldier arriving crouched under active suppression must not drop transiently prone"] call BCT_assertFalse;
+};
+bcombat_allow_cover = _savedAllowCover7;
 
 [_cleanup] call BCT_cleanup;
 bcombat_degradation_distance = _savedDetail;

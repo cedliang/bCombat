@@ -1,6 +1,6 @@
 // Roadmap C3 direct hops inside the cover move (task_move_to_cover on lib/hop.sqf):
 //   C3-1: A clear ~6 m hop under sustained close fire runs as a "direct hop", holds MOVE/PATH off at speed 20 in
-//         the hop's stance, stops on the spot, and gives every override back.
+//         the hop's stance, stops in cover near the spot without dropping prone, and gives every override back.
 //   C3-2: A wall across the line too long to round refuses the hop; the move runs as a doMove and says why.
 //   C3-3: A squadmate stepping into the path mid-run ends the hop ("blocked") short of him, and doMove takes over.
 //   C3-4: A run that does not begin in time ("no start") brakes and hands over to doMove.
@@ -141,9 +141,11 @@ BCT_c3Shooters = nil;
 [[_u1, "direct hop"] call _logHas, "C3-1 the log should record the direct hop"] call BCT_assertTrue;
 [[_u1, "doMove"] call _logHas, format ["C3-1 a clean hop needs no doMove (log=%1)", _u1 getVariable ["bcombat_owner_log", []]]] call BCT_assertFalse;
 [[_u1] call _restored, "C3-1 MOVE, PATH, TARGET, AUTOTARGET and speed must be back after arrival"] call BCT_assertTrue;
-[_u1 getVariable ["bcombat_stance", ""], "", "C3-1 the hop's stance must be released after arrival"] call BCT_assertEqual;
+private _c1ExpectStance = ["", "Middle"] select ([_u1] call bcombat_fnc_suppression_is_active);
+[_u1 getVariable ["bcombat_stance", ""], _c1ExpectStance, "C3-1 active suppression should keep the crouched stance after arrival; quiet arrival should release it"] call BCT_assertEqual;
 // The hop ends near the spot once the cover hides him at his running height, not deeper at the spot.
 [{ vectorMagnitude (velocity _u1) < 0.2 }, 2, 0.05] call BCT_waitUntil;
+[stance _u1 != "PRONE", format ["C3-1 soldier under close fire should stay crouched behind full cover, not drop prone (stance=%1)", stance _u1]] call BCT_assertTrue;
 diag_log format [
 	"[BCOMBAT_TEST] INFO test_c3_direct_hop: C3-1 hop %1 %2 m from the spot after %3 s, came to rest %4 m from it",
 	_c1Hop getOrDefault ["result", "?"], ((_c1Hop getOrDefault ["endPos", [0, 0, 0]]) distance2D (AGLToASL _c1Dest)) toFixed 2,
@@ -279,7 +281,7 @@ if ((_u6 distance2D _pPre) >= 0.3) then {
 	{ diag_log format ["[BCOMBAT_TEST] INFO test_c3_direct_hop: C3-6 trace %1", _x]; } forEach (BCT_c3Trace select { _forEachIndex % 3 == 0 });
 };
 BCT_c3Trace = nil;
-[(_u6 distance2D _pPre) < 0.3, format ["C3-6 the preempted soldier must stop (drifted %1 m)", (_u6 distance2D _pPre) toFixed 2]] call BCT_assertTrue;
+[(_u6 distance2D _pPre) < 0.3, format ["C3-6 the preempted soldier must stop (drifted %1 m, log=%2)", (_u6 distance2D _pPre) toFixed 2, _u6 getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
 
 [_cleanup] call BCT_cleanup;
 bcombat_degradation_distance = _savedDetail;

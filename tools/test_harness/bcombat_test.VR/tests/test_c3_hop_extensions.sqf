@@ -73,6 +73,7 @@ private _e1Done = [{ !([_u1] call bcombat_fnc_has_task) }, 12, 0.05] call BCT_wa
 [[_u1, "doMove"] call _logHas, format ["E1 a whole hop needs no doMove (log=%1)", [_u1] call _log]] call BCT_assertFalse;
 [[{ vectorMagnitude (velocity _u1) < 0.2 }, 3, 0.05] call BCT_waitUntil, "E1 the soldier should come to rest"] call BCT_assertTrue;
 [(_u1 distance2D _e1Dest) <= 1.0, format ["E1 the soldier should stop on the spot (%1 m)", (_u1 distance2D _e1Dest) toFixed 2]] call BCT_assertTrue;
+[_u1 getVariable ["bcombat_stance", ""], "", "E1 a quiet hop arrival should release the hop's stance"] call BCT_assertEqual;
 [[_u1] call _restored, "E1 MOVE, PATH and speed must be back"] call BCT_assertTrue;
 
 // ============================================================================
@@ -146,6 +147,13 @@ _cleanup pushBack _w4;
 private _e4Moving = [{ [_u4, "doMove"] call _logHas }, 4, 0.05] call BCT_waitUntil;
 [_e4Moving && { !([_u4, "direct hop"] call _logHas) }, format ["E4 the move should run as a doMove without a launch (log=%1)", [_u4] call _log]] call BCT_assertTrue;
 [_u4] call bcombat_fnc_task_clear;
+// Also verify a Land_CncWall4_F (whose long faces can pass rays) fails hop_line_open via hop_boxes_clear.
+deleteVehicle _w4;
+[{ isNull _w4 }, 2, 0.05] call BCT_waitUntil;
+private _w4Cnc = createVehicle ["Land_CncWall4_F", _e4Base vectorAdd [16, 0, 0], [], 0, "CAN_COLLIDE"];
+_w4Cnc setDir 90;
+_cleanup pushBack _w4Cnc;
+[([_u4, _e4Dest] call bcombat_fnc_hop_launch_probe) get "why", "no launch", "E4 a Land_CncWall4_F across the rest of the line must also refuse a launch"] call BCT_assertEqual;
 
 // ============================================================================
 // E5: the snap
