@@ -721,7 +721,9 @@ bcombat_fnc_suppression_step = {
 					_unit playMoveNow "AmovPpneMstpSrasWrflDnon";
 				};
 
-				_unit setUnitPosWeak _st;
+				if (!([_unit] call bcombat_fnc_direct_hop_active) || { (_unit getVariable ["bcombat_stance", ""]) != _st }) then {
+					_unit setUnitPosWeak _st;
+				};
 				_unit setVariable ["bcombat_stance", _st];
 				if (!_movingToCover) then {
 					_timeoutStanceWait = time + 3;

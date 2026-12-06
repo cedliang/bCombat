@@ -384,7 +384,7 @@ bcombat_fnc_describe_cover_block = {
 bcombat_allow_direct_hop = true;
 bcombat_direct_hop_min_dist = 1.5;
 bcombat_direct_hop_max_dist = 8.0;
-bcombat_direct_hop_arrive_dist = 0.65;
+bcombat_direct_hop_arrive_dist = 0.55;
 bcombat_direct_hop_max_time = 6.5;
 bcombat_direct_hop_stall_time = 1.2;
 
@@ -437,9 +437,12 @@ bcombat_fnc_direct_hop_stop = {
 	if (!isNil "_hop") then {
 		// Clear variable first so AnimDone cannot fire inside playMoveNow below.
 		_unit setVariable ["bcombat_c3_hop", nil];
-		_hop params ["", ["_animStop", ""], ["_ehId", -1]];
+		_hop params ["", ["_animStop", ""], ["_ehId", -1], ["_steerPfh", -1]];
 		if (_ehId >= 0) then {
 			_unit removeEventHandler ["AnimDone", _ehId];
+		};
+		if (_steerPfh >= 0) then {
+			[_steerPfh] call CBA_fnc_removePerFrameHandler;
 		};
 		if (_playStopAnim && { local _unit } && { alive _unit } && { _animStop != "" }) then {
 			_unit playMoveNow _animStop;

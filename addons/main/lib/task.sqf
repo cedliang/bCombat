@@ -1388,10 +1388,31 @@ bcombat_fnc_task_move_to_cover = {
 			params ["_u"];
 			private _h = _u getVariable "bcombat_c3_hop";
 			if (!isNil "_h" && { local _u } && { alive _u }) then {
-				_u playMoveNow (_h select 0);
+				_u playMove (_h select 0);
 			};
 		}];
-		_unit setVariable ["bcombat_c3_hop", [_animMove, _animStop, _ehId]];
+		private _steerPfh = [{
+			params ["_args", "_handle"];
+			_args params ["_u", "_targetPos", "_aligned"];
+			if (!local _u || { !alive _u } || { isNil { _u getVariable "bcombat_c3_hop" } }) exitWith {
+				[_handle] call CBA_fnc_removePerFrameHandler;
+			};
+			private _diff = (((_u getDir _targetPos) - (getDir _u) + 540) mod 360) - 180;
+			if (_aligned) then {
+				if (abs _diff > 8) then {
+					_args set [2, false];
+				};
+			} else {
+				if (abs _diff <= 2) then {
+					_args set [2, true];
+				} else {
+					private _maxStep = (420 * (diag_deltaTime min 0.05)) max 1;
+					private _step = (_diff min _maxStep) max (-_maxStep);
+					_u setDir ((getDir _u) + _step);
+				};
+			};
+		}, 0, [_unit, _pos, false]] call CBA_fnc_addPerFrameHandler;
+		_unit setVariable ["bcombat_c3_hop", [_animMove, _animStop, _ehId, _steerPfh]];
 		[_unit, "cover", "moving", "direct hop", format ["%1 m", round (_unit distance2D _pos)]] call bcombat_fnc_owner_log;
 		_unit setVariable ["bcombat_debug_last_move", ["c3 direct hop", time]];
 
@@ -1401,6 +1422,7 @@ bcombat_fnc_task_move_to_cover = {
 		private _hopMinDist = _unit distance2D _pos;
 		private _hopAnimStarted = false;
 		private _hopRunStarted = false;
+		private _hopLastPlay = -1;
 		private _hopTick = 0;
 
 		while { true } do {
@@ -1426,11 +1448,7 @@ bcombat_fnc_task_move_to_cover = {
 			if (currentWeapon _unit != _hopWep) exitWith { _hopAbortWhy = "weapon"; };
 
 			private _distPos = _unit distance2D _pos;
-			private _arrivedNow = _distPos <= bcombat_direct_hop_arrive_dist || {
-				_threatASL isNotEqualTo []
-					&& { _distPos <= 1.6 }
-					&& { ([_unit, _threatASL, _threat] call bcombat_fnc_unit_in_cover) select 0 }
-			};
+			private _arrivedNow = _distPos <= bcombat_direct_hop_arrive_dist;
 			if (_arrivedNow) exitWith { _hopArrived = true; };
 			if (time >= _hopUntil) exitWith { _hopAbortWhy = "timeout"; };
 
@@ -1486,22 +1504,19 @@ bcombat_fnc_task_move_to_cover = {
 			};
 			if (_hopAbortWhy != "") exitWith {};
 
-			private _targetDir = _unit getDir _pos;
-			private _curDir = getDir _unit;
-			private _diff = ((_targetDir - _curDir + 540) mod 360) - 180;
-			private _step = (_diff min 16) max -16;
-			_unit setDir (_curDir + _step);
-
 			if (!_hopAnimStarted) then {
+				private _diff = (((_unit getDir _pos) - (getDir _unit) + 540) mod 360) - 180;
 				if (abs _diff <= 35) then {
 					_hopAnimStarted = true;
 					_hopProgPos = getPosATL _unit;
 					_hopProgT = time;
+					_hopLastPlay = time;
 					_unit playMoveNow _animMove;
 				};
 			} else {
-				if (_curAnimL find "mstp" >= 0) then {
-					_unit playMoveNow _animMove;
+				if (_curAnimL find "mstp" >= 0 && { _curAnimL find "_" < 0 } && { time - _hopLastPlay >= 0.5 }) then {
+					_hopLastPlay = time;
+					_unit playMove _animMove;
 				};
 			};
 		};
