@@ -117,6 +117,9 @@ private _firePfh = [{
 _u1 setVariable ["bcombat_owner_log", []];
 private _c1Cover = [_c1Dest, _w1, 2, createHashMapFromArray [["class", "hard"], ["height", "full"], ["threatASL", eyePos _e1a]]];
 [[_u1, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [_c1Cover, _e1a, "incoming fire"]] call bcombat_fnc_task_set, "C3-1 cover task should start"] call BCT_assertTrue;
+// As bcombat_fnc_evasive_cover does when it queues a move: no new cover search for the next 11 s. Without it the
+// next pass, landing while he still slides from the brake, searches again and queues a second move.
+_u1 setVariable ["bcombat_move_to_cover_checktime", time + 10];
 
 // While it runs: MOVE and PATH off, speed 20 against the vanilla Stop_to_fire, the crouched stance.
 private _c1During = [];
@@ -131,7 +134,7 @@ private _c1Running = [{
 [_c1Running, format ["C3-1 the move should run as a hop (log=%1)", _u1 getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
 [_c1During, [false, false, 20, "Middle"], "C3-1 a running hop holds MOVE and PATH off at speed 20, crouched"] call BCT_assertEqual;
 
-private _c1Done = [{ !([_u1] call bcombat_fnc_has_task) && { _u1 distance2D _c1Dest <= 1.5 } }, 7.0, 0.05] call BCT_waitUntil;
+private _c1Done = [{ !([_u1] call bcombat_fnc_has_task) && { _u1 distance2D _c1Dest <= 2.2 } }, 7.0, 0.05] call BCT_waitUntil;
 [_firePfh] call CBA_fnc_removePerFrameHandler;
 BCT_c3Shooters = nil;
 [_c1Done, format ["C3-1 the soldier should reach cover within 7 s under fire (pos=%1 dest=%2 log=%3)", getPosATL _u1, _c1Dest, _u1 getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
@@ -139,14 +142,14 @@ BCT_c3Shooters = nil;
 [[_u1, "doMove"] call _logHas, format ["C3-1 a clean hop needs no doMove (log=%1)", _u1 getVariable ["bcombat_owner_log", []]]] call BCT_assertFalse;
 [[_u1] call _restored, "C3-1 MOVE, PATH, TARGET, AUTOTARGET and speed must be back after arrival"] call BCT_assertTrue;
 [_u1 getVariable ["bcombat_stance", ""], "", "C3-1 the hop's stance must be released after arrival"] call BCT_assertEqual;
-// The brake one slide short of the spot lets the stop animation end on it.
+// The hop ends near the spot once the cover hides him at his running height, not deeper at the spot.
 [{ vectorMagnitude (velocity _u1) < 0.2 }, 2, 0.05] call BCT_waitUntil;
 diag_log format [
 	"[BCOMBAT_TEST] INFO test_c3_direct_hop: C3-1 hop %1 %2 m from the spot after %3 s, came to rest %4 m from it",
 	_c1Hop getOrDefault ["result", "?"], ((_c1Hop getOrDefault ["endPos", [0, 0, 0]]) distance2D (AGLToASL _c1Dest)) toFixed 2,
 	((_c1Hop getOrDefault ["endedAt", 0]) - (_c1Hop getOrDefault ["start", 0])) toFixed 2, (_u1 distance2D _c1Dest) toFixed 2
 ];
-[(_u1 distance2D _c1Dest) <= 0.8, format ["C3-1 the soldier should stop within 0.8 m of the spot (%1 m)", (_u1 distance2D _c1Dest) toFixed 2]] call BCT_assertTrue;
+[(_u1 distance2D _c1Dest) <= 2.2 && { ([_u1, eyePos _e1a, _e1a] call bcombat_fnc_unit_in_cover) select 0 }, format ["C3-1 the soldier should stop in cover near the spot (%1 m)", (_u1 distance2D _c1Dest) toFixed 2]] call BCT_assertTrue;
 
 // ============================================================================
 // C3-2: a wall across the line refuses the hop, doMove runs and says why

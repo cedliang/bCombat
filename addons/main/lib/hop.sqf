@@ -5,7 +5,9 @@
 // path ahead while running, and brakes and hands back to the engine on anything unexpected.
 //
 // Use: bcombat_fnc_hop_probe (a dry run, no side effects) -> bcombat_fnc_hop_start -> poll the record's "result"
-// ("" while running) -> on anything but "arrived", the caller decides what the engine does next.
+// ("" while running) -> on anything but "arrived", the caller decides what the engine does next. A caller may pass
+// its own arrival test to bcombat_fnc_hop_start; the hop then ends "arrived" as soon as that test holds (the cover
+// task passes the test its doMove would end on), and otherwise on the spot.
 
 // Straight-line length a hop may cover, in metres.
 bcombat_hop_min_dist = 1.5;
@@ -218,9 +220,11 @@ bcombat_fnc_hop_probe = {
 // Starts a hop from a plan bcombat_fnc_hop_probe passed. A plan older than half a second, or one the soldier has
 // moved away from, is probed again first. Returns the hop record: the caller polls its "result", "" while the hop
 // runs. A hop that could not start comes back with the reason already in "result".
+// _arrive, [code, args], is the caller's own arrival test, run as ([unit] + args) call code with each throttled
+// check: true ends the hop as "arrived" before the spot (a cover move stops once in cover, as its doMove would).
 bcombat_fnc_hop_start = {
 	if (canSuspend) exitWith { [bcombat_fnc_hop_start, _this] call CBA_fnc_directCall };
-	params [["_unit", objNull, [objNull]], ["_plan", createHashMap, [createHashMap]]];
+	params [["_unit", objNull, [objNull]], ["_plan", createHashMap, [createHashMap]], ["_arrive", [], [[]]]];
 
 	if (
 		(_plan getOrDefault ["why", "no plan"]) == ""
@@ -271,6 +275,7 @@ bcombat_fnc_hop_start = {
 		// What the soldier was doing, so that a new order given during the hop shows.
 		["preCmd", currentCommand _unit],
 		["preDest", (expectedDestination _unit) param [0, []]],
+		["arrive", _arrive],
 		["result", ""],
 		["eh", -1],
 		["pfh", -1]
@@ -307,7 +312,8 @@ bcombat_fnc_hop_tick = {
 	private _minDist = (_hop get "minDist") min _dist;
 	_hop set ["minDist", _minDist];
 
-	// Brake one slide short so the stop animation ends on the spot; brake too once he has passed it close by.
+	// Brake one slide short so the stop animation ends on the spot; brake too once he has passed it close by. A caller's
+	// arrival test (bcombat_fnc_hop_check) usually ends the hop before either.
 	if (_dist <= (_hop get "slide") || { _dist < 1.2 && { _dist > _minDist + 0.1 } }) exitWith {
 		[_unit, _hop, "arrived"] call bcombat_fnc_hop_end;
 	};
@@ -361,6 +367,11 @@ bcombat_fnc_hop_check = {
 		|| { _cmd == "MOVE" && { _preCmd != "MOVE" || { _preDest isNotEqualTo [] && { _extPos isNotEqualTo [] } && { _extPos distance2D _preDest > 2 } } } }
 	) exitWith { "order" };
 	if (_now >= (_hop get "deadline")) exitWith { "timeout" };
+	private _arrive = _hop get "arrive";
+	if (_arrive isNotEqualTo [] && { (_hop get "animAt") >= 0 } && {
+		_arrive params ["_arriveCode", ["_arriveArgs", []]];
+		(([_unit] + _arriveArgs) call _arriveCode) isEqualTo true
+	}) exitWith { "arrived" };
 
 	private _state = toLowerANSI (animationState _unit);
 	private _animAt = _hop get "animAt";

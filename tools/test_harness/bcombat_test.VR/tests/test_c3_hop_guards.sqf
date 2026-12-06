@@ -5,6 +5,7 @@
 //   G3: bcombat_fnc_hop_start probes a stale plan again and starts nothing on a path blocked since.
 //   G4: Every way out of a running hop inside a cover move (bcombat_enable = false, unconscious, captive, death,
 //       a leg wound) ends the hop and gives MOVE, PATH, speed and the task's AI features back.
+//   G5: With no arrival test a hop stops on the spot; a caller's arrival test ends it there instead.
 
 private _savedDetail = bcombat_degradation_distance;
 private _savedAllowSmoke = bcombat_allow_smoke_grenades;
@@ -235,6 +236,36 @@ private _subjects = [];
 		};
 	};
 } forEach [1, 2, 3, 4, 0];
+
+// ============================================================================
+// G5: where a hop stops
+// ============================================================================
+{
+	_x params ["_label", "_arrive", "_minEnd", "_maxEnd"];
+	private _p = [5150 + _forEachIndex * 60, 5600, 0];
+	private _s = [west, _p] call BCT_spawnUnit;
+	_s allowDamage false;
+	_s setDir 90;
+	(group _s) setBehaviour "AWARE";
+	(group _s) setCombatMode "BLUE";
+	_cleanup pushBack _s;
+	[[_s, 8] call BCT_waitUnitInit, format ["G5 %1: unit init", _label]] call BCT_assertTrue;
+	private _dest = _p vectorAdd [7, 0, 0];
+	private _arriveHook = if (_arrive isEqualTo {}) then { [] } else { [_arrive, [_dest]] };
+	private _hop = [_s, [_s, _dest] call bcombat_fnc_hop_probe, _arriveHook] call bcombat_fnc_hop_start;
+	[_hop get "result", "", format ["G5 %1: the hop should start", _label]] call BCT_assertEqual;
+	private _ended = [{ (_hop get "result") != "" }, 8, 0.03] call BCT_waitUntil;
+	[_ended && { (_hop get "result") == "arrived" }, format ["G5 %1: the hop should arrive (result=%2)", _label, _hop get "result"]] call BCT_assertTrue;
+	[{ vectorMagnitude (velocity _s) < 0.2 }, 3, 0.05] call BCT_waitUntil;
+	private _end = _s distance2D _dest;
+	diag_log format ["[BCOMBAT_TEST] INFO test_c3_hop_guards: G5 %1 braked %2 m from the spot, came to rest %3 m from it", _label, ((_hop getOrDefault ["endPos", [0, 0, 0]]) distance2D (AGLToASL _dest)) toFixed 2, _end toFixed 2];
+	[_end >= _minEnd && { _end <= _maxEnd }, format ["G5 %1: should come to rest %2-%3 m from the spot (%4 m)", _label, _minEnd, _maxEnd, _end toFixed 2]] call BCT_assertTrue;
+	[_s checkAIFeature "MOVE" && { _s checkAIFeature "PATH" } && { getForcedSpeed _s == -1 }, format ["G5 %1: MOVE, PATH and speed must be back", _label]] call BCT_assertTrue;
+} forEach [
+	["spot", {}, 0, 0.8],
+	// Ends at the first check within 4 m of the spot (checks are 0.08 s apart), then slides on about 0.6-1.5 m.
+	["arrival test", { params ["_u", "_d"]; (_u distance2D _d) <= 4 }, 2.0, 4.0]
+];
 
 [_cleanup] call BCT_cleanup;
 bcombat_degradation_distance = _savedDetail;

@@ -1322,6 +1322,7 @@ bcombat_fnc_task_move_to_cover = {
 	private _coverClass = if (_hasMetaMap) then { _coverMeta getOrDefault ["class", "hard"] } else { "hard" };
 	private _coverHeight = if (_hasMetaMap) then { _coverMeta getOrDefault ["height", "full"] } else { "full" };
 
+	// Arrival: on the spot, or near it and already in cover from the threat.
 	private _isArrived = {
 		private _d = _unit distance _pos;
 		if (_threatASL isNotEqualTo []) then {
@@ -1329,6 +1330,15 @@ bcombat_fnc_task_move_to_cover = {
 		} else {
 			_d <= 2.0
 		}
+	};
+	// A direct hop stops near the spot once the cover hides him at his running height: the protection the next close
+	// pass tests before it lets him stay (bcombat_fnc_evasive_cover). The doMove test above only probes 0.6 m up, so a
+	// hop stopped on it was sent on to the spot by the next pass. It runs from the hop's per-frame handler, so it takes
+	// its arguments rather than this script's locals. With no threat point it runs on to the spot.
+	private _hopArrival = {
+		params ["_u", "_dest", "_tASL", "_t", "_height"];
+		private _d = _u distance _dest;
+		_d <= 1.0 || { _d <= 2.2 && { _tASL isNotEqualTo [] } && { ([getPosASL _u, _height, _tASL, _u, _t] call bcombat_fnc_close_cover_probe) select 0 } }
 	};
 
 	[_unit] call bcombat_fnc_stop_clear;
@@ -1371,11 +1381,15 @@ bcombat_fnc_task_move_to_cover = {
 	// cannot hold under fire. Whatever the hop does not finish, doMove takes on from where it stopped.
 	private _hopResult = "";
 	private _hopWhy = "indoor";
-	if ((_cover select 2) != 1) then {
+	// Already in cover near the spot: the doMove path, which arrives at once, as before hops.
+	if (call _isArrived) then { _hopWhy = "in cover"; };
+	if ((_cover select 2) != 1 && { _hopWhy != "in cover" }) then {
 		private _plan = [_unit, _pos] call bcombat_fnc_hop_probe;
 		_hopWhy = _plan get "why";
 		if (_hopWhy == "") then {
-			private _hop = [_unit, _plan] call bcombat_fnc_hop_start;
+			// The hop ends where the doMove would, once in cover, not deeper at the spot: running on to the spot itself
+			// left soldiers behind full cover seeing nothing to shoot (A/B 8928ca94, roadmap C3).
+			private _hop = [_unit, _plan, [_hopArrival, [_pos, _threatASL, _threat, [1.45, 1.0] select ((_plan get "stance") == "Middle")]]] call bcombat_fnc_hop_start;
 			_hopResult = _hop get "result";
 			if (_hopResult == "") then {
 				[_unit, _hop get "stance"] call bcombat_fnc_cover_note_hop;
@@ -1420,7 +1434,7 @@ bcombat_fnc_task_move_to_cover = {
 		// The decision log says why this move did not hop, or how the hop before it ended.
 		private _moveReason = switch (true) do {
 			case (_hopResult != ""): { format ["%1 m after hop (%2)", round (_unit distance2D _pos), _hopResult] };
-			case (_hopWhy in ["disabled", "too far", "too short", "indoor"]): { format ["%1 m", round (_unit distance2D _pos)] };
+			case (_hopWhy in ["disabled", "too far", "too short", "indoor", "in cover"]): { format ["%1 m", round (_unit distance2D _pos)] };
 			default { format ["%1 m, no hop (%2)", round (_unit distance2D _pos), _hopWhy] };
 		};
 		[_unit, "cover", "moving", "doMove", _moveReason] call bcombat_fnc_owner_log;
