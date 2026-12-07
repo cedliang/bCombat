@@ -40,11 +40,18 @@ bcombat_hop_check_interval = 0.08;
 bcombat_hop_brake_min = 0.35;
 bcombat_hop_brake_max = 0.75;
 
-// Gaits: [stance, [[rifle run, rifle stop], [pistol run, pistol stop]], run speed m/s, stop slide m, capsule heights].
+// Gaits: [stance, [[rifle Df, stop, Dfl, Dfr], [pistol Df, stop, Dfl, Dfr]], run speed m/s, stop slide m, capsule heights].
 // Speeds and slides measured in VR (December 2026): the stop animation carries the soldier this far past the brake.
+// Dfl/Dfr run at +-45 deg at the same speed as Df and natively InterpolateTo Df at 60 fps without per-frame setDir.
 bcombat_hop_gaits = createHashMapFromArray [
-	["crouch", ["Middle", [["AmovPknlMrunSrasWrflDf", "AmovPknlMstpSrasWrflDnon"], ["AmovPknlMrunSrasWpstDf", "AmovPknlMstpSrasWpstDnon"]], 2.9, 0.6, [0.3, 0.8, 1.3]]],
-	["upright", ["Up", [["AmovPercMrunSrasWrflDf", "AmovPercMstpSrasWrflDnon"], ["AmovPercMrunSrasWpstDf", "AmovPercMstpSrasWpstDnon"]], 3.9, 0.85, [0.3, 0.8, 1.3, 1.7]]]
+	["crouch", ["Middle", [
+		["AmovPknlMrunSrasWrflDf", "AmovPknlMstpSrasWrflDnon", "AmovPknlMrunSrasWrflDfl", "AmovPknlMrunSrasWrflDfr"],
+		["AmovPknlMrunSrasWpstDf", "AmovPknlMstpSrasWpstDnon", "AmovPknlMrunSrasWpstDfl", "AmovPknlMrunSrasWpstDfr"]
+	], 2.9, 0.6, [0.3, 0.8, 1.3]]],
+	["upright", ["Up", [
+		["AmovPercMrunSrasWrflDf", "AmovPercMstpSrasWrflDnon", "AmovPercMrunSrasWrflDfl", "AmovPercMrunSrasWrflDfr"],
+		["AmovPercMrunSrasWpstDf", "AmovPercMstpSrasWpstDnon", "AmovPercMrunSrasWpstDfl", "AmovPercMrunSrasWpstDfr"]
+	], 3.9, 0.85, [0.3, 0.8, 1.3, 1.7]]]
 ];
 // [moves class, animation] -> whether that skeleton has the state, so a modded soldier without it never hops.
 bcombat_hop_anim_cache = createHashMap;
@@ -315,21 +322,26 @@ bcombat_fnc_hop_corner = {
 	private _right = [_fwd select 1, -(_fwd select 0), 0];
 	private _maxTotal = _maxDist min (_len * bcombat_hop_corner_stretch);
 	private _cands = [];
-	{
-		private _along = _fwd vectorMultiply (_x * _len);
+	private _addCand = {
+		params ["_along", "_lat"];
 		{
-			private _lat = _x;
-			{
-				private _p = _fromASL vectorAdd _along vectorAdd (_right vectorMultiply (_lat * _x));
-				_p set [2, getTerrainHeightASL _p];
-				private _l1 = _fromASL distance2D _p;
-				private _l2 = _p distance2D _toASL;
-				private _turn = abs ((((_p getDir _toASL) - (_fromASL getDir _p) + 540) mod 360) - 180);
-				if (_l1 >= 0.8 && { _l2 >= 0.8 } && { _l1 + _l2 <= _maxTotal } && { _turn <= bcombat_hop_corner_turn }) then {
-					_cands pushBack [_l1 + _l2, _p];
-				};
-			} forEach [1, -1];
-		} forEach [1.0, 1.75, 2.5, 3.25, 4.0];
+			private _p = _fromASL vectorAdd _along vectorAdd (_right vectorMultiply (_lat * _x));
+			_p set [2, getTerrainHeightASL _p];
+			private _l1 = _fromASL distance2D _p;
+			private _l2 = _p distance2D _toASL;
+			private _turn = abs ((((_p getDir _toASL) - (_fromASL getDir _p) + 540) mod 360) - 180);
+			if (_l1 >= 0.8 && { _l2 >= 0.8 } && { _l1 + _l2 <= _maxTotal } && { _turn <= bcombat_hop_corner_turn }) then {
+				_cands pushBack [_l1 + _l2, _p];
+			};
+		} forEach [1, -1];
+	};
+	{
+		private _t = _x;
+		private _along = _fwd vectorMultiply (_t * _len);
+		// Exact 45-deg bend offset so diagonal Dfl/Dfr -> Df corners run with zero mid-run setDir whenever clear.
+		private _h45 = (_len * 0.5) * (sqrt (1 + 4 * _t * (1 - _t)) - 1);
+		if (_h45 >= 0.85) then { [_along, _h45] call _addCand; };
+		{ [_along, _x] call _addCand; } forEach [1.0, 1.75, 2.5, 3.25, 4.0];
 	} forEach [0.5, 0.3, 0.7];
 	_cands sort true;
 
@@ -413,15 +425,18 @@ bcombat_fnc_hop_probe = {
 		private _state = toLowerANSI (animationState _unit);
 		if !((_state select [0, 4]) in ["amov", "aidl"]) exitWith { "busy animation" };
 		private _moves = getText (configOf _unit >> "moves");
-		if ((_pair findIf {
-			private _key = _moves + "/" + _x;
+		private _animOk = {
+			params ["_a"];
+			if (_a == "") exitWith { false };
+			private _key = _moves + "/" + _a;
 			private _ok = bcombat_hop_anim_cache get _key;
 			if (isNil "_ok") then {
-				_ok = isClass (configFile >> _moves >> "States" >> _x);
+				_ok = isClass (configFile >> _moves >> "States" >> _a);
 				bcombat_hop_anim_cache set [_key, _ok];
 			};
-			!_ok
-		}) >= 0) exitWith { "no animation" };
+			_ok
+		};
+		if (!([_pair select 0] call _animOk) || { !([_pair select 1] call _animOk) }) exitWith { "no animation" };
 
 		private _fromASL = getPosASL _unit;
 		private _toASL = AGLToASL _destAGL;
@@ -443,10 +458,35 @@ bcombat_fnc_hop_probe = {
 		};
 		if (_geo != "") exitWith { _geo };
 
+		private _df = _pair select 0;
+		private _legMoves = [_df];
+		private _legOffs = [0];
+		private _switchDist = bcombat_hop_corner_switch;
+		// For 2-leg corners >= 28 deg, run leg 0 diagonally (Dfl/Dfr at +-45 deg) and natively InterpolateTo Df on leg 1:
+		// eliminates or minimizes mid-run per-frame setDir calls that disrupt 60 fps client animation interpolation.
+		if (count _path > 1) then {
+			private _cp = _path select 0;
+			private _signedTurn = (((_cp getDir _toASL) - (_fromASL getDir _cp) + 540) mod 360) - 180;
+			private _diag = if (abs _signedTurn >= 28) then {
+				[_pair param [2, ""], _pair param [3, ""]] select (_signedTurn < 0)
+			} else { "" };
+			if (_diag != "" && { [_diag] call _animOk }) then {
+				_legMoves = [_diag, _df];
+				_legOffs = [[-45, 45] select (_signedTurn < 0), 0];
+				_switchDist = 0.65;
+			} else {
+				_legMoves = [_df, _df];
+				_legOffs = [0, 0];
+			};
+		};
+
 		private _total = 0;
 		private _prev = _fromASL;
 		{ _total = _total + (_prev distance2D _x); _prev = _x; } forEach _path;
 		_plan set ["path", _path];
+		_plan set ["legMoves", _legMoves];
+		_plan set ["legOffs", _legOffs];
+		_plan set ["switchDist", _switchDist];
 		_plan set ["boxes", _boxes];
 		_plan set ["maxDist", _maxDist];
 		_plan set ["corner", _corner];
@@ -455,7 +495,7 @@ bcombat_fnc_hop_probe = {
 		_plan set ["at", time];
 		_plan set ["gait", _gait];
 		_plan set ["stance", _stance];
-		_plan set ["move", _pair select 0];
+		_plan set ["move", _df];
 		_plan set ["stop", _pair select 1];
 		_plan set ["weapon", _weapon];
 		_plan set ["speed", _speed];
@@ -575,17 +615,25 @@ bcombat_fnc_hop_start = {
 
 	private _now = time;
 	private _dist = _plan get "dist";
-	private _leg0Dist = _unit distance2D ((_plan get "path") select 0);
+	private _path = _plan get "path";
+	private _legMoves = _plan getOrDefault ["legMoves", [_plan get "move"]];
+	private _legOffs = _plan getOrDefault ["legOffs", [0]];
+	private _leg0Move = _legMoves select 0;
+	private _leg0Dist = _unit distance2D (_path select 0);
 	private _hop = createHashMapFromArray [
 		["unit", _unit],
 		["dest", _plan get "dest"],
 		// The legs' end points, the corner point first on a corner hop; "leg" indexes the one being run.
-		["path", _plan get "path"],
+		["path", _path],
+		["legMoves", _legMoves],
+		["legOffs", _legOffs],
+		["switchDist", _plan getOrDefault ["switchDist", bcombat_hop_corner_switch]],
 		["boxes", _plan getOrDefault ["boxes", []]],
 		["leg", 0],
 		["dist", _dist],
-		["move", _plan get "move"],
-		["moveL", toLowerANSI (_plan get "move")],
+		["move", _leg0Move],
+		["moveL", toLowerANSI _leg0Move],
+		["moveOff", _legOffs select 0],
 		["stop", _plan get "stop"],
 		["weapon", _plan get "weapon"],
 		["stance", _plan get "stance"],
@@ -673,8 +721,10 @@ bcombat_fnc_hop_tick = {
 	private _leg = _hop get "leg";
 	private _dest = _path select _leg;
 	private _dist = _unit distance2D _dest;
-	// A corner point: turn onto the next leg a little before it, without braking, or once he has passed it close by.
-	if (_leg < (count _path) - 1 && { _dist <= bcombat_hop_corner_switch || { _dist < 1.2 && { _dist > (_hop get "minDist") + 0.1 } } }) then {
+	// A corner point: switch onto the next leg before the vertex without braking, or once passed close by.
+	// On diagonal Dfl/Dfr -> Df corners, InterpolateTo shifts travel direction by 45 deg natively at 60 fps,
+	// keeping aligned=true (zero setDir calls) whenever the residual heading error stays within the 8 deg dead band.
+	if (_leg < (count _path) - 1 && { _dist <= (_hop get "switchDist") || { _dist < 1.2 && { _dist > (_hop get "minDist") + 0.1 } } }) then {
 		_leg = _leg + 1;
 		_hop set ["leg", _leg];
 		_dest = _path select _leg;
@@ -682,7 +732,19 @@ bcombat_fnc_hop_tick = {
 		_hop set ["minDist", _dist];
 		_hop set ["progDist", _dist];
 		_hop set ["progT", _now];
-		_hop set ["aligned", false];
+		private _prevMove = _hop get "move";
+		private _nextMove = (_hop get "legMoves") select _leg;
+		private _nextOff = (_hop get "legOffs") select _leg;
+		_hop set ["move", _nextMove];
+		_hop set ["moveL", toLowerANSI _nextMove];
+		_hop set ["moveOff", _nextOff];
+		if (_nextMove != _prevMove && { (_hop get "animAt") >= 0 }) then {
+			_hop set ["lastPlay", _now];
+			_unit playMoveNow _nextMove;
+			if (_dist > 3.5) then { _unit playMove _nextMove; };
+		};
+		private _remDiff = ((((_unit getDir _dest) - _nextOff) - (getDir _unit) + 540) mod 360) - 180;
+		if (abs _remDiff > 8) then { _hop set ["aligned", false]; };
 	};
 	private _last = _leg == (count _path) - 1;
 	private _minDist = (_hop get "minDist") min _dist;
@@ -695,15 +757,15 @@ bcombat_fnc_hop_tick = {
 		[_unit, _hop, "arrived"] call bcombat_fnc_hop_end;
 	};
 
-	// Steer with a dead band, and stop steering in the close approach to either a spot or a corner point so slight
-	// lateral drift never whips heading right before switching legs or stopping. Use a gentle 170 deg/s turn rate
-	// while running so corner arcs curve smoothly (~1 m radius) instead of pivoting sharply between two straight legs.
-	private _diff = (((_unit getDir _dest) - (getDir _unit) + 540) mod 360) - 180;
-	if (_dist > ([1.0, 1.2] select _last)) then {
+	// Steer body heading to (destDir - moveOff) with a 2/8 deg dead band so setDir is never called once aligned.
+	// On straight legs and ~45 deg diagonal corners, aligned stays true for the entire run (full 60 fps interpolation).
+	private _diff = ((((_unit getDir _dest) - (_hop get "moveOff")) - (getDir _unit) + 540) mod 360) - 180;
+	private _moving = vectorMagnitude (velocity _unit) >= 1.2;
+	if ((_hop get "animAt") < 0 || { _dist > ([1.0, 1.2] select _last) }) then {
 		if (_hop get "aligned") then {
 			if (abs _diff > 8) then { _hop set ["aligned", false]; };
 		} else {
-			if (abs _diff <= 2) then {
+			if (abs _diff <= 2 || { (_hop get "animAt") < 0 && { _moving } && { abs _diff <= 8 } }) then {
 				_hop set ["aligned", true];
 			} else {
 				private _turnRate = [420, 170] select ((_hop get "runAt") >= 0);
@@ -712,13 +774,26 @@ bcombat_fnc_hop_tick = {
 			};
 		};
 	};
-	// While stationary, wait until nearly aligned (<= 10 deg) so setDir finishes before movement begins;
-	// if already moving (e.g. a snap mid-sprint), start at <= 35 deg so stride momentum blends smoothly without stopping.
-	private _startCone = [10, 35] select (vectorMagnitude (velocity _unit) >= 1.2);
+	// While stationary, wait until dead-on aligned (<= 2 deg) so setDir never overlaps the launch stride;
+	// if already moving (snap), start at <= 35 deg and avoid resetting an already-playing identical run cycle.
+	private _startCone = [2, 35] select _moving;
 	if ((_hop get "animAt") < 0 && { abs _diff <= _startCone }) then {
 		_hop set ["animAt", _now];
 		_hop set ["lastPlay", _now];
-		_unit playMoveNow (_hop get "move");
+		private _curState = toLowerANSI (animationState _unit);
+		if (_moving && { _curState find "mrun" >= 0 }) then {
+			_hop set ["runAt", _now];
+			_hop set ["progDist", _dist];
+			_hop set ["progT", _now];
+		};
+		private _move = _hop get "move";
+		if (_curState == (_hop get "moveL")) then {
+			_unit playMove _move;
+		} else {
+			_unit playMoveNow _move;
+			// Pre-queue one cycle ahead on legs > 3.5 m so the queue never empties at the 1.6 s AnimDone boundary.
+			if (_dist > 3.5) then { _unit playMove _move; };
+		};
 	};
 
 	if (_now < (_hop get "nextCheck")) exitWith {};
@@ -811,7 +886,7 @@ bcombat_fnc_hop_check = {
 	private _look = ([_dist, _dist - 0.15] select _last) min ((_hop get "slide") + 1.0);
 	if (_look <= 0.35) exitWith { "" };
 	private _from = getPosASL _unit;
-	private _dir = getDir _unit;
+	private _dir = ((getDir _unit) + (_hop getOrDefault ["moveOff", 0]) + 360) mod 360;
 	private _fwd = [sin _dir, cos _dir, 0];
 	private _right = [cos _dir, -(sin _dir), 0];
 	private _ahead = _from vectorAdd (_fwd vectorMultiply _look);
