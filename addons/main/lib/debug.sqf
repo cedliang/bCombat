@@ -74,22 +74,22 @@ bcombat_fnc_stats = {
 
 	bcombat_stats_handle = [] spawn {
 		while { bcombat_dev_mode } do {
-			private _str2 = bcombat_stats getOrDefault ["bcombat_stats_throw_smoke", 0];
-			private _str3 = bcombat_stats getOrDefault ["bcombat_stats_move_cover", 0];
-			private _str5 = bcombat_stats getOrDefault ["bcombat_stats_fire", 0];
-			private _str6 = bcombat_stats getOrDefault ["bcombat_stats_return_fire", 0];
-			private _str7 = bcombat_stats getOrDefault ["bcombat_stats_suppress", 0];
-			private _str8 = bcombat_stats getOrDefault ["bcombat_stats_watch_six", 0];
-			private _str9 = bcombat_stats getOrDefault ["bcombat_stats_hear", 0];
-			private _str10 = bcombat_stats getOrDefault ["bcombat_stats_hear_grenade", 0];
-			private _str11 = bcombat_stats getOrDefault ["bcombat_stats_hear_raw", 0];
-			private _str12 = bcombat_stats getOrDefault ["bcombat_stats_incoming_bullets1", 0];
-			private _str13 = bcombat_stats getOrDefault ["bcombat_stats_incoming_bullets2", 0];
-			private _str14 = bcombat_stats getOrDefault ["bcombat_stats_incoming_bullets3", 0];
+			private _smoke = bcombat_stats getOrDefault ["bcombat_stats_throw_smoke", 0];
+			private _cover = bcombat_stats getOrDefault ["bcombat_stats_move_cover", 0];
+			private _fire = bcombat_stats getOrDefault ["bcombat_stats_fire", 0];
+			private _retFire = bcombat_stats getOrDefault ["bcombat_stats_return_fire", 0];
+			private _sup = bcombat_stats getOrDefault ["bcombat_stats_suppress", 0];
+			private _lof = bcombat_stats getOrDefault ["bcombat_stats_lof_blocked", 0];
+			private _w6 = bcombat_stats getOrDefault ["bcombat_stats_watch_six", 0];
+			private _hear = bcombat_stats getOrDefault ["bcombat_stats_hear", 0];
+			private _gren = bcombat_stats getOrDefault ["bcombat_stats_hear_grenade", 0];
+			private _b1 = bcombat_stats getOrDefault ["bcombat_stats_incoming_bullets1", 0];
+			private _b2 = bcombat_stats getOrDefault ["bcombat_stats_incoming_bullets2", 0];
+			private _b3 = bcombat_stats getOrDefault ["bcombat_stats_incoming_bullets3", 0];
 
 			hintSilent format [
-				"TIME: %1\n--------\nsmoke: %2\ncover: %3\nfire: %4\nreturn fire: %5\nsuppress: %6\nwatchsix: %7\nhear: %8\nhear grenade: %9\nhear RAW: %10\nBULLETS1: %11\nBULLETS2: %12\nBULLETS3: %13",
-				round time, _str2, _str3, _str5, _str6, _str7, _str8, _str9, _str10, _str11, _str12, _str13, _str14
+				"TIME: %1\n--------\ncover: %2 | smoke: %3\nfire: %4 | return: %5 | sup: %6\nlof blk: %7 | watch6: %8\nhear: %9 | grenade: %10\nbullets: %11 / %12 / %13",
+				round time, _cover, _smoke, _fire, _retFire, _sup, _lof, _w6, _hear, _gren, _b1, _b2, _b3
 			];
 			sleep 1;
 		};
@@ -189,7 +189,24 @@ bcombat_fnc_debug_unit_sample = {
 		if (_reason != "" && { !(_outcome in ["", "none"]) }) then { _detail = format ["%1, %2", _reason, _outcome]; };
 		_logLabel = format [" | %1 %2 %3s%4", _activity, _phase, floor (time - _logTime), ["", ": " + _detail] select (_detail != "")];
 	};
-	[_level, format ["%1 | task %2 | FSM %3 | sup %4%5%6%7%8%9", _cmd, _taskLabel, _danger, _level, _coverLabel, _pauseLabel, _lofLabel, _moveLabel, _logLabel]]
+	// Movement destination for 3D overlay dotted line + marker: cover hop, cover doMove, or ordinary MOVE command.
+	private _moveInfo = [];
+	if ([_unit] call bcombat_fnc_hop_active) then {
+		private _hopDest = (_unit getVariable "bcombat_hop") getOrDefault ["dest", []];
+		if (_hopDest isNotEqualTo []) then { _moveInfo = [ASLToAGL _hopDest, "hop"]; };
+	} else {
+		if (_cover isNotEqualTo []) then {
+			_moveInfo = [_cover, "cover"];
+		} else {
+			if (currentCommand _unit == "MOVE") then {
+				(expectedDestination _unit) params [["_expPos", []], ["_expMode", ""]];
+				if (_expPos isNotEqualTo [] && { _expMode != "DoNotPlan" } && { (_unit distance2D _expPos) > 1.0 }) then {
+					_moveInfo = [_expPos, "move"];
+				};
+			};
+		};
+	};
+	[_level, format ["%1 | task %2 | FSM %3 | sup %4%5%6%7%8%9", _cmd, _taskLabel, _danger, _level, _coverLabel, _pauseLabel, _lofLabel, _moveLabel, _logLabel], _moveInfo]
 };
 
 // One batched request per observing client. Only owners of nearby soldiers reply.
@@ -253,7 +270,7 @@ bcombat_fnc_debug_balloons = {
 					if ((_camPos distanceSqr _pos) <= _maxDistSqr) then {
 						(_x getVariable ["bcombat_debug_sample", [-10, []]]) params ["_sampleTime", "_sample"];
 						if (diag_tickTime - _sampleTime > 2) then { continue; };
-						_sample params ["_level", "_label"];
+						_sample params ["_level", "_label", ["_moveInfo", []]];
 						private _color = switch (true) do {
 							case (fleeing _x): { [0.9, 0.0, 0.9, 0.95] };
 							case (_level == 0): { [1, 1, 1, 0.9] };
@@ -269,6 +286,32 @@ bcombat_fnc_debug_balloons = {
 
 						private _iconPos = [_pos select 0, _pos select 1, (_pos select 2) + 2.2];
 						drawIcon3D ["\a3\ui_f\data\map\markers\military\dot_ca.paa", _color, _iconPos, 0.6, 0.6, 0, _label, 1, 0.032, "RobotoCondensed"];
+
+						if (_moveInfo isNotEqualTo []) then {
+							_moveInfo params ["_destPos", "_moveKind"];
+							private _start = [_pos select 0, _pos select 1, (_pos select 2) + 0.5];
+							private _end = [_destPos select 0, _destPos select 1, (_destPos param [2, 0]) + 0.35];
+							private _vec = _end vectorDiff _start;
+							private _len = vectorMagnitude _vec;
+							if (_len >= 0.5) then {
+								private _lineColor = switch (_moveKind) do {
+									case "hop": { [0.0, 0.95, 1.0, 0.9] };
+									case "cover": { [0.25, 0.65, 1.0, 0.9] };
+									default { [1.0, 0.8, 0.15, 0.85] };
+								};
+								private _dirVec = _vec vectorMultiply (1 / _len);
+								private _step = (_len / 40) max 1.1;
+								private _dash = _step * 0.55;
+								for "_d" from 0 to _len step _step do {
+									drawLine3D [
+										_start vectorAdd (_dirVec vectorMultiply _d),
+										_start vectorAdd (_dirVec vectorMultiply ((_d + _dash) min _len)),
+										_lineColor
+									];
+								};
+								drawIcon3D ["\a3\ui_f\data\map\markers\military\objective_ca.paa", _lineColor, _end, 0.55, 0.55, 0, format ["%1 %2m", _moveKind, round _len], 1, 0.026, "RobotoCondensed"];
+							};
+						};
 					};
 				};
 			} forEach (missionNamespace getVariable ["bcombat_debug_nearby", []]);
