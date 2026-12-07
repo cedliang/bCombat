@@ -189,7 +189,7 @@ bcombat_fnc_debug_unit_sample = {
 		if (_reason != "" && { !(_outcome in ["", "none"]) }) then { _detail = format ["%1, %2", _reason, _outcome]; };
 		_logLabel = format [" | %1 %2 %3s%4", _activity, _phase, floor (time - _logTime), ["", ": " + _detail] select (_detail != "")];
 	};
-	// Movement destination for 3D overlay dotted line + marker: cover hop, cover doMove, or ordinary MOVE command.
+	// Destination/target for 3D overlay dotted line + marker: cover hop, cover doMove, MOVE, or ATTACK target.
 	private _moveInfo = [];
 	if ([_unit] call bcombat_fnc_hop_active) then {
 		private _hopDest = (_unit getVariable "bcombat_hop") getOrDefault ["dest", []];
@@ -198,10 +198,26 @@ bcombat_fnc_debug_unit_sample = {
 		if (_cover isNotEqualTo []) then {
 			_moveInfo = [_cover, "cover"];
 		} else {
-			if (currentCommand _unit == "MOVE") then {
+			private _rawCmd = currentCommand _unit;
+			if (_rawCmd == "MOVE") then {
 				(expectedDestination _unit) params [["_expPos", []], ["_expMode", ""]];
 				if (_expPos isNotEqualTo [] && { _expMode != "DoNotPlan" } && { (_unit distance2D _expPos) > 1.0 }) then {
 					_moveInfo = [_expPos, "move"];
+				};
+			} else {
+				if (_rawCmd in ["ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"]) then {
+					private _atkTgt = assignedTarget _unit;
+					if (isNull _atkTgt || { !alive _atkTgt }) then {
+						_atkTgt = (_unit getVariable ["bcombat_fire_state", createHashMap]) getOrDefault ["enemy", objNull];
+					};
+					if (!isNull _atkTgt && { alive _atkTgt }) then {
+						_moveInfo = [_atkTgt, "attack"];
+					} else {
+						(expectedDestination _unit) params [["_expPos", []], ["_expMode", ""]];
+						if (_expPos isNotEqualTo [] && { _expMode != "DoNotPlan" } && { (_unit distance2D _expPos) > 1.0 }) then {
+							_moveInfo = [_expPos, "attack"];
+						};
+					};
 				};
 			};
 		};
@@ -288,28 +304,39 @@ bcombat_fnc_debug_balloons = {
 						drawIcon3D ["\a3\ui_f\data\map\markers\military\dot_ca.paa", _color, _iconPos, 0.6, 0.6, 0, _label, 1, 0.032, "RobotoCondensed"];
 
 						if (_moveInfo isNotEqualTo []) then {
-							_moveInfo params ["_destPos", "_moveKind"];
-							private _start = [_pos select 0, _pos select 1, (_pos select 2) + 0.5];
-							private _end = [_destPos select 0, _destPos select 1, (_destPos param [2, 0]) + 0.35];
-							private _vec = _end vectorDiff _start;
-							private _len = vectorMagnitude _vec;
-							if (_len >= 0.5) then {
-								private _lineColor = switch (_moveKind) do {
-									case "hop": { [0.0, 0.95, 1.0, 0.9] };
-									case "cover": { [0.25, 0.65, 1.0, 0.9] };
-									default { [1.0, 0.8, 0.15, 0.85] };
+							_moveInfo params ["_destRef", "_moveKind"];
+							private _isAtk = _moveKind == "attack";
+							private _destPos = if (_destRef isEqualType objNull) then {
+								if (!isNull _destRef && { alive _destRef }) then { ASLToAGL (getPosASLVisual _destRef) } else { [] }
+							} else {
+								_destRef
+							};
+							if (_destPos isNotEqualTo []) then {
+								private _start = [_pos select 0, _pos select 1, (_pos select 2) + 0.5];
+								private _end = [_destPos select 0, _destPos select 1, (_destPos param [2, 0]) + ([0.35, 1.2] select _isAtk)];
+								private _vec = _end vectorDiff _start;
+								private _len = vectorMagnitude _vec;
+								if (_len >= 0.5) then {
+									private _lineColor = switch (_moveKind) do {
+										case "hop": { [0.0, 0.85, 0.95, 1.0] };
+										case "cover": { [0.1, 0.45, 1.0, 1.0] };
+										case "attack": { [1.0, 0.1, 0.1, 1.0] };
+										default { [1.0, 0.65, 0.0, 1.0] };
+									};
+									private _dirVec = _vec vectorMultiply (1 / _len);
+									private _step = (_len / 40) max 1.1;
+									private _dash = _step * 0.55;
+									for "_d" from 0 to _len step _step do {
+										drawLine3D [
+											_start vectorAdd (_dirVec vectorMultiply _d),
+											_start vectorAdd (_dirVec vectorMultiply ((_d + _dash) min _len)),
+											_lineColor,
+											4
+										];
+									};
+									private _markerIcon = ["\a3\ui_f\data\map\markers\military\objective_ca.paa", "\a3\ui_f\data\map\markers\military\destroy_ca.paa"] select _isAtk;
+									drawIcon3D [_markerIcon, _lineColor, _end, 0.65, 0.65, 0, format ["%1 %2m", _moveKind, round _len], 1, 0.028, "RobotoCondensed"];
 								};
-								private _dirVec = _vec vectorMultiply (1 / _len);
-								private _step = (_len / 40) max 1.1;
-								private _dash = _step * 0.55;
-								for "_d" from 0 to _len step _step do {
-									drawLine3D [
-										_start vectorAdd (_dirVec vectorMultiply _d),
-										_start vectorAdd (_dirVec vectorMultiply ((_d + _dash) min _len)),
-										_lineColor
-									];
-								};
-								drawIcon3D ["\a3\ui_f\data\map\markers\military\objective_ca.paa", _lineColor, _end, 0.55, 0.55, 0, format ["%1 %2m", _moveKind, round _len], 1, 0.026, "RobotoCondensed"];
 							};
 						};
 					};
