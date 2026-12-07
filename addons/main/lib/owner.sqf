@@ -165,6 +165,7 @@ bcombat_fnc_owner_may_act = {
 		case "move": {
 			!([_unit, "move"] call bcombat_fnc_owner_holds)
 				&& { !([_unit] call bcombat_fnc_scout_active) }
+				&& { !([_unit] call bcombat_fnc_hop_active) }
 		};
 		case "fire": { time >= (_unit getVariable ["bcombat_lof_suppress_until", 0]) };
 		default { true };
@@ -247,6 +248,8 @@ bcombat_fnc_owner_unwatch_group = {
 // once and without commands:
 // - AI commands issued from this event crashed the engine before 2.22.
 // - A release left to the next task_rejoin would leave can_reposition taking the new STOP for bCombat's own.
+// - An engine ATTACK stacks on top of doStop without clearing it (VR probe, December 2026: 3/3 units return to STOP
+//   once the target dies), so ATTACK keeps the claim alive until task_rejoin clears the buried STOP with doFollow.
 bcombat_fnc_owner_on_command_changed = {
 	params ["_grp"];
 
@@ -257,7 +260,7 @@ bcombat_fnc_owner_on_command_changed = {
 			private _claim = (_record get "claims") getOrDefault ["move", []];
 			if (
 				((_claim param [2, []]) param [0, ""]) == "STOP"
-				&& { currentCommand _x != "STOP" }
+				&& { !(currentCommand _x in ["STOP", "ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"]) }
 				&& { diag_frameNo - (_claim select 3) > bcombat_owner_own_frames }
 			) then {
 				[_x, _claim select 0, "released", "none", "new order"] call bcombat_fnc_owner_log;
@@ -390,8 +393,20 @@ bcombat_fnc_cover_claim_move = {
 };
 
 bcombat_fnc_cover_issue_move = {
-	params ["_unit", "_pos"];
-	(([_unit] call bcombat_fnc_owner_record) get "cover") set ["issuedMove", _pos];
+	params ["_unit", "_pos", ["_stance", "Up"]];
+	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
+	_cover set ["issuedMove", _pos];
+	_cover set ["moveStance", _stance];
+	_cover deleteAt "inHop";
+};
+
+// A direct hop (lib/hop.sqf) carried the move in _stance, which the move's cleanup releases like a doMove's "Up".
+// "inHop" keeps stance_set from flipping to "Up" in the 0.05 s gap between hop_end and task_move_to_cover waking up.
+bcombat_fnc_cover_note_hop = {
+	params ["_unit", "_stance"];
+	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
+	_cover set ["hopStance", _stance];
+	_cover set ["inHop", true];
 };
 
 // Arrival: the hold may end once _holdUntil has passed and the threat lets the soldier go (roadmap A8,
@@ -439,6 +454,9 @@ bcombat_fnc_cover_end_move = {
 	private _cover = _record get "cover";
 	_cover deleteAt "movingTo";
 	_cover deleteAt "issuedMove";
+	_cover deleteAt "moveStance";
+	_cover deleteAt "hopStance";
+	_cover deleteAt "inHop";
 	if !("move" in (_record get "claims")) then {
 		_cover deleteAt "trigger";
 		_cover deleteAt "halt";

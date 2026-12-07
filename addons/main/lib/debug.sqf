@@ -137,12 +137,12 @@ bcombat_fnc_debug_unit_sample = {
 			_stopLabel = format ["cover stop kept: %1", _last select 5];
 		} else {
 			if (!_holding) then {
-				// A cover move that bCombat stopped short in the last 2 s.
+				// A cover move that bCombat stopped short (still owning the move claim while a preempting task runs, or in the last 2 s).
 				private _lastStop = [];
 				{ if ((_x select 4) == "doStop") then { _lastStop = _x; }; } forEach _log;
 				if (
-					(_lastStop param [2, ""]) in ["abandoned", "arrived"]
-					&& { time - (_lastStop select 0) <= 2 }
+					[_unit, "move"] call bcombat_fnc_owner_holds
+					|| { (_lastStop param [2, ""]) in ["abandoned", "arrived"] && { time - (_lastStop select 0) <= 2 } }
 				) then { _stopLabel = "cover move ended"; };
 				// A STOP that outlived bCombat's doFollow hand-back: the soldier followed someone who was stopped.
 				if (

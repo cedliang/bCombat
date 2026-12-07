@@ -50,8 +50,11 @@ bcombat_fnc_fall_into_formation = {
 		if (_dest isNotEqualTo []) then {
 			private _pos = _dest select 0;
 			if (_unit distance _pos > bcombat_tightened_formation_max_distance) then {
-				_unit doWatch objNull;
-				_unit doFollow _leader;
+				private _target = [_unit, _leader] call bcombat_fnc_cover_handback_target;
+				if (!isNull _target) then {
+					_unit doWatch objNull;
+					_unit doFollow _target;
+				};
 			};
 		};
 	};
@@ -164,10 +167,8 @@ bcombat_fnc_stop_clear = {
 
 	[_unit, "bcombat_stop_ai_state"] call bcombat_fnc_restore_ai_state;
 	if (_wasOverwatch && { [_unit] call bcombat_fnc_is_ai_unit } && { !([_unit, "move"] call bcombat_fnc_owner_holds) }) then {
-		private _ldr = leader _unit;
-		if (!isNull _ldr && { alive _ldr }) then {
-			private _fl = formationLeader _unit;
-			private _target = [_ldr, _fl] select (!isNull _fl && { alive _fl } && { _fl != _unit });
+		private _target = [_unit, formationLeader _unit] call bcombat_fnc_cover_handback_target;
+		if (!isNull _target) then {
 			_unit doFollow _target;
 		};
 	};
@@ -257,6 +258,8 @@ bcombat_fnc_leash_area = {
 		private _isLeader = _unit == leader _unit;
 		// A member following its formation reads its slot here (A5's probe); a leader is its own slot.
 		private _center = if (_isLeader) then { getPosATL _unit } else { formationPosition _unit };
+		// No slot for a moment (formationPosition is [] while the group is torn down or regrouped): no area.
+		if (_center isEqualTo []) exitWith { [] };
 		private _bound = bcombat_halt_radius select _isLeader;
 		[_center, _bound, _bound, 0, false]
 	};

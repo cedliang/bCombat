@@ -140,8 +140,10 @@ bcombat_fnc_can_reposition = {
 	!isNull _unit
 		&& { canMove _unit }
 		&& { !(stopped _unit) }
-		&& { _unit checkAIFeature "PATH" }
-		&& { _unit checkAIFeature "MOVE" }
+		// A direct hop switches both off while it runs (lib/hop.sqf). A mission lock set during those few seconds
+		// cannot be told from the hop's own, so the hop's restore lifts it, as any save/restore pair would.
+		&& { _unit checkAIFeature "PATH" || { [_unit] call bcombat_fnc_hop_active } }
+		&& { _unit checkAIFeature "MOVE" || { [_unit] call bcombat_fnc_hop_active } }
 		&& { !(_unit getVariable ["bcombat_garrisoned", false]) }
 		&& {
 			currentCommand _unit != "STOP"

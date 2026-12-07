@@ -776,6 +776,15 @@ private _catMovement = ["bCombat", "Movement"];
 ] call CBA_fnc_addSetting;
 
 [
+	"bcombat_allow_direct_hop",
+	"CHECKBOX",
+	["Experimental: Direct Cover Hops", "A move to cover over clear, open ground runs as a direct crouched dash, played as an animation, instead of an ordinary move order, which close fire can freeze in place: the whole move when it is up to 12 m (around a wall's end or a corner if needed), the first metres of a longer move under fire, and the last metres of an ordinary move that is held or under fire near the cover. The dash brakes and hands over to an ordinary move at anything unexpected (an obstacle or squadmate ahead, a new order, a wound)."],
+	_catMovement,
+	false,
+	1
+] call CBA_fnc_addSetting;
+
+[
 	"bcombat_allow_fast_move",
 	"CHECKBOX",
 	["Allow Fast Movement", "Release bCombat's expired prone stance on advancing units while preserving their current route and speed cap."],

@@ -84,6 +84,7 @@ bcombat_fnc_halt_try = {
 	if (_dist < bcombat_halt_min_distance || { _dist > ([_unit] call bcombat_fnc_weapon_max_range) }) exitWith { "" };
 
 	private _area = [_unit, "hold"] call bcombat_fnc_leash_area;
+	if (_area isEqualTo []) exitWith { "" };
 	private _gap = _unit distance2D (_area select 0);
 	if (_gap > (_area select 1)) exitWith { "" };
 	_unit setVariable ["bcombat_halt_next", time + bcombat_halt_retry];

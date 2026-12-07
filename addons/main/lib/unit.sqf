@@ -2,7 +2,7 @@
 // bCombat Library: unit.sqf
 // ----------------------------------------
 
-// Task and stop overrides are machine-local and may outlive a change of owner.
+// Task, stop and hop overrides are machine-local and may outlive a change of owner.
 bcombat_fnc_save_ai_state = {
 	params ["_unit", "_stateKey", "_features", ["_saveSpeed", false], ["_forcedSpeed", -1]];
 
@@ -123,6 +123,8 @@ bcombat_fnc_on_unit_local = {
 		_unit setVariable ["bcombat_debug_last_move", nil];
 		_unit setVariable ["bcombat_debug_danger_state", nil];
 		[_unit] call bcombat_fnc_task_clear;
+		// No brake on a soldier this machine no longer moves; bcombat_hop_ai_state stays for a return, as below.
+		[_unit, "remote", false] call bcombat_fnc_hop_stop;
 		private _cqb = _unit getVariable ["bcombat_cqb_handle", scriptNull];
 		if (!scriptDone _cqb) then { terminate _cqb; };
 		_unit setVariable ["bcombat_cqb_handle", nil];
@@ -157,6 +159,7 @@ bcombat_fnc_on_unit_local = {
 	[_unit, "bcombat_stop_ai_state"] call bcombat_fnc_restore_ai_state;
 	[_unit, "bcombat_task_ai_state"] call bcombat_fnc_restore_ai_state;
 	[_unit, "bcombat_lof_ai_state"] call bcombat_fnc_restore_ai_state;
+	[_unit, "bcombat_hop_ai_state"] call bcombat_fnc_restore_ai_state;
 	if (!bcombat_enable || { !alive _unit } || { isPlayer _unit }) exitWith {};
 
 	if (isNil { _unit getVariable "bcombat_initialized" }) then {
