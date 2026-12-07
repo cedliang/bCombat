@@ -377,9 +377,9 @@ bcombat_fnc_task_fire_sidestep_release_move = {
 	if (_destAGL isNotEqualTo [] && { !([_unit, _destAGL] call bcombat_fnc_owner_move_intact) }) exitWith {};
 
 	if (_state getOrDefault ["wasInFormation", false]) then {
-		private _anchor = _state getOrDefault ["sidestepAnchor", objNull];
-		if (!isNull _anchor && { alive _anchor } && { group _anchor == group _unit } && { _anchor != _unit }) exitWith {
-			_unit doFollow _anchor;
+		private _target = [_unit, _state getOrDefault ["sidestepAnchor", objNull]] call bcombat_fnc_cover_handback_target;
+		if (!isNull _target && { _target != _unit }) exitWith {
+			_unit doFollow _target;
 			_state set ["sidestepUsedMove", false];
 		};
 	};
@@ -992,12 +992,16 @@ bcombat_fnc_task_rejoin = {
 	// bCombat switched off, or the unit dropped from the mission's allowed lists: release now (invariant 3).
 	private _inScope = [_unit] call bcombat_fnc_in_scope;
 	private _aiUnit = [_unit, !_inScope] call bcombat_fnc_is_ai_unit;
+	// An engine ATTACK stacks on top of bCombat's doStop without clearing it (VR probe, December 2026: when the
+	// target dies the soldier drops straight back into STOP, while doFollow clears the buried STOP without breaking
+	// ATTACK). Treat ATTACK as still carrying bCombat's STOP so the claim is never abandoned before doFollow runs.
+	private _hasBuriedStop = currentCommand _unit in ["STOP", "ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"];
 	// The hold stands while every condition below is false. The first one that is true names the release in
 	// the decision log.
 	private _releaseWhy = switch (true) do {
 		case (_holdUntil < 0): { "move ended" };
 		case (!_inScope): { "out of scope" };
-		case (currentCommand _unit != "STOP"): {
+		case (!_hasBuriedStop): {
 			format ["STOP replaced by %1", [currentCommand _unit, "no command"] select (currentCommand _unit == "")]
 		};
 		case (time >= _maxHold): { "max hold reached" };
@@ -1006,7 +1010,7 @@ bcombat_fnc_task_rejoin = {
 		case (!_withinAnchor): { "anchor too far" };
 		case (!_aiUnit): { "not eligible" };
 		case (!([_unit] call bcombat_fnc_can_reposition)): { "cannot reposition" };
-		case (!([_unit, _destination] call bcombat_fnc_owner_move_intact)): { "order replaced" };
+		case (!_hasBuriedStop && { !([_unit, _destination] call bcombat_fnc_owner_move_intact) }): { "order replaced" };
 		default { [_unit, _handoff, _anchor] call bcombat_fnc_cover_exit_reason };
 	};
 	if (_releaseWhy == "") exitWith {};
@@ -1016,7 +1020,7 @@ bcombat_fnc_task_rejoin = {
 	// captive/fleeing, Zeus takeover or vehicle mount). maintenance_tick -> task_rejoin releases STOP
 	// cleanly once the unit becomes eligible again. Leaving bCombat's scope is not one of these cases.
 	if (
-		currentCommand _unit == "STOP"
+		_hasBuriedStop
 		&& {
 			!_aiUnit
 			|| { !([_unit] call bcombat_fnc_can_reposition) }
@@ -1035,12 +1039,12 @@ bcombat_fnc_task_rejoin = {
 	private _moveTo = [];
 	private _nobodyToFollow = false;
 	if (
-		(_holdUntil < 0 || { currentCommand _unit == "STOP" })
+		(_holdUntil < 0 || { _hasBuriedStop })
 		&& { _aiUnit }
 		&& { [_unit] call bcombat_fnc_can_reposition }
-		&& { [_unit, _destination] call bcombat_fnc_owner_move_intact }
+		&& { _hasBuriedStop || { [_unit, _destination] call bcombat_fnc_owner_move_intact } }
 	) then {
-		if (_hasAnchor || { _priorMove isEqualTo [] && { currentCommand _unit == "STOP" } }) then {
+		if (_hasAnchor || { _priorMove isEqualTo [] && { _hasBuriedStop } }) then {
 			_follow = [_unit, [objNull, _anchor] select _hasAnchor] call bcombat_fnc_cover_handback_target;
 			_issued = switch (true) do {
 				case (isNull _follow && { _priorMove isNotEqualTo [] }): { _moveTo = _priorMove; "doMove prior move" };

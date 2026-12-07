@@ -269,6 +269,59 @@ private _released = [{ !([_lSub, "move"] call bcombat_fnc_owner_holds) && { !([_
 [{ currentCommand _lSub != "STOP" }, 2, 0.05] call BCT_waitUntil;
 [currentCommand _lSub != "STOP", format ["H11: the soldier should not keep the STOP (cmd=%1)", currentCommand _lSub]] call BCT_assertTrue;
 
+// H14a. Non-cover doFollow (stop_clear) must also never follow a stopped leader/anchor into STOP.
+doStop _lLdr;
+[{ currentCommand _lLdr == "STOP" }, 2, 0.05] call BCT_waitUntil;
+_lSub setVariable ["bcombat_stop_overwatch", true];
+[_lSub] call bcombat_fnc_stop_clear;
+sleep 0.3;
+[currentCommand _lSub != "STOP", format ["H14a: stop_clear must not follow a stopped leader into STOP (cmd=%1)", currentCommand _lSub]] call BCT_assertTrue;
+_lLdr doFollow _lLdr;
+[{ currentCommand _lLdr != "STOP" }, 3, 0.05] call BCT_waitUntil;
+
+// H14b. An engine ATTACK stacked over bCombat's doStop does not clear the underlying STOP: bCombat keeps the
+// claim across ATTACK and clears the buried STOP via doFollow so the soldier never strands in STOP after the fight.
+private _aBase = _base vectorAdd [200, 0, 0];
+private _aGrp = createGroup [west, true];
+private _aEGrp = createGroup [east, true];
+_cleanup append [_aGrp, _aEGrp];
+private _aLdr = _aGrp createUnit ["B_Soldier_F", _aBase, [], 0, "NONE"];
+private _aSub = _aGrp createUnit ["B_Soldier_F", _aBase vectorAdd [4, 0, 0], [], 0, "NONE"];
+private _aEnm = _aEGrp createUnit ["O_Soldier_F", _aBase vectorAdd [4, 80, 0], [], 0, "NONE"];
+_cleanup append [_aLdr, _aSub, _aEnm];
+{ _x allowDamage false; _x allowFleeing 0; [_x, 8] call BCT_waitUnitInit; } forEach [_aLdr, _aSub, _aEnm];
+removeAllWeapons _aEnm;
+_aEnm disableAI "ALL";
+_aGrp setBehaviour "COMBAT";
+_aGrp setCombatMode "RED";
+_aLdr disableAI "PATH";
+// Hold cover under doStop, then reveal the enemy so the leader stacks ATTACK on top.
+[_aSub, _aLdr, getPosATL _aSub, []] call bcombat_fnc_cover_claim_move;
+isNil {
+	doStop _aSub;
+	[_aSub, "move", ["STOP", getPosATL _aSub]] call bcombat_fnc_owner_note_issued;
+};
+[_aSub, time + 1, time + 20, 1, _aEnm] call bcombat_fnc_cover_hold_begin;
+[{ currentCommand _aSub == "STOP" }, 2, 0.05] call BCT_waitUntil;
+_aGrp reveal [_aEnm, 4];
+private _aAtk = [{ currentCommand _aSub in ["ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"] }, 8, 0.1] call BCT_waitUntil;
+if (_aAtk) then {
+	[[_aSub, "move"] call bcombat_fnc_owner_holds, format ["H14b: engine ATTACK over doStop must keep the cover hold claim (cmd=%1 log=%2)", currentCommand _aSub, [_aSub] call BCT_ownerEntries]] call BCT_assertTrue;
+};
+// Shorten the cap so task_rejoin releases via doFollow while ATTACK is still active, then kill the enemy.
+isNil {
+	if ([_aSub, "move"] call bcombat_fnc_owner_holds) then {
+		[_aSub, time, time, 1, _aEnm] call bcombat_fnc_cover_hold_begin;
+	};
+	[_aSub] call bcombat_fnc_task_rejoin;
+};
+private _aRel = [{ !([_aSub, "move"] call bcombat_fnc_owner_holds) }, 10, 0.1] call BCT_waitUntil;
+[_aRel, format ["H14b: cover hold under ATTACK should release on cap (log=%1)", [_aSub] call BCT_ownerEntries]] call BCT_assertTrue;
+_aEnm allowDamage true;
+_aEnm setDamage 1;
+private _aClear = [{ !(currentCommand _aSub in ["STOP", "ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"]) }, 8, 0.1] call BCT_waitUntil;
+[_aClear, format ["H14b: after enemy death no buried STOP may strand the soldier (cmd=%1 log=%2)", currentCommand _aSub, [_aSub] call BCT_ownerEntries]] call BCT_assertTrue;
+
 [_cleanup] call BCT_cleanup;
 bcombat_degradation_distance = _savedDegrade;
 bcombat_danger_max_distance = _savedDangerMax;

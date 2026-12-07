@@ -38,7 +38,13 @@ bcombat_fnc_unstuck_unit = {
 						{
 							if (_unit == _x) then { _stop = true; };
 
-							if (!_stop && { alive _x }) then {
+							if (
+								!_stop
+								&& { alive _x }
+								&& { currentCommand _x != "STOP" }
+								&& { ([_x] call bcombat_fnc_cover_hold) isEqualTo [] }
+								&& { !([_x] call bcombat_fnc_cover_moving) }
+							) then {
 								private _otherExp = expectedDestination _x;
 								if (count _otherExp > 0) then {
 									private _p2 = _otherExp select 0;
@@ -63,13 +69,13 @@ bcombat_fnc_unstuck_unit = {
 						_unit doMove _destPos;
 					};
 				} else {
-					private _fl = formationLeader _unit;
-					if (!isNull _fl && { alive _fl }) then { _unit doFollow _fl; };
+					private _fl = [_unit, formationLeader _unit] call bcombat_fnc_cover_handback_target;
+					if (!isNull _fl) then { _unit doFollow _fl; };
 				};
 			} else {
 				if (unitReady _unit || { _destDist < 5 }) then {
-					private _fl = formationLeader _unit;
-					if (!isNull _fl && { alive _fl }) then { _unit doFollow _fl; };
+					private _fl = [_unit, formationLeader _unit] call bcombat_fnc_cover_handback_target;
+					if (!isNull _fl) then { _unit doFollow _fl; };
 				};
 			};
 		};

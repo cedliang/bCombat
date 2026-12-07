@@ -222,10 +222,9 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 
 - The question (outside review R1): does a fire command during a hold change `currentCommand`, so that the `CommandChanged` handler (§4.1) takes it for a new order?
 - **Probe** (December 2026, temporary VR test): `doFire`, `doTarget`, a bCombat fire task and standalone `suppress`, in YELLOW and RED on a formation member, and `doTarget` in RED on a leader with an ordered move. `currentCommand` stayed `STOP` and no `CommandChanged` fired until bCombat's own release. The soldier fired from the hold (10–30 rounds) and the hold ended by expiry.
-- **Exception**: in RED, ATTACK can replace the `STOP` before expiry. The engine's group attack does it, on leader and member in the same frame. On a leader, a `doFire` can also do it at once (a later probe: at once in 1 of 1, and in 3 of 10 O8 copies). bCombat's fire task issues `doFire`. The hold then ends as "new order", without a command, and the soldier is left in `ATTACK`, not in a stranded `STOP`.
-- A leader released this way does not resume its prior move, by decision. A probe without any cover move (December 2026, temporary VR test, two runs) showed that the engine itself drops a RED leader's `doMove` for `ATTACK` once it knows an enemy: with a reveal alone, with `doTarget` or with `doFire`. A `doMove` issued 0.5 s after the `doFire` did not take either. A version that re-issued the prior move on ATTACK was tried and reverted: the leader went back to `ATTACK` and stayed 25 m from its goal in 9 of 10 copies.
+- **Exception**: in RED, an engine `ATTACK` can stack on top of `STOP` before expiry (see §4.9). Because Arma keeps the underlying `doStop` buried beneath `ATTACK` and restores `STOP` once the target dies, bCombat keeps the `"move"` claim across `ATTACK` until its normal hand-back (`doFollow`/`doMove`) clears the buried `STOP` without interrupting the attack.
 - Units outside the detail range use the vanilla fallback (§4.5), whose `Stop_to_fire` can add a 4–8 s `forceSpeed 0` during the hold. The release then waits (*retained*, "speed lock") until the resume.
-- Test: `test_ownership` O8.
+- Test: `test_ownership_fight` O8, `test_cover_hold` H14b.
 
 ### 4.8 A hand-back that followed a stopped squadmate left the soldier in `STOP` — *confirmed (probe)*, ✅ fixed
 
@@ -235,16 +234,24 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
   - `doFollow X` puts the soldier under X's own command. If X is in `STOP`, the soldier reads `STOP` with `formationLeader` X.
   - When X then rejoins (`doFollow` leader), the follower is left behind: `STOP`, `formationLeader` itself, `DoNotPlan`, and nothing releases it. This is the stranded state.
   - Following a squadmate on its own `doMove` makes the follower trail it. When that squadmate is stopped, the follower returns to the leader by itself.
-  - `doStop` on the group leader does not stop the squad: the next soldier leads the march (`LEADER PLANNED`). A member that then follows the stopped leader reads `STOP`. In this case `doFollow` self on the leader did not clear its `STOP` while the squad marched on.
+  - `doStop` on the group leader does not stop the squad: the next soldier leads the march (`LEADER PLANNED`). A member that then follows the stopped leader reads `STOP`. In this case `doFollow` self on the leader did not clear its `STOP` while the squad marched on (on a waypointless squad with no march, a December 2026 probe confirmed `doFollow` self does clear the leader's `STOP`).
 - **Fix**: `bcombat_fnc_cover_handback_target` (`lib/task.sqf`) picks whom the soldier follows:
   - the anchor while it is free: not in `STOP`, with no cover hold and no cover walk of its own;
   - else the group leader while it is not in `STOP` and holds no cover;
   - a leader follows itself.
 
   With nobody free to follow, the soldier's prior move is resumed if there is one. Otherwise the hold stands (*retained*, "squad stopped"), and the maintenance tick hands back once the squad moves again.
-- The overlay now labels a `STOP` that outlived a `doFollow` hand-back "after cover hand-back", and the frame a cover walk starts or ends in `STOP` "cover move", instead of "source unknown".
-- **Verified**: probe 1 on the fix (6 copies, 24 squad fights) left no soldier in `STOP`. The only "source unknown" labels were single 0.3 s samples while a cover task was running, which the overlay now labels "cover move". `test_cover_hold` H13 covers the hand-back with the anchor in `STOP`, and with the leader in `STOP` too. It fails on master and passes 10/10 on the fix.
-- **Not covered**: the maintenance unstuck path also hands a soldier to a squadmate or its formation leader with `doFollow` (§2.2). It runs only for a soldier that is not in `STOP`, and it was not probed.
+- **Follow-up (December 2026, Zeus waypointless playtest)**: the four non-cover `doFollow` callers (`bcombat_fnc_stop_clear` in `movement.sqf`, `bcombat_fnc_unstuck_unit` in `maintenance.sqf`, `bcombat_fnc_fall_into_formation` in `movement.sqf`, and `bcombat_fnc_task_fire_sidestep_release_move` in `task.sqf`) still called `doFollow` without checking if the target was in `STOP` (confirmed in VR: `stop_clear` onto a stopped leader immediately flipped the subordinate into `STOP (source unknown)` and stranded it after the leader moved on). All four now route through `bcombat_fnc_cover_handback_target` (or skip stopped/cover-holding squadmates in `unstuck_unit`), and `debug.sqf` labels any `STOP` while bCombat still holds the `"move"` claim (e.g. a preempted halt walk during `task_fire`) `"cover move ended"` instead of `"source unknown"`. Covered by `test_cover_hold` H14a.
+- **Verified**: probe 1 on the fix (6 copies, 24 squad fights) left no soldier in `STOP`. `test_cover_hold` H13 and H14a cover both cover hand-backs and non-cover `doFollow` sites.
+
+### 4.9 Engine `ATTACK` stacks on top of `doStop` without clearing it — *confirmed (probe)*, ✅ fixed
+
+- Seen in a C3 Zeus waypointless playtest (December 2026) and reproduced in VR: a subordinate with an active engine `ATTACK` took cover via a direct hop (which never issued `doMove` to replace `ATTACK`). On arrival `doStop` planted `STOP` underneath `ATTACK`, `task_rejoin` immediately saw `currentCommand == "ATTACK" != "STOP"`, logged `"STOP replaced by ATTACK"` and dropped the `"move"` claim; seconds later when the enemy died, `ATTACK` ended and uncovered the unowned `STOP`, stranding the soldier in `STOP (source unknown)`.
+- **Pure-engine VR probe (`bcombat_enable = false`, December 2026)**:
+  - Calling `doStop` on subordinates (`currentCommand == "STOP"`), then revealing an enemy so the leader stacks `ATTACK` on top (`currentCommand == "ATTACK"`), then killing the enemy: **3/3 subordinates returned directly to `STOP` (`formationLeader == self`)** once `ATTACK` ended.
+  - Calling `doFollow leader` while `currentCommand == "ATTACK"` leaves `ATTACK` uninterrupted AND clears the buried `STOP`, so once the enemy dies the subordinate returns cleanly to formation (`currentCommand == ""`, `formationLeader != self`).
+- **Fix**: `bcombat_fnc_owner_on_command_changed` (`owner.sqf`) and `bcombat_fnc_task_rejoin` (`task.sqf`) treat `["STOP", "ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"]` as still carrying bCombat's `STOP`, keeping the `"move"` claim alive across `ATTACK` until `task_rejoin`'s normal hand-back (`doFollow`/`doMove`) clears the buried `STOP`.
+- **Verified**: 8 concurrent waypointless 6v6 fights with direct hops + halt cover enabled produced 0 `STOP (source unknown)` samples and 0 stranded `STOP`s after the enemy died; covered permanently by `test_cover_hold` H14b and `test_ownership_fight` O8 (post-kill check).
 
 ## 5. What B3a should take from this
 

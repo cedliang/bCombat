@@ -247,6 +247,8 @@ bcombat_fnc_owner_unwatch_group = {
 // once and without commands:
 // - AI commands issued from this event crashed the engine before 2.22.
 // - A release left to the next task_rejoin would leave can_reposition taking the new STOP for bCombat's own.
+// - An engine ATTACK stacks on top of doStop without clearing it (VR probe, December 2026: 3/3 units return to STOP
+//   once the target dies), so ATTACK keeps the claim alive until task_rejoin clears the buried STOP with doFollow.
 bcombat_fnc_owner_on_command_changed = {
 	params ["_grp"];
 
@@ -257,7 +259,7 @@ bcombat_fnc_owner_on_command_changed = {
 			private _claim = (_record get "claims") getOrDefault ["move", []];
 			if (
 				((_claim param [2, []]) param [0, ""]) == "STOP"
-				&& { currentCommand _x != "STOP" }
+				&& { !(currentCommand _x in ["STOP", "ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"]) }
 				&& { diag_frameNo - (_claim select 3) > bcombat_owner_own_frames }
 			) then {
 				[_x, _claim select 0, "released", "none", "new order"] call bcombat_fnc_owner_log;
