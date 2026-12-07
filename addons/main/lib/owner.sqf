@@ -165,6 +165,7 @@ bcombat_fnc_owner_may_act = {
 		case "move": {
 			!([_unit, "move"] call bcombat_fnc_owner_holds)
 				&& { !([_unit] call bcombat_fnc_scout_active) }
+				&& { !([_unit] call bcombat_fnc_hop_active) }
 		};
 		case "fire": { time >= (_unit getVariable ["bcombat_lof_suppress_until", 0]) };
 		default { true };
@@ -392,9 +393,10 @@ bcombat_fnc_cover_claim_move = {
 };
 
 bcombat_fnc_cover_issue_move = {
-	params ["_unit", "_pos"];
+	params ["_unit", "_pos", ["_stance", "Up"]];
 	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
 	_cover set ["issuedMove", _pos];
+	_cover set ["moveStance", _stance];
 	_cover deleteAt "inHop";
 };
 
@@ -452,6 +454,7 @@ bcombat_fnc_cover_end_move = {
 	private _cover = _record get "cover";
 	_cover deleteAt "movingTo";
 	_cover deleteAt "issuedMove";
+	_cover deleteAt "moveStance";
 	_cover deleteAt "hopStance";
 	_cover deleteAt "inHop";
 	if !("move" in (_record get "claims")) then {

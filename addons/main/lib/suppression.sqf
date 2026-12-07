@@ -702,6 +702,7 @@ bcombat_fnc_suppression_step = {
 		};
 		private _isHighEvent = _event in [1, 11];
 		private _movingToCover = [_unit] call bcombat_fnc_cover_moving;
+		private _hopping = [_unit] call bcombat_fnc_hop_active;
 		private _throwing = ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_throw";
 
 		if (_st != "" && { !_throwing }) then {
@@ -709,6 +710,7 @@ bcombat_fnc_suppression_step = {
 				// Both forced animations below are rifle poses. A weaponless unit cannot hold one and stands up.
 				if (
 					!_movingToCover
+					&& { !_hopping }
 					&& { _isHighEvent }
 					&& { _st == "Down" }
 					&& { stance _unit != "PRONE" }
@@ -734,6 +736,7 @@ bcombat_fnc_suppression_step = {
 		} else {
 			if (
 				!_movingToCover
+				&& { !_hopping }
 				&& { !_maintainMove }
 				&& { !_throwing }
 				&& { bcombat_fancy_moves }
@@ -816,7 +819,9 @@ bcombat_fnc_suppression_refresh_stance = {
 	if ([_unit] call bcombat_fnc_is_on_foot && { time > _timeoutStanceWait }) then {
 		private _st = [_unit, _timeoutMin, _timeoutMid, _timeoutMax] call bcombat_fnc_stance_set;
 		if (_st != "") then {
-			_unit setUnitPosWeak _st;
+			if (!([_unit] call bcombat_fnc_hop_active) || { (_unit getVariable ["bcombat_stance", ""]) != _st }) then {
+				_unit setUnitPosWeak _st;
+			};
 			_unit setVariable ["bcombat_stance", _st];
 			if (!([_unit] call bcombat_fnc_cover_moving)) then {
 				_timeoutStanceWait = time + 3;
@@ -1012,7 +1017,7 @@ bcombat_fnc_suppression_end = {
 
 	if (local _unit && { alive _unit } && { !isPlayer _unit }) then {
 		[_unit, 0] call bcombat_fnc_suppression_apply_skills;
-		if (!([_unit] call bcombat_fnc_cover_moving) && { (_unit getVariable ["bcombat_peek_stance", ""]) == "" }) then {
+		if (!([_unit] call bcombat_fnc_cover_moving) && { !([_unit] call bcombat_fnc_hop_active) } && { (_unit getVariable ["bcombat_peek_stance", ""]) == "" }) then {
 			_unit setUnitPosWeak "AUTO";
 			_unit setVariable ["bcombat_stance", nil];
 		};
@@ -1575,7 +1580,7 @@ bcombat_fnc_peek_clear = {
 	_unit setVariable ["bcombat_peek_stance", nil];
 
 	if (!local _unit || { !alive _unit } || { isPlayer _unit }) exitWith {};
-	if ([_unit] call bcombat_fnc_cover_moving) exitWith {};
+	if ([_unit] call bcombat_fnc_cover_moving || { [_unit] call bcombat_fnc_hop_active }) exitWith {};
 
 	if ([_unit] call bcombat_fnc_suppression_is_active) then {
 		private _tMin = _unit getVariable ["bcombat_suppression_timeout_min", 0];
@@ -1625,15 +1630,15 @@ bcombat_fnc_stance_set = {
 			_st = [_unit] call bcombat_fnc_hop_stance;
 		};
 
-		// move to cover stance override: keep the hop's gait stance across the 0.05 s gap between hop_end
-		// and task_move_to_cover waking up, so suppression ticks never flip a finished crouched hop to "Up".
+		// move to cover stance override: keep the hop's gait stance across the gap between hop_end
+		// and task_move_to_cover waking up, and keep the requested moveStance ("Middle" on short post-launch runs).
 		case (
 			[_unit] call bcombat_fnc_cover_moving
 		): {
 			_st = if ([_unit, "inHop", false] call bcombat_fnc_cover_field) then {
 				[_unit, "hopStance", "Up"] call bcombat_fnc_cover_field
 			} else {
-				"Up"
+				[_unit, "moveStance", "Up"] call bcombat_fnc_cover_field
 			};
 		};
 

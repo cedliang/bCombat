@@ -8,6 +8,9 @@
 //   G5: With no arrival test a hop stops on the spot; a caller's arrival test ends it there instead.
 //   G6: A snap's ownMoveDest lets the underlying doMove finish planning without tripping "order", while a different doMove does.
 //   G7: A crouched hop arriving under active suppression holds crouch (no transient prone drop in AUTO).
+//   G8: A standalone hop over an active doMove settles before restoring MOVE/PATH and never teleports onto the stale spline.
+//   G9: An engine ATTACK under COMBAT/RED neither aborts a cover hop nor teleports when MOVE/PATH return on arrival.
+//   G10: Stall detection requires closing toward the leg target (progDist), not sideways drift at constant distance.
 
 private _savedDetail = bcombat_degradation_distance;
 private _savedAllowSmoke = bcombat_allow_smoke_grenades;
@@ -351,6 +354,163 @@ if (_g7Arrived) then {
 	[_droppedProne, "G7 soldier arriving crouched under active suppression must not drop transiently prone"] call BCT_assertFalse;
 };
 bcombat_allow_cover = _savedAllowCover7;
+
+// ============================================================================
+// G8/G9/G10: post-hop teleport settle, ATTACK non-abort/no-teleport, directional stall
+// ============================================================================
+private _g8Base = [5550, 5600, 0];
+private _u8 = [west, _g8Base] call BCT_spawnUnit;
+private _g9Base = [5650, 5600, 0];
+private _g9Grp = createGroup [west, true];
+private _ldr9 = _g9Grp createUnit ["B_Soldier_F", _g9Base, [], 0, "NONE"];
+private _sub9 = _g9Grp createUnit ["B_Soldier_F", _g9Base vectorAdd [0, 4, 0], [], 0, "NONE"];
+private _g10Base = [5750, 5600, 0];
+private _u10 = [west, _g10Base] call BCT_spawnUnit;
+_cleanup append [_u8, _ldr9, _sub9, _u10];
+
+{
+	_x allowDamage false;
+	_x allowFleeing 0;
+	_x setDir 90;
+} forEach [_u8, _ldr9, _sub9, _u10];
+(group _u8) setBehaviour "AWARE";
+(group _u8) setCombatMode "BLUE";
+_g9Grp setBehaviour "COMBAT";
+_g9Grp setCombatMode "RED";
+_g9Grp enableAttack true;
+_ldr9 disableAI "PATH";
+(group _u10) setBehaviour "AWARE";
+(group _u10) setCombatMode "BLUE";
+
+{ [[_x, 8] call BCT_waitUnitInit, format ["G8-G10 unit %1 init", _forEachIndex]] call BCT_assertTrue; } forEach [_u8, _ldr9, _sub9, _u10];
+
+// G8: standalone angled hop over an active doMove sprint must not teleport back onto the stale spline.
+private _g8MoveDest = _g8Base vectorAdd [25, 5, 0];
+_u8 doMove _g8MoveDest;
+private _g8Running = [{ vectorMagnitude (velocity _u8) > 1.5 }, 6, 0.05] call BCT_waitUntil;
+[_g8Running, "G8 soldier should be sprinting on doMove before snap hop"] call BCT_assertTrue;
+if (_g8Running) then {
+	private _g8HopDest = (getPosATL _u8) vectorAdd [6.5, -3.0, 0];
+	private _g8Plan = [_u8, _g8HopDest] call bcombat_fnc_hop_probe;
+	[_g8Plan get "why", "", format ["G8 angled hop plan should pass (plan=%1)", _g8Plan]] call BCT_assertEqual;
+	BCT_g8MaxStep = 0;
+	BCT_g8Prev = getPosASL _u8;
+	private _g8Pfh = [{
+		params ["_u"];
+		private _p = getPosASL _u;
+		private _s = _p distance2D BCT_g8Prev;
+		if (_s > BCT_g8MaxStep) then { BCT_g8MaxStep = _s; };
+		BCT_g8Prev = _p;
+	}, 0, _u8] call CBA_fnc_addPerFrameHandler;
+	private _g8Hop = [_u8, _g8Plan, [], _g8MoveDest] call bcombat_fnc_hop_start;
+	[_g8Hop get "result", "", "G8 standalone hop over doMove should start"] call BCT_assertEqual;
+	private _g8Done = [{ (_g8Hop get "result") != "" }, 8, 0.05] call BCT_waitUntil;
+	sleep 1.5;
+	[_g8Pfh] call CBA_fnc_removePerFrameHandler;
+	diag_log format ["[BCOMBAT_TEST] INFO test_c3_hop_guards: G8 res=%1 maxStep=%2 m dist=%3 m", _g8Hop get "result", BCT_g8MaxStep toFixed 2, (_u8 distance2D _g8HopDest) toFixed 2];
+	[_g8Done && { (_g8Hop get "result") == "arrived" }, format ["G8 angled hop over doMove should arrive (result=%1)", _g8Hop get "result"]] call BCT_assertTrue;
+	[BCT_g8MaxStep <= 1.15, format ["G8 post-hop restore over active doMove must not teleport (maxStep=%1 m)", BCT_g8MaxStep toFixed 2]] call BCT_assertTrue;
+	[_u8 checkAIFeature "MOVE" && { _u8 checkAIFeature "PATH" } && { _u8 checkAIFeature "TARGET" } && { _u8 checkAIFeature "AUTOTARGET" } && { getForcedSpeed _u8 == -1 }, "G8 MOVE, PATH, TARGET, AUTOTARGET and speed must be back"] call BCT_assertTrue;
+	BCT_g8MaxStep = nil;
+	BCT_g8Prev = nil;
+};
+
+// G9: engine ATTACK in COMBAT/RED must neither abort a cover hop nor teleport on arrival.
+// Spawn _e9 fresh (never captive, rifle kept with empty mags) so _ldr9 recognizes real east threat immediately.
+private _e9 = [east, _g9Base vectorAdd [75, 4, 0]] call BCT_spawnUnit;
+_cleanup pushBack _e9;
+_e9 allowDamage false;
+_e9 allowFleeing 0;
+removeAllMagazines _e9;
+_e9 disableAI "ALL";
+_g9Grp reveal [_e9, 4];
+_sub9 commandTarget _e9;
+private _g9GotAttack = [{ currentCommand _sub9 in ["ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"] }, 8, 0.05] call BCT_waitUntil;
+private _g9StartCmd = currentCommand _sub9;
+[_g9GotAttack, format ["G9 squad leader should assign ATTACK before cover hop (cmd=%1)", _g9StartCmd]] call BCT_assertTrue;
+private _g9Dest = (getPosATL _sub9) vectorAdd [8, 0, 0];
+_sub9 setVariable ["bcombat_owner_log", []];
+_sub9 setVariable ["bcombat_move_to_cover_checktime", time + 60];
+BCT_g9MaxStep = 0;
+BCT_g9Prev = getPosASL _sub9;
+private _g9Pfh = [{
+	params ["_u"];
+	private _p = getPosASL _u;
+	private _s = _p distance2D BCT_g9Prev;
+	if (_s > BCT_g9MaxStep) then { BCT_g9MaxStep = _s; };
+	BCT_g9Prev = _p;
+}, 0, _sub9] call CBA_fnc_addPerFrameHandler;
+private _g9Started = [_sub9, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_g9Dest, objNull, 2, createHashMap], objNull, "incoming fire"]] call bcombat_fnc_task_set;
+[_g9Started, "G9 cover task under ATTACK should start"] call BCT_assertTrue;
+// Wait for the cover task itself to finish (in COMBAT/RED, task_fire may immediately follow cover arrival).
+private _g9Done = [{
+	!([_sub9] call bcombat_fnc_hop_active)
+		&& { !([_sub9] call bcombat_fnc_cover_moving) }
+		&& { ((_sub9 getVariable ["bcombat_task", []]) param [1, ""]) != "bcombat_fnc_task_move_to_cover" }
+}, 10, 0.05] call BCT_waitUntil;
+sleep 1.5;
+[_g9Pfh] call CBA_fnc_removePerFrameHandler;
+private _g9Entries = [_sub9] call BCT_ownerEntries;
+private _g9Hopped = (_g9Entries findIf { (_x select 4) == "direct hop" }) >= 0;
+private _g9OrderAborted = (_g9Entries findIf { (_x select 5) == "order replaced" }) >= 0;
+diag_log format ["[BCOMBAT_TEST] INFO test_c3_hop_guards: G9 startCmd=%1 endCmd=%2 hopped=%3 orderAborted=%4 maxStep=%5 m dist=%6 m", _g9StartCmd, currentCommand _sub9, _g9Hopped, _g9OrderAborted, BCT_g9MaxStep toFixed 2, (_sub9 distance2D _g9Dest) toFixed 2];
+[_g9Done && { _g9Hopped } && { !_g9OrderAborted }, format ["G9 cover hop under engine ATTACK must arrive without 'order' abort (log=%1)", _sub9 getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
+[BCT_g9MaxStep <= 1.15, format ["G9 arrival under ATTACK must not teleport back onto stale spline (maxStep=%1 m)", BCT_g9MaxStep toFixed 2]] call BCT_assertTrue;
+// After arrival _sub9 may immediately engage _e9 with task_fire (which owns task_ai_state/AUTOTARGET/forceSpeed),
+// so assert hop state + MOVE/PATH are always clean, and full task state when no follow-up task is active.
+[
+	isNil { _sub9 getVariable "bcombat_hop" }
+		&& { isNil { _sub9 getVariable "bcombat_hop_ai_state" } }
+		&& { _sub9 checkAIFeature "MOVE" }
+		&& { _sub9 checkAIFeature "PATH" }
+		&& { [_sub9] call bcombat_fnc_has_task || { isNil { _sub9 getVariable "bcombat_task_ai_state" } && { _sub9 checkAIFeature "TARGET" } && { _sub9 checkAIFeature "AUTOTARGET" } && { getForcedSpeed _sub9 == -1 } } },
+	"G9 hop and cover task must cleanly restore AI state"
+] call BCT_assertTrue;
+BCT_g9MaxStep = nil;
+BCT_g9Prev = nil;
+
+// G10: stall detection requires closing toward the target (progDist), not sideways drift.
+private _g10Origin = getPosASL _u10;
+private _g10Target = _g10Origin vectorAdd [6, 0, 0];
+private _g10Hop = createHashMapFromArray [
+	["unit", _u10],
+	["dest", _g10Target],
+	["path", [_g10Target]],
+	["boxes", []],
+	["leg", 0],
+	["dist", 6],
+	["move", "AmovPknlMrunSrasWrflDf"],
+	["moveL", "amovpknlmrunsraswrfldf"],
+	["stop", "AmovPknlMstpSrasWrflDnon"],
+	["weapon", currentWeapon _u10],
+	["stance", "Middle"],
+	["speed", 2.9],
+	["slide", 0.6],
+	["start", time - 2],
+	["deadline", time + 10],
+	["animAt", time - 2],
+	["runAt", time - 1.8],
+	["progDist", 6.0],
+	["progT", time - (bcombat_hop_stall_time + 0.1)],
+	["minDist", 6.0],
+	["aligned", true],
+	["nextCheck", 0],
+	["lastPlay", time],
+	["preCmd", currentCommand _u10],
+	["preDest", []],
+	["ownMoveDest", []],
+	["arrive", []]
+];
+// Sideways displacement of 1 m keeps distance >= 6 m: must report "stalled".
+_u10 setPosASL (_g10Origin vectorAdd [0, 1.0, 0]);
+private _g10SideRes = [_u10, _g10Hop, _u10 distance2D _g10Target, _g10Target, true] call bcombat_fnc_hop_check;
+[_g10SideRes, "stalled", "G10 sideways drift without closing toward target must trigger 'stalled'"] call BCT_assertEqual;
+// Closing by 0.5 m (>= 0.35 m threshold) resets progDist and progT: must not stall.
+_u10 setPosASL (_g10Origin vectorAdd [0.5, 0, 0]);
+_g10Hop set ["progT", time - (bcombat_hop_stall_time + 0.1)];
+private _g10CloseRes = [_u10, _g10Hop, _u10 distance2D _g10Target, _g10Target, true] call bcombat_fnc_hop_check;
+[_g10CloseRes, "", "G10 closing by 0.5 m toward target must clear stall timer"] call BCT_assertEqual;
+[(_g10Hop get "progDist") <= 5.6, format ["G10 progDist should advance on closing (%1)", _g10Hop get "progDist"]] call BCT_assertTrue;
 
 [_cleanup] call BCT_cleanup;
 bcombat_degradation_distance = _savedDetail;

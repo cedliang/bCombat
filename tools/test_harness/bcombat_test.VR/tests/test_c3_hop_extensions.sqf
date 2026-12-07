@@ -4,7 +4,8 @@
 //   E3: A 24 m move under fire launches with an 8 m hop along the line, then the doMove takes it on. Without fire or
 //       a stall near the cover, the doMove is never snapped.
 //   E4: The launch is refused when a wall stands across the rest of the line: the move runs as a doMove only.
-//   E5: A 20 m doMove under fire near the cover hands its last metres to a hop (the snap) and arrives.
+//   E5: A 20 m doMove under fire near the cover hands its last metres to a hop (the snap) and arrives without teleporting.
+//   E6: A 15 m move under fire launches 8 m and completes the short remaining doMove (<= 12 m) crouched without teleporting.
 
 private _savedDetail = bcombat_degradation_distance;
 private _savedAllowCover = bcombat_allow_cover;
@@ -61,7 +62,9 @@ private _e4Base = [5900, 5850, 0];
 private _u4 = [_e4Base] call _spawnSubject;
 private _e5Base = [6000, 5800, 0];
 private _u5 = [_e5Base] call _spawnSubject;
-{ [[_x, 8] call BCT_waitUnitInit, format ["E subject %1 init", _forEachIndex + 1]] call BCT_assertTrue; } forEach [_u1, _u2, _u3, _u4, _u5];
+private _e6Base = [6100, 5800, 0];
+private _u6 = [_e6Base] call _spawnSubject;
+{ [[_x, 8] call BCT_waitUnitInit, format ["E subject %1 init", _forEachIndex + 1]] call BCT_assertTrue; } forEach [_u1, _u2, _u3, _u4, _u5, _u6];
 
 // ============================================================================
 // E1: a clear 11 m move is one hop
@@ -77,9 +80,11 @@ private _e1Done = [{ !([_u1] call bcombat_fnc_has_task) }, 12, 0.05] call BCT_wa
 [[_u1] call _restored, "E1 MOVE, PATH and speed must be back"] call BCT_assertTrue;
 
 // ============================================================================
-// E2: a short wall across the line is rounded
+// E2: a wall's end across the line is rounded on a smooth curved corner hop
 // ============================================================================
-private _w2 = createVehicle ["Land_CncWall4_F", _e2Base vectorAdd [4.0, 0, 0], [], 0, "CAN_COLLIDE"];
+// Offset 1.5 m so the wall still deeply blocks the straight 8 m line (spans y in [-1.18, +4.18]),
+// while rounding its near end is a natural ~64 deg curve rather than an L-shaped 90 deg dogleg.
+private _w2 = createVehicle ["Land_CncWall4_F", _e2Base vectorAdd [4.0, 1.5, 0], [], 0, "CAN_COLLIDE"];
 _w2 setDir 90;
 _cleanup pushBack _w2;
 private _e2Dest = _e2Base vectorAdd [8.0, 0, 0];
@@ -164,6 +169,15 @@ private _e5Fire = [{
 	params ["_u"];
 	_u setVariable ["bcombat_suppression_time", time];
 }, 0.5, _u5] call CBA_fnc_addPerFrameHandler;
+BCT_e5MaxStep = 0;
+BCT_e5Prev = getPosASL _u5;
+private _e5StepPfh = [{
+	params ["_u"];
+	private _p = getPosASL _u;
+	private _s = _p distance2D BCT_e5Prev;
+	if (_s > BCT_e5MaxStep) then { BCT_e5MaxStep = _s; };
+	BCT_e5Prev = _p;
+}, 0, _u5] call CBA_fnc_addPerFrameHandler;
 // "request": not a launch, which only incoming fire makes.
 [[_u5, _e5Dest, "request"] call _startCover, "E5 the cover task should start"] call BCT_assertTrue;
 private _e5Snap = [{ [_u5, "direct hop", "snap"] call _logHas }, 20, 0.05] call BCT_waitUntil;
@@ -173,10 +187,54 @@ private _e5SnapAt = _u5 distance2D _e5Dest;
 private _e5Done = [{ !([_u5] call bcombat_fnc_has_task) }, 10, 0.05] call BCT_waitUntil;
 [_e5Fire] call CBA_fnc_removePerFrameHandler;
 [{ vectorMagnitude (velocity _u5) < 0.2 }, 3, 0.05] call BCT_waitUntil;
-diag_log format ["[BCOMBAT_TEST] INFO test_c3_hop_extensions: E5 snap at %1 m, rest %2 m from the spot", _e5SnapAt toFixed 2, (_u5 distance2D _e5Dest) toFixed 2];
+sleep 1.0;
+[_e5StepPfh] call CBA_fnc_removePerFrameHandler;
+diag_log format ["[BCOMBAT_TEST] INFO test_c3_hop_extensions: E5 snap at %1 m, rest %2 m from the spot, maxStep=%3 m", _e5SnapAt toFixed 2, (_u5 distance2D _e5Dest) toFixed 2, BCT_e5MaxStep toFixed 2];
 [_e5Done && { (_u5 distance2D _e5Dest) <= 1.0 }, format ["E5 the snapped soldier should arrive (%1 m, log=%2)", (_u5 distance2D _e5Dest) toFixed 2, [_u5] call _log]] call BCT_assertTrue;
+[BCT_e5MaxStep <= 1.15, format ["E5 snap must not teleport on handoff or arrival (maxStep=%1 m)", BCT_e5MaxStep toFixed 2]] call BCT_assertTrue;
 [[_u5, "direct hop", "launch"] call _logHas, "E5 a request is never launched"] call BCT_assertFalse;
 [[_u5] call _restored, "E5 MOVE, PATH and speed must be back"] call BCT_assertTrue;
+BCT_e5MaxStep = nil;
+BCT_e5Prev = nil;
+
+// ============================================================================
+// E6: 15 m launch stays crouched on short remaining doMove (<= 12 m) without teleporting
+// ============================================================================
+// Incoming fire always escalates the group to COMBAT, where setUnitPosWeak "Middle" holds crouch during doMove
+// (in AWARE, Arma overrides weak crouch and stands up to sprint).
+(group _u6) setBehaviour "COMBAT";
+private _e6Dest = _e6Base vectorAdd [15, 0, 0];
+private _w6 = createVehicle ["Land_Stone_8m_F", _e6Base vectorAdd [15, 1.5, 0], [], 0, "CAN_COLLIDE"];
+_cleanup pushBack _w6;
+BCT_e6MaxStep = 0;
+BCT_e6Prev = getPosASL _u6;
+BCT_e6SawCrouchMove = false;
+BCT_e6StoodAfterLaunch = false;
+private _e6Pfh = [{
+	params ["_u"];
+	private _p = getPosASL _u;
+	private _s = _p distance2D BCT_e6Prev;
+	if (_s > BCT_e6MaxStep) then { BCT_e6MaxStep = _s; };
+	BCT_e6Prev = _p;
+	if (([_u, "moveStance", ""] call bcombat_fnc_cover_field) == "Middle") then {
+		BCT_e6SawCrouchMove = true;
+		if (stance _u == "STAND") then { BCT_e6StoodAfterLaunch = true; };
+	};
+}, 0, _u6] call CBA_fnc_addPerFrameHandler;
+[[_u6, _e6Dest, "incoming fire"] call _startCover, "E6 the cover task should start"] call BCT_assertTrue;
+private _e6Done = [{ !([_u6] call bcombat_fnc_has_task) }, 20, 0.05] call BCT_waitUntil;
+sleep 1.0;
+[_e6Pfh] call CBA_fnc_removePerFrameHandler;
+diag_log format ["[BCOMBAT_TEST] INFO test_c3_hop_extensions: E6 dist=%1 m maxStep=%2 m sawCrouchMove=%3 stood=%4", (_u6 distance2D _e6Dest) toFixed 2, BCT_e6MaxStep toFixed 2, BCT_e6SawCrouchMove, BCT_e6StoodAfterLaunch];
+[_e6Done && { [_u6, "direct hop", "8 m launch"] call _logHas } && { [_u6, "doMove", "after launch"] call _logHas }, format ["E6 should launch 8 m then finish with doMove (log=%1)", [_u6] call _log]] call BCT_assertTrue;
+[BCT_e6SawCrouchMove && { !BCT_e6StoodAfterLaunch }, format ["E6 post-launch <= 12 m doMove must stay crouched without standing up (saw=%1 stood=%2)", BCT_e6SawCrouchMove, BCT_e6StoodAfterLaunch]] call BCT_assertTrue;
+[BCT_e6MaxStep <= 1.15, format ["E6 launch->doMove handoff and arrival must not teleport (maxStep=%1 m)", BCT_e6MaxStep toFixed 2]] call BCT_assertTrue;
+[(_u6 distance2D _e6Dest) <= 2.5, format ["E6 should reach the cover (%1 m)", (_u6 distance2D _e6Dest) toFixed 2]] call BCT_assertTrue;
+[[_u6] call _restored, "E6 MOVE, PATH and speed must be back"] call BCT_assertTrue;
+BCT_e6MaxStep = nil;
+BCT_e6Prev = nil;
+BCT_e6SawCrouchMove = nil;
+BCT_e6StoodAfterLaunch = nil;
 
 [_cleanup] call BCT_cleanup;
 bcombat_degradation_distance = _savedDetail;

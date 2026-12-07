@@ -88,7 +88,11 @@ private _passed = 0;
 private _failed = 0;
 private _skipped = 0;
 
-private _bootReady = [{ !isNil "bcombat_init_done" && { bcombat_init_done } }, 20, 0.1] call BCT_waitUntil;
+// Wait for both bCombat preInit and CBA's PostInit settings initialization so CBA never overwrites a test's
+// setting overrides mid-flight on slow server boots.
+private _bootReady = [{
+	!isNil "bcombat_init_done" && { bcombat_init_done } && { missionNamespace getVariable ["cba_settings_ready", false] }
+}, 20, 0.1] call BCT_waitUntil;
 
 if (!_bootReady) then {
 	diag_log "[BCOMBAT_TEST] FAIL bootstrap: timed out waiting for bcombat_init_done";
