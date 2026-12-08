@@ -298,6 +298,8 @@ bcombat_fnc_debug_balloons = {
 
 						if (bcombat_debug_show_text) then {
 							_label = format ["%1 %2 %3 ac=%4 | %5", _x, behaviour _x, unitCombatMode _x, (_x skill "aimingAccuracy") toFixed 1, _label];
+						} else {
+							_label = format ["%1 %2 | %3", behaviour _x, unitCombatMode _x, _label];
 						};
 
 						private _iconPos = [_pos select 0, _pos select 1, (_pos select 2) + 2.2];
