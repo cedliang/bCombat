@@ -91,7 +91,7 @@ bcombat_fnc_eh_fired = {
 				) then {
 					_unit setVariable ["bcombat_hearing_time", time];
 					"bcombat_stats_hear" call bcombat_fnc_increment_player_stat;
-					["bcombat_gunshot", [_unit, getPosATL _unit, _bulletspeed / bcombat_allow_hearing_coef]] call CBA_fnc_globalEvent;
+					["bcombat_gunshot", [_unit, getPosATL _unit, _bulletspeed / bcombat_hearing_coef]] call CBA_fnc_globalEvent;
 				};
 			};
 		};

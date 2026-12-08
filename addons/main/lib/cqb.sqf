@@ -10,7 +10,7 @@ bcombat_fnc_cqb = {
 
 	while {
 		time < _t
-		&& { bcombat_cqb_radar }
+		&& { bcombat_allow_cqb_radar }
 		&& { [_unit] call bcombat_fnc_is_ai_unit }
 		&& { [_unit] call bcombat_fnc_is_in_detail_range }
 	} do {

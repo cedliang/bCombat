@@ -560,7 +560,7 @@ bcombat_fnc_fire_pause_kind = {
 		case "LIMITED": { "full" };
 		case "FULL": { "" };
 		default {
-			if (_mgun || { bcombat_stop_overwatch && { bcombat_stop_overwatch_mode == 1 } }) exitWith { "full" };
+			if (_mgun || { bcombat_allow_overwatch && { bcombat_overwatch_mode == 1 } }) exitWith { "full" };
 			if (([_unit, aimPos _enemy, _enemy] call bcombat_fnc_unit_in_cover) select 0) exitWith { "full" };
 			["", "short"] select (
 				_dist < bcombat_fire_pause_close
@@ -630,10 +630,9 @@ bcombat_fnc_task_fire_engage = {
 		[_unit] call bcombat_fnc_lof_inhibit_clear;
 
 		if (
-			bcombat_allow_targeting
+			[_unit] call bcombat_fnc_can_auto_target
 			&& { [_unit] call bcombat_fnc_can_reposition }
-			&& { _dist < (bcombat_targeting_max_distance select 0) || { combatMode _unit == "RED" && { _dist < (bcombat_targeting_max_distance select 1) } } }
-			&& { !(isPlayer (leader _unit)) }
+			&& { _dist < (bcombat_targeting_max_distance select (unitCombatMode _unit == "RED")) }
 			&& { damage _unit < 0.25 }
 			&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
 			&& { random 100 > (_unit getVariable ["bcombat_suppression_level", 0]) }
@@ -681,18 +680,18 @@ bcombat_fnc_task_fire_engage = {
 				_state set ["hardEnd", time + ([[5 + random 5, 20 + random 30] select _mgun, bcombat_fire_pause_short_end] select _short)];
 				private _wasInFormation = _state get "wasInFormation";
 				private _overwatch = !_short
-					&& { bcombat_stop_overwatch }
+					&& { bcombat_allow_overwatch }
 					&& { _wasInFormation }
 					&& {
 						!(unitReady _unit)
 						|| { ((expectedDestination _unit) param [1, ""]) == "FORMATION PLANNED" }
 						|| { vectorMagnitude (velocity (leader _unit)) > 0.1 }
 					}
-					&& { bcombat_stop_overwatch_mode == 1 || { _mgun } }
+					&& { bcombat_overwatch_mode == 1 || { _mgun } }
 					&& { !(isPlayer (leader _unit)) }
 					&& { _unit != formationLeader _unit }
 					&& { _unit != leader _unit }
-					&& { leader _unit distance _unit < (bcombat_stop_overwatch_max_distance select 0) }
+					&& { leader _unit distance _unit < (bcombat_overwatch_max_distance select 0) }
 					&& { random 100 > (_unit getVariable ["bcombat_suppression_level", 0]) };
 
 				[_unit] call bcombat_fnc_stop_clear;
@@ -987,7 +986,7 @@ bcombat_fnc_task_rejoin = {
 	};
 
 	private _hasAnchor = !isNull _anchor && { alive _anchor } && { group _anchor == group _unit };
-	private _cohesionLimit = bcombat_tightened_formation_max_distance min 25;
+	private _cohesionLimit = 25;
 	private _withinAnchor = !_hasAnchor || { _unit distance2D _anchor <= _cohesionLimit };
 	// bCombat switched off, or the unit dropped from the mission's allowed lists: release now (invariant 3).
 	private _inScope = [_unit] call bcombat_fnc_in_scope;
@@ -1275,7 +1274,7 @@ bcombat_fnc_task_fire = {
 				if (time >= _t2 && { !_supActive }) exitWith { true };
 				if (time < _stopCheckDelay) exitWith { false };
 
-				(_overwatch && { ((leader _unit) distance _unit) > (bcombat_stop_overwatch_max_distance select 1) || { leader _unit == _unit } })
+				(_overwatch && { ((leader _unit) distance _unit) > (bcombat_overwatch_max_distance select 1) || { leader _unit == _unit } })
 					|| { !_supActive && { time - _lastContact > _dt } }
 					|| { !_supActive && { time >= (_t1 max _minEnd) } && { time - (_unit getVariable ["bcombat_fire_time", 0]) > _dt } }
 					|| { !_supActive && { _enemyDist == 0 || { _enemyDist > 25 } } && { time >= (_t1 max _minEnd) } && { (_unit getVariable ["bcombat_suppression_level", 0]) > _levelUnstop } }

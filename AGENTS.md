@@ -67,6 +67,8 @@ Build: `hemtt check && hemtt build --no-bin` (HEMTT ≥ 1.22; PBO prefix `x\bcom
 
 Branches follow the existing pattern (`new_horizons_tN`, `refactor_rN`, descriptive `snake_case`). Do not commit, push or merge unless asked.
 
+**Pre-2.0 compatibility policy:** Until a public 2.0 Steam Workshop release, the mod is iterated on locally with no external users depending on old config variable names. Prefer clean, consistent CBA setting and variable names now—breaking config renames are welcome pre-2.0 rather than accumulating legacy naming debt.
+
 ---
 
 ## 4. Engine facts: verify, don't guess

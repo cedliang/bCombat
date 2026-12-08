@@ -83,6 +83,21 @@ bcombat_fnc_is_player_led = {
 	!isNull _unit && { isPlayer (leader _unit) }
 };
 
+// True when bCombat may assign an enemy target (doTarget) to _unit.
+// Player-led AI require bcombat_allow_player_group_targeting, must not be externally stopped/locked,
+// and never overwrite an alive assignedTarget (respecting explicit player ~2 Target orders).
+bcombat_fnc_can_auto_target = {
+	params [["_unit", objNull, [objNull]]];
+
+	if (!bcombat_allow_targeting || { isNull _unit }) exitWith { false };
+	if ([_unit] call bcombat_fnc_is_player_led) exitWith {
+		bcombat_allow_player_group_targeting
+			&& { [_unit] call bcombat_fnc_can_reposition }
+			&& { private _cur = assignedTarget _unit; isNull _cur || { !alive _cur } }
+	};
+	true
+};
+
 // True when the mission's allowed sides, groups and units (all empty means everyone) include _unit.
 bcombat_fnc_in_allowed_lists = {
 	params [["_unit", objNull, [objNull]]];

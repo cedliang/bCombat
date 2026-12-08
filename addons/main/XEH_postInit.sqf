@@ -47,7 +47,7 @@ if (hasInterface && { bcombat_enable } && { bcombat_startup_hint }) then {
 }] call CBA_fnc_addEventHandler;
 
 ["bcombat_grenadeExploded", {
-	params [["_shooter", objNull, [objNull]], ["_posASL", [], [[]]], ["_maxdist", bcombat_allow_hearing_grenade_distance, [0]]];
+	params [["_shooter", objNull, [objNull]], ["_posASL", [], [[]]], ["_maxdist", bcombat_hearing_grenade_distance, [0]]];
 	if (!bcombat_enable || { !bcombat_allow_hearing } || { isNull _shooter } || { count _posASL < 2 } || { _maxdist <= 0 }) exitWith {};
 	[_shooter, objNull, ASLToATL _posASL, _maxdist] call bcombat_fnc_soundalert;
 }] call CBA_fnc_addEventHandler;

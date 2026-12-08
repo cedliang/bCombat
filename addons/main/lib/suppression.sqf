@@ -739,12 +739,12 @@ bcombat_fnc_suppression_step = {
 				&& { !_hopping }
 				&& { !_maintainMove }
 				&& { !_throwing }
-				&& { bcombat_fancy_moves }
+				&& { bcombat_allow_prone_rolls }
 				&& { _isHighEvent }
 				&& { !isPlayer _unit }
 				&& { [_unit] call bcombat_fnc_can_reposition }
 				&& { !([_unit, "move"] call bcombat_fnc_owner_holds) }
-				&& { random 1 < bcombat_fancy_moves_frequency }
+				&& { random 1 < bcombat_prone_roll_chance }
 				&& { primaryWeapon _unit != "" } && { currentWeapon _unit == primaryWeapon _unit }
 				&& { vectorMagnitude (velocity _unit) < 1 }
 				&& { time - _timeoutStanceAnim > 3 }
@@ -1538,7 +1538,7 @@ bcombat_fnc_suppress = {
 	};
 
 	if (_visible) then {
-		if (bcombat_allow_targeting && { isNull _assigned }) then {
+		if (isNull _assigned && { [_unit] call bcombat_fnc_can_auto_target }) then {
 			_unit doTarget _enemy;
 		} else {
 			if (isNull _assigned) then { _unit doWatch (ASLToAGL _targetASL); };

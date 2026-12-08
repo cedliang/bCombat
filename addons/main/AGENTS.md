@@ -46,7 +46,6 @@ Put new code in the domain that owns it. Do not create grab-bag files such as `c
    - **One admission rule** (roadmap B3a step 2): `bcombat_fnc_owner_may_act [unit, priority, resource]` (`lib/owner.sqf`) decides for tasks and side systems alike. It is false while bCombat is already acting on the soldier in the way: a running task at the same or a higher priority, or an activity that holds the resource beyond its task. The cover hold and a hearing scout hold `"move"`; a running suppressive burst holds `"fire"`. When you add something that holds a resource beyond its task, teach `owner_may_act` about it, not the side systems.
    - **The registry is not the only issuer.** These existing side systems command units outside any task, each after asking `owner_may_act`, at `bcombat_owner_prio_background` (yields to every task) or `bcombat_owner_prio_reaction` (yields to reactive tasks only):
      - maintenance unstuck and chase/team moves (`doMove`/`doFollow`)
-     - formation tightening (`doFollow`)
      - hearing scouts (`doMove`)
      - the CQB and reveal watches (`doWatch`)
      - standalone suppressive return fire (`doTarget`/`doWatch`/`suppressFor`)

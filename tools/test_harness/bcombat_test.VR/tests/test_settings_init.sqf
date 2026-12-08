@@ -50,6 +50,9 @@ if (isDedicated) then {
 [bcombat_cover_mode, 1, "bcombat_cover_mode default should be 1"] call BCT_assertEqual;
 [bcombat_cover_radius, [40, 25], "bcombat_cover_radius default should be [40, 25]"] call BCT_assertEqual;
 [bcombat_allow_player_group_cover, "bcombat_allow_player_group_cover default should be true"] call BCT_assertTrue;
+[bcombat_allow_targeting, "bcombat_allow_targeting default should be true"] call BCT_assertTrue;
+[bcombat_allow_player_group_targeting, "bcombat_allow_player_group_targeting default should be true"] call BCT_assertTrue;
+[bcombat_allow_pursuit, "bcombat_allow_pursuit default should be true"] call BCT_assertTrue;
 [bcombat_allow_lof_safety, "bcombat_allow_lof_safety default should be false"] call BCT_assertFalse;
 [bcombat_allow_lof_sidestep, "bcombat_allow_lof_sidestep default should be false"] call BCT_assertFalse;
 [bcombat_allow_direct_hop, "bcombat_allow_direct_hop default should be false"] call BCT_assertFalse;
@@ -62,6 +65,11 @@ private _infDefault = (cba_settings_default getVariable ["bcombat_suppressive_fi
 [isNil "bcombat_fnc_update_leader_attack", "removed bcombat_fnc_update_leader_attack should be nil"] call BCT_assertTrue;
 [isNil "bcombat_fnc_release_urban_attack", "removed bcombat_fnc_release_urban_attack should be nil"] call BCT_assertTrue;
 [isNil "bcombat_allow_fast_rotate", "deprecated bcombat_allow_fast_rotate should be removed (nil)"] call BCT_assertTrue;
+[isNil "bcombat_allow_fast_move", "removed bcombat_allow_fast_move setting should be nil"] call BCT_assertTrue;
+[isNil "bcombat_allow_release_prone", "removed bcombat_allow_release_prone setting should be nil"] call BCT_assertTrue;
+[isNil "bcombat_allow_tightened_formation", "removed bcombat_allow_tightened_formation setting should be nil"] call BCT_assertTrue;
+[isNil "bcombat_tightened_formation_max_distance", "removed bcombat_tightened_formation_max_distance setting should be nil"] call BCT_assertTrue;
+[isNil "bcombat_fnc_fall_into_formation", "removed bcombat_fnc_fall_into_formation should be nil"] call BCT_assertTrue;
 [isNil "bcombat_slow_leaders", "deprecated bcombat_slow_leaders should be removed (nil)"] call BCT_assertTrue;
 
 // 5. Mission-placed entity InitPost (runs BEFORE PostInit) must already see PreInit + CBA Settings.

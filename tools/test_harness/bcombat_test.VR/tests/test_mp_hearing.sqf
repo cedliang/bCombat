@@ -25,8 +25,8 @@ _dangerUnit setCombatMode "BLUE";
 [behaviour _dangerUnit, "COMBAT", "bcombat_fnc_danger with objNull should escalate SAFE group to COMBAT"] call BCT_assertEqual;
 
 // --- 2. Grenade Explode EH alerts at true detonation position (MiniGrenade isKindOf GrenadeHand) ---
-private _origGrenadeRange = bcombat_allow_hearing_grenade_distance;
-bcombat_allow_hearing_grenade_distance = 100;
+private _origGrenadeRange = bcombat_hearing_grenade_distance;
+bcombat_hearing_grenade_distance = 100;
 private _gListener = [west, [3200, 3000, 0]] call BCT_spawnUnit;
 private _gThrower = [east, [3200, 3160, 0]] call BCT_spawnUnit; // 160m away (> 100m grenade hearing range)
 
@@ -49,7 +49,7 @@ triggerAmmo _gren;
 
 private _grenHeard = [{ behaviour _gListener == "COMBAT" && { (_gListener getVariable ["bcombat_suppression_level", 0]) > 0 } }, 4, 0.05] call BCT_waitUntil;
 [_grenHeard, "MiniGrenade Explode EH should alert listener at detonation site (15m) even when thrower is 160m away"] call BCT_assertTrue;
-bcombat_allow_hearing_grenade_distance = _origGrenadeRange;
+bcombat_hearing_grenade_distance = _origGrenadeRange;
 
 // --- 3. bcombat_fnc_investigate respects bcombat_allow_investigate ---
 private _origInvestigate = bcombat_allow_investigate;

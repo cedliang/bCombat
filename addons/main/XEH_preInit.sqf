@@ -73,7 +73,7 @@ bcombat_smoke_grenades_distance = [bcombat_smoke_grenades_distance_min, bcombat_
 bcombat_smoke_grenades_timeout = [bcombat_smoke_grenades_timeout_unit, bcombat_smoke_grenades_timeout_group];
 bcombat_cover_radius = [bcombat_cover_radius_object, bcombat_cover_radius_building];
 bcombat_targeting_max_distance = [bcombat_targeting_max_distance_default, bcombat_targeting_max_distance_red];
-bcombat_stop_overwatch_max_distance = [bcombat_stop_overwatch_max_distance_start, bcombat_stop_overwatch_max_distance_end];
+bcombat_overwatch_max_distance = [bcombat_overwatch_max_distance_start, bcombat_overwatch_max_distance_end];
 bcombat_cqb_radar_clock = [bcombat_cqb_radar_clock_min, bcombat_cqb_radar_clock_max];
 
 bcombat_init_done = true;

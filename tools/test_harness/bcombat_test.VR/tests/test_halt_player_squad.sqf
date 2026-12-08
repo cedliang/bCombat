@@ -1,5 +1,5 @@
 // Roadmap A10 (its first half, folded into A5): halt cover for a player's squad, behind
-// bcombat_player_squad_halt_cover (default off). The harness has no real player, so the leader is an AI soldier that
+// bcombat_allow_player_group_halt_cover (default off). The harness has no real player, so the leader is an AI soldier that
 // bcombat_fnc_is_player_led reports as a player (as test_phase2_cover_stance does), pinned with PATH and MOVE off and
 // moved only by setPos. What a human leader does (how long it stands, how it shifts about) needs a playtest. The
 // fixture is that leader and one member, BLUE so nobody fires, with an unarmed enemy 120 m north. Calls to halt_try
@@ -8,7 +8,7 @@
 private _savedDegrade = bcombat_degradation_distance;
 private _savedDangerMax = bcombat_danger_max_distance;
 private _savedAllow = bcombat_allow_halt_cover;
-private _savedPlayerHalt = bcombat_player_squad_halt_cover;
+private _savedPlayerHalt = bcombat_allow_player_group_halt_cover;
 private _savedPlayerCover = bcombat_allow_player_group_cover;
 private _savedSmoke = bcombat_allow_smoke_grenades;
 private _savedInitiative = bcombat_allow_initiative;
@@ -21,7 +21,7 @@ bcombat_allow_initiative = false;
 bcombat_allow_player_group_cover = true;
 // Off until the fixture has settled; _try turns halt cover on for its call only.
 bcombat_allow_halt_cover = false;
-bcombat_player_squad_halt_cover = false;
+bcombat_allow_player_group_halt_cover = false;
 
 private _base = [6400, 3400, 0];
 private _grp = createGroup [west, true];
@@ -61,7 +61,7 @@ sleep 4;
 
 // P1. With it on, the squad counts as halted once the player has stood bcombat_halt_player_settle seconds: not after
 // the AI leader's 3 s.
-bcombat_player_squad_halt_cover = true;
+bcombat_allow_player_group_halt_cover = true;
 private _t1 = time;
 [{ ([_grp] call bcombat_fnc_group_halt_state) params ["", "_e"]; _e >= 0 }, 2, 0.1] call BCT_waitUntil;
 sleep 5;
@@ -110,8 +110,8 @@ private _try = {
 _halted = [{ ([_grp] call bcombat_fnc_group_halt_state) select 0 }, 12, 0.2] call BCT_waitUntil;
 [_halted, "G fixture: the squad should be halted"] call BCT_assertTrue;
 [[{}, _ldr] call _try, "", "G: the player itself should never take a halt move"] call BCT_assertEqual;
-[[{ bcombat_player_squad_halt_cover = false; }] call _try, "", "G: with the setting off the member should stay"] call BCT_assertEqual;
-bcombat_player_squad_halt_cover = true;
+[[{ bcombat_allow_player_group_halt_cover = false; }] call _try, "", "G: with the setting off the member should stay"] call BCT_assertEqual;
+bcombat_allow_player_group_halt_cover = true;
 [[{ bcombat_allow_player_group_cover = false; }] call _try, "", "G: with player-led cover off the member should stay"] call BCT_assertEqual;
 bcombat_allow_player_group_cover = true;
 // The player's STOP is the last case: after a doFollow next to its slot a member reads plan DoNotPlan, which
@@ -153,14 +153,14 @@ _moved = [] call _try;
 [_moved, "move", "O: the member should take cover again once the player has stood again"] call BCT_assertEqual;
 _held = [{ [_sub, "move"] call bcombat_fnc_owner_holds && { !([_sub] call bcombat_fnc_has_task) } }, 15, 0.1] call BCT_waitUntil;
 [_held, "O: the member should hold again"] call BCT_assertTrue;
-bcombat_player_squad_halt_cover = false;
+bcombat_allow_player_group_halt_cover = false;
 _gone = [{ !([_sub, "move"] call bcombat_fnc_owner_holds) }, 8, 0.1] call BCT_waitUntil;
 _rel = [_sub, "released"] call BCT_ownerLastEntry;
 [_gone && { (_rel param [5, ""]) == "squad moving" }, format ["O: turning the setting off should end a halt hold (last entry %1)", [_sub] call BCT_ownerLastEntry]] call BCT_assertTrue;
 
 // G (last). A member the player told to stop stays.
 _settled = [{ currentCommand _sub == "" && { vectorMagnitude (velocity _sub) < 0.2 } }, 15, 0.2] call BCT_waitUntil;
-bcombat_player_squad_halt_cover = true;
+bcombat_allow_player_group_halt_cover = true;
 _halted = [{ ([_grp] call bcombat_fnc_group_halt_state) select 0 }, 15, 0.2] call BCT_waitUntil;
 [_settled && _halted, "G fixture: the squad should be halted again with the member settled"] call BCT_assertTrue;
 [[{ doStop _sub; }] call _try, "", "G: a member the player told to stop should stay"] call BCT_assertEqual;
@@ -168,7 +168,7 @@ _halted = [{ ([_grp] call bcombat_fnc_group_halt_state) select 0 }, 15, 0.2] cal
 bcombat_fnc_is_player_led = _origIsPlayerLed;
 BCT_fakePlayerLeader = nil;
 bcombat_allow_halt_cover = _savedAllow;
-bcombat_player_squad_halt_cover = _savedPlayerHalt;
+bcombat_allow_player_group_halt_cover = _savedPlayerHalt;
 bcombat_allow_player_group_cover = _savedPlayerCover;
 bcombat_allow_smoke_grenades = _savedSmoke;
 bcombat_allow_initiative = _savedInitiative;

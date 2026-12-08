@@ -10,9 +10,9 @@ bcombat_fnc_grenade_shooter = {
 bcombat_fnc_relay_grenade_explosion = {
 	params ["_shooter", "_posASL"];
 
-	if (!bcombat_enable || { !bcombat_allow_hearing } || { isNull _shooter } || { bcombat_allow_hearing_grenade_distance <= 0 }) exitWith {};
+	if (!bcombat_enable || { !bcombat_allow_hearing } || { isNull _shooter } || { bcombat_hearing_grenade_distance <= 0 }) exitWith {};
 	"bcombat_stats_hear_grenade" call bcombat_fnc_increment_player_stat;
-	["bcombat_grenadeExploded", [_shooter, _posASL, bcombat_allow_hearing_grenade_distance]] call CBA_fnc_globalEvent;
+	["bcombat_grenadeExploded", [_shooter, _posASL, bcombat_hearing_grenade_distance]] call CBA_fnc_globalEvent;
 };
 
 bcombat_fnc_danger = {

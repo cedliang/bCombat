@@ -3,12 +3,12 @@
 // invulnerable enemy. Expected kinds: "" (fires on the move, keeps walking), "short" (one burst, ends by itself),
 // "full" (the long-standing pause). The speed cap must come back unchanged every time.
 private _savedDetail = bcombat_degradation_distance;
-private _savedOverwatch = bcombat_stop_overwatch;
-private _savedOverwatchMode = bcombat_stop_overwatch_mode;
+private _savedOverwatch = bcombat_allow_overwatch;
+private _savedOverwatchMode = bcombat_overwatch_mode;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
-bcombat_stop_overwatch = true;
-bcombat_stop_overwatch_mode = 0;
+bcombat_allow_overwatch = true;
+bcombat_overwatch_mode = 0;
 
 // P0: the on-the-move predicate.
 private _p0Grp = createGroup [west, true];
@@ -152,7 +152,7 @@ private _cases = [
 	{ deleteVehicle _x; } forEach _objs;
 } forEach _cases;
 
-bcombat_stop_overwatch = _savedOverwatch;
-bcombat_stop_overwatch_mode = _savedOverwatchMode;
+bcombat_allow_overwatch = _savedOverwatch;
+bcombat_overwatch_mode = _savedOverwatchMode;
 bcombat_degradation_distance = _savedDetail;
 bcombat_player_positions_until = -1;

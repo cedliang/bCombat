@@ -84,8 +84,9 @@ bcombat_fnc_unstuck_unit = {
 
 bcombat_fnc_can_chase_pos = {
 	params ["_unit", "_pos"];
+	if (!bcombat_allow_pursuit) exitWith { false };
 	private _wp = (group _unit) call bcombat_fnc_group_get_waypoint;
-	[_unit, _pos, _wp, bcombat_waypointless_chase_radius] call bcombat_fnc_unit_can_inspect_pos
+	[_unit, _pos, _wp, bcombat_waypointless_pursuit_radius] call bcombat_fnc_unit_can_inspect_pos
 		&& { (_wp select 3) || { _unit distance2D _pos <= (bcombat_targeting_max_distance select (combatMode _unit == "RED")) } }
 };
 
@@ -93,7 +94,7 @@ bcombat_fnc_try_chase_target = {
 	params ["_unit", "_enemy"];
 
 	if (
-		bcombat_allow_targeting
+		bcombat_allow_pursuit
 		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { canFire _unit }
 		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
@@ -126,7 +127,7 @@ bcombat_fnc_try_cqb_radar = {
 
 	if (
 		!isNull _enemy
-		&& { bcombat_cqb_radar }
+		&& { bcombat_allow_cqb_radar }
 		&& { [_unit] call bcombat_fnc_is_in_detail_range }
 		&& { _unit distance _enemy < (bcombat_cqb_radar_max_distance * 1.1) }
 		&& { random 1 <= (_unit skill "general") }
@@ -161,13 +162,7 @@ bcombat_fnc_try_combat_actions = {
 	};
 
 	if (!_throwGrenade && { !_holdingCover }) then {
-		if (bcombat_allow_fast_move) then {
-			[_unit] call bcombat_fnc_fast_move;
-		};
-
-		if (bcombat_allow_tightened_formation) then {
-			[_unit] call bcombat_fnc_fall_into_formation;
-		};
+		[_unit] call bcombat_fnc_fast_move;
 	};
 };
 

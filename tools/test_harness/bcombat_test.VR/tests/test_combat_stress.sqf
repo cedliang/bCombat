@@ -5,7 +5,7 @@
 private _savedDegrade = bcombat_degradation_distance;
 private _savedDangerMax = bcombat_danger_max_distance;
 private _savedCoverRadius = bcombat_cover_radius;
-private _savedCqb = bcombat_cqb_radar;
+private _savedCqb = bcombat_allow_cqb_radar;
 private _savedGrenades = bcombat_allow_grenades;
 private _savedSmoke = bcombat_allow_smoke_grenades;
 
@@ -13,7 +13,7 @@ bcombat_degradation_distance = -1;
 bcombat_danger_max_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_cover_radius = [40, 25];
-bcombat_cqb_radar = true;
+bcombat_allow_cqb_radar = true;
 bcombat_allow_grenades = true;
 bcombat_allow_smoke_grenades = true;
 
@@ -201,7 +201,7 @@ BCT_stress_shots = nil;
 bcombat_degradation_distance = _savedDegrade;
 bcombat_danger_max_distance = _savedDangerMax;
 bcombat_cover_radius = _savedCoverRadius;
-bcombat_cqb_radar = _savedCqb;
+bcombat_allow_cqb_radar = _savedCqb;
 bcombat_allow_grenades = _savedGrenades;
 bcombat_allow_smoke_grenades = _savedSmoke;
 bcombat_player_positions_until = -1;

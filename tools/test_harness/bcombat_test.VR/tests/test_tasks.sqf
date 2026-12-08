@@ -361,9 +361,9 @@ removeAllWeapons _t3Leader;
 [_t3Enemy1, 8] call BCT_waitUnitInit;
 [_t3Enemy2, 8] call BCT_waitUnitInit;
 
-private _savedOverwatchMode = bcombat_stop_overwatch_mode;
+private _savedOverwatchMode = bcombat_overwatch_mode;
 private _savedDegradeT3 = bcombat_degradation_distance;
-bcombat_stop_overwatch_mode = 1;
+bcombat_overwatch_mode = 1;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 
@@ -638,7 +638,7 @@ deleteVehicle _t3CoverHouse;
 bcombat_cover_radius = _savedCoverRadT3;
 bcombat_penalty_bullet = _savedPenaltyBulletT3;
 bcombat_allow_smoke_grenades = _savedAllowSmokeT3;
-bcombat_stop_overwatch_mode = _savedOverwatchMode;
+bcombat_overwatch_mode = _savedOverwatchMode;
 bcombat_degradation_distance = _savedDegradeT3;
 bcombat_player_positions_until = -1;
 

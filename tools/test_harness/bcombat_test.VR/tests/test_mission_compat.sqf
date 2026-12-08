@@ -238,15 +238,27 @@ private _within = _wpUnit getPos [450, 90];
 [[_wpUnit, _within] call bcombat_fnc_can_chase_pos, "default waypointless chase should allow 450m"] call BCT_assertTrue;
 [[_wpUnit, _wpUnit getPos [550, 90]] call bcombat_fnc_can_chase_pos, "default waypointless chase should reject 550m"] call BCT_assertFalse;
 [[_wpUnit, _within] call bcombat_fnc_unit_can_inspect_pos, "450m exceeds the investigation range"] call BCT_assertFalse;
-private _radius = bcombat_waypointless_chase_radius;
-bcombat_waypointless_chase_radius = 300;
+private _radius = bcombat_waypointless_pursuit_radius;
+bcombat_waypointless_pursuit_radius = 300;
 [[_wpUnit, _within] call bcombat_fnc_can_chase_pos, "configured 300m radius should reject 450m"] call BCT_assertFalse;
-bcombat_waypointless_chase_radius = _radius;
-bcombat_allow_waypointless_chase = false;
+bcombat_waypointless_pursuit_radius = _radius;
+bcombat_allow_waypointless_pursuit = false;
 [_wpUnit, _sound, 3] call bcombat_fnc_investigate;
 [isNil { _wpUnit getVariable "bcombat_investigate_time" }, "disabled waypointless movement should block nearby scouts"] call BCT_assertTrue;
 [[_wpUnit, _within] call bcombat_fnc_can_chase_pos, "disabled waypointless chase should reject an in-range target"] call BCT_assertFalse;
-bcombat_allow_waypointless_chase = true;
+bcombat_allow_waypointless_pursuit = true;
+
+// 6a2. bcombat_allow_pursuit is independent of bcombat_allow_targeting.
+private _savedAllowTargeting = bcombat_allow_targeting;
+private _savedAllowChase = bcombat_allow_pursuit;
+bcombat_allow_targeting = false;
+bcombat_allow_pursuit = true;
+[[_wpUnit, _within] call bcombat_fnc_can_chase_pos, "disabling bcombat_allow_targeting must not disable bcombat_allow_pursuit"] call BCT_assertTrue;
+bcombat_allow_targeting = true;
+bcombat_allow_pursuit = false;
+[[_wpUnit, _within] call bcombat_fnc_can_chase_pos, "disabling bcombat_allow_pursuit must block pursuit even when bcombat_allow_targeting is true"] call BCT_assertFalse;
+bcombat_allow_targeting = _savedAllowTargeting;
+bcombat_allow_pursuit = _savedAllowChase;
 
 // 6b. Defensive waypoints block pursuit even with explicit slack.
 {
@@ -335,6 +347,72 @@ _fmUnit forceSpeed 0;
 [_fmUnit] call bcombat_fnc_fast_move;
 [getForcedSpeed _fmUnit, 0, "fast_move must preserve a mission forceSpeed 0 cap"] call BCT_assertEqual;
 
+// --- 8. Player-led auto-targeting gate (bcombat_allow_player_group_targeting) ---
+private _origIsPlayerLed = bcombat_fnc_is_player_led;
+private _savedAllowPlTgt = bcombat_allow_player_group_targeting;
+private _savedAllowTgt8 = bcombat_allow_targeting;
+
+private _ptGrp = createGroup [west, true];
+private _ptLdr = _ptGrp createUnit ["B_Soldier_F", [4620, 2000, 0], [], 0, "NONE"];
+private _ptSub = _ptGrp createUnit ["B_Soldier_F", [4625, 2000, 0], [], 0, "NONE"];
+private _ptEnemy = [east, [4625, 2090, 0]] call BCT_spawnUnit;
+private _ptEnemy2 = [east, [4645, 2090, 0]] call BCT_spawnUnit;
+{
+	_x allowDamage false;
+	_x allowFleeing 0;
+	[_x, 8] call BCT_waitUnitInit;
+} forEach [_ptLdr, _ptSub, _ptEnemy, _ptEnemy2];
+_ptLdr disableAI "ALL";
+_ptEnemy disableAI "ALL";
+_ptEnemy2 disableAI "ALL";
+_ptGrp setBehaviour "COMBAT";
+_ptGrp setCombatMode "YELLOW";
+[{ unitCombatMode _ptSub == "YELLOW" }, 3, 0.05] call BCT_waitUntil;
+_ptSub reveal [_ptEnemy, 4];
+_ptSub reveal [_ptEnemy2, 4];
+_ptSub doTarget objNull;
+[{ isNull (assignedTarget _ptSub) }, 2, 0.05] call BCT_waitUntil;
+
+BCT_fakePlayerLeaderTgt = _ptLdr;
+bcombat_fnc_is_player_led = {
+	params [["_u", objNull, [objNull]]];
+	!isNull _u && { leader _u == BCT_fakePlayerLeaderTgt }
+};
+
+bcombat_allow_targeting = true;
+bcombat_allow_player_group_targeting = false;
+[[_ptSub] call bcombat_fnc_can_auto_target, "player-led auto-target must be blocked when bcombat_allow_player_group_targeting is false"] call BCT_assertFalse;
+// Suppress must not leak doTarget on player-led units when opted out.
+[_ptSub, _ptEnemy, 0.5] call bcombat_fnc_suppress;
+[isNull (assignedTarget _ptSub), "bcombat_fnc_suppress must not assign a target on player-led AI when bcombat_allow_player_group_targeting is false"] call BCT_assertTrue;
+[_ptSub] call bcombat_fnc_lof_retire_suppress;
+
+bcombat_allow_player_group_targeting = true;
+[[_ptSub] call bcombat_fnc_can_auto_target, "player-led auto-target should be allowed when enabled and no target is assigned"] call BCT_assertTrue;
+
+// Explicit player ~2 Target must not be overwritten while alive.
+_ptSub doTarget _ptEnemy2;
+[{ assignedTarget _ptSub == _ptEnemy2 }, 2, 0.05] call BCT_waitUntil;
+[[_ptSub] call bcombat_fnc_can_auto_target, "player-led auto-target must not overwrite an alive assignedTarget"] call BCT_assertFalse;
+_ptSub doTarget objNull;
+[{ isNull (assignedTarget _ptSub) }, 2, 0.05] call BCT_waitUntil;
+
+// Player-stopped subordinate must not auto-target.
+doStop _ptSub;
+[{ currentCommand _ptSub == "STOP" }, 2, 0.05] call BCT_waitUntil;
+[[_ptSub] call bcombat_fnc_can_auto_target, "player-led auto-target must yield to a player STOP order"] call BCT_assertFalse;
+_ptSub doFollow _ptLdr;
+[{ currentCommand _ptSub != "STOP" }, 2, 0.05] call BCT_waitUntil;
+
+// Master bcombat_allow_targeting=false blocks player-led auto-targeting too.
+bcombat_allow_targeting = false;
+[[_ptSub] call bcombat_fnc_can_auto_target, "master bcombat_allow_targeting=false must block player-led auto-targeting"] call BCT_assertFalse;
+
+bcombat_fnc_is_player_led = _origIsPlayerLed;
+BCT_fakePlayerLeaderTgt = nil;
+bcombat_allow_player_group_targeting = _savedAllowPlTgt;
+bcombat_allow_targeting = _savedAllowTgt8;
+
 bcombat_degradation_distance = _savedDegrade;
 bcombat_danger_max_distance = _savedDangerMax;
 bcombat_cover_radius = _savedCoverRadius;
@@ -348,5 +426,6 @@ bcombat_player_positions_until = -1;
 	_atkUnitYes, _atkGrpYes,
 	_skUnit, _skArUnit,
 	_wpUnit, _wpEnemy, _wpGrp,
-	_fmLeader, _fmUnit, _fmGrp
+	_fmLeader, _fmUnit, _fmGrp,
+	_ptLdr, _ptSub, _ptEnemy, _ptEnemy2, _ptGrp
 ]] call BCT_cleanup;

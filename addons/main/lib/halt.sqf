@@ -4,7 +4,7 @@
 // Halt posture (roadmap A5, the "no movement command" answer of §2.4): once a squad has halted in combat, each
 // soldier that stands in the open takes a position in cover near its formation slot, facing the threat it perceives,
 // and holds it until the squad moves on. The leader does the same around its own position. With
-// bcombat_player_squad_halt_cover (roadmap A10, default off) a player's squad does too, once the player has stood a
+// bcombat_allow_player_group_halt_cover (roadmap A10, default off) a player's squad does too, once the player has stood a
 // while; the player itself is never moved. This file only decides
 // when and where: the move, the stop, the hold and the hand-back are the cover activity's (task_move_to_cover, the A8
 // hold in lib/owner.sqf and task_rejoin), and a halt hold's own releases live in bcombat_fnc_cover_exit_reason.
@@ -52,7 +52,7 @@ bcombat_fnc_halt_try = {
 	if !(
 		[_unit] call bcombat_fnc_is_ai_unit
 		&& { behaviour _unit == "COMBAT" }
-		&& { bcombat_player_squad_halt_cover || { !([_unit] call bcombat_fnc_is_player_led) } }
+		&& { bcombat_allow_player_group_halt_cover || { !([_unit] call bcombat_fnc_is_player_led) } }
 		&& { !([_unit] call bcombat_fnc_has_task) }
 		&& { [_unit, bcombat_task_prio_initiative, "move"] call bcombat_fnc_owner_may_act }
 		&& { vectorMagnitude (velocity _unit) < 0.5 }

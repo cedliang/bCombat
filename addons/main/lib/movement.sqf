@@ -33,33 +33,6 @@ bcombat_fnc_is_stopped = {
 	_unit getVariable ["bcombat_fire_stopped", false] && { [_unit] call bcombat_fnc_has_task }
 };
 
-bcombat_fnc_fall_into_formation = {
-	params [["_unit", objNull, [objNull]]];
-
-	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith {};
-
-	private _leader = formLeader _unit;
-
-	if (
-		[_unit] call bcombat_fnc_can_reposition
-		&& { _unit != _leader }
-		&& { [_unit] call bcombat_fnc_in_formation }
-		&& { [_unit, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act }
-	) then {
-		private _dest = expectedDestination _unit;
-		if (_dest isNotEqualTo []) then {
-			private _pos = _dest select 0;
-			if (_unit distance _pos > bcombat_tightened_formation_max_distance) then {
-				private _target = [_unit, _leader] call bcombat_fnc_cover_handback_target;
-				if (!isNull _target) then {
-					_unit doWatch objNull;
-					_unit doFollow _target;
-				};
-			};
-		};
-	};
-};
-
 bcombat_fnc_fast_move = {
 	params [["_unit", objNull, [objNull]]];
 
@@ -221,7 +194,7 @@ bcombat_fnc_unit_can_inspect_pos = {
 	_wpdata params ["_wpPos", "_wpRadius", "_wpType", "_done"];
 	if (combatMode (group _unit) in ["GREEN", "BLUE"]) exitWith { false };
 	if (_done) exitWith {
-		bcombat_allow_waypointless_chase && { _unit distance2D _pos <= _waypointlessRadius }
+		bcombat_allow_waypointless_pursuit && { _unit distance2D _pos <= _waypointlessRadius }
 	};
 
 	if !(_wpType in ["MOVE", "SAD", "DESTROY"]) exitWith { false };
@@ -277,7 +250,7 @@ bcombat_fnc_leash_area = {
 // is not the squad moving off either. The epoch goes up whenever the halt breaks: the leader stops being still, or
 // the current waypoint changes (index, count or position), so a hold taken during one halt can tell that the squad has
 // moved on since.
-// A player leader (roadmap A10, only with bcombat_player_squad_halt_cover) is still from the moment it stands
+// A player leader (roadmap A10, only with bcombat_allow_player_group_halt_cover) is still from the moment it stands
 // (below 0.5 m/s) until it has walked bcombat_halt_player_break metres from where it stood, and the squad counts as
 // halted after bcombat_halt_player_settle seconds of that: a player stands still for many reasons, and shifts about
 // while it waits. With the setting off a player's group is never halted.
@@ -299,7 +272,7 @@ bcombat_fnc_group_halt_state = {
 		&& { isNull objectParent _ldr }
 		&& {
 			if (_player) exitWith {
-				bcombat_player_squad_halt_cover
+				bcombat_allow_player_group_halt_cover
 				&& {
 					if (_since >= 0 && { _stood isNotEqualTo [] }) then {
 						_ldr distance2D _stood < bcombat_halt_player_break

@@ -6,8 +6,8 @@
 private _savedDangerMax = bcombat_danger_max_distance;
 private _savedDegrade = bcombat_degradation_distance;
 private _savedCoverRadius = bcombat_cover_radius;
-private _savedFancy = bcombat_fancy_moves;
-private _savedFancyFreq = bcombat_fancy_moves_frequency;
+private _savedFancy = bcombat_allow_prone_rolls;
+private _savedFancyFreq = bcombat_prone_roll_chance;
 private _savedAllowSmoke = bcombat_allow_smoke_grenades;
 
 bcombat_danger_max_distance = -1;
@@ -525,8 +525,8 @@ deleteVehicle _t6Cnc;
 // =========================================================================
 // T6.3: Prone roll safety (garrisoned / PATH-locked unit must NOT play roll anim)
 // =========================================================================
-bcombat_fancy_moves = true;
-bcombat_fancy_moves_frequency = 1;
+bcombat_allow_prone_rolls = true;
+bcombat_prone_roll_chance = 1;
 [_t6Unit] call bcombat_fnc_suppression_end;
 (group _t6Unit) setCombatMode "BLUE";
 _t6Unit setUnitPos "DOWN";
@@ -824,8 +824,8 @@ bcombat_allow_player_group_cover = _savedAllowPlayerCover;
 bcombat_danger_max_distance = _savedDangerMax;
 bcombat_degradation_distance = _savedDegrade;
 bcombat_cover_radius = _savedCoverRadius;
-bcombat_fancy_moves = _savedFancy;
-bcombat_fancy_moves_frequency = _savedFancyFreq;
+bcombat_allow_prone_rolls = _savedFancy;
+bcombat_prone_roll_chance = _savedFancyFreq;
 bcombat_allow_smoke_grenades = _savedAllowSmoke;
 bcombat_player_positions_until = -1;
 

@@ -8,7 +8,7 @@ private _savedSupDist = +bcombat_suppressive_fire_distance;
 private _savedSupDur = +bcombat_suppressive_fire_duration;
 private _savedFireBack = bcombat_allow_fire_back;
 private _savedFireBackGrp = bcombat_allow_fire_back_group;
-private _savedCqb = bcombat_cqb_radar;
+private _savedCqb = bcombat_allow_cqb_radar;
 private _savedAllowCover = bcombat_allow_cover;
 private _savedAllowSmoke = bcombat_allow_smoke_grenades;
 private _savedWestInd = west getFriend independent;
@@ -355,7 +355,7 @@ _shooter reveal [_cqbEnemyClear, 4];
 _shooter setSkill ["general", 1];
 _shooter setVariable ["bcombat_suppression_level", 0];
 _mate setPosATL [4200, 4220, 0]; // blocks _enemy, leaves _cqbEnemyClear clear!
-bcombat_cqb_radar = true;
+bcombat_allow_cqb_radar = true;
 _geoGrp setCombatMode "YELLOW";
 BCT_cqbShooter = _shooter;
 BCT_cqbSelected = objNull;
@@ -391,7 +391,7 @@ bcombat_fnc_task_set = _origTaskCqb;
 [isNull BCT_cqbSelected, "CQB must hold fire when only visible enemy is LOF-blocked"] call BCT_assertTrue;
 BCT_cqbShooter = nil;
 BCT_cqbSelected = nil;
-bcombat_cqb_radar = false;
+bcombat_allow_cqb_radar = false;
 _mate setPosATL [4215, 4220, 0];
 
 // bcombat_fnc_suppress: visible clear, blocked visible, behind-wall fresh memory clear vs blocked
@@ -1210,7 +1210,7 @@ bcombat_suppressive_fire_distance = _savedSupDist;
 bcombat_suppressive_fire_duration = _savedSupDur;
 bcombat_allow_fire_back = _savedFireBack;
 bcombat_allow_fire_back_group = _savedFireBackGrp;
-bcombat_cqb_radar = _savedCqb;
+bcombat_allow_cqb_radar = _savedCqb;
 bcombat_allow_cover = _savedAllowCover;
 bcombat_allow_smoke_grenades = _savedAllowSmoke;
 west setFriend [independent, _savedWestInd];
