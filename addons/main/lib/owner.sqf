@@ -274,11 +274,15 @@ bcombat_fnc_owner_on_command_changed = {
 
 // True when bCombat's own order still stands: no busy command (HEAL, GET IN, ...) and, if the unit moves,
 // the planned destination is _destination. A mission or player order that replaced it fails this check.
+// _attackKeeps (roadmap A12): an engine ATTACK does not replace the move. The cover move goes first; the ATTACK stays
+// the soldier's command underneath and resumes once the move has ended.
 bcombat_fnc_owner_move_intact = {
-	params ["_unit", "_destination"];
+	params ["_unit", "_destination", ["_attackKeeps", false]];
 
 	if ([_unit] call bcombat_fnc_is_command_busy) exitWith { false };
-	!(currentCommand _unit in ["MOVE", "ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"]) || {
+	private _cmd = currentCommand _unit;
+	if (_attackKeeps && { _cmd in bcombat_engine_attack_commands }) exitWith { true };
+	!(_cmd in ["MOVE", "ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"]) || {
 		(expectedDestination _unit) params [["_planned", []], ["_mode", ""]];
 		_mode == "DoNotPlan" || { _planned isNotEqualTo [] && { _planned distance2D _destination <= 2 } }
 	}
@@ -393,10 +397,11 @@ bcombat_fnc_cover_claim_move = {
 };
 
 bcombat_fnc_cover_issue_move = {
-	params ["_unit", "_pos", ["_stance", "Up"]];
+	params ["_unit", "_pos", ["_stance", "Up"], ["_via", "doMove"]];
 	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
 	_cover set ["issuedMove", _pos];
 	_cover set ["moveStance", _stance];
+	_cover set ["via", _via];
 	_cover deleteAt "inHop";
 };
 
@@ -455,6 +460,7 @@ bcombat_fnc_cover_end_move = {
 	_cover deleteAt "movingTo";
 	_cover deleteAt "issuedMove";
 	_cover deleteAt "moveStance";
+	_cover deleteAt "via";
 	_cover deleteAt "hopStance";
 	_cover deleteAt "inHop";
 	if !("move" in (_record get "claims")) then {

@@ -1091,8 +1091,12 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 		&& { [_unit, "move"] call bcombat_fnc_owner_holds }
 		&& { [_unit] call bcombat_fnc_is_ai_unit }
 		&& { [_unit] call bcombat_fnc_can_reposition }
-		&& { currentCommand _unit == "MOVE" }
-		&& { [_unit, _issuedMove] call bcombat_fnc_owner_move_intact }
+		&& {
+			(currentCommand _unit == "MOVE" && { [_unit, _issuedMove] call bcombat_fnc_owner_move_intact })
+			// A moveTo under an engine ATTACK (roadmap A12) runs on under the ATTACK until a doStop ends it (VR probe,
+			// December 2026); the STOP stays buried under the ATTACK for task_rejoin's hand-back to clear.
+			|| { ([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo" && { [_unit] call bcombat_fnc_in_engine_attack } && { !([_unit] call bcombat_fnc_is_command_busy) } }
+		}
 	) then {
 		// Atomic, as on arrival: an order given between the doStop and its note would be taken for bCombat's STOP.
 		isNil {
@@ -1102,6 +1106,8 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 		_stopped = true;
 	};
 	[_unit, "cover ended"] call bcombat_fnc_hop_stop;
+	// A moveTo's travel watched the cover spot (bcombat_fnc_cover_travel); stop staring at it.
+	if (([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo" && { local _unit } && { alive _unit }) then { _unit doWatch objNull; };
 	// The task logs its own ending; a preempted one cannot.
 	if (_preempted && { _moving }) then {
 		[_unit, "cover", "abandoned", ["none", "doStop"] select _stopped, _reason] call bcombat_fnc_owner_log;
@@ -1292,6 +1298,31 @@ bcombat_fnc_task_fire = {
 	[_unit, _thisScript] call bcombat_fnc_task_self_clear;
 };
 
+// Extra travel time for a cover move carried by moveTo, whose start lags a doMove's (up to ~9 s in VR under load).
+bcombat_cover_attack_extra_time = 8;
+// How many times a cover moveTo is given again after the engine ATTACK's planning replaced it.
+bcombat_cover_attack_reasserts = 4;
+
+// Sends a cover move's travel leg to _pos and records it. Returns how: "doMove", or "moveTo" for a soldier under an
+// engine ATTACK (roadmap A12), whose doMove the engine buries under the ATTACK without moving him (VR probe, December
+// 2026: 0/9 do/command variants moved an ATTACK subordinate; moveTo did, 20/20, starting 0.7-9 s later, fastest with
+// the soldier told to look where he goes). The ATTACK stays his command underneath and resumes once the move ends.
+bcombat_fnc_cover_travel = {
+	params ["_unit", "_pos", ["_stance", "Up"]];
+
+	if ([_unit] call bcombat_fnc_in_engine_attack) exitWith {
+		[_unit, _pos, _stance, "moveTo"] call bcombat_fnc_cover_issue_move;
+		_unit doWatch (_pos vectorAdd [0, 0, 1.5]);
+		_unit moveTo _pos;
+		[_unit, "move", ["MOVE", _pos]] call bcombat_fnc_owner_note_issued;
+		"moveTo"
+	};
+	[_unit, _pos, _stance] call bcombat_fnc_cover_issue_move;
+	_unit doMove _pos;
+	[_unit, "move", ["MOVE", _pos]] call bcombat_fnc_owner_note_issued;
+	"doMove"
+};
+
 bcombat_fnc_task_move_to_cover = {
 	params ["_unit", "_task", "_priority", "_args"];
 	_args params [["_cover", []], ["_threat", objNull], ["_trigger", ""]];
@@ -1336,9 +1367,20 @@ bcombat_fnc_task_move_to_cover = {
 	private _coverClass = if (_hasMetaMap) then { _coverMeta getOrDefault ["class", "hard"] } else { "hard" };
 	private _coverHeight = if (_hasMetaMap) then { _coverMeta getOrDefault ["height", "full"] } else { "full" };
 
-	// Arrival: on the spot, or near it and already in cover from the threat.
+	// Arrival: on the spot, or near it and already in cover from the threat. A moveTo (under an engine ATTACK, roadmap
+	// A12) completes or stops short of its point (VR, December 2026: mostly 1.3-2.7 m, once 3.7 m), and nothing can
+	// carry the soldier the rest of the way, so completing or standing near the spot is an arrival.
+	private _startDist = _unit distance _pos;
 	private _isArrived = {
 		private _d = _unit distance _pos;
+		if (
+			([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo"
+			&& {
+				(_d <= 2.8 && { moveToCompleted _unit || { vectorMagnitude (velocity _unit) < 0.3 && { _d <= _startDist - 1 } } })
+				// It can also complete farther off (VR: 3.7 m): near enough when the cover already hides him there.
+				|| { _d <= 4 && { moveToCompleted _unit } && { _threatASL isNotEqualTo [] } && { ([_unit, _threatASL, _threat] call bcombat_fnc_unit_in_cover) select 0 } }
+			}
+		) exitWith { true };
 		if (_threatASL isNotEqualTo []) then {
 			_d <= 1.0 || { _d <= 2.2 && { ([_unit, _threatASL, _threat] call bcombat_fnc_unit_in_cover) select 0 } }
 		} else {
@@ -1433,9 +1475,7 @@ bcombat_fnc_task_move_to_cover = {
 		private _stance = ["Middle", "Up"] select (_d > 12 || { stance _u == "PRONE" });
 		_u setUnitPosWeak _stance;
 		_u setVariable ["bcombat_stance", _stance];
-		[_u, _p, _stance] call bcombat_fnc_cover_issue_move;
-		_u doMove _p;
-		[_u, "move", ["MOVE", _p]] call bcombat_fnc_owner_note_issued;
+		[_u, _p, _stance] call bcombat_fnc_cover_travel;
 		_ho set [0, "move"];
 		true
 	};
@@ -1504,6 +1544,11 @@ bcombat_fnc_task_move_to_cover = {
 	private _reached = _hopResult != "" && { (_hopHandoff select 0) == "stop" || { call _isArrived } };
 	private _canFinish = [_unit] call bcombat_fnc_is_ai_unit && { [_unit, _pos] call bcombat_fnc_can_move_to_cover };
 	private _snapOrder = false;
+	private _attackTook = false;
+	private _attackSwitched = false;
+	private _reasserts = 0;
+	private _reassertNext = 0;
+	private _moveToAt = time;
 	if (!_reached && { _canFinish }) then {
 		_travelUntil = time + ([10, 20 + random 10] select ((_cover select 2) == 1));
 		private _travelStarted = false;
@@ -1514,10 +1559,8 @@ bcombat_fnc_task_move_to_cover = {
 				_unit setUnitPosWeak "Up";
 				_unit setVariable ["bcombat_stance", "Up"];
 			};
-			[_unit, _pos, _moveStance] call bcombat_fnc_cover_issue_move;
 			_travelStarted = currentCommand _unit != "STOP";
-			_unit doMove _pos;
-			[_unit, "move", ["MOVE", _pos]] call bcombat_fnc_owner_note_issued;
+			[_unit, _pos, _moveStance] call bcombat_fnc_cover_travel;
 		} else {
 			_travelStarted = currentCommand _unit != "STOP";
 			_moveObserved = currentCommand _unit == "MOVE";
@@ -1529,8 +1572,13 @@ bcombat_fnc_task_move_to_cover = {
 			case (_hopWhy in ["disabled", "too far", "too short", "indoor", "in cover"]): { format ["%1 m", round (_unit distance2D _pos)] };
 			default { format ["%1 m, no hop (%2)", round (_unit distance2D _pos), _hopWhy] };
 		};
-		[_unit, "cover", "moving", "doMove", _moveReason] call bcombat_fnc_owner_log;
+		[_unit, "cover", "moving", [_unit, "via", "doMove"] call bcombat_fnc_cover_field, _moveReason] call bcombat_fnc_owner_log;
 		if (_speedCap < 0 && { getForcedSpeed _unit == _speedCap }) then { _unit forceSpeed 20; };
+		// A moveTo starts later than a doMove (bcombat_fnc_cover_travel): give it the extra start-up time.
+		if (([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo") then {
+			_attackSwitched = true;
+			_travelUntil = _travelUntil + bcombat_cover_attack_extra_time;
+		};
 
 		// The snap (roadmap C3): near the cover, a doMove that makes no headway after its start-up, or that is under
 		// fire (where the planner holds it), hands the rest to a hop into the cover. Once per move: a snap that does
@@ -1559,11 +1607,41 @@ bcombat_fnc_task_move_to_cover = {
 				};
 				private _done = !([_unit] call bcombat_fnc_is_ai_unit)
 					|| { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
-					|| { !([_unit, _pos] call bcombat_fnc_owner_move_intact) }
+					|| { !([_unit, _pos, true] call bcombat_fnc_owner_move_intact) }
 					|| { _travelStarted && { currentCommand _unit == "STOP" } }
 					|| { _moveObserved && { currentCommand _unit == "" } }
 					|| { time >= _travelUntil }
 					|| { call _isArrived };
+				// Roadmap A12: an engine ATTACK given during the doMove buries it and the soldier stands; the move goes on
+				// as a moveTo, once.
+				if (!_done && { !_attackSwitched } && { ([_unit, "via", ""] call bcombat_fnc_cover_field) == "doMove" } && { [_unit] call bcombat_fnc_in_engine_attack }) then {
+					_attackTook = true;
+					_done = true;
+				};
+				// The ATTACK's own planning sends the soldier on moves of its own, which replace the cover moveTo (VR,
+				// December 2026: expectedDestination jumps to the attack's point and the soldier turns back), and now and
+				// then a moveTo never starts (a stance change under way). Cover comes first: the moveTo is given again when
+				// it was replaced, or when the soldier has made no headway for 3 s, at most bcombat_cover_attack_reasserts
+				// times, 1.5 s apart.
+				if (
+					!_done && { time >= _reassertNext } && { _reasserts < bcombat_cover_attack_reasserts }
+					&& { ([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo" }
+					&& { [_unit] call bcombat_fnc_in_engine_attack }
+					&& {
+						(expectedDestination _unit) params [["_ep", []]];
+						(_ep isEqualType [] && { count _ep >= 2 } && { (_ep distance2D _pos) > 2.5 })
+						|| { time - _progT >= 3 && { time - _moveToAt >= 3 } }
+					}
+				) then {
+					_reasserts = _reasserts + 1;
+					_reassertNext = time + 1.5;
+					_moveToAt = time;
+					_unit doWatch (_pos vectorAdd [0, 0, 1.5]);
+					_unit moveTo _pos;
+					if (_reasserts == 1) then {
+						[_unit, "cover", "moving", "moveTo", "given again"] call bcombat_fnc_owner_log;
+					};
+				};
 				if (
 					!_done && { !_snapUsed } && { time >= _snapNext }
 					&& { time - _issuedAt >= _snapDelay }
@@ -1593,6 +1671,18 @@ bcombat_fnc_task_move_to_cover = {
 				};
 				_done
 			};
+			if (_attackTook) then {
+				_attackTook = false;
+				_attackSwitched = true;
+				_moveToAt = time;
+				[_unit, _pos, [_unit, "moveStance", "Up"] call bcombat_fnc_cover_field] call bcombat_fnc_cover_travel;
+				[_unit, "cover", "moving", "moveTo", format ["%1 m, engine attack", round (_unit distance2D _pos)]] call bcombat_fnc_owner_log;
+				_travelUntil = _travelUntil + bcombat_cover_attack_extra_time;
+				_moveObserved = false;
+				_progPos = getPosASL _unit;
+				_progT = time;
+				_travelling = true;
+			};
 			if (count _snapPlan > 0) then {
 				_snapUsed = true;
 				private _plan = _snapPlan;
@@ -1606,7 +1696,7 @@ bcombat_fnc_task_move_to_cover = {
 				} else {
 					_hopResult = _ended;
 					if ((_hopHandoff select 0) == "move") then {
-						[_unit, "cover", "moving", "doMove", format ["%1 m after hop (%2)", round (_unit distance2D _pos), _ended]] call bcombat_fnc_owner_log;
+						[_unit, "cover", "moving", [_unit, "via", "doMove"] call bcombat_fnc_cover_field, format ["%1 m after hop (%2)", round (_unit distance2D _pos), _ended]] call bcombat_fnc_owner_log;
 						if (_speedCap < 0 && { getForcedSpeed _unit == _speedCap }) then { _unit forceSpeed 20; };
 						_travelStarted = currentCommand _unit != "STOP";
 						_moveObserved = currentCommand _unit == "MOVE";
@@ -1617,10 +1707,8 @@ bcombat_fnc_task_move_to_cover = {
 					} else {
 						// Fallback if hop ended without _hopOnEnd replacing the move (e.g. solo unit not yet arrived).
 						if ((_hopHandoff select 0) != "stop" && { !(call _isArrived) } && { [_unit] call bcombat_fnc_is_ai_unit } && { [_unit, _pos] call bcombat_fnc_can_move_to_cover }) then {
-							[_unit, _pos] call bcombat_fnc_cover_issue_move;
-							_unit doMove _pos;
-							[_unit, "move", ["MOVE", _pos]] call bcombat_fnc_owner_note_issued;
-							[_unit, "cover", "moving", "doMove", format ["%1 m after hop (%2)", round (_unit distance2D _pos), _ended]] call bcombat_fnc_owner_log;
+							private _via = [_unit, _pos] call bcombat_fnc_cover_travel;
+							[_unit, "cover", "moving", _via, format ["%1 m after hop (%2)", round (_unit distance2D _pos), _ended]] call bcombat_fnc_owner_log;
 							if (_speedCap < 0 && { getForcedSpeed _unit == _speedCap }) then { _unit forceSpeed 20; };
 							_travelStarted = currentCommand _unit != "STOP";
 							_moveObserved = currentCommand _unit == "MOVE";
@@ -1649,7 +1737,7 @@ bcombat_fnc_task_move_to_cover = {
 			_ownsMove = if ((_hopHandoff select 0) == "stop") then {
 				!([_unit] call bcombat_fnc_is_command_busy) && { currentCommand _unit != "MOVE" }
 			} else {
-				[_unit, _pos] call bcombat_fnc_owner_move_intact
+				[_unit, _pos, true] call bcombat_fnc_owner_move_intact
 			};
 			_canFinish = [_unit] call bcombat_fnc_is_ai_unit && { [_unit, _pos] call bcombat_fnc_can_move_to_cover };
 			_reached = (_hopHandoff select 0) == "stop" || { call _isArrived };
@@ -1704,6 +1792,10 @@ bcombat_fnc_task_move_to_cover = {
 		};
 		if (_why == "") then { _why = "cannot finish"; };
 		[_unit, "cover", "abandoned", _stopOutcome, _why] call bcombat_fnc_owner_log;
+		// Roadmap A12: a move an engine ATTACK slowed down may try again after 2 s, not after evasive cover's 10 s.
+		if (_why in ["timed out", "not reached"] && { [_unit] call bcombat_fnc_in_engine_attack }) then {
+			_unit setVariable ["bcombat_move_to_cover_checktime", time + 1];
+		};
 	};
 	if (_arrived) then {
 		_unit setVariable ["bcombat_cover_meta", [getPosASL _unit, _cover param [1, objNull], _coverClass, _coverHeight, _threatASL, time]];
