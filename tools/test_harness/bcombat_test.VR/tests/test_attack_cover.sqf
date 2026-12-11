@@ -101,13 +101,20 @@ _k1 setVariable ["bcombat_owner_log", []];
 private _k1Moving = [{ [_k1, "moving", "moveTo"] call _logHas }, 3, 0.05] call BCT_waitUntil;
 [_k1Moving, format ["K1 the move should run as a moveTo (cmd=%1 log=%2)", currentCommand _k1, [_k1] call BCT_ownerEntries]] call BCT_assertTrue;
 private _k1Trace = [];
+private _k1NoMarker = [];
 private _k1Done = [{
+	// The dev overlay must mark the cover spot for the whole move (Cedric's playtest, December 2026).
+	if ([_k1] call bcombat_fnc_cover_moving) then {
+		private _mi = ([_k1] call bcombat_fnc_debug_unit_sample) param [2, []];
+		if !(_mi isEqualType [] && { (_mi param [1, ""]) in ["cover", "cover moveTo", "hop"] }) then { _k1NoMarker pushBack [time toFixed 1, _mi]; };
+	};
 	(expectedDestination _k1) params [["_ep", []], ["_em", ""]];
 	if (count _k1Trace < 60) then { _k1Trace pushBack format ["%1:%2/%3/%4/v%5/c%6f%7/%8", time toFixed 1, currentCommand _k1, _em, (if (_ep isEqualType [] && { count _ep >= 2 }) then { _ep distance2D _k1Dest } else { -1 }) toFixed 1, (vectorMagnitude velocity _k1) toFixed 1, moveToCompleted _k1, moveToFailed _k1, (_k1 distance2D _k1Dest) toFixed 1]; };
 	!([_k1] call bcombat_fnc_has_task)
 }, 30, 0.5] call BCT_waitUntil;
 if !(_k1Done && { [_k1, "holding"] call _logHas || { [_k1, "arrived"] call _logHas } }) then { { diag_log format ["[A12 K1 trace] %1", _x]; } forEach _k1Trace; };
 [_k1Done && { [_k1, "holding"] call _logHas || { [_k1, "arrived"] call _logHas } }, format ["K1 the soldier should arrive (%1 m, log=%2 trace=%3)", (_k1 distance2D _k1Dest) toFixed 1, [_k1] call BCT_ownerEntries, _k1Trace]] call BCT_assertTrue;
+[_k1NoMarker isEqualTo [], format ["K1 the overlay should mark the cover spot throughout the move (gaps=%1)", _k1NoMarker]] call BCT_assertTrue;
 [!([_k1, "abandoned", "", "order replaced"] call _logHas), format ["K1 the ATTACK must not count as an order that replaced the move (log=%1)", [_k1] call BCT_ownerEntries]] call BCT_assertTrue;
 [[_k1] call _restored, "K1 TARGET/AUTOTARGET must be back after the move"] call BCT_assertTrue;
 // The hold ends (its deadlines moved into the past); the hand-back clears the buried STOP and the ATTACK goes on.
