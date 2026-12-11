@@ -11,6 +11,8 @@
 //   wCovMove   cover moves requested per west soldier (decision log "requested")
 //   wCovArr    cover moves that arrived (decision log "holding" or "arrived") per west soldier
 //   wCovRepl   cover moves abandoned as "order replaced" per west soldier
+//   wCovLost   cover moves abandoned short of the spot ("moveTo fell short", "timed out", "not reached") per west
+//              soldier: mostly the engine ATTACK winning the tug-of-war over a cover moveTo
 //   wShots     rounds fired per west soldier
 //   eShots     rounds fired per east soldier
 //   wAlive, eAlive  soldiers alive at the end (damage scenario only)
@@ -101,7 +103,7 @@ private _eastDy = 180;
 
 	BCB_shots = createHashMap;
 	BCB_lastShot = createHashMap;
-	// Per west soldier: [alive samples, attack, exposed, attack+exposed+still, idle, cover moves, arrivals, replaced]
+	// Per west soldier: [alive samples, attack, exposed, attack+exposed+still, idle, cover moves, arrivals, replaced, lost]
 	private _stats = createHashMap;
 	private _startY = createHashMap;
 	private _logSeen = createHashMap;
@@ -111,7 +113,7 @@ private _eastDy = 180;
 		{ _x reveal [leader (_e select 0), 2]; } forEach _w;
 		{ _x reveal [leader (_w select 0), 2]; } forEach _e;
 		{
-			_stats set [netId _x, [0, 0, 0, 0, 0, 0, 0, 0]];
+			_stats set [netId _x, [0, 0, 0, 0, 0, 0, 0, 0, 0]];
 			_startY set [netId _x, (getPosATL _x) select 1];
 			_logSeen set [netId _x, time];
 		} forEach _w;
@@ -137,6 +139,7 @@ private _eastDy = 180;
 						if (_phase == "requested") then { _st set [5, (_st select 5) + 1]; };
 						if (_phase in ["holding", "arrived"]) then { _st set [6, (_st select 6) + 1]; };
 						if (_phase == "abandoned" && { _reason == "order replaced" }) then { _st set [7, (_st select 7) + 1]; };
+						if (_phase == "abandoned" && { _reason in ["moveTo fell short", "timed out", "not reached"] }) then { _st set [8, (_st select 8) + 1]; };
 					} forEach _log;
 				};
 				if (alive _u) then {
@@ -156,7 +159,7 @@ private _eastDy = 180;
 	{
 		_x params ["_w", "_e", "_objs", "_base"];
 		private _trial = _forEachIndex;
-		private _sum = [0, 0, 0, 0, 0, 0, 0, 0];
+		private _sum = [0, 0, 0, 0, 0, 0, 0, 0, 0];
 		private _adv = 0;
 		private _wShots = 0;
 		{
@@ -178,6 +181,7 @@ private _eastDy = 180;
 			["wCovMove", ((_sum select 5) / _nw) toFixed 2],
 			["wCovArr", ((_sum select 6) / _nw) toFixed 2],
 			["wCovRepl", ((_sum select 7) / _nw) toFixed 2],
+			["wCovLost", ((_sum select 8) / _nw) toFixed 2],
 			["wShots", (_wShots / _nw) toFixed 1],
 			["eShots", (_eShots / count _e) toFixed 1]
 		];
