@@ -569,7 +569,7 @@ bcombat_fnc_bullet_incoming = {
 					};
 					_unit setVariable ["bcombat_suppression_level", _newLevel];
 					[_unit, _newLevel] call bcombat_fnc_suppression;
-					if (_prevPenalty <= 5) then {
+					if (_penalty > 5 && { _prevPenalty <= 5 }) then {
 						[_unit, _shooter] call bcombat_fnc_danger;
 					};
 					_win set [2, _proximity];
