@@ -118,7 +118,7 @@ bcombat_fnc_eh_hit = {
 	[_unit, 11, bcombat_penalty_wounded, time + 5 + random 5, time + 10 + random 5, time + 15 + random 15, _enemy] call bcombat_fnc_fsm_trigger;
 
 	if (
-		_cover in ["", "stay"]
+		_cover in ["", "stay", "press"]
 		&& { _isEnemy }
 		&& { !([_unit] call bcombat_fnc_is_command_busy) }
 		&& { [_unit] call bcombat_fnc_may_open_fire }

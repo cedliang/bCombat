@@ -145,7 +145,8 @@ bcombat_fnc_react_smoke = {
 	_throwSmoke
 };
 
-// Returns "stay", "continue", "move", "smoke", or "" when another reaction may be useful.
+// Returns "stay", "continue", "move", "smoke", "press" (cover was found, but carrying on scored higher: no smoke for a
+// run he declined, return fire still welcome), or "" when another reaction may be useful.
 // Native events compare short, hard-cover options. Explicit cover requests use the configured search radii.
 // _trigger names the request in the decision log; it defaults to "incoming fire" or "request". _proximity is the
 // pass distance of the incoming round (-1 unknown), which picks the move's intent (roadmap A1).
@@ -340,12 +341,14 @@ bcombat_fnc_evasive_cover = {
 	if ((_best select 0) in ["stay", "continue"]) exitWith { [_best select 0, _coverTerms] call _keep };
 	[_unit, _best select 0, _options, _coverTerms, [_drive, _pressure]] call bcombat_fnc_cover_decision_note;
 	if ((_best select 0) != "cover") exitWith {
-		// Pressing on by choice (it beat cover the soldier could have taken) starts the hysteresis.
-		if (!isNil "_cover" && { (_best select 1) > 0 }) then { _unit setVariable ["bcombat_cover_press_at", time]; };
+		// Pressing on by choice (it beat cover the soldier could have taken) starts the hysteresis and says so, so the
+		// caller does not throw smoke for the run he declined. Without any cover found, the old "" stands.
+		private _result = ["", "press"] select (!isNil "_cover");
+		if (_result == "press") then { _unit setVariable ["bcombat_cover_press_at", time]; };
 		if (_incoming) then {
-			_unit setVariable ["bcombat_evasive_cover", ["", _shooter, _baseASL, time + 1, "", _destination]];
+			_unit setVariable ["bcombat_evasive_cover", [_result, _shooter, _baseASL, time + 1, "", _destination]];
 		};
-		""
+		_result
 	};
 
 	// A longer exposed run can wait if the existing smoke reaction is viable. Not toward a spot chosen to fire from
@@ -684,7 +687,7 @@ bcombat_fnc_bullet_react = {
 			&& { !([_unit] call bcombat_fnc_is_command_busy) }
 			&& { [_unit, _shooter, _dist] call bcombat_fnc_react_smoke };
 
-		if (!_throwSmoke && { _cover in ["", "stay"] }) then {
+		if (!_throwSmoke && { _cover in ["", "stay", "press"] }) then {
 			[_unit, _shooter, _visible, _dist, _speed, _ang, _isSilenced] call bcombat_fnc_react_return_fire;
 		};
 	};

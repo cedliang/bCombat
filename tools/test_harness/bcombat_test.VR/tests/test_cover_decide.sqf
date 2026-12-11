@@ -6,7 +6,8 @@
 //   U3: press is never above 0 without drive (the old rule: any cover found wins); with drive it rises with boldness
 //       and alertness; at full pressure it sinks below any cover; the hold after a choice to press fades.
 //   D1: a soldier at drive 0 (no ATTACK) under light fire still takes the cover behind him.
-//   D2: a bold attacker under light fire presses on rather than backtrack to that same cover.
+//   D2: a bold attacker under light fire presses on rather than backtrack to that same cover, and says "press" (so the
+//       caller throws no smoke for the run he declined).
 //   D3: the same attacker under heavy fire breaks off to it.
 //   D4: an attacker under light fire takes cover ahead of him on his attack line.
 // D1-D4 stub bcombat_fnc_in_engine_attack for their subject, so the drive does not hang on the engine's ATTACK timing
@@ -76,6 +77,7 @@ _p setVariable ["bcombat_cover_press_at", time - bcombat_cover_press_hold_time -
 [[_p, 1, 0] call bcombat_fnc_cover_press_utility, _calm, 0.001, "U3: the hold should fade"] call BCT_assertNear;
 _p setVariable ["bcombat_cover_press_at", time];
 [[_p, 0, 0] call bcombat_fnc_cover_press_utility, 0, 0.001, "U3: the hold should not apply without drive"] call BCT_assertNear;
+[([_p, 0.25, 0] call bcombat_fnc_cover_press_utility) - 0.25 * _calm, 0.25 * bcombat_cover_press_hold, 0.5, "U3: the hold should scale with the drive"] call BCT_assertNear;
 
 // --- D1-D4: live decisions. A standing soldier 60 m south of a revealed, harmless enemy, a concrete barrier 8 m
 // behind him (D1-D3) or ahead of him (D4).
@@ -121,7 +123,7 @@ private _decide = {
 };
 private _cases = [
 	["D1", [7700, 7700, 0], -8, 0.5, false, 30, "move", "cover"],
-	["D2", [7800, 7700, 0], -8, 1, true, 10, "", "press"],
+	["D2", [7800, 7700, 0], -8, 1, true, 10, "press", "press"],
 	["D3", [7900, 7700, 0], -8, 1, true, 80, "move", "cover"],
 	["D4", [8000, 7700, 0], 8, 0.5, true, 10, "move", "cover"]
 ];

@@ -52,8 +52,9 @@ bcombat_cover_press_drive = 25;
 bcombat_cover_press_bold = 15;
 bcombat_cover_press_alert = 10;
 bcombat_cover_press_pressure = 80;
-// Hysteresis: a soldier who chose to press on keeps up to bcombat_cover_press_hold extra points for it, fading over
-// bcombat_cover_press_hold_time seconds, so the next round does not flip him into a run he just declined.
+// Hysteresis: a soldier who chose to press on keeps up to drive' x bcombat_cover_press_hold extra points for it, fading
+// over bcombat_cover_press_hold_time seconds, so the next round does not flip him into a run he just declined. Scaled by
+// the drive like the rest of press, so a formation mover (drive 0.25) holds little.
 bcombat_cover_press_hold = 10;
 bcombat_cover_press_hold_time = 5;
 
@@ -102,7 +103,7 @@ bcombat_fnc_cover_press_utility = {
 		private _alert = ([_unit] call bcombat_fnc_alertness) / 100;
 		_push = _drive * (bcombat_cover_press_drive + bcombat_cover_press_bold * _bold + bcombat_cover_press_alert * _alert);
 		private _since = time - (_unit getVariable ["bcombat_cover_press_at", -1e6]);
-		_push = _push + bcombat_cover_press_hold * ((1 - _since / bcombat_cover_press_hold_time) max 0);
+		_push = _push + _drive * bcombat_cover_press_hold * ((1 - _since / bcombat_cover_press_hold_time) max 0);
 	};
 	_push - bcombat_cover_press_pressure * _pressure
 };

@@ -207,7 +207,7 @@ bcombat_fnc_cover_score = {
 	private _extraExposure = if (_incoming) then { 1.5 * ((_travelDist - 14) max 0) } else { 0 };
 	private _vertical = _verticalWeight * _deltaZ;
 	private _slot = [_candASL, _formSlot] call bcombat_fnc_cover_slot_cost;
-	if (_terms isEqualType createHashMap) then {
+	if !(_terms isEqualType 0) then {
 		{ _terms set _x; } forEach [
 			["base", _base], ["bonus", _extraBonus], ["travel", -_travelDist], ["exposure", -_extraExposure],
 			["direction", _direction], ["vertical", -_vertical], ["slot", -_slot]
