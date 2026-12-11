@@ -79,14 +79,24 @@ bcombat_fnc_react_safe_ambush = {
 		private _until = _grp getVariable ["bcombat_ambush_until", 0];
 		_grp setVariable ["bcombat_ambush_until", time + 30];
 		if (time < _until) exitWith {};
+		// Only the soldier under fire is suppressed. Squadmates are surprised, not shot at: they get alertness and
+		// the same stance window, and keep their accuracy (roadmap D1).
 		{
 			if (local _x) then {
 				private _mid = time + 15 + random 15;
 				private _max = time + 30 + random 30;
-				if (_deferReaction && { _x == _unit }) then {
-					[_x, bcombat_penalty_safe_mode, time, _mid, _max] call bcombat_fnc_suppression_accumulate;
-				} else {
-					[_x, 15, bcombat_penalty_safe_mode, time, _mid, _max, _shooter] call bcombat_fnc_fsm_trigger;
+				switch (true) do {
+					case (_x == _unit && { _deferReaction }): {
+						[_x, bcombat_penalty_safe_mode, time, _mid, _max] call bcombat_fnc_suppression_accumulate;
+					};
+					case (_x == _unit): {
+						[_x, 15, bcombat_penalty_safe_mode, time, _mid, _max, _shooter] call bcombat_fnc_fsm_trigger;
+					};
+					case (bcombat_alert_ambush > 0): {
+						([_x, _shooter] call bcombat_fnc_get_threat_anchor) params ["_ok", "_anchorASL", "_error"];
+						[_x, bcombat_alert_ambush, "ambush", [[], _anchorASL] select _ok, [-1, _error] select _ok] call bcombat_fnc_alert_raise;
+						[_x, 15, 0, time, _mid, _max, _shooter] call bcombat_fnc_fsm_trigger;
+					};
 				};
 			};
 		} forEach units _grp;

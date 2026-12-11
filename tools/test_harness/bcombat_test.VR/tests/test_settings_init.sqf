@@ -30,8 +30,14 @@ if (isDedicated) then {
 
 // 4. Key gameplay defaults previously duplicated with conflicting values in bcombat.sqf.
 [bcombat_allow_reveal, "bcombat_allow_reveal default should be true"] call BCT_assertTrue;
-[bcombat_penalty_scream, 0, "bcombat_penalty_scream default should be 0"] call BCT_assertEqual;
-[bcombat_penalty_enemy_close, 0, "bcombat_penalty_enemy_close default should be 0"] call BCT_assertEqual;
+[bcombat_alert_scream, 0, "bcombat_alert_scream default should be 0"] call BCT_assertEqual;
+[bcombat_alert_enemy_close, 0, "bcombat_alert_enemy_close default should be 0"] call BCT_assertEqual;
+// Roadmap D1: perception events moved from suppression penalties to alertness.
+[bcombat_alert_contact, 25, "bcombat_alert_contact default should be 25"] call BCT_assertEqual;
+[bcombat_alert_casualty, 25, "bcombat_alert_casualty default should be 25"] call BCT_assertEqual;
+{
+	[isNil _x, format ["removed %1 setting should be nil", _x]] call BCT_assertTrue;
+} forEach ["bcombat_penalty_enemy_contact", "bcombat_penalty_enemy_close", "bcombat_penalty_casualty", "bcombat_penalty_scream"];
 [isNil "bcombat_damage_multiplier", "bcombat_damage_multiplier should be removed (nil)"] call BCT_assertTrue;
 [isNil "bcombat_allow_friendly_capped_damage", "bcombat_allow_friendly_capped_damage should be removed (nil)"] call BCT_assertTrue;
 [isNil "bcombat_friendly_fire_max_damage", "bcombat_friendly_fire_max_damage should be removed (nil)"] call BCT_assertTrue;

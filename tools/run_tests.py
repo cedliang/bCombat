@@ -101,6 +101,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_halt_cover_rules": 11.5,
     "test_cover_intents": 11.0,
     "test_suppression_fsm": 11.0,
+    "test_alertness": 8.0,
     "test_mp_hearing": 7.5,
     "test_evasive_cover": 7.0,
     "test_fire_bearing": 6.0,
