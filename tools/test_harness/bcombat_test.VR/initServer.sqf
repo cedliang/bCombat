@@ -16,7 +16,7 @@ private _tests = [
 	["test_settings_init", "tests\test_settings_init.sqf"],
 	["test_degradation", "tests\test_degradation.sqf"],
 	["test_danger_queue", "tests\test_danger_queue.sqf"],
-	["test_native_cause9", "tests\test_native_cause9.sqf"],
+	["test_bullet_sensor", "tests\test_bullet_sensor.sqf"],
 	["test_evasive_cover", "tests\test_evasive_cover.sqf"],
 	["test_suppression_fsm", "tests\test_suppression_fsm.sqf"],
 	["test_alertness", "tests\test_alertness.sqf"],
@@ -52,7 +52,9 @@ private _tests = [
 	["test_c3_hop_guards", "tests\test_c3_hop_guards.sqf"],
 	["test_c3_hop_extensions", "tests\test_c3_hop_extensions.sqf"],
 	["test_cover_slot", "tests\test_cover_slot.sqf"],
-	["test_attack_cover", "tests\test_attack_cover.sqf"]
+	["test_attack_cover", "tests\test_attack_cover.sqf"],
+	["test_evade_posture", "tests\test_evade_posture.sqf"],
+	["test_grenade_evade", "tests\test_grenade_evade.sqf"]
 ];
 
 // Opt-in A/B benchmarks for `run_tests.py ab`. They measure behaviour and are never part of the

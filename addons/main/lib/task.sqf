@@ -997,6 +997,9 @@ bcombat_fnc_task_rejoin = {
 	// The hold stands while every condition below is false. The first one that is true names the release in
 	// the decision log.
 	private _releaseWhy = switch (true) do {
+		// An enemy grenade is near: hand back now, never hold the soldier in bCombat's STOP beside it (roadmap F2).
+		// First, so that a cover move the grenade cut short logs the grenade, not "move ended".
+		case ([_unit] call bcombat_fnc_grenade_evading): { "grenade" };
 		case (_holdUntil < 0): { "move ended" };
 		case (!_inScope): { "out of scope" };
 		case (!_hasBuriedStop): {
@@ -1057,6 +1060,13 @@ bcombat_fnc_task_rejoin = {
 				_issued = "doMove prior move";
 			};
 		};
+	};
+	// Beside a grenade, never keep the STOP: follow the leader even if it is stopped, or the soldier's own lead
+	// (roadmap F2).
+	if (_nobodyToFollow && { _releaseWhy == "grenade" }) then {
+		_follow = [_unit] call bcombat_fnc_grenade_follow_target;
+		_issued = ["doFollow leader", "doFollow self"] select (_follow == _unit);
+		_nobodyToFollow = false;
 	};
 	// Nobody free to follow: everyone it could follow is stopped. Keep bCombat's STOP and the hold, and hand back on
 	// a later tick, when the squad moves again, rather than leave the soldier in a STOP nobody releases.

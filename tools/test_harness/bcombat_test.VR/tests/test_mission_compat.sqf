@@ -144,7 +144,7 @@ call bcombat_fnc_maintenance_tick;
 [speedMode _spdGrp, "LIMITED", "maintenance_tick must preserve group speedMode LIMITED"] call BCT_assertEqual;
 
 _spdUnit setVariable ["bcombat_suppression_time", -999];
-[_spdUnit, _escShooter, getPosATL _spdUnit] call bcombat_fnc_bullet_incoming;
+[_spdUnit, _escShooter, getPosATL _spdUnit, 4] call bcombat_fnc_bullet_incoming;
 [speedMode _spdGrp, "LIMITED", "bullet_incoming must preserve group speedMode LIMITED"] call BCT_assertEqual;
 [_spdUnit] call bcombat_fnc_suppression_end;
 

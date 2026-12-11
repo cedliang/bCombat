@@ -173,43 +173,21 @@ bcombat_fnc_process_danger_queue = {
 		[0, 0, 0, 0, "s"],															// 6 DCDeadBody
 		[bcombat_alert_scream, 0, 0, 60 + random 30, "a"],							// 7 DCScream
 		[0, 0, 0, 0, "s"],															// 8 DCCanFire
-		[0, 0, 0, 0, "s"],															// 9 DCBulletClose (handled via bullet_incoming)
+		[0, 0, 0, 0, "s"],															// 9 DCBulletClose (ignored: the Suppressed EH, roadmap B1)
 		[bcombat_alert_enemy_close, 0, 15 + random 15, 60 + random 30, "a"]		// 10 DCVehicleThreat
 	];
 
-	// Priority order across danger causes 0..10 (Cause 9 is handled separately and excluded from _ret).
+	// Priority order across danger causes 0..10 (Cause 9 is ignored and excluded from _ret).
 	private _priors = [20, 4, 8, 3, 5, 12, 1, 0, 15, -1, 6];
 	private _selectedPriority = -1;
 
 	{
 		_x params [["_cause", -1, [0]], ["_dangerPos", [0, 0, 0], [[]]], ["_dangerUntil", 0, [0]], ["_enemy", objNull, [objNull]]];
 
+		// Cause 9 (DCBulletClose) is not a sensor: the Suppressed EH carries every close pass (roadmap B1).
+		if (_cause == 9) then { continue; };
+
 		private _hash = format ["%1-%2", _enemy, _cause];
-
-		// Native close-bullet suppression (danger cause 9 / DCBulletClose).
-		// Policy: intentionally dispatched before bcombat_danger_max_distance because a bullet
-		// passing within meters of _unit is inherently local regardless of shooter distance.
-		// Deduplicated per (enemy, cause), invoked synchronously to prevent scheduler races,
-		// and excluded from open-fire _ret. Player-proximity LOD is enforced in bullet_incoming.
-		if (_cause == 9) then {
-			if (!isNull _enemy && { _processed find _hash == -1 }) then {
-				_processed pushBack _hash;
-
-				if (bcombat_debug_enable && { 1 in bcombat_debug_levels }) then {
-					private _msg = format [
-						"bcombat_fnc_process_danger_queue() - Unit=%1, Enemy=%2, Cause=9, distance1=%3, distance2=%4",
-						_unit,
-						_enemy,
-						_unit distance _enemy,
-						_unit distance _dangerPos
-					];
-					[_msg, 1] call bcombat_fnc_debug;
-				};
-
-				[_unit, _enemy, _dangerPos] call bcombat_fnc_bullet_incoming;
-			};
-			continue;
-		};
 
 		private _priority = if (_cause >= 0) then { _priors param [_cause, -1] } else { -1 };
 

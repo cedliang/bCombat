@@ -619,8 +619,7 @@ bcombat_allow_smoke_grenades = false;
 _t3CoverUnit setVariable ["bcombat_suppression_time", -999];
 _t3CoverUnit setVariable ["bcombat_move_to_cover_checktime", -999];
 
-[_t3CoverUnit, _t3CoverShooter, getPosATL _t3CoverUnit] call bcombat_fnc_bullet_incoming;
-// A Cause-9-only window (unknown proximity) reacts once the T9 measured-proximity grace expires.
+[_t3CoverUnit, _t3CoverShooter, getPosATL _t3CoverUnit, 4] call bcombat_fnc_bullet_incoming;
 [{ ([_t3CoverUnit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover" }, 1.5, 0.05] call BCT_waitUntil;
 
 [[_t3CoverUnit] call bcombat_fnc_task_get_name, "bcombat_fnc_task_move_to_cover", "bullet_incoming should dispatch task_move_to_cover before applying prone lock"] call BCT_assertEqual;

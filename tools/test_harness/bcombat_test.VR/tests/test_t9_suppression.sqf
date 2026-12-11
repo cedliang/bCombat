@@ -1,6 +1,6 @@
 // T9 Contract Tests (V01-V08):
-// Proximity suppression (Suppressed + Cause-9 coalescing), three-tier cover classification,
-// callback-order-independent reaction choice, cover-sensitive recovery pacing & zero-rate honor,
+// Proximity suppression (the Suppressed EH as the only sensor, roadmap B1; one window per burst), three-tier cover
+// classification, the window's single reaction, cover-sensitive recovery pacing & zero-rate honor,
 // native getSuppression calibration, open rifleman return fire (<= 35), and suppressive burst
 // targeting, direction & lifetime with and without opt-in T7 LOF safety.
 
@@ -22,7 +22,7 @@ bcombat_player_positions_until = -1;
 private _cleanupItems = [];
 
 // ============================================================================
-// V01: Dual-source proximity, callback ordering, multi-shooter, ammo filter, detail range
+// V01: Single-source proximity, one window per burst, multi-shooter, ammo filter, detail range
 // ============================================================================
 private _v1Unit = [west, [5200, 2000, 0]] call BCT_spawnUnit;
 private _v1Enemy1 = [east, [5200, 2040, 0]] call BCT_spawnUnit;
@@ -53,49 +53,29 @@ bcombat_allow_smoke_grenades = false;
 bcombat_allow_fire_back = false;
 bcombat_dev_mode = true;
 
-// Order A: Cause 9 arrives first (-1), then Suppressed arrives (0.5m).
-private _lvlOrderA = -1;
-private _bullets2DeltaA = -1;
-isNil {
-	[_v1Unit] call bcombat_fnc_suppression_end;
-	_v1Unit setVariable ["bcombat_suppression_time", -999];
-	_v1Unit setVariable ["bcombat_bullet_last_window", nil];
-	private _beforeStat = bcombat_stats getOrDefault ["bcombat_stats_incoming_bullets2", 0];
-	[_v1Unit, _v1Enemy1, getPosATL _v1Enemy1] call bcombat_fnc_bullet_incoming;
-	[_v1Unit, 0.5, _v1Enemy1, _v1Enemy1, objNull, "B_65x39_Caseless"] call bcombat_fnc_eh_suppressed;
-	_lvlOrderA = _v1Unit getVariable ["bcombat_suppression_level", -1];
-	_bullets2DeltaA = (bcombat_stats getOrDefault ["bcombat_stats_incoming_bullets2", 0]) - _beforeStat;
-};
-
-// Order B: Suppressed arrives first (0.5m), then Cause 9 arrives (-1).
-private _lvlOrderB = -1;
-private _bullets2DeltaB = -1;
+// One sensor (roadmap B1): a Suppressed pass opens one window and reacts once; a farther pass inside the same
+// window and a call without a pass distance change nothing.
+private _lvlOne = -1;
+private _lvlRepeat = -1;
+private _lvlNoDist = -1;
+private _bullets2DeltaOne = -1;
 isNil {
 	[_v1Unit] call bcombat_fnc_suppression_end;
 	_v1Unit setVariable ["bcombat_suppression_time", -999];
 	_v1Unit setVariable ["bcombat_bullet_last_window", nil];
 	private _beforeStat = bcombat_stats getOrDefault ["bcombat_stats_incoming_bullets2", 0];
 	[_v1Unit, 0.5, _v1Enemy1, _v1Enemy1, objNull, "B_65x39_Caseless"] call bcombat_fnc_eh_suppressed;
+	_lvlOne = _v1Unit getVariable ["bcombat_suppression_level", -1];
+	[_v1Unit, 3, _v1Enemy1, _v1Enemy1, objNull, "B_65x39_Caseless"] call bcombat_fnc_eh_suppressed;
+	_lvlRepeat = _v1Unit getVariable ["bcombat_suppression_level", -1];
+	_bullets2DeltaOne = (bcombat_stats getOrDefault ["bcombat_stats_incoming_bullets2", 0]) - _beforeStat;
 	[_v1Unit, _v1Enemy1, getPosATL _v1Enemy1] call bcombat_fnc_bullet_incoming;
-	_lvlOrderB = _v1Unit getVariable ["bcombat_suppression_level", -1];
-	_bullets2DeltaB = (bcombat_stats getOrDefault ["bcombat_stats_incoming_bullets2", 0]) - _beforeStat;
+	_lvlNoDist = _v1Unit getVariable ["bcombat_suppression_level", -1];
 };
-
-[_bullets2DeltaA, 1, "V01 Cause9->Suppressed should run full window reaction exactly once"] call BCT_assertEqual;
-[_bullets2DeltaB, 1, "V01 Suppressed->Cause9 should run full window reaction exactly once"] call BCT_assertEqual;
-[_lvlOrderA, _lvlOrderB, "V01 both callback orders should produce identical suppression level"] call BCT_assertEqual;
-[_lvlOrderA > 1, format ["V01 0.5m pass should elevate suppression > 1 (got %1)", _lvlOrderA]] call BCT_assertTrue;
-
-// Missing Suppressed fallback: Cause 9 alone still applies suppression synchronously.
-private _lvlFallback = -1;
-isNil {
-	[_v1Unit] call bcombat_fnc_suppression_end;
-	_v1Unit setVariable ["bcombat_suppression_time", -999];
-	_v1Unit setVariable ["bcombat_bullet_last_window", nil];
-	[_v1Unit, _v1Enemy1, getPosATL _v1Enemy1] call bcombat_fnc_bullet_incoming;
-	_lvlFallback = _v1Unit getVariable ["bcombat_suppression_level", -1];
-};
-[_lvlFallback > 0, format ["V01 Cause-9 alone fallback should elevate suppression (got %1)", _lvlFallback]] call BCT_assertTrue;
+[_bullets2DeltaOne, 1, "V01 two passes inside one window should run the window's reaction exactly once"] call BCT_assertEqual;
+[_lvlOne > 1, format ["V01 0.5m pass should elevate suppression > 1 (got %1)", _lvlOne]] call BCT_assertTrue;
+[_lvlRepeat, _lvlOne, "V01 a farther pass inside the window should not add suppression"] call BCT_assertEqual;
+[_lvlNoDist, _lvlOne, "V01 a call without a pass distance (the retired Cause 9 shape) should be ignored"] call BCT_assertEqual;
 
 // Multi-shooter window: far pass (4.5m) followed by closer pass (0.5m) in same window upgrades monotonically.
 private _lvlFirst = -1;
@@ -264,12 +244,10 @@ BCT_t9_v2HitCount = nil;
 deleteVehicle _v2CenterWall;
 
 // ============================================================================
-// V03: Callback order cannot change the chosen reaction (smoke/cover/return fire enabled)
+// V03: The window's single reaction reads the measured level (smoke/cover/return fire enabled)
 // ============================================================================
-// Live 2.22 probes deliver Cause 9 (unknown proximity) one frame BEFORE Suppressed for the same round.
-// Levels straddle the open-rifleman threshold: neutral Cause-9 pressure lands on 35 (direct fire allowed),
-// the measured 0.5m pass on 42 (direct fire refused, suppressive fire instead). Both orders must make one
-// reaction from the measured level, synchronously once the measured callback has arrived.
+// Levels straddle the open-rifleman threshold: a 4 m pass lands on 35 (direct fire allowed), a 0.5 m pass on 42
+// (direct fire refused, suppressive fire instead). Each window makes one reaction, synchronously.
 private _v3Unit = [west, [5750, 2000, 0], "B_Soldier_F"] call BCT_spawnUnit;
 private _v3Enemy = [east, [5750, 2040, 0], "O_Soldier_F"] call BCT_spawnUnit;
 _cleanupItems append [_v3Unit, _v3Enemy];
@@ -305,10 +283,10 @@ bcombat_allow_lof_safety = false;
 bcombat_suppressive_fire_distance = [20, 300];
 bcombat_penalty_bullet = 6;
 
-// Runs _trials bullet windows in one atomic block; _order 0 = Cause 9 first, 1 = Suppressed first.
-// Returns [mode-2 return fire, suppressive fire, cover moves, levels seen after both callbacks].
+// Runs _trials bullet windows of one _prox pass each in one atomic block.
+// Returns [mode-2 return fire, suppressive fire, cover moves, levels seen after the pass].
 private _v3Run = {
-    params ["_order", "_trials"];
+    params ["_prox", "_trials"];
     // Counter names must not collide with locals of the reaction chain (dynamic scoping; react_cover has _cover).
     private _v3CntM2 = 0;
     private _v3CntSup = 0;
@@ -333,13 +311,7 @@ private _v3Run = {
             _v3Unit setVariable ["bcombat_return_fire_checktime", -100];
             _v3Unit setVariable ["bcombat_move_to_cover_checktime", -999];
             _v3Unit setVariable ["bcombat_smoke_grenades_checktime", -999];
-            if (_order == 0) then {
-                [_v3Unit, _v3Enemy, getPosATL _v3Enemy] call bcombat_fnc_bullet_incoming;
-                [_v3Unit, 0.5, _v3Enemy, _v3Enemy, objNull, "B_65x39_Caseless"] call bcombat_fnc_eh_suppressed;
-            } else {
-                [_v3Unit, 0.5, _v3Enemy, _v3Enemy, objNull, "B_65x39_Caseless"] call bcombat_fnc_eh_suppressed;
-                [_v3Unit, _v3Enemy, getPosATL _v3Enemy] call bcombat_fnc_bullet_incoming;
-            };
+            [_v3Unit, _prox, _v3Enemy, _v3Enemy, objNull, "B_65x39_Caseless"] call bcombat_fnc_eh_suppressed;
             _v3Levels pushBackUnique (_v3Unit getVariable ["bcombat_suppression_level", -1]);
         };
         (group _v3Unit) setCombatMode "BLUE";
@@ -349,31 +321,15 @@ private _v3Run = {
     [_v3CntM2, _v3CntSup, _v3CntCov, _v3Levels]
 };
 
-// Sanity: neutral Cause-9 pressure alone sits on the direct-fire side of the threshold.
-private _v3Neutral = -1;
-isNil {
-    [_v3Unit] call bcombat_fnc_suppression_end;
-    _v3Unit setVariable ["bcombat_skill", 0];
-    _v3Unit setVariable ["bcombat_suppression_level", 30];
-    _v3Unit setVariable ["bcombat_suppression_time", -999];
-    [_v3Unit, _v3Enemy, getPosATL _v3Enemy] call bcombat_fnc_bullet_incoming;
-    _v3Neutral = _v3Unit getVariable ["bcombat_suppression_level", -1];
-    [_v3Unit] call bcombat_fnc_suppression_end;
-};
-[_v3Neutral <= 35, format ["V03 fixture: unknown-proximity Cause 9 should leave level <= 35 (got %1)", _v3Neutral]] call BCT_assertTrue;
-
 private _v3Trials = 12;
-([0, _v3Trials] call _v3Run) params ["_v3M2A", "_v3SupA", "_v3CovA", "_v3LvlA"];
-([1, _v3Trials] call _v3Run) params ["_v3M2B", "_v3SupB", "_v3CovB", "_v3LvlB"];
+([4, 1] call _v3Run) params ["", "", "", "_v3LvlFar"];
+[(_v3LvlFar param [0, 99]) <= 35, format ["V03 fixture: a 4 m pass should leave level <= 35 (got %1)", _v3LvlFar]] call BCT_assertTrue;
+([0.5, _v3Trials] call _v3Run) params ["_v3M2", "_v3Sup", "_v3Cov", "_v3Lvl"];
+[(_v3Lvl param [0, -1]) > 35 && { (_v3Lvl param [0, -1]) <= 50 } && { count _v3Lvl == 1 }, format ["V03 fixture: measured 0.5m pass should land in (35, 50] (got %1)", _v3Lvl]] call BCT_assertTrue;
+[_v3M2, 0, "V03 a 0.5 m pass must not choose direct return fire above the open-rifleman threshold"] call BCT_assertEqual;
+[_v3Sup + _v3Cov, _v3Trials, format ["V03 each window should make exactly one reaction, synchronously (sup=%1 cover=%2)", _v3Sup, _v3Cov]] call BCT_assertEqual;
 
-[_v3LvlA, _v3LvlB, "V03 both callback orders should settle on the same measured level"] call BCT_assertEqual;
-[(_v3LvlA param [0, -1]) > 35 && { (_v3LvlA param [0, -1]) <= 50 }, format ["V03 fixture: measured 0.5m pass should land in (35, 50] (got %1)", _v3LvlA]] call BCT_assertTrue;
-[_v3M2A, 0, "V03 Cause9->Suppressed must not choose direct return fire from the unknown-proximity level"] call BCT_assertEqual;
-[_v3M2B, 0, "V03 Suppressed->Cause9 must not choose direct return fire above the open-rifleman threshold"] call BCT_assertEqual;
-[_v3SupA + _v3CovA, _v3Trials, format ["V03 Cause9->Suppressed should make exactly one reaction per window by the measured callback (sup=%1 cover=%2)", _v3SupA, _v3CovA]] call BCT_assertEqual;
-[_v3SupB + _v3CovB, _v3Trials, format ["V03 Suppressed->Cause9 should make exactly one reaction per window (sup=%1 cover=%2)", _v3SupB, _v3CovB]] call BCT_assertEqual;
-
-// Cause 9 with no Suppressed follow-up (e.g. a pass outside the Suppressed radius) still reacts once, promptly.
+// A sustained stream (passes 0.12 s apart, each its own window) reacts during the burst, not after it.
 BCT_t9_v3Reacts = 0;
 BCT_t9_v3Unit = _v3Unit;
 BCT_t9_v3OrigTaskSet = bcombat_fnc_task_set;
@@ -392,7 +348,7 @@ bcombat_fnc_suppress = {
     _this call BCT_t9_v3OrigSup
 };
 (group _v3Unit) setCombatMode "YELLOW";
-private _v3FbStart = diag_tickTime;
+private _v3StreamStat = bcombat_stats getOrDefault ["bcombat_stats_incoming_bullets2", 0];
 isNil {
     [_v3Unit] call bcombat_fnc_suppression_end;
     _v3Unit setVariable ["bcombat_skill", 0];
@@ -401,51 +357,15 @@ isNil {
     _v3Unit setVariable ["bcombat_return_fire_checktime", -100];
     _v3Unit setVariable ["bcombat_move_to_cover_checktime", -999];
     _v3Unit setVariable ["bcombat_smoke_grenades_checktime", -999];
-    [_v3Unit, _v3Enemy, getPosATL _v3Enemy] call bcombat_fnc_bullet_incoming;
-};
-private _v3FbReacted = [{ BCT_t9_v3Reacts > 0 }, 1.5, 0.02] call BCT_waitUntil;
-private _v3FbLatency = diag_tickTime - _v3FbStart;
-sleep 0.4;
-[_v3FbReacted && { _v3FbLatency <= 0.75 }, format ["V03 Cause 9 alone should still react within the proximity grace (latency=%1)", _v3FbLatency]] call BCT_assertTrue;
-[BCT_t9_v3Reacts, 1, "V03 Cause 9 alone should react exactly once"] call BCT_assertEqual;
-
-// Sustained Cause-9-only stream (> 0.10 s timeout, < 0.25 s grace): new windows must flush the
-// pending unreacted window rather than starving bullet_react until the burst stops.
-BCT_t9_v3Reacts = 0;
-isNil {
-    [_v3Unit] call bcombat_fnc_suppression_end;
-    _v3Unit setVariable ["bcombat_skill", 0];
-    _v3Unit setVariable ["bcombat_suppression_level", 30];
-    _v3Unit setVariable ["bcombat_suppression_time", -999];
-    _v3Unit setVariable ["bcombat_return_fire_checktime", -100];
-    _v3Unit setVariable ["bcombat_move_to_cover_checktime", -999];
-    _v3Unit setVariable ["bcombat_smoke_grenades_checktime", -999];
-};
-for "_s" from 1 to 8 do {
-    [_v3Unit, _v3Enemy, getPosATL _v3Enemy] call bcombat_fnc_bullet_incoming;
-    sleep 0.12;
-};
-private _v3StreamReactsAtStop = BCT_t9_v3Reacts;
-[_v3StreamReactsAtStop > 0, format ["V03 sustained Cause-9-only stream must react during burst (got %1)", _v3StreamReactsAtStop]] call BCT_assertTrue;
-sleep 0.35;
-
-// Cause 9 followed by a measured Suppressed event after the throttle timeout (> 0.10 s) must
-// supersede the pending unmeasured window and react once, not twice.
-BCT_t9_v3Reacts = 0;
-isNil {
-    [_v3Unit] call bcombat_fnc_suppression_end;
-    _v3Unit setVariable ["bcombat_skill", 0];
-    _v3Unit setVariable ["bcombat_suppression_level", 30];
-    _v3Unit setVariable ["bcombat_suppression_time", -999];
-    _v3Unit setVariable ["bcombat_return_fire_checktime", -100];
-    _v3Unit setVariable ["bcombat_move_to_cover_checktime", -999];
-    _v3Unit setVariable ["bcombat_smoke_grenades_checktime", -999];
-    [_v3Unit, _v3Enemy, getPosATL _v3Enemy] call bcombat_fnc_bullet_incoming;
-    _v3Unit setVariable ["bcombat_suppression_time", time - bcombat_incoming_bullet_timeout - 0.02];
     [_v3Unit, 0.5, _v3Enemy, _v3Enemy, objNull, "B_65x39_Caseless"] call bcombat_fnc_eh_suppressed;
 };
-sleep 0.35;
-[BCT_t9_v3Reacts, 1, "V03 late Suppressed after Cause 9 should react once, not double-fire"] call BCT_assertEqual;
+[BCT_t9_v3Reacts, 1, "V03 the first pass of a stream should react at once"] call BCT_assertEqual;
+for "_s" from 1 to 4 do {
+    sleep 0.12;
+    [_v3Unit, 0.5, _v3Enemy, _v3Enemy, objNull, "B_65x39_Caseless"] call bcombat_fnc_eh_suppressed;
+};
+private _v3StreamWindows = (bcombat_stats getOrDefault ["bcombat_stats_incoming_bullets2", 0]) - _v3StreamStat;
+[_v3StreamWindows, 5, "V03 every pass of a stream 0.12 s apart should open (and react in) its own window"] call BCT_assertEqual;
 
 (group _v3Unit) setCombatMode "BLUE";
 bcombat_fnc_task_set = BCT_t9_v3OrigTaskSet;

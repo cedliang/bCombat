@@ -9,10 +9,6 @@ bcombat_lof_units = [];
 bcombat_lof_pfh = -1;
 bcombat_suppress_burst_units = [];
 bcombat_suppress_burst_pfh = -1;
-bcombat_bullet_window_seq = 0;
-// Longest wait for a measured Suppressed pass distance after an unknown-proximity Cause 9 before reacting anyway.
-// On 2.22 dedicated servers, Suppressed for the same round arrives one simulation frame after Cause 9.
-bcombat_bullet_proximity_grace = 0.25;
 // Seconds an evasive "stay" posture (for example prone behind a low barrier) outlasts the last
 // confirming close pass, before normal suppression posture (such as a crouch to fire over it) resumes.
 bcombat_evasive_duck_hold = 3;
@@ -288,7 +284,7 @@ bcombat_fnc_evasive_cover = {
 	private _search = [];
 	if (_incoming) then {
 		// Cap an exposed runner's detour. A short engine-planned step at walking pace is not a run:
-		// COMBAT units often have one queued by the time a Cause-9 window resolves after the T9 grace.
+		// COMBAT units often have one queued when a close pass arrives.
 		// With an uncertain bearing, only consider very close outdoor shelter.
 		private _reach = ((_radius select 0) max (_radius select 1)) max 1;
 		if (_inMotion) then { _reach = _reach min 14; };
@@ -483,18 +479,23 @@ bcombat_fnc_react_watch_six = {
 	} forEach units (group _unit);
 };
 
+// One close pass, from the Suppressed EH (roadmap B1: the only bullet sensor). _proximity is the measured pass
+// distance; a call without one is ignored. The first pass after bcombat_incoming_bullet_timeout opens a window:
+// it accumulates suppression and runs the window's single reaction at once. A closer pass inside the same window
+// (another round of the burst, or another shooter) only raises the penalty to the closer pass's.
 bcombat_fnc_bullet_incoming = {
 	if (canSuspend) exitWith { [bcombat_fnc_bullet_incoming, _this] call CBA_fnc_directCall };
 	params [
 		["_unit", objNull, [objNull]],
 		["_shooter", objNull, [objNull]],
 		["_dangerPos", [0, 0, 0], [[]]],
-		["_measuredProximity", -1, [0]],
+		["_proximity", -1, [0]],
 		["_projectile", objNull, [objNull]]
 	];
 
 	if !(
-		[_unit] call bcombat_fnc_is_ai_unit
+		_proximity >= 0
+		&& { [_unit] call bcombat_fnc_is_ai_unit }
 		&& { [_unit] call bcombat_fnc_is_in_detail_range }
 		&& { _unit != _shooter }
 		&& { [_unit, _shooter] call bcombat_fnc_is_enemy }
@@ -502,27 +503,14 @@ bcombat_fnc_bullet_incoming = {
 
 	"bcombat_stats_incoming_bullets1" call bcombat_fnc_increment_player_stat;
 
-	// Cause 9's _dangerPos is the shooter's position, not the pass point, so its proximity stays unknown (-1).
 	private _dist = _unit distance _shooter;
-	// Roadmap A3: each round the Suppressed EH delivers refreshes where the fire came from, before the window below
-	// reacts to it. A Cause 9 has no projectile.
+	// Roadmap A3: each round refreshes where the fire came from, before the window below reacts to it.
 	if (!isNull _projectile) then { [_unit, _shooter, _projectile, _dist] call bcombat_fnc_fire_bearing_record; };
 	private _penalty = 0;
 	private _lastSupTime = _unit getVariable ["bcombat_suppression_time", -999];
 	private _now = time;
 
 	if (_now - _lastSupTime > bcombat_incoming_bullet_timeout) then {
-		// An earlier Cause-9 window waiting on its proximity grace (0.25 s > 0.10 s timeout)
-		// would be invalidated and starved under a sustained Cause-9-only burst when this new
-		// window overwrites bcombat_bullet_last_window. Resolve it before replacing it (a measured
-		// pass reacts synchronously below, so it supersedes the unmeasured window instead).
-		if (_measuredProximity < 0) then {
-			private _prevWin = _unit getVariable ["bcombat_bullet_last_window", []];
-			if (count _prevWin >= 14 && { !(_prevWin select 12) }) then {
-				[_unit, _prevWin select 11] call bcombat_fnc_bullet_react;
-			};
-		};
-
 		"bcombat_stats_incoming_bullets2" call bcombat_fnc_increment_player_stat;
 		_unit setVariable ["bcombat_suppression_time", _now];
 		_unit setVariable ["bcombat_suppression_threat", [_shooter, _now]];
@@ -534,7 +522,7 @@ bcombat_fnc_bullet_incoming = {
 		private _hdiff = ((getPosASL _shooter) select 2) - ((getPosASL _unit) select 2);
 		private _isSilenced = [_shooter, currentWeapon _shooter] call bcombat_fnc_weapon_is_silenced;
 
-		_penalty = [_unit, _shooter, _coverTier, _dist, _ang, _hdiff, _measuredProximity] call bcombat_fnc_calc_bullet_penalty;
+		_penalty = [_unit, _shooter, _coverTier, _dist, _ang, _hdiff, _proximity] call bcombat_fnc_calc_bullet_penalty;
 
 		private _levelBefore = _unit getVariable ["bcombat_suppression_level", 0];
 		private _distant = _dist > bcombat_danger_distance && { _levelBefore < 10 };
@@ -542,13 +530,10 @@ bcombat_fnc_bullet_incoming = {
 		private _mid = _now + 10 + (if (_distant) then { random 10 } else { random 5 });
 		private _max = _now + 15 + random 15;
 		private _suppressed = [_unit, _penalty, _min, _mid, _max] call bcombat_fnc_suppression_accumulate;
-		private _levelAfterAccum = _unit getVariable ["bcombat_suppression_level", 0];
-		bcombat_bullet_window_seq = bcombat_bullet_window_seq + 1;
-		private _windowId = bcombat_bullet_window_seq;
-		// [time, shooter, proximity, levelBefore, levelAfterAccum, penalty, coverTier, dist, ang, hdiff, suppressed, id, reacted, [visible, speed, silenced]]
+		// [time, shooter, proximity, levelBefore, levelAfterAccum, penalty, coverTier, ang, hdiff, suppressed]
 		_unit setVariable [
 			"bcombat_bullet_last_window",
-			[_now, _shooter, _measuredProximity, _levelBefore, _levelAfterAccum, _penalty, _coverTier, _dist, _ang, _hdiff, _suppressed, _windowId, false, [_visible, _speed, _isSilenced]]
+			[_now, _shooter, _proximity, _levelBefore, _unit getVariable ["bcombat_suppression_level", 0], _penalty, _coverTier, _ang, _hdiff, _suppressed]
 		];
 		[_unit, _shooter, true] call bcombat_fnc_react_safe_ambush;
 		if (_penalty > 5) then { [_unit, _shooter] call bcombat_fnc_danger; };
@@ -557,42 +542,28 @@ bcombat_fnc_bullet_incoming = {
 			[_unit, _shooter] call bcombat_fnc_reveal;
 		};
 
-		// Choose the window's single reaction from its best proximity estimate. A measured pass reacts now.
-		// An unknown-proximity Cause 9 waits for the Suppressed refinement that normally follows a frame later,
-		// or for the grace to expire, so callback order cannot change smoke/cover/return-fire choices.
-		if (_measuredProximity >= 0) then {
-			[_unit, _windowId] call bcombat_fnc_bullet_react;
-		} else {
-			[bcombat_fnc_bullet_react, [_unit, _windowId], bcombat_bullet_proximity_grace] call CBA_fnc_waitAndExecute;
-		};
+		[_unit, _shooter, _proximity, _dist, _ang, _suppressed, _visible, _speed, _isSilenced] call bcombat_fnc_bullet_react;
 	} else {
 		private _win = _unit getVariable ["bcombat_bullet_last_window", []];
-		if (_measuredProximity >= 0 && { count _win >= 14 } && { (_win select 0) == _lastSupTime }) then {
+		if (count _win >= 10 && { (_win select 0) == _lastSupTime }) then {
 			_win params [
-				"_winTime", "_winShooter", "_winProx", "_levelBefore", "_levelAfterAccum",
-				"_prevPenalty", "_winCoverTier", "_winDist", "_winAng", "_winHdiff", "_winSuppressed", "_windowId"
+				"", "_winShooter", "_winProx", "_levelBefore", "_levelAfterAccum", "_prevPenalty",
+				"_coverTier", "_ang", "_hdiff", "_winSuppressed"
 			];
-			if (
-				_winSuppressed
-				&& { _winProx < 0 || { _measuredProximity < _winProx } }
-			) then {
-				private _useCover = _winCoverTier;
-				private _useDist = _winDist;
-				private _useAng = _winAng;
-				private _useHdiff = _winHdiff;
+			if (_winSuppressed && { _proximity < _winProx }) then {
+				// The closer pass may come from another shooter: then cover, bearing and height are its own.
 				if (_shooter != _winShooter) then {
-					_useCover = ([_unit, _shooter] call bcombat_fnc_classify_cover) select 0;
-					_useDist = _dist;
-					_useAng = [_unit, _shooter] call bcombat_fnc_relativeDirTo;
-					_useHdiff = ((getPosASL _shooter) select 2) - ((getPosASL _unit) select 2);
+					_coverTier = ([_unit, _shooter] call bcombat_fnc_classify_cover) select 0;
+					_ang = [_unit, _shooter] call bcombat_fnc_relativeDirTo;
+					_hdiff = ((getPosASL _shooter) select 2) - ((getPosASL _unit) select 2);
 				};
-				_penalty = [_unit, _shooter, _useCover, _useDist, _useAng, _useHdiff, _measuredProximity] call bcombat_fnc_calc_bullet_penalty;
-				private _replaceExact = (_winProx < 0 && { _winShooter == _shooter });
-				if (_replaceExact || { _penalty > _prevPenalty }) then {
+				_penalty = [_unit, _shooter, _coverTier, _dist, _ang, _hdiff, _proximity] call bcombat_fnc_calc_bullet_penalty;
+				if (_penalty > _prevPenalty) then {
 					private _desiredAccum = ((ceil (_levelBefore + ((100 - _levelBefore) * _penalty / 100))) max 0) min 100;
 					private _curLevel = _unit getVariable ["bcombat_suppression_level", 0];
+					// Another event (a hit, an ambush) may have raised the level since: add only the difference.
 					private _newLevel = if (_curLevel == _levelAfterAccum) then {
-						if (_replaceExact) then { _desiredAccum } else { _curLevel max _desiredAccum }
+						_curLevel max _desiredAccum
 					} else {
 						(_curLevel + ((_desiredAccum - _levelAfterAccum) max 0)) min 100
 					};
@@ -601,14 +572,11 @@ bcombat_fnc_bullet_incoming = {
 					if (_penalty > 5 && { _prevPenalty <= 5 }) then {
 						[_unit, _shooter] call bcombat_fnc_danger;
 					};
-					_win set [2, _measuredProximity];
+					_win set [2, _proximity];
 					_win set [4, _desiredAccum];
 					_win set [5, _penalty];
 				};
 			};
-
-			// The measured pass is the best estimate this window will get: resolve a pending Cause-9 reaction now.
-			[_unit, _windowId] call bcombat_fnc_bullet_react;
 		};
 	};
 
@@ -617,7 +585,7 @@ bcombat_fnc_bullet_incoming = {
 			"bcombat_fnc_bullet_incoming() - Unit=%1, shooter=%2, proximity=%3, distance=%4, penalty=%5, skill=%6",
 			_unit,
 			_shooter,
-			_measuredProximity,
+			_proximity,
 			_dist,
 			_penalty,
 			_unit getVariable "bcombat_skill"
@@ -626,21 +594,22 @@ bcombat_fnc_bullet_incoming = {
 	};
 };
 
-// Runs the window's single reaction (smoke -> cover -> return fire, stance dive, group support) once per
-// bullet window, reading the refined suppression level. Stale, superseded, or already-resolved windows are ignored.
+// The window's single reaction (smoke -> cover -> return fire, stance dive, group support), run once when the
+// window opens.
 bcombat_fnc_bullet_react = {
-	params [["_unit", objNull, [objNull]], ["_windowId", -1, [0]]];
+	params [
+		["_unit", objNull, [objNull]],
+		["_shooter", objNull, [objNull]],
+		["_proximity", -1, [0]],
+		["_dist", 0, [0]],
+		["_ang", 0, [0]],
+		["_suppressed", false, [false]],
+		["_visible", false, [false]],
+		["_speed", 0, [0]],
+		["_isSilenced", false, [false]]
+	];
 
-	if (isNull _unit) exitWith {};
-	private _win = _unit getVariable ["bcombat_bullet_last_window", []];
-	if (count _win < 14 || { (_win select 11) != _windowId } || { _win select 12 }) exitWith {};
-	_win set [12, true];
-
-	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith {};
-
-	_win params ["", "_shooter", "_proximity", "", "", "", "", "_dist", "_ang", "", "_suppressed", "", "", "_ctx"];
-	_ctx params ["_visible", "_speed", "_isSilenced"];
-	if (isNull _shooter) exitWith {};
+	if (isNull _unit || { isNull _shooter } || { !([_unit] call bcombat_fnc_is_ai_unit) }) exitWith {};
 
 	if (alive _shooter) then {
 		// Close shelter is compared first. Smoke is left for when no cover answer applies,
@@ -658,7 +627,6 @@ bcombat_fnc_bullet_react = {
 	if (_suppressed) then { [_unit, 1, _shooter] call bcombat_fnc_suppression_react; };
 	[_unit, _shooter, _isSilenced] call bcombat_fnc_react_watch_six;
 };
-
 bcombat_fnc_suppression_is_active = {
 	params [["_unit", objNull, [objNull]]];
 
@@ -1624,6 +1592,8 @@ bcombat_fnc_stance_set = {
 	if (
 		!([_unit] call bcombat_fnc_is_ai_unit)
 		|| { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_throw" }
+		// An enemy grenade is near: no bCombat stance until it has gone off (roadmap F2).
+		|| { [_unit] call bcombat_fnc_grenade_evading }
 	) exitWith { "" };
 
 	private _stance = [_unit] call bcombat_fnc_stance_get;

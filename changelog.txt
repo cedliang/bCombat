@@ -11,6 +11,10 @@ Unreleased
   * In testing, a lone soldier who spots an enemy at 120 m now carries no suppression when he opens fire (13 before), so he starts the exchange with full aim and spotting. In squad fights the difference is small: there the old contact shock seldom applied, and incoming fire sets the suppression.
 * Throwables:
   * No more 2.5 s freeze after a throw. A soldier who throws a frag or smoke grenade is free to move again as soon as the grenade leaves his hand, instead of standing still for 2.5 s. He throws with his rifle still in hand, so there is no switch to the grenade and back, and he turns to the target with the engine's own turn plus one final correction instead of a scripted spin. In testing, a soldier on the move stands still about 2 s less per throw.
+* Suppression:
+  * Incoming fire is now sensed only by Arma's `Suppressed` event, which measures how close each round passed. The danger FSM's close-bullet cue (Cause 9), which bCombat also used, is ignored. It fired for most of the same rounds, often a few frames apart, so in a busy fight one round could be counted twice: in a test firefight about an eighth of the suppression came from such duplicates. Reactions to a close pass also no longer wait up to 0.25 s for the measured distance. In testing, suppression levels in firefights moved within noise.
+* Grenades:
+  * A soldier near an enemy hand grenade is no longer held in place by bCombat. Arma 2.22 reports a hand grenade landing within about 5 m. bCombat then ends whatever was keeping the soldier still (a cover hold, a fire pause, the pause after a throw, a peek, a cover move or hop under way, a crouch or prone it had set) and starts nothing new on that soldier until the grenade has gone off. The soldier goes back to its squad or its orders, and a mission's stance order stays. bCombat does not yet steer the soldier away from the grenade.
 * Diagnostics:
   * Developer overlay: a cover move carried by `moveTo` (under an engine attack) is labelled "cover moveTo".
 * Requirements & Breaking Changes:
