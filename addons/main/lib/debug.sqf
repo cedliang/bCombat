@@ -196,7 +196,9 @@ bcombat_fnc_debug_unit_sample = {
 		if (_hopDest isNotEqualTo []) then { _moveInfo = [ASLToAGL _hopDest, "hop"]; };
 	} else {
 		if (_cover isNotEqualTo []) then {
-			_moveInfo = [_cover, "cover"];
+			// A cover move under an engine ATTACK runs as a moveTo (roadmap A12): say so, it starts later and the ATTACK
+			// may pull the soldier off it.
+			_moveInfo = [_cover, ["cover", "cover moveTo"] select (([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo")];
 		} else {
 			private _rawCmd = currentCommand _unit;
 			if (_rawCmd == "MOVE") then {
@@ -322,6 +324,7 @@ bcombat_fnc_debug_balloons = {
 									private _lineColor = switch (_moveKind) do {
 										case "hop": { [0.0, 0.85, 0.95, 1.0] };
 										case "cover": { [0.1, 0.45, 1.0, 1.0] };
+										case "cover moveTo": { [0.1, 0.45, 1.0, 1.0] };
 										case "attack": { [1.0, 0.1, 0.1, 1.0] };
 										default { [1.0, 0.65, 0.0, 1.0] };
 									};
