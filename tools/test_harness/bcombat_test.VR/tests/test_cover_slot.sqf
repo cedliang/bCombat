@@ -1,6 +1,6 @@
 // Roadmap A2: under fire, a formation member's cover spot pays a small cost for lying far from its formation slot
-// (bcombat_fnc_cover_slot_cost, bcombat_fnc_cover_slot_anchor), so of two similar spots it takes the one toward its
-// squad. A tie-breaker, not a leash: it never rules a spot out.
+// (bcombat_fnc_cover_slot_cost, bcombat_fnc_cover_slot_anchor), a term of the one cover score, so of two similar spots
+// it takes the one toward its squad. A tie-breaker, not a leash.
 private _savedDetail = bcombat_degradation_distance;
 private _savedRadius = bcombat_cover_radius;
 private _savedSmoke = bcombat_fnc_react_smoke;
@@ -14,13 +14,15 @@ bcombat_fnc_react_smoke = { false };
 private _cleanup = [];
 private _walls = [];
 
-// --- S0: the cost itself. Weight 0.25 per metre past 8 m from the slot, capped below the spot's own score.
+// --- S0: the cost itself. Weight 0.25 per metre past 8 m from the slot.
 private _slot = [0, 0, 0];
-[[[5, 0, 0], _slot, 50] call bcombat_fnc_cover_slot_cost, 0, "S0: a spot within the free radius should cost nothing"] call BCT_assertEqual;
-[[[20, 0, 0], _slot, 50] call bcombat_fnc_cover_slot_cost, 3, 0.001, "S0: a spot 20 m out should cost 0.25 x 12"] call BCT_assertNear;
-[[[20, 0, 0], [], 50] call bcombat_fnc_cover_slot_cost, 0, "S0: no slot should cost nothing"] call BCT_assertEqual;
-[[[48, 0, 0], _slot, 2] call bcombat_fnc_cover_slot_cost, 1.9, 0.001, "S0: the cost should leave a scoring spot above zero"] call BCT_assertNear;
-[[[48, 0, 0], _slot, 0] call bcombat_fnc_cover_slot_cost, 0, "S0: a spot that did not score should not be touched"] call BCT_assertEqual;
+[[[5, 0, 0], _slot] call bcombat_fnc_cover_slot_cost, 0, "S0: a spot within the free radius should cost nothing"] call BCT_assertEqual;
+[[[20, 0, 0], _slot] call bcombat_fnc_cover_slot_cost, 3, 0.001, "S0: a spot 20 m out should cost 0.25 x 12"] call BCT_assertNear;
+[[[20, 0, 0], []] call bcombat_fnc_cover_slot_cost, 0, "S0: no slot should cost nothing"] call BCT_assertEqual;
+// The cost is a term of the one cover score, so every candidate of every evaluator pays it.
+private _raw = [[0, 0, 0], [20, 0, 0], [0, 50, 0], true, "hard", "full", false, 0, false] call bcombat_fnc_cover_score;
+private _withSlot = [[0, 0, 0], [20, 0, 0], [0, 50, 0], true, "hard", "full", false, 0, false, _slot] call bcombat_fnc_cover_score;
+[_raw - _withSlot, 3, 0.001, "S0: cover_score should charge the slot cost"] call BCT_assertNear;
 
 // An unarmed soldier in COMBAT that moves but cannot fire back. _grp: join that group.
 private _subject = {

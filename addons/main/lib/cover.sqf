@@ -23,7 +23,7 @@ bcombat_cover_fight_lane_length = 50;
 bcombat_cover_fight_lane_height = 2;
 // Roadmap A2: under fire, a formation member's spot costs this many points per metre it lies farther than
 // bcombat_cover_slot_free from the member's formation slot (bcombat_fnc_cover_slot_anchor). A tie-breaker toward the
-// squad, not a leash: a much better spot far out still wins, and the cost never turns cover into no cover.
+// squad, not a leash: a much better spot far out still wins.
 bcombat_cover_slot_weight = 0.25;
 bcombat_cover_slot_free = 8;
 
@@ -144,6 +144,14 @@ bcombat_fnc_cover_destination_protected = {
 	[_threatASL, _posASL vectorAdd [0, 0, _height], _unit, _enemy] call bcombat_fnc_is_hard_occluded
 };
 
+// Roadmap A2: the slot cost of a candidate at _pos (2D), for a search with formation slot _formSlot ([] for none):
+// bcombat_cover_slot_weight per metre past bcombat_cover_slot_free. A plain term of bcombat_fnc_cover_score.
+bcombat_fnc_cover_slot_cost = {
+	params ["_pos", "_formSlot"];
+	if (_formSlot isEqualTo []) exitWith { 0 };
+	bcombat_cover_slot_weight * (((_pos distance2D _formSlot) - bcombat_cover_slot_free) max 0)
+};
+
 // Unified utility score shared across outdoor hard/soft cover, building slots, and terrain defilade.
 bcombat_fnc_cover_score = {
 	params [
@@ -155,7 +163,8 @@ bcombat_fnc_cover_score = {
 		"_heightClass",
 		["_isBuilding", false],
 		["_extraBonus", 0],
-		["_incoming", false]
+		["_incoming", false],
+		["_formSlot", []]
 	];
 
 	private _base = if (_class == "hard") then {
@@ -174,6 +183,7 @@ bcombat_fnc_cover_score = {
 
 	private _extraExposure = if (_incoming) then { 1.5 * ((_travelDist - 14) max 0) } else { 0 };
 	_base + _extraBonus - _travelDist - _extraExposure - (2.0 * _advanceDist) - (_verticalWeight * _deltaZ)
+		- ([_candASL, _formSlot] call bcombat_fnc_cover_slot_cost)
 };
 
 // Atomic purge of expired or dead/remote-owner spatial reservations on a group.
@@ -314,7 +324,8 @@ bcombat_fnc_building_position_eval = {
 		["_area", [], [[]]],
 		["_threatInfo", [], [[]]],
 		["_reservations", [], [[]]],
-		["_maxTravel", 0, [0]]
+		["_maxTravel", 0, [0]],
+		["_formSlot", [], [[]]]
 	];
 
 	if (isNull _building || { isNull _unit }) exitWith { nil };
@@ -365,7 +376,7 @@ bcombat_fnc_building_position_eval = {
 			if (_roofHits isNotEqualTo []) then { _extraBonus = 10; };
 		};
 
-		private _score = [_unitASL, _slotASL, _threatASL, _hasAnchor, "hard", _heightClass, true, _extraBonus, _maxTravel > 0] call bcombat_fnc_cover_score;
+		private _score = [_unitASL, _slotASL, _threatASL, _hasAnchor, "hard", _heightClass, true, _extraBonus, _maxTravel > 0, _formSlot] call bcombat_fnc_cover_score;
 		if (_score > _bestScore) then {
 			_bestScore = _score;
 			_bestResult = [_slotAGL, _score, _heightClass];
@@ -408,7 +419,8 @@ bcombat_fnc_cover_eval_outdoor = {
 		"_area",
 		"_grp",
 		"_reservations",
-		["_maxTravel", 0]
+		["_maxTravel", 0],
+		["_formSlot", []]
 	];
 
 	if (isNull _obj) exitWith { nil };
@@ -612,7 +624,7 @@ bcombat_fnc_cover_eval_outdoor = {
 
 		if (_class == "") then { continue; };
 
-		private _score = [_unitASL, _candASL, _threatASL, _hasAnchor, _class, _heightClass, false, _approachBonus, _maxTravel > 0] call bcombat_fnc_cover_score;
+		private _score = [_unitASL, _candASL, _threatASL, _hasAnchor, _class, _heightClass, false, _approachBonus, _maxTravel > 0, _formSlot] call bcombat_fnc_cover_score;
 		if (_score > _bestScore) then {
 			_bestScore = _score;
 			private _meta = createHashMapFromArray [
@@ -631,7 +643,7 @@ bcombat_fnc_cover_eval_outdoor = {
 
 // Short radial reverse-slope / ditch defilade fallback in open terrain using fast terrainIntersectASL.
 bcombat_fnc_cover_find_defilade = {
-	params ["_unit", "_unitASL", "_threatASL", "_r1", "_area", "_grp", "_reservations", ["_maxTravel", 0]];
+	params ["_unit", "_unitASL", "_threatASL", "_r1", "_area", "_grp", "_reservations", ["_maxTravel", 0], ["_formSlot", []]];
 
 	private _vec = [(_unitASL select 0) - (_threatASL select 0), (_unitASL select 1) - (_threatASL select 1), 0];
 	if ((vectorMagnitude _vec) < 0.01) exitWith { nil };
@@ -680,7 +692,7 @@ bcombat_fnc_cover_find_defilade = {
 
 		private _candHighASL = [_candASL select 0, _candASL select 1, (_candASL select 2) + 1.35];
 		private _heightClass = ["low", "full"] select (terrainIntersectASL [_candHighASL, _threatASL]);
-		private _score = [_unitASL, _candASL, _threatASL, true, "hard", _heightClass, false, 0] call bcombat_fnc_cover_score;
+		private _score = [_unitASL, _candASL, _threatASL, true, "hard", _heightClass, false, 0, false, _formSlot] call bcombat_fnc_cover_score;
 
 		if (_score > _bestScore) then {
 			_bestScore = _score;
@@ -696,16 +708,6 @@ bcombat_fnc_cover_find_defilade = {
 
 	if (isNil "_bestCandidate") exitWith { nil };
 	_bestCandidate
-};
-
-// Roadmap A2: the slot cost of a candidate at _posAGL with score _score, for a search with formation slot _formSlot ([]
-// for none): bcombat_cover_slot_weight per metre past bcombat_cover_slot_free. Capped so a spot that scored above zero
-// still does: it ranks spots, it never rules one out.
-bcombat_fnc_cover_slot_cost = {
-	params ["_posAGL", "_formSlot", "_score"];
-	if (_formSlot isEqualTo [] || { _score <= 0 }) exitWith { 0 };
-	private _cost = bcombat_cover_slot_weight * (((_posAGL distance2D _formSlot) - bcombat_cover_slot_free) max 0);
-	_cost min ((_score - 0.1) max 0)
 };
 
 // Threat-directional cover solver unifying buildings (T5), outdoor hard/soft cover (T4), and terrain defilade.
@@ -765,13 +767,9 @@ bcombat_fnc_find_cover_pos = {
 		if (count _houses > 4) then { _houses resize 4; };
 
 		{
-			private _eval = [_x, _unit, _enemy, _area, _threatInfo, _reservations, _buildingReach] call bcombat_fnc_building_position_eval;
+			private _eval = [_x, _unit, _enemy, _area, _threatInfo, _reservations, _buildingReach, _formSlot] call bcombat_fnc_building_position_eval;
 			if (!isNil "_eval") then {
 				_eval params ["_slotAGL", "_score", "_heightClass", "_bestLow"];
-				_score = _score - ([_slotAGL, _formSlot, _score] call bcombat_fnc_cover_slot_cost);
-				if (_bestLow isNotEqualTo []) then {
-					_bestLow = [_bestLow select 0, (_bestLow select 1) - ([_bestLow select 0, _formSlot, _bestLow select 1] call bcombat_fnc_cover_slot_cost)];
-				};
 				private _house = _x;
 				private _slotRet = {
 					params ["_posAGL", "_slotScore", "_slotHeight"];
@@ -826,9 +824,9 @@ bcombat_fnc_find_cover_pos = {
 		if (count _hardList > 16) then { _hardList resize 16; };
 
 		{
-			private _eval = [_x select 1, true, _unit, _enemy, _unitASL, _threatASL, _hasAnchor, _area, _grp, _reservations, _outdoorReach] call bcombat_fnc_cover_eval_outdoor;
+			private _eval = [_x select 1, true, _unit, _enemy, _unitASL, _threatASL, _hasAnchor, _area, _grp, _reservations, _outdoorReach, _formSlot] call bcombat_fnc_cover_eval_outdoor;
 			if (!isNil "_eval") then {
-				private _score = (_eval select 4) - ([_eval select 0, _formSlot, _eval select 4] call bcombat_fnc_cover_slot_cost);
+				private _score = _eval select 4;
 				private _ret = [_eval select 0, _eval select 1, _eval select 2, _eval select 3];
 				_finalists pushBack [_score, _ret];
 				if (_score > _bestScore) then {
@@ -843,9 +841,9 @@ bcombat_fnc_find_cover_pos = {
 			private _bushes = nearestTerrainObjects [_p, ["BUSH"], _r1 min 20, true];
 			if (count _bushes > 6) then { _bushes resize 6; };
 			{
-				private _eval = [_x, false, _unit, _enemy, _unitASL, _threatASL, _hasAnchor, _area, _grp, _reservations, _outdoorReach] call bcombat_fnc_cover_eval_outdoor;
+				private _eval = [_x, false, _unit, _enemy, _unitASL, _threatASL, _hasAnchor, _area, _grp, _reservations, _outdoorReach, _formSlot] call bcombat_fnc_cover_eval_outdoor;
 				if (!isNil "_eval") then {
-					private _score = (_eval select 4) - ([_eval select 0, _formSlot, _eval select 4] call bcombat_fnc_cover_slot_cost);
+					private _score = _eval select 4;
 					private _ret = [_eval select 0, _eval select 1, _eval select 2, _eval select 3];
 					_finalists pushBack [_score, _ret];
 					if (_score > _bestScore) then {
@@ -858,13 +856,12 @@ bcombat_fnc_find_cover_pos = {
 
 		// 3. Terrain defilade fallback in open terrain when no nearby hard cover scored well.
 		if (_hasAnchor && { _bestScore < 30 }) then {
-			private _defilade = [_unit, _unitASL, _threatASL, _r1, _area, _grp, _reservations, _outdoorReach] call bcombat_fnc_cover_find_defilade;
+			private _defilade = [_unit, _unitASL, _threatASL, _r1, _area, _grp, _reservations, _outdoorReach, _formSlot] call bcombat_fnc_cover_find_defilade;
 			if (!isNil "_defilade") then {
 				private _ret = [_defilade select 0, _defilade select 1, _defilade select 2, _defilade select 3];
-				private _score = (_defilade select 4) - ([_defilade select 0, _formSlot, _defilade select 4] call bcombat_fnc_cover_slot_cost);
-				_finalists pushBack [_score, _ret];
-				if (_score > _bestScore) then {
-					_bestScore = _score;
+				_finalists pushBack [_defilade select 4, _ret];
+				if ((_defilade select 4) > _bestScore) then {
+					_bestScore = _defilade select 4;
 					_bestRet = _ret;
 				};
 			};

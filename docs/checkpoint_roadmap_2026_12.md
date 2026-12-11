@@ -326,21 +326,22 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 - **Crouch when no cover is in reach: ⏳ deferred until D1 lands.** When no spot is found under fire, the soldier records a "duck" posture (crouch, or prone above suppression 25), held like a "stay". It touches `stance_set` and the posture window, which D1 reworks, so it waits for D1. Its tests are `roadmap_a2`'s `test_evade_triggers` E1 and E6.
 
 **Implemented: the slot term** (branch `roadmap_a2_slot_term`, December 2026).
-- `bcombat_fnc_cover_slot_cost` (`lib/cover.sqf`). Under fire, a candidate costs `bcombat_cover_slot_weight` (0.25) per metre it lies beyond `bcombat_cover_slot_free` (8 m, the halt radius) from the soldier's formation slot. The cost is capped so a spot that scored above zero still does: it ranks spots and never rules one out. `find_cover_pos` takes the slot as `_incoming`'s third element and applies the cost to every evaluator's best (building slot and its best window, outdoor object, bush, defilade) before comparing them. So the bush and defilade gates and the fight re-ranking see the same scores. Within one object the candidates sit a few metres apart, and the cost is not applied there.
+- `bcombat_fnc_cover_slot_cost` (`lib/cover.sqf`). Under fire, a candidate costs `bcombat_cover_slot_weight` (0.25) per metre it lies beyond `bcombat_cover_slot_free` (8 m, the halt radius) from the soldier's formation slot. It is a plain term of `bcombat_fnc_cover_score` itself (its `_formSlot` argument), so every candidate is scored once by the same function: each `buildingPos` slot and window, each lee point of an outdoor object, each bush and each defilade sample. The evaluators' own picks, the bush and defilade gates and the fight re-ranking therefore all see one score. `find_cover_pos` takes the slot as `_incoming`'s third element and passes it to the three evaluators. *Revised after review:* the first version subtracted the cost from each evaluator's best after the fact, which ranked objects but not the candidates within one. A big house could then hand in its far-side slot. A cap that kept a spot scoring above 0 from dropping below it was removed too. `find_cover_pos`'s "above 0" acceptance doubles as the take-cover-or-not threshold, and that decision is left to the score (and later to B4). The case is rare, because a spot far enough out to pay a real slot cost has usually spent its score on travel already.
 - `bcombat_fnc_cover_slot_anchor` (`lib/movement.sqf`) gives the slot. It applies to the same soldiers the leash covered: AI-led members following their formation (no command, or `in_formation`). A leader, a member on an order of its own and a player's soldiers have none, and neither does a slot of `[]` or the origin. A mission's HOLD/GUARD/SENTRY area and player orders still bound the spot through `leash_area` and `can_move_to_cover`. Only `evasive_cover`'s reactive search passes a slot. Halt cover keeps its own hard 8 m leash, and explicit requests and the initiative layer pass none.
 - Scale: hard cover starts at 45 (55 at full height) and loses 1 per metre of travel. Of two similar walls, one 24 m from the slot costs 4 points more than one within 8 m. A full-height wall 30 m from the slot loses 5.5, about half its edge over low cover.
 - **Tests:** `test_cover_slot`.
-  - S0: the cost and its cap.
+  - S0: the cost, and `cover_score` charging it.
   - S1: a following member has its formation position as its slot, a leader has none.
   - S2: a member 16 m east of its slot, with walls east and west and the east lee about a metre nearer. Without the cost the east wall wins; with it, the west wall wins, both in `find_cover_pos` and through a real close pass into `evasive_cover`.
   - S3: a member on an ordered move has no slot.
-- **A/B** (`master` against the branch, 11 December 2026, with an A/A of `master` to gauge noise):
-  - `bench_advance` (4 scenarios, 12 trials a side) and `bench_cover_hold` (3 scenarios, 24 trials a side).
-    - **No outcome moved beyond its A/A spread.** For `bench_advance` that spread is ±15 m on `wAdvance` and ±40 m on `wLeadAdv`, so a 12-trial run says nothing finer.
-    - The new `wSlotGap` metric (a member's mean distance from its slot) read −0.7, 0.0, −0.5 and +0.2 m across the four scenarios, against an A/A of up to ±1.2 m.
-    - `squad_leader_moves` `endDistLeader` read −1.8 m against an A/A of −1.5 m.
-  - `bench_halt_cover` (3 repeats): unchanged, as expected, since halt cover passes no slot.
-  - Reading: no regression, and no effect measurable in these scenes. Their cover is sparse, so two similar spots on opposite sides of a member rarely come up. `test_cover_slot` S2 shows the mechanism.
+- **A/B** (`master` against the branch, 11 December 2026). An A/A of `master` was run to gauge noise. Three A/B runs: the first two used the first version (cost applied after the fact), the third used the in-score version with the cap. The cap only touches spots scoring near 0, so the uncapped final version was not A/B'd again.
+  - `bench_advance` (4 scenarios, 6–12 trials a side): **no outcome moved beyond its A/A spread.** That spread is ±15 m on `wAdvance` and ±40 m on `wLeadAdv`. The new `wSlotGap` metric (a member's mean distance from its slot) moved by at most 1.1 m either way, against an A/A of up to ±1.2 m.
+  - `bench_cover_hold` `squad_leader_moves` (the leader walks off while members hold cover), the one consistent signal:
+    - `rejoined` +0.25, +0.04 and +0.29 across the three runs (A/A +0.04);
+    - `endDistLeader` −3.6, −1.8 and −2.1 m (A/A −1.5 m).
+    - Members that took cover toward the squad get back to it more often. The other two scenarios were unchanged.
+  - `bench_halt_cover` (first run): unchanged, as expected, since halt cover passes no slot.
+  - Reading: no regression and a small gain in squad cohesion. These scenes have sparse cover, so two similar spots on opposite sides of a member rarely come up. `test_cover_slot` S2 shows the mechanism directly.
 - **Full suite** with `--hc -j auto`: 39 passed, no RPT script errors, `test_hc_locality` passed.
 - **Needs a playtest:** whether squad members under fire visibly stay with their squad, and whether 0.25 per metre is enough to matter in towns, where many spots compete.
 
