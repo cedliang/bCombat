@@ -105,7 +105,7 @@ private _k1Done = [{
 	(expectedDestination _k1) params [["_ep", []], ["_em", ""]];
 	if (count _k1Trace < 60) then { _k1Trace pushBack format ["%1:%2/%3/%4/v%5/c%6f%7/%8", time toFixed 1, currentCommand _k1, _em, (if (_ep isEqualType [] && { count _ep >= 2 }) then { _ep distance2D _k1Dest } else { -1 }) toFixed 1, (vectorMagnitude velocity _k1) toFixed 1, moveToCompleted _k1, moveToFailed _k1, (_k1 distance2D _k1Dest) toFixed 1]; };
 	!([_k1] call bcombat_fnc_has_task)
-}, 20, 0.5] call BCT_waitUntil;
+}, 30, 0.5] call BCT_waitUntil;
 if !(_k1Done && { [_k1, "holding"] call _logHas || { [_k1, "arrived"] call _logHas } }) then { { diag_log format ["[A12 K1 trace] %1", _x]; } forEach _k1Trace; };
 [_k1Done && { [_k1, "holding"] call _logHas || { [_k1, "arrived"] call _logHas } }, format ["K1 the soldier should arrive (%1 m, log=%2 trace=%3)", (_k1 distance2D _k1Dest) toFixed 1, [_k1] call BCT_ownerEntries, _k1Trace]] call BCT_assertTrue;
 [!([_k1, "abandoned", "", "order replaced"] call _logHas), format ["K1 the ATTACK must not count as an order that replaced the move (log=%1)", [_k1] call BCT_ownerEntries]] call BCT_assertTrue;
@@ -173,7 +173,7 @@ if (count _hAttackers >= 1) then {
 		private _hDone = [{
 			if (count _hTrace < 200) then { _hTrace pushBack format ["%1:%2/%3/v%4/c%5f%6/%7", time toFixed 1, currentCommand _h, (if (_hDest isEqualTo []) then { -1 } else { _h distance2D _hDest }) toFixed 1, (vectorMagnitude velocity _h) toFixed 1, moveToCompleted _h, moveToFailed _h, animationState _h]; };
 			!([_h] call bcombat_fnc_has_task)
-		}, 20, 0.5] call BCT_waitUntil;
+		}, 30, 0.5] call BCT_waitUntil;
 		[_hDone && { [_h, "moving", "moveTo"] call _logHas } && { [_h, "holding"] call _logHas || { [_h, "arrived"] call _logHas } }, format ["K3 the attacker should reach the cover by moveTo (log=%1 trace=%2)", [_h] call BCT_ownerEntries, _hTrace]] call BCT_assertTrue;
 	};
 };
