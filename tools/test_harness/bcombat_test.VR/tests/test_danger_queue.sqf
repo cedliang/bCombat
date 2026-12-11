@@ -56,7 +56,7 @@ private _selectedCause10 = [_unit, [
 ]] call bcombat_fnc_process_danger_queue;
 [_selectedCause10 select 0, 10, "Cause 10 (DCVehicleThreat) should be mapped and beat Cause 3"] call BCT_assertEqual;
 
-// 6. Cause-9 deduplication & exclusion from _ret + synchronous bullet_incoming dispatch.
+// 6. Cause 9 is ignored (roadmap B1): no bullet_incoming call, and excluded from open-fire _ret.
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 private _origBulletIncoming = bcombat_fnc_bullet_incoming;
@@ -71,7 +71,7 @@ private _selectedCause9 = [_unit, [
 ]] call bcombat_fnc_process_danger_queue;
 bcombat_fnc_bullet_incoming = _origBulletIncoming;
 
-[BCT_dq_cause9Calls, 1, "duplicate Cause-9 entries for same shooter should invoke bullet_incoming synchronously once"] call BCT_assertEqual;
+[BCT_dq_cause9Calls, 0, "Cause 9 should never invoke bullet_incoming"] call BCT_assertEqual;
 [_selectedCause9, [], "Cause 9 should be excluded from open-fire _ret and return []"] call BCT_assertEqual;
 BCT_dq_cause9Calls = nil;
 

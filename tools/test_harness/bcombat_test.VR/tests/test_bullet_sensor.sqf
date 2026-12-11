@@ -1,4 +1,6 @@
-// Live contract test: native danger.fsm Cause-9 (DCBulletClose) delivery and policy gating.
+// Live contract test (roadmap B1): the Suppressed EH is the only bullet sensor. A live near miss reaches
+// bullet_incoming with a measured pass distance; danger Cause 9 (DCBulletClose) is ignored; a call without a
+// distance does nothing.
 
 private _origDegradationDist = bcombat_degradation_distance;
 private _origDangerMaxDist = bcombat_danger_max_distance;
@@ -46,6 +48,12 @@ BCT_c9_cause9Events = [];
 BCT_c9_allCauses = [];
 BCT_c9_preRevealCauses = [];
 BCT_c9_inBurst = false;
+BCT_c9_origIncoming = bcombat_fnc_bullet_incoming;
+BCT_c9_incomingProx = [];
+bcombat_fnc_bullet_incoming = {
+	if (BCT_c9_inBurst && { (_this select 0) == BCT_c9_target }) then { BCT_c9_incomingProx pushBack (_this param [3, -1]); };
+	_this call BCT_c9_origIncoming
+};
 bcombat_fnc_process_danger_queue = {
 	params ["_unit", "_queue"];
 	if (_unit == BCT_c9_target) then {
@@ -136,14 +144,14 @@ for "_i" from 1 to 10 do {
 		_peakSuppression = _curLvl;
 	};
 	if (
-		count BCT_c9_cause9Events > 0
+		count BCT_c9_incomingProx > 0
 		&& { (_target getVariable ["bcombat_suppression_time", -999]) > _fireStartTime }
 		&& { _peakSuppression > 0 }
 	) exitWith {};
 };
 
 if !(
-	count BCT_c9_cause9Events > 0
+	count BCT_c9_incomingProx > 0
 	&& { (_target getVariable ["bcombat_suppression_time", -999]) > _fireStartTime }
 	&& { _peakSuppression > 0 }
 ) then {
@@ -152,7 +160,7 @@ if !(
 		if (_curLvl > _peakSuppression) then {
 			_peakSuppression = _curLvl;
 		};
-		count BCT_c9_cause9Events > 0
+		count BCT_c9_incomingProx > 0
 			&& { (_target getVariable ["bcombat_suppression_time", -999]) > _fireStartTime }
 			&& { _peakSuppression > 0 }
 	}, 1.5, 0.05] call BCT_waitUntil;
@@ -162,61 +170,47 @@ removeMissionEventHandler ["EachFrame", _efId];
 
 private _supTimeAfterBurst = _target getVariable ["bcombat_suppression_time", -999];
 diag_log format [
-	"[BCOMBAT_TEST] INFO test_native_cause9 aimed=%1 shotsFired=%2 cause9Count=%3 preCauses=%4 allCauses=%5 hitCount=%6 peakSuppression=%7 suppressionTime=%8 fireStartTime=%9 minBulletDist=%10 fsmDanger=%11 beh=%12 weaponDir=%13 vel=%14",
-	_aimed, BCT_c9_shotsFired, count BCT_c9_cause9Events, BCT_c9_preRevealCauses, BCT_c9_allCauses, BCT_c9_hitCount, _peakSuppression, _supTimeAfterBurst, _fireStartTime, BCT_c9_minBulletDist, getText (configOf _target >> "fsmDanger"), behaviour _target, _shooter weaponDirection _weapon, BCT_c9_lastBulletVel
+	"[BCOMBAT_TEST] INFO test_bullet_sensor aimed=%1 shotsFired=%2 cause9Count=%3 preCauses=%4 allCauses=%5 hitCount=%6 peakSuppression=%7 suppressionTime=%8 fireStartTime=%9 minBulletDist=%10 fsmDanger=%11 beh=%12 weaponDir=%13 vel=%14 passes=%15",
+	_aimed, BCT_c9_shotsFired, count BCT_c9_cause9Events, BCT_c9_preRevealCauses, BCT_c9_allCauses, BCT_c9_hitCount, _peakSuppression, _supTimeAfterBurst, _fireStartTime, BCT_c9_minBulletDist, getText (configOf _target >> "fsmDanger"), behaviour _target, _shooter weaponDirection _weapon, BCT_c9_lastBulletVel, BCT_c9_incomingProx
 ];
 
 [BCT_c9_shotsFired > 0, format ["shooter should fire rounds (got %1)", BCT_c9_shotsFired]] call BCT_assertTrue;
 [BCT_c9_hitCount, 0, "near-miss shots should not hit target"] call BCT_assertEqual;
-[count BCT_c9_cause9Events > 0, format ["engine danger.fsm should deliver Cause 9 (causes=%1)", BCT_c9_allCauses]] call BCT_assertTrue;
-[count BCT_c9_cause9Events <= BCT_c9_shotsFired, format ["danger.fsm must not re-process Cause 9 across loop-back (cause9=%1 shots=%2)", count BCT_c9_cause9Events, BCT_c9_shotsFired]] call BCT_assertTrue;
+[count BCT_c9_incomingProx > 0, format ["the Suppressed EH should deliver the near miss to bullet_incoming (causes=%1)", BCT_c9_allCauses]] call BCT_assertTrue;
+[(BCT_c9_incomingProx findIf { _x < 0 }) < 0, format ["every pass should carry a measured distance, none from Cause 9 (passes=%1)", BCT_c9_incomingProx]] call BCT_assertTrue;
 [_supTimeAfterBurst > _fireStartTime, format ["bcombat_suppression_time should update after fireStartTime (%1 > %2)", _supTimeAfterBurst, _fireStartTime]] call BCT_assertTrue;
 [_peakSuppression > 0, format ["suppression level should elevate above 0 (peak=%1)", _peakSuppression]] call BCT_assertTrue;
 
-// Policy Subtest A: Cause 9 bypasses bcombat_danger_max_distance (dispatched before distance cap).
+// Policy Subtest A: a measured pass is not gated by bcombat_danger_max_distance (a round passing within metres
+// is local whatever the shooter's distance).
 _target setVariable ["bcombat_suppression_time", -999];
 _target setVariable ["bcombat_suppression_level", 0];
-_target setVariable ["bcombat_suppression_penalty", 0];
-_target setVariable ["bcombat_suppression_event", 0];
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_danger_max_distance = 5;
+isNil { [_target, _shooter, getPosATL _shooter, 1] call bcombat_fnc_bullet_incoming; };
+[(_target getVariable ["bcombat_suppression_level", 0]) > 0, "a measured pass should bypass bcombat_danger_max_distance"] call BCT_assertTrue;
 
-[_target, [[9, [2620, 2000, 0], time + 5, _shooter]]] call bcombat_fnc_process_danger_queue;
-private _subtestA = [{
-	(_target getVariable ["bcombat_suppression_time", -999]) > 0
-		&& { (_target getVariable ["bcombat_suppression_level", 0]) > 0 }
-}, 2.0, 0.05] call BCT_waitUntil;
-[_subtestA, "Cause 9 should bypass bcombat_danger_max_distance when unit is in detail range"] call BCT_assertTrue;
-
-// Policy Subtest B: Cause 9 IS gated by bcombat_fnc_is_in_detail_range.
+// Policy Subtest B: Cause 9 is ignored, in detail range too (roadmap B1).
 _target setVariable ["bcombat_suppression_time", -999];
 _target setVariable ["bcombat_suppression_level", 0];
-_target setVariable ["bcombat_suppression_penalty", 0];
-_target setVariable ["bcombat_suppression_event", 0];
+[_target, [[9, getPosATL _shooter, time + 5, _shooter]]] call bcombat_fnc_process_danger_queue;
+sleep 0.4;
+[_target getVariable ["bcombat_suppression_time", -999], -999, "Cause 9 should not open a bullet window"] call BCT_assertEqual;
+[_target getVariable ["bcombat_suppression_level", 0], 0, "Cause 9 should not raise suppression"] call BCT_assertEqual;
+
+// Policy Subtest C: a measured pass outside detail range does nothing.
 bcombat_degradation_distance = 1250;
 bcombat_player_positions_until = -1;
+isNil { [_target, _shooter, getPosATL _shooter, 1] call bcombat_fnc_bullet_incoming; };
+[_target getVariable ["bcombat_suppression_time", -999], -999, "a pass out of detail range should not open a bullet window"] call BCT_assertEqual;
 
-[_target, [[9, getPosATL _target, time + 5, _shooter]]] call bcombat_fnc_process_danger_queue;
-sleep 0.4;
-[_target getVariable ["bcombat_suppression_time", -999], -999, "Cause 9 out of detail range should not update bcombat_suppression_time"] call BCT_assertEqual;
-[_target getVariable ["bcombat_suppression_level", 0], 0, "Cause 9 out of detail range should not elevate bcombat_suppression_level"] call BCT_assertEqual;
-
-// Policy Subtest C: Direct 3-arg bcombat_fnc_bullet_incoming contract & retired bDetect symbols.
-// Run atomically (unscheduled) so an active suppression.fsm recovery tick cannot interleave before read.
-private _subtestCLevel = 0;
-isNil {
-	_target setVariable ["bcombat_suppression_time", -999];
-	_target setVariable ["bcombat_suppression_level", 0];
-	_target setVariable ["bcombat_suppression_penalty", 0];
-	_target setVariable ["bcombat_suppression_event", 0];
-	bcombat_degradation_distance = -1;
-	bcombat_player_positions_until = -1;
-
-	[_target, _shooter, getPosATL _target] call bcombat_fnc_bullet_incoming;
-	_subtestCLevel = _target getVariable ["bcombat_suppression_level", 0];
-};
-[_subtestCLevel > 0, format ["direct 3-arg bcombat_fnc_bullet_incoming call should elevate suppression (got %1)", _subtestCLevel]] call BCT_assertTrue;
+// Policy Subtest D: a call without a measured distance does nothing.
+bcombat_degradation_distance = -1;
+bcombat_player_positions_until = -1;
+isNil { [_target, _shooter, getPosATL _shooter] call bcombat_fnc_bullet_incoming; };
+[_target getVariable ["bcombat_suppression_time", -999], -999, "a call without a pass distance should be ignored"] call BCT_assertEqual;
+[_target getVariable ["bcombat_suppression_level", 0], 0, "a call without a pass distance should not raise suppression"] call BCT_assertEqual;
 
 [isNil "bdetect_fnc_init", "bdetect_fnc_init should be nil after retiring bDetect"] call BCT_assertTrue;
 [isNil "bdetect_enable", "bdetect_enable should be nil after retiring bDetect"] call BCT_assertTrue;
@@ -225,6 +219,9 @@ isNil {
 
 // Restore globals and clean up.
 bcombat_fnc_process_danger_queue = BCT_c9_origProcessDangerQueue;
+bcombat_fnc_bullet_incoming = BCT_c9_origIncoming;
+BCT_c9_origIncoming = nil;
+BCT_c9_incomingProx = nil;
 bcombat_degradation_distance = _origDegradationDist;
 bcombat_danger_max_distance = _origDangerMaxDist;
 bcombat_player_positions_until = -1;
