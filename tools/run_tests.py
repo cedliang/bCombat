@@ -98,6 +98,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_c3_direct_hop": 40.0,
     "test_c3_hop_guards": 30.0,
     "test_c3_hop_extensions": 60.0,
+    "test_attack_cover": 55.0,
     "test_halt_cover_rules": 11.5,
     "test_cover_intents": 11.0,
     "test_suppression_fsm": 11.0,

@@ -50,7 +50,8 @@ private _tests = [
 	["test_c3_direct_hop", "tests\test_c3_direct_hop.sqf"],
 	["test_c3_hop_guards", "tests\test_c3_hop_guards.sqf"],
 	["test_c3_hop_extensions", "tests\test_c3_hop_extensions.sqf"],
-	["test_cover_slot", "tests\test_cover_slot.sqf"]
+	["test_cover_slot", "tests\test_cover_slot.sqf"],
+	["test_attack_cover", "tests\test_attack_cover.sqf"]
 ];
 
 // Opt-in A/B benchmarks for `run_tests.py ab`. They measure behaviour and are never part of the
@@ -63,7 +64,8 @@ private _bench = [
 	["bench_fire_bearing", "bench\bench_fire_bearing.sqf"],
 	["bench_halt_cover", "bench\bench_halt_cover.sqf"],
 	["bench_advance", "bench\bench_advance.sqf"],
-	["bench_night", "bench\bench_night.sqf"]
+	["bench_night", "bench\bench_night.sqf"],
+	["bench_attack", "bench\bench_attack.sqf"]
 ];
 
 if (fileExists "bench_manifest.sqf") then {

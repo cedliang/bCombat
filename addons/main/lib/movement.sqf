@@ -229,8 +229,9 @@ bcombat_fnc_leash_area = {
 
 	if (_intent == "hold") exitWith {
 		private _isLeader = _unit == leader _unit;
-		// A member following its formation reads its slot here (A5's probe); a leader is its own slot.
-		private _center = if (_isLeader) then { getPosATL _unit } else { formationPosition _unit };
+		// A member following its formation reads its slot here (A5's probe); a leader is its own slot. So is a member an
+		// engine ATTACK took out of its slot (roadmap A12): the attack put it where it stands.
+		private _center = if (_isLeader || { [_unit] call bcombat_fnc_in_engine_attack }) then { getPosATL _unit } else { formationPosition _unit };
 		// No slot for a moment (formationPosition is [] while the group is torn down or regrouped): no area.
 		if (_center isEqualTo []) exitWith { [] };
 		private _bound = bcombat_halt_radius select _isLeader;
@@ -264,7 +265,8 @@ bcombat_fnc_cover_slot_anchor = {
 // Roadmap A5: whether _grp has halted, as [halted, epoch]. Halted: its leader is local, alive and on foot, and an AI
 // leader has stood still (below 0.5 m/s) with nowhere to go for bcombat_halt_settle seconds. Nowhere to go is unitReady, any
 // STOP (a mission doStop halts the squad too) or the brief JOIN of a leader following itself; a leader walking to a
-// waypoint reads not ready through every pause of the walk (A5's probe). bCombat moving or holding the leader in cover
+// waypoint reads not ready through every pause of the walk (A5's probe). An engine ATTACK the leader stands in counts
+// as nowhere to go too (roadmap A12): the settle time tells a stalled attack from a pause. bCombat moving or holding the leader in cover
 // is not the squad moving off either. The epoch goes up whenever the halt breaks: the leader stops being still, or
 // the current waypoint changes (index, count or position), so a hold taken during one halt can tell that the squad has
 // moved on since.
@@ -302,7 +304,8 @@ bcombat_fnc_group_halt_state = {
 			[_ldr, "move"] call bcombat_fnc_owner_holds
 			|| { [_ldr] call bcombat_fnc_cover_moving }
 			|| {
-				(unitReady _ldr || { currentCommand _ldr in ["STOP", "JOIN"] })
+				// Roadmap A12: an engine ATTACK the leader stands still in (a stalled attack) halts the squad as well.
+				(unitReady _ldr || { currentCommand _ldr in ["STOP", "JOIN"] } || { [_ldr] call bcombat_fnc_in_engine_attack })
 				&& { vectorMagnitude (velocity _ldr) < 0.5 }
 			}
 		};
