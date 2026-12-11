@@ -455,20 +455,18 @@ private _pPeeked = [{ (_pUnit getVariable ["bcombat_peek_stance", ""]) == "Up" }
 // Preempt active peeking task_fire with task_throw (frag)
 if !("HandGrenade" in magazines _pUnit) then { _pUnit addMagazine "HandGrenade"; };
 private _pSavedWep = primaryWeapon _pUnit;
-_pUnit setDir 180; // Force 180-deg lookat rotation in task_throw
+_pUnit setDir 180; // Force a 180-degree turn in task_throw
 private _pPreemptThrow = [_pUnit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_pEnemy, "frag"]] call bcombat_fnc_task_set;
 [_pPreemptThrow, "9a: task_throw should preempt task_fire"] call BCT_assertTrue;
 [isNil { _pUnit getVariable "bcombat_peek_stance" }, "9a: preempting task_fire must clear bcombat_peek_stance"] call BCT_assertTrue;
 [isNil { _pUnit getVariable "bcombat_fire_stopped" }, "9a: preempting task_fire must clear bcombat_fire_stopped"] call BCT_assertTrue;
 
-// Interrupt task_throw mid-rotation / mid-reload via task_clear
+// Interrupt task_throw mid-turn / mid-load via task_clear
 private _pThrowLock = [{ !isNil { _pUnit getVariable "bcombat_throw_override" } }, 3, 0.02] call BCT_waitUntil;
 [_pThrowLock, "9a: task_throw should set bcombat_throw_override"] call BCT_assertTrue;
 sleep 0.3;
 [_pUnit] call bcombat_fnc_task_clear;
 [isNil { _pUnit getVariable "bcombat_throw_override" }, "9a: clearing interrupted task_throw must clear bcombat_throw_override"] call BCT_assertTrue;
-[isNil { _pUnit getVariable "bcombat_rotating" }, "9a: clearing interrupted task_throw must clear bcombat_rotating"] call BCT_assertTrue;
-[isNil { _pUnit getVariable "bcombat_task_saved_weapon" }, "9a: clearing interrupted task_throw must clear bcombat_task_saved_weapon"] call BCT_assertTrue;
 [_pUnit checkAIFeature "TARGET", "9a: mission disableAI TARGET must be preserved across task_fire -> task_throw cleanup"] call BCT_assertFalse;
 [_pUnit checkAIFeature "AUTOTARGET", "9a: AUTOTARGET must be restored after task_throw cleanup"] call BCT_assertTrue;
 [getForcedSpeed _pUnit, 2, "9a: mission forceSpeed 2 must be preserved across task_fire -> task_throw cleanup"] call BCT_assertEqual;

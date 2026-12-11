@@ -183,7 +183,6 @@ if (!_settled) then {
 	// A hearing scout's hold (20 s, by time) may still be on the record; nothing else may.
 	private _record = _u getVariable "bcombat_owner";
 	[isNil "_record" || { ((keys _record) select { count (_record get _x) > 0 }) isEqualTo ["scout"] }, format ["survivor %1 must not keep an owner record once bCombat holds nothing (record=%2)", _u, _u getVariable ["bcombat_owner", "NIL"]]] call BCT_assertTrue;
-	[isNil { _u getVariable "bcombat_rotating" }, format ["survivor %1 must not leak bcombat_rotating", _u]] call BCT_assertTrue;
 	[isNil { _u getVariable "bcombat_throw_override" }, format ["survivor %1 must not leak bcombat_throw_override", _u]] call BCT_assertTrue;
 	[isNil { _u getVariable "bcombat_fire_stopped" }, format ["survivor %1 must not leak bcombat_fire_stopped", _u]] call BCT_assertTrue;
 	[currentWeapon _u != "Throw", format ["survivor %1 must not remain stuck holding Throw weapon", _u]] call BCT_assertTrue;

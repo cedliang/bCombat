@@ -61,50 +61,6 @@ bcombat_fnc_fast_move = {
 	};
 };
 
-bcombat_fnc_lookat = {
-	params ["_unit1", "_unit2", "_minang", "_force"];
-
-	if (isNull _unit2 || { !([_unit1] call bcombat_fnc_is_ai_unit) }) exitWith {};
-
-	_unit1 doWatch _unit2;
-
-	if (
-		_force
-		&& { isNil { _unit1 getVariable "bcombat_rotating" } }
-		&& { !(isPlayer _unit1) }
-	) then {
-		_unit1 setVariable ["bcombat_rotating", true];
-
-		private _ang = [_unit1, _unit2] call bcombat_fnc_relativeDirTo_signed;
-		private _dir = direction _unit1;
-		private _step = 12;
-		private _dt = 0.03;
-
-		if (stance _unit1 == "PRONE") then {
-			_step = 6;
-		};
-
-		if (abs _ang > _minang) then {
-			private _steps = ceil ((abs _ang) / _step);
-			_step = round (_ang * 10 / _steps) / 10;
-
-			for "_n" from 1 to _steps do {
-				if (isNull _unit2 || { !([_unit1] call bcombat_fnc_is_ai_unit) }) exitWith {};
-				_unit1 setDir (_dir + _n * _step);
-				sleep _dt;
-			};
-		};
-
-		if (!isNull _unit1) then {
-			_unit1 setVariable ["bcombat_rotating", nil];
-		};
-	} else {
-		if (vectorMagnitude (velocity _unit1) == 0) then {
-			_unit1 lookAt _unit2;
-		};
-	};
-};
-
 bcombat_fnc_move_team = {
 	params [["_unit", objNull, [objNull]], ["_pos", [], [[]]]];
 
