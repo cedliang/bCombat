@@ -1128,7 +1128,20 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 bcombat_fnc_task_throw_cleanup = {
 	params ["_unit"];
 
-	_unit setVariable ["bcombat_throw_override", nil];
+	// Once forceWeaponFire is issued the grenade may still be in the hand. Keep the override for FiredMan (the
+	// distance and the cooldown) until a short deadline, so a throw cut at that moment still lands and counts.
+	private _override = _unit getVariable ["bcombat_throw_override", []];
+	private _firedAt = _override param [3, -1];
+	if (_firedAt >= 0 && { time - _firedAt < 2 } && { alive _unit }) then {
+		[{
+			params ["_unit", "_override"];
+			if ((_unit getVariable ["bcombat_throw_override", []]) isEqualTo _override) then {
+				_unit setVariable ["bcombat_throw_override", nil];
+			};
+		}, [_unit, _override], 2 - (time - _firedAt)] call CBA_fnc_waitAndExecute;
+	} else {
+		_unit setVariable ["bcombat_throw_override", nil];
+	};
 
 	// The throw never selects the Throw weapon, but a canceled forceWeaponFire can leave it selected.
 	if (local _unit && { alive _unit } && { currentWeapon _unit == "Throw" } && { primaryWeapon _unit != "" }) then {
@@ -1894,7 +1907,9 @@ bcombat_fnc_task_throw = {
 		[_unit, "bcombat_task_ai_state", ["TARGET", "AUTOTARGET", "FSM"], true, 0] call bcombat_fnc_save_ai_state;
 		_unit forceSpeed 0;
 	};
-	_unit setVariable ["bcombat_throw_override", [_type, _throwMuzzle, _distance]];
+	// [type, muzzle, distance, time forceWeaponFire was issued (set below)]
+	private _override = [_type, _throwMuzzle, _distance];
+	_unit setVariable ["bcombat_throw_override", _override];
 
 	private _mode = (getArray (configFile >> "CfgWeapons" >> "Throw" >> _throwMuzzle >> "modes")) param [0, "this"];
 	if (_mode == "this") then { _mode = _throwMuzzle; };
@@ -1912,7 +1927,7 @@ bcombat_fnc_task_throw = {
 		private _state = _unit weaponState _throwMuzzle;
 		// The engine turns the body toward a watched target at roughly 60 degrees a second; give it a short start
 		// and let the single setDir below finish a wide turn.
-		_ready = (_state select 4) > 0 && { (_state select 5) == 0 } && { (_state select 6) == 0 }
+		_ready = (_state select 3) == _magazine && { (_state select 4) > 0 } && { (_state select 5) == 0 } && { (_state select 6) == 0 }
 			&& { time >= _start + 0.6 || { abs ([_unit, _enemy] call bcombat_fnc_relativeDirTo_signed) <= 25 } };
 		if (_ready) exitWith { true };
 		sleep 0.05;
@@ -1926,6 +1941,7 @@ bcombat_fnc_task_throw = {
 		&& { _type != "frag" || { [_unit] call bcombat_fnc_may_open_fire } }
 	) then {
 		_unit setDir (_unit getDir _enemy);
+		_override set [3, time];
 		_unit forceWeaponFire [_throwMuzzle, _mode];
 
 		// FiredMan clears the override as the grenade leaves the hand.

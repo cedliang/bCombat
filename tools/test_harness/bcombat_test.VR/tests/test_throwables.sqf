@@ -115,6 +115,27 @@ diag_log format ["[BCOMBAT_TEST] INFO test_throwables mobile release tail=%1 s t
 [_unit checkAIFeature "FSM" && { _unit checkAIFeature "TARGET" } && { _unit checkAIFeature "AUTOTARGET" }, "mobile thrower should get FSM and targeting back"] call BCT_assertTrue;
 [_unit getVariable "BCT_heldThrow", "mobile throw must keep the rifle in hand (no Throw weapon)"] call BCT_assertFalse;
 
+// F1: a throw cut after forceWeaponFire but before the grenade leaves the hand (e.g. a grenade-evade clear) still
+// gets the throw distance and starts the cooldown: the override survives the cleanup until FiredMan.
+_unit addMagazine "HandGrenade";
+private _cutStarted = [_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_target, "frag"]] call bcombat_fnc_task_set;
+[_cutStarted, "frag task for the cut-throw case should be accepted"] call BCT_assertTrue;
+private _issued = [{ ((_unit getVariable ["bcombat_throw_override", []]) param [3, -1]) >= 0 }, 9, 0.01] call BCT_waitUntil;
+[_issued, "cut-throw case should reach forceWeaponFire"] call BCT_assertTrue;
+private _cutThrows = count (_unit getVariable "BCT_throws");
+sleep 0.2;
+private _cutAt = time;
+[_unit] call bcombat_fnc_task_clear;
+private _cutFired = [{ count (_unit getVariable "BCT_throws") > _cutThrows }, 3, 0.02] call BCT_waitUntil;
+if (_cutFired) then {
+	[(_unit getVariable ["bcombat_grenade_time", -1]) >= _cutAt, "a throw cut after forceWeaponFire should still start the frag cooldown"] call BCT_assertTrue;
+} else {
+	diag_log "[BCOMBAT_TEST] INFO test_throwables: the engine dropped the cut throw; override deadline checked only";
+};
+private _cutCleared = [{ isNil { _unit getVariable "bcombat_throw_override" } }, 3, 0.05] call BCT_waitUntil;
+[_cutCleared, "the kept override should be gone after FiredMan or its deadline"] call BCT_assertTrue;
+_unit removeMagazines "HandGrenade";
+
 // F1: a throw that cannot happen (its magazine is gone) releases the soldier within the windup cap.
 _unit addMagazine "HandGrenade";
 private _failStarted = [_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_target, "frag"]] call bcombat_fnc_task_set;
