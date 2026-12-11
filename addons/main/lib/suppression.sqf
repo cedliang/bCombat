@@ -295,18 +295,25 @@ bcombat_fnc_evasive_cover = {
 
 	private _area = [_unit, "evade"] call bcombat_fnc_leash_area;
 
+	// Roadmap A12 part 2: the advance drive left after the fire's pressure (lib/utility.sqf).
+	([_unit, _destination, _hasDestination, _threatASL, _hasAnchor] call bcombat_fnc_cover_drive) params ["_drive", "_headASL"];
+	private _pressure = [_unit, _incoming, _trigger] call bcombat_fnc_cover_pressure;
+	_drive = _drive * (1 - _pressure);
+
 	private _radius = bcombat_cover_radius;
 	private _search = [];
 	if (_incoming) then {
 		// Cap an exposed runner's detour. A short engine-planned step at walking pace is not a run:
 		// COMBAT units often have one queued by the time a Cause-9 window resolves after the T9 grace.
+		// The cap widens with the drive toward the configured radius: an advancing soldier may look for cover
+		// further along his way, and the score's exposure term prices the longer run.
 		// With an uncertain bearing, only consider very close outdoor shelter.
 		private _reach = ((_radius select 0) max (_radius select 1)) max 1;
-		if (_inMotion) then { _reach = _reach min 14; };
+		if (_inMotion) then { _reach = _reach min (14 + ((_reach - 14) max 0) * _drive); };
 		if (!_hasAnchor) then { _reach = _reach min 5; };
 		_radius = [(_radius select 0) min _reach, [0, (_radius select 1) min _reach] select _hasAnchor];
 		// Roadmap A2: a formation member's spot near its slot wins a tie (bcombat_fnc_cover_slot_cost).
-		_search = [_anchor, _reach, [[_unit] call bcombat_fnc_cover_slot_anchor, 0, []]];
+		_search = [_anchor, _reach, [[_unit] call bcombat_fnc_cover_slot_anchor, _drive, _headASL]];
 	};
 
 	_unit setVariable ["bcombat_move_to_cover_checktime", time];
@@ -318,7 +325,7 @@ bcombat_fnc_evasive_cover = {
 		"evade"
 	};
 	private _cover = [_unit, _shooter, _radius, _area, _search, _intent] call bcombat_fnc_find_cover_pos;
-	_options pushBack ["press", [_unit] call bcombat_fnc_cover_press_utility];
+	_options pushBack ["press", [_unit, _drive, _pressure] call bcombat_fnc_cover_press_utility];
 	private _coverTerms = createHashMap;
 	if (!isNil "_cover") then {
 		private _coverMeta = _cover select 3;
@@ -331,8 +338,10 @@ bcombat_fnc_evasive_cover = {
 	};
 	private _best = [_options] call bcombat_fnc_utility_best;
 	if ((_best select 0) in ["stay", "continue"]) exitWith { [_best select 0, _coverTerms] call _keep };
-	[_unit, _best select 0, _options, _coverTerms] call bcombat_fnc_cover_decision_note;
+	[_unit, _best select 0, _options, _coverTerms, [_drive, _pressure]] call bcombat_fnc_cover_decision_note;
 	if ((_best select 0) != "cover") exitWith {
+		// Pressing on by choice (it beat cover the soldier could have taken) starts the hysteresis.
+		if (!isNil "_cover" && { (_best select 1) > 0 }) then { _unit setVariable ["bcombat_cover_press_at", time]; };
 		if (_incoming) then {
 			_unit setVariable ["bcombat_evasive_cover", ["", _shooter, _baseASL, time + 1, "", _destination]];
 		};

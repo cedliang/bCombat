@@ -191,6 +191,16 @@ bcombat_fnc_debug_unit_sample = {
 		if (_reason != "" && { !(_outcome in ["", "none"]) }) then { _detail = format ["%1, %2", _reason, _outcome]; };
 		_logLabel = format [" | %1 %2 %3s%4", _activity, _phase, floor (time - _logTime), ["", ": " + _detail] select (_detail != "")];
 	};
+	// The last cover decision (roadmap A12 part 2), for 10 s: "decide press 6s [press 38 cover 31] d0.9 p0.1".
+	private _decideLabel = "";
+	(_unit getVariable ["bcombat_cover_decision", []]) params [["_decTime", -100], ["_decWinner", ""], ["_decScores", []], "", ["_decInputs", []]];
+	if (time - _decTime <= 10) then {
+		private _scoreText = (_decScores apply { format ["%1 %2", _x select 0, _x select 1] }) joinString " ";
+		private _inputText = if (_decInputs isEqualTo []) then { "" } else {
+			format [" d%1 p%2", (_decInputs select 0) toFixed 1, (_decInputs select 1) toFixed 1]
+		};
+		_decideLabel = format [" | decide %1 %2s [%3]%4", _decWinner, floor (time - _decTime), _scoreText, _inputText];
+	};
 	// Destination/target for 3D overlay dotted line + marker: cover hop, cover doMove, MOVE, or ATTACK target.
 	private _moveInfo = [];
 	if ([_unit] call bcombat_fnc_hop_active) then {
@@ -226,7 +236,7 @@ bcombat_fnc_debug_unit_sample = {
 			};
 		};
 	};
-	[_level, format ["%1 | task %2 | FSM %3 | sup %4%5%6%7%8%9", _cmd, _taskLabel, _danger, str _level + _alertLabel, _coverLabel, _pauseLabel, _lofLabel, _moveLabel, _logLabel], _moveInfo]
+	[_level, format ["%1 | task %2 | FSM %3 | sup %4%5%6%7%8%9%10", _cmd, _taskLabel, _danger, str _level + _alertLabel, _coverLabel, _pauseLabel, _lofLabel, _moveLabel, _logLabel, _decideLabel], _moveInfo]
 };
 
 // One batched request per observing client. Only owners of nearby soldiers reply.
