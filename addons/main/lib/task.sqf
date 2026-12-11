@@ -140,7 +140,6 @@ bcombat_fnc_task_clear = {
 		if (!isNil "_entry" && { _entry isEqualType [] } && { count _entry >= 2 }) then {
 			[_unit, _task, true, _reason] call (_entry select 1);
 		} else {
-			_unit setVariable ["bcombat_rotating", nil];
 			[_unit, "bcombat_task_ai_state"] call bcombat_fnc_restore_ai_state;
 		};
 	};
@@ -1129,13 +1128,24 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 bcombat_fnc_task_throw_cleanup = {
 	params ["_unit"];
 
-	private _savedWeapon = _unit getVariable ["bcombat_task_saved_weapon", ""];
-	_unit setVariable ["bcombat_task_saved_weapon", nil];
-	_unit setVariable ["bcombat_throw_override", nil];
-	_unit setVariable ["bcombat_rotating", nil];
+	// Once forceWeaponFire is issued the grenade may still be in the hand. Keep the override for FiredMan (the
+	// distance and the cooldown) until a short deadline, so a throw cut at that moment still lands and counts.
+	private _override = _unit getVariable ["bcombat_throw_override", []];
+	private _firedAt = _override param [3, -1];
+	if (_firedAt >= 0 && { time - _firedAt < 2 } && { alive _unit }) then {
+		[{
+			params ["_unit", "_override"];
+			if ((_unit getVariable ["bcombat_throw_override", []]) isEqualTo _override) then {
+				_unit setVariable ["bcombat_throw_override", nil];
+			};
+		}, [_unit, _override], 2 - (time - _firedAt)] call CBA_fnc_waitAndExecute;
+	} else {
+		_unit setVariable ["bcombat_throw_override", nil];
+	};
 
-	if (_savedWeapon != "" && { local _unit } && { alive _unit } && { currentWeapon _unit == "Throw" }) then {
-		_unit selectWeapon _savedWeapon;
+	// The throw never selects the Throw weapon, but a canceled forceWeaponFire can leave it selected.
+	if (local _unit && { alive _unit } && { currentWeapon _unit == "Throw" } && { primaryWeapon _unit != "" }) then {
+		_unit selectWeapon primaryWeapon _unit;
 	};
 	[_unit, "bcombat_task_ai_state"] call bcombat_fnc_restore_ai_state;
 };
@@ -1864,6 +1874,13 @@ bcombat_fnc_task_move_to_cover = {
 	[_unit, _thisScript] call bcombat_fnc_task_self_clear;
 };
 
+// Throws a frag or smoke grenade at _enemy with the rifle still in hand (F1): the magazine is picked with
+// selectThrowable and thrown with forceWeaponFire on the muzzle `throwables` reports, so there is no swap to the
+// Throw weapon and back. A mobile thrower is held only from the turn until the grenade leaves the hand.
+// Engine facts (F1 probe, 2.22): a magazine that was not the current throwable loads into its muzzle for about
+// 3 s after selectThrowable and forceWeaponFire does nothing meanwhile; the current one is ready at once.
+// FiredMan comes about 0.5 s after forceWeaponFire standing (an upper-body gesture, no AnimStateChanged) and
+// about 1.2 s prone (a full-body "...gthw..." animation that runs on about 0.6 s after the release).
 bcombat_fnc_task_throw = {
 	params ["_unit", "_task", "_priority", "_args"];
 	_args params [["_enemy", objNull], ["_type", "frag"], ["_muzzle", ""]];
@@ -1872,20 +1889,13 @@ bcombat_fnc_task_throw = {
 		[_unit, _thisScript, false] call bcombat_fnc_task_self_clear;
 	};
 
-	if (_muzzle == "") then {
-		_muzzle = [_unit, _type] call bcombat_fnc_find_throwable_muzzle;
-	};
-	if (_muzzle == "") exitWith {
+	private _throwable = [_unit, _type, _muzzle] call bcombat_fnc_find_throwable;
+	if (_throwable isEqualTo []) exitWith {
 		[_unit, _thisScript, false] call bcombat_fnc_task_self_clear;
 	};
+	_throwable params ["_magazine", "_throwMuzzle"];
 
 	[_unit] call bcombat_fnc_stop_clear;
-
-	private _weapon = currentWeapon _unit;
-	if (_weapon == "" || { _weapon == "Throw" }) then {
-		_weapon = primaryWeapon _unit;
-	};
-	_unit setVariable ["bcombat_task_saved_weapon", _weapon];
 
 	private _distance = _unit distance _enemy;
 	if (_type == "frag") then {
@@ -1897,43 +1907,53 @@ bcombat_fnc_task_throw = {
 		[_unit, "bcombat_task_ai_state", ["TARGET", "AUTOTARGET", "FSM"], true, 0] call bcombat_fnc_save_ai_state;
 		_unit forceSpeed 0;
 	};
-	_unit setVariable ["bcombat_throw_override", [_type, _muzzle, _distance]];
+	// [type, muzzle, distance, time forceWeaponFire was issued (set below)]
+	private _override = [_type, _throwMuzzle, _distance];
+	_unit setVariable ["bcombat_throw_override", _override];
 
-	private _muzzleConfig = configFile >> "CfgWeapons" >> "Throw" >> _muzzle;
-	private _mode = (getArray (_muzzleConfig >> "modes")) param [0, "this"];
-	if (_mode == "this") then { _mode = _muzzle; };
+	private _mode = (getArray (configFile >> "CfgWeapons" >> "Throw" >> _throwMuzzle >> "modes")) param [0, "this"];
+	if (_mode == "this") then { _mode = _throwMuzzle; };
 
-	if (_unit selectWeapon ["Throw", _muzzle, _mode]) then {
-		// A newly selected muzzle can report phase zero before its reload starts.
-		sleep 0.25;
-		[_unit, _enemy, 0, true] call bcombat_fnc_lookat;
+	// The magazine loads while the soldier turns, so both waits overlap.
+	if (((currentThrowable _unit) param [0, ""]) != _magazine) then {
+		_unit selectThrowable _magazine;
+	};
+	_unit doWatch _enemy;
 
-		// The engine can spend several seconds loading a newly selected throwable.
-		private _deadline = time + (5 max (1 + getNumber (_muzzleConfig >> "magazineReloadTime")));
-		private _ready = false;
+	private _start = time;
+	private _ready = false;
+	waitUntil {
+		if (time >= _start + 5 || { !([_unit] call bcombat_fnc_is_ai_unit) } || { isNull _enemy }) exitWith { true };
+		private _state = _unit weaponState _throwMuzzle;
+		// The engine turns the body toward a watched target at roughly 60 degrees a second; give it a short start
+		// and let the single setDir below finish a wide turn.
+		_ready = (_state select 3) == _magazine && { (_state select 4) > 0 } && { (_state select 5) == 0 } && { (_state select 6) == 0 }
+			&& { time >= _start + 0.6 || { abs ([_unit, _enemy] call bcombat_fnc_relativeDirTo_signed) <= 25 } };
+		if (_ready) exitWith { true };
+		sleep 0.05;
+		false
+	};
+
+	if (
+		_ready
+		&& { [_unit] call bcombat_fnc_is_ai_unit }
+		&& { !isNull _enemy }
+		&& { _type != "frag" || { [_unit] call bcombat_fnc_may_open_fire } }
+	) then {
+		_unit setDir (_unit getDir _enemy);
+		_override set [3, time];
+		_unit forceWeaponFire [_throwMuzzle, _mode];
+
+		// FiredMan clears the override as the grenade leaves the hand.
+		private _releaseBy = time + 2;
 		waitUntil {
-			if (time >= _deadline || { !([_unit] call bcombat_fnc_is_ai_unit) } || { isNull _enemy }) exitWith { true };
-			private _state = _unit weaponState _muzzle;
-			_ready = (_state select 4) > 0 && { (_state select 5) == 0 } && { (_state select 6) == 0 };
-			if (_ready) exitWith { true };
 			sleep 0.05;
-			false
+			isNil { _unit getVariable "bcombat_throw_override" } || { time >= _releaseBy } || { !([_unit] call bcombat_fnc_is_ai_unit) }
 		};
-
-		if (
-			_ready
-			&& { [_unit] call bcombat_fnc_is_ai_unit }
-			&& { !isNull _enemy }
-			&& { _type != "frag" || { [_unit] call bcombat_fnc_may_open_fire } }
-		) then {
-			_unit setDir (_unit getDir _enemy);
-			_unit forceWeaponFire [_muzzle, _mode];
-
-			private _releaseAt = time + 2.5;
-			waitUntil {
-				sleep 0.1;
-				time >= _releaseAt || { !([_unit] call bcombat_fnc_is_ai_unit) }
-			};
+		// A prone throw is a full-body animation; let it finish before the soldier may move.
+		private _animBy = time + 1;
+		waitUntil {
+			((animationState _unit) find "gthw") < 0 || { time >= _animBy } || { !([_unit] call bcombat_fnc_is_ai_unit) }
 		};
 	};
 

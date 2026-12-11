@@ -68,7 +68,7 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 | `task.sqf:341` | `task_fire_update_peek` (T6) | `setUnitPosWeak` peek stance + `bcombat_peek_stance` | `peek_clear` (`suppression.sqf:1500`), called from `task_fire_cleanup` `:740` | No |
 | `task.sqf:427, 492` | `task_fire_try_sidestep` / `step_sidestep` (T7) | `doMove` sidestep spot | `task_fire_sidestep_release_move` `:346-369` (`doFollow` anchor or self) | No. Note that the LOF PFH also starts a sidestep (`suppression.sqf:1374`), from outside the task script |
 | `task.sqf:1236-1237` | `task_throw` | `disableAI TARGET, AUTOTARGET, FSM` + `forceSpeed 0` | `task_throw_cleanup` `:897` | No |
-| `task.sqf:1245, 1248, 1268-1269` | `task_throw` | `selectWeapon` throwable, `bcombat_fnc_lookat` (`doWatch` + `setDir` steps), `setDir`, `forceWeaponFire` | `task_throw_cleanup` `:895` (weapon only) | Watch residue |
+| `task_throw` (`task.sqf`) | `task_throw` | `selectThrowable` magazine, `doWatch` target, one `setDir`, `forceWeaponFire` on the throw muzzle (no weapon swap, F1) | `task_throw_cleanup` (selects the primary only if the Throw weapon is somehow held) | Watch residue; the selected throwable stays changed |
 | `task.sqf:1356, 1360` | `task_peek` (E6) | `setUnitPosWeak` + `bcombat_stance`, `doMove` peek spot | `task_peek_stop_walk` `:1285-1299`, `task_peek_cleanup` `:1325` | No |
 | `task.sqf:1393` | `task_peek` | `doWatch` threat anchor | `task_peek_cleanup` `:1313` | No |
 

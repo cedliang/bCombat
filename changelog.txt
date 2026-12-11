@@ -9,6 +9,8 @@ Unreleased
   * Seeing the enemy no longer makes a soldier worse at shooting it. Morale now has two channels. **Suppression** comes from incoming fire: close bullets, flanking and unseen fire, being hit, and explosions within 30 m. It lowers aim and spotting and drives crouch, prone and cover reactions, as before. **Alertness** comes from perception: first contact, a dead squadmate, a scream, an enemy close by, heard gunfire and explosions 30 to 100 m away. An alerted soldier crouches for a while, as before, but keeps his aim and spotting. Before, first contact and a dead squadmate each added a 25 % suppression shock (less for skilled soldiers), and heard gunfire a small one.
   * A SAFE squad that is ambushed: only the soldier fired upon takes the suppression shock. His squadmates are alerted instead.
   * In testing, a lone soldier who spots an enemy at 120 m now carries no suppression when he opens fire (13 before), so he starts the exchange with full aim and spotting. In squad fights the difference is small: there the old contact shock seldom applied, and incoming fire sets the suppression.
+* Throwables:
+  * No more 2.5 s freeze after a throw. A soldier who throws a frag or smoke grenade is free to move again as soon as the grenade leaves his hand, instead of standing still for 2.5 s. He throws with his rifle still in hand, so there is no switch to the grenade and back, and he turns to the target with the engine's own turn plus one final correction instead of a scripted spin. In testing, a soldier on the move stands still about 2 s less per throw.
 * Diagnostics:
   * Developer overlay: a cover move carried by `moveTo` (under an engine attack) is labelled "cover moveTo".
 * Requirements & Breaking Changes:
