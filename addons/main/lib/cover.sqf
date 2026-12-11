@@ -165,7 +165,7 @@ bcombat_cover_back_weight = 1.5;
 // terms. _ctx is the search context [_formSlot, _drive, _headASL] ([] for none): the formation slot for the slot cost
 // (roadmap A2), and the advance drive with the heading it pulls toward for the direction term (roadmap A12). Pass a
 // hashmap as _terms to receive each term by name (for the decision log; bcombat_fnc_find_cover_pos fills the winner's).
-// A finalist-only term (roadmap A7's path exposure) is added in find_cover_pos's finalist stage, not here.
+// A term too costly for every candidate (roadmap A7's path exposure) belongs in find_cover_pos's finalist stage.
 bcombat_fnc_cover_score = {
 	params [
 		"_unitASL",
@@ -954,7 +954,6 @@ bcombat_fnc_find_cover_pos = {
 					_meta getOrDefault ["height", "low"], (_bestRet select 2) == 1, 0, _maxTravel > 0, _ctx, _terms
 				] call bcombat_fnc_cover_score;
 				_terms set ["bonus", (_meta getOrDefault ["score", _sum]) - _sum];
-				if (_engage != "") then { _terms set ["engage", bcombat_cover_fight_engage_bonus]; };
 				_meta set ["terms", _terms];
 			};
 		};
