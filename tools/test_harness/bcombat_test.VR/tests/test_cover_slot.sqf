@@ -21,7 +21,7 @@ private _slot = [0, 0, 0];
 [[[20, 0, 0], []] call bcombat_fnc_cover_slot_cost, 0, "S0: no slot should cost nothing"] call BCT_assertEqual;
 // The cost is a term of the one cover score, so every candidate of every evaluator pays it.
 private _raw = [[0, 0, 0], [20, 0, 0], [0, 50, 0], true, "hard", "full", false, 0, false] call bcombat_fnc_cover_score;
-private _withSlot = [[0, 0, 0], [20, 0, 0], [0, 50, 0], true, "hard", "full", false, 0, false, _slot] call bcombat_fnc_cover_score;
+private _withSlot = [[0, 0, 0], [20, 0, 0], [0, 50, 0], true, "hard", "full", false, 0, false, [_slot]] call bcombat_fnc_cover_score;
 [_raw - _withSlot, 3, 0.001, "S0: cover_score should charge the slot cost"] call BCT_assertNear;
 
 // An unarmed soldier in COMBAT that moves but cannot fire back. _grp: join that group.
@@ -82,10 +82,10 @@ isNil {
 	_mate setPosATL _m;
 	private _threat = [_mate, _enemy] call bcombat_fnc_get_threat_anchor;
 	_slotUsed = [_mate] call bcombat_fnc_cover_slot_anchor;
-	private _r = [_mate, _enemy, [40, 25], [], [_threat, 40, _slotUsed], "evade"] call bcombat_fnc_find_cover_pos;
+	private _r = [_mate, _enemy, [40, 25], [], [_threat, 40, [_slotUsed]], "evade"] call bcombat_fnc_find_cover_pos;
 	if (!isNil "_r") then { _with = _r select 0; };
 	bcombat_cover_slot_weight = 0;
-	_r = [_mate, _enemy, [40, 25], [], [_threat, 40, _slotUsed], "evade"] call bcombat_fnc_find_cover_pos;
+	_r = [_mate, _enemy, [40, 25], [], [_threat, 40, [_slotUsed]], "evade"] call bcombat_fnc_find_cover_pos;
 	if (!isNil "_r") then { _without = _r select 0; };
 	bcombat_cover_slot_weight = _savedWeight;
 };
