@@ -34,12 +34,12 @@ Checked against `master` @ `d25a065` (release 1.22): the code, `changelog.txt` a
 | Item | Status | What is left, or where it lives |
 | --- | --- | --- |
 | A1 Cover intents | ✅ Released in 1.22 | — |
-| A2 Evade triggers | ⏳ Mostly landed before A2 started; the rest is on branch `roadmap_a2`, not merged | Landed in 1.20–1.22 through T9, the evasive-cover work, A1, A3 and A8: no speed or shooter-distance gate, no dice, the shooter instead of the nearest enemy, and hits trigger cover. Branch `roadmap_a2` (`39a7b2b`, pushed, not playtested) adds the casualty trigger, the slot leash, a route rule against running toward the shooter, and a crouch when no cover is in reach. It moved explosions to B2/B5 and grenades to F2. Kept off `master` until this pass placed it (§5) |
+| A2 Evade triggers | ✅ Done on branch `roadmap_a2_slot_term`, waiting for a merge and a playtest; the crouch waits for D1 | Landed in 1.20–1.22 through T9, the evasive-cover work, A1, A3 and A8: no speed or shooter-distance gate, no dice, the shooter instead of the nearest enemy, and hits trigger cover. Branch `roadmap_a2` (`39a7b2b`) was reassessed on 11 December 2026 (A2's notes). Its slot leash became a soft score term (branch `roadmap_a2_slot_term`, off `master` d7e6994). The casualty trigger was dropped in favour of D1's alertness. The route rule was dropped in favour of scoring (A7, B4). The crouch when no cover is in reach waits for D1. Explosions went to B2/B5 and grenades to F2 |
 | A3 Fire bearing | ✅ Released in 1.22 | — |
 | A4 Pre-emptive Fight cover | ⏳ Open | The halt half shipped as A5. §8 Q1 is still open for A4. Best built after D1, whose alertness channel is A4's trigger |
 | A5 Halt posture | ✅ Released in 1.22 | `bcombat_fnc_leash_area` is the shared leash helper |
 | A6 Smoke as a movement enabler | ⏳ Partly done (1.20; Wave 1 sweep released in 1.23) | Cover is searched first. Smoke is thrown only when there is no cover answer, or for a run longer than 14 m. The sweep fixed the inverted morale roll and dropped the `sunOrMoon` gate. Open: the throw → dash sequence |
-| A7 Route exposure | ⏳ Open | A2's branch has a straight-line rule against running toward the shooter, not exposure scoring |
+| A7 Route exposure | ⏳ Open | A2's straight-line rule against running toward the shooter was dropped unmerged (December 2026): route exposure should be a score term, not a hard rule (A7's notes) |
 | A8 Threat-driven hold & covered rejoin | ✅ Released in 1.22 (hand-back `STOP` fixes in 1.23) | Fixed in 1.23: hand-back to a squadmate holding cover and `ATTACK` stacked over a cover `STOP` no longer strand soldiers in `STOP` (`command_ownership.md` §4.8) |
 | A9 Native Formation FSM | ⏳ Open (experimental) | §8 Q4 |
 | A10 Player-led squads | ✅ Halt cover released in 1.22 (default off). ⏳ Auto-targeting on `combat_mode_consolidation` (`131beff`, unmerged) | `combat_mode_consolidation` adds opt-out `bcombat_allow_player_group_targeting` (default on; preserves live player `~2 Target` and `STOP` orders) so `RED` (*Engage at Will*) player squads auto-target cleanly instead of leaking from `bcombat_fnc_suppress`; renames halt cover to `bcombat_allow_player_group_halt_cover`. Order-aware Engage-at-Will movement refinements still wait on B6 |
@@ -119,7 +119,7 @@ Checked against `master` @ `d25a065` (release 1.22): the code, `changelog.txt` a
 
 ### 2.1 What currently triggers an AI to take cover, and do those conditions make sense?
 
-*As of 1.22 most of this table is out of date: the speed and shooter-distance gates, the dice and the nearest-enemy mix-up are gone. A2's row in §0.1 lists what changed and when; branch `roadmap_a2` has the full audit.*
+*As of 1.22 most of this table is out of date: the speed and shooter-distance gates, the dice and the nearest-enemy mix-up are gone. A2's row in §0.1 lists what changed and when; branch `roadmap_a2` has the full audit, and A2's notes say what became of it.*
 
 Cover is attempted **only** from `bcombat_fnc_bullet_incoming` (close bullet, via `danger.fsm` Cause 9 and, on the T9 branch, the `Suppressed` EH). Inside `bcombat_fnc_react_cover` (`lib/suppression.sqf:105-191`):
 
@@ -308,6 +308,42 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 - New triggers routed to Evade: `Hit` (wounded soldiers currently only return fire, `event_handlers.sqf:101-122`), explosion near (B2), enemy grenade near (F2), squadmate killed within ~15 m (`UnitKilled`, 2.18).
 - Fix the `findNearestEnemy` vs shooter mix-up (§2.1).
 
+**Status (11 December 2026): ✅ Done on branch `roadmap_a2_slot_term`, waiting for a merge and a playtest. The crouch waits for D1.** Most of A2 landed before work on it started, through T9, the evasive-cover work, A1, A3 and A8 (§0.1). The rest was built on branch `roadmap_a2` (`39a7b2b`, 6 December 2026, never playtested), with plan, A/B and notes in that branch's copy of this section. The maintainer reassessed it against `master` and D1 on 11 December 2026. What came of each part:
+
+- **Slot leash → soft slot term, on branch `roadmap_a2_slot_term`.** The branch's leash bounded a formation member's evade to 20 m around its slot. The maintainer's objection: if a far spot still wins on score, it probably should win. The cover radius (40 m objects, 25 m buildings) already bounds the search, and travel scoring already makes long runs rare. So the leash became a score term instead, see Implemented below.
+- **Route rule: ❌ dropped.** The rule refused a spot farther than `max(3 m, 0.4 × threat distance)` if the straight line to it came within 80 % of the soldier's distance from the threat. Here is why it went:
+  - `cover_score` already charges −2 per metre a spot closes on the threat, plus −1 per metre of travel and −1.5 more per metre past 14 m under fire. The rule mostly duplicated that as a hard refusal.
+  - What it added was catching runs that pass close to the enemy but end no nearer. That is route exposure, which belongs in **A7** as a score term.
+  - Its A/B showed no gain, only no harm, and the first version (a plain reach cap) left a soldier standing exposed instead of running 8 m sideways to a wall.
+  - The maintainer's direction: decisions like this should come from the score. Weighing cover of different quality against taking no action at all is for the utility work (**B4**, A12's slice).
+- **Casualty trigger: ❌ dropped.** On `roadmap_a2`, a class `Killed` handler made squadmates within 15 m evade from the killer. It was a cover trigger, not suppression. Casualty-as-suppression is master's danger Cause 5 (`bcombat_penalty_casualty`), which **D1** moves to alertness. Why it was dropped:
+  - **Revive mods.** Source read on 11 December 2026:
+    - *Antistasi Community Edition without ACE* (`fn_handleDamageAAF`). A fatal rebel hit on an enemy AI is a real kill 50 % of the time (75 % for the head). `Killed` then fires at once and names the shooter. Otherwise the soldier is downed (`setUnconscious`). Antistasi runs its own reaction (`A3A_fnc_AIreactOnKill`: cover when not in COMBAT, support calls, `allowFleeing`). The soldier bleeds out 300 s later through a sourceless `setDamage 1` (`fn_unconsciousAAF`), so a late reaction naming the original shooter is not expected (*verify* the killer that `Killed` reports then).
+    - *ACE*. AI unconsciousness is on and AI fatal injuries kill at once by default. A soldier who dies later from unconsciousness (cardiac arrest, 300 s by default) passes `ace_medical_lastDamageSource`/`lastInstigator` to `setDead`, so `Killed` names the original shooter minutes later. Under ACE the late reaction is real.
+    - In both, a soldier who is only downed triggers neither `Killed` nor, presumably, Cause 5 (*verify*).
+  - **Small gain.** A squadmate within about 8 m of the casualty usually gets near misses of his own (`Suppressed` fires up to ~7.6 m for 6.5 mm) and evades anyway. The trigger mainly helps at 8–15 m and against one-shot kills.
+  - **Replacement:** a witnessed casualty (killed *or downed*) becomes an alertness event with a bearing (**D1**), and **A4**'s pre-emptive cover decides whether to move. If a direct trigger is still wanted, fire it when the squadmate is wounded, not when he dies (its `Hit`, or ACE's wound event). That covers downs and cannot fire late. `roadmap_a2`'s `bench_evasive_cover` scenario `casualty_20m` (a squadmate killed 4 m away, shooter 20 m) is the measure: 6.7 s to protection on `master` at the time.
+- **Crouch when no cover is in reach: ⏳ deferred until D1 lands.** When no spot is found under fire, the soldier records a "duck" posture (crouch, or prone above suppression 25), held like a "stay". It touches `stance_set` and the posture window, which D1 reworks, so it waits for D1. Its tests are `roadmap_a2`'s `test_evade_triggers` E1 and E6.
+
+**Implemented: the slot term** (branch `roadmap_a2_slot_term`, December 2026).
+- `bcombat_fnc_cover_slot_cost` (`lib/cover.sqf`). Under fire, a candidate costs `bcombat_cover_slot_weight` (0.25) per metre it lies beyond `bcombat_cover_slot_free` (8 m, the halt radius) from the soldier's formation slot. The cost is capped so a spot that scored above zero still does: it ranks spots and never rules one out. `find_cover_pos` takes the slot as `_incoming`'s third element and applies the cost to every evaluator's best (building slot and its best window, outdoor object, bush, defilade) before comparing them. So the bush and defilade gates and the fight re-ranking see the same scores. Within one object the candidates sit a few metres apart, and the cost is not applied there.
+- `bcombat_fnc_cover_slot_anchor` (`lib/movement.sqf`) gives the slot. It applies to the same soldiers the leash covered: AI-led members following their formation (no command, or `in_formation`). A leader, a member on an order of its own and a player's soldiers have none, and neither does a slot of `[]` or the origin. A mission's HOLD/GUARD/SENTRY area and player orders still bound the spot through `leash_area` and `can_move_to_cover`. Only `evasive_cover`'s reactive search passes a slot. Halt cover keeps its own hard 8 m leash, and explicit requests and the initiative layer pass none.
+- Scale: hard cover starts at 45 (55 at full height) and loses 1 per metre of travel. Of two similar walls, one 24 m from the slot costs 4 points more than one within 8 m. A full-height wall 30 m from the slot loses 5.5, about half its edge over low cover.
+- **Tests:** `test_cover_slot`.
+  - S0: the cost and its cap.
+  - S1: a following member has its formation position as its slot, a leader has none.
+  - S2: a member 16 m east of its slot, with walls east and west and the east lee about a metre nearer. Without the cost the east wall wins; with it, the west wall wins, both in `find_cover_pos` and through a real close pass into `evasive_cover`.
+  - S3: a member on an ordered move has no slot.
+- **A/B** (`master` against the branch, 11 December 2026, with an A/A of `master` to gauge noise):
+  - `bench_advance` (4 scenarios, 12 trials a side) and `bench_cover_hold` (3 scenarios, 24 trials a side).
+    - **No outcome moved beyond its A/A spread.** For `bench_advance` that spread is ±15 m on `wAdvance` and ±40 m on `wLeadAdv`, so a 12-trial run says nothing finer.
+    - The new `wSlotGap` metric (a member's mean distance from its slot) read −0.7, 0.0, −0.5 and +0.2 m across the four scenarios, against an A/A of up to ±1.2 m.
+    - `squad_leader_moves` `endDistLeader` read −1.8 m against an A/A of −1.5 m.
+  - `bench_halt_cover` (3 repeats): unchanged, as expected, since halt cover passes no slot.
+  - Reading: no regression, and no effect measurable in these scenes. Their cover is sparse, so two similar spots on opposite sides of a member rarely come up. `test_cover_slot` S2 shows the mechanism.
+- **Full suite** with `--hc -j auto`: 39 passed, no RPT script errors, `test_hc_locality` passed.
+- **Needs a playtest:** whether squad members under fire visibly stay with their squad, and whether 0.25 per metre is enough to matter in towns, where many spots compete.
+
 #### A3. Incoming-fire bearing for unknown shooters — ★★★ · S · Med (*verify*)
 - **Problem**: `get_threat_anchor` needs `targetKnowledge`. Against an unseen ambusher, cover falls back to "any hard shelter", with no idea which side of the wall is safe.
 - **Proposal**: the `Suppressed` EH passes the projectile (`_ammoObject`, already received by T9's handler). Reverse its `velocity` to get the **direction of incoming fire**. A soldier hears the crack and the thump, so this is not a cheat. Store it as a short-lived *bearing anchor* (e.g. 10 s), with angular noise scaled by `1 - skill` and distance, and project a pseudo-threat point ~150 m along that bearing for the occlusion tests. Use it only when no knowledge-based anchor exists.
@@ -468,6 +504,7 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
 - **Proposal (better, async)**: for the top 1–2 finalists, `calculatePath ["man", "AWARE", from, to]` → `PathCalculated` gives the real route. Reject it if the path is longer than ~1.8× the straight line, and score exposure along it. Commit to a provisional nearest-cover move immediately (Evade must not wait), then upgrade if the async result disagrees.
 - **Notes**: `calculatePath` spawns an agent and is known to fire its EH twice and to return only the first segment for long paths. That is fine at ≤ 40 m. Guard with `isNil` for unscheduled attachment.
 - **Crawl vs dash** lives in C4.
+- **Note (December 2026, A2):** A2's branch tried a hard straight-line rule instead: refuse a long run that passes close to the threat. It was dropped (A2's notes). `cover_score`'s advance term (−2 per metre closer) already covers where a run ends. What it misses is the run that passes the enemy and ends no nearer. That is the cheap proposal above, as a score term. The maintainer's direction is to keep such choices in the score, and to compare cover of different quality against taking no action through the utility work (B4).
 
 #### A8. Cover hold & exit: threat-driven, covered rejoin — ★★★ · M · High
 - Replace the 3–6 s / 12 s timers with **exit conditions**: no incoming fire for ~4–6 s **and** suppression below a threshold **and** (threat lost, **or** a squadmate is actively engaging the threat, **or** the leash is being violated as the leader moves away).
@@ -1612,7 +1649,7 @@ The waves are ordered by "unlocks the most behaviour for the least risk". H1 sho
 ```mermaid
 flowchart LR
     subgraph Wave1["Wave 1 — Quick wins & groundwork"]
-        A2["A2 Evade triggers (mostly landed; rest on branch)"]
+        A2["A2 Evade triggers (slot term on branch; crouch after D1)"]
         A6["A6 Smoke after cover (partly: 1.20 + sweep)"]
         G1["G1 New AI locks ✅ master"]
         D3["D3 Night double-count ✅ master"]
@@ -1671,14 +1708,14 @@ flowchart LR
 
 **Recalibration (6 December 2026, post-Wave 1 sweep & freeze investigation):** Wave 3 is split so big architectural rewrites (**B3b, B4, B2, B7**) no longer sit conceptually in front of remaining gameplay work (**F1, E1, A7, C3, C4**). Pull **H5 (hot-path profiling)** into Wave 3a, since **A11, B3b** and **B7** all gate on its evidence, and pair **B1** with **F2** on the shared `Suppressed` EH boundary.
 
-**Progress on `master` (6 December 2026, post-1.22).** The ownership step (B3a + H2 slice, 1.21), E6 from Wave 4 (1.20), the core of Wave 2 (A1, A3, A5 + A10 halt cover, A8 in 1.22; C1 + the A8 `STOP` hand-back fix on `master`), and the Wave 1 sweep (A6 roll/night gate, C2 random sleep, D3 + skill baseline, G1, G4, H4 on `master`) are landed, along with the Cause-9 bullet-window starvation fix (`777df29`). In Wave 1, the rest of A6/C2/C5/H1 and the unmerged remainder of A2 (`roadmap_a2`) remain open (B1 and F2 are grouped into Wave 3a). In Wave 2, D1, A4 and A11 remain open. The diagram marks what is done.
+**Progress on `master` (6 December 2026, post-1.22).** The ownership step (B3a + H2 slice, 1.21), E6 from Wave 4 (1.20), the core of Wave 2 (A1, A3, A5 + A10 halt cover, A8 in 1.22; C1 + the A8 `STOP` hand-back fix on `master`), and the Wave 1 sweep (A6 roll/night gate, C2 random sleep, D3 + skill baseline, G1, G4, H4 on `master`) are landed, along with the Cause-9 bullet-window starvation fix (`777df29`). In Wave 1, the rest of A6/C2/C5/H1 remain open (B1 and F2 are grouped into Wave 3a). A2's remainder was placed on 11 December 2026: the slot term is on a branch and the crouch waits for D1. In Wave 2, D1, A4 and A11 remain open. The diagram marks what is done.
 
 **Next, in order (recalibrated, 6 December 2026):**
 1. **C1, fire-pause rethink.** *Merged to `master` (December 2026).* The audit corrected the premise: bCombat's pause reached a squad on the move mostly through return fire and engagements inside 50 m, and most of an advancing squad's standing time is the native Formation FSM's bounding (C1's notes).
 2. **Wave 1 sweep (A6 roll/night gate, C2 random sleep, D3 + skill baseline, G1, G4, H4).** *Merged to `master` (December 2026).*
 3. **D1 (Suppression vs Alertness), then A12 + A4 (using a focused B4 utility slice) after D1 playtest.** D1 removes the 25 % accuracy penalty on first sighting and separates *alertness* (contact) from *suppression* (incoming fire). That clean split unlocks both **A12** (fixing `ATTACK` vs `owner_move_intact`, adding attack-vector cover weighting, and comparing *continue advancing* vs *forward Fight cover* vs *Evade cover* via a small B4 utility curve + hysteresis) and **A4** (pre-emptive Fight cover on contact). Both must pass `bench_advance` + `bench_lull` (`teams_150m_red`) + playtest so they protect advancing/attacking squads without stalling them.
 4. **B1 + F2, and F1 (throw freeze fix).** B1 retires the dual Cause-9/`Suppressed` bullet window (the race class behind `777df29`) and unlocks native 2.22 grenade evasion (F2). F1 removes the 2.5 s post-throw freeze and 0.03 s `setDir` loop — unblocked by Wave 3b.
-5. **A2's branch (`roadmap_a2`), in parallel with any of the above.** It depends on none of them, though it now trails `master` by C1, the `STOP` fix, the Wave 1 sweep, `777df29` and `fdd17e9` and needs `master` merged in before a playtest. The clear gains are the casualty trigger (time to protection 6.7 s → 1.6 s in `bench_evasive_cover`'s `casualty_20m`) and the slot leash. A playtest decides whether to merge the branch whole, cherry-pick only the triggers/leash, or drop it.
+5. **A2's branch (`roadmap_a2`).** *Placed (11 December 2026).* The slot leash was ported as a soft score term (branch `roadmap_a2_slot_term`). The casualty trigger and the route rule were dropped (to D1/A4 and A7/B4). The crouch waits for D1. See A2's notes.
 6. **C3 (experimental, playtest-gated) & Wave 3a/3b.** C3 moves forward only if prototype playtesting proves the clearance/visual trade-off worth taking (rolling stall-abort was tested and dropped as a dynamic-firefight regression). Run **H5** before considering **A11, B3b, B4, B7** or **B2**.
 
 *Superseded:* **Alternative ordering:** if the controller (B3/B4) is wanted *before* the cover rework to avoid writing Wave 2 twice, swap Waves 2 and 3. The cost is a long stretch with no visible gameplay change. I'd lean toward building A1/A2/A5/A8 on the current task system first, then porting them into B3 as its first states. The intent model is the part that needs playtesting, and the architecture is easier to design once the states are known.
@@ -1761,7 +1798,7 @@ The BI wiki refused automated fetches during this research. Exact parameters mar
 | --- | --- | --- |
 | *Where the old roadmap stands* | §1 | Superseded by §1 and §0.1. Its T9 row ("revise before merge") is resolved: T9 shipped in 1.20 |
 | *What triggered cover at the December checkpoint?* | §2.1 | Describes the code before 1.20 (`a7605d5`), as §2.1 does. Its `isHidden` finding (false behind a concrete wall in a VR probe) went against §2.1's "keep `!isHidden` as a pre-filter". The question is moot now: no cover path reads `isHidden` (only the fire pause and return fire do) |
-| *Evasive cover under fire* (first implementation, low barriers) | A2, A1, A3 | Done in 1.20–1.22. A2's remainder is on branch `roadmap_a2` |
+| *Evasive cover under fire* (first implementation, low barriers) | A2, A1, A3 | Done in 1.20–1.22. A2's remainder was placed in December 2026: the slot term was ported, the casualty trigger and route rule were dropped, and the crouch waits for D1 |
 | *Lulls after the move* | E6 | Done in 1.20 |
 | *Use the soldier's perceived bearing and its uncertainty* | A3 | Done in 1.22 |
 | *Preemptive cover at a halt* | A5, A10, A4 | Halt cover done in 1.22 (A5, and A10's player halt cover, opt-in). Settling beside cover on fresh contact while not halted is A4, open. **Conflict, flagged**: it suggests waking the check on group detection; §6 rejects `EnemyDetected`, which reportedly never fires |

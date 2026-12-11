@@ -1,3 +1,9 @@
+Unreleased
+----------
+
+* Cover:
+  * A squad member taking cover under fire now prefers a spot toward its squad when two are about as good. Spots more than 8 m from its place in the formation cost a little extra in the choice, so it no longer picks cover on the far side of the squad just because that spot is a metre closer. A clearly better spot farther out still wins, and the mission's HOLD, GUARD or SENTRY area and a player's orders still decide where it may go.
+
 v1.23
 -----
 

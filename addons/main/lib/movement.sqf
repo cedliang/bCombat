@@ -243,6 +243,24 @@ bcombat_fnc_leash_area = {
 	[_wpPos, _bound, _bound, 0, false]
 };
 
+// Roadmap A2: the formation slot a cover search under fire should stay near (bcombat_cover_slot_weight), or [] for
+// none: an AI-led member following its formation. A leader has no slot, a member with an order of its own is bounded
+// by that order, and a player's soldiers by the player's orders. formationPosition is [] (or the origin) for a moment
+// while the group is torn down or regrouped.
+bcombat_fnc_cover_slot_anchor = {
+	params [["_unit", objNull, [objNull]]];
+
+	if (
+		isNull _unit
+		|| { _unit == leader _unit }
+		|| { [_unit] call bcombat_fnc_is_player_led }
+		|| { currentCommand _unit != "" && { !([_unit] call bcombat_fnc_in_formation) } }
+	) exitWith { [] };
+	private _slot = formationPosition _unit;
+	if (count _slot < 2 || { (_slot select [0, 2]) isEqualTo [0, 0] }) exitWith { [] };
+	_slot
+};
+
 // Roadmap A5: whether _grp has halted, as [halted, epoch]. Halted: its leader is local, alive and on foot, and an AI
 // leader has stood still (below 0.5 m/s) with nowhere to go for bcombat_halt_settle seconds. Nowhere to go is unitReady, any
 // STOP (a mission doStop halts the squad too) or the brief JOIN of a leader following itself; a leader walking to a

@@ -284,7 +284,8 @@ bcombat_fnc_evasive_cover = {
 		if (_inMotion) then { _reach = _reach min 14; };
 		if (!_hasAnchor) then { _reach = _reach min 5; };
 		_radius = [(_radius select 0) min _reach, [0, (_radius select 1) min _reach] select _hasAnchor];
-		_search = [_anchor, _reach];
+		// Roadmap A2: a formation member's spot near its slot wins a tie (bcombat_fnc_cover_slot_cost).
+		_search = [_anchor, _reach, [_unit] call bcombat_fnc_cover_slot_anchor];
 	};
 
 	_unit setVariable ["bcombat_move_to_cover_checktime", time];
