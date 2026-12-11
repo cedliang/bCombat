@@ -144,12 +144,16 @@ bcombat_fnc_owner_clear = {
 //     "fire"   a suppressive burst still running (bcombat_fnc_suppress)
 //   Nothing holds "watch" or "stance" beyond a task: target and watch are fire-and-forget, and the stance tags
 //   keep their own ownership (bcombat_stance).
+// - While an enemy grenade is near (roadmap F2, bcombat_fnc_grenade_evading), nothing may act at all.
 // It issues nothing and ends nothing. The mission and engine guards (is_ai_unit, can_reposition,
 // is_command_busy) stay with the caller. A caller that issues its own commands ends a lower-priority task first
 // (task_yield_initiative); task_set preempts through task_clear. Side systems ask at bcombat_owner_prio_background
 // or bcombat_owner_prio_reaction (task.sqf).
 bcombat_fnc_owner_may_act = {
 	params [["_unit", objNull, [objNull]], ["_priority", 0, [0]], ["_resource", "", [""]]];
+
+	// An enemy grenade is near: the engine's own evasion has the soldier (roadmap F2).
+	if ([_unit] call bcombat_fnc_grenade_evading) exitWith { false };
 
 	private _task = _unit getVariable "bcombat_task";
 	if (

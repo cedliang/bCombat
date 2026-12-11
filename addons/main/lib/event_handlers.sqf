@@ -150,7 +150,9 @@ bcombat_fnc_eh_suppressed = {
 	} else {
 		if (!isNull _ammoObject) then { typeOf _ammoObject } else { "" }
 	};
-	if !([_ammoClass] call bcombat_fnc_is_bullet_ammo) exitWith {};
+	private _isBullet = [_ammoClass] call bcombat_fnc_is_bullet_ammo;
+	private _isHandGrenade = !_isBullet && { [_ammoClass] call bcombat_fnc_is_hand_grenade_ammo };
+	if (!_isBullet && { !_isHandGrenade }) exitWith {};
 
 	private _resolvedShooter = if (!isNull _instigator && { isNull objectParent _instigator }) then {
 		_instigator
@@ -158,6 +160,10 @@ bcombat_fnc_eh_suppressed = {
 		[_instigator, _shooter] select (!isNull _shooter)
 	};
 	if (isNull _resolvedShooter) exitWith {};
+
+	// An enemy hand grenade near the soldier: get out of the engine's way (roadmap F2). It adds no suppression; the
+	// blast does, as an explosion.
+	if (_isHandGrenade) exitWith { [_unit, _ammoObject, _resolvedShooter, _distance] call bcombat_fnc_grenade_evade; };
 
 	// The projectile is still in flight here, so bullet_incoming can read the direction it came from (roadmap A3).
 	[_unit, _resolvedShooter, getPosATL _resolvedShooter, _distance, _ammoObject] call bcombat_fnc_bullet_incoming;

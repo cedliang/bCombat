@@ -1000,6 +1000,8 @@ bcombat_fnc_task_rejoin = {
 	private _releaseWhy = switch (true) do {
 		case (_holdUntil < 0): { "move ended" };
 		case (!_inScope): { "out of scope" };
+		// An enemy grenade is near: hand back now so the engine's evasion is not held in bCombat's STOP (roadmap F2).
+		case ([_unit] call bcombat_fnc_grenade_evading): { "grenade" };
 		case (!_hasBuriedStop): {
 			format ["STOP replaced by %1", [currentCommand _unit, "no command"] select (currentCommand _unit == "")]
 		};

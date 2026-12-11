@@ -50,6 +50,7 @@ call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\movement.sqf"
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\hop.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\hearing.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\grenades.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\grenade_evade.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\cqb.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\event_handlers.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\suppression.sqf";
