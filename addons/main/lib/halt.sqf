@@ -65,7 +65,8 @@ bcombat_fnc_halt_try = {
 	// Orders > formation > initiative: a member with an order of its own (a doMove, a STOP) keeps it. One with no
 	// command follows its formation, whether or not the engine is planning a step to its slot just now.
 	// Roadmap A12: an engine ATTACK that has left the member standing (still, above) in a halted squad is a stalled
-	// attack, not an order to stand in the open; the cover move leaves the ATTACK underneath, and it resumes after.
+	// attack, not an order to stand in the open; the cover move leaves the ATTACK underneath, and it resumes after. That
+	// holds in a player's squad too, where the ATTACK may be the player's Engage order: cover goes first.
 	// A player's squad: never its leader (bCombat does not move the player; with a real player is_ai_unit says so too).
 	if !(
 		(_unit == leader _grp && { !([_unit] call bcombat_fnc_is_player_led) })
