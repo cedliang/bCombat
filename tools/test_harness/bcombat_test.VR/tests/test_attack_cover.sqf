@@ -6,6 +6,10 @@
 //   K2: preempting such a moveTo mid-run stops the soldier short of the spot and ends the cover move.
 //   K3: halt cover (roadmap A5) takes a standing ATTACK subordinate to cover near where it stands, in a squad whose
 //       leader stands in an engine ATTACK too (a stalled attack halts the squad).
+//   K4: in a player's squad, where the ATTACK may be the player's Engage order, cover still goes first: the cover move
+//       runs as a moveTo and the ATTACK is still the soldier's command after it (the harness has no player:
+//       is_player_led is stubbed for the squad).
+//   K5: a moveTo that runs out of time under the ATTACK keeps its spot blacklisted and may retry after 2 s.
 
 private _savedDetail = bcombat_degradation_distance;
 private _savedDanger = bcombat_danger_max_distance;
@@ -102,9 +106,8 @@ private _k1Done = [{
 	if (count _k1Trace < 60) then { _k1Trace pushBack format ["%1:%2/%3/%4/v%5/c%6f%7/%8", time toFixed 1, currentCommand _k1, _em, (if (_ep isEqualType [] && { count _ep >= 2 }) then { _ep distance2D _k1Dest } else { -1 }) toFixed 1, (vectorMagnitude velocity _k1) toFixed 1, moveToCompleted _k1, moveToFailed _k1, (_k1 distance2D _k1Dest) toFixed 1]; };
 	!([_k1] call bcombat_fnc_has_task)
 }, 20, 0.5] call BCT_waitUntil;
-// The moveTo's start and the ATTACK's own replanning vary (up to ~9 s in VR under load), so how far it gets in the
-// task's time is bench_attack's to measure; here it must close most of the distance.
-[_k1Done && { (_k1 distance2D _k1Dest) <= 8 }, format ["K1 the soldier should close on the spot (%1 m, log=%2 trace=%3)", (_k1 distance2D _k1Dest) toFixed 1, [_k1] call BCT_ownerEntries, _k1Trace]] call BCT_assertTrue;
+if !(_k1Done && { [_k1, "holding"] call _logHas || { [_k1, "arrived"] call _logHas } }) then { { diag_log format ["[A12 K1 trace] %1", _x]; } forEach _k1Trace; };
+[_k1Done && { [_k1, "holding"] call _logHas || { [_k1, "arrived"] call _logHas } }, format ["K1 the soldier should arrive (%1 m, log=%2 trace=%3)", (_k1 distance2D _k1Dest) toFixed 1, [_k1] call BCT_ownerEntries, _k1Trace]] call BCT_assertTrue;
 [!([_k1, "abandoned", "", "order replaced"] call _logHas), format ["K1 the ATTACK must not count as an order that replaced the move (log=%1)", [_k1] call BCT_ownerEntries]] call BCT_assertTrue;
 [[_k1] call _restored, "K1 TARGET/AUTOTARGET must be back after the move"] call BCT_assertTrue;
 // The hold ends (its deadlines moved into the past); the hand-back clears the buried STOP and the ATTACK goes on.
@@ -124,15 +127,19 @@ private _k2Dest = (getPosATL _k2) vectorAdd [16, -2, 0];
 _k2Dest set [2, 0];
 _k2 setVariable ["bcombat_owner_log", []];
 [[_k2, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_k2Dest, objNull, 2, createHashMap], _kEnemy, "request"]] call bcombat_fnc_task_set, "K2 the cover task should start"] call BCT_assertTrue;
-private _k2Running = [{ [_k2, "moving", "moveTo"] call _logHas && { vectorMagnitude (velocity _k2) > 1.5 } }, 14, 0.05] call BCT_waitUntil;
+// Preempt while most of the way is still ahead, so that a moveTo running on would plainly reach the spot.
+private _k2Running = [{ [_k2, "moving", "moveTo"] call _logHas && { vectorMagnitude (velocity _k2) > 1.5 } && { (_k2 distance2D _k2Dest) >= 9 } }, 14, 0.05] call BCT_waitUntil;
 [_k2Running, format ["K2 the moveTo should get the soldier running (log=%1)", [_k2] call BCT_ownerEntries]] call BCT_assertTrue;
 if (_k2Running) then {
 	[_k2] call bcombat_fnc_task_clear;
 	private _k2Stopped = [{ vectorMagnitude (velocity _k2) < 0.5 }, 3, 0.05] call BCT_waitUntil;
 	private _k2Left = _k2 distance2D _k2Dest;
-	[_k2Stopped && { _k2Left > 3 }, format ["K2 preemption should stop the moveTo short of the spot (%1 m left)", _k2Left toFixed 1]] call BCT_assertTrue;
-	sleep 1.5;
-	[(_k2 distance2D _k2Dest) >= _k2Left - 1, format ["K2 the soldier must not run on to the spot (%1 m left, %2 at the stop; cmd=%3 exp=%4 task=%5 log=%6)", (_k2 distance2D _k2Dest) toFixed 1, _k2Left toFixed 1, currentCommand _k2, expectedDestination _k2, (_k2 getVariable ["bcombat_task", []]) param [1, ""], [_k2] call BCT_ownerEntries]] call BCT_assertTrue;
+	[_k2Stopped && { _k2Left > 6 }, format ["K2 preemption should stop the moveTo short of the spot (%1 m left)", _k2Left toFixed 1]] call BCT_assertTrue;
+	// Once the move has ended the ATTACK takes him again and may send him anywhere; what must not go on is the cover
+	// moveTo itself. expectedDestination keeps the stale moveTo point after a doStop, so watch the soldier instead: a
+	// live moveTo would cover the remaining 9+ m in a few seconds, the ATTACK leads elsewhere (the enemy is north).
+	private _k2Reached = [{ (_k2 distance2D _k2Dest) <= 1.5 }, 6, 0.1] call BCT_waitUntil;
+	[!_k2Reached, format ["K2 the cover moveTo must not run on (%1 m left, log=%2)", (_k2 distance2D _k2Dest) toFixed 1, [_k2] call BCT_ownerEntries]] call BCT_assertTrue;
 	// A fire task may take the soldier at once and hold TARGET/AUTOTARGET of its own; the cover move's are back.
 	[!([_k2] call bcombat_fnc_cover_moving) && { _k2 checkAIFeature "MOVE" } && { _k2 checkAIFeature "PATH" } && { ((_k2 getVariable ["bcombat_task", []]) param [1, ""]) != "bcombat_fnc_task_move_to_cover" }, format ["K2 the cover move must be over after preemption (task=%1)", (_k2 getVariable ["bcombat_task", []]) param [1, ""]]] call BCT_assertTrue;
 };
@@ -167,9 +174,65 @@ if (count _hAttackers >= 1) then {
 			if (count _hTrace < 200) then { _hTrace pushBack format ["%1:%2/%3/v%4/c%5f%6/%7", time toFixed 1, currentCommand _h, (if (_hDest isEqualTo []) then { -1 } else { _h distance2D _hDest }) toFixed 1, (vectorMagnitude velocity _h) toFixed 1, moveToCompleted _h, moveToFailed _h, animationState _h]; };
 			!([_h] call bcombat_fnc_has_task)
 		}, 20, 0.5] call BCT_waitUntil;
-		[_hDone && { [_h, "moving", "moveTo"] call _logHas } && { !([_h, "abandoned", "", "order replaced"] call _logHas) }, format ["K3 the attacker should move to the cover by moveTo, not be replaced (log=%1 trace=%2)", [_h] call BCT_ownerEntries, _hTrace]] call BCT_assertTrue;
+		[_hDone && { [_h, "moving", "moveTo"] call _logHas } && { [_h, "holding"] call _logHas || { [_h, "arrived"] call _logHas } }, format ["K3 the attacker should reach the cover by moveTo (log=%1 trace=%2)", [_h] call BCT_ownerEntries, _hTrace]] call BCT_assertTrue;
 	};
 };
+
+// ============================================================================
+// K4: a player's squad: cover goes first, then the ATTACK (Engage) resumes
+// ============================================================================
+private _origPlayerLed = bcombat_fnc_is_player_led;
+private _savedPlayerCover = bcombat_allow_player_group_cover;
+BCT_a12PlayerGrp = _hGrp;
+bcombat_fnc_is_player_led = { params [["_u", objNull]]; !isNull _u && { group _u == BCT_a12PlayerGrp } };
+bcombat_allow_player_group_cover = true;
+bcombat_allow_direct_hop = false;
+{ [_x] call bcombat_fnc_task_clear; } forEach units _hGrp;
+private _pAttackers = [_hGrp, 1, 15] call _waitAttackers;
+if (count _pAttackers >= 1) then {
+	private _p = _pAttackers select 0;
+	private _pDest = (getPosATL _p) vectorAdd [12, -3, 0];
+	_pDest set [2, 0];
+	_p setVariable ["bcombat_owner_log", []];
+	[[_p, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_pDest, objNull, 2, createHashMap], _hEnemy, "request"]] call bcombat_fnc_task_set, "K4 the cover task should start"] call BCT_assertTrue;
+	private _pEnded = [{ !([_p] call bcombat_fnc_has_task) }, 25, 0.1] call BCT_waitUntil;
+	[_pEnded && { [_p, "moving", "moveTo"] call _logHas } && { !([_p, "abandoned", "", "order replaced"] call _logHas) }, format ["K4 the cover move should go ahead over the player's ATTACK (log=%1)", [_p] call BCT_ownerEntries]] call BCT_assertTrue;
+	[[_p] call bcombat_fnc_in_engine_attack, format ["K4 the ATTACK should still be the soldier's command after the move (cmd=%1)", currentCommand _p]] call BCT_assertTrue;
+} else {
+	["K4 a subordinate should take an engine ATTACK"] call BCT_fail;
+};
+bcombat_fnc_is_player_led = _origPlayerLed;
+bcombat_allow_player_group_cover = _savedPlayerCover;
+bcombat_allow_direct_hop = _savedHop;
+BCT_a12PlayerGrp = nil;
+
+// ============================================================================
+// K5: a moveTo out of time keeps its spot blacklisted and may retry after 2 s
+// ============================================================================
+private _savedExtra = bcombat_cover_attack_extra_time;
+{ [_x] call bcombat_fnc_task_clear; } forEach units _kGrp;
+private _tAttackers = [_kGrp, 1, 15] call _waitAttackers;
+if (count _tAttackers >= 1) then {
+	private _t = _tAttackers select 0;
+	private _tDest = (getPosATL _t) vectorAdd [0, -30, 0];
+	_tDest set [2, 0];
+	// The 10 s outdoor deadline minus 9.5: the move runs out of time half a second in.
+	bcombat_cover_attack_extra_time = -9.5;
+	_t setVariable ["bcombat_owner_log", []];
+	[[_t, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_tDest, objNull, 2, createHashMap], _kEnemy, "request"]] call bcombat_fnc_task_set, "K5 the cover task should start"] call BCT_assertTrue;
+	private _tEnded = [{ [_t, "abandoned"] call _logHas }, 5, 0.05] call BCT_waitUntil;
+	private _tWhen = time;
+	bcombat_cover_attack_extra_time = _savedExtra;
+	[_tEnded && { [_t, "abandoned", "", "timed out"] call _logHas }, format ["K5 the moveTo should run out of time (log=%1)", [_t] call BCT_ownerEntries]] call BCT_assertTrue;
+	private _tASL = AGLToASL _tDest;
+	private _tListed = (((group _t) getVariable ["bcombat_cover_blacklist", []]) findIf { ((_x select 0) distance2D _tASL) < 0.5 }) >= 0;
+	[_tListed, "K5 the unreached spot should stay blacklisted"] call BCT_assertTrue;
+	private _tCheck = _t getVariable ["bcombat_move_to_cover_checktime", -1];
+	[abs (_tCheck - (_tWhen + 1)) < 0.6, format ["K5 the retry should open 2 s on (checktime %1, now %2)", _tCheck, _tWhen]] call BCT_assertTrue;
+} else {
+	["K5 a subordinate should take an engine ATTACK"] call BCT_fail;
+};
+bcombat_cover_attack_extra_time = _savedExtra;
 
 { [_x] call bcombat_fnc_task_clear; } forEach (units _kGrp + units _hGrp);
 bcombat_degradation_distance = _savedDetail;
