@@ -75,16 +75,17 @@ bcombat_fnc_bullet_incoming = _origBulletIncoming;
 [_selectedCause9, [], "Cause 9 should be excluded from open-fire _ret and return []"] call BCT_assertEqual;
 BCT_dq_cause9Calls = nil;
 
-// 7. Deduplication: two identical (enemy, cause) pairs must only apply casualty penalty once.
-// Execute reset + queue processing + read atomically (unscheduled) so suppression.fsm cannot interleave.
+// 7. Deduplication: two identical (enemy, cause) pairs must only apply the casualty once. A casualty raises
+// alertness, not suppression (roadmap D1).
+// Execute reset + queue processing + read atomically (unscheduled) so the suppression PFH cannot interleave.
 private _skill = 0.5;
 private _selectedDup = [];
 private _actualLevel = -1;
+private _actualAlert = -1;
 isNil {
 	_unit setVariable ["bcombat_skill", _skill];
 	_unit setVariable ["bcombat_suppression_level", 0];
-	_unit setVariable ["bcombat_suppression_penalty", 0];
-	_unit setVariable ["bcombat_suppression_event", 0];
+	_unit setVariable ["bcombat_alert", nil];
 
 	private _queueDup = [
 		[5, getPosATL _unit, time + 5, objNull],
@@ -92,11 +93,11 @@ isNil {
 	];
 	_selectedDup = [_unit, _queueDup] call bcombat_fnc_process_danger_queue;
 	_actualLevel = _unit getVariable ["bcombat_suppression_level", 0];
+	_actualAlert = [_unit] call bcombat_fnc_alertness;
 };
 [_selectedDup select 0, 5, "deduplicated queue should still return cause 5"] call BCT_assertEqual;
-
-private _expectedSinglePenalty = ceil (((bcombat_penalty_casualty * (1 - _skill)) min 100) max 1);
-[_actualLevel, _expectedSinglePenalty, "duplicate (enemy, cause) entries should be deduplicated and applied once"] call BCT_assertEqual;
+[_actualAlert, bcombat_alert_casualty, 0.5, "duplicate (enemy, cause) entries should be deduplicated and applied once"] call BCT_assertNear;
+[_actualLevel, 0, "a casualty must not add suppression"] call BCT_assertEqual;
 
 // 8. bcombat_danger_max_distance filtering: 300m event rejected at 100m cap, accepted when disabled (-1).
 private _farPos = [2500, 2000, 0];

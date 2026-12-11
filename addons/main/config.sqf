@@ -754,38 +754,11 @@ private _catSuppression = ["bCombat", "Suppression"];
 ] call CBA_fnc_addSetting;
 
 [
-	"bcombat_penalty_enemy_contact",
-	"SLIDER",
-	["Initial Contact Penalty (%)", "Suppression shock added on first enemy contact."],
-	_catSuppression,
-	[0, 100, 25, 0],
-	1
-] call CBA_fnc_addSetting;
-
-[
-	"bcombat_penalty_enemy_close",
-	"SLIDER",
-	["Close Enemy Penalty (%)", "Suppression added when an enemy is detected at close range."],
-	_catSuppression,
-	[0, 100, 0, 0],
-	1
-] call CBA_fnc_addSetting;
-
-[
 	"bcombat_penalty_explosion",
 	"SLIDER",
-	["Explosion / Ricochet Penalty (%)", "Suppression added by nearby explosions or bullet impacts."],
+	["Explosion / Ricochet Penalty (%)", "Suppression added by explosions or bullet impacts within 30 m, fading with distance. Farther explosions raise alertness instead."],
 	_catSuppression,
 	[0, 100, 2, 0],
-	1
-] call CBA_fnc_addSetting;
-
-[
-	"bcombat_penalty_casualty",
-	"SLIDER",
-	["Squadmate Casualty Penalty (%)", "Suppression added when a dead group member is discovered."],
-	_catSuppression,
-	[0, 100, 25, 0],
 	1
 ] call CBA_fnc_addSetting;
 
@@ -799,18 +772,9 @@ private _catSuppression = ["bCombat", "Suppression"];
 ] call CBA_fnc_addSetting;
 
 [
-	"bcombat_penalty_scream",
-	"SLIDER",
-	["Nearby Hit / Scream Penalty (%)", "Suppression added when a nearby soldier screams or is hit."],
-	_catSuppression,
-	[0, 100, 0, 0],
-	1
-] call CBA_fnc_addSetting;
-
-[
 	"bcombat_penalty_safe_mode",
 	"SLIDER",
-	["SAFE / CARELESS Ambush Penalty (%)", "Suppression shock when a group in SAFE or CARELESS behaviour is ambushed."],
+	["SAFE Ambush Penalty (%)", "Suppression shock for the soldier fired upon when the group is ambushed in SAFE behaviour. Squadmates are alerted instead (see Alertness)."],
 	_catSuppression,
 	[0, 100, 50, 0],
 	1
@@ -831,6 +795,67 @@ private _catSuppression = ["bCombat", "Suppression"];
 	["High-Ground Disadvantage Penalty", "Increase suppression taken when fired upon from elevated terrain."],
 	_catSuppression,
 	true,
+	1
+] call CBA_fnc_addSetting;
+
+// -----------------------
+// ALERTNESS (roadmap D1)
+// -----------------------
+// Perception events raise alertness, not suppression: a crouched posture for a while, and never an accuracy or
+// spot-distance penalty. 0 turns that event's reaction off.
+private _catAlertness = ["bCombat", "Alertness"];
+
+[
+	"bcombat_alert_contact",
+	"SLIDER",
+	["First Contact Alertness", "Alertness when a soldier first spots an enemy: a crouch for a while, with no effect on aim."],
+	_catAlertness,
+	[0, 100, 25, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_alert_enemy_close",
+	"SLIDER",
+	["Close Enemy Alertness", "Alertness when an enemy soldier or vehicle is detected at close range."],
+	_catAlertness,
+	[0, 100, 0, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_alert_casualty",
+	"SLIDER",
+	["Squadmate Casualty Alertness", "Alertness when a dead group member is discovered."],
+	_catAlertness,
+	[0, 100, 25, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_alert_scream",
+	"SLIDER",
+	["Nearby Hit / Scream Alertness", "Alertness when a nearby soldier screams or is hit."],
+	_catAlertness,
+	[0, 100, 0, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_alert_noise",
+	"SLIDER",
+	["Gunfire / Distant Explosion Alertness", "Alertness when a group leader hears enemy gunfire, or a soldier hears an explosion 30 to 100 m away."],
+	_catAlertness,
+	[0, 100, 10, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_alert_ambush",
+	"SLIDER",
+	["SAFE Ambush Alertness", "Alertness for squadmates of a soldier fired upon while the group is in SAFE behaviour."],
+	_catAlertness,
+	[0, 100, 50, 0],
 	1
 ] call CBA_fnc_addSetting;
 

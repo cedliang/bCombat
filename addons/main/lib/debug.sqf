@@ -169,6 +169,8 @@ bcombat_fnc_debug_unit_sample = {
 		};
 	};
 	private _level = _unit getVariable ["bcombat_suppression_level", 0];
+	private _alert = round ([_unit] call bcombat_fnc_alertness);
+	private _alertLabel = ["", format [" alert %1", _alert]] select (_alert > 0);
 	private _danger = _unit getVariable ["bcombat_debug_danger_state", "idle"];
 	if !(_unit checkAIFeature "FSM") then { _danger = "off"; };
 	// A doMove can be superseded by Arma or the mission. Attribute only the order we issued.
@@ -222,7 +224,7 @@ bcombat_fnc_debug_unit_sample = {
 			};
 		};
 	};
-	[_level, format ["%1 | task %2 | FSM %3 | sup %4%5%6%7%8%9", _cmd, _taskLabel, _danger, _level, _coverLabel, _pauseLabel, _lofLabel, _moveLabel, _logLabel], _moveInfo]
+	[_level, format ["%1 | task %2 | FSM %3 | sup %4%5%6%7%8%9", _cmd, _taskLabel, _danger, str _level + _alertLabel, _coverLabel, _pauseLabel, _lofLabel, _moveLabel, _logLabel], _moveInfo]
 };
 
 // One batched request per observing client. Only owners of nearby soldiers reply.

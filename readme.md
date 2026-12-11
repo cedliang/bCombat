@@ -9,7 +9,7 @@
 bCombat features an event-driven AI morale, suppression, and tactical decision system layered cleanly over Arma 3's native infantry AI:
 
 ### Core Features
-- **Dynamic morale & suppression system**: environmental events (spotted enemies, nearby gunfire, explosions, incoming bullets, casualties, hits) affect AI morale, dynamically scaling aiming, spotting, crouch/prone posture, and tactical behavior.
+- **Two-channel morale: suppression and alertness**: incoming fire (close bullets, hits, explosions within 30 m) suppresses a soldier, which lowers his aim and spotting and drives crouch/prone posture and cover reactions. Perception (spotting an enemy, a dead squadmate, heard gunfire, a distant explosion) only alerts him: he crouches for a while, but his aim is unaffected.
 - **Native real-time bullet suppression**: uses Arma 3's native close-bullet detection (`danger.fsm` Cause 9 / `DCBulletClose`) for real-time incoming-fire detection.
 - **Automatic gunfire-aware stance handling**: units crouch, sprint, or go prone dynamically based on danger level, movement state, and CQB distance.
 - **Event-driven task scheduler**: coordinates `Fire`, `Move to Cover`, and `Throw` tasks with priority preemption and full AI state restoration.

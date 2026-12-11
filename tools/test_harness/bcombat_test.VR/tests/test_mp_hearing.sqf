@@ -3,7 +3,8 @@
 // 2. bcombat_fnc_danger with objNull escalates SAFE AI group to COMBAT.
 // 3. MiniGrenade (isKindOf "GrenadeHand") Explode EH alerts listener at true detonation position.
 // 4. bcombat_fnc_investigate respects bcombat_allow_investigate and local/is_ai_unit guards.
-// 5. Bidirectional MP hearing across Dedicated Server <-> HC1 when HC1 is connected.
+// 5. Bidirectional MP hearing across Dedicated Server <-> HC1 when HC1 is connected: the listener is alerted,
+//    not suppressed (roadmap D1).
 
 [isNil "bcombat_fnc_soundalert_grenade", "bcombat_fnc_soundalert_grenade should not be defined"] call BCT_assertTrue;
 
@@ -118,8 +119,11 @@ if (_hcReady) then {
 	};
 	BCT_hcFired = nil;
 
-	private _srvHeard = [{ behaviour _srvListener == "COMBAT" && { (_srvListener getVariable ["bcombat_suppression_level", 0]) > 0 } }, 5, 0.1] call BCT_waitUntil;
-	[_srvHeard, "Server-owned SAFE AI should be alerted to COMBAT by HC1-owned gunfire"] call BCT_assertTrue;
+	// Roadmap D1: heard gunfire alerts (alertness and a crouch window); it does not suppress.
+	private _srvHeard = [{ behaviour _srvListener == "COMBAT" && { ([_srvListener] call bcombat_fnc_alertness) > 0 } }, 5, 0.1] call BCT_waitUntil;
+	[_srvHeard, format ["Server-owned SAFE AI should be alerted to COMBAT by HC1-owned gunfire (behaviour=%1 alert=%2)", behaviour _srvListener, [_srvListener] call bcombat_fnc_alertness]] call BCT_assertTrue;
+	[_srvListener getVariable ["bcombat_suppression_level", 0], 0, "heard gunfire must not suppress the Server-owned listener"] call BCT_assertEqual;
+	[([_srvListener] call bcombat_fnc_alert_source) select 0, "gunfire", "heard gunfire should name its source"] call BCT_assertEqual;
 
 	// 4b. Server-owned shooter -> HC1-owned SAFE listener (120m apart, listener facing away).
 	private _hcListener = [west, [3600, 3000, 0]] call BCT_spawnUnit;
@@ -174,18 +178,19 @@ if (_hcReady) then {
 		private _deadline = diag_tickTime + 4;
 		waitUntil {
 			diag_tickTime >= _deadline
-			|| { behaviour _u == "COMBAT" && { (_u getVariable ["bcombat_suppression_level", 0]) > 0 } }
+			|| { behaviour _u == "COMBAT" && { ([_u] call bcombat_fnc_alertness) > 0 } }
 		};
-		BCT_hcHeard = [behaviour _u, _u getVariable ["bcombat_suppression_level", 0]];
+		BCT_hcHeard = [behaviour _u, [_u] call bcombat_fnc_alertness];
 		publicVariableServer "BCT_hcHeard";
 	}] remoteExec ["spawn", _hcOwner];
 
 	private _hcProbeOk = [{ !isNil "BCT_hcHeard" }, 6, 0.1] call BCT_waitUntil;
 	[_hcProbeOk, "HC1 should report listener state after Server gunfire"] call BCT_assertTrue;
 	if (_hcProbeOk) then {
-		BCT_hcHeard params ["_hcBeh", "_hcSup"];
+		BCT_hcHeard params ["_hcBeh", "_hcAlert"];
 		[_hcBeh, "COMBAT", "HC1-owned SAFE AI should escalate to COMBAT from Server gunfire"] call BCT_assertEqual;
-		[_hcSup > 0, format ["HC1-owned AI should receive suppression tick from Server gunfire (got %1)", _hcSup]] call BCT_assertTrue;
+		[_hcAlert > 0, format ["HC1-owned AI should be alerted by Server gunfire (got %1)", _hcAlert]] call BCT_assertTrue;
+		// No suppression check here: 4a's shooter fires east along this listener's row, so a round can pass it.
 	};
 	BCT_hcHeard = nil;
 

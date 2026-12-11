@@ -81,8 +81,12 @@ bcombat_fnc_soundalert = {
 					[_x, objNull] call bcombat_fnc_danger;
 				};
 
-				if (_x getVariable ["bcombat_suppression_level", 0] < 5) then {
-					[_x, 10, 1, 0, time + 5 + random 10, time + 30 + random 30, objNull] call bcombat_fnc_fsm_trigger;
+				// Heard gunfire alerts the leader (roadmap D1): a crouch window and alertness, no suppression.
+				if (_x getVariable ["bcombat_suppression_level", 0] < 5 && { bcombat_alert_noise > 0 }) then {
+					// The anchor is what the reveal above left the leader knowing, never the shooter's true position.
+					([_x, _unit] call bcombat_fnc_get_threat_anchor) params ["_ok", "_anchorASL", "_error"];
+					[_x, bcombat_alert_noise, "gunfire", [[], _anchorASL] select _ok, [-1, _error] select _ok] call bcombat_fnc_alert_raise;
+					[_x, 10, 0, 0, time + 5 + random 10, time + 30 + random 30, objNull] call bcombat_fnc_fsm_trigger;
 				};
 
 				if (

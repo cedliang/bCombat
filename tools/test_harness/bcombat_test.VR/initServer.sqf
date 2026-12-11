@@ -19,6 +19,7 @@ private _tests = [
 	["test_native_cause9", "tests\test_native_cause9.sqf"],
 	["test_evasive_cover", "tests\test_evasive_cover.sqf"],
 	["test_suppression_fsm", "tests\test_suppression_fsm.sqf"],
+	["test_alertness", "tests\test_alertness.sqf"],
 	["test_hold_fire", "tests\test_hold_fire.sqf"],
 	["test_waypointless_movement", "tests\test_waypointless_movement.sqf"],
 	["test_tasks", "tests\test_tasks.sqf"],
@@ -63,7 +64,8 @@ private _bench = [
 	["bench_fire_bearing", "bench\bench_fire_bearing.sqf"],
 	["bench_halt_cover", "bench\bench_halt_cover.sqf"],
 	["bench_advance", "bench\bench_advance.sqf"],
-	["bench_night", "bench\bench_night.sqf"]
+	["bench_night", "bench\bench_night.sqf"],
+	["bench_contact", "bench\bench_contact.sqf"]
 ];
 
 if (fileExists "bench_manifest.sqf") then {

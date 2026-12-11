@@ -65,6 +65,53 @@ bcombat_fnc_suppression_accumulate = {
 	true
 };
 
+// Alertness (roadmap D1): the second morale channel. Perception events (contact, a casualty, a scream, gunfire or
+// a distant explosion heard) raise it; incoming fire raises suppression instead. Alertness never touches accuracy
+// or spot distance. Its posture effect is the stance window those events open (bcombat_fnc_suppression_accumulate
+// with no penalty); the level itself is a 0-100 input for later consumers (A4 pre-emptive cover, A12/B4 utility).
+// Stored as [level, time, source, anchorASL, errorM] and decayed on read, so it costs nothing per frame.
+bcombat_alert_half_life = 30;
+// An explosion this close (m) suppresses; one farther off only alerts.
+bcombat_alert_explosion_near = 30;
+
+bcombat_fnc_alertness = {
+	params [["_unit", objNull, [objNull]]];
+
+	(_unit getVariable ["bcombat_alert", []]) params [["_level", 0], ["_time", 0]];
+	if (_level <= 0) exitWith { 0 };
+	_level * (0.5 ^ ((time - _time) / bcombat_alert_half_life))
+};
+
+// [source, anchorASL, errorM] of the last event that raised alertness. The anchor is perceived only: the threat
+// anchor of the enemy behind the event (with its error), or where a distant explosion went off, or [] when there is
+// none (a casualty, a scream, an enemy the soldier cannot place).
+bcombat_fnc_alert_source = {
+	params [["_unit", objNull, [objNull]]];
+
+	(_unit getVariable ["bcombat_alert", []]) params [["_level", 0], ["_time", 0], ["_source", ""], ["_anchorASL", []], ["_error", -1]];
+	[_source, _anchorASL, _error]
+};
+
+bcombat_fnc_alert_raise = {
+	params [
+		["_unit", objNull, [objNull]],
+		["_intensity", 0, [0]],
+		["_source", "", [""]],
+		["_anchorASL", [], [[]]],
+		["_error", -1, [0]]
+	];
+
+	if (_intensity <= 0 || { !([_unit] call bcombat_fnc_is_ai_unit) }) exitWith { false };
+
+	// Diminishing returns, as suppression accumulates.
+	private _cur = [_unit] call bcombat_fnc_alertness;
+	private _new = ((_cur + (100 - _cur) * (_intensity min 100) / 100) max 0) min 100;
+	_unit setVariable ["bcombat_alert", [_new, time, _source, _anchorASL, _error]];
+
+	[{ format ["D1 alert unit=%1 source=%2 +%3 level %4 -> %5", _unit, _source, _intensity, round _cur, round _new] }, 5] call bcombat_fnc_debug;
+	true
+};
+
 bcombat_fnc_suppression_react = {
 	params ["_unit", "_event", "_enemy"];
 
@@ -102,6 +149,10 @@ bcombat_fnc_process_danger_queue = {
 	if (isNull _unit || { !local _unit } || { !alive _unit } || { _queue isEqualTo [] }) exitWith { [] };
 
 	private _penalty = 0;
+	private _alert = 0;
+	private _alertEscalate = 0;
+	private _alertTop = 0;
+	private _alertSource = [];
 	private _timeout_min = 0;
 	private _timeout_mid = 0;
 	private _timeout_max = 0;
@@ -109,18 +160,21 @@ bcombat_fnc_process_danger_queue = {
 	private _ret = [];
 	private _hadContact = nil;
 
+	// [value, timeout_min, timeout_mid, timeout_max, channel]. Channel "s" adds suppression (accuracy, spotting);
+	// "a" raises alertness only (roadmap D1). The timeouts open the same stance window either way.
+	// Cause 4 is "s" within bcombat_alert_explosion_near and "a" (bcombat_alert_noise) beyond it.
 	private _dictionary = [
-		[bcombat_penalty_enemy_contact, 0, (15 + random 15), (60 + random 30)],	// 0 DCEnemyDetected
-		[0, 0, 0, 0],															// 1 DCFire
-		[bcombat_penalty_wounded, 10, 15 + random 15, 60 + random 30],			// 2 DCHit
-		[bcombat_penalty_enemy_close, 0, 15 + random 15, 60 + random 30],		// 3 DCEnemyNear
-		[bcombat_penalty_explosion, 10, 15 + random 15, 60 + random 30],		// 4 DCExplosion
-		[bcombat_penalty_casualty, 0, 15 + random 15, 60 + random 30],			// 5 DCDeadBodyGroup
-		[0, 0, 0, 0],															// 6 DCDeadBody
-		[bcombat_penalty_scream, 0, 0, 60 + random 30],							// 7 DCScream
-		[0, 0, 0, 0],															// 8 DCCanFire
-		[0, 0, 0, 0],															// 9 DCBulletClose (handled via bullet_incoming)
-		[bcombat_penalty_enemy_close, 0, 15 + random 15, 60 + random 30]		// 10 DCVehicleThreat
+		[bcombat_alert_contact, 0, (15 + random 15), (60 + random 30), "a"],		// 0 DCEnemyDetected
+		[0, 0, 0, 0, "s"],															// 1 DCFire
+		[bcombat_penalty_wounded, 10, 15 + random 15, 60 + random 30, "s"],		// 2 DCHit
+		[bcombat_alert_enemy_close, 0, 15 + random 15, 60 + random 30, "a"],		// 3 DCEnemyNear
+		[bcombat_penalty_explosion, 10, 15 + random 15, 60 + random 30, "s"],		// 4 DCExplosion
+		[bcombat_alert_casualty, 0, 15 + random 15, 60 + random 30, "a"],			// 5 DCDeadBodyGroup
+		[0, 0, 0, 0, "s"],															// 6 DCDeadBody
+		[bcombat_alert_scream, 0, 0, 60 + random 30, "a"],							// 7 DCScream
+		[0, 0, 0, 0, "s"],															// 8 DCCanFire
+		[0, 0, 0, 0, "s"],															// 9 DCBulletClose (handled via bullet_incoming)
+		[bcombat_alert_enemy_close, 0, 15 + random 15, 60 + random 30, "a"]		// 10 DCVehicleThreat
 	];
 
 	// Priority order across danger causes 0..10 (Cause 9 is handled separately and excluded from _ret).
@@ -188,10 +242,22 @@ bcombat_fnc_process_danger_queue = {
 			};
 			_processed pushBack _hash;
 			private _c = _dictionary select _cause;
-			private _p = _c select 0;
+			_c params ["_p", "", "", "", "_channel"];
 
 			if (_cause == 4) then {
-				_penalty = _penalty + _p * (1 - (((_unit distance _dangerPos) min 100) / 100));
+				private _d = _unit distance _dangerPos;
+				if (_d > bcombat_alert_explosion_near) then {
+					_channel = "a";
+					_p = [0, bcombat_alert_noise] select (_d < 100);
+				} else {
+					_p = _p * (1 - (_d / 100));
+				};
+			};
+
+			if (_channel == "a") then {
+				_alert = _alert + _p;
+				// A distant explosion did not escalate the group before D1 (its penalty was near 0); keep it so.
+				if (_cause != 4) then { _alertEscalate = _alertEscalate + _p; };
 			} else {
 				_penalty = _penalty + _p;
 			};
@@ -209,6 +275,20 @@ bcombat_fnc_process_danger_queue = {
 				[_unit, _enemy] call bcombat_fnc_reveal;
 			};
 
+			// The strongest alertness event names the source; its anchor is perceived only.
+			if (_channel == "a" && { _p > _alertTop }) then {
+				_alertTop = _p;
+				private _source = ["contact", "enemy close", "explosion", "casualty", "scream", "vehicle"] select ([0, 3, 4, 5, 7, 10] find _cause);
+				_alertSource = switch (true) do {
+					case (_cause in [0, 3, 10]): {
+						([_unit, _enemy] call bcombat_fnc_get_threat_anchor) params ["_ok", "_anchorASL", "_error"];
+						[_source, [[], _anchorASL] select _ok, [-1, _error] select _ok]
+					};
+					case (_cause == 4): { [_source, AGLToASL _dangerPos, -1] };
+					default { [_source, [], -1] };
+				};
+			};
+
 			if (_priority > _selectedPriority) then {
 				_selectedPriority = _priority;
 				_ret = _x;
@@ -217,22 +297,38 @@ bcombat_fnc_process_danger_queue = {
 			if (bcombat_debug_enable && { 1 in bcombat_debug_levels }) then {
 				private _enemyDist = if (isNull _enemy) then { -1 } else { _unit distance _enemy };
 				private _msg = format [
-					"bcombat_fnc_process_danger_queue() - Unit=%1, Enemy=%2, Cause=%3, Penalty=%4, Penalty sum=%5, distance1=%6, distance2=%7",
+					"bcombat_fnc_process_danger_queue() - Unit=%1, Enemy=%2, Cause=%3, Channel=%8, Value=%4, Penalty sum=%5, Alert sum=%9, distance1=%6, distance2=%7",
 					_unit,
 					_enemy,
 					_cause,
 					_p,
 					_penalty,
 					_enemyDist,
-					_unit distance _dangerPos
+					_unit distance _dangerPos,
+					_channel,
+					_alert
 				];
 				[_msg, 1] call bcombat_fnc_debug;
 			};
 		};
 	} forEach _queue;
 
-	if (_penalty > 0) then {
-		_penalty = ((_penalty * (1 - (_unit getVariable ["bcombat_skill", 1]))) min 100) max 1;
+	private _skillScale = 1 - (_unit getVariable ["bcombat_skill", 1]);
+	if (_alert > 0) then {
+		private _raised = ([_unit, _alert] + _alertSource) call bcombat_fnc_alert_raise;
+		// Before D1, contact and casualties escalated the group through the skill-scaled suppression penalty they
+		// shared with this batch (fsm_trigger escalates above 5). Keep exactly that: the same sum and scale, here only
+		// when the suppression part alone does not escalate, so skilled soldiers (skill >= 0.8) still do not.
+		if (_raised && { (_penalty + _alertEscalate) * _skillScale > 5 } && { _penalty * _skillScale <= 5 }) then {
+			[_unit, objNull] call bcombat_fnc_danger;
+		};
+	};
+
+	if (_penalty > 0 || { _alert > 0 }) then {
+		if (_penalty > 0) then {
+			_penalty = ((_penalty * _skillScale) min 100) max 1;
+		};
+		// With no suppression penalty this only opens the stance window: alertness's posture (crouch).
 		[_unit, 9, _penalty, _timeout_min, _timeout_mid, _timeout_max, objNull] call bcombat_fnc_fsm_trigger;
 	};
 
