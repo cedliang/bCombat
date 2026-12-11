@@ -10,6 +10,8 @@
 //   wExposed   fraction of living-soldier samples visible (FIRE LOD) to at least one living east soldier
 //   wExpStill  fraction of living-soldier samples exposed and standing still: stopped in the open
 //   wIdle      fraction of living-soldier samples idle with knowledge (BCB_isIdleWithKnowledge)
+//   wSlotGap   mean distance (m) of a living member (not the leader) from its formation slot (roadmap A2)
+//   wSlotFar   fraction of those member samples more than 20 m from the slot
 //   eShots     rounds fired per east soldier
 //   wAlive, eAlive  soldiers alive at the end (damage scenario only)
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
@@ -104,7 +106,8 @@ private _goalDy = 400;
 
 	BCB_shots = createHashMap;
 	BCB_lastShot = createHashMap;
-	// Per west soldier: [alive samples, still, paused, exposed, exposed and still, idle]
+	// Per west soldier: [alive samples, still, paused, exposed, exposed and still, idle, member samples with a slot,
+	// summed slot gap, samples more than 20 m from the slot]
 	private _stats = createHashMap;
 	private _startY = createHashMap;
 	{
@@ -115,7 +118,7 @@ private _goalDy = 400;
 		(leader (_w select 0)) reveal [leader (_e select 0), 1.5];
 		(leader (_e select 0)) reveal [leader (_w select 0), 1.5];
 		{
-			_stats set [netId _x, [0, 0, 0, 0, 0, 0]];
+			_stats set [netId _x, [0, 0, 0, 0, 0, 0, 0, 0, 0]];
 			_startY set [netId _x, (getPosATL _x) select 1];
 		} forEach _w;
 	} forEach _cases;
@@ -139,6 +142,13 @@ private _goalDy = 400;
 					if (_exposed) then { _st set [3, (_st select 3) + 1]; };
 					if (_exposed && { _still }) then { _st set [4, (_st select 4) + 1]; };
 					if ([_u] call BCB_isIdleWithKnowledge) then { _st set [5, (_st select 5) + 1]; };
+					private _slot = if (_u == leader _u) then { [] } else { formationPosition _u };
+					if (count _slot >= 2) then {
+						private _gap = _u distance2D _slot;
+						_st set [6, (_st select 6) + 1];
+						_st set [7, (_st select 7) + _gap];
+						if (_gap > 20) then { _st set [8, (_st select 8) + 1]; };
+					};
 				};
 			} forEach _w;
 		} forEach _cases;
@@ -147,7 +157,7 @@ private _goalDy = 400;
 	{
 		_x params ["_w", "_e", "_objs", "_base"];
 		private _trial = _forEachIndex;
-		private _sum = [0, 0, 0, 0, 0, 0];
+		private _sum = [0, 0, 0, 0, 0, 0, 0, 0, 0];
 		private _adv = 0;
 		private _wShots = 0;
 		{
@@ -160,6 +170,7 @@ private _goalDy = 400;
 		{ _eShots = _eShots + (BCB_shots getOrDefault [netId _x, 0]); } forEach _e;
 		private _ldr = _w select 0;
 		private _n = (_sum select 0) max 1;
+		private _nSlot = (_sum select 6) max 1;
 		private _pairs = [
 			["wAdvance", (_adv / count _w) toFixed 1],
 			["wLeadAdv", (((getPosATL _ldr) select 1) - (_startY get (netId _ldr))) toFixed 1],
@@ -169,6 +180,8 @@ private _goalDy = 400;
 			["wExposed", ((_sum select 3) / _n) toFixed 2],
 			["wExpStill", ((_sum select 4) / _n) toFixed 2],
 			["wIdle", ((_sum select 5) / _n) toFixed 2],
+			["wSlotGap", ((_sum select 7) / _nSlot) toFixed 1],
+			["wSlotFar", ((_sum select 8) / _nSlot) toFixed 2],
 			["eShots", (_eShots / count _e) toFixed 1]
 		];
 		if (_damage) then {
