@@ -152,7 +152,7 @@ bcombat_fnc_owner_clear = {
 bcombat_fnc_owner_may_act = {
 	params [["_unit", objNull, [objNull]], ["_priority", 0, [0]], ["_resource", "", [""]]];
 
-	// An enemy grenade is near: the engine's own evasion has the soldier (roadmap F2).
+	// An enemy grenade is near: bCombat stays off the soldier until it has gone off (roadmap F2).
 	if ([_unit] call bcombat_fnc_grenade_evading) exitWith { false };
 
 	private _task = _unit getVariable "bcombat_task";

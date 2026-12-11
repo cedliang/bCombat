@@ -1592,7 +1592,7 @@ bcombat_fnc_stance_set = {
 	if (
 		!([_unit] call bcombat_fnc_is_ai_unit)
 		|| { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_throw" }
-		// The engine's grenade evasion picks its own stance (roadmap F2).
+		// An enemy grenade is near: no bCombat stance until it has gone off (roadmap F2).
 		|| { [_unit] call bcombat_fnc_grenade_evading }
 	) exitWith { "" };
 

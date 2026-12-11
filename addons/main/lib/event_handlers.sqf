@@ -161,7 +161,7 @@ bcombat_fnc_eh_suppressed = {
 	};
 	if (isNull _resolvedShooter) exitWith {};
 
-	// An enemy hand grenade near the soldier: get out of the engine's way (roadmap F2). It adds no suppression; the
+	// An enemy hand grenade near the soldier: lift bCombat's pins (roadmap F2). It adds no suppression; the
 	// blast does, as an explosion.
 	if (_isHandGrenade) exitWith { [_unit, _ammoObject, _resolvedShooter, _distance] call bcombat_fnc_grenade_evade; };
 

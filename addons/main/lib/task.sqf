@@ -998,10 +998,11 @@ bcombat_fnc_task_rejoin = {
 	// The hold stands while every condition below is false. The first one that is true names the release in
 	// the decision log.
 	private _releaseWhy = switch (true) do {
+		// An enemy grenade is near: hand back now, never hold the soldier in bCombat's STOP beside it (roadmap F2).
+		// First, so that a cover move the grenade cut short logs the grenade, not "move ended".
+		case ([_unit] call bcombat_fnc_grenade_evading): { "grenade" };
 		case (_holdUntil < 0): { "move ended" };
 		case (!_inScope): { "out of scope" };
-		// An enemy grenade is near: hand back now so the engine's evasion is not held in bCombat's STOP (roadmap F2).
-		case ([_unit] call bcombat_fnc_grenade_evading): { "grenade" };
 		case (!_hasBuriedStop): {
 			format ["STOP replaced by %1", [currentCommand _unit, "no command"] select (currentCommand _unit == "")]
 		};
