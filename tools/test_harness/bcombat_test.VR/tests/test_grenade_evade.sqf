@@ -101,6 +101,69 @@ deleteVehicle _g4;
 _sub setUnitPos "AUTO";
 _sub setVariable ["bcombat_grenade_evade", nil];
 
+// --- G5: a whole squad stopped (nobody free to follow): the hold still ends and the soldier is handed to its
+// leader. The engine then reports the stopped leader's STOP for the member too (VR, December 2026: neither doFollow
+// on the leader nor on itself changes that), so the test checks bCombat's side: no claim, a doFollow hand-back.
+[_sub] call bcombat_fnc_task_clear;
+doStop _ldr;
+doStop _sub;
+[{ currentCommand _sub == "STOP" && { currentCommand _ldr == "STOP" } }, 3, 0.05] call BCT_waitUntil;
+isNil {
+	[_sub, _ldr, getPosATL _sub, []] call bcombat_fnc_cover_claim_move;
+	[_sub, "move", ["STOP", getPosATL _sub]] call bcombat_fnc_owner_note_issued;
+	[_sub, time + 30, time + 60, 5, _enemy] call bcombat_fnc_cover_hold_begin;
+};
+[[_sub, "move"] call bcombat_fnc_owner_holds, "G5 fixture: the soldier should hold cover"] call BCT_assertTrue;
+private _g5 = [_enemy, [400, 400, 0]] call _liveGrenade;
+[_sub, _g5, _enemy] call _grenadeEvent;
+[[_sub, "move"] call bcombat_fnc_owner_holds, "G5: the hold should end even with the whole squad stopped"] call BCT_assertFalse;
+private _g5Release = [_sub, "released"] call BCT_ownerLastEntry;
+[[_g5Release param [4, ""], _g5Release param [5, ""]], ["doFollow leader", "grenade"], "G5: the hold should be handed to the stopped leader, not kept"] call BCT_assertEqual;
+deleteVehicle _g5;
+_sub setVariable ["bcombat_grenade_evade", nil];
+_ldr doFollow _ldr;
+_sub doFollow _ldr;
+[{ currentCommand _sub != "STOP" }, 3, 0.05] call BCT_waitUntil;
+
+// --- G6: a cover move under way ends, and the soldier is not left stopped where the move ended. A fresh squad, so
+// G5's stopped leader plays no part.
+private _grp6 = createGroup [west, true];
+private _ldr6 = _grp6 createUnit ["B_Soldier_F", _base vectorAdd [0, 30, 0], [], 0, "NONE"];
+private _sub6 = _grp6 createUnit ["B_Soldier_F", _base vectorAdd [6, 30, 0], [], 0, "NONE"];
+{ _x allowDamage false; _x allowFleeing 0; } forEach [_ldr6, _sub6];
+_ldr6 disableAI "PATH";
+_grp6 setBehaviour "COMBAT";
+_grp6 setCombatMode "BLUE";
+{ [_x, 8] call BCT_waitUnitInit; } forEach [_ldr6, _sub6];
+_sub6 reveal [_enemy, 4];
+private _g6Dest = (getPosATL _sub6) vectorAdd [0, -25, 0];
+_g6Dest set [2, 0];
+private _g6Started = [_sub6, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_g6Dest, objNull, 2, createHashMap], _enemy, "request"]] call bcombat_fnc_task_set;
+private _g6Moving = _g6Started && { [{ [_sub6] call bcombat_fnc_cover_moving && { speed _sub6 > 1 } }, 5, 0.05] call BCT_waitUntil };
+if (_g6Moving) then {
+	private _g6 = [_enemy, [-400, 400, 0]] call _liveGrenade;
+	[_sub6, _g6, _enemy] call _grenadeEvent;
+	[[_sub6] call bcombat_fnc_task_get_name, "", "G6: the cover move should end"] call BCT_assertEqual;
+	[[_sub6, "move"] call bcombat_fnc_owner_holds, "G6: no cover hold should remain"] call BCT_assertFalse;
+	sleep 0.6;
+	[currentCommand _sub6 != "STOP", format ["G6: the soldier should not be left in bCombat's STOP (command=%1, log=%2)", currentCommand _sub6, [_sub6] call BCT_ownerEntries]] call BCT_assertTrue;
+	deleteVehicle _g6;
+} else {
+	[_g6Moving, format ["G6 fixture: the cover move should be under way (started=%1 block=%2 cmd=%3)", _g6Started, [_sub6, _g6Dest] call bcombat_fnc_describe_cover_block, currentCommand _sub6]] call BCT_assertTrue;
+};
+
+// --- G7: a second grenade does not shorten the wait for the first.
+private _g7a = [_enemy, [400, -400, 0]] call _liveGrenade;
+private _g7b = [_enemy, [-400, -400, 0]] call _liveGrenade;
+[_sub, _g7a, _enemy] call _grenadeEvent;
+[_sub, _g7b, _enemy] call _grenadeEvent;
+deleteVehicle _g7b;
+sleep 1;
+[!isNull _g7a && { [_sub] call bcombat_fnc_grenade_evading }, "G7: the first grenade should still keep bCombat off after the second is gone"] call BCT_assertTrue;
+deleteVehicle _g7a;
+private _g7Back = [{ !([_sub] call bcombat_fnc_grenade_evading) }, 2, 0.05] call BCT_waitUntil;
+[_g7Back, "G7: bCombat should take the soldier back once both grenades are gone"] call BCT_assertTrue;
+
 bcombat_degradation_distance = _savedDegrade;
 bcombat_allow_smoke_grenades = _savedSmoke;
-[[_ldr, _sub, _enemy, _friend, _grp]] call BCT_cleanup;
+[[_ldr, _sub, _ldr6, _sub6, _enemy, _friend, _grp, _grp6]] call BCT_cleanup;

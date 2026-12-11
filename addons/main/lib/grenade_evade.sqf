@@ -27,20 +27,35 @@ bcombat_fnc_is_hand_grenade_ammo = {
 };
 bcombat_cache_hand_grenade = createHashMap;
 
-// True while bCombat stays off _unit for a grenade near it.
+// True while bCombat stays off _unit for a grenade near it. The record is [grenades, until, goneAt]: every live
+// enemy grenade reported near the soldier, the hard limit, and when the last of them went off (-1 while one is live).
 bcombat_fnc_grenade_evading = {
 	params [["_unit", objNull, [objNull]]];
 
 	private _evade = _unit getVariable "bcombat_grenade_evade";
 	if (isNil "_evade") exitWith { false };
-	_evade params ["_grenade", "_until", "_goneAt"];
-	if (isNull _grenade && { _goneAt < 0 }) then {
+	_evade params ["_grenades", "_until", "_goneAt"];
+	if (_goneAt < 0 && { _grenades findIf { !isNull _x } < 0 }) then {
 		_goneAt = time;
 		_evade set [2, time];
 	};
-	private _active = time < _until && { !isNull _grenade || { time - _goneAt < bcombat_grenade_evade_after } };
+	private _active = time < _until && { _goneAt < 0 || { time - _goneAt < bcombat_grenade_evade_after } };
 	if (!_active) then { _unit setVariable ["bcombat_grenade_evade", nil]; };
 	_active
+};
+
+// Whom a soldier freed from bCombat's STOP beside a grenade follows: the usual hand-back target, else the leader even
+// when it stands stopped, else itself. Under a stopped leader the engine goes on reporting STOP for the member (VR,
+// December 2026), but it is the leader's halt then, not a bCombat claim.
+bcombat_fnc_grenade_follow_target = {
+	params [["_unit", objNull, [objNull]]];
+
+	private _follow = [_unit, formationLeader _unit] call bcombat_fnc_cover_handback_target;
+	if (isNull _follow) then {
+		private _ldr = leader _unit;
+		_follow = [_unit, _ldr] select (alive _ldr && { group _ldr == group _unit });
+	};
+	_follow
 };
 
 // The Suppressed EH's hand-grenade branch. _thrower is the resolved shooter.
@@ -55,10 +70,12 @@ bcombat_fnc_grenade_evade = {
 		|| { !([_unit, _thrower] call bcombat_fnc_is_enemy) }
 	) exitWith {};
 
-	private _known = _unit getVariable "bcombat_grenade_evade";
-	private _first = isNil "_known" || { !([_unit] call bcombat_fnc_grenade_evading) };
-	if (!_first && { (_known select 0) isEqualTo _grenade }) exitWith {};
-	_unit setVariable ["bcombat_grenade_evade", [_grenade, time + bcombat_grenade_evade_max, -1]];
+	// Each grenade counts until it has gone off, so a second one never shortens the wait for the first.
+	private _first = !([_unit] call bcombat_fnc_grenade_evading);
+	private _grenades = if (_first) then { [] } else { ((_unit getVariable "bcombat_grenade_evade") select 0) select { !isNull _x } };
+	if (_grenade in _grenades) exitWith {};
+	_grenades pushBack _grenade;
+	_unit setVariable ["bcombat_grenade_evade", [_grenades, time + bcombat_grenade_evade_max, -1]];
 
 	// Everything below hands the soldier back to the engine; owner_may_act now refuses bCombat's own actions.
 	[_unit, "grenade"] call bcombat_fnc_hop_stop;

@@ -1062,6 +1062,13 @@ bcombat_fnc_task_rejoin = {
 			};
 		};
 	};
+	// Beside a grenade, never keep the STOP: follow the leader even if it is stopped, or the soldier's own lead
+	// (roadmap F2).
+	if (_nobodyToFollow && { _releaseWhy == "grenade" }) then {
+		_follow = [_unit] call bcombat_fnc_grenade_follow_target;
+		_issued = ["doFollow leader", "doFollow self"] select (_follow == _unit);
+		_nobodyToFollow = false;
+	};
 	// Nobody free to follow: everyone it could follow is stopped. Keep bCombat's STOP and the hold, and hand back on
 	// a later tick, when the squad moves again, rather than leave the soldier in a STOP nobody releases.
 	if (_nobodyToFollow && { _inScope }) exitWith {
