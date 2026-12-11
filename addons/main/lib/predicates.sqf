@@ -271,6 +271,16 @@ bcombat_fnc_is_on_foot = {
 	!isNull _unit && { isNull objectParent _unit } && { alive _unit } && { _unit isKindOf "CAManBase" }
 };
 
+// The commands an engine ATTACK reads as (roadmap A12). Probe (December 2026, VR, bCombat off): while a subordinate
+// reads one of these, doMove, doStop + doMove, commandMove, doFollow + doMove and setDestination do not move it and
+// leave currentCommand on ATTACK; only moveTo and a direct hop (MOVE/PATH off) carry it somewhere.
+bcombat_engine_attack_commands = ["ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"];
+
+bcombat_fnc_in_engine_attack = {
+	params [["_unit", objNull, [objNull]]];
+	currentCommand _unit in bcombat_engine_attack_commands
+};
+
 bcombat_fnc_is_command_busy = {
 	params [["_unit", objNull, [objNull]], ["_includeMove", false, [false]]];
 
