@@ -129,19 +129,29 @@ python3 tools/run_tests.py seed
 python3 tools/run_tests.py
 python3 tools/run_tests.py --hc --verbose
 
-# Run in parallel across isolated containers (e.g. -j 4 or -j auto; ~3x faster on multi-core hosts)
+# The default sizes shards from CPU and available RAM. Use -j 1 for a single mission.
 python3 tools/run_tests.py --hc -j 4
 python3 tools/run_tests.py --hc -j auto
 
 # Run a targeted subset of tests while iterating
 python3 tools/run_tests.py --no-build -k phase2,cover_geometry
 
-# Hunt flaky tests: run the selection 10 times at once and count passes per test
+# Fast SQF iteration. The first call starts a warm worker and later calls reload the scripts.
+python3 tools/run_tests.py --pool -k danger_queue
+python3 tools/run_tests.py pool status
+python3 tools/run_tests.py pool stop
+
+# Hunt flaky tests with ten independent copies under the shared resource limits
 python3 tools/run_tests.py --no-build -k lof_safety --repeat 10 --timeout 500
 
 # Compare benchmark results against master using spare workers to split scenarios
 python3 tools/run_tests.py ab --base master --head . -j auto
+python3 tools/run_tests.py ab -k cover_hold --scenario squad_sustained_20s --repeat 3
 ```
+
+On Linux, independent runs by the same user share CPU and RAM limits for starting servers. A server frees its startup slot at `SUITE_START`. Benchmarks balance scenarios across repeats and reuse cached Git builds. Working-tree builds are refreshed unless you specify `--no-build`.
+
+Use `--pool -k ...` for local SQF iteration only. It restarts the mission inside a running server, reloads the current addon scripts and checks their revision markers. Changes to the mission, headers, compiled configuration or FSM cause a fresh boot. Use `pool start -j 2` to prewarm two workers and `--pool -j 2 -k ...` to use both. Stop them when finished to release RAM. Run `--hc -j auto` on fresh servers for verification.
 
 See [`.agents/skills/bcombat-testing/SKILL.md`](.agents/skills/bcombat-testing/SKILL.md) for container mount details, flags (`-j`/`--jobs`, `-k`/`--filter`, `--no-build`, `--timeout`, `--save-log`, `--image`, `--volume`), and instructions for adding new SQF tests under `tools/test_harness/bcombat_test.VR/tests/`.
 
