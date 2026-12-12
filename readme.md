@@ -61,6 +61,7 @@ All options can be configured at runtime or server/mission level via **CBA Setti
 
 bCombat registers all settings via **CBA Settings** (`CBA_fnc_addSetting`) during `PreInit` (`XEH_preInit.sqf` -> `addons/main/config.sqf`), before any unit `Init`/`InitPost` or mission script runs.
 
+- **Two menus in Addon Options**: **bCombat** holds the feature switches you turn on or off from mission to mission (cover, return and suppressive fire, overwatch, targeting, pursuit, initiative, grenades and smoke, hearing, CQB radar, the experimental options, and their player-squad versions). **bCombat Advanced** holds the tuning that works on default: distances, cooldowns, burst lengths, suppression and alertness amounts, performance limits and diagnostics. Both use the same subheadings.
 - **Authoritative sync across SP, Hosted, Dedicated, HC, Clients, and JIP**:
   - All gameplay settings use `isGlobal = 1` and preserve `bcombat_*` variable names (with scalar CBA settings synchronizing into array globals such as `bcombat_grenades_distance` and `bcombat_smoke_grenades_distance`).
   - Machine-local diagnostics (`bcombat_debug_enable`, `bcombat_debug_chat`, `bcombat_debug_levels_str`, `bcombat_startup_hint`, `bcombat_dev_mode`) use `isGlobal = 0` with headless-safe defaults: Dedicated Servers and Headless Clients default to `bcombat_debug_enable = true` and `bcombat_debug_chat = false`, while SP/Host/Client default to `bcombat_debug_enable = false` and `bcombat_debug_chat = true`.
