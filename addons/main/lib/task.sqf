@@ -1830,10 +1830,11 @@ bcombat_fnc_task_move_to_cover = {
 	private _shouldHold = _arrived && { !isNull _anchor || { _priorMove isNotEqualTo [] } };
 	if (!_arrived) then {
 		[_unit] call bcombat_fnc_cover_blacklist_release;
-		// A spot a moveTo could not reach (failed, short, dragged off, or out of time) stays blacklisted for 15 s, held by
-		// the group rather than the soldier so his hand-back does not clear it, and the quick retry under the ATTACK
-		// (below) looks for another.
-		if (([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo" && { _moveToShort || { _dragged } || { time >= _travelUntil } }) then {
+		// A spot a moveTo could not reach (failed, short, or out of time) stays blacklisted for 15 s, held by the group
+		// rather than the soldier so his hand-back does not clear it, and the quick retry under the ATTACK (below) looks
+		// for another. A spot he was dragged off is not: the drag is the ATTACK's doing, about as likely for any spot
+		// (bench_attack, December 2026), so the spot may still be the best one from where he now stands.
+		if (([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo" && { !_dragged } && { _moveToShort || { time >= _travelUntil } }) then {
 			[group _unit, _pos, 15] call bcombat_fnc_cover_blacklist_add;
 		};
 	};

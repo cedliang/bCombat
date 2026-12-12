@@ -12,8 +12,8 @@
 //       is_player_led is stubbed for the squad).
 //   K5: a moveTo that runs out of time under the ATTACK keeps its spot blacklisted and may retry after 2 s.
 //   K6: a moveTo the ATTACK drags away from the spot (stood in for by a drag threshold every position meets) is given
-//       up at once as "dragged off by the attack", long before its deadline; its spot stays blacklisted, the retry
-//       opens as in K5 and the cover move is over.
+//       up at once as "dragged off by the attack", long before its deadline; unlike K5 its spot is not blacklisted
+//       (the drag is no fault of the spot), the retry opens as in K5 and the cover move is over.
 
 private _savedDetail = bcombat_degradation_distance;
 private _savedDanger = bcombat_danger_max_distance;
@@ -274,7 +274,7 @@ if (count _dAttackers >= 1) then {
 	[_dEnded && { [_d, "abandoned", "", "dragged off by the attack"] call _logHas }, format ["K6 the dragged move should be given up at once (%1 s, log=%2)", (_dWhen - _dAt) toFixed 1, [_d] call BCT_ownerEntries]] call BCT_assertTrue;
 	private _dASL = AGLToASL _dDest;
 	private _dListed = (((group _d) getVariable ["bcombat_cover_blacklist", []]) findIf { ((_x select 0) distance2D _dASL) < 0.5 }) >= 0;
-	[_dListed, "K6 the spot it was dragged from should stay blacklisted"] call BCT_assertTrue;
+	[!_dListed, "K6 the spot it was dragged from should not be blacklisted"] call BCT_assertTrue;
 	private _dCheck = _d getVariable ["bcombat_move_to_cover_checktime", -1];
 	[abs (_dCheck - (_dWhen + 1)) < 0.6, format ["K6 the retry should open as for other lost moves (checktime %1, now %2)", _dCheck, _dWhen]] call BCT_assertTrue;
 	// A fire task may take the soldier at once and hold TARGET/AUTOTARGET of its own; the cover move must be over.
