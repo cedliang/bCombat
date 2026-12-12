@@ -12,16 +12,16 @@
 // left to the code that already does it.
 
 // Being in cover already is worth this much over reaching the same cover: no run, no arrival tolerance. At 20 a
-// protected stance or a protected destination outscores a move to the same class of cover; only an advancing soldier's
-// sheltered forward run to taller cover can beat holding low cover (bcombat_cover_score_ceiling).
+// protected stance or a protected destination always outscores a move (bcombat_cover_score_ceiling).
 bcombat_cover_stay_bonus = 20;
 // The best score a cover candidate can reach with a threat anchor: full-height hard cover (55) with a sheltered
-// approach (8), plus what an advancing soldier's sheltered forward run can net. The direction term alone cannot add to
-// it while bcombat_cover_forward_weight <= 1, because a candidate never gains more metres along the heading than it
-// costs in travel; the path term gives back up to bcombat_cover_path_shelter of each sheltered metre's travel, so at
-// most bcombat_cover_forward_cap of those metres can come out ahead. The search runs only when the best option that
-// does not move scores below this.
-bcombat_cover_score_ceiling = 63 + bcombat_cover_forward_cap * bcombat_cover_path_shelter;
+// approach (8). The direction term cannot add to it while bcombat_cover_forward_weight <= 1, because a candidate
+// never gains more metres along the heading than it costs in travel. The path term's give-back for a sheltered run
+// can lift an advancing soldier's forward run a few points above it (bcombat_fnc_cover_path_term); the ceiling stays,
+// so held cover is kept without a search. Raising it made a crouched soldier behind cover (his stay scored as low
+// cover, 65) search on every pass, and the throttled searches return before the stay's ducking posture is applied. The
+// search runs only when the best option that does not move scores below this.
+bcombat_cover_score_ceiling = 63;
 
 // The [name, score, ...] entry of _options with the highest score; the earlier one wins a tie. [] for none.
 bcombat_fnc_utility_best = {

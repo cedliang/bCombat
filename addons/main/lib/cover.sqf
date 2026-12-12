@@ -224,7 +224,7 @@ bcombat_fnc_cover_score = {
 // bcombat_fnc_find_cover_pos prices its best few finalists only (bcombat_cover_path_finalists). A run shorter than
 // bcombat_cover_path_min is not priced: the outdoor evaluator's sheltered-approach bonus covers its last metre.
 // The give-back never exceeds the travel term, but with an advance drive a sheltered forward run can net a few points
-// (at most bcombat_cover_forward_cap x bcombat_cover_path_shelter), which bcombat_cover_score_ceiling allows for.
+// (at most bcombat_cover_forward_cap x bcombat_cover_path_shelter) above bcombat_cover_score_ceiling (lib/utility.sqf).
 bcombat_cover_path_shelter = 0.6;
 bcombat_cover_path_min = 3;
 bcombat_cover_path_step = 4;
