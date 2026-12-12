@@ -113,6 +113,27 @@ _sub setPosATL _base;
 private _fight = [_sub, _enemy, [25, 0], _area, [], "fight"] call bcombat_fnc_find_cover_pos;
 [[_fight] call _wallOf, "B", "R4b: fight should keep the sheltered run to B"] call BCT_assertEqual;
 
+// Fixed two-wall search. Count both probes separately so a lower duration cannot hide extra rays.
+private _start = diag_tickTime;
+isNil {
+	BCT_pathChecks = 0;
+	BCT_stanceChecks = 0;
+	BCT_pathFn = bcombat_fnc_cover_path_term;
+	BCT_stanceFn = bcombat_fnc_cover_spot_engage_stance;
+	bcombat_fnc_cover_path_term = { BCT_pathChecks = BCT_pathChecks + 1; _this call BCT_pathFn };
+	bcombat_fnc_cover_spot_engage_stance = { BCT_stanceChecks = BCT_stanceChecks + 1; _this call BCT_stanceFn };
+	for "_i" from 1 to 10 do {
+		[_sub, _enemy, [25, 0], _area, [], "fight"] call bcombat_fnc_find_cover_pos;
+	};
+	bcombat_fnc_cover_path_term = BCT_pathFn;
+	bcombat_fnc_cover_spot_engage_stance = BCT_stanceFn;
+	diag_log format ["[BCOMBAT_TEST] INFO test_cover_path: two walls %1 ms/solve, %2 routes, %3 stances", (diag_tickTime - _start) * 100, BCT_pathChecks / 10, BCT_stanceChecks / 10];
+	BCT_pathFn = nil;
+	BCT_stanceFn = nil;
+	BCT_pathChecks = nil;
+	BCT_stanceChecks = nil;
+};
+
 // R5. Worst case: an open run long enough for the sample cap.
 private _from = [-60, 20, 0] call _at;
 private _to = [-25, 20, 0] call _at;

@@ -803,6 +803,14 @@ bcombat_fnc_find_cover_pos = {
 	_dist params [["_r1", 40, [0]], ["_r2", 0, [0]]];
 	if (_r1 <= 0 && { _r2 <= 0 }) exitWith { nil };
 
+	private _pool = [_unit, _enemy, _r1, _r2, _area, _incoming] call bcombat_fnc_cover_collect;
+	if (_pool isEqualTo []) exitWith { nil };
+	[_unit, _enemy, _intent, _pool] call bcombat_fnc_cover_evaluate
+};
+
+// Geometry is shared by destination-only requests and decisions with alternatives.
+bcombat_fnc_cover_collect = {
+	params ["_unit", "_enemy", "_r1", "_r2", "_area", "_incoming"];
 	private _grp = group _unit;
 	private _p = getPosATL _unit;
 	private _unitASL = getPosASL _unit;
@@ -824,7 +832,7 @@ bcombat_fnc_find_cover_pos = {
 		if (bcombat_debug_enable && { 30 in bcombat_debug_levels }) then {
 			[format ["bcombat_fnc_find_cover_pos() - ALREADY IN COVER: unit = %1, obj = %2", _unit, _curCover select 2], 30] call bcombat_fnc_debug;
 		};
-		nil
+		[]
 	};
 
 	private _reservations = [_grp] call bcombat_fnc_cover_blacklist_purge;
@@ -942,6 +950,15 @@ bcombat_fnc_find_cover_pos = {
 		};
 	};
 
+	[_unitASL, _threatInfo, _maxTravel, _ctx, _r1 max _r2, _reservations, _finalists, _bestScore, if (isNil "_bestRet") then { [] } else { _bestRet }]
+};
+
+bcombat_fnc_cover_evaluate = {
+	params ["_unit", "_enemy", "_intent", "_pool"];
+	_pool params ["_unitASL", "_threatInfo", "_maxTravel", "_ctx", "_range", "_reservations", "_finalists", "_bestScore", "_bestRet"];
+	if (_bestRet isEqualTo []) exitWith { nil };
+	_threatInfo params ["_hasAnchor", "_threatASL"];
+
 	// The path term, on the finalists only. A finalist can gain at most the give-back for a fully sheltered run, so its
 	// score plus that bounds what it can reach: best bound first, and stop once no finalist left could beat the best
 	// priced so far. Past bcombat_cover_path_finalists runs priced, an unpriced finalist cannot win. Each priced
@@ -1000,7 +1017,7 @@ bcombat_fnc_find_cover_pos = {
 		private _keys = [];
 		{ _keys pushBack [(_x call _fightScore) + ([_x select 1] call _pathBound), -_forEachIndex]; } forEach _finalists;
 		_keys sort false;
-		private _blockers = [_unit, (_r1 max _r2) + bcombat_cover_fight_lane_length, _reservations] call bcombat_fnc_cover_lane_blockers;
+		private _blockers = [_unit, _range + bcombat_cover_fight_lane_length, _reservations] call bcombat_fnc_cover_lane_blockers;
 		private _checked = 0;
 		{
 			_x params ["_bound", "_negIdx"];

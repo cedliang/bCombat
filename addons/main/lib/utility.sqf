@@ -120,3 +120,105 @@ bcombat_fnc_cover_decision_note = {
 	_unit setVariable ["bcombat_cover_decision", [time, _winner, _scores, _terms, _inputs]];
 	[{ format ["cover decision unit=%1 -> %2 %3 inputs=%4 terms=%5", _unit, _winner, _scores, _inputs, _terms] }, 30] call bcombat_fnc_debug;
 };
+
+// Read the current order before any voluntary decision. A planned step need not be an explicit move.
+bcombat_fnc_cover_plan = {
+	params ["_unit", "_incoming"];
+	private _baseASL = getPosASL _unit;
+	private _command = currentCommand _unit;
+	private _inMotion = vectorMagnitude (velocity _unit) >= 1.5;
+	private _plan = if (_incoming && { _command == "MOVE" || { _inMotion } }) then { expectedDestination _unit } else { [] };
+	_plan params [["_destination", []], ["_planMode", ""]];
+	private _hasDestination = count _destination >= 2 && { (_destination select [0, 2]) isNotEqualTo [0, 0] };
+	private _moving = _inMotion || { _hasDestination && { _baseASL distance2D _destination > 1.2 } };
+	// An initiative peek walk is bCombat's own, not an order, so incoming fire may interrupt it.
+	private _explicitMove = _command == "MOVE" && { _moving || { [_unit] call bcombat_fnc_is_player_led } } && {
+		!([_unit] call bcombat_fnc_in_formation)
+		&& { ([_unit] call bcombat_fnc_task_get_name) != "bcombat_fnc_task_peek" }
+		&& {
+			[_unit] call bcombat_fnc_is_player_led
+			|| { _planMode in ["", "DoNotPlan", "DoNotPlanFormation"] }
+			|| { !_hasDestination }
+		}
+	};
+	[_baseASL, _command, _inMotion, _destination, _planMode, _hasDestination, _moving, _explicitMove]
+};
+
+// The same precision gate applies to perceived positions and incoming fire bearings.
+bcombat_fnc_cover_anchor = {
+	params ["_unit", "_shooter", "_baseASL", "_incoming"];
+	private _anchor = [_unit, _shooter] call bcombat_fnc_get_threat_anchor;
+	_anchor params ["_hasAnchor", "_threatASL", "_error"];
+	// A rough bearing is adequate for general caution. Precise sidestepping needs a tighter lane.
+	if (_incoming && { _hasAnchor } && { _error > 2 max (0.2 * (_baseASL distance2D _threatASL)) }) then {
+		_hasAnchor = false;
+		_threatASL = [];
+		_anchor = [false, [], _error];
+	};
+	// Under fire from a shooter it cannot place, the soldier uses where the fire came from, held to the
+	// same precision. The point stands for an enemy the soldier has not perceived: good for cover tests, never a
+	// place to look or fire at.
+	private _fromBearing = false;
+	if (_incoming && { !_hasAnchor }) then {
+		private _bearing = [_unit, _shooter] call bcombat_fnc_get_fire_bearing;
+		_bearing params ["_hasBearing", "_bearingASL", "_bearingError"];
+		if (_hasBearing && { _bearingError <= 2 max (0.2 * (_baseASL distance2D _bearingASL)) }) then {
+			_anchor = _bearing;
+			_hasAnchor = true;
+			_threatASL = _bearingASL;
+			_error = _bearingError;
+			_fromBearing = true;
+			[{ format ["fire bearing unit=%1 shooter=%2 error=%3", _unit, _shooter, _error toFixed 1] }, 30] call bcombat_fnc_debug;
+		};
+	};
+
+	[_anchor, _fromBearing]
+};
+
+// Compare the body heights available here and at the planned destination.
+bcombat_fnc_cover_held = {
+	params ["_unit", "_shooter", "_baseASL", "_incoming", "_moving", "_hasAnchor", "_threatASL", "_hasDestination", "_destination"];
+	// The cover decision: the options are scored in bcombat_fnc_cover_score's units and the best wins (lib/utility.sqf).
+	// Stay and continue are cover the soldier already has: no slot cost, no travel, plus bcombat_cover_stay_bonus.
+	private _ctxHere = [[], 0, []];
+	private _options = [];
+	private _posture = "";
+	private _meta = [];
+	if (_hasAnchor && { !_moving || { !_incoming } }) then {
+		private _currentStance = stance _unit;
+		private _heights = switch (_currentStance) do {
+			case "PRONE": { [[0.30, "Down"]] };
+			case "CROUCH": { [[1.0, "Middle"], [0.30, "Down"]] };
+			default { [[1.45, ""], [1.0, "Middle"], [0.30, "Down"]] };
+		};
+		// Strong mission posture orders outrank a weak suppression preference.
+		private _missionStance = toUpper (unitPos _unit);
+		private _canDuck = _unit checkAIFeature "SUPPRESSION"
+			&& { _missionStance == "AUTO" || { _missionStance == toUpper (_unit getVariable ["bcombat_stance", ""]) } };
+		{
+			_x params ["_height", "_preferred"];
+			if (_forEachIndex > 0 && { !_canDuck }) exitWith {};
+			([_baseASL, _height, _threatASL, _unit, _shooter] call bcombat_fnc_close_cover_probe) params ["_blocked", "_object"];
+			if (_blocked) exitWith {
+				private _heightClass = ["low", "full"] select (_height >= 1.45);
+				_options pushBack ["stay", [_baseASL, _baseASL, _threatASL, true, "hard", _heightClass, false, bcombat_cover_stay_bonus, false, _ctxHere] call bcombat_fnc_cover_score];
+				_posture = [_preferred, ""] select (!_canDuck);
+				_meta = [_baseASL, _object, "hard", _heightClass, _threatASL, time];
+			};
+		} forEach _heights;
+	};
+
+	if (_options isEqualTo [] && { _hasAnchor && { _hasDestination } }) then {
+		private _destASL = AGLToASL _destination;
+		private _travel = _baseASL distance _destASL;
+		if (
+			_travel > 1.2 && { _travel <= 8 }
+			&& { abs ((_destASL select 2) - (_baseASL select 2)) < 1.5 }
+			&& { ([_destASL, 1.45, _threatASL, _unit, _shooter] call bcombat_fnc_close_cover_probe) select 0 }
+		) then {
+			_options pushBack ["continue", [_destASL, _destASL, _threatASL, true, "hard", "full", false, bcombat_cover_stay_bonus, false, _ctxHere] call bcombat_fnc_cover_score];
+		};
+	};
+
+	[_options, _posture, _meta]
+};
