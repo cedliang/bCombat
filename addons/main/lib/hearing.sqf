@@ -68,14 +68,17 @@ bcombat_alert_gunfire_friendly = 0.5;
 // The loudness factor's ceiling, so a heavy machine gun does not swamp everything else heard.
 bcombat_alert_gunfire_loudness_max = 3;
 
-bcombat_fnc_alert_gunfire = {
-	params ["_unit", "_shooter", "_dist", "_maxdist", "_loudness"];
-
-	if (bcombat_alert_gunfire <= 0 || { _maxdist <= 0 } || { _loudness <= 0 }) exitWith { false };
-
+// Apply the side factor before the loudness cap, and the noise floor last.
+bcombat_fnc_gunfire_gain = {
+	params ["_dist", "_maxdist", "_loudness", "_hostile"];
+	if (bcombat_alert_gunfire <= 0 || { _maxdist <= 0 } || { _loudness <= 0 }) exitWith { 0 };
+	if (!_hostile) then { _loudness = _loudness * bcombat_alert_gunfire_friendly; };
 	private _gain = bcombat_alert_gunfire * (_loudness min bcombat_alert_gunfire_loudness_max) * ((1 - _dist / _maxdist) max 0) ^ 2;
-	if (_gain < 0.1) exitWith { false };
+	[0, _gain] select (_gain >= 0.1)
+};
 
+bcombat_fnc_gunfire_excess = {
+	params ["_unit", "_gain"];
 	(_unit getVariable ["bcombat_alert_gunfire_window", [-1e6, 0]]) params ["_windowStart", "_applied"];
 	private _raise = _gain;
 	if (time - _windowStart < bcombat_alert_gunfire_window) then {
@@ -83,13 +86,61 @@ bcombat_fnc_alert_gunfire = {
 	} else {
 		_windowStart = time;
 	};
-	if (_raise <= 0) exitWith { false };
+	if (_raise <= 0) exitWith { 0 };
 	_unit setVariable ["bcombat_alert_gunfire_window", [_windowStart, _gain]];
+	_raise
+};
 
-	// The anchor is the soldier's own perceived fix on the enemy shooter, never the shooter's position. A shot from his own
-	// side (_shooter objNull) anchors on the nearest enemy he knows of, if any.
+bcombat_fnc_gunfire_raise = {
+	params ["_unit", "_shooter", "_raise"];
+	if (_raise <= 0) exitWith { false };
 	([_unit, _shooter] call bcombat_fnc_get_threat_anchor) params ["_ok", "_anchorASL", "_error"];
 	[_unit, _raise, "gunfire", [[], _anchorASL] select _ok, [-1, _error] select _ok] call bcombat_fnc_alert_raise
+};
+
+bcombat_fnc_hearing_leader = {
+	params ["_listener", "_unit", "_bullet", "_pos", "_posDist"];
+	private _prec = [_listener, _unit] call bcombat_fnc_knprec;
+
+	if (bcombat_debug_enable && { 60 in bcombat_debug_levels }) then {
+		private _msg = format ["bcombat_fnc_soundalert() - unit = %1, bullet = %2, distance = %3, prec = %4", _unit, _bullet, _posDist, _prec];
+		[_msg, 60] call bcombat_fnc_debug;
+	};
+
+	[_listener, _unit] call bcombat_fnc_reveal;
+
+	if (!(isPlayer (leader _listener)) && { _prec >= 2 }) then {
+		private _grp = group _listener;
+
+		// Switch to aware if needed
+		if (behaviour _listener == "SAFE" && { [_grp] call bcombat_fnc_group_can_escalate }) then {
+			_grp setBehaviour "AWARE";
+		};
+
+		if (_posDist < bcombat_danger_distance) then {
+			[_listener, objNull] call bcombat_fnc_danger;
+		};
+
+		// Heard gunfire alerts the leader: a crouch window and alertness, no suppression.
+		if (_listener getVariable ["bcombat_suppression_level", 0] < 5 && { bcombat_alert_noise > 0 }) then {
+			// The anchor is what the reveal above left the leader knowing, never the shooter's true position.
+			[_listener, _unit, bcombat_alert_noise] call bcombat_fnc_gunfire_raise;
+			[_listener, 10, 0, 0, time + 5 + random 10, time + 30 + random 30, objNull] call bcombat_fnc_fsm_trigger;
+		};
+
+		if (
+			_posDist < bcombat_investigate_max_distance
+			&& { _posDist > 25 }
+			&& { !([_listener, _unit] call bcombat_fnc_is_visible) }
+			&& { time - (_listener getVariable ["bcombat_investigate_time", -15]) > 15 }
+		) then {
+			private _nenemy = _listener findNearestEnemy _listener;
+
+			if (isNull _nenemy || { _nenemy == _unit } || { assignedTarget _listener == _unit }) then {
+				[_listener, _pos, _prec] call bcombat_fnc_investigate;
+			};
+		};
+	};
 };
 
 // A shot or a grenade heard: raises the alertness of every local AI soldier within earshot (the shooter's enemies in
@@ -102,67 +153,31 @@ bcombat_fnc_soundalert = {
 		["_bullet", objNull, [objNull]],
 		["_pos", [], [[]]],
 		["_maxdist", 0, [0]],
-		["_loudness", 0, [0]]
+		["_loudness", 0, [0]],
+		["_kind", "", [""]]
 	];
 
 	if (isNull _unit || { count _pos < 2 } || { _maxdist <= 0 }) exitWith {};
 
+	if (_kind == "") then { _kind = ["grenade", "gunshot"] select (count _this >= 5); };
 	private _units = _pos nearEntities ["CAManBase", _maxdist];
 
 	{
 		if ([_x] call bcombat_fnc_is_ai_unit && { _x checkAIFeature "HEARING" }) then {
 			private _posDist = _pos distance _x;
-			if !([_x, _unit] call bcombat_fnc_is_enemy) then {
-				[_x, objNull, _posDist, _maxdist, _loudness * bcombat_alert_gunfire_friendly] call bcombat_fnc_alert_gunfire;
-				continue;
+			private _hostile = [_x, _unit] call bcombat_fnc_is_enemy;
+			if (_kind == "gunshot") then {
+				private _gain = [_posDist, _maxdist, _loudness, _hostile] call bcombat_fnc_gunfire_gain;
+				if (_gain > 0) then {
+					[_x, [objNull, _unit] select _hostile, [_x, _gain] call bcombat_fnc_gunfire_excess] call bcombat_fnc_gunfire_raise;
+				};
 			};
-			[_x, _unit, _posDist, _maxdist, _loudness] call bcombat_fnc_alert_gunfire;
-			if (_x != leader _x) then { continue; };
-			private _prec = [_x, _unit] call bcombat_fnc_knprec;
-
-			if (bcombat_debug_enable && { 60 in bcombat_debug_levels }) then {
-				private _msg = format ["bcombat_fnc_soundalert() - unit = %1, bullet = %2, distance = %3, prec = %4", _unit, _bullet, _posDist, _prec];
-				[_msg, 60] call bcombat_fnc_debug;
-			};
-
-			[_x, _unit] call bcombat_fnc_reveal;
-
-			if (!(isPlayer (leader _x)) && { _prec >= 2 }) then {
-				private _grp = group _x;
-
-				// Switch to aware if needed
-				if (behaviour _x == "SAFE" && { [_grp] call bcombat_fnc_group_can_escalate }) then {
-					_grp setBehaviour "AWARE";
-				};
-
-				if (_posDist < bcombat_danger_distance) then {
-					[_x, objNull] call bcombat_fnc_danger;
-				};
-
-				// Heard gunfire alerts the leader: a crouch window and alertness, no suppression.
-				if (_x getVariable ["bcombat_suppression_level", 0] < 5 && { bcombat_alert_noise > 0 }) then {
-					// The anchor is what the reveal above left the leader knowing, never the shooter's true position.
-					([_x, _unit] call bcombat_fnc_get_threat_anchor) params ["_ok", "_anchorASL", "_error"];
-					[_x, bcombat_alert_noise, "gunfire", [[], _anchorASL] select _ok, [-1, _error] select _ok] call bcombat_fnc_alert_raise;
-					[_x, 10, 0, 0, time + 5 + random 10, time + 30 + random 30, objNull] call bcombat_fnc_fsm_trigger;
-				};
-
-				if (
-					_posDist < bcombat_investigate_max_distance
-					&& { _posDist > 25 }
-					&& { !([_x, _unit] call bcombat_fnc_is_visible) }
-					&& { time - (_x getVariable ["bcombat_investigate_time", -15]) > 15 }
-				) then {
-					private _nenemy = _x findNearestEnemy _x;
-
-					if (isNull _nenemy || { _nenemy == _unit } || { assignedTarget _x == _unit }) then {
-						[_x, _pos, _prec] call bcombat_fnc_investigate;
-					};
-				};
+			if (_hostile && { _x == leader _x }) then {
+				[_x, _unit, _bullet, _pos, _posDist] call bcombat_fnc_hearing_leader;
 			};
 		};
 	} forEach _units;
-}; 
+};
 
 bcombat_fnc_investigate = {
 	params [["_leader", objNull, [objNull]], ["_pos", [], [[]]], ["_prec", 0, [0]]];

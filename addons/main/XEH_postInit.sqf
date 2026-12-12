@@ -43,13 +43,13 @@ if (hasInterface && { bcombat_enable } && { bcombat_startup_hint }) then {
 ["bcombat_gunshot", {
 	params [["_shooter", objNull, [objNull]], ["_pos", [], [[]]], ["_maxdist", 0, [0]], ["_loudness", 1, [0]]];
 	if (!bcombat_enable || { !bcombat_allow_hearing } || { isNull _shooter } || { count _pos < 2 } || { _maxdist <= 0 }) exitWith {};
-	[_shooter, objNull, _pos, _maxdist, _loudness] call bcombat_fnc_soundalert;
+	[_shooter, objNull, _pos, _maxdist, _loudness, "gunshot"] call bcombat_fnc_soundalert;
 }] call CBA_fnc_addEventHandler;
 
 ["bcombat_grenadeExploded", {
 	params [["_shooter", objNull, [objNull]], ["_posASL", [], [[]]], ["_maxdist", bcombat_hearing_grenade_distance, [0]]];
 	if (!bcombat_enable || { !bcombat_allow_hearing } || { isNull _shooter } || { count _posASL < 2 } || { _maxdist <= 0 }) exitWith {};
-	[_shooter, objNull, ASLToATL _posASL, _maxdist] call bcombat_fnc_soundalert;
+	[_shooter, objNull, ASLToATL _posASL, _maxdist, 0, "grenade"] call bcombat_fnc_soundalert;
 }] call CBA_fnc_addEventHandler;
 
 // Mark local player units on clients running @bcombat so Server avoids duplicating remote player hearing relays
