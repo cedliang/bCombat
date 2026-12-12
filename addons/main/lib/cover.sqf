@@ -225,9 +225,9 @@ bcombat_fnc_cover_score = {
 // sample), so bcombat_fnc_find_cover_pos prices its best few finalists only (bcombat_cover_path_finalists). A run
 // shorter than bcombat_cover_path_min is not priced: the outdoor evaluator's sheltered-approach bonus covers its last
 // metre.
-// The give-back never exceeds the travel term, so a spot still scores at most its base and bonus, but with an advance
-// drive a sheltered forward run can now gain a few points net (at most bcombat_cover_forward_cap x
-// bcombat_cover_path_shelter), which bcombat_cover_score_ceiling ignores: held cover is preferred anyway.
+// The give-back only ranks the spots: the score find_cover_pos hands the cover decision leaves it out, so the balance
+// between taking cover, staying and pressing on (lib/utility.sqf) is as before, except that a run past the threat
+// makes cover less attractive.
 bcombat_cover_path_shelter = 0.6;
 bcombat_cover_path_near_weight = 1.5;
 bcombat_cover_path_near_max = 2;
@@ -1045,8 +1045,10 @@ bcombat_fnc_find_cover_pos = {
 			_meta set ["intent", _intent];
 			_meta set ["engage", _engage];
 			// The winner's score by named term, for the decision log. An evaluator's own bonus (a sheltered approach,
-			// a roof) is what the recomputed terms do not explain. Its "score" becomes the priced one, which the
-			// cover decision weighs against staying and pressing on.
+			// a roof) is what the recomputed terms do not explain. Its "score" is what the cover decision weighs
+			// against staying and pressing on: the path term's cost of a run past the threat counts there, its give-back
+			// for a sheltered run does not. The give-back picks the better of two spots; letting it raise every cover
+			// option made soldiers in a live duel leave the fight for cover more often (fewer shots, longer idle).
 			if (_hasAnchor) then {
 				private _terms = createHashMap;
 				private _sum = [
@@ -1054,8 +1056,9 @@ bcombat_fnc_find_cover_pos = {
 					_meta getOrDefault ["height", "low"], (_bestRet select 2) == 1, 0, _maxTravel > 0, _ctx, _terms
 				] call bcombat_fnc_cover_score;
 				_terms set ["bonus", (_meta getOrDefault ["score", _sum]) - _sum];
-				_terms set ["path", (_meta getOrDefault ["path", [0]]) select 0];
-				_meta set ["score", _bestScore];
+				private _path = (_meta getOrDefault ["path", [0]]) select 0;
+				_terms set ["path", _path];
+				_meta set ["score", _bestScore - (_path max 0)];
 				_meta set ["terms", _terms];
 			};
 		};

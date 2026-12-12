@@ -39,7 +39,7 @@ Checked against `master` @ `d25a065` (release 1.22): the code, `changelog.txt` a
 | A4 Pre-emptive Fight cover | ⏳ Open | The halt half shipped as A5. §8 Q1 is still open for A4. D1's alertness channel (`bcombat_fnc_alertness`, `bcombat_fnc_alert_source`) is its trigger. Note D1's finding: in squad fights the first-contact event seldom counts as first (see D1) |
 | A5 Halt posture | ✅ Released in 1.22 | `bcombat_fnc_leash_area` is the shared leash helper |
 | A6 Smoke as a movement enabler | ⏳ Partly done (1.20; Wave 1 sweep released in 1.23) | Cover is searched first. Smoke is thrown only when there is no cover answer, or for a run longer than 14 m. The sweep fixed the inverted morale roll and dropped the `sunOrMoon` gate. Open: the throw → dash sequence |
-| A7 Route exposure | ⏳ Open | A2's straight-line rule against running toward the shooter was dropped unmerged (December 2026): route exposure should be a score term, not a hard rule (A7's notes). A12 part 2 left the hooks: named score terms and `find_cover_pos`'s finalist stage. Next after A12 part 2, since attackers now search up to 40 m |
+| A7 Route exposure | ⏳ Cheap proposal done on branch `route_exposure`, awaiting playtest (December 2026) | A `path` term in the cover score, priced on the solver's finalists from rays along the straight run: sheltered metres cost less, open metres nearer the threat cost more, open ground scores as before. `test_cover_path`, `bench_route_exposure`. Open: `calculatePath` routes and reachability, smoke on exposed runs (A6) |
 | A8 Threat-driven hold & covered rejoin | ✅ Released in 1.22 (hand-back `STOP` fixes in 1.23) | Fixed in 1.23: hand-back to a squadmate holding cover and `ATTACK` stacked over a cover `STOP` no longer strand soldiers in `STOP` (`command_ownership.md` §4.8) |
 | A9 Native Formation FSM | ⏳ Open (experimental) | §8 Q4 |
 | A10 Player-led squads | ✅ Halt cover released in 1.22 (default off). ✅ Auto-targeting released in 1.24 (`131beff`, from `combat_mode_consolidation`) | `131beff` adds opt-out `bcombat_allow_player_group_targeting` (default on; preserves live player `~2 Target` and `STOP` orders) so `RED` (*Engage at Will*) player squads auto-target cleanly instead of leaking from `bcombat_fnc_suppress`; renames halt cover to `bcombat_allow_player_group_halt_cover`. Order-aware Engage-at-Will movement refinements still wait on B6 |
@@ -512,6 +512,51 @@ The four pillars of `tactical_roadmap.md` §1 stay. Add:
   - Why it is next: A12 part 2 widens an advancing soldier's search from 14 m toward the full 40 m, so longer runs are more common.
 - **Crawl vs dash** lives in C4.
 - **Note (December 2026, A2):** A2's branch tried a hard straight-line rule instead: refuse a long run that passes close to the threat. It was dropped (A2's notes). `cover_score`'s advance term (−2 per metre closer) already covers where a run ends. What it misses is the run that passes the enemy and ends no nearer. That is the cheap proposal above, as a score term. The maintainer's direction is to keep such choices in the score, and to compare cover of different quality against taking no action through the utility work (B4).
+
+**Status: ⏳ The cheap proposal is done on branch `route_exposure` (December 2026), awaiting playtest. The `calculatePath` proposal and reachability are open.** Tests: `test_cover_path`. Benchmark: `bench_route_exposure`.
+
+**A7: plan (December 2026).** Audit against `master` (15b4984): the hooks above are as described, nothing sampled the path, and the evasive-cover smoke gate is still distance (> 14 m). Plan posted to the maintainer; two choices made on the recommended side while waiting: the straight line now and `calculatePath` only if a playtest shows runs round wall ends, and the smoke gate left to A6.
+
+- **Trigger and scope.** Every `find_cover_pos` call with a threat anchor (incoming-fire reactions, requests, halt posture). No new commands, guards or state: the term changes which spot wins and the score the cover decision weighs against stay, continue and press.
+- **The measure** (`bcombat_fnc_cover_path_term`). The straight run from the soldier to the spot, sampled every ~4 m (at most 6 samples) at 1.2 m above the floor (the soldier runs to cover standing, so a low wall does not shelter the run). Each sample is a `bcombat_fnc_is_hard_occluded` test toward the perceived threat (FIRE LOD plus terrain, bushes and men ignored) and stands for its share of the run. Runs under 3 m are not priced; the outdoor evaluator's sheltered-approach bonus covers the last metre.
+- **The term.** *Deviation from the proposal*, which penalised exposed metres. Built first that way (1.5 points per open metre), it turned every run across open ground 2.5 times dearer than travel alone. That moved choices that have nothing to do with routes: in `test_cover_intents` (I4b) a 6 m run to low cover beat a 10 m run to a tall wall, and `test_cover_slot` (S2) and `test_phase2_cover_stance` changed their picks, all in open VR. It would also have undercut A12 part 2's advance calibration. So the term is relative to the travel term, which already prices every metre as if run in the open: a sheltered metre gives back `bcombat_cover_path_shelter` = 0.6 points (it costs 0.4 instead of 1), and an open metre nearer the threat than the soldier now stands costs up to `bcombat_cover_path_near_weight` = 1.5 extra (× (d₀/d − 1), capped at twice as near). A run across open ground scores as before; a run behind a wall or a parked vehicle scores better; a run that swings past the enemy scores worse even when it ends no nearer.
+- **Where it runs.** On `find_cover_pos`'s finalists only (each evaluator's best). Best bound first, where the bound is the score plus the give-back for a fully sheltered run; the search stops once no finalist left could beat the best priced so far, and prices at most `bcombat_cover_path_finalists` = 4 runs. Fight and hold price their finalists the same way before the engage check. A run priced to 0 or below is not taken, as with any candidate. The winner's meta carries `path` ([term, exposed metres]) and its `terms` gain `path`.
+- **What the cover decision sees.** *Changed after the first A/B.* The winner's `score`, which the cover decision (`lib/utility.sqf`) weighs against staying, continuing and pressing on, includes the path term's cost for a run past the threat but not its give-back for a sheltered run. With the give-back included, every cover option near a wall gained a few points over pressing on: in three A/B runs of `bench_evasive_cover`'s `live_duel_40m` the soldier fired 3–11 fewer rounds and idled 2.9–3.6 s longer than on `master`. Left out, those differences are within A/A noise (below). So the give-back picks the better of two spots, and the balance of cover against no move stays as A12 part 2 calibrated it. `bcombat_cover_score_ceiling` is untouched for the same reason.
+
+**Implemented** (branch `route_exposure`):
+- `lib/cover.sqf`: `bcombat_fnc_cover_path_term` and its constants; the pricing stage and the priced fight re-ranking in `bcombat_fnc_find_cover_pos`.
+- `test_cover_path` (R1–R6): a sheltered run earns the give-back, an open run square to the threat leaves the score alone, the same open run costs more passing nearer the threat, short runs are not priced, the solver switches from the nearer open-route wall to the sheltered-route wall (and back with the give-back at 0), also under the fight intent, the winner's decision score is its terms' sum less the give-back, and the cost of one fully exposed six-sample run is logged (0.15–0.16 ms in empty VR on the test server).
+- `bench_route_exposure`: a soldier in the open, a scripted shooter 30 m north, wall A south-west (about 11 m, open run) and wall B east (about 14 m), with a parked tank sheltering the run to B in the "screened" scenarios; "open_pass" drops the tank as a control.
+
+**Results** (A/B against `master`, final build, 3 repeats × 6 trials per scenario):
+
+| Scenario | Metric | master | branch |
+| --- | --- | --- | --- |
+| screened_pass | ended at B (sheltered run) | 0.00 | 1.00 |
+| screened_pass | seconds exposed while moving | 4.66 | 1.72 |
+| screened_pass | first protected (s) | 7.97 | 4.98 |
+| screened_sustained | ended at B | 0.00 | 0.83 |
+| screened_sustained | seconds exposed while moving | 4.80 | 1.43 |
+| open_pass (control) | ended at A | 1.00 | 1.00 |
+| open_pass (control) | seconds exposed while moving | 4.55 | 4.64 |
+
+The branch trials that did not end at B stopped about 10 m out, behind the tank, which looks like the known short-arrival defect (A5's notes). A few ended at B but exposed (`endExposed` 0.17 and 0.33): B's spot is 1.5 m in from its end, and a soldier who stops short of it is past the wall's corner from the shooter.
+
+The other cover benches (`bench_evasive_cover`, `bench_cover_hold`, `bench_cover_intents`, `bench_halt_cover`, `bench_advance`, `bench_attack`, 3 repeats) show no change outside live-scenario noise; their scripted scenarios are open-ground choices, which the term leaves alone. The live duel and the loose-pass choice, the two that had moved, at 6 repeats against an A/A run of `master` at 6 repeats:
+
+| Scenario | Metric | A/A Δ | branch − master |
+| --- | --- | --- | --- |
+| live_duel_40m | rounds fired by the soldier | +3.21 | +4.38 |
+| live_duel_40m | idle s | −0.98 | +0.37 |
+| choice_loose_pass | rounds fired by the soldier | −0.96 | +1.83 |
+| choice_loose_pass | idle s | −0.35 | −0.36 |
+
+Full suite (`--hc -j auto`): 49 of 49 with no script errors. One earlier run failed `test_t9_suppression` V06 (return fire with cover disabled, so the cover solver is not involved); it passed 10 of 10 alone.
+
+**Open, for the next agent:**
+- `calculatePath` routes and reachability (the "better, async" proposal). The straight line misjudges a run that must go round an obstacle: a spot behind a wall the soldier stands in front of is priced as if he ran through the wall. Build it only if a playtest shows soldiers running round wall ends.
+- Smoke on exposed runs (A6): the measure is in the winner's meta (`path`, exposed metres) for A6 to replace the 14 m distance gate.
+- Cost on real maps: the rays were timed in empty VR. H5 should time `find_cover_pos` in a town.
 
 #### A8. Cover hold & exit: threat-driven, covered rejoin — ★★★ · M · High
 - Replace the 3–6 s / 12 s timers with **exit conditions**: no incoming fire for ~4–6 s **and** suppression below a threshold **and** (threat lost, **or** a squadmate is actively engaging the threat, **or** the leash is being violated as the leader moves away).

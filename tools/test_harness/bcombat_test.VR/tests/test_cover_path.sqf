@@ -7,7 +7,8 @@
 //   R3  the same open run costs more when it passes nearer the threat than the soldier stands
 //   R4  a run shorter than bcombat_cover_path_min is not priced
 //   R5  the solver: without the path term A wins on travel; with it the sheltered run to B wins, and the result
-//       carries the term ("path" in its terms, its score priced)
+//       carries the term ("path" in its terms; its decision score leaves the give-back out); R5b the same under the
+//       fight intent
 //   R6  cost: one fully exposed run at the sample cap, logged
 
 private _savedDegrade = bcombat_degradation_distance;
@@ -106,12 +107,18 @@ if (!isNil "_priced") then {
 		_path params ["_pTerm", "_pExposed"];
 		[_terms getOrDefault ["path", -1], _pTerm, 0.01, "R5: the path term should be the run's price"] call BCT_assertNear;
 		[_pExposed < 0.5 * (_base distance2D (_priced select 0)), format ["R5: most of the run to B should be sheltered (exposed %1 m)", _pExposed]] call BCT_assertTrue;
+		// The give-back ranks spots but is not part of the score the cover decision weighs against staying and pressing on.
 		private _sum = 0;
 		{ _sum = _sum + _y; } forEach _terms;
-		[_meta getOrDefault ["score", 0], _sum, 0.01, "R5: the score should be the sum of its terms, path included"] call BCT_assertNear;
+		[_meta getOrDefault ["score", 0], _sum - (_pTerm max 0), 0.01, "R5: the decision score should be the terms' sum less the give-back"] call BCT_assertNear;
 	};
 	diag_log format ["[BCOMBAT_TEST] INFO test_cover_path: R5 terms %1", _terms];
 };
+
+// R5b. Fight prices its finalists too: neither 2 m wall offers a stance to fire over, so it keeps the priced pick.
+_sub setPosATL _base;
+private _fight = [_sub, _enemy, [25, 0], _area, [], "fight"] call bcombat_fnc_find_cover_pos;
+[[_fight] call _wallOf, "B", "R5b: fight should keep the sheltered run to B"] call BCT_assertEqual;
 
 // R6. Worst case: an open run long enough for the sample cap.
 private _from = [-60, 20, 0] call _at;
