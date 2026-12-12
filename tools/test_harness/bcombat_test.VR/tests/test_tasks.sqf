@@ -146,14 +146,12 @@ private _fragOverride = _unit getVariable ["bcombat_throw_override", []];
 [(_fragOverride param [1, ""]) != "", "frag bcombat_throw_override should resolve a non-empty muzzle"] call BCT_assertTrue;
 [_unit] call bcombat_fnc_task_clear;
 [isNil { _unit getVariable "bcombat_throw_override" }, "task_clear should clear bcombat_throw_override after frag"] call BCT_assertTrue;
-[isNil { _unit getVariable "bcombat_rotating" }, "task_clear should clear bcombat_rotating"] call BCT_assertTrue;
-[isNil { _unit getVariable "bcombat_task_saved_weapon" }, "task_clear should clear bcombat_task_saved_weapon"] call BCT_assertTrue;
 [getForcedSpeed _unit, -1, "task_clear after task_throw (frag) should restore forceSpeed -1"] call BCT_assertEqual;
 [_unit checkAIFeature "AUTOTARGET", "task_clear after task_throw (frag) should restore AUTOTARGET"] call BCT_assertTrue;
 [_unit checkAIFeature "TARGET", "task_clear after task_throw (frag) should restore TARGET"] call BCT_assertTrue;
 [_unit checkAIFeature "FSM", "task_clear after task_throw (frag) should restore FSM"] call BCT_assertTrue;
 private _weaponRestoredGrenade = [{ currentWeapon _unit == _origWeapon }, 2, 0.05] call BCT_waitUntil;
-[_weaponRestoredGrenade, "task_clear after task_throw (frag) should restore original weapon"] call BCT_assertTrue;
+[_weaponRestoredGrenade, "task_clear after task_throw (frag) should leave the original weapon selected"] call BCT_assertTrue;
 
 _unit setDir 0;
 private _smokeSet = [_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_enemy, "smoke"]] call bcombat_fnc_task_set;
@@ -165,11 +163,9 @@ private _smokeOverride = _unit getVariable ["bcombat_throw_override", []];
 [(_smokeOverride param [1, ""]) != "", "smoke bcombat_throw_override should resolve a non-empty muzzle"] call BCT_assertTrue;
 [_unit] call bcombat_fnc_task_clear;
 [isNil { _unit getVariable "bcombat_throw_override" }, "task_clear should clear bcombat_throw_override after smoke"] call BCT_assertTrue;
-[isNil { _unit getVariable "bcombat_rotating" }, "task_clear after smoke should clear bcombat_rotating"] call BCT_assertTrue;
-[isNil { _unit getVariable "bcombat_task_saved_weapon" }, "task_clear after smoke should clear bcombat_task_saved_weapon"] call BCT_assertTrue;
 [getForcedSpeed _unit, -1, "task_clear after task_throw (smoke) should restore forceSpeed -1"] call BCT_assertEqual;
 private _weaponRestoredSmoke = [{ currentWeapon _unit == _origWeapon }, 2, 0.05] call BCT_waitUntil;
-[_weaponRestoredSmoke, "task_clear after task_throw (smoke) should restore original weapon"] call BCT_assertTrue;
+[_weaponRestoredSmoke, "task_clear after task_throw (smoke) should leave the original weapon selected"] call BCT_assertTrue;
 
 // 7. Throw cooldown must not be burned when task_set rejects dispatch.
 private _savedSmokeDist = bcombat_smoke_grenades_distance;

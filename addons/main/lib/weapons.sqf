@@ -7,7 +7,7 @@ bcombat_cache_weapon_range = createHashMap;
 bcombat_cache_optic_type = createHashMap;
 bcombat_cache_silencer = createHashMap;
 bcombat_cache_mgun = createHashMap;
-bcombat_cache_throw_muzzles = createHashMap;
+bcombat_cache_throwable_class = createHashMap;
 bcombat_cache_suppressed_bullet = createHashMap;
 
 bcombat_fnc_weapon_max_range = {
@@ -126,71 +126,60 @@ bcombat_fnc_is_bullet_ammo = {
 	_isBullet
 };
 
-// Dynamically resolves a Throw muzzle ("frag" or "smoke") matching the unit's current magazines.
-// Populates bcombat_cache_throw_muzzles once per mission from CfgWeapons >> "Throw" >> "muzzles".
-bcombat_fnc_find_throwable_muzzle = {
-	params [["_unit", objNull, [objNull]], ["_type", "frag", [""]]];
+// Classifies a throwable magazine as "frag", "smoke" or "" (anything else: chemlights, IR strobes, stones,
+// modded items), cached per magazine for the mission.
+bcombat_fnc_throwable_class = {
+	params [["_magazine", "", [""]]];
 
-	if (isNull _unit) exitWith { "" };
+	private _class = bcombat_cache_throwable_class get _magazine;
+	if (!isNil "_class") exitWith { _class };
 
-	if !("frag" in bcombat_cache_throw_muzzles) then {
-		private _throwCfg = configFile >> "CfgWeapons" >> "Throw";
-		private _fragEntries = [];
-		private _smokeEntries = [];
-
-		{
-			private _muzzle = _x;
-			private _mags = getArray (_throwCfg >> _muzzle >> "magazines");
-			private _fragMags = [];
-			private _smokeMags = [];
-
-			{
-				private _ammo = getText (configFile >> "CfgMagazines" >> _x >> "ammo");
-				if (_ammo != "") then {
-					private _ammoCfg = configFile >> "CfgAmmo" >> _ammo;
-					if (_ammo isKindOf ["SmokeShell", configFile >> "CfgAmmo"]) then {
-						if (
-							!(_ammo isKindOf ["Chemlight_base", configFile >> "CfgAmmo"])
-							&& { !(_ammo isKindOf ["IRStrobeBase", configFile >> "CfgAmmo"]) }
-							&& { toLower (getText (_ammoCfg >> "simulation")) in ["shotsmokex", "shotsmoke"] }
-						) then {
-							_smokeMags pushBack _x;
-						};
-					} else {
-						if (
-							_ammo isKindOf ["GrenadeHand", configFile >> "CfgAmmo"]
-							&& { getNumber (_ammoCfg >> "indirectHit") >= 2 }
-						) then {
-							_fragMags pushBack _x;
-						};
-					};
-				};
-			} forEach _mags;
-
-			if (_fragMags isNotEqualTo []) then {
-				_fragEntries pushBack [_muzzle, _fragMags];
+	_class = "";
+	private _ammo = getText (configFile >> "CfgMagazines" >> _magazine >> "ammo");
+	if (_ammo != "") then {
+		private _ammoCfg = configFile >> "CfgAmmo" >> _ammo;
+		if (_ammo isKindOf ["SmokeShell", configFile >> "CfgAmmo"]) then {
+			if (
+				!(_ammo isKindOf ["Chemlight_base", configFile >> "CfgAmmo"])
+				&& { !(_ammo isKindOf ["IRStrobeBase", configFile >> "CfgAmmo"]) }
+				&& { toLower (getText (_ammoCfg >> "simulation")) in ["shotsmokex", "shotsmoke"] }
+			) then {
+				_class = "smoke";
 			};
-			if (_smokeMags isNotEqualTo []) then {
-				_smokeEntries pushBack [_muzzle, _smokeMags];
+		} else {
+			if (
+				_ammo isKindOf ["GrenadeHand", configFile >> "CfgAmmo"]
+				&& { getNumber (_ammoCfg >> "indirectHit") >= 2 }
+			) then {
+				_class = "frag";
 			};
-		} forEach (getArray (_throwCfg >> "muzzles"));
-
-		bcombat_cache_throw_muzzles set ["frag", _fragEntries];
-		bcombat_cache_throw_muzzles set ["smoke", _smokeEntries];
+		};
 	};
 
-	private _unitMags = magazines _unit;
-	if (_unitMags isEqualTo []) exitWith { "" };
+	bcombat_cache_throwable_class set [_magazine, _class];
+	_class
+};
 
-	private _entries = bcombat_cache_throw_muzzles getOrDefault [_type, []];
-	private _found = "";
+// Finds a carried throwable of the given type ("frag" or "smoke") through the engine's `throwables` list.
+// Returns [magazine, muzzle], or [] when the unit carries none. `throwables` reports the muzzle that throws
+// each magazine (e.g. "SmokeShellRedMuzzle"); entries without a muzzle are skipped. A carried match on
+// _preferMuzzle wins, so a queued throw keeps the muzzle its decision saw.
+bcombat_fnc_find_throwable = {
+	params [["_unit", objNull, [objNull]], ["_type", "frag", [""]], ["_preferMuzzle", "", [""]]];
 
-	{
-		_x params ["_muzzle", "_mags"];
-		if ((_mags findIf { _x in _unitMags }) != -1) exitWith {
-			_found = _muzzle;
-		};
-	} forEach _entries;
+	if (isNull _unit) exitWith { [] };
 
-	_found
+	private _matches = (throwables _unit) select {
+		(_x select 1) != "" && { ([_x select 0] call bcombat_fnc_throwable_class) == _type }
+	};
+	if (_matches isEqualTo []) exitWith { [] };
+
+	private _i = 0 max (_matches findIf { (_x select 1) == _preferMuzzle });
+	[(_matches select _i) select 0, (_matches select _i) select 1]
+};
+
+// The muzzle of a carried throwable of the given type, or "" when the unit carries none.
+bcombat_fnc_find_throwable_muzzle = {
+	params [["_unit", objNull, [objNull]], ["_type", "frag", [""]]];
+	([_unit, _type] call bcombat_fnc_find_throwable) param [1, ""]
 };
