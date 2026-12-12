@@ -151,3 +151,108 @@ BCB_hit = {
 	params ["_unit", "_shooter"];
 	[_unit, _shooter, 0.2, _shooter] call bcombat_fnc_eh_hit;
 };
+
+// Cover move tracer: follows every cover move of _units (bcombat_fnc_cover_target) every 0.25 s until
+// BCB_traceStop is true, logs one "[BCB_MOVE] [...]" line per move for offline analysis, and adds per soldier to
+// BCB_traceStats (netId -> [arrived, lost, seconds in lost moves, seconds dragged]). A move is lost when it is
+// abandoned for one of BCB_traceLostReasons. "Dragged" is the time after the soldier first stood
+// BCB_traceDragDist m further from the spot than the closest he had come, in moves that were lost.
+// Start with: BCB_traceStop = false; BCB_traceStats = createHashMap; [_units, _tag] spawn BCB_traceMoves.
+BCB_traceLostReasons = ["moveTo fell short", "timed out", "not reached", "dragged off by the attack"];
+BCB_traceDragDist = 5;
+BCB_traceMoves = {
+	params ["_units", "_tag"];
+	private _cur = createHashMap;
+	private _pending = [];
+	private _finish = {
+		params ["_u", "_tr", "_endWhy"];
+		_tr set ["tEnd", time];
+		_tr set ["dEnd", (getPosASL _u) distance2D (_tr get "spot")];
+		_tr set ["endWhy", _endWhy];
+		_tr set ["alive", alive _u];
+		_pending pushBack [_u, _tr];
+	};
+	// Read the outcome a moment after the move ended: the decision log entry follows the end of the move.
+	private _emit = {
+		params ["_u", "_tr"];
+		private _all = (_u getVariable ["bcombat_owner_log", []]) select { (_x select 1) == "cover" };
+		private _req = -1;
+		{ if ((_x select 2) == "requested" && { (_x select 0) <= (_tr get "t0") + 0.3 }) then { _req = _forEachIndex; }; } forEach _all;
+		private _log = _all select [_req max 0, count _all];
+		private _end = _log select { (_x select 2) in ["holding", "arrived", "abandoned"] };
+		private _phase = "";
+		private _reason = "";
+		if (_end isNotEqualTo []) then { _phase = (_end select 0) select 2; _reason = (_end select 0) select 5; };
+		private _st = BCB_traceStats getOrDefault [netId _u, [0, 0, 0, 0], true];
+		if (_phase in ["holding", "arrived"]) then { _st set [0, (_st select 0) + 1]; };
+		if (_phase == "abandoned" && { _reason in BCB_traceLostReasons }) then {
+			_st set [1, (_st select 1) + 1];
+			_st set [2, (_st select 2) + (_tr get "tEnd") - (_tr get "t0")];
+			if ((_tr get "tDrag") >= 0) then { _st set [3, (_st select 3) + (_tr get "tEnd") - (_tr get "tDrag")]; };
+		};
+		diag_log format ["[BCB_MOVE] %1", [
+			_tag, netId _u, _tr get "t0" toFixed 2, _tr get "tEnd" toFixed 2, format ["%1:%2", _phase, _reason], _tr get "endWhy",
+			_tr get "cmd0", _tr get "via", _tr get "d0" toFixed 1, _tr get "dmin" toFixed 1, (_tr get "tmin") - (_tr get "t0") toFixed 2,
+			_tr get "dEnd" toFixed 1, _tr get "dmax" toFixed 1, _tr get "angle" toFixed 0, _tr get "atkDist" toFixed 1,
+			_tr get "spotAtkDist" toFixed 1, { (_x select 2) == "moving" && { "given again" in (_x select 5) } } count _log,
+			_tr get "comp", _tr get "dists", _tr get "alive", _tr get "sup0" toFixed 0
+		]];
+	};
+	while { !(missionNamespace getVariable ["BCB_traceStop", false]) } do {
+		sleep 0.25;
+		{ if (time - ((_x select 1) get "tEnd") >= 1.5) then { _x call _emit; }; } forEach _pending;
+		_pending = _pending select { time - ((_x select 1) get "tEnd") < 1.5 };
+		{
+			private _u = _x;
+			private _id = netId _u;
+			private _tr = _cur getOrDefault [_id, createHashMap];
+			private _spot = if (alive _u) then { [_u] call bcombat_fnc_cover_target } else { [] };
+			if (count _tr > 0 && { _spot isNotEqualTo (_tr get "spot") }) then {
+				[_u, _tr, ["ended", "respot"] select (_spot isNotEqualTo [])] call _finish;
+				_cur deleteAt _id;
+				_tr = createHashMap;
+			};
+			// The attack's own point, read while no cover move is under way (a moveTo replaces it).
+			if (_spot isEqualTo [] && { alive _u } && { currentCommand _u in ["ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"] }) then {
+				(expectedDestination _u) params [["_lep", []]];
+				if (_lep isEqualType [] && { count _lep >= 2 }) then { _u setVariable ["BCB_lastAtk", [_lep, time]]; };
+			};
+			if (_spot isNotEqualTo []) then {
+				private _d = (getPosASL _u) distance2D _spot;
+				if (count _tr == 0) then {
+					(_u getVariable ["BCB_lastAtk", [[], -1e6]]) params ["_ep", "_epT"];
+					private _angle = -1;
+					private _atkDist = -1;
+					private _spotAtkDist = -1;
+					if (time - _epT <= 1 && { _ep isEqualType [] } && { count _ep >= 2 }) then {
+						_angle = abs (((((_u getDir _spot) - (_u getDir _ep)) + 540) mod 360) - 180);
+						_atkDist = _u distance2D _ep;
+						_spotAtkDist = _spot distance2D _ep;
+					};
+					_tr = createHashMapFromArray [
+						["t0", time], ["spot", _spot], ["cmd0", currentCommand _u], ["via", ""], ["d0", _d], ["dmin", _d],
+						["tmin", time], ["dmax", _d], ["angle", _angle], ["atkDist", _atkDist], ["spotAtkDist", _spotAtkDist],
+						["dists", []], ["sup0", _u getVariable ["bcombat_suppression_level", -1]], ["tDrag", -1], ["comp", []]
+					];
+					_cur set [_id, _tr];
+				};
+				private _via = [_u, "via", ""] call bcombat_fnc_cover_field;
+				if (_via != "" && { (_tr get "via") == "" }) then { _tr set ["via", _via]; };
+				if (_d < (_tr get "dmin")) then { _tr set ["dmin", _d]; _tr set ["tmin", time]; };
+				if (_d > (_tr get "dmax")) then { _tr set ["dmax", _d]; };
+				// When a moveTo first reports completion: [seconds into the move, distance to the spot].
+				if ((_tr get "comp") isEqualTo [] && { _via == "moveTo" } && { time - (_tr get "t0") >= 0.5 } && { moveToCompleted _u }) then {
+					_tr set ["comp", [(time - (_tr get "t0")) toFixed 1, _d toFixed 1]];
+				};
+				if ((_tr get "tDrag") < 0 && { _d >= (_tr get "dmin") + BCB_traceDragDist }) then { _tr set ["tDrag", time]; };
+				(_tr get "dists") pushBack (round (_d * 10) / 10);
+			};
+		} forEach _units;
+	};
+	{
+		private _tr = _cur getOrDefault [netId _x, createHashMap];
+		if (count _tr > 0) then { [_x, _tr, "window"] call _finish; };
+	} forEach _units;
+	sleep 1.5;
+	{ _x call _emit; } forEach _pending;
+};
