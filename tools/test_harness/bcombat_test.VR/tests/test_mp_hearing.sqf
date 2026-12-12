@@ -3,8 +3,8 @@
 // 2. bcombat_fnc_danger with objNull escalates SAFE AI group to COMBAT.
 // 3. MiniGrenade (isKindOf "GrenadeHand") Explode EH alerts listener at true detonation position.
 // 4. bcombat_fnc_investigate respects bcombat_allow_investigate and local/is_ai_unit guards.
-// 5. Bidirectional MP hearing across Dedicated Server <-> HC1 when HC1 is connected: the listener is alerted,
-//    not suppressed.
+// 5. Bidirectional MP hearing across Dedicated Server <-> HC1 when HC1 is connected: the listener and its
+//    squadmate are alerted, not suppressed.
 
 [isNil "bcombat_fnc_soundalert_grenade", "bcombat_fnc_soundalert_grenade should not be defined"] call BCT_assertTrue;
 
@@ -83,6 +83,11 @@ if (_hcReady) then {
 
 	[_srvListener, 4] call BCT_waitUnitInit;
 	[_hcShooter, 4] call BCT_waitUnitInit;
+	// A squadmate of the listener: background gunfire alerts every soldier who hears it, not only the leader.
+	private _srvMember = (group _srvListener) createUnit ["B_Soldier_F", [3300, 3010, 0], [], 0, "NONE"];
+	_srvMember disableAI "MOVE";
+	_srvMember allowDamage false;
+	[_srvMember, 4] call BCT_waitUnitInit;
 
 	(group _hcShooter) setGroupOwner _hcOwner;
 	private _tx1 = [{ !local _hcShooter && { owner _hcShooter == _hcOwner } }, 8, 0.1] call BCT_waitUntil;
@@ -124,6 +129,9 @@ if (_hcReady) then {
 	[_srvHeard, format ["Server-owned SAFE AI should be alerted to COMBAT by HC1-owned gunfire (behaviour=%1 alert=%2)", behaviour _srvListener, [_srvListener] call bcombat_fnc_alertness]] call BCT_assertTrue;
 	[_srvListener getVariable ["bcombat_suppression_level", 0], 0, "heard gunfire must not suppress the Server-owned listener"] call BCT_assertEqual;
 	[([_srvListener] call bcombat_fnc_alert_source) select 0, "gunfire", "heard gunfire should name its source"] call BCT_assertEqual;
+	private _memberAlert = [_srvMember] call bcombat_fnc_alertness;
+	[_memberAlert > 0, format ["the listener's squadmate should be alerted by HC1-owned gunfire (alert=%1)", _memberAlert]] call BCT_assertTrue;
+	[_srvMember getVariable ["bcombat_suppression_level", 0], 0, "heard gunfire must not suppress the squadmate"] call BCT_assertEqual;
 
 	// 4b. Server-owned shooter -> HC1-owned SAFE listener (120m apart, listener facing away).
 	private _hcListener = [west, [3600, 3000, 0]] call BCT_spawnUnit;
@@ -234,7 +242,7 @@ if (_hcReady) then {
 	BCT_remoteGrenadeRelays = nil;
 	BCT_remoteGrenadeDetonation = nil;
 
-	[[_srvListener, _hcShooter, _hcListener, _srvShooter]] call BCT_cleanup;
+	[[_srvListener, _srvMember, _hcShooter, _hcListener, _srvShooter]] call BCT_cleanup;
 };
 
 ["bcombat_degradation_distance", _origDegrade, _origDegradePriority, "server"] call CBA_settings_fnc_set;

@@ -41,9 +41,9 @@ if (hasInterface && { bcombat_enable } && { bcombat_startup_hint }) then {
 
 // Register MP hearing and grenade-detonation CBA events so every machine alerts its own local AI
 ["bcombat_gunshot", {
-	params [["_shooter", objNull, [objNull]], ["_pos", [], [[]]], ["_maxdist", 0, [0]]];
+	params [["_shooter", objNull, [objNull]], ["_pos", [], [[]]], ["_maxdist", 0, [0]], ["_loudness", 1, [0]]];
 	if (!bcombat_enable || { !bcombat_allow_hearing } || { isNull _shooter } || { count _pos < 2 } || { _maxdist <= 0 }) exitWith {};
-	[_shooter, objNull, _pos, _maxdist] call bcombat_fnc_soundalert;
+	[_shooter, objNull, _pos, _maxdist, _loudness] call bcombat_fnc_soundalert;
 }] call CBA_fnc_addEventHandler;
 
 ["bcombat_grenadeExploded", {

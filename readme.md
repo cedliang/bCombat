@@ -9,7 +9,7 @@
 bCombat features an event-driven AI morale, suppression, and tactical decision system layered cleanly over Arma 3's native infantry AI:
 
 ### Core Features
-- **Two-channel morale: suppression and alertness**: incoming fire (close bullets, hits, explosions within 30 m) suppresses a soldier, which lowers his aim and spotting and drives crouch/prone posture and cover reactions. Perception (spotting an enemy, a dead squadmate, heard gunfire, a distant explosion) only alerts him: he crouches for a while, but his aim is unaffected.
+- **Two-channel morale: suppression and alertness**: incoming fire (close bullets, hits, explosions within 30 m) suppresses a soldier, which lowers his aim and spotting and drives crouch/prone posture and cover reactions. Perception (spotting an enemy, a dead squadmate, heard gunfire, a distant explosion) only alerts him: he crouches for a while, but his aim is unaffected. Gunfire he can hear, the enemy's (in full) or his own side's and his own (at half), keeps him alert for as long as a fight goes on, whether or not it is aimed at him.
 - **Native real-time bullet suppression**: uses Arma 3's `Suppressed` event handler, which reports every round passing close to a soldier with its measured pass distance, as the only incoming-fire sensor.
 - **Never pinned beside a grenade**: when an enemy hand grenade lands near a soldier (the same event, Arma 2.22), bCombat drops whatever was holding the soldier in place and stays off until it has gone off.
 - **Automatic gunfire-aware stance handling**: units crouch, sprint, or go prone dynamically based on danger level, movement state, and CQB distance.
