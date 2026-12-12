@@ -76,7 +76,8 @@ private _bench = [
 	["bench_night", "bench\bench_night.sqf"],
 	["bench_contact", "bench\bench_contact.sqf"],
 	["bench_attack", "bench\bench_attack.sqf"],
-	["bench_throw", "bench\bench_throw.sqf"]
+	["bench_throw", "bench\bench_throw.sqf"],
+	["bench_route_exposure", "bench\bench_route_exposure.sqf"]
 ];
 
 if (fileExists "bench_manifest.sqf") then {
