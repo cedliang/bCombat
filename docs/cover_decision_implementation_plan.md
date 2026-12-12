@@ -1,6 +1,27 @@
 # One cover decision for bCombat
 
-**Implementation plan · 12 December 2026 · Proposed, no implementation or validation claimed**
+**Implementation plan · 12 December 2026 · Partial implementation on `codex/unified_cover_decision`**
+
+## Resume here
+
+Checkpoint from planning revision `fe0219f`. The numbered instructions below preserve the original plan. The checkpoint roadmap records the detour evidence under A12 and the scoring changes under B4 and A7. No release or human playtest is claimed.
+
+| Section | Commits | State at hand-off |
+| --- | --- | --- |
+| 1 | `cb10066`, `a268fbd` | Extraction and shared scoring implemented. HEMTT and harness self-test passed. `cover_decide`, `cover_intents`, `cover_path` and `evasive_cover` passed 10/10 each (081cd44a). Review the score comparison below. |
+| 2 | `8898173`, `e159bbf` | Engine probes, leg classifier and one delayed reactive reconsideration implemented. The perceived contact helpers from §3 were needed here. HEMTT and self-test passed. Live verification and comparison still open. |
+| 3a | `82f4c1d` | Hearing split into gain, window, application and leader handling. Event kind is explicit. Check parity before starting §3b. The old double gain and friendly anchor are intentionally still present here. |
+| 3b, 4, 5 | Pending | Resume with hearing semantics, then morale and the opt-in pilot. Keep mechanical and behavioural work in separate commits. |
+
+**Recorded decision for §4.** Cedric accepted the recommendation on 12 December. Keep alert gains, the 30 s half-life and suppression accumulation and recovery unchanged. Apply a temporary effective alertness minimum of 20 for a live, non-ignored, precisely perceived enemy within 150 m, age in [0,10) s and error at most max(2 m, 20% of perceived range). Keep raw decay independent, respect disabled contact gain and use the same effective read for scoring and display. A scripted example starting at 25 produced 6.25 after 60 quiet seconds, about 7 with a 5 s hold and 20 with the floor while watching. The full timeline harness and in-game evidence in §4 remain to be done. Keep §5 off by default.
+
+**First verification steps.** Check for completed local logs before rerunning. The jobs below were still queued or running when work paused. Report directories are local under `.hemttout/test/ab/<id>/`. Only use complete reports with clean run health.
+
+1. Inspect `/tmp/bc-piece2.out` and `/tmp/bc-3a.out` and their matching `.rpt` files. If incomplete, rebuild then run `python3 tools/run_tests.py --no-build --hc -k attack_cover,hc_locality` and `python3 tools/run_tests.py --no-build -k alertness,danger_queue,settings_init,mp_hearing --hc`. Diagnose failures before proceeding. Repeat changed live cases ten times.
+2. Scoring A/A `213d1df4` completed. Check `6a2ba603` (`/tmp/bc-score.log`, integrated input against the §1 working build, six repeats including advance, evasive and halt). Review loose-pass posture, arrival, exposure and progress. Detour and takeover probes `e59731d0` and `b43f70e6` completed. Check movement A/A `824d9e0b` (`/tmp/bc-drag-aa.log`). **Still to run** `python3 tools/run_tests.py ab --base 8898173 --head e159bbf -k attack,detour --repeat 4 -j 12` against that A/A. Record results under the roadmap items.
+3. Continue §3b using the helper in `lib/geometry.sqf`. Complete the remaining section-specific tests and comparisons, full HC suite and master A/B below. The original request authorises committing each piece and pushing this branch. No merge requested.
+
+## Original scope
 
 Start from `playtest/alert-route-drag` at `51210bc`, copied to `codex/alert_route_drag_review`. Its shared base with `master` is `15b4984`. The integrated tip already includes route sampling, early abandonment of a cover move and background gunfire alertness. Keep all three as the starting point. Check the actual tip before editing. File anchors below refer to `51210bc`. Follow function names if lines have moved.
 
