@@ -1735,7 +1735,11 @@ bcombat_fnc_task_move_to_cover = {
 				};
 				if (
 					!_done && { _active } && { time >= _reassertNext } && { _reasserts < bcombat_cover_attack_reasserts }
-					&& { _different || { time - _progT >= 3 && { time - _moveToAt >= 3 } } }
+					// An accepted moveTo may take several seconds to start. In the VR interruption
+					// probe a second queued order could run on after doStop. Give an established
+					// initial plan time to start. Actual replacement and later stalls keep their cadence.
+					&& { _different || { time - _progT >= 3 && { time - _moveToAt >= 3 }
+						&& { !(_leg select 3) || { _progT > (_leg select 0) } || { time - (_leg select 0) >= 9.5 } } } }
 					// Allow a suspect replacement one second to confirm or recover before reissuing.
 					&& { (_leg select 4) < 0 || { time - (_leg select 4) >= 1 } }
 				) then {

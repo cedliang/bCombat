@@ -169,11 +169,24 @@ _k2Dest set [2, 0];
 _k2 setVariable ["bcombat_owner_log", []];
 [[_k2, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_k2Dest, objNull, 2, createHashMap], _kEnemy, "request"]] call bcombat_fnc_task_set, "K2 the cover task should start"] call BCT_assertTrue;
 // Preempt while most of the way is still ahead, so that a moveTo running on would plainly reach the spot.
-private _k2Running = [{ [_k2, "moving", "moveTo"] call _logHas && { vectorMagnitude (velocity _k2) > 1.5 } && { (_k2 distance2D _k2Dest) >= 9 } }, 14, 0.05] call BCT_waitUntil;
+// Speed alone can belong to an earlier attack step before moveTo starts. Test a real mid-run interruption.
+private _k2Running = [{
+	private _distance = _k2 distance2D _k2Dest;
+	_distance >= 9 && { _distance < 15 } && { [_k2, "moving", "moveTo"] call _logHas }
+		&& { ((velocity _k2) vectorDotProduct (_k2Dest vectorDiff getPosATL _k2)) > 1.5 * _distance }
+		&& { ((expectedDestination _k2) param [0, [0,0,0]]) distance2D _k2Dest <= 2.5 }
+}, 16, 0.05] call BCT_waitUntil;
 [_k2Running, format ["K2 the moveTo should get the soldier running (log=%1)", [_k2] call BCT_ownerEntries]] call BCT_assertTrue;
 if (_k2Running) then {
 	[_k2] call bcombat_fnc_task_clear;
-	private _k2Stopped = [{ vectorMagnitude (velocity _k2) < 0.5 }, 3, 0.05] call BCT_waitUntil;
+	// Resumed movement can follow doStop immediately. Require cleanup and a stop or turn
+	// away from the old goal. The independent arrival check below catches a runaway leg.
+	[[_k2, "abandoned", "doStop", "interrupted"] call _logHas, "K2 cleanup should stop the owned moveTo"] call BCT_assertTrue;
+	private _k2Stopped = [{
+		vectorMagnitude (velocity _k2) < 0.5 || {
+			(velocity _k2) vectorDotProduct (_k2Dest vectorDiff getPosATL _k2) <= 0
+		}
+	}, 3, 0.05] call BCT_waitUntil;
 	private _k2Left = _k2 distance2D _k2Dest;
 	[_k2Stopped && { _k2Left > 6 }, format ["K2 preemption should stop the moveTo short of the spot (%1 m left)", _k2Left toFixed 1]] call BCT_assertTrue;
 	// Once the move has ended the ATTACK takes him again and may send him anywhere; what must not go on is the cover
