@@ -143,7 +143,7 @@ private _eastLine = [["Land_CncBarrier_F", -9], ["Land_CncBarrier_F", -3], ["Lan
 	BCB_traceStop = false;
 	BCB_traceStats = createHashMap;
 	private _tracers = [];
-	{ _tracers pushBack ([_x select 0, format ["%1/%2", _name, _forEachIndex]] spawn BCB_traceMoves); } forEach _cases;
+	{ _tracers pushBack ([_x select 0, format ["%1/%2", _name, _forEachIndex], _heavy] spawn BCB_traceMoves); } forEach _cases;
 	private _t0 = time;
 	while { time - _t0 < _window } do {
 		sleep 0.5;

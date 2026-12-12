@@ -161,9 +161,10 @@ BCB_hit = {
 BCB_traceLostReasons = ["moveTo fell short", "timed out", "not reached", "dragged off by the attack"];
 BCB_traceDragDist = 5;
 BCB_traceMoves = {
-	params ["_units", "_tag"];
+	params ["_units", "_tag", ["_probe", false]];
 	private _cur = createHashMap;
 	private _pending = [];
+	private _follow = [];
 	private _finish = {
 		params ["_u", "_tr", "_endWhy"];
 		_tr set ["tEnd", time];
@@ -171,6 +172,7 @@ BCB_traceMoves = {
 		_tr set ["endWhy", _endWhy];
 		_tr set ["alive", alive _u];
 		_pending pushBack [_u, _tr];
+		if (_probe) then { _follow pushBack [_u, _tr get "t0", time]; };
 	};
 	// Read the outcome a moment after the move ended: the decision log entry follows the end of the move.
 	private _emit = {
@@ -190,6 +192,16 @@ BCB_traceMoves = {
 			_st set [2, (_st select 2) + (_tr get "tEnd") - (_tr get "t0")];
 			if ((_tr get "tDrag") >= 0) then { _st set [3, (_st select 3) + (_tr get "tEnd") - (_tr get "tDrag")]; };
 		};
+		if (_probe) then {
+			// The task can clear between samples, including on the very frame it crosses the threshold.
+			private _crossed = (_tr get "tDrag") >= 0 || { (_tr get "dEnd") >= (_tr get "dmin") + BCB_traceDragDist };
+			_u setVariable ["BCB_detour", [
+				[0, 1] select _crossed,
+				[0, 1] select (_crossed && { _phase in ["holding", "arrived"] }),
+				_tr getOrDefault ["stillPlanned", 0]
+			]];
+			diag_log format ["[BCB_END] %1 %2 %3 %4 %5", _tag, netId _u, _phase, _reason, _u getVariable ["bcombat_cover_decision", []]];
+		};
 		diag_log format ["[BCB_MOVE] %1", [
 			_tag, netId _u, _tr get "t0" toFixed 2, _tr get "tEnd" toFixed 2, format ["%1:%2", _phase, _reason], _tr get "endWhy",
 			_tr get "cmd0", _tr get "via", _tr get "d0" toFixed 1, _tr get "dmin" toFixed 1, (_tr get "tmin") - (_tr get "t0") toFixed 2,
@@ -200,6 +212,19 @@ BCB_traceMoves = {
 	};
 	while { !(missionNamespace getVariable ["BCB_traceStop", false]) } do {
 		sleep 0.25;
+		// The first decision sampled after release may be unrelated incoming fire. Keep its timestamp
+		// and trigger, without counting it as a retry. Legs near the end of the window are censored.
+		if (_probe) then {
+			_follow = _follow select {
+				_x params ["_u", "_start", "_ended"];
+				private _answer = _u getVariable ["bcombat_cover_decision", []];
+				private _new = (_answer param [0, -1]) > _ended;
+				if (_new || { time - _ended > 4 }) then {
+					diag_log format ["[BCB_NEXT] %1", [_tag, netId _u, _start, _ended, [[], _answer] select _new]];
+					false
+				} else { true }
+			};
+		};
 		{ if (time - ((_x select 1) get "tEnd") >= 1.5) then { _x call _emit; }; } forEach _pending;
 		_pending = _pending select { time - ((_x select 1) get "tEnd") < 1.5 };
 		{
@@ -245,6 +270,25 @@ BCB_traceMoves = {
 					_tr set ["comp", [(time - (_tr get "t0")) toFixed 1, _d toFixed 1]];
 				};
 				if ((_tr get "tDrag") < 0 && { _d >= (_tr get "dmin") + BCB_traceDragDist }) then { _tr set ["tDrag", time]; };
+				if (_probe) then {
+					(expectedDestination _u) params [["_planned", []], ["_mode", ""]];
+					private _error = if (count _planned >= 2) then { _planned distance2D _spot } else { -1 };
+					if (_d >= (_tr get "dmin") + BCB_traceDragDist && { _error >= 0 && { _error <= 2.5 } }) then {
+						_tr set ["stillPlanned", 1];
+					};
+					private _task = _u getVariable ["bcombat_task", []];
+					private _kind = (((_task param [3, []]) param [0, []]) param [2, -1]);
+					private _reissues = (_u getVariable ["bcombat_owner_log", []]) select {
+						(_x select 0) >= (_tr get "t0") && { (_x select 2) == "moving" } && { "given again" in (_x select 5) }
+					};
+					private _lastIssue = if (_reissues isEqualTo []) then { _tr get "t0" } else { (_reissues select -1) select 0 };
+					diag_log format ["[BCB_LEG] %1", [
+						_tag, _u getVariable ["BCB_trial", -1], netId _u, _kind, _via,
+						(time - (_tr get "t0")) toFixed 2, getPosATL _u, _spot, _d toFixed 1, currentCommand _u,
+						_planned, _mode, _error toFixed 1, vectorMagnitude velocity _u, moveToCompleted _u, moveToFailed _u,
+						_u getVariable ["BCB_lastAtk", []], count _reissues, (time - _lastIssue) toFixed 2
+					]];
+				};
 				(_tr get "dists") pushBack (round (_d * 10) / 10);
 			};
 		} forEach _units;

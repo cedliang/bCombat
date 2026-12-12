@@ -663,7 +663,17 @@ Full suite (`--hc -j auto`) on the final build: 49 of 49 with no script errors. 
 
 #### A12. Cover during engine `ATTACK` (attack-vector weighting & utility trade-off) — ★★★ · M–L · Med
 
-**Implementation plan on `codex/unified_cover_decision`** — Distinguish a detour from lost movement, then reconsider once. See [implementation plan §2](cover_decision_implementation_plan.md) for guards, ownership, fixtures and verification.
+**Probe on `codex/unified_cover_decision`** — Distinguish a detour from lost movement, then reconsider once. See [implementation plan §2](cover_decision_implementation_plan.md) for guards, ownership, fixtures and verification.
+
+**Verified in VR, 12 December.** `bench_detour` pairs a flat control, an offset wall and a cargo house with an actual `buildingPos`, with and without an underlying attack. Only the observation arm suppresses the early give-up. The integrated input `51210bc` against itself (`.hemttout/test/ab/e59731d0/report.md`, two repeats on each side) gave these attack results.
+
+| Route | Started with give-up disabled | Reached after crossing +5 m | Started with normal give-up | Normal arrivals |
+| --- | ---: | ---: | ---: | ---: |
+| Open | 4 | 0 | 4 | 1 |
+| Wall | 4 | 3 | 4 | 1 |
+| House | 4 | 3 | 3 | 1 |
+
+`BCB_LEG` showed the spot remained the plan during the bend, including a wall run that went from 6.3 m to 17.4 m away and arrived at 14.6 s. The ordinary wall control also ran beyond its shorter deadline. Open attack completions varied substantially too, so the table is descriptive only. Placing geometry alone does not guarantee arrival or even a live attack. In `b43f70e6` (same input, five repeats per side of `attack_red_heavy`) 19 of 33 traced moveTo legs showed a change after a match, four back within 2.5 m of the last observed attack point. That sample supports checking for a distinct previous objective. It cannot establish that every changed destination is a takeover. Trace fields include the prior point, position, selected spot, expected destination and mode, elapsed time, motion, completion flags, reissues, ending and the next observed decision if any. A new incoming event can also explain a new decision.
 
 - **Problem (confirmed in code):** Soldiers running engine `ATTACK` (common in `RED` squads, e.g. Antistasi garrisons flipping `WHITE` → `RED` under fire) rush into open ground and take cover far less reliably than formation soldiers:
   1. `bcombat_fnc_owner_move_intact` (`lib/owner.sqf:277-285`) and `task_move_to_cover` (`lib/task.sqf:1563`) treat `ATTACK`/`ATTACKFIRE`/`ATTACK AND FIRE` with `expectedDestination > 2 m` from the cover spot as an external `"order replaced"`, aborting the `doMove` cover run immediately while leaving the 10 s `bcombat_move_to_cover_checktime` cooldown (`lib/suppression.sqf:321`) intact. Direct hops already had to exempt `ATTACK*` (`lib/hop.sqf:817`), but standard `doMove` cover moves still abort on it.

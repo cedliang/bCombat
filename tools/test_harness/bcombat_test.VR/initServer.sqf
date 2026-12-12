@@ -66,6 +66,7 @@ private _tests = [
 // Opt-in A/B benchmarks for `run_tests.py ab`. They measure behaviour and are never part of the
 // default suite; a manifest must name them.
 private _bench = [
+	["bench_detour", "bench\bench_detour.sqf"],
 	["bench_evasive_cover", "bench\bench_evasive_cover.sqf"],
 	["bench_lull", "bench\bench_lull.sqf"],
 	["bench_cover_hold", "bench\bench_cover_hold.sqf"],
