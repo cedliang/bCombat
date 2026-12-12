@@ -6,11 +6,19 @@
 // and JIP players share authoritative settings via CBA Settings (cba_settings.sqf
 // or Eden Addon Options). Machine-local diagnostics/UI settings use isGlobal = 0
 // with headless-safe defaults (!hasInterface / hasInterface).
+//
+// Two Addon Options categories: "bCombat" holds the feature switches a mission
+// maker turns on or off (the allow switches and eligibility lists); "bCombat Advanced"
+// holds the tuning that works on default (distances, cooldowns, timings,
+// suppression and alertness amounts, performance and diagnostics). Both use the
+// same subcategory names, so a feature's tuning sits under the same heading.
+// Saved values follow the variable name, not the category.
 
 // -----------------------
 // CORE & PERFORMANCE
 // -----------------------
 private _catCore = ["bCombat", "Core & Performance"];
+private _catCoreAdv = ["bCombat Advanced", "Core & Performance"];
 
 [
 	"bcombat_enable",
@@ -25,7 +33,7 @@ private _catCore = ["bCombat", "Core & Performance"];
 	"bcombat_degradation_distance",
 	"SLIDER",
 	["Detail LOD Distance (m)", "Distance from the nearest player within which full bCombat features (cover search, CQB radar, hearing relays, grenade velocity tuning) run. Beyond this range AI fall back to lighter checks. Set to -1 to run full detail everywhere."],
-	_catCore,
+	_catCoreAdv,
 	[-1, 5000, 1250, 0],
 	1,
 	{
@@ -42,7 +50,7 @@ private _catCore = ["bCombat", "Core & Performance"];
 	"bcombat_danger_max_distance",
 	"SLIDER",
 	["Danger Event Max Distance (m)", "Ignore danger.fsm events originating farther than this from the soldier. Set to -1 to process danger events at any distance."],
-	_catCore,
+	_catCoreAdv,
 	[-1, 5000, 1250, 0],
 	1
 ] call CBA_fnc_addSetting;
@@ -51,7 +59,7 @@ private _catCore = ["bCombat", "Core & Performance"];
 	"bcombat_danger_distance",
 	"SLIDER",
 	["Combat Escalation Distance (m)", "Maximum distance to a heard gunshot or spotted threat that escalates an AI-led SAFE or AWARE group into COMBAT behaviour. Respects CARELESS and disabled AUTOCOMBAT."],
-	_catCore,
+	_catCoreAdv,
 	[0, 1000, 250, 0],
 	1
 ] call CBA_fnc_addSetting;
@@ -60,7 +68,7 @@ private _catCore = ["bCombat", "Core & Performance"];
 	"bcombat_incoming_bullet_timeout",
 	"SLIDER",
 	["Incoming Bullet Cooldown (s)", "Minimum seconds between consecutive incoming-bullet suppression events processed on the same soldier."],
-	_catCore,
+	_catCoreAdv,
 	[0.05, 2, 0.1, 2],
 	1
 ] call CBA_fnc_addSetting;
@@ -69,7 +77,7 @@ private _catCore = ["bCombat", "Core & Performance"];
 	"bcombat_danger_fsm_timeout",
 	"SLIDER",
 	["Danger FSM Throttle (s)", "Minimum seconds between danger.fsm queue processing passes per soldier."],
-	_catCore,
+	_catCoreAdv,
 	[0.05, 2, 0.1, 2],
 	1
 ] call CBA_fnc_addSetting;
@@ -78,7 +86,7 @@ private _catCore = ["bCombat", "Core & Performance"];
 	"bcombat_features_clock",
 	"SLIDER",
 	["Maintenance Tick Interval (s)", "Seconds between background maintenance ticks (cover rejoin, pursuit, CQB radar, halt cover, lull initiative, and player-position cache refresh)."],
-	_catCore,
+	_catCoreAdv,
 	[0.5, 10, 3, 1],
 	1,
 	{
@@ -90,6 +98,7 @@ private _catCore = ["bCombat", "Core & Performance"];
 // COMBAT & FIRE
 // -----------------------
 private _catCombat = ["bCombat", "Combat & Fire"];
+private _catCombatAdv = ["bCombat Advanced", "Combat & Fire"];
 
 [
 	"bcombat_allow_fire_back",
@@ -113,7 +122,7 @@ private _catCombat = ["bCombat", "Combat & Fire"];
 	"bcombat_fire_back_group_max_enemy_distance",
 	"SLIDER",
 	["Support Fire Max Enemy Distance (m)", "Maximum distance from the squadmate to the threatening enemy for Squad Mutual Support Fire."],
-	_catCombat,
+	_catCombatAdv,
 	[0, 1500, 500, 0],
 	1
 ] call CBA_fnc_addSetting;
@@ -122,7 +131,7 @@ private _catCombat = ["bCombat", "Combat & Fire"];
 	"bcombat_fire_back_group_max_friend_distance",
 	"SLIDER",
 	["Support Fire Max Squadmate Distance (m)", "Maximum distance to the squadmate under fire for Squad Mutual Support Fire."],
-	_catCombat,
+	_catCombatAdv,
 	[0, 1000, 250, 0],
 	1
 ] call CBA_fnc_addSetting;
@@ -140,7 +149,7 @@ private _catCombat = ["bCombat", "Combat & Fire"];
 	"bcombat_suppressive_fire_duration_infantry",
 	"SLIDER",
 	["Suppressive Burst - Rifleman (s)", "Suppressive fire burst duration for standard riflemen."],
-	_catCombat,
+	_catCombatAdv,
 	[0, 10, 1.5, 2],
 	1,
 	{
@@ -153,7 +162,7 @@ private _catCombat = ["bCombat", "Combat & Fire"];
 	"bcombat_suppressive_fire_duration_mg",
 	"SLIDER",
 	["Suppressive Burst - Machinegunner (s)", "Suppressive fire burst duration for autoriflemen and machinegunners."],
-	_catCombat,
+	_catCombatAdv,
 	[0, 10, 4, 2],
 	1,
 	{
@@ -166,7 +175,7 @@ private _catCombat = ["bCombat", "Combat & Fire"];
 	"bcombat_suppressive_fire_distance_min",
 	"SLIDER",
 	["Suppressive Fire Min Distance (m)", "Minimum distance to target before a soldier lays suppressive fire (closer targets use direct fire)."],
-	_catCombat,
+	_catCombatAdv,
 	[0, 1000, 50, 0],
 	1,
 	{
@@ -179,7 +188,7 @@ private _catCombat = ["bCombat", "Combat & Fire"];
 	"bcombat_suppressive_fire_distance_max",
 	"SLIDER",
 	["Suppressive Fire Max Distance (m)", "Maximum distance to target for suppressive fire bursts."],
-	_catCombat,
+	_catCombatAdv,
 	[0, 2000, 300, 0],
 	1,
 	{
@@ -210,7 +219,7 @@ private _catCombat = ["bCombat", "Combat & Fire"];
 	"bcombat_overwatch_max_distance_start",
 	"SLIDER",
 	["Overwatch Max Start Distance (m)", "Maximum distance from the squad leader at which a soldier may stop for overwatch."],
-	_catCombat,
+	_catCombatAdv,
 	[0, 500, 75, 0],
 	1,
 	{
@@ -223,7 +232,7 @@ private _catCombat = ["bCombat", "Combat & Fire"];
 	"bcombat_overwatch_max_distance_end",
 	"SLIDER",
 	["Overwatch Max Catch-Up Distance (m)", "If the squad leader moves farther than this distance away, overwatch ends and the soldier rejoins."],
-	_catCombat,
+	_catCombatAdv,
 	[0, 1000, 150, 0],
 	1,
 	{
@@ -254,6 +263,7 @@ private _catCombat = ["bCombat", "Combat & Fire"];
 // TARGETING, PURSUIT & INITIATIVE
 // -----------------------
 private _catTargeting = ["bCombat", "Targeting, Pursuit & Initiative"];
+private _catTargetingAdv = ["bCombat Advanced", "Targeting, Pursuit & Initiative"];
 
 [
 	"bcombat_allow_targeting",
@@ -277,7 +287,7 @@ private _catTargeting = ["bCombat", "Targeting, Pursuit & Initiative"];
 	"bcombat_targeting_max_distance_default",
 	"SLIDER",
 	["Auto-Target & Waypoint Leash - Default (m)", "Maximum range for Auto-Targeting under non-RED combat modes (e.g. YELLOW), and the leash distance around zero-radius MOVE/SAD/DESTROY waypoints for pursuit and gunfire investigation."],
-	_catTargeting,
+	_catTargetingAdv,
 	[0, 1000, 100, 0],
 	1,
 	{
@@ -290,7 +300,7 @@ private _catTargeting = ["bCombat", "Targeting, Pursuit & Initiative"];
 	"bcombat_targeting_max_distance_red",
 	"SLIDER",
 	["Auto-Target & Waypoint Leash - RED (m)", "Maximum range for Auto-Targeting when a soldier's combat mode is RED (Engage at Will), and the leash distance around zero-radius MOVE/SAD/DESTROY waypoints for pursuit and investigation in RED."],
-	_catTargeting,
+	_catTargetingAdv,
 	[0, 1000, 250, 0],
 	1,
 	{
@@ -321,7 +331,7 @@ private _catTargeting = ["bCombat", "Targeting, Pursuit & Initiative"];
 	"bcombat_waypointless_pursuit_radius",
 	"SLIDER",
 	["Waypointless Pursuit Radius (m)", "Maximum distance from an AI soldier to the last perceived position of a hidden target when pursuing without an active waypoint."],
-	_catTargeting,
+	_catTargetingAdv,
 	[0, 1000, 500, 0],
 	1
 ] call CBA_fnc_addSetting;
@@ -339,7 +349,7 @@ private _catTargeting = ["bCombat", "Targeting, Pursuit & Initiative"];
 	"bcombat_initiative_lull",
 	"SLIDER",
 	["Initiative Lull Delay (s)", "Seconds of quiet before a steady soldier takes the initiative. Bold soldiers act after half this delay, cautious ones after 1.5x, and repeated attempts without contact back off further."],
-	_catTargeting,
+	_catTargetingAdv,
 	[2, 30, 6, 0],
 	1
 ] call CBA_fnc_addSetting;
@@ -348,6 +358,7 @@ private _catTargeting = ["bCombat", "Targeting, Pursuit & Initiative"];
 // COVER & STANCE
 // -----------------------
 private _catCover = ["bCombat", "Cover & Stance"];
+private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 
 [
 	"bcombat_allow_cover",
@@ -371,7 +382,7 @@ private _catCover = ["bCombat", "Cover & Stance"];
 	"bcombat_cover_radius_object",
 	"SLIDER",
 	["Cover Object Search Radius (m)", "Maximum search radius for terrain objects (walls, rocks, trees, wrecks) used as cover."],
-	_catCover,
+	_catCoverAdv,
 	[0, 200, 40, 0],
 	1,
 	{
@@ -384,7 +395,7 @@ private _catCover = ["bCombat", "Cover & Stance"];
 	"bcombat_cover_radius_building",
 	"SLIDER",
 	["Cover Building Search Radius (m)", "Maximum search radius for buildings used as cover (set to 0 to disable building cover)."],
-	_catCover,
+	_catCoverAdv,
 	[0, 200, 25, 0],
 	1,
 	{
@@ -433,7 +444,7 @@ private _catCover = ["bCombat", "Cover & Stance"];
 	"bcombat_stance_prone_min_distance",
 	"SLIDER",
 	["Prone Stance Min Distance (m)", "Minimum distance to the enemy before suppressed soldiers drop prone instead of staying crouched."],
-	_catCover,
+	_catCoverAdv,
 	[0, 250, 50, 0],
 	1
 ] call CBA_fnc_addSetting;
@@ -451,7 +462,7 @@ private _catCover = ["bCombat", "Cover & Stance"];
 	"bcombat_prone_roll_chance",
 	"SLIDER",
 	["Evasive Roll Probability", "Chance (0-1) of performing an evasive prone roll when eligible under fire."],
-	_catCover,
+	_catCoverAdv,
 	[0, 1, 0.03, 2],
 	1
 ] call CBA_fnc_addSetting;
@@ -460,6 +471,7 @@ private _catCover = ["bCombat", "Cover & Stance"];
 // GRENADES & SMOKE
 // -----------------------
 private _catGrenades = ["bCombat", "Grenades & Smoke"];
+private _catGrenadesAdv = ["bCombat Advanced", "Grenades & Smoke"];
 
 [
 	"bcombat_allow_grenades",
@@ -474,7 +486,7 @@ private _catGrenades = ["bCombat", "Grenades & Smoke"];
 	"bcombat_grenades_distance_min",
 	"SLIDER",
 	["Hand Grenade Min Distance (m)", "Minimum distance to target for throwing a hand grenade."],
-	_catGrenades,
+	_catGrenadesAdv,
 	[0, 100, 6, 0],
 	1,
 	{
@@ -487,7 +499,7 @@ private _catGrenades = ["bCombat", "Grenades & Smoke"];
 	"bcombat_grenades_distance_max",
 	"SLIDER",
 	["Hand Grenade Max Distance (m)", "Maximum distance to target for throwing a hand grenade."],
-	_catGrenades,
+	_catGrenadesAdv,
 	[0, 150, 45, 0],
 	1,
 	{
@@ -500,7 +512,7 @@ private _catGrenades = ["bCombat", "Grenades & Smoke"];
 	"bcombat_grenades_distance_friendly",
 	"SLIDER",
 	["Hand Grenade Friendly Clearance (m)", "Minimum clearance between any friendly unit and the grenade target."],
-	_catGrenades,
+	_catGrenadesAdv,
 	[0, 50, 6, 0],
 	1,
 	{
@@ -513,7 +525,7 @@ private _catGrenades = ["bCombat", "Grenades & Smoke"];
 	"bcombat_grenades_timeout_unit",
 	"SLIDER",
 	["Hand Grenade Unit Cooldown (s)", "Minimum seconds between hand grenade throws for the same soldier."],
-	_catGrenades,
+	_catGrenadesAdv,
 	[0, 300, 15, 0],
 	1,
 	{
@@ -526,7 +538,7 @@ private _catGrenades = ["bCombat", "Grenades & Smoke"];
 	"bcombat_grenades_timeout_group",
 	"SLIDER",
 	["Hand Grenade Group Cooldown (s)", "Minimum seconds between hand grenade throws across the same group."],
-	_catGrenades,
+	_catGrenadesAdv,
 	[0, 300, 10, 0],
 	1,
 	{
@@ -557,7 +569,7 @@ private _catGrenades = ["bCombat", "Grenades & Smoke"];
 	"bcombat_smoke_grenades_distance_min",
 	"SLIDER",
 	["Smoke Grenade Min Distance (m)", "Minimum enemy distance for deploying a smoke grenade."],
-	_catGrenades,
+	_catGrenadesAdv,
 	[0, 500, 75, 0],
 	1,
 	{
@@ -570,7 +582,7 @@ private _catGrenades = ["bCombat", "Grenades & Smoke"];
 	"bcombat_smoke_grenades_distance_max",
 	"SLIDER",
 	["Smoke Grenade Max Distance (m)", "Maximum enemy distance for deploying a smoke grenade."],
-	_catGrenades,
+	_catGrenadesAdv,
 	[0, 1000, 250, 0],
 	1,
 	{
@@ -583,7 +595,7 @@ private _catGrenades = ["bCombat", "Grenades & Smoke"];
 	"bcombat_smoke_grenades_distance_friendly",
 	"SLIDER",
 	["Smoke Grenade Friendly Clearance (m)", "Minimum clearance of friendly units from the smoke target point."],
-	_catGrenades,
+	_catGrenadesAdv,
 	[0, 100, 0, 0],
 	1,
 	{
@@ -596,7 +608,7 @@ private _catGrenades = ["bCombat", "Grenades & Smoke"];
 	"bcombat_smoke_grenades_timeout_unit",
 	"SLIDER",
 	["Smoke Grenade Unit Cooldown (s)", "Minimum seconds between smoke grenade throws for the same soldier."],
-	_catGrenades,
+	_catGrenadesAdv,
 	[0, 300, 30, 0],
 	1,
 	{
@@ -609,7 +621,7 @@ private _catGrenades = ["bCombat", "Grenades & Smoke"];
 	"bcombat_smoke_grenades_timeout_group",
 	"SLIDER",
 	["Smoke Grenade Group Cooldown (s)", "Minimum seconds between smoke grenade throws across the same group."],
-	_catGrenades,
+	_catGrenadesAdv,
 	[0, 300, 10, 0],
 	1,
 	{
@@ -622,6 +634,7 @@ private _catGrenades = ["bCombat", "Grenades & Smoke"];
 // AWARENESS & HEARING
 // -----------------------
 private _catAwareness = ["bCombat", "Awareness & Hearing"];
+private _catAwarenessAdv = ["bCombat Advanced", "Awareness & Hearing"];
 
 [
 	"bcombat_allow_hearing",
@@ -636,7 +649,7 @@ private _catAwareness = ["bCombat", "Awareness & Hearing"];
 	"bcombat_hearing_coef",
 	"SLIDER",
 	["Gunshot Hearing Distance Divisor", "Maximum gunshot hearing distance (m) = bullet speed (m/s) / divisor. Higher values reduce hearing range."],
-	_catAwareness,
+	_catAwarenessAdv,
 	[0.5, 10, 2, 1],
 	1
 ] call CBA_fnc_addSetting;
@@ -645,7 +658,7 @@ private _catAwareness = ["bCombat", "Awareness & Hearing"];
 	"bcombat_hearing_grenade_distance",
 	"SLIDER",
 	["Grenade Hearing Distance (m)", "Maximum distance at which AI hear hand grenade detonations."],
-	_catAwareness,
+	_catAwarenessAdv,
 	[0, 1000, 250, 0],
 	1
 ] call CBA_fnc_addSetting;
@@ -663,7 +676,7 @@ private _catAwareness = ["bCombat", "Awareness & Hearing"];
 	"bcombat_investigate_max_distance",
 	"SLIDER",
 	["Investigate Max Distance (m)", "Maximum distance from an AI leader to send scouts toward a heard gunshot or explosion."],
-	_catAwareness,
+	_catAwarenessAdv,
 	[0, 1000, 250, 0],
 	1
 ] call CBA_fnc_addSetting;
@@ -690,7 +703,7 @@ private _catAwareness = ["bCombat", "Awareness & Hearing"];
 	"bcombat_cqb_radar_max_distance",
 	"SLIDER",
 	["CQB Radar Max Distance (m)", "Distance threshold under which the CQB Awareness Radar activates."],
-	_catAwareness,
+	_catAwarenessAdv,
 	[0, 300, 75, 0],
 	1
 ] call CBA_fnc_addSetting;
@@ -699,7 +712,7 @@ private _catAwareness = ["bCombat", "Awareness & Hearing"];
 	"bcombat_cqb_radar_clock_min",
 	"SLIDER",
 	["CQB Radar Min Interval (s)", "Shortest polling interval for the CQB Awareness Radar loop."],
-	_catAwareness,
+	_catAwarenessAdv,
 	[0.1, 10, 0.5, 2],
 	1,
 	{
@@ -712,7 +725,7 @@ private _catAwareness = ["bCombat", "Awareness & Hearing"];
 	"bcombat_cqb_radar_clock_max",
 	"SLIDER",
 	["CQB Radar Max Interval (s)", "Longest polling interval for the CQB Awareness Radar loop."],
-	_catAwareness,
+	_catAwarenessAdv,
 	[0.1, 10, 2, 2],
 	1,
 	{
@@ -724,13 +737,13 @@ private _catAwareness = ["bCombat", "Awareness & Hearing"];
 // -----------------------
 // SUPPRESSION
 // -----------------------
-private _catSuppression = ["bCombat", "Suppression"];
+private _catSuppressionAdv = ["bCombat Advanced", "Suppression"];
 
 [
 	"bcombat_penalty_bullet",
 	"SLIDER",
 	["Near-Miss Bullet Penalty (%)", "Base suppression added when an enemy bullet passes close to a soldier (reduces aiming accuracy and spot distance, and drives crouch/prone/cover reactions)."],
-	_catSuppression,
+	_catSuppressionAdv,
 	[0, 100, 3, 0],
 	1
 ] call CBA_fnc_addSetting;
@@ -739,7 +752,7 @@ private _catSuppression = ["bCombat", "Suppression"];
 	"bcombat_penalty_flanking",
 	"SLIDER",
 	["Flanking Fire Penalty (%)", "Extra suppression added when incoming fire arrives from the flank or rear."],
-	_catSuppression,
+	_catSuppressionAdv,
 	[0, 100, 5, 0],
 	1
 ] call CBA_fnc_addSetting;
@@ -748,7 +761,7 @@ private _catSuppression = ["bCombat", "Suppression"];
 	"bcombat_penalty_enemy_unknown",
 	"SLIDER",
 	["Unknown Shooter Penalty (%)", "Extra suppression added when taking fire from an unspotted shooter."],
-	_catSuppression,
+	_catSuppressionAdv,
 	[0, 100, 2, 0],
 	1
 ] call CBA_fnc_addSetting;
@@ -757,7 +770,7 @@ private _catSuppression = ["bCombat", "Suppression"];
 	"bcombat_penalty_explosion",
 	"SLIDER",
 	["Explosion / Ricochet Penalty (%)", "Suppression added by explosions or bullet impacts within 30 m, fading with distance. Farther explosions raise alertness instead."],
-	_catSuppression,
+	_catSuppressionAdv,
 	[0, 100, 2, 0],
 	1
 ] call CBA_fnc_addSetting;
@@ -766,7 +779,7 @@ private _catSuppression = ["bCombat", "Suppression"];
 	"bcombat_penalty_wounded",
 	"SLIDER",
 	["Wounded Penalty (%)", "Suppression added when the soldier itself is hit."],
-	_catSuppression,
+	_catSuppressionAdv,
 	[0, 100, 15, 0],
 	1
 ] call CBA_fnc_addSetting;
@@ -775,7 +788,7 @@ private _catSuppression = ["bCombat", "Suppression"];
 	"bcombat_penalty_safe_mode",
 	"SLIDER",
 	["SAFE Ambush Penalty (%)", "Suppression shock for the soldier fired upon when the group is ambushed in SAFE behaviour. Squadmates are alerted instead (see Alertness)."],
-	_catSuppression,
+	_catSuppressionAdv,
 	[0, 100, 50, 0],
 	1
 ] call CBA_fnc_addSetting;
@@ -784,7 +797,7 @@ private _catSuppression = ["bCombat", "Suppression"];
 	"bcombat_penalty_recovery",
 	"SLIDER",
 	["Suppression Recovery Rate (%/s)", "Suppression recovered per second while not taking new penalties (halved when wounded)."],
-	_catSuppression,
+	_catSuppressionAdv,
 	[0, 50, 2, 0],
 	1
 ] call CBA_fnc_addSetting;
@@ -793,7 +806,7 @@ private _catSuppression = ["bCombat", "Suppression"];
 	"bcombat_allow_lowerground_penalty",
 	"CHECKBOX",
 	["High-Ground Disadvantage Penalty", "Increase suppression taken when fired upon from elevated terrain."],
-	_catSuppression,
+	_catSuppressionAdv,
 	true,
 	1
 ] call CBA_fnc_addSetting;
@@ -803,13 +816,13 @@ private _catSuppression = ["bCombat", "Suppression"];
 // -----------------------
 // Perception events raise alertness, not suppression: a crouched posture for a while, and never an accuracy or
 // spot-distance penalty. 0 turns that event's reaction off.
-private _catAlertness = ["bCombat", "Alertness"];
+private _catAlertnessAdv = ["bCombat Advanced", "Alertness"];
 
 [
 	"bcombat_alert_contact",
 	"SLIDER",
 	["First Contact Alertness", "Alertness when a soldier first spots an enemy: a crouch for a while, with no effect on aim."],
-	_catAlertness,
+	_catAlertnessAdv,
 	[0, 100, 25, 0],
 	1
 ] call CBA_fnc_addSetting;
@@ -818,7 +831,7 @@ private _catAlertness = ["bCombat", "Alertness"];
 	"bcombat_alert_enemy_close",
 	"SLIDER",
 	["Close Enemy Alertness", "Alertness when an enemy soldier or vehicle is detected at close range."],
-	_catAlertness,
+	_catAlertnessAdv,
 	[0, 100, 0, 0],
 	1
 ] call CBA_fnc_addSetting;
@@ -827,7 +840,7 @@ private _catAlertness = ["bCombat", "Alertness"];
 	"bcombat_alert_casualty",
 	"SLIDER",
 	["Squadmate Casualty Alertness", "Alertness when a dead group member is discovered."],
-	_catAlertness,
+	_catAlertnessAdv,
 	[0, 100, 25, 0],
 	1
 ] call CBA_fnc_addSetting;
@@ -836,7 +849,7 @@ private _catAlertness = ["bCombat", "Alertness"];
 	"bcombat_alert_scream",
 	"SLIDER",
 	["Nearby Hit / Scream Alertness", "Alertness when a nearby soldier screams or is hit."],
-	_catAlertness,
+	_catAlertnessAdv,
 	[0, 100, 0, 0],
 	1
 ] call CBA_fnc_addSetting;
@@ -845,7 +858,7 @@ private _catAlertness = ["bCombat", "Alertness"];
 	"bcombat_alert_noise",
 	"SLIDER",
 	["Gunfire / Distant Explosion Alertness", "Alertness when a group leader hears enemy gunfire, or a soldier hears an explosion 30 to 100 m away."],
-	_catAlertness,
+	_catAlertnessAdv,
 	[0, 100, 10, 0],
 	1
 ] call CBA_fnc_addSetting;
@@ -854,7 +867,7 @@ private _catAlertness = ["bCombat", "Alertness"];
 	"bcombat_alert_ambush",
 	"SLIDER",
 	["SAFE Ambush Alertness", "Alertness for squadmates of a soldier fired upon while the group is in SAFE behaviour."],
-	_catAlertness,
+	_catAlertnessAdv,
 	[0, 100, 50, 0],
 	1
 ] call CBA_fnc_addSetting;
@@ -862,13 +875,13 @@ private _catAlertness = ["bCombat", "Alertness"];
 // -----------------------
 // DIAGNOSTICS (Machine-local)
 // -----------------------
-private _catDiag = ["bCombat", "Diagnostics"];
+private _catDiagAdv = ["bCombat Advanced", "Diagnostics"];
 
 [
 	"bcombat_debug_enable",
 	"CHECKBOX",
 	["Enable Debug Logging", "Write filtered bCombat debug messages to the RPT log (enabled by default on Dedicated/HC)."],
-	_catDiag,
+	_catDiagAdv,
 	!hasInterface,
 	0
 ] call CBA_fnc_addSetting;
@@ -877,7 +890,7 @@ private _catDiag = ["bCombat", "Diagnostics"];
 	"bcombat_debug_chat",
 	"CHECKBOX",
 	["Mirror Debug to Chat", "Mirror enabled debug messages to chat on machines with an interface (always off on Dedicated/HC)."],
-	_catDiag,
+	_catDiagAdv,
 	hasInterface,
 	0
 ] call CBA_fnc_addSetting;
@@ -886,7 +899,7 @@ private _catDiag = ["bCombat", "Diagnostics"];
 	"bcombat_debug_levels_str",
 	"EDITBOX",
 	["Debug Levels", "Comma-separated debug levels (e.g. 0, 6, 9). See lib/debug.sqf for level IDs."],
-	_catDiag,
+	_catDiagAdv,
 	"0",
 	0,
 	{
@@ -899,7 +912,7 @@ private _catDiag = ["bCombat", "Diagnostics"];
 	"bcombat_startup_hint",
 	"CHECKBOX",
 	["Show Startup Hint", "Display a brief hintSilent banner on mission start (clients/SP/host only)."],
-	_catDiag,
+	_catDiagAdv,
 	true,
 	0
 ] call CBA_fnc_addSetting;
@@ -908,7 +921,7 @@ private _catDiag = ["bCombat", "Diagnostics"];
 	"bcombat_dev_mode",
 	"CHECKBOX",
 	["Developer Visual Overlays", "Enable local Draw3D/map developer overlays (showing behaviour, combat mode, command, task, suppression, and move/attack lines) and bcombat_stats telemetry counters."],
-	_catDiag,
+	_catDiagAdv,
 	false,
 	0,
 	{

@@ -78,6 +78,39 @@ private _infDefault = (cba_settings_default getVariable ["bcombat_suppressive_fi
 [isNil "bcombat_fnc_fall_into_formation", "removed bcombat_fnc_fall_into_formation should be nil"] call BCT_assertTrue;
 [isNil "bcombat_slow_leaders", "deprecated bcombat_slow_leaders should be removed (nil)"] call BCT_assertTrue;
 
+// 4b. Addon Options menu: feature switches in "bCombat", tuning in "bCombat Advanced".
+// CBA keeps one entry per setting name, so each setting shows up exactly once, under
+// its category (index 4) and subcategory (index 9) of the cba_settings_default entry.
+private _mainExpected = [
+	"bcombat_enable", "bcombat_allow_fire_back", "bcombat_allow_fire_back_group", "bcombat_allow_suppressive_fire",
+	"bcombat_allow_overwatch", "bcombat_overwatch_mode", "bcombat_allow_lof_safety", "bcombat_allow_lof_sidestep",
+	"bcombat_allow_targeting", "bcombat_allow_player_group_targeting", "bcombat_allow_pursuit",
+	"bcombat_allow_waypointless_pursuit", "bcombat_allow_initiative", "bcombat_allow_cover", "bcombat_cover_mode",
+	"bcombat_allow_player_group_cover", "bcombat_allow_halt_cover", "bcombat_allow_player_group_halt_cover",
+	"bcombat_allow_direct_hop", "bcombat_allow_prone_rolls", "bcombat_allow_grenades", "bcombat_grenades_no_los_only",
+	"bcombat_allow_smoke_grenades", "bcombat_allow_hearing", "bcombat_allow_investigate", "bcombat_allow_reveal",
+	"bcombat_allow_cqb_radar"
+];
+private _ours = cba_settings_allSettings select { (_x select [0, 8]) == "bcombat_" };
+private _main = [];
+private _advanced = [];
+private _other = [];
+{
+	private _entry = cba_settings_default getVariable [_x, []];
+	switch (_entry param [4, ""]) do {
+		case "bCombat": { _main pushBack _x };
+		case "bCombat Advanced": { _advanced pushBack _x };
+		default { _other pushBack _x };
+	};
+	[(_entry param [9, ""]) != "", format ["%1 should have a subcategory", _x]] call BCT_assertTrue;
+} forEach _ours;
+[count _ours, count (_ours arrayIntersect _ours), "every bCombat setting should be registered once"] call BCT_assertEqual;
+[count _ours, 84, "bCombat should register 84 settings"] call BCT_assertEqual;
+[_other, [], "every bCombat setting should be in bCombat or bCombat Advanced"] call BCT_assertEqual;
+[_main - _mainExpected, [], "only feature switches should be in the bCombat category"] call BCT_assertEqual;
+[_mainExpected - _main, [], "every feature switch should be in the bCombat category"] call BCT_assertEqual;
+[count _advanced, 84 - count _mainExpected, "the rest should be in bCombat Advanced"] call BCT_assertEqual;
+
 // 5. Mission-placed entity InitPost (runs BEFORE PostInit) must already see PreInit + CBA Settings.
 [BCT_bootSuppressionDuration, [0.2, 0.2], "mission force override should reach the scalar and backing array by InitPost"] call BCT_assertEqual;
 if (!isNil "HC1" && { !isNull HC1 }) then {
