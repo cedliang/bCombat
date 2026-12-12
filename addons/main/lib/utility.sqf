@@ -12,14 +12,16 @@
 // left to the code that already does it.
 
 // Being in cover already is worth this much over reaching the same cover: no run, no arrival tolerance. At 20 a
-// protected stance or a protected destination always outscores a move (bcombat_cover_score_ceiling).
+// protected stance or a protected destination outscores a move to the same class of cover; only an advancing soldier's
+// sheltered forward run to taller cover can beat holding low cover (bcombat_cover_score_ceiling).
 bcombat_cover_stay_bonus = 20;
 // The best score a cover candidate can reach with a threat anchor: full-height hard cover (55) with a sheltered
-// approach (8). The direction term cannot add to it while bcombat_cover_forward_weight <= 1, because a candidate
-// never gains more metres along the heading than it costs in travel, and the path term's give-back for a sheltered
-// run is left out of the score this decision sees. The search runs only when the best option that does not move
-// scores below this.
-bcombat_cover_score_ceiling = 63;
+// approach (8), plus what an advancing soldier's sheltered forward run can net. The direction term alone cannot add to
+// it while bcombat_cover_forward_weight <= 1, because a candidate never gains more metres along the heading than it
+// costs in travel; the path term gives back up to bcombat_cover_path_shelter of each sheltered metre's travel, so at
+// most bcombat_cover_forward_cap of those metres can come out ahead. The search runs only when the best option that
+// does not move scores below this.
+bcombat_cover_score_ceiling = 63 + bcombat_cover_forward_cap * bcombat_cover_path_shelter;
 
 // The [name, score, ...] entry of _options with the highest score; the earlier one wins a tie. [] for none.
 bcombat_fnc_utility_best = {

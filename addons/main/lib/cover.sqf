@@ -217,20 +217,15 @@ bcombat_fnc_cover_score = {
 	_base + _extraBonus - _travelDist - _extraExposure + _direction - _vertical - _slot
 };
 
-// The path term: how exposed the run to a spot is. The travel term prices every metre as if run in the open; the path
-// term gives back bcombat_cover_path_shelter points for each metre sheltered from the threat, and charges
-// bcombat_cover_path_near_weight points, up to (bcombat_cover_path_near_max - 1) times, for each open metre nearer the
-// threat than the soldier stands now, so a run that swings past the enemy costs more even when it ends no nearer. A run
-// across open ground scores as before; one along a wall scores better. Too costly for every candidate (a ray per
-// sample), so bcombat_fnc_find_cover_pos prices its best few finalists only (bcombat_cover_path_finalists). A run
-// shorter than bcombat_cover_path_min is not priced: the outdoor evaluator's sheltered-approach bonus covers its last
-// metre.
-// The give-back only ranks the spots: the score find_cover_pos hands the cover decision leaves it out, so the balance
-// between taking cover, staying and pressing on (lib/utility.sqf) is as before, except that a run past the threat
-// makes cover less attractive.
+// The path term: how sheltered the run to a spot is. The travel term prices every metre as if run in the open; the path
+// term gives back bcombat_cover_path_shelter points for each metre of the run hidden from the threat by hard cover, so
+// a run behind a wall scores better than the same run across open ground, which scores as before. Where a run ends,
+// nearer the threat or not, is the direction term's. Too costly for every candidate (a ray per sample), so
+// bcombat_fnc_find_cover_pos prices its best few finalists only (bcombat_cover_path_finalists). A run shorter than
+// bcombat_cover_path_min is not priced: the outdoor evaluator's sheltered-approach bonus covers its last metre.
+// The give-back never exceeds the travel term, but with an advance drive a sheltered forward run can net a few points
+// (at most bcombat_cover_forward_cap x bcombat_cover_path_shelter), which bcombat_cover_score_ceiling allows for.
 bcombat_cover_path_shelter = 0.6;
-bcombat_cover_path_near_weight = 1.5;
-bcombat_cover_path_near_max = 2;
 bcombat_cover_path_min = 3;
 bcombat_cover_path_step = 4;
 bcombat_cover_path_samples = 6;
@@ -250,22 +245,14 @@ bcombat_fnc_cover_path_term = {
 	private _n = (ceil (_len / bcombat_cover_path_step)) min bcombat_cover_path_samples;
 	private _share = _len / _n;
 	private _run = _candASL vectorDiff _unitASL;
-	private _startDist = (_unitASL distance2D _threatASL) max 1;
-	private _term = 0;
-	private _exposed = 0;
+	private _sheltered = 0;
 	for "_i" from 0 to (_n - 1) do {
 		private _ptASL = _unitASL vectorAdd (_run vectorMultiply ((_i + 0.5) / _n));
 		// Above the line between the two floors, or the ground where that line dips under it.
 		_ptASL set [2, ((_ptASL select 2) max (getTerrainHeightASL _ptASL)) + bcombat_cover_path_height];
-		if ([_threatASL, _ptASL, _unit, _enemy] call bcombat_fnc_is_hard_occluded) then {
-			_term = _term + bcombat_cover_path_shelter * _share;
-		} else {
-			_exposed = _exposed + _share;
-			private _near = ((_startDist / ((_ptASL distance2D _threatASL) max 1)) max 1) min bcombat_cover_path_near_max;
-			_term = _term - bcombat_cover_path_near_weight * (_near - 1) * _share;
-		};
+		if ([_threatASL, _ptASL, _unit, _enemy] call bcombat_fnc_is_hard_occluded) then { _sheltered = _sheltered + _share; };
 	};
-	[_term, _exposed]
+	[bcombat_cover_path_shelter * _sheltered, _len - _sheltered]
 };
 
 // Atomic purge of expired or dead/remote-owner spatial reservations on a group.
@@ -957,9 +944,8 @@ bcombat_fnc_find_cover_pos = {
 
 	// The path term, on the finalists only. A finalist can gain at most the give-back for a fully sheltered run, so its
 	// score plus that bounds what it can reach: best bound first, and stop once no finalist left could beat the best
-	// priced so far. Past bcombat_cover_path_finalists runs priced, an unpriced finalist cannot win. A run priced to 0 or
-	// below is not worth taking, as with any candidate. Each priced finalist's term lands in its meta ("path": [term,
-	// exposed metres]).
+	// priced so far. Past bcombat_cover_path_finalists runs priced, an unpriced finalist cannot win. Each priced
+	// finalist's term lands in its meta ("path": [term, exposed metres]).
 	private _priced = 0;
 	private _priceRun = {
 		params ["_ret"];
@@ -1023,7 +1009,7 @@ bcombat_fnc_find_cover_pos = {
 			private _posASL = AGLToASL (_ret select 0);
 			if ([_posASL, _threatASL, _blockers] call bcombat_fnc_cover_lane_blocked) then { continue };
 			private _price = [_ret] call _priceRun;
-			if (_price isEqualTo [] || { _score + (_price select 0) <= 0 }) then { continue };
+			if (_price isEqualTo []) then { continue };
 			_score = _score + (_price select 0);
 			private _final = [_score, _ret] call _fightScore;
 			if (_final + bcombat_cover_fight_engage_bonus <= _bestFinal) then { continue };
@@ -1045,10 +1031,8 @@ bcombat_fnc_find_cover_pos = {
 			_meta set ["intent", _intent];
 			_meta set ["engage", _engage];
 			// The winner's score by named term, for the decision log. An evaluator's own bonus (a sheltered approach,
-			// a roof) is what the recomputed terms do not explain. Its "score" is what the cover decision weighs
-			// against staying and pressing on: the path term's cost of a run past the threat counts there, its give-back
-			// for a sheltered run does not. The give-back picks the better of two spots; letting it raise every cover
-			// option made soldiers in a live duel leave the fight for cover more often (fewer shots, longer idle).
+			// a roof) is what the recomputed terms do not explain. Its "score", path term included, is what the cover
+			// decision weighs against staying and pressing on.
 			if (_hasAnchor) then {
 				private _terms = createHashMap;
 				private _sum = [
@@ -1056,9 +1040,8 @@ bcombat_fnc_find_cover_pos = {
 					_meta getOrDefault ["height", "low"], (_bestRet select 2) == 1, 0, _maxTravel > 0, _ctx, _terms
 				] call bcombat_fnc_cover_score;
 				_terms set ["bonus", (_meta getOrDefault ["score", _sum]) - _sum];
-				private _path = (_meta getOrDefault ["path", [0]]) select 0;
-				_terms set ["path", _path];
-				_meta set ["score", _bestScore - (_path max 0)];
+				_terms set ["path", (_meta getOrDefault ["path", [0]]) select 0];
+				_meta set ["score", _bestScore];
 				_meta set ["terms", _terms];
 			};
 		};
