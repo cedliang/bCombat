@@ -56,12 +56,15 @@ bcombat_fnc_ammo_loudness = {
 	_loudness
 };
 
-// Background gunfire: every soldier who hears enemy fire, aimed at him or not, grows more alert, so a sustained
-// fight keeps a whole squad switched on and its alertness drains once the shooting stops. Near misses stay
-// suppression (the Suppressed handler). Nearer and louder shots count for more: the gain falls with the square of
-// the distance over the shot's hearing range. Shots heard within one window coalesce, so a soldier in a firefight
-// pays for about one raise a second: only a gain larger than the window's largest so far applies, and only its excess.
+// Background gunfire: every soldier who hears a shot, aimed at him or not, grows more alert, so a sustained fight keeps
+// a whole squad switched on and its alertness drains once the shooting stops. Enemy fire counts in full. His own side's
+// fire, his own shots included, counts at bcombat_alert_gunfire_friendly: it says a fight is on, not where the danger
+// is. Near misses stay suppression (the Suppressed handler). Nearer and louder shots count for more: the gain falls
+// with the square of the distance over the shot's hearing range. Shots heard within one window coalesce, so a soldier
+// in a firefight pays for about one raise a second: only a gain larger than the window's largest so far applies, and
+// only its excess.
 bcombat_alert_gunfire_window = 1;
+bcombat_alert_gunfire_friendly = 0.5;
 // The loudness factor's ceiling, so a heavy machine gun does not swamp everything else heard.
 bcombat_alert_gunfire_loudness_max = 3;
 
@@ -83,14 +86,16 @@ bcombat_fnc_alert_gunfire = {
 	if (_raise <= 0) exitWith { false };
 	_unit setVariable ["bcombat_alert_gunfire_window", [_windowStart, _gain]];
 
-	// The anchor is the soldier's own perceived fix on the shooter, never the shooter's position.
+	// The anchor is the soldier's own perceived fix on the enemy shooter, never the shooter's position. A shot from his own
+	// side (_shooter objNull) anchors on the nearest enemy he knows of, if any.
 	([_unit, _shooter] call bcombat_fnc_get_threat_anchor) params ["_ok", "_anchorASL", "_error"];
 	[_unit, _raise, "gunfire", [[], _anchorASL] select _ok, [-1, _error] select _ok] call bcombat_fnc_alert_raise
 };
 
-// A shot or a grenade heard: raises the alertness of every local AI enemy of the shooter within earshot, then alerts
-// group leaders (reveal, AWARE, danger escalation, investigation). _loudness 0 means no background-gunfire alertness
-// (grenade blasts reach alertness through the danger queue's explosion cause).
+// A shot or a grenade heard: raises the alertness of every local AI soldier within earshot (the shooter's enemies in
+// full, his own side and the shooter himself at the friendly weight), then alerts the enemy's group leaders (reveal,
+// AWARE, danger escalation, investigation). _loudness 0 means no background-gunfire alertness (grenade blasts reach
+// alertness through the danger queue's explosion cause).
 bcombat_fnc_soundalert = {
 	params [
 		["_unit", objNull, [objNull]],
@@ -102,15 +107,15 @@ bcombat_fnc_soundalert = {
 
 	if (isNull _unit || { count _pos < 2 } || { _maxdist <= 0 }) exitWith {};
 
-	private _units = (_pos nearEntities ["CAManBase", _maxdist]) - [_unit];
+	private _units = _pos nearEntities ["CAManBase", _maxdist];
 
 	{
-		if (
-			[_x] call bcombat_fnc_is_ai_unit
-			&& { _x checkAIFeature "HEARING" }
-			&& { [_x, _unit] call bcombat_fnc_is_enemy }
-		) then {
+		if ([_x] call bcombat_fnc_is_ai_unit && { _x checkAIFeature "HEARING" }) then {
 			private _posDist = _pos distance _x;
+			if !([_x, _unit] call bcombat_fnc_is_enemy) then {
+				[_x, objNull, _posDist, _maxdist, _loudness * bcombat_alert_gunfire_friendly] call bcombat_fnc_alert_gunfire;
+				continue;
+			};
 			[_x, _unit, _posDist, _maxdist, _loudness] call bcombat_fnc_alert_gunfire;
 			if (_x != leader _x) then { continue; };
 			private _prec = [_x, _unit] call bcombat_fnc_knprec;

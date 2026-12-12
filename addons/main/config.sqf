@@ -639,7 +639,7 @@ private _catAwarenessAdv = ["bCombat Advanced", "Awareness & Hearing"];
 [
 	"bcombat_allow_hearing",
 	"CHECKBOX",
-	["Enhanced Gunshot & Grenade Hearing", "Alert AI group leaders to nearby unsuppressed gunshots and grenade explosions, escalating SAFE/AWARE groups and feeding Enhanced Reveal and Investigation. Enemy gunshots also raise the alertness of every AI soldier who hears them."],
+	["Enhanced Gunshot & Grenade Hearing", "Alert AI group leaders to nearby unsuppressed gunshots and grenade explosions, escalating SAFE/AWARE groups and feeding Enhanced Reveal and Investigation. Gunshots also raise the alertness of every AI soldier who hears them: enemy shots in full, his own side's (and his own) at half."],
 	_catAwareness,
 	true,
 	1
@@ -866,7 +866,7 @@ private _catAlertnessAdv = ["bCombat Advanced", "Alertness"];
 [
 	"bcombat_alert_gunfire",
 	"SLIDER",
-	["Background Gunfire Alertness", "Alertness an AI soldier gains from an ordinary enemy rifle shot heard right beside him, whether or not it was aimed at him. Farther shots give less (falling to nothing at the edge of hearing range), louder calibres more, and shots heard within a second count once. A sustained firefight keeps soldiers alert this way; it opens no crouch window."],
+	["Background Gunfire Alertness", "Alertness an AI soldier gains from an ordinary enemy rifle shot heard right beside him, whether or not it was aimed at him. Shots from his own side, his own included, give half. Farther shots give less (falling to nothing at the edge of hearing range), louder calibres more, and shots heard within a second count once. A sustained firefight keeps soldiers alert this way; it opens no crouch window."],
 	_catAlertnessAdv,
 	[0, 50, 8, 1],
 	1

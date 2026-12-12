@@ -161,9 +161,9 @@ if (count _escalated == 2) then {
 };
 [_calm] call BCT_cleanup;
 
-// 7. Background gunfire: every soldier who hears an enemy shot gains alertness, the leader's men too. The gain falls
-// with the square of the distance over the hearing range and scales with loudness; shots within one window coalesce.
-// It neither suppresses nor opens the crouch window.
+// 7. Background gunfire: every soldier who hears an enemy shot gains alertness, the leader's men too; a shot from his
+// own side, his own included, gives half. The gain falls with the square of the distance over the hearing range and
+// scales with loudness; shots within one window coalesce. It neither suppresses nor opens the crouch window.
 [["B_556x45_Ball"] call bcombat_fnc_ammo_loudness, 35 / 40, 0.001, "5.56 mm should be 35/40 as loud as a rifle round"] call BCT_assertNear;
 [["B_127x99_Ball"] call bcombat_fnc_ammo_loudness, 3, 0.001, ".50 cal should be 3 times as loud"] call BCT_assertNear;
 [["NoSuchAmmo_xyz"] call bcombat_fnc_ammo_loudness, 1, 0.001, "an unknown ammo class should count as an ordinary rifle round"] call BCT_assertNear;
@@ -233,12 +233,28 @@ private _g3Expect = _g2loud + (100 - _g2loud) * _one / 100;
 [_g4far < _one / 5, format ["G4: a shot near the edge of hearing range should count far less (%1 vs %2)", _g4far, _one]] call BCT_assertTrue;
 [_g4grenade, 0, "G4: a relay without loudness should raise no alertness"] call BCT_assertEqual;
 
-// G5: no gain from a friendly shot, when the listener's hearing is disabled, or when the setting is 0.
-private _g5 = [];
+// G5: a friendly shot and the soldier's own shot give the friendly weight, with no anchor on the friendly shooter.
+private _g5f = [];
 isNil {
 	call _clear;
 	[_friend, objNull, _shotFrom, 450, 1] call bcombat_fnc_soundalert;
-	_g5 pushBack ([_member] call bcombat_fnc_alertness);
+	_g5f pushBack [[_member] call bcombat_fnc_alertness, [_member] call bcombat_fnc_alert_source];
+	call _clear;
+	[_member, objNull, getPosATL _member, 450, 1] call bcombat_fnc_soundalert;
+	_g5f pushBack [[_member] call bcombat_fnc_alertness, [_unit] call bcombat_fnc_alertness];
+};
+(_g5f select 0) params ["_fAlert", "_fSource"];
+private _fExpect = [_distM, 450, bcombat_alert_gunfire_friendly] call _expect;
+[_fAlert, _fExpect, 0.05, format ["G5: a friendly shot should give the friendly weight (expected %1)", _fExpect]] call BCT_assertNear;
+[(_fSource select 1) isEqualTo [] || { (_fSource select 1) distance2D (getPosASL _friend) > 5 }, format ["G5: a friendly shot must not anchor on the friendly shooter (%1)", _fSource]] call BCT_assertTrue;
+(_g5f select 1) params ["_ownAlert", "_ownLeader"];
+[_ownAlert, bcombat_alert_gunfire * bcombat_alert_gunfire_friendly, 0.05, "G5: a soldier's own shot should give the friendly weight at full strength"] call BCT_assertNear;
+[_ownLeader > 0, "G5: his leader beside him should hear the shot too"] call BCT_assertTrue;
+
+// G6: no gain when the listener's hearing is disabled, or when the setting is 0.
+private _g5 = [];
+isNil {
+	call _clear;
 	_member disableAI "HEARING";
 	[_enemy, objNull, _shotFrom, 450, 1] call bcombat_fnc_soundalert;
 	_g5 pushBack ([_member] call bcombat_fnc_alertness);
@@ -249,9 +265,8 @@ isNil {
 	_g5 pushBack ([_member] call bcombat_fnc_alertness);
 	bcombat_alert_gunfire = _origGunfire;
 };
-[_g5 select 0, 0, "G5: a friendly shot must not alert"] call BCT_assertEqual;
-[_g5 select 1, 0, "G5: a soldier whose hearing is disabled should not be alerted by gunfire"] call BCT_assertEqual;
-[_g5 select 2, 0, "G5: bcombat_alert_gunfire = 0 should raise no alertness"] call BCT_assertEqual;
+[_g5 select 0, 0, "G6: a soldier whose hearing is disabled should not be alerted by gunfire"] call BCT_assertEqual;
+[_g5 select 1, 0, "G6: bcombat_alert_gunfire = 0 should raise no alertness"] call BCT_assertEqual;
 call _clear;
 [[_member, _friend]] call BCT_cleanup;
 
