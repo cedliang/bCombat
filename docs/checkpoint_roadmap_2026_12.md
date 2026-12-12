@@ -1709,6 +1709,8 @@ Landing error moved by about 1 m either way (frag about 10 m, smoke about 16 m f
 - First benchmark, `bench_evasive_cover`: exposed, running, sheltered and low-barrier soldiers under one close pass, a hit, sustained passes and an ordered move into shelter, plus a live 40 m duel. Metrics: time to first protection (build-independent FIRE-LOD ray), exposed and prone fractions, cover and fire tasks, distance moved, ordered-move arrival, rounds fired.
 - An A/A run (master against master plus the bench files) matched exactly on every scripted scenario. The live duel did not: exposed fraction was 0.97 on one side and 0.58 on the other with identical code, so live scenarios need several `--repeat` runs and an A/A baseline before a difference means anything.
 
+**Harness throughput plan** (`faster_tests_benchmarks`). The original runner packs by duration within each repeat, starts all workers together and caches only the latest test time. The 11 registered benchmarks now have 1,800 seconds of scenario windows. Balance across repeats, admit paired workers under shared host CPU and memory limits, cache immutable builds and median timings, filter scenarios and split long fixtures. Keep the two HC observations and all assertions. Verify an opt-in persistent server with a changed SQF marker on a new mission in the same process before recommending reuse. Keep fresh processes for HC, startup and comparison evidence. Check offline invariants, repeated VR fixtures, full HC and A/A rows. This changes no soldier decisions.
+
 **Harness batching** (branch `evasive_cover_changes`):
 
 - Spare worker pairs split each A/B repeat by scenario duration. Each side receives the same scenario assignment, and the runner checks for exactly one metric row per declared trial.

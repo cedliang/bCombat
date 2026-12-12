@@ -6,7 +6,7 @@ The full procedure lives in [`.agents/skills/bcombat-testing/SKILL.md`](../.agen
 
 - **Tier 1**: `hemtt check`, then `hemtt build --no-bin`.
 - **Tier 2**: `python3 tools/run_tests.py self-test` (offline).
-- **Tier 3**: `python3 tools/run_tests.py --hc -j auto`. For iteration, use `--no-build -k <substr>`.
+- **Tier 3**: `python3 tools/run_tests.py --hc -j auto`. For focused SQF iteration use `--pool -k <substr>`. Use `--no-build -k <substr>` only if the built PBO is current.
 - A green run needs all of these:
   - `SUITE_DONE`
   - `failed == 0`
@@ -31,7 +31,7 @@ The full procedure lives in [`.agents/skills/bcombat-testing/SKILL.md`](../.agen
 - **Every invariant from `addons/main/AGENTS.md` that a change touches needs a test**, especially restoring AI state on every exit path (preemption, death, locality transfer, `bcombat_enable = false`).
 - Locality and multiplayer behaviour (HC transfer, hearing across machines) belongs in tests that run with `--hc`.
 - Avoid timing flakiness: wait on conditions with deadlines (`BCT_waitUntil`), not fixed sleeps, and give generous but bounded timeouts.
-- Prove a new or changed live test is stable with `--no-build -k <test> --repeat 10 --timeout 500`: ten concurrent copies, which load the host harder than sequential runs. Anything below 10/10 is a flake to fix before merging. Raise `--timeout` with the repeat count, because each copy runs slower under the extra load.
+- Prove a new or changed live test is stable with `--no-build -k <test> --repeat 10 --timeout 500`: ten independent copies with shared resource limits. Anything below 10/10 is a flake to fix before merging. Raise `--timeout` with the repeat count, because each copy runs slower under the extra load.
 - To diagnose a flake, log a per-frame trace (`currentCommand`, `animationState`, `expectedDestination`, the task state) from a spawned loop and print it only when the assertion fails. Debug logging and busy probes change timings and can hide the failure.
 - Fixture traps seen in practice:
   - Keep fixtures well inside the VR terrain. A wall placed at y = 8600 did not block `checkVisibility` (`test_initiative`, December 2026).
@@ -45,7 +45,7 @@ The full procedure lives in [`.agents/skills/bcombat-testing/SKILL.md`](../.agen
 
 ## Comparing builds (`run_tests.py ab`)
 
-- `python3 tools/run_tests.py ab --base master --head .` compares the working tree with master on the opt-in benchmarks. `--repeat N` runs N complete sets of scenarios per build. Spare pairs of `-j` workers split those sets by scenario duration, using the same assignment for both builds. `-k` filters benchmarks. The report, CSV, and worker logs land in `.hemttout/test/ab/<run_id>/`. `-j auto` uses every logical CPU (at most 16), since benchmark containers mostly wait on real time. The timeout defaults to twice each worker's scenario windows plus 120 seconds, at least 600.
+- `python3 tools/run_tests.py ab --base master --head .` compares the working tree with master on the opt-in benchmarks. `--repeat N` runs N complete sets of scenarios per build. Workers balance scenario durations across all repeats, using the same assignments for both builds. `-k` filters benchmarks and `--scenario` filters comma-separated substrings of benchmark/scenario IDs. The report, CSV, `plan.json` and worker logs land in `.hemttout/test/ab/<run_id>/`. Git builds are cached by commit and HEMTT executable under `.hemttout/test/builds/`. The timeout defaults to twice each worker's scenario windows plus 120 seconds, at least 600.
 - Use it whenever a change is meant to alter behaviour. Quote the table, not impressions, in the PR or roadmap entry.
 - Benchmarks go in `bcombat_test.VR/bench/bench_<feature>.sqf` and are registered in the `_bench` array of `initServer.sqf`, never in `_tests`.
   - Load `bench\helpers.sqf`, emit metrics with `BCB_emit`, and measure exposure with `BCB_isExposed`, which does not depend on bCombat's own cover code.
@@ -57,5 +57,7 @@ The full procedure lives in [`.agents/skills/bcombat-testing/SKILL.md`](../.agen
 ## Harness code (`run_tests.py`)
 
 - Use the Python standard library only.
+- Ordinary runs default to `-j auto`. Same-user Linux runs share startup and live-process budgets via `tools/harness_scheduler.py`. A Headless Client costs another process. Explicit `-j` chooses shard count per test repeat or total benchmark workers, subject to admission. Repeats and warm runs default to one shard per copy.
+- Warm iteration is checkout-local. `python3 tools/run_tests.py --pool -k danger_queue` starts a worker as needed. `pool start -j N` prewarms or resizes, `pool status` shows PIDs, and `pool stop` frees RAM. Use `--pool -j N -k ...` for multiple workers. Stop the pool when done. Each revision uses new paths because Arma caches even failed file lookups across mission restarts. Missing revision markers must fail the run. Keep startup tests, HC, flakiness hunts, A/B runs and final verification on fresh processes.
 - Never mutate `tools/test_harness/bcombat_test.VR/` at runtime; shard manifests are generated into `.hemttout/test/`.
 - Keep `self-test` passing whenever you change packing, sharding or RPT parsing. Extend the parser's unit tests along with the code.

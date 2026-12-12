@@ -43,7 +43,7 @@ Run tiers in order during any refactor:
    python3 tools/run_tests.py --no-build -k phase2
    python3 tools/run_tests.py --no-build --hc -k hc_locality,mp_hearing
 
-   # Flakiness hunt: run the selection N times at once (N × shards containers) and
+   # Flakiness hunt: queue N independent copies (N × shards containers) and
    # report how many copies each test passed in. Concurrent copies load the host
    # harder than sequential runs, so a test that passes 10/10 here is solid.
    python3 tools/run_tests.py --no-build -k lof_safety --repeat 10 --timeout 500
@@ -55,26 +55,44 @@ Run tiers in order during any refactor:
    ```
 
    **Parallel Worker Sizing (`-j` / `--jobs` / `BCOMBAT_TEST_JOBS`)**:
-   - Each Arma 3 VR shard container uses ~1.1 GB RAM but little CPU: the engine simulates in real time, so a container averages 5–30 % of one core and peaks near one core in a firefight (measured December 2026 on 12 logical CPUs). Boot to `SUITE_START` takes ~18–20 s (engine init, ~6 s of it loading `CfgMovesMaleSdr`); `docker run` itself adds ~0.5 s and teardown ~1.5 s. Everything else is the tests' own in-mission time, ~750 s for the full suite.
-   - `run -j auto` picks `min(10, cpus)`. The full `--hc` suite (~750 s of tests) took 152 s at `-j 6`, 119 s at `-j 8`, 97 s at `-j 10` and 100 s at `-j 12` on a 12-thread host. Past 10 shards the longest single test sets the pace: `test_halt_cover` (~65–80 s) and the HC shard (`test_hc_locality`, ~65 s, plus HC1's boot). Keep every test under about a minute so it never becomes the critical path; split a longer one into topic files with a shared helper file (as `test_ownership`, `_rules`, `_fight` and `ownership_helpers.sqf` do).
-   - `ab -j auto` picks `min(16, cpus)`: benchmark wall clock is the scenario windows (~800 s for the full set), and spare pairs split them, so more workers cut it almost linearly down to the longest scenario (`bench_lull` `vanilla_180m_damage`, 120 s).
+   - Ordinary runs default to `-j auto`. Repeats and warm runs default to one shard per copy. `BCOMBAT_TEST_JOBS` overrides the run default. Use `-j 1` for a single mission per copy.
+   - On Linux the harness considers CPU affinity, cgroup v2 quotas and available memory. It reserves 20% of RAM and budgets 1.35 GiB per process, counting HC separately. Auto targets up to 1.5 workers per logical CPU for tests or 2.5 for A/B. Same-user invocations share startup slots and a live process limit. Busy CPU or low RAM delays new starts. Queue time is outside the shard timeout.
+   - The runner learns from recent successful timings and the measured boot delay. Keep tests shorter than a minute where practical and split longer fixtures by topic.
    - `--timeout` defaults to twice each container's expected in-mission time plus boot margin (at least 120 s for `run`, 600 s for `ab`), from `timings.json` or the scenario windows. Pass it explicitly for `--repeat` runs, where concurrent copies run slower.
    - Shard balancing uses LPT (Longest-Processing-Time-First) bin-packing fed by measured durations cached in `.hemttout/test/timings.json`, and automatically colocates all HC-aware tests (`test_settings_init`, `test_hc_locality`, `test_mp_hearing`) onto a single HC-enabled shard with non-HC warmup tests ordered ahead of HC assertions.
    - When `--save-log PATH` is passed with `-j > 1`, `PATH` receives all shards in deterministic order separated by `===== SHARD i/N (...) =====` headers.
+
+## Warm SQF iteration
+
+```bash
+python3 tools/run_tests.py --pool -k danger_queue
+# Edit addon SQF, then run again. The PID stays the same.
+python3 tools/run_tests.py --pool -k danger_queue
+python3 tools/run_tests.py pool status
+python3 tools/run_tests.py pool stop
+```
+
+- The first call starts a checkout-local server if needed. To prewarm or resize use `pool start -j 2`, then `--pool -j 2 -k danger_queue,degradation`. Stop the pool when done to free RAM. Idle workers request shutdown after 30 minutes.
+- Each mission restart loads the working-tree SQF through fresh paths and verifies a generation and content hash marker for every script. Changes to the mission, headers, config, FSM, image or volume replace the worker. Run `pool stop` after reseeding a volume in place.
+- This path uses loose SQF with a test loader. Use normal fresh servers for startup, settings, HC, flakiness runs, benchmarks and final verification. Omit `--pool` for those checks. Warm runs reject `--no-build` because they always load current SQF.
 
 ## A/B Behaviour Benchmarks (`run_tests.py ab`)
 
 The regression suite proves nothing broke; it cannot show whether behaviour got better. For that, compare two builds on the opt-in benchmarks:
 
 ```bash
-# Working tree against master, two containers per build
+# Working tree against master, two complete scenario sets per build
 python3 tools/run_tests.py ab --base master --head . --repeat 2
+
+# Focus on one scenario and repeat it
+python3 tools/run_tests.py ab -k cover_hold --scenario squad_sustained_20s --repeat 3
 
 # Two refs, one benchmark, report copied somewhere durable
 python3 tools/run_tests.py ab --base master --head my_branch -k evasive --report /tmp/ab.md --csv /tmp/ab.csv
 ```
 
-- Each git ref is checked out into a temporary worktree and built there; `.` uses the working tree (`--no-build` reuses `.hemttout/build` for it).
+- Git refs use cached builds keyed by commit and HEMTT binary. `.` snapshots a fresh working-tree build unless `--no-build` requests the existing one.
+- Worker pairs balance scenarios across repeats. `plan.json` maps each pair to the original repeat numbers. `--scenario` matches comma-separated substrings of benchmark/scenario IDs.
 - The benchmark scenarios always come from the current checkout, so both builds receive identical stimuli.
 - Output: a markdown table per benchmark (base, head, Δ = head − base) and raw rows as CSV, plus each container's log, under `.hemttout/test/ab/<run_id>/`. The command exits non-zero if any container timed out, failed a fixture assertion or logged a script error.
 - Benchmarks live in `tools/test_harness/bcombat_test.VR/bench/` and are registered in the `_bench` array of `initServer.sqf`, so the default suite never runs them. See `tools/AGENTS.md` for how to write one.

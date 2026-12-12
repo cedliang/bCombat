@@ -9,6 +9,7 @@ Subcommands:
   ab             Build two git refs (or the working tree), run the opt-in benchmark
                  scenarios against each in parallel containers, and write a
                  markdown comparison plus raw CSV rows.
+  pool           Start, inspect or stop optional warm SQF iteration workers.
   seed           One-time interactive seeding of the persistent named Docker volume
                  via native `/steamcmd/steamcmd.sh` for Arma 3 Dedicated Server
                  (233780) and CBA_A3 Workshop (450814997).
@@ -22,7 +23,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 import csv
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 import dataclasses
 import getpass
 import hashlib
@@ -34,12 +35,21 @@ import shutil
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import time
 import uuid
 from pathlib import Path
+from statistics import median
 from typing import Iterable, Sequence
+
+if __package__:
+    from . import warm_pool
+    from .harness_scheduler import Admission, Capacity, exclusive, resources
+else:
+    import warm_pool
+    from harness_scheduler import Admission, Capacity, exclusive, resources
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 HARNESS_DIR = REPO_ROOT / "tools" / "test_harness"
@@ -63,7 +73,9 @@ def shard_timeout(explicit: int | None, est_seconds: float, floor: int, margin: 
     if explicit is not None:
         return int(explicit)
     return max(floor, int(margin + 2.0 * max(0.0, est_seconds)))
-SUBCOMMANDS = {"run", "ab", "seed", "self-test"}
+
+
+SUBCOMMANDS = {"pool", "run", "ab", "seed", "self-test"}
 
 # Tests that interact with Headless Client `HC1` when `--hc` is enabled.
 # Kept together on the HC-enabled shard during parallel execution so other shards
@@ -76,15 +88,19 @@ HC_TESTS: tuple[str, ...] = (
 
 # Baseline test weights (seconds) for LPT shard balancing before timings.json is populated.
 DEFAULT_TEST_WEIGHTS: dict[str, float] = {
-    # Measured in-mission seconds (December 2026, a -j 12 run); used until timings.json has a value.
-    "test_halt_cover": 81.5,
-    "test_hc_locality": 67.0,
+    # Initial estimates until this checkout has local samples.
+    "test_halt_cover": 30.0,
+    "test_halt_cover_leader": 15.0,
+    "test_halt_cover_guards": 33.0,
+    "test_hc_locality": 49.0,
     "test_initiative": 62.0,
-    "test_lof_safety": 53.5,
+    "test_lof_safety": 23.0,
+    "test_lof_safety_crossing": 31.0,
     "test_halt_player_squad": 52.5,
     "test_initiative_guards": 46.5,
     "test_ownership": 44.5,
-    "test_ownership_fight": 43.0,
+    "test_ownership_fight": 34.0,
+    "test_ownership_fight_leader": 24.0,
     "test_task_invariants": 41.0,
     "test_phase2_cover_stance": 40.5,
     "test_t9_suppression": 38.0,
@@ -137,12 +153,7 @@ RE_REGISTERED_BENCH = re.compile(r'\[\s*"(bench_[A-Za-z0-9_]+)"\s*,\s*"bench\\[^
 RE_BENCH_ROW = re.compile(r'\[BCOMBAT_BENCH\]\s+(.+?)"?\s*$')
 BENCH_ID_KEYS: tuple[str, ...] = ("bench", "scenario", "trial", "rep")
 DEFAULT_AB_TIMEOUT = 600
-# `ab -j auto`: benchmark containers sit mostly idle waiting on real-time scenario windows, so give
-# every logical CPU a container. Spare pairs split scenarios, which cuts wall clock almost linearly.
-AB_MAX_AUTO_JOBS = 16
-# `run -j auto`: one shard per logical CPU, at most 10. On a 12-thread host the full `--hc` suite took 152 s at
-# -j 6, 119 s at -j 8, 97 s at -j 10 and 100 s at -j 12 (December 2026): past 10 the longest test sets the pace.
-RUN_MAX_AUTO_JOBS = 10
+
 
 # Arma 3 runtime script error / warning patterns.
 SCRIPT_ERROR_PATTERNS: tuple[re.Pattern[str], ...] = (
@@ -213,6 +224,7 @@ class ShardResult:
     report: TestReport
     captured_lines: list[str]
     timings: dict[str, float]
+    boot_seconds: float | None = None
 
 
 def parse_registered_tests(init_server_path: Path = INIT_SERVER_PATH) -> list[str]:
@@ -253,30 +265,17 @@ def filter_tests(tests: Sequence[str], expr: str | None) -> list[str]:
     return selected
 
 
-def resolve_jobs(raw: str | int, max_auto: int = 6, cpus_per_job: int = 2) -> int:
-    """Resolve `-j` / `--jobs` specification (positive int, `0`, or `auto`).
-
-    `auto` gives one container per `cpus_per_job` logical CPUs, at most `max_auto`. The Arma
-    servers are bound by real time, not CPU: a test or bench container averages 5-30 % of one
-    core and peaks near one core in a firefight, with about 1.1 GB of RAM (December 2026).
-    """
-    if isinstance(raw, int):
-        val = raw
-    else:
-        text = str(raw).strip().lower()
-        if text == "auto":
-            val = 0
-        else:
-            try:
-                val = int(text)
-            except ValueError as exc:
-                raise RuntimeError(f"Invalid --jobs value `{raw}` (expected positive integer or `auto`).") from exc
-    if val < 0:
-        raise RuntimeError(f"Invalid --jobs value `{raw}` (must be >= 1 or `auto`).")
-    if val == 0:
-        cpus = os.cpu_count() or 4
-        return max(1, min(max_auto, cpus // max(1, cpus_per_job)))
-    return val
+def resolve_jobs(raw: str | int, *, bench=False) -> int:
+    try:
+        value = 0 if str(raw).lower() == "auto" else int(raw)
+    except ValueError as exc:
+        raise RuntimeError(f"Invalid --jobs value {raw}") from exc
+    if value < 0:
+        raise RuntimeError("--jobs must be positive or auto")
+    if value:
+        return value
+    host = Capacity(*resources())
+    return host.automatic if bench else min(host.automatic, max(1, host.cpus * 3 // 2))
 
 
 def load_test_weights(cache_path: Path = TIMINGS_CACHE_PATH) -> dict[str, float]:
@@ -287,6 +286,11 @@ def load_test_weights(cache_path: Path = TIMINGS_CACHE_PATH) -> dict[str, float]
             raw = json.loads(cache_path.read_text(encoding="utf-8"))
             if isinstance(raw, dict):
                 for key, val in raw.items():
+                    # Pre-split measurements combine cases now assigned to different shards.
+                    if "server_boot" not in raw and key in (
+                        "test_halt_cover", "test_hc_locality", "test_lof_safety", "test_ownership_fight"
+                    ):
+                        continue
                     if isinstance(key, str) and isinstance(val, (int, float)) and val >= 0:
                         weights[key] = float(val)
     except (OSError, ValueError):
@@ -295,16 +299,32 @@ def load_test_weights(cache_path: Path = TIMINGS_CACHE_PATH) -> dict[str, float]
 
 
 def save_test_weights(measured: dict[str, float], cache_path: Path = TIMINGS_CACHE_PATH) -> None:
-    """Persist measured per-test timings for better shard balancing on subsequent runs."""
+    """Median of the last five passes. Publish atomically across simultaneous runs."""
     if not measured:
         return
+    history = cache_path.with_suffix(".history.json")
     try:
-        existing = load_test_weights(cache_path)
-        for key, val in measured.items():
-            if val >= 0:
-                existing[key] = round(val, 2)
-        cache_path.parent.mkdir(parents=True, exist_ok=True)
-        cache_path.write_text(json.dumps(existing, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        with exclusive(cache_path.with_suffix(".lock")):
+            existing = load_test_weights(cache_path)
+            try:
+                samples = json.loads(history.read_text())
+                if not isinstance(samples, dict):
+                    samples = {}
+            except (OSError, ValueError):
+                samples = {}
+            for key, value in measured.items():
+                if value < 0:
+                    continue
+                recent = samples.get(key, [])
+                if not isinstance(recent, list):
+                    recent = []
+                recent = [x for x in recent if isinstance(x, (int, float)) and x >= 0]
+                samples[key] = recent[-4:] + [round(value, 2)]
+                existing[key] = round(median(samples[key]), 2)
+            for path, data in ((history, samples), (cache_path, existing)):
+                tmp = path.with_suffix(".tmp")
+                tmp.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
+                tmp.replace(path)
     except OSError:
         pass
 
@@ -315,6 +335,8 @@ def partition_tests(
     *,
     enable_hc: bool = False,
     weights: dict[str, float] | None = None,
+    boot_width: int | None = None,
+    boot_seconds: float = 0,
 ) -> list[ShardSpec]:
     """Partition tests across up to `jobs` balanced shards using LPT bin-packing.
 
@@ -336,7 +358,6 @@ def partition_tests(
         total_w = sum(_weight(t) for t in test_list) + (HC_BOOT_OVERHEAD_WEIGHT if enable_hc else 0.0)
         return [ShardSpec(index=1, tests=test_list, use_hc=enable_hc, est_weight=total_w)]
 
-    hc_set = set(HC_TESTS)
     hc_selected = [t for t in HC_TESTS if t in test_list] if enable_hc else []
     non_hc = [t for t in test_list if t not in hc_selected]
 
@@ -351,8 +372,10 @@ def partition_tests(
     indexed_non_hc = list(enumerate(non_hc))
     indexed_non_hc.sort(key=lambda item: (-_weight(item[1]), item[0]))
 
+    # Later waves have less time to simulate before the early workers finish.
+    delays = [boot_seconds * (i // boot_width) if boot_width else 0 for i in range(effective_jobs)]
     for _orig_idx, name in indexed_non_hc:
-        target = min(buckets, key=lambda b: float(b[1]))
+        target = buckets[min(range(effective_jobs), key=lambda i: float(buckets[i][1]) + delays[i])]
         cast_tests: list[str] = target[0]  # type: ignore[assignment]
         cast_tests.append(name)
         target[1] = float(target[1]) + _weight(name)
@@ -396,6 +419,7 @@ def pack_pbo(
     dst_pbo: Path,
     *,
     overrides: dict[str, bytes] | None = None,
+    prefix: str = "",
 ) -> str:
     """Pack a directory into an uncompressed Arma 3 PBO with SHA-1 footer.
 
@@ -436,9 +460,11 @@ def pack_pbo(
 
     buf = bytearray()
 
-    # 1. Version / product-info header entry (no extension key-value pairs, terminated by \0).
+    # 1. Version / product-info header entry, with optional addon prefix.
     buf.append(0)
     buf.extend(struct.pack("<4sIIII", b"sreV", 0, 0, 0, 0))
+    if prefix:
+        buf.extend(b"prefix\0" + prefix.encode() + b"\0")
     buf.append(0)
 
     # 2. File entries.
@@ -1013,9 +1039,8 @@ def _run_single_shard(
     verbose: bool,
     multi_shard: bool,
     print_lock: threading.Lock,
-    active_containers: set[str],
-    containers_lock: threading.Lock,
     cancel_event: threading.Event,
+    on_ready,
     mod_dir: Path = HEMTT_BUILD_DIR,
     label: str | None = None,
 ) -> ShardResult:
@@ -1075,9 +1100,6 @@ def _run_single_shard(
     last_marker_time: float | None = None
     line_queue: queue.Queue[str | None] = queue.Queue()
 
-    with containers_lock:
-        active_containers.add(container_name)
-
     proc = subprocess.Popen(
         docker_cmd,
         stdout=subprocess.PIPE,
@@ -1099,6 +1121,7 @@ def _run_single_shard(
     reader_thread = threading.Thread(target=_reader, daemon=True)
     reader_thread.start()
 
+    boot_seconds = None
     suite_done_at: float | None = None
     timed_out = False
     deadline = start_time + timeout
@@ -1139,12 +1162,15 @@ def _run_single_shard(
             now_line = time.monotonic()
 
             if RE_SUITE_START.search(stripped):
+                boot_seconds = now_line - start_time
+                on_ready()
                 last_marker_time = now_line
             else:
                 m_test = RE_PASS.search(stripped) or RE_FAIL.search(stripped) or RE_SKIP.search(stripped)
                 if m_test and last_marker_time is not None:
                     tname = _extract_test_name(m_test.group(1))
-                    timings[tname] = max(0.0, now_line - last_marker_time)
+                    if RE_PASS.search(stripped):
+                        timings[tname] = max(0.0, now_line - last_marker_time)
                     last_marker_time = now_line
 
             if (
@@ -1160,8 +1186,6 @@ def _run_single_shard(
                 suite_done_at = time.monotonic()
     finally:
         _stop_container(container_name)
-        with containers_lock:
-            active_containers.discard(container_name)
         try:
             proc.wait(timeout=10)
         except subprocess.TimeoutExpired:
@@ -1178,7 +1202,57 @@ def _run_single_shard(
         report=report,
         captured_lines=captured_lines,
         timings=timings,
+        boot_seconds=boot_seconds,
     )
+
+
+def dispatch(args, run_id, tasks, *, paired=False):
+    """Run (spec, pbo, label, mod_dir) tasks. Return in original order for reporting."""
+    host = Capacity(*resources())
+    limit = min(len(tasks), host.live)
+    if paired:
+        limit = min(limit, resolve_jobs(args.jobs, bench=True))
+    width = 2 if paired and min(limit, host.automatic) >= 2 else 1
+    groups = [list(range(i, i + width)) for i in range(0, len(tasks), width)]
+    groups.sort(key=lambda g: -tasks[g[0]][0].est_weight)
+    gate = Admission()
+    cancel = threading.Event()
+    shared = dict(run_id=run_id, image=args.image, volume=args.volume, verbose=args.verbose,
+                  multi_shard=len(tasks) > 1, print_lock=threading.Lock(), cancel_event=cancel)
+    print(f"[run_tests] Up to {limit} live workers, {host.cpus} boot slots, shared RAM budget")
+    results = {}
+    pending = set()
+
+    def execute(index, ticket):
+        try:
+            spec, pbo, label, mod_dir = tasks[index]
+            timeout = shard_timeout(args.timeout, spec.est_weight,
+                                    DEFAULT_AB_TIMEOUT if paired else DEFAULT_TIMEOUT,
+                                    margin=120 if paired else 60)
+            results[index] = _run_single_shard(
+                spec, pbo_path=pbo, label=label, mod_dir=mod_dir, timeout=timeout,
+                on_ready=lambda: gate.ready(ticket), **shared)
+        finally:
+            gate.release(ticket)
+
+    with ThreadPoolExecutor(max_workers=limit) as pool:
+        try:
+            for group in groups:
+                while len(pending) + width > limit:
+                    done, pending = wait(pending, return_when=FIRST_COMPLETED)
+                    for future in done:
+                        future.result()
+                tickets = gate.acquire([1 + int(tasks[i][0].use_hc) for i in group])
+                for i, ticket in zip(group, tickets):
+                    pending.add(pool.submit(execute, i, ticket))
+            for future in pending:
+                future.result()
+        finally:
+            cancel.set()
+    boots = [r.boot_seconds for r in results.values() if r.boot_seconds and r.report.is_success()]
+    if boots:
+        save_test_weights({"server_boot": median(boots)})
+    return [results[i] for i in range(len(tasks))]
 
 
 def _print_summary(
@@ -1256,7 +1330,7 @@ def _run_repeats(
     try:
         print(
             f"[run_tests] Flakiness run {run_id}: {len(selected_tests)} test(s) in {base_count} shard(s) "
-            f"× {repeat} concurrent repeat(s) = {len(plan)} container(s)"
+            f"× {repeat} repeat(s) = {len(plan)} container(s)"
         )
         base_pbos: dict[int, Path] = {}
         for shard in shards:
@@ -1271,44 +1345,9 @@ def _run_repeats(
             base_pbos[shard.index] = hashed_pbo
 
         start_time = time.monotonic()
-        print_lock = threading.Lock()
-        containers_lock = threading.Lock()
-        active_containers: set[str] = set()
-        cancel_event = threading.Event()
-        results: list[tuple[int, ShardResult]] = []
-
-        try:
-            with ThreadPoolExecutor(max_workers=len(plan)) as pool:
-                futures = {}
-                for rep, spec in plan:
-                    base_index = (spec.index - 1) % base_count + 1
-                    fut = pool.submit(
-                        _run_single_shard,
-                        spec,
-                        run_id=run_id,
-                        pbo_path=base_pbos[base_index],
-                        image=args.image,
-                        volume=args.volume,
-                        timeout=shard_timeout(args.timeout, spec.est_weight, DEFAULT_TIMEOUT),
-                        verbose=args.verbose,
-                        multi_shard=True,
-                        print_lock=print_lock,
-                        active_containers=active_containers,
-                        containers_lock=containers_lock,
-                        cancel_event=cancel_event,
-                        label=f"r{rep}s{base_index}",
-                    )
-                    futures[fut] = rep
-                for fut in as_completed(futures):
-                    results.append((futures[fut], fut.result()))
-        except KeyboardInterrupt:
-            cancel_event.set()
-            print("\n[run_tests] Interrupted by user; stopping container(s)...", file=sys.stderr)
-            with containers_lock:
-                names = list(active_containers)
-            for cname in names:
-                _stop_container(cname)
-            return 130
+        tasks = [(spec, base_pbos[(spec.index - 1) % base_count + 1],
+                  f"r{rep}s{(spec.index - 1) % base_count + 1}", args.mod_dir) for rep, spec in plan]
+        results = [(rep, result) for (rep, _), result in zip(plan, dispatch(args, run_id, tasks))]
 
         elapsed = time.monotonic() - start_time
         results.sort(key=lambda item: item[1].spec.index)
@@ -1332,7 +1371,7 @@ def _run_repeats(
             reports[rep] = merge_reports(rep_results, expected_tests=selected_tests)
 
         print("\n================ bCombat Flakiness Summary ================")
-        print(f"Elapsed:       {elapsed:.1f}s ({len(plan)} concurrent containers)")
+        print(f"Elapsed:       {elapsed:.1f}s ({len(plan)} containers)")
         for rep, rep_report in reports.items():
             ok = rep_report.is_success(require_hc=require_hc)
             print(
@@ -1367,22 +1406,21 @@ def _run_repeats(
 def cmd_run(args: argparse.Namespace) -> int:
     """Build mod, pack per-shard VR mission PBOs, run Docker Arma 3 servers, and evaluate logs."""
     try:
-        jobs = resolve_jobs(args.jobs, max_auto=RUN_MAX_AUTO_JOBS, cpus_per_job=1)
+        jobs = resolve_jobs(args.jobs or (1 if args.repeat > 1 or args.pool else "auto"))
         all_tests = parse_registered_tests(INIT_SERVER_PATH)
         selected_tests = filter_tests(all_tests, args.filter)
         weights = load_test_weights()
-        shards = partition_tests(selected_tests, jobs, enable_hc=args.hc, weights=weights)
+        shards = partition_tests(selected_tests, jobs, enable_hc=args.hc, weights=weights,
+                                 boot_width=resources()[0], boot_seconds=weights.get("server_boot", 0))
         repeat = max(1, int(getattr(args, "repeat", 1) or 1))
 
-        if not args.no_build:
-            run_hemtt_build()
-
-        built_pbo = HEMTT_BUILD_DIR / "addons" / "bcombat_main.pbo"
-        if not built_pbo.is_file():
-            raise RuntimeError(
-                f"Built mod PBO not found at {built_pbo}. Run without `--no-build` first."
-            )
-
+        if args.pool:
+            if (not args.filter or args.hc or repeat > 1 or args.no_build
+                    or set(selected_tests).intersection((*HC_TESTS, "test_smoke_init"))):
+                raise RuntimeError("--pool requires a focused -k selection without HC or startup tests, "
+                                   "--hc, --repeat or --no-build. Omit --pool for fresh servers.")
+        else:
+            args.mod_dir = snapshot_build(args.snapshot, args.no_build)
         check_docker_available()
         if not docker_volume_exists(args.volume):
             raise RuntimeError(
@@ -1404,11 +1442,19 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     shard_pbos: list[tuple[ShardSpec, Path]] = []
     try:
-        if not need_manifest:
+        if args.pool:
+            start_time = time.monotonic()
+            outputs = warm_pool.run(
+                args, MISSION_SRC_DIR, pack_pbo, snapshot_build, parse_rpt_log, shards,
+                lambda spec: shard_timeout(args.timeout, spec.est_weight, DEFAULT_TIMEOUT))
+            shard_results = [ShardResult(spec, *output, {}) for spec, output in zip(shards, outputs)]
+        elif not need_manifest:
             print(f"[run_tests] Packing mission PBO -> {MISSION_PBO_PATH}")
-            digest = pack_pbo(MISSION_SRC_DIR, MISSION_PBO_PATH)
-            isolated_pbo = run_dir / f"shard_1_{digest[:8]}.VR.pbo"
-            shutil.copy2(MISSION_PBO_PATH, isolated_pbo)
+            isolated_pbo = run_dir / "shard_1.VR.pbo"
+            pack_pbo(MISSION_SRC_DIR, isolated_pbo)
+            published = run_dir / "published.VR.pbo"
+            shutil.copy2(isolated_pbo, published)
+            published.replace(MISSION_PBO_PATH)
             shard_pbos.append((shards[0], isolated_pbo))
         else:
             print(
@@ -1427,62 +1473,10 @@ def cmd_run(args: argparse.Namespace) -> int:
                 tmp_pbo.rename(hashed_pbo)
                 shard_pbos.append((shard, hashed_pbo))
 
-        start_time = time.monotonic()
-        print_lock = threading.Lock()
-        containers_lock = threading.Lock()
-        active_containers: set[str] = set()
-        cancel_event = threading.Event()
-        shard_results: list[ShardResult] = []
-
-        try:
-            if len(shard_pbos) == 1:
-                spec, pbo_path = shard_pbos[0]
-                shard_results.append(
-                    _run_single_shard(
-                        spec,
-                        run_id=run_id,
-                        pbo_path=pbo_path,
-                        image=args.image,
-                        volume=args.volume,
-                        timeout=shard_timeout(args.timeout, spec.est_weight, DEFAULT_TIMEOUT),
-                        verbose=args.verbose,
-                        multi_shard=False,
-                        print_lock=print_lock,
-                        active_containers=active_containers,
-                        containers_lock=containers_lock,
-                        cancel_event=cancel_event,
-                    )
-                )
-            else:
-                with ThreadPoolExecutor(max_workers=len(shard_pbos)) as pool:
-                    futures = [
-                        pool.submit(
-                            _run_single_shard,
-                            spec,
-                            run_id=run_id,
-                            pbo_path=pbo_path,
-                            image=args.image,
-                            volume=args.volume,
-                            timeout=shard_timeout(args.timeout, spec.est_weight, DEFAULT_TIMEOUT),
-                            verbose=args.verbose,
-                            multi_shard=True,
-                            print_lock=print_lock,
-                            active_containers=active_containers,
-                            containers_lock=containers_lock,
-                            cancel_event=cancel_event,
-                        )
-                        for spec, pbo_path in shard_pbos
-                    ]
-                    for fut in as_completed(futures):
-                        shard_results.append(fut.result())
-        except KeyboardInterrupt:
-            cancel_event.set()
-            print("\n[run_tests] Interrupted by user; stopping container(s)...", file=sys.stderr)
-            with containers_lock:
-                names = list(active_containers)
-            for cname in names:
-                _stop_container(cname)
-            return 130
+        if not args.pool:
+            start_time = time.monotonic()
+            tasks = [(spec, pbo, None, args.mod_dir) for spec, pbo in shard_pbos]
+            shard_results = dispatch(args, run_id, tasks)
 
         elapsed = time.monotonic() - start_time
         ordered_results = sorted(shard_results, key=lambda r: r.spec.index)
@@ -1528,7 +1522,6 @@ class AbBuild:
     ref: str
     description: str
     mod_dir: Path
-    worktree: Path | None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1568,19 +1561,25 @@ def load_bench_scenarios(
     return scenarios
 
 
-def plan_bench_repeats(
-    scenarios: Sequence[BenchScenario], repeat: int, jobs: int
-) -> list[list[list[BenchScenario]]]:
-    """Spend idle slots on scenario shards, with equal shard counts on both builds."""
-    pairs = min(repeat * len(scenarios), max(repeat, jobs // 2))
-    per_repeat, extra = divmod(pairs, repeat)
-    by_key = {s.key: s for s in scenarios}
-    weights = {s.key: s.seconds for s in scenarios}
-    partitions = {}
-    for count in {per_repeat, per_repeat + bool(extra)}:
-        shards = partition_tests(list(by_key), count, weights=weights)
-        partitions[count] = [[by_key[key] for key in shard.tests] for shard in shards]
-    return [partitions[per_repeat + (index < extra)] for index in range(repeat)]
+def plan_bench_repeats(scenarios: Sequence[BenchScenario], repeat: int, jobs: int,
+                       boot_width: int | None = None, boot_seconds: float = 0) -> list[dict[BenchScenario, int]]:
+    """Assign each copy to a distinct pair. Each value is the original repeat number."""
+    count = min(repeat * len(scenarios), max(repeat, jobs // 2))
+    bins = [{} for _ in range(count)]
+    loads = [boot_seconds * (i // boot_width) if boot_width else 0 for i in range(count)]
+    for scenario in sorted(scenarios, key=lambda s: -s.seconds):
+        for rep, index in enumerate(sorted(range(count), key=loads.__getitem__)[:repeat], 1):
+            bins[index][scenario] = rep
+            loads[index] += scenario.seconds
+    # Keep registration order and original scenario coordinates within each mission.
+    return [{s: bucket[s] for s in scenarios if s in bucket} for bucket in bins if bucket]
+
+
+def filter_scenarios(scenarios, expr):
+    if not expr:
+        return scenarios
+    keys = set(filter_tests([s.key for s in scenarios], expr))
+    return [s for s in scenarios if s.key in keys]
 
 
 def bench_row_problems(
@@ -1610,29 +1609,51 @@ def _git(*args: str, cwd: Path = REPO_ROOT) -> str:
     return proc.stdout.strip()
 
 
+def snapshot_build(root: Path, no_build: bool) -> Path:
+    """A second harness invocation can rebuild the checkout while servers are running."""
+    frozen = root / "current"
+    if not frozen.exists():
+        with exclusive(TEST_OUT_DIR / "build.lock"):
+            if not no_build:
+                run_hemtt_build()
+            if not (HEMTT_BUILD_DIR / "addons/bcombat_main.pbo").is_file():
+                raise RuntimeError("Missing bCombat build. Run without --no-build first.")
+            shutil.copytree(HEMTT_BUILD_DIR, frozen)
+    return frozen
+
+
 def _prepare_ab_build(label: str, ref: str, tmp_root: Path, *, no_build: bool) -> AbBuild:
-    """Build one side of an A/B run: the working tree as-is, or a git ref in a temporary worktree."""
     if ref == WORKTREE_REF:
         sha = _git("rev-parse", "--short", "HEAD")
         dirty = bool(_git("status", "--porcelain", "--untracked-files=no"))
         description = f"working tree ({sha}{' + uncommitted changes' if dirty else ''})"
-        if not no_build:
-            run_hemtt_build()
-        mod_dir = HEMTT_BUILD_DIR
-        worktree = None
+        mod_dir = snapshot_build(tmp_root, no_build)
     else:
         sha = _git("rev-parse", "--verify", f"{ref}^{{commit}}")
         subject = _git("log", "-1", "--format=%s", sha)
-        worktree = tmp_root / label
-        print(f"[run_tests] Checking out `{ref}` ({sha[:7]}) for {label}...")
-        _git("worktree", "add", "--detach", str(worktree), sha)
-        run_hemtt_build(worktree)
-        mod_dir = worktree / ".hemttout" / "build"
+        version = Path(shutil.which("hemtt") or "hemtt").read_bytes()
+        key = sha + "-" + hashlib.sha256(version + b"build --no-bin").hexdigest()[:12]
+        cache = TEST_OUT_DIR / "builds"
+        mod_dir = cache / key
+        with exclusive(cache / f"{key}.lock"):
+            if (mod_dir / "addons/bcombat_main.pbo").is_file():
+                print(f"[run_tests] Reusing {ref} ({sha[:7]})")
+            else:
+                # Export tracked inputs only. No mutation or pruning of the user's worktrees.
+                src = tmp_root / label
+                archive = tmp_root / f"{label}.tar"
+                subprocess.run(["git", "archive", "-o", str(archive), sha], cwd=REPO_ROOT, check=True)
+                with tarfile.open(archive) as tar:
+                    tar.extractall(src, filter="data")
+                run_hemtt_build(src)
+                with tempfile.TemporaryDirectory(dir=cache) as temp:
+                    staged = Path(temp) / "build"
+                    shutil.copytree(src / ".hemttout/build", staged)
+                    if not (staged / "addons/bcombat_main.pbo").is_file():
+                        raise RuntimeError(f"Missing mod PBO for {ref}")
+                    staged.rename(mod_dir)
         description = f"`{ref}` ({sha[:7]} {subject})"
-
-    if not (mod_dir / "addons" / "bcombat_main.pbo").is_file():
-        raise RuntimeError(f"Built mod PBO for {label} not found under {mod_dir}.")
-    return AbBuild(label=label, ref=ref, description=description, mod_dir=mod_dir, worktree=worktree)
+    return AbBuild(label=label, ref=ref, description=description, mod_dir=mod_dir)
 
 
 def cmd_ab(args: argparse.Namespace) -> int:
@@ -1642,10 +1663,12 @@ def cmd_ab(args: argparse.Namespace) -> int:
         if not benches:
             raise RuntimeError(f"No benchmarks registered in the `_bench` list of {INIT_SERVER_PATH}.")
         selected = filter_tests(benches, args.filter)
-        scenarios = load_bench_scenarios(selected)
+        scenarios = filter_scenarios(load_bench_scenarios(selected), args.scenario)
+        selected = list(dict.fromkeys(s.bench for s in scenarios))
         repeat = max(1, int(args.repeat))
-        jobs = resolve_jobs(args.jobs, max_auto=AB_MAX_AUTO_JOBS, cpus_per_job=1)
-        plan = plan_bench_repeats(scenarios, repeat, jobs)
+        jobs = resolve_jobs(args.jobs, bench=True)
+        plan = plan_bench_repeats(scenarios, repeat, jobs, max(1, min(jobs, resources()[0]) // 2),
+                                  load_test_weights().get("server_boot", 0))
         check_docker_available()
         if not docker_volume_exists(args.volume):
             raise RuntimeError(
@@ -1673,25 +1696,23 @@ def cmd_ab(args: argparse.Namespace) -> int:
         # Pack each distinct assignment once from this checkout and give both builds that PBO.
         missions: dict[tuple[BenchScenario, ...], Path] = {}
         runs = []
-        for rep, shards in enumerate(plan, 1):
-            for index, shard in enumerate(shards, 1):
-                spec = ShardSpec(
-                    index, list(dict.fromkeys(s.bench for s in shard)), False, sum(s.seconds for s in shard)
-                )
-                assignment = tuple(shard)
-                if assignment not in missions:
-                    pbo_path = out_dir / f"bench-{len(missions) + 1}.VR.pbo"
-                    manifest = json.dumps([[s.bench, s.name] for s in shard])
-                    pack_pbo(MISSION_SRC_DIR, pbo_path, overrides={
-                        "test_manifest.sqf": render_test_manifest(spec.tests),
-                        "bench_manifest.sqf": manifest.encode("utf-8"),
-                    })
-                    missions[assignment] = pbo_path
-                for build in builds:
-                    label = f"{build.label}-r{rep}"
-                    if len(shards) > 1:
-                        label += f"-s{index}"
-                    runs.append((build, rep, label, spec, missions[assignment], shard))
+        for index, copies in enumerate(plan, 1):
+            shard = list(copies)
+            spec = ShardSpec(index, list(dict.fromkeys(s.bench for s in shard)), False,
+                             sum(s.seconds for s in shard))
+            assignment = tuple(shard)
+            if assignment not in missions:
+                pbo_path = out_dir / f"bench-{len(missions) + 1}.VR.pbo"
+                manifest = json.dumps([[s.bench, s.name] for s in shard])
+                pack_pbo(MISSION_SRC_DIR, pbo_path, overrides={
+                    "test_manifest.sqf": render_test_manifest(spec.tests),
+                    "bench_manifest.sqf": manifest.encode("utf-8"),
+                })
+                missions[assignment] = pbo_path
+            for build in builds:
+                runs.append((build, copies, f"{build.label}-s{index}", spec, missions[assignment], shard))
+        (out_dir / "plan.json").write_text(json.dumps([
+            {s.key: rep for s, rep in copies.items()} for copies in plan], indent=2))
         workers = max(1, min(jobs, len(runs)))
         print(
             f"[run_tests] A/B run {run_id}: {', '.join(selected)} × {repeat} repeat(s) per build, "
@@ -1699,50 +1720,20 @@ def cmd_ab(args: argparse.Namespace) -> int:
         )
 
         start_time = time.monotonic()
-        print_lock = threading.Lock()
-        containers_lock = threading.Lock()
-        active_containers: set[str] = set()
-        cancel_event = threading.Event()
-        results: list[tuple[AbBuild, int, str, list[BenchScenario], ShardResult]] = []
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            try:
-                futures = {
-                    pool.submit(
-                        _run_single_shard,
-                        spec,
-                        run_id=run_id,
-                        pbo_path=pbo_path,
-                        image=args.image,
-                        volume=args.volume,
-                        timeout=shard_timeout(args.timeout, spec.est_weight, DEFAULT_AB_TIMEOUT, margin=120),
-                        verbose=args.verbose,
-                        multi_shard=True,
-                        print_lock=print_lock,
-                        active_containers=active_containers,
-                        containers_lock=containers_lock,
-                        cancel_event=cancel_event,
-                        mod_dir=build.mod_dir,
-                        label=label,
-                    ): (build, rep, label, shard)
-                    for build, rep, label, spec, pbo_path, shard in runs
-                }
-                for fut in as_completed(futures):
-                    build, rep, label, shard = futures[fut]
-                    results.append((build, rep, label, shard, fut.result()))
-            except KeyboardInterrupt:
-                cancel_event.set()
-                print("\n[run_tests] Interrupted by user; stopping container(s)...", file=sys.stderr)
-                pool.shutdown(wait=False, cancel_futures=True)
-                return 130
+        tasks = [(spec, pbo, label, build.mod_dir) for build, _, label, spec, pbo, _ in runs]
+        results = [(build, copies, label, shard, result)
+                   for (build, copies, label, _, _, shard), result in
+                   zip(runs, dispatch(args, run_id, tasks, paired=True))]
         elapsed = time.monotonic() - start_time
 
         rows_by_label: dict[str, list[dict[str, str]]] = {b.label: [] for b in builds}
         problems: list[str] = []
-        for build, rep, tag, shard, res in sorted(results, key=lambda r: (r[1], r[0].label, r[4].spec.index)):
+        for build, copies, tag, shard, res in results:
             (out_dir / f"{tag}.log").write_text("".join(res.captured_lines), encoding="utf-8")
             rows = parse_bench_rows(res.captured_lines)
+            repetitions = {(s.bench, s.name): rep for s, rep in copies.items()}
             for row in rows:
-                row["rep"] = str(rep)
+                row["rep"] = str(repetitions.get((row["bench"], row["scenario"]), 0))
             rows_by_label[build.label].extend(rows)
             report = res.report
             if report.timed_out or not report.suite_done:
@@ -1761,7 +1752,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
 
         header = [f"- **{b.label}**: {b.description}" for b in builds]
         header += [
-            f"- Benchmarks: {', '.join(selected)}. {repeat} repeat(s) and {sum(map(len, plan))} "
+            f"- Benchmarks: {', '.join(selected)}. {repeat} repeat(s) and {len(plan)} "
             f"container(s) per build, {elapsed:.0f} s wall clock.",
             "- Cells are means over all trials. `(n/N)` means only n of N trials produced a value "
             "(for example, the rest were never protected). Δ is head minus base.",
@@ -1791,17 +1782,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
         print(f"[run_tests] Container logs: {out_dir}")
         return 1 if problems else 0
     finally:
-        for build in builds:
-            if build.worktree is not None:
-                try:
-                    _git("worktree", "remove", "--force", str(build.worktree))
-                except RuntimeError as exc:
-                    print(f"[run_tests] WARNING: {exc}", file=sys.stderr)
         shutil.rmtree(tmp_root, ignore_errors=True)
-        try:
-            _git("worktree", "prune")
-        except RuntimeError:
-            pass
 
 
 def _run_parser_unit_tests() -> None:
@@ -1918,12 +1899,46 @@ def _run_parser_unit_tests() -> None:
     shards_clamped = partition_tests(["test_smoke_init", "test_tasks"], 8, enable_hc=False)
     assert len(shards_clamped) == 2
 
+    from unittest.mock import patch
+
     # resolve_jobs edge cases
     assert resolve_jobs("4") == 4
     assert resolve_jobs("auto") >= 1
     assert resolve_jobs(0) >= 1
-    assert resolve_jobs("auto", max_auto=16, cpus_per_job=1) == max(1, min(16, os.cpu_count() or 4))
-    assert resolve_jobs("auto", max_auto=6, cpus_per_job=2) == max(1, min(6, (os.cpu_count() or 4) // 2))
+    gib = 1024**3
+    assert Capacity(4, 64*gib, 60*gib).automatic == 10
+    assert Capacity(64, 8*gib, 6*gib).automatic == 3
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        cache = root / "weights.json"
+        for duration in [4, 100, 5]:
+            save_test_weights({"case": duration}, cache)
+        assert load_test_weights(cache)["case"] == 5
+        first, second = Admission(root), Admission(root)
+        # Keep offline checks independent of the host's available memory or current load.
+        with patch.object(sys.modules[Admission.__module__], "resources", return_value=(4, 8*gib, 7*gib)):
+            ticket, = first.acquire([1])
+        assert second._usage() == (1, 1)
+        first.ready(ticket)
+        assert second._usage() == (1, 0)
+        ticket.close()
+        assert second._usage() == (0, 0)
+
+        # Cached Arma reads must never be accepted for the next iteration.
+        sources = warm_pool.script_sources()
+        old = warm_pool.stage(root, 1, ["test_degradation"], sources)
+        new = warm_pool.stage(root, 2, ["test_danger_queue"], sources)
+        assert new and set(new).isdisjoint(old)
+        assert b"gen2_lib_debug.sqf" in (root / "gen2_xeh_preinit.sqf").read_bytes()
+        assert json.loads((root / "gen2_request.sqf").read_text()) == ["test_danger_queue"]
+        stale = '\n'.join(['[BCT_RESTART] 2"', *old, '[BCT_READY] 2"'])
+        with patch.object(warm_pool, "docker", return_value=stale), patch.object(warm_pool, "POOL", root):
+            try:
+                warm_pool.collect(".", 2, new, 1)
+            except RuntimeError as exc:
+                assert "did not load fresh scripts" in str(exc)
+            else:
+                raise AssertionError("Stale SQF accepted after mission restart")
 
     # shard_timeout: an explicit value wins; otherwise it scales with the shard and keeps a floor.
     assert shard_timeout(90, 500.0, DEFAULT_TIMEOUT) == 90
@@ -1983,16 +1998,19 @@ def _run_parser_unit_tests() -> None:
     assert filter_tests(benches, "evasive") == ["bench_evasive_cover"]
 
     scenarios = load_bench_scenarios(benches)
-    for repeat, jobs, shard_counts in [(1, 1, [1]), (1, 6, [3]), (2, 5, [1, 1]), (2, 6, [2, 1]), (3, 6, [1, 1, 1])]:
+    for repeat, jobs in [(1, 1), (1, 6), (2, 5), (2, 6), (3, 6), (4, 12), (8, 2)]:
         plan = plan_bench_repeats(scenarios, repeat, jobs)
-        assert list(map(len, plan)) == shard_counts, (repeat, jobs, plan)
-        for shards in plan:
-            assert Counter(s for shard in shards for s in shard) == Counter(scenarios)
+        assert len(plan) == max(repeat, jobs // 2)
+        assert Counter(item for bucket in plan for item in bucket.items()) == Counter(
+            (s, rep) for s in scenarios for rep in range(1, repeat+1))
+        for bucket in plan:
+            assert list(bucket) == [s for s in scenarios if s in bucket]
     weighted = [BenchScenario("bench_x", f"s{i}", seconds, 1) for i, seconds in enumerate([6, 5, 4, 3, 2])]
-    split = plan_bench_repeats(weighted, 1, 4)[0]
-    assert [sum(s.seconds for s in shard) for shard in split] == [11, 9]
-    lone_scenario = scenarios[:1]
-    assert plan_bench_repeats(lone_scenario, 2, 20) == [[lone_scenario], [lone_scenario]]
+    assert [sum(s.seconds for s in b) for b in plan_bench_repeats(weighted, 1, 4)] == [11, 9]
+    assert len(plan_bench_repeats(weighted[:2], 1, 4, boot_width=1, boot_seconds=10)) == 1
+    assert filter_scenarios(weighted, "x/s2,s4") == [weighted[2], weighted[4]]
+    assert len(plan_bench_repeats(weighted[:1], 2, 20)) == 2
+    assert max(sum(s.seconds for s in b) for b in plan_bench_repeats(scenarios, 4, 12)) < sum(s.seconds for s in scenarios)
 
     # 10. Benchmark metric rows (quoted diag_log format), summaries and the A/B table.
     bench_log = [
@@ -2157,7 +2175,7 @@ def cmd_self_test(_args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     default_image = os.environ.get("BCOMBAT_ARMA3_IMAGE", DEFAULT_IMAGE)
     default_volume = os.environ.get("BCOMBAT_ARMA3_VOLUME", DEFAULT_VOLUME)
-    default_jobs = os.environ.get("BCOMBAT_TEST_JOBS", "1")
+    default_jobs = os.environ.get("BCOMBAT_TEST_JOBS")
 
     parser = argparse.ArgumentParser(
         prog="run_tests.py",
@@ -2165,11 +2183,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(dest="command")
 
+    pool = subparsers.add_parser("pool", help="Manage local warm iteration servers.")
+    pool.add_argument("action", choices=["start", "status", "stop"])
+    pool.add_argument("-j", "--jobs", type=int, default=1)
+    pool.add_argument("--image", default=default_image)
+    pool.add_argument("--volume", default=default_volume)
+    pool.add_argument("--timeout", type=int)
+    pool.set_defaults(func=lambda args: warm_pool.manage(
+        args, MISSION_SRC_DIR, pack_pbo, snapshot_build, parse_rpt_log))
+
     # run
     p_run = subparsers.add_parser(
         "run",
         help="Build mod, pack test mission PBO(s), run headless Arma 3 test suite (default).",
     )
+    p_run.add_argument("--pool", action="store_true",
+                       help="Reuse warm servers for focused -k tests, reloading working-tree SQF each time.")
     p_run.add_argument("--hc", action="store_true", help="Launch 1 Headless Client (HC1) on the HC shard.")
     p_run.add_argument(
         "-j",
@@ -2177,8 +2206,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=default_jobs,
         metavar="N|auto",
         help=(
-            f"Parallel Docker test shards (default: {default_jobs} or $BCOMBAT_TEST_JOBS; "
-            "use `-j 4` or `-j auto` on multi-core hosts)."
+            "Parallel Docker test shards (default auto, 1 for repeats or --pool, or $BCOMBAT_TEST_JOBS)."
         ),
     )
     p_run.add_argument(
@@ -2193,7 +2221,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=1,
         metavar="N",
         help=(
-            "Run the selected tests N times at once, each copy split into -j shards (N × shards containers), "
+            "Queue the selected tests N times, each copy split into -j shards (N × shards containers), "
             "and report how many copies each test passed in. Use it to hunt flaky tests, e.g. "
             "`--no-build -k lof_safety --repeat 10`."
         ),
@@ -2251,18 +2279,19 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="EXPR",
         help="Run only benchmarks matching comma-separated case-insensitive substrings.",
     )
+    p_ab.add_argument("--scenario", help="Comma-separated substrings of benchmark/scenario IDs.")
     p_ab.add_argument("--repeat", type=int, default=1, help="Full sets of benchmark scenarios per build (default: 1).")
     p_ab.add_argument(
         "-j",
         "--jobs",
         default="auto",
         metavar="N|auto",
-        help="Parallel containers across both builds. Spare pairs split scenarios within a repeat (default: auto).",
+        help="Parallel containers across both builds. Pairs share work across repeats (default: auto).",
     )
     p_ab.add_argument(
         "--no-build",
         action="store_true",
-        help="Reuse `.hemttout/build` for a `.` side instead of rebuilding. Git refs are always built.",
+        help="Reuse `.hemttout/build` for a `.` side instead of rebuilding. Git refs use the commit and HEMTT cache.",
     )
     p_ab.add_argument(
         "--timeout",
@@ -2328,7 +2357,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not hasattr(args, "func"):
         parser.print_help()
         return 2
-    return int(args.func(args))
+    try:
+        with tempfile.TemporaryDirectory(prefix="bcombat-snapshot-") as snapshot:
+            args.snapshot = Path(snapshot)
+            return int(args.func(args))
+    except KeyboardInterrupt:
+        return 130
+    except (RuntimeError, OSError, subprocess.CalledProcessError) as exc:
+        print(f"[run_tests] ERROR: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

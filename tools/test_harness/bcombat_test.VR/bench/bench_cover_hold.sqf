@@ -116,6 +116,11 @@ private _scenarios = [
 	private _settleUntil = time + 2;
 	while { time < _settleUntil } do {
 		call _pinFormation;
+		// A native ATTACK can detach a subject even in BLUE. Restore the fixture before timing.
+		{
+			_x params ["_unit", "_leader"];
+			if (formationLeader _unit != _leader) then { _unit doFollow _leader; };
+		} forEach _cases;
 		sleep 0.1;
 	};
 

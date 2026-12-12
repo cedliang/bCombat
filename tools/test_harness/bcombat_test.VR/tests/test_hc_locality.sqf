@@ -539,6 +539,7 @@ publicVariable "bcombat_allow_lof_safety";
 // without commands. HC1 starts with no record, so what it does with the engine's command is recorded, not
 // asserted: a STOP that HC1 keeps indefinitely would be a defect for its own commit.
 private _coverCleanup = [];
+private _pendingCover = [];
 {
 	_x params ["_phase", "_baseX", "_coverDist"];
 	private _cGrp = createGroup [west, true];
@@ -603,9 +604,11 @@ private _coverCleanup = [];
 			[[{ isNil { _cGrp getVariable "bcombat_owner_watch" } }, 5, 0.05] call BCT_waitUntil, "cover holding: the server should stop watching the group it gave away"] call BCT_assertTrue;
 		};
 
-		BCT_hcCoverProbe = nil;
-		[[_cSub, _coverPos], {
-			params ["_u", "_dest"];
+		private _reply = "BCT_hcCoverProbe_" + _phase;
+		missionNamespace setVariable [_reply, nil];
+		_pendingCover pushBack [_reply, _phase, _cmdBefore, _tTransfer, _cGrp, _cSub, diag_tickTime + 22];
+		[[_cSub, _coverPos, _reply], {
+			params ["_u", "_dest", "_reply"];
 			private _deadline = diag_tickTime + 4;
 			waitUntil { diag_tickTime >= _deadline || { local _u && { _u getVariable ["bcombat_init_done", false] } } };
 			private _cmdOnArrival = currentCommand _u;
@@ -616,36 +619,40 @@ private _coverCleanup = [];
 				if (currentCommand _u == "STOP") then { _stopFor = time - _t0; };
 				sleep 0.25;
 			};
-			BCT_hcCoverProbe = [
+			missionNamespace setVariable [_reply, [
 				local _u,
 				isNil { _u getVariable "bcombat_owner" },
 				_cmdOnArrival,
 				_stopFor,
 				currentCommand _u,
 				(getPosATL _u) distance2D _dest
-			];
-			publicVariableServer "BCT_hcCoverProbe";
+			]];
+			publicVariableServer _reply;
 		}] remoteExec ["spawn", _hcOwner];
-
-		private _probed = [{ !isNil "BCT_hcCoverProbe" }, 22, 0.1] call BCT_waitUntil;
-		[_probed, format ["cover %1: HC1 should report the transferred soldier", _phase]] call BCT_assertTrue;
-		if (_probed) then {
-			BCT_hcCoverProbe params ["_hcLocal", "_hcNoRecord", "_hcCmdOnArrival", "_hcStopFor", "_hcCmdEnd", "_hcDistCover"];
-			[_hcLocal, format ["cover %1: the subordinate should be local on HC1", _phase]] call BCT_assertTrue;
-			[_hcNoRecord, format ["cover %1: HC1 should start without an owner record", _phase]] call BCT_assertTrue;
-			diag_log format [
-				"[BCOMBAT_TEST] INFO test_hc_locality: cover %1 transferred to HC1 in %7 s: server cmd=%2, HC1 cmd on arrival=%3, last STOP seen %4 s after arrival (window 12 s), cmd at end=%5, %6 m from cover",
-				_phase, _cmdBefore, _hcCmdOnArrival, _hcStopFor toFixed 2, _hcCmdEnd, _hcDistCover toFixed 1, _tTransfer toFixed 1
-			];
-		};
-		BCT_hcCoverProbe = nil;
-		_cGrp setGroupOwner 2;
-		[{ local _cSub }, 10, 0.1] call BCT_waitUntil;
 	};
 } forEach [
 	["moving", 2600, 60],
 	["holding", 2700, 8]
 ];
+
+// Leave both groups on HC1 for the full observation. The next transfer can overlap the first probe.
+{
+	_x params ["_reply", "_phase", "_cmdBefore", "_tTransfer", "_cGrp", "_cSub", "_deadline"];
+	private _probed = [{ !isNil { missionNamespace getVariable _reply } }, (_deadline - diag_tickTime) max 0.2, 0.1] call BCT_waitUntil;
+	[_probed, format ["cover %1: HC1 should report the transferred soldier", _phase]] call BCT_assertTrue;
+	if (_probed) then {
+		(missionNamespace getVariable _reply) params ["_hcLocal", "_hcNoRecord", "_hcCmdOnArrival", "_hcStopFor", "_hcCmdEnd", "_hcDistCover"];
+		[_hcLocal, format ["cover %1: the subordinate should be local on HC1", _phase]] call BCT_assertTrue;
+		[_hcNoRecord, format ["cover %1: HC1 should start without an owner record", _phase]] call BCT_assertTrue;
+		diag_log format [
+			"[BCOMBAT_TEST] INFO test_hc_locality: cover %1 transferred to HC1 in %7 s: server cmd=%2, HC1 cmd on arrival=%3, last STOP seen %4 s after arrival (window 12 s), cmd at end=%5, %6 m from cover",
+			_phase, _cmdBefore, _hcCmdOnArrival, _hcStopFor toFixed 2, _hcCmdEnd, _hcDistCover toFixed 1, _tTransfer toFixed 1
+		];
+	};
+	missionNamespace setVariable [_reply, nil];
+	_cGrp setGroupOwner 2;
+	[{ local _cSub }, 10, 0.1] call BCT_waitUntil;
+} forEach _pendingCover;
 
 // A direct hop handed to HC1 mid-run. Overrides are taken as machine-local (unit.sqf): the server keeps its
 // snapshot, HC1 must find the soldier free to move, and the server gives MOVE, PATH and speed back on return. A
