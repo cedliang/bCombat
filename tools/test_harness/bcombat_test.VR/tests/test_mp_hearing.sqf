@@ -129,6 +129,7 @@ if (_hcReady) then {
 	[_srvHeard, format ["Server-owned SAFE AI should be alerted to COMBAT by HC1-owned gunfire (behaviour=%1 alert=%2)", behaviour _srvListener, [_srvListener] call bcombat_fnc_alertness]] call BCT_assertTrue;
 	[_srvListener getVariable ["bcombat_suppression_level", 0], 0, "heard gunfire must not suppress the Server-owned listener"] call BCT_assertEqual;
 	[([_srvListener] call bcombat_fnc_alert_source) select 0, "gunfire", "heard gunfire should name its source"] call BCT_assertEqual;
+	[!isNil { _srvMember getVariable "bcombat_alert_gunfire_window" }, "The receiving owner must coalesce relayed gunfire"] call BCT_assertTrue;
 	private _memberAlert = [_srvMember] call bcombat_fnc_alertness;
 	[_memberAlert > 0, format ["the listener's squadmate should be alerted by HC1-owned gunfire (alert=%1)", _memberAlert]] call BCT_assertTrue;
 	[_srvMember getVariable ["bcombat_suppression_level", 0], 0, "heard gunfire must not suppress the squadmate"] call BCT_assertEqual;

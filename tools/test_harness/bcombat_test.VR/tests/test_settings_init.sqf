@@ -35,6 +35,7 @@ if (isDedicated) then {
 // Perception events moved from suppression penalties to alertness.
 [bcombat_alert_contact, 25, "bcombat_alert_contact default should be 25"] call BCT_assertEqual;
 [bcombat_alert_casualty, 25, "bcombat_alert_casualty default should be 25"] call BCT_assertEqual;
+[bcombat_alert_noise, 10, "Leader noise default"] call BCT_assertEqual;
 [bcombat_alert_gunfire, 8, "bcombat_alert_gunfire default should be 8"] call BCT_assertEqual;
 {
 	[isNil _x, format ["removed %1 setting should be nil", _x]] call BCT_assertTrue;

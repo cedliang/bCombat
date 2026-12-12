@@ -857,7 +857,7 @@ private _catAlertnessAdv = ["bCombat Advanced", "Alertness"];
 [
 	"bcombat_alert_noise",
 	"SLIDER",
-	["Gunfire / Distant Explosion Alertness", "Alertness when a group leader hears enemy gunfire, or a soldier hears an explosion 30 to 100 m away."],
+	["Gunfire / Distant Explosion Alertness", "Alertness when a group leader hears enemy gunfire, or a soldier hears an explosion 30 to 100 m away. For gunfire the larger of this and background gain counts. Zero disables the leader notice and its crouch window."],
 	_catAlertnessAdv,
 	[0, 100, 10, 0],
 	1
@@ -866,7 +866,7 @@ private _catAlertnessAdv = ["bCombat Advanced", "Alertness"];
 [
 	"bcombat_alert_gunfire",
 	"SLIDER",
-	["Background Gunfire Alertness", "Alertness an AI soldier gains from an ordinary enemy rifle shot heard right beside him, whether or not it was aimed at him. Shots from his own side, his own included, give half. Farther shots give less (falling to nothing at the edge of hearing range), louder calibres more, and shots heard within a second count once. A sustained firefight keeps soldiers alert this way; it opens no crouch window."],
+	["Background Gunfire Alertness", "Alertness an AI soldier gains from an ordinary enemy rifle shot heard right beside him, whether or not it was aimed at him. Shots from his own side, his own included, give half. Farther shots give less (falling to nothing at the edge of hearing range), louder calibres more, and shots heard within a second count once. A sustained firefight keeps soldiers alert this way; it opens no crouch window. Zero leaves the separate leader notice available."],
 	_catAlertnessAdv,
 	[0, 50, 8, 1],
 	1

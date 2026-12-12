@@ -94,12 +94,15 @@ bcombat_fnc_gunfire_excess = {
 bcombat_fnc_gunfire_raise = {
 	params ["_unit", "_shooter", "_raise"];
 	if (_raise <= 0) exitWith { false };
+	// A friendly report gives no new directional information, even if another enemy is known.
+	if (isNull _shooter) exitWith { [_unit, _raise, "gunfire", [], -1] call bcombat_fnc_alert_raise };
 	([_unit, _shooter] call bcombat_fnc_get_threat_anchor) params ["_ok", "_anchorASL", "_error"];
 	[_unit, _raise, "gunfire", [[], _anchorASL] select _ok, [-1, _error] select _ok] call bcombat_fnc_alert_raise
 };
 
 bcombat_fnc_hearing_leader = {
 	params ["_listener", "_unit", "_bullet", "_pos", "_posDist"];
+	private _notice = 0;
 	private _prec = [_listener, _unit] call bcombat_fnc_knprec;
 
 	if (bcombat_debug_enable && { 60 in bcombat_debug_levels }) then {
@@ -123,8 +126,8 @@ bcombat_fnc_hearing_leader = {
 
 		// Heard gunfire alerts the leader: a crouch window and alertness, no suppression.
 		if (_listener getVariable ["bcombat_suppression_level", 0] < 5 && { bcombat_alert_noise > 0 }) then {
-			// The anchor is what the reveal above left the leader knowing, never the shooter's true position.
-			[_listener, _unit, bcombat_alert_noise] call bcombat_fnc_gunfire_raise;
+			// The posture window is independent of the strongest report in this second.
+			_notice = bcombat_alert_noise;
 			[_listener, 10, 0, 0, time + 5 + random 10, time + 30 + random 30, objNull] call bcombat_fnc_fsm_trigger;
 		};
 
@@ -141,6 +144,7 @@ bcombat_fnc_hearing_leader = {
 			};
 		};
 	};
+	_notice
 };
 
 // A shot or a grenade heard: raises the alertness of every local AI soldier within earshot (the shooter's enemies in
@@ -166,14 +170,18 @@ bcombat_fnc_soundalert = {
 		if ([_x] call bcombat_fnc_is_ai_unit && { _x checkAIFeature "HEARING" }) then {
 			private _posDist = _pos distance _x;
 			private _hostile = [_x, _unit] call bcombat_fnc_is_enemy;
+			private _notice = if (_hostile && { _x == leader _x }) then {
+				[_x, _unit, _bullet, _pos, _posDist] call bcombat_fnc_hearing_leader
+			} else { 0 };
 			if (_kind == "gunshot") then {
-				private _gain = [_posDist, _maxdist, _loudness, _hostile] call bcombat_fnc_gunfire_gain;
+				private _background = [_posDist, _maxdist, _loudness, _hostile] call bcombat_fnc_gunfire_gain;
+				private _gain = _background max _notice;
 				if (_gain > 0) then {
 					[_x, [objNull, _unit] select _hostile, [_x, _gain] call bcombat_fnc_gunfire_excess] call bcombat_fnc_gunfire_raise;
 				};
-			};
-			if (_hostile && { _x == leader _x }) then {
-				[_x, _unit, _bullet, _pos, _posDist] call bcombat_fnc_hearing_leader;
+			} else {
+				// The grenade relay's leader notice is separate from the gunshot window.
+				if (_notice > 0) then { [_x, _unit, _notice] call bcombat_fnc_gunfire_raise; };
 			};
 		};
 	} forEach _units;

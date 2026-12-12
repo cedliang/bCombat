@@ -100,6 +100,8 @@ isNil {
 [_actualAlert, bcombat_alert_casualty, 0.5, "duplicate (enemy, cause) entries should be deduplicated and applied once"] call BCT_assertNear;
 [_actualLevel, 0, "a casualty must not add suppression"] call BCT_assertEqual;
 
+[isNil { _unit getVariable "bcombat_alert_gunfire_window" }, "Casualties do not consume a gunfire window"] call BCT_assertTrue;
+
 // 8. bcombat_danger_max_distance filtering: 300m event rejected at 100m cap, accepted when disabled (-1).
 private _farPos = [2500, 2000, 0];
 bcombat_danger_max_distance = 100;

@@ -242,7 +242,9 @@ isNil {
 	call _clear;
 	[_member, objNull, getPosATL _member, 450, 1] call bcombat_fnc_soundalert;
 	_g5f pushBack [[_member] call bcombat_fnc_alertness, [_unit] call bcombat_fnc_alertness];
+	[[_member] call bcombat_fnc_alert_source, ["gunfire", [], -1], "Own shots cannot borrow a known enemy position"] call BCT_assertEqual;
 };
+[(_g5f select 0) select 1, ["gunfire", [], -1], "Friendly reports supply no fix"] call BCT_assertEqual;
 (_g5f select 0) params ["_fAlert", "_fSource"];
 private _fExpect = [_distM, 450, bcombat_alert_gunfire_friendly] call _expect;
 [_fAlert, _fExpect, 0.05, format ["G5: a friendly shot should give the friendly weight (expected %1)", _fExpect]] call BCT_assertNear;
@@ -267,6 +269,26 @@ isNil {
 };
 [_g5 select 0, 0, "G6: a soldier whose hearing is disabled should not be alerted by gunfire"] call BCT_assertEqual;
 [_g5 select 1, 0, "G6: bcombat_alert_gunfire = 0 should raise no alertness"] call BCT_assertEqual;
+// Force only pre-reveal uncertainty. Use the live leader and the real relay handler.
+isNil {
+	private _original = [bcombat_fnc_knprec, bcombat_alert_noise, bcombat_alert_gunfire];
+	bcombat_fnc_knprec = { 10 };
+	{
+		_x params ["_bgGain", "_notice", "_expected", "_kind"];
+		call _clear;
+		bcombat_alert_noise = _notice;
+		bcombat_alert_gunfire = _bgGain;
+		[_enemy, objNull, getPosATL _unit, 50, 1, _kind] call bcombat_fnc_soundalert;
+		[(_unit getVariable ["bcombat_alert", []]) param [0, 0], _expected, 0.01, format ["One hearing contribution for %1", _x]] call BCT_assertNear;
+		[[_unit] call bcombat_fnc_suppression_is_active, _notice > 0, "Only leader notice supplies posture"] call BCT_assertEqual;
+		if (_kind == "grenade") then {
+			[isNil { _unit getVariable "bcombat_alert_gunfire_window" }, "Grenades do not consume the gunfire window"] call BCT_assertTrue;
+		};
+	} forEach [[8,10,10,"gunshot"],[8,0,8,"gunshot"],[0,10,10,"gunshot"],[0,0,0,"gunshot"],[16,10,16,"gunshot"],[16,10,10,"grenade"]];
+	bcombat_fnc_knprec = _original select 0;
+	bcombat_alert_noise = _original select 1;
+	bcombat_alert_gunfire = _original select 2;
+};
 call _clear;
 [[_member, _friend]] call BCT_cleanup;
 
