@@ -16,8 +16,11 @@
 bcombat_cover_stay_bonus = 20;
 // The best score a cover candidate can reach with a threat anchor: full-height hard cover (55) with a sheltered
 // approach (8). The direction term cannot add to it while bcombat_cover_forward_weight <= 1, because a candidate
-// never gains more metres along the heading than it costs in travel. The search runs only when the best option that
-// does not move scores below this.
+// never gains more metres along the heading than it costs in travel. The path term's give-back for a sheltered run
+// can lift an advancing soldier's forward run a few points above it (bcombat_fnc_cover_path_term); the ceiling stays,
+// so held cover is kept without a search. Raising it made a crouched soldier behind cover (his stay scored as low
+// cover, 65) search on every pass, and the throttled searches return before the stay's ducking posture is applied. The
+// search runs only when the best option that does not move scores below this.
 bcombat_cover_score_ceiling = 63;
 
 // The [name, score, ...] entry of _options with the highest score; the earlier one wins a tie. [] for none.
