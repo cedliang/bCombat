@@ -172,7 +172,7 @@ isNil {
 	_s1 setVariable ["bcombat_suppression_time", time];
 	[_s1, _f1, getPosATL _f1, 1.5, _round] call bcombat_fnc_bullet_incoming;
 	_f3Friendly = _s1 getVariable ["bcombat_fire_bearing", []];
-	[_s1, _e1, getPosATL _e1] call bcombat_fnc_bullet_incoming;
+	[_s1, _e1, getPosATL _e1, 1.5] call bcombat_fnc_bullet_incoming;
 	_f3Cause9 = _s1 getVariable ["bcombat_fire_bearing", []];
 	[_s1, _e1, objNull, 120] call bcombat_fnc_fire_bearing_record;
 	_f3Null = _s1 getVariable ["bcombat_fire_bearing", []];
@@ -182,7 +182,7 @@ isNil {
 	_s1 setVariable ["bcombat_fire_bearing", nil];
 };
 [_f3Friendly isEqualTo [], "F3: a friendly shooter's live round should record nothing"] call BCT_assertTrue;
-[_f3Cause9 isEqualTo [], "F3: a pass without a projectile (Cause 9) should record nothing"] call BCT_assertTrue;
+[_f3Cause9 isEqualTo [], "F3: a pass without a projectile should record nothing"] call BCT_assertTrue;
 [_f3Null isEqualTo [], "F3: a null projectile should record nothing"] call BCT_assertTrue;
 [(_f3Enemy param [3, objNull]) isEqualTo _e1, "F3: control: an enemy's live round should record"] call BCT_assertTrue;
 
