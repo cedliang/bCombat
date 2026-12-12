@@ -64,6 +64,7 @@ Checked against `master` @ `d25a065` (release 1.22): the code, `changelog.txt` a
 | D4 `reveal` audit | ⏳ Open | — |
 | D5 Native suppression | ⏳ Open | T9 composes the two models |
 | D6 Dice → dispositions | ⏳ Started (1.20, E6) | Boldness is read by E6 and by A8's hold exit. 55 `random` calls remain in `lib/` |
+| D7 Morale decay tuning | ⏳ Open (Cedric, December 2026) | Dedicated tuning pass on how alertness and suppression decay: a hold before decay starts, refreshed by events, and other curves and rates |
 | E1 Peek rhythm | ⏳ Partly done (1.20, E6) | E6 shifts along cover in lulls. Open: burst → duck → shift under fire, and ducking to reload |
 | E2 Friendly LOF prevention | ⏳ Open | T7 stays opt-in. §8 Q5 |
 | E3 Covering fire | ⏳ Started (E6 in 1.20, A8 in 1.22) | A groupmate's fire raises the score of a lull burst (E6), and a covered rejoin waits for a squadmate's fire (A8). Nothing requests covering fire yet |
@@ -1408,6 +1409,19 @@ The proposal keeps the split clean. Near misses stay suppression, unchanged. Any
 - Add hysteresis to every binary decision (peek, hold, smoke). Variety comes from *who the soldier is*, not from coin flips on every bullet.
 
 ---
+
+#### D7. Morale decay tuning: alertness and suppression — ★★ · M · Med
+- **Origin**: Cedric, 12 December 2026, during the A12/F1/F2 playtest ("a cooldown before alertness begins to decay, and that cooldown is refreshed by certain events … explore decay rates. Same for suppression").
+- **Today (code)**:
+  - **Alertness** (D1, `lib/fsm.sqf`) decays from the moment it is raised, with a fixed 30 s half-life (`bcombat_alert_half_life`). It is decayed on read, with no hold. The playtest shows it near 0 for most of a firefight (D1's background-gunfire follow-up).
+  - **Suppression** (`bcombat_fnc_suppression_recover`, `lib/suppression.sqf`) recovers on a 1 Hz tick from about 1 s after the last event. The rate is proportional to the headroom (`bcombat_penalty_recovery` × (100 − level)/100 × skill × health), floored at 1 point/s, and scaled by cover context (`bcombat_fnc_suppression_recovery_factor`). About 100 → 0 in 100 s at defaults. The stance window's timeouts decay separately.
+- **Proposal**: a dedicated tuning pass, measured rather than guessed, for both values:
+  - a **hold before decay** starts, refreshed by chosen events (for alertness: gunfire heard, contact, a casualty; for suppression: a near miss, a hit);
+  - **curves**: exponential (today's alertness), linear, or proportional with a floor (today's suppression), each with its own rate;
+  - per-unit variation through the D6 dispositions instead of dice, if that reads better.
+- **Constraint (D1's settled meaning)**: suppression's acute penalty must keep outweighing any alertness gain. Alertness only rises from danger signals and never falls from being shot at.
+- **Dependencies**: after D1's background-gunfire follow-up, which changes what feeds alertness. Should precede final press tuning (A12 part 2, B4) and A4, whose trigger is alertness. D2 (`courage` for suppression resistance) touches the same recovery code.
+- **How to verify**: per-soldier traces of both values through `bench_lull` and `bench_attack` fights (the overlay shows `sup N alert N`), A/B on idle, shots, exposure and survivors, and a playtest read of whether squads stay switched-on through a fight and settle after it.
 
 ### Theme E — Firing behaviour
 
