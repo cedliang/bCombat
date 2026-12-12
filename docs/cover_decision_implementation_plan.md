@@ -1,25 +1,36 @@
 # One cover decision for bCombat
 
-**Implementation plan · 12 December 2026 · Partial implementation on `codex/unified_cover_decision`**
+**Implementation plan · 12 December 2026 · Implemented on `codex/unified_cover_decision` · 13 December 2026**
 
-## Resume here
+## Implementation handoff
 
-Checkpoint from planning revision `fe0219f`. The numbered instructions below preserve the original plan. The checkpoint roadmap records the detour evidence under A12 and the scoring changes under B4 and A7. No release or human playtest is claimed.
+The five increments below are on the branch. The [checkpoint roadmap](checkpoint_roadmap_2026_12.md) records the focused comparisons and limitations under each item. The original instructions from planning revision `fe0219f` follow this handoff.
 
-| Section | Commits | State at hand-off |
+| Section | Commits | Outcome |
 | --- | --- | --- |
-| 1 | `cb10066`, `a268fbd` | Extraction and shared scoring implemented. HEMTT and harness self-test passed. `cover_decide`, `cover_intents`, `cover_path` and `evasive_cover` passed 10/10 each (081cd44a). Review the score comparison below. |
-| 2 | `8898173`, `e159bbf` | Engine probes, leg classifier and one delayed reactive reconsideration implemented. The perceived contact helpers from §3 were needed here. HEMTT and self-test passed. Live verification and comparison still open. |
-| 3a | `82f4c1d` | Hearing split into gain, window, application and leader handling. Event kind is explicit. Check parity before starting §3b. The old double gain and friendly anchor are intentionally still present here. |
-| 3b, 4, 5 | Pending | Resume with hearing semantics, then morale and the opt-in pilot. Keep mechanical and behavioural work in separate commits. |
+| 1 · B4, A7 | `cb10066`, `a268fbd` | One comparison for Stay, Continue, Press and eligible destinations. Route shelter and engagement are terms of the compared score. Explicit orders and mission locks still decide eligibility. |
+| 2 · A12 | `8898173`, `e159bbf`, `cc1ace2` | Confirmed wall and building detours beyond +5 m. Require sustained displacement toward the attack objective. Allow one reactive reconsideration after release. Delay stationary reissue on an accepted leg still waiting to start. |
+| 3 · D1 | `82f4c1d`, `bad5c34` | One gunshot gain per listener with strongest-report coalescing. Friendly sound contributes no enemy fix. Perceived contact validation landed with §2 for the retry. |
+| 4 · D7 | `b242d55`, `24da22d`, `fcb0182`, `fe587da`, `b770ee4` | Raw gains, 30 s half-life and suppression recovery preserved. Approved effective minimum of 20 for a precise nearby fix. The test harness records live samples for offline replay. The CSV header fix preserved 160 scripted rows and 7,968 live replay rows. Missing fields in older decision logs use −1. |
+| 5 · A4 | `59126cc` | Experimental contact cover defaults off. A low fence often led to a hold without hiding the soldier at chest height. Progress fell in the pilot. |
 
-**Recorded decision for §4.** Cedric accepted the recommendation on 12 December. Keep alert gains, the 30 s half-life and suppression accumulation and recovery unchanged. Apply a temporary effective alertness minimum of 20 for a live, non-ignored, precisely perceived enemy within 150 m, age in [0,10) s and error at most max(2 m, 20% of perceived range). Keep raw decay independent, respect disabled contact gain and use the same effective read for scoring and display. A scripted example starting at 25 produced 6.25 after 60 quiet seconds, about 7 with a 5 s hold and 20 with the floor while watching. The full timeline harness and in-game evidence in §4 remain to be done. Keep §5 off by default.
+**Verification.** HEMTT check and build, harness self-test and the full dedicated server + HC run `3e8fa388` passed. All 51 tests ran, including `test_hc_locality`. Zero script errors. The RPT contains the same startup warnings about `a3_characters_f` and two animation loops as master. An initial initiative target hand-back assertion failed once. It passed unchanged in ten fresh HC runs alongside locality, hearing and initiative guards (`6787805a`) and in the final suite. Its cause remains unconfirmed.
 
-**First verification steps.** Check for completed local logs before rerunning. The jobs below were still queued or running when work paused. Report directories are local under `.hemttout/test/ab/<id>/`. Only use complete reports with clean run health.
+**Comparison.** Each report ID refers to a local `.hemttout/test/ab/<id>/report.md` beside `rows.csv` and container logs. The full default comparison `37ddeb98` ran all 14 benchmarks against master `15b4984` with no fixture or script errors. It includes the three original changes from `51210bc`. The earlier aborted run `defda977` hit missing fields in the diagnostic reader and is excluded. The optional contact feature was off outside its explicit on/off trials.
 
-1. Inspect `/tmp/bc-piece2.out` and `/tmp/bc-3a.out` and their matching `.rpt` files. If incomplete, rebuild then run `python3 tools/run_tests.py --no-build --hc -k attack_cover,hc_locality` and `python3 tools/run_tests.py --no-build -k alertness,danger_queue,settings_init,mp_hearing --hc`. Diagnose failures before proceeding. Repeat changed live cases ten times.
-2. Scoring A/A `213d1df4` completed. Check `6a2ba603` (`/tmp/bc-score.log`, integrated input against the §1 working build, six repeats including advance, evasive and halt). Review loose-pass posture, arrival, exposure and progress. Detour and takeover probes `e59731d0` and `b43f70e6` completed. Check movement A/A `824d9e0b` (`/tmp/bc-drag-aa.log`). **Still to run** `python3 tools/run_tests.py ab --base 8898173 --head e159bbf -k attack,detour --repeat 4 -j 12` against that A/A. Record results under the roadmap items.
-3. Continue §3b using the helper in `lib/geometry.sqf`. Complete the remaining section-specific tests and comparisons, full HC suite and master A/B below. The original request authorises committing each piece and pushing this branch. No merge requested.
+The single full run suggested a drop in normal progress (66.70 → 44.35 m) and higher loose-pass idle time (3.02 → 7.67 s). Neither repeated across six sets of `--scenario advance_normal,choice_loose_pass`. Both follow-ups completed without fixture or script errors.
+
+| Measure | Master against itself (`8e47db28`) | Master against `59126cc` (`4b7e35f4`) |
+| --- | --- | --- |
+| Normal advance, metres | 51.53 → 55.18 | 58.30 → 59.75 |
+| Normal advance with damage, metres | 74.66 → 67.05 | 64.83 → 66.52 |
+| Normal idle fraction | 0.37 → 0.31 | 0.28 → 0.32 |
+| Loose-pass idle seconds | 6.25 → 4.45 | 4.59 → 3.98 |
+| Loose-pass protected fraction | 0.71 → 0.70 | 0.74 → 0.80 |
+
+These runs do not establish an overall progress benefit. They also leave the opt-in contact trial's separate slowdown unresolved.
+
+**Next step.** Playtest the branch with default settings. Check slow attack starts, wall and building detours, normal advances, player Engage and STOP, and quiet contact followed by loss of sight. Separately turn on Contact Cover to compare low and tall cover along the same route. Keep the pilot disabled by default pending a usable protection gain without stalling. SP, hosted MP, Zeus, JIP and UI still need the [manual release matrix](refactor_roadmap.md#L22). No human playtest or release is claimed.
 
 ## Original scope
 
@@ -29,10 +40,10 @@ Start from `playtest/alert-route-drag` at `51210bc`, copied to `codex/alert_rout
 
 | Order | Roadmap | Deliverable | Evidence before accepting |
 | --- | --- | --- | --- |
-| 1 | [B4](checkpoint_roadmap_2026_12.md#L1198), [A7](checkpoint_roadmap_2026_12.md#L504), [A12](checkpoint_roadmap_2026_12.md#L691) | Shared snapshot, candidate scores, bounded evaluation and one winner | Parity fixtures for extraction, regression tests and A/B for scoring changes |
-| 2 | [A12 follow-up](checkpoint_roadmap_2026_12.md#L700) | Distinguish route detours from lost movement, then reconsider once | Engine probe, paired detour and displacement cases, A/B |
-| 3 | [D1 follow-up](checkpoint_roadmap_2026_12.md#L1441) | One hearing contribution per event and separate evidence for direction | Event arithmetic, locality tests, A/B for the leader change |
-| 4 | [D7](checkpoint_roadmap_2026_12.md#L1508) | Isolated morale curves, traces, a design decision and measured tuning | Baseline parity, maintainer decision, then A/B and playtest for selected changes |
+| 1 | [B4](checkpoint_roadmap_2026_12.md#L1233), [A7](checkpoint_roadmap_2026_12.md#L513), [A12](checkpoint_roadmap_2026_12.md#L673) | Shared snapshot, candidate scores, bounded evaluation and one winner | Parity fixtures for extraction, regression tests and A/B for scoring changes |
+| 2 | [A12 follow-up](checkpoint_roadmap_2026_12.md#L673) | Distinguish route detours from lost movement, then reconsider once | Engine probe, paired detour and displacement cases, A/B |
+| 3 | [D1 follow-up](checkpoint_roadmap_2026_12.md#L1454) | One hearing contribution per event and separate evidence for direction | Event arithmetic, locality tests, A/B for the leader change |
+| 4 | [D7](checkpoint_roadmap_2026_12.md#L1559) | Isolated morale curves, traces, a design decision and measured tuning | Baseline parity, maintainer decision, then A/B and playtest for selected changes |
 | 5 | [A4](checkpoint_roadmap_2026_12.md#L419) | Opt-in contact cover through the same decision | Mission guards, outcome fixtures, A/B and human go/no-go |
 
 Finish 1 before 2. Work on 3 can be isolated from movement, but integrate it before measuring 4. Start 5 only after 4 has a recorded decision, which may be to retain baseline rates. Use a separate reviewable change for each mechanical extraction and each behaviour change. Do not commit, merge or push without instruction.
@@ -49,7 +60,7 @@ Read [project instructions](../AGENTS.md), [SQF conventions](../addons/main/AGEN
 
 ## 1. Consolidate cover utility
 
-**Starting point.** [evasive_cover](../addons/main/lib/suppression.sqf#L149) constructs options and handles posture, caching, search and dispatch. [utility.sqf](../addons/main/lib/utility.sqf#L26) supplies the comparison, drive, pressure and Press curves. [find_cover_pos](../addons/main/lib/cover.sqf#L792) selects one destination using two rankings. Its Fight comparison retains `_bestFinal` internally but exports `_bestScore` without the Fight adjustment. The [63 shortcut](../addons/main/lib/suppression.sqf#L279) can also discard a move scoring 69 against a Stay of 65. The previous attempt to raise the shortcut lost ducking on throttled calls. See the [recorded regression](checkpoint_roadmap_2026_12.md#L526).
+**Starting point.** [evasive_cover](../addons/main/lib/suppression.sqf#L149) constructs options and handles posture, caching, search and dispatch. [utility.sqf](../addons/main/lib/utility.sqf#L26) supplies the comparison, drive, pressure and Press curves. [find_cover_pos](../addons/main/lib/cover.sqf#L792) selects one destination using two rankings. Its Fight comparison retains `_bestFinal` internally but exports `_bestScore` without the Fight adjustment. The [63 shortcut](../addons/main/lib/suppression.sqf#L279) can also discard a move scoring 69 against a Stay of 65. The previous attempt to raise the shortcut lost ducking on throttled calls. See the [recorded regression](checkpoint_roadmap_2026_12.md#L540).
 
 ### 1a. Extract without changing behaviour
 
@@ -66,7 +77,7 @@ Read [project instructions](../AGENTS.md), [SQF conventions](../addons/main/AGEN
 4. Keep the existing cover tuple `[posAGL, object, type, meta]` and `find_cover_pos` wrapper for callers needing just a destination. Share an internal candidate collector and evaluator with the reactive caller. Keep grouping, occupancy, floor separation, reservations, hard/soft cover restrictions, blacklist, building low-slot alternative and terrain fallback. Keep the indoor/outdoor type and coordinate conversions. No per-candidate HashMap allocation for diagnostics in the inner geometry loops. Retain cheap components for shortlisted candidates.
 5. Retain `bcombat_cover_decision`'s first five fields for [debug](../addons/main/lib/debug.sqf#L195), tests and [bench_attack](../tools/test_harness/bcombat_test.VR/bench/bench_attack.sqf). Append a compact explanation when debugging. Include trigger, winner key, runner-up, unrounded terms, budget use, rejected/unmeasured reasons and actual dispatch outcome. Keep a single best-cover summary for existing readers. No per-bullet history. Preserve the public `bcombat_evasive_cover` cache layout including index 6 for the posture deadline.
 
-**Exit 1a.** Deterministic fixtures match the input revision, including known anomalies. Retain the old comparator only for the extraction. Remove it when 1b replaces it. Capture search time and counts on the same fixtures before and after extraction as a narrow [H5](checkpoint_roadmap_2026_12.md#L1837) check. Avoid expanding B4 or adding caching without measured need.
+**Exit 1a.** Deterministic fixtures match the input revision, including known anomalies. Retain the old comparator only for the extraction. Remove it when 1b replaces it. Capture search time and counts on the same fixtures before and after extraction as a narrow [H5](checkpoint_roadmap_2026_12.md#L1905) check. Avoid expanding B4 or adding caching without measured need.
 
 ### 1b. Make one comparison authoritative
 
@@ -148,7 +159,7 @@ The halt adapter requests destination candidates only. It keeps its own no-move 
 
 ## 4. Make morale evolution measurable, then decide its shape
 
-**Scope.** The [D7 brief](checkpoint_roadmap_2026_12.md#L1508) explicitly reserves the curve choice for a design discussion with Cedric. The deliverable before that decision is a trace, an executable comparison of candidate curves outside production and a recommendation. Keep current gameplay defaults until that choice is recorded. A decision to retain them is a valid outcome. Keep harness experiments out of the shipped addon.
+**Scope.** The [D7 brief](checkpoint_roadmap_2026_12.md#L1559) explicitly reserves the curve choice for a design discussion with Cedric. The deliverable before that decision is a trace, an executable comparison of candidate curves outside production and a recommendation. Keep current gameplay defaults until that choice is recorded. A decision to retain them is a valid outcome. Keep harness experiments out of the shipped addon.
 
 ### 4a. Establish the baseline and explore alternatives
 
@@ -171,7 +182,7 @@ The halt adapter requests destination candidates only. It keeps its own no-move 
 
 ## 5. Offer Fight cover on fresh contact
 
-**Pilot scope.** [A4](checkpoint_roadmap_2026_12.md#L419) and [question 1](checkpoint_roadmap_2026_12.md#L2029) leave the default open. Start with one global CBA checkbox `bcombat_allow_contact_cover`, default **off**, under the existing Cover feature category. This is a proposed trial, not a release-default decision. AI-led on-foot subordinates in COMBAT following a moving formation only. Exclude leaders, player-led groups, independent `ATTACK` orders, halted groups and AWARE patrols for this increment. No contact-triggered group escalation, hidden enemy tracking, new cover mode or group threat cache.
+**Pilot scope.** [A4](checkpoint_roadmap_2026_12.md#L419) and [question 1](checkpoint_roadmap_2026_12.md#L2099) leave the default open. Start with one global CBA checkbox `bcombat_allow_contact_cover`, default **off**, under the existing Cover feature category. This is a proposed trial, not a release-default decision. AI-led on-foot subordinates in COMBAT following a moving formation only. Exclude leaders, player-led groups, independent `ATTACK` orders, halted groups and AWARE patrols for this increment. No contact-triggered group escalation, hidden enemy tracking, new cover mode or group threat cache.
 
 ### 5a. Build contact options through the shared evaluator
 
