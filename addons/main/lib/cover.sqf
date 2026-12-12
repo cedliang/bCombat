@@ -4,11 +4,8 @@
 // Threat-directional cover solver, occlusion-scored building cover,
 // and atomic floor-aware spatial cover reservations.
 
-// Cover intents. The solver scores every candidate for "evade": survive first, so full-height hard
-// cover wins. "fight" re-ranks the best candidates for a spot the soldier can fire from: full height earns no
-// premium over low cover, and a spot with a clear line of fire earns bcombat_cover_fight_engage_bonus. Without such
-// a spot the evade pick stands. "hold" (the halt posture) re-ranks the same way: a spot to fight from near
-// the slot; only its trigger and leash differ (lib/halt.sqf).
+// Every finalist keeps its protection. A verified firing opportunity adds 15 points,
+// reduced by the 10 points full-height protection already received.
 bcombat_cover_fight_full_discount = 10;
 bcombat_cover_fight_engage_bonus = 15;
 // At most this many finalists get the engage check (a FIRE ray and a VIEW check per stance).
@@ -32,13 +29,14 @@ bcombat_cover_slot_free = 8;
 // hold's line for badly suppressed) and free to fire. bCombat's own line-of-fire lock does not count: a new spot with its
 // own clear lane is the answer to it. Anything else keeps "evade", a pass of unknown distance included.
 bcombat_fnc_cover_reactive_intent = {
-	params ["_unit", "_hasAnchor", ["_proximity", -1], ["_trigger", ""]];
+	params ["_unit", "_hasAnchor", ["_proximity", -1], ["_trigger", ""], ["_suppression", -1]];
+	if (_suppression < 0) then { _suppression = _unit getVariable ["bcombat_suppression_level", 0]; };
 
 	if (
 		_hasAnchor
 		&& { _trigger != "hit" }
 		&& { _proximity > bcombat_cover_fight_min_pass }
-		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
+		&& { _suppression <= 25 }
 		&& { [_unit] call bcombat_fnc_may_open_fire }
 		&& { !([_unit] call bcombat_fnc_fire_locked_by_mission) }
 	) exitWith { "fight" };
@@ -209,12 +207,21 @@ bcombat_fnc_cover_score = {
 	private _vertical = _verticalWeight * _deltaZ;
 	private _slot = [_candASL, _formSlot] call bcombat_fnc_cover_slot_cost;
 	if !(_terms isEqualType 0) then {
-		{ _terms set _x; } forEach [
-			["base", _base], ["bonus", _extraBonus], ["travel", -_travelDist], ["exposure", -_extraExposure],
-			["direction", _direction], ["vertical", -_vertical], ["slot", -_slot]
-		];
+		private _values = [_base, _extraBonus, -_travelDist, -_extraExposure, _direction, -_vertical, -_slot];
+		if (_terms isEqualType []) then {
+			_terms append _values;
+		} else {
+			[_values, _terms] call bcombat_fnc_cover_terms;
+		};
 	};
 	_base + _extraBonus - _travelDist - _extraExposure + _direction - _vertical - _slot
+};
+
+// Keep the cheap terms compact through the geometry loops. Expand only the shortlist.
+bcombat_fnc_cover_terms = {
+	params ["_values", ["_terms", createHashMap]];
+	{ _terms set [_x, _values select _forEachIndex]; } forEach ["base", "bonus", "travel", "exposure", "direction", "vertical", "slot"];
+	_terms
 };
 
 // The path term: how sheltered the run to a spot is. The travel term prices every metre as if run in the open; the path
@@ -224,7 +231,7 @@ bcombat_fnc_cover_score = {
 // bcombat_fnc_find_cover_pos prices its best few finalists only (bcombat_cover_path_finalists). A run shorter than
 // bcombat_cover_path_min is not priced: the outdoor evaluator's sheltered-approach bonus covers its last metre.
 // The give-back never exceeds the travel term, but with an advance drive a sheltered forward run can net a few points
-// (at most bcombat_cover_forward_cap x bcombat_cover_path_shelter) above bcombat_cover_score_ceiling (lib/utility.sqf).
+// (at most bcombat_cover_forward_cap x bcombat_cover_path_shelter) above the protection and arrival bonuses.
 bcombat_cover_path_shelter = 0.6;
 bcombat_cover_path_min = 3;
 bcombat_cover_path_step = 4;
@@ -445,18 +452,19 @@ bcombat_fnc_building_position_eval = {
 			if (_roofHits isNotEqualTo []) then { _extraBonus = 10; };
 		};
 
-		private _score = [_unitASL, _slotASL, _threatASL, _hasAnchor, "hard", _heightClass, true, _extraBonus, _maxTravel > 0, _ctx] call bcombat_fnc_cover_score;
+		private _parts = [];
+		private _score = [_unitASL, _slotASL, _threatASL, _hasAnchor, "hard", _heightClass, true, _extraBonus, _maxTravel > 0, _ctx, _parts] call bcombat_fnc_cover_score;
 		if (_score > _bestScore) then {
 			_bestScore = _score;
-			_bestResult = [_slotAGL, _score, _heightClass];
+			_bestResult = [_slotAGL, _score, _heightClass, _parts];
 		};
 		if (_heightClass == "low" && { _score > (_bestLow param [1, 0]) }) then {
-			_bestLow = [_slotAGL, _score];
+			_bestLow = [_slotAGL, _score, _parts];
 		};
 	} forEach _positions;
 
 	if (isNil "_bestResult") exitWith { nil };
-	_bestResult pushBack _bestLow;
+	_bestResult insert [3, [_bestLow]];
 	_bestResult
 };
 
@@ -693,14 +701,15 @@ bcombat_fnc_cover_eval_outdoor = {
 
 		if (_class == "") then { continue; };
 
-		private _score = [_unitASL, _candASL, _threatASL, _hasAnchor, _class, _heightClass, false, _approachBonus, _maxTravel > 0, _ctx] call bcombat_fnc_cover_score;
+		private _parts = [];
+		private _score = [_unitASL, _candASL, _threatASL, _hasAnchor, _class, _heightClass, false, _approachBonus, _maxTravel > 0, _ctx, _parts] call bcombat_fnc_cover_score;
 		if (_score > _bestScore) then {
 			_bestScore = _score;
 			private _meta = createHashMapFromArray [
 				["class", _class],
 				["height", _heightClass],
 				["threatASL", _threatASL],
-				["score", _score]
+				["score", _score], ["parts", _parts]
 			];
 			_bestCandidate = [_candAGL, _obj, 2, _meta, _score];
 		};
@@ -761,7 +770,8 @@ bcombat_fnc_cover_find_defilade = {
 
 		private _candHighASL = [_candASL select 0, _candASL select 1, (_candASL select 2) + 1.35];
 		private _heightClass = ["low", "full"] select (terrainIntersectASL [_candHighASL, _threatASL]);
-		private _score = [_unitASL, _candASL, _threatASL, true, "hard", _heightClass, false, 0, false, _ctx] call bcombat_fnc_cover_score;
+		private _parts = [];
+		private _score = [_unitASL, _candASL, _threatASL, true, "hard", _heightClass, false, 0, _maxTravel > 0, _ctx, _parts] call bcombat_fnc_cover_score;
 
 		if (_score > _bestScore) then {
 			_bestScore = _score;
@@ -769,7 +779,7 @@ bcombat_fnc_cover_find_defilade = {
 				["class", "hard"],
 				["height", _heightClass],
 				["threatASL", _threatASL],
-				["score", _score]
+				["score", _score], ["parts", _parts]
 			];
 			_bestCandidate = [_candAGL, objNull, 2, _meta, _score];
 		};
@@ -780,14 +790,13 @@ bcombat_fnc_cover_find_defilade = {
 };
 
 // Threat-directional cover solver unifying buildings, outdoor hard/soft cover, and terrain defilade.
-// _intent: "evade" takes the best protected spot; "fight" re-ranks the best candidates for a spot the
-// soldier can fire from (see bcombat_cover_fight_full_discount), keeping the evade pick when there is none.
+// Destination-only queries share the reactive decision’s bounded measurements and final comparison.
 // Returns nil or [_posAGL, _obj, _kind, _meta] where _kind is 1 (building slot) or 2 (outdoor/terrain); _meta
 // names the intent and the stance the soldier could fire from there ("" if none, or not checked), and, with a threat
 // anchor, the winner's score by named term ("terms", see bcombat_fnc_cover_score).
 // _incoming is [] for a request, or [_threatInfo, _maxTravel, _ctx] for a reaction to incoming fire, where _ctx is
 // bcombat_fnc_cover_score's search context [_formSlot, _drive, _headASL].
-// Every evaluator's best lands in _finalists before the fight re-ranking: checks too costly for every candidate (the
+// Every evaluator's best lands in _finalists before path and engagement checks: checks too costly for every candidate (the
 // fight engage check and the path term) run on those few only.
 bcombat_fnc_find_cover_pos = {
 	params [
@@ -805,16 +814,24 @@ bcombat_fnc_find_cover_pos = {
 
 	private _pool = [_unit, _enemy, _r1, _r2, _area, _incoming] call bcombat_fnc_cover_collect;
 	if (_pool isEqualTo []) exitWith { nil };
-	[_unit, _enemy, _intent, _pool] call bcombat_fnc_cover_evaluate
+	private _stances = if (_intent in ["fight", "hold"] && { [_unit] call bcombat_fnc_may_open_fire } && { !([_unit] call bcombat_fnc_fire_locked_by_mission) }) then {
+		[_unit] call bcombat_fnc_cover_peek_stances
+	} else { [] };
+	private _options = [];
+	[_unit, _enemy, _intent, _pool, _options, _stances] call bcombat_fnc_cover_evaluate;
+	private _winner = [_options] call bcombat_fnc_utility_best;
+	if (_winner isEqualTo []) exitWith { nil };
+	_winner select 2
 };
 
 // Geometry is shared by destination-only requests and decisions with alternatives.
 bcombat_fnc_cover_collect = {
-	params ["_unit", "_enemy", "_r1", "_r2", "_area", "_incoming"];
+	params ["_unit", "_enemy", "_r1", "_r2", "_area", "_incoming", ["_snapshot", []]];
 	private _grp = group _unit;
 	private _p = getPosATL _unit;
-	private _unitASL = getPosASL _unit;
+	private _unitASL = if (_snapshot isEqualTo []) then { getPosASL _unit } else { _snapshot select 0 };
 	_incoming params [["_threatInfo", []], ["_maxTravel", 0], ["_ctx", []]];
+	if (_snapshot isNotEqualTo []) then { _threatInfo = _snapshot select 1; };
 	if (_threatInfo isEqualTo []) then {
 		_threatInfo = [_unit, _enemy] call bcombat_fnc_get_threat_anchor;
 	};
@@ -823,7 +840,7 @@ bcombat_fnc_cover_collect = {
 	private _buildingReach = _r2 min _maxTravel;
 
 	// Incoming reactions already compared the current position at the relevant body height.
-	private _curCover = if (_hasAnchor && { _incoming isEqualTo [] }) then {
+	private _curCover = if (_hasAnchor && { _snapshot isEqualTo [] } && { _incoming isEqualTo [] }) then {
 		[_unit, _threatASL, _enemy] call bcombat_fnc_unit_in_cover
 	} else {
 		[false, false, objNull, -1]
@@ -837,8 +854,7 @@ bcombat_fnc_cover_collect = {
 
 	private _reservations = [_grp] call bcombat_fnc_cover_blacklist_purge;
 	private _bestScore = 0;
-	private _bestRet = nil;
-	// Every evaluator's best (and each house's best low slot), as [score, result], for the fight re-ranking.
+	// Every evaluator's best (and each house's best low slot), as [score, result], in enumeration order.
 	private _finalists = [];
 
 	// 1. Enterable buildings (bounded to nearest 4 houses).
@@ -851,26 +867,25 @@ bcombat_fnc_cover_collect = {
 		{
 			private _eval = [_x, _unit, _enemy, _area, _threatInfo, _reservations, _buildingReach, _ctx] call bcombat_fnc_building_position_eval;
 			if (!isNil "_eval") then {
-				_eval params ["_slotAGL", "_score", "_heightClass", "_bestLow"];
+				_eval params ["_slotAGL", "_score", "_heightClass", "_bestLow", "_parts"];
 				private _house = _x;
 				private _slotRet = {
-					params ["_posAGL", "_slotScore", "_slotHeight"];
+					params ["_posAGL", "_slotScore", "_slotHeight", "_values"];
 					[_posAGL, _house, 1, createHashMapFromArray [
 						["class", "hard"],
 						["height", _slotHeight],
 						["threatASL", _threatASL],
-						["score", _slotScore]
+						["score", _slotScore], ["parts", _values]
 					]]
 				};
-				private _ret = [_slotAGL, _score, _heightClass] call _slotRet;
+				private _ret = [_slotAGL, _score, _heightClass, _parts] call _slotRet;
 				_finalists pushBack [_score, _ret];
 				// A window slot is where a soldier inside can fire from, so fight sees it even when an inner room wins.
 				if (_bestLow isNotEqualTo [] && { _heightClass == "full" }) then {
-					_finalists pushBack [_bestLow select 1, [_bestLow select 0, _bestLow select 1, "low"] call _slotRet];
+					_finalists pushBack [_bestLow select 1, [_bestLow select 0, _bestLow select 1, "low", _bestLow select 2] call _slotRet];
 				};
 				if (_score > _bestScore) then {
 					_bestScore = _score;
-					_bestRet = _ret;
 				};
 			};
 		} forEach _houses;
@@ -913,7 +928,6 @@ bcombat_fnc_cover_collect = {
 				_finalists pushBack [_score, _ret];
 				if (_score > _bestScore) then {
 					_bestScore = _score;
-					_bestRet = _ret;
 				};
 			};
 		} forEach _hardList;
@@ -930,7 +944,6 @@ bcombat_fnc_cover_collect = {
 					_finalists pushBack [_score, _ret];
 					if (_score > _bestScore) then {
 						_bestScore = _score;
-						_bestRet = _ret;
 					};
 				};
 			} forEach _bushes;
@@ -944,138 +957,104 @@ bcombat_fnc_cover_collect = {
 				_finalists pushBack [_defilade select 4, _ret];
 				if ((_defilade select 4) > _bestScore) then {
 					_bestScore = _defilade select 4;
-					_bestRet = _ret;
 				};
 			};
 		};
 	};
 
-	[_unitASL, _threatInfo, _maxTravel, _ctx, _r1 max _r2, _reservations, _finalists, _bestScore, if (isNil "_bestRet") then { [] } else { _bestRet }]
+	[_unitASL, _threatInfo, _r1 max _r2, _reservations, _finalists]
 };
 
+// Options are [kind, score, cover tuple, proposed posture]. The tuple's meta holds named terms,
+// measurement status and engagement stance. Press has no destination. Never sort the options themselves,
+// as their order is the tie rule. Return the two independent counts for the decision record.
 bcombat_fnc_cover_evaluate = {
-	params ["_unit", "_enemy", "_intent", "_pool"];
-	_pool params ["_unitASL", "_threatInfo", "_maxTravel", "_ctx", "_range", "_reservations", "_finalists", "_bestScore", "_bestRet"];
-	if (_bestRet isEqualTo []) exitWith { nil };
+	params ["_unit", "_enemy", "_intent", "_pool", "_options", "_stances"];
+	_pool params ["_unitASL", "_threatInfo", "_range", "_reservations", "_finalists"];
 	_threatInfo params ["_hasAnchor", "_threatASL"];
-
-	// The path term, on the finalists only. A finalist can gain at most the give-back for a fully sheltered run, so its
-	// score plus that bounds what it can reach: best bound first, and stop once no finalist left could beat the best
-	// priced so far. Past bcombat_cover_path_finalists runs priced, an unpriced finalist cannot win. Each priced
-	// finalist's term lands in its meta ("path": [term, exposed metres]).
-	private _priced = 0;
-	private _priceRun = {
-		params ["_ret"];
+	{
+		_x params ["_score", "_ret"];
 		private _meta = _ret select 3;
-		if (_meta getOrDefault ["path", []] isNotEqualTo []) exitWith { _meta get "path" };
-		if (_priced >= bcombat_cover_path_finalists) exitWith { [] };
+		_meta set ["terms", [_meta deleteAt "parts"] call bcombat_fnc_cover_terms];
+		_options pushBack ["cover", _score, _ret, ""];
+	} forEach _finalists;
+
+	private _fight = _hasAnchor && { _stances isNotEqualTo [] } && { _intent in ["fight", "hold"] };
+	private _order = [];
+	private _first = -1;
+	private _cheap = -1e6;
+	{
+		_x params ["_kind", "_score", "_ret"];
+		if (_kind == "press") then { continue };
+		private _meta = _ret select 3;
+		private _terms = _meta get "terms";
+		_meta set ["intent", _intent];
+		_meta set ["engage", ""];
+		_meta set ["path", []];
+		_terms set ["path", 0];
+		_terms set ["engage", 0];
+		private _len = _unitASL distance2D (_ret select 0);
+		private _route = _kind == "cover" && { _hasAnchor } && { _len >= bcombat_cover_path_min };
+		private _pathStatus = if (_kind == "cover") then { ["no anchor", "short"] select _hasAnchor } else { "no detour" };
+		_meta set ["routeStatus", [_pathStatus, "budget"] select _route];
+		_meta set ["engageStatus", ["ineligible", "budget"] select _fight];
+		if (!_route && { !_fight }) then { continue };
+		private _full = (_meta get "class") == "hard" && { (_meta get "height") == "full" };
+		private _gain = [0, bcombat_cover_fight_engage_bonus - ([0, bcombat_cover_fight_full_discount] select _full)] select _fight;
+		private _bound = _score + _gain + ([0, _len * bcombat_cover_path_shelter] select _route);
+		_order pushBack [_bound, -_forEachIndex, _gain];
+		if (_route && { _score > _cheap }) then {
+			_first = _forEachIndex;
+			_cheap = _score;
+		};
+	} forEach _options;
+
+	private _priced = 0;
+	private _checked = 0;
+	private _measure = {
+		params ["_option"];
+		private _ret = _option select 2;
+		private _meta = _ret select 3;
+		private _path = [_unitASL, AGLToASL (_ret select 0), _threatASL, _unit, _enemy] call bcombat_fnc_cover_path_term;
 		_priced = _priced + 1;
-		private _price = [_unitASL, AGLToASL (_ret select 0), _threatASL, _unit, _enemy] call bcombat_fnc_cover_path_term;
-		_meta set ["path", _price];
-		_price
+		_meta set ["routeStatus", "sampled"];
+		_meta set ["path", _path];
+		(_meta get "terms") set ["path", _path select 0];
+		_option set [1, (_option select 1) + (_path select 0)];
 	};
-	private _pathBound = {
-		params ["_ret"];
-		private _len = _unitASL distance2D (AGLToASL (_ret select 0));
-		[0, bcombat_cover_path_shelter * _len] select (_len >= bcombat_cover_path_min)
-	};
-	if (!isNil "_bestRet" && { _hasAnchor }) then {
-		// [bound, -index]: sorted high first, an earlier candidate wins a tie, as in the evaluators.
-		private _order = [];
-		{ _order pushBack [(_x select 0) + ([_x select 1] call _pathBound), -_forEachIndex]; } forEach _finalists;
-		_order sort false;
-		_bestScore = 0;
-		_bestRet = nil;
-		{
-			_x params ["_bound", "_negIdx"];
-			if (_bound <= _bestScore) then { break };
-			(_finalists select -_negIdx) params ["_score", "_ret"];
-			private _price = [_ret] call _priceRun;
-			if (_price isEqualTo []) then { break };
-			if (_score + (_price select 0) > _bestScore) then {
-				_bestScore = _score + (_price select 0);
-				_bestRet = _ret;
-			};
-		} forEach _order;
-	};
-
-	// Fight and hold: re-rank with no premium for full height. Only a spot the soldier could fire from, with nobody in its
-	// lane, may displace the evade pick, by earning the engage bonus; best first, so the first such spot wins. Scores here
-	// include the path term: the sort uses each finalist's bound (as above), and prices it when reached.
-	private _engage = "";
-	if (!isNil "_bestRet" && { _intent in ["fight", "hold"] } && { _hasAnchor }) then {
-		private _stances = [_unit] call bcombat_fnc_cover_peek_stances;
-		if (_stances isEqualTo []) exitWith {};
-		private _fightScore = {
-			params ["_score", "_ret"];
-			private _meta = _ret select 3;
-			private _full = (_meta getOrDefault ["class", ""]) == "hard" && { (_meta getOrDefault ["height", ""]) == "full" };
-			_score - ([0, bcombat_cover_fight_full_discount] select _full)
+	// Protect the best cheap route from speculative long runs. An unmeasured route still competes.
+	if (_first >= 0 && { bcombat_cover_path_finalists > 0 }) then { [_options select _first] call _measure; };
+	_order sort false;
+	private _blockers = [];
+	{
+		_x params ["", "_negIndex", "_gain"];
+		private _option = _options select (-_negIndex);
+		private _ret = _option select 2;
+		private _meta = _ret select 3;
+		if (_priced < bcombat_cover_path_finalists && { (_meta get "routeStatus") == "budget" }) then {
+			[_option] call _measure;
 		};
-		private _bestFinal = [_bestScore, _bestRet] call _fightScore;
-		// [fight score, -index]: sorted high first, an earlier candidate wins a tie, as in the evade loops.
-		private _keys = [];
-		{ _keys pushBack [(_x call _fightScore) + ([_x select 1] call _pathBound), -_forEachIndex]; } forEach _finalists;
-		_keys sort false;
-		private _blockers = [_unit, _range + bcombat_cover_fight_lane_length, _reservations] call bcombat_fnc_cover_lane_blockers;
-		private _checked = 0;
-		{
-			_x params ["_bound", "_negIdx"];
-			if (_checked >= bcombat_cover_fight_finalists || { _bound + bcombat_cover_fight_engage_bonus <= _bestFinal }) then { break };
-			(_finalists select -_negIdx) params ["_score", "_ret"];
-			private _posASL = AGLToASL (_ret select 0);
-			if ([_posASL, _threatASL, _blockers] call bcombat_fnc_cover_lane_blocked) then { continue };
-			private _price = [_ret] call _priceRun;
-			if (_price isEqualTo []) then { continue };
-			_score = _score + (_price select 0);
-			private _final = [_score, _ret] call _fightScore;
-			if (_final + bcombat_cover_fight_engage_bonus <= _bestFinal) then { continue };
-			_checked = _checked + 1;
-			// The full line to the threat, not the peek walk's 2.5 m probe: a crest or rock further out can stop the
-			// muzzle while the eye, a little higher, still sees over it.
-			private _stance = [_unit, _posASL, _threatASL, _enemy, _stances, -1] call bcombat_fnc_cover_spot_engage_stance;
-			if (_stance == "") then { continue };
-			_bestFinal = _final + bcombat_cover_fight_engage_bonus;
-			_bestRet = _ret;
-			_bestScore = _score;
-			_engage = _stance;
-		} forEach _keys;
-	};
-
-	if (!isNil "_bestRet") exitWith {
-		private _meta = _bestRet select 3;
-		if (_meta isEqualType createHashMap) then {
-			_meta set ["intent", _intent];
-			_meta set ["engage", _engage];
-			// The winner's score by named term, for the decision log. An evaluator's own bonus (a sheltered approach,
-			// a roof) is what the recomputed terms do not explain. Its "score", path term included, is what the cover
-			// decision weighs against staying and pressing on.
-			if (_hasAnchor) then {
-				private _terms = createHashMap;
-				private _sum = [
-					_unitASL, AGLToASL (_bestRet select 0), _threatASL, true, _meta getOrDefault ["class", "hard"],
-					_meta getOrDefault ["height", "low"], (_bestRet select 2) == 1, 0, _maxTravel > 0, _ctx, _terms
-				] call bcombat_fnc_cover_score;
-				_terms set ["bonus", (_meta getOrDefault ["score", _sum]) - _sum];
-				_terms set ["path", (_meta getOrDefault ["path", [0]]) select 0];
-				_meta set ["score", _bestScore];
-				_meta set ["terms", _terms];
-			};
+		if (!_fight || { _checked >= bcombat_cover_fight_finalists }) then { continue };
+		if (_checked == 0) then {
+			_blockers = [_unit, (_range max 8) + bcombat_cover_fight_lane_length, _reservations] call bcombat_fnc_cover_lane_blockers;
 		};
-		if (bcombat_debug_enable && { 30 in bcombat_debug_levels }) then {
-			private _msg = format ["bcombat_fnc_find_cover_pos() - FOUND: unit = %1, ret = %2, score = %3", _unit, _bestRet, _bestScore];
-			[_msg, 30] call bcombat_fnc_debug;
+		_checked = _checked + 1;
+		private _pos = AGLToASL (_ret select 0);
+		if ([_pos, _threatASL, _blockers] call bcombat_fnc_cover_lane_blocked) then {
+			_meta set ["engageStatus", "blocked"];
+			continue
 		};
-
-		_bestRet
-	};
-
-	if (bcombat_debug_enable && { 30 in bcombat_debug_levels }) then {
-		private _msg = format ["bcombat_fnc_find_cover_pos() - FAILED: unit = %1", _unit];
-		[_msg, 30] call bcombat_fnc_debug;
-	};
-
-	nil
+		private _stance = [_unit, _pos, _threatASL, _enemy, _stances, -1] call bcombat_fnc_cover_spot_engage_stance;
+		_meta set ["engageStatus", ["blind", "clear"] select (_stance != "")];
+		if (_stance == "") then { continue };
+		_meta set ["engage", _stance];
+		(_meta get "terms") set ["engage", _gain];
+		_option set [1, (_option select 1) + _gain];
+	} forEach _order;
+	{
+		if ((_x select 0) != "press") then { ((_x select 2) select 3) set ["score", _x select 1]; };
+	} forEach _options;
+	[_priced, _checked]
 };
 
 // The peek stances a soldier may use, as [stance, muzzle height, eye height]: crouch, then stand, unless a mission

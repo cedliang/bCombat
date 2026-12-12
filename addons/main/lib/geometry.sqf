@@ -60,7 +60,7 @@ bcombat_fnc_is_visible_head = {
 // Resolves the soldier's perceived threat eye position (ASL) without ever reading ground-truth enemy coordinates.
 // Returns [_hasAnchor, _threatEyeASL, _error].
 bcombat_fnc_get_threat_anchor = {
-	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
+	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]], ["_evidence", []]];
 	if (isNull _unit) exitWith { [false, [], 1000] };
 
 	private _target = _enemy;
@@ -70,6 +70,7 @@ bcombat_fnc_get_threat_anchor = {
 	if (isNull _target) exitWith { [false, [], 1000] };
 
 	([_unit, _target] call bcombat_fnc_get_target_knowledge) params ["_known", "_age", "_error", "_posASL"];
+	_evidence append [_target, _age];
 	if (!_known || { _posASL isEqualTo [] } || { _posASL isEqualTo [0, 0, 0] }) exitWith { [false, [], 1000] };
 	if (_age > 60) exitWith { [false, [], _error] };
 

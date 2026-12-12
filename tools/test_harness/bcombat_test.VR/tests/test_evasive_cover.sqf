@@ -111,7 +111,9 @@ _low setUnitPos "UP";
 [{ stance _low == "STAND" }, 3, 0.05] call BCT_waitUntil;
 _low setUnitPos "AUTO";
 isNil {
+	_low setVariable ["bcombat_move_to_cover_checktime", time];
 	[_low, _lowShooter] call _sendClosePass;
+	[!([_low] call bcombat_fnc_has_task), "Throttled posture cannot dispatch movement"] call BCT_assertTrue;
 	private _stay = _low getVariable ["bcombat_evasive_cover", []];
 	[_stay param [0, ""], "stay", "standing unit by low cover should choose posture in place"] call BCT_assertEqual;
 	[_stay param [4, ""], "Down", "low barrier should require a prone posture"] call BCT_assertEqual;

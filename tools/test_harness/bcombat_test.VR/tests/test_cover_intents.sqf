@@ -77,6 +77,11 @@ private _fight = ["fight"] call _solve;
 if (!isNil "_fight") then {
 	[(_fight select 3) getOrDefault ["engage", ""], "Up", "I3: fight should fire over the 0.88 m wall standing"] call BCT_assertEqual;
 	[(_fight select 3) getOrDefault ["intent", ""], "fight", "I3: the result should name the intent"] call BCT_assertEqual;
+	private _parts = (_fight select 3) get "terms";
+	private _total = 0;
+	{ _total = _total + _y; } forEach _parts;
+	[_parts get "engage", 15, "I3: the low spot earns its engagement benefit"] call BCT_assertEqual;
+	[_total, (_fight select 3) get "score", 0.001, "I3: published Fight terms must sum to the final score"] call BCT_assertNear;
 	private _lowASL = (AGLToASL (_fight select 0)) vectorAdd [0, 0, 0.6];
 	[[_threatASL, _lowASL, _sub, _enemy] call bcombat_fnc_is_hard_occluded, "I3: the fight spot should still be hard cover at 0.6 m"] call BCT_assertTrue;
 };

@@ -11,17 +11,8 @@
 // decide whose soldier it is, not what he prefers. How the winner is carried out (doMove or moveTo, the posture) is
 // left to the code that already does it.
 
-// Being in cover already is worth this much over reaching the same cover: no run, no arrival tolerance. At 20 a
-// protected stance or a protected destination always outscores a move (bcombat_cover_score_ceiling).
+// Stay and Continue already have the position or route, so neither pays for a new detour.
 bcombat_cover_stay_bonus = 20;
-// The best score a cover candidate can reach with a threat anchor: full-height hard cover (55) with a sheltered
-// approach (8). The direction term cannot add to it while bcombat_cover_forward_weight <= 1, because a candidate
-// never gains more metres along the heading than it costs in travel. The path term's give-back for a sheltered run
-// can lift an advancing soldier's forward run a few points above it (bcombat_fnc_cover_path_term); the ceiling stays,
-// so held cover is kept without a search. Raising it made a crouched soldier behind cover (his stay scored as low
-// cover, 65) search on every pass, and the throttled searches return before the stay's ducking posture is applied. The
-// search runs only when the best option that does not move scores below this.
-bcombat_cover_score_ceiling = 63;
 
 // The [name, score, ...] entry of _options with the highest score; the earlier one wins a tie. [] for none.
 bcombat_fnc_utility_best = {
@@ -89,36 +80,37 @@ bcombat_fnc_cover_drive = {
 
 // Pressure (0-1): see bcombat_cover_pressure_low. _incoming false is an explicit request to take cover.
 bcombat_fnc_cover_pressure = {
-	params ["_unit", "_incoming", "_trigger"];
+	params ["_unit", "_incoming", "_trigger", ["_suppression", -1]];
 
 	if (!_incoming || { _trigger == "hit" }) exitWith { 1 };
-	[_unit getVariable ["bcombat_suppression_level", 0], bcombat_cover_pressure_low, bcombat_cover_pressure_high] call bcombat_fnc_utility_ramp
+	if (_suppression < 0) then { _suppression = _unit getVariable ["bcombat_suppression_level", 0]; };
+	[_suppression, bcombat_cover_pressure_low, bcombat_cover_pressure_high] call bcombat_fnc_utility_ramp
 };
 
-// The value of carrying on rather than moving to cover, with _drive the drive left after pressure; see
-// bcombat_cover_press_drive.
+// Explicit inputs keep the curve independent of live events and clock reads.
+bcombat_fnc_cover_press_terms = {
+	params ["_drive", "_pressure", "_bold", "_alert", "_since"];
+	createHashMapFromArray [
+		["drive", _drive * bcombat_cover_press_drive],
+		["bold", _drive * bcombat_cover_press_bold * _bold],
+		["alert", _drive * bcombat_cover_press_alert * _alert / 100],
+		["commitment", _drive * bcombat_cover_press_hold * ((1 - _since / bcombat_cover_press_hold_time) max 0)],
+		["pressure", -bcombat_cover_press_pressure * _pressure]
+	]
+};
+
+bcombat_fnc_cover_press_score = {
+	params ["_terms"];
+	(_terms get "drive") + (_terms get "bold") + (_terms get "alert") + (_terms get "commitment") + (_terms get "pressure")
+};
+
 bcombat_fnc_cover_press_utility = {
 	params ["_unit", "_drive", "_pressure"];
-
-	private _push = 0;
-	if (_drive > 0) then {
-		private _bold = [_unit] call bcombat_fnc_initiative_disposition;
-		private _alert = ([_unit] call bcombat_fnc_alertness) / 100;
-		_push = _drive * (bcombat_cover_press_drive + bcombat_cover_press_bold * _bold + bcombat_cover_press_alert * _alert);
-		private _since = time - (_unit getVariable ["bcombat_cover_press_at", -1e6]);
-		_push = _push + _drive * bcombat_cover_press_hold * ((1 - _since / bcombat_cover_press_hold_time) max 0);
-	};
-	_push - bcombat_cover_press_pressure * _pressure
-};
-
-// Records the decision for the dev overlay and the debug log: [time, winner, [[name, score], ...], cover terms,
-// [drive, pressure]]. The cover terms are the best cover candidate's score by term, whether or not it won.
-bcombat_fnc_cover_decision_note = {
-	params ["_unit", "_winner", "_options", ["_terms", createHashMap], ["_inputs", []]];
-
-	private _scores = _options apply { [_x select 0, round (_x select 1)] };
-	_unit setVariable ["bcombat_cover_decision", [time, _winner, _scores, _terms, _inputs]];
-	[{ format ["cover decision unit=%1 -> %2 %3 inputs=%4 terms=%5", _unit, _winner, _scores, _inputs, _terms] }, 30] call bcombat_fnc_debug;
+	private _terms = [
+		_drive, _pressure, [_unit] call bcombat_fnc_initiative_disposition, [_unit] call bcombat_fnc_alertness,
+		time - (_unit getVariable ["bcombat_cover_press_at", -1e6])
+	] call bcombat_fnc_cover_press_terms;
+	[_terms] call bcombat_fnc_cover_press_score
 };
 
 // Read the current order before any voluntary decision. A planned step need not be an explicit move.
@@ -147,7 +139,8 @@ bcombat_fnc_cover_plan = {
 // The same precision gate applies to perceived positions and incoming fire bearings.
 bcombat_fnc_cover_anchor = {
 	params ["_unit", "_shooter", "_baseASL", "_incoming"];
-	private _anchor = [_unit, _shooter] call bcombat_fnc_get_threat_anchor;
+	private _evidence = [];
+	private _anchor = [_unit, _shooter, _evidence] call bcombat_fnc_get_threat_anchor;
 	_anchor params ["_hasAnchor", "_threatASL", "_error"];
 	// A rough bearing is adequate for general caution. Precise sidestepping needs a tighter lane.
 	if (_incoming && { _hasAnchor } && { _error > 2 max (0.2 * (_baseASL distance2D _threatASL)) }) then {
@@ -172,43 +165,85 @@ bcombat_fnc_cover_anchor = {
 		};
 	};
 
-	[_anchor, _fromBearing]
+	[_anchor, _fromBearing, _evidence]
 };
 
-// Compare the body heights available here and at the planned destination.
+// The snapshot belongs to one synchronous decision. Search, scoring and reporting share it.
+bcombat_fnc_cover_situation = {
+	params ["_unit", "_shooter", "_incoming", "_trigger", "_proximity", "_priority"];
+	private _plan = [_unit, _incoming] call bcombat_fnc_cover_plan;
+	_plan params ["_baseASL", "_command", "_inMotion", "_destination", "_mode", "_hasDestination", "_moving", "_explicit"];
+	([_unit, _shooter, _baseASL, _incoming] call bcombat_fnc_cover_anchor) params ["_anchor", "_bearing", "_evidence"];
+	_anchor params ["_placed", "_point", "_error"];
+	([_unit, _destination, _hasDestination, _point, _placed] call bcombat_fnc_cover_drive) params ["_raw", "_heading"];
+	private _suppression = _unit getVariable ["bcombat_suppression_level", 0];
+	private _pressure = [_unit, _incoming, _trigger, _suppression] call bcombat_fnc_cover_pressure;
+	private _drive = _raw * (1 - _pressure);
+	private _intent = if (_incoming) then {
+		[_unit, _placed && { !_bearing }, _proximity, _trigger, _suppression] call bcombat_fnc_cover_reactive_intent
+	} else { "evade" };
+	private _canMove = [_unit] call bcombat_fnc_can_move_to_cover
+		&& { _unit == leader _unit || { bcombat_cover_mode == 1 } }
+		&& { [_unit, _priority] call bcombat_fnc_owner_may_act };
+	private _last = _unit getVariable ["bcombat_move_to_cover_checktime", [-2, 0] select (!_incoming)];
+	private _search = if (!_canMove) then { "locked" } else { ["ready", "throttled"] select (time - _last <= 1) };
+	private _mission = toUpper (unitPos _unit);
+	private _canDuck = _unit checkAIFeature "SUPPRESSION"
+		&& { _mission == "AUTO" || { _mission == toUpper (_unit getVariable ["bcombat_stance", ""]) } };
+	private _slot = if (_incoming) then { [_unit] call bcombat_fnc_cover_slot_anchor } else { [] };
+	createHashMapFromArray [
+		["unit", _unit], ["enemy", _shooter], ["time", time], ["trigger", _trigger], ["priority", _priority],
+		["incoming", _incoming], ["hit", _trigger == "hit"], ["proximity", _proximity], ["intent", _intent],
+		["base", _baseASL], ["order", _command], ["mode", _mode], ["destination", _destination], ["hasDestination", _hasDestination],
+		["inMotion", _inMotion], ["moving", _moving], ["explicit", _explicit], ["action", [_unit] call bcombat_fnc_task_get_name],
+		["stance", stance _unit], ["mission", _mission], ["duck", _canDuck], ["stances", [_unit] call bcombat_fnc_cover_peek_stances],
+		["slot", _slot], ["area", [_unit, "evade"] call bcombat_fnc_leash_area], ["canMove", _canMove], ["search", _search],
+		["anchor", _anchor], ["source", [["unknown", "knowledge"] select _placed, "bearing"] select _bearing],
+		["age", [_evidence param [1, -1], -1] select _bearing], ["contact", _evidence param [0, objNull]],
+		["suppression", _suppression], ["alert", [_unit] call bcombat_fnc_alertness], ["bold", [_unit] call bcombat_fnc_initiative_disposition],
+		["raw", _raw], ["heading", _heading], ["pressure", _pressure], ["drive", _drive],
+		["pressAt", _unit getVariable ["bcombat_cover_press_at", -1e6]]
+	]
+};
+
+// Stay and Continue get no progress, slot cost or path credit. Probing never requests posture.
 bcombat_fnc_cover_held = {
-	params ["_unit", "_shooter", "_baseASL", "_incoming", "_moving", "_hasAnchor", "_threatASL", "_hasDestination", "_destination"];
-	// The cover decision: the options are scored in bcombat_fnc_cover_score's units and the best wins (lib/utility.sqf).
-	// Stay and continue are cover the soldier already has: no slot cost, no travel, plus bcombat_cover_stay_bonus.
-	private _ctxHere = [[], 0, []];
+	params ["_s"];
+	(_s get "anchor") params ["_hasAnchor", "_threatASL"];
+	if (!_hasAnchor) exitWith { [] };
+	private _unit = _s get "unit";
+	private _shooter = _s get "enemy";
+	private _baseASL = _s get "base";
+	private _destination = _s get "destination";
 	private _options = [];
-	private _posture = "";
-	private _meta = [];
-	if (_hasAnchor && { !_moving || { !_incoming } }) then {
-		private _currentStance = stance _unit;
+	private _offer = {
+		params ["_kind", "_pos", "_object", "_height", "_posture"];
+		private _terms = createHashMap;
+		private _score = [_pos, _pos, _threatASL, true, "hard", _height, false, bcombat_cover_stay_bonus, false, [], _terms] call bcombat_fnc_cover_score;
+		private _meta = createHashMapFromArray [["class", "hard"], ["height", _height], ["terms", _terms]];
+		_options pushBack [_kind, _score, [ASLToAGL _pos, _object, 0, _meta], _posture];
+	};
+	// A moving soldier cannot stay by issuing a stop. A queued step while stationary can still compete.
+	if (!(_s get "inMotion") || { !(_s get "incoming") }) then {
+		private _currentStance = _s get "stance";
 		private _heights = switch (_currentStance) do {
 			case "PRONE": { [[0.30, "Down"]] };
 			case "CROUCH": { [[1.0, "Middle"], [0.30, "Down"]] };
 			default { [[1.45, ""], [1.0, "Middle"], [0.30, "Down"]] };
 		};
-		// Strong mission posture orders outrank a weak suppression preference.
-		private _missionStance = toUpper (unitPos _unit);
-		private _canDuck = _unit checkAIFeature "SUPPRESSION"
-			&& { _missionStance == "AUTO" || { _missionStance == toUpper (_unit getVariable ["bcombat_stance", ""]) } };
+		private _canDuck = _s get "duck";
 		{
 			_x params ["_height", "_preferred"];
 			if (_forEachIndex > 0 && { !_canDuck }) exitWith {};
 			([_baseASL, _height, _threatASL, _unit, _shooter] call bcombat_fnc_close_cover_probe) params ["_blocked", "_object"];
 			if (_blocked) exitWith {
 				private _heightClass = ["low", "full"] select (_height >= 1.45);
-				_options pushBack ["stay", [_baseASL, _baseASL, _threatASL, true, "hard", _heightClass, false, bcombat_cover_stay_bonus, false, _ctxHere] call bcombat_fnc_cover_score];
-				_posture = [_preferred, ""] select (!_canDuck);
-				_meta = [_baseASL, _object, "hard", _heightClass, _threatASL, time];
+				["stay", _baseASL, _object, _heightClass, [_preferred, ""] select (!_canDuck)] call _offer;
 			};
 		} forEach _heights;
 	};
 
-	if (_options isEqualTo [] && { _hasAnchor && { _hasDestination } }) then {
+	if (_s get "hasDestination") then {
 		private _destASL = AGLToASL _destination;
 		private _travel = _baseASL distance _destASL;
 		if (
@@ -216,9 +251,72 @@ bcombat_fnc_cover_held = {
 			&& { abs ((_destASL select 2) - (_baseASL select 2)) < 1.5 }
 			&& { ([_destASL, 1.45, _threatASL, _unit, _shooter] call bcombat_fnc_close_cover_probe) select 0 }
 		) then {
-			_options pushBack ["continue", [_destASL, _destASL, _threatASL, true, "hard", "full", false, bcombat_cover_stay_bonus, false, _ctxHere] call bcombat_fnc_cover_score];
+			["continue", _destASL, objNull, "full", ""] call _offer;
 		};
 	};
+	_options
+};
 
-	[_options, _posture, _meta]
+// Search scope depends on motion and knowledge. The explicit request keeps its original radii.
+bcombat_fnc_cover_pool = {
+	params ["_s"];
+	private _radius = bcombat_cover_radius;
+	private _search = [];
+	private _anchor = _s get "anchor";
+	if (_s get "incoming") then {
+		private _reach = ((_radius select 0) max (_radius select 1)) max 1;
+		if (_s get "inMotion") then { _reach = _reach min (14 + ((_reach - 14) max 0) * (_s get "drive")); };
+		if !(_anchor select 0) then { _reach = _reach min 5; };
+		_radius = [(_radius select 0) min _reach, [0, (_radius select 1) min _reach] select (_anchor select 0)];
+		_search = [_anchor, _reach, [_s get "slot", _s get "drive", _s get "heading"]];
+	};
+	[_s get "unit", _s get "enemy", _radius select 0, _radius select 1, _s get "area", _search, [_s get "base", _anchor]] call bcombat_fnc_cover_collect
+};
+
+bcombat_fnc_cover_choose = {
+	params ["_s", "_options"];
+	private _terms = [
+		_s get "drive", _s get "pressure", _s get "bold", _s get "alert", (_s get "time") - (_s get "pressAt")
+	] call bcombat_fnc_cover_press_terms;
+	_options pushBack ["press", [_terms] call bcombat_fnc_cover_press_score, [], "", _terms];
+	private _pool = if ((_s get "search") == "ready") then {
+		[_s] call bcombat_fnc_cover_pool
+	} else {
+		[_s get "base", _s get "anchor", 8, (group (_s get "unit")) getVariable ["bcombat_cover_blacklist", []], []]
+	};
+	private _counts = [_s get "unit", _s get "enemy", _s get "intent", _pool, _options, _s get "stances"] call bcombat_fnc_cover_evaluate;
+	private _best = [_options] call bcombat_fnc_utility_best;
+	private _cover = [_options select { (_x select 0) == "cover" }] call bcombat_fnc_utility_best;
+	[_best, _options, _cover, _counts, _s]
+};
+
+// The overlay reads the first five fields. Keep only one destination there, and retain full
+// precision for the winner and runner-up in debug mode.
+bcombat_fnc_cover_decision_note = {
+	params ["_result", "_outcome"];
+	_result params ["_winner", "_options", "_cover", "_counts", "_s"];
+	private _unit = _s get "unit";
+	private _scores = (_options select { (_x select 0) != "cover" }) apply { [_x select 0, round (_x select 1)] };
+	private _terms = createHashMap;
+	if (_cover isNotEqualTo []) then {
+		_scores pushBack ["cover", round (_cover select 1)];
+		_terms = ((_cover select 2) select 3) get "terms";
+	};
+	private _note = [_s get "time", _winner select 0, _scores, _terms, [_s get "drive", _s get "pressure"]];
+	if (bcombat_debug_enable) then {
+		private _explain = {
+			params ["_opt"];
+			if (_opt isEqualTo []) exitWith { [] };
+			_opt params ["_kind", "_total", "_payload"];
+			if (_kind == "press") exitWith { [_kind, _total, _opt select 4] };
+			private _meta = _payload select 3;
+			[[_kind, _payload select 0], _total, _meta get "terms", _meta get "routeStatus", _meta get "engageStatus", _meta get "path"]
+		};
+		private _others = +_options;
+		_others deleteAt (_options find _winner);
+		private _runner = [_others] call bcombat_fnc_utility_best;
+		_note pushBack [_s get "trigger", [_winner] call _explain, [_runner] call _explain, _s get "search", _counts, _outcome, _s get "source"];
+	};
+	_unit setVariable ["bcombat_cover_decision", _note];
+	[{ format ["cover decision unit=%1 %2", _unit, _note] }, 30] call bcombat_fnc_debug;
 };

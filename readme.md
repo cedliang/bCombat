@@ -18,7 +18,7 @@ bCombat features an event-driven AI morale, suppression, and tactical decision s
 
 ### Optional (Toggleable) Features
 All options can be configured at runtime or server/mission level via **CBA Settings** (`Addon Options` / `cba_settings.sqf`):
-- Move-to-cover behavior (evaluating terrain cover and buildings/houses): under loose fire from an enemy it can place, a soldier prefers cover it can fire from; under close fire, a hit or heavy suppression, the most protective cover
+- **Cover decisions** compare staying, continuing, pressing on and nearby spots in terrain and buildings. A sheltered approach reduces travel cost. Under loose fire from an enemy it can place, a soldier prefers cover it can fire from; under close fire, a hit or heavy suppression, the most protective cover
 - Aggressive return fire and suppressive fire (`suppressFor`)
 - Halt cover: when an AI-led squad halts in combat, soldiers standing in the open take cover a few metres from their formation slots, facing the enemy they know, and rejoin when the squad moves on (opt-in for the AI in a player's squad)
 - Initiative in lulls: a soldier who knows where the enemy is, but has had nothing to react to for a few seconds, takes one short action: rises to fire, lays a burst on the enemy's cover, or steps a few metres along its own cover to get a line of sight
