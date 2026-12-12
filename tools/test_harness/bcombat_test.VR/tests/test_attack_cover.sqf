@@ -11,7 +11,7 @@
 //       runs as a moveTo and the ATTACK is still the soldier's command after it (the harness has no player:
 //       is_player_led is stubbed for the squad).
 //   K5: a moveTo that runs out of time under the ATTACK keeps its spot blacklisted and may retry after 2 s.
-//   K6: a moveTo the ATTACK drags away from the spot (stood in for by a drag threshold every position meets) is given
+//   K6: a moveTo the ATTACK drags away from the spot (stood in for by a forced classifier result) is given
 //       up at once as "dragged off by the attack", long before its deadline; unlike K5 its spot is not blacklisted
 //       (the drag is no fault of the spot), the retry opens as in K5 and the cover move is over.
 
@@ -84,6 +84,31 @@ private _hBase = [6000, 6400, 0];
 { [_x, 8] call BCT_waitUnitInit; } forEach (units _kGrp + units _hGrp);
 { _x reveal [_kEnemy, 4]; } forEach units _kGrp;
 { _x reveal [_hEnemy, 4]; } forEach units _hGrp;
+
+// Deterministic movement samples separate transient divergence from a sustained takeover.
+private _goal = [111, 111, 0];
+private _objective = [165, 150, 0];
+private _leg = [0, 0, 10, false, -1, 0, 10];
+private _sample = {
+	params ["_t", "_dist", "_ep", "_want", "_case", ["_active", true]];
+	([_leg, _t, _dist, _goal, _objective, _ep, _active, 5] call bcombat_fnc_cover_leg_sample) params ["_next", "_lost"];
+	_leg = _next;
+	[_lost, _want, "Leg classification " + _case] call BCT_assertEqual;
+};
+[2.2, 16, _objective, false, "stale startup"] call _sample;
+[3.3, 18, _objective, false, "never matched"] call _sample;
+[3.5, 17, _goal, false, "entrance detour"] call _sample;
+[4.1, 18, _objective, false, "first divergence"] call _sample;
+[4.3, 19, [], false, "absent plan"] call _sample;
+[5.5, 19, [120, 130, 0], false, "intermediate point"] call _sample;
+[6.0, 20, _objective, false, "unrelated command", false] call _sample;
+[6.2, 20, _objective, false, "transient replacement"] call _sample;
+[6.7, 18, _objective, false, "recovering"] call _sample;
+[7.3, 19, _objective, false, "not yet sustained after recovery"] call _sample;
+[7.8, 21, _objective, true, "sustained takeover"] call _sample;
+_leg set [1, 8];
+_leg set [4, -1];
+[9.8, 24, _objective, false, "reissue grace"] call _sample;
 
 // ============================================================================
 // K1: a cover move under ATTACK runs as a moveTo and arrives
@@ -253,7 +278,7 @@ bcombat_cover_attack_extra_time = _savedExtra;
 // ============================================================================
 // K6: a moveTo dragged away from its spot is given up early
 // ============================================================================
-private _savedDrag = bcombat_cover_attack_drag;
+private _savedClassifier = bcombat_fnc_cover_leg_sample;
 { [_x] call bcombat_fnc_task_clear; } forEach units _kGrp;
 private _dAttackers = [_kGrp, 1, 15] call _waitAttackers;
 if (count _dAttackers >= 1) then {
@@ -265,12 +290,20 @@ if (count _dAttackers >= 1) then {
 	private _dMoving = [{ [_d, "moving", "moveTo"] call _logHas }, 3, 0.05] call BCT_waitUntil;
 	[_dMoving, format ["K6 the move should run as a moveTo (cmd=%1 log=%2)", currentCommand _d, [_d] call BCT_ownerEntries]] call BCT_assertTrue;
 	// The drag itself is the engine's and cannot be staged reliably (a setPos mid-moveTo is undone the next frame).
-	// Stand in for it with a threshold every position meets, so the give-up and what follows it run at once.
-	bcombat_cover_attack_drag = -0.1;
+	// Isolate cleanup from the classifier. Only the subject's leg receives the forced outcome.
+	BCT_lostDest = _dDest;
+	BCT_savedClassifier = _savedClassifier;
+	bcombat_fnc_cover_leg_sample = {
+		if ((_this select 3) isEqualTo BCT_lostDest) exitWith { [_this select 0, true, true] };
+		_this call BCT_savedClassifier
+	};
 	private _dAt = time;
 	private _dEnded = [{ [_d, "abandoned"] call _logHas }, 3, 0.05] call BCT_waitUntil;
 	private _dWhen = time;
-	bcombat_cover_attack_drag = _savedDrag;
+	bcombat_fnc_cover_leg_sample = _savedClassifier;
+	BCT_savedClassifier = nil;
+	BCT_lostDest = nil;
+	[isNil { _d getVariable "bcombat_cover_retry" }, "K6 an explicit request must not schedule a reaction"] call BCT_assertTrue;
 	[_dEnded && { [_d, "abandoned", "", "dragged off by the attack"] call _logHas }, format ["K6 the dragged move should be given up at once (%1 s, log=%2)", (_dWhen - _dAt) toFixed 1, [_d] call BCT_ownerEntries]] call BCT_assertTrue;
 	private _dASL = AGLToASL _dDest;
 	private _dListed = (((group _d) getVariable ["bcombat_cover_blacklist", []]) findIf { ((_x select 0) distance2D _dASL) < 0.5 }) >= 0;
@@ -282,7 +315,42 @@ if (count _dAttackers >= 1) then {
 } else {
 	["K6 a subordinate should take an engine ATTACK"] call BCT_fail;
 };
-bcombat_cover_attack_drag = _savedDrag;
+bcombat_fnc_cover_leg_sample = _savedClassifier;
+
+// A released leg's timer runs the real adapter once, without a bullet. Isolate the engine ATTACK
+// and knowledge clocks so a random attack ending cannot turn this into a test of Arma's timing.
+private _retry = [west, [5400, 6250, 0]] call BCT_spawnUnit;
+_cleanup append [_retry, group _retry];
+[_retry, 8] call BCT_waitUnitInit;
+(group _retry) setCombatMode "BLUE";
+_retry setVariable ["bcombat_move_to_cover_checktime", time + 1];
+BCT_retryUnit = _retry;
+BCT_retryAttack = bcombat_fnc_in_engine_attack;
+BCT_retryKnowledge = bcombat_fnc_get_target_knowledge;
+bcombat_fnc_in_engine_attack = { (_this select 0) == BCT_retryUnit || { _this call BCT_retryAttack } };
+bcombat_fnc_get_target_knowledge = {
+	if ((_this select 0) == BCT_retryUnit) exitWith { [true, 1, 1, AGLToASL [5400, 6350, 1.5]] };
+	_this call BCT_retryKnowledge
+};
+[_retry, _kEnemy, "hit", [5420, 6250, 0]] call bcombat_fnc_cover_retry_schedule;
+private _old = _retry getVariable ["bcombat_cover_retry", []];
+[_retry, _kEnemy, "incoming fire", [5420, 6250, 0]] call bcombat_fnc_cover_retry_schedule;
+[_retry, _old] call bcombat_fnc_cover_retry_check;
+[!isNil { _retry getVariable "bcombat_cover_retry" }, "An obsolete callback must not clear the current retry"] call BCT_assertTrue;
+private _evaluated = [{ !isNil { _retry getVariable "bcombat_cover_decision" } }, 5, 0.05] call BCT_waitUntil;
+[_evaluated, "A lost reactive move should reconsider without a new incoming event"] call BCT_assertTrue;
+[isNil { _retry getVariable "bcombat_cover_retry" }, "A check consumes its token"] call BCT_assertTrue;
+[_retry, _kEnemy, "reconsider", [5420, 6250, 0]] call bcombat_fnc_cover_retry_schedule;
+[isNil { _retry getVariable "bcombat_cover_retry" }, "A reconsidered leg cannot chain"] call BCT_assertTrue;
+[_retry, _kEnemy, "hit", [5420, 6250, 0]] call bcombat_fnc_cover_retry_schedule;
+bcombat_fnc_in_engine_attack = BCT_retryAttack;
+bcombat_fnc_get_target_knowledge = BCT_retryKnowledge;
+BCT_retryUnit = nil;
+BCT_retryAttack = nil;
+BCT_retryKnowledge = nil;
+doStop _retry;
+[group _retry] call bcombat_fnc_owner_on_command_changed;
+[isNil { _retry getVariable "bcombat_cover_retry" }, "New order cancels the pending check"] call BCT_assertTrue;
 
 { [_x] call bcombat_fnc_task_clear; } forEach (units _kGrp + units _hGrp);
 bcombat_degradation_distance = _savedDetail;

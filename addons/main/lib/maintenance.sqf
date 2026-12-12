@@ -238,6 +238,9 @@ bcombat_fnc_maintenance_tick = {
 // last until bCombat took them back (invariant 3).
 bcombat_fnc_maintenance_release_out_of_scope = {
 	{
+		if (!isNil { _x getVariable "bcombat_cover_retry" } && { !([_x] call bcombat_fnc_in_scope) }) then {
+			_x setVariable ["bcombat_cover_retry", nil];
+		};
 		if (
 			[_x, "move"] call bcombat_fnc_owner_holds
 			&& { !([_x] call bcombat_fnc_in_scope) }

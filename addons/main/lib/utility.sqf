@@ -62,12 +62,12 @@ bcombat_fnc_utility_ramp = {
 // bcombat_fnc_evasive_cover read ([] when none). Under an ATTACK the heading is the attack's point, else the threat
 // the soldier perceives; [] when there is neither.
 bcombat_fnc_cover_drive = {
-	params ["_unit", "_destination", "_hasDestination", "_threatASL", "_hasAnchor"];
+	params ["_unit", "_destination", "_hasDestination", "_threatASL", "_hasAnchor", ["_oldPos", []]];
 
 	if ([_unit] call bcombat_fnc_in_engine_attack) exitWith {
 		(expectedDestination _unit) params [["_attackPos", []]];
 		private _head = if (_attackPos isEqualType [] && { count _attackPos >= 2 } && { (_attackPos select [0, 2]) isNotEqualTo [0, 0] }
-			&& { _unit distance2D _attackPos > 2 }) then {
+			&& { _unit distance2D _attackPos > 2 } && { _oldPos isEqualTo [] || { _oldPos distance2D _attackPos > 2.5 } }) then {
 			AGLToASL _attackPos
 		} else {
 			[[], _threatASL] select _hasAnchor
@@ -170,12 +170,16 @@ bcombat_fnc_cover_anchor = {
 
 // The snapshot belongs to one synchronous decision. Search, scoring and reporting share it.
 bcombat_fnc_cover_situation = {
-	params ["_unit", "_shooter", "_incoming", "_trigger", "_proximity", "_priority"];
+	params ["_unit", "_shooter", "_incoming", "_trigger", "_proximity", "_priority", ["_oldPos", []]];
 	private _plan = [_unit, _incoming] call bcombat_fnc_cover_plan;
+	if (_oldPos isNotEqualTo [] && { (_plan select 5) } && { (_plan select 3) distance2D _oldPos <= 2.5 }) then {
+		_plan set [3, []];
+		_plan set [5, false];
+	};
 	_plan params ["_baseASL", "_command", "_inMotion", "_destination", "_mode", "_hasDestination", "_moving", "_explicit"];
 	([_unit, _shooter, _baseASL, _incoming] call bcombat_fnc_cover_anchor) params ["_anchor", "_bearing", "_evidence"];
 	_anchor params ["_placed", "_point", "_error"];
-	([_unit, _destination, _hasDestination, _point, _placed] call bcombat_fnc_cover_drive) params ["_raw", "_heading"];
+	([_unit, _destination, _hasDestination, _point, _placed, _oldPos] call bcombat_fnc_cover_drive) params ["_raw", "_heading"];
 	private _suppression = _unit getVariable ["bcombat_suppression_level", 0];
 	private _pressure = [_unit, _incoming, _trigger, _suppression] call bcombat_fnc_cover_pressure;
 	private _drive = _raw * (1 - _pressure);

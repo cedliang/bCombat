@@ -2,6 +2,7 @@ Unreleased
 ----------
 
 * Cover:
+  * Soldiers can follow a detour around a wall or into a building even when the route briefly takes them farther from cover. If an engine attack takes the move back, a soldier reacting to incoming fire can reconsider once after releasing the spot.
   * Soldiers compare staying, continuing, pressing on and moving to individual spots with the same score. A sheltered approach or a clear view from cover can change the winner. Soldiers can still duck between searches.
   * Soldiers now weigh how sheltered the run to cover is, not just how long it is. A run behind a wall, a building or a parked vehicle counts as cheaper than the same distance across open ground; runs across open ground are weighed as before. In testing, a soldier offered a sheltered run to one wall and a shorter open run to another took the sheltered one in most trials (always the open one before), and spent about 1.6 s exposed on the way instead of 4.7 s. Cover reached under shelter also counts for a little more against staying put or pressing on.
 * Morale:

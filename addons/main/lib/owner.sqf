@@ -258,6 +258,9 @@ bcombat_fnc_owner_on_command_changed = {
 	params ["_grp"];
 
 	{
+		if (local _x && { !isNil { _x getVariable "bcombat_cover_retry" } } && { !([_x] call bcombat_fnc_in_engine_attack) }) then {
+			_x setVariable ["bcombat_cover_retry", nil];
+		};
 		private _record = _x getVariable "bcombat_owner";
 		// A dead soldier's command change is no order.
 		if (!isNil "_record" && { local _x } && { alive _x }) then {
@@ -304,6 +307,7 @@ bcombat_fnc_scout_begin = {
 
 	// The investigate cooldown (15 s) is shorter than the hold, so a soldier can be sent again before the
 	// maintenance tick has dropped its ended scout; log that one's release first.
+	_unit setVariable ["bcombat_cover_retry", nil];
 	[_unit] call bcombat_fnc_scout_expire;
 	private _scout = ([_unit] call bcombat_fnc_owner_record) get "scout";
 	_scout set ["until", _until];

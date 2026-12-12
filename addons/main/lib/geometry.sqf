@@ -86,6 +86,25 @@ bcombat_fnc_get_threat_anchor = {
 	[true, [_posASL select 0, _posASL select 1, _z], _error]
 };
 
+// A decision made without a new incoming event needs recent, precise, hostile knowledge.
+bcombat_fnc_perceived_contact = {
+	params ["_unit", "_enemy"];
+	private _none = [false, objNull, [], -1, -1];
+	if (isNull _unit || { isNull _enemy } || { !alive _enemy } || { !([_unit, _enemy] call bcombat_fnc_is_enemy) }
+		|| { [_unit, _enemy] call bcombat_fnc_is_target_ignored }) exitWith { _none };
+	private _evidence = [];
+	([_unit, _enemy, _evidence] call bcombat_fnc_get_threat_anchor) params ["_valid", "_point", "_error"];
+	private _age = _evidence param [1, -1];
+	if (!_valid || { _age < 0 } || { _error < 0 }) exitWith { _none };
+	[true, _enemy, _point, _age, _error]
+};
+
+bcombat_fnc_fresh_contact = {
+	params ["_unit", "_enemy"];
+	([_unit, _enemy] call bcombat_fnc_perceived_contact) params ["_valid", "", "_point", "_age", "_error"];
+	_valid && { _age < 10 } && { _error <= (2 max (0.2 * (_unit distance2D _point))) }
+};
+
 // Where incoming fire came from, for a shooter the soldier cannot place. A soldier gets it from the
 // crack and the thump: the direction from the crack, a rough range from the delay to the thump. Both are perceived
 // cues, with the soldier's own error; neither is the shooter's position.

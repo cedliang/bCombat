@@ -148,7 +148,7 @@ bcombat_fnc_react_smoke = {
 // pass distance of the incoming round (-1 unknown), which picks the move's intent.
 bcombat_fnc_evasive_cover = {
 	if (canSuspend) exitWith { [bcombat_fnc_evasive_cover, _this] call CBA_fnc_directCall };
-	params ["_unit", "_shooter", ["_incoming", true], ["_requireBearing", false], ["_smokeDistance", -1], ["_trigger", ""], ["_proximity", -1]];
+	params ["_unit", "_shooter", ["_incoming", true], ["_requireBearing", false], ["_smokeDistance", -1], ["_trigger", ""], ["_proximity", -1], ["_oldPos", []]];
 
 	if !(
 		[_unit] call bcombat_fnc_is_ai_unit
@@ -156,10 +156,11 @@ bcombat_fnc_evasive_cover = {
 		&& { _unit checkAIFeature "COVER" }
 		&& { !([_unit] call bcombat_fnc_is_command_busy) }
 	) exitWith { "" };
+	_unit setVariable ["bcombat_cover_retry", nil];
 	if (([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover") exitWith { ["", "move"] select _incoming };
 
 	if (_trigger == "") then { _trigger = ["request", "incoming fire"] select _incoming; };
-	private _s = [_unit, _shooter, _incoming, _trigger, _proximity, bcombat_task_prio_cover] call bcombat_fnc_cover_situation;
+	private _s = [_unit, _shooter, _incoming, _trigger, _proximity, bcombat_task_prio_cover, _oldPos] call bcombat_fnc_cover_situation;
 	private _baseASL = _s get "base";
 	private _destination = _s get "destination";
 	(_s get "anchor") params ["_placed", "_point"];
