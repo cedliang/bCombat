@@ -12,8 +12,8 @@
 //   wCovMove   cover moves requested per west soldier (decision log "requested")
 //   wCovArr    cover moves that arrived (decision log "holding" or "arrived") per west soldier
 //   wCovRepl   cover moves abandoned as "order replaced" per west soldier
-//   wCovLost   cover moves abandoned short of the spot ("moveTo fell short", "timed out", "not reached") per west
-//              soldier: mostly the engine ATTACK winning the tug-of-war over a cover moveTo
+//   wCovLost   cover moves abandoned short of the spot (BCB_traceLostReasons: fell short, timed out, not reached,
+//              dragged off) per west soldier: mostly the engine ATTACK winning the tug-of-war over a cover moveTo
 //   wLostShare lost cover moves as a fraction of lost plus arrived ones, from the cover move tracer
 //              (BCB_traceMoves); "na" when no move ended either way
 //   wLostSec   seconds per west soldier spent in cover moves that were lost
