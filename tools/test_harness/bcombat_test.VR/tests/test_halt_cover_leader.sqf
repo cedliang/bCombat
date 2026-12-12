@@ -8,6 +8,17 @@ _sub disableAI "PATH";
 [{ unitReady _ldr && { vectorMagnitude (velocity _ldr) < 0.2 } }, 30, 0.2] call BCT_waitUntil;
 private _halted = [{ ([_grp] call bcombat_fnc_group_halt_state) select 0 }, 15, 0.2] call BCT_waitUntil;
 [_halted, "L1 fixture: the squad should be halted"] call BCT_assertTrue;
+// Start the leader settled in a crouch, as it is when the case runs first in a mission. A leader still getting up from
+// prone (stance already reads CROUCH) sets off at a walk, and the engine then completes its doMove 1.5-1.8 m short, at
+// the wall's open end, so the move ends "move order dropped"; from a settled crouch it goes at a run and bCombat stops
+// it in the lee (December 2026; a known cover arrival defect, not the halt posture's). The case's setup hands the weak
+// stance back to the engine in the same frame as the halt attempt, so no stance order remains.
+_ldr setUnitPosWeak "Middle";
+private _crouched = [{
+	private _anim = animationState _ldr;
+	stance _ldr == "CROUCH" && { (_anim select [0, 12]) == "amovpknlmstp" } && { (_anim find "ppne") < 0 } && { (_anim find "slow") < 0 }
+}, 8, 0.1] call BCT_waitUntil;
+[_crouched, format ["L1 fixture: the leader should settle in a crouch (stance %1, animation %2)", stance _ldr, animationState _ldr]] call BCT_assertTrue;
 private _ldrWall = createVehicle ["Land_Stone_8m_F", (getPosATL _ldr) vectorAdd [-8, 3, 0], [], 0, "CAN_COLLIDE"];
 _ldrWall setDir 0;
 _walls pushBack _ldrWall;
@@ -18,7 +29,7 @@ sleep 0.5;
 private _ldrThreat = ([_ldr, _enemy] call bcombat_fnc_get_threat_anchor) select 1;
 [([_ldr, _ldrThreat, _enemy] call bcombat_fnc_unit_in_cover) select 0, "L1 fixture: the leader should stand in the open"] call BCT_assertFalse;
 private _ldrPos0 = getPosATL _ldr;
-private _moved = [{}, _ldr] call _try;
+private _moved = [{ _ldr setUnitPosWeak "AUTO"; }, _ldr] call _try;
 [_moved, "move", "L1: a halted leader in the open should take cover near where it stands"] call BCT_assertEqual;
 private _held = [{ [_ldr, "move"] call bcombat_fnc_owner_holds && { !([_ldr] call bcombat_fnc_has_task) } && { currentCommand _ldr == "STOP" } }, 15, 0.1] call BCT_waitUntil;
 [_held, format ["L1: the leader should hold at its cover (last entry %1)", [_ldr] call BCT_ownerLastEntry]] call BCT_assertTrue;

@@ -26,8 +26,16 @@ private _wall = createVehicle ["Land_Stone_8m_F", _slot vectorAdd [7, 3, 0], [],
 _wall setDir 0;
 _walls pushBack _wall;
 _cleanup pushBack _wall;
+// The cases judge cover against where the member places the enemy. Refresh that from the setup's reveal, which can
+// be 40 s old by now (test_halt_cover_guards runs its halt detection cases first).
+_sub reveal [_enemy, 4];
+[{ ([_sub, _enemy] call bcombat_fnc_get_threat_anchor) select 0 }, 5, 0.1] call BCT_waitUntil;
 sleep 0.5;
 private _threatASL = ([_sub, _enemy] call bcombat_fnc_get_threat_anchor) select 1;
-[([_sub, _threatASL, _enemy] call bcombat_fnc_unit_in_cover) select 0, "fixture: the member should stand in the open"] call BCT_assertFalse;
+[([_sub, _threatASL, _enemy] call bcombat_fnc_unit_in_cover) select 0, format [
+	"fixture: the member should stand in the open (placed enemy %1 m from the enemy, member %2 m east of it, %3 m off its slot)",
+	if (_threatASL isEqualTo []) then { -1 } else { round (_threatASL distance2D _enemy) },
+	round (((getPosATL _sub) select 0) - ((getPosATL _enemy) select 0)), (_sub distance2D _slot) toFixed 1
+]] call BCT_assertFalse;
 
 #include "halt_try.sqf"

@@ -7,6 +7,10 @@ private _settled = false;
 // the engine's formation may have walked it to the wall meanwhile (its own cover search in COMBAT).
 _halted = [{ ([_grp] call bcombat_fnc_group_halt_state) select 0 }, 10, 0.2] call BCT_waitUntil;
 [_halted, "M1 fixture: the squad should be halted"] call BCT_assertTrue;
+// As before M2: _try's setPos does not stop a walk the engine has begun, and a moving member is no halt case (it
+// walked at 2.2 m/s in the full suite, where this case followed another test's fight with no guard cases between).
+private _still = [{ currentCommand _sub == "" && { vectorMagnitude (velocity _sub) < 0.2 } }, 15, 0.2] call BCT_waitUntil;
+[_still, format ["M1 fixture: the member should stand still (command %1, %2 m/s)", currentCommand _sub, (vectorMagnitude velocity _sub) toFixed 1]] call BCT_assertTrue;
 private _moved = [] call _try;
 [_moved, "move", "M1: a halted member in the open should take cover near its slot"] call BCT_assertEqual;
 private _req = [_sub, "requested"] call BCT_ownerLastEntry;
@@ -48,7 +52,15 @@ _moved = [] call _try;
 _held = [{ [_sub, "move"] call bcombat_fnc_owner_holds && { !([_sub] call bcombat_fnc_has_task) } }, 15, 0.1] call BCT_waitUntil;
 [_held, "M2: the member should hold again"] call BCT_assertTrue;
 _ldr enableAI "PATH";
-_ldr doMove (getPosATL _ldr vectorAdd [0, -20, 0]);
+// Under load the engine now and then drops a leader's doMove at once (command JOIN, then none, "DoNotPlan"; December
+// 2026), and a leader that never moves never ends the halt. Give the order again until the leader is on its way.
+private _ldrAway = getPosATL _ldr vectorAdd [0, -20, 0];
+private _ldrGoing = [{
+	if (currentCommand _ldr != "MOVE") then { _ldr doMove _ldrAway; };
+	sleep 0.5;
+	currentCommand _ldr == "MOVE" || { vectorMagnitude (velocity _ldr) > 0.5 }
+}, 5, 0] call BCT_waitUntil;
+[_ldrGoing, format ["R3 fixture: the leader should take up its move (command %1, %2)", currentCommand _ldr, expectedDestination _ldr]] call BCT_assertTrue;
 private _gone = [{ !([_sub, "move"] call bcombat_fnc_owner_holds) }, 8, 0.1] call BCT_waitUntil;
 _rel = [_sub, "released"] call BCT_ownerLastEntry;
 [_gone && { (_rel param [5, ""]) == "squad moving" }, format ["R3: the squad moving off should end the hold (last entry %1)", [_sub] call BCT_ownerLastEntry]] call BCT_assertTrue;
