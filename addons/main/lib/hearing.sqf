@@ -88,9 +88,9 @@ bcombat_fnc_alert_gunfire = {
 	[_unit, _raise, "gunfire", [[], _anchorASL] select _ok, [-1, _error] select _ok] call bcombat_fnc_alert_raise
 };
 
-// A shot or a grenade heard: raises every local AI listener's alertness, then alerts group leaders (reveal, AWARE,
-// danger escalation, investigation). _loudness 0 means no background-gunfire alertness (grenade blasts reach alertness
-// through the danger queue's explosion cause).
+// A shot or a grenade heard: raises the alertness of every local AI enemy of the shooter within earshot, then alerts
+// group leaders (reveal, AWARE, danger escalation, investigation). _loudness 0 means no background-gunfire alertness
+// (grenade blasts reach alertness through the danger queue's explosion cause).
 bcombat_fnc_soundalert = {
 	params [
 		["_unit", objNull, [objNull]],
