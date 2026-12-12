@@ -18,6 +18,7 @@
 //   wIdleHold  fraction of living-soldier samples idle (as wIdle) while holding cover after a cover move
 //   wNoCmd     fraction of living-soldier samples with no command at all (currentCommand ""): neither an ATTACK nor
 //              a move nor a STOP, so following the formation, or out of the attack after a cover hold
+//   wAlert     mean alertness (bcombat_fnc_alertness) over living-soldier samples
 //   wShots     rounds fired per west soldier
 //   eShots     rounds fired per east soldier
 //   wAlive, eAlive  soldiers alive at the end (damage scenario only)
@@ -109,7 +110,7 @@ private _eastDy = 180;
 	BCB_shots = createHashMap;
 	BCB_lastShot = createHashMap;
 	// Per west soldier: [alive samples, attack, exposed, attack+exposed+still, idle, cover moves, arrivals, replaced, lost,
-	// press decisions, cover decisions, no command, idle in a cover hold]
+	// press decisions, cover decisions, no command, idle in a cover hold, alertness sum]
 	private _stats = createHashMap;
 	private _startY = createHashMap;
 	private _logSeen = createHashMap;
@@ -119,7 +120,7 @@ private _eastDy = 180;
 		{ _x reveal [leader (_e select 0), 2]; } forEach _w;
 		{ _x reveal [leader (_w select 0), 2]; } forEach _e;
 		{
-			_stats set [netId _x, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]];
+			_stats set [netId _x, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]];
 			_x setVariable ["bcombat_bench_dec", -1];
 			_startY set [netId _x, (getPosATL _x) select 1];
 			_logSeen set [netId _x, time];
@@ -161,6 +162,7 @@ private _eastDy = 180;
 					private _attack = currentCommand _u in ["ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"];
 					private _exposed = (_liveEast findIf { [_u, _x] call BCB_isExposed }) >= 0;
 					_st set [0, (_st select 0) + 1];
+					_st set [13, (_st select 13) + ([_u] call bcombat_fnc_alertness)];
 					if (_attack) then { _st set [1, (_st select 1) + 1]; };
 					if (_exposed) then { _st set [2, (_st select 2) + 1]; };
 					if (_attack && { _exposed } && { _still }) then { _st set [3, (_st select 3) + 1]; };
@@ -176,7 +178,7 @@ private _eastDy = 180;
 	{
 		_x params ["_w", "_e", "_objs", "_base"];
 		private _trial = _forEachIndex;
-		private _sum = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+		private _sum = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 		private _adv = 0;
 		private _wShots = 0;
 		{
@@ -203,6 +205,7 @@ private _eastDy = 180;
 			["wDecCover", ((_sum select 10) / _nw) toFixed 2],
 			["wNoCmd", ((_sum select 11) / _n) toFixed 2],
 			["wIdleHold", ((_sum select 12) / _n) toFixed 2],
+			["wAlert", ((_sum select 13) / _n) toFixed 1],
 			["wShots", (_wShots / _nw) toFixed 1],
 			["eShots", (_eShots / count _e) toFixed 1]
 		];

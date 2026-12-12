@@ -13,6 +13,8 @@
 //                    contact added suppression too)
 //   <side>SupFirst   mean bcombat_suppression_level of the side's living soldiers at the sample in which it first
 //                    fired: what contact alone did to them before the exchange
+//   <side>Alert      mean alertness (bcombat_fnc_alertness) of the side's living soldiers from its first round to the
+//                    end of the window: whether the fight keeps them alert
 //   <side>Alive      soldiers alive at the end
 // Before that split the first-contact penalty only applied to a soldier who knew no other live enemy, so in the team
 // scenarios it hardly ever fires: there contact, casualties and heard gunfire arrive together. The duel isolates it.
@@ -93,7 +95,8 @@ private _scenarios = [
 		} forEach ((_x select 0) + (_x select 1));
 	} forEach _cases;
 
-	// Per trial and side key: [first shot time, suppression sum, samples, suppression at the first shot]
+	// Per trial and side key: [first shot time, suppression sum, samples, suppression at the first shot, alertness sum,
+	// alertness samples]
 	private _side = createHashMap;
 	private _t0 = time;
 	while { time - _t0 < _window } do {
@@ -104,7 +107,7 @@ private _scenarios = [
 			{
 				_x params ["_mine", "_key"];
 				private _k = format ["%1%2", _trial, _key];
-				private _st = _side getOrDefault [_k, [-1, 0, 0, -1], true];
+				private _st = _side getOrDefault [_k, [-1, 0, 0, -1, 0, 0], true];
 				_mine call BCB_sampleTrialTargets;
 				if ((_st select 0) < 0 && { (_mine findIf { (BCB_shots getOrDefault [netId _x, 0]) > 0 }) >= 0 }) then {
 					_st set [0, time];
@@ -112,6 +115,14 @@ private _scenarios = [
 					private _sum = 0;
 					{ _sum = _sum + (_x getVariable ["bcombat_suppression_level", 0]); } forEach _living;
 					_st set [3, _sum / ((count _living) max 1)];
+				};
+				if ((_st select 0) >= 0) then {
+					{
+						if (alive _x) then {
+							_st set [4, (_st select 4) + ([_x] call bcombat_fnc_alertness)];
+							_st set [5, (_st select 5) + 1];
+						};
+					} forEach _mine;
 				};
 				if ((_st select 0) >= 0 && { time - (_st select 0) <= 20 }) then {
 					{
@@ -132,7 +143,7 @@ private _scenarios = [
 		{
 			_x params ["_units", "_key"];
 			private _k = format ["%1%2", _trial, _key];
-			(_side getOrDefault [_k, [-1, 0, 0, -1]]) params ["_firstShotT", "_supSum", "_supN", "_supFirst"];
+			(_side getOrDefault [_k, [-1, 0, 0, -1, 0, 0]]) params ["_firstShotT", "_supSum", "_supN", "_supFirst", "_alertSum", "_alertN"];
 			private _hits = BCB_contactHits getOrDefault [_k, []];
 			private _shots = 0;
 			{ _shots = _shots + (BCB_shots getOrDefault [netId _x, 0]); } forEach _units;
@@ -146,6 +157,7 @@ private _scenarios = [
 				[_key + "Acc", ((count _hits) / (_shots max 1)) toFixed 3],
 				[_key + "Sup", if (_supN == 0) then { "na" } else { (_supSum / _supN) toFixed 1 }],
 				[_key + "SupFirst", if (_supFirst < 0) then { "na" } else { _supFirst toFixed 1 }],
+				[_key + "Alert", if (_alertN == 0) then { "na" } else { (_alertSum / _alertN) toFixed 1 }],
 				[_key + "Alive", { alive _x } count _units]
 			];
 		} forEach [[_w, "w"], [_e, "e"]];

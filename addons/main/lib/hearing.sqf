@@ -40,12 +40,64 @@ bcombat_fnc_danger = {
 	};
 };
 
+// How loud a round's report is, relative to an ordinary rifle round: the ammo's audibleFire over BulletBase's 40
+// (5.56 mm is 35, 7.62 mm 45, .50 cal 120). Cached per ammo class.
+bcombat_ammo_loudness = createHashMap;
+
+bcombat_fnc_ammo_loudness = {
+	params [["_ammo", "", [""]]];
+
+	private _loudness = bcombat_ammo_loudness get _ammo;
+	if (isNil "_loudness") then {
+		private _cfg = configFile >> "CfgAmmo" >> _ammo;
+		_loudness = if (isClass _cfg) then { ((getNumber (_cfg >> "audibleFire")) / 40) max 0 } else { 1 };
+		bcombat_ammo_loudness set [_ammo, _loudness];
+	};
+	_loudness
+};
+
+// Background gunfire: every soldier who hears enemy fire, aimed at him or not, grows more alert, so a sustained
+// fight keeps a whole squad switched on and its alertness drains once the shooting stops. Near misses stay
+// suppression (the Suppressed handler). Nearer and louder shots count for more: the gain falls with the square of
+// the distance over the shot's hearing range. Shots heard within one window coalesce, so a soldier in a firefight
+// pays for about one raise a second: only a gain larger than the window's largest so far applies, and only its excess.
+bcombat_alert_gunfire_window = 1;
+// The loudness factor's ceiling, so a heavy machine gun does not swamp everything else heard.
+bcombat_alert_gunfire_loudness_max = 3;
+
+bcombat_fnc_alert_gunfire = {
+	params ["_unit", "_shooter", "_dist", "_maxdist", "_loudness"];
+
+	if (bcombat_alert_gunfire <= 0 || { _maxdist <= 0 } || { _loudness <= 0 }) exitWith { false };
+
+	private _gain = bcombat_alert_gunfire * (_loudness min bcombat_alert_gunfire_loudness_max) * ((1 - _dist / _maxdist) max 0) ^ 2;
+	if (_gain < 0.1) exitWith { false };
+
+	(_unit getVariable ["bcombat_alert_gunfire_window", [-1e6, 0]]) params ["_windowStart", "_applied"];
+	private _raise = _gain;
+	if (time - _windowStart < bcombat_alert_gunfire_window) then {
+		_raise = _gain - _applied;
+	} else {
+		_windowStart = time;
+	};
+	if (_raise <= 0) exitWith { false };
+	_unit setVariable ["bcombat_alert_gunfire_window", [_windowStart, _gain]];
+
+	// The anchor is the soldier's own perceived fix on the shooter, never the shooter's position.
+	([_unit, _shooter] call bcombat_fnc_get_threat_anchor) params ["_ok", "_anchorASL", "_error"];
+	[_unit, _raise, "gunfire", [[], _anchorASL] select _ok, [-1, _error] select _ok] call bcombat_fnc_alert_raise
+};
+
+// A shot or a grenade heard: raises every local AI listener's alertness, then alerts group leaders (reveal, AWARE,
+// danger escalation, investigation). _loudness 0 means no background-gunfire alertness (grenade blasts reach alertness
+// through the danger queue's explosion cause).
 bcombat_fnc_soundalert = {
 	params [
 		["_unit", objNull, [objNull]],
 		["_bullet", objNull, [objNull]],
 		["_pos", [], [[]]],
-		["_maxdist", 0, [0]]
+		["_maxdist", 0, [0]],
+		["_loudness", 0, [0]]
 	];
 
 	if (isNull _unit || { count _pos < 2 } || { _maxdist <= 0 }) exitWith {};
@@ -55,11 +107,12 @@ bcombat_fnc_soundalert = {
 	{
 		if (
 			[_x] call bcombat_fnc_is_ai_unit
-			&& { _x == leader _x }
 			&& { _x checkAIFeature "HEARING" }
 			&& { [_x, _unit] call bcombat_fnc_is_enemy }
 		) then {
 			private _posDist = _pos distance _x;
+			[_x, _unit, _posDist, _maxdist, _loudness] call bcombat_fnc_alert_gunfire;
+			if (_x != leader _x) then { continue; };
 			private _prec = [_x, _unit] call bcombat_fnc_knprec;
 
 			if (bcombat_debug_enable && { 60 in bcombat_debug_levels }) then {
