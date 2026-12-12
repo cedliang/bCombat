@@ -1,5 +1,5 @@
-name = "bCombat AI mod v1.23";
+name = "bCombat AI mod v1.24";
 actionName = "bCombat AI mod official forum thread";
 action = "http://forums.bistudio.com/showthread.php?171436-OPEN-BETA-SP-bCombat-infantry-AI-Mod";
 picture = "bcombat.paa";
-description = "bCombat AI mod v1.23";
+description = "bCombat AI mod v1.24";
