@@ -69,6 +69,8 @@ Branches follow the existing pattern (`new_horizons_tN`, `refactor_rN`, descript
 
 **Pre-2.0 compatibility policy:** Until a public 2.0 Steam Workshop release, the mod is iterated on locally with no external users depending on old config variable names. Prefer clean, consistent CBA setting and variable names now—breaking config renames are welcome pre-2.0 rather than accumulating legacy naming debt.
 
+**No roadmap codes in code or logs.** Roadmap item codes (`A12`, `D1`, `F2`, `T7`, …) belong in `docs/` only. Do not put them in code comments, debug or log messages, test assertion messages or benchmark descriptions: once `master` moves on, "A12" in an RPT line or a comment means nothing. Name the behaviour instead ("cover decision", "alertness", "line-of-fire safety"). Debug messages that belong together share a plain-word prefix so the RPT can be filtered (`perception`, `lof`). A test's own case labels (`G1`, `H9a`), defined in its header, are fine.
+
 ---
 
 ## 4. Engine facts: verify, don't guess
