@@ -1,4 +1,5 @@
 // Local to the dedicated benchmark. Both sides use the same observers and legacy read API.
+// Older builds omit drive and pressure on protected decisions. Use -1 for both in that case.
 // EVENT fields: time, unit, kind, magnitude, raw before/after, recovery deadline.
 // SAMPLE fields: second, unit, leader, elapsed, alert, suppression, age, error, distance,
 // recovery multiplier, drive, pressure, Press, winner, margin, posture deadline, recovery deadline.
@@ -63,7 +64,7 @@ BCB_moraleSample = {
 		private _margin = if (count _scores >= 2) then { (_scores select 0) - (_scores select 1) } else { -1 };
 		diag_log format ["[BCB_SAMPLE] %1", [time, netId _u, _u == leader _u, [time - _last, 0] select (_last < 0),
 			[_u] call bcombat_fnc_alertness, _u getVariable ["bcombat_suppression_level", 0], _age, _err, _range,
-			[_u] call bcombat_fnc_suppression_recovery_factor, _inputs select 0, _inputs select 1, _press, _choice, _margin,
+			[_u] call bcombat_fnc_suppression_recovery_factor, _inputs param [0, -1], _inputs param [1, -1], _press, _choice, _margin,
 			_u getVariable ["bcombat_suppression_timeout_mid", -1], _u getVariable ["bcombat_suppression_next_recover", -1]]];
 	} forEach _this;
 };
