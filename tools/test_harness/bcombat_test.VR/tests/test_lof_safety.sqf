@@ -1,4 +1,4 @@
-// T7 Friendly Line-of-Fire (LOF) Ray Gate & Experimental Micro-Sidestep Test Suite
+// Friendly Line-of-Fire (LOF) Ray Gate & Experimental Micro-Sidestep Test Suite
 
 private _savedDegrade = bcombat_degradation_distance;
 private _savedLofSafety = bcombat_allow_lof_safety;
@@ -411,7 +411,7 @@ _mate setPosATL [4201.6, 4220, 0];
 _mate setPosATL [4200, 4220, 0];
 [[0.1] call _trySup, "bcombat_fnc_suppress should reject on-axis ally on visible firing line"] call BCT_assertFalse;
 
-// Behind wall with fresh T8 remembered position
+// Behind wall with fresh remembered position
 private _supWall = createVehicle ["Land_CncWall4_F", [4200, 4235, 0], [], 0, "CAN_COLLIDE"];
 _supWall setDir 0;
 _cleanupObjs pushBack _supWall;
@@ -527,7 +527,7 @@ private _resumed = [{
 private _firedAfterResume = [{ (_liveShooter getVariable ["BCT_shots", 0]) > _shotsBeforeResume }, 5, 0.05] call BCT_waitUntil;
 [_firedAfterResume, "shooter should resume firing after friendly clears corridor"] call BCT_assertTrue;
 
-// T7-01a: Hold-fire mid-inhibit must retain LOF inhibit while blocked, cancel buffered doFire, and emit zero shots
+// LOF-01a: Hold-fire mid-inhibit must retain LOF inhibit while blocked, cancel buffered doFire, and emit zero shots
 _liveFriend setPosATL [4400.35, 4203, 0];
 private _reBlocked = [{ _liveState getOrDefault ["lofBlocked", false] && { !(_liveShooter checkAIFeature "FIREWEAPON") } }, 2, 0.05] call BCT_waitUntil;
 [_reBlocked, "second crossing should re-inhibit task_fire"] call BCT_assertTrue;
@@ -553,7 +553,7 @@ sleep 1.5;
 [_liveShooter getVariable ["BCT_shots", 0], _shotsAtHfExit, "clearing blocker in BLUE must emit zero residual doFire shots"] call BCT_assertEqual;
 [_liveShooter checkAIFeature "FIREWEAPON", "direct-fire LOF hold must keep FIREWEAPON inhibited while unit remains BLUE"] call BCT_assertFalse;
 
-// T7-01b: YELLOW 4s continuous-block timeout must keep FIREWEAPON inhibited while blocked, then resume when clear
+// LOF-01b: YELLOW 4s continuous-block timeout must keep FIREWEAPON inhibited while blocked, then resume when clear
 _liveGrp setCombatMode "YELLOW";
 _liveShooter setUnitCombatMode "YELLOW";
 private _blueBackToYellow = [{ _liveShooter checkAIFeature "FIREWEAPON" }, 3, 0.05] call BCT_waitUntil;
@@ -606,10 +606,10 @@ sleep 0.35;
 _liveFriend setPosATL [4420, 4220, 0];
 sleep 0.55;
 [_liveShooter] call bcombat_fnc_task_clear;
-[_liveShooter checkAIFeature "FIREWEAPON", "T7 must preserve a pre-existing mission FIREWEAPON lock after block/clear/cleanup"] call BCT_assertFalse;
+[_liveShooter checkAIFeature "FIREWEAPON", "LOF safety must preserve a pre-existing mission FIREWEAPON lock after block/clear/cleanup"] call BCT_assertFalse;
 _liveShooter enableAI "FIREWEAPON";
 
-// T7-05: Standalone bcombat_fnc_suppress 6s watcher: blocked crossing, renewal while blocked,
+// LOF-05: Standalone bcombat_fnc_suppress 6s watcher: blocked crossing, renewal while blocked,
 // and renewal after lane clears must preserve blocked state and recover FIREWEAPON before expiry.
 _liveGrp setCombatMode "YELLOW";
 _liveShooter setUnitCombatMode "YELLOW";
@@ -840,7 +840,7 @@ private _ssCancelled = [{ !(_ssUnit getVariable ["bcombat_lof_sidestep_active", 
 [_ssUnit getVariable ["bcombat_lof_blocked", false], "cancelled sidestep with no fire order must not leave bcombat_lof_blocked set"] call BCT_assertFalse;
 _ssGrp setCombatMode "BLUE";
 
-// 4e. T7-07: Same-target task_fire refresh during active sidestep must NOT stall move or re-enable FIREWEAPON
+// 4e. LOF-07: Same-target task_fire refresh during active sidestep must NOT stall move or re-enable FIREWEAPON
 bcombat_allow_lof_sidestep = true;
 _ssUnit setPosATL [4500, 4200, 0];
 _ssBlocker setPosATL _ssLiveBlockerPos;
@@ -878,7 +878,7 @@ private _ssDoneAfterRefresh = [{
 _ssGrp setCombatMode "BLUE";
 
 // =========================================================================
-// 5. T7-02 (Perception Loss & Memory Expiry), T7-03 (Unresolved Attack Target), T7-06 (Suppress Ownership)
+// 5. LOF-02 (Perception Loss & Memory Expiry), LOF-03 (Unresolved Attack Target), LOF-06 (Suppress Ownership)
 // =========================================================================
 private _advGrp = createGroup [west, true];
 private _advShooter = _advGrp createUnit ["B_Soldier_AR_F", [4700, 4200, 0], [], 0, "NONE"];
@@ -905,14 +905,14 @@ _advShooter addEventHandler ["FiredMan", {
 	_u setVariable ["BCT_advShots", (_u getVariable ["BCT_advShots", 0]) + 1];
 }];
 
-// T7-02a: VIEW loss via real SmokeShell while suppressive fire is off must continue monitoring active direct order
+// LOF-02a: VIEW loss via real SmokeShell while suppressive fire is off must continue monitoring active direct order
 bcombat_allow_suppressive_fire = false;
 _advGrp setCombatMode "YELLOW";
 [_advShooter, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_advEnemyA, 2]] call bcombat_fnc_task_set;
 private _advState = _advShooter getVariable ["bcombat_fire_state", createHashMap];
 _advState set ["engageUntil", time + 18];
 private _advInitFired = [{ (_advState getOrDefault ["directActive", false]) && { (_advShooter getVariable ["BCT_advShots", 0]) >= 2 } }, 5, 0.05] call BCT_waitUntil;
-[_advInitFired, "T7-02a positive control: clear direct task should emit >= 2 shots before smoke"] call BCT_assertTrue;
+[_advInitFired, "LOF-02a positive control: clear direct task should emit >= 2 shots before smoke"] call BCT_assertTrue;
 
 private _advSmoke = "SmokeShell" createVehicle [4700, 4230, 0];
 _cleanupObjs pushBack _advSmoke;
@@ -920,26 +920,26 @@ private _advSmokeHidden = [{
 	!([_advShooter, _advEnemyA] call bcombat_fnc_is_visible)
 		&& { !(_advState getOrDefault ["visible", true]) }
 }, 16, 0.1] call BCT_waitUntil;
-[_advSmokeHidden, "T7-02a SmokeShell should obscure enemy and flip task_fire visible=false"] call BCT_assertTrue;
+[_advSmokeHidden, "LOF-02a SmokeShell should obscure enemy and flip task_fire visible=false"] call BCT_assertTrue;
 
 _advFriend setPosATL [4700, 4225, 0];
 private _advBlockedAfterSmoke = [{
 	(_advState getOrDefault ["lofBlocked", false])
 		&& { !(_advShooter checkAIFeature "FIREWEAPON") }
 }, 3, 0.05] call BCT_waitUntil;
-[_advBlockedAfterSmoke, "T7-02a crossing after smoke VIEW loss must inhibit active direct order"] call BCT_assertTrue;
+[_advBlockedAfterSmoke, "LOF-02a crossing after smoke VIEW loss must inhibit active direct order"] call BCT_assertTrue;
 [_advShooter, "BCT_advShots"] call _waitQuiet;
 private _advShotsBlocked = _advShooter getVariable ["BCT_advShots", 0];
 sleep 1.5;
-[_advShooter getVariable ["BCT_advShots", 0], _advShotsBlocked, "T7-02a inhibited unit after smoke VIEW loss must emit zero shots"] call BCT_assertEqual;
+[_advShooter getVariable ["BCT_advShots", 0], _advShotsBlocked, "LOF-02a inhibited unit after smoke VIEW loss must emit zero shots"] call BCT_assertEqual;
 [_advShooter] call bcombat_fnc_task_clear;
 _advFriend setPosATL [4720, 4220, 0];
 private _advHoldDone = [{ _advShooter checkAIFeature "FIREWEAPON" }, 2, 0.05] call BCT_waitUntil;
-[_advHoldDone, "T7-02a post-task hold should release once ally leaves after smoke"] call BCT_assertTrue;
+[_advHoldDone, "LOF-02a post-task hold should release once ally leaves after smoke"] call BCT_assertTrue;
 deleteVehicle _advSmoke;
 _advGrp setCombatMode "BLUE";
 
-// T7-02b: Remembered contact expiry during task-managed suppression must retire owned suppressFor
+// LOF-02b: Remembered contact expiry during task-managed suppression must retire owned suppressFor
 bcombat_allow_suppressive_fire = true;
 bcombat_suppressive_fire_distance = [20, 300];
 bcombat_suppressive_fire_duration = [6, 6];
@@ -964,14 +964,14 @@ private _advSupStarted = [{
 	(_advSupState getOrDefault ["suppressActiveUntil", 0]) > time
 		&& { (_advShooter getVariable ["bcombat_lof_suppress_until", 0]) > time }
 }, 3, 0.05] call BCT_waitUntil;
-[_advSupStarted, "T7-02b task_fire should start owned suppression while memory is fresh"] call BCT_assertTrue;
+[_advSupStarted, "LOF-02b task_fire should start owned suppression while memory is fresh"] call BCT_assertTrue;
 
 BCT_t7KnowledgeAge = 13.0;
 private _advSupRetired = [{
 	(_advSupState getOrDefault ["suppressActiveUntil", -1]) == 0
 		&& { isNil { _advShooter getVariable "bcombat_lof_suppress_until" } }
 }, 3, 0.05] call BCT_waitUntil;
-[_advSupRetired, "T7-02b expired target memory during task suppression must retire owned bcombat_lof_suppress_until"] call BCT_assertTrue;
+[_advSupRetired, "LOF-02b expired target memory during task suppression must retire owned bcombat_lof_suppress_until"] call BCT_assertTrue;
 [_advShooter] call bcombat_fnc_task_clear;
 _advGrp setCombatMode "BLUE";
 bcombat_fnc_get_target_knowledge = BCT_t7OrigGetKnowledge;
@@ -981,7 +981,7 @@ BCT_t7KnowledgeAge = nil;
 BCT_t7KnowledgePos = nil;
 BCT_t7AdvEnemyA = nil;
 
-// T7-03: Suppression checks resolved alternate getAttackTarget without failing closed on unresolved targets,
+// LOF-03: Suppression checks resolved alternate getAttackTarget without failing closed on unresolved targets,
 // and direct-fire watching never false-blocks on an alternate or unresolved getAttackTarget.
 // (placed in an isolated smoke-free lane at X=4850)
 private _t3Grp = createGroup [west, true];
@@ -1005,7 +1005,7 @@ _t3Shooter reveal [_t3EnemyA, 4];
 _t3Shooter reveal [_t3EnemyB, 4];
 
 private _t3VisReady = [{ [_t3Shooter, _t3EnemyA] call bcombat_fnc_is_visible && { [_t3Shooter, _t3EnemyB] call bcombat_fnc_is_visible } }, 6, 0.1] call BCT_waitUntil;
-[_t3VisReady, "T7-03 enemies A and B should be visible"] call BCT_assertTrue;
+[_t3VisReady, "LOF-03 enemies A and B should be visible"] call BCT_assertTrue;
 _t3Grp setCombatMode "YELLOW";
 _t3Shooter setVariable ["BCT_t3Shots", 0];
 _t3Shooter addEventHandler ["FiredMan", {
@@ -1017,10 +1017,10 @@ _t3EnemyB setCaptive true;
 _t3Shooter doFire _t3EnemyA;
 private _gotAtkA = [{ (getAttackTarget _t3Shooter) == _t3EnemyA && { (_t3Shooter getVariable ["BCT_t3Shots", 0]) > 0 } }, 5, 0.05] call BCT_waitUntil;
 _t3EnemyB setCaptive false;
-[_gotAtkA, "T7-03 setup should acquire engine getAttackTarget == _t3EnemyA"] call BCT_assertTrue;
+[_gotAtkA, "LOF-03 setup should acquire engine getAttackTarget == _t3EnemyA"] call BCT_assertTrue;
 _t3Shooter doWatch objNull;
-[(getAttackTarget _t3Shooter) == _t3EnemyA, "T7-03 pre-check should still have getAttackTarget == _t3EnemyA"] call BCT_assertTrue;
-[isNull (assignedTarget _t3Shooter) || { (assignedTarget _t3Shooter) == _t3EnemyB }, "T7-03 pre-check assignedTarget should be null or B"] call BCT_assertTrue;
+[(getAttackTarget _t3Shooter) == _t3EnemyA, "LOF-03 pre-check should still have getAttackTarget == _t3EnemyA"] call BCT_assertTrue;
+[isNull (assignedTarget _t3Shooter) || { (assignedTarget _t3Shooter) == _t3EnemyB }, "LOF-03 pre-check assignedTarget should be null or B"] call BCT_assertTrue;
 
 private _savedAllowTargeting3 = bcombat_allow_targeting;
 bcombat_allow_targeting = false;
@@ -1090,13 +1090,13 @@ BCT_t7EnemyA = nil;
 BCT_t7EnemyB = nil;
 _t3Grp setCombatMode "BLUE";
 _t3Friend setPosATL [4870, 4220, 0];
-[_t703ClearCtrl, "T7-03 positive control: bcombat_fnc_suppress for B should succeed when alternate attackTarget A is clear"] call BCT_assertTrue;
-[_t703VisBlocked, "T7-03 bcombat_fnc_suppress for B must refuse when alternate attackTarget A is visible & blocked"] call BCT_assertFalse;
-[_t703StaleAllowed, "T7-03 bcombat_fnc_suppress for B must not fail closed when alternate attackTarget A is unresolved"] call BCT_assertTrue;
-[_t703DirectNoFalseBlock, "T7-03 direct-fire watcher for clear B must not false-block on unresolved/blocked alternate attackTarget A"] call BCT_assertTrue;
-[_t703SafetyBypass, "T7-03 bcombat_allow_lof_safety=false must bypass alternate attackTarget gate"] call BCT_assertTrue;
+[_t703ClearCtrl, "LOF-03 positive control: bcombat_fnc_suppress for B should succeed when alternate attackTarget A is clear"] call BCT_assertTrue;
+[_t703VisBlocked, "LOF-03 bcombat_fnc_suppress for B must refuse when alternate attackTarget A is visible & blocked"] call BCT_assertFalse;
+[_t703StaleAllowed, "LOF-03 bcombat_fnc_suppress for B must not fail closed when alternate attackTarget A is unresolved"] call BCT_assertTrue;
+[_t703DirectNoFalseBlock, "LOF-03 direct-fire watcher for clear B must not false-block on unresolved/blocked alternate attackTarget A"] call BCT_assertTrue;
+[_t703SafetyBypass, "LOF-03 bcombat_allow_lof_safety=false must bypass alternate attackTarget gate"] call BCT_assertTrue;
 
-// T7-06: Direct engagement cancels only bCombat-owned suppression (not mission-authored suppressFor)
+// LOF-06: Direct engagement cancels only bCombat-owned suppression (not mission-authored suppressFor)
 private _t706State = createHashMapFromArray [
 	["enemy", _t3EnemyA],
 	["mode", 1],
@@ -1117,11 +1117,11 @@ private _t706State = createHashMapFromArray [
 _t3Shooter setVariable ["bcombat_lof_suppress_until", nil];
 _t3Grp setCombatMode "YELLOW";
 [_t3Shooter, _t706State, 1] call bcombat_fnc_task_fire_engage;
-[_t706State getOrDefault ["directActive", false], "T7-06 direct engage should set directActive=true"] call BCT_assertTrue;
+[_t706State getOrDefault ["directActive", false], "LOF-06 direct engage should set directActive=true"] call BCT_assertTrue;
 // Owned burst cleanup check
 _t3Shooter setVariable ["bcombat_lof_suppress_until", time + 5];
 [_t3Shooter, _t706State, 1] call bcombat_fnc_task_fire_engage;
-[isNil { _t3Shooter getVariable "bcombat_lof_suppress_until" }, "T7-06 direct engage should clear owned bcombat_lof_suppress_until"] call BCT_assertTrue;
+[isNil { _t3Shooter getVariable "bcombat_lof_suppress_until" }, "LOF-06 direct engage should clear owned bcombat_lof_suppress_until"] call BCT_assertTrue;
 [_t3Shooter, true] call bcombat_fnc_lof_watch_stop;
 _t3Grp setCombatMode "BLUE";
 _t3Shooter setVariable ["bcombat_fire_stopped", nil];
@@ -1129,17 +1129,17 @@ _t3Shooter setVariable ["bcombat_fire_stopped", nil];
 _t3Shooter doTarget objNull;
 _t3Shooter doWatch objNull;
 
-// T7-08: Stuck-LOF guards: protected target release, post-task target switch release,
+// LOF-08: Stuck-LOF guards: protected target release, post-task target switch release,
 // bounded post-task timeout, and maintenance self-heal of orphaned bcombat_lof_blocked.
 _t3Grp setCombatMode "YELLOW";
 _t3Friend setPosATL [4870, 4220, 0];
 [_t3Shooter, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_t3EnemyA, 1]] call bcombat_fnc_task_set;
 private _t708State = _t3Shooter getVariable ["bcombat_fire_state", createHashMap];
 private _t708Direct = [{ _t708State getOrDefault ["directActive", false] }, 3, 0.05] call BCT_waitUntil;
-[_t708Direct, "T7-08 shooter should enter directActive on clear A before captive test"] call BCT_assertTrue;
+[_t708Direct, "LOF-08 shooter should enter directActive on clear A before captive test"] call BCT_assertTrue;
 _t3Friend setPosATL [4850, 4225, 0];
 private _t708Blocked = [{ (_t3Shooter getVariable ["bcombat_lof_blocked", false]) && { !(_t3Shooter checkAIFeature "FIREWEAPON") } }, 2, 0.05] call BCT_waitUntil;
-[_t708Blocked, "T7-08 friendly on A's ray should inhibit shooter"] call BCT_assertTrue;
+[_t708Blocked, "LOF-08 friendly on A's ray should inhibit shooter"] call BCT_assertTrue;
 
 // 8a. Watched enemy turning captive/protected must exit task_fire and release LOF hold (never stick on target_protected)
 _t3EnemyA setCaptive true;
@@ -1148,7 +1148,7 @@ private _t708CaptiveReleased = [{
 		&& { !(_t3Shooter getVariable ["bcombat_lof_blocked", false]) }
 		&& { _t3Shooter checkAIFeature "FIREWEAPON" }
 }, 3, 0.05] call BCT_waitUntil;
-[_t708CaptiveReleased, "T7-08 watched enemy turning captive must exit task_fire and release FIREWEAPON"] call BCT_assertTrue;
+[_t708CaptiveReleased, "LOF-08 watched enemy turning captive must exit task_fire and release FIREWEAPON"] call BCT_assertTrue;
 _t3EnemyA setCaptive false;
 
 // 8b. Post-task hold must release when unit switches assignedTarget to another live enemy
@@ -1159,14 +1159,14 @@ private _t708State2 = _t3Shooter getVariable ["bcombat_fire_state", createHashMa
 _t3Friend setPosATL [4850, 4225, 0];
 [{ (_t3Shooter getVariable ["bcombat_lof_blocked", false]) && { !(_t3Shooter checkAIFeature "FIREWEAPON") } }, 2, 0.05] call BCT_waitUntil;
 [_t3Shooter] call bcombat_fnc_task_clear;
-[_t3Shooter checkAIFeature "FIREWEAPON", "T7-08b task_clear while blocked should enter post-task hold"] call BCT_assertFalse;
+[_t3Shooter checkAIFeature "FIREWEAPON", "LOF-08b task_clear while blocked should enter post-task hold"] call BCT_assertFalse;
 _t3Shooter doTarget _t3EnemyB;
 private _t708SwitchReleased = [{
 	!(_t3Shooter getVariable ["bcombat_lof_blocked", false])
 		&& { _t3Shooter checkAIFeature "FIREWEAPON" }
 		&& { isNil { _t3Shooter getVariable "bcombat_lof_watch" } }
 }, 2, 0.05] call BCT_waitUntil;
-[_t708SwitchReleased, "T7-08b post-task hold must release when unit switches assignedTarget to another enemy"] call BCT_assertTrue;
+[_t708SwitchReleased, "LOF-08b post-task hold must release when unit switches assignedTarget to another enemy"] call BCT_assertTrue;
 _t3Shooter doTarget objNull;
 
 // 8c. Post-task hold must expire once its bounded deadline passes even if old blocker remains
@@ -1178,20 +1178,20 @@ _t3Friend setPosATL [4850, 4225, 0];
 [{ (_t3Shooter getVariable ["bcombat_lof_blocked", false]) && { !(_t3Shooter checkAIFeature "FIREWEAPON") } }, 2, 0.05] call BCT_waitUntil;
 [_t3Shooter] call bcombat_fnc_task_clear;
 private _t708Watch = _t3Shooter getVariable ["bcombat_lof_watch", []];
-[(_t708Watch param [5, -1]) > time, "T7-08c post-task hold should stamp a bounded expiry deadline"] call BCT_assertTrue;
+[(_t708Watch param [5, -1]) > time, "LOF-08c post-task hold should stamp a bounded expiry deadline"] call BCT_assertTrue;
 _t708Watch set [5, time - 0.1];
 private _t708Expired = [{
 	!(_t3Shooter getVariable ["bcombat_lof_blocked", false])
 		&& { _t3Shooter checkAIFeature "FIREWEAPON" }
 		&& { isNil { _t3Shooter getVariable "bcombat_lof_watch" } }
 }, 2, 0.05] call BCT_waitUntil;
-[_t708Expired, "T7-08c expired post-task hold must release FIREWEAPON even while blocker remains"] call BCT_assertTrue;
+[_t708Expired, "LOF-08c expired post-task hold must release FIREWEAPON even while blocker remains"] call BCT_assertTrue;
 
 // 8d. Maintenance tick must self-heal an orphaned bcombat_lof_blocked without an active watcher
 [_t3Shooter] call bcombat_fnc_lof_inhibit_set;
-[_t3Shooter getVariable ["bcombat_lof_blocked", false] && { !(_t3Shooter checkAIFeature "FIREWEAPON") }, "T7-08d setup should inhibit shooter without watcher"] call BCT_assertTrue;
+[_t3Shooter getVariable ["bcombat_lof_blocked", false] && { !(_t3Shooter checkAIFeature "FIREWEAPON") }, "LOF-08d setup should inhibit shooter without watcher"] call BCT_assertTrue;
 call bcombat_fnc_maintenance_tick;
-[!(_t3Shooter getVariable ["bcombat_lof_blocked", false]) && { _t3Shooter checkAIFeature "FIREWEAPON" }, "T7-08d maintenance_tick must heal orphaned bcombat_lof_blocked and restore FIREWEAPON"] call BCT_assertTrue;
+[!(_t3Shooter getVariable ["bcombat_lof_blocked", false]) && { _t3Shooter checkAIFeature "FIREWEAPON" }, "LOF-08d maintenance_tick must heal orphaned bcombat_lof_blocked and restore FIREWEAPON"] call BCT_assertTrue;
 _t3Friend setPosATL [4870, 4220, 0];
 _t3Grp setCombatMode "BLUE";
 

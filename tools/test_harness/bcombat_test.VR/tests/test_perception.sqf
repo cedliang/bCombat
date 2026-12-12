@@ -68,7 +68,7 @@ private _second = [east, [3340, 3200, 0]] call BCT_spawnUnit;
 _second disableAI "ALL";
 private _unknownRaw = _unit targetKnowledge _second;
 private _unknownKnowledge = [_unit, _second] call bcombat_fnc_get_target_knowledge;
-diag_log format ["[BCOMBAT_TEST] T8 unknownRaw=%1 unknownWrapped=%2 knprec=%3", _unknownRaw, _unknownKnowledge, [_unit, _second] call bcombat_fnc_knprec];
+diag_log format ["[BCOMBAT_TEST] perception unknownRaw=%1 unknownWrapped=%2 knprec=%3", _unknownRaw, _unknownKnowledge, [_unit, _second] call bcombat_fnc_knprec];
 [_unknownKnowledge select 0, "unknown enemy should report isKnown=false"] call BCT_assertFalse;
 [_unknownKnowledge select 1, -1, "unknown enemy should report age=-1"] call BCT_assertEqual;
 [[_unit, _second] call bcombat_fnc_knprec, 1000, "unknown enemy knprec should report 1000"] call BCT_assertEqual;
@@ -176,7 +176,7 @@ private _afterMemory = [_unit, [[0, getPosATL _third, time + 5, _third]]] call b
 [_afterMemory, [], "Cause-0 on new seen contact after 12s memory expiry of prior known enemy should not repeat first-contact penalty"] call BCT_assertEqual;
 [_unit getVariable ["bcombat_suppression_level", 0], _staleUnitLevel, "Cause-0 after target memory expiry should not raise suppression"] call BCT_assertEqual;
 [[_third]] call BCT_cleanup;
-diag_log format ["[BCOMBAT_TEST] T8 clear=%1 foliage=%2 gap=%3 covered=%4 knowledge=%5", _clear, _foliage, _gap, [_unit, _enemy] call bcombat_fnc_visibility, [_unit, _enemy] call bcombat_fnc_get_target_knowledge];
+diag_log format ["[BCOMBAT_TEST] perception clear=%1 foliage=%2 gap=%3 covered=%4 knowledge=%5", _clear, _foliage, _gap, [_unit, _enemy] call bcombat_fnc_visibility, [_unit, _enemy] call bcombat_fnc_get_target_knowledge];
 
 // Start an ordinary engagement outside the default 50 m suppression minimum,
 // then close its view between task ticks. The same task should see the transition.

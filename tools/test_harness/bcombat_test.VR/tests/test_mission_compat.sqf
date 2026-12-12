@@ -1,4 +1,4 @@
-// Contract test: Phase 1 (T1 + T2) mission boundary respect, AI feature guards,
+// Contract test: mission boundary respect, AI feature guards,
 // speedMode/enableAttack/subskill preservation, waypoint-guarded chase/investigate,
 // and non-disruptive fast_move.
 
@@ -10,7 +10,7 @@ bcombat_degradation_distance = -1;
 bcombat_danger_max_distance = -1;
 bcombat_player_positions_until = -1;
 
-// --- 1. T1: can_reposition gates PATH, MOVE, and bcombat_garrisoned ---
+// --- 1. can_reposition gates PATH, MOVE, and bcombat_garrisoned ---
 private _garUnit = [west, [4000, 2000, 0]] call BCT_spawnUnit;
 private _garEnemy = [east, [4080, 2000, 0]] call BCT_spawnUnit;
 private _garHouse = createVehicle ["Land_Cargo_House_V1_F", [4015, 2000, 0], [], 0, "CAN_COLLIDE"];
@@ -62,7 +62,7 @@ _garUnit enableAI "COVER";
 bcombat_cover_radius = _savedCoverRadius;
 deleteVehicle _garHouse;
 
-// --- 2. T1: can_escalate gates AUTOCOMBAT and CARELESS ---
+// --- 2. can_escalate gates AUTOCOMBAT and CARELESS ---
 private _escUnit = [west, [4100, 2000, 0]] call BCT_spawnUnit;
 private _escShooter = [east, [4150, 2000, 0]] call BCT_spawnUnit;
 _escShooter disableAI "ALL";
@@ -119,7 +119,7 @@ private _ambushLevel = _escUnit getVariable ["bcombat_suppression_level", 0];
 private _ambushAlert = (_escMember getVariable ["bcombat_alert", []]) param [0, 0];
 [_escUnit, _escShooter] call bcombat_fnc_react_safe_ambush;
 [_ambushLevel > 0, "the SAFE soldier under fire should be suppressed by the ambush"] call BCT_assertTrue;
-// Roadmap D1: a squadmate nobody shot at is surprised (alertness + stance window), not suppressed.
+// A squadmate nobody shot at is surprised (alertness + stance window), not suppressed.
 [_escMember getVariable ["bcombat_suppression_level", 0], 0, "a SAFE squadmate not under fire must not be suppressed by the ambush"] call BCT_assertEqual;
 [_ambushAlert > 0, format ["a SAFE squadmate should be alerted by the ambush (alert=%1)", _ambushAlert]] call BCT_assertTrue;
 [[_escMember] call bcombat_fnc_suppression_is_active, "the ambush should open the squadmate's stance window"] call BCT_assertTrue;
@@ -130,7 +130,7 @@ _escUnit disableAI "SUPPRESSION";
 [[_escUnit, 1, 40, time + 1, time + 3, time + 6, _escShooter] call bcombat_fnc_fsm_trigger, "engine SUPPRESSION lock should block scripted suppression"] call BCT_assertFalse;
 [_escUnit getVariable ["bcombat_suppression_level", 0], 0, "engine SUPPRESSION lock should leave level unchanged"] call BCT_assertEqual;
 
-// --- 3. T1: group speedMode preservation ---
+// --- 3. Group speedMode preservation ---
 private _spdUnit = [west, [4200, 2000, 0]] call BCT_spawnUnit;
 _spdUnit allowDamage false;
 _spdUnit disableAI "PATH";
@@ -152,7 +152,7 @@ _spdGrp setSpeedMode "NORMAL";
 call bcombat_fnc_maintenance_tick;
 [speedMode _spdGrp, "NORMAL", "maintenance_tick must preserve group speedMode NORMAL"] call BCT_assertEqual;
 
-// --- 4. T1: Mission enableAttack must never be overridden (open terrain or dense urban) ---
+// --- 4. Mission enableAttack must never be overridden (open terrain or dense urban) ---
 private _atkUnitNo = [west, [4300, 2000, 0]] call BCT_spawnUnit;
 private _atkGrpNo = group _atkUnitNo;
 _atkGrpNo enableAttack false;
@@ -180,7 +180,7 @@ call bcombat_fnc_maintenance_tick;
 
 { deleteVehicle _x; } forEach _uHouses;
 
-// --- 5. T1: Custom subskills preserved at initialization and during local setup ---
+// --- 5. Custom subskills preserved at initialization and during local setup ---
 bcombat_enable = false;
 private _skUnit = [west, [4400, 2000, 0]] call BCT_spawnUnit;
 private _skArUnit = [west, [4405, 2000, 0], "B_Soldier_AR_F"] call BCT_spawnUnit;
@@ -213,7 +213,7 @@ call bcombat_fnc_maintenance_tick;
 [_skUnit getVariable "bcombat_skill_ac", 0.77, 0.001, "local setup should cache mission aimingAccuracy for suppression"] call BCT_assertNear;
 [_skUnit getVariable "bcombat_skill_sd", 0.72, 0.001, "local setup should cache mission spotDistance for suppression"] call BCT_assertNear;
 
-// Roadmap D3: a skill the mission changes later becomes the new baseline instead of being overwritten.
+// A skill the mission changes later becomes the new baseline instead of being overwritten.
 [_skUnit, 50] call bcombat_fnc_suppression_apply_skills;
 _skUnit setSkill ["aimingAccuracy", 0.55];
 [_skUnit, 0] call bcombat_fnc_suppression_apply_skills;
@@ -224,7 +224,7 @@ _skUnit setSkill ["aimingAccuracy", 0.55];
 [_skUnit, 0] call bcombat_fnc_suppression_apply_skills;
 [_skUnit getVariable "bcombat_skill_ac", 0.55, 0.001, "bCombat's own writes should not move the baseline"] call BCT_assertNear;
 
-// --- 6. T2: Waypoint-guarded group_get_waypoint, investigate, and try_chase_target ---
+// --- 6. Waypoint-guarded group_get_waypoint, investigate, and try_chase_target ---
 private _wpUnit = [west, [4450, 2000, 0]] call BCT_spawnUnit;
 private _wpEnemy = [east, [4490, 2000, 0]] call BCT_spawnUnit;
 _wpUnit allowDamage false;
@@ -330,7 +330,7 @@ private _insideDestination = [{
 }, 2, 0.05] call BCT_waitUntil;
 [_insideDestination, format ["investigate should fall back to the valid sound position (command=%1 destination=%2)", currentCommand _wpUnit, expectedDestination _wpUnit]] call BCT_assertTrue;
 
-// --- 7. T2: fast_move must not issue doStop or wipe doWatch ---
+// --- 7. fast_move must not issue doStop or wipe doWatch ---
 private _fmGrp = createGroup [west, true];
 private _fmLeader = _fmGrp createUnit ["B_Soldier_F", [4550, 2000, 0], [], 0, "NONE"];
 private _fmUnit = _fmGrp createUnit ["B_Soldier_F", [4545, 2000, 0], [], 0, "NONE"];

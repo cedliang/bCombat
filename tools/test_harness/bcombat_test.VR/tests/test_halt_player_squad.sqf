@@ -1,4 +1,4 @@
-// Roadmap A10 (its first half, folded into A5): halt cover for a player's squad, behind
+// Halt cover for a player's squad, behind
 // bcombat_allow_player_group_halt_cover (default off). The harness has no real player, so the leader is an AI soldier that
 // bcombat_fnc_is_player_led reports as a player (as test_phase2_cover_stance does), pinned with PATH and MOVE off and
 // moved only by setPos. What a human leader does (how long it stands, how it shifts about) needs a playtest. The

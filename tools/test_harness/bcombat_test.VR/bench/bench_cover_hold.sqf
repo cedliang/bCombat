@@ -1,4 +1,4 @@
-// A/B benchmark: how long a subordinate holds cover and how it rejoins its leader (roadmap A8, cover hold & exit).
+// A/B benchmark: how long a subordinate holds cover and how it rejoins its leader (cover hold & exit).
 // Each trial is a two-man group and a scripted, unarmed shooter 19 m north of an 8 m stone wall that runs east-west.
 // The group stands in LINE formation facing west: the leader 2.5 m south of the wall, in its lee, and the subject on
 // its slot 5 m to the leader's right, which puts it 2.5 m north of the wall, in the open between the wall and the

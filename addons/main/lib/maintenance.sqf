@@ -193,7 +193,7 @@ bcombat_fnc_maintenance_tick = {
 			) then {
 				_unit setVariable ["bcombat_lof_watch", nil];
 				[_unit] call bcombat_fnc_lof_inhibit_clear;
-				[{ format ["T7 lof maintenance-heal unit=%1", _unit] }, 8] call bcombat_fnc_debug;
+				[{ format ["lof maintenance-heal unit=%1", _unit] }, 8] call bcombat_fnc_debug;
 			};
 
 			// Apply composed skills atomically so scheduled ticks cannot race unscheduled suppression_end.
@@ -220,7 +220,7 @@ bcombat_fnc_maintenance_tick = {
 				private _enemy = _unit findNearestEnemy _unit;
 
 				// Both ask the owner, so neither acts during a cover hold. Unstuck also skips the tick that ended one: the
-				// engine has not planned the hand-back's doMove yet, so the soldier would look stuck and lose it (C5).
+				// engine has not planned the hand-back's doMove yet, so the soldier would look stuck and lose it.
 				if (!_releasedNow) then { [_unit] call bcombat_fnc_unstuck_unit; };
 				[_unit, _enemy] call bcombat_fnc_try_chase_target;
 				if (_unit == leader _unit) then { _unit call bcombat_fnc_cover_blacklist_purge; };

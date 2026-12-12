@@ -109,7 +109,7 @@ private _r2 = [_u2, _t2] call _iniTry;
 // The spot is reserved as the decision is taken, before the task's script first runs.
 private _ownRes = { params ["_u"]; ((group _u) getVariable ["bcombat_cover_blacklist", []]) select { (_x param [2, objNull]) == _u } };
 [count ([_u2] call _ownRes), 1, "shift: the peek spot should be reserved with the decision"] call BCT_assertEqual;
-[_u2 checkAIFeature "TARGET" && { _u2 checkAIFeature "AUTOTARGET" }, "shift: a peek walk keeps engine targeting on (C2)"] call BCT_assertTrue;
+[_u2 checkAIFeature "TARGET" && { _u2 checkAIFeature "AUTOTARGET" }, "shift: a peek walk keeps engine targeting on"] call BCT_assertTrue;
 private _saw2 = [{ [_u2, _t2] call bcombat_fnc_is_visible }, 10, 0.1] call BCT_waitUntil;
 [_saw2, format ["shift: the soldier should see the enemy from the peek spot (moved=%1)", (getPosATL _u2) distance2D _start2]] call BCT_assertTrue;
 private _peekDone2 = [{ ([_u2] call bcombat_fnc_task_get_name) != "bcombat_fnc_task_peek" }, 8, 0.1] call BCT_waitUntil;

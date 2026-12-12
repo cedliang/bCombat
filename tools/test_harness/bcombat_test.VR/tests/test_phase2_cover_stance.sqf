@@ -1,7 +1,7 @@
-// Phase 2 integration tests:
-// T4 (threat-directional cover solver, hard/soft scoring, rotated walls, <5m exposed vs occluded, unknown non-leak),
-// T5 (occlusion-scored building cover, multi-unit slot sharing, floor-aware reservations & physical occupancy),
-// T6 (low-cover prone guard, active-fire peeking & drop-back lifecycle, cover-transit priority, roll safety).
+// Cover and stance integration tests:
+// Cover solver (threat-directional cover solver, hard/soft scoring, rotated walls, <5m exposed vs occluded, unknown non-leak),
+// Building cover (occlusion-scored building cover, multi-unit slot sharing, floor-aware reservations & physical occupancy),
+// Stance (low-cover prone guard, active-fire peeking & drop-back lifecycle, cover-transit priority, roll safety).
 
 private _savedDangerMax = bcombat_danger_max_distance;
 private _savedDegrade = bcombat_degradation_distance;
@@ -19,7 +19,7 @@ private _cleanupObjs = [];
 private _cleanupUnits = [];
 
 // =========================================================================
-// T4.1: Rotated wall (Land_Stone_8m_F) - exposed < 5m moves to leeward side;
+// Solver-1: Rotated wall (Land_Stone_8m_F) - exposed < 5m moves to leeward side;
 //       already-occluded soldier on leeward side stays put.
 // =========================================================================
 private _wall = createVehicle ["Land_Stone_8m_F", [5000, 2000, 0], [], 0, "CAN_COLLIDE"];
@@ -56,7 +56,7 @@ private _uCovered = [west, _leewardPos] call BCT_spawnUnit;
 } forEach [_uExposed, _uCovered];
 
 private _t4AnchorExp = [_uExposed, _enemy4] call bcombat_fnc_get_threat_anchor;
-[_t4AnchorExp select 0, "T4 revealed enemy should provide a valid perceived threat anchor"] call BCT_assertTrue;
+[_t4AnchorExp select 0, "solver: revealed enemy should provide a valid perceived threat anchor"] call BCT_assertTrue;
 private _t4ThreatASL = _t4AnchorExp select 1;
 
 // Exposed soldier < 5m from rotated wall must NOT be considered in cover and MUST receive a leeward destination.
@@ -108,7 +108,7 @@ private _reactCovered = [_uCovered, _enemy4, true, 65, 0] call bcombat_fnc_react
 [!([_uCovered] call bcombat_fnc_has_task), "already-occluded soldier must not start a cover move task"] call BCT_assertTrue;
 
 // =========================================================================
-// T4.2: Low hard cover (Land_BagFence_Long_F 0.91m & Land_CncBarrier_F 0.71m)
+// Solver-2: Low hard cover (Land_BagFence_Long_F 0.91m & Land_CncBarrier_F 0.71m)
 // =========================================================================
 private _bagFence = createVehicle ["Land_BagFence_Long_F", [5100, 2000, 0], [], 0, "CAN_COLLIDE"];
 _bagFence setDir 0;
@@ -158,7 +158,7 @@ if (!isNil "_cncCover") then {
 };
 
 // =========================================================================
-// T4.3: Utility scoring - hard vs soft & away-from-threat vs advancing-toward-threat
+// Solver-3: Utility scoring - hard vs soft & away-from-threat vs advancing-toward-threat
 // =========================================================================
 private _uScore = [west, [5200, 2000, 0]] call BCT_spawnUnit;
 private _eScore = [east, [5200, 2070, 0]] call BCT_spawnUnit;
@@ -191,7 +191,7 @@ private _softScore7 = [_uSoftPos, _uSoftPos vectorAdd [7, 0, 0], _tSoftASL, true
 [_hardScore10 > _softScore7, format ["hard low cover at 10m (%1) should decisively outscore soft concealment at 7m (%2)", _hardScore10, _softScore7]] call BCT_assertTrue;
 
 // =========================================================================
-// T4.4: Two same-group squadmates sharing a long wall without stacking
+// Solver-4: Two same-group squadmates sharing a long wall without stacking
 // =========================================================================
 private _shareWall = createVehicle ["Land_Stone_8m_F", [5250, 2000, 0], [], 0, "CAN_COLLIDE"];
 _shareWall setDir 0;
@@ -228,7 +228,7 @@ if (!isNil "_mate1Cover") then {
 };
 
 // =========================================================================
-// T4.5: Unknown contact non-leak invariance check
+// Solver-5: Unknown contact non-leak invariance check
 // =========================================================================
 private _unkWall = createVehicle ["Land_Stone_8m_F", [5300, 2000, 0], [], 0, "CAN_COLLIDE"];
 _unkWall setDir 0;
@@ -258,7 +258,7 @@ if (!isNil "_unkCoverN" && { !isNil "_unkCoverS" } && { !isNil "_unkCoverE" }) t
 };
 
 // =========================================================================
-// T5: Occlusion-scored building cover (Land_Cargo_HQ_V1_F, 13 slots, enemy 80m North)
+// Building-1: Occlusion-scored building cover (Land_Cargo_HQ_V1_F, 13 slots, enemy 80m North)
 //     + multi-unit reservation + physical occupancy + 3D floor separation + real travel
 // =========================================================================
 private _hq = createVehicle ["Land_Cargo_HQ_V1_F", [5400, 2000, 0], [], 0, "CAN_COLLIDE"];
@@ -303,14 +303,14 @@ private _occludedSlots = _hqSlots - _exposedSlots;
 [count _exposedSlots >= 1 && { count _occludedSlots >= 4 }, format ["Cargo HQ north fixture should have both exposed (%1) and occluded (%2) slots", count _exposedSlots, count _occludedSlots]] call BCT_assertTrue;
 
 private _hqCover1 = [_hqUnit1, _hqEnemy, [0, 30]] call bcombat_fnc_find_cover_pos;
-[!isNil "_hqCover1", "T5 should find an occluded building slot in Cargo HQ"] call BCT_assertTrue;
+[!isNil "_hqCover1", "building cover: should find an occluded building slot in Cargo HQ"] call BCT_assertTrue;
 if (!isNil "_hqCover1") then {
 	private _slot1 = _hqCover1 select 0;
-	[_hqCover1 select 1, _hq, "T5 cover object should be Cargo HQ"] call BCT_assertEqual;
-	[_hqCover1 select 2, 1, "T5 cover kind should be 1 (building)"] call BCT_assertEqual;
-	[!(_slot1 in _exposedSlots), "T5 must avoid exposed north roof/balcony slots"] call BCT_assertTrue;
-	[[_hqThreatASL, (AGLToASL _slot1) vectorAdd [0, 0, 0.85], _hqUnit1, _hqEnemy] call bcombat_fnc_is_hard_occluded, "T5 chosen slot must be occluded from North threat"] call BCT_assertTrue;
-	[(_slot1 select 2) < 1.5, format ["T5 should prefer ground-floor occluded slot over upper floor (z=%1)", _slot1 select 2]] call BCT_assertTrue;
+	[_hqCover1 select 1, _hq, "building cover: cover object should be Cargo HQ"] call BCT_assertEqual;
+	[_hqCover1 select 2, 1, "building cover: cover kind should be 1 (building)"] call BCT_assertEqual;
+	[!(_slot1 in _exposedSlots), "building cover: must avoid exposed north roof/balcony slots"] call BCT_assertTrue;
+	[[_hqThreatASL, (AGLToASL _slot1) vectorAdd [0, 0, 0.85], _hqUnit1, _hqEnemy] call bcombat_fnc_is_hard_occluded, "building cover: chosen slot must be occluded from North threat"] call BCT_assertTrue;
+	[(_slot1 select 2) < 1.5, format ["building cover: should prefer ground-floor occluded slot over upper floor (z=%1)", _slot1 select 2]] call BCT_assertTrue;
 
 	// 3D floor separation check: reserving _slot1 must NOT block a point 3.4m vertically above it.
 	[_hqUnit1, _slot1, 35] call bcombat_fnc_cover_blacklist_add;
@@ -336,14 +336,14 @@ if (!isNil "_hqCover1") then {
 
 	// Real AI travel to the chosen ground-floor Cargo HQ slot.
 	private _hqMoved = [_hqUnit1, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [_hqCover1, _hqEnemy]] call bcombat_fnc_task_set;
-	[_hqMoved, "T5 ground-floor building cover task should dispatch"] call BCT_assertTrue;
+	[_hqMoved, "building cover: ground-floor building cover task should dispatch"] call BCT_assertTrue;
 	private _hqArrived = [{
 		!([_hqUnit1] call bcombat_fnc_has_task)
 			&& { _hqUnit1 distance _slot1 <= 2.5 }
 	}, 32, 0.1] call BCT_waitUntil;
 	if (!_hqArrived) then {
 		diag_log format [
-			"[BCOMBAT_TEST] T5 HQ DIAG dist=%1 pos=%2 slot=%3 cmd=%4 expDest=%5 task=%6 ready=%7 fail=%8 inCover=%9",
+			"[BCOMBAT_TEST] building HQ DIAG dist=%1 pos=%2 slot=%3 cmd=%4 expDest=%5 task=%6 ready=%7 fail=%8 inCover=%9",
 			_hqUnit1 distance _slot1,
 			getPosATL _hqUnit1,
 			_slot1,
@@ -361,7 +361,7 @@ if (!isNil "_hqCover1") then {
 };
 
 // =========================================================================
-// T6.1: Low-cover prone guard (open ground -> Down; bag fence & CncBarrier -> Middle)
+// Stance-1: Low-cover prone guard (open ground -> Down; bag fence & CncBarrier -> Middle)
 // =========================================================================
 private _t6Enemy = [east, [5500, 2080, 0]] call BCT_spawnUnit;
 _t6Enemy allowDamage false;
@@ -409,7 +409,7 @@ private _crouchedBehindBag = [{ stance _t6Unit == "CROUCH" }, 4, 0.05] call BCT_
 [_t6Unit] call bcombat_fnc_cover_end_move;
 
 // =========================================================================
-// T6.2: Active-fire peek lifecycle on PATH-disabled garrison defender behind bag fence
+// Stance-2: Active-fire peek lifecycle on PATH-disabled garrison defender behind bag fence
 //       (entry at level 40 -> drop on level > 65 -> re-enter -> drop on empty mag ->
 //        re-enter -> drop on sight loss -> re-enter -> drop on task_fire end)
 // =========================================================================
@@ -429,7 +429,7 @@ if (!_enteredPeek) then {
 	private _dbgBase = getPosASL _t6Unit;
 	private _dbgEye = [_dbgBase select 0, _dbgBase select 1, (_dbgBase select 2) + 1.55];
 	diag_log format [
-		"[BCOMBAT_TEST] T6 PEEK DIAG task=%1 lvl=%2 wep=%3 wState=%4 anc=%5 clr85=%6 clr150=%7 visUp=%8 stance=%9 unitPos=%10",
+		"[BCOMBAT_TEST] peek DIAG task=%1 lvl=%2 wep=%3 wState=%4 anc=%5 clr85=%6 clr150=%7 visUp=%8 stance=%9 unitPos=%10",
 		[_t6Unit] call bcombat_fnc_task_get_name,
 		_t6Unit getVariable ["bcombat_suppression_level", -1],
 		currentWeapon _t6Unit,
@@ -523,7 +523,7 @@ _t6Unit setUnitPos "AUTO";
 deleteVehicle _t6Cnc;
 
 // =========================================================================
-// T6.3: Prone roll safety (garrisoned / PATH-locked unit must NOT play roll anim)
+// Stance-3: Prone roll safety (garrisoned / PATH-locked unit must NOT play roll anim)
 // =========================================================================
 bcombat_allow_prone_rolls = true;
 bcombat_prone_roll_chance = 1;
@@ -544,13 +544,13 @@ sleep 0.3;
 
 // =========================================================================
 // Review Regressions:
-//   - T4.6: End-on elongated wall (far-end candidate behind wall long axis)
-//   - T4.7: Parallel walls 1.1m apart (solid GEOM standing-space clearance)
-//   - T4.8: Local object deduplication by identity (netId 0:0 / same hashValue)
-//   - T5.2: Departed group member reservation invalidated during purge
+//   - Solver-6: End-on elongated wall (far-end candidate behind wall long axis)
+//   - Solver-7: Parallel walls 1.1m apart (solid GEOM standing-space clearance)
+//   - Solver-8: Local object deduplication by identity (netId 0:0 / same hashValue)
+//   - Building-2: Departed group member reservation invalidated during purge
 // =========================================================================
 
-// T4.6: End-on elongated wall (threat aligned with wall's long axis).
+// Solver-6: End-on elongated wall (threat aligned with wall's long axis).
 private _endWall = createVehicle ["Land_Stone_8m_F", [5600, 2000, 0], [], 0, "CAN_COLLIDE"];
 _endWall setDir 90;
 _cleanupObjs pushBack _endWall;
@@ -575,7 +575,7 @@ if (!isNil "_endCover") then {
 	[[_endThreatASL, (AGLToASL (_endCover select 0)) vectorAdd [0, 0, 0.60], _uEnd, _eEnd] call bcombat_fnc_is_hard_occluded, "end-on cover spot must be FIRE-occluded by the wall"] call BCT_assertTrue;
 };
 
-// T4.7: Two parallel walls 1.1m apart must not place cover inside the second wall's solid geometry.
+// Solver-7: Two parallel walls 1.1m apart must not place cover inside the second wall's solid geometry.
 private _pWall1 = createVehicle ["Land_Stone_8m_F", [5650, 2000, 0], [], 0, "CAN_COLLIDE"];
 private _pWall2 = createVehicle ["Land_Stone_8m_F", [5650, 1998.9, 0], [], 0, "CAN_COLLIDE"];
 _pWall1 setDir 0;
@@ -601,7 +601,7 @@ if (!isNil "_parCover") then {
 	[(_parPos select 1) < 1998.5, format ["solver must reject spot inside second wall and step behind Wall 2 (pos=%1)", _parPos]] call BCT_assertTrue;
 };
 
-// T4.8: Distinct locally created objects (shared netId 0:0 / hashValue) must not collide during deduplication.
+// Solver-8: Distinct locally created objects (shared netId 0:0 / hashValue) must not collide during deduplication.
 private _locWallFar = "Land_Stone_8m_F" createVehicleLocal [5700, 2016, 0];
 private _locWallNear = "Land_Stone_8m_F" createVehicleLocal [5700, 1992, 0];
 _locWallFar setDir 0;
@@ -626,7 +626,7 @@ if (!isNil "_locCover") then {
 	[_locCover select 1, _locWallNear, "deduplication by object identity must evaluate both local walls and pick the better nearer away wall"] call BCT_assertEqual;
 };
 
-// T5.2: Reservation owned by a soldier who leaves the group must be invalidated on purge.
+// Building-2: Reservation owned by a soldier who leaves the group must be invalidated on purge.
 private _depGrpA = createGroup [west, true];
 private _depGrpB = createGroup [west, true];
 private _depUnit = _depGrpA createUnit ["B_Soldier_F", [5750, 2000, 0], [], 0, "NONE"];
@@ -641,7 +641,7 @@ _cleanupUnits append [_depUnit, _depGrpA, _depGrpB];
 [([_depGrpA] call bcombat_fnc_cover_blacklist_purge), [], "original group purge must invalidate reservation once owner joins another group"] call BCT_assertEqual;
 
 // =========================================================================
-// T4.9: Player-led individual micro-cover (shared cover radius, CBA toggle, STOP/Move/1-1 respect, tether rejoin)
+// Solver-9: Player-led individual micro-cover (shared cover radius, CBA toggle, STOP/Move/1-1 respect, tether rejoin)
 // =========================================================================
 private _savedAllowPlayerCover = bcombat_allow_player_group_cover;
 private _origIsPlayerLed = bcombat_fnc_is_player_led;

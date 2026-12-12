@@ -1,5 +1,5 @@
-// A/B benchmark: the first seconds of a meeting engagement (roadmap D1). Two fire teams of four riflemen (or, in
-// the duel, two lone riflemen) stand in the open, facing each other, in AWARE with no waypoints and no reveal:
+// A/B benchmark: the first seconds of a meeting engagement (alertness vs suppression). Two fire teams of four
+// riflemen (or, in the duel, two lone riflemen) stand in the open, facing each other, in AWARE with no waypoints and no reveal:
 // each soldier has to spot the enemy himself, so the engine's own first-contact danger event fires. Damage is on.
 // Metrics per trial, per side ("w" = west, "e" = east):
 //   <side>FirstShot  seconds from the start until the side's first round ("na" if none)
@@ -9,11 +9,12 @@
 //   <side>Shots      rounds fired per soldier
 //   <side>Acc        hits per round fired over the window
 //   <side>Sup        mean bcombat_suppression_level of the side's living soldiers over the 20 s after its first
-//                    round (before D1, casualties and a lone soldier's first contact added suppression too)
+//                    round (before alertness was split from suppression, casualties and a lone soldier's first
+//                    contact added suppression too)
 //   <side>SupFirst   mean bcombat_suppression_level of the side's living soldiers at the sample in which it first
 //                    fired: what contact alone did to them before the exchange
 //   <side>Alive      soldiers alive at the end
-// Before D1 the first-contact penalty only applied to a soldier who knew no other live enemy (T8), so in the team
+// Before that split the first-contact penalty only applied to a soldier who knew no other live enemy, so in the team
 // scenarios it hardly ever fires: there contact, casualties and heard gunfire arrive together. The duel isolates it.
 // In the "vanilla" scenario only west runs bCombat (bcombat_allowed_sides = [west]), so west's numbers compare
 // the two builds against an unchanged opponent.

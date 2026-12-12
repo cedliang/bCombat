@@ -1,4 +1,4 @@
-// B3a (roadmap, lib/owner.sqf), continued from test_ownership. bCombat's own new cover move from a hold is not taken
+// The owner record (lib/owner.sqf), continued from test_ownership. bCombat's own new cover move from a hold is not taken
 // for a new order (O4). Step 2: the owner's admission rule, which every bCombat action asks before it acts (O6), and
 // the hearing scout on the record (O7).
 
@@ -6,7 +6,7 @@ private _cleanupUnits = [];
 (call compile preprocessFileLineNumbers "tests\ownership_helpers.sqf") params ["_hold", "_assertReleasedByOrder"];
 
 // 4. bCombat's own new cover move from a hold is not a new order: the soldier moves on and holds again, and that
-// hold ends with bCombat's doFollow once its quiet window is over (no enemy: "threat lost", roadmap A8).
+// hold ends with bCombat's doFollow once its quiet window is over (no enemy: "threat lost").
 private _o4 = ["O4 own move", 3300, 5500] call _hold;
 if (_o4 isNotEqualTo []) then {
 	_o4 params ["_ldr", "_sub"];
@@ -29,7 +29,7 @@ if (_o4 isNotEqualTo []) then {
 	[[_last param [4, ""], _last param [5, ""]], ["doFollow anchor", "threat lost"], format ["O4 own move: the second hold should end on its own (entry=%1)", _last]] call BCT_assertEqual;
 };
 
-// 6. The owner's admission rule (B3a step 2): a running task is in the way of every resource at its priority and
+// 6. The owner's admission rule: a running task is in the way of every resource at its priority and
 // below; the cover hold and a scout hold "move"; a running burst holds "fire"; nothing holds "watch" beyond a task.
 // A task request (no resource) is never blocked by a holder. Each holder is set up and dropped inside one atomic
 // block, so neither the maintenance tick nor a task can change it in between.
@@ -108,7 +108,7 @@ _rescout params ["_rescoutPhases", "_rescoutRelease", "_rescoutActive", "_rescou
 [_rescoutCover, ["cover", "retained"], "O6 log: owner_log_last should find the cover's newest entry behind the scout's"] call BCT_assertEqual;
 [isNil { _u6 getVariable "bcombat_owner" }, "O6 scout: the ended scouts should leave no record"] call BCT_assertTrue;
 
-// 7. A hearing scout on the record (B3a step 2): investigate sends the two nearest soldiers to the heard position.
+// 7. A hearing scout on the record: investigate sends the two nearest soldiers to the heard position.
 // Each holds its movement for 20 s by time alone, logged as "scout moving"; the maintenance tick drops an ended
 // scout ("released", "expired") together with the record.
 private _grp7 = createGroup [west, true];

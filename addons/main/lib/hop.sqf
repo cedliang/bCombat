@@ -1,6 +1,6 @@
-// Direct hops (checkpoint roadmap C3): short straight moves driven by animation instead of the engine's movement
-// planner. Under close fire the planner can hold a soldier in place whatever it is told (the Layer-2 hold, roadmap
-// C3); an animation is not subject to it. An animation also sees nothing: it runs through walls, poles and
+// Direct hops: short straight moves driven by animation instead of the engine's movement
+// planner. Under close fire the planner can hold a soldier in place whatever it is told (the Layer-2
+// hold); an animation is not subject to it. An animation also sees nothing: it runs through walls, poles and
 // squadmates (VR probes, December 2026). So a hop runs only over ground bcombat_fnc_hop_probe cleared, watches the
 // path ahead while running, and brakes and hands back to the engine on anything unexpected.
 //
@@ -70,8 +70,8 @@ bcombat_fnc_hop_stance = {
 };
 
 // True when a man other than _unit stands in the lane from _fromASL to _toASL (and _halfWidth past its end), _halfWidth
-// either side of the line. Rays are not enough: a man who has gone prone lies under them (C3-3 missed one in 4 of 10
-// runs), and an animation runs straight through a man.
+// either side of the line. Rays are not enough: a man who has gone prone lies under them (a lane probe missed one in 4
+// of 10 runs), and an animation runs straight through a man.
 bcombat_fnc_hop_man_in_lane = {
 	params ["_unit", "_fromASL", "_toASL", ["_halfWidth", 0.6]];
 
@@ -135,7 +135,7 @@ bcombat_fnc_hop_boxes_collect = {
 
 // True when an object's Geometry footprint, widened by _halfWidth, lies across the segment at body height. Rays alone
 // are not enough: across a concrete wall's long faces (Land_CncWall4_F) GEOM, FIRE and VIEW rays at 0.8 m all pass
-// through except over a 0.5 m strip, while its ends stop them, and a corner hop ran through its end (E2 probe,
+// through except over a 0.5 m strip, while its ends stop them, and a corner hop ran through its end (VR probe,
 // December 2026). A footprint over-approximates (a building's whole box), which only refuses more hops. Men are
 // checked from their positions (bcombat_fnc_hop_man_in_lane); thin things a box test misses, rays catch.
 bcombat_fnc_hop_boxes_clear = {

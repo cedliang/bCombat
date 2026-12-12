@@ -1,4 +1,4 @@
-// Live contract test (roadmap B1): the Suppressed EH is the only bullet sensor. A live near miss reaches
+// Live contract test: the Suppressed EH is the only bullet sensor. A live near miss reaches
 // bullet_incoming with a measured pass distance; danger Cause 9 (DCBulletClose) is ignored; a call without a
 // distance does nothing.
 
@@ -191,7 +191,7 @@ bcombat_danger_max_distance = 5;
 isNil { [_target, _shooter, getPosATL _shooter, 1] call bcombat_fnc_bullet_incoming; };
 [(_target getVariable ["bcombat_suppression_level", 0]) > 0, "a measured pass should bypass bcombat_danger_max_distance"] call BCT_assertTrue;
 
-// Policy Subtest B: Cause 9 is ignored, in detail range too (roadmap B1).
+// Policy Subtest B: Cause 9 is ignored, in detail range too.
 _target setVariable ["bcombat_suppression_time", -999];
 _target setVariable ["bcombat_suppression_level", 0];
 [_target, [[9, getPosATL _shooter, time + 5, _shooter]]] call bcombat_fnc_process_danger_queue;

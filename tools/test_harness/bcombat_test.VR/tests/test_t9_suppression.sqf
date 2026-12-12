@@ -1,8 +1,8 @@
-// T9 Contract Tests (V01-V08):
-// Proximity suppression (the Suppressed EH as the only sensor, roadmap B1; one window per burst), three-tier cover
+// Suppression contract tests (V01-V08):
+// Proximity suppression (the Suppressed EH as the only sensor; one window per burst), three-tier cover
 // classification, the window's single reaction, cover-sensitive recovery pacing & zero-rate honor,
 // native getSuppression calibration, open rifleman return fire (<= 35), and suppressive burst
-// targeting, direction & lifetime with and without opt-in T7 LOF safety.
+// targeting, direction & lifetime with and without opt-in LOF safety.
 
 private _savedDegradeDist = bcombat_degradation_distance;
 private _savedPenaltyBullet = bcombat_penalty_bullet;
@@ -53,7 +53,7 @@ bcombat_allow_smoke_grenades = false;
 bcombat_allow_fire_back = false;
 bcombat_dev_mode = true;
 
-// One sensor (roadmap B1): a Suppressed pass opens one window and reacts once; a farther pass inside the same
+// One sensor: a Suppressed pass opens one window and reacts once; a farther pass inside the same
 // window and a call without a pass distance change nothing.
 private _lvlOne = -1;
 private _lvlRepeat = -1;
@@ -485,7 +485,7 @@ private _v4ProneDiag = format ["aimH=%1 aimToWall=%2 inCover=%3", ((aimPos _v4Op
 _v4Open setUnitPos "UP";
 deleteVehicle _v4LowWall;
 
-// Recovery pacing (default rate 2, skill 0.5, unhurt): neutral context keeps pre-T9 pacing of 1 point per
+// Recovery pacing (default rate 2, skill 0.5, unhurt): neutral context keeps legacy pacing of 1 point per
 // 1s tick (100 -> 0 in 100 ticks); cover context only scales it (hard ~75, exposed ~134).
 private _v4Ticks = {
     params ["_factor", "_from", "_to"];
@@ -508,13 +508,13 @@ bcombat_penalty_recovery = 2;
 private _clrHard = [1.35, 100, 0] call _v4Ticks;
 private _clrNeutral = [1.0, 100, 0] call _v4Ticks;
 private _clrExposed = [0.75, 100, 0] call _v4Ticks;
-[_clrNeutral, 100, 1, "V04 neutral recovery from 100 should match pre-T9 pacing (~100 ticks)"] call BCT_assertNear;
+[_clrNeutral, 100, 1, "V04 neutral recovery from 100 should match legacy pacing (~100 ticks)"] call BCT_assertNear;
 [_clrHard < _clrNeutral && { _clrNeutral < _clrExposed }, format ["V04 recovery should order hard (%1) < neutral (%2) < exposed (%3)", _clrHard, _clrNeutral, _clrExposed]] call BCT_assertTrue;
 [_clrHard <= 76 && { _clrExposed <= 135 }, format ["V04 cover should scale recovery time only by its factor (hard=%1 exposed=%2)", _clrHard, _clrExposed]] call BCT_assertTrue;
 // Time to useful action: sustained pressure (100) to the open-rifleman return-fire threshold (35), and a short
 // burst (20) to the cover-decision threshold (5), per cover context.
 diag_log format [
-    "[BCOMBAT_TEST] INFO T9 recovery ticks clear100 hard=%1 neutral=%2 exposed=%3 | 100->35 hard=%4 neutral=%5 exposed=%6 | 20->5 hard=%7 neutral=%8 exposed=%9",
+    "[BCOMBAT_TEST] INFO recovery ticks clear100 hard=%1 neutral=%2 exposed=%3 | 100->35 hard=%4 neutral=%5 exposed=%6 | 20->5 hard=%7 neutral=%8 exposed=%9",
     _clrHard, _clrNeutral, _clrExposed,
     [1.35, 100, 35] call _v4Ticks, [1.0, 100, 35] call _v4Ticks, [0.75, 100, 35] call _v4Ticks,
     [1.35, 20, 5] call _v4Ticks, [1.0, 20, 5] call _v4Ticks, [0.75, 20, 5] call _v4Ticks
@@ -840,9 +840,9 @@ sleep 2.3;
 [[_v7Mg] call bcombat_fnc_task_get_name, "bcombat_fnc_task_fire", "V07 MG 4s suppressive burst should still hold task_fire past 2.0s"] call BCT_assertEqual;
 // Engine fire after the target hides is not guaranteed (it ends some bursts early or skips them), so V07
 // logs the count and V08 checks the burst's rounds with retries.
-diag_log format ["[BCOMBAT_TEST] INFO T9 V07 T7-on hidden burst rounds=%1", BCT_t9_v7Shots];
+diag_log format ["[BCOMBAT_TEST] INFO V07 LOF-on hidden burst rounds=%1", BCT_t9_v7Shots];
 
-// Mid-burst assignedTarget change retires owned suppression well before the burst's own deadline (T7 on).
+// Mid-burst assignedTarget change retires owned suppression well before the burst's own deadline (LOF safety on).
 _v7Enemy2 setCaptive false;
 _v7Mg reveal [_v7Enemy2, 4];
 _v7Mg doTarget _v7Enemy2;
@@ -856,7 +856,7 @@ _v7Mg removeEventHandler ["FiredMan", _v7FiredEh];
 BCT_t9_v7Shots = nil;
 
 // ============================================================================
-// V08: Shipped defaults (T7 LOF safety OFF): burst direction, prompt retirement on reassignment & hold fire
+// V08: Shipped defaults (LOF safety OFF): burst direction, prompt retirement on reassignment & hold fire
 // ============================================================================
 bcombat_allow_lof_safety = false;
 _v7Enemy2 setCaptive true;
@@ -900,25 +900,25 @@ for "_try" from 1 to 4 do {
 	_v8BrgOld = _v7Mg getDir _v7Enemy;
 	_v7Mg setVariable ["bcombat_lof_suppress_until", nil];
 	private _started = [_v7Mg, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_v7Enemy, 1]] call bcombat_fnc_task_set;
-	[_started, "V08 MG mode-1 task_fire should start with T7 off"] call BCT_assertTrue;
+	[_started, "V08 MG mode-1 task_fire should start with LOF safety off"] call BCT_assertTrue;
 	_v8Owned = [{ ((_v7Mg getVariable ["bcombat_suppress_burst", []]) param [0, objNull]) == _v7Enemy }, 2, 0.05] call BCT_waitUntil;
 	_v8End = (_v7Mg getVariable ["bcombat_suppress_burst", []]) param [1, 0];
 	sleep 1.6;
 	_v8BurstShots = +BCT_t9_v8Shots;
 	private _wd = _v7Mg weaponDirection (primaryWeapon _v7Mg);
-	diag_log format ["[BCOMBAT_TEST] INFO T9 V08 try=%1 hid=%2 preHide=%3 rounds=%4 beh=%5 ammo=%6 pitch=%7 enemyPos=%8 asg=%9 atk=%10 task=%11",
+	diag_log format ["[BCOMBAT_TEST] INFO V08 try=%1 hid=%2 preHide=%3 rounds=%4 beh=%5 ammo=%6 pitch=%7 enemyPos=%8 asg=%9 atk=%10 task=%11",
 		_try, _hid, _preHide, count _v8BurstShots, behaviour _v7Mg, _v7Mg ammo (primaryWeapon _v7Mg), round ((_wd select 2) atan2 (vectorMagnitude [_wd select 0, _wd select 1, 0])),
 		getPosATL _v7Enemy apply { round _x }, assignedTarget _v7Mg, getAttackTarget _v7Mg, [_v7Mg] call bcombat_fnc_task_get_name];
 	if (count _v8BurstShots >= 2) exitWith {};
 };
 private _v8BrgNew = _v7Mg getDir _v7Enemy2;
 [([_v8BrgOld, _v8BrgNew] call _v8AngDiff) > 15, format ["V08 fixture: old and new targets should be angularly distinct (%1 vs %2)", _v8BrgOld, _v8BrgNew]] call BCT_assertTrue;
-[_v8Owned, "V08 MG should own a suppressive burst on the hidden enemy with T7 off"] call BCT_assertTrue;
-[isNil { _v7Mg getVariable "bcombat_lof_watch" }, "V08 T7-off burst should not register the LOF watcher"] call BCT_assertTrue;
+[_v8Owned, "V08 MG should own a suppressive burst on the hidden enemy with LOF safety off"] call BCT_assertTrue;
+[isNil { _v7Mg getVariable "bcombat_lof_watch" }, "V08 LOF-off burst should not register the LOF watcher"] call BCT_assertTrue;
 
 // suppressFor has no target operand, so check where the burst's rounds actually go.
 private _v8OnOld = { ([_x select 1, _v8BrgOld] call _v8AngDiff) <= 8 } count _v8BurstShots;
-diag_log format ["[BCOMBAT_TEST] INFO T9 hidden mode-1 burst attempts=%1 rounds=%2 onBearing=%3 bearings=%4 target=%5", _v8Attempts, count _v8BurstShots, _v8OnOld, _v8BurstShots apply { round (_x select 1) }, round _v8BrgOld];
+diag_log format ["[BCOMBAT_TEST] INFO hidden mode-1 burst attempts=%1 rounds=%2 onBearing=%3 bearings=%4 target=%5", _v8Attempts, count _v8BurstShots, _v8OnOld, _v8BurstShots apply { round (_x select 1) }, round _v8BrgOld];
 [count _v8BurstShots >= 2, format ["V08 burst should keep firing at the enemy who ducked behind cover (rounds=%1 after %2 attempts)", count _v8BurstShots, _v8Attempts]] call BCT_assertTrue;
 [_v8OnOld, count _v8BurstShots, format ["V08 every burst round should go toward the hidden enemy (on-bearing %1 of %2, bearing %3)", _v8OnOld, count _v8BurstShots, _v8BrgOld]] call BCT_assertEqual;
 
@@ -931,7 +931,7 @@ private _v8Asg = [{ assignedTarget _v7Mg == _v7Enemy2 }, 1.5, 0.02] call BCT_wai
 private _v8Reassigned = time;
 private _v8Retired = [{ isNil { _v7Mg getVariable "bcombat_suppress_burst" } && { isNil { _v7Mg getVariable "bcombat_lof_suppress_until" } } }, 1, 0.02] call BCT_waitUntil;
 private _v8RetiredAt = time;
-[_v8Retired && { (_v8RetiredAt - _v8Reassigned) <= 0.5 }, format ["V08 T7-off reassignment should retire the burst within 0.5s (retired=%1 after=%2s)", _v8Retired, _v8RetiredAt - _v8Reassigned]] call BCT_assertTrue;
+[_v8Retired && { (_v8RetiredAt - _v8Reassigned) <= 0.5 }, format ["V08 LOF-off reassignment should retire the burst within 0.5s (retired=%1 after=%2s)", _v8Retired, _v8RetiredAt - _v8Reassigned]] call BCT_assertTrue;
 [_v8RetiredAt < (_v8End - 1.0), format ["V08 retirement should land well before the original deadline (%1s left)", _v8End - _v8RetiredAt]] call BCT_assertTrue;
 // A new task_fire on the newly assigned enemy may start within one frame of the release, so wait for the
 // hold on the old enemy to end rather than for task_fire as a whole.
@@ -945,7 +945,7 @@ sleep 1.0;
 // The engine may keep engaging the hidden enemy on its own after bCombat's burst is retired, so rounds
 // toward the old bearing are logged rather than asserted; the retirement contract is asserted above.
 private _v8LateOld = { (_x select 0) > (_v8RetiredAt + 0.3) && { ([_x select 1, _v8BrgOld] call _v8AngDiff) <= 8 } } count BCT_t9_v8Shots;
-diag_log format ["[BCOMBAT_TEST] INFO T9 V08 rounds toward old target after retirement=%1", _v8LateOld];
+diag_log format ["[BCOMBAT_TEST] INFO V08 rounds toward old target after retirement=%1", _v8LateOld];
 
 [_v7Mg] call bcombat_fnc_task_clear;
 _v7Mg removeEventHandler ["FiredMan", _v8FiredEh];
@@ -953,7 +953,7 @@ BCT_t9_v8Shots = nil;
 _v7Mg doTarget objNull;
 _v7Mg doWatch objNull;
 
-// Withdrawn firing permission mid-burst (standalone burst, no task) retires promptly with T7 off.
+// Withdrawn firing permission mid-burst (standalone burst, no task) retires promptly with LOF safety off.
 // Take the reassignment target back out of play so the rifleman is not engaging it when the burst starts.
 _v7Enemy2 setCaptive true;
 _v7Rifle forgetTarget _v7Enemy2;
@@ -963,13 +963,13 @@ _v7Rifle reveal [_v7Enemy, 4];
 (group _v7Rifle) setCombatMode "YELLOW";
 private _v8RifleDiag = [_v7Rifle, _v7Enemy] call _v7SupDiag;
 private _v8RifleOk = [_v7Rifle, _v7Enemy, 3] call bcombat_fnc_suppress;
-[_v8RifleOk, "V08 rifleman standalone 3s burst should start with T7 off: " + _v8RifleDiag] call BCT_assertTrue;
+[_v8RifleOk, "V08 rifleman standalone 3s burst should start with LOF safety off: " + _v8RifleDiag] call BCT_assertTrue;
 private _v8RifleEnd = (_v7Rifle getVariable ["bcombat_suppress_burst", []]) param [1, 0];
 sleep 0.4;
 (group _v7Rifle) setCombatMode "BLUE";
 private _v8Hold = time;
 private _v8RifleRetired = [{ isNil { _v7Rifle getVariable "bcombat_suppress_burst" } && { isNil { _v7Rifle getVariable "bcombat_lof_suppress_until" } } }, 1, 0.02] call BCT_waitUntil;
-[_v8RifleRetired && { (time - _v8Hold) <= 0.5 } && { time < (_v8RifleEnd - 1.5) }, format ["V08 hold-fire should retire a T7-off burst promptly (retired=%1 after=%2s left=%3s)", _v8RifleRetired, time - _v8Hold, _v8RifleEnd - time]] call BCT_assertTrue;
+[_v8RifleRetired && { (time - _v8Hold) <= 0.5 } && { time < (_v8RifleEnd - 1.5) }, format ["V08 hold-fire should retire a LOF-off burst promptly (retired=%1 after=%2s left=%3s)", _v8RifleRetired, time - _v8Hold, _v8RifleEnd - time]] call BCT_assertTrue;
 _v7Rifle doTarget objNull;
 _v7Rifle doWatch objNull;
 deleteVehicle _v7Wall;

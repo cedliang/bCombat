@@ -1,4 +1,4 @@
-// Roadmap A12 part 2: one scored cover decision for every soldier under fire (lib/utility.sqf), with the advance drive
+// One scored cover decision for every soldier under fire (lib/utility.sqf), with the advance drive
 // (an engine ATTACK, a planned move), the fire's pressure (suppression, a hit), boldness and alertness as inputs.
 //   U1: the direction term. At drive 0 a spot closer to the threat costs 2 per metre; at drive 1 a spot forward along
 //       the heading earns up to bcombat_cover_forward_cap and one behind costs more than it did.

@@ -1,4 +1,4 @@
-// Roadmap D3 and A6: darkness no longer cuts spotDistance twice; smoke has no day/night gate and is
+// Darkness no longer cuts spotDistance twice; smoke has no day/night gate and is
 // likelier for a pinned soldier.
 private _date0 = date;
 private _base = [8600, 8600, 0];

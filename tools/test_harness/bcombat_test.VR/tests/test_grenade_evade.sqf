@@ -1,4 +1,4 @@
-// Roadmap F2: an enemy hand grenade near a soldier lifts bCombat's pins and keeps bCombat off the soldier until it
+// An enemy hand grenade near a soldier lifts bCombat's pins and keeps bCombat off the soldier until it
 // has gone off, so nothing bCombat does holds the soldier beside it (lib/grenade_evade.sqf). Grenade events go through the real
 // Suppressed handler (bcombat_fnc_eh_suppressed) with a live grenade object far from anyone, so its fuse ends it.
 

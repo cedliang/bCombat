@@ -1,14 +1,14 @@
 // ----------------------------------------
 // bCombat Library: grenade_evade.sqf
 // ----------------------------------------
-// Roadmap F2: never pin a soldier next to a live grenade. An enemy hand grenade landing near a soldier (the
+// Never pin a soldier next to a live grenade. An enemy hand grenade landing near a soldier (the
 // Suppressed EH, within the ammo's suppressionRadiusGrenadeClose) ends everything bCombat holds the soldier with: the
 // running task (a fire pause's forceSpeed 0, a throw's freeze, a cover move, a peek), a direct hop, a cover hold's
 // STOP and bCombat's own stance. Until the grenade has gone off, bCombat starts nothing on the soldier
 // (bcombat_fnc_owner_may_act), so the engine has the soldier: formation, orders and any evasion of its own.
 // bCombat issues no move of its own. A VR probe (December 2026) saw no engine evasion move on 2.22, with or without
 // bCombat's danger FSM; a soldier freed here goes back to its formation slot. Moving away from the grenade on purpose
-// is a cost term for the cover score (roadmap A12 part 2), not a separate move.
+// is a cost term for the cover score (lib/utility.sqf), not a separate move.
 
 // Longest time bCombat stays off a soldier for one grenade; the grenade's own fuse normally ends it sooner.
 bcombat_grenade_evade_max = 8;

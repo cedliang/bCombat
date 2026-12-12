@@ -1,4 +1,4 @@
-// B3a (roadmap): the owner record lets a new order end bCombat's cover STOP (lib/owner.sqf). A mission doStop or
+// The owner record lets a new order end bCombat's cover STOP (lib/owner.sqf). A mission doStop or
 // a leader-radio commandStop during a hold used to be overridden when the hold expired (command_ownership.md
 // §4.1); now the hold ends at once, without a command, and the new STOP stands. A mission doMove is still
 // followed (§4.3), and a new order to one soldier leaves a squadmate's hold alone (O5). bCombat's own moves, the

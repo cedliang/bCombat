@@ -65,10 +65,11 @@ bcombat_fnc_suppression_accumulate = {
 	true
 };
 
-// Alertness (roadmap D1): the second morale channel. Perception events (contact, a casualty, a scream, gunfire or
+// Alertness: the second morale channel. Perception events (contact, a casualty, a scream, gunfire or
 // a distant explosion heard) raise it; incoming fire raises suppression instead. Alertness never touches accuracy
 // or spot distance. Its posture effect is the stance window those events open (bcombat_fnc_suppression_accumulate
-// with no penalty); the level itself is a 0-100 input for later consumers (A4 pre-emptive cover, A12/B4 utility).
+// with no penalty); the level itself is a 0-100 input for later consumers (pre-emptive
+// cover on contact, the cover decision's score).
 // Stored as [level, time, source, anchorASL, errorM] and decayed on read, so it costs nothing per frame.
 bcombat_alert_half_life = 30;
 // An explosion this close (m) suppresses; one farther off only alerts.
@@ -108,7 +109,7 @@ bcombat_fnc_alert_raise = {
 	private _new = ((_cur + (100 - _cur) * (_intensity min 100) / 100) max 0) min 100;
 	_unit setVariable ["bcombat_alert", [_new, time, _source, _anchorASL, _error]];
 
-	[{ format ["D1 alert unit=%1 source=%2 +%3 level %4 -> %5", _unit, _source, _intensity, round _cur, round _new] }, 5] call bcombat_fnc_debug;
+	[{ format ["alert unit=%1 source=%2 +%3 level %4 -> %5", _unit, _source, _intensity, round _cur, round _new] }, 5] call bcombat_fnc_debug;
 	true
 };
 
@@ -161,7 +162,7 @@ bcombat_fnc_process_danger_queue = {
 	private _hadContact = nil;
 
 	// [value, timeout_min, timeout_mid, timeout_max, channel]. Channel "s" adds suppression (accuracy, spotting);
-	// "a" raises alertness only (roadmap D1). The timeouts open the same stance window either way.
+	// "a" raises alertness only. The timeouts open the same stance window either way.
 	// Cause 4 is "s" within bcombat_alert_explosion_near and "a" (bcombat_alert_noise) beyond it.
 	private _dictionary = [
 		[bcombat_alert_contact, 0, (15 + random 15), (60 + random 30), "a"],		// 0 DCEnemyDetected
@@ -173,7 +174,7 @@ bcombat_fnc_process_danger_queue = {
 		[0, 0, 0, 0, "s"],															// 6 DCDeadBody
 		[bcombat_alert_scream, 0, 0, 60 + random 30, "a"],							// 7 DCScream
 		[0, 0, 0, 0, "s"],															// 8 DCCanFire
-		[0, 0, 0, 0, "s"],															// 9 DCBulletClose (ignored: the Suppressed EH, roadmap B1)
+		[0, 0, 0, 0, "s"],															// 9 DCBulletClose (ignored: the Suppressed EH senses bullets)
 		[bcombat_alert_enemy_close, 0, 15 + random 15, 60 + random 30, "a"]		// 10 DCVehicleThreat
 	];
 
@@ -184,7 +185,7 @@ bcombat_fnc_process_danger_queue = {
 	{
 		_x params [["_cause", -1, [0]], ["_dangerPos", [0, 0, 0], [[]]], ["_dangerUntil", 0, [0]], ["_enemy", objNull, [objNull]]];
 
-		// Cause 9 (DCBulletClose) is not a sensor: the Suppressed EH carries every close pass (roadmap B1).
+		// Cause 9 (DCBulletClose) is not a sensor: the Suppressed EH carries every close pass.
 		if (_cause == 9) then { continue; };
 
 		private _hash = format ["%1-%2", _enemy, _cause];
@@ -204,7 +205,7 @@ bcombat_fnc_process_danger_queue = {
 			if (_cause == 0) then {
 				private _seen = ((_unit targetKnowledge _enemy) select 2) >= 0;
 				if (!_seen) then {
-					[{ format ["T8 contact unit=%1 enemy=%2 first=false seen=false", _unit, _enemy] }, 3] call bcombat_fnc_debug;
+					[{ format ["perception contact unit=%1 enemy=%2 first=false seen=false", _unit, _enemy] }, 3] call bcombat_fnc_debug;
 					continue;
 				};
 				if (isNil "_hadContact") then {
@@ -214,7 +215,7 @@ bcombat_fnc_process_danger_queue = {
 						((_unit targets [true, 500]) - _detected) findIf { alive _x } >= 0
 					};
 				};
-				[{ format ["T8 contact unit=%1 enemy=%2 first=%3 seen=true", _unit, _enemy, !_hadContact] }, 3] call bcombat_fnc_debug;
+				[{ format ["perception contact unit=%1 enemy=%2 first=%3 seen=true", _unit, _enemy, !_hadContact] }, 3] call bcombat_fnc_debug;
 				if (_hadContact) then { continue };
 				_hadContact = true;
 			};
@@ -234,7 +235,8 @@ bcombat_fnc_process_danger_queue = {
 
 			if (_channel == "a") then {
 				_alert = _alert + _p;
-				// A distant explosion did not escalate the group before D1 (its penalty was near 0); keep it so.
+				// A distant explosion did not escalate the group before alertness was split from suppression
+				// (its penalty was near 0); keep it so.
 				if (_cause != 4) then { _alertEscalate = _alertEscalate + _p; };
 			} else {
 				_penalty = _penalty + _p;
@@ -294,9 +296,10 @@ bcombat_fnc_process_danger_queue = {
 	private _skillScale = 1 - (_unit getVariable ["bcombat_skill", 1]);
 	if (_alert > 0) then {
 		private _raised = ([_unit, _alert] + _alertSource) call bcombat_fnc_alert_raise;
-		// Before D1, contact and casualties escalated the group through the skill-scaled suppression penalty they
-		// shared with this batch (fsm_trigger escalates above 5). Keep exactly that: the same sum and scale, here only
-		// when the suppression part alone does not escalate, so skilled soldiers (skill >= 0.8) still do not.
+		// Before alertness was split from suppression, contact and casualties escalated the group through the
+		// skill-scaled suppression penalty they shared with this batch (fsm_trigger escalates above 5). Keep exactly
+		// that: the same sum and scale, here only when the suppression part alone does not escalate, so skilled soldiers
+		// (skill >= 0.8) still do not.
 		if (_raised && { (_penalty + _alertEscalate) * _skillScale > 5 } && { _penalty * _skillScale <= 5 }) then {
 			[_unit, objNull] call bcombat_fnc_danger;
 		};
@@ -337,7 +340,7 @@ bcombat_fnc_danger_handle_queue = {
 
 	private _view = [_unit, _topEnemy] call bcombat_fnc_visibility;
 	if (_view <= bcombat_visibility_threshold) exitWith {
-		[{ format ["T8 danger unit=%1 enemy=%2 cause=%3 view=%4 direct=false", _unit, _topEnemy, _topCause, _view] }, 3] call bcombat_fnc_debug;
+		[{ format ["perception danger unit=%1 enemy=%2 cause=%3 view=%4 direct=false", _unit, _topEnemy, _topCause, _view] }, 3] call bcombat_fnc_debug;
 	};
 	private _dist = _unit distance _topEnemy;
 	private _speed = vectorMagnitude (velocity _unit);
@@ -370,7 +373,7 @@ bcombat_fnc_danger_handle_queue = {
 	) then {
 		if !([_unit, _topEnemy, false] call bcombat_fnc_lof_can_dispatch) exitWith {
 			"bcombat_stats_lof_blocked" call bcombat_fnc_increment_player_stat;
-			[{ format ["T7 lof danger-blocked unit=%1 enemy=%2 cause=%3 dist=%4", _unit, _topEnemy, _topCause, _dist] }, 8] call bcombat_fnc_debug;
+			[{ format ["lof danger-blocked unit=%1 enemy=%2 cause=%3 dist=%4", _unit, _topEnemy, _topCause, _dist] }, 8] call bcombat_fnc_debug;
 		};
 
 		if (bcombat_debug_enable && { 8 in bcombat_debug_levels }) then {

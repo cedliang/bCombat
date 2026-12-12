@@ -1,11 +1,11 @@
 // A/B benchmark: which cover a soldier under fire picks when it can choose between a tall wall it cannot shoot over
-// and a low wall it can, and whether it can then fight from it (roadmap A1, cover intents).
+// and a low wall it can, and whether it can then fight from it (cover intents).
 // Each trial is a lone, armed soldier (its own group, COMBAT, YELLOW so it may fire but holds its ground, no damage)
 // standing in the open with a known enemy due north. A 3.6 m concrete wall and a 0.9 m sandbag row lie to its left
 // and right, each with its long side square to the enemy and its near end 6 m from the soldier, so both offer a
 // leeward spot at about the same walk. Even trials put the tall wall on the east, odd trials on the west. The
 // scripted scenarios deliver passes through bcombat_fnc_bullet_incoming from a disarmed, frozen enemy, as the
-// engine's Suppressed EH would: loose passes (6 m) are what A1's Fight intent answers, close passes (1 m) keep the
+// engine's Suppressed EH would: loose passes (6 m) are what the Fight intent answers, close passes (1 m) keep the
 // Evade scoring and are the control. The live scenario pits the soldier against an armed shooter who holds its
 // ground. The soldier is free to fire back in every scenario, so trials sit 3 km apart and run the cross-trial
 // isolation check. Every scenario runs its trials side by side and samples every 0.1 s. Geometry is the bench's own

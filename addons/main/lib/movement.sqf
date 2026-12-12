@@ -103,10 +103,10 @@ bcombat_fnc_stop_clear = {
 	};
 };
 
-// Roadmap C1: whether _unit has somewhere to go, so that a fire pause would hold it back. It is moving, or the
+// Whether _unit has somewhere to go, so that a fire pause would hold it back. It is moving, or the
 // engine has planned it a destination more than 5 m away: its formation slot as the squad walks on, a waypoint or an
 // order. A member waiting for its formation reads its slot 0-2 m away, and a soldier in an engine attack reads a
-// destination 0 m away, so neither counts (C1's probe).
+// destination 0 m away, so neither counts (VR probe).
 bcombat_fnc_is_on_the_move = {
 	params [["_unit", objNull, [objNull]]];
 
@@ -174,7 +174,7 @@ bcombat_fnc_group_get_waypoint = {
 };
 
 // The area a soldier may reposition into for _intent, in inArea form, or [] for no bound beyond the caller's own
-// search radius (roadmap A5: one leash for every reposition, after §2.4's hierarchy).
+// search radius (one leash for every reposition: orders, then the formation slot or waypoint area, then initiative).
 // - "hold" (the halt posture, lib/halt.sqf): around the soldier's formation slot, or the leader's own position, so the
 //   squad keeps its shape and the way back is a few metres. The mission's waypoint area still bounds the spot through
 //   can_move_to_cover.
@@ -185,8 +185,8 @@ bcombat_fnc_leash_area = {
 
 	if (_intent == "hold") exitWith {
 		private _isLeader = _unit == leader _unit;
-		// A member following its formation reads its slot here (A5's probe); a leader is its own slot. So is a member an
-		// engine ATTACK took out of its slot (roadmap A12): the attack put it where it stands.
+		// A member following its formation reads its slot here (VR probe); a leader is its own slot. So is a member an
+		// engine ATTACK took out of its slot: the attack put it where it stands.
 		private _center = if (_isLeader || { [_unit] call bcombat_fnc_in_engine_attack }) then { getPosATL _unit } else { formationPosition _unit };
 		// No slot for a moment (formationPosition is [] while the group is torn down or regrouped): no area.
 		if (_center isEqualTo []) exitWith { [] };
@@ -200,7 +200,7 @@ bcombat_fnc_leash_area = {
 	[_wpPos, _bound, _bound, 0, false]
 };
 
-// Roadmap A2: the formation slot a cover search under fire should stay near (bcombat_cover_slot_weight), or [] for
+// The formation slot a cover search under fire should stay near (bcombat_cover_slot_weight), or [] for
 // none: an AI-led member following its formation. A leader has no slot, a member with an order of its own is bounded
 // by that order, and a player's soldiers by the player's orders. formationPosition is [] (or the origin) for a moment
 // while the group is torn down or regrouped.
@@ -218,15 +218,15 @@ bcombat_fnc_cover_slot_anchor = {
 	_slot
 };
 
-// Roadmap A5: whether _grp has halted, as [halted, epoch]. Halted: its leader is local, alive and on foot, and an AI
+// Whether _grp has halted, as [halted, epoch]. Halted: its leader is local, alive and on foot, and an AI
 // leader has stood still (below 0.5 m/s) with nowhere to go for bcombat_halt_settle seconds. Nowhere to go is unitReady, any
 // STOP (a mission doStop halts the squad too) or the brief JOIN of a leader following itself; a leader walking to a
-// waypoint reads not ready through every pause of the walk (A5's probe). An engine ATTACK the leader stands in counts
-// as nowhere to go too (roadmap A12): the settle time tells a stalled attack from a pause. bCombat moving or holding the leader in cover
+// waypoint reads not ready through every pause of the walk (VR probe). An engine ATTACK the leader stands in counts
+// as nowhere to go too: the settle time tells a stalled attack from a pause. bCombat moving or holding the leader in cover
 // is not the squad moving off either. The epoch goes up whenever the halt breaks: the leader stops being still, or
 // the current waypoint changes (index, count or position), so a hold taken during one halt can tell that the squad has
 // moved on since.
-// A player leader (roadmap A10, only with bcombat_allow_player_group_halt_cover) is still from the moment it stands
+// A player leader (only with bcombat_allow_player_group_halt_cover) is still from the moment it stands
 // (below 0.5 m/s) until it has walked bcombat_halt_player_break metres from where it stood, and the squad counts as
 // halted after bcombat_halt_player_settle seconds of that: a player stands still for many reasons, and shifts about
 // while it waits. With the setting off a player's group is never halted.
@@ -260,7 +260,7 @@ bcombat_fnc_group_halt_state = {
 			[_ldr, "move"] call bcombat_fnc_owner_holds
 			|| { [_ldr] call bcombat_fnc_cover_moving }
 			|| {
-				// Roadmap A12: an engine ATTACK the leader stands still in (a stalled attack) halts the squad as well.
+				// An engine ATTACK the leader stands still in (a stalled attack) halts the squad as well.
 				(unitReady _ldr || { currentCommand _ldr in ["STOP", "JOIN"] } || { [_ldr] call bcombat_fnc_in_engine_attack })
 				&& { vectorMagnitude (velocity _ldr) < 0.5 }
 			}

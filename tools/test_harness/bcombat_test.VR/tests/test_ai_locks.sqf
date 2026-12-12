@@ -1,4 +1,4 @@
-// Roadmap G1: bCombat respects disableAI "HEARING" and the group-level ignoreTarget.
+// bCombat respects disableAI "HEARING" and the group-level ignoreTarget.
 private _base = [8200, 8200, 0];
 private _listener = [east, _base] call BCT_spawnUnit;
 private _shooter = [west, _base vectorAdd [0, 120, 0]] call BCT_spawnUnit;

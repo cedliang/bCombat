@@ -1,7 +1,7 @@
 // ----------------------------------------
 // bCombat Library: owner.sqf
 // ----------------------------------------
-// The per-soldier owner record (roadmap B3a): what bCombat holds on a soldier beyond a running task script,
+// The per-soldier owner record: what bCombat holds on a soldier beyond a running task script,
 // and for which activity. It is machine-local, like the engine state it describes, and locality loss drops it
 // without issuing commands. A soldier bCombat holds nothing on has no record. Every bCombat action asks one
 // admission rule before it acts, bcombat_fnc_owner_may_act (below), which knows the running task and every holder.
@@ -17,24 +17,24 @@
 //            "issuedMove" destination of the doMove the task issued
 //            "hold"       [anchor, destination, priorMove, holdUntil, maxHold, quiet, threat, anchorDist0,
 //                         coverWaitUntil], present exactly while cover holds the "move" claim. The first three are
-//                         set with the claim, the rest on arrival (roadmap A8): the earliest release, the cap, the
+//                         set with the claim, the rest on arrival (the cover hold): the earliest release, the cap, the
 //                         soldier's quiet window, the threat the move fled, the anchor's distance at arrival (-1
 //                         without one) and the covered rejoin's deadline (-1 while not waiting).
 //            "trigger"    what asked for the move, for the decision log; kept until the move ends without a
 //                         claim or the claim is released
-//            "halt"       the group's halt epoch when the halt posture asked for the move (roadmap A5,
-//                         bcombat_fnc_group_halt_state); kept and dropped with "trigger". Its hold ends once the
+//            "halt"       the group's halt epoch when the halt posture asked for the move
+//                         (bcombat_fnc_group_halt_state); kept and dropped with "trigger". Its hold ends once the
 //                         epoch has moved on
 //            "retained"   the reason last logged for keeping the claim (see "retained" below)
-//   "scout"  a hearing scout (roadmap B3a step 2), which holds the soldier's movement by time alone:
+//   "scout"  a hearing scout, which holds the soldier's movement by time alone:
 //            "until"      when the hold ends
 //            "trigger"    "sound", for the decision log
 //
-// bcombat_owner_log (array): the decision log (roadmap H2 slice), the soldier's last bcombat_owner_log_size
+// bcombat_owner_log (array): the decision log, the soldier's last bcombat_owner_log_size
 // transitions, oldest first, each [time, activity, phase, trigger, outcome, reason]. It sits beside the record
 // rather than in it, so that the record is still dropped once it holds nothing; locality loss drops both.
-// trigger is what started the activity: "incoming fire", "hit", "request" (react_cover), "halt" (the halt posture,
-// roadmap A5) or "direct" (task_set called without one), or "sound" for a scout. outcome is the command bCombat issued, or "none". The cover phases:
+// trigger is what started the activity: "incoming fire", "hit", "request" (react_cover), "halt" (the halt posture)
+// or "direct" (task_set called without one), or "sound" for a scout. outcome is the command bCombat issued, or "none". The cover phases:
 //   requested  task_set accepted a cover move. reason: distance and cover kind
 //   moving     the doMove is issued and the movement order claimed
 //   abandoned  the move ended before arrival. reason: what ended it. If another order took over, the claim is
@@ -42,8 +42,8 @@
 //   arrived    reached cover with no anchor or prior move to return to, so no hold
 //   holding    reached cover and stopped there. reason: the soldier's quiet window
 //   released   the claim is let go. reason: the first hold condition that failed, or what let the soldier go
-//              (roadmap A8: "threat lost", "order resumed", "leader moved off", or "covered" when a groupmate's
-//              fire covered the way back after the leader; roadmap A5, for a halt hold: "squad moving" or
+//              (a cover hold: "threat lost", "order resumed", "leader moved off", or "covered" when a groupmate's
+//              fire covered the way back after the leader; for a halt hold: "squad moving" or
 //              "combat over")
 //   retained   the claim is kept because bCombat cannot command the soldier yet, or because it waits for
 //              covering fire ("waiting for cover"). reason: why; logged once per reason and hold
@@ -52,7 +52,7 @@
 //   released   the hold ended. reason: "expired"; logged by the maintenance tick up to a tick late, or by the
 //              soldier's next scout if that comes first
 //
-// A new order ends bCombat's STOP (roadmap B3a step 1, commit 4; command_ownership.md §4.1). Once bCombat has
+// A new order ends bCombat's STOP (docs/command_ownership.md §4.1). Once bCombat has
 // issued a STOP under the "move" claim, the soldier's group gets a CommandChanged handler on this machine. When
 // the soldier's command changes from STOP more than bcombat_owner_own_frames frames after bCombat's own command,
 // someone else gave an order: a mission doStop or doMove, a leader-radio or player order. The handler then
@@ -135,7 +135,7 @@ bcombat_fnc_owner_clear = {
 
 // --- Admission ---
 
-// The one rule for every bCombat action, in the task registry and outside it (roadmap B3a step 2): may an
+// The one rule for every bCombat action, in the task registry and outside it: may an
 // activity at _priority act on the soldier now, or is bCombat already acting on it?
 // - A running task at the same or a higher priority is in the way. One task runs per soldier and it holds
 //   everything it touches, so the resource does not matter to it.
@@ -144,7 +144,7 @@ bcombat_fnc_owner_clear = {
 //     "fire"   a suppressive burst still running (bcombat_fnc_suppress)
 //   Nothing holds "watch" or "stance" beyond a task: target and watch are fire-and-forget, and the stance tags
 //   keep their own ownership (bcombat_stance).
-// - While an enemy grenade is near (roadmap F2, bcombat_fnc_grenade_evading), nothing may act at all.
+// - While an enemy grenade is near (bcombat_fnc_grenade_evading), nothing may act at all.
 // It issues nothing and ends nothing. The mission and engine guards (is_ai_unit, can_reposition,
 // is_command_busy) stay with the caller. A caller that issues its own commands ends a lower-priority task first
 // (task_yield_initiative); task_set preempts through task_clear. Side systems ask at bcombat_owner_prio_background
@@ -152,7 +152,7 @@ bcombat_fnc_owner_clear = {
 bcombat_fnc_owner_may_act = {
 	params [["_unit", objNull, [objNull]], ["_priority", 0, [0]], ["_resource", "", [""]]];
 
-	// An enemy grenade is near: bCombat stays off the soldier until it has gone off (roadmap F2).
+	// An enemy grenade is near: bCombat stays off the soldier until it has gone off.
 	if ([_unit] call bcombat_fnc_grenade_evading) exitWith { false };
 
 	private _task = _unit getVariable "bcombat_task";
@@ -278,7 +278,7 @@ bcombat_fnc_owner_on_command_changed = {
 
 // True when bCombat's own order still stands: no busy command (HEAL, GET IN, ...) and, if the unit moves,
 // the planned destination is _destination. A mission or player order that replaced it fails this check.
-// _attackKeeps (roadmap A12): an engine ATTACK does not replace the move. The cover move goes first; the ATTACK stays
+// _attackKeeps: an engine ATTACK does not replace the move. The cover move goes first; the ATTACK stays
 // the soldier's command underneath and resumes once the move has ended.
 bcombat_fnc_owner_move_intact = {
 	params ["_unit", "_destination", ["_attackKeeps", false]];
@@ -370,7 +370,7 @@ bcombat_fnc_cover_hold = {
 };
 
 // task_set accepted a cover move. _trigger is kept for the decision log, and _haltEpoch (-1 for none) when the halt
-// posture asked for it (roadmap A5).
+// posture asked for it.
 bcombat_fnc_cover_begin = {
 	params ["_unit", "_pos", ["_trigger", "direct"], ["_haltEpoch", -1]];
 
@@ -380,7 +380,7 @@ bcombat_fnc_cover_begin = {
 	if (_haltEpoch >= 0) then { _cover set ["halt", _haltEpoch]; } else { _cover deleteAt "halt"; };
 };
 
-// The group's halt epoch the current cover request was taken in (roadmap A5), or -1 when the halt posture did not ask
+// The group's halt epoch the current cover request was taken in, or -1 when the halt posture did not ask
 // for it.
 bcombat_fnc_cover_halt_epoch = {
 	params ["_unit"];
@@ -418,8 +418,8 @@ bcombat_fnc_cover_note_hop = {
 	_cover set ["inHop", true];
 };
 
-// Arrival: the hold may end once _holdUntil has passed and the threat lets the soldier go (roadmap A8,
-// bcombat_fnc_cover_exit_reason), and never lasts past _maxHold. _quiet is the soldier's quiet window and _threat
+// Arrival: the hold may end once _holdUntil has passed and the threat lets the soldier go
+// (bcombat_fnc_cover_exit_reason), and never lasts past _maxHold. _quiet is the soldier's quiet window and _threat
 // what the move fled. A later call that leaves them out (a test moving the deadlines) keeps the recorded ones.
 // Returns false when there is no hold any more: a new order released it after the arrival doStop. Unscheduled, so
 // that release cannot land between the check and the update.
@@ -443,7 +443,7 @@ bcombat_fnc_cover_hold_begin = {
 	true
 };
 
-// The covered rejoin's deadline (roadmap A8): until then the hold waits for a squadmate's covering fire.
+// The covered rejoin's deadline: until then the hold waits for a squadmate's covering fire.
 // -1 ends the wait. The hold array is the record's own, so this updates it in place.
 bcombat_fnc_cover_hold_wait = {
 	params ["_unit", "_until"];

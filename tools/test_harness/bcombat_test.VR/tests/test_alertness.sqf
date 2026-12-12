@@ -1,4 +1,4 @@
-// Roadmap D1: two morale channels. Perception events (first contact, a casualty, a distant explosion) raise
+// Two morale channels. Perception events (first contact, a casualty, a distant explosion) raise
 // alertness and open the crouch window, and never touch suppression or aim. Fire-induced events (a hit, a close
 // explosion) still suppress. Alertness decays on read.
 
@@ -54,7 +54,7 @@ isNil {
 	];
 };
 _contact params ["_cLevel", "_cAlert", "_cActive", "_cSource", "_cAc"];
-[_cLevel, 0, "first contact must not add suppression (D1)"] call BCT_assertEqual;
+[_cLevel, 0, "first contact must not add suppression"] call BCT_assertEqual;
 [_cAlert, bcombat_alert_contact, 0.5, "first contact should raise alertness by bcombat_alert_contact, unscaled by skill"] call BCT_assertNear;
 [_cActive, "first contact should open the stance window"] call BCT_assertTrue;
 [_cSource select 0, "contact", "alertness should name its source"] call BCT_assertEqual;
@@ -74,7 +74,7 @@ isNil {
 	[_unit, [[5, getPosATL _unit, time + 5, objNull]]] call bcombat_fnc_process_danger_queue;
 	_casualty = [_unit getVariable ["bcombat_suppression_level", -1], [_unit] call bcombat_fnc_alertness];
 };
-[_casualty select 0, 0, "a casualty must not add suppression (D1)"] call BCT_assertEqual;
+[_casualty select 0, 0, "a casualty must not add suppression"] call BCT_assertEqual;
 [_casualty select 1, bcombat_alert_casualty, 0.5, "a casualty should raise alertness by bcombat_alert_casualty"] call BCT_assertNear;
 
 // 3. Fire-induced events still suppress: a hit, and a close explosion. A distant explosion only alerts.
@@ -99,7 +99,7 @@ isNil {
 };
 [(_near select 0) > 0, format ["an explosion 10 m away should suppress (level=%1)", _near select 0]] call BCT_assertTrue;
 [_near select 1, 0, "an explosion 10 m away should not raise alertness"] call BCT_assertEqual;
-[_far select 0, 0, "an explosion 60 m away must not suppress (D1)"] call BCT_assertEqual;
+[_far select 0, 0, "an explosion 60 m away must not suppress"] call BCT_assertEqual;
 [_far select 1, bcombat_alert_noise, 0.5, "an explosion 60 m away should raise alertness by bcombat_alert_noise"] call BCT_assertNear;
 [(_far select 2) select 0, "explosion", "a distant explosion should name its source"] call BCT_assertEqual;
 
@@ -128,7 +128,7 @@ bcombat_alert_contact = _origContact;
 [_off select 0, 0, "bcombat_alert_contact = 0 should raise no alertness"] call BCT_assertEqual;
 [_off select 1, "bcombat_alert_contact = 0 should open no stance window"] call BCT_assertFalse;
 
-// 6. Group escalation keeps its pre-D1 skill gate: a casualty (25) escalates an average soldier's group to COMBAT
+// 6. Group escalation keeps its old skill gate: a casualty (25) escalates an average soldier's group to COMBAT
 // (25 x (1 - 0.5) > 5) but not a skilled one's (25 x (1 - 0.9) <= 5). Alertness itself is not skill-scaled.
 // Fresh soldiers far from the enemy: one that knows an enemy stays in COMBAT whatever setBehaviour says.
 private _escalated = [];

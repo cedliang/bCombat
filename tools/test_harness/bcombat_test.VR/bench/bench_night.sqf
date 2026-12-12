@@ -1,4 +1,4 @@
-// A/B benchmark: spotting an enemy walking in, by day and by night (roadmap D3).
+// A/B benchmark: spotting an enemy walking in, by day and by night.
 // Each trial is a stationary observer in AWARE facing north and one enemy that jogs straight at it from 260 m
 // across open ground. The enemy cannot fire or be hurt and pays no attention to the observer. The observer may
 // fire. Its shots cannot hurt the enemy, so the walk-in plays out the same in every trial. Every 0.25 s the bench

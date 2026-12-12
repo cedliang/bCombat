@@ -32,7 +32,7 @@ if (isDedicated) then {
 [bcombat_allow_reveal, "bcombat_allow_reveal default should be true"] call BCT_assertTrue;
 [bcombat_alert_scream, 0, "bcombat_alert_scream default should be 0"] call BCT_assertEqual;
 [bcombat_alert_enemy_close, 0, "bcombat_alert_enemy_close default should be 0"] call BCT_assertEqual;
-// Roadmap D1: perception events moved from suppression penalties to alertness.
+// Perception events moved from suppression penalties to alertness.
 [bcombat_alert_contact, 25, "bcombat_alert_contact default should be 25"] call BCT_assertEqual;
 [bcombat_alert_casualty, 25, "bcombat_alert_casualty default should be 25"] call BCT_assertEqual;
 {

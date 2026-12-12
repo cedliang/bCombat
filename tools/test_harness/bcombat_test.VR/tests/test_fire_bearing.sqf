@@ -1,4 +1,4 @@
-// Roadmap A3: the direction of incoming fire as a threat anchor for a shooter the soldier cannot place
+// The direction of incoming fire as a threat anchor for a shooter the soldier cannot place
 // (bcombat_fnc_fire_bearing_record / bcombat_fnc_get_fire_bearing in lib/geometry.sqf, used by evasive_cover).
 // Shooters are hidden and silenced: the engine gives the soldier no sighting, and bCombat's per-round reveal skips
 // silenced weapons (engine probe, December 2026). Each live case still asserts that the shooter stays unplaced. Rounds are spawned with setShotParents and fly through the engine, so the
@@ -355,7 +355,7 @@ if (_eAGL4h isNotEqualTo [] && { (_uAGL4h distance2D _eAGL4h) >= 2.5 }) then {
 	[_r4h != "stay", format ["F4h: the wall behind a close shooter should not count as cover (got %1)", _r4h]] call BCT_assertTrue;
 };
 
-// F4i. A bearing never picks a spot to fire from (A1's "fight" intent): the point stands for an enemy the soldier
+// F4i. A bearing never picks a spot to fire from (the "fight" intent): the point stands for an enemy the soldier
 // has not perceived. A loose 4 m pass, a calm soldier free to fire: with a knowledge anchor that would be "fight".
 ([[5350, 3400, 0]] call _wallCase) params ["_u4i", "_e4i"];
 (group _u4i) setCombatMode "YELLOW";
@@ -434,9 +434,9 @@ waitUntil {
 } forEach _live;
 
 // ------------------------------------------------------------------------------------------------
-// F6. A8 keeps asking perceived knowledge. With a fresh bearing and the shooter unplaced, the way back still counts
-// as exposed (the control below shows the same way is hidden from a placed shooter), and a hold whose fire has
-// paused ends as "threat lost".
+// F6. The cover hold's exit keeps asking perceived knowledge. With a fresh bearing and the shooter unplaced, the way
+// back still counts as exposed (the control below shows the same way is hidden from a placed shooter), and a hold
+// whose fire has paused ends as "threat lost".
 // ------------------------------------------------------------------------------------------------
 private _b6 = [5200, 3600, 0];
 private _wall6 = createVehicle ["Land_CncWall4_F", _b6, [], 0, "CAN_COLLIDE"];

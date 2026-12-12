@@ -1,4 +1,4 @@
-// Roadmap C3 direct hops (lib/hop.sqf), the helper's own contract:
+// Direct hops (lib/hop.sqf), the helper's own contract:
 //   G1: bcombat_fnc_hop_probe is a dry run: it changes nothing on the soldier, passing or not.
 //   G2: The probe refuses what a hop must not do (distance, mission locks and stances, speed caps, wounds, weapons,
 //       busy or missing animations, thin obstacles, an occupied spot) and picks the gait from the mission's stance.

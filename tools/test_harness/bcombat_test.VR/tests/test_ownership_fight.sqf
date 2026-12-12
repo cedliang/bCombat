@@ -1,12 +1,12 @@
-// B3a (roadmap, lib/owner.sqf), continued from test_ownership: fighting from a hold is no new order (O8).
+// The owner record (lib/owner.sqf), continued from test_ownership: fighting from a hold is no new order (O8).
 
 private _cleanupUnits = [];
 (call compile preprocessFileLineNumbers "tests\ownership_helpers.sqf") params ["_hold", "_assertReleasedByOrder"];
 
-// 8. Fighting from a hold (review R1). For a formation member a VR probe found that doFire and doTarget,
+// 8. Fighting from a hold. For a formation member a VR probe found that doFire and doTarget,
 // bCombat's fire task and its standalone suppression all leave bCombat's STOP in place: the soldier fires from
-// cover and the hold runs to its end. The enemy stays in view, so under roadmap A8 the soldier would hold until its
-// cap; the case shortens the cap to 6 s, and the hold ends there ("max hold reached"), or earlier if the leader moves off ("leader moved off", or
+// cover and the hold runs to its end. The enemy stays in view, so under the threat-driven hold the soldier would hold
+// until its cap; the case shortens the cap to 6 s, and the hold ends there ("max hold reached"), or earlier if the leader moves off ("leader moved off", or
 // "covered" when a groupmate fires as it goes) or a lone leader's prior order resumes ("order resumed"). In RED an
 // engine ATTACK stacks on top of doStop without clearing it (VR probe, December 2026: killing the enemy uncovers STOP
 // again), so the hold stays owned across ATTACK until its normal hand-back (doFollow/doMove) clears the buried STOP

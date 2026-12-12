@@ -1,5 +1,5 @@
 // Contract test for live throwable dispatch and cleanup.
-// F1: the throw keeps the rifle in hand (no swap to the Throw weapon), faces the target when the grenade leaves,
+// The throw keeps the rifle in hand (no swap to the Throw weapon), faces the target when the grenade leaves,
 // and releases a mobile thrower promptly after the release instead of holding it for a fixed 2.5 s.
 
 private _unit = [west, [2900, 2200, 0]] call BCT_spawnUnit;
@@ -95,7 +95,7 @@ _unit doFollow _unit;
 private _mobile = [{ [_unit] call bcombat_fnc_can_reposition }, 3, 0.05] call BCT_waitUntil;
 [_mobile, "thrower should be mobile before the mobile-throw checks"] call BCT_assertTrue;
 
-// F1: a mobile thrower is held during the windup and released right after the grenade leaves the hand.
+// A mobile thrower is held during the windup and released right after the grenade leaves the hand.
 _unit addMagazine "HandGrenade";
 _unit setDir 0;
 _unit setVariable ["BCT_heldThrow", false];
@@ -115,7 +115,7 @@ diag_log format ["[BCOMBAT_TEST] INFO test_throwables mobile release tail=%1 s t
 [_unit checkAIFeature "FSM" && { _unit checkAIFeature "TARGET" } && { _unit checkAIFeature "AUTOTARGET" }, "mobile thrower should get FSM and targeting back"] call BCT_assertTrue;
 [_unit getVariable "BCT_heldThrow", "mobile throw must keep the rifle in hand (no Throw weapon)"] call BCT_assertFalse;
 
-// F1: a throw cut after forceWeaponFire but before the grenade leaves the hand (e.g. a grenade-evade clear) still
+// A throw cut after forceWeaponFire but before the grenade leaves the hand (e.g. a grenade-evade clear) still
 // gets the throw distance and starts the cooldown: the override survives the cleanup until FiredMan.
 _unit addMagazine "HandGrenade";
 private _cutStarted = [_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_target, "frag"]] call bcombat_fnc_task_set;
@@ -136,7 +136,7 @@ private _cutCleared = [{ isNil { _unit getVariable "bcombat_throw_override" } },
 [_cutCleared, "the kept override should be gone after FiredMan or its deadline"] call BCT_assertTrue;
 _unit removeMagazines "HandGrenade";
 
-// F1: a throw that cannot happen (its magazine is gone) releases the soldier within the windup cap.
+// A throw that cannot happen (its magazine is gone) releases the soldier within the windup cap.
 _unit addMagazine "HandGrenade";
 private _failStarted = [_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_target, "frag"]] call bcombat_fnc_task_set;
 [_failStarted, "frag task for the failed-throw case should be accepted"] call BCT_assertTrue;

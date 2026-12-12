@@ -1,4 +1,4 @@
-// Roadmap A5 (lib/halt.sqf), continued from test_halt_cover: the cover solver's "hold" intent (S1) and how long a
+// The halt posture (lib/halt.sqf), continued from test_halt_cover: the cover solver's "hold" intent (S1) and how long a
 // halt hold keeps a threat (T1). Each case has its own soldier, so it needs none of test_halt_cover's squad fixture.
 
 private _savedDegrade = bcombat_degradation_distance;
@@ -19,7 +19,7 @@ bcombat_allow_halt_cover = false;
 private _base = [6200, 3000, 0];
 private _cleanup = [];
 
-// S1. The solver's "hold" intent re-ranks like A1's "fight": with a tall wall and a low one both in the leash, it
+// S1. The solver's "hold" intent re-ranks like the "fight" intent: with a tall wall and a low one both in the leash, it
 // takes the low one it can fire from, where "evade" takes the tall one.
 private _sBase = _base vectorAdd [60, 0, 0];
 private _sTall = createVehicle ["Land_Stone_8m_F", _sBase vectorAdd [-5, 3, 0], [], 0, "CAN_COLLIDE"];

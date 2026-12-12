@@ -70,7 +70,7 @@ bcombat_fnc_may_open_fire = {
 	combatMode (group _unit) in ["YELLOW", "RED"] && { unitCombatMode _unit in ["YELLOW", "RED"] }
 };
 
-// True when the mission has locked _unit's FIREWEAPON. bCombat's own line-of-fire lock (T7) does not count: its
+// True when the mission has locked _unit's FIREWEAPON. bCombat's own line-of-fire lock does not count: its
 // snapshot records that FIREWEAPON was enabled before bCombat took it; a mission lock under it records nothing.
 bcombat_fnc_fire_locked_by_mission = {
 	params ["_unit"];
@@ -271,7 +271,7 @@ bcombat_fnc_is_on_foot = {
 	!isNull _unit && { isNull objectParent _unit } && { alive _unit } && { _unit isKindOf "CAManBase" }
 };
 
-// The commands an engine ATTACK reads as (roadmap A12). Probe (December 2026, VR, bCombat off): while a subordinate
+// The commands an engine ATTACK reads as. Probe (December 2026, VR, bCombat off): while a subordinate
 // reads one of these, doMove, doStop + doMove, commandMove, doFollow + doMove and setDestination do not move it and
 // leave currentCommand on ATTACK; only moveTo and a direct hop (MOVE/PATH off) carry it somewhere.
 bcombat_engine_attack_commands = ["ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"];

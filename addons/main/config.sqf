@@ -799,7 +799,7 @@ private _catSuppression = ["bCombat", "Suppression"];
 ] call CBA_fnc_addSetting;
 
 // -----------------------
-// ALERTNESS (roadmap D1)
+// ALERTNESS
 // -----------------------
 // Perception events raise alertness, not suppression: a crouched posture for a while, and never an accuracy or
 // spot-distance penalty. 0 turns that event's reaction off.

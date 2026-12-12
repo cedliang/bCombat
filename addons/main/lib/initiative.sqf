@@ -9,7 +9,7 @@
 //
 // Actions:
 //   fire      first choice. The enemy shows from the current stance or one step up (or its perceived
-//             position does and a burst is allowed): a fire task. T6 peeks the step, then the engine
+//             position does and a burst is allowed): a fire task. The firing peek takes the step, then the engine
 //             engages or bcombat_fnc_suppress lays a burst
 //   suppress  the perceived position is hidden but the muzzle line is open up to the enemy's own cover:
 //             a fire task in suppressive mode. Scores higher when a squadmate is firing (emergent
@@ -22,7 +22,7 @@
 // A soldier whose engine ATTACK command has stalled (standing, not firing, for a whole lull) may still fire
 // or lay a burst, but never shift or hand back: the engine keeps deciding where it goes.
 //
-// Timing comes from a per-soldier disposition seeded once (D6), never from per-tick dice.
+// Timing comes from a per-soldier disposition seeded once, never from per-tick dice.
 
 // Knowledge older than this is a memory, not a target.
 bcombat_initiative_memory_seconds = 30;
@@ -147,7 +147,7 @@ bcombat_fnc_initiative_try = {
 		|| { [_unit] call bcombat_fnc_scout_active }
 		|| { !canFire _unit }
 		|| { !([_unit] call bcombat_fnc_is_in_detail_range) }
-		// Every action aims to engage, so hold-fire, a FIREWEAPON lock or a T7 inhibit means do nothing. So do
+		// Every action aims to engage, so hold-fire, a FIREWEAPON lock or a line-of-fire inhibit means do nothing. So do
 		// mission TARGET/AUTOTARGET locks: no bCombat task or stop (which own those flags) is running here.
 		|| { !([_unit] call bcombat_fnc_may_open_fire) }
 		|| { !(_unit checkAIFeature "FIREWEAPON") }
@@ -186,7 +186,7 @@ bcombat_fnc_initiative_try = {
 	private _canBurst = bcombat_allow_suppressive_fire
 		&& { currentWeapon _unit == primaryWeapon _unit }
 		&& { _unit ammo (currentWeapon _unit) > 10 }
-		// Keep the last magazine for direct fire (W3).
+		// Keep the last magazine for direct fire.
 		&& { ({ _x == currentMagazine _unit } count (magazines _unit)) > 0 }
 		&& { _dist > (bcombat_suppressive_fire_distance select 0) }
 		&& { _dist < (bcombat_suppressive_fire_distance select 1) }
@@ -196,7 +196,7 @@ bcombat_fnc_initiative_try = {
 		&& { time - (_grp getVariable ["bcombat_initiative_burst_time", -1e6]) > 4 }
 		&& { [_unit, _threatASL, _target] call bcombat_fnc_initiative_burst_line_open };
 
-	// 1. Fire from here, at the current stance or one T6 peeking would rise to. Worth a task only if the
+	// 1. Fire from here, at the current stance or one a firing peek would rise to. Worth a task only if the
 	// enemy itself shows from that height, or the perceived position does and a burst may follow.
 	call {
 		private _stance = [_unit] call bcombat_fnc_stance_get;
@@ -222,7 +222,7 @@ bcombat_fnc_initiative_try = {
 	};
 	if ([_unit] call bcombat_fnc_has_task) exitWith { "fire" };
 
-	// 2. Suppressive burst or 3. peek shift, whichever suits this soldier better (B4 can absorb these scores).
+	// 2. Suppressive burst or 3. peek shift, whichever suits this soldier better (a utility score could absorb these).
 	private _canMove = [_unit, _engineAttack] call bcombat_fnc_initiative_can_shift;
 
 	private _buddyFiring = ((units _grp) findIf {

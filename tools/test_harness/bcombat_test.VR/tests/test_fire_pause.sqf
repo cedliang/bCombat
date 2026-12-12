@@ -1,4 +1,4 @@
-// Roadmap C1: a direct engagement stops a soldier on the move only when it pays (bcombat_fnc_fire_pause_kind).
+// A direct engagement stops a soldier on the move only when it pays (bcombat_fnc_fire_pause_kind).
 // Each case: a lone soldier walks to a MOVE waypoint, then return fire is requested on a visible, hold-fire,
 // invulnerable enemy. Expected kinds: "" (fires on the move, keeps walking), "short" (one burst, ends by itself),
 // "full" (the long-standing pause). The speed cap must come back unchanged every time.
@@ -25,13 +25,13 @@ private _p0Walking = [{ [_p0] call bcombat_fnc_is_on_the_move }, 8, 0.1] call BC
 
 // [tag, class, speed mode, enemy distance, walk to a waypoint, walk along a wall's lee, expected kind]
 private _cases = [
-	["C1a open, NORMAL, 120 m", "B_Soldier_F", "NORMAL", 120, true, false, ""],
-	["C1b open, NORMAL, 30 m", "B_Soldier_F", "NORMAL", 30, true, false, "short"],
-	["C1c MG, NORMAL, 120 m", "B_Soldier_AR_F", "NORMAL", 120, true, false, "full"],
-	["C1d open, LIMITED, 120 m", "B_Soldier_F", "LIMITED", 120, true, false, "full"],
-	["C1e open, FULL, 30 m", "B_Soldier_F", "FULL", 30, true, false, ""],
-	["C1f standing, NORMAL, 120 m", "B_Soldier_F", "NORMAL", 120, false, false, "full"],
-	["C1g behind low cover, NORMAL, 120 m", "B_Soldier_F", "NORMAL", 120, true, true, "full"]
+	["open, NORMAL, 120 m", "B_Soldier_F", "NORMAL", 120, true, false, ""],
+	["open, NORMAL, 30 m", "B_Soldier_F", "NORMAL", 30, true, false, "short"],
+	["MG, NORMAL, 120 m", "B_Soldier_AR_F", "NORMAL", 120, true, false, "full"],
+	["open, LIMITED, 120 m", "B_Soldier_F", "LIMITED", 120, true, false, "full"],
+	["open, FULL, 30 m", "B_Soldier_F", "FULL", 30, true, false, ""],
+	["standing, NORMAL, 120 m", "B_Soldier_F", "NORMAL", 120, false, false, "full"],
+	["behind low cover, NORMAL, 120 m", "B_Soldier_F", "NORMAL", 120, true, true, "full"]
 ];
 
 {

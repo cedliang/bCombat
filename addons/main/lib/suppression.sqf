@@ -76,7 +76,7 @@ bcombat_fnc_react_safe_ambush = {
 		_grp setVariable ["bcombat_ambush_until", time + 30];
 		if (time < _until) exitWith {};
 		// Only the soldier under fire is suppressed. Squadmates are surprised, not shot at: they get alertness and
-		// the same stance window, and keep their accuracy (roadmap D1).
+		// the same stance window, and keep their accuracy.
 		{
 			if (local _x) then {
 				private _mid = time + 15 + random 15;
@@ -100,13 +100,13 @@ bcombat_fnc_react_safe_ambush = {
 };
 
 // Chance (0-100) that a soldier under fire reaches for smoke. It rises with suppression: a pinned soldier
-// smokes, one taking a stray round mostly runs for the cover it found (roadmap A6).
+// smokes, one taking a stray round mostly runs for the cover it found.
 bcombat_fnc_smoke_chance = {
 	params [["_unit", objNull, [objNull]]];
 	25 + 0.75 * (((_unit getVariable ["bcombat_suppression_level", 0]) max 0) min 100)
 };
 
-// No day/night gate: smoke blocks night-vision sight lines as well as daylight ones (roadmap A6).
+// No day/night gate: smoke blocks night-vision sight lines as well as daylight ones.
 bcombat_fnc_react_smoke = {
 	params [["_unit", objNull, [objNull]], ["_shooter", objNull, [objNull]], ["_dist", 0, [0]]];
 
@@ -145,7 +145,7 @@ bcombat_fnc_react_smoke = {
 // run he declined, return fire still welcome), or "" when another reaction may be useful.
 // Native events compare short, hard-cover options. Explicit cover requests use the configured search radii.
 // _trigger names the request in the decision log; it defaults to "incoming fire" or "request". _proximity is the
-// pass distance of the incoming round (-1 unknown), which picks the move's intent (roadmap A1).
+// pass distance of the incoming round (-1 unknown), which picks the move's intent.
 bcombat_fnc_evasive_cover = {
 	params ["_unit", "_shooter", ["_incoming", true], ["_requireBearing", false], ["_smokeDistance", -1], ["_trigger", ""], ["_proximity", -1]];
 
@@ -204,7 +204,7 @@ bcombat_fnc_evasive_cover = {
 		_threatASL = [];
 		_anchor = [false, [], _error];
 	};
-	// Roadmap A3: under fire from a shooter it cannot place, the soldier uses where the fire came from, held to the
+	// Under fire from a shooter it cannot place, the soldier uses where the fire came from, held to the
 	// same precision. The point stands for an enemy the soldier has not perceived: good for cover tests, never a
 	// place to look or fire at.
 	private _fromBearing = false;
@@ -217,13 +217,13 @@ bcombat_fnc_evasive_cover = {
 			_threatASL = _bearingASL;
 			_error = _bearingError;
 			_fromBearing = true;
-			[{ format ["A3 fire bearing unit=%1 shooter=%2 error=%3", _unit, _shooter, _error toFixed 1] }, 30] call bcombat_fnc_debug;
+			[{ format ["fire bearing unit=%1 shooter=%2 error=%3", _unit, _shooter, _error toFixed 1] }, 30] call bcombat_fnc_debug;
 		};
 	};
 
 	if (_requireBearing && { !_hasAnchor }) exitWith { ["", "continue"] select _explicitMove };
 
-	// Roadmap A12 part 2: the options are scored in bcombat_fnc_cover_score's units and the best wins (lib/utility.sqf).
+	// The cover decision: the options are scored in bcombat_fnc_cover_score's units and the best wins (lib/utility.sqf).
 	// Stay and continue are cover the soldier already has: no slot cost, no travel, plus bcombat_cover_stay_bonus.
 	private _ctxHere = [[], 0, []];
 	private _options = [];
@@ -292,7 +292,7 @@ bcombat_fnc_evasive_cover = {
 
 	private _area = [_unit, "evade"] call bcombat_fnc_leash_area;
 
-	// Roadmap A12 part 2: the advance drive left after the fire's pressure (lib/utility.sqf).
+	// The advance drive left after the fire's pressure (lib/utility.sqf).
 	([_unit, _destination, _hasDestination, _threatASL, _hasAnchor] call bcombat_fnc_cover_drive) params ["_drive", "_headASL"];
 	private _pressure = [_unit, _incoming, _trigger] call bcombat_fnc_cover_pressure;
 	_drive = _drive * (1 - _pressure);
@@ -309,12 +309,12 @@ bcombat_fnc_evasive_cover = {
 		if (_inMotion) then { _reach = _reach min (14 + ((_reach - 14) max 0) * _drive); };
 		if (!_hasAnchor) then { _reach = _reach min 5; };
 		_radius = [(_radius select 0) min _reach, [0, (_radius select 1) min _reach] select _hasAnchor];
-		// Roadmap A2: a formation member's spot near its slot wins a tie (bcombat_fnc_cover_slot_cost).
+		// A formation member's spot near its slot wins a tie (bcombat_fnc_cover_slot_cost).
 		_search = [_anchor, _reach, [[_unit] call bcombat_fnc_cover_slot_anchor, _drive, _headASL]];
 	};
 
 	_unit setVariable ["bcombat_move_to_cover_checktime", time];
-	// A fire bearing always evades (roadmap A3): "fight" would pick a spot with a line to the bearing point, near an
+	// A fire bearing always evades: "fight" would pick a spot with a line to the bearing point, near an
 	// enemy the soldier has not perceived.
 	private _intent = if (_incoming) then {
 		[_unit, _hasAnchor && { !_fromBearing }, _proximity, _trigger] call bcombat_fnc_cover_reactive_intent
@@ -348,7 +348,7 @@ bcombat_fnc_evasive_cover = {
 	};
 
 	// A longer exposed run can wait if the existing smoke reaction is viable. Not toward a spot chosen to fire from
-	// (roadmap A1): the smoke would blind the line of fire it was chosen for.
+	// (a "fight" intent): the smoke would blind the line of fire it was chosen for.
 	private _coverMeta = _cover select 3;
 	if (
 		_smokeDistance >= 0
@@ -414,7 +414,7 @@ bcombat_fnc_react_return_fire = {
 		_unit setVariable ["bcombat_return_fire_checktime", time];
 		if !([_unit, _shooter, false] call bcombat_fnc_lof_can_dispatch) exitWith {
 			"bcombat_stats_lof_blocked" call bcombat_fnc_increment_player_stat;
-			[{ format ["T7 lof return-fire-blocked unit=%1 enemy=%2 dist=%3", _unit, _shooter, _dist] }, 8] call bcombat_fnc_debug;
+			[{ format ["lof return-fire-blocked unit=%1 enemy=%2 dist=%3", _unit, _shooter, _dist] }, 8] call bcombat_fnc_debug;
 		};
 
 		"bcombat_stats_return_fire" call bcombat_fnc_increment_player_stat;
@@ -516,7 +516,7 @@ bcombat_fnc_react_watch_six = {
 	} forEach units (group _unit);
 };
 
-// One close pass, from the Suppressed EH (roadmap B1: the only bullet sensor). _proximity is the measured pass
+// One close pass, from the Suppressed EH (the only bullet sensor). _proximity is the measured pass
 // distance; a call without one is ignored. The first pass after bcombat_incoming_bullet_timeout opens a window:
 // it accumulates suppression and runs the window's single reaction at once. A closer pass inside the same window
 // (another round of the burst, or another shooter) only raises the penalty to the closer pass's.
@@ -541,7 +541,7 @@ bcombat_fnc_bullet_incoming = {
 	"bcombat_stats_incoming_bullets1" call bcombat_fnc_increment_player_stat;
 
 	private _dist = _unit distance _shooter;
-	// Roadmap A3: each round refreshes where the fire came from, before the window below reacts to it.
+	// Each round refreshes where the fire came from, before the window below reacts to it.
 	if (!isNull _projectile) then { [_unit, _shooter, _projectile, _dist] call bcombat_fnc_fire_bearing_record; };
 	private _penalty = 0;
 	private _lastSupTime = _unit getVariable ["bcombat_suppression_time", -999];
@@ -934,7 +934,7 @@ bcombat_fnc_suppression_recover = {
 	if (_level <= 0) exitWith { 0 };
 	if (bcombat_penalty_recovery <= 0) exitWith { _level };
 
-	// Pre-T9 pacing (proportional term floored at 1 point/s, so 100 -> 0 in ~100s at defaults), scaled only by
+	// Legacy pacing (proportional term floored at 1 point/s, so 100 -> 0 in ~100s at defaults), scaled only by
 	// cover context. The floor tapers to 0 with the rate so bcombat_penalty_recovery == 0 freezes the level.
 	private _coverMult = [_unit] call bcombat_fnc_suppression_recovery_factor;
 	private _skill = _unit getVariable ["bcombat_skill", skill _unit];
@@ -965,7 +965,7 @@ bcombat_fnc_suppression_apply_skills = {
 	private _baseSd = _unit getVariable "bcombat_skill_sd";
 	if (isNil "_baseAc" || { isNil "_baseSd" }) exitWith {};
 
-	// A skill the mission, Eden or Zeus changed since bCombat's last write becomes the new baseline (roadmap D3).
+	// A skill the mission, Eden or Zeus changed since bCombat's last write becomes the new baseline.
 	(_unit getVariable ["bcombat_skill_applied", []]) params ["_lastAc", "_lastSd"];
 	if (!isNil "_lastSd") then {
 		private _curAc = _unit skill "aimingAccuracy";
@@ -989,7 +989,7 @@ bcombat_fnc_suppression_apply_skills = {
 	private _k = ((100 - _level) / 100) ^ 1.33;
 	private _nativeSup = ((getSuppression _unit) max 0) min 1;
 	private _kAc = 1 - ((1 - _k) * (1 - (0.5 * _nativeSup)));
-	// spotDistance is not scaled for night or fog: the engine already models both (roadmap D3).
+	// spotDistance is not scaled for night or fog: the engine already models both.
 	_unit setSkill ["aimingAccuracy", (_baseAc * _kAc) max (0.1 min _baseAc)];
 	_unit setSkill ["spotDistance", (_baseSd * _k) max (0.1 min _baseSd)];
 	_unit setVariable ["bcombat_skill_applied", [_unit skill "aimingAccuracy", _unit skill "spotDistance"]];
@@ -1140,7 +1140,7 @@ bcombat_fnc_lof_ensure_pfh = {
 };
 
 // True while _unit may keep laying its bCombat-owned suppressive burst on _enemy.
-// Shared by the always-on burst monitor and the opt-in T7 LOF watcher.
+// Shared by the always-on burst monitor and the opt-in LOF watcher.
 bcombat_fnc_suppress_burst_owned = {
 	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
 
@@ -1161,7 +1161,7 @@ bcombat_fnc_suppress_burst_owned = {
 		&& { isNull (objectParent _enemy) || { !([_unit, objectParent _enemy] call bcombat_fnc_lof_is_protected) } }
 };
 
-// Retires _unit's owned burst for good: stops suppressFor, drops the burst record, prevents a T7 re-arm,
+// Retires _unit's owned burst for good: stops suppressFor, drops the burst record, prevents a LOF re-arm,
 // and releases the task_fire hold that waits on the burst.
 bcombat_fnc_suppress_burst_end = {
 	params [["_unit", objNull, [objNull]], ["_reason", "", [""]]];
@@ -1178,10 +1178,10 @@ bcombat_fnc_suppress_burst_end = {
 	private _fState = _unit getVariable "bcombat_fire_state";
 	if (!isNil "_fState") then { _fState set ["suppressActiveUntil", 0]; };
 
-	[{ format ["T9 suppress burst-end unit=%1 reason=%2 asg=%3", _unit, _reason, assignedTarget _unit] }, 40] call bcombat_fnc_debug;
+	[{ format ["suppress burst-end unit=%1 reason=%2 asg=%3", _unit, _reason, assignedTarget _unit] }, 40] call bcombat_fnc_debug;
 };
 
-// Owner-local 0.1s monitor for owned suppressive bursts. Runs whether or not T7 LOF safety is enabled, so
+// Owner-local 0.1s monitor for owned suppressive bursts. Runs whether or not LOF safety is enabled, so
 // a reassigned target or withdrawn firing permission ends the burst promptly instead of at its deadline.
 bcombat_fnc_suppress_burst_tick = {
 	private _now = time;
@@ -1341,7 +1341,7 @@ bcombat_fnc_lof_pfh_tick = {
 		private _wasBlocked = _unit getVariable ["bcombat_lof_blocked", false];
 		private _mayFire = [_unit] call bcombat_fnc_may_open_fire;
 
-		// 1. Active suppressFor lifecycle & T8 memory-expiry retirement
+		// 1. Active suppressFor lifecycle & target-memory expiry retirement
 		private _supASL = [];
 		if (_isSuppress && { _endTime > 0 }) then {
 			private _supValid = false;
@@ -1400,7 +1400,7 @@ bcombat_fnc_lof_pfh_tick = {
 				};
 				_unit setVariable ["bcombat_lof_watch", nil];
 				[_unit] call bcombat_fnc_lof_inhibit_clear;
-				[{ format ["T7 lof post-task-release unit=%1 enemy=%2 cmd=%3 atk=%4 asg=%5", _unit, _enemy, currentCommand _unit, getAttackTarget _unit, assignedTarget _unit] }, 8] call bcombat_fnc_debug;
+				[{ format ["lof post-task-release unit=%1 enemy=%2 cmd=%3 atk=%4 asg=%5", _unit, _enemy, currentCommand _unit, getAttackTarget _unit, assignedTarget _unit] }, 8] call bcombat_fnc_debug;
 				continue;
 			};
 		};
@@ -1455,7 +1455,7 @@ bcombat_fnc_lof_pfh_tick = {
 		if (!_clear) then {
 			[_unit] call bcombat_fnc_lof_inhibit_set;
 			if (!_wasBlocked) then {
-				[{ format ["T7 lof watch-blocked unit=%1 target=%2 suppress=%3 reason=%4 blockers=%5", _unit, _checkedTarget, _isSuppress, _reason, _blockers] }, 8] call bcombat_fnc_debug;
+				[{ format ["lof watch-blocked unit=%1 target=%2 suppress=%3 reason=%4 blockers=%5", _unit, _checkedTarget, _isSuppress, _reason, _blockers] }, 8] call bcombat_fnc_debug;
 			};
 			[_unit] call bcombat_fnc_peek_clear;
 			_watch set [4, -1];
@@ -1524,7 +1524,7 @@ bcombat_fnc_suppress = {
 	private _knowledge = [_unit, _enemy] call bcombat_fnc_get_target_knowledge;
 	_knowledge params ["_known", "_age", "_error", "_posASL"];
 	private _fresh = _known && { _age >= 0 && _age < bcombat_target_memory_seconds };
-	[{ format ["T8 suppress unit=%1 enemy=%2 fresh=%3 age=%4 error=%5 posASL=%6", _unit, _enemy, _fresh, _age, _error, _posASL] }, 3] call bcombat_fnc_debug;
+	[{ format ["perception suppress unit=%1 enemy=%2 fresh=%3 age=%4 error=%5 posASL=%6", _unit, _enemy, _fresh, _age, _error, _posASL] }, 3] call bcombat_fnc_debug;
 	if (!_fresh) exitWith { false };
 
 	private _visible = [_unit, _enemy] call bcombat_fnc_is_visible;
@@ -1542,14 +1542,14 @@ bcombat_fnc_suppress = {
 
 	if !([_unit, _targetASL, true, _enemy] call bcombat_fnc_is_lof_clear) exitWith {
 		"bcombat_stats_lof_blocked" call bcombat_fnc_increment_player_stat;
-		[{ format ["T7 lof suppress-blocked unit=%1 enemy=%2 visible=%3", _unit, _enemy, _visible] }, 8] call bcombat_fnc_debug;
+		[{ format ["lof suppress-blocked unit=%1 enemy=%2 visible=%3", _unit, _enemy, _visible] }, 8] call bcombat_fnc_debug;
 		false
 	};
 
 	// suppressFor takes no target operand: if engine attack target differs and is resolved, verify its ray is clear.
 	if !([_unit, _enemy, true] call bcombat_fnc_lof_is_attack_target_clear) exitWith {
 		"bcombat_stats_lof_blocked" call bcombat_fnc_increment_player_stat;
-		[{ format ["T7 lof suppress-attackTarget-blocked unit=%1 enemy=%2 attackTarget=%3", _unit, _enemy, getAttackTarget _unit] }, 8] call bcombat_fnc_debug;
+		[{ format ["lof suppress-attackTarget-blocked unit=%1 enemy=%2 attackTarget=%3", _unit, _enemy, getAttackTarget _unit] }, 8] call bcombat_fnc_debug;
 		false
 	};
 
@@ -1586,7 +1586,7 @@ bcombat_fnc_suppress = {
 	true
 };
 
-// Clears any active T6 firing-peek posture override and immediately restores suppression or default stance.
+// Clears any active firing-peek posture override and immediately restores suppression or default stance.
 bcombat_fnc_peek_clear = {
 	params [["_unit", objNull, [objNull]]];
 	if (isNull _unit) exitWith {};
@@ -1615,7 +1615,7 @@ bcombat_fnc_peek_clear = {
 		};
 	};
 
-	[{ format ["T6 peek clear unit=%1 was=%2", _unit, _wasPeek] }, 7] call bcombat_fnc_debug;
+	[{ format ["peek clear unit=%1 was=%2", _unit, _wasPeek] }, 7] call bcombat_fnc_debug;
 };
 
 bcombat_fnc_stance_set = {
@@ -1629,7 +1629,7 @@ bcombat_fnc_stance_set = {
 	if (
 		!([_unit] call bcombat_fnc_is_ai_unit)
 		|| { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_throw" }
-		// An enemy grenade is near: no bCombat stance until it has gone off (roadmap F2).
+		// An enemy grenade is near: no bCombat stance until it has gone off.
 		|| { [_unit] call bcombat_fnc_grenade_evading }
 	) exitWith { "" };
 
@@ -1660,7 +1660,7 @@ bcombat_fnc_stance_set = {
 			};
 		};
 
-		// T6 active-fire peek posture (held while firing under moderate suppression <= 65)
+		// Active-fire peek posture (held while firing under moderate suppression <= 65)
 		case (
 			_peek != ""
 			&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 65 }
@@ -1705,7 +1705,7 @@ bcombat_fnc_stance_set = {
 				if (!(isNull _enemy) && { _unit distance _enemy < bcombat_stance_prone_min_distance }) then {
 					_st = "Middle";
 				} else {
-					// T6 low-cover prone guard: stay crouched behind low cover/walls/crests where the prone muzzle is blocked.
+					// Low-cover prone guard: stay crouched behind low cover/walls/crests where the prone muzzle is blocked.
 					private _threatASL = [];
 					if (!isNull _enemy) then {
 						private _anchor = [_unit, _enemy] call bcombat_fnc_get_threat_anchor;

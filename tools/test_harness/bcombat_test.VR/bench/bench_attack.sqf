@@ -1,4 +1,4 @@
-// A/B benchmark: a RED squad's engine attack into a dug-in fire team (roadmap A12).
+// A/B benchmark: a RED squad's engine attack into a dug-in fire team (cover under an engine attack).
 // A six-man west squad (leader, MG, four riflemen) in COMBAT/RED with no waypoint faces a four-man east fire team
 // behind low barriers 180 m north. Contact is revealed both ways at the start, so the engine's own ATTACK drives the
 // west squad. Scattered low barriers and two tall wall pieces lie between. Both teams run bCombat. Every 0.5 s the
@@ -13,7 +13,7 @@
 //   wCovRepl   cover moves abandoned as "order replaced" per west soldier
 //   wCovLost   cover moves abandoned short of the spot ("moveTo fell short", "timed out", "not reached") per west
 //              soldier: mostly the engine ATTACK winning the tug-of-war over a cover moveTo
-//   wDecPress  cover decisions (roadmap A12 part 2) that chose to press on, per west soldier (0 on builds without)
+//   wDecPress  cover decisions that chose to press on, per west soldier (0 on builds without)
 //   wDecCover  cover decisions that chose a cover move, per west soldier
 //   wIdleHold  fraction of living-soldier samples idle (as wIdle) while holding cover after a cover move
 //   wNoCmd     fraction of living-soldier samples with no command at all (currentCommand ""): neither an ATTACK nor

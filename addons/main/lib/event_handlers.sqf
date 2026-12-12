@@ -161,10 +161,10 @@ bcombat_fnc_eh_suppressed = {
 	};
 	if (isNull _resolvedShooter) exitWith {};
 
-	// An enemy hand grenade near the soldier: lift bCombat's pins (roadmap F2). It adds no suppression; the
+	// An enemy hand grenade near the soldier: lift bCombat's pins. It adds no suppression; the
 	// blast does, as an explosion.
 	if (_isHandGrenade) exitWith { [_unit, _ammoObject, _resolvedShooter, _distance] call bcombat_fnc_grenade_evade; };
 
-	// The projectile is still in flight here, so bullet_incoming can read the direction it came from (roadmap A3).
+	// The projectile is still in flight here, so bullet_incoming can read the direction it came from (the fire bearing).
 	[_unit, _resolvedShooter, getPosATL _resolvedShooter, _distance, _ammoObject] call bcombat_fnc_bullet_incoming;
 };

@@ -225,7 +225,7 @@ if (_retOrigSkill isEqualType [] && { count _retOrigSkill == count _origSkill })
 sleep 0.25;
 [getForcedSpeed _unit, -1, "speed restoration should survive engine updates after locality returns"] call BCT_assertEqual;
 
-// T7 LOF HC locality contract:
+// LOF HC locality contract:
 // Transferring a unit to HC1 while LOF-inhibited must clear old-owner state, never leak a permanent
 // FIREWEAPON lock onto HC1, and HC1 must still detect a Server-owned (remote) friendly blocker.
 private _savedLofSafety = bcombat_allow_lof_safety;
@@ -245,17 +245,17 @@ _unit reveal [_watchTarget, 4];
 _grp setCombatMode "YELLOW";
 
 private _lofStarted = [_unit, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_watchTarget, 1]] call bcombat_fnc_task_set;
-[_lofStarted, "T7 HC test fire task should start on server"] call BCT_assertTrue;
+[_lofStarted, "LOF HC test fire task should start on server"] call BCT_assertTrue;
 private _lofState = _unit getVariable ["bcombat_fire_state", createHashMap];
 _lofState set ["engageUntil", time + 10];
 private _lofEngaged = [{ _lofState getOrDefault ["directActive", false] }, 3, 0.05] call BCT_waitUntil;
-[_lofEngaged, "T7 HC test fire task should issue direct fire on clear lane before ally enters"] call BCT_assertTrue;
+[_lofEngaged, "LOF HC test fire task should issue direct fire on clear lane before ally enters"] call BCT_assertTrue;
 _lofAlly setPosATL [2500, 2030, 0];
 private _lofInhibited = [{
 	(_unit getVariable ["bcombat_lof_blocked", false])
 		&& { !(_unit checkAIFeature "FIREWEAPON") }
 }, 3, 0.05] call BCT_waitUntil;
-[_lofInhibited, "T7 fire task should enter LOF-inhibited state before HC transfer"] call BCT_assertTrue;
+[_lofInhibited, "LOF fire task should enter LOF-inhibited state before HC transfer"] call BCT_assertTrue;
 
 private _lofTransfer = false;
 isNil {
@@ -284,7 +284,7 @@ BCT_hcLofProbe = nil;
 }] remoteExec ["spawn", _hcOwner];
 
 private _hcLofRec = [{ !isNil "BCT_hcLofProbe" }, 8, 0.1] call BCT_waitUntil;
-[_hcLofRec, "HC1 should respond to T7 LOF probe"] call BCT_assertTrue;
+[_hcLofRec, "HC1 should respond to LOF probe"] call BCT_assertTrue;
 if (_hcLofRec) then {
 	BCT_hcLofProbe params ["_hcFireWeapon", "_hcClearWithRemoteAlly"];
 	[_hcFireWeapon, "HC1 must not inherit a leaked FIREWEAPON lock after mid-inhibit transfer"] call BCT_assertTrue;
@@ -309,12 +309,12 @@ private _hcLofClearRec = [{ !isNil "BCT_hcLofProbe" }, 8, 0.1] call BCT_waitUnti
 BCT_hcLofProbe = nil;
 
 private _lofReturn = _grp setGroupOwner 2;
-[_lofReturn, "setGroupOwner back to server after T7 HC check should return true"] call BCT_assertTrue;
+[_lofReturn, "setGroupOwner back to server after LOF HC check should return true"] call BCT_assertTrue;
 private _lofReturned = [{ local _unit && { _unit getVariable ["bcombat_init_done", false] } }, 10, 0.1] call BCT_waitUntil;
-[_lofReturned, "unit should return to server after T7 HC check"] call BCT_assertTrue;
-[_unit checkAIFeature "FIREWEAPON", "FIREWEAPON should remain enabled on Server after T7 round-trip"] call BCT_assertTrue;
+[_lofReturned, "unit should return to server after LOF HC check"] call BCT_assertTrue;
+[_unit checkAIFeature "FIREWEAPON", "FIREWEAPON should remain enabled on Server after LOF round-trip"] call BCT_assertTrue;
 
-// T7-04: Machine-local FIREWEAPON locks on HC1 must survive Server inhibit + round-trip without override
+// LOF-04: Machine-local FIREWEAPON locks on HC1 must survive Server inhibit + round-trip without override
 private _ctrlGrp = createGroup [west, true];
 private _ctrlUnit = _ctrlGrp createUnit ["B_Soldier_F", [2505, 2000, 0], [], 0, "NONE"];
 _ctrlUnit allowDamage false;
@@ -322,13 +322,13 @@ _ctrlUnit allowFleeing 0;
 _ctrlGrp setCombatMode "BLUE";
 [_ctrlUnit, 8] call BCT_waitUnitInit;
 
-[_grp setGroupOwner _hcOwner, "T7-04 transfer _unit to HC1 should return true"] call BCT_assertTrue;
-[_ctrlGrp setGroupOwner _hcOwner, "T7-04 transfer _ctrlUnit to HC1 should return true"] call BCT_assertTrue;
+[_grp setGroupOwner _hcOwner, "LOF-04 transfer _unit to HC1 should return true"] call BCT_assertTrue;
+[_ctrlGrp setGroupOwner _hcOwner, "LOF-04 transfer _ctrlUnit to HC1 should return true"] call BCT_assertTrue;
 private _bothOnHc = [{
 	!local _unit && { owner _unit == _hcOwner }
 		&& { !local _ctrlUnit } && { owner _ctrlUnit == _hcOwner }
 }, 10, 0.1] call BCT_waitUntil;
-[_bothOnHc, "T7-04 both units should arrive on HC1"] call BCT_assertTrue;
+[_bothOnHc, "LOF-04 both units should arrive on HC1"] call BCT_assertTrue;
 
 BCT_hcLockProbe = nil;
 [[_unit, _ctrlUnit], {
@@ -341,26 +341,26 @@ BCT_hcLockProbe = nil;
 	publicVariableServer "BCT_hcLockProbe";
 }] remoteExec ["spawn", _hcOwner];
 private _hcLocked = [{ !isNil "BCT_hcLockProbe" }, 8, 0.1] call BCT_waitUntil;
-[_hcLocked && { BCT_hcLockProbe isEqualTo [false, false] }, format ["T7-04 HC1 mission FIREWEAPON locks should apply on both units (got %1)", BCT_hcLockProbe]] call BCT_assertTrue;
+[_hcLocked && { BCT_hcLockProbe isEqualTo [false, false] }, format ["LOF-04 HC1 mission FIREWEAPON locks should apply on both units (got %1)", BCT_hcLockProbe]] call BCT_assertTrue;
 BCT_hcLockProbe = nil;
 
-[_grp setGroupOwner 2, "T7-04 return _unit to Server should return true"] call BCT_assertTrue;
-[_ctrlGrp setGroupOwner 2, "T7-04 return _ctrlUnit to Server should return true"] call BCT_assertTrue;
+[_grp setGroupOwner 2, "LOF-04 return _unit to Server should return true"] call BCT_assertTrue;
+[_ctrlGrp setGroupOwner 2, "LOF-04 return _ctrlUnit to Server should return true"] call BCT_assertTrue;
 private _bothOnSrv = [{ local _unit && { local _ctrlUnit } }, 10, 0.1] call BCT_waitUntil;
-[_bothOnSrv, "T7-04 both units should return to Server"] call BCT_assertTrue;
-[_unit checkAIFeature "FIREWEAPON", "T7-04 _unit FIREWEAPON should be enabled on Server before inhibit"] call BCT_assertTrue;
-[_ctrlUnit checkAIFeature "FIREWEAPON", "T7-04 _ctrlUnit FIREWEAPON should be enabled on Server"] call BCT_assertTrue;
+[_bothOnSrv, "LOF-04 both units should return to Server"] call BCT_assertTrue;
+[_unit checkAIFeature "FIREWEAPON", "LOF-04 _unit FIREWEAPON should be enabled on Server before inhibit"] call BCT_assertTrue;
+[_ctrlUnit checkAIFeature "FIREWEAPON", "LOF-04 _ctrlUnit FIREWEAPON should be enabled on Server"] call BCT_assertTrue;
 
 [_unit] call bcombat_fnc_lof_inhibit_set;
-[_unit checkAIFeature "FIREWEAPON", "T7-04 Server inhibit should disable FIREWEAPON on _unit"] call BCT_assertFalse;
+[_unit checkAIFeature "FIREWEAPON", "LOF-04 Server inhibit should disable FIREWEAPON on _unit"] call BCT_assertFalse;
 
-[_grp setGroupOwner _hcOwner, "T7-04 return _unit to HC1 while inhibited should return true"] call BCT_assertTrue;
-[_ctrlGrp setGroupOwner _hcOwner, "T7-04 return _ctrlUnit to HC1 should return true"] call BCT_assertTrue;
+[_grp setGroupOwner _hcOwner, "LOF-04 return _unit to HC1 while inhibited should return true"] call BCT_assertTrue;
+[_ctrlGrp setGroupOwner _hcOwner, "LOF-04 return _ctrlUnit to HC1 should return true"] call BCT_assertTrue;
 private _bothBackHc = [{
 	!local _unit && { owner _unit == _hcOwner }
 		&& { !local _ctrlUnit } && { owner _ctrlUnit == _hcOwner }
 }, 10, 0.1] call BCT_waitUntil;
-[_bothBackHc, "T7-04 both units should return to HC1"] call BCT_assertTrue;
+[_bothBackHc, "LOF-04 both units should return to HC1"] call BCT_assertTrue;
 
 BCT_hcLockProbe = nil;
 [[_unit, _ctrlUnit], {
@@ -374,17 +374,17 @@ BCT_hcLockProbe = nil;
 	publicVariableServer "BCT_hcLockProbe";
 }] remoteExec ["spawn", _hcOwner];
 private _hcPreserved = [{ !isNil "BCT_hcLockProbe" }, 8, 0.1] call BCT_waitUntil;
-[_hcPreserved && { BCT_hcLockProbe isEqualTo [false, false] }, format ["T7-04 returning LOF-inhibited unit to HC1 must NOT override HC1 mission FIREWEAPON locks (got %1)", BCT_hcLockProbe]] call BCT_assertTrue;
+[_hcPreserved && { BCT_hcLockProbe isEqualTo [false, false] }, format ["LOF-04 returning LOF-inhibited unit to HC1 must NOT override HC1 mission FIREWEAPON locks (got %1)", BCT_hcLockProbe]] call BCT_assertTrue;
 BCT_hcLockProbe = nil;
 
-[_grp setGroupOwner 2, "T7-04 return _unit to Server for cleanup"] call BCT_assertTrue;
-[_ctrlGrp setGroupOwner 2, "T7-04 return _ctrlUnit to Server for cleanup"] call BCT_assertTrue;
+[_grp setGroupOwner 2, "LOF-04 return _unit to Server for cleanup"] call BCT_assertTrue;
+[_ctrlGrp setGroupOwner 2, "LOF-04 return _ctrlUnit to Server for cleanup"] call BCT_assertTrue;
 [{ local _unit && { local _ctrlUnit } }, 10, 0.1] call BCT_waitUntil;
 [_unit] call bcombat_fnc_lof_inhibit_clear;
-[_unit checkAIFeature "FIREWEAPON", "T7-04 Server round-trip should restore _unit FIREWEAPON cleanly"] call BCT_assertTrue;
+[_unit checkAIFeature "FIREWEAPON", "LOF-04 Server round-trip should restore _unit FIREWEAPON cleanly"] call BCT_assertTrue;
 
-// T9 HC locality contract:
-// 1) T9 transient suppression variables must be cleared on locality loss.
+// Suppression HC locality contract:
+// 1) Transient suppression variables must be cleared on locality loss.
 // 2) Cross-owner Suppressed delivery (HC shooter -> Server receiver, Server shooter -> HC receiver)
 //    must elevate suppression on the receiver's owner machine.
 private _t9SavedDegrade = bcombat_degradation_distance;
@@ -397,14 +397,14 @@ _unit setVariable ["bcombat_suppression_threat", [_watchTarget, time]];
 _unit setVariable ["bcombat_bullet_last_window", [time, _watchTarget, 0.5, 0, 2, 2, "exposed", 35, 0, 0, true]];
 _unit setVariable ["bcombat_fire_bearing", [time, getPosASL _unit, [0, 1, 0], _watchTarget, 0, 5, 100]];
 _unit setVariable ["bcombat_fire_bearing_draws", [[_watchTarget, 0, 1]]];
-[_grp setGroupOwner _hcOwner, "T9 transfer _unit to HC1 should return true"] call BCT_assertTrue;
+[_grp setGroupOwner _hcOwner, "suppression transfer _unit to HC1 should return true"] call BCT_assertTrue;
 private _t9OnHc = [{ !local _unit && { owner _unit == _hcOwner } }, 10, 0.1] call BCT_waitUntil;
-[_t9OnHc, "T9 _unit should arrive on HC1"] call BCT_assertTrue;
+[_t9OnHc, "suppression _unit should arrive on HC1"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_suppression_recover_rem" }, "old owner should clear bcombat_suppression_recover_rem on locality loss"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_suppression_threat" }, "old owner should clear bcombat_suppression_threat on locality loss"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_bullet_last_window" }, "old owner should clear bcombat_bullet_last_window on locality loss"] call BCT_assertTrue;
-[isNil { _unit getVariable "bcombat_fire_bearing" }, "old owner should clear bcombat_fire_bearing on locality loss (A3)"] call BCT_assertTrue;
-[isNil { _unit getVariable "bcombat_fire_bearing_draws" }, "old owner should clear bcombat_fire_bearing_draws on locality loss (A3)"] call BCT_assertTrue;
+[isNil { _unit getVariable "bcombat_fire_bearing" }, "old owner should clear bcombat_fire_bearing on locality loss (fire bearing)"] call BCT_assertTrue;
+[isNil { _unit getVariable "bcombat_fire_bearing_draws" }, "old owner should clear bcombat_fire_bearing_draws on locality loss (fire bearing)"] call BCT_assertTrue;
 
 // Cross-owner Suppressed delivery: HC1 shooter (_unit) -> Server receiver (_t9SrvRecv),
 // and Server shooter (_t9SrvRecv) -> HC1 receiver (_unit).
@@ -502,7 +502,7 @@ sleep 0.4;
 	params ["_hcU", "_srvShooter"];
 	private _eh = _hcU getVariable ["BCT_t9HcSupEh", -1];
 	if (_eh >= 0) then { _hcU removeEventHandler ["Suppressed", _eh]; };
-	// Roadmap A3: the HC's own copy of the server's round gives the HC-local soldier a fire bearing.
+	// The HC's own copy of the server's round gives the HC-local soldier a fire bearing.
 	private _bearing = [_hcU, _srvShooter] call bcombat_fnc_get_fire_bearing;
 	private _azErr = 180;
 	if (_bearing select 0) then {
@@ -521,12 +521,12 @@ private _srvToHcRec = [{ !isNil "BCT_t9HcSupProbe" }, 6, 0.1] call BCT_waitUntil
 if (_srvToHcRec) then {
 	BCT_t9HcSupProbe params ["_hcSupHits", "_hcSupLvl", "_hcBearing", "_hcBearingErr", "_hcSpread"];
 	[_hcSupHits > 0 && { _hcSupLvl > 0 }, format ["Server shooter firing past HC receiver should trigger Suppressed and elevate suppression (hits=%1 lvl=%2)", _hcSupHits, _hcSupLvl]] call BCT_assertTrue;
-	[_hcBearing && { _hcBearingErr <= _hcSpread + 2 }, format ["A3: the HC receiver should record a fire bearing toward the server shooter (has=%1 off=%2 spread=%3)", _hcBearing, _hcBearingErr, _hcSpread]] call BCT_assertTrue;
+	[_hcBearing && { _hcBearingErr <= _hcSpread + 2 }, format ["fire bearing: the HC receiver should record a fire bearing toward the server shooter (has=%1 off=%2 spread=%3)", _hcBearing, _hcBearingErr, _hcSpread]] call BCT_assertTrue;
 };
 BCT_t9HcSupProbe = nil;
 BCT_t9SrvSupHits = nil;
 
-[_grp setGroupOwner 2, "T9 return _unit to Server for cleanup"] call BCT_assertTrue;
+[_grp setGroupOwner 2, "suppression return _unit to Server for cleanup"] call BCT_assertTrue;
 [{ local _unit }, 10, 0.1] call BCT_waitUntil;
 bcombat_degradation_distance = _t9SavedDegrade;
 publicVariable "bcombat_degradation_distance";
@@ -535,7 +535,7 @@ bcombat_player_positions_until = -1;
 bcombat_allow_lof_safety = _savedLofSafety;
 publicVariable "bcombat_allow_lof_safety";
 
-// B3a: a cover move and a cover hold handed to HC1 mid-way. The departing machine must drop its owner record
+// Ownership: a cover move and a cover hold handed to HC1 mid-way. The departing machine must drop its owner record
 // without commands. HC1 starts with no record, so what it does with the engine's command is recorded, not
 // asserted: a STOP that HC1 keeps indefinitely would be a defect for its own commit.
 private _coverCleanup = [];
@@ -647,7 +647,7 @@ private _coverCleanup = [];
 	["holding", 2700, 8]
 ];
 
-// C3: a direct hop handed to HC1 mid-run. Overrides are taken as machine-local (unit.sqf): the server keeps its
+// A direct hop handed to HC1 mid-run. Overrides are taken as machine-local (unit.sqf): the server keeps its
 // snapshot, HC1 must find the soldier free to move, and the server gives MOVE, PATH and speed back on return. A
 // transfer takes 6-16 s and a hop about 3, so the soldier is pinned (attached, he runs on the spot) and the start
 // and stall windows stretched.
@@ -714,7 +714,7 @@ bcombat_allow_direct_hop = _savedHopAllow;
 bcombat_hop_start_time = _savedHopStart;
 bcombat_hop_stall_time = _savedHopStall;
 
-// B3a commit 4: a new order ends a cover hold through CommandChanged, a group event that HC1 must add and handle
+// A new order ends a cover hold through CommandChanged, a group event that HC1 must add and handle
 // for its own groups. HC1 creates a soldier and records a hold as the cover task leaves one on arrival: bCombat's
 // STOP, then the claim, the STOP noted under it, and the hold times. HC1 then stops the soldier again, as an HC-side
 // mission script would (a doStop issued on the server does nothing to a soldier local to HC1).

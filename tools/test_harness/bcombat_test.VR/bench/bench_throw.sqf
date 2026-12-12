@@ -1,4 +1,4 @@
-// A/B benchmark: how long a throw holds the soldier, and where the grenade lands (roadmap F1).
+// A/B benchmark: how long a throw holds the soldier, and where the grenade lands.
 // Each trial is one soldier in COMBAT with a single grenade of the scenario's kind, and an inert, invulnerable
 // friendly dummy as the target (the throw task accepts any target; a friendly one keeps the engine's own fire out
 // of the trial). The bench calls the throw task directly, so the decision to throw is not measured, only the throw.

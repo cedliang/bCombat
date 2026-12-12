@@ -157,11 +157,11 @@ bcombat_fnc_debug_unit_sample = {
 		_cmd = format ["STOP (%1)", _stopLabel];
 	} else {
 		if (getForcedSpeed _unit == 0 && { [_unit] call bcombat_fnc_is_stopped }) then {
-			// Roadmap C1: "short" is one close burst, "full" the long-standing pause.
+			// "short" is one close burst, "full" the long-standing pause.
 			private _kind = (_unit getVariable ["bcombat_fire_state", createHashMap]) getOrDefault ["pauseKind", "full"];
 			_pauseLabel = format [" | paused to fire (%1)", _kind];
 		} else {
-			// Roadmap C1: an engagement that chose not to stop this soldier on the move, in the last 3 s.
+			// An engagement that chose not to stop this soldier on the move, in the last 3 s.
 			(_unit getVariable ["bcombat_fire_move", [-100, 0]]) params ["_moveTime", "_moveDist"];
 			if (_task == "bcombat_fnc_task_fire" && { time - _moveTime <= 3 }) then {
 				_pauseLabel = format [" | fire on the move %1m %2m/s", _moveDist, (vectorMagnitude velocity _unit) toFixed 1];
@@ -191,7 +191,7 @@ bcombat_fnc_debug_unit_sample = {
 		if (_reason != "" && { !(_outcome in ["", "none"]) }) then { _detail = format ["%1, %2", _reason, _outcome]; };
 		_logLabel = format [" | %1 %2 %3s%4", _activity, _phase, floor (time - _logTime), ["", ": " + _detail] select (_detail != "")];
 	};
-	// The last cover decision (roadmap A12 part 2), for 10 s: "decide press 6s [press 38 cover 31] d0.9 p0.1".
+	// The last cover decision, for 10 s: "decide press 6s [press 38 cover 31] d0.9 p0.1".
 	private _decideLabel = "";
 	(_unit getVariable ["bcombat_cover_decision", []]) params [["_decTime", -100], ["_decWinner", ""], ["_decScores", []], "", ["_decInputs", []]];
 	if (time - _decTime <= 10) then {
@@ -208,7 +208,7 @@ bcombat_fnc_debug_unit_sample = {
 		if (_hopDest isNotEqualTo []) then { _moveInfo = [ASLToAGL _hopDest, "hop"]; };
 	} else {
 		if (_cover isNotEqualTo []) then {
-			// A cover move under an engine ATTACK runs as a moveTo (roadmap A12): say so, it starts later and the ATTACK
+			// A cover move under an engine ATTACK runs as a moveTo: say so, it starts later and the ATTACK
 			// may pull the soldier off it.
 			_moveInfo = [_cover, ["cover", "cover moveTo"] select (([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo")];
 		} else {

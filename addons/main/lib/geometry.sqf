@@ -85,7 +85,7 @@ bcombat_fnc_get_threat_anchor = {
 	[true, [_posASL select 0, _posASL select 1, _z], _error]
 };
 
-// Roadmap A3: where incoming fire came from, for a shooter the soldier cannot place. A soldier gets it from the
+// Where incoming fire came from, for a shooter the soldier cannot place. A soldier gets it from the
 // crack and the thump: the direction from the crack, a rough range from the delay to the thump. Both are perceived
 // cues, with the soldier's own error; neither is the shooter's position.
 bcombat_fire_bearing_lifetime = 10;
@@ -263,7 +263,7 @@ bcombat_fnc_random_pos = {
 };
 
 // Darkness and fog factor (0.1-1) for bCombat's own scripted perception ranges: the CQB radar and reveal.
-// The engine's spotting already models light and fog, so this never scales spotDistance (roadmap D3).
+// The engine's spotting already models light and fog, so this never scales spotDistance.
 // Ambient brightness is 5120 at noon, about 2.5 under a full moon and 0.1 on a moonless night (VR probe,
 // December 2026); sunOrMoon reads 0 under a full moon, so it is not used. Night vision counts only when on.
 bcombat_fnc_visibility_multiplier = {
@@ -321,7 +321,7 @@ bcombat_fnc_reveal = {
 };
 
 // ----------------------------------------
-// T7: Friendly Line-of-Fire (LOF) Ray Gate & Experimental Micro-Sidestep
+// Friendly Line-of-Fire (LOF) Ray Gate & Experimental Micro-Sidestep
 // ----------------------------------------
 
 // True when _cand (man or occupied vehicle) must be protected from friendly fire by _unit.
@@ -537,7 +537,7 @@ bcombat_fnc_lof_is_attack_target_clear = {
 };
 
 // Cancels bCombat-owned suppressFor if still active; never touches mission-authored suppressFor.
-// _keepBurst retains the owned-burst record across a temporary T7 inhibit so the LOF watcher can re-arm it;
+// _keepBurst retains the owned-burst record across a temporary line-of-fire inhibit so the LOF watcher can re-arm it;
 // every other caller ends the burst for good.
 bcombat_fnc_lof_retire_suppress = {
 	params [["_unit", objNull, [objNull]], ["_keepBurst", false, [false]]];

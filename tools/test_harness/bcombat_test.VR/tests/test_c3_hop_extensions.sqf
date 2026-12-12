@@ -1,4 +1,4 @@
-// Roadmap C3 extensions of the cover move's direct hops (task_move_to_cover on lib/hop.sqf):
+// Extensions of the cover move's direct hops (task_move_to_cover on lib/hop.sqf):
 //   E1: A clear 11 m move runs whole as one hop (past the first cut's 8 m), with no doMove.
 //   E2: A wall across an 8 m line is rounded on a two-leg corner hop that never touches it, with no doMove.
 //   E3: A 24 m move under fire launches with an 8 m hop along the line, then the doMove takes it on. Without fire or

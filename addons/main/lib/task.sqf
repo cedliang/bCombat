@@ -13,7 +13,7 @@ bcombat_task_prio_throw = 100;
 bcombat_owner_prio_background = bcombat_task_prio_initiative;
 bcombat_owner_prio_reaction = bcombat_task_prio_initiative + 1;
 
-// The cover hold's threat-driven end (roadmap A8; bcombat_fnc_cover_exit_reason).
+// The cover hold's threat-driven end (bcombat_fnc_cover_exit_reason).
 // Quiet window of a hold recorded without one, in seconds.
 bcombat_cover_quiet_default = 5;
 // Longest hold for a soldier returning to its formation leader, and for one returning to a prior move order (a
@@ -28,7 +28,7 @@ bcombat_cover_covering_window = 3;
 // Longest wait for covering fire before an exposed rejoin.
 bcombat_cover_wait_for_cover = 4;
 
-// Fire pauses for a soldier on the move (roadmap C1; bcombat_fnc_fire_pause_kind). A target closer than this stops
+// Fire pauses for a soldier on the move (bcombat_fnc_fire_pause_kind). A target closer than this stops
 // a rifleman in the open for one burst: the pause and its hard end, in seconds. After a burst it fires on the move
 // for at least the gap, so a close fight does not chain bursts into a standing halt.
 bcombat_fire_pause_close = 50;
@@ -284,7 +284,7 @@ bcombat_fnc_task_set = {
 	true
 };
 
-// T6 active-fire peek controller: rises just enough to fire from behind low cover under moderate suppression
+// Active-fire peek controller: rises just enough to fire from behind low cover under moderate suppression
 // (<= 60): Down->Middle, Down->Up when crouching would still be blocked, or Middle->Up. Drops back on > 65,
 // reload, sight loss, or hold-fire.
 bcombat_fnc_task_fire_update_peek = {
@@ -361,7 +361,7 @@ bcombat_fnc_task_fire_update_peek = {
 	_unit setVariable ["bcombat_peek_stance", _nextStance];
 	_unit setUnitPosWeak _nextStance;
 	_unit setVariable ["bcombat_stance", _nextStance];
-	[{ format ["T6 peek enter unit=%1 from=%2 to=%3 level=%4", _unit, _stance, _nextStance, _level] }, 7] call bcombat_fnc_debug;
+	[{ format ["peek enter unit=%1 from=%2 to=%3 level=%4", _unit, _stance, _nextStance, _level] }, 7] call bcombat_fnc_debug;
 };
 
 bcombat_fnc_task_fire_sidestep_release_move = {
@@ -447,7 +447,7 @@ bcombat_fnc_task_fire_try_sidestep = {
 	_unit setVariable ["bcombat_debug_last_move", ["lof sidestep", time]];
 	_unit doMove _destAGL;
 
-	[{ format ["T7 lof sidestep-start unit=%1 enemy=%2 dest=%3", _unit, _enemy, _destAGL] }, 8] call bcombat_fnc_debug;
+	[{ format ["lof sidestep-start unit=%1 enemy=%2 dest=%3", _unit, _enemy, _destAGL] }, 8] call bcombat_fnc_debug;
 	true
 };
 
@@ -490,7 +490,7 @@ bcombat_fnc_task_fire_step_sidestep = {
 				_state set ["lofRejected", true];
 			};
 		};
-		[{ format ["T7 lof sidestep-abort unit=%1 orderBroken=%2 cmd=%3", _unit, _orderBroken, _cmd] }, 8] call bcombat_fnc_debug;
+		[{ format ["lof sidestep-abort unit=%1 orderBroken=%2 cmd=%3", _unit, _orderBroken, _cmd] }, 8] call bcombat_fnc_debug;
 	};
 
 	private _arrived = (_unit distance2D _destAGL <= 0.65) || { (_state getOrDefault ["sidestepMoveObserved", false]) && { unitReady _unit } };
@@ -511,7 +511,7 @@ bcombat_fnc_task_fire_step_sidestep = {
 				_state set ["sidestepReissues", (_state getOrDefault ["sidestepReissues", 0]) + 1];
 				_state set ["sidestepProgressAt", time];
 				_unit doMove _destAGL;
-				[{ format ["T7 lof sidestep-reissue unit=%1 dest=%2 n=%3", _unit, _destAGL, _state get "sidestepReissues"] }, 8] call bcombat_fnc_debug;
+				[{ format ["lof sidestep-reissue unit=%1 dest=%2 n=%3", _unit, _destAGL, _state get "sidestepReissues"] }, 8] call bcombat_fnc_debug;
 			};
 		};
 	};
@@ -523,7 +523,7 @@ bcombat_fnc_task_fire_step_sidestep = {
 			&& { [_unit, _curEnemy] call bcombat_fnc_is_visible }
 			&& { [_unit, _curEnemy, false, _curEnemy] call bcombat_fnc_is_lof_clear };
 
-		[{ format ["T7 lof sidestep-end unit=%1 arrived=%2 actualClear=%3", _unit, _arrived, _actualClear] }, 8] call bcombat_fnc_debug;
+		[{ format ["lof sidestep-end unit=%1 arrived=%2 actualClear=%3", _unit, _arrived, _actualClear] }, 8] call bcombat_fnc_debug;
 		if (_actualClear) then {
 			[_unit] call bcombat_fnc_lof_inhibit_clear;
 			[_unit, _state] call bcombat_fnc_task_fire_engage;
@@ -539,7 +539,7 @@ bcombat_fnc_task_fire_step_sidestep = {
 	};
 };
 
-// Roadmap C1: how a direct engagement on a visible _enemy stops the soldier. "full" is the long-standing pause (3 s
+// How a direct engagement on a visible _enemy stops the soldier. "full" is the long-standing pause (3 s
 // for a rifle, 10-20 s for an MG), "short" one burst (bcombat_fire_pause_short), "" none: the soldier fires on the
 // move. A soldier standing still loses nothing by a pause. One on the move stops to shoot only when it pays, read
 // from the group's speed mode, which the mission owns:
@@ -587,7 +587,7 @@ bcombat_fnc_task_fire_engage = {
 	if (_view < 0) then { _view = [_unit, _enemy] call bcombat_fnc_visibility; };
 	private _visible = _view > bcombat_visibility_threshold;
 	_state set ["visible", _visible];
-	[{ format ["T8 fire-task unit=%1 enemy=%2 mode=%3 view=%4 direct=%5", _unit, _enemy, _mode, _view, _visible] }, 3] call bcombat_fnc_debug;
+	[{ format ["perception fire-task unit=%1 enemy=%2 mode=%3 view=%4 direct=%5", _unit, _enemy, _mode, _view, _visible] }, 3] call bcombat_fnc_debug;
 
 	if (_visible) then {
 		([_unit, _enemy, false, _enemy, bcombat_allow_lof_sidestep] call bcombat_fnc_lof_eval) params ["_lofClear", "_lofBlockers", "_lofReason"];
@@ -618,7 +618,7 @@ bcombat_fnc_task_fire_engage = {
 				};
 				"bcombat_stats_lof_blocked" call bcombat_fnc_increment_player_stat;
 			};
-			[{ format ["T7 lof engage-blocked unit=%1 enemy=%2 reason=%3 blockers=%4 direct=%5 sidestep=%6", _unit, _enemy, _lofReason, _lofBlockers, _hasDirect, _sidestepped] }, 8] call bcombat_fnc_debug;
+			[{ format ["lof engage-blocked unit=%1 enemy=%2 reason=%3 blockers=%4 direct=%5 sidestep=%6", _unit, _enemy, _lofReason, _lofBlockers, _hasDirect, _sidestepped] }, 8] call bcombat_fnc_debug;
 		};
 
 		_unit glanceAt _enemy;
@@ -654,7 +654,7 @@ bcombat_fnc_task_fire_engage = {
 				}
 			}
 		) then {
-			// Roadmap C1: decided when the pause starts; a refresh during the pause keeps its kind.
+			// Decided when the pause starts; a refresh during the pause keeps its kind.
 			private _kind = if (_state get "paused") then {
 				_state getOrDefault ["pauseKind", "full"]
 			} else {
@@ -663,7 +663,7 @@ bcombat_fnc_task_fire_engage = {
 			if (_kind == "") exitWith {
 				// For the dev overlay (bcombat_fnc_debug_unit_sample): the decision leaves no state of its own behind.
 				_unit setVariable ["bcombat_fire_move", [time, round _dist]];
-				[{ format ["C1 fire on the move unit=%1 enemy=%2 dist=%3 speedMode=%4", _unit, _enemy, round _dist, speedMode (group _unit)] }, 6] call bcombat_fnc_debug;
+				[{ format ["fire on the move unit=%1 enemy=%2 dist=%3 speedMode=%4", _unit, _enemy, round _dist, speedMode (group _unit)] }, 6] call bcombat_fnc_debug;
 			};
 			private _short = _kind == "short";
 			private _timeout = [[3, 10 + random 10] select _mgun, bcombat_fire_pause_short] select _short;
@@ -816,8 +816,8 @@ bcombat_fnc_task_fire_cleanup = {
 	};
 };
 
-// The soldier's quiet window (roadmap A8): seconds without incoming fire before it leaves cover. 4 s for the
-// boldest, 6 s for the most cautious (E6's disposition).
+// The soldier's quiet window: seconds without incoming fire before it leaves cover. 4 s for the
+// boldest, 6 s for the most cautious (the initiative disposition).
 bcombat_fnc_cover_quiet_window = {
 	params ["_unit"];
 	4 + 2 * (1 - ([_unit] call bcombat_fnc_initiative_disposition))
@@ -842,7 +842,7 @@ bcombat_fnc_cover_is_covered = {
 // True when the straight way from _unit to _anchor is in view of the threat's perceived position: the midpoint or
 // the end, at standing eye height. Perceived knowledge only (get_threat_anchor). A threat the soldier cannot place
 // well enough, the usual case under fire from an unseen shooter, counts as exposed: nothing says the way is hidden.
-// A fire bearing (roadmap A3) does not count either: it gives a direction, not a place to look from.
+// A fire bearing does not count either: it gives a direction, not a place to look from.
 bcombat_fnc_cover_rejoin_exposed = {
 	params ["_unit", "_anchor", "_threat"];
 
@@ -857,7 +857,7 @@ bcombat_fnc_cover_rejoin_exposed = {
 	}) >= 0
 };
 
-// The threat-driven end of a cover hold (roadmap A8), asked by task_rejoin once every hard release has passed, so
+// The threat-driven end of a cover hold, asked by task_rejoin once every hard release has passed, so
 // the soldier is eligible and bCombat still owns its STOP. Returns what lets the soldier go, or "" to hold on.
 // Nothing lets it go before its minimum hold, or while its suppression is above 25. Then:
 // - after a quiet window without incoming fire: once it perceives no fresh threat ("threat lost"), or, with no
@@ -866,7 +866,7 @@ bcombat_fnc_cover_rejoin_exposed = {
 //   fire, so a squad that advances does not leave it to the 25 m leash. With the way back in the threat's view it
 //   first waits up to bcombat_cover_wait_for_cover for a groupmate's covering fire ("covered").
 // Covering fire alone does not send it back: with the leader in place, its slot is the open ground it fled.
-// A halt hold (roadmap A5: the halt posture asked for the move) also ends once its squad has moved on ("squad moving",
+// A halt hold (the halt posture asked for the move) also ends once its squad has moved on ("squad moving",
 // at once unless suppressed above 25) or the soldier left COMBAT ("combat over"), and its threat stays fresh for
 // bcombat_halt_threat_memory: behind full cover the soldier stops seeing the enemy, and walking back to its open slot
 // would only show it the enemy again.
@@ -997,7 +997,7 @@ bcombat_fnc_task_rejoin = {
 	// The hold stands while every condition below is false. The first one that is true names the release in
 	// the decision log.
 	private _releaseWhy = switch (true) do {
-		// An enemy grenade is near: hand back now, never hold the soldier in bCombat's STOP beside it (roadmap F2).
+		// An enemy grenade is near: hand back now, never hold the soldier in bCombat's STOP beside it.
 		// First, so that a cover move the grenade cut short logs the grenade, not "move ended".
 		case ([_unit] call bcombat_fnc_grenade_evading): { "grenade" };
 		case (_holdUntil < 0): { "move ended" };
@@ -1061,8 +1061,7 @@ bcombat_fnc_task_rejoin = {
 			};
 		};
 	};
-	// Beside a grenade, never keep the STOP: follow the leader even if it is stopped, or the soldier's own lead
-	// (roadmap F2).
+	// Beside a grenade, never keep the STOP: follow the leader even if it is stopped, or the soldier's own lead.
 	if (_nobodyToFollow && { _releaseWhy == "grenade" }) then {
 		_follow = [_unit] call bcombat_fnc_grenade_follow_target;
 		_issued = ["doFollow leader", "doFollow self"] select (_follow == _unit);
@@ -1103,7 +1102,7 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& {
 			(currentCommand _unit == "MOVE" && { [_unit, _issuedMove] call bcombat_fnc_owner_move_intact })
-			// A moveTo (roadmap A12) runs on until a doStop ends it (VR probe, December 2026), whether or not the ATTACK
+			// A moveTo runs on until a doStop ends it (VR probe, December 2026), whether or not the ATTACK
 			// still shows; under one the STOP stays buried for task_rejoin's hand-back to clear. Only under the ATTACK or
 			// no command: any other command is a new order (a player's Move), which the doStop would cancel.
 			|| {
@@ -1287,7 +1286,7 @@ bcombat_fnc_task_fire = {
 
 				private _minEnd = _state get "engageUntil";
 				private _stopped = _state get "paused";
-				// Burst record survives a temporary T7 inhibit (so the hold covers the re-arm) but not ownership loss.
+				// Burst record survives a temporary LOF inhibit (so the hold covers the re-arm) but not ownership loss.
 				private _supActive = time < (_state getOrDefault ["suppressActiveUntil", 0])
 					&& { ((_unit getVariable ["bcombat_suppress_burst", []]) param [1, 0]) > time };
 
@@ -1329,7 +1328,7 @@ bcombat_cover_attack_extra_time = 8;
 bcombat_cover_attack_reasserts = 8;
 
 // Sends a cover move's travel leg to _pos and records it. Returns how: "doMove", or "moveTo" for a soldier under an
-// engine ATTACK (roadmap A12), whose doMove the engine buries under the ATTACK without moving him (VR probe, December
+// engine ATTACK, whose doMove the engine buries under the ATTACK without moving him (VR probe, December
 // 2026: 0/9 do/command variants moved an ATTACK subordinate; moveTo did, 20/20, starting 0.7-9 s later, fastest with
 // the soldier told to look where he goes). The ATTACK stays his command underneath and resumes once the move ends.
 // In a player's squad too (Cedric, December 2026): an ATTACK there is often the player's Engage order, and cover still
@@ -1394,8 +1393,8 @@ bcombat_fnc_task_move_to_cover = {
 	private _coverClass = if (_hasMetaMap) then { _coverMeta getOrDefault ["class", "hard"] } else { "hard" };
 	private _coverHeight = if (_hasMetaMap) then { _coverMeta getOrDefault ["height", "full"] } else { "full" };
 
-	// Arrival: on the spot, or near it and already in cover from the threat. A moveTo (under an engine ATTACK, roadmap
-	// A12) completes or stops short of its point (VR, December 2026: mostly 1.3-2.7 m, once 3.7 m), and nothing can
+	// Arrival: on the spot, or near it and already in cover from the threat. A moveTo (under an engine ATTACK)
+	// completes or stops short of its point (VR, December 2026: mostly 1.3-2.7 m, once 3.7 m), and nothing can
 	// carry the soldier the rest of the way, so completing or standing near the spot is an arrival.
 	private _startDist = _unit distance _pos;
 	private _isArrived = {
@@ -1453,7 +1452,7 @@ bcombat_fnc_task_move_to_cover = {
 			private _fl = formationLeader _unit;
 			_anchor = [leader _unit, _fl] select (!isNull _fl && { alive _fl } && { _fl != _unit });
 		};
-		// Roadmap A5: a leader that took cover where its squad halted holds there too, as its own slot; the hand-back
+		// A leader that took cover where its squad halted holds there too, as its own slot; the hand-back
 		// (doFollow itself) resumes its waypoint.
 		if (isNull _anchor && { _priorMove isEqualTo [] } && { _trigger == "halt" } && { _unit == leader _unit }) then {
 			_anchor = _unit;
@@ -1464,13 +1463,13 @@ bcombat_fnc_task_move_to_cover = {
 	[_unit, "bcombat_task_ai_state", ["TARGET", "AUTOTARGET"], _speedCap < 0, 20] call bcombat_fnc_save_ai_state;
 	_unit doWatch objNull;
 
-	// Roadmap C3: direct hops (lib/hop.sqf), which the engine's movement planner cannot hold under fire. A short
+	// Direct hops (lib/hop.sqf), which the engine's movement planner cannot hold under fire. A short
 	// clear move runs whole as a hop, straight or around a corner. A longer one under fire first launches out of the
 	// fire zone with a hop along the line to the cover. The doMove after either hands its last metres to a hop if it
 	// is held or under fire near the cover (the snap, below). Whatever a hop does not finish, doMove takes on from
 	// where it stopped.
 	// A hop into the cover ends where the doMove would, once in cover, not deeper at the spot: running on to the spot
-	// itself left soldiers behind full cover seeing nothing to shoot (A/B 8928ca94, roadmap C3).
+	// itself left soldiers behind full cover seeing nothing to shoot (A/B 8928ca94).
 	private _hopArriveArgs = {
 		params ["_plan"];
 		if (!_knownThreat) exitWith { [] };
@@ -1615,7 +1614,7 @@ bcombat_fnc_task_move_to_cover = {
 		// A moveTo starts later than a doMove (bcombat_fnc_cover_travel): give it the extra start-up time.
 		call _noteTravel;
 
-		// The snap (roadmap C3): near the cover, a doMove that makes no headway after its start-up, or that is under
+		// The snap: near the cover, a doMove that makes no headway after its start-up, or that is under
 		// fire (where the planner holds it), hands the rest to a hop into the cover. Once per move: a snap that does
 		// not arrive leaves the doMove to finish. After a launch, give doMove longer to accelerate before snapping,
 		// and never hijack a fast-moving sprint unless already facing toward the hop's first leg (avoids dead stops).
@@ -1647,7 +1646,7 @@ bcombat_fnc_task_move_to_cover = {
 					|| { _moveObserved && { currentCommand _unit == "" } }
 					|| { time >= _travelUntil }
 					|| { call _isArrived };
-				// Roadmap A12: an engine ATTACK given during a doMove buries it and the soldier stands; the move goes on
+				// An engine ATTACK given during a doMove buries it and the soldier stands; the move goes on
 				// as a moveTo.
 				if (!_done && { ([_unit, "via", ""] call bcombat_fnc_cover_field) == "doMove" } && { [_unit] call bcombat_fnc_in_engine_attack }) then {
 					_attackTook = true;
@@ -1848,7 +1847,7 @@ bcombat_fnc_task_move_to_cover = {
 		};
 		if (_why == "") then { _why = "cannot finish"; };
 		[_unit, "cover", "abandoned", _stopOutcome, _why] call bcombat_fnc_owner_log;
-		// Roadmap A12: a move an engine ATTACK slowed down may try again after 2 s, not after evasive cover's 10 s.
+		// A move an engine ATTACK slowed down may try again after 2 s, not after evasive cover's 10 s.
 		if (_why in ["timed out", "not reached", "moveTo fell short"] && { [_unit] call bcombat_fnc_in_engine_attack }) then {
 			_unit setVariable ["bcombat_move_to_cover_checktime", time + 1];
 		};
@@ -1867,11 +1866,11 @@ bcombat_fnc_task_move_to_cover = {
 			if (_perceivedPos isNotEqualTo [0, 0, 0]) then { _unit doWatch _perceivedPos; };
 		};
 		if (_shouldHold) then {
-			// Roadmap A8: the hold ends on the threat, not a timer (bcombat_fnc_cover_exit_reason). The quiet window is
+			// The hold ends on the threat, not a timer (bcombat_fnc_cover_exit_reason). The quiet window is
 			// also the minimum hold.
 			private _quiet = [_unit] call bcombat_fnc_cover_quiet_window;
 			private _maxHold = [bcombat_cover_hold_max_prior, bcombat_cover_hold_max_anchor] select (!isNull _anchor);
-			// The squad is halted anyway (roadmap A5), so a halt hold may last longer than A8's.
+			// The squad is halted anyway, so a halt hold may last longer than a cover hold.
 			if (([_unit] call bcombat_fnc_cover_halt_epoch) >= 0) then { _maxHold = bcombat_halt_hold_max select (_unit == leader _unit); };
 			if ([_unit, time + _quiet, time + _maxHold, _quiet, _threat] call bcombat_fnc_cover_hold_begin) then {
 				[_unit, "cover", "holding", _stopOutcome, format ["quiet %1 s", _quiet toFixed 1]] call bcombat_fnc_owner_log;
@@ -1884,10 +1883,10 @@ bcombat_fnc_task_move_to_cover = {
 	[_unit, _thisScript] call bcombat_fnc_task_self_clear;
 };
 
-// Throws a frag or smoke grenade at _enemy with the rifle still in hand (F1): the magazine is picked with
+// Throws a frag or smoke grenade at _enemy with the rifle still in hand: the magazine is picked with
 // selectThrowable and thrown with forceWeaponFire on the muzzle `throwables` reports, so there is no swap to the
 // Throw weapon and back. A mobile thrower is held only from the turn until the grenade leaves the hand.
-// Engine facts (F1 probe, 2.22): a magazine that was not the current throwable loads into its muzzle for about
+// Engine facts (VR probe, 2.22): a magazine that was not the current throwable loads into its muzzle for about
 // 3 s after selectThrowable and forceWeaponFire does nothing meanwhile; the current one is ready at once.
 // FiredMan comes about 0.5 s after forceWeaponFire standing (an upper-body gesture, no AnimStateChanged) and
 // about 1.2 s prone (a full-body "...gthw..." animation that runs on about 0.6 s after the release).
@@ -2019,7 +2018,7 @@ bcombat_fnc_task_peek_cleanup = {
 };
 
 // Initiative peek shift: a short walk along the soldier's cover to a spot that sees the perceived threat.
-// It is deliberate, not an evasion, so TARGET and AUTOTARGET stay on (C2): an enemy who shows on the way
+// It is deliberate, not an evasion, so TARGET and AUTOTARGET stay on: an enemy who shows on the way
 // is engaged by the engine and the danger queue. The walk stops on arrival, when the enemy shows, or after
 // 6 s. A visible enemy then gets a fire task; otherwise the soldier watches the perceived position for a few
 // seconds and the cleanup releases the watch. Incoming fire hands the soldier back to evasive cover.

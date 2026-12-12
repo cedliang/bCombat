@@ -1,4 +1,4 @@
-// Roadmap A2: under fire, a formation member's cover spot pays a small cost for lying far from its formation slot
+// Under fire, a formation member's cover spot pays a small cost for lying far from its formation slot
 // (bcombat_fnc_cover_slot_cost, bcombat_fnc_cover_slot_anchor), a term of the one cover score, so of two similar spots
 // it takes the one toward its squad. A tie-breaker, not a leash.
 private _savedDetail = bcombat_degradation_distance;

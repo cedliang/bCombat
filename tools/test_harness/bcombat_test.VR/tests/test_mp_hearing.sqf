@@ -4,7 +4,7 @@
 // 3. MiniGrenade (isKindOf "GrenadeHand") Explode EH alerts listener at true detonation position.
 // 4. bcombat_fnc_investigate respects bcombat_allow_investigate and local/is_ai_unit guards.
 // 5. Bidirectional MP hearing across Dedicated Server <-> HC1 when HC1 is connected: the listener is alerted,
-//    not suppressed (roadmap D1).
+//    not suppressed.
 
 [isNil "bcombat_fnc_soundalert_grenade", "bcombat_fnc_soundalert_grenade should not be defined"] call BCT_assertTrue;
 
@@ -119,7 +119,7 @@ if (_hcReady) then {
 	};
 	BCT_hcFired = nil;
 
-	// Roadmap D1: heard gunfire alerts (alertness and a crouch window); it does not suppress.
+	// Heard gunfire alerts (alertness and a crouch window); it does not suppress.
 	private _srvHeard = [{ behaviour _srvListener == "COMBAT" && { ([_srvListener] call bcombat_fnc_alertness) > 0 } }, 5, 0.1] call BCT_waitUntil;
 	[_srvHeard, format ["Server-owned SAFE AI should be alerted to COMBAT by HC1-owned gunfire (behaviour=%1 alert=%2)", behaviour _srvListener, [_srvListener] call bcombat_fnc_alertness]] call BCT_assertTrue;
 	[_srvListener getVariable ["bcombat_suppression_level", 0], 0, "heard gunfire must not suppress the Server-owned listener"] call BCT_assertEqual;

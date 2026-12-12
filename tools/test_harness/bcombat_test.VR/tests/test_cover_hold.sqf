@@ -1,4 +1,4 @@
-// Roadmap A8: a cover hold ends on the threat, not on a timer (bcombat_fnc_cover_exit_reason, lib/task.sqf).
+// A cover hold ends on the threat, not on a timer (bcombat_fnc_cover_exit_reason, lib/task.sqf).
 // The decision cases record a hold through the owner API and ask task_rejoin directly, each inside isNil so that
 // the maintenance tick cannot decide between the set-up and the call. The live case runs a real cover move under
 // sustained scripted fire.

@@ -56,7 +56,8 @@ private _selectedCause10 = [_unit, [
 ]] call bcombat_fnc_process_danger_queue;
 [_selectedCause10 select 0, 10, "Cause 10 (DCVehicleThreat) should be mapped and beat Cause 3"] call BCT_assertEqual;
 
-// 6. Cause 9 is ignored (roadmap B1): no bullet_incoming call, and excluded from open-fire _ret.
+// 6. Cause 9 is ignored (the Suppressed EH is the bullet sensor): no bullet_incoming call, and excluded from
+// open-fire _ret.
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 private _origBulletIncoming = bcombat_fnc_bullet_incoming;
@@ -76,7 +77,7 @@ bcombat_fnc_bullet_incoming = _origBulletIncoming;
 BCT_dq_cause9Calls = nil;
 
 // 7. Deduplication: two identical (enemy, cause) pairs must only apply the casualty once. A casualty raises
-// alertness, not suppression (roadmap D1).
+// alertness, not suppression.
 // Execute reset + queue processing + read atomically (unscheduled) so the suppression PFH cannot interleave.
 private _skill = 0.5;
 private _selectedDup = [];

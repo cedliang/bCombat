@@ -1,4 +1,4 @@
-// A/B benchmark: where a halted squad stands while it waits in combat (roadmap A5, halt posture).
+// A/B benchmark: where a halted squad stands while it waits in combat (halt posture).
 // Each trial is a four-man group in LINE formation facing north, halted with no waypoint, and an unarmed, passive
 // enemy 100 m north of the leader, in view. Two 8 m stone walls run east-west 4 m behind the line, one either side
 // of the leader, so the soldiers on their slots stand in the open with cover a short walk south. Every soldier is

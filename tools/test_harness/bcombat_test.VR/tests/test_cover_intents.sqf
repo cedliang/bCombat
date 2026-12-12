@@ -1,4 +1,4 @@
-// Roadmap A1: cover intents in the solver. "evade" keeps the T4 scoring (full height first); "fight" prefers a spot
+// Cover intents in the solver. "evade" keeps the solver's scoring (full height first); "fight" prefers a spot
 // the soldier can fire from and otherwise keeps the evade pick. The fixture puts a tall wall and a low one square to
 // an enemy 120 m north, the tall one nearer, so the two intents choose different walls. The live cases run real
 // cover moves from scripted passes.
@@ -60,7 +60,7 @@ private _wallOfResult = {
 };
 private _upOnly = [["Up"] + (bcombat_stance_heights get "Up")];
 
-// I1. Evade keeps T4's preference for full height: the nearer tall wall.
+// I1. Evade keeps the solver's preference for full height: the nearer tall wall.
 private _evade = ["evade"] call _solve;
 [[_evade] call _wallOfResult, "tall", "I1: evade should pick the tall wall"] call BCT_assertEqual;
 if (!isNil "_evade") then {
@@ -68,7 +68,7 @@ if (!isNil "_evade") then {
 	[(_evade select 3) getOrDefault ["engage", "?"], "", "I1: evade checks no engage stance"] call BCT_assertEqual;
 };
 
-// I2. Without an intent the solver evades, as before A1.
+// I2. Without an intent the solver evades, as before intents.
 [[[""] call _solve] call _wallOfResult, "tall", "I2: the default intent should be evade"] call BCT_assertEqual;
 
 // I3. Fight picks the low wall the soldier can fire over, standing, and says so.
@@ -176,7 +176,7 @@ _grp setCombatMode "YELLOW";
 [{ [_sub] call bcombat_fnc_may_open_fire }, 3, 0.05] call BCT_waitUntil;
 _sub disableAI "FIREWEAPON";
 [[true, 6, ""] call _intent, "evade", "I6: a mission FIREWEAPON lock should evade"] call BCT_assertEqual;
-// bCombat's own line-of-fire lock (T7) records that it took FIREWEAPON; a mission lock under it records nothing.
+// bCombat's own line-of-fire lock records that it took FIREWEAPON; a mission lock under it records nothing.
 // Each fake snapshot is set and read atomically, so the line-of-fire code cannot restore it in between.
 private _withLofState = {
 	params ["_state"];
@@ -228,7 +228,7 @@ private _muzzleClear = ([_sub, "FIRE", _enemy] checkVisibility [_looseASL vector
 private _eyeSees = ([_sub, "VIEW", _enemy] checkVisibility [_looseASL vectorAdd [0, 0, 1.53], aimPos _enemy]) > 0.5;
 [_muzzleClear && _eyeSees, format ["I7: a standing soldier there should have a clear line to the enemy (fire=%1 view=%2 pos=%3)", _muzzleClear, _eyeSees, _loosePos]] call BCT_assertTrue;
 
-// I8. A close crack: the soldier runs to the tall wall, as before A1.
+// I8. A close crack: the soldier runs to the tall wall, as before intents.
 ([1, "I8"] call _livePass) params ["_closePos", "_closeReason"];
 [[_closePos] call _wallOf, "tall", format ["I8: under a close crack the soldier should end at the tall wall (pos=%1 reason=%2)", _closePos, _closeReason]] call BCT_assertEqual;
 [(_closeReason find "evade") >= 0, format ["I8: the decision log should name the evade intent (reason=%1)", _closeReason]] call BCT_assertTrue;

@@ -1,4 +1,4 @@
-// A/B benchmark: a squad advancing into contact (roadmap C1, fire pauses).
+// A/B benchmark: a squad advancing into contact (fire pauses).
 // A six-man west squad (leader, MG, four riflemen) walks to a MOVE waypoint 400 m north, past scattered low
 // barriers and two tall wall pieces. A three-man east fire team holds behind low barriers 200 m ahead and fires
 // back. Both teams run bCombat. Every 0.5 s the bench samples each west soldier. Metrics per trial:
@@ -10,7 +10,7 @@
 //   wExposed   fraction of living-soldier samples visible (FIRE LOD) to at least one living east soldier
 //   wExpStill  fraction of living-soldier samples exposed and standing still: stopped in the open
 //   wIdle      fraction of living-soldier samples idle with knowledge (BCB_isIdleWithKnowledge)
-//   wSlotGap   mean distance (m) of a living member (not the leader) from its formation slot (roadmap A2)
+//   wSlotGap   mean distance (m) of a living member (not the leader) from its formation slot
 //   wSlotFar   fraction of those member samples more than 20 m from the slot
 //   eShots     rounds fired per east soldier
 //   wAlive, eAlive  soldiers alive at the end (damage scenario only)

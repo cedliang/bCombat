@@ -1,7 +1,7 @@
 // ----------------------------------------
 // bCombat Library: utility.sqf
 // ----------------------------------------
-// The cover decision as one scored choice (roadmap A12 part 2, B4's first slice). A soldier under fire weighs, in
+// The cover decision as one scored choice. A soldier under fire weighs, in
 // bcombat_fnc_cover_score's units:
 //   stay      the protection where he stands, as a candidate with no travel, plus bcombat_cover_stay_bonus
 //   continue  the protection at the point he is already walking to, scored the same way
@@ -115,5 +115,5 @@ bcombat_fnc_cover_decision_note = {
 
 	private _scores = _options apply { [_x select 0, round (_x select 1)] };
 	_unit setVariable ["bcombat_cover_decision", [time, _winner, _scores, _terms, _inputs]];
-	[{ format ["A12 cover decision unit=%1 -> %2 %3 inputs=%4 terms=%5", _unit, _winner, _scores, _inputs, _terms] }, 30] call bcombat_fnc_debug;
+	[{ format ["cover decision unit=%1 -> %2 %3 inputs=%4 terms=%5", _unit, _winner, _scores, _inputs, _terms] }, 30] call bcombat_fnc_debug;
 };

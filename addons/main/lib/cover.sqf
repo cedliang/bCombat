@@ -1,19 +1,19 @@
 // ----------------------------------------
 // bCombat Library: cover.sqf
 // ----------------------------------------
-// Threat-directional cover solver (T4), occlusion-scored building cover (T5),
+// Threat-directional cover solver, occlusion-scored building cover,
 // and atomic floor-aware spatial cover reservations.
 
-// Cover intents (roadmap A1). The solver scores every candidate for "evade": survive first, so full-height hard
-// cover wins (T4). "fight" re-ranks the best candidates for a spot the soldier can fire from: full height earns no
+// Cover intents. The solver scores every candidate for "evade": survive first, so full-height hard
+// cover wins. "fight" re-ranks the best candidates for a spot the soldier can fire from: full height earns no
 // premium over low cover, and a spot with a clear line of fire earns bcombat_cover_fight_engage_bonus. Without such
-// a spot the evade pick stands. "hold" (the halt posture, roadmap A5) re-ranks the same way: a spot to fight from near
+// a spot the evade pick stands. "hold" (the halt posture) re-ranks the same way: a spot to fight from near
 // the slot; only its trigger and leash differ (lib/halt.sqf).
 bcombat_cover_fight_full_discount = 10;
 bcombat_cover_fight_engage_bonus = 15;
 // At most this many finalists get the engage check (a FIRE ray and a VIEW check per stance).
 bcombat_cover_fight_finalists = 4;
-// A pass this close (m) or closer, or of unknown distance, is a close crack: the soldier evades (A2's bound).
+// A pass this close (m) or closer, or of unknown distance, is a close crack: the soldier evades.
 bcombat_cover_fight_min_pass = 3;
 // A non-enemy soldier within this width (m) of the first stretch of the line of fire rules a fight spot out.
 bcombat_cover_fight_lane_width = 1.5;
@@ -21,15 +21,15 @@ bcombat_cover_fight_lane_length = 50;
 // Only someone within this height (m) of the spot's floor counts: a squadmate on the street below a first-floor
 // window is not in that window's line of fire.
 bcombat_cover_fight_lane_height = 2;
-// Roadmap A2: under fire, a formation member's spot costs this many points per metre it lies farther than
+// Under fire, a formation member's spot costs this many points per metre it lies farther than
 // bcombat_cover_slot_free from the member's formation slot (bcombat_fnc_cover_slot_anchor). A tie-breaker toward the
 // squad, not a leash: a much better spot far out still wins.
 bcombat_cover_slot_weight = 0.25;
 bcombat_cover_slot_free = 8;
 
 // The intent of a cover move that answers incoming fire. "fight" only under loose fire from a threat the soldier can
-// place: not a hit, the pass measured more than bcombat_cover_fight_min_pass away, suppression at most 25 (A8's line
-// for badly suppressed) and free to fire. bCombat's own line-of-fire lock (T7) does not count: a new spot with its
+// place: not a hit, the pass measured more than bcombat_cover_fight_min_pass away, suppression at most 25 (the cover
+// hold's line for badly suppressed) and free to fire. bCombat's own line-of-fire lock does not count: a new spot with its
 // own clear lane is the answer to it. Anything else keeps "evade", a pass of unknown distance included.
 bcombat_fnc_cover_reactive_intent = {
 	params ["_unit", "_hasAnchor", ["_proximity", -1], ["_trigger", ""]];
@@ -144,7 +144,7 @@ bcombat_fnc_cover_destination_protected = {
 	[_threatASL, _posASL vectorAdd [0, 0, _height], _unit, _enemy] call bcombat_fnc_is_hard_occluded
 };
 
-// Roadmap A2: the slot cost of a candidate at _pos (2D), for a search with formation slot _formSlot ([] for none):
+// The slot cost of a candidate at _pos (2D), for a search with formation slot _formSlot ([] for none):
 // bcombat_cover_slot_weight per metre past bcombat_cover_slot_free. A plain term of bcombat_fnc_cover_score.
 bcombat_fnc_cover_slot_cost = {
 	params ["_pos", "_formSlot"];
@@ -152,7 +152,7 @@ bcombat_fnc_cover_slot_cost = {
 	bcombat_cover_slot_weight * (((_pos distance2D _formSlot) - bcombat_cover_slot_free) max 0)
 };
 
-// Roadmap A12 part 2: the direction term's constants. With advance drive d (0-1, bcombat_fnc_cover_drive), the cost per
+// The direction term's constants. With advance drive d (0-1, bcombat_fnc_cover_drive), the cost per
 // metre a candidate lies closer to the threat is scaled by (1 - d); along the soldier's heading, a candidate earns
 // d * bcombat_cover_forward_weight per metre gained (up to bcombat_cover_forward_cap metres) and costs
 // d * bcombat_cover_back_weight per metre lost. At d = 0 the term is the old "-2 per metre closer".
@@ -162,10 +162,11 @@ bcombat_cover_forward_cap = 10;
 bcombat_cover_back_weight = 1.5;
 
 // Unified utility score shared across outdoor hard/soft cover, building slots, and terrain defilade: the sum of named
-// terms. _ctx is the search context [_formSlot, _drive, _headASL] ([] for none): the formation slot for the slot cost
-// (roadmap A2), and the advance drive with the heading it pulls toward for the direction term (roadmap A12). Pass a
+// terms. _ctx is the search context [_formSlot, _drive, _headASL] ([] for none): the formation slot for the slot cost,
+// and the advance drive with the heading it pulls toward for the direction term. Pass a
 // hashmap as _terms to receive each term by name (for the decision log; bcombat_fnc_find_cover_pos fills the winner's).
-// A term too costly for every candidate (roadmap A7's path exposure) belongs in find_cover_pos's finalist stage.
+// A term too costly for every candidate (the exposure of the path there, say) belongs in find_cover_pos's
+// finalist stage.
 bcombat_fnc_cover_score = {
 	params [
 		"_unitASL",
@@ -343,7 +344,7 @@ bcombat_fnc_cover_pos_clear = {
 	_clear
 };
 
-// Internal scored evaluator for enterable House buildingPos slots (T5).
+// Internal scored evaluator for enterable House buildingPos slots.
 // Returns nil or [_bestPosAGL, _bestScore, _bestHeightClass, _bestLow], where _bestLow is the best "low" slot (one
 // the threat could see a standing soldier at, such as a window) as [_posAGL, _score], or [] when there is none.
 bcombat_fnc_building_position_eval = {
@@ -500,8 +501,8 @@ bcombat_fnc_cover_eval_outdoor = {
 	// Generate candidate leeward ASL points (up to 3 slots for elongated walls / large rocks so squadmates can share cover).
 	private _candidatePoints = [];
 	// A soldier walking in from beyond a wall's end stops up to a metre short of its destination, so a spot just inside
-	// the end leaves it at the edge of the lee or in the open (roadmap A5; the A8 lead). Keep spots on a long wall 1.5 m
-	// in from its ends.
+	// the end leaves it at the edge of the lee or in the open (seen in halt and cover-hold testing). Keep spots on a
+	// long wall 1.5 m in from its ends.
 	private _endMargin = [0.55, 1.5] select (_maxDim >= 5);
 
 	if (_isElongated) then {
@@ -740,8 +741,8 @@ bcombat_fnc_cover_find_defilade = {
 	_bestCandidate
 };
 
-// Threat-directional cover solver unifying buildings (T5), outdoor hard/soft cover (T4), and terrain defilade.
-// _intent (roadmap A1): "evade" takes the best protected spot; "fight" re-ranks the best candidates for a spot the
+// Threat-directional cover solver unifying buildings, outdoor hard/soft cover, and terrain defilade.
+// _intent: "evade" takes the best protected spot; "fight" re-ranks the best candidates for a spot the
 // soldier can fire from (see bcombat_cover_fight_full_discount), keeping the evade pick when there is none.
 // Returns nil or [_posAGL, _obj, _kind, _meta] where _kind is 1 (building slot) or 2 (outdoor/terrain); _meta
 // names the intent and the stance the soldier could fire from there ("" if none, or not checked), and, with a threat
@@ -749,7 +750,7 @@ bcombat_fnc_cover_find_defilade = {
 // _incoming is [] for a request, or [_threatInfo, _maxTravel, _ctx] for a reaction to incoming fire, where _ctx is
 // bcombat_fnc_cover_score's search context [_formSlot, _drive, _headASL].
 // Every evaluator's best lands in _finalists before the fight re-ranking: checks too costly for every candidate (the
-// fight engage check today, roadmap A7's path exposure later) run on those few only.
+// fight engage check today, the exposure of the path there later) run on those few only.
 bcombat_fnc_find_cover_pos = {
 	params [
 		["_unit", objNull, [objNull]],
@@ -794,7 +795,7 @@ bcombat_fnc_find_cover_pos = {
 	// Every evaluator's best (and each house's best low slot), as [score, result], for the fight re-ranking.
 	private _finalists = [];
 
-	// 1. Enterable buildings (T5, bounded to nearest 4 houses).
+	// 1. Enterable buildings (bounded to nearest 4 houses).
 	if (_r2 > 0) then {
 		private _houses = (nearestObjects [_p, ["House"], _r2]) select {
 			alive _x && { ((_x buildingPos 0) select 0) != 0 }
@@ -829,7 +830,7 @@ bcombat_fnc_find_cover_pos = {
 		} forEach _houses;
 	};
 
-	// 2. Outdoor hard obstacles + placed cover + wrecks + soft bushes (T4).
+	// 2. Outdoor hard obstacles + placed cover + wrecks + soft bushes.
 	if (_r1 > 0) then {
 		// Deduplicate by true object identity (pushBackUnique), never hashValue (which collides for netId 0:0 / SP objects).
 		private _hardObjs = [];
@@ -1006,7 +1007,7 @@ bcombat_fnc_cover_spot_engage_stance = {
 	_result
 };
 
-// Initiative peek shift (E1/C3): the nearest spot a few metres along the soldier's line of cover, at right
+// Initiative peek shift: the nearest spot a few metres along the soldier's line of cover, at right
 // angles to the perceived threat, from which a crouching (else standing) soldier would see that position.
 // Rays only: floor support, standing room, a straight walk, a clear muzzle and eye-to-anchor visibility.
 // _threatASL comes from bcombat_fnc_get_threat_anchor, so the search never reads the enemy's true position.

@@ -1,4 +1,4 @@
-// Roadmap A5: the halt posture (lib/halt.sqf). Once a squad has halted in combat, a soldier in the open takes cover
+// The halt posture (lib/halt.sqf). Once a squad has halted in combat, a soldier in the open takes cover
 // near its formation slot (the leader near where it stands) and holds it until the squad moves on. The fixture is a
 // leader and one member, BLUE so nobody fires, with an unarmed enemy 120 m north in the open. Walls are placed
 // relative to the member's slot once the squad has settled. Calls to halt_try run inside isNil, so the maintenance
@@ -176,14 +176,14 @@ private _req = [_sub, "requested"] call BCT_ownerLastEntry;
 private _held = [{ ([_sub, "holding"] call BCT_ownerLastEntry) isNotEqualTo [] && { [_sub, "move"] call bcombat_fnc_owner_holds } }, 15, 0.1] call BCT_waitUntil;
 [_held, format ["M1: the member should hold at its cover (last entry %1)", [_sub] call BCT_ownerLastEntry]] call BCT_assertTrue;
 // The destination is in the wall's lee. The soldier itself may stop up to 1 m short of it, at the edge of the lee:
-// task_move_to_cover's arrival tolerance, a known A8 lead, not the halt posture's choice.
+// task_move_to_cover's arrival tolerance, a known cover-hold lead, not the halt posture's choice.
 private _dest = ([_sub] call bcombat_fnc_cover_hold) param [1, []];
 [_dest isNotEqualTo [] && { ([AGLToASL _dest, 0.6, _threatASL, _sub, _enemy] call bcombat_fnc_close_cover_probe) select 0 }, format ["M1: the cover should be in the wall's lee (%1, wall %2)", _dest, getPosATL _wall]] call BCT_assertTrue;
 [_dest isNotEqualTo [] && { _sub distance2D _dest <= 2.3 }, format ["M1: the member should stand at its cover (%1 m off)", if (_dest isEqualTo []) then { -1 } else { _sub distance2D _dest }]] call BCT_assertTrue;
 [_sub distance2D _slot <= 8.5, format ["M1: the cover should be within the leash (%1 m from the slot)", round (_sub distance2D _slot)]] call BCT_assertTrue;
 private _hold = [_sub] call bcombat_fnc_cover_hold;
 [_hold param [0, objNull], _ldr, "M1: the member's anchor should be its leader"] call BCT_assertEqual;
-[((_hold param [4, 0]) - time) > 60, format ["M1: a halt hold should outlast A8's 30 s cap (%1 s left)", round ((_hold param [4, 0]) - time)]] call BCT_assertTrue;
+[((_hold param [4, 0]) - time) > 60, format ["M1: a halt hold should outlast a cover hold's 30 s cap (%1 s left)", round ((_hold param [4, 0]) - time)]] call BCT_assertTrue;
 [[_sub] call bcombat_fnc_cover_halt_epoch, ([_grp] call bcombat_fnc_group_halt_state) select 1, "M1: the hold should record the squad's halt epoch"] call BCT_assertEqual;
 
 // R1. Held past the quiet window, with the enemy in view and the squad halted, the member stays.

@@ -1,10 +1,10 @@
-// Roadmap A12, first half: cover moves coexist with an engine ATTACK (lib/task.sqf bcombat_fnc_cover_travel).
+// Cover moves coexist with an engine ATTACK (lib/task.sqf bcombat_fnc_cover_travel).
 // Under an ATTACK the engine buries doMove without moving the soldier, so the cover move runs as a moveTo, and the
 // ATTACK is no order that replaces it.
 //   K1: a RED subordinate in ATTACK, sent to a spot 16 m off (no hop), walks toward it by moveTo, is not abandoned as
 //       "order replaced", and gives TARGET/AUTOTARGET back; a hold's hand-back (doFollow) leaves no STOP.
 //   K2: preempting such a moveTo mid-run stops the soldier short of the spot and ends the cover move.
-//   K3: halt cover (roadmap A5) takes a standing ATTACK subordinate to cover near where it stands, in a squad whose
+//   K3: halt cover takes a standing ATTACK subordinate to cover near where it stands, in a squad whose
 //       leader stands in an engine ATTACK too (a stalled attack halts the squad).
 //   K4: in a player's squad, where the ATTACK may be the player's Engage order, cover still goes first: the cover move
 //       runs as a moveTo and the ATTACK is still the soldier's command after it (the harness has no player:
@@ -112,7 +112,7 @@ private _k1Done = [{
 	if (count _k1Trace < 60) then { _k1Trace pushBack format ["%1:%2/%3/%4/v%5/c%6f%7/%8", time toFixed 1, currentCommand _k1, _em, (if (_ep isEqualType [] && { count _ep >= 2 }) then { _ep distance2D _k1Dest } else { -1 }) toFixed 1, (vectorMagnitude velocity _k1) toFixed 1, moveToCompleted _k1, moveToFailed _k1, (_k1 distance2D _k1Dest) toFixed 1]; };
 	!([_k1] call bcombat_fnc_has_task)
 }, 30, 0.5] call BCT_waitUntil;
-if !(_k1Done && { [_k1, "holding"] call _logHas || { [_k1, "arrived"] call _logHas } }) then { { diag_log format ["[A12 K1 trace] %1", _x]; } forEach _k1Trace; };
+if !(_k1Done && { [_k1, "holding"] call _logHas || { [_k1, "arrived"] call _logHas } }) then { { diag_log format ["[attack cover K1 trace] %1", _x]; } forEach _k1Trace; };
 [_k1Done && { [_k1, "holding"] call _logHas || { [_k1, "arrived"] call _logHas } }, format ["K1 the soldier should arrive (%1 m, log=%2 trace=%3)", (_k1 distance2D _k1Dest) toFixed 1, [_k1] call BCT_ownerEntries, _k1Trace]] call BCT_assertTrue;
 [_k1NoMarker isEqualTo [], format ["K1 the overlay should mark the cover spot throughout the move (gaps=%1)", _k1NoMarker]] call BCT_assertTrue;
 [!([_k1, "abandoned", "", "order replaced"] call _logHas), format ["K1 the ATTACK must not count as an order that replaced the move (log=%1)", [_k1] call BCT_ownerEntries]] call BCT_assertTrue;

@@ -50,7 +50,7 @@ private _threatASL = _anchor select 1;
 private _sendClosePass = {
 	params ["_unit", "_shooter"];
 	_unit setVariable ["bcombat_suppression_time", -2];
-	// A measured pass (the Suppressed EH path) reacts at once. Cause 9 alone defers by the T9 proximity grace.
+	// A measured pass (the Suppressed EH path) reacts at once. Cause 9 alone defers by the proximity grace.
 	[_unit, _shooter, getPosATL _shooter, 1] call bcombat_fnc_bullet_incoming;
 };
 

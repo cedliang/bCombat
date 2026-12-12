@@ -29,8 +29,8 @@ bcombat_cover_radius = [40, 25];
 // Stimuli: "pass" one close pass, "hit" one hit, "sustained" a close pass every 1.5 s for 9 s,
 // "live" both soldiers armed and free to fight, "volley" one close pass, then real rounds fired just past the
 // subject ten times a second for 6 s: the scripted passes fire no rounds, so only "live" and "volley" let the
-// engine's own reaction to close fire hold a move (roadmap C3).
-// Options: "hop" turns on direct cover hops for the scenario where the build has them (roadmap C3).
+// engine's own reaction to close fire hold a move.
+// Options: "hop" turns on direct cover hops for the scenario where the build has them.
 private _scenarios = [
 	["exposed_20m_pass", 12, 4, "Land_Stone_8m_F", [6, -1.2], [0, 19], "pass", createHashMap],
 	["exposed_20m_hit", 12, 4, "Land_Stone_8m_F", [6, -1.2], [0, 19], "hit", createHashMap],

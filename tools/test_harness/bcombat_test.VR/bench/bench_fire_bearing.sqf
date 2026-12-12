@@ -1,4 +1,4 @@
-// A/B benchmark: cover against a shooter the soldier cannot place (roadmap A3, incoming-fire bearing).
+// A/B benchmark: cover against a shooter the soldier cannot place (incoming-fire bearing).
 // Each trial is a passive soldier by an 8 m stone wall that runs east-west, and a shooter nobody can perceive:
 // hidden (hideObjectGlobal) and silenced, so neither the engine nor bCombat's reveal tells the soldier where it is.
 // Its rounds are spawned 6.5 mm bullets with setShotParents, fired from its eyes to pass 1.2 m east of the soldier's

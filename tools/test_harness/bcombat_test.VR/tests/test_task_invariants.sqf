@@ -123,7 +123,7 @@ private _l2FireExited = [{ !([_l2Sub] call bcombat_fnc_has_task) }, 3, 0.05] cal
 [([_l2Sub] call BCT_ownerLastEntry) param [5, ""], "unconscious", "Lead2b: the decision log should name the unconscious soldier's retained hold"] call BCT_assertEqual;
 _l2Sub setUnconscious false;
 [{ lifeState _l2Sub != "INCAPACITATED" && { [_l2Sub] call bcombat_fnc_is_ai_unit } }, 3, 0.05] call BCT_waitUntil;
-// The revealed enemy stands in view, which keeps a hold until its cap (roadmap A8); end the hold at its cap now.
+// The revealed enemy stands in view, which keeps a hold until its cap; end the hold at its cap now.
 [_l2Sub, time, time] call bcombat_fnc_cover_hold_begin;
 [_l2Sub] call bcombat_fnc_task_rejoin;
 private _l2bReleased = [{ currentCommand _l2Sub != "STOP" && { !([_l2Sub, "move"] call bcombat_fnc_owner_holds) } }, 2, 0.05] call BCT_waitUntil;
@@ -184,8 +184,8 @@ private _savedAllowedUnits = +bcombat_allowed_units;
 ];
 bcombat_allowed_units = +_savedAllowedUnits;
 
-// 2e. The decision log (B3a step 1) follows a real cover hold to its end, and keeps ten entries. There is no enemy, so
-// the hold ends after the soldier's quiet window as "threat lost" (roadmap A8).
+// 2e. The decision log follows a real cover hold to its end, and keeps ten entries. There is no enemy, so
+// the hold ends after the soldier's quiet window as "threat lost".
 // Level 70 prints each entry, so a formatting error shows up as an RPT script error.
 private _l2eSavedDebug = [bcombat_debug_enable, +bcombat_debug_levels];
 bcombat_debug_enable = true;
@@ -224,7 +224,7 @@ private _l2eRing = [_l2eSub] call BCT_ownerEntries;
 bcombat_debug_enable = _l2eSavedDebug select 0;
 bcombat_debug_levels = _l2eSavedDebug select 1;
 
-// 2f. A soldier who leads its own group resumes its ordered move after a hold (C5). The maintenance tick used to
+// 2f. A soldier who leads its own group resumes its ordered move after a hold. The maintenance tick used to
 // run unstuck_unit in the frame of the hand-back's doMove, before the engine had planned it. The soldier was still
 // at rest with a DoNotPlan plan, so unstuck ordered it to follow itself and the order was lost.
 private _l2fUnit = [west, [6800, 3000, 0]] call BCT_spawnUnit;
