@@ -30,6 +30,7 @@ bcombat_danger_max_distance = -1;
 bcombat_player_positions_until = -1;
 
 // [id, window (s), trials, separation (m), bCombat sides ([] = both), soldiers per side]
+call compile preprocessFileLineNumbers "bench\morale.sqf";
 private _scenarios = [
 	["open_200m", 45, 3, 200, [], 4],
 	["vanilla_200m", 45, 3, 200, [west], 4],
@@ -43,6 +44,7 @@ private _scenarios = [
 	bcombat_allowed_sides = +_sides;
 
 	call BCB_beginIsolationCheck;
+	call BCB_moraleBegin;
 	private _cases = [];
 	for "_t" from 0 to (_trials - 1) do {
 		private _base = [1500 + _t * 3000, 4600 + _row * 900, 0];
@@ -109,6 +111,7 @@ private _scenarios = [
 				private _k = format ["%1%2", _trial, _key];
 				private _st = _side getOrDefault [_k, [-1, 0, 0, -1, 0, 0], true];
 				_mine call BCB_sampleTrialTargets;
+				_mine call BCB_moraleSample;
 				if ((_st select 0) < 0 && { (_mine findIf { (BCB_shots getOrDefault [netId _x, 0]) > 0 }) >= 0 }) then {
 					_st set [0, time];
 					private _living = _mine select { alive _x };
@@ -164,6 +167,7 @@ private _scenarios = [
 		[_name, _trial, _pairs] call BCB_emit;
 		[_w + _e] call BCT_cleanup;
 	} forEach _cases;
+	call BCB_moraleEnd;
 	[_name] call BCB_endIsolationCheck;
 	sleep 0.5;
 } forEach _scenarios;

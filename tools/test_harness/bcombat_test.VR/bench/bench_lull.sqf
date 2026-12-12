@@ -25,6 +25,7 @@ bcombat_danger_max_distance = -1;
 bcombat_player_positions_until = -1;
 
 // [id, window (s), trials, separation (m), combat mode, allow damage, bCombat sides ([] = both)]
+call compile preprocessFileLineNumbers "bench\morale.sqf";
 private _scenarios = [
 	["teams_200m_yellow", 90, 2, 200, "YELLOW", false, []],
 	["teams_150m_red", 90, 2, 150, "RED", false, []],
@@ -47,6 +48,7 @@ private _coverLine = [
 	bcombat_allowed_sides = +_sides;
 
 	call BCB_beginIsolationCheck;
+	call BCB_moraleBegin;
 	private _cases = [];
 	for "_t" from 0 to (_trials - 1) do {
 		private _base = [1500 + _t * 3000, 6000 + _row * 900, 0];
@@ -135,6 +137,7 @@ private _coverLine = [
 					_firstShot set [_fsKey, time - _t0];
 				};
 				_mine call BCB_sampleTrialTargets;
+				_mine call BCB_moraleSample;
 				private _liveEnemies = _theirs select { alive _x };
 				{
 					private _u = _x;
@@ -214,6 +217,7 @@ private _coverLine = [
 		[_w + _e] call BCT_cleanup;
 		{ deleteVehicle _x; } forEach _objs;
 	} forEach _cases;
+	call BCB_moraleEnd;
 	[_name] call BCB_endIsolationCheck;
 	sleep 0.5;
 } forEach _scenarios;

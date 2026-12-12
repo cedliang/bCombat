@@ -41,6 +41,7 @@ bcombat_player_positions_until = -1;
 
 // [id, window (s), trials, allow damage, heavy fire]. Heavy fire: a six-man east team with three automatic riflemen,
 // 120 m off instead of 180, so the attackers come under heavy suppression.
+call compile preprocessFileLineNumbers "bench\morale.sqf";
 private _scenarios = [
 	["attack_red", 90, 2, false, false],
 	["attack_red_damage", 90, 2, true, false],
@@ -66,6 +67,7 @@ private _eastLine = [["Land_CncBarrier_F", -9], ["Land_CncBarrier_F", -3], ["Lan
 	private _row = _forEachIndex;
 
 	call BCB_beginIsolationCheck;
+	call BCB_moraleBegin;
 	private _cases = [];
 	for "_t" from 0 to (_trials - 1) do {
 		private _base = [1400 + _t * 3000, 4400 + _row * 900, 0];
@@ -150,6 +152,7 @@ private _eastLine = [["Land_CncBarrier_F", -9], ["Land_CncBarrier_F", -3], ["Lan
 		{
 			_x params ["_w", "_e"];
 			(_w + _e) call BCB_sampleTrialTargets;
+			(_w + _e) call BCB_moraleSample;
 			private _liveEast = _e select { alive _x };
 			{
 				private _u = _x;
@@ -247,6 +250,7 @@ private _eastLine = [["Land_CncBarrier_F", -9], ["Land_CncBarrier_F", -3], ["Lan
 		[_w + _e] call BCT_cleanup;
 		{ deleteVehicle _x; } forEach _objs;
 	} forEach _cases;
+	call BCB_moraleEnd;
 	[_name] call BCB_endIsolationCheck;
 	sleep 0.5;
 } forEach _scenarios;
