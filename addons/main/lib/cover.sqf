@@ -969,14 +969,15 @@ bcombat_fnc_cover_collect = {
 // measurement status and engagement stance. Press has no destination. Never sort the options themselves,
 // as their order is the tie rule. Return the two independent counts for the decision record.
 bcombat_fnc_cover_evaluate = {
-	params ["_unit", "_enemy", "_intent", "_pool", "_options", "_stances"];
+	params ["_unit", "_enemy", "_intent", "_pool", "_options", "_stances", ["_switchCost", 0]];
 	_pool params ["_unitASL", "_threatInfo", "_range", "_reservations", "_finalists"];
 	_threatInfo params ["_hasAnchor", "_threatASL"];
 	{
 		_x params ["_score", "_ret"];
 		private _meta = _ret select 3;
 		_meta set ["terms", [_meta deleteAt "parts"] call bcombat_fnc_cover_terms];
-		_options pushBack ["cover", _score, _ret, ""];
+		if (_switchCost > 0) then { (_meta get "terms") set ["switch", -_switchCost]; };
+		_options pushBack ["cover", _score - _switchCost, _ret, ""];
 	} forEach _finalists;
 
 	private _fight = _hasAnchor && { _stances isNotEqualTo [] } && { _intent in ["fight", "hold"] };

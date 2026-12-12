@@ -111,6 +111,7 @@ bcombat_fnc_eh_hit = {
 	private _attributedSource = [_source, _enemy] select (!isNull _enemy);
 	if (!isNull _attributedSource && { !([_unit, _attributedSource] call bcombat_fnc_is_enemy) }) exitWith {};
 
+	_unit setVariable ["bcombat_last_hit", time];
 	private _cover = "";
 	if (_isEnemy && { [_unit] call bcombat_fnc_is_in_detail_range }) then {
 		_cover = [_unit, vehicle _enemy, true, true, -1, "hit"] call bcombat_fnc_evasive_cover;

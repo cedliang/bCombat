@@ -89,6 +89,8 @@ HC_TESTS: tuple[str, ...] = (
 # Baseline test weights (seconds) for LPT shard balancing before timings.json is populated.
 DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     # Initial estimates until this checkout has local samples.
+    "test_contact_cover": 22.0,
+    "test_contact_cover_guards": 10.0,
     "test_halt_cover": 30.0,
     "test_halt_cover_leader": 15.0,
     "test_halt_cover_guards": 33.0,

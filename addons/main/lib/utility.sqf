@@ -171,7 +171,16 @@ bcombat_fnc_cover_anchor = {
 // The snapshot belongs to one synchronous decision. Search, scoring and reporting share it.
 bcombat_fnc_cover_situation = {
 	params ["_unit", "_shooter", "_incoming", "_trigger", "_proximity", "_priority", ["_oldPos", []]];
-	private _plan = [_unit, _incoming] call bcombat_fnc_cover_plan;
+	private _contact = _trigger == "contact";
+	private _planned = _incoming || _contact;
+	private _plan = [_unit, _planned] call bcombat_fnc_cover_plan;
+	private _ownLeg = _incoming && { ([_unit, "trigger", ""] call bcombat_fnc_cover_field) == "contact" }
+		&& { [_unit] call bcombat_fnc_cover_moving };
+	if (_ownLeg) then {
+		_plan set [3, [_unit] call bcombat_fnc_cover_target];
+		_plan set [5, true];
+		_plan set [7, false];
+	};
 	if (_oldPos isNotEqualTo [] && { (_plan select 5) } && { (_plan select 3) distance2D _oldPos <= 2.5 }) then {
 		_plan set [3, []];
 		_plan set [5, false];
@@ -181,7 +190,7 @@ bcombat_fnc_cover_situation = {
 	_anchor params ["_placed", "_point", "_error"];
 	([_unit, _destination, _hasDestination, _point, _placed, _oldPos] call bcombat_fnc_cover_drive) params ["_raw", "_heading"];
 	private _suppression = _unit getVariable ["bcombat_suppression_level", 0];
-	private _pressure = [_unit, _incoming, _trigger, _suppression] call bcombat_fnc_cover_pressure;
+	private _pressure = [_unit, _planned, _trigger, _suppression] call bcombat_fnc_cover_pressure;
 	private _drive = _raw * (1 - _pressure);
 	private _intent = if (_incoming) then {
 		[_unit, _placed && { !_bearing }, _proximity, _trigger, _suppression] call bcombat_fnc_cover_reactive_intent
@@ -194,14 +203,18 @@ bcombat_fnc_cover_situation = {
 	private _mission = toUpper (unitPos _unit);
 	private _canDuck = _unit checkAIFeature "SUPPRESSION"
 		&& { _mission == "AUTO" || { _mission == toUpper (_unit getVariable ["bcombat_stance", ""]) } };
-	private _slot = if (_incoming) then { [_unit] call bcombat_fnc_cover_slot_anchor } else { [] };
+	if (_contact) then {
+		_intent = "fight";
+		_search = ["locked", "ready"] select _canMove;
+	};
+	private _slot = if (_planned) then { [_unit] call bcombat_fnc_cover_slot_anchor } else { [] };
 	createHashMapFromArray [
 		["unit", _unit], ["enemy", _shooter], ["time", time], ["trigger", _trigger], ["priority", _priority],
 		["incoming", _incoming], ["hit", _trigger == "hit"], ["proximity", _proximity], ["intent", _intent],
 		["base", _baseASL], ["order", _command], ["mode", _mode], ["destination", _destination], ["hasDestination", _hasDestination],
-		["inMotion", _inMotion], ["moving", _moving], ["explicit", _explicit], ["action", [_unit] call bcombat_fnc_task_get_name],
+		["ownLeg", _ownLeg], ["inMotion", _inMotion], ["moving", _moving], ["explicit", _explicit], ["action", [_unit] call bcombat_fnc_task_get_name],
 		["stance", stance _unit], ["mission", _mission], ["duck", _canDuck], ["stances", [_unit] call bcombat_fnc_cover_peek_stances],
-		["slot", _slot], ["area", [_unit, "evade"] call bcombat_fnc_leash_area], ["canMove", _canMove], ["search", _search],
+		["slot", _slot], ["area", [_unit, ["evade", "hold"] select _contact] call bcombat_fnc_leash_area], ["canMove", _canMove], ["search", _search],
 		["anchor", _anchor], ["source", [["unknown", "knowledge"] select _placed, "bearing"] select _bearing],
 		["age", [_evidence param [1, -1], -1] select _bearing], ["contact", _evidence param [0, objNull]],
 		["suppression", _suppression], ["alert", [_unit] call bcombat_fnc_alertness], ["bold", [_unit] call bcombat_fnc_initiative_disposition],
@@ -228,7 +241,7 @@ bcombat_fnc_cover_held = {
 		_options pushBack [_kind, _score, [ASLToAGL _pos, _object, 0, _meta], _posture];
 	};
 	// A moving soldier cannot stay by issuing a stop. A queued step while stationary can still compete.
-	if (!(_s get "inMotion") || { !(_s get "incoming") }) then {
+	if (!(_s get "inMotion") || { !(_s get "incoming") && { (_s get "trigger") != "contact" } }) then {
 		private _currentStance = _s get "stance";
 		private _heights = switch (_currentStance) do {
 			case "PRONE": { [[0.30, "Down"]] };
@@ -251,11 +264,13 @@ bcombat_fnc_cover_held = {
 		private _destASL = AGLToASL _destination;
 		private _travel = _baseASL distance _destASL;
 		if (
-			_travel > 1.2 && { _travel <= 8 }
+			_travel > 1.2 && { _travel <= ([8, bcombat_halt_max_travel] select (_s get "ownLeg")) }
 			&& { abs ((_destASL select 2) - (_baseASL select 2)) < 1.5 }
-			&& { ([_destASL, 1.45, _threatASL, _unit, _shooter] call bcombat_fnc_close_cover_probe) select 0 }
 		) then {
-			["continue", _destASL, objNull, "full", ""] call _offer;
+			private _full = ([_destASL, 1.45, _threatASL, _unit, _shooter] call bcombat_fnc_close_cover_probe) select 0;
+			if (_full || { _s get "ownLeg" && { ([_destASL, 0.6, _threatASL, _unit, _shooter] call bcombat_fnc_close_cover_probe) select 0 } }) then {
+				["continue", _destASL, objNull, ["low", "full"] select _full, ""] call _offer;
+			};
 		};
 	};
 	_options
@@ -264,6 +279,24 @@ bcombat_fnc_cover_held = {
 // Search scope depends on motion and knowledge. The explicit request keeps its original radii.
 bcombat_fnc_cover_pool = {
 	params ["_s"];
+	if ((_s get "trigger") == "contact") exitWith {
+		private _unit = _s get "unit";
+		private _anchor = _s get "anchor";
+		private _search = [_anchor, bcombat_halt_max_travel, [_s get "slot", _s get "drive", _s get "heading"]];
+		private _r = bcombat_halt_max_travel + 5;
+		private _pool = [_unit, _s get "enemy", _r, _r, _s get "area", _search, [_s get "base", _anchor]] call bcombat_fnc_cover_collect;
+		private _mission = [_unit, "fight"] call bcombat_fnc_leash_area;
+		_pool set [4, (_pool select 4) select {
+			private _ret = _x select 1;
+			private _pos = _ret select 0;
+			private _d = _unit distance2D _pos;
+			_d >= bcombat_halt_min_travel && { _d <= bcombat_halt_max_travel }
+				&& { ((_ret select 3) get "class") == "hard" }
+				&& { _mission isEqualTo [] || { _pos inArea _mission } }
+				&& { [_unit, _pos] call bcombat_fnc_can_move_to_cover }
+		}];
+		_pool
+	};
 	private _radius = bcombat_cover_radius;
 	private _search = [];
 	private _anchor = _s get "anchor";
@@ -288,7 +321,12 @@ bcombat_fnc_cover_choose = {
 	} else {
 		[_s get "base", _s get "anchor", 8, (group (_s get "unit")) getVariable ["bcombat_cover_blacklist", []], []]
 	};
-	private _counts = [_s get "unit", _s get "enemy", _s get "intent", _pool, _options, _s get "stances"] call bcombat_fnc_cover_evaluate;
+	private _counts = [_s get "unit", _s get "enemy", _s get "intent", _pool, _options, _s get "stances",
+		if ((_s get "trigger") == "contact") then { [_s get "alert"] call bcombat_fnc_contact_cost } else { 0 }
+	] call bcombat_fnc_cover_evaluate;
+	if ((_s get "trigger") == "contact") then {
+		_options = _options select { (_x select 0) != "cover" || { (((_x select 2) select 3) get "engage") != "" } };
+	};
 	private _best = [_options] call bcombat_fnc_utility_best;
 	private _cover = [_options select { (_x select 0) == "cover" }] call bcombat_fnc_utility_best;
 	[_best, _options, _cover, _counts, _s]

@@ -227,6 +227,7 @@ bcombat_fnc_maintenance_tick = {
 				[_unit, _enemy] call bcombat_fnc_try_cqb_radar;
 				[_unit, _enemy, _holdingCover] call bcombat_fnc_try_combat_actions;
 				[_unit, _enemy, _holdingCover] call bcombat_fnc_halt_try;
+				if (bcombat_allow_contact_cover && { !_releasedNow } && { ([_unit, _enemy] call bcombat_fnc_contact_try) == "move" }) then { continue };
 				[_unit, _enemy, _holdingCover] call bcombat_fnc_initiative_try;
 			};
 		};

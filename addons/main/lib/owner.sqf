@@ -120,6 +120,7 @@ bcombat_fnc_owner_release = {
 		// A new cover request still on its way keeps its own trigger.
 		if !("movingTo" in _cover) then {
 			_cover deleteAt "trigger";
+			_cover deleteAt "contactGroup";
 			_cover deleteAt "halt";
 		};
 	};
@@ -381,6 +382,7 @@ bcombat_fnc_cover_begin = {
 	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
 	_cover set ["movingTo", _pos];
 	_cover set ["trigger", _trigger];
+	if (_trigger == "contact") then { _cover set ["contactGroup", group _unit]; } else { _cover deleteAt "contactGroup"; };
 	if (_haltEpoch >= 0) then { _cover set ["halt", _haltEpoch]; } else { _cover deleteAt "halt"; };
 };
 
@@ -473,6 +475,7 @@ bcombat_fnc_cover_end_move = {
 	_cover deleteAt "inHop";
 	if !("move" in (_record get "claims")) then {
 		_cover deleteAt "trigger";
+		_cover deleteAt "contactGroup";
 		_cover deleteAt "halt";
 	};
 	[_unit, _record] call bcombat_fnc_owner_compact;

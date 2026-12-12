@@ -1,0 +1,47 @@
+// A real formation step, real cover solver, and a real walk to the selected low wall.
+private _base = [6100, 3500, 0];
+#include "contact_setup.sqf"
+private _moved = "";
+private _dest = [];
+private _before = getForcedSpeed _sub;
+isNil {
+	_sub setPosATL _slot;
+	_sub setVariable ["bcombat_owner_log", []];
+	_sub setVariable ["bcombat_move_to_cover_checktime", time + 20];
+	private _deadline = _sub getVariable "bcombat_move_to_cover_checktime";
+	[[_sub, _enemy] call bcombat_fnc_contact_try, "", "Opt-out makes no search"] call BCT_assertEqual;
+	bcombat_allow_contact_cover = true;
+	_moved = [_sub, _enemy] call bcombat_fnc_contact_try;
+	_dest = [_sub] call bcombat_fnc_cover_target;
+	[_sub getVariable "bcombat_move_to_cover_checktime", _deadline, "Keep reactive cooldown independent"] call BCT_assertEqual;
+	[isNil { _sub getVariable "bcombat_evasive_cover" }, "No incoming reaction cache"] call BCT_assertTrue;
+	[isNil { _sub getVariable "bcombat_cover_press_at" }, "No synthetic Press commitment"] call BCT_assertTrue;
+	[_moved, "move", format ["Expected contact cover. cmd=%1 plan=%2 slot=%3 log=%4 note=%5 valid=%6 bounds=%7",currentCommand _sub,expectedDestination _sub,_slot,[_sub] call BCT_ownerEntries,_sub getVariable ["bcombat_cover_decision",[]],[_sub,_enemy,[],true] call bcombat_fnc_contact_valid,[_sub,_enemy] call bcombat_fnc_contact_bounds]] call BCT_assertEqual;
+};
+if (_moved == "move") then {
+	// Hold the slot still for this arrival check. The moving-slot case runs in the benchmark.
+	_ldr disableAI "PATH";
+	private _moving = [{ ([_sub] call bcombat_fnc_cover_issued_move) isNotEqualTo [] }, 3, 0.05] call BCT_waitUntil;
+	[_moving, format ["Normal walk expected %1", [_sub] call BCT_ownerEntries]] call BCT_assertTrue;
+	[_sub checkAIFeature "TARGET" && { _sub checkAIFeature "AUTOTARGET" } && { getForcedSpeed _sub == _before }
+		&& { !([_sub] call bcombat_fnc_hop_active) }, "No sprint overrides"] call BCT_assertTrue;
+	[[_sub, _enemy] call bcombat_fnc_contact_try, "", "No second dispatch"] call BCT_assertEqual;
+	// The protected low destination is the best response to fire from the same bearing.
+	isNil {
+		private _handle = (_sub getVariable ["bcombat_task", []]) param [0,scriptNull];
+		_sub setVariable ["bcombat_move_to_cover_checktime", -10];
+		private _answer = [_sub, _enemy, true, true, -1, "hit"] call bcombat_fnc_evasive_cover;
+		[_answer, "continue", format ["Reconsider the live destination %1", _sub getVariable ["bcombat_cover_decision", []]]] call BCT_assertEqual;
+		[((_sub getVariable ["bcombat_task", []]) param [0,scriptNull]) isEqualTo _handle, "Continue must keep the task"] call BCT_assertTrue;
+	};
+	private _done = [{ !([_sub] call bcombat_fnc_has_task) }, 13, 0.1] call BCT_waitUntil;
+	private _entries = [_sub] call BCT_ownerEntries;
+	[_done && { _entries findIf { (_x select 2) == "holding" } >= 0 }, format ["Arrival should lead to an ordinary hold %1 dest=%2 pos=%3", _entries,_dest,getPosATL _sub]] call BCT_assertTrue;
+	[{ (_x select 2) == "requested" } count _entries, 1, "One move per commitment"] call BCT_assertEqual;
+	[[_sub] call bcombat_fnc_cover_halt_epoch, -1, "No halt epoch"] call BCT_assertEqual;
+	bcombat_allow_contact_cover = false;
+	[_sub] call bcombat_fnc_task_rejoin;
+	[!([_sub, "move"] call bcombat_fnc_owner_holds), "Release on disable"] call BCT_assertTrue;
+};
+bcombat_allow_contact_cover = _savedContact;
+#include "halt_cleanup.sqf"

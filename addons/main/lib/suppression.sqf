@@ -157,7 +157,10 @@ bcombat_fnc_evasive_cover = {
 		&& { !([_unit] call bcombat_fnc_is_command_busy) }
 	) exitWith { "" };
 	_unit setVariable ["bcombat_cover_retry", nil];
-	if (([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover") exitWith { ["", "move"] select _incoming };
+	private _running = ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover";
+	private _contactLeg = _running && { _incoming } && { ([_unit, "trigger", ""] call bcombat_fnc_cover_field) == "contact" };
+	if (_running && { !_contactLeg }) exitWith { ["", "move"] select _incoming };
+	if (_contactLeg && { currentCommand _unit == "STOP" || { !([_unit, [_unit] call bcombat_fnc_cover_target] call bcombat_fnc_owner_move_intact) } }) exitWith { "" };
 
 	if (_trigger == "") then { _trigger = ["request", "incoming fire"] select _incoming; };
 	private _s = [_unit, _shooter, _incoming, _trigger, _proximity, bcombat_task_prio_cover, _oldPos] call bcombat_fnc_cover_situation;
@@ -166,7 +169,10 @@ bcombat_fnc_evasive_cover = {
 	(_s get "anchor") params ["_placed", "_point"];
 	private _recent = _unit getVariable ["bcombat_evasive_cover", []];
 	if (_incoming) then { _unit setVariable ["bcombat_evasive_cover", nil]; };
-	if (_requireBearing && { !_placed }) exitWith { ["", "continue"] select (_s get "explicit") };
+	if (_requireBearing && { !_placed }) exitWith {
+		if (_contactLeg) then { [_unit] call bcombat_fnc_task_clear; };
+		["", "continue"] select (_s get "explicit")
+	};
 	if (!_incoming && { (_s get "search") != "ready" }) exitWith { "" };
 
 	private _held = [_s] call bcombat_fnc_cover_held;
@@ -183,7 +189,7 @@ bcombat_fnc_evasive_cover = {
 	// same search is on cooldown. A hit invalidates that refusal and may immediately seek shelter.
 	private _key = [_trigger, _s get "order", _s get "mode", _s get "intent", _s get "source", _s get "mission", _s get "contact"];
 	_recent params [["_previous", ""], ["_previousShooter", objNull], ["_previousPos", []], ["_expires", 0], "", ["_previousDest", []], "", ["_oldKey", []], ["_oldPoint", []]];
-	private _declined = _incoming && { _previous == "press" } && { time < _expires } && { (_s get "search") == "throttled" };
+	private _declined = _incoming && { !_contactLeg } && { _previous == "press" } && { time < _expires } && { (_s get "search") == "throttled" };
 	if (_declined && { _trigger == "hit" }) then { _s set ["search", "ready"]; };
 	if (
 		_declined && { _trigger != "hit" } && { _held isEqualTo [] }
@@ -197,15 +203,23 @@ bcombat_fnc_evasive_cover = {
 	if ((_s get "search") == "ready") then {
 		_unit setVariable ["bcombat_move_to_cover_checktime", time];
 	};
-	if (_held isEqualTo [] && { (_s get "search") != "ready" }) exitWith { "" };
+	if (_held isEqualTo [] && { (_s get "search") != "ready" }) exitWith {
+		if (_contactLeg) then { [_unit] call bcombat_fnc_task_clear; };
+		""
+	};
 	private _result = [_s, _held] call bcombat_fnc_cover_choose;
 	_result params ["_best", "", "_available"];
 	_best params ["_choice", "", "_payload", "_posture"];
 	private _outcome = "";
 	if (_choice == "cover") then {
 		_outcome = [_s, _payload, _smokeDistance] call bcombat_fnc_cover_dispatch;
+		if (_contactLeg && { _outcome == "" } && { ([_unit, "trigger", ""] call bcombat_fnc_cover_field) == "contact" }) then {
+			[_unit] call bcombat_fnc_task_clear;
+		};
 	} else {
 		_outcome = _choice;
+		// Continue retains the same leg. A replacement move uses task_set's priority handoff.
+		if (_contactLeg && { _choice != "continue" }) then { [_unit] call bcombat_fnc_task_clear; };
 		if (_choice == "stay") then {
 			_unit setVariable ["bcombat_cover_meta", [_baseASL, _payload select 1, "hard", (_payload select 3) get "height", _point, time]];
 		};
@@ -1550,6 +1564,7 @@ bcombat_fnc_stance_set = {
 		// and task_move_to_cover waking up, and keep the requested moveStance ("Middle" on short post-launch runs).
 		case (
 			[_unit] call bcombat_fnc_cover_moving
+			&& { ([_unit, "trigger", ""] call bcombat_fnc_cover_field) != "contact" }
 		): {
 			_st = if ([_unit, "inHop", false] call bcombat_fnc_cover_field) then {
 				[_unit, "hopStance", "Up"] call bcombat_fnc_cover_field

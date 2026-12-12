@@ -372,7 +372,7 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 [
 	"bcombat_cover_mode",
 	"LIST",
-	["Cover Eligible Units", "Which units in a squad may move to cover when suppressed or halted."],
+	["Cover Eligible Units", "Which units may move to cover when suppressed or halted. Contact cover requires All units."],
 	_catCover,
 	[[0, 1], ["Leader only", "All units"], 1],
 	1
@@ -410,6 +410,15 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 	["Reactive Cover for Player Squads", "Allow AI subordinates in player-led groups to seek nearby cover when suppressed, while respecting player Stop, Move, and return-to-formation orders."],
 	_catCover,
 	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_allow_contact_cover",
+	"CHECKBOX",
+	["Contact Cover (Experimental)", "AI-led formation members in COMBAT may take nearby cover with a clear view of a fresh enemy contact before incoming fire. Disabled by default."],
+	_catCover,
+	false,
 	1
 ] call CBA_fnc_addSetting;
 
