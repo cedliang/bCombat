@@ -98,8 +98,18 @@ bcombat_fnc_alert_raw = {
 	[_level, time - _time, bcombat_alert_half_life] call bcombat_fnc_alert_decay
 };
 
+// Overlay only. The engine's timestamped knowledge expires independently of event accumulation.
+// Even when maintenance stops, a read cannot refresh that knowledge or write the minimum back.
+bcombat_alert_watch_minimum = 20;
+bcombat_alert_watch_range = 150;
 bcombat_fnc_alertness = {
-	_this call bcombat_fnc_alert_raw
+	params ["_unit"];
+	private _raw = [_unit] call bcombat_fnc_alert_raw;
+	if (_raw >= bcombat_alert_watch_minimum || { bcombat_alert_contact <= 0 }
+		|| { isNull _unit || { !local _unit } || { !alive _unit } }) exitWith { _raw };
+	private _enemy = _unit findNearestEnemy _unit;
+	if ([_unit, _enemy, bcombat_alert_watch_range] call bcombat_fnc_fresh_contact) exitWith { bcombat_alert_watch_minimum };
+	_raw
 };
 
 // [source, anchorASL, errorM] of the last event that raised alertness. The anchor is perceived only: the threat

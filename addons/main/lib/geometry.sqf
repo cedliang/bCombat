@@ -99,10 +99,17 @@ bcombat_fnc_perceived_contact = {
 	[true, _enemy, _point, _age, _error]
 };
 
+bcombat_fnc_precise_fix = {
+	params ["_age", "_error", "_range"];
+	_age >= 0 && { _age < 10 } && { _error >= 0 } && { _error <= (2 max (0.2 * _range)) }
+};
+
 bcombat_fnc_fresh_contact = {
-	params ["_unit", "_enemy"];
+	params ["_unit", "_enemy", ["_maxRange", -1]];
 	([_unit, _enemy] call bcombat_fnc_perceived_contact) params ["_valid", "", "_point", "_age", "_error"];
-	_valid && { _age < 10 } && { _error <= (2 max (0.2 * (_unit distance2D _point))) }
+	if (!_valid) exitWith { false };
+	private _range = _unit distance2D _point;
+	(_maxRange < 0 || { _range <= _maxRange }) && { [_age, _error, _range] call bcombat_fnc_precise_fix }
 };
 
 // Where incoming fire came from, for a shooter the soldier cannot place. A soldier gets it from the

@@ -821,7 +821,7 @@ private _catAlertnessAdv = ["bCombat Advanced", "Alertness"];
 [
 	"bcombat_alert_contact",
 	"SLIDER",
-	["First Contact Alertness", "Alertness when a soldier first spots an enemy: a crouch for a while, with no effect on aim."],
+	["First Contact Alertness", "First sight raises alertness and opens a crouch window. A recent precise enemy fix within 150 m keeps effective alertness at least 20. Zero disables both effects."],
 	_catAlertnessAdv,
 	[0, 100, 25, 0],
 	1

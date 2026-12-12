@@ -64,7 +64,7 @@ Checked against `master` @ `d25a065` (release 1.22): the code, `changelog.txt` a
 | D4 `reveal` audit | ⏳ Open | — |
 | D5 Native suppression | ⏳ Open | T9 composes the two models |
 | D6 Dice → dispositions | ⏳ Started (1.20, E6) | Boldness is read by E6 and by A8's hold exit. 55 `random` calls remain in `lib/` |
-| D7 Morale decay tuning | ⏳ Open (Cedric, December 2026) | Starts with brainstorming and design work on how alertness and suppression build up and decay; example ideas only (a hold before decay refreshed by events, other curves and rates). One concrete case: a soldier who knows a live enemy is near should stay alert without firing. Then a measured tuning pass |
+| D7 Morale decay tuning | ⏳ Watch minimum on `codex/unified_cover_decision`, awaiting playtest | Temporary contact minimum approved. Gains and suppression recovery retained |
 | E1 Peek rhythm | ⏳ Partly done (1.20, E6) | E6 shifts along cover in lulls. Open: burst → duck → shift under fire, and ducking to reload |
 | E2 Friendly LOF prevention | ⏳ Open | T7 stays opt-in. §8 Q5 |
 | E3 Covering fire | ⏳ Started (E6 in 1.20, A8 in 1.22) | A groupmate's fire raises the score of a lull burst (E6), and a covered rejoin waits for a squadmate's fire (A8). Nothing requests covering fire yet |
@@ -1542,6 +1542,18 @@ The proposal keeps the split clean. Near misses stay suppression, unchanged. Any
 #### D7. Morale decay tuning: alertness and suppression — ★★ · M · Med
 
 **Implementation plan on `codex/unified_cover_decision`** — Measure both channels before choosing a new curve. See [implementation plan §4](cover_decision_implementation_plan.md) for guards, ownership, fixtures and verification.
+
+**Decision and branch implementation, 13 December.** Cedric approved a temporary minimum of 20 for a live non-ignored enemy with perceived range ≤150 m, age in [0,10) seconds and error ≤max(2 m, 20% of range). Use the engine's timestamped knowledge of the nearest enemy on a low read, avoiding a duplicate cache and a scan of contacts. With multiple enemies this can miss a valid second fix. A zero First Contact Alertness setting disables the minimum. Overlay and decision use the effective value. The event accumulator always uses raw decay. No change to gains, posture, suppression, recovery timing or accuracy.
+
+`python3 tools/morale_replay.py` compares fixed inputs and one variable at a time. Pass container logs to replay the same binned event streams. Live replay assumes neutral damage and half skill with measured cover. Its fixed 34-point alternative is a sensitivity check, not the engine winner. `BCB_SAMPLE` includes the actual last decision and rounded margin. Positive penalties reset fractional carry. The normal reaction handler moves the recovery deadline even for zero-penalty posture events, so that clock cannot identify the last positive gain.
+
+| Scenario | Current | Alternative | Decision |
+| --- | --- | --- | --- |
+| Watched contact, start 25 at 60 s | 6.25 | 5 s hold 7.02, floor 20 | Keep 30 s decay and use the temporary minimum. It vanishes with the fix |
+| Single 80 suppression, half skill | 80 s to zero | Delayed onset 82 s | Retain onset. The delay would also affect isolated hits |
+| Same, full skill | 66 s | 0.75× proportional 75 s, 1.25× 58 s | Retain recovery. Rate changes alter skill dependence and have less effect near the floor |
+
+`test_alertness`, `test_t9_suppression`, `test_danger_queue` and `test_cover_decide` passed 10/10 each (07eecae7). Test hold-fire contact and loss of knowledge in play before release.
 
 - **Origin**: Cedric, 12 December 2026, during the A12/F1/F2 playtest ("a cooldown before alertness begins to decay, and that cooldown is refreshed by certain events … explore decay rates. Same for suppression").
 - **Today (code)**:

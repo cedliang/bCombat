@@ -50,7 +50,7 @@ isNil {
 	[_unit, [[0, getPosATL _enemy, time + 5, _enemy]]] call bcombat_fnc_process_danger_queue;
 	_contact = [
 		_unit getVariable ["bcombat_suppression_level", -1],
-		[_unit] call bcombat_fnc_alertness,
+		[_unit] call bcombat_fnc_alert_raw,
 		[_unit] call bcombat_fnc_suppression_is_active,
 		[_unit] call bcombat_fnc_alert_source,
 		_unit skill "aimingAccuracy"
@@ -75,7 +75,7 @@ private _casualty = [];
 isNil {
 	call _reset;
 	[_unit, [[5, getPosATL _unit, time + 5, objNull]]] call bcombat_fnc_process_danger_queue;
-	_casualty = [_unit getVariable ["bcombat_suppression_level", -1], [_unit] call bcombat_fnc_alertness];
+	_casualty = [_unit getVariable ["bcombat_suppression_level", -1], [_unit] call bcombat_fnc_alert_raw];
 };
 [_casualty select 0, 0, "a casualty must not add suppression"] call BCT_assertEqual;
 [_casualty select 1, bcombat_alert_casualty, 0.5, "a casualty should raise alertness by bcombat_alert_casualty"] call BCT_assertNear;
@@ -85,7 +85,7 @@ private _hit = [];
 isNil {
 	call _reset;
 	[_unit, [[2, getPosATL _unit, time + 5, objNull]]] call bcombat_fnc_process_danger_queue;
-	_hit = [_unit getVariable ["bcombat_suppression_level", -1], [_unit] call bcombat_fnc_alertness];
+	_hit = [_unit getVariable ["bcombat_suppression_level", -1], [_unit] call bcombat_fnc_alert_raw];
 };
 [_hit select 0, ceil ((bcombat_penalty_wounded * (1 - _skill)) max 1), "a hit should still suppress"] call BCT_assertEqual;
 [_hit select 1, 0, "a hit should not raise alertness"] call BCT_assertEqual;
@@ -95,10 +95,10 @@ private _far = [];
 isNil {
 	call _reset;
 	[_unit, [[4, (getPosATL _unit) vectorAdd [10, 0, 0], time + 5, objNull]]] call bcombat_fnc_process_danger_queue;
-	_near = [_unit getVariable ["bcombat_suppression_level", -1], [_unit] call bcombat_fnc_alertness];
+	_near = [_unit getVariable ["bcombat_suppression_level", -1], [_unit] call bcombat_fnc_alert_raw];
 	call _reset;
 	[_unit, [[4, (getPosATL _unit) vectorAdd [0, 60, 0], time + 5, objNull]]] call bcombat_fnc_process_danger_queue;
-	_far = [_unit getVariable ["bcombat_suppression_level", -1], [_unit] call bcombat_fnc_alertness, [_unit] call bcombat_fnc_alert_source];
+	_far = [_unit getVariable ["bcombat_suppression_level", -1], [_unit] call bcombat_fnc_alert_raw, [_unit] call bcombat_fnc_alert_source];
 };
 [(_near select 0) > 0, format ["an explosion 10 m away should suppress (level=%1)", _near select 0]] call BCT_assertTrue;
 [_near select 1, 0, "an explosion 10 m away should not raise alertness"] call BCT_assertEqual;
@@ -111,12 +111,12 @@ isNil {
 	call _reset;
 	_unit setVariable ["bcombat_alert", [40, time - bcombat_alert_half_life, "contact", [], -1]];
 };
-[[_unit] call bcombat_fnc_alertness, 20, 0.5, "alertness should halve after one half-life"] call BCT_assertNear;
+[[_unit] call bcombat_fnc_alert_raw, 20, 0.5, "alertness should halve after one half-life"] call BCT_assertNear;
 isNil {
 	_unit setVariable ["bcombat_alert", [50, time, "contact", [], -1]];
 	[_unit, 50, "casualty"] call bcombat_fnc_alert_raise;
 };
-[[_unit] call bcombat_fnc_alertness, 75, 0.5, "stacked alertness should accumulate with diminishing returns"] call BCT_assertNear;
+[[_unit] call bcombat_fnc_alert_raw, 75, 0.5, "stacked alertness should accumulate with diminishing returns"] call BCT_assertNear;
 
 // 5. A zero setting turns the event off entirely: no alertness and no stance window.
 private _origContact = bcombat_alert_contact;
@@ -125,7 +125,7 @@ private _off = [];
 isNil {
 	call _reset;
 	[_unit, [[0, getPosATL _enemy, time + 5, _enemy]]] call bcombat_fnc_process_danger_queue;
-	_off = [[_unit] call bcombat_fnc_alertness, [_unit] call bcombat_fnc_suppression_is_active];
+	_off = [[_unit] call bcombat_fnc_alert_raw, [_unit] call bcombat_fnc_suppression_is_active];
 };
 bcombat_alert_contact = _origContact;
 [_off select 0, 0, "bcombat_alert_contact = 0 should raise no alertness"] call BCT_assertEqual;
@@ -150,7 +150,7 @@ private _calm = [];
 		_u setVariable ["bcombat_skill", _s];
 		private _before = behaviour _u;
 		[_u, [[5, getPosATL _u, time + 5, objNull]]] call bcombat_fnc_process_danger_queue;
-		_escalated pushBack [_s, _before, behaviour _u, [_u] call bcombat_fnc_alertness];
+		_escalated pushBack [_s, _before, behaviour _u, [_u] call bcombat_fnc_alert_raw];
 	};
 } forEach [0.9, 0.5];
 [count _escalated == 2, "both escalation-case soldiers should initialize"] call BCT_assertTrue;
@@ -163,6 +163,38 @@ if (count _escalated == 2) then {
 	[_average select 2, "COMBAT", "a casualty should escalate an average soldier's group (skill 0.5)"] call BCT_assertEqual;
 };
 [_calm] call BCT_cleanup;
+
+// Effective readiness must not leak into the event accumulator. The engine owns the identity.
+// Control only the knowledge timestamps, so this does not depend on visibility refreshing every tick.
+isNil {
+	call _reset;
+	_unit reveal [_enemy, 4];
+	[_unit findNearestEnemy _unit, _enemy, "Watch fixture needs a known enemy"] call BCT_assertEqual;
+	private _savedKnowledge = bcombat_fnc_get_target_knowledge;
+	private _ageTest = 9.99;
+	private _rangeTest = 150;
+	private _errorTest = 30;
+	bcombat_fnc_get_target_knowledge = { [true, _ageTest, _errorTest, (getPosASL _unit) vectorAdd [_rangeTest,0,1]] };
+	_unit setVariable ["bcombat_alert", [25, time - 60, "contact", [], -1]];
+	private _expiry = _unit getVariable ["bcombat_suppression_timeout_mid", -1];
+	[[_unit] call bcombat_fnc_alertness, 20, "Fresh precise contact supports readiness"] call BCT_assertEqual;
+	[[_unit] call bcombat_fnc_alertness, 20, "Same-time reads are stable"] call BCT_assertEqual;
+	[[_unit] call bcombat_fnc_alert_raw, 6.25, 0.001, "Watching does not refresh raw alert"] call BCT_assertNear;
+	private _savedGain = bcombat_alert_contact;
+	bcombat_alert_contact = 0;
+	[[_unit] call bcombat_fnc_alertness, 6.25, 0.001, "Disabled contact ignores the floor"] call BCT_assertNear;
+	bcombat_alert_contact = _savedGain;
+	[_unit, 8, "gunfire"] call bcombat_fnc_alert_raise;
+	[[_unit] call bcombat_fnc_alert_raw, 13.75, 0.001, "Gain starts from raw readiness"] call BCT_assertNear;
+	{
+		_ageTest = _x select 0;
+		_errorTest = _x select 1;
+		_rangeTest = _x select 2;
+		[[_unit] call bcombat_fnc_alertness, 13.75, 0.001, format ["Expired or uncertain contact %1", _x]] call BCT_assertNear;
+	} forEach [[10,1,30],[-1,1,30],[1,6.1,30],[1,1,151]];
+	[_unit getVariable ["bcombat_suppression_timeout_mid", -1], _expiry, "Watching cannot alter posture expiry"] call BCT_assertEqual;
+	bcombat_fnc_get_target_knowledge = _savedKnowledge;
+};
 
 // 7. Background gunfire: every soldier who hears an enemy shot gains alertness, the leader's men too; a shot from his
 // own side, his own included, gives half. The gain falls with the square of the distance over the hearing range and
@@ -197,27 +229,27 @@ isNil {
 	// G1: one rifle shot 45 m away, hearing range 450 m.
 	[_enemy, objNull, _shotFrom, 450, 1] call bcombat_fnc_soundalert;
 	_bg pushBack [
-		[_member] call bcombat_fnc_alertness,
+		[_member] call bcombat_fnc_alert_raw,
 		_member getVariable ["bcombat_suppression_level", -1],
 		[_member] call bcombat_fnc_suppression_is_active,
 		([_member] call bcombat_fnc_alert_source) select 0
 	];
 	// G2: the same shot again within the window adds nothing; a louder one adds only the excess.
 	[_enemy, objNull, _shotFrom, 450, 1] call bcombat_fnc_soundalert;
-	_bg pushBack ([_member] call bcombat_fnc_alertness);
+	_bg pushBack ([_member] call bcombat_fnc_alert_raw);
 	[_enemy, objNull, _shotFrom, 450, 2] call bcombat_fnc_soundalert;
-	_bg pushBack ([_member] call bcombat_fnc_alertness);
+	_bg pushBack ([_member] call bcombat_fnc_alert_raw);
 	// G3: once the window has passed, the next shot counts again, with diminishing returns.
 	_member setVariable ["bcombat_alert_gunfire_window", [time - bcombat_alert_gunfire_window - 0.01, 0]];
 	[_enemy, objNull, _shotFrom, 450, 1] call bcombat_fnc_soundalert;
-	_bg pushBack ([_member] call bcombat_fnc_alertness);
+	_bg pushBack ([_member] call bcombat_fnc_alert_raw);
 	// G4: a shot at the edge of hearing range is worth far less; a grenade relay (loudness 0) gives no gain.
 	call _clear;
 	[_enemy, objNull, (getPosATL _member) vectorAdd [360, 0, 0], 450, 1] call bcombat_fnc_soundalert;
-	_bg pushBack ([_member] call bcombat_fnc_alertness);
+	_bg pushBack ([_member] call bcombat_fnc_alert_raw);
 	call _clear;
 	[_enemy, objNull, _shotFrom, 450] call bcombat_fnc_soundalert;
-	_bg pushBack ([_member] call bcombat_fnc_alertness);
+	_bg pushBack ([_member] call bcombat_fnc_alert_raw);
 };
 _bg params ["_g1", "_g2same", "_g2loud", "_g3", "_g4far", "_g4grenade"];
 _g1 params ["_g1Alert", "_g1Level", "_g1Window", "_g1Source"];
@@ -241,10 +273,10 @@ private _g5f = [];
 isNil {
 	call _clear;
 	[_friend, objNull, _shotFrom, 450, 1] call bcombat_fnc_soundalert;
-	_g5f pushBack [[_member] call bcombat_fnc_alertness, [_member] call bcombat_fnc_alert_source];
+	_g5f pushBack [[_member] call bcombat_fnc_alert_raw, [_member] call bcombat_fnc_alert_source];
 	call _clear;
 	[_member, objNull, getPosATL _member, 450, 1] call bcombat_fnc_soundalert;
-	_g5f pushBack [[_member] call bcombat_fnc_alertness, [_unit] call bcombat_fnc_alertness];
+	_g5f pushBack [[_member] call bcombat_fnc_alert_raw, [_unit] call bcombat_fnc_alert_raw];
 	[[_member] call bcombat_fnc_alert_source, ["gunfire", [], -1], "Own shots cannot borrow a known enemy position"] call BCT_assertEqual;
 };
 [(_g5f select 0) select 1, ["gunfire", [], -1], "Friendly reports supply no fix"] call BCT_assertEqual;
@@ -262,12 +294,12 @@ isNil {
 	call _clear;
 	_member disableAI "HEARING";
 	[_enemy, objNull, _shotFrom, 450, 1] call bcombat_fnc_soundalert;
-	_g5 pushBack ([_member] call bcombat_fnc_alertness);
+	_g5 pushBack ([_member] call bcombat_fnc_alert_raw);
 	_member enableAI "HEARING";
 	private _origGunfire = bcombat_alert_gunfire;
 	bcombat_alert_gunfire = 0;
 	[_enemy, objNull, _shotFrom, 450, 1] call bcombat_fnc_soundalert;
-	_g5 pushBack ([_member] call bcombat_fnc_alertness);
+	_g5 pushBack ([_member] call bcombat_fnc_alert_raw);
 	bcombat_alert_gunfire = _origGunfire;
 };
 [_g5 select 0, 0, "G6: a soldier whose hearing is disabled should not be alerted by gunfire"] call BCT_assertEqual;
