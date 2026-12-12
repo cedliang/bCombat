@@ -1,3 +1,6 @@
+[[25, 60, 30] call bcombat_fnc_alert_decay, 6.25, 0.001, "Two half-lives"] call BCT_assertNear;
+[[80, 10] call bcombat_fnc_alert_gain, 82, 0.001, "Diminishing returns"] call BCT_assertNear;
+
 // Two morale channels. Perception events (first contact, a casualty, a distant explosion) raise
 // alertness and open the crouch window, and never touch suppression or aim. Fire-induced events (a hit, a close
 // explosion) still suppress. Alertness decays on read. Enemy gunfire heard raises every listener's alertness (case 7).

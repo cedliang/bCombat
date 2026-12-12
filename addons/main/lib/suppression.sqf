@@ -815,6 +815,18 @@ bcombat_fnc_suppression_recovery_factor = {
 	0.75
 };
 
+// Returns [level, fractional carry, whole drop, unrounded recovery].
+bcombat_fnc_recovery_step = {
+	params ["_level", "_carry", "_rate", "_skill", "_damage", "_coverMult"];
+	if (_rate <= 0 || { _level <= 0 }) exitWith { [_level, _carry, 0, 0] };
+	private _proportional = _rate * ((100 - _level) / 100) * _skill * (1 - _damage / 2);
+	private _raw = (_proportional max (_rate min 1)) * _coverMult;
+	private _acc = _carry + _raw;
+	private _drop = floor _acc;
+	private _next = (_level - _drop) max 0;
+	[_next, [0, _acc - _drop] select (_next > 0), _drop, _raw]
+};
+
 // Active suppression decay step (called ONLY while _level > 0).
 bcombat_fnc_suppression_recover = {
 	params [["_unit", objNull, [objNull]]];
@@ -827,13 +839,10 @@ bcombat_fnc_suppression_recover = {
 	// cover context. The floor tapers to 0 with the rate so bcombat_penalty_recovery == 0 freezes the level.
 	private _coverMult = [_unit] call bcombat_fnc_suppression_recovery_factor;
 	private _skill = _unit getVariable ["bcombat_skill", skill _unit];
-	private _proportional = bcombat_penalty_recovery * ((100 - _level) / 100) * _skill * (1 - (damage _unit / 2));
-	private _raw = (_proportional max (bcombat_penalty_recovery min 1)) * _coverMult;
-	private _acc = (_unit getVariable ["bcombat_suppression_recover_rem", 0]) + _raw;
-	private _drop = floor _acc;
-	private _newLevel = (_level - _drop) max 0;
+	([_level, _unit getVariable ["bcombat_suppression_recover_rem", 0], bcombat_penalty_recovery, _skill, damage _unit, _coverMult]
+		call bcombat_fnc_recovery_step) params ["_newLevel", "_carry", "_drop", "_raw"];
 	_unit setVariable ["bcombat_suppression_level", _newLevel];
-	_unit setVariable ["bcombat_suppression_recover_rem", [0, _acc - _drop] select (_newLevel > 0)];
+	_unit setVariable ["bcombat_suppression_recover_rem", _carry];
 
 	if (bcombat_debug_enable && { 1 in bcombat_debug_levels }) then {
 		private _msg = format ["[%1] suppression recovery - recovered %2 (raw=%5 cover=%6), was %3, now=%4", _unit, _drop, _level, _newLevel, _raw, _coverMult];
