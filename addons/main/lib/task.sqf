@@ -1326,6 +1326,11 @@ bcombat_fnc_task_fire = {
 bcombat_cover_attack_extra_time = 8;
 // How many times a cover moveTo is given again after the engine ATTACK's planning replaced it.
 bcombat_cover_attack_reasserts = 8;
+// A cover moveTo under an engine ATTACK is given up once the ATTACK has pulled the soldier this many metres further
+// from the spot than the closest he came. Such a move is rarely won back: in bench_attack (December 2026) the ATTACK
+// took the soldier 20-40 m away within seconds and only 6 of 47 came back near the spot, while the move held him with
+// his targeting off until it timed out. Giving up lets the cover decision run again from where he now stands.
+bcombat_cover_attack_drag = 5;
 
 // Sends a cover move's travel leg to _pos and records it. Returns how: "doMove", or "moveTo" for a soldier under an
 // engine ATTACK, whose doMove the engine buries under the ATTACK without moving him (VR probe, December
@@ -1576,6 +1581,8 @@ bcombat_fnc_task_move_to_cover = {
 	private _moveToAt = time;
 	private _moveToExtra = false;
 	private _moveToShort = false;
+	private _dragged = false;
+	private _closest = _unit distance2D _pos;
 	// After a travel leg went out: a moveTo restarts its clocks, and the move gets its extra start-up time once.
 	private _noteTravel = {
 		if (([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo") then {
@@ -1662,6 +1669,17 @@ bcombat_fnc_task_move_to_cover = {
 					}
 				) then {
 					_moveToShort = true;
+					_done = true;
+				};
+				// The ATTACK pulling him away from the spot: give the spot up rather than wait for the deadline.
+				private _dist = _unit distance2D _pos;
+				_closest = _closest min _dist;
+				if (
+					!_done && { _dist >= _closest + bcombat_cover_attack_drag }
+					&& { ([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo" }
+					&& { [_unit] call bcombat_fnc_in_engine_attack }
+				) then {
+					_dragged = true;
 					_done = true;
 				};
 				// The ATTACK's own planning sends the soldier on moves of its own, which replace the cover moveTo (VR,
@@ -1814,8 +1832,9 @@ bcombat_fnc_task_move_to_cover = {
 		[_unit] call bcombat_fnc_cover_blacklist_release;
 		// A spot a moveTo could not reach (failed, short, or out of time) stays blacklisted for 15 s, held by the group
 		// rather than the soldier so his hand-back does not clear it, and the quick retry under the ATTACK (below) looks
-		// for another.
-		if (([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo" && { _moveToShort || { time >= _travelUntil } }) then {
+		// for another. A spot he was dragged off is not: the drag is the ATTACK's doing, about as likely for any spot
+		// (bench_attack, December 2026), so the spot may still be the best one from where he now stands.
+		if (([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo" && { !_dragged } && { _moveToShort || { time >= _travelUntil } }) then {
 			[group _unit, _pos, 15] call bcombat_fnc_cover_blacklist_add;
 		};
 	};
@@ -1841,6 +1860,7 @@ bcombat_fnc_task_move_to_cover = {
 		private _why = switch (true) do {
 			case (!_ownsMove): { "order replaced" };
 			case (!_canFinish): { call _whyNot };
+			case (_dragged): { "dragged off by the attack" };
 			case (_moveToShort): { "moveTo fell short" };
 			case (time >= _travelUntil): { "timed out" };
 			default { "not reached" };
@@ -1848,7 +1868,7 @@ bcombat_fnc_task_move_to_cover = {
 		if (_why == "") then { _why = "cannot finish"; };
 		[_unit, "cover", "abandoned", _stopOutcome, _why] call bcombat_fnc_owner_log;
 		// A move an engine ATTACK slowed down may try again after 2 s, not after evasive cover's 10 s.
-		if (_why in ["timed out", "not reached", "moveTo fell short"] && { [_unit] call bcombat_fnc_in_engine_attack }) then {
+		if (_why in ["timed out", "not reached", "moveTo fell short", "dragged off by the attack"] && { [_unit] call bcombat_fnc_in_engine_attack }) then {
 			_unit setVariable ["bcombat_move_to_cover_checktime", time + 1];
 		};
 	};

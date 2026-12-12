@@ -1,8 +1,9 @@
 // Cover moves coexist with an engine ATTACK (lib/task.sqf bcombat_fnc_cover_travel).
 // Under an ATTACK the engine buries doMove without moving the soldier, so the cover move runs as a moveTo, and the
 // ATTACK is no order that replaces it.
-//   K1: a RED subordinate in ATTACK, sent to a spot 16 m off (no hop), walks toward it by moveTo, is not abandoned as
-//       "order replaced", and gives TARGET/AUTOTARGET back; a hold's hand-back (doFollow) leaves no STOP.
+//   K1: a RED subordinate in ATTACK, sent to a spot 16 m off (no hop), walks toward it by moveTo and arrives (or, when
+//       the ATTACK drags him off, gives the move up), is not abandoned as "order replaced", and gives
+//       TARGET/AUTOTARGET back; a hold's hand-back (doFollow) leaves no STOP.
 //   K2: preempting such a moveTo mid-run stops the soldier short of the spot and ends the cover move.
 //   K3: halt cover takes a standing ATTACK subordinate to cover near where it stands, in a squad whose
 //       leader stands in an engine ATTACK too (a stalled attack halts the squad).
@@ -10,6 +11,9 @@
 //       runs as a moveTo and the ATTACK is still the soldier's command after it (the harness has no player:
 //       is_player_led is stubbed for the squad).
 //   K5: a moveTo that runs out of time under the ATTACK keeps its spot blacklisted and may retry after 2 s.
+//   K6: a moveTo the ATTACK drags away from the spot (stood in for by a drag threshold every position meets) is given
+//       up at once as "dragged off by the attack", long before its deadline; unlike K5 its spot is not blacklisted
+//       (the drag is no fault of the spot), the retry opens as in K5 and the cover move is over.
 
 private _savedDetail = bcombat_degradation_distance;
 private _savedDanger = bcombat_danger_max_distance;
@@ -112,8 +116,13 @@ private _k1Done = [{
 	if (count _k1Trace < 60) then { _k1Trace pushBack format ["%1:%2/%3/%4/v%5/c%6f%7/%8", time toFixed 1, currentCommand _k1, _em, (if (_ep isEqualType [] && { count _ep >= 2 }) then { _ep distance2D _k1Dest } else { -1 }) toFixed 1, (vectorMagnitude velocity _k1) toFixed 1, moveToCompleted _k1, moveToFailed _k1, (_k1 distance2D _k1Dest) toFixed 1]; };
 	!([_k1] call bcombat_fnc_has_task)
 }, 30, 0.5] call BCT_waitUntil;
-if !(_k1Done && { [_k1, "holding"] call _logHas || { [_k1, "arrived"] call _logHas } }) then { { diag_log format ["[attack cover K1 trace] %1", _x]; } forEach _k1Trace; };
-[_k1Done && { [_k1, "holding"] call _logHas || { [_k1, "arrived"] call _logHas } }, format ["K1 the soldier should arrive (%1 m, log=%2 trace=%3)", (_k1 distance2D _k1Dest) toFixed 1, [_k1] call BCT_ownerEntries, _k1Trace]] call BCT_assertTrue;
+// The ATTACK may still win the tug-of-war and drag him off (about one move in three in bench_attack); the move then
+// ends at once as "dragged off by the attack" (K6), which is a handled outcome, not a failure of the moveTo.
+private _k1Arrived = [_k1, "holding"] call _logHas || { [_k1, "arrived"] call _logHas };
+private _k1Dragged = [_k1, "abandoned", "", "dragged off by the attack"] call _logHas;
+if !(_k1Done && { _k1Arrived }) then { { diag_log format ["[attack cover K1 trace] %1", _x]; } forEach _k1Trace; };
+if (_k1Done && { _k1Dragged }) then { diag_log "[BCOMBAT_TEST] INFO K1 the engine attack dragged the soldier off; the move was given up"; };
+[_k1Done && { _k1Arrived || { _k1Dragged } }, format ["K1 the soldier should arrive, or the move be given up once dragged off (%1 m, log=%2 trace=%3)", (_k1 distance2D _k1Dest) toFixed 1, [_k1] call BCT_ownerEntries, _k1Trace]] call BCT_assertTrue;
 [_k1NoMarker isEqualTo [], format ["K1 the overlay should mark the cover spot throughout the move (gaps=%1)", _k1NoMarker]] call BCT_assertTrue;
 [!([_k1, "abandoned", "", "order replaced"] call _logHas), format ["K1 the ATTACK must not count as an order that replaced the move (log=%1)", [_k1] call BCT_ownerEntries]] call BCT_assertTrue;
 [[_k1] call _restored, "K1 TARGET/AUTOTARGET must be back after the move"] call BCT_assertTrue;
@@ -240,6 +249,40 @@ if (count _tAttackers >= 1) then {
 	["K5 a subordinate should take an engine ATTACK"] call BCT_fail;
 };
 bcombat_cover_attack_extra_time = _savedExtra;
+
+// ============================================================================
+// K6: a moveTo dragged away from its spot is given up early
+// ============================================================================
+private _savedDrag = bcombat_cover_attack_drag;
+{ [_x] call bcombat_fnc_task_clear; } forEach units _kGrp;
+private _dAttackers = [_kGrp, 1, 15] call _waitAttackers;
+if (count _dAttackers >= 1) then {
+	private _d = _dAttackers select 0;
+	private _dDest = (getPosATL _d) vectorAdd [-16, -2, 0];
+	_dDest set [2, 0];
+	_d setVariable ["bcombat_owner_log", []];
+	[[_d, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_dDest, objNull, 2, createHashMap], _kEnemy, "request"]] call bcombat_fnc_task_set, "K6 the cover task should start"] call BCT_assertTrue;
+	private _dMoving = [{ [_d, "moving", "moveTo"] call _logHas }, 3, 0.05] call BCT_waitUntil;
+	[_dMoving, format ["K6 the move should run as a moveTo (cmd=%1 log=%2)", currentCommand _d, [_d] call BCT_ownerEntries]] call BCT_assertTrue;
+	// The drag itself is the engine's and cannot be staged reliably (a setPos mid-moveTo is undone the next frame).
+	// Stand in for it with a threshold every position meets, so the give-up and what follows it run at once.
+	bcombat_cover_attack_drag = -0.1;
+	private _dAt = time;
+	private _dEnded = [{ [_d, "abandoned"] call _logHas }, 3, 0.05] call BCT_waitUntil;
+	private _dWhen = time;
+	bcombat_cover_attack_drag = _savedDrag;
+	[_dEnded && { [_d, "abandoned", "", "dragged off by the attack"] call _logHas }, format ["K6 the dragged move should be given up at once (%1 s, log=%2)", (_dWhen - _dAt) toFixed 1, [_d] call BCT_ownerEntries]] call BCT_assertTrue;
+	private _dASL = AGLToASL _dDest;
+	private _dListed = (((group _d) getVariable ["bcombat_cover_blacklist", []]) findIf { ((_x select 0) distance2D _dASL) < 0.5 }) >= 0;
+	[!_dListed, "K6 the spot it was dragged from should not be blacklisted"] call BCT_assertTrue;
+	private _dCheck = _d getVariable ["bcombat_move_to_cover_checktime", -1];
+	[abs (_dCheck - (_dWhen + 1)) < 0.6, format ["K6 the retry should open as for other lost moves (checktime %1, now %2)", _dCheck, _dWhen]] call BCT_assertTrue;
+	// A fire task may take the soldier at once and hold TARGET/AUTOTARGET of its own; the cover move must be over.
+	[!([_d] call bcombat_fnc_cover_moving) && { _d checkAIFeature "MOVE" } && { _d checkAIFeature "PATH" } && { ((_d getVariable ["bcombat_task", []]) param [1, ""]) != "bcombat_fnc_task_move_to_cover" }, format ["K6 the cover move must be over (task=%1)", (_d getVariable ["bcombat_task", []]) param [1, ""]]] call BCT_assertTrue;
+} else {
+	["K6 a subordinate should take an engine ATTACK"] call BCT_fail;
+};
+bcombat_cover_attack_drag = _savedDrag;
 
 { [_x] call bcombat_fnc_task_clear; } forEach (units _kGrp + units _hGrp);
 bcombat_degradation_distance = _savedDetail;

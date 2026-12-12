@@ -1,8 +1,9 @@
 // A/B benchmark: a RED squad's engine attack into a dug-in fire team (cover under an engine attack).
 // A six-man west squad (leader, MG, four riflemen) in COMBAT/RED with no waypoint faces a four-man east fire team
-// behind low barriers 180 m north. Contact is revealed both ways at the start, so the engine's own ATTACK drives the
-// west squad. Scattered low barriers and two tall wall pieces lie between. Both teams run bCombat. Every 0.5 s the
-// bench samples each west soldier. Metrics per trial:
+// behind low barriers 180 m north (attack_red_heavy: six men, three of them automatic riflemen, 120 m north).
+// Contact is revealed both ways at the start, so the engine's own ATTACK drives the west squad. Scattered low
+// barriers and two tall wall pieces lie between. Both teams run bCombat. Every 0.5 s the bench samples each west
+// soldier. Metrics per trial:
 //   wAdvance   mean distance gained toward the fire team per west soldier, in metres
 //   wAttack    fraction of living-soldier samples under an engine ATTACK command
 //   wExposed   fraction of living-soldier samples visible (FIRE LOD) to at least one living east soldier
@@ -11,8 +12,14 @@
 //   wCovMove   cover moves requested per west soldier (decision log "requested")
 //   wCovArr    cover moves that arrived (decision log "holding" or "arrived") per west soldier
 //   wCovRepl   cover moves abandoned as "order replaced" per west soldier
-//   wCovLost   cover moves abandoned short of the spot ("moveTo fell short", "timed out", "not reached") per west
-//              soldier: mostly the engine ATTACK winning the tug-of-war over a cover moveTo
+//   wCovLost   cover moves abandoned short of the spot (BCB_traceLostReasons: fell short, timed out, not reached,
+//              dragged off) per west soldier: mostly the engine ATTACK winning the tug-of-war over a cover moveTo
+//   wLostShare lost cover moves as a fraction of lost plus arrived ones, from the cover move tracer
+//              (BCB_traceMoves); "na" when no move ended either way
+//   wLostSec   seconds per west soldier spent in cover moves that were lost
+//   wDragSec   seconds per west soldier spent in lost cover moves after the soldier had been pulled
+//              BCB_traceDragDist m further from the spot than the closest he came: the time a lost move
+//              still held him once the drag showed
 //   wDecPress  cover decisions that chose to press on, per west soldier (0 on builds without)
 //   wDecCover  cover decisions that chose a cover move, per west soldier
 //   wIdleHold  fraction of living-soldier samples idle (as wIdle) while holding cover after a cover move
@@ -21,7 +28,9 @@
 //   wAlert     mean alertness (bcombat_fnc_alertness) over living-soldier samples
 //   wShots     rounds fired per west soldier
 //   eShots     rounds fired per east soldier
-//   wAlive, eAlive  soldiers alive at the end (damage scenario only)
+//   wSupHigh   fraction of living-soldier samples with suppression at or above 65, the level where the cover
+//              decision's pressure is full and any cover found beats pressing on
+//   wAlive, eAlive  soldiers alive at the end (damage scenarios only)
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
 
 private _savedDetail = bcombat_degradation_distance;
@@ -30,14 +39,17 @@ bcombat_degradation_distance = -1;
 bcombat_danger_max_distance = -1;
 bcombat_player_positions_until = -1;
 
-// [id, window (s), trials, allow damage]
+// [id, window (s), trials, allow damage, heavy fire]. Heavy fire: a six-man east team with three automatic riflemen,
+// 120 m off instead of 180, so the attackers come under heavy suppression.
 private _scenarios = [
-	["attack_red", 90, 2, false],
-	["attack_red_damage", 90, 2, true]
+	["attack_red", 90, 2, false, false],
+	["attack_red_damage", 90, 2, true, false],
+	["attack_red_heavy", 90, 2, true, true]
 ];
 
 private _westClasses = ["B_Soldier_TL_F", "B_Soldier_AR_F", "B_Soldier_F", "B_Soldier_F", "B_Soldier_F", "B_Soldier_F"];
-private _eastClasses = ["O_Soldier_TL_F", "O_Soldier_AR_F", "O_Soldier_F", "O_Soldier_F"];
+private _eastLight = ["O_Soldier_TL_F", "O_Soldier_AR_F", "O_Soldier_F", "O_Soldier_F"];
+private _eastHeavy = ["O_Soldier_TL_F", "O_Soldier_AR_F", "O_Soldier_AR_F", "O_Soldier_AR_F", "O_Soldier_F", "O_Soldier_F"];
 // Scattered cover between the lines, relative to the squad's start: [class, dx, dy].
 private _fieldCover = [
 	["Land_CncBarrier_F", -14, 25], ["Land_CncBarrier_F", 6, 30], ["Land_CncWall1_F", -4, 50],
@@ -45,10 +57,11 @@ private _fieldCover = [
 	["Land_CncBarrier_F", -2, 115]
 ];
 private _eastLine = [["Land_CncBarrier_F", -9], ["Land_CncBarrier_F", -3], ["Land_CncBarrier_F", 3], ["Land_CncBarrier_F", 9]];
-private _eastDy = 180;
 
 {
-	_x params ["_name", "_window", "_trials", "_damage"];
+	_x params ["_name", "_window", "_trials", "_damage", "_heavy"];
+	private _eastClasses = [_eastLight, _eastHeavy] select _heavy;
+	private _eastDy = [180, 120] select _heavy;
 	if !([_name] call BCB_runScenario) then { continue; };
 	private _row = _forEachIndex;
 
@@ -86,7 +99,7 @@ private _eastDy = 180;
 		private _eGrp = createGroup [east, true];
 		private _e = [];
 		{
-			private _u = _eGrp createUnit [_x, _base vectorAdd [_forEachIndex * 6 - 9, _eastDy, 0], [], 0, "NONE"];
+			private _u = _eGrp createUnit [_x, _base vectorAdd [(_forEachIndex - (count _eastClasses - 1) / 2) * 6, _eastDy, 0], [], 0, "NONE"];
 			[_u, _t] call BCB_watchTrialUnit;
 			_u setDir 180;
 			_u allowFleeing 0;
@@ -110,7 +123,7 @@ private _eastDy = 180;
 	BCB_shots = createHashMap;
 	BCB_lastShot = createHashMap;
 	// Per west soldier: [alive samples, attack, exposed, attack+exposed+still, idle, cover moves, arrivals, replaced, lost,
-	// press decisions, cover decisions, no command, idle in a cover hold, alertness sum]
+	// press decisions, cover decisions, no command, idle in a cover hold, suppression at or above 65, alertness sum]
 	private _stats = createHashMap;
 	private _startY = createHashMap;
 	private _logSeen = createHashMap;
@@ -120,13 +133,17 @@ private _eastDy = 180;
 		{ _x reveal [leader (_e select 0), 2]; } forEach _w;
 		{ _x reveal [leader (_w select 0), 2]; } forEach _e;
 		{
-			_stats set [netId _x, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]];
+			_stats set [netId _x, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]];
 			_x setVariable ["bcombat_bench_dec", -1];
 			_startY set [netId _x, (getPosATL _x) select 1];
 			_logSeen set [netId _x, time];
 		} forEach _w;
 	} forEach _cases;
 
+	BCB_traceStop = false;
+	BCB_traceStats = createHashMap;
+	private _tracers = [];
+	{ _tracers pushBack ([_x select 0, format ["%1/%2", _name, _forEachIndex]] spawn BCB_traceMoves); } forEach _cases;
 	private _t0 = time;
 	while { time - _t0 < _window } do {
 		sleep 0.5;
@@ -147,7 +164,7 @@ private _eastDy = 180;
 						if (_phase == "requested") then { _st set [5, (_st select 5) + 1]; };
 						if (_phase in ["holding", "arrived"]) then { _st set [6, (_st select 6) + 1]; };
 						if (_phase == "abandoned" && { _reason == "order replaced" }) then { _st set [7, (_st select 7) + 1]; };
-						if (_phase == "abandoned" && { _reason in ["moveTo fell short", "timed out", "not reached"] }) then { _st set [8, (_st select 8) + 1]; };
+						if (_phase == "abandoned" && { _reason in BCB_traceLostReasons }) then { _st set [8, (_st select 8) + 1]; };
 					} forEach _log;
 				};
 				(_u getVariable ["bcombat_cover_decision", []]) params [["_decT", -1], ["_decWin", ""]];
@@ -162,7 +179,8 @@ private _eastDy = 180;
 					private _attack = currentCommand _u in ["ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"];
 					private _exposed = (_liveEast findIf { [_u, _x] call BCB_isExposed }) >= 0;
 					_st set [0, (_st select 0) + 1];
-					_st set [13, (_st select 13) + ([_u] call bcombat_fnc_alertness)];
+					if ((_u getVariable ["bcombat_suppression_level", 0]) >= 65) then { _st set [13, (_st select 13) + 1]; };
+					_st set [14, (_st select 14) + ([_u] call bcombat_fnc_alertness)];
 					if (_attack) then { _st set [1, (_st select 1) + 1]; };
 					if (_exposed) then { _st set [2, (_st select 2) + 1]; };
 					if (_attack && { _exposed } && { _still }) then { _st set [3, (_st select 3) + 1]; };
@@ -175,10 +193,12 @@ private _eastDy = 180;
 		} forEach _cases;
 	};
 
+	BCB_traceStop = true;
+	waitUntil { sleep 0.1; (_tracers findIf { !scriptDone _x }) < 0 };
 	{
 		_x params ["_w", "_e", "_objs", "_base"];
 		private _trial = _forEachIndex;
-		private _sum = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+		private _sum = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 		private _adv = 0;
 		private _wShots = 0;
 		{
@@ -186,6 +206,11 @@ private _eastDy = 180;
 			{ _sum set [_forEachIndex, (_sum select _forEachIndex) + _x]; } forEach _st;
 			_adv = _adv + (((getPosATL _x) select 1) - (_startY get (netId _x)));
 			_wShots = _wShots + (BCB_shots getOrDefault [netId _x, 0]);
+		} forEach _w;
+		private _tr = [0, 0, 0, 0];
+		{
+			private _ts = BCB_traceStats getOrDefault [netId _x, [0, 0, 0, 0]];
+			{ _tr set [_forEachIndex, (_tr select _forEachIndex) + _x]; } forEach _ts;
 		} forEach _w;
 		private _eShots = 0;
 		{ _eShots = _eShots + (BCB_shots getOrDefault [netId _x, 0]); } forEach _e;
@@ -205,7 +230,11 @@ private _eastDy = 180;
 			["wDecCover", ((_sum select 10) / _nw) toFixed 2],
 			["wNoCmd", ((_sum select 11) / _n) toFixed 2],
 			["wIdleHold", ((_sum select 12) / _n) toFixed 2],
-			["wAlert", ((_sum select 13) / _n) toFixed 1],
+			["wAlert", ((_sum select 14) / _n) toFixed 1],
+			["wSupHigh", ((_sum select 13) / _n) toFixed 2],
+			["wLostShare", if ((_tr select 0) + (_tr select 1) > 0) then { ((_tr select 1) / ((_tr select 0) + (_tr select 1))) toFixed 2 } else { "na" }],
+			["wLostSec", ((_tr select 2) / _nw) toFixed 1],
+			["wDragSec", ((_tr select 3) / _nw) toFixed 1],
 			["wShots", (_wShots / _nw) toFixed 1],
 			["eShots", (_eShots / count _e) toFixed 1]
 		];
@@ -224,6 +253,7 @@ private _eastDy = 180;
 
 BCB_shots = nil;
 BCB_lastShot = nil;
+BCB_traceStats = nil;
 bcombat_degradation_distance = _savedDetail;
 bcombat_danger_max_distance = _savedDanger;
 bcombat_player_positions_until = -1;
