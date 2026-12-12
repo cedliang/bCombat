@@ -106,7 +106,7 @@ def replay(events, samples, model, skill=0.5):
 
 if __name__ == "__main__":
     out = csv.writer(sys.stdout)
-    out.writerow("case skill model alert_peak half_s settle_s sup_peak half_s settle_s above20 above65 switches alert60_or_end end".split())
+    out.writerow("case skill model alert_peak alert_half_s alert_settle_s sup_peak sup_half_s sup_settle_s above20 above65 switches alert60_or_end end".split())
     cases = (c for path in sys.argv[1:] for c in traces(path)) if len(sys.argv) > 1 else timelines()
     for name, events, samples in cases:
         for skill in ([0.5] if len(sys.argv) > 1 else [0.5, 1]):
