@@ -114,7 +114,11 @@ private _scenarios = [
 	};
 	// Let the subjects settle on their slots before the first pass.
 	private _settleUntil = time + 2;
-	while { time < _settleUntil } do {
+	// Check attachment after the last sleep as well. A late native ATTACK
+	// can detach the subject in that frame. Keep the same start assertions.
+	while { time < _settleUntil || { time < _settleUntil + 2 && {
+		_cases findIf { formationLeader (_x select 0) != (_x select 1) } >= 0
+	} } } do {
 		call _pinFormation;
 		// A native ATTACK can detach a subject even in BLUE. Restore the fixture before timing.
 		{
