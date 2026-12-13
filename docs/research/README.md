@@ -8,14 +8,14 @@ Independent investigations that can run alongside the [decision roadmap](../deci
 
 | Order | Investigation | Question the result should settle | State |
 | --- | --- | --- | --- |
-| 1 | [Engine knowledge](engine_knowledge.md) | Which observations distinguish a personal sighting, shared report and remembered position? | Ready |
+| 1 | [Engine knowledge](engine_knowledge.md) | Which observations distinguish a personal sighting, shared report and remembered position? | In progress |
 | 2 | [Movement semantics](movement_semantics.md) | Can we tell short arrival, delayed start and command replacement apart? | Queued |
 | 3 | [Event delivery](event_delivery.md) | Where and when do candidate engine events arrive relative to changes in state? | Queued |
 | 4 | [Unstuck ablation](unstuck_ablation.md) | Does legacy movement recovery help more often than it interrupts valid plans? | Queued |
 | 5 | [Benchmark reliability](benchmark_reliability.md) | Which outcomes repeat, and how much variation does the harness introduce? | Queued |
 | 6 | [Performance profile](performance_profile.md) | Which calls dominate busy frames as the mission grows? | Queued |
 | 7 | [Native formation](native_formation.md) | Where does native behaviour already meet our goals? | Queued |
-| Independent | [Utility AI literature](utility_ai_literature.md) | Which published decision techniques merit a controlled trial? | Ready |
+| Independent | [Utility AI literature](utility_ai_literature.md) | Which published decision techniques merit a controlled trial? | Complete |
 
 The literature review needs no game server. Prefer it when the test host is occupied and the assignment allows a second topic. Treat the queue as suggestions, not instructions to run every study.
 
