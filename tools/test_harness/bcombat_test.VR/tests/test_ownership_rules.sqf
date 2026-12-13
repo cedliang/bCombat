@@ -119,7 +119,10 @@ _grp7 setCombatMode "YELLOW";
 _cleanupUnits append (_units7 + [_grp7]);
 { [_x, 8] call BCT_waitUnitInit; } forEach _units7;
 private _heard7 = [3600, 5560, 0];
-[leader _grp7, _heard7, 0] call bcombat_fnc_investigate;
+private _source7 = [east,[3600,5900,0]] call BCT_spawnUnit;
+_source7 disableAI "ALL";
+_cleanupUnits pushBack _source7;
+[leader _grp7, _heard7, 0, _source7] call bcombat_fnc_investigate;
 private _scouts7 = _units7 select { [_x] call bcombat_fnc_scout_active };
 [count _scouts7, 2, format ["O7 scout: investigate should send two scouts (sent=%1)", _scouts7]] call BCT_assertEqual;
 {

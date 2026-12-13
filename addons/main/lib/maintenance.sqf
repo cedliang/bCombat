@@ -102,7 +102,7 @@ bcombat_fnc_can_chase_pos = {
 bcombat_fnc_chase_allowed = {
 	params ["_unit", "_target"];
 	bcombat_allow_pursuit
-		&& { !isNull _target && { alive _target } }
+		&& { [_unit, _target] call bcombat_fnc_search_source_allowed }
 		&& { assignedTarget _unit == _target }
 		&& { behaviour _unit == "COMBAT" }
 		&& { [_unit] call bcombat_fnc_can_search }

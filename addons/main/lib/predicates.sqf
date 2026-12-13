@@ -238,6 +238,14 @@ bcombat_fnc_is_target_ignored = {
 	(_unit targetKnowledge _target) param [7, false]
 };
 
+// Attribution is permission to veto a directed action, never evidence of a location.
+bcombat_fnc_search_source_allowed = {
+	params ["_unit", "_source"];
+	!isNull _source && { alive _source } && { !captive _source }
+		&& { [_unit, _source] call bcombat_fnc_is_enemy }
+		&& { !([_unit, _source] call bcombat_fnc_is_target_ignored) }
+};
+
 bcombat_fnc_is_friendly = {
 	params [["_unit1", objNull, [objNull]], ["_unit2", objNull, [objNull]]];
 

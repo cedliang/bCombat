@@ -132,7 +132,9 @@ bcombat_fnc_hearing_leader = {
 		};
 
 		if (
-			_posDist < bcombat_investigate_max_distance
+			bcombat_allow_investigate
+			&& { [_listener, _unit] call bcombat_fnc_search_source_allowed }
+			&& { _posDist < bcombat_investigate_max_distance }
 			&& { _posDist > 25 }
 			&& { !([_listener, _unit] call bcombat_fnc_is_visible) }
 			&& { time - (_listener getVariable ["bcombat_investigate_time", -15]) > 15 }
@@ -140,7 +142,7 @@ bcombat_fnc_hearing_leader = {
 			private _nenemy = _listener findNearestEnemy _listener;
 
 			if (isNull _nenemy || { _nenemy == _unit } || { assignedTarget _listener == _unit }) then {
-				[_listener, _pos, _prec] call bcombat_fnc_investigate;
+				[_listener, _pos, _prec, _unit] call bcombat_fnc_investigate;
 			};
 		};
 	};
@@ -189,9 +191,10 @@ bcombat_fnc_soundalert = {
 
 bcombat_fnc_investigate = {
 	if (canSuspend) exitWith { [bcombat_fnc_investigate, _this] call CBA_fnc_directCall };
-	params [["_leader", objNull, [objNull]], ["_pos", [], [[]]], ["_prec", 0, [0]]];
+	params [["_leader", objNull, [objNull]], ["_pos", [], [[]]], ["_prec", 0, [0]], ["_source", objNull, [objNull]]];
 
 	if (!bcombat_allow_investigate || { isNull _leader } || { count _pos < 2 }) exitWith {};
+	if !([_leader, _source] call bcombat_fnc_search_source_allowed) exitWith {};
 	if !([_leader, _pos] call bcombat_fnc_unit_can_inspect_pos) exitWith {};
 
 	private _group = group _leader;
@@ -226,6 +229,7 @@ bcombat_fnc_investigate = {
 				|| { !([_leader] call bcombat_fnc_is_ai_unit) } || { !(_leader checkAIFeature "HEARING") }
 				|| { !([_unit, _order, true] call bcombat_fnc_order_intact) }
 				|| { !([_unit] call bcombat_fnc_can_search) } || { !canFire _unit }
+				|| { !([_unit, _source] call bcombat_fnc_search_source_allowed) }
 				|| { !([_unit, _destination] call bcombat_fnc_unit_can_inspect_pos) }) then { continue };
 			_unit doMove _destination;
 			_unit setVariable ["bcombat_debug_last_move", ["investigate", time]];

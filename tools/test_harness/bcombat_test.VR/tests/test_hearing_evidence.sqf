@@ -14,6 +14,19 @@ private _free = objNull;
 	diag_log text format ["hearing %1 sent=%2 gain=%3 raw=%4",_x,_sent,_u getVariable ["bcombat_alert",[]],_u targetKnowledge _e];
 	[(_u getVariable ["bcombat_alert",[]]) isNotEqualTo [],"notice independent of investigation"] call BCT_assertTrue;
 	if (_x in ["free","blast"]) then { [_sent,"free scout sent"] call BCT_assertTrue };
+	if (_x == "ignored") then {
+		[_sent,"ignore forbids a scout even when nearest is null"] call BCT_assertFalse;
+		[isNil {_u getVariable "bcombat_investigate_time"},"no charge for veto"] call BCT_assertTrue;
+		(group _u) ignoreTarget [_e,false];
+		isNil {
+			private _scatter = bcombat_fnc_random_pos;
+			bcombat_fnc_random_pos = { (group _u) ignoreTarget [_e,true]; _this select 0 };
+			[_u,_point,40,_e] call bcombat_fnc_investigate;
+			bcombat_fnc_random_pos = _scatter;
+		};
+		[[_u,_e] call bcombat_fnc_is_target_ignored,"late veto reached"] call BCT_assertTrue;
+		[[_u] call bcombat_fnc_scout_active,"ignore during scatter blocks issue"] call BCT_assertFalse;
+	};
 	if (_x == "move") then { [_sent,"investigation must yield to mission Move"] call BCT_assertFalse };
 	if (_x == "free") then { _free = _u };
 } forEach ["ignored","move","blast","free"];

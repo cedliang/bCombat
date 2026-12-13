@@ -56,10 +56,10 @@ bcombat_hearing_grenade_distance = _origGrenadeRange;
 private _origInvestigate = bcombat_allow_investigate;
 bcombat_allow_investigate = false;
 _dangerUnit setVariable ["bcombat_investigate_time", nil];
-[_dangerUnit, [3120, 3000, 0], 10] call bcombat_fnc_investigate;
+[_dangerUnit, [3120, 3000, 0], 10, _gThrower] call bcombat_fnc_investigate;
 [isNil { _dangerUnit getVariable "bcombat_investigate_time" }, "bcombat_fnc_investigate should do nothing when bcombat_allow_investigate is false"] call BCT_assertTrue;
 bcombat_allow_investigate = true;
-[_dangerUnit, [3120, 3000, 0], 10] call bcombat_fnc_investigate;
+[_dangerUnit, [3120, 3000, 0], 10, _gThrower] call bcombat_fnc_investigate;
 bcombat_allow_investigate = _origInvestigate;
 
 // --- 4. Live Dedicated <-> HC1 bidirectional MP gunfire hearing ---

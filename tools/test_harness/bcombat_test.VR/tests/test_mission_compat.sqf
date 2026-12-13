@@ -250,7 +250,7 @@ bcombat_waypointless_pursuit_radius = 300;
 [[_wpUnit, _within] call bcombat_fnc_can_chase_pos, "configured 300m radius should reject 450m"] call BCT_assertFalse;
 bcombat_waypointless_pursuit_radius = _radius;
 bcombat_allow_waypointless_pursuit = false;
-[_wpUnit, _sound, 3] call bcombat_fnc_investigate;
+[_wpUnit, _sound, 3, _wpEnemy] call bcombat_fnc_investigate;
 [isNil { _wpUnit getVariable "bcombat_investigate_time" }, "disabled waypointless movement should block nearby scouts"] call BCT_assertTrue;
 [[_wpUnit, _within] call bcombat_fnc_can_chase_pos, "disabled waypointless chase should reject an in-range target"] call BCT_assertFalse;
 bcombat_allow_waypointless_pursuit = true;
@@ -318,10 +318,12 @@ _wpEnemy setCaptive true;
 _wpUnit forgetTarget _wpEnemy;
 [_wpUnit] call bcombat_fnc_task_clear;
 private _investigatePos = [4475, 2000, 0];
+private _eventSource = [east,[4450,2800,0]] call BCT_spawnUnit;
+_eventSource disableAI "ALL";
 isNil {
 	private _randomPos = bcombat_fnc_random_pos;
 	bcombat_fnc_random_pos = { [4530, 2000, 0] };
-	[_wpUnit, _investigatePos, 20] call bcombat_fnc_investigate;
+	[_wpUnit, _investigatePos, 20, _eventSource] call bcombat_fnc_investigate;
 	bcombat_fnc_random_pos = _randomPos;
 };
 [[_wpUnit] call bcombat_fnc_scout_active, "an eligible scout should start investigating an in-bounds sound"] call BCT_assertTrue;
@@ -329,6 +331,8 @@ private _insideDestination = [{
 	((expectedDestination _wpUnit) param [0, [0, 0, 0]]) distance2D _investigatePos < 2
 }, 2, 0.05] call BCT_waitUntil;
 [_insideDestination, format ["investigate should fall back to the valid sound position (command=%1 destination=%2)", currentCommand _wpUnit, expectedDestination _wpUnit]] call BCT_assertTrue;
+
+[[_eventSource]] call BCT_cleanup;
 
 // --- 7. fast_move must not issue doStop or wipe doWatch ---
 private _fmGrp = createGroup [west, true];
