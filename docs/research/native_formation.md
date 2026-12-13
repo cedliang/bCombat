@@ -60,6 +60,10 @@ Median north gain across the first leg in metres, then elapsed seconds from the 
 
 The site contrasts are descriptive. In native and excluded combined, long starts ended in travel without bCombat acting on the group. Direction of the open versus wall median changed between those arms. Small repeated scenes do not estimate a general treatment effect. The COMBAT observations also include changes of posture. Just before restart 23/24 native, 24/24 excluded and 24/24 normal members were prone. In detail, 21/24 crouched, two were prone and one stood. Multiple features depend on detail. The timings cannot isolate the effect of a particular pose or release.
 
+### Contact, behaviour and placement controls
+
+COMBAT, threat presence and geometry can each change travel. Compare native COMBAT with no contact (a virtual point 100 m north, 1.6 m above the ground, only for the observer) and native AWARE with the same passive enemy. Keep BLUE, the two waypoints, group size, timing, and both site assignments. Check the actual behaviour on every observation. A change in behaviour may also change posture and starting motion. First compare within a site and role, then look for a reversal in the other arrangement.
+
 ## What the motion records can and cannot tell us
 
 All 73,160 sample rows read `formationTask` NOTHING. The group leader's own slot lay within 0.1 m throughout. No slot was empty. Every native follower was seen with ready true at or above 1.5 m/s under MOVE. In three native members a renewed pause matched the same actor's final command, task, unit state, ready bit, plan mode, both formation leader fields, stance and low-speed test continuously for 4.20–7.96 s. Use physical progress against an independent goal and a time series. These measurements separate interruptions followed by progress, settled endpoints and unresolved windows. They do not reveal whether an internal wait was deliberate.
@@ -110,7 +114,7 @@ Before examining dense results, define an eligible observation as a new FORMATIO
 
 A single open native WEDGE, same passive contact arrangement, starting at [1800,4100] with the contact 126 m north. One MOVE waypoint at a horizontal offset of [0,55], [33,44] or [−33,44] m. The [frame observer](probes/formation_plan/probe.sqf) sampled 1,200 consecutive frames over 40 s per mission, recording positions relative to that origin. None of the leaders reached its waypoint in that window. The endpoint is outside the question being tested.
 
-In the north pilot, adding five times the reference velocity to the member's slot explained 137/171 changes. Many misses instead lay about 16.67 m along that velocity. Fit the following **empirical model** in the pilot and use it without refitting for the two turns. Test just this frame and the immediately preceding one, using a single frame for both slot and horizontal velocity. For reference speed s in m/s, project the slot along that velocity by 5s metres, except for 2/3 < s < 10/3, where the offset is 50/3 m. Here 5s means five times the numerical speed. The low-speed switch was suggested by measurements around 0.6665 and 0.6670 m/s. The data do not identify an exact engine threshold.
+In the north pilot, adding five times the reference velocity to the member's slot explained 137/171 changes. Many misses instead lay about 16.67 m along that velocity. Fit the following **empirical model** in the pilot and use it without refitting for the two turns. Test just this frame and the immediately preceding one, using a single frame for both slot and horizontal velocity. For reference speed s in m/s, project the slot along that velocity by 5 × s metres, except for 2/3 < s < 10/3, where the offset is 50/3 m. The low-speed switch was suggested by measurements around 0.6665 and 0.6670 m/s. The data do not identify an exact engine threshold.
 
 | Native case | New point over 3 m from slot | Matched 5 × velocity, 11 frames | Matched revised, current / previous frame | Revised including short offsets |
 | --- | ---: | ---: | ---: | ---: |
@@ -121,6 +125,19 @@ In the north pilot, adding five times the reference velocity to the member's slo
 The frame column assigns each match to the smaller residual. On the two turns the revised projection matched 367/367 qualifying updates. Substituting the member's own velocity matched 0/367. Substituting the group leader's for member 1's velocity when predicting the rear matched 0/119. Across all three missions, the unchanged slot and a 4-second projection matched none of the 538 updates even with the longer lookback. Six seconds matched two. Keep the misses when lifting the 3 m filter. Only 116/183 additional changes matched. Observations are correlated changes within three missions, not 538 replications. The model does not explain an arbitrary poll or establish how often positions update between frames.
 
 **Example.** North frame 655, 16.209 s after the order. The rear member had zero velocity, ready true, MOVE and REPLAN, at [10.37,0.68]. Slot [9.48,2.05], 1.63 m away. Member 1 velocity [0.213,5.049] m/s. Reported point [10.54,27.29], 26.61 m away. Eight of nine native followers supplied at least one frame below 0.3 m/s, less than 2 m from the slot and more than 5 m from a FORMATION PLANNED point. [The release movement check](../../addons/main/lib/movement.sqf) asks whether a pause could interfere with travel. A far point can be useful for that purpose even when the soldier has made no progress. Avoid using that distance alone as a measure of lag or a destination to reissue.
+
+### Loaded checks
+
+At `fbc98d2` repeat the diagonal orders with default and full-detail v1.25, retaining the same prediction, actor eligibility and timing. Check init, scope, settings and end owner history. Four further fresh 1,200-frame missions passed. The end owner logs were empty. The group had at least one changed formation leader on 181, 270, 271 and 647 frames in run order. The fit is conditional on the relevant actors having stable leadership over the eleven-frame test history. The number of qualifying changes therefore varies substantially.
+
+| Mission | 5 × velocity | Revised match count / qualifying changes | Revised including short offsets |
+| --- | ---: | ---: | ---: |
+| Normal eastward `e0c5391d` | 132 | 176/176 | 222/248 |
+| Detail westward `796a95a2` | 40 | 181/181 | 209/222 |
+| Detail eastward `0f75da11` | 46 | 192/192 | 227/267 |
+| Normal westward `7c4e8a47` | 66 | 78/78 | 101/120 |
+
+The revised model matched all 627 qualifying changes, including 151 rear-member updates. Substituting group leader velocity for the rear matched zero. Using the member's own velocity matched zero across all 627. Adding the smaller changes lowered coverage to 759/857. Even an exact match on this subset gives no guarantee about points during transitions or a different engine version.
 
 ## Temporary leaders
 
@@ -133,6 +150,21 @@ Use the [temporary wrapper](probes/formation_audit/probe.sqf) around the unmodif
 - In the two traces, **8/8 leader retries** changed both formation leader fields on the same frame. All eight leaders had MOVE and LEADER PLANNED just beforehand, then DoNotPlan and a 1e9 m destination distance. The group leader stayed index 0. All 24 member redirects also changed leadership. None of the other 608 visits, including 96 short-distance branch commands, did. The fields agreed at entry and immediately before each observed command. Each time leadership changed all four actors retained MOVE.
 - Read each array as the four actors' reported formation leader indices in roster order. Five times the entire sequence `[0,0,0,0] → [0,1,1,1] → [0,0,2,2] → [0,0,0,3] → [0,0,0,0]` occurred inside one frame. The 0.2 s snapshots missed the intermediate states. In `be689854` frame 1985 this happened at both sites. The other three sequences left a temporary split for about 3–6 s. In B frame 267 for instance, [0,0,2,2] persisted until frame 357.
 - Both bypasses preserved [0,0,0,0] throughout 640 visits and both sampled travel histories. No change to the recovery helper binding in the ordinary normal runs, which also showed splits in 5/8 groups. This supports the [earlier recovery finding](unstuck_ablation.md). It does not attribute every change in an uninstrumented run or establish a net effect on completion time.
+
+### Is the command itself sufficient?
+
+Yes in this control. Two fresh **native** missions, no contact, four separate groups of four at 300 m intervals in each, WEDGE, COMBAT, BLUE. North 45 m in `b0a6bdf8`, offset [−27,36] m and reversed sites in `4be37854`. A true MOVE waypoint with radius 2 m in all eight groups. The intervention occurred 0.034 s after issue in both missions. Each leader had MOVE, ready false, LEADER PLANNED, zero recorded horizontal error between plan and goal, and 44.84–44.89 m still to go. In one control per mission only read the fields. For the other three call `doMove` on the **group leader** with this exact planned point once. Then leave it alone or have the followers individually follow the original group leader in roster or reverse order.
+
+Each line below occurred twice. The digits are the four reported formation leader indices. The two queries agreed. First five readings in each row were taken in the same frame. The last column is an observation after the intervening interval, without continuous observation.
+
+| Arm | Before | After repeat or sham | Follow 1 | Follow 2 | Follow 3 | +2 frames | About +8 s |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| No repeat | 0000 | 0000 | 0000 | 0000 | 0000 | 0000 | 0000 |
+| Repeat only | 0000 | 0111 | 0111 | 0111 | 0111 | 0111 | 0111 |
+| Repeat then 1, 2, 3 | 0000 | 0111 | 0022 | 0003 | 0000 | 0000 | 0000 |
+| Repeat then 3, 2, 1 | 0000 | 0111 | 0110 | 0100 | 0000 | 0000 | 0000 |
+
+The first follower in both repeat-only groups still had LEADER PLANNED under MOVE at the later read. It had FORMATION PLANNED in the two controls. No group changed its actual leader. Reasserting a correct plan can change control of several soldiers. The follow commands here are diagnostic interventions. Their observed effect supplies no evidence for issuing them routinely.
 
 ## Reproduction
 
@@ -165,10 +197,10 @@ python3 "$p/formation_slots/geometry.py" intervene "$out"/intervention*.rpt
 
 - [Travel](probes/formation/probe.sqf) and [sampling](probes/formation/sense.sqf) with [checks](probes/formation/measure.py) and [summaries](probes/formation/summary.py). Repeat `combat_wall_A` and `combat_wall_B` twice per arm. The four blocks used native B, excluded A, normal B, detail A, then the swapped sites in that order. Reverse the second block then the first. Keep pilot durations and supplemental controls separate. [Primary measurements](#main-comparison) use the travel SQF at `404a5ac`.
 - [Perturbations](probes/formation_slots/probe.sqf) and [reader](probes/formation_slots/measure.py). Use native `slotsA` and `slotsB` (source `404a5ac`), then `offsetA` and `offsetB` (`eee239b`). Use `boundA` and `boundB` with native and repeat B and A with normal (`760227e`). The [geometry test](probes/formation_slots/geometry.py) expects ordered roster indices and uses the group leader's formation bearing, in degrees clockwise from north. It reports misses separately.
-- [Every-frame reader](probes/formation_plan/measure.py). Cases `north`, `eastward`, `westward`. Initial native SQF at `760227e`. Use the later reader to compare both fitted and original predictions.
+- [Every-frame reader](probes/formation_plan/measure.py). Cases `north`, `eastward`, `westward`. Initial native SQF at `760227e`. For the loaded checks at `fbc98d2` use `normal` and `detail` on the two turns. Use the later reader to compare both fitted and original predictions.
 - [Maintenance](probes/formation_audit/probe.sqf) and [reader](probes/formation_audit/measure.py). Always normal. Use `trace_wall_A`, `bypass_wall_B`, `bypass_wall_A`, `trace_wall_B`. The isolated runner packs the release helper with observation points and a copy of the ordinary travel probe. Source at `760227e`, use updated reader for the time window.
-- [Unloaded order test](probes/formation_order/probe.sqf) and [reader](probes/formation_order/measure.py). Run `orderA` and `orderB` separately with native.
+- [Unloaded order test](probes/formation_order/probe.sqf) and [reader](probes/formation_order/measure.py). Run `orderA` and `orderB` separately with native at `fbc98d2`.
 
 ## Resume
 
-All 16 paired COMBAT missions, eight slot interventions, three native frame studies and four maintenance comparisons passed. See results and [reproduction](#reproduction). One pilot of two failed the static reference, both outside the main series. Test the command independently using `formation_order --mode native --case orderA --window 8 --timeout 125` and `orderB` with the [reader](probes/formation_order/measure.py). Then test the fitted projection without refitting on both diagonal routes in normal and detail. These controls have been checked offline only. Follow with quiet and AWARE at both assignments. For a more favourable position test, place the wall 3 m behind the first waypoint instead of 9 m and separate passive contact from no contact. Finish with an evidence table, confidence and decision limits.
+The main 16 missions, eight slot interventions, seven dense missions, four maintenance checks and two native command tests are complete. One short preliminary travel mission failed the static mask and the other passed the original conditions. Both are outside the main series. Next run `formation --mode native --case aware_wall_A --window 120 --timeout 230`. Counterbalance with `quiet_wall_B`, `quiet_wall_A`, `aware_wall_B`. The [reader](probes/formation/measure.py) checks every behaviour sample. Then test a favourable wall position, 3 m behind the first waypoint instead of 9 m, and repeat without contact. Finish by recording limits and the decision table. The other studies are complete.

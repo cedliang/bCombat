@@ -1,6 +1,6 @@
 # Legacy movement recovery
 
-[Research queue](README.md) · Last updated 2026-12-13 · v1.25 at `527e4d9` · Supports [mission compatibility](../decision_roadmap.md#4-supporting-work)
+[Research queue](README.md) · Last updated 2026-12-14 · v1.25 at `527e4d9` · Supports [mission compatibility](../decision_roadmap.md#4-supporting-work)
 
 ## Answer
 
@@ -174,5 +174,7 @@ Two different paths reached the same earlier-member branch. The idle leader, abo
 ## Implications
 
 For a [mission compatibility trial](../decision_roadmap.md#4-supporting-work), compare continuing the current plan with a **bounded retry of the same still-authorised destination**. Require evidence over time that a sufficiently distant order has stopped making progress. A new plan or renewed progress should clear that evidence. Continue to respect the owner, holds, manual locks, leader and waypoint state. Exclude sentinel distances on both sides of a comparison and unconfirmed or superseded orders. Check the original order even when another soldier has a valid plan. Neither one frame of deferral nor a correct plan alone covers the observed losses. The existing hand-back exception still has independent value.
+
+**A retry on a group leader needs a formation check.** The subsequent [four-person WEDGE study](native_formation.md#temporary-leaders) observed eight retries split formation leadership inside maintenance, followed by member redirects. In a separate [fully native control](native_formation.md#is-the-command-itself-sufficient), reissuing the leader's already correct waypoint destination caused the split in all six treated groups. Both controls retained their initial leader arrangement. Preserving the leader's destination alone does not preserve the other soldiers' plans. Check the members and their active orders even if the leader reaches the intended point.
 
 Keep regressions for both sides of the trade. Dispatch short orders under ordinary scheduling close to a check, check the original waypoint and held release, count command traffic on blocked starts, and verify that a long stall which becomes traversable can still finish. Treat the late relocation as a diagnostic. A release candidate still needs a naturally clearing obstacle, human mission play and MP ownership changes. None of these runs estimates a safe delay, the cost of pathfinding, or a population frequency.

@@ -15,6 +15,7 @@ Use the linked instructions for the case, observation window, passes and rejecti
 | `aa`, `suite` | [Benchmark pairs and isolated test repetitions](../benchmark_reliability.md#reproduction) |
 | `performance` | [Comparison and dispatch costs](../performance_profile.md#reproduction). Use [pacing.py](performance/pacing.py) for the separate [frame interval study](../performance_profile.md#what-does-a-frame-reading-time). |
 | `formation`, `formation_slots` | [Group travel and independent slot interventions](../native_formation.md#reproduction). Keep the two log sets separate. |
+| `formation_plan`, `formation_audit`, `formation_order` | [Frame measurements](../native_formation.md#every-frame-check), [recovery call sites](../native_formation.md#temporary-leaders) and [native command controls](../native_formation.md#is-the-command-itself-sufficient). Each has a separate reader. |
 | [utility/compare.py](utility/compare.py) | [Offline decision comparison](../utility_ai_literature.md#reproducible-comparison). No game process. |
 
 ## Reproduction
