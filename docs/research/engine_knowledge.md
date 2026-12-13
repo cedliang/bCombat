@@ -6,6 +6,8 @@
 
 **A sight timestamp identified personal sight history in this quiet scene. It gave no guarantee of current visibility or position accuracy.** Only the observer with an open view acquired a nonnegative sight time. The second knowledge flag eventually became true on the screened member too. Both flags and `knowsAbout` alone cannot identify who saw anything. A scripted boost can supply the same flags and apparent confidence as a shared report.
 
+**Later limit on that finding.** In [a separate screened control with more distant subjects](event_delivery.md#two-kinds-of-unknown), the first read could give exactly zero for both timestamps, the error and the position, with both flags false. This passed a nonnegative sight-time check despite no verified sighting. The same pairs later returned the negative sentinel, sometimes by the next check. Preserve the distinction between that empty record and a positive personal timestamp. The original scene below did not produce the empty record.
+
 The strongest counterexample comes from [ordinary movement](#turning-behind-a-wall). After the subject turned behind a wall, both position APIs continued in the wrong direction. The raw error field stayed close to 0.015 while actual horizontal error grew to tens of metres. A timestamp, position and error read together can describe different aspects of the contact. **Do not interpret the error field as a bound on current location.** Confidence is high for these distinctions on the tested dedicated build. Exact timing, behaviour under fire, human targets, terrain and other AI settings remain open.
 
 ## Question and evidence before the experiment

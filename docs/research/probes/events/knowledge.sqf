@@ -108,9 +108,9 @@ switch (_op) do {
 			// the first strictly later frame separately from the sampler.
 			if (BCR_pending isNotEqualTo []) then {
 				BCR_pending = BCR_pending select {
-					if (diag_frameNo <= (_x select 1)) exitWith { true };
-					["next", [_x select 0, call BCR_read, call BCR_views]] call BCR_emit;
-					false
+					private _wait = diag_frameNo <= (_x select 1);
+					if (!_wait) then { ["next", [_x select 0, call BCR_read, call BCR_views]] call BCR_emit };
+					_wait
 				};
 			};
 			if (time < BCR_next) exitWith {};

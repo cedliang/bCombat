@@ -26,9 +26,10 @@ private _rpc = {
 			["ack", _serial, _machine, _op, _start, BCR_ack select 3, diag_tickTime, BCR_ack select 4, time] call BCR_log;
 		};
 	};
-	if (isNil "_response" || { !(_response param [0, false]) }) then {
+	if (isNil "_response" || { !(_response param [0, false]) }) exitWith {
 		_broken = true;
 		[false, format ["event peer %1 failed %2 at request %3", _machine, _op, _serial]] call BCT_assertTrue;
+		[false]
 	};
 	_response
 };
@@ -75,6 +76,23 @@ private _program = switch (_case) do {
 	case "contactsHCReverse";
 	case "contacts";
 	case "contactsReverse": { ["knowledge", "contacts.sqf"] };
+	case "unseenAged";
+	case "unseenEarly";
+	case "unseen";
+	case "unseenReverse": { ["unknown", "unseen.sqf"] };
+	case "loss";
+	case "lossReverse";
+	case "lossCreditAged";
+	case "lossCreditHidden";
+	case "lossCredit";
+	case "lossControl";
+	case "lossCreditReverse";
+	case "lossHidden";
+	case "lossHiddenReverse";
+	case "lossDown";
+	case "lossDownReverse";
+	case "lossView";
+	case "lossViewReverse": { ["losses", "loss.sqf"] };
 	default { ["notifications", "paired.sqf"] };
 };
 _program params ["_family", "_scene"];
