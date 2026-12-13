@@ -3,7 +3,7 @@ Unreleased
 
 * Contact, hearing and pursuit
   * A soldier can pursue a lost assignment once per recent personal sighting. The destination stays fixed. A soldier who has just fired waits for a possible return before advancing.
-  * Search orders yield to mission movement, hold fire and ignored contacts. Recovery leaves active movement orders alone.
+  * Search orders yield to mission movement, hold fire and ignored contacts. A MOVE waypoint reserves the leader as soon as it is activated, even before the engine reports the movement command. Recovery leaves active movement orders alone.
   * Enhanced Threat Reveal is now Confirm Visible Contacts. It only confirms a precise personal sight while the enemy is visible. Hearing and incoming rounds no longer boost the source.
   * Removed the CQB radar, its per-soldier loop and its four settings. Old radar overrides can be deleted. The v1.24 rename below is historical.
 * Smoke and cover decisions

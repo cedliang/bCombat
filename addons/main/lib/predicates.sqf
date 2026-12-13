@@ -372,6 +372,9 @@ bcombat_fnc_search_order_free = {
 	if ([_unit] call bcombat_fnc_in_formation) exitWith { true };
 	currentCommand _unit == ""
 		&& { ((expectedDestination _unit) param [1, ""]) in ["", "DoNotPlan"] }
+		// An appended MOVE can reuse the completed index before the leader
+		// reports a command. The group already owns that leader's travel.
+		&& { _unit != leader _unit || { ((group _unit) call bcombat_fnc_group_get_waypoint) select 2 != "MOVE" } }
 };
 
 bcombat_fnc_can_search = {
