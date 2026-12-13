@@ -132,6 +132,7 @@ isNil {
 	[call _task,"bcombat_fnc_task_move_to_cover","stored second choice admitted"] call BCT_assertEqual;
 	[_collections,3,"one collection per decision"] call BCT_assertEqual;
 	[_u getVariable "bcombat_move_to_cover_checktime",time+10,"only admitted fallback charges movement"] call BCT_assertEqual;
+	(group _u) setVariable ["bcombat_smoke_grenade_time",nil];
 	call _reset;
 	bcombat_fnc_cover_choose = {
 		private _decision = _this call _chooseFn;
