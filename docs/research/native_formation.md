@@ -2,7 +2,15 @@
 
 [Research queue](README.md) · In progress, 14 December 2026 · v1.25 at `527e4d9` · Supports [halt and lull](../decision_roadmap.md#p4) and [position and posture](../decision_roadmap.md#p5)
 
-**In calibration.** Which useful positioning and recovery behaviours already occur under engine control? Can a local observer identify them reliably enough to avoid competing with them?
+## Answer
+
+**Allow time for native progress.** In four fully unloaded COMBAT missions, 21/24 followers paused and later resumed without a new order. After a second MOVE, the slowest gained 3 m north at 19.18 s. All regained proximity and made progress. An actor could report ready under MOVE while travelling. `formationTask` gave no discrimination.
+
+**Check what moved.** A [formation slot](#displacing-one-member) can depend on a neighbour even when both leader queries name the group leader. In two targeted missions about 4.3 cm of motion accompanied a 25.95 m change in the slot. [The planned point](#why-the-plan-can-differ-from-the-slot) can project well beyond that slot. Use physical progress against a stable reference, slot history, current ownership and actual protection separately.
+
+**Reissuing a correct leader destination can split formation leadership.** The [release trace](#temporary-leaders) changed the formation of other soldiers in a single maintenance pass. The [unloaded replay](#is-the-command-itself-sufficient) reproduced this on six of six treated groups. A trial of narrower recovery needs member-level checks.
+
+These are dedicated, local AI observations in WEDGE. Confidence is high in the counterexamples. The scenes do not identify intent, an optimum delay or a formation rule for other group layouts.
 
 ## Prior evidence and decision
 
@@ -12,18 +20,20 @@ The [checkpoint archive](../checkpoint_roadmap_2026_12.md) records a Zeus observ
 2. The currently exposed task, unit state, plan, command and formation leader may separate these cases. Try to find counterexamples where the same reading accompanies different outcomes.
 3. [The installed FSM](../../addons/main/config.cpp) remains overridden when selected actors are excluded from bCombat. Compare fully unloaded native with excluded, ordinary v1.25 and full detail. Require local, living actors, matched mission and group setup, test rays, actual movement observations and direct ownership evidence when attributing activity to the script. Hold the default formation constant.
 
-## Plan
+## Common setup and measures
 
-Use two sites, a clear approach and two simple walls, in the same fresh VR mission. Counterbalance the sites. Four soldiers per group and a passive contact in each lane. Order the group to an initial MOVE waypoint, let it settle, issue another waypoint 35 m north and measure release. Record non-arrivals. Check posture and body and eye interception by the actual walls separately from other objects. Use a fixed cadence and buffered observations. Change threat or movement mode only to distinguish live interpretations. Stop with an account of what was observed and what could identify it. Leave policy and formation settings unchanged.
+The [two-waypoint scene](probes/formation/probe.sqf) puts two groups in one fresh VR mission. `combat_wall_A` has walls at site 1, `combat_wall_B` at site 0. Sites [1800,4100] and [5000,4100]. At the wall site the centres of two `Land_Stone_8m_F` sections are 7.5 m left and right, 9 m behind the first waypoint, heading 0. Four west AI per site in default WEDGE. Index 0 is the leader, 1 and 2 the right and left front followers, 3 the rear right follower. No formation or group speed override.
 
-## What to measure
+The [passive setup](../../tools/test_harness/bcombat_test.VR/bench/helpers.sqf) uses BLUE, no damage, no fleeing and AUTOCOMBAT off. COMBAT unless stated. A stationary, unarmed east contact with AI disabled is 100 m north of the first waypoint at each site. The [observer](probes/formation/sense.sqf) never transmits the ray results. Clear the stock actors, check all units and players, roster, side, ownership, life, behaviour and movement permissions. Verify group and waypoint identity. No shots. The nearest perceived enemy, if present, must be the intended contact. Forced reveal 4 was verified on the first sample. It does not date first contact or guarantee a personal sighting. Formation can already be in motion before the waypoint.
 
-The two-waypoint series uses `combat_wall_A` (site 1 has walls) or `combat_wall_B` (site 0 has walls) at sites [1800, 4100] and [5000, 4100]. A default WEDGE of four west AI per site, assigned a MOVE waypoint about 26 m ahead. A second MOVE waypoint 35 m farther north replaces that order on the first sample after 60 s. Keep each full observation to 120 s. The group can be forming up before the first order. Use actual coordinates when measuring gain. Do not treat the reveal as proof of initial contact time. Evaluate the first approach, a fixed final ten seconds before the next order, and the second leg separately.
+At t = 0 order all three members to follow the leader, reveal and assign a MOVE waypoint about 26 m north of the leader, completion radius 2 m. Activate the second MOVE 35 m farther north on the first sample at or after 60 s (60.000–60.182 s in the main series). Observe for 120 s total. Use measured initial positions, the last ten seconds before restart and the second leg separately.
 
 - Use horizontal speed below 0.3 m/s for a sampled pause. Require at least two seconds from first to last such sample, initial northward gain of at least 3 m and another 3 m north after the pause before the next order. Report delays from a standing start separately. These are physical observations. No single movement label identifies intent.
 - For a restart use the last position before the second waypoint as origin. Compare displacement of 3 m in any direction with 3 m north, 20 m north and a return within 20 m of the leader after both have gained 20 m, maintained for 2 s. The last is a broad regrouping check. Compare slot distance separately, including points within 0.1 m of the actor itself. Count unresolved cases at the end of the window.
-- Observe the first object between the opposing observer and each subject's eye and torso proxy. Count protection when both lines hit an assigned wall. Report the fraction of late samples and the number meeting 80%. Distinguish other intervening people and earlier crossings. Protection is specific to the tested lines. It does not establish why the group chose a position.
-- Compare fixed arms in both site arrangements. Use at least two missions per site assignment per main arm where feasible. The members and simultaneous sites share a process. Record contrasts as repeated observations and avoid treating their sample histories as independent draws.
+- Trace from the opposing eye to the subject's actual eye and a torso proxy at 1 m above the actor origin, 0.35 m when prone. Use the first `lineIntersectsSurfaces` hit with FIRE and GEOM, excluding the endpoints. Count protection when both lines first hit assigned walls. Report the fraction of late samples and the number meeting 80%. Distinguish other intervening people and earlier crossings. Protection is specific to the tested lines. It does not establish why the group chose a position.
+- Each main arm uses two missions per site assignment. The members and simultaneous sites share a process. Their sample histories are correlated. Use the mission as the replication unit.
+
+**Calibration.** Two 90 s native pilots allowed 30 s for restart. A (`7c90c7a7`) passed the original checks. Reject B (`ccf68b44`) despite the passing harness. At both sites the low left reference ray hit an object other than the test walls at the final check. Its identity was unknown. The corrected static check inventories and skips intervening group members on the reference rays alone. The measured actor rays still stop at the first object. Both pilots are outside the comparison. The revised window allows 60 s for restart.
 
 ## Main comparison
 
@@ -38,7 +48,7 @@ All 16 corrected 120 s starts passed, four fresh dedicated missions per conditio
 
 ### Stops and protection
 
-Member counts per arm, excluding the two leaders in each mission. Each approach pause requires later physical progress before the second waypoint. For the wall-only stationary column, require 2 s with both lines blocked by those walls, speed below 0.3 m/s and north gain already at least 3 m. Late protection requires both lines in at least 80% of the last ten seconds of samples, regardless of speed. No actor in the open lanes had a wall hit. The stationary and late columns are separate tests.
+Member counts per arm, excluding the two leaders in each mission. Each approach pause requires later physical progress before the second waypoint. For the wall-only stationary column, require 2 s with both lines blocked by those walls, speed below 0.3 m/s and north gain already at least 3 m. Late protection requires both lines in at least 80% of the last ten seconds of samples, regardless of speed. Still late uses the same 80% criterion with speed below 0.3 m/s, regardless of location. No actor in the open lanes had a wall hit. The stationary and late columns are separate tests.
 
 | Condition | Resumed after a pause /24 | Episodes | Longest s | Still late /24 | Stationary behind wall /12 | Protected late /12 | Move claim /12 wall |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -46,6 +56,8 @@ Member counts per arm, excluding the two leaders in each mission. Each approach 
 | Excluded | 23 | 43 | 12.84 | 24 | 6 | 0 | 0 |
 | Normal | 23 | 43 | 18.06 | 23 | 5 | 0 | 0 |
 | Detail | 18 | 31 | 8.92 | 21 | 12 | 9 | 11 |
+
+The fractions of correlated late samples with both lines intercepted were 47/561, 0/567, 0/567 and 473/567 respectively. In detail four more samples had exactly one of the two lines hit. No other object was credited. In the earlier approach there were also six detail samples where a different object was first on at least one line.
 
 ### Displacement and regrouping
 
@@ -58,16 +70,29 @@ Median north gain across the first leg in metres, then elapsed seconds from the 
 | Normal | 25.50 / 24.23 | 4.75 | 7.70 / 9.13 | 4.66–19.28 | 21.00 | 23 |
 | Detail | 24.81 / 21.80 | 2.26 | 6.76 / 6.19 | 2.86–24.42 | 20.81 | 24 |
 
+The first leg gained at least 20 m north at some point for all 24 native, 24 excluded, 22 normal and 24 detail followers. On restart 3 m displacement preceded 3 m north for 4, 3, 5 and 13 members respectively. In detail a wall-side gap between those times reached 13.09 s. The detail wall followers had a median 18.40 m north gain immediately before restart even though all had crossed 20 m on the way in.
+
+In native `33d1ede1`, site 0, member 3 first reached 0.5 m/s at +18.51 s. It had reported MOVE, ready true and FORMATION PLANNED as leader separation grew from 15.15 to 34.86 m. With no further intervention it gained 3 m north by +19.18 s and 20 m by +28.45 s. The first qualifying regroup interval started at +33.14 s. A ten-second check would have missed all of this.
+
 The site contrasts are descriptive. In native and excluded combined, long starts ended in travel without bCombat acting on the group. Direction of the open versus wall median changed between those arms. Small repeated scenes do not estimate a general treatment effect. The COMBAT observations also include changes of posture. Just before restart 23/24 native, 24/24 excluded and 24/24 normal members were prone. In detail, 21/24 crouched, two were prone and one stood. Multiple features depend on detail. The timings cannot isolate the effect of a particular pose or release.
 
 ### Contact, behaviour and placement controls
 
-COMBAT, threat presence and geometry can each change travel. Compare native COMBAT with no contact (a virtual point 100 m north, 1.6 m above the ground, only for the observer) and native AWARE with the same passive enemy. Keep BLUE, the two waypoints, group size, timing, and both site assignments. Check the actual behaviour on every observation. A change in behaviour may also change posture and starting motion. First compare within a site and role, then look for a reversal in the other arrangement.
+To test whether the pauses required contact, remove both the contact and the reveal. Use COMBAT and a virtual point 100 m north, 1.6 m above the ground, solely for the observer. To test the movement labels, keep the passive contact and reveal and use AWARE. Keep BLUE, both waypoints, group size, timing and site swap. Check actual behaviour on every observation. A change in behaviour may also change posture and starting motion.
+
+**No contact.** In two native COMBAT missions (B `2ee8c20b`, A `5a6c0b29`), 9/12 members paused and then resumed on approach. Five on open ground accounted for seven episodes. Four at the wall accounted for six, including the longest at 8.50 s. Two of the six wall members had a stationary interval behind a wall after travelling 3 m. None had late protection. All twelve met the regroup criterion after restart. Time to 3 m north was 4.69–17.49 s. The pause and recovery pattern occurred without either a contact or bCombat.
+
+**AWARE with contact.** In A `6c18be95` and B `d7f152b7`, 8/12 members resumed after a pause, all regrouped and 3 m north took 4.44–16.18 s. One of six at the wall met the late protection test. It was the standing rear member in A. Its last slot was 0.08 m away. In B the equivalent member was already beyond the wall.
+
+All six open-ground followers returned `getUnitState` WAIT on **3,411/3,411** samples spanning both legs and their stops. On all 321 samples with horizontal speed at least 1.5 m/s they had `unitReady` true and `DoNotPlanFormation`. Of those, 194 had an empty command, 127 MOVE. Speed reached 5.05 m/s. The reported destination could be 25.27 m from the slot. At the wall the same role set had WAIT on 243/394 fast samples. None of those six remained in WAIT throughout. In the main native COMBAT series the open followers had WAIT on just 5/852 fast samples. The label is sensitive to scene and behaviour. The release [formation predicate](../../addons/main/lib/predicates.sqf) already recognises both command values with this plan mode.
+
+All four supplemental missions passed, 18,168 actor readings. The [rear slot prediction](#testing-when-a-slot-follows-an-intermediate-member) matched across all 4,542 snapshots. None required the switch to the nominal slot.
+
+**Placement prediction.** The first two followers tend to stop near 5 m behind the leader. Move the same wall pair forward 6 m, to 3 m behind the waypoint. Shift the fixed reference rays by the same distance. If alignment alone can provide late protection, at least some native followers should meet the two-line test even with no contact. Repeat with the contact in native and detail. Examine separate front and rear results, move claims and the return to travel. The geometry can also change routes, so a new endpoint alone cannot identify a shelter decision.
 
 ## What the motion records can and cannot tell us
 
 All 73,160 sample rows read `formationTask` NOTHING. The group leader's own slot lay within 0.1 m throughout. No slot was empty. Every native follower was seen with ready true at or above 1.5 m/s under MOVE. In three native members a renewed pause matched the same actor's final command, task, unit state, ready bit, plan mode, both formation leader fields, stance and low-speed test continuously for 4.20–7.96 s. Use physical progress against an independent goal and a time series. These measurements separate interruptions followed by progress, settled endpoints and unresolved windows. They do not reveal whether an internal wait was deliberate.
-
 
 - In native `33d1ede1`, site 0 member 1 spent 5.96 s of an 8.15 s pause with the same observed fields as the endpoint. Prone, sampled speed below 0.3 m/s, empty command, ready, REPLAN, FORMATION PLANNED, both leader fields 0 and formationTask NOTHING. The member later gained another 3 m north before any new waypoint. Distances still differed. A single pose or command would miss the distinction.
 - In native `f71607ab`, the wall site's rear member was stationary behind the wall from 24.22 to 66.67 s relative to the first order. At the end of the first leg its slot was only 0.23 m away. Both measured lines were intercepted and the sight time still had a negative sentinel despite group reveal. Its second leg reached 3 m displacement at 9.07 s and 3 m north at 14.31 s. This shows incidental alignment is possible. The trace cannot establish deliberate shelter selection.
@@ -203,4 +228,4 @@ python3 "$p/formation_slots/geometry.py" intervene "$out"/intervention*.rpt
 
 ## Resume
 
-The main 16 missions, eight slot interventions, seven dense missions, four maintenance checks and two native command tests are complete. One short preliminary travel mission failed the static mask and the other passed the original conditions. Both are outside the main series. Next run `formation --mode native --case aware_wall_A --window 120 --timeout 230`. Counterbalance with `quiet_wall_B`, `quiet_wall_A`, `aware_wall_B`. The [reader](probes/formation/measure.py) checks every behaviour sample. Then test a favourable wall position, 3 m behind the first waypoint instead of 9 m, and repeat without contact. Finish by recording limits and the decision table. The other studies are complete.
+The four behaviour and contact controls passed at `0efb640`. For the last comparison, use the travel command above with `--case combat_front_A` and native, then native quiet B, detail combat A and B, native quiet A, native combat B. Use the same 120 s window. Check the shifted reference rays, actual two-line protection, claims by role and travel after release. Finish with limits and a decision table. No other studies remain open.

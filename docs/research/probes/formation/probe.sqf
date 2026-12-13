@@ -3,7 +3,7 @@ if (_hc || _window < 42 || _cycles != 1 || !(call BCR_clearStock)) exitWith { fa
 private _parts = _case splitString "_";
 if (count _parts != 3) exitWith { false };
 _parts params ["_arm", "_geometry", "_order"];
-if (!(_arm in ["combat","aware","quiet","stationary"]) || !(_geometry in ["wall","low"]) || !(_order in ["A","B"])) exitWith { false };
+if (!(_arm in ["combat","aware","quiet","stationary"]) || !(_geometry in ["wall","low","front"]) || !(_order in ["A","B"])) exitWith { false };
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
 call compile preprocessFileLineNumbers "sense.sqf";
 BCF_loaded = _loaded;
@@ -16,6 +16,7 @@ private _state = ["COMBAT","AWARE"] select (_arm == "aware");
 private _advance = _arm != "stationary";
 private _quiet = _arm == "quiet";
 private _class = ["Land_Stone_8m_F","Land_CncBarrier_F"] select (_geometry == "low");
+private _wallY = [-9,-3] select (_geometry == "front");
 private _startY = [0,-26] select _advance;
 private _endFirst = 60 min (_window - 30);
 private _armed = { _this addEventHandler ["FiredMan",{BCF_shots pushBack [time,netId (_this select 0)]}] };
@@ -25,7 +26,7 @@ for "_i" from 0 to 1 do {
 	private _walls = [];
 	if (_near) then {
 		{
-			private _o = createVehicle [_class,_base vectorAdd [_x,-9,0],[],0,"CAN_COLLIDE"];
+			private _o = createVehicle [_class,_base vectorAdd [_x,_wallY,0],[],0,"CAN_COLLIDE"];
 			_o setDir 0;
 			_walls pushBack _o;
 		} forEach [-7.5,7.5];
@@ -66,7 +67,7 @@ private _inspect = {
 			private _xPos = _x;
 			{
 				_points pushBack ([_view,AGLToASL (_base vectorAdd [_xPos,_x select 0,_x select 1]),_enemy,_walls,_units] call BCF_control);
-			} forEach [[-11,0.35],[-11,1],[-11,1.45],[-6,1]];
+			} forEach [[_wallY-2,0.35],[_wallY-2,1],[_wallY-2,1.45],[_wallY+3,1]];
 		} forEach [-7.5,7.5];
 		[_label,_i,_base,formation _grp,groupOwner _grp,leader _grp == (_units select 0) && { units _grp isEqualTo _units },combatMode _grp,
 			_units apply {

@@ -57,6 +57,19 @@ def signature(s):
     return (s.task,s.command,s.ready,s.mode,s.state,s.formation_leader,s.form_leader,s.stance,s.speed < .3)
 
 
+def wait_readings(xs):
+    rows = [s for a in xs for s in a["samples"]]
+    fast = [s for s in rows if s.speed >= 1.5]
+    moving = [s for s in fast if s.state == "WAIT"]
+    print("WAIT throughout",sum(all(s.state == "WAIT" for s in a["samples"]) for a in xs),
+          "WAIT samples",sum(s.state == "WAIT" for s in rows),"of",len(rows),
+          "at >=1.5 m/s",len(moving),"of",len(fast))
+    if moving:
+        print("moving while WAIT, speed",span(s.speed for s in moving),
+              "mode, ready, command",dict(Counter((s.mode,s.ready,s.command) for s in moving)),
+              "plan to slot",span(dist(s.plan,s.slot) for s in moving if s.plan and s.slot))
+
+
 def indicators(xs):
     rows = [s for a in xs for s in a["samples"]]
     waits = [(a,p) for a in xs for p in a["pauses"] if p["later"]]
@@ -127,10 +140,16 @@ def show(rs):
             for member in (False,True):
                 xs = [a for a in actors if a["near"]==near and a["member"]==member]
                 print("wall" if near else "open","member" if member else "leader","n",len(xs))
+                wait_readings(xs)
                 print("approach north gain",span(a["entry"]["last"] for a in xs),
+                      "ever gained 20 m",sum(a["entry"]["north20"] is not None for a in xs),
                       "stationary behind wall >=2 s",sum(a["wall_still"] for a in xs),
                       "after 3 m gain",sum(a["wall_after_gain"] for a in xs),
                       "displacement before north3",sum(a["progress"]!=a["departure"] for a in xs))
+                if near:
+                    late = [s for a in xs for s in a["late"]]
+                    print("late samples",len(late),"both",sum(s.wall for s in late),
+                          "one",sum((s.eye == 1) != (s.torso == 1) for s in late))
                 print("end within 20 m of leader",sum(a["samples"][-1].gap<=20 for a in xs),
                       "late self points",sum(a["approach"][-1].alias for a in xs))
                 for name in ("departure","progress","gain20","regroup","max_gap","slot_gap","end_gap"):

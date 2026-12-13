@@ -88,13 +88,13 @@ def sites(rows, mode, near, quiet, geometry):
             assert formation == "WEDGE" and len(actors) == 4
             assert len(walls) == (2 if i == near else 0)
             for j,(kind,alive,pos) in enumerate(walls):
-                assert alive and dist(pos, [(-7.5,7.5)[j],-9]) < .1
-                assert kind == ("Land_Stone_8m_F" if geometry == "wall" else "Land_CncBarrier_F")
+                assert alive and dist(pos, [(-7.5,7.5)[j],-3 if geometry=="front" else -9]) < .1
+                assert kind == ("Land_Stone_8m_F" if geometry != "low" else "Land_CncBarrier_F")
             assert len(mask) == 8
             for hit,ignored,count in mask:
                 assert hit in (0,1) and all(a in range(4) for a in ignored) and len(ignored)+hit <= count < 16
             hits = [x[0] for x in mask]
-            if geometry == "wall" or i != near:
+            if geometry != "low" or i != near:
                 assert hits == ([1,1,1,0]*2 if i == near else [0]*8), mask
             else:
                 assert hits[0] == hits[4] == 1 and hits[3] == hits[7] == 0, mask
@@ -135,7 +135,7 @@ def mission(path, *, audit=False):
         visits = [r for r in rows if r[0] in ("visit","audit")]
         rows = [r for r in rows if r[0] not in ("visit","audit")]
         assert visits and visits[0][0] == "audit"
-    assert arm in ("combat","aware","quiet","stationary","trace","bypass") and order in ("A","B") and geometry in ("wall","low")
+    assert arm in ("combat","aware","quiet","stationary","trace","bypass") and order in ("A","B") and geometry in ("wall","low","front")
     assert (arm in ("trace","bypass")) == audit
     quiet = arm == "quiet"
     n = 8 if quiet else 10
