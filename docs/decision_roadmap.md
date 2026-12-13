@@ -9,7 +9,7 @@ The maintainer playtested the combined smoke and cover decisions with Direct Cov
 | Order | Decision | State |
 | --- | --- | --- |
 | [P1](#p1) | Smoke, move now or carry on | Merged |
-| [P2](#p2) | What evidence still justifies action after contact changes | Planned |
+| [P2](#p2) | What evidence still justifies action after contact changes | In progress |
 | [P3](#p3) | Which contact offers a useful response | Proposed |
 | [P4](#p4) | What to do during a halt or lull | Proposed |
 | [P5](#p5) | Which position and posture work together | Proposed |
@@ -82,7 +82,7 @@ Merged in `ae8da5f` after a positive combined playtest. Defensive smoke requires
 
 ### P2
 
-**What the soldier still knows** · [Implementation plan and evidence](plans/perceived_evidence.md) · Planned on `codex/perceived_evidence`
+**What the soldier still knows** · [Implementation plan and evidence](plans/perceived_evidence.md) · In progress on `codex/perceived_evidence_impl`
 
 After sight breaks, a soldier should remember a credible place, stay cautious and react when the contact reappears. In controlled scenes on `f71c1d9`, pursuit repeatedly issued changing destinations without renewed sight. The estimates drifted even when the hidden routes diverged. This does not establish tracking of the real turn. Both pursuit and sound investigation could replace a mission Move. An ignored source still triggered investigation.
 

@@ -1,0 +1,27 @@
+call compile preprocessFileLineNumbers "tests\evidence_helpers.sqf";
+private _all = [];
+private _free = objNull;
+{
+	private _base = [1100 + 3200*(_forEachIndex mod 2),2450+3200*floor (_forEachIndex/2),0];
+	private _pair = [_base] call BCT_screened;
+	_all append _pair;
+	_pair params ["_u","_e"];
+	if (_x == "ignored") then { (group _u) ignoreTarget [_e,true] };
+	if (_x == "move") then { _u doMove (_base vectorAdd [-55,0,0]); sleep 0.35 };
+	private _point = _base vectorAdd [0,70,0];
+	[_e,objNull,_point,140,1,["gunshot","grenade"] select (_x == "blast")] call bcombat_fnc_soundalert;
+	private _sent = [_u] call bcombat_fnc_scout_active;
+	diag_log text format ["hearing %1 sent=%2 gain=%3 raw=%4",_x,_sent,_u getVariable ["bcombat_alert",[]],_u targetKnowledge _e];
+	[(_u getVariable ["bcombat_alert",[]]) isNotEqualTo [],"notice independent of investigation"] call BCT_assertTrue;
+	if (_x in ["free","blast"]) then { [_sent,"free scout sent"] call BCT_assertTrue };
+	if (_x == "free") then { _free = _u };
+} forEach ["ignored","move","blast","free"];
+private _replacement = (getPosATL _free) vectorAdd [-100,0,0];
+_free doMove _replacement;
+[[{!([_free] call bcombat_fnc_scout_active)},25,0.2] call BCT_waitUntil,"real scout deadline"] call BCT_assertTrue;
+private _before = expectedDestination _free;
+[_free] call bcombat_fnc_scout_expire;
+[(expectedDestination _free) select [0,2],_before select [0,2],"expiry gives no new command"] call BCT_assertEqual;
+[(_before select 0) distance2D _replacement < 2,"replacement survives scout deadline"] call BCT_assertTrue;
+[_all] call BCT_cleanup;
+call BCT_endEvidence;

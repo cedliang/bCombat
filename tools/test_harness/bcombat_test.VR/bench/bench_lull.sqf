@@ -13,9 +13,17 @@
 //                   handback, nothing viable). Read from bcombat_initiative, so always 0 on builds without it
 //   <side>IniExposed fraction of exposed samples spent in an initiative task (task priority 0)
 //   <side>Smoke     smoke grenades thrown per soldier
+// Search totals per side: living seconds, episodes of assigned hidden contact,
+// chase calls/requests/Orders, Goals (distinct per soldier), Repeat (same goal),
+// scouts and observed expiry, hands with active ATTACK or a shot within 5 s,
+// departures >3 m from slot and sustained 3 s formation returns. Differences
+// include deaths and censored observations. Zero opportunities imply no rate.
 // In the "vanilla" scenario only west runs bCombat (bcombat_allowed_sides = [west]), so west's
 // numbers compare the two builds against an unchanged opponent.
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
+
+call compile preprocessFileLineNumbers "bench\search.sqf";
+call BCB_startSearch;
 
 private _savedDetail = bcombat_degradation_distance;
 private _savedDanger = bcombat_danger_max_distance;
@@ -142,6 +150,7 @@ private _coverLine = [
 				{
 					private _u = _x;
 					if (alive _u) then {
+						[_u,_dt] call BCB_sampleSearch;
 						private _st = _stats get (netId _u);
 						_st set [3, (_st select 3) + 1];
 						if ([_u] call BCB_isIdleWithKnowledge) then {
@@ -208,6 +217,7 @@ private _coverLine = [
 				[_key + "IniExposed", (_iniExposed / (_exposed max 1)) toFixed 2],
 				[_key + "Smoke", (_smokes / _n) toFixed 2]
 			];
+			_pairs append ([_units,_key] call BCB_searchPairs);
 			if (_damage) then {
 				_pairs pushBack [_key + "Alive", { alive _x } count _units];
 			};
@@ -222,6 +232,7 @@ private _coverLine = [
 	sleep 0.5;
 } forEach _scenarios;
 
+call BCB_stopSearch;
 BCB_shots = nil;
 BCB_smokes = nil;
 BCB_lastShot = nil;
