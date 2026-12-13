@@ -28,6 +28,8 @@ bcombat_danger_max_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allowed_sides = [west];
 bcombat_allow_smoke_grenades = false;
+// Exercise the engine fallback even on the short halt move. Hop guards cover the direct route under ATTACK.
+bcombat_allow_direct_hop = false;
 bcombat_allow_initiative = false;
 bcombat_allow_halt_cover = false;
 bcombat_cover_mode = 1;
@@ -159,7 +161,6 @@ _leg = [0,0,6.2,false,-1,0,6.2];
 // ============================================================================
 // K1: a cover move under ATTACK runs as a moveTo and arrives
 // ============================================================================
-bcombat_allow_direct_hop = false;
 private _attackers = [_kGrp, 2, 25] call _waitAttackers;
 if (count _attackers < 2) exitWith {
 	["K: the RED subordinates should take an engine ATTACK"] call BCT_fail;
@@ -253,7 +254,6 @@ if (_k2Running) then {
 	// A fire task may take the soldier at once and hold TARGET/AUTOTARGET of its own; the cover move's are back.
 	[!([_k2] call bcombat_fnc_cover_moving) && { _k2 checkAIFeature "MOVE" } && { _k2 checkAIFeature "PATH" } && { ((_k2 getVariable ["bcombat_task", []]) param [1, ""]) != "bcombat_fnc_task_move_to_cover" }, format ["K2 the cover move must be over after preemption (task=%1)", (_k2 getVariable ["bcombat_task", []]) param [1, ""]]] call BCT_assertTrue;
 };
-bcombat_allow_direct_hop = _savedHop;
 
 // ============================================================================
 // K3: halt cover takes a standing ATTACK subordinate to cover
@@ -305,7 +305,6 @@ private _savedPlayerCover = bcombat_allow_player_group_cover;
 BCT_a12PlayerGrp = _hGrp;
 bcombat_fnc_is_player_led = { params [["_u", objNull]]; !isNull _u && { group _u == BCT_a12PlayerGrp } };
 bcombat_allow_player_group_cover = true;
-bcombat_allow_direct_hop = false;
 { [_x] call bcombat_fnc_task_clear; } forEach units _hGrp;
 private _pAttackers = [_hGrp, 1, 15] call _waitAttackers;
 if (count _pAttackers >= 1) then {
@@ -322,7 +321,6 @@ if (count _pAttackers >= 1) then {
 };
 bcombat_fnc_is_player_led = _origPlayerLed;
 bcombat_allow_player_group_cover = _savedPlayerCover;
-bcombat_allow_direct_hop = _savedHop;
 BCT_a12PlayerGrp = nil;
 
 // ============================================================================

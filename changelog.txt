@@ -1,3 +1,11 @@
+Unreleased
+----------
+
+* Cover
+  * **Direct Cover Hops** (`bcombat_allow_direct_hop`, under bCombat > Cover & Stance) are now on by default. Turn the option off to use normal movement for every cover move.
+  * Soldiers can keep their facing on short sideways and backward shifts, carry a running stride into a dash and turn around corners with fewer corrections. Braking accounts for the distance travelled between simulation updates.
+  * A new Move order during braking takes precedence over stopping at cover or starting the next leg.
+
 v1.25
 -----
 

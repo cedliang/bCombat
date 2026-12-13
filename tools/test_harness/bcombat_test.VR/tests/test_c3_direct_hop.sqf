@@ -6,6 +6,7 @@
 //   hop-4: A run that does not begin in time ("no start") brakes and hands over to doMove.
 //   hop-5: A new order mid-hop ends the hop and the cover move, and the soldier follows the order.
 //   hop-6: Preempting the task mid-hop brakes the soldier and gives every override back.
+//   hop-7: A mission Move during braking survives both the arrival Stop and the next leg after a launch.
 
 private _savedDetail = bcombat_degradation_distance;
 private _savedAllowCover = bcombat_allow_cover;
@@ -282,6 +283,44 @@ if ((_u6 distance2D _pPre) >= 0.3) then {
 };
 BCT_c3Trace = nil;
 [(_u6 distance2D _pPre) < 0.3, format ["hop-6 the preempted soldier must stop (drifted %1 m, log=%2)", (_u6 distance2D _pPre) toFixed 2, _u6 getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
+
+// A subordinate would hold on STOP after a whole hop and take a doMove after a launch.
+private _orders = [];
+{
+	private _base = [5500 + 100 * _forEachIndex, 5400, 0];
+	private _leader = [_base vectorAdd [0, 8, 0], 90] call _spawnSubject;
+	_leader disableAI "PATH";
+	private _u = (group _leader) createUnit ["B_Soldier_F", _base, [], 0, "NONE"];
+	_cleanup pushBack _u;
+	_u setDir 90;
+	_u allowFleeing 0;
+	[[_u] call BCT_waitUnitInit, "hop-7 subordinate init"] call BCT_assertTrue;
+	_u setVariable ["bcombat_owner_log", []];
+	_u setVariable ["bcombat_move_to_cover_checktime", time + 60];
+	private _cover = [_base vectorAdd [_x, 0, 0], objNull, 2, createHashMap];
+	[[_u, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [_cover, objNull, "incoming fire"]] call bcombat_fnc_task_set, "hop-7 cover should start"] call BCT_assertTrue;
+	_orders pushBack [_u, _base vectorAdd [7, -12, 0], _x, createHashMap];
+} forEach [7, 22];
+[{
+	{
+		_x params ["_u", "_order", "", "_issued"];
+		private _hop = _u getVariable "bcombat_hop";
+		if (count _issued == 0 && { !isNil "_hop" } && { (_hop get "braking") == "arrived" }) then {
+			_x set [3, _hop];
+			_u doMove _order;
+		};
+	} forEach _orders;
+	(_orders findIf { count (_x select 3) == 0 }) < 0
+}, 9, 0.02] call BCT_waitUntil;
+{
+	_x params ["_u", "_order", "_length", "_hop"];
+	private _followed = [{
+		(_hop getOrDefault ["result", ""]) == "order" && { !([_u] call bcombat_fnc_cover_moving) }
+			&& { currentCommand _u == "MOVE" } && { _u distance2D _order < 9 }
+	}, 7, 0.05] call BCT_waitUntil;
+	[_followed && { [_u] call _restored } && { !([_u, "move"] call bcombat_fnc_owner_holds) },
+		format ["hop-7 %1 m move should yield during braking and follow the new order (cmd=%2 log=%3)", _length, currentCommand _u, [_u] call BCT_ownerEntries]] call BCT_assertTrue;
+} forEach _orders;
 
 [_cleanup] call BCT_cleanup;
 bcombat_degradation_distance = _savedDetail;

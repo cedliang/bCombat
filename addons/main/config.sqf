@@ -443,9 +443,9 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 [
 	"bcombat_allow_direct_hop",
 	"CHECKBOX",
-	["Experimental: Direct Cover Hops", "Run short cover moves over clear open ground as a crouched animated dash instead of a normal doMove (which close fire can freeze in place): up to 12 m in one dash, the initial escape leg of a longer move, or a final snap into cover when stalled. Brakes back to normal movement on obstacles, orders, or wounds."],
+	["Direct Cover Hops", "Soldiers can dash up to 12 m to cover on a clear route, even under close fire. They can also dash at the start or end of a longer move. If the route becomes blocked, they brake and return to normal movement. Turn this off to use normal movement throughout."],
 	_catCover,
-	false,
+	true,
 	1
 ] call CBA_fnc_addSetting;
 

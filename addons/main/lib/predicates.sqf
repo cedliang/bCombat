@@ -291,3 +291,67 @@ bcombat_fnc_is_command_busy = {
 
 	_cmd in ["HIDE", "HEAL", "HEAL SELF", "REPAIR", "REFUEL", "REARM", "SUPPORT", "GET IN", "GET OUT"]
 };
+
+// A dry run can yield before the first animation request. Recheck these permissions at the
+// actual handover as well. Returns [refusal] or ["", mission stance, weapon].
+bcombat_fnc_hop_eligibility = {
+	params ["_unit"];
+
+	if (!bcombat_allow_direct_hop) exitWith { ["disabled"] };
+	if (isNull _unit || { !local _unit }) exitWith { ["remote"] };
+	if (!alive _unit) exitWith { ["dead"] };
+	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { ["not eligible"] };
+	if ([_unit] call bcombat_fnc_hop_active) exitWith { ["already hopping"] };
+	if !([_unit] call bcombat_fnc_can_reposition) exitWith { ["cannot reposition"] };
+	if !(_unit checkAIFeature "ANIM") exitWith { ["animation locked"] };
+	if (damage _unit >= 0.5 || { (_unit getHitPointDamage "hitLegs") >= 0.5 }) exitWith { ["wounded"] };
+
+	private _stance = toUpper (unitPos _unit);
+	if (_stance == toUpper (_unit getVariable ["bcombat_stance", ""])) then { _stance = "AUTO"; };
+	if (_stance == "DOWN") exitWith { ["mission stance"] };
+	private _weapon = currentWeapon _unit;
+	if (_weapon == "" || { !(_weapon in [primaryWeapon _unit, handgunWeapon _unit]) }) exitWith { ["weapon"] };
+	// A ladder, action or mission animation owns the body.
+	if !((toLowerANSI (animationState _unit) select [0, 4]) in ["amov", "aidl"]) exitWith { ["busy animation"] };
+	["", _stance, _weapon]
+};
+
+// A moving soldier carries the old stride into the new animation. A sudden change of gait
+// or direction can take him well outside the cleared lane. Leave the turn to the engine.
+bcombat_fnc_hop_can_join = {
+	params ["_unit", "_to", "_offset"];
+
+	private _velocity = velocity _unit;
+	private _speed = vectorMagnitude _velocity;
+	if (_speed < bcombat_hop_moving_speed) exitWith { true };
+	// Leave one second of travel for the old stride to blend into the run and brake.
+	// On a shorter approach a sprint can carry the soldier through the stop.
+	if (_offset != 0 || { _unit distance2D _to <= _speed }) exitWith { false };
+	private _bearing = _unit getDir _to;
+	// Estimate lateral travel through the turn as radius * (1 - cos angle). Allow a
+	// wider turn at a jog than at a sprint. Check both facing and actual motion.
+	private _alignment = cos (_bearing - getDir _unit) min cos (_bearing - ([0, 0, 0] getDir _velocity));
+	private _radius = _speed / (bcombat_hop_turn_rate * pi / 180);
+	_alignment >= 0.5 && { _radius * (1 - _alignment) <= 0.35 }
+};
+
+// A hop temporarily has MOVE/PATH off. Check the order it inherited both in flight and after braking.
+// A new engine ATTACK can stack over cover and the snapped doMove may finish planning during the hop.
+bcombat_fnc_hop_order_replaced = {
+	params ["_unit", "_hop"];
+
+	if ([_unit] call bcombat_fnc_is_command_busy) exitWith { true };
+	private _cmd = currentCommand _unit;
+	private _preCmd = _hop get "preCmd";
+	if (_cmd == "STOP" && { _preCmd != "STOP" }) exitWith { true };
+	if (_cmd != "MOVE" && { _preCmd != "STOP" }) exitWith { false };
+	(expectedDestination _unit) params [["_pos", []], ["_mode", ""]];
+	if (_preCmd == "STOP" && { _mode == "FORMATION PLANNED" }) exitWith { true };
+	if (_cmd != "MOVE") exitWith { false };
+	if (_preCmd != "MOVE") exitWith { true };
+	private _preDest = _hop get "preDest";
+	private _ownMove = _hop get "ownMoveDest";
+	_mode != "DoNotPlan" && { _preDest isNotEqualTo [] } && { _pos isNotEqualTo [] }
+		&& { _pos distance2D _preDest > 2 }
+		&& { _ownMove isEqualTo [] || { _pos distance2D _ownMove > 2 } }
+};

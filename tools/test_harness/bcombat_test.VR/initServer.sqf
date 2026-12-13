@@ -58,6 +58,7 @@ private _tests = [
 	["test_c3_direct_hop", "tests\test_c3_direct_hop.sqf"],
 	["test_c3_hop_guards", "tests\test_c3_hop_guards.sqf"],
 	["test_c3_hop_extensions", "tests\test_c3_hop_extensions.sqf"],
+	["test_hop_motion", "tests\test_hop_motion.sqf"],
 	["test_cover_slot", "tests\test_cover_slot.sqf"],
 	["test_attack_cover", "tests\test_attack_cover.sqf"],
 	["test_cover_decide", "tests\test_cover_decide.sqf"],
@@ -70,6 +71,7 @@ private _tests = [
 // default suite; a manifest must name them.
 private _bench = [
 	["bench_detour", "bench\bench_detour.sqf"],
+	["bench_hop", "bench\bench_hop.sqf"],
 	["bench_evasive_cover", "bench\bench_evasive_cover.sqf"],
 	["bench_lull", "bench\bench_lull.sqf"],
 	["bench_cover_hold", "bench\bench_cover_hold.sqf"],
