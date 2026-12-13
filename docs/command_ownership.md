@@ -51,6 +51,7 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 | Site | Task / function | Command | Undone by | Outlives the task? |
 | --- | --- | --- | --- | --- |
 | `task.sqf:248` | `task_set` (cover, before spawn) | `setUnitPosWeak "Up"` + `bcombat_stance` | `move_to_cover_cleanup` `:881` (`AUTO`, only if the stance is still `"Up"`) | No |
+| Reactive cover startup | task_move_to_cover | Recheck group, leader and non-formation MOVE against admission before clearing a stop or claiming movement, including an unsettled destination. | A replacement order releases the reservation and travel stance without a movement command. | No |
 | `task.sqf:1132` | `task_move_to_cover` | `disableAI TARGET, AUTOTARGET` (+ saved speed) | `move_to_cover_cleanup` `:879` | No |
 | `task.sqf:1133` | `task_move_to_cover` | `doWatch objNull` | — (clears any watch) | — |
 | `task.sqf:1139-1140` | `task_move_to_cover` | `doMove` cover spot, `forceSpeed 20` | arrival `doStop` `:1180`, or `move_to_cover_cleanup` `doStop` `:876`; speed via `task_ai_state` | — |

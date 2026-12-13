@@ -283,6 +283,10 @@ bcombat_fnc_task_set = {
 	};
 
 	if (_task == "bcombat_fnc_task_move_to_cover") then {
+		// Take the launch baseline after preemption cleanup. Slot 3 belongs to halt.
+		if ((_args param [2, ""]) in ["incoming fire", "hit", "reconsider", "request"]) then {
+			_args = (_args select [0,3]) + [-1, [_unit] call bcombat_fnc_order_snapshot];
+		};
 		private _cover = _args select 0;
 		private _coverPos = _cover select 0;
 		[_unit, _coverPos, _args param [2, "direct"], _args param [3, -1]] call bcombat_fnc_cover_begin;
@@ -1568,6 +1572,14 @@ bcombat_fnc_task_move_to_cover = {
 	private _hopArrival = {
 		params ["_u", "_dest", "_tASL", "_t", "_height"];
 		(_u distance _dest) <= 2.2 && { ([getPosASL _u, _height, _tASL, _u, _t] call bcombat_fnc_close_cover_probe) select 0 }
+	};
+
+	if !(call _isCurrentTask) exitWith {};
+	private _launch = _args param [4, []];
+	if (_launch isNotEqualTo [] && { !([_unit, _launch] call bcombat_fnc_order_intact) }) exitWith {
+		[_unit, "cover", "abandoned", "none", "new order before launch"] call bcombat_fnc_owner_log;
+		[_unit] call bcombat_fnc_cover_blacklist_release;
+		[_unit, _thisScript] call bcombat_fnc_task_self_clear;
 	};
 
 	[_unit] call bcombat_fnc_stop_clear;

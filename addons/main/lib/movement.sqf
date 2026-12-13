@@ -281,6 +281,25 @@ bcombat_fnc_group_halt_state = {
 	[_still && { time - _since >= _settle }, _epoch]
 };
 
+// MOVE can change before expectedDestination settles, including in the scheduler gap.
+bcombat_fnc_order_snapshot = {
+	params ["_unit"];
+	private _cmd = currentCommand _unit;
+	[group _unit, leader _unit, _cmd, if (_cmd == "MOVE") then { expectedDestination _unit } else { [] },
+		[_unit] call bcombat_fnc_is_player_led, assignedTarget _unit]
+};
+
+bcombat_fnc_order_intact = {
+	params ["_unit", "_before", ["_strict", false]];
+	_before params ["_group", "_leader", "_old", "_dest", "_player", "_target"];
+	if (group _unit != _group || { leader _unit != _leader } || { _player != ([_unit] call bcombat_fnc_is_player_led) }) exitWith { false };
+	private _cmd = currentCommand _unit;
+	if (_strict && { _cmd != _old || { assignedTarget _unit != _target } }) exitWith { false };
+	if (_cmd != "MOVE") exitWith { true };
+	if (!_strict && { [_unit] call bcombat_fnc_in_formation }) exitWith { true };
+	_old == "MOVE" && { (expectedDestination _unit) isEqualTo _dest }
+};
+
 bcombat_fnc_player_order_free = {
 	params ["_unit"];
 	private _cmd = currentCommand _unit;

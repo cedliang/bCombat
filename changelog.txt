@@ -1,3 +1,8 @@
+Unreleased
+----------
+
+* A new mission Move issued while a cover task is starting takes precedence over the planned cover move.
+
 v1.25
 -----
 
