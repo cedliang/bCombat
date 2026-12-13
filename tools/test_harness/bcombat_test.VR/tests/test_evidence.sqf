@@ -39,4 +39,81 @@ private _fix = [_u,_raw,_now] call bcombat_fnc_sight_fix;
 _raw set [2,100];
 _raw set [0,false];
 [[_u,_raw,_now] call bcombat_fnc_sight_fix,[100,_pos,1],"new sight does not require group report"] call BCT_assertEqual;
-[[_u]] call BCT_cleanup;
+private _e = [east,[5550,4414,0]] call BCT_spawnUnit;
+_e disableAI "ALL";
+_u setDir 0;
+_u disableAI "FSM";
+_u disableAI "MOVE";
+_u disableAI "FIREWEAPON";
+(group _u) setCombatMode "BLUE";
+[_u] call BCT_waitUnitInit;
+private _sweep = bcombat_fnc_maintenance_tick;
+bcombat_fnc_maintenance_tick = {};
+_u doTarget _e;
+private _observed = [{
+	[_u] call bcombat_fnc_observe_focus;
+	((_u getVariable ["bcombat_last_sight",[]]) param [3,[]]) isNotEqualTo []
+},10] call BCT_waitUntil;
+[_observed,format ["visible focus should qualify %1 %2",assignedTarget _u,_u targetKnowledge _e]] call BCT_assertTrue;
+if (_observed) then {
+	private _original = +(_u getVariable "bcombat_last_sight");
+	_original params ["","","_stamp","_point"];
+	private _goal = [_point select 0,_point select 1,0];
+	{
+		_x params ["_age","_answer"];
+		[[_u,_e,_original,_stamp+_age] call bcombat_fnc_chase_point,_answer,"search lifetime"] call BCT_assertEqual;
+	} forEach [[-0.1,[]],[0,_goal],[10,_goal],[11.99,_goal],[12,[]],[60,[]]];
+	[[_u,_u,_original,_stamp] call bcombat_fnc_chase_point,[],"mismatched actor"] call BCT_assertEqual;
+	isNil {
+		private _spent = +_original;
+		_spent set [5,true];
+		_u setVariable ["bcombat_last_sight",_spent];
+		[_u] call bcombat_fnc_observe_focus;
+		[_u getVariable "bcombat_last_sight",_spent,"same sight cannot rearm"] call BCT_assertEqual;
+		[[_u,_e,_spent,time] call bcombat_fnc_chase_point,[],"consumed sight"] call BCT_assertEqual;
+	};
+	[[{
+		[_u] call bcombat_fnc_observe_focus;
+		private _s = _u getVariable ["bcombat_last_sight",[]];
+		(_s param [2,-1]) > _stamp && {!(_s param [5,true])}
+	},5] call BCT_waitUntil,"newer personal sight rearms"] call BCT_assertTrue;
+	private _other = [east,[5570,4414,0]] call BCT_spawnUnit;
+	_other disableAI "ALL";
+	_u doTarget _other;
+	[[{assignedTarget _u == _other},3] call BCT_waitUntil,"changed focus"] call BCT_assertTrue;
+	[_u] call bcombat_fnc_observe_focus;
+	[(_u getVariable ["bcombat_last_sight",[]]) param [3,[]],[],"switch invalidates old focus"] call BCT_assertEqual;
+	[[_other]] call BCT_cleanup;
+	_u doTarget _e;
+	isNil {
+		_u setVariable ["bcombat_last_sight",+_original];
+		(group _u) ignoreTarget [_e,true];
+		[_u] call bcombat_fnc_observe_focus;
+		(group _u) ignoreTarget [_e,false];
+		_u reveal [_e,4];
+		[_u] call bcombat_fnc_observe_focus;
+		[(_u getVariable ["bcombat_last_sight",[]]) param [3,[]],[],"unignore and boost do not restore sight"] call BCT_assertEqual;
+		private _sides = bcombat_allowed_sides;
+		private _enabled = bcombat_enable;
+		{
+			_u setVariable ["bcombat_last_sight",+_original];
+			bcombat_enable = _x;
+			bcombat_allowed_sides = [east];
+			call bcombat_fnc_maintenance_release_out_of_scope;
+			bcombat_enable = _enabled;
+			bcombat_allowed_sides = _sides;
+			[_u] call bcombat_fnc_observe_focus;
+			[(_u getVariable ["bcombat_last_sight",[]]) param [3,[]],[],"no reuse after disable or exclusion"] call BCT_assertEqual;
+		} forEach [false,true];
+		_u setVariable ["bcombat_last_sight",+_original];
+		_u setVariable ["BIS_fnc_moduleRemoteControl_owner",_e];
+		[_u] call bcombat_fnc_observe_focus;
+		_u setVariable ["BIS_fnc_moduleRemoteControl_owner",nil];
+		[(_u getVariable ["bcombat_last_sight",[]]) param [3,[]],[],"takeover"] call BCT_assertEqual;
+	};
+	_u setVariable ["bcombat_last_sight",+_original];
+	_u setDamage 1;
+	[[{isNil {_u getVariable "bcombat_last_sight"}},2] call BCT_waitUntil,"death retires local sight"] call BCT_assertTrue;
+};
+bcombat_fnc_maintenance_tick = _sweep;
+[[_u,_e]] call BCT_cleanup;

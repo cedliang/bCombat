@@ -99,13 +99,26 @@ bcombat_fnc_can_chase_pos = {
 		&& { (_wp select 3) || { _unit distance2D _pos <= (bcombat_targeting_max_distance select (combatMode _unit == "RED")) } }
 };
 
+// Permission to propose a destination comes only from this observation.
+// A later engine position, error, danger time or boost cannot improve it.
+bcombat_fnc_chase_point = {
+	params ["_unit", "_enemy", "_sight", "_now"];
+	if (count _sight != 6 || { isNull _enemy }) exitWith { [] };
+	_sight params ["_actor", "_group", "_seen", "_point", "", "_spent"];
+	if (_spent || { _actor != _enemy } || { group _unit != _group }
+		|| { _seen <= 0 } || { _seen > _now } || { _now - _seen >= bcombat_target_memory_seconds }
+		|| { count _point != 3 }) exitWith { [] };
+	[_point select 0, _point select 1, 0]
+};
+
 bcombat_fnc_chase_allowed = {
 	params ["_unit", "_target"];
 	bcombat_allow_pursuit
-		&& { [_unit, _target] call bcombat_fnc_search_source_allowed }
+		&& { !isNull _target && { alive _target } && { !captive _target } }
 		&& { assignedTarget _unit == _target }
 		&& { behaviour _unit == "COMBAT" }
 		&& { [_unit] call bcombat_fnc_can_search }
+		&& { [_unit, _target] call bcombat_fnc_is_enemy }
 		&& { canFire _unit }
 		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
 		&& { damage _unit < 0.5 }
@@ -114,15 +127,15 @@ bcombat_fnc_chase_allowed = {
 bcombat_fnc_try_chase_target = {
 	if (canSuspend) exitWith { [bcombat_fnc_try_chase_target, _this] call CBA_fnc_directCall };
 	params ["_unit", "_enemy"];
-
+	private _sight = _unit getVariable ["bcombat_last_sight", []];
+	private _pos = [_unit, _enemy, _sight, time] call bcombat_fnc_chase_point;
+	if (_pos isEqualTo [] || { !local _unit }) exitWith {};
+	if (_unit distance2D _pos <= 2) exitWith { _sight set [5, true]; };
 	if !([_unit, _enemy] call bcombat_fnc_chase_allowed) exitWith {};
 	if (random 100 <= (_unit getVariable ["bcombat_suppression_level", 0])) exitWith {};
 	if ([_unit, _enemy] call bcombat_fnc_is_visible) exitWith {};
-	private _order = [_unit] call bcombat_fnc_order_snapshot;
-	private _pos = _unit getHideFrom _enemy;
-	if (_pos isNotEqualTo [0, 0, 0] && { [_unit, _pos] call bcombat_fnc_can_chase_pos }) then {
-		[_unit, [_pos select 0, _pos select 1, 0], _enemy, _order] call bcombat_fnc_move_team;
-	};
+	if !([_unit, _pos] call bcombat_fnc_can_chase_pos) exitWith {};
+	[_unit, _pos, _enemy, [_unit] call bcombat_fnc_order_snapshot, _sight select 2] call bcombat_fnc_move_team;
 };
 
 bcombat_fnc_try_cqb_radar = {

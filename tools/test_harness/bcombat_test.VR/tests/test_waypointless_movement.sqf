@@ -48,6 +48,9 @@ private _ready = [{
 		&& { _leader findNearestEnemy _leader == _shooter } && { [_free] call bcombat_fnc_in_formation }
 }, 6, 0.05] call BCT_waitUntil;
 [_ready,format ["chase setup cmd=%1 plan=%2 target=%3",currentCommand _leader,expectedDestination _leader,assignedTarget _leader]] call BCT_assertTrue;
+// Hold the remembered point fixed in this follower-only test. Real sight
+// capture and loss run in test_contact_loss.
+_leader setVariable ["bcombat_last_sight",[_shooter,_grp,time,eyePos _shooter,1,false]];
 [_leader, _shooter] call bcombat_fnc_try_chase_target;
 [(_free getVariable ["bcombat_debug_last_move", []]) param [0, ""], "follow chase", "a free formation follower should accompany its pursuing leader"] call BCT_assertEqual;
 [currentCommand _stopped, "STOP", "a chase should preserve a follower's STOP order"] call BCT_assertEqual;

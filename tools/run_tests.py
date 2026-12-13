@@ -109,7 +109,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_t9_suppression": 38.0,
     "test_fire_pause": 31.0,
     "test_cover_hold": 27.0,
-    "test_evidence": 2.0,
+    "test_evidence": 8.0,
     "test_contact_loss": 20.0,
     "test_chase_orders": 6.0,
     "test_hearing_evidence": 22.0,

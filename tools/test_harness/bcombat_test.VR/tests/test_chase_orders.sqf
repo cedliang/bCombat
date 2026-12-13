@@ -20,6 +20,9 @@ _ordered doMove _move;
 	_x params ["_u","_e"];
 	[assignedTarget _u == _e && {_u findNearestEnemy _u == _e},"supplied assignment and nearest agree"] call BCT_assertTrue;
 	[_u,_e] call bcombat_fnc_try_chase_target;
+	[isNil {_u getVariable "bcombat_debug_last_move"},"scripted knowledge alone cannot launch pursuit"] call BCT_assertTrue;
+	_u setVariable ["bcombat_last_sight",[_e,group _u,time,eyePos _e,1,false]];
+	[_u,_e] call bcombat_fnc_try_chase_target;
 	diag_log text format ["assigned order %1 command=%2 plan=%3 issue=%4 raw=%5",_forEachIndex,currentCommand _u,expectedDestination _u,
 		_u getVariable ["bcombat_debug_last_move",[]],_u targetKnowledge _e];
 } forEach _cases;
@@ -30,6 +33,7 @@ diag_log text format ["after sweep order %1 physical %2",expectedDestination _or
 [isNil {_ordered getVariable "bcombat_debug_last_move"},"sweep must preserve Move"] call BCT_assertTrue;
 [((expectedDestination _ordered) select 0) distance2D _move < 2,"west order survives sweep"] call BCT_assertTrue;
 private _stop = (_cases select 1) select 0;
+[(_stop getVariable ["bcombat_debug_last_move",[]]) param [0,""],"chase","free observer issued"] call BCT_assertEqual;
 doStop _stop;
 [[{ currentCommand _stop == "STOP" },3] call BCT_waitUntil,"stop delivered"] call BCT_assertTrue;
 [[_stop] call bcombat_fnc_can_search,"no voluntary search under STOP"] call BCT_assertFalse;
@@ -44,5 +48,36 @@ isNil {
 };
 [[{ currentCommand _fresh == "MOVE" && {((expectedDestination _fresh) select 0) distance2D _south < 2}
 	&& {_fresh distance2D _south < 41} },8] call BCT_waitUntil,"fresh order should progress through recovery check"] call BCT_assertTrue;
-[_all + [_fresh]] call BCT_cleanup;
+// Replay the last guard, changing only the screened actor and current report.
+// Suppress movement between cases by issuing and inspecting in one frame.
+private _pair = [[3250,2770,0]] call BCT_screened;
+_pair params ["_observer","_actor"];
+_observer reveal [_actor,4];
+_observer doTarget _actor;
+[[{assignedTarget _observer == _actor && {_observer findNearestEnemy _observer == _actor}},4] call BCT_waitUntil,"replay assignment"] call BCT_assertTrue;
+private _goal = [3250,2804,0];
+private _point = ATLToASL _goal;
+private _order = [_observer] call bcombat_fnc_order_snapshot;
+isNil {
+	private _stamp = time;
+	private _slot = [_actor,group _observer,_stamp,_point,1,false];
+	_observer setVariable ["bcombat_last_sight",_slot];
+	{
+		_actor setPosATL [3250,2770+_x,0];
+		_observer reveal [_actor,4];
+		[[_observer,_actor,_slot,time] call bcombat_fnc_chase_point,_goal,"no hidden range or boost feedback"] call BCT_assertEqual;
+		[_observer,getPosATL _actor,_actor,_order,_stamp] call bcombat_fnc_move_team;
+		[isNil {_observer getVariable "bcombat_debug_last_move"},"forged destination rejected"] call BCT_assertTrue;
+	} forEach [90,75,110,60];
+	[_observer,_goal,_actor,_order,_stamp-1] call bcombat_fnc_move_team;
+	[_slot select 5,"stale dispatch cannot spend a newer observation"] call BCT_assertFalse;
+	_observer setUnitCombatMode "GREEN";
+	[_observer,_goal,_actor,_order,_stamp] call bcombat_fnc_move_team;
+	[_slot select 5,"unit hold fire veto"] call BCT_assertFalse;
+	_observer setUnitCombatMode "YELLOW";
+	_observer doMove [3200,2770,0];
+	[_observer,_goal,_actor,_order,_stamp] call bcombat_fnc_move_team;
+	[isNil {_observer getVariable "bcombat_debug_last_move"},"replacement at dispatch"] call BCT_assertTrue;
+};
+[_all + [_fresh] + _pair] call BCT_cleanup;
 call BCT_endEvidence;

@@ -17,6 +17,8 @@ BCB_emit = {
 	[_row get "seen",1,"personal sight before loss"] call BCT_assertEqual;
 	[_row get "fork",1,"physical fork behind wall"] call BCT_assertEqual;
 	[_row get "capture",1,"assignment sampled while movement locked"] call BCT_assertEqual;
+	[_row get "issues",1,"one issue after sight loss"] call BCT_assertEqual;
+	[_row getOrDefault ["fromSample",-1],0,"issued fixed observation despite drift"] call BCT_assertEqual;
 	[_row get "shots",0,"quiet scene"] call BCT_assertEqual;
 	diag_log text format ["walk %1 %2",_i,_row];
 };
