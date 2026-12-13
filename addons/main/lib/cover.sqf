@@ -164,6 +164,7 @@ bcombat_fnc_cover_slot_cost = {
 // metre a candidate lies closer to the threat is scaled by (1 - d); along the soldier's heading, a candidate earns
 // d * bcombat_cover_forward_weight per metre gained (up to bcombat_cover_forward_cap metres) and costs
 // d * bcombat_cover_back_weight per metre lost. At d = 0 the term is the old "-2 per metre closer".
+bcombat_cover_soft = 18;
 bcombat_cover_hard_low = 45;
 bcombat_cover_hard_full = 55;
 bcombat_cover_approach_bonus = 8;
@@ -197,7 +198,7 @@ bcombat_fnc_cover_score = {
 	private _base = if (_class == "hard") then {
 		[bcombat_cover_hard_low, bcombat_cover_hard_full] select (_heightClass == "full")
 	} else {
-		18
+		bcombat_cover_soft
 	};
 	private _travelDist = _unitASL distance2D _candASL;
 	private _deltaZ = abs ((_candASL select 2) - (_unitASL select 2));

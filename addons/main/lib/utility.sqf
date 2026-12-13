@@ -104,6 +104,37 @@ bcombat_fnc_cover_press_score = {
 	(_terms get "drive") + (_terms get "bold") + (_terms get "alert") + (_terms get "commitment") + (_terms get "pressure")
 };
 
+// A screen only replaces part of the open risk over the next 20 seconds.
+// The eight useful seconds include bloom delay and misses in stationary trials.
+bcombat_smoke_window = 20;
+bcombat_smoke_useful = 8;
+bcombat_smoke_cost = 8;
+
+bcombat_fnc_cover_smoke_bound = {
+	params ["_press"];
+	private _open = _press get "pressure";
+	(_press get "drive") + (_press get "bold") + (_press get "alert") + _open
+		+ bcombat_smoke_useful / bcombat_smoke_window * (bcombat_cover_soft - _open) - bcombat_smoke_cost
+};
+
+// Return signed terms and the effective fraction separately. Never borrow
+// commitment from Press or the route credit from a competing move.
+bcombat_fnc_cover_smoke_terms = {
+	params ["_press", "_exposure", "_speed", "_ready", "_line"];
+	private _goal = (_press get "drive") + (_press get "bold") + (_press get "alert");
+	private _open = _press get "pressure";
+	private _delay = [4,1] select _ready;
+	private _motion = 1 - ([_speed,0,3] call bcombat_fnc_utility_ramp);
+	private _q = _exposure * _motion * ((bcombat_smoke_useful - (_delay - 1)) max 0) / bcombat_smoke_window;
+	private _terms = createHashMapFromArray [
+		["objective", _goal], ["pause", -_goal * _delay / bcombat_smoke_window], ["open", _open],
+		["screen", _q * (bcombat_cover_soft - _open)],
+		["sight", [0, -_q * bcombat_cover_fight_engage_bonus] select _line], ["switch", -bcombat_smoke_cost]
+	];
+	private _total = _goal + (_terms get "pause") + _open + (_terms get "screen") + (_terms get "sight") - bcombat_smoke_cost;
+	[_total, _terms, [_q, _exposure, _motion, _delay, _line]]
+};
+
 bcombat_fnc_cover_press_utility = {
 	params ["_unit", "_drive", "_pressure"];
 	private _terms = [
