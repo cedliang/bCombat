@@ -28,6 +28,7 @@ BMD_ownership = {
 // Benchmark chest ray plus a separate eye ray. A different blocker is not credited to a fixture wall.
 BMD_protection = {
 	params ["_u","_enemies","_walls"];
+	if (isNull (_enemies select 0)) exitWith { [false,false,false,false,-1] };
 	private _torso = (getPosASL _u) vectorAdd [0,0,[1.0,0.35] select (stance _u == "PRONE")];
 	private _blocked = [true,true];
 	private _wall = [true,true];

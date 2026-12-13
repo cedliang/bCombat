@@ -555,6 +555,33 @@ def low_trial(a):
     return result
 
 
+def attack_order(a):
+    """The active command can cover a second command. Require a matching plan to credit a Move."""
+    start, = a.by["departure"]
+    cut, = a.by["cut"]
+    order, = a.by["order"]
+    assert 16<=cut.t<16.3
+    if not a.by["s"]:
+        return dict(i=a.i, requested=order.v[0], cmd=start.v[2][0], held=start.v[3][2],
+                    beforeCut=cut.v[2][0], endCmd=a.end.v[2][0], endHeld=a.end.v[3][2],
+                    closeToGoal=dist(a.end.v[0],a.goal)<1.5)
+    commands = [e for e in a.by["command"] if e.t>=start.t]
+    after = [e for e in a.samples if e.t>=start.t]
+    plan = first(after,lambda e:plan_matches(e.v[2],a.goal))
+    gain = first(after,lambda e:plan and e.t>=plan.t and dist(start.v[0],a.goal)-dist(e.v[0],a.goal)>=3)
+    visit = first(after,lambda e:plan and e.t>=plan.t and dist(e.v[0],a.goal)<1.5)
+    releases = [e for e in a.phases("released") if e.t>=start.t]
+    unmasked = first(after,lambda e:e.t>=cut.t and e.v[2][0] not in ("ATTACK","ATTACKFIRE","ATTACK AND FIRE"))
+    return dict(i=a.i, requested=order.v[0], cmd=start.v[2][0], held=start.v[3][2], trigger=start.v[3][3],
+                immediate=order.v[1][0], beforeCut=cut.v[2][0], heldAtCut=cut.v[3][2],
+                during=[e.v[0] for e in commands if e.t<cut.t], later=[e.v[0] for e in commands if e.t>=cut.t],
+                cut=cut.t, after=unmasked.v[2][0] if unmasked else None,
+                movedAt=plan.t if plan else None, gain=gain.t if gain else None, visit=visit.t if visit else None,
+                advance=round(dist(start.v[0],cut.v[0]),3), end=round(dist(a.end.v[0],a.goal),3),
+                endCmd=a.end.v[2][0], endHeld=a.end.v[3][2], closeToGoal=dist(a.end.v[0],a.goal)<1.5,
+                releases=[[e.t,e.v[0][4],e.v[0][-1]] for e in releases])
+
+
 def summary(m):
     result = dict(run=m.run,case=m.case,fixture=m.meta["fixture"][:8],cost=m.cost,**m.endpoints())
     if m.scene=="lull" and m.meta["fixture"].startswith("6821ca1"):
@@ -570,6 +597,9 @@ def summary(m):
             assert all(row[3] for row in state), "COVER still locked"
         if all(len(row)>8 for row in state):
             assert all(row[8]==0 for row in state), "shot in warm-up"
+        if m.case.startswith("stack"):
+            result["orders"] = [attack_order(a) for a in m.actors]
+            assert sum(r["requested"] for r in result["orders"])==2
         if all(a.label=="low" for a in m.actors):
             result["low"] = [low_trial(a) for a in m.actors]
         result.update(warm=sum(r[2] and r[3]>=0 and r[4] for r in m.warm),
@@ -632,6 +662,8 @@ def main():
                     rows = sweeps(a)
                 elif m.scene=="wall":
                     rows = [wall(a)]
+                elif m.case.startswith("stack"):
+                    rows = [attack_order(a)]
                 elif m.scene=="window":
                     rows = [opening(a)]
                 else:

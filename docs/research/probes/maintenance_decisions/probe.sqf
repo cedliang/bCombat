@@ -4,9 +4,11 @@ call compile preprocessFileLineNumbers "bench\helpers.sqf";
 call compile preprocessFileLineNumbers "bench\recovery.sqf";
 (_case splitString "_") params ["_scene", "_setting", "_level"];
 BMD_preWatch = _scene == "watch";
+BMD_stack = _scene in ["stack","stackRev"];
+BMD_replace = if (_scene == "stack") then { [0,2] } else { [1,3] };
 BMD_low = _scene in ["low","lowRev"];
 BMD_long = if (BMD_low) then { [[0,3],[1,2]] select (_scene == "lowRev") } else { [] };
-BMD_steady = BMD_low || { _scene in ["ready","watch"] };
+BMD_steady = BMD_stack || { BMD_low } || { _scene in ["ready","watch"] };
 if (BMD_steady) then { _scene = "window" };
 BMD_scene = _scene;
 BMD_subjects = [];
@@ -50,6 +52,16 @@ if (BCT_currentFailures isNotEqualTo []) exitWith { false };
 	_x params ["_u", "_enemies", "_walls", "_base", "_goal", "_label"];
 	if (_scene in ["window","lull"]) then { [_u] call BCB_trackShots };
 	if (_level != "plain") then {
+		if (BMD_stack) then {
+			(group _u) addEventHandler ["CommandChanged", {
+				params ["_grp",["_new",""]];
+				private _actor = leader _grp;
+				if (BMD_live && { !isNull _actor }) then {
+					[_actor,"command",[if (_new isEqualType "") then { _new } else { typeName _new },
+						[_actor] call BMD_plan,[_actor] call BMD_ownership,[_actor] call BMD_xy]] call BMD_record;
+				};
+			}];
+		};
 		_u addEventHandler ["FiredMan", {
 			params ["_u", "_w"];
 			BCB_lastShot set [netId _u, time];
@@ -58,7 +70,7 @@ if (BCT_currentFailures isNotEqualTo []) exitWith { false };
 				[_u] call BMD_xy, netId assignedTarget _u, netId getAttackTarget _u,
 				if (BMD_scene == "window") then {
 					private _e = (((BMD_subjects select (_u getVariable "BMD_id")) select 1) select 0);
-					[_u,"VIEW",_e] checkVisibility [eyePos _u,aimPos _e]
+					if (isNull _e) then { -1 } else { [_u,"VIEW",_e] checkVisibility [eyePos _u,aimPos _e] }
 				} else { -1 }]] call BMD_record;
 		}];
 	};
@@ -102,6 +114,7 @@ if (_scene == "window") then {
 };
 private _closed = false;
 private _allClosed = false;
+private _withdrawn = false;
 private _shut = {
 	params ["_late"];
 	{
@@ -161,8 +174,22 @@ while { time - BMD_start < _window } do {
 		{
 			_x params ["_u","","","","_goal"];
 			[_x,"departure"] call BMD_sample;
-			_u doMove _goal;
+			private _replace = !BMD_stack || { _forEachIndex in BMD_replace };
+			if (_replace) then { _u doMove _goal };
+			if (BMD_stack) then {
+				[_u,"order",[_replace,[_u] call BMD_plan,[_u] call BMD_ownership]] call BMD_record;
+			};
 		} forEach BMD_subjects;
+	};
+	if (BMD_stack && { !_withdrawn && { _elapsed >= 16 } }) then {
+		_withdrawn = true;
+		private _opponents = [];
+		{
+			[_x,"cut"] call BMD_sample;
+			_opponents append (_x select 1);
+		} forEach BMD_subjects;
+		BMD_units = BMD_units - _opponents;
+		[_opponents] call BCT_cleanup;
 	};
 	if (_scene in ["group","route"] && { !_moved && { _elapsed >= 24 } }) then {
 		_moved = true;
@@ -204,6 +231,9 @@ BMD_live = false;
 	count BMD_cost, if (BMD_cost isEqualTo []) then {0} else {selectMax BMD_cost}] call BCR_log;
 [call _settings isEqualTo _config, "settings changed"] call BCT_assertTrue;
 [BMD_foreign == 0, "foreign nearest enemy"] call BCT_assertTrue;
+if (BMD_stack) then {
+	[_withdrawn && { BMD_subjects findIf { !isNull ((_x select 1) select 0) } < 0 }, "opponent withdrawal"] call BCT_assertTrue;
+};
 [_scene] call BCB_endIsolationCheck;
 [BMD_units] call BCT_cleanup;
 { deleteVehicle _x } forEach BMD_objects;

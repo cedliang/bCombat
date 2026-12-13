@@ -96,6 +96,7 @@ switch (BMD_scene) do {
 			private _label = if (BMD_low) then { "low" } else {
 				["side","low","attack",["stop","rear"] select BMD_steady] select _t
 			};
+			if (BMD_stack) then { _label = "attack" };
 			private _wall = if (_label == "low") then {
 				["Land_CncBarrier_F",_base vectorAdd [0,5,0]] call BMD_wall
 			} else {
