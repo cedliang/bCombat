@@ -1,17 +1,17 @@
 # bCombat decision roadmap
 
-**Active roadmap · 14 December 2026 · Master through `25f808d` · Latest release v1.25 (`527e4d9`)**
+**Active roadmap · 14 December 2026 · Master through `ce0a301` · Latest release v1.25 (`527e4d9`)**
 
-**Playtest [P2](#p2) against master first.** Keep the candidate fixed while checking movement after pressure eases, route edits, scouts and brief encounters. The [P4 investigation](research/maintenance_decisions.md) can run independently on that same candidate. Start [P3](#p3) on the accepted gameplay after P2. Keep one implementation in flight at a time where decisions share state.
+**Finish the [P2](#p2) playtest against master.** Keep the candidate fixed while checking movement after pressure eases, route edits, scouts and brief encounters. Start [P3](#p3) on the accepted P2 gameplay. Then recheck the [P4 findings](#p4) before changing Halt Cover.
 
 The maintainer playtested the combined smoke and cover decisions with Direct Cover Hops and approved the merge. Preserve that feel as decisions expand. Focus on moments when a soldier has several reasonable options at once. A soldier who stays behind a wall, continues to engage and rejoins when ordered can be doing everything right.
 
 | Order | Decision | State |
 | --- | --- | --- |
 | [P1](#p1) | Smoke, move now or carry on | Merged |
-| [P2](#p2) | What evidence still justifies action after contact changes | Awaiting playtest |
+| [P2](#p2) | What evidence still justifies action after contact changes | Playtest in progress |
 | [P3](#p3) | Which contact offers a useful response | Planned after P2 |
-| [P4](#p4) | What to do during a halt or lull | Investigation ready · design after P3 |
+| [P4](#p4) | What to do during a halt or lull | Investigation complete · recheck after P3 |
 | [P5](#p5) | Which position and posture work together | Proposed |
 
 Use the [project charter](../AGENTS.md#1-charter-what-bcombat-is-and-is-not) and [planning workflow](AGENTS.md). Read the decision model, then the relevant item and its code. The [checkpoint archive](checkpoint_roadmap_2026_12.md) is available for specific prior experiments. This document is sufficient to start planning without reading it.
@@ -98,7 +98,7 @@ Compare `codex/perceived_evidence_impl` at `c4c1926` (tested gameplay and fixtur
 
 **Decision.** Keep the order protections. A retry to the identical group goal defeated later route edits in [controlled trials](https://github.com/cedliang/bCombat/blob/c4c192626997d7969818e45b014b2ad421cff423/docs/plans/perceived_evidence.md#what-accounts-for-the-slower-advance). No separate recovery rewrite is scheduled. Return a reproducible lost order, stranded member, unjustified pursuit or material response regression to the P2 owner on `codex/perceived_evidence_impl`. Isolate it against master before changing policy. Distinguish pre-existing missed alternatives from regressions caused by removing the scan.
 
-Record observations and untested cases in the branch's `docs/plans/perceived_evidence.md`. On approval, integrate the candidate, replace this section with the outcome and a local link to that record, and retain the current P3 plan and P4 investigation.
+Record observations and untested cases in the branch's `docs/plans/perceived_evidence.md`. On approval, integrate the candidate, replace this section with the outcome and a local link to that record, and retain the P3 plan and staged P4 scope.
 
 ### P3
 
@@ -110,19 +110,23 @@ Preserve event effects. Compare eligible responses with continuing the present a
 
 ### P4
 
-**What to do during a halt or lull**
+**What to do during a halt or lull** · [Completed investigation](research/maintenance_decisions.md) · [Replay instructions](research/probes/maintenance_decisions/README.md)
 
-Maintenance tries several activities in sequence. A successful early request can close the decision for everything that follows. There is no reason to combine actions that never compete. In particular, a halted squad and a moving formation normally admit different cover triggers.
+**Recheck after P3.** The investigation used P2 candidate `c4c1926`. Changes to attention or task timing can remove a choice before maintenance runs. Preserve the original replay pins. On the accepted build, [repeat the decisive cases](research/maintenance_decisions.md#recheck-before-design-or-adoption) with a separately pinned fixture. Recheck sooner if P2 corrections affect the measured paths. Record both stages in one implementation plan when design starts.
 
-**[First investigation](research/maintenance_decisions.md) can start during P2 playtesting.** Use the pinned candidate, with its restricted recovery and pursuit. Distinguish waiting in shelter, a useful activity and a missed opportunity. Measure overlapping eligibility before any proposal can change the answer. Validate the decisive cases again after P3 before committing to a design.
+#### P4a
 
-One [reproduced case](plans/direct_hop_smoothness.md#a-second-move-after-an-order) starts after the soldier finishes a Move past a wall. The wall still screens him. Halt Cover can send him back towards it because it is too far away to count as close cover. This occurs with ordinary travel and direct hops.
+**Compare staying sheltered with moving.** In the [completed Move case](research/maintenance_decisions.md#a-second-move-with-no-new-protection), all eight soldiers ordered 6.35 m behind a wall moved again with Halt Cover enabled, despite continuous screening. None moved again with it disabled. At 8 m the search found no destination. Conversely, [exposed members](research/maintenance_decisions.md#where-leaving-the-slot-helped) gained the full 14 measured seconds of protection by relocating.
 
-**Proposed scope.** If only the wall case holds up, address the value of staying here first. If several activities compete, reuse the common comparison and the eligibility and evidence work from P2 and P3. Offer remaining active here, continuing the existing plan and moving to a better position. Price the actual advantage of the new position over the current one, including lost time and distance from the formation slot. Preserve halt admission, the group halt epoch, the threat-driven hold and its release rules. Keep deliberate waiting available when nothing improves the situation.
+Start with ordinary [Halt Cover](../addons/main/lib/halt.sqf). Give the current position credit for effective shelter against the perceived threat, including screening beyond the close-cover probe. Compare the additional benefit of each eligible destination with travel time, exposure and displacement from the slot. Leave the shared arrival and proximity checks unchanged. Repeat both wall depths, the exposed control and both leader departures. Preserve useful moves and measure actual member progress after release.
 
-Extend the comparison to initiative options only once their outcomes can be scored in the same units. Reuse existing execution and preemption. Keep urgent reactions on their own timing. Do not introduce a group planner or a general scheduler as part of this work.
+#### P4b
 
-**What would justify shipping.** Verify that changing proposal enumeration cannot change a non-tied winner. Check the leader moving off, player Stop and Move orders, a stalled engine attack, a formation member already sheltered and a new incoming event mid-decision. Compare idle time with knowledge, exposure, task switches, repeated short moves, distance from formation and time to rejoin. Preserve useful stationary activity.
+**Include useful stationary activity if the conflict persists.** In [seven controlled choices](research/maintenance_decisions.md#how-many-decisions-really-had-two-options), Halt took the task slot before initiative every time. Two soldiers missed the opening and five used it from the new position. [Team fights](research/maintenance_decisions.md#ordinary-team-lulls) yielded no verified conflict in eight offers, with three uncertain. Recheck short and long openings, native activity with both features off, and ordinary team lulls. If only the shelter case survives, stop at P4a.
+
+At a free halt, value staying and acting from a permitted posture together. Compare that plan with waiting and relocating over the same interval. Account for time to benefit without assuming when the opening will close. Leaving Arma in control can win without requesting a task. Keep bursts, shifts, hand-back, pursuit, recovery and Contact Cover outside this change.
+
+**Checks for both stages.** Preserve orders, permissions, halt epoch, owner, release rules and urgent preemption. Separate the cost of an actual search or attempt from evaluating a proposal. Reverse enumeration and verify the same non-tied winner. Check owned and mission stops, ATTACK, a replacement Move and an intervening reaction. Observe protection, missed openings, task switches and physical rejoin. [Idle time alone](research/maintenance_decisions.md#what-happened-after-an-idle-check) can hide useful waiting or activity.
 
 Start with `test_halt_cover`, `test_halt_player_squad`, `test_initiative`, `test_ownership_fight` and `test_cover_hold`. Compare `bench_halt_cover`, `bench_lull`, `bench_advance` and `bench_attack`.
 
