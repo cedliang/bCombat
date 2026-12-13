@@ -1,14 +1,14 @@
 # Benchmark and test reliability
 
-[Research queue](README.md) · Started 2026-12-13 · v1.25 at `527e4d9` · Supports [measurement](../decision_roadmap.md#4-supporting-work)
+[Research queue](README.md) · 14 December 2026 · v1.25 at `527e4d9` · [Observers](probes/reliability/) through `7775a06` · Supports [measurement](../decision_roadmap.md#4-supporting-work)
 
 ## Answer
 
-One four-lane live comparison is weak evidence for this fixture. The same v1.25 release differed by −10.5 to +20.5 shots per subject over 30 s in 16 paired starts. In half the pairs the sign could be reversed by omitting one index on both sides. The controlled order endpoint succeeded in 125/128 lanes. It has little room to measure improvement. Isolated attack-cover assertions failed in 3/16 clean missions. Keep failures and diagnose the movement before attributing them to a test neighbour or the host.
+One four-lane live comparison is weak evidence for this fixture. The same v1.25 release differed by −10.5 to +20.5 shots per subject over 30 s in 16 paired starts. In half the pairs the sign could be reversed by omitting one index on both sides. The controlled order endpoint succeeded in 125/128 lanes. It has little room to measure improvement. Isolated attack-cover assertions failed in 3/16 clean missions. Keep failures and diagnose the movement before attributing them to a test neighbour or the host. Confidence is high in these counterexamples on this host, lower in the precise rates. [One trace](#controller-observations) shows over 22 m lost without even one mismatching plan at the controller. [Two other traces](#endpoint-diagnostic) separate a near miss from a visit followed by departure.
 
 ## Question and scope
 
-**In progress.** Which changes would be large compared with same-build variation? Are the intermittent failures seen in older runs reproducible in isolation?
+Which changes would be large compared with same-build variation? Are the intermittent failures seen in older runs reproducible in isolation?
 
 If the controlled lanes are nearly deterministic, live combat may still vary by more than a typical code change. A single lane might dominate a four-trial mean. Consecutive servers using the same executable may differ systematically by launch position. An assertion failure might record invalid setup, an unfavourable engine outcome or a script error. Do not assume an earlier failure was spurious based on a later pass.
 
@@ -74,6 +74,8 @@ For groups of 3, 6 and all sampled pairs, draw 20,000 samples with replacement f
 As a separate scale check, if independent pair differences had stable normal noise with the observed SD, a constant shift of roughly `(1.96 + 0.84) × SD / sqrt(pair count)` would put the mean 0.84 standard errors beyond a two-sided 5% cutoff, about 80% detection under that model. Treat this as a planning approximation with uncertain spread. It cannot resolve an improvement above a ceiling and is unreliable for sparse events or skewed samples. No universal repeat count follows.
 
 ## Results
+
+The complete study used 88/88 completed dedicated missions, including the failures. 48 primary, 8 after another test, 8 scripted-only, 8 with the controller observer, 4 initial audit controls and 12 additional endpoint diagnostics. The collected diagnostics contained only the known startup messages and the CBA empty-settings notice in the two intentional default-setting missions. All 87 monitored workers ran serially, with only one scheduler slot observed. Research checkout refs were `4ae954f`, `b9380ef`, `00ca60b` and `7775a06`, including the accompanying observer changes in development. The tests and benchmark sources remained those of v1.25.
 
 ### Primary launches
 
@@ -159,9 +161,21 @@ python3 "$p/reliability/summary.py" "$d"
 
 Use equal-tailed 95% binomial limits for a binary **mission** result such as any endpoint miss or any test failure, inverting each 2.5% tail. This assumes the launches are independent and exchangeable within a condition. These are not limits for a lane failure probability. Side effects, drift or serial dependence would invalidate that model.
 
+The four scripted-only pairs (`a0c60743`, `686f0138`, `7c2b14b4`, `b37adc28`) completed in 29.7–30.4 s per worker. 31/32 endpoints passed. One failure in 8 missions (95% mission limits 0.3–52.7%), in A of the last pair, trial 0, with 7.3 m moved, a cover task observed and protection sampled at 4.1 s. That one lane drove a 0.70 m A/A gap in mean displacement. Omitting that pair changes +0.15 m overall to −0.033 m. Endpoint misses do occur without the earlier live scenario. Whether the frequency changes remains open.
+
+After `test_suppression_fsm` passed, attack cover passed in 7/8 fresh missions. Worker IDs in order were `70df5384`, `e6a81467`, `dc67db35`, `a243c648`, `96d42c4b`, `6cdc42d1`, `d73bfa6d`, `fe1071ea`. Attack segment 42–51 s from predecessor pass to suite end, whole workers 64.5–74.5 s. One failure (95% limits 0.3–52.7%). With these denominators the study cannot confirm or exclude the higher rate after a predecessor in earlier runs.
+
+The second mission with the predecessor, `e6a81467`, failed **K2**. After `test_suppression_fsm` passed, the subsequent attack test established a running move in the requested direction with a matching plan. Issued 23.979, first retry 28.907. At 29.740 the owner logged `doStop` for interruption and `doFollow anchor` on release. The stock three-second check found no qualifying stop or turn. At 32.7 s there were 10.2 m left. Eight samples through 35.7 read ATTACK with 0.0 m plan error while distance fell to 2.1 m, then the arrival predicate fired (1.5 m displayed). This failed both movement checks in one mission. The cleanup was recorded. Motion towards the old point continued. The trace cannot distinguish a surviving move from resumed activity selecting the same direction.
+
 ### Endpoint diagnostic
 
-The first two stock misses each showed 9.9 m of displacement for a 10 m order. Possible explanations include an offset path, a visit followed by movement away, an earlier failure to hand back the order or a difference between sampled position and the final predicate. Add final position relative to the order, the closest sample and time, last sampled visit, speed and final reported plan to the supplementary `--case audit` readings. Keep the two-scenario order and stock settings. Search up to eight more diagnostic pairs for two independent missions showing a miss. Use this for classification only. Do not estimate a rate from the stopping sample. The reader also reconstructs the reported displacement from start and end and checks agreement at the distance threshold.
+The first two stock misses each showed 9.9 m of displacement for a 10 m order. Possible explanations include an offset path, a visit followed by movement away, an earlier failure to hand back the order or a difference between sampled position and the final predicate. Add final position relative to the order, the closest sample and time, last sampled visit, speed and final reported plan to the supplementary `--case audit` readings. Keep the two-scenario order and stock settings. Search up to eight more diagnostic pairs for two independent missions showing a miss. Use this for classification only. Do not estimate a rate from the stopping sample. The reader also reconstructs the reported displacement from start and end and checks agreement at the distance threshold. Repeat the stock-setting `--case audit` command above with separate ledger names and inspect each with `readings.py`. Use `visit`, `closest`, `last_visit`, `end_m`, `end_xy` and `end_reached` together. Plan error −1 means no usable planned point. The extended pilot initially computed the geometric distance to an unused zero vector in `DoNotPlan`. The reader suppresses that value and the retained observer guards it directly.
+
+In `0ae69dea`, A, trial 2, the subject started with MOVE at 10 m and acquired a cover hold. After `doMove prior move` on release, the first matching plan was sampled at 11.672 s. Closest 1.584 m at 16.010 s. End at 20.013 s, 1.588 m from goal, offset [+1.573,+0.217] m, speed zero, no current command and `DoNotPlan`. No visit within 186 samples (largest step .135 s). The observed 9.9 m displacement and missed endpoint are compatible with a hand-back followed by a lateral shortfall. The instrumented copy shows how this can happen. The unobserved trajectories of the three stock misses remain unknown.
+
+The second independent case, `e0904b60`, A, trial 0, followed the same setup, hold and hand-back. First matching plan at 11.566 s. **Visited** at 15.572 s, closest 1.233 m at 15.773, last sampled visit 16.274. By 20.017 it was 2.189 m away with offset [−1.685,+1.398] m, `DoNotPlan`, no current command and 8.8 m reported displacement. This is a real endpoint miss **after** a visit. There were 189 samples, largest gap .133 s.
+
+The stopping criterion was met after six additional diagnostic pairs (`d2c8a4e6`, `201171f4`, `0ae69dea`, `e562e033`, `bdb404cf`, `e0904b60`). All 48 scripted starts, holds, prior-move releases and matching plans verified. All 46 endpoint successes had a sampled visit as well, final error 0.16–0.81 m. Two still had a planned destination. Both misses had none. The same end mode occurs across both outcomes.
 
 ### Isolated assertion traces
 
@@ -185,6 +199,21 @@ for i in 01 02 03 04 05 06 07 08; do
 done
 ```
 
-## Resume
+### Controller observations
 
-All 16 primary pairs and 16 isolated tests verified through `ee14ab1b`. See [results](#results). The three test timeouts are retained. Post-predecessor and scripted-only pilots successful. Finish the 8 / 4 / 8 supplementary test, scripted pair and observed leg samples. Continue endpoint diagnostics through two independent missions with an observed miss or eight diagnostic pairs. Extended pilot `d2c8a4e6` had 8/8 visits and endpoints. No production edits.
+Eight accepted instrumented missions, IDs `fcfcbe24`, `db751e5c`, `fa1b3051`, `d5df6643`, `b7197e0e`, `25aaead6`, `a61447bf`, `5a12b6b0`. Worker time 52.5–65.1 s. Seven K1 arrivals with no observed retry, 42–59 calls each, largest matched increase under 0.02 m. One K1 timeout. Six whole tests passed. The observer recorded local actors throughout and the reader checked offsets against the original goal, consecutive retries, times and the stock verdict. On disposable copies the reader rejected five corruptions to the count, sequence, locality and geometric controls.
+
+An independent observed failure, `fa1b3051`, helps interpret test 08. 129 classifier calls. The request began at 3.656, the first logged retry at 6.989 followed a 9.57 m plan error. A second retry at 18.673 appeared in the caller's retry counter and issue time only. It timed out at 21.710. The final test reading was 20.92 m short.
+
+**Between those retries**, 55 consecutive classifier calls from 8.393 to 15.808 (largest gap .167 s) all read a zero plan error, active ATTACK, retry count 1, last issue 6.989 and both completion and failure false. Each returned `normal` without detecting a drag. Distance never decreased at those calls. It rose from 3.66 to 26.20 m. Horizontal offsets in metres from the original goal changed from [3.09,1.96] to [18.69,18.37]. This was movement away from a fixed point, corroborated by the stock half-second trace. The controller's last physical step was at most 1.44 s old during those calls. At 18.673 that clock still read 15.541 and a stationary retry became possible.
+
+Thus the controller can see the requested plan at **every decision** over sustained movement away, with no bCombat reissue during that interval. This excludes an artefact of sampling just the moments of reissue. It cannot tell us about intervening engine updates or which internal plan drove the motion. The [movement study](movement_semantics.md#signal-table) also records legitimate detours. Treat this as evidence for recording divergence alongside plan, retry, coasting and owner history. Distance lost alone cannot classify a takeover.
+
+One of the seven K1 arrivals, `5a12b6b0`, went on to fail K2 after the wrapper was restored. It had no suppression predecessor. This is a second example of the same pattern as [the order control](#order-controls). Issued 10.323, first retry 14.725, interrupted and released 15.227. Eight readings from 18.3 through 21.3 showed ATTACK with 0.0 m plan error, distance falling from 10.2 to 1.5 m, then 1.0 m left at the assertion. Both K2 examples followed a retry by less than one second. This is insufficient evidence for a retry cause. [Earlier investigations](../command_ownership.md) also describe failures without reissue. Prior K1 observation changes the timing context. Keep this example out of both uninstrumented failure rates.
+
+## Implications
+
+- **Retain the assertions.** A clean RPT and a passed setup guard can accompany a consequential motion failure. Classify setup, script, timeout, release and post-release motion separately. Check the time since each real retry. Repeating into a pass would have discarded all three isolated timeouts.
+- **A/B planning.** For this specific live scene a change of four shots over 30 s is comparable to the observed mean A/A gap. Even 16 comparable pairs have a rough shift scale around seven shots or 2.6 s idle. Prespecify a useful effect and a primary metric, counterbalance launch order across separate invocations and keep the sign relative to the candidate build. Report mission-level differences and the distribution across lanes along with **both** activity and exposure. A larger shot count alone is ambiguous.
+- **Controlled scenarios.** Use the scripted endpoint to flag regressions. Add separate observations of the hand-back, closest approach, visit, end error and time to protection for engineering diagnosis. Keep the current threshold visible. Recalibrate when changing scene, game, mod, runner, concurrency or settings.
+- **Limits.** High confidence in the counterexamples and observed variation. Modest confidence in the scale of typical differences on this host. Low confidence in exact failure probabilities, order effects and tails. Neither helper instrumentation nor a serial dedicated run measures concurrent shards, other hardware, HC ownership or what human players see. No implementation change is required to use these diagnostics.

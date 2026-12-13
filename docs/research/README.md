@@ -12,8 +12,8 @@ Independent investigations that can run alongside the [decision roadmap](../deci
 | 2 | [Movement semantics](movement_semantics.md) | Can we tell short arrival, delayed start and command replacement apart? | Complete |
 | 3 | [Event delivery](event_delivery.md) | Where and when do candidate engine events arrive relative to changes in state? | Complete |
 | 4 | [Unstuck ablation](unstuck_ablation.md) | Does legacy movement recovery help more often than it interrupts valid plans? | Complete |
-| 5 | [Benchmark reliability](benchmark_reliability.md) | Which outcomes repeat, and how much variation does the harness introduce? | In progress |
-| 6 | [Performance profile](performance_profile.md) | Which calls dominate busy frames as the mission grows? | Queued |
+| 5 | [Benchmark reliability](benchmark_reliability.md) | Which outcomes repeat, and how much variation does the harness introduce? | Complete |
+| 6 | [Performance profile](performance_profile.md) | Which calls dominate busy frames as the mission grows? | In progress |
 | 7 | [Native formation](native_formation.md) | Where does native behaviour already meet our goals? | Queued |
 | Independent | [Utility AI literature](utility_ai_literature.md) | Which published decision techniques merit a controlled trial? | Complete |
 
