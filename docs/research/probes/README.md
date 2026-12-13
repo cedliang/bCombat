@@ -9,6 +9,7 @@ Start in the checkout root. Use the existing image and seeded volume described b
 ```sh
 python3 docs/research/probes/run.py --help
 python3 docs/research/probes/run.py knowledge --mode native --case sight --window 12 --log /tmp/sight.rpt
+python3 docs/research/probes/records.py /tmp/sight.rpt
 python3 docs/research/probes/knowledge/summarize.py /tmp/sight.rpt
 ```
 
@@ -23,6 +24,8 @@ The [runner](run.py) checks for runtime and harness drift against `527e4d9`. Eve
 | `normal` | CBA and v1.25 loaded. No general setting overrides. See each scene for local controls. |
 
 [Server bootstrap](server.sqf) checks actual addon presence, FSM and initialization, strips the default test-only settings override and snapshot handler in all probe arms, records settings, then calls the topic's `probe.sqf`. A successful fixture must return `true`, log a completion verdict and pass the harness parser. Check the `[BCR CONFIG]` header for build and FSM. Structured rows use `[BCR]`. [records.py](records.py) rejects failed and incomplete missions before analysis. Report invalid or rejected missions separately. A passing fixture verifies its controls, without establishing a particular research outcome.
+
+Run `records.py LOG [LOG ...]` to list distinct build headers and common diagnostic strings with counts, including stock startup messages. This command is for manual review in addition to the verdict and topic reader. It skips structured test and research payloads. Keep unexpected warnings out of the accepted set even when the harness passes. See [the host calibration](../event_delivery.md#host-change-after-the-command-experiments) for the startup background observed here.
 
 The stock VR mission may start an extra non-player soldier next to the HC slot. `call BCR_clearStock` at the start of an opt-in scene logs the roster, refuses an unexpected actor, clears only those local fixture soldiers and checks that the scene is empty. See [the event study](../event_delivery.md) for an example of unrelated traffic. The `events --case relocated` case also changes the HC slot coordinates only in the generated mission.
 
