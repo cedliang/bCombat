@@ -2,7 +2,31 @@
 
 **Implementation plan · 12 December 2026 · Implemented on `codex/unified_cover_decision` · 13 December 2026**
 
-## Implementation handoff
+## Review follow-up · 13 December 2026
+
+The following changes build on the initial handoff at `c45716f`. The [checkpoint roadmap](checkpoint_roadmap_2026_12.md) has the comparisons under A4, A7, A12 and B4. The [ownership notes](command_ownership.md) cover command handoffs and movement limits.
+
+| Area | Commits | Result |
+| --- | --- | --- |
+| Search and reactions | `8f3671c`, `fcf27da` | Skip collection when a held option already wins against the derived bound. Re-rank the measured first route, preserve equal scores and spend stance probes only on clear lanes. Reuse compatible protection for up to one second with one confirmation probe. Hits can reopen the ordinary throttle. |
+| Requests and contact | `a45ab02`, `01c8f9f` | Require protection at an achievable height. Check voluntary arrivals again in the actual pose. Continue promotes the same walk, Stay keeps the owned stop and a halt can inherit the hold. Contact cover remains off. |
+| Movement | `b5a8b1f`, `8c95054` | Preserve evidence when the engine replans. A changed objective requires displacement away from cover and progress toward the replacement. A recorded wall corner behind the soldier is a regression case. Install the order watcher at retry scheduling. |
+| Interface and docs | `36c6017`, `8054d04` | Restore the typed alertness default, align the experimental label and list the new modules. |
+
+**Benchmarks.** The initial full run against master (`29bc979d`, 14 benchmarks) exposed the wall corner case. The four-repeat comparison to `c45716f` (`8afe13b1`) and same-build control (`aeb592e5`) cover the burst and pilot changes. After correcting the direction check, six repeats against master (`5e42d1a2`) covered detours and heavy attack. All reports completed without script or fixture errors. Each ID refers to `.hemttout/test/ab/<id>/report.md` in the verification worktree.
+
+**Final verification.** At `8c95054`, HEMTT check, build without binarisation and the harness self-test passed. Full run `5fd38505` passed 52/52, including `test_hc_locality`, with no skipped tests or RPT script errors. The existing `a3_characters_f` startup and animation loop warnings remain.
+
+**Repeated live checks.** Contact admission, the live walk, stop and halt transfers, and alertness each passed 10/10 (`95d0147d`). The movement and fire-bearing fixtures were intermittent. A fresh-server comparison used the original test files and compiled mod from `c45716f` for the baseline (`dda355c7`), with separate runs for the corrected branch. These counts are too small to establish a change in reliability.
+
+| Fixture | Before review | After review | Observations |
+| --- | --- | --- | --- |
+| Attack cover | 5/10 | 6/10 | In `0f576d0d` three K1 moves timed out and one K2 move never met the mid-run condition. All scripted classifier cases passed. K2 also ran on after preemption in earlier development runs and on the original build. |
+| Fire bearing | 10/10 | 9/10 | One of two five-run sets failed F5 at the north wall edge. The same case failed in full run `e7c59631` (51/52, locality passed, zero script errors). The exposure assertion is unchanged. |
+
+**Manual follow-up.** Watch long entrances, attacks that still list the cover point while the soldier runs away, and interrupted moves after hand-back. Compare the disabled and enabled pilot at both ordinary and raised low walls. The new height check avoids voluntary holds at exposed spots but still leaves missed opportunities and inconsistent protection. Keep the original playtest and multiplayer matrix below.
+
+## Initial implementation handoff
 
 The five increments below are on the branch. The [checkpoint roadmap](checkpoint_roadmap_2026_12.md) records the focused comparisons and limitations under each item. The original instructions from planning revision `fe0219f` follow this handoff.
 
