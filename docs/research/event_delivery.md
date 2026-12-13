@@ -29,6 +29,12 @@ The [stock VR mission](../../tools/test_harness/bcombat_test.VR/mission.sqm) inc
 - [Each peer](probes/events/node.sqf) keeps its own memory journal with machine, monotonic sequence number, pair, trial, event kind, simulation time, frame number, machine uptime and payload. The peer returns a batch on request. RPT timestamps are therefore flush times. [Validation](probes/events/journal.py) checks both boot records, contiguous sequences, final row counts, acknowledgements and local time order. A quiet receiver is meaningful only after that verification.
 - Clock observations from the client are bracketed by server request and reply. Frame counters and uptimes are process-specific. Simulation clocks are sampled separately. No cross-machine subtraction or one-way latency claim is required to match observations. Local event order and callback state are reported within one journal. A worker's scheduling and network properties here cannot stand in for human client timing.
 
+### Host change after the command experiments
+
+Research checkout `ee2aa5c`, clean runtime and harness against `527e4d9`. The new Linux host reports a Ryzen 7 9800X3D under a Microsoft hypervisor, 16 logical CPUs and 31.3 GiB of RAM. At calibration there were no running Docker containers. The scheduler reported a live limit of 18 processes and capacity for 17. Use one worker, two processes for HC. Docker 29.10.1, existing image ID beginning `951fb164243d`, `bcombat_arma3_test` confirmed mounted read-only. HEMTT 1.22.0 check and build and the harness self-test passed. The stock RPT confirms the previous Arma, CBA and addon versions. Do not pool host timings.
+
+The first fresh `suite -k test_hc_locality --hc --timeout 180` connected and transferred both cover actors but failed the hop setup on the server with `actual=busy animation`. The [hop guard](../../addons/main/lib/hop.sqf) admits animation prefixes `amov` and `aidl` here. The RPT lacks the actual animation. An unchanged fresh repeat passed 1/1, including the hop transfer. Both had zero harness script errors or warnings. Keep the first failure separate. The stock startup logs include the harness-allowlisted Linux pre-init content message, animation config warnings and offline Steam and ifconfig diagnostics. Check new logs against this background.
+
 ## Paired Fired and FiredMan notifications
 
 [Scene](probes/events/paired.sqf) and [per-machine code](probes/events/notifications.sqf). One AI source, one listener owned by the opposite machine, then the roles reverse with fresh actors. The HC owns one group after a real server transfer. The server owns the other. Install both object handlers directly **on the same source replica** on each peer after the transfer. These are independent of the class handler and CBA. In loaded arms a separate passive subscription counts the existing `bcombat_gunshot` bus on both machines. The relocated arm changes only the initial HC logic position to [7050, 5200] inside the generated mission PBO and rechecks its coordinates. The world positions of source and listener stay fixed. No synthetic callback or manual relay. Compare pre- and post-event listener state separately on its owner.
@@ -138,7 +144,24 @@ Both peers attach to the same group after assignment. Capture types, group and t
 
 One subsequent trial had an SQF error in the new position logger. An `apply` expression tried to use an undefined `_forEachIndex`. Discard that mission entirely. The corrected logger selects explicit indices 0 and 1.
 
-**Leads only from the rejected pilot.** The clean server-owned scripted group had synchronous notifications for the three rising reveals, with argument types GROUP, OBJECT, SCALAR, SCALAR. At the first callback the new value was 0.5, the old argument was about 0.000116 and both observers still read 0. The actor read 0.5 on return. No notification for either the repeated 4 or the subsequent 1, both of which left the value at 4. Forget returned a 0 read with no callback and the subject still listed. In the server-owned sight group both processes observed a callback at different points in their local journals. These observations motivate testing callback-before-state ordering, delayed replica delivery and silent loss. Exclude both pilots from quantitative results. The corrected code has **not yet run**.
+**New-host calibration.** The corrected handoff fixture at `ee2aa5c` passed. Both journals had 85 rows, with 63 HC replies. All 28 receiver rows passed. All pre-cue states had two zero scalars, all flags false and no list entry, including the changed-state samples before the baseline checks. All six rays were zero while screened and the three intended rays were one at both exposed checks. Maximum offset on either peer 0.0021 m. The first reversed mission at the same ref passed the harness but failed the fixture. The exposed HC subordinate was already 0.715 m off its mark at baseline, confirmed on both peers through the last sample. Exclude all four groups. The revised fixture allows movement to settle after assignment, repeats placement and verifies the MOVE lock and a <0.5 m offset before the subject is created. The reader now checks remote positions too. In the revised reverse mission the first placement of the HC scripted recipient left a 0.715 m offset, the second placement reduced it to zero before any subject existed, and all 28 rows passed.
+
+### Short-window comparison
+
+Four accepted missions, `contacts` and `contactsReverse` in native and normal. One leader and one subordinate as the addressed observer per mode, owner and stimulus type. Eight scripted and eight passive groups. All 112 receiver rows passed, maximum position offset 0.0021 m in 176 paired checks. Both observers started at 0 with no flags, sightings or list entries in all baseline checks and pre-cue samples. All 40 callbacks had the matching group, subject, locality and signature GROUP, OBJECT, SCALAR, SCALAR as in the [event reference](https://community.bistudio.com/wiki/Arma_3%3A_Event_Handlers#KnowsAboutChanged). Zero unrelated or out-of-window events. Same counts in both addon conditions. Each cell counts trials with callbacks over marked trials, exactly one per positive cell observation.
+
+| Group owner | Input | Dedicated receiver | HC receiver |
+| --- | --- | ---: | ---: |
+| Dedicated | Three rising reveals | 12/12 | 0/12 |
+| HC | Three rising reveals | 0/12 | 12/12 |
+| Either | Repeat 4, request 1 at 4 | 0/16 | 0/16 |
+| Either | Explicit forget | 0/8 | 0/8 |
+| Dedicated | Open sight | 4/4 | 4/4 |
+| HC | Open sight | 4/4 | 4/4 |
+
+**Scripted.** In all 24 increases the owning process logged request, callback, result in that order in one frame. Both observers still showed the previous value in the callback. All first callbacks had old arguments around 0.000112 despite reads of 0. The later arguments were [1, 0.5] and [4, 1]. On returning from the first reveal both members already read 0.5 with both flags but neither listed the subject. Both listed it by the marked check. Neither acquired a personal sight time. Neither the repeat nor the lower request reduced 4 or generated another event. In all eight groups explicit forgetting took both observers to 0 with both flags false on return. List membership persisted through the closing check 1.88–1.96 s later. The remote replicas stayed at zero with empty lists and no callbacks throughout. Owners held 4 for only 2.66–2.88 s before forgetting.
+
+**Passive.** In all 16 callbacks the new argument read 4, both observers' knowledge read 0, neither sight time was nonnegative and neither observer listed the subject. An immediate target-list filter of the kind suggested in the [old proposal](../checkpoint_roadmap_2026_12.md) would have discarded every acquisition. On the group owner the first changed sample had both listings and just the exposed member's sight time 0.014–0.060 s after the event. Both got knowledge 4 and the group flag at +1.489–1.532 s. The screened member's second flag followed at +3.692–5.001 s from the event. The remote process also showed this sequence, with first listing at +0.005–0.040 s and knowledge 4 at +1.027–1.511 s from **its own** callback. Remote event times spanned +3.137–6.056 s from that process's mark. Neither correct remote identity nor a later timestamp establishes what carried the event between peers.
 
 ## Reproduction
 
@@ -171,18 +194,15 @@ The orders reader pairs each trial with two receivers. `before` and `immediate` 
 
 ## Resume
 
-Paused for machine transfer on 13 December 2026. The last accepted experiment was `transferCap`. Notification and command families complete. No live research jobs, temporary runtime patches or required local caches. Earlier results and exact repro tables are above. Read the [queue](README.md), [testing skill](../../.agents/skills/bcombat-testing/SKILL.md), [test guide](../../tools/AGENTS.md) and [runner notes](probes/README.md). On the new host verify the clean runtime against `527e4d9`, image, read-only seeded volume, engine and CBA versions and repeat the build and harness self-test. Keep one worker. The old host had other jobs throughout. No performance comparison across hosts.
-
-**Next experiment.** Verify the corrected contact fixture on a fresh native server plus HC. Run from the repository root.
+Host calibrated as above. Four short contact missions accepted, one additional reverse mission rejected on position. The earlier two pilots remain excluded. Next extend the quiet window, check the first frame following each event and isolate the direction of remote acquisition. Use one fresh server and HC per invocation.
 
 ```sh
 D=$(mktemp -d)
 P=docs/research/probes
-python3 "$P/run.py" events --mode native --case contacts --hc --window 10 --timeout 225 --log "$D/contacts.rpt"
-python3 "$P/events/contacts.py" "$D/contacts.rpt" > "$D/contacts.csv"
-cat "$D/contacts.csv"
+python3 "$P/run.py" events --mode normal --case contacts --hc --window 10 --timeout 225 --log "$D/contacts.rpt"
+python3 "$P/events/contacts.py" "$D/contacts.rpt"
 ```
 
-Check both peers' `setup_ok`, all 28 receiver rows, owner acquisition in both exposed cells, pre-cue silence and unrelated notifications. Independently inspect journal rows via [journal.py](probes/events/journal.py). The four bits after each knowledge scalar are group, unit, nonnegative personal sight and list membership. `counts` includes only the designated subject. Never infer exact observation time by subtracting the two machines' clocks. Repeat as `contactsReverse` and in normal mode with new filenames. Consider holding the high value longer before forgetting to distinguish delayed replication from a true miss. Resolve each family with a delivery matrix and limits.
+For the short comparison use both `contacts` and `contactsReverse` in native and normal, with unique log names. Check all 28 receiver rows in each mission including both peers' `setup_ok`, ownership, subject identity, unrelated and out-of-window counts, owner acquisition in both exposed cells, pre-cue silence and state ordering via [journal.py](probes/events/journal.py). The four bits after each knowledge scalar are group, unit, nonnegative personal sight and list membership.
 
 Next are [separate untested drafts](probes/events/drafts/README.md) for UnitKilled and AmmoExplodedNear. Do not count these as findings. Before closing, use `python3 docs/research/probes/run.py suite -k test_mp_hearing,test_ownership,test_hc_locality --hc --timeout 370` and check actual selections, zero RPT issues and HC pass. Remove this Resume section on completion, update the queue, then proceed to unstuck ablation. The utility literature review is complete. All durable evidence is in Git. Raw logs and earlier local scratch scripts are unnecessary.

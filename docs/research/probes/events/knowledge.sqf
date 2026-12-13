@@ -2,7 +2,7 @@
 params ["_op", "_args"];
 switch (_op) do {
 	case "place": {
-		_args params ["_ids", "_marks", "_point"];
+		_args params ["_ids", "_marks", "_point", "_pair", "_final"];
 		private _limit = diag_tickTime + 10;
 		private _actors = [];
 		waitUntil {
@@ -11,6 +11,10 @@ switch (_op) do {
 			diag_tickTime > _limit || { _actors findIf { isNull _x || { !local _x } } < 0 }
 		};
 		if (diag_tickTime > _limit) exitWith { [false] };
+		BCR_pair = _pair;
+		BCR_trial = 0;
+		private _distance = { [0, 1] apply { (_actors select _x) distance2D (_marks select _x) } };
+		private _before = call _distance;
 		{
 			_x disableAI "MOVE";
 			_x disableAI "FIREWEAPON";
@@ -19,7 +23,11 @@ switch (_op) do {
 			_x setDir (_x getDir _point);
 			_x doWatch _point;
 		} forEach _actors;
-		[true]
+		sleep 0.5;
+		private _after = call _distance;
+		["place", [_final, _before, _after]] call BCR_emit;
+		[_actors findIf { !local _x || { _x checkAIFeature "MOVE" } } < 0
+			&& { !_final || { (selectMax _after) < 0.5 } }]
 	};
 	case "attach": {
 		_args params ["_pair", "_ids", "_targetId", "_here", "_marks"];

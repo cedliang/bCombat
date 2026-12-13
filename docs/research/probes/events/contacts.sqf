@@ -37,7 +37,12 @@ if (_reverse) then { reverse _plans };
 	private _ids = _observers apply { netId _x };
 	// A newly assigned subordinate can move out from behind its screen.
 	// Place on the actual owner before introducing anything to observe.
-	[_id, "place", [_ids, _marks, _point]] call _rpc;
+	// Let any pending movement finish before the final placement. Check it
+	// while there is still no subject to observe.
+	[_id, "place", [_ids, _marks, _point, _pair, false]] call _rpc;
+	sleep 1;
+	[_id, "place", [_ids, _marks, _point, _pair, true]] call _rpc;
+	if (_broken) exitWith {};
 	sleep 1;
 	private _subject = [east, [_cx, _cy + 34, 0]] call BCT_spawnUnit;
 	_subject disableAI "ALL";
