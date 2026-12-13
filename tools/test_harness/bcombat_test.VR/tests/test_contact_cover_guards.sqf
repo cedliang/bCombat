@@ -76,18 +76,22 @@ isNil {
 	// Exercise real scoring against the wall, registry cleanup and anchor inheritance.
 	private _old = _slot vectorAdd [-5,0,0];
 	private _intact = bcombat_fnc_owner_move_intact;
-	bcombat_fnc_owner_move_intact = { true };
-	[[_sub, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_initiative, [[_old,objNull,0,createHashMap],_enemy,"contact",-1]] call bcombat_fnc_task_set, "Set up the voluntary leg"] call BCT_assertTrue;
-	[_sub,_ldr,_old,[]] call bcombat_fnc_cover_claim_move;
-	[_sub,_old] call bcombat_fnc_cover_issue_move;
-	_sub setVariable ["bcombat_move_to_cover_checktime", -10];
-	private _replacement = [_sub,_enemy,true,true,-1,"hit"] call bcombat_fnc_evasive_cover;
-	bcombat_fnc_owner_move_intact = _intact;
-	[_replacement,"move",format ["Hit must replace the exposed leg %1",_sub getVariable ["bcombat_cover_decision",[]]]] call BCT_assertEqual;
-	[[_sub,"trigger",""] call bcombat_fnc_cover_field,"hit","Reactive task owns the replacement"] call BCT_assertEqual;
-	[([_sub] call bcombat_fnc_cover_target) isNotEqualTo _old, "Abandon the exposed spot"] call BCT_assertTrue;
-	[(([_sub] call bcombat_fnc_cover_hold) param [0,objNull]) == _ldr,"Preserve the original hand-back anchor"] call BCT_assertTrue;
-	[_sub] call bcombat_fnc_task_clear;
+	{
+		bcombat_fnc_owner_move_intact = { true };
+		[[_sub, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_initiative, [[_old,objNull,0,createHashMap],_enemy,"contact",-1]] call bcombat_fnc_task_set, "Set up the voluntary leg"] call BCT_assertTrue;
+		[_sub,_ldr,_old,[]] call bcombat_fnc_cover_claim_move;
+		[_sub,_old] call bcombat_fnc_cover_issue_move;
+		_sub setVariable ["bcombat_move_to_cover_checktime", -10];
+		private _replacement = if (_x) then { [_sub,_enemy,true,true,-1,"hit"] call bcombat_fnc_evasive_cover } else {
+			["", "move"] select ([_sub,_enemy] call bcombat_fnc_react_cover)
+		};
+		bcombat_fnc_owner_move_intact = _intact;
+		[_replacement,"move",format ["Request or hit must replace the exposed leg %1",_sub getVariable ["bcombat_cover_decision",[]]]] call BCT_assertEqual;
+		[[_sub,"trigger",""] call bcombat_fnc_cover_field,["request","hit"] select _x,"Higher priority task owns the replacement"] call BCT_assertEqual;
+		[([_sub] call bcombat_fnc_cover_target) isNotEqualTo _old, "Abandon the exposed spot"] call BCT_assertTrue;
+		[(([_sub] call bcombat_fnc_cover_hold) param [0,objNull]) == _ldr,"Preserve the original hand-back anchor"] call BCT_assertTrue;
+		[_sub] call bcombat_fnc_task_clear;
+	} forEach [true,false];
 	bcombat_fnc_get_target_knowledge = _knowledge;
 	doStop _sub;
 };

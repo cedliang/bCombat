@@ -45,6 +45,7 @@ private _tests = [
 	["test_combat_stress", "tests\test_combat_stress.sqf"],
 	["test_fire_bearing", "tests\test_fire_bearing.sqf"],
 	["test_contact_cover", "tests\test_contact_cover.sqf"],
+	["test_contact_cover_hold", "tests\test_contact_cover_hold.sqf"],
 	["test_contact_cover_guards", "tests\test_contact_cover_guards.sqf"],
 	["test_halt_cover", "tests\test_halt_cover.sqf"],
 	["test_halt_cover_leader", "tests\test_halt_cover_leader.sqf"],

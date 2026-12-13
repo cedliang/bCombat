@@ -174,7 +174,7 @@ bcombat_fnc_cover_situation = {
 	private _contact = _trigger == "contact";
 	private _planned = _incoming || _contact;
 	private _plan = [_unit, _planned] call bcombat_fnc_cover_plan;
-	private _ownLeg = _incoming && { ([_unit, "trigger", ""] call bcombat_fnc_cover_field) == "contact" }
+	private _ownLeg = !_contact && { ([_unit, "trigger", ""] call bcombat_fnc_cover_field) == "contact" }
 		&& { [_unit] call bcombat_fnc_cover_moving };
 	if (_ownLeg) then {
 		_plan set [3, [_unit] call bcombat_fnc_cover_target];
@@ -273,8 +273,9 @@ bcombat_fnc_cover_held = {
 			&& { abs ((_destASL select 2) - (_baseASL select 2)) < 1.5 }
 		) then {
 			private _full = ([_destASL, 1.45, _threatASL, _unit, _shooter] call bcombat_fnc_close_cover_probe) select 0;
-			if (_full || { _s get "ownLeg" && { ([_destASL, 0.6, _threatASL, _unit, _shooter] call bcombat_fnc_close_cover_probe) select 0 } }) then {
-				["continue", _destASL, objNull, ["low", "full"] select _full, "", [0.60, 1.45] select _full] call _offer;
+			private _lowHeight = [_s get "stance"] call bcombat_fnc_cover_body_height;
+			if (_full || { _s get "ownLeg" && { _lowHeight < 1.45 } && { ([_destASL, _lowHeight, _threatASL, _unit, _shooter] call bcombat_fnc_close_cover_probe) select 0 } }) then {
+				["continue", _destASL, objNull, ["low", "full"] select _full, "", [_lowHeight, 1.45] select _full] call _offer;
 			};
 		};
 	};

@@ -150,6 +150,36 @@ bcombat_fnc_task_clear = {
 	};
 };
 
+// Called unscheduled by the cover decision for an intact voluntary walk.
+// The running script reads the promoted arguments when it wakes. Keep its
+// existing travel controls and deadline. There is no second launch.
+bcombat_fnc_task_adopt_cover = {
+	params ["_unit", "_trigger", "_enemy", "_point"];
+	private _task = _unit getVariable "bcombat_task";
+	private _args = _task select 3;
+	_task set [2, bcombat_task_prio_cover];
+	_args set [1, _enemy];
+	_args set [2, _trigger];
+	((_args select 0) select 3) set ["threatASL", _point];
+	[_unit, _trigger] call bcombat_fnc_cover_adopt;
+	_unit setVariable ["bcombat_move_to_cover_checktime", time + 10];
+};
+
+// Cleanup may stop only our own walk. Turn that STOP into a bounded hold at
+// the current spot instead of sending the soldier back to the open slot.
+bcombat_fnc_task_hold_here = {
+	params ["_unit", "_trigger", "_enemy"];
+	[_unit, scriptNull, true, "stay here"] call bcombat_fnc_task_clear;
+	if !([_unit] call bcombat_fnc_cover_owns_stop) exitWith {
+		[_unit, "move"] call bcombat_fnc_owner_release;
+	};
+	[_unit, _trigger] call bcombat_fnc_cover_adopt;
+	([_unit] call bcombat_fnc_cover_hold) set [1, getPosATL _unit];
+	private _quiet = [_unit] call bcombat_fnc_cover_quiet_window;
+	[_unit, time + _quiet, time + bcombat_cover_hold_max_anchor, _quiet, _enemy] call bcombat_fnc_cover_hold_begin;
+	[_unit, "cover", "holding", "doStop", "stayed at current cover"] call bcombat_fnc_owner_log;
+};
+
 bcombat_fnc_task_set = {
 	if (canSuspend) exitWith { [bcombat_fnc_task_set, _this] call CBA_fnc_directCall };
 	params ["_unit", "_task", "_priority", ["_args", []]];
@@ -880,8 +910,15 @@ bcombat_fnc_cover_exit_reason = {
 		["_quiet", bcombat_cover_quiet_default], ["_threat", objNull], ["_anchorDist0", -1], ["_waitUntil", -1]
 	];
 
-	if (([_unit, "trigger", ""] call bcombat_fnc_cover_field) == "contact"
-		&& { !([_unit, _threat, _hold select 1, _holdAnchor] call bcombat_fnc_contact_keep) }) exitWith { "contact or slot lost" };
+	private _contactHold = ([_unit, "trigger", ""] call bcombat_fnc_cover_field) == "contact";
+	if (_contactHold && { !([_unit, _threat, _hold select 1, _holdAnchor] call bcombat_fnc_contact_keep) }) exitWith { "contact or slot lost" };
+	if (_contactHold && { bcombat_allow_halt_cover }) then {
+		([group _unit] call bcombat_fnc_group_halt_state) params ["_halted", "_epoch"];
+		if (_halted) then {
+			[_unit, "halt", _epoch] call bcombat_fnc_cover_adopt;
+			[_unit, _holdUntil, time + (bcombat_halt_hold_max select 0)] call bcombat_fnc_cover_hold_begin;
+		};
+	};
 
 	// A wait for covering fire belongs to one stretch of "leader moved off"; any other answer ends it.
 	private _holdOn = {
@@ -1730,6 +1767,12 @@ bcombat_fnc_task_move_to_cover = {
 			waitUntil {
 				sleep 0.1;
 				if (!(call _isCurrentTask) || { !local _unit } || { !alive _unit }) exitWith { true };
+				if (_contact && { (_args select 2) != "contact" }) then {
+					_contact = false;
+					_trigger = _args select 2;
+					_threat = _args select 1;
+					_threatASL = _coverMeta get "threatASL";
+				};
 				if (currentCommand _unit == "MOVE") then {
 					_travelStarted = true;
 					_moveObserved = true;

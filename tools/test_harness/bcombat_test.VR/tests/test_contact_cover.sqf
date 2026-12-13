@@ -42,15 +42,20 @@ if (_moved == "move") then {
 		private _answer = [_sub, _enemy, true, true, -1, "hit"] call bcombat_fnc_evasive_cover;
 		[_answer, "continue", format ["Reconsider the live destination %1", _sub getVariable ["bcombat_cover_decision", []]]] call BCT_assertEqual;
 		[((_sub getVariable ["bcombat_task", []]) param [0,scriptNull]) isEqualTo _handle, "Continue must keep the task"] call BCT_assertTrue;
+		[(_sub getVariable "bcombat_task") select 2, bcombat_task_prio_cover, "Continue must promote the live task"] call BCT_assertEqual;
+		[[_sub,"trigger",""] call bcombat_fnc_cover_field,"hit","The hit now owns the walk"] call BCT_assertEqual;
+		[[_sub,bcombat_task_prio_return_fire] call bcombat_fnc_owner_may_act,"Return fire cannot displace reactive cover"] call BCT_assertFalse;
+		bcombat_allow_contact_cover = false;
 	};
 	private _done = [{ !([_sub] call bcombat_fnc_has_task) }, 13, 0.1] call BCT_waitUntil;
 	private _entries = [_sub] call BCT_ownerEntries;
 	[_done && { _entries findIf { (_x select 2) == "holding" } >= 0 }, format ["Arrival should lead to an ordinary hold %1 dest=%2 pos=%3", _entries,_dest,getPosATL _sub]] call BCT_assertTrue;
 	[{ (_x select 2) == "requested" } count _entries, 1, "One move per commitment"] call BCT_assertEqual;
 	[[_sub] call bcombat_fnc_cover_halt_epoch, -1, "No halt epoch"] call BCT_assertEqual;
-	bcombat_allow_contact_cover = false;
+	[[_sub,"trigger",""] call bcombat_fnc_cover_field,"hit","A promoted hold survives pilot disable"] call BCT_assertEqual;
+	[_sub, time - 1, time - 1] call bcombat_fnc_cover_hold_begin;
 	[_sub] call bcombat_fnc_task_rejoin;
-	[!([_sub, "move"] call bcombat_fnc_owner_holds), "Release on disable"] call BCT_assertTrue;
+	[!([_sub, "move"] call bcombat_fnc_owner_holds), "Release on expiry"] call BCT_assertTrue;
 };
 bcombat_allow_contact_cover = _savedContact;
 #include "halt_cleanup.sqf"

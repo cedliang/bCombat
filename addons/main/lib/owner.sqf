@@ -386,6 +386,26 @@ bcombat_fnc_cover_begin = {
 	if (_haltEpoch >= 0) then { _cover set ["halt", _haltEpoch]; } else { _cover deleteAt "halt"; };
 };
 
+// Read the recorded order. The visible command can lag behind doStop.
+bcombat_fnc_cover_owns_stop = {
+	params ["_unit"];
+	private _record = _unit getVariable "bcombat_owner";
+	if (isNil "_record") exitWith { false };
+	private _move = (_record get "claims") getOrDefault ["move", []];
+	((_move param [2, []]) param [0, ""]) == "STOP"
+};
+
+// Change the policy on an accepted contact walk or stop without replacing its
+// command, anchor or reservation.
+bcombat_fnc_cover_adopt = {
+	params ["_unit", "_trigger", ["_epoch", -1]];
+	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
+	_cover set ["trigger", _trigger];
+	_cover deleteAt "contactGroup";
+	if (_epoch >= 0) then { _cover set ["halt", _epoch]; };
+	[_unit, "cover", "retained", "none", "adopted contact cover"] call bcombat_fnc_owner_log;
+};
+
 // The group's halt epoch the current cover request was taken in, or -1 when the halt posture did not ask
 // for it.
 bcombat_fnc_cover_halt_epoch = {

@@ -33,8 +33,8 @@ bcombat_fnc_contact_valid = {
 			&& { vectorMagnitude velocity _leader >= 0.5 }
 			&& { !(([_grp] call bcombat_fnc_group_halt_state) select 0) }
 	} else {
+		// The hold can inherit a halt. Travel never advances the group's halt clock.
 		_grp == ([_unit, "contactGroup", grpNull] call bcombat_fnc_cover_field)
-			&& { !(([_grp] call bcombat_fnc_group_halt_state) select 0) }
 	}
 };
 

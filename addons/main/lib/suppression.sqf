@@ -158,9 +158,12 @@ bcombat_fnc_evasive_cover = {
 	) exitWith { "" };
 	_unit setVariable ["bcombat_cover_retry", nil];
 	private _running = ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover";
-	private _contactLeg = _running && { _incoming } && { ([_unit, "trigger", ""] call bcombat_fnc_cover_field) == "contact" };
+	private _contactLeg = _running && { ([_unit, "trigger", ""] call bcombat_fnc_cover_field) == "contact" };
 	if (_running && { !_contactLeg }) exitWith { ["", "move"] select _incoming };
-	if (_contactLeg && { currentCommand _unit == "STOP" || { !([_unit, [_unit] call bcombat_fnc_cover_target] call bcombat_fnc_owner_move_intact) } }) exitWith { "" };
+	if (_contactLeg && {
+		currentCommand _unit == "STOP" || { [_unit] call bcombat_fnc_in_engine_attack }
+		|| { !([_unit, [_unit] call bcombat_fnc_cover_target, false] call bcombat_fnc_owner_move_intact) }
+	}) exitWith { "" };
 
 	if (_trigger == "") then { _trigger = ["request", "incoming fire"] select _incoming; };
 	private _s = [_unit, _shooter, _incoming, _trigger, _proximity, bcombat_task_prio_cover, _oldPos] call bcombat_fnc_cover_situation;
@@ -228,8 +231,13 @@ bcombat_fnc_evasive_cover = {
 		};
 	} else {
 		_outcome = _choice;
-		// Continue retains the same leg. A replacement move uses task_set's priority handoff.
-		if (_contactLeg && { _choice != "continue" }) then { [_unit] call bcombat_fnc_task_clear; };
+		if (_contactLeg) then {
+			switch (_choice) do {
+				case "continue": { [_unit, _trigger, _shooter, _point] call bcombat_fnc_task_adopt_cover; };
+				case "stay": { [_unit, _trigger, _shooter] call bcombat_fnc_task_hold_here; };
+				default { if (_incoming) then { [_unit] call bcombat_fnc_task_clear; }; };
+			};
+		};
 		if (_choice == "stay") then {
 			_unit setVariable ["bcombat_cover_meta", [_baseASL, _payload select 1, "hard", (_payload select 3) get "height", _point, time]];
 		};
