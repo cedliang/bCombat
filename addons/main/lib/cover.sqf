@@ -1045,13 +1045,31 @@ bcombat_fnc_cover_evaluate = {
 		private _entry = _order select _firstBound;
 		_entry set [0, (_opt select 1) + (_entry select 2)];
 	};
-	_order sort false;
 	// Contact moves only qualify after a clear engagement check. A blind candidate
 	// must never prune the remaining opportunities. Keep equal bounds for stable ties.
 	private _best = -1e6;
 	{
 		if (!_requireEngage || { (_x select 0) != "cover" }) then { _best = _best max (_x select 1); };
 	} forEach _options;
+	// Without destinations, the best held option or Press may already be
+	// certain to win. Check every rival's ceiling, including an earlier tie.
+	// No bonus is recorded for an engagement we did not measure.
+	if (_finalists isEqualTo [] && { _order isNotEqualTo [] }) then {
+		private _leaderIndex = _options findIf { (_x select 1) == _best };
+		private _canChange = _order findIf {
+			_x params ["_ceiling", "_negIndex"];
+			private _index = -_negIndex;
+			_index != _leaderIndex && { _ceiling > _best || { _ceiling == _best && { _index < _leaderIndex } } }
+		};
+		if (_canChange < 0) then {
+			{
+				private _meta = ((_options select (-(_x select 1))) select 2) select 3;
+				_meta set ["engageStatus", "unneeded"];
+			} forEach _order;
+			_order = [];
+		};
+	};
+	_order sort false;
 	private _blockers = [];
 	private _loaded = false;
 	{

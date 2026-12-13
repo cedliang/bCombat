@@ -113,6 +113,37 @@ isNil {
 		bcombat_fnc_cover_lane_blocked = { true };
 	} forEach [50, 41];
 	bcombat_fnc_cover_lane_blocked = { false };
+	// A lane query is unnecessary only when every possible bonus leaves
+	// the same winner. Earlier options retain their advantage on a tie.
+	_pool set [4, []];
+	private _savedBlockers = bcombat_fnc_cover_lane_blockers;
+	private _queries = 0;
+	bcombat_fnc_cover_lane_blockers = { _queries = _queries + 1; [] };
+	private _held = {
+		params ["_kind","_xPos","_score"];
+		private _meta = createHashMapFromArray [["class","hard"],["height","full"],["terms",createHashMap]];
+		[_kind,_score,[[_xPos,0,0],objNull,0,_meta],""]
+	};
+	private _fixed = [["stay",0,75] call _held,["press",60,[]]];
+	private _fixedCounts = [_p,objNull,"fight",_pool,_fixed,[["Up"]]] call bcombat_fnc_cover_evaluate;
+	[_fixedCounts,[0,0],"A guaranteed Stay needs no probes"] call BCT_assertEqual;
+	[_queries,0,"A guaranteed Stay needs no lane query"] call BCT_assertEqual;
+	[(((_fixed select 0) select 2) select 3) get "engageStatus","unneeded","Explain the skipped engagement"] call BCT_assertEqual;
+	{
+		_x params ["_stay","_continue","_winner","_score","_wantQueries"];
+		private _opts = [_stay,_continue,["press",60,[]]];
+		_queries = 0;
+		[_p,objNull,"fight",_pool,_opts,[["Up"]]] call bcombat_fnc_cover_evaluate;
+		private _best = [_opts] call bcombat_fnc_utility_best;
+		[_best select 0,_winner,"Retain the winner when a bonus or tie matters"] call BCT_assertEqual;
+		[_best select 1,_score,"Only measured engagement earns a bonus"] call BCT_assertEqual;
+		[_queries,_wantQueries,"Query lanes only if the outcome is uncertain"] call BCT_assertEqual;
+	} forEach [
+		[["stay",0,75] call _held,["continue",10,75] call _held,"continue",80,1],
+		[["stay",10,70] call _held,["continue",0,75] call _held,"stay",75,1],
+		[["stay",0,75] call _held,["continue",10,70] call _held,"stay",75,0]
+	];
+	bcombat_fnc_cover_lane_blockers = _savedBlockers;
 	private _spots = [14, -14, 13, -13] apply { [_x, 34] call _candidate };
 	_spots pushBack ([4, 39] call _candidate);
 	_pool set [4, _spots];

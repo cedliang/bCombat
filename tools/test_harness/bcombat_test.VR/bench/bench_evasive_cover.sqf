@@ -16,6 +16,7 @@
 //   idleS / maxIdleS  seconds the subject spent idle with knowledge of the shooter, in total and in
 //                the longest unbroken lull (live scenarios only; see BCB_isIdleWithKnowledge)
 //   endStance    stance at the end of the window
+//   burst rows also count adapter calls, collections, rankings, Fight rankings and engagement checks per trial.
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
 
 private _savedDetail = bcombat_degradation_distance;
@@ -44,7 +45,8 @@ private _scenarios = [
 	["live_duel_40m", 30, 4, "Land_Stone_8m_F", [6, -1.2], [0, 40], "live", createHashMap],
 	["ordered_move_past_shelter_pass", 20, 4, "Land_Stone_8m_F", [1.8, 2], [0, 19], "pass", createHashMapFromArray [["order", [1.8, -8]]]],
 	["volley_20m", 12, 4, "Land_Stone_8m_F", [6, -1.2], [0, 19], "volley", createHashMapFromArray [["hop", true]]],
-	["volley_20m_far", 14, 4, "Land_Stone_8m_F", [9, -1.2], [0, 19], "volley", createHashMapFromArray [["hop", true]]]
+	["volley_20m_far", 14, 4, "Land_Stone_8m_F", [9, -1.2], [0, 19], "volley", createHashMapFromArray [["hop", true]]],
+	["sheltered_fight_burst", 6, 4, "Land_CncWall4_F", [0, -1.2], [0, 39], "burst", createHashMapFromArray [["fight",true]]]
 ];
 private _savedHop = if (isNil "bcombat_allow_direct_hop") then { nil } else { bcombat_allow_direct_hop };
 
@@ -54,6 +56,7 @@ private _savedHop = if (isNil "bcombat_allow_direct_hop") then { nil } else { bc
 	private _row = _forEachIndex;
 	private _live = _stimulus == "live";
 	private _volley = _stimulus == "volley";
+	private _fightBurst = _opts getOrDefault ["fight", false];
 	private _order = _opts getOrDefault ["order", []];
 	if (_opts getOrDefault ["hop", false] && { !isNil "_savedHop" }) then { bcombat_allow_direct_hop = true; };
 
@@ -82,6 +85,11 @@ private _savedHop = if (isNil "bcombat_allow_direct_hop") then { nil } else { bc
 			_shooter disableAI "PATH";
 		} else {
 			[_unit] call BCB_prepPassive;
+			if (_fightBurst) then {
+				(group _unit) setCombatMode "YELLOW";
+				_unit setUnitCombatMode "YELLOW";
+				_unit setUnitPos "UP";
+			};
 			if (_volley) then {
 				// Armed but scripted: it fires only when told, at a point 4 m beyond the subject and 0.6 m to its side.
 				_shooter allowDamage false;
@@ -164,15 +172,22 @@ private _savedHop = if (isNil "bcombat_allow_direct_hop") then { nil } else { bc
 				private _supported = !isNil "bcombat_fnc_cover_pool" && { !isNil "bcombat_fnc_cover_evaluate" };
 				if (_supported) then {
 					bcombat_fnc_cover_pool = { _collections = _collections + 1; _this call _collectFn };
-					bcombat_fnc_cover_evaluate = { _rankings = _rankings + 1; _this call _rankFn };
+					bcombat_fnc_cover_evaluate = {
+						_rankings = _rankings + 1;
+						if ((_this select 2) == "fight") then { _fightRanks = _fightRanks + 1; };
+						private _counts = _this call _rankFn;
+						_engagements = _engagements + (_counts select 1);
+						_counts
+					};
 				};
 				{
 					_x params ["_unit", "_shooter"];
-					(_unit getVariable ["BCB_cost",[0,0,0,0]]) params ["_calls","_elapsed","_collections","_rankings"];
+					(_unit getVariable ["BCB_cost",[0,0,0,0,0,0]]) params ["_calls","_elapsed","_collections","_rankings","_fightRanks","_engagements"];
 					private _begin = diag_tickTime;
-					[_unit,_shooter,true,true,-1,"incoming fire",1] call bcombat_fnc_evasive_cover;
+					[_unit,_shooter,true,true,-1,"incoming fire",[1,4] select _fightBurst] call bcombat_fnc_evasive_cover;
 					_elapsed = _elapsed + (diag_tickTime - _begin);
-					_unit setVariable ["BCB_cost",[_calls+1,_elapsed,[_collections,-1] select (!_supported),[_rankings,-1] select (!_supported)]];
+					_unit setVariable ["BCB_cost",[_calls+1,_elapsed,[_collections,-1] select (!_supported),[_rankings,-1] select (!_supported),
+						[_fightRanks,-1] select (!_supported),[_engagements,-1] select (!_supported)]];
 				} forEach _cases;
 				if (_supported) then {
 					bcombat_fnc_cover_pool = _collectFn;
@@ -245,8 +260,8 @@ private _savedHop = if (isNil "bcombat_allow_direct_hop") then { nil } else { bc
 			_pairs pushBack ["maxIdleS", _maxIdleS toFixed 1];
 		};
 		if (_stimulus == "burst") then {
-			(_unit getVariable "BCB_cost") params ["_calls","_elapsed","_collections","_rankings"];
-			_pairs append [["calls",_calls],["meanMs",(1000*_elapsed/_calls) toFixed 3],["collections",_collections],["rankings",_rankings]];
+			(_unit getVariable "BCB_cost") params ["_calls","_elapsed","_collections","_rankings","_fightRanks","_engagements"];
+			_pairs append [["calls",_calls],["meanMs",(1000*_elapsed/_calls) toFixed 3],["collections",_collections],["rankings",_rankings],["fightRankings",_fightRanks],["engagementChecks",_engagements]];
 		};
 		[_name, _forEachIndex, _pairs] call BCB_emit;
 
