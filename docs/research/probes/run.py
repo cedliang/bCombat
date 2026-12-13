@@ -1,5 +1,6 @@
 """One isolated VR mission, or an unmodified focused suite / A/A via the release harness."""
 import argparse
+from contextlib import nullcontext
 import hashlib
 import json
 from pathlib import Path
@@ -99,6 +100,7 @@ def main():
     parser.add_argument("--cycles", type=int, default=1)
     parser.add_argument("--hc", action="store_true")
     parser.add_argument("--log", type=Path)
+    parser.add_argument("--ledger", type=Path, help="save serial worker timing and host observations as JSONL")
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("-k", help="filter for suite or aa")
     parser.add_argument("--scenario", help="scenario for aa")
@@ -120,7 +122,13 @@ def main():
     # Process-local only. Do not patch Python's subprocess module or any checkout files.
     proxy = SimpleNamespace(**vars(subprocess))
     proxy.Popen = start_read_only
-    with patch.object(harness, "subprocess", proxy):
+    ledger = nullcontext()
+    if args.ledger:
+        from reliability.workers import record_workers
+        if args.log and args.log.resolve() == args.ledger.resolve():
+            parser.error("use separate ledger and log paths")
+        ledger = record_workers(harness, args.ledger)
+    with patch.object(harness, "subprocess", proxy), ledger:
         if args.topic in ("suite", "aa"):
             if not args.k:
                 parser.error("supply -k for a focused check")
@@ -129,8 +137,15 @@ def main():
             if args.topic == "aa":
                 if not args.scenario:
                     parser.error("supply --scenario for aa")
-                return harness.main(["ab", "--base", BASE, "--head", BASE, "--scenario", args.scenario,
-                                     "--repeat", str(args.cycles), *options])
+                observer = nullcontext()
+                if args.case in ("audit", "auditDefault"):
+                    from reliability.audit import audit
+                    observer = audit(harness, args.case == "auditDefault")
+                elif args.case != "pilot":
+                    parser.error("unknown aa case")
+                with observer:
+                    return harness.main(["ab", "--base", BASE, "--head", BASE, "--scenario", args.scenario,
+                                         "--repeat", str(args.cycles), *options])
             if args.log:
                 options.extend(["--save-log", str(args.log)])
             return harness.main(["run", "--no-build", *options, *(["--hc"] if args.hc else [])])
