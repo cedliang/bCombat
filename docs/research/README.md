@@ -25,7 +25,7 @@ The initial v1.25 series is complete. Each report opens with its findings and li
 
 | Investigation | Decision | Runtime and harness | State |
 | --- | --- | --- | --- |
-| [Maintenance decisions](maintenance_decisions.md) | During a halt, does call order cost a useful alternative or cause a needless second move? | P2 candidate `c4c1926` | Ready |
+| [Maintenance decisions](maintenance_decisions.md) | During a halt, does call order cost a useful alternative or cause a needless second move? | P2 candidate `c4c1926` | Complete |
 
 This is a focused follow-up on a different gameplay baseline. Keep the original engine replays pinned. Record the report and probe revision separately from the build being observed.
 
