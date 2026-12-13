@@ -2117,10 +2117,9 @@ bcombat_fnc_task_throw = {
 	private _ready = false;
 	waitUntil {
 		if (time >= _start + 5 || { !([_unit] call bcombat_fnc_is_ai_unit) } || { isNull _enemy }) exitWith { true };
-		private _state = _unit weaponState _throwMuzzle;
 		// The engine turns the body toward a watched target at roughly 60 degrees a second; give it a short start
 		// and let the single setDir below finish a wide turn.
-		_ready = (_state select 3) == _magazine && { (_state select 4) > 0 } && { (_state select 5) == 0 } && { (_state select 6) == 0 }
+		_ready = [_unit, _magazine, _throwMuzzle] call bcombat_fnc_throw_loaded
 			&& { time >= _start + 0.6 || { abs ([_unit, _enemy] call bcombat_fnc_relativeDirTo_signed) <= 25 } };
 		if (_ready) exitWith { true };
 		sleep 0.05;

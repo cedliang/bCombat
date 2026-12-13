@@ -12,12 +12,17 @@ bcombat_fnc_grenade_throwable = {
 
 	if (isNull _unit || { isNull _enemy } || { count _distParams < 3 }) exitWith { false };
 
+	[_unit, _enemy, _distParams, _maxhdiff, _unit distance _enemy, getPosASL _enemy, getPosATL _enemy, eyePos _enemy] call bcombat_fnc_throw_envelope
+};
+
+// Keep the measured endpoint separate from the range used for the arc and distance limits.
+bcombat_fnc_throw_envelope = {
+	params ["_unit", "_enemy", "_distParams", "_maxhdiff", "_distance", "_feetASL", "_feetATL", "_eyeASL"];
 	_distParams params ["_mindist", "_maxdist", "_safedist"];
 
-	private _hdiff = abs (((getPosASL _unit) select 2) - ((getPosASL _enemy) select 2));
-	private _distance = _unit distance _enemy;
+	private _hdiff = abs (((getPosASL _unit) select 2) - (_feetASL select 2));
 	private _ret = false;
-	private _h = (getPosATL _enemy) select 2;
+	private _h = _feetATL select 2;
 
 	if (
 		_distance > _mindist
@@ -29,14 +34,14 @@ bcombat_fnc_grenade_throwable = {
 		_p set [2, (eyePos _unit) select 2];
 
 		private _p1 = [_p select 0, _p select 1, _p select 2];
-		private _p2 = eyePos _enemy;
+		private _p2 = _eyeASL;
 		private _pm = [
 			((_p1 select 0) + (_p2 select 0)) / 2,
 			((_p1 select 1) + (_p2 select 1)) / 2,
 			((_p1 select 2) + (_p2 select 2)) / 2 + _distance / 2
 		];
 
-		private _list = nearestObjects [getPosATL _enemy, ["CAManBase", "Car"], _safedist] - [_unit];
+		private _list = nearestObjects [_feetATL, ["CAManBase", "Car"], _safedist] - [_unit];
 		private _fn = _unit countFriendly _list;
 
 		if (_fn == 0) then {
@@ -51,10 +56,21 @@ bcombat_fnc_grenade_throwable = {
 	_ret
 };
 
+bcombat_fnc_throw_loaded = {
+	params ["_unit", "_magazine", "_muzzle"];
+	private _state = _unit weaponState _muzzle;
+	(_state select 3) == _magazine && { (_state select 4) > 0 } && { (_state select 5) == 0 } && { (_state select 6) == 0 }
+};
+
 bcombat_fnc_throw_is_ready = {
 	params ["_unit", "_type"];
 
 	if !([_unit] call bcombat_fnc_is_ai_unit && { [_unit, bcombat_task_prio_throw] call bcombat_fnc_owner_may_act }) exitWith { false };
+	[_unit, _type] call bcombat_fnc_throw_slot_free
+};
+
+bcombat_fnc_throw_slot_free = {
+	params ["_unit", "_type", ["_exclude", objNull]];
 	private _frag = _type == "frag";
 	private _clock = ["bcombat_smoke_grenade_time", "bcombat_grenade_time"] select _frag;
 	private _timeouts = [bcombat_smoke_grenades_timeout, bcombat_grenades_timeout] select _frag;
@@ -68,7 +84,7 @@ bcombat_fnc_throw_is_ready = {
 	// A pending throw reserves the group cooldown until it fires or is canceled.
 	(_timeouts select 1) == 0 || {
 		(units _grp findIf {
-			([_x] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_throw"
+			_x != _exclude && { ([_x] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_throw" }
 			&& { ((_x getVariable ["bcombat_task", []]) param [3, []]) param [1, "frag"] == _type }
 		}) == -1
 	}

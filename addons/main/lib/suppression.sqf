@@ -261,7 +261,6 @@ bcombat_fnc_cover_dispatch = {
 	private _unit = _s get "unit";
 	private _shooter = _s get "enemy";
 	private _priority = _s get "priority";
-	private _trigger = _s get "trigger";
 	private _baseASL = _s get "base";
 	if !(
 		[_unit] call bcombat_fnc_is_ai_unit
@@ -280,6 +279,15 @@ bcombat_fnc_cover_dispatch = {
 		&& { [_unit, _shooter, _smokeDistance] call bcombat_fnc_react_smoke }
 	) exitWith { "smoke" };
 
+	[_s, _cover] call bcombat_fnc_cover_admit
+};
+
+bcombat_fnc_cover_admit = {
+	params ["_s", "_cover"];
+	private _unit = _s get "unit";
+	private _priority = _s get "priority";
+	private _shooter = _s get "enemy";
+	private _trigger = _s get "trigger";
 	if !([_unit, "bcombat_fnc_task_move_to_cover", _priority, [_cover, _shooter, _trigger]] call bcombat_fnc_task_set) exitWith { "" };
 
 	private _ttl = [25, 45] select ((_cover select 2) == 1);
