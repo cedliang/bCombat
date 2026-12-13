@@ -10,9 +10,22 @@ _ldr disableAI "TARGET";
 _ldr disableAI "AUTOTARGET";
 _ldr disableAI "AUTOCOMBAT";
 _ldr forceSpeed 1.1;
-_ldr doMove (_base vectorAdd [0, 70, 0]);
+private _leaderGoal = _base vectorAdd [0, 70, 0];
+_ldr doMove _leaderGoal;
+private _lastLeaderPos = getPosATL _ldr;
+private _retryAt = time + 5;
 private _nextFollow = -1;
 private _ready = [{
+	// Vanilla can leave the fixture leader stationary after the first order.
+	// Retry only after five seconds without movement, within the same deadline.
+	if (_ldr distance2D _lastLeaderPos >= 0.4) then {
+		_lastLeaderPos = getPosATL _ldr;
+		_retryAt = time + 5;
+	};
+	if (time >= _retryAt && { vectorMagnitude velocity _ldr < 0.5 }) then {
+		_ldr doMove _leaderGoal;
+		_retryAt = time + 5;
+	};
 	// COMBAT may split the pair during setup. Request formation after the leader starts
 	// and wait for the real formation command before testing any bCombat admission.
 	if (vectorMagnitude velocity _ldr >= 0.5 && { time >= _nextFollow } && { !([_sub] call bcombat_fnc_in_formation) }) then {
@@ -22,8 +35,8 @@ private _ready = [{
 	vectorMagnitude velocity _ldr >= 0.5 && { [_sub] call bcombat_fnc_in_formation }
 		&& { [_sub, _enemy] call bcombat_fnc_fresh_contact }
 }, 20, 0.1] call BCT_waitUntil;
-[_ready, format ["Moving formation needed cmd=%1 plan=%2 leader=%3 fresh=%4", currentCommand _sub, expectedDestination _sub,
-	velocity _ldr, [_sub, _enemy] call bcombat_fnc_fresh_contact]] call BCT_assertTrue;
+[_ready, format ["Moving formation needed cmd=%1 plan=%2 leader=%3 fresh=%4 leaderCmd=%5 leaderPlan=%6", currentCommand _sub, expectedDestination _sub,
+	velocity _ldr, [_sub, _enemy] call bcombat_fnc_fresh_contact, currentCommand _ldr, expectedDestination _ldr]] call BCT_assertTrue;
 _grp setCombatMode "YELLOW";
 _ldr setUnitCombatMode "YELLOW";
 _sub setUnitCombatMode "YELLOW";
