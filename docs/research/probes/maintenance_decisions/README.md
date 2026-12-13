@@ -53,6 +53,12 @@ python3 -B "$probe" "$out/lull" lull_on_trace lull_off_trace lull_off_plain lull
 git -C "$scratch/fixture" switch --detach b44156f60976bd43f5112f3c21552f3e6ce1cc7c
 python3 -B "$probe" "$out/ready2" ready_off_trace ready_on_trace
 python3 -B "$probe" "$out/ready3" ready_neither_trace ready_haltOnly_trace ready_on_plain ready_off_plain ready_on_trace ready_off_trace ready_off_trace ready_on_trace ready_haltOnly_trace ready_neither_trace
+
+git -C "$scratch/fixture" switch --detach 849533bdea01641b4486c15d700d03f1520fbfc1
+python3 -B "$probe" "$out/watch" watch_on_trace watch_off_trace
+
+git -C "$scratch/fixture" switch --detach b6a48a8d67f659b9020169b5d9e39e596cc57759
+python3 -B "$probe" "$out/low" low_on_trace low_off_trace low_neither_trace low_haltOnly_trace low_on_plain low_off_plain lowRev_off_plain lowRev_on_plain lowRev_haltOnly_trace lowRev_neither_trace lowRev_off_trace lowRev_on_trace
 ```
 
 ## Inspect the evidence
