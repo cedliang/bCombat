@@ -2,13 +2,13 @@
 
 **Active roadmap · 13 December 2026 · Baseline v1.25 (`527e4d9`)**
 
-**Current work — P1.** [Smoke and cover](plans/smoke_and_cover.md#implementation-on-the-branch) are compared together on the development branch. Verify order handling, exposure and engagement before release.
+**Current work — P1 playtest.** [Smoke and cover](plans/smoke_and_cover.md#implementation-on-the-branch) share one comparison on the development branch. Check movement, engagement and human orders in play. The next investigation is [perceived evidence](#p2).
 
 The maintainer playtested the integrated cover and alertness changes positively. Preserve that feel as decisions expand. Focus on moments when a soldier has several reasonable options at once. A soldier who stays behind a wall, continues to engage and rejoins when ordered can be doing everything right.
 
 | Order | Decision | State |
 | --- | --- | --- |
-| [P1](#p1) | Smoke, move now or carry on | In progress |
+| [P1](#p1) | Smoke, move now or carry on | Awaiting playtest |
 | [P2](#p2) | What evidence still justifies action after contact changes | Proposed |
 | [P3](#p3) | Which contact offers a useful response | Proposed |
 | [P4](#p4) | What to do during a halt or lull | Proposed |
@@ -78,9 +78,11 @@ The order follows the decisions we can isolate and observe. It is a recommendati
 
 **Smoke, move now or carry on**
 
-[Implementation and trials](plans/smoke_and_cover.md#implementation-on-the-branch)
+[Implementation](plans/smoke_and_cover.md#implementation-on-the-branch) · [Paired results](plans/smoke_and_cover.md#verified-branch-results) · [Playtest](plans/smoke_and_cover.md#human-playtest)
 
-On the branch, temporary concealment competes with continuing, pressing on and taking cover. A deferred search cannot trigger a throw. Smoke uses a recent personal sighting and a fixed point. The existing task owners guard new orders through startup. Keep changes to engagement weighting, placement and a committed follow-up move separate.
+In the final wall trials, soldiers reached sustained protection in 24/24 cases, up from 0/24 on master. At 20 seconds 21/24 remained protected. Without cover, a recent personal sighting can justify a temporary screen. A deferred search cannot trigger a throw. The comparison discounts a screen when the current plan crosses its line. The existing owners check replacement orders through startup.
+
+Check late concealment, progress and lost opportunities to engage in real fights. A reduction in incoming damage remains unproven. Keep changes to engagement weighting, placement and a committed follow-up move separate.
 
 ### P2
 
