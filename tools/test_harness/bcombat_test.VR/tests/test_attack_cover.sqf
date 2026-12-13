@@ -91,8 +91,9 @@ private _objective = [165, 150, 0];
 private _leg = [0, 0, 10, false, -1, 0, 10];
 private _action = "";
 private _sample = {
-	params ["_t", "_dist", "_ep", "_want", "_case", ["_active", true]];
-	([_leg, _t, _dist, _goal, _objective, _ep, _active, 5] call bcombat_fnc_cover_leg_sample) params ["_next", "_lost", "_recommendation"];
+	params ["_t", "_dist", "_ep", "_want", "_case", ["_active", true], ["_at", []]];
+	if (_at isEqualTo []) then { _at = _goal vectorAdd [_dist,0,0]; };
+	([_leg, _t, _dist, _goal, _objective, _ep, _active, 5, _at] call bcombat_fnc_cover_leg_sample) params ["_next", "_lost", "_recommendation"];
 	_action = _recommendation;
 	_leg = _next;
 	[_lost, _want, "Leg classification " + _case] call BCT_assertEqual;
@@ -134,6 +135,15 @@ _leg = [0,0,10,true,-1,0,10];
 [2,10,[150,110,0],false,"stationary replacement"] call _sample;
 [3.1,10,[150,110,0],false,"stationary mismatch cannot prove drag"] call _sample;
 [_action,"reissue","A stationary mismatch still permits bounded reissue"] call BCT_assertEqual;
+
+// Live wall trace. The plan changed to the point the soldier had just passed.
+// Five metres lost while moving farther from both goals is not a takeover.
+_goal = [1206,5000,0];
+_objective = [700.8,5160.2,0];
+_leg = [0,0,6.2,false,-1,0,6.2];
+[1,6.2,_goal,false,"wall plan accepted",true,[1200.2,5002.27,0]] call _sample;
+[2.8,8.6,[1200.48,5006.62,0],false,"corner",true,[1200.48,5006.62,0]] call _sample;
+[5.1,13.7,[1200.48,5006.62,0],false,"corner behind soldier",true,[1200.5,5012.59,0]] call _sample;
 
 // ============================================================================
 // K1: a cover move under ATTACK runs as a moveTo and arrives
@@ -217,8 +227,18 @@ if (_k2Running) then {
 	// Once the move has ended the ATTACK takes him again and may send him anywhere; what must not go on is the cover
 	// moveTo itself. expectedDestination keeps the stale moveTo point after a doStop, so watch the soldier instead: a
 	// live moveTo would cover the remaining 9+ m in a few seconds, the ATTACK leads elsewhere (the enemy is north).
-	private _k2Reached = [{ (_k2 distance2D _k2Dest) <= 1.5 }, 6, 0.1] call BCT_waitUntil;
-	[!_k2Reached, format ["K2 the cover moveTo must not run on (%1 m left, log=%2)", (_k2 distance2D _k2Dest) toFixed 1, [_k2] call BCT_ownerEntries]] call BCT_assertTrue;
+	private _trace = [];
+	private _next = 0;
+	private _k2Reached = [{
+		if (time >= _next) then {
+			_next = time + 0.4;
+			private _plan = (expectedDestination _k2) param [0, []];
+			_trace pushBack [time toFixed 1, currentCommand _k2, (_k2 distance2D _k2Dest) toFixed 1,
+				if (_plan isEqualTo []) then { -1 } else { (_plan distance2D _k2Dest) toFixed 1 }];
+		};
+		(_k2 distance2D _k2Dest) <= 1.5
+	}, 6, 0.1] call BCT_waitUntil;
+	[!_k2Reached, format ["K2 the cover moveTo must not run on (%1 m left, log=%2, time/command/left/plan error=%3)", (_k2 distance2D _k2Dest) toFixed 1, [_k2] call BCT_ownerEntries, _trace]] call BCT_assertTrue;
 	// A fire task may take the soldier at once and hold TARGET/AUTOTARGET of its own; the cover move's are back.
 	[!([_k2] call bcombat_fnc_cover_moving) && { _k2 checkAIFeature "MOVE" } && { _k2 checkAIFeature "PATH" } && { ((_k2 getVariable ["bcombat_task", []]) param [1, ""]) != "bcombat_fnc_task_move_to_cover" }, format ["K2 the cover move must be over after preemption (task=%1)", (_k2 getVariable ["bcombat_task", []]) param [1, ""]]] call BCT_assertTrue;
 };
@@ -227,7 +247,16 @@ bcombat_allow_direct_hop = _savedHop;
 // ============================================================================
 // K3: halt cover takes a standing ATTACK subordinate to cover
 // ============================================================================
-private _hAttackers = [_hGrp, 1, 25] call _waitAttackers;
+// Put the wall next to an already stationary attacker. A member still
+// advancing to its bound could leave the wall behind before halt admission.
+private _hAttackers = [];
+[{
+	_hAttackers = (units _hGrp) select {
+		_x != leader _hGrp && { [_x] call bcombat_fnc_in_engine_attack }
+			&& { vectorMagnitude velocity _x < 0.5 } && { [_x, _hEnemy] call bcombat_fnc_fresh_contact }
+	};
+	count _hAttackers > 0
+}, 25, 0.1] call BCT_waitUntil;
 [count _hAttackers >= 1, "K3 a subordinate should take an engine ATTACK"] call BCT_assertTrue;
 if (count _hAttackers >= 1) then {
 	private _h = _hAttackers select 0;

@@ -1379,9 +1379,9 @@ bcombat_cover_attack_drag = 5;
 // classifier can recommend restarting a suspect leg. Avoid erasing evidence
 // just before the soldier crosses the displacement threshold.
 bcombat_fnc_cover_leg_sample = {
-	params ["_leg", "_now", "_distance", "_pos", "_attack", "_expected", "_active", "_threshold"];
+	params ["_leg", "_now", "_distance", "_pos", "_attack", "_expected", "_active", "_threshold", "_position"];
 	_leg params ["_start", "_issued", "_closest", "_matched", "_since", "_progress", "",
-		["_reference", _leg select 6], ["_origin", _leg select 6], ["_away", -1], ["_knownSince", -1]];
+		["_reference", _leg select 6], ["_origin", _leg select 6], ["_away", -1], ["_knownSince", -1], ["_originPos", []]];
 	private _valid = _expected isEqualType [] && { count _expected >= 2 } && { _expected select [0, 2] isNotEqualTo [0, 0] };
 	private _error = if (_valid) then { _expected distance2D _pos } else { -1 };
 	private _same = _valid && { _error <= 2.5 };
@@ -1401,18 +1401,23 @@ bcombat_fnc_cover_leg_sample = {
 	// No credit for a bend before the plan changed, or for an intermediate point.
 	private _divergent = _different && { _matched } && { _error > 5 };
 	if (!_divergent) then { _since = -1; } else {
-		if (_since < 0) then { _since = _now; _origin = _distance; };
+		if (_since < 0) then { _since = _now; _origin = _distance; _originPos = _position; };
 	};
 	private _lost = _now - _progress >= 1 && {
 		(_knownSince >= 0 && { _now - _knownSince >= 1 } && { _distance >= _closest + _threshold })
-		|| { _since >= 0 && { _now - _since >= 2 } && { _distance >= _origin + _threshold } }
+		|| {
+			_since >= 0 && { _now - _since >= 2 } && { _distance >= _origin + _threshold }
+			// The planner sometimes leaves a point on the bend behind the soldier.
+			// Compare both positions to the latest plan, even if it moved while observed.
+			&& { _originPos isNotEqualTo [] && { (_originPos distance2D _expected) - (_position distance2D _expected) >= _threshold * 0.5 } }
+		}
 	};
 	// A stationary or recovering mismatch can be retried after one second.
 	private _observing = (_since >= 0 && { _now - _since < 1 || { _now - _since < 2 && { _distance >= _origin + 0.4 } } })
 		|| { _knownSince >= 0 && { _now - _knownSince < 1 } }
 		|| { (_since >= 0 || { _knownSince >= 0 }) && { _now - _away < 1 } && { _away > _progress } };
 	private _action = if (_lost || { _observing }) then { "wait" } else { ["normal", "reissue"] select _different };
-	[[_start, _issued, _closest, _matched, _since, _progress, _distance, _reference, _origin, _away, _knownSince], _lost, _action]
+	[[_start, _issued, _closest, _matched, _since, _progress, _distance, _reference, _origin, _away, _knownSince, _originPos], _lost, _action]
 };
 
 // Only the original reactive leg can schedule a follow-up. A delayed callback may consume only
@@ -1814,7 +1819,7 @@ bcombat_fnc_task_move_to_cover = {
 				if (!_done && { _leg isNotEqualTo [] }) then {
 					([
 						_leg, time, _unit distance2D _pos, _pos, _planBefore select 0, (expectedDestination _unit) param [0, []],
-						_active, bcombat_cover_attack_drag
+						_active, bcombat_cover_attack_drag, getPosATL _unit
 					] call bcombat_fnc_cover_leg_sample) params ["_next", "_lost", "_recommendation"];
 					_leg = _next;
 					_action = _recommendation;
