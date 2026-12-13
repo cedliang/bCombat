@@ -93,7 +93,9 @@ switch (BMD_scene) do {
 		// A finite opening with alternative shelter. Stops and orders are mission commands.
 		for "_t" from 0 to 3 do {
 			private _base = [1500+(_t mod 2)*3000,2200+floor (_t/2)*3000,0];
-			private _label = ["side","low","attack",["stop","rear"] select BMD_steady] select _t;
+			private _label = if (BMD_low) then { "low" } else {
+				["side","low","attack",["stop","rear"] select BMD_steady] select _t
+			};
 			private _wall = if (_label == "low") then {
 				["Land_CncBarrier_F",_base vectorAdd [0,5,0]] call BMD_wall
 			} else {

@@ -4,7 +4,9 @@ call compile preprocessFileLineNumbers "bench\helpers.sqf";
 call compile preprocessFileLineNumbers "bench\recovery.sqf";
 (_case splitString "_") params ["_scene", "_setting", "_level"];
 BMD_preWatch = _scene == "watch";
-BMD_steady = _scene in ["ready","watch"];
+BMD_low = _scene in ["low","lowRev"];
+BMD_long = if (BMD_low) then { [[0,3],[1,2]] select (_scene == "lowRev") } else { [] };
+BMD_steady = BMD_low || { _scene in ["ready","watch"] };
 if (BMD_steady) then { _scene = "window" };
 BMD_scene = _scene;
 BMD_subjects = [];
@@ -99,6 +101,18 @@ if (_scene == "window") then {
 	waitUntil { sleep 0.01; time - _warm >= ([5.70,11.92] select BMD_steady) };
 };
 private _closed = false;
+private _allClosed = false;
+private _shut = {
+	params ["_late"];
+	{
+		_x params ["_u","","","_base"];
+		if ((_forEachIndex in BMD_long) isEqualTo _late) then {
+			[_u,"close",[_x call BMD_protection,[_u] call BMD_plan,BCB_shots getOrDefault [netId _u,0],
+				[_u] call BMD_xy,[_u] call BMD_ownership]] call BMD_record;
+			["Land_Stone_8m_F",_base vectorAdd [0,116,0]] call BMD_wall;
+		};
+	} forEach BMD_subjects;
+};
 private _period = switch (_scene) do { case "window"; case "wall": {0.1}; case "route"; case "group": {0.2}; default {0.25} };
 private _next = 0;
 private _moved = false;
@@ -136,11 +150,11 @@ while { time - BMD_start < _window } do {
 	private _elapsed = time - BMD_start;
 	if (_scene == "window" && { !_closed && { _elapsed >= 6 } }) then {
 		_closed = true;
-		{
-			_x params ["_u","","","_base"];
-			[_u,"close",[_x call BMD_protection,[_u] call BMD_plan,BCB_shots getOrDefault [netId _u,0]]] call BMD_record;
-			["Land_Stone_8m_F",_base vectorAdd [0,116,0]] call BMD_wall;
-		} forEach BMD_subjects;
+		[false] call _shut;
+	};
+	if (BMD_low && { !_allClosed && { _elapsed >= 10 } }) then {
+		_allClosed = true;
+		[true] call _shut;
 	};
 	if (_scene == "window" && { !_moved && { _elapsed >= 12 } }) then {
 		_moved = true;

@@ -8,7 +8,7 @@ from pathlib import Path
 import statistics
 import sys
 
-from launch import BASE, WINDOW, validate
+from launch import BASE, OPENINGS, WINDOW, validate
 
 # Use the same log parser as the launching harness, even from another report branch.
 sys.path.insert(0, str(Path.cwd() / "docs/research/probes"))
@@ -98,7 +98,7 @@ class Mission:
         self.case = self.meta["params"][1]
         self.scene, self.arm, self.mode = self.case.split("_")
         self.window = WINDOW[self.scene]
-        if self.scene in ("ready", "watch"):
+        if self.scene in OPENINGS:
             self.scene = "window"
         self.config, = [r[1] for r in rows if r[0] == "config"]
         assert rows[0][-1] == ["true","true","true","-1","[]"]
@@ -120,6 +120,12 @@ class Mission:
         assert (polls > 0) == (self.mode != "plain")
         if self.mode == "trace":
             assert any(a.by["choice"] for a in self.actors), "no sweep observed"
+        if self.scene=="window":
+            late = {"low":(0,3),"lowRev":(1,2)}.get(self.case.split("_")[0],())
+            for a in self.actors:
+                cutoff = 10 if a.i in late else 6
+                assert cutoff <= a.by["close"][0].t < cutoff+.3
+                assert 12 <= a.by["departure"][0].t < 12.3
         timings = [r.v[20] for r in lines if r.tag in ("before", "choice", "offer")]
         gaps = [y.t-x.t for a in self.actors for x,y in zip(a.samples,a.samples[1:])]
         self.cost = dict(polls=polls, maxGap=round(max(gaps, default=0),3),
@@ -324,14 +330,14 @@ def sweeps(a):
             changed = any(pre.frame <= e.frame <= offer.frame for e in a.by["shot"] + a.by["issued"])
             changed |= any(e.tag in ("transition","task") for e in segment[segment.index(pre):segment.index(offer)])
             issued_task = first(requests,lambda e:e.v[0]=="bcombat_fnc_task_move_to_cover")
-            changed |= not issued_task or (issued_task and issued_task.frame != offer.frame)
-            changed |= not issued_task or issued_task.v[4] != offer.v[1] or issued_task.v[2] != offer.v[6]
+            changed |= (not issued_task or issued_task.frame != offer.frame or
+                        issued_task.v[4] != offer.v[1] or issued_task.v[2] != offer.v[6])
             row.update(stable=stable, changedBeforeRequest=changed, beforeSubmit=offer.frame-c.frame,
                        desired=pred[6] if known else None, stance=pred[2] if known else None,
                        directOpening=pred[3] if known else None, acceptedMove=bool(issued_task and issued_task.v[5]))
             clean = stable and not changed and not unknown and not pre.v[5] and not issued
             row.update(unclear=not clean, frameSpan=offer.frame-pre.frame, sameFrame=offer.frame==pre.frame,
-                       conflict=clean and known and pred[6] in ("fire","suppress"),
+                       conflict=clean and known and bool(pred[2] or pred[4]),
                        direct=clean and known and pred[3], shift=clean and known and pred[6]=="shift",
                        burst=clean and known and pred[4], closing=launched and not attempt)
             row["affected"] = row["conflict"] and row["closing"]
@@ -481,20 +487,44 @@ def opening(a):
     def latency(e):
         return round(e.t-order.t,3) if e else None
     own = [e for e in a.samples if close.t+.3<=e.t<order.t]
-    # Before 6 s the shutter is absent. Only local geometry earns screening credit.
+    # The shutter is absent until closure. Only local geometry earns screening credit.
     shield = seconds(a.samples,screened,0,close.t)
     chest = seconds(a.samples,lambda e:e.v[4][2],0,close.t)
     screen = first(available,screened)
+    visits = []
+    for q in shadow:
+        c = first(a.by["choice"],lambda e:e.sweep==q["sweep"])
+        t = c.t
+        action = c.v[16]
+        # Stop local-cover credit at closure. Also count protection of any origin for a full 6 s.
+        visits.append(dict(t=t, sweep=q["sweep"], cause=q["cause"], actual=q["ini"],
+                           admitted=q["halt"], unclear=q.get("unclear"), context=q["context"],
+                           stance=action[2] if action[0]=="attempt" else "",
+                           direct=action[3] if action[0]=="attempt" else None,
+                           burst=action[4] if action[0]=="attempt" else None,
+                           ready=c.v[0][1], speed=c.v[3], activity=c.v[15],
+                           atStart=dist(c.v[2],a.start[8]) <= 1.5, dated=c.v[7][0] and 0<=c.v[7][1]<30,
+                           sameFrame=q.get("sameFrame"), simultaneous=q.get("conflict"),
+                           affected=q.get("affected"), priorShots=sum(e.t<t for e in shots),
+                           clearAfter=sum(e.t>=t for e in clear),
+                           hereAfter=sum(e.t>=t for e in contact),
+                           openTime=round(close.t-t,3),
+                           protectedUntilClose=seconds(a.samples,screened,t,close.t),
+                           chestUntilClose=seconds(a.samples,lambda e:e.v[4][2],t,close.t),
+                           anyScreen6=seconds(a.samples,lambda e:all(e.v[4][:2]),t,t+6),
+                           anyChest6=seconds(a.samples,lambda e:e.v[4][0],t,t+6)))
     return dict(i=a.i,label=a.label,start=a.start[7][0],open=not begin.v[0][0],close=round(close.t,3),
                 shutter=bool(own) and all(e.v[4][0] for e in own),
-                first=shadow[0] if shadow else None, conflicts=sum(r.get("conflict",0) for r in shadow),
+                checks=visits, first=shadow[0] if shadow else None, conflicts=sum(r.get("conflict",0) for r in shadow),
                 direct=sum(r.get("direct",0) for r in shadow), affected=sum(r.get("affected",0) for r in shadow),
                 claim=claim.t if claim else None, hold=held.t if held else None,
                 screen=screen.t if screen else None, protected=shield, chest=chest,
                 moveOpen=seconds(a.samples,lambda e:not e.v[4][0],claim.t,min(close.t,held.t if held else close.t))
                          if claim else None,
-                dated=begin.v[1][1]>=0, stance=begin.v[5] if len(begin.v)>5 else "",
+                dated=begin.v[1][1]>=0, reach=round(max(dist(e.v[0],a.start[8]) for e in available),3),
+                stance=begin.v[5] if len(begin.v)>5 else "",
                 shots=len(shots),here=len(here),visible=len(contact),clear=len(clear),
+                clear6=sum(e.t<6 for e in clear),
                 firstClear=clear[0].t if clear else None,
                 fireTasks=sum(e.v[1]==0 and e.v[0]=="bcombat_fnc_task_fire" and e.v[5] for e in a.by["task"] if e.t<close.t),
                 firstShot=shots[0].t if shots else None, firstHere=here[0].t if here else None,
@@ -502,6 +532,27 @@ def opening(a):
                 reason=feedback.v[0][-1] if feedback else "", plan=latency(plan),
                 gain=latency(progress), visit=latency(home), end=round(dist(a.end.v[0],a.goal),2),
                 endCmd=a.end.v[2][0], owned=a.end.v[3][2])
+
+
+def low_trial(a):
+    """Split by actual readiness before the second sweep. Preserve the entire cohort."""
+    close, = a.by["close"]
+    order, = a.by["departure"]
+    claims = [r for r in a.log if r[2:4]==["moving","halt"]]
+    result = dict(i=a.i, duration=round(close.t), events=close.v[2], position=a.by["open"][0].v[4],
+                  logHalt=bool(claims), stop=order.v[2][0]=="STOP" and order.v[3][2],
+                  endNear=dist(a.end.v[0],a.goal)<1.5)
+    if not a.by["choice"]:
+        return result
+    r = opening(a)
+    q = first(r["checks"],lambda e:3<=e["t"]<5)
+    free = bool(q and q["context"]=="free" and q["ready"] and q["atStart"] and q["dated"] and not q["priorShots"])
+    result.update(free=free, decision=q, firstShot=r["firstShot"], firstClear=r["firstClear"],
+                  used=r["clear"]>0, usedHere=r["visible"]>0, used6=r["clear6"]>0,
+                  timeToClear=round(r["firstClear"]-q["t"],3) if free and r["firstClear"] is not None else None,
+                  move=r["claim"], hold=r["hold"], reach=r["reach"], beforeOrder=r["beforeOrder"],
+                  gain=r["gain"], visit=r["visit"], release=r["release"], releaseReason=r["reason"])
+    return result
 
 
 def summary(m):
@@ -519,6 +570,8 @@ def summary(m):
             assert all(row[3] for row in state), "COVER still locked"
         if all(len(row)>8 for row in state):
             assert all(row[8]==0 for row in state), "shot in warm-up"
+        if all(a.label=="low" for a in m.actors):
+            result["low"] = [low_trial(a) for a in m.actors]
         result.update(warm=sum(r[2] and r[3]>=0 and r[4] for r in m.warm),
                       initialDated=sum(row[1][1]>=0 for row in state),
                       early=[a.by["close"][0].v[2] for a in m.actors],
