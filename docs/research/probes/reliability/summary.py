@@ -129,6 +129,9 @@ def report(pairs, scenarios=(LIVE, ORDER)):
                                             (ORDER, "reachedOrder"), (ORDER, "moved")]
                 if s in scenarios for side in extract([p], s, k)[0]]
         print(p[0]["tag"], p[0]["worker"]["run"], rounded(vals + [r["worker"]["elapsed"] for r in p]))
+    for key in ("boot", "elapsed"):
+        deltas = [b["worker"][key] - a["worker"][key] for a, b in pairs]
+        print(key, "mean gap and sign check", rounded([mean(deltas), *sign_test(deltas)]))
     print("scenario metric pairs present A B delta sd absMedian min max positive negative ties signP "
           "bootLow bootHigh shift80 dropPairMin Max dropOneMaxChange laneFlips laneMaxChange "
           "medianWithin firstHalf secondHalf | p90/p95 absolute gaps for 1,3,6,N pairs")
@@ -158,8 +161,15 @@ def report(pairs, scenarios=(LIVE, ORDER)):
     for s, k in [(LIVE, "shotsSubject"), (LIVE, "idleS"), (ORDER, "reachedOrder")]:
         if s not in scenarios:
             continue
-        lanes = list(zip(*(row for rows in extract(pairs, s, k) for row in rows)))
+        matrix = extract(pairs, s, k)
+        lanes = list(zip(*(row for rows in matrix for row in rows)))
         print(s, k, "lane means", rounded([mean(x) for x in lanes]))
+        print("B-A without each index", rounded([
+            mean(mean(b[:i] + b[i+1:]) - mean(a[:i] + a[i+1:]) for a, b in matrix)
+            for i in range(4)]))
+        for block in (matrix[:len(matrix)//2], matrix[len(matrix)//2:]):
+            print("index minus others", rounded([
+                mean(x[i] - mean(x[:i] + x[i+1:]) for p in block for x in p) for i in range(4)]))
 
 
 def show_tests(label, cases):

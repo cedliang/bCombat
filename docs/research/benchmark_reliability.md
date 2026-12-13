@@ -2,6 +2,10 @@
 
 [Research queue](README.md) · Started 2026-12-13 · v1.25 at `527e4d9` · Supports [measurement](../decision_roadmap.md#4-supporting-work)
 
+## Answer
+
+One four-lane live comparison is weak evidence for this fixture. The same v1.25 release differed by −10.5 to +20.5 shots per subject over 30 s in 16 paired starts. In half the pairs the sign could be reversed by omitting one index on both sides. The controlled order endpoint succeeded in 125/128 lanes. It has little room to measure improvement. Isolated attack-cover assertions failed in 3/16 clean missions. Keep failures and diagnose the movement before attributing them to a test neighbour or the host.
+
 ## Question and scope
 
 **In progress.** Which changes would be large compared with same-build variation? Are the intermittent failures seen in older runs reproducible in isolation?
@@ -69,7 +73,75 @@ For groups of 3, 6 and all sampled pairs, draw 20,000 samples with replacement f
 
 As a separate scale check, if independent pair differences had stable normal noise with the observed SD, a constant shift of roughly `(1.96 + 0.84) × SD / sqrt(pair count)` would put the mean 0.84 standard errors beyond a two-sided 5% cutoff, about 80% detection under that model. Treat this as a planning approximation with uncertain spread. It cannot resolve an improvement above a ceiling and is unreliable for sparse events or skewed samples. No universal repeat count follows.
 
-### Supplementary order controls
+## Results
+
+### Primary launches
+
+16/16 completed isolated tests and 16/16 complete two-process comparisons, 48 fresh dedicated missions. No invalid setup, script errors, new warnings or overlapping slots observed. Retained every assertion failure. Stock startup background as above. The 47 monitored workers sampled one slot each. Host non-idle fraction 1.85–2.83% overall per job, highest one-minute load sampled 1.37, boot 7.19–8.95 s. A checkout change during pair 12 affected the subsequent reader invocation. Rechecked after restoring the research files. The PBO hashes agreed, both workers ran the pinned build, both logs matched the export, and the pair took 60.36 and 61.35 s. Omitting that pair moves the subject difference from +4.06 to +4.67.
+
+These columns align independent test and benchmark series by index only. Test seconds are the integer RPT difference from suite start to finish. A and B are first and second worker. Live count and idle time are subject means over four lanes. Order successes are counts out of four. Benchmark worker seconds include startup and both scenarios. The ID identifies `bcombat-test-<id>` or the comparison's `-base-s1` and `-head-s1` workers. The first test preceded the ledger.
+
+| # | Test ID | s | Test | Pair ID | Live count A / B | Idle s A / B | Order successes A / B | Worker s A / B |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | `pilot` | 40 | pass | `84fabff7` | 7.5 / 8 | 9.03 / 15.8 | 4 / 4 | 61.29 / 61.05 |
+| 2 | `471a7b94` | 42 | pass | `17da5ad0` | 5.5 / 9.5 | 12.98 / 10.72 | 4 / 4 | 61.4 / 61.69 |
+| 3 | `b53c2a1d` | 53 | pass | `645b688e` | 2.75 / 20.75 | 18.3 / 12.2 | 4 / 4 | 61.67 / 60.89 |
+| 4 | `d3565d11` | 45 | pass | `10b5e580` | 15.5 / 34.5 | 8.9 / 4.92 | 4 / 3 | 61.51 / 60.47 |
+| 5 | `757acb28` | 51 | fail | `dee7d3e6` | 9.25 / 6.75 | 16.1 / 17.4 | 3 / 4 | 60.86 / 61.89 |
+| 6 | `fe17684c` | 49 | pass | `807fcdb0` | 20 / 15 | 10.45 / 11.35 | 4 / 4 | 61.21 / 61.01 |
+| 7 | `d2836d1a` | 56 | pass | `09d89fff` | 18.5 / 8 | 14.57 / 9 | 4 / 4 | 60.93 / 60.72 |
+| 8 | `f6d151ca` | 50 | fail | `d9dfd5f9` | 10.75 / 28.75 | 12.88 / 8.38 | 4 / 4 | 61.05 / 61.2 |
+| 9 | `1f2315fe` | 48 | pass | `e94888fb` | 7.5 / 19.25 | 13.85 / 12.03 | 4 / 4 | 61.11 / 60.47 |
+| 10 | `28e59c81` | 51 | pass | `5c47790e` | 18.75 / 12.25 | 9.35 / 6.6 | 4 / 4 | 60.94 / 60.53 |
+| 11 | `aa2b6935` | 40 | pass | `d74af011` | 23 / 20.25 | 7.75 / 8.8 | 4 / 4 | 60.95 / 60.35 |
+| 12 | `8d2b0c0c` | 45 | pass | `3560b1cf` | 24 / 19 | 8.85 / 13.25 | 4 / 4 | 60.36 / 61.35 |
+| 13 | `5d7584c6` | 35 | pass | `0be7a80f` | 3.75 / 14.5 | 15.18 / 14.1 | 4 / 4 | 61.14 / 60.61 |
+| 14 | `2fedb828` | 53 | fail | `2da2d048` | 8.5 / 29 | 9.82 / 9.5 | 4 / 4 | 61.33 / 60.56 |
+| 15 | `625fc85b` | 61 | pass | `93e12d24` | 21 / 19 | 7.85 / 12.47 | 3 / 4 | 60.77 / 60.54 |
+| 16 | `e67ad797` | 44 | pass | `ee14ab1b` | 11.75 / 8.5 | 13.57 / 15.05 | 4 / 4 | 61.17 / 60.53 |
+
+13/16 isolated tests passed. **3/16 failed**, all K1 timeouts after successful ATTACK admission. No accepted drag was logged. The failure fraction was 19%, with a wide exact 95% interval of 4.0–45.6%. None of these failures required a predecessor test or another admitted worker. See [the individual traces](#isolated-assertion-traces).
+
+### Differences on identical builds
+
+All rows below have 16 mission pairs. Times in seconds, movement in metres, rates as fractions. SD and range describe individual differences. Intervals describe the resampled mean difference. The shift approximation uses 16 pairs. Omit it near saturation. Treat the remaining secondary estimates as descriptive, without multiple comparison correction.
+
+| Mean per subject | A / B | B − A | SD | Median absolute gap | Range of differences | 95% resampled interval | Approx. shift |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Live subject count | 13.00 / 17.06 | +4.06 | 10.54 | 5.75 | −10.50 to +20.50 | −0.77 to +9.16 | 7.38 |
+| Live opposing count | 33.16 / 36.05 | +2.89 | 7.33 | 5.50 | −9 to +15.50 | −0.53 to +6.38 | 5.14 |
+| Live idle | 11.84 / 11.35 | −0.49 | 3.74 | 2.50 | −6.10 to +6.78 | −2.23 to +1.30 | 2.62 |
+| Live longest idle | 7.93 / 8.43 | +0.50 | 3.23 | 2.63 | −6.38 to +5.73 | −1.07 to +1.97 | 2.26 |
+| Live exposure | .240 / .246 | +.005 | .121 | .069 | −.178 to +.263 | −.050 to +.066 | .085 |
+| Live displacement | 7.67 / 7.81 | +.14 | 5.24 | 2.65 | −6.58 to +13.68 | −2.13 to +2.85 | 3.67 |
+| Live time to protection | 3.31 / 3.24 | −.06 | 2.18 | .30 | −5.90 to +5.90 | −1.14 to +1.03 | 1.53 |
+| Order reached | .969 / .984 | +.016 | .111 | 0 | −.25 to +.25 | −.031 to +.063 | — |
+| Order displacement | 9.947 / 9.927 | −.020 | .084 | .050 | −.175 to +.175 | −.059 to +.020 | .059 |
+| Order exposure | .203 / .200 | −.003 | .012 | .009 | −.023 to +.023 | −.008 to +.003 | .008 |
+| Order time to protection | 4.086 / 4.050 | −.036 | .237 | .188 | −.425 to +.400 | −.145 to +.078 | .166 |
+
+Live protection observed in 64/64 and 63/64. The one missing time (pair 16, B, trial 2) accompanies exposure 1.00, 0.4 m displaced and 19 subject shots. Including this lane in the event rate matters. Every live lane showed both a cover task and a fire task. All 128 scripted lanes showed protection and a cover task, none showed a fire task or ended exposed. Zero sample variance on those indicators carries little information about improvements.
+
+### What a short comparison can resolve
+
+Whole-pair resampling, 90th / 95th percentiles of **absolute** differences of the average of N pairs. These include any launch bias. The 95th percentile at N = 1 is the sample maximum with 16 pairs.
+
+| Metric | 1 | 3 | 6 | 16 |
+| --- | --- | --- | --- | --- |
+| Live subject count | 19 / 20.5 | 11.67 / 13.83 | 9.50 / 10.96 | 7.39 / 8.31 |
+| Live idle s | 6.10 / 6.78 | 3.53 / 4.15 | 2.58 / 3.03 | 1.69 / 1.98 |
+| Live exposure | .195 / .263 | .110 / .132 | .078 / .094 | .049 / .059 |
+| Order reached | .25 / .25 | .083 / .083 | .083 / .083 | .047 / .063 |
+| Order exposure | .023 / .023 | .012 / .013 | .009 / .011 | .007 / .008 |
+
+- **Launch order.** Subject count higher in B in 8 pairs, lower in 8. Larger positive excursions produce the positive mean. First four averaged +10.38, next four 0, final eight +2.94. Idle favoured B in 9 pairs and A in 7. First and second half idle differences −1.68 and +0.70 s. B booted quicker in 12 pairs, mean advantage 0.19 s. These data leave an order effect unresolved. Even a small secondary interval can miss zero in an A/A run. Live prone time fraction differed by −.0109, interval −.0222 to −.0005, with 4 positive signs, 11 negative and one tie (sign check p = .118). Do not select the most favourable metric after looking at all of them.
+- **Individual lanes.** Median within-mission SD of subject count 11.13. Dropping the same index from A and B reversed the sign in 8/16 individual pairs for subject count and 8/16 for idle. Largest change to one pair's count difference 10.17. Across the full sample, omitting one lane from one mission changed the count difference by at most 0.79. Dropping a whole pair gave +2.97 to +5.03. The aggregate remains imprecise even though no single pair explains it.
+- **Site and order.** Live count means by index 12.91, 13.59, 13.91, 19.72. Lane 3 exceeded the other three lanes' mean by only 0.5 in the first half and by 12.0 in the second. The lane combines location, creation order and loop order. There is no clean site effect here. Omitting a fixed lane in every mission gives a mean difference between +1.27 and +7.52. Keep lane identity in exports.
+- **Ceiling.** 125/128 scripted endpoints passed. Only 3/32 missions had a miss (exact 95% mission interval 2.0–25.0%). Pair 04 B trial 1, pair 05 A trial 0, pair 15 A trial 0, all three with 9.9 m moved. The other 13 pairs tied. A single failed lane changes a four-lane comparison by 25 percentage points. There are only 2.34 points of upward room at the pooled rate. Even three non-ties all in one direction would give a two-sided fair-sign probability of .25. This fixture can expose a substantial regression much more readily than a small improvement.
+
+## Supplementary checks
+
+### Order controls
 
 Retain a separate sample of eight fresh focused tests with the [historical predecessor](../../tools/test_harness/bcombat_test.VR/tests/test_suppression_fsm.sqf) in the same mission. The reader checks that this test actually passes first. Run four further same-build pairs with just the scripted scenario. These examine possible carry-over without introducing concurrent workers. Small, sequential samples can reveal counterexamples but cannot isolate an order effect.
 
@@ -89,7 +161,7 @@ Use equal-tailed 95% binomial limits for a binary **mission** result such as any
 
 ### Endpoint diagnostic
 
-Two stock misses in the first six pairs each showed 9.9 m of displacement for a 10 m order. Possible explanations include an offset path, a visit followed by movement away, an earlier failure to hand back the order or a difference between sampled position and the final predicate. Add final position relative to the order, the closest sample and time, last sampled visit, speed and final reported plan to the supplementary `--case audit` readings. Keep the two-scenario order and stock settings. Search up to eight more diagnostic pairs for two independent missions showing a miss. Use this for classification only. Do not estimate a rate from the stopping sample. The reader also reconstructs the reported displacement from start and end and checks agreement at the distance threshold.
+The first two stock misses each showed 9.9 m of displacement for a 10 m order. Possible explanations include an offset path, a visit followed by movement away, an earlier failure to hand back the order or a difference between sampled position and the final predicate. Add final position relative to the order, the closest sample and time, last sampled visit, speed and final reported plan to the supplementary `--case audit` readings. Keep the two-scenario order and stock settings. Search up to eight more diagnostic pairs for two independent missions showing a miss. Use this for classification only. Do not estimate a rate from the stopping sample. The reader also reconstructs the reported displacement from start and end and checks agreement at the distance threshold.
 
 ### Isolated assertion traces
 
@@ -99,6 +171,7 @@ The stock trace samples at about 0.5 s. Times below are mission seconds. Its two
 
 - Test 05, `757acb28`. Issued 3.664, first retry 7.138, timed out 21.748. From 10.8 to 17.4 the sampled plan matched while the actor stood 15.8 m away. At 19.5 and 20.0 `moveToCompleted` was true with 11.2 m plan error and 10.8 then 10.6 m left. Later false. Final trace 10.2 m short.
 - Test 08, `f6d151ca`. Issued 2.428, first retry 5.492, timed out 20.461. Plan errors 591.6 and 554.7 m at 6.1 and 6.6 gave way to 4.0 at 7.1 and 0.0 from 7.6 through 21.0. With the same displayed `ATTACK` and `LEADER PLANNED` the actor moved from 3.9 m away at 7.6 to 18.4 m at 13.3. It eventually turned back. Final sample 13.4 m short. Neither completion nor failure bit was set at any sample.
+- Test 14, `2fedb828`. Issued 3.593, first retry 7.162, timed out 21.756. Both plan error and distance were 16.2 m at 6.7 with `moveToCompleted` true. After the retry, a plan matching to 0.1 m while still 16.2 m away through 12.8. At 16.3 and 16.9 another completion with 9.8 m plan error, 9.1 then 8.6 m left. From 17.4 a matching plan again. Distance still 8.8 m at the last reading, 24.1. The trace waits until no active task, so samples can extend past release of the cover move.
 
 These observations defeat a simple inference from matching destination to progress. They cannot establish a continuously unchanged plan or the cause of the movement. In particular, the [controller](../../addons/main/lib/task.sqf) only writes `given again` on its **first** reissue. Its drag classifier deliberately requires a different plan as well as displacement to avoid mistaking detours for takeovers. Physical movement also delays a stationary retry, including when going away.
 
@@ -114,4 +187,4 @@ done
 
 ## Resume
 
-Ten unmodified A/A pairs through `5c47790e` and ten isolated tests. Two independent K1 timeouts preserved above. Two endpoint misses, one per launch position. The first four differences in live subject count averaged +10.375. The next four averaged 0. Continue through 16 of each, then finish order controls and the two separate diagnostics. Extended endpoint pilot `d2c8a4e6` had 8/8 visits and endpoints. Ignore the default destination vector when the mode is `DoNotPlan`. Observed leg pilot `fcfcbe24` agreed with the stock arrival marker after 53 calls and zero observed reissues. No production edits.
+All 16 primary pairs and 16 isolated tests verified through `ee14ab1b`. See [results](#results). The three test timeouts are retained. Post-predecessor and scripted-only pilots successful. Finish the 8 / 4 / 8 supplementary test, scripted pair and observed leg samples. Continue endpoint diagnostics through two independent missions with an observed miss or eight diagnostic pairs. Extended pilot `d2c8a4e6` had 8/8 visits and endpoints. No production edits.
