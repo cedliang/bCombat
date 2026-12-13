@@ -42,14 +42,18 @@ if (BCT_currentFailures isNotEqualTo []) exitWith { false };
 
 {
 	_x params ["_u", "_enemies", "_walls", "_base", "_goal", "_label"];
-	if (_scene == "lull") then { [_u] call BCB_trackShots };
+	if (_scene in ["window","lull"]) then { [_u] call BCB_trackShots };
 	if (_level != "plain") then {
 		_u addEventHandler ["FiredMan", {
 			params ["_u", "_w"];
 			BCB_lastShot set [netId _u, time];
 			[_u,"shot",[_w == primaryWeapon _u, currentCommand _u, vectorMagnitude velocity _u,
 				[_u] call bcombat_fnc_task_get_name, [_u,"move"] call bcombat_fnc_owner_holds,
-				[_u] call BMD_xy]] call BMD_record;
+				[_u] call BMD_xy, netId assignedTarget _u, netId getAttackTarget _u,
+				if (BMD_scene == "window") then {
+					private _e = (((BMD_subjects select (_u getVariable "BMD_id")) select 1) select 0);
+					[_u,"VIEW",_e] checkVisibility [eyePos _u,aimPos _e]
+				} else { -1 }]] call BMD_record;
 		}];
 	};
 	if (_scene in ["wall","group"]) then {
@@ -68,7 +72,27 @@ if (_scene == "wall") then {
 	}, 2, 0.035] call BCT_waitUntil;
 };
 if (_scene == "group") then { sleep 3 };
-private _period = switch (_scene) do { case "wall": {0.1}; case "group": {0.2}; default {0.25} };
+// Allow normal targetless sweeps to settle the group and draw disposition. Never seed an AI timer.
+if (_scene == "window") then {
+	private _ready = [{
+		BMD_subjects findIf { isNil { (_x select 0) getVariable "bcombat_disposition" } } < 0
+	}, 12, 0.03] call BCT_waitUntil;
+	private _warm = time;
+	sleep 3.4;
+	{
+		_x params ["_u","_enemies","","","","_label"];
+		["warm",_u getVariable "BMD_id",_ready,_u getVariable ["bcombat_disposition",-1],
+			isNull (_u findNearestEnemy _u), [_u] call BMD_plan, [_u] call BMD_ownership] call BCR_log;
+		(group _u) setCombatMode "BLUE";
+		_u setUnitCombatMode "BLUE";
+		if (_label == "stop") then { doStop _u };
+		deleteVehicle (_u getVariable "BMD_gate");
+		_u reveal [_enemies select 0,4];
+	} forEach BMD_subjects;
+	waitUntil { sleep 0.01; time - _warm >= 5.70 };
+};
+private _closed = false;
+private _period = switch (_scene) do { case "window"; case "wall": {0.1}; case "group": {0.2}; default {0.25} };
 private _next = 0;
 private _moved = false;
 isNil {
@@ -76,6 +100,13 @@ isNil {
 	BMD_live = true;
 	{
 		_x params ["_u", "_enemies", "", "_base", "_goal", "_label"];
+		if (_scene == "window") then {
+			private _mode = ["YELLOW","RED"] select (_label == "attack");
+			(group _u) setCombatMode _mode;
+			_u setUnitCombatMode _mode;
+			if (_label == "attack") then { _u doTarget (_enemies select 0) };
+			[_u,"open",[_x call BMD_protection, _u targetKnowledge (_enemies select 0), [_u] call BMD_ownership]] call BMD_record;
+		};
 		if (_scene == "lull" && { _u == leader _u }) then { _u reveal [leader (_enemies select 0),1.5] };
 		[_u,"start",[_label, _base, _goal vectorDiff _base, combatMode group _u, unitCombatMode _u,
 			behaviour _u, local _u, [_u] call BMD_plan, [_u] call BMD_xy, netId _u,
@@ -87,6 +118,22 @@ isNil {
 };
 while { time - BMD_start < _window } do {
 	private _elapsed = time - BMD_start;
+	if (_scene == "window" && { !_closed && { _elapsed >= 6 } }) then {
+		_closed = true;
+		{
+			_x params ["_u","","","_base"];
+			[_u,"close",[_x call BMD_protection,[_u] call BMD_plan]] call BMD_record;
+			["Land_Stone_8m_F",_base vectorAdd [0,116,0]] call BMD_wall;
+		} forEach BMD_subjects;
+	};
+	if (_scene == "window" && { !_moved && { _elapsed >= 12 } }) then {
+		_moved = true;
+		{
+			_x params ["_u","","","","_goal"];
+			[_x,"departure"] call BMD_sample;
+			_u doMove _goal;
+		} forEach BMD_subjects;
+	};
 	if (_scene == "group" && { !_moved && { _elapsed >= 24 } }) then {
 		_moved = true;
 		{

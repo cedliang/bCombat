@@ -88,4 +88,30 @@ switch (BMD_scene) do {
 			} forEach _teams;
 		};
 	};
+	case "window": {
+		// A finite opening with alternative shelter. Stops and orders are mission commands.
+		for "_t" from 0 to 3 do {
+			private _base = [1500+(_t mod 2)*3000,2200+floor (_t/2)*3000,0];
+			private _label = ["side","low","attack","stop"] select _t;
+			private _wall = if (_label == "low") then {
+				["Land_CncBarrier_F",_base vectorAdd [0,5,0]] call BMD_wall
+			} else {
+				["Land_Stone_8m_F",_base vectorAdd [6.8,1.2,0]] call BMD_wall
+			};
+			private _gate = ["Land_Stone_8m_F",_base vectorAdd [0,116,0]] call BMD_wall;
+			private _u = [west,_base] call BCT_spawnUnit;
+			private _enemy = [east,_base vectorAdd [0,120,0]] call BCT_spawnUnit;
+			[_enemy] call BCB_prepUnarmed;
+			_enemy disableAI "ALL";
+			_enemy setDir 180;
+			_u allowDamage false;
+			_u allowFleeing 0;
+			_u setDir 0;
+			(group _u) setBehaviour "COMBAT";
+			(group _u) setCombatMode "YELLOW";
+			_u setVariable ["BMD_gate",_gate];
+			[[_u,_enemy],_t] call BMD_watch;
+			[_u,[_enemy],[_wall],_base,_base vectorAdd [-24,-6,0],_label] call BMD_track;
+		};
+	};
 };
