@@ -1,3 +1,4 @@
+[[] call bcombat_fnc_alertness, 0, "Missing unit has no alertness"] call BCT_assertEqual;
 [[25, 60, 30] call bcombat_fnc_alert_decay, 6.25, 0.001, "Two half-lives"] call BCT_assertNear;
 [[80, 10] call bcombat_fnc_alert_gain, 82, 0.001, "Diminishing returns"] call BCT_assertNear;
 

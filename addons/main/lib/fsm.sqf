@@ -103,7 +103,7 @@ bcombat_fnc_alert_raw = {
 bcombat_alert_watch_minimum = 20;
 bcombat_alert_watch_range = 150;
 bcombat_fnc_alertness = {
-	params ["_unit"];
+	params [["_unit", objNull, [objNull]]];
 	private _raw = [_unit] call bcombat_fnc_alert_raw;
 	if (_raw >= bcombat_alert_watch_minimum || { bcombat_alert_contact <= 0 }
 		|| { isNull _unit || { !local _unit } || { !alive _unit } }) exitWith { _raw };
