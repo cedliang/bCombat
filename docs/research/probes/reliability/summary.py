@@ -31,8 +31,28 @@ def sign_test(values):
     return up, down, len(values) - n, p
 
 
+def frequency(k, n):
+    """Observed rate and exact equal-tail 95% limits for independent missions."""
+    assert 0 <= k <= n and n > 0
+
+    def lower(count):
+        if count == 0:
+            return 0.0
+        lo, hi = 0.0, 1.0
+        for _ in range(60):
+            p = (lo + hi) / 2
+            tail = sum(comb(n, j) * p**j * (1-p)**(n-j) for j in range(count, n + 1))
+            if tail < 0.025:
+                lo = p
+            else:
+                hi = p
+        return (lo + hi) / 2
+
+    return k / n, lower(k), 1 - lower(n - k)
+
+
 def noise(deltas, draws=20000):
-    """Keep side order. Show raw absolute A/A gaps and a centered sampling interval."""
+    """Keep side order. Show raw absolute A/A gaps and a percentile interval."""
     rng = Random(527)
     n = len(deltas)
     limits = {}
@@ -126,12 +146,37 @@ def report(pairs, scenarios=(LIVE, ORDER)):
                   rounded([v for x in r["gap"].values() for v in x]))
     if ORDER in scenarios:
         values = extract(pairs, ORDER, "reachedOrder")
-        print("missions with any miss", [sum(0 in p[j] for p in values) for j in range(2)])
+        counts = [sum(0 in p[j] for p in values) for j in range(2)]
+        print("missions with any miss", counts, "rate and limits",
+              rounded(frequency(sum(counts), 2 * len(values))))
+        for p in pairs:
+            for r in p:
+                for x in r["rows"]:
+                    if x["scenario"] == ORDER and x["reachedOrder"] == "0":
+                        print("miss", r["tag"], r["worker"]["label"], x["trial"], "moved", x["moved"],
+                              "protected", x["protected"], "cover", x["coverTask"])
     for s, k in [(LIVE, "shotsSubject"), (LIVE, "idleS"), (ORDER, "reachedOrder")]:
         if s not in scenarios:
             continue
         lanes = list(zip(*(row for rows in extract(pairs, s, k) for row in rows)))
         print(s, k, "lane means", rounded([mean(x) for x in lanes]))
+
+
+def show_tests(label, cases):
+    counts = Counter(x["result"] for x in cases)
+    print(label, dict(counts), "failure rate and limits", rounded(frequency(counts["fail"], len(cases))))
+    for x in cases:
+        print(x["tag"], x["worker"].get("run", "-"), x["elapsed"], x["result"], x["drag"], *x["details"])
+
+
+def check_timeline(jobs):
+    jobs.sort(key=lambda x: x["start"])
+    assert len({x["worker"] for x in jobs}) == len(jobs)
+    assert all(datetime.fromisoformat(x["end"]) <= datetime.fromisoformat(y["start"])
+               for x, y in zip(jobs, jobs[1:]))
+    for field in ("elapsed", "boot", "busy", "load_max", "max_slots"):
+        vals = [x[field] for x in jobs]
+        print(field, "n min median max", len(vals), rounded([min(vals), median(vals), max(vals)]))
 
 
 def main(folder):
@@ -141,31 +186,23 @@ def main(folder):
     pairs = [pair(p) for p in files]
     if len(pairs) < 2:
         raise ValueError("Need at least two independent pairs")
-    jobs = [x["worker"] for x in cases if x["worker"]] + [r["worker"] for p in pairs for r in p]
-    jobs.sort(key=lambda x: x["start"])
-    assert len({x["worker"] for x in jobs}) == len(jobs)
-    assert all(datetime.fromisoformat(x["end"]) <= datetime.fromisoformat(y["start"])
-               for x, y in zip(jobs, jobs[1:]))
-    print("Tests", dict(Counter(x["result"] for x in cases)))
-    for x in cases:
-        print(x["tag"], x["worker"].get("run", "-"), x["elapsed"], x["result"], x["drag"], *x["details"])
-    for field in ("elapsed", "boot", "busy", "load_max", "max_slots"):
-        vals = [x[field] for x in jobs]
-        print(field, "n min median max", len(vals), rounded([min(vals), median(vals), max(vals)]))
-    for key, count in diagnostics(tests + [r["log"] for p in pairs for r in p]).most_common():
+    post = sorted(folder.glob("post[0-9][0-9].rpt"))
+    contrast = [test_result(p) for p in post]
+    solo = [pair(p, (ORDER,)) for p in sorted(folder.glob("solo[0-9][0-9].jsonl"))]
+    workers = [x["worker"] for x in cases + contrast if x["worker"]]
+    arms = [r for p in pairs + solo for r in p]
+    check_timeline(workers + [r["worker"] for r in arms])
+    if cases:
+        show_tests("Tests", cases)
+    for key, count in diagnostics(tests + post + [r["log"] for r in arms]).most_common():
         print(count, key)
     report(pairs)
     # Never pool supplementary ordering checks with the predeclared stock sample.
-    post = sorted(folder.glob("post[0-9][0-9].rpt"))
     if post:
-        contrast = [test_result(p) for p in post]
-        print("After suppression", dict(Counter(x["result"] for x in contrast)))
-        for x in contrast:
-            print(x["tag"], x["worker"].get("run", "-"), x["elapsed"], x["result"], x["drag"], *x["details"])
-    solo = sorted(folder.glob("solo[0-9][0-9].jsonl"))
+        show_tests("After suppression", contrast)
     if len(solo) > 1:
         print("Ordered scenario alone")
-        report([pair(p, (ORDER,)) for p in solo], (ORDER,))
+        report(solo, (ORDER,))
 
 
 if __name__ == "__main__":

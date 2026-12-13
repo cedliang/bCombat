@@ -148,7 +148,14 @@ def main():
                                          "--repeat", str(args.cycles), *options])
             if args.log:
                 options.extend(["--save-log", str(args.log)])
-            return harness.main(["run", "--no-build", *options, *(["--hc"] if args.hc else [])])
+            observer = nullcontext()
+            if args.case == "leg" and not args.hc:
+                from reliability.audit import leg
+                observer = leg(harness)
+            elif args.case != "pilot":
+                parser.error("unknown suite case or incompatible HC")
+            with observer:
+                return harness.main(["run", "--no-build", *options, *(["--hc"] if args.hc else [])])
         return probe(args)
 
 

@@ -69,6 +69,49 @@ For groups of 3, 6 and all sampled pairs, draw 20,000 samples with replacement f
 
 As a separate scale check, if independent pair differences had stable normal noise with the observed SD, a constant shift of roughly `(1.96 + 0.84) × SD / sqrt(pair count)` would put the mean 0.84 standard errors beyond a two-sided 5% cutoff, about 80% detection under that model. Treat this as a planning approximation with uncertain spread. It cannot resolve an improvement above a ceiling and is unreliable for sparse events or skewed samples. No universal repeat count follows.
 
+### Supplementary order controls
+
+Retain a separate sample of eight fresh focused tests with the [historical predecessor](../../tools/test_harness/bcombat_test.VR/tests/test_suppression_fsm.sqf) in the same mission. The reader checks that this test actually passes first. Run four further same-build pairs with just the scripted scenario. These examine possible carry-over without introducing concurrent workers. Small, sequential samples can reveal counterexamples but cannot isolate an order effect.
+
+```sh
+for i in 01 02 03 04 05 06 07 08; do
+  python3 "$p/run.py" suite -k test_suppression_fsm,test_attack_cover --timeout 200 --log "$d/post$i.rpt" --ledger "$d/post$i.jsonl"
+  python3 "$p/reliability/check.py" "$d/post$i.rpt"
+done
+for i in 01 02 03 04; do
+  python3 "$p/run.py" aa -k bench_evasive_cover --scenario ordered_move_past_shelter_pass --cycles 1 --timeout 220 --ledger "$d/solo$i.jsonl"
+  python3 "$p/reliability/check.py" "$d/solo$i.jsonl"
+done
+python3 "$p/reliability/summary.py" "$d"
+```
+
+Use equal-tailed 95% binomial limits for a binary **mission** result such as any endpoint miss or any test failure, inverting each 2.5% tail. This assumes the launches are independent and exchangeable within a condition. These are not limits for a lane failure probability. Side effects, drift or serial dependence would invalidate that model.
+
+### Endpoint diagnostic
+
+Two stock misses in the first six pairs each showed 9.9 m of displacement for a 10 m order. Possible explanations include an offset path, a visit followed by movement away, an earlier failure to hand back the order or a difference between sampled position and the final predicate. Add final position relative to the order, the closest sample and time, last sampled visit, speed and final reported plan to the supplementary `--case audit` readings. Keep the two-scenario order and stock settings. Search up to eight more diagnostic pairs for two independent missions showing a miss. Use this for classification only. Do not estimate a rate from the stopping sample. The reader also reconstructs the reported displacement from start and end and checks agreement at the distance threshold.
+
+### Isolated assertion traces
+
+The [stock test](../../tools/test_harness/bcombat_test.VR/tests/test_attack_cover.sqf) waits for two subordinates with an engine ATTACK. The group of four has an immobile leader and a visible immobile opponent, initiative and halt cover off for this part, direct hops off and full detail. The first request runs toward an open point 16 m west and 2 m south of a subordinate. This is a test of coexistence with native movement. An arrival or a specific early abandonment classified as dragged counts as success. A timeout does not. Later assertions separately exercise other legs, preemption, cleanup and retries.
+
+The stock trace samples at about 0.5 s. Times below are mission seconds. Its two distances are **reported plan error relative to the requested point** and **actor distance to that point**. Both shown to 0.1 m. Each of these failures reached the request, started the task and moved via `moveTo`. The owner recorded a retry, an abandonment with reason `timed out`, `doStop` and release with `doFollow anchor`.
+
+- Test 05, `757acb28`. Issued 3.664, first retry 7.138, timed out 21.748. From 10.8 to 17.4 the sampled plan matched while the actor stood 15.8 m away. At 19.5 and 20.0 `moveToCompleted` was true with 11.2 m plan error and 10.8 then 10.6 m left. Later false. Final trace 10.2 m short.
+- Test 08, `f6d151ca`. Issued 2.428, first retry 5.492, timed out 20.461. Plan errors 591.6 and 554.7 m at 6.1 and 6.6 gave way to 4.0 at 7.1 and 0.0 from 7.6 through 21.0. With the same displayed `ATTACK` and `LEADER PLANNED` the actor moved from 3.9 m away at 7.6 to 18.4 m at 13.3. It eventually turned back. Final sample 13.4 m short. Neither completion nor failure bit was set at any sample.
+
+These observations defeat a simple inference from matching destination to progress. They cannot establish a continuously unchanged plan or the cause of the movement. In particular, the [controller](../../addons/main/lib/task.sqf) only writes `given again` on its **first** reissue. Its drag classifier deliberately requires a different plan as well as displacement to avoid mistaking detours for takeovers. Physical movement also delays a stationary retry, including when going away.
+
+For a bounded diagnostic, inspect the classifier directly in eight additional fresh missions, separate from the stock sample. The [insertion-only observer](probes/reliability/leg.sqf) wraps the real function once for that leg, returns its original result and restores it before the next assertion. It records the caller's retry count at observation time. It flushes after the last assertion. The [reader](probes/reliability/leg.py) splits continuous runs of observed active, matched samples at any change of retry count and measures the largest increase in distance within one such run. A retry after the last sample would be invisible. The observer adds work each call, and its outcomes cannot replace the stock estimates.
+
+```sh
+for i in 01 02 03 04 05 06 07 08; do
+  python3 "$p/run.py" suite -k test_attack_cover --case leg --timeout 200 --log "$d/leg$i.rpt" --ledger "$d/leg$i.jsonl"
+  python3 "$p/reliability/check.py" "$d/leg$i.rpt"
+  python3 "$p/reliability/leg.py" "$d/leg$i.rpt"
+done
+```
+
 ## Resume
 
-Four complete stock pairs and four isolated tests through `10b5e580`. The fourth pair showed a mean subject difference of +19 on identical builds and one endpoint miss despite 9.9 m moved. Both diagnostic pairs verified. Continue the planned serial sample. Separately check the scripted scenario alone and the test after the historical predecessor. Keep those supplementary runs separate. No temporary edits outside research.
+Ten unmodified A/A pairs through `5c47790e` and ten isolated tests. Two independent K1 timeouts preserved above. Two endpoint misses, one per launch position. The first four differences in live subject count averaged +10.375. The next four averaged 0. Continue through 16 of each, then finish order controls and the two separate diagnostics. Extended endpoint pilot `d2c8a4e6` had 8/8 visits and endpoints. Ignore the default destination vector when the mode is `DoNotPlan`. Observed leg pilot `fcfcbe24` agreed with the stock arrival marker after 53 calls and zero observed reissues. No production edits.

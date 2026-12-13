@@ -50,6 +50,8 @@ def test_result(path):
     """A failed assertion is a result, not a replacement opportunity."""
     prior = ["test_suppression_fsm"] if path.stem.startswith("post") else []
     text, result = verify(path, 1 + len(prior))
+    if path.stem.startswith(("test", "post")):
+        assert "[BCRL]" not in text, "keep leg observations separate"
     assert (result.passed == prior + [TEST] and not result.failed) or (
         result.passed == prior and len(result.failed) == 1 and result.failed[0].startswith(TEST + ":"))
     assert (len(result.passed), len(result.failed)) == (result.reported_passed, result.reported_failed)
@@ -90,7 +92,7 @@ def pair(path, scenarios=SCENARIOS, root=TEST_OUT_DIR / "ab"):
         log = folder / (obs["label"] + ".log")
         text, result = verify(log)
         assert result.is_success() and result.passed == [BENCH] and result.reported_passed == 1
-        if path.stem.startswith("pair"):
+        if path.stem.startswith(("pair", "solo")):
             assert "[BCRA]" not in text, "separate observed runs from the stock sample"
         if LIVE in scenarios:
             isolation = f"trial isolation {BENCH} {LIVE} hearing=0 assignedTarget=0 suppressed=0 hit=0"

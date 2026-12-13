@@ -61,3 +61,27 @@ def audit(harness, use_defaults):
 
     with patch.object(harness, "pack_pbo", observe):
         yield
+
+
+@contextmanager
+def leg(harness):
+    """Inspect one subject's live classifier inputs, keep every stock assertion."""
+    script = (Path(__file__).parent / "leg.sqf").read_text()
+    start, finish, flush = script.split("// ----\n")
+    pack = harness.pack_pbo
+
+    def observe(src_dir, dst_pbo, *, overrides=None, **kwargs):
+        injected = dict(overrides or {})
+        if injected.get("test_manifest.sqf") != harness.render_test_manifest(["test_attack_cover"]):
+            raise ValueError("The leg observer needs the isolated attack-cover test")
+        name = "tests/test_attack_cover.sqf"
+        injected[name] = add_readings(Path(src_dir) / name,
+            "2bb94488f62520b1984cda673a5dfed98821a376ec48fa22e8cc14b3fee75d53", [
+                ('_k1 setVariable ["bcombat_owner_log", []];', start),
+                ('if !(_k1Done && { _k1Arrived }) then', finish),
+                ('{ [_x] call bcombat_fnc_task_clear; } forEach (units _kGrp + units _hGrp);', flush),
+            ])
+        return pack(src_dir, dst_pbo, overrides=injected, **kwargs)
+
+    with patch.object(harness, "pack_pbo", observe):
+        yield
