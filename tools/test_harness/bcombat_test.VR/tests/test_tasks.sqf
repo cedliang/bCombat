@@ -616,6 +616,9 @@ _coverPost setWaypointType "HOLD";
 _coverPost setWaypointCompletionRadius 0;
 (group _t3CoverUnit) setCurrentWaypoint _coverPost;
 _t3CoverUnit reveal [_t3CoverShooter, 4];
+// Let the new HOLD take effect before injecting fire. A new mission MOVE
+// between admission and launch is tested separately in test_cover_launch.
+sleep 1;
 
 private _savedCoverRadT3 = bcombat_cover_radius;
 private _savedPenaltyBulletT3 = bcombat_penalty_bullet;
@@ -626,13 +629,15 @@ bcombat_allow_smoke_grenades = false;
 _t3CoverUnit setVariable ["bcombat_suppression_time", -999];
 _t3CoverUnit setVariable ["bcombat_move_to_cover_checktime", -999];
 
-[_t3CoverUnit, _t3CoverShooter, getPosATL _t3CoverUnit, 4] call bcombat_fnc_bullet_incoming;
-[{ ([_t3CoverUnit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover" }, 1.5, 0.05] call BCT_waitUntil;
-
-[[_t3CoverUnit] call bcombat_fnc_task_get_name, "bcombat_fnc_task_move_to_cover", format ["bullet_incoming should dispatch task_move_to_cover before applying prone lock (cmd=%1 plan=%2 decision=%3 log=%4)",
-	currentCommand _t3CoverUnit,expectedDestination _t3CoverUnit,_t3CoverUnit getVariable ["bcombat_cover_decision",[]],[_t3CoverUnit] call BCT_ownerEntries]] call BCT_assertEqual;
-[(_t3CoverUnit getVariable ["bcombat_suppression_stance_wait", 0]) <= time, "task_move_to_cover under bullet_incoming must not hold a 3s prone stance wait"] call BCT_assertTrue;
-[unitPos _t3CoverUnit != "Down", format ["unit moving to cover must not be forced prone (unitPos=%1)", unitPos _t3CoverUnit]] call BCT_assertTrue;
+isNil {
+	[_t3CoverUnit, _t3CoverShooter, getPosATL _t3CoverUnit, 4] call bcombat_fnc_bullet_incoming;
+	[[_t3CoverUnit] call bcombat_fnc_task_get_name, "bcombat_fnc_task_move_to_cover", format ["bullet_incoming should dispatch before prone lock (cmd=%1 plan=%2 note=%3)",
+		currentCommand _t3CoverUnit,expectedDestination _t3CoverUnit,(_t3CoverUnit getVariable ["bcombat_cover_decision",[]]) select [0,3]]] call BCT_assertEqual;
+	[(_t3CoverUnit getVariable ["bcombat_suppression_stance_wait", 0]) <= time, "task_move_to_cover under bullet_incoming must not hold a 3s prone stance wait"] call BCT_assertTrue;
+	[unitPos _t3CoverUnit != "Down", format ["unit moving to cover must not be forced prone (unitPos=%1)", unitPos _t3CoverUnit]] call BCT_assertTrue;
+};
+private _coverLaunched = [{ ([_t3CoverUnit,"moving"] call BCT_ownerEntries) isNotEqualTo [] }, 2, 0.05] call BCT_waitUntil;
+[_coverLaunched, format ["queued cover under HOLD must launch (log=%1 cmd=%2 plan=%3)", [_t3CoverUnit] call BCT_ownerEntries, currentCommand _t3CoverUnit, expectedDestination _t3CoverUnit]] call BCT_assertTrue;
 
 [_t3CoverUnit] call bcombat_fnc_task_clear;
 [_t3CoverUnit] call bcombat_fnc_suppression_end;
