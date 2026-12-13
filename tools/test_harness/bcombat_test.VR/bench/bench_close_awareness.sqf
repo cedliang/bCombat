@@ -10,6 +10,7 @@ private _scenarios = [
 	["boost_only_mobile", 14, 4, true, false, true],
 	["scan_only_mobile", 14, 4, false, true, true],
 	["both_mobile", 14, 4, true, true, true],
+	["no_chase", 14, 4, true, false, true],
 	["brief_off", 9, 4, false, false, true],
 	["brief_boost", 9, 4, true, false, true],
 	["brief_scan", 9, 4, false, true, true],
@@ -25,7 +26,7 @@ private _haveScan = !isNil "bcombat_fnc_targets";
 {
 	_x params ["_name","_window","_trials","_boost","_scan","_mobile"];
 	if !([_name] call BCB_runScenario) then { continue };
-	private _settings = [_boost && _haveBoost,_scan && _haveScan,_mobile,[[],[civilian]] select ("excluded" in _name),-1,-1,false,false];
+	private _settings = [_boost && _haveBoost,_scan && _haveScan,_mobile && { _name != "no_chase" },[[],[civilian]] select ("excluded" in _name),-1,-1,false,false];
 	{ missionNamespace setVariable [_x,_settings select _forEachIndex] } forEach _keys;
 	private _brief = "brief" in _name;
 	call BCB_beginIsolationCheck;

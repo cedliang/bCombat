@@ -312,7 +312,7 @@ private _catTargetingAdv = ["bCombat Advanced", "Targeting, Pursuit & Initiative
 [
 	"bcombat_allow_pursuit",
 	"CHECKBOX",
-	["Pursue Hidden Targets (AI Squads)", "Allow AI-led soldiers whose assigned target has broken line of sight to advance (doMove) toward its last perceived position, bringing free formation followers along. Runs in YELLOW and RED (blocked in GREEN/BLUE hold fire and on HOLD/GUARD/SENTRY waypoints). Independent of Auto-Targeting."],
+	["Pursue Hidden Targets (AI Squads)", "After three seconds without firing, allow one advance per recent personal sighting of a lost assigned target. Free formation followers can accompany the soldier. A mission Move takes precedence. Runs in YELLOW and RED (blocked in GREEN/BLUE hold fire and on HOLD/GUARD/SENTRY waypoints). Independent of Auto-Targeting."],
 	_catTargeting,
 	true,
 	1
@@ -675,7 +675,7 @@ private _catAwarenessAdv = ["bCombat Advanced", "Awareness & Hearing"];
 [
 	"bcombat_allow_investigate",
 	"CHECKBOX",
-	["Investigate Heard Gunfire", "Allow alerted AI group leaders to dispatch up to 2 scouts (doMove) toward heard gunfire or explosions when the shooter is not visible. Respects HOLD/GUARD/SENTRY waypoints, GREEN/BLUE hold fire, and Waypointless Pursuit & Investigation."],
+	["Investigate Heard Gunfire", "Allow AI leaders to send up to two free scouts toward a sound, with uncertainty around the event position. Ignored sources and soldiers under movement orders are excluded. Respects HOLD/GUARD/SENTRY waypoints, GREEN/BLUE hold fire, and Waypointless Pursuit & Investigation."],
 	_catAwareness,
 	true,
 	1

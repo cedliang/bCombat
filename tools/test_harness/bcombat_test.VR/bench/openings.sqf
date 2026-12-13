@@ -75,7 +75,8 @@ sleep 1;
 } forEach [["first",14,[5,1] select _brief],["hidden",0,3],["again",-14,[2.5,0.75] select _brief]];
 {
 	_x params ["_u","_e","","_pairs"];
-	_pairs append [["move",parseNumber (!isNil {_u getVariable "bcombat_debug_last_move"})],["early",parseNumber (!isNil {_u getVariable "hidden"})],["scans",_u getVariable ["scans",0]],
+	_pairs append [["chase",parseNumber (((_u getVariable ["bcombat_debug_last_move",[]]) param [0,""]) == "chase")],
+		["displacement",_u distance2D (_x select 2)],["move",parseNumber (!isNil {_u getVariable "bcombat_debug_last_move"})],["early",parseNumber (!isNil {_u getVariable "hidden"})],["scans",_u getVariable ["scans",0]],
 		["candidates",_u getVariable ["candidates",0]],["scanMS",(_u getVariable ["scanMS",0]) toFixed 3],
 		["boost",parseNumber (_boost && _haveBoost)],["radar",parseNumber (_scan && _haveScan)]];
 	[_name,_forEachIndex,_pairs] call BCB_emit;

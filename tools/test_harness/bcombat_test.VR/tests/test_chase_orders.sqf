@@ -71,6 +71,11 @@ isNil {
 	} forEach [90,75,110,60];
 	[_observer,_goal,_actor,_order,_stamp-1] call bcombat_fnc_move_team;
 	[_slot select 5,"stale dispatch cannot spend a newer observation"] call BCT_assertFalse;
+	_observer setVariable ["bcombat_fire_time",time];
+	[_observer,_goal,_actor,_order,_stamp] call bcombat_fnc_move_team;
+	[_slot select 5,"a recent shot defers pursuit without spending the sight"] call BCT_assertFalse;
+	_observer setVariable ["bcombat_fire_time",time-3.1];
+	[[_observer,_actor] call bcombat_fnc_chase_allowed,"search can resume after a quiet interval"] call BCT_assertTrue;
 	_observer setUnitCombatMode "GREEN";
 	[_observer,_goal,_actor,_order,_stamp] call bcombat_fnc_move_team;
 	[_slot select 5,"unit hold fire veto"] call BCT_assertFalse;

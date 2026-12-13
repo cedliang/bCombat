@@ -116,6 +116,9 @@ bcombat_fnc_chase_allowed = {
 	bcombat_allow_pursuit
 		&& { !isNull _target && { alive _target } && { !captive _target } }
 		&& { assignedTarget _unit == _target }
+		// Let an active shooter cover a brief disappearance. Moving immediately
+		// can cost the return opening even after the engine sees it again.
+		&& { time - (_unit getVariable ["bcombat_fire_time", -1e6]) > 3 }
 		&& { behaviour _unit == "COMBAT" }
 		&& { [_unit] call bcombat_fnc_can_search }
 		&& { [_unit, _target] call bcombat_fnc_is_enemy }
