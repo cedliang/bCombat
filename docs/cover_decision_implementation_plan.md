@@ -2,7 +2,34 @@
 
 **Implementation plan · 12 December 2026 · Implemented on `codex/unified_cover_decision` · 13 December 2026**
 
-## Review follow-up · 13 December 2026
+## Second review · 13 December 2026
+
+| Change | Commit | Verification target |
+| --- | --- | --- |
+| Separate startup stalls from plan replacement | `859f10b` | `test_attack_cover` exercises the retry gate at 3.1 s on a changed plan and at 9.4 and 9.5 s on a matching one. Observation, retry limits, mission guards, deadlines and hand-back still apply. |
+| Check posture before pricing contact choices | `e824f1a` | `test_contact_cover_guards` verifies that a protected fifth spot receives both checks after four exposed options. Standing skips low tags conservatively. Other poses retain their own height check. |
+| Skip engagement work for a certain winner | `91605aa` | `test_cover_decide` checks a guaranteed Stay, a Continue win and ties in both orders. `sheltered_fight_burst` measures actual engagement checks during repeated Fight decisions. |
+
+**Verification.** HEMTT check, build without binarisation, the harness self-test and the full server plus HC suite passed (`d2aeac15`, 52/52, including locality, zero skipped and zero script errors). The existing `a3_characters_f` and animation loop warnings remain. In the first full run (`b162c3fa`, 51/52), the contact fixture failed to establish a moving formation before admission. Fixture commit `9d5bf50` retries the stationary leader's setup order after five seconds without progress within the original 20 s deadline. All three contact tests passed ten repeats each (`b5199178`).
+
+**Master comparison.** The 14-benchmark run against `15b4984` (`826d3598`) finished with one failed fixture on master. In `squad_leader_moves` trial 3, the subject was already in ATTACK during setup. The other three benchmarks on that worker passed. Use the isolated rerun (`1acacd6a`, two repeats, no fixture or script errors on either build) for that scenario. Both builds rejoined in 5/8 trials.
+
+**Focused comparison.** The four-repeat benchmark set against `7344164` ran without fixture or script errors (`88f741de`). All 16 sheltered Fight trials per build stayed protected. Both arms ranked six times per trial, with engagement checks falling from six to zero. Mean adapter time was 1.15 ms in both arms. The shortcut saved checks without a measurable timing benefit in this run.
+
+| Trial | Before | After |
+| --- | --- | --- |
+| Wall detour arrivals under attack | 3/4 | 3/4 |
+| Building detour arrivals under attack | 3/4 | 2/4 |
+| Heavy attack, lost moves per soldier | 0.17 | 0.09 |
+| Heavy attack, progress | 10.78 m | 10.26 m |
+| Initial crouch, raised barrier, protected at least once | 8/12 | 10/12 |
+| Initial crouch, raised barrier, progress | 7.85 m | 5.52 m |
+
+The three missed detours on the revised build timed out. None was abandoned as a takeover. In `8db1da0f` the scripted retry cases passed and the live attack test passed 7/10. All three failures were K1 timeouts. Two failed moves had their first retry at about 3.5 and 4.0 s, so shortening the wait alone cannot guarantee arrival. These samples do not establish a general improvement in movement.
+
+The pilot remains disabled by default. The adapter still builds the situation before checking its one-second cache. Choosing a destination and a new posture together remains future work.
+
+## First review follow-up · 13 December 2026
 
 The following changes build on the initial handoff at `c45716f`. The [checkpoint roadmap](checkpoint_roadmap_2026_12.md) has the comparisons under A4, A7, A12 and B4. The [ownership notes](command_ownership.md) cover command handoffs and movement limits.
 
