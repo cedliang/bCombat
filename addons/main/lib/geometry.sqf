@@ -156,7 +156,6 @@ bcombat_fnc_observe_focus = {
 	private _old = _unit getVariable ["bcombat_last_sight", []];
 	private _target = assignedTarget _unit;
 	if (_old isEqualTo [] && { isNull _target && { isNull _engaged } }) exitWith {};
-	if (!isNull _engaged && { !isNull _target && { _target != _engaged } }) exitWith {};
 	if (isNull _target) then {
 		private _state = _unit getVariable "bcombat_fire_state";
 		if (!isNil "_state") then { _target = _state getOrDefault ["enemy", objNull]; };
@@ -173,6 +172,8 @@ bcombat_fnc_observe_focus = {
 		|| { _held && { (_old select 0) != _target || { (_old select 1) != group _unit } } }) exitWith {
 		if (_held) then { [_unit] call bcombat_fnc_reset_sight; };
 	};
+	// A poll of the old engagement can observe a changed assignment. Retire
+	// the old sight above, but never use that poll's VIEW for the new actor.
 	if (!isNull _engaged && { _engaged != _target }) exitWith {};
 	private _raw = _unit targetKnowledge _target;
 	if (_raw param [7, true] || { !((_raw select 0) || { _raw select 1 }) }) exitWith {
@@ -672,10 +673,13 @@ bcombat_fnc_lof_cancel_fire_order = {
 
 	if (isNull _unit || { !local _unit } || { !alive _unit }) exitWith {};
 
-	if (isNull _enemy || { (assignedTarget _unit) == _enemy } || { !([_unit] call bcombat_fnc_may_open_fire) }) then {
+	// Clearing a watch also drops assignedTarget. Never cancel a replacement.
+	private _assigned = assignedTarget _unit;
+	if (!isNull _assigned && { _assigned != _enemy }) exitWith {};
+	if (!isNull _assigned || { isNull _enemy } || { !([_unit] call bcombat_fnc_may_open_fire) }) then {
 		_unit doTarget objNull;
 	};
-	_unit doWatch objNull;
+	if (isNull assignedTarget _unit) then { _unit doWatch objNull; };
 };
 
 // True when _unit is eligible to perform an experimental ~2m LOF micro-sidestep.

@@ -1485,14 +1485,16 @@ bcombat_fnc_suppress = {
 		false
 	};
 
-	if (_visible) then {
-		if (isNull _assigned && { [_unit] call bcombat_fnc_can_auto_target }) then {
+	// A matching assignment already supplies focus. A position watch would
+	// erase it. Recheck after the safety probes in case an order changed.
+	_assigned = assignedTarget _unit;
+	if ((!isNull _assigned && { _assigned != _enemy }) || { [_unit, _enemy] call bcombat_fnc_is_target_ignored }) exitWith { false };
+	if (isNull _assigned) then {
+		if (_visible && { [_unit] call bcombat_fnc_can_auto_target }) then {
 			_unit doTarget _enemy;
 		} else {
-			if (isNull _assigned) then { _unit doWatch (ASLToAGL _targetASL); };
+			_unit doWatch (ASLToAGL _targetASL);
 		};
-	} else {
-		_unit doWatch (ASLToAGL _targetASL);
 	};
 
 	private _endTime = time + _duration;

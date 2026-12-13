@@ -898,15 +898,21 @@ private _t708SwitchReleased = [{
 		&& { isNil { _t3Shooter getVariable "bcombat_lof_watch" } }
 }, 2, 0.05] call BCT_waitUntil;
 [_t708SwitchReleased, "LOF-08b post-task hold must release when unit switches assignedTarget to another enemy"] call BCT_assertTrue;
-_t3Shooter doTarget objNull;
+[assignedTarget _t3Shooter,_t3EnemyB,"LOF-08b releasing the old hold preserves the new target"] call BCT_assertEqual;
 
-// 8c. Post-task hold must expire once its bounded deadline passes even if old blocker remains
+// 8c. Post-task hold must expire once its bounded deadline passes even if old blocker remains.
+// B now survives cleanup and can survive doTarget objNull. Give A explicitly
+// so this case puts the blocker on the actual assignment.
+_t3Shooter doTarget _t3EnemyA;
+[[{assignedTarget _t3Shooter == _t3EnemyA},2] call BCT_waitUntil,"LOF-08c assignment returned to A"] call BCT_assertTrue;
 _t3Friend setPosATL [4870, 4220, 0];
 [_t3Shooter, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_t3EnemyA, 1]] call bcombat_fnc_task_set;
 private _t708State3 = _t3Shooter getVariable ["bcombat_fire_state", createHashMap];
-[{ _t708State3 getOrDefault ["directActive", false] }, 3, 0.05] call BCT_waitUntil;
+[[{ _t708State3 getOrDefault ["directActive", false] && {(_t708State3 get "enemy") == _t3EnemyA} },3,0.05] call BCT_waitUntil,
+	"LOF-08c direct activity on A"] call BCT_assertTrue;
 _t3Friend setPosATL [4850, 4225, 0];
-[{ (_t3Shooter getVariable ["bcombat_lof_blocked", false]) && { !(_t3Shooter checkAIFeature "FIREWEAPON") } }, 2, 0.05] call BCT_waitUntil;
+[[{ (_t3Shooter getVariable ["bcombat_lof_blocked", false]) && { !(_t3Shooter checkAIFeature "FIREWEAPON") } },2,0.05] call BCT_waitUntil,
+	"LOF-08c A blocked before release"] call BCT_assertTrue;
 [_t3Shooter] call bcombat_fnc_task_clear;
 private _t708Watch = _t3Shooter getVariable ["bcombat_lof_watch", []];
 [(_t708Watch param [5, -1]) > time, "LOF-08c post-task hold should stamp a bounded expiry deadline"] call BCT_assertTrue;

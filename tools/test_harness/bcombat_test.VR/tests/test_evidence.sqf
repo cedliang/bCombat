@@ -49,6 +49,14 @@ _u disableAI "FIREWEAPON";
 [_u] call BCT_waitUnitInit;
 private _sweep = bcombat_fnc_maintenance_tick;
 bcombat_fnc_maintenance_tick = {};
+// The observer can share with a fully active, screened groupmate.
+private _wall = createVehicle ["Land_Cargo20_blue_F",[5530,4397,0],[],0,"CAN_COLLIDE"];
+private _peer = (group _u) createUnit ["B_Soldier_F",[5510,4380,0],[],0,"NONE"];
+_peer setPosATL [5510,4380,0];
+_peer disableAI "MOVE";
+_peer disableAI "FIREWEAPON";
+_peer setDir 180;
+[_peer] call BCT_waitUnitInit;
 _u doTarget _e;
 private _observed = [{
 	[_u] call bcombat_fnc_observe_focus;
@@ -77,10 +85,21 @@ if (_observed) then {
 		private _s = _u getVariable ["bcombat_last_sight",[]];
 		(_s param [2,-1]) > _stamp && {!(_s param [5,true])}
 	},5] call BCT_waitUntil,"newer personal sight rearms"] call BCT_assertTrue;
+	[[{(_peer targetKnowledge _e) select 0},6] call BCT_waitUntil,"seeing groupmate provided a report"] call BCT_assertTrue;
+	_peer doTarget _e;
+	private _report = _peer targetKnowledge _e;
+	diag_log text format ["screened peer %1",_report];
+	[[_peer,_e] call bcombat_fnc_is_visible,"peer has no current view"] call BCT_assertFalse;
+	[(_report select 2) <= 0,"peer had no sight of its own"] call BCT_assertTrue;
+	[_peer] call bcombat_fnc_observe_focus;
+	[(_peer getVariable ["bcombat_last_sight",[]]) param [3,[]],[],"group report cannot become personal sight"] call BCT_assertEqual;
 	private _other = [east,[5570,4414,0]] call BCT_spawnUnit;
 	_other disableAI "ALL";
 	_u doTarget _other;
 	[[{assignedTarget _u == _other},3] call BCT_waitUntil,"changed focus"] call BCT_assertTrue;
+	[_u,_e,1] call bcombat_fnc_observe_focus;
+	[(_u getVariable ["bcombat_last_sight",[]]) param [3,[]],[],"old engagement sees a switch without donating its view"] call BCT_assertEqual;
+	_u setVariable ["bcombat_last_sight",+_original];
 	[_u] call bcombat_fnc_observe_focus;
 	[(_u getVariable ["bcombat_last_sight",[]]) param [3,[]],[],"switch invalidates old focus"] call BCT_assertEqual;
 	[[_other]] call BCT_cleanup;
@@ -116,4 +135,4 @@ if (_observed) then {
 	[[{isNil {_u getVariable "bcombat_last_sight"}},2] call BCT_waitUntil,"death retires local sight"] call BCT_assertTrue;
 };
 bcombat_fnc_maintenance_tick = _sweep;
-[[_u,_e]] call BCT_cleanup;
+[[_u,_e,_peer,_wall]] call BCT_cleanup;

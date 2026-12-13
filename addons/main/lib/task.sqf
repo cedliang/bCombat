@@ -793,7 +793,9 @@ bcombat_fnc_task_fire_engage = {
 				};
 			};
 			([_unit, _enemy] call bcombat_fnc_get_target_knowledge) params ["_known", "_age", "", "_posASL"];
-			if (_known && { _age >= 0 } && { _age < bcombat_target_memory_seconds } && { _posASL isNotEqualTo [0, 0, 0] }) then {
+			// Even a position watch of the same contact drops an assignment.
+			if (isNull assignedTarget _unit && { _known } && { _age >= 0 } && { _age < bcombat_target_memory_seconds }
+				&& { count _posASL == 3 } && { _posASL isNotEqualTo [0, 0, 0] }) then {
 				_unit doWatch (ASLToAGL _posASL);
 			};
 		};
@@ -1182,7 +1184,7 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 	};
 	[_unit, "cover ended"] call bcombat_fnc_hop_stop;
 	// A moveTo's travel watched the cover spot (bcombat_fnc_cover_travel); stop staring at it.
-	if (([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo" && { local _unit } && { alive _unit }) then { _unit doWatch objNull; };
+	if (([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo" && { local _unit } && { alive _unit } && { isNull assignedTarget _unit }) then { _unit doWatch objNull; };
 	// The task logs its own ending; a preempted one cannot.
 	if (_preempted && { _moving }) then {
 		[_unit, "cover", "abandoned", ["none", "doStop"] select _stopped, _reason] call bcombat_fnc_owner_log;
@@ -2075,7 +2077,7 @@ bcombat_fnc_task_move_to_cover = {
 	};
 	if (_ownsMove && { _canFinish } && { _arrived || { !_contact && { time >= _travelUntil } } }) then {
 		if (isNull _threat || { !alive _threat }) then { _threat = _unit findNearestEnemy _unit; };
-		if (!isNull _threat) then {
+		if (isNull assignedTarget _unit && { !isNull _threat } && { !([_unit, _threat] call bcombat_fnc_is_target_ignored) }) then {
 			private _perceivedPos = _unit getHideFrom _threat;
 			if (_perceivedPos isNotEqualTo [0, 0, 0]) then { _unit doWatch _perceivedPos; };
 		};
@@ -2254,7 +2256,7 @@ bcombat_fnc_task_peek_cleanup = {
 	_unit setVariable ["bcombat_peek_move", nil];
 	if (_unit getVariable ["bcombat_peek_watch", false]) then {
 		_unit setVariable ["bcombat_peek_watch", nil];
-		if (local _unit && { alive _unit }) then { _unit doWatch objNull; };
+		if (local _unit && { alive _unit } && { isNull assignedTarget _unit }) then { _unit doWatch objNull; };
 	};
 	// Hand the walking stance back unless something else (suppression, a peek, a cover move) took it over.
 	private _stance = ((_task param [3, []]) param [2, ""]);
@@ -2331,6 +2333,7 @@ bcombat_fnc_task_peek = {
 	if (
 		!_seen
 		&& { _threatASL isNotEqualTo [] }
+		&& { isNull assignedTarget _unit }
 		&& { [_unit] call bcombat_fnc_is_ai_unit }
 		&& { alive _enemy }
 		&& { !([_unit, _enemy] call bcombat_fnc_is_target_ignored) }
