@@ -1,10 +1,10 @@
 # Direct cover hop smoothness
 
-[Movement and hand-back](../decision_roadmap.md#4-supporting-work) · Awaiting playtest, 13 December 2026 · Base `515b1b2` · `codex/smooth_direct_hops`
+[Movement and hand-back](../decision_roadmap.md#4-supporting-work) · Merged in `9d7c8d4`, 13 December 2026 · Base `515b1b2` · `codex/smooth_direct_hops`
 
 ## Decision and scope
 
-The maintainer reports that direct hops work well in play, with occasional animation breaks and choppy turns. Enable **Direct Cover Hops** by default on this branch. The maintainer will playtest and decide whether to accept the new default by merging it.
+The maintainer originally reported occasional animation breaks and choppy turns. After playtesting the changes, the maintainer approved merging `e935a56` with **Direct Cover Hops** enabled by default. Existing overrides still apply.
 
 Work on how an already chosen cover move runs. Preserve its destination, permissions, commitment, protection test, clearance and fallback. Keep the ordinary walk available and leave the Contact Cover pilot, formation, smoke choice and utility comparison alone. No new settings or global animation changes.
 
@@ -101,7 +101,9 @@ To isolate that decision, repeat `ordered_move_past_shelter_pass` with the goal 
 
 All 24 new claims followed a resumed Move. At the second claim the engine reported ready with no command. The wall already screened the soldier but stood 5.47–6.80 m away, outside the [3 m close cover test](../../addons/main/lib/cover.sqf). Whether stepping back to it is worth leaving the ordered spot belongs in the [halt or lull comparison](../decision_roadmap.md#p4). Compare remaining screened here with moving to closer cover. A veto in the hop controller would still leave the same decision to execute by ordinary movement.
 
-## Verification and handoff
+## Verification
+
+On merged master (`9d7c8d4`), HEMTT check, build and harness self-test passed. The first full run (`c59072c4`) passed 52/53. `test_contact_cover` failed before movement with `valid=false` and an empty owner log. Contact travel skips hops. The cause remains unconfirmed. A fresh full run with the same build (`f57e26e6`) passed 53/53. Both passed Headless Client locality with zero script errors.
 
 - The [setting](../../addons/main/config.sqf) keeps its CBA key and server authority. Its default is now true and the label is **Direct Cover Hops**. Existing profile, mission or server overrides still take precedence.
 - HEMTT check, the unbinarised build and the Python self-test passed. The final dedicated-server suite `d3be38b1` passed 53/53 including `test_hc_locality`, as did two earlier builds (`102e5aca`, `aaa26a86`). The unchanged branch point passed 52/52 in `d5a1fc8e`. The RPT parser found zero script errors or warnings. Both builds emit the same three engine startup warnings about `a3_characters_f` and the two hub briefing and spectator animations.
@@ -112,16 +114,16 @@ All 24 new claims followed a resumed Move. At the second claim the engine report
 - [Attack cover](../../tools/test_harness/bcombat_test.VR/tests/test_attack_cover.sqf) explicitly opts out to exercise engine `moveTo` throughout, including the short halt move that now takes a direct hop by default. Existing assertions remain. Before the fixture change the short halt arrived by hop and failed the `moveTo` assertion. Separate intermittent attack failures remain in the native path. The untouched baseline passed 3/10 in `8308dd7f` with two arrival and five preemption failures. Mixed runs with hops off ranged from 7/10 to 10/10. An isolated run `32f07d42` passed 8/10 with two arrival timeouts. Full runs `bf1675b7` and `3306add0` also each had a native preemption failure. In the latter all 52 other tests passed. There is no change here to attack retry, timing or takeover policy.
 - The optional single-player VR mission in the local playtest pack runs eight moves and reports which path was taken and client frame time. Dedicated checks ran all eight with the branch build. Six started and finished by hop, one used the native sharp turn and one launched into a walk. With the setting off all eight used the engine. Server observations cannot verify its UI.
 
-To repeat the comparison from this checkout, use the three commands below. The larger suites are in the [test guide](../../tools/AGENTS.md).
+Use the harness at `e935a56` to repeat the checks against pre-merge master (`0d1b859`). The larger suites are in the [test guide](../../tools/AGENTS.md).
 
 ```sh
 python3 tools/run_tests.py --hc -k hop_motion,hop_guards,hc_locality --repeat 5 -j 1
-python3 tools/run_tests.py ab --base master --head . -k bench_hop --repeat 6 -j 12
-python3 tools/run_tests.py ab --base master --head . --scenario ordered_move_into_shelter_pass,ordered_move_past_shelter_pass,choice_close_pass,runner_20m_pass,screened_pass,screened_sustained,halt_then_move,squad_leader_moves --repeat 4 -j 8
+python3 tools/run_tests.py ab --base 0d1b859 --head e935a56 -k bench_hop --repeat 6 -j 12
+python3 tools/run_tests.py ab --base 0d1b859 --head e935a56 --scenario ordered_move_into_shelter_pass,ordered_move_past_shelter_pass,choice_close_pass,runner_20m_pass,screened_pass,screened_sustained,halt_then_move,squad_leader_moves --repeat 4 -j 8
 ```
 
-### Awaiting the maintainer's playtest
+### Playtest checklist for future regressions
 
 Watch the start from rest, the stride through a wall end and the last step of a lateral or rearward shift at normal speed. Compare a running takeover, sharp reversal and long launch with the setting on and off. Look for a foot reset, body twitch, slide back or stall. The mission logs median and 95th percentile frame times over each move. On frames where the visual heading changes by more than half a degree, it also reports the largest angle and slowest frame. The two peaks can occur on different frames.
 
-On real maps check slopes and walls, both close up and at a distance. During braking give a fresh Move and check the soldier follows it. The [manual release matrix](../../tools/AGENTS.md#manual-release-matrix) still needs a rendered client, including remote observers, Zeus and join in progress. No new human playtest is claimed. A merge by the maintainer accepts the default.
+On real maps check slopes and walls, both close up and at a distance. During braking give a fresh Move and check the soldier follows it. The maintainer confirmed the playtest without specifying individual scenarios. Coverage of remote observers, Zeus and join in progress in the [manual release matrix](../../tools/AGENTS.md#manual-release-matrix) remains unconfirmed.
