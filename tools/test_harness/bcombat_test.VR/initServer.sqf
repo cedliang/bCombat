@@ -29,6 +29,7 @@ private _tests = [
 	["test_smoke_decision", "tests\test_smoke_decision.sqf"],
 	["test_smoke_release", "tests\test_smoke_release.sqf"],
 	["test_throwables", "tests\test_throwables.sqf"],
+	["test_evidence", "tests\test_evidence.sqf"],
 	["test_contact_loss", "tests\test_contact_loss.sqf"],
 	["test_chase_orders", "tests\test_chase_orders.sqf"],
 	["test_hearing_evidence", "tests\test_hearing_evidence.sqf"],

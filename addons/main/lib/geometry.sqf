@@ -12,7 +12,13 @@ bcombat_target_memory_seconds = 12;
 bcombat_fnc_get_target_knowledge = {
 	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
 	if (isNull _unit || { isNull _enemy }) exitWith { [false, -1, 1000, []] };
-	private _knowledge = _unit targetKnowledge _enemy;
+	[_unit targetKnowledge _enemy, time] call bcombat_fnc_knowledge_from_raw
+};
+
+// Compatibility for defensive readers. A newer danger clock can date a threat,
+// but says nothing about when the reported position was observed.
+bcombat_fnc_knowledge_from_raw = {
+	params ["_knowledge", "_now"];
 	_knowledge params ["_groupKnows", "_unitKnows", "_lastSeen", "_lastEndangered", "", "_error", "_posASL"];
 	private _known = _groupKnows || { _unitKnows };
 	private _lastContact = _lastSeen;
@@ -21,7 +27,7 @@ bcombat_fnc_get_target_knowledge = {
 	};
 	[
 		_known,
-		if (_lastContact < 0) then { -1 } else { (time - _lastContact) max 0 },
+		if (_lastContact < 0) then { -1 } else { (_now - _lastContact) max 0 },
 		[1000, _error] select _known,
 		_posASL
 	]
@@ -71,8 +77,14 @@ bcombat_fnc_get_threat_anchor = {
 	};
 	if (isNull _target) exitWith { [false, [], 1000] };
 
-	([_unit, _target] call bcombat_fnc_get_target_knowledge) params ["_known", "_age", "_error", "_posASL"];
-	_evidence append [_target, _age];
+	private _knowledge = [_unit, _target] call bcombat_fnc_get_target_knowledge;
+	_evidence append [_target, _knowledge select 1];
+	[_unit, _knowledge] call bcombat_fnc_anchor_from_knowledge
+};
+
+bcombat_fnc_anchor_from_knowledge = {
+	params ["_unit", "_knowledge"];
+	_knowledge params ["_known", "_age", "_error", "_posASL"];
 	if (!_known || { _posASL isEqualTo [] } || { _posASL isEqualTo [0, 0, 0] }) exitWith { [false, [], 1000] };
 	if (_age > 60) exitWith { [false, [], _error] };
 
