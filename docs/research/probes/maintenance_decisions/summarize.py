@@ -101,7 +101,9 @@ class Mission:
         if self.scene in ("ready", "watch"):
             self.scene = "window"
         self.config, = [r[1] for r in rows if r[0] == "config"]
-        assert self.config[:9] == [True,-1,False,True,self.arm in ("on","haltOnly"),True,1,3,6]
+        assert rows[0][-1] == ["true","true","true","-1","[]"]
+        assert self.config == [True,-1,False,True,self.arm in ("on","haltOnly"),True,1,3,6,
+                               [40,25],-1 if self.scene=="lull" else 1250,True,True,[1.5,4]]
         actual = [r[1] for r in rows if r[0]=="observedSettings"]
         if actual:
             assert actual == [self.config[:5] + [self.arm not in ("neither","haltOnly")] + self.config[6:]]
@@ -460,7 +462,8 @@ def opening(a):
     after = [e for e in a.samples if e.t >= order.t]
     shots = [e for e in a.shots if e.t < close.t]
     here = [e for e in shots if e.v[2]<.5 and dist(e.v[5],a.start[8])<=1.5]
-    contact = [e for e in here if e.v[8]>.5 and a.start[10][0] in e.v[6:8]]
+    clear = [e for e in shots if e.v[8]>.5 and a.start[10][0] in e.v[6:8]]
+    contact = [e for e in here if e in clear]
     shadow = [r for r in sweeps(a) if not r["partial"] and r["t"] < close.t]
     claim = first(a.phases("moving"),lambda e:e.t<close.t)
     held = first(a.phases("holding"),lambda e:e.t<order.t)
@@ -483,7 +486,10 @@ def opening(a):
                 screen=screen.t if screen else None, protected=shield, chest=chest,
                 moveOpen=seconds(a.samples,lambda e:not e.v[4][0],claim.t,min(close.t,held.t if held else close.t))
                          if claim else None,
-                shots=len(shots),here=len(here),visible=len(contact),
+                dated=begin.v[1][1]>=0, stance=begin.v[5] if len(begin.v)>5 else "",
+                shots=len(shots),here=len(here),visible=len(contact),clear=len(clear),
+                firstClear=clear[0].t if clear else None,
+                fireTasks=sum(e.v[1]==0 and e.v[0]=="bcombat_fnc_task_fire" and e.v[5] for e in a.by["task"] if e.t<close.t),
                 firstShot=shots[0].t if shots else None, firstHere=here[0].t if here else None,
                 beforeOrder=order.v[2][0], claimed=order.v[3][2], release=latency(feedback),
                 reason=feedback.v[0][-1] if feedback else "", plan=latency(plan),
@@ -493,13 +499,23 @@ def opening(a):
 
 def summary(m):
     result = dict(run=m.run,case=m.case,fixture=m.meta["fixture"][:8],cost=m.cost,**m.endpoints())
-    if m.scene in ("lull","window"):
+    if m.scene=="lull" and m.meta["fixture"].startswith("6821ca1"):
+        # Only this calibration predates the benchmark counter and pre-request read.
+        result.update(calibration=True, events=sum(len(a.by["shot"]) for a in m.actors))
+    elif m.scene in ("lull","window"):
         result["events"] = sum(a.by["owner"][0].v[4] for a in m.actors)
         if m.mode != "plain":
             assert all(len(a.by["shot"])==a.by["owner"][0].v[4] for a in m.actors)
     if m.scene=="window":
+        state = [a.by["open"][0].v for a in m.actors]
+        if all(len(row)>3 for row in state):
+            assert all(row[3] for row in state), "COVER still locked"
+        if all(len(row)>8 for row in state):
+            assert all(row[8]==0 for row in state), "shot in warm-up"
         result.update(warm=sum(r[2] and r[3]>=0 and r[4] for r in m.warm),
-                      early=[a.by["close"][0].v[2] for a in m.actors])
+                      initialDated=sum(row[1][1]>=0 for row in state),
+                      early=[a.by["close"][0].v[2] for a in m.actors],
+                      endPlans=[a.end.v[2][0] for a in m.actors])
     if m.scene in ("group","route"):
         members = [a for a in m.actors if a.label=="member"]
         result.update(atMove=sum(screened(a.by["departure"][0]) for a in members),
