@@ -78,7 +78,7 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 
 | Site | Function (caller) | Command | Gate against tasks | Released by |
 | --- | --- | --- | --- | --- |
-| `maintenance.sqf:63-74` | `unstuck_unit` (maintenance tick) | `doFollow` squadmate or formation leader, `doMove` waypoint destination | owner: background, `"move"`; formation leader only, `!is_command_busy`; skipped in the tick that released a cover hold, so the hand-back's `doMove` is not taken for a stuck soldier (C5) | nothing (hands the engine a new order) |
+| `maintenance.sqf:63-74` | `unstuck_unit` (maintenance tick) | `doFollow` squadmate or formation leader, `doMove` waypoint destination | owner: background, `"move"`; local AI-led formation leader with empty command and LEADER PLANNED only. No retry on a live MOVE or residue in DoNotPlan; skipped in the tick that released a cover hold, so the hand-back's `doMove` is not taken for a stuck soldier (C5) | nothing (hands the engine a new order) |
 | `movement.sqf` | `move_team` from `try_chase_target` | `doMove` initiator, `doFollow` formation followers | Background move admission, local AI group, group and unit modes, no competing order, assignment and strict order check. Recheck formation and order after the initiator command. Skip a sweep that handed back cover. | No claim or recall. |
 | ~~`movement.sqf:59-60`~~ | ~~`fall_into_formation`~~ *(removed on `combat_mode_consolidation`)* | ~~`doWatch objNull`, `doFollow`~~ | — | — |
 | `movement.sqf:87` | `fast_move` (`try_combat_actions`) | `setUnitPosWeak "AUTO"` (ends an expired suppression prone) | owner: background, `"stance"`; its caller skips holds | — (it is itself a release) |

@@ -6,7 +6,13 @@
 // (only spawning CQB radar threads is gated on detail range).
 
 bcombat_fnc_unstuck_unit = {
+	if (canSuspend) exitWith { [bcombat_fnc_unstuck_unit, _this] call CBA_fnc_directCall };
 	params ["_unit"];
+
+	// A fresh mission MOVE can be motionless with the previous point still
+	// readable. Neither that nor a stalled chase gives us the order to retry.
+	if (currentCommand _unit != "" || { !([_unit] call bcombat_fnc_is_ai_unit) }
+		|| { !local group _unit } || { [_unit] call bcombat_fnc_is_player_led }) exitWith {};
 
 	if (
 		[_unit] call bcombat_fnc_can_reposition
@@ -23,7 +29,9 @@ bcombat_fnc_unstuck_unit = {
 
 			private _destPos = _expDest select 0;
 			private _destMode = _expDest select 1;
-			if !(_destMode in ["LEADER PLANNED", "DoNotPlan"]) exitWith {};
+			// A DoNotPlan point survives cancellation. Never replay it or
+			// follow another soldier on the strength of that residue.
+			if (_destMode != "LEADER PLANNED") exitWith {};
 
 			private _destDist = _unit distance _destPos;
 			if (_destDist > 25) then {
@@ -53,6 +61,7 @@ bcombat_fnc_unstuck_unit = {
 									if (
 										_distUnit > 0
 										&& { _distUnit < 25 }
+										&& { (_x distance _p2) < 100000 }
 										&& { (_x distance _p2) / _distUnit >= 3 }
 									) then {
 										_follow = _x;

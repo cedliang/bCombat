@@ -33,5 +33,16 @@ private _stop = (_cases select 1) select 0;
 doStop _stop;
 [[{ currentCommand _stop == "STOP" },3] call BCT_waitUntil,"stop delivered"] call BCT_assertTrue;
 [[_stop] call bcombat_fnc_can_search,"no voluntary search under STOP"] call BCT_assertFalse;
-[_all] call BCT_cleanup;
+// This Move is still unplanned, with a different (or sentinel) point readable.
+private _fresh = [west,[3750,2070,0]] call BCT_spawnUnit;
+[_fresh] call BCT_waitUnitInit;
+(group _fresh) setBehaviour "COMBAT";
+private _south = _fresh getPos [42,180];
+isNil {
+	_fresh doMove _south;
+	[_fresh] call bcombat_fnc_unstuck_unit;
+};
+[[{ currentCommand _fresh == "MOVE" && {((expectedDestination _fresh) select 0) distance2D _south < 2}
+	&& {_fresh distance2D _south < 41} },8] call BCT_waitUntil,"fresh order should progress through recovery check"] call BCT_assertTrue;
+[_all + [_fresh]] call BCT_cleanup;
 call BCT_endEvidence;
