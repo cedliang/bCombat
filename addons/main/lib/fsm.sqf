@@ -17,6 +17,12 @@ bcombat_fnc_suppression_event_priority = {
 	}
 };
 
+// Time and level arithmetic is pure. State and the one-second schedule stay with the callers.
+bcombat_fnc_suppression_gain = {
+	params ["_level", "_penalty"];
+	((ceil (_level + (100 - _level) * _penalty / 100)) max 0) min 100
+};
+
 bcombat_fnc_suppression_accumulate = {
 	params [
 		["_unit", objNull, [objNull]],
@@ -45,8 +51,7 @@ bcombat_fnc_suppression_accumulate = {
 	// Deterministic diminishing-returns accumulation across rapid back-to-back events.
 	if (_penalty > 0) then {
 		private _curLevel = _unit getVariable ["bcombat_suppression_level", 0];
-		private _penaltyHit = (100 - _curLevel) * _penalty / 100;
-		_unit setVariable ["bcombat_suppression_level", ((ceil (_curLevel + _penaltyHit)) max 0) min 100];
+		_unit setVariable ["bcombat_suppression_level", [_curLevel, _penalty] call bcombat_fnc_suppression_gain];
 		_unit setVariable ["bcombat_suppression_recover_rem", 0];
 	};
 
@@ -75,12 +80,36 @@ bcombat_alert_half_life = 30;
 // An explosion this close (m) suppresses; one farther off only alerts.
 bcombat_alert_explosion_near = 30;
 
-bcombat_fnc_alertness = {
+bcombat_fnc_alert_decay = {
+	params ["_level", "_elapsed", "_halfLife"];
+	_level * (0.5 ^ (_elapsed / _halfLife))
+};
+
+bcombat_fnc_alert_gain = {
+	params ["_cur", "_intensity"];
+	((_cur + (100 - _cur) * (_intensity min 100) / 100) max 0) min 100
+};
+
+bcombat_fnc_alert_raw = {
 	params [["_unit", objNull, [objNull]]];
 
 	(_unit getVariable ["bcombat_alert", []]) params [["_level", 0], ["_time", 0]];
 	if (_level <= 0) exitWith { 0 };
-	_level * (0.5 ^ ((time - _time) / bcombat_alert_half_life))
+	[_level, time - _time, bcombat_alert_half_life] call bcombat_fnc_alert_decay
+};
+
+// Overlay only. The engine's timestamped knowledge expires independently of event accumulation.
+// Even when maintenance stops, a read cannot refresh that knowledge or write the minimum back.
+bcombat_alert_watch_minimum = 20;
+bcombat_alert_watch_range = 150;
+bcombat_fnc_alertness = {
+	params [["_unit", objNull, [objNull]]];
+	private _raw = [_unit] call bcombat_fnc_alert_raw;
+	if (_raw >= bcombat_alert_watch_minimum || { bcombat_alert_contact <= 0 }
+		|| { isNull _unit || { !local _unit } || { !alive _unit } }) exitWith { _raw };
+	private _enemy = _unit findNearestEnemy _unit;
+	if ([_unit, _enemy, bcombat_alert_watch_range] call bcombat_fnc_fresh_contact) exitWith { bcombat_alert_watch_minimum };
+	_raw
 };
 
 // [source, anchorASL, errorM] of the last event that raised alertness. The anchor is perceived only: the threat
@@ -105,8 +134,8 @@ bcombat_fnc_alert_raise = {
 	if (_intensity <= 0 || { !([_unit] call bcombat_fnc_is_ai_unit) }) exitWith { false };
 
 	// Diminishing returns, as suppression accumulates.
-	private _cur = [_unit] call bcombat_fnc_alertness;
-	private _new = ((_cur + (100 - _cur) * (_intensity min 100) / 100) max 0) min 100;
+	private _cur = [_unit] call bcombat_fnc_alert_raw;
+	private _new = [_cur, _intensity] call bcombat_fnc_alert_gain;
 	_unit setVariable ["bcombat_alert", [_new, time, _source, _anchorASL, _error]];
 
 	[{ format ["alert unit=%1 source=%2 +%3 level %4 -> %5", _unit, _source, _intensity, round _cur, round _new] }, 5] call bcombat_fnc_debug;

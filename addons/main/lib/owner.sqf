@@ -120,6 +120,7 @@ bcombat_fnc_owner_release = {
 		// A new cover request still on its way keeps its own trigger.
 		if !("movingTo" in _cover) then {
 			_cover deleteAt "trigger";
+			_cover deleteAt "contactGroup";
 			_cover deleteAt "halt";
 		};
 	};
@@ -258,6 +259,9 @@ bcombat_fnc_owner_on_command_changed = {
 	params ["_grp"];
 
 	{
+		if (local _x && { !isNil { _x getVariable "bcombat_cover_retry" } } && { !([_x] call bcombat_fnc_in_engine_attack) }) then {
+			_x setVariable ["bcombat_cover_retry", nil];
+		};
 		private _record = _x getVariable "bcombat_owner";
 		// A dead soldier's command change is no order.
 		if (!isNil "_record" && { local _x } && { alive _x }) then {
@@ -304,6 +308,7 @@ bcombat_fnc_scout_begin = {
 
 	// The investigate cooldown (15 s) is shorter than the hold, so a soldier can be sent again before the
 	// maintenance tick has dropped its ended scout; log that one's release first.
+	_unit setVariable ["bcombat_cover_retry", nil];
 	[_unit] call bcombat_fnc_scout_expire;
 	private _scout = ([_unit] call bcombat_fnc_owner_record) get "scout";
 	_scout set ["until", _until];
@@ -377,7 +382,28 @@ bcombat_fnc_cover_begin = {
 	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
 	_cover set ["movingTo", _pos];
 	_cover set ["trigger", _trigger];
+	if (_trigger == "contact") then { _cover set ["contactGroup", group _unit]; } else { _cover deleteAt "contactGroup"; };
 	if (_haltEpoch >= 0) then { _cover set ["halt", _haltEpoch]; } else { _cover deleteAt "halt"; };
+};
+
+// Read the recorded order. The visible command can lag behind doStop.
+bcombat_fnc_cover_owns_stop = {
+	params ["_unit"];
+	private _record = _unit getVariable "bcombat_owner";
+	if (isNil "_record") exitWith { false };
+	private _move = (_record get "claims") getOrDefault ["move", []];
+	((_move param [2, []]) param [0, ""]) == "STOP"
+};
+
+// Change the policy on an accepted contact walk or stop without replacing its
+// command, anchor or reservation.
+bcombat_fnc_cover_adopt = {
+	params ["_unit", "_trigger", ["_epoch", -1]];
+	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
+	_cover set ["trigger", _trigger];
+	_cover deleteAt "contactGroup";
+	if (_epoch >= 0) then { _cover set ["halt", _epoch]; };
+	[_unit, "cover", "retained", "none", "adopted contact cover"] call bcombat_fnc_owner_log;
 };
 
 // The group's halt epoch the current cover request was taken in, or -1 when the halt posture did not ask
@@ -469,6 +495,7 @@ bcombat_fnc_cover_end_move = {
 	_cover deleteAt "inHop";
 	if !("move" in (_record get "claims")) then {
 		_cover deleteAt "trigger";
+		_cover deleteAt "contactGroup";
 		_cover deleteAt "halt";
 	};
 	[_unit, _record] call bcombat_fnc_owner_compact;

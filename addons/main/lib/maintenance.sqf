@@ -227,6 +227,7 @@ bcombat_fnc_maintenance_tick = {
 				[_unit, _enemy] call bcombat_fnc_try_cqb_radar;
 				[_unit, _enemy, _holdingCover] call bcombat_fnc_try_combat_actions;
 				[_unit, _enemy, _holdingCover] call bcombat_fnc_halt_try;
+				if (bcombat_allow_contact_cover && { !_releasedNow } && { ([_unit, _enemy] call bcombat_fnc_contact_try) == "move" }) then { continue };
 				[_unit, _enemy, _holdingCover] call bcombat_fnc_initiative_try;
 			};
 		};
@@ -238,6 +239,9 @@ bcombat_fnc_maintenance_tick = {
 // last until bCombat took them back (invariant 3).
 bcombat_fnc_maintenance_release_out_of_scope = {
 	{
+		if (!isNil { _x getVariable "bcombat_cover_retry" } && { !([_x] call bcombat_fnc_in_scope) }) then {
+			_x setVariable ["bcombat_cover_retry", nil];
+		};
 		if (
 			[_x, "move"] call bcombat_fnc_owner_holds
 			&& { !([_x] call bcombat_fnc_in_scope) }

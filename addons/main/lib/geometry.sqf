@@ -60,7 +60,7 @@ bcombat_fnc_is_visible_head = {
 // Resolves the soldier's perceived threat eye position (ASL) without ever reading ground-truth enemy coordinates.
 // Returns [_hasAnchor, _threatEyeASL, _error].
 bcombat_fnc_get_threat_anchor = {
-	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
+	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]], ["_evidence", []]];
 	if (isNull _unit) exitWith { [false, [], 1000] };
 
 	private _target = _enemy;
@@ -70,6 +70,7 @@ bcombat_fnc_get_threat_anchor = {
 	if (isNull _target) exitWith { [false, [], 1000] };
 
 	([_unit, _target] call bcombat_fnc_get_target_knowledge) params ["_known", "_age", "_error", "_posASL"];
+	_evidence append [_target, _age];
 	if (!_known || { _posASL isEqualTo [] } || { _posASL isEqualTo [0, 0, 0] }) exitWith { [false, [], 1000] };
 	if (_age > 60) exitWith { [false, [], _error] };
 
@@ -83,6 +84,32 @@ bcombat_fnc_get_threat_anchor = {
 	// targetKnowledge posASL is already at aim/torso height; clamp only against noisy underground Z.
 	private _z = (_posASL select 2) max ((getTerrainHeightASL _posASL) + 1.5);
 	[true, [_posASL select 0, _posASL select 1, _z], _error]
+};
+
+// A decision made without a new incoming event needs recent, precise, hostile knowledge.
+bcombat_fnc_perceived_contact = {
+	params ["_unit", "_enemy"];
+	private _none = [false, objNull, [], -1, -1];
+	if (isNull _unit || { isNull _enemy } || { !alive _enemy } || { !([_unit, _enemy] call bcombat_fnc_is_enemy) }
+		|| { [_unit, _enemy] call bcombat_fnc_is_target_ignored }) exitWith { _none };
+	private _evidence = [];
+	([_unit, _enemy, _evidence] call bcombat_fnc_get_threat_anchor) params ["_valid", "_point", "_error"];
+	private _age = _evidence param [1, -1];
+	if (!_valid || { _age < 0 } || { _error < 0 }) exitWith { _none };
+	[true, _enemy, _point, _age, _error]
+};
+
+bcombat_fnc_precise_fix = {
+	params ["_age", "_error", "_range"];
+	_age >= 0 && { _age < 10 } && { _error >= 0 } && { _error <= (2 max (0.2 * _range)) }
+};
+
+bcombat_fnc_fresh_contact = {
+	params ["_unit", "_enemy", ["_maxRange", -1]];
+	([_unit, _enemy] call bcombat_fnc_perceived_contact) params ["_valid", "", "_point", "_age", "_error"];
+	if (!_valid) exitWith { false };
+	private _range = _unit distance2D _point;
+	(_maxRange < 0 || { _range <= _maxRange }) && { [_age, _error, _range] call bcombat_fnc_precise_fix }
 };
 
 // Where incoming fire came from, for a shooter the soldier cannot place. A soldier gets it from the

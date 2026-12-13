@@ -372,7 +372,7 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 [
 	"bcombat_cover_mode",
 	"LIST",
-	["Cover Eligible Units", "Which units in a squad may move to cover when suppressed or halted."],
+	["Cover Eligible Units", "Which units may move to cover when suppressed or halted. Contact cover requires All units."],
 	_catCover,
 	[[0, 1], ["Leader only", "All units"], 1],
 	1
@@ -410,6 +410,15 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 	["Reactive Cover for Player Squads", "Allow AI subordinates in player-led groups to seek nearby cover when suppressed, while respecting player Stop, Move, and return-to-formation orders."],
 	_catCover,
 	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_allow_contact_cover",
+	"CHECKBOX",
+	["Experimental: Contact Cover", "AI-led formation members in COMBAT may take nearby cover that protects their current stance and offers a clear view of a fresh enemy contact before incoming fire. Disabled by default."],
+	_catCover,
+	false,
 	1
 ] call CBA_fnc_addSetting;
 
@@ -639,7 +648,7 @@ private _catAwarenessAdv = ["bCombat Advanced", "Awareness & Hearing"];
 [
 	"bcombat_allow_hearing",
 	"CHECKBOX",
-	["Enhanced Gunshot & Grenade Hearing", "Alert AI group leaders to nearby unsuppressed gunshots and grenade explosions, escalating SAFE/AWARE groups and feeding Enhanced Reveal and Investigation."],
+	["Enhanced Gunshot & Grenade Hearing", "Alert AI group leaders to nearby unsuppressed gunshots and grenade explosions, escalating SAFE/AWARE groups and feeding Enhanced Reveal and Investigation. Gunshots also raise the alertness of every AI soldier who hears them: enemy shots in full, his own side's (and his own) at half."],
 	_catAwareness,
 	true,
 	1
@@ -821,7 +830,7 @@ private _catAlertnessAdv = ["bCombat Advanced", "Alertness"];
 [
 	"bcombat_alert_contact",
 	"SLIDER",
-	["First Contact Alertness", "Alertness when a soldier first spots an enemy: a crouch for a while, with no effect on aim."],
+	["First Contact Alertness", "First sight raises alertness and opens a crouch window. A recent precise enemy fix within 150 m keeps effective alertness at least 20. Zero disables both effects."],
 	_catAlertnessAdv,
 	[0, 100, 25, 0],
 	1
@@ -857,9 +866,18 @@ private _catAlertnessAdv = ["bCombat Advanced", "Alertness"];
 [
 	"bcombat_alert_noise",
 	"SLIDER",
-	["Gunfire / Distant Explosion Alertness", "Alertness when a group leader hears enemy gunfire, or a soldier hears an explosion 30 to 100 m away."],
+	["Gunfire / Distant Explosion Alertness", "Alertness when a group leader hears enemy gunfire, or a soldier hears an explosion 30 to 100 m away. For gunfire the larger of this and background gain counts. Zero disables the leader notice and its crouch window."],
 	_catAlertnessAdv,
 	[0, 100, 10, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_alert_gunfire",
+	"SLIDER",
+	["Background Gunfire Alertness", "Alertness an AI soldier gains from an ordinary enemy rifle shot heard right beside him, whether or not it was aimed at him. Shots from his own side, his own included, give half. Farther shots give less (falling to nothing at the edge of hearing range), louder calibres more, and shots heard within a second count once. A sustained firefight keeps soldiers alert this way; it opens no crouch window. Zero leaves the separate leader notice available."],
+	_catAlertnessAdv,
+	[0, 50, 8, 1],
 	1
 ] call CBA_fnc_addSetting;
 

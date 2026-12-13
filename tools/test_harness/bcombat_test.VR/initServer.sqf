@@ -44,6 +44,9 @@ private _tests = [
 	["test_initiative_guards", "tests\test_initiative_guards.sqf"],
 	["test_combat_stress", "tests\test_combat_stress.sqf"],
 	["test_fire_bearing", "tests\test_fire_bearing.sqf"],
+	["test_contact_cover", "tests\test_contact_cover.sqf"],
+	["test_contact_cover_hold", "tests\test_contact_cover_hold.sqf"],
+	["test_contact_cover_guards", "tests\test_contact_cover_guards.sqf"],
 	["test_halt_cover", "tests\test_halt_cover.sqf"],
 	["test_halt_cover_leader", "tests\test_halt_cover_leader.sqf"],
 	["test_halt_cover_guards", "tests\test_halt_cover_guards.sqf"],
@@ -59,12 +62,14 @@ private _tests = [
 	["test_attack_cover", "tests\test_attack_cover.sqf"],
 	["test_cover_decide", "tests\test_cover_decide.sqf"],
 	["test_evade_posture", "tests\test_evade_posture.sqf"],
-	["test_grenade_evade", "tests\test_grenade_evade.sqf"]
+	["test_grenade_evade", "tests\test_grenade_evade.sqf"],
+	["test_cover_path", "tests\test_cover_path.sqf"]
 ];
 
 // Opt-in A/B benchmarks for `run_tests.py ab`. They measure behaviour and are never part of the
 // default suite; a manifest must name them.
 private _bench = [
+	["bench_detour", "bench\bench_detour.sqf"],
 	["bench_evasive_cover", "bench\bench_evasive_cover.sqf"],
 	["bench_lull", "bench\bench_lull.sqf"],
 	["bench_cover_hold", "bench\bench_cover_hold.sqf"],
@@ -73,9 +78,11 @@ private _bench = [
 	["bench_halt_cover", "bench\bench_halt_cover.sqf"],
 	["bench_advance", "bench\bench_advance.sqf"],
 	["bench_night", "bench\bench_night.sqf"],
+	["bench_prefire", "bench\bench_prefire.sqf"],
 	["bench_contact", "bench\bench_contact.sqf"],
 	["bench_attack", "bench\bench_attack.sqf"],
-	["bench_throw", "bench\bench_throw.sqf"]
+	["bench_throw", "bench\bench_throw.sqf"],
+	["bench_route_exposure", "bench\bench_route_exposure.sqf"]
 ];
 
 if (fileExists "bench_manifest.sqf") then {

@@ -1,3 +1,15 @@
+// Characterize the old arithmetic independently across floor, carry and saturation boundaries.
+{
+	_x params ["_level", "_carry", "_rate", "_skill", "_damage", "_mult"];
+	private _old = _carry + (((_rate * ((100 - _level) / 100) * _skill * (1 - _damage / 2)) max (_rate min 1)) * _mult);
+	private _next = (_level - floor _old) max 0;
+	private _expected = [0, _old - floor _old] select (_next > 0);
+	(_x call bcombat_fnc_recovery_step) params ["_actual", "_rem"];
+	[_actual, _next, "Recovery level parity"] call BCT_assertEqual;
+	[_rem, _expected, 0.0001, "Recovery remainder parity"] call BCT_assertNear;
+} forEach [[80,0.7,0,1,0,1],[80,0.5,2,0.5,0,0.75],[12,0.3,2,1,0.2,1.35],[1,0.9,2,1,0,1.35]];
+[[19, 2] call bcombat_fnc_suppression_gain, 21, "Round suppression upwards"] call BCT_assertEqual;
+
 // Suppression contract tests (V01-V08):
 // Proximity suppression (the Suppressed EH as the only sensor; one window per burst), three-tier cover
 // classification, the window's single reaction, cover-sensitive recovery pacing & zero-rate honor,

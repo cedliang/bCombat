@@ -136,14 +136,18 @@ bcombat_fnc_on_unit_local = {
 		[_unit] call bcombat_fnc_owner_clear;
 		[group _unit] call bcombat_fnc_owner_unwatch_group;
 		_unit setVariable ["bcombat_cover_meta", nil];
+		_unit setVariable ["bcombat_cover_retry", nil];
 		_unit setVariable ["bcombat_peek_stance", nil];
 		_unit setVariable ["bcombat_fire_state", nil];
 		_unit setVariable ["bcombat_fire_stopped", nil];
 		_unit setVariable ["bcombat_task_end_time", nil];
 		_unit setVariable ["bcombat_initiative", nil];
 		_unit setVariable ["bcombat_alert", nil];
+		_unit setVariable ["bcombat_alert_gunfire_window", nil];
 		_unit setVariable ["bcombat_grenade_evade", nil];
 		_unit setVariable ["bcombat_halt_next", nil];
+		_unit setVariable ["bcombat_contact_next", nil];
+		_unit setVariable ["bcombat_last_hit", nil];
 		_unit setVariable ["bcombat_peek_move", nil];
 		_unit setVariable ["bcombat_peek_watch", nil];
 		// disableAI "FIREWEAPON" is machine-local (matching task/stop AI state), so keep bcombat_lof_ai_state
