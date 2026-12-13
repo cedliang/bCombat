@@ -598,6 +598,7 @@ def attack_order(a):
     plan = first(after,lambda e:plan_matches(e.v[2],a.goal))
     gain = first(after,lambda e:plan and e.t>=plan.t and dist(start.v[0],a.goal)-dist(e.v[0],a.goal)>=3)
     visit = first(after,lambda e:plan and e.t>=plan.t and dist(e.v[0],a.goal)<1.5)
+    nearest = min(dist(e.v[0], a.goal) for e in [start, *after])
     releases = [e for e in a.phases("released") if e.t>=start.t]
     unmasked = first(after,lambda e:e.t>=cut.t and e.v[2][0] not in ("ATTACK","ATTACKFIRE","ATTACK AND FIRE"))
     return dict(i=a.i, requested=order.v[0], cmd=start.v[2][0], held=start.v[3][2], trigger=start.v[3][3],
@@ -606,6 +607,7 @@ def attack_order(a):
                 cut=cut.t, after=unmasked.v[2][0] if unmasked else None,
                 afterAt=unmasked.t if unmasked else None, orderSpeed=start.v[1],
                 orderTask=start.v[3][0], orderPos=start.v[0],
+                bestGain=round(dist(start.v[0], a.goal) - nearest, 3), reached=nearest < 1.5,
                 movedAt=plan.t if plan else None, gain=gain.t if gain else None, visit=visit.t if visit else None,
                 advance=round(dist(start.v[0],cut.v[0]),3), end=round(dist(a.end.v[0],a.goal),3),
                 endCmd=a.end.v[2][0], endHeld=a.end.v[3][2], closeToGoal=dist(a.end.v[0],a.goal)<1.5,
