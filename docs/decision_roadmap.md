@@ -1,15 +1,15 @@
 # bCombat decision roadmap
 
-**Active roadmap · 13 December 2026 · Baseline v1.25 (`527e4d9`)**
+**Active roadmap · 13 December 2026 · Master through `ae8da5f` · Latest release v1.25 (`527e4d9`)**
 
-**Current work — P1 playtest.** [Smoke and cover](plans/smoke_and_cover.md#implementation-on-the-branch) share one comparison on the development branch. Check movement, engagement and human orders in play. The next investigation is [perceived evidence](#p2).
+**Next work — [P2](#p2).** Trace what a soldier still knows when a contact disappears. Start with a corner scene and check whether changing an unseen target’s route changes pursuit while the soldier’s evidence stays the same.
 
-The maintainer playtested the integrated cover and alertness changes positively. Preserve that feel as decisions expand. Focus on moments when a soldier has several reasonable options at once. A soldier who stays behind a wall, continues to engage and rejoins when ordered can be doing everything right.
+The maintainer playtested the combined smoke and cover decisions with Direct Cover Hops and approved the merge. Preserve that feel as decisions expand. Focus on moments when a soldier has several reasonable options at once. A soldier who stays behind a wall, continues to engage and rejoins when ordered can be doing everything right.
 
 | Order | Decision | State |
 | --- | --- | --- |
-| [P1](#p1) | Smoke, move now or carry on | Awaiting playtest |
-| [P2](#p2) | What evidence still justifies action after contact changes | Proposed |
+| [P1](#p1) | Smoke, move now or carry on | Merged |
+| [P2](#p2) | What evidence still justifies action after contact changes | Next |
 | [P3](#p3) | Which contact offers a useful response | Proposed |
 | [P4](#p4) | What to do during a halt or lull | Proposed |
 | [P5](#p5) | Which position and posture work together | Proposed |
@@ -18,7 +18,7 @@ Use the [project charter](../AGENTS.md#1-charter-what-bcombat-is-and-is-not) and
 
 ## 1. Decision model
 
-**One soldier, one perceived situation, one utility function across the eligible alternatives.** This is the target architecture. Section 2 describes how far the released build gets. Each step below should remove a concrete instance where call order, a random roll or a later override decides something the soldier could have weighed coherently.
+**One soldier, one perceived situation, one utility function across the eligible alternatives.** This is the target architecture. Section 2 describes the current implementation. Each step below should remove a concrete instance where call order, a random roll or a later override decides something the soldier could have weighed coherently.
 
 ### What belongs in one comparison
 
@@ -53,14 +53,14 @@ Reuse cheap measurements, shortlist before expensive queries and prefer a conser
 
 Reuse a recent decision only while the relevant evidence, order, pose and protection still support it. A cache hit should avoid work without hiding a changed situation. Preserve the fallback when a probe budget runs out. Measure both operation counts and elapsed cost before widening a search or sharing results across soldiers.
 
-## 2. What v1.25 already does
+## 2. Current implementation
 
-The following is a map of the released implementation. Check the current checkout before scoping work. Function names in this document omit the common `bcombat_fnc_` prefix.
+Check the current checkout before scoping work. Function names in this document omit the common `bcombat_fnc_` prefix.
 
 | Area | Existing behaviour and boundary |
 | --- | --- |
 | [Utility](../addons/main/lib/utility.sqf) and [cover](../addons/main/lib/cover.sqf) | `cover_situation`, `cover_held`, `cover_choose` and `cover_evaluate` compare Stay, Continue, Press and individual destinations. Stay uses protection here, Continue considers an existing protected destination and Press represents carrying on. Movement drive falls as pressure rises. Press includes boldness, alertness and recent commitment. |
-| [Reactive decisions](../addons/main/lib/suppression.sqf) and [events](../addons/main/lib/event_handlers.sqf) | Incoming fire, hits and explicit requests have different permissions. Compatible protected reactions can be reused for up to a second after a protection check. A hit can reopen an ordinary search. Smoke and scripted return fire still sit outside the shared comparison. |
+| [Reactive decisions](../addons/main/lib/suppression.sqf) and [events](../addons/main/lib/event_handlers.sqf) | Incoming fire, hits and explicit requests have different permissions. Compatible protected reactions can be reused for up to a second after a protection check. A hit can reopen an ordinary search. On incoming fire, eligible smoke joins the shared comparison. Scripted return fire remains a separate, compatible follow-up. |
 | [Perception](../addons/main/lib/geometry.sqf), [hearing](../addons/main/lib/hearing.sqf) and [danger](../addons/main/lib/fsm.sqf) | Alertness and suppression are separate. Heard gunfire contributes the strongest gain in a one-second window. A recent, precise enemy fix within 150 m can keep effective alertness at 20 while underlying recovery continues. Ordinary friendly and own reports supply no enemy bearing. |
 | [Movement](../addons/main/lib/movement.sqf) and [tasks](../addons/main/lib/task.sqf) | Search estimates shelter along a straight segment. Travel logic observes actual progress and engine plan changes. It allows detours and can reconsider a lost reactive move once. A route estimate cannot establish reachability. |
 | [Halt](../addons/main/lib/halt.sqf), [contact](../addons/main/lib/contact.sqf) and [initiative](../addons/main/lib/initiative.sqf) | Halt uses shared destination scoring. Contact uses the shared comparison with extra eligibility and switching costs. Initiative looks for an engagement from here before comparing a burst and a shift, with a possible later hand-back. [Maintenance](../addons/main/lib/maintenance.sqf) orders these attempts. |
@@ -78,11 +78,7 @@ The order follows the decisions we can isolate and observe. It is a recommendati
 
 **Smoke, move now or carry on**
 
-[Implementation](plans/smoke_and_cover.md#implementation-on-the-branch) · [Combined results](plans/smoke_and_cover.md#combined-build-with-direct-cover-hops) · [Playtest](plans/smoke_and_cover.md#human-playtest)
-
-With Direct Cover Hops enabled, the combined build followed the wall choice and finished protected in 40/40 smoke-enabled trials. Compared with P1 before the merge, soldiers reached protection sooner on screened routes but later on the long open run. Check the handoff from a launch hop to ordinary movement. Without cover, a recent personal sighting can justify a temporary screen. A deferred search cannot trigger a throw. The comparison discounts a screen when the current plan crosses its line. The existing owners check replacement orders through startup.
-
-Check late concealment, progress and lost opportunities to engage in real fights. A reduction in incoming damage remains unproven. Keep changes to engagement weighting, placement and a committed follow-up move separate.
+Merged in `ae8da5f` after a positive combined playtest. Defensive smoke requires a recent personal sighting and competes with staying, continuing and moving to cover. A deferred search cannot trigger a throw. A new order can interrupt startup. In 40/40 smoke-enabled wall trials the combined build followed the cover choice and finished protected. A reduction in damage remains unproven. See the [implementation and results](plans/smoke_and_cover.md#combined-build-with-direct-cover-hops) and [playtest record](plans/smoke_and_cover.md#playtest-and-merge).
 
 ### P2
 
@@ -183,7 +179,7 @@ Each row states what would make the question worth reopening. The older proposal
 
 ## 6. Decisions reserved for the maintainer
 
-No open question blocks P1. Bring these back with the indicated evidence when a choice is due.
+Bring these back with the indicated evidence when a choice is due.
 
 - Should Contact Cover ever default on for AI-led formations? Bring the P5 comparisons, including progress lost and actual protection in towns.
 - Should distribution include optional PBOs for the danger FSM or global formation settings? Bring demonstrated compatibility benefits, installation costs and the behavioural effect on otherwise untouched AI.

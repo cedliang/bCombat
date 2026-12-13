@@ -1,8 +1,8 @@
 # Smoke and cover under incoming fire
 
-[Decision roadmap · P1](../decision_roadmap.md#p1) · Awaiting playtest, 13 December 2026 · Branch point `515b1b2` · `codex/unified_smoke_decision`
+[Decision roadmap · P1](../decision_roadmap.md#p1) · Merged in `ae8da5f`, 13 December 2026 · Branch point `515b1b2` · `codex/unified_smoke_decision`
 
-[Combined build](#combined-build-with-direct-cover-hops) · [Earlier results](#verified-branch-results) · [Handoff](#playtest-handoff) · [Playtest](#human-playtest) · [Implementation](#implementation-on-the-branch) · [Trials](#evidence-before-implementation) · [Audit](#current-call-graph-and-side-effects) · [Decision flow](#proposed-change) · [Scores](#score-in-existing-cover-points) · [Admission](#admission-execution-and-release) · [Verification](#implementation-and-verification) · [Commit sequence](#reviewable-sequence)
+[Combined build](#combined-build-with-direct-cover-hops) · [Earlier results](#verified-branch-results) · [Playtest and merge](#playtest-and-merge) · [Playtest](#human-playtest) · [Implementation](#implementation-on-the-branch) · [Trials](#evidence-before-implementation) · [Audit](#current-call-graph-and-side-effects) · [Decision flow](#proposed-change) · [Scores](#score-in-existing-cover-points) · [Admission](#admission-execution-and-release) · [Verification](#implementation-and-verification) · [Commit sequence](#reviewable-sequence)
 
 ## Decision and scope
 
@@ -233,7 +233,7 @@ Require 10/10 on every changed live fixture (extend the filter), explicit HC loc
 
 - Repeat the wall pair and the no-wall scene in open and built-up terrain. Observe from both sides at ordinary and high pressure, daylight and night, with wind and standard loads. Look for prompt movement, credible late concealment, no unearned tracking through a wall, no repeated windups, and whether the soldier blinded a useful friendly engagement.
 - Compare a low firing position and a tall wall during loose passes, a close burst and a hit. Preserve decisive choices, held posture and prompt return to formation. Walk a group across the contact, then give Stop, Move, a replacement Move and return orders before and during windup. Check for pauses, command fights and stuck watch or speed.
-- Follow the [manual release matrix](../../tools/AGENTS.md#manual-release-matrix) in SP, hosted MP with remote orders, human JIP and Zeus takeover/release. Include a dedicated/HC group transfer. Record build, toggles, locality, observed order, outcome and exceptions. No human playtest of this proposal has occurred.
+- Follow the [manual release matrix](../../tools/AGENTS.md#manual-release-matrix) in SP, hosted MP with remote orders, human JIP and Zeus takeover/release. Include a dedicated/HC group transfer. Record build, toggles, locality, observed order, outcome and exceptions.
 
 ### Reviewable sequence
 
@@ -257,7 +257,7 @@ Scratch `hemtt check`, `hemtt build --no-bin` and harness self-test passed. The 
 
 ## Implementation on the branch
 
-**Status · Awaiting playtest.** The audit above describes v1.25. The implementation keeps the Fight boundary. It adjusts the [duration](#branch-calibration) and [motion estimate](#movement-across-the-line) in the [original model](#score-in-existing-cover-points). The ranking experiment starts from the guarded executor so the effect of changing the ranking can be separated from the effect of losing ineligible throws.
+The audit above describes v1.25. The implementation keeps the Fight boundary. It adjusts the [duration](#branch-calibration) and [motion estimate](#movement-across-the-line) in the [original model](#score-in-existing-cover-points). The ranking experiment starts from the guarded executor so the effect of changing the ranking can be separated from the effect of losing ineligible throws.
 
 - `e6ebb0e` records the plan. `e9e98b1` adds [paired smoke scenes](../../tools/test_harness/bcombat_test.VR/bench/bench_smoke_cover.sqf). The branch started at `515b1b2`. The comparison base moved to `0d1b859` with documentation changes only.
 - `752f8c5` extracts the observed envelope, loaded state, pending slot check, player-order gate and move admission. Five targeted fixtures passed (`ea914731`).
@@ -444,8 +444,10 @@ Both builds chose the wall and gained at least one second of protection in all 8
 
 In the four-repeat controls both builds followed the replacement Move west in 8/8 trials, canceled smoke on ignore in 8/8, and released smoke in all 16 empty and burst trials with smoke available. No command expired.
 
-### Playtest handoff
+### Playtest and merge
 
-**Awaiting human playtest.** Playtest the combined build `f8ef548`. P1 remains on its own branch. Use the [human scenarios](#human-playtest) and [manual matrix](../../tools/AGENTS.md#manual-release-matrix) starting with the same wall, an exposed stationary pair, a moving group and replacement orders. Confirm Direct Cover Hops and Allow Smoke Grenades are both enabled in CBA. Repeat the long open run with hops disabled. Record ordinary loads, wind, whether the soldier retained a useful engagement, actual progress and the original order after hand-back. Check both sides of an assignment and changes while loading. Include a long lull, group transfer, remote player commands, JIP and Zeus takeover. Inspect the activity log at level 70 and the queued and fired counters when a choice appears inconsistent.
+The maintainer reported that the combined smoke, cover and Direct Cover Hops playtest went very well and approved the merge. Master merged `ea7dc46` in `ae8da5f`. The only addon change from the combined build `f8ef548` was the lighter blue developer overlay label already on master (`2060065`). The feedback covered the overall experience. Individual multiplayer configurations in the [manual release matrix](../../tools/AGENTS.md#manual-release-matrix) were not recorded separately.
 
-Retain the narrow comparison for playtest. Stop for an unexplained dispatch difference, repeated self-interruption, lost order or persistent performance regression. If stationary concealment only arrives after useful action has ended, lower its expected value or investigate placement before release. The checks above cannot establish that a friendly lane stayed usable. Monitor watch persistence after cancellation, the existing local cooldown limitation across split owners, movement after an interrupted ATTACK and the occasional bearing miss. No new setting, controller or movement sequence. Keep the Fight boundary experiment separate. Broader questions about stale evidence belong to [P2](../decision_roadmap.md#p2).
+HEMTT check, build and the harness self-test passed on merged master. The first full suite (`119bf1c1`) passed 57/58. In `test_attack_cover` K2, the engine received a `moveTo` and one reissue, but the unit did not meet the mid-run conditions within 16 seconds. The interruption check could not run. This case disables smoke and hops and has also failed on [v1.25](../cover_decision_implementation_plan.md). A fresh run with the same build (`98d4a8bc`) passed 58/58. Both passed Headless Client locality with zero skips and zero harness script errors or warnings.
+
+The open-route timing difference above remains worth revisiting if players report a visible pause. Keep smoke placement, engagement weighting and a committed follow-up move separate. Cooldowns remain local across split owners. The earlier intermittent ATTACK interruption and bearing misses are still recorded above. Broader questions about stale evidence belong to [P2](../decision_roadmap.md#p2).
