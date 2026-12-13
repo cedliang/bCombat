@@ -1,15 +1,15 @@
 # bCombat decision roadmap
 
-**Active roadmap · 13 December 2026 · Master through `ae8da5f` · Latest release v1.25 (`527e4d9`)**
+**Active roadmap · 14 December 2026 · Master through `f71c1d9` · Latest release v1.25 (`527e4d9`)**
 
-**Next work — [P2](#p2).** Trace what a soldier still knows when a contact disappears. Start with a corner scene and check whether changing an unseen target’s route changes pursuit while the soldier’s evidence stays the same.
+**Next work — [P2](#p2).** Use the [perceived evidence plan](plans/perceived_evidence.md) to reproduce the corner and replacement-order cases, then protect existing orders before changing pursuit.
 
 The maintainer playtested the combined smoke and cover decisions with Direct Cover Hops and approved the merge. Preserve that feel as decisions expand. Focus on moments when a soldier has several reasonable options at once. A soldier who stays behind a wall, continues to engage and rejoins when ordered can be doing everything right.
 
 | Order | Decision | State |
 | --- | --- | --- |
 | [P1](#p1) | Smoke, move now or carry on | Merged |
-| [P2](#p2) | What evidence still justifies action after contact changes | Next |
+| [P2](#p2) | What evidence still justifies action after contact changes | Planned |
 | [P3](#p3) | Which contact offers a useful response | Proposed |
 | [P4](#p4) | What to do during a halt or lull | Proposed |
 | [P5](#p5) | Which position and posture work together | Proposed |
@@ -82,19 +82,13 @@ Merged in `ae8da5f` after a positive combined playtest. Defensive smoke requires
 
 ### P2
 
-**What the soldier still knows**
+**What the soldier still knows** · [Implementation plan and evidence](plans/perceived_evidence.md) · Planned on `codex/perceived_evidence`
 
-A soldier who loses sight of the player should remember enough to behave cautiously. Following the player's unseen movements would feel unfair. Distinguish the last place the soldier had reason to suspect from the location we as developers can see.
+After sight breaks, a soldier should remember a credible place, stay cautious and react when the contact reappears. In controlled scenes on `f71c1d9`, pursuit repeatedly issued changing destinations without renewed sight. The estimates drifted even when the hidden routes diverged. This does not establish tracking of the real turn. Both pursuit and sound investigation could replace a mission Move. An ignored source still triggered investigation.
 
-**Current gap.** `get_target_knowledge` combines personal and group knowledge and uses the more recent sighting or danger time. `get_threat_anchor` can admit an unknown age. `perceived_contact` and `precise_fix` apply stricter conditions. The incoming-fire caller and ordinary gunshot relay skip silenced shots, yet `reveal` itself can still apply a reduced knowledge boost for an unseen or silenced source. A scout's claim expires without a recall command. The effect on actual pursuit needs measurement.
+Protect orders and ignore first. Separate sight, danger, receipt and scripted knowledge. Trial one observation for the current focus and at most one chase to its fixed point per observed loss. Keep native reacquisition, hearing transport, alertness and suppression tuning, P1 and movement execution. Test removal of unseen reveal boosts and assess the remaining reveal and CQB radar mechanisms independently before changing defaults. Leave contact ranking to P3.
 
-**Proposed scope.** Trace one contact from sight or sound through knowledge changes, alertness, pursuit and loss. Separate observation, group report, danger cue and scripted boost as far as the engine can substantiate. Carry source, time, uncertainty and remembered position through the decision. Explicitly handle unknown evidence. Audit `fire_bearing_record` as well. Its noisy range estimate currently depends on distance to the shooter. Establish which observations can justify that estimate. Check for hidden dependencies by moving an unseen target after the cue while holding the soldier's evidence fixed.
-
-Define what evidence suffices for caution, voluntary movement and continued pursuit. Reuse the narrow checks from P1. Keep the limits of incoming-fire bearings. Respect `ignoreTarget` mid-action. Track whether bCombat, an order or the engine initiated each movement before proposing cancellation. A lost claim is insufficient reason to issue a return command to a soldier now under someone else's control.
-
-**What would justify shipping.** In a corner scene, break sight, change direction and reappear elsewhere. Compare with and without Enhanced Threat Reveal. Include a group-only report, anonymous sound, an old fix, a newly ignored target and a player order during a search. Observe the last justified destination, repeated commands, time to abandon stale pursuit, reacquisition and formation recovery. Reject a change that hides tracking by making soldiers permanently unresponsive.
-
-Start with `test_perception`, `test_alertness`, `test_ai_locks`, `test_waypointless_movement` and `test_mp_hearing`. Measure the frequency of chase and hand-back in `bench_lull`. Leave the hearing transport, morale curves and general pathfinding alone.
+Require equal decisions for equal evidence in the corner test, useful response to a new cue, and measured movement and recovery under replacement orders and locality changes. `bench_lull` currently counts initiative hand-back attempts. Extend it for pursuit frequency and use a controlled fixture to attribute commands and observe what the soldier actually does.
 
 ### P3
 
