@@ -1420,6 +1420,19 @@ bcombat_fnc_cover_leg_sample = {
 	[[_start, _issued, _closest, _matched, _since, _progress, _distance, _reference, _origin, _away, _knownSince, _originPos], _lost, _action]
 };
 
+// The startup grace protects a stationary accepted moveTo from a duplicate
+// order that could survive preemption. A changed plan follows the classifier's
+// own grace and observation rules. The controller still caps and spaces retries.
+bcombat_fnc_cover_reissue_due = {
+	params ["_action", "_leg", "_now", "_progressAt", "_startDistance"];
+	if (_action == "wait") exitWith { false };
+	if (_action == "reissue") exitWith { true };
+	_now - _progressAt >= 3 && { _now - (_leg select 1) >= 3 } && {
+		!(_leg select 3) || { _startDistance - (_leg select 2) >= 1.5 }
+		|| { (_leg select 6) - _startDistance >= 1.5 } || { _now - (_leg select 0) >= 9.5 }
+	}
+};
+
 // Only the original reactive leg can schedule a follow-up. A delayed callback may consume only
 // its own array, even if another leg failed in the same frame.
 bcombat_fnc_cover_retry_schedule = {
@@ -1827,12 +1840,7 @@ bcombat_fnc_task_move_to_cover = {
 				};
 				if (
 					!_done && { _active } && { time >= _reassertNext } && { _reasserts < bcombat_cover_attack_reasserts }
-					// An accepted moveTo may take several seconds to start. In the VR interruption
-					// probe a second queued order could run on after doStop. Give an established
-					// initial plan time to start. Turning or shuffling in place is not a start.
-					&& { !(_leg select 3) || { _startDistance - (_leg select 2) >= 1.5 }
-						|| { (_leg select 6) - _startDistance >= 1.5 } || { time - (_leg select 0) >= 9.5 } }
-					&& { _action != "wait" } && { _action == "reissue" || { time - _progT >= 3 && { time - _moveToAt >= 3 } } }
+					&& { [_action, _leg, time, _progT, _startDistance] call bcombat_fnc_cover_reissue_due }
 				) then {
 					_reasserts = _reasserts + 1;
 					_reassertNext = time + 1.5;

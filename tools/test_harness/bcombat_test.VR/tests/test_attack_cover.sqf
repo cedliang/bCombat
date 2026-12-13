@@ -136,6 +136,17 @@ _leg = [0,0,10,true,-1,0,10];
 [3.1,10,[150,110,0],false,"stationary mismatch cannot prove drag"] call _sample;
 [_action,"reissue","A stationary mismatch still permits bounded reissue"] call BCT_assertEqual;
 
+// Exercise the controller gate as well as the classifier. An accepted but
+// replaced plan used to get the full stationary startup delay a second time.
+[[_action,_leg,3.1,0,10] call bcombat_fnc_cover_reissue_due,"Retry the replacement before 9.5 s"] call BCT_assertTrue;
+[["wait",_leg,12,0,10] call bcombat_fnc_cover_reissue_due,"Never interrupt an observation window"] call BCT_assertFalse;
+[3.2,10,_goal,false,"accepted stationary plan"] call _sample;
+[[_action,_leg,9.4,0,10] call bcombat_fnc_cover_reissue_due,"Give a matching plan time to start"] call BCT_assertFalse;
+[[_action,_leg,9.5,0,10] call bcombat_fnc_cover_reissue_due,"Recover a stationary stall after startup"] call BCT_assertTrue;
+[[_action,_leg,10,8,10] call bcombat_fnc_cover_reissue_due,"A recent step prevents a stall retry"] call BCT_assertFalse;
+_leg set [1,9.5];
+[[_action,_leg,10,0,10] call bcombat_fnc_cover_reissue_due,"A recent issue prevents a stall retry"] call BCT_assertFalse;
+
 // Live wall trace. The plan changed to the point the soldier had just passed.
 // Five metres lost while moving farther from both goals is not a takeover.
 _goal = [1206,5000,0];
