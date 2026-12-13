@@ -102,12 +102,17 @@ def summary(path):
                 max_hide_xy_drift=drift(4),
                 min_offset=min((xy(s[2][6], truth[k, s[1]]) for s in after), default=None),
                 max_error=max((s[2][5] for s in after), default=None),
+                last_known_after_cue=known[-1][1] - cue if known else None,
+                gone_after_cue=loss[0][1] - cue if loss else None,
+                listed_when_gone=int(loss[0][6]) if loss else None,
+                raw_retained_when_gone=int(loss[0][2][6] == known[-1][2][6]) if loss else None,
+                hide_zero_when_gone=int(loss[0][4] == [0, 0, 0]) if loss else None,
                 last_known_after_close=known[-1][1] - close if known else None,
                 gone_after_close=loss[0][1] - close if loss else None,
                 last_list_after_close=max((s[1] - close for s in seq if s[6]), default=None),
                 end_known=int(any(last[2][:2])), end_about=last[3],
                 end_seen=int(last[2][2] >= 0), end_hide_zero=int(last[4] == [0, 0, 0]),
-                end_side=last[2][4], end_error=last[2][5], end_wrap_age=last[5][1] if last[5] else None,
+                end_listed=int(last[6]), end_side=last[2][4], end_error=last[2][5], end_wrap_age=last[5][1] if last[5] else None,
                 retained_sight=int(bool(personal and loss and loss[0][2][2] >= 0)),
             )
 

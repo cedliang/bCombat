@@ -30,6 +30,14 @@ for "_trial" from 1 to _cycles do {
 	private _screens = [];
 	private _subjects = [];
 	BCR_shots = 0;
+	private _lock = {
+		_this disableAI "MOVE";
+		_this disableAI "FIREWEAPON";
+		_this setUnitPos "UP";
+		(group _this) setCombatMode "BLUE";
+		_this addEventHandler ["FiredMan", { BCR_shots = BCR_shots + 1 }];
+		_units pushBack _this;
+	};
 	{
 		_x params ["_role", "_boost", "_shift"];
 		private _field = _forEachIndex;
@@ -53,21 +61,24 @@ for "_trial" from 1 to _cycles do {
 			_u doWatch [_cx, _cy + 34, 1.5];
 			_observers pushBack _u;
 		} forEach [-9, 9, 27];
-		private _target = [east, _targetPos] call BCT_spawnUnit;
-		_target disableAI "ALL";
-		_target setPosATL _targetPos;
-		_subjects pushBack _target;
-		{
-			_x disableAI "MOVE";
-			_x disableAI "FIREWEAPON";
-			_x setUnitPos "UP";
-			(group _x) setCombatMode "BLUE";
-			_x addEventHandler ["FiredMan", { BCR_shots = BCR_shots + 1 }];
-			_units pushBack _x;
-		} forEach (_observers + [_target]);
+		{ _x call _lock } forEach _observers;
 		private _order = [_observers select _role, _observers select (1 - _role), _observers select 2];
-		_fields pushBack [_field, _order, _target, _walls select _role, _boost, _targetPos, _shift];
+		_fields pushBack [_field, _order, objNull, _walls select _role, _boost, _targetPos, _shift];
 	} forEach _plans;
+	// A screened control occasionally had a positive sight time before the cue.
+	// Let all geometry settle before creating any subject.
+	sleep 1;
+	isNil {
+		{
+			private _pos = _x select 5;
+			private _target = [east, _pos] call BCT_spawnUnit;
+			_target disableAI "ALL";
+			_target setPosATL _pos;
+			_target call _lock;
+			_subjects pushBack _target;
+			_x set [2, _target];
+		} forEach _fields;
+	};
 	sleep 1.5;
 	private _acquired = [];
 	private _badViews = 0;
@@ -122,6 +133,10 @@ for "_trial" from 1 to _cycles do {
 	["pre"] call _sample;
 	sleep 0.5;
 	["pre"] call _sample;
+	if (_contamination + _badUnits + _badViews + BCR_shots > 0) exitWith {
+		["invalid pre-cue control"] call BCT_fail;
+		[_units + _screens] call BCT_cleanup;
+	};
 	isNil {
 		{
 			_x params ["_i", "_order", "_target", "_screen", "_boost"];
