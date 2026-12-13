@@ -20,7 +20,10 @@ bcombat_fnc_eh_fired = {
 	if (_weapon == "Throw" && { local _unit } && { !isNull _bullet }) then {
 		private _override = _unit getVariable ["bcombat_throw_override", []];
 		_override params [["_throwType", ""], ["_expectedMuzzle", ""], ["_throwDist", 25]];
-		if (_throwType != "" && { _throwType != "smoke" || { (_override param [3,-1]) >= 0 } } && { _expectedMuzzle == "" || { _muzzle == _expectedMuzzle } }) then {
+		// A prone animation or a delayed callback can outlive the release window.
+		private _issued = _override param [3, -1];
+		if (_throwType != "" && { _expectedMuzzle == "" || { _muzzle == _expectedMuzzle } }
+			&& { _throwType != "smoke" || { _issued >= 0 && { time - _issued < 2 } } }) then {
 			_unit setVariable ["bcombat_throw_override", nil];
 			if (_throwType == "smoke") then {
 				[_unit, "fired", "FiredMan", "", _override select 4] call bcombat_fnc_smoke_log;
