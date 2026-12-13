@@ -770,6 +770,11 @@ bcombat_fnc_cover_find_defilade = {
 
 		if (_maxTravel > 0 && { _unitASL distance _candASL > _maxTravel }) then { continue; };
 
+		// Flat ground offers no defilade. Reject it before checking occupancy
+		// and standing clearance at each of the eight sample points.
+		private _candLowASL = [_candASL select 0, _candASL select 1, (_candASL select 2) + 0.60];
+		if !(terrainIntersectASL [_candLowASL, _threatASL]) then { continue; };
+
 		if (surfaceIsWater _candASL) then { continue; };
 		if (((surfaceNormal _candASL) select 2) < 0.75) then { continue; };
 
@@ -778,9 +783,6 @@ bcombat_fnc_cover_find_defilade = {
 		if ([_grp, _candASL, _reservations] call bcombat_fnc_cover_is_reserved) then { continue; };
 		if ([_candASL, _unit] call bcombat_fnc_cover_is_occupied) then { continue; };
 		if !([_candASL, _unit] call bcombat_fnc_cover_pos_clear) then { continue; };
-
-		private _candLowASL = [_candASL select 0, _candASL select 1, (_candASL select 2) + 0.60];
-		if !(terrainIntersectASL [_candLowASL, _threatASL]) then { continue; };
 
 		private _candHighASL = [_candASL select 0, _candASL select 1, (_candASL select 2) + 1.35];
 		private _heightClass = ["low", "full"] select (terrainIntersectASL [_candHighASL, _threatASL]);

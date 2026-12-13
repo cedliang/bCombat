@@ -150,7 +150,8 @@ bcombat_fnc_cover_plan = {
 	params ["_unit", "_incoming"];
 	private _baseASL = getPosASL _unit;
 	private _command = currentCommand _unit;
-	private _inMotion = vectorMagnitude (velocity _unit) >= 1.5;
+	private _speed = vectorMagnitude velocity _unit;
+	private _inMotion = _speed >= 1.5;
 	private _plan = if (_incoming && { _command == "MOVE" || { _inMotion } }) then { expectedDestination _unit } else { [] };
 	_plan params [["_destination", []], ["_planMode", ""]];
 	private _hasDestination = count _destination >= 2 && { (_destination select [0, 2]) isNotEqualTo [0, 0] };
@@ -165,7 +166,7 @@ bcombat_fnc_cover_plan = {
 			|| { !_hasDestination }
 		}
 	};
-	[_baseASL, _command, _inMotion, _destination, _planMode, _hasDestination, _moving, _explicitMove]
+	[_baseASL, _command, _inMotion, _destination, _planMode, _hasDestination, _moving, _explicitMove, _speed]
 };
 
 // The same precision gate applies to perceived positions and incoming fire bearings.
@@ -217,7 +218,7 @@ bcombat_fnc_cover_situation = {
 		_plan set [3, []];
 		_plan set [5, false];
 	};
-	_plan params ["_baseASL", "_command", "_inMotion", "_destination", "_mode", "_hasDestination", "_moving", "_explicit"];
+	_plan params ["_baseASL", "_command", "_inMotion", "_destination", "_mode", "_hasDestination", "_moving", "_explicit", "_speed"];
 	([_unit, _shooter, _baseASL, _incoming] call bcombat_fnc_cover_anchor) params ["_anchor", "_bearing", "_evidence"];
 	_anchor params ["_placed", "_point", "_error"];
 	([_unit, _destination, _hasDestination, _point, _placed, _oldPos] call bcombat_fnc_cover_drive) params ["_raw", "_heading"];
@@ -249,7 +250,7 @@ bcombat_fnc_cover_situation = {
 		["unit", _unit], ["enemy", _shooter], ["time", time], ["trigger", _trigger], ["priority", _priority],
 		["incoming", _incoming], ["hit", _trigger == "hit"], ["proximity", _proximity], ["intent", _intent],
 		["base", _baseASL], ["order", _command], ["mode", _mode], ["destination", _destination], ["hasDestination", _hasDestination],
-		["ownLeg", _ownLeg], ["inMotion", _inMotion], ["moving", _moving], ["explicit", _explicit], ["action", [_unit] call bcombat_fnc_task_get_name],
+		["ownLeg", _ownLeg], ["inMotion", _inMotion], ["moving", _moving], ["speed", _speed], ["explicit", _explicit], ["action", [_unit] call bcombat_fnc_task_get_name],
 		["stance", stance _unit], ["mission", _mission], ["duck", _canDuck], ["stances", [_unit] call bcombat_fnc_cover_peek_stances],
 		["slot", _slot], ["area", [_unit, ["evade", "hold"] select _contact] call bcombat_fnc_leash_area], ["canMove", _canMove], ["search", _search],
 		["anchor", _anchor], ["source", [["unknown", "knowledge"] select _placed, "bearing"] select _bearing],
@@ -389,7 +390,7 @@ bcombat_fnc_cover_smoke_option = {
 	private _weapon = currentWeapon _unit;
 	private _line = [_unit] call bcombat_fnc_may_open_fire && { _weapon != "" && { _unit ammo _weapon > 0 } }
 		&& { (_fix select 1) <= ([_unit] call bcombat_fnc_weapon_max_range) };
-	([_press, _exposure, vectorMagnitude velocity _unit, _ready, _line] call bcombat_fnc_cover_smoke_terms) params ["_score", "_terms", "_inputs"];
+	([_press, _exposure, _s get "speed", _ready, _line] call bcombat_fnc_cover_smoke_terms) params ["_score", "_terms", "_inputs"];
 	if (bcombat_debug_enable) then { _status append [_inputs, _score, _terms]; };
 	["smoke", _score, _proposal, "", _terms]
 };
@@ -413,15 +414,21 @@ bcombat_fnc_cover_choose = {
 	} else {
 		[_s get "base", _s get "anchor", 8, (group (_s get "unit")) getVariable ["bcombat_cover_blacklist", []], []]
 	};
-	private _counts = [_s get "unit", _s get "enemy", _s get "intent", _pool, _options, _s get "stances",
-		if ((_s get "trigger") == "contact") then { [_s get "alert"] call bcombat_fnc_contact_cost } else { 0 },
-		(_s get "trigger") == "contact"
-	] call bcombat_fnc_cover_evaluate;
-	if ((_s get "trigger") == "contact") then {
-		_options = _options select { (_x select 0) != "cover" || { (((_x select 2) select 3) get "engage") != "" } };
+	// With only Press and no finalists there are no route or stance terms.
+	private _counts = [0,0];
+	private _best = _options select 0;
+	private _cover = [];
+	if (count _options > 1 || { (_pool select 4) isNotEqualTo [] }) then {
+		private _contact = (_s get "trigger") == "contact";
+		_counts = [_s get "unit", _s get "enemy", _s get "intent", _pool, _options, _s get "stances",
+			if (_contact) then { [_s get "alert"] call bcombat_fnc_contact_cost } else { 0 }, _contact
+		] call bcombat_fnc_cover_evaluate;
+		if (_contact) then {
+			_options = _options select { (_x select 0) != "cover" || { (((_x select 2) select 3) get "engage") != "" } };
+		};
+		_best = [_options] call bcombat_fnc_utility_best;
+		_cover = [_options select { (_x select 0) == "cover" }] call bcombat_fnc_utility_best;
 	};
-	private _best = [_options] call bcombat_fnc_utility_best;
-	private _cover = [_options select { (_x select 0) == "cover" }] call bcombat_fnc_utility_best;
 	if ("evidence" in _s && { (_s get "search") != "throttled" }) then {
 		private _smoke = [_s, _terms, _best] call bcombat_fnc_cover_smoke_option;
 		if (_smoke isNotEqualTo []) then {

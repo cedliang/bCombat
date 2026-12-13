@@ -59,7 +59,18 @@ isNil {
 	[_calls,1,"deferral permits fire"] call BCT_assertEqual;
 	[(_note select 5) select 3,"throttled","fresh deferral note"] call BCT_assertEqual;
 	call _reset;
+	// On the flat VR surface, no reverse-slope sample can qualify. Neither
+	// standing clearance nor evaluation of an empty shortlist is necessary.
+	private _clear = bcombat_fnc_cover_pos_clear;
+	private _evaluate = bcombat_fnc_cover_evaluate;
+	private _checks = 0;
+	bcombat_fnc_cover_pos_clear = { _checks = _checks + 1; _this call _clear };
+	bcombat_fnc_cover_evaluate = { _checks = _checks + 1; _this call _evaluate };
 	_note = call _pass;
+	bcombat_fnc_cover_pos_clear = _clear;
+	bcombat_fnc_cover_evaluate = _evaluate;
+	[_checks,0,"no clearance or ranking of nonexistent shelter"] call BCT_assertEqual;
+	[(_note select 5) select 4,[0,0],"empty search measured no routes or stances"] call BCT_assertEqual;
 	[_note select 1,"smoke",format ["open response %1",_note]] call BCT_assertEqual;
 	[call _task,"bcombat_fnc_task_throw","one admitted response"] call BCT_assertEqual;
 	[_calls,0,"smoke excludes fire"] call BCT_assertEqual;

@@ -88,7 +88,7 @@ private _scenarios = [
 			["routes","bcombat_fnc_cover_path_term"],["stances","bcombat_fnc_cover_spot_engage_stance"],
 			["inventory","bcombat_fnc_find_throwable"],["groupChecks","bcombat_fnc_throw_slot_free"],
 			["geometry","bcombat_fnc_grenade_throwable"],["envelopes","bcombat_fnc_throw_envelope"],
-			["heldChecks","bcombat_fnc_cover_held"]
+			["heldChecks","bcombat_fnc_cover_held"],["clearance","bcombat_fnc_cover_pos_clear"]
 		];
 		{ call _wrap; } forEach _hooks;
 		private _rankFn = bcombat_fnc_cover_evaluate;
