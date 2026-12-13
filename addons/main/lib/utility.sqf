@@ -292,14 +292,20 @@ bcombat_fnc_cover_pool = {
 		private _r = bcombat_halt_max_travel + 5;
 		private _pool = [_unit, _s get "enemy", _r, _r, _s get "area", _search, [_s get "base", _anchor]] call bcombat_fnc_cover_collect;
 		private _mission = [_unit, "fight"] call bcombat_fnc_leash_area;
+		// Only voluntary walks must work in the current pose. Reject low
+		// standing options cheaply, then confirm the actual height once per
+		// remaining finalist before allocating either scoring budget.
+		private _bodyHeight = [_s get "stance"] call bcombat_fnc_cover_body_height;
 		_pool set [4, (_pool select 4) select {
 			private _ret = _x select 1;
 			private _pos = _ret select 0;
 			private _d = _unit distance2D _pos;
 			_d >= bcombat_halt_min_travel && { _d <= bcombat_halt_max_travel }
 				&& { ((_ret select 3) get "class") == "hard" }
+				&& { _bodyHeight < 1.35 || { ((_ret select 3) get "height") == "full" } }
 				&& { _mission isEqualTo [] || { _pos inArea _mission } }
 				&& { [_unit, _pos] call bcombat_fnc_can_move_to_cover }
+				&& { ([AGLToASL _pos, _bodyHeight, _anchor select 1, _unit, _s get "enemy"] call bcombat_fnc_close_cover_probe) select 0 }
 		}];
 		_pool
 	};
@@ -350,7 +356,7 @@ bcombat_fnc_cover_choose = {
 	};
 	private _counts = [_s get "unit", _s get "enemy", _s get "intent", _pool, _options, _s get "stances",
 		if ((_s get "trigger") == "contact") then { [_s get "alert"] call bcombat_fnc_contact_cost } else { 0 },
-		if ((_s get "trigger") == "contact") then { [_s get "stance"] call bcombat_fnc_cover_body_height } else { 0 }
+		(_s get "trigger") == "contact"
 	] call bcombat_fnc_cover_evaluate;
 	if ((_s get "trigger") == "contact") then {
 		_options = _options select { (_x select 0) != "cover" || { (((_x select 2) select 3) get "engage") != "" } };

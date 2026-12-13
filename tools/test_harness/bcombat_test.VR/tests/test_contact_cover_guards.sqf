@@ -16,6 +16,38 @@ isNil {
 	bcombat_fnc_get_target_knowledge = { [true, _fixtureAge, _fixtureError, (getPosASL _sub) vectorAdd [0,120,1.5]] };
 	private _can = { [_sub, _enemy, [], true] call bcombat_fnc_contact_valid };
 	[call _can, "Guard control must initially allow admission"] call BCT_assertTrue;
+	// Four better-scoring but exposed spots precede a protected fifth.
+	// Stub geometry and keep the actual contact pool, budgets and comparison.
+	private _collect = bcombat_fnc_cover_collect;
+	private _probe = bcombat_fnc_close_cover_probe;
+	private _lane = bcombat_fnc_cover_lane_blocked;
+	private _spot = bcombat_fnc_cover_spot_engage_stance;
+	private _good = _slot vectorAdd [7,0,0];
+	bcombat_fnc_cover_collect = {
+		private _spots = [3.5,4,4.5,5,7] apply {
+			private _score = [45,35] select (_x == 7);
+			private _meta = createHashMapFromArray [["height",["low","full"] select (_x == 7)],["class","hard"],["parts",[_score,0,0,0,0,0,0]]];
+			[_score,[_slot vectorAdd [_x,0,0],objNull,2,_meta]]
+		};
+		[getPosASL _sub,(_this select 5) select 0,15,[],_spots]
+	};
+	private _probes = 0;
+	bcombat_fnc_close_cover_probe = { _probes = _probes + 1; [(_this select 0) distance2D _good < 0.1,objNull,1] };
+	bcombat_fnc_cover_lane_blocked = { false };
+	bcombat_fnc_cover_spot_engage_stance = { "Up" };
+	{
+		private _s = [_sub,_enemy,false,"contact",-1,bcombat_task_prio_initiative] call bcombat_fnc_cover_situation;
+		_s set ["stance",_x];
+		_probes = 0;
+		([_s,[]] call bcombat_fnc_cover_choose) params ["_best","","","_counts"];
+		[_probes,[5,1] select (_x == "STAND"),"Skip known low spots only when standing"] call BCT_assertEqual;
+		[_counts,[1,1],"Only the protected spot spends route and engagement checks"] call BCT_assertEqual;
+		[(_best select 0) == "cover" && { ((_best select 2) select 0) isEqualTo _good },"Fifth spot must remain available in " + _x] call BCT_assertTrue;
+	} forEach ["STAND","CROUCH","PRONE"];
+	bcombat_fnc_cover_collect = _collect;
+	bcombat_fnc_close_cover_probe = _probe;
+	bcombat_fnc_cover_lane_blocked = _lane;
+	bcombat_fnc_cover_spot_engage_stance = _spot;
 	private _cost = bcombat_fnc_contact_cost;
 	bcombat_fnc_contact_cost = { 100 };
 	private _answer = [_sub,_enemy] call bcombat_fnc_contact_try;
