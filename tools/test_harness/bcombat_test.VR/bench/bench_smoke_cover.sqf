@@ -166,6 +166,21 @@ private _lost = {
 				_mate setVariable ["bcombat_suppression_level",100];
 				[_mate,_v] call BCB_closePass;
 			};
+			// First observed smoke task, including admissions after the opener.
+			// The executor can already have paused the unit at this sample.
+			if (_live && { !("atMove" in _st) } && { ([_u] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_throw" }) then {
+				private _args = (_u getVariable "bcombat_task") select 3;
+				if ((_args param [1,""]) == "smoke") then {
+					private _order = (_args param [3,[]]) param [2,[]];
+					private _cmd = _order param [2,currentCommand _u];
+					private _plan = _order param [3,expectedDestination _u];
+					private _xy = _plan param [0,[]];
+					_st set ["atMove",[0,1] select (_cmd == "MOVE")];
+					_st set ["atEast", (getPosATL _u select 0) - (_base select 0)];
+					_st set ["planEast", if (_xy isEqualTo [] || { (_xy select [0,2]) isEqualTo [0,0] }) then { "na" } else { (_xy select 0) - (_base select 0) }];
+					diag_log format ["[BCB_SMOKE] %1 %2 command=%3 plan=%4 current=%5",_name,_t,_cmd,_plan,expectedDestination _u];
+				};
+			};
 			if (_late && { _t >= 8 } && { !("earlyShots" in _st) }) then {
 				_st set ["earlyShots",_v getVariable ["BCB_rounds",0]];
 				_u allowDamage true;
@@ -212,6 +227,8 @@ private _lost = {
 			["issued",{ (_x select 1) == "smoke" && { (_x select 2) == "command" } } count _log],
 			["matched",{ (_x select 1) == "smoke" && { (_x select 2) == "fired" } } count _log],
 			["earlyShots",_st getOrDefault ["earlyShots","na"]],
+			["atMove",_st getOrDefault ["atMove","na"]], ["atEast",_st getOrDefault ["atEast","na"]],
+			["planEast",_st getOrDefault ["planEast","na"]],
 			["endpoint",_st get "endpoint"], ["noNote",[0,1] select ((_st get "choice") == "none")],
 			["mismatch",[0,1] select ((_st get "choice") != "none" && {
 				(((_st get "choice")=="cover") != ((_st get "move")==1)) || { (((_st get "choice")=="smoke") != ((_st get "throw")==1)) }
