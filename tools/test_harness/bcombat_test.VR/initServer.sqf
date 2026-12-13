@@ -82,6 +82,7 @@ private _bench = [
 	["bench_contact", "bench\bench_contact.sqf"],
 	["bench_attack", "bench\bench_attack.sqf"],
 	["bench_throw", "bench\bench_throw.sqf"],
+	["bench_smoke_cover", "bench\bench_smoke_cover.sqf"],
 	["bench_route_exposure", "bench\bench_route_exposure.sqf"]
 ];
 
