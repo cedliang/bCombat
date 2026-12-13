@@ -105,7 +105,7 @@ isNil {
 			(group _u) setCombatMode _mode;
 			_u setUnitCombatMode _mode;
 			if (_label == "attack") then { _u doTarget (_enemies select 0) };
-			[_u,"open",[_x call BMD_protection, _u targetKnowledge (_enemies select 0), [_u] call BMD_ownership]] call BMD_record;
+			[_u,"open",[_x call BMD_protection, [_u,_enemies select 0] call bcombat_fnc_get_target_knowledge, [_u] call BMD_ownership]] call BMD_record;
 		};
 		if (_scene == "lull" && { _u == leader _u }) then { _u reveal [leader (_enemies select 0),1.5] };
 		[_u,"start",[_label, _base, _goal vectorDiff _base, combatMode group _u, unitCombatMode _u,
