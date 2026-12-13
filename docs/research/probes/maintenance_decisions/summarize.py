@@ -604,6 +604,8 @@ def attack_order(a):
                 immediate=order.v[1][0], beforeCut=cut.v[2][0], heldAtCut=cut.v[3][2],
                 during=[e.v[0] for e in commands if e.t<cut.t], later=[e.v[0] for e in commands if e.t>=cut.t],
                 cut=cut.t, after=unmasked.v[2][0] if unmasked else None,
+                afterAt=unmasked.t if unmasked else None, orderSpeed=start.v[1],
+                orderTask=start.v[3][0], orderPos=start.v[0],
                 movedAt=plan.t if plan else None, gain=gain.t if gain else None, visit=visit.t if visit else None,
                 advance=round(dist(start.v[0],cut.v[0]),3), end=round(dist(a.end.v[0],a.goal),3),
                 endCmd=a.end.v[2][0], endHeld=a.end.v[3][2], closeToGoal=dist(a.end.v[0],a.goal)<1.5,

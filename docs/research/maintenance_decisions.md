@@ -248,6 +248,8 @@ In `433c970c` actor 2 a later Halt move under ATTACK began at 9.77 and logged a 
 
 To distinguish this from a release defect, repeat the RED role with identical walls and instrument group command changes. At 12 s request a Move for half the actors. Remove only the passive opponents at 16 s so the underlying command can surface. Reverse the lane assignments and compare Halt enabled and disabled. Separate orders under actual ATTACK with and without a live claim. Require a matching planned destination, 3 m progress and an approach within 1.5 m by 36 s. Credit each stage separately. Keep cases with no provable order out of any count of owner failures.
 
+The first four RED actors in `60a4357a` reached ATTACK but none had a move claim when the order came. If this leaves the claimed comparison missing, substitute the low barrier at (0,5) that reliably drew a hold in the YELLOW study. Keep RED, timing, withdrawal, order assignments and one-feature controls the same. Score this as a separate check of the owner, retaining failures to attract ATTACK or a hold.
+
 ## Calibration and exclusions
 
 - Across BLUE traces one wall, four individual-departure and five waypoint requests failed the strict same-state check. BLUE itself bars initiative. The second movement and the shelter outcome remain observable. In `3c15c441` a final leader sweep straddled the end of observation. Exclude it from decision denominators. All 12 member endpoints were present.
