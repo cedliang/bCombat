@@ -189,6 +189,10 @@ def group(a):
     def gain(e):
         return dist(e.v[0], departure.v[0])
     moved = first(after, lambda e:gain(e) >= 3)
+    south = first(after, lambda e:departure.v[0][1]-e.v[0][1] >= 3)
+    across = first(after, lambda e:e.v[0][1] <= -9)
+    def delta(e):
+        return round(e.t-t,3) if e else None
     hold = first(a.phases("holding"), lambda e:e.t < t)
     release = first(a.phases("released"), lambda e:e.t >= t)
     claim = first(a.phases("moving"), lambda e:e.t < t)
@@ -222,7 +226,10 @@ def group(a):
                 protectedAt=protected_at, chest=seconds(a.samples,lambda e:e.v[4][0],10,24),
                 both=seconds(a.samples,screened,10,24), screen=screened(departure),
                 release=round(release.t-t,3) if release else None, reason=release.v[0][-1] if release else "",
-                moved=round(moved.t-t,3) if moved else None, end=round(gain(a.end),2),
+                moved=delta(moved), firstNorth=bool(moved and moved.v[0][1]>departure.v[0][1]),
+                startSouth=-departure.v[0][1], endSouth=-a.end.v[0][1], south=delta(south), line=delta(across),
+                finalLine=a.end.v[0][1]<=-9, separation=dist(a.end.v[0],a.end.v[7]),
+                end=round(gain(a.end),2),
                 leader=round(dist(a.end.v[7],departure.v[7]),2),
                 slot=round(dist(a.end.v[8],departure.v[8]),2) if a.end.v[8] and departure.v[8] else None,
                 away=bool(away), back=returned, walk=walk, stopped=a.end.v[2][0] == "STOP",
@@ -233,9 +240,10 @@ def group(a):
 def groups(actors):
     rows = [group(a) for a in actors]
     stats = [r for r in rows if r["role"] == "member"]
-    counts = ("startOpen","claim","hold","held","screen","away","back","walk","stopped","formed")
+    counts = ("startOpen","claim","hold","held","screen","away","back","walk","stopped","formed","firstNorth","finalLine")
     out = {key:sum(r[key] for r in stats) for key in counts}
-    for key in ("travelOpen","protectedAt","chest","both","release","moved","end","leader","slot"):
+    for key in ("travelOpen","protectedAt","chest","both","release","moved","end","leader","slot",
+                "south","startSouth","endSouth","line","separation"):
         out[key] = avg(r[key] for r in stats)
     out.update(leadersMoving=sum(r["role"]=="leader" and r["orders"] and r["end"]>=3 for r in rows),
                releases=sum(r["reason"]=="squad moving" for r in stats), members=len(stats),
@@ -455,6 +463,11 @@ def summary(m):
     if m.scene=="route":
         wps = [e for a in m.actors for e in a.by["waypoint"]]
         assert len(wps) == 4 and all(e.v[1]=="MOVE" for e in wps)
+        for wp in wps:
+            leader = m.actors[wp.actor]
+            assert leader.label == "leader"
+            target = [x-y for x,y in zip(wp.v[0][:2], leader.base[:2])]
+            assert dist(target,leader.goal) < .1
         result["waypoints"] = len(wps)
     if m.mode != "trace":
         return result
