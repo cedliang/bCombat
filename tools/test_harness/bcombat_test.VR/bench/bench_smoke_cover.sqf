@@ -220,7 +220,16 @@ private _lost = {
 		_x params ["_u","_v","_base","_objects","_mate","_st"];
 		private _release = _u getVariable ["BCB_release",-1];
 		private _log = [_u] call BCT_ownerEntries;
+		// These counts are lower bounds if the bounded owner history filled.
+		// Preserve timestamps and cancellation reasons for multi-attempt trials.
+		private _smokeLog = _log select { (_x select 1) == "smoke" };
+		if (_smokeLog isNotEqualTo []) then {
+			diag_log format ["[BCB_SMOKE] %1 trial=%2 start=%3 events=%4",_name,_forEachIndex,_start,_smokeLog];
+		};
 		private _pairs = [
+			["logFull",[0,1] select (count _log >= bcombat_owner_log_size)],
+			["canceled",{ (_x select 2) == "canceled" } count _smokeLog],
+			["expired",{ (_x select 2) == "expired" } count _smokeLog],
 			["launches",{ (_x select 1) == "cover" && { (_x select 2) == "moving" } } count _log],
 			["arrivals",{ (_x select 1) == "cover" && { (_x select 2) in ["arrived","holding"] } } count _log],
 			["windups",{ (_x select 1) == "smoke" && { (_x select 2) == "windup" } } count _log],
