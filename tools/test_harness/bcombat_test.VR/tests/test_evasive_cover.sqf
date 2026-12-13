@@ -47,6 +47,45 @@ private _threatASL = _anchor select 1;
 [([_exposed, _threatASL, _shooter] call bcombat_fnc_unit_in_cover) select 0, "soldier outside the end of the wall should begin exposed"] call BCT_assertFalse;
 [_exposed distance _shooter < 25, "runner should be inside the previous shooter-distance cutoff"] call BCT_assertTrue;
 
+// Count actual solves on repeated passes. Remove the protective observation
+// between two passes to ensure a still-live cache cannot outlast the wall.
+isNil {
+	private _pool = bcombat_fnc_cover_pool;
+	private _savedHeld = bcombat_fnc_cover_held;
+	private _probe = bcombat_fnc_close_cover_probe;
+	private _searches = 0;
+	private _solves = 0;
+	bcombat_fnc_cover_pool = { _searches = _searches + 1; [(_this select 0) get "base", (_this select 0) get "anchor", 8, [], []] };
+	bcombat_fnc_cover_held = { _solves = _solves + 1; _this call _savedHeld };
+	_sheltered setVariable ["bcombat_move_to_cover_checktime", -10];
+	private _react = { [_sheltered, _shooter, true, true, -1, _this] call bcombat_fnc_evasive_cover };
+	["incoming fire" call _react, "stay", "Shelter should win"] call BCT_assertEqual;
+	private _cache = _sheltered getVariable ["bcombat_evasive_cover", []];
+	_cache set [6, 0];
+	["incoming fire" call _react, "stay", "Retain protection"] call BCT_assertEqual;
+	[_solves, 1, "Repeated fire should reuse a protected decision"] call BCT_assertEqual;
+	[_searches, 0, "Unbeatable Stay must skip collection"] call BCT_assertEqual;
+	[(_cache param [6,0]) > time, "Reuse renews duck hold"] call BCT_assertTrue;
+	bcombat_fnc_close_cover_probe = { [false,objNull,-1] };
+	["incoming fire" call _react, "", "Recheck lost protection"] call BCT_assertEqual;
+	[_searches, 1, "Losing protection reopens search"] call BCT_assertEqual;
+	{
+		_sheltered setVariable ["bcombat_evasive_cover", [_x, _shooter, getPosASL _sheltered, time+1]];
+		_sheltered setVariable ["bcombat_move_to_cover_checktime", time - 0.3];
+		private _before = _searches;
+		"hit" call _react;
+		[_searches, _before+1, "Hit after " + _x + " should reopen the ordinary search"] call BCT_assertEqual;
+	} forEach ["stay","continue",""];
+	_sheltered setVariable ["bcombat_move_to_cover_checktime", time+10];
+	"hit" call _react;
+	[_searches, 4, "Hit must respect the post-move cooldown"] call BCT_assertEqual;
+	_sheltered setVariable ["bcombat_move_to_cover_checktime", nil];
+	_sheltered setVariable ["bcombat_evasive_cover", nil];
+	bcombat_fnc_cover_pool = _pool;
+	bcombat_fnc_cover_held = _savedHeld;
+	bcombat_fnc_close_cover_probe = _probe;
+};
+
 private _sendClosePass = {
 	params ["_unit", "_shooter"];
 	_unit setVariable ["bcombat_suppression_time", -2];

@@ -36,6 +36,7 @@ private _scenarios = [
 	["exposed_20m_hit", 12, 4, "Land_Stone_8m_F", [6, -1.2], [0, 19], "hit", createHashMap],
 	["runner_20m_pass", 12, 4, "Land_Stone_8m_F", [6, -1.2], [0, 19], "pass", createHashMapFromArray [["runner", true]]],
 	["exposed_40m_pass", 12, 4, "Land_Stone_8m_F", [6, -1.2], [0, 40], "pass", createHashMap],
+	["sheltered_burst", 6, 4, "Land_Stone_8m_F", [-1, -1.2], [0, 19], "burst", createHashMap],
 	["sheltered_20m_pass", 12, 4, "Land_Stone_8m_F", [-1, -1.2], [0, 19], "pass", createHashMap],
 	["lowbarrier_standing_pass", 12, 4, "Land_CncBarrier_F", [0, -1.2], [0, 19], "pass", createHashMapFromArray [["standUp", true]]],
 	["lowbarrier_standing_sustained", 12, 4, "Land_CncBarrier_F", [0, -1.2], [0, 19], "sustained", createHashMapFromArray [["standUp", true]]],
@@ -153,6 +154,32 @@ private _savedHop = if (isNil "bcombat_allow_direct_hop") then { nil } else { bc
 				};
 			} forEach _cases;
 		};
+		// Scripted repeated decisions on identical protected geometry. Count
+		// collection and ranking separately from wall-clock cost. Older refs
+		// may have neither helper, so report those counters as unavailable.
+		if (_stimulus == "burst") then {
+			isNil {
+				private _collectFn = missionNamespace getVariable ["bcombat_fnc_cover_pool", {}];
+				private _rankFn = missionNamespace getVariable ["bcombat_fnc_cover_evaluate", {}];
+				private _supported = !isNil "bcombat_fnc_cover_pool" && { !isNil "bcombat_fnc_cover_evaluate" };
+				if (_supported) then {
+					bcombat_fnc_cover_pool = { _collections = _collections + 1; _this call _collectFn };
+					bcombat_fnc_cover_evaluate = { _rankings = _rankings + 1; _this call _rankFn };
+				};
+				{
+					_x params ["_unit", "_shooter"];
+					(_unit getVariable ["BCB_cost",[0,0,0,0]]) params ["_calls","_elapsed","_collections","_rankings"];
+					private _begin = diag_tickTime;
+					[_unit,_shooter,true,true,-1,"incoming fire",1] call bcombat_fnc_evasive_cover;
+					_elapsed = _elapsed + (diag_tickTime - _begin);
+					_unit setVariable ["BCB_cost",[_calls+1,_elapsed,[_collections,-1] select (!_supported),[_rankings,-1] select (!_supported)]];
+				} forEach _cases;
+				if (_supported) then {
+					bcombat_fnc_cover_pool = _collectFn;
+					bcombat_fnc_cover_evaluate = _rankFn;
+				};
+			};
+		};
 		if (_stimulus in ["pass", "hit", "sustained", "volley"] && { time >= _nextPass }) then {
 			isNil {
 				{
@@ -216,6 +243,10 @@ private _savedHop = if (isNil "bcombat_allow_direct_hop") then { nil } else { bc
 			_pairs pushBack ["shotsShooter", BCB_shots getOrDefault [netId _shooter, 0]];
 			_pairs pushBack ["idleS", _idleS toFixed 1];
 			_pairs pushBack ["maxIdleS", _maxIdleS toFixed 1];
+		};
+		if (_stimulus == "burst") then {
+			(_unit getVariable "BCB_cost") params ["_calls","_elapsed","_collections","_rankings"];
+			_pairs append [["calls",_calls],["meanMs",(1000*_elapsed/_calls) toFixed 3],["collections",_collections],["rankings",_rankings]];
 		};
 		[_name, _forEachIndex, _pairs] call BCB_emit;
 

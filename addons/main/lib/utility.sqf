@@ -199,7 +199,10 @@ bcombat_fnc_cover_situation = {
 		&& { _unit == leader _unit || { bcombat_cover_mode == 1 } }
 		&& { [_unit, _priority] call bcombat_fnc_owner_may_act };
 	private _last = _unit getVariable ["bcombat_move_to_cover_checktime", [-2, 0] select (!_incoming)];
-	private _search = if (!_canMove) then { "locked" } else { ["ready", "throttled"] select (time - _last <= 1) };
+	// A hit can reopen an ordinary search, including after Stay or no result.
+	// A future timestamp belongs to committed movement or attack recovery.
+	private _throttled = time - _last <= 1 && { _trigger != "hit" || { _last > time } };
+	private _search = if (!_canMove) then { "locked" } else { ["ready", "throttled"] select _throttled };
 	private _mission = toUpper (unitPos _unit);
 	private _canDuck = _unit checkAIFeature "SUPPRESSION"
 		&& { _mission == "AUTO" || { _mission == toUpper (_unit getVariable ["bcombat_stance", ""]) } };
@@ -234,10 +237,10 @@ bcombat_fnc_cover_held = {
 	private _destination = _s get "destination";
 	private _options = [];
 	private _offer = {
-		params ["_kind", "_pos", "_object", "_height", "_posture"];
+		params ["_kind", "_pos", "_object", "_height", "_posture", "_probeHeight"];
 		private _terms = createHashMap;
 		private _score = [_pos, _pos, _threatASL, true, "hard", _height, false, bcombat_cover_stay_bonus, false, [], _terms] call bcombat_fnc_cover_score;
-		private _meta = createHashMapFromArray [["class", "hard"], ["height", _height], ["terms", _terms]];
+		private _meta = createHashMapFromArray [["class", "hard"], ["height", _height], ["terms", _terms], ["probeHeight", _probeHeight]];
 		_options pushBack [_kind, _score, [ASLToAGL _pos, _object, 0, _meta], _posture];
 	};
 	// A moving soldier cannot stay by issuing a stop. A queued step while stationary can still compete.
@@ -255,7 +258,7 @@ bcombat_fnc_cover_held = {
 			([_baseASL, _height, _threatASL, _unit, _shooter] call bcombat_fnc_close_cover_probe) params ["_blocked", "_object"];
 			if (_blocked) exitWith {
 				private _heightClass = ["low", "full"] select (_height >= 1.45);
-				["stay", _baseASL, _object, _heightClass, [_preferred, ""] select (!_canDuck)] call _offer;
+				["stay", _baseASL, _object, _heightClass, [_preferred, ""] select (!_canDuck), _height] call _offer;
 			};
 		} forEach _heights;
 	};
@@ -269,7 +272,7 @@ bcombat_fnc_cover_held = {
 		) then {
 			private _full = ([_destASL, 1.45, _threatASL, _unit, _shooter] call bcombat_fnc_close_cover_probe) select 0;
 			if (_full || { _s get "ownLeg" && { ([_destASL, 0.6, _threatASL, _unit, _shooter] call bcombat_fnc_close_cover_probe) select 0 } }) then {
-				["continue", _destASL, objNull, ["low", "full"] select _full, ""] call _offer;
+				["continue", _destASL, objNull, ["low", "full"] select _full, "", [0.60, 1.45] select _full] call _offer;
 			};
 		};
 	};

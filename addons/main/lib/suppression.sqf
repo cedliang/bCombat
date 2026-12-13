@@ -175,39 +175,49 @@ bcombat_fnc_evasive_cover = {
 	};
 	if (!_incoming && { (_s get "search") != "ready" }) exitWith { "" };
 
+	// The one-second decision lifetime never slides. Confirm the winning height
+	// with one ray so a lost wall or a changed bearing cannot preserve a stale duck.
+	private _key = [_trigger, _s get "order", _s get "mode", _s get "intent", _s get "source", _s get "mission",
+		_s get "contact", _s get "stance", _s get "duck", _s get "inMotion", _s get "explicit", _s get "action", _s get "raw"];
+	_recent params [["_previous", ""], ["_previousShooter", objNull], ["_previousPos", []], ["_expires", 0], "", ["_previousDest", []], "", ["_oldKey", []], ["_oldPoint", []], ["_height", 0]];
+	private _same = _incoming && { !_contactLeg } && { _trigger != "hit" } && { time < _expires }
+		&& { _shooter == _previousShooter } && { _key isEqualTo _oldKey }
+		&& { _destination isEqualTo _previousDest } && { _baseASL distance _previousPos <= 1.25 }
+		&& { !_placed || { _oldPoint isNotEqualTo [] && { _point distance _oldPoint < 2 } } };
+	if (_same && { _placed } && { _height > 0 } && { _previous in ["stay","continue"] } && {
+		private _stay = _previous == "stay";
+		private _protected = ([bcombat_cover_hard_low, bcombat_cover_hard_full] select (_height >= 1.45)) + bcombat_cover_stay_bonus;
+		private _probe = if (_stay) then { _baseASL } else { AGLToASL _destination };
+		(_stay || { _baseASL distance _probe > 1.2 && { _baseASL distance _probe <= 8 } })
+			&& { (_s get "explicit") || { (_s get "search") != "ready" } || { _protected >= ([_s] call bcombat_fnc_cover_move_bound) } }
+			&& { ([_probe, _height, _point, _unit, _shooter] call bcombat_fnc_close_cover_probe) select 0 }
+	}) exitWith {
+		if (_previous == "stay") then { _recent set [6, time + bcombat_evasive_duck_hold]; };
+		_unit setVariable ["bcombat_evasive_cover", _recent];
+		_previous
+	};
+
 	private _held = [_s] call bcombat_fnc_cover_held;
 	// Preserve a mandatory order even when the endpoint is exposed. Only a protected endpoint earns
 	// the Continue posture exemption in stance_set.
 	if (_incoming && { _s get "explicit" }) exitWith {
 		if ((_held findIf { (_x select 0) == "continue" }) >= 0) then {
-			_unit setVariable ["bcombat_evasive_cover", ["continue", _shooter, _baseASL, time + 1, "", _destination, 0]];
+			_unit setVariable ["bcombat_evasive_cover", ["continue", _shooter, _baseASL, time + 1, "", _destination, 0, _key, _point, 1.45]];
 		};
 		"continue"
 	};
 
-	// Reprobe held protection even when travel is throttled. Reuse a declined run only while the
-	// same search is on cooldown. A hit invalidates that refusal and may immediately seek shelter.
-	private _key = [_trigger, _s get "order", _s get "mode", _s get "intent", _s get "source", _s get "mission", _s get "contact"];
-	_recent params [["_previous", ""], ["_previousShooter", objNull], ["_previousPos", []], ["_expires", 0], "", ["_previousDest", []], "", ["_oldKey", []], ["_oldPoint", []]];
-	private _declined = _incoming && { !_contactLeg } && { _previous == "press" } && { time < _expires } && { (_s get "search") == "throttled" };
-	if (_declined && { _trigger == "hit" }) then { _s set ["search", "ready"]; };
-	if (
-		_declined && { _trigger != "hit" } && { _held isEqualTo [] }
-		&& { _shooter == _previousShooter } && { _key isEqualTo _oldKey }
-		&& { _destination isEqualTo _previousDest } && { _baseASL distance _previousPos <= 1.25 }
-		&& { !_placed || { _oldPoint isNotEqualTo [] && { _point distance _oldPoint < 2 } } }
-	) exitWith {
+	if (_same && { _previous == "press" } && { (_s get "search") == "throttled" } && { _held isEqualTo [] }) exitWith {
 		_unit setVariable ["bcombat_evasive_cover", _recent];
 		"press"
-	};
-	if ((_s get "search") == "ready") then {
-		_unit setVariable ["bcombat_move_to_cover_checktime", time];
 	};
 	if (_held isEqualTo [] && { (_s get "search") != "ready" }) exitWith {
 		if (_contactLeg) then { [_unit] call bcombat_fnc_task_clear; };
 		""
 	};
 	private _result = [_s, _held] call bcombat_fnc_cover_choose;
+	// A bounded win did no collection and consumes no search cooldown.
+	if ((_s get "search") == "ready") then { _unit setVariable ["bcombat_move_to_cover_checktime", time]; };
 	_result params ["_best", "", "_available"];
 	_best params ["_choice", "", "_payload", "_posture"];
 	private _outcome = "";
@@ -229,7 +239,8 @@ bcombat_fnc_evasive_cover = {
 		};
 		if (_incoming) then {
 			private _until = [0, time + bcombat_evasive_duck_hold] select (_choice == "stay");
-			_unit setVariable ["bcombat_evasive_cover", [_outcome, _shooter, _baseASL, time + 1, _posture, _destination, _until, _key, _point]];
+			private _confirmed = if (_choice == "press") then { 0 } else { (_payload select 3) get "probeHeight" };
+			_unit setVariable ["bcombat_evasive_cover", [_outcome, _shooter, _baseASL, time + 1, _posture, _destination, _until, _key, _point, _confirmed]];
 		};
 	};
 	[_result, _outcome] call bcombat_fnc_cover_decision_note;
