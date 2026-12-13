@@ -4,6 +4,19 @@ call compile preprocessFileLineNumbers "tests\helpers.sqf";
 diag_log "[BCOMBAT_TEST] SUITE_START";
 BCT_currentTest = "test_probe";
 BCR_log = { diag_log text format ["[BCR] %1", _this] };
+BCR_clearStock = {
+	// The stock mission can leave an ordinary AI next to the client logic.
+	// Inventory and remove just that fixture group before observing global events.
+	private _slot = missionNamespace getVariable ["HC1", objNull];
+	private _stock = allUnits select { _x != _slot };
+	["roster", _stock apply { [netId _x, typeOf _x, getPosATL _x, isPlayer _x, local _x] }] call BCR_log;
+	if (_stock findIf {
+		isPlayer _x || { !local _x } || { typeOf _x != "B_Soldier_F" } || { _x distance2D [1011, 1011] > 12 }
+	} >= 0) exitWith { false };
+	[_stock] call BCT_cleanup;
+	sleep 0.5;
+	allUnits findIf { _x != _slot } < 0
+};
 (call compile preprocessFileLineNumbers "params.sqf") params ["_mode", "_case", "_window", "_cycles", "_hc"];
 private _native = _mode == "native";
 private _loaded = isClass (configFile >> "CfgPatches" >> "bcombat");
