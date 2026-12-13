@@ -89,7 +89,7 @@ python3 -B "$reader" --claims "$out"/lull/*_trace.rpt
 python3 -B "$reader" --trace 0 "$out"/wall/01-wall_on_trace.rpt
 ```
 
-The first command checks build headers and lists diagnostics for review. The reader requires the candidate root, unmodified runtime and helpers, passing probe assertions, matching setup and complete events. It prints JSON lines by mission, actor, sweep or Halt request. `--trace N` prints the chronological non-poll events for actor N. Actor indices start at zero. Lull actors 0–3 and 8–11 are west, the other eight east. One team per side per field. Opening roles are side, low, requested attack and Stop (or rear), in that order.
+The first command checks build headers and lists diagnostics for review. The reader requires the candidate root, unmodified runtime and helpers, passing probe assertions, matching setup and complete events. It prints JSON lines by mission, actor, sweep or Halt request. `--trace N` prints the chronological non-poll events for actor N. The team summary's `afterIdle` counts the first three seconds after each task-free idle check by command state, as defined in [the report](../../maintenance_decisions.md#what-happened-after-an-idle-check). Actor indices start at zero. Lull actors 0–3 and 8–11 are west, the other eight east. One team per side per field. Opening roles are side, low, requested attack and Stop (or rear), in that order.
 
 ### Event key
 

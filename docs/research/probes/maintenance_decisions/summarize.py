@@ -273,6 +273,27 @@ def context(choice):
     return "other"
 
 
+def after_idle(a, choice):
+    """Describe the next three seconds without treating them as another decision."""
+    here = choice.v[2]
+    end = choice.t + 3
+    if end > a.end.t:
+        return "cut"
+    if any(choice.t <= e.t < end and e.v[2] < .5 and dist(here, e.v[5]) <= 1.5 for e in a.shots):
+        return "shot"
+    during = [e for e in a.samples if choice.t <= e.t <= end]
+    if any(dist(here, e.v[0]) >= 3 for e in during):
+        return "travel"
+    if any(choice.t <= e.t < end for tag in ("shot", "issued", "transition", "task") for e in a.by[tag]):
+        return "other"
+    lo = first(reversed(a.samples), lambda e: e.t <= choice.t)
+    hi = first(a.samples, lambda e: e.t >= end)
+    if lo and hi and all(screened(e) and e.v[1] < .5 and dist(here, e.v[0]) <= 1.5
+                         for e in [lo, *during, hi]):
+        return "screened"
+    return "other"
+
+
 def sweeps(a):
     # There is one opportunity per soldier per real tick. Reject changes between inputs and dispatch.
     multi = defaultdict(dict)
@@ -305,6 +326,8 @@ def sweeps(a):
                    moveGuard=c.v[9], epoch="epoch" in block, settled=block.get("epoch") and block["epoch"].v[0],
                    searched=searched, halt=launched, requested=bool(offer) or launched, attempt=bool(attempt),
                    ini=action.v[0], requests=len(requests), accepted=sum(r.v[5] for r in requests))
+        if row["idle"] and not row["busy"] and row["context"] in ("free", "owned", "attack", "attackOwned"):
+            row["afterIdle"] = after_idle(a, c)
         if last_no_move:
             # An otherwise interesting next sweep can still be inside a timer. No destination is imputed.
             row["retry"] = (c.v[13] == last_no_move.v[0] and c.t - last_no_move.t < 11.9
@@ -421,6 +444,11 @@ def active(m):
                offeredCauses=dict(Counter(r["cause"] for r in good if r["requested"])),
                issues=dict(Counter(e.v[0] for a in m.actors for e in a.by["issued"])),
                transitions=dict(Counter(e.v[0][2] for a in m.actors for e in a.transitions if e.v[0][3]=="halt")))
+    if m.scene == "lull":
+        out["afterIdle"] = {
+            label: dict(Counter(r["afterIdle"] for r in good if "afterIdle" in r and r["context"] == label))
+            for label in ("free", "owned", "attack", "attackOwned")
+        }
     samples = [e for a in m.actors for e in a.by["s"]]
     shots = [e for a in m.actors for e in a.shots]
     idle = [e for e in samples if e.v[6]]
