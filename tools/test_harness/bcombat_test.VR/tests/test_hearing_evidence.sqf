@@ -14,6 +14,7 @@ private _free = objNull;
 	diag_log text format ["hearing %1 sent=%2 gain=%3 raw=%4",_x,_sent,_u getVariable ["bcombat_alert",[]],_u targetKnowledge _e];
 	[(_u getVariable ["bcombat_alert",[]]) isNotEqualTo [],"notice independent of investigation"] call BCT_assertTrue;
 	if (_x in ["free","blast"]) then { [_sent,"free scout sent"] call BCT_assertTrue };
+	if (_x == "move") then { [_sent,"investigation must yield to mission Move"] call BCT_assertFalse };
 	if (_x == "free") then { _free = _u };
 } forEach ["ignored","move","blast","free"];
 private _replacement = (getPosATL _free) vectorAdd [-100,0,0];

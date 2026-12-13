@@ -188,13 +188,15 @@ bcombat_fnc_soundalert = {
 };
 
 bcombat_fnc_investigate = {
+	if (canSuspend) exitWith { [bcombat_fnc_investigate, _this] call CBA_fnc_directCall };
 	params [["_leader", objNull, [objNull]], ["_pos", [], [[]]], ["_prec", 0, [0]]];
 
 	if (!bcombat_allow_investigate || { isNull _leader } || { count _pos < 2 }) exitWith {};
 	if !([_leader, _pos] call bcombat_fnc_unit_can_inspect_pos) exitWith {};
 
 	private _group = group _leader;
-	if (isNull _group) exitWith {};
+	if (leader _group != _leader || { !([_leader] call bcombat_fnc_is_ai_unit) }
+		|| { !(_leader checkAIFeature "HEARING") }) exitWith {};
 
 	private _groupUnits = units _group;
 	private _scoutsSent = 0;
@@ -207,13 +209,11 @@ bcombat_fnc_investigate = {
 		private _unit = _x select 1;
 
 		if (
-			[_unit] call bcombat_fnc_is_ai_unit
+			[_unit] call bcombat_fnc_can_search
 			&& { canFire _unit }
-			&& { [_unit] call bcombat_fnc_can_reposition }
-			&& { !([_unit] call bcombat_fnc_is_command_busy) }
-			&& { [_unit, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act }
 			&& { [_unit, _pos] call bcombat_fnc_unit_can_inspect_pos }
 		) then {
+			private _order = [_unit] call bcombat_fnc_order_snapshot;
 			private _destination = _pos;
 			if (_prec > 5) then {
 				private _nearpos = [_pos, (_prec min ((_leader distance _pos) / 2)) max 5] call bcombat_fnc_random_pos;
@@ -222,6 +222,11 @@ bcombat_fnc_investigate = {
 				};
 			};
 
+			if (!bcombat_allow_investigate || { group _unit != _group } || { leader _group != _leader }
+				|| { !([_leader] call bcombat_fnc_is_ai_unit) } || { !(_leader checkAIFeature "HEARING") }
+				|| { !([_unit, _order, true] call bcombat_fnc_order_intact) }
+				|| { !([_unit] call bcombat_fnc_can_search) } || { !canFire _unit }
+				|| { !([_unit, _destination] call bcombat_fnc_unit_can_inspect_pos) }) then { continue };
 			_unit doMove _destination;
 			_unit setVariable ["bcombat_debug_last_move", ["investigate", time]];
 			[_unit, _destination, time + 20] call bcombat_fnc_scout_begin;

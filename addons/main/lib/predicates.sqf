@@ -355,3 +355,25 @@ bcombat_fnc_hop_order_replaced = {
 		&& { _pos distance2D _preDest > 2 }
 		&& { _ownMove isEqualTo [] || { _pos distance2D _ownMove > 2 } }
 };
+
+// A background search has no authority to replace even an unsettled MOVE.
+// A real formation follower can still accompany its leader. A DoNotPlan
+// point with no command can be residue from an already completed order.
+bcombat_fnc_search_order_free = {
+	params ["_unit"];
+	if ([_unit] call bcombat_fnc_in_formation) exitWith { true };
+	currentCommand _unit == ""
+		&& { ((expectedDestination _unit) param [1, ""]) in ["", "DoNotPlan"] }
+};
+
+bcombat_fnc_can_search = {
+	params ["_unit"];
+	[_unit] call bcombat_fnc_is_ai_unit
+		&& { local group _unit }
+		&& { alive leader _unit }
+		&& { !([_unit] call bcombat_fnc_is_player_led) }
+		&& { [_unit] call bcombat_fnc_may_open_fire }
+		&& { [_unit] call bcombat_fnc_search_order_free }
+		&& { [_unit] call bcombat_fnc_can_reposition }
+		&& { [_unit, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act }
+};

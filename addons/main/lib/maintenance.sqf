@@ -90,35 +90,29 @@ bcombat_fnc_can_chase_pos = {
 		&& { (_wp select 3) || { _unit distance2D _pos <= (bcombat_targeting_max_distance select (combatMode _unit == "RED")) } }
 };
 
-bcombat_fnc_try_chase_target = {
-	params ["_unit", "_enemy"];
-
-	if (
-		bcombat_allow_pursuit
-		&& { [_unit] call bcombat_fnc_can_reposition }
+bcombat_fnc_chase_allowed = {
+	params ["_unit", "_target"];
+	bcombat_allow_pursuit
+		&& { !isNull _target && { alive _target } }
+		&& { assignedTarget _unit == _target }
+		&& { behaviour _unit == "COMBAT" }
+		&& { [_unit] call bcombat_fnc_can_search }
 		&& { canFire _unit }
 		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
-		&& { random 100 > (_unit getVariable ["bcombat_suppression_level", 0]) }
 		&& { damage _unit < 0.5 }
-		&& { [_unit, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act }
-		&& { !([_unit] call bcombat_fnc_is_command_busy) }
-	) then {
-		private _target = assignedTarget _unit;
+};
 
-		if (
-			!isNull _target
-			&& { alive _target }
-			&& { _enemy == _target }
-			&& { !([_unit, _target] call bcombat_fnc_is_visible) }
-		) then {
-			private _pos = _unit getHideFrom _target;
-			if (
-				_pos isNotEqualTo [0, 0, 0]
-				&& { [_unit, _pos] call bcombat_fnc_can_chase_pos }
-			) then {
-				[_unit, [_pos select 0, _pos select 1, 0]] call bcombat_fnc_move_team;
-			};
-		};
+bcombat_fnc_try_chase_target = {
+	if (canSuspend) exitWith { [bcombat_fnc_try_chase_target, _this] call CBA_fnc_directCall };
+	params ["_unit", "_enemy"];
+
+	if !([_unit, _enemy] call bcombat_fnc_chase_allowed) exitWith {};
+	if (random 100 <= (_unit getVariable ["bcombat_suppression_level", 0])) exitWith {};
+	if ([_unit, _enemy] call bcombat_fnc_is_visible) exitWith {};
+	private _order = [_unit] call bcombat_fnc_order_snapshot;
+	private _pos = _unit getHideFrom _enemy;
+	if (_pos isNotEqualTo [0, 0, 0] && { [_unit, _pos] call bcombat_fnc_can_chase_pos }) then {
+		[_unit, [_pos select 0, _pos select 1, 0], _enemy, _order] call bcombat_fnc_move_team;
 	};
 };
 
@@ -219,10 +213,12 @@ bcombat_fnc_maintenance_tick = {
 				private _holdingCover = [_unit, "move"] call bcombat_fnc_owner_holds;
 				private _enemy = _unit findNearestEnemy _unit;
 
-				// Both ask the owner, so neither acts during a cover hold. Unstuck also skips the tick that ended one: the
-				// engine has not planned the hand-back's doMove yet, so the soldier would look stuck and lose it.
-				if (!_releasedNow) then { [_unit] call bcombat_fnc_unstuck_unit; };
-				[_unit, _enemy] call bcombat_fnc_try_chase_target;
+				// Neither search nor recovery may replace a hand-back before Arma plans it.
+				if (!_releasedNow) then {
+					private _free = !isNull _enemy && { [_unit] call bcombat_fnc_search_order_free };
+					[_unit] call bcombat_fnc_unstuck_unit;
+					if (_free) then { [_unit, _enemy] call bcombat_fnc_try_chase_target; };
+				};
 				if (_unit == leader _unit) then { _unit call bcombat_fnc_cover_blacklist_purge; };
 				[_unit, _enemy] call bcombat_fnc_try_cqb_radar;
 				[_unit, _enemy, _holdingCover] call bcombat_fnc_try_combat_actions;

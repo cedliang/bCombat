@@ -35,7 +35,20 @@ private _scouts = units _grp select { [_x] call bcombat_fnc_scout_active };
 _free doFollow _leader;
 [{ [_free] call bcombat_fnc_in_formation }, 3, 0.05] call BCT_waitUntil;
 private _otherScout = (_scouts - [_free, _leader]) param [0, objNull];
-[_leader, _leader getPos [180, 0]] call bcombat_fnc_move_team;
+// Finish an earlier scout by fixture intervention only. Exercise real assignment,
+// nearest, mode and travel guards instead of bypassing the chase caller.
+((_leader getVariable ["bcombat_owner", createHashMap]) getOrDefault ["scout", createHashMap]) set ["until", -1];
+_leader doFollow _leader;
+_leader disableAI "FSM";
+_grp setBehaviour "COMBAT";
+_leader reveal [_shooter, 4];
+_leader doTarget _shooter;
+private _ready = [{
+	[_leader] call bcombat_fnc_can_search && { assignedTarget _leader == _shooter }
+		&& { _leader findNearestEnemy _leader == _shooter } && { [_free] call bcombat_fnc_in_formation }
+}, 6, 0.05] call BCT_waitUntil;
+[_ready,format ["chase setup cmd=%1 plan=%2 target=%3",currentCommand _leader,expectedDestination _leader,assignedTarget _leader]] call BCT_assertTrue;
+[_leader, _shooter] call bcombat_fnc_try_chase_target;
 [(_free getVariable ["bcombat_debug_last_move", []]) param [0, ""], "follow chase", "a free formation follower should accompany its pursuing leader"] call BCT_assertEqual;
 [currentCommand _stopped, "STOP", "a chase should preserve a follower's STOP order"] call BCT_assertEqual;
 [isNil { _garrison getVariable "bcombat_debug_last_move" }, "a locked follower should receive no movement orders"] call BCT_assertTrue;

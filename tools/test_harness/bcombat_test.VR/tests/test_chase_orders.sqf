@@ -23,8 +23,15 @@ _ordered doMove _move;
 	diag_log text format ["assigned order %1 command=%2 plan=%3 issue=%4 raw=%5",_forEachIndex,currentCommand _u,expectedDestination _u,
 		_u getVariable ["bcombat_debug_last_move",[]],_u targetKnowledge _e];
 } forEach _cases;
+[isNil {_ordered getVariable "bcombat_debug_last_move"},"chase must yield to mission Move"] call BCT_assertTrue;
 call (BCT_evidenceSaved select 0);
 sleep 3;
 diag_log text format ["after sweep order %1 physical %2",expectedDestination _ordered,getPosATL _ordered vectorDiff _start];
+[isNil {_ordered getVariable "bcombat_debug_last_move"},"sweep must preserve Move"] call BCT_assertTrue;
+[((expectedDestination _ordered) select 0) distance2D _move < 2,"west order survives sweep"] call BCT_assertTrue;
+private _stop = (_cases select 1) select 0;
+doStop _stop;
+[[{ currentCommand _stop == "STOP" },3] call BCT_waitUntil,"stop delivered"] call BCT_assertTrue;
+[[_stop] call bcombat_fnc_can_search,"no voluntary search under STOP"] call BCT_assertFalse;
 [_all] call BCT_cleanup;
 call BCT_endEvidence;
