@@ -2,13 +2,13 @@
 
 **Active roadmap · 13 December 2026 · Baseline v1.25 (`527e4d9`)**
 
-**Next work — P1.** Explain why a soldier sometimes throws smoke after choosing a cover move. Compare that response with moving now and carrying on. Start with a trace of both existing smoke paths and a controlled test that varies shelter while keeping distance constant.
+**Next work — P1.** [Smoke and cover have an implementation plan](plans/smoke_and_cover.md). Reproduce the order and ignoreTarget regressions in permanent fixtures and guard task startup before changing the ranking.
 
 The maintainer playtested the integrated cover and alertness changes positively. Preserve that feel as decisions expand. Focus on moments when a soldier has several reasonable options at once. A soldier who stays behind a wall, continues to engage and rejoins when ordered can be doing everything right.
 
 | Order | Decision | State |
 | --- | --- | --- |
-| [P1](#p1) | Smoke, move now or carry on | Next |
+| [P1](#p1) | Smoke, move now or carry on | Planned |
 | [P2](#p2) | What evidence still justifies action after contact changes | Proposed |
 | [P3](#p3) | Which contact offers a useful response | Proposed |
 | [P4](#p4) | What to do during a halt or lull | Proposed |
@@ -78,17 +78,13 @@ The order follows the decisions we can isolate and observe. It is a recommendati
 
 **Smoke, move now or carry on**
 
-A soldier can select a good cover move and then abandon it during dispatch. In `cover_dispatch`, a run longer than 14 m with no selected engagement stance can trigger `react_smoke`. In `bullet_react`, an empty cover result can also trigger it. Smoke has separate skill and suppression rolls. Neither path uses the exposed metres already estimated for measured routes. No follow-on move is committed.
+[Implementation plan and baseline trials](plans/smoke_and_cover.md)
 
-**First investigation.** Trace both callers and distinguish an actual lack of cover from throttling, an ownership refusal, an invalidated command and a deliberate choice to press on. Check what the soldier could perceive when the current [smoke eligibility code](../addons/main/lib/grenades.sqf) reads live enemy state. Use the relevant evidence rules from P2 here. Record how often the winner differs from the action that starts.
+In v1.25 a second smoke decision can replace a winning move or follow an empty result, even when the search was throttled. In matched VR trials, adding shelter improved the move score but smoke still replaced the move. A stationary throw sometimes obscured both sides’ view after a delay. It committed no movement.
 
-**Proposed scope.** Bring the existing smoke response into the same comparison as the eligible cover plans. Account for current exposure, measured exposure on the way, delay, visibility lost and commitment. Replace preference rolls with stable inputs. Preserve independent settings, group and individual cooldowns, safety checks and the response when cover is disabled. Preserve the existing distinction between incoming fire, hits and explicit requests. A missing measurement must not look like a perfectly sheltered route.
+Compare temporary concealment here with carrying on, retaining protection and moving now. Keep independent settings, safety, cooldowns and existing action owners. Use perceived evidence. Protect replacement Move and ignoreTarget orders through task startup. Keep changes to engagement weighting separate.
 
-Do not give smoke credit for a future move the executor never performs. Leave a committed follow-on move, new smoke uses and changes to the throw animation for a separate decision after measuring the first change.
-
-**What would justify shipping.** Hold travel distance constant and vary shelter. Compare the selected plan, actual action, time to protection, independently measured exposure and progress. A sheltered run should suffer fewer unnecessary diversions. An exposed soldier must retain a useful response even when no destination exists. Include unavailable smoke, an existing protected position, a spent probe budget and a new order before dispatch. Simply reducing smoke use tells us little.
-
-Start with `test_cover_decide`, `test_tasks`, `test_throwables` and `test_night`. Add a paired decision benchmark. `bench_route_exposure` measures the route trade-off, `bench_throw` exercises execution directly and `bench_lull` counts uses. None on its own tests the whole choice.
+Judge the result by the action that starts, time exposed, actual concealment and hard protection, ability to engage and progress. Preserve a useful response in the open without sacrificing good runs or overriding orders. Leave a committed follow-on move and changes to placement for separate evidence.
 
 ### P2
 
