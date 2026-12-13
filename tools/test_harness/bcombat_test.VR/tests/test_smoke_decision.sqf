@@ -104,9 +104,11 @@ isNil {
 	private _mayFire = bcombat_fnc_may_open_fire;
 	private _collections = 0;
 	private _refund = 0;
+	private _crossing = false;
 	bcombat_fnc_may_open_fire = { true };
 	bcombat_fnc_cover_situation = {
 		private _snapshot = _this call _situationFn;
+		if (_crossing) then { _snapshot set ["heading",(_snapshot get "base") vectorAdd [100,0,0]]; };
 		{ _snapshot set _x; } forEach [["drive",2/3],["pressure",1/3],["bold",1],["alert",50],["pressAt",-99]];
 		_snapshot
 	};
@@ -127,6 +129,11 @@ isNil {
 	private _scoreOf = { ((_this select 5) select 9) select 3 };
 	private _smokeScore = _note call _scoreOf;
 	[_smokeScore,4.217,0.01,"unrounded screen score"] call BCT_assertNear;
+	call _reset;
+	_crossing = true;
+	_note = call _pass;
+	[_note select 1,"cover","lateral objective reverses the open choice during a pause"] call BCT_assertEqual;
+	_crossing = false;
 	call _reset;
 	_refund = 5;
 	_note = call _pass;
@@ -149,7 +156,7 @@ isNil {
 	_note = call _pass;
 	[_note select 1,"smoke","preferred action before losing slot"] call BCT_assertEqual;
 	[call _task,"bcombat_fnc_task_move_to_cover","stored second choice admitted"] call BCT_assertEqual;
-	[_collections,4,"one collection per decision"] call BCT_assertEqual;
+	[_collections,5,"one collection per decision"] call BCT_assertEqual;
 	[_u getVariable "bcombat_move_to_cover_checktime",time+10,"only admitted fallback charges movement"] call BCT_assertEqual;
 	(group _u) setVariable ["bcombat_smoke_grenade_time",nil];
 	call _reset;
@@ -163,7 +170,7 @@ isNil {
 	[_note select 1,"smoke","first choice before double loss"] call BCT_assertEqual;
 	[call _task,"","lost fallback destination must yield"] call BCT_assertEqual;
 	[_calls,0,"no third choice"] call BCT_assertEqual;
-	[_collections,5,"lost fallback does not search again"] call BCT_assertEqual;
+	[_collections,6,"lost fallback does not search again"] call BCT_assertEqual;
 	[_u getVariable "bcombat_move_to_cover_checktime",time,"no movement commitment after lost fallback"] call BCT_assertEqual;
 	(group _u) setVariable ["bcombat_cover_blacklist",nil];
 	(group _u) setVariable ["bcombat_smoke_grenade_time",nil];

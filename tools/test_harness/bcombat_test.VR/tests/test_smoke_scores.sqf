@@ -13,6 +13,17 @@ private _stationary = [0,1,0,0,5] call bcombat_fnc_cover_press_terms;
 [([_stationary,1,0,true,false] call bcombat_fnc_cover_smoke_terms) select 0,-53.7,0.01,"only partial relief at full pressure"] call BCT_assertNear;
 [([_stationary,1,0,true,true] call bcombat_fnc_cover_smoke_terms) select 0,-58.95,0.01,"charge own sight once"] call BCT_assertNear;
 [([_stationary,0,0,true,false] call bcombat_fnc_cover_smoke_terms) select 0,-88,0.01,"no exposed line earns no relief"] call BCT_assertNear;
+// One metre per second of expected progress caps the influence of a distant order.
+private _across = { [[40,50,5],_this,[40,170,6.5]] call bcombat_fnc_smoke_crossing };
+{
+	[_x call _across,0,0.001,"no projected departure"] call BCT_assertNear;
+} forEach [[],[40,150,8],[40,10,0]];
+private _cross = [140,50,5] call _across;
+[_cross,20,0.001,"long lateral move during a pause"] call BCT_assertNear;
+[[30,50,10] call _across,10,0.001,"short lateral distance ignores height and side"] call BCT_assertNear;
+[([_press,1,0,true,true,2] call bcombat_fnc_cover_smoke_terms) select 0,_ready select 0,"small step keeps the line"] call BCT_assertEqual;
+[([_stationary,1,0,true,false,_cross] call bcombat_fnc_cover_smoke_terms) select 0,-84.57,0.01,"planned crossing still matters at zero speed"] call BCT_assertNear;
+[([_stationary,1,1.5,true,false,_cross] call bcombat_fnc_cover_smoke_terms) select 0,-84.57,0.01,"do not multiply overlapping motion costs"] call BCT_assertNear;
 private _held = [2/3,1/3,1,50,0] call bcombat_fnc_cover_press_terms;
 [[_held] call bcombat_fnc_cover_press_score,10,0.01,"recent Press beats smoke"] call BCT_assertNear;
 [[_held,1,0,true,true] call bcombat_fnc_cover_smoke_terms,_ready,"commitment changes Press only"] call BCT_assertEqual;

@@ -118,14 +118,29 @@ bcombat_fnc_cover_smoke_bound = {
 		+ bcombat_smoke_useful / bcombat_smoke_window * (bcombat_cover_soft - _open) - bcombat_smoke_cost
 };
 
+// A temporary halt can hide ongoing lateral travel. Project the current
+// objective across the perceived line, at most one metre per second of
+// the comparison window. No objective means no inferred displacement.
+bcombat_fnc_smoke_crossing = {
+	params ["_base", "_heading", "_point"];
+	if (_heading isEqualTo []) exitWith { 0 };
+	private _step = _heading vectorDiff _base;
+	private _ray = _point vectorDiff _base;
+	private _cross = abs ((_step select 0) * (_ray select 1) - (_step select 1) * (_ray select 0));
+	private _reach = bcombat_smoke_window; // 1 m/s
+	_cross / ((_point distance2D _base) max 1) * (_reach / ((_heading distance2D _base) max _reach))
+};
+
 // Return signed terms and the effective fraction separately. Never borrow
 // commitment from Press or the route credit from a competing move.
 bcombat_fnc_cover_smoke_terms = {
-	params ["_press", "_exposure", "_speed", "_ready", "_line"];
+	params ["_press", "_exposure", "_speed", "_ready", "_line", ["_crossing",0]];
 	private _goal = (_press get "drive") + (_press get "bold") + (_press get "alert");
 	private _open = _press get "pressure";
 	private _delay = [4,1] select _ready;
-	private _motion = 1 - ([_speed,0,3] call bcombat_fnc_utility_ramp);
+	// Both estimates concern leaving the same line. Use the tighter limit
+	// once. Allow two metres of drift, as for a changed sighting.
+	private _motion = (1 - ([_speed,0,3] call bcombat_fnc_utility_ramp)) min (2 / (2 max _crossing));
 	private _q = _exposure * _motion * ((bcombat_smoke_useful - (_delay - 1)) max 0) / bcombat_smoke_window;
 	private _terms = createHashMapFromArray [
 		["objective", _goal], ["pause", -_goal * _delay / bcombat_smoke_window], ["open", _open],
@@ -133,7 +148,7 @@ bcombat_fnc_cover_smoke_terms = {
 		["sight", [0, -_q * bcombat_cover_fight_engage_bonus] select _line], ["switch", -bcombat_smoke_cost]
 	];
 	private _total = _goal + (_terms get "pause") + _open + (_terms get "screen") + (_terms get "sight") - bcombat_smoke_cost;
-	[_total, _terms, [_q, _exposure, _motion, _delay, _line]]
+	[_total, _terms, [_q, _exposure, _motion, _delay, _line, _crossing]]
 };
 
 bcombat_fnc_cover_press_utility = {
@@ -390,7 +405,8 @@ bcombat_fnc_cover_smoke_option = {
 	private _weapon = currentWeapon _unit;
 	private _line = [_unit] call bcombat_fnc_may_open_fire && { _weapon != "" && { _unit ammo _weapon > 0 } }
 		&& { (_fix select 1) <= ([_unit] call bcombat_fnc_weapon_max_range) };
-	([_press, _exposure, _s get "speed", _ready, _line] call bcombat_fnc_cover_smoke_terms) params ["_score", "_terms", "_inputs"];
+	private _crossing = [_s get "base", _s get "heading", _fix select 0] call bcombat_fnc_smoke_crossing;
+	([_press, _exposure, _s get "speed", _ready, _line, _crossing] call bcombat_fnc_cover_smoke_terms) params ["_score", "_terms", "_inputs"];
 	if (bcombat_debug_enable) then { _status append [_inputs, _score, _terms]; };
 	["smoke", _score, _proposal, "", _terms]
 };
