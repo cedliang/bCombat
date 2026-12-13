@@ -14,7 +14,7 @@ import uuid
 HERE = Path(__file__).resolve().parent
 BASE = "c4c192626997d7969818e45b014b2ad421cff423"
 GAME = "6d6039c6fe3d6db28be1b4b7cec8a81198fb4491"
-WINDOW = {"wall": 36, "group": 54, "lull": 90, "window": 36}
+WINDOW = {"wall": 36, "group": 54, "lull": 90, "window": 36, "route": 54}
 
 
 def git(*args, directory=Path.cwd()):

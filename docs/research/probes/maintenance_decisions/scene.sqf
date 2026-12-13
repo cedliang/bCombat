@@ -34,6 +34,7 @@ switch (BMD_scene) do {
 			[_u,[_enemy],[_wall],_base,_base vectorAdd [1.8,-_d,0],str _d] call BMD_track;
 		};
 	};
+	case "route";
 	case "group": {
 		for "_t" from 0 to 3 do {
 			private _base = [1500 + (_t mod 2)*3000,2450 + floor (_t/2)*3000,0];

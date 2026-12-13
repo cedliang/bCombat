@@ -56,7 +56,7 @@ if (BCT_currentFailures isNotEqualTo []) exitWith { false };
 				} else { -1 }]] call BMD_record;
 		}];
 	};
-	if (_scene in ["wall","group"]) then {
+	if (_scene in ["wall","group","route"]) then {
 		if (_u != leader _u) then { _u doFollow leader _u };
 		_u reveal [_enemies select 0,4];
 	};
@@ -71,7 +71,7 @@ if (_scene == "wall") then {
 		} < 0
 	}, 2, 0.035] call BCT_waitUntil;
 };
-if (_scene == "group") then { sleep 3 };
+if (_scene in ["group","route"]) then { sleep 3 };
 // Allow normal targetless sweeps to settle the group and draw disposition. Never seed an AI timer.
 if (_scene == "window") then {
 	private _ready = [{
@@ -92,7 +92,7 @@ if (_scene == "window") then {
 	waitUntil { sleep 0.01; time - _warm >= 5.70 };
 };
 private _closed = false;
-private _period = switch (_scene) do { case "window"; case "wall": {0.1}; case "group": {0.2}; default {0.25} };
+private _period = switch (_scene) do { case "window"; case "wall": {0.1}; case "route"; case "group": {0.2}; default {0.25} };
 private _next = 0;
 private _moved = false;
 isNil {
@@ -134,14 +134,22 @@ while { time - BMD_start < _window } do {
 			_u doMove _goal;
 		} forEach BMD_subjects;
 	};
-	if (_scene == "group" && { !_moved && { _elapsed >= 24 } }) then {
+	if (_scene in ["group","route"] && { !_moved && { _elapsed >= 24 } }) then {
 		_moved = true;
 		{
 			[_x, "departure"] call BMD_sample;
 		} forEach BMD_subjects;
 		{
 			_x params ["_u","","","","_goal"];
-			if (_u == leader _u) then { _u doMove _goal };
+			if (_u == leader _u) then {
+				if (_scene == "route") then {
+					private _wp = (group _u) addWaypoint [_goal,0];
+					_wp setWaypointType "MOVE";
+					[_u,"waypoint",[waypointPosition _wp,waypointType _wp,currentWaypoint group _u]] call BMD_record;
+				} else {
+					_u doMove _goal;
+				};
+			};
 		} forEach BMD_subjects;
 	};
 	if (_level != "plain" && { _elapsed >= _next }) then {
