@@ -16,7 +16,7 @@ private _cases = [];
 	_u addMagazine "SmokeShell";
 	_u selectThrowable "SmokeShell";
 	_cases pushBack [_u,_v,_x];
-} forEach ["release","ignore","move","windup"];
+} forEach ["release","ignore","move","windup","assigned","retarget"];
 {
 	_x params ["_u","_v"];
 	[[_u] call BCT_waitUnitInit,"observer ready"] call BCT_assertTrue;
@@ -29,15 +29,26 @@ private _cases = [];
 } forEach _cases;
 private _friend = [west,[1203,1420,0]] call BCT_spawnUnit;
 _friend disableAI "ALL";
+{
+	_x params ["_u","_v","_action"];
+	if (_action in ["assigned","retarget"]) then {
+		_u disableAI "PATH";
+		_u doTarget _v;
+	};
+} forEach _cases;
 sleep 4;
 private _loaded = bcombat_fnc_throw_loaded;
 private _windup = (_cases select 3) select 0;
-BCT_waitingThrower = _windup;
+private _retarget = (_cases select 5) select 0;
+BCT_waitingThrower = [_windup,_retarget];
 BCT_realLoaded = _loaded;
-bcombat_fnc_throw_loaded = { (_this select 0) != BCT_waitingThrower && { _this call BCT_realLoaded } };
+bcombat_fnc_throw_loaded = { !((_this select 0) in BCT_waitingThrower) && { _this call BCT_realLoaded } };
 {
 	_x params ["_u","_v","_action"];
 	isNil {
+		if (_action in ["assigned","retarget"]) then {
+			[assignedTarget _u,_v,"assignment at admission "+_action] call BCT_assertEqual;
+		};
 		private _raw = _u targetKnowledge _v;
 		private _order = [_u] call bcombat_fnc_order_snapshot;
 		private _status = [];
@@ -101,6 +112,15 @@ bcombat_fnc_throw_loaded = { (_this select 0) != BCT_waitingThrower && { _this c
 [[{ getForcedSpeed _windup == 0 },3,0.02] call BCT_waitUntil,"entered smoke windup"] call BCT_assertTrue;
 _windup forceSpeed 2;
 _windup disableAI "FIREWEAPON";
+[[{ !isNil { _retarget getVariable "bcombat_throw_override" } },2,0.02] call BCT_waitUntil,"assigned windup"] call BCT_assertTrue;
+[assignedTarget _retarget,(_cases select 5) select 1,"windup preserves target"] call BCT_assertEqual;
+private _other = [east,_retarget modelToWorld [12,120,0]] call BCT_spawnUnit;
+_other disableAI "ALL";
+_retarget reveal [_other,4];
+_retarget doTarget _other;
+[[{ !([_retarget] call bcombat_fnc_has_task) },2,0.05] call BCT_waitUntil,"yield to changed target before load timeout"] call BCT_assertTrue;
+[assignedTarget _retarget,_other,"keep replacement target"] call BCT_assertEqual;
+[[_retarget,(_cases select 5) select 1] call bcombat_fnc_smoke_permitted,"cannot interrupt another assignment"] call BCT_assertFalse;
 [{ _cases findIf { [_x select 0] call bcombat_fnc_has_task } < 0 },9,0.05] call BCT_waitUntil;
 bcombat_fnc_throw_loaded = _loaded;
 BCT_waitingThrower = nil;
@@ -109,7 +129,7 @@ BCT_realLoaded = nil;
 [_windup checkAIFeature "FIREWEAPON","new fire lock survives"] call BCT_assertFalse;
 {
 	_x params ["_u","_v","_action"];
-	private _fired = _action == "release";
+	private _fired = _action in ["release","assigned"];
 	private _msg = format ["smoke %1 log %2",_action,[_u] call BCT_ownerEntries];
 	[!isNil { _u getVariable "bcombat_smoke_grenade_time" },_fired,_msg] call BCT_assertEqual;
 	[!isNil { (group _u) getVariable "bcombat_smoke_grenade_time" },_fired,_msg] call BCT_assertEqual;
@@ -117,7 +137,7 @@ BCT_realLoaded = nil;
 	[_u checkAIFeature "FSM",_msg] call BCT_assertTrue;
 	[[_u,_v]] call BCT_cleanup;
 } forEach _cases;
-[[_friend]] call BCT_cleanup;
+[[_friend,_other]] call BCT_cleanup;
 bcombat_degradation_distance = _saved select 0;
 bcombat_allow_smoke_grenades = _saved select 1;
 bcombat_smoke_grenades_distance = _saved select 2;

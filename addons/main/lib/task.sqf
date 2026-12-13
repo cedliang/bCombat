@@ -2150,8 +2150,11 @@ bcombat_fnc_task_throw = {
 		_override = [_type, _throwMuzzle, _distance, -1, _decision];
 		_unit setVariable ["bcombat_throw_override", _override];
 		if (((currentThrowable _unit) param [0, ""]) != _magazine) then { _unit selectThrowable _magazine; };
-		_unit doWatch _aim;
-		if (_smoke) then { [_unit, "windup", "doWatch", "", _decision] call bcombat_fnc_smoke_log; };
+		// Position-form doWatch clears assignedTarget immediately. Preserve
+		// an existing assignment and still turn to the fixed point at issue.
+		private _watch = !_smoke || { isNull assignedTarget _unit };
+		if (_watch) then { _unit doWatch _aim; };
+		if (_smoke) then { [_unit, "windup", ["none","doWatch"] select _watch, "", _decision] call bcombat_fnc_smoke_log; };
 	};
 	if (_reason != "") exitWith {
 		if (_smoke && { call _current }) then { [_unit, "canceled", "none", _reason, _decision] call bcombat_fnc_smoke_log; };

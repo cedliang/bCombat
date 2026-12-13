@@ -190,8 +190,10 @@ bcombat_fnc_smoke_permitted = {
 	if (!_running && { [_unit] call bcombat_fnc_has_reactive_task || { !isNil { _unit getVariable "bcombat_throw_override" } } }) exitWith { false };
 	private _priority = bcombat_task_prio_throw + ([0,1] select _running);
 	if !([_unit, _priority, "fire"] call bcombat_fnc_owner_may_act && { [_unit, _priority, "move"] call bcombat_fnc_owner_may_act }) exitWith { false };
+	private _target = assignedTarget _unit;
+	if (!isNull _target && { _target != _enemy }) exitWith { false };
 	if ([_unit] call bcombat_fnc_is_player_led) exitWith {
-		isNull assignedTarget _unit && { [_unit] call bcombat_fnc_player_order_free } && { currentCommand _unit in ["","MOVE"] }
+		isNull _target && { [_unit] call bcombat_fnc_player_order_free } && { currentCommand _unit in ["","MOVE"] }
 	};
 	((group _unit) call bcombat_fnc_group_get_waypoint) params ["","","_type","_done"];
 	_done || { _type in ["MOVE","SAD","DESTROY","HOLD","GUARD","SENTRY"] }
