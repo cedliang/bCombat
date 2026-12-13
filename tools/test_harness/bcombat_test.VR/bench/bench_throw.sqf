@@ -3,6 +3,7 @@
 // friendly dummy as the target (the throw task accepts any target; a friendly one keeps the engine's own fire out
 // of the trial). The bench calls the throw task directly, so the decision to throw is not measured, only the throw.
 // Trials sit 3 km apart. Metrics per trial:
+//   setupS    time to satisfy the walking precondition, before task submission ("na" when static)
 //   tThrow    seconds from the task starting to the grenade leaving the hand (FiredMan), "na" if never thrown
 //   tRelease  seconds from the grenade leaving the hand to the task ending, "na" if never thrown
 //   tStill    seconds the soldier stood still (under 0.5 m/s) after the task started, until it walked again
@@ -76,10 +77,20 @@ private _scenarios = [
 	{ { if !([_x, 8] call BCT_waitUnitInit) then { _ready = false; }; } forEach [_x select 0, _x select 1]; } forEach _cases;
 	[_ready, format ["%1: fixture units should initialize", _name]] call BCT_assertTrue;
 
+	private _setup = "na";
 	if (_mobile) then {
+		private _walkStart = time;
 		{ (_x select 0) doMove ((_x select 2) vectorAdd [_walkTo select 0, _walkTo select 1, 0]); } forEach _cases;
+		// Retain the original run-in. Vanilla can take longer to start the
+		// walk. Never attribute that delay to the subsequent throw.
 		sleep 3;
-		{ [speed (_x select 0) > 2, format ["%1 trial %2: the soldier should be walking", _name, _forEachIndex]] call BCT_assertTrue; } forEach _cases;
+		[{ _cases findIf { speed (_x select 0) <= 2 } < 0 }, 5, 0.05] call BCT_waitUntil;
+		_setup = (time - _walkStart) toFixed 2;
+		{
+			private _walker = _x select 0;
+			[speed _walker > 2, format ["%1 trial %2: walking required after %3 s cmd=%4 plan=%5 speed=%6",
+				_name, _forEachIndex, _setup, currentCommand _walker, expectedDestination _walker, speed _walker]] call BCT_assertTrue;
+		} forEach _cases;
 	} else {
 		sleep 1;
 	};
@@ -114,6 +125,7 @@ private _scenarios = [
 			_tStill = [((time - _stillAt) toFixed 2), ((_walkAt - _stillAt) toFixed 2)] select (_walkAt >= 0);
 		};
 		private _pairs = [
+			["setupS",_setup],
 			["tThrow", ["na", (_fired - _start) toFixed 2] select _thrown],
 			["tRelease", ["na", ((_end max _fired) - _fired) toFixed 2] select (_thrown && { _end >= 0 })],
 			["tStill", _tStill],
