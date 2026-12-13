@@ -153,12 +153,17 @@ private _fragOverride = _unit getVariable ["bcombat_throw_override", []];
 private _weaponRestoredGrenade = [{ currentWeapon _unit == _origWeapon }, 2, 0.05] call BCT_waitUntil;
 [_weaponRestoredGrenade, "task_clear after task_throw (frag) should leave the original weapon selected"] call BCT_assertTrue;
 
+// The canceled cover walk can still be settling. Give this cleanup-only
+// case a stable mission STOP. Mobile windup is exercised in test_smoke_release.
+doStop _unit;
+private _stopped = [{ currentCommand _unit == "STOP" }, 3, 0.05] call BCT_waitUntil;
+[_stopped, "stable STOP for smoke cleanup"] call BCT_assertTrue;
 _unit setDir 0;
 call BCT_beginThrowControl;
 private _smokeSet = [_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_unit, _enemy, "smoke"] call BCT_throwArgs] call bcombat_fnc_task_set;
 [_smokeSet, "task_throw (smoke) task_set should return true"] call BCT_assertTrue;
 private _smokeLocked = [{ !isNil { _unit getVariable "bcombat_throw_override" } }, 3, 0.02] call BCT_waitUntil;
-[_smokeLocked, "task_throw (smoke) should set bcombat_throw_override"] call BCT_assertTrue;
+[_smokeLocked, format ["smoke should set override cmd=%1 log=%2",currentCommand _unit,[_unit] call BCT_ownerEntries]] call BCT_assertTrue;
 private _smokeOverride = _unit getVariable ["bcombat_throw_override", []];
 [_smokeOverride param [0, ""], "smoke", "smoke bcombat_throw_override type should be smoke"] call BCT_assertEqual;
 [(_smokeOverride param [1, ""]) != "", "smoke bcombat_throw_override should resolve a non-empty muzzle"] call BCT_assertTrue;
