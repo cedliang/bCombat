@@ -1,5 +1,6 @@
 """Validate single-worker decision timings. Keep frame data nested in each mission."""
 from collections import Counter, defaultdict
+from datetime import datetime
 from math import ceil, isfinite
 from pathlib import Path
 from statistics import mean, median
@@ -46,6 +47,9 @@ def check_sites(rows, scene, n, objects):
             assert site[15] == ("YELLOW" if scene == "fight" else "BLUE"), site
             assert site[17] and site[18] <= .2, site
         if scene != "runner":
+            assert b[4] >= 3.9 and b[12:15] == [True,False,""], b
+            if scene.startswith("m"):
+                assert b[9] == "ready" and b[6] == a[6], (a,b)
             assert b[2] <= .2 and b[5] == a[5] and b[8] == a[8] and b[10:12] == a[10:12], (a,b)
     return before, after
 
@@ -90,6 +94,10 @@ def mission(path):
     bare = [r[1:] for r in rows if r[0] == "bare"]
     assert len(rows) == 6 + 2*solve + 2*size + len(frames) + len(bare)
     assert len(frames) == (0 if meter == "bare" else total)
+    if frames:
+        assert frames[0][1:3] == [start,0]
+        ticks = [r[1] for r in frames] + [stop]
+        assert all(a < b for a,b in zip(ticks,ticks[1:]))
     starts = [r[2] for r in frames] + [elapsed]
     work = Counter()
     outcomes = Counter()
@@ -182,22 +190,40 @@ def brief(r):
 def groups(runs):
     seen = set()
     by_case = defaultdict(list)
-    for r in sorted(runs, key=lambda x: x["worker"]["start"]):
+    order = sorted(runs, key=lambda x: x["worker"]["start"])
+    for prev, curr in zip(order,order[1:]):
+        assert datetime.fromisoformat(prev["worker"]["end"]) <= datetime.fromisoformat(curr["worker"]["start"])
+    for r in order:
         assert r["run"] not in seen
         seen.add(r["run"])
         by_case[r["case"]].append(r)
     for case, group in sorted(by_case.items()):
         assert len({r["overlay"] for r in group}) == 1, "Separate workload lengths and fixture versions"
         print(case, len(group), "IDs", *[r["run"] for r in group])
+        def report(label, metric):
+            xs = [metric(r) for r in group]
+            print(label, "min median max", *(round(x,4) for x in (min(xs),median(xs),max(xs))))
+        print("outcomes", [dict(r["outcomes"]) for r in group])
+        report("fps",lambda r: r["fps"])
         if not group[0]["data"]:
             continue
-        for field in ("per","middle","p95","peak","fps"):
-            values = [r[field] for r in group]
-            print(field, "min median max", *(round(x,4) for x in (min(values),median(values),max(values))))
+        for field in ("per","busy","middle","p95","peak"):
+            report(field, lambda r: r[field])
+        report("first batch ms", lambda r: r["data"][0]["ms"])
+        report("frame interval p95", lambda r: q(r["intervals"],.95))
+        report("frame interval max", lambda r: max(r["intervals"]))
+        if group[0]["passive"]:
+            report("busy minus adjacent quiet ms", lambda r: mean(r["active"])-mean(r["passive"]))
+        if not group[0]["counters"]:
+            continue
+        print("work totals", [dict(r["work"]) for r in group])
+        timed = group[0]["meter"] in ("split","deep")
         for key in group[0]["counters"]:
-            print(key, "calls and ms per event",
-                  round(median(r["counters"][key]/r["events"] for r in group),4),
-                  round(median(r["phases"][key]/r["events"] for r in group),4))
+            report(key+" calls/event", lambda r: r["counters"][key]/r["events"])
+            if timed:
+                report(key+" ms/event", lambda r: r["phases"][key]/r["events"])
+        if timed:
+            report("remainder ms/event", lambda r: r["rest"]/r["events"])
 
 
 if __name__ == "__main__":
