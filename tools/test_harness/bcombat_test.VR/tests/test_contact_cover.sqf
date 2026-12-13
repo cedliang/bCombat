@@ -4,7 +4,13 @@ private _base = [6100, 3500, 0];
 // This pose belongs to the fixture. Contact travel must not change it.
 _sub setUnitPosWeak "Middle";
 _sub setVariable ["bcombat_stance","Middle"];
-[{ stance _sub == "CROUCH" }, 4, 0.05] call BCT_waitUntil;
+// Pose changes can outlast the leader's first formation step. Require the
+// moving fixture again before asking the real admission policy to act.
+private _posed = [{
+	stance _sub == "CROUCH" && { vectorMagnitude velocity _ldr >= 0.5 }
+		&& { [_sub] call bcombat_fnc_in_formation }
+}, 4, 0.05] call BCT_waitUntil;
+[_posed, "Moving formation still required after crouch"] call BCT_assertTrue;
 private _moved = "";
 private _dest = [];
 private _before = getForcedSpeed _sub;
