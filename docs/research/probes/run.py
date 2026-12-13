@@ -48,7 +48,7 @@ def probe(args):
         anchor = b"position[]={1000,5,1000};"
         assert sqm.count(anchor) == 1
         files["mission.sqm"] = sqm.replace(anchor, b"position[]={7050,5,5200};")
-    if args.topic == "unstuck" and args.case == "trace":
+    if args.topic == "unstuck" and args.case.split("_")[-1] == "trace":
         from unstuck.instrument import trace
         files["trace.sqf"] = trace()
     native = args.mode == "native"

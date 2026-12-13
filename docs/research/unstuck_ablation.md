@@ -60,6 +60,53 @@ The slightly earlier 32 m order had a readable goal and zero velocity, and was r
 
 All eight cover tasks logged hold, release and `doMove prior move`. All six missions with visit logs skipped exactly the release tick and showed locomotion on the next visit. One later self-follow very near the goal did not prevent completion. Enclosing the goal produced lasting shortfalls, but neither ring lane reached a retry while moving in either trace. A trial of the long-distance retry needs a different obstruction.
 
+### Independent mission scheduling
+
+Challenge the artificial boundary in the first experiment. Keep the maintenance loop intact throughout. Use a separate idle leader's recurring group `JOIN` as a local cadence reference. Leave its helper enabled even in bypass. Dispatch scripted moves from the mission's scheduled thread at seven nominal offsets from 2.4 s down to 20 ms before the next 3 s interval expires. Include destinations either side of 5 m and at 16 and 32 m at the same nominal 150 ms lead. Reverse the order of test lanes and travel heading in layout 2. The reference callback need not be in the exact helper frame. Read visit age directly in traced and bypassed arms, and dispatch to `NO CMD` in the unwrapped arm. All times use the local process.
+
+```sh
+for arm in plain trace bypass; do
+  for layout in 1 2; do
+    python3 "$p/run.py" unstuck --case "timing_$arm" --cycles "$layout" --window 22 --timeout 120 --log "$d/timing-$arm-$layout.rpt" || break 2
+  done
+done
+python3 "$p/records.py" "$d"/timing-*.rpt
+python3 "$p/unstuck/summarize.py" "$d"/timing-*.rpt > "$d/timing.csv"
+```
+
+Six clean missions, two per arm at checkout `b972f18` plus the accompanying timing fixture. One reference and 11 orders per mission, eight post-order visits each in the instrumented arms. Four enabled missions combine two unwrapped and two traced. Counts below are lanes, nested within those missions.
+
+| Length and nominal lead | Reached enabled | Reached bypassed | First visit in the two traces |
+| --- | --- | --- | --- |
+| 3.8 m at 2.4, 1.6 and 1 s | 12/12 | 6/6 | Moving, no issue |
+| 3.8 m at 0.5 s | 3/4 | 2/2 | Both moving, no issue. One unwrapped loss |
+| 3.8 m at 250, 100 and 20 ms | 0/12 | 6/6 | Six near self-follows on matching plans after 1–9 frames |
+| 4.6 m at 150 ms | 0/4 | 2/2 | At rest, 4.42 and 4.73 m, self-follow both |
+| 5.4 m at 150 ms | 4/4 | 2/2 | At rest, 5.22 and 5.48 m, neither touched |
+| 16 / 32 m at 150 ms | 4/4 each | 2/2 each | At rest. Neither 16 m touched. Both 32 m retried |
+
+**No tick or helper wrapper required.** In the two `timing_plain` missions, seven of nine lost orders had already shown the matching planned point at least a frame before cancellation. All nine stayed within 0.26 m of start. The western 0.5 s lane showed a 3.62 m plan one frame after issue. Fourteen frames (0.467 s) after issue, still at zero velocity, it received `NO CMD`, then `JOIN` and another `NO CMD`. In the other layout the corresponding actor was moving by the check. All eight losses with the site trace occurred at exact rest, `MOVE`, not ready, with a matching `LEADER PLANNED` point. Both traces sampled the 0.5 s case at frame 16 with nonzero speed. This boundary is sensitive to timing and instrumentation. No universal grace period follows from these offsets.
+
+The two bypass missions reached all 22 goals. Their eight late short orders at nominal leads up to 250 ms and lengths under 5 m reached in 2.65–3.18 s. Their 32 m orders reached in 13.35–15.18 s against 12.33–15.83 s with recovery. One still read `MOVE` at 1.13 m at the end. The distance criterion records a visit, independent of engine completion. A plan-readiness gate alone would have admitted all eight short-order losses in the trace.
+
+### Repeated retries at a blocked start
+
+[Enclose the start](probes/unstuck/block.sqf) instead of the goal, with ten concrete panels at ±4 m. Give each actor a 42 m order. Keep one enclosed. In two other lanes remove the front three panels at +9 s. Manually reissue at +11.5 s in just one of those. In a fourth open at +19 s. Check that all three panels vanished and the eye-height centre ray went from blocked to clear. Include a lane with that face missing since creation and open ground. Observe about 48.5 s from issue. A clear ray does not establish a traversable path, especially at a [previously enclosed site](movement_semantics.md#blocked-goal-and-failure-signals).
+
+```sh
+for arm in trace bypass plain; do
+  for layout in 1 2; do
+    python3 "$p/run.py" unstuck --case "block_$arm" --cycles "$layout" --window 46 --timeout 150 --log "$d/block-$arm-$layout.rpt" || break 2
+  done
+done
+python3 "$p/records.py" "$d"/block-*.rpt
+python3 "$p/unstuck/summarize.py" "$d"/block-*.rpt > "$d/block.csv"
+```
+
+The two traces recorded **111 retries in 128 visits** across the eight initially enclosed lanes. Each retry saw a matching `LEADER PLANNED` point, `MOVE`, not ready and speed zero. All 111 reset the plan to `DoNotPlan` with the same command on exit. The permanently enclosed actor alone had 15 retries in 16 visits per mission. The two bypassed versions of this lane lost `MOVE` and were sampled ready after about 13.0 s. The two bypassed manual repeats extended that interval to 22.0–26.0 s. Neither a script reissue nor opening the front guaranteed escape.
+
+Six clean missions at the timing fixture revision. All 12 open or initially open-front controls reached, ending within 0.47 m. All 24 initially enclosed lanes failed, ending 39.37–40.14 m short. All 16 enabled ones still read `MOVE` and were unready at the end. Both unwrapped missions showed 14–17 `MOVE` callbacks per initially enclosed lane, compared with one per explicit order on bypass. In all eight bypass lanes the command had cleared by the end. An apparent improvement on a metric such as “order still active” can hide repeated interruption of the same plan without useful movement.
+
 ## Resume
 
-Eight clean comparisons complete. Next challenge the short-order result under independent mission scheduling, then enclose the start to exercise retries. All instrumentation is mission-local.
+Twenty clean missions. Ordinary scheduling confirmed the short-order risk and blocked starts exercised the retry loop. Next distinguish retained intent from futile renewal by relocating a stalled actor to open ground. Check the earlier-member branch independently. No temporary runtime edits.
