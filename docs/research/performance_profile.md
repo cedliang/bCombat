@@ -2,7 +2,7 @@
 
 [Research queue](README.md) · In progress, 14 December 2026 · v1.25 `527e4d9` · [Cost measurement](../decision_roadmap.md#4-supporting-work)
 
-**Untested.** The only stock timing attempt so far overlapped other workers. No probe timings admitted.
+**Preliminary.** The stock comparison and fixture controls have been checked. Cost attribution and repeated contrasts are in progress.
 
 ## Decision and hypotheses
 
@@ -55,6 +55,35 @@ The [fixture](probes/performance/probe.sqf) uses `scene_subjects_observer_cadenc
 - **Synchronization.** Equal per-event cost with different busy-frame peaks under the same total event count would implicate simultaneous work. Compare interval distributions independently. A measured batch can fit inside ordinary simulation pacing. Do not claim a simulation slowdown from time in script alone.
 - **Measurement.** Inspect raw clock increments in every mission. Compare counts and timed arms against plain. Cross-check timers against frame order and the outer batch. Estimate phase costs over complete batches and missions when individual calls approach the clock quantum. Check the leading explanation in a second independent process.
 
+## Calibration
+
+Linux dedicated x64 Arma 3 2.22.154089 Stable, CBA 3.20.0.261124, bCombat 1.25, owner 2, VR Regular noon, no HC, no humans, fresh processes. Ryzen 7 9800X3D under the Microsoft hypervisor, 16 logical CPUs and 31.3 GiB visible. The custom missions use full detail (−1). Dedicated defaults include debug enabled with only level 0, debug chat and file patching off. This still permits the extra decision-note fields in [utility](../../addons/main/lib/utility.sqf). Filtering out most messages does not remove that work.
+
+### Release comparison
+
+Checkout `31e3d43` plus the new reader. Reject both workers of `5febd8e6`. They started as an idle-host comparison and overlapped a new test batch, observed up to 17 slots and 16.6% and 34.6% host non-idle. Both passed the benchmark without new diagnostics. No timings used.
+
+Repeat `c10a3085` at `1c3684c`. Two accepted launches, admission one worker throughout the samples, 2.69% and 2.46% host non-idle. Each ran the same three stock scenes, four lanes each. The runner triggered a cover task and subsequent protection in all eight lanes, with final displacement 2.2–3.1 m. All 16 burst lanes were protected with zero reported exposure.
+
+| Burst | Calls, first / second process | Mean measured ms/call | Total pool / ranking calls | Fight rankings / engagement checks |
+| --- | --- | --- | --- | --- |
+| Sheltered | 212 / 212 | 0.264 / 0.222 | 0 / 53 | 0 / 0 |
+| Sheltered Fight | 204 / 204 | 0.255 / 0.245 | 0 / 48 | 48 / 0 |
+
+Costs are call-weighted from the rounded lane means. Counts in the last two columns sum over both missions. The benchmark brackets each adapter call with the engine clock, with its own collection and ranking counters installed. A strong check on work done, a coarse time reference. Preserve the different scheduling and exposure windows.
+
+### Fixture corrections
+
+- Checkout `1c3684c`, `19ed7c80`. Reject. Subject roots were 0.674–0.695 m from their intended marks at the first check and still 0.543 m off at the end. They were prone. The initial reader also expected debug off. Check the real [dedicated default](../../addons/main/config.sqf) and startup line instead. Leave logging settings unchanged. After the reveal, allow 1.55 s for posture to settle, place each subject again at its registered origin, then wait 0.25 s. Check ≤0.15 m at entry and ≤0.20 m at exit for static cases, true exposure against the fixture actor, eligibility, local ownership, identity, position of the second actor and the actual count of nearby static objects. The four successful preliminary adapter checks were sheltered split `bab114ea` and plain `a9b6b9be`, Fight split `80543eed`, open split `7415ab90`. Keep these separate from subsequent timing groups.
+- First comparison-only pilot `6555bdaf`. Reject. With one wall, a solve with no dispatch still changed from Cover to Continue at simulation time 6.155 s and ended with the subject 1.96 m from its mark. A maintenance action is plausible. The original pilot lacks the owner history needed to establish which one. Disable only `bcombat_allow_halt_cover` within the comparison-only missions, verify it remains disabled, require no recorded halt attempt or owner transitions, no explicit movement and no snapshot in motion. Restore the setting in the disposable mission. Preserve the normal background features in adapter arms. The new one-wall pilot `c199e908` made 48 comparisons, 48 pools, 48 outdoor calls, 48 route samples, no owner records or motion. No gameplay files changed.
+- All custom arms sample every frame in unscheduled code, then print the buffer. Three thousand successive reads of `diag_tickTime` in a single frame give only a few positive increments, roughly 1 ms each. Aggregate over a complete process. A recorded zero for an individual call is unresolved. Do not add nested child times or treat a 1 ms difference between single frames as a measured saving.
+
+### Early timing checks
+
+At 16 walls, one lane, 48 decisions, plain took 218 ms, counts 215 ms and split 209 ms (runs `b0814779`, `a9d81954`, `adc76678`). Both observed arms returned 768 finalists and priced 96 routes. In the split arm the pool occupied about 180 ms and evaluation 15 ms. The deep pilot `cbc5c56e` took 270 ms. These are one process per condition. Use deep primarily for work counts until the observer effect is quantified.
+
+Omit the first eight-wall plain run `f7becd38` as a precaution. A single-threaded disposable compilation check finished during server boot, before the measured window. The sheltered counts attempt `10048a41` was passing but a new test batch started in the interval between checking the scheduler and launching the worker. Seventeen simultaneous slots, host non-idle 24.4%. Discard that timing.
+
 ## Resume
 
-Checkout `31e3d43` before probes. First stock comparison `5febd8e6` started idle and overlapped another test run. Both workers passed without new diagnostics. Both observed up to 17 slots, host non-idle 16.6% and 34.6%. Discard all timings for that comparison. The draft fixture and readers are present. HEMTT compiled a disposable copy with the release library and bootstrap. The only lint warnings were the uppercase HC1 slot name from the bootstrap. Mission packing verified separately. The reader rejected the contended stock comparison as intended. A separate synthetic check accepted an intact example and rejected 15 mutations of setup, timing, workload or host observations. These are parser checks only. No probe run accepted yet. Rerun the stock comparison on an idle host, then pilot the sheltered timed arm before increasing workload.
+Calibration through checkout `1c3684c` plus the corrected fixture here. The first six diagnostic geometry missions gave 48/48 fresh comparisons apiece with correct actor controls. Outdoor calls reached 16 per comparison and stayed there with 24 walls. The one-wall case priced one route per comparison. Four through 24 walls priced two. Measure observer effects, independently repeat the density contrast with lighter timers, then compare equal event counts at different concurrency. No other worktree or normal test configuration needs changing.

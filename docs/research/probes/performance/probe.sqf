@@ -14,6 +14,12 @@ if (
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
 call compile preprocessFileLineNumbers "meters.sqf";
 call compile preprocessFileLineNumbers "driver.sqf";
+// A background halt request can move the actor during an otherwise pure comparison.
+private _allowHalt = bcombat_allow_halt_cover;
+if (_solve) then {
+	bcombat_allow_halt_cover = false;
+	["comparison",_allowHalt,bcombat_allow_halt_cover] call BCR_log;
+};
 BCP_meter = _meter;
 BCP_groups = [[], [], [], []];
 BCP_run = [bcombat_fnc_evasive_cover, BCP_solve] select _solve;
@@ -81,6 +87,9 @@ for "_i" from 0 to (_width - 1) do {
 if (_actors findIf { !([_x,8] call BCT_waitUnitInit) } >= 0) exitWith { false };
 sleep 0.6;
 { (_x select 0) reveal [_x select 1,4] } forEach _sites;
+// Allow the initial pose transition, then register every root at its lane origin.
+sleep 1.55;
+{ (_x select 0) setPosATL (_x select 2) } forEach _sites;
 sleep 0.25;
 private _audit = {
 	params ["_label"];
@@ -143,6 +152,13 @@ removeMissionEventHandler ["EachFrame",_handler];
 call BCP_remove;
 ["run", BCP_first, BCP_start, BCP_index, BCP_total, BCP_slow, BCP_shots, count allUnits, BCP_scheduled] call BCR_log;
 ["after"] call _audit;
+if (_solve) then {
+	["control",bcombat_allow_halt_cover,_sites apply {
+		private _a = _x select 0;
+		[_a getVariable ["bcombat_halt_next",-1],_a getVariable ["bcombat_owner_log",[]]]
+	}] call BCR_log;
+	bcombat_allow_halt_cover = _allowHalt;
+};
 { (["frame"] + _x) call BCR_log } forEach BCP_rows;
 { if (_x isNotEqualTo []) then { ["bare",_forEachIndex,_x] call BCR_log } } forEach BCP_bare;
 [_actors] call BCT_cleanup;

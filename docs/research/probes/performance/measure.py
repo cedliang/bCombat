@@ -62,6 +62,7 @@ def mission(path):
     text = path.read_text()
     assert '[BCR CONFIG] ["Arma 3","Arma3",222,154089,"Stable",true,"Linux","x64"' in text
     assert 'danger.fsm | [3,20,0,261124] | 1.25' in text
+    assert "debugEnable=true debugChat=false debugLevels=[0] filePatching=false" in text
     scene, size, meter, pace = case.split("_")
     size = int(size)
     objects = int(scene[1:]) if scene.startswith("m") else int(scene != "open")
@@ -69,7 +70,12 @@ def mission(path):
     single(rows, "roster")
     config = single(rows, "config")
     assert config == [2*size, 2*size, wall, objects, size*objects, size*objects, -1, 3,
-                      [40,25], 4, 4, 3, 4, 6, False, 1.5, True, 1], config
+                      [40,25], 4, 4, 3, 4, 6, True, 1.5, True, 1], config
+    solve = scene.startswith("m")
+    if solve:
+        assert single(rows, "comparison") == [True,False]
+        control = single(rows, "control")
+        assert control == [False,[[-1,[]]]*size], control
     before, after = check_sites(rows, scene, size, objects)
     clock, = single(rows, "clock")
     steps, low, high, span, crossed = clock
@@ -82,7 +88,7 @@ def mission(path):
     assert last - first == total == 4*cycles
     frames = [r[1:] for r in rows if r[0] == "frame"]
     bare = [r[1:] for r in rows if r[0] == "bare"]
-    assert len(rows) == 6 + 2*size + len(frames) + len(bare)
+    assert len(rows) == 6 + 2*solve + 2*size + len(frames) + len(bare)
     assert len(frames) == (0 if meter == "bare" else total)
     starts = [r[2] for r in frames] + [elapsed]
     work = Counter()
