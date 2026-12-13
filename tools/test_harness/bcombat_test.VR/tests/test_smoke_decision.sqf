@@ -124,13 +124,21 @@ isNil {
 	call _reset;
 	_note = call _pass;
 	[_note select 1,"smoke",format ["open detour loses %1",_note]] call BCT_assertEqual;
-	private _scoreOf = { ((_this select 2) select { (_x select 0) == "smoke" }) param [0,[]] };
+	private _scoreOf = { ((_this select 5) select 9) select 3 };
 	private _smokeScore = _note call _scoreOf;
+	[_smokeScore,4.217,0.01,"unrounded screen score"] call BCT_assertNear;
 	call _reset;
-	_refund = 7.5;
+	_refund = 5;
 	_note = call _pass;
 	[_note select 1,"cover","same detour with shelter wins"] call BCT_assertEqual;
 	[_note call _scoreOf,_smokeScore,"no route credit for smoke"] call BCT_assertEqual;
+	call _reset;
+	// Three of six sheltered samples now beat even the smoke ceiling.
+	_refund = 7.5;
+	_note = call _pass;
+	[_note select 1,"cover","half-sheltered detour wins"] call BCT_assertEqual;
+	[(_note select 5) select 9,["bounded"],"do not probe a dominated screen"] call BCT_assertEqual;
+	[_u getVariable "bcombat_smoke_grenades_checktime",-99,"no cost for unmeasured smoke"] call BCT_assertEqual;
 	call _reset;
 	_refund = 0;
 	bcombat_fnc_cover_choose = {
@@ -141,7 +149,7 @@ isNil {
 	_note = call _pass;
 	[_note select 1,"smoke","preferred action before losing slot"] call BCT_assertEqual;
 	[call _task,"bcombat_fnc_task_move_to_cover","stored second choice admitted"] call BCT_assertEqual;
-	[_collections,3,"one collection per decision"] call BCT_assertEqual;
+	[_collections,4,"one collection per decision"] call BCT_assertEqual;
 	[_u getVariable "bcombat_move_to_cover_checktime",time+10,"only admitted fallback charges movement"] call BCT_assertEqual;
 	(group _u) setVariable ["bcombat_smoke_grenade_time",nil];
 	call _reset;
@@ -155,7 +163,7 @@ isNil {
 	[_note select 1,"smoke","first choice before double loss"] call BCT_assertEqual;
 	[call _task,"","lost fallback destination must yield"] call BCT_assertEqual;
 	[_calls,0,"no third choice"] call BCT_assertEqual;
-	[_collections,4,"lost fallback does not search again"] call BCT_assertEqual;
+	[_collections,5,"lost fallback does not search again"] call BCT_assertEqual;
 	[_u getVariable "bcombat_move_to_cover_checktime",time,"no movement commitment after lost fallback"] call BCT_assertEqual;
 	(group _u) setVariable ["bcombat_cover_blacklist",nil];
 	(group _u) setVariable ["bcombat_smoke_grenade_time",nil];
