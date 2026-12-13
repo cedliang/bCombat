@@ -310,19 +310,41 @@ bcombat_fnc_cover_pool = {
 	[_s get "unit", _s get "enemy", _radius select 0, _radius select 1, _s get "area", _search, [_s get "base", _anchor]] call bcombat_fnc_cover_collect
 };
 
+// Upper bound only for an anchored search. Forward progress cannot exceed travel,
+// and shelter refunds at most its per-metre rate. Full and low have different
+// engagement bonuses. There is no roof bonus with an anchor.
+bcombat_fnc_cover_move_bound = {
+	params ["_s"];
+	if (!((_s get "anchor") select 0) || { bcombat_cover_path_shelter > 1 }) exitWith { 1e6 };
+	private _fight = (_s get "intent") == "fight" && { (_s get "stances") isNotEqualTo [] };
+	private _low = bcombat_cover_hard_low + ([0, bcombat_cover_fight_engage_bonus] select _fight);
+	private _full = bcombat_cover_hard_full + ([0, (bcombat_cover_fight_engage_bonus - bcombat_cover_fight_full_discount) max 0] select _fight);
+	private _net = (_s get "drive") * bcombat_cover_forward_weight + bcombat_cover_path_shelter - 1;
+	(_low max _full) + bcombat_cover_approach_bonus + (_net max 0) * bcombat_cover_forward_cap
+};
+
 bcombat_fnc_cover_choose = {
 	params ["_s", "_options"];
 	private _terms = [
 		_s get "drive", _s get "pressure", _s get "bold", _s get "alert", (_s get "time") - (_s get "pressAt")
 	] call bcombat_fnc_cover_press_terms;
 	_options pushBack ["press", [_terms] call bcombat_fnc_cover_press_score, [], "", _terms];
+	// Only skip collection when a held option already wins. Press must know
+	// whether it declined a feasible run before it can claim commitment.
+	if ((_s get "search") == "ready" && { count _options > 1 }) then {
+		private _bound = [_s] call bcombat_fnc_cover_move_bound;
+		if (_options findIf { (_x select 0) != "press" && { (_x select 1) >= _bound } } >= 0) then {
+			_s set ["search", "dominated"];
+		};
+	};
 	private _pool = if ((_s get "search") == "ready") then {
 		[_s] call bcombat_fnc_cover_pool
 	} else {
 		[_s get "base", _s get "anchor", 8, (group (_s get "unit")) getVariable ["bcombat_cover_blacklist", []], []]
 	};
 	private _counts = [_s get "unit", _s get "enemy", _s get "intent", _pool, _options, _s get "stances",
-		if ((_s get "trigger") == "contact") then { [_s get "alert"] call bcombat_fnc_contact_cost } else { 0 }
+		if ((_s get "trigger") == "contact") then { [_s get "alert"] call bcombat_fnc_contact_cost } else { 0 },
+		(_s get "trigger") == "contact"
 	] call bcombat_fnc_cover_evaluate;
 	if ((_s get "trigger") == "contact") then {
 		_options = _options select { (_x select 0) != "cover" || { (((_x select 2) select 3) get "engage") != "" } };

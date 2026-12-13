@@ -154,6 +154,9 @@ bcombat_fnc_cover_slot_cost = {
 // metre a candidate lies closer to the threat is scaled by (1 - d); along the soldier's heading, a candidate earns
 // d * bcombat_cover_forward_weight per metre gained (up to bcombat_cover_forward_cap metres) and costs
 // d * bcombat_cover_back_weight per metre lost. At d = 0 the term is the old "-2 per metre closer".
+bcombat_cover_hard_low = 45;
+bcombat_cover_hard_full = 55;
+bcombat_cover_approach_bonus = 8;
 bcombat_cover_closer_weight = 2.0;
 bcombat_cover_forward_weight = 1.0;
 bcombat_cover_forward_cap = 10;
@@ -182,7 +185,7 @@ bcombat_fnc_cover_score = {
 	_ctx params [["_formSlot", []], ["_drive", 0], ["_headASL", []]];
 
 	private _base = if (_class == "hard") then {
-		[45, 55] select (_heightClass == "full")
+		[bcombat_cover_hard_low, bcombat_cover_hard_full] select (_heightClass == "full")
 	} else {
 		18
 	};
@@ -683,7 +686,7 @@ bcombat_fnc_cover_eval_outdoor = {
 					private _approach = _candASL vectorAdd (vectorNormalized (_unitASL vectorDiff _candASL));
 					_approach set [2, getTerrainHeightASL _approach];
 					if ([_approach, 0.60, _threatASL, _unit, _enemy, true] call bcombat_fnc_cover_destination_protected) then {
-						_approachBonus = 8;
+						_approachBonus = bcombat_cover_approach_bonus;
 					};
 				};
 			} else {
@@ -969,7 +972,7 @@ bcombat_fnc_cover_collect = {
 // measurement status and engagement stance. Press has no destination. Never sort the options themselves,
 // as their order is the tie rule. Return the two independent counts for the decision record.
 bcombat_fnc_cover_evaluate = {
-	params ["_unit", "_enemy", "_intent", "_pool", "_options", "_stances", ["_switchCost", 0]];
+	params ["_unit", "_enemy", "_intent", "_pool", "_options", "_stances", ["_switchCost", 0], ["_requireEngage", false]];
 	_pool params ["_unitASL", "_threatInfo", "_range", "_reservations", "_finalists"];
 	_threatInfo params ["_hasAnchor", "_threatASL"];
 	{
@@ -983,6 +986,7 @@ bcombat_fnc_cover_evaluate = {
 	private _fight = _hasAnchor && { _stances isNotEqualTo [] } && { _intent in ["fight", "hold"] };
 	private _order = [];
 	private _first = -1;
+	private _firstBound = -1;
 	private _cheap = -1e6;
 	{
 		_x params ["_kind", "_score", "_ret"];
@@ -1006,6 +1010,7 @@ bcombat_fnc_cover_evaluate = {
 		_order pushBack [_bound, -_forEachIndex, _gain];
 		if (_route && { _score > _cheap }) then {
 			_first = _forEachIndex;
+			_firstBound = count _order - 1;
 			_cheap = _score;
 		};
 	} forEach _options;
@@ -1024,33 +1029,49 @@ bcombat_fnc_cover_evaluate = {
 		_option set [1, (_option select 1) + (_path select 0)];
 	};
 	// Protect the best cheap route from speculative long runs. An unmeasured route still competes.
-	if (_first >= 0 && { bcombat_cover_path_finalists > 0 }) then { [_options select _first] call _measure; };
+	if (_first >= 0 && { bcombat_cover_path_finalists > 0 }) then {
+		private _opt = _options select _first;
+		[_opt] call _measure;
+		private _entry = _order select _firstBound;
+		_entry set [0, (_opt select 1) + (_entry select 2)];
+	};
 	_order sort false;
-	private _blockers = [];
+	// Contact moves only qualify after a clear engagement check. A blind candidate
+	// must never prune the remaining opportunities. Keep equal bounds for stable ties.
+	private _best = -1e6;
 	{
-		_x params ["", "_negIndex", "_gain"];
+		if (!_requireEngage || { (_x select 0) != "cover" }) then { _best = _best max (_x select 1); };
+	} forEach _options;
+	private _blockers = [];
+	private _loaded = false;
+	{
+		_x params ["_bound", "_negIndex", "_gain"];
+		if (_bound < _best) then { break };
 		private _option = _options select (-_negIndex);
 		private _ret = _option select 2;
 		private _meta = _ret select 3;
 		if (_priced < bcombat_cover_path_finalists && { (_meta get "routeStatus") == "budget" }) then {
 			[_option] call _measure;
+			if (!_requireEngage) then { _best = _best max (_option select 1); };
 		};
 		if (!_fight || { _checked >= bcombat_cover_fight_finalists }) then { continue };
-		if (_checked == 0) then {
+		if (!_loaded) then {
+			_loaded = true;
 			_blockers = [_unit, (_range max 8) + bcombat_cover_fight_lane_length, _reservations] call bcombat_fnc_cover_lane_blockers;
 		};
-		_checked = _checked + 1;
 		private _pos = AGLToASL (_ret select 0);
 		if ([_pos, _threatASL, _blockers] call bcombat_fnc_cover_lane_blocked) then {
 			_meta set ["engageStatus", "blocked"];
 			continue
 		};
+		_checked = _checked + 1;
 		private _stance = [_unit, _pos, _threatASL, _enemy, _stances, -1] call bcombat_fnc_cover_spot_engage_stance;
 		_meta set ["engageStatus", ["blind", "clear"] select (_stance != "")];
 		if (_stance == "") then { continue };
 		_meta set ["engage", _stance];
 		(_meta get "terms") set ["engage", _gain];
 		_option set [1, (_option select 1) + _gain];
+		_best = _best max (_option select 1);
 	} forEach _order;
 	{
 		if ((_x select 0) != "press") then { ((_x select 2) select 3) set ["score", _x select 1]; };

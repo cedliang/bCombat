@@ -79,6 +79,14 @@ _p setVariable ["bcombat_cover_press_at", time];
 [[_p, 0, 0] call bcombat_fnc_cover_press_utility, 0, 0.001, "U3: the hold should not apply without drive"] call BCT_assertNear;
 [([_p, 0.25, 0] call bcombat_fnc_cover_press_utility) - 0.25 * _calm, 0.25 * bcombat_cover_press_hold, 0.5, "U3: the hold should scale with the drive"] call BCT_assertNear;
 
+private _boundCase = createHashMapFromArray [["anchor",[true]],["intent","evade"],["drive",1],["stances",[["Up"]]]];
+[[_boundCase] call bcombat_fnc_cover_move_bound,69,0.001,"Full drive Evade can beat low Stay"] call BCT_assertNear;
+_boundCase set ["intent","fight"];
+[[_boundCase] call bcombat_fnc_cover_move_bound,74,0.001,"Engagement compensates low and full differently"] call BCT_assertNear;
+_boundCase set ["intent","evade"];
+_boundCase set ["drive",0.4];
+[[_boundCase] call bcombat_fnc_cover_move_bound,63,0.001,"Low Stay wins without a profitable detour"] call BCT_assertNear;
+
 // Synthetic shortlisted destinations exercise the actual two budgets and final comparator.
 // Only the observations are stubbed. All changes occur in one unscheduled block.
 isNil {
@@ -104,6 +112,7 @@ isNil {
 		[_meta get "score", _x, "The winner exports exactly the score used in comparison"] call BCT_assertEqual;
 		bcombat_fnc_cover_lane_blocked = { true };
 	} forEach [50, 41];
+	bcombat_fnc_cover_lane_blocked = { false };
 	private _spots = [14, -14, 13, -13] apply { [_x, 34] call _candidate };
 	_spots pushBack ([4, 39] call _candidate);
 	_pool set [4, _spots];
@@ -114,6 +123,23 @@ isNil {
 	[_cheap select 1, 39, "Open longer routes cannot displace the best cheap option"] call BCT_assertEqual;
 	[((_cheap select 2) select 3) get "routeStatus", "sampled", "The best cheap option gets its route checked first"] call BCT_assertEqual;
 	[((_cheap select 2) select 3) get "engageStatus", "budget", "No engagement budget still permits the protection score"] call BCT_assertEqual;
+	// Four cheap lane rejections cannot spend the four expensive stance checks.
+	bcombat_fnc_cover_lane_blocked = { ((_this select 0) select 0) != 10 };
+	_pool set [4, ([11,12,13,14] apply { [_x, 36] call _candidate }) + [[10, 35] call _candidate]];
+	_options = [];
+	_counts = [_p, objNull, "fight", _pool, _options, [["Up"]]] call bcombat_fnc_cover_evaluate;
+	[_counts select 1, 1, "Only the unblocked lane needs stance rays"] call BCT_assertEqual;
+	[([_options] call bcombat_fnc_utility_best) select 1, 50, "Fifth opportunity should win"] call BCT_assertEqual;
+	bcombat_fnc_cover_lane_blocked = { false };
+	// A long open first run loses its speculative shelter credit before sorting.
+	_pool set [4, [[30,40] call _candidate] + ([14,13,12,10] apply { [_x,39] call _candidate })];
+	_options = [];
+	[_p, objNull, "fight", _pool, _options, [["Up"]]] call bcombat_fnc_cover_evaluate;
+	[([_options] call bcombat_fnc_utility_best) select 1, 54, "Measured open run cannot displace a better engagement prospect"] call BCT_assertEqual;
+	_pool set [4, [[4,40] call _candidate,[10,10] call _candidate]];
+	_options = [];
+	_counts = [_p, objNull, "fight", _pool, _options, [["Up"]]] call bcombat_fnc_cover_evaluate;
+	[_counts select 1, 1, "Skip a stance check when even its maximum cannot win"] call BCT_assertEqual;
 	private _parts = [];
 	private _base = [_u, _fwd, _threat, true, "hard", "full", false, 8, true, [[], 1, _threat], _parts] call bcombat_fnc_cover_score;
 	private _move = [10, _base, "full"] call _candidate;
