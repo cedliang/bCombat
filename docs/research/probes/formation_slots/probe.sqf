@@ -1,0 +1,106 @@
+// One controlled displacement per group. No formation or group settings change at the intervention.
+if (_hc || !(_case in ["slotsA","slotsB"]) || _cycles != 1 || _window < 3 || _window > 20 || !(call BCR_clearStock)) exitWith { false };
+call compile preprocessFileLineNumbers "bench\helpers.sqf";
+BCF_point = {
+	params ["_pos", "_base"];
+	if (count _pos < 2 || { (_pos select [0,2]) isEqualTo [0,0] }) exitWith { [] };
+	[(_pos select 0) - (_base select 0), (_pos select 1) - (_base select 1)]
+};
+private _reverse = _case == "slotsB";
+private _step = [[4,8,0],[-4,-8,0]] select _reverse;
+private _variants = [];
+{
+	for "_i" from -1 to (_x - 1) do { _variants pushBack [_x,_i] };
+} forEach [4,5];
+if (_reverse) then { reverse _variants };
+private _sites = [];
+private _actors = [];
+private _samples = [];
+private _bad = 0;
+BCF_shots = [];
+{
+	_x params ["_size","_mover"];
+	private _idx = _forEachIndex;
+	private _base = [2000 + 300 * (_idx mod 4),2600 + 300 * floor (_idx/4),0];
+	private _group = createGroup [west,true];
+	private _members = [];
+	{
+		private _pos = _base vectorAdd [_x select 0,_x select 1,0];
+		private _unit = _group createUnit ["B_Soldier_F",_pos,[],0,"NONE"];
+		_unit setPosATL _pos;
+		_unit setDir 0;
+		[_unit] call BCB_prepPassive;
+		_unit addEventHandler ["FiredMan",{ BCF_shots pushBack time }];
+		_members pushBack _unit;
+	} forEach ([[0,0],[5,-5],[-5,-5],[10,-10],[-10,-10]] select [0,_size]);
+	{ _x doFollow (_members select 0) } forEach (_members select [1]);
+	_actors append _members;
+	_sites pushBack [_idx,_size,_mover,_base,_group,_members,[]];
+} forEach _variants;
+sleep _window;
+["groups",_step,count allUnits,count allPlayers, time] call BCR_log;
+{
+	_x params ["_idx","_size","_mover","_base","_group","_members"];
+	["site",_idx,_size,_mover,_base,formation _group,groupOwner _group,combatMode _group,_members apply {
+		[netId _x,local _x,owner _x,alive _x,_x getVariable ["bcombat_init_done",false],
+			if (_loaded) then { [_x] call bcombat_fnc_in_scope } else { false }]
+	}] call BCR_log;
+} forEach _sites;
+private _sample = {
+	params ["_label"];
+	private _frame = diag_frameNo;
+	private _tick = time;
+	{
+		_x params ["_idx","_size","_mover","_base","_group","_members"];
+		if (leader _group != (_members select 0) || { units _group isNotEqualTo _members } || {
+			formation _group != "WEDGE" || { groupOwner _group != 2 }
+		}) then { _bad = _bad + 1 };
+		{
+			private _u = _x;
+			private _destination = expectedDestination _u;
+			_samples pushBack ["read",_label,_idx,_forEachIndex,_frame,_tick,
+				[getPosATL _u,_base] call BCF_point,[formationPosition _u,_base] call BCF_point,
+				_members find (formationLeader _u), _members find (formLeader _u), formationTask _u,
+				currentCommand _u, getUnitState _u, unitReady _u, velocity _u, formationDirection _u,
+				_destination param [1,""],[_destination param [0,[]],_base] call BCF_point,
+				_u checkAIFeature "MOVE",_u checkAIFeature "PATH",behaviour _u,
+				if (_loaded) then { [_u,"move"] call bcombat_fnc_owner_holds } else { false }
+			];
+		} forEach _members;
+	} forEach _sites;
+	if (diag_frameNo != _frame || { _actors findIf { !local _x || !alive _x } >= 0 }) then { _bad = _bad + 1 };
+};
+private _shift = {
+	params ["_reset"];
+	{
+		_x params ["_idx","_size","_mover","_base","_group","_members","_saved"];
+		// -1 is a sham on the first member.
+		private _subject = _members select ([_mover,1] select (_mover < 0));
+		if (_reset) then {
+			_subject setPosATL _saved;
+		} else {
+			private _p = getPosATL _subject;
+			_x set [6,+_p];
+			_subject setPosATL ([_p vectorAdd _step,_p] select (_mover < 0));
+		};
+	} forEach _sites;
+};
+isNil {
+	["before"] call _sample;
+	[false] call _shift;
+	["shift"] call _sample;
+};
+sleep 0.001;
+isNil { ["next"] call _sample };
+sleep 0.45;
+isNil {
+	["held"] call _sample;
+	[true] call _shift;
+	["reset"] call _sample;
+};
+sleep 0.001;
+isNil { ["last"] call _sample };
+["summary",count _actors,count allUnits,_bad,count BCF_shots] call BCR_log;
+{ _x call BCR_log } forEach _samples;
+[_actors] call BCT_cleanup;
+_bad == 0 && BCF_shots isEqualTo []
