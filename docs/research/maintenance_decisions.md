@@ -59,4 +59,10 @@ The scheduled `maintenance_tick` refreshes focus before the AI gate. For eligibl
 
 ## Resume
 
-Pinned checkouts verified. HEMTT 1.22.0 check and build exited zero using the bundled wiki despite the offline update diagnostic. Harness self-test passed (108 files). Targeted unmodified HC check started (`12adaa32`). No research results yet. Next calibrate wall and exposed controls, then check active alternatives and the call trace. Scratch logs in `/tmp/bcombat-maintenance-data`, disposable checkout `/tmp/bcombat-maintenance-c4c1926`.
+Pinned checkouts verified. HEMTT 1.22.0 check and build exited zero using the bundled wiki despite the offline update diagnostic. Harness self-test passed (108 files). Targeted unmodified run `12adaa32` passed 13/13 including HC locality, zero parser script errors. The Linux pre-init `a3_characters_f` warning is allowlisted. Command from candidate root after build follows.
+
+```sh
+python3 tools/run_tests.py --no-build --hc -j 1 -k test_settings_init,test_hc_locality,test_halt_,test_cover_hold,test_initiative,test_ownership_fight,test_recovery_measurements --timeout 900 --save-log /tmp/bcombat-maintenance-data/stock.rpt
+```
+
+First sampling-only pilot `bb6852f4` on 2.22.154089 Linux x64, CBA 3.20.0.261124. All eight readable starts, four later Halt moves (all 6.35 m). The timer around a scheduled block could include a frame, so subsequent timings enclose only the unscheduled sample. Do not pool calibration with confirmation. Next validate the trace, compare against no observer and reverse arm order. Run `python3 -B "$p/launch.py" "$out" wall_on_trace` from the disposable root, with `p` the absolute path to [the fixture](probes/maintenance_decisions/) on the research branch and `out` a new directory. Scratch logs in `/tmp/bcombat-maintenance-data`, disposable checkout `/tmp/bcombat-maintenance-c4c1926`.
