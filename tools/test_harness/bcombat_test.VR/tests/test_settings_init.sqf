@@ -63,7 +63,7 @@ if (isDedicated) then {
 [bcombat_allow_pursuit, "bcombat_allow_pursuit default should be true"] call BCT_assertTrue;
 [bcombat_allow_lof_safety, "bcombat_allow_lof_safety default should be false"] call BCT_assertFalse;
 [bcombat_allow_lof_sidestep, "bcombat_allow_lof_sidestep default should be false"] call BCT_assertFalse;
-[bcombat_allow_direct_hop, "bcombat_allow_direct_hop default should be false"] call BCT_assertFalse;
+[bcombat_allow_direct_hop, "Direct Cover Hops should be on by default"] call BCT_assertTrue;
 [bcombat_suppressive_fire_duration_mg, 4, "bcombat_suppressive_fire_duration_mg default should be 4"] call BCT_assertEqual;
 [bcombat_suppressive_fire_duration select 1, 4, "bcombat_suppressive_fire_duration MG slot should default to 4"] call BCT_assertEqual;
 private _infDefault = (cba_settings_default getVariable ["bcombat_suppressive_fire_duration_infantry", []]) param [0, -1];

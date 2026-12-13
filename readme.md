@@ -30,7 +30,7 @@ All options can be configured at runtime or server/mission level via **CBA Setti
 - Threat investigation behavior for alerted units
 - Dynamic frag and smoke grenade throwing (supporting vanilla and modded throwables)
 - Automatic formation tightening and situational fast movement
-- Experimental, off by default: direct cover hops, crouched dashes over clear, open ground that close fire cannot freeze in place (a short move whole, around a corner if needed; the first metres out of the fire zone on a long move; the last metres into cover)
+- **Direct Cover Hops** are on by default in **bCombat → Cover & Stance**. Soldiers can dash up to 12 m along a clear route to cover, including around a corner. They can also dash out of close fire at the start of a longer move or finish a stalled approach. Turn off `bcombat_allow_direct_hop` to use normal movement throughout.
 
 ---
 

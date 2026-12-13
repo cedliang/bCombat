@@ -22,7 +22,7 @@ All libraries are plain SQF files that define global `bcombat_fnc_*` code variab
 | `lib/cqb.sqf` | CQB radar |
 | `lib/event_handlers.sqf` | `FiredMan`, `Hit`, `Suppressed` handlers |
 | `lib/grenade_evade.sqf` | Temporary release of bCombat restrictions for native grenade evasion |
-| `lib/hop.sqf` | Experimental direct cover hops, clearance and return to normal movement |
+| `lib/hop.sqf` | Direct cover hops, clearance and return to normal movement |
 | `lib/suppression.sqf` | Incoming-fire reactions, suppression PFH, recovery, stance resolver |
 | `lib/fsm.sqf` | Danger-queue processing, suppression accumulate/react |
 | `lib/task.sqf` | Task registry (`fire`, `move_to_cover`, `throw`, `peek`), priorities, cleanup, rejoin |

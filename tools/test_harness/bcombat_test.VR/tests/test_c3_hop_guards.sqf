@@ -2,7 +2,7 @@
 //   G1: bcombat_fnc_hop_probe is a dry run: it changes nothing on the soldier, passing or not.
 //   G2: The probe refuses what a hop must not do (distance, mission locks and stances, speed caps, wounds, weapons,
 //       busy or missing animations, thin obstacles, an occupied spot) and picks the gait from the mission's stance.
-//   G3: bcombat_fnc_hop_start probes a stale plan again and starts nothing on a path blocked since.
+//   G3: A new mission lock stops even a fresh plan. A stale one must clear the route again.
 //   G4: Every way out of a running hop inside a cover move (bcombat_enable = false, unconscious, captive, death,
 //       a leg wound) ends the hop and gives MOVE, PATH, speed and the task's AI features back.
 //   G5: With no arrival test a hop stops on the spot; a caller's arrival test ends it there instead.
@@ -11,6 +11,7 @@
 //   G8: A standalone hop over an active doMove settles before restoring MOVE/PATH and never teleports onto the stale spline.
 //   G9: An engine ATTACK under COMBAT/RED neither aborts a cover hop nor teleports when MOVE/PATH return on arrival.
 //   G10: Stall detection requires closing toward the leg target (progDist), not sideways drift at constant distance.
+//   G11: An outgoing sprint cannot pull the body back on a zero-time tick during the blend.
 
 private _savedDetail = bcombat_degradation_distance;
 private _savedAllowSmoke = bcombat_allow_smoke_grenades;
@@ -91,7 +92,13 @@ _u forceSpeed 2;
 [[_u, _clear] call _why, "speed cap", "G2 forceSpeed 2"] call BCT_assertEqual;
 _u forceSpeed 5;
 [[_u, _clear] call _why, "", "G2 forceSpeed 5 is above the crouched run"] call BCT_assertEqual;
+_u setDir 0;
+_u forceSpeed 3;
+private _capped = [_u, _clear] call bcombat_fnc_hop_probe;
+[(_capped get "why") == "" && { (_capped get "speed") <= 3 }, "G2 a lateral run may not exceed the mission cap"] call BCT_assertTrue;
 _u forceSpeed -1;
+private _launch = [_u, _base vectorAdd [18, 0, 0]] call bcombat_fnc_hop_launch_probe;
+[_launch get "legMoves", ["AmovPknlMrunSrasWrflDf"], "G2 a launch should face the following walk"] call BCT_assertEqual;
 
 // allowDamage false blocks a scripted hit point too.
 _u allowDamage true;
@@ -106,8 +113,15 @@ _u switchMove "AinvPknlMstpSlayWrflDnon_medic";
 _u switchMove "AmovPercMstpSrasWrflDnon";
 
 // A skeleton without the run animation never hops (an unknown state does nothing, probe December 2026).
-bcombat_hop_gaits = createHashMapFromArray [["crouch", ["Middle", [["BCT_NoSuchRun", "BCT_NoSuchStop"], ["BCT_NoSuchRun", "BCT_NoSuchStop"]], 2.9, 0.6, [0.3]]]];
+private _missing = ["BCT_NoSuchRun", "BCT_NoSuchStop", 2.93, 0.63];
+bcombat_hop_gaits = createHashMapFromArray [["crouch", ["Middle", [_missing, _missing], [0.3]]]];
 [[_u, _clear] call _why, "no animation", "G2 a missing animation"] call BCT_assertEqual;
+// Directional variants are optional. Keep a usable forward stride on this skeleton.
+private _forward = ["AmovPknlMrunSrasWrflDf", "AmovPknlMstpSrasWrflDnon", 2.93, 0.63, [[45, "BCT_NoSuchDiagonal"]]];
+bcombat_hop_gaits = createHashMapFromArray [["crouch", ["Middle", [_forward, _missing], [0.3, 0.8, 1.3]]]];
+_u setDir 45;
+private _forwardOnly = [_u, _clear] call bcombat_fnc_hop_probe;
+[_forwardOnly get "legMoves", ["AmovPknlMrunSrasWrflDf"], "G2 a missing diagonal should leave the forward run available"] call BCT_assertEqual;
 bcombat_hop_gaits = _savedGaits;
 
 // Geometry the prototype missed: a 0.3 m pole 0.21 m off the line passed between its three lanes, and an
@@ -152,6 +166,9 @@ _u selectWeapon (handgunWeapon _u);
 [{ (toLowerANSI (animationState _u)) select [0, 4] in ["amov", "aidl"] }, 3, 0.05] call BCT_waitUntil;
 private _pistolPlan = [_u, _clear] call bcombat_fnc_hop_probe;
 [[_pistolPlan get "why", _pistolPlan get "move"], ["", "AmovPknlMrunSrasWpstDf"], format ["G2 a pistol should take the pistol run (state=%1 pos=%2 near=%3)", animationState _u, getPosATL _u, (nearestObjects [_u, [], 6]) apply { typeOf _x }]] call BCT_assertEqual;
+_u forceSpeed 3;
+[[_u, _clear] call _why, "speed cap", "G2 a crouched pistol run is faster than 3 m/s"] call BCT_assertEqual;
+_u forceSpeed -1;
 removeAllWeapons _u;
 [{ currentWeapon _u == "" }, 2, 0.05] call BCT_waitUntil;
 [[_u, _clear] call _why, "weapon", "G2 unarmed"] call BCT_assertEqual;
@@ -169,6 +186,26 @@ _u3 allowDamage false;
 private _g3Dest = _g3Base vectorAdd [6, 0, 0];
 private _g3Plan = [_u3, _g3Dest] call bcombat_fnc_hop_probe;
 [_g3Plan get "why", "", "G3 the path should be clear when probed"] call BCT_assertEqual;
+// Nothing may turn or claim the soldier between a successful probe and a newly locked first stride.
+isNil {
+	private _dir = getDir _u3;
+	_u3 disableAI "ANIM";
+	[([_u3, _g3Plan] call bcombat_fnc_hop_start) get "result", "animation locked", "G3 late animation lock"] call BCT_assertEqual;
+	_u3 enableAI "ANIM";
+	_u3 disableAI "PATH";
+	[([_u3, _g3Plan] call bcombat_fnc_hop_start) get "result", "cannot reposition", "G3 late path lock"] call BCT_assertEqual;
+	_u3 enableAI "PATH";
+	_u3 forceSpeed 1;
+	[([_u3, _g3Plan] call bcombat_fnc_hop_start) get "result", "speed cap", "G3 late speed cap"] call BCT_assertEqual;
+	_u3 forceSpeed -1;
+	_u3 setUnitPos "UP";
+	[([_u3, _g3Plan] call bcombat_fnc_hop_start) get "result", "mission stance", "G3 late stance change"] call BCT_assertEqual;
+	_u3 setUnitPos "AUTO";
+	bcombat_allow_direct_hop = false;
+	[([_u3, _g3Plan] call bcombat_fnc_hop_start) get "result", "disabled", "G3 late opt-out"] call BCT_assertEqual;
+	bcombat_allow_direct_hop = true;
+	[getDir _u3, _dir, "G3 no turn on a refused plan"] call BCT_assertEqual;
+};
 // 8 m across the line, too long to round on a corner.
 private _g3Wall = createVehicle ["Land_Stone_8m_F", _g3Base vectorAdd [3, 0, 0], [], 0, "CAN_COLLIDE"];
 _g3Wall setDir 90;
@@ -425,7 +462,11 @@ removeAllMagazines _e9;
 _e9 disableAI "ALL";
 _g9Grp reveal [_e9, 4];
 _sub9 commandTarget _e9;
-private _g9GotAttack = [{ currentCommand _sub9 in ["ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"] }, 8, 0.05] call BCT_waitUntil;
+// Wait through a possible first bound. A sharp turn mid-bound deliberately stays with
+// the engine, whereas this case needs a real hop over the active attack path.
+private _g9GotAttack = [{
+	[_sub9] call bcombat_fnc_in_engine_attack && { vectorMagnitude velocity _sub9 < 1.2 }
+}, 18, 0.05] call BCT_waitUntil;
 private _g9StartCmd = currentCommand _sub9;
 [_g9GotAttack, format ["G9 squad leader should assign ATTACK before cover hop (cmd=%1)", _g9StartCmd]] call BCT_assertTrue;
 private _g9Dest = (getPosATL _sub9) vectorAdd [8, 0, 0];
@@ -493,7 +534,6 @@ private _g10Hop = createHashMapFromArray [
 	["progDist", 6.0],
 	["progT", time - (bcombat_hop_stall_time + 0.1)],
 	["minDist", 6.0],
-	["aligned", true],
 	["nextCheck", 0],
 	["lastPlay", time],
 	["preCmd", currentCommand _u10],
@@ -511,6 +551,18 @@ _g10Hop set ["progT", time - (bcombat_hop_stall_time + 0.1)];
 private _g10CloseRes = [_u10, _g10Hop, _u10 distance2D _g10Target, _g10Target, true] call bcombat_fnc_hop_check;
 [_g10CloseRes, "", "G10 closing by 0.5 m toward target must clear stall timer"] call BCT_assertEqual;
 [(_g10Hop get "progDist") <= 5.6, format ["G10 progDist should advance on closing (%1)", _g10Hop get "progDist"]] call BCT_assertTrue;
+
+// G11: reproduce a fast-server tick. The feet are travelling east but the outgoing
+// sprint has just turned the body back 4.6 degrees. No time has passed for a new turn.
+isNil {
+	private _blend = createHashMapFromArray [
+		["animAt", time - 0.2], ["runAt", time - 0.2], ["moveOff", 0],
+		["turnAt", time], ["turnDir", 90]
+	];
+	_u10 setDir 85.4;
+	[_u10, _blend, _g10Target, _u10 distance2D _g10Target, true, time] call bcombat_fnc_hop_steer;
+	[getDir _u10, 90, 0.01, "G11 keep the requested heading through a sprint transition"] call BCT_assertNear;
+};
 
 [_cleanup] call BCT_cleanup;
 bcombat_degradation_distance = _savedDetail;
