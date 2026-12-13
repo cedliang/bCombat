@@ -8,6 +8,8 @@
 
 **Check the actor on its owner.** A remote scripted stop gave the issuer a local group callback while the owner retained MOVE. Across migration an actor could then walk to that point while showing STOP. The first member's Local callback also preceded agreement on group locality. These are counterexamples to making movement hand-back depend on one event or label.
 
+**Use knowledge callbacks only as a reason to look again locally.** A replica gained a sight time while its owner remained unaware. The first callback could precede all the useful fields, and a later personal sighting, loss or reacquisition could be silent. A civilian also generated callbacks. See [the split-view control](#whose-sighting-is-it) and [the personal sighting test](#a-new-personal-sighting-of-a-known-subject).
+
 ## Decision and prior evidence
 
 Can an AI owner observe the same engine event directly wherever the originating actor lives? Alternatives include source-local delivery, delivery to both machines, event-specific filtering and delivery tied to distance or replication. A working relay can mask missing callbacks. A failed stimulus, absent handler or a failed locality transfer can masquerade as missing delivery.
@@ -132,11 +134,11 @@ The experiment separates loss of a command from loss of all movement consequence
 
 **Verdict for commands.** Keep a local, state-aware group observer as a useful order-replacement signal. A non-owner callback, a command label alone or silence across a transfer cannot attest to the current owner's plan. Reconcile group state after locality settles. A future migration test should also check actual activity after releasing a hold. This fixture intentionally issues an order to a remote copy and temporarily holds speed. It cannot establish the mechanism by which motion resumed, the ordinary frequency of such mismatches or the treatment of native human commands.
 
-## Knowledge changes in progress
+## Knowledge changes
 
 **Question.** Could the owner use `KnowsAboutChanged` to refresh one observer's perceived situation, or even replace periodic checks? Plausible streams include a group-level aggregate, individual sight acquisitions, book-keeping events and updates delivered to multiple copies. The [separate knowledge study](engine_knowledge.md) found that group knowledge and even a unit flag can coexist with no personal sight timestamp. An event must be compared against each observable, including a screened groupmate.
 
-[Scene](probes/events/contacts.sqf) and [observers](probes/events/knowledge.sqf). Create two stationary peers in one group 18 m apart, both screened, one stationary subject 34 m north of the midpoint. Confirm unknown state first. The subject stays on the server. Change group owner and independently exercise two stimuli, one per fresh group. In the first the **owner** asks for reveal levels 0.5, 1, 4, 4 and 1 through one member, then `forgetTarget` on the group. Keep the screens. Wait at least 0.8 s per request. In the second remove only the first observer's screen, with no scripted cue. The reverse case swaps the two observers and the order and location of all four comparisons. Check three independent VIEW rays per observer at each marked read and in a closing quiet window. Reads from a replica are kept separate from the owner's geometry.
+[Scene](probes/events/contacts.sqf) and [observers](probes/events/knowledge.sqf). Create two stationary peers in one group 18 m apart, both screened, one stationary subject 34 m north of the midpoint. Confirm unknown state first. The subject stays on the server except for the HC subject control. Change group owner and independently exercise two stimuli, one per fresh group. In the first the **owner** asks for reveal levels 0.5, 1, 4, 4 and 1 through one member, then `forgetTarget` on the group. Keep the screens. Wait at least 0.8 s per request. In the second remove only the first observer's screen, with no scripted cue. The reverse case swaps the two observers and the order and location of all four comparisons. Check three independent VIEW rays per observer at each marked read and in a closing quiet window. Reads from a replica are kept separate from the owner's geometry.
 
 Both peers attach to the same group after assignment. Capture types, group and target match, numeric arguments and both observers' knowledge **within** the callback. Compare synchronous read-back, an independent changed-state sampler with a minimum 40 ms between frames, and the later per-trial checks. Record `knowsAbout`, group and unit flags, whether personal sight time is nonnegative and membership in the enemy list within 500 m. Keep unrelated target notifications separate. Clocks are local. Scripted event position in the journal relative to request and result is more precise than elapsed simulation time.
 
@@ -163,6 +165,84 @@ Four accepted missions, `contacts` and `contactsReverse` in native and normal. O
 
 **Passive.** In all 16 callbacks the new argument read 4, both observers' knowledge read 0, neither sight time was nonnegative and neither observer listed the subject. An immediate target-list filter of the kind suggested in the [old proposal](../checkpoint_roadmap_2026_12.md) would have discarded every acquisition. On the group owner the first changed sample had both listings and just the exposed member's sight time 0.014–0.060 s after the event. Both got knowledge 4 and the group flag at +1.489–1.532 s. The screened member's second flag followed at +3.692–5.001 s from the event. The remote process also showed this sequence, with first listing at +0.005–0.040 s and knowledge 4 at +1.027–1.511 s from **its own** callback. Remote event times spanned +3.137–6.056 s from that process's mark. Neither correct remote identity nor a later timestamp establishes what carried the event between peers.
 
+**HC subject control.** Assign the subject's group to the HC while still screened. Require unit and group locality on the HC before placing the subject and reasserting its locks there. This adds setup time. The server measured 8.859–8.944 s for each whole subject request and reply, including waiting for the transfer and a 0.5 s settling period. Neither this duration nor the earlier assignment of observers measures one-way replication. Test both observer group owners in native `contactsHC` and normal `contactsHCReverse`. All 56 receiver rows passed. Both peers confirmed subject locality and zero measured subject offset in all 88 checks.
+
+The four scripted groups gave 12/12 increases in the owner's call, 0/12 on its counterpart, no other events and no positive reads on their counterparts. All four passive groups gave a callback on both machines with the same 0, no flags, sight or listing in both members' reads. One frame later on all eight receivers the exposed member had sight history, both listed the subject and neither had a positive scalar or knowledge flag. The corresponding pattern thus survived a change in which peer owned the subject.
+
+### Longer holds and forgetting
+
+Repeat with a minimum 15 s before repeating the first 4, and another 15 s after `forgetTarget`. One native leader run and one reversed normal subordinate run. Four fresh scripted groups and four passive controls, all valid. The maximum interval between independent polls was 0.0611 s or less. The first frame check runs separately from these polls.
+
+All 12 rising scripted requests again fired once inside the owner's call, with no event for any repeat, lower request or explicit loss. The owners held 4 for 16.920–17.056 s before forgetting. Both members still listed the subject 16.12–16.17 s after loss. All four replicas remained at their unknown baseline through the final check, spanning 34.92–35.19 s from baseline. No delayed notification or sampled positive read in this window. The unscripted controls gave one event on each peer in every group.
+
+In 4/4 first scripted boosts the owner read 0.5, both flags, no personal sight and no listing at return. A frame later both server-owned groups still lacked a list entry while both HC-owned groups listed it. The actual frame intervals here differ substantially. No general machine distinction follows. In the eight passive callbacks the first later frame gave the sight and list pattern below, still with knowledge 0. Waiting one frame helps with some reads but does not establish a coherent state for all cues.
+
+The [previous retention study](engine_knowledge.md#native-retention) placed the flag loss after one screened intervention near 110 s. Its much longer time for actual sight has a different origin. The following tests concern only scripted knowledge behind screens.
+
+**Native expiry.** `contactsExpiry` held the first 4 for at least 125 s before another request. One mission, two fresh screened groups, one per owner. After the first 0.5, 1 and 4 had each generated a callback, both flags and the reported scalar dropped without an event. The first zero sample was +108.237 s on the dedicated owner and +108.111 s on the HC from the first 4. Measured from the **initial 0.5** these were +110.018 and +110.008 s. These are two examples, not an expiry rule. Maximum poll gap 0.062 s. The entry stayed listed. At +125.081 and +125.182 s from the first 4, respectively, another reveal to 4 read 0 before and 4 immediately after on both observers, with **no callback in either group**. The dedicated journal had request 34 and result 35 in frame 124612, and the HC journal had 61 and 62 in frame 14676. No intervening event. Neither counterpart observed positive knowledge over 144.91–145.19 s of checks.
+
+**Is the subscription still alive?** In a fresh normal mission (`contactsDecay`), issue 0.5 and 1, wait at least 125 s, then request 1 again followed by 4. A further explicit forget, 1, 4 and forget completes the sequence on the same group. Both owners lost the flags and read 0 about 110 s from the initial 0.5 (+110.035 dedicated, +110.033 HC). Both silently returned to 1 on the new 1 request. The subsequent increase to 4 produced [4, 1] on both, excluding a dead handler as a sufficient explanation. After explicit forgetting, both got callbacks even for the first 1. No such changes or notifications on either replica.
+
+**What happens if the second cue comes later?** Keep the normal sequence and the 125 s wait after the second boost. Move that boost from about one second to a minute after the first. Then change it to a repeat of 0.5 or omit the command but still mark the trial. In the latter two cases ask for 0.5 again after the long wait. All four runs use normal v1.25. Read within each owner's own journal. The table gives seconds from the initial 0.5 request to the second request or mark, then to the first changed sample with both observers back at 0. The last column takes the difference on each process. Each row is one owner in one mission, with both owners in a mission sharing the same world.
+
+| Mission | Owner | Second cue | Time of cue | First 0 | Time since cue |
+| --- | --- | --- | ---: | ---: | ---: |
+| contactsDecay | Dedicated | Raise to 1 | 0.900 | 110.035 | 109.135 |
+| contactsDecay | HC | Raise to 1 | 0.969 | 110.033 | 109.064 |
+| contactsLate | Dedicated | Raise to 1 | 60.081 | 150.709 | 90.628 |
+| contactsLate | HC | Raise to 1 | 60.176 | 150.810 | 90.634 |
+| contactsRepeat | Dedicated | Repeat 0.5 | 60.120 | 150.725 | 90.605 |
+| contactsRepeat | HC | Repeat 0.5 | 60.136 | 150.782 | 90.646 |
+| contactsWait | Dedicated | Mark alone | 60.040 | 110.011 | 49.971 |
+| contactsWait | HC | Mark alone | 60.081 | 110.014 | 49.933 |
+
+Both delayed increases still gave [1, 0.5] with the old value readable in the callback. Both losses and both subsequent returns to 1 were silent. Both raises to 4 after that fired. The offset from initial contact changed by about 41 s when the second cue moved by about 59 s. Neither a fixed lifetime from initial contact nor a fixed lifetime from the last increase describes both missions.
+
+**Silent refresh.** At one minute the equal-level command generated no callback and no change to either observer's immediate read. Yet the first zero reading moved about 40.7 s later than in the quiet control. Maximum poll gap 0.0611 s. In both conditions asking for 0.5 after expiry raised both members from 0 to 0.5 silently, followed by [4, 0.5] on the next increase. The counterpart stayed at baseline in every sampled read. A callback timestamp cannot date the last effective intervention in these scenes.
+
+**Explicit reset.** Native `contactsReset` and normal `contactsResetReverse`, four fresh screened groups, used 0.5, 1, forget, 1, forget, 0.5, 1, 4, forget, 4, forget, 1, 4. Sixteen explicit losses gave zero callbacks. All sixteen subsequent first boosts gave one synchronous owner callback each. Eight asked for exactly the previous level and eight for a lower one. All these old arguments were about 0.000112. Both members were still listed with knowledge 0, no flags and no sight just before the boosts, just as after natural expiry. The same observable combination can precede different callback behaviour. These probes do not identify the underlying storage or reset algorithm.
+
+### Whose sighting is it?
+
+Identical geometry on both peers cannot separate replication from perception on a remote copy. In `contactsSplit` place a second concrete screen 4 m forward on **only one process** with `createVehicleLocal` before the subject exists. Remove the original global screen. Cross which peer has a view with who owns the group. Test both owners with a screened owner and then a screened replica. Use a fresh group in each cell. Reverse observer role, sites and order in `contactsSplitReverse`. Keep the companion screened everywhere. Check all three rays at each baseline, after twelve seconds and one second later, plus during every callback and on the first strictly later frame. Separate the measurements by journal.
+
+Two fresh native missions plus normal `contactsSplit`, 12/12 groups valid. All open rays were 1, all screened rays 0. Only the peer with the open view logged a callback and subsequent personal sight. **In all six owner-blocked cases the non-owner observed a sighting, reached 4 and listed the subject while the owner remained completely unknown.** In all six replica-blocked cases the owner alone acquired. The group, subject and event signature matched throughout. No callbacks outside the trials. A non-owner can acquire independently of a corresponding owner callback, even with a nonnegative sight timestamp. This is a deliberate experiment with mismatched scene geometry. It establishes that observations can disagree and makes no estimate of how often they do so in ordinary network play.
+
+In all twelve passive callbacks, both members still read 0, no flags, sight or listing. Exactly **one local frame later**, both listed the subject and only the exposed member had a sight time. Still 0 and both knowledge flags false on both members. At the first changed sample with positive knowledge both read 4, and only the exposed member had the second flag. Observe the first later frame and the later positive flag separately.
+
+**Polling control.** Keep the baseline checks and registrations. Stop sampling at the exposure mark, verify a constant poll counter through both subsequent checks and log the callback arguments alone without querying knowledge, sight or rays inside the event or on the next frame. In this separate native mission all four groups passed. All four events occurred on the open process, 7.069–9.017 s before its first later inspection. That process had 4 and a personal sight time by inspection. Its screened counterpart had no event and no observed knowledge. This challenges a polling-induced effect. The initial queries, event registration and scene differ from an uninstrumented game.
+
+Across these four missions the 16 groups give this delivery matrix. Each pair of cells shares a group. The designated observer and the companion are members of the same group on both machines.
+
+| Group owner | Process with open view | Dedicated callbacks | HC callbacks |
+| --- | --- | ---: | ---: |
+| Dedicated | Dedicated | 4/4 | 0/4 |
+| Dedicated | HC | 0/4 | 4/4 |
+| HC | Dedicated | 4/4 | 0/4 |
+| HC | HC | 0/4 | 4/4 |
+
+### A new personal sighting of a known subject
+
+`contactsFollow` and normal `contactsFollowReverse` keep the designated member screened. First give that member a scripted 4 or let only its companion see the subject. Wait twelve seconds. Check who has sight history. Then open the designated member's view for twelve seconds, leaving the other view unchanged. The two missions reverse rank and owner order. Eight fresh groups, one per starting source, rank and owner combination. All controls passed.
+
+| Source before opening | Owner when the designated observer first gained a sight time | Remote copy over the same second stage |
+| --- | --- | --- |
+| Scripted 4 | 4/4 newly sighted, 0/4 callbacks | 4/4 newly sighted, 4/4 callbacks. These replicas still read 0 before opening. |
+| Companion already sees | 4/4 newly sighted, 0/4 callbacks | 4/4 newly sighted, 0/4 callbacks. Each already read 4 before opening. |
+
+The owner initially read 4 with both flags, list membership and **no** sight time for this member in all eight. The first nonnegative personal time appeared 0.121–5.058 s after the second local mark. This bracket includes setup messaging and observing cadence. Both sight histories became positive in the companion-first groups. The change was silent despite a verified live registration on each group. Refreshing local contacts solely on group callbacks can miss a change that matters to the [danger contact check](../../addons/main/lib/fsm.sqf). In the scripted groups that second stage even gave a non-owner callback with none on the owner, despite both peers having the same open geometry.
+
+### Civilian control
+
+The [reference for targets](https://community.bistudio.com/wiki/targets) describes the first argument as the enemy-only filter. Compare both forms at 500 m. Replace the east subject with a civilian (`C_man_1`, actual side CIV, west friendship 1). Use the same screens and ownership combinations. One native mission, one reversed normal mission. All 56 receiver rows passed. The civilian was already present in `targets [false,500]` for both observers at every baseline, despite all the measured knowledge fields being negative or zero. Baseline absence here applies to the **filtered** list.
+
+- Four screened scripted groups. All 12 increases fired once on the owner, none remotely. The civilian was absent from `targets [true,500]` on both members throughout the rising requests. In four separate passive groups, clear rays gave no positive scalar, sight time or callback on either machine during the 12 s window. These are observation windows, not confirmed passive acquisitions.
+- After explicit loss, **4/4 owners subsequently listed the civilian in the filtered list** with scalar 0 and all three flags false. No event announced the transition. Both members changed together. First observed 0.208–2.237 s after the request. In the normal repeat the entry persisted through the last check 13.08–13.13 s after loss. Across all 44 normal checks actual side stayed CIV and friendship stayed 1. The reported side on both owners went from CIV at 4 to UNKNOWN after forgetting. Neither the event nor the list alone established hostility. This particular history uses a mission command. There is no `forgetTarget` issuer in the release addon.
+
+**Was the previous reveal necessary?** Two more missions, both with screens kept up. Native `contactsNeutralForget` issued forget, then 4, then forget. Normal `contactsNeutralWait` inserted twelve quiet seconds before the first forget and ended after 4. Twelve seconds after each forget, at least 0.8 s after the boost. The quiet interval gave no filtered entry. After forgetting before **any** boost, both owners in both missions listed the civilian with scalar 0, both flags false, no sight and reported side UNKNOWN. First appearance 1.617–4.164 s after the request. The four counterparts still had no filtered entry. No change of actual side or friendship. Each subsequent boost generated the callback and identified the side as CIV by the next check. In the normal pair the filtered entry was absent by the final check, some 1.9 s after the boost. Unfiltered membership was already present before every intervention. This is evidence of inconsistent signals under these commands, with no measurement of actual engagement or a change in allegiance.
+
+**Verdict for knowledge.** High confidence in these counterexamples under the tested build and scenes. An isolated owner-side trial could record group and subject as a reason to recheck eligible local members later. Keep the cause and time of any scripted intervention. Preserve subsequent state checks for loss, changed sight history, side and ignored-target status. The event alone cannot implement a per-soldier contact feed or safely replace the danger FSM. No test here establishes a universal defer interval, enemy classification rule, mechanism for replicated knowledge or behaviour on a human client. No event-triggered decision was implemented.
+
 ## Reproduction
 
 Use the [prerequisites](probes/README.md). Run from the repo root, one worker, fresh process per command. Choose a new log name for each run. The opt-in scenes use the normally seeded read-only volume and require the HC. They do not run the stock locality assertion internally.
@@ -187,22 +267,38 @@ python3 "$P/events/summarize.py" "$D/native.rpt" "$D/shift.rpt"
 | native | transfer, transferReverse, transferControl, transferNeutral, transferSwapped, transferCap | 1 | 2 | [transfer.py](probes/events/transfer.py) |
 | native | transfer | 1 | 3.5 | transfer.py |
 | normal | transferReverse | 1 | 2 | transfer.py |
+| native, normal | contacts, contactsReverse | 1 | 10 | [contacts.py](probes/events/contacts.py) |
+| native / normal | contactsHC / contactsHCReverse respectively | 1 | 10 | contacts.py |
+| native / normal | contactsHold / contactsHoldReverse respectively | 1 | 15 | contacts.py |
+| native / normal | contactsFollow / contactsFollowReverse respectively | 1 | 12 per stage, timeout 265 | contacts.py |
+| native / normal | contactsNeutral / contactsNeutralReverse respectively | 1 | 12, including 12 after forget only in reverse | contacts.py |
+| native / normal | contactsNeutralForget / contactsNeutralWait respectively | 1 | 12 | contacts.py |
+| native / normal | contactsReset / contactsResetReverse respectively | 1 | 10 (script only) | contacts.py |
+| normal | contactsLate, contactsRepeat, contactsWait | 1 | 125 after a 60 s first hold, timeout 540 | contacts.py |
+| normal | contactsDecay | 1 | 125, timeout 430 | contacts.py |
+| native | contactsExpiry | 1 | 125, timeout 450 | contacts.py |
+| native | contactsSplit, contactsSplitReverse, contactsSplitQuiet | 1 | 12 | contacts.py |
+| normal | contactsSplit | 1 | 12 | contacts.py |
 
 The notification reader emits one row per attempted stimulus. `valid` requires the expected decrement, no unexplained extra changes over the pair, and no callbacks outside the trial windows. Mismatched identities and missing journal rows raise errors. `local` is the peer owning the source, `remote` the peer owning the listener. `far` names the north-east **site** even after slot relocation. Use `source_to_slot` for actual slot distance. `alerted` is the presence of the listener's bCombat window. Once set, it cannot count later distinct alerts. For individual callback arguments, use `from journal import load` with the events directory on the Python path. Read the returned per-machine rows in sequence order.
 
 The orders reader pairs each trial with two receivers. `before` and `immediate` are always read on the **issuer**, `final` on the indicated receiver. `during` counts callbacks within the command block. Only the issuer has comparable frame differences. The transfer reader prints both members for each peer and sampling stage. Group labels are shared between those rows. Count labels once. `selected` identifies the subject of the remote stop or its matched idle control. `same` compares the stored plan XY with the original order point, including when planning has stopped. The first two-second native comparison recorded the released endpoint. The retained probe adds the 0.25 s series used in the repeats. `samples` is populated on the new owner at release.
 
+The [contacts reader](probes/events/contacts.py) emits one row per marked trial per receiver. `source` owns the group and `local` indicates whether this receiver is that owner. `subject_owner` is the intended owner of the subject. Member zero is the designated observer. The four bits after the scalar in each state are group, unit, nonnegative personal sight and filtered list membership. `before` and `after` use the bordering checks. `immediate` is the local call result. `next_actor` uses a later frame where instrumented. `wait`, `first_event` and `t_*` are local seconds from request where available, otherwise from mark. `from_first` places that origin relative to this peer's first request, if any. The `t_*` fields take the first **changed sample** satisfying each condition in that trial. A change to another field can qualify. Check the ordered journal before calling it a transition. Empty cells mean no matching record. Reject missions with unrelated identities, failed controls or unmarked events. A successful reader does not require positive acquisition.
+
 ## Resume
 
-Host calibrated as above. Four short contact missions accepted, one additional reverse mission rejected on position. The earlier two pilots remain excluded. Next extend the quiet window, check the first frame following each event and isolate the direction of remote acquisition. Use one fresh server and HC per invocation.
+The short, split, longer, reset, expiry, civilian and HC subject controls passed as above. Vary the two stages of `contactsFollow` from 12 to 15 s in a fresh native mission. Repeat the normal equal-level and quiet timing comparison in native, one fresh server plus HC per case.
 
 ```sh
 D=$(mktemp -d)
 P=docs/research/probes
-python3 "$P/run.py" events --mode normal --case contacts --hc --window 10 --timeout 225 --log "$D/contacts.rpt"
-python3 "$P/events/contacts.py" "$D/contacts.rpt"
+python3 "$P/run.py" events --mode native --case contactsFollow --hc --window 15 --timeout 280 --log "$D/follow.rpt"
+python3 "$P/run.py" events --mode native --case contactsWait --hc --window 110 --timeout 510 --log "$D/wait.rpt"
+python3 "$P/run.py" events --mode native --case contactsRepeat --hc --window 110 --timeout 510 --log "$D/repeat.rpt"
+python3 "$P/events/contacts.py" "$D/follow.rpt" "$D/wait.rpt" "$D/repeat.rpt"
 ```
 
-For the short comparison use both `contacts` and `contactsReverse` in native and normal, with unique log names. Check all 28 receiver rows in each mission including both peers' `setup_ok`, ownership, subject identity, unrelated and out-of-window counts, owner acquisition in both exposed cells, pre-cue silence and state ordering via [journal.py](probes/events/journal.py). The four bits after each knowledge scalar are group, unit, nonnegative personal sight and list membership.
+Verify the same pre-cue silence, ownership, geometry and timing controls as above. For the timing pair compare `from_first + t_zero` on each owner in trial 2 against the full timeline. Check that the next increase can still give a callback.
 
 Next are [separate untested drafts](probes/events/drafts/README.md) for UnitKilled and AmmoExplodedNear. Do not count these as findings. Before closing, use `python3 docs/research/probes/run.py suite -k test_mp_hearing,test_ownership,test_hc_locality --hc --timeout 370` and check actual selections, zero RPT issues and HC pass. Remove this Resume section on completion, update the queue, then proceed to unstuck ablation. The utility literature review is complete. All durable evidence is in Git. Raw logs and earlier local scratch scripts are unnecessary.
