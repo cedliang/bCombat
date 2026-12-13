@@ -3,7 +3,8 @@ if !(call BCR_clearStock) exitWith { false };
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
 call compile preprocessFileLineNumbers "bench\recovery.sqf";
 (_case splitString "_") params ["_scene", "_setting", "_level"];
-BMD_steady = _scene == "ready";
+BMD_preWatch = _scene == "watch";
+BMD_steady = _scene in ["ready","watch"];
 if (BMD_steady) then { _scene = "window" };
 BMD_scene = _scene;
 BMD_subjects = [];
@@ -92,6 +93,7 @@ if (_scene == "window") then {
 		// In the second fixture let actual sight develop on hold fire. Release both at the opening.
 		if (BMD_steady) then { _u disableAI "COVER"; _u setUnitPos "UP" };
 		deleteVehicle (_u getVariable "BMD_gate");
+		if (BMD_preWatch) then { _u doWatch (_enemies select 0) };
 		_u reveal [_enemies select 0,4];
 	} forEach BMD_subjects;
 	waitUntil { sleep 0.01; time - _warm >= ([5.70,11.92] select BMD_steady) };
@@ -110,13 +112,16 @@ isNil {
 	{
 		_x params ["_u", "_enemies", "", "_base", "_goal", "_label"];
 		if (_scene == "window") then {
+			if (BMD_preWatch) then { _u doWatch objNull };
 			if (BMD_steady) then { _u enableAI "COVER"; _u setUnitPos "AUTO" };
 			private _mode = ["YELLOW","RED"] select (_label == "attack");
 			(group _u) setCombatMode _mode;
 			_u setUnitCombatMode _mode;
 			if (_label == "attack") then { _u doTarget (_enemies select 0) };
 			[_u,"open",[_x call BMD_protection, [_u,_enemies select 0] call bcombat_fnc_get_target_knowledge,
-				[_u] call BMD_ownership,_u checkAIFeature "COVER",unitPos _u,stance _u]] call BMD_record;
+				[_u] call BMD_ownership,_u checkAIFeature "COVER",unitPos _u,stance _u,
+				(_u targetKnowledge (_enemies select 0)) select [2,2],_u getVariable ["bcombat_stance",""],
+				BCB_shots getOrDefault [netId _u,0]]] call BMD_record;
 		};
 		if (_scene == "lull" && { _u == leader _u }) then { _u reveal [leader (_enemies select 0),1.5] };
 		[_u,"start",[_label, _base, _goal vectorDiff _base, combatMode group _u, unitCombatMode _u,
