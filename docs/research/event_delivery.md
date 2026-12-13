@@ -200,6 +200,8 @@ Both delayed increases still gave [1, 0.5] with the old value readable in the ca
 
 **Silent refresh.** At one minute the equal-level command generated no callback and no change to either observer's immediate read. Yet the first zero reading moved about 40.7 s later than in the quiet control. Maximum poll gap 0.0611 s. In both conditions asking for 0.5 after expiry raised both members from 0 to 0.5 silently, followed by [4, 0.5] on the next increase. The counterpart stayed at baseline in every sampled read. A callback timestamp cannot date the last effective intervention in these scenes.
 
+**Native repeat in reverse run order.** Two more fresh missions without either addon, now waiting at least 110 s from the second mark. The quiet control lost knowledge at +110.031 and +110.006 s from first contact on the dedicated owner and HC respectively. Repeat 0.5 at +60.120 and +60.173 s and the corresponding first zero samples were at +150.753 and +150.796 s. Both repeats were silent. All four returns to 0.5 after expiry were also silent, then 4 fired in each case. The difference in timing survives removal of both addons. The measurements do not identify an engine formula, a lifetime for passive sight or a threshold for other inputs.
+
 **Explicit reset.** Native `contactsReset` and normal `contactsResetReverse`, four fresh screened groups, used 0.5, 1, forget, 1, forget, 0.5, 1, 4, forget, 4, forget, 1, 4. Sixteen explicit losses gave zero callbacks. All sixteen subsequent first boosts gave one synchronous owner callback each. Eight asked for exactly the previous level and eight for a lower one. All these old arguments were about 0.000112. Both members were still listed with knowledge 0, no flags and no sight just before the boosts, just as after natural expiry. The same observable combination can precede different callback behaviour. These probes do not identify the underlying storage or reset algorithm.
 
 ### Whose sighting is it?
@@ -232,6 +234,8 @@ Across these four missions the 16 groups give this delivery matrix. Each pair of
 
 The owner initially read 4 with both flags, list membership and **no** sight time for this member in all eight. The first nonnegative personal time appeared 0.121–5.058 s after the second local mark. This bracket includes setup messaging and observing cadence. Both sight histories became positive in the companion-first groups. The change was silent despite a verified live registration on each group. Refreshing local contacts solely on group callbacks can miss a change that matters to the [danger contact check](../../addons/main/lib/fsm.sqf). In the scripted groups that second stage even gave a non-owner callback with none on the owner, despite both peers having the same open geometry.
 
+**Challenge the apparent timing difference.** In the 12 s missions the first owner sample with personal sight after the second mark was +4.957–5.058 s for the four dedicated groups and +0.121–0.241 s for the four HC groups. Move both stages to 15 s in one fresh native mission, holding the arrangement of the first native mission fixed. The two dedicated results became +1.909 and +2.068 s. The HC results became +2.238 and +2.216 s. A fixed delay by owner is a poor explanation. A periodic check could give this pattern, but its mechanism is unverified. All four owner acquisitions were again silent. The other peer again had a callback in both scripted groups and neither companion-first group.
+
 ### Civilian control
 
 The [reference for targets](https://community.bistudio.com/wiki/targets) describes the first argument as the enemy-only filter. Compare both forms at 500 m. Replace the east subject with a civilian (`C_man_1`, actual side CIV, west friendship 1). Use the same screens and ownership combinations. One native mission, one reversed normal mission. All 56 receiver rows passed. The civilian was already present in `targets [false,500]` for both observers at every baseline, despite all the measured knowledge fields being negative or zero. Baseline absence here applies to the **filtered** list.
@@ -240,6 +244,8 @@ The [reference for targets](https://community.bistudio.com/wiki/targets) describ
 - After explicit loss, **4/4 owners subsequently listed the civilian in the filtered list** with scalar 0 and all three flags false. No event announced the transition. Both members changed together. First observed 0.208–2.237 s after the request. In the normal repeat the entry persisted through the last check 13.08–13.13 s after loss. Across all 44 normal checks actual side stayed CIV and friendship stayed 1. The reported side on both owners went from CIV at 4 to UNKNOWN after forgetting. Neither the event nor the list alone established hostility. This particular history uses a mission command. There is no `forgetTarget` issuer in the release addon.
 
 **Was the previous reveal necessary?** Two more missions, both with screens kept up. Native `contactsNeutralForget` issued forget, then 4, then forget. Normal `contactsNeutralWait` inserted twelve quiet seconds before the first forget and ended after 4. Twelve seconds after each forget, at least 0.8 s after the boost. The quiet interval gave no filtered entry. After forgetting before **any** boost, both owners in both missions listed the civilian with scalar 0, both flags false, no sight and reported side UNKNOWN. First appearance 1.617–4.164 s after the request. The four counterparts still had no filtered entry. No change of actual side or friendship. Each subsequent boost generated the callback and identified the side as CIV by the next check. In the normal pair the filtered entry was absent by the final check, some 1.9 s after the boost. Unfiltered membership was already present before every intervention. This is evidence of inconsistent signals under these commands, with no measurement of actual engagement or a change in allegiance.
+
+**Accounting.** Across 28 accepted missions on this host, 15 native and 13 normal, there were 90 fresh observer groups, 704 marked receiver rows and 1,064 paired state checks. The reader matched all 230 events to a subject and a marked trial. No receiver had more than one such event per trial. The four groups in the misplaced reversed mission and two earlier pilot missions are excluded. These counts describe the mix of controls. Treat the group as shared by its two members and receivers, with timing and environment shared across groups within a mission. Short comparisons began at `ee2aa5c` and `2599709`. The consolidated fixture is at `b983142`. It adds checks to the original short cases, including subject position and the separate next-frame inspection.
 
 **Verdict for knowledge.** High confidence in these counterexamples under the tested build and scenes. An isolated owner-side trial could record group and subject as a reason to recheck eligible local members later. Keep the cause and time of any scripted intervention. Preserve subsequent state checks for loss, changed sight history, side and ignored-target status. The event alone cannot implement a per-soldier contact feed or safely replace the danger FSM. No test here establishes a universal defer interval, enemy classification rule, mechanism for replicated knowledge or behaviour on a human client. No event-triggered decision was implemented.
 
@@ -271,11 +277,13 @@ python3 "$P/events/summarize.py" "$D/native.rpt" "$D/shift.rpt"
 | native / normal | contactsHC / contactsHCReverse respectively | 1 | 10 | contacts.py |
 | native / normal | contactsHold / contactsHoldReverse respectively | 1 | 15 | contacts.py |
 | native / normal | contactsFollow / contactsFollowReverse respectively | 1 | 12 per stage, timeout 265 | contacts.py |
+| native | contactsFollow | 1 | 15 per stage, timeout 280 | contacts.py |
 | native / normal | contactsNeutral / contactsNeutralReverse respectively | 1 | 12, including 12 after forget only in reverse | contacts.py |
 | native / normal | contactsNeutralForget / contactsNeutralWait respectively | 1 | 12 | contacts.py |
 | native / normal | contactsReset / contactsResetReverse respectively | 1 | 10 (script only) | contacts.py |
 | normal | contactsLate, contactsRepeat, contactsWait | 1 | 125 after a 60 s first hold, timeout 540 | contacts.py |
 | normal | contactsDecay | 1 | 125, timeout 430 | contacts.py |
+| native | contactsWait, contactsRepeat | 1 | 110 after a 60 s first hold, timeout 510 | contacts.py |
 | native | contactsExpiry | 1 | 125, timeout 450 | contacts.py |
 | native | contactsSplit, contactsSplitReverse, contactsSplitQuiet | 1 | 12 | contacts.py |
 | normal | contactsSplit | 1 | 12 | contacts.py |
@@ -288,17 +296,6 @@ The [contacts reader](probes/events/contacts.py) emits one row per marked trial 
 
 ## Resume
 
-The short, split, longer, reset, expiry, civilian and HC subject controls passed as above. Vary the two stages of `contactsFollow` from 12 to 15 s in a fresh native mission. Repeat the normal equal-level and quiet timing comparison in native, one fresh server plus HC per case.
+Knowledge checks complete. Native equal and quiet controls reproduced the silent refresh. Next calibrate `UnitKilled` with the [untested drafts](probes/events/drafts/README.md). Inspect group membership, leader and state ordering on both machines. Compare against per-actor danger causes if the stimulus and queue observation can be confirmed. Then investigate `AmmoExplodedNear` separately.
 
-```sh
-D=$(mktemp -d)
-P=docs/research/probes
-python3 "$P/run.py" events --mode native --case contactsFollow --hc --window 15 --timeout 280 --log "$D/follow.rpt"
-python3 "$P/run.py" events --mode native --case contactsWait --hc --window 110 --timeout 510 --log "$D/wait.rpt"
-python3 "$P/run.py" events --mode native --case contactsRepeat --hc --window 110 --timeout 510 --log "$D/repeat.rpt"
-python3 "$P/events/contacts.py" "$D/follow.rpt" "$D/wait.rpt" "$D/repeat.rpt"
-```
-
-Verify the same pre-cue silence, ownership, geometry and timing controls as above. For the timing pair compare `from_first + t_zero` on each owner in trial 2 against the full timeline. Check that the next increase can still give a callback.
-
-Next are [separate untested drafts](probes/events/drafts/README.md) for UnitKilled and AmmoExplodedNear. Do not count these as findings. Before closing, use `python3 docs/research/probes/run.py suite -k test_mp_hearing,test_ownership,test_hc_locality --hc --timeout 370` and check actual selections, zero RPT issues and HC pass. Remove this Resume section on completion, update the queue, then proceed to unstuck ablation. The utility literature review is complete. All durable evidence is in Git. Raw logs and earlier local scratch scripts are unnecessary.
+Before closing, use `python3 docs/research/probes/run.py suite -k test_mp_hearing,test_ownership,test_hc_locality --hc --timeout 370` and check actual selections, zero RPT issues and HC pass. Remove this Resume section on completion, update the queue, then proceed to unstuck ablation. The utility literature review is complete. All durable evidence is in Git. Raw logs and earlier local scratch scripts are unnecessary.
