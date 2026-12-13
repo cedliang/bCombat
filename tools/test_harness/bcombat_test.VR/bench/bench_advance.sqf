@@ -12,9 +12,17 @@
 //   wIdle      fraction of living-soldier samples idle with knowledge (BCB_isIdleWithKnowledge)
 //   wSlotGap   mean distance (m) of a living member (not the leader) from its formation slot
 //   wSlotFar   fraction of those member samples more than 20 m from the slot
+//   wScreened  share of living samples with live opposition unexposed for at least 3 s
+//   wReleases, wResumed  observed move claim ends and those followed by >=3 m north
+//              before a new claim, death or cutoff. Includes short censored opportunities.
+//   NORMAL without damage adds 50 s without opposition AFTER scoring the original 75 s.
+//   wCutStill, wStillTen  stationary soldiers at cutoff and those subsequently gaining 10 m north
+//   wTen, wTenS, wAfter   soldiers gaining 10 m, mean time among successes and final mean
+//              northward gain across all six, relative to individual positions at cutoff
 //   eShots     rounds fired per east soldier
 //   wAlive, eAlive  soldiers alive at the end (damage scenario only)
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
+call compile preprocessFileLineNumbers "bench\recovery.sqf";
 
 private _savedDetail = bcombat_degradation_distance;
 private _savedDanger = bcombat_danger_max_distance;
@@ -22,9 +30,9 @@ bcombat_degradation_distance = -1;
 bcombat_danger_max_distance = -1;
 bcombat_player_positions_until = -1;
 
-// [id, window (s), trials, west speed mode, allow damage]
+// [id, total window (s), trials, west speed mode, allow damage, optional recovery window (s)]
 private _scenarios = [
-	["advance_normal", 75, 2, "NORMAL", false],
+	["advance_normal", 125, 2, "NORMAL", false, 50],
 	["advance_limited", 75, 2, "LIMITED", false],
 	["advance_full", 75, 2, "FULL", false],
 	["advance_normal_damage", 90, 2, "NORMAL", true]
@@ -42,7 +50,7 @@ private _eastLine = [["Land_CncBarrier_F", -8], ["Land_CncBarrier_F", 0], ["Land
 private _goalDy = 400;
 
 {
-	_x params ["_name", "_window", "_trials", "_speedMode", "_damage"];
+	_x params ["_name", "_window", "_trials", "_speedMode", "_damage", ["_tail", 0]];
 	if !([_name] call BCB_runScenario) then { continue; };
 	private _row = _forEachIndex;
 
@@ -124,7 +132,7 @@ private _goalDy = 400;
 	} forEach _cases;
 
 	private _t0 = time;
-	while { time - _t0 < _window } do {
+	while { time - _t0 < _window - _tail } do {
 		sleep 0.5;
 		{
 			_x params ["_w", "_e"];
@@ -136,6 +144,7 @@ private _goalDy = 400;
 					private _st = _stats get (netId _u);
 					private _still = vectorMagnitude (velocity _u) < 0.3;
 					private _exposed = (_liveEast findIf { [_u, _x] call BCB_isExposed }) >= 0;
+					[_u, [_u, "move"] call bcombat_fnc_owner_holds, _liveEast isNotEqualTo [], _exposed, time] call BCB_sampleAdvance;
 					_st set [0, (_st select 0) + 1];
 					if (_still) then { _st set [1, (_st select 1) + 1]; };
 					if (_u getVariable ["bcombat_fire_stopped", false]) then { _st set [2, (_st select 2) + 1]; };
@@ -156,13 +165,21 @@ private _goalDy = 400;
 
 	{
 		_x params ["_w", "_e", "_objs", "_base"];
-		private _trial = _forEachIndex;
+		private _case = _x;
+		private _opposed = 0;
+		private _screened = 0;
+		private _releases = 0;
+		private _resumed = 0;
 		private _sum = [0, 0, 0, 0, 0, 0, 0, 0, 0];
 		private _adv = 0;
 		private _wShots = 0;
 		{
 			private _st = _stats get (netId _x);
 			{ _sum set [_forEachIndex, (_sum select _forEachIndex) + _x]; } forEach _st;
+			_opposed = _opposed + (_x getVariable ["BCB_opposed", 0]);
+			_screened = _screened + (_x getVariable ["BCB_screened", 0]);
+			_releases = _releases + (_x getVariable ["BCB_releases", 0]);
+			_resumed = _resumed + (_x getVariable ["BCB_resumed", 0]);
 			_adv = _adv + (((getPosATL _x) select 1) - (_startY get (netId _x)));
 			_wShots = _wShots + (BCB_shots getOrDefault [netId _x, 0]);
 		} forEach _w;
@@ -182,14 +199,20 @@ private _goalDy = 400;
 			["wIdle", ((_sum select 5) / _n) toFixed 2],
 			["wSlotGap", ((_sum select 7) / _nSlot) toFixed 1],
 			["wSlotFar", ((_sum select 8) / _nSlot) toFixed 2],
+			["wScreened", if (_opposed == 0) then { "na" } else { (_screened / _opposed) toFixed 2 }],
+			["wReleases", _releases], ["wResumed", _resumed],
 			["eShots", (_eShots / count _e) toFixed 1]
 		];
 		if (_damage) then {
 			_pairs pushBack ["wAlive", { alive _x } count _w];
 			_pairs pushBack ["eAlive", { alive _x } count _e];
 		};
-		[_name, _trial, _pairs] call BCB_emit;
-
+		_case pushBack _pairs;
+	} forEach _cases;
+	if (_tail > 0) then { [_cases, _tail] call BCB_afterContact };
+	{
+		_x params ["_w", "_e", "_objs", "", "_pairs"];
+		[_name, _forEachIndex, _pairs] call BCB_emit;
 		[_w + _e] call BCT_cleanup;
 		{ deleteVehicle _x; } forEach _objs;
 	} forEach _cases;

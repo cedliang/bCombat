@@ -16,6 +16,13 @@
 //   <side>depart, back, Away
 //                   follower excursions beyond 3 m, returns within 3 m in formation for 3 s,
 //                   living unresolved excursions at end. Includes starting out of formation.
+//                   Both sides use the native formation plan, even with bCombat disabled.
+//                   A new group leader censors the excursion. A missing slot breaks the 3 s streak.
+//   <side>walkBack  subset of returns with >=3 m net soldier travel since departure
+//   <side>forms     sampled formLeader changes, including temporary formation splits
+//   <side>tracked, unitM, leadM, slotM
+//                   living followers with a valid final sample and mean net displacements (m)
+//                   of member, group leader and slot since first valid sample under this leader
 //   <side>Alive     soldiers alive at the end (damage scenarios only)
 //   <side>IniFire, IniSupp, IniShift, IniHand, IniNone
 //                   initiative attempts per soldier by outcome (fire, suppressive burst, peek shift,
@@ -30,6 +37,7 @@
 // In the "vanilla" scenario only west runs bCombat (bcombat_allowed_sides = [west]), so west's
 // numbers compare the two builds against an unchanged opponent.
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
+call compile preprocessFileLineNumbers "bench\recovery.sqf";
 
 call compile preprocessFileLineNumbers "bench\search.sqf";
 call BCB_startSearch;

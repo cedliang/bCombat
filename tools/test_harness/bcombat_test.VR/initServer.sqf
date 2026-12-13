@@ -33,6 +33,7 @@ private _tests = [
 	["test_contact_loss", "tests\test_contact_loss.sqf"],
 	["test_chase_orders", "tests\test_chase_orders.sqf"],
 	["test_waypoint_activation", "tests\test_waypoint_activation.sqf"],
+	["test_recovery_measurements", "tests\test_recovery_measurements.sqf"],
 	["test_hearing_evidence", "tests\test_hearing_evidence.sqf"],
 	["test_close_awareness", "tests\test_close_awareness.sqf"],
 	["test_perception", "tests\test_perception.sqf"],

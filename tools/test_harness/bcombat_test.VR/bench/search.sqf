@@ -95,23 +95,7 @@ BCB_sampleSearch = {
 		_u setVariable ["active",1 + (_u getVariable ["active",0])];
 		_u setVariable ["hand",nil];
 	};
-	if (_u == leader _u) exitWith {};
-	private _slot = formationPosition _u;
-	if (count _slot < 2 || {_slot isEqualTo [0,0,0]}) exitWith {};
-	private _near = [_u] call bcombat_fnc_in_formation && {_u distance2D _slot <= 3};
-	if (!_near) then {
-		_u setVariable ["near",nil];
-		if (isNil {_u getVariable "away"} && {_u distance2D _slot > 3}) then {
-			_u setVariable ["away",true];
-			_u setVariable ["depart",1 + (_u getVariable ["depart",0])];
-		};
-	} else {
-		if (isNil {_u getVariable "near"}) then { _u setVariable ["near",time] };
-		if (!isNil {_u getVariable "away"} && {time - (_u getVariable "near") >= 3}) then {
-			_u setVariable ["away",nil];
-			_u setVariable ["back",1 + (_u getVariable ["back",0])];
-		};
-	};
+	[_u, leader _u, formLeader _u, formationPosition _u, [_u] call BCB_isFollowing, time] call BCB_sampleSlot;
 };
 BCB_searchPairs = {
 	params ["_units","_key"];
@@ -129,6 +113,13 @@ BCB_searchPairs = {
 		private _total = 0;
 		{ _total = _total + (_x getVariable [_field,0]) } forEach _units;
 		_out pushBack [_key+_field,_total toFixed (parseNumber (_field == "living"))];
-	} forEach ["living","episodes","calls","requests","progress","visit","scouts","expiry","hands","active","depart","back"];
+	} forEach ["living","episodes","calls","requests","progress","visit","scouts","expiry","hands","active","depart","back","walkBack","forms"];
+	private _tracked = _units select { alive _x && { !isNil { _x getVariable "BCB_net" } } };
+	private _net = [0,0,0];
+	{ _net = _net vectorAdd (_x getVariable "BCB_net") } forEach _tracked;
+	_out pushBack [_key+"tracked", count _tracked];
+	{
+		_out pushBack [_key+_x, if (_tracked isEqualTo []) then { "na" } else { ((_net select _forEachIndex) / count _tracked) toFixed 1 }];
+	} forEach ["unitM","leadM","slotM"];
 	_out
 };
