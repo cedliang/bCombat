@@ -59,7 +59,24 @@ python3 -B "$probe" "$out/watch" watch_on_trace watch_off_trace
 
 git -C "$scratch/fixture" switch --detach b6a48a8d67f659b9020169b5d9e39e596cc57759
 python3 -B "$probe" "$out/low" low_on_trace low_off_trace low_neither_trace low_haltOnly_trace low_on_plain low_off_plain lowRev_off_plain lowRev_on_plain lowRev_haltOnly_trace lowRev_neither_trace lowRev_off_trace lowRev_on_trace
+
+git -C "$scratch/fixture" switch --detach 78e95e739a6afd97237e9ea7417f18b7a8b0dfd7
+python3 -B "$probe" "$out/stack" stack_on_trace stack_off_trace stackRev_off_trace stackRev_on_trace
 ```
+
+### Which scene to use
+
+| Scene | Input | Main readout |
+| --- | --- | --- |
+| `wall` | Alternating single AI leaders. Matching Move underway when the benchmark close pass fires. | Approach via resumption, visit, ready stop, actual second claim, wall screening and final distance. |
+| `group`, `route` | Four four-person LINE groups, BLUE, unarmed stationary opponent. At 24 s the leader gets an individual Move or the group gets a MOVE waypoint. | Follow, net south, actual slot and member displacement, first long pause and travel after it. |
+| `lull` | Two 4v4 fields with the YELLOW team settings. | Actual claims, gate and timing counts, activity and exposure. |
+| `window` | Short BLUE lead, sole unarmed target 120 m north. At 6 s restore the shutter 4 m in front of the target. Replacement Move at 12 s to (−24,−6). | Mission Stop, free, low and requested ATTACK roles. |
+| `ready`, `watch` | Longer BLUE preparation with COVER disabled. The last role has shelter behind. Only `watch` includes a temporary explicit watch. | Same-state overlap and an opening lost or used at either place. |
+| `low`, `lowRev` | Four low barriers. Actors 0 and 3 have 10 s in `low` and 6 s in `lowRev`. Actors 1 and 2 have the other duration. | The `low` list in the mission summary gives each pre-check, opening and outcome. |
+| `stack`, `stackRev` | Four RED actors, same side wall. Actors 0 and 2 receive a Move in `stack`, 1 and 3 in `stackRev`. Withdraw passive opponents at 16 s. | The `orders` list distinguishes active commands, group events, a matching plan, progress and arrival. Protection ends at withdrawal. |
+
+The short and longer lead-ins use a gate, a preparatory reveal and a natural targetless maintenance sweep to seed disposition. The trial does not seed an initiative, halt or personal shot timer. `wall` uses the pinned benchmark's standard scripted pass, including its suppression reset. Geometry is observer evidence. No call feeds the true lines or the shutter timing to a decision.
 
 ## Inspect the evidence
 
