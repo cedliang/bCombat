@@ -2,6 +2,12 @@
 
 [Research queue](README.md) · Started 2026-12-13 · v1.25 at `527e4d9` · Supports [mission compatibility](../decision_roadmap.md#4-supporting-work)
 
+## Answer
+
+**Trial a narrower recovery policy.** On a dedicated v1.25 server the helper repeatedly cancelled fresh mission orders, including correct plans several frames old. A zero-velocity sample was insufficient even after a plan appeared. The existing exception for the release tick worked. Conversely, renewing a distant order could preserve intent until the actor had a usable route. Wholesale removal would lose that case.
+
+High confidence in these failure mechanisms for the measured lanes. These are deliberately enriched contrasts, without a representative distribution of mission orders, real obstacles or player interventions. The study cannot estimate a net help rate. No production changes.
+
 ## Question and scope
 
 Does `bcombat_fnc_unstuck_unit` restore a stalled move, cancel a legitimate pause or replace a good order? The product decision is whether to trial tighter recovery eligibility. The frequency of opportunities in real missions needs a separate sample.
@@ -107,6 +113,37 @@ The two traces recorded **111 retries in 128 visits** across the eight initially
 
 Six clean missions at the timing fixture revision. All 12 open or initially open-front controls reached, ending within 0.47 m. All 24 initially enclosed lanes failed, ending 39.37–40.14 m short. All 16 enabled ones still read `MOVE` and were unready at the end. Both unwrapped missions showed 14–17 `MOVE` callbacks per initially enclosed lane, compared with one per explicit order on bypass. In all eight bypass lanes the command had cleared by the end. An apparent improvement on a metric such as “order still active” can hide repeated interruption of the same plan without useful movement.
 
+### Does retaining the order ever help?
+
+Use a **diagnostic relocation**, since removing wall panels alone did not demonstrate an open route. The [relocation fixture](probes/unstuck/relocate.sqf) starts another set of 42 m orders inside unchanged enclosures. Place actors 11 m from start at +9 s or +19 s, with 31 m left. Record command, readiness and plan before and immediately after, placement error and the new ray. Score only the remaining walk. One additional late actor gets an explicit fresh order at +21 s. Include open and permanently enclosed controls.
+
+```sh
+for arm in trace bypass plain; do
+  for layout in 1 2; do
+    python3 "$p/run.py" unstuck --case "relocate_$arm" --cycles "$layout" --window 42 --timeout 150 --log "$d/relocate-$arm-$layout.rpt" || break 2
+  done
+done
+for layout in 2 1; do
+  python3 "$p/run.py" unstuck --case relocate_bypass --cycles "$layout" --window 42 --timeout 150 --log "$d/relocate-repeat-$layout.rpt" || break
+done
+python3 "$p/records.py" "$d"/relocate-*.rpt
+python3 "$p/unstuck/summarize.py" "$d"/relocate-*.rpt > "$d/relocate.csv"
+```
+
+Eight clean missions, four enabled (two trace, two plain) and four bypass (two per layout, including a repeat each after an anomalous early relocation). All eight open controls reached. No permanently enclosed actor reached. In all 24 placements the command and readiness immediately after the position change matched the reading immediately before it.
+
+- **Late placement, original order only.** With the helper, all four still had the matching unready MOVE. All four reached the goal in another 14.60–16.59 s. In both traces the helper had retried five times before relocation. In the east it issued no further long-distance retry. In the west it issued one more before motion. This does not establish which individual retries were necessary.
+- Bypassed, all four had cleared the order and sampled ready by 13.11 s. All four stayed exactly 31 m short after relocation. All eight late controls with an explicit reissue reached, including both repeats on bypass. Thus there was somewhere to go. Renewal made a difference when the escape came after the original order would otherwise have expired.
+- **Early placement.** All four enabled and three of four bypassed reached. The fourth, first west bypass, retained a matching plan through a jump from 31.00 to 39.00 m short between samples just 0.066 s apart, with reported speed 40.07 m/s. It then lost the command. Both layout repeats reached. Across the other 23 placements the largest sampled change in range to start or destination after placement was 2.02 m and maximum sampled speed 5.06 m/s or less. Keep the anomaly in the denominator. This artificial manipulation can produce large corrections. There is no clean early benefit here.
+
+The late result shows value in preserving an order in this fixture. It does not demonstrate that recurring resets clear real obstructions, that a mission wanted the old order preserved across relocation or that the actor would have recovered unaided.
+
+## Implications
+
+For a [mission compatibility trial](../decision_roadmap.md#4-supporting-work), compare continuing the current plan with a **bounded retry of the same still-authorised destination**. Require evidence over time that a sufficiently distant order has stopped making progress. A new plan or renewed progress should clear that evidence. Continue to respect the owner, holds, manual locks, leader and waypoint state. Exclude sentinel distance and unconfirmed or superseded orders. Neither one frame of deferral nor a correct plan alone covers the observed losses. The existing hand-back exception still has independent value.
+
+Keep regressions for both sides of the trade. Dispatch short orders under ordinary scheduling close to a check, check the original waypoint and held release, count command traffic on blocked starts, and verify that a long stall which becomes traversable can still finish. Treat the late relocation as a diagnostic. A release candidate still needs a naturally clearing obstacle, human mission play and MP ownership changes. None of these runs estimates a safe delay, the cost of pathfinding, or a population frequency.
+
 ## Resume
 
-Twenty clean missions. Ordinary scheduling confirmed the short-order risk and blocked starts exercised the retry loop. Next distinguish retained intent from futile renewal by relocating a stalled actor to open ground. Check the earlier-member branch independently. No temporary runtime edits.
+Twenty-eight clean missions. Renewal preserved intent on the diagnostic late relocation. Next measure the earlier-member branch on a real subordinate's individual order and finish the focused stock check. No temporary runtime edits.

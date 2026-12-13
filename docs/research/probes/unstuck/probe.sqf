@@ -3,7 +3,8 @@
 if (_hc || { _mode != "normal" } || { !(call BCR_clearStock) }) exitWith { false };
 private _parts = _case splitString "_";
 private _timing = _parts select 0 == "timing";
-private _block = _parts select 0 == "block";
+private _relocate = _parts select 0 == "relocate";
+private _block = _parts select 0 == "block" || _relocate;
 BCR_arm = _parts select -1;
 if (count _parts != ([1, 2] select (_timing || _block))) exitWith { false };
 if !(BCR_arm in ["observe", "trace", "plain", "bypass"]) exitWith { false };
@@ -31,11 +32,14 @@ if (_timing) then {
 if (_block) then {
 	_catalog = [["open", 42], ["box", 42], ["gate", 42], ["manual", 42], ["gap", 42], ["late", 42]];
 };
+if (_relocate) then {
+	_catalog = [["open", 42], ["box", 42], ["earlyPut", 42], ["latePut", 42], ["reorder", 42]];
+};
 if (BCR_sign < 0) then { reverse _catalog };
 if (_timing) then { _catalog insert [0, [["clock", 0, 0]]] };
 private _items = [];
 private _doors = [];
-private _blocked = ["ring", "farRing", "box", "gate", "manual", "late"];
+private _blocked = ["ring", "farRing", "box", "gate", "manual", "late", "earlyPut", "latePut", "reorder"];
 {
 	_x params ["_label", "_dist"];
 	private _i = _forEachIndex;
@@ -184,6 +188,7 @@ switch (true) do {
 			_pending isEqualTo []
 		};
 	};
+	case _relocate: { call compile preprocessFileLineNumbers "relocate.sqf" };
 	case _block: { call compile preprocessFileLineNumbers "block.sqf" };
 	default { call compile preprocessFileLineNumbers "orders.sqf" };
 };

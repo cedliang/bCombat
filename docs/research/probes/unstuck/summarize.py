@@ -21,7 +21,7 @@ def summarize(path):
     mode, case, window, layout, hc = meta["params"]
     arm = case.split("_")[-1]
     timing = case.startswith("timing_")
-    block = case.startswith("block_")
+    block = case.startswith(("block_", "relocate_"))
     assert arm in {"observe", "trace", "plain", "bypass"}
     assert meta["topic"] == "unstuck" and mode == "normal" and not hc
     assert meta["baseline"] == "527e4d969801b751566ffc311f150317ab97b534"
@@ -49,7 +49,7 @@ def summarize(path):
         assert any(r[2] == "holding" for r in release_log)
     for label, lane in lanes.items():
         assert lane[6:10] == [2, "COMBAT", "BLUE", True] and lane[10] < 0.3
-        assert (lane[4] <= 0.01 if label in ["ring", "farRing", "box", "gate", "manual", "late"] else lane[4] >= 0.9)
+        assert (lane[4] <= 0.01 if label in ["ring", "farRing", "box", "gate", "manual", "late", "earlyPut", "latePut", "reorder"] else lane[4] >= 0.9)
         log = [Sample(*r) for r in rows if r[0] == label]
         if label == "clock":
             assert all(r.walked < 0.4 for r in log)
@@ -93,6 +93,15 @@ def summarize(path):
             assert abs(door.time - start.time - (19 if label == "late" else 9)) < 0.2
             if label == "manual":
                 assert abs(only(r.time for r in ss if r.event == "manual") - start.time - 11.5) < 0.2
+        put = label in {"earlyPut", "latePut", "reorder"}
+        if put:
+            before = only(r for r in ss if r.event == "beforePut")
+            after = only(r for r in ss if r.event == "afterPut")
+            path_after = ss[ss.index(after):]
+            assert abs(before.time - start.time - (9 if label == "earlyPut" else 19)) < 0.2
+            assert after.extra[0] >= 0.9 and after.extra[1] < 0.1 and abs(after.left - 31) < 0.1
+            if label == "reorder":
+                assert abs(only(r.time for r in ss if r.event == "manual") - start.time - 21) < 0.2
         sites = [r for r in ss if r.event == "site"]
         assert arm == "trace" or not sites
         assert all(r.leader and r.speed == 0 and not r.held for r in sites)
@@ -128,6 +137,17 @@ def summarize(path):
                       move_site=sum(r.command == "MOVE" for r in sites) if arm == "trace" else "",
                       first_site=next((r.extra[0] for r in sites if r.frame <= exits[0].frame), ""),
                       **{k: count[k] if arm == "trace" else "" for k in ["member", "retry", "sentinel", "near"]},
+                      pre_put=before.command if put else "", post_put=after.command if put else "",
+                      pre_left=before.left if put else "",
+                      post_speed_max=max(r.speed for r in path_after) if put else "",
+                      post_range_jump=max(max(abs(r.left - q.left), abs(r.walked - q.walked))
+                                          for r, q in zip(path_after, path_after[1:])) if put else "",
+                      post_arrival_s=next((round(r.time - after.time, 3) for r in path_after
+                                           if r.left < 1.5), "") if put else "",
+                      post_moves=sum(r.event == "cmd" and r.extra[0] == "MOVE"
+                                     for r in path_after) if put else "",
+                      retry_before=sum(r.event == "site" and r.extra[0] == "retry"
+                                       for r in ss[:ss.index(before)]) if put and arm == "trace" else "",
                       open_left=door.left if label in {"gate", "manual", "late"} else "",
                       open_command=door.command if label in {"gate", "manual", "late"} else "",
                       ready_s=elapsed(lambda r: r.event == "sample" and r.ready and r.frame > post.frame),

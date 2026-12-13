@@ -15,13 +15,13 @@ def trace():
     start = 0
     for command, tag in [("doFollow _follow", "member"), ("doMove _destPos", "retry"),
                          ("doFollow _fl", "sentinel"), ("doFollow _fl", "near")]:
-        pos = observed.index(f"_unit {command};", start)
-        hook = f'[_unit, "site", ["{tag}", {command.split()[-1]} isEqualTo _unit]] call BCR_snapshot; '
-        if tag == "retry":
-            hook = '[_unit, "site", ["retry", false]] call BCR_snapshot; '
+        site = f"_unit {command};"
+        pos = observed.index(site, start)
+        same = "false" if tag == "retry" else f"{command.split()[-1]} isEqualTo _unit"
+        hook = f'[_unit, "site", ["{tag}", {same}]] call BCR_snapshot; '
         hooks.append(hook)
         observed = observed[:pos] + hook + observed[pos:]
-        start = pos + len(hook) + len(command) + 7
+        start = pos + len(hook) + len(site)
     stripped = observed
     for hook in hooks:
         stripped = stripped.replace(hook, "")
