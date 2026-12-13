@@ -1,5 +1,7 @@
 # bCombat Modernization & Refactor Roadmap
 
+> **Historical refactor record.** See the [decision roadmap](decision_roadmap.md) for current work, the [project guide](../AGENTS.md) for current policy and the [test guide](../tools/AGENTS.md#manual-release-matrix) for release checks.
+
 > **Baseline & Progress**: Calibrated against `master` (`8465095` mod code, `c3a40b1` headless test harness); **all of Phase 1 (P0 Foundation — R1–R7)** plus **R8–R11 & R13** are complete and merged to `master`, and **R12** (`0602113`) is complete on `refactor_r12` (completing all of **Phase 2 / P1**). Every refactor is structured as cohesive, reviewable PRs with clear responsibilities and full compatibility across **SP, Hosted Server, Dedicated Server, Clients, Headless Clients (HC), Zeus/Curator, and JIP**.
 
 ---

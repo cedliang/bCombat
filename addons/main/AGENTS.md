@@ -21,6 +21,8 @@ All libraries are plain SQF files that define global `bcombat_fnc_*` code variab
 | `lib/grenades.sqf` | Throw eligibility and queuing |
 | `lib/cqb.sqf` | CQB radar |
 | `lib/event_handlers.sqf` | `FiredMan`, `Hit`, `Suppressed` handlers |
+| `lib/grenade_evade.sqf` | Temporary release of bCombat restrictions for native grenade evasion |
+| `lib/hop.sqf` | Experimental direct cover hops, clearance and return to normal movement |
 | `lib/suppression.sqf` | Incoming-fire reactions, suppression PFH, recovery, stance resolver |
 | `lib/fsm.sqf` | Danger-queue processing, suppression accumulate/react |
 | `lib/task.sqf` | Task registry (`fire`, `move_to_cover`, `throw`, `peek`), priorities, cleanup, rejoin |
@@ -30,6 +32,12 @@ All libraries are plain SQF files that define global `bcombat_fnc_*` code variab
 | `lib/maintenance.sqf` | Periodic sweep (chase, CQB radar spawn, combat actions, halt posture, initiative) |
 
 Put new code in the domain that owns it. Do not create grab-bag files such as `common.sqf`; one was deliberately decomposed.
+
+## Changing a decision
+
+Use the [decision model](../../docs/decision_roadmap.md#1-decision-model) when extending or unifying behaviour. Characterise what the existing callers do before changing their ranking. For each new alternative, test a case where it should win, a case where it should lose and a mandatory constraint that excludes it.
+
+Keep candidate evaluation free of commands, new claims, reservations and action cooldowns. Charge expensive probes to a bounded budget. Recheck pruning bounds, stable ties, cached decisions and fallback validity when adding a score term or rival. Revalidate permissions at dispatch. Use task priority for preemption and the existing owner for release. Record changes to issuers and retained state in the [command inventory](../../docs/command_ownership.md).
 
 ## Hard invariants (violations are bugs)
 
@@ -79,7 +87,7 @@ Put new code in the domain that owns it. Do not create grab-bag files such as `c
 ## Settings (`config.sqf`)
 
 - Gameplay settings use `isGlobal = 1`. Machine-local diagnostics use `isGlobal = 0` with headless-safe defaults.
-- Keep existing `bcombat_*` names stable. If you remove or rename a setting, note it in `changelog.txt`/`readme.md` and remove leftover references.
+- Follow the [root pre-2.0 policy](../../AGENTS.md#3-workflow-for-any-change). Document setting renames and removals in `changelog.txt` and `readme.md`, update tests and remove leftover references.
 - Scalar settings that feed legacy array globals must be synced both in their change callback and in `XEH_preInit.sqf`.
 - Prefer fewer, intent-named settings. Experimental behaviour ships opt-in, labelled `Experimental:`.
 

@@ -1,6 +1,6 @@
 # bCombat command & claim ownership inventory — December 2026
 
-> **Status**: reference for B3a (`checkpoint_roadmap_2026_12.md`, Theme B). Update it whenever you add, move or remove a command that changes a unit, or a record that keeps engine state after its task has ended.
+> **Maintained reference.** Consult the relevant entries when planning a change under the [decision roadmap](decision_roadmap.md). Update the inventory whenever a command issuer, resource claim, retained state or cleanup path changes. The initial audit and gap analysis below describe the original baseline. Check later notes and current code before treating an old gap as open.
 >
 > **Baseline**: `master` @ `aaefa23`. Line numbers refer to that commit.
 >

@@ -6,7 +6,7 @@ More specific guides live next to the code:
 
 - [`addons/main/AGENTS.md`](addons/main/AGENTS.md): SQF conventions, locality, AI-state ownership, hot paths.
 - [`tools/AGENTS.md`](tools/AGENTS.md): the headless test harness and how to write tests.
-- [`docs/AGENTS.md`](docs/AGENTS.md): roadmaps and how to keep them truthful.
+- [Decision roadmap](docs/decision_roadmap.md) and [planning guide](docs/AGENTS.md) for current priorities, implementation records and handoffs. Earlier roadmaps are archives.
 
 ---
 
@@ -21,7 +21,7 @@ More specific guides live next to the code:
 - changing group `setSpeedMode`, `enableAttack`, `setFormation`, skills or loadouts, or world settings (fatigue and similar)
 - anything that cheats: `setAnimSpeedCoef`, `HandleDamage` caps, reading the ground-truth position of an enemy the soldier has not perceived
 
-**Guiding principles**, from `docs/tactical_roadmap.md` §1 and `docs/checkpoint_roadmap_2026_12.md` §3:
+**Guiding principles**
 
 1. **Mission tangentiality.** Missions, Eden, Zeus and frameworks (Antistasi, Liberation, campaigns) own the unit. bCombat yields to `disableAI` locks (`PATH`, `MOVE`, `AUTOCOMBAT`, `COVER`, `SUPPRESSION`, `FIREWEAPON`, `HEARING`, …), to waypoint semantics (`HOLD`/`GUARD`/`SENTRY`/`GET IN`…), to player orders (`STOP`, `Move`, return-to-formation), to hold-fire combat modes, to mission `doStop` and `forceSpeed`, and to `captive`/`fleeing`/incapacitated states. When in doubt, do less.
 2. **Perceived knowledge only.** Decisions use `targetKnowledge`, `getHideFrom`, `knowsAbout`, `checkVisibility` and incoming-fire cues. Never use the position of an enemy the unit has not perceived.
@@ -29,6 +29,7 @@ More specific guides live next to the code:
 4. **Orders > formation > initiative.** Every repositioning feature respects one leash hierarchy: explicit orders first, then the formation slot or waypoint area, then the soldier's own initiative.
 5. **Decide once, act decisively.** Avoid per-event dice rolls and self-cancelling commands (`doFollow` fighting `doStop`, re-issued `doMove`). Use persistent state and hysteresis. Exactly one controller owns a unit's actions at any moment.
 6. **Measure the qualitative.** A behaviour change ships with a test or scenario that shows the intended outcome. Write playtest observations down.
+7. **Compare eligible alternatives together.** For a soldier with competing choices, build one perceived situation and use a common utility comparison, including continuing the current action. Keep permissions hard. Task priority governs interruption. Commit the winner through the existing owner and explain any difference between the choice and what actually ran. See the [decision model](docs/decision_roadmap.md#1-decision-model).
 
 ---
 
@@ -44,7 +45,7 @@ More specific guides live next to the code:
 | `addons/main/fsm/danger.fsm` | Thin danger FSM that delegates to `lib/fsm.sqf` |
 | `tools/run_tests.py`, `tools/test_harness/` | Docker dedicated-server + HC test harness |
 | `.agents/skills/bcombat-testing/SKILL.md` | **Load this before verifying anything** |
-| `docs/` | Roadmaps (living plans; see `docs/AGENTS.md`) |
+| `docs/` | Active decision roadmap, implementation records in `plans/`, command inventory and historical references |
 
 Build: `hemtt check && hemtt build --no-bin` (HEMTT ≥ 1.22; PBO prefix `x\bcombat\addons\main`).
 
@@ -52,18 +53,18 @@ Build: `hemtt check && hemtt build --no-bin` (HEMTT ≥ 1.22; PBO prefix `x\bcom
 
 ## 3. Workflow for any change
 
-1. **Locate the roadmap item** the work belongs to (`docs/checkpoint_roadmap_2026_12.md` is the current menu). If there is none, say so and describe the gap.
-2. **Plan before coding** for anything behavioural. State the trigger, the decision, the commands issued, how the unit returns to engine control, which guards apply (locality, mission locks, player orders), and how it will be tested. Roadmap items are deliberately not blueprints, so expect to fill gaps.
+1. **Start from the [decision roadmap](docs/decision_roadmap.md)** for architecture and behaviour work. Read the relevant item and linked plan, then verify the premise against the checkout. Describe any gap for unlisted work. Consult historical documents only when needed.
+2. **Plan before coding** for anything behavioural. Follow [the planning guide](docs/AGENTS.md). A small fix can use an inline plan. For roadmap implementation, cross-module behaviour or multi-session development, create or update a linked record in `docs/plans/`. Cover the trigger, alternatives, guards, ownership, commands, release and verification.
 3. **Keep mechanical and behavioural changes in separate commits or PRs.** Pure refactors must not change behaviour. An optimisation that changes semantics (for example which objects count as cover) is a behaviour change.
-4. **Verify** with the tiers in `.agents/skills/bcombat-testing/SKILL.md`:
+4. **Verify** using the [testing skill](.agents/skills/bcombat-testing/SKILL.md). For documentation-only changes check links, references, consistency and `git diff --check`. For code changes run all three tiers.
    - Tier 1: `hemtt check`, `hemtt build --no-bin`.
    - Tier 2: `python3 tools/run_tests.py self-test`.
    - Tier 3: `python3 tools/run_tests.py --hc -j auto`.
 
-   A run passes only with **zero RPT script errors** and `test_hc_locality` passing. Add or extend a VR test for every behaviour or invariant you touch.
+   A run passes only with **zero RPT script errors or warnings** and `test_hc_locality` passing. Add or extend a VR test for every behaviour or invariant you touch.
    - For a behaviour change, also compare against master with `python3 tools/run_tests.py ab --base master --head .` and add or extend a benchmark when none covers the behaviour (see `tools/AGENTS.md`).
-5. **Update the docs** after the change: mark the roadmap item's status, record what was *actually* implemented and any deviations, and update `readme.md` and settings descriptions when the user-facing surface changes.
-6. **Report honestly**: what was verified automatically, what still needs a human playtest (UI, feel, SP and hosted MP; see the manual release matrix in `docs/refactor_roadmap.md` §2), and any engine facts you could not confirm.
+5. **Update the record.** Keep detailed design, evidence and remaining work with the implementation plan. Leave only the current state, outcome and link in the roadmap. Update [command ownership](docs/command_ownership.md) for changed issuers or cleanup, and the README, changelog and settings descriptions for user-facing changes.
+6. **Report honestly.** Distinguish automated results, human playtest observations and open checks. See the [manual release matrix](tools/AGENTS.md#manual-release-matrix). Mark engine facts you could not confirm.
 
 Branches follow the existing pattern (`new_horizons_tN`, `refactor_rN`, descriptive `snake_case`). Do not commit, push or merge unless asked.
 

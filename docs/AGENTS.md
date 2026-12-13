@@ -1,39 +1,40 @@
-# AGENTS.md — `docs/` (roadmaps)
+# bCombat planning and documentation
 
-The roadmaps are the project's working memory. Agents implement from them and must leave them accurate.
+Start with the [project charter and workflow](../AGENTS.md). The [decision roadmap](decision_roadmap.md) is the **only active roadmap**. Read its opening, the decision model and the relevant item. Follow a linked plan if one exists. Check the current code before relying on a past diagnosis. Consult an archive only for a specific question.
 
-## What each document is
+## Where information belongs
 
-| Document | Role |
+| Question | Authoritative place |
 | --- | --- |
-| `refactor_roadmap.md` | **Historical, complete** (R1–R15). Still authoritative for its locked-in decisions (§1) and the manual release matrix (§2). Do not add new work here |
-| `tactical_roadmap.md` | **T1–T12.** The charter (§1) still governs. T1–T6, T8 and T9 are done; T7 is opt-in experimental. Remaining items were re-dispositioned by the checkpoint roadmap |
-| `checkpoint_roadmap_2026_12.md` | **Current menu** (themes A–H plus W and untriaged U items). Items are candidates. Each one gets an implementation-planning pass before code. §0.1 is the status table; keep it current |
-| `command_ownership.md` | **Reference inventory** of every command bCombat issues to a unit, who issues it, what undoes it, and which records keep engine state after a task ends. Input for B3a. Update it when you add, move or remove such a command |
-| `gameplay_modernisation_roadmap.md` | A separately authored alternative roadmap, **reconciled and now historical** (December 2026, checkpoint roadmap §9). Read it for reasoning and test scenes; do not plan from it or update it |
+| What is in scope and how do we work? | [Root guide](../AGENTS.md), [addon invariants](../addons/main/AGENTS.md) and [test guide](../tools/AGENTS.md) |
+| Which decision needs improving next, and why? | [Decision roadmap](decision_roadmap.md). Keep priority, current state, expected outcome, dependencies, scope and the evidence needed to proceed. |
+| What did we decide, implement and observe for this change? | One record under `docs/plans/` for substantial work. Use the [template](plans/_template.md). Older records such as the [v1.25 cover plan](cover_decision_implementation_plan.md) stay at their original paths. |
+| Who issues a command, owns the state and gives it back? | [Command inventory](command_ownership.md). Update the relevant entry alongside changes to issuers, claims, overrides, release or locality cleanup. |
+| What do players and mission makers need to know? | [README](../readme.md), [setting descriptions](../addons/main/config.sqf) and [changelog](../changelog.txt). Put player-visible changes under Unreleased until the release pass. |
 
-## When implementing a roadmap item
+## Choose the smallest useful record
 
-1. Before planning, audit the item against the current code. Items describe the code when they were written, and later work often closes part of one in passing (A2 in December 2026: most of it had landed through T9, the evasive-cover work, A1, A3 and A8 before it was started). Check each claim and file reference in the item, `changelog.txt` and the item's row in §0.1, and write down what is already done before you scope what is left.
-2. Before coding, write a short plan covering the problem, approach, guards, test plan, the *verify* engine facts you resolved and how. Put it in the PR description or as a sub-section under the item.
-3. After merging, update the item in place:
-   - set a status marker (✅ Done / ⚠️ Opt-in experimental / ⏳ Pending / ❌ Dropped)
-   - name the tests that cover it
-   - add a short **Implemented** list describing what was *actually* built, including deviations and anything deferred
-   - leave the original proposal text readable or summarised, so the reasoning stays visible
-4. Update the summary or checkpoint tables (including §0.1) and any sequencing notes that the change invalidates.
-5. When an item is dropped or superseded, say why and point to its replacement. Do not delete it silently.
+- **Documentation, tooling or purely mechanical work** can usually use the change description and normal verification. A roadmap entry is unnecessary unless it changes priorities or a design decision.
+- **A contained behavioural fix** still needs a short plan before coding. Record the failure, intended change, ownership and verification in the discussion, PR or an existing related plan. Add the regression test. Promote it to a file if the work grows or the next agent needs a handoff.
+- **A roadmap implementation, new behaviour spanning modules or a multi-session change** gets one named plan before coding. Copy [`plans/_template.md`](plans/_template.md) to `docs/plans/<descriptive_name>.md`. Use a stable name such as `smoke_and_cover.md`. Link it from the relevant roadmap item and link back. Reuse the record through review, corrective work, playtest and release. Omit irrelevant sections.
 
-## Writing style for roadmap items
+For an unlisted request, say where it fits or describe the gap. A legitimate mission regression can take priority immediately. Do not invent a roadmap code, a dependency or a separate approval step to proceed with authorised work.
 
-- Write for the next agent:
-  - problem with file and line references
-  - proposal
-  - native engine hooks
-  - feasibility and risks
-  - size, impact and confidence
-  - dependencies
-  - how to verify it
-- Keep three kinds of statement visibly distinct: facts confirmed in code or engine, expectations, and engine claims marked *verify*.
-- Be candid about trade-offs and about where an approach failed in play. "Mixed results in playtest" is useful information.
-- Respect the charter and anti-goals in `tactical_roadmap.md` §1 and `checkpoint_roadmap_2026_12.md` §3/§6. Proposals that cross them must say so explicitly.
+## From proposal to release
+
+1. **Audit.** Record the starting ref. Reproduce the issue or identify a measurable question. Read the entry points, guards, existing tests and changelog. Check for work already landed. Distinguish observations in code, observations in play, hypotheses and engine claims that still need verification. Use probes where a design depends on an uncertain engine fact.
+2. **Design.** Describe the choice in a concrete scene, including the current action. Identify hard permissions, scored preferences, evidence, costs and the executor. Explain who owns any change and how it ends. Name the smallest experiment that could disprove the idea. Record unresolved maintainer choices only where they affect a real decision.
+3. **Implement in reviewable steps.** Isolate characterisation and mechanical extraction from behaviour changes. For each step give the relevant functions, expected effect and check. Keep plans current when evidence changes the design. Preserve the reason an alternative was rejected if a future agent might repeat it. Keep a short handoff with the last verified state and next action when interrupted.
+4. **Verify and review.** Follow the [testing skill](../.agents/skills/bcombat-testing/SKILL.md) and [test guide](../tools/AGENTS.md). Keep the decisive results, refs, repeat counts, noise, failures, unresolved checks and actual playtest observations in the plan. A local report ID alone will not survive a new worktree. Review the change against its stated goal, including fallback paths, command ownership and costs. Separate an implementation failure from a limitation in the evidence.
+5. **Close.** Replace the handoff with what shipped, deviations, remaining limits and release or merge reference. Update the command inventory and player-facing docs where relevant. Compress the roadmap item to a short outcome, any real open work and a link to the record. Refresh the baseline and next recommendation. If an idea is deferred or dropped, give the reason and what evidence could change it. Leave the implementation record at its linked path.
+
+## Keep the roadmap small
+
+- The opening table records priority and state. Use **Proposed**, **Next**, **Planned**, **In progress**, **Awaiting playtest**, **Merged** or **Released** as applicable. Skip states that add no information. A plan on a branch describes that branch. Only claim a merge or release with a corresponding ref. Record experimental defaults separately from completion.
+- Give new work a stable identifier. Reorder the table without renumbering items or breaking anchors. A code belongs in documentation only. Prefer function names and file links over line numbers. Pin the ref for historical results.
+- Update the relevant paragraph in place. Keep detailed algorithms, traces, benchmark tables, commit lists and dated progress in the plan. Replace obsolete instructions and clearly label a superseded approach if it matters to the reasoning.
+- Aim for roughly 4,000–6,000 words or fewer. If history starts obscuring the next decision, shorten completed entries first. At a change of architectural direction, carry forward only live work, explicit deferrals and unresolved decisions. Preserve the old file in place, mark it historical and update all active entry points together.
+
+## Historical references
+
+The [December checkpoint](checkpoint_roadmap_2026_12.md) retains the engine probes, failed approaches and release history through 1.25. The [tactical](tactical_roadmap.md), [refactor](refactor_roadmap.md) and [gameplay modernisation](gameplay_modernisation_roadmap.md) roadmaps preserve earlier design rationale. Keep their paths and historical evidence intact. Do not resume their queues, copy old line references into new plans or maintain parallel status tables. Current instructions govern naming, testing and release checks.

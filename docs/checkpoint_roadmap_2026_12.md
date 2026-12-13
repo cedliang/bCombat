@@ -1,12 +1,12 @@
 # bCombat Checkpoint & Roadmap — December 2026
 
-> **Status**: living document, a menu of options rather than a fixed plan. Every item is a candidate. Before any code is written, an implementation agent should run a planning pass on the item, confirm the engine facts marked *verify*, and then decide its scope.
+> **Archived after v1.25 · 13 December 2026.** Start new work from the [decision roadmap](decision_roadmap.md). This document preserves earlier proposals, engine probes, implementation notes and benchmark results. The queues and handoff instructions below are historical.
 >
-> **Baseline**: `master` @ `becb053`, with `T9` (branch `new_horizons_t9`, `f6671f7`) counted as done. Engine floor: **Arma 3 2.22**. CBA 3.20.
+> **Review baseline** — v1.25, `master` at `527e4d9`, 13 December 2026. See §0.1 for release status and [§5](#5-one-possible-sequencing) for the review that informed the new roadmap. The original checkpoint used `becb053` plus T9 (`f6671f7`). The project targets Arma 3 2.22 and CBA 3.20.
 >
-> **Independence note**: this was written from the code, the game's own config, the 2.22 server binary and official changelogs. I did not read `docs/gameplay_modernisation_roadmap.md` or the `evasive_cover_changes` branch, so any overlap is coincidental, and so are any contradictions.
+> **History** — The original author drew on the code, game config, 2.22 server binary and changelogs independently of the gameplay modernisation roadmap. §9 records the later reconciliation.
 >
-> **Truth pass (5 December 2026, after 1.22, `master` @ `d25a065`)**: every item's status was checked against the code, `changelog.txt` and the git history. §0.1 says where each item stands, and stale status lines were corrected in place. §0–§2 still describe the code at the checkpoint (`becb053`, after 1.19 and before 1.20) unless a note says otherwise. §9 reconciles `gameplay_modernisation_roadmap.md` with this menu.
+> **How to read the history** — The 5 December audit covered 1.22. The 1.25 review updates the active priorities and selected implementation notes. §§1–2, the original proposals in §4 and the table in §9 retain earlier assumptions. Use function names to find current code.
 
 **Legend** used on every item:
 
@@ -18,7 +18,12 @@
 
 ## 0. TL;DR
 
-*This TL;DR describes the code at the checkpoint (after 1.19). Where it stands on `master` (post-1.22, December 2026): point 1 no longer holds — the speed, distance and dice gates are gone, hits and halts trigger cover, the hold follows the threat, and cover is searched before smoke (T9, the evasive-cover work, A1, A3, A5, A8). In point 4, C1's fire-pause rethink and C2's random dispatch sleep are now on `master`; the 2.5 s throw freeze (F1) is fixed (released in 1.24), while blind evade sprints (C2), and engine Layer 1/2 movement holds under close fire (C3) remain open. Points 2, 3 and 5 still hold, except that `CommandChanged` now ends a cover hold (B3a), `Suppressed` is the only bullet sensor (T9, then B1, released in 1.24), and G1 (`HEARING`/`ignoreTarget`) is on `master`. The build-against-build half of point 6 exists (H1). §0.1 has the item-by-item status.*
+**At 1.25**, a soldier under fire can weigh staying, continuing, pressing on and individual cover spots together. The opt-in Contact Cover pilot uses the same comparison. The soldier can be alert without being suppressed. Ownership, movement recovery and release already have working implementations.
+
+**Which options still win by call order?** Smoke can replace a scored move. A halt move can take the soldier before initiative gets a say. The danger queue can select an event before checking whether it offers a usable contact. §5 proposes addressing these at their existing decision points. No scheduler rewrite is required.
+
+<details>
+<summary>Original diagnosis after 1.19, retained for context. Sections 1 and 2 also describe that checkpoint.</summary>
 
 1. **Cover today is purely reactive and narrowly triggered.** Only close bullets can trigger it, and only when the shooter is more than 25 m away and, if the shooter is known, the soldier is moving slower than 3 m/s and a dice roll on accumulated suppression passes. Cover is then held for 3–6 s (12 s at most) before the soldier runs back to formation. Explosions, hits, sightings and halts never trigger cover. Smoke and cover are mutually exclusive purely because of call order. **Theme A** rebuilds cover around three *intents*: **Evade**, **Fight**, **Hold**.
 2. **The engine already has a combat-cover system that bCombat ignores.** The game config contains a native `CfgFSMs >> Formation` FSM. In `COMBAT` it moves formation members cover-to-cover (`searchPath`, `coverReached`, `formationProvideCover`, `formationHideInCover`). Leaders apparently do not search for cover in it (`searchPath {0, 0}`). bCombat should coexist with it, read it, and optionally tune it (**A9**). For "what happens with no movement command", the answer is `formationPosition`-anchored cover (**A5**).
@@ -27,11 +32,13 @@
 5. **Morale needs two channels.** Seeing the enemy for the first time currently applies a 25 % *suppression* penalty, which lowers accuracy against the target just spotted. Contact should raise **alertness**, which changes posture and drives pre-emptive cover. Only incoming fire should **suppress**, which affects accuracy and pins the soldier (**D1**).
 6. **Measure the qualitative.** Use an A/B "arena" in the existing Docker harness: bCombat on one side, vanilla on the other, with `bcombat_allowed_sides`. Track time-to-cover, exposure under fire, stalls and casualties, so every behaviour change has evidence behind it (**H1**).
 
+</details>
+
 ### 0.1 Status through 1.25
 
 The maintainer reported a successful playtest of `codex/unified_cover_decision` (`e6d2c1b`) on 13 December 2026. Version 1.25 includes the cover and alertness changes below. Contact Cover remains experimental and disabled by default.
 
-Original audit checked against `master` @ `d25a065` (release 1.22): the code, `changelog.txt` and the git history. Release numbers are from the changelog. Line references are to 1.22. Keep this table current when an item's status changes (`docs/AGENTS.md`).
+The original audit used `d25a065` (1.22). Older file and line references belong to their respective builds. This table ends at 1.25.
 
 | Item | Status | What is left, or where it lives |
 | --- | --- | --- |
@@ -40,20 +47,20 @@ Original audit checked against `master` @ `d25a065` (release 1.22): the code, `c
 | A3 Fire bearing | ✅ Released in 1.22 | — |
 | A4 Pre-emptive Fight cover | ⚠️ Opt-in pilot released in 1.25 | Moving AI-led formation members in COMBAT only. Leave disabled. Current-pose protection is checked before route and engagement scoring and again on arrival. §8 Q1 remains open |
 | A5 Halt posture | ✅ Released in 1.22 | `bcombat_fnc_leash_area` is the shared leash helper |
-| A6 Smoke as a movement enabler | ⏳ Partly done (1.20; Wave 1 sweep released in 1.23) | Cover is searched first. Smoke is thrown only when there is no cover answer, or for a run longer than 14 m. The sweep fixed the inverted morale roll and dropped the `sunOrMoon` gate. Open: the throw → dash sequence |
+| A6 Smoke as a movement enabler | ⏳ Partial (1.20 and 1.23) | Cover is considered first. Two smoke paths remain outside B4. The long-run override uses distance over 14 m even when A7 measured shelter. No follow-on move is committed. See §5 |
 | A7 Route exposure | ✅ Bounded shared scoring released in 1.25 | A `path` term in the cover score, priced on the solver's finalists from rays along the straight run: sheltered metres cost less, open ground scores as before. The solver prunes by attainable utility and reserves engagement checks for clear lanes. The near-the-enemy cost was dropped (clashed with A12). `test_cover_path`, `bench_route_exposure`. Open: `calculatePath` routes and reachability, smoke on exposed runs (A6) |
 | A8 Threat-driven hold & covered rejoin | ✅ Released in 1.22 (hand-back `STOP` fixes in 1.23) | Fixed in 1.23: hand-back to a squadmate holding cover and `ATTACK` stacked over a cover `STOP` no longer strand soldiers in `STOP` (`command_ownership.md` §4.8) |
 | A9 Native Formation FSM | ⏳ Open (experimental) | §8 Q4 |
 | A10 Player-led squads | ✅ Halt cover released in 1.22 (default off). ✅ Auto-targeting released in 1.24 (`131beff`, from `combat_mode_consolidation`) | `131beff` adds opt-out `bcombat_allow_player_group_targeting` (default on; preserves live player `~2 Target` and `STOP` orders) so `RED` (*Engage at Will*) player squads auto-target cleanly instead of leaking from `bcombat_fnc_suppress`; renames halt cover to `bcombat_allow_player_group_halt_cover`. Order-aware Engage-at-Will movement refinements still wait on B6 |
-| A11 Cover caching | ⏳ Open | — |
+| A11 Cover caching | ⏳ Partial in 1.25 | Bounded scoring, early exits and one-second per-soldier reuse with a protection check. Profile before sharing geometry or deferring a reaction |
 | A12 Cover during engine `ATTACK` | ✅ Core released in 1.24. Detour-aware follow-up released in 1.25 | Part 1: cover moves run as `moveTo` under `ATTACK` and are no longer aborted by it; halt cover takes stalled attackers. Part 2: `lib/utility.sqf` scores stay / continue / press / cover for every soldier under fire, with the advance drive (`ATTACK`, planned move), pressure (suppression, hit), boldness and alertness as inputs. Follow-ups: cover-to-cover bounding. An observed replacement can retry during startup. Giving up still requires sustained displacement under a changed plan. A confirmed loss can prompt one new reactive decision |
 | B1 `Suppressed` as the only bullet sensor | ✅ Released in 1.24 after a joint playtest with A12 part 2, F1 and F2 | Cause 9 is ignored in the danger queue; grenade `Suppressed` events go to F2. See B1's status |
 | B2 Retire the `danger.fsm` override | ⏳ Open | The override is at `config.cpp:40`. §8 Q3 |
 | B3a Action ownership | ✅ Steps 1–2 released in 1.21 | One manual check is left: that `CommandChanged` fires for a player-led group on the player's machine |
 | B3b Scheduler | ⏳ Deferred until H5 shows a need | — |
-| B4 Arbiter | ✅ Shared cover comparison released in 1.25 | `lib/utility.sqf`: one scored cover decision (stay / continue / press / cover) with hysteresis, bounded searches, one-second reuse of verified protection and a shortcut for a certain winner, logged with its scores. Halt cover, initiative, smoke and throws are still separate entry points |
+| B4 Arbiter | ⏳ Cover comparison released in 1.25 | Reactive cover, requests and the A4 pilot share the comparison. Halt shares destination scoring. Smoke, return fire, initiative and other throws still have separate policies. See §5 |
 | B5 Network-free hearing | ⏳ Open | D1's background-gunfire follow-up added the loudness helper (`bcombat_fnc_ammo_loudness`, `audibleFire` / 40), used only for its alertness gain. Hearing range, the relay and silenced weapons are unchanged |
-| B6 `CommandChanged` order awareness | ⏳ Started (1.21) | Used only to end a cover hold (B3a). A10's Engage-at-Will waits on the rest |
+| B6 `CommandChanged` order awareness | ⏳ Started in 1.21, extended in 1.25 | Releases superseded cover holds and cancels pending cover retries for units no longer in an engine attack. Player-led checks and deeper A10 work remain |
 | B7 State object & compile pipeline | ⏳ Open | — |
 | C1 Fire-pause rethink | ✅ Released in 1.23 | For a soldier on the move the pause follows the mission's speed mode: `LIMITED` unchanged, `FULL` none, `NORMAL` split by role (support weapons pause; riflemen only from cover, or one burst inside 50 m at most every 6 s). A soldier standing still pauses as before. `bench_advance`: paused time down 40–70 %, exposure and survival unchanged within noise. Vanilla `Stop_to_fire` left to B2 |
 | C2 Dispatch latency trim | ⏳ Partly done (1.20, E6; Wave 1 sweep released in 1.23) | The peek walk keeps targeting on, and the sweep removed the `sleep (random 0.1)` before a cover move. Open: evade sprints still disable TARGET/AUTOTARGET and `doWatch objNull`, synchronous dispatch |
@@ -63,15 +70,15 @@ Original audit checked against `master` @ `d25a065` (release 1.22): the code, `c
 | D1 Suppression vs alertness | ✅ Core released in 1.24. Consolidated hearing gain released in 1.25 | Perception events (contact, casualty, scream, enemy close, heard gunfire, explosions 30–100 m, SAFE-ambush squadmates) raise alertness: the old stance window, no accuracy or spotting penalty. `bcombat_fnc_alertness` and `bcombat_fnc_alert_source` are the read API for A4/A12/B4. New `bench_contact`. The integrated follow-up counts each heard report once and keeps friendly and own cues directionless. Awaiting playtest |
 | D2 `courage` for suppression resistance | ⏳ Open | Only the E6 boldness reads `courage` |
 | D3 Night/fog double count | ✅ Released in 1.23 | `spotDistance` is no longer scaled for night or fog. The multiplier now reads `getLightingAt` and night vision in use, and only scales the CQB radar and reveal ranges. Mission skill changes become the new baseline. `bench_night` added |
-| D4 `reveal` audit | ⏳ Open | — |
+| D4 `reveal` audit | ⏳ Open | Check the origin and age of knowledge before more options consume it. See U3 and §5 |
 | D5 Native suppression | ⏳ Open | T9 composes the two models |
-| D6 Dice → dispositions | ⏳ Started (1.20, E6) | Boldness is read by E6 and by A8's hold exit. 55 `random` calls remain in `lib/` |
+| D6 Dice → dispositions | ⏳ Partial | E6 initiative, A8 hold timing and B4 Press use the same disposition. Review preference rolls with their callers, starting with smoke and return fire |
 | D7 Morale decay tuning | ✅ Watch minimum released in 1.25 | Temporary contact minimum approved. Gains and suppression recovery retained |
 | E1 Peek rhythm | ⏳ Partly done (1.20, E6) | E6 shifts along cover in lulls. Open: burst → duck → shift under fire, and ducking to reload |
 | E2 Friendly LOF prevention | ⏳ Open | T7 stays opt-in. §8 Q5 |
 | E3 Covering fire | ⏳ Started (E6 in 1.20, A8 in 1.22) | A groupmate's fire raises the score of a lull burst (E6), and a covered rejoin waits for a squadmate's fire (A8). Nothing requests covering fire yet |
 | E4 Player-led CQB & frags | ⏳ Open | Still gated by `!isPlayer (leader _unit)` (`maintenance.sqf:215`) |
-| E5 Return-fire gate | ⏳ Open | The `random 1 <= skill "general"` roll is at `suppression.sqf:340` |
+| E5 Return-fire gate | ⏳ Open | Compare the two rolls in `bcombat_fnc_react_return_fire` with the separate hit and danger paths. Preserve trigger-specific urgency |
 | E6 Initiative in lulls | ✅ Released in 1.20 | — |
 | F1 Throwables refresh | ✅ Released in 1.24 after a joint playtest with A12 part 2, B1 and F2 | No weapon swap, release as the grenade leaves the hand, `lookat` deleted, `throwables` replaces the config scan. Frags in the controller tick (B3) and the landing maths are not part of it. See F1 |
 | F2 Native grenade evasion | ✅ Released in 1.24 after a joint playtest with A12 part 2, B1 and F1 | An enemy hand grenade's `Suppressed` event lifts bCombat's pins and keeps bCombat off the soldier until it has gone off. No scripted escape: moving away is a cost term in A12 part 2's cover score. See F2's status |
@@ -80,14 +87,14 @@ Original audit checked against `master` @ `d25a065` (release 1.22): the code, `c
 | G2 Opt-outs & events | ⏳ Open | Only `bcombat_garrisoned` and the `bcombat_allowed_*` lists exist |
 | G3 Interop detection | ⏳ Open | — |
 | G4 World config | ✅ Released in 1.23 | `bcombat_allow_fatigue` and its `enableFatigue false` are gone |
-| H1 A/B arena | ⏳ In progress | `run_tests.py ab` and nine benchmarks: `bench_advance`, `bench_contact`, `bench_cover_hold`, `bench_cover_intents`, `bench_evasive_cover`, `bench_fire_bearing`, `bench_halt_cover`, `bench_lull`, `bench_night`. Open: bCombat against vanilla, presets, real terrain, squad metrics |
-| H2 Decision log | ⏳ Slice done (1.21) | — |
-| H3 Settings & presets | ⏳ Partly done (`131beff` and the menu split, released in 1.24) | 82 settings across 8 categories after `131beff` (from `combat_mode_consolidation`; D1 then moved four penalties into a new Alertness category and added two): separated targeting (`bcombat_allow_targeting` + `bcombat_allow_player_group_targeting`) from pursuit (`bcombat_allow_pursuit`), renamed legacy variables, removed `bcombat_allow_tightened_formation` + `bcombat_allow_fast_move`, rewrote combat-mode tooltips. The menu split (branch `settings_advanced_category`) puts the 84 settings in between a `bCombat` menu (27 feature switches) and a `bCombat Advanced` menu (57 tuning values). Open: `bcombat_cover_mode` removal, presets |
+| H1 A/B arena | ⏳ In progress | 14 [registered benchmarks](../tools/test_harness/bcombat_test.VR/initServer.sqf), including one-sided vanilla comparisons in `bench_contact` and `bench_lull`. Real terrain, broader comparisons and presets remain open |
+| H2 Decision log | ⏳ Partial in 1.21 and 1.25 | Ownership history and latest cover comparison exist. Link a decision to its outcome and explain excluded alternatives |
+| H3 Settings & presets | ⏳ Partial | Split in 1.24. [Current settings test](../tools/test_harness/bcombat_test.VR/tests/test_settings_init.sqf) covers 86 settings (28 main, 58 advanced). Presets remain open. Reassess removing `bcombat_cover_mode` in light of the Contact Cover prerequisite |
 | H4 Dead code & aliases | ⏳ Mostly done (Wave 1 sweep released in 1.23) | `stop`/`stop_loop`, the two aliases and `bcombat_cqb_radar_params` removed. `bcombat_fnc_lookat` is deleted (F1, released in 1.24); `bcombat_fnc_danger_signal_enemy` stays until B2 |
 | H5 Hot-path budget | ⏳ Open | — |
 | W1–W7 Wildcards | ⏳ Open; W3 started (1.20) | E6's lull burst keeps the last magazine (`initiative.sqf:189`); other bursts do not |
-| U1 Route exposure before an advance | Untriaged | — |
-| U2, U3 | Untriaged (added in this pass from `gameplay_modernisation_roadmap.md`) | See §4 *Untriaged* and §9 |
+| U1 Route exposure before an advance | Probe proposed | Measure who initiates movement before expanding A7 |
+| U2 Second viable contact, U3 Breaking contact | Proposed for review | See §5 for sequencing and the original ideas at the end of §4 |
 
 ---
 
@@ -508,7 +515,9 @@ Incoming fire or an explicit request can replace a voluntary walk, continue it a
 
 #### A6. Smoke as a movement enabler — ★★ · S–M · High
 
-**Status: ⏳ Partly done (the evasive-cover work, released in 1.20; checked in the truth pass).** The first bullet's ordering landed: `bcombat_fnc_bullet_react` asks evasive cover first, and smoke is tried only when there is no cover answer. `bcombat_fnc_evasive_cover` hands back `"smoke"` instead of a move for a run longer than 14 m, never toward a spot chosen to fire from (A1). That gate is distance, not exposure (A7). Still open: the throw → dash sequence (no move follows a throw), the inverted morale roll (`random 100 > suppression`, `suppression.sqf:112`) and the `sunOrMoon != 0` gate (`:101`).
+**Partial through 1.25.** [Suppression](../addons/main/lib/suppression.sqf) can call `react_smoke` from `cover_dispatch` after selecting a move over 14 m without an engagement stance, or from `bullet_react` on an empty outcome. That empty result can also mean a skipped search. Neither path prices A7's measured exposure. The 1.23 roll and night fixes are complete. F1 improved release timing. A local screen and a follow-on move are unimplemented. See §5 before building either.
+
+**Original proposal, partly superseded.**
 
 - Move the smoke decision *after* the cover search (§2.2 decision table). Throw smoke when the chosen route has an exposed segment (A7) longer than ~8 m against a known bearing, or when no cover was found and the soldier is pinned in the open.
 - Make it a **sequence**: throw → (≤ 1.5 s, or the `Explode`/bloom heuristic) → dash. It is a substate of the controller (B3), not two competing tasks.
@@ -516,13 +525,15 @@ Incoming fire or an explicit request can replace a voluntary walk, continue it a
 - Replace `sunOrMoon != 0` with a light check (`getLighting`/`getLightingAt`, both present in 2.22) or drop the gate entirely, since smoke still blocks night-vision sight lines.
 
 *Wave 1 sweep (merged to `master`, December 2026):* the roll is now `bcombat_fnc_smoke_chance`, 25 % plus 0.75 × suppression level (25 % calm, 100 % at level 100). Before, it was 100 % minus the level. The `sunOrMoon` gate is dropped, not replaced: smoke blocks night-vision sight lines too. A calm soldier now smokes far less often, so on a long exposed run it runs for the cover it found more often (`evasive_cover`'s "smoke" answer). `test_night` checks the order of the chances and that the night gate is gone. `bench_lull` now counts smoke grenades per soldier (`wSmoke`, `eSmoke`). Against `master` (16 trials per scenario per build), smoke use barely moved: 0.72 → 0.66, 0.75 → 0.72, 0.56 → 0.56 and 0.72 → 0.62 per soldier. Soldiers in a sustained exchange are suppressed by the time they reach for smoke, so the roll seldom decides. The other `bench_lull` metrics moved both ways by amounts typical of that live bench.
-- Landing-point maths (screen point 12–18 m toward the threat, wind-biased) comes from T10 and lives in F1.
+The proposed local screen placement was outside F1. The current throw still takes an enemy object and distance. See `bcombat_fnc_handle_smoke_grenade` and `bcombat_fnc_task_throw`.
 
 #### A7. Route exposure & reachability — ★★ · M · Med
 
-**Branch update, December 2026.** B4 supersedes the earlier 63 shortcut and separate Fight comparison described below. Every finalist keeps its cheap score. The best eligible cheap run gets first call on route samples. Up to four routes and four engagement checks are priced independently, including eligible held positions in the latter. The first measured route is re-ranked at its actual price. Cheap lane rejections spend no stance probes. Stop when the remaining upper bounds fall strictly below the best eligible score. Short or unmeasured routes get zero credit. A clear engagement stance adds 15 for low cover or 5 for full hard cover. Without one the protection score remains. No pathfinding or reachability claim.
+**Released in 1.25.** B4 supersedes the earlier 63 shortcut and separate Fight comparison described below. Every finalist keeps its cheap score. The best eligible cheap run gets first call on route samples. Up to four routes and four engagement checks are priced independently, including eligible held positions in the latter. The first measured route is re-ranked at its actual price. Cheap lane rejections spend no stance probes. Stop when the remaining upper bounds fall strictly below the best eligible score. Short or unmeasured routes get zero credit. A clear engagement stance adds 15 for low cover or 5 for full hard cover. Without one the protection score remains. No pathfinding or reachability claim.
 
 **Route check.** The six-repeat comparison from `51210bc` to the scoring build (`6a2ba603`) kept mean exposed movement at 1.62 → 1.64 s on `screened_pass` and 4.65 → 4.81 s on `open_pass`. Against master the final build measured 4.72 → 1.80 s with the screen (`37ddeb98`, one set). The integrated input already had shelter sampling. See B4 for scoring and A12 for actual detours.
+
+**Original proposal before route sampling.**
 
 - **Problem**: a candidate on the leeward side of a 20 m wall may require running round the end in the open. Today only straight-line travel distance is scored.
 - **Proposal (cheap first)**: sample 3–4 points along the straight segment and FIRE-ray each one toward the threat. Count "exposed metres" and penalise them in the score; they also feed A6.
@@ -535,7 +546,7 @@ Incoming fire or an explicit request can replace a voluntary walk, continue it a
 - **Crawl vs dash** lives in C4.
 - **Note (December 2026, A2):** A2's branch tried a hard straight-line rule instead: refuse a long run that passes close to the threat. It was dropped (A2's notes). `cover_score`'s advance term (−2 per metre closer) already covers where a run ends. What it misses is the run that passes the enemy and ends no nearer. That is the cheap proposal above, as a score term. The maintainer's direction is to keep such choices in the score, and to compare cover of different quality against taking no action through the utility work (B4).
 
-**Status: ⏳ The cheap proposal is done on branch `route_exposure` (December 2026), awaiting playtest. The `calculatePath` proposal and reachability are open.** Tests: `test_cover_path`. Benchmark: `bench_route_exposure`.
+**Status at 1.25.** Straight-line sampling shipped. Reachability and actual path scoring remain open. See `test_cover_path`, `bench_route_exposure` and `bench_detour`.
 
 **A7: plan (December 2026).** Audit against `master` (15b4984): the hooks above are as described, nothing sampled the path, and the evasive-cover smoke gate is still distance (> 14 m). Plan posted to the maintainer; two choices made on the recommended side while waiting: the straight line now and `calculatePath` only if a playtest shows runs round wall ends, and the smoke gate left to A6.
 
@@ -673,6 +684,10 @@ Full suite (`--hc -j auto`) on the final build: 49 of 49 with no script errors. 
 - Needs a playtest in singleplayer and hosted MP, leading a squad with the setting on: whether 10 s and 3 m feel right (soldiers should not peel off while you aim or read the map, nor stay put once you walk on), how they behave around your orders (STOP, Move, return to formation, Engage at will), and whether the halt still triggers after you press "return to formation" (the `DoNotPlan` limit above).
 
 #### A11. Cover search budget, caching & "duck now, solve next frame" — ★★ · M · High
+**Partial through 1.25.** B4 bounds expensive checks, skips collection for a certain held winner and reuses verified Stay or Continue decisions for up to a second. `test_cover_decide` and the sheltered burst fixtures in `bench_evasive_cover` cover this work. The snapshot still precedes reuse. Measure H5 first. If repeated discovery dominates, consider sharing static geometry only. Orders, posture, threat evidence, live blockers, reservations and scores belong to the deciding soldier.
+
+**Original proposals.**
+
 - **Perceived reaction**: on an Evade trigger, apply the instant posture (crouch or prone if exposed, already partly done) in the same frame, then run the solver in the next frame or the controller tick (B3). This avoids frame spikes in the `Suppressed` EH during heavy firefights.
 - **Caching**: cache the evaluated candidates per group and per spatial cell (e.g. 10 m cells) and threat-bearing bucket (45°) for ~5–10 s. Squadmates in the same cell reuse geometry work, and reservations (T5) keep them on distinct spots.
 - **Extra candidate source**: the engine's `findCover` (present in 2.22) uses the engine's own precomputed cover data. Feed its result in as one more candidate, validated by bCombat's occlusion checks. It is cheap to try and the result is measurable.
@@ -796,6 +811,10 @@ So the double counting was real but modest, and it grew with the size of the fig
 *Still to watch in a playtest:* how quickly soldiers react to the first close pass, now that an unmeasured Cause 9 no longer opens the window a frame early.
 
 #### B2. Retire the `danger.fsm` override (ship it as an optional PBO) — ★★★ · L · Med
+
+**Reassess before planning.** The table below predates D1 and B1. Cause 9 is already ignored. [The current queue](../addons/main/lib/fsm.sqf) separates alertness, suppression and action selection. Discovering a body and the instant of death convey different knowledge. A replacement must preserve the evidence available to each observer, the configurable scream response and the near versus distant explosion split. Test equivalent delivery and native behaviour before deciding packaging.
+
+**Original proposal.**
 - **Why**: overriding `CAManBase.fsmDanger` is bCombat's largest compatibility liability. It conflicts with LAMBS and any mission or mod with its own danger FSM, and it is the last FSM in the mod. Its causes now have event-driven equivalents:
 
   | Danger cause | Used for | Event-driven replacement |
@@ -1248,7 +1267,7 @@ The original proposal, kept for reference:
 
 #### B4. Situation snapshot + utility arbiter — ★★★ · L · Med
 
-**Released in 1.25** — Score every eligible response once. See [implementation plan §1](cover_decision_implementation_plan.md) for guards, ownership, fixtures and verification.
+**Cover comparison released in 1.25.** See [implementation plan §1](cover_decision_implementation_plan.md). The wider arbiter remains open. [§5](#5-one-possible-sequencing) updates the original proposal below.
 
 **Implemented on the branch, 12 December.** The adapter reads one situation, proposes postures without writing them, and passes Stay, Continue, Press and eligible destinations through the same comparison. The planner still owns explicit orders. An anchored search uses a bound derived from the score terms (up to 74 Fight or 69 Evade at full drive). Full Stay at 75 skips collection. Without destination finalists, skip lane and stance checks only if no rival can overtake the current best score or win an earlier tie. The debug record marks these unmeasured bonuses as `unneeded` and awards zero engagement credit. A low Stay at 65 can still lose to a sheltered move. A compatible non-hit reaction can reuse Stay or Continue for up to one second after a single protection probe. Stay refreshes the duck window only. A hit reopens the ordinary throttle after any result and respects a future movement cooldown. An explicit request can stay only at a height the soldier already occupies. Only an admitted move reserves a spot. L30 debug adds the winner, runner-up, unrounded terms, budget use, source and actual dispatch to the five legacy fields. Smoke, initiative, halt admission and other tasks retain their own policies.
 
@@ -1259,6 +1278,8 @@ The original proposal, kept for reference:
 Extraction `cb10066` matched the input in four focused VR tests. On the two-wall fixture both measured 0.90 ms per solve, two route and two stance probes. The scripted score pairs stayed (−18,44), (40,30), (−80,44), (33,53). The new tests include the low Stay 65 versus sheltered move 69, low cover 35 + 15 beating Press 38 and blind cover 41, and the best cheap route surviving the four-check cap. See A7 for route checks.
 
 **Scoring checks.** `test_cover_decide`, `test_cover_intents`, `test_cover_path` and `test_evasive_cover` passed 10/10 each (081cd44a). The six-repeat comparison `6a2ba603` from `51210bc` to the working build of `a268fbd` included halt, advance and evasion. Loose-pass final low posture stayed at 0.88 and protected fraction at 0.79. Mean time to protection went from 3.31 to 3.37 s. The same-ref run `213d1df4` moved final low posture from 0.83 to 0.92. Normal advance was 54.31 → 52.22 m. Under heavy attack `wLostSec` rose from 1.18 to 4.12 s while advance rose from 12.46 to 14.46 m. Even a separate same-ref heavy run (`b43f70e6`) moved lost time from 1.46 to 3.38 s. Watch lost time and idle posture in play. The [handoff](cover_decision_implementation_plan.md) lists report locations and final master checks.
+
+**Original proposal and development history.**
 
 - Build a per-unit **snapshot** once per decision: threat anchors (knowledge or A3 bearing), exposure tier (T9 `classify_cover`), suppression, alertness (D1), ammo and reload state, orders and leash (A5), cover availability (cached, A11), buddy status.
 - Score the candidate actions (Engage-from-here, Evade, SmokeDash, Fight-reposition, Hold, Throw frag, Rejoin) with readable utility curves, plus **hysteresis** (stay with the current action unless another beats it by a margin).
@@ -1277,6 +1298,7 @@ Extraction `cb10066` matched the input in four focused VR tests. On the two-wall
 - `CommandChanged` fires when a unit's command changes. Use it to detect player orders, mission `doStop`, engine re-plans and "the leader moved on" **at the moment they happen**, instead of polling `task_cover_order_intact` in loops (`task.sqf:853-861`) and in the maintenance rejoin.
   - *Correction (VR probe, December 2026)*: it is a **group** EH with params `[group, newCommand]`, not a unit EH, and it does not name the unit. B3a step 1's plan lists the full probe results.
   - *First use (B3a step 1, commit 4)*: a new order from anyone else ends bCombat's cover hold at once (`lib/owner.sqf`). The handler issues no commands.
+  - *Also in 1.25* the handler cancels a pending reactive reconsideration once the soldier leaves the engine attack. See `bcombat_fnc_cover_retry_schedule` and `bcombat_fnc_owner_on_command_changed`.
   - *Verify*: whether it also fires when only `expectedDestination` changes.
 - Defer any command *issued* from inside the EH to the next frame. 2.22 fixed a crash caused by issuing AI commands from this EH, which shows it is fragile.
 
@@ -1511,17 +1533,9 @@ Extraction `cb10066` matched the input in four focused VR tests. On the two-wall
 
 **What alertness means (settled with Cedric, 12 December 2026):** threat awareness and readiness. It rises only from danger signals and never falls from being shot at, and it makes a soldier readier: quicker to react and more willing to press. Willingness to press must still fall under fire, but that has to emerge from suppression's acute penalty outweighing any alertness gain, not from a rule. The A12 part 2 press score already has that shape: alertness adds at most 10 × drive, while pressure (suppression 20–65, or a hit) subtracts up to 80 and also scales the drive down. Keep that ordering when either term is tuned. A calm-to-panicked scale would be a different design and was not chosen.
 
-**Follow-up: background gunfire raises alertness for everyone who hears it (🧪 on branch `background_gunfire_alertness`, awaiting playtest; Cedric, December 2026).** In playtests alertness sits near 0 for most of a firefight after the opening seconds. Little raises it once the fight is on:
-- first contact (25) almost never counts in squad fights (above);
-- heard gunfire (`bcombat_alert_noise`, 10, `lib/hearing.sqf`) reaches only the group leader, only below suppression 5, and only for a shooter he cannot place well, so it stops once the shooters are known;
-- the rest (casualty 25, explosion 30–100 m 10, SAFE ambush 50) are occasional, and the 30 s half-life drains them.
+**Background gunfire follow-up, released in 1.25.** The original playtest found low sustained alertness after the opening seconds. First contact rarely counted in squad fights. The original gunfire notice reached only a lightly suppressed leader who could not place the shooter. Other events were too infrequent to offset decay. The change introduced a separate background gain scaled by distance and loudness. The notes below record the initial implementation. The merged rules for leaders are at the start of D1.
 
-The proposal keeps the split clean. Near misses stay suppression, unchanged. Any enemy fire a soldier can hear, aimed at him or not, raises his alertness, scaled by distance and loudness (`audibleFire`, as B5 proposes). That way a sustained fight keeps the whole squad alert, and each soldier's alertness falls once the shooting stops. Open points:
-- per-shot cost (a cap or a coalescing window per soldier);
-- whether a soldier already in contact gets less per shot;
-- the half-life under sustained fire.
-
-**Sequencing:** do it with B5, which reworks gunfire hearing (receiver-local `Fired`/`FiredNear`, loudness), or before A4, which takes alertness as its trigger. **Consumers today:** only A12 part 2's press score (+10 × drive at alertness 100) and the overlay. Its alertness term is therefore mostly dormant in play, so press is about drive × (25 + 15 × boldness), and any press tuning after the A12 playtest should allow for alertness rising once this lands.
+**Consumers in 1.25.** Alertness raises Press in proportion to remaining drive and reduces the switching cost of voluntary Contact Cover. A fresh, precise contact admits the pilot. Alertness alone cannot start a walk. B5 still owns the transport question.
 
 *Implemented (12 December 2026, branch `background_gunfire_alertness`).* Scope chosen: the narrow option, which keeps today's relay and hearing range and takes only B5's loudness idea. B5 keeps the receiver-local relay, the hearing range from `audibleFire` (with silenced shots heard close in rather than never) and its HC delivery check. Offered to Cedric as a choice; the narrow option was the recommendation and went ahead while he decided.
 - `lib/hearing.sqf`: `bcombat_fnc_soundalert` now gives every local AI soldier within the shot's hearing range, with `HEARING` enabled, a gain of `bcombat_alert_gunfire` (new setting, 8, bCombat Advanced > Alertness) × loudness × (1 − distance / range)². The leader-only part (reveal, AWARE, escalation, the `bcombat_alert_noise` raise with its crouch window, investigation) is unchanged and still enemy-only.
@@ -1561,7 +1575,7 @@ The proposal keeps the split clean. Near misses stay suppression, unchanged. Any
   The night deltas are no larger than the daytime control's, where nothing changed, so removing the double count made no measurable difference to when a soldier spots an enemy walking in. The engine's own darkness model sets the range. Doubling the skill did not move it here. Fights the bench does not cover (a target that stops, crawls or sits in cover) may still differ. A playtest should look at night contact ranges. The fix is kept because it removes a second model of something the engine owns, and because it brings the skill-ownership fix with it.
 
 #### D4. `reveal` audit (cheat surface) — ★★ · S · Med
-- `bcombat_fnc_reveal` (`geometry.sqf:183-225`) boosts `knowsAbout` up to 4 on near misses or contact. With 2.x perception (`lastEndangered`, multithreaded sensors), measure whether the boost is still needed. Cap it to bounded nudges, and never reveal on silenced fire (already done) or through smoke.
+- **Audit correction at 1.25.** The incoming-fire caller and normal gunshot relay skip silenced shots. [`bcombat_fnc_reveal`](../addons/main/lib/geometry.sqf) itself can still apply a reduced boost for a silenced or unseen source. Check the hearing and danger callers as well as the direct CQB reveal. Measure the change in knowledge, downstream decisions and time to lose contact with Enhanced Threat Reveal on and off. A successful visibility check, a group report and a personal sighting are different evidence.
 - A3's bearing anchor can replace much of the "know where it came from" need without touching engine knowledge.
 
 #### D5. Native suppression: one source of truth (research spike) — ★★ · M · Low–Med
@@ -1569,9 +1583,9 @@ The proposal keeps the split clean. Near misses stay suppression, unchanged. Any
 
 #### D6. Dice → dispositions — ★★ · M · Med
 
-**Status: ⏳ Started (E6).** `bcombat_fnc_initiative_disposition` seeds a boldness value once per soldier (`0.45 · courage + 0.25 · general + 0.30 · random`, published). Only E6 uses it so far, for the lull length, the suppression veto and the suppress-or-shift scores. The existing per-event dice are unchanged.
+**Partial through 1.25.** `bcombat_fnc_initiative_disposition` seeds one published boldness value per soldier (`0.45 · courage + 0.25 · general + 0.30 · random`). E6, A8 and B4 already use it.
 
-- Seed a per-unit **temperament** once (from `courage`, `general` and a stable random), e.g. *bold / steady / cautious*. Use it in the B4 utility curves in place of per-event rolls (`random 100 > level`, `random 1 <= skill "general"`).
+- Reuse the existing disposition where repeat rolls choose between actions. Keep variation in execution timing separate. Watch for counting courage twice if D2 changes resistance.
 - Add hysteresis to every binary decision (peek, hold, smoke). Variety comes from *who the soldier is*, not from coin flips on every bullet.
 
 ---
@@ -1590,9 +1604,11 @@ The proposal keeps the split clean. Near misses stay suppression, unchanged. Any
 | Single 80 suppression, half skill | 80 s to zero | Delayed onset 82 s | Retain onset. The delay would also affect isolated hits |
 | Same, full skill | 66 s | 0.75× proportional 75 s, 1.25× 58 s | Retain recovery. Rate changes alter skill dependence and have less effect near the floor |
 
-`test_alertness`, `test_t9_suppression`, `test_danger_queue` and `test_cover_decide` passed 10/10 each (07eecae7). Test hold-fire contact and loss of knowledge in play before release.
+`test_alertness`, `test_t9_suppression`, `test_danger_queue` and `test_cover_decide` passed 10/10 each (07eecae7). Retain hold-fire contact and loss of knowledge as playtest regressions.
 
 **Live comparison.** The hearing run provided 996 per-unit log streams for replay across eight variants. The three-repeat comparison from `b242d55` to the working build of `fcb0182` (`a21da5bf`) covered contact, lull, attack and advance. In `teams_150m_red`, west idle fraction changed 0.29 → 0.33 and exposure 0.72 → 0.66. Heavy-attack alertness went 41.65 → 44.92, Press decisions 7.50 → 6.30 and cover decisions 0.67 → 0.31. Normal advance fell from 69.37 to 55.12 m, full-speed advance rose from 61.40 to 66.23 m. These mixed outcomes warrant watching normal progress in play. No further weight or rate change inferred.
+
+**Original design brief before the decision above.**
 
 - **Origin**: Cedric, 12 December 2026, during the A12/F1/F2 playtest ("a cooldown before alertness begins to decay, and that cooldown is refreshed by certain events … explore decay rates. Same for suppression").
 - **Today (code)**:
@@ -1636,8 +1652,7 @@ The proposal keeps the split clean. Near misses stay suppression, unchanged. Any
 - `try_combat_actions` and the CQB radar are gated by `!isPlayer (leader _unit)` (`maintenance.sqf:212-226`). Player squads therefore never get bCombat's CQB radar or grenades. Offer both behind the player-group setting, respecting the player's combat mode and hold-fire (existing `may_open_fire`).
 
 #### E5. Return-fire gate review — ★ · S · High
-- `random 1 <= skill "general"` decides whether a soldier returns fire at all (`suppression.sqf:207`). Replace it with D6 temperament plus situation (exposure, suppression). Low-skill soldiers should return fire *badly*, not *randomly not at all*.
-- *Truth pass (1.22)*: the roll is now at `suppression.sqf:340`.
+- **1.25 audit.** [`bcombat_fnc_react_return_fire`](../addons/main/lib/suppression.sqf) rolls against both general skill and suppression. These gate one scripted reaction. Hits, danger events, initiative and native fire have other paths. Compare the actual actions and interruptions before changing the rolls.
 - *Reconciled with `gameplay_modernisation_roadmap.md`*: also revisit the silencer veto on scripted return fire (`!_isSilenced`, `suppression.sqf:339`) for an observer who already sees the shooter clearly.
 
 #### E6. Initiative in lulls — ★★★ · M · Med
@@ -1863,7 +1878,7 @@ Landing error moved by about 1 m either way (frag about 10 m, smoke about 16 m f
 
 #### H1. Behaviour metrics & A/B "arena" — ★★★ (for the project) · M · High
 
-**Status: ⏳ In progress.** The build-versus-build part exists; the rest of the proposal below is still open.
+**In progress at 1.25.** The harness has 14 benchmarks and squad metrics. `vanilla_200m` and `vanilla_180m_damage` use the allowed-sides switch. They keep the mod loaded. A separately loaded vanilla build and real terrain are distinct comparisons.
 
 **Implemented** (branch `ab_arena`):
 - `python3 tools/run_tests.py ab --base <ref> --head <ref|.>` builds each side (a git ref in a temporary worktree, or `.` for the working tree), runs the opt-in benchmark scenarios against both in parallel containers, and writes a markdown table plus raw CSV rows to `.hemttout/test/ab/<run_id>/`.
@@ -1907,7 +1922,7 @@ Landing error moved by about 1 m either way (frag about 10 m, smoke about 16 m f
 - **A/B**: `bcombat_allowed_sides` already lets one side run bCombat and the other run vanilla, or settings preset A vs B. Run N seeds in parallel containers (`-j`), output a CSV and a small markdown report. This turns "feels better" into "won 64 % vs 41 %, time-to-cover 1.1 s vs 3.8 s".
 
 #### H2. Decision log & "why" overlay — ★★ (DX) · S–M · High
-**Status: ⏳ Slice done** in B3a step 1, commit 3: a per-soldier log of the cover activity's transitions (`bcombat_owner_log`), printed at debug level 70 and shown in the dev overlay. B3a step 2 added the hearing scout's transitions. Still open: utilities and leash per decision, once decisions are scored (A1/B4), and the cover visualiser.
+**Partial through 1.25.** Level 70 logs ownership transitions. Level 30 logs the cover winner, runner-up, terms, search status, probe counts, evidence source and dispatch when the comparison runs. The overlay reads the latest cover decision. A history tying alternatives to execution and release, plus candidate visualisation, remains open.
 - Per-unit ring buffer of the last ~10 decisions, e.g. `[time, action, top-3 utilities, trigger, leash]`, shown in the existing `bcombat_dev_mode` overlay. It answers "why did he throw smoke instead of moving?" during playtests.
 - Cover visualiser: draw candidate points coloured by score and intent, plus reservations, in dev mode.
 
@@ -1936,11 +1951,11 @@ Landing error moved by about 1 m either way (frag about 10 m, smoke about 16 m f
 - **W6. Indoor rules** — ★★ · S · Med. When `insideBuilding` is true: no prone (clipping), no smoke, shorter fire pauses, frags only through confirmed openings (F1 arc), and Hold positions favour doorways that face the threat bearing.
 - **W7. "Crack-thump" distance hint** — ★ · S · Low. Beyond direction (A3), estimate *distance band* from the shooter's weapon class and whether the shot was supersonic. This decides whether a 30 m dash to better cover is reasonable. Speculative; spike only if A3 lands well.
 
-### Untriaged — ideas not yet sized, rated or sequenced
+### Exploratory items — original proposals, still to be sized
 
-Ideas the maintainer wants kept but that need measurement before they can be placed. They have no star rating, size or wave on purpose. **To a future agent:** feel free to plan one out (probe first, then an implementation plan as a sub-section, as `docs/AGENTS.md` describes) once the work around it makes the implementation clearer, for example after the item it depends on has landed. Then rate it, move it into its theme and add it to §5.
+These ideas came from the maintainer and the reconciliation in §9. §5 proposes when to investigate them. Size and promote each only after checking the premise against the current build.
 
-- **U1. Route exposure before an advance** (December 2026, from a design discussion). *Untriaged.*
+- **U1. Route exposure before an advance** (December 2026, from a design discussion).
   - **Problem.** Some advances on a target the soldier cannot see cross open ground in view of the target or of other enemies the soldier knows about, and that is where AI soldiers die. bCombat starts some of these advances itself, with no look at the route:
     - the chase, a team `doMove` to the hidden assigned target's `getHideFrom` position (`bcombat_fnc_try_chase_target`, `lib/maintenance.sqf`), gated only by a dice roll against suppression, which goes against charter principle 5;
     - the initiative handback, a `doTarget` that restarts a RED leader's engine attack (`lib/initiative.sqf`);
@@ -1962,14 +1977,15 @@ Ideas the maintainer wants kept but that need measurement before they can be pla
   - **Static fights are fine; idle ones are not** (maintainer, December 2026). Trading shots across a valley is reasonable, as long as each soldier keeps acting: in cover, peeking, firing, and deciding to stay put. The bad outcomes are a soldier that takes cover and then goes idle without peeking, and one that stays in the open trading shots. So a benchmark for U1 should report idle time (as `bench_lull` and `bench_evasive_cover` do with `idleS`/`maxIdleS`), shots fired and exposure, alongside losses, with an A/A run to judge noise. Time to contact is context, not a target.
   - **Risks.** A straight line misjudges routes that bend around buildings (`calculatePath` returns only the first segment of long paths and fires its handler twice).
 
-- **U2. Act on the second viable contact** (from `gameplay_modernisation_roadmap.md`, *Other changes worth trying*; added in the truth pass, December 2026). *Untriaged.*
-  - **Problem** (checked in the code at 1.22). The danger queue (`bcombat_fnc_process_danger_queue`, `lib/fsm.sqf:99`) picks one winning event before it checks whether the soldier can fire on it. A discovered squadmate's body can outrank a close enemy, and an occluded first enemy can use up the chance to engage a visible second one. The CQB scan skips anyone moving at 5 m/s or faster (`lib/cqb.sqf:137`, the `_maxspeed` of `bcombat_cqb_radar_params`) and can turn the soldier toward several candidates in one pass.
+- **U2. Act on the second viable contact** (from `gameplay_modernisation_roadmap.md`, *Other changes worth trying*; added in the truth pass, December 2026).
+  - **1.25 audit.** `danger_handle_queue` still tests only the highest-priority event after `process_danger_queue` accumulates effects. CQB already selects among several candidates, but still calls `glanceAt` inside the loop. The speed limit lives in the defaults of `bcombat_fnc_targets`.
+  - **Original problem** (1.22). The danger queue (`bcombat_fnc_process_danger_queue`, `lib/fsm.sqf:99`) picks one winning event before it checks whether the soldier can fire on it. A discovered squadmate's body can outrank a close enemy, and an occluded first enemy can use up the chance to engage a visible second one. The CQB scan skips anyone moving at 5 m/s or faster (`lib/cqb.sqf:137`, the `_maxspeed` of `bcombat_cqb_radar_params`) and can turn the soldier toward several candidates in one pass.
   - **Idea.** Keep every event's morale effect, but choose the action from a short list of actionable contacts: read the engine's `targets` list, keep a valid assignment, and pay for visibility checks on a few candidates only.
   - **Test scene.** A runner crossing a doorway, a blocked first target and a player-designated target, in one scene.
-  - **Fit.** An individual firing decision (Theme E). It would be one of B4's inputs if B4 is ever built, but it is small enough to do without B4.
+  - **Fit.** A bounded source of options for B4 and E5. Keep an explicit assignment authoritative.
 
-- **U3. Let the player break contact** (from `gameplay_modernisation_roadmap.md`, *Other changes worth trying*; added in the truth pass, December 2026). *Untriaged.*
-  - **Problem** (checked in the code at 1.22). The threat anchor accepts knowledge up to 60 s old, and knowledge of unknown age (`-1`), if the precision checks pass (`bcombat_fnc_get_threat_anchor`, `lib/geometry.sqf:62-86`). Maintenance can reissue pursuit of an invisible assigned target on every tick (`bcombat_fnc_try_chase_target`, `lib/maintenance.sqf:86`). A hearing investigation holds off other actions for 20 s (`lib/hearing.sqf:141`), but its expiry does not recall the scout. No code reads `ignoreTarget`.
+- **U3. Let the player break contact** (from `gameplay_modernisation_roadmap.md`, *Other changes worth trying*; added in the truth pass, December 2026).
+  - **Problem** (checked in the code at 1.22). The threat anchor accepts knowledge up to 60 s old, and knowledge of unknown age (`-1`), if the precision checks pass (`bcombat_fnc_get_threat_anchor`, `lib/geometry.sqf:62-86`). Maintenance can reissue pursuit of an invisible assigned target on every tick (`bcombat_fnc_try_chase_target`, `lib/maintenance.sqf:86`). A hearing investigation holds off other actions for 20 s (`lib/hearing.sqf:141`), but its expiry does not recall the scout. G1 subsequently added `ignoreTarget` checks. See `bcombat_fnc_is_target_ignored` and `test_ai_locks`. The general anchor still admits unknown age, while `perceived_contact` rejects it and `precise_fix` also requires age under 10 s.
   - **Idea.** Tell a personal sighting, recent incoming fire, a group report and an anonymous sound apart. End a search at a fixed remembered place, on stalled progress, on expiry or on new orders. Keep the waypoint boundary and release free followers.
   - **Overlaps.** G1 (honour `ignoreTarget`, including when a mission sets it mid-fight), U1 (the chase is one of the advances U1 would check), D4 (perceived knowledge), B5 (hearing draws attention to a place).
   - **Test scene.** The player's squad breaks line of sight around a corner and reappears somewhere else.
@@ -1977,6 +1993,43 @@ Ideas the maintainer wants kept but that need measurement before they can be pla
 ---
 
 ## 5. One possible sequencing
+
+**Proposed order after 1.25, 13 December 2026.** Preserve the playtested baseline. Expand the shared decision where two eligible actions actually compete. The earlier waves are archived below.
+
+### The design to preserve
+
+- **One utility comparison per decision.** Keep immediate events and slower maintenance checks. Use each trigger to gather the relevant options from one snapshot. Compare feasible plans against leaving the current action alone. A soldier may stay in cover and engage. Scoring those as mutually exclusive would lose a good option.
+- **Separate permission, preference and execution.** Locality, mission locks, explicit orders, allowed evidence and safety determine eligibility. Score the expected change in protection, exposure, engagement opportunity and progress over a comparable interval, including time and commitment costs. Use suppression, alertness and disposition to adjust those trade-offs. Do not count a benefit twice. [Ownership](command_ownership.md) controls interruption, cleanup and hand-back. Task priorities are unsuitable as utility weights.
+- **Keep the work bounded.** Start with [the existing comparison](../addons/main/lib/utility.sqf). A cheap bound may skip measurements only while it covers every eligible rival. Preserve the valid fallback, stable ties and the one-second recheck. Revisit those shortcuts whenever adding an option. Distinguish unknown exposure from measured open ground. Only a committed winner may issue a command, reserve a spot or consume an action cooldown.
+- **Measure every change (H1, H2, H5).** Record the trigger, evidence, excluded options, winner and runner-up, actual action and release reason. Link the existing level 30 and 70 records. Measure expensive checks and time in busy frames. Compare exposure, progress, idle time with knowledge, order completion and interruptions. A soldier staying active from good cover is a success. Use same-build repeats to judge noise.
+
+**One preference still acts as a gate inside cover.** With a known threat and a loose pass, moving from suppression 25 to 26 can switch [reactive intent](../addons/main/lib/cover.sqf) from Fight to Evade. An otherwise identical low spot can lose all 15 engagement points. This also affects the smoke override. Test both sides of that boundary. If decisions jump without a useful change in behaviour, trial a declining engagement weight in a separate comparison. Keep fire permissions and the limits of perceived knowledge hard.
+
+### Recommended order
+
+1. **B4 + A6 + D6, smoke versus a cover move.** The [dispatcher](../addons/main/lib/suppression.sqf) can replace a winning move after scoring. The fallback can also try smoke when the cover result is empty. Start by observing both paths with H2. Distinguish no feasible spot, skipped search, failed admission and a deliberate Press. Check the evidence used for the smoke decision against D4, including the current reads of enemy position and motion. A bearing adequate for cover supplies no precise target.
+
+   Compare the existing smoke response, moving now and maintaining the current action in the same units. Use A7's measured exposed metres where available, account for delay and lost visibility, and replace the skill and suppression preference rolls with stable inputs. Keep smoke independently configurable, including with cover disabled. If admission fails, revalidate the fallback against current orders or yield. Do not award the benefit of a future move that the task never performs.
+
+   **Deciding experiment.** Add a paired scenario with equal travel distance and different shelter. Include no cover, unmeasured route, already protected, unavailable smoke and an order arriving during the decision. Check that shelter reduces unnecessary diversions. Measure actual exposure and time to protection on both routes so that simply disabling smoke cannot count as a win. `bench_throw` tests execution and `bench_lull` counts uses. Neither establishes a benefit. Only consider a committed follow-on move if the measurements justify it.
+
+2. **D4 + U3, what the soldier still knows.** Trace personal sight, group reports, recent danger, heard positions and scripted knowledge boosts through [geometry](../addons/main/lib/geometry.sqf), hearing and pursuit. Reuse existing age and precision helpers. Set evidence requirements by use. A cue may justify caution after it stops justifying pursuit. Test loss of sight, changed orders, ignored targets and reappearance elsewhere. Verify that expiry releases only movement bCombat still owns. Measure how often chase, scout and engine movement occur here for U1.
+
+3. **U2 + E5 + D6, a viable response to contact.** Keep event effects independent of action selection. Try a small set of eligible contacts when the top danger event offers no action. Compare scripted responses with continuing what the engine is doing. Audit the separate hit and near-miss decisions before unifying their preferences. Preserve explicit assignments, hold-fire and line checks. Test a blocked first contact, a visible second one, and an assigned target. Track unnecessary switches as well as response delay.
+
+4. **B4 + A5 + E6, voluntary actions.** [Maintenance](../addons/main/lib/maintenance.sqf) tries combat actions, halt, contact and initiative in sequence. Measure how often choices overlap. Start with a stationary soldier who could move to halt cover or act from here. Halt already shares destination scoring. Initiative tries direct fire first, then compares a burst and a shift on a different scale. Calibrate those trade-offs before combining totals. Preserve the halt leash and release rules. Keep the current action available and charge for changing it. Leave independent orders and urgent reactions outside this slow pass.
+
+5. **A4 + C4 + E1, posture and destination together.** Trial a short move with an achievable arrival posture. Compare with staying, ducking here or continuing. Measure protection at actual body height, ability to engage, idle time, progress and rejoin on low and tall cover. Include a mission-fixed posture. [Pilot results](cover_decision_implementation_plan.md) are mixed. Keep Contact Cover off by default. Defer fixed crawl distances and timed peek cycles until the trial shows a need.
+
+### Move independently or wait for evidence
+
+- **B6, C5 and G2** can proceed independently. Prioritise a reproduced lost player order or mission conflict over new behaviours. Test player-led order changes in the editor. The group event alone does not identify the affected soldier. Keep progress recovery for bCombat-owned movement separate from reissuing a mission order.
+- **A7, A12 and U1** need distinct evidence. A7 estimates straight-line shelter against one threat. A12 observes actual movement. U1 proposes predicting longer advances. Attribute movement first. Retain wall and building detours, attack timeouts and the intermittent north-wall exposure case as regressions. Avoid a pathfinding expansion until route errors explain a material share of failures.
+- **D2 and D5** can wait. Keep D7 settled. Changing resistance or recovery while expanding utility would move the baseline. Courage already contributes to boldness. **E3 and W3** fit later as inputs to individual choices. Let coordination emerge from individual decisions.
+- **H5** should guide broader caching (A11), scheduling (B3b) and state changes (B7). **B2 and B5** need event coverage and multiplayer delivery evidence respectively. Profile cost separately. Keep formation observation (A9) distinct from a global config change. Keep C3 and T7 experimental.
+
+<details>
+<summary>Superseded December wave plan and sequencing history through 1.24</summary>
 
 The waves are ordered by "unlocks the most behaviour for the least risk". H1 should start in Wave 1 so later waves are judged on evidence.
 
@@ -2054,6 +2107,8 @@ flowchart LR
 
 *Superseded:* **Alternative ordering:** if the controller (B3/B4) is wanted *before* the cover rework to avoid writing Wave 2 twice, swap Waves 2 and 3. The cost is a long stretch with no visible gameplay change. I'd lean toward building A1/A2/A5/A8 on the current task system first, then porting them into B3 as its first states. The intent model is the part that needs playtesting, and the architecture is easier to design once the states are known.
 
+</details>
+
 ---
 
 ## 6. Considered and rejected, or parked
@@ -2116,7 +2171,7 @@ The BI wiki refused automated fetches during this research. Exact parameters mar
 
 ## 8. Open questions for the maintainer
 
-1. **Default aggressiveness of pre-emptive cover (A4/A5)**: default-on for AI-led groups, with player squads opt-in (A10)? That is my recommendation. *Settled for A5 (December 2026)*: halt cover is on by default for AI-led squads (`bcombat_allow_halt_cover`) and opt-in for player squads (`bcombat_player_squad_halt_cover`). A4 remains open for release. The opt-in branch trial lost forward progress for little protection at a low wall. Keep it disabled pending playtest.
+1. **Contact Cover default (A4)** remains open. The pilot shipped disabled in 1.25. The positive branch playtest gives no separate on/off comparison. Revisit after the §5 posture experiment. A5 halt cover remains on for AI-led groups and opt-in for player squads (`bcombat_allow_player_group_halt_cover`).
 2. **Fire pauses (C1)**: is a more "assault-forward" feel desired for advancing squads, or is the current stop-and-shoot rhythm part of bCombat's identity? *Answered (December 2026)*: both, chosen by the mission's speed mode. `LIMITED` keeps the stop-and-shoot rhythm, `FULL` fires on the move, and `NORMAL` splits by role: support weapons keep pausing, riflemen pause only from cover or for one close burst (C1, merged to `master`).
 3. **B2 packaging**: is shipping two PBOs (core + optional `danger.fsm`) acceptable for distribution (Workshop and servers)?
 4. **A9**: is an optional config-tuning PBO for the native Formation FSM in scope, given that it affects all AI globally while loaded?
@@ -2126,7 +2181,7 @@ The BI wiki refused automated fetches during this research. Exact parameters mar
 
 ## 9. Reconciliation with `gameplay_modernisation_roadmap.md` (truth pass, December 2026)
 
-`gameplay_modernisation_roadmap.md` was written separately, from `master` @ `a7605d5` (2 December 2026), and never reconciled until this pass. It is now historical: every proposal in it maps to an item here, or became one (U2, U3), or was folded into an item as a note (D1, D3, E5). Work from this roadmap; read the other for its reasoning and its test scenes.
+`gameplay_modernisation_roadmap.md` was written separately, from `master` @ `a7605d5` (2 December 2026), and never reconciled until this pass. It is now historical: every proposal in it maps to an item here, or became one (U2, U3), or was folded into an item as a note (D1, D3, E5). Both archives retain their reasoning and test scenes. See the [decision roadmap](decision_roadmap.md) for current work.
 
 | Modernisation roadmap section | Checkpoint item | State at 1.22 |
 | --- | --- | --- |

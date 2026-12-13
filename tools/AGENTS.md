@@ -46,13 +46,24 @@ The full procedure lives in [`.agents/skills/bcombat-testing/SKILL.md`](../.agen
 ## Comparing builds (`run_tests.py ab`)
 
 - `python3 tools/run_tests.py ab --base master --head .` compares the working tree with master on the opt-in benchmarks. `--repeat N` runs N complete sets of scenarios per build. Workers balance scenario durations across all repeats, using the same assignments for both builds. `-k` filters benchmarks and `--scenario` filters comma-separated substrings of benchmark/scenario IDs. The report, CSV, `plan.json` and worker logs land in `.hemttout/test/ab/<run_id>/`. Git builds are cached by commit and HEMTT executable under `.hemttout/test/builds/`. The timeout defaults to twice each worker's scenario windows plus 120 seconds, at least 600.
-- Use it whenever a change is meant to alter behaviour. Quote the table, not impressions, in the PR or roadmap entry.
+- Use it whenever a change is meant to alter behaviour. Record the decisive rows, refs, repeat counts, noise and failures in the [implementation record](../docs/AGENTS.md) or the PR for a small fix. Summarise the outcome in the roadmap only when it changes a decision or status.
 - Benchmarks go in `bcombat_test.VR/bench/bench_<feature>.sqf` and are registered in the `_bench` array of `initServer.sqf`, never in `_tests`.
   - Load `bench\helpers.sqf`, emit metrics with `BCB_emit`, and measure exposure with `BCB_isExposed`, which does not depend on bCombat's own cover code.
   - Assert only fixture sanity. The same file runs against both builds, so only call bCombat entry points that exist in both.
   - Put each `_scenarios` entry on its own line, starting with `["id", windowSeconds, trialCount,`. The runner reads these declarations to assign scenarios and verify that each trial emitted exactly one row. Use `BCB_runScenario` to apply the injected selection while retaining each scenario's original coordinates.
   - Space concurrent live trials 3 km apart and use the isolation helpers to check for cross-trial hearing, assigned targets, suppression and hits. Run separate scenarios sequentially within a mission so they can temporarily apply their own bCombat settings.
   - Scripted stimuli are deterministic. Live firefights are not: run an A/A comparison (same ref twice) and several `--repeat`s before trusting a live difference.
+
+## Manual release matrix
+
+Before tagging or merging a major milestone, check these cases with human players. Record which modes and settings were actually exercised and what remains open. A dedicated server with a Headless Client cannot establish these results.
+
+| Mode | Observe |
+| --- | --- |
+| Single-player | Mission startup and settings UI, suppression, cover, posture and hearing, degradation distance changes, unchanged player fatigue and NVGs |
+| Hosted multiplayer with a remote player | Detail range follows both players, AI react to remote events, orders still work, no unintended global debug chat or markers |
+| Human join in progress | Authoritative CBA settings arrive, existing units keep NVGs and skill baselines, no RPT errors |
+| Zeus takeover and release | Remote control yields cleanly without forced tasks, stance or rolls. Check baseline skill restoration and normal AI resumption on release |
 
 ## Harness code (`run_tests.py`)
 

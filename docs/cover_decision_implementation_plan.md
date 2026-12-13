@@ -1,6 +1,6 @@
 # One cover decision for bCombat
 
-**Implementation plan · 12 December 2026 · Implemented on `codex/unified_cover_decision` · 13 December 2026**
+> **Released in v1.25 · 13 December 2026.** The maintainer playtested `codex/unified_cover_decision` at `e6d2c1b`. Merged as `7587ef2` and released as `527e4d9`. Contact Cover remains opt-in. The reviews and earlier handoffs below are historical. Continue from the [decision roadmap](decision_roadmap.md).
 
 ## Second review · 13 December 2026
 

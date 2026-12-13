@@ -1,5 +1,7 @@
 # bCombat Next-Generation Tactical AI Audit & Roadmap
 
+> **Historical tactical roadmap.** The [project charter](../AGENTS.md#1-charter-what-bcombat-is-and-is-not) carries the scope forward. Use the [decision roadmap](decision_roadmap.md) for current priorities.
+
 > **Baseline**: Audited against `v1.19` (`3a3d831`, post-[`refactor_roadmap.md`](./refactor_roadmap.md) completion). With MP/HC locality contracts, CBA Settings, modular `addons/main/lib/*.sqf` domains, thin FSM wrappers, and the Dockerized Dedicated + HC VR test harness in place, bCombat is ready to evolve from a stabilized 2014 port into a modern, decisive, mission-friendly **individual infantry tactical AI** for Arma 3 (`2.22+`).
 >
 > **Progress**: **Phase 1 (`T1`–`T3`)**, **Phase 2 (`T4`–`T6` + player-led micro-cover)**, **`T7`**, **`T8`**, and **`T9`** are **Complete** (verified 20/20 passing on Dedicated Server + Headless Client with zero RPT errors). Remaining phases: **Phase 3 (`T10`)** and **Phase 4 (`T11`–`T12`)**.
