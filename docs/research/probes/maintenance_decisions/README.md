@@ -62,6 +62,9 @@ python3 -B "$probe" "$out/low" low_on_trace low_off_trace low_neither_trace low_
 
 git -C "$scratch/fixture" switch --detach 78e95e739a6afd97237e9ea7417f18b7a8b0dfd7
 python3 -B "$probe" "$out/stack" stack_on_trace stack_off_trace stackRev_off_trace stackRev_on_trace
+
+git -C "$scratch/fixture" switch --detach c917bec36827ed8598b3f07e858ec7d95f328c81
+python3 -B "$probe" "$out/stackLow" stackLow_on_trace stackLow_off_trace stackLowRev_off_trace stackLowRev_on_trace
 ```
 
 ### Which scene to use
@@ -75,6 +78,7 @@ python3 -B "$probe" "$out/stack" stack_on_trace stack_off_trace stackRev_off_tra
 | `ready`, `watch` | Longer BLUE preparation with COVER disabled. The last role has shelter behind. Only `watch` includes a temporary explicit watch. | Same-state overlap and an opening lost or used at either place. |
 | `low`, `lowRev` | Four low barriers. Actors 0 and 3 have 10 s in `low` and 6 s in `lowRev`. Actors 1 and 2 have the other duration. | The `low` list in the mission summary gives each pre-check, opening and outcome. |
 | `stack`, `stackRev` | Four RED actors, same side wall. Actors 0 and 2 receive a Move in `stack`, 1 and 3 in `stackRev`. Withdraw passive opponents at 16 s. | The `orders` list distinguishes active commands, group events, a matching plan, progress and arrival. Protection ends at withdrawal. |
+| `stackLow`, `stackLowRev` | As for `stack` and `stackRev`, with the local side wall replaced by the low barrier directly ahead. | Check whether a real Halt hold is active before the replacement and the subsequent order state. |
 
 The short and longer lead-ins use a gate, a preparatory reveal and a natural targetless maintenance sweep to seed disposition. The trial does not seed an initiative, halt or personal shot timer. `wall` uses the pinned benchmark's standard scripted pass, including its suppression reset. Geometry is observer evidence. No call feeds the true lines or the shutter timing to a decision.
 
@@ -99,6 +103,7 @@ Each event records tag, seconds from observation start, actor number, engine fra
 - `enter` precedes rejoin. `before`, `choice`, `offer` sample after rejoin and scout expiry, before Halt and after a real successful search just before request. They record plan, ownership, XY, speed, cached hold, release, nearest ID, knowledge, near cover, movement permission, suppression and its time, disposition, next search, initiative state, last activity, reconstructed initiative, two combat modes, idle and observer time in ms. Ownership gives task, priority, move claim, trigger, method, scout and hop.
 - The reconstruction returns a stopping reason or an attempt with target ID, first opening height, direct view, burst available, tested shift point, expected action, shift permission, prior failures, lull, range and target age. `epoch`, `searched`, `attempt`, `opening` and `peek` record actual checks. The attempt count includes attempts without a task. An unchecked destination or shift is unknown. `recovery` includes search permission computed before recovery. `issued` records actual recovery or pursuit commands.
 - `task` gives name, priority, target, destination, previous owner state, accepted and new state. `transition` gives owner log entry, plan, XY, ownership and protection. `shot` gives primary flag, command, speed, task, move claim, XY, assigned and attack targets, then view to the sole opponent in opening trials. A visibility check can support a usable opening. It cannot prove a hit. `owner` is the rolling end log and counters. Only traces can count all transitions.
+- The withdrawal trials record the last pre-order `departure`, the post-command `order` (including whether one was issued), the pre-withdrawal `cut` at 16 s and `command` events on the single-soldier group. The reader prints absolute seconds from observation start for a matching Move, advance and visit in `orders`. A missing plan makes the two later fields unknown. In other opening trials `--actors` prints elapsed time from replacement, testing each stage independently.
 
 To reproduce the early trace pilots, switch the fixture to `6821ca1936f34d1e27c38ec48bb7741e8ca9f76e` and run `wall_on_trace group_on_trace lull_on_trace` in a separate directory. The initial sampling-only development files were not pinned. The rejected pilot at `05fa4a7` produced non-JSON records. Exclude it from every batch.
 
