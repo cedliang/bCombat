@@ -98,13 +98,41 @@ A pause can end without carrying a soldier beyond the departure point. In `8e17b
 
 ## Ordinary team lulls
 
-The first traced pair in `lull` had 448 complete decisions per 16-actor mission. `e899f65c` with Halt enabled had 15 searches, 11 empty, four admitted moves (four actors). Three initiative alternatives were still on the quiet clock. The fourth actor had no measured disposition. Even the minimum lull was longer than the 1.33 s since its last activity. Count the reconstruction as unknown. No positive same-sweep rival in the pair. The disabled arm did not measure any destinations.
+Two independent fields per mission with four soldiers per side, the roles, interleaved tall and low cover, starting reveals and YELLOW permissions of `bench_lull/teams_200m_yellow`. Each traced mission gave 448 complete soldier-sweeps and 5,376 samples in 90 s. No partial decisions. A free halt needs no command, no move claim, no task and speed <0.5 m/s. STOP counts only a current move claim. ATTACK splits by absent/present move claim and includes moving or busy soldiers. These counts describe context. Permission requires further checks. Other includes MOVE and actors in tasks with no command.
+
+| Mission | Halt | Free / STOP / ATTACK unowned + owned / other | Search / empty / offer / admitted | Rivals / affected / proven costly | Attempts (fire / burst / shift / blank) |
+| --- | --- | --- | --- | --- | --- |
+| `e899f65c` | On | 77 / 171 / 52 + 80 / 68 | 15 / 11 / 4 / 4 | 0 / 0 / 0, 1 uncertain | 8 (2 / 0 / 4 / 2) |
+| `e566f584` | Off | 118 / 60 / 74 + 106 / 90 | Disabled | Unmeasured | 23 (4 / 1 / 9 / 9) |
+| `d5723608` | Off | 61 / 136 / 82 + 63 / 106 | Disabled | Unmeasured | 16 (4 / 0 / 5 / 7) |
+| `5bdd6f0f` | On | 45 / 205 / 64 + 84 / 50 | 14 / 10 / 4 / 3 | 0 / 0 / 0, 2 uncertain | 21 (6 / 0 / 5 / 10) |
+
+| Mission | Screened idle / idle | Owned STOP idle | Primary / stationary | Stationary under owned STOP (task-free) / ATTACK | All shot events / end STOP |
+| --- | --- | ---: | --- | --- | --- |
+| `e899f65c` | 1,222 / 1,842 | 693 | 590 / 581 | 285 (107) / 194 | 590 / 8 |
+| `e566f584` | 1,433 / 1,984 | 394 | 482 / 481 | 113 (33) / 182 | 483 / 7 |
+| `6d2c34b0` off, plain | — | — | — | — | 561 / 6 |
+| `d96246a0` on, plain | — | — | — | — | 477 / 11 |
+| `d5723608` | 1,423 / 1,947 | 971 | 407 / 400 | 121 (24) / 116 | 408 / 5 |
+| `5bdd6f0f` | 1,495 / 1,954 | 1,190 | 485 / 482 | 211 (91) / 212 | 486 / 9 |
+
+Benchmark idle allows priority zero and requires COMBAT, perceived location within 400 m, speed <0.5 m/s and no shot for >3 s. It does not require a usable line. Crediting protection requires both heights blocked by fixture cover toward **all four** opponents. No inference about a soldier seeing all four. Idle and STOP overlap. Idle samples and shot events occur at different times. Plain endpoints reverse the first observed shot-count ordering. No estimate of benefit from mission totals.
+
+**How far the evidence reaches.** Enabled, 48 and 49 actual group checks, 39 and 38 settled. Eight offers to eight distinct actors (four per mission), seven admissions, five holds and two abandonments. Five admissions had a stable quiet-clock veto. Two lacked seeded disposition. In `e899f65c` actor 10, even the minimum lull exceeded the 1.33 s since activity. In `5bdd6f0f` actor 6 there was no recent activity but no measured opening either. It moved 6.9 m and shot twice within 6 s. Keep both reconstructions unknown. The eighth offer lost the slot to an intervening task. The other 867 enabled decisions had no real search. The off missions had 896 unmeasured Halt geometries. No confirmed concurrent rivals or attributable losses among the tested team offers. This is a small denominator.
+
+**Checks on the observer.** In table order, 15, 14, 14 and 15 unseeded predictions. On known checks without an admitted Halt, the exact agreements were 429/430, 434/434, 433/434 and 431/431. These include 49/51 positive predictions. All 1,465 same-frame comparisons with no intervening recorded event matched, including 24 positives. In `e899f65c` actor 8 the actual shift point differed by 0.022 m across a frame. In `d5723608` actor 15 a priority-two fire task arrived after a predicted Down opening and before initiative. Keep both discrepancies, even though the latter event explains the lost slot.
+
+**Time and admission.** Empty results still spent 12 s. On 16 and 17 later enabled sweeps the same retry timestamp was live, speed low, movement permission present and no task or hold. Other guards could also veto. In `5bdd6f0f` two empty searches left initiative free on the very same sweep. Actor 3 under ATTACK got a Middle fire task at 5.30 s, refreshed by a reaction at 5.37 and shooting at 5.73. Actor 4 shifted at 50.41. Actor 10 instead found a 5.03 m point at 27.86. A priority-two reaction entered before dispatch. The move was refused at 27.90 and its timer stood. The owner correctly gave priority to the reaction.
+
+In the four missions 10, 14, 9 and 15 priority-zero task requests inside the decision interval had 10, 14, 9 and 14 admissions. For 17 initiative fire or burst decisions, 14 had a full 6 s follow-up and nine saw a stationary primary shot within 1.5 m of the decision point. Three were cut short. A later shot can also come from native behaviour or a new task. In `d5723608` actors 2 and 7 both received initiative fire under ATTACK. Only actor 2 fired from there within 6 s.
+
+Rejoin released on 8, 10, 10 and 6 sweeps. No recovery command. Three pursuit issues, all after a pre-check showing the quiet clock closed, before the command guard. In `d5723608` actor 12's sound scout issued a Move at 46.04 and expired at 66.85 with no further command from expiry. The scout, chase and reaction are separate from any preference between Halt and initiative.
 
 **Working at a stop.** In `e899f65c` actor 4 made a blank initiative attempt at 1.47 s and was still on cooldown when Halt won at 5.11. A 4.42 m move from an already screened stop cost 1.10 s chest exposure. After holding at 8.05 it fired from STOP at 10.29 with no running task, then repeatedly. That is a possible benefit missing from the BLUE wall experiment. In the same mission actor 13 had a verified Down opening and an initiative fire task at 47.60. Stationary shots began at 48.47. Useful engagement from here exists too.
 
 **A move that went nowhere.** Actor 9 had been firing under ATTACK up to 7.44 s. Its initiative clock was closed when Halt obtained a 4.18 m point at 8.71. The move began with `moveTo`, was given again at 11.89, occupied four further sweeps, reached only 0.13 m net displacement and spent 13.98 s chest-exposed. A fire task preempted it at 24.60. Later opening geometry was unmeasured while busy. This is an execution delay and a reason to examine continuation in a future travel study. It cannot prove a bad initial preference.
 
-**An attempt changes the next decision.** In `e566f584` with Halt disabled, actor 13 under an incoming-fire STOP had neither opening nor burst at 27.81 s. A 6.10 s lull became 12.21. Even with no newer activity, 34.25 and 37.55 were blocked. At 40.86 it tried again and still had neither. Charging time without an action is real. The two skipped geometries remain unknown. No evidence here justifies removing the backoff.
+**An attempt changes the next decision.** Of ten observed sweeps across the four missions held back beyond a base lull after a blank attempt, two came in the same episode. In `e566f584` with Halt disabled, actor 13 under an incoming-fire STOP had neither opening nor burst at 27.81 s. A 6.10 s lull became 12.21. Even with no newer activity, 34.25 and 37.55 were blocked. At 40.86 it tried again and still had neither. Charging time without an action is real. The two skipped geometries remain unknown. No evidence here justifies removing the backoff.
 
 ## A short opening with no early sighting
 
@@ -131,4 +159,4 @@ One later sweep did create the intended contest. In `36be1c24` actor 1, the low-
 
 ## Resume
 
-Reverse team pair in progress (`lull` on `fc44d4f`). First endpoint controls `6d2c34b0` off and `d96246a0` on produced 561 and 477 shot events. Exact validation mismatch in `e899f65c` actor 8 is 0.022 m of peek displacement across one frame, same opening, action and target. Next repeat the `ready` pair reversed at `b44156f`. Test `watch` at `849533b`, adding a mission watch released at time zero to focus the BLUE lead-in. Compare initiative on/off with the corresponding Halt arm fixed if an opening overlaps. Keep the verified pre-order protection and departure results above. Candidate `/tmp/bcombat-maintenance-c4c1926`, detached fixture `/tmp/bcombat-maintenance-fixture`, raw logs `/tmp/bcombat-maintenance-data`. No runtime changes. Use the linked replay guide and newest report reader from the candidate root.
+Whole team batch complete. Reverse pair underway in `ready2` at `b44156f`. Off arm `79cd6b73` again got a real fire task and two shots from the low-wall start. Test `watch` at `849533b`, adding a mission watch released at time zero to focus the BLUE lead-in. Compare initiative on/off with the corresponding Halt arm fixed if an opening overlaps. Keep the verified pre-order protection and departure results above. Candidate `/tmp/bcombat-maintenance-c4c1926`, detached fixture `/tmp/bcombat-maintenance-fixture`, raw logs `/tmp/bcombat-maintenance-data`. No runtime changes. Use the linked replay guide and newest report reader from the candidate root.

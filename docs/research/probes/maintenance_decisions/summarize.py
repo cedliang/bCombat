@@ -335,8 +335,11 @@ def sweeps(a):
                        direct=clean and known and pred[3], shift=clean and known and pred[6]=="shift",
                        burst=clean and known and pred[4], closing=launched and not attempt)
             row["affected"] = row["conflict"] and row["closing"]
-        # The live decision is a validation target only if it was reached with no intervening admission.
+        # Retain every raw comparison, even across a frame with an intervening reaction.
         if not launched and not unknown:
+            span = segment[segment.index(c)+1:segment.index(action)]
+            interrupted = any(e.tag in ("shot","transition","issued") or
+                              (e.tag=="task" and e.v[1]>0 and e.v[5]) for e in span)
             match = known == bool(attempt)
             if known and attempt:
                 match = bool(opening and pred[1] == attempt.v[1] and pred[6] == action.v[0]
@@ -346,7 +349,8 @@ def sweeps(a):
                     row["peekError"] = round(dist(pred[5][0],peek.v[0][0]),3)
                 if peek:
                     match = match and pred[5] == peek.v[0]
-            row.update(checked=True, matched=match, positive=known, checkFrames=action.frame-c.frame)
+            row.update(checked=True, matched=match, positive=known, checkFrames=action.frame-c.frame,
+                       interrupted=interrupted, atomic=action.frame==c.frame and not interrupted)
         if launched or attempt:
             row.update(horizon=c.t+6 <= a.end.t,
                        shotHere=any(c.t <= e.t < c.t+6 and e.v[2]<.5 and dist(c.v[2],e.v[5])<=1.5 for e in a.shots),
@@ -402,6 +406,9 @@ def active(m):
                 "settled","searched","noSpot","filtered","requested","halt","attempt","checked","positive",
                 "matched","unclear","sameFrame","conflict","direct","burst","shift","affected")})
     out.update(checkedPositive=count("matched",[r for r in good if r.get("positive")]),
+               interrupted=count("interrupted"), atomic=count("atomic"),
+               atomicMatched=count("matched",[r for r in good if r.get("atomic")]),
+               atomicPositive=count("positive",[r for r in good if r.get("atomic")]),
                requests=sum(r["requests"] for r in good), accepted=sum(r["accepted"] for r in good),
                continued=count("attempt",[r for r in good if r["searched"] and not r["halt"]]),
                haltIdle=count("idle",[r for r in good if r["halt"]]),

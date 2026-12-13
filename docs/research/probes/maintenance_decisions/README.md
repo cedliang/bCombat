@@ -49,6 +49,9 @@ python3 -B "$probe" "$out/ready1" ready_on_trace ready_off_trace
 
 git -C "$scratch/fixture" switch --detach fc44d4f3499b6a241144dd5f98599dab5a3d52eb
 python3 -B "$probe" "$out/lull" lull_on_trace lull_off_trace lull_off_plain lull_on_plain lull_off_trace lull_on_trace
+
+git -C "$scratch/fixture" switch --detach b44156f60976bd43f5112f3c21552f3e6ce1cc7c
+python3 -B "$probe" "$out/ready2" ready_off_trace ready_on_trace
 ```
 
 ## Inspect the evidence
