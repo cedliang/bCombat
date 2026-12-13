@@ -1,6 +1,7 @@
 Unreleased
 ----------
 
+* Defensive smoke requires a recent personal sighting. The throw stays aimed at that perceived point and cancels on a lost fix, ignore order or new mission command before issue.
 * A new mission Move issued while a cover task is starting takes precedence over the planned cover move.
 
 v1.25

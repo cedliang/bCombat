@@ -15,6 +15,7 @@ _unit setUnitPos "UP";
 
 private _initialized = [_unit, 4] call BCT_waitUnitInit;
 [_initialized, "unit should initialize before live throwable tests"] call BCT_assertTrue;
+call BCT_beginThrowControl;
 private _post = getPosATL _unit;
 private _rifle = primaryWeapon _unit;
 
@@ -55,7 +56,7 @@ private _throwOf = {
 	_unit addMagazine _magazine;
 	_unit setUnitCombatMode "GREEN";
 	if (_throwType == "frag") then {
-		[[_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_target, _throwType]] call bcombat_fnc_task_set, "individual hold fire should block fragmentation grenades"] call BCT_assertFalse;
+		[[_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_unit, _target, _throwType] call BCT_throwArgs] call bcombat_fnc_task_set, "individual hold fire should block fragmentation grenades"] call BCT_assertFalse;
 		_unit setUnitCombatMode "YELLOW";
 	};
 	if (_throwType == "smoke") then {
@@ -63,13 +64,13 @@ private _throwOf = {
 		doStop _unit;
 	};
 	_unit setDir 0;
-	private _started = [_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_target, _throwType]] call bcombat_fnc_task_set;
+	private _started = [_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_unit, _target, _throwType] call BCT_throwArgs] call bcombat_fnc_task_set;
 	[_started, format ["%1 task should be accepted", _throwType]] call BCT_assertTrue;
 	[{ !isNil { _unit getVariable "bcombat_throw_override" } }, 2, 0.02] call BCT_waitUntil;
 	[_unit checkAIFeature "AUTOTARGET" && { _unit checkAIFeature "TARGET" }, "stationary throw should preserve targeting during the throw"] call BCT_assertTrue;
 	// A freshly added magazine loads into its muzzle for about 3 s after selectThrowable.
 	private _fired = [{ !((_magazine call _throwOf) isEqualTo []) }, 9, 0.02] call BCT_waitUntil;
-	[_fired, format ["%1 task should fire %2 via FiredMan", _throwType, _magazine]] call BCT_assertTrue;
+	[_fired, format ["%1 task should fire %2 via FiredMan %3", _throwType, _magazine, [_unit] call BCT_ownerEntries]] call BCT_assertTrue;
 	private _finished = [{ !([_unit] call bcombat_fnc_has_task) }, 4, 0.05] call BCT_waitUntil;
 	[_finished, format ["%1 task should complete", _throwType]] call BCT_assertTrue;
 	[_unit distance2D _post < 2, "defender should throw in place"] call BCT_assertTrue;
@@ -170,5 +171,6 @@ _unit setVariable ["BIS_fnc_moduleRemoteControl_owner", nil];
 [_unit] call bcombat_fnc_task_clear;
 
 terminate _watch;
+call BCT_endThrowControl;
 bcombat_degradation_distance = _savedDegrade;
 [[_unit, _target]] call BCT_cleanup;

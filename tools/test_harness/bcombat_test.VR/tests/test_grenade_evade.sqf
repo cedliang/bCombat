@@ -74,7 +74,8 @@ private _back = [{ !([_sub] call bcombat_fnc_grenade_evading) }, 2, 0.05] call B
 // own prone is lifted while a mission stance order would stay.
 [_sub] call bcombat_fnc_task_clear;
 _sub doFollow _ldr;
-private _thrown = [_sub, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_enemy, "smoke"]] call bcombat_fnc_task_set;
+call BCT_beginThrowControl;
+private _thrown = [_sub, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_sub, _enemy, "smoke"] call BCT_throwArgs] call bcombat_fnc_task_set;
 private _frozen = _thrown && { [{ getForcedSpeed _sub == 0 }, 3, 0.05] call BCT_waitUntil };
 if (_frozen) then {
 	_sub setUnitPosWeak "DOWN";
@@ -89,6 +90,7 @@ if (_frozen) then {
 } else {
 	[_frozen, "G3 fixture: the throw should freeze the soldier"] call BCT_assertTrue;
 };
+call BCT_endThrowControl;
 _sub setVariable ["bcombat_grenade_evade", nil];
 
 // --- G4: a mission stance order is not bCombat's to lift.

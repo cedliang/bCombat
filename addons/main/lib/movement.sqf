@@ -294,7 +294,7 @@ bcombat_fnc_order_intact = {
 	_before params ["_group", "_leader", "_old", "_dest", "_player", "_target"];
 	if (group _unit != _group || { leader _unit != _leader } || { _player != ([_unit] call bcombat_fnc_is_player_led) }) exitWith { false };
 	private _cmd = currentCommand _unit;
-	if (_strict && { _cmd != _old || { assignedTarget _unit != _target } }) exitWith { false };
+	if (_strict && { _cmd != _old || { !(isNull _target && { isNull assignedTarget _unit }) && { assignedTarget _unit != _target } } }) exitWith { false };
 	if (_cmd != "MOVE") exitWith { true };
 	if (!_strict && { [_unit] call bcombat_fnc_in_formation }) exitWith { true };
 	_old == "MOVE" && { (expectedDestination _unit) isEqualTo _dest }

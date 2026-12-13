@@ -184,11 +184,10 @@ bcombat_owner_log_size = 10;
 // Appends a transition to the decision log, with the trigger of _activity's current request, and prints it
 // at debug level 70.
 bcombat_fnc_owner_log = {
-	params ["_unit", "_activity", "_phase", ["_outcome", ""], ["_reason", ""]];
+	params ["_unit", "_activity", "_phase", ["_outcome", ""], ["_reason", ""], ["_trigger", ""]];
 
-	private _trigger = "";
 	private _record = _unit getVariable "bcombat_owner";
-	if (!isNil "_record") then {
+	if (_trigger == "" && { !isNil "_record" }) then {
 		_trigger = (_record getOrDefault [_activity, createHashMap]) getOrDefault ["trigger", ""];
 	};
 	private _log = _unit getVariable ["bcombat_owner_log", []];

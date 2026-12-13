@@ -20,8 +20,12 @@ bcombat_fnc_eh_fired = {
 	if (_weapon == "Throw" && { local _unit } && { !isNull _bullet }) then {
 		private _override = _unit getVariable ["bcombat_throw_override", []];
 		_override params [["_throwType", ""], ["_expectedMuzzle", ""], ["_throwDist", 25]];
-		if (_throwType != "" && { _expectedMuzzle == "" || { _muzzle == _expectedMuzzle } }) then {
+		if (_throwType != "" && { _throwType != "smoke" || { (_override param [3,-1]) >= 0 } } && { _expectedMuzzle == "" || { _muzzle == _expectedMuzzle } }) then {
 			_unit setVariable ["bcombat_throw_override", nil];
+			if (_throwType == "smoke") then {
+				[_unit, "fired", "FiredMan", "", _override select 4] call bcombat_fnc_smoke_log;
+				"bcombat_stats_smoke_released" call bcombat_fnc_increment_player_stat;
+			};
 			private _clock = ["bcombat_grenade_time", "bcombat_smoke_grenade_time"] select (_throwType == "smoke");
 			_unit setVariable [_clock, time];
 			(group _unit) setVariable [_clock, time];

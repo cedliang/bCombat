@@ -154,7 +154,8 @@ private _weaponRestoredGrenade = [{ currentWeapon _unit == _origWeapon }, 2, 0.0
 [_weaponRestoredGrenade, "task_clear after task_throw (frag) should leave the original weapon selected"] call BCT_assertTrue;
 
 _unit setDir 0;
-private _smokeSet = [_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_enemy, "smoke"]] call bcombat_fnc_task_set;
+call BCT_beginThrowControl;
+private _smokeSet = [_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_unit, _enemy, "smoke"] call BCT_throwArgs] call bcombat_fnc_task_set;
 [_smokeSet, "task_throw (smoke) task_set should return true"] call BCT_assertTrue;
 private _smokeLocked = [{ !isNil { _unit getVariable "bcombat_throw_override" } }, 3, 0.02] call BCT_waitUntil;
 [_smokeLocked, "task_throw (smoke) should set bcombat_throw_override"] call BCT_assertTrue;
@@ -167,6 +168,7 @@ private _smokeOverride = _unit getVariable ["bcombat_throw_override", []];
 private _weaponRestoredSmoke = [{ currentWeapon _unit == _origWeapon }, 2, 0.05] call BCT_waitUntil;
 [_weaponRestoredSmoke, "task_clear after task_throw (smoke) should leave the original weapon selected"] call BCT_assertTrue;
 
+call BCT_endThrowControl;
 // 7. Throw cooldown must not be burned when task_set rejects dispatch.
 private _savedSmokeDist = bcombat_smoke_grenades_distance;
 bcombat_smoke_grenades_distance = [5, 100, 2];

@@ -10,6 +10,7 @@
 //   landErr   metres from where the grenade came to rest (or burst) to the target, "na" if never thrown
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
 
+call BCT_beginThrowControl;
 private _savedDetail = bcombat_degradation_distance;
 bcombat_degradation_distance = -1;
 
@@ -87,7 +88,7 @@ private _scenarios = [
 		_x params ["_unit", "_target"];
 		private _st = _unit getVariable "BCB_throw";
 		_st set [0, time];
-		private _ok = [_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_target, _type]] call bcombat_fnc_task_set;
+		private _ok = [_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_unit, _target, _type] call BCT_throwArgs] call bcombat_fnc_task_set;
 		[_ok, format ["%1 trial %2: the throw task should start", _name, _forEachIndex]] call BCT_assertTrue;
 	} forEach _cases;
 
@@ -125,4 +126,5 @@ private _scenarios = [
 	sleep 0.5;
 } forEach _scenarios;
 
+call BCT_endThrowControl;
 bcombat_degradation_distance = _savedDetail;

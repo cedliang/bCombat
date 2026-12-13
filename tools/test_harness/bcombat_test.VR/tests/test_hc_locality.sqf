@@ -782,3 +782,28 @@ if (_hcOrderProbed) then {
 BCT_hcOrderProbe = nil;
 
 [[_unit, _ctrlUnit, _watchTarget, _lofAlly, _t9SrvRecv, _t9SrvGrp] + _coverCleanup] call BCT_cleanup;
+
+// Hold the animation at load, then transfer a real smoke task. The departing
+// machine must retire its callback data and restore only its own state on return.
+private _smoker = [west,[1910,3700,0]] call BCT_spawnUnit;
+private _dummy = [west,[1910,3820,0]] call BCT_spawnUnit;
+_dummy disableAI "ALL";
+[[_smoker] call BCT_waitUnitInit,"smoke transfer ready"] call BCT_assertTrue;
+_smoker addMagazine "SmokeShell";
+private _sg = group _smoker;
+call BCT_beginThrowControl;
+private _loadedBefore = bcombat_fnc_throw_loaded;
+bcombat_fnc_throw_loaded = { false };
+[[_smoker,"bcombat_fnc_task_throw",bcombat_task_prio_throw,[_smoker,_dummy,"smoke"] call BCT_throwArgs] call bcombat_fnc_task_set,"transfer task"] call BCT_assertTrue;
+[[{ getForcedSpeed _smoker == 0 },3,0.02] call BCT_waitUntil,"smoke windup before handoff"] call BCT_assertTrue;
+[_sg setGroupOwner _hcOwner,"transfer windup to HC"] call BCT_assertTrue;
+[[{ !local _smoker && { owner _smoker == _hcOwner } },10,0.05] call BCT_waitUntil,"HC gained smoke unit"] call BCT_assertTrue;
+bcombat_fnc_throw_loaded = _loadedBefore;
+call BCT_endThrowControl;
+[isNil { _smoker getVariable "bcombat_task" } && { isNil { _smoker getVariable "bcombat_throw_override" } },"old owner retired smoke"] call BCT_assertTrue;
+[_sg setGroupOwner 2,"return smoke unit"] call BCT_assertTrue;
+[[{ local _smoker && { _smoker getVariable ["bcombat_init_done",false] } },10,0.05] call BCT_waitUntil,"smoke unit back"] call BCT_assertTrue;
+[getForcedSpeed _smoker,-1,"round trip restores speed"] call BCT_assertEqual;
+[_smoker checkAIFeature "FSM" && { _smoker checkAIFeature "TARGET" } && { _smoker checkAIFeature "AUTOTARGET" },"round trip restores targeting"] call BCT_assertTrue;
+[isNil { _smoker getVariable "bcombat_smoke_grenade_time" },"canceled windup did not fire"] call BCT_assertTrue;
+[[_smoker,_dummy]] call BCT_cleanup;

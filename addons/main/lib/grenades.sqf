@@ -138,14 +138,111 @@ bcombat_fnc_handle_grenade = {
 	_ret
 };
 
+// Personal sight is stricter than cover knowledge. The timestamp of danger or a
+// group report must never substitute for the soldier's own last sighting.
+bcombat_fnc_smoke_fix = {
+	params ["_unit", "_raw"];
+	if (count _raw < 7) exitWith { [] };
+	_raw params ["", "_personal", "_seen", "", "_side", "_error", "_pos", ["_ignored", false]];
+	if (!_personal || { _ignored } || { _seen < 0 } || { time - _seen > 1 }
+		|| { side _unit getFriend _side >= 0.6 } || { _side == sideUnknown }
+		|| { _error >= 25 } || { count _pos != 3 } || { _pos isEqualTo [0,0,0] }) exitWith { [] };
+	private _range = _unit distance2D _pos;
+	if !([time - _seen, _error, _range] call bcombat_fnc_precise_fix) exitWith { [] };
+	if (_range <= 50) exitWith { [] };
+	private _point = +_pos;
+	_point set [2, (_point select 2) max (getTerrainHeightASL _point + 1.5)];
+	[_point, (getPosASL _unit) distance _point, _seen]
+};
+
+// Only use observed geometry to veto a personally identified, still visible contact.
+// Range, aim and exposure are relative to the original perceived point throughout.
+bcombat_fnc_smoke_exposure = {
+	params ["_unit", "_enemy", "_fix", ["_visible", false]];
+	_fix params ["_point", "_range"];
+	private _now = [_unit, _unit targetKnowledge _enemy] call bcombat_fnc_smoke_fix;
+	if (_now isEqualTo [] || { (_now select 0) distance _point >= 2 }) exitWith { 0 };
+	if (!_visible && { !([_unit, _enemy] call bcombat_fnc_is_visible) }) exitWith { 0 };
+	private _view = [_unit, "VIEW", _enemy] checkVisibility [eyePos _unit, _point];
+	if (_view <= bcombat_visibility_threshold) exitWith { 0 };
+	private _body = (getPosASL _unit) vectorAdd [0,0,[stance _unit] call bcombat_fnc_cover_body_height];
+	if ([_point, _body, _unit, _enemy] call bcombat_fnc_is_hard_occluded) exitWith { 0 };
+	bcombat_smoke_grenades_distance params ["_min", "_max"];
+	private _observed = _unit distance _enemy;
+	if (_observed <= (50 max _min) || { _observed >= _max }) exitWith { 0 };
+	if !([_unit, _enemy, bcombat_smoke_grenades_distance, 5, _range, getPosASL _enemy,
+		getPosATL _enemy, eyePos _enemy] call bcombat_fnc_throw_envelope) exitWith { 0 };
+	[_view, bcombat_visibility_threshold, 1] call bcombat_fnc_utility_ramp
+};
+
+// No retained move or fire resource can be taken for a defensive interruption.
+// After launch the caller checks the script handle. Ignore only our own registry slot.
+bcombat_fnc_smoke_permitted = {
+	params ["_unit", "_enemy", ["_running", false]];
+	if (!bcombat_allow_smoke_grenades || { !([_unit] call bcombat_fnc_is_ai_unit) }
+		|| { !([_unit] call bcombat_fnc_is_in_detail_range) } || { !alive _enemy }
+		|| { !(_unit checkAIFeature "FIREWEAPON") } || { _unit getVariable ["bcombat_lof_blocked", false] }
+		|| { [_unit] call bcombat_fnc_is_command_busy } || { [_unit, _enemy] call bcombat_fnc_is_target_ignored }) exitWith { false };
+	if (!_running && { [_unit] call bcombat_fnc_has_reactive_task || { !isNil { _unit getVariable "bcombat_throw_override" } } }) exitWith { false };
+	private _priority = bcombat_task_prio_throw + ([0,1] select _running);
+	if !([_unit, _priority, "fire"] call bcombat_fnc_owner_may_act && { [_unit, _priority, "move"] call bcombat_fnc_owner_may_act }) exitWith { false };
+	if ([_unit] call bcombat_fnc_is_player_led) exitWith {
+		isNull assignedTarget _unit && { [_unit] call bcombat_fnc_player_order_free } && { currentCommand _unit in ["","MOVE"] }
+	};
+	((group _unit) call bcombat_fnc_group_get_waypoint) params ["","","_type","_done"];
+	_done || { _type in ["MOVE","SAD","DESTROY","HOLD","GUARD","SENTRY"] }
+};
+
+// Evidence is captured on the opening pass, before any scripted reveal.
+// Payload [fix, magazine/muzzle, order, decision time, exposure, ready].
+bcombat_fnc_smoke_proposal = {
+	params ["_unit", "_enemy", "_evidence", "_order", "_status"];
+	_evidence params [["_actor",objNull], ["_raw",[]], ["_visible",false]];
+	if (_actor != _enemy || { !_visible } || { !([_unit, _enemy] call bcombat_fnc_is_enemy) }) exitWith { _status pushBack "no sight"; [] };
+	private _fix = [_unit, _raw] call bcombat_fnc_smoke_fix;
+	if (_fix isEqualTo []) exitWith { _status pushBack "no personal fix"; [] };
+	if !([_unit, _enemy] call bcombat_fnc_smoke_permitted) exitWith { _status pushBack "permission"; [] };
+	_status pushBack "probe";
+	private _pair = [_unit, "smoke"] call bcombat_fnc_find_throwable;
+	if (_pair isEqualTo []) exitWith { _status pushBack "inventory"; [] };
+	if !([_unit, "smoke"] call bcombat_fnc_throw_slot_free) exitWith { _status pushBack "cooldown"; [] };
+	private _exposure = [_unit, _enemy, _fix, true] call bcombat_fnc_smoke_exposure;
+	if (_exposure <= 0) exitWith { _status pushBack "exposure or envelope"; [] };
+	_status pushBack "offered";
+	[_fix, _pair, _order, time, _exposure, [_unit, _pair select 0, _pair select 1] call bcombat_fnc_throw_loaded]
+};
+
+// Revalidate at admission, on script startup and immediately before issue.
+// Only a lost slot or magazine permits the already evaluated fallback.
+bcombat_fnc_smoke_check = {
+	params ["_unit", "_enemy", "_proposal", ["_running", false]];
+	_proposal params ["_fix", "_pair", "_order"];
+	if !([_unit, _order, true] call bcombat_fnc_order_intact) exitWith { "order" };
+	if !([_unit, _enemy, _running] call bcombat_fnc_smoke_permitted) exitWith { "permission" };
+	if ([_unit, _enemy, _fix] call bcombat_fnc_smoke_exposure <= 0) exitWith { "observation" };
+	if (([_unit, "smoke", _pair select 1] call bcombat_fnc_find_throwable) isNotEqualTo _pair) exitWith { "inventory" };
+	if !([_unit, "smoke", [objNull,_unit] select _running] call bcombat_fnc_throw_slot_free) exitWith { "cooldown" };
+	""
+};
+
+bcombat_fnc_smoke_admit = {
+	params ["_unit", "_enemy", "_proposal"];
+	private _reason = [_unit, _enemy, _proposal] call bcombat_fnc_smoke_check;
+	if (_reason != "") exitWith { _reason };
+	private _args = [_enemy, "smoke", (_proposal select 1) select 1, _proposal];
+	if !([_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, _args] call bcombat_fnc_task_set) exitWith { "registry" };
+	"bcombat_stats_throw_smoke" call bcombat_fnc_increment_player_stat;
+	""
+};
+
+bcombat_fnc_smoke_log = {
+	params ["_unit", "_phase", "_command", "_reason", "_decision"];
+	[_unit, "smoke", _phase, _command, _reason, format ["incoming fire %1", _decision]] call bcombat_fnc_owner_log;
+};
+
 bcombat_fnc_handle_smoke_grenade = {
-	params ["_unit", "_enemy"];
-
-	if !([_unit, "smoke"] call bcombat_fnc_throw_is_ready) exitWith { false };
-	private _muzzle = [_unit, "smoke"] call bcombat_fnc_find_throwable_muzzle;
-	if (_muzzle == "") exitWith { false };
-
-	if !([_unit, _enemy, bcombat_smoke_grenades_distance, 5] call bcombat_fnc_grenade_throwable) exitWith { false };
-
-	[_unit, _enemy, "smoke", _muzzle] call bcombat_fnc_queue_throw
+	params ["_unit", "_enemy", ["_evidence",[]]];
+	if (([_unit, true] call bcombat_fnc_cover_plan) select 7) exitWith { false };
+	private _proposal = [_unit, _enemy, _evidence, [_unit] call bcombat_fnc_order_snapshot, []] call bcombat_fnc_smoke_proposal;
+	_proposal isNotEqualTo [] && { ([_unit, _enemy, _proposal] call bcombat_fnc_smoke_admit) == "" }
 };

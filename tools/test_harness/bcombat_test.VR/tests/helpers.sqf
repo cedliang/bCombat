@@ -128,3 +128,30 @@ BCT_cleanup = {
 		};
 	} forEach _groups;
 };
+
+// Animation-only controls use an inert dummy. Supply a fixed point on both builds,
+// replacing only the hostile sight and envelope check until the case ends.
+BCT_beginThrowControl = {
+	BCT_originalExposure = missionNamespace getVariable ["bcombat_fnc_smoke_exposure", {}];
+	bcombat_fnc_smoke_exposure = { 1 };
+	BCT_throwSettings = [bcombat_allow_smoke_grenades, bcombat_degradation_distance];
+	bcombat_allow_smoke_grenades = true;
+	bcombat_degradation_distance = -1;
+};
+
+BCT_throwArgs = {
+	params ["_unit","_dummy","_type"];
+	if (_type != "smoke" || { isNil "bcombat_fnc_order_snapshot" }) exitWith { [_dummy,_type] };
+	private _pair = [_unit,"smoke"] call bcombat_fnc_find_throwable;
+	private _fix = [eyePos _dummy, _unit distance _dummy, time];
+	[_dummy, _type, _pair param [1,""], [_fix,_pair,[_unit] call bcombat_fnc_order_snapshot,time,1,true]]
+};
+
+BCT_endThrowControl = {
+	bcombat_fnc_smoke_exposure = BCT_originalExposure;
+	if (isNil "bcombat_fnc_order_snapshot") then { bcombat_fnc_smoke_exposure = nil; };
+	bcombat_allow_smoke_grenades = BCT_throwSettings select 0;
+	bcombat_degradation_distance = BCT_throwSettings select 1;
+	BCT_throwSettings = nil;
+	BCT_originalExposure = nil;
+};

@@ -108,7 +108,7 @@ bcombat_fnc_smoke_chance = {
 
 // No day/night gate: smoke blocks night-vision sight lines as well as daylight ones.
 bcombat_fnc_react_smoke = {
-	params [["_unit", objNull, [objNull]], ["_shooter", objNull, [objNull]], ["_dist", 0, [0]]];
+	params [["_unit", objNull, [objNull]], ["_shooter", objNull, [objNull]], ["_evidence", []]];
 
 	if !(
 		bcombat_allow_smoke_grenades
@@ -123,18 +123,9 @@ bcombat_fnc_react_smoke = {
 		!([_unit] call bcombat_fnc_has_reactive_task)
 		&& { random 1 <= ((_unit skill "general") ^ 0.5) }
 		&& { random 100 < ([_unit] call bcombat_fnc_smoke_chance) }
-		&& { _dist > 50 }
-		&& { ([_unit, "smoke"] call bcombat_fnc_find_throwable_muzzle) != "" }
 		&& { _unit == leader _unit || { _unit == formLeader _unit } || { vectorMagnitude (velocity _unit) < 3 } }
-		&& { [_unit, _shooter] call bcombat_fnc_knprec < 25 }
-		&& { vectorMagnitude (velocity _shooter) < 3 }
 	) then {
-		_throwSmoke = [_unit, _shooter] call bcombat_fnc_handle_smoke_grenade;
-
-		if (_throwSmoke) then {
-			"bcombat_stats_throw_smoke" call bcombat_fnc_increment_player_stat;
-		};
-
+		_throwSmoke = [_unit, _shooter, _evidence] call bcombat_fnc_handle_smoke_grenade;
 		_unit setVariable ["bcombat_smoke_grenades_checktime", time + 10];
 	};
 
@@ -148,7 +139,7 @@ bcombat_fnc_react_smoke = {
 // pass distance of the incoming round (-1 unknown), which picks the move's intent.
 bcombat_fnc_evasive_cover = {
 	if (canSuspend) exitWith { [bcombat_fnc_evasive_cover, _this] call CBA_fnc_directCall };
-	params ["_unit", "_shooter", ["_incoming", true], ["_requireBearing", false], ["_smokeDistance", -1], ["_trigger", ""], ["_proximity", -1], ["_oldPos", []]];
+	params ["_unit", "_shooter", ["_incoming", true], ["_requireBearing", false], ["_smokeDistance", []], ["_trigger", ""], ["_proximity", -1], ["_oldPos", []]];
 
 	if !(
 		[_unit] call bcombat_fnc_is_ai_unit
@@ -273,7 +264,7 @@ bcombat_fnc_cover_dispatch = {
 	// (a "fight" intent): the smoke would blind the line of fire it was chosen for.
 	private _coverMeta = _cover select 3;
 	if (
-		_s get "incoming" && { _smokeDistance >= 0 }
+		_s get "incoming" && { _smokeDistance isEqualType [] && { _smokeDistance isNotEqualTo [] } }
 		&& { !(_coverMeta isEqualType createHashMap && { (_coverMeta getOrDefault ["engage", ""]) != "" }) }
 		&& { _baseASL distance (AGLToASL (_cover select 0)) > 14 }
 		&& { [_unit, _shooter, _smokeDistance] call bcombat_fnc_react_smoke }
@@ -484,6 +475,7 @@ bcombat_fnc_bullet_incoming = {
 
 		// Unified three-tier cover classification ("hard" FIRE-occluded, "soft" smoke/foliage, "exposed").
 		([_unit, _shooter] call bcombat_fnc_classify_cover) params ["_coverTier", "_visible"];
+		private _evidence = if (bcombat_allow_smoke_grenades && { _visible }) then { [_shooter, _unit targetKnowledge _shooter, true] } else { [] };
 		private _speed = vectorMagnitude (velocity _unit);
 		private _ang = [_unit, _shooter] call bcombat_fnc_relativeDirTo;
 		private _hdiff = ((getPosASL _shooter) select 2) - ((getPosASL _unit) select 2);
@@ -509,7 +501,7 @@ bcombat_fnc_bullet_incoming = {
 			[_unit, _shooter] call bcombat_fnc_reveal;
 		};
 
-		[_unit, _shooter, _proximity, _dist, _ang, _suppressed, _visible, _speed, _isSilenced] call bcombat_fnc_bullet_react;
+		[_unit, _shooter, _proximity, _dist, _ang, _suppressed, _visible, _speed, _isSilenced, _evidence] call bcombat_fnc_bullet_react;
 	} else {
 		private _win = _unit getVariable ["bcombat_bullet_last_window", []];
 		if (count _win >= 10 && { (_win select 0) == _lastSupTime }) then {
@@ -573,7 +565,7 @@ bcombat_fnc_bullet_react = {
 		["_suppressed", false, [false]],
 		["_visible", false, [false]],
 		["_speed", 0, [0]],
-		["_isSilenced", false, [false]]
+		["_isSilenced", false, [false]], ["_evidence", []]
 	];
 
 	if (isNull _unit || { isNull _shooter } || { !([_unit] call bcombat_fnc_is_ai_unit) }) exitWith {};
@@ -581,10 +573,10 @@ bcombat_fnc_bullet_react = {
 	if (alive _shooter) then {
 		// Close shelter is compared first. Smoke is left for when no cover answer applies,
 		// or for a longer exposed run that evasive_cover hands back as "smoke".
-		private _cover = [_unit, _shooter, true, false, _dist, "", _proximity] call bcombat_fnc_evasive_cover;
+		private _cover = [_unit, _shooter, true, false, _evidence, "", _proximity] call bcombat_fnc_evasive_cover;
 		private _throwSmoke = _cover == ""
 			&& { !([_unit] call bcombat_fnc_is_command_busy) }
-			&& { [_unit, _shooter, _dist] call bcombat_fnc_react_smoke };
+			&& { [_unit, _shooter, _evidence] call bcombat_fnc_react_smoke };
 
 		if (!_throwSmoke && { _cover in ["", "stay", "press"] }) then {
 			[_unit, _shooter, _visible, _dist, _speed, _ang, _isSilenced] call bcombat_fnc_react_return_fire;
