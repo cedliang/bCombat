@@ -1,6 +1,6 @@
 # Engine event delivery and locality
 
-[Research queue](README.md) · 13 December 2026 · v1.25 `527e4d9` · Workflow `0d1b859` · [Deferred engine integration](../decision_roadmap.md#5-deferred-opportunities) · [Probe](probes/events/probe.sqf)
+[Research queue](README.md) · [Arma 3 2.22.154089](engine_builds/2.22.154089.md) · 13 December 2026 · v1.25 `527e4d9` · Workflow `0d1b859` · [Deferred engine integration](../decision_roadmap.md#5-deferred-opportunities) · [Probe](probes/events/probe.sqf)
 
 ## Answer
 

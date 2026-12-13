@@ -1,6 +1,6 @@
 # Legacy movement recovery
 
-[Research queue](README.md) · Last updated 2026-12-14 · v1.25 at `527e4d9` · Supports [mission compatibility](../decision_roadmap.md#4-supporting-work)
+[Research queue](README.md) · [Arma 3 2.22.154089](engine_builds/2.22.154089.md) · Last updated 2026-12-14 · v1.25 at `527e4d9` · Supports [mission compatibility](../decision_roadmap.md#4-supporting-work)
 
 ## Answer
 

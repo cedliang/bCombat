@@ -4,6 +4,8 @@ Independent investigations that can run alongside the [decision roadmap](../deci
 
 **Start here.** For an open research assignment, take the first Ready investigation. For a named assignment, open that brief directly. Read the [project guide](../../AGENTS.md) and [documentation guide](../AGENTS.md). Each linked brief becomes its own report. No probe results are implied by a brief.
 
+**Engine scope.** The seven engine studies below measured **Arma 3 2.22.154089 Stable, Linux x64**. Loaded comparisons used bCombat v1.25 and CBA 3.20.0.261124. Check the [engine build index](engine_builds/README.md) for later results. Use the [replay guide](engine_builds/replay.md) to compare a new binary with the original controls.
+
 ## Queue
 
 | Order | Investigation | Question the result should settle | State |
@@ -21,7 +23,7 @@ The initial v1.25 series is complete. Each report opens with its findings and li
 
 ## Work from a fixed baseline
 
-- The initial series targets **v1.25 at `527e4d9`**. The workflow documents were added later. Use a separate worktree containing these briefs. Record both the worktree revision and the executable baseline. Check for drift before probing.
+- The initial series targets **v1.25 at `527e4d9`**. The completed research checkout is `codex/engine_research` at `5f572e0`. Its gameplay and harness remain pinned. Use a separate replay worktree for engine comparisons. Master contains later gameplay changes. Record both the worktree revision and the executable baseline. Check for drift before probing.
 
   ```sh
   git rev-parse HEAD

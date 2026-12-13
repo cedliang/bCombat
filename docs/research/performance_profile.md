@@ -1,6 +1,6 @@
 # Performance in busy frames
 
-[Research queue](README.md) · Complete, 14 December 2026 · v1.25 `527e4d9` · [Cost measurement](../decision_roadmap.md#4-supporting-work)
+[Research queue](README.md) · [Arma 3 2.22.154089](engine_builds/2.22.154089.md) · Complete, 14 December 2026 · v1.25 `527e4d9` · [Cost measurement](../decision_roadmap.md#4-supporting-work)
 
 ## Answer
 

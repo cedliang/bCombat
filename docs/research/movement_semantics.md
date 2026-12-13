@@ -1,6 +1,6 @@
 # Movement commands and arrival
 
-[Research queue](README.md) · 13 December 2026 · v1.25 `527e4d9` · Workflow `0d1b859` · [Movement reliability](../decision_roadmap.md#4-supporting-work) · [Probe](probes/movement/probe.sqf)
+[Research queue](README.md) · [Arma 3 2.22.154089](engine_builds/2.22.154089.md) · 13 December 2026 · v1.25 `527e4d9` · Workflow `0d1b859` · [Movement reliability](../decision_roadmap.md#4-supporting-work) · [Probe](probes/movement/probe.sqf)
 
 ## Answer
 

@@ -1,6 +1,6 @@
 # Native formation behaviour
 
-[Research queue](README.md) · Complete, 14 December 2026 · v1.25 at `527e4d9` · Fixtures through `1a15c39` · Supports [halt and lull](../decision_roadmap.md#p4) and [position and posture](../decision_roadmap.md#p5)
+[Research queue](README.md) · [Arma 3 2.22.154089](engine_builds/2.22.154089.md) · Complete, 14 December 2026 · v1.25 at `527e4d9` · Fixtures through `1a15c39` · Supports [halt and lull](../decision_roadmap.md#p4) and [position and posture](../decision_roadmap.md#p5)
 
 ## Answer
 

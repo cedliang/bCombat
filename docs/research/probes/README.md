@@ -1,6 +1,10 @@
 # Isolated VR research
 
-These probes use the [release harness](../../../tools/run_tests.py), its admission controller, mission PBO packer, test helpers, RPT verdicts and disposable dedicated servers. No registration in the normal suite. Use this branch's research files with v1.25 executables. See each [report](../README.md) for conditions and interpretation.
+These probes use the [release harness](../../../tools/run_tests.py), its admission controller, mission PBO packer, test helpers, RPT verdicts and disposable dedicated servers. No registration in the normal suite. Use the [pinned v1.25 replay checkout](../engine_builds/replay.md#pin-the-replay-checkout) for these experiments. The runtime in master has advanced. See each [report](../README.md) for conditions and interpretation.
+
+## Comparing engine versions
+
+The [build index](../engine_builds/README.md) records which engine each study tested. In the [versioned replay setup](../engine_builds/replay.md), pass `--volume NAME` to the research runner and export `BCOMBAT_RESEARCH_ENGINE` for the runner and readers. Defaults are `bcombat_arma3_test` and `2.22.154089`. A build selector checks the expected version against logs. It never installs or switches binaries. Use `records.py --check-engine LOG ...` to validate headers and list diagnostics. Inspect the topic reader and controls separately. The original research branch predates these options.
 
 ## Choose a fixture
 

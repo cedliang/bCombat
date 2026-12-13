@@ -6,6 +6,8 @@
 
 State what is known, the conditions where it holds and the most important limitation. Until measured, say **Untested**.
 
+For an engine investigation, give the exact RPT build, platform and channel. Link its [build record](engine_builds/README.md). Record a repeat on another binary in a separate [comparison](engine_builds/_template.md).
+
 ## Question and scope
 
 Which decision could this change? What are the competing explanations? What would distinguish them? State what is out of scope and when to stop.
