@@ -56,6 +56,9 @@ isNil {
 	_u setVariable [_key,["smoke","SmokeShellMuzzle",120,time,time]];
 	[_u] call bcombat_fnc_task_throw_cleanup;
 	[[_u,_dummy] call bcombat_fnc_smoke_permitted,"unresolved override blocks another smoke"] call BCT_assertFalse;
+	[[_u,"smoke"] call bcombat_fnc_throw_slot_free,"issued smoke still holds group slot"] call BCT_assertFalse;
+	[[_u,"bcombat_fnc_task_throw",bcombat_task_prio_throw,[_dummy,"frag",""]] call bcombat_fnc_task_set,
+		"new task cannot replace the unresolved event"] call BCT_assertFalse;
 	"OtherMuzzle" call _event;
 	[isNil { _u getVariable _clock },"different muzzle"] call BCT_assertTrue;
 	"SmokeShellMuzzle" call _event;

@@ -84,8 +84,12 @@ bcombat_fnc_throw_slot_free = {
 	// A pending throw reserves the group cooldown until it fires or is canceled.
 	(_timeouts select 1) == 0 || {
 		(units _grp findIf {
-			_x != _exclude && { ([_x] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_throw" }
-			&& { ((_x getVariable ["bcombat_task", []]) param [3, []]) param [1, "frag"] == _type }
+			// Cancellation after issue can leave smoke awaiting its event.
+			_x != _exclude && {
+				(!_frag && { ((_x getVariable ["bcombat_throw_override", []]) param [0,""]) == "smoke" })
+				|| { ([_x] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_throw"
+					&& { ((_x getVariable ["bcombat_task", []]) param [3, []]) param [1, "frag"] == _type } }
+			}
 		}) == -1
 	}
 };

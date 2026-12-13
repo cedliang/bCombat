@@ -281,8 +281,12 @@ bcombat_fnc_cover_dispatch = {
 	private _priority = _s get "priority";
 	private _shooter = _s get "enemy";
 	private _trigger = _s get "trigger";
-	if !([_unit, _cover select 0] call bcombat_fnc_can_move_to_cover
-		&& { [_unit, _priority] call bcombat_fnc_owner_may_act }) exitWith { "" };
+	private _position = _cover select 0;
+	private _asl = AGLToASL _position;
+	if !([_unit, _position] call bcombat_fnc_can_move_to_cover
+		&& { [_unit, _priority] call bcombat_fnc_owner_may_act }
+		&& { !([group _unit, _asl] call bcombat_fnc_cover_is_reserved) }
+		&& { !([_asl, _unit] call bcombat_fnc_cover_is_occupied) }) exitWith { "" };
 	if !([_unit, "bcombat_fnc_task_move_to_cover", _priority, [_cover, _shooter, _trigger]] call bcombat_fnc_task_set) exitWith { "" };
 
 	private _ttl = [25, 45] select ((_cover select 2) == 1);

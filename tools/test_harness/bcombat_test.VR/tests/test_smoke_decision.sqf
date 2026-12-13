@@ -132,6 +132,20 @@ isNil {
 	[call _task,"bcombat_fnc_task_move_to_cover","stored second choice admitted"] call BCT_assertEqual;
 	[_collections,3,"one collection per decision"] call BCT_assertEqual;
 	[_u getVariable "bcombat_move_to_cover_checktime",time+10,"only admitted fallback charges movement"] call BCT_assertEqual;
+	call _reset;
+	bcombat_fnc_cover_choose = {
+		private _decision = _this call _chooseFn;
+		(group _u) setVariable ["bcombat_smoke_grenade_time",time];
+		[group _u, ((_decision select 2) select 2) select 0, 5] call bcombat_fnc_cover_blacklist_add;
+		_decision
+	};
+	_note = call _pass;
+	[_note select 1,"smoke","first choice before double loss"] call BCT_assertEqual;
+	[call _task,"","lost fallback destination must yield"] call BCT_assertEqual;
+	[_calls,0,"no third choice"] call BCT_assertEqual;
+	[_collections,4,"lost fallback does not search again"] call BCT_assertEqual;
+	[_u getVariable "bcombat_move_to_cover_checktime",time,"no movement commitment after lost fallback"] call BCT_assertEqual;
+	(group _u) setVariable ["bcombat_cover_blacklist",nil];
 	(group _u) setVariable ["bcombat_smoke_grenade_time",nil];
 	bcombat_fnc_cover_pool = _poolFn;
 	bcombat_fnc_cover_path_term = _pathFn;

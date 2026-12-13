@@ -195,8 +195,13 @@ bcombat_fnc_task_set = {
 
 	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { false };
 
-	if (_task == "bcombat_fnc_task_throw" && { (_args param [1,"frag"]) == "smoke" }
-		&& { count (_args param [3, []]) < 6 || { !isNil { _unit getVariable "bcombat_throw_override" } } }) exitWith { false };
+	// A pending smoke event still owns its override even after preemption.
+	if (_task == "bcombat_fnc_task_throw" && {
+		private _pending = _unit getVariable ["bcombat_throw_override", []];
+		(_pending param [0,""]) == "smoke" || {
+			(_args param [1,"frag"]) == "smoke" && { count (_args param [3, []]) < 6 || { _pending isNotEqualTo [] } }
+		}
+	}) exitWith { false };
 	private _isFragThrow = _task == "bcombat_fnc_task_throw" && { (_args param [1, "frag"]) == "frag" };
 	if ((_task == "bcombat_fnc_task_fire" || _isFragThrow) && { !([_unit] call bcombat_fnc_may_open_fire) }) exitWith { false };
 	// Never fire or throw at a target the mission told the group to ignore.
