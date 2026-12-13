@@ -6,6 +6,7 @@
 //   stay      the protection where he stands, as a candidate with no travel, plus bcombat_cover_stay_bonus
 //   continue  the protection at the point he is already walking to, scored the same way
 //   press     carrying on: fire from here, or keep advancing (bcombat_fnc_cover_press_utility)
+//   smoke     temporary concealment here, with loss of our own sight and time
 //   cover     the best spot bcombat_fnc_find_cover_pos found
 // and the highest wins (bcombat_fnc_evasive_cover). Mission locks and orders stay hard gates in front of it: they
 // decide whose soldier it is, not what he prefers. How the winner is carried out (doMove or moveTo, the posture) is
@@ -104,6 +105,52 @@ bcombat_fnc_cover_press_score = {
 	(_terms get "drive") + (_terms get "bold") + (_terms get "alert") + (_terms get "commitment") + (_terms get "pressure")
 };
 
+// A screen only replaces part of the open risk over the next 20 seconds.
+// Seven seconds of visual denial include bloom delay and misses in stationary trials.
+bcombat_smoke_window = 20;
+bcombat_smoke_useful = 7;
+bcombat_smoke_cost = 8;
+
+bcombat_fnc_cover_smoke_bound = {
+	params ["_press"];
+	private _open = _press get "pressure";
+	(_press get "drive") + (_press get "bold") + (_press get "alert") + _open
+		+ bcombat_smoke_useful / bcombat_smoke_window * (bcombat_cover_soft - _open) - bcombat_smoke_cost
+};
+
+// A temporary halt can hide ongoing lateral travel. Project the current
+// objective across the perceived line, at most one metre per second of
+// the comparison window. No objective means no inferred displacement.
+bcombat_fnc_smoke_crossing = {
+	params ["_base", "_heading", "_point"];
+	if (_heading isEqualTo []) exitWith { 0 };
+	private _step = _heading vectorDiff _base;
+	private _ray = _point vectorDiff _base;
+	private _cross = abs ((_step select 0) * (_ray select 1) - (_step select 1) * (_ray select 0));
+	private _reach = bcombat_smoke_window; // 1 m/s
+	_cross / ((_point distance2D _base) max 1) * (_reach / ((_heading distance2D _base) max _reach))
+};
+
+// Return signed terms and the effective fraction separately. Never borrow
+// commitment from Press or the route credit from a competing move.
+bcombat_fnc_cover_smoke_terms = {
+	params ["_press", "_exposure", "_speed", "_ready", "_line", ["_crossing",0]];
+	private _goal = (_press get "drive") + (_press get "bold") + (_press get "alert");
+	private _open = _press get "pressure";
+	private _delay = [4,1] select _ready;
+	// Both estimates concern leaving the same line. Use the tighter limit
+	// once. Allow two metres of drift, as for a changed sighting.
+	private _motion = (1 - ([_speed,0,3] call bcombat_fnc_utility_ramp)) min (2 / (2 max _crossing));
+	private _q = _exposure * _motion * ((bcombat_smoke_useful - (_delay - 1)) max 0) / bcombat_smoke_window;
+	private _terms = createHashMapFromArray [
+		["objective", _goal], ["pause", -_goal * _delay / bcombat_smoke_window], ["open", _open],
+		["screen", _q * (bcombat_cover_soft - _open)],
+		["sight", [0, -_q * bcombat_cover_fight_engage_bonus] select _line], ["switch", -bcombat_smoke_cost]
+	];
+	private _total = _goal + (_terms get "pause") + _open + (_terms get "screen") + (_terms get "sight") - bcombat_smoke_cost;
+	[_total, _terms, [_q, _exposure, _motion, _delay, _line, _crossing]]
+};
+
 bcombat_fnc_cover_press_utility = {
 	params ["_unit", "_drive", "_pressure"];
 	private _terms = [
@@ -118,7 +165,8 @@ bcombat_fnc_cover_plan = {
 	params ["_unit", "_incoming"];
 	private _baseASL = getPosASL _unit;
 	private _command = currentCommand _unit;
-	private _inMotion = vectorMagnitude (velocity _unit) >= 1.5;
+	private _speed = vectorMagnitude velocity _unit;
+	private _inMotion = _speed >= 1.5;
 	private _plan = if (_incoming && { _command == "MOVE" || { _inMotion } }) then { expectedDestination _unit } else { [] };
 	_plan params [["_destination", []], ["_planMode", ""]];
 	private _hasDestination = count _destination >= 2 && { (_destination select [0, 2]) isNotEqualTo [0, 0] };
@@ -133,7 +181,7 @@ bcombat_fnc_cover_plan = {
 			|| { !_hasDestination }
 		}
 	};
-	[_baseASL, _command, _inMotion, _destination, _planMode, _hasDestination, _moving, _explicitMove]
+	[_baseASL, _command, _inMotion, _destination, _planMode, _hasDestination, _moving, _explicitMove, _speed]
 };
 
 // The same precision gate applies to perceived positions and incoming fire bearings.
@@ -185,7 +233,7 @@ bcombat_fnc_cover_situation = {
 		_plan set [3, []];
 		_plan set [5, false];
 	};
-	_plan params ["_baseASL", "_command", "_inMotion", "_destination", "_mode", "_hasDestination", "_moving", "_explicit"];
+	_plan params ["_baseASL", "_command", "_inMotion", "_destination", "_mode", "_hasDestination", "_moving", "_explicit", "_speed"];
 	([_unit, _shooter, _baseASL, _incoming] call bcombat_fnc_cover_anchor) params ["_anchor", "_bearing", "_evidence"];
 	_anchor params ["_placed", "_point", "_error"];
 	([_unit, _destination, _hasDestination, _point, _placed, _oldPos] call bcombat_fnc_cover_drive) params ["_raw", "_heading"];
@@ -217,7 +265,7 @@ bcombat_fnc_cover_situation = {
 		["unit", _unit], ["enemy", _shooter], ["time", time], ["trigger", _trigger], ["priority", _priority],
 		["incoming", _incoming], ["hit", _trigger == "hit"], ["proximity", _proximity], ["intent", _intent],
 		["base", _baseASL], ["order", _command], ["mode", _mode], ["destination", _destination], ["hasDestination", _hasDestination],
-		["ownLeg", _ownLeg], ["inMotion", _inMotion], ["moving", _moving], ["explicit", _explicit], ["action", [_unit] call bcombat_fnc_task_get_name],
+		["ownLeg", _ownLeg], ["inMotion", _inMotion], ["moving", _moving], ["speed", _speed], ["explicit", _explicit], ["action", [_unit] call bcombat_fnc_task_get_name],
 		["stance", stance _unit], ["mission", _mission], ["duck", _canDuck], ["stances", [_unit] call bcombat_fnc_cover_peek_stances],
 		["slot", _slot], ["area", [_unit, ["evade", "hold"] select _contact] call bcombat_fnc_leash_area], ["canMove", _canMove], ["search", _search],
 		["anchor", _anchor], ["source", [["unknown", "knowledge"] select _placed, "bearing"] select _bearing],
@@ -335,6 +383,34 @@ bcombat_fnc_cover_move_bound = {
 	(_low max _full) + bcombat_cover_approach_bonus + (_net max 0) * bcombat_cover_forward_cap
 };
 
+// Smoke protects the present line only. Finish the bounded destination search
+// first so no speculative screen can prune the alternative needed at admission.
+bcombat_fnc_cover_smoke_option = {
+	params ["_s", "_press", "_incumbent"];
+	private _status = [];
+	_s set ["smoke", _status];
+	if ((_incumbent select 1) >= ([_press] call bcombat_fnc_cover_smoke_bound)) exitWith { _status pushBack "bounded"; [] };
+	private _unit = _s get "unit";
+	private _enemy = _s get "enemy";
+	// An unsettled MOVE may be a mission order. It need not prevent the
+	// existing HOLD cover policy, but gives no licence to pause for smoke.
+	if ((_s get "order") == "MOVE" && { !(_s get "hasDestination") } && { !([_unit] call bcombat_fnc_in_formation) }) exitWith {
+		_status pushBack "unsettled move"; []
+	};
+	if (_s get "ownLeg" || { (_s get "source") != "knowledge" } || { _enemy != (_s get "contact") }) exitWith { _status pushBack "no independent fix"; [] };
+	if (time - (_unit getVariable ["bcombat_smoke_grenades_checktime", -2]) <= 1) exitWith { _status pushBack "throttled"; [] };
+	private _proposal = [_unit, _enemy, _s get "evidence", _s get "orders", _status] call bcombat_fnc_smoke_proposal;
+	if (_proposal isEqualTo []) exitWith { [] };
+	_proposal params ["_fix", "", "", "", "_exposure", "_ready"];
+	private _weapon = currentWeapon _unit;
+	private _line = [_unit] call bcombat_fnc_may_open_fire && { _weapon != "" && { _unit ammo _weapon > 0 } }
+		&& { (_fix select 1) <= ([_unit] call bcombat_fnc_weapon_max_range) };
+	private _crossing = [_s get "base", _s get "heading", _fix select 0] call bcombat_fnc_smoke_crossing;
+	([_press, _exposure, _s get "speed", _ready, _line, _crossing] call bcombat_fnc_cover_smoke_terms) params ["_score", "_terms", "_inputs"];
+	if (bcombat_debug_enable) then { _status append [_inputs, _score, _terms]; };
+	["smoke", _score, _proposal, "", _terms]
+};
+
 bcombat_fnc_cover_choose = {
 	params ["_s", "_options"];
 	private _terms = [
@@ -354,15 +430,29 @@ bcombat_fnc_cover_choose = {
 	} else {
 		[_s get "base", _s get "anchor", 8, (group (_s get "unit")) getVariable ["bcombat_cover_blacklist", []], []]
 	};
-	private _counts = [_s get "unit", _s get "enemy", _s get "intent", _pool, _options, _s get "stances",
-		if ((_s get "trigger") == "contact") then { [_s get "alert"] call bcombat_fnc_contact_cost } else { 0 },
-		(_s get "trigger") == "contact"
-	] call bcombat_fnc_cover_evaluate;
-	if ((_s get "trigger") == "contact") then {
-		_options = _options select { (_x select 0) != "cover" || { (((_x select 2) select 3) get "engage") != "" } };
+	// With only Press and no finalists there are no route or stance terms.
+	private _counts = [0,0];
+	private _best = _options select 0;
+	private _cover = [];
+	if (count _options > 1 || { (_pool select 4) isNotEqualTo [] }) then {
+		private _contact = (_s get "trigger") == "contact";
+		_counts = [_s get "unit", _s get "enemy", _s get "intent", _pool, _options, _s get "stances",
+			if (_contact) then { [_s get "alert"] call bcombat_fnc_contact_cost } else { 0 }, _contact
+		] call bcombat_fnc_cover_evaluate;
+		if (_contact) then {
+			_options = _options select { (_x select 0) != "cover" || { (((_x select 2) select 3) get "engage") != "" } };
+		};
+		_best = [_options] call bcombat_fnc_utility_best;
+		_cover = [_options select { (_x select 0) == "cover" }] call bcombat_fnc_utility_best;
 	};
-	private _best = [_options] call bcombat_fnc_utility_best;
-	private _cover = [_options select { (_x select 0) == "cover" }] call bcombat_fnc_utility_best;
+	if ("evidence" in _s && { (_s get "search") != "throttled" }) then {
+		private _smoke = [_s, _terms, _best] call bcombat_fnc_cover_smoke_option;
+		if (_smoke isNotEqualTo []) then {
+			_s set ["alternative", _best];
+			_options pushBack _smoke;
+			_best = [_options] call bcombat_fnc_utility_best;
+		};
+	};
 	[_best, _options, _cover, _counts, _s]
 };
 
@@ -384,14 +474,26 @@ bcombat_fnc_cover_decision_note = {
 			params ["_opt"];
 			if (_opt isEqualTo []) exitWith { [] };
 			_opt params ["_kind", "_total", "_payload"];
-			if (_kind == "press") exitWith { [_kind, _total, _opt select 4] };
+			if (_kind in ["press","smoke"]) exitWith { [_kind, _total, _opt select 4] };
 			private _meta = _payload select 3;
 			[[_kind, _payload select 0], _total, _meta get "terms", _meta get "routeStatus", _meta get "engageStatus", _meta get "path"]
 		};
 		private _others = +_options;
 		_others deleteAt (_options find _winner);
 		private _runner = [_others] call bcombat_fnc_utility_best;
-		_note pushBack [_s get "trigger", [_winner] call _explain, [_runner] call _explain, _s get "search", _counts, _outcome, _s get "source"];
+		// Intervals describe missing measurements. They never add points.
+		private _unknown = [];
+		{
+			if ((_x select 0) != "cover") then { continue };
+			private _spot = _x select 2;
+			if (((_spot select 3) get "routeStatus") == "budget") then {
+				private _refund = bcombat_cover_path_shelter * ((_s get "base") distance2D (_spot select 0));
+				_unknown pushBack [_spot select 0, [0,_refund], (_x select 1) + _refund >= (_winner select 1)];
+			};
+		} forEach _options;
+		_note pushBack [_s get "trigger", [_winner] call _explain, [_runner] call _explain, _s get "search", _counts, _outcome, _s get "source",
+			_s get "age", (_s get "anchor") select 2, _s getOrDefault ["smoke",[]], _s getOrDefault ["admission",""],
+			[_cover] call _explain, _unknown, _s getOrDefault ["applied",_outcome]];
 	};
 	_unit setVariable ["bcombat_cover_decision", _note];
 	[{ format ["cover decision unit=%1 %2", _unit, _note] }, 30] call bcombat_fnc_debug;

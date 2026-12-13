@@ -281,6 +281,45 @@ bcombat_fnc_group_halt_state = {
 	[_still && { time - _since >= _settle }, _epoch]
 };
 
+// MOVE can change before expectedDestination settles, including in the scheduler gap.
+// Its third field can change on successive reads without a new order. Compare point and mode only.
+bcombat_fnc_order_snapshot = {
+	params ["_unit"];
+	private _cmd = currentCommand _unit;
+	[group _unit, leader _unit, _cmd, if (_cmd == "MOVE") then { (expectedDestination _unit) select [0,2] } else { [] },
+		[_unit] call bcombat_fnc_is_player_led, assignedTarget _unit]
+};
+
+bcombat_fnc_order_intact = {
+	params ["_unit", "_before", ["_strict", false]];
+	_before params ["_group", "_leader", "_old", "_dest", "_player", "_target"];
+	if (group _unit != _group || { leader _unit != _leader } || { _player != ([_unit] call bcombat_fnc_is_player_led) }) exitWith { false };
+	private _cmd = currentCommand _unit;
+	if (_strict && { _cmd != _old || { !(isNull _target && { isNull assignedTarget _unit }) && { assignedTarget _unit != _target } } }) exitWith { false };
+	if (_cmd != "MOVE") exitWith { true };
+	if (!_strict && { [_unit] call bcombat_fnc_in_formation }) exitWith { true };
+	_old == "MOVE" && { ((expectedDestination _unit) select [0,2]) isEqualTo _dest }
+};
+
+bcombat_fnc_player_order_free = {
+	params ["_unit"];
+	private _cmd = currentCommand _unit;
+	(expectedDestination _unit) params [["_planned", []], ["_planMode", ""]];
+	private _hasPlanPos = _planned isEqualType [] && { count _planned >= 2 } && { (_planned select [0, 2]) isNotEqualTo [0, 0] };
+	_unit != leader _unit
+		&& { !(stopped _unit) }
+		&& {
+			_cmd in ["ATTACK", "ATTACKFIRE", "ATTACK AND FIRE", "FIRE"]
+				|| {
+					_unit != formLeader _unit
+						&& {
+							(_cmd == "" && { _planMode in ["DoNotPlanFormation", "FORMATION PLANNED"] || { _planMode == "DoNotPlan" && { _hasPlanPos } } })
+								|| { _cmd == "MOVE" && { _planMode in ["DoNotPlanFormation", "FORMATION PLANNED"] } }
+						}
+				}
+		}
+};
+
 bcombat_fnc_can_move_to_cover = {
 	params ["_unit", ["_pos", []]];
 
@@ -293,21 +332,7 @@ bcombat_fnc_can_move_to_cover = {
 
 	if ([_unit] call bcombat_fnc_is_player_led) exitWith {
 		if (!bcombat_allow_player_group_cover) exitWith { false };
-		private _cmd = currentCommand _unit;
-		(expectedDestination _unit) params [["_planned", []], ["_planMode", ""]];
-		private _hasPlanPos = _planned isEqualType [] && { count _planned >= 2 } && { (_planned select [0, 2]) isNotEqualTo [0, 0] };
-		private _playerOrderFree = _unit != leader _unit
-			&& { !(stopped _unit) }
-			&& {
-				_cmd in ["ATTACK", "ATTACKFIRE", "ATTACK AND FIRE", "FIRE"]
-					|| {
-						_unit != formLeader _unit
-							&& {
-								(_cmd == "" && { _planMode in ["DoNotPlanFormation", "FORMATION PLANNED"] || { _planMode == "DoNotPlan" && { _hasPlanPos } } })
-									|| { _cmd == "MOVE" && { _planMode in ["DoNotPlanFormation", "FORMATION PLANNED"] } }
-							}
-					}
-			};
+		private _playerOrderFree = [_unit] call bcombat_fnc_player_order_free;
 		_playerOrderFree || { [_unit, "move"] call bcombat_fnc_owner_holds }
 	};
 

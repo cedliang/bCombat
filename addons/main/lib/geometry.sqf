@@ -28,9 +28,11 @@ bcombat_fnc_get_target_knowledge = {
 };
 
 bcombat_fnc_knprec = {
-	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
+	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]], ["_evidence", false]];
 	if (isNull _unit || { isNull _enemy }) exitWith { 1000 };
 	private _knowledge = _unit targetKnowledge _enemy;
+	// On a visible opening pass share this pre-reveal read with the smoke decision.
+	if (_evidence isEqualType []) then { _evidence append [_enemy, _knowledge, true]; };
 	if !((_knowledge select 0) || { _knowledge select 1 }) exitWith { 1000 };
 	_knowledge select 5
 };

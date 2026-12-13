@@ -88,11 +88,25 @@ if (!isNil "_fight") then {
 
 // I4. Mission stance orders the soldier cannot fire over the low wall from. Prone leaves no peek stance at all;
 // a crouch order leaves one whose muzzle (0.82 m) the 0.88 m wall stops. Either way fight keeps the evade pick.
-_sub setUnitPos "DOWN";
-private _prone = ["fight"] call _solve;
-_sub setUnitPos "MIDDLE";
-private _crouch = ["fight"] call _solve;
-_sub setUnitPos "AUTO";
+// Pin the writer as well as the posture. The same MIDDLE set by bCombat
+// permits a standing peek. No frame handler may relabel it during the solve.
+private _stanceSolve = {
+	params ["_posture","_offset",["_owned",false]];
+	private _ret = [];
+	isNil {
+		private _pos = unitPos _sub;
+		private _writer = _sub getVariable ["bcombat_stance",""];
+		if (_owned) then { _sub setVariable ["bcombat_stance","Middle"]; } else { _sub setVariable ["bcombat_stance",nil]; };
+		_sub setUnitPos _posture;
+		_ret = ["fight",_offset] call _solve;
+		_sub setUnitPos _pos;
+		if (_writer == "") then { _sub setVariable ["bcombat_stance",nil]; } else { _sub setVariable ["bcombat_stance",_writer]; };
+	};
+	_ret
+};
+private _prone = ["DOWN",[0,0,0]] call _stanceSolve;
+private _crouch = ["MIDDLE",[0,0,0]] call _stanceSolve;
+[[["MIDDLE",[0,0,0],true] call _stanceSolve] call _wallOfResult,"low","I4: a bCombat crouch permits the standing peek"] call BCT_assertEqual;
 {
 	_x params ["_ret", "_label"];
 	[[_ret] call _wallOfResult, "tall", format ["I4: %1, fight should keep the best protected spot", _label]] call BCT_assertEqual;
@@ -110,9 +124,7 @@ if (!isNil "_evadeEast") then {
 	private _eastATL = _base vectorAdd _east;
 	[(_eastATL distance2D _low) < (_eastATL distance2D _tall), "I4b fixture: from 3 m east the low wall should be nearer"] call BCT_assertTrue;
 };
-_sub setUnitPos "MIDDLE";
-private _crouchEast = ["fight", _east] call _solve;
-_sub setUnitPos "AUTO";
+private _crouchEast = ["MIDDLE",_east] call _stanceSolve;
 [[_crouchEast] call _wallOfResult, "tall", "I4b: a blind nearer low wall should not beat the tall wall under fight"] call BCT_assertEqual;
 [[["fight", _east] call _solve] call _wallOfResult, "low", "I4b: free to stand, fight should take the low wall it can fire over"] call BCT_assertEqual;
 
@@ -167,6 +179,11 @@ if (!isNil "_fight") then {
 // I6. The intent of a reactive move.
 _sub setPosATL _base;
 private _intent = { ([_sub] + _this) call bcombat_fnc_cover_reactive_intent };
+// Keep this separate from smoke. Pin both sides of each existing engagement boundary.
+{
+	_x params ["_level","_pass","_expected"];
+	[[true,_pass,"incoming fire",_level] call _intent,_expected,format ["intent at %1 suppression, %2 m",_level,_pass]] call BCT_assertEqual;
+} forEach [[25,6,"fight"],[26,6,"evade"],[25,3,"evade"],[25,3.01,"fight"]];
 [[true, 6, ""] call _intent, "fight", "I6: loose fire from a placed threat should fight"] call BCT_assertEqual;
 [[true, 2, ""] call _intent, "evade", "I6: a close crack should evade"] call BCT_assertEqual;
 [[true, -1, ""] call _intent, "evade", "I6: a pass of unknown distance should evade"] call BCT_assertEqual;

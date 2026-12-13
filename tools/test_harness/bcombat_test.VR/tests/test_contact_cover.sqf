@@ -4,7 +4,13 @@ private _base = [6100, 3500, 0];
 // This pose belongs to the fixture. Contact travel must not change it.
 _sub setUnitPosWeak "Middle";
 _sub setVariable ["bcombat_stance","Middle"];
-[{ stance _sub == "CROUCH" }, 4, 0.05] call BCT_waitUntil;
+// Pose changes can outlast the leader's first formation step. Require the
+// moving fixture again before asking the real admission policy to act.
+private _posed = [{
+	stance _sub == "CROUCH" && { vectorMagnitude velocity _ldr >= 0.5 }
+		&& { [_sub] call bcombat_fnc_in_formation }
+}, 4, 0.05] call BCT_waitUntil;
+[_posed, "Moving formation still required after crouch"] call BCT_assertTrue;
 private _moved = "";
 private _dest = [];
 private _before = getForcedSpeed _sub;
@@ -39,7 +45,7 @@ if (_moved == "move") then {
 	isNil {
 		private _handle = (_sub getVariable ["bcombat_task", []]) param [0,scriptNull];
 		_sub setVariable ["bcombat_move_to_cover_checktime", -10];
-		private _answer = [_sub, _enemy, true, true, -1, "hit"] call bcombat_fnc_evasive_cover;
+		private _answer = [_sub, _enemy, true, true, [], "hit"] call bcombat_fnc_evasive_cover;
 		[_answer, "continue", format ["Reconsider the live destination %1", _sub getVariable ["bcombat_cover_decision", []]]] call BCT_assertEqual;
 		[((_sub getVariable ["bcombat_task", []]) param [0,scriptNull]) isEqualTo _handle, "Continue must keep the task"] call BCT_assertTrue;
 		[(_sub getVariable "bcombat_task") select 2, bcombat_task_prio_cover, "Continue must promote the live task"] call BCT_assertEqual;

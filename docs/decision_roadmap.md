@@ -2,13 +2,13 @@
 
 **Active roadmap · 13 December 2026 · Baseline v1.25 (`527e4d9`)**
 
-**Next work — P1.** Explain why a soldier sometimes throws smoke after choosing a cover move. Compare that response with moving now and carrying on. Start with a trace of both existing smoke paths and a controlled test that varies shelter while keeping distance constant.
+**Current work — P1 playtest.** [Smoke and cover](plans/smoke_and_cover.md#implementation-on-the-branch) share one comparison on the development branch. Check movement, engagement and human orders in play. The next investigation is [perceived evidence](#p2).
 
 The maintainer playtested the integrated cover and alertness changes positively. Preserve that feel as decisions expand. Focus on moments when a soldier has several reasonable options at once. A soldier who stays behind a wall, continues to engage and rejoins when ordered can be doing everything right.
 
 | Order | Decision | State |
 | --- | --- | --- |
-| [P1](#p1) | Smoke, move now or carry on | Next |
+| [P1](#p1) | Smoke, move now or carry on | Awaiting playtest |
 | [P2](#p2) | What evidence still justifies action after contact changes | Proposed |
 | [P3](#p3) | Which contact offers a useful response | Proposed |
 | [P4](#p4) | What to do during a halt or lull | Proposed |
@@ -45,7 +45,7 @@ For each new rival, write down two situations in which the preferred choice shou
 
 Keep explicit, stable tie rules and a reason to finish a good action. Commitment can fade or end when material evidence changes. A fresh order, a lost permission or an invalid destination cannot be held off by a commitment bonus. Use the existing per-soldier disposition for persistent variation. Review randomness that chooses actions separately from variation in execution timing.
 
-**A useful boundary test.** With a known threat, permission to engage and an otherwise eligible loose pass, suppression 25 can allow a low cover position up to 15 engagement points. At 26, [reactive intent](../addons/main/lib/cover.sqf) changes and the bonus disappears. This also affects the current smoke override. Test both sides before changing either rule. If the jump produces poor choices, compare a declining weight in a separate change. Keep permissions absolute.
+**A useful boundary test.** With a known threat, permission to engage and an otherwise eligible loose pass, suppression 25 can allow a low cover position up to 15 engagement points. At 26, [reactive intent](../addons/main/lib/cover.sqf) changes and the bonus disappears. This also affected the v1.25 smoke override. Test both sides before changing either rule. If the jump produces poor choices, compare a declining weight in a separate change. Keep permissions absolute.
 
 ### Bound the cost
 
@@ -78,17 +78,11 @@ The order follows the decisions we can isolate and observe. It is a recommendati
 
 **Smoke, move now or carry on**
 
-A soldier can select a good cover move and then abandon it during dispatch. In `cover_dispatch`, a run longer than 14 m with no selected engagement stance can trigger `react_smoke`. In `bullet_react`, an empty cover result can also trigger it. Smoke has separate skill and suppression rolls. Neither path uses the exposed metres already estimated for measured routes. No follow-on move is committed.
+[Implementation](plans/smoke_and_cover.md#implementation-on-the-branch) · [Combined results](plans/smoke_and_cover.md#combined-build-with-direct-cover-hops) · [Playtest](plans/smoke_and_cover.md#human-playtest)
 
-**First investigation.** Trace both callers and distinguish an actual lack of cover from throttling, an ownership refusal, an invalidated command and a deliberate choice to press on. Check what the soldier could perceive when the current [smoke eligibility code](../addons/main/lib/grenades.sqf) reads live enemy state. Use the relevant evidence rules from P2 here. Record how often the winner differs from the action that starts.
+With Direct Cover Hops enabled, the combined build followed the wall choice and finished protected in 40/40 smoke-enabled trials. Compared with P1 before the merge, soldiers reached protection sooner on screened routes but later on the long open run. Check the handoff from a launch hop to ordinary movement. Without cover, a recent personal sighting can justify a temporary screen. A deferred search cannot trigger a throw. The comparison discounts a screen when the current plan crosses its line. The existing owners check replacement orders through startup.
 
-**Proposed scope.** Bring the existing smoke response into the same comparison as the eligible cover plans. Account for current exposure, measured exposure on the way, delay, visibility lost and commitment. Replace preference rolls with stable inputs. Preserve independent settings, group and individual cooldowns, safety checks and the response when cover is disabled. Preserve the existing distinction between incoming fire, hits and explicit requests. A missing measurement must not look like a perfectly sheltered route.
-
-Do not give smoke credit for a future move the executor never performs. Leave a committed follow-on move, new smoke uses and changes to the throw animation for a separate decision after measuring the first change.
-
-**What would justify shipping.** Hold travel distance constant and vary shelter. Compare the selected plan, actual action, time to protection, independently measured exposure and progress. A sheltered run should suffer fewer unnecessary diversions. An exposed soldier must retain a useful response even when no destination exists. Include unavailable smoke, an existing protected position, a spent probe budget and a new order before dispatch. Simply reducing smoke use tells us little.
-
-Start with `test_cover_decide`, `test_tasks`, `test_throwables` and `test_night`. Add a paired decision benchmark. `bench_route_exposure` measures the route trade-off, `bench_throw` exercises execution directly and `bench_lull` counts uses. None on its own tests the whole choice.
+Check late concealment, progress and lost opportunities to engage in real fights. A reduction in incoming damage remains unproven. Keep changes to engagement weighting, placement and a committed follow-up move separate.
 
 ### P2
 

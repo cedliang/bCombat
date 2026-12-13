@@ -74,7 +74,8 @@ bcombat_fnc_stats = {
 
 	bcombat_stats_handle = [] spawn {
 		while { bcombat_dev_mode } do {
-			private _smoke = bcombat_stats getOrDefault ["bcombat_stats_throw_smoke", 0];
+			private _smoke = format ["%1/%2", bcombat_stats getOrDefault ["bcombat_stats_throw_smoke", 0],
+				bcombat_stats getOrDefault ["bcombat_stats_smoke_released", 0]];
 			private _cover = bcombat_stats getOrDefault ["bcombat_stats_move_cover", 0];
 			private _fire = bcombat_stats getOrDefault ["bcombat_stats_fire", 0];
 			private _retFire = bcombat_stats getOrDefault ["bcombat_stats_return_fire", 0];
@@ -88,7 +89,7 @@ bcombat_fnc_stats = {
 			private _b3 = bcombat_stats getOrDefault ["bcombat_stats_incoming_bullets3", 0];
 
 			hintSilent format [
-				"TIME: %1\n--------\ncover: %2 | smoke: %3\nfire: %4 | return: %5 | sup: %6\nlof blk: %7 | watch6: %8\nhear: %9 | grenade: %10\nbullets: %11 / %12 / %13",
+				"TIME: %1\n--------\ncover: %2 | smoke queued/released: %3\nfire: %4 | return: %5 | sup: %6\nlof blk: %7 | watch6: %8\nhear: %9 | grenade: %10\nbullets: %11 / %12 / %13",
 				round time, _cover, _smoke, _fire, _retFire, _sup, _lof, _w6, _hear, _gren, _b1, _b2, _b3
 			];
 			sleep 1;

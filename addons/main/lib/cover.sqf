@@ -164,6 +164,7 @@ bcombat_fnc_cover_slot_cost = {
 // metre a candidate lies closer to the threat is scaled by (1 - d); along the soldier's heading, a candidate earns
 // d * bcombat_cover_forward_weight per metre gained (up to bcombat_cover_forward_cap metres) and costs
 // d * bcombat_cover_back_weight per metre lost. At d = 0 the term is the old "-2 per metre closer".
+bcombat_cover_soft = 18;
 bcombat_cover_hard_low = 45;
 bcombat_cover_hard_full = 55;
 bcombat_cover_approach_bonus = 8;
@@ -197,7 +198,7 @@ bcombat_fnc_cover_score = {
 	private _base = if (_class == "hard") then {
 		[bcombat_cover_hard_low, bcombat_cover_hard_full] select (_heightClass == "full")
 	} else {
-		18
+		bcombat_cover_soft
 	};
 	private _travelDist = _unitASL distance2D _candASL;
 	private _deltaZ = abs ((_candASL select 2) - (_unitASL select 2));
@@ -769,6 +770,11 @@ bcombat_fnc_cover_find_defilade = {
 
 		if (_maxTravel > 0 && { _unitASL distance _candASL > _maxTravel }) then { continue; };
 
+		// Flat ground offers no defilade. Reject it before checking occupancy
+		// and standing clearance at each of the eight sample points.
+		private _candLowASL = [_candASL select 0, _candASL select 1, (_candASL select 2) + 0.60];
+		if !(terrainIntersectASL [_candLowASL, _threatASL]) then { continue; };
+
 		if (surfaceIsWater _candASL) then { continue; };
 		if (((surfaceNormal _candASL) select 2) < 0.75) then { continue; };
 
@@ -777,9 +783,6 @@ bcombat_fnc_cover_find_defilade = {
 		if ([_grp, _candASL, _reservations] call bcombat_fnc_cover_is_reserved) then { continue; };
 		if ([_candASL, _unit] call bcombat_fnc_cover_is_occupied) then { continue; };
 		if !([_candASL, _unit] call bcombat_fnc_cover_pos_clear) then { continue; };
-
-		private _candLowASL = [_candASL select 0, _candASL select 1, (_candASL select 2) + 0.60];
-		if !(terrainIntersectASL [_candLowASL, _threatASL]) then { continue; };
 
 		private _candHighASL = [_candASL select 0, _candASL select 1, (_candASL select 2) + 1.35];
 		private _heightClass = ["low", "full"] select (terrainIntersectASL [_candHighASL, _threatASL]);

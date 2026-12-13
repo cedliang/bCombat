@@ -20,8 +20,15 @@ bcombat_fnc_eh_fired = {
 	if (_weapon == "Throw" && { local _unit } && { !isNull _bullet }) then {
 		private _override = _unit getVariable ["bcombat_throw_override", []];
 		_override params [["_throwType", ""], ["_expectedMuzzle", ""], ["_throwDist", 25]];
-		if (_throwType != "" && { _expectedMuzzle == "" || { _muzzle == _expectedMuzzle } }) then {
+		// A prone animation or a delayed callback can outlive the release window.
+		private _issued = _override param [3, -1];
+		if (_throwType != "" && { _expectedMuzzle == "" || { _muzzle == _expectedMuzzle } }
+			&& { _throwType != "smoke" || { _issued >= 0 && { time - _issued < 2 } } }) then {
 			_unit setVariable ["bcombat_throw_override", nil];
+			if (_throwType == "smoke") then {
+				[_unit, "fired", "FiredMan", "", _override select 4] call bcombat_fnc_smoke_log;
+				"bcombat_stats_smoke_released" call bcombat_fnc_increment_player_stat;
+			};
 			private _clock = ["bcombat_grenade_time", "bcombat_smoke_grenade_time"] select (_throwType == "smoke");
 			_unit setVariable [_clock, time];
 			(group _unit) setVariable [_clock, time];
@@ -114,7 +121,7 @@ bcombat_fnc_eh_hit = {
 	_unit setVariable ["bcombat_last_hit", time];
 	private _cover = "";
 	if (_isEnemy && { [_unit] call bcombat_fnc_is_in_detail_range }) then {
-		_cover = [_unit, vehicle _enemy, true, true, -1, "hit"] call bcombat_fnc_evasive_cover;
+		_cover = [_unit, vehicle _enemy, true, true, [], "hit"] call bcombat_fnc_evasive_cover;
 	};
 	[_unit, 11, bcombat_penalty_wounded, time + 5 + random 5, time + 10 + random 5, time + 15 + random 15, _enemy] call bcombat_fnc_fsm_trigger;
 

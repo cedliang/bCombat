@@ -153,11 +153,17 @@ private _fragOverride = _unit getVariable ["bcombat_throw_override", []];
 private _weaponRestoredGrenade = [{ currentWeapon _unit == _origWeapon }, 2, 0.05] call BCT_waitUntil;
 [_weaponRestoredGrenade, "task_clear after task_throw (frag) should leave the original weapon selected"] call BCT_assertTrue;
 
+// The canceled cover walk can still be settling. Give this cleanup-only
+// case a stable mission STOP. Mobile windup is exercised in test_smoke_release.
+doStop _unit;
+private _stopped = [{ currentCommand _unit == "STOP" }, 3, 0.05] call BCT_waitUntil;
+[_stopped, "stable STOP for smoke cleanup"] call BCT_assertTrue;
 _unit setDir 0;
-private _smokeSet = [_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_enemy, "smoke"]] call bcombat_fnc_task_set;
+call BCT_beginThrowControl;
+private _smokeSet = [_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, [_unit, _enemy, "smoke"] call BCT_throwArgs] call bcombat_fnc_task_set;
 [_smokeSet, "task_throw (smoke) task_set should return true"] call BCT_assertTrue;
 private _smokeLocked = [{ !isNil { _unit getVariable "bcombat_throw_override" } }, 3, 0.02] call BCT_waitUntil;
-[_smokeLocked, "task_throw (smoke) should set bcombat_throw_override"] call BCT_assertTrue;
+[_smokeLocked, format ["smoke should set override cmd=%1 log=%2",currentCommand _unit,[_unit] call BCT_ownerEntries]] call BCT_assertTrue;
 private _smokeOverride = _unit getVariable ["bcombat_throw_override", []];
 [_smokeOverride param [0, ""], "smoke", "smoke bcombat_throw_override type should be smoke"] call BCT_assertEqual;
 [(_smokeOverride param [1, ""]) != "", "smoke bcombat_throw_override should resolve a non-empty muzzle"] call BCT_assertTrue;
@@ -167,12 +173,13 @@ private _smokeOverride = _unit getVariable ["bcombat_throw_override", []];
 private _weaponRestoredSmoke = [{ currentWeapon _unit == _origWeapon }, 2, 0.05] call BCT_waitUntil;
 [_weaponRestoredSmoke, "task_clear after task_throw (smoke) should leave the original weapon selected"] call BCT_assertTrue;
 
+call BCT_endThrowControl;
 // 7. Throw cooldown must not be burned when task_set rejects dispatch.
 private _savedSmokeDist = bcombat_smoke_grenades_distance;
 bcombat_smoke_grenades_distance = [5, 100, 2];
 [_unit, "BCT_fnc_dummy_task", 100, []] call bcombat_fnc_task_set;
-private _smokeRejected = [_unit, _enemy] call bcombat_fnc_handle_smoke_grenade;
-[_smokeRejected, "handle_smoke_grenade should return false when priority 100 task is already active"] call BCT_assertFalse;
+private _smokeRejected = [_unit, _enemy] call bcombat_fnc_smoke_permitted;
+[_smokeRejected, "smoke should be unavailable when priority 100 task is already active"] call BCT_assertFalse;
 [isNil { _unit getVariable "bcombat_smoke_grenade_time" }, "rejected smoke throw must not burn unit cooldown"] call BCT_assertTrue;
 [isNil { (group _unit) getVariable "bcombat_smoke_grenade_time" }, "rejected smoke throw must not burn group cooldown"] call BCT_assertTrue;
 bcombat_smoke_grenades_distance = _savedSmokeDist;
@@ -609,6 +616,9 @@ _coverPost setWaypointType "HOLD";
 _coverPost setWaypointCompletionRadius 0;
 (group _t3CoverUnit) setCurrentWaypoint _coverPost;
 _t3CoverUnit reveal [_t3CoverShooter, 4];
+// Let the new HOLD take effect before injecting fire. A new mission MOVE
+// between admission and launch is tested separately in test_cover_launch.
+sleep 1;
 
 private _savedCoverRadT3 = bcombat_cover_radius;
 private _savedPenaltyBulletT3 = bcombat_penalty_bullet;
@@ -619,12 +629,15 @@ bcombat_allow_smoke_grenades = false;
 _t3CoverUnit setVariable ["bcombat_suppression_time", -999];
 _t3CoverUnit setVariable ["bcombat_move_to_cover_checktime", -999];
 
-[_t3CoverUnit, _t3CoverShooter, getPosATL _t3CoverUnit, 4] call bcombat_fnc_bullet_incoming;
-[{ ([_t3CoverUnit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover" }, 1.5, 0.05] call BCT_waitUntil;
-
-[[_t3CoverUnit] call bcombat_fnc_task_get_name, "bcombat_fnc_task_move_to_cover", "bullet_incoming should dispatch task_move_to_cover before applying prone lock"] call BCT_assertEqual;
-[(_t3CoverUnit getVariable ["bcombat_suppression_stance_wait", 0]) <= time, "task_move_to_cover under bullet_incoming must not hold a 3s prone stance wait"] call BCT_assertTrue;
-[unitPos _t3CoverUnit != "Down", format ["unit moving to cover must not be forced prone (unitPos=%1)", unitPos _t3CoverUnit]] call BCT_assertTrue;
+isNil {
+	[_t3CoverUnit, _t3CoverShooter, getPosATL _t3CoverUnit, 4] call bcombat_fnc_bullet_incoming;
+	[[_t3CoverUnit] call bcombat_fnc_task_get_name, "bcombat_fnc_task_move_to_cover", format ["bullet_incoming should dispatch before prone lock (cmd=%1 plan=%2 note=%3)",
+		currentCommand _t3CoverUnit,expectedDestination _t3CoverUnit,(_t3CoverUnit getVariable ["bcombat_cover_decision",[]]) select [0,3]]] call BCT_assertEqual;
+	[(_t3CoverUnit getVariable ["bcombat_suppression_stance_wait", 0]) <= time, "task_move_to_cover under bullet_incoming must not hold a 3s prone stance wait"] call BCT_assertTrue;
+	[unitPos _t3CoverUnit != "Down", format ["unit moving to cover must not be forced prone (unitPos=%1)", unitPos _t3CoverUnit]] call BCT_assertTrue;
+};
+private _coverLaunched = [{ ([_t3CoverUnit,"moving"] call BCT_ownerEntries) isNotEqualTo [] }, 2, 0.05] call BCT_waitUntil;
+[_coverLaunched, format ["queued cover under HOLD must launch (log=%1 cmd=%2 plan=%3)", [_t3CoverUnit] call BCT_ownerEntries, currentCommand _t3CoverUnit, expectedDestination _t3CoverUnit]] call BCT_assertTrue;
 
 [_t3CoverUnit] call bcombat_fnc_task_clear;
 [_t3CoverUnit] call bcombat_fnc_suppression_end;

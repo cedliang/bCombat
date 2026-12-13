@@ -51,6 +51,7 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 | Site | Task / function | Command | Undone by | Outlives the task? |
 | --- | --- | --- | --- | --- |
 | `task.sqf:248` | `task_set` (cover, before spawn) | `setUnitPosWeak "Up"` + `bcombat_stance` | `move_to_cover_cleanup` `:881` (`AUTO`, only if the stance is still `"Up"`) | No |
+| Reactive cover startup | task_move_to_cover | Recheck group, leader and non-formation MOVE against admission before clearing a stop or claiming movement, including an unsettled destination. | A replacement order releases the reservation and travel stance without a movement command. | No |
 | `task.sqf:1132` | `task_move_to_cover` | `disableAI TARGET, AUTOTARGET` (+ saved speed) | `move_to_cover_cleanup` `:879` | No |
 | `task.sqf:1133` | `task_move_to_cover` | `doWatch objNull` | — (clears any watch) | — |
 | `task.sqf:1139-1140` | `task_move_to_cover` | `doMove` cover spot, `forceSpeed 20` | arrival `doStop` `:1180`, or `move_to_cover_cleanup` `doStop` `:876`; speed via `task_ai_state` | — |
@@ -69,7 +70,7 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 | `task.sqf:341` | `task_fire_update_peek` (T6) | `setUnitPosWeak` peek stance + `bcombat_peek_stance` | `peek_clear` (`suppression.sqf:1500`), called from `task_fire_cleanup` `:740` | No |
 | `task.sqf:427, 492` | `task_fire_try_sidestep` / `step_sidestep` (T7) | `doMove` sidestep spot | `task_fire_sidestep_release_move` `:346-369` (`doFollow` anchor or self) | No. Note that the LOF PFH also starts a sidestep (`suppression.sqf:1374`), from outside the task script |
 | `task.sqf:1236-1237` | `task_throw` | `disableAI TARGET, AUTOTARGET, FSM` + `forceSpeed 0` | `task_throw_cleanup` `:897` | No |
-| `task_throw` (`task.sqf`) | `task_throw` | `selectThrowable` magazine, `doWatch` target, one `setDir`, `forceWeaponFire` on the throw muzzle (no weapon swap, F1) | `task_throw_cleanup` (selects the primary only if the Throw weapon is somehow held) | Watch residue; the selected throwable stays changed |
+| `task_throw` (`task.sqf`) | `task_throw` | `selectThrowable` magazine, `doWatch` the fixed perceived point for smoke only when unassigned, or the target for frag, one `setDir`, `forceWeaponFire` on the throw muzzle (no weapon swap, F1) | `task_throw_cleanup` (selects the primary only if the Throw weapon is somehow held) | Watch and throwable selection may persist. Smoke checks the current task, order, fire permission, inventory, personal sight and safety before launch and issue. Only a matching local FiredMan consumes cooldowns. An issued override can survive cleanup for up to two seconds on that owner. |
 | `task.sqf:1356, 1360` | `task_peek` (E6) | `setUnitPosWeak` + `bcombat_stance`, `doMove` peek spot | `task_peek_stop_walk` `:1285-1299`, `task_peek_cleanup` `:1325` | No |
 | `task.sqf:1393` | `task_peek` | `doWatch` threat anchor | `task_peek_cleanup` `:1313` | No |
 

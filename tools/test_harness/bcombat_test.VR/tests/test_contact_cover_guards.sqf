@@ -114,7 +114,7 @@ isNil {
 		[_sub,_ldr,_old,[]] call bcombat_fnc_cover_claim_move;
 		[_sub,_old] call bcombat_fnc_cover_issue_move;
 		_sub setVariable ["bcombat_move_to_cover_checktime", -10];
-		private _replacement = if (_x) then { [_sub,_enemy,true,true,-1,"hit"] call bcombat_fnc_evasive_cover } else {
+		private _replacement = if (_x) then { [_sub,_enemy,true,true,[],"hit"] call bcombat_fnc_evasive_cover } else {
 			["", "move"] select ([_sub,_enemy] call bcombat_fnc_react_cover)
 		};
 		bcombat_fnc_owner_move_intact = _intact;

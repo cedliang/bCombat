@@ -113,6 +113,11 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_tasks": 20.0,
     "test_combat_stress": 17.5,
     "test_ownership_rules": 15.0,
+    "test_cover_launch": 5.0,
+    "test_smoke_evidence": 7.0,
+    "test_smoke_scores": 1.0,
+    "test_smoke_decision": 6.0,
+    "test_smoke_release": 9.0,
     "test_throwables": 14.0,
     "test_c3_direct_hop": 40.0,
     "test_c3_hop_guards": 30.0,
@@ -1888,7 +1893,7 @@ def _run_parser_unit_tests() -> None:
     # 7. Registered test discovery, filtering, and LPT sharding with HC colocation
     registered = parse_registered_tests(INIT_SERVER_PATH)
     assert "test_hc_locality" in registered and "test_smoke_init" in registered
-    assert filter_tests(registered, "hc_locality,smoke") == ["test_smoke_init", "test_hc_locality"]
+    assert filter_tests(registered, "hc_locality,smoke_init") == ["test_smoke_init", "test_hc_locality"]
 
     shards_hc = partition_tests(registered, 4, enable_hc=True, weights=DEFAULT_TEST_WEIGHTS)
     assert len(shards_hc) == 4, f"Expected 4 shards, got {len(shards_hc)}"

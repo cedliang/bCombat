@@ -2,11 +2,11 @@
 // in open ground under close fire, with no cover in reach, gets low through the suppression posture window (the
 // stance_set window), and a mission stance order is left alone.
 private _savedDetail = bcombat_degradation_distance;
-private _savedSmoke = bcombat_fnc_react_smoke;
+private _savedSmoke = bcombat_allow_smoke_grenades;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 // No smoke throw may replace the reaction under test.
-bcombat_fnc_react_smoke = { false };
+bcombat_allow_smoke_grenades = false;
 
 private _subject = [west, [7000, 7400, 0]] call BCT_spawnUnit;
 _subject allowDamage false;
@@ -62,6 +62,6 @@ private _dropped = [{ stance _ordered in ["CROUCH", "PRONE"] }, 2.5, 0.05] call 
 [toUpper (unitPos _ordered), "UP", "nowhere to go: the mission's stance order should be unchanged"] call BCT_assertEqual;
 [[_ordered]] call BCT_cleanup;
 
-bcombat_fnc_react_smoke = _savedSmoke;
+bcombat_allow_smoke_grenades = _savedSmoke;
 bcombat_degradation_distance = _savedDetail;
 [[_subject, _enemy]] call BCT_cleanup;

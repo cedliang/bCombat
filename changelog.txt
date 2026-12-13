@@ -1,6 +1,10 @@
 Unreleased
 ----------
 
+* Smoke and cover decisions
+  * Soldiers compare smoke with taking cover or carrying on. A long run no longer gives smoke first refusal, and a deferred search no longer triggers a throw. Smoke can obscure both sides and does not commit the soldier to a move.
+  * Defensive smoke requires a recent personal sighting. The throw stays aimed at that perceived point and cancels on a lost fix, ignore order or new mission command before issue.
+  * A new mission Move issued while a cover task is starting takes precedence over the planned cover move.
 * Cover
   * **Direct Cover Hops** (`bcombat_allow_direct_hop`, under bCombat > Cover & Stance) are now on by default. Turn the option off to use normal movement for every cover move.
   * Soldiers can keep their facing on short sideways and backward shifts, carry a running stride into a dash and turn around corners with fewer corrections. Braking accounts for the distance travelled between simulation updates.

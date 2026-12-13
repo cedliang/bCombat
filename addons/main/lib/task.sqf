@@ -195,6 +195,13 @@ bcombat_fnc_task_set = {
 
 	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { false };
 
+	// A pending smoke event still owns its override even after preemption.
+	if (_task == "bcombat_fnc_task_throw" && {
+		private _pending = _unit getVariable ["bcombat_throw_override", []];
+		(_pending param [0,""]) == "smoke" || {
+			(_args param [1,"frag"]) == "smoke" && { count (_args param [3, []]) < 6 || { _pending isNotEqualTo [] } }
+		}
+	}) exitWith { false };
 	private _isFragThrow = _task == "bcombat_fnc_task_throw" && { (_args param [1, "frag"]) == "frag" };
 	if ((_task == "bcombat_fnc_task_fire" || _isFragThrow) && { !([_unit] call bcombat_fnc_may_open_fire) }) exitWith { false };
 	// Never fire or throw at a target the mission told the group to ignore.
@@ -283,6 +290,10 @@ bcombat_fnc_task_set = {
 	};
 
 	if (_task == "bcombat_fnc_task_move_to_cover") then {
+		// Take the launch baseline after preemption cleanup. Slot 3 belongs to halt.
+		if ((_args param [2, ""]) in ["incoming fire", "hit", "reconsider", "request"]) then {
+			_args = (_args select [0,3]) + [-1, [_unit] call bcombat_fnc_order_snapshot];
+		};
 		private _cover = _args select 0;
 		private _coverPos = _cover select 0;
 		[_unit, _coverPos, _args param [2, "direct"], _args param [3, -1]] call bcombat_fnc_cover_begin;
@@ -304,6 +315,9 @@ bcombat_fnc_task_set = {
 		};
 	};
 
+	if (_task == "bcombat_fnc_task_throw" && { (_args param [1,"frag"]) == "smoke" }) then {
+		[_unit, "requested", "", "", (_args select 3) select 3] call bcombat_fnc_smoke_log;
+	};
 	private _runCode = _entry select 0;
 	private _handle = [_unit, _task, _priority, _args] spawn _runCode;
 	_unit setVariable ["bcombat_task", [_handle, _task, _priority, _args]];
@@ -1179,7 +1193,11 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 };
 
 bcombat_fnc_task_throw_cleanup = {
-	params ["_unit"];
+	params ["_unit", ["_task", []], ["_preempted",false], ["_reason",""]];
+	private _args = _task param [3, []];
+	if ((_args param [1,"frag"]) == "smoke") then {
+		[_unit, ["released","interrupted"] select _preempted, "none", _reason, (_args select 3) select 3] call bcombat_fnc_smoke_log;
+	};
 
 	// Once forceWeaponFire is issued the grenade may still be in the hand. Keep the override for FiredMan (the
 	// distance and the cooldown) until a short deadline, so a throw cut at that moment still lands and counts.
@@ -1188,11 +1206,15 @@ bcombat_fnc_task_throw_cleanup = {
 	if (_firedAt >= 0 && { time - _firedAt < 2 } && { alive _unit }) then {
 		[{
 			params ["_unit", "_override"];
-			if ((_unit getVariable ["bcombat_throw_override", []]) isEqualTo _override) then {
+			if (local _unit && { (_unit getVariable ["bcombat_throw_override", []]) isEqualTo _override }) then {
+				if ((_override select 0) == "smoke") then { [_unit,"expired","none","late event timeout",_override select 4] call bcombat_fnc_smoke_log; };
 				_unit setVariable ["bcombat_throw_override", nil];
 			};
 		}, [_unit, _override], 2 - (time - _firedAt)] call CBA_fnc_waitAndExecute;
 	} else {
+		if (_firedAt >= 0 && { (_override select 0) == "smoke" }) then {
+			[_unit,"expired","none","no event",_override select 4] call bcombat_fnc_smoke_log;
+		};
 		_unit setVariable ["bcombat_throw_override", nil];
 	};
 
@@ -1458,7 +1480,7 @@ bcombat_fnc_cover_retry_check = {
 		&& { [_unit, _enemy] call bcombat_fnc_fresh_contact }
 	) exitWith {};
 	_unit setVariable ["bcombat_evasive_cover", nil];
-	[_unit, _enemy, true, true, -1, "reconsider", -1, _oldPos] call bcombat_fnc_evasive_cover;
+	[_unit, _enemy, true, true, [], "reconsider", -1, _oldPos] call bcombat_fnc_evasive_cover;
 };
 
 // Sends a cover move's travel leg to _pos and records it. Returns how: "doMove", or "moveTo" for a soldier under an
@@ -1568,6 +1590,14 @@ bcombat_fnc_task_move_to_cover = {
 	private _hopArrival = {
 		params ["_u", "_dest", "_tASL", "_t", "_height"];
 		(_u distance _dest) <= 2.2 && { ([getPosASL _u, _height, _tASL, _u, _t] call bcombat_fnc_close_cover_probe) select 0 }
+	};
+
+	if !(call _isCurrentTask) exitWith {};
+	private _launch = _args param [4, []];
+	if (_launch isNotEqualTo [] && { !([_unit, _launch] call bcombat_fnc_order_intact) }) exitWith {
+		[_unit, "cover", "abandoned", "none", "new order before launch"] call bcombat_fnc_owner_log;
+		[_unit] call bcombat_fnc_cover_blacklist_release;
+		[_unit, _thisScript] call bcombat_fnc_task_self_clear;
 	};
 
 	[_unit] call bcombat_fnc_stop_clear;
@@ -2076,80 +2106,113 @@ bcombat_fnc_task_move_to_cover = {
 // about 1.2 s prone (a full-body "...gthw..." animation that runs on about 0.6 s after the release).
 bcombat_fnc_task_throw = {
 	params ["_unit", "_task", "_priority", "_args"];
-	_args params [["_enemy", objNull], ["_type", "frag"], ["_muzzle", ""]];
-
-	if (!([_unit] call bcombat_fnc_is_ai_unit) || { isNull _enemy }) exitWith {
-		[_unit, _thisScript, false] call bcombat_fnc_task_self_clear;
+	_args params [["_enemy", objNull], ["_type", "frag"], ["_muzzle", ""], ["_proposal", []]];
+	private _smoke = _type == "smoke";
+	private _current = {
+		((_unit getVariable ["bcombat_task", []]) param [0, scriptNull]) isEqualTo _thisScript
+			&& { [_unit] call bcombat_fnc_is_ai_unit } && { !isNull _enemy }
 	};
-
-	private _throwable = [_unit, _type, _muzzle] call bcombat_fnc_find_throwable;
-	if (_throwable isEqualTo []) exitWith {
-		[_unit, _thisScript, false] call bcombat_fnc_task_self_clear;
+	private _throwable = if (_smoke) then { _proposal param [1, []] } else {
+		[_unit, _type, _muzzle] call bcombat_fnc_find_throwable
 	};
+	if (_throwable isEqualTo []) exitWith { [_unit, _thisScript, false] call bcombat_fnc_task_self_clear; };
 	_throwable params ["_magazine", "_throwMuzzle"];
-
-	[_unit] call bcombat_fnc_stop_clear;
-
-	private _distance = _unit distance _enemy;
-	if (_type == "frag") then {
-		_distance = _distance + random ((_distance / 5) * (1 - (_unit skill "aimingAccuracy")));
-	};
-
-	// Only mobile throwers need a scripted pause.
-	if ([_unit] call bcombat_fnc_can_reposition) then {
-		[_unit, "bcombat_task_ai_state", ["TARGET", "AUTOTARGET", "FSM"], true, 0] call bcombat_fnc_save_ai_state;
-		_unit forceSpeed 0;
-	};
-	// [type, muzzle, distance, time forceWeaponFire was issued (set below)]
-	private _override = [_type, _throwMuzzle, _distance];
-	_unit setVariable ["bcombat_throw_override", _override];
-
+	private _aim = _enemy;
+	private _override = [];
+	private _mobile = false;
+	private _speed = -1;
+	private _decision = _proposal param [3,-1];
 	private _mode = (getArray (configFile >> "CfgWeapons" >> "Throw" >> _throwMuzzle >> "modes")) param [0, "this"];
 	if (_mode == "this") then { _mode = _throwMuzzle; };
 
-	// The magazine loads while the soldier turns, so both waits overlap.
-	if (((currentThrowable _unit) param [0, ""]) != _magazine) then {
-		_unit selectThrowable _magazine;
+	// Keep the launch checks and first mutation in the same unscheduled block.
+	private _reason = "";
+	isNil {
+		if !(call _current) exitWith { _reason = "ineligible"; };
+		private _distance = 0;
+		if (_smoke) then {
+			_reason = [_unit, _enemy, _proposal, true] call bcombat_fnc_smoke_check;
+			(_proposal select 0) params ["_point", "_range"];
+			_aim = ASLToAGL _point;
+			_distance = _range;
+		} else {
+			_distance = _unit distance _enemy;
+			_distance = _distance + random ((_distance / 5) * (1 - (_unit skill "aimingAccuracy")));
+		};
+		if (_reason != "") exitWith {};
+		[_unit] call bcombat_fnc_stop_clear;
+		_mobile = [_unit] call bcombat_fnc_can_reposition && { !_smoke || { getForcedSpeed _unit < 0 } };
+		if (_mobile) then {
+			[_unit, "bcombat_task_ai_state", ["TARGET", "AUTOTARGET", "FSM"], true, 0] call bcombat_fnc_save_ai_state;
+			_unit forceSpeed 0;
+		};
+		_speed = getForcedSpeed _unit;
+		_override = [_type, _throwMuzzle, _distance, -1, _decision];
+		_unit setVariable ["bcombat_throw_override", _override];
+		if (((currentThrowable _unit) param [0, ""]) != _magazine) then { _unit selectThrowable _magazine; };
+		// Position-form doWatch clears assignedTarget immediately. Preserve
+		// an existing assignment and still turn to the fixed point at issue.
+		private _watch = !_smoke || { isNull assignedTarget _unit };
+		if (_watch) then { _unit doWatch _aim; };
+		if (_smoke) then { [_unit, "windup", ["none","doWatch"] select _watch, "", _decision] call bcombat_fnc_smoke_log; };
 	};
-	_unit doWatch _enemy;
+	if (_reason != "") exitWith {
+		if (_smoke && { call _current }) then { [_unit, "canceled", "none", _reason, _decision] call bcombat_fnc_smoke_log; };
+		[_unit, _thisScript, false] call bcombat_fnc_task_self_clear;
+	};
 
+	private _intact = {
+		call _current && { !_smoke || {
+			_unit checkAIFeature "FIREWEAPON" && { bcombat_allow_smoke_grenades }
+			&& { getForcedSpeed _unit == _speed }
+			&& { !_mobile || { _unit checkAIFeature "MOVE" && { _unit checkAIFeature "PATH" } } }
+			&& { [_unit, _proposal select 2, true] call bcombat_fnc_order_intact }
+			&& { !([_unit, _enemy] call bcombat_fnc_is_target_ignored) }
+			&& { (_unit getVariable ["bcombat_throw_override", []]) isEqualTo _override }
+		} }
+	};
 	private _start = time;
 	private _ready = false;
 	waitUntil {
-		if (time >= _start + 5 || { !([_unit] call bcombat_fnc_is_ai_unit) } || { isNull _enemy }) exitWith { true };
-		private _state = _unit weaponState _throwMuzzle;
-		// The engine turns the body toward a watched target at roughly 60 degrees a second; give it a short start
-		// and let the single setDir below finish a wide turn.
-		_ready = (_state select 3) == _magazine && { (_state select 4) > 0 } && { (_state select 5) == 0 } && { (_state select 6) == 0 }
-			&& { time >= _start + 0.6 || { abs ([_unit, _enemy] call bcombat_fnc_relativeDirTo_signed) <= 25 } };
+		if (time >= _start + 5 || { !(call _intact) }) exitWith { true };
+		_ready = [_unit, _magazine, _throwMuzzle] call bcombat_fnc_throw_loaded
+			&& { time >= _start + 0.6 || { abs ([_unit, _aim] call bcombat_fnc_relativeDirTo_signed) <= 25 } };
 		if (_ready) exitWith { true };
 		sleep 0.05;
 		false
 	};
 
-	if (
-		_ready
-		&& { [_unit] call bcombat_fnc_is_ai_unit }
-		&& { !isNull _enemy }
-		&& { _type != "frag" || { [_unit] call bcombat_fnc_may_open_fire } }
-	) then {
-		_unit setDir (_unit getDir _enemy);
+	private _issued = false;
+	isNil {
+		if (!_ready || { !(call _intact) }) exitWith { _reason = ["interrupted", "load timeout"] select (time >= _start + 5); };
+		if (_smoke) then {
+			_reason = [_unit, _enemy, _proposal, true] call bcombat_fnc_smoke_check;
+			if !([_unit, _magazine, _throwMuzzle] call bcombat_fnc_throw_loaded) then { _reason = "unloaded"; };
+		} else {
+			if !([_unit] call bcombat_fnc_may_open_fire) then { _reason = "hold fire"; };
+		};
+		if (_reason != "") exitWith {};
+		_unit setDir (_unit getDir _aim);
 		_override set [3, time];
+		_issued = true;
+		if (_smoke) then { [_unit, "command", "forceWeaponFire", "", _decision] call bcombat_fnc_smoke_log; };
 		_unit forceWeaponFire [_throwMuzzle, _mode];
+	};
 
-		// FiredMan clears the override as the grenade leaves the hand.
+	if (_issued) then {
 		private _releaseBy = time + 2;
 		waitUntil {
 			sleep 0.05;
-			isNil { _unit getVariable "bcombat_throw_override" } || { time >= _releaseBy } || { !([_unit] call bcombat_fnc_is_ai_unit) }
+			isNil { _unit getVariable "bcombat_throw_override" } || { time >= _releaseBy } || { !(call _current) }
 		};
 		// A prone throw is a full-body animation; let it finish before the soldier may move.
 		private _animBy = time + 1;
 		waitUntil {
-			((animationState _unit) find "gthw") < 0 || { time >= _animBy } || { !([_unit] call bcombat_fnc_is_ai_unit) }
+			((animationState _unit) find "gthw") < 0 || { time >= _animBy } || { !(call _current) }
 		};
+	} else {
+		if (_smoke && { call _current }) then { [_unit, "canceled", "none", _reason, _decision] call bcombat_fnc_smoke_log; };
 	};
-
 	[_unit, _thisScript] call bcombat_fnc_task_self_clear;
 };
 

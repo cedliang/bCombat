@@ -10,10 +10,10 @@ private _origDegradePriority = ["bcombat_degradation_distance", "server"] call C
 ["bcombat_degradation_distance", -1, 2, "server"] call CBA_settings_fnc_set;
 bcombat_player_positions_until = -1;
 private _savedRadius = bcombat_cover_radius;
-private _savedSmoke = bcombat_fnc_react_smoke;
+private _savedSmoke = bcombat_allow_smoke_grenades;
 bcombat_cover_radius = [40, 25];
 // No smoke throw may replace the cover reaction under test.
-bcombat_fnc_react_smoke = { false };
+bcombat_allow_smoke_grenades = false;
 
 private _cleanup = [];
 
@@ -84,7 +84,7 @@ private _react = {
 	params ["_unit", "_shooter", ["_proximity", -1]];
 	_unit setVariable ["bcombat_move_to_cover_checktime", -10];
 	_unit setVariable ["bcombat_evasive_cover", nil];
-	[_unit, _shooter, true, false, -1, "", _proximity] call bcombat_fnc_evasive_cover
+	[_unit, _shooter, true, false, [], "", _proximity] call bcombat_fnc_evasive_cover
 };
 
 // ------------------------------------------------------------------------------------------------
@@ -474,7 +474,7 @@ _u6 reveal [_e6, 4];
 { [_x] call bcombat_fnc_task_clear; } forEach (_cleanup select { _x isKindOf "CAManBase" });
 [_cleanup select { _x isKindOf "CAManBase" }] call BCT_cleanup;
 { deleteVehicle _x; } forEach (_cleanup select { !(_x isKindOf "CAManBase") });
-bcombat_fnc_react_smoke = _savedSmoke;
+bcombat_allow_smoke_grenades = _savedSmoke;
 bcombat_cover_radius = _savedRadius;
 ["bcombat_degradation_distance", _origDegrade, _origDegradePriority, "server"] call CBA_settings_fnc_set;
 bcombat_player_positions_until = -1;

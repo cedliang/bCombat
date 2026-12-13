@@ -28,7 +28,8 @@ All options can be configured at runtime or server/mission level via **CBA Setti
 - CQB target-of-opportunity radar
 - MP-safe enhanced hearing for gunfire and hand-grenade detonations
 - Threat investigation behavior for alerted units
-- Dynamic frag and smoke grenade throwing (supporting vanilla and modded throwables)
+- Dynamic frag and smoke grenade throwing with vanilla and modded throwables
+- Under incoming fire, soldiers compare temporary smoke concealment with keeping their current protection, pressing on and moving to cover. A good run wins even in the open. A soldier who recently saw the shooter can use smoke without a follow-up move. A screen takes time to form and can obscure both sides. Smoke remains independent of the Cover setting.
 - Automatic formation tightening and situational fast movement
 - **Direct Cover Hops** are on by default in **bCombat → Cover & Stance**. Soldiers can dash up to 12 m along a clear route to cover, including around a corner. They can also dash out of close fire at the start of a longer move or finish a stalled approach. Turn off `bcombat_allow_direct_hop` to use normal movement throughout.
 
