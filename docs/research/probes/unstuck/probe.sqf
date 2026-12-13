@@ -5,8 +5,9 @@ private _parts = _case splitString "_";
 private _timing = _parts select 0 == "timing";
 private _relocate = _parts select 0 == "relocate";
 private _block = _parts select 0 == "block" || _relocate;
+BCR_pairs = _parts select 0 == "pair";
 BCR_arm = _parts select -1;
-if (count _parts != ([1, 2] select (_timing || _block))) exitWith { false };
+if (count _parts != ([1, 2] select (_timing || _block || BCR_pairs))) exitWith { false };
 if !(BCR_arm in ["observe", "trace", "plain", "bypass"]) exitWith { false };
 BCR_reference = objNull;
 BCR_rows = [];
@@ -34,6 +35,10 @@ if (_block) then {
 };
 if (_relocate) then {
 	_catalog = [["open", 42], ["box", 42], ["earlyPut", 42], ["latePut", 42], ["reorder", 42]];
+};
+if (BCR_pairs) then {
+	_catalog = [["leaderIdle",42], ["leaderStop",42], ["leaderFar",42], ["leaderNear",42],
+		["spaced",42], ["prior",42], ["middle",16], ["tiny",3.8]];
 };
 if (BCR_sign < 0) then { reverse _catalog };
 if (_timing) then { _catalog insert [0, [["clock", 0, 0]]] };
@@ -65,7 +70,19 @@ private _blocked = ["ring", "farRing", "box", "gate", "manual", "late", "earlyPu
 		} forEach [-4, 4];
 		if (_label in ["gate", "manual", "late"]) then { _doors pushBack [_label, _panels, _start, _goal] };
 	};
-	private _u = [west, _start] call BCT_spawnUnit;
+	private _u = objNull;
+	if (BCR_pairs) then {
+		private _at = _start vectorAdd [0, [-7, -32] select (_label == "spaced"), 0];
+		private _lead = [west, _at] call BCT_spawnUnit;
+		_lead setPosATL _at;
+		_lead setDir 180;
+		_lead setVariable ["BCR_other", true];
+		_items pushBack _lead;
+		_u = (group _lead) createUnit ["B_Soldier_F", _start, [], 0, "NONE"];
+		doStop _u;
+	} else {
+		_u = [west, _start] call BCT_spawnUnit;
+	};
 	_u setPosATL _start;
 	_u setDir (90 * BCR_sign);
 	(group _u) setCombatMode "BLUE";
@@ -91,6 +108,15 @@ BCR_snapshot = {
 		_a distance2D _start, vectorMagnitude velocity _a, _a == formLeader _a, getForcedSpeed _a,
 		[_a, "move"] call bcombat_fnc_owner_holds, _hold param [3,-1], _extra];
 };
+if (BCR_pairs) then {
+	// A scheduled snapshot of a busy group can be pre-empted during array
+	// construction. Keep each read and append together. Never wrap the helper.
+	BCR_take = BCR_snapshot;
+	BCR_snapshot = {
+		private _fields = _this;
+		isNil { _fields call BCR_take; false };
+	};
+};
 BCR_order = {
 	private _a = _this;
 	(_a getVariable "BCR_lane") params ["_label", "_start", "_goal"];
@@ -110,7 +136,14 @@ BCR_order = {
 };
 BCR_observe = {
 	private _a = _this select 0;
-	if (_a == BCR_reference) exitWith { _this call BCR_saved };
+	if (_a == BCR_reference || { _a getVariable ["BCR_other", false] }) exitWith { _this call BCR_saved };
+	if (BCR_pairs) then {
+		private _l = leader _a;
+		private _d = expectedDestination _l;
+		[_a, "priorUnit", [netId _l, _l distance _a, currentCommand _l, _d param [1, ""],
+			if (_d isEqualTo []) then { -1 } else { _l distance (_d select 0) },
+			_l == formationLeader _a, (units group _a) isEqualTo [_l, _a]]] call BCR_snapshot;
+	};
 	[_a, "entry", [behaviour _a, (_a getVariable ["bcombat_suppression_level", 0]),
 		isNull (assignedTarget _a), [_a] call bcombat_fnc_can_reposition,
 		[_a, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act]] call BCR_snapshot;
@@ -188,6 +221,7 @@ switch (true) do {
 			_pending isEqualTo []
 		};
 	};
+	case BCR_pairs: { call compile preprocessFileLineNumbers "pair.sqf" };
 	case _relocate: { call compile preprocessFileLineNumbers "relocate.sqf" };
 	case _block: { call compile preprocessFileLineNumbers "block.sqf" };
 	default { call compile preprocessFileLineNumbers "orders.sqf" };
