@@ -30,6 +30,7 @@ if (BCT_currentFailures isEqualTo []) then {
 		_save = _settingNames apply { missionNamespace getVariable _x };
 		if (_mode == "excluded") then { bcombat_allowed_sides = [civilian] };
 		if (_mode == "noReveal") then { bcombat_allow_reveal = false };
+		if (_mode == "detail") then { bcombat_degradation_distance = -1 };
 	};
 	["setup", _mode, _case, _window, _cycles, clientOwner, _hc, time, _loaded, _cba, _overridden,
 		if (_loaded) then { _settingNames apply { str (missionNamespace getVariable _x) } } else { [] }] call BCR_log;

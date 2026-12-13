@@ -19,6 +19,7 @@ The [runner](run.py) checks for runtime and harness drift against `527e4d9`. Eve
 | `native` | Empty mod list, no CBA, no bCombat. |
 | `excluded` | CBA and v1.25 loaded. Server sets `bcombat_allowed_sides = [civilian]` before creating west or east actors. Danger FSM override still installed. |
 | `noReveal` | CBA and v1.25 loaded. Server sets only `bcombat_allow_reveal = false`. |
+| `detail` | CBA and v1.25 loaded. Server sets only `bcombat_degradation_distance = -1` to exercise full-detail paths in the absence of human players. |
 | `normal` | CBA and v1.25 loaded. No general setting overrides. See each scene for local controls. |
 
 [Server bootstrap](server.sqf) checks actual addon presence, FSM and initialization, strips the default test-only settings override and snapshot handler in all probe arms, records settings, then calls the topic's `probe.sqf`. A successful fixture must return `true`, log a completion verdict and pass the harness parser. Check the `[BCR CONFIG]` header for build and FSM. Structured rows use `[BCR]`. [records.py](records.py) rejects failed and incomplete missions before analysis. Report invalid or rejected missions separately. A passing fixture verifies its controls, without establishing a particular research outcome.

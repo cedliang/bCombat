@@ -1,13 +1,17 @@
 // Four separate fields on VR. A role is the designated recipient of the cue,
 // not an assertion about what that observer actually perceived.
 private _places = [[2200, 2200], [6200, 2200], [2200, 6200], [6200, 6200]];
+if (_case in ["walk", "mirror"]) exitWith { call compile preprocessFileLineNumbers "walk.sqf" };
 private _plans = switch (_case) do {
 	case "pilot": { [[0, 0, 0]] };
+	case "late";
 	case "edge";
 	case "sight";
 	case "sparse": { [[0, 0, 0], [0, 0, 18], [1, 0, 0], [1, 0, -18]] };
+	case "lateSwap";
 	case "edgeSwap";
 	case "reverse": { [[1, 0, 18], [1, 0, 0], [0, 0, -18], [0, 0, 0]] };
+	case "expiry": { [[0, 0, 18], [1, 0, 0], [0, 4, 0], [1, 1, -18]] };
 	case "scripts": { [[0, 4, 18], [1, 4, 0], [0, 1, 0], [1, 0.5, -18]] };
 	case "swap": { [[1, 1, 0], [0, 0.5, 18], [1, 4, -18], [0, 4, 0]] };
 	default { [] };
@@ -155,7 +159,15 @@ for "_trial" from 1 to _cycles do {
 			["close", _trial, _i, time] call BCR_log;
 		} forEach _fields;
 	};
-	["closed", [2, 0.05] select (_case in ["edge", "edgeSwap"])] call _observe;
+	private _delay = switch (_case) do {
+		case "edge";
+		case "edgeSwap": { 0.05 };
+		case "expiry";
+		case "late";
+		case "lateSwap": { 10 };
+		default { 2 };
+	};
+	["closed", _delay] call _observe;
 	isNil {
 		{
 			_x params ["_i", "", "_target", "", "", "_pos", "_shift"];

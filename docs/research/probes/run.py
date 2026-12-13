@@ -84,7 +84,7 @@ def probe(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("topic", help="subdirectory with probe.sqf, or 'suite' or 'aa'")
-    parser.add_argument("--mode", choices=["native", "excluded", "noReveal", "normal"], default="normal")
+    parser.add_argument("--mode", choices=["native", "excluded", "noReveal", "normal", "detail"], default="normal")
     parser.add_argument("--case", default="pilot")
     parser.add_argument("--window", type=float, default=12)
     parser.add_argument("--cycles", type=int, default=1)
