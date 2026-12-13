@@ -78,9 +78,9 @@ The order follows the decisions we can isolate and observe. It is a recommendati
 
 **Smoke, move now or carry on**
 
-[Implementation](plans/smoke_and_cover.md#implementation-on-the-branch) · [Paired results](plans/smoke_and_cover.md#verified-branch-results) · [Playtest](plans/smoke_and_cover.md#human-playtest)
+[Implementation](plans/smoke_and_cover.md#implementation-on-the-branch) · [Combined results](plans/smoke_and_cover.md#combined-build-with-direct-cover-hops) · [Playtest](plans/smoke_and_cover.md#human-playtest)
 
-In the final wall trials, soldiers reached sustained protection in 24/24 cases, up from 0/24 on master. At 20 seconds 21/24 remained protected. Without cover, a recent personal sighting can justify a temporary screen. A deferred search cannot trigger a throw. The comparison discounts a screen when the current plan crosses its line. The existing owners check replacement orders through startup.
+With Direct Cover Hops enabled, the combined build followed the wall choice and finished protected in 40/40 smoke-enabled trials. Compared with P1 before the merge, soldiers reached protection sooner on screened routes but later on the long open run. Check the handoff from a launch hop to ordinary movement. Without cover, a recent personal sighting can justify a temporary screen. A deferred search cannot trigger a throw. The comparison discounts a screen when the current plan crosses its line. The existing owners check replacement orders through startup.
 
 Check late concealment, progress and lost opportunities to engage in real fights. A reduction in incoming damage remains unproven. Keep changes to engagement weighting, placement and a committed follow-up move separate.
 
