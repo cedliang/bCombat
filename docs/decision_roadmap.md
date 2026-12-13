@@ -2,14 +2,14 @@
 
 **Active roadmap · 14 December 2026 · Master through `f71c1d9` · Latest release v1.25 (`527e4d9`)**
 
-**Next work — [P2](#p2).** Use the [perceived evidence plan](plans/perceived_evidence.md) to reproduce the corner and replacement-order cases, then protect existing orders before changing pursuit.
+**Next work — [P2](#p2).** Compare the [contact and pursuit candidate](plans/perceived_evidence.md) with master in human play. Check silent turns, brief close returns, order changes and HC transfers.
 
 The maintainer playtested the combined smoke and cover decisions with Direct Cover Hops and approved the merge. Preserve that feel as decisions expand. Focus on moments when a soldier has several reasonable options at once. A soldier who stays behind a wall, continues to engage and rejoins when ordered can be doing everything right.
 
 | Order | Decision | State |
 | --- | --- | --- |
 | [P1](#p1) | Smoke, move now or carry on | Merged |
-| [P2](#p2) | What evidence still justifies action after contact changes | In progress |
+| [P2](#p2) | What evidence still justifies action after contact changes | Awaiting playtest |
 | [P3](#p3) | Which contact offers a useful response | Proposed |
 | [P4](#p4) | What to do during a halt or lull | Proposed |
 | [P5](#p5) | Which position and posture work together | Proposed |
@@ -82,19 +82,15 @@ Merged in `ae8da5f` after a positive combined playtest. Defensive smoke requires
 
 ### P2
 
-**What the soldier still knows** · [Implementation plan and evidence](plans/perceived_evidence.md) · In progress on `codex/perceived_evidence_impl`
+**What the soldier still knows** · [Implementation record and tests](plans/perceived_evidence.md) · Candidate on `codex/perceived_evidence_impl`, human review pending
 
-After sight breaks, a soldier should remember a credible place, stay cautious and react when the contact reappears. In controlled scenes on `f71c1d9`, pursuit repeatedly issued changing destinations without renewed sight. The estimates drifted even when the hidden routes diverged. This does not establish tracking of the real turn. Both pursuit and sound investigation could replace a mission Move. An ignored source still triggered investigation.
-
-Protect orders and ignore first. Separate sight, danger, receipt and scripted knowledge. Trial one observation for the current focus and at most one chase to its fixed point per observed loss. Keep native reacquisition, hearing transport, alertness and suppression tuning, P1 and movement execution. Test removal of unseen reveal boosts and assess the remaining reveal and CQB radar mechanisms independently before changing defaults. Leave contact ranking to P3.
-
-Require equal decisions for equal evidence in the corner test, useful response to a new cue, and measured movement and recovery under replacement orders and locality changes. `bench_lull` currently counts initiative hand-back attempts. Extend it for pursuit frequency and use a controlled fixture to attribute commands and observe what the soldier actually does.
+A recent personal sight can justify one search at a fixed point. A sound can prompt its own investigation. Both yield to orders and ignore. In controlled walks, assigned soldiers reached the old point and usually regained sight. Without assignments there was no scripted chase. A recent shot now delays pursuit through a brief disappearance. Removed the proximity radar and restricted contact confirmation to precise visible sightings. Repeated waypoint trials advanced less far and a prior sound no longer accelerated the first response as reliably. Check those costs, formation recovery and close alternatives against master. Multi-contact ranking stays with P3.
 
 ### P3
 
 **Which contact offers a useful response**
 
-A soldier can experience several events in one danger queue. All relevant events can affect morale. Only the highest-priority event currently reaches the action checks in `danger_handle_queue`. A blocked first contact or a non-actionable event can leave a good second option unexamined. The [close-range scan](../addons/main/lib/cqb.sqf) already considers multiple candidates but can turn attention to several during the scan. Hits, near misses and initiative have their own response gates.
+A soldier can experience several events in one danger queue. All relevant events can affect morale. Only the highest-priority event currently reaches the action checks in `danger_handle_queue`. A blocked first contact or a non-actionable event can leave a good second option unexamined. The [retired close-range scan](plans/perceived_evidence.md#close-contact-decisions) could pick a clear alternate, but could also switch attention several times. Hits, near misses and initiative have their own response gates.
 
 **Proposed scope.** Use P2's evidence rules. Preserve event effects while deriving a small set of viable responses. Start with the danger queue. Compare the current assignment, a second eligible contact and continuing native behaviour. Keep explicit player assignments authoritative. A failed check on one candidate should not consume the whole decision when another can still qualify. Commit attention once.
 
