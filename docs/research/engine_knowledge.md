@@ -2,7 +2,11 @@
 
 [Research queue](README.md) · Target v1.25 · Supports [P2](../decision_roadmap.md#p2) and [P3](../decision_roadmap.md#p3)
 
-**Untested brief.** Which observations let us distinguish personal sight, a group report, a scripted knowledge boost and a remembered position? Establish which distinctions the engine exposes reliably and which bCombat would have to record itself.
+**Pilot only.** Which observations let us distinguish personal sight, a group report, a scripted knowledge boost and a remembered position? Establish which distinctions the engine exposes reliably and which bCombat would have to record itself.
+
+## Scope and discriminating observations
+
+At `0d1b859` the tracked executable and harness files match `527e4d9`. The test is whether a consumer can recover the source and age of a position from one read after a change in contact. If the unit flag or sight timestamp is personal, screening one member while exposing the other should separate them even after group knowledge converges. If a script can produce the same signature, that signature alone cannot identify sight. If a reported position tracks a subject now hidden, the displaced and stationary arms should diverge toward different current positions. Distinguish a last justified fix from a current fix, and the wrapper's policy clock from native forgetting.
 
 ## Starting evidence
 
@@ -30,4 +34,8 @@ Repeat any apparent distinction with fresh observers and reversed roles. Check w
 
 Deliver a matrix of observable fields by source, a short timeline for loss of sight and at least one counterexample to any unreliable inference. If two sources remain indistinguishable, report the ambiguity and stop. Leave policy, thresholds and gameplay changes to the implementation agent.
 
-**Resume** — No runs yet. Start with the unknown and personal-sight controls. Follow the [report template](_template.md) for results.
+## Resume
+
+A 70 m pilot had clear rays but no acquisition in seven seconds. Its runner also failed during cleanup. I recovered the diagnostic log, stopped its container, fixed cleanup and rejected the run. In the next native pilot at 34 m north, 4/4 recipients acquired. All four screened peers initially reported the group flag alone and later both flags without a sight timestamp. Two exposures were of the leader and two of the member. No sight in the unrelated controls. This motivated longer sampling and an explicit acquisition check. HEMTT 1.22.0, build and offline self-test passed. No production or registry edits.
+
+Use [the isolated runner](probes/README.md) with `knowledge --mode native --case sight --window 170 --timeout 300`. The retained fixture extends the open interval from seven to ten seconds and adds contamination checks. Repeat with reversed roles, screened scripted interventions and normal and reveal-disabled settings. Check whether a shift just after screening behaves differently from a shift after two seconds.

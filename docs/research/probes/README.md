@@ -1,0 +1,28 @@
+# Isolated VR research
+
+These probes use the [release harness](../../../tools/run_tests.py), its admission controller, mission PBO packer, test helpers, RPT verdicts and disposable dedicated servers. No registration in the normal suite. Use this branch's research files with v1.25 executables. See each [report](../README.md) for conditions and interpretation.
+
+## Reproduction
+
+Start in the checkout root. Use the existing image and seeded volume described by the [testing skill](../../../.agents/skills/bcombat-testing/SKILL.md). Run `hemtt check`, `hemtt build --no-bin` and `python3 tools/run_tests.py self-test` once on a clean checkout. Build the working tree again before `suite` if its build could be stale. Check for host contention before timing anything.
+
+```sh
+python3 docs/research/probes/run.py --help
+python3 docs/research/probes/run.py knowledge --mode native --case sight --window 12 --log /tmp/sight.rpt
+python3 docs/research/probes/knowledge/summarize.py /tmp/sight.rpt
+```
+
+The [runner](run.py) checks for runtime and harness drift against `527e4d9`. Every invocation uses one worker, no pulls, container loopback and a read-only game mount. The only subprocess adaptation is local to the runner. A probe uses a fresh mission PBO with in-memory overrides. The mod build comes from the harness's commit cache. Profiles and the probe PBO disappear with the run. Logs are written under `.hemttout/test/research` unless `--log` names a new file. Keep RPTs and generated CSVs outside Git. The first line of a probe log gives the params, Git refs and SHA-256 of injected files including parameters. Compare overlay hashes with identical arguments.
+
+| Arm | Configuration |
+| --- | --- |
+| `native` | Empty mod list, no CBA, no bCombat. |
+| `excluded` | CBA and v1.25 loaded. Server sets `bcombat_allowed_sides = [civilian]` before creating west or east actors. Danger FSM override still installed. |
+| `noReveal` | CBA and v1.25 loaded. Server sets only `bcombat_allow_reveal = false`. |
+| `normal` | CBA and v1.25 loaded. No general setting overrides. See each scene for local controls. |
+
+[Server bootstrap](server.sqf) checks actual addon presence, FSM and initialization, strips the default test-only settings override and snapshot handler in all probe arms, records settings, then calls the topic's `probe.sqf`. A successful fixture must return `true`, log a completion verdict and pass the harness parser. Check the `[BCR CONFIG]` header for build and FSM. Structured rows use `[BCR]`. [records.py](records.py) rejects failed and incomplete missions before analysis. Report invalid or rejected missions separately. A passing fixture verifies its controls, without establishing a particular research outcome.
+
+For a stock filtered check use `suite -k FILTER`. For a stock benchmark use `aa -k FILTER --scenario SCENARIO`. These two modes retain the normal mission settings, registry, verdicts and log format. Both sides of A/A are pinned to `527e4d9`. Use `--hc` and include `hc_locality` in a stock check when validating the headless connection. A probe with an HC has its own connection controls and does not run that stock assertion. The test suite and a research result answer different questions.
+
+Fresh processes allow comparison across addon lists, initial knowledge, mission starts and HC ownership. A warm worker retains startup configuration and uses a different script loader. Avoid sharing that state across these controls.
