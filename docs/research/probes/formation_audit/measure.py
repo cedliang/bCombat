@@ -63,7 +63,9 @@ def mission(path):
     for dates in times.values():
         assert dates[0]-r["start"]<4 and r["end"]-dates[-1]<4
         assert all(2.8 <= b-a < 4 for a,b in zip(dates,dates[1:]))
-    r["calls"] = calls
+    # During the scheduled flush one more maintenance pass may occur before cleanup.
+    r["calls"] = [(i,v) for i,v in calls if r["start"] <= v[0].t < r["end"]]
+    r["outside"] = len(calls) - len(r["calls"])
     return r
 
 
@@ -71,8 +73,11 @@ def brief(r):
     calls = r["calls"]
     actions = [(i,s) for i,s in calls if len(s)==3]
     changes = [(i,s) for i,s in calls if s[0].leaders()!=s[-1].leaders()]
-    print(r["run"],r["case"],"calls",len(calls),"across frames",sum(v[0].frame!=v[-1].frame for _,v in calls),
+    print(r["run"],r["case"],"calls",len(calls),"outside",r["outside"],"across frames",sum(v[0].frame!=v[-1].frame for _,v in calls),
           "commands",dict(Counter(v[1].info[0] for _,v in actions)),"different leaders",len(changes))
+    print("same-frame leader changes",sum(v[0].frame==v[-1].frame for _,v in changes),
+          "outside command sites",sum(len(v)==2 for _,v in changes),
+          "changed before site",sum(v[0].state!=v[1].state for _,v in actions))
     for i,site in r["sites"].items():
         rows = zip(*(site["actors"][j] for j in range(4)))
         history = [(t[0].t,tuple(a.form_leader for a in t)) for t in rows]
@@ -81,8 +86,9 @@ def brief(r):
         print("wall" if site["near"] else "open",epochs)
     for i,steps in changes:
         first,last = steps[0],steps[-1]
-        print("change",i,first.index,round(first.t-r["start"],2),last.frame-first.frame,
-              steps[1].info,first.mode,round(first.remaining,2),first.leaders(),last.leaders())
+        print("change",i,first.index,round(first.t-r["start"],2),first.frame,last.frame-first.frame,
+              steps[1].info,first.mode,round(first.remaining,2),first.leaders(),last.leaders(),
+              last.mode,round(last.remaining,2))
 
 
 if __name__ == "__main__":

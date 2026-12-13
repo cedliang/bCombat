@@ -1,5 +1,5 @@
 // One open WEDGE with a single waypoint. Read every frame, flush after observation.
-if (_hc || _mode != "native" || _cycles != 1 || _window < 15 || _window > 60 || !(call BCR_clearStock)) exitWith { false };
+if (_hc || !(_mode in ["native","normal","detail"]) || _cycles != 1 || _window < 15 || _window > 60 || !(call BCR_clearStock)) exitWith { false };
 if !(_case in ["north","eastward","westward"]) exitWith { false };
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
 BCF_base = [1800,4100,0];
@@ -57,6 +57,14 @@ private _goal = switch (_case) do {
 	case "westward": { [-33,44,0] };
 	default { [0,55,0] };
 };
+private _controls = {
+	params ["_tag"];
+	[_tag,BCF_team apply {
+		[netId _x,_x getVariable ["bcombat_init_done",false],if (_loaded) then { [_x] call bcombat_fnc_in_scope } else { false },
+			_x getVariable ["bcombat_degradation_cache",[]],count (_x getVariable ["bcombat_owner_log",[]])]
+	}] call BCR_log;
+};
+["before"] call _controls;
 private _startTime = -1;
 private _id = -1;
 isNil {
@@ -77,6 +85,7 @@ isNil {
 };
 sleep _window;
 removeMissionEventHandler ["EachFrame",_id];
+["after"] call _controls;
 ["summary",time,count BCF_data,BCF_bad,BCF_peak,BCF_shots,count allUnits] call BCR_log;
 { _x call BCR_log } forEach BCF_data;
 [BCF_team + [BCF_enemy]] call BCT_cleanup;
