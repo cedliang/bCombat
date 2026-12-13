@@ -8,6 +8,7 @@ Start with the [project charter and workflow](../AGENTS.md). The [decision roadm
 | --- | --- |
 | What is in scope and how do we work? | [Root guide](../AGENTS.md), [addon invariants](../addons/main/AGENTS.md) and [test guide](../tools/AGENTS.md) |
 | Which decision needs improving next, and why? | [Decision roadmap](decision_roadmap.md). Keep priority, current state, expected outcome, dependencies, scope and the evidence needed to proceed. |
+| What have we learned about the engine, performance or design alternatives? | [Research queue and workflow](research/README.md). Each investigation keeps its brief, reproducible evidence and conclusions in one report. |
 | What did we decide, implement and observe for this change? | One record under `docs/plans/` for substantial work. Use the [template](plans/_template.md). Older records such as the [v1.25 cover plan](cover_decision_implementation_plan.md) stay at their original paths. |
 | Who issues a command, owns the state and gives it back? | [Command inventory](command_ownership.md). Update the relevant entry alongside changes to issuers, claims, overrides, release or locality cleanup. |
 | What do players and mission makers need to know? | [README](../readme.md), [setting descriptions](../addons/main/config.sqf) and [changelog](../changelog.txt). Put player-visible changes under Unreleased until the release pass. |
@@ -15,6 +16,7 @@ Start with the [project charter and workflow](../AGENTS.md). The [decision roadm
 ## Choose the smallest useful record
 
 - **Documentation, tooling or purely mechanical work** can usually use the change description and normal verification. A roadmap entry is unnecessary unless it changes priorities or a design decision.
+- **Independent research** follows the [research workflow](research/README.md), including across sessions. Use the assigned report for the handoff. Leave the roadmap and production code alone. If a finding motivates implementation, cite it from the relevant plan when that work starts.
 - **A contained behavioural fix** still needs a short plan before coding. Record the failure, intended change, ownership and verification in the discussion, PR or an existing related plan. Add the regression test. Promote it to a file if the work grows or the next agent needs a handoff.
 - **A roadmap implementation, new behaviour spanning modules or a multi-session change** gets one named plan before coding. Copy [`plans/_template.md`](plans/_template.md) to `docs/plans/<descriptive_name>.md`. Use a stable name such as `smoke_and_cover.md`. Link it from the relevant roadmap item and link back. Reuse the record through review, corrective work, playtest and release. Omit irrelevant sections.
 

@@ -28,6 +28,9 @@ bcombat_hop_launch_dists = [8, 6, 4];
 bcombat_hop_launch_rest = 4;
 // The snap: within this distance of the cover, a doMove that is held or under fire hands the rest to a hop.
 bcombat_hop_snap_dist = 8;
+// Continue a forward stride when the turn can stay close to the cleared line.
+bcombat_hop_moving_speed = 1.2;
+bcombat_hop_turn_rate = 170;
 // The run must begin within this many seconds of the start. Leaving an AI idle animation takes ~1.8-2.3 s (probe),
 // stretching past 3 s under heavy server load.
 bcombat_hop_start_time = 3.5;
@@ -40,18 +43,31 @@ bcombat_hop_check_interval = 0.08;
 bcombat_hop_brake_min = 0.35;
 bcombat_hop_brake_max = 0.75;
 
-// Gaits: [stance, [[rifle Df, stop, Dfl, Dfr], [pistol Df, stop, Dfl, Dfr]], run speed m/s, stop slide m, capsule heights].
-// Speeds and slides measured in VR (December 2026): the stop animation carries the soldier this far past the brake.
-// Dfl/Dfr run at +-45 deg at the same speed as Df and natively InterpolateTo Df at 60 fps without per-frame setDir.
+// Gaits: [stance, [rifle, pistol], capsule heights]. Each set has forward, stop, speed (m/s),
+// slide (m), two diagonals and optional short runs. Directions can override speed and slide.
+// Use the actual angle of the animation's travel (VR velocity and getUnitMovesInfo). Assuming
+// exact 45 degree multiples can leave enough drift to trigger a turn just before braking.
 bcombat_hop_gaits = createHashMapFromArray [
 	["crouch", ["Middle", [
-		["AmovPknlMrunSrasWrflDf", "AmovPknlMstpSrasWrflDnon", "AmovPknlMrunSrasWrflDfl", "AmovPknlMrunSrasWrflDfr"],
-		["AmovPknlMrunSrasWpstDf", "AmovPknlMstpSrasWpstDnon", "AmovPknlMrunSrasWpstDfl", "AmovPknlMrunSrasWpstDfr"]
-	], 2.9, 0.6, [0.3, 0.8, 1.3]]],
+		["AmovPknlMrunSrasWrflDf", "AmovPknlMstpSrasWrflDnon", 2.93, 0.63, [
+			[-44.1, "AmovPknlMrunSrasWrflDfl"], [45.1, "AmovPknlMrunSrasWrflDfr"]
+		], [
+			[-90, "AmovPknlMrunSrasWrflDl", 3.04, 0.65], [90, "AmovPknlMrunSrasWrflDr", 3.04, 0.65],
+			[-134.4, "AmovPknlMrunSrasWrflDbl", 2.65, 0.57], [136.6, "AmovPknlMrunSrasWrflDbr", 2.65, 0.57],
+			[180, "AmovPknlMrunSrasWrflDb", 2.65, 0.57]
+		]],
+		["AmovPknlMrunSrasWpstDf", "AmovPknlMstpSrasWpstDnon", 3.55, 0.77, [
+			[-44.7, "AmovPknlMrunSrasWpstDfl"], [45.3, "AmovPknlMrunSrasWpstDfr"]
+		]]
+	], [0.3, 0.8, 1.3]]],
 	["upright", ["Up", [
-		["AmovPercMrunSrasWrflDf", "AmovPercMstpSrasWrflDnon", "AmovPercMrunSrasWrflDfl", "AmovPercMrunSrasWrflDfr"],
-		["AmovPercMrunSrasWpstDf", "AmovPercMstpSrasWpstDnon", "AmovPercMrunSrasWpstDfl", "AmovPercMrunSrasWpstDfr"]
-	], 3.9, 0.85, [0.3, 0.8, 1.3, 1.7]]]
+		["AmovPercMrunSrasWrflDf", "AmovPercMstpSrasWrflDnon", 3.93, 0.85, [
+			[-45.1, "AmovPercMrunSrasWrflDfl", 3.79, 0.82], [44.8, "AmovPercMrunSrasWrflDfr", 3.79, 0.82]
+		]],
+		["AmovPercMrunSrasWpstDf", "AmovPercMstpSrasWpstDnon", 3.93, 0.85, [
+			[-45.4, "AmovPercMrunSrasWpstDfl"], [44.5, "AmovPercMrunSrasWpstDfr"]
+		]]
+	], [0.3, 0.8, 1.3, 1.7]]]
 ];
 // [moves class, animation] -> whether that skeleton has the state, so a modded soldier without it never hops.
 bcombat_hop_anim_cache = createHashMap;
@@ -310,7 +326,7 @@ bcombat_fnc_hop_path_clear = {
 
 // A corner point for a two-leg hop from where _unit stands to _toASL, whose straight line is blocked: candidates beside
 // the line, shortest path first, each needing both legs clear and the cut the runner makes as he turns before the
-// point. Returns the point (ASL), or [] when none of the few tried clears. Bounded: at most 8 candidates get the full
+// point. Returns the point (ASL), or [] when none of the few tried clears. Bounded: at most 5 candidates get the full
 // check, after a cheap one per leg (footprints and one ray).
 bcombat_fnc_hop_corner = {
 	params ["_unit", "_toASL", "_heights", "_maxDist", ["_boxes", []], ["_hasBoxes", false]];
@@ -338,7 +354,7 @@ bcombat_fnc_hop_corner = {
 	{
 		private _t = _x;
 		private _along = _fwd vectorMultiply (_t * _len);
-		// Exact 45-deg bend offset so diagonal Dfl/Dfr -> Df corners run with zero mid-run setDir whenever clear.
+		// A 45-degree bend lets the diagonal-to-forward blend do most of the turn.
 		private _h45 = (_len * 0.5) * (sqrt (1 + 4 * _t * (1 - _t)) - 1);
 		if (_h45 >= 0.85) then { [_along, _h45] call _addCand; };
 		{ [_along, _x] call _addCand; } forEach [1.0, 1.75, 2.5, 3.25, 4.0];
@@ -382,48 +398,27 @@ bcombat_fnc_hop_corner = {
 
 // Dry run: may _unit hop to _destAGL now? Changes nothing. Returns a plan whose "why" is "" when the hop may start
 // and names the obstacle otherwise. _gait "" picks one from the mission's stance order. _maxDist caps the hop's length
-// (default bcombat_hop_max_dist); _corner false keeps it to one straight leg.
+// (default bcombat_hop_max_dist); _corner false keeps it to one straight leg. A launch must face the following walk.
 bcombat_fnc_hop_probe = {
-	params [["_unit", objNull, [objNull]], ["_destAGL", [], [[]]], ["_gait", "", [""]], ["_maxDist", -1, [0]], ["_corner", true, [true]]];
+	params [["_unit", objNull, [objNull]], ["_destAGL", [], [[]]], ["_gait", "", [""]], ["_maxDist", -1, [0]], ["_corner", true, [true]], ["_launch", false, [true]]];
 
 	if (_maxDist < 0) then { _maxDist = bcombat_hop_max_dist; };
 	private _plan = createHashMapFromArray [["why", ""]];
 	private _why = call {
-		if (!bcombat_allow_direct_hop) exitWith { "disabled" };
 		if (isNull _unit || { _destAGL isEqualTo [] }) exitWith { "no position" };
-		if (!local _unit) exitWith { "remote" };
-		if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { "not eligible" };
-		if (!isNull objectParent _unit) exitWith { "vehicle" };
-		if ([_unit] call bcombat_fnc_hop_active) exitWith { "already hopping" };
-		// A hop switches off MOVE and PATH for its duration, so the soldier must be free to move at all.
-		if !([_unit] call bcombat_fnc_can_reposition) exitWith { "cannot reposition" };
-		if !(_unit checkAIFeature "ANIM") exitWith { "animation locked" };
-		if (damage _unit >= 0.5 || { (_unit getHitPointDamage "hitLegs") >= 0.5 }) exitWith { "wounded" };
-
-		// The mission's stance order: bCombat's own weak stance does not count.
-		private _missionStance = toUpper (unitPos _unit);
-		if (_missionStance == toUpper (_unit getVariable ["bcombat_stance", ""])) then { _missionStance = "AUTO"; };
-		if (_missionStance == "DOWN") exitWith { "mission stance" };
+		([_unit] call bcombat_fnc_hop_eligibility) params ["_reason", ["_missionStance", ""], ["_weapon", ""]];
+		if (_reason != "") exitWith { _reason };
 		if (_gait == "") then { _gait = ["crouch", "upright"] select (_missionStance == "UP"); };
 		private _spec = bcombat_hop_gaits getOrDefault [_gait, []];
 		if (_spec isEqualTo []) exitWith { "no gait" };
-		_spec params ["_stance", "_anims", "_speed", "_slide", "_heights"];
+		_spec params ["_stance", "_anims", "_heights"];
+		private _gaitAnims = _anims select (parseNumber (_weapon == handgunWeapon _unit));
+		_gaitAnims params ["_df", "_stop", "_speed", "_slide", ["_diagonals", []], ["_shifts", []]];
 
 		// A mission speed cap below the gait's speed stays the mission's.
 		private _cap = getForcedSpeed _unit;
 		if (_cap >= 0 && { _cap < _speed }) exitWith { "speed cap" };
 
-		private _weapon = currentWeapon _unit;
-		private _pair = switch (true) do {
-			case (_weapon != "" && { _weapon == primaryWeapon _unit }): { _anims select 0 };
-			case (_weapon != "" && { _weapon == handgunWeapon _unit }): { _anims select 1 };
-			default { [] };
-		};
-		if (_pair isEqualTo []) exitWith { "weapon" };
-
-		// Only from a plain movement or idle state: an action (healing, a ladder, a mission animation) owns the body.
-		private _state = toLowerANSI (animationState _unit);
-		if !((_state select [0, 4]) in ["amov", "aidl"]) exitWith { "busy animation" };
 		private _moves = getText (configOf _unit >> "moves");
 		private _animOk = {
 			params ["_a"];
@@ -436,7 +431,7 @@ bcombat_fnc_hop_probe = {
 			};
 			_ok
 		};
-		if (!([_pair select 0] call _animOk) || { !([_pair select 1] call _animOk) }) exitWith { "no animation" };
+		if (!([_df] call _animOk) || { !([_stop] call _animOk) }) exitWith { "no animation" };
 
 		private _fromASL = getPosASL _unit;
 		private _toASL = AGLToASL _destAGL;
@@ -458,45 +453,61 @@ bcombat_fnc_hop_probe = {
 		};
 		if (_geo != "") exitWith { _geo };
 
-		private _df = _pair select 0;
 		private _legMoves = [_df];
-		private _legOffs = [0];
+		private _moveOff = 0;
 		private _switchDist = bcombat_hop_corner_switch;
-		// For 2-leg corners >= 28 deg, run leg 0 diagonally (Dfl/Dfr at +-45 deg) and natively InterpolateTo Df on leg 1:
-		// eliminates or minimizes mid-run per-frame setDir calls that disrupt 60 fps client animation interpolation.
+		// Interpolate from a diagonal into a forward run through the bend.
 		if (count _path > 1) then {
 			private _cp = _path select 0;
 			private _signedTurn = (((_cp getDir _toASL) - (_fromASL getDir _cp) + 540) mod 360) - 180;
-			private _diag = if (abs _signedTurn >= 28) then {
-				[_pair param [2, ""], _pair param [3, ""]] select (_signedTurn < 0)
-			} else { "" };
-			if (_diag != "" && { [_diag] call _animOk }) then {
-				_legMoves = [_diag, _df];
-				_legOffs = [[-45, 45] select (_signedTurn < 0), 0];
+			private _diag = _diagonals param [parseNumber (_signedTurn < 0), []];
+			if (abs _signedTurn >= 28 && { _diag isNotEqualTo [] } && { [_diag select 1] call _animOk }) then {
+				_legMoves = [_diag select 1, _df];
+				_moveOff = _diag select 0;
 				_switchDist = 0.65;
 			} else {
 				_legMoves = [_df, _df];
-				_legOffs = [0, 0];
+			};
+		} else {
+			// From rest, let the feet take the cleared line with the smallest body turn. A running
+			// takeover keeps its forward stride. Reserve backpedalling and lateral runs for short shifts.
+			if (!_launch && { vectorMagnitude velocity _unit < bcombat_hop_moving_speed }) then {
+				private _bearing = (_fromASL getDir _toASL) - getDir _unit;
+				private _best = abs (((_bearing + 540) mod 360) - 180);
+				private _runs = if (_straight <= 6) then { _diagonals + _shifts } else { _diagonals };
+				{
+					_x params ["_offset", "_anim", ["_pace", _speed], ["_brake", _slide]];
+					private _turn = abs (((_bearing - _offset + 540) mod 360) - 180);
+					if (_turn < _best && { _cap < 0 || { _cap >= _pace } } && { [_anim] call _animOk }) then {
+						_best = _turn;
+						_legMoves = [_anim];
+						_moveOff = _offset;
+						_speed = _pace;
+						_slide = _brake;
+					};
+				} forEach _runs;
 			};
 		};
 
+		if !([_unit, _path select 0, _moveOff] call bcombat_fnc_hop_can_join) exitWith { "no room to blend" };
 		private _total = 0;
 		private _prev = _fromASL;
 		{ _total = _total + (_prev distance2D _x); _prev = _x; } forEach _path;
 		_plan set ["path", _path];
 		_plan set ["legMoves", _legMoves];
-		_plan set ["legOffs", _legOffs];
+		_plan set ["moveOff", _moveOff];
 		_plan set ["switchDist", _switchDist];
 		_plan set ["boxes", _boxes];
 		_plan set ["maxDist", _maxDist];
 		_plan set ["corner", _corner];
+		_plan set ["launch", _launch];
 		_plan set ["dest", _toASL];
 		_plan set ["from", _fromASL];
 		_plan set ["at", time];
 		_plan set ["gait", _gait];
 		_plan set ["stance", _stance];
 		_plan set ["move", _df];
-		_plan set ["stop", _pair select 1];
+		_plan set ["stop", _stop];
 		_plan set ["weapon", _weapon];
 		_plan set ["speed", _speed];
 		_plan set ["slide", _slide];
@@ -553,13 +564,73 @@ bcombat_fnc_hop_launch_probe = {
 			_p set [2, getTerrainHeightASL _p];
 			private _restEnd = _p vectorAdd (_fwd vectorMultiply ((_len - _x - _keepClear) max 0));
 			if ([_unit, _p, _restEnd] call bcombat_fnc_hop_line_open) then {
-				private _try = [_unit, ASLToAGL _p, "", _x + 0.05, false] call bcombat_fnc_hop_probe;
+				private _try = [_unit, ASLToAGL _p, "", _x + 0.05, false, true] call bcombat_fnc_hop_probe;
 				if ((_try get "why") == "") then { _plan = _try; };
 			};
 		};
 		if ((_plan get "why") == "") exitWith {};
 	} forEach bcombat_hop_launch_dists;
 	_plan
+};
+
+// Start the run or change legs. Keep the current stride when it already matches. Otherwise discard
+// the previous leg's queue and let Arma blend into the next one, with a cycle in reserve on long legs.
+bcombat_fnc_hop_play = {
+	params ["_unit", "_hop", "_dist", "_now"];
+
+	private _state = toLowerANSI (animationState _unit);
+	private _move = _hop get "move";
+	if ((_hop get "animAt") < 0) then {
+		_hop set ["animAt", _now];
+		if (_state find "mrun" >= 0 && { vectorMagnitude velocity _unit >= bcombat_hop_moving_speed }) then {
+			_hop set ["runAt", _now];
+			_hop set ["progDist", _dist];
+			_hop set ["progT", _now];
+		};
+	};
+	_hop set ["lastPlay", _now];
+	if (_state == (_hop get "moveL")) then {
+		_unit playMove _move;
+	} else {
+		_unit playMoveNow _move;
+		if (_dist > 3.5) then { _unit playMove _move; };
+	};
+};
+
+// Judge drift by the projected miss in metres. The angle to the spot grows even on a parallel
+// track a few centimetres away, where chasing it would twist the body just before braking.
+bcombat_fnc_hop_steer = {
+	params ["_unit", "_hop", "_dest", "_dist", "_last", "_now"];
+
+	private _starting = (_hop get "animAt") < 0;
+	if (!_starting && { _dist <= ([1.0, 1.2] select _last) }) exitWith {};
+	// The outgoing idle or sprint can turn the body back between frames even while
+	// velocity follows the requested heading. Steer from that heading through the blend.
+	private _actual = getDir _unit;
+	private _dir = _hop getOrDefault ["turnDir", _actual];
+	private _correct = abs (((_actual - _dir + 540) mod 360) - 180) > 0.05;
+	private _bearing = (_unit getDir _dest) - (_hop get "moveOff");
+	private _diff = ((_bearing - _dir + 540) mod 360) - 180;
+	private _miss = _dist * sin (abs _diff min 90);
+	private _ready = _miss <= ([0.14, 0.04] select _starting);
+	if (!_ready) then {
+		private _moving = (_hop get "runAt") >= 0 || { vectorMagnitude velocity _unit >= bcombat_hop_moving_speed };
+		// Never spend a long straight leg's elapsed time on a single turn, even on a slow frame.
+		private _dt = (_now - (_hop get "turnAt")) min diag_deltaTime min 0.05;
+		private _step = (([300, bcombat_hop_turn_rate] select _moving) * _dt) min 12;
+		_ready = _moving || { abs _diff <= _step };
+		if (_step > 0) then {
+			_dir = _dir + ((_diff min _step) max -_step);
+			_correct = true;
+			if ("turnDir" in _hop) then { _hop set ["turnDir", (_dir + 360) mod 360]; };
+			_hop set ["turnAt", _now];
+		};
+	};
+	// Restore an intervening engine turn even on a tick with zero elapsed time.
+	if (_correct) then { _unit setDir _dir; };
+	if (_starting && _ready) then {
+		[_unit, _hop, _dist, _now] call bcombat_fnc_hop_play;
+	};
 };
 
 // Starts a hop from a plan bcombat_fnc_hop_probe passed. A plan older than half a second, or one the soldier has
@@ -569,9 +640,7 @@ bcombat_fnc_hop_launch_probe = {
 // _arrive, [code, args], is the caller's own arrival test, run as ([unit] + args) call code with each throttled
 // check: true ends the hop as "arrived" before the spot (a cover move stops once in cover, as its doMove would).
 // _ownMoveDest, when given (snap from a running doMove), lets that move finish planning without looking like a new order.
-// _onEnd, [code, args], runs unscheduled inside hop_finish right BEFORE MOVE/PATH are restored, as
-// ([unit, result] + args) call code; returning true tells hop_finish the caller already replaced or stopped the
-// unit's engine path (so no brake-settle wait is needed to prevent Arma's stale-spline snap).
+// _onEnd, [code, args], runs unscheduled after braking, just before hop_end restores MOVE/PATH.
 bcombat_fnc_hop_start = {
 	params [
 		["_unit", objNull, [objNull]],
@@ -590,21 +659,21 @@ bcombat_fnc_hop_start = {
 			_age > 0.5 || { _moved > ([0.3, 0.65] select (_age <= 0.25)) }
 		}
 	) then {
-		_plan = [_unit, ASLToAGL (_plan get "dest"), _plan get "gait", _plan get "maxDist", _plan get "corner"] call bcombat_fnc_hop_probe;
+		_plan = [_unit, ASLToAGL (_plan get "dest"), _plan get "gait", _plan get "maxDist", _plan get "corner", _plan get "launch"] call bcombat_fnc_hop_probe;
 	};
 	private _why = _plan getOrDefault ["why", "no plan"];
 	if (_why != "") exitWith { createHashMapFromArray [["result", _why]] };
 	if (canSuspend) exitWith { [bcombat_fnc_hop_start, [_unit, _plan, _arrive, _ownMoveDest, _onEnd]] call CBA_fnc_directCall };
 
-	_why = switch (true) do {
-		case (isNull _unit || { !local _unit }): { "remote" };
-		case (!alive _unit): { "dead" };
-		case ([_unit] call bcombat_fnc_hop_active): { "already hopping" };
-		default { "" };
-	};
-	if (_why != "") exitWith { createHashMapFromArray [["result", _why]] };
-
+	([_unit] call bcombat_fnc_hop_eligibility) params ["_reason", ["_missionStance", ""], ["_weapon", ""]];
+	if (_reason != "") exitWith { createHashMapFromArray [["result", _reason]] };
+	if (_weapon != (_plan get "weapon")) exitWith { createHashMapFromArray [["result", "weapon"]] };
+	if !(_missionStance in ["AUTO", toUpper (_plan get "stance")]) exitWith { createHashMapFromArray [["result", "mission stance"]] };
 	private _speedCap = getForcedSpeed _unit;
+	if (_speedCap >= 0 && { _speedCap < (_plan get "speed") }) exitWith { createHashMapFromArray [["result", "speed cap"]] };
+	private _path = _plan get "path";
+	private _moveOff = _plan get "moveOff";
+	if !([_unit, _path select 0, _moveOff] call bcombat_fnc_hop_can_join) exitWith { createHashMapFromArray [["result", "no room to blend"]] };
 	// MOVE and PATH off is what frees the soldier from the planner; TARGET and AUTOTARGET off keep standalone hops
 	// from fighting engine target turns mid-run (already off for task_move_to_cover, so save_ai_state won't duplicate).
 	// Speed 20 keeps the vanilla danger fallback's Stop_to_fire from pinning him, as it does for the cover doMove.
@@ -615,9 +684,7 @@ bcombat_fnc_hop_start = {
 
 	private _now = time;
 	private _dist = _plan get "dist";
-	private _path = _plan get "path";
-	private _legMoves = _plan getOrDefault ["legMoves", [_plan get "move"]];
-	private _legOffs = _plan getOrDefault ["legOffs", [0]];
+	private _legMoves = _plan get "legMoves";
 	private _leg0Move = _legMoves select 0;
 	private _leg0Dist = _unit distance2D (_path select 0);
 	private _hop = createHashMapFromArray [
@@ -626,14 +693,13 @@ bcombat_fnc_hop_start = {
 		// The legs' end points, the corner point first on a corner hop; "leg" indexes the one being run.
 		["path", _path],
 		["legMoves", _legMoves],
-		["legOffs", _legOffs],
 		["switchDist", _plan getOrDefault ["switchDist", bcombat_hop_corner_switch]],
 		["boxes", _plan getOrDefault ["boxes", []]],
 		["leg", 0],
 		["dist", _dist],
 		["move", _leg0Move],
 		["moveL", toLowerANSI _leg0Move],
-		["moveOff", _legOffs select 0],
+		["moveOff", _moveOff],
 		["stop", _plan get "stop"],
 		["weapon", _plan get "weapon"],
 		["stance", _plan get "stance"],
@@ -646,7 +712,8 @@ bcombat_fnc_hop_start = {
 		["progDist", _leg0Dist],
 		["progT", _now],
 		["minDist", _leg0Dist],
-		["aligned", false],
+		["turnDir", getDir _unit],
+		["turnAt", _now - diag_deltaTime],
 		["nextCheck", 0],
 		["lastPlay", -1],
 		// What the soldier was doing, so that a new order given during the hop shows.
@@ -685,6 +752,9 @@ bcombat_fnc_hop_start = {
 			};
 		};
 	}]];
+	// Give the first stride in the frame that disables MOVE. A frame without an animation request
+	// can insert a standing stop and a crouch transition into an otherwise continuous sprint.
+	[_unit, _hop, _path select 0, _leg0Dist, count _path == 1, _now] call bcombat_fnc_hop_steer;
 	// Per frame and unscheduled: arrival and steering must not wait on a busy script scheduler, where the
 	// prototype's 0.04 s loop overran the spot and lagged its look-ahead.
 	_hop set ["pfh", [bcombat_fnc_hop_tick, 0, _hop] call CBA_fnc_addPerFrameHandler];
@@ -713,6 +783,8 @@ bcombat_fnc_hop_tick = {
 			|| { _elapsed >= bcombat_hop_brake_max }
 			|| { _elapsed >= bcombat_hop_brake_min && { vectorMagnitude (velocity _unit) < 0.25 } }
 		) then {
+			// A Move during the settle must survive both arrival doStop and launch doMove.
+			if ([_unit, _hop] call bcombat_fnc_hop_order_replaced) then { _braking = "order"; };
 			[_unit, _hop, _braking, false, true] call bcombat_fnc_hop_end;
 		};
 	};
@@ -722,8 +794,6 @@ bcombat_fnc_hop_tick = {
 	private _dest = _path select _leg;
 	private _dist = _unit distance2D _dest;
 	// A corner point: switch onto the next leg before the vertex without braking, or once passed close by.
-	// On diagonal Dfl/Dfr -> Df corners, InterpolateTo shifts travel direction by 45 deg natively at 60 fps,
-	// keeping aligned=true (zero setDir calls) whenever the residual heading error stays within the 8 deg dead band.
 	if (_leg < (count _path) - 1 && { _dist <= (_hop get "switchDist") || { _dist < 1.2 && { _dist > (_hop get "minDist") + 0.1 } } }) then {
 		_leg = _leg + 1;
 		_hop set ["leg", _leg];
@@ -734,66 +804,36 @@ bcombat_fnc_hop_tick = {
 		_hop set ["progT", _now];
 		private _prevMove = _hop get "move";
 		private _nextMove = (_hop get "legMoves") select _leg;
-		private _nextOff = (_hop get "legOffs") select _leg;
 		_hop set ["move", _nextMove];
 		_hop set ["moveL", toLowerANSI _nextMove];
-		_hop set ["moveOff", _nextOff];
 		if (_nextMove != _prevMove && { (_hop get "animAt") >= 0 }) then {
-			_hop set ["lastPlay", _now];
-			_unit playMoveNow _nextMove;
-			if (_dist > 3.5) then { _unit playMove _nextMove; };
+			[_unit, _hop, _dist, _now] call bcombat_fnc_hop_play;
+			_hop set ["blendUntil", _now + 0.25];
 		};
-		private _remDiff = ((((_unit getDir _dest) - _nextOff) - (getDir _unit) + 540) mod 360) - 180;
-		if (abs _remDiff > 8) then { _hop set ["aligned", false]; };
 	};
 	private _last = _leg == (count _path) - 1;
-	private _minDist = (_hop get "minDist") min _dist;
-	_hop set ["minDist", _minDist];
+	private _minDist = _hop get "minDist";
+	if (_dist < _minDist) then { _hop set ["minDist", _dist]; };
 
-	// Brake one slide (plus half a frame of travel at low server FPS) short so the stop animation ends on the spot;
-	// brake too once he has passed it close by. A caller's arrival test (bcombat_fnc_hop_check) usually ends the hop first.
-	private _brakeDist = (_hop get "slide") + (_hop get "speed") * (diag_deltaTime min 0.12) * 0.5;
-	if (_last && { _dist <= _brakeDist || { _dist < 1.2 && { _dist > _minDist + 0.1 } } }) exitWith {
+	// Aim the stop animation at the spot. Distant AI can advance a whole simulation step (~0.2 s)
+	// between samples even at high frame rates. Start braking about two thirds of that step earlier.
+	if (_last && {
+		private _step = (_minDist - _dist) min ((_hop get "speed") * 0.2);
+		_dist <= (_hop get "slide") + 0.65 * (_step max 0) || { _dist < 1.2 && { _dist > _minDist + 0.1 } }
+	}) exitWith {
 		[_unit, _hop, "arrived"] call bcombat_fnc_hop_end;
 	};
 
-	// Steer body heading to (destDir - moveOff) with a 2/8 deg dead band so setDir is never called once aligned.
-	// On straight legs and ~45 deg diagonal corners, aligned stays true for the entire run (full 60 fps interpolation).
-	private _diff = ((((_unit getDir _dest) - (_hop get "moveOff")) - (getDir _unit) + 540) mod 360) - 180;
-	private _moving = vectorMagnitude (velocity _unit) >= 1.2;
-	if ((_hop get "animAt") < 0 || { _dist > ([1.0, 1.2] select _last) }) then {
-		if (_hop get "aligned") then {
-			if (abs _diff > 8) then { _hop set ["aligned", false]; };
-		} else {
-			if (abs _diff <= 2 || { (_hop get "animAt") < 0 && { _moving } && { abs _diff <= 8 } }) then {
-				_hop set ["aligned", true];
-			} else {
-				private _turnRate = [420, 170] select ((_hop get "runAt") >= 0);
-				private _maxStep = (_turnRate * (diag_deltaTime min 0.05)) max 0.5;
-				_unit setDir ((getDir _unit) + ((_diff min _maxStep) max -_maxStep));
-			};
-		};
+	// On a diagonal-to-forward blend the last diagonal step still carries the body towards
+	// the corner. Steering it at the exit turns twice and aims the look-ahead into the wall.
+	// Keep looking along that step until the forward run takes over (at most one slow AI tick).
+	private _blending = _leg > 0 && { (_hop get "moveOff") != 0 };
+	if (_blending && { _now >= (_hop getOrDefault ["blendUntil", -1]) || { animationState _unit == (_hop get "moveL") } }) then {
+		_hop set ["moveOff", 0];
+		_blending = false;
 	};
-	// While stationary, wait until dead-on aligned (<= 2 deg) so setDir never overlaps the launch stride;
-	// if already moving (snap), start at <= 35 deg and avoid resetting an already-playing identical run cycle.
-	private _startCone = [2, 35] select _moving;
-	if ((_hop get "animAt") < 0 && { abs _diff <= _startCone }) then {
-		_hop set ["animAt", _now];
-		_hop set ["lastPlay", _now];
-		private _curState = toLowerANSI (animationState _unit);
-		if (_moving && { _curState find "mrun" >= 0 }) then {
-			_hop set ["runAt", _now];
-			_hop set ["progDist", _dist];
-			_hop set ["progT", _now];
-		};
-		private _move = _hop get "move";
-		if (_curState == (_hop get "moveL")) then {
-			_unit playMove _move;
-		} else {
-			_unit playMoveNow _move;
-			// Pre-queue one cycle ahead on legs > 3.5 m so the queue never empties at the 1.6 s AnimDone boundary.
-			if (_dist > 3.5) then { _unit playMove _move; };
-		};
+	if (!_blending) then {
+		[_unit, _hop, _dest, _dist, _last, _now] call bcombat_fnc_hop_steer;
 	};
 
 	if (_now < (_hop get "nextCheck")) exitWith {};
@@ -813,30 +853,7 @@ bcombat_fnc_hop_check = {
 	if (!canMove _unit || { damage _unit >= 0.5 } || { (_unit getHitPointDamage "hitLegs") >= 0.5 }) exitWith { "wounded" };
 	if (currentWeapon _unit != (_hop get "weapon")) exitWith { "weapon" };
 
-	// A new order: a STOP, a move elsewhere, a hand-back to the formation, or a busy command (get in, heal...).
-	// Engine ATTACK* is NOT treated as an external order: group leaders assign ATTACK constantly in COMBAT/RED,
-	// and aborting cover hops on ATTACK slams the brakes mid-open-field (see command_ownership.md §4.9).
-	private _cmd = currentCommand _unit;
-	(expectedDestination _unit) params [["_extPos", []], ["_extMode", ""]];
-	private _preCmd = _hop get "preCmd";
-	private _preDest = _hop get "preDest";
-	private _ownMoveDest = _hop get "ownMoveDest";
-	if (
-		[_unit] call bcombat_fnc_is_command_busy
-		|| { _preCmd != "STOP" && { _cmd == "STOP" } }
-		|| { _preCmd == "STOP" && { _extMode == "FORMATION PLANNED" } }
-		|| {
-			_cmd == "MOVE" && {
-				_preCmd != "MOVE" || {
-					_extMode != "DoNotPlan"
-						&& { _preDest isNotEqualTo [] }
-						&& { _extPos isNotEqualTo [] }
-						&& { _extPos distance2D _preDest > 2 }
-						&& { _ownMoveDest isEqualTo [] || { _extPos distance2D _ownMoveDest > 2 } }
-				}
-			}
-		}
-	) exitWith { "order" };
+	if ([_unit, _hop] call bcombat_fnc_hop_order_replaced) exitWith { "order" };
 	if (_now >= (_hop get "deadline")) exitWith { "timeout" };
 	private _arrive = _hop get "arrive";
 	if (_last && { _arrive isNotEqualTo [] } && { (_hop get "animAt") >= 0 } && {
@@ -846,6 +863,8 @@ bcombat_fnc_hop_check = {
 
 	private _state = toLowerANSI (animationState _unit);
 	private _animAt = _hop get "animAt";
+	// Once the requested stride owns the body, steer from the actual heading.
+	if (_animAt >= 0 && { "turnDir" in _hop } && { _state == (_hop get "moveL") }) then { _hop deleteAt "turnDir"; };
 	// Latch runAt only once actually in a run state, not on pre-hop sprint/dive velocity while transitioning from prone.
 	if ((_hop get "runAt") < 0 && { _animAt >= 0 } && { _state find "mrun" >= 0 }) then {
 		_hop set ["runAt", _now];
