@@ -1,17 +1,17 @@
 # bCombat decision roadmap
 
-**Active roadmap · 13 December 2026 · Master through `ae8da5f` · Latest release v1.25 (`527e4d9`)**
+**Active roadmap · 14 December 2026 · Master through `25f808d` · Latest release v1.25 (`527e4d9`)**
 
-**Next work — [P2](#p2).** Trace what a soldier still knows when a contact disappears. Start with a corner scene and check whether changing an unseen target’s route changes pursuit while the soldier’s evidence stays the same.
+**Playtest [P2](#p2) against master first.** Keep the candidate fixed while checking movement after pressure eases, route edits, scouts and brief encounters. The [P4 investigation](research/maintenance_decisions.md) can run independently on that same candidate. Start [P3](#p3) on the accepted gameplay after P2. Keep one implementation in flight at a time where decisions share state.
 
 The maintainer playtested the combined smoke and cover decisions with Direct Cover Hops and approved the merge. Preserve that feel as decisions expand. Focus on moments when a soldier has several reasonable options at once. A soldier who stays behind a wall, continues to engage and rejoins when ordered can be doing everything right.
 
 | Order | Decision | State |
 | --- | --- | --- |
 | [P1](#p1) | Smoke, move now or carry on | Merged |
-| [P2](#p2) | What evidence still justifies action after contact changes | Next |
-| [P3](#p3) | Which contact offers a useful response | Proposed |
-| [P4](#p4) | What to do during a halt or lull | Proposed |
+| [P2](#p2) | What evidence still justifies action after contact changes | Awaiting playtest |
+| [P3](#p3) | Which contact offers a useful response | Planned after P2 |
+| [P4](#p4) | What to do during a halt or lull | Investigation ready · design after P3 |
 | [P5](#p5) | Which position and posture work together | Proposed |
 
 Use the [project charter](../AGENTS.md#1-charter-what-bcombat-is-and-is-not) and [planning workflow](AGENTS.md). Read the decision model, then the relevant item and its code. The [checkpoint archive](checkpoint_roadmap_2026_12.md) is available for specific prior experiments. This document is sufficient to start planning without reading it.
@@ -28,6 +28,8 @@ Consider a soldier sheltering behind a low wall. Staying and engaging can be one
 
 Keep triggers cheap. A trigger supplies new evidence and identifies which alternatives might have changed. It need not run every sensor or consider every action on every bullet. If two paths can choose between the same feasible plans in the same situation, they should agree on the ranking. A different outcome needs a named difference in evidence, urgency, permissions or commitment.
 
+**Match evidence to the decision.** An [engine estimate](research/engine_knowledge.md) can drift after sight loss while reporting tiny error. Preserve the original source and time. Separate personal sight, shared information, imminent danger and unknowns. An [event](research/event_delivery.md#decision-table) can prompt a local read but can be late, absent or delivered on another machine. Recheck authority where the command runs. An administrative casualty notification alone cannot tell a soldier who caused it.
+
 ### From evidence to action
 
 1. **Read the situation once.** Capture the triggering event and time, current action and claims, orders and formation constraints, perceived threats with source, age and uncertainty, current protection, posture and movement. Read suppression, effective alertness and the soldier's persistent disposition. Gather extra facts only when a candidate needs them. Keep observations separate from proposals.
@@ -42,6 +44,8 @@ Keep triggers cheap. A trigger supplies new evidence and identifies which altern
 Use the cover comparison as the starting scale. Keep specialised geometry, perception and execution code in the modules that understand them. A common maximum over unrelated totals does very little. For example, a small burst-versus-shift score from initiative cannot meaningfully compete with dozens of cover points until both describe the same trade-off.
 
 For each new rival, write down two situations in which the preferred choice should reverse, changing one input where possible. Also name a case where the outcome must stay the same. Use those cases to calibrate the terms before tuning against noisy live fights. Avoid paying twice for the same benefit through a gate, a score and a dispatch rule.
+
+When time to benefit differs, [compare over a fixed interval](research/utility_ai_literature.md) justified by the opportunity. Include the transition, possible interruption and remaining benefit. Compare with today's rule before adding terms. Test late successes and failures separately. Keep uncertain outcomes explicit until a measurement supports a probability.
 
 Keep explicit, stable tie rules and a reason to finish a good action. Commitment can fade or end when material evidence changes. A fresh order, a lost permission or an invalid destination cannot be held off by a commitment bonus. Use the existing per-soldier disposition for persistent variation. Review randomness that chooses actions separately from variation in execution timing.
 
@@ -82,33 +86,27 @@ Merged in `ae8da5f` after a positive combined playtest. Defensive smoke requires
 
 ### P2
 
-**What the soldier still knows**
+**What the soldier still knows** · [Candidate record and human handoff](https://github.com/cedliang/bCombat/blob/c4c192626997d7969818e45b014b2ad421cff423/docs/plans/perceived_evidence.md#human-handoff)
 
-A soldier who loses sight of the player should remember enough to behave cautiously. Following the player's unseen movements would feel unfair. Distinguish the last place the soldier had reason to suspect from the location we as developers can see.
+Compare `codex/perceived_evidence_impl` at `c4c1926` (tested gameplay and fixtures `6d6039c`) with master `25f808d`. Only the candidate has these changes. A corroborated personal sight permits at most one pursuit to the sampled point. A sound retains its own location. The candidate retires the proximity scan, narrows visible confirmation, protects assignments and restricts recovery. An active MOVE reserves the group leader against voluntary searches even before an individual command appears.
 
-**Current gap.** `get_target_knowledge` combines personal and group knowledge and uses the more recent sighting or danger time. `get_threat_anchor` can admit an unknown age. `perceived_contact` and `precise_fix` apply stricter conditions. The incoming-fire caller and ordinary gunshot relay skip silenced shots, yet `reveal` itself can still apply a reduced knowledge boost for an unseen or silenced source. A scout's claim expires without a recall command. The effect on actual pursuit needs measurement.
+**Playtest in this order.**
 
-**Proposed scope.** Trace one contact from sight or sound through knowledge changes, alertness, pursuit and loss. Separate observation, group report, danger cue and scripted boost as far as the engine can substantiate. Carry source, time, uncertainty and remembered position through the decision. Explicitly handle unknown evidence. Audit `fire_bearing_record` as well. Its noisy range estimate currently depends on distance to the shooter. Establish which observations can justify that estimate. Check for hidden dependencies by moving an unseen target after the cue while holding the soldier's evidence fixed.
+1. Start with a group MOVE under pressure. Let contact fade gradually, then separately remove it entirely. Change the route during a pause. Watch each member's sustained travel, protection and response to the new route. In three paired NORMAL missions the mean gain at 75 s fell from 57 to 43 m. All 36 soldiers per build gained another 10 m after complete removal. Gradual relief remains untested.
+2. Give one screened sound as a waypoint activates and again on an established route. The leader kept the route in the forced collision. A second follower could investigate instead. Watch for prolonged separation, obedience to replacement orders and actual rejoin after the scout claim expires.
+3. Lose sight at a corner, turn silently, then briefly return with and without a prior sound. Prior sound helped less on the candidate in some brief openings. Repeat with Confirm Visible Contacts off. Include a blocked first contact and a clear second one. Check native response, assignment changes, a player Stop or Move and a locality handoff. The controlled pursuit win needed an assignment. The unaided corner produced no scripted chase on either build.
 
-Define what evidence suffices for caution, voluntary movement and continued pursuit. Reuse the narrow checks from P1. Keep the limits of incoming-fire bearings. Respect `ignoreTarget` mid-action. Track whether bCombat, an order or the engine initiated each movement before proposing cancellation. A lost claim is insufficient reason to issue a return command to a soldier now under someone else's control.
+**Decision.** Keep the order protections. A retry to the identical group goal defeated later route edits in [controlled trials](https://github.com/cedliang/bCombat/blob/c4c192626997d7969818e45b014b2ad421cff423/docs/plans/perceived_evidence.md#what-accounts-for-the-slower-advance). No separate recovery rewrite is scheduled. Return a reproducible lost order, stranded member, unjustified pursuit or material response regression to the P2 owner on `codex/perceived_evidence_impl`. Isolate it against master before changing policy. Distinguish pre-existing missed alternatives from regressions caused by removing the scan.
 
-**What would justify shipping.** In a corner scene, break sight, change direction and reappear elsewhere. Compare with and without Enhanced Threat Reveal. Include a group-only report, anonymous sound, an old fix, a newly ignored target and a player order during a search. Observe the last justified destination, repeated commands, time to abandon stale pursuit, reacquisition and formation recovery. Reject a change that hides tracking by making soldiers permanently unresponsive.
-
-Start with `test_perception`, `test_alertness`, `test_ai_locks`, `test_waypointless_movement` and `test_mp_hearing`. Measure the frequency of chase and hand-back in `bench_lull`. Leave the hearing transport, morale curves and general pathfinding alone.
+Record observations and untested cases in the branch's `docs/plans/perceived_evidence.md`. On approval, integrate the candidate, replace this section with the outcome and a local link to that record, and retain the current P3 plan and P4 investigation.
 
 ### P3
 
-**Which contact offers a useful response**
+**Which contact offers a useful response** · [Plan and first experiment](plans/contact_responses.md)
 
-A soldier can experience several events in one danger queue. All relevant events can affect morale. Only the highest-priority event currently reaches the action checks in `danger_handle_queue`. A blocked first contact or a non-actionable event can leave a good second option unexamined. The [close-range scan](../addons/main/lib/cqb.sqf) already considers multiple candidates but can turn attention to several during the scan. Hits, near misses and initiative have their own response gates.
+Start on the accepted P2 baseline. The [danger queue](../addons/main/lib/fsm.sqf) selects one event before checking whether a response is possible. P2's two close contacts are tested in separate calls. Put them in one batch, reverse the order, then establish whether real batches contain useful alternatives that the soldier misses. Separate a missing cue from a rejected choice and a choice the executor cannot carry out.
 
-**Proposed scope.** Use P2's evidence rules. Preserve event effects while deriving a small set of viable responses. Start with the danger queue. Compare the current assignment, a second eligible contact and continuing native behaviour. Keep explicit player assignments authoritative. A failed check on one candidate should not consume the whole decision when another can still qualify. Commit attention once.
-
-Trace the other entry points before consolidating them. The general-skill and suppression rolls in `react_return_fire` affect one scripted path. Determine which preferences they express, how they interact with the existing disposition and when a native response is already under way. Preserve genuine urgency differences. Do not loosen hold-fire, mission locks, line checks or perceived-knowledge requirements to get more activity.
-
-**What would justify shipping.** Exercise a blocked first contact with a visible second one, an explicit assignment, a casualty in the same batch, an ignored contact, and a change of order during selection. Keep morale effects intact. Measure useful response delay, lost opportunities, unnecessary switches, interruptions and command churn. Include a case where no scripted response is the correct choice.
-
-Start with `test_danger_queue`, `test_hold_fire`, `test_lof_safety`, `test_initiative_guards` and `bench_contact`. Add a controlled multi-contact scene. Retain the existing danger FSM during this work so changes to event delivery cannot obscure the result.
+Preserve event effects. Compare eligible responses with continuing the present activity, respect explicit assignments and commit attention at most once. Keep the danger FSM, hearing relay, urgent timing and existing task ownership. Defer other entry points until the first comparison is justified. If opportunities rarely coexist, use the evidence to narrow or close this step.
 
 ### P4
 
@@ -116,11 +114,11 @@ Start with `test_danger_queue`, `test_hold_fire`, `test_lof_safety`, `test_initi
 
 Maintenance tries several activities in sequence. A successful early request can close the decision for everything that follows. There is no reason to combine actions that never compete. In particular, a halted squad and a moving formation normally admit different cover triggers.
 
-**First investigation.** Count simultaneous eligibility and decisions changed by call order. Observe a stationary soldier who could take nearby halt cover or act from the current position. Inspect an owned cover stop, an engine attack that is stationary and a mission stop separately. Similar poses can have different owners. Check whether a rejected proposal changes a timer or counter that affects the next opportunity.
+**[First investigation](research/maintenance_decisions.md) can start during P2 playtesting.** Use the pinned candidate, with its restricted recovery and pursuit. Distinguish waiting in shelter, a useful activity and a missed opportunity. Measure overlapping eligibility before any proposal can change the answer. Validate the decisive cases again after P3 before committing to a design.
 
 One [reproduced case](plans/direct_hop_smoothness.md#a-second-move-after-an-order) starts after the soldier finishes a Move past a wall. The wall still screens him. Halt Cover can send him back towards it because it is too far away to count as close cover. This occurs with ordinary travel and direct hops.
 
-**Proposed scope.** Start with that measured overlap. Reuse the common comparison and the eligibility and evidence work from P2 and P3. Offer remaining active here, continuing the existing plan and moving to a better position. Price the actual advantage of the new position over the current one, including lost time and distance from the formation slot. Preserve halt admission, the group halt epoch, the threat-driven hold and its release rules. Keep deliberate waiting available when nothing improves the situation.
+**Proposed scope.** If only the wall case holds up, address the value of staying here first. If several activities compete, reuse the common comparison and the eligibility and evidence work from P2 and P3. Offer remaining active here, continuing the existing plan and moving to a better position. Price the actual advantage of the new position over the current one, including lost time and distance from the formation slot. Preserve halt admission, the group halt epoch, the threat-driven hold and its release rules. Keep deliberate waiting available when nothing improves the situation.
 
 Extend the comparison to initiative options only once their outcomes can be scored in the same units. Reuse existing execution and preemption. Keep urgent reactions on their own timing. Do not introduce a group planner or a general scheduler as part of this work.
 
@@ -133,6 +131,8 @@ Start with `test_halt_cover`, `test_halt_player_squad`, `test_initiative`, `test
 **Which position and posture work together**
 
 A low wall can be excellent cover for a crouched soldier and almost useless for a standing one. The Contact Cover pilot requires protection in the current pose and checks again on arrival. The original pilot often counted a hold that gave little actual protection. The stricter version can miss useful opportunities. Results at raised cover have varied and forward progress can suffer.
+
+Before widening the search, repeat the [collection and burst measurements](research/performance_profile.md#concentration-in-one-frame) in representative towns on the then-current build. Count fresh collections, simultaneous requests, elapsed time to the first response and missed options. The peak in a constructed v1.25 scene needs confirmation under ordinary load.
 
 **Proposed scope.** Start with a short, voluntary move and a posture the soldier can actually adopt. Use the comparison from P4 to weigh changing posture here, continuing and moving with a feasible arrival posture. Account separately for travel exposure and protection after arrival. A theoretical crouch earns no protection if a mission stance or the execution path prevents it. Check who owns the posture, when it can change, how it is restored and whether the soldier can still act from there.
 
@@ -148,14 +148,15 @@ Start with `test_contact_cover`, `test_contact_cover_guards`, `test_contact_cove
 
 Extend [debug output](../addons/main/lib/debug.sqf) where an actual decision is hard to explain. Level 30 already reports cover comparisons and level 70 records ownership transitions. Connect the two when diagnosing a mismatch. Record the trigger, evidence, rejected alternatives and reasons, winner, runner-up, named contributions, measurements skipped, actual action and release reason. Keep the common path cheap with diagnostics off. Add visualisation only where the trace cannot explain the geometry.
 
-The [test and benchmark registry](../tools/test_harness/bcombat_test.VR/initServer.sqf) is the current inventory. Use controlled cases for ranking and policy invariants, repeated live comparisons for consequences and a human playtest for feel. Include both a case the change should improve and one it must leave alone. Report a same-build comparison for noisy scenes. Count failures and timeouts alongside successes. Do not hide a failure behind a successful rerun.
+The [test and benchmark registry](../tools/test_harness/bcombat_test.VR/initServer.sqf) is the current inventory. Use controlled cases for ranking and policy invariants, repeated live comparisons for consequences and a human playtest for feel. Include both a case the change should improve and one it must leave alone. For [noisy comparisons](research/benchmark_reliability.md), name the outcome and meaningful difference up front, check same-build variation and alternate launch order where practical. Count independent missions, retain per-mission results, misses, timeouts and incomplete observations. A passing rerun cannot erase a failure.
 
 Track cost where the change runs. For example, measure the number of candidates, route samples and stance checks per reaction, plus elapsed time in busy frames. Compare sheltered bursts, open terrain and dense geometry. A reduction in probes may make little difference to total time if building the situation dominates. Profile before sharing geometry between soldiers or moving decisions to another frame.
 
 ### Mission compatibility and reliability
 
 - **Orders and hand-back.** Prioritise a reproduced lost order, stale stop or leaked override. Verify player-led command changes on the player's machine. The group `CommandChanged` event does not identify the affected soldier. Retain independent order checks where necessary.
-- **Movement.** Separate delayed start, legitimate detour, engine takeover, short arrival and timeout. Reproduce a problem with `test_attack_cover`, `test_fire_bearing`, `bench_detour` or `bench_attack` before changing retry timing. For legacy unstuck behaviour, establish sustained lack of progress and ownership before considering a replacement command. An instant of zero velocity is weak evidence.
+- **Order integrity.** The [recovery study](research/unstuck_ablation.md) found valid orders lost at zero speed. The P2 candidate limits legacy recovery to an idle formation leader with an empty command and `LEADER PLANNED`. This still cannot establish authorship. If a stall recurs, trace the actual issuer, waypoint changes, individual plans and [physical progress of each member](research/native_formation.md#temporary-leaders). Require sustained failure of a still-owned move before adding any retry. Keep a clearing obstruction and a later route edit as controls.
+- **Cover travel under ATTACK.** Intermittent `test_attack_cover` failures predate P2 and recurred on the candidate. Preserve the assertions. If investigating, capture the first divergence between the controller's decision and [actual movement](research/benchmark_reliability.md#controller-observations). Separate startup, [detour, plan replacement, arrival and departure](research/movement_semantics.md). Use `bench_detour` and `bench_attack`. Keep this separate from group waypoint recovery.
 - **[Direct cover hops](plans/direct_hop_smoothness.md).** Merged in `9d7c8d4` after playtesting. Native directional strides reduce turns, and a Move issued during braking survives hand-back. Separately, an accelerating soldier using ordinary `doMove` can overrun a nearby spot after the task reports arrival. Compare `arrived` and `inArea` in `bench_hop/short_approach`.
 - **Mission integration.** A concrete framework conflict can justify a narrow unit or group opt-out, diagnostic or documented local event. Specify cleanup for units that leave scope and test locality transfer. Respect mission ownership without guessing intent from the presence of another mod.
 - **Release confidence.** Use the [testing workflow](../tools/AGENTS.md) and its [manual release matrix](../tools/AGENTS.md#manual-release-matrix). A headless run cannot settle how a player order feels, how the options appear or whether a Zeus handoff is seamless.
@@ -181,6 +182,7 @@ Each row states what would make the question worth reopening. The older proposal
 
 Bring these back with the indicated evidence when a choice is due.
 
+- Should bCombat decline non-smoke throws against unseen contacts even if that removes the current default behaviour? [P2 reproduced a hidden-position dependency](https://github.com/cedliang/bCombat/blob/c4c192626997d7969818e45b014b2ad421cff423/docs/plans/perceived_evidence.md#adversarial-review-and-bounded-exceptions) at admission with a fixed perceived point. Keep the decision separate from P2 acceptance and P3 ranking. Report legitimate cases lost if disabled and retain all physical and friendly safety checks.
 - Should Contact Cover ever default on for AI-led formations? Bring the P5 comparisons, including progress lost and actual protection in towns.
 - Should distribution include optional PBOs for the danger FSM or global formation settings? Bring demonstrated compatibility benefits, installation costs and the behavioural effect on otherwise untouched AI.
 - Should the continuous line-of-fire watcher remain experimental or be retired? Bring crossing-scene results and the cost of intervention alongside playtest observations.

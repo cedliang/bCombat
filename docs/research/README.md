@@ -21,6 +21,14 @@ Independent investigations that can run alongside the [decision roadmap](../deci
 
 The initial v1.25 series is complete. Each report opens with its findings and limits. The [fixture index](probes/README.md#choose-a-fixture) links to the reproduction instructions. Recheck a result when the engine, fixture or relevant mod code changes.
 
+### Current gameplay investigations
+
+| Investigation | Decision | Runtime and harness | State |
+| --- | --- | --- | --- |
+| [Maintenance decisions](maintenance_decisions.md) | During a halt, does call order cost a useful alternative or cause a needless second move? | P2 candidate `c4c1926` | Ready |
+
+This is a focused follow-up on a different gameplay baseline. Keep the original engine replays pinned. Record the report and probe revision separately from the build being observed.
+
 ## Work from a fixed baseline
 
 - The initial series targets **v1.25 at `527e4d9`**. The completed research checkout is `codex/engine_research` at `5f572e0`. Its gameplay and harness remain pinned. Use a separate replay worktree for engine comparisons. Master contains later gameplay changes. Record both the worktree revision and the executable baseline. Check for drift before probing.
