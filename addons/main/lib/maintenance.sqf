@@ -183,6 +183,10 @@ bcombat_fnc_maintenance_tick = {
 			[_unit] call bcombat_fnc_on_unit_init_post;
 		};
 
+		if (bcombat_allow_pursuit && { !isNull assignedTarget _unit } || { !isNil { _unit getVariable "bcombat_last_sight" } }) then {
+			[_unit] call bcombat_fnc_observe_focus;
+		};
+
 		if ([_unit] call bcombat_fnc_is_ai_unit) then {
 			// Self-heal any orphaned LOF inhibit without a live watcher or when LOF safety is disabled.
 			if (
@@ -244,6 +248,9 @@ bcombat_fnc_maintenance_tick = {
 // last until bCombat took them back (invariant 3).
 bcombat_fnc_maintenance_release_out_of_scope = {
 	{
+		if (!isNil { _x getVariable "bcombat_last_sight" } && { !([_x] call bcombat_fnc_in_scope) }) then {
+			[_x] call bcombat_fnc_observe_focus;
+		};
 		if (!isNil { _x getVariable "bcombat_cover_retry" } && { !([_x] call bcombat_fnc_in_scope) }) then {
 			_x setVariable ["bcombat_cover_retry", nil];
 		};

@@ -640,6 +640,7 @@ bcombat_fnc_task_fire_engage = {
 	[{ format ["perception fire-task unit=%1 enemy=%2 mode=%3 view=%4 direct=%5", _unit, _enemy, _mode, _view, _visible] }, 3] call bcombat_fnc_debug;
 
 	if (_visible) then {
+		if (bcombat_allow_pursuit) then { [_unit, _enemy, _view] call bcombat_fnc_observe_focus; };
 		([_unit, _enemy, false, _enemy, bcombat_allow_lof_sidestep] call bcombat_fnc_lof_eval) params ["_lofClear", "_lofBlockers", "_lofReason"];
 		if (!_lofClear) exitWith {
 			private _prevWatch = _unit getVariable "bcombat_lof_watch";
@@ -1336,6 +1337,8 @@ bcombat_fnc_task_fire = {
 							_lastContact = time;
 							if !(_state getOrDefault ["visible", false]) then {
 								[_unit, _state, _view] call bcombat_fnc_task_fire_engage;
+							} else {
+								if (bcombat_allow_pursuit) then { [_unit, _curEnemy, _view] call bcombat_fnc_observe_focus; };
 							};
 						} else {
 							// One suppression / watch-pin decision when a direct engagement loses sight.

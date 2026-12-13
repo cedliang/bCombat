@@ -107,6 +107,7 @@ isNil {
 	// Leave the active pause for the Local EH to clear and prevent fresh engagements on either owner.
 	_grp setCombatMode "BLUE";
 	_watchTarget setCaptive true;
+	_unit setVariable ["bcombat_last_sight",[_watchTarget,_grp,time,eyePos _watchTarget,1,false]];
 	_transferIssued = _grp setGroupOwner _hcOwner;
 };
 [_transferIssued, "setGroupOwner to HC1 should return true"] call BCT_assertTrue;
@@ -123,6 +124,7 @@ private _oldOwnerCleaned = [{
 	&& { !([_unit] call bcombat_fnc_suppression_is_active) }
 }, 5, 0.05] call BCT_waitUntil;
 [_oldOwnerCleaned, "server should clear task, stop, and suppression state upon losing locality"] call BCT_assertTrue;
+[isNil {_unit getVariable "bcombat_last_sight"},"departing server discards personal observation"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_init_done" }, "server should clear local bcombat_init_done upon losing locality"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_cover_meta" }, "server should clear local bcombat_cover_meta upon losing locality"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_peek_stance" }, "server should clear local bcombat_peek_stance upon losing locality"] call BCT_assertTrue;
@@ -163,14 +165,17 @@ BCT_hcUnitProbe = nil;
 		[_u] call bcombat_fnc_is_ai_unit,
 		_u checkAIFeature "AUTOTARGET",
 		getForcedSpeed _u,
-		_u skill "courage"
+		_u skill "courage",
+		(_u getVariable ["bcombat_last_sight",[]]) param [3,[]]
 	];
+	_u setVariable ["bcombat_last_sight",[_u,group _u,time,eyePos _u,1,true]];
 	publicVariableServer "BCT_hcUnitProbe";
 }] remoteExec ["spawn", _hcOwner];
 
 private _hcUnitReceived = [{ !isNil "BCT_hcUnitProbe" }, 8, 0.1] call BCT_waitUntil;
 [_hcUnitReceived, "HC1 should report unit state after locality transfer"] call BCT_assertTrue;
 if (_hcUnitReceived) then {
+	[BCT_hcUnitProbe select 11,[],"HC starts without server point"] call BCT_assertEqual;
 	BCT_hcUnitProbe params [
 		"_hcLocal",
 		"_hcInitialized",
@@ -210,6 +215,7 @@ private _returnIssued = _grp setGroupOwner 2;
 private _returned = [{ !isNull _unit && { local _unit } && { _unit getVariable ["bcombat_init_done", false] } }, 10, 0.1] call BCT_waitUntil;
 [_returned, "unit should transfer back to server and re-run local setup cleanly"] call BCT_assertTrue;
 [_unit getVariable ["bcombat_initialized", false], "bcombat_initialized should remain true after HC1 -> Server return"] call BCT_assertTrue;
+[(_unit getVariable ["bcombat_last_sight",[]]) param [3,[]],[],"returning owner cannot inherit or resurrect a point"] call BCT_assertEqual;
 private _retOrigSkill = _unit getVariable ["bcombat_skill_orig", []];
 [_retOrigSkill isEqualType [] && { count _retOrigSkill == 9 }, "bcombat_skill_orig should remain a 9-element array after round-trip"] call BCT_assertTrue;
 if (_retOrigSkill isEqualType [] && { count _retOrigSkill == count _origSkill }) then {

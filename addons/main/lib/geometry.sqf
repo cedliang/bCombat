@@ -126,6 +126,70 @@ bcombat_fnc_fresh_contact = {
 	(_maxRange < 0 || { _range <= _maxRange }) && { [_age, _error, _range] call bcombat_fnc_precise_fix }
 };
 
+// A raw estimate can keep drifting after sight loss with tiny reported
+// error. Date this point by personal sight only, never by danger or receipt.
+bcombat_fnc_sight_fix = {
+	params ["_unit", "_raw", "_now"];
+	if !(_raw isEqualTypeParams [false, false, 0, 0, sideUnknown, 0, [], false]) exitWith { [] };
+	_raw params ["", "_personal", "_seen", "", "_side", "_error", "_point", "_ignored"];
+	if (!_personal || { _ignored } || { _seen <= 0 } || { _seen > _now } || { _now - _seen > 1 }
+		|| { _side == sideUnknown } || { side _unit getFriend _side >= 0.6 }
+		|| { _error >= 1000 } || { !(_point isEqualTypeArray [0, 0, 0]) } || { _point isEqualTo [0, 0, 0] }
+		|| { !([_now - _seen, _error, _unit distance2D _point] call bcombat_fnc_precise_fix) }) exitWith { [] };
+	[_seen, +_point, _error]
+};
+
+// One local slot [actor, group, original sight time, ASL, error, spent].
+// A reset carries no location. Prevent an immediate round trip through a
+// control change from rearming a sight that is still inside the 1 s gate.
+bcombat_fnc_reset_sight = {
+	params ["_unit"];
+	_unit setVariable ["bcombat_last_sight", [objNull, grpNull, time, [], -1, true]];
+};
+
+// Called only by maintenance and a committed engagement. The latter already
+// measured VIEW. Don't warm the slot from a getter, overlay or candidate.
+bcombat_fnc_observe_focus = {
+	if (canSuspend) exitWith { [bcombat_fnc_observe_focus, _this] call CBA_fnc_directCall };
+	params ["_unit", ["_engaged", objNull], ["_view", -1]];
+	if (!local _unit) exitWith {};
+	private _old = _unit getVariable ["bcombat_last_sight", []];
+	private _target = assignedTarget _unit;
+	if (_old isEqualTo [] && { isNull _target && { isNull _engaged } }) exitWith {};
+	if (!isNull _engaged && { !isNull _target && { _target != _engaged } }) exitWith {};
+	if (isNull _target) then {
+		private _state = _unit getVariable "bcombat_fire_state";
+		if (!isNil "_state") then { _target = _state getOrDefault ["enemy", objNull]; };
+	};
+	private _stamp = _old param [2, -1];
+	private _held = (_old param [3, []]) isNotEqualTo [];
+	if (!_held && { _old isNotEqualTo [] && { time - _stamp > 1 } }) then {
+		_unit setVariable ["bcombat_last_sight", nil];
+	};
+	if (!bcombat_allow_pursuit || { isNull _target } || { !alive _target } || { captive _target }
+		|| { !local group _unit } || { !([_unit] call bcombat_fnc_is_ai_unit) }
+		|| { [_unit] call bcombat_fnc_is_player_led } || { !([_unit] call bcombat_fnc_search_order_free) }
+		|| { !([_unit, _target] call bcombat_fnc_is_enemy) }
+		|| { _held && { (_old select 0) != _target || { (_old select 1) != group _unit } } }) exitWith {
+		if (_held) then { [_unit] call bcombat_fnc_reset_sight; };
+	};
+	if (!isNull _engaged && { _engaged != _target }) exitWith {};
+	private _raw = _unit targetKnowledge _target;
+	if (_raw param [7, true] || { !((_raw select 0) || { _raw select 1 }) }) exitWith {
+		if (_held) then { [_unit] call bcombat_fnc_reset_sight; };
+	};
+	if (_held && { time - _stamp >= bcombat_target_memory_seconds }) then {
+		_unit setVariable ["bcombat_last_sight", nil];
+	};
+	if (_raw select 2 <= _stamp) exitWith {};
+	private _fix = [_unit, _raw, time] call bcombat_fnc_sight_fix;
+	if (_fix isEqualTo []) exitWith {};
+	if (_view < 0) then { _view = [_unit, _target] call bcombat_fnc_visibility; };
+	if (_view > bcombat_visibility_threshold) then {
+		_unit setVariable ["bcombat_last_sight", [_target, group _unit] + _fix + [false]];
+	};
+};
+
 // Where incoming fire came from, for a shooter the soldier cannot place. A soldier gets it from the
 // crack and the thump: the direction from the crack, a rough range from the delay to the thump. Both are perceived
 // cues, with the soldier's own error; neither is the shooter's position.

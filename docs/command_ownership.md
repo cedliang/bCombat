@@ -118,6 +118,10 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 
 ---
 
+## Local observation
+
+Maintenance and committed fire sight checks can record one qualified sight on the observing owner. `bcombat_last_sight` holds the actor, group, personal sight time, a copy of the raw ASL point, reported error and consumption flag. Order, group, eligibility or focus loss invalidates the opportunity. Locality loss and death discard it. Local setup and gain fence off earlier timestamps. This state owns no commands or resources and never transfers.
+
 ## 3. Claims that outlive their task
 
 `has_task` is false during each of these, yet bCombat still holds engine state. Every module that might act on the soldier has to recognise each one.
