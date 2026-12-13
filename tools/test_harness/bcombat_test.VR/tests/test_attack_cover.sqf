@@ -89,9 +89,11 @@ private _hBase = [6000, 6400, 0];
 private _goal = [111, 111, 0];
 private _objective = [165, 150, 0];
 private _leg = [0, 0, 10, false, -1, 0, 10];
+private _action = "";
 private _sample = {
 	params ["_t", "_dist", "_ep", "_want", "_case", ["_active", true]];
-	([_leg, _t, _dist, _goal, _objective, _ep, _active, 5] call bcombat_fnc_cover_leg_sample) params ["_next", "_lost"];
+	([_leg, _t, _dist, _goal, _objective, _ep, _active, 5] call bcombat_fnc_cover_leg_sample) params ["_next", "_lost", "_recommendation"];
+	_action = _recommendation;
 	_leg = _next;
 	[_lost, _want, "Leg classification " + _case] call BCT_assertEqual;
 };
@@ -109,6 +111,29 @@ private _sample = {
 _leg set [1, 8];
 _leg set [4, -1];
 [9.8, 24, _objective, false, "reissue grace"] call _sample;
+
+_leg = [0,0,10,false,-1,0,10];
+[1,10,_goal,false,"initial match"] call _sample;
+[2,10,_objective,false,"replacement begins"] call _sample;
+[3,14,_objective,false,"jogging away"] call _sample;
+[_action,"wait","Do not reissue just before crossing five metres"] call BCT_assertEqual;
+[3.1,13.99,_objective,false,"animation wobble"] call _sample;
+[3.4,15.1,_objective,true,"wobble is not recovery"] call _sample;
+
+{
+	_objective = _x;
+	_leg = [0,0,10,false,-1,0,10];
+	[1,10,_goal,false,"prior match before replan"] call _sample;
+	[2,16,_goal,false,"legitimate detour"] call _sample;
+	[3,16,[150,110,0],false,"a new plan inherits no distance loss"] call _sample;
+	[4,20,[152,110,0],false,"give a replan longer to settle"] call _sample;
+	[_action,"wait","Observe a new destination before repeating the move"] call BCT_assertEqual;
+	[5.1,22,[157,110,0],true,"sustained new plan carries the soldier away"] call _sample;
+} forEach [[165,150,0],_goal,[0,0,0],[]];
+_leg = [0,0,10,true,-1,0,10];
+[2,10,[150,110,0],false,"stationary replacement"] call _sample;
+[3.1,10,[150,110,0],false,"stationary mismatch cannot prove drag"] call _sample;
+[_action,"reissue","A stationary mismatch still permits bounded reissue"] call BCT_assertEqual;
 
 // ============================================================================
 // K1: a cover move under ATTACK runs as a moveTo and arrives
@@ -307,7 +332,7 @@ if (count _dAttackers >= 1) then {
 	BCT_lostDest = _dDest;
 	BCT_savedClassifier = _savedClassifier;
 	bcombat_fnc_cover_leg_sample = {
-		if ((_this select 3) isEqualTo BCT_lostDest) exitWith { [_this select 0, true, true] };
+		if ((_this select 3) isEqualTo BCT_lostDest) exitWith { [_this select 0, true, "wait"] };
 		_this call BCT_savedClassifier
 	};
 	private _dAt = time;
@@ -346,6 +371,7 @@ bcombat_fnc_get_target_knowledge = {
 	_this call BCT_retryKnowledge
 };
 [_retry, _kEnemy, "hit", [5420, 6250, 0]] call bcombat_fnc_cover_retry_schedule;
+[!isNil { (group _retry) getVariable "bcombat_owner_watch" }, "A retry watches orders even without an earlier STOP"] call BCT_assertTrue;
 private _old = _retry getVariable ["bcombat_cover_retry", []];
 [_retry, _kEnemy, "incoming fire", [5420, 6250, 0]] call bcombat_fnc_cover_retry_schedule;
 [_retry, _old] call bcombat_fnc_cover_retry_check;

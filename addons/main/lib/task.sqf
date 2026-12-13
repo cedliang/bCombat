@@ -1334,25 +1334,48 @@ bcombat_cover_attack_extra_time = 8;
 // How many times a cover moveTo is given again after the engine ATTACK's planning replaced it.
 bcombat_cover_attack_reasserts = 8;
 // A real detour round a wall or into a building can cross this threshold while the plan
-// still points to the cover. Require a sustained return to a distinct pre-leg attack plan.
+// still points to the cover. A divergent engine plan needs independent movement evidence.
 bcombat_cover_attack_drag = 5;
 
 // Pure transition. A fresh issue gets its own startup grace but never changes the travel deadline.
-// State = [leg start, last issue, closest distance, ever matched, replacement since, last progress, last distance].
+// The third result tells the caller whether to wait or reissue. Only the
+// classifier can recommend restarting a suspect leg. Avoid erasing evidence
+// just before the soldier crosses the displacement threshold.
 bcombat_fnc_cover_leg_sample = {
 	params ["_leg", "_now", "_distance", "_pos", "_attack", "_expected", "_active", "_threshold"];
-	_leg params ["_start", "_issued", "_closest", "_matched", "_since", "_progress", "_last"];
+	_leg params ["_start", "_issued", "_closest", "_matched", "_since", "_progress", "",
+		["_reference", _leg select 6], ["_origin", _leg select 6], ["_away", -1], ["_knownSince", -1]];
 	private _valid = _expected isEqualType [] && { count _expected >= 2 } && { _expected select [0, 2] isNotEqualTo [0, 0] };
-	private _same = _valid && { _expected distance2D _pos <= 2.5 };
+	private _error = if (_valid) then { _expected distance2D _pos } else { -1 };
+	private _same = _valid && { _error <= 2.5 };
 	_matched = _matched || { _same };
-	if (_distance < _last) then { _progress = _now; };
+	// Compare cumulative movement against a reference, not consecutive frames.
+	if (abs (_distance - _reference) >= 0.4) then {
+		if (_distance < _reference) then { _progress = _now; } else { _away = _now; };
+		_reference = _distance;
+	};
 	_closest = _closest min _distance;
 	private _different = _active && { _valid } && { !_same } && { _now - _issued >= 2 };
-	private _replaced = _different && { _matched } && { count _attack >= 2 } && { _attack select [0, 2] isNotEqualTo [0, 0] }
+	private _known = _different && { _matched } && { count _attack >= 2 } && { _attack select [0, 2] isNotEqualTo [0, 0] }
 		&& { _attack distance2D _pos > 5 } && { _expected distance2D _attack <= 2.5 };
-	if (!_replaced) then { _since = -1; } else { if (_since < 0) then { _since = _now; }; };
-	private _lost = _replaced && { _distance >= _closest + _threshold } && { _now - (_since max _progress) >= 1 };
-	[[_start, _issued, _closest, _matched, _since, _progress, _distance], _lost, _different]
+	if (!_known) then { _knownSince = -1; } else { if (_knownSince < 0) then { _knownSince = _now; }; };
+	// If the attack replans or its previous point was unavailable at handoff,
+	// demand two seconds of divergence AND five metres lost during that divergence.
+	// No credit for a bend before the plan changed, or for an intermediate point.
+	private _divergent = _different && { _matched } && { _error > 5 };
+	if (!_divergent) then { _since = -1; } else {
+		if (_since < 0) then { _since = _now; _origin = _distance; };
+	};
+	private _lost = _now - _progress >= 1 && {
+		(_knownSince >= 0 && { _now - _knownSince >= 1 } && { _distance >= _closest + _threshold })
+		|| { _since >= 0 && { _now - _since >= 2 } && { _distance >= _origin + _threshold } }
+	};
+	// A stationary or recovering mismatch can be retried after one second.
+	private _observing = (_since >= 0 && { _now - _since < 1 || { _now - _since < 2 && { _distance >= _origin + 0.4 } } })
+		|| { _knownSince >= 0 && { _now - _knownSince < 1 } }
+		|| { (_since >= 0 || { _knownSince >= 0 }) && { _now - _away < 1 } && { _away > _progress } };
+	private _action = if (_lost || { _observing }) then { "wait" } else { ["normal", "reissue"] select _different };
+	[[_start, _issued, _closest, _matched, _since, _progress, _distance, _reference, _origin, _away, _knownSince], _lost, _action]
 };
 
 // Only the original reactive leg can schedule a follow-up. A delayed callback may consume only
@@ -1360,6 +1383,7 @@ bcombat_fnc_cover_leg_sample = {
 bcombat_fnc_cover_retry_schedule = {
 	params ["_unit", "_enemy", "_trigger", "_oldPos"];
 	if !(_trigger in ["incoming fire", "hit"] && { [_unit] call bcombat_fnc_is_ai_unit } && { [_unit] call bcombat_fnc_in_engine_attack }) exitWith {};
+	[group _unit] call bcombat_fnc_owner_watch_group;
 	private _token = [time + 2.05, time + 4, group _unit, _enemy, _trigger, _oldPos];
 	_unit setVariable ["bcombat_cover_retry", _token];
 	[bcombat_fnc_cover_retry_check, [_unit, _token], 2.1] call CBA_fnc_waitAndExecute;
@@ -1646,11 +1670,13 @@ bcombat_fnc_task_move_to_cover = {
 	private _moveToShort = false;
 	private _dragged = false;
 	private _leg = [];
+	private _startDistance = 0;
 	// After a travel leg went out: a moveTo restarts its clocks, and the move gets its extra start-up time once.
 	private _noteTravel = {
 		if (([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo") then {
 			_moveToAt = time;
 			private _distance = _unit distance2D _pos;
+			_startDistance = _distance;
 			_leg = [time, time, _distance, false, -1, time, _distance];
 			if (!_moveToExtra) then {
 				_moveToExtra = true;
@@ -1741,31 +1767,31 @@ bcombat_fnc_task_move_to_cover = {
 				// One observation drives both the bounded reissue and the terminal classification.
 				private _active = !_done && { ([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo" }
 					&& { [_unit] call bcombat_fnc_in_engine_attack };
-				private _different = false;
+				private _action = "normal";
 				if (!_done && { _leg isNotEqualTo [] }) then {
 					([
 						_leg, time, _unit distance2D _pos, _pos, _planBefore select 0, (expectedDestination _unit) param [0, []],
 						_active, bcombat_cover_attack_drag
-					] call bcombat_fnc_cover_leg_sample) params ["_next", "_lost", "_mismatch"];
+					] call bcombat_fnc_cover_leg_sample) params ["_next", "_lost", "_recommendation"];
 					_leg = _next;
-					_different = _mismatch;
+					_action = _recommendation;
 					if (_lost) then { _dragged = true; _done = true; };
 				};
 				if (
 					!_done && { _active } && { time >= _reassertNext } && { _reasserts < bcombat_cover_attack_reasserts }
 					// An accepted moveTo may take several seconds to start. In the VR interruption
 					// probe a second queued order could run on after doStop. Give an established
-					// initial plan time to start. Actual replacement and later stalls keep their cadence.
-					&& { _different || { time - _progT >= 3 && { time - _moveToAt >= 3 }
-						&& { !(_leg select 3) || { _progT > (_leg select 0) } || { time - (_leg select 0) >= 9.5 } } } }
-					// Allow a suspect replacement one second to confirm or recover before reissuing.
-					&& { (_leg select 4) < 0 || { time - (_leg select 4) >= 1 } }
+					// initial plan time to start. Turning or shuffling in place is not a start.
+					&& { !(_leg select 3) || { _startDistance - (_leg select 2) >= 1.5 }
+						|| { (_leg select 6) - _startDistance >= 1.5 } || { time - (_leg select 0) >= 9.5 } }
+					&& { _action != "wait" } && { _action == "reissue" || { time - _progT >= 3 && { time - _moveToAt >= 3 } } }
 				) then {
 					_reasserts = _reasserts + 1;
 					_reassertNext = time + 1.5;
 					_moveToAt = time;
 					_leg set [1, time];
 					_leg set [4, -1];
+					_leg set [10, -1];
 					_unit doWatch (_pos vectorAdd [0, 0, 1.5]);
 					_unit moveTo _pos;
 					if (_reasserts == 1) then {
@@ -1939,7 +1965,7 @@ bcombat_fnc_task_move_to_cover = {
 		};
 		if (_why == "") then { _why = "cannot finish"; };
 		private _outcome = if (_dragged) then {
-			format ["%1 (closest %2 m, now %3 m, replaced %4 s)", _stopOutcome, (_leg select 2) toFixed 1, (_leg select 6) toFixed 1, (time - (_leg select 4)) toFixed 1]
+			format ["%1 (closest %2 m, now %3 m, replaced %4 s)", _stopOutcome, (_leg select 2) toFixed 1, (_leg select 6) toFixed 1, (time - ((_leg select 4) max (_leg param [10,-1]))) toFixed 1]
 		} else { _stopOutcome };
 		[_unit, "cover", "abandoned", _outcome, _why] call bcombat_fnc_owner_log;
 		// A move an engine ATTACK slowed down may try again after 2 s, not after evasive cover's 10 s.
