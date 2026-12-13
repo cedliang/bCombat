@@ -4,12 +4,15 @@ private _tokens = _case splitString "_";
 if (count _tokens != 4) exitWith { false };
 _tokens params ["_scene", "_size", "_meter", "_pace"];
 private _width = parseNumber _size;
+private _dense = _scene == "dense";
 private _solve = _scene in ["m0", "m1", "m4", "m8", "m16", "m24"];
 if (
-	!(_solve || _scene in ["shelter", "fight", "open", "runner"]) || !(_width in [1,2,4,8,12,16])
+	!(_solve || _dense || _scene in ["shelter", "fight", "open", "runner"]) || !(_width in [1,2,4,8,12,16])
 	|| !(_meter in ["idle", "bare", "plain", "counts", "split", "deep"])
 	|| !(_pace in ["sync", "spread"]) || { _pace == "spread" && { _width mod 4 != 0 } }
-	|| { _width > 4 && { _scene in ["m8","m16","m24"] } }
+	|| { _width > 4 && { _dense || _scene in ["m8","m16","m24"] } && {
+		!(_width == 8 && { _dense || _scene == "m16" } && { _meter in ["plain","split"] })
+	} }
 ) exitWith { false };
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
 call compile preprocessFileLineNumbers "meters.sqf";
@@ -39,8 +42,8 @@ private _offsets = [
 	[-25,1.2], [25.1,1.2], [-25,-7.5], [25.1,-7.5],
 	[-25,10], [25.1,10], [-6,-28], [6.1,-28]
 ];
-if (_solve) then {
-	_offsets resize (parseNumber (_scene select [1]));
+if (_solve || _dense) then {
+	_offsets resize (if (_dense) then { 16 } else { parseNumber (_scene select [1]) });
 } else {
 	_offsets = switch (_scene) do {
 		case "shelter": { [[1,1.2]] };
@@ -152,6 +155,14 @@ removeMissionEventHandler ["EachFrame",_handler];
 call BCP_remove;
 ["run", BCP_first, BCP_start, BCP_index, BCP_total, BCP_slow, BCP_shots, count allUnits, BCP_scheduled] call BCR_log;
 ["after"] call _audit;
+if (_dense) then {
+	{
+		private _a = _x select 0;
+		["dispatch",_forEachIndex,bcombat_allow_halt_cover,_a getVariable ["bcombat_halt_next",-1],
+			_a getVariable ["bcombat_owner_log",[]],[_a,"move"] call bcombat_fnc_owner_holds,
+			[_a] call bcombat_fnc_cover_moving] call BCR_log;
+	} forEach _sites;
+};
 if (_solve) then {
 	["control",bcombat_allow_halt_cover,_sites apply {
 		private _a = _x select 0;

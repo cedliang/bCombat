@@ -2,7 +2,7 @@
 
 [Research queue](README.md) · In progress, 14 December 2026 · v1.25 `527e4d9` · [Cost measurement](../decision_roadmap.md#4-supporting-work)
 
-**Preliminary.** Primary series complete. Check the full adapter under dense geometry before drawing a scheduling conclusion.
+**Preliminary.** Primary series and full adapter checked. One timing field needs a separate diagnostic.
 
 ## Decision and hypotheses
 
@@ -176,6 +176,38 @@ The sheltered arm produced 768 Stays in every process. Both measured schedules b
 
 Concentrating work increased the busy-frame peak. Spreading it did not detectably improve frame intervals in these arms. Per-event time actually ran a little higher in spread across these processes. CPU frequency, burst overhead, cache state and timing granularity were not controlled independently. This experiment cannot attribute the difference or establish a safe deferral interval. Real actors can change state before a deferred decision executes.
 
+## Does a dense first response really cost that much?
+
+Checkout `cf2980c` plus the dense arm retained here. Use `dense_4_plain_sync` in the command above. Cross 4 and 8 subjects with plain and split, sync and spread, three fresh missions per combination. The 16 walls per actor, exposure and actor setup are the same as in m16. Keep default halt cover on, call the incoming adapter with dispatch, and retain the owner logs and post-window exposure. In contrast to a controlled solve on every call, the first result can change the next decision. These remain artificial simultaneous requests to the adapter. Neither trigger frequency nor time spent elsewhere in a complete event handler is measured.
+
+All 24/24 missions accepted, 6,912 calls at one observed worker, host non-idle 3.24–3.65%, 29.89–30.11 frames/s. No shots or new diagnostics. Every subject's first return was Move. The 12 split processes made 72 initial pools, one for every subject, **zero later pools**, 1,152 finalists and 144 priced routes. Their initial work accounted for 27–46% of total measured batch time. Collection alone took 78–90% of the initial batch time in these processes. The regular adapter can therefore pay the full search cost at onset even if the rest of the episode is inexpensive.
+
+Ranges below include all three processes. Initial batches are one batch per mission for sync and four for spread. The interval begins at the start of that batch's frame callback. The last column is the 95th percentile over **all active batches** in each process. Rounded to milliseconds.
+
+| Subjects | Meter | Cadence | Initial batch ms | Interval to next callback ms | Largest later batch ms | Active p95 ms |
+| ---: | --- | --- | ---: | ---: | ---: | ---: |
+| 4 | Plain | Sync | 18 | 34 | 1 | 1 |
+| 4 | Split | Sync | 17–19 | 32–34 | 1 | 1 |
+| 4 | Plain | Spread | 4–5 | 33–34 | 1 | 1 |
+| 4 | Split | Spread | 4–5 | 32–35 | 1 | 1 |
+| 8 | Plain | Sync | 34–36 | 37–39 | 2 | 2 |
+| 8 | Split | Sync | 36–37 | 39–40 | 3 | 2–3 |
+| 8 | Plain | Spread | 8–9 | 32–34 | 1 | 1 |
+| 8 | Split | Spread | 9–10 | 32–34 | 1 | 1 |
+
+### A scheduling comparison can also change the outcome
+
+The [owner log](../../addons/main/lib/owner.sqf) contained one request and one doMove per subject, always shown as 3 m after rounding. Of 144 subjects, [the controller](../../addons/main/lib/task.sqf) logged 83 abandoned with `move order dropped` and 61 arrived then released. At the end 22/83 abandoned and 60/61 arrived subjects were protected according to the independent exposure helper. In `7eee8187`, subject 3 was logged arrived and released at 7.878 s, and ended crouched and exposed. The probe did not sample body protection at the log transition. The closing check cannot establish what protection the actor had at that earlier instant. See also [arrival evidence](movement_semantics.md).
+
+| Subjects and cadence | Missions | Logged arrivals | Protected at the end |
+| --- | ---: | ---: | ---: |
+| Four sync | 6 | 6/24 | 9/24 |
+| Four spread | 6 | 16/24 | 17/24 |
+| Eight sync | 6 | 17/48 | 25/48 |
+| Eight spread | 6 | 22/48 | 31/48 |
+
+The first four-subject comparison is suggestive. Differences were smaller at eight, and pace also changes the simulation frame, clock phase, ordering and actor state at first request. Later maintenance was active. In 143/144 cases the actor had a halt retry time at the closing check. No other movement request appeared in these short logs. These are related actors per process and exploratory endpoints. No claim of a mechanical cause or benefit from delaying reactions. A gameplay trial would need independently rotated actor order and phase, checked deadlines and an outcome measure as well as timing.
+
 ## Resume
 
-The 83 primary missions with the corrected probe through `dbc4f15` are checked. Fresh dense decisions spent most measured time in collection. The common protected path paid for a new situation each time. Challenge both results with the real adapter at 16 walls, look for the first-batch peak and subsequent skips, and check scheduling with a brief eight-subject comparison near the measured frame interval. No optimization work.
+Primary and full-adapter series completed with the dense extension to `cf2980c`. In a separate eight-subject repeated-comparison check, spread passed (`1fedba16`), but sync (`8bc05735`) failed the reader because `diag_deltaTime` was zero on 11 frames despite advancing time and callback starts. No timing comparison admitted for that pair. Check whether the field follows an earlier interval between callback exits, including under irregular cadence, using separate timestamps at entry and exit. Keep the positive-field rule on the original cost series.

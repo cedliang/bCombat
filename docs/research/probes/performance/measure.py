@@ -46,7 +46,7 @@ def check_sites(rows, scene, n, objects):
         for site in (a,b):
             assert site[15] == ("YELLOW" if scene == "fight" else "BLUE"), site
             assert site[17] and site[18] <= .2, site
-        if scene != "runner":
+        if scene not in ("runner","dense"):
             assert b[4] >= 3.9 and b[12:15] == [True,False,""], b
             if scene.startswith("m"):
                 assert b[9] == "ready" and b[6] == a[6], (a,b)
@@ -69,7 +69,7 @@ def mission(path):
     assert "debugEnable=true debugChat=false debugLevels=[0] filePatching=false" in text
     scene, size, meter, pace = case.split("_")
     size = int(size)
-    objects = int(scene[1:]) if scene.startswith("m") else int(scene != "open")
+    objects = int(scene[1:]) if scene.startswith("m") else (16 if scene == "dense" else int(scene != "open"))
     wall = "Land_CncWall4_F" if scene == "fight" else "Land_Stone_8m_F"
     single(rows, "roster")
     config = single(rows, "config")
@@ -80,6 +80,12 @@ def mission(path):
         assert single(rows, "comparison") == [True,False]
         control = single(rows, "control")
         assert control == [False,[[-1,[]]]*size], control
+    dispatch = []
+    if scene == "dense":
+        dispatch = [r[1:] for r in rows if r[0] == "dispatch"]
+        assert [x[0] for x in dispatch] == list(range(size))
+        for i, enabled, attempt, log, claim, moving in dispatch:
+            assert enabled and len(log) <= 10 and all(len(entry) == 6 for entry in log)
     before, after = check_sites(rows, scene, size, objects)
     clock, = single(rows, "clock")
     steps, low, high, span, crossed = clock
@@ -92,7 +98,7 @@ def mission(path):
     assert last - first == total == 4*cycles
     frames = [r[1:] for r in rows if r[0] == "frame"]
     bare = [r[1:] for r in rows if r[0] == "bare"]
-    assert len(rows) == 6 + 2*solve + 2*size + len(frames) + len(bare)
+    assert len(rows) == 6 + 2*solve + len(dispatch) + 2*size + len(frames) + len(bare)
     assert len(frames) == (0 if meter == "bare" else total)
     if frames:
         assert frames[0][1:3] == [start,0]
@@ -138,6 +144,9 @@ def mission(path):
             if scene == "runner":
                 if i < 4:
                     assert motion == snap == len(out), (i, detail)
+            elif scene == "dense":
+                if i < 4:
+                    assert motion == explicit == 0 and snap == len(out), (i, detail)
             else:
                 assert motion == explicit == 0, (i, detail)
             assert prices <= 4*ranks and checks <= 4*ranks and fight <= ranks
@@ -169,11 +178,24 @@ def mission(path):
     stats = dict(file=path.stem, case=case, run=obs["run"], worker=obs, overlay=meta["overlays"], cycles=cycles,
                  events=events, time=stop-start, wall=elapsed, frames=total, width=size, scene=scene, meter=meter,
                  clock=clock, fps=1000*total/elapsed, outcomes=outcomes, counters=counts, phases=ms, work=work,
-                 before=before, after=after, data=data, intervals=intervals, active=active, passive=passive)
+                 before=before, after=after, dispatch=dispatch, data=data, intervals=intervals, active=active, passive=passive)
     if durations:
         stats.update(cost=sum(durations), per=sum(durations)/events, busy=mean(durations), middle=median(durations),
                      p95=q(durations,.95), peak=max(durations), rest=sum(durations)-sum(ms[h] for h in PHASES))
     return stats
+
+
+def dispatch_summary(r):
+    """Report the first cycle separately so a rare peak survives percentile summaries."""
+    initial = [d for d in r["data"] if d["i"] < 4]
+    later = [d for d in r["data"] if d["i"] >= 4]
+    print("initial ms, interval, outcomes", [(d["ms"],d["interval"],d["out"]) for d in initial])
+    if later:
+        print("max later ms", max(d["ms"] for d in later))
+    if r["counters"]:
+        print("initial pools and ms", sum(d["counts"][2] for d in initial), sum(d["cost"][2] for d in initial))
+    for (i,enabled,attempt,log,claim,moving), actor in zip(r["dispatch"],r["after"]):
+        print("actor",i,"exposed",actor[5],"claim",claim,"moving",moving,"halt retry time",attempt,"owner",log)
 
 
 def brief(r):
@@ -185,6 +207,8 @@ def brief(r):
     if r["counters"]:
         print("calls", list(r["counters"].values()), "ms", [round(x,3) for x in r["phases"].values()])
         print("observations", dict(r["work"]))
+    if r["dispatch"]:
+        dispatch_summary(r)
 
 
 def groups(runs):
