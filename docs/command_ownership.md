@@ -46,6 +46,8 @@
 
 ### 2.1 Inside the task registry
 
+Ignore orders are rechecked after admission on fire, peek and throw startup, while walking or loading, by the burst owner and before initiative hand-back. Cleanup uses the existing task or burst release path. Issued engine commands may persist.
+
 These commands are issued by a task script or its cleanup. Ownership ends when the script ends, except where the last column says otherwise.
 
 | Site | Task / function | Command | Undone by | Outlives the task? |

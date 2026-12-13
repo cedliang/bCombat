@@ -1082,6 +1082,7 @@ bcombat_fnc_suppress_burst_owned = {
 	if (
 		!bcombat_allow_suppressive_fire
 		|| { isNull _enemy }
+		|| { [_unit, _enemy] call bcombat_fnc_is_target_ignored }
 		|| { !alive _enemy }
 		|| { !([_unit] call bcombat_fnc_is_ai_unit) }
 		|| { !canFire _unit }

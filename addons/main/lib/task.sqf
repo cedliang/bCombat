@@ -204,7 +204,8 @@ bcombat_fnc_task_set = {
 	}) exitWith { false };
 	private _isFragThrow = _task == "bcombat_fnc_task_throw" && { (_args param [1, "frag"]) == "frag" };
 	if ((_task == "bcombat_fnc_task_fire" || _isFragThrow) && { !([_unit] call bcombat_fnc_may_open_fire) }) exitWith { false };
-	// Never fire or throw at a target the mission told the group to ignore.
+	// Task admission and the first scheduled command can be several frames apart.
+	if (_task == "bcombat_fnc_task_peek" && { [_unit, _args param [1, objNull]] call bcombat_fnc_is_target_ignored }) exitWith { false };
 	if (_task in ["bcombat_fnc_task_fire", "bcombat_fnc_task_throw"] && { [_unit, _args param [0, objNull]] call bcombat_fnc_is_target_ignored }) exitWith { false };
 
 	if (_task == "bcombat_fnc_task_move_to_cover" && {
@@ -617,10 +618,12 @@ bcombat_fnc_fire_pause_kind = {
 };
 
 bcombat_fnc_task_fire_engage = {
+	if (canSuspend) exitWith { [bcombat_fnc_task_fire_engage, _this] call CBA_fnc_directCall };
 	params ["_unit", "_state", ["_view", -1]];
 
 	private _enemy = _state get "enemy";
 	private _mode = _state get "mode";
+	if ([_unit, _enemy] call bcombat_fnc_is_target_ignored) exitWith {};
 	if (isNull _enemy || { !alive _enemy } || { !([_unit] call bcombat_fnc_is_ai_unit) }) exitWith {};
 
 	private _dist = _unit distance _enemy;
@@ -1283,6 +1286,7 @@ bcombat_fnc_task_fire = {
 	if (
 		[_unit] call bcombat_fnc_is_ai_unit
 		&& { !(isNull (_state get "enemy")) }
+		&& { !([_unit, _state get "enemy"] call bcombat_fnc_is_target_ignored) }
 	) then {
 		[_unit, _state, true] call bcombat_fnc_task_fire_update_peek;
 		[_unit, _state] call bcombat_fnc_task_fire_engage;
@@ -2129,6 +2133,7 @@ bcombat_fnc_task_throw = {
 	private _reason = "";
 	isNil {
 		if !(call _current) exitWith { _reason = "ineligible"; };
+		if (!_smoke && { [_unit, _enemy] call bcombat_fnc_is_target_ignored }) exitWith { _reason = "ignored"; };
 		private _distance = 0;
 		if (_smoke) then {
 			_reason = [_unit, _enemy, _proposal, true] call bcombat_fnc_smoke_check;
@@ -2162,12 +2167,11 @@ bcombat_fnc_task_throw = {
 	};
 
 	private _intact = {
-		call _current && { !_smoke || {
+		call _current && { !([_unit, _enemy] call bcombat_fnc_is_target_ignored) } && { !_smoke || {
 			_unit checkAIFeature "FIREWEAPON" && { bcombat_allow_smoke_grenades }
 			&& { getForcedSpeed _unit == _speed }
 			&& { !_mobile || { _unit checkAIFeature "MOVE" && { _unit checkAIFeature "PATH" } } }
 			&& { [_unit, _proposal select 2, true] call bcombat_fnc_order_intact }
-			&& { !([_unit, _enemy] call bcombat_fnc_is_target_ignored) }
 			&& { (_unit getVariable ["bcombat_throw_override", []]) isEqualTo _override }
 		} }
 	};
@@ -2276,6 +2280,7 @@ bcombat_fnc_task_peek = {
 	if (
 		_pos isEqualTo []
 		|| { isNull _enemy }
+		|| { [_unit, _enemy] call bcombat_fnc_is_target_ignored }
 		|| { !([_unit] call bcombat_fnc_is_ai_unit) }
 		|| { !([_unit] call bcombat_fnc_can_reposition) }
 	) exitWith {
@@ -2310,7 +2315,7 @@ bcombat_fnc_task_peek = {
 		};
 		!([_unit] call bcombat_fnc_is_ai_unit)
 			|| { !([_unit] call bcombat_fnc_can_reposition) }
-			|| { !alive _enemy }
+			|| { !alive _enemy } || { [_unit, _enemy] call bcombat_fnc_is_target_ignored }
 			|| { _seen }
 			|| { time >= _until }
 			|| { _unit distance2D _pos <= 0.8 }
@@ -2325,6 +2330,7 @@ bcombat_fnc_task_peek = {
 		&& { _threatASL isNotEqualTo [] }
 		&& { [_unit] call bcombat_fnc_is_ai_unit }
 		&& { alive _enemy }
+		&& { !([_unit, _enemy] call bcombat_fnc_is_target_ignored) }
 		&& { !([_unit, _enemy] call bcombat_fnc_is_visible) }
 	) then {
 		_unit doWatch (ASLToAGL _threatASL);
@@ -2333,7 +2339,7 @@ bcombat_fnc_task_peek = {
 		waitUntil {
 			sleep 0.3;
 			_seen = alive _enemy && { [_unit, _enemy] call bcombat_fnc_is_visible };
-			_seen || { time >= _lookUntil } || { !alive _enemy } || { !([_unit] call bcombat_fnc_is_ai_unit) }
+			_seen || { time >= _lookUntil } || { !alive _enemy } || { [_unit, _enemy] call bcombat_fnc_is_target_ignored } || { !([_unit] call bcombat_fnc_is_ai_unit) }
 		};
 	};
 
