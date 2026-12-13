@@ -312,7 +312,7 @@ private _catTargetingAdv = ["bCombat Advanced", "Targeting, Pursuit & Initiative
 [
 	"bcombat_allow_pursuit",
 	"CHECKBOX",
-	["Pursue Hidden Targets (AI Squads)", "After three seconds without firing, allow one advance per recent personal sighting of a lost assigned target. Free formation followers can accompany the soldier. Individual orders take precedence. A group leader stays on an active MOVE waypoint. Runs in YELLOW and RED (blocked in GREEN/BLUE hold fire and on HOLD/GUARD/SENTRY waypoints). Independent of Auto-Targeting."],
+	["Pursue Hidden Targets (AI Squads)", "After three seconds without firing, allow one advance per recent personal sighting of a lost assigned target. Free formation followers can accompany the soldier. Individual orders take precedence. A group leader cannot start a pursuit while a MOVE waypoint is active. Runs in YELLOW and RED (blocked in GREEN/BLUE hold fire and on HOLD/GUARD/SENTRY waypoints). Independent of Auto-Targeting."],
 	_catTargeting,
 	true,
 	1

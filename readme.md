@@ -26,7 +26,7 @@ All options can be configured at runtime or server/mission level via **CBA Setti
 - Mutual covering / watch-six fire support for suppressed squadmates
 - Specialized overwatch stop behavior for machinegunners and fireteams
 - **Confirm Visible Contacts** lets a soldier react when Arma has reported a precise, fresh personal sighting and is still registering the target. A sound alone can raise alertness and prompt a search near the event.
-- **Pursue Hidden Targets** allows one advance toward a recently observed point when an assigned enemy disappears. Soldiers wait for three seconds without firing before setting out. A mission Move or STOP takes precedence. From the moment a MOVE waypoint becomes active, the group leader stays on route. Free formation members can still investigate or pursue within the waypoint limits. Once issued, the engine can finish the walk even after the sighting expires.
+- **Pursue Hidden Targets** allows one advance toward a recently observed point when an assigned enemy disappears. Soldiers wait for three seconds without firing before setting out. A mission Move or STOP takes precedence. As soon as a MOVE waypoint becomes active, bCombat excludes the group leader from new searches. Free formation members can still investigate or pursue within the waypoint limits. Once issued, the engine can finish the walk even after the sighting expires.
 - MP-safe enhanced hearing for gunfire and hand-grenade detonations
 - Threat investigation behavior for alerted units
 - Dynamic frag and smoke grenade throwing with vanilla and modded throwables
