@@ -12,6 +12,8 @@
 
 **Separate group bookkeeping from what each survivor knows.** [UnitKilled](#group-loss) identified all 76 administrative losses on the owner. A member could still be in the roster long after that callback, and a living leader could already have been replaced. Crediting an actor in the event established neither personal sight nor a per-member casualty cue.
 
+**Keep separate tests for scripted and automatic effects.** A [non-local object could emit Explode](#what-can-the-object-observer-establish) despite a release comment. Its disappearance could also be silent. A direct actor handler missed some automatic effects and all explicitly activated effects from the other machine. Even a [protected actor could receive a Hit](#what-does-the-addon-receive) and accumulate suppression.
+
 ### Decision table
 
 Counts are observations within the matched scenes below. D is the dedicated process, H the HC. Confidence refers to the tested configuration and the existence of a counterexample. These fractions do not estimate rates in live games.
@@ -24,6 +26,8 @@ Counts are observations within the matched scenes below. D is the dedicated proc
 | [Local](#what-survives-a-transfer) | In 16 transfers D and H each saw 48 matching unit flags. First of each trio saw stale group locality on both machines. | High confidence here. A bounded trial reconciling group state after transfer is justified. Verify destination and actual movement as well. |
 | [KnowsAboutChanged](#knowledge-changes) | Short scripted rises 24/24 owner, 0/24 remote. Split passive 16/16 open receiver, 0/16 screened, independent of which owns the group. | High confidence in failure as a complete contact feed. Trial a deferred owner recheck only as an additional hint. Preserve loss and personal sight checks. |
 | [UnitKilled](#delivery-and-decision-for-group-loss) | D-owned groups 38/38 on D, 0/38 on H. H-owned groups 38/38 on H, 0/38 on D. | High confidence for administrative losses. Trial bookkeeping only. Keep the individual danger path. |
+| [AmmoExplodedNear](#counts-across-effect-comparisons) | Automatic remote effect on a local actor, D 32/32 and H 16/32. Explicit activation 0/25 each. | High confidence in incomplete coverage. Reject replacing the relay. Compare with the existing Hit and danger paths before any new response. |
+| [Object callbacks](#what-can-the-object-observer-establish) | Native automatic tracked remote objects gave Explode on D 10/10 and H 4/10, Deleted on D 10/10 and H 0/10. | High confidence that Explode can occur remotely and disappearance can be silent. Keep fallback coverage under test. |
 
 ## Decision and prior evidence
 
@@ -50,7 +54,7 @@ The [stock VR mission](../../tools/test_harness/bcombat_test.VR/mission.sqm) inc
 
 Research checkout `ee2aa5c`, clean runtime and harness against `527e4d9`. The new Linux host reports a Ryzen 7 9800X3D under a Microsoft hypervisor, 16 logical CPUs and 31.3 GiB of RAM. At calibration there were no running Docker containers. The scheduler reported a live limit of 18 processes and capacity for 17. Use one worker, two processes for HC. Docker 29.10.1, existing image ID beginning `951fb164243d`, `bcombat_arma3_test` confirmed mounted read-only. HEMTT 1.22.0 check and build and the harness self-test passed. The stock RPT confirms the previous Arma, CBA and addon versions. Do not pool host timings.
 
-The first fresh `suite -k test_hc_locality --hc --timeout 180` connected and transferred both cover actors but failed the hop setup on the server with `actual=busy animation`. The [hop guard](../../addons/main/lib/hop.sqf) admits animation prefixes `amov` and `aidl` here. The RPT lacks the actual animation. An unchanged fresh repeat passed 1/1, including the hop transfer. Both had zero harness script errors or warnings. Keep the first failure separate. The stock startup logs include the harness-allowlisted Linux pre-init content message, animation config warnings and offline Steam and ifconfig diagnostics. Check new logs against this background.
+The first fresh `suite -k test_hc_locality --hc --timeout 180` connected and transferred both cover actors but failed the hop setup on the server with `actual=busy animation`. The [hop guard](../../addons/main/lib/hop.sqf) admits animation prefixes `amov` and `aidl` here. The RPT lacks the actual animation. An unchanged fresh repeat passed 1/1, including the hop transfer. Both had zero harness script errors or warnings. Keep the first failure separate. The stock startup logs include the harness-allowlisted Linux pre-init content message, animation config warnings and offline Steam and ifconfig diagnostics. The stock HC also logs invalid initial pitch for the virtual slot and Type_120 updates ignored because an object is already local during transfer. These occurred in the calibration logs and require independent checks of actual actor locality. Check new logs against this background. Treat different message types and missing objects separately.
 
 ## Paired Fired and FiredMan notifications
 
@@ -388,7 +392,7 @@ At the actual administrative loss 6.080–6.171 s after the first request on the
 
 ### Delivery and decision for group loss
 
-Count each group once per receiver. All are new groups of three on a stable owner with handlers already attached. The two time points of the downed variant contribute only the one actual death. Each mission contributes two groups per owner. These are matched administrative transitions, with deliberate changes of view, order, initial role and attribution.
+Count each group once per receiver. All are new groups of three on a stable owner with handlers already attached. Count the one death per group in the downed comparison, despite two separate state transitions. Each mission contributes two groups per owner. These are matched administrative transitions, with deliberate changes of view, order, initial role and attribution.
 
 | Arm | Fresh missions | D owner, D / H UnitKilled | HC owner, D / H UnitKilled | Killed at owner / other | EntityKilled on each peer |
 | --- | ---: | --- | --- | --- | --- |
@@ -399,6 +403,128 @@ Count each group once per receiver. All are new groups of three on a stable owne
 All 76 confirmed losses had one owner group callback within the command, one owner object callback one frame later, and a mission callback on both peers. The first changed frame sample on the replica showed the death in its mission callback frame, despite that callback still reading alive. No unmarked loss events. In the full-detail comparisons every surviving observer reached the release queue on the separate positive contact, including those without an earlier casualty cue.
 
 **Recommendation.** High confidence in the delivery pattern for these scripted transitions on this build. A local instrumentation trial could use the group event as a single prompt to check bookkeeping. There is no evidence here to justify broadcasting a casualty response or inserting an event identity or position into all members' knowledge. Preserve the per-soldier checks and distinguish a potential change to the roster from an actual new leader. Moderate confidence in the visibility association with roster removal. Low confidence in predicting the casualty cue for any individual loss. No inference for an unsupported attribution, another damage path, group deletion on last member loss, registrations made during transfer, JIP, a human leader or a revive framework.
+
+## Nearby simulation effects
+
+**Question.** Does a local actor get `AmmoExplodedNear` when a different machine generated the effect? Candidate failure modes include delivery only at the origin, different handling of protected listeners, filtering by site, duplicates on both replicas and a stimulus which never actually occurred. Test these independently of the [release hearing relay](../../addons/main/lib/event_handlers.sqf) and of any decision to act on a cue.
+
+[Scene](probes/events/effects.sqf) and [registration](probes/events/effect.sqf). The [earlier proposal](../checkpoint_roadmap_2026_12.md) considered this event for individual AI. Reuse the synthetic VR object in [the MP hearing fixture](../../tools/test_harness/bcombat_test.VR/tests/test_mp_hearing.sqf) without invoking the mod's handler or sending a manual relay. The creating machine must confirm one `Explode` on the matching live, local token. Compare that with `AmmoExplodedNear` and `Explosion` handlers on **both replicas** of each of three stationary actors. Two equidistant west actors on opposite sides of the midpoint have different owners. A distant control belongs to the creator. Use fresh actors and swap origin, site, sides and order. Do not search for a radius. The default protection in this probe matches the hearing fixture. Use `effectDefault` for unmodified damage permissions.
+
+Check actor identities, locality, positions and initial state after settling both owners. Check each signature and the affected actor inside the callback. Compare token identity only on its creator. Record the result of the request separately from the event count. Check both peers again after the window and after an extra quiet second. Require the stimulus control and full journals even to count silence. A virtual effect, an event at one process, an actor's state and an addon response are four separate observations.
+
+To separate event delivery from replication, attach a mission `ProjectileCreated` observer on each peer before issuing the request. Keep matching objects in a local array. A journal ordinal on one process has no meaning on the other. In the delayed comparison, pause 0.7 s and request a presence check on both machines before activation. This is a check for receipt and survival of the object up to that sample. The effect itself must still be confirmed on the creator. Also check the site with the XY position received by `Explode`. The loaded comparisons add a passive bus subscription. Only full detail uses the [temporary queue observer](probes/events/watch.sqf). The loss probes began at `bbdd7c9`, the stricter log reader at `984b9f6` and the effect probes at `7314b66`. Later variants add sensors and checks, with the final files retained alongside this report.
+
+**Rejected calibration.** Array indexing the mission event argument in the first pilot raised four type errors despite a fixture pass marker. Discard the mission. Use `params` as in the stock test and record the raw argument type, independent of the other event signatures.
+
+**Corrected pilot.** One native mission at the south-west site with two effects, one per origin. Six actors in all. Both peers observed one creation per effect with raw argument type OBJECT. The creation callback on the origin ran in the frame *after* the object creation and activation commands returned. Both origins confirmed one matching live local `Explode`. For each, the creator then received `Explosion` on both nearby actors followed by `AmmoExplodedNear` on both actors in that same frame. The other process saw neither entity notification even for its own local actor. No notifications on either copy of either distant control. These observations motivate the replication and timing controls below.
+
+In this scene the entity index and object ordinal can be checked locally. All four nearby callbacks gave object, object, array, array, string and four scalars. The first object was the actor. The second was live, local, equal to the creator's token and found at ordinal zero in the local creation observer. Its class matched the fifth argument. The `Explosion` signature was object, scalar, object. The `Explode` signature was object, array, array. Do not infer a second effect from these three registrations.
+
+### Crossing the origin with the owner
+
+Two fresh native missions, `effect` and `effectReverse`, four effects each. The sites were around [1120,1260] and [7100,5400] in VR. Each new trio of actors has a different midpoint, stepping 40 m in Y with sequence index. The two near actors were 4 m from that midpoint, the comparison actor 180 m. Swap the two near positions and reverse the order of the four origin and site combinations. Distances were checked against the creation point and actual event position. These are fixture coordinates, with no threshold inference.
+
+| Origin | Near actor owner | D receiver | HC receiver |
+| --- | --- | ---: | ---: |
+| D | D | 4/4 | 0/4 |
+| D | HC | 4/4 | 0/4 |
+| HC | D | 0/4 | 4/4 |
+| HC | HC | 0/4 | 4/4 |
+
+Each cell is deliveries of `AmmoExplodedNear` per confirmed local simulation effect for that actor role. The same table holds for `Explosion`. The two rows per origin share the stimuli. No additional events on any of the 16 distant copies. Both processes saw one created object in every case. One matching `Explode` occurred at the intended XY on each creator. Its two nearby entity notifications of each kind followed it in the same frame. The command itself had already returned, 2–7 local frames earlier on D, one on H. No event outside the marked intervals. Final checks on the creator were at +5.074–5.174 s from its matching `Explode`. A nearby actor's owner could miss both entity events even with a copy of the simulated object.
+
+### Controls for object lifetime
+
+**Replication before the request.** Native `effectWait`, original layout. The delay to the request measured on each origin was 0.740–0.808 s. Both processes had already registered the object in all four trials, local on the creator and non-local on the other machine. All eight presence checks confirmed it still existed before the request. The creator again received both entity events for both near actors after each confirmed effect, 8/8. The other machine had 0/8 even with its copy of the object. Waiting for replication to start did not recover the missing callbacks.
+
+**Keep it alive longer.** In native `effectWaitLong` the same checks found both copies still present just before explicit activation at +4.040–4.096 s from creation on the origin. Both entity events for 8/8 nearby actors there. Neither event for any of the eight on the other peer. No copy still present at either closing check. This extends the replication control without fixing a universal lifetime threshold.
+
+**Two additional exclusions.** A check for ignored network updates found a different type from the Type_120 seen during stock transfers. The first automatic and first relocated runs each logged a Type_143 update ignored for the same HC-owned actor, `2:131`, while assigning it for the third effect. This was before placement, attachment and the passing locality checks. The actor subsequently missed its nearby notification in both. The HC was also silent for the other nearby actor. The messages cannot be attributed to a particular internal cause. Set both missions aside as potentially confounded. The reversed comparison and fresh repeats of both original arrangements with the final observer set were free of this diagnostic. Use these three clean missions below. The excluded missions gave both callbacks on H for one of the four D-origin effects.
+
+**Remove explicit activation.** Keep the delayed scene. After both presence checks mark the observation period but omit `triggerAmmo`. Let the game run the object to completion. Observe for eight seconds from the marker and one more quiet second. Require the same positive origin control. Compare in original and reversed order and with only the HC slot relocated to [7050,5200] at startup. Confirm the slot on both processes. All 12 effects had both copies present at the early inspection. Closing inspections were +4.822–4.999 s from the creator's own `Explode`.
+
+| Native mission | D received HC-origin actor callbacks | HC received D-origin actor callbacks | HC outcomes by distance from its slot |
+| --- | ---: | ---: | --- |
+| effectNatural | 4/4 | 2/4 | Neither at 286 m, both at 7568 m |
+| effectNaturalReverse | 4/4 | 4/4 | Both at 7545 and 398 m |
+| effectNaturalRelocated | 4/4 | 2/4 | Both at 7120 m, neither at 284 m |
+
+The creator still saw 24/24 near `AmmoExplodedNear` and 24/24 near `Explosion` notifications. Each remote receiver saw `AmmoExplodedNear` for both actors or for neither. All 20 remote deliveries included a live **non-local** object matching the receiver's single creation ordinal and class. The other process had **no** matching `Explosion` in 24 actor observations. All 24 distant copies were silent. Thus the two entity events are observably different. Neither being near the HC slot nor seeing the object on both peers guarantees remote delivery. The sharply divided pattern for [FiredMan](#crossing-the-hc-location-with-the-listener-location) does not predict these outcomes.
+
+### What can the object observer establish?
+
+A [release comment](../../addons/main/lib/event_handlers.sqf) assumes `Explode` fires only on the owner. Local objects take that path. The server can use `Deleted` for a remote player without the addon. Check both handlers directly on each copy. Keep the independent creator's `Explode` control. In `effectTrack` and `effectTrackNatural` install the two extra observers after the pause on the one object matched by the creation observer. Check locality, registration, identity and XY error at callbacks. The extra `Explode` observer on the origin is deliberately a second registration, with a different journal label (`echo`). One game event can produce two observations there.
+
+**Observed with manual activation.** In native `effectTrack` all four origins saw both the extra `Explode` and `Deleted`. All four non-local copies were present at registration and neither hook ran there. The first tracked missions logged the presence check and any callbacks. Later runs also counted remaining objects on each peer at the two closing inspections.
+
+**Observed with the game in control.** For `effectTrackNaturalReverse` change sites, actor positions and order as before. In `effectTrackEarlyNatural` keep the original arrangement and install the extra hooks immediately in the creation handler on each peer. Each of the eight registrations in that last comparison was in the local creation callback frame. In the table each denominator counts effects from the **other** machine. The last column counts effects giving notifications for both near actors on the remote process.
+
+| Native case | D remote Explode | H remote Explode | D remote Deleted | H remote Deleted | Remote AmmoExplodedNear pair |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| effectTrackNatural | 2/2 | 1/2 | 2/2 | 0/2 | 3/4 |
+| effectTrackNaturalReverse | 2/2 | 0/2 | 2/2 | 0/2 | 2/4 |
+| effectTrackEarlyNatural | 2/2 | 2/2 | 2/2 | 0/2 | 4/4 |
+
+The creator's extra observers saw both events in 12/12 trials. All nine remote `Explode` callbacks identified the registered copy with `local` false. On that receiving process both nearby actors then received `AmmoExplodedNear` in the same frame. Where the remote object callback was absent both nearby actor handlers were silent. In the two missions with closing counts the non-local copy was gone at both checks in 8/8 cases, including all four HC cases without `Deleted`. In two of those four cases the HC had already seen `Explode`. The release's **owner-only premise is too strong**. Do not generalise the HC result to its dedicated-only fallback for a human shooter. With no parent assigned, the early comparison read two nulls from `getShotParents` on both copies at creation and at inspection, and in all 16 nearby actor callbacks.
+
+**Assign a game source.** In native `effectTrackEarlyParent` and `effectTrackEarlyParentReverse`, use the same arrangement with the early hooks. Set both source slots to the distant control already on the creator. Check `getShotParents` at the command, inside the creation callback and on each peer before the observation, then inside the object and entity notifications. There is no actual shooter action. The test concerns the identity supplied in the fixture.
+
+All 16 copies gave the expected control actor in both slots in the creation and early inspection. All 16 near `AmmoExplodedNear` callbacks on the creator and all ten on a replica also resolved both slots. In the two receiving directions the dedicated machine saw four of four non-local `Explode` and four `Deleted` events. The HC saw one of four non-local `Explode` and zero `Deleted`. The non-local object was absent by both closing checks in every case. Three of the four server-origin effects thus gave neither hook nor nearby actor callbacks on H, despite the source being available to read. An identity in this metadata does not establish personal AI knowledge or a permission to use it.
+
+**Early registration with explicit activation.** In native `effectTrackEarly`, again wait for both presence checks, but issue the activation command. All four remote copies were present when both hooks were installed at creation. None gave either hook or nearby entity event remotely. None remained by the closing checks. Both object hooks ran on each creator. The earlier absence of callbacks in `effectTrack` therefore does not require late registration.
+
+### Role of actor protection and timing
+
+Change only damage permissions relative to the original immediate and automatic scenes. The protected case set `allowDamage false` on owners. Its replicas still reported true for that setting. In the two new native missions `effectDefault` and `effectNaturalDefault` all three actors began alive and undamaged, with the default permission on both peers. The creator received both entity callbacks for all 16 near actors across the eight effects. With explicit activation the other process saw none. With ordinary timing it saw six of eight `AmmoExplodedNear`, no `Explosion`. Protection is unnecessary for the missing event.
+
+All 16 near actors were dead on both machines at the post-window checks, the eight control actors still alive. In the creator's two kinds of entity callback, all eight local near actors already read dead with damage, the eight non-local ones still alive without damage. Among six `AmmoExplodedNear` callbacks on the other machine, two read dead and four alive. Each state occurred on both a local and a non-local actor there. Neither event delivery nor the observed state at the event serves as a count of affected AI on the other peer. Reading `alive` is still essential when deciding whether there is any action to consider.
+
+### What does the addon receive?
+
+**Gates.** Normal `effectTrackEarlyParent` found all twelve owned actors eligible but outside detail. Hearing was enabled. Both processes saw both near actor callbacks of type `AmmoExplodedNear` for all four effects. As in native, both remote copies on D produced `Explode` and `Deleted`. H saw both remote `Explode` but neither `Deleted`. The assigned control appeared in both parent slots on both processes. No bus event in eight receiving windows. This is expected because these objects were created directly. The [normal registration path](../../addons/main/lib/event_handlers.sqf) starts with a firing event. No assumption of a working bus follows from this comparison.
+
+**Full detail.** Repeat with full detail, the [queue observer](probes/events/watch.sqf) and a temporary observer around the unscheduled entry to [the FSM trigger](../../addons/main/lib/fsm.sqf). Preserve and call the original functions and restore them at detach. Distinguish a cause reaching the danger queue from the label passed to the trigger. In this release, a positive queue penalty passes event 9. The [Hit handler](../../addons/main/lib/event_handlers.sqf) uses event 11 and can filter an identified friendly source. A call ending in true indicates that suppression accumulation accepted the call. It says nothing about the eventual decision.
+
+In `effectTrackEarlyParent` all twelve owned actors passed eligibility and detail. The creator saw 8/8 nearby callbacks. The remote peers saw 6/8, including one of two server-origin pairs on the HC. The assigned actor was friendly. No queue cause, trigger call, alert raise or relay. Repeating without attribution in `effectNatural` produced 4/8 on the remote peers. Immediate explicit activation in `effect` gave 0/8 there. Both of these latter missions still gave 8/8 on the origin and no danger queue or relay activity. **Each nevertheless produced four successful event 11 calls with a positive penalty**, on precisely the four near actors owned by the other process. This includes all four actors without a local nearby notification in the explicitly activated mission. The probes recorded no damage on any of those actors at either closing check.
+
+**Check the other signal.** Add per-actor `Hit` and `Suppressed` observers on both processes. At each inspection also record the last hit stamp and whether the release suppression level is positive. In full-detail `effectContact` keep the uncredited ordinary lifecycle. After both closing checks face the two near actors towards a new, inactive opposing soldier. Confirm identities, clear geometry, personal timestamps and arrival at the same queue observer. This last stage is a positive control outside the effect window.
+
+All four actors on the non-origin owner received one `Hit` each on that owner. Neither source field identified anyone. Its damage argument passed the release threshold, while the recipient itself read alive, damage disabled and no damage. In three cases the local `AmmoExplodedNear` ran 1, 6 or 8 frames earlier. In one it was absent. All four hits were immediately followed in the same frame by an accepted event 11 call. Four new hit stamps and positive suppression levels persisted through both later checks. No `Hit` on the other four near owners, no `Suppressed` events and no danger cause through the quiet close. Do not equate the engine's `getSuppression` read with the addon's suppression level.
+
+In the subsequent positive control, all eight near actors saw the new contact and received two cause 0 entries apiece with the correct subject. Exactly the four without the preceding event 11 got a successful contact alert raise. This fits the [existing check for active suppression](../../addons/main/lib/fsm.sqf). There was no synthetic call to the queue. These are observations about the entry path and gates in this scene.
+
+**Protect both copies.** In full-detail `effectAllNatural` and `effectContactAll`, set `allowDamage false` on both peers and require `isDamageAllowed` false on both copies before the effect. This is the only intervention relative to `effectNatural` and `effectContact` respectively. The former comparison also gains the extra observers. These two new missions had zero hits and zero positive penalty triggers for the 16 nearby actors despite 16/16 nearby notifications on the creators and 12/16 on the other processes. In `effectContactAll` every near actor later received cause 0 twice and a successful contact alert. All views and subject identities passed as before. The previous owner-only comparison had four successful raises in eight.
+
+**Remove remote nearby notifications as a competing explanation.** Repeat the immediate `effect` case with Hit observation. Four confirmed effects per mission, each with one near actor on each owner and a distant control. In native and full detail the four actors owned by the non-origin peer each received a Hit there, despite zero remote nearby callbacks. None on the other four actors. Both peer directions are represented. This occurs without CBA or bCombat. In full detail all four Hits were followed by an accepted event 11 call. With the same observers in `effectAll`, the one change of protecting both copies again gave zero Hits and zero event 11 calls. Local nearby delivery at the creator remained 8/8.
+
+**Normal, no trigger wrapper.** With the same immediate stimulus all twelve actors passed the AI predicate and were outside the release detail range. The four actors on the non-origin owner still got the hit, a new `bcombat_last_hit` and a positive `bcombat_suppression_level` at the next two checks. The owner-only damage permission on all four was false in the hit, with no measured damage. No bus receipt. This does not require an instrumented release handler.
+
+**Friendly source with both observers.** Repeat full-detail `effectTrackEarlyParent` with the additional sensors. Again 6/8 nearby actor notifications on the remote peers, with the HC missing the opposite site this time. Four Hit events for the actors on the non-origin peer. All named the friendly control in both slots. None gave event 11 or a hit stamp. This agrees with the friendly attribution filter. There was no observed `Suppressed` event in any of the missions with this extra sensor.
+
+**Fixture implication.** For an experiment that requires no hits, verify the permission and event stream at both the origin and the owner. The owner can be protected and still receive a hit with no corresponding damage read. In this scene setting the permission on both processes eliminated the extra event and its later suppression. This is a fixture control, with no proposed change to mission permissions.
+
+### Counts across effect comparisons
+
+29 accepted fresh missions, 114 confirmed effects. One pilot had two effects and the other 28 missions had four. Exclude the script-error pilot and both Type_143 setup cases. Each effect has two nearby actors, one local to each peer, giving 228 near actors and 456 receiver rows. All 228 copies at origin gave one `AmmoExplodedNear` and one `Explosion`, with the former in the same frame as the creator's matching `Explode`. No `Explosion` on the other receiver. No nearby or Explosion notification on either copy of the 114 distant actors. All positions, identities and ownership checks passed. No callbacks for either entity event outside the marked window.
+
+Across the 64 automatic effects the owner of the other nearby actor also got the event in 48 cases. For the 50 explicitly activated effects it received none.
+
+The decision-relevant denominator below is **one actor per effect**, the near actor owned by the process **other than the creator**. Count its `AmmoExplodedNear` receipts on that actor's owner. The same process had the same result for the second, non-local near actor in every trial.
+
+| Arm | Explicit, D received from H | Explicit, H received from D | Automatic, D received from H | Automatic, H received from D |
+| --- | ---: | ---: | ---: | ---: |
+| Native, 18 missions | 0/17 | 0/17 | 18/18 | 9/18 |
+| Normal, 2 missions | 0/2 | 0/2 | 2/2 | 2/2 |
+| Full detail, 9 missions | 0/6 | 0/6 | 12/12 | 5/12 |
+| All | 0/25 | 0/25 | 32/32 | 16/32 |
+
+### Decision on a new listener
+
+High confidence in these counterexamples on the measured build. Both nearby handlers can run for an actor the receiving machine does **not** own. A receiver-local `AmmoExplodedNear` observer can see a live non-local object. It can also miss the event. `Explosion` had no remote delivery in these scenes. The latter finding is especially important when validating a change using only the command-driven stimulus. A positive on the source owner would miss the missing remote cases.
+
+**Keep the existing distribution path.** No evidence for replacing the hearing relay, its remote fallback or danger cause 4 with a local entity handler. A small diagnostic trial on mission-like effects could compare cause 4, `Hit`, the relay and the direct callback at each recipient before considering any extra response. Preserve actor locality, eligibility, hearing permissions, deduplication and source uncertainty. Do not convert the object metadata into knowledge of an unseen enemy.
+
+The one synthetic class was created directly, with an optional friendly source. There was no normal firing action, no guarantee of a danger cause and no measurement of a notification radius. The same-frame matches and absence of independent responses in some cells leave open which internal path produced the callbacks. No evidence about a human shooter, JIP, dedicated-only addon deployment or effects generated by other mods. The receipt counts include multiple actors per effect, multiple effects per mission and deliberately varied conditions. They establish possibilities and counterexamples. They cannot estimate rates for live play.
 
 ## Reproduction
 
@@ -449,6 +575,18 @@ python3 "$P/events/summarize.py" "$D/native.rpt" "$D/shift.rpt"
 | native | lossCreditAged, lossCreditReverse | 1 | 12 per stage, timeout 340 | loss.py |
 | detail | lossCreditHidden, lossCreditAged repeat, lossCreditReverse repeat | 1 | 12 per stage, timeout 340 | loss.py |
 | detail | lossHiddenReverse, lossViewReverse | 1 | 18 per stage, timeout 340 | loss.py |
+| native | effectPilot, effect, effectReverse | 1 | 4 | [effect.py](probes/events/effect.py) |
+| native | effectWait, effectWaitLong, effectTrack, effectTrackEarly | 1 | 4 | effect.py |
+| native | effectNatural, effectNaturalReverse, effectNaturalRelocated | 1 | 8 | effect.py |
+| native | effectTrackNatural, effectTrackNaturalReverse, effectTrackEarlyNatural | 1 | 8 | effect.py |
+| native | effectTrackEarlyParent, effectTrackEarlyParentReverse | 1 | 8 | effect.py |
+| native | effectDefault | 1 | 4 | effect.py |
+| native | effectNaturalDefault | 1 | 8 | effect.py |
+| normal, detail | effectTrackEarlyParent (repeat in detail with Hit sensors) | 1 | 8 | effect.py |
+| detail | effectNatural, effectAllNatural | 1 | 8 | effect.py |
+| detail | effectContact, effectContactAll | 1 | 8 plus contact, timeout 275 | effect.py |
+| native, normal, detail | effect (repeat with Hit sensors for native and detail) | 1 | 4 | effect.py |
+| detail | effect, effectAll | 1 | 4 | effect.py |
 
 The notification reader emits one row per attempted stimulus. `valid` requires the expected decrement, no unexplained extra changes over the pair, and no callbacks outside the trial windows. Mismatched identities and missing journal rows raise errors. `local` is the peer owning the source, `remote` the peer owning the listener. `far` names the north-east **site** even after slot relocation. Use `source_to_slot` for actual slot distance. `alerted` is the presence of the listener's bCombat window. Once set, it cannot count later distinct alerts. For individual callback arguments, use `from journal import load` with the events directory on the Python path. Read the returned per-machine rows in sequence order.
 
@@ -460,8 +598,27 @@ The [initial-state reader](probes/events/unseen.py) prints one line per member p
 
 The [loss reader](probes/events/loss.py) prints a row per group and receiver. State fields give alive bit, life state, subject still in original group, subject in its roster, roster size, live count, original actor index of current leader and leader alive bit. `left`, `ungrouped` and `replacement` use the first changed state satisfying the field relative to that receiver's mission event. `observed` is the closing check on the same clock. `first_member` identifies the initially exposed survivor in one-screen comparisons. `left_from_open` is negative for a removal observed before the second view opened. `cue_frames` measures cause 5 entries from the same machine's mission event. Stage 1 starts before the loss, stage 2 removes one screen if present, −1 is the quiet close and 3 is the separate positive contact. Check the `body`, `danger`, `raise`, `contactQueue` and `verify` rows for each actor. Stage 3 is outside the membership and casualty comparison. Stage 7 for the downed state comes before stage 1. `during_down` lists any loss events in that pause. `reports` counts knowledge events for the nominee where that observer was installed. `report_frame` is relative to the local mission event. `source_delay` is the time between the first such knowledge event and the first sampled positive scalar for either member, where measured. It can be negative. Blanks include unmeasured fields.
 
-## Resume
+The final effect fixture includes the extra Hit and Suppressed observers in all cases. The repeats refer to adding these during development. Use the same case name for a fresh repeat.
 
-The contact and loss families have complete owner and replica comparisons. The screened-subject follow-up and administrative loss controls above used five and 19 accepted missions respectively. New-host work began at `ee2aa5c` and the loss probes at `bbdd7c9`, with a stricter log reader at `984b9f6`. Reuse the shared observation code in [watch.sqf](probes/events/watch.sqf) if comparing the release queue. The remaining family is [the nearby effect draft](probes/events/drafts/README.md). Verify the creator's stimulus independently and compare immediate creation with an explicit check for replication before issuing the request. Then complete the family matrix.
+The [effect reader](probes/events/effect.py) emits one row per actor and receiver. Count the creator's `confirmed` stimulus **once per pair**. `local` refers to the actor, `origin` to the object. `n` counts nearby callbacks, `other` counts Explosion, `late` counts any of these outside the stimulus window. The state bits give local, alive, damage allowed, any damage, any engine suppression, then the behaviour string. `created`, `ready`, `remaining`, `echoes`, `deleted` and `bus` are per-receiver counts on index zero alone. `ready` counts objects still present after the delay and `remaining` gives the two closing counts. Parent indices are local actor indices, −2 for null, −1 for outside the trio. `automatic` marks the ordinary lifetime control. The request in that arm is only a marker. Check `origin_window` for the observation period after the actual event. Blanks include sensors that were absent in earlier versions.
 
-Before closing, use `python3 docs/research/probes/run.py suite -k test_mp_hearing,test_ownership,test_hc_locality --hc --timeout 370` and check actual selections, zero RPT issues and HC pass. Remove this Resume section on completion, update the queue, then proceed to unstuck ablation. The utility literature review is complete. All durable evidence is in Git. Raw logs and earlier local scratch scripts are unnecessary.
+In full detail, `causes` lists queue stage and cause. `raises` and `triggers` give stage, source or event, and success. The trigger also gives a positive-penalty bit before success. Stage 3 is the subsequent contact check in the two contact variants. `hit`, `passes`, `last_hit` and `penalty` use the additional registration from that comparison. The last two are the hit stamp and positive addon suppression flag at each of the three checks. Inspect the ordered journal for local chronology and registration details.
+
+### Stock cross-check
+
+Run the unmodified focused selection separately from the probes. A fresh log path is required for each invocation.
+
+```sh
+python3 docs/research/probes/run.py suite -k test_mp_hearing,test_ownership,test_hc_locality --hc --timeout 370 --log "$D/stock.rpt"
+python3 docs/research/probes/records.py "$D/stock.rpt"
+```
+
+The first run passed all six tests with the HC connected and no harness script errors. Immediately after `SUITE_DONE`, the server printed one unexpected object-not-found diagnostic for `2:386`, Type_180. An unchanged fresh repeat gave the same six passes and diagnostic at the same point, this time for `2:389`. Both runs are excluded under the research criteria. The cause was not established. The stock verdict alone would miss both.
+
+Split the unchanged stock cases over two fresh missions. The HC pair passed 2/2, including moving and holding cover and the hop transfer in `test_hc_locality`, then `test_mp_hearing`. The dedicated-only run passed all four ownership tests (`test_ownership`, `test_ownership_rules`, `test_ownership_fight`, `test_ownership_fight_leader`). No skips, script errors or unexpected diagnostics in either split run. This does not resolve the diagnostic after the combined HC run.
+
+```sh
+python3 docs/research/probes/run.py suite -k test_mp_hearing,test_hc_locality --hc --timeout 200 --log "$D/mp.rpt"
+python3 docs/research/probes/run.py suite -k test_ownership --timeout 280 --log "$D/owner.rpt"
+python3 docs/research/probes/records.py "$D/mp.rpt" "$D/owner.rpt"
+```

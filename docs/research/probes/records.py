@@ -28,7 +28,11 @@ def read(path):
 
 def diagnostics(paths):
     """Show distinct messages for manual review, including stock startup noise."""
-    pattern = re.compile(r"warn|error|missing|failed|not found|not supported|exception|cannot|undefined", re.I)
+    pattern = re.compile(
+        r"warn|error|missing|failed|not found|not supported|exception|cannot|undefined"
+        r"|invalid|update is ignored|denied|could not|out of range|overflow|mismatch|does not exist",
+        re.I,
+    )
     messages = Counter()
     for path in paths:
         for raw in Path(path).read_text().splitlines():
