@@ -10,6 +10,11 @@ private _scenarios = [
 	["boost_only_mobile", 14, 4, true, false, true],
 	["scan_only_mobile", 14, 4, false, true, true],
 	["both_mobile", 14, 4, true, true, true],
+	["brief_off", 9, 4, false, false, true],
+	["brief_boost", 9, 4, true, false, true],
+	["brief_scan", 9, 4, false, true, true],
+	["brief_both", 9, 4, true, true, true],
+	["brief_excluded", 9, 4, false, false, true],
 	["excluded", 14, 4, false, false, false]
 ];
 private _keys = ["bcombat_allow_reveal","bcombat_allow_cqb_radar","bcombat_allow_pursuit","bcombat_allowed_sides",
@@ -20,8 +25,9 @@ private _haveScan = !isNil "bcombat_fnc_targets";
 {
 	_x params ["_name","_window","_trials","_boost","_scan","_mobile"];
 	if !([_name] call BCB_runScenario) then { continue };
-	private _settings = [_boost && _haveBoost,_scan && _haveScan,_mobile,[[],[civilian]] select (_name == "excluded"),-1,-1,false,false];
+	private _settings = [_boost && _haveBoost,_scan && _haveScan,_mobile,[[],[civilian]] select ("excluded" in _name),-1,-1,false,false];
 	{ missionNamespace setVariable [_x,_settings select _forEachIndex] } forEach _keys;
+	private _brief = "brief" in _name;
 	call BCB_beginIsolationCheck;
 	if (_haveScan) then {
 		BCB_scan = bcombat_fnc_targets;

@@ -72,7 +72,7 @@ sleep 1;
 			} forEach ["Open","Sight","Know","Aim","Assign","Task",""];
 		} forEach _cases;
 	};
-} forEach [["first",14,5],["hidden",0,3],["again",-14,2.5]];
+} forEach [["first",14,[5,1] select _brief],["hidden",0,3],["again",-14,[2.5,0.75] select _brief]];
 {
 	_x params ["_u","_e","","_pairs"];
 	_pairs append [["move",parseNumber (!isNil {_u getVariable "bcombat_debug_last_move"})],["early",parseNumber (!isNil {_u getVariable "hidden"})],["scans",_u getVariable ["scans",0]],
