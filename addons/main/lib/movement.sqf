@@ -85,7 +85,9 @@ bcombat_fnc_move_team = {
 	{
 		_x params ["_follower", "_before"];
 		if (currentCommand _unit == "STOP" || { !local _unit } || { !alive _unit }) exitWith {};
-		if (group _follower == group _unit && { formLeader _follower == _unit }
+		// Arma can change formLeader inside the initiator's doMove even
+		// when the follower still has exactly the same formation order.
+		if (group _follower == group _unit
 			&& { [_follower, _before, true] call bcombat_fnc_order_intact }
 			&& { [_follower] call bcombat_fnc_in_formation }
 			&& { [_follower] call bcombat_fnc_can_search }) then {
