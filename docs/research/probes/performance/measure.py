@@ -54,7 +54,7 @@ def check_sites(rows, scene, n, objects):
     return before, after
 
 
-def mission(path):
+def setup(path):
     path = Path(path)
     obs, = ledger(path.with_suffix(".jsonl"))
     quiet(obs)
@@ -93,6 +93,18 @@ def mission(path):
     labels, = single(rows, "meters")
     registered = PHASES + CHILDREN if meter == "deep" else PHASES if meter in ("counts", "split") else ()
     assert labels == ["bcombat_fnc_" + name for name in registered], labels
+    return obs,meta,rows,before,after,dispatch,clock,registered
+
+
+def mission(path):
+    path = Path(path)
+    obs, meta, rows, before, after, dispatch, clock, registered = setup(path)
+    mode, case, window, cycles, hc = meta["params"]
+    scene, size, meter, pace = case.split("_")
+    assert pace in ("sync", "spread"), "Use pacing.py for clock diagnostics"
+    size = int(size)
+    solve = scene.startswith("m")
+    objects = int(scene[1:]) if solve else (16 if scene == "dense" else int(scene != "open"))
     first, start, total, (last, stop, elapsed), slow, shots, actors, scheduled = single(rows, "run")
     assert not scheduled and actors == size*2 and shots == 0 and 0 < elapsed <= window*1000 and stop > start
     assert last - first == total == 4*cycles

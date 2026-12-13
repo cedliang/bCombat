@@ -4,12 +4,14 @@ private _tokens = _case splitString "_";
 if (count _tokens != 4) exitWith { false };
 _tokens params ["_scene", "_size", "_meter", "_pace"];
 private _width = parseNumber _size;
+private _clocks = _pace in ["periodic","irregular","even"];
+if (_clocks && { _scene != "m16" || !(_width in [4,8]) || !(_meter in ["plain","idle"]) }) exitWith { false };
 private _dense = _scene == "dense";
 private _solve = _scene in ["m0", "m1", "m4", "m8", "m16", "m24"];
 if (
 	!(_solve || _dense || _scene in ["shelter", "fight", "open", "runner"]) || !(_width in [1,2,4,8,12,16])
 	|| !(_meter in ["idle", "bare", "plain", "counts", "split", "deep"])
-	|| !(_pace in ["sync", "spread"]) || { _pace == "spread" && { _width mod 4 != 0 } }
+	|| !(_clocks || _pace in ["sync", "spread"]) || { _pace == "spread" && { _width mod 4 != 0 } }
 	|| { _width > 4 && { _dense || _scene in ["m8","m16","m24"] } && {
 		!(_width == 8 && { _dense || _scene == "m16" } && { _meter in ["plain","split"] })
 	} }
@@ -25,6 +27,9 @@ if (_solve) then {
 };
 BCP_meter = _meter;
 BCP_groups = [[], [], [], []];
+BCP_irregular = _pace == "irregular";
+BCP_pattern = [0,3,2,2,1,3,0,1,0,0,3,1,2];
+BCP_edges = [];
 BCP_run = [bcombat_fnc_evasive_cover, BCP_solve] select _solve;
 if (_meter == "idle") then { BCP_run = { "idle" } };
 BCP_recording = false;
@@ -85,7 +90,7 @@ for "_i" from 0 to (_width - 1) do {
 	} else {
 		[_a,_b,true,true,-1,"incoming fire",_pass]
 	};
-	(BCP_groups select ([0, _i mod 4] select (_pace == "spread"))) pushBack _job;
+	(BCP_groups select ([0, _i mod 4] select (_pace in ["spread","even"]))) pushBack _job;
 };
 if (_actors findIf { !([_x,8] call BCT_waitUnitInit) } >= 0) exitWith { false };
 sleep 0.6;
@@ -149,7 +154,11 @@ call BCP_install;
 ["meters", BCP_saved apply { _x select 0 }] call BCR_log;
 private _deadline = diag_tickTime + _window;
 BCP_runner = _scene == "runner";
-private _handler = addMissionEventHandler ["EachFrame", { call BCP_each }];
+private _handler = if (_clocks) then {
+	addMissionEventHandler ["EachFrame", { call BCP_boundaries }]
+} else {
+	addMissionEventHandler ["EachFrame", { call BCP_each }]
+};
 waitUntil { sleep 0.01; BCP_done || { diag_tickTime >= _deadline } };
 removeMissionEventHandler ["EachFrame",_handler];
 call BCP_remove;
@@ -171,6 +180,7 @@ if (_solve) then {
 	bcombat_allow_halt_cover = _allowHalt;
 };
 { (["frame"] + _x) call BCR_log } forEach BCP_rows;
+{ (["edge"] + _x) call BCR_log } forEach BCP_edges;
 { if (_x isNotEqualTo []) then { ["bare",_forEachIndex,_x] call BCR_log } } forEach BCP_bare;
 [_actors] call BCT_cleanup;
 { deleteVehicle _x } forEach _walls;

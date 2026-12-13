@@ -19,7 +19,13 @@ BCP_each = {
 		};
 	};
 	BCP_index = _index + 1;
-	private _jobs = BCP_groups select (_index mod 4);
+	private _phase = _index mod 4;
+	if (BCP_irregular) then {
+		private _block = floor (_index / 4);
+		private _due = BCP_pattern select (_block mod count BCP_pattern);
+		_phase = parseNumber (_phase != _due);
+	};
+	private _jobs = BCP_groups select _phase;
 	// Match the stock runner's one initial cue, immediately before dispatch.
 	if (BCP_runner && { _index < 4 }) then {
 		{ (_x select 0) setVelocity [0,-4,0] } forEach _jobs;
@@ -53,4 +59,17 @@ BCP_each = {
 	BCP_rows pushBack [_frame, time, 1000 * (_tick - BCP_wallStart), 1000 * diag_deltaTime,
 		_ms, _out, _counts, _costs, _detail, diag_frameNo - _frame];
 	if (BCP_slow >= 3) then { BCP_done = true };
+};
+
+// Independent clock study. Bracket the driver, including nominally quiet callbacks.
+BCP_boundaries = {
+	private _edgeEntry = diag_tickTime;
+	if (BCP_done) exitWith {};
+	private _edgeFrame = diag_frameNo;
+	private _edgeDelta = diag_deltaTime;
+	private _edgeSim = time;
+	call BCP_each;
+	private _edgeExit = diag_tickTime;
+	BCP_edges pushBack [_edgeFrame,diag_frameNo,_edgeSim,time,1000 * (_edgeEntry - BCP_wallStart),
+		1000 * (_edgeExit - BCP_wallStart),1000 * _edgeDelta,1000 * diag_deltaTime];
 };

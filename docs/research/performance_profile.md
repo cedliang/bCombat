@@ -1,8 +1,12 @@
 # Performance in busy frames
 
-[Research queue](README.md) · In progress, 14 December 2026 · v1.25 `527e4d9` · [Cost measurement](../decision_roadmap.md#4-supporting-work)
+[Research queue](README.md) · Complete, 14 December 2026 · v1.25 `527e4d9` · [Cost measurement](../decision_roadmap.md#4-supporting-work)
 
-**Preliminary.** Primary series and full adapter checked. One timing field needs a separate diagnostic.
+## Answer
+
+**Count fresh collections and time the first batch.** In the protected scene, every accepted Stay built a new situation but only one in eight ranked, with no collection. In a fresh 16-wall comparison, collection took a median 86% of measured time. Eight concurrent first responses through the full adapter took 34–37 ms even though the 95th percentile over the whole burst was 2–3 ms. The next callback came 37–40 ms later. [The measured peak](#does-a-dense-first-response-really-cost-that-much) justifies profiling candidate construction before increasing a route budget. How often a real mission generates such a peak remains unknown.
+
+**Measure elapsed time directly.** In this dedicated-server callback, [the engine delta](#which-interval-matches) could be zero while simulation time advanced 33 ms. It closely tracked an earlier interval between ends of measured work. Confidence is high in these workload and timing counterexamples on this host. The measurements are wall time under controlled demand. They do not establish a general CPU budget, a safe delay or a movement defect.
 
 ## Decision and hypotheses
 
@@ -208,6 +212,54 @@ The [owner log](../../addons/main/lib/owner.sqf) contained one request and one d
 
 The first four-subject comparison is suggestive. Differences were smaller at eight, and pace also changes the simulation frame, clock phase, ordering and actor state at first request. Later maintenance was active. In 143/144 cases the actor had a halt retry time at the closing check. No other movement request appeared in these short logs. These are related actors per process and exploratory endpoints. No claim of a mechanical cause or benefit from delaying reactions. A gameplay trial would need independently rotated actor order and phase, checked deadlines and an outcome measure as well as timing.
 
-## Resume
+## What does a frame reading time?
 
-Primary and full-adapter series completed with the dense extension to `cf2980c`. In a separate eight-subject repeated-comparison check, spread passed (`1fedba16`), but sync (`8bc05735`) failed the reader because `diag_deltaTime` was zero on 11 frames despite advancing time and callback starts. No timing comparison admitted for that pair. Check whether the field follows an earlier interval between callback exits, including under irregular cadence, using separate timestamps at entry and exit. Keep the positive-field rule on the original cost series.
+### Counterexample and control
+
+Two more missions at `cf2980c` with the dense extension. `m16_8_plain_spread` (`1fedba16`) passed the original gate. `m16_8_plain_sync` (`8bc05735`) failed because `diag_deltaTime` was zero on 11 frames despite advancing callback starts and simulation time. Do not use the pair for a cost estimate. The reader still rejects zero in the original series. In the earlier four-subject synchronized comparison the same field could alternate near 50 and 16 ms while callbacks started 33–34 ms apart. This called for a separate test.
+
+Hypotheses include the last interval between starts, elapsed simulation time, an interval ending after callback work or an earlier version of one of those. Regular work makes some predictions nearly identical. Vary the work **within** the callback. Move the heavy batch among the four frames, keep the same total and compare entry and exit times directly. In a separate arm, distribute it evenly. Keep zero in the field as an outcome. Require both independent clocks to advance.
+
+Checkout `f7c6c66` plus the clock fixture here. Use this [diagnostic reader](probes/performance/pacing.py) for these cases. Keep the ledger and log stems paired.
+
+```sh
+python3 "$p/run.py" performance --mode detail --case m16_8_plain_irregular --cycles 48 --window 25 --timeout 130 --log "$d/timing.rpt" --ledger "$d/timing.jsonl"
+python3 "$p/records.py" "$d/timing.rpt"
+python3 "$p/performance/pacing.py" "$d/timing.rpt"
+```
+
+All cases use `m16`, four or eight subjects, plain or idle as marked. Periodic means every fourth frame beginning with the first. Irregular means one per four at successive zero-based offsets `0 3 2 2 1 3 0 1 0 0 3 1 2` repeated, including two batches in succession at some boundaries. Even means two subjects every frame. The [driver](probes/performance/driver.sqf) records frame number, simulation time, wall tick and delta at entry and exit of the measured callback body. The field agreed before, inside and after every sampled batch. Distinct frame numbers without gaps, increasing starts and simulation time, no interval overlap. No script errors or new diagnostics. All 15/15 fresh missions passed the separate controls. One slot each, 3.27–4.04% host non-idle.
+
+### Which interval matches?
+
+Let `E[n]` and `X[n]` be the measured entry and exit ticks in milliseconds for callback n. Compare the engine field in milliseconds at n to `E[n]-E[n-1]`, `X[n]-X[n-1]` and **`X[n-1]-X[n-2]`**. Also compare the last simulation interval and the previous entry and simulation intervals. Each mission supplies 193 boundaries for 192 intervals, including the completion callback. Drop the first two readings for every predictor. The following errors are ranges of per-mission mean absolute errors over 191 comparisons. Entry and field ranges are across observations.
+
+| Work and cadence | Missions | Entry interval ms | Field ms | Zero readings | Latest entry error ms | Latest exit error ms | Previous exit error ms |
+| --- | ---: | --- | --- | ---: | --- | --- | --- |
+| 4 idle irregular | 2 | 32–35 | 31–36 | 0 | 0.46–0.54 | 0.46–0.54 | 0.32–0.37 |
+| 4 plain periodic | 2 | 32–35 | 15–51 | 0 | 8.42–8.45 | 16.46–16.58 | 0.30–0.36 |
+| 4 plain irregular | 2 | 31–35 | 15–52 | 0 | 7.97–8.01 | 15.39–15.52 | 0.35–0.36 |
+| 8 plain periodic | 3 | 32–37 | 0–71 | 12 | 16.33–16.41 | 32.31–32.96 | 0.42–0.53 |
+| 8 plain irregular | 3 | 32–37 | 0–70 | 8 | 15.02–15.09 | 29.59–30.30 | 0.43–0.49 |
+| 8 plain even | 3 | 31–35 | 31–36 | 0 | 0.62–0.73 | 0.76–0.84 | 0.38–0.40 |
+
+The prior entry predictor and both simulation predictors also missed by over 7.7 ms on average in each uneven plain case. By contrast, the previous exit error had a 95th percentile around 1 ms in every case. Example from `3b856b86`, rounded to milliseconds. Frame 218 ran the eight comparisons.
+
+| Frame | Simulation s | Entry ms | Exit ms | Field ms |
+| ---: | ---: | ---: | ---: | ---: |
+| 218 | 4.377 | 536 | 568 | 34 |
+| 219 | 4.411 | 569 | 569 | 66 |
+| 220 | 4.444 | 602 | 602 | 0 |
+| 221 | 4.478 | 636 | 636 | 34 |
+
+All 20 zeros across five missions coincided with a 33–34 ms advance in simulation time. Eight repeated periodic comparisons still took a measurable toll on pacing. The median entry interval after a loaded callback was 34–35 ms across processes versus 33 ms after the quiet ones. The 192-interval windows took 6.426–6.481 s against 6.381–6.393 s for even distribution. The field's excursions to 0 and 71 ms greatly exceed those changes.
+
+High confidence that this field can misrepresent elapsed time between successive starts of this observer. The earlier exit interval is a strong empirical predictor. The observations do not expose the engine's internal timestamp location or specify behavior on other builds, clients or scheduler phases. [Direct hop](../../addons/main/lib/hop.sqf) uses a clipped delta for braking and turning. Before relying on it for motion integration under uneven work, sample time at the actual consumer and compare displacement and turn increments against matched commands with an even load. No hop was tested here.
+
+## Implications and limits
+
+- **Measure at the decision site.** For the sheltered path distinguish checks before reuse from a true re-ranking. For dense reactions preserve the number of *new* collections, the heaviest batch and its frequency. Across these probes, whole-window frame rate and even a busy-batch 95th percentile can miss the initial peak.
+- **Try a falsification before widening the solver.** Hold the same 16-wall object count and actor positions. Rotate the walls or replace some with short obstacles so that the number of viable slots changes. Count outdoor calls, rejected slots, position and protection checks and finalists, then repeat without inner timers. If pool time follows only queries or ranking while those checks change, revise the slot-work explanation. A real town with buildings and native terrain objects is a separate test. Profiling a more representative mix of events is needed before prioritizing an optimization.
+- **Preserve action timing as an outcome.** Compare first responses, late responses and dropped work separately if scheduling changes are trialled. Local timing measurements alone do not justify delaying a reaction or sharing perceived geometry among actors. No claims about the whole maintenance loop, overall game CPU load, clients, HC or real terrain. No production changes.
+
+Across the study, 136 fresh dedicated missions were attempted. There were two admitted stock missions, four preliminary adapter controls, 83 primary probes, 24 dense adapter probes, one usable unpaired comparison control and 15 clock diagnostics. Seven were set aside as documented. The core, dense and clock series answer different questions. Do not combine their intervals as one sample.
