@@ -169,7 +169,7 @@ private _lost = {
 			// First observed smoke task, including admissions after the opener.
 			// The executor can already have paused the unit at this sample.
 			if (_live && { !("atMove" in _st) } && { ([_u] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_throw" }) then {
-				private _args = (_u getVariable "bcombat_task") select 3;
+				private _args = (_u getVariable ["bcombat_task",[]]) param [3,[]];
 				if ((_args param [1,""]) == "smoke") then {
 					private _order = (_args param [3,[]]) param [2,[]];
 					private _cmd = _order param [2,currentCommand _u];
