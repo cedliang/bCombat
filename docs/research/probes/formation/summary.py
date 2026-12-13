@@ -70,6 +70,38 @@ def wait_readings(xs):
               "plan to slot",span(dist(s.plan,s.slot) for s in moving if s.plan and s.slot))
 
 
+def waypoint_change(leaders):
+    """The index can already equal that of a waypoint which has yet to be added."""
+    transitions = Counter()
+    duration, delay = [], []
+    for a in leaders:
+        before = a["approach"][-1]
+        issue, later = a["restart"][:2]
+        def fields(s):
+            return s.waypoint,s.command,s.mode,s.ready
+        matched = bool(later.plan) and dist(later.plan,[0,35]) <= .01
+        transitions[fields(before),fields(issue),fields(later),matched] += 1
+        delay.append(later.t-issue.t)
+        if a["claimed"]:
+            seen = first(a["restart"],lambda s:s.command == "MOVE" and s.mode == "LEADER PLANNED"
+                         and s.plan and dist(s.plan,[0,35]) <= .01)
+            print("claimed leader",a["run"],a["site"],
+                  "release",[(e[0]-issue.t,e[4],e[5]) for e in a["log"] if e[2]=="released" and e[0]>=issue.t],
+                  "epoch at issue",issue.epoch,
+                  "first matching MOVE, epoch", (seen.t-issue.t,seen.epoch) if seen else None,
+                  "3 m north",a["progress"])
+        if before.waypoint == issue.waypoint:
+            oldest = before
+            for s in reversed(a["approach"]):
+                if s.waypoint != issue.waypoint:
+                    break
+                oldest = s
+            duration.append(issue.t-oldest.t)
+    print("leader index, command, mode, ready before / at / after issue, plan matches after",dict(transitions))
+    print("index unchanged",len(duration),"seconds observed before",span(duration),
+          "seconds to next observation",span(delay))
+
+
 def indicators(xs):
     rows = [s for a in xs for s in a["samples"]]
     waits = [(a,p) for a in xs for p in a["pauses"] if p["later"]]
@@ -94,6 +126,39 @@ def indicators(xs):
     print("pre-order postures",dict(Counter(s.stance for s in final)),
           "final plan distance",span(dist(s.plan,s.pos) for s in final if s.plan))
     print("owner events",dict(Counter((x[2],x[3],x[4]) for a in xs for x in a["log"])))
+
+
+def request_lines(actors):
+    # Samples at exactly the logged time cannot establish the order within that frame.
+    def bracket(seq,t):
+        previous = first(reversed(seq),lambda s:s.t<t)
+        later = first(seq,lambda s:s.t>t)
+        sides = (previous,later)
+        rays = tuple((s.torso,s.eye) if s else None for s in sides)
+        gaps = [abs(s.t-t) for s in sides if s]
+        return rays,gaps
+    inputs,outputs = Counter(),Counter()
+    delays = []
+    for a in actors:
+        events = [e for e in a["log"] if e[1]=="cover" and e[3]=="halt"]
+        for i,e in enumerate(events):
+            if e[2]!="requested":
+                continue
+            seq = a["samples"]
+            rays,gaps = bracket(seq,e[0])
+            recent = [s for s in seq if e[0]-2 <= s.t < e[0]]
+            inputs[rays,any(s.wall for s in recent) if recent else None] += 1
+            delays.extend(gaps)
+            end = first(events[i+1:],lambda h:h[2] in ("holding","abandoned","released","requested"))
+            if end and end[2]!="requested":
+                rays,gaps = bracket(seq,end[0])
+                outputs[end[2],rays] += 1
+                delays.extend(gaps)
+            else:
+                outputs["unresolved",None] += 1
+    if inputs:
+        print("halt request, before/after rays and any both in prior 2 s",dict(inputs))
+        print("first outcome and before/after rays",dict(outputs),"absolute time gaps",span(delays))
 
 
 def release(runs):
@@ -133,6 +198,8 @@ def show(rs):
         print(key, "missions", [(r["run"],r["case"][-1]) for r in missions])
         actors = [a for r in missions for a in describe(r)]
         release(missions)
+        request_lines(actors)
+        waypoint_change([a for a in actors if not a["member"]])
         for member in (False,True):
             print("all members" if member else "all leaders")
             indicators([a for a in actors if a["member"]==member])
@@ -150,6 +217,13 @@ def show(rs):
                     late = [s for a in xs for s in a["late"]]
                     print("late samples",len(late),"both",sum(s.wall for s in late),
                           "one",sum((s.eye == 1) != (s.torso == 1) for s in late))
+                    for a in xs:
+                        if member and not a["claim"] and all(
+                            s.alias and s.formation_leader == s.form_leader == a["actor"] for s in a["late"]
+                        ):
+                            print("unclaimed member at own point throughout late window",a["run"],a["actor"],
+                                  "owner entries",len(a["log"]),"command, ready, mode, both",
+                                  dict(Counter((s.command,s.ready,s.mode,s.wall) for s in a["late"])))
                 print("end within 20 m of leader",sum(a["samples"][-1].gap<=20 for a in xs),
                       "late self points",sum(a["approach"][-1].alias for a in xs))
                 for name in ("departure","progress","gain20","regroup","max_gap","slot_gap","end_gap"):

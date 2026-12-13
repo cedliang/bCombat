@@ -14,10 +14,10 @@ Independent investigations that can run alongside the [decision roadmap](../deci
 | 4 | [Unstuck ablation](unstuck_ablation.md) | Does legacy movement recovery help more often than it interrupts valid plans? | Complete |
 | 5 | [Benchmark reliability](benchmark_reliability.md) | Which outcomes repeat, and how much variation does the harness introduce? | Complete |
 | 6 | [Performance profile](performance_profile.md) | Which calls dominate busy frames as the mission grows? | Complete |
-| 7 | [Native formation](native_formation.md) | Where does native behaviour already meet our goals? | In progress |
+| 7 | [Native formation](native_formation.md) | Where does native behaviour already meet our goals? | Complete |
 | Independent | [Utility AI literature](utility_ai_literature.md) | Which published decision techniques merit a controlled trial? | Complete |
 
-The literature review needs no game server. Prefer it when the test host is occupied and the assignment allows a second topic. Treat the queue as suggestions, not instructions to run every study.
+The initial v1.25 series is complete. Each report opens with its findings and limits. The [fixture index](probes/README.md#choose-a-fixture) links to the reproduction instructions. Recheck a result when the engine, fixture or relevant mod code changes.
 
 ## Work from a fixed baseline
 
@@ -41,4 +41,4 @@ The literature review needs no game server. Prefer it when the test host is occu
 4. **Stop.** End when the brief's question is answered to the stated scope or further runs cannot distinguish the alternatives. On a blocker, record the missing capability and the smallest next check. Persistent work should not loop on unchanged inputs.
 5. **Hand off.** Keep one current resume note in the report with the last verified result, commands, pending work and next action. On closure, lead with the answer, confidence, limits and one implication. Update the queue to Complete, Inconclusive or Blocked and mark the next queued study Ready if appropriate. Keep negative results. Leave behavioural proposals and adoption decisions to the implementation plan.
 
-Keep the queue short. Cite a report by path and section from a later plan. Recheck findings when the engine, fixture or relevant mod code changes. A focused probe establishes only the behaviour it exercised. Production and harness changes still follow the normal verification workflow.
+Keep the queue short. Cite a report by path and section from a later plan. A focused probe establishes only the behaviour it exercised. Production and harness changes still follow the normal verification workflow.

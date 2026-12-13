@@ -118,8 +118,10 @@ def observations(frames,member,lookback=10,*,minimum=3):
         def revised(subject):
             return min((fitted(team,member,subject,q.plan),m) for m,team in enumerate(history[:2]))
         error2,frame = revised(via)
+        # Timing control using the two oldest observations in the same eligible history.
+        earlier = min(fitted(team,member,via,q.plan) for team in history[-2:])
         yield dict(i=i,actor=member,residual=residual,lag=lag,
-                   fit=error2,frame=frame,other=revised(member)[0],group=revised(0)[0],
+                   fit=error2,frame=frame,earlier=earlier,other=revised(member)[0],group=revised(0)[0],
                    advance=dist(q.plan,q.slot),
                    now=error(history[0],via,5),self=best(member,5)[0],leader=best(0,5)[0],
                    four=best(via,4)[0],six=best(via,6)[0],slot=best(via,0)[0])
@@ -141,6 +143,7 @@ def brief(r):
         print("near slot with far plan",len(still),"max distance",max((dist(q.pos,q.plan) for q in still),default=0))
         print("revised",dict(Counter(s["frame"] for s in obs if s["fit"]<.01)),
               "self",sum(s["other"]<.01 for s in obs),"leader",sum(s["group"]<.01 for s in obs),
+              "oldest pair",sum(s["earlier"]<.01 for s in obs),
               "all offsets",sum(s["fit"]<.01 for s in broad),"/",len(broad))
 
 

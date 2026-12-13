@@ -158,6 +158,8 @@ An ownership decision can be correct under its policy even if it differs from wh
 
 The [later reliability study](benchmark_reliability.md#controller-observations) captured 55 consecutive live cover decisions with a plan matching the requested point as distance increased by 22.54 m. It also distinguished a second controller retry from the single retry visible in the stock log.
 
+For [followers travelling in WEDGE](native_formation.md#contact-behaviour-and-placement-controls), even WAIT with ready true, an empty command and `DoNotPlanFormation` occurred at speed. An [expected point](native_formation.md#why-the-plan-can-differ-from-the-slot) could project far beyond the current slot. [Repeating a correct leader destination](native_formation.md#is-the-command-itself-sufficient) could immediately change the other members' formation leadership.
+
 **Implication.** For later decisions, preserve the intended goal and issuer. Observe plan mode and point over time, travel and closest approach, claim transitions, external orders and the owner's reason separately. An unexplained plan change is evidence for reassessment, with no implied permission to override it. A mission STOP still takes precedence even when a lower-level action could move the unit. The observations support distinct outcomes for a visited goal, a stable short stop, an unstarted or delayed request, an interrupted request and an unresolved route. They do not establish a universal grace period, retry rule or arrival radius.
 
 ## Reproduction
