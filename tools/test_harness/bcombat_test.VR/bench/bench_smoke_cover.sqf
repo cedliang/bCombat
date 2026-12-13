@@ -23,7 +23,9 @@ private _scenarios = [
 	["live_move", 25, 2, true],
 	["live_move_off", 25, 2, false],
 	["live_damage", 25, 2, true],
-	["live_damage_off", 25, 2, false]
+	["live_damage_off", 25, 2, false],
+	["late", 20, 2, true],
+	["late_off", 20, 2, false]
 ];
 private _lost = {
 	params ["_from","_to"];
@@ -38,6 +40,9 @@ private _lost = {
 	private _case = (_name splitString "_") select 0;
 	private _live = _case == "live";
 	private _damage = "damage" in _name;
+	// Isolate the late benefit. Use a non-firing subject, one live opponent
+	// and an identical eight-second invulnerable lead-in in both arms.
+	private _late = _case == "late";
 	private _walk = "move" in _name;
 	bcombat_allow_smoke_grenades = _enabled;
 	bcombat_allow_cover = _case != "cover";
@@ -79,11 +84,11 @@ private _lost = {
 			_x addEventHandler ["Suppressed", { private _man = _this select 0; _man setVariable ["BCB_passes",1+(_man getVariable ["BCB_passes",0])]; }];
 		} forEach _objects;
 		_v setDir 180;
-		if (_damage) then {
+		if (_damage || _late) then {
 			// Isolate the defender's screen. The invulnerable controls cannot report hits.
 			{ _v removeMagazines _x; } forEach ((magazines _v) select { isThrowable _x });
 		};
-		if (!_live) then { [_v] call BCB_prepUnarmed; _v disableAI "ALL"; };
+		if (!_live && { !_late }) then { [_v] call BCB_prepUnarmed; _v disableAI "ALL"; };
 		if (_case in ["open","screened","throttled","replace","protected"]) then {
 			private _offset = [[22,0,0],[0,1,0]] select (_case == "protected");
 			private _wall = createVehicle ["Land_Stone_8m_F",_base vectorAdd _offset,[],0,"CAN_COLLIDE"];
@@ -122,6 +127,12 @@ private _lost = {
 				if (!_live) then {
 					[(_st get "inventory") == 1, "scripted smoke load"] call BCT_assertTrue;
 					_u setVariable ["bcombat_suppression_level",100];
+					if (_late) then {
+						doStop _u;
+						_v disableAI "PATH";
+						_v reveal [_u,4];
+						(group _v) setCombatMode "YELLOW";
+					};
 				} else {
 					if (_damage) then { _u allowDamage true; _v allowDamage true; };
 					_v reveal [_u,4];
@@ -154,6 +165,10 @@ private _lost = {
 			if (!isNull _mate && { _mateDue } && { _t >= 0.25 }) then {
 				_mate setVariable ["bcombat_suppression_level",100];
 				[_mate,_v] call BCB_closePass;
+			};
+			if (_late && { _t >= 8 } && { !("earlyShots" in _st) }) then {
+				_st set ["earlyShots",_v getVariable ["BCB_rounds",0]];
+				_u allowDamage true;
 			};
 			if (!alive _u || { !alive _v }) then {
 				_st getOrDefault ["contactEnd",_t,true];
@@ -189,7 +204,14 @@ private _lost = {
 	{
 		_x params ["_u","_v","_base","_objects","_mate","_st"];
 		private _release = _u getVariable ["BCB_release",-1];
+		private _log = [_u] call BCT_ownerEntries;
 		private _pairs = [
+			["launches",{ (_x select 1) == "cover" && { (_x select 2) == "moving" } } count _log],
+			["arrivals",{ (_x select 1) == "cover" && { (_x select 2) in ["arrived","holding"] } } count _log],
+			["windups",{ (_x select 1) == "smoke" && { (_x select 2) == "windup" } } count _log],
+			["issued",{ (_x select 1) == "smoke" && { (_x select 2) == "command" } } count _log],
+			["matched",{ (_x select 1) == "smoke" && { (_x select 2) == "fired" } } count _log],
+			["earlyShots",_st getOrDefault ["earlyShots","na"]],
 			["endpoint",_st get "endpoint"], ["noNote",[0,1] select ((_st get "choice") == "none")],
 			["mismatch",[0,1] select ((_st get "choice") != "none" && {
 				(((_st get "choice")=="cover") != ((_st get "move")==1)) || { (((_st get "choice")=="smoke") != ((_st get "throw")==1)) }
