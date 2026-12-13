@@ -39,11 +39,7 @@ def mission(path):
     assert worker["tests"]==worker["passed"]==["test_probe"] and not worker["failed"]
     mode,case,window,cycles,hc = meta["params"]
     assert mode in ("native","normal","detail") and case in GOALS and not hc and cycles==1 and 15<=window<=60
-    text = path.read_text()
     native = mode=="native"
-    version = '["Arma 3","Arma3",222,154089,"Stable",' + str(not native).lower() + ',"Linux","x64"'
-    assert text.count("[BCR CONFIG] ")==1 and "[BCR CONFIG] "+version in text
-    assert (" | - | [] | " if native else r" | x\bcombat\addons\main\fsm\danger.fsm | [3,20,0,261124] | 1.25") in text
     assert rows[0][-1]==([] if native else ["true"]*4+["-1" if mode=="detail" else "1250","[]"])
     assert rows[1][0]=="roster"
     controls = []

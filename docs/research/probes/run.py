@@ -1,6 +1,7 @@
 """One isolated VR mission, or an unmodified focused suite / A/A via the release harness."""
 import argparse
 from contextlib import nullcontext
+from functools import partial
 import hashlib
 import json
 from pathlib import Path
@@ -15,16 +16,17 @@ from unittest.mock import patch
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2] / "tools"))
 import run_tests as harness
+from records import expected_engine, read
 
 BASE = "527e4d9"
 
 
-def start_read_only(argv, **kwargs):
+def start_read_only(argv, *, volume, **kwargs):
     """Keep admission, deadlines, cleanup and verdicts in the harness. Only adjust our container."""
     if argv[:2] != ["docker", "run"]:
         raise RuntimeError(f"Unexpected launch {argv[:2]}")
     args = list(argv)
-    index = args.index(f"{harness.DEFAULT_VOLUME}:/arma3/server")
+    index = args.index(f"{volume}:/arma3/server")
     args[index] += ":ro"
     args[2:2] = ["--pull=never", "--network=none"]
     return subprocess.Popen(args, **kwargs)
@@ -72,6 +74,7 @@ def probe(args):
     for name, blob in sorted(files.items()):
         digest.update(name.encode() + b"\0" + blob)
     meta = dict(topic=args.topic, params=params, overlays=digest.hexdigest(),
+                expected_engine=expected_engine(), volume=args.volume, image=args.image,
                 baseline=harness._git("rev-parse", BASE), checkout=harness._git("rev-parse", "HEAD"))
     print(f"Log {log}\n{meta}", flush=True)
     with tempfile.TemporaryDirectory(prefix="bcombat-research-") as temp:
@@ -90,7 +93,9 @@ def probe(args):
     report = harness.merge_reports([result], expected_tests=spec.tests)
     ok = report.is_success() and report.passed == spec.tests and not report.skipped
     print(f"{result.elapsed:.2f}s, boot {result.boot_seconds}, {len(report.script_errors)} RPT errors")
-    if not ok:
+    if ok:
+        read(log)  # Keep the raw log if the mounted build differs from the expected one.
+    else:
         print(report)
         print("".join(result.captured_lines[-12:]))
     return int(not ok)
@@ -104,6 +109,7 @@ def main():
     parser.add_argument("--window", type=float, default=12)
     parser.add_argument("--cycles", type=int, default=1)
     parser.add_argument("--hc", action="store_true")
+    parser.add_argument("--volume", default=harness.DEFAULT_VOLUME, help="existing named game volume, mounted read-only")
     parser.add_argument("--log", type=Path)
     parser.add_argument("--ledger", type=Path, help="save serial worker timing and host observations as JSONL")
     parser.add_argument("--timeout", type=int, default=180)
@@ -114,7 +120,8 @@ def main():
         parser.error("invalid topic or case")
     if not (0 < args.window <= 600 and 1 <= args.cycles <= 50 and 0 < args.timeout <= 3600):
         parser.error("invalid window, cycles or timeout")
-    args.volume = harness.DEFAULT_VOLUME
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]+", args.volume):
+        parser.error("expected a named Docker volume")
     args.image = harness.DEFAULT_IMAGE
     args.jobs = "1"
     args.verbose = False
@@ -126,7 +133,7 @@ def main():
         parser.error("seeded volume missing")
     # Process-local only. Do not patch Python's subprocess module or any checkout files.
     proxy = SimpleNamespace(**vars(subprocess))
-    proxy.Popen = start_read_only
+    proxy.Popen = partial(start_read_only, volume=args.volume)
     ledger = nullcontext()
     if args.ledger:
         from reliability.workers import record_workers

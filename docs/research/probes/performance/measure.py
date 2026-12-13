@@ -64,8 +64,6 @@ def setup(path):
     mode, case, window, cycles, hc = meta["params"]
     assert mode == "detail" and not hc and rows[0][-1] == ["true", "true", "true", "true", "-1", "[]"]
     text = path.read_text()
-    assert '[BCR CONFIG] ["Arma 3","Arma3",222,154089,"Stable",true,"Linux","x64"' in text
-    assert 'danger.fsm | [3,20,0,261124] | 1.25' in text
     assert "debugEnable=true debugChat=false debugLevels=[0] filePatching=false" in text
     scene, size, meter, pace = case.split("_")
     size = int(size)

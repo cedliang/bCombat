@@ -9,7 +9,7 @@ from statistics import mean
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from records import diagnostics
+from records import diagnostics, verify_engine
 from run_tests import TEST_OUT_DIR, parse_rpt_log, parse_bench_rows
 
 BASE = "527e4d969801b751566ffc311f150317ab97b534"
@@ -34,7 +34,7 @@ def ledger(path):
 
 def verify(path, total=1):
     text = path.read_text()
-    assert "Arma 3 Console version 2.22.154089 x64" in text
+    verify_engine(text)
     assert text.count("VERSIONING:cba=3.20.0.261124") >= 1
     assert "[bcombat] role=DEDICATED version=1.25 config=CBA enable=true" in text
     assert text.count("[BCOMBAT_TEST] INFO bcombat_init_done=true hc1_connected=false") == 1

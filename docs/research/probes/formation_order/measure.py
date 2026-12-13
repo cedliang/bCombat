@@ -39,9 +39,7 @@ def mission(path):
     assert worker["tests"]==worker["passed"]==["test_probe"] and not worker["failed"]
     mode,case,window,cycles,hc = meta["params"]
     assert mode=="native" and case in ("orderA","orderB") and not hc and cycles==1 and 2<=window<=25
-    text = path.read_text()
-    assert text.count("[BCR CONFIG] ")==1 and '[BCR CONFIG] ["Arma 3","Arma3",222,154089,"Stable",false,"Linux","x64"' in text
-    assert " | - | [] | " in text and rows[0][-1]==[] and rows[1][0]=="roster"
+    assert rows[0][-1]==[] and rows[1][0]=="roster"
     assert len(rows)==7+16*len(MARKS)
     label,start,n,players,bad,shots = rows[2]
     assert label=="summary" and n==16 and not players and not bad and not shots

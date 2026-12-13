@@ -55,10 +55,6 @@ def mission(path):
     assert case in ("slotsA","slotsB","offsetA","offsetB","boundA","boundB")
     assert 3 <= window <= 20 and cycles == 1 and not hc
     native = mode == "native"
-    text = path.read_text()
-    version = '["Arma 3","Arma3",222,154089,"Stable",' + str(not native).lower() + ',"Linux","x64"'
-    assert text.count("[BCR CONFIG] ") == 1 and "[BCR CONFIG] " + version in text
-    assert (" | - | [] | " if native else r" | x\bcombat\addons\main\fsm\danger.fsm | [3,20,0,261124] | 1.25") in text
     if native:
         assert rows[0][-1] == []
     else:

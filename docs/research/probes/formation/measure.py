@@ -64,14 +64,10 @@ def one(rows, key):
     return row
 
 
-def config(path, rows, mode, count):
+def config(rows, mode, count):
     native = mode == "native"
     side = "[CIV]" if mode == "excluded" else "[]"
     lod = -1 if mode == "detail" else 1250
-    text = path.read_text()
-    version = '["Arma 3","Arma3",222,154089,"Stable",' + str(not native).lower() + ',"Linux","x64"'
-    assert text.count("[BCR CONFIG] ") == 1 and "[BCR CONFIG] " + version in text
-    assert (" | - | [] | " if native else r" | x\bcombat\addons\main\fsm\danger.fsm | [3,20,0,261124] | 1.25") in text
     assert rows[0][-1] == ([] if native else ["true"]*4 + [str(lod),side]), rows[0]
     assert one(rows, "settings") == [count, 0, [] if native else [True,False,1,3,lod,1250]]
     one(rows, "roster")
@@ -139,7 +135,7 @@ def mission(path, *, audit=False):
     assert (arm in ("trace","bypass")) == audit
     quiet = arm == "quiet"
     n = 8 if quiet else 10
-    config(path, rows, mode, n)
+    config(rows, mode, n)
     cohorts = sites(rows, mode, int(order == "A"), quiet, geometry)
     start, end, count, longest, bad, shots, units, peak = one(rows, "summary")
     assert not bad and not shots and units == n and window-.001 <= end-start < window+.6
