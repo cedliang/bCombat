@@ -416,7 +416,7 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 [
 	"bcombat_allow_contact_cover",
 	"CHECKBOX",
-	["Contact Cover (Experimental)", "AI-led formation members in COMBAT may take nearby cover with a clear view of a fresh enemy contact before incoming fire. Disabled by default."],
+	["Experimental: Contact Cover", "AI-led formation members in COMBAT may take nearby cover that protects their current stance and offers a clear view of a fresh enemy contact before incoming fire. Disabled by default."],
 	_catCover,
 	false,
 	1
