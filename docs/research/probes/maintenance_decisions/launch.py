@@ -90,7 +90,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("cases", nargs="+", choices=[
-        f"{scene}_{setting}_{level}" for scene in WINDOW for setting in ("on", "off")
+        f"{scene}_{setting}_{level}" for scene in WINDOW
+        for setting in (("on", "off", "neither", "haltOnly") if scene=="window" else ("on", "off"))
         for level in ("trace", "sample", "plain")
     ])
     args = parser.parse_args()

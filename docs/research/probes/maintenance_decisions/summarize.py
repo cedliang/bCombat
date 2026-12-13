@@ -8,9 +8,11 @@ from pathlib import Path
 import statistics
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from launch import BASE, WINDOW, validate
+
+# Use the same log parser as the launching harness, even from another report branch.
+sys.path.insert(0, str(Path.cwd() / "docs/research/probes"))
 from records import read
-from launch import BASE, WINDOW
 
 
 def avg(xs):
@@ -97,7 +99,13 @@ class Mission:
         self.scene, self.arm, self.mode = self.case.split("_")
         self.window = WINDOW[self.scene]
         self.config, = [r[1] for r in rows if r[0] == "config"]
-        assert self.config[:9] == [True,-1,False,True,self.arm == "on",True,1,3,6]
+        assert self.config[:9] == [True,-1,False,True,self.arm in ("on","haltOnly"),True,1,3,6]
+        actual = [r[1] for r in rows if r[0]=="observedSettings"]
+        if actual:
+            assert actual == [self.config[:5] + [self.arm not in ("neither","haltOnly")] + self.config[6:]]
+        elif self.arm not in ("on","off"):
+            raise ValueError("Missing arm settings")
+        self.warm = [r for r in rows if r[0] == "warm"]
         clock, = [r for r in rows if r[0] == "clock"]
         _, self.t0, elapsed, count, nrows, foreign, polls, peak = clock
         assert self.window <= elapsed < self.window + 1 and foreign == 0
@@ -234,3 +242,267 @@ def groups(actors):
                delayed=sum(r["release"] is not None and r["moved"] is not None
                            and r["moved"]-r["release"] >= 3 for r in stats))
     return out
+
+
+def context(choice):
+    command = choice.v[0][0]
+    if command == "STOP":
+        return "owned" if choice.v[1][2] else "external"
+    if command == "ATTACK":
+        return "attackOwned" if choice.v[1][2] else "attack"
+    if command == "" and not choice.v[1][2] and choice.v[3] < .5 and not choice.v[1][0]:
+        return "free"
+    return "other"
+
+
+def sweeps(a):
+    # There is one opportunity per soldier per real tick. Reject changes between inputs and dispatch.
+    multi = defaultdict(dict)
+    for event in a.events:
+        if event.tag in ("enter","before","choice","halt","searched","epoch","offer","attempt","opening","peek","initiative"):
+            assert event.tag not in multi[event.sweep]
+            multi[event.sweep][event.tag] = event
+    last_empty = last_no_move = None
+    for tick, block in multi.items():
+        pre, c, offer, h, action, attempt, opening, peek = (
+            block.get(k) for k in ("before","choice","offer","halt","initiative","attempt","opening","peek"))
+        row = dict(i=a.i, sweep=tick, partial=not all([pre,c,h,action]))
+        if row["partial"]:
+            yield row
+            continue
+        pred = c.v[16]
+        unknown = pred[0].startswith("unknown")
+        launched = h.v[0] == "move"
+        searched = "searched" in block
+        known = pred[0] == "attempt"
+        segment = [e for e in a.events if e.sweep == tick]
+        requests = [e for e in segment[segment.index(c):segment.index(action)] if e.tag == "task" and e.v[1] == 0]
+        issued = [e for e in segment[segment.index(pre):segment.index(c)] if e.tag == "issued"]
+        row.update(t=c.t, context=context(c), held=c.v[1][2], busy=bool(c.v[1][0]),
+                   idle=c.v[19], cause=pred[0], unknown=unknown, released=pre.v[5], earlier=bool(issued),
+                   moveGuard=c.v[9], epoch="epoch" in block, settled=block.get("epoch") and block["epoch"].v[0],
+                   searched=searched, halt=launched, requested=bool(offer) or launched, attempt=bool(attempt),
+                   ini=action.v[0], requests=len(requests), accepted=sum(r.v[5] for r in requests))
+        if last_no_move:
+            # An otherwise interesting next sweep can still be inside a timer. No destination is imputed.
+            row["retry"] = (c.v[13] == last_no_move.v[0] and c.t - last_no_move.t < 11.9
+                            and c.v[9] and not c.v[1][2] and not c.v[1][0] and c.v[3]<.5)
+        if last_empty and pred[0] == "clock" and c.v[14] and c.v[14][0] == last_empty.v[0][0]:
+            now = last_empty.v[0][0] + c.t - last_empty.t
+            row["backoff"] = now - c.v[15] > last_empty.v[2] + .01 and now-c.v[14][0] > last_empty.v[2]+.01
+        if attempt:
+            last_empty = attempt if not action.v[0] else None
+        if searched:
+            last_no_move = None if launched else block["searched"]
+            row["noSpot"] = not bool(block["searched"].v[4])
+            row["filtered"] = not row["noSpot"] and not offer and not launched
+        if launched and not offer:
+            row["unclear"] = True
+        if offer:
+            snapshots = (pre,c,offer)
+            def option(e):
+                p = e.v[16]
+                return p[:7] if p[0]=="attempt" else p
+            stable = all(option(e) == option(c) and e.v[0][:2] == c.v[0][:2] and e.v[1] == c.v[1]
+                         and e.v[4:7] == c.v[4:7] and dist(e.v[2],c.v[2]) < .3 for e in snapshots)
+            changed = any(pre.frame <= e.frame <= offer.frame for e in a.shots + a.by["issued"])
+            changed |= any(e.tag in ("transition","task") for e in segment[segment.index(pre):segment.index(offer)])
+            issued_task = first(requests,lambda e:e.v[0]=="bcombat_fnc_task_move_to_cover")
+            changed |= not issued_task or issued_task.v[4] != offer.v[1] or issued_task.v[2] != offer.v[6]
+            clean = stable and not changed and not unknown and not pre.v[5] and not issued
+            row.update(unclear=not clean, frameSpan=offer.frame-pre.frame, sameFrame=offer.frame==pre.frame,
+                       conflict=clean and known and pred[6] in ("fire","suppress"),
+                       direct=clean and known and pred[3], shift=clean and known and pred[6]=="shift",
+                       burst=clean and known and pred[4], closing=launched and not attempt)
+            row["affected"] = row["conflict"] and row["closing"]
+        # The live decision is a validation target only if it was reached with no intervening admission.
+        if not launched and not unknown:
+            match = known == bool(attempt)
+            if known and attempt:
+                match = bool(opening and pred[1] == attempt.v[1] and pred[6] == action.v[0]
+                             and pred[4] == opening.v[1] and pred[2] == (
+                                 opening.v[2][opening.v[0]] if opening.v[0] >= 0 else ""))
+                if peek:
+                    match = match and pred[5] == peek.v[0]
+            row.update(checked=True, matched=match, positive=known, checkFrames=action.frame-c.frame)
+        if launched or attempt:
+            row.update(horizon=c.t+6 <= a.end.t,
+                       shotHere=any(c.t <= e.t < c.t+6 and e.v[2]<.5 and dist(c.v[2],e.v[5])<=1.5 for e in a.shots),
+                       moved3=any(c.t <= e.t < c.t+6 and dist(c.v[2],e.v[0])>=3 for e in a.samples))
+        yield row
+
+
+def active(m):
+    rows = [r for a in m.actors for r in sweeps(a)]
+    good = [r for r in rows if not r["partial"]]
+    def count(tag, subset=good):
+        return sum(bool(r.get(tag)) for r in subset)
+    out = dict(total=len(rows), partial=len(rows)-len(good), complete=len(good),
+               contexts=dict(Counter(r["context"] for r in good)),
+               causes=dict(Counter(r["cause"] for r in good)),
+               initiations=dict(Counter(r["ini"] or "blank" for r in good if r["attempt"])),
+               rivalsByActor=len({r["i"] for r in good if r.get("conflict")}))
+    out.update({tag:count(tag) for tag in ("held","busy","idle","unknown","earlier","released","moveGuard","retry","backoff","epoch",
+                "settled","searched","noSpot","filtered","requested","halt","attempt","checked","positive",
+                "matched","unclear","sameFrame","conflict","direct","burst","shift","affected")})
+    out.update(checkedPositive=count("matched",[r for r in good if r.get("positive")]),
+               requests=sum(r["requests"] for r in good), accepted=sum(r["accepted"] for r in good),
+               continued=count("attempt",[r for r in good if r["searched"] and not r["halt"]]),
+               haltIdle=count("idle",[r for r in good if r["halt"]]),
+               offeredCauses=dict(Counter(r["cause"] for r in good if r["requested"])),
+               issues=dict(Counter(e.v[0] for a in m.actors for e in a.by["issued"])),
+               transitions=dict(Counter(e.v[0][2] for a in m.actors for e in a.transitions if e.v[0][3]=="halt")))
+    samples = [e for a in m.actors for e in a.by["s"]]
+    shots = [e for a in m.actors for e in a.shots]
+    idle = [e for e in samples if e.v[6]]
+    out.update(samples=len(samples), exposed=sum(not e.v[4][0] for e in samples),
+               idleSamples=len(idle), screenedIdle=sum(screened(e) for e in idle),
+               coveredIdle=sum(e.v[4][0] for e in idle), idleOwned=sum(e.v[3][2] and e.v[2][0]=="STOP" for e in idle),
+               primary=len(shots), stationary=sum(e.v[2]<.5 for e in shots),
+               stopShots=sum(e.v[1]=="STOP" and e.v[4] and e.v[2]<.5 for e in shots),
+               passiveShots=sum(e.v[1]=="STOP" and e.v[4] and e.v[2]<.5 and not e.v[3] for e in shots),
+               attackShots=sum(e.v[1]=="ATTACK" and e.v[2]<.5 for e in shots))
+    return out
+
+
+def delayed(a):
+    """First qualifying pause per member. One restart cannot credit several waits."""
+    start, = a.by["departure"]
+    samples = [e for e in a.samples if e.t > start.t]
+    def free(e):
+        return (not e.v[3][0] and not any(e.v[3][j] for j in (2,5,6)) and
+                e.v[2][0] in ("","MOVE") and e.v[9] and e.v[10] == start.v[10] == e.v[11])
+    episodes = []
+    since = None
+    for j,e in enumerate(samples):
+        if free(e) and e.v[1] < .3:
+            if since is None:
+                since = e
+            continue
+        if since and samples[j-1].t - since.t >= 3:
+            status = "window"
+            until = a.end.t
+            for obs in samples[j:]:
+                if not free(obs):
+                    status, until = "break", obs.t
+                    break
+                if since.v[0][1] - obs.v[0][1] >= 3:
+                    status, until = "resumed", obs.t
+                    break
+            if any(since.t<=r.t<=until for r in a.by["issued"]+a.transitions+a.by["task"]):
+                status = "break"
+            return [[since.t, samples[j-1].t, status, until]]
+        since = None
+    if since and a.end.t - since.t >= 3:
+        episodes.append([since.t,a.end.t,"window",a.end.t])
+    return episodes
+
+
+def opening(a):
+    close, = a.by["close"]
+    begin, = a.by["open"]
+    order, = a.by["departure"]
+    available = [e for e in a.samples if e.t < close.t]
+    after = [e for e in a.samples if e.t >= order.t]
+    shots = [e for e in a.shots if e.t < close.t]
+    here = [e for e in shots if e.v[2]<.5 and dist(e.v[5],a.start[8])<=1.5]
+    contact = [e for e in here if e.v[8]>.5 and a.start[10][0] in e.v[6:8]]
+    shadow = [r for r in sweeps(a) if not r["partial"] and r["t"] < close.t]
+    claim = first(a.phases("moving"),lambda e:e.t<close.t)
+    held = first(a.phases("holding"),lambda e:e.t<order.t)
+    feedback = first(a.phases("released"),lambda e:e.t>=order.t)
+    plan = first(after,lambda e:plan_matches(e.v[2],a.goal))
+    progress = first(after, lambda e: dist(e.v[0],a.goal)<=dist(order.v[0],a.goal)-3)
+    home = first(after,lambda e:dist(e.v[0],a.goal)<1.5)
+    def latency(e):
+        return round(e.t-order.t,3) if e else None
+    own = [e for e in a.samples if close.t+.3<=e.t<order.t]
+    # Before 6 s the shutter is absent. Only local geometry earns screening credit.
+    shield = seconds(a.samples,screened,0,close.t)
+    chest = seconds(a.samples,lambda e:e.v[4][2],0,close.t)
+    screen = first(available,screened)
+    return dict(i=a.i,label=a.label,start=a.start[7][0],open=not begin.v[0][0],close=round(close.t,3),
+                shutter=bool(own) and all(e.v[4][0] for e in own),
+                first=shadow[0] if shadow else None, conflicts=sum(r.get("conflict",0) for r in shadow),
+                direct=sum(r.get("direct",0) for r in shadow), affected=sum(r.get("affected",0) for r in shadow),
+                claim=claim.t if claim else None, hold=held.t if held else None,
+                screen=screen.t if screen else None, protected=shield, chest=chest,
+                moveOpen=seconds(a.samples,lambda e:not e.v[4][0],claim.t,min(close.t,held.t if held else close.t))
+                         if claim else None,
+                shots=len(shots),here=len(here),visible=len(contact),
+                firstShot=shots[0].t if shots else None, firstHere=here[0].t if here else None,
+                beforeOrder=order.v[2][0], claimed=order.v[3][2], release=latency(feedback),
+                reason=feedback.v[0][-1] if feedback else "", plan=latency(plan),
+                gain=latency(progress), visit=latency(home), end=round(dist(a.end.v[0],a.goal),2),
+                endCmd=a.end.v[2][0], owned=a.end.v[3][2])
+
+
+def summary(m):
+    result = dict(run=m.run,case=m.case,fixture=m.meta["fixture"][:8],cost=m.cost,**m.endpoints())
+    if m.scene in ("lull","window"):
+        result["events"] = sum(a.by["owner"][0].v[4] for a in m.actors)
+        if m.mode != "plain":
+            assert all(len(a.by["shot"])==a.by["owner"][0].v[4] for a in m.actors)
+    if m.scene=="window":
+        result.update(warm=sum(r[2] and r[3]>=0 and r[4] for r in m.warm),
+                      early=[a.by["close"][0].v[2] for a in m.actors])
+    if m.scene in ("group","route"):
+        members = [a for a in m.actors if a.label=="member"]
+        result.update(atMove=sum(screened(a.by["departure"][0]) for a in members),
+                      gainSouth=sum(a.by["departure"][0].v[0][1]-a.end.v[0][1]>=3 for a in members))
+    if m.scene=="route":
+        wps = [e for a in m.actors for e in a.by["waypoint"]]
+        assert len(wps) == 4 and all(e.v[1]=="MOVE" for e in wps)
+        result["waypoints"] = len(wps)
+    if m.mode != "trace":
+        return result
+    if m.scene=="wall":
+        result["orders"] = {label:walls([a for a in m.actors if a.label==label]) for label in ["6.35","8"]}
+    elif m.scene in ("group","route"):
+        result.update(groups(m.actors))
+        result.update(changes=sum(a.end.v[10]!=a.end.v[11] for a in members),
+                      pauses=dict(Counter(ep[2] for a in members for ep in delayed(a))),
+                      resumedActors=sum(any(ep[2]=="resumed" for ep in delayed(a)) for a in members),
+                      issues=dict(Counter(e.v[0] for a in m.actors for e in a.by["issued"])))
+    else:
+        result.update(active(m))
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("logs",type=Path,nargs="+")
+    option = parser.add_mutually_exclusive_group()
+    option.add_argument("--actors",action="store_true")
+    option.add_argument("--sweeps",action="store_true")
+    option.add_argument("--trace",type=int,metavar="ACTOR")
+    args = parser.parse_args()
+    validate()
+    if not __debug__:
+        sys.exit("Run with assertions enabled")
+    for path in args.logs:
+        m = Mission(path)
+        if args.trace is not None:
+            for e in m.actors[args.trace].events:
+                if e.tag != "s":
+                    print(m.run,round(e.t,3),e.actor,e.sweep,e.tag,json.dumps(e.v))
+        elif args.sweeps or args.actors:
+            if m.mode != "trace":
+                raise ValueError("Use trace logs for decisions and actor details")
+            for a in m.actors:
+                if args.sweeps or m.scene=="lull":
+                    rows = sweeps(a)
+                elif m.scene=="wall":
+                    rows = [wall(a)]
+                elif m.scene=="window":
+                    rows = [opening(a)]
+                else:
+                    rows = [dict(group(a),pauses=delayed(a))]
+                for row in rows:
+                    print(json.dumps(dict(run=m.run,**row)))
+        else:
+            print(json.dumps(summary(m)))
+
+
+if __name__ == "__main__":
+    main()

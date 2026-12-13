@@ -15,10 +15,11 @@ BMD_cost = [];
 BMD_foreign = 0;
 BCB_lastShot = createHashMap;
 BCB_shots = createHashMap;
+private _saveIni = bcombat_allow_initiative;
 private _saveHalt = bcombat_allow_halt_cover;
 private _saveDanger = bcombat_danger_max_distance;
 private _saveRadius = +bcombat_cover_radius;
-bcombat_allow_halt_cover = _setting == "on";
+bcombat_allow_halt_cover = _setting in ["on","haltOnly"];
 if (_scene == "wall") then { bcombat_cover_radius = [40,25] };
 if (_scene == "lull") then { bcombat_danger_max_distance = -1 };
 private _settings = {
@@ -29,7 +30,7 @@ private _settings = {
 };
 private _config = call _settings;
 ["config", _config] call BCR_log;
-[(_config select [0,9]) isEqualTo [true,-1,false,true,_setting == "on",true,1,3,6], "settings"] call BCT_assertTrue;
+[(_config select [0,9]) isEqualTo [true,-1,false,true,_setting in ["on","haltOnly"],true,1,3,6], "settings"] call BCT_assertTrue;
 
 call compile preprocessFileLineNumbers "measure.sqf";
 if (_level == "trace") then { call compile preprocessFileLineNumbers "trace.sqf" };
@@ -98,6 +99,10 @@ private _moved = false;
 isNil {
 	BMD_start = time;
 	BMD_live = true;
+	// Keep natural warm-up and temperament generation identical for the control without initiative.
+	if (_setting in ["neither","haltOnly"]) then { bcombat_allow_initiative = false };
+	_config = call _settings;
+	["observedSettings",_config] call BCR_log;
 	{
 		_x params ["_u", "_enemies", "", "_base", "_goal", "_label"];
 		if (_scene == "window") then {
@@ -122,7 +127,7 @@ while { time - BMD_start < _window } do {
 		_closed = true;
 		{
 			_x params ["_u","","","_base"];
-			[_u,"close",[_x call BMD_protection,[_u] call BMD_plan]] call BMD_record;
+			[_u,"close",[_x call BMD_protection,[_u] call BMD_plan,BCB_shots getOrDefault [netId _u,0]]] call BMD_record;
 			["Land_Stone_8m_F",_base vectorAdd [0,116,0]] call BMD_wall;
 		} forEach BMD_subjects;
 	};
@@ -178,6 +183,7 @@ BMD_live = false;
 [BMD_units] call BCT_cleanup;
 { deleteVehicle _x } forEach BMD_objects;
 bcombat_allow_halt_cover = _saveHalt;
+bcombat_allow_initiative = _saveIni;
 bcombat_danger_max_distance = _saveDanger;
 bcombat_cover_radius = _saveRadius;
 // Emit at the end. Logging in the scheduled decision would change scheduling.
