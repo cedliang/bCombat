@@ -288,7 +288,11 @@ def sweeps(a):
         segment = [e for e in a.events if e.sweep == tick]
         requests = [e for e in segment[segment.index(c):segment.index(action)] if e.tag == "task" and e.v[1] == 0]
         issued = [e for e in segment[segment.index(pre):segment.index(c)] if e.tag == "issued"]
-        row.update(t=c.t, context=context(c), held=c.v[1][2], busy=bool(c.v[1][0]),
+        earlier = segment[segment.index(pre):segment.index(c)]
+        row.update(pre=pre.v[16][0], changed=pre.v[16][:7]!=pred[:7],
+                   intervening=any(e.tag in ("task","transition","issued","shot") for e in earlier),
+                   coveredTask=c.v[1][:4]==["bcombat_fnc_task_move_to_cover",0,True,"halt"],
+                   rawPlan=c.v[0][0], task=c.v[1][0], trigger=c.v[1][3], t=c.t, context=context(c), held=c.v[1][2], busy=bool(c.v[1][0]),
                    idle=c.v[19], cause=pred[0], unknown=unknown, released=pre.v[5], earlier=bool(issued),
                    moveGuard=c.v[9], epoch="epoch" in block, settled=block.get("epoch") and block["epoch"].v[0],
                    searched=searched, halt=launched, requested=bool(offer) or launched, attempt=bool(attempt),
@@ -315,10 +319,14 @@ def sweeps(a):
                 return p[:7] if p[0]=="attempt" else p
             stable = all(option(e) == option(c) and e.v[0][:2] == c.v[0][:2] and e.v[1] == c.v[1]
                          and e.v[4:7] == c.v[4:7] and dist(e.v[2],c.v[2]) < .3 for e in snapshots)
-            changed = any(pre.frame <= e.frame <= offer.frame for e in a.shots + a.by["issued"])
+            changed = any(pre.frame <= e.frame <= offer.frame for e in a.by["shot"] + a.by["issued"])
             changed |= any(e.tag in ("transition","task") for e in segment[segment.index(pre):segment.index(offer)])
             issued_task = first(requests,lambda e:e.v[0]=="bcombat_fnc_task_move_to_cover")
+            changed |= not issued_task or (issued_task and issued_task.frame != offer.frame)
             changed |= not issued_task or issued_task.v[4] != offer.v[1] or issued_task.v[2] != offer.v[6]
+            row.update(stable=stable, changedBeforeRequest=changed, beforeSubmit=offer.frame-c.frame,
+                       desired=pred[6] if known else None, stance=pred[2] if known else None,
+                       directOpening=pred[3] if known else None, acceptedMove=bool(issued_task and issued_task.v[5]))
             clean = stable and not changed and not unknown and not pre.v[5] and not issued
             row.update(unclear=not clean, frameSpan=offer.frame-pre.frame, sameFrame=offer.frame==pre.frame,
                        conflict=clean and known and pred[6] in ("fire","suppress"),
@@ -332,6 +340,8 @@ def sweeps(a):
                 match = bool(opening and pred[1] == attempt.v[1] and pred[6] == action.v[0]
                              and pred[4] == opening.v[1] and pred[2] == (
                                  opening.v[2][opening.v[0]] if opening.v[0] >= 0 else ""))
+                if peek and pred[5] and peek.v[0]:
+                    row["peekError"] = round(dist(pred[5][0],peek.v[0][0]),3)
                 if peek:
                     match = match and pred[5] == peek.v[0]
             row.update(checked=True, matched=match, positive=known, checkFrames=action.frame-c.frame)
@@ -342,17 +352,51 @@ def sweeps(a):
         yield row
 
 
+def halt_outcomes(a):
+    """One row per admitted request. A switch from moveTo to a hop is part of the same claim."""
+    requests = a.phases("requested")
+    for n, requested in enumerate(requests):
+        end = requests[n+1].t if n+1 < len(requests) else a.end.t
+        transitions = [e for e in a.transitions if requested.t<=e.t<end and e.v[0][3]=="halt"]
+        moves = [e for e in transitions if owner(e,"moving","halt")]
+        outcome = first(transitions,lambda e:e.v[0][2] in ("holding","abandoned","released"))
+        stop = outcome.t if outcome else end
+        transit = [e for e in a.samples if requested.t<=e.t<=stop]
+        choices = [e for e in a.by["choice"] if requested.t<e.t<stop and
+                   e.v[1][0:4]==["bcombat_fnc_task_move_to_cover",0,True,"halt"]]
+        duration = stop-requested.t
+        delta = max([dist(e.v[0],requested.v[2]) for e in transit] +
+                    [dist(outcome.v[2],requested.v[2]) if outcome else 0])
+        yield dict(i=a.i, t=requested.t, sweep=requested.sweep, starts=len(moves), duration=round(duration,3),
+                   method=moves[0].v[0][4] if moves else "", far=round(delta,3),
+                   outcome=outcome.v[0][2] if outcome else "cut", reason=outcome.v[0][-1] if outcome else "",
+                   still=sum(e.v[3]<.5 for e in choices), later=len(choices), idle=sum(e.v[19] for e in choices),
+                   blocked=sum(e.v[16][0]=="guard" for e in choices),
+                   prior=seconds(a.samples,screened,requested.t-3,requested.t) if requested.t>=3 else None,
+                   open=seconds(a.samples,lambda e:not e.v[4][0],requested.t,stop),
+                   shield=seconds(a.samples,screened,requested.t,requested.t+6) if requested.t+6<=a.end.t else None,
+                   shot=sum(requested.t<=e.t<stop for e in a.shots),
+                   after=sum(requested.t<=e.t<requested.t+6 for e in a.shots) if requested.t+6<=a.end.t else None)
+
+
 def active(m):
     rows = [r for a in m.actors for r in sweeps(a)]
     good = [r for r in rows if not r["partial"]]
     def count(tag, subset=good):
         return sum(bool(r.get(tag)) for r in subset)
-    out = dict(total=len(rows), partial=len(rows)-len(good), complete=len(good),
+    claims = [r for a in m.actors for r in halt_outcomes(a)]
+    out = dict(offersByActor=len({r["i"] for r in good if r.get("requested")}),
+               affectedByActor=len({r["i"] for r in good if r.get("affected")}),
+               outcomes=dict(Counter(r["outcome"] for r in claims)),
+               laterBusy=sum(r["later"] for r in claims), laterIdle=sum(r["idle"] for r in claims),
+               laterStill=sum(r["still"] for r in claims), laterGuard=sum(r["blocked"] for r in claims),
+               attemptsByContext=dict(Counter(r["context"] for r in good if r["attempt"])),
+               total=len(rows), partial=len(rows)-len(good), complete=len(good),
                contexts=dict(Counter(r["context"] for r in good)),
                causes=dict(Counter(r["cause"] for r in good)),
                initiations=dict(Counter(r["ini"] or "blank" for r in good if r["attempt"])),
                rivalsByActor=len({r["i"] for r in good if r.get("conflict")}))
-    out.update({tag:count(tag) for tag in ("held","busy","idle","unknown","earlier","released","moveGuard","retry","backoff","epoch",
+    out.update({tag:count(tag) for tag in ("held","busy","idle","unknown","earlier","intervening","changed","released","moveGuard","retry","backoff","epoch",
                 "settled","searched","noSpot","filtered","requested","halt","attempt","checked","positive",
                 "matched","unclear","sameFrame","conflict","direct","burst","shift","affected")})
     out.update(checkedPositive=count("matched",[r for r in good if r.get("positive")]),
@@ -490,6 +534,7 @@ def main():
     option = parser.add_mutually_exclusive_group()
     option.add_argument("--actors",action="store_true")
     option.add_argument("--sweeps",action="store_true")
+    option.add_argument("--claims",action="store_true")
     option.add_argument("--trace",type=int,metavar="ACTOR")
     args = parser.parse_args()
     validate()
@@ -501,11 +546,13 @@ def main():
             for e in m.actors[args.trace].events:
                 if e.tag != "s":
                     print(m.run,round(e.t,3),e.actor,e.sweep,e.tag,json.dumps(e.v))
-        elif args.sweeps or args.actors:
+        elif args.sweeps or args.actors or args.claims:
             if m.mode != "trace":
                 raise ValueError("Use trace logs for decisions and actor details")
             for a in m.actors:
-                if args.sweeps or m.scene=="lull":
+                if args.claims:
+                    rows = halt_outcomes(a)
+                elif args.sweeps or m.scene=="lull":
                     rows = sweeps(a)
                 elif m.scene=="wall":
                     rows = [wall(a)]
