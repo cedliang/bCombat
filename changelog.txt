@@ -1,18 +1,16 @@
-Unreleased
-----------
+v1.25
+-----
 
-* Cover:
-  * Soldiers can follow a detour around a wall or into a building even when the route briefly takes them farther from cover. If an engine attack takes the move back, a soldier reacting to incoming fire can reconsider once after releasing the spot.
-  * Soldiers compare staying, continuing, pressing on and moving to individual spots with the same score. A sheltered approach or a clear view from cover can change the winner. Soldiers can still duck between searches.
-  * Soldiers reuse recent cover decisions during bursts while checking that the cover still protects them. A hit can trigger a fresh search. Explicit cover requests no longer assume the soldier will duck.
-  * Soldiers now weigh how sheltered the run to cover is, not just how long it is. A run behind a wall, a building or a parked vehicle counts as cheaper than the same distance across open ground; runs across open ground are weighed as before. In testing, a soldier offered a sheltered run to one wall and a shorter open run to another took the sheltered one in most trials (always the open one before), and spent about 1.6 s exposed on the way instead of 4.7 s. Cover reached under shelter also counts for a little more against staying put or pressing on.
-* Morale:
-  * A soldier watching a nearby enemy stays alert even in silence. The minimum disappears as soon as the fix expires, leaving normal recovery and event gains intact.
-  * Leaders count the stronger of the general and leader alert for each report. Friendly and own shots no longer borrow the position of an unrelated enemy.
-  * Gunfire keeps soldiers alert through a fight. Before, heard gunfire alerted only a squad leader, and only while he could not tell where the shooter was, so alertness faded to almost nothing a few seconds into a firefight. Now every AI soldier who hears an enemy shot, aimed at him or not, grows more alert: more for nearer shots and louder calibres (a .50 cal three times a rifle), and shots heard within the same second count once. Shots from his own side, his own included, count half, so a soldier firing on an enemy who does not fire back stays alert too. Alertness still drains once the shooting stops. Near misses still suppress, as before; the extra alertness opens no crouch window. Alertness makes a soldier a little more willing to press on under light fire; heavy fire still makes him take cover.
-* Settings:
-  * New **Experimental: Contact Cover** (`bcombat_allow_contact_cover`, off by default under bCombat > Cover & Stance). AI-led formation members in COMBAT can take nearby cover on a fresh sighting before incoming fire. Requires All units. The spot must protect the soldier’s current posture and offer a firing stance. Incoming fire can promote the same walk to reactive cover.
-  * New: **Background Gunfire Alertness** (`bcombat_alert_gunfire`, 8, under bCombat Advanced > Alertness): the alertness a soldier gains from an ordinary enemy rifle shot right beside him. 0 turns it off.
+* Cover
+  * Soldiers use one score to compare staying put, continuing a move, pressing on and taking a new spot. A longer run behind a wall can beat a shorter dash across open ground. A clear view from the destination also matters.
+  * Soldiers can follow detours around walls and into buildings even when the route briefly takes them farther from cover. If an engine attack pulls them away under fire, they can release the spot and reconsider once.
+  * During bursts, soldiers reuse recent decisions for up to a second while checking that their cover still protects them. They can still duck between searches, and a hit can trigger a fresh search. Explicit cover requests no longer assume the soldier will duck.
+* Alertness
+  * All soldiers gain alertness from audible gunfire. Nearer and louder shots count more. Friendly shots, including the soldier's own, count half and give no enemy bearing. Only the strongest gain counts each second, including for leaders.
+  * Background gunfire alone causes no suppression. A soldier with a recent, precise fix on an enemy within 150 m stays at least 20% alert, even in silence. Normal recovery continues underneath, so the minimum disappears when the fix expires.
+* Settings
+  * **Background Gunfire Alertness** (`bcombat_alert_gunfire`, under bCombat Advanced > Alertness) defaults to 8 for a nearby enemy rifle shot. Set it to 0 to disable the background gain.
+  * **Experimental: Contact Cover** (`bcombat_allow_contact_cover`, under bCombat > Cover & Stance) is off by default and requires Cover Eligible Units set to All units. Moving AI-led formation members in COMBAT can take nearby cover on a fresh sighting before coming under fire. The spot must protect their current posture and offer a firing stance. If fire starts, they can continue the same move.
 
 v1.24
 -----
