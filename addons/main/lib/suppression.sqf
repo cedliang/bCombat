@@ -21,7 +21,7 @@ bcombat_fnc_calc_bullet_penalty = {
 		["_dist", 0, [0]],
 		["_ang", 0, [0]],
 		["_hdiff", 0, [0]],
-		["_proximity", -1, [0]]
+		["_proximity", -1, [0]], ["_evidence", false]
 	];
 
 	private _coverTier = if (_cover isEqualType "") then {
@@ -44,7 +44,7 @@ bcombat_fnc_calc_bullet_penalty = {
 
 	private _penalty = (bcombat_penalty_bullet * _proxFactor) + ((_ang / 180) * bcombat_penalty_flanking);
 
-	if ([_unit, _shooter] call bcombat_fnc_knprec > 10) then {
+	if ([_unit, _shooter, _evidence] call bcombat_fnc_knprec > 10) then {
 		_penalty = _penalty + bcombat_penalty_enemy_unknown;
 	};
 
@@ -99,82 +99,66 @@ bcombat_fnc_react_safe_ambush = {
 	};
 };
 
-// Chance (0-100) that a soldier under fire reaches for smoke. It rises with suppression: a pinned soldier
-// smokes, one taking a stray round mostly runs for the cover it found.
-bcombat_fnc_smoke_chance = {
-	params [["_unit", objNull, [objNull]]];
-	25 + 0.75 * (((_unit getVariable ["bcombat_suppression_level", 0]) max 0) min 100)
-};
-
-// No day/night gate: smoke blocks night-vision sight lines as well as daylight ones.
-bcombat_fnc_react_smoke = {
-	params [["_unit", objNull, [objNull]], ["_shooter", objNull, [objNull]], ["_evidence", []]];
-
-	if !(
-		bcombat_allow_smoke_grenades
-		&& { time - (_unit getVariable ["bcombat_smoke_grenades_checktime", 0]) > 1 }
-	) exitWith { false };
-
-	_unit setVariable ["bcombat_smoke_grenades_checktime", time];
-
-	private _throwSmoke = false;
-
-	if (
-		!([_unit] call bcombat_fnc_has_reactive_task)
-		&& { random 1 <= ((_unit skill "general") ^ 0.5) }
-		&& { random 100 < ([_unit] call bcombat_fnc_smoke_chance) }
-		&& { _unit == leader _unit || { _unit == formLeader _unit } || { vectorMagnitude (velocity _unit) < 3 } }
-	) then {
-		_throwSmoke = [_unit, _shooter, _evidence] call bcombat_fnc_handle_smoke_grenade;
-		_unit setVariable ["bcombat_smoke_grenades_checktime", time + 10];
+// A refusal and an ordinary empty result both return "". Only the latter
+// allows a compatible return-fire response. Record early exits separately.
+bcombat_fnc_cover_exit = {
+	params ["_unit", "_trigger", "_reason", "_outcome", "_follow", "_allow"];
+	_follow set [0, _allow];
+	if (bcombat_debug_enable && { local _unit }) then {
+		_unit setVariable ["bcombat_cover_decision", [time,_outcome,[],createHashMap,[],[_trigger,[],[],_reason,[0,0],_outcome]]];
+		[{ format ["cover decision unit=%1 %2 %3 -> %4",_unit,_trigger,_reason,_outcome] },30] call bcombat_fnc_debug;
 	};
-
-	_throwSmoke
+	_outcome
 };
 
-// Returns "stay", "continue", "move", "smoke", "press" (cover was found, but carrying on scored higher: no smoke for a
-// run he declined, return fire still welcome), or "" when another reaction may be useful.
 // Native events compare short, hard-cover options. Explicit cover requests use the configured search radii.
 // _trigger names the request in the decision log; it defaults to "incoming fire" or "request". _proximity is the
 // pass distance of the incoming round (-1 unknown), which picks the move's intent.
 bcombat_fnc_evasive_cover = {
 	if (canSuspend) exitWith { [bcombat_fnc_evasive_cover, _this] call CBA_fnc_directCall };
-	params ["_unit", "_shooter", ["_incoming", true], ["_requireBearing", false], ["_smokeDistance", []], ["_trigger", ""], ["_proximity", -1], ["_oldPos", []]];
+	params ["_unit", "_shooter", ["_incoming", true], ["_requireBearing", false], ["_evidence", []], ["_trigger", ""], ["_proximity", -1], ["_oldPos", []], ["_follow", []]];
 
-	if !(
-		[_unit] call bcombat_fnc_is_ai_unit
-		&& { bcombat_allow_cover }
-		&& { _unit checkAIFeature "COVER" }
-		&& { !([_unit] call bcombat_fnc_is_command_busy) }
-	) exitWith { "" };
-	_unit setVariable ["bcombat_cover_retry", nil];
+	if (_trigger == "") then { _trigger = ["request", "incoming fire"] select _incoming; };
+	private _exit = {
+		params ["_reason", ["_outcome",""], ["_allow",false]];
+		[_unit,_trigger,_reason,_outcome,_follow,_allow] call bcombat_fnc_cover_exit
+	};
+	if (!([_unit] call bcombat_fnc_is_ai_unit) || { [_unit] call bcombat_fnc_is_command_busy }
+		|| { [_unit] call bcombat_fnc_grenade_evading }) exitWith { ["unavailable"] call _exit };
+	private _coverOn = bcombat_allow_cover && { _unit checkAIFeature "COVER" };
+	// Older benchmark callers pass -1 here. Only a real opener supplies evidence.
+	private _smoke = _incoming && { _trigger == "incoming fire" } && { bcombat_allow_smoke_grenades }
+		&& { _evidence isEqualType [] && { _evidence isNotEqualTo [] } };
+	if (!_coverOn && { !_smoke }) exitWith { ["cover off","",true] call _exit };
+	if (_coverOn) then { _unit setVariable ["bcombat_cover_retry", nil]; };
 	private _running = ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover";
 	private _contactLeg = _running && { ([_unit, "trigger", ""] call bcombat_fnc_cover_field) == "contact" };
-	if (_running && { !_contactLeg }) exitWith { ["", "move"] select _incoming };
+	if (_running && { !_contactLeg || { !_coverOn } }) exitWith { ["running",["","move"] select _incoming] call _exit };
 	if (_contactLeg && {
 		currentCommand _unit == "STOP" || { [_unit] call bcombat_fnc_in_engine_attack }
 		|| { !([_unit, [_unit] call bcombat_fnc_cover_target, false] call bcombat_fnc_owner_move_intact) }
-	}) exitWith { "" };
+	}) exitWith { ["lost contact order"] call _exit };
 
-	if (_trigger == "") then { _trigger = ["request", "incoming fire"] select _incoming; };
 	private _s = [_unit, _shooter, _incoming, _trigger, _proximity, bcombat_task_prio_cover, _oldPos] call bcombat_fnc_cover_situation;
+	if (!_coverOn) then { _s set ["search","disabled"]; };
+	if (_smoke) then { _s set ["evidence", _evidence]; };
 	private _baseASL = _s get "base";
 	private _destination = _s get "destination";
 	(_s get "anchor") params ["_placed", "_point"];
 	private _recent = _unit getVariable ["bcombat_evasive_cover", []];
-	if (_incoming) then { _unit setVariable ["bcombat_evasive_cover", nil]; };
+	if (_incoming && { _coverOn }) then { _unit setVariable ["bcombat_evasive_cover", nil]; };
 	if (_requireBearing && { !_placed }) exitWith {
 		if (_contactLeg) then { [_unit] call bcombat_fnc_task_clear; };
-		["", "continue"] select (_s get "explicit")
+		["no anchor",["", "continue"] select (_s get "explicit")] call _exit
 	};
-	if (!_incoming && { (_s get "search") != "ready" }) exitWith { "" };
+	if (!_incoming && { (_s get "search") != "ready" }) exitWith { ["no search"] call _exit };
 
 	// The one-second decision lifetime never slides. Confirm the winning height
 	// with one ray so a lost wall or a changed bearing cannot preserve a stale duck.
 	private _key = [_trigger, _s get "order", _s get "mode", _s get "intent", _s get "source", _s get "mission",
 		_s get "contact", _s get "stance", _s get "duck", _s get "inMotion", _s get "explicit", _s get "action", _s get "raw"];
 	_recent params [["_previous", ""], ["_previousShooter", objNull], ["_previousPos", []], ["_expires", 0], "", ["_previousDest", []], "", ["_oldKey", []], ["_oldPoint", []], ["_height", 0]];
-	private _same = _incoming && { !_contactLeg } && { _trigger != "hit" } && { time < _expires }
+	private _same = _coverOn && { _incoming } && { !_contactLeg } && { _trigger != "hit" } && { time < _expires }
 		&& { _shooter == _previousShooter } && { _key isEqualTo _oldKey }
 		&& { _destination isEqualTo _previousDest } && { _baseASL distance _previousPos <= 1.25 }
 		&& { !_placed || { _oldPoint isNotEqualTo [] && { _point distance _oldPoint < 2 } } };
@@ -188,40 +172,75 @@ bcombat_fnc_evasive_cover = {
 	}) exitWith {
 		if (_previous == "stay") then { _recent set [6, time + bcombat_evasive_duck_hold]; };
 		_unit setVariable ["bcombat_evasive_cover", _recent];
-		_previous
+		["protected cache",_previous,_previous == "stay"] call _exit
 	};
 
-	private _held = [_s] call bcombat_fnc_cover_held;
+	private _held = if (_coverOn) then { [_s] call bcombat_fnc_cover_held } else { [] };
 	// Preserve a mandatory order even when the endpoint is exposed. Only a protected endpoint earns
 	// the Continue posture exemption in stance_set.
 	if (_incoming && { _s get "explicit" }) exitWith {
 		if ((_held findIf { (_x select 0) == "continue" }) >= 0) then {
 			_unit setVariable ["bcombat_evasive_cover", ["continue", _shooter, _baseASL, time + 1, "", _destination, 0, _key, _point, 1.45]];
 		};
-		"continue"
+		["explicit","continue"] call _exit
 	};
 
 	if (_same && { _previous == "press" } && { (_s get "search") == "throttled" } && { _held isEqualTo [] }) exitWith {
 		_unit setVariable ["bcombat_evasive_cover", _recent];
-		"press"
+		["press cache","press",true] call _exit
 	};
-	if (_held isEqualTo [] && { (_s get "search") != "ready" }) exitWith {
+	private _search = _s get "search";
+	if (_held isEqualTo [] && { _search != "ready" } && { !_smoke || { _search == "throttled" } || { _contactLeg } }) exitWith {
 		if (_contactLeg) then { [_unit] call bcombat_fnc_task_clear; };
+		[_search,"",true] call _exit
+	};
+	private _handle = (_unit getVariable ["bcombat_task",[]]) param [0,scriptNull];
+	_s set ["orders", [_unit] call bcombat_fnc_order_snapshot];
+	private _result = [_s, _held] call bcombat_fnc_cover_choose;
+	// These are probe budgets. Only task admission can consume a move commitment.
+	if ((_s get "search") == "ready") then { _unit setVariable ["bcombat_move_to_cover_checktime", time]; };
+	if ("probe" in (_s getOrDefault ["smoke",[]])) then { _unit setVariable ["bcombat_smoke_grenades_checktime",time]; };
+	_result params ["_best", "", "_available"];
+	private _valid = {
+		[_unit] call bcombat_fnc_is_ai_unit && { [_unit, _s get "orders", true] call bcombat_fnc_order_intact }
+			&& { !([_unit] call bcombat_fnc_is_command_busy) } && { !([_unit] call bcombat_fnc_grenade_evading) }
+			&& { _coverOn == (bcombat_allow_cover && { _unit checkAIFeature "COVER" }) }
+			&& { ((_unit getVariable ["bcombat_task",[]]) param [0,scriptNull]) isEqualTo _handle }
+	};
+	private _yield = {
+		_s set ["admission",_this];
+		_follow set [0,false];
+		[_result,""] call bcombat_fnc_cover_decision_note;
 		""
 	};
-	private _result = [_s, _held] call bcombat_fnc_cover_choose;
-	// A bounded win did no collection and consumes no search cooldown.
-	if ((_s get "search") == "ready") then { _unit setVariable ["bcombat_move_to_cover_checktime", time]; };
-	_result params ["_best", "", "_available"];
-	_best params ["_choice", "", "_payload", "_posture"];
-	private _outcome = "";
-	if (_choice == "cover") then {
-		_outcome = [_s, _payload, _smokeDistance] call bcombat_fnc_cover_dispatch;
-		if (_contactLeg && { _outcome == "" } && { ([_unit, "trigger", ""] call bcombat_fnc_cover_field) == "contact" }) then {
-			[_unit] call bcombat_fnc_task_clear;
+	if !(call _valid) exitWith {
+		[{ format ["cover stale order=%1 now=%2 task=%3 now=%4", _s get "orders", [_unit] call bcombat_fnc_order_snapshot,
+			_s get "action", [_unit] call bcombat_fnc_task_get_name] },30] call bcombat_fnc_debug;
+		"stale" call _yield
+	};
+	private _reason = "";
+	if ((_best select 0) == "smoke") then {
+		_reason = [_unit,_shooter,_best select 2] call bcombat_fnc_smoke_admit;
+		if (_reason in ["inventory","cooldown"] && { call _valid }) then {
+			_s set ["admission","fallback " + _reason];
+			_best = _s get "alternative";
+			_reason = "";
 		};
-	} else {
-		_outcome = _choice;
+	};
+	if (_reason != "") exitWith { _reason call _yield };
+	_best params ["_choice", "", "_payload", "_posture"];
+	private _outcome = _choice;
+	if (_choice == "cover") then {
+		_outcome = [_s, _payload] call bcombat_fnc_cover_dispatch;
+		if (_outcome == "") then {
+			_s set ["admission","move rejected"];
+			if (_contactLeg && { call _valid } && { ([_unit,"trigger",""] call bcombat_fnc_cover_field) == "contact" }
+				&& { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover" }) then {
+				[_unit] call bcombat_fnc_task_clear;
+			};
+		};
+	};
+	if !(_choice in ["smoke","cover"]) then {
 		if (_contactLeg) then {
 			switch (_choice) do {
 				case "continue": { [_unit, _trigger, _shooter, _point] call bcombat_fnc_task_adopt_cover; };
@@ -233,52 +252,37 @@ bcombat_fnc_evasive_cover = {
 			_unit setVariable ["bcombat_cover_meta", [_baseASL, _payload select 1, "hard", (_payload select 3) get "height", _point, time]];
 		};
 		if (_choice == "press") then {
-			// Without a feasible alternative the caller may still try smoke.
+			// Only declining a feasible move earns commitment.
 			if (_available isEqualTo []) then { _outcome = ""; } else { _unit setVariable ["bcombat_cover_press_at", time]; };
 		};
-		if (_incoming) then {
+		if (_incoming && { _coverOn }) then {
 			private _until = [0, time + bcombat_evasive_duck_hold] select (_choice == "stay");
 			private _confirmed = if (_choice == "press") then { 0 } else { (_payload select 3) get "probeHeight" };
 			_unit setVariable ["bcombat_evasive_cover", [_outcome, _shooter, _baseASL, time + 1, _posture, _destination, _until, _key, _point, _confirmed]];
 		};
 	};
+	// Press with no destination still allows fire and means "carry on" to
+	// diagnostics, despite the legacy empty return at the caller boundary.
+	if (bcombat_debug_enable) then {
+		_s set ["applied", [_outcome,"press"] select (_choice == "press")];
+		if !("admission" in _s) then {
+			_s set ["admission", ["retained","queued"] select (_choice in ["cover","smoke"])];
+		};
+	};
+	_follow set [0, _choice in ["stay","press"]];
 	[_result, _outcome] call bcombat_fnc_cover_decision_note;
 	_outcome
 };
 
 // Revalidate the actual destination before making any commitment. Admission failure has no fallback move.
 bcombat_fnc_cover_dispatch = {
-	params ["_s", "_cover", "_smokeDistance"];
-	private _unit = _s get "unit";
-	private _shooter = _s get "enemy";
-	private _priority = _s get "priority";
-	private _baseASL = _s get "base";
-	if !(
-		[_unit] call bcombat_fnc_is_ai_unit
-		&& { [_unit, _cover select 0] call bcombat_fnc_can_move_to_cover }
-		&& { [_unit, _priority] call bcombat_fnc_owner_may_act }
-		&& { currentCommand _unit == (_s get "order") }
-	) exitWith { "" };
-
-	// A longer exposed run can wait if the existing smoke reaction is viable. Not toward a spot chosen to fire from
-	// (a "fight" intent): the smoke would blind the line of fire it was chosen for.
-	private _coverMeta = _cover select 3;
-	if (
-		_s get "incoming" && { _smokeDistance isEqualType [] && { _smokeDistance isNotEqualTo [] } }
-		&& { !(_coverMeta isEqualType createHashMap && { (_coverMeta getOrDefault ["engage", ""]) != "" }) }
-		&& { _baseASL distance (AGLToASL (_cover select 0)) > 14 }
-		&& { [_unit, _shooter, _smokeDistance] call bcombat_fnc_react_smoke }
-	) exitWith { "smoke" };
-
-	[_s, _cover] call bcombat_fnc_cover_admit
-};
-
-bcombat_fnc_cover_admit = {
 	params ["_s", "_cover"];
 	private _unit = _s get "unit";
 	private _priority = _s get "priority";
 	private _shooter = _s get "enemy";
 	private _trigger = _s get "trigger";
+	if !([_unit, _cover select 0] call bcombat_fnc_can_move_to_cover
+		&& { [_unit, _priority] call bcombat_fnc_owner_may_act }) exitWith { "" };
 	if !([_unit, "bcombat_fnc_task_move_to_cover", _priority, [_cover, _shooter, _trigger]] call bcombat_fnc_task_set) exitWith { "" };
 
 	private _ttl = [25, 45] select ((_cover select 2) == 1);
@@ -475,13 +479,13 @@ bcombat_fnc_bullet_incoming = {
 
 		// Unified three-tier cover classification ("hard" FIRE-occluded, "soft" smoke/foliage, "exposed").
 		([_unit, _shooter] call bcombat_fnc_classify_cover) params ["_coverTier", "_visible"];
-		private _evidence = if (bcombat_allow_smoke_grenades && { _visible }) then { [_shooter, _unit targetKnowledge _shooter, true] } else { [] };
+		private _evidence = if (bcombat_allow_smoke_grenades && { _visible }) then { [] } else { false };
 		private _speed = vectorMagnitude (velocity _unit);
 		private _ang = [_unit, _shooter] call bcombat_fnc_relativeDirTo;
 		private _hdiff = ((getPosASL _shooter) select 2) - ((getPosASL _unit) select 2);
 		private _isSilenced = [_shooter, currentWeapon _shooter] call bcombat_fnc_weapon_is_silenced;
 
-		_penalty = [_unit, _shooter, _coverTier, _dist, _ang, _hdiff, _proximity] call bcombat_fnc_calc_bullet_penalty;
+		_penalty = [_unit, _shooter, _coverTier, _dist, _ang, _hdiff, _proximity, _evidence] call bcombat_fnc_calc_bullet_penalty;
 
 		private _levelBefore = _unit getVariable ["bcombat_suppression_level", 0];
 		private _distant = _dist > bcombat_danger_distance && { _levelBefore < 10 };
@@ -553,7 +557,7 @@ bcombat_fnc_bullet_incoming = {
 	};
 };
 
-// The window's single reaction (smoke -> cover -> return fire, stance dive, group support), run once when the
+// Compare the immediate responses once, then allow compatible follow-ups when the
 // window opens.
 bcombat_fnc_bullet_react = {
 	params [
@@ -571,14 +575,9 @@ bcombat_fnc_bullet_react = {
 	if (isNull _unit || { isNull _shooter } || { !([_unit] call bcombat_fnc_is_ai_unit) }) exitWith {};
 
 	if (alive _shooter) then {
-		// Close shelter is compared first. Smoke is left for when no cover answer applies,
-		// or for a longer exposed run that evasive_cover hands back as "smoke".
-		private _cover = [_unit, _shooter, true, false, _evidence, "", _proximity] call bcombat_fnc_evasive_cover;
-		private _throwSmoke = _cover == ""
-			&& { !([_unit] call bcombat_fnc_is_command_busy) }
-			&& { [_unit, _shooter, _evidence] call bcombat_fnc_react_smoke };
-
-		if (!_throwSmoke && { _cover in ["", "stay", "press"] }) then {
+		private _follow = [];
+		[_unit, _shooter, true, false, _evidence, "", _proximity, [], _follow] call bcombat_fnc_evasive_cover;
+		if (_follow param [0,false]) then {
 			[_unit, _shooter, _visible, _dist, _speed, _ang, _isSilenced] call bcombat_fnc_react_return_fire;
 		};
 	};

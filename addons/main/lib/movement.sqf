@@ -282,10 +282,11 @@ bcombat_fnc_group_halt_state = {
 };
 
 // MOVE can change before expectedDestination settles, including in the scheduler gap.
+// Its third field can change on successive reads without a new order. Compare point and mode only.
 bcombat_fnc_order_snapshot = {
 	params ["_unit"];
 	private _cmd = currentCommand _unit;
-	[group _unit, leader _unit, _cmd, if (_cmd == "MOVE") then { expectedDestination _unit } else { [] },
+	[group _unit, leader _unit, _cmd, if (_cmd == "MOVE") then { (expectedDestination _unit) select [0,2] } else { [] },
 		[_unit] call bcombat_fnc_is_player_led, assignedTarget _unit]
 };
 
@@ -297,7 +298,7 @@ bcombat_fnc_order_intact = {
 	if (_strict && { _cmd != _old || { !(isNull _target && { isNull assignedTarget _unit }) && { assignedTarget _unit != _target } } }) exitWith { false };
 	if (_cmd != "MOVE") exitWith { true };
 	if (!_strict && { [_unit] call bcombat_fnc_in_formation }) exitWith { true };
-	_old == "MOVE" && { (expectedDestination _unit) isEqualTo _dest }
+	_old == "MOVE" && { ((expectedDestination _unit) select [0,2]) isEqualTo _dest }
 };
 
 bcombat_fnc_player_order_free = {

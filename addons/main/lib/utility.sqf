@@ -6,6 +6,7 @@
 //   stay      the protection where he stands, as a candidate with no travel, plus bcombat_cover_stay_bonus
 //   continue  the protection at the point he is already walking to, scored the same way
 //   press     carrying on: fire from here, or keep advancing (bcombat_fnc_cover_press_utility)
+//   smoke     temporary concealment here, with loss of our own sight and time
 //   cover     the best spot bcombat_fnc_find_cover_pos found
 // and the highest wins (bcombat_fnc_evasive_cover). Mission locks and orders stay hard gates in front of it: they
 // decide whose soldier it is, not what he prefers. How the winner is carried out (doMove or moveTo, the posture) is
@@ -366,6 +367,33 @@ bcombat_fnc_cover_move_bound = {
 	(_low max _full) + bcombat_cover_approach_bonus + (_net max 0) * bcombat_cover_forward_cap
 };
 
+// Smoke protects the present line only. Finish the bounded destination search
+// first so no speculative screen can prune the alternative needed at admission.
+bcombat_fnc_cover_smoke_option = {
+	params ["_s", "_press", "_incumbent"];
+	private _status = [];
+	_s set ["smoke", _status];
+	if ((_incumbent select 1) >= ([_press] call bcombat_fnc_cover_smoke_bound)) exitWith { _status pushBack "bounded"; [] };
+	private _unit = _s get "unit";
+	private _enemy = _s get "enemy";
+	// An unsettled MOVE may be a mission order. It need not prevent the
+	// existing HOLD cover policy, but gives no licence to pause for smoke.
+	if ((_s get "order") == "MOVE" && { !(_s get "hasDestination") } && { !([_unit] call bcombat_fnc_in_formation) }) exitWith {
+		_status pushBack "unsettled move"; []
+	};
+	if (_s get "ownLeg" || { (_s get "source") != "knowledge" } || { _enemy != (_s get "contact") }) exitWith { _status pushBack "no independent fix"; [] };
+	if (time - (_unit getVariable ["bcombat_smoke_grenades_checktime", -2]) <= 1) exitWith { _status pushBack "throttled"; [] };
+	private _proposal = [_unit, _enemy, _s get "evidence", _s get "orders", _status] call bcombat_fnc_smoke_proposal;
+	if (_proposal isEqualTo []) exitWith { [] };
+	_proposal params ["_fix", "", "", "", "_exposure", "_ready"];
+	private _weapon = currentWeapon _unit;
+	private _line = [_unit] call bcombat_fnc_may_open_fire && { _weapon != "" && { _unit ammo _weapon > 0 } }
+		&& { (_fix select 1) <= ([_unit] call bcombat_fnc_weapon_max_range) };
+	([_press, _exposure, vectorMagnitude velocity _unit, _ready, _line] call bcombat_fnc_cover_smoke_terms) params ["_score", "_terms", "_inputs"];
+	if (bcombat_debug_enable) then { _status append [_inputs, _score, _terms]; };
+	["smoke", _score, _proposal, "", _terms]
+};
+
 bcombat_fnc_cover_choose = {
 	params ["_s", "_options"];
 	private _terms = [
@@ -394,6 +422,14 @@ bcombat_fnc_cover_choose = {
 	};
 	private _best = [_options] call bcombat_fnc_utility_best;
 	private _cover = [_options select { (_x select 0) == "cover" }] call bcombat_fnc_utility_best;
+	if ("evidence" in _s && { (_s get "search") != "throttled" }) then {
+		private _smoke = [_s, _terms, _best] call bcombat_fnc_cover_smoke_option;
+		if (_smoke isNotEqualTo []) then {
+			_s set ["alternative", _best];
+			_options pushBack _smoke;
+			_best = [_options] call bcombat_fnc_utility_best;
+		};
+	};
 	[_best, _options, _cover, _counts, _s]
 };
 
@@ -415,14 +451,26 @@ bcombat_fnc_cover_decision_note = {
 			params ["_opt"];
 			if (_opt isEqualTo []) exitWith { [] };
 			_opt params ["_kind", "_total", "_payload"];
-			if (_kind == "press") exitWith { [_kind, _total, _opt select 4] };
+			if (_kind in ["press","smoke"]) exitWith { [_kind, _total, _opt select 4] };
 			private _meta = _payload select 3;
 			[[_kind, _payload select 0], _total, _meta get "terms", _meta get "routeStatus", _meta get "engageStatus", _meta get "path"]
 		};
 		private _others = +_options;
 		_others deleteAt (_options find _winner);
 		private _runner = [_others] call bcombat_fnc_utility_best;
-		_note pushBack [_s get "trigger", [_winner] call _explain, [_runner] call _explain, _s get "search", _counts, _outcome, _s get "source"];
+		// Intervals describe missing measurements. They never add points.
+		private _unknown = [];
+		{
+			if ((_x select 0) != "cover") then { continue };
+			private _spot = _x select 2;
+			if (((_spot select 3) get "routeStatus") == "budget") then {
+				private _refund = bcombat_cover_path_shelter * ((_s get "base") distance2D (_spot select 0));
+				_unknown pushBack [_spot select 0, [0,_refund], (_x select 1) + _refund >= (_winner select 1)];
+			};
+		} forEach _options;
+		_note pushBack [_s get "trigger", [_winner] call _explain, [_runner] call _explain, _s get "search", _counts, _outcome, _s get "source",
+			_s get "age", (_s get "anchor") select 2, _s getOrDefault ["smoke",[]], _s getOrDefault ["admission",""],
+			[_cover] call _explain, _unknown, _s getOrDefault ["applied",_outcome]];
 	};
 	_unit setVariable ["bcombat_cover_decision", _note];
 	[{ format ["cover decision unit=%1 %2", _unit, _note] }, 30] call bcombat_fnc_debug;

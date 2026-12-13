@@ -239,10 +239,3 @@ bcombat_fnc_smoke_log = {
 	params ["_unit", "_phase", "_command", "_reason", "_decision"];
 	[_unit, "smoke", _phase, _command, _reason, format ["incoming fire %1", _decision]] call bcombat_fnc_owner_log;
 };
-
-bcombat_fnc_handle_smoke_grenade = {
-	params ["_unit", "_enemy", ["_evidence",[]]];
-	if (([_unit, true] call bcombat_fnc_cover_plan) select 7) exitWith { false };
-	private _proposal = [_unit, _enemy, _evidence, [_unit] call bcombat_fnc_order_snapshot, []] call bcombat_fnc_smoke_proposal;
-	_proposal isNotEqualTo [] && { ([_unit, _enemy, _proposal] call bcombat_fnc_smoke_admit) == "" }
-};

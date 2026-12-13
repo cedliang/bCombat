@@ -11,7 +11,12 @@ private _units = [];
 		[_ok,"accepted before replacement"] call BCT_assertTrue;
 		[_u,_east,25] call bcombat_fnc_cover_blacklist_add;
 		switch (_x) do {
-			case "west": { _u doMove (_base vectorAdd [-50,0,0]); };
+			case "west": {
+				_u doMove (_base vectorAdd [-50,0,0]);
+				private _before = [_u] call bcombat_fnc_order_snapshot;
+				_before set [3,[_east,"DoNotPlan"]];
+				[[_u,_before,true] call bcombat_fnc_order_intact,"same MOVE string cannot hide a different destination"] call BCT_assertFalse;
+			};
 			case "stop": { doStop _u; };
 			case "lock": { _u disableAI "PATH"; };
 		};

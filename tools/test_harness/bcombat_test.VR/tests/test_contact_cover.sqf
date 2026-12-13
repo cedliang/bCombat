@@ -39,7 +39,7 @@ if (_moved == "move") then {
 	isNil {
 		private _handle = (_sub getVariable ["bcombat_task", []]) param [0,scriptNull];
 		_sub setVariable ["bcombat_move_to_cover_checktime", -10];
-		private _answer = [_sub, _enemy, true, true, -1, "hit"] call bcombat_fnc_evasive_cover;
+		private _answer = [_sub, _enemy, true, true, [], "hit"] call bcombat_fnc_evasive_cover;
 		[_answer, "continue", format ["Reconsider the live destination %1", _sub getVariable ["bcombat_cover_decision", []]]] call BCT_assertEqual;
 		[((_sub getVariable ["bcombat_task", []]) param [0,scriptNull]) isEqualTo _handle, "Continue must keep the task"] call BCT_assertTrue;
 		[(_sub getVariable "bcombat_task") select 2, bcombat_task_prio_cover, "Continue must promote the live task"] call BCT_assertEqual;

@@ -2,13 +2,13 @@
 
 **Active roadmap · 13 December 2026 · Baseline v1.25 (`527e4d9`)**
 
-**Next work — P1.** [Smoke and cover have an implementation plan](plans/smoke_and_cover.md). Reproduce the order and ignoreTarget regressions in permanent fixtures and guard task startup before changing the ranking.
+**Current work — P1.** [Smoke and cover](plans/smoke_and_cover.md#implementation-on-the-branch) are compared together on the development branch. Verify order handling, exposure and engagement before release.
 
 The maintainer playtested the integrated cover and alertness changes positively. Preserve that feel as decisions expand. Focus on moments when a soldier has several reasonable options at once. A soldier who stays behind a wall, continues to engage and rejoins when ordered can be doing everything right.
 
 | Order | Decision | State |
 | --- | --- | --- |
-| [P1](#p1) | Smoke, move now or carry on | Planned |
+| [P1](#p1) | Smoke, move now or carry on | In progress |
 | [P2](#p2) | What evidence still justifies action after contact changes | Proposed |
 | [P3](#p3) | Which contact offers a useful response | Proposed |
 | [P4](#p4) | What to do during a halt or lull | Proposed |
@@ -45,7 +45,7 @@ For each new rival, write down two situations in which the preferred choice shou
 
 Keep explicit, stable tie rules and a reason to finish a good action. Commitment can fade or end when material evidence changes. A fresh order, a lost permission or an invalid destination cannot be held off by a commitment bonus. Use the existing per-soldier disposition for persistent variation. Review randomness that chooses actions separately from variation in execution timing.
 
-**A useful boundary test.** With a known threat, permission to engage and an otherwise eligible loose pass, suppression 25 can allow a low cover position up to 15 engagement points. At 26, [reactive intent](../addons/main/lib/cover.sqf) changes and the bonus disappears. This also affects the current smoke override. Test both sides before changing either rule. If the jump produces poor choices, compare a declining weight in a separate change. Keep permissions absolute.
+**A useful boundary test.** With a known threat, permission to engage and an otherwise eligible loose pass, suppression 25 can allow a low cover position up to 15 engagement points. At 26, [reactive intent](../addons/main/lib/cover.sqf) changes and the bonus disappears. This also affected the v1.25 smoke override. Test both sides before changing either rule. If the jump produces poor choices, compare a declining weight in a separate change. Keep permissions absolute.
 
 ### Bound the cost
 
@@ -78,13 +78,9 @@ The order follows the decisions we can isolate and observe. It is a recommendati
 
 **Smoke, move now or carry on**
 
-[Implementation plan and baseline trials](plans/smoke_and_cover.md)
+[Implementation and trials](plans/smoke_and_cover.md#implementation-on-the-branch)
 
-In v1.25 a second smoke decision can replace a winning move or follow an empty result, even when the search was throttled. In matched VR trials, adding shelter improved the move score but smoke still replaced the move. A stationary throw sometimes obscured both sides’ view after a delay. It committed no movement.
-
-Compare temporary concealment here with carrying on, retaining protection and moving now. Keep independent settings, safety, cooldowns and existing action owners. Use perceived evidence. Protect replacement Move and ignoreTarget orders through task startup. Keep changes to engagement weighting separate.
-
-Judge the result by the action that starts, time exposed, actual concealment and hard protection, ability to engage and progress. Preserve a useful response in the open without sacrificing good runs or overriding orders. Leave a committed follow-on move and changes to placement for separate evidence.
+On the branch, temporary concealment competes with continuing, pressing on and taking cover. A deferred search cannot trigger a throw. Smoke uses a recent personal sighting and a fixed point. The existing task owners guard new orders through startup. Keep changes to engagement weighting, placement and a committed follow-up move separate.
 
 ### P2
 

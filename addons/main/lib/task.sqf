@@ -1475,7 +1475,7 @@ bcombat_fnc_cover_retry_check = {
 		&& { [_unit, _enemy] call bcombat_fnc_fresh_contact }
 	) exitWith {};
 	_unit setVariable ["bcombat_evasive_cover", nil];
-	[_unit, _enemy, true, true, -1, "reconsider", -1, _oldPos] call bcombat_fnc_evasive_cover;
+	[_unit, _enemy, true, true, [], "reconsider", -1, _oldPos] call bcombat_fnc_evasive_cover;
 };
 
 // Sends a cover move's travel leg to _pos and records it. Returns how: "doMove", or "moveTo" for a soldier under an
@@ -2136,7 +2136,7 @@ bcombat_fnc_task_throw = {
 		};
 		if (_reason != "") exitWith {};
 		[_unit] call bcombat_fnc_stop_clear;
-		_mobile = [_unit] call bcombat_fnc_can_reposition;
+		_mobile = [_unit] call bcombat_fnc_can_reposition && { !_smoke || { getForcedSpeed _unit < 0 } };
 		if (_mobile) then {
 			[_unit, "bcombat_task_ai_state", ["TARGET", "AUTOTARGET", "FSM"], true, 0] call bcombat_fnc_save_ai_state;
 			_unit forceSpeed 0;

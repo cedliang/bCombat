@@ -44,26 +44,16 @@ private _baseSd = _unit getVariable "bcombat_skill_sd";
 [_unit, 0] call bcombat_fnc_suppression_apply_skills;
 [_unit skill "spotDistance", _baseSd, 0.001, "an unsuppressed soldier's spotDistance should not be cut at night"] call BCT_assertNear;
 
-// 3. Smoke is not gated by night: the check runs and stamps its throttle.
-private _shooter = [east, _base vectorAdd [0, 150, 0]] call BCT_spawnUnit;
-_shooter allowDamage false;
-_shooter disableAI "ALL";
-private _savedHandle = bcombat_fnc_handle_smoke_grenade;
-bcombat_fnc_handle_smoke_grenade = { false };
-_unit setVariable ["bcombat_smoke_grenades_checktime", -100];
-[_unit, _shooter, 150] call bcombat_fnc_react_smoke;
-[(_unit getVariable ["bcombat_smoke_grenades_checktime", -100]) > 0, "the smoke check should run at night"] call BCT_assertTrue;
-bcombat_fnc_handle_smoke_grenade = _savedHandle;
-
-// 4. A pinned soldier is likelier to smoke than a calm one.
-private _level0 = _unit getVariable ["bcombat_suppression_level", 0];
-_unit setVariable ["bcombat_suppression_level", 0];
-private _calm = [_unit] call bcombat_fnc_smoke_chance;
-_unit setVariable ["bcombat_suppression_level", 80];
-private _pinned = [_unit] call bcombat_fnc_smoke_chance;
-_unit setVariable ["bcombat_suppression_level", _level0];
-[_pinned > _calm, format ["smoke chance should rise with suppression (calm %1, pinned %2)", _calm, _pinned]] call BCT_assertTrue;
-[_calm > 0, "a calm soldier should still be able to smoke"] call BCT_assertTrue;
+// 3. Fixed exposure and readiness have the same value in darkness.
+private _curve = {
+	private _pressure = [_this,20,65] call bcombat_fnc_utility_ramp;
+	private _terms = [0,_pressure,0,0,6] call bcombat_fnc_cover_press_terms;
+	(([_terms,1,0,true,true] call bcombat_fnc_cover_smoke_terms) select 0) - ([_terms] call bcombat_fnc_cover_press_score)
+};
+private _night = 35 call _curve;
+[_night > 0 && { (25 call _curve) < 0 },"pressure reverses smoke against carrying on"] call BCT_assertTrue;
+setDate _noon;
+[35 call _curve,_night,"no additional night penalty"] call BCT_assertEqual;
 
 setDate _date0;
-[[_unit, _shooter]] call BCT_cleanup;
+[[_unit]] call BCT_cleanup;

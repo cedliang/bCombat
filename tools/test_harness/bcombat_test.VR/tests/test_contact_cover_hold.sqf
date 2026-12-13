@@ -24,7 +24,7 @@ isNil {
 	[[_sub,_enemy,_slot,_ldr] call bcombat_fnc_contact_keep, "A squad halt does not revoke the walk"] call BCT_assertTrue;
 	[_clockReads, 0, "Travel never advances the halt clock"] call BCT_assertEqual;
 	_sub setVariable ["bcombat_move_to_cover_checktime", -10];
-	private _result = [_sub,_enemy,true,true,-1,"hit"] call bcombat_fnc_evasive_cover;
+	private _result = [_sub,_enemy,true,true,[],"hit"] call bcombat_fnc_evasive_cover;
 	[_result,"stay","Hit should keep the current full cover"] call BCT_assertEqual;
 	private _hold = [_sub] call bcombat_fnc_cover_hold;
 	[[_sub] call bcombat_fnc_cover_owns_stop && { (_hold param [3,-1]) > time }

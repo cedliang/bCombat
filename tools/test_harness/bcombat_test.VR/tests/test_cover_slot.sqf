@@ -3,13 +3,13 @@
 // it takes the one toward its squad. A tie-breaker, not a leash.
 private _savedDetail = bcombat_degradation_distance;
 private _savedRadius = bcombat_cover_radius;
-private _savedSmoke = bcombat_fnc_react_smoke;
+private _savedSmoke = bcombat_allow_smoke_grenades;
 private _savedWeight = bcombat_cover_slot_weight;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_cover_radius = [40, 25];
 // No smoke throw may replace the cover reaction under test.
-bcombat_fnc_react_smoke = { false };
+bcombat_allow_smoke_grenades = false;
 
 private _cleanup = [];
 private _walls = [];
@@ -115,6 +115,6 @@ _mate doMove [7420, 7020, 0];
 { deleteVehicle _x; } forEach _walls;
 bcombat_degradation_distance = _savedDetail;
 bcombat_cover_radius = _savedRadius;
-bcombat_fnc_react_smoke = _savedSmoke;
+bcombat_allow_smoke_grenades = _savedSmoke;
 bcombat_cover_slot_weight = _savedWeight;
 bcombat_player_positions_until = -1;

@@ -21,7 +21,9 @@ private _scenarios = [
 	["live_hold", 25, 2, true],
 	["live_hold_off", 25, 2, false],
 	["live_move", 25, 2, true],
-	["live_move_off", 25, 2, false]
+	["live_move_off", 25, 2, false],
+	["live_damage", 25, 2, true],
+	["live_damage_off", 25, 2, false]
 ];
 private _lost = {
 	params ["_from","_to"];
@@ -35,6 +37,7 @@ private _lost = {
 	if !([_name] call BCB_runScenario) then { continue };
 	private _case = (_name splitString "_") select 0;
 	private _live = _case == "live";
+	private _damage = "damage" in _name;
 	private _walk = "move" in _name;
 	bcombat_allow_smoke_grenades = _enabled;
 	bcombat_allow_cover = _case != "cover";
@@ -76,6 +79,10 @@ private _lost = {
 			_x addEventHandler ["Suppressed", { private _man = _this select 0; _man setVariable ["BCB_passes",1+(_man getVariable ["BCB_passes",0])]; }];
 		} forEach _objects;
 		_v setDir 180;
+		if (_damage) then {
+			// Isolate the defender's screen. The invulnerable controls cannot report hits.
+			{ _v removeMagazines _x; } forEach ((magazines _v) select { isThrowable _x });
+		};
 		if (!_live) then { [_v] call BCB_prepUnarmed; _v disableAI "ALL"; };
 		if (_case in ["open","screened","throttled","replace","protected"]) then {
 			private _offset = [[22,0,0],[0,1,0]] select (_case == "protected");
@@ -116,6 +123,7 @@ private _lost = {
 					[(_st get "inventory") == 1, "scripted smoke load"] call BCT_assertTrue;
 					_u setVariable ["bcombat_suppression_level",100];
 				} else {
+					if (_damage) then { _u allowDamage true; _v allowDamage true; };
 					_v reveal [_u,4];
 					_v disableAI "PATH";
 					if (_walk) then { _u doMove (_base vectorAdd [100,0,0]); } else { doStop _u; };
@@ -132,6 +140,8 @@ private _lost = {
 					if (_next == 0) then {
 						private _note = _u getVariable ["bcombat_cover_decision",[]];
 						private _task = [_u] call bcombat_fnc_task_get_name;
+						private _target = ([_u] call bcombat_fnc_cover_target);
+						_st set ["endpoint", if (_target isEqualTo []) then { -1 } else { _target distance2D _base }];
 						_st set ["choice",_note param [1,"none"]];
 						_st set ["throw",[0,1] select (_task == "bcombat_fnc_task_throw")];
 						_st set ["move",[0,1] select (_task == "bcombat_fnc_task_move_to_cover")];
@@ -144,6 +154,10 @@ private _lost = {
 			if (!isNull _mate && { _mateDue } && { _t >= 0.25 }) then {
 				_mate setVariable ["bcombat_suppression_level",100];
 				[_mate,_v] call BCB_closePass;
+			};
+			if (!alive _u || { !alive _v }) then {
+				_st getOrDefault ["contactEnd",_t,true];
+				continue
 			};
 			private _open = [_u,_v] call BCB_isExposed;
 			private _blind = [_v,_u] call _lost;
@@ -176,12 +190,18 @@ private _lost = {
 		_x params ["_u","_v","_base","_objects","_mate","_st"];
 		private _release = _u getVariable ["BCB_release",-1];
 		private _pairs = [
+			["endpoint",_st get "endpoint"], ["noNote",[0,1] select ((_st get "choice") == "none")],
+			["mismatch",[0,1] select ((_st get "choice") != "none" && {
+				(((_st get "choice")=="cover") != ((_st get "move")==1)) || { (((_st get "choice")=="smoke") != ((_st get "throw")==1)) }
+			})],
 			["chosenCover",[0,1] select ((_st get "choice")=="cover")], ["chosenSmoke",[0,1] select ((_st get "choice")=="smoke")],
 			["released",[0,1] select (_release >= 0)], ["tRelease",["na",_release-_start] select (_release >= 0)],
 			["mateReleased",[0,1] select (!isNull _mate && { !isNil { _mate getVariable "BCB_release" } })],
 			["protected",[0,1] select ("first" in _st)], ["tHard",_st getOrDefault ["first","na"]],
 			["endOpen",[0,1] select ([_u,_v] call BCB_isExposed)], ["stopped",[0,1] select (currentCommand _u == "STOP")],
 			["moved",_u distance2D _base], ["east",(getPosATL _u select 0)-(_base select 0)],
+			["enemySmoke",[0,1] select (!isNil { _v getVariable "BCB_release" })],
+			["alive",[0,1] select (alive _u)], ["enemyAlive",[0,1] select (alive _v)], ["contactEnd",_st getOrDefault ["contactEnd",_window]],
 			["enemyShots",_v getVariable ["BCB_rounds",0]], ["ownShots",_u getVariable ["BCB_rounds",0]],
 			["incoming",_u getVariable ["BCB_passes",0]], ["hits",_u getVariable ["BCB_hits",0]],
 			["wind",vectorMagnitude wind], ["openerMs",(_st get "ms")/(_st get "passes")]

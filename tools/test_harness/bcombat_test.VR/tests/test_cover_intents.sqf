@@ -167,6 +167,11 @@ if (!isNil "_fight") then {
 // I6. The intent of a reactive move.
 _sub setPosATL _base;
 private _intent = { ([_sub] + _this) call bcombat_fnc_cover_reactive_intent };
+// Keep this separate from smoke. Pin both sides of each existing engagement boundary.
+{
+	_x params ["_level","_pass","_expected"];
+	[[true,_pass,"incoming fire",_level] call _intent,_expected,format ["intent at %1 suppression, %2 m",_level,_pass]] call BCT_assertEqual;
+} forEach [[25,6,"fight"],[26,6,"evade"],[25,3,"evade"],[25,3.01,"fight"]];
 [[true, 6, ""] call _intent, "fight", "I6: loose fire from a placed threat should fight"] call BCT_assertEqual;
 [[true, 2, ""] call _intent, "evade", "I6: a close crack should evade"] call BCT_assertEqual;
 [[true, -1, ""] call _intent, "evade", "I6: a pass of unknown distance should evade"] call BCT_assertEqual;

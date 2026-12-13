@@ -568,7 +568,7 @@ private _catGrenadesAdv = ["bCombat Advanced", "Grenades & Smoke"];
 [
 	"bcombat_allow_smoke_grenades",
 	"CHECKBOX",
-	["Allow Smoke Grenades", "Allow suppressed AI soldiers caught in the open to deploy smoke grenades for concealment."],
+	["Allow Smoke Grenades", "Under fire, compare temporary concealment with moving to cover or carrying on. Requires a recent personal sighting. Smoke can obscure both sides and does not order a move."],
 	_catGrenades,
 	true,
 	1
@@ -577,7 +577,7 @@ private _catGrenadesAdv = ["bCombat Advanced", "Grenades & Smoke"];
 [
 	"bcombat_smoke_grenades_distance_min",
 	"SLIDER",
-	["Smoke Grenade Min Distance (m)", "Minimum enemy distance for deploying a smoke grenade."],
+	["Smoke Grenade Min Distance (m)", "The perceived and observed ranges must both exceed this distance and 50 m."],
 	_catGrenadesAdv,
 	[0, 500, 75, 0],
 	1,
@@ -590,7 +590,7 @@ private _catGrenadesAdv = ["bCombat Advanced", "Grenades & Smoke"];
 [
 	"bcombat_smoke_grenades_distance_max",
 	"SLIDER",
-	["Smoke Grenade Max Distance (m)", "Maximum enemy distance for deploying a smoke grenade."],
+	["Smoke Grenade Max Distance (m)", "The perceived and observed ranges must both be below this distance."],
 	_catGrenadesAdv,
 	[0, 1000, 250, 0],
 	1,
@@ -603,7 +603,7 @@ private _catGrenadesAdv = ["bCombat Advanced", "Grenades & Smoke"];
 [
 	"bcombat_smoke_grenades_distance_friendly",
 	"SLIDER",
-	["Smoke Grenade Friendly Clearance (m)", "Minimum clearance of friendly units from the smoke target point."],
+	["Smoke Grenade Friendly Clearance (m)", "Minimum friendly clearance around the observed enemy. The smoke may land short of this point."],
 	_catGrenadesAdv,
 	[0, 100, 0, 0],
 	1,

@@ -173,8 +173,8 @@ call BCT_endThrowControl;
 private _savedSmokeDist = bcombat_smoke_grenades_distance;
 bcombat_smoke_grenades_distance = [5, 100, 2];
 [_unit, "BCT_fnc_dummy_task", 100, []] call bcombat_fnc_task_set;
-private _smokeRejected = [_unit, _enemy] call bcombat_fnc_handle_smoke_grenade;
-[_smokeRejected, "handle_smoke_grenade should return false when priority 100 task is already active"] call BCT_assertFalse;
+private _smokeRejected = [_unit, _enemy] call bcombat_fnc_smoke_permitted;
+[_smokeRejected, "smoke should be unavailable when priority 100 task is already active"] call BCT_assertFalse;
 [isNil { _unit getVariable "bcombat_smoke_grenade_time" }, "rejected smoke throw must not burn unit cooldown"] call BCT_assertTrue;
 [isNil { (group _unit) getVariable "bcombat_smoke_grenade_time" }, "rejected smoke throw must not burn group cooldown"] call BCT_assertTrue;
 bcombat_smoke_grenades_distance = _savedSmokeDist;
@@ -624,7 +624,8 @@ _t3CoverUnit setVariable ["bcombat_move_to_cover_checktime", -999];
 [_t3CoverUnit, _t3CoverShooter, getPosATL _t3CoverUnit, 4] call bcombat_fnc_bullet_incoming;
 [{ ([_t3CoverUnit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover" }, 1.5, 0.05] call BCT_waitUntil;
 
-[[_t3CoverUnit] call bcombat_fnc_task_get_name, "bcombat_fnc_task_move_to_cover", "bullet_incoming should dispatch task_move_to_cover before applying prone lock"] call BCT_assertEqual;
+[[_t3CoverUnit] call bcombat_fnc_task_get_name, "bcombat_fnc_task_move_to_cover", format ["bullet_incoming should dispatch task_move_to_cover before applying prone lock (cmd=%1 plan=%2 decision=%3 log=%4)",
+	currentCommand _t3CoverUnit,expectedDestination _t3CoverUnit,_t3CoverUnit getVariable ["bcombat_cover_decision",[]],[_t3CoverUnit] call BCT_ownerEntries]] call BCT_assertEqual;
 [(_t3CoverUnit getVariable ["bcombat_suppression_stance_wait", 0]) <= time, "task_move_to_cover under bullet_incoming must not hold a 3s prone stance wait"] call BCT_assertTrue;
 [unitPos _t3CoverUnit != "Down", format ["unit moving to cover must not be forced prone (unitPos=%1)", unitPos _t3CoverUnit]] call BCT_assertTrue;
 

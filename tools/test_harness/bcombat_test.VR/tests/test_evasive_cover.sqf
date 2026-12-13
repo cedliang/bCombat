@@ -1,18 +1,12 @@
 // Exercise real incoming reactions through the native danger queue and class Hit handler.
 private _savedDetail = bcombat_degradation_distance;
 private _savedRadius = bcombat_cover_radius;
-private _savedSmoke = bcombat_fnc_react_smoke;
+private _savedSmoke = bcombat_allow_smoke_grenades;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_cover_radius = [40, 25];
 
-// Count fallback entry independently of smoke availability and random throw rolls.
-BCT_evasiveSmokeChecks = [];
-BCT_evasiveSmokeAvailable = false;
-bcombat_fnc_react_smoke = {
-	BCT_evasiveSmokeChecks pushBack (_this select 0);
-	BCT_evasiveSmokeAvailable
-};
+bcombat_allow_smoke_grenades = false;
 
 private _wall = createVehicle ["Land_Stone_8m_F", [6100, 6500, 0], [], 0, "CAN_COLLIDE"];
 _wall setDir 0;
@@ -58,7 +52,7 @@ isNil {
 	bcombat_fnc_cover_pool = { _searches = _searches + 1; [(_this select 0) get "base", (_this select 0) get "anchor", 8, [], []] };
 	bcombat_fnc_cover_held = { _solves = _solves + 1; _this call _savedHeld };
 	_sheltered setVariable ["bcombat_move_to_cover_checktime", -10];
-	private _react = { [_sheltered, _shooter, true, true, -1, _this] call bcombat_fnc_evasive_cover };
+	private _react = { [_sheltered, _shooter, true, true, [], _this] call bcombat_fnc_evasive_cover };
 	["incoming fire" call _react, "stay", "Shelter should win"] call BCT_assertEqual;
 	private _cache = _sheltered getVariable ["bcombat_evasive_cover", []];
 	_cache set [6, 0];
@@ -116,7 +110,7 @@ isNil {
 [_wasRunning, "exposed fixture must exceed the old walking-speed threshold"] call BCT_assertTrue;
 [_moveTask, "bcombat_fnc_task_move_to_cover", "confirmed close fire should send an exposed runner into nearby cover"] call BCT_assertEqual;
 [_sameHandle, "repeat close passes and hits should preserve the active cover task"] call BCT_assertTrue;
-[BCT_evasiveSmokeChecks, [], "existing shelter and an improving cover move should take precedence over smoke"] call BCT_assertEqual;
+
 
 private _arrived = [{
 	!([_exposed] call bcombat_fnc_has_task)
@@ -218,31 +212,28 @@ isNil {
 	[_hitTarget] call bcombat_fnc_task_clear;
 };
 
-// Keep the configured building reach for a stationary unit. Let available smoke
-// take precedence over this longer run, then exercise the same candidate without smoke.
+// A positive long run stays available under either setting.
 private _house = createVehicle ["Land_Cargo_House_V1_F", [6178, 6500, 0], [], 0, "CAN_COLLIDE"];
 _hitTarget setPosATL [6160, 6500, 0];
 _shooter setPosATL [6160, 6580, 0];
 _hitTarget reveal [_shooter, 4];
 bcombat_cover_radius = [0, 25];
 isNil {
-	BCT_evasiveSmokeAvailable = true;
-	BCT_evasiveSmokeChecks = [];
-	_hitTarget setVariable ["bcombat_move_to_cover_checktime", -10];
-	[_hitTarget, _shooter] call _sendClosePass;
-	[BCT_evasiveSmokeChecks, [_hitTarget], "a longer move should give available smoke first refusal"] call BCT_assertEqual;
-	[!([_hitTarget] call bcombat_fnc_has_task), "successful smoke should prevent the longer cover move"] call BCT_assertTrue;
-
-	BCT_evasiveSmokeAvailable = false;
+	bcombat_allow_smoke_grenades = true;
+	_hitTarget addMagazine "SmokeShell";
+	_hitTarget setVariable ["bcombat_suppression_level",100];
+	_hitTarget setVariable ["bcombat_move_to_cover_checktime",-10];
+	[_hitTarget,_shooter] call _sendClosePass;
+	[[_hitTarget] call bcombat_fnc_task_get_name,"bcombat_fnc_task_move_to_cover","long move wins with smoke carried"] call BCT_assertEqual;
+	[_hitTarget] call bcombat_fnc_task_clear;
+	bcombat_allow_smoke_grenades = false;
 	_hitTarget setVariable ["bcombat_move_to_cover_checktime", -10];
 	[_hitTarget, _shooter] call _sendClosePass;
 	[[_hitTarget] call bcombat_fnc_task_get_name, "bcombat_fnc_task_move_to_cover", "without smoke, the longer move should still be available"] call BCT_assertEqual;
 	[_hitTarget] call bcombat_fnc_task_clear;
 };
 
-bcombat_fnc_react_smoke = _savedSmoke;
-BCT_evasiveSmokeChecks = nil;
-BCT_evasiveSmokeAvailable = nil;
+bcombat_allow_smoke_grenades = _savedSmoke;
 bcombat_degradation_distance = _savedDetail;
 bcombat_player_positions_until = -1;
 bcombat_cover_radius = _savedRadius;

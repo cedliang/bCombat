@@ -14,14 +14,14 @@
 // (test_attack_cover covers the ATTACK itself); each heading is then the threat the subject perceives.
 private _savedDetail = bcombat_degradation_distance;
 private _savedRadius = bcombat_cover_radius;
-private _savedSmoke = bcombat_fnc_react_smoke;
+private _savedSmoke = bcombat_allow_smoke_grenades;
 private _savedInAttack = bcombat_fnc_in_engine_attack;
 private _savedMode = bcombat_cover_mode;
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_cover_radius = [40, 25];
 bcombat_cover_mode = 1;
-bcombat_fnc_react_smoke = { false };
+bcombat_allow_smoke_grenades = false;
 
 private _cleanup = [];
 
@@ -226,7 +226,7 @@ private _decide = {
 	_s setVariable ["bcombat_cover_press_at", nil];
 	_s setVariable ["bcombat_move_to_cover_checktime", -100];
 	_s setVariable ["bcombat_cover_decision", nil];
-	private _r = [_s, _e, true, false, -1, _trigger, 10] call bcombat_fnc_evasive_cover;
+	private _r = [_s, _e, true, false, [], _trigger, 10] call bcombat_fnc_evasive_cover;
 	[_r, _s getVariable ["bcombat_cover_decision", []]]
 };
 private _cases = [
@@ -248,7 +248,7 @@ sleep 1;
 	diag_log format ["[BCOMBAT_TEST] INFO test_cover_decide %1 -> %2 (%3) scores=%4 inputs=%5 terms=%6", _id, _winner, _r, _scores, _inputs, _cTerms];
 	[_r == _wantResult && { _winner == _wantWinner }, format ["%1: should decide %2 (%3); got %4 (%5) scores=%6 inputs=%7 terms=%8", _id, _wantWinner, _wantResult, _winner, _r, _scores, _inputs, _cTerms]] call BCT_assertTrue;
 	if (_id == "D2") then {
-		[[_s, _e, true, true, -1, "hit"] call bcombat_fnc_evasive_cover, "move", "A hit must invalidate a cached Press"] call BCT_assertEqual;
+		[[_s, _e, true, true, [], "hit"] call bcombat_fnc_evasive_cover, "move", "A hit must invalidate a cached Press"] call BCT_assertEqual;
 	};
 	if (_id == "D4" && { _winner == "cover" }) then {
 		[(_cTerms getOrDefault ["direction", 0]) > 0, format ["D4: the cover ahead should earn a direction bonus (%1)", _cTerms]] call BCT_assertTrue;
@@ -261,6 +261,6 @@ bcombat_test_decide_attackers = nil;
 bcombat_test_decide_saved = nil;
 bcombat_degradation_distance = _savedDetail;
 bcombat_cover_radius = _savedRadius;
-bcombat_fnc_react_smoke = _savedSmoke;
+bcombat_allow_smoke_grenades = _savedSmoke;
 bcombat_cover_mode = _savedMode;
 [_cleanup] call BCT_cleanup;
