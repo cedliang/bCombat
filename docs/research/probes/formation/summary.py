@@ -52,6 +52,36 @@ def span(values):
     return " / ".join(f"{x:.2f}" for x in (min(data),median(data),max(data)))
 
 
+def signature(s):
+    return (s.task,s.command,s.ready,s.mode,s.state,s.formation_leader,s.form_leader,s.stance,s.speed < .3)
+
+
+def indicators(xs):
+    rows = [s for a in xs for s in a["samples"]]
+    waits = [(a,p) for a in xs for p in a["pauses"] if p["later"]]
+    matches = [(a,p,ep) for a,p in waits if a["held"] for ep in episodes(p["series"],
+               lambda s: signature(s) == signature(a["approach"][-1]))]
+    starts = [p["first"] for a,p in waits]
+    final = [a["approach"][-1] for a in xs]
+    near_plan = sum(all(s.mode == "FORMATION PLANNED" and s.plan and dist(s.plan,s.pos) <= 5
+                        for s in p["series"]) for a,p in waits)
+    print("ready MOVE at >=1.5 m/s on approach",
+          sum(any(s.ready and s.command == "MOVE" and s.speed >= 1.5 for s in a["approach"]) for a in xs))
+    print("resumed pauses",len(starts),"seconds",span(p["duration"] for _,p in waits),
+          "plan <=5 throughout",near_plan,"same final readings >=2 s",
+          len({(a["run"],a["site"],a["actor"]) for a,_,_ in matches}),
+          "longest",span(ep[-1].t-ep[0].t for _,_,ep in matches))
+    print("samples",len(rows),"empty, near self, name self, other than group, leader fields differ",
+          sum(not s.slot for s in rows),sum(s.alias for s in rows),
+          sum(s.form_leader==s.actor for s in rows),sum(s.form_leader!=0 for s in rows),
+          sum(s.formation_leader!=s.form_leader for s in rows))
+    print("within 8 m of distinct slot and over 20 m from leader",
+          sum(any(s.slot and not s.alias and s.gap>20 and dist(s.pos,s.slot)<8 for s in a["samples"]) for a in xs))
+    print("pre-order postures",dict(Counter(s.stance for s in final)),
+          "final plan distance",span(dist(s.plan,s.pos) for s in final if s.plan))
+    print("owner events",dict(Counter((x[2],x[3],x[4]) for a in xs for x in a["log"])))
+
+
 def show(rs):
     order = sorted(rs,key=lambda r:r["worker"]["start"])
     assert len({r["run"] for r in order}) == len(order)
@@ -67,10 +97,16 @@ def show(rs):
     for key,missions in sorted(cases.items()):
         print(key, "missions", [(r["run"],r["case"][-1]) for r in missions])
         actors = [a for r in missions for a in describe(r)]
+        for member in (False,True):
+            print("all members" if member else "all leaders")
+            indicators([a for a in actors if a["member"]==member])
         for near in (False,True):
             for member in (False,True):
                 xs = [a for a in actors if a["near"]==near and a["member"]==member]
                 print("wall" if near else "open","member" if member else "leader","n",len(xs))
+                print("approach north gain",span(a["entry"]["last"] for a in xs),
+                      "stationary behind wall >=2 s",sum(a["wall_still"] for a in xs),
+                      "displacement before north3",sum(a["progress"]!=a["departure"] for a in xs))
                 for name in ("departure","progress","gain20","regroup","max_gap","slot_gap"):
                     ys = [a[name] for a in xs]
                     print(name,len(ys)-ys.count(None),span(ys))

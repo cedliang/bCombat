@@ -1,17 +1,28 @@
 // One controlled displacement per group. No formation or group settings change at the intervention.
-if (_hc || !(_case in ["slotsA","slotsB"]) || _cycles != 1 || _window < 3 || _window > 20 || !(call BCR_clearStock)) exitWith { false };
+if (_hc || !(_case in ["slotsA","slotsB","offsetA","offsetB"]) || _cycles != 1 || _window < 3 || _window > 20 || !(call BCR_clearStock)) exitWith { false };
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
 BCF_point = {
 	params ["_pos", "_base"];
 	if (count _pos < 2 || { (_pos select [0,2]) isEqualTo [0,0] }) exitWith { [] };
 	[(_pos select 0) - (_base select 0), (_pos select 1) - (_base select 1)]
 };
-private _reverse = _case == "slotsB";
+private _reverse = _case in ["slotsB","offsetB"];
+private _offsets = _case in ["offsetA","offsetB"];
 private _step = [[4,8,0],[-4,-8,0]] select _reverse;
 private _variants = [];
-{
-	for "_i" from -1 to (_x - 1) do { _variants pushBack [_x,_i] };
-} forEach [4,5];
+if (_offsets) then {
+	// Independent groups. The last pair uses one jump versus four increments in the same frame.
+	{
+		_x params ["_dx","_dy",["_pieces",1]];
+		private _delta = [_dx,_dy,0] vectorMultiply ([1,-1] select _reverse);
+		_variants pushBack [4,1,_delta,_pieces];
+	} forEach [[0,0],[0.5,0],[1.5,0],[3,0],[4,0],[6,0],[10,0],
+		[0,0.5],[0,1.5],[0,3],[0,4],[0,6],[0,8],[0,16],[4,8],[4,8,4]];
+} else {
+	{
+		for "_i" from -1 to (_x - 1) do { _variants pushBack [_x,_i,_step,1] };
+	} forEach [4,5];
+};
 if (_reverse) then { reverse _variants };
 private _sites = [];
 private _actors = [];
@@ -38,7 +49,7 @@ BCF_shots = [];
 	_sites pushBack [_idx,_size,_mover,_base,_group,_members,[]];
 } forEach _variants;
 sleep _window;
-["groups",_step,count allUnits,count allPlayers, time] call BCR_log;
+["groups",[_step,_variants] select _offsets,count allUnits,count allPlayers, time] call BCR_log;
 {
 	_x params ["_idx","_size","_mover","_base","_group","_members"];
 	["site",_idx,_size,_mover,_base,formation _group,groupOwner _group,combatMode _group,_members apply {
@@ -81,7 +92,15 @@ private _shift = {
 		} else {
 			private _p = getPosATL _subject;
 			_x set [6,+_p];
-			_subject setPosATL ([_p vectorAdd _step,_p] select (_mover < 0));
+			private _variant = _variants select _idx;
+			private _parts = _variant select 3;
+			private _delta = _variant select 2;
+			for "_part" from 1 to _parts do {
+				private _offset = _delta vectorMultiply (_part / _parts);
+				private _goal = [_p vectorAdd _offset,_p] select (_mover < 0);
+				_subject setPosATL _goal;
+				if (_subject distance2D _goal > 0.02) then { _bad = _bad + 1 };
+			};
 		};
 	} forEach _sites;
 };

@@ -10,6 +10,8 @@ from records import read
 from reliability.check import ledger, BASE
 
 MARKS = ("before","shift","next","held","reset","last")
+OFFSETS = [(0,0),(.5,0),(1.5,0),(3,0),(4,0),(6,0),(10,0),
+           (0,.5),(0,1.5),(0,3),(0,4),(0,6),(0,8),(0,16),(4,8),(4,8)]
 
 
 class Read(NamedTuple):
@@ -49,7 +51,7 @@ def mission(path):
     assert meta["topic"] == "formation_slots" and meta["baseline"] == BASE and meta["checkout"] == worker["ref"]
     assert worker["tests"] == worker["passed"] == ["test_probe"] and not worker["failed"]
     mode,case,window,cycles,hc = meta["params"]
-    assert mode in ("native","normal","excluded","detail") and case in ("slotsA","slotsB")
+    assert mode in ("native","normal","excluded","detail") and case in ("slotsA","slotsB","offsetA","offsetB")
     assert 3 <= window <= 20 and cycles == 1 and not hc
     native = mode == "native"
     text = path.read_text()
@@ -62,31 +64,40 @@ def mission(path):
         assert rows[0][-1] == ["true"]*4+["-1" if mode == "detail" else "1250",
                                            "[CIV]" if mode == "excluded" else "[]"]
     assert rows[1][0] == "roster"
-    assert len(rows) == 315
     _,step,units,players,before = rows[2]
-    assert rows[2][0] == "groups" and units == 50 and players == 0 and before >= window
-    assert step == ([4,8,0] if case == "slotsA" else [-4,-8,0])
-    assert rows[14] == ["summary",50,50,0,0]
-    variants = [(size,mover) for size in (4,5) for mover in range(-1,size)]
-    if case == "slotsB":
+    assert rows[2][0] == "groups" and players == 0 and before >= window
+    sign = 1 if case.endswith("A") else -1
+    if case.startswith("offset"):
+        variants = [[4,1,[sign*x,sign*y,0],4 if i == len(OFFSETS)-1 else 1]
+                    for i,(x,y) in enumerate(OFFSETS)]
+    else:
+        assert step == [4*sign,8*sign,0]
+        variants = [[size,mover,step,1] for size in (4,5) for mover in range(-1,size)]
+    if sign == -1:
         variants.reverse()
+    if case.startswith("offset"):
+        assert step == variants
+    assert units == sum(v[0] for v in variants)
+    end = 3+len(variants)
+    assert len(rows) == end+1+units*len(MARKS) and rows[end] == ["summary",units,units,0,0]
     names = set()
     groups = {}
-    for k, (label,index,size,mover,base,formation,owner,fire,actors) in enumerate(rows[3:14]):
-        assert label == "site" and index == k and variants[index] == (size,mover)
+    for k, (label,index,size,mover,base,formation,owner,fire,actors) in enumerate(rows[3:end]):
+        assert label == "site" and index == k and variants[index][:2] == [size,mover]
         assert base == [2000+300*(index%4),2600+300*(index//4),0] and len(actors) == size
         assert formation == "WEDGE" and owner == 2 and fire == "BLUE"
         for uid,local,actor_owner,alive,init,scope in actors:
             assert local and actor_owner == 2 and alive and init != native and scope == (mode in ("normal","detail"))
             assert uid and uid not in names
             names.add(uid)
-        groups[index] = dict(size=size,mover=mover,obs=defaultdict(list))
+        groups[index] = dict(size=size,mover=mover,obs=defaultdict(list),
+                             step=variants[index][2][:2],parts=variants[index][3])
     stamps = {}
-    keys = [(i,j) for i,(size,_) in enumerate(variants) for j in range(size)]
-    for k,r in enumerate(rows[15:]):
+    keys = [(i,j) for i,(size,*_) in enumerate(variants) for j in range(size)]
+    for k,r in enumerate(rows[end+1:]):
         assert r[0] == "read"
         s = Read(*r[1:])
-        assert s.label == MARKS[k//50] and keys[k%50] == (s.site,s.index)
+        assert s.label == MARKS[k//units] and keys[k%units] == (s.site,s.index)
         assert s.move and s.path and s.behaviour == "COMBAT" and not s.claim, s
         assert len(s.velocity) == 3 and len(s.pos) == 2 and len(s.slot) in (0,2)
         assert stamps.setdefault(s.label,(s.frame,s.time)) == (s.frame,s.time)
@@ -100,21 +111,25 @@ def mission(path):
         obs = g["obs"]
         for i in range(g["size"]):
             p = obs["before"][i].pos
-            expect = step[:2] if i == g["mover"] else [0,0]
+            expect = g["step"] if i == g["mover"] else [0,0]
             assert dist(shift(p,obs["shift"][i].pos),expect) < .02, (g["mover"],i,p,obs["shift"][i])
             restore = p if i == idx else obs["held"][i].pos
             assert dist(obs["reset"][i].pos,restore) < .02
-    return dict(run=worker["run"],worker=worker,mode=mode,case=case,meta=meta,step=step[:2],groups=groups,stamps=stamps)
+    return dict(run=worker["run"],worker=worker,mode=mode,case=case,meta=meta,groups=groups,stamps=stamps)
 
 
 def brief(r):
-    print(r["run"],r["mode"],r["case"],r["step"],list(r["stamps"].values()))
+    print(r["run"],r["mode"],r["case"],list(r["stamps"].values()))
     for g in r["groups"].values():
         o = g["obs"]
         def diff(label):
             return [round(dist(a.slot,b.slot),2) if a.slot and b.slot else None
                     for a,b in zip(o["before"],o[label])]
-        print(g["size"],g["mover"],diff("shift"),diff("next"),diff("reset"))
+        if r["case"].startswith("offset"):
+            print(g["step"],g["parts"],*[tuple(round(x,3) for x in shift(o["before"][3].slot,o[k][3].slot))
+                                        for k in ("shift","held","reset")])
+        else:
+            print(g["size"],g["mover"],diff("shift"),diff("next"),diff("reset"))
 
 
 if __name__ == "__main__":

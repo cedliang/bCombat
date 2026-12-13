@@ -2,6 +2,21 @@
 
 These probes use the [release harness](../../../tools/run_tests.py), its admission controller, mission PBO packer, test helpers, RPT verdicts and disposable dedicated servers. No registration in the normal suite. Use this branch's research files with v1.25 executables. See each [report](../README.md) for conditions and interpretation.
 
+## Choose a fixture
+
+Use the linked instructions for the case, observation window, passes and rejection rules. The general runner defaults only suit some cases. Run the readers with Python assertions enabled.
+
+| Topic or entry point | Evidence and reproduction |
+| --- | --- |
+| `knowledge` | [Personal sight, group reports and memory](../engine_knowledge.md#controls-and-reproduction) |
+| `movement` | [Orders, arrival and replacement](../movement_semantics.md#reproduction) |
+| `events` | [Multiplayer delivery](../event_delivery.md#reproduction). Each event family has its own controls and reader. |
+| `unstuck` | [Recovery at actual maintenance ticks](../unstuck_ablation.md#reproduction) |
+| `aa`, `suite` | [Benchmark pairs and isolated test repetitions](../benchmark_reliability.md#reproduction) |
+| `performance` | [Comparison and dispatch costs](../performance_profile.md#reproduction). Use [pacing.py](performance/pacing.py) for the separate [frame interval study](../performance_profile.md#what-does-a-frame-reading-time). |
+| `formation`, `formation_slots` | [Group travel and independent slot interventions](../native_formation.md#reproduction). Keep the two log sets separate. |
+| [utility/compare.py](utility/compare.py) | [Offline decision comparison](../utility_ai_literature.md#reproducible-comparison). No game process. |
+
 ## Reproduction
 
 Start in the checkout root. Use the existing image and seeded volume described by the [testing skill](../../../.agents/skills/bcombat-testing/SKILL.md). Run `hemtt check`, `hemtt build --no-bin` and `python3 tools/run_tests.py self-test` once on a clean checkout. Build the working tree again before `suite` if its build could be stale. Check for host contention before timing anything.
