@@ -91,6 +91,7 @@ private _bench = [
 	["bench_fire_bearing", "bench\bench_fire_bearing.sqf"],
 	["bench_halt_cover", "bench\bench_halt_cover.sqf"],
 	["bench_advance", "bench\bench_advance.sqf"],
+	["bench_waypoint", "bench\bench_waypoint.sqf"],
 	["bench_night", "bench\bench_night.sqf"],
 	["bench_prefire", "bench\bench_prefire.sqf"],
 	["bench_contact", "bench\bench_contact.sqf"],
