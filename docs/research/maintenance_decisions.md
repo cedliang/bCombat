@@ -1,10 +1,10 @@
 # What a stationary soldier could usefully do
 
-[Research queue](README.md#current-gameplay-investigations) · [Decision roadmap · P4](../decision_roadmap.md#p4) · 14 December 2026 · Ready · Intended baseline `c4c1926`
+[Research queue](README.md#current-gameplay-investigations) · [Decision roadmap · P4](../decision_roadmap.md#p4) · 14 December 2026 · In progress · Pinned baseline `c4c1926`
 
 ## Answer
 
-**Untested on the P2 candidate.** Establish whether competing choices during the same maintenance sweep justify a common comparison. A narrower problem with the value of staying put, or no actionable problem, would also settle the question.
+**Testing on the P2 candidate.** Establish whether competing choices during the same maintenance sweep justify a common comparison. A narrower problem with the value of staying put, or no actionable problem, would also settle the question.
 
 ## Question and scope
 
@@ -44,4 +44,19 @@ Before comparing arms, choose the observation window, practical effect and prima
 
 Recommend the smallest supported next step for the planner. Distinguish improving the stay comparison, combining a demonstrated pair of rivals, an ownership defect and leaving behaviour alone. Stop when a fresh repeat and the contrasting control support the distinction, or name the missing observation if they cannot. Do not expand into P2 fixes or P3 contact selection. Flag which decisive cases will need replay if those paths change.
 
-**Next action** — Pin the candidate, map the writes and calibrate the wall and exposed controls. No trials have run under this brief.
+## Protocol before comparison
+
+- Research base `b37b44ea379ea867257c49a154ea3fde701d4f59`. Separate clean gameplay and harness checkout `c4c192626997d7969818e45b014b2ad421cff423`. Empty diff from `6d6039c` for `addons tools`. Linux dedicated server, local AI. One fresh mission at a time. Record the actual build from the RPT. Keep default hops on, Contact Cover off, full detail in both arms. Keep pilot observations separate. Use reversed launch order and independent repeats. Count missions as replications and give within-mission denominators.
+- **Screened order.** From the scripted pass, observe 36 s. Require a readable matching initial MOVE, a reactive move and resumption of the order, a visit within 1.5 m, then ready, quiet command and screening. Record earlier interruptions, near misses and late arrivals separately. Primary cost is leaving the completed goal by ≥3 m on an actual second Halt claim with no material protection or engagement gain. Require ≥3 s prior continuous screening and ≥6 s follow-up for that classification. Count shorter histories separately. Compare against Halt disabled. Protection is the benchmark chest ray, checked against head and wall identity. A difference of ≥2 screened seconds over 6 s, or use of a new opening, merits examination. Close cover alone is not a gain by this measure.
+- **Exposed group.** Observe 24 s before leader Move then 30 s. Primary gain is ≥3 s more protection per member from 10–24 s, plus latency to a 3 s screen, exposure in transit and response after departure. Distinguish an owner release from ≥3 m member displacement and sustained return (formation plan, within 3 m for 3 s). Record delays of ≥3 s, slot, leader and member displacement separately.
+- **Active choice.** Start with 90 s YELLOW volleys at 200 m. Count each soldier at each real sweep, also unique soldiers and missions. A concrete relocation plus a permitted, open stationary action in the same unchanged state is the primary overlap. Trace attempted, accepted and physically realised choices separately. Keep a possible shift or burst distinct from an aimed opening. For controlled conflicts look for a lost stationary action with ≥3 s delay or loss through a finite opening, weighed against ≥2 s extra protection within 6 s. Compare only one competing feature at a time. Report both benefits and costs. No causal conclusion from changing total idle time or counting shots alone. Contrast owned and external Stop, ATTACK, free halt and a new Move. Mark interruptions and unknown geometry explicitly.
+
+## Sweep map on the candidate
+
+The scheduled `maintenance_tick` refreshes focus before the AI gate. For eligible locals it heals a stale inhibit, applies skills, tries rejoin on a move claim without a task and expires the scout. A release in that rejoin skips recovery and pursuit this sweep. Scout expiry itself only tidies the timer. In AI-led COMBAT the tick snapshots the move claim and nearest enemy. It checks search freedom **before** recovery, then attempts pursuit with its own guards. The leader purges reservations. Combat actions may request a throw or release a weak stance. Then Halt, opt-in Contact (successful move skips the rest) and initiative follow. Neither the cached hold flag nor an empty task slot proves current freedom.
+
+`group_halt_state` writes the leader's settle clock and waypoint epoch. Passing the halt guards through the leash writes `bcombat_halt_next` (+12 s) **before** search. The destination-only call can return nothing or fail a travel bound. A successful initiation requests priority zero, reserves and can block an initiative action immediately. Initiative can act from an owned STOP or a silent ATTACK but cannot shift from either. It seeds disposition lazily, checks quiet time and knowledge, writes the attempt before finding an opening, then tests fire here, burst versus shift and possible RED hand-back. A blank attempt can increase backoff. End of task also resets the quiet clock. Owner and command logs plus measured outcomes must distinguish these cases.
+
+## Resume
+
+Pinned checkouts verified. HEMTT 1.22.0 check and build exited zero using the bundled wiki despite the offline update diagnostic. Harness self-test passed (108 files). Targeted unmodified HC check started (`12adaa32`). No research results yet. Next calibrate wall and exposed controls, then check active alternatives and the call trace. Scratch logs in `/tmp/bcombat-maintenance-data`, disposable checkout `/tmp/bcombat-maintenance-c4c1926`.
