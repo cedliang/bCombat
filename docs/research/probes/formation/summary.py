@@ -37,6 +37,7 @@ def describe(r):
                  max_gap=max(s.gap for s in post),late_protected=a["wall"]>=.8,
                  wall_still=any(len(w) for w in episodes(pre,lambda s:s.wall and s.speed < .3)),
                  wall_any=bool(steady),pause_count=len(returned),
+                 wall_after_gain=any(episodes(pre,lambda s:s.wall and s.speed<.3 and s.pos[1]-pre[0].pos[1]>=3)),
                  longest=max((p["duration"] for p in returned),default=0),
                  held=bool(halted) and len(halted)/len(late) >= .8,
                  alias_count=sum(s.alias for s in sequence),empty_slot=sum(not s.slot for s in sequence),
@@ -82,6 +83,27 @@ def indicators(xs):
     print("owner events",dict(Counter((x[2],x[3],x[4]) for a in xs for x in a["log"])))
 
 
+def release(runs):
+    active = [(a,r) for r in runs for a in persons(r) if a["claimed"]]
+    if not active:
+        return
+    cases = Counter()
+    delays = []
+    for a,r in active:
+        s = a["restart"][0]
+        cases[s.command,s.mode,s.stopped,s.form_leader==s.actor,s.alias] += 1
+        release = next((e for e in a["log"] if e[2]=="released" and e[0]>=r["resume"]),None)
+        if release:
+            delays.append((a["actor"],release[0]-r["resume"],a["exit"]["north3"]))
+    print("claims before new order",len(active),"first sample command, mode, stopped, name self, near self",
+          dict(cases),"released",len(delays))
+    for ids in ((0,),(1,2),(3,)):
+        times = [(d,g) for i,d,g in delays if i in ids]
+        if times:
+            print("roles",ids,len(times),"release",span(d for d,g in times),
+                  "north3 after release",span(g-d for d,g in times if g is not None))
+
+
 def show(rs):
     order = sorted(rs,key=lambda r:r["worker"]["start"])
     assert len({r["run"] for r in order}) == len(order)
@@ -97,6 +119,7 @@ def show(rs):
     for key,missions in sorted(cases.items()):
         print(key, "missions", [(r["run"],r["case"][-1]) for r in missions])
         actors = [a for r in missions for a in describe(r)]
+        release(missions)
         for member in (False,True):
             print("all members" if member else "all leaders")
             indicators([a for a in actors if a["member"]==member])
@@ -106,8 +129,11 @@ def show(rs):
                 print("wall" if near else "open","member" if member else "leader","n",len(xs))
                 print("approach north gain",span(a["entry"]["last"] for a in xs),
                       "stationary behind wall >=2 s",sum(a["wall_still"] for a in xs),
+                      "after 3 m gain",sum(a["wall_after_gain"] for a in xs),
                       "displacement before north3",sum(a["progress"]!=a["departure"] for a in xs))
-                for name in ("departure","progress","gain20","regroup","max_gap","slot_gap"):
+                print("end within 20 m of leader",sum(a["samples"][-1].gap<=20 for a in xs),
+                      "late self points",sum(a["approach"][-1].alias for a in xs))
+                for name in ("departure","progress","gain20","regroup","max_gap","slot_gap","end_gap"):
                     ys = [a[name] for a in xs]
                     print(name,len(ys)-ys.count(None),span(ys))
                 print("stationary, protected, claimed, searched, resumed after pause, episodes",

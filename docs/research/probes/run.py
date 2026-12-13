@@ -52,6 +52,11 @@ def probe(args):
     if args.topic == "unstuck" and args.case.split("_")[-1] == "trace":
         from unstuck.instrument import trace
         files["trace.sqf"] = trace()
+    if args.topic == "formation_audit":
+        from unstuck.instrument import trace
+        files["trace.sqf"] = trace()
+        files["travel.sqf"] = (HERE / "formation" / "probe.sqf").read_bytes()
+        files["sense.sqf"] = (HERE / "formation" / "sense.sqf").read_bytes()
     native = args.mode == "native"
     launch = harness.CONTAINER_LAUNCH_SCRIPT
     if native:

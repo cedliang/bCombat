@@ -51,7 +51,8 @@ def mission(path):
     assert meta["topic"] == "formation_slots" and meta["baseline"] == BASE and meta["checkout"] == worker["ref"]
     assert worker["tests"] == worker["passed"] == ["test_probe"] and not worker["failed"]
     mode,case,window,cycles,hc = meta["params"]
-    assert mode in ("native","normal","excluded","detail") and case in ("slotsA","slotsB","offsetA","offsetB")
+    assert mode in ("native","normal","excluded","detail")
+    assert case in ("slotsA","slotsB","offsetA","offsetB","boundA","boundB")
     assert 3 <= window <= 20 and cycles == 1 and not hc
     native = mode == "native"
     text = path.read_text()
@@ -67,7 +68,10 @@ def mission(path):
     _,step,units,players,before = rows[2]
     assert rows[2][0] == "groups" and players == 0 and before >= window
     sign = 1 if case.endswith("A") else -1
-    if case.startswith("offset"):
+    paired = case.startswith("bound")
+    if paired:
+        variants = [[4,1,[gap,extra],2] for gap in (0,1,3,7) for extra in (-.25,-.05,.05,.25)]
+    elif case.startswith("offset"):
         variants = [[4,1,[sign*x,sign*y,0],4 if i == len(OFFSETS)-1 else 1]
                     for i,(x,y) in enumerate(OFFSETS)]
     else:
@@ -75,7 +79,7 @@ def mission(path):
         variants = [[size,mover,step,1] for size in (4,5) for mover in range(-1,size)]
     if sign == -1:
         variants.reverse()
-    if case.startswith("offset"):
+    if paired or case.startswith("offset"):
         assert step == variants
     assert units == sum(v[0] for v in variants)
     end = 3+len(variants)
@@ -111,9 +115,17 @@ def mission(path):
         obs = g["obs"]
         for i in range(g["size"]):
             p = obs["before"][i].pos
-            expect = g["step"] if i == g["mover"] else [0,0]
-            assert dist(shift(p,obs["shift"][i].pos),expect) < .02, (g["mover"],i,p,obs["shift"][i])
-            restore = p if i == idx else obs["held"][i].pos
+            if paired and i in (1,3):
+                gap,extra = g["step"]
+                length = 2*gap + 5 + extra
+                front = [5+gap+length,-5] if sign == 1 else [5+gap,-5-length]
+                assert obs["before"][0].bearing == obs["shift"][0].bearing == 0
+                actual = shift(obs["before"][0].pos,obs["shift"][i].pos)
+                assert dist(actual,front if i == 1 else [10+gap,-10]) < .005
+            else:
+                expect = g["step"] if i == g["mover"] else [0,0]
+                assert dist(shift(p,obs["shift"][i].pos),expect) < .02, (g["mover"],i,p,obs["shift"][i])
+            restore = p if i == idx or (paired and i == 3) else obs["held"][i].pos
             assert dist(obs["reset"][i].pos,restore) < .02
     return dict(run=worker["run"],worker=worker,mode=mode,case=case,meta=meta,groups=groups,stamps=stamps)
 
@@ -125,7 +137,7 @@ def brief(r):
         def diff(label):
             return [round(dist(a.slot,b.slot),2) if a.slot and b.slot else None
                     for a,b in zip(o["before"],o[label])]
-        if r["case"].startswith("offset"):
+        if not r["case"].startswith("slots"):
             print(g["step"],g["parts"],*[tuple(round(x,3) for x in shift(o["before"][3].slot,o[k][3].slot))
                                         for k in ("shift","held","reset")])
         else:

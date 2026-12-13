@@ -35,6 +35,35 @@ def classify(team, i):
     return kind, residual, rigid
 
 
+def boundary(team,i):
+    """Check the independent prediction. Margin > 0 predicts a nominal slot."""
+    status,adjusted,nominal = classify(team,i)
+    if adjusted is None:
+        return status,None,None
+    leader = team[0]
+    parent = team[i-2]
+    rear = team[i]
+    side = 5 if i%2 else -5
+    x,y = axes(rear.pos,parent.pos,leader.bearing)
+    u = hypot(x-side,y+5)
+    x,y = axes(rear.pos,leader.pos,leader.bearing)
+    n = hypot(x-2*side,y+10)
+    margin = u-2*n-5
+    return status,margin,nominal if margin>0 else adjusted
+
+
+def score(teams):
+    data = [boundary(team,i) for team in teams for i in range(3,len(team))]
+    valid = [(s,m,e) for s,m,e in data if m is not None]
+    print("rear predictions",len(valid),"of",len(data),"inside 1 cm",sum(e<=.01 for s,m,e in valid),
+          "nominal predicted",sum(m>0 for s,m,e in valid),
+          "worst residual",round(max((e for s,m,e in valid),default=0),4))
+    for label in ("fit","nominal","other"):
+        margins = [m for s,m,e in valid if s==label]
+        if margins:
+            print(label,len(margins),"margin range",round(min(margins),4),round(max(margins),4))
+
+
 def cohorts(r):
     for site in r["sites"].values():
         yield from zip(*(site["actors"][j] for j in range(4)))
@@ -50,18 +79,20 @@ def show_travel(r):
         print(actors,dict(Counter(label for label,*_ in records)), "peak residual and nominal error",
               *(round(max(v),4) if v else None for v in (errors,gap)),
               "nominal > 8 m", sum(d>8 for d in gap))
+    score(groups)
 
 
 def show_intervention(r):
     print(r["run"],r["mode"],r["case"])
+    score([g["obs"]["shift"] for g in r["groups"].values()])
     for g in r["groups"].values():
         obs = g["obs"]
         i = g["mover"]
         target = 4 if i==2 and g["size"]==5 else 3
         print(g["size"],i,g["step"],g["parts"],
               *[classify(team,target)[0] for team in obs.values()],
-              "peak errors on shift",*[round(v,3) if v is not None else None
-                                        for v in classify(obs["shift"],target)[1:]])
+              "shift margin, residual",*[round(v,3) if v is not None else None
+                                        for v in boundary(obs["shift"],target)[1:]])
 
 
 if __name__ == "__main__":

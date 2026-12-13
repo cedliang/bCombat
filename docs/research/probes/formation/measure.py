@@ -119,16 +119,24 @@ def sites(rows, mode, near, quiet, geometry):
     return sites
 
 
-def mission(path):
+def mission(path, *, audit=False):
     path = Path(path)
     worker, = ledger(path.with_suffix(".jsonl"))
     meta, rows = read(path)
-    assert meta["topic"] == "formation" and meta["baseline"] == BASE and meta["checkout"] == worker["ref"]
+    assert meta["topic"] == ("formation_audit" if audit else "formation")
+    assert meta["baseline"] == BASE and meta["checkout"] == worker["ref"]
     assert worker["tests"] == worker["passed"] == ["test_probe"] and not worker["failed"]
     mode,case,window,cycles,hc = meta["params"]
     assert mode in ("native","excluded","normal","detail") and cycles == 1 and not hc
     arm,geometry,order = case.split("_")
-    assert arm in ("combat","aware","quiet","stationary") and order in ("A","B") and geometry in ("wall","low")
+    visits = []
+    if audit:
+        assert mode == "normal" and arm in ("trace","bypass") and geometry == "wall"
+        visits = [r for r in rows if r[0] in ("visit","audit")]
+        rows = [r for r in rows if r[0] not in ("visit","audit")]
+        assert visits and visits[0][0] == "audit"
+    assert arm in ("combat","aware","quiet","stationary","trace","bypass") and order in ("A","B") and geometry in ("wall","low")
+    assert (arm in ("trace","bypass")) == audit
     quiet = arm == "quiet"
     n = 8 if quiet else 10
     config(path, rows, mode, n)
@@ -182,7 +190,7 @@ def mission(path):
             assert all(s.behaviour == ("AWARE" if arm == "aware" else "COMBAT") for s in series)
             assert quiet or series[0].known >= 3.9
     assert cohorts[0]["orders"] == cohorts[1]["orders"]
-    return dict(name=path.stem, run=worker["run"], mode=mode, case=case, arm=arm, meta=meta, worker=worker,
+    return dict(name=path.stem, visits=visits, run=worker["run"], mode=mode, case=case, arm=arm, meta=meta, worker=worker,
                 start=start, end=end, resume=resume, count=count, longest=longest, peak=peak, sites=cohorts)
 
 

@@ -1,15 +1,22 @@
-// One controlled displacement per group. No formation or group settings change at the intervention.
-if (_hc || !(_case in ["slotsA","slotsB","offsetA","offsetB"]) || _cycles != 1 || _window < 3 || _window > 20 || !(call BCR_clearStock)) exitWith { false };
+// One controlled intervention per group. No formation or group settings change.
+if (_hc || !(_case in ["slotsA","slotsB","offsetA","offsetB","boundA","boundB"]) || _cycles != 1 || _window < 3 || _window > 20 || !(call BCR_clearStock)) exitWith { false };
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
 BCF_point = {
 	params ["_pos", "_base"];
 	if (count _pos < 2 || { (_pos select [0,2]) isEqualTo [0,0] }) exitWith { [] };
 	[(_pos select 0) - (_base select 0), (_pos select 1) - (_base select 1)]
 };
-private _reverse = _case in ["slotsB","offsetB"];
+private _reverse = _case in ["slotsB","offsetB","boundB"];
 private _offsets = _case in ["offsetA","offsetB"];
+private _pair = _case in ["boundA","boundB"];
 private _step = [[4,8,0],[-4,-8,0]] select _reverse;
 private _variants = [];
+if (_pair) then {
+	{
+		private _gap = _x;
+		{ _variants pushBack [4,1,[_gap,_x],2] } forEach [-0.25,-0.05,0.05,0.25];
+	} forEach [0,1,3,7];
+};
 if (_offsets) then {
 	// Independent groups. The last pair uses one jump versus four increments in the same frame.
 	{
@@ -18,7 +25,8 @@ if (_offsets) then {
 		_variants pushBack [4,1,_delta,_pieces];
 	} forEach [[0,0],[0.5,0],[1.5,0],[3,0],[4,0],[6,0],[10,0],
 		[0,0.5],[0,1.5],[0,3],[0,4],[0,6],[0,8],[0,16],[4,8],[4,8,4]];
-} else {
+};
+if (!_offsets && !_pair) then {
 	{
 		for "_i" from -1 to (_x - 1) do { _variants pushBack [_x,_i,_step,1] };
 	} forEach [4,5];
@@ -49,7 +57,7 @@ BCF_shots = [];
 	_sites pushBack [_idx,_size,_mover,_base,_group,_members,[]];
 } forEach _variants;
 sleep _window;
-["groups",[_step,_variants] select _offsets,count allUnits,count allPlayers, time] call BCR_log;
+["groups",[_step,_variants] select (_offsets || _pair),count allUnits,count allPlayers, time] call BCR_log;
 {
 	_x params ["_idx","_size","_mover","_base","_group","_members"];
 	["site",_idx,_size,_mover,_base,formation _group,groupOwner _group,combatMode _group,_members apply {
@@ -85,6 +93,21 @@ private _shift = {
 	params ["_reset"];
 	{
 		_x params ["_idx","_size","_mover","_base","_group","_members","_saved"];
+		if (_pair) then {
+			private _targets = _saved;
+			if (!_reset) then {
+				_x set [6,[getPosATL (_members select 1), getPosATL (_members select 3)]];
+				((_variants select _idx) select 2) params ["_gap","_extra"];
+				private _distance = 5 + 2*_gap + _extra;
+				private _origin = getPosATL (_members select 0);
+				private _front = [[5+_gap+_distance,-5,0],[5+_gap,-5-_distance,0]] select _reverse;
+				_targets = [_origin vectorAdd _front,_origin vectorAdd [10+_gap,-10,0]];
+			};
+			{
+				(_members select ([1,3] select _x)) setPosATL (_targets select _x);
+			} forEach ([[0,1],[1,0]] select _reverse);
+			continue;
+		};
 		// -1 is a sham on the first member.
 		private _subject = _members select ([_mover,1] select (_mover < 0));
 		if (_reset) then {
