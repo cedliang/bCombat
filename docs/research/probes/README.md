@@ -1,0 +1,52 @@
+# Isolated VR research
+
+These probes use the [release harness](../../../tools/run_tests.py), its admission controller, mission PBO packer, test helpers, RPT verdicts and disposable dedicated servers. No registration in the normal suite. Use this branch's research files with v1.25 executables. See each [report](../README.md) for conditions and interpretation.
+
+## Choose a fixture
+
+Use the linked instructions for the case, observation window, passes and rejection rules. The general runner defaults only suit some cases. Run the readers with Python assertions enabled.
+
+| Topic or entry point | Evidence and reproduction |
+| --- | --- |
+| `knowledge` | [Personal sight, group reports and memory](../engine_knowledge.md#controls-and-reproduction) |
+| `movement` | [Orders, arrival and replacement](../movement_semantics.md#reproduction) |
+| `events` | [Multiplayer delivery](../event_delivery.md#reproduction). Each event family has its own controls and reader. |
+| `unstuck` | [Recovery at actual maintenance ticks](../unstuck_ablation.md#reproduction) |
+| `aa`, `suite` | [Benchmark pairs and isolated test repetitions](../benchmark_reliability.md#reproduction) |
+| `performance` | [Comparison and dispatch costs](../performance_profile.md#reproduction). Use [pacing.py](performance/pacing.py) for the separate [frame interval study](../performance_profile.md#what-does-a-frame-reading-time). |
+| `formation`, `formation_slots` | [Group travel and independent slot interventions](../native_formation.md#reproduction). Keep the two log sets separate. |
+| `formation_plan`, `formation_audit`, `formation_order` | [Frame measurements](../native_formation.md#every-frame-check), [recovery call sites](../native_formation.md#temporary-leaders) and [native command controls](../native_formation.md#is-the-command-itself-sufficient). Each has a separate reader. |
+| [utility/compare.py](utility/compare.py) | [Offline decision comparison](../utility_ai_literature.md#reproducible-comparison). No game process. |
+
+## Reproduction
+
+Start in the checkout root. Use the existing image and seeded volume described by the [testing skill](../../../.agents/skills/bcombat-testing/SKILL.md). Run `hemtt check`, `hemtt build --no-bin` and `python3 tools/run_tests.py self-test` once on a clean checkout. Build the working tree again before `suite` if its build could be stale. Check for host contention before timing anything.
+
+```sh
+python3 docs/research/probes/run.py --help
+python3 docs/research/probes/run.py knowledge --mode native --case sight --window 12 --log /tmp/sight.rpt
+python3 docs/research/probes/records.py /tmp/sight.rpt
+python3 docs/research/probes/knowledge/summarize.py /tmp/sight.rpt
+```
+
+The [runner](run.py) checks for runtime and harness drift against `527e4d9`. Every invocation uses one worker, no pulls, container loopback and a read-only game mount. The only subprocess adaptation is local to the runner. A probe uses a fresh mission PBO with in-memory overrides. The mod build comes from the harness's commit cache. Profiles and the probe PBO disappear with the run. Logs are written under `.hemttout/test/research` unless `--log` names a new file. Keep RPTs and generated CSVs outside Git. The first line of a probe log gives the params, Git refs and SHA-256 of injected files including parameters. Compare overlay hashes with identical arguments.
+
+| Arm | Configuration |
+| --- | --- |
+| `native` | Empty mod list, no CBA, no bCombat. |
+| `excluded` | CBA and v1.25 loaded. Server sets `bcombat_allowed_sides = [civilian]` before creating west or east actors. Danger FSM override still installed. |
+| `noReveal` | CBA and v1.25 loaded. Server sets only `bcombat_allow_reveal = false`. |
+| `detail` | CBA and v1.25 loaded. Server sets only `bcombat_degradation_distance = -1` to exercise full-detail paths in the absence of human players. |
+| `normal` | CBA and v1.25 loaded. No general setting overrides. See each scene for local controls. |
+
+[Server bootstrap](server.sqf) checks actual addon presence, FSM and initialization, strips the default test-only settings override and snapshot handler in all probe arms, records settings, then calls the topic's `probe.sqf`. A successful fixture must return `true`, log a completion verdict and pass the harness parser. Check the `[BCR CONFIG]` header for build and FSM. Structured rows use `[BCR]`. [records.py](records.py) rejects failed and incomplete missions before analysis. Report invalid or rejected missions separately. A passing fixture verifies its controls, without establishing a particular research outcome.
+
+Run `records.py LOG [LOG ...]` to list distinct build headers and common diagnostic strings with counts, including stock startup messages. This command is for manual review in addition to the verdict and topic reader. It skips structured test and research payloads. Keep unexpected warnings out of the accepted set even when the harness passes. See [the host calibration](../event_delivery.md#host-change-after-the-command-experiments) for the startup background observed here.
+
+The stock VR mission may start an extra non-player soldier next to the HC slot. `call BCR_clearStock` at the start of an opt-in scene logs the roster, refuses an unexpected actor, clears only those local fixture soldiers and checks that the scene is empty. See [the event study](../event_delivery.md) for an example of unrelated traffic. In `events`, the `relocated` and `effectNaturalRelocated` comparisons move the HC slot only in the generated mission.
+
+For a stock filtered check use `suite -k FILTER`. For a stock benchmark use `aa -k FILTER --scenario SCENARIO`. These two modes retain the normal mission settings, registry, verdicts and log format. Both sides of A/A are pinned to `527e4d9`. Use `--hc` and include `hc_locality` in a stock check when validating the headless connection. A probe with an HC has its own connection controls and does not run that stock assertion. The test suite and a research result answer different questions.
+
+Fresh processes allow comparison across addon lists, initial knowledge, mission starts and HC ownership. A warm worker retains startup configuration and uses a different script loader. Avoid sharing that state across these controls.
+
+For serial same-build comparisons, `--ledger /tmp/unused-name.jsonl` records one line of worker metadata per process. The [reliability study](../benchmark_reliability.md) explains the checks, supplementary `aa --case audit` and `aa --case auditDefault` overlays and analysis. Ordinary `aa` keeps the stock benchmark. For a separate movement trace use `suite -k test_attack_cover --case leg`. The optional observers apply to disposable mission copies only and leave all stock assertions in place.
