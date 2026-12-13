@@ -8,21 +8,21 @@ private _units = [_listener, _shooter];
 [_shooter] call BCT_waitUnitInit;
 
 // 1. HEARING: a deaf leader gets nothing from a gunshot alert; a hearing one does.
-private _savedReveal = bcombat_fnc_reveal;
+private _savedHearing = bcombat_fnc_hearing_leader;
 private _savedInvestigate = bcombat_allow_investigate;
 bcombat_allow_investigate = false;
-BCT_locksRevealed = [];
-bcombat_fnc_reveal = { BCT_locksRevealed pushBack (_this select 0); };
+BCT_locksHeard = [];
+bcombat_fnc_hearing_leader = { BCT_locksHeard pushBack (_this select 0); 0 };
 
 _listener disableAI "HEARING";
 [_shooter, objNull, getPosATL _shooter, 300] call bcombat_fnc_soundalert;
-[_listener in BCT_locksRevealed, "a leader with HEARING disabled should not react to a gunshot alert"] call BCT_assertFalse;
+[_listener in BCT_locksHeard, "a leader with HEARING disabled should not react to a gunshot alert"] call BCT_assertFalse;
 
 _listener enableAI "HEARING";
 [_shooter, objNull, getPosATL _shooter, 300] call bcombat_fnc_soundalert;
-[_listener in BCT_locksRevealed, "a leader with HEARING enabled should react to a gunshot alert"] call BCT_assertTrue;
+[_listener in BCT_locksHeard, "a leader with HEARING enabled should react to a gunshot alert"] call BCT_assertTrue;
 
-bcombat_fnc_reveal = _savedReveal;
+bcombat_fnc_hearing_leader = _savedHearing;
 bcombat_allow_investigate = _savedInvestigate;
 
 // 2. ignoreTarget: no fire or throw task, no standalone suppression and no reveal at an ignored target.

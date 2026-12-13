@@ -53,6 +53,7 @@ private _friendContact = [_friend, [[0, getPosATL _enemy, time + 5, _enemy]]] ca
 [_friend getVariable ["bcombat_suppression_level", 0], _friendLevelBefore, "group-shared contact should not increase squadmate suppression"] call BCT_assertEqual;
 deleteVehicle _friendScreen;
 
+diag_log text format ["first sight %1 raw=%2 nearby=%3",time,_unit targetKnowledge _enemy,count (_unit nearTargets 50)];
 [[0] call _dispatch, "first contact should dispatch with a squadmate nearby"] call BCT_assertTrue;
 [[_unit] call bcombat_fnc_suppression_is_active, "first contact should activate suppression contact window"] call BCT_assertTrue;
 
@@ -89,6 +90,7 @@ private _tryFrag = {
 	};
 	_allowed
 };
+diag_log text format ["contact processed %1 raw=%2 nearby=%3",time,_unit targetKnowledge _enemy,count (_unit nearTargets 50)];
 [call _tryFrag, "recently seen contact should qualify for frag evaluation"] call BCT_assertTrue;
 
 // The leafy fig's VIEW geometry has a dense crown on one side and a gap on the other.

@@ -45,7 +45,6 @@ bcombat_fnc_cqb = {
 						[_unit, _x] call bcombat_fnc_is_visible
 						&& { [_unit, _x] call bcombat_fnc_relativeDirTo < 104 }
 					) then {
-						if (bcombat_allow_reveal) then { _unit reveal [_x, 4]; };
 						_unit glanceAt _x;
 
 						private _distSqr = _unit distanceSqr _x;

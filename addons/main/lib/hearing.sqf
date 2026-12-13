@@ -110,8 +110,6 @@ bcombat_fnc_hearing_leader = {
 		[_msg, 60] call bcombat_fnc_debug;
 	};
 
-	[_listener, _unit] call bcombat_fnc_reveal;
-
 	if (!(isPlayer (leader _listener)) && { _prec >= 2 }) then {
 		private _grp = group _listener;
 
@@ -150,7 +148,7 @@ bcombat_fnc_hearing_leader = {
 };
 
 // A shot or a grenade heard: raises the alertness of every local AI soldier within earshot (the shooter's enemies in
-// full, his own side and the shooter himself at the friendly weight), then alerts the enemy's group leaders (reveal,
+// full, his own side and the shooter himself at the friendly weight), then alerts the enemy's group leaders (
 // AWARE, danger escalation, investigation). _loudness 0 means no background-gunfire alertness (grenade blasts reach
 // alertness through the danger queue's explosion cause).
 bcombat_fnc_soundalert = {

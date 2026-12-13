@@ -27,7 +27,7 @@
    - Any engine state that outlives the script lives in a side record that other modules have to know about (§3).
    - The cover hold is the main case. `bcombat_cover_handoff` is read at 18 sites in 9 files. B3a step 1 moved it onto the owner record; the sites now ask `bcombat_fnc_owner_holds`.
 2. **Many commands are issued outside the task registry.**
-   - Maintenance unstuck and chase, formation tightening, hearing scouts, the CQB and reveal watches, standalone suppressive fire and the initiative handback all issue commands directly (§2.2).
+   - Maintenance unstuck and chase, formation tightening, hearing scouts, the CQB watch, standalone suppressive fire and the initiative handback all issue commands directly (§2.2).
    - Each relied on `!has_task` (or `!has_reactive_task`) plus its own list of exceptions. Since B3a step 2 each asks the owner's admission rule (`owner_may_act`), which knows every holder: the running task, the cover hold, a scout and a running burst.
    - `addons/main/AGENTS.md` invariant 4 used to say the handback was the only one. It now names them all.
 3. **Engine resources are each held separately.**
@@ -85,9 +85,9 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 | ~~`movement.sqf:59-60`~~ | ~~`fall_into_formation`~~ *(removed on `combat_mode_consolidation`)* | ~~`doWatch objNull`, `doFollow`~~ | — | — |
 | `movement.sqf:87` | `fast_move` (`try_combat_actions`) | `setUnitPosWeak "AUTO"` (ends an expired suppression prone) | owner: background, `"stance"`; its caller skips holds | — (it is itself a release) |
 | `hearing.sqf:142` | `investigate` (`soundalert`, from the hearing event) | `doMove` scout to the heard position | Background move admission, search order, mode, leash and attributed source revalidated at dispatch. Ignored actors cannot send a scout | nothing. Holds the soldier's movement for 20 s by time: `bcombat_investigate_until`, since B3a step 2 the owner record's `"scout"` entry, which the admission rule and initiative read. *Confirmed (probe)*: a subordinate returns to formation by itself after a `doMove` completes |
-| `cqb.sqf:48-49` | `bcombat_fnc_cqb` (spawned per-unit loop) | `reveal [x, 4]`, `glanceAt` | owner: reaction, `"watch"` (was `!has_reactive_task`) | — |
+| `cqb.sqf:48-49` | `bcombat_fnc_cqb` (spawned per-unit loop) | `glanceAt` | owner: reaction, `"watch"` (was `!has_reactive_task`) | — |
 | `cqb.sqf:87-88` | `bcombat_fnc_cqb` | `glanceAt`/`doWatch` nearest visible enemy | owner: background, `"watch"` (was `!has_task`; reverted from `!has_reactive_task` in E6, because it cut the duel subject's fire) | nothing |
-| `geometry.sqf:219-236` | `bcombat_fnc_reveal` (danger queue, hearing, incoming fire) | `reveal`, `glanceAt`, `doWatch` (only outside COMBAT/STEALTH) | owner: background, `"watch"`, for the watch only | nothing |
+| `geometry.sqf` | `bcombat_fnc_reveal`, visual danger callback | `reveal` only while the precise personal sight precedes both knowledge flags | Local eligible observer, hostile report and actor, no ignore, fresh timestamp, clear VIEW, light, angle and range | No watch, no claim |
 | `suppression.sqf:1468-1478` | `bcombat_fnc_suppress`, standalone from `react_return_fire` `:374` (also called inside `task_fire_engage`) | `doTarget` or `doWatch` target, `suppressFor` | owner: reaction, `"fire"` (no reactive task, no burst running), then `task_yield_initiative` | `suppressFor 0` via `lof_retire_suppress` (`geometry.sqf:461`), from the burst PFH or the LOF PFH. The `doTarget`/`doWatch` is released only by the LOF post-task path (`suppression.sqf:1292-1316`) |
 | `suppression.sqf:1387` | LOF PFH | `suppressFor` (re-arm after an inhibit) | runs only for a unit with a LOF watch | as above |
 | `geometry.sqf:480` | `lof_inhibit_set` (fire task, LOF PFH, sidestep) | `disableAI FIREWEAPON` via `bcombat_lof_ai_state` | — | `lof_inhibit_clear` `:496`: from the LOF PFH (including a post-task hold of up to 6 s), `lof_watch_stop`, or the maintenance self-heal (`maintenance.sqf:188-200`) |
@@ -108,13 +108,13 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 | **Forced speed** | fire pause, throw, cover sprint, direct hop, vanilla `Stop_to_fire` | `save_ai_state`/`restore_ai_state` with `bcombat_task_ai_state`, `bcombat_stop_ai_state`, `bcombat_lof_ai_state` and `bcombat_hop_ai_state` | Restores only if the speed is still the value bCombat set (`unit.sqf:30`). The danger-FSM fallback bypasses this |
 | **AI features** (`TARGET`, `AUTOTARGET`, `FSM`, `FIREWEAPON`, plus `MOVE` and `PATH` for a direct hop) | cover, fire, throw, fire pause, LOF inhibit, direct hop | same keys | Never disables a feature the mission already disabled. Locality loss keeps the snapshot on the departing machine, and it is restored if locality comes back (`unit.sqf:149-163`) |
 | **Engine target** (`doTarget`) | fire engage, standalone suppress, initiative handback | `lof_cancel_fire_order` (some paths) | Last writer wins |
-| **Watch direction** (`doWatch`/`glanceAt`/`lookAt`/`setDir`) | cover move (clear) and arrival, fire engage, sight loss, throw, peek, CQB, reveal, standalone suppress, formation tightening (clear) | none | Last writer wins; most writers never clear it. The checkpoint TL;DR lists `doWatch objNull` blindness as a self-inflicted stall |
+| **Watch direction** (`doWatch`/`glanceAt`/`lookAt`/`setDir`) | cover move (clear) and arrival, fire engage, sight loss, throw, peek, CQB, standalone suppress, formation tightening (clear) | none | Last writer wins; most writers never clear it. The checkpoint TL;DR lists `doWatch objNull` blindness as a self-inflicted stall |
 | **Fire** (`doFire`, `suppressFor`, `forceWeaponFire`) | fire engage, standalone and task suppress, LOF re-arm, throw | `bcombat_suppress_burst` + `bcombat_lof_suppress_until`, the burst PFH and the LOF PFH | Never cancels a `suppressFor` that a mission issued |
 | **Stance** (`setUnitPosWeak`, `playMoveNow`) | cover move, T6 peek, E6 peek walk, suppression step and refresh, `peek_clear`, `fast_move`, evasive posture | the variable `bcombat_stance` (20 sites) acts as an ownership tag: a writer releases to `AUTO` only if the tag still holds its value | Writers also consult `bcombat_cover_pos`, `bcombat_peek_stance` and `bcombat_evasive_cover` to defer to each other |
 | **Cover spot reservation** | evasive cover (TTL 25/45 s), E6 peek (12 s) | `cover_blacklist_release` (`cover.sqf:147`) on rejoin, preemption, early exit and locality loss | Group-level, read-modify-write inside `isNil` |
 | **Group behaviour** | danger, sound alert, ambush | — | Escalation only, guarded by `group_can_escalate` |
 | **Skills** | suppression composition | snapshot baseline (`bcombat_skill_orig`, published) | |
-| **Knowledge** (`reveal`) | reveal, CQB | — | Not a claim. Audit under D4 |
+| **Knowledge** (`reveal`) | Visible contact confirmation | — | Engine-owned and potentially shared |
 
 ---
 
@@ -191,12 +191,11 @@ Maintenance and committed fire sight checks can record one qualified sight on th
 
 ### 4.4 Watch residue — *by reading*
 
-- Six writers leave a `doWatch` behind when their activity ends:
+- Five writers leave a `doWatch` behind when their activity ends:
   - cover arrival
   - fire engage on sight loss
   - throw
   - CQB
-  - reveal outside COMBAT
   - standalone suppression
 - Nothing releases them except the next writer. *Verify*: how long an engine `doWatch` on a position persists, and whether it overrides formation watch sectors.
 - Low risk, but it is the kind of residue a claim model would make visible.

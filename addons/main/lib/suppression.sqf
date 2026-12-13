@@ -506,10 +506,6 @@ bcombat_fnc_bullet_incoming = {
 		[_unit, _shooter, true] call bcombat_fnc_react_safe_ambush;
 		if (_penalty > 5) then { [_unit, _shooter] call bcombat_fnc_danger; };
 
-		if (!_isSilenced) then {
-			[_unit, _shooter] call bcombat_fnc_reveal;
-		};
-
 		[_unit, _shooter, _proximity, _dist, _ang, _suppressed, _visible, _speed, _isSilenced, _evidence] call bcombat_fnc_bullet_react;
 	} else {
 		private _win = _unit getVariable ["bcombat_bullet_last_window", []];

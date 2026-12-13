@@ -693,7 +693,7 @@ private _catAwarenessAdv = ["bCombat Advanced", "Awareness & Hearing"];
 [
 	"bcombat_allow_reveal",
 	"CHECKBOX",
-	["Enhanced Threat Reveal", "Incrementally boost AI knowsAbout on heard, incoming-fire, or close-range threats. Faster reveals also let Arma's own engine react sooner (including ATTACK in RED squads)."],
+	["Confirm Visible Contacts", "On a visual danger event, confirm an accurately seen enemy while Arma is still registering the contact. Requires a fresh personal sighting and current visibility. Can share the contact with the group."],
 	_catAwareness,
 	true,
 	1

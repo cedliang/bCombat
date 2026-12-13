@@ -380,48 +380,23 @@ bcombat_fnc_visibility_multiplier = {
 	(_light * (1 - ((fog ^ 2) / 2))) max 0.1
 };
 
+// A danger callback can see the precise, dated sight before either knowledge
+// flag is set. Confirm only this transition. No attention or position orders.
 bcombat_fnc_reveal = {
-	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
-
-	if (
-		!bcombat_allow_reveal || { isNull _unit } || { isNull _enemy } || { !local _unit } || { !alive _unit }
-		|| { [_unit, _enemy] call bcombat_fnc_is_target_ignored }
-	) exitWith {};
-
-	private _visible = [_unit, _enemy] call bcombat_fnc_is_visible;
-	private _p = _unit getHideFrom _enemy;
-	private _prc = [_unit, _enemy] call bcombat_fnc_knprec;
-	private _dist = _unit distance _enemy;
-	private _ang = [_unit, _enemy] call bcombat_fnc_relativeDirTo; // (0-180)
-	private _isSilenced = [_enemy, currentWeapon _enemy] call bcombat_fnc_weapon_is_silenced;
-
-	if (
-		_prc < 2
-		&& { _ang < 104 }
-		&& { _visible }
-		&& { !_isSilenced }
-		&& { _dist < (150 * (_unit call bcombat_fnc_visibility_multiplier)) }
-	) then {
+	if (canSuspend) exitWith { [bcombat_fnc_reveal, _this] call CBA_fnc_directCall };
+	params ["_unit", "_enemy"];
+	if (!bcombat_allow_reveal || { isNull _enemy } || { !([_unit] call bcombat_fnc_is_ai_unit) }) exitWith {};
+	private _raw = _unit targetKnowledge _enemy;
+	_raw params ["_group", "_known", "_seen", "", "_side", "_error", "", "_ignored"];
+	if (_group || { _known } || { _ignored } || { _seen <= 0 } || { _seen > time } || { time - _seen > 1 }
+		|| { _side == sideUnknown } || { side _unit getFriend _side >= 0.6 }
+		|| { _error < 0 || { _error >= 2 } } || { !alive _enemy } || { captive _enemy }
+		|| { !([_unit, _enemy] call bcombat_fnc_is_enemy) }) exitWith {};
+	if ([_unit, _enemy] call bcombat_fnc_is_visible
+		&& { [_unit, _enemy] call bcombat_fnc_relativeDirTo < 104 }
+		&& { _unit distance _enemy < (150 * (_unit call bcombat_fnc_visibility_multiplier)) }
+		&& { !([_enemy, currentWeapon _enemy] call bcombat_fnc_weapon_is_silenced) }) then {
 		_unit reveal [_enemy, 4];
-		_unit glanceAt _enemy;
-	} else {
-		private _rv = (4 / ((_dist / 100) max 1) / ((_ang / 45) max 1)) / (((count units (group _unit)) max 1) ^ 0.5);
-
-		if (!_visible) then { _rv = _rv * 0.25; };
-		if (_isSilenced) then { _rv = _rv * 0.25; };
-
-		_rv = _rv max 0.01;
-		if (_visible || { (_unit knowsAbout _enemy) < _rv }) then {
-			_unit reveal [_enemy, _rv];
-		};
-
-		if (_dist > 0 && { _prc / _dist < 0.5 } && { [_unit, bcombat_owner_prio_background, "watch"] call bcombat_fnc_owner_may_act }) then {
-			_unit glanceAt _p;
-
-			if !(behaviour _unit in ["COMBAT", "STEALTH"]) then {
-				_unit doWatch _p;
-			};
-		};
 	};
 };
 
