@@ -42,6 +42,12 @@ def probe(args):
     desc = (harness.MISSION_SRC_DIR / "description.ext").read_bytes()
     files["description.ext"] = desc.split(b"class Extended_InitPost_EventHandlers")[0]
     files["cba_settings.sqf"] = b""
+    if args.topic == "events" and args.case == "relocated":
+        # Change just the virtual HC slot at mission start. Keep every AI site fixed.
+        sqm = (harness.MISSION_SRC_DIR / "mission.sqm").read_bytes()
+        anchor = b"position[]={1000,5,1000};"
+        assert sqm.count(anchor) == 1
+        files["mission.sqm"] = sqm.replace(anchor, b"position[]={7050,5,5200};")
     native = args.mode == "native"
     launch = harness.CONTAINER_LAUNCH_SCRIPT
     if native:

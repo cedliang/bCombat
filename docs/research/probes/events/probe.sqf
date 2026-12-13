@@ -1,4 +1,5 @@
 if (!_hc) exitWith { false };
+if !(call BCR_clearStock) exitWith { false };
 private _peer = owner HC1;
 private _serial = 0;
 private _broken = false;
@@ -43,10 +44,23 @@ private _execute = {
 	{ [_x, _op, _args] call _rpc } forEach _both;
 	!_broken
 };
-private _family = "notifications";
+private _program = switch (_case) do {
+	case "transferCap";
+	case "transferSwapped";
+	case "transferNeutral";
+	case "transferControl";
+	case "transfer";
+	case "transferReverse";
+	case "commands";
+	case "migrate": { ["commands", "orders.sqf"] };
+	case "contacts";
+	case "contactsReverse": { ["knowledge", "contacts.sqf"] };
+	default { ["notifications", "paired.sqf"] };
+};
+_program params ["_family", "_scene"];
 call compile preprocessFileLineNumbers "node.sqf";
 ["boot", [_mode, _family]] call _execute;
-if (!_broken) then { call compile preprocessFileLineNumbers "paired.sqf" };
+if (!_broken) then { call compile preprocessFileLineNumbers _scene };
 if (!_broken) then {
 	call _collect;
 	{

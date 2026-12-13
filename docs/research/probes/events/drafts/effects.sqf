@@ -1,0 +1,45 @@
+// Entity callbacks on both actor replicas versus one simulated effect's own event.
+private _plans = [[clientOwner, false], [_peer, false], [clientOwner, true], [_peer, true]];
+if (_case == "effectPilot") then { _plans resize 2 };
+private _reverse = _case == "effectReverse";
+if (_reverse) then { reverse _plans };
+private _protected = _case != "effectDefault";
+{
+	if (_broken) exitWith {};
+	_x params ["_source", "_far"];
+	private _pair = _forEachIndex + 1;
+	private _centre = ([[1120, 1260, 0.5], [7100, 5400, 0.5]] select _far) vectorAdd [0, 40 * (_pair - 1), 0];
+	private _units = [];
+	private _offsets = [[-4, 0, -0.5], [4, 0, -0.5]];
+	if (_reverse) then { reverse _offsets };
+	{
+		private _u = [west, _centre vectorAdd _x] call BCT_spawnUnit;
+		_u disableAI "MOVE";
+		_u disableAI "FIREWEAPON";
+		(group _u) setCombatMode "BLUE";
+		_units pushBack _u;
+	} forEach (_offsets + [[0, 180, -0.5]]);
+	sleep 1;
+	private _owners = [clientOwner, _peer, _source];
+	{ if (_x == _peer) then { (group (_units select _forEachIndex)) setGroupOwner _peer } } forEach _owners;
+	private _ok = [{ (_units apply { owner _x }) isEqualTo _owners }, 14, 0.05] call BCT_waitUntil;
+	[_ok, "effect owner assignments"] call BCT_assertTrue;
+	if (!_ok) exitWith { _broken = true };
+	sleep 1;
+	private _ids = _units apply { netId _x };
+	["effect", _pair, _source, _ids, _owners, _far, _protected, _centre] call BCR_log;
+	["attach", [_pair, _ids, _owners, _protected, _centre]] call _execute;
+	sleep 0.8;
+	["check"] call _execute;
+	["mark", [1]] call _execute;
+	[_source, "act", [_centre]] call _rpc;
+	sleep _window;
+	["check"] call _execute;
+	["mark", [-1]] call _execute;
+	sleep 1;
+	["check"] call _execute;
+	["detach"] call _execute;
+	call _collect;
+	[_units] call BCT_cleanup;
+	sleep 0.4;
+} forEach _plans;

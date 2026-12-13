@@ -4,13 +4,15 @@
 
 ## Answer
 
-**In progress.** Both source and remote callback registrations worked at the pilot distance on the native server and HC. Distance, loaded modes and other event families remain under test.
+**Keep the hearing relay.** In isolated native tests the HC received both direct notifications near its slot and neither at the distant site even with its own AI 120 m from the source. Moving the slot reversed which site lost delivery. In full-detail v1.25 the bus delivered all eight missing remote events, and the nearby listener acquired the expected alert. This is a dedicated-plus-HC result.
+
+**Check the actor on its owner.** A remote scripted stop gave the issuer a local group callback while the owner retained MOVE. Across migration an actor could then walk to that point while showing STOP. The first member's Local callback also preceded agreement on group locality. These are counterexamples to making movement hand-back depend on one event or label.
 
 ## Decision and prior evidence
 
 Can an AI owner observe the same engine event directly wherever the originating actor lives? Alternatives include source-local delivery, delivery to both machines, event-specific filtering and delivery tied to distance or replication. A working relay can mask missing callbacks. A failed stimulus, absent handler or a failed locality transfer can masquerade as missing delivery.
 
-- The [hearing test](../../tools/test_harness/bcombat_test.VR/tests/test_mp_hearing.sqf) produces real simulation events and checks alertness in both directions. The [release handlers](../../addons/main/lib/event_handlers.sqf) send `bcombat_gunshot` through CBA under owner, eligibility, detail and per-source time gates. [Class and CBA handlers](../../addons/main/XEH_postInit.sqf) are installed on both machines. A listener can receive the relay without ever seeing a remote native callback. The [older proposal](../checkpoint_roadmap_2026_12.md) speculates that native callbacks could remove the relay.
+- The [hearing test](../../tools/test_harness/bcombat_test.VR/tests/test_mp_hearing.sqf) produces real simulation events and checks alertness in both directions. The [release handlers](../../addons/main/lib/event_handlers.sqf) send `bcombat_gunshot` through CBA under owner, eligibility, detail and per-source time gates. [Class and CBA handlers](../../addons/main/XEH_postInit.sqf) are installed on both machines. A listener can receive the relay without ever seeing a remote native callback. The [earlier multiplayer result](../refactor_roadmap.md) records HC-origin delivery to the server at 300 and 600 m. It leaves the other receiving direction and long distances open. The [older proposal](../checkpoint_roadmap_2026_12.md) speculates that native callbacks could remove the relay.
 - [Stop ownership](../command_ownership.md) already has dedicated-only evidence of a group `CommandChanged` without a member identifier. [Movement traces](movement_semantics.md) show that two distinct orders can expose the same command. [Engine knowledge](engine_knowledge.md) shows that fields need not change together. Test which information is actually available in a callback before proposing it as a trigger.
 
 Begin with paired Fired and FiredMan observations. Reverse ownership, vary the distance to the AI listener and to the HC slot independently, then compare with a passive tap on the existing relay. Stop per family with an owner-by-receiver matrix, counterexamples and the case for or against a further trial. No changes to the relay, FSM or production listeners. Neither process represents a hosted server or human client.
@@ -21,20 +23,166 @@ Begin with paired Fired and FiredMan observations. Reverse ownership, vary the d
 
 [One isolated mission](probes/README.md) per invocation. Arma 3 2.22.154089 Linux x64 dedicated and one genuine HC on the same host and loopback. Regular, VR at noon, no interfaces or people. One worker, including both processes. Other jobs active. Native has neither CBA nor bCombat on either peer. Normal uses CBA 3.20.0.261124 and v1.25 with the release defaults. Detail changes degradation distance to −1 locally on both peers for the mission. The boot records include product and addon state. The connection is essential. A solo dedicated server cannot answer this question.
 
+The [stock VR mission](../../tools/test_harness/bcombat_test.VR/mission.sqm) includes a non-playable west actor at [1012, 1012]. A loaded pilot produced seven unrelated emissions observed on both peers from net ID `2:6`. The harness passed but the identity check rejected the entire run. The next mission's inventory identified `2:6` at that location. The retained probe inventories the starting roster and deletes only ordinary local non-player fixture soldiers at these marks before any stimuli. It checks that no other actor remains. It still rejects another emitter. The original native pilot and first native grid preceded this check. Keep them as exploratory support. The controlled comparisons below use the isolated version.
+
 - [The coordinator](probes/events/probe.sqf) waits for HC ownership and addresses each request to an explicit machine. It requires a response carrying that machine's identity and the same request number. The transfer must succeed before observations are admitted. Each peer resolves the network identities and checks actual locality. An attachment row on each machine lists the installed handlers. They are detached before deletion.
 - [Each peer](probes/events/node.sqf) keeps its own memory journal with machine, monotonic sequence number, pair, trial, event kind, simulation time, frame number, machine uptime and payload. The peer returns a batch on request. RPT timestamps are therefore flush times. [Validation](probes/events/journal.py) checks both boot records, contiguous sequences, final row counts, acknowledgements and local time order. A quiet receiver is meaningful only after that verification.
 - Clock observations from the client are bracketed by server request and reply. Frame counters and uptimes are process-specific. Simulation clocks are sampled separately. No cross-machine subtraction or one-way latency claim is required to match observations. Local event order and callback state are reported within one journal. A worker's scheduling and network properties here cannot stand in for human client timing.
 
 ## Paired Fired and FiredMan notifications
 
-[Scene](probes/events/paired.sqf) and [per-machine code](probes/events/notifications.sqf). One AI source, one listener owned by the opposite machine, then the roles reverse with fresh actors. The HC owns one group after a real server transfer. The server owns the other. Install both object handlers directly **on the same source replica** on each peer after the transfer. These are independent of the class handler and CBA. In loaded arms a separate passive subscription counts the existing `bcombat_gunshot` bus on both machines. No synthetic callback or manual relay. Compare pre- and post-event listener state separately on its owner.
+[Scene](probes/events/paired.sqf) and [per-machine code](probes/events/notifications.sqf). One AI source, one listener owned by the opposite machine, then the roles reverse with fresh actors. The HC owns one group after a real server transfer. The server owns the other. Install both object handlers directly **on the same source replica** on each peer after the transfer. These are independent of the class handler and CBA. In loaded arms a separate passive subscription counts the existing `bcombat_gunshot` bus on both machines. The relocated arm changes only the initial HC logic position to [7050, 5200] inside the generated mission PBO and rechecks its coordinates. The world positions of source and listener stay fixed. No synthetic callback or manual relay. Compare pre- and post-event listener state separately on its owner.
 
-The near and far sites are [1050, 1200] and [7100, 5400] in VR XY. HC1 is at [1000, 1000]. The paired AI listener is 120 or 1600 m north of the source. This crosses the slot distance with the source-to-listener distance. The pilot uses only the near site with a 120 m separation. Each pair is alone. The actors cannot move, face away from one another and have no autonomous target selection. The stock game stimulus is the one used by the MP hearing fixture. Check for a single count decrement on the source owner, independent of EH receipt. A locally recorded ordinal associates a live event object across paired notifications in that process only. Compare argument types, localities, sequence order, frame, registration order, receipt on the other peer and relay count separately.
+The near and far sites are [1050, 1200] and [7100, 5400] in VR XY. HC1 is at [1000, 1000]. The paired AI listener is 120 or 1600 m north of the source. This crosses the slot distance with the source-to-listener distance. The pilot uses only the near site with a 120 m separation. Each measured pair is alone after the roster check. The actors cannot move, face away from one another and have no autonomous target selection. The stock game stimulus is the one used by the MP hearing fixture. Check for a single count decrement on the source owner, independent of EH receipt. A locally recorded ordinal associates a live event object across paired notifications in that process only. Compare argument types, localities, sequence order, frame, registration order, receipt on the other peer and relay count separately.
 
 A quiet pre-period precedes the first trial. The server marks the trial on both peers before the owner acts. After observing the source's state change, wait the requested window and read back both actors. One extra quiet second follows the last marked trial. Events recorded outside the numbered windows are reported as unexpected. A missing notification is bounded by this observation period. Negative checks concern the handler attached to the source replica, without inferring that another object event would also be absent.
 
-**Pilot.** Two stimuli, one per owner. Each decremented the source count by one. Both native handlers ran once locally and once remotely per stimulus (four deliveries per handler including both owners). They agreed on the event object within each peer. FiredMan preceded Fired in the same local frame. The first trial used owner 2 and HC 4. Server time at the first callback read 8.862 s and HC simulation time read 8.749 s. That ordering alone would give a nonsensical negative transit time. The two processes also had different uptimes and frame numbers.
+**Exploratory pilot.** Two stimuli, one per owner. Each decremented the source count by one. Both native handlers ran once locally and once remotely per stimulus (four deliveries per handler including both owners). They agreed on the event object within each peer. FiredMan preceded Fired in the same local frame. The first trial used owner 2 and HC 4. Across 20 acknowledgements, even assuming identical rates the common interval for server uptime minus HC uptime was 3.993–4.027 s. Server time at the first callback read 8.862 s and HC simulation time read 8.749 s. That ordering alone would give a nonsensical negative transit time. The two processes also had different uptimes and frame numbers.
+
+The first native grid had 16/16 source events. The HC missed four server-origin events at the distant site, including both with a listener 120 m away. Both handlers ran for the other twelve remote events. The full-detail pilot with unrelated traffic was excluded as described above.
+
+### Crossing the HC location with the listener location
+
+The two isolated native runs used both ownership directions at both sites and both listener distances. Each cell had two stimuli per fresh pair. Reverse changed site order, ownership order and registration order. Relocated changed the virtual HC slot in the disposable mission at startup. The original south-west site went from 206.15 m to 7211.1 m from the HC, and the north-east site went from 7521.3 m to 206.15 m. `positionCameraToWorld [0,0,0]` on the HC followed its slot in XY. The dedicated process returned [4096,4096,20] in both. Slot and reported HC camera positions are confounded. This comparison tests dependency on peer location without requiring a rendered camera.
+
+For all 32 native stimuli at source there was exactly one callback of each kind. At the other machine the following counts are **paired notifications / valid stimuli**. Both callbacks or neither occurred. Counts include the two independent missions. Within each cell, two observations share the same pair per mission.
+
+| Receiver of a remote source | Distance from source to HC slot | AI listener 120 m away | AI listener 1600 m away |
+| --- | --- | ---: | ---: |
+| HC | 206 m | 4/4 | 4/4 |
+| HC | 7211 or 7521 m | 0/4 | 0/4 |
+| Dedicated | 206 m | 4/4 | 4/4 |
+| Dedicated | 7211 or 7521 m | 4/4 | 4/4 |
+
+The misses followed the relocated HC. A nearby AI owned by the HC did not suffice to deliver these events to that machine. Conversely, remote events reached the dedicated process even when the HC was far away. No evidence here determines a cut-off distance or shows which internal interest mechanism is responsible.
+
+**Event identity.** In all 56 native pairs of callbacks (32 at source, 24 remote), FiredMan came first in the journal and Fired followed in the same frame on the same live object by local comparison. Argument types were object, five strings and two objects. The last slot was null for FiredMan and the source actor for Fired. The seventh element tested local even on the remote recipient. This is a counterexample to using event-object locality as a proxy for the originating actor. Counting both event types would double-count these observations. No cross-machine identity of the event object is implied.
+
+On remote deliveries the source count was already decremented in the callback. In missed cases the remote copy still showed its initial count after both stimuli and the closing quiet period. A remote count read would not have recovered these missing events.
+
+### Relay and downstream state
+
+Repeat at full detail in the original grid and relocated slot. All 32 source attempts had the expected single change and both local events. The native remote pattern was identical to the table in these two additional missions. The CBA event had four arguments (object, array, scalar, scalar). Each stimulus produced one local and one remote receipt, including **8/8** where the HC got neither native notification. There were no other emissions after the roster check.
+
+All 16 listeners started without the mod's per-listener event window or an alert source. After the first stimulus, **8/8** at 120 m had the window and named gunfire, including both pairs where the HC missed the native events. **0/8** at 1600 m had the window. Each listener contributes once to this comparison. Transport delivery, application of the event and alert accumulation need separate measurements.
+
+The journals also rule out relying on a universal arrival order. On each originating peer, the observer saw FiredMan, relay, Fired. For the eight remote server-origin events with all three deliveries, the HC saw relay first. For all sixteen remote HC-origin events the dedicated receiver saw relay last. The other eight yielded only the relay at the receiver. These are local callback orders observed with the installed registrations. Neither scheduling guarantees nor a network latency can be inferred.
+
+**Gate controls.** With default degradation 1250 m, no human players and hearing enabled, both peers read the source detail predicate as false before and after the events. There were 8/8 source changes, six remote native pairs, no bus receipts and no new listener windows. At full detail, the separate cadence case at the north-east site produced four changes per actor. Server-local callback times relative to the first were 0, 0.430, 0.901 and 1.331 s. HC-local times were 0, 0.484, 0.967 and 1.447 s. Each source emitted only for the first and fourth and both peers received those four emissions. This fits the scripted greater-than-one-second gate. Count all eight at the source. Treat four relay receipts per machine as expected here, without inferring network loss.
+
+**Verdict for hearing.** High confidence that replacing the relay with either of these two direct handlers alone would lose events available to bCombat on this HC. Combining them still misses exactly the same stimuli. Keep the relay. A different mechanism would need positive evidence in the missing cells, preserved detail and cadence semantics, attribution and no duplicates on peers receiving both. No coverage claim for another asset class, player-originated events, direct server-only mods, remote control, reconnect, JIP, hosted games or a human client.
+
+## Command changes during orders and transfer
+
+**Question.** Does a command change identify an affected unit, carry to another peer, or persist on a group after locality changes? Is state already readable on the issuer during a replacement? Compare repeated STOP, two successive MOVE orders with different points, another member's change and a remote issue. The [current ownership callback](../../addons/main/lib/owner.sqf) scans local members because the prior event signature lacked the soldier. An event on the issuing machine and an observer knowing the changed member's identity are separate requirements.
+
+[Scene](probes/events/orders.sqf) and [observers](probes/events/commands.sqf). One leader and two members on level VR, AWARE by default, BLUE, firing locked and speed held at zero to keep trips from finishing during observation. Issue two stops on member 1, then one on member 2, two different moves on 1, a stop on 1 from the non-owner, local stops on 1 and 2, then both stops in one frame. No commands inside callbacks. The observer records the group event's argument types, group identity, locality, command argument and every member's command, ready bit and expected destination inside the event. It also records immediate read-back within the same unscheduled block, subsequent frame changes and both peers' state at the end of the window.
+
+The assigned-owner comparison uses one new group per owner and installs both registrations after assignment. The transfer comparison keeps the group's original registrations as ownership goes server → HC → server. Check all three members' network IDs and locality on both peers after each transfer. Repeat the same orders on each new owner. A transfer may reset state, so use observed starting values.
+
+### Orders on a stable owner
+
+Three missions. Native fresh groups with a minimum one-second window, native round trip with one second per order, then normal v1.25 fresh groups with 2.5 s. The seven ownership epochs provide 63 marked trials, including seven trials with two commands. There are five distinct groups. The three epochs on one group are repeated observations. Each receiver count is **trials with an event / observed trials**, followed by the raw event count in parentheses.
+
+| Owner | Issuer | Dedicated receiver | HC receiver |
+| --- | --- | ---: | ---: |
+| Dedicated | Dedicated | 32/32 (65) | 0/32 (0) |
+| HC | HC | 0/24 (0) | 24/24 (49) |
+| Dedicated | HC | 0/4 (0) | 4/4 (5) |
+| HC | Dedicated | 3/3 (4) | 0/3 (0) |
+
+All **123** callbacks had the expected group and exactly one further argument, a string. No callbacks outside the marked trials. In all 63 trials the issuer saw the requested label immediately on returning from the command block. For the 56 single commands, 17 had just a next-frame STOP, 25 a synchronous NO CMD followed by STOP and 14 a synchronous NO CMD followed by MOVE. The member read empty inside NO CMD. The second notification arrived one local frame after issue. Both destinations read back correctly on the owner for all seven successive MOVE pairs. Reissuing an identical STOP also caused both edges. Observing a final label once per frame can lose a replacement.
+
+Each double stop gave two synchronous NO CMD callbacks in which the affected member alone of the two read empty. In both next-frame STOP callbacks **both members** read STOP. The event argument identified neither member. Waiting for the new command loses that distinction. These tests support immediate inspection of eligible local members as in the existing handler. They give no evidence that an order is safe to issue from the handler.
+
+**Non-owner control.** In all seven cases a machine issuing `doStop` on a remote member saw STOP and a callback there while the owning machine still read MOVE and got no callback. Locality of the group inside each of those nine callbacks was false. Two reissues on a replica already showing STOP also produced NO CMD. This narrows the [earlier negative observation](../command_ownership.md) to the actual owner. A remote issuer can see a command change on its copy. Do not treat that callback as confirmation of an order on the owner. These were script commands, with no human group leader.
+
+The group handlers originally installed once per peer still observed all later orders issued on that peer over both changes of ownership. The round trip produced twelve unit Local callbacks, three per peer per change. The event's new flag agreed with the unit locality in all twelve. In the first callback of each trio the group's locality still read the opposite on that machine. There were no group command notifications during those two transfers. This alone cannot establish that every installed subscription survives every transfer.
+
+### What survives a transfer
+
+A separate native comparison interrupted two genuine MOVE orders with a transfer. Fresh server group going to the HC and a different HC group coming to the server. The latter began life on the server and was assigned to the HC before the trial. Two members, two destinations. Both actors held at zero forced speed, with the same setup as above. After both local commands, the **future** owner either issued a remote STOP on one member or did nothing in an otherwise identical request. Repeat with the other member selected. Keep original registrations. Require agreement on group, IDs, ownership and the speed hold before sampling, then release both members on the new owner to normal speed. No new destination or follow command. Capture state on both peers after assignment, again after a hold, then eight seconds after release.
+
+In the three two-second native conditions there were six transfers and twelve orders. **12/12** before transfer read MOVE and LEADER PLANNED with the requested destination on their current owner. Every command callback occurred at its issuer. No group callback accompanied the transfer or the following release. The new owner already read the following at the first held sample, about one second after settling, and retained the same command at the final check.
+
+| Member before transfer | New owner | Sampled command | Destination and outcome eight seconds after release |
+| --- | --- | --- | --- |
+| Remote STOP | HC | STOP in 2/2 | DoNotPlan, old goal XY still present, 0.50 and 0.46 m from old goal |
+| Remote STOP | Dedicated | STOP in 2/2 | DoNotPlan, old goal XY still present, no displacement to recorded precision |
+| Other member in those groups | Both | Empty in 4/4 | Formation state, moved farther from original order |
+| Neither received remote STOP | Both | Empty in 4/4 | Formation state, moved farther from original order |
+
+The experiment separates loss of a command from loss of all movement consequences of a plan. The selected member saw STOP on the replica **before** transfer and still read STOP on becoming local. None of the other members reacquired MOVE. The no-STOP controls alone would have missed the unusual movement of the member displaying STOP.
+
+**Is this a position correction?** Repeat with a 3.5 s pre-transfer window in native, and a two-second window on member 2 with normal v1.25. On releasing speed, sample actual position, speed, command and planning mode on the new owner approximately every 0.25 s for eight seconds. Both HC acquisitions traced continuous travel toward the superseded point. In native, relative to the first released sample, XY progressed from [3400, 3200.01] through [3393.56, 3209.74] at 4.18 s to [3385.95, 3220.50] at 7.32 s. Maximum displacement between consecutive samples 1.87 m. In normal the maximum was 1.91 m. The HC reported absolute speed over 1 km/h in 24/32 native and 21/32 normal samples, with STOP in **every** such sample. Neither server acquisition moved in either repeat (0/33 above that threshold each). These checks argue against a single large position correction.
+
+**Challenge to the apparent direction effect.** In the original set-up the server created both groups and first set forced speed to zero, including before assignment to the HC. Before the return trip its remote copy still read zero. The HC's remote copy in the opposite arm read −1. Two separate controls gave counterexamples to treating transfer direction as the cause. A third changed only the pre-transfer speed setting on the remote replica.
+
+- `transferNeutral` left the group destined for initial HC assignment uncapped on creation. Both future owners read −1 on the selected replica. Both later moved under STOP. One server-bound member had repositioned before the trial, increasing initial goal distance to 27.64 m from 24.41 m. It moved 24.70 m in eight seconds and ended 3.33 m from the original goal. This change alone confounds speed history with initial geometry.
+- `transferSwapped` kept all initial speed settings but reversed the order of the two directions, swapping their sites too. Both new owners moved under STOP and finished within 0.5 m of the old goal. The new server owner had 25/33 moving samples. This is also a counterexample to predicting motion from the old speed setting alone.
+- `transferCap` reversed the future owner's local forced-speed reading (−1 to 0 on the HC, 0 to −1 on the dedicated process) just before its remote STOP. The actual owner still read 0 at the same starting points and the original outcomes returned. The HC moved 24.86 m. The server member held position. A setting on a remote copy also needs independent verification on the owner.
+
+**Pooled checks, including the two outlying conditions.** Across eight missions, 16 transfers and 32 members that had MOVE and the matching plan before transfer, none still read MOVE at the first held check. There were 32 MOVE callbacks and 14 STOP callbacks, each on its issuer, zero associated with the actual transfer or release. All 14 remote stops were still visible on the newly local subject. Nine of these later moved over 1 m (seven of seven HC acquisitions, two of seven dedicated acquisitions). The other 18 members read empty. These counts are for this mixture of deliberate variations. They are unsuitable as rates for ordinary missions. Of 96 individual Local callbacks the first of each of the 32 trios had the group still reading the old locality. The other two matched the unit. In all, the unit flag itself matched local state.
+
+**Verdict for commands.** Keep a local, state-aware group observer as a useful order-replacement signal. A non-owner callback, a command label alone or silence across a transfer cannot attest to the current owner's plan. Reconcile group state after locality settles. A future migration test should also check actual activity after releasing a hold. This fixture intentionally issues an order to a remote copy and temporarily holds speed. It cannot establish the mechanism by which motion resumed, the ordinary frequency of such mismatches or the treatment of native human commands.
+
+## Knowledge changes in progress
+
+**Question.** Could the owner use `KnowsAboutChanged` to refresh one observer's perceived situation, or even replace periodic checks? Plausible streams include a group-level aggregate, individual sight acquisitions, book-keeping events and updates delivered to multiple copies. The [separate knowledge study](engine_knowledge.md) found that group knowledge and even a unit flag can coexist with no personal sight timestamp. An event must be compared against each observable, including a screened groupmate.
+
+[Scene](probes/events/contacts.sqf) and [observers](probes/events/knowledge.sqf). Create two stationary peers in one group 18 m apart, both screened, one stationary subject 34 m north of the midpoint. Confirm unknown state first. The subject stays on the server. Change group owner and independently exercise two stimuli, one per fresh group. In the first the **owner** asks for reveal levels 0.5, 1, 4, 4 and 1 through one member, then `forgetTarget` on the group. Keep the screens. Wait at least 0.8 s per request. In the second remove only the first observer's screen, with no scripted cue. The reverse case swaps the two observers and the order and location of all four comparisons. Check three independent VIEW rays per observer at each marked read and in a closing quiet window. Reads from a replica are kept separate from the owner's geometry.
+
+Both peers attach to the same group after assignment. Capture types, group and target match, numeric arguments and both observers' knowledge **within** the callback. Compare synchronous read-back, an independent changed-state sampler with a minimum 40 ms between frames, and the later per-trial checks. Record `knowsAbout`, group and unit flags, whether personal sight time is nonnegative and membership in the enemy list within 500 m. Keep unrelated target notifications separate. Clocks are local. Scripted event position in the journal relative to request and result is more precise than elapsed simulation time.
+
+**Rejected pilot.** The server-owned pair of groups passed the controls. Both HC-owned groups already had subject knowledge on their owner at baseline. One had a direct, fully open sightline behind what should have been the second screen. In the other, all rays were blocked by the check but a personal timestamp already existed. A geometry snapshot alone cannot exclude a prior sighting. Exclude that four-group mission from the matrix. The retained probe positions both observers and reasserts their movement restriction on the actual owner before spawning the subject. It adds distance from the intended mark to every check. The owner must remain within 0.5 m.
+
+One subsequent trial had an SQF error in the new position logger. An `apply` expression tried to use an undefined `_forEachIndex`. Discard that mission entirely. The corrected logger selects explicit indices 0 and 1.
+
+**Leads only from the rejected pilot.** The clean server-owned scripted group had synchronous notifications for the three rising reveals, with argument types GROUP, OBJECT, SCALAR, SCALAR. At the first callback the new value was 0.5, the old argument was about 0.000116 and both observers still read 0. The actor read 0.5 on return. No notification for either the repeated 4 or the subsequent 1, both of which left the value at 4. Forget returned a 0 read with no callback and the subject still listed. In the server-owned sight group both processes observed a callback at different points in their local journals. These observations motivate testing callback-before-state ordering, delayed replica delivery and silent loss. Exclude both pilots from quantitative results. The corrected code has **not yet run**.
+
+## Reproduction
+
+Use the [prerequisites](probes/README.md). Run from the repo root, one worker, fresh process per command. Choose a new log name for each run. The opt-in scenes use the normally seeded read-only volume and require the HC. They do not run the stock locality assertion internally.
+
+```sh
+D=$(mktemp -d)
+P=docs/research/probes
+python3 "$P/run.py" events --mode native --hc --case reverse --cycles 2 --window 1.5 --timeout 250 --log "$D/native.rpt"
+python3 "$P/run.py" events --mode detail --hc --case relocated --cycles 2 --window 1.5 --timeout 250 --log "$D/shift.rpt"
+python3 "$P/events/summarize.py" "$D/native.rpt" "$D/shift.rpt"
+```
+
+| Mode | Case | Cycles | Window (s) | Reader in `probes/events/` |
+| --- | --- | ---: | ---: | --- |
+| native | pilot | 1 | 2 | [summarize.py](probes/events/summarize.py) |
+| native | grid, reverse, relocated | 2 | 1.5 | summarize.py |
+| detail | grid, relocated | 2 | 1.5 | summarize.py |
+| normal | grid | 1 | 1.5 | summarize.py |
+| detail | cadence | 4 | 0.2 | summarize.py |
+| native | commands, migrate | 1 | 1 | [orders.py](probes/events/orders.py) |
+| normal | commands | 1 | 2.5 | orders.py |
+| native | transfer, transferReverse, transferControl, transferNeutral, transferSwapped, transferCap | 1 | 2 | [transfer.py](probes/events/transfer.py) |
+| native | transfer | 1 | 3.5 | transfer.py |
+| normal | transferReverse | 1 | 2 | transfer.py |
+
+The notification reader emits one row per attempted stimulus. `valid` requires the expected decrement, no unexplained extra changes over the pair, and no callbacks outside the trial windows. Mismatched identities and missing journal rows raise errors. `local` is the peer owning the source, `remote` the peer owning the listener. `far` names the north-east **site** even after slot relocation. Use `source_to_slot` for actual slot distance. `alerted` is the presence of the listener's bCombat window. Once set, it cannot count later distinct alerts. For individual callback arguments, use `from journal import load` with the events directory on the Python path. Read the returned per-machine rows in sequence order.
+
+The orders reader pairs each trial with two receivers. `before` and `immediate` are always read on the **issuer**, `final` on the indicated receiver. `during` counts callbacks within the command block. Only the issuer has comparable frame differences. The transfer reader prints both members for each peer and sampling stage. Group labels are shared between those rows. Count labels once. `selected` identifies the subject of the remote stop or its matched idle control. `same` compares the stored plan XY with the original order point, including when planning has stopped. The first two-second native comparison recorded the released endpoint. The retained probe adds the 0.25 s series used in the repeats. `samples` is populated on the new owner at release.
 
 ## Resume
 
-The native pilot passed in both directions. Reproduce with `python3 docs/research/probes/run.py events --mode native --case pilot --hc --window 2 --log /tmp/events.rpt`, then `python3 docs/research/probes/events/summarize.py /tmp/events.rpt`. Next compare `grid` with `--cycles 2 --window 1.5 --timeout 260` under native and detail. No temporary changes to release files.
+Paused for machine transfer on 13 December 2026. The last accepted experiment was `transferCap`. Notification and command families complete. No live research jobs, temporary runtime patches or required local caches. Earlier results and exact repro tables are above. Read the [queue](README.md), [testing skill](../../.agents/skills/bcombat-testing/SKILL.md), [test guide](../../tools/AGENTS.md) and [runner notes](probes/README.md). On the new host verify the clean runtime against `527e4d9`, image, read-only seeded volume, engine and CBA versions and repeat the build and harness self-test. Keep one worker. The old host had other jobs throughout. No performance comparison across hosts.
+
+**Next experiment.** Verify the corrected contact fixture on a fresh native server plus HC. Run from the repository root.
+
+```sh
+D=$(mktemp -d)
+P=docs/research/probes
+python3 "$P/run.py" events --mode native --case contacts --hc --window 10 --timeout 225 --log "$D/contacts.rpt"
+python3 "$P/events/contacts.py" "$D/contacts.rpt" > "$D/contacts.csv"
+cat "$D/contacts.csv"
+```
+
+Check both peers' `setup_ok`, all 28 receiver rows, owner acquisition in both exposed cells, pre-cue silence and unrelated notifications. Independently inspect journal rows via [journal.py](probes/events/journal.py). The four bits after each knowledge scalar are group, unit, nonnegative personal sight and list membership. `counts` includes only the designated subject. Never infer exact observation time by subtracting the two machines' clocks. Repeat as `contactsReverse` and in normal mode with new filenames. Consider holding the high value longer before forgetting to distinguish delayed replication from a true miss. Resolve each family with a delivery matrix and limits.
+
+Next are [separate untested drafts](probes/events/drafts/README.md) for UnitKilled and AmmoExplodedNear. Do not count these as findings. Before closing, use `python3 docs/research/probes/run.py suite -k test_mp_hearing,test_ownership,test_hc_locality --hc --timeout 370` and check actual selections, zero RPT issues and HC pass. Remove this Resume section on completion, update the queue, then proceed to unstuck ablation. The utility literature review is complete. All durable evidence is in Git. Raw logs and earlier local scratch scripts are unnecessary.

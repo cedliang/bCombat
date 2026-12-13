@@ -2,6 +2,7 @@ private _reverse = _case in ["reverse", "cadence"];
 private _grid = switch (_case) do {
 	case "pilot": { [[false, 120]] };
 	case "cadence": { [[true, 120]] };
+	case "relocated";
 	case "grid";
 	case "reverse": { [[false, 120], [true, 120], [false, 1600], [true, 1600]] };
 	default { [] };

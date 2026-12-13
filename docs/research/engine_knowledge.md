@@ -23,7 +23,7 @@ In normal runs the master switch, hearing, Enhanced Threat Reveal and CQB radar 
 
 Four simultaneous fields, 4 km apart. Each has two active west observers at x offsets −9 and +9 m, a separate west group at +27 m and a quiet east subject 34 m north of the centre. Observers stand, watch a fixed point and cannot move. The stationary subject has AI disabled. Groups hold fire, firing is locked and the shot count must stay zero. A concrete screen initially blocks each observer. Remove just one screen for ten seconds or issue `unit reveal [subject, value]` behind all three. Restore the screen, then leave the subject in place or move it 18 m sideways once with `setPosATL`. Truth coordinates are used only by the fixture and the independent analysis. Check group, locality, unrelated knowledge, foreign subjects, acquisition and three VIEW rays at each sample. All three must reach 0.9 when open and stay at or below 0.01 when screened. Those thresholds validate geometry at the sample, without proving what internal sensor the engine used between reads.
 
-The [observer log](probes/knowledge/probe.sqf) separates ground truth (`truth`, ASL feet, aim and eye) from `sample` (role, rays, raw array with side stringified, `knowsAbout`, `getHideFrom`, wrapper, membership in `targets [true,500]`, gaze, behaviour). There are two pre-cue samples. Requested sleeps 0.05 s during exposure and the first five seconds of each new phase, 0.25 s through 16 s and 1 s thereafter. Timestamps in each file give actual intervals. Four fields in one mission are related. Treat the counts as replications of an observation, not independent estimates of a rate.
+The [observer log](probes/knowledge/probe.sqf) separates ground truth (`truth`, ASL feet, aim and eye) from `sample` (role, rays, raw array with side stringified, `knowsAbout`, `getHideFrom`, wrapper, membership in `targets [true,500]`, gaze, behaviour). There are two pre-cue samples. Requested sleeps 0.05 s during exposure and the first five seconds of each new phase, 0.25 s through 16 s and 1 s thereafter. Timestamps in each file give actual intervals. Four fields in one mission are related. Counts describe repeated observations. Estimating a rate would require independent trials.
 
 ## Results
 
@@ -69,7 +69,7 @@ Across two fresh missions (`native scripts`, `normal swap`), only the recipient 
 | 1 | 2 | UNKNOWN, 5 | 4.55–6.91 |
 | 4 | 4 | EAST, 0.05 | 0.041–0.064 |
 
-For this setup the step in reported error reproduced the earlier pattern. Even the level 1 point could be over 5 m off. These are samples, not a calibration curve. A settled group report and a boost to 4 both yielded G=U=true, no personal timestamp, `knowsAbout` 4 and a precise-looking point. Their raw errors differed here. Distance, source and subsequent updates can also affect the raw value. No single error threshold here establishes source. If source matters, record the intervention and its time at the caller.
+For this setup the step in reported error reproduced the earlier pattern. Even the level 1 point could be over 5 m off. These samples are too few to calibrate a curve. A settled group report and a boost to 4 both yielded G=U=true, no personal timestamp, `knowsAbout` 4 and a precise-looking point. Their raw errors differed here. Distance, source and subsequent updates can also affect the raw value. No single error threshold here establishes source. If source matters, record the intervention and its time at the caller.
 
 ### Turning behind a wall
 
