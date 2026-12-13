@@ -106,9 +106,9 @@ bcombat_fnc_cover_press_score = {
 };
 
 // A screen only replaces part of the open risk over the next 20 seconds.
-// The eight useful seconds include bloom delay and misses in stationary trials.
+// Seven seconds of visual denial include bloom delay and misses in stationary trials.
 bcombat_smoke_window = 20;
-bcombat_smoke_useful = 8;
+bcombat_smoke_useful = 7;
 bcombat_smoke_cost = 8;
 
 bcombat_fnc_cover_smoke_bound = {
