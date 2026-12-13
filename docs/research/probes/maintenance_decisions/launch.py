@@ -14,7 +14,7 @@ import uuid
 HERE = Path(__file__).resolve().parent
 BASE = "c4c192626997d7969818e45b014b2ad421cff423"
 GAME = "6d6039c6fe3d6db28be1b4b7cec8a81198fb4491"
-WINDOW = {"wall": 36, "group": 54, "lull": 90, "window": 36, "route": 54}
+WINDOW = {"wall": 36, "group": 54, "lull": 90, "window": 36, "route": 54, "ready": 36}
 
 
 def git(*args, directory=Path.cwd()):
@@ -91,7 +91,7 @@ def main():
     parser.add_argument("directory", type=Path)
     parser.add_argument("cases", nargs="+", choices=[
         f"{scene}_{setting}_{level}" for scene in WINDOW
-        for setting in (("on", "off", "neither", "haltOnly") if scene=="window" else ("on", "off"))
+        for setting in (("on", "off", "neither", "haltOnly") if scene in ("window", "ready") else ("on", "off"))
         for level in ("trace", "sample", "plain")
     ])
     args = parser.parse_args()

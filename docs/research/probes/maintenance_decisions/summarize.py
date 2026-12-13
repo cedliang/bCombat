@@ -98,6 +98,8 @@ class Mission:
         self.case = self.meta["params"][1]
         self.scene, self.arm, self.mode = self.case.split("_")
         self.window = WINDOW[self.scene]
+        if self.scene == "ready":
+            self.scene = "window"
         self.config, = [r[1] for r in rows if r[0] == "config"]
         assert self.config[:9] == [True,-1,False,True,self.arm in ("on","haltOnly"),True,1,3,6]
         actual = [r[1] for r in rows if r[0]=="observedSettings"]
