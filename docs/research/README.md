@@ -1,0 +1,44 @@
+# bCombat research
+
+Independent investigations that can run alongside the [decision roadmap](../decision_roadmap.md). The output is evidence that can change a design decision. The roadmap sets implementation priorities.
+
+**Start here.** For an open research assignment, take the first Ready investigation. For a named assignment, open that brief directly. Read the [project guide](../../AGENTS.md) and [documentation guide](../AGENTS.md). Each linked brief becomes its own report. No probe results are implied by a brief.
+
+## Queue
+
+| Order | Investigation | Question the result should settle | State |
+| --- | --- | --- | --- |
+| 1 | [Engine knowledge](engine_knowledge.md) | Which observations distinguish a personal sighting, shared report and remembered position? | Ready |
+| 2 | [Movement semantics](movement_semantics.md) | Can we tell short arrival, delayed start and command replacement apart? | Queued |
+| 3 | [Event delivery](event_delivery.md) | Where and when do candidate engine events arrive relative to changes in state? | Queued |
+| 4 | [Unstuck ablation](unstuck_ablation.md) | Does legacy movement recovery help more often than it interrupts valid plans? | Queued |
+| 5 | [Benchmark reliability](benchmark_reliability.md) | Which outcomes repeat, and how much variation does the harness introduce? | Queued |
+| 6 | [Performance profile](performance_profile.md) | Which calls dominate busy frames as the mission grows? | Queued |
+| 7 | [Native formation](native_formation.md) | Where does native behaviour already meet our goals? | Queued |
+| Independent | [Utility AI literature](utility_ai_literature.md) | Which published decision techniques merit a controlled trial? | Ready |
+
+The literature review needs no game server. Prefer it when the test host is occupied and the assignment allows a second topic. Treat the queue as suggestions, not instructions to run every study.
+
+## Work from a fixed baseline
+
+- The initial series targets **v1.25 at `527e4d9`**. The workflow documents were added later. Use a separate worktree containing these briefs. Record both the worktree revision and the executable baseline. Check for drift before probing.
+
+  ```sh
+  git rev-parse HEAD
+  git status --short
+  git diff --stat 527e4d9 -- addons tools ':!**/AGENTS.md'
+  ```
+
+  Inspect any differences, including untracked files. If runtime sources differ, use a clean baseline checkout for the experiment or identify the actual revision tested. Never label results from a moving `master` as v1.25. For comparisons pin both refs and identify the fixture revision separately.
+- Keep production code, other worktrees, the default test registry and existing assertions intact. Use isolated, opt-in probes. For reproducibility, preserve a small fixture or patch with run instructions under `docs/research/probes/<topic>/` when needed. Apply temporary wiring only in the research checkout and remove your wiring after the experiment. Do not commit generated logs, local caches, packed missions or binaries.
+- Load the [testing skill](../../.agents/skills/bcombat-testing/SKILL.md) and [test guide](../../tools/AGENTS.md) before writing or running probes. Prefer existing logs and narrowly filtered fixtures. Start with one worker (`-j 1`) and short batches. Coordinate before load tests. Record overlapping work that could distort timings. Stop or postpone timing measurements when the host is busy.
+
+## Run one investigation
+
+1. **Scope.** Mark the queue row In progress in your worktree. State the decision, competing explanations and smallest experiment that could distinguish them. Search existing probes and records first. For a new subject, use [the report template](_template.md) and add a row here.
+2. **Calibrate.** Verify that the expected stimulus occurred and the control can distinguish it. Record the mod settings, actual engine build, machine roles, locality, scene, sampling interval and any instrumentation. Keep ground truth in the observer. Account for effects of the observer itself.
+3. **Compare.** Change one factor at a time. Start with a small pilot. Repeat ambiguous or consequential results independently. Separate invalid fixtures, script errors and timeouts from successful observations. Report the denominator and exceptions. A single missed callback does not establish that an event never fires.
+4. **Stop.** End when the brief's question is answered to the stated scope or further runs cannot distinguish the alternatives. On a blocker, record the missing capability and the smallest next check. Persistent work should not loop on unchanged inputs.
+5. **Hand off.** Keep one current resume note in the report with the last verified result, commands, pending work and next action. On closure, lead with the answer, confidence, limits and one implication. Update the queue to Complete, Inconclusive or Blocked and mark the next queued study Ready if appropriate. Keep negative results. Leave behavioural proposals and adoption decisions to the implementation plan.
+
+Keep the queue short. Cite a report by path and section from a later plan. Recheck findings when the engine, fixture or relevant mod code changes. A focused probe establishes only the behaviour it exercised. Production and harness changes still follow the normal verification workflow.
