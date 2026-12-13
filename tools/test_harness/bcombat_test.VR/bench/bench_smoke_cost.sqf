@@ -86,7 +86,8 @@ private _scenarios = [
 		private _hooks = [
 			["solves","bcombat_fnc_cover_choose"],["collections","bcombat_fnc_cover_pool"],
 			["routes","bcombat_fnc_cover_path_term"],["stances","bcombat_fnc_cover_spot_engage_stance"],
-			["inventory","bcombat_fnc_find_throwable"],["groupChecks","bcombat_fnc_throw_slot_free"],
+			["inventory","bcombat_fnc_find_throwable"],["rechecks","bcombat_fnc_smoke_check"],
+			["groupChecks","bcombat_fnc_throw_slot_free"],
 			["geometry","bcombat_fnc_grenade_throwable"],["envelopes","bcombat_fnc_throw_envelope"],
 			["heldChecks","bcombat_fnc_cover_held"],["clearance","bcombat_fnc_cover_pos_clear"]
 		];

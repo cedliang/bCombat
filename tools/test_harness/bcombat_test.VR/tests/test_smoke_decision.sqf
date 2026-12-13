@@ -178,6 +178,7 @@ isNil {
 		private _decision = _this call _chooseFn;
 		switch (_interpose) do {
 			case "slot": { (group _u) setVariable ["bcombat_smoke_grenade_time",time]; };
+			case "inventory": { _u removeMagazines ((((_decision select 0) select 2) select 1) select 0); };
 			case "order": { _u doMove (_base vectorAdd [-50,0,0]); };
 			case "registry": { bcombat_fnc_task_set = { false }; };
 		};
@@ -189,6 +190,13 @@ isNil {
 	[_calls,1,"stored Press permits fire"] call BCT_assertEqual;
 	[isNil { _u getVariable "bcombat_cover_press_at" },"empty search earns no commitment"] call BCT_assertTrue;
 	(group _u) setVariable ["bcombat_smoke_grenade_time",nil];
+	call _reset;
+	_interpose = "inventory";
+	_note = call _pass;
+	[(_note select 5) select 10,"fallback inventory","loss of the selected pair must not substitute another"] call BCT_assertEqual;
+	[call _task,"","no throw on inventory loss"] call BCT_assertEqual;
+	[_calls,1,"stored Press still permits fire"] call BCT_assertEqual;
+	_u addMagazine "SmokeShell";
 	{
 		call _reset;
 		_interpose = _x;

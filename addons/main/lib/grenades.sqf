@@ -216,22 +216,26 @@ bcombat_fnc_smoke_proposal = {
 	[_fix, _pair, _order, time, _exposure, [_unit, _pair select 0, _pair select 1] call bcombat_fnc_throw_loaded]
 };
 
-// Revalidate at admission, on script startup and immediately before issue.
-// Only a lost slot or magazine permits the already evaluated fallback.
+// Only the unscheduled decision can reuse its final observation and order
+// check. No commands, callbacks or scheduler boundary intervene. Startup and
+// issue always re-observe the contact and recheck the complete envelope.
 bcombat_fnc_smoke_check = {
-	params ["_unit", "_enemy", "_proposal", ["_running", false]];
+	params ["_unit", "_enemy", "_proposal", ["_running",false], ["_immediate",false]];
 	_proposal params ["_fix", "_pair", "_order"];
-	if !([_unit, _order, true] call bcombat_fnc_order_intact) exitWith { "order" };
+	private _reuse = _immediate && { !_running } && { !canSuspend } && { time == (_proposal select 3) };
+	if (!_reuse && { !([_unit, _order, true] call bcombat_fnc_order_intact) }) exitWith { "order" };
 	if !([_unit, _enemy, _running] call bcombat_fnc_smoke_permitted) exitWith { "permission" };
-	if ([_unit, _enemy, _fix] call bcombat_fnc_smoke_exposure <= 0) exitWith { "observation" };
-	if (([_unit, "smoke", _pair select 1] call bcombat_fnc_find_throwable) isNotEqualTo _pair) exitWith { "inventory" };
+	if (!_reuse && { [_unit, _enemy, _fix] call bcombat_fnc_smoke_exposure <= 0 }) exitWith { "observation" };
+	// Recheck the precise pair even if the preferred inventory order changed.
+	if ((throwables _unit) findIf { (_x select 0) == (_pair select 0) && { (_x select 1) == (_pair select 1) } } < 0) exitWith { "inventory" };
+	if (!_reuse && { ([_pair select 0] call bcombat_fnc_throwable_class) != "smoke" }) exitWith { "inventory" };
 	if !([_unit, "smoke", [objNull,_unit] select _running] call bcombat_fnc_throw_slot_free) exitWith { "cooldown" };
 	""
 };
 
 bcombat_fnc_smoke_admit = {
-	params ["_unit", "_enemy", "_proposal"];
-	private _reason = [_unit, _enemy, _proposal] call bcombat_fnc_smoke_check;
+	params ["_unit", "_enemy", "_proposal", ["_immediate",false]];
+	private _reason = [_unit, _enemy, _proposal, false, _immediate] call bcombat_fnc_smoke_check;
 	if (_reason != "") exitWith { _reason };
 	private _args = [_enemy, "smoke", (_proposal select 1) select 1, _proposal];
 	if !([_unit, "bcombat_fnc_task_throw", bcombat_task_prio_throw, _args] call bcombat_fnc_task_set) exitWith { "registry" };

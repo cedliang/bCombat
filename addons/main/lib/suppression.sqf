@@ -220,7 +220,8 @@ bcombat_fnc_evasive_cover = {
 	};
 	private _reason = "";
 	if ((_best select 0) == "smoke") then {
-		_reason = [_unit,_shooter,_best select 2] call bcombat_fnc_smoke_admit;
+		// _valid checked this order. No yield or commands since the proposal.
+		_reason = [_unit,_shooter,_best select 2,true] call bcombat_fnc_smoke_admit;
 		if (_reason in ["inventory","cooldown"] && { call _valid }) then {
 			_s set ["admission","fallback " + _reason];
 			_best = _s get "alternative";
