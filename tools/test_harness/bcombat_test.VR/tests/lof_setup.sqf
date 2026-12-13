@@ -6,7 +6,6 @@ private _savedSupDist = +bcombat_suppressive_fire_distance;
 private _savedSupDur = +bcombat_suppressive_fire_duration;
 private _savedFireBack = bcombat_allow_fire_back;
 private _savedFireBackGrp = bcombat_allow_fire_back_group;
-private _savedCqb = bcombat_allow_cqb_radar;
 private _savedAllowCover = bcombat_allow_cover;
 private _savedAllowSmoke = bcombat_allow_smoke_grenades;
 private _savedWestInd = west getFriend independent;

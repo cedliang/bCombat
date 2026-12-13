@@ -120,17 +120,13 @@ bcombat_fnc_on_unit_local = {
 
 	if (!_isLocal) exitWith {
 		// Lost locality: cancel local handles and clear transient local state
-		_unit setVariable ["bcombat_last_sight", nil];
 		// without executing AL/EG unit mutations on the now-remote unit.
+		_unit setVariable ["bcombat_last_sight", nil];
 		_unit setVariable ["bcombat_debug_last_move", nil];
 		_unit setVariable ["bcombat_debug_danger_state", nil];
 		[_unit] call bcombat_fnc_task_clear;
 		// No brake on a soldier this machine no longer moves; bcombat_hop_ai_state stays for a return, as below.
 		[_unit, "remote", false] call bcombat_fnc_hop_stop;
-		private _cqb = _unit getVariable ["bcombat_cqb_handle", scriptNull];
-		if (!scriptDone _cqb) then { terminate _cqb; };
-		_unit setVariable ["bcombat_cqb_handle", nil];
-		_unit setVariable ["bcombat_cqb_lock", nil];
 		[_unit] call bcombat_fnc_suppression_reset;
 		_unit setVariable ["bcombat_degradation_cache", nil];
 		_unit setVariable ["bcombat_init_done", nil];

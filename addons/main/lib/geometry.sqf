@@ -367,7 +367,7 @@ bcombat_fnc_random_pos = {
 	[(_pos select 0) - _radius + random (_radius * 2), (_pos select 1) - _radius + random (_radius * 2), _pos select 2]
 };
 
-// Darkness and fog factor (0.1-1) for bCombat's own scripted perception ranges: the CQB radar and reveal.
+// Darkness and fog factor (0.1-1) for bCombat's own visible contact confirmation range.
 // The engine's spotting already models light and fog, so this never scales spotDistance.
 // Ambient brightness is 5120 at noon, about 2.5 under a full moon and 0.1 on a moonless night (VR probe,
 // December 2026); sunOrMoon reads 0 under a full moon, so it is not used. Night vision counts only when on.
@@ -827,7 +827,7 @@ bcombat_fnc_lof_find_sidestep_pos = {
 	_chosenAGL
 };
 
-// Shared upstream dispatch gate for fire selectors (danger_handle_queue, return_fire, watch_six, cqb, eh_hit).
+// Shared upstream dispatch gate for fire selectors (danger_handle_queue, return_fire, watch_six, eh_hit).
 // Strictly equals is_lof_clear when bcombat_allow_lof_sidestep is false; when true, permits task_fire entry
 // only if a valid sole-blocker sidestep destination exists (firing stays inhibited until arrival LOF clears).
 bcombat_fnc_lof_can_dispatch = {

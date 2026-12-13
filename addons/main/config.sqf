@@ -32,7 +32,7 @@ private _catCoreAdv = ["bCombat Advanced", "Core & Performance"];
 [
 	"bcombat_degradation_distance",
 	"SLIDER",
-	["Detail LOD Distance (m)", "Distance from the nearest player within which full bCombat features (cover search, CQB radar, hearing relays, grenade velocity tuning) run. Beyond this range AI fall back to lighter checks. Set to -1 to run full detail everywhere."],
+	["Detail LOD Distance (m)", "Distance from the nearest player within which full bCombat features (cover search, hearing relays, grenade velocity tuning) run. Beyond this range AI fall back to lighter checks. Set to -1 to run full detail everywhere."],
 	_catCoreAdv,
 	[-1, 5000, 1250, 0],
 	1,
@@ -85,7 +85,7 @@ private _catCoreAdv = ["bCombat Advanced", "Core & Performance"];
 [
 	"bcombat_features_clock",
 	"SLIDER",
-	["Maintenance Tick Interval (s)", "Seconds between background maintenance ticks (cover rejoin, pursuit, CQB radar, halt cover, lull initiative, and player-position cache refresh)."],
+	["Maintenance Tick Interval (s)", "Seconds between background maintenance ticks (cover rejoin, pursuit, halt cover, lull initiative, and player-position cache refresh)."],
 	_catCoreAdv,
 	[0.5, 10, 3, 1],
 	1,
@@ -697,50 +697,6 @@ private _catAwarenessAdv = ["bCombat Advanced", "Awareness & Hearing"];
 	_catAwareness,
 	true,
 	1
-] call CBA_fnc_addSetting;
-
-[
-	"bcombat_allow_cqb_radar",
-	"CHECKBOX",
-	["CQB Awareness Radar", "Periodic short-range scan for nearby visible threats in AI-led COMBAT squads so soldiers turn and react faster in close quarters (disable for very high AI counts)."],
-	_catAwareness,
-	true,
-	1
-] call CBA_fnc_addSetting;
-
-[
-	"bcombat_cqb_radar_max_distance",
-	"SLIDER",
-	["CQB Radar Max Distance (m)", "Distance threshold under which the CQB Awareness Radar activates."],
-	_catAwarenessAdv,
-	[0, 300, 75, 0],
-	1
-] call CBA_fnc_addSetting;
-
-[
-	"bcombat_cqb_radar_clock_min",
-	"SLIDER",
-	["CQB Radar Min Interval (s)", "Shortest polling interval for the CQB Awareness Radar loop."],
-	_catAwarenessAdv,
-	[0.1, 10, 0.5, 2],
-	1,
-	{
-		params ["_value"];
-		bcombat_cqb_radar_clock set [0, _value];
-	}
-] call CBA_fnc_addSetting;
-
-[
-	"bcombat_cqb_radar_clock_max",
-	"SLIDER",
-	["CQB Radar Max Interval (s)", "Longest polling interval for the CQB Awareness Radar loop."],
-	_catAwarenessAdv,
-	[0.1, 10, 2, 2],
-	1,
-	{
-		params ["_value"];
-		bcombat_cqb_radar_clock set [1, _value];
-	}
 ] call CBA_fnc_addSetting;
 
 // -----------------------

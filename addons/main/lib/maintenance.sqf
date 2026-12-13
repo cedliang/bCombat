@@ -1,9 +1,8 @@
 // ----------------------------------------
 // bCombat Tactical Maintenance Loop
 // ----------------------------------------
-// Periodic AI unstuck, formation, CQB radar, and stance/target maintenance helpers.
-// The 3s maintenance tick remains ungated by bcombat_fnc_is_in_detail_range
-// (only spawning CQB radar threads is gated on detail range).
+// Periodic AI unstuck, formation and stance/target maintenance helpers.
+// The 3s maintenance tick remains ungated by bcombat_fnc_is_in_detail_range.
 
 bcombat_fnc_unstuck_unit = {
 	if (canSuspend) exitWith { [bcombat_fnc_unstuck_unit, _this] call CBA_fnc_directCall };
@@ -141,25 +140,6 @@ bcombat_fnc_try_chase_target = {
 	[_unit, _pos, _enemy, [_unit] call bcombat_fnc_order_snapshot, _sight select 2] call bcombat_fnc_move_team;
 };
 
-bcombat_fnc_try_cqb_radar = {
-	params ["_unit", "_enemy"];
-
-	if (
-		!isNull _enemy
-		&& { bcombat_allow_cqb_radar }
-		&& { [_unit] call bcombat_fnc_is_in_detail_range }
-		&& { _unit distance _enemy < (bcombat_cqb_radar_max_distance * 1.1) }
-		&& { random 1 <= (_unit skill "general") }
-		&& { isNil { _unit getVariable "bcombat_cqb_lock" } }
-	) then {
-		isNil {
-			_unit setVariable ["bcombat_cqb_lock", true];
-			private _handle = [_unit, bcombat_cqb_radar_clock, bcombat_cqb_radar_max_distance] spawn bcombat_fnc_cqb;
-			_unit setVariable ["bcombat_cqb_handle", _handle];
-		};
-	};
-};
-
 bcombat_fnc_try_combat_actions = {
 	params ["_unit", "_enemy", ["_holdingCover", false]];
 
@@ -249,7 +229,6 @@ bcombat_fnc_maintenance_tick = {
 					if (_free) then { [_unit, _enemy] call bcombat_fnc_try_chase_target; };
 				};
 				if (_unit == leader _unit) then { _unit call bcombat_fnc_cover_blacklist_purge; };
-				[_unit, _enemy] call bcombat_fnc_try_cqb_radar;
 				[_unit, _enemy, _holdingCover] call bcombat_fnc_try_combat_actions;
 				[_unit, _enemy, _holdingCover] call bcombat_fnc_halt_try;
 				if (bcombat_allow_contact_cover && { !_releasedNow } && { ([_unit, _enemy] call bcombat_fnc_contact_try) == "move" }) then { continue };

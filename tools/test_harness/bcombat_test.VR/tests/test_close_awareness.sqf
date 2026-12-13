@@ -26,10 +26,10 @@ sleep 2;
 {
 	_x params ["_u","_e","_base"];
 	_e setPosATL (_base vectorAdd [0,[70,90] select _forEachIndex,0]);
-	[_u,_e] call bcombat_fnc_try_cqb_radar;
-	diag_log text format ["screen %1 lock=%2 candidates=%3 raw=%4",_forEachIndex,_u getVariable ["bcombat_cqb_lock",false],
-		[_u,75] call bcombat_fnc_targets,_u targetKnowledge _e];
+	[_u,_e] call bcombat_fnc_observe_focus;
+	[(_u getVariable ["bcombat_last_sight",[]]) param [3,[]],[],"screened scripted report cannot become sight"] call BCT_assertEqual;
 } forEach _cases;
+call (BCT_evidenceSaved select 0);
 sleep 1;
 {
 	_x params ["_u","_e","_base"];

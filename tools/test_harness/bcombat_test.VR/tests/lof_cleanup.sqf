@@ -13,7 +13,6 @@ bcombat_suppressive_fire_distance = _savedSupDist;
 bcombat_suppressive_fire_duration = _savedSupDur;
 bcombat_allow_fire_back = _savedFireBack;
 bcombat_allow_fire_back_group = _savedFireBackGrp;
-bcombat_allow_cqb_radar = _savedCqb;
 bcombat_allow_cover = _savedAllowCover;
 bcombat_allow_smoke_grenades = _savedAllowSmoke;
 west setFriend [independent, _savedWestInd];

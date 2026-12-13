@@ -52,7 +52,6 @@ call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\hop.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\hearing.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\grenades.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\grenade_evade.sqf";
-call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\cqb.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\event_handlers.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\suppression.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\fsm.sqf";
@@ -77,6 +76,5 @@ bcombat_smoke_grenades_timeout = [bcombat_smoke_grenades_timeout_unit, bcombat_s
 bcombat_cover_radius = [bcombat_cover_radius_object, bcombat_cover_radius_building];
 bcombat_targeting_max_distance = [bcombat_targeting_max_distance_default, bcombat_targeting_max_distance_red];
 bcombat_overwatch_max_distance = [bcombat_overwatch_max_distance_start, bcombat_overwatch_max_distance_end];
-bcombat_cqb_radar_clock = [bcombat_cqb_radar_clock_min, bcombat_cqb_radar_clock_max];
 
 bcombat_init_done = true;

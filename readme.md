@@ -25,7 +25,8 @@ All options can be configured at runtime or server/mission level via **CBA Setti
 - Initiative in lulls: a soldier who knows where the enemy is, but has had nothing to react to for a few seconds, takes one short action: rises to fire, lays a burst on the enemy's cover, or steps a few metres along its own cover to get a line of sight
 - Mutual covering / watch-six fire support for suppressed squadmates
 - Specialized overwatch stop behavior for machinegunners and fireteams
-- CQB target-of-opportunity radar
+- **Confirm Visible Contacts** lets a soldier react when Arma has reported a precise, fresh personal sighting and is still registering the target. A sound alone can raise alertness and prompt a search near the event.
+- **Pursue Hidden Targets** allows one advance toward a recently observed point when an assigned enemy disappears. Soldiers wait for three seconds without firing before setting out. A mission Move or STOP takes precedence. Once issued, the engine can finish the walk even after the sighting expires.
 - MP-safe enhanced hearing for gunfire and hand-grenade detonations
 - Threat investigation behavior for alerted units
 - Dynamic frag and smoke grenade throwing with vanilla and modded throwables
@@ -41,8 +42,7 @@ All options can be configured at runtime or server/mission level via **CBA Setti
 - **Mission control**: bCombat yields to the mission's AI locks (`disableAI` `PATH`, `MOVE`, `COVER`, `SUPPRESSION`, `FIREWEAPON`, `HEARING`, …), to `ignoreTarget`, and to skills set in Eden, by script or by Zeus, including changes made during the mission. It never changes stamina, loadouts or group orders.
 - **Arma 3 Campaigns**: To avoid disrupting scripted campaign pacing, disable investigation via CBA Settings:
   `bcombat_allow_investigate = false;`
-- **Crowded Missions (200+ AI)**: Consider disabling CQB radar and enhanced hearing for lower CPU load:
-  `bcombat_cqb_radar = false;`
+- **Crowded Missions (200+ AI)**: Consider disabling enhanced hearing for lower CPU load.
   `bcombat_allow_hearing = false;`
 
 ---
@@ -63,7 +63,7 @@ All options can be configured at runtime or server/mission level via **CBA Setti
 
 bCombat registers all settings via **CBA Settings** (`CBA_fnc_addSetting`) during `PreInit` (`XEH_preInit.sqf` -> `addons/main/config.sqf`), before any unit `Init`/`InitPost` or mission script runs.
 
-- **Two menus in Addon Options**: **bCombat** holds the feature switches you turn on or off from mission to mission (cover, return and suppressive fire, overwatch, targeting, pursuit, initiative, grenades and smoke, hearing, CQB radar, the experimental options, and their player-squad versions). **bCombat Advanced** holds the tuning that works on default: distances, cooldowns, burst lengths, suppression and alertness amounts, performance limits and diagnostics. Both use the same subheadings.
+- **Two menus in Addon Options**: **bCombat** holds the feature switches you turn on or off from mission to mission (cover, return and suppressive fire, overwatch, targeting, pursuit, initiative, grenades and smoke, hearing, visible contact confirmation, the experimental options, and their player-squad versions). **bCombat Advanced** holds the tuning that works on default: distances, cooldowns, burst lengths, suppression and alertness amounts, performance limits and diagnostics. Both use the same subheadings.
 - **Authoritative sync across SP, Hosted, Dedicated, HC, Clients, and JIP**:
   - All gameplay settings use `isGlobal = 1` and preserve `bcombat_*` variable names (with scalar CBA settings synchronizing into array globals such as `bcombat_grenades_distance` and `bcombat_smoke_grenades_distance`).
   - Machine-local diagnostics (`bcombat_debug_enable`, `bcombat_debug_chat`, `bcombat_debug_levels_str`, `bcombat_startup_hint`, `bcombat_dev_mode`) use `isGlobal = 0` with headless-safe defaults: Dedicated Servers and Headless Clients default to `bcombat_debug_enable = true` and `bcombat_debug_chat = false`, while SP/Host/Client default to `bcombat_debug_enable = false` and `bcombat_debug_chat = true`.

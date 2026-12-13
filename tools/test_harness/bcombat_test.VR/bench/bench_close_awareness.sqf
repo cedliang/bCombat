@@ -22,12 +22,13 @@ private _keys = ["bcombat_allow_reveal","bcombat_allow_cqb_radar","bcombat_allow
 	"bcombat_degradation_distance","bcombat_danger_max_distance","bcombat_allow_investigate","bcombat_allow_grenades"];
 private _saved = _keys apply { missionNamespace getVariable [_x,false] };
 private _haveBoost = !isNil "bcombat_fnc_reveal";
+// Only historical builds have a scanning loop. Keep the comparison reproducible.
 private _haveScan = !isNil "bcombat_fnc_targets";
 {
 	_x params ["_name","_window","_trials","_boost","_scan","_mobile"];
 	if !([_name] call BCB_runScenario) then { continue };
 	private _settings = [_boost && _haveBoost,_scan && _haveScan,_mobile && { _name != "no_chase" },[[],[civilian]] select ("excluded" in _name),-1,-1,false,false];
-	{ missionNamespace setVariable [_x,_settings select _forEachIndex] } forEach _keys;
+	{ if (!isNil _x) then { missionNamespace setVariable [_x,_settings select _forEachIndex] } } forEach _keys;
 	private _brief = "brief" in _name;
 	call BCB_beginIsolationCheck;
 	if (_haveScan) then {
@@ -46,4 +47,4 @@ private _haveScan = !isNil "bcombat_fnc_targets";
 	if (_haveScan) then { bcombat_fnc_targets = BCB_scan; BCB_scan = nil };
 	[_name] call BCB_endIsolationCheck;
 } forEach _scenarios;
-{ missionNamespace setVariable [_x,_saved select _forEachIndex] } forEach _keys;
+{ if (!isNil _x) then { missionNamespace setVariable [_x,_saved select _forEachIndex] } } forEach _keys;
