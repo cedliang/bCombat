@@ -130,6 +130,7 @@ if (_hcReady) then {
 	[_srvListener getVariable ["bcombat_suppression_level", 0], 0, "heard gunfire must not suppress the Server-owned listener"] call BCT_assertEqual;
 	[([_srvListener] call bcombat_fnc_alert_source) select 0, "gunfire", "heard gunfire should name its source"] call BCT_assertEqual;
 	[!isNil { _srvMember getVariable "bcombat_alert_gunfire_window" }, "The receiving owner must coalesce relayed gunfire"] call BCT_assertTrue;
+	[(_srvListener getVariable ["bcombat_last_sight",[]]) param [3,[]],[],"relayed gunfire alone gives no pursuit point on server"] call BCT_assertEqual;
 	private _memberAlert = [_srvMember] call bcombat_fnc_alertness;
 	[_memberAlert > 0, format ["the listener's squadmate should be alerted by HC1-owned gunfire (alert=%1)", _memberAlert]] call BCT_assertTrue;
 	[_srvMember getVariable ["bcombat_suppression_level", 0], 0, "heard gunfire must not suppress the squadmate"] call BCT_assertEqual;
@@ -189,14 +190,15 @@ if (_hcReady) then {
 			diag_tickTime >= _deadline
 			|| { behaviour _u == "COMBAT" && { ([_u] call bcombat_fnc_alertness) > 0 } }
 		};
-		BCT_hcHeard = [behaviour _u, [_u] call bcombat_fnc_alertness];
+		BCT_hcHeard = [behaviour _u, [_u] call bcombat_fnc_alertness,(_u getVariable ["bcombat_last_sight",[]]) param [3,[]]];
 		publicVariableServer "BCT_hcHeard";
 	}] remoteExec ["spawn", _hcOwner];
 
 	private _hcProbeOk = [{ !isNil "BCT_hcHeard" }, 6, 0.1] call BCT_waitUntil;
 	[_hcProbeOk, "HC1 should report listener state after Server gunfire"] call BCT_assertTrue;
 	if (_hcProbeOk) then {
-		BCT_hcHeard params ["_hcBeh", "_hcAlert"];
+		BCT_hcHeard params ["_hcBeh", "_hcAlert", "_hcSight"];
+		[_hcSight,[],"relayed gunfire alone gives no pursuit point on HC"] call BCT_assertEqual;
 		[_hcBeh, "COMBAT", "HC1-owned SAFE AI should escalate to COMBAT from Server gunfire"] call BCT_assertEqual;
 		[_hcAlert > 0, format ["HC1-owned AI should be alerted by Server gunfire (got %1)", _hcAlert]] call BCT_assertTrue;
 		// No suppression check here: 4a's shooter fires east along this listener's row, so a round can pass it.

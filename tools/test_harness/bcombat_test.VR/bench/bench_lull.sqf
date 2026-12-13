@@ -7,6 +7,15 @@
 //   <side>Shots     rounds fired per soldier
 //   <side>Exposed   fraction of living-soldier samples visible (FIRE LOD) to at least one living enemy
 //   <side>FirstShot seconds from the start until the side's first round ("na" if none)
+//   <side>Orders, Goals, Repeat, progress, visit
+//                   chase issues, distinct XYs per soldier, repeated destinations,
+//                   >=0.4 m approach and <=2 m visit before the next issue or censoring
+//   <side>living, episodes, calls, requests, scouts, expiry
+//                   soldier seconds, sampled lost assignments, attempts, proposals and scout lifecycle
+//   <side>hands, active   handbacks and subsequent attack or shot observed within five seconds
+//   <side>depart, back, Away
+//                   follower excursions beyond 3 m, returns within 3 m in formation for 3 s,
+//                   living unresolved excursions at end. Includes starting out of formation.
 //   <side>Alive     soldiers alive at the end (damage scenarios only)
 //   <side>IniFire, IniSupp, IniShift, IniHand, IniNone
 //                   initiative attempts per soldier by outcome (fire, suppressive burst, peek shift,

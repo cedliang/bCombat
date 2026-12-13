@@ -71,7 +71,7 @@ while {time-_t0 < _window - ([8,3] select _sound)} do {
 			_u setVariable ["atLoss",assignedTarget _u == _e];
 			_u setVariable ["sample",_u getVariable ["bcombat_last_sight",[]]];
 		} forEach _cases;
-		_next = _t;
+		if (_cadence < 10) then { _next = _t };
 	};
 	if (!_ordered && {_t > ([8.5,3] select _sound)}) then {
 		_ordered = true;
@@ -116,6 +116,8 @@ while {time-_t0 < _window - ([8,3] select _sound)} do {
 		if (_log isNotEqualTo [] || {!isNil {_u getVariable "scoutPoint"}}) then {
 			private _p = _u getVariable ["scoutPoint",(_log param [0,[0,[]]]) select 1];
 			private _d = _u distance2D _p;
+			if (_d <= 2 && {isNil {_u getVariable "visitAt"}}) then { _u setVariable ["visitAt",_t] };
+			if (_d > 3 && {!isNil {_u getVariable "visitAt"}}) then { _u setVariable ["departed",true] };
 			_u setVariable ["closest",_d min (_u getVariable ["closest",1e6])];
 			if (isNil {_u getVariable "plan"} && {currentCommand _u == "MOVE"} && {((expectedDestination _u) select 0) distance2D _p < 2}) then {
 				_u setVariable ["plan",time-_t0];
@@ -134,7 +136,10 @@ while {time-_t0 < _window - ([8,3] select _sound)} do {
 	private _closest = _u getVariable ["closest",1e6];
 	private _open = _u getVariable ["open",-1];
 	private _again = _u getVariable ["again",-1];
+	private _endpoint = getPosATL _e vectorDiff _base;
 	private _pairs = [
+		["actorX",_endpoint select 0],["actorY",_endpoint select 1],
+		["checks",_u getVariable ["calls",0]],["lastSight",_u getVariable ["stamp","na"]],
 		["seen",parseNumber (_seen isNotEqualTo [])],["assigned",parseNumber (_u getVariable ["atLoss",false])],
 		["fork",parseNumber (_u getVariable ["closed",false])],["drift",_u getVariable ["drift",0]],
 		["capture",parseNumber (_sample isNotEqualTo [])],["requests",_u getVariable ["requests",0]],["issues",count _log],
@@ -146,7 +151,11 @@ while {time-_t0 < _window - ([8,3] select _sound)} do {
 	];
 	if (_p isNotEqualTo []) then {
 		_pairs append [["closest",_closest],["progress",parseNumber ((_base distance2D _p)-_closest>=0.4)],
-			["visit",parseNumber (_closest<=2)],["end",_u distance2D _p]];
+			["visit",parseNumber (_closest<=2)],["visitAt",_u getVariable ["visitAt","na"]],
+			["departed",parseNumber (_u getVariable ["departed",false])],["end",_u distance2D _p]];
+		if (_log isNotEqualTo []) then {
+			_pairs append [["issueAt",((_log select 0) select 0)-_t0],["lastIssueAt",((_log select (count _log - 1)) select 0)-_t0]];
+		};
 		if (_seen isNotEqualTo []) then { _pairs pushBack ["fromSeen",_p distance2D _seen] };
 		if (_sample isNotEqualTo []) then { _pairs pushBack ["fromSample",_p distance2D _sample] };
 	};

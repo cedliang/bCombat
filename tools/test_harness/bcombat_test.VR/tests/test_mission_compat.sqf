@@ -317,22 +317,39 @@ _wpGrp setCombatMode "RED";
 _wpEnemy setCaptive true;
 _wpUnit forgetTarget _wpEnemy;
 [_wpUnit] call bcombat_fnc_task_clear;
-private _investigatePos = [4475, 2000, 0];
 private _eventSource = [east,[4450,2800,0]] call BCT_spawnUnit;
 _eventSource disableAI "ALL";
+// A valid waypoint area is not consent to replace a live Move.
+_wpUnit doMove [4485,2000,0];
+[[{currentCommand _wpUnit == "MOVE"},3] call BCT_waitUntil,"route order established"] call BCT_assertTrue;
+[_wpUnit,[4475,2000,0],20,_eventSource] call bcombat_fnc_investigate;
+[[_wpUnit] call bcombat_fnc_scout_active,"active waypoint travel takes precedence"] call BCT_assertFalse;
+
+// Give a fresh free observer the same 15 m area and event offset. Apply
+// the radius and evaluate atomically, before native waypoint travel begins.
+private _freeScout = [west,[4450,3100,0]] call BCT_spawnUnit;
+[_freeScout] call BCT_waitUnitInit;
+private _investigatePos = [4475,3100,0];
 isNil {
+	private _g = group _freeScout;
+	_g setCombatMode "RED";
+	private _point = _g addWaypoint [[4485,3100,0],0];
+	_point setWaypointType "MOVE";
+	_point setWaypointCompletionRadius 15;
+	_g setCurrentWaypoint _point;
 	private _randomPos = bcombat_fnc_random_pos;
-	bcombat_fnc_random_pos = { [4530, 2000, 0] };
-	[_wpUnit, _investigatePos, 20, _eventSource] call bcombat_fnc_investigate;
+	bcombat_fnc_random_pos = { [4530,3100,0] };
+	[[_freeScout,[4530,3100,0]] call bcombat_fnc_unit_can_inspect_pos,"scatter is outside radius"] call BCT_assertFalse;
+	[_freeScout, _investigatePos, 20, _eventSource] call bcombat_fnc_investigate;
 	bcombat_fnc_random_pos = _randomPos;
 };
-[[_wpUnit] call bcombat_fnc_scout_active, "an eligible scout should start investigating an in-bounds sound"] call BCT_assertTrue;
+[[_freeScout] call bcombat_fnc_scout_active, "an eligible scout should start investigating an in-bounds sound"] call BCT_assertTrue;
 private _insideDestination = [{
-	((expectedDestination _wpUnit) param [0, [0, 0, 0]]) distance2D _investigatePos < 2
+	((expectedDestination _freeScout) param [0, [0, 0, 0]]) distance2D _investigatePos < 2
 }, 2, 0.05] call BCT_waitUntil;
-[_insideDestination, format ["investigate should fall back to the valid sound position (command=%1 destination=%2)", currentCommand _wpUnit, expectedDestination _wpUnit]] call BCT_assertTrue;
+[_insideDestination, format ["investigate should fall back to the valid sound position (command=%1 destination=%2)", currentCommand _freeScout, expectedDestination _freeScout]] call BCT_assertTrue;
 
-[[_eventSource]] call BCT_cleanup;
+[[_freeScout,_eventSource]] call BCT_cleanup;
 
 // --- 7. fast_move must not issue doStop or wipe doWatch ---
 private _fmGrp = createGroup [west, true];

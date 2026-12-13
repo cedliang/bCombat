@@ -21,7 +21,9 @@ BCB_startSearch = {
 		private _tag = _u getVariable ["bcombat_debug_last_move",[]];
 		if (_tag isEqualTo ["chase",time] && {_tag isNotEqualTo _prev}) then {
 			private _log = _u getVariable ["issues",[]];
-			_log pushBack [time,+(_this select 1)];
+			private _goal = _this select 1;
+			_log pushBack [time,+_goal];
+			_u setVariable ["tracking",[_goal,_u distance2D _goal,false,false]];
 			_u setVariable ["issues",_log];
 		};
 	};
@@ -69,6 +71,19 @@ BCB_stopSearch = {
 BCB_sampleSearch = {
 	params ["_u","_dt"];
 	_u setVariable ["living",_dt + (_u getVariable ["living",0])];
+	private _tracking = _u getVariable ["tracking",[]];
+	if (_tracking isNotEqualTo []) then {
+		_tracking params ["_p","_start","_progress","_visited"];
+		private _d = _u distance2D _p;
+		if (!_progress && {_start-_d >= 0.4}) then {
+			_u setVariable ["progress",1 + (_u getVariable ["progress",0])];
+			_tracking set [2,true];
+		};
+		if (!_visited && {_d <= 2}) then {
+			_u setVariable ["visit",1 + (_u getVariable ["visit",0])];
+			_tracking set [3,true];
+		};
+	};
 	private _target = assignedTarget _u;
 	private _hidden = !isNull _target && {!([_u,_target] call bcombat_fnc_is_visible)};
 	if (_hidden && {_target != (_u getVariable ["lost",objNull])}) then {
@@ -107,12 +122,13 @@ BCB_searchPairs = {
 		{ _count = _count+1; _goals pushBackUnique (_x select 1) } forEach (_x getVariable ["issues",[]]);
 		_distinct = _distinct + count _goals;
 	} forEach _units;
-	private _out = [[_key+"Orders",_count],[_key+"Goals",_distinct],[_key+"Repeat",_count-_distinct]];
+	private _pending = {alive _x && {!isNil {_x getVariable "away"}}} count _units;
+	private _out = [[_key+"Away",_pending],[_key+"Orders",_count],[_key+"Goals",_distinct],[_key+"Repeat",_count-_distinct]];
 	{
 		private _field = _x;
 		private _total = 0;
 		{ _total = _total + (_x getVariable [_field,0]) } forEach _units;
-		_out pushBack [_key+_field,_total toFixed 1];
-	} forEach ["living","episodes","calls","requests","scouts","expiry","hands","active","depart","back"];
+		_out pushBack [_key+_field,_total toFixed (parseNumber (_field == "living"))];
+	} forEach ["living","episodes","calls","requests","progress","visit","scouts","expiry","hands","active","depart","back"];
 	_out
 };

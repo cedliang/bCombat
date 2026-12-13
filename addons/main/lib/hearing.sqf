@@ -148,8 +148,8 @@ bcombat_fnc_hearing_leader = {
 };
 
 // A shot or a grenade heard: raises the alertness of every local AI soldier within earshot (the shooter's enemies in
-// full, his own side and the shooter himself at the friendly weight), then alerts the enemy's group leaders (
-// AWARE, danger escalation, investigation). _loudness 0 means no background-gunfire alertness (grenade blasts reach
+// full, his own side and the shooter himself at the friendly weight), then alerts opposing group leaders
+// (AWARE, danger escalation, investigation). _loudness 0 means no background-gunfire alertness (grenade blasts reach
 // alertness through the danger queue's explosion cause).
 bcombat_fnc_soundalert = {
 	params [

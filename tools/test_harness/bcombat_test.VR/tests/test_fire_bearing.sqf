@@ -1,7 +1,7 @@
 // The direction of incoming fire as a threat anchor for a shooter the soldier cannot place
 // (bcombat_fnc_fire_bearing_record / bcombat_fnc_get_fire_bearing in lib/geometry.sqf, used by evasive_cover).
-// Shooters are hidden and silenced: the engine gives the soldier no sighting, and bCombat's per-round reveal skips
-// silenced weapons (engine probe, December 2026). Each live case still asserts that the shooter stays unplaced. Rounds are spawned with setShotParents and fly through the engine, so the
+// Shooters are hidden and silenced. Each live case asserts that the shooter stays unplaced.
+// Rounds are spawned with setShotParents and fly through the engine, so the
 // Suppressed EH delivers them with their projectile.
 
 // Set through CBA, as test_mp_hearing does, rather than by plain assignment.
@@ -17,7 +17,7 @@ bcombat_allow_smoke_grenades = false;
 
 private _cleanup = [];
 
-// A shooter nobody can perceive: hidden from sight and silenced, so bCombat's reveal skips it.
+// A shooter nobody can perceive: hidden from sight and silenced.
 private _hiddenShooter = {
 	params ["_pos", ["_side", east]];
 	private _e = [_side, _pos] call BCT_spawnUnit;
@@ -40,6 +40,25 @@ private _subject = {
 	(group _u) setCombatMode "BLUE";
 	_cleanup pushBack _u;
 	_u
+};
+// Equal pass and draws. Evaluate the actual record twice without advancing
+// simulation time. Later movement must never move a recorded bearing.
+private _pairUnit = [[7350,7950,0],true] call _subject;
+private _pairEnemy = [[7350,8010,0]] call _hiddenShooter;
+[_pairUnit] call BCT_waitUnitInit;
+isNil {
+	private _pass = createVehicle ["B_65x39_Caseless",[0,0,1000],[],0,"CAN_COLLIDE"];
+	_pass setPosASL ((getPosASL _pairUnit) vectorAdd [1,0,1.5]);
+	_pass setVelocity [0,-800,0];
+	_pairUnit setVariable ["bcombat_fire_bearing_draws",[[_pairEnemy,0.5,0.8]]];
+	[_pairUnit,_pairEnemy,_pass,60] call bcombat_fnc_fire_bearing_record;
+	private _nearFix = [_pairUnit,_pairEnemy] call bcombat_fnc_get_fire_bearing;
+	[_nearFix select 0,"equal pass records a direction"] call BCT_assertTrue;
+	_pairEnemy setPosATL [7350,8070,0];
+	[[_pairUnit,_pairEnemy] call bcombat_fnc_get_fire_bearing,_nearFix,"movement after the pass cannot steer protection"] call BCT_assertEqual;
+	[_pairUnit,_pairEnemy,_pass,120] call bcombat_fnc_fire_bearing_record;
+	diag_log text format ["bearing equal pass near=%1 far=%2",_nearFix,[_pairUnit,_pairEnemy] call bcombat_fnc_get_fire_bearing];
+	deleteVehicle _pass;
 };
 // A round from _shooter's eyes passing _side metres east of _unit's chest.
 private _fireRound = {

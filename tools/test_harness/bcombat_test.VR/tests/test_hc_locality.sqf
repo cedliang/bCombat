@@ -813,3 +813,44 @@ call BCT_endThrowControl;
 [_smoker checkAIFeature "FSM" && { _smoker checkAIFeature "TARGET" } && { _smoker checkAIFeature "AUTOTARGET" },"round trip restores targeting"] call BCT_assertTrue;
 [isNil { _smoker getVariable "bcombat_smoke_grenade_time" },"canceled windup did not fire"] call BCT_assertTrue;
 [[_smoker,_dummy]] call BCT_cleanup;
+
+// In flight, the engine can carry a walk across machines. The evidence and
+// authority to originate a second walk must not travel with it.
+call compile preprocessFileLineNumbers "tests\evidence_helpers.sqf";
+private _lost = [[6520,6100,0],105] call BCT_screened;
+_lost params ["_pursuer","_subject","_screen"];
+_screen setPosATL [6520,6160,0];
+_pursuer reveal [_subject,4];
+_pursuer doTarget _subject;
+[[{ assignedTarget _pursuer == _subject && {_pursuer findNearestEnemy _pursuer == _subject} },4] call BCT_waitUntil,"known remote handoff subject"] call BCT_assertTrue;
+_pursuer setVariable ["bcombat_last_sight",[_subject,group _pursuer,time,ATLToASL [6520,6140,1],1,false]];
+[_pursuer,_subject] call bcombat_fnc_try_chase_target;
+[[{currentCommand _pursuer == "MOVE" && {(_pursuer distance2D [6520,6100,0]) > 0.4}},8] call BCT_waitUntil,"search moving before transfer"] call BCT_assertTrue;
+private _pg = group _pursuer;
+[_pg setGroupOwner _hcOwner,"send walking observer to HC"] call BCT_assertTrue;
+[[{!local _pursuer && {owner _pursuer == _hcOwner}},10] call BCT_waitUntil,"HC received walking observer"] call BCT_assertTrue;
+[isNil {_pursuer getVariable "bcombat_last_sight"},"lost owner clears spent observation"] call BCT_assertTrue;
+BCT_searchTransfer = nil;
+[[_pursuer,_subject],{
+	params ["_u","_e"];
+	private _until = time+6;
+	waitUntil {time >= _until || {local _u && {local group _u} && {_u getVariable ["bcombat_init_done",false]}}};
+	private _start = getPosATL _u;
+	sleep 3.5;
+	[_u,_e] call bcombat_fnc_try_chase_target;
+	BCT_searchTransfer = [local _u && {local group _u},(_u getVariable ["bcombat_last_sight",[]]) param [3,[]],
+		(_u getVariable ["bcombat_debug_last_move",[]]) param [0,""],currentCommand _u,_u distance2D _start,_u targetKnowledge _e];
+	publicVariableServer "BCT_searchTransfer";
+}] remoteExec ["spawn",_hcOwner];
+private _reply = [{!isNil "BCT_searchTransfer"},12] call BCT_waitUntil;
+[_reply,"HC search report received"] call BCT_assertTrue;
+if (_reply) then {
+	diag_log text format ["contact transfer %1",BCT_searchTransfer];
+	[BCT_searchTransfer select [0,3],[true,[],""],"no local evidence or new order on HC"] call BCT_assertEqual;
+};
+BCT_searchTransfer = nil;
+[_pg setGroupOwner 2,"return walking observer"] call BCT_assertTrue;
+[[{local _pursuer && {_pursuer getVariable ["bcombat_init_done",false]}},10] call BCT_waitUntil,"walking observer returned"] call BCT_assertTrue;
+[(_pursuer getVariable ["bcombat_last_sight",[]]) param [3,[]],[],"returning observer needs new sight"] call BCT_assertEqual;
+[_lost] call BCT_cleanup;
+call BCT_endEvidence;

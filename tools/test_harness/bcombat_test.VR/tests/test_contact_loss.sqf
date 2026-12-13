@@ -16,6 +16,10 @@ BCB_emit = {
 	private _row = createHashMapFromArray _pairs;
 	[_row get "seen",1,"personal sight before loss"] call BCT_assertEqual;
 	[_row get "fork",1,"physical fork behind wall"] call BCT_assertEqual;
+	private _expected = [[18,51],[35,34]] select _i;
+	[([_row get "actorX",_row get "actorY"] distance2D _expected) < 3,"different second leg actually travelled"] call BCT_assertTrue;
+	[_row get "assigned",1,"assignment survived the fork"] call BCT_assertEqual;
+	[_row get "progress",1,"search makes physical progress"] call BCT_assertEqual;
 	[_row get "capture",1,"assignment sampled while movement locked"] call BCT_assertEqual;
 	[_row get "issues",1,"one issue after sight loss"] call BCT_assertEqual;
 	[_row getOrDefault ["fromSample",-1],0,"issued fixed observation despite drift"] call BCT_assertEqual;
