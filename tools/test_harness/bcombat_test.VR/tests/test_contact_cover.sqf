@@ -1,6 +1,10 @@
 // A real formation step, real cover solver, and a real walk to the selected low wall.
 private _base = [6100, 3500, 0];
 #include "contact_setup.sqf"
+// This pose belongs to the fixture. Contact travel must not change it.
+_sub setUnitPosWeak "Middle";
+_sub setVariable ["bcombat_stance","Middle"];
+[{ stance _sub == "CROUCH" }, 4, 0.05] call BCT_waitUntil;
 private _moved = "";
 private _dest = [];
 private _before = getForcedSpeed _sub;
@@ -11,6 +15,11 @@ isNil {
 	private _deadline = _sub getVariable "bcombat_move_to_cover_checktime";
 	[[_sub, _enemy] call bcombat_fnc_contact_try, "", "Opt-out makes no search"] call BCT_assertEqual;
 	bcombat_allow_contact_cover = true;
+	// Same wall, same clear standing peek. It cannot also shield a standing body.
+	private _standing = [_sub,_enemy,false,"contact",-1,bcombat_task_prio_initiative] call bcombat_fnc_cover_situation;
+	_standing set ["stance","STAND"];
+	private _options = [_standing,[]] call bcombat_fnc_cover_choose;
+	[(_options select 2) isEqualTo [], "Never credit a contact walk with an unissued crouch"] call BCT_assertTrue;
 	_moved = [_sub, _enemy] call bcombat_fnc_contact_try;
 	_dest = [_sub] call bcombat_fnc_cover_target;
 	[_sub getVariable "bcombat_move_to_cover_checktime", _deadline, "Keep reactive cooldown independent"] call BCT_assertEqual;

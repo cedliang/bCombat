@@ -204,7 +204,9 @@ bcombat_fnc_cover_situation = {
 	private _throttled = time - _last <= 1 && { _trigger != "hit" || { _last > time } };
 	private _search = if (!_canMove) then { "locked" } else { ["ready", "throttled"] select _throttled };
 	private _mission = toUpper (unitPos _unit);
-	private _canDuck = _unit checkAIFeature "SUPPRESSION"
+	// Only an incoming reaction has a posture consumer. Requests and voluntary
+	// contact walks must work at the current body height.
+	private _canDuck = _incoming && { _unit checkAIFeature "SUPPRESSION" }
 		&& { _mission == "AUTO" || { _mission == toUpper (_unit getVariable ["bcombat_stance", ""]) } };
 	if (_contact) then {
 		_intent = "fight";
@@ -347,7 +349,7 @@ bcombat_fnc_cover_choose = {
 	};
 	private _counts = [_s get "unit", _s get "enemy", _s get "intent", _pool, _options, _s get "stances",
 		if ((_s get "trigger") == "contact") then { [_s get "alert"] call bcombat_fnc_contact_cost } else { 0 },
-		(_s get "trigger") == "contact"
+		if ((_s get "trigger") == "contact") then { [_s get "stance"] call bcombat_fnc_cover_body_height } else { 0 }
 	] call bcombat_fnc_cover_evaluate;
 	if ((_s get "trigger") == "contact") then {
 		_options = _options select { (_x select 0) != "cover" || { (((_x select 2) select 3) get "engage") != "" } };

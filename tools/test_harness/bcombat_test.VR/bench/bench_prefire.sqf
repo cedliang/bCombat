@@ -5,7 +5,9 @@ private _scenarios = [
 	["wall_off", 20, 3, true, false],
 	["wall_on", 20, 3, true, true],
 	["open_off", 20, 3, false, false],
-	["open_on", 20, 3, false, true]
+	["open_on", 20, 3, false, true],
+	["crouch_off", 20, 3, true, false, true],
+	["crouch_on", 20, 3, true, true, true]
 ];
 private _supported = !isNil "bcombat_allow_contact_cover";
 private _save = [missionNamespace getVariable ["bcombat_allow_contact_cover",false], bcombat_allow_halt_cover, bcombat_allow_initiative, bcombat_cover_mode, bcombat_degradation_distance, bcombat_danger_max_distance];
@@ -16,7 +18,7 @@ bcombat_degradation_distance = -1;
 bcombat_danger_max_distance = -1;
 bcombat_player_positions_until = -1;
 {
-	_x params ["_name","_window","_trials","_wall","_optIn"];
+	_x params ["_name","_window","_trials","_wall","_optIn",["_crouch",false]];
 	if !([_name] call BCB_runScenario) then { continue };
 	call BCB_beginIsolationCheck;
 	private _cases = [];
@@ -47,6 +49,11 @@ bcombat_player_positions_until = -1;
 		_ldr forceSpeed 1.1;
 		_ldr doMove (_base vectorAdd [0,70,0]);
 		_u doFollow _ldr;
+		// Controlled posture and raised barrier. The engine may still change stance.
+		if (_crouch) then {
+			_u setUnitPosWeak "Middle";
+			_u setVariable ["bcombat_stance","Middle"];
+		};
 		_u reveal [_e,4];
 		_ldr reveal [_e,4];
 	} forEach _cases;
@@ -61,6 +68,7 @@ bcombat_player_positions_until = -1;
 			{
 				private _fence = createVehicle ["Land_BagFence_Long_F",_slot vectorAdd [_x,5,0],[],0,"CAN_COLLIDE"];
 				_fence setDir 0;
+				if (_crouch) then { _fence setPosATL (_slot vectorAdd [_x,5,0.23]); };
 				_cleanup pushBack _fence;
 			} forEach [2.5,5.2,7.9];
 		};

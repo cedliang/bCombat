@@ -90,6 +90,16 @@ bcombat_fnc_cover_lane_blocked = {
 	}) >= 0
 };
 
+// Height a voluntary move must protect without asking for a new posture.
+bcombat_fnc_cover_body_height = {
+	params ["_stance"];
+	switch (_stance) do {
+		case "PRONE": { 0.35 };
+		case "CROUCH": { 1.0 };
+		default { 1.45 };
+	}
+};
+
 // Probes for occupiable hard cover at one height. Terrain can protect without a nearby object.
 bcombat_fnc_close_cover_probe = {
 	params ["_baseASL", "_height", "_threatASL", "_unit", "_enemy"];
@@ -972,7 +982,8 @@ bcombat_fnc_cover_collect = {
 // measurement status and engagement stance. Press has no destination. Never sort the options themselves,
 // as their order is the tie rule. Return the two independent counts for the decision record.
 bcombat_fnc_cover_evaluate = {
-	params ["_unit", "_enemy", "_intent", "_pool", "_options", "_stances", ["_switchCost", 0], ["_requireEngage", false]];
+	params ["_unit", "_enemy", "_intent", "_pool", "_options", "_stances", ["_switchCost", 0], ["_bodyHeight", 0]];
+	private _requireEngage = _bodyHeight > 0;
 	_pool params ["_unitASL", "_threatInfo", "_range", "_reservations", "_finalists"];
 	_threatInfo params ["_hasAnchor", "_threatASL"];
 	{
@@ -1065,6 +1076,12 @@ bcombat_fnc_cover_evaluate = {
 			continue
 		};
 		_checked = _checked + 1;
+		if (_requireEngage && { (_option select 0) == "cover" } && {
+			!(([_pos, _bodyHeight, _threatASL, _unit, _enemy] call bcombat_fnc_close_cover_probe) select 0)
+		}) then {
+			_meta set ["engageStatus", "exposed"];
+			continue
+		};
 		private _stance = [_unit, _pos, _threatASL, _enemy, _stances, -1] call bcombat_fnc_cover_spot_engage_stance;
 		_meta set ["engageStatus", ["blind", "clear"] select (_stance != "")];
 		if (_stance == "") then { continue };

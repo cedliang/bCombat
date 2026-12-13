@@ -30,9 +30,12 @@ _sub setUnitCombatMode "YELLOW";
 private _slot = formationPosition _sub;
 private _wall = createVehicle ["Land_BagFence_Long_F", _slot vectorAdd [5,3,0], [], 0, "CAN_COLLIDE"];
 _wall setDir 0;
+// Raise the fence enough to shield a crouching body while allowing a standing peek.
+_wall setPosATL (_slot vectorAdd [5,3,0.23]);
 _cleanup pushBack _wall;
 {
 	private _side = createVehicle ["Land_BagFence_Long_F", _slot vectorAdd [_x,3,0], [], 0, "CAN_COLLIDE"];
 	_side setDir 0;
+	_side setPosATL (_slot vectorAdd [_x,3,0.23]);
 	_cleanup pushBack _side;
 } forEach [2.3,7.7];

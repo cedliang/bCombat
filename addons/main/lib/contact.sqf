@@ -67,7 +67,8 @@ bcombat_fnc_contact_try = {
 	private _s = [_unit, _enemy, false, "contact", -1, bcombat_task_prio_initiative] call bcombat_fnc_cover_situation;
 	if ((_s get "source") != "knowledge" || { _s get "explicit" } || { (_s get "stances") isEqualTo [] }) exitWith { "" };
 	_unit setVariable ["bcombat_contact_next", time + bcombat_contact_retry];
-	if (([_unit, (_s get "anchor") select 1, _enemy] call bcombat_fnc_unit_in_cover) select 0) exitWith { "" };
+	// A low obstacle alone says nothing about protection in the current pose.
+	if (_s get "inMotion" && { ([_s get "base", [_s get "stance"] call bcombat_fnc_cover_body_height, (_s get "anchor") select 1, _unit, _enemy] call bcombat_fnc_close_cover_probe) select 0 }) exitWith { "" };
 	private _held = [_s] call bcombat_fnc_cover_held;
 	if (_held findIf { (_x select 0) == "stay" } >= 0) exitWith { "" };
 	private _result = [_s, _held] call bcombat_fnc_cover_choose;

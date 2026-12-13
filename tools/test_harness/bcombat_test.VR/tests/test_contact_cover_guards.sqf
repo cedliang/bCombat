@@ -25,10 +25,10 @@ isNil {
 	[[_sub,_enemy] call bcombat_fnc_contact_try, "", "No repeat search"] call BCT_assertEqual;
 	_sub setVariable ["bcombat_contact_next", nil];
 	// A current protected position never prompts a new search for a firing spot.
-	private _inCover = bcombat_fnc_unit_in_cover;
-	bcombat_fnc_unit_in_cover = { [true, true, objNull, 1] };
+	private _inCover = bcombat_fnc_close_cover_probe;
+	bcombat_fnc_close_cover_probe = { [true, objNull, 1] };
 	[[_sub,_enemy] call bcombat_fnc_contact_try, "", "Keep an already protected position"] call BCT_assertEqual;
-	bcombat_fnc_unit_in_cover = _inCover;
+	bcombat_fnc_close_cover_probe = _inCover;
 	_sub setVariable ["bcombat_contact_next", nil];
 	{
 		private _alertDelta = ([100] call bcombat_fnc_contact_cost) - ([0] call bcombat_fnc_contact_cost);

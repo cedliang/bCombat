@@ -150,6 +150,11 @@ _low setUnitPos "UP";
 [{ stance _low == "STAND" }, 3, 0.05] call BCT_waitUntil;
 _low setUnitPos "AUTO";
 isNil {
+	private _request = [_low,_lowShooter,false,"request",-1,bcombat_task_prio_cover] call bcombat_fnc_cover_situation;
+	_request set ["stance","STAND"];
+	[[_request] call bcombat_fnc_cover_held, [], "A request cannot claim Stay on the strength of a hypothetical prone pose"] call BCT_assertEqual;
+	_request set ["stance","PRONE"];
+	[count ([_request] call bcombat_fnc_cover_held), 1, "An already prone soldier can keep that protection"] call BCT_assertEqual;
 	_low setVariable ["bcombat_move_to_cover_checktime", time];
 	[_low, _lowShooter] call _sendClosePass;
 	[!([_low] call bcombat_fnc_has_task), "Throttled posture cannot dispatch movement"] call BCT_assertTrue;

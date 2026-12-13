@@ -1891,6 +1891,12 @@ bcombat_fnc_task_move_to_cover = {
 		[_unit] call bcombat_fnc_cover_blacklist_release;
 		[_unit, _thisScript] call bcombat_fnc_task_self_clear;
 	};
+	// A voluntary walk can change stance or stop short. Only hold a position
+	// that protects the body actually there against the latest perceived fix.
+	if (_contact && { _canFinish } && { _reached }) then {
+		([_unit, _threat] call bcombat_fnc_perceived_contact) params ["_valid", "", "_point"];
+		_canFinish = _valid && { ([getPosASL _unit, [stance _unit] call bcombat_fnc_cover_body_height, _point, _unit, _threat] call bcombat_fnc_close_cover_probe) select 0 };
+	};
 	private _arrived = _ownsMove && { _canFinish } && { _reached };
 	private _shouldHold = _arrived && { !isNull _anchor || { _priorMove isNotEqualTo [] } };
 	if (!_arrived) then {
