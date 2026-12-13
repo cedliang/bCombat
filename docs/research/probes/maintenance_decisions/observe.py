@@ -119,6 +119,8 @@ def observe_sweep():
     [_unit,"searched",[_unit getVariable "bcombat_halt_next",_intent,_gap,_area,
         if (isNil "_cover") then {[]} else {_cover select 0},
         if (isNil "_cover") then {-1} else {_unit distance2D (_cover select 0)}]] call BMD_record;''')
+    site = 'if !([_unit, "bcombat_fnc_task_move_to_cover"'
+    halt = once(halt, site, '[_unit,_enemy,_holdingCover,"offer",_releasedNow] call BMD_front;\n    ' + site)
     initiative = body("initiative", "initiative_try")
     initiative = once(initiative, '_unit setVariable ["bcombat_initiative", _state];', '''
     _unit setVariable ["bcombat_initiative", _state];

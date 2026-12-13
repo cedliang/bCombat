@@ -14,6 +14,7 @@ BMD_start = time;
 BMD_cost = [];
 BMD_foreign = 0;
 BCB_lastShot = createHashMap;
+BCB_shots = createHashMap;
 private _saveHalt = bcombat_allow_halt_cover;
 private _saveDanger = bcombat_danger_max_distance;
 private _saveRadius = +bcombat_cover_radius;
@@ -41,6 +42,7 @@ if (BCT_currentFailures isNotEqualTo []) exitWith { false };
 
 {
 	_x params ["_u", "_enemies", "_walls", "_base", "_goal", "_label"];
+	if (_scene == "lull") then { [_u] call BCB_trackShots };
 	if (_level != "plain") then {
 		_u addEventHandler ["FiredMan", {
 			params ["_u", "_w"];
@@ -88,8 +90,10 @@ while { time - BMD_start < _window } do {
 	if (_scene == "group" && { !_moved && { _elapsed >= 24 } }) then {
 		_moved = true;
 		{
-			_x params ["_u","","","","_goal"];
 			[_x, "departure"] call BMD_sample;
+		} forEach BMD_subjects;
+		{
+			_x params ["_u","","","","_goal"];
 			if (_u == leader _u) then { _u doMove _goal };
 		} forEach BMD_subjects;
 	};
@@ -108,7 +112,7 @@ while { time - BMD_start < _window } do {
 	_x params ["_u","","","","","_label"];
 	[_x,"end"] call BMD_sample;
 	[_u,"owner",[_u getVariable ["bcombat_owner_log",[]], _u getVariable ["bcombat_initiative",[]],
-		_u getVariable ["bcombat_halt_next",-1], _u ammo currentWeapon _u]] call BMD_record;
+		_u getVariable ["bcombat_halt_next",-1], _u ammo currentWeapon _u, BCB_shots getOrDefault [netId _u,0]]] call BMD_record;
 } forEach BMD_subjects;
 BMD_live = false;
 ["clock", BMD_start, time - BMD_start, count BMD_subjects, count BMD_rows, BMD_foreign,
