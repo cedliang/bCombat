@@ -638,3 +638,31 @@ At hand-back in the same AI-led group, ask Arma to resume with `doFollow` self. 
 `test_cover_route` uses real cover tasks and checks both the issue log and the subsequent formation plan. It exposed the old point replay on `9ede222` before the change. The extended fixture also checks a new personal Move or STOP, a detached leader on exactly the same point, a temporary leader under a stopped group leader, simulated player takeover, chained cover, PATH lock, leaving scope and a change of group. An early test expected a follow command on regrouping. In all ten copies `joinSilent` had already replaced STOP with the new group's MOVE. The test now requires no bCombat order and verifies the new formation leader.
 
 `bench_cover_route` sends four groups north in COMBAT, requests a lateral cover move by each leader and edits east during the hold or two seconds after release. Record whether the stimulus landed as intended. Measure the reduction in distance to the edit by 55 s from the start of the scenario, including the minimum across all original group members and the maximum final distance from the original leader.
+
+#### Verification of the shared route fix
+
+On `a676d6a` with benchmark `4b2fcd8`, Linux dedicated Arma 3 2.22.154089 and CBA 3.20.0.261124. The working-tree PBO, clean ref build and unsigned Zeus zip share SHA-256 `735db083a2f706678e44a6145b25d55d5d1523f7c15c9673f92321997894e122`. The previous build is `9ede222`. Only documentation changed after this build.
+
+- HEMTT check, build without binarisation and harness self-test passed. The new regression passed 10/10 (`3ea92c17`) and the expanded version passed 10/10 (`e53a0666`) after correcting the regrouping expectation. Full HC passed 67/67 with automatic sharding (`9042d0c1`) and again with the expanded fixture (`7a476427`, 12 shards). Both included locality, no skips or script diagnostics. A queued automatic repeat selected one shard under load and was stopped before launch. The HC test covers dropping the entire owner record on transfer, without specifically forcing a shared route transfer.
+- A/A `718b6c2f`, three repeats of four groups per timing. Both previous-build copies replayed every saved point. Mean leader gains differed by 0.38 m and 1.07 m. Direct comparison `1b133096` below, same counts. Every edit occurred in the intended phase. All 24 old returns replayed, all 24 fixed returns rejoined, no final STOP on either build.
+
+| Edit | Leader gain, previous → fixed | Least gain | Maximum gap to leader |
+| --- | ---: | ---: | ---: |
+| During hold | −17.7 → 95.8 m | −17.7 → 62.4 m | 131.4 → 34.7 m |
+| After release | −18.5 → 89.5 m | −18.5 → 57.9 m | 106.2 → 32.8 m |
+
+**With contact.** Repeated the [YELLOW turn](#what-happened-with-contact) with the two production PBOs and a decision logger, without the experimental overrides. Four mission pairs of eight groups (`1c045330`). The 100 m splits went from **25/32 to 0/32**. Mean gain after the edit was 165 → 233 m and least gain −73 → 205 m. All six gained at least 10 m in 7 → 32 groups. All 25 previous-build splits had a leader replay. Sixteen fixed leaders received a self-follow and none replayed the point. Keep all groups including five with no recorded friendly shots. Different cover opportunities, clustered groups and invulnerability limit generalisation. The smallest individual gain on the fix was 40 m. Progress does not prove arrival.
+
+**Full comparison.** `ab --base master --head .` against `25f808d` (same addon as upstream `5354485`). In `15111587` a master subject was at its slot but showed ATTACK and failed the formation precondition of `squad_single_pass` before stimulation. A [previous investigation](smoke_and_cover.md#implementation-on-the-branch) recorded this failure. Left the fixture and assertions intact. Repeat `3897201d` passed all 22 benchmarks, 118 scenarios and 383 rows per build. In quiet formation movement mean north gain was 119 → 115 m, four moving 37 → 36%, east gain −1 → 56 m. In contact, NORMAL averaged 52 → 51 m, FULL 52 → 34 m, LIMITED 62 → 49 m and NORMAL with damage 71 → 86 m. FULL exposure increased from 28% to 42%. These are two groups per advance condition with all branch differences. The fixed FULL groups recorded zero claim endings in the scoring window.
+
+**Straight advances against the previous build.** Checked the possibility that restoring the group route reduces useful momentum. In two A/A repeats (`35b674ea`) mean NORMAL progress differed by −6.1 m, FULL by +5.9 m and NORMAL with damage by −5.0 m. Three repeats in each build order (`5b91b5ff`, `78602af5`) gave the following results. Each repeat contains two groups per build and condition. Deltas always subtract the previous build from the fix.
+
+| Condition | First three, difference | Reversed three, difference | All twelve groups per build, previous → fixed | Initial leader, previous → fixed |
+| --- | ---: | ---: | ---: | ---: |
+| NORMAL | −6.7 m | +9.3 m | 47.5 → 48.8 m | 75.9 → 64.3 m |
+| FULL | +2.0 m | −13.2 m | 49.1 → 43.5 m | 74.6 → 62.4 m |
+| NORMAL with damage | −11.1 m | −2.8 m | 51.8 → 44.9 m | 79.5 → 55.8 m |
+
+In NORMAL without damage all 72 soldiers per side gained 10 m after removal. Mean time was 12.3 → 12.5 s and additional gain after 50 s was 108 → 120 m. The separate eight-group contact missions averaged 46 → 49 m north just before removal. The consistently lower pooled leader gains in the advance benchmark deserve attention. They could include less running ahead, lost momentum or differences in contact and casualties. These small, variable samples establish neither speed parity nor a consistent slowdown attributable to release.
+
+**Zeus check.** Use the standalone build in a clean mission. Compare the same squad on an unchanged waypoint and a 90° turn during and just after a leader's cover hold. Check whether the entire group makes the turn, whether an acting leader can rejoin without disturbing an intentional Stop and whether a detached personal Move survives. Repeat at FULL and with casualties. Watch for prolonged stalls, fewer simultaneous movers, exposure or a leader remaining behind after pressure lifts, including in Neochori and Lakka. Moving leader remains the maintainer's choice. The cover correction awaits human review. No merge or release.
