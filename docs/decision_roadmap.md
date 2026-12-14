@@ -82,7 +82,7 @@ Merged in `ae8da5f` after a positive combined playtest. Defensive smoke requires
 
 ### P2
 
-**What the soldier still knows** · [Implementation record and tests](plans/perceived_evidence.md) · Candidate on `codex/perceived_evidence_impl`, shared route fix awaiting playtest
+**What the soldier still knows** · [Implementation record and tests](plans/perceived_evidence.md) · [Investigation index](plans/perceived_evidence.md#investigation-index) · Candidate on `codex/perceived_evidence_impl`, shared route fix awaiting playtest
 
 A recent personal sight can justify one search at a fixed point. A sound can prompt its own investigation. Both yield to orders and ignored contacts. An active MOVE waypoint reserves the leader even before the individual command appears. In controlled walks, assigned soldiers reached the old point and usually regained sight. Without assignments there was no scripted chase. A recent shot now delays pursuit through a brief disappearance. Removed the proximity radar and restricted contact confirmation to precise visible sightings. Leaving active orders alone cost distance under pressure. Travel resumed after opposition was removed. Retrying the same point could defeat a later route edit. After playtesting, the maintainer chose to renew existing follower orders while the leader moves. Cover release now [resumes a shared waypoint](plans/perceived_evidence.md#shared-route-implementation) instead of detaching its leader. An aligned scripted team order can look identical. New orders hidden under ATTACK remain a separate issue. A prior sound no longer accelerated the first response as reliably. Multi-contact ranking stays with P3.
 
