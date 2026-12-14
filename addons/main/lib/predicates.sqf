@@ -274,6 +274,34 @@ bcombat_fnc_in_formation = {
 		&& { _planMode in ["DoNotPlanFormation", "FORMATION PLANNED"] }
 };
 
+// Only renew an existing native formation plan. A personal MOVE can have
+// the same command and endpoint, and a waypoint edit can precede replanning.
+bcombat_fnc_can_refresh_formation = {
+	params [["_unit", objNull, [objNull]]];
+
+	if (isNull _unit || { currentCommand _unit != "MOVE" }) exitWith { false };
+	private _leader = leader _unit;
+	if (_unit == _leader || { isNull _leader } || { !local group _unit }
+		|| { vectorMagnitude velocity _leader <= 1 }
+		|| { formLeader _unit != _leader } || { formationLeader _unit != _leader }
+		|| { !isNull assignedTarget _unit } || { !isNull getAttackTarget _unit }
+		|| { (_unit getVariable ["bcombat_suppression_level", 0]) > 25 }) exitWith { false };
+
+	private _slot = expectedDestination _unit;
+	if ((_slot param [1, ""]) != "FORMATION PLANNED" || { _unit distance2D (_slot select 0) <= 20 }) exitWith { false };
+	if (currentCommand _leader != "MOVE") exitWith { false };
+	if (([_unit, _leader] findIf {
+		behaviour _x != "COMBAT" || { getForcedSpeed _x >= 0 } || { !(_x checkAIFeature "AUTOCOMBAT") }
+			|| { !([_x] call bcombat_fnc_is_ai_unit) } || { !([_x] call bcombat_fnc_can_reposition) }
+			|| { !([_x, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act) }
+	}) >= 0) exitWith { false };
+
+	private _plan = expectedDestination _leader;
+	if ((_plan param [1, ""]) != "LEADER PLANNED") exitWith { false };
+	(group _unit call bcombat_fnc_group_get_waypoint) params ["_goal", "_radius", "_kind"];
+	_kind == "MOVE" && { _goal distance2D (_plan select 0) < 3 } && { _leader distance2D _goal > (40 max _radius) }
+};
+
 bcombat_fnc_is_on_foot = {
 	params [["_unit", objNull, [objNull]]];
 	!isNull _unit && { isNull objectParent _unit } && { alive _unit } && { _unit isKindOf "CAManBase" }

@@ -85,7 +85,7 @@ private _catCoreAdv = ["bCombat Advanced", "Core & Performance"];
 [
 	"bcombat_features_clock",
 	"SLIDER",
-	["Maintenance Tick Interval (s)", "Seconds between background maintenance ticks (cover rejoin, pursuit, halt cover, lull initiative, and player-position cache refresh)."],
+	["Maintenance Tick Interval (s)", "Seconds between background maintenance ticks (cover rejoin, pursuit, formation refresh while the leader moves, halt cover, lull initiative and player-position cache refresh)."],
 	_catCoreAdv,
 	[0.5, 10, 3, 1],
 	1,

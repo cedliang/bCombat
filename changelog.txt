@@ -6,6 +6,8 @@ Unreleased
   * Search orders yield to mission movement, hold fire and ignored contacts. A MOVE waypoint reserves the leader as soon as it is activated, even before the engine reports the movement command. Recovery leaves active movement orders alone.
   * Enhanced Threat Reveal is now Confirm Visible Contacts. It only confirms a precise personal sight while the enemy is visible. Hearing and incoming rounds no longer boost the source.
   * Removed the CQB radar, its per-soldier loop and its four settings. Old radar overrides can be deleted. The v1.24 rename below is historical.
+* Movement
+  * During long combat advances, formation members can refresh their follow order while the AI leader is moving. This leaves the leader on the mission route and skips personal orders, engaged followers and soldiers committed to another action.
 * Smoke and cover decisions
   * Soldiers compare smoke with taking cover or carrying on. A long run no longer gives smoke first refusal, and a deferred search no longer triggers a throw. Smoke can obscure both sides and does not commit the soldier to a move.
   * Defensive smoke requires a recent personal sighting. The throw stays aimed at that perceived point and cancels on a lost fix, ignore order or new mission command before issue.

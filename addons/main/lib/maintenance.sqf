@@ -140,8 +140,18 @@ bcombat_fnc_try_chase_target = {
 	[_unit, _pos, _enemy, [_unit] call bcombat_fnc_order_snapshot, _sight select 2] call bcombat_fnc_move_team;
 };
 
+// Let a follower keep pace while the leader is moving. Check and issue
+// together so an intervening personal order cannot be overwritten.
+bcombat_fnc_try_refresh_formation = {
+	if (canSuspend) exitWith { [bcombat_fnc_try_refresh_formation, _this] call CBA_fnc_directCall };
+	params ["_unit"];
+	if !([_unit] call bcombat_fnc_can_refresh_formation) exitWith { false };
+	_unit doFollow (leader _unit);
+	true
+};
+
 bcombat_fnc_try_combat_actions = {
-	params ["_unit", "_enemy", ["_holdingCover", false]];
+	params ["_unit", "_enemy", ["_holdingCover", false], ["_releasedNow", false]];
 
 	// A grenade preempts an initiative action through task_set; fast_move and formation keep their own gates.
 	if ([_unit] call bcombat_fnc_has_reactive_task) exitWith {};
@@ -162,6 +172,7 @@ bcombat_fnc_try_combat_actions = {
 
 	if (!_throwGrenade && { !_holdingCover }) then {
 		[_unit] call bcombat_fnc_fast_move;
+		if (!_releasedNow) then { [_unit] call bcombat_fnc_try_refresh_formation; };
 	};
 };
 
@@ -229,7 +240,7 @@ bcombat_fnc_maintenance_tick = {
 					if (_free) then { [_unit, _enemy] call bcombat_fnc_try_chase_target; };
 				};
 				if (_unit == leader _unit) then { _unit call bcombat_fnc_cover_blacklist_purge; };
-				[_unit, _enemy, _holdingCover] call bcombat_fnc_try_combat_actions;
+				[_unit, _enemy, _holdingCover, _releasedNow] call bcombat_fnc_try_combat_actions;
 				[_unit, _enemy, _holdingCover] call bcombat_fnc_halt_try;
 				if (bcombat_allow_contact_cover && { !_releasedNow } && { ([_unit, _enemy] call bcombat_fnc_contact_try) == "move" }) then { continue };
 				[_unit, _enemy, _holdingCover] call bcombat_fnc_initiative_try;
