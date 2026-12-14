@@ -26,8 +26,9 @@ The initial v1.25 series is complete. Each report opens with its findings and li
 | Investigation | Decision | Runtime and harness | State |
 | --- | --- | --- | --- |
 | [Maintenance decisions](maintenance_decisions.md) | During a halt, does call order cost a useful alternative or cause a needless second move? | P2 candidate `c4c1926` | Complete |
+| [Cover movement under fire](cover_freeze.md) | What holds a stationary soldier after a move is issued, and what gets them moving? | Master `5354485`, perception candidate `c4c1926` and unloaded engine | Complete |
 
-This is a focused follow-up on a different gameplay baseline. Keep the original engine replays pinned. Record the report and probe revision separately from the build being observed.
+These studies use different gameplay baselines. Keep the original engine replays pinned. Record the report and probe revision separately from the build being observed.
 
 ## Work from a fixed baseline
 

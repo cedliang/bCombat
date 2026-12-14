@@ -1,6 +1,6 @@
-# Isolated VR research
+# Isolated research missions
 
-These probes use the [release harness](../../../tools/run_tests.py), its admission controller, mission PBO packer, test helpers, RPT verdicts and disposable dedicated servers. No registration in the normal suite. Use the [pinned v1.25 replay checkout](../engine_builds/replay.md#pin-the-replay-checkout) for these experiments. The runtime in master has advanced. See each [report](../README.md) for conditions and interpretation.
+These probes use the [release harness](../../../tools/run_tests.py), its admission controller, mission PBO packer, test helpers, RPT verdicts and disposable dedicated servers. No registration in the normal suite. Use the [pinned v1.25 replay checkout](../engine_builds/replay.md#pin-the-replay-checkout) for the original engine studies. The runtime in master has advanced. See each [report](../README.md) for conditions and interpretation.
 
 ## Comparing engine versions
 
@@ -21,6 +21,8 @@ Use the linked instructions for the case, observation window, passes and rejecti
 | `formation`, `formation_slots` | [Group travel and independent slot interventions](../native_formation.md#reproduction). Keep the two log sets separate. |
 | `formation_plan`, `formation_audit`, `formation_order` | [Frame measurements](../native_formation.md#every-frame-check), [recovery call sites](../native_formation.md#temporary-leaders) and [native command controls](../native_formation.md#is-the-command-itself-sufficient). Each has a separate reader. |
 | [utility/compare.py](utility/compare.py) | [Offline decision comparison](../utility_ai_literature.md#reproducible-comparison). No game process. |
+
+The [current gameplay investigations](../README.md#current-gameplay-investigations) use separate entry points and gameplay revisions. Follow the [maintenance decision fixture](maintenance_decisions/README.md) or [cover movement fixture](cover_freeze/README.md) for those replays.
 
 ## Reproduction
 
