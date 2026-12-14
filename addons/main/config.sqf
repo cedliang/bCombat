@@ -648,7 +648,7 @@ private _catAwarenessAdv = ["bCombat Advanced", "Awareness & Hearing"];
 [
 	"bcombat_allow_hearing",
 	"CHECKBOX",
-	["Enhanced Gunshot & Grenade Hearing", "Alert AI group leaders to nearby unsuppressed gunshots and grenade explosions, escalating SAFE/AWARE groups and feeding Enhanced Reveal and Investigation. Gunshots also raise the alertness of every AI soldier who hears them: enemy shots in full, his own side's (and his own) at half."],
+	["Enhanced Gunshot & Grenade Hearing", "Alert AI group leaders to nearby unsuppressed gunshots and grenade explosions, escalating SAFE/AWARE groups and allowing investigation of the sound without revealing the source. Gunshots also raise the alertness of every AI soldier who hears them: enemy shots in full, his own side's (and his own) at half."],
 	_catAwareness,
 	true,
 	1

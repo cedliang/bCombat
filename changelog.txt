@@ -1,18 +1,18 @@
-Unreleased
-----------
+v1.26
+-----
 
 * Contact, hearing and pursuit
   * A soldier can pursue a lost assignment once per recent personal sighting. The destination stays fixed. A soldier who has just fired waits for a possible return before advancing.
   * Search orders yield to mission movement, hold fire and ignored contacts. A MOVE waypoint reserves the leader as soon as it is activated, even before the engine reports the movement command. Recovery leaves active movement orders alone.
-  * Enhanced Threat Reveal is now Confirm Visible Contacts. It only confirms a precise personal sight while the enemy is visible. Hearing and incoming rounds no longer boost the source.
-  * Removed the CQB radar, its per-soldier loop and its four settings. Old radar overrides can be deleted. The v1.24 rename below is historical.
+  * Enhanced Threat Reveal is now Confirm Visible Contacts (same setting, `bcombat_allow_reveal`). It only confirms a precise personal sight while the enemy is visible. Hearing and incoming rounds no longer grant instant recognition, reducing exposed pauses on sudden first contact.
+  * Removed the CQB radar and its per-soldier loop. You can delete overrides for `bcombat_allow_cqb_radar`, `bcombat_cqb_radar_max_distance`, `bcombat_cqb_radar_clock_min` and `bcombat_cqb_radar_clock_max`.
 * Movement
   * A soldier leading others along an AI group's MOVE waypoint rejoins the route after taking cover. Previously the leader could continue to an obsolete point after the waypoint moved.
   * During long combat advances, formation members can refresh their follow order while the AI leader is moving. This leaves the leader on the mission route and skips personal orders, engaged followers and soldiers committed to another action.
 * Smoke and cover decisions
   * Soldiers compare smoke with taking cover or carrying on. A long run no longer gives smoke first refusal, and a deferred search no longer triggers a throw. Smoke can obscure both sides and does not commit the soldier to a move.
   * Defensive smoke requires a recent personal sighting. The throw stays aimed at that perceived point and cancels on a lost fix, ignore order or new mission command before issue.
-  * A new mission Move issued while a cover task is starting takes precedence over the planned cover move.
+  * A cover task yields if it detects a new mission Move at startup. A Move or Stop arriving between that check and the first step can still be missed.
 * Cover
   * **Direct Cover Hops** (`bcombat_allow_direct_hop`, under bCombat > Cover & Stance) are now on by default. Turn the option off to use normal movement for every cover move.
   * Soldiers can keep their facing on short sideways and backward shifts, carry a running stride into a dash and turn around corners with fewer corrections. Braking accounts for the distance travelled between simulation updates.
