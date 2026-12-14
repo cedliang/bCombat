@@ -1,8 +1,19 @@
 # Cover movement under fire
 
-[Findings and limits](../../cover_freeze.md) · [Shared research runner](../README.md)
+[Findings and limits](../../cover_freeze.md) · [Shared research runner](../README.md) · [Follow-up on the playtested build](confirmation/README.md)
 
 These are opt-in dedicated-server missions. Interventions live in a generated mission or a temporary test addon. Several diagnostic controls would be unsafe to ship.
+
+## Prepare the pinned checkout
+
+Start at the repository root on the integrated revision with the full Git history. Use a separate directory for the original gameplay and harness. The probe directory was added later. Copy just that directory into the pinned checkout.
+
+```sh
+scratch=$(mktemp -d)
+git worktree add --detach "$scratch/baseline" 5354485a49bb023f5f463afc5d61984abb235bfb
+git archive HEAD docs/research/probes/cover_freeze | tar -x -C "$scratch/baseline"
+cd "$scratch/baseline"
+```
 
 ## Reproduce the main comparison
 
