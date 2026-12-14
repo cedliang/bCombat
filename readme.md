@@ -31,6 +31,7 @@ All options can be configured at runtime or server/mission level via **CBA Setti
 - Threat investigation behavior for alerted units
 - Dynamic frag and smoke grenade throwing with vanilla and modded throwables
 - Under incoming fire, soldiers compare temporary smoke concealment with keeping their current protection, pressing on and moving to cover. A good run wins even in the open. A soldier who recently saw the shooter can use smoke without a follow-up move. A screen takes time to form and can obscure both sides. Smoke remains independent of the Cover setting.
+- When an AI soldier leading others on a MOVE waypoint leaves cover, it rejoins the group route so it can follow later waypoint edits. A detached soldier keeps its personal Move. For scripted teams, a direct Move to several soldiers at exactly the active waypoint can look like the shared route. In that case bCombat favours the waypoint. Use group waypoints for a route you intend to edit.
 - On long MOVE waypoints in COMBAT, free AI followers can renew their existing formation order while their AI leader is moving. This lets more of the squad advance together. The maintenance interval controls how often bCombat checks. Individual Move and Stop orders take precedence.
 - **Direct Cover Hops** are on by default in **bCombat → Cover & Stance**. Soldiers can dash up to 12 m along a clear route to cover, including around a corner. They can also dash out of close fire at the start of a longer move or finish a stalled approach. Turn off `bcombat_allow_direct_hop` to use normal movement throughout.
 

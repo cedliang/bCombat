@@ -274,6 +274,17 @@ bcombat_fnc_in_formation = {
 		&& { _planMode in ["DoNotPlanFormation", "FORMATION PLANNED"] }
 };
 
+// Cover is about to borrow a planned MOVE. A personal order can point at
+// the waypoint too, but usually leaves the soldier leading only itself.
+bcombat_fnc_leads_waypoint_move = {
+	params ["_unit", "_planned", "_planMode"];
+
+	if (_planMode != "LEADER PLANNED" || { formLeader _unit != _unit } || { formationLeader _unit != _unit }
+		|| { count formationMembers _unit < 2 } || { [_unit] call bcombat_fnc_is_player_led }) exitWith { false };
+	(group _unit call bcombat_fnc_group_get_waypoint) params ["_goal", "", "_kind"];
+	_kind == "MOVE" && { _planned distance2D _goal < 0.1 }
+};
+
 // Only renew an existing native formation plan. A personal MOVE can have
 // the same command and endpoint, and a waypoint edit can precede replanning.
 bcombat_fnc_can_refresh_formation = {

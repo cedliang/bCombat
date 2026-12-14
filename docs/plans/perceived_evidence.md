@@ -1,8 +1,8 @@
 # What the soldier still knows
 
-[Decision roadmap · P2](../decision_roadmap.md#p2) · In progress, 14 December 2026 · Base `f71c1d9b2f34fb5f05ba14713f2f8f8c2bf735b8` · `codex/perceived_evidence_impl`
+[Decision roadmap · P2](../decision_roadmap.md#p2) · Awaiting playtest of cover release, 15 December 2026 · Base `f71c1d9b2f34fb5f05ba14713f2f8f8c2bf735b8` · `codex/perceived_evidence_impl`
 
-[Findings](#evidence-before-implementation) · [Contact trace](#one-contact-on-master) · [Evidence contract](#proposed-change) · [Commit sequence](#implementation-and-verification) · [Corner experiment](#corner-experiment) · [Handoff](#results-and-handoff) · [Cover release](#cover-release-and-the-group-route)
+[Findings](#evidence-before-implementation) · [Contact trace](#one-contact-on-master) · [Evidence contract](#proposed-change) · [Commit sequence](#implementation-and-verification) · [Corner experiment](#corner-experiment) · [Handoff](#results-and-handoff) · [Cover release](#cover-release-and-the-group-route) · [Implementation](#shared-route-implementation)
 
 The original plan and pre-implementation evidence follow. For what the local test build does, see [decisions](#decisions-and-counterexamples), [close encounters](#close-contact-decisions) and [verification](#verification-on-the-candidate).
 
@@ -585,7 +585,7 @@ Verification on the playtest addon
 
 ### Cover release and the group route
 
-**14 December 2026 · Investigation only.** The maintainer chose Moving leader after playtesting. The improvement in predictability outweighed the remaining costs. Keep the refresh and recovery guard unchanged. The following probes used `9ede222` and the same PBO as the Zeus build. None of the experimental release policies is in the addon. No merge or release.
+**14 December 2026 · Investigation only.** The maintainer chose Moving leader after playtesting. The improvement in predictability outweighed the remaining costs. Keep the refresh and recovery guard unchanged. The following probes used `9ede222` and the same PBO as the Zeus build. At that point all experimental release policies were confined to the missions. No merge or release.
 
 #### What a group MOVE does
 
@@ -626,3 +626,15 @@ Under RED, concurrent copies of the current rule split 5/20 and 10/20, shared 1/
 - With controlled claims on acting leaders the Move surfaced 12/12 when allowed to emerge and 0/12 with each immediate command. With real cover and normal timers the corresponding counts were 6/6, 0/7 replay and 0/3 self-follow, counting only actual ATTACK during a live claim. Waiting cost about 11 s more ownership. With no replacement, all six waiting cases exposed STOP and resumed. Seven requests to stop again gave the same visible STOP and were cleared too. These readings cannot establish whether the second STOP was accepted. None of 192 saved-point returns in the three YELLOW comparisons occurred under ATTACK. Three of 23 in RED did. The route failure stands independently.
 
 **Recommendation for review.** Fix the common shared waypoint case separately before merge. Preserve the soldier's freedom to choose cover and restore its relationship to the route. Prefer the active group waypoint in the ambiguous aligned multi-recipient case only if that compatibility trade-off is accepted. Preserve distinguishable personal orders. Carry the return decision on the existing cover claim, recheck group and player ownership at release, and test chaining, interruption, locality and scope changes. Do not add a general recall or defer every release during ATTACK. Waiting through every attack conflicts with [prompt cleanup under attack](../../tools/test_harness/bcombat_test.VR/tests/test_cover_hold.sqf) and can keep movement reserved indefinitely. Investigate that conflict separately. The measurements establish a mechanism on a dedicated server, with no new HC, player, Zeus, street, casualty or client performance evidence.
+
+### Shared route implementation
+
+**15 December 2026.** The maintainer chose the shared route correction, retained Moving leader and deferred the ATTACK question. Keep an aligned personal order when the soldier leads only itself. Where a scripted order to multiple soldiers exactly matches the active MOVE waypoint and looks like the group route, favour the waypoint. No general change to the priority of AI or mission orders.
+
+At the first cover move, classify the prior MOVE using the two native formation leader reads, at least one other formation member, AI leadership and a LEADER PLANNED point within 0.1 m of the active MOVE waypoint. Record the group in the existing local cover claim. Keep the original anchor and point semantics for travel, quiet exit, hold cap and hops. A chained walk carries the route with its saved point. Release and locality loss drop the marker with the claim.
+
+At hand-back in the same AI-led group, ask Arma to resume with `doFollow` self. A changed group or player takeover uses the ordinary safe leader fallback. Do not issue the original waypoint coordinates in either case. The existing release checks still yield to visible replacement orders and retain a blocked STOP. No new command site, polling, menu option or change to the maintenance pass. The current ATTACK release timing still applies. No guarantee for hidden replacements, a lone carrier or waypointless scripted movement.
+
+`test_cover_route` uses real cover tasks and checks both the issue log and the subsequent formation plan. It exposed the old point replay on `9ede222` before the change. The extended fixture also checks a new personal Move or STOP, a detached leader on exactly the same point, a temporary leader under a stopped group leader, simulated player takeover, chained cover, PATH lock, leaving scope and a change of group. An early test expected a follow command on regrouping. In all ten copies `joinSilent` had already replaced STOP with the new group's MOVE. The test now requires no bCombat order and verifies the new formation leader.
+
+`bench_cover_route` sends four groups north in COMBAT, requests a lateral cover move by each leader and edits east during the hold or two seconds after release. Record whether the stimulus landed as intended. Measure the reduction in distance to the edit by 55 s from the start of the scenario, including the minimum across all original group members and the maximum final distance from the original leader.

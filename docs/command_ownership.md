@@ -247,9 +247,13 @@ Maintenance and committed fire sight checks can record one qualified sight on th
   - else the group leader while it is not in `STOP` and holds no cover;
   - a leader follows itself.
 
-  With nobody free to follow, the soldier's prior move is resumed if there is one. Otherwise the hold stands (*retained*, "squad stopped"), and the maintenance tick hands back once the squad moves again.
+  With nobody free to follow, the soldier's prior personal move is resumed if there is one. Otherwise the hold stands (*retained*, "squad stopped"), and the maintenance tick hands back once the squad moves again.
 - **Follow-up (December 2026, Zeus waypointless playtest)**: the four non-cover `doFollow` callers (`bcombat_fnc_stop_clear` in `movement.sqf`, `bcombat_fnc_unstuck_unit` in `maintenance.sqf`, `bcombat_fnc_fall_into_formation` in `movement.sqf`, and `bcombat_fnc_task_fire_sidestep_release_move` in `task.sqf`) still called `doFollow` without checking if the target was in `STOP` (confirmed in VR: `stop_clear` onto a stopped leader immediately flipped the subordinate into `STOP (source unknown)` and stranded it after the leader moved on). All four now route through `bcombat_fnc_cover_handback_target` (or skip stopped/cover-holding squadmates in `unstuck_unit`), and `debug.sqf` labels any `STOP` while bCombat still holds the `"move"` claim (e.g. a preempted halt walk during `task_fire`) `"cover move ended"` instead of `"source unknown"`. Covered by `test_cover_hold` H14a.
 - **Verified**: probe 1 on the fix (6 copies, 24 squad fights) left no soldier in `STOP`. `test_cover_hold` H13 and H14a cover both cover hand-backs and non-cover `doFollow` sites.
+
+**Shared routes after cover.** At the first cover claim, `bcombat_fnc_leads_waypoint_move` checks whether the AI soldier led others on the active MOVE waypoint. The cover record stores `routeGroup` alongside the prior move for that case. A second cover walk inherits it while retaining that move. An anchor replacing the move clears it. Releasing the move claim removes it and locality loss drops the entire record. The stored point still governs hold timing.
+
+At the existing unscheduled release, `bcombat_fnc_task_rejoin` issues `doFollow` self for a shared route in the same AI-led group. This also lets an acting leader rejoin while the original leader is stopped. After a group change or player takeover, the usual free-leader and stopped-squad checks apply. Never replay the old group's coordinates. Visible replacement orders retain precedence. The [controlled trials](plans/perceived_evidence.md#cover-release-and-the-group-route) document the ambiguity of identical scripted team orders and of new orders hidden under ATTACK. The latter remains open. See `test_cover_route` and `bench_cover_route`.
 
 ### 4.9 Engine `ATTACK` stacks on top of `doStop` without clearing it — *confirmed (probe)*, ✅ fixed
 

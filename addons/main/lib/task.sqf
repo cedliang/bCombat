@@ -1108,10 +1108,19 @@ bcombat_fnc_task_rejoin = {
 		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { _hasBuriedStop || { [_unit, _destination] call bcombat_fnc_owner_move_intact } }
 	) then {
-		if (_hasAnchor || { _priorMove isEqualTo [] && { _hasBuriedStop } }) then {
-			_follow = [_unit, [objNull, _anchor] select _hasAnchor] call bcombat_fnc_cover_handback_target;
+		// Replaying even an unchanged waypoint as a personal Move detaches its
+		// leader from later edits. After regrouping use the normal safe leader
+		// fallback. Never send this soldier back to the old group's point.
+		private _route = [_unit, "routeGroup", false] call bcombat_fnc_cover_field;
+		private _shared = _route isEqualType grpNull;
+		if (_shared || { _hasAnchor } || { _priorMove isEqualTo [] && { _hasBuriedStop } }) then {
+			if (_shared && { _route == group _unit } && { !([_unit] call bcombat_fnc_is_player_led) }) then {
+				_follow = _unit;
+			} else {
+				_follow = [_unit, [objNull, _anchor] select _hasAnchor] call bcombat_fnc_cover_handback_target;
+			};
 			_issued = switch (true) do {
-				case (isNull _follow && { _priorMove isNotEqualTo [] }): { _moveTo = _priorMove; "doMove prior move" };
+				case (isNull _follow && { !_shared } && { _priorMove isNotEqualTo [] }): { _moveTo = _priorMove; "doMove prior move" };
 				case (isNull _follow): { _nobodyToFollow = true; "none" };
 				case (_follow == _unit): { "doFollow self" };
 				case (_follow == _anchor): { "doFollow anchor" };
@@ -1613,6 +1622,7 @@ bcombat_fnc_task_move_to_cover = {
 	private _previousHold = [_unit] call bcombat_fnc_cover_hold;
 	if (_previousHold isEqualTo []) then { _previousHold = [objNull, [], []]; };
 	_previousHold params ["_anchor", "_previousCover", "_priorMove"];
+	private _sharedRoute = false;
 	if ([_unit] call bcombat_fnc_in_formation) then {
 		_anchor = formationLeader _unit;
 		_priorMove = [];
@@ -1626,6 +1636,7 @@ bcombat_fnc_task_move_to_cover = {
 				&& { (_planned select [0, 2]) isNotEqualTo [0, 0] }
 			) then {
 				_priorMove = _planned;
+				_sharedRoute = [_unit, _planned, _planMode] call bcombat_fnc_leads_waypoint_move;
 			};
 		};
 		// Free subordinates not in FORMATION PLANNED (e.g., executing leader ATTACK or idle in COMBAT)
@@ -1640,7 +1651,7 @@ bcombat_fnc_task_move_to_cover = {
 			_anchor = _unit;
 		};
 	};
-	[_unit, _anchor, _pos, _priorMove] call bcombat_fnc_cover_claim_move;
+	[_unit, _anchor, _pos, _priorMove, _sharedRoute] call bcombat_fnc_cover_claim_move;
 	private _speedCap = getForcedSpeed _unit;
 	if (!_contact) then {
 		[_unit, "bcombat_task_ai_state", ["TARGET", "AUTOTARGET"], _speedCap < 0, 20] call bcombat_fnc_save_ai_state;

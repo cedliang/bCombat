@@ -15,6 +15,7 @@
 //   "cover"  the cover activity's state:
 //            "movingTo"   cover position, from task_set until the move task's cleanup
 //            "issuedMove" destination of the doMove the task issued
+//            "routeGroup" group whose shared waypoint move the hold interrupted, if any
 //            "hold"       [anchor, destination, priorMove, holdUntil, maxHold, quiet, threat, anchorDist0,
 //                         coverWaitUntil], present exactly while cover holds the "move" claim. The first three are
 //                         set with the claim, the rest on arrival (the cover hold): the earliest release, the cap, the
@@ -116,6 +117,7 @@ bcombat_fnc_owner_release = {
 	if (_resource == "move") then {
 		private _cover = _record get "cover";
 		_cover deleteAt "hold";
+		_cover deleteAt "routeGroup";
 		_cover deleteAt "retained";
 		// A new cover request still on its way keeps its own trigger.
 		if !("movingTo" in _cover) then {
@@ -415,11 +417,14 @@ bcombat_fnc_cover_halt_epoch = {
 // The cover task takes the movement order just before its doMove. A hold already recorded (a new cover move
 // from a hold) is replaced; the task inherits its anchor and prior move first.
 bcombat_fnc_cover_claim_move = {
-	params ["_unit", "_anchor", "_destination", "_priorMove"];
+	params ["_unit", "_anchor", "_destination", "_priorMove", ["_sharedRoute", false]];
 
 	private _record = [_unit] call bcombat_fnc_owner_record;
 	(_record get "claims") set ["move", ["cover", time, [], -1]];
 	private _cover = _record get "cover";
+	// A second walk from a hold inherits the original route with the prior move.
+	if (_sharedRoute) then { _cover set ["routeGroup", group _unit]; };
+	if (_priorMove isEqualTo []) then { _cover deleteAt "routeGroup"; };
 	_cover set ["hold", [_anchor, _destination, _priorMove]];
 	// A new hold logs its retained reasons afresh.
 	_cover deleteAt "retained";

@@ -2,14 +2,14 @@
 
 **Active roadmap · 14 December 2026 · Master through `f71c1d9` · Latest release v1.25 (`527e4d9`)**
 
-**Next work — [P2](#p2).** Keep Moving leader. Review the [cover release findings](plans/perceived_evidence.md#cover-release-and-the-group-route) before merge, especially how to return a soldier to a group route while preserving personal orders.
+**Next work — [P2](#p2).** Playtest [returning to a shared waypoint after cover](plans/perceived_evidence.md#shared-route-implementation) with Moving leader unchanged. Check edits during and after the hold, acting leaders and personal orders.
 
 The maintainer playtested the combined smoke and cover decisions with Direct Cover Hops and approved the merge. Preserve that feel as decisions expand. Focus on moments when a soldier has several reasonable options at once. A soldier who stays behind a wall, continues to engage and rejoins when ordered can be doing everything right.
 
 | Order | Decision | State |
 | --- | --- | --- |
 | [P1](#p1) | Smoke, move now or carry on | Merged |
-| [P2](#p2) | What evidence still justifies action after contact changes | In progress |
+| [P2](#p2) | What evidence still justifies action after contact changes | Awaiting playtest |
 | [P3](#p3) | Which contact offers a useful response | Proposed |
 | [P4](#p4) | What to do during a halt or lull | Proposed |
 | [P5](#p5) | Which position and posture work together | Proposed |
@@ -82,9 +82,9 @@ Merged in `ae8da5f` after a positive combined playtest. Defensive smoke requires
 
 ### P2
 
-**What the soldier still knows** · [Implementation record and tests](plans/perceived_evidence.md) · Candidate on `codex/perceived_evidence_impl`, cover release under review
+**What the soldier still knows** · [Implementation record and tests](plans/perceived_evidence.md) · Candidate on `codex/perceived_evidence_impl`, shared route fix awaiting playtest
 
-A recent personal sight can justify one search at a fixed point. A sound can prompt its own investigation. Both yield to orders and ignored contacts. An active MOVE waypoint reserves the leader even before the individual command appears. In controlled walks, assigned soldiers reached the old point and usually regained sight. Without assignments there was no scripted chase. A recent shot now delays pursuit through a brief disappearance. Removed the proximity radar and restricted contact confirmation to precise visible sightings. Leaving active orders alone cost distance under pressure. Travel resumed after opposition was removed. Retrying the same point could defeat a later route edit. After playtesting, the maintainer chose to renew existing follower orders while the leader moves. A separate cover release can turn a group route into a personal Move. [Returning to the shared route](plans/perceived_evidence.md#cover-release-and-the-group-route) reduced splits in controlled trials but conflicted with some scripted team orders. A prior sound no longer accelerated the first response as reliably. Multi-contact ranking stays with P3.
+A recent personal sight can justify one search at a fixed point. A sound can prompt its own investigation. Both yield to orders and ignored contacts. An active MOVE waypoint reserves the leader even before the individual command appears. In controlled walks, assigned soldiers reached the old point and usually regained sight. Without assignments there was no scripted chase. A recent shot now delays pursuit through a brief disappearance. Removed the proximity radar and restricted contact confirmation to precise visible sightings. Leaving active orders alone cost distance under pressure. Travel resumed after opposition was removed. Retrying the same point could defeat a later route edit. After playtesting, the maintainer chose to renew existing follower orders while the leader moves. Cover release now [resumes a shared waypoint](plans/perceived_evidence.md#shared-route-implementation) instead of detaching its leader. An aligned scripted team order can look identical. New orders hidden under ATTACK remain a separate issue. A prior sound no longer accelerated the first response as reliably. Multi-contact ranking stays with P3.
 
 ### P3
 

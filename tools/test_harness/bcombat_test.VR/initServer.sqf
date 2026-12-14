@@ -52,6 +52,7 @@ private _tests = [
 	["test_ownership_fight", "tests\test_ownership_fight.sqf"],
 	["test_ownership_fight_leader", "tests\test_ownership_fight_leader.sqf"],
 	["test_cover_hold", "tests\test_cover_hold.sqf"],
+	["test_cover_route", "tests\test_cover_route.sqf"],
 	["test_cover_intents", "tests\test_cover_intents.sqf"],
 	["test_initiative", "tests\test_initiative.sqf"],
 	["test_initiative_guards", "tests\test_initiative_guards.sqf"],
