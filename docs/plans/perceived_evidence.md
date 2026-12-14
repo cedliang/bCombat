@@ -1,10 +1,31 @@
 # What the soldier still knows
 
-[Decision roadmap · P2](../decision_roadmap.md#p2) · Awaiting playtest of cover release, 15 December 2026 · Base `f71c1d9b2f34fb5f05ba14713f2f8f8c2bf735b8` · `codex/perceived_evidence_impl`
+[Decision roadmap · P2](../decision_roadmap.md#p2) · Released in v1.26 · 15 December 2026 · Base `f71c1d9b2f34fb5f05ba14713f2f8f8c2bf735b8` · `codex/perceived_evidence_impl`
 
-[Investigation index](#investigation-index) · [Findings](#evidence-before-implementation) · [Contact trace](#one-contact-on-master) · [Evidence contract](#proposed-change) · [Commit sequence](#implementation-and-verification) · [Corner experiment](#corner-experiment) · [Handoff](#results-and-handoff) · [Cover release](#cover-release-and-the-group-route) · [Implementation](#shared-route-implementation)
+[Playtest and integration](#playtest-and-integration) · [Investigation index](#investigation-index) · [Findings](#evidence-before-implementation) · [Contact trace](#one-contact-on-master) · [Evidence contract](#proposed-change) · [Commit sequence](#implementation-and-verification) · [Corner experiment](#corner-experiment) · [Handoff](#results-and-handoff) · [Cover release](#cover-release-and-the-group-route) · [Implementation](#shared-route-implementation)
 
-The original plan and pre-implementation evidence follow. For what the local test build does, see [decisions](#decisions-and-counterexamples), [close encounters](#close-contact-decisions) and [verification](#verification-on-the-candidate).
+## Playtest and integration
+
+The maintainer completed playtesting and accepted the branch at `7ac4152`. Merged in `be6872d` for v1.26, including the [moving-leader follow refresh](#moving-leader-implementation-and-controls) and [shared route correction](#shared-route-implementation). The [earlier player observations](perceived_evidence/playtest.md#human-observations) explain those follow-ups. Final acceptance does not establish that every [manual release case](../../tools/AGENTS.md#manual-release-matrix) was exercised. The exact final scenarios, multiplayer modes and settings were not itemised.
+
+The independent [first-contact confirmation](../research/cover_freeze.md#confirmation-on-the-playtested-build) supports keeping Confirm Visible Contacts enabled. No research overrides shipped. The follow-up's 70 accepted mission logs reproduced the summary, mission manifest and per-soldier data byte for byte in an offline replay. All 56 measurement tests passed. Follow the roadmap for [late orders at launch](../decision_roadmap.md#cover-launch) and [reachable cover](../decision_roadmap.md#reachable-cover). A [replacement under ATTACK](perceived_evidence/release.md#attack-can-hide-a-later-order) is still a separate release problem.
+
+**Integrated verification.** The merged addon and tests matched `7ac4152` before the version bump, version assertions and hearing tooltip correction. HEMTT check and build, harness self-test and all 67 dedicated tests with HC passed (`f664e5ee`). No skips or script errors. The HC locality test passed. The RPT contained the usual Linux startup content and animation messages. HEMTT verified the signature on the release PBO, which matched the benchmark build byte for byte.
+
+The full comparison against pre-merge master `5354485` (`4a4f705b`, one repeat) completed all 22 benchmarks, 118 scenarios and 383 rows per build without fixture failures or script errors. In `bench_cover_route`, all four edits during the hold and all four after release took effect on the new build. All eight old leaders replayed the prior point. Mean gain toward the new waypoint for the least advanced soldier went from −19.9 to 70.6 m for edits during the hold and −22.3 to 60.5 m for edits after release. These are controlled waypoint edits. They do not measure ordinary mission frequency.
+
+**Straight advances remain a trade-off.** The first run showed shorter FULL and damage-enabled advances. Repeated `bench_advance` four times with the build order reversed (`7dff3033`, clean). Each comparison uses two groups per condition per build. Values below are mean metres gained per soldier, always pre-merge master → v1.26. Each condition has five paired runs, ten groups per build in total.
+
+| Condition | First run | Four reversed repeats | Pooled | Pooled leader |
+| --- | ---: | ---: | ---: | ---: |
+| NORMAL, 75 s | 49.1 → 53.1 | 55.0 → 47.6 | 53.8 → 48.7 | 73.5 → 65.7 |
+| LIMITED, 75 s | 48.7 → 44.6 | 47.5 → 41.9 | 47.7 → 42.4 | 75.7 → 59.7 |
+| FULL, 75 s | 66.4 → 42.1 | 63.2 → 43.3 | 63.8 → 43.0 | 90.3 → 60.5 |
+| NORMAL with damage, 90 s | 83.3 → 49.1 | 58.6 → 57.9 | 63.5 → 56.1 | 78.9 → 72.3 |
+
+FULL advanced less in all five pairs. Exposure averaged 24% → 22%, and exposed stationary samples 14% → 15%. The large damage-enabled gap did not repeat. Both builds averaged 5.3 survivors out of six in the pooled damage runs. In the NORMAL recovery window, 59/60 → 60/60 gained another 10 m after opposition was removed. These are small, clustered samples across all changes. They identify a pace cost in the FULL fixture without isolating its cause or establishing a survival benefit. Preserve the [route-edit controls](#verification-of-the-shared-route-fix) when investigating.
+
+The dated plan, branch comparisons and handoffs below describe the builds under test at the time. For implementation details see [decisions](#decisions-and-counterexamples), [close encounters](#close-contact-decisions) and [verification](#verification-on-the-candidate).
 
 ## Decision and scope
 
@@ -294,6 +315,7 @@ The original hypotheses above precede the implementation. The [decisions](#decis
 | Question | Where to find the evidence |
 | --- | --- |
 | What could a soldier still know after losing sight? | [Five planning runs](#evidence-before-implementation), [characterization](#characterization), [observation lifecycle and permissions](#decisions-and-counterexamples), [physical corner and replacement orders](#final-physical-trials) |
+| Why did some soldiers stop in the open on sudden contact? | [Restoring one early knowledge write at a time](../research/cover_freeze.md#confirmation-on-the-playtested-build), [subordinate controls](../research/cover_freeze.md#does-the-result-hold-for-a-subordinate) |
 | Which awareness changes survived controls? | [Reveal and radar combinations, native and excluded controls](#close-contact-decisions), [attempts to falsify the result](#independent-attempts-to-falsify-the-result), [remaining exceptions](#adversarial-review-and-bounded-exceptions) |
 | Why did the original guarded candidate travel less? | [Benchmark spread](#challenge-the-waypoint-regression), [reciprocal swaps, narrower retries and enemy-free travel](perceived_evidence/recovery.md), [activation conflict and recovery measurements](#waypoint-activation-follow-up) |
 | Did the candidate notice opponents earlier? Why did a non-scout show ATTACK? | [Windows scenes 8A–9C, mission display, report timing and assignment loss](perceived_evidence/playtest.md), [fresh crossings and gaze controls](perceived_evidence/movement.md#does-the-group-see-more-when-somebody-waits) |
@@ -303,7 +325,7 @@ The original hypotheses above precede the implementation. The [decisions](#decis
 | Which follower refresh restored useful movement? | [Original F6 trial](perceived_evidence/movement.md#what-f6-does), [command ablation, frequency, interruptions and conflicting orders](perceived_evidence/follow.md), [Moving leader vs Any leader pace, timing, native states and adverse results](perceived_evidence/timing.md) |
 | Why did a correct-looking waypoint still lose the leader? | [Native group MOVE and cover trials](#cover-release-and-the-group-route), [pre-existing replay, player-led squads, script conflicts and buried orders](perceived_evidence/release.md), [fixed build, noise and straight advances](#verification-of-the-shared-route-fix) |
 
-**Build key.** Master `f71c1d9`, `25f808d` and `5354485` have the same addon. The first evidence candidate was `5e55268`. The Windows comparison used `6d6039c` with the activation fix and guarded recovery. F6 was a key in experimental missions. The first follower trial required a stationary recipient. Moving leader (`8af3a03`, playtest `9ede222`) also allows moving recipients and keeps the leader speed gate. The maintainer accepted that choice after playtesting. The separate shared-route correction `a676d6a` still awaits human review.
+**Build key.** Master `f71c1d9`, `25f808d` and `5354485` have the same addon. The first evidence candidate was `5e55268`. The Windows comparison used `6d6039c` with the activation fix and guarded recovery. F6 was a key in experimental missions. The first follower trial required a stationary recipient. Moving leader (`8af3a03`, playtest `9ede222`) also allows moving recipients and keeps the leader speed gate. The maintainer accepted that choice after playtesting. The [accepted build](#playtest-and-integration) also includes the shared-route correction `a676d6a`.
 
 **Reading the numbers.** L and M1–M5 identify the six original soldiers even when native formation leadership changes. Speed in any direction, travel toward a fixed point, correct plan, arrival and sustained protection are separate outcomes. Some studies reanalyse earlier recordings. Do not sum mission counts across appendices. The measurements, definitions and counterexamples are kept here independently of the original downloadable archives. Raw recordings, viewers, PBOs and temporary mission overrides are outside Git.
 
@@ -687,4 +709,4 @@ On `a676d6a` with benchmark `4b2fcd8`, Linux dedicated Arma 3 2.22.154089 and CB
 
 In NORMAL without damage all 72 soldiers per side gained 10 m after removal. Mean time was 12.3 → 12.5 s and additional gain after 50 s was 108 → 120 m. The separate eight-group contact missions averaged 46 → 49 m north just before removal. The consistently lower pooled leader gains in the advance benchmark deserve attention. They could include less running ahead, lost momentum or differences in contact and casualties. These small, variable samples establish neither speed parity nor a consistent slowdown attributable to release.
 
-**Zeus check.** Use the standalone build in a clean mission. Compare the same squad on an unchanged waypoint and a 90° turn during and just after a leader's cover hold. Check whether the entire group makes the turn, whether an acting leader can rejoin without disturbing an intentional Stop and whether a detached personal Move survives. Repeat at FULL and with casualties. Watch for prolonged stalls, fewer simultaneous movers, exposure or a leader remaining behind after pressure lifts, including in Neochori and Lakka. Moving leader remains the maintainer's choice. The cover correction awaits human review. No merge or release.
+**Zeus checklist at handoff.** Use the standalone build in a clean mission. Compare the same squad on an unchanged waypoint and a 90° turn during and just after a leader's cover hold. Check whether the entire group makes the turn, whether an acting leader can rejoin without disturbing an intentional Stop and whether a detached personal Move survives. Repeat at FULL and with casualties. Watch for prolonged stalls, fewer simultaneous movers, exposure or a leader remaining behind after pressure lifts, including in Neochori and Lakka. See [playtest and integration](#playtest-and-integration) for the decision.

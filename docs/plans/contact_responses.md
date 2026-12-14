@@ -1,6 +1,6 @@
 # Choosing a response when several contacts compete
 
-[Decision roadmap · P3](../decision_roadmap.md#p3) · Planned, 14 December 2026 · Inspected master `25f808d` and P2 candidate `c4c1926` · Start from the accepted P2 merge
+[Decision roadmap · P3](../decision_roadmap.md#p3) · Planned · 15 December 2026 · P2 integrated in `be6872d` · Start after the [cover launch fix](../decision_roadmap.md#cover-launch)
 
 ## Decision and scope
 
@@ -12,11 +12,11 @@ Leave other triggers, pursuit, scouts, movement recovery, posture, smoke and cov
 
 ## Evidence before implementation
 
-These are code observations on the candidate. Recheck after P2 playtesting and record the exact starting ref.
+The initial review compared `25f808d` and `c4c1926`. The danger handler and two-contact test are unchanged between that candidate and the accepted `7ac4152`. Recheck the starting ref before the experiment.
 
 - [danger.fsm](../../addons/main/fsm/danger.fsm) assembles the initial event and queue. [`process_danger_queue`](../../addons/main/lib/fsm.sqf) filters and deduplicates events, applies effects and returns the first event of highest priority. `danger_handle_queue` checks that one response. A rejected event ends the attempt. A casualty can outrank a nearby contact. Two equal priorities can depend on arrival order.
 - The first-contact rule can skip a second detection **inside** processing. Looking at the returned event alone loses that information. A second action candidate must not produce another first-contact gain. Preserve established filtering, deduplication, alert source, escalation, suppression, timeouts, visible confirmation and exclusion of the separately handled close-pass event. Keep the tested event return contract while separating it from action selection.
-- In P2's [line-of-fire test](https://github.com/cedliang/bCombat/blob/c4c192626997d7969818e45b014b2ad421cff423/tools/test_harness/bcombat_test.VR/tests/test_lof_safety.sqf), each contact gets a separate one-element call and the fixture intercepts `task_set`. It proves individual eligibility. Whether Arma delivers both in a batch, and whether a different choice would help, remain open.
+- In P2's [line-of-fire test](../../tools/test_harness/bcombat_test.VR/tests/test_lof_safety.sqf), each contact gets a separate one-element call and the fixture intercepts `task_set`. It proves individual eligibility. Whether Arma delivers both in a batch, and whether a different choice would help, remain open.
 - [`task_set`](../../addons/main/lib/task.sqf) can refresh a live task before the general [owner check](../../addons/main/lib/owner.sqf). A different contact at equal priority may be refused. A call, a statistic increment, an accepted refresh, a changed focus and an effective response are different observations. Check the [command inventory](../command_ownership.md#2-inventory) before altering any writer.
 
 ## First experiment
@@ -37,7 +37,7 @@ Use the [shared decision model](../decision_roadmap.md#1-decision-model). Record
 | Explicit player assignment, hold fire, both blocked or no reliable evidence | Respect the constraint even if another response would score highly. |
 | A replacement order, lost locality or ignore between evaluation and execution | Yield to the changed situation. Preserve the replacement through cleanup. |
 
-- **One read and one effects pass.** Identify distinct potential contacts without applying effects twice. Keep original evidence time and source. Apply the existing event effects once. Specify which observations are read before and after confirmation. A cue, a zero sight clock or a newly written flag alone cannot grant personal sight. Do not consume or populate P2's pursuit slot from candidate evaluation.
+- **One read and one effects pass.** Identify distinct potential contacts without applying effects twice. Keep original evidence time and source. Apply the existing event effects once. Specify which observations are read before and after confirmation. A cue, a zero sight clock or a newly written flag alone cannot grant personal sight. Candidate evaluation must leave the pursuit slot, knowledge and gaze untouched. The [first-contact experiment](../research/cover_freeze.md#confirmation-on-the-playtested-build) found that a single premature knowledge write could stall travel. Keep hearing and incoming fire free of scripted confirmation. Check both a sound-only cue and a legitimate visible confirmation. Record knowledge at movement dispatch if a cover reaction overlaps.
 - **Pure comparison.** Enforce mission and player authority, local ownership, permitted knowledge, safety and physical eligibility before comparing outcomes. Name contributions for a useful response during the opening, present activity, interruption and switch cost on a common scale. Define stable ties and a bound on expensive checks. Exercise the reversals above against an exhaustive small set. Separate the existing random suppression check from candidate enumeration so duplicate events cannot buy extra attempts. Document changes to that policy separately from mechanical extraction.
 - **Single dispatch.** Revalidate at the owner and scheduled start. Use the existing task, refresh and release paths. Preserve higher-priority work and assignments through watch cleanup. A losing proposal must leave no command, state, timer or diagnostic claiming success. If eligibility changes, yield or select a still-valid fallback before the single request. No loop issuing requests until one sticks.
 
@@ -47,4 +47,4 @@ Keep characterisation, mechanical extraction and behaviour in separate commits. 
 
 Before choosing a variant, define a meaningful difference in **usable openings answered before closure**, counting misses. Measure delays among successes alongside switches, interruptions, redundant requests, cost and preserved orders. Add a controlled multi-contact benchmark. Use `bench_contact`, `bench_close_awareness` and `bench_contact_loss` as controls. Compare against the accepted base, check [same-build variation](../research/benchmark_reliability.md) across independent missions and follow the [full verification workflow](../../AGENTS.md#3-workflow-for-any-change). Preserve the intermittent ATTACK failures in the record. Human checks should include a crossing friendly, a player assignment, a natural doorway return and a case best left to Arma.
 
-**Next action** — After P2 integration, pin the base and run the first experiment. No P3 trials or implementation yet. Update this record with the decision, contrary evidence, measured cost and next step. If the evidence changes the problem, return it to the roadmap before expanding the work.
+**Next action** — Pin the base after the launch fix and run the first experiment. No P3 trials or implementation yet. Update this record with the decision, contrary evidence, measured cost and next step. If the evidence changes the problem, return it to the roadmap before expanding the work.
