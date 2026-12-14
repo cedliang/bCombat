@@ -204,7 +204,8 @@ bcombat_fnc_task_set = {
 	}) exitWith { false };
 	private _isFragThrow = _task == "bcombat_fnc_task_throw" && { (_args param [1, "frag"]) == "frag" };
 	if ((_task == "bcombat_fnc_task_fire" || _isFragThrow) && { !([_unit] call bcombat_fnc_may_open_fire) }) exitWith { false };
-	// Never fire or throw at a target the mission told the group to ignore.
+	// Task admission and the first scheduled command can be several frames apart.
+	if (_task == "bcombat_fnc_task_peek" && { [_unit, _args param [1, objNull]] call bcombat_fnc_is_target_ignored }) exitWith { false };
 	if (_task in ["bcombat_fnc_task_fire", "bcombat_fnc_task_throw"] && { [_unit, _args param [0, objNull]] call bcombat_fnc_is_target_ignored }) exitWith { false };
 
 	if (_task == "bcombat_fnc_task_move_to_cover" && {
@@ -617,10 +618,12 @@ bcombat_fnc_fire_pause_kind = {
 };
 
 bcombat_fnc_task_fire_engage = {
+	if (canSuspend) exitWith { [bcombat_fnc_task_fire_engage, _this] call CBA_fnc_directCall };
 	params ["_unit", "_state", ["_view", -1]];
 
 	private _enemy = _state get "enemy";
 	private _mode = _state get "mode";
+	if ([_unit, _enemy] call bcombat_fnc_is_target_ignored) exitWith {};
 	if (isNull _enemy || { !alive _enemy } || { !([_unit] call bcombat_fnc_is_ai_unit) }) exitWith {};
 
 	private _dist = _unit distance _enemy;
@@ -637,6 +640,7 @@ bcombat_fnc_task_fire_engage = {
 	[{ format ["perception fire-task unit=%1 enemy=%2 mode=%3 view=%4 direct=%5", _unit, _enemy, _mode, _view, _visible] }, 3] call bcombat_fnc_debug;
 
 	if (_visible) then {
+		if (bcombat_allow_pursuit) then { [_unit, _enemy, _view] call bcombat_fnc_observe_focus; };
 		([_unit, _enemy, false, _enemy, bcombat_allow_lof_sidestep] call bcombat_fnc_lof_eval) params ["_lofClear", "_lofBlockers", "_lofReason"];
 		if (!_lofClear) exitWith {
 			private _prevWatch = _unit getVariable "bcombat_lof_watch";
@@ -789,7 +793,9 @@ bcombat_fnc_task_fire_engage = {
 				};
 			};
 			([_unit, _enemy] call bcombat_fnc_get_target_knowledge) params ["_known", "_age", "", "_posASL"];
-			if (_known && { _age >= 0 } && { _age < bcombat_target_memory_seconds } && { _posASL isNotEqualTo [0, 0, 0] }) then {
+			// Even a position watch of the same contact drops an assignment.
+			if (isNull assignedTarget _unit && { _known } && { _age >= 0 } && { _age < bcombat_target_memory_seconds }
+				&& { count _posASL == 3 } && { _posASL isNotEqualTo [0, 0, 0] }) then {
 				_unit doWatch (ASLToAGL _posASL);
 			};
 		};
@@ -1102,10 +1108,19 @@ bcombat_fnc_task_rejoin = {
 		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { _hasBuriedStop || { [_unit, _destination] call bcombat_fnc_owner_move_intact } }
 	) then {
-		if (_hasAnchor || { _priorMove isEqualTo [] && { _hasBuriedStop } }) then {
-			_follow = [_unit, [objNull, _anchor] select _hasAnchor] call bcombat_fnc_cover_handback_target;
+		// Replaying even an unchanged waypoint as a personal Move detaches its
+		// leader from later edits. After regrouping use the normal safe leader
+		// fallback. Never send this soldier back to the old group's point.
+		private _route = [_unit, "routeGroup", false] call bcombat_fnc_cover_field;
+		private _shared = _route isEqualType grpNull;
+		if (_shared || { _hasAnchor } || { _priorMove isEqualTo [] && { _hasBuriedStop } }) then {
+			if (_shared && { _route == group _unit } && { !([_unit] call bcombat_fnc_is_player_led) }) then {
+				_follow = _unit;
+			} else {
+				_follow = [_unit, [objNull, _anchor] select _hasAnchor] call bcombat_fnc_cover_handback_target;
+			};
 			_issued = switch (true) do {
-				case (isNull _follow && { _priorMove isNotEqualTo [] }): { _moveTo = _priorMove; "doMove prior move" };
+				case (isNull _follow && { !_shared } && { _priorMove isNotEqualTo [] }): { _moveTo = _priorMove; "doMove prior move" };
 				case (isNull _follow): { _nobodyToFollow = true; "none" };
 				case (_follow == _unit): { "doFollow self" };
 				case (_follow == _anchor): { "doFollow anchor" };
@@ -1178,7 +1193,7 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 	};
 	[_unit, "cover ended"] call bcombat_fnc_hop_stop;
 	// A moveTo's travel watched the cover spot (bcombat_fnc_cover_travel); stop staring at it.
-	if (([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo" && { local _unit } && { alive _unit }) then { _unit doWatch objNull; };
+	if (([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo" && { local _unit } && { alive _unit } && { isNull assignedTarget _unit }) then { _unit doWatch objNull; };
 	// The task logs its own ending; a preempted one cannot.
 	if (_preempted && { _moving }) then {
 		[_unit, "cover", "abandoned", ["none", "doStop"] select _stopped, _reason] call bcombat_fnc_owner_log;
@@ -1283,6 +1298,7 @@ bcombat_fnc_task_fire = {
 	if (
 		[_unit] call bcombat_fnc_is_ai_unit
 		&& { !(isNull (_state get "enemy")) }
+		&& { !([_unit, _state get "enemy"] call bcombat_fnc_is_target_ignored) }
 	) then {
 		[_unit, _state, true] call bcombat_fnc_task_fire_update_peek;
 		[_unit, _state] call bcombat_fnc_task_fire_engage;
@@ -1332,6 +1348,8 @@ bcombat_fnc_task_fire = {
 							_lastContact = time;
 							if !(_state getOrDefault ["visible", false]) then {
 								[_unit, _state, _view] call bcombat_fnc_task_fire_engage;
+							} else {
+								if (bcombat_allow_pursuit) then { [_unit, _curEnemy, _view] call bcombat_fnc_observe_focus; };
 							};
 						} else {
 							// One suppression / watch-pin decision when a direct engagement loses sight.
@@ -1604,6 +1622,7 @@ bcombat_fnc_task_move_to_cover = {
 	private _previousHold = [_unit] call bcombat_fnc_cover_hold;
 	if (_previousHold isEqualTo []) then { _previousHold = [objNull, [], []]; };
 	_previousHold params ["_anchor", "_previousCover", "_priorMove"];
+	private _sharedRoute = false;
 	if ([_unit] call bcombat_fnc_in_formation) then {
 		_anchor = formationLeader _unit;
 		_priorMove = [];
@@ -1617,6 +1636,7 @@ bcombat_fnc_task_move_to_cover = {
 				&& { (_planned select [0, 2]) isNotEqualTo [0, 0] }
 			) then {
 				_priorMove = _planned;
+				_sharedRoute = [_unit, _planned, _planMode] call bcombat_fnc_leads_waypoint_move;
 			};
 		};
 		// Free subordinates not in FORMATION PLANNED (e.g., executing leader ATTACK or idle in COMBAT)
@@ -1631,7 +1651,7 @@ bcombat_fnc_task_move_to_cover = {
 			_anchor = _unit;
 		};
 	};
-	[_unit, _anchor, _pos, _priorMove] call bcombat_fnc_cover_claim_move;
+	[_unit, _anchor, _pos, _priorMove, _sharedRoute] call bcombat_fnc_cover_claim_move;
 	private _speedCap = getForcedSpeed _unit;
 	if (!_contact) then {
 		[_unit, "bcombat_task_ai_state", ["TARGET", "AUTOTARGET"], _speedCap < 0, 20] call bcombat_fnc_save_ai_state;
@@ -2068,7 +2088,7 @@ bcombat_fnc_task_move_to_cover = {
 	};
 	if (_ownsMove && { _canFinish } && { _arrived || { !_contact && { time >= _travelUntil } } }) then {
 		if (isNull _threat || { !alive _threat }) then { _threat = _unit findNearestEnemy _unit; };
-		if (!isNull _threat) then {
+		if (isNull assignedTarget _unit && { !isNull _threat } && { !([_unit, _threat] call bcombat_fnc_is_target_ignored) }) then {
 			private _perceivedPos = _unit getHideFrom _threat;
 			if (_perceivedPos isNotEqualTo [0, 0, 0]) then { _unit doWatch _perceivedPos; };
 		};
@@ -2129,6 +2149,7 @@ bcombat_fnc_task_throw = {
 	private _reason = "";
 	isNil {
 		if !(call _current) exitWith { _reason = "ineligible"; };
+		if (!_smoke && { [_unit, _enemy] call bcombat_fnc_is_target_ignored }) exitWith { _reason = "ignored"; };
 		private _distance = 0;
 		if (_smoke) then {
 			_reason = [_unit, _enemy, _proposal, true] call bcombat_fnc_smoke_check;
@@ -2162,12 +2183,11 @@ bcombat_fnc_task_throw = {
 	};
 
 	private _intact = {
-		call _current && { !_smoke || {
+		call _current && { !([_unit, _enemy] call bcombat_fnc_is_target_ignored) } && { !_smoke || {
 			_unit checkAIFeature "FIREWEAPON" && { bcombat_allow_smoke_grenades }
 			&& { getForcedSpeed _unit == _speed }
 			&& { !_mobile || { _unit checkAIFeature "MOVE" && { _unit checkAIFeature "PATH" } } }
 			&& { [_unit, _proposal select 2, true] call bcombat_fnc_order_intact }
-			&& { !([_unit, _enemy] call bcombat_fnc_is_target_ignored) }
 			&& { (_unit getVariable ["bcombat_throw_override", []]) isEqualTo _override }
 		} }
 	};
@@ -2247,7 +2267,7 @@ bcombat_fnc_task_peek_cleanup = {
 	_unit setVariable ["bcombat_peek_move", nil];
 	if (_unit getVariable ["bcombat_peek_watch", false]) then {
 		_unit setVariable ["bcombat_peek_watch", nil];
-		if (local _unit && { alive _unit }) then { _unit doWatch objNull; };
+		if (local _unit && { alive _unit } && { isNull assignedTarget _unit }) then { _unit doWatch objNull; };
 	};
 	// Hand the walking stance back unless something else (suppression, a peek, a cover move) took it over.
 	private _stance = ((_task param [3, []]) param [2, ""]);
@@ -2276,6 +2296,7 @@ bcombat_fnc_task_peek = {
 	if (
 		_pos isEqualTo []
 		|| { isNull _enemy }
+		|| { [_unit, _enemy] call bcombat_fnc_is_target_ignored }
 		|| { !([_unit] call bcombat_fnc_is_ai_unit) }
 		|| { !([_unit] call bcombat_fnc_can_reposition) }
 	) exitWith {
@@ -2310,7 +2331,7 @@ bcombat_fnc_task_peek = {
 		};
 		!([_unit] call bcombat_fnc_is_ai_unit)
 			|| { !([_unit] call bcombat_fnc_can_reposition) }
-			|| { !alive _enemy }
+			|| { !alive _enemy } || { [_unit, _enemy] call bcombat_fnc_is_target_ignored }
 			|| { _seen }
 			|| { time >= _until }
 			|| { _unit distance2D _pos <= 0.8 }
@@ -2323,8 +2344,10 @@ bcombat_fnc_task_peek = {
 	if (
 		!_seen
 		&& { _threatASL isNotEqualTo [] }
+		&& { isNull assignedTarget _unit }
 		&& { [_unit] call bcombat_fnc_is_ai_unit }
 		&& { alive _enemy }
+		&& { !([_unit, _enemy] call bcombat_fnc_is_target_ignored) }
 		&& { !([_unit, _enemy] call bcombat_fnc_is_visible) }
 	) then {
 		_unit doWatch (ASLToAGL _threatASL);
@@ -2333,7 +2356,7 @@ bcombat_fnc_task_peek = {
 		waitUntil {
 			sleep 0.3;
 			_seen = alive _enemy && { [_unit, _enemy] call bcombat_fnc_is_visible };
-			_seen || { time >= _lookUntil } || { !alive _enemy } || { !([_unit] call bcombat_fnc_is_ai_unit) }
+			_seen || { time >= _lookUntil } || { !alive _enemy } || { [_unit, _enemy] call bcombat_fnc_is_target_ignored } || { !([_unit] call bcombat_fnc_is_ai_unit) }
 		};
 	};
 

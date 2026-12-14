@@ -29,8 +29,12 @@
 // force bcombat_features_clock = 3;          // seconds
 
 // --- Performance / scale knobs for crowded missions ---
-// force bcombat_cqb_radar = true;            // disable for very high AI counts
 // force bcombat_allow_hearing = true;        // disable for very high AI counts
+
+// --- Contact and pursuit ---
+// force bcombat_allow_reveal = true;         // confirm a fresh visible sight during engine registration
+// force bcombat_allow_pursuit = true;        // one search per recent observation
+// force bcombat_allow_investigate = true;    // allow searches near heard events
 
 // --- Combat initiative ---
 // force bcombat_allow_initiative = true;     // short proactive actions when a contact goes quiet

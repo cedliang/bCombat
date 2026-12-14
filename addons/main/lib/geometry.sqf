@@ -12,7 +12,13 @@ bcombat_target_memory_seconds = 12;
 bcombat_fnc_get_target_knowledge = {
 	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
 	if (isNull _unit || { isNull _enemy }) exitWith { [false, -1, 1000, []] };
-	private _knowledge = _unit targetKnowledge _enemy;
+	[_unit targetKnowledge _enemy, time] call bcombat_fnc_knowledge_from_raw
+};
+
+// Compatibility for defensive readers. A newer danger clock can date a threat,
+// but says nothing about when the reported position was observed.
+bcombat_fnc_knowledge_from_raw = {
+	params ["_knowledge", "_now"];
 	_knowledge params ["_groupKnows", "_unitKnows", "_lastSeen", "_lastEndangered", "", "_error", "_posASL"];
 	private _known = _groupKnows || { _unitKnows };
 	private _lastContact = _lastSeen;
@@ -21,7 +27,7 @@ bcombat_fnc_get_target_knowledge = {
 	};
 	[
 		_known,
-		if (_lastContact < 0) then { -1 } else { (time - _lastContact) max 0 },
+		if (_lastContact < 0) then { -1 } else { (_now - _lastContact) max 0 },
 		[1000, _error] select _known,
 		_posASL
 	]
@@ -71,8 +77,14 @@ bcombat_fnc_get_threat_anchor = {
 	};
 	if (isNull _target) exitWith { [false, [], 1000] };
 
-	([_unit, _target] call bcombat_fnc_get_target_knowledge) params ["_known", "_age", "_error", "_posASL"];
-	_evidence append [_target, _age];
+	private _knowledge = [_unit, _target] call bcombat_fnc_get_target_knowledge;
+	_evidence append [_target, _knowledge select 1];
+	[_unit, _knowledge] call bcombat_fnc_anchor_from_knowledge
+};
+
+bcombat_fnc_anchor_from_knowledge = {
+	params ["_unit", "_knowledge"];
+	_knowledge params ["_known", "_age", "_error", "_posASL"];
 	if (!_known || { _posASL isEqualTo [] } || { _posASL isEqualTo [0, 0, 0] }) exitWith { [false, [], 1000] };
 	if (_age > 60) exitWith { [false, [], _error] };
 
@@ -112,6 +124,71 @@ bcombat_fnc_fresh_contact = {
 	if (!_valid) exitWith { false };
 	private _range = _unit distance2D _point;
 	(_maxRange < 0 || { _range <= _maxRange }) && { [_age, _error, _range] call bcombat_fnc_precise_fix }
+};
+
+// A raw estimate can keep drifting after sight loss with tiny reported
+// error. Date this point by personal sight only, never by danger or receipt.
+bcombat_fnc_sight_fix = {
+	params ["_unit", "_raw", "_now"];
+	if !(_raw isEqualTypeParams [false, false, 0, 0, sideUnknown, 0, [], false]) exitWith { [] };
+	_raw params ["", "_personal", "_seen", "", "_side", "_error", "_point", "_ignored"];
+	if (!_personal || { _ignored } || { _seen <= 0 } || { _seen > _now } || { _now - _seen > 1 }
+		|| { _side == sideUnknown } || { side _unit getFriend _side >= 0.6 }
+		|| { _error >= 1000 } || { !(_point isEqualTypeArray [0, 0, 0]) } || { _point isEqualTo [0, 0, 0] }
+		|| { !([_now - _seen, _error, _unit distance2D _point] call bcombat_fnc_precise_fix) }) exitWith { [] };
+	[_seen, +_point, _error]
+};
+
+// One local slot [actor, group, original sight time, ASL, error, spent].
+// A reset carries no location. Prevent an immediate round trip through a
+// control change from rearming a sight that is still inside the 1 s gate.
+bcombat_fnc_reset_sight = {
+	params ["_unit"];
+	_unit setVariable ["bcombat_last_sight", [objNull, grpNull, time, [], -1, true]];
+};
+
+// Called only by maintenance and a committed engagement. The latter already
+// measured VIEW. Don't warm the slot from a getter, overlay or candidate.
+bcombat_fnc_observe_focus = {
+	if (canSuspend) exitWith { [bcombat_fnc_observe_focus, _this] call CBA_fnc_directCall };
+	params ["_unit", ["_engaged", objNull], ["_view", -1]];
+	if (!local _unit) exitWith {};
+	private _old = _unit getVariable ["bcombat_last_sight", []];
+	private _target = assignedTarget _unit;
+	if (_old isEqualTo [] && { isNull _target && { isNull _engaged } }) exitWith {};
+	if (isNull _target) then {
+		private _state = _unit getVariable "bcombat_fire_state";
+		if (!isNil "_state") then { _target = _state getOrDefault ["enemy", objNull]; };
+	};
+	private _stamp = _old param [2, -1];
+	private _held = (_old param [3, []]) isNotEqualTo [];
+	if (!_held && { _old isNotEqualTo [] && { time - _stamp > 1 } }) then {
+		_unit setVariable ["bcombat_last_sight", nil];
+	};
+	if (!bcombat_allow_pursuit || { isNull _target } || { !alive _target } || { captive _target }
+		|| { !local group _unit } || { !([_unit] call bcombat_fnc_is_ai_unit) }
+		|| { [_unit] call bcombat_fnc_is_player_led } || { !([_unit] call bcombat_fnc_search_order_free) }
+		|| { !([_unit, _target] call bcombat_fnc_is_enemy) }
+		|| { _held && { (_old select 0) != _target || { (_old select 1) != group _unit } } }) exitWith {
+		if (_held) then { [_unit] call bcombat_fnc_reset_sight; };
+	};
+	// A poll of the old engagement can observe a changed assignment. Retire
+	// the old sight above, but never use that poll's VIEW for the new actor.
+	if (!isNull _engaged && { _engaged != _target }) exitWith {};
+	private _raw = _unit targetKnowledge _target;
+	if (_raw param [7, true] || { !((_raw select 0) || { _raw select 1 }) }) exitWith {
+		if (_held) then { [_unit] call bcombat_fnc_reset_sight; };
+	};
+	if (_held && { time - _stamp >= bcombat_target_memory_seconds }) then {
+		_unit setVariable ["bcombat_last_sight", nil];
+	};
+	if (_raw select 2 <= _stamp) exitWith {};
+	private _fix = [_unit, _raw, time] call bcombat_fnc_sight_fix;
+	if (_fix isEqualTo []) exitWith {};
+	if (_view < 0) then { _view = [_unit, _target] call bcombat_fnc_visibility; };
+	if (_view > bcombat_visibility_threshold) then {
+		_unit setVariable ["bcombat_last_sight", [_target, group _unit] + _fix + [false]];
+	};
 };
 
 // Where incoming fire came from, for a shooter the soldier cannot place. A soldier gets it from the
@@ -291,7 +368,7 @@ bcombat_fnc_random_pos = {
 	[(_pos select 0) - _radius + random (_radius * 2), (_pos select 1) - _radius + random (_radius * 2), _pos select 2]
 };
 
-// Darkness and fog factor (0.1-1) for bCombat's own scripted perception ranges: the CQB radar and reveal.
+// Darkness and fog factor (0.1-1) for bCombat's own visible contact confirmation range.
 // The engine's spotting already models light and fog, so this never scales spotDistance.
 // Ambient brightness is 5120 at noon, about 2.5 under a full moon and 0.1 on a moonless night (VR probe,
 // December 2026); sunOrMoon reads 0 under a full moon, so it is not used. Night vision counts only when on.
@@ -304,48 +381,23 @@ bcombat_fnc_visibility_multiplier = {
 	(_light * (1 - ((fog ^ 2) / 2))) max 0.1
 };
 
+// A danger callback can see the precise, dated sight before either knowledge
+// flag is set. Confirm only this transition. No attention or position orders.
 bcombat_fnc_reveal = {
-	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
-
-	if (
-		!bcombat_allow_reveal || { isNull _unit } || { isNull _enemy } || { !local _unit } || { !alive _unit }
-		|| { [_unit, _enemy] call bcombat_fnc_is_target_ignored }
-	) exitWith {};
-
-	private _visible = [_unit, _enemy] call bcombat_fnc_is_visible;
-	private _p = _unit getHideFrom _enemy;
-	private _prc = [_unit, _enemy] call bcombat_fnc_knprec;
-	private _dist = _unit distance _enemy;
-	private _ang = [_unit, _enemy] call bcombat_fnc_relativeDirTo; // (0-180)
-	private _isSilenced = [_enemy, currentWeapon _enemy] call bcombat_fnc_weapon_is_silenced;
-
-	if (
-		_prc < 2
-		&& { _ang < 104 }
-		&& { _visible }
-		&& { !_isSilenced }
-		&& { _dist < (150 * (_unit call bcombat_fnc_visibility_multiplier)) }
-	) then {
+	if (canSuspend) exitWith { [bcombat_fnc_reveal, _this] call CBA_fnc_directCall };
+	params ["_unit", "_enemy"];
+	if (!bcombat_allow_reveal || { isNull _enemy } || { !([_unit] call bcombat_fnc_is_ai_unit) }) exitWith {};
+	private _raw = _unit targetKnowledge _enemy;
+	_raw params ["_group", "_known", "_seen", "", "_side", "_error", "", "_ignored"];
+	if (_group || { _known } || { _ignored } || { _seen <= 0 } || { _seen > time } || { time - _seen > 1 }
+		|| { _side == sideUnknown } || { side _unit getFriend _side >= 0.6 }
+		|| { _error < 0 || { _error >= 2 } } || { !alive _enemy } || { captive _enemy }
+		|| { !([_unit, _enemy] call bcombat_fnc_is_enemy) }) exitWith {};
+	if ([_unit, _enemy] call bcombat_fnc_is_visible
+		&& { [_unit, _enemy] call bcombat_fnc_relativeDirTo < 104 }
+		&& { _unit distance _enemy < (150 * (_unit call bcombat_fnc_visibility_multiplier)) }
+		&& { !([_enemy, currentWeapon _enemy] call bcombat_fnc_weapon_is_silenced) }) then {
 		_unit reveal [_enemy, 4];
-		_unit glanceAt _enemy;
-	} else {
-		private _rv = (4 / ((_dist / 100) max 1) / ((_ang / 45) max 1)) / (((count units (group _unit)) max 1) ^ 0.5);
-
-		if (!_visible) then { _rv = _rv * 0.25; };
-		if (_isSilenced) then { _rv = _rv * 0.25; };
-
-		_rv = _rv max 0.01;
-		if (_visible || { (_unit knowsAbout _enemy) < _rv }) then {
-			_unit reveal [_enemy, _rv];
-		};
-
-		if (_dist > 0 && { _prc / _dist < 0.5 } && { [_unit, bcombat_owner_prio_background, "watch"] call bcombat_fnc_owner_may_act }) then {
-			_unit glanceAt _p;
-
-			if !(behaviour _unit in ["COMBAT", "STEALTH"]) then {
-				_unit doWatch _p;
-			};
-		};
 	};
 };
 
@@ -621,10 +673,13 @@ bcombat_fnc_lof_cancel_fire_order = {
 
 	if (isNull _unit || { !local _unit } || { !alive _unit }) exitWith {};
 
-	if (isNull _enemy || { (assignedTarget _unit) == _enemy } || { !([_unit] call bcombat_fnc_may_open_fire) }) then {
+	// Clearing a watch also drops assignedTarget. Never cancel a replacement.
+	private _assigned = assignedTarget _unit;
+	if (!isNull _assigned && { _assigned != _enemy }) exitWith {};
+	if (!isNull _assigned || { isNull _enemy } || { !([_unit] call bcombat_fnc_may_open_fire) }) then {
 		_unit doTarget objNull;
 	};
-	_unit doWatch objNull;
+	if (isNull assignedTarget _unit) then { _unit doWatch objNull; };
 };
 
 // True when _unit is eligible to perform an experimental ~2m LOF micro-sidestep.
@@ -776,7 +831,7 @@ bcombat_fnc_lof_find_sidestep_pos = {
 	_chosenAGL
 };
 
-// Shared upstream dispatch gate for fire selectors (danger_handle_queue, return_fire, watch_six, cqb, eh_hit).
+// Shared upstream dispatch gate for fire selectors (danger_handle_queue, return_fire, watch_six, eh_hit).
 // Strictly equals is_lof_clear when bcombat_allow_lof_sidestep is false; when true, permits task_fire entry
 // only if a valid sole-blocker sidestep destination exists (firing stays inhibited until arrival LOF clears).
 bcombat_fnc_lof_can_dispatch = {

@@ -110,8 +110,6 @@ bcombat_fnc_hearing_leader = {
 		[_msg, 60] call bcombat_fnc_debug;
 	};
 
-	[_listener, _unit] call bcombat_fnc_reveal;
-
 	if (!(isPlayer (leader _listener)) && { _prec >= 2 }) then {
 		private _grp = group _listener;
 
@@ -132,7 +130,9 @@ bcombat_fnc_hearing_leader = {
 		};
 
 		if (
-			_posDist < bcombat_investigate_max_distance
+			bcombat_allow_investigate
+			&& { [_listener, _unit] call bcombat_fnc_search_source_allowed }
+			&& { _posDist < bcombat_investigate_max_distance }
 			&& { _posDist > 25 }
 			&& { !([_listener, _unit] call bcombat_fnc_is_visible) }
 			&& { time - (_listener getVariable ["bcombat_investigate_time", -15]) > 15 }
@@ -140,7 +140,7 @@ bcombat_fnc_hearing_leader = {
 			private _nenemy = _listener findNearestEnemy _listener;
 
 			if (isNull _nenemy || { _nenemy == _unit } || { assignedTarget _listener == _unit }) then {
-				[_listener, _pos, _prec] call bcombat_fnc_investigate;
+				[_listener, _pos, _prec, _unit] call bcombat_fnc_investigate;
 			};
 		};
 	};
@@ -148,8 +148,8 @@ bcombat_fnc_hearing_leader = {
 };
 
 // A shot or a grenade heard: raises the alertness of every local AI soldier within earshot (the shooter's enemies in
-// full, his own side and the shooter himself at the friendly weight), then alerts the enemy's group leaders (reveal,
-// AWARE, danger escalation, investigation). _loudness 0 means no background-gunfire alertness (grenade blasts reach
+// full, his own side and the shooter himself at the friendly weight), then alerts opposing group leaders
+// (AWARE, danger escalation, investigation). _loudness 0 means no background-gunfire alertness (grenade blasts reach
 // alertness through the danger queue's explosion cause).
 bcombat_fnc_soundalert = {
 	params [
@@ -188,13 +188,16 @@ bcombat_fnc_soundalert = {
 };
 
 bcombat_fnc_investigate = {
-	params [["_leader", objNull, [objNull]], ["_pos", [], [[]]], ["_prec", 0, [0]]];
+	if (canSuspend) exitWith { [bcombat_fnc_investigate, _this] call CBA_fnc_directCall };
+	params [["_leader", objNull, [objNull]], ["_pos", [], [[]]], ["_prec", 0, [0]], ["_source", objNull, [objNull]]];
 
 	if (!bcombat_allow_investigate || { isNull _leader } || { count _pos < 2 }) exitWith {};
+	if !([_leader, _source] call bcombat_fnc_search_source_allowed) exitWith {};
 	if !([_leader, _pos] call bcombat_fnc_unit_can_inspect_pos) exitWith {};
 
 	private _group = group _leader;
-	if (isNull _group) exitWith {};
+	if (leader _group != _leader || { !([_leader] call bcombat_fnc_is_ai_unit) }
+		|| { !(_leader checkAIFeature "HEARING") }) exitWith {};
 
 	private _groupUnits = units _group;
 	private _scoutsSent = 0;
@@ -207,13 +210,11 @@ bcombat_fnc_investigate = {
 		private _unit = _x select 1;
 
 		if (
-			[_unit] call bcombat_fnc_is_ai_unit
+			[_unit] call bcombat_fnc_can_search
 			&& { canFire _unit }
-			&& { [_unit] call bcombat_fnc_can_reposition }
-			&& { !([_unit] call bcombat_fnc_is_command_busy) }
-			&& { [_unit, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act }
 			&& { [_unit, _pos] call bcombat_fnc_unit_can_inspect_pos }
 		) then {
+			private _order = [_unit] call bcombat_fnc_order_snapshot;
 			private _destination = _pos;
 			if (_prec > 5) then {
 				private _nearpos = [_pos, (_prec min ((_leader distance _pos) / 2)) max 5] call bcombat_fnc_random_pos;
@@ -222,6 +223,12 @@ bcombat_fnc_investigate = {
 				};
 			};
 
+			if (!bcombat_allow_investigate || { group _unit != _group } || { leader _group != _leader }
+				|| { !([_leader] call bcombat_fnc_is_ai_unit) } || { !(_leader checkAIFeature "HEARING") }
+				|| { !([_unit, _order, true] call bcombat_fnc_order_intact) }
+				|| { !([_unit] call bcombat_fnc_can_search) } || { !canFire _unit }
+				|| { !([_unit, _source] call bcombat_fnc_search_source_allowed) }
+				|| { !([_unit, _destination] call bcombat_fnc_unit_can_inspect_pos) }) then { continue };
 			_unit doMove _destination;
 			_unit setVariable ["bcombat_debug_last_move", ["investigate", time]];
 			[_unit, _destination, time + 20] call bcombat_fnc_scout_begin;

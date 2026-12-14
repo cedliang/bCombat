@@ -19,7 +19,6 @@ All libraries are plain SQF files that define global `bcombat_fnc_*` code variab
 | `lib/movement.sqf` | Stance helpers and measured stance heights, waypoint/leash queries (`leash_area`, `group_halt_state`), `can_move_to_cover`, team moves |
 | `lib/hearing.sqf` | Gunshot and grenade alerts, escalation, investigation |
 | `lib/grenades.sqf` | Throw eligibility and queuing |
-| `lib/cqb.sqf` | CQB radar |
 | `lib/event_handlers.sqf` | `FiredMan`, `Hit`, `Suppressed` handlers |
 | `lib/grenade_evade.sqf` | Temporary release of bCombat restrictions for native grenade evasion |
 | `lib/hop.sqf` | Direct cover hops, clearance and return to normal movement |
@@ -29,7 +28,7 @@ All libraries are plain SQF files that define global `bcombat_fnc_*` code variab
 | `lib/initiative.sqf` | Initiative in lulls: per-soldier disposition, the one-action picker (fire, suppress, shift, handback) |
 | `lib/contact.sqf` | Experimental voluntary cover on fresh contact, admission costs and ongoing eligibility |
 | `lib/halt.sqf` | Halt posture (and its opt-in for player squads): when a halted squad's soldiers take cover near their slots (the move and hold are `task_move_to_cover`'s) |
-| `lib/maintenance.sqf` | Periodic sweep (chase, CQB radar spawn, combat actions, halt posture, initiative) |
+| `lib/maintenance.sqf` | Periodic sweep (chase, combat actions, halt posture, initiative) |
 
 Put new code in the domain that owns it. Do not create grab-bag files such as `common.sqf`; one was deliberately decomposed.
 
@@ -57,7 +56,6 @@ Keep candidate evaluation free of commands, new claims, reservations and action 
    - **The registry is not the only issuer.** These existing side systems command units outside any task, each after asking `owner_may_act`, at `bcombat_owner_prio_background` (yields to every task) or `bcombat_owner_prio_reaction` (yields to reactive tasks only):
      - maintenance unstuck and chase/team moves (`doMove`/`doFollow`)
      - hearing scouts (`doMove`)
-     - the CQB and reveal watches (`doWatch`)
      - standalone suppressive return fire (`doTarget`/`doWatch`/`suppressFor`)
      - the initiative handback (`doTarget`)
 

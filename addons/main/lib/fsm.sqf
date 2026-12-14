@@ -280,7 +280,7 @@ bcombat_fnc_process_danger_queue = {
 			_v = time + (_c select 3);
 			if (_v > _timeout_max) then { _timeout_max = _v; };
 
-			if (_cause in [0, 3, 8, 10] && { !isNull _enemy }) then {
+			if (_cause in [0, 3, 8] && { !isNull _enemy }) then {
 				[_unit, _enemy] call bcombat_fnc_reveal;
 			};
 

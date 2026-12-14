@@ -8,21 +8,21 @@ private _units = [_listener, _shooter];
 [_shooter] call BCT_waitUnitInit;
 
 // 1. HEARING: a deaf leader gets nothing from a gunshot alert; a hearing one does.
-private _savedReveal = bcombat_fnc_reveal;
+private _savedHearing = bcombat_fnc_hearing_leader;
 private _savedInvestigate = bcombat_allow_investigate;
 bcombat_allow_investigate = false;
-BCT_locksRevealed = [];
-bcombat_fnc_reveal = { BCT_locksRevealed pushBack (_this select 0); };
+BCT_locksHeard = [];
+bcombat_fnc_hearing_leader = { BCT_locksHeard pushBack (_this select 0); 0 };
 
 _listener disableAI "HEARING";
 [_shooter, objNull, getPosATL _shooter, 300] call bcombat_fnc_soundalert;
-[_listener in BCT_locksRevealed, "a leader with HEARING disabled should not react to a gunshot alert"] call BCT_assertFalse;
+[_listener in BCT_locksHeard, "a leader with HEARING disabled should not react to a gunshot alert"] call BCT_assertFalse;
 
 _listener enableAI "HEARING";
 [_shooter, objNull, getPosATL _shooter, 300] call bcombat_fnc_soundalert;
-[_listener in BCT_locksRevealed, "a leader with HEARING enabled should react to a gunshot alert"] call BCT_assertTrue;
+[_listener in BCT_locksHeard, "a leader with HEARING enabled should react to a gunshot alert"] call BCT_assertTrue;
 
-bcombat_fnc_reveal = _savedReveal;
+bcombat_fnc_hearing_leader = _savedHearing;
 bcombat_allow_investigate = _savedInvestigate;
 
 // 2. ignoreTarget: no fire or throw task, no standalone suppression and no reveal at an ignored target.
@@ -45,6 +45,8 @@ sleep 0.5;
 ] call BCT_assertFalse;
 [[_listener, _shooter, 5] call bcombat_fnc_suppress, "suppress should refuse an ignored target"] call BCT_assertFalse;
 
+[[_listener,_shooter] call bcombat_fnc_suppress_burst_owned,"ignore retires an already admitted burst"] call BCT_assertFalse;
+
 private _savedAllowReveal = bcombat_allow_reveal;
 bcombat_allow_reveal = true;
 [_listener, _shooter] call bcombat_fnc_reveal;
@@ -63,4 +65,29 @@ sleep 0.5;
 ] call BCT_assertTrue;
 [_listener] call bcombat_fnc_task_clear;
 
-[_units] call BCT_cleanup;
+// Inject ignore after acceptance but before the scheduled issuer runs.
+call compile preprocessFileLineNumbers "tests\evidence_helpers.sqf";
+private _pair = [[3550,2670,0]] call BCT_screened;
+_pair params ["_observer","_subject"];
+_observer enableAI "FIREWEAPON";
+{
+	_x params ["_fn","_priority","_args"];
+	private _admitted = false;
+	isNil {
+		(group _observer) ignoreTarget [_subject,false];
+		_admitted = [_observer,_fn,_priority,_args] call bcombat_fnc_task_set;
+		(group _observer) ignoreTarget [_subject,true];
+	};
+	[_admitted,format ["%1 accepted before veto",_fn]] call BCT_assertTrue;
+	[[{!([_observer] call bcombat_fnc_has_task)},1.5,0.02] call BCT_waitUntil,"late veto releases promptly"] call BCT_assertTrue;
+	[isNil {_observer getVariable "bcombat_debug_last_move"},"no ignored peek"] call BCT_assertTrue;
+	[isNil {_observer getVariable "bcombat_throw_override"},"no ignored throw"] call BCT_assertTrue;
+	[getForcedSpeed _observer,-1,"no retained speed hold"] call BCT_assertEqual;
+	[_observer] call bcombat_fnc_task_clear;
+} forEach [
+	["bcombat_fnc_task_peek",bcombat_task_prio_initiative,[_observer getPos [4,90],_subject,"Middle",eyePos _subject]],
+	["bcombat_fnc_task_throw",bcombat_task_prio_throw,[_subject,"frag",""]],
+	["bcombat_fnc_task_fire",bcombat_task_prio_hit_return_fire,[_subject,2]]
+];
+call BCT_endEvidence;
+[_units + _pair] call BCT_cleanup;

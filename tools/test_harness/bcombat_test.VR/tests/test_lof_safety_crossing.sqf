@@ -4,7 +4,6 @@ bcombat_allow_fire_back = true;
 bcombat_allow_suppressive_fire = true;
 bcombat_suppressive_fire_distance = [20, 300];
 bcombat_allow_fire_back_group = true;
-bcombat_allow_cqb_radar = false;
 
 // =========================================================================
 // 3. Live Mid-Action Crossing, Resume, Mission Lock & Standalone Suppress Watcher

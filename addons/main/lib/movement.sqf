@@ -62,24 +62,47 @@ bcombat_fnc_fast_move = {
 };
 
 bcombat_fnc_move_team = {
-	params [["_unit", objNull, [objNull]], ["_pos", [], [[]]]];
+	if (canSuspend) exitWith { [bcombat_fnc_move_team, _this] call CBA_fnc_directCall };
+	params ["_unit", "_pos", ["_enemy", objNull], ["_order", []], ["_seen", -1]];
+	if (_order isEqualTo [] || { count _pos < 2 }) exitWith {};
 
-	if (isNull _unit || { !local _unit } || { !alive _unit } || { !([_unit] call bcombat_fnc_can_reposition) } || { count _pos < 2 }) exitWith {};
+	// Group command handlers can run inside doMove. Check each follower again afterwards.
+	private _followers = [];
+	{
+		if (_x != _unit && { formLeader _x == _unit } && { [_x] call bcombat_fnc_in_formation }
+			&& { [_x] call bcombat_fnc_can_search }) then {
+			_followers pushBack [_x, [_x] call bcombat_fnc_order_snapshot];
+		};
+	} forEach units group _unit;
 
-	// Snapshot formation membership before doMove can change the engine's plan.
-	private _followers = (units group _unit) select {
-		_x != _unit && { formLeader _x == _unit }
-			&& { [_x] call bcombat_fnc_is_ai_unit }
-			&& { [_x] call bcombat_fnc_can_reposition }
-			&& { currentCommand _x == "" || { [_x] call bcombat_fnc_in_formation } }
-			&& { [_x, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act }
+	private _sight = _unit getVariable ["bcombat_last_sight", []];
+	if (_seen != (_sight param [2, -1]) || { [_unit, _enemy, _sight, time] call bcombat_fnc_chase_point isNotEqualTo _pos }) exitWith {};
+	if !([_unit, _order, true] call bcombat_fnc_order_intact
+		&& { [_unit, _enemy] call bcombat_fnc_chase_allowed }
+		&& { _unit findNearestEnemy _unit == _enemy }
+		&& { [_unit, _pos] call bcombat_fnc_can_chase_pos }
+		&& { !([_unit, _enemy] call bcombat_fnc_is_visible) }) exitWith {};
+	private _raw = _unit targetKnowledge _enemy;
+	if (_raw param [7, true] || { !((_raw select 0) || { _raw select 1 }) }) exitWith {
+		[_unit] call bcombat_fnc_reset_sight;
 	};
-
+	// CommandChanged may run synchronously. Spend the sight before issuing.
+	_sight set [5, true];
+	if (_unit distance2D _pos <= 2) exitWith {};
 	_unit doMove _pos;
 	_unit setVariable ["bcombat_debug_last_move", ["chase", time]];
 	{
-		_x doFollow _unit;
-		_x setVariable ["bcombat_debug_last_move", ["follow chase", time]];
+		_x params ["_follower", "_before"];
+		if (currentCommand _unit == "STOP" || { !local _unit } || { !alive _unit }) exitWith {};
+		// Arma can change formLeader inside the initiator's doMove even
+		// when the follower still has exactly the same formation order.
+		if (group _follower == group _unit
+			&& { [_follower, _before, true] call bcombat_fnc_order_intact }
+			&& { [_follower] call bcombat_fnc_in_formation }
+			&& { [_follower] call bcombat_fnc_can_search }) then {
+			_follower doFollow _unit;
+			_follower setVariable ["bcombat_debug_last_move", ["follow chase", time]];
+		};
 	} forEach _followers;
 };
 

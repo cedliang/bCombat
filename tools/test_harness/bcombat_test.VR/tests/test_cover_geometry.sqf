@@ -1,5 +1,5 @@
 // Contract test: editor/script-placed House cover & urban detection,
-// native getRelDir bearings, cached raycasts, predicates, and CQB targets.
+// native getRelDir bearings, cached raycasts, predicates and close targets.
 
 private _savedDangerMax = bcombat_danger_max_distance;
 private _savedDegrade = bcombat_degradation_distance;
@@ -101,27 +101,15 @@ _enemy setPosATL [_uPos select 0, (_uPos select 1) - 50, 0]; // Due South
 [[_unit, _enemy] call bcombat_fnc_is_visible_head, "unobstructed VR line of sight should pass is_visible_head"] call BCT_assertTrue;
 [[_unit, _enemy] call bcombat_fnc_is_visible_simple, "unobstructed VR line of sight should pass is_visible_simple"] call BCT_assertTrue;
 
-// 4. CQB bcombat_fnc_targets (nearEntities CAManBase + hoisted distance cap).
+// 4. Close contacts still need a hostile actor.
 _enemy setPosATL [_uPos select 0, (_uPos select 1) + 30, 0];
 _unit setDir 0;
 _unit reveal [_enemy, 4];
 private _knReady = [{ [_unit, _enemy] call bcombat_fnc_knprec < 5 }, 2, 0.05] call BCT_waitUntil;
 [_knReady, "enemy at 30m should achieve knprec < 5 after reveal"] call BCT_assertTrue;
 
-private _cqbTargets = [_unit, 50, [104, 5, 0, 5]] call bcombat_fnc_targets;
-[_enemy in _cqbTargets, "revealed enemy at 30m ahead should be returned by bcombat_fnc_targets"] call BCT_assertTrue;
-[!(_civ in _cqbTargets), "civilian should not be returned by bcombat_fnc_targets"] call BCT_assertTrue;
-
-// A running CQB radar should release its lock when bCombat is disabled.
-private _savedEnable = bcombat_enable;
-_unit setSkill ["general", 1];
-[_unit, _enemy] call bcombat_fnc_try_cqb_radar;
-[(_unit getVariable ["bcombat_cqb_lock", false]), "nearby contact should start the CQB radar"] call BCT_assertTrue;
-sleep 0.1;
-bcombat_enable = false;
-private _cqbEnded = [{ isNil { _unit getVariable "bcombat_cqb_lock" } }, 3, 0.05] call BCT_waitUntil;
-[_cqbEnded, "running CQB radar should stop when bcombat_enable becomes false"] call BCT_assertTrue;
-bcombat_enable = _savedEnable;
+[[_unit,_enemy] call bcombat_fnc_is_enemy,"nearby hostile contact"] call BCT_assertTrue;
+[[_unit,_civ] call bcombat_fnc_is_enemy,"proximity does not make a civilian hostile"] call BCT_assertFalse;
 
 bcombat_danger_max_distance = _savedDangerMax;
 bcombat_degradation_distance = _savedDegrade;

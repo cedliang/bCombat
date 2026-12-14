@@ -238,6 +238,14 @@ bcombat_fnc_is_target_ignored = {
 	(_unit targetKnowledge _target) param [7, false]
 };
 
+// Attribution is permission to veto a directed action, never evidence of a location.
+bcombat_fnc_search_source_allowed = {
+	params ["_unit", "_source"];
+	!isNull _source && { alive _source } && { !captive _source }
+		&& { [_unit, _source] call bcombat_fnc_is_enemy }
+		&& { !([_unit, _source] call bcombat_fnc_is_target_ignored) }
+};
+
 bcombat_fnc_is_friendly = {
 	params [["_unit1", objNull, [objNull]], ["_unit2", objNull, [objNull]]];
 
@@ -264,6 +272,45 @@ bcombat_fnc_in_formation = {
 		&& { [_unit] call bcombat_fnc_is_active }
 		&& { _cmd in ["", "MOVE"] }
 		&& { _planMode in ["DoNotPlanFormation", "FORMATION PLANNED"] }
+};
+
+// Cover is about to borrow a planned MOVE. A personal order can point at
+// the waypoint too, but usually leaves the soldier leading only itself.
+bcombat_fnc_leads_waypoint_move = {
+	params ["_unit", "_planned", "_planMode"];
+
+	if (_planMode != "LEADER PLANNED" || { formLeader _unit != _unit } || { formationLeader _unit != _unit }
+		|| { count formationMembers _unit < 2 } || { [_unit] call bcombat_fnc_is_player_led }) exitWith { false };
+	(group _unit call bcombat_fnc_group_get_waypoint) params ["_goal", "", "_kind"];
+	_kind == "MOVE" && { _planned distance2D _goal < 0.1 }
+};
+
+// Only renew an existing native formation plan. A personal MOVE can have
+// the same command and endpoint, and a waypoint edit can precede replanning.
+bcombat_fnc_can_refresh_formation = {
+	params [["_unit", objNull, [objNull]]];
+
+	if (isNull _unit || { currentCommand _unit != "MOVE" }) exitWith { false };
+	private _leader = leader _unit;
+	if (_unit == _leader || { isNull _leader } || { !local group _unit }
+		|| { vectorMagnitude velocity _leader <= 1 }
+		|| { formLeader _unit != _leader } || { formationLeader _unit != _leader }
+		|| { !isNull assignedTarget _unit } || { !isNull getAttackTarget _unit }
+		|| { (_unit getVariable ["bcombat_suppression_level", 0]) > 25 }) exitWith { false };
+
+	private _slot = expectedDestination _unit;
+	if ((_slot param [1, ""]) != "FORMATION PLANNED" || { _unit distance2D (_slot select 0) <= 20 }) exitWith { false };
+	if (currentCommand _leader != "MOVE") exitWith { false };
+	if (([_unit, _leader] findIf {
+		behaviour _x != "COMBAT" || { getForcedSpeed _x >= 0 } || { !(_x checkAIFeature "AUTOCOMBAT") }
+			|| { !([_x] call bcombat_fnc_is_ai_unit) } || { !([_x] call bcombat_fnc_can_reposition) }
+			|| { !([_x, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act) }
+	}) >= 0) exitWith { false };
+
+	private _plan = expectedDestination _leader;
+	if ((_plan param [1, ""]) != "LEADER PLANNED") exitWith { false };
+	(group _unit call bcombat_fnc_group_get_waypoint) params ["_goal", "_radius", "_kind"];
+	_kind == "MOVE" && { _goal distance2D (_plan select 0) < 3 } && { _leader distance2D _goal > (40 max _radius) }
 };
 
 bcombat_fnc_is_on_foot = {
@@ -354,4 +401,29 @@ bcombat_fnc_hop_order_replaced = {
 	_mode != "DoNotPlan" && { _preDest isNotEqualTo [] } && { _pos isNotEqualTo [] }
 		&& { _pos distance2D _preDest > 2 }
 		&& { _ownMove isEqualTo [] || { _pos distance2D _ownMove > 2 } }
+};
+
+// A background search has no authority to replace even an unsettled MOVE.
+// A real formation follower can still accompany its leader. A DoNotPlan
+// point with no command can be residue from an already completed order.
+bcombat_fnc_search_order_free = {
+	params ["_unit"];
+	if ([_unit] call bcombat_fnc_in_formation) exitWith { true };
+	currentCommand _unit == ""
+		&& { ((expectedDestination _unit) param [1, ""]) in ["", "DoNotPlan"] }
+		// An appended MOVE can reuse the completed index before the leader
+		// reports a command. The group already owns that leader's travel.
+		&& { _unit != leader _unit || { ((group _unit) call bcombat_fnc_group_get_waypoint) select 2 != "MOVE" } }
+};
+
+bcombat_fnc_can_search = {
+	params ["_unit"];
+	[_unit] call bcombat_fnc_is_ai_unit
+		&& { local group _unit }
+		&& { alive leader _unit }
+		&& { !([_unit] call bcombat_fnc_is_player_led) }
+		&& { [_unit] call bcombat_fnc_may_open_fire }
+		&& { [_unit] call bcombat_fnc_search_order_free }
+		&& { [_unit] call bcombat_fnc_can_reposition }
+		&& { [_unit, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act }
 };

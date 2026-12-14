@@ -9,7 +9,7 @@ The maintainer playtested the combined smoke and cover decisions with Direct Cov
 | Order | Decision | State |
 | --- | --- | --- |
 | [P1](#p1) | Smoke, move now or carry on | Merged |
-| [P2](#p2) | What evidence still justifies action after contact changes | Playtest in progress |
+| [P2](#p2) | What evidence still justifies action after contact changes | Merged |
 | [P3](#p3) | Which contact offers a useful response | Planned after P2 |
 | [P4](#p4) | What to do during a halt or lull | Investigation complete · recheck after P3 |
 | [P5](#p5) | Which position and posture work together | Proposed |
@@ -86,19 +86,11 @@ Merged in `ae8da5f` after a positive combined playtest. Defensive smoke requires
 
 ### P2
 
-**What the soldier still knows** · [Candidate record and human handoff](https://github.com/cedliang/bCombat/blob/c4c192626997d7969818e45b014b2ad421cff423/docs/plans/perceived_evidence.md#human-handoff)
+**What the soldier still knows** · [Implementation and playtest](plans/perceived_evidence.md)
 
-Compare `codex/perceived_evidence_impl` at `c4c1926` (tested gameplay and fixtures `6d6039c`) with master `25f808d`. Only the candidate has these changes. A corroborated personal sight permits at most one pursuit to the sampled point. A sound retains its own location. The candidate retires the proximity scan, narrows visible confirmation, protects assignments and restricts recovery. An active MOVE reserves the group leader against voluntary searches even before an individual command appears.
+The maintainer approved the playtested branch at `7ac4152`. A soldier may pursue a lost assignment once per corroborated personal sighting, to the sampled point. A sound retains its own location. Only a precise, still-visible sight can earn scripted confirmation. The proximity scan is gone.
 
-**Playtest in this order.**
-
-1. Start with a group MOVE under pressure. Let contact fade gradually, then separately remove it entirely. Change the route during a pause. Watch each member's sustained travel, protection and response to the new route. In three paired NORMAL missions the mean gain at 75 s fell from 57 to 43 m. All 36 soldiers per build gained another 10 m after complete removal. Gradual relief remains untested.
-2. Give one screened sound as a waypoint activates and again on an established route. The leader kept the route in the forced collision. A second follower could investigate instead. Watch for prolonged separation, obedience to replacement orders and actual rejoin after the scout claim expires.
-3. Lose sight at a corner, turn silently, then briefly return with and without a prior sound. Prior sound helped less on the candidate in some brief openings. Repeat with Confirm Visible Contacts off. Include a blocked first contact and a clear second one. Check native response, assignment changes, a player Stop or Move and a locality handoff. The controlled pursuit win needed an assignment. The unaided corner produced no scripted chase on either build.
-
-**Decision.** Keep the order protections. A retry to the identical group goal defeated later route edits in [controlled trials](https://github.com/cedliang/bCombat/blob/c4c192626997d7969818e45b014b2ad421cff423/docs/plans/perceived_evidence.md#what-accounts-for-the-slower-advance). No separate recovery rewrite is scheduled. Return a reproducible lost order, stranded member, unjustified pursuit or material response regression to the P2 owner on `codex/perceived_evidence_impl`. Isolate it against master before changing policy. Distinguish pre-existing missed alternatives from regressions caused by removing the scan.
-
-Record observations and untested cases in the branch's `docs/plans/perceived_evidence.md`. On approval, integrate the candidate, replace this section with the outcome and a local link to that record, and retain the P3 plan and staged P4 scope.
+An active MOVE reserves the leader against voluntary searches. Followers can refresh formation during a long advance and a leader leaving cover can rejoin the shared route. Preserve later waypoint edits. [Reissuing a point](plans/perceived_evidence.md#what-accounts-for-the-slower-advance) can restore travel while silently taking control from the mission.
 
 ### P3
 

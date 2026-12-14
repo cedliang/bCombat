@@ -27,7 +27,7 @@
    - Any engine state that outlives the script lives in a side record that other modules have to know about (§3).
    - The cover hold is the main case. `bcombat_cover_handoff` is read at 18 sites in 9 files. B3a step 1 moved it onto the owner record; the sites now ask `bcombat_fnc_owner_holds`.
 2. **Many commands are issued outside the task registry.**
-   - Maintenance unstuck and chase, formation tightening, hearing scouts, the CQB and reveal watches, standalone suppressive fire and the initiative handback all issue commands directly (§2.2).
+   - Maintenance unstuck, chase and formation refresh, hearing scouts, standalone suppressive fire and the initiative handback all issue commands directly (§2.2).
    - Each relied on `!has_task` (or `!has_reactive_task`) plus its own list of exceptions. Since B3a step 2 each asks the owner's admission rule (`owner_may_act`), which knows every holder: the running task, the cover hold, a scout and a running burst.
    - `addons/main/AGENTS.md` invariant 4 used to say the handback was the only one. It now names them all.
 3. **Engine resources are each held separately.**
@@ -46,6 +46,8 @@
 
 ### 2.1 Inside the task registry
 
+Ignore orders are rechecked after admission on fire, peek and throw startup, while walking or loading, by the burst owner and before initiative hand-back. Cleanup uses the existing task or burst release path. Issued engine commands may persist.
+
 These commands are issued by a task script or its cleanup. Ownership ends when the script ends, except where the last column says otherwise.
 
 | Site | Task / function | Command | Undone by | Outlives the task? |
@@ -56,37 +58,36 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 | `task.sqf:1133` | `task_move_to_cover` | `doWatch objNull` | — (clears any watch) | — |
 | `task.sqf:1139-1140` | `task_move_to_cover` | `doMove` cover spot, `forceSpeed 20` | arrival `doStop` `:1180`, or `move_to_cover_cleanup` `doStop` `:876`; speed via `task_ai_state` | — |
 | `task.sqf` `bcombat_fnc_cover_travel` (roadmap A4) | `task_move_to_cover` with trigger `contact` at initiative priority | Ordinary owned `doMove` only. No direct hop, travel watch, forced speed or travel stance. Leaves TARGET and AUTOTARGET intact. | Normal arrival `doStop`, bounded hold and rejoin. A change of group, slot, order, attack, mission eligibility or contact releases the claim. A hit, pass or explicit request can promote the existing task to cover priority in place, replace it with the original anchor, or hold the current spot on an owned STOP. Continue updates the threat and trigger without relaunching the walk or adding a sprint. An eligible halt inherits the STOP and records its epoch on hold review. The travel loop never updates the group halt clock. | Same as the ordinary cover claim |
-| `task.sqf` `bcombat_fnc_cover_travel` (roadmap A12) | `task_move_to_cover`, for a soldier whose command reads `ATTACK*` (at the start, after a hop, or when an `ATTACK` arrives during the `doMove`) | `doWatch` the cover spot + `moveTo` cover spot, given again (at most 8 times, 1.5 s apart, not in its first 2 s) when the classifier recommends a replacement retry or after 3 s without headway (9.5 s startup grace for a stationary stall only). Ends on `moveToFailed`, a short completion, or confirmed displacement under a changed plan (§4.10) | arrival `doStop` (buried under the `ATTACK`, §4.9), or `move_to_cover_cleanup` `doStop` (if not completed, and only under the `ATTACK` or no command) + `doWatch objNull`; the `ATTACK` itself is never touched | Same as the `doMove` row (§4.10) |
+| `task.sqf` `bcombat_fnc_cover_travel` (roadmap A12) | `task_move_to_cover`, for a soldier whose command reads `ATTACK*` (at the start, after a hop, or when an `ATTACK` arrives during the `doMove`) | `doWatch` the cover spot + `moveTo` cover spot, given again (at most 8 times, 1.5 s apart, not in its first 2 s) when the classifier recommends a replacement retry or after 3 s without headway (9.5 s startup grace for a stationary stall only). Ends on `moveToFailed`, a short completion, or confirmed displacement under a changed plan (§4.10) | arrival `doStop` (buried under the `ATTACK`, §4.9), or `move_to_cover_cleanup` `doStop` (if not completed, and only under the `ATTACK` or no command) + `doWatch objNull` only if still unassigned. The `ATTACK` itself is never touched | Same as the `doMove` row (§4.10) |
 | [task.sqf](../addons/main/lib/task.sqf) → [hop.sqf](../addons/main/lib/hop.sqf) | `task_move_to_cover` owns the whole short move, first leg of a longer move or last metres of an engine walk. `hop_start` rechecks eligibility before taking control. A runner keeps engine travel if the turn would leave the lane or there is at most one second of travel left. | `bcombat_hop_ai_state` temporarily disables enabled MOVE, PATH, TARGET and AUTOTARGET. `forceSpeed 20` only if uncapped. `setUnitPosWeak` and `bcombat_stance` track the gait through `hopStance`. | `hop_end` holds MOVE and PATH off for 0.35–0.75 s during normal braking to prevent a jump back onto a stale path. `hop_order_replaced` checks in flight and again just before hand-back. A new order releases the claim. Otherwise `_hopOnEnd` can issue the arrival `doStop` or continue through `cover_travel` with `doMove` or `moveTo` before the snapshot is restored. Short follow-on legs keep crouch. Cover cleanup releases the stance or passes crouch to active suppression. | No. `hop_stop` finalises immediately on cleanup or locality loss. The departing machine retains its snapshot until ownership returns. |
 | [hop.sqf](../addons/main/lib/hop.sqf) | `hop_start` and `hop_tick` call `hop_steer` and `hop_play` unscheduled. `AnimDone` chains the active run. | `playMoveNow` blends into the chosen run. `playMove` continues a matching stride. `setDir` corrects a projected miss. The turn advances from the last requested heading through the initial blend. When `hop_check` sees the requested run, steering resumes from actual heading. Rates are 300°/s from rest and 170°/s moving, with a 12° maximum step. The last diagonal step through a corner keeps its own heading. Once running, steering stops within 1 m of the corner or 1.2 m of the goal. | `hop_end` removes `AnimDone`, brakes with `playMoveNow` when the body is still available, and removes the per-frame handler when finished. The movement owner, suppression and peek cleanup defer to `hop_active`. | No |
 | `task.sqf:1180` | `task_move_to_cover` (arrival) | `doStop` (the **hold**) | `task_rejoin` `:818/821/840` (`doFollow` anchor, `doMove` prior move, or `doFollow` leader). Since B3a commit 4, a new order from anyone else ends the hold without a command (§4.1) | **Yes**, through `bcombat_cover_handoff` (§3) |
-| `task.sqf:1195` | `task_move_to_cover` (arrival) | `doWatch` perceived threat position | nothing | **Yes** (watch residue) |
+| `task.sqf` | `task_move_to_cover` (arrival) | `doWatch` perceived threat position only if unassigned and the actor is not ignored | nothing | **Yes** (watch residue) |
 | `task.sqf:916` | `task_fire` | `disableAI AUTOTARGET` | `task_fire_cleanup` `:747` | No |
-| `task.sqf:559-560, 573-574` | `task_fire_engage` | `glanceAt`/`doWatch` enemy | `lof_cancel_fire_order` (`geometry.sqf:509`), only when the cleanup finds a blocked or no-longer-permitted direct order (`task.sqf:735-737`) | Usually yes (watch residue) |
+| `task.sqf` | `task_fire_engage` | `glanceAt`/`doWatch` enemy | `lof_cancel_fire_order` (`geometry.sqf`) on a blocked or no-longer-permitted order. Spares a different assignment | Usually yes (watch residue) |
 | `task.sqf:589` | `task_fire_engage` | `doTarget` enemy | as above | Usually yes (the engine's own target) |
 | `task.sqf:633-634` | `task_fire_engage` (fire pause; for a soldier on the move, whether and how long is `bcombat_fnc_fire_pause_kind`, roadmap C1) | `disableAI TARGET` (overwatch only) + `forceSpeed 0` via `bcombat_stop_ai_state` | `task_fire_cleanup` `:742-745`, `task_fire_try_sidestep` `:400-406`, `stop_clear` | No |
 | `task.sqf:646` | `task_fire_engage` | `doFire` | engine | — |
-| `task.sqf:681` | `task_fire_engage` (sight lost) | `doWatch` perceived position | nothing | Yes (watch residue) |
+| `task.sqf` | `task_fire_engage` (sight lost) | `doWatch` perceived position only while unassigned | nothing | Yes (watch residue) |
 | `task.sqf:341` | `task_fire_update_peek` (T6) | `setUnitPosWeak` peek stance + `bcombat_peek_stance` | `peek_clear` (`suppression.sqf:1500`), called from `task_fire_cleanup` `:740` | No |
 | `task.sqf:427, 492` | `task_fire_try_sidestep` / `step_sidestep` (T7) | `doMove` sidestep spot | `task_fire_sidestep_release_move` `:346-369` (`doFollow` anchor or self) | No. Note that the LOF PFH also starts a sidestep (`suppression.sqf:1374`), from outside the task script |
 | `task.sqf:1236-1237` | `task_throw` | `disableAI TARGET, AUTOTARGET, FSM` + `forceSpeed 0` | `task_throw_cleanup` `:897` | No |
-| `task_throw` (`task.sqf`) | `task_throw` | `selectThrowable` magazine, `doWatch` the fixed perceived point for smoke only when unassigned, or the target for frag, one `setDir`, `forceWeaponFire` on the throw muzzle (no weapon swap, F1) | `task_throw_cleanup` (selects the primary only if the Throw weapon is somehow held) | Watch and throwable selection may persist. Smoke checks the current task, order, fire permission, inventory, personal sight and safety before launch and issue. Only a matching local FiredMan consumes cooldowns. An issued override can survive cleanup for up to two seconds on that owner. |
+| `task_throw` (`task.sqf`) | `task_throw` | `selectThrowable` magazine, `doWatch` the fixed perceived point for smoke only when unassigned, or the target for frag, one `setDir`, `forceWeaponFire` on the throw muzzle (no weapon swap, F1) | `task_throw_cleanup` (selects the primary only if the Throw weapon is somehow held) | Watch and throwable selection may persist. Both recheck ignore. Smoke checks the current task, order, fire permission, inventory, personal sight and safety before launch and issue. Only a matching local FiredMan consumes cooldowns. An issued override can survive cleanup for up to two seconds on that owner. |
 | `task.sqf:1356, 1360` | `task_peek` (E6) | `setUnitPosWeak` + `bcombat_stance`, `doMove` peek spot | `task_peek_stop_walk` `:1285-1299`, `task_peek_cleanup` `:1325` | No |
-| `task.sqf:1393` | `task_peek` | `doWatch` threat anchor | `task_peek_cleanup` `:1313` | No |
+| `task.sqf` | `task_peek` | `doWatch` threat anchor only while unassigned | `task_peek_cleanup` clears only while still unassigned | No |
 
 ### 2.2 Outside the task registry (side systems)
 
 | Site | Function (caller) | Command | Gate against tasks | Released by |
 | --- | --- | --- | --- | --- |
-| `maintenance.sqf:63-74` | `unstuck_unit` (maintenance tick) | `doFollow` squadmate or formation leader, `doMove` waypoint destination | owner: background, `"move"`; formation leader only, `!is_command_busy`; skipped in the tick that released a cover hold, so the hand-back's `doMove` is not taken for a stuck soldier (C5) | nothing (hands the engine a new order) |
-| `movement.sqf:156-161` | `move_team` (from `try_chase_target`, `maintenance.sqf:116`) | `doMove` leader to the perceived enemy, `doFollow` followers | chase and followers: owner: background, `"move"` | nothing |
+| `maintenance.sqf` | `unstuck_unit` (maintenance tick) | `doFollow` squadmate or formation leader, `doMove` waypoint destination | owner: background, `"move"`; local AI-led formation leader with empty command and LEADER PLANNED only. No retry on a live MOVE or residue in DoNotPlan; skipped in the tick that released a cover hold, so the hand-back's `doMove` is not taken for a stuck soldier (C5) | nothing (hands the engine a new order) |
+| `maintenance.sqf` | `try_refresh_formation` after `fast_move` | `doFollow` the same native group leader, follower only | Background move admission for both local AI. COMBAT and MOVE, no forced speed or control lock. Both native follower leader queries agree, FORMATION PLANNED over 20 m away, no target and suppression ≤25. Leader speed >1 m/s and LEADER PLANNED within 3 m of a current MOVE beyond 40 m and its radius. Skip the follower's cover hand-back pass. | No claim or later release. Recheck and issue unscheduled, once per eligible maintenance pass. Never refresh the leader. |
+| `movement.sqf` | `move_team` from `try_chase_target` | `doMove` initiator, `doFollow` formation followers | Background move admission, local AI group, group and unit modes, no competing order, assignment and strict order check. A current MOVE waypoint reserves the group leader even before the individual command appears. Requires three quiet seconds since the soldier last fired. Recheck formation and order after the initiator command. Skip a sweep that handed back cover. | Consume the matching dated observation before the single command. No claim or recall. |
 | ~~`movement.sqf:59-60`~~ | ~~`fall_into_formation`~~ *(removed on `combat_mode_consolidation`)* | ~~`doWatch objNull`, `doFollow`~~ | — | — |
 | `movement.sqf:87` | `fast_move` (`try_combat_actions`) | `setUnitPosWeak "AUTO"` (ends an expired suppression prone) | owner: background, `"stance"`; its caller skips holds | — (it is itself a release) |
-| `hearing.sqf:142` | `investigate` (`soundalert`, from the hearing event) | `doMove` scout to the heard position | owner: background, `"move"`; `!is_command_busy` | nothing. Holds the soldier's movement for 20 s by time: `bcombat_investigate_until`, since B3a step 2 the owner record's `"scout"` entry, which the admission rule and initiative read. *Confirmed (probe)*: a subordinate returns to formation by itself after a `doMove` completes |
-| `cqb.sqf:48-49` | `bcombat_fnc_cqb` (spawned per-unit loop) | `reveal [x, 4]`, `glanceAt` | owner: reaction, `"watch"` (was `!has_reactive_task`) | — |
-| `cqb.sqf:87-88` | `bcombat_fnc_cqb` | `glanceAt`/`doWatch` nearest visible enemy | owner: background, `"watch"` (was `!has_task`; reverted from `!has_reactive_task` in E6, because it cut the duel subject's fire) | nothing |
-| `geometry.sqf:219-236` | `bcombat_fnc_reveal` (danger queue, hearing, incoming fire) | `reveal`, `glanceAt`, `doWatch` (only outside COMBAT/STEALTH) | owner: background, `"watch"`, for the watch only | nothing |
-| `suppression.sqf:1468-1478` | `bcombat_fnc_suppress`, standalone from `react_return_fire` `:374` (also called inside `task_fire_engage`) | `doTarget` or `doWatch` target, `suppressFor` | owner: reaction, `"fire"` (no reactive task, no burst running), then `task_yield_initiative` | `suppressFor 0` via `lof_retire_suppress` (`geometry.sqf:461`), from the burst PFH or the LOF PFH. The `doTarget`/`doWatch` is released only by the LOF post-task path (`suppression.sqf:1292-1316`) |
+| `hearing.sqf` | `investigate` (`soundalert`, from the hearing event) | `doMove` scout to the heard position | Background move admission, search order, mode, leash and attributed source revalidated at dispatch. A leader on a MOVE waypoint may send free members but cannot volunteer. Ignored actors cannot send a scout | nothing. Holds the soldier's movement for 20 s by time: `bcombat_investigate_until`, since B3a step 2 the owner record's `"scout"` entry, which the admission rule and initiative read. *Confirmed (probe)*: a subordinate returns to formation by itself after a `doMove` completes |
+| `geometry.sqf` | `bcombat_fnc_reveal`, visual danger callback | `reveal` only while the precise personal sight precedes both knowledge flags | Local eligible observer, hostile report and actor, no ignore, fresh timestamp, clear VIEW, light, angle and range | No watch, no claim |
+| `suppression.sqf` | `bcombat_fnc_suppress`, standalone from `react_return_fire` `:374` (also called inside `task_fire_engage`) | `doTarget` or `doWatch` only while unassigned, `suppressFor` | owner: reaction, `"fire"` (no reactive task, no burst running), then `task_yield_initiative` | `suppressFor 0` via `lof_retire_suppress` (`geometry.sqf:461`), from the burst PFH or the LOF PFH. The `doTarget`/`doWatch` is released only by the LOF post-task path (`suppression.sqf:1292-1316`) |
 | `suppression.sqf:1387` | LOF PFH | `suppressFor` (re-arm after an inhibit) | runs only for a unit with a LOF watch | as above |
 | `geometry.sqf:480` | `lof_inhibit_set` (fire task, LOF PFH, sidestep) | `disableAI FIREWEAPON` via `bcombat_lof_ai_state` | — | `lof_inhibit_clear` `:496`: from the LOF PFH (including a post-task hold of up to 6 s), `lof_watch_stop`, or the maintenance self-heal (`maintenance.sqf:188-200`) |
 | `suppression.sqf:677, 727-729` | `suppression_step` | `playMoveNow` prone, evasive rolls | rolls: `can_reposition`, no handoff, not moving to cover | — (animation) |
@@ -102,19 +103,23 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 
 | Resource | Writers | Shared release mechanism | Notes |
 | --- | --- | --- | --- |
-| **Movement order** (`doMove`/`doStop`/`doFollow`) | cover, sidestep and peek tasks; `task_rejoin`; unstuck; chase; formation tightening; hearing scouts; `stop_clear` overwatch exit | none. Each task stops its own walk; the cover hold relies on the handoff record (since B3a step 1, the `"move"` claim in the owner record) | Ownership is inferred from `currentCommand`/`expectedDestination` (`task_cover_order_intact`, `task.sqf:849-857`; now `owner_move_intact`). bCombat cannot tell its own `STOP` from a mission's (§4.1) |
+| **Movement order** (`doMove`/`doStop`/`doFollow`) | cover, sidestep and peek tasks; `task_rejoin`; unstuck, chase, formation refresh, hearing scouts, `stop_clear` overwatch exit | none. Each task stops its own walk; the cover hold relies on the handoff record (since B3a step 1, the `"move"` claim in the owner record) | Ownership is inferred from `currentCommand`/`expectedDestination` (`task_cover_order_intact`, `task.sqf:849-857`; now `owner_move_intact`). bCombat cannot tell its own `STOP` from a mission's (§4.1) |
 | **Forced speed** | fire pause, throw, cover sprint, direct hop, vanilla `Stop_to_fire` | `save_ai_state`/`restore_ai_state` with `bcombat_task_ai_state`, `bcombat_stop_ai_state`, `bcombat_lof_ai_state` and `bcombat_hop_ai_state` | Restores only if the speed is still the value bCombat set (`unit.sqf:30`). The danger-FSM fallback bypasses this |
 | **AI features** (`TARGET`, `AUTOTARGET`, `FSM`, `FIREWEAPON`, plus `MOVE` and `PATH` for a direct hop) | cover, fire, throw, fire pause, LOF inhibit, direct hop | same keys | Never disables a feature the mission already disabled. Locality loss keeps the snapshot on the departing machine, and it is restored if locality comes back (`unit.sqf:149-163`) |
 | **Engine target** (`doTarget`) | fire engage, standalone suppress, initiative handback | `lof_cancel_fire_order` (some paths) | Last writer wins |
-| **Watch direction** (`doWatch`/`glanceAt`/`lookAt`/`setDir`) | cover move (clear) and arrival, fire engage, sight loss, throw, peek, CQB, reveal, standalone suppress, formation tightening (clear) | none | Last writer wins; most writers never clear it. The checkpoint TL;DR lists `doWatch objNull` blindness as a self-inflicted stall |
+| **Watch direction** (`doWatch`/`glanceAt`/`lookAt`/`setDir`) | cover move (clear) and arrival, fire engage, sight loss, throw, peek, standalone suppress | none | Last writer wins; most writers never clear it. The checkpoint TL;DR lists `doWatch objNull` blindness as a self-inflicted stall |
 | **Fire** (`doFire`, `suppressFor`, `forceWeaponFire`) | fire engage, standalone and task suppress, LOF re-arm, throw | `bcombat_suppress_burst` + `bcombat_lof_suppress_until`, the burst PFH and the LOF PFH | Never cancels a `suppressFor` that a mission issued |
 | **Stance** (`setUnitPosWeak`, `playMoveNow`) | cover move, T6 peek, E6 peek walk, suppression step and refresh, `peek_clear`, `fast_move`, evasive posture | the variable `bcombat_stance` (20 sites) acts as an ownership tag: a writer releases to `AUTO` only if the tag still holds its value | Writers also consult `bcombat_cover_pos`, `bcombat_peek_stance` and `bcombat_evasive_cover` to defer to each other |
 | **Cover spot reservation** | evasive cover (TTL 25/45 s), E6 peek (12 s) | `cover_blacklist_release` (`cover.sqf:147`) on rejoin, preemption, early exit and locality loss | Group-level, read-modify-write inside `isNil` |
 | **Group behaviour** | danger, sound alert, ambush | — | Escalation only, guarded by `group_can_escalate` |
 | **Skills** | suppression composition | snapshot baseline (`bcombat_skill_orig`, published) | |
-| **Knowledge** (`reveal`) | reveal, CQB | — | Not a claim. Audit under D4 |
+| **Knowledge** (`reveal`) | Visible contact confirmation | — | Engine-owned and potentially shared |
 
 ---
+
+## Local observation
+
+Maintenance and committed fire sight checks can record one qualified sight on the observing owner. `bcombat_last_sight` holds the actor, group, personal sight time, a copy of the raw ASL point, reported error and consumption flag. Order, group, eligibility or focus loss invalidates the opportunity. Locality loss and death discard it. Local setup and gain fence off earlier timestamps. This state owns no commands or resources and never transfers.
 
 ## 3. Claims that outlive their task
 
@@ -183,15 +188,14 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 - This is the acceptance test the B3 discussion proposed. It already passes, so B3a must keep it passing.
 - Since §4.1's fix the hold ends at the `doMove` itself ("new order") rather than at the next rejoin. `test_ownership` O3 checks that the soldier still walks to the mission's destination.
 
-### 4.4 Watch residue — *by reading*
+### 4.4 Watch residue
 
-- Six writers leave a `doWatch` behind when their activity ends:
+- Four writers leave a `doWatch` behind when their activity ends:
   - cover arrival
   - fire engage on sight loss
   - throw
-  - CQB
-  - reveal outside COMBAT
   - standalone suppression
+- Position watches and even clearing a watch can immediately drop an assignment (dedicated VR). Cover arrival, fire fallback, smoke and standalone suppression now omit a position watch when assigned. A frag throw retains its object watch. Fire cancellation spares a different assignment. The travel commands used to execute cover still control their own watch.
 - Nothing releases them except the next writer. *Verify*: how long an engine `doWatch` on a position persists, and whether it overrides formation watch sectors.
 - Low risk, but it is the kind of residue a claim model would make visible.
 
@@ -243,9 +247,13 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
   - else the group leader while it is not in `STOP` and holds no cover;
   - a leader follows itself.
 
-  With nobody free to follow, the soldier's prior move is resumed if there is one. Otherwise the hold stands (*retained*, "squad stopped"), and the maintenance tick hands back once the squad moves again.
+  With nobody free to follow, the soldier's prior personal move is resumed if there is one. Otherwise the hold stands (*retained*, "squad stopped"), and the maintenance tick hands back once the squad moves again.
 - **Follow-up (December 2026, Zeus waypointless playtest)**: the four non-cover `doFollow` callers (`bcombat_fnc_stop_clear` in `movement.sqf`, `bcombat_fnc_unstuck_unit` in `maintenance.sqf`, `bcombat_fnc_fall_into_formation` in `movement.sqf`, and `bcombat_fnc_task_fire_sidestep_release_move` in `task.sqf`) still called `doFollow` without checking if the target was in `STOP` (confirmed in VR: `stop_clear` onto a stopped leader immediately flipped the subordinate into `STOP (source unknown)` and stranded it after the leader moved on). All four now route through `bcombat_fnc_cover_handback_target` (or skip stopped/cover-holding squadmates in `unstuck_unit`), and `debug.sqf` labels any `STOP` while bCombat still holds the `"move"` claim (e.g. a preempted halt walk during `task_fire`) `"cover move ended"` instead of `"source unknown"`. Covered by `test_cover_hold` H14a.
 - **Verified**: probe 1 on the fix (6 copies, 24 squad fights) left no soldier in `STOP`. `test_cover_hold` H13 and H14a cover both cover hand-backs and non-cover `doFollow` sites.
+
+**Shared routes after cover.** At the first cover claim, `bcombat_fnc_leads_waypoint_move` checks whether the AI soldier led others on the active MOVE waypoint. The cover record stores `routeGroup` alongside the prior move for that case. A second cover walk inherits it while retaining that move. An anchor replacing the move clears it. Releasing the move claim removes it and locality loss drops the entire record. The stored point still governs hold timing.
+
+At the existing unscheduled release, `bcombat_fnc_task_rejoin` issues `doFollow` self for a shared route in the same AI-led group. This also lets an acting leader rejoin while the original leader is stopped. After a group change or player takeover, the usual free-leader and stopped-squad checks apply. Never replay the old group's coordinates. Visible replacement orders retain precedence. The [controlled trials](plans/perceived_evidence.md#cover-release-and-the-group-route) document the ambiguity of identical scripted team orders and of new orders hidden under ATTACK. The latter remains open. See `test_cover_route` and `bench_cover_route`.
 
 ### 4.9 Engine `ATTACK` stacks on top of `doStop` without clearing it — *confirmed (probe)*, ✅ fixed
 
@@ -272,16 +280,15 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 - **The side systems to route through the owner next** are the rows of §2.2 that issue movement or target commands (*done in B3a step 2*, through `owner_may_act`):
   - unstuck
   - chase/team move
-  - formation tightening
+  - formation refresh on the existing leader
   - hearing scouts
-  - CQB watch
   - standalone suppression
   - handback
 
-  Step 2 also routed the `reveal` watch (`"watch"`) and fast move (`"stance"`).
+  Step 2 also routed fast move (`"stance"`). The reveal watch has since been removed.
 - **The rest of §2.2 stays outside the owner by design** (*decided in B3a step 2*). None of these rows starts an action that another bCombat action could be in the way of:
   - the vanilla FSM fallback (`danger_signal_enemy`, `Stop_to_fire`), which runs only for units bCombat is not handling
-  - knowledge: `reveal` itself (the glance and watch that follow it ask the owner, above)
+  - knowledge from `reveal` (no glance or watch)
   - group escalation (`setBehaviour`), behind `group_can_escalate`
   - skills (`suppression_apply_skills`) and unit setup (`unit_setup_local`)
   - the LOF inhibit, a safety veto that never starts an action and has its own release paths, and the LOF PFH's re-arm of a running burst, which the owner reads as holding `"fire"`

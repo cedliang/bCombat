@@ -76,7 +76,7 @@ bcombat_fnc_initiative_target = {
 	// The engine's own attack target is the soldier's current focus. Fall back to the nearest known enemy.
 	private _target = getAttackTarget _unit;
 	if (isNull _target || { !alive _target } || { !([_unit, _target] call bcombat_fnc_is_enemy) }) then { _target = _enemy; };
-	if (isNull _target || { !alive _target }) exitWith { objNull };
+	if (isNull _target || { !alive _target } || { [_unit, _target] call bcombat_fnc_is_target_ignored }) exitWith { objNull };
 
 	([_unit, _target] call bcombat_fnc_get_target_knowledge) params ["_known", "_age"];
 	if (!_known || { _age < 0 } || { _age >= bcombat_initiative_memory_seconds }) exitWith { objNull };
@@ -256,7 +256,8 @@ bcombat_fnc_initiative_try = {
 	// after an attempt that drew no contact, and only where the mission lets the group attack. This bare
 	// doTarget is issued outside a task, after asking the owner (addons/main/AGENTS.md invariant 4,
 	// docs/command_ownership.md): it starts no bCombat movement and leaves nothing to restore.
-	if (_fails >= 1 && { [_unit, _engineAttack] call bcombat_fnc_initiative_can_handback }) exitWith {
+	if (_fails >= 1 && { [_unit, _engineAttack] call bcombat_fnc_initiative_can_handback }
+		&& { !([_unit, _target] call bcombat_fnc_is_target_ignored) }) exitWith {
 		_unit doTarget _target;
 		_state set [2, "handback"];
 		[{ format ["initiative handback unit=%1 target=%2", _unit, _target] }, 6] call bcombat_fnc_debug;

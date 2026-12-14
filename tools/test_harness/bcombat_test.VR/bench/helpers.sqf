@@ -21,19 +21,11 @@ BCB_countForeignEvent = {
 
 BCB_beginIsolationCheck = {
 	BCB_foreignEvents = createHashMapFromArray [["hearing", 0], ["assignedTarget", 0], ["suppressed", 0], ["hit", 0]];
-	// Observe the actual recipients of the mod's sound alert before forwarding the
-	// original call. The dynamic marker excludes reveals from other code paths.
-	BCB_originalSoundAlert = bcombat_fnc_soundalert;
-	BCB_originalReveal = bcombat_fnc_reveal;
-	bcombat_fnc_soundalert = {
-		private _bcbSoundAlert = true;
-		_this call BCB_originalSoundAlert
-	};
-	bcombat_fnc_reveal = {
-		if (!isNil "_bcbSoundAlert") then {
-			[_this select 0, _this select 1, "hearing"] call BCB_countForeignEvent;
-		};
-		_this call BCB_originalReveal
+	// Count actual listeners independently of any optional knowledge writes.
+	BCB_originalHearing = bcombat_fnc_hearing_leader;
+	bcombat_fnc_hearing_leader = {
+		[_this select 0, _this select 1, "hearing"] call BCB_countForeignEvent;
+		_this call BCB_originalHearing
 	};
 };
 
@@ -56,10 +48,8 @@ BCB_sampleTrialTargets = {
 
 BCB_endIsolationCheck = {
 	params ["_name"];
-	bcombat_fnc_soundalert = BCB_originalSoundAlert;
-	bcombat_fnc_reveal = BCB_originalReveal;
-	BCB_originalSoundAlert = nil;
-	BCB_originalReveal = nil;
+	bcombat_fnc_hearing_leader = BCB_originalHearing;
+	BCB_originalHearing = nil;
 	private _counts = format ["%1 %2 hearing=%3 assignedTarget=%4 suppressed=%5 hit=%6",
 		BCT_currentTest, _name, BCB_foreignEvents get "hearing", BCB_foreignEvents get "assignedTarget",
 		BCB_foreignEvents get "suppressed", BCB_foreignEvents get "hit"];

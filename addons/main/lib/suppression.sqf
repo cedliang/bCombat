@@ -506,10 +506,6 @@ bcombat_fnc_bullet_incoming = {
 		[_unit, _shooter, true] call bcombat_fnc_react_safe_ambush;
 		if (_penalty > 5) then { [_unit, _shooter] call bcombat_fnc_danger; };
 
-		if (!_isSilenced) then {
-			[_unit, _shooter] call bcombat_fnc_reveal;
-		};
-
 		[_unit, _shooter, _proximity, _dist, _ang, _suppressed, _visible, _speed, _isSilenced, _evidence] call bcombat_fnc_bullet_react;
 	} else {
 		private _win = _unit getVariable ["bcombat_bullet_last_window", []];
@@ -1082,6 +1078,7 @@ bcombat_fnc_suppress_burst_owned = {
 	if (
 		!bcombat_allow_suppressive_fire
 		|| { isNull _enemy }
+		|| { [_unit, _enemy] call bcombat_fnc_is_target_ignored }
 		|| { !alive _enemy }
 		|| { !([_unit] call bcombat_fnc_is_ai_unit) }
 		|| { !canFire _unit }
@@ -1488,14 +1485,16 @@ bcombat_fnc_suppress = {
 		false
 	};
 
-	if (_visible) then {
-		if (isNull _assigned && { [_unit] call bcombat_fnc_can_auto_target }) then {
+	// A matching assignment already supplies focus. A position watch would
+	// erase it. Recheck after the safety probes in case an order changed.
+	_assigned = assignedTarget _unit;
+	if ((!isNull _assigned && { _assigned != _enemy }) || { [_unit, _enemy] call bcombat_fnc_is_target_ignored }) exitWith { false };
+	if (isNull _assigned) then {
+		if (_visible && { [_unit] call bcombat_fnc_can_auto_target }) then {
 			_unit doTarget _enemy;
 		} else {
-			if (isNull _assigned) then { _unit doWatch (ASLToAGL _targetASL); };
+			_unit doWatch (ASLToAGL _targetASL);
 		};
-	} else {
-		_unit doWatch (ASLToAGL _targetASL);
 	};
 
 	private _endTime = time + _duration;

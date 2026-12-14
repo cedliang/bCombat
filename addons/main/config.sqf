@@ -32,7 +32,7 @@ private _catCoreAdv = ["bCombat Advanced", "Core & Performance"];
 [
 	"bcombat_degradation_distance",
 	"SLIDER",
-	["Detail LOD Distance (m)", "Distance from the nearest player within which full bCombat features (cover search, CQB radar, hearing relays, grenade velocity tuning) run. Beyond this range AI fall back to lighter checks. Set to -1 to run full detail everywhere."],
+	["Detail LOD Distance (m)", "Distance from the nearest player within which full bCombat features (cover search, hearing relays, grenade velocity tuning) run. Beyond this range AI fall back to lighter checks. Set to -1 to run full detail everywhere."],
 	_catCoreAdv,
 	[-1, 5000, 1250, 0],
 	1,
@@ -85,7 +85,7 @@ private _catCoreAdv = ["bCombat Advanced", "Core & Performance"];
 [
 	"bcombat_features_clock",
 	"SLIDER",
-	["Maintenance Tick Interval (s)", "Seconds between background maintenance ticks (cover rejoin, pursuit, CQB radar, halt cover, lull initiative, and player-position cache refresh)."],
+	["Maintenance Tick Interval (s)", "Seconds between background maintenance ticks (cover rejoin, pursuit, formation refresh while the leader moves, halt cover, lull initiative and player-position cache refresh)."],
 	_catCoreAdv,
 	[0.5, 10, 3, 1],
 	1,
@@ -312,7 +312,7 @@ private _catTargetingAdv = ["bCombat Advanced", "Targeting, Pursuit & Initiative
 [
 	"bcombat_allow_pursuit",
 	"CHECKBOX",
-	["Pursue Hidden Targets (AI Squads)", "Allow AI-led soldiers whose assigned target has broken line of sight to advance (doMove) toward its last perceived position, bringing free formation followers along. Runs in YELLOW and RED (blocked in GREEN/BLUE hold fire and on HOLD/GUARD/SENTRY waypoints). Independent of Auto-Targeting."],
+	["Pursue Hidden Targets (AI Squads)", "After three seconds without firing, allow one advance per recent personal sighting of a lost assigned target. Free formation followers can accompany the soldier. Individual orders take precedence. A group leader cannot start a pursuit while a MOVE waypoint is active. Runs in YELLOW and RED (blocked in GREEN/BLUE hold fire and on HOLD/GUARD/SENTRY waypoints). Independent of Auto-Targeting."],
 	_catTargeting,
 	true,
 	1
@@ -675,7 +675,7 @@ private _catAwarenessAdv = ["bCombat Advanced", "Awareness & Hearing"];
 [
 	"bcombat_allow_investigate",
 	"CHECKBOX",
-	["Investigate Heard Gunfire", "Allow alerted AI group leaders to dispatch up to 2 scouts (doMove) toward heard gunfire or explosions when the shooter is not visible. Respects HOLD/GUARD/SENTRY waypoints, GREEN/BLUE hold fire, and Waypointless Pursuit & Investigation."],
+	["Investigate Heard Gunfire", "Allow AI leaders to send up to two free scouts toward a sound, with uncertainty around the event position. Ignored sources and soldiers under movement orders are excluded. Leaders on active MOVE waypoints can still send free members. Respects HOLD/GUARD/SENTRY waypoints, GREEN/BLUE hold fire, and Waypointless Pursuit & Investigation."],
 	_catAwareness,
 	true,
 	1
@@ -693,54 +693,10 @@ private _catAwarenessAdv = ["bCombat Advanced", "Awareness & Hearing"];
 [
 	"bcombat_allow_reveal",
 	"CHECKBOX",
-	["Enhanced Threat Reveal", "Incrementally boost AI knowsAbout on heard, incoming-fire, or close-range threats. Faster reveals also let Arma's own engine react sooner (including ATTACK in RED squads)."],
+	["Confirm Visible Contacts", "On a visual danger event, confirm an accurately seen enemy while Arma is still registering the contact. Requires a fresh personal sighting and current visibility. Can share the contact with the group."],
 	_catAwareness,
 	true,
 	1
-] call CBA_fnc_addSetting;
-
-[
-	"bcombat_allow_cqb_radar",
-	"CHECKBOX",
-	["CQB Awareness Radar", "Periodic short-range scan for nearby visible threats in AI-led COMBAT squads so soldiers turn and react faster in close quarters (disable for very high AI counts)."],
-	_catAwareness,
-	true,
-	1
-] call CBA_fnc_addSetting;
-
-[
-	"bcombat_cqb_radar_max_distance",
-	"SLIDER",
-	["CQB Radar Max Distance (m)", "Distance threshold under which the CQB Awareness Radar activates."],
-	_catAwarenessAdv,
-	[0, 300, 75, 0],
-	1
-] call CBA_fnc_addSetting;
-
-[
-	"bcombat_cqb_radar_clock_min",
-	"SLIDER",
-	["CQB Radar Min Interval (s)", "Shortest polling interval for the CQB Awareness Radar loop."],
-	_catAwarenessAdv,
-	[0.1, 10, 0.5, 2],
-	1,
-	{
-		params ["_value"];
-		bcombat_cqb_radar_clock set [0, _value];
-	}
-] call CBA_fnc_addSetting;
-
-[
-	"bcombat_cqb_radar_clock_max",
-	"SLIDER",
-	["CQB Radar Max Interval (s)", "Longest polling interval for the CQB Awareness Radar loop."],
-	_catAwarenessAdv,
-	[0.1, 10, 2, 2],
-	1,
-	{
-		params ["_value"];
-		bcombat_cqb_radar_clock set [1, _value];
-	}
 ] call CBA_fnc_addSetting;
 
 // -----------------------

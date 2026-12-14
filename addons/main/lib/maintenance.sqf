@@ -1,12 +1,17 @@
 // ----------------------------------------
 // bCombat Tactical Maintenance Loop
 // ----------------------------------------
-// Periodic AI unstuck, formation, CQB radar, and stance/target maintenance helpers.
-// The 3s maintenance tick remains ungated by bcombat_fnc_is_in_detail_range
-// (only spawning CQB radar threads is gated on detail range).
+// Periodic AI unstuck, formation and stance/target maintenance helpers.
+// The 3s maintenance tick remains ungated by bcombat_fnc_is_in_detail_range.
 
 bcombat_fnc_unstuck_unit = {
+	if (canSuspend) exitWith { [bcombat_fnc_unstuck_unit, _this] call CBA_fnc_directCall };
 	params ["_unit"];
+
+	// A fresh mission MOVE can be motionless with the previous point still
+	// readable. Neither that nor a stalled chase gives us the order to retry.
+	if (currentCommand _unit != "" || { !([_unit] call bcombat_fnc_is_ai_unit) }
+		|| { !local group _unit } || { [_unit] call bcombat_fnc_is_player_led }) exitWith {};
 
 	if (
 		[_unit] call bcombat_fnc_can_reposition
@@ -23,7 +28,9 @@ bcombat_fnc_unstuck_unit = {
 
 			private _destPos = _expDest select 0;
 			private _destMode = _expDest select 1;
-			if !(_destMode in ["LEADER PLANNED", "DoNotPlan"]) exitWith {};
+			// A DoNotPlan point survives cancellation. Never replay it or
+			// follow another soldier on the strength of that residue.
+			if (_destMode != "LEADER PLANNED") exitWith {};
 
 			private _destDist = _unit distance _destPos;
 			if (_destDist > 25) then {
@@ -53,6 +60,7 @@ bcombat_fnc_unstuck_unit = {
 									if (
 										_distUnit > 0
 										&& { _distUnit < 25 }
+										&& { (_x distance _p2) < 100000 }
 										&& { (_x distance _p2) / _distUnit >= 3 }
 									) then {
 										_follow = _x;
@@ -90,59 +98,60 @@ bcombat_fnc_can_chase_pos = {
 		&& { (_wp select 3) || { _unit distance2D _pos <= (bcombat_targeting_max_distance select (combatMode _unit == "RED")) } }
 };
 
-bcombat_fnc_try_chase_target = {
-	params ["_unit", "_enemy"];
-
-	if (
-		bcombat_allow_pursuit
-		&& { [_unit] call bcombat_fnc_can_reposition }
-		&& { canFire _unit }
-		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
-		&& { random 100 > (_unit getVariable ["bcombat_suppression_level", 0]) }
-		&& { damage _unit < 0.5 }
-		&& { [_unit, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act }
-		&& { !([_unit] call bcombat_fnc_is_command_busy) }
-	) then {
-		private _target = assignedTarget _unit;
-
-		if (
-			!isNull _target
-			&& { alive _target }
-			&& { _enemy == _target }
-			&& { !([_unit, _target] call bcombat_fnc_is_visible) }
-		) then {
-			private _pos = _unit getHideFrom _target;
-			if (
-				_pos isNotEqualTo [0, 0, 0]
-				&& { [_unit, _pos] call bcombat_fnc_can_chase_pos }
-			) then {
-				[_unit, [_pos select 0, _pos select 1, 0]] call bcombat_fnc_move_team;
-			};
-		};
-	};
+// Permission to propose a destination comes only from this observation.
+// A later engine position, error, danger time or boost cannot improve it.
+bcombat_fnc_chase_point = {
+	params ["_unit", "_enemy", "_sight", "_now"];
+	if (count _sight != 6 || { isNull _enemy }) exitWith { [] };
+	_sight params ["_actor", "_group", "_seen", "_point", "", "_spent"];
+	if (_spent || { _actor != _enemy } || { group _unit != _group }
+		|| { _seen <= 0 } || { _seen > _now } || { _now - _seen >= bcombat_target_memory_seconds }
+		|| { count _point != 3 }) exitWith { [] };
+	[_point select 0, _point select 1, 0]
 };
 
-bcombat_fnc_try_cqb_radar = {
-	params ["_unit", "_enemy"];
+bcombat_fnc_chase_allowed = {
+	params ["_unit", "_target"];
+	bcombat_allow_pursuit
+		&& { !isNull _target && { alive _target } && { !captive _target } }
+		&& { assignedTarget _unit == _target }
+		// Let an active shooter cover a brief disappearance. Moving immediately
+		// can cost the return opening even after the engine sees it again.
+		&& { time - (_unit getVariable ["bcombat_fire_time", -1e6]) > 3 }
+		&& { behaviour _unit == "COMBAT" }
+		&& { [_unit] call bcombat_fnc_can_search }
+		&& { [_unit, _target] call bcombat_fnc_is_enemy }
+		&& { canFire _unit }
+		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
+		&& { damage _unit < 0.5 }
+};
 
-	if (
-		!isNull _enemy
-		&& { bcombat_allow_cqb_radar }
-		&& { [_unit] call bcombat_fnc_is_in_detail_range }
-		&& { _unit distance _enemy < (bcombat_cqb_radar_max_distance * 1.1) }
-		&& { random 1 <= (_unit skill "general") }
-		&& { isNil { _unit getVariable "bcombat_cqb_lock" } }
-	) then {
-		isNil {
-			_unit setVariable ["bcombat_cqb_lock", true];
-			private _handle = [_unit, bcombat_cqb_radar_clock, bcombat_cqb_radar_max_distance] spawn bcombat_fnc_cqb;
-			_unit setVariable ["bcombat_cqb_handle", _handle];
-		};
-	};
+bcombat_fnc_try_chase_target = {
+	if (canSuspend) exitWith { [bcombat_fnc_try_chase_target, _this] call CBA_fnc_directCall };
+	params ["_unit", "_enemy"];
+	private _sight = _unit getVariable ["bcombat_last_sight", []];
+	private _pos = [_unit, _enemy, _sight, time] call bcombat_fnc_chase_point;
+	if (_pos isEqualTo [] || { !local _unit }) exitWith {};
+	if (_unit distance2D _pos <= 2) exitWith { _sight set [5, true]; };
+	if !([_unit, _enemy] call bcombat_fnc_chase_allowed) exitWith {};
+	if (random 100 <= (_unit getVariable ["bcombat_suppression_level", 0])) exitWith {};
+	if ([_unit, _enemy] call bcombat_fnc_is_visible) exitWith {};
+	if !([_unit, _pos] call bcombat_fnc_can_chase_pos) exitWith {};
+	[_unit, _pos, _enemy, [_unit] call bcombat_fnc_order_snapshot, _sight select 2] call bcombat_fnc_move_team;
+};
+
+// Let a follower keep pace while the leader is moving. Check and issue
+// together so an intervening personal order cannot be overwritten.
+bcombat_fnc_try_refresh_formation = {
+	if (canSuspend) exitWith { [bcombat_fnc_try_refresh_formation, _this] call CBA_fnc_directCall };
+	params ["_unit"];
+	if !([_unit] call bcombat_fnc_can_refresh_formation) exitWith { false };
+	_unit doFollow (leader _unit);
+	true
 };
 
 bcombat_fnc_try_combat_actions = {
-	params ["_unit", "_enemy", ["_holdingCover", false]];
+	params ["_unit", "_enemy", ["_holdingCover", false], ["_releasedNow", false]];
 
 	// A grenade preempts an initiative action through task_set; fast_move and formation keep their own gates.
 	if ([_unit] call bcombat_fnc_has_reactive_task) exitWith {};
@@ -163,6 +172,7 @@ bcombat_fnc_try_combat_actions = {
 
 	if (!_throwGrenade && { !_holdingCover }) then {
 		[_unit] call bcombat_fnc_fast_move;
+		if (!_releasedNow) then { [_unit] call bcombat_fnc_try_refresh_formation; };
 	};
 };
 
@@ -178,6 +188,10 @@ bcombat_fnc_maintenance_tick = {
 			&& { !(_unit getVariable ["bcombat_init_done", false]) }
 		) then {
 			[_unit] call bcombat_fnc_on_unit_init_post;
+		};
+
+		if (bcombat_allow_pursuit && { !isNull assignedTarget _unit } || { !isNil { _unit getVariable "bcombat_last_sight" } }) then {
+			[_unit] call bcombat_fnc_observe_focus;
 		};
 
 		if ([_unit] call bcombat_fnc_is_ai_unit) then {
@@ -219,13 +233,14 @@ bcombat_fnc_maintenance_tick = {
 				private _holdingCover = [_unit, "move"] call bcombat_fnc_owner_holds;
 				private _enemy = _unit findNearestEnemy _unit;
 
-				// Both ask the owner, so neither acts during a cover hold. Unstuck also skips the tick that ended one: the
-				// engine has not planned the hand-back's doMove yet, so the soldier would look stuck and lose it.
-				if (!_releasedNow) then { [_unit] call bcombat_fnc_unstuck_unit; };
-				[_unit, _enemy] call bcombat_fnc_try_chase_target;
+				// Neither search nor recovery may replace a hand-back before Arma plans it.
+				if (!_releasedNow) then {
+					private _free = !isNull _enemy && { [_unit] call bcombat_fnc_search_order_free };
+					[_unit] call bcombat_fnc_unstuck_unit;
+					if (_free) then { [_unit, _enemy] call bcombat_fnc_try_chase_target; };
+				};
 				if (_unit == leader _unit) then { _unit call bcombat_fnc_cover_blacklist_purge; };
-				[_unit, _enemy] call bcombat_fnc_try_cqb_radar;
-				[_unit, _enemy, _holdingCover] call bcombat_fnc_try_combat_actions;
+				[_unit, _enemy, _holdingCover, _releasedNow] call bcombat_fnc_try_combat_actions;
 				[_unit, _enemy, _holdingCover] call bcombat_fnc_halt_try;
 				if (bcombat_allow_contact_cover && { !_releasedNow } && { ([_unit, _enemy] call bcombat_fnc_contact_try) == "move" }) then { continue };
 				[_unit, _enemy, _holdingCover] call bcombat_fnc_initiative_try;
@@ -239,6 +254,9 @@ bcombat_fnc_maintenance_tick = {
 // last until bCombat took them back (invariant 3).
 bcombat_fnc_maintenance_release_out_of_scope = {
 	{
+		if (!isNil { _x getVariable "bcombat_last_sight" } && { !([_x] call bcombat_fnc_in_scope) }) then {
+			[_x] call bcombat_fnc_observe_focus;
+		};
 		if (!isNil { _x getVariable "bcombat_cover_retry" } && { !([_x] call bcombat_fnc_in_scope) }) then {
 			_x setVariable ["bcombat_cover_retry", nil];
 		};

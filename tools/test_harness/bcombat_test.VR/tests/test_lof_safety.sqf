@@ -323,53 +323,38 @@ isNil {
 [_shooter] call bcombat_fnc_suppression_end;
 _mate setPosATL [4215, 4220, 0];
 
-// CQB radar: selects alternative clear enemy when closest enemy is LOF-blocked, and holds fire when only blocked enemy exists
-private _cqbEnemyClear = [east, [4215, 4245, 0]] call BCT_spawnUnit;
-_cleanupUnits pushBack _cqbEnemyClear;
-removeAllWeapons _cqbEnemyClear;
-_cqbEnemyClear disableAI "ALL";
-_cqbEnemyClear allowDamage false;
-_shooter reveal [_cqbEnemyClear, 4];
+// Give the surviving danger dispatcher both openings, then only the blocked one.
+private _clearContact = [east, [4215, 4245, 0]] call BCT_spawnUnit;
+_cleanupUnits pushBack _clearContact;
+removeAllWeapons _clearContact;
+_clearContact disableAI "ALL";
+_clearContact allowDamage false;
+_shooter reveal [_clearContact, 4];
 _shooter setSkill ["general", 1];
 _shooter setVariable ["bcombat_suppression_level", 0];
-_mate setPosATL [4200, 4220, 0]; // blocks _enemy, leaves _cqbEnemyClear clear!
-bcombat_allow_cqb_radar = true;
-_geoGrp setCombatMode "YELLOW";
-BCT_cqbShooter = _shooter;
-BCT_cqbSelected = objNull;
-private _origTaskCqb = bcombat_fnc_task_set;
-bcombat_fnc_task_set = {
-	if ((_this select 0) == BCT_cqbShooter && { (_this select 1) == "bcombat_fnc_task_fire" }) then {
-		BCT_cqbSelected = (_this select 3) select 0;
+_mate setPosATL [4200, 4220, 0]; // blocks _enemy, leaves _clearContact clear!
+private _offered = [];
+private _offerContact = {
+	params ["_target"];
+	isNil {
+		private _orig = bcombat_fnc_task_set;
+		bcombat_fnc_task_set = {
+			if ((_this select 1) == "bcombat_fnc_task_fire") then { _offered pushBack ((_this select 3) select 0) };
+			true
+		};
+		_geoGrp setCombatMode "YELLOW";
+		[_shooter,[[8,getPosATL _target,time+5,_target]]] call bcombat_fnc_danger_handle_queue;
+		_geoGrp setCombatMode "BLUE";
+		bcombat_fnc_task_set = _orig;
 	};
-	true
 };
-private _cqbHandle = [_shooter, [0.1, 0.1], 75] spawn bcombat_fnc_cqb;
-private _cqbPicked = [{ !isNull BCT_cqbSelected }, 3, 0.05] call BCT_waitUntil;
-if (!scriptDone _cqbHandle) then { terminate _cqbHandle; };
-_geoGrp setCombatMode "BLUE";
-bcombat_fnc_task_set = _origTaskCqb;
-[_cqbPicked && { BCT_cqbSelected == _cqbEnemyClear }, format ["CQB should skip LOF-blocked enemy and select clear alternative (got %1)", BCT_cqbSelected]] call BCT_assertTrue;
-
-// Remove clear enemy -> CQB must NOT dispatch against the sole blocked enemy
-deleteVehicle _cqbEnemyClear;
-BCT_cqbSelected = objNull;
-_geoGrp setCombatMode "YELLOW";
-bcombat_fnc_task_set = {
-	if ((_this select 0) == BCT_cqbShooter && { (_this select 1) == "bcombat_fnc_task_fire" }) then {
-		BCT_cqbSelected = (_this select 3) select 0;
-	};
-	true
-};
-_cqbHandle = [_shooter, [0.1, 0.1], 75] spawn bcombat_fnc_cqb;
-sleep 0.45;
-if (!scriptDone _cqbHandle) then { terminate _cqbHandle; };
-_geoGrp setCombatMode "BLUE";
-bcombat_fnc_task_set = _origTaskCqb;
-[isNull BCT_cqbSelected, "CQB must hold fire when only visible enemy is LOF-blocked"] call BCT_assertTrue;
-BCT_cqbShooter = nil;
-BCT_cqbSelected = nil;
-bcombat_allow_cqb_radar = false;
+[_enemy] call _offerContact;
+[_clearContact] call _offerContact;
+[_offered,[_clearContact],"only the clear close contact can receive a fire task"] call BCT_assertEqual;
+deleteVehicle _clearContact;
+_offered = [];
+[_enemy] call _offerContact;
+[_offered,[],"sole blocked close contact must not receive a fire task"] call BCT_assertEqual;
 _mate setPosATL [4215, 4220, 0];
 
 // bcombat_fnc_suppress: visible clear, blocked visible, behind-wall fresh memory clear vs blocked
@@ -913,15 +898,21 @@ private _t708SwitchReleased = [{
 		&& { isNil { _t3Shooter getVariable "bcombat_lof_watch" } }
 }, 2, 0.05] call BCT_waitUntil;
 [_t708SwitchReleased, "LOF-08b post-task hold must release when unit switches assignedTarget to another enemy"] call BCT_assertTrue;
-_t3Shooter doTarget objNull;
+[assignedTarget _t3Shooter,_t3EnemyB,"LOF-08b releasing the old hold preserves the new target"] call BCT_assertEqual;
 
-// 8c. Post-task hold must expire once its bounded deadline passes even if old blocker remains
+// 8c. Post-task hold must expire once its bounded deadline passes even if old blocker remains.
+// B now survives cleanup and can survive doTarget objNull. Give A explicitly
+// so this case puts the blocker on the actual assignment.
+_t3Shooter doTarget _t3EnemyA;
+[[{assignedTarget _t3Shooter == _t3EnemyA},2] call BCT_waitUntil,"LOF-08c assignment returned to A"] call BCT_assertTrue;
 _t3Friend setPosATL [4870, 4220, 0];
 [_t3Shooter, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_t3EnemyA, 1]] call bcombat_fnc_task_set;
 private _t708State3 = _t3Shooter getVariable ["bcombat_fire_state", createHashMap];
-[{ _t708State3 getOrDefault ["directActive", false] }, 3, 0.05] call BCT_waitUntil;
+[[{ _t708State3 getOrDefault ["directActive", false] && {(_t708State3 get "enemy") == _t3EnemyA} },3,0.05] call BCT_waitUntil,
+	"LOF-08c direct activity on A"] call BCT_assertTrue;
 _t3Friend setPosATL [4850, 4225, 0];
-[{ (_t3Shooter getVariable ["bcombat_lof_blocked", false]) && { !(_t3Shooter checkAIFeature "FIREWEAPON") } }, 2, 0.05] call BCT_waitUntil;
+[[{ (_t3Shooter getVariable ["bcombat_lof_blocked", false]) && { !(_t3Shooter checkAIFeature "FIREWEAPON") } },2,0.05] call BCT_waitUntil,
+	"LOF-08c A blocked before release"] call BCT_assertTrue;
 [_t3Shooter] call bcombat_fnc_task_clear;
 private _t708Watch = _t3Shooter getVariable ["bcombat_lof_watch", []];
 [(_t708Watch param [5, -1]) > time, "LOF-08c post-task hold should stamp a bounded expiry deadline"] call BCT_assertTrue;
