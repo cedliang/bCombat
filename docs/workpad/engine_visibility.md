@@ -1,6 +1,6 @@
 # What can we see during a movement pause?
 
-15 December 2026 · [Animation queues](../research/animation_queue.md) at `534dd93`, [formation paths](../research/formation_path.md) at `b695a58` and [cover path handover](../research/cover_path_handover.md) at `cb4c472`. Probe commits are `37d285c`, `a9a7913` and `7dd31c3`. This does not delay the launch review.
+15 December 2026 · [Animation queues](../research/animation_queue.md) at `534dd93`, [formation paths](../research/formation_path.md) at `b695a58` and [cover path handover](../research/cover_path_handover.md) at `cb4c472`. Probe commits are `37d285c`, `a9a7913` and `7dd31c3`. See the [prototype review](prototypes.md) for the decision on reuse.
 
 ## Integration review
 
@@ -48,7 +48,7 @@ In the four ordinary missions, five exposed stops spent the fourth check while a
 
 For example, west 2/8 was screened from 3.624 s, began holding at 6.690, reported `ATTACK` at 10.328, became exposed at 12.233 and first showed a shot at 12.830. West 2/6 timed out and first met screened proximity at 13.927 s, just before the 14 s cutoff. All four screened timeouts reached screened proximity after release. Their later proximity cannot be credited to the travel task.
 
-**Next decision.** Retain [reachable cover](../decision_roadmap.md#reachable-cover) for obstructed approaches. Track time screened, time near the goal and changes after hold or release separately. Reuse [P4a](../decision_roadmap.md#p4a)'s question about the value of staying sheltered if a costly pause persists. Compare continuing, holding here and releasing earlier through the existing owner. Require protection the soldier can perceive, actual posture, preserved orders and a useful response. An observer's single ray cannot justify broadening [arrival](../../addons/main/lib/task.sqf#L1583) or claiming the original destination.
+**Next decision.** Retain [reachable cover](../decision_roadmap.md#reachable-cover) for obstructed approaches. Track time screened, time near the goal and changes after hold or release separately. Reuse [P4a](../decision_roadmap.md#p4a)'s question about the value of staying sheltered if a costly pause persists. Compare continuing, holding here and releasing earlier through the existing owner. Require protection the soldier can perceive, actual posture, preserved orders and a useful response. An observer's single ray cannot justify broadening [arrival](../../addons/main/lib/task.sqf#L1683) or claiming the original destination.
 
 ## If we need the actual Formation state
 

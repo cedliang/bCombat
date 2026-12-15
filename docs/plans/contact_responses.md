@@ -1,10 +1,10 @@
 # Choosing a response when several contacts compete
 
-[Decision roadmap · P3](../decision_roadmap.md#p3) · Planned · 15 December 2026 · P2 integrated in `be6872d` · Start after the [cover launch fix](../decision_roadmap.md#cover-launch)
+[Decision roadmap · P3](../decision_roadmap.md#p3) · Planned · 16 December 2026 · First experiment on `e98f9f6`
 
 ## Decision and scope
 
-Two contacts appear together. The first draws attention but a friendly blocks the response. The second offers a clear opening. Can the soldier use it in time, while still respecting an explicit assignment or a useful activity already in progress?
+Two contacts appear together. The first slips out of view before the soldier can respond. The second still offers a clear opening. Can the soldier use it in time, while still respecting an explicit assignment or a useful activity already in progress?
 
 Start with **one batch delivered to the danger handler**. Compare carrying on, maintaining a permitted current focus and responding to another eligible contact in that batch. Some apparent alternatives may amount to the same action. Keep native behaviour available. One decision may request at most one task, including a refresh. The task owner retains interruption rights.
 
@@ -12,7 +12,7 @@ Leave other triggers, pursuit, scouts, movement recovery, posture, smoke and cov
 
 ## Evidence before implementation
 
-The initial review compared `25f808d` and `c4c1926`. The danger handler and two-contact test are unchanged between that candidate and the accepted `7ac4152`. Recheck the starting ref before the experiment.
+The [launch change](../decision_roadmap.md#cover-launch) left the danger handler unchanged from v1.26. Its task and movement changes can affect which responses actually run. Keep observation on a fixed build, then recheck decisive cases if the intended gameplay baseline moves.
 
 - [danger.fsm](../../addons/main/fsm/danger.fsm) assembles the initial event and queue. [`process_danger_queue`](../../addons/main/lib/fsm.sqf) filters and deduplicates events, applies effects and returns the first event of highest priority. `danger_handle_queue` checks that one response. A rejected event ends the attempt. A casualty can outrank a nearby contact. Two equal priorities can depend on arrival order.
 - The first-contact rule can skip a second detection **inside** processing. Looking at the returned event alone loses that information. A second action candidate must not produce another first-contact gain. Preserve established filtering, deduplication, alert source, escalation, suppression, timeouts, visible confirmation and exclusion of the separately handled close-pass event. Keep the tested event return contract while separating it from action selection.
@@ -21,8 +21,8 @@ The initial review compared `25f808d` and `c4c1926`. The danger handler and two-
 
 ## First experiment
 
-1. **Controlled failure.** Reuse the two-contact geometry in `test_lof_safety`. Confirm each lane's visibility and eligibility independently. Pass both Cause 8 events in one call, then reverse their order from reset conditions. Run with the experimental sidestep off first. Include both blocked, sole clear, duplicate and empty controls. Repeat with two Cause 0 events and with a casualty plus Cause 3. Check actual batch effects against the baseline for each order. Keep the single-contact checks.
-2. **Live opportunity.** In an isolated mission use two naturally appearing contacts with staggered and overlapping openings. Record the original incoming batch before any filtering, the shortlist, the current focus, vetoes, the one selection, admission, refresh or refusal, actual response and release. Use an observer to identify the clear window independently. Separate absent cues, distinct batches, same-batch misses, a protected order, owner refusal and an adequate native response. Compare with observation disabled to check for interference.
+1. **Controlled failure.** On defaults, test a lost view alongside an independently usable contact. Pass two Cause 8 events in one call, then reverse them from reset conditions. Include both closed, sole clear, duplicate and empty controls. Repeat with two Cause 0 events and with a casualty plus Cause 3. Check actual batch effects for each order. Retain the single-contact cases. Run the friendly-obstruction example separately with the experimental check enabled and sidestep off. [The dispatch helper](../../addons/main/lib/geometry.sqf#L844) bypasses that check on [defaults](../../addons/main/config.sqf#L245).
+2. **Live opportunity.** Adapt the [raw batch observer](../research/probes/events/watch.sqf) with distinct IDs for both contacts. Verify full-detail processing on the AI owner and preserve normal FSM timing. Sample the [open team and duel](../../tools/test_harness/bcombat_test.VR/bench/bench_contact.sqf) and a staggered versus simultaneous appearance. Record the batch before filtering, the current focus, vetoes, selection, admission, refresh or refusal, actual response and release. Use an independent observer to mark the opening. Count a later batch or native response in time as an answer. Separate missing cues, distinct batches, same-batch misses, protected orders and owner refusals. Compare with observation disabled to check for interference.
 3. **Decide from the evidence.** Report the number of actionable overlaps per mission and the share where the baseline misses a usable opening. Show at least one representative trace. If contacts only arrive separately or the existing action already suffices, document that result and reassess scope. A forced queue alone cannot justify a new sensor, longer batch window or broad selector.
 
 ## Design if the experiment supports a change
@@ -47,4 +47,4 @@ Keep characterisation, mechanical extraction and behaviour in separate commits. 
 
 Before choosing a variant, define a meaningful difference in **usable openings answered before closure**, counting misses. Measure delays among successes alongside switches, interruptions, redundant requests, cost and preserved orders. Add a controlled multi-contact benchmark. Use `bench_contact`, `bench_close_awareness` and `bench_contact_loss` as controls. Compare against the accepted base, check [same-build variation](../research/benchmark_reliability.md) across independent missions and follow the [full verification workflow](../../AGENTS.md#3-workflow-for-any-change). Preserve the intermittent ATTACK failures in the record. Human checks should include a crossing friendly, a player assignment, a natural doorway return and a case best left to Arma.
 
-**Next action** — Pin the base after the launch fix and run the first experiment. No P3 trials or implementation yet. Update this record with the decision, contrary evidence, measured cost and next step. If the evidence changes the problem, return it to the roadmap before expanding the work.
+**Next action** — Run only the first experiment, independently of the launch review. No P3 trials or implementation yet. Update this record with the decision, contrary evidence, measured cost and next step. If the evidence changes the problem, return it to the roadmap before expanding the work.

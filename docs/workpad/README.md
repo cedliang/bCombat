@@ -8,7 +8,9 @@
 
 **No active assignments.** Master includes the [waypoint revision and cooldown correction](cover_launch.md#waypoint-revision-handoff) in `b9decc8`. The maintainer approved integration. Human acceptance and release remain open. Keep `23b407c` as the original comparison for replay.
 
-The maintainer deferred synthesis until the next discussion. Start with the [combined human checks](../plans/cover_launch_integrity.md#combined-human-checks) and the [movement authority scenarios](../research/probes/movement_authority/manual.md). The roadmap sequence remains provisional.
+**Coordinator recommendation.** Use `e98f9f6` for diagnostic play and [test the next detour](cover_launch.md#the-next-detour) before recommending acceptance. The addon and harness match `91575ab`. Keep one owner for permission through return. The [prototype review](prototypes.md) covers all six branch tips outside master and the experiments worth reusing. No branch needs merging.
+
+The [same-wall comparison](reachable_cover.md#participating-from-cover) and [P3 batch observation](../plans/contact_responses.md#first-experiment) can proceed independently on that pin. Keep the [roadmap](../decision_roadmap.md) as the priority list. No playtest result or approval to change gameplay is implied.
 
 ## Completed research on master
 

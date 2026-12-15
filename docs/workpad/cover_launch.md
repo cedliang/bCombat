@@ -2,7 +2,7 @@
 
 [Back to the desk](README.md) · 16 December 2026 · Linux dedicated Arma 3 2.22.154089 · v1.26 `9ad144b` versus `23b407c`
 
-**Keep the final order check. Retain `23b407c` as a comparison only.** The candidate checks permission as it issues the first movement. It also changes when the soldier decides how to return to the mission route. That exposed a second way to lose orders.
+**Keep the merged checks and cooldown together for diagnostic play.** The [next decision](#the-next-detour) concerns the return from a newly chosen move. Retain `23b407c` as a historical comparison only.
 
 ## What the research changed
 
@@ -22,11 +22,34 @@ At `23b407c`, [cover_launch](https://github.com/cedliang/bCombat/blob/23b407c/ad
 
 Keep both adverse results visible for [human checks](../plans/cover_launch_integrity.md#combined-human-checks). After a fresh detour, isolated leaders missed 16/16 later turns in the concentrated case. Repeated conflicts displaced active tasks. See the [verification record](../plans/cover_launch_integrity.md#verification-on-the-cooldown-branch) for the full 70/70 suite and the two mixed-run ATTACK precondition failures despite 10/10 standalone passes. Human acceptance remains open.
 
+## The next detour
+
+**Decision for the launch owner.** Can bCombat borrow a leader's movement when the last follower is away and still give it back safely? The [alignment predicate](../../addons/main/lib/predicates.sqf#L279) uses a matching waypoint and at least two formation members. If a self-led soldier is already alone at both checks, the [launch](../../addons/main/lib/task.sqf#L1541) can store the matching point as private. [Release](../../addons/main/lib/task.sqf#L1111) can then reissue it with every claim correctly cleared. A later waypoint edit reveals the wrong return. Neither the first cancelled request nor a stale task has to survive.
+
+**Direct comparison with the release.** I checked the [full run](../plans/cover_launch_integrity.md#master-comparison-and-live-limits) against its A/A with the analyzer, then read individual `renewed_route` and `renewed_isolated` rows in `ab1-5c527697ee27`. Both sides of `ab1-88d46ff76124` agreed with the release column. The entries below are `obeyed` in order of **no cue / +1.5 s / +11.5 s**. One trial per cell, scripted setup. Use the [fixture](../../tools/test_harness/bcombat_test.VR/bench/bench_launch_repeat.sqf) from `91575ab` for both sides.
+
+| Obligation | v1.26 gameplay at `2c6a12f` | Merged gameplay at `91575ab` |
+| --- | --- | --- |
+| Turn with follower (`edit`) | yes / yes / yes | yes / yes / yes |
+| Turn after follower stops (`split`) | yes / yes / yes | yes / no / no |
+| Keep the private team point (`pointSplit`) | no / no / no | yes / yes / yes |
+| Turn when already isolated (`isolated`) | no / no / no | yes / no / no |
+
+The main checkout retains both original four-file bundles and the analyzer report in ignored `tmp/benchmark_review/launch_full/`. The release started the first request in every cell. The merged build declined it in every cell. This comparison describes the complete sequences. Use the [repeated parent comparison](../plans/cover_launch_integrity.md#the-next-turn-after-a-fresh-detour) to isolate the earlier opportunity after a common refusal. Keep both `split` and `pointSplit` even when their totals cancel.
+
+**Smallest missing comparison.** Adapt [independent reactions](../../tools/test_harness/bcombat_test.VR/bench/waypoint_shelter.sqf) on `e98f9f6`. In the earlier [paired case](../plans/cover_launch_integrity.md#what-the-extra-return-check-costs), five of 32 leaders cued second declined, all stayed exposed and all turned. That panel had one pass each. The renewed panel imposed a stopped partner and an initial task. Combine their questions.
+
+1. Let the partner take cover through an ordinary reaction. Give the leader an opportunity before and again during separation. In a separate arm give the **first** opportunity during separation. Compare after reattachment and no further cue. Keep the actor free to decline. Record which separations, changes at launch and fresh offers actually occurred. Retain all assigned pairs, including missing opportunities.
+2. Turn the waypoint after release. Pair with a genuine private order to that same point. Retain untouched, attached, one remaining follower and true solo controls. Check the command, both formation parents, planned point, travel and protection for each member. Separate who started, who stayed active from shelter and who followed the next turn. Compare the release and merged gameplay under identical fixtures with same-build variation.
+3. If the failure repeats, measure how many otherwise valuable moves a narrow exclusion would remove **before** comparison and preemption. Count missed protection and displaced activity. Then execute matched cases to test both obligations. A recorded alternative alone cannot establish the outcome. Preserve otherwise eligible Stay, Continue, Press and smoke, and the final order checks. Avoid a global solo veto, new delay, roster inference or forced follow. If no discriminating evidence emerges, report the exact unresolved trade for maintainer review before acceptance. No open-ended search for order authorship.
+
+**Diagnostic play now.** Repeat a familiar v1.26 mission on `e98f9f6` with defaults, then a two-member advance beside a wall, an edited route and a second turn. Watch the leader while the partner moves. Follow an already moving attacker separately. Capture the subject on the owner at debug levels 30 and 70 and use the [player and Zeus recorder](../research/probes/movement_authority/manual.md). Use `7bde7bf` only to isolate timing. Keep the [full checks](../plans/cover_launch_integrity.md#combined-human-checks) for acceptance.
+
 ## Checks to retain
 
 1. The revision worker reproduced the [same-frame failure](../research/movement_authority.md#a-waypoint-can-change-before-the-plan) at `23b407c`. Compare with an untouched group. Require the second turn or continued personal point, actual travel and each member's final command and formation parents. Use the [pinned replay](../research/probes/movement_authority/README.md) at `ab65841` for the historical study. Its launcher deliberately refuses later harness changes.
-2. Capture the waypoint match alongside the order snapshot after preemption at admission. Recheck inside the existing final check for ordinary travel, actual first hop and native fallback. Only for the same locally owned, self-led AI MOVE with the same planned XY and no owned Stop, decline if it gained or lost a match to the active MOVE. The experiment used 0.1 m for waypoint alignment and required identical plan XY. Share the waypoint read. The follower-count requirement in [leads_waypoint_move](../../addons/main/lib/predicates.sqf) misses solo and isolated leaders. Do not make a change of index or radius alone a veto. Retain area checks, delayed claim and cleanup without issuing a new command.
-3. Test both directions of change, no edit, an appended waypoint, a changed type, genuine personal and team points, acting leaders, transfer, locks and preemption. Verify the first physical steps and a genuine forward hop. Count unnecessary refusals. The [smaller check](../research/movement_authority.md#independent-validation-of-a-smaller-check) improved agreement including the group from 10/19 to 18/19 comparable pairs per owner at the cost of ten starts. Two refusals brought no observed benefit. Both ordinary next-frame turn pairs fell outside that subset. Retain the direct regression in the revision.
+2. Keep the [existing guards](../plans/cover_launch_integrity.md#waypoint-revision) through ordinary travel, first hop and native fallback. Test gains and losses of a waypoint match or a changed return while still aligned. Retain ordinary starts, appended waypoints, area checks, mission locks, preemption, actual forward progress and owner transfer. Count unnecessary refusals as well as protected orders.
+3. Keep recurring late conflicts separate from a persistent lock. In the [imposed repeat](../plans/cover_launch_integrity.md#repeated-cues-with-firing-permitted), 168 extra admissions failed and 54 running tasks were displaced. When interference ended after two seconds, all 24 soldiers reached shelter. Look for the same pattern in ordinary play before considering any new throttle.
 
 ## Uninterrupted ATTACK travel
 
@@ -34,6 +57,6 @@ Keep both adverse results visible for [human checks](../plans/cover_launch_integ
 
 The original arrival warning was 77/137 for the release and 59/137 for the held build. The [primary replication](../research/attack_launch.md#primary-replication) gave 331/568 and 333/568. The mean difference across 64 matched mission pairs was +0.26 percentage points. Preserve the four-worker, stationary and live exposure findings in the report. Keep them separate from launch permission and from a later ATTACK during a cover hold.
 
-**Evidence.** In the main checkout, start at `tmp/attack_launch_research/index.html` and `README.md`. The local bundle `portable/attack-study.bundle` preserves the unmerged candidate and pinned sources. The coordinator checked the 3,874-entry manifest, reconstructed nine mission trees and reproduced the 16 analyzer reviews over 57 measured runs. Keep the original `tmp/attack_launch_investigation/` and `tmp/cover_launch_integrity/` unchanged.
+**Evidence.** In the main checkout, start at `tmp/attack_launch_research/index.html` and `README.md`. The local bundle `portable/attack-study.bundle` preserves the original candidate and pinned sources. The coordinator checked the 3,874-entry manifest, reconstructed nine mission trees and reproduced the 16 analyzer reviews over 57 measured runs. Keep the original `tmp/attack_launch_investigation/` and `tmp/cover_launch_integrity/` unchanged.
 
 **Verification follow-up.** All three release-addon full suites during this study passed 66/67 with HC locality passing. Search lifetime failed twice and the angled hop guard once. Both passed focused retests. A fractional timestamp reproduced a lifetime boundary issue separately. The original failing ages were unavailable. Retain both assertions and keep the [diagnostic limits](../research/attack_launch.md#validation) with the handoff.
