@@ -344,7 +344,7 @@ bcombat_fnc_cover_replan = {
 
 	_token params ["_window", "_group", "", "", "_saw", "_confirmed"];
 	_window params ["_at", "_enemy", "_pass"];
-	// Confirm on the next frame. Once confirmed, any further group command
+	// Confirm after the command update. Once confirmed, any further group command
 	// withdraws the opportunity, including while a renewed launch is pending.
 	if (!_confirmed) exitWith {
 		if (time - _at >= 1 || { (_token select 8) != "observed" }) exitWith {
@@ -388,12 +388,14 @@ bcombat_fnc_cover_replan_schedule = {
 	if (_type != "MOVE" || { time - _at > 0.5 } || { _source != _enemy }
 		|| { (_alignment select 0) isEqualTo [0,0] } || { _goal distance2D (_alignment select 0) < 0.1 }
 		|| { (count formationMembers _unit > 1) != _paired }) exitWith {};
-	// Slots 7 and 8 apply only between cancellation and next frame.
+	// Slots 7 and 8 last only through the first observation.
 	private _token = [_window, _group, _leader, _goal, _saw, false, _paired, _alignment select 0, "clear"];
 	[_group] call bcombat_fnc_owner_watch_group;
 	_unit setVariable ["bcombat_cover_replan", _token];
 	[_unit, "cover", "deferred", "none", "route edit"] call bcombat_fnc_owner_log;
-	[bcombat_fnc_cover_replan, [_unit, _token]] call CBA_fnc_execNextFrame;
+	// A fast dedicated server can run several frames before the
+	// command planner clears the old MOVE. The watch is already live.
+	[bcombat_fnc_cover_replan, [_unit, _token], 0.12] call CBA_fnc_waitAndExecute;
 };
 
 // Backward-compatible explicit request. True only if a new cover move was queued.
