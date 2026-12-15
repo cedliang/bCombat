@@ -30,6 +30,7 @@ The initial v1.25 series is complete. Each report opens with its findings and li
 | [Reachable cover](reachable_cover.md) | Can a better approach score replace costly checks of extra wall-end destinations? | v1.26 `9ad144b`, harness `8098148` · [replay](probes/reachable_cover/README.md) | Complete |
 | [Cover travel during ATTACK](attack_launch.md) | Does uninterrupted travel need a further execution change before playtest? | v1.26 `9ad144b` and held `23b407c`, runner `8098148` | Inconclusive |
 | [Movement authority](movement_authority.md) | What can the local owner detect, interrupt and safely return to? | Unloaded engine, v1.26 `9ad144b` and launch candidate `23b407c` | Complete |
+| [Reactive cover and mission movement](cover_policy.md) | Which useful detours can survive a later change of orders? | v1.26 and variants of `cfe2799` | In progress |
 | [Animation queues](animation_queue.md) | Can pending animation or playback distinguish movement pauses from ordinary travel? | Unloaded engine and `7ac4152` on harness `5354485` | Complete |
 | [Formation paths](formation_path.md) | Does an intermediate stop follow the formation destination when only the leader placement changes? | `7ac4152` on harness `5354485` | Complete |
 | [Cover path handover](cover_path_handover.md) | Does an opposing order override formation travel, and when do final hop attempts run out? | `7ac4152` on harness `5354485` | Complete |
