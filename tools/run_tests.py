@@ -130,6 +130,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_cover_launch": 22.0,
     "test_cover_cooldown": 6.0,
     "test_cover_peer": 7.0,
+    "test_cover_consecutive": 42.0,
     "test_cover_followers": 12.0,
     "test_cover_launch_waypoints": 35.0,
     "test_hc_cover_launch": 53.0,
