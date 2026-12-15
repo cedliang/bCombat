@@ -1,0 +1,138 @@
+"""Run one fresh read-only VR mission per scene and arm. Keep historical pins intact."""
+import argparse
+from functools import partial
+from hashlib import sha256
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from types import SimpleNamespace
+from unittest.mock import patch
+import uuid
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from run import harness, start_read_only
+from evidence import BASE, BUILDS, read
+from records import expected_engine
+
+# Scene-specific overlays keep the digest stable when unrelated panels change.
+SCENES = {
+    "inventory": (),
+    "orders": ("common",),
+    "twins": ("common",),
+    "boundary": ("common",),
+    "restore": ("common",),
+    "hidden": ("common", "fight"),
+    "march": ("common", "fight"),
+    "still": ("common", "fight"),
+    "calibrate": ("common", "fight"),
+    "prior": ("common", "fight"),
+    "unwind": ("common", "fight"),
+}
+
+
+def overlays(params):
+    _, case, *_ = params
+    case = {"unwind": "hidden", "prior": "hidden", "march": "travel", "still": "travel"}.get(case, case)
+    files = {f"{s}.sqf": (HERE / f"{s}.sqf").read_bytes() for s in (case, *SCENES[params[1]])}
+    if case == "boundary":
+        helper = "tools/test_harness/bcombat_test.VR/tests/cover_launch_helpers.sqf"
+        files["branch.sqf"] = harness._git("show", BUILDS["guard"] + ":" + helper).encode()
+    startup = (HERE.parent / "server.sqf").read_bytes()
+    retired = b'"bcombat_allow_cqb_radar", '
+    if startup.count(retired) != 1:
+        raise ValueError("Unexpected bootstrap")
+    files["initServer.sqf"] = startup.replace(retired, b"")
+    files["params.sqf"] = json.dumps(params).encode()
+    files["probe.sqf"] = (
+        'if !(call BCR_clearStock) exitWith { false };\n'
+        'call compile preprocessFileLineNumbers "' + case + '.sqf"\n'
+    ).encode()
+    files["cba_settings.sqf"] = b""
+    desc = (harness.MISSION_SRC_DIR / "description.ext").read_bytes()
+    files["description.ext"] = desc.split(b"class Extended_InitPost_EventHandlers")[0]
+    return files
+
+
+def run_one(path, case, arm, cycle, light, volume):
+    if path.exists():
+        raise FileExistsError(path)
+    native = arm == "native"
+    hc = case == "peers"
+    params = ["native" if native else "detail", case, int(light), cycle, hc]
+    files = overlays(params)
+    digest = sha256()
+    for name, data in sorted(files.items()):
+        digest.update(name.encode() + b"\0" + data)
+    launch = harness.CONTAINER_LAUNCH_SCRIPT
+    if native:
+        mods = 'MODS="workshop/450814997;mods/@bcombat"'
+        if launch.count(mods) != 1:
+            raise ValueError("Unexpected mod list")
+        launch = launch.replace(mods, 'MODS=""')
+    run_id = uuid.uuid4().hex[:10]
+    args = SimpleNamespace(image=harness.DEFAULT_IMAGE, volume=volume, jobs="1", verbose=False, timeout=200)
+    meta = dict(topic="movement_authority", arm=arm, params=params, baseline=BUILDS[arm], harness=BASE,
+                checkout=harness._git("rev-parse", "HEAD"), run=run_id, overlays=digest.hexdigest(),
+                dirty=harness._git("status", "--porcelain", "--", str(HERE)),
+                expected_engine=expected_engine(), volume=volume, image=args.image,
+                load=Path("/proc/loadavg").read_text().strip())
+    print(path, run_id, flush=True)
+    proxy = SimpleNamespace(**vars(subprocess))
+    proxy.Popen = partial(start_read_only, volume=volume)
+    with tempfile.TemporaryDirectory(prefix="movement-") as tmp:
+        root = Path(tmp)
+        if native:
+            mod = root / "empty"
+            mod.mkdir()
+        else:
+            mod = harness._prepare_ab_build("pinned", BUILDS[arm], root, no_build=False).mod_dir
+            meta["pbo"] = sha256((mod / "addons/bcombat_main.pbo").read_bytes()).hexdigest()
+        pbo = root / "probe.VR.pbo"
+        harness.pack_pbo(harness.MISSION_SRC_DIR, pbo, overrides=files)
+        spec = harness.ShardSpec(1, ["test_probe"], hc, 0)
+        with patch.object(harness, "subprocess", proxy), patch.object(harness, "CONTAINER_LAUNCH_SCRIPT", launch):
+            result, = harness.dispatch(args, run_id, [(spec, pbo, None, mod)])
+    meta.update(seconds=result.elapsed, boot=result.boot_seconds, timeout=result.report.timed_out)
+    with path.open("x") as log:
+        log.write(json.dumps(meta) + "\n" + "".join(result.captured_lines))
+    report = harness.merge_reports([result], expected_tests=spec.tests)
+    if not report.is_success() or report.passed != spec.tests or report.skipped:
+        sys.exit(f"{path} failed. Inspect RPT. {report.script_errors[:3]} {report.failed[:3]}")
+    _, rows = read(path)
+    print(f"{len(rows)} rows, elapsed {result.elapsed:.2f}s", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("scenes", nargs="+", choices=SCENES)
+    parser.add_argument("--arms", nargs="+", choices=BUILDS, default=["native"])
+    parser.add_argument("--repeat", type=int, default=1)
+    parser.add_argument("--start", type=int, default=1)
+    parser.add_argument("--light", action="store_true")
+    parser.add_argument("--volume", default=harness.DEFAULT_VOLUME)
+    args = parser.parse_args()
+    if not (1 <= args.repeat <= 50 and 1 <= args.start <= 100):
+        parser.error("Invalid batch size or starting index")
+    if not args.volume.replace("_", "").replace("-", "").isalnum() or not args.volume[0].isalnum():
+        parser.error("Expected a named Docker volume")
+    fixed = ["addons", "tools", *(f"docs/research/probes/{name}" for name in ("run.py", "records.py", "server.sqf"))]
+    if harness._git("diff", "--name-only", BASE, "--", *fixed) or harness._git(
+            "ls-files", "--others", "--exclude-standard", "--", *fixed):
+        parser.error("Release runtime, harness or shared probe helper drift")
+    harness.check_docker_available()
+    if not harness.docker_volume_exists(args.volume):
+        parser.error("Missing seeded volume")
+    args.directory.mkdir(parents=True, exist_ok=True)
+    for cycle in range(args.start, args.start + args.repeat):
+        for case in args.scenes:
+            for arm in (args.arms if cycle % 2 else reversed(args.arms)):
+                path = args.directory / f"{case}-{arm}-{cycle:02d}{'-light' if args.light else ''}.rpt"
+                run_one(path, case, arm, cycle, args.light, args.volume)
+
+
+if __name__ == "__main__":
+    main()

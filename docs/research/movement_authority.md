@@ -4,7 +4,7 @@
 
 ## Answer
 
-**Untested.** Separate detecting a change, inferring the obligation and returning control. An order can serve two purposes at once. Even an exact identification of the issuer might settle none of them.
+**Interim result.** A settled route signature can hide a personal order, even when every member reports the same formation structure. Separate detecting a change, inferring the obligation and returning control. An order can serve two purposes at once. Even an exact identification of the issuer might settle none of them.
 
 ## Question and scope
 
@@ -31,7 +31,11 @@ Use the release harness, generated mission overlays and one fresh server per con
 
 ## Results
 
-Pending calibration.
+**Orders.** Two native and two v1.26 missions, 46 independent groups each. In 28/28 radio requests to a subordinate the immediate command, point and mode still matched before issue. Reissuing an established personal Move gave NO CMD and MOVE even for an identical destination. Issuing a personal Move over a group route often gave MOVE alone.
+
+**Aligned plans.** Four missions, 33 groups each. Exclude five special lanes per mission from the route classifier. Of 64 leaders or members later taking the turn, the released shared-route test selected 52. Of 48 keeping the point, it also selected 20. The same eight errors per mission survived changing roster size, direction and addon loading. Follow-up will test hand-back on separate subjects.
+
+**First issue.** Four fresh missions per build, alternating order. Ordinary 19 m and short 8 m requests. Across an immediate west Move, Stop, settled radio Move, settled radio Stop and settled waypoint edit, the release started 40/40 and the guard 0/40. A matching personal Move issued during a route gave a new plan mode at once. After 0.2 s the old signature could return, and the guard started 8/8. Scripted follow from a personal Move also allowed travel. These cases need a separate policy decision.
 
 ## Implications
 
@@ -39,4 +43,4 @@ Keep the launch gap, the release of hidden orders and the unexplained post-launc
 
 ## Resume
 
-Verified both remote refs. Next run the isolated inventory and frame pilots. No production or registry changes.
+Run the [isolated controls](probes/movement_authority/README.md) with the committed helper versions. Order, route and boundary summaries verified. Next evaluate ATTACK, actual return and ownership transfer. No registry or production edits.
