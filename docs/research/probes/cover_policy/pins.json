@@ -162,6 +162,11 @@
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "return"
     },
+    "497cd2b1c6f1ad0014cae1ec258a5c9be6861e55b5193bfb22dc10d10e3c014c": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "stock",
+      "source": "ddf69b6d6d2b8b64258b83345b0dd0e7096ed4b3"
+    },
     "575c228398507b6784695e26dc0c5b8935780704198a394cfde9a1eb095d6b35": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "edges"
