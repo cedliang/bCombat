@@ -52,6 +52,8 @@ BCP_actors = [];
 	["Both react together, partner first","partner"],
 	["Partner leaves, then leader on an editable route","apart"],
 	["Partner leaves, then leader on fixed Moves","point"],
-	["Edit the objective during the reaction","edit"]
+	["Edit the objective during the reaction","edit"],
+	["Two trips, shared route","again"],
+	["Two trips, new personal Move for L","personal"]
 ];
 hint "Open the action menu to choose an observation. Watch L and P through the final change of course.";

@@ -12,7 +12,7 @@ from run import BASE, PINS
 from play import identity
 
 SOURCE = HERE / "CoverObservation.VR"
-CASES = {"live": 0, "leader": 2, "partner": 2, "apart": 10, "point": 10, "edit": 1}
+CASES = {"live": 0, "leader": 2, "partner": 2, "apart": 10, "point": 10, "edit": 1, "again": 3, "personal": 3}
 
 
 def package(folder):

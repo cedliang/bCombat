@@ -3,6 +3,9 @@
 params ["_case"];
 private _live = _case == "live";
 private _late = _case in ["apart","point"];
+private _second = _case in ["again","personal"];
+private _back = -1;
+private _marked = false;
 private _east = createGroup [east,true];
 private _west = createGroup [west,true];
 private _base = [2000,2000,0];
@@ -75,12 +78,12 @@ isNil {
 	_start = time;
 	if (!_live) then {
 		if (!_late) then { [(getPosATL _a) vectorAdd [-12,0,0]] call _place; };
-		if (_case != "edit") then { [(getPosATL _b) vectorAdd [12,0,0]] call _place; };
-		if (_case == "leader") then { [_a] call _incoming; };
-		if (_case != "edit") then { [_b] call _incoming; };
+		if (_case != "edit" && { !_second }) then { [(getPosATL _b) vectorAdd [12,0,0]] call _place; };
+		if (_case == "leader" || _second) then { [_a] call _incoming; };
+		if (_case != "edit" && { !_second }) then { [_b] call _incoming; };
 		if (_case in ["partner","edit"]) then { [_a] call _incoming; };
 		if (_case == "edit") then { _wp setWaypointPosition [_base vectorAdd [-200,160,0],0]; };
-		_cues = [2,1] select (_late || _case == "edit");
+		_cues = [2,1] select (_late || _second || _case == "edit");
 	};
 };
 [switch (_case) do {
@@ -89,16 +92,53 @@ isNil {
 	case "partner": { "Independent cues. Partner first, then leader in the same frame." };
 	case "point": { "Both have a fixed Move to the north waypoint. Watch the partner leave first." };
 	case "apart": { "Editable north route. Watch the partner leave first." };
+	case "again"; case "personal": { "L reacts first. P will receive an independent cue after ten seconds." };
 	default { "Objective changed during the first reaction. Watch for a new decision." };
 }] call _notice;
 private _withdraw = [30,35] select _live;
 private _change = [42,58] select _live;
+if (_second) then { _withdraw = 50; _change = 70; };
 private _edited = false;
 private _next = 0;
 private _positions = [];
 waitUntil {
 	sleep 0.1;
 	private _t = time - _start;
+	if (_second && { _cues < 3 }) then {
+		if (_t >= 10 && { _cues == 1 }) then {
+			[(getPosATL _b) vectorAdd [12,0,0]] call _place;
+			[_b] call _incoming;
+			_cues = 2;
+			["P just received a cue. Watch for L to leave the first shelter."] call _notice;
+		};
+		if (_back < 0) then {
+			private _returned = (_a getVariable ["bcombat_owner_log",[]]) findIf {
+				(_x select 1) == "cover" && { (_x select 2) == "released" } && { (_x select 4) == "doFollow self" }
+			} >= 0;
+			if (_returned || { _t >= 35 }) then {
+				_back = _t;
+				diag_log format ["[COVER_VIEW] hand-back %1",[_case,_t,_returned,[_b,"move"] call bcombat_fnc_owner_holds]];
+				if (!_returned) then { ["No shared return observed. Treat this as a different sequence."] call _notice; };
+			};
+		};
+		if (_back >= 0 && { _cues == 2 }) then {
+			if (!_marked && { _t >= _back + 0.4 }) then {
+				_marked = true;
+				if (_case == "personal") then {
+					_a doMove _north;
+					["L just received a fixed Move north. Only P should follow the later turn."] call _notice;
+				} else {
+					["No replacement order. Both should take the later turn."] call _notice;
+				};
+			};
+			if (_t >= 14.5 && { _t >= _back + 5.25 }) then {
+				[(getPosATL _a) vectorAdd [-11,3,0]] call _place;
+				[_a] call _incoming;
+				_cues = 3;
+				["Another cue for L. Is P still away? Watch where each soldier goes after cover."] call _notice;
+			};
+		};
+	};
 	if (_late && { _cues < 10 } && { _t >= 4.5 + 0.65 * (_cues - 1) }) then {
 		if (_cues == 1) then {
 			[(getPosATL _a) vectorAdd [-10,3,0]] call _place;
@@ -115,8 +155,11 @@ waitUntil {
 		_edited = true;
 		_positions = _pair apply { getPosATL _x };
 		_wp setWaypointPosition [_westward,0];
-		[["Waypoint turned left. Watch both soldiers through the turn.",
-			"Waypoint turned left. The two earlier fixed Moves should still carry the soldiers north."] select (_case == "point")] call _notice;
+		[switch (_case) do {
+			case "point": { "Waypoint turned left. The two earlier fixed Moves should still carry the soldiers north." };
+			case "personal": { "Waypoint turned left. L should continue north while P takes the turn." };
+			default { "Waypoint turned left. Watch both soldiers through the turn." };
+		}] call _notice;
 	};
 	if (_t >= _next) then {
 		_next = _t + 1;
