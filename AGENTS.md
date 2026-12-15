@@ -9,6 +9,13 @@ More specific guides live next to the code:
 - [Decision roadmap](docs/decision_roadmap.md) and [planning guide](docs/AGENTS.md) for current priorities, implementation records and handoffs. Earlier roadmaps are archives.
 - [Research queue and workflow](docs/research/README.md) for independent investigations, reproducible probes and evidence for later design decisions.
 
+### Project coordinator
+
+Work as a contributor unless the maintainer explicitly designates you as bCombat's project coordinator. There is **one coordinator at a time**. A new designation transfers the role immediately and permanently retires the previous coordinator. The role stays with the designated conversation. Reviewing a branch, planning a feature, running on `master` or receiving a delegated task confers no such role.
+
+- **Coordinator** — Read the [coordinator guide](docs/coordinator.md) and [workpad index](docs/workpad/README.md) when taking over. You maintain the workpad and reconcile work across assignments.
+- **Contributors** — Follow the normal workflow below. Keep your handoff in the assigned plan, report or change description. Flag conflicts with other work and assumptions that no longer hold. Leave the workpad to the coordinator.
+
 ---
 
 ## 1. Charter: what bCombat is and is not
