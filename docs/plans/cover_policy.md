@@ -343,3 +343,26 @@ Measure the original B, Pair and Turn2 with the same two waypoint tests on two s
 Compare five- and ten-second onset counts beside the full result in the pending-start and repeated-pressure panels. These are descriptive checks chosen after the constituent trials, before the final comparisons. The earlier result tests fast protection and the later one spans the initial movement commitment. Count a pair only when both **first** requests produced approached one-second screens and the group later obeyed. Also average the delay capped at ten seconds per member with misses set to ten. Keep actual exposure and exposed stationary times. A missed detour does not imply ten exposed seconds.
 
 In the anchored comparison the conditional walk gave 16 → 23 of 24 joint results with the wait in place. With the five-second cut the direction reversed, 15 → 12. At ten seconds the figures were 16 → 23. The capped mean per member fell from 5.01 to 4.50 s. Check this speed cost again in the exact subtraction comparison. Do not credit a successful later response to the original vetoed one.
+
+### Distinguish a right answer from a successful return
+
+The return-timed control and reverse comparison are `returning_PairC` and `returning_CPair`. Compare only this panel and these two runs here. No human observer. Direct hops disabled. The partner received an independent cue at +10 s. Trigger a replacement at the first shared hand-back, one frame afterward or at least 0.4 s afterward. A new leader opportunity can arrive 1.65 s or more after return. Where the release was missed, the same assignment continued from +35 s. The actors can still be beside the **first** wall. These samples test order risk particularly well and a genuinely new physical detour poorly.
+
+| Assignment | C, all | Pair, all | Same overlapping claim on both sides, C → Pair |
+| --- | --- | --- | --- |
+| No replacement, later cue, whole group turned | 8/8 | 3/8 | 7/7 → 3/7 |
+| Equal personal replacement, later cue, both obligations | 2/12 | 11/12 | 2/10 → 9/10 |
+| Equal personal replacement, no later cue | 12/12 | 12/12 | Both preserved every matched assignment |
+| Distinct point, later cue | 4/4 | 4/4 | 3/3 → 3/3 |
+| Same team point, later cue | 1/4 | 0/4 | The command ended the claim |
+| Same team point, no later cue | 4/4 | 4/4 | The command ended the claim |
+| Group change, later cue | 4/4 | 0/4 | The partner left |
+| Longer reattachment window | 4/4 | 4/4 | The previous claim ended |
+
+All 12 personal replacements had a group MOVE event between the intervention and the opportunity on **each** build. In the six matched immediate or next-frame replacements C kept none and Pair kept all. Both C successes on the later personal order had no second issue. In the uninterrupted lanes one C leader and no Pair leader reached a new approached screen. The old and new screens must be scored separately. The direction of both the uninterrupted and the personal results persists in either comparison order.
+
+In `ab1-0108219fb3a9` base worker 2, second lane 4, the leader correctly kept the point private for its second trip. The game dropped the 1.624 m native leg. The executor abandoned it. The leader followed the later route edit and lost the personal order. Count that as a failure too. Do not assume that a dropped leg is permission to reissue a command. On both builds a new team Move at the active waypoint ended the partner's claim and reattached the two soldiers before the next opportunity. There was then no outstanding peer to preserve or withdraw. In the earlier B × Pair comparison the same team case lost 4/4 with a cue and kept 4/4 without one, on both builds.
+
+### Ordinary regression checks on the two candidate pins
+
+The complete fresh default runs on Pair and Turn2 passed 72/72 and 73/73 respectively with the normal HC and zero script diagnostics. Both one-shard sets passed nine of ten, failing a different hop expectation. Automatically sharded focused copies passed 9/10 on Pair and 10/10 on Turn2. Across **each** candidate's 1,440 dedicated and HC waypoint checks in these two repeat sets the later order, roster match and cleanup all held. This does not count a required hop replaced by a walk as a pass. The three missed progress checks at the earlier test order on Turn remain in `checks/turn_checked`. The repeated unmodified reference panel passed 10/10 in `checks/reference/classic`.
