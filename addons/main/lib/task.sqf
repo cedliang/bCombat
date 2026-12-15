@@ -1584,7 +1584,13 @@ bcombat_fnc_cover_replan = {
 		};
 	};
 	[_unit, "cover", "reconsidered", "none", "updated route"] call bcombat_fnc_owner_log;
-	[_unit, _enemy, true, true, _evidence, "incoming fire", _pass] call bcombat_fnc_evasive_cover;
+	private _outcome = [_unit, _enemy, true, true, _evidence, "incoming fire", _pass] call bcombat_fnc_evasive_cover;
+	// Unscheduled. Only a new cover choice can still have a movement
+	// issue ahead. Bind the watch to its pending record until that issue.
+	if (_outcome == "move" && { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover" }) then {
+		((_unit getVariable "bcombat_task") select 3) set [9, _token];
+		_unit setVariable ["bcombat_cover_replan", _token];
+	};
 };
 
 bcombat_fnc_cover_replan_schedule = {
@@ -1616,6 +1622,7 @@ bcombat_fnc_cover_launch = {
 	if (!local _unit || { isNil "_live" } || { (_live select 0) isNotEqualTo _taskHandle }) exitWith { false };
 	private _pending = (_live select 3) select 7;
 	if (_pending isEqualTo []) exitWith { false };
+	private _renewed = (_live select 3) param [9, []];
 	_args params ["_cover", "_threat", "_trigger", "", "_order", "_fromStop", "_atAdmission"];
 	private _pos = _cover select 0;
 	private _contact = _trigger == "contact";
@@ -1634,6 +1641,14 @@ bcombat_fnc_cover_launch = {
 		case (_cmd == "STOP" && { !_ownsStop });
 		case (_ownsStop && { _cmd == "MOVE" });
 		case (!([_unit, _order] call bcombat_fnc_order_intact)): { "new order before launch" };
+		case (_renewed isNotEqualTo [] && {
+			private _window = _renewed select 0;
+			!((_unit getVariable ["bcombat_cover_replan", []]) isEqualRef _renewed)
+				|| { time >= (_window select 0) + 1.4 }
+				|| { !((_unit getVariable ["bcombat_bullet_last_window", []]) isEqualRef _window) }
+				|| { !([_unit, _threat] call bcombat_fnc_search_source_allowed) }
+				|| { !([_unit, _threat] call bcombat_fnc_fresh_contact) }
+		}): { "reconsideration expired" };
 		case (!([_unit, _pos, _waypoint] call bcombat_fnc_can_move_to_cover)): { "cannot move to cover" };
 		case ([_unit] call bcombat_fnc_is_player_led && { _cmd != "STOP" } && { !([_unit] call bcombat_fnc_player_order_free) }): { "player orders" };
 		case (_contact && { !([_unit] call bcombat_fnc_in_formation)
@@ -1664,6 +1679,7 @@ bcombat_fnc_cover_launch = {
 			[_unit, "move"] call bcombat_fnc_owner_release;
 		};
 		[_unit, AGLToASL _pos] call bcombat_fnc_cover_blacklist_release;
+		if (_renewed isNotEqualTo []) then { _unit setVariable ["bcombat_cover_replan", nil]; };
 		// No walk to stop or rejoin. An older hold still in force follows its ordinary maintenance rules.
 		[_unit, _taskHandle, true, false] call bcombat_fnc_task_self_clear;
 		if (_reason in ["waypoint alignment changed", "new order before launch"]) then {
@@ -1672,6 +1688,7 @@ bcombat_fnc_cover_launch = {
 		false
 	};
 	if (isNil "_claim") exitWith { true };
+	if (_renewed isNotEqualTo []) then { _unit setVariable ["bcombat_cover_replan", nil]; };
 
 	[_unit] call bcombat_fnc_stop_clear;
 	private _previousHold = [_unit] call bcombat_fnc_cover_hold;
