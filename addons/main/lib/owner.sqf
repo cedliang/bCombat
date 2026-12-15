@@ -258,12 +258,32 @@ bcombat_fnc_owner_unwatch_group = {
 // - An engine ATTACK stacks on top of doStop without clearing it (VR probe, December 2026: 3/3 units return to STOP
 //   once the target dies), so ATTACK keeps the claim alive until task_rejoin clears the buried STOP with doFollow.
 bcombat_fnc_owner_on_command_changed = {
-	params ["_grp"];
+	params ["_grp", ["_command", ""]];
 
 	{
-		if (local _x && { (_x getVariable ["bcombat_cover_replan", []]) param [5, false] }) then {
-			_x setVariable ["bcombat_cover_replan", nil];
-			[_x, "cover", "abandoned", "none", "command change after replan"] call bcombat_fnc_owner_log;
+		private _renewal = _x getVariable "bcombat_cover_replan";
+		if (!isNil "_renewal" && { local _x }) then {
+			// A real edit cleared the old command with its plan still
+			// visible, then published one new MOVE. A matching private
+			// Move can replace that clear or add another event.
+			private _step = _renewal param [8, ""];
+			private _plan = expectedDestination _x;
+			switch (true) do {
+				case (_step == "clear" && { _command == "NO CMD" } && { currentCommand _x == "" }
+					&& { (_plan param [1,""]) == "LEADER PLANNED" }
+					&& { (_plan select 0) distance2D (_renewal select 7) < 0.1 }): {
+					_renewal set [8, "move"];
+				};
+				case (_step == "move" && { _command == "MOVE" } && { currentCommand _x == "MOVE" }
+					&& { (_plan param [1,""]) == "LEADER PLANNED" }
+					&& { (_plan select 0) distance2D (_renewal select 3) < 0.1 }): {
+					_renewal set [8, "observed"];
+				};
+				default {
+					_x setVariable ["bcombat_cover_replan", nil];
+					[_x, "cover", "withdrawn", "none", "command change during replan"] call bcombat_fnc_owner_log;
+				};
+			};
 		};
 		if (local _x && { !isNil { _x getVariable "bcombat_cover_retry" } } && { !([_x] call bcombat_fnc_in_engine_attack) }) then {
 			_x setVariable ["bcombat_cover_retry", nil];
