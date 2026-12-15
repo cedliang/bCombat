@@ -10,7 +10,7 @@ from rebuild import export
 import run
 
 
-def prepare(arm, root):
+def prepare(arm, root, holder):
     # Keep the stock locality test. Only the disposable mission has the
     # extra exercise, on the very same HC and server.
     mission = root / "mission"
@@ -24,7 +24,9 @@ def prepare(arm, root):
     check(contents.count(marker) == 1, "locality registry changed")
     extra = f'\n\t["{test}", "tests\\{test}.sqf"],'
     init.write_text(contents.replace(marker, marker + extra))
-    shutil.copyfile(HERE / "transfer.sqf", mission / "tests" / (test + ".sqf"))
+    study = mission / "tests" / (test + ".sqf")
+    holder_option = "true" if holder == "follower" else "false"
+    study.write_text(f"CP_transferFollower = {holder_option};\n" + (HERE / "transfer.sqf").read_text())
     runner.HC_TESTS += (test,)
     runner.MISSION_SRC_DIR = mission
     runner.INIT_SERVER_PATH = init
@@ -36,7 +38,7 @@ def prepare(arm, root):
     mod = runner.HEMTT_BUILD_DIR = src / ".hemttout/build"
     hashes = [runner.artifacts.tree_digest(mod), runner.artifacts.file_digest(mod / "addons/bcombat_main.pbo")]
     check(hashes == json.loads((HERE / "pins.json").read_text())["builds"][arm], arm, hashes)
-    info = dict(build=arm, revision=run.PINS[arm], mod=hashes[0], pbo=hashes[1], source=run.BASE,
+    info = dict(build=arm, holder=holder, revision=run.PINS[arm], mod=hashes[0], pbo=hashes[1], source=run.BASE,
                 mission=runner.artifacts.tree_digest(mission), config=runner.artifacts.file_digest(runner.SERVER_CFG_PATH))
     print(json.dumps(info), flush=True)
 
@@ -44,12 +46,13 @@ def prepare(arm, root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", choices=sorted(run.PINS))
+    parser.add_argument("--holder", choices=["leader","follower"], default="follower")
     parser.add_argument("--prepare", action="store_true")
     parser.add_argument("--repeat", default=1, type=int)
     parser.add_argument("--log", type=Path)
     a = parser.parse_args()
     with TemporaryDirectory() as tmp:
-        prepare(a.build, Path(tmp))
+        prepare(a.build, Path(tmp), a.holder)
         if a.prepare:
             raise SystemExit(0)
         cmd = ["--hc", "--no-build", "-j", "1", "-k", "test_hc_locality,test_hc_policy",

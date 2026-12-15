@@ -58,14 +58,33 @@ if (_tracking) then {
 		&& { formLeader _peer == _leader && { formationLeader _peer == _leader } }
 },8] call BCT_waitUntil,"native plans and a direct follower"] call BCT_assertTrue;
 sleep 3;
-[[_leader,"ordinary","control"] call BCT_submitCoverLaunch,"route leader accepted"] call BCT_assertTrue;
+// Both leaders receive the same temporary mission speed cap when
+// the follower is the leaver. Otherwise the moving leader can exceed
+// the 25 m cohesion limit well before the owner can be transferred.
+private _subordinate = CP_transferFollower;
+private _holder = [_leader,_peer] select _subordinate;
+private _mate = [_peer,_leader] select _subordinate;
+if (_subordinate) then {
+	{ _x forceSpeed 0; } forEach [_leader,_control];
+};
+private _g = group _leader;
+_g setVariable ["CP_subject",_holder];
+private _event = _g addEventHandler ["CommandChanged",{
+	params ["_g","_cmd"];
+	private _who = _g getVariable ["CP_subject",objNull];
+	if (isNull _who) exitWith {};
+	diag_log format ["[BCOMBAT_TEST] INFO policy edge %1 %2 peer %3 hold %4 state %5",
+		diag_frameNo,_cmd,[_who,"routePeer",[]] call bcombat_fnc_cover_field,
+		[_who] call bcombat_fnc_cover_owns_stop,(units _g) apply { [currentCommand _x,expectedDestination _x] }];
+}];
+[[_holder,["ordinary","whole"] select _subordinate,"control"] call BCT_submitCoverLaunch,"route member accepted"] call BCT_assertTrue;
 [[{
-	currentCommand _leader == "STOP" && { !([_leader] call bcombat_fnc_has_task) }
-		&& { [_leader,"move"] call bcombat_fnc_owner_holds }
-},14,0.05] call BCT_waitUntil,"real hold on shared route"] call BCT_assertTrue;
-[[_leader,time + 60,time + 60] call bcombat_fnc_cover_hold_begin,"extend only for transfer"] call BCT_assertTrue;
+	currentCommand _holder == "STOP" && { !([_holder] call bcombat_fnc_has_task) }
+		&& { [_holder,"move"] call bcombat_fnc_owner_holds }
+},14,0.05] call BCT_waitUntil,"real hold on a route"] call BCT_assertTrue;
+[[_holder,time + 60,time + 60] call bcombat_fnc_cover_hold_begin,"extend only for transfer"] call BCT_assertTrue;
 private _activePeer = {
-	(([_leader,"routePeer",[]] call bcombat_fnc_cover_field) param [0,objNull]) == _peer
+	(([_holder,"routePeer",[]] call bcombat_fnc_cover_field) param [0,objNull]) == _mate
 };
 [call _activePeer,_hasPeer,"original named peer at the hold"] call BCT_assertEqual;
 
@@ -108,14 +127,16 @@ if (_tracking) then {
 };
 private _lastPeer = false;
 private _lastToken = false;
+private _lastStop = false;
 private _at = time;
 { [_x setGroupOwner _hc,"initiate server to HC transfer"] call BCT_assertTrue; } forEach _groups;
 [[{
-	if (local _leader) then { _lastPeer = call _activePeer; };
+	if (local _holder) then { _lastPeer = call _activePeer; _lastStop = [_holder] call bcombat_fnc_cover_owns_stop; };
 	if (_tracking && { local _solo }) then { _lastToken = !isNil { _solo getVariable "bcombat_cover_replan" } && { !scriptDone _pending }; };
 	_people findIf { local _x || { owner _x != _hc } } < 0
 },38,0.03] call BCT_waitUntil,"all original members arrived on HC"] call BCT_assertTrue;
 diag_log format ["[BCOMBAT_TEST] INFO policy transfer %1 s, last local peer %2, renewed probe %3",time - _at,_lastPeer,_lastToken];
+[_lastStop,"the original cover hold survived until the locality change"] call BCT_assertTrue;
 [_lastPeer,_hasPeer,"last local peer evidence"] call BCT_assertEqual;
 [_lastToken,_tracking,"last local renewed probe"] call BCT_assertEqual;
 if (_tracking) then {
@@ -158,24 +179,33 @@ CP_hcAnswer = nil;
 		}
 	};
 	private _initial = call _state;
+	private _turnPlan = [];
 	private _target = [];
 	{
 		private _g = group (_x select 0);
-		private _point = (getPosATL (_x select 0)) vectorAdd [-200,40,0];
+		private _point = (getPosATL (_x select 0)) vectorAdd [-600,120,0];
 		[_g,currentWaypoint _g] setWaypointPosition [_point,0];
+		_turnPlan pushBack [currentWaypoint _g,waypointPosition [_g,currentWaypoint _g],_point];
 		{ _target pushBack [getPosATL _x,_point]; } forEach _x;
 	} forEach _teams;
+	private _measure = {
+		private _progress = [];
+		{
+			private _unit = _x;
+			(_target select _forEachIndex) params ["_from","_dest"];
+			private _parent = formLeader _unit;
+			private _goal = if (isNull _parent) then { [] } else { expectedDestination _parent };
+			private _ok = !isNull _parent && { _parent == formationLeader _unit } && { currentCommand _parent == "MOVE" }
+				&& { (_goal param [1,""]) == "LEADER PLANNED" } && { (_goal select 0) distance2D _dest < 0.15 };
+			_progress pushBack [_ok,(_from distance2D _dest) - (_unit distance2D _dest),currentCommand _unit,
+				_people find _parent,_people find formationLeader _unit,_goal];
+		} forEach _people;
+		_progress
+	};
 	sleep 20;
-	private _progress = [];
-	{
-		private _unit = _x;
-		(_target select _forEachIndex) params ["_from","_dest"];
-		private _parent = formLeader _unit;
-		private _goal = if (isNull _parent) then { [] } else { expectedDestination _parent };
-		private _ok = !isNull _parent && { _parent == formationLeader _unit } && { currentCommand _parent == "MOVE" }
-			&& { (_goal param [1,""]) == "LEADER PLANNED" } && { (_goal select 0) distance2D _dest < 0.15 };
-		_progress pushBack [_ok,(_from distance2D _dest) - (_unit distance2D _dest),currentCommand _unit];
-	} forEach _people;
+	private _early = call _measure;
+	sleep 42;
+	private _late = call _measure;
 	private _before = _people apply { getPosATL _x };
 	{ _x doMove ((getPosATL _x) vectorAdd [0,-80,0]); } forEach _people;
 	sleep 12;
@@ -187,16 +217,17 @@ CP_hcAnswer = nil;
 			&& { (_dest select 0) distance2D _goal < 0.15 };
 		_result pushBack [_personal,80 - (_x distance2D _goal)];
 	} forEach _people;
-	CP_hcAnswer = [_initial,_progress,_result,call _state];
+	CP_hcAnswer = [_initial,_early,_late,_result,call _state,_turnPlan];
 	publicVariableServer "CP_hcAnswer";
 }] remoteExec ["spawn",_hc];
-[[{ !isNil "CP_hcAnswer" },52,0.1] call BCT_waitUntil,"HC reported both edits"] call BCT_assertTrue;
+[[{ !isNil "CP_hcAnswer" },102,0.1] call BCT_waitUntil,"HC reported both edits"] call BCT_assertTrue;
 if (!isNil "CP_hcAnswer") then {
-	CP_hcAnswer params ["_before","_progress","_personal","_after"];
+	CP_hcAnswer params ["_before","_early","_late","_personal","_after","_goals"];
+	diag_log format ["[BCOMBAT_TEST] INFO policy HC goals %1",_goals];
 	[count _before,count _people,"all original actors"] call BCT_assertEqual;
 	{
 		private _idx = _forEachIndex;
-		private _route = _progress select _idx;
+		private _route = [_early select _idx,_late select _idx];
 		private _point = _personal select _idx;
 		diag_log format ["[BCOMBAT_TEST] INFO policy HC member %1 initial %2 turn %3 point %4 final %5",
 			_idx,_x,_route,_point,_after select _idx];
@@ -210,6 +241,8 @@ CP_hcAnswer = nil;
 [[{ _people findIf { !local _x || { !local group _x } || { !(_x getVariable ["bcombat_init_done",false]) } } < 0 },
 	36,0.1] call BCT_waitUntil,"server owns the original roster again"] call BCT_assertTrue;
 [call _noBorrow,"no revival after round trip"] call BCT_assertTrue;
+if (_subordinate) then { { _x forceSpeed -1; } forEach [_leader,_control]; };
+_g removeEventHandler ["CommandChanged",_event];
 [_people + [_wall]] call BCT_cleanup;
 bcombat_degradation_distance = _settings select 0;
 bcombat_debug_enable = _settings select 1;
