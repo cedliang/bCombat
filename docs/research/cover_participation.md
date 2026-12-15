@@ -30,6 +30,12 @@ Keep the original collector and its fallback. On one known object compare the or
 
 The angle survey identified a raised and a low stock obstacle with an oblique opening. Run both as well as the sloped test wall, a steeper bearing where approach credit can matter, a higher blind control, Evade, AUTO and fixed crouch. Include the stock concrete wall end to check generation. Reverse the analysis order and keep same-build controls, missed offers, postures, impact and exposure changes. Check again without the repeated solve. Count one independent mission per contrast.
 
+## Native posture protocol
+
+Test both directions and neutral first, with a separate mission rise calibration. Read every simulation frame. Compare Stop, the opposite adjustment and direct selection of the normal animation. Separate a Move through the adjusted state, a Move after returning, three cycles with no order, and a single cycle under PATH or external STOP. These are mission-issued diagnostics. Do not command a walk under a lock or a claim. A useful stationary pose needs a repeatable view and restoration without materially moving the soldier. Residual drift of 0.1 m matters at this wall.
+
+Test the promising kneeling motion at 12 s on the fixed clock. Require a settled neutral pose, no current task and, on hold assignments, a real owned STOP. Try the reverse at 18 s on the compatible pose only. Include a blind control, too deep, too far out, the other side and a free soldier. Observe actual interruption separately. Compare the existing vertical mechanism under its own initiative on and off with fixed controls, a distant screen closing and reopening and an ended encounter.
+
 ## Resume
 
-Historical formation reconstruction, stationary pairs and primary approach runs complete. The initial stopping pilot `1b6999bce9df-1` copied shared callback state, invalidating the handoff. Corrected pilot `981b3d074654-2` restored 8/8 holds. Next, challenge the approach and same-object results.
+Historical formation reconstruction, stationary pairs, approach and shortlist runs complete. The initial stopping pilot `1b6999bce9df-1` copied shared callback state, invalidating the handoff. Corrected pilot `981b3d074654-2` restored 8/8 holds. Next, repeat the pose and actual observation contrasts.

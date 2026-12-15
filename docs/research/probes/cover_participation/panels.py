@@ -1,4 +1,6 @@
 """Design in local metres. Roles rotate across distant VR sites, never with observations."""
+import pose_design
+
 CONCRETE = "Land_CncWall4_F"
 BUNKER = "Land_BagBunker_Small_F"
 HESCO = "Land_HBarrier_3_F"
@@ -10,6 +12,8 @@ PANELS.update(duel=60,precision=60,redirect=60)
 PROBES = ("pricing","profile","select","posture","negative","angle","sand","natural","cost")
 PANELS.update(pricing=8,profile=8,select=22,posture=22,negative=22,angle=8,sand=8)
 PANELS.update(natural=22,cost=22)
+PANELS.update(pose_design.PANELS)
+PANELS.update(lateral=48,interrupt=38,vertical=60,quiet=60)
 
 
 def lane(name, model, point, *, pose="MIDDLE", mode="pin", wall=(0,0,0), direction=0,
@@ -33,6 +37,8 @@ def pair(mode):
 
 
 def schedule(panel, rotation):
+    if panel in pose_design.PANELS:
+        return pose_design.actors(panel,rotation)
     if panel=="survey":
         return []
     if panel=="edge":
@@ -52,6 +58,22 @@ def schedule(panel, rotation):
         rows = pair("pin") + [lane("repeat",CONCRETE,(2.65,-1.38)),
                               lane("blue",CONCRETE,(2.65,-1.38),mode="blue"),
                               rise("middle",.8),rise("lip",0,pose="UP")]
+    elif panel in ("lateral","interrupt"):
+        rows = []
+        for name,x,mode in (("blind",2.30,"admit"),("right",2.30,"admit"),("edge",2.65,"admit"),
+                            ("deep",1.65,"admit"),("left",-2.43,"admit"),("stop",2.30,"stop"),
+                            ("locked",2.30,"pin"),("free",2.30,"free"),("freeSame",2.30,"free")):
+            start = ((-2.15 if x<0 else 2.15),-6.38) if mode=="admit" else None
+            token = "" if name in ("freeSame","blind") else "AdjustL" if x<0 else "AdjustR"
+            rows.append(lane(name,CONCRETE,(x,-1.38),mode=mode,start=start,action=token))
+    elif panel in ("vertical","quiet"):
+        rows = []
+        for pose in ("AUTO","MIDDLE","UP"):
+            for model,label,z in ((HESCO,"barrier",-.20),(LOW,"short",.40)):
+                rows.append(lane(label+pose,model,(0,-1.8),wall=(0,0,z),mode="admit",
+                                 pose=pose,start=(0,-6.8)))
+        rows += [lane("full",CONCRETE,(1.65,-1.38),pose="AUTO",mode="admit",start=(2.15,-6.38)),
+                 lane("free",HESCO,(0,-1.8),pose="AUTO",mode="free",wall=(0,0,-.20))]
     elif panel in PROBES:
         rows = []
         if panel in ("pricing","profile"):

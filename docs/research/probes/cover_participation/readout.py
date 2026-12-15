@@ -2,8 +2,6 @@
 import argparse
 from collections import defaultdict, namedtuple
 import csv
-from itertools import groupby
-from math import dist
 from pathlib import Path
 from statistics import mean
 
@@ -106,7 +104,12 @@ def window(key, seq, shots, events, phase, a, b, limit):
     blind = list(gaps(seq,[s["at"] for s in confirmed],a,b,limit))
     now = lambda p: p.view and sight(p.view)
     later = timing(sample,lambda p:now(p) and p.view.seen>=a)
-    held = lambda u:u.claimed and not u.moving
+    held = lambda u:u.claimed and not u.moving and u.cmd=="STOP"
+    # Require actual owner entry as well as the sampled STOP for attribution.
+    phases = [e for e in events if e[0]=="owner" and e[3][2] in
+              ("holding","requested","released","abandoned","arrived")]
+    def hold_at(t):
+        return next((s[3][2]=="holding" for s in reversed(phases) if s[2]<=t),False)
     blue = lambda u:u.groupMode=="BLUE" or u.unitMode=="BLUE"
     checks = [e for e in events if e[0]=="initiative" and a<=e[2]<b]
     attempts = [e for e in checks if e[4]!=e[5]]
@@ -115,7 +118,7 @@ def window(key, seq, shots, events, phase, a, b, limit):
         firstSample=timing(sample,lambda p:p.view and screen(p.view)),
         firstSecond=first,firstSeen=timing(sample,now),firstUpdate=later,
         screen=seconds(lambda u,v:screen(v)), partial=seconds(lambda u,v:(v.wall&7).bit_count()==2),
-        torsoOpen=seconds(lambda u,v:v.wall&7==0),stillOpen=seconds(lambda u,v:v.wall&7==0 and u.speed<.3),
+        torsoOpen=seconds(lambda u,v:(v.wall|v.other)&7==0),stillOpen=seconds(lambda u,v:(v.wall|v.other)&7==0 and u.speed<.3),
         stillScreen=seconds(lambda u,v:screen(v) and u.speed<.3),
         shoulders=seconds(lambda u,v:screen(v) and v.wall&192==192),
         eyeBlocked=seconds(lambda u,v:v.wall&8),legacy=seconds(lambda u,v:v.wall&16),
@@ -134,8 +137,12 @@ def window(key, seq, shots, events, phase, a, b, limit):
         gap=max((r-l for l,r in blind),default=0),
         unfinished=int(any(r==b for l,r in blind)),
         move=seconds(lambda u,v:u.moving),hold=seconds(lambda u,v:held(u)),
+        confirmedHold=sum(r-l for l,r,p in covered if p.view and held(p.body) and hold_at(p.t))
+                      if not key["light"] else None,
         heldStill=seconds(lambda u,v:held(u) and u.speed<.3),
         heldScreen=seconds(lambda u,v:held(u) and screen(v)),
+        two=seconds(lambda u,v:(v.wall&7).bit_count()>=2),
+        shifted=seconds(lambda u,v:u.anim.startswith("aadj")),
         heldJoint=seconds(lambda u,v:held(u) and screen(v) and sight(v)),
         canShift=seconds(lambda u,v:u.shift),holdShift=seconds(lambda u,v:held(u) and u.shift),
         checks=len(checks) if not key["light"] else None,
@@ -156,24 +163,32 @@ def window(key, seq, shots, events, phase, a, b, limit):
     for k,val in dict(aimed=len(observed),shelterShots=sum(s["screen"]==1 for s in own),
                       shelteredAimed=sum(s["screen"]==1 for s in observed),
                       shelteredHits=sum(s["screen"]==1 for s in confirmed),
+                      twoHits=sum(s["mask"] is not None and (s["mask"]&7).bit_count()>=2 for s in confirmed),
                       strictHits=sum(s["screen"]==s["seen"]==1 for s in confirmed),
-                      heldHits=sum(s["screen"]==1 and s["claim"]==1 and s["cmd"]=="STOP" for s in confirmed),
+                      heldHits=sum(s["screen"]==1 and s["claim"]==1 and s["cmd"]=="STOP" and hold_at(s["at"]) for s in confirmed),
                       blindHits=sum(s["seen"]==0 for s in confirmed)).items():
         outcome[k] = val if not light else None
     return outcome
 
 
 def windows(meta,rows):
-    finish = meta["params"][2]
+    finish = next((s[2] for s in rows if s[:2]==["change","gone"]),meta["params"][2])
     yield "opening",0,min(22,finish)
     if finish>=22:
         yield "late",12,22
     changes = [s for s in rows if s[0]=="change"]
+    if meta["params"][1] in ("lateral","interrupt"):
+        after = changes[0][2]
+        close = changes[1][2]
+        yield "before",after-3,after
+        yield "adjust",after,close
+        if changes[1][1]=="return":
+            yield "returned",close,changes[2][2]
     if changes and changes[0][1]=="lull":
         yield "opposed",0,changes[0][2]
         yield "quiet",changes[0][2],changes[1][2]
     for event, stop in zip(changes,changes[1:]):
-        if event[1] in ("away","back"):
+        if event[1] in ("away","back","closed","reopen"):
             yield event[1],event[2],stop[2]
 
 
@@ -230,7 +245,7 @@ def main():
             shots.extend(actions_)
             for phase,a,b in windows(meta,rows):
                 results.append(window(key,seq,actions_,events,phase,a,b,limit))
-            active = min(22,window_s)
+            active = next((s[2] for s in rows if s[:2]==["change","gone"]),window_s)
             for l,r in gaps(seq,[s["at"] for s in actions_ if s["matched"]],0,active,limit):
                 intervals.append(dict(**key,start=l,end=r,span=r-l,censored=int(r==active)))
     require(costs,"no complete input missions")

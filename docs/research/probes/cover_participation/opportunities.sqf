@@ -49,7 +49,7 @@ if (CP_case=="precision") then {
 CP_start = {
     params ["_id","_u","_wall","_base","_plan"];
     _plan params ["","","_point","","_mode"];
-    if (_mode in ["walk","stop","admit","halt","fight","evade"]) then { _u enableAI "PATH" };
+    if (_mode in ["walk","stop","admit","halt","fight","evade","free"]) then { _u enableAI "PATH" };
     if (_mode in ["halt","fight","evade"]) exitWith { _this call CP_select };
     if (_mode=="stop") then { doStop _u };
     if (_mode=="walk") then { _u doMove (ASLToAGL (_base vectorAdd _point)) };
@@ -67,6 +67,12 @@ CP_start = {
 CP_agenda = if (CP_window==60) then {[[22,"away"],[29,"back"],[38,"gone"],[43,"order"]]} else {[]};
 if (CP_case=="redirect") then { CP_agenda = [[22,"away"],[29,"back"],[34,"order"],[38,"gone"]] };
 if (CP_case=="duel") then { CP_agenda = [[14,"lull"],[22,"away"],[29,"back"],[38,"gone"]] };
+if (CP_case=="lateral") then { CP_agenda = [[12,"adjust"],[18,"return"],[26,"gone"],[32,"order"]] };
+if (CP_case=="interrupt") then { CP_agenda = [[12,"adjust"],[13.5,"order"],[18,"gone"]] };
+if (CP_case in ["vertical","quiet"]) then {
+    CP_agenda = [[22,"closed"],[29,"reopen"],[38,"gone"],[43,"order"]];
+    CP_shutters = [];
+};
 CP_changes = {
     params ["_t"];
     if (CP_agenda isEqualTo [] || {_t < ((CP_agenda select 0) select 0)}) exitWith {};
@@ -75,6 +81,16 @@ CP_changes = {
     {
         _x params ["_u","_e","_wall","_base","_plan"];
         switch (_phase) do {
+            case "adjust";
+            case "return": { [_forEachIndex,_u,_plan,_phase=="return"] call CP_adjust };
+            case "closed": {
+                private _at = _base vectorAdd [0,71,0];
+                private _screen = createVehicle ["Land_CncWall4_F",ASLToATL _at,[],0,"CAN_COLLIDE"];
+                _screen setDir 0;
+                _screen setPosASL _at;
+                CP_shutters pushBack _screen;
+            };
+            case "reopen": { deleteVehicle (CP_shutters select _forEachIndex) };
             case "lull": {
                 _e disableAI "FIREWEAPON";
                 (group _e) setCombatMode "BLUE";

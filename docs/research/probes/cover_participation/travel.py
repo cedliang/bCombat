@@ -69,7 +69,8 @@ def travel(key,plan,seq,events,shots,rows):
                   order=order[2] if order else None,claimedAtOrder=int(order[5]) if order else None,
                   plan=response[0],gain3=response[1],visit=response[2],endDistance=response[3],
                   finalCmd=seq[-1].body.cmd,finalClaim=int(seq[-1].body.claimed))
-    for phase in ("away","back","gone"):
+    for phase in ("away","back","gone","reopen","adjust","return"):
+
         t = stages.get(phase)
         stop = min((s for s in stages.values() if t is not None and s>t), default=seq[-1].t)
         later = [p for p in seq if t is not None and t<=p.t<stop]
@@ -78,6 +79,20 @@ def travel(key,plan,seq,events,shots,rows):
                                       t<=s["at"]<stop and s["matched"]),None)
         result[phase+"Claim"] = int(later[0].body.claimed) if later else None
         result[phase+"Release"] = stamp(later,lambda p:not p.body.claimed,t) if later and later[0].body.claimed else None
+    trial = [s for s in rows if s[:2]==["adjust",key["id"]]]
+    result.update(sent=trial[0][5] if trial else None,reset=trial[-1][5] if len(trial)>1 else None)
+    for name,ref in (("adjust","return"),("return","gone")):
+        t = stages.get(name)
+        if t is not None:
+            cutoff = stages.get(ref,stages.get("order"))
+            mark = [p for p in seq if t<=p.t<cutoff and p.t>t+.9]
+        else:
+            mark = []
+        before = [p for p in seq if p.t<stages.get("adjust",0)]
+        start_point = before[-1].body.pos if before else None
+        result[name+"Root"] = delta(mark[-1].body.pos,start_point) if mark else None
+        result[name+"Pose"] = mark[-1].body.anim if mark else None
+        result[name+"Peak"] = max((delta(p.body.pos,start_point) for p in mark),default=None)
     return result
 
 

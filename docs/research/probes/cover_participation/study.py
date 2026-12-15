@@ -16,6 +16,7 @@ sys.path.insert(0, str(HERE.parent / "reachable_cover"))
 from launch import digest, harness, monitor, start_read_only
 from records import expected_engine
 from panels import PANELS, PROBES, schedule
+import pose_design
 
 BASE = "e98f9f6af9529748967afd24addce7d7419d985a"
 
@@ -38,8 +39,11 @@ def overlays(panel, light):
             "description.ext": desc.split(b"class Extended_InitPost_EventHandlers")[0],
             "cba_settings.sqf": b"", "probe.sqf": (HERE/"probe.sqf").read_bytes(),
             "scene.sqf": (HERE/("survey.sqf" if panel=="survey" else "scene.sqf")).read_bytes()}
-    if panel!="survey":
+    if panel in pose_design.PANELS:
+        files["scene.sqf"] = (HERE/"pose.sqf").read_bytes()
+    elif panel!="survey":
         files["observer.sqf"] = (HERE/"observer.sqf").read_bytes()
+        files["lateral.sqf"] = (HERE/"lateral.sqf").read_bytes()
         files["opportunities.sqf"] = (HERE/"opportunities.sqf").read_bytes()
         files["compare.sqf"] = b""
         if panel in PROBES:

@@ -46,7 +46,11 @@ def read(path, check_index=True):
     require(rows[1][0]=="roster" and rows[2][:16]==["settings","VR",True,1,[40,25],True,True,
             False,True,True,True,-1,12,8,4,4], f"settings {rows[2]}")
     require(rows[-1]==["end",params[1],params[3],params[5],len(rows)-4],"row count or assignment")
-    if params[1]!="survey":
+    from pose_design import PANELS as poses
+    if params[1] in poses:
+        from pose_read import stages
+        list(stages(meta,rows[3:-1]))
+    elif params[1]!="survey":
         validate_panel(meta, rows[3:-1])
     return meta,rows[3:-1]
 
@@ -60,9 +64,13 @@ def validate_panel(meta, rows):
     close, = (r for r in rows if r[0]=="close")
     require(rows[-1]==close and window<=close[1]<window+1,"window")
     changes = [r for r in rows if r[0]=="change"]
-    if panel in ("walk","arrival","loose","redirect","precision","duel"):
+    if panel in ("walk","arrival","loose","redirect","precision","duel","lateral","interrupt","vertical","quiet"):
         agenda = {"duel":[("lull",14),("away",22),("back",29),("gone",38)],
                   "redirect":[("away",22),("back",29),("order",34),("gone",38)]}
+        agenda.update(lateral=[("adjust",12),("return",18),("gone",26),("order",32)],
+                      interrupt=[("adjust",12),("order",13.5),("gone",18)])
+        for name in ("vertical","quiet"):
+            agenda[name] = [("closed",22),("reopen",29),("gone",38),("order",43)]
         expected = agenda.get(panel,[("away",22),("back",29),("gone",38),("order",43)])
         require([(s[1],s[3]) for s in changes]==expected and all(0<=s[2]-s[3]<.4 for s in changes),
                 "wrong changes")

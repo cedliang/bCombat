@@ -6,10 +6,14 @@ CP_men = [];
 CP_walls = [];
 CP_live = false;
 CP_serial = 0;
+private _initial = bcombat_allow_initiative;
+if (CP_case=="quiet") then { bcombat_allow_initiative = false };
+CP_rows pushBack ["active",bcombat_allow_initiative];
 CP_index = 0;
 call compile preprocessFileLineNumbers "observer.sqf";
 call compile preprocessFileLineNumbers "opportunities.sqf";
 call compile preprocessFileLineNumbers "compare.sqf";
+call compile preprocessFileLineNumbers "lateral.sqf";
 CP_wall = {
     params ["_id","_base","_plan"];
     _plan params ["","_model","","","","_position","_dir","_tilt"];
@@ -99,5 +103,6 @@ isNil {
     } forEach CP_lanes;
     CP_rows pushBack ["close",time-CP_zero,CP_index,CP_serial];
 };
+bcombat_allow_initiative = _initial;
 [CP_men+CP_walls] call BCT_cleanup;
 true
