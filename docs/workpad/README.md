@@ -15,7 +15,7 @@
 
 ## Review and follow-up
 
-**Unassigned · [Reachable cover comparison](reachable_cover.md).** The original wall trial left out the approach score change on its own. A separate quiet host could compare all four cases on v1.26 now. Keep the current host free for launch measurements. Use the result alongside the first P3 experiment to decide which change merits implementation.
+**[Reachable cover](reachable_cover.md) delivered at `9ad9bb8`.** Leave the release selector in place. The score correction alone did not help. After launch and the first P3 comparison, revisit the one-wall variant only if it improves ordinary approaches without displacing too many useful advances. Evidence is still on the study host.
 
 **[Cover path studies](engine_visibility.md#integration-review) landed through `c436a2d`.** Keep the attempt limit. Carry exposure over time and activity after arrival into the reachable-cover comparison. Revisit the value of shelter along the way with P4a.
 
