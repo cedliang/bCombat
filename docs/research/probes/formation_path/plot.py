@@ -30,7 +30,7 @@ def draw(root):
         add(f'<circle cx="{x}" cy="{y}" r="{radius}" stroke="{color}" stroke-width="{width}" fill="{fill}"/>')
 
     text(36, 35, "ARMA 3  /  VR     +     ROTATION 4     +     SUBORDINATE 8", 15, MUTED, "bold")
-    text(36, 81, "One cover goal, three different first paths", 36, INK, "bold")
+    text(36, 81, "First paths with three leader positions", 36, INK, "bold")
     text(36, 112, "Each leader started 8 m from the subject. Only the bearing changed. North is up. Each grid square is 2 m.", 19, MUTED)
     for x, name, color, width, dash in [
         (36, "Last setup path", BEFORE, 3, "3 5"),
@@ -98,9 +98,11 @@ def draw(root):
         else:
             result, color = "No long stop", FEET
         text(x+23,728,result,20,color,"bold")
-        outcome = "Timed out" if d["timedOut"] else "Began holding"
+        outcome = "Began holding" if d["outcome"] == "holding" else d["outcome"].capitalize()
+        if d["timedOut"]:
+            outcome = "Timed out"
         text(x+23,756,f'{outcome} at {d["at"]:.2f} s',17,MUTED)
-    text(36,813,"Paths join reported points. The trajectory ends at hold or timeout. The gray rectangle approximates the near wall.",16,MUTED)
+    text(36,813,"Paths join reported points. The trajectory ends at the first task outcome. The gray rectangle approximates the near wall.",16,MUTED)
     text(36,837,"Coordinates are east and north of the start. The source is 15 m north. The far wall lies outside this view.",16,MUTED)
     add("</svg>")
     (root/"paths.svg").write_text("\n".join(svg)+"\n")

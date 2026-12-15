@@ -67,17 +67,18 @@ def screen(samples, at):
     return next((int(not s.exposed) for s in samples if s.t >= at-.0001),None)
 
 
-def protection(d, samples):
+def protection(d, samples, shots, window):
     """Keep visibility anywhere separate from screening at the chosen goal."""
     moving = [s for s in samples if d["enter"] <= s.t < d["at"]]
     before = [s for s in moving if s.t < d.get("slowAt", d["at"])]
-    post = [s for s in samples if d["release"] is not None and s.t >= d["release"]-.0001]
+    # The last 10 Hz sample precedes the end of the observation window.
+    release = d["release"]
     d.update(firstScreen=next((s.t for s in moving if not s.exposed),None),
              approachSamples=len(before), approachExposed=sum(s.exposed for s in before),
              screenAtOutcome=screen(samples,d["at"]), screenAtRelease=screen(samples,d["release"]),
              screenEnd=int(not samples[-1].exposed),
              finalDistance=gap([samples[-1].x,samples[-1].y],d["goal"]),
-             afterReleaseShots=post[-1].shots-post[0].shots if post else None)
+             afterReleaseShots=None if release is None else sum(release <= t < window for t in shots))
     if "slowAt" in d:
         stop = [s for s in samples if d["slowAt"] <= s.t < d["slowAt"]+d["slowSeconds"]-.00001]
         d.update(slowFromEnter=d["slowAt"]-d["enter"], slowSamples=len(stop),
@@ -144,7 +145,7 @@ def export(root):
     tables = defaultdict(list)
     for study in ("reference", *STUDIES):
         for path in sorted((root/study).glob("*/detail-suddenGroupOn-*.rpt")):
-            _, rows = launch.read(path)
+            meta, rows = launch.read(path)
             t0, = [r[1] for r in rows if r[0]=="clock"]
             labels = [r[1:] for r in rows if r[0]=="cpStudy"]
             assert labels == ([] if study=="reference" else [[study,8]])
@@ -160,7 +161,8 @@ def export(root):
                     elif study in ("observe","dry"):
                         snaps(tables,key,d,rows,t0,samples)
                         if d.get("at") and d.get("goal"):
-                            protection(d,samples)
+                            shots = (r[3]-t0 for r in rows if r[:3]==["event",lane["arm"],"BCR_rounds"])
+                            protection(d, samples, shots, meta["params"][2])
                         for s in samples:
                             tables["samples"].append(dict(key,**s._asdict()))
                     trace = path.parent / f"{d['rotation']:02d}-{d['arm']}.jsonl"

@@ -45,11 +45,14 @@ def orders(root):
     for y in range(-4,4):
         chart.line([point([-10,y]),point([10,y])],GRID)
     cases = []
+    expected = [(rotation, arm) for rotation in (2,4) for arm in (6,7,8)]
     for mode in ("westward","eastward"):
+        members = []
         for path in sorted((root/mode/"base").glob("*.rpt")):
             for lane,log,_,_,box in read(path):
                 if lane["role"]!="member":
                     continue
+                members.append((lane["rotation"],lane["arm"]))
                 goal = first(log,"enter").extra
                 window,_ = active_window(log,goal)
                 if not window:
@@ -59,6 +62,8 @@ def orders(root):
                 chart.line(pts,"#eab396" if west else "#89cdc3",2)
                 if lane["rotation"]==4 and lane["arm"]==7:
                     cases.append((log,pts,goal,box,ORANGE if west else GREEN))
+        if sorted(members) != expected:
+            raise ValueError(f"{mode} plot requires exactly six members across rotations 2 and 4")
     log,_,_,box,_ = cases[0]
     wall = first(log,"placed").extra[2]
     left,top = point([wall[0]+box[0][1],wall[1]-box[0][0]])
@@ -81,7 +86,6 @@ def orders(root):
     chart.label(640,382,"Start",16,anchor="middle")
     chart.label(180,386,"West goal",17,ORANGE,True,"middle")
     chart.label(1092,386,"East goal",17,GREEN,True,"middle")
-    chart.label(410,518,"Stop",16,ORANGE,True)
     chart.label(40,137,"WEST   /   Original order",17,ORANGE,True)
     chart.label(1240,137,"EAST   /   Mirrored order",17,GREEN,True,"end")
     chart.line([(40,630),(95,630)],INK,2,"7 5")
@@ -120,6 +124,9 @@ def timeline(root):
         chart.line([(x(sec),204),(x(sec),775)],GRID)
         chart.label(x(sec),191,str(sec),16,MUTED,anchor="middle")
     lanes = [r for r in rows("observe") if r["role"]=="member"]
+    expected = [(mode,rot,arm) for mode in ("base","west") for rot in (2,4) for arm in (6,7,8)]
+    if sorted((r["placement"],int(r["rotation"]),int(r["arm"])) for r in lanes) != expected:
+        raise ValueError("attempt timeline requires both placements in rotations 2 and 4")
     for i,lane in enumerate(lanes):
         y = 229+i*46+(10 if i>=6 else 0)
         name = "Original" if lane["placement"]=="base" else "West"
@@ -133,7 +140,10 @@ def timeline(root):
         for r in filter(match,attempts):
             chart.dot(x(r["time"]),y,GREEN if r["result"]=="accepted" else "white")
         if lane["at"]:
-            chart.label(x(lane["at"]), y+6, "T" if lane["timedOut"]=="1" else "H",16,INK,True,"middle")
+            outcome = "H" if lane["outcome"]=="holding" else lane["outcome"]
+            if lane["timedOut"]=="1":
+                outcome = "T"
+            chart.label(x(lane["at"]),y+6,outcome,16,INK,True,"middle")
         chart.label(1198,y+6,"Yes" if lane["chosenEnd"]=="1" else "No",16,INK,anchor="middle")
     chart.label(38,813,"Bars show the torso screening sample from the first observation after issue through the end, including after release.",16,MUTED)
     chart.label(38,843,"The final column requires both screening and distance within 2.2 m of the chosen point at the last sample.",16,MUTED)
