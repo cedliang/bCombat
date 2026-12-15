@@ -1,0 +1,83 @@
+"""Verify the saved inputs, engine and mission before reading a trajectory."""
+from hashlib import sha256
+import json
+from pathlib import Path
+
+from study import BASE, digest, harness, expected_engine
+from records import verify_engine
+
+
+def require(condition, label):
+    if not condition:
+        raise ValueError(label)
+
+
+def read(path, check_index=True):
+    path = Path(path)
+    text = path.read_text()
+    lines = text.splitlines()
+    meta = json.loads(lines[0])
+    v = harness.parse_rpt_log(lines)
+    require(not meta["timeout"] and v.suite_started and v.is_success() and v.passed==["test_probe"]
+            and (v.reported_total,v.reported_passed,v.reported_failed,v.reported_skipped)==(1,1,0,0),
+            f"verdict {v.failed} {v.script_errors[:2]}")
+    verify_engine(text)
+    header, = (s.split("[BCR CONFIG] ",1)[1] for s in lines if "[BCR CONFIG] " in s)
+    product,fsm,cba,version = header.split(" | ")
+    a,b,c = expected_engine().split(".")
+    require(json.loads(product)[:8]==["Arma 3","Arma3",int(a+b),int(c),"Stable",True,"Linux","x64"]
+            and (fsm,cba,version.strip())==(r"x\bcombat\addons\main\fsm\danger.fsm","[3,20,0,261124]","1.26"),header)
+    require(meta["topic"]=="cover_participation" and meta["build"]["revision"]==meta["harness"]==BASE
+            and meta["expected_engine"]==expected_engine(),"unexpected baseline")
+    folder = path.parent
+    plan, = (s for s in json.loads((folder/"plan.json").read_text()) if s["run"]==meta["run"])
+    require(all(meta.get(k)==v for k,v in plan.items()),"plan mismatch")
+    if check_index:
+        key, = (s for s in json.loads((folder/"index.json").read_text()) if s[0]==path.name)
+        require(key[1]==sha256(path.read_bytes()).hexdigest() and not key[2],"index mismatch")
+    files = {p.name:p.read_bytes() for p in (folder/"inputs").iterdir()}
+    require(digest(files)==meta["fixture"],"different input bytes")
+    params = meta["params"]
+    files["params.sqf"] = json.dumps(params).encode()
+    require(digest(files)==meta["overlays"],"assignment mismatch")
+    rows = [json.loads(s.split("[BCR] ",1)[1]) for s in lines if "[BCR] " in s]
+    require(rows[0][:7]==["setup",*params[:4],2,False] and
+            rows[0][8:]==[True,True,True,["true","true","true","-1","[]"]],"incorrect setup")
+    require(rows[1][0]=="roster" and rows[2][:16]==["settings","VR",True,1,[40,25],True,True,
+            False,True,True,True,-1,12,8,4,4], f"settings {rows[2]}")
+    require(rows[-1]==["end",params[1],params[3],params[5],len(rows)-4],"row count or assignment")
+    if params[1]!="survey":
+        validate_panel(meta, rows[3:-1])
+    return meta,rows[3:-1]
+
+
+
+def validate_panel(meta, rows):
+    _,panel,window,_,_,light,design = meta["params"]
+    starts = [r for r in rows if r[0]=="start"]
+    require([s[2] for s in starts]==design and len(design)<=9, "lane assignments")
+    clock, = (r for r in rows if r[0]=="clock")
+    close, = (r for r in rows if r[0]=="close")
+    require(rows[-1]==close and window<=close[1]<window+1,"window")
+    shots = [r for r in rows if r[0]=="shot"]
+    require([s[4] for s in shots]==list(range(1,close[3]+1)),"missing shot")
+    for s in rows:
+        if s[0]=="impact" and s[4]>0:
+            shot = shots[s[4]-1]
+            require(s[1]==shot[1] and s[3]!=shot[3] and s[2]>=shot[2], "invalid impact link")
+    ticks = [r for r in rows if r[0]=="tick"]
+    ts = [r[2] for r in ticks]
+    require(len(ts)==close[2] and ts[0]==0 and
+            [s[1] for s in ticks]==list(range(len(ts))) and
+            all(a<b for a,b in zip(ts,ts[1:])),"poll times")
+    for i, config in enumerate(design):
+        start = starts[i]
+        require(start[1]==i and start[4][-2:]==[True,True],"assignment or ownership")
+        track = [s for s in rows if s[:2]==["poll",i]]
+        finish, = (s for s in rows if s[:2]==["finish",i])
+        require([s[2] for s in track]==ts,"broken sampling")
+        require(all(len(s[3])==28 and s[3][-2:]==[True,True] and len(s[4]) in (0,19)
+                for s in track+[finish]),"bad state or locality")
+        objects = [s for s in rows if s[:2]==["obstacle",i]]
+        require([s[2] for s in objects]==([config[1]] if config[1] else []),"obstacle")
+    return clock, close

@@ -14,6 +14,10 @@
 - Compare generated points, cheap winners and route and engagement pricing on the same perceived snapshot. Check Fight and Hold against the [stationary Evade result](reachable_cover.md#what-the-shortlist-hides). Test practical value by assigning legal endpoints through the existing executor. Separate actual position at hold, drift, posture, movement authority and release. Challenge promising cases with default opportunities.
 - At rest compare native left, right and neutral, standing and kneeling. Record pose, eye relative to feet, translation, interruption and restoration. Only pursue a useful displacement through a real view, a free actor, a real hold and mission controls. Compare the existing vertical peek. A real step would still require the movement owner.
 
+## Calibrated comparison
+
+Use the standing and kneeling marks from the silhouette and lateral sweeps. Count all three animated torso points blocked by the named wall as the primary screen. Keep two of three, shoulders, eye and legacy ray separate. Require a current personal fix, horizontal estimate within 2 m of the observed opponent and either eye ray above 0.5 for corroborated sight. Also report the weaker fix alone. A view can fall even in the open during firing. Count unique outgoing events matched to an opponent impact, separately from the subset with both a screen and corroborated sight at issue. Keep the entire 0–22 s opening and the last 10 s. Use at least eight fresh missions per main contrast, rotate sites, retain an extra edge assignment, a hold-fire case, a cold start and a lighter observer. Repeat the positions before comparing approaches. No result-specific rejection.
+
 ## Resume
 
-Archive located on `dev.home.arpa`. The local copy of the relevant records passed the original checksums. The ordinary benchmark analyzer reproduced the archived A/G report. Next, reconstruct the A/J sequences and calibrate the wall.
+Historical formation reconstruction and placement pilots complete. A blind soldier's apparent personal clock can advance for seconds after obstruction. Next, repeat the calibrated pairs and compare physical approaches.
