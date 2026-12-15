@@ -151,6 +151,13 @@ def history(seq, who, old, start, focus, edit, at_edit, goals, all_last, pre_goa
         info.update(firstGoal=delta(at_goal, start),
                     cueGoal=delta(at_goal, opening) if opening is not None and at_goal is not None and at_goal >= opening else "na")
         lull, (at_lull, free, *_) = one(seq, "lull")
+        # Actual shots while the opponent was still present. Do not credit
+        # later fire during the withdrawal or unrelated mission travel.
+        active = [(t, d) for t, d in of(seq, "shot") if start <= t < lull]
+        follow_up = [data for t, data in active if at_goal is not None and t >= at_goal + 1]
+        info.update(contactShots=len(active), laterContactShots=len(follow_up),
+                    laterHeldScreens=sum(int(blocked and held) for blocked, held in follow_up),
+                    attachedAtLull=int(at_lull[1:3] == [0, 0]), attachedAtEdit=int(at_edit[1:3] == [0, 0]))
         replace = of(seq, "replace")
         if replace:
             t, (_, from_probe, _) = replace[0]
@@ -326,6 +333,10 @@ def episode(key, r, team, tables):
                       reached=u["atGoal"], tGoal=u["cueToGoal"], still=u["still"],
                       waitBlind=u["blindStill"], changedBy=u.get("changedBy", "na"),
                       spotOccupied=u.get("occupied","na"), spotReserved=u.get("reserved","na"))
+        result.update(togetherAtLull=int(all(m["attachedAtLull"] for m in members)),
+                      togetherAtEdit=int(all(m["attachedAtEdit"] for m in members)),
+                      notClearAtEdit=sum(not m["clearAtEdit"] for m in members),
+                      longPairOrder=int(group and u["best"] >= 3 and p["best"] >= 3) if p else "na")
     if interim:
         result.update(group20=int(all(m["traveled20"] and m["parents20"] == [0, 0] for m in members)),
                       members20=sum(m["traveled20"] for m in members),

@@ -64,14 +64,14 @@ def collect(tables):
         move = next_move[0] if next_move else {}
         outcome = dict(zip(IDENTITY, key, strict=True))
         outcome.update(reactions=calls["react"], edits=calls["revised"], initial=seen[0]["winner"] if seen else "",
-                       firstVeto=requests[0]["why"] if requests else "", deferred=int(bool(deferred)),
+                       firstAbandon=requests[0]["why"] if requests else "", deferred=int(bool(deferred)),
                        armedAt=deferred[0][0] if deferred else "na",
                        withdrawn=" / ".join(d for t, d in phases["withdrawn"]), decisions=len(seen),
                        searches=lead["searches"], admissions=len(requests), displaced=lead["displaced"],
                        activeCut=lead["cut"], reconsidered=len(new), newAt=when,
                        compared=len(later), winner=choice.get("winner", ""), scores=choice.get("scores", ""),
                        smokeProbe=choice.get("smoke", ""), smokeUsed=lead["smoke"],
-                       newAdmission=len(next_move), newVeto=move.get("why", ""),
+                       newAdmission=len(next_move), newAbandon=move.get("why", ""),
                        newIssue=int(move.get("first", "na") != "na"), newScreen=int(move.get("firstScreen", "na") != "na"),
                        newArrival=int(move.get("arrival", "na") != "na"))
         for field in ("claimAt", "first", "method", "arrival", "firstScreen", "toFirstScreen", "handedBack"):

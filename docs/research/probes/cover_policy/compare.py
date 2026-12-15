@@ -90,6 +90,13 @@ def load(table):
         if row.get("strict"):
             for field in "still blindStill exposed heldTime visibleTime screen lullMetres".split():
                 row["avg_" + field] = statistics.fmean(float(r[field]) for r in crew)
+            if all(m["lullGain"] != "na" for m in crew):
+                row["avg_lullGain"] = statistics.fmean(float(m["lullGain"]) for m in crew)
+                row["advancedInLull"] = sum(float(m["lullGain"]) > 10 for m in crew)
+            for field in ("contactShots", "laterContactShots", "laterHeldScreens"):
+                row[field] = sum(int(m[field]) for m in crew)
+            row["activeDuringContact"] = sum(int(m["laterContactShots"]) > 0 for m in crew)
+            row["activeAndObeyed"] = sum(int(m["laterContactShots"]) > 0 and m["traveled"] == "1" for m in crew)
             row["followers"] = len(crew) - 1
             row["followersStrict"] = sum(int(r["strict"]) for r in crew[1:])
             row["followersOK"] = sum(int(r["traveled"]) for r in crew[1:])
@@ -127,6 +134,8 @@ def describe(table):
             leader partner joint bothOrder strict pStrict bothOK early pEarly bothEarly hasStart mateStart order
             groupOK allTraveled together clean clear start pStart waited veto partnerVeto partnerLost flip pFlip sharedAgain
             leadIntact intact
+            togetherAtLull togetherAtEdit notClearAtEdit advancedInLull longPairOrder
+            contactShots laterContactShots laterHeldScreens activeDuringContact activeAndObeyed
             newDecision focusStart latestHold acting mateOK reached bothReached firstReturn secondAlone anchored
             actualReturn withPartner earlierAnchor earlierShared samePartnerClaim partnerEvidence heldAcross
             firstShared firstProtected returnAway beforeIssued afterIssued beforeLoan afterLoan
@@ -135,12 +144,13 @@ def describe(table):
             all_searches all_replayed all_lost
         """
         for k in (fields + """leadOpeningDelay mateOpeningDelay gain least delay screen newAt firstGoal partnerGoal still waitBlind leadLull tGoal
-                  waitToEdge avg_still avg_blindStill avg_exposed avg_heldTime avg_visibleTime avg_screen avg_lullMetres""").split():
+                  waitToEdge avg_still avg_blindStill avg_exposed avg_heldTime avg_visibleTime avg_screen avg_lullMetres avg_lullGain""").split():
             matched = [(a, b) for a, b in sample if all(x.get(k, "") not in ("na", "") for x in (a, b))]
             if not matched:
                 continue
             binary = k in ("leadIssued","mateIssued","leadArrived","mateArrived","leadOpeningGoal","mateOpeningGoal","openingResult","openingWithArrival",
                            "strict", "pStrict", "bothOK", "leader", "partner", "bothOrder", "groupOK", "allTraveled", "order",
+                           "togetherAtLull", "togetherAtEdit", "longPairOrder", "bothReached", "bothEarly",
                            "early", "pEarly", "hasStart", "mateStart", "reached", "mateOK")
             total = k in fields.split()
             diff = defaultdict(list)
