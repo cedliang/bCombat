@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import sys
 
-from design import COST, GAME, HARNESS, HERE, assignments, sign
+from design import STREET, BURST, COST, REFERENCE, GAME, HARNESS, HERE, assignments, sign
 
 sys.path.insert(0, str(HERE.parent))
 from records import parse_rpt_log, verify_engine, expected_engine
@@ -58,12 +58,26 @@ def read(path):
             "stock roster or settings")
     require(rows[-1] == one(rows, "end") == ["end", params[1], len(rows)-4, hops, trace], "missing records")
     data = rows[3:-1]
+    if params[1] in STREET:
+        from read_street import validate
+        validate(meta,data)
+        return meta,data
+    if params[1] in BURST:
+        from read_burst import validate
+        validate(meta,data)
+        return meta,data
+    if params[1] in REFERENCE:
+        from read_reference import validate
+        validate(meta,data)
+        return meta,data
     if params[1] in COST:
         from profile_cost import validate
         validate(meta, data)
         return meta, data
     require(sum(r[0] == "finish" for r in data) == len(design), "unfinished mission")
-    if params[1] == "survey":
+    if params[1] == "models":
+        require(world == "VR" and sum(r[0] in ("model","absent") for r in data) == 17, "model inventory")
+    elif params[1] == "survey":
         require(world == "Altis" and [r[1] for r in data if r[0] == "area"] == list(range(4)), "survey")
     else:
         validate_course(meta, data)
@@ -170,12 +184,33 @@ def validate_course(meta, data):
     for event in data:
         if event[0] not in ("tick","clock"):
             by_lane[event[1]].append(event)
+    if panel == "obstruction":
+        for site, spec in enumerate(design):
+            if spec[-1] in ("lane","taken"):
+                parked = by_lane.pop(100+site,[])
+                require(all((e[0] in ("option","skip")) or (e[0]=="choose" and e[8]=="locked" and
+                            not e[24]) or (e[0]=="apply" and e[4] not in ("move","smoke")) for e in parked),
+                        "occupant admitted")
     require(set(by_lane) == set(range(9)), "unexpected actors")
     for site, rows in by_lane.items():
         lane = one(rows, "lane")
         require(lane[2] == design[site] and lane[8:11] == [[True]*3,True,True] and
                 lane[12:15] == ["STAND","AWARE",""], f"initial state {lane}")
-        pair, arm, model, along, offset, facing, angle = lane[2]
+        pair, arm, model, along, offset, facing, angle, *extra = lane[2]
+        if panel == "obstruction":
+            kind, = extra
+            people = {"lane": 3.9,"taken": 6.9}
+            objects = one(rows,"block")[2]
+            _, _, nearest, contacts, final = one(rows,"clearance")
+            require([e[2] for e in rows if e[0]=="nonperson"] == list(range(count)), "nonperson ray coverage")
+            if kind in people:
+                require(len(objects)==1 and nearest<100 and objects[0][0]=="B_Soldier_F"
+                        and dist(objects[0][1][:2], [people[kind]*direction,-3.4]) < .25 and
+                        dist(final[0][:2],objects[0][1][:2]) < .3, "person placement")
+            else:
+                expected = [[3*direction,-3.8]] if kind=="return" else [[6*direction,i] for i in (-5.24,5.24)]
+                require(nearest==100 and len(objects)==len(expected) and
+                        all(x[0]=="Land_CncWall4_F" and dist(x[1][:2],loc)<.04 for x,loc in zip(objects,expected)), "wings")
         sites = [[14299,18622],[8480,14007],[11715,15000],[13234,22526],[17160,12600],
                  [18900,16280],[20938,13719],[23400,17700],[27037,21217]]
         start = sites[site] if world == "Altis" else [1000+3050*(site%3),1000+3050*(site//3)]

@@ -28,6 +28,21 @@ class Designs(unittest.TestCase):
                 self.assertEqual(len(count),12)
                 self.assertEqual(set(count.values()),{1})
 
+    def test_other_treatments(self):
+        test = ("A","G","K","S")
+        for panel, size in (("obstruction",8),("materials",12),("bearings",12)):
+            layouts = Counter((tuple(row[2:]),sign(r)) for r in range(1,size+1)
+                        for row in assignments(panel,r,test) if row[1]=="G")
+            self.assertEqual(len(layouts),size*2)
+            self.assertEqual(set(layouts.values()),{1})
+        balance = Counter()
+        for r in range(1,17):
+            rows = assignments("townBurst",r,test)
+            self.assertEqual(len(set(row[1] for row in rows)),1)
+            balance[rows[0][1],rows[0][-1],r%4 in (0,3)] += 1
+        self.assertEqual(len(balance),16)
+        self.assertEqual(set(balance.values()),{1})
+
     def test_injection(self):
         self.assertRaises(ValueError, once, "a a", "a", "b")
         self.assertRaises(ValueError, once, "", "a", "b")

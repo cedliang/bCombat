@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import uuid
 
-from design import ARMS, COST, GAME, HARNESS, HERE, PANELS, SHARED, assignments, sign
+from design import ARMS, STREET, BURST, REFERENCE, COST, GAME, HARNESS, HERE, PANELS, SHARED, assignments, sign
 from overlay import once, selector
 
 sys.path.insert(0, str(HERE.parent))
@@ -53,6 +53,40 @@ def overlays(params, design):
         "sweep.sqf": (historical / "sweep.sqf").read_bytes(),
         "stream.sqf": ("private _w = " + stream).encode(),
     }
+    if params[1] == "models":
+        files["scene.sqf"] = (HERE / "models.sqf").read_bytes()
+    if params[1] in ("materials","bearings"):
+        # Include steps outside the historic 1.5 m band on thick barriers.
+        sweep = files["sweep.sqf"]
+        sweep = once(sweep, b"<= 1.5 &&", b"<= 3.1 &&")
+        sweep = once(sweep, b">= -1.5 }", b">= -3.1 }")
+        files["sweep.sqf"] = sweep.replace(b"[-2,0,",b"[-3.2,0,").replace(b"[2,0,",b"[3.2,0,")
+    if params[1] == "obstruction":
+        files["blockers.sqf"] = (HERE / "blockers.sqf").read_bytes()
+    if params[1] in STREET:
+        bench = (harness.MISSION_SRC_DIR/"bench/bench_advance.sqf").read_text()
+        orders = bench[bench.index('_wGrp setBehaviour'):bench.index('_wp setWaypointType "MOVE";')+len('_wp setWaypointType "MOVE";')]
+        orders = once(orders, "_base vectorAdd [0, _goalDy, 0]", "_goal")
+        files["scene.sqf"] = once((HERE/"street.sqf").read_text(),
+            "// Stock mission setup is injected here by the launcher.", orders).encode()
+        files["sites_town.sqf"] = (HERE/"sites_town.sqf").read_bytes()
+        files["selector.sqf"] = once(selector(False),b'if !(_s get "incoming") exitWith { "A" };',
+            b'if !(_s get "incoming") exitWith { "A" }; if (!isNil "_rcOverride") exitWith { _rcOverride };')
+        marker = b"    private _rcResult = _this call RC_choose;"
+        observer = once(files["observe.sqf"], marker,
+            b'    private _rcReady = (_rcS get "search") == "ready";\n' + marker)
+        marker = b'    RC_rows pushBack ["choose"'
+        files["observe.sqf"] = once(observer, marker,(HERE/"shadow.sqf").read_bytes()+marker)
+    if params[1] in BURST:
+        files["scene.sqf"] = (HERE / "subjects.sqf").read_bytes()
+        files["sites_town.sqf"] = (HERE / "sites_town.sqf").read_bytes()
+    if params[1] in REFERENCE:
+        from reference import reference
+        files["selector.sqf"] = reference()
+        scene = (HERE/"cost.sqf").read_text().split('call compile preprocessFileLineNumbers "meter.sqf";')[0]
+        scene = scene.replace('"cost', '"ref')
+        files["scene.sqf"] = (scene + (HERE/"reference.sqf").read_text()).encode()
+        files["sites_town.sqf"] = (HERE/"sites_town.sqf").read_bytes()
     if params[1] in COST:
         files["selector.sqf"] = selector(False, meters=design[2])
         files["scene.sqf"] = (HERE/"cost.sqf").read_bytes()
@@ -133,7 +167,10 @@ def batch(args, cycles):
             ["docker", "image", "inspect", args.image, "--format", "{{.Id}}"], text=True).strip()
         params_list, tasks = [], []
         for i, cycle in enumerate(cycles, start=1):
-            params = ["detail", args.panel, 14, cycle, False]
+            duration = {"group":40,"townBurst":32}.get(args.panel,14)
+            if args.panel in STREET:
+                duration = 60
+            params = ["detail", args.panel, duration, cycle, False]
             design = [args.world, not args.no_hops, not args.light, assignments(args.panel, cycle, args.arms), sign(cycle)]
             files = overlays(params, design)
             pbo = root / f"mission-{i}.pbo"
@@ -186,6 +223,10 @@ def main():
     args = parser.parse_args()
     if not (1 <= args.start <= args.start + args.repeat - 1 <= 100 and 1 <= args.jobs <= 12):
         parser.error("Choose positive rotations through 100 and 1–12 workers")
+    if args.panel in ("townBurst",*STREET) and args.world != "Altis":
+        parser.error("Use Altis for townBurst")
+    if args.panel in REFERENCE and (args.panel == "refTown") != (args.world == "Altis"):
+        parser.error("Use Altis for refTown, VR for other references")
     if args.panel in COST and (args.jobs != 1 or (args.panel == "costTown") != (args.world == "Altis")):
         parser.error("One serial worker. Use Altis only for costTown")
     if args.panel == "survey" and args.world != "Altis":

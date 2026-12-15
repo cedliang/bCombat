@@ -57,7 +57,7 @@ def track(meta, data, lane):
     for r in rows:
         groups[r[0]].append(r)
     setup = one(rows, "lane")
-    pair, arm, model, along, offset, facing, angle = setup[2]
+    pair, arm, model, along, offset, facing, angle, *extra = setup[2]
     finish = one(rows, "finish")
     samples = groups["sample"]
     actions = groups["owner"]
@@ -85,6 +85,11 @@ def track(meta, data, lane):
     proposed = choice[19] if choice and choice[19] else None
     chosen = first(groups["option"], lambda o: o[2] == 1 and o[3] == "cover" and o[5] == proposed)
     duration, onset = kept(samples, goal)
+    solid, closest, contacts = None, None, None
+    if extra:
+        no_people = [s[:8]+[not r[3]]+s[9:] for s,r in zip(samples,groups["nonperson"],strict=True)]
+        solid = int(kept(no_people,goal)[0] >= 1)
+        _, _, closest, contacts, _ = one(rows,"clearance")
     proposed_run, _ = kept(samples, proposed)
     pause = paused(samples, since(move), since(release) if release else float("inf"))
     last = samples[-1]
@@ -125,6 +130,7 @@ def track(meta, data, lane):
     end_why = ended[2][5] if ended else ""
     return dict(run=meta["run"], world=meta["world"], panel=meta["params"][1], rotation=meta["params"][3],
         site=lane, pair=pair, arm=arm, model=model, along=along, offset=offset, facing=facing, angle=angle,
+        obstacle=extra[0] if extra else "", solid=solid, closest=closest, otherTouch=contacts,
         direction=clock[-1], trace=int(meta["design"][2]), hops=int(meta["design"][1]),
         preknown=setup[-1], emissions=finish[6], cues=len(cues), cue=round(cues[0][2]-zero,3) if cues else None,
         shots=sum(not e[3] for e in groups["response"]), throws=sum(e[3] for e in groups["response"]),
@@ -281,7 +287,7 @@ def main():
     require(records and len(identities)==1 and not bad, f"{len(bad)} invalid, {len(identities)} identities")
     write_table(args.out / "lanes.csv", records)
     for name, grouping in [("missions", ["run","arm"]), ("maps",["panel","world","arm"]),
-                           ("layouts",["panel","model","angle","along","arm"]), ("overall",["arm"])]:
+                           ("layouts",["panel","model","angle","along","obstacle","arm"]), ("overall",["arm"])]:
         results = list(summaries(records, grouping))
         write_table(args.out / (name + ".csv"), results)
         if name == "overall":

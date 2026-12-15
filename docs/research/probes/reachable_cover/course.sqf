@@ -1,4 +1,6 @@
 // Same source, neutral setup, 3 s settling period, wall model and spacing as turnCourse.
+private _obstacles = _case == "obstruction";
+if (_obstacles) then { call compile preprocessFileLineNumbers "blockers.sqf" };
 private _all = [];
 private _actors = [];
 private _lanes = [];
@@ -43,6 +45,7 @@ private _fire = compile preprocessFileLineNumbers "stream.sqf";
     private _aim = _start vectorAdd [0,0,1];
     _s setDir (_s getDir _aim);
     _s doWatch _aim;
+    if (_obstacles) then { [_x select 7,_sign,_start,_id,_u,_actors,_all] call RC_place };
     _u setVariable ["RC_pass",[]];
     _u addEventHandler ["Suppressed",{ ((_this select 0) getVariable "RC_pass") pushBack [time,_this select 1] }];
     _u addEventHandler ["Hit",{ RC_rows pushBack ["hit",(_this select 0) getVariable "RC_id",time,_this select 2] }];
@@ -87,6 +90,7 @@ sleep 3;
     [_ready && { _across } && { !(false in _width) },format ["initial geometry %1",_id]] call BCT_assertTrue;
 } forEach _lanes;
 call compile preprocessFileLineNumbers "sweep.sqf";
+if (_obstacles) then { call RC_extraStart };
 RC_frame = {
     RC_clock params ["_zero","_window","_lanes","_actors","_tick","_last","_gap","_fire"];
     private _t = time - _zero;
@@ -106,6 +110,12 @@ RC_frame = {
         private _p = getPosATL _u vectorDiff _start;
         private _ed = expectedDestination _u;
         private _exposed = [_u,_s] call BCB_isExposed;
+        if (!isNil "RC_sensors") then {
+            private _h = [1,0.35] select (stance _u == "PRONE");
+            private _hits = lineIntersectsSurfaces [eyePos _s,getPosASL _u vectorAdd [0,0,_h],_u,_s,true,-1,"FIRE","GEOM"];
+            private _solid = _hits findIf { !((_x select 2) isKindOf "CAManBase") && { !((_x select 3) isKindOf "CAManBase") } } >= 0;
+            RC_rows pushBack ["nonperson",_id,_tick,_solid];
+        };
         RC_rows pushBack ["sample",_id,_t,_p,vectorMagnitude velocity _u,getDir _u,stance _u,currentCommand _u,
             _exposed,[_u] call bcombat_fnc_cover_moving,[_u] call bcombat_fnc_hop_active,
             count (_u getVariable "RC_shots"),alive _u,alive _s,_u knowsAbout _s,
@@ -125,6 +135,7 @@ waitUntil { time - (RC_clock select 0) >= _window };
 isNil {
     removeMissionEventHandler ["EachFrame",RC_frameId];
     removeMissionEventHandler ["EachFrame",BCR_sweepId];
+    if (_obstacles) then { call RC_extraEnd };
     RC_rows append BCR_sweeps;
     RC_clock params ["_zero","","","","_ticks","_last","_gap"];
     RC_rows pushBack ["clock",_zero,_ticks,_last - _zero,_gap,time - _zero,_sign];
