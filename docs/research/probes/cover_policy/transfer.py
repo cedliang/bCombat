@@ -10,7 +10,10 @@ from rebuild import export
 import run
 
 
-def prepare(arm, root, holder):
+def prepare(arm, root, holder, fps):
+    defaults = "-limitFPS=1000"
+    check(runner.CONTAINER_LAUNCH_SCRIPT.count(defaults) == 2, "rate controls")
+    runner.CONTAINER_LAUNCH_SCRIPT = runner.CONTAINER_LAUNCH_SCRIPT.replace(defaults, f"-limitFPS={fps}")
     # Keep the stock locality test. Only the disposable mission has the
     # extra exercise, on the very same HC and server.
     mission = root / "mission"
@@ -56,7 +59,7 @@ bcombat_allow_direct_hop = false;
     mod = runner.HEMTT_BUILD_DIR = src / ".hemttout/build"
     hashes = [runner.artifacts.tree_digest(mod), runner.artifacts.file_digest(mod / "addons/bcombat_main.pbo")]
     check(hashes == json.loads((HERE / "pins.json").read_text())["builds"][arm], arm, hashes)
-    info = dict(build=arm, holder=holder, revision=run.PINS[arm], mod=hashes[0], pbo=hashes[1], source=run.BASE,
+    info = dict(build=arm, holder=holder, fps=fps, revision=run.PINS[arm], mod=hashes[0], pbo=hashes[1], source=run.BASE,
                 mission=runner.artifacts.tree_digest(mission), config=runner.artifacts.file_digest(runner.SERVER_CFG_PATH))
     print(json.dumps(info), flush=True)
 
@@ -64,13 +67,14 @@ bcombat_allow_direct_hop = false;
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", choices=sorted(run.PINS))
+    parser.add_argument("--fps", type=int, choices=[50, 1000], default=1000)
     parser.add_argument("--holder", choices=["leader", "follower", "hop"], default="follower")
     parser.add_argument("--prepare", action="store_true")
     parser.add_argument("--repeat", default=1, type=int)
     parser.add_argument("--log", type=Path)
     a = parser.parse_args()
     with TemporaryDirectory() as tmp:
-        prepare(a.build, Path(tmp), a.holder)
+        prepare(a.build, Path(tmp), a.holder, a.fps)
         if a.prepare:
             raise SystemExit(0)
         cmd = ["--hc", "--no-build", "-j", "1", "-k", "test_hc_locality,test_hc_policy",

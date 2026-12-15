@@ -57,7 +57,6 @@ if (_tracking) then {
 	_groups findIf { !([leader _x,_goals select (_groups find _x)] call BCT_routePlan) } < 0
 		&& { formLeader _peer == _leader && { formationLeader _peer == _leader } }
 },8] call BCT_waitUntil,"native plans and a direct follower"] call BCT_assertTrue;
-sleep 3;
 // Both leaders receive the same temporary mission speed cap when
 // the follower is the leaver. Otherwise the moving leader can exceed
 // the 25 m cohesion limit well before the owner can be transferred.
@@ -67,7 +66,21 @@ private _mate = [_peer,_leader] select _subordinate;
 if (_subordinate) then {
 	{ _x forceSpeed 0; } forEach [_leader,_control];
 };
+sleep 3;
 private _g = group _leader;
+private _status = {
+	params ["_stage"];
+	{
+		private _unit = _x;
+		diag_log format ["[BCOMBAT_TEST] INFO local state %1 %2 %3", _stage, _forEachIndex, [
+			diag_frameNo,time,local _unit, local group _unit,owner _unit,currentCommand _unit,
+			getPosATL _unit,getForcedSpeed _unit,_unit checkAIFeature "PATH",
+			[_unit] call bcombat_fnc_task_get_name,[_unit,"move"] call bcombat_fnc_owner_holds,
+			[_unit,"routePeer",[]] call bcombat_fnc_cover_field,count (_unit getVariable ["bcombat_cover_replan",[]]),
+			(group _unit) getVariable ["bcombat_owner_watch",-1],(group _unit) getVariable ["bcombat_cover_blacklist",[]]]];
+	} forEach _people;
+};
+["before"] call _status;
 _g setVariable ["CP_subject",_holder];
 private _event = _g addEventHandler ["CommandChanged",{
 	params ["_g","_cmd"];
@@ -88,11 +101,22 @@ private _activePeer = {
 };
 [call _activePeer,_hasPeer,"original named peer at the hold"] call BCT_assertEqual;
 
+["holding"] call _status;
 private _pending = scriptNull;
 if (_tracking) then {
 	// Renew only after a real veto. Delay the scheduled probe of the
 	// resulting task until Local cancels it on the old owner.
+	bcombat_allow_direct_hop = true;
 	_solo reveal [_enemy,4];
+	(group _solo) setVariable ["CP_solo",_solo];
+	(group _solo) addEventHandler ["CommandChanged",{
+		params ["_g","_cmd"];
+		private _u = _g getVariable ["CP_solo",objNull];
+		if (!isNull _u) then {
+			diag_log format ["[BCOMBAT_TEST] INFO second command %1", [diag_frameNo,time,_cmd,currentCommand _u,
+				expectedDestination _u,(_u getVariable ["bcombat_cover_replan",[]]) param [8,""]]];
+		};
+	}];
 	private _pos = (getPosATL _solo) vectorAdd [-12,0,0];
 	_wall = createVehicle ["Land_Stone_8m_F",_pos,[],0,"CAN_COLLIDE"];
 	_wall setDir 0;
@@ -115,6 +139,8 @@ if (_tracking) then {
 	};
 	[[{ (_solo getVariable ["bcombat_cover_replan",[]]) param [5,false] },0.9,0.02] call BCT_waitUntil,
 		"reconsideration confirmed"] call BCT_assertTrue;
+	diag_log format ["[BCOMBAT_TEST] INFO second choice %1", [diag_frameNo,time,currentCommand _solo,expectedDestination _solo,
+		(_solo getVariable ["bcombat_cover_decision",[]]) param [1,""],[_solo] call BCT_ownerEntries]];
 	_solo setVariable ["BCT_launchCase",["ordinary","transfer",{
 		params ["_u"];
 		_u setVariable ["CP_pending",canSuspend && { (((_u getVariable ["bcombat_task",[]]) select 3) param [9,[]]) isNotEqualTo [] }];
@@ -128,6 +154,7 @@ if (_tracking) then {
 private _lastPeer = false;
 private _lastToken = false;
 private _lastStop = false;
+["request"] call _status;
 private _at = time;
 { [_x setGroupOwner _hc,"initiate server to HC transfer"] call BCT_assertTrue; } forEach _groups;
 [[{
@@ -136,6 +163,7 @@ private _at = time;
 	_people findIf { local _x || { owner _x != _hc } } < 0
 },38,0.03] call BCT_waitUntil,"all original members arrived on HC"] call BCT_assertTrue;
 diag_log format ["[BCOMBAT_TEST] INFO policy transfer %1 s, last local peer %2, renewed probe %3",time - _at,_lastPeer,_lastToken];
+["received"] call _status;
 [_lastStop,"the original cover hold survived until the locality change"] call BCT_assertTrue;
 [_lastPeer,_hasPeer,"last local peer evidence"] call BCT_assertEqual;
 [_lastToken,_tracking,"last local renewed probe"] call BCT_assertEqual;
@@ -157,6 +185,7 @@ private _noBorrow = {
 	!isNil { _x getVariable "bcombat_owner_watch" } || { (_x getVariable ["bcombat_cover_blacklist",[]]) isNotEqualTo [] }
 } < 0 } },6] call BCT_waitUntil,"old owner dropped all evidence, watches and reservations"] call BCT_assertTrue;
 
+["dropped"] call _status;
 CP_hcAnswer = nil;
 [[_pairs],{
 	params ["_teams"];
@@ -240,6 +269,7 @@ CP_hcAnswer = nil;
 { [_x setGroupOwner 2,"return group to server"] call BCT_assertTrue; } forEach _groups;
 [[{ _people findIf { !local _x || { !local group _x } || { !(_x getVariable ["bcombat_init_done",false]) } } < 0 },
 	36,0.1] call BCT_waitUntil,"server owns the original roster again"] call BCT_assertTrue;
+["back"] call _status;
 [call _noBorrow,"no revival after round trip"] call BCT_assertTrue;
 if (_subordinate) then { { _x forceSpeed -1; } forEach [_leader,_control]; };
 _g removeEventHandler ["CommandChanged",_event];
