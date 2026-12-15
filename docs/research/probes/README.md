@@ -27,6 +27,7 @@ The [current gameplay investigations](../README.md#current-gameplay-investigatio
 - [Maintenance decisions](maintenance_decisions/README.md), [cover movement under fire](cover_freeze/README.md) and [reachable cover](reachable_cover/README.md)
 - [Movement authority](movement_authority/README.md), its [owner-side player and Zeus recorder](movement_authority/manual.md) and [uninterrupted ATTACK travel](attack_launch/README.md)
 - [Animation queues](animation_queue/README.md), [formation paths](formation_path/README.md) and [cover path handover](cover_path_handover/README.md)
+- [Same-batch competing contact opportunities](contact_opportunities/README.md)
 
 ## Reproduction
 
