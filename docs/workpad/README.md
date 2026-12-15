@@ -6,17 +6,18 @@
 
 ## The next decision
 
-**Revise the cover launch candidate before playtest.** The [launch note](cover_launch.md) gives the evidence and proposed experiment.
+**Review two active assignments before playtest.** Keep `codex/cover_launch_integrity` at `23b407c` as the held comparison. Neither assignment has been accepted. See the [launch review questions](cover_launch.md#review-of-the-revision-in-progress).
 
 - **[Movement authority](../research/movement_authority.md) merged in `925cdc9`.** Use the [pinned research checkout](../research/probes/movement_authority/README.md) for replay. A universal classifier for movement orders has counterexamples in both directions.
-- **Hold `origin/codex/cover_launch_integrity` at `23b407c`.** Keep the final order check. Test a change in whether the old plan still matches the active waypoint. A separate comparison must investigate lower cover arrivals during an existing ATTACK. The original stress fixture is available on the coordinator host.
+- **`codex/cover_launch_revision`** owns production changes and `docs/plans/cover_launch_integrity.md`. Check the later route, protection forgone and the next permitted reaction after a refusal. Review any cooldown change separately.
+- **`codex/attack_launch_research`** owns the comparison of `9ad144b` and `23b407c` in `docs/research/attack_launch.md`. The original logs and fixtures survived transfer. Check recorded host overlap before drawing conclusions about scheduler timing.
 - **Sequence.** Verify changed orders and uninterrupted movement before the [human checks](../research/probes/movement_authority/manual.md). Pin [P3](../decision_roadmap.md#p3) after resolving the launch branch. Further general research into order sources need not hold up the roadmap.
 
 ## Review and follow-up
 
 The [benchmark archive workflow](../benchmarks/README.md) landed in `c8ecd25`. Use the [analyzer](../../tools/benchmark_analysis.md#standard-behaviour-review) after each behavioural comparison. Consider the next release baseline for the first curated collection. Routine runs stay local.
 
-When scoping [halt decisions](../decision_roadmap.md#p4), revisit player-led Halt Cover. The [v1.26 settings audit](settings_1_26.md) found that the setting exists but normal maintenance skips player-led groups. Changing that would affect gameplay.
+Before the next release, review the [player-led Halt Cover setting](settings_1_26.md). Normal maintenance skips player-led groups. Testing dispatch through maintenance and a real player order can proceed independently of [halt scoring](../decision_roadmap.md#p4). Keep the other AI-led maintenance actions out of player groups.
 
 ## Maintaining this directory
 
