@@ -1,0 +1,93 @@
+"""Run pinned gameplay through stock benchmarks or an isolated research mission."""
+import argparse
+import functools
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[3]
+sys.path.insert(0, str(ROOT / "tools"))
+import run_tests as runner
+
+BASE = "cfe279992dcd8304f523191efba15fa5abc588da"
+STUDY = "071b799f2e088afce23f58eb31532bb439a78ee7"
+RETURN = "47dc5ca0d531519e2a53c45742d8b145a5151d2b80a8ebd4d11e62873bab3f55"
+PINS = {
+    "A": "9ad144b48a22e056dc0c54e07a79a71dbecd2601",
+    "B": BASE,
+    "C": "9706c7f28e2acefd0b2967949b7cf57dc0d4f056",
+    "D": "5b0e2b62c7c2eeb7b718d1a5371d31f15f8d9c73",
+    "E": "0f8765f3c8c1c90030f9781bdcaecf59165c81f8",
+}
+PANELS = {"stock", "return"}
+
+
+def historical(name):
+    src = f"{STUDY}:docs/research/probes/cover_return/{name}"
+    return subprocess.check_output(["git", "show", src], cwd=ROOT)
+
+
+def wire(panel, mission):
+    """Never write to the registered tests or use the old launcher on a new runtime."""
+    shutil.copytree(runner.MISSION_SRC_DIR, mission)
+    if panel == "stock":
+        return
+    init = mission / "initServer.sqf"
+    marker = "private _bench = [\n"
+    source = init.read_text()
+    if source.count(marker) != 1:
+        raise ValueError("unexpected benchmark registry")
+    name = "bench_" + panel
+    init.write_text(source.replace(marker, marker + f'\t["{name}", "bench\\{name}.sqf"],\n'))
+    dest = mission / "bench"
+    if panel == "return":
+        for file in ("bench_return.sqf", "return_watch.sqf"):
+            (dest / file).write_bytes(historical(file))
+        if runner.artifacts.tree_digest(mission) != RETURN:
+            raise ValueError("return fixture differs from the historical mission")
+    else:
+        raise ValueError(panel)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("panel", choices=sorted(PANELS))
+    parser.add_argument("base", choices=PINS)
+    parser.add_argument("head", choices=PINS)
+    parser.add_argument("scenarios", help="scenario filter or all")
+    parser.add_argument("-k", help="benchmark filter for stock runs")
+    parser.add_argument("--repeat", type=int, default=1)
+    parser.add_argument("-j", type=int, default=1)
+    parser.add_argument("--prepare", action="store_true", help="check the mission without launching servers")
+    args = parser.parse_args()
+    os.chdir(ROOT)
+    paths = ("tools", "addons", ".hemtt")
+    if runner._git("diff", "--name-only", BASE, "--", *paths) or runner._git(
+            "status", "--porcelain", "-uall", "--", *paths):
+        parser.error("runtime or harness drift from cfe2799")
+    with tempfile.TemporaryDirectory() as tmp:
+        mission = Path(tmp) / "mission"
+        wire(args.panel, mission)
+        print("Mission", runner.artifacts.tree_digest(mission), flush=True)
+        if args.prepare:
+            return 0
+        runner.MISSION_SRC_DIR = mission
+        runner.INIT_SERVER_PATH = mission / "initServer.sqf"
+        runner.load_bench_scenarios = functools.partial(runner.load_bench_scenarios, mission_dir=mission)
+        opts = []
+        if args.panel != "stock":
+            opts += ["-k", "bench_" + args.panel]
+        elif args.k:
+            opts += ["-k", args.k]
+        if args.scenarios != "all":
+            opts += ["--scenario", args.scenarios]
+        return runner.main(["ab", "--base", PINS[args.base], "--head", PINS[args.head],
+                            "--repeat", str(args.repeat), "-j", str(args.j), *opts])
+
+
+if __name__ == "__main__":
+    sys.exit(main())
