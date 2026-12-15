@@ -167,6 +167,12 @@ def history(seq, who, old, start, focus, edit, at_edit, goals, all_last, pre_goa
                     lullAt=delta(lull, start), editAt=delta(edit, start),
                     freeAtLull=int(free), clearAtEdit=int(one(seq, "edit")[1][1]))
         if idx == 0:
+            if who["bench"] == "bench_handoff":
+                boundary = one(seq, "boundary")[0]
+                intervention, (role, frames, confirmed, _) = one(seq, "gapInput")
+                check(of(seq, "newInput") and boundary <= intervention and role == who["role"] and
+                      frames == int(who["scenario"] == "recheck"), who, "replacement frame")
+                info.update(inputFrame=frames, inputAt=delta(intervention, start), alreadyConfirmed=int(confirmed))
             snap = one(seq, "snapshot")[1]
             info.update(snapCmd=snap[0][0], snapStamp=delta(snap[3], start))
             spot = of(seq, "spot")

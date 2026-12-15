@@ -41,7 +41,7 @@ PINS = {
     "G5": "51faf9a35f28f3f7133986258a5f13a233ab91c0",
     "G6": "0ba5f8fa0762030e2a1b5084ec2924cd60fdb37f",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "closing", "field", "town", "march", "settled"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "closing", "field", "town", "march", "settled", "handoff"}
 
 
 def historical(name):
@@ -69,7 +69,7 @@ def wire(panel, mission):
             raise ValueError("return fixture differs from the historical mission")
     elif panel == "borrow":
         shutil.copyfile(HERE / "bench_borrow.sqf", dest / "bench_borrow.sqf")
-    elif panel in {"policy", "streets", "edges", "separation", "closing", "field", "town", "march", "settled"}:
+    elif panel in {"policy", "streets", "edges", "separation", "closing", "field", "town", "march", "settled", "handoff"}:
         (dest / "return_watch.sqf").write_bytes(historical("return_watch.sqf"))
         for file in ("bench_policy.sqf", "policy_watch.sqf", "policy_field.sqf"):
             shutil.copyfile(HERE / file, dest / file)
@@ -99,6 +99,22 @@ def wire(panel, mission):
             text = text[:before] + (HERE / "settle.sqf").read_text() + text[after:]
             prepare = '_u setVariable ["CP_afterEdit",_name == "recheck"]; '
             field.write_text(text.replace('_u setVariable ["CP_goal"', prepare + '_u setVariable ["CP_goal"'))
+        if panel == "handoff":
+            extra = (HERE / "edges.sqf").read_text() + (HERE / "handoff.sqf").read_text()
+            restore = "\nbcombat_fnc_cover_launch = CP_originalLaunch;\nCP_originalLaunch = nil;\n"
+            script.write_text(source[:start] + extra + HANDOFF + source[stop:] + restore)
+            before = text.index('if (_kind == "earlyTeam")')
+            after = text.index("};\n};", before) + 3
+            text = text[:before] + text[after:]
+            when = '_u setVariable ["CP_when",[_role,_name == "recheck"]]; '
+            # Only this panel gets an isolated personal replacement at the updated goal.
+            text = text.replace('case "alone":', 'case "alone"; case "soloPoint":')
+            text = text.replace(',"earlyPersonal"', ',"earlyPersonal","soloPoint"')
+            text = text.replace('_u setVariable ["CP_goal"', when + '_u setVariable ["CP_goal"')
+            # Avoid repeating the cross, lock and stop interventions at the later clock check.
+            before = text.index('switch (_role) do {', text.index('if (_revise && { _elapsed >= 0.45 }'))
+            after = text.index('[_u,"spot"', before)
+            field.write_text(text[:before] + text[after:])
         if panel == "separation":
             hops = '(_saved select 1) && { _name != "walking" }'
             if source.count(hops) != 1:
@@ -126,6 +142,12 @@ def wire(panel, mission):
 
 
 ALTIS = {"streets", "town"}
+
+HANDOFF = '''private _scenarios = [
+    ["revision", 62, 9, ["edit","alone","earlyTeam","earlyPersonal","soloPoint","personal","cross","stop","lock"]],
+    ["recheck", 62, 9, ["edit","alone","earlyTeam","earlyPersonal","soloPoint","personal","cross","stop","lock"]]
+];
+'''
 
 SETTLED = '''private _scenarios = [
     ["revision", 62, 9, ["edit","advance","alone","earlyTeam","earlyPersonal","personal","private","team","gain"]],

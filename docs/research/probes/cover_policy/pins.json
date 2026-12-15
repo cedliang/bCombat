@@ -122,6 +122,10 @@
       "config": "42a0c1b407ca2e9b218baebdb6324c314285b4000a84e8352256bf3ac55bcfae",
       "panel": "streets"
     },
+    "7cfe4b39031539c298a5ca29c5604c8ca45a3add05e453b8c130e2036f3e46bc": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "handoff"
+    },
     "92fdbe6dc50bf78bfdc435dc87c1b23e5571bd38750da7558a1273cc7fa6ecd6": {
       "config": "42a0c1b407ca2e9b218baebdb6324c314285b4000a84e8352256bf3ac55bcfae",
       "panel": "town"
