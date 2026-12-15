@@ -1544,7 +1544,7 @@ bcombat_fnc_cover_replan = {
 	params ["_unit", "_token"];
 	if (isNull _unit || { !local _unit } || { !((_unit getVariable ["bcombat_cover_replan", []]) isEqualRef _token) }) exitWith {};
 	_unit setVariable ["bcombat_cover_replan", nil];
-	_token params ["_window", "_group", "_leader", "_goal", "_saw", "_confirmed"];
+	_token params ["_window", "_group", "_leader", "_goal", "_saw", "_confirmed", "_before"];
 	_window params ["_at", "_enemy", "_pass"];
 	if !(
 		time < _at + 1.4
@@ -1559,19 +1559,25 @@ bcombat_fnc_cover_replan = {
 		&& { [_unit, _enemy] call bcombat_fnc_search_source_allowed }
 		&& { [_unit, _enemy] call bcombat_fnc_fresh_contact }
 	) exitWith {};
-	private _now = [_unit, expectedDestination _unit] call bcombat_fnc_cover_waypoint_alignment;
-	if !(_now param [1, false] && { count formationMembers _unit >= 2 }
-		&& { (_now select 0) distance2D _goal < 0.1 }) exitWith {};
+	private _wp = _group call bcombat_fnc_group_get_waypoint;
+	if ((_wp select 2) != "MOVE" || { (_wp select 0) distance2D _goal >= 0.1 }) exitWith {};
+	private _now = [_unit, expectedDestination _unit, _wp] call bcombat_fnc_cover_waypoint_alignment;
+	if (_now isEqualTo []) exitWith {};
+	private _xy = _now select 0;
+	private _tracked = _before distance2D _xy >= 0.1;
+	if (_tracked && { !(_now select 1) }) exitWith {};
 
-	// Verify the new shared plan once, on the next frame. The group event
-	// names no actor. Any further command change withdraws this opportunity.
+	// The plan moved with the waypoint, or stayed on the original point.
+	// Discard this one observation on any further group command.
 	if (!_confirmed) exitWith {
 		if (time - _at >= 1) exitWith {};
 		[_group] call bcombat_fnc_owner_watch_group;
 		_token set [5, true];
+		_token append [_xy, _tracked];
 		_unit setVariable ["bcombat_cover_replan", _token];
 		[bcombat_fnc_cover_replan, [_unit, _token], _at + 1.03 - time] call CBA_fnc_waitAndExecute;
 	};
+	if (_xy isNotEqualTo (_token select 7)) exitWith {};
 	if (time - _at <= 1 || { time - (_unit getVariable ["bcombat_move_to_cover_checktime", 0]) <= 1 }) exitWith {};
 
 	// Only an originally sighted contact can still offer smoke. Require a
@@ -1596,8 +1602,8 @@ bcombat_fnc_cover_replan = {
 bcombat_fnc_cover_replan_schedule = {
 	params ["_unit", "_args"];
 	_args params ["", "_enemy", "", "", "_order", "", "_alignment", "", "_offer"];
-	if (_offer isEqualTo [] || { !(_alignment param [2, false]) } || { currentCommand _unit != "MOVE" }) exitWith {};
-	_offer params ["_window", "_saw"];
+	if (_offer isEqualTo [] || { _alignment isEqualTo [] } || { currentCommand _unit != "MOVE" }) exitWith {};
+	_offer params ["_window", "_saw", "_oldGoal"];
 	_window params ["_at", "_source"];
 	_order params ["_group", "_leader"];
 	if (!local _unit || { !local _group } || { group _unit != _group } || { leader _unit != _leader }
@@ -1605,10 +1611,11 @@ bcombat_fnc_cover_replan_schedule = {
 		|| { !([_unit] call bcombat_fnc_can_move_to_cover) }) exitWith {};
 	private _wp = _group call bcombat_fnc_group_get_waypoint;
 	_wp params ["_goal", "", "_type"];
-	if (_type != "MOVE" || { _goal distance2D (_alignment select 0) < 0.1 }) exitWith {};
+	if (_type != "MOVE" || { _goal distance2D _oldGoal < 0.1 } || { (_alignment select 0) isEqualTo [0,0] }) exitWith {};
+	if (!(_alignment select 1) && { (_alignment select 0) distance2D _goal >= 0.1 }) exitWith {};
 	private _now = [_unit, expectedDestination _unit, _wp] call bcombat_fnc_cover_waypoint_alignment;
 	if (_now isEqualTo [] || { !(_now select 1) && { (_now select 0) isNotEqualTo (_alignment select 0) } }) exitWith {};
-	private _token = [_window, _group, _leader, _goal, _saw, false];
+	private _token = [_window, _group, _leader, _goal, _saw, false, _alignment select 0];
 	_unit setVariable ["bcombat_cover_replan", _token];
 	[_unit, "cover", "deferred", "none", "route edit"] call bcombat_fnc_owner_log;
 	[bcombat_fnc_cover_replan, [_unit, _token]] call CBA_fnc_execNextFrame;
@@ -1645,6 +1652,11 @@ bcombat_fnc_cover_launch = {
 			private _window = _renewed select 0;
 			!((_unit getVariable ["bcombat_cover_replan", []]) isEqualRef _renewed)
 				|| { time >= (_window select 0) + 1.4 }
+				|| { _cmd != "MOVE" }
+				|| { _checkMove && {
+					(_waypoint select 2) != "MOVE" || { (_waypoint select 0) distance2D (_renewed select 3) >= 0.1 }
+						|| { ((expectedDestination _unit select 0) select [0,2]) isNotEqualTo (_renewed select 7) }
+				} }
 				|| { !((_unit getVariable ["bcombat_bullet_last_window", []]) isEqualRef _window) }
 				|| { !([_unit, _threat] call bcombat_fnc_search_source_allowed) }
 				|| { !([_unit, _threat] call bcombat_fnc_fresh_contact) }
@@ -1708,7 +1720,9 @@ bcombat_fnc_cover_launch = {
 				&& { (_planned select [0, 2]) isNotEqualTo [0, 0] }
 			) then {
 				_priorMove = _planned;
-				_sharedRoute = [_unit, _planned, _planMode, _waypoint] call bcombat_fnc_leads_waypoint_move;
+				_sharedRoute = if (_renewed isNotEqualTo []) then { _renewed select 8 } else {
+					[_unit, _planned, _planMode, _waypoint] call bcombat_fnc_leads_waypoint_move
+				};
 			};
 		};
 		// Free subordinates not in FORMATION PLANNED (e.g., executing leader ATTACK or idle in COMBAT)

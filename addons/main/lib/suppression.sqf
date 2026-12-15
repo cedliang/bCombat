@@ -294,11 +294,14 @@ bcombat_fnc_cover_dispatch = {
 	// can supply its actual window, with no synthetic event or timer change.
 	private _offer = [];
 	if (_trigger == "incoming fire" && { (_s getOrDefault ["order", ""]) == "MOVE" }
-		&& { count formationMembers _unit >= 2 }) then {
+		&& { (_s getOrDefault ["mode", ""]) == "LEADER PLANNED" }) then {
 		private _window = _unit getVariable ["bcombat_bullet_last_window", []];
 		if ((_window param [0, -1]) == time && { (_window select 1) == _shooter }) then {
 			private _sight = (_s getOrDefault ["evidence", []]) param [1, []];
-			_offer = [_window, ([_unit, _sight] call bcombat_fnc_smoke_fix) isNotEqualTo []];
+			private _wp = group _unit call bcombat_fnc_group_get_waypoint;
+			if ((_wp select 2) == "MOVE") then {
+				_offer = [_window, ([_unit, _sight] call bcombat_fnc_smoke_fix) isNotEqualTo [], _wp select 0];
+			};
 		};
 	};
 	// Reserve now. Only a launched move publishes this original deadline.
