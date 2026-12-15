@@ -27,6 +27,7 @@ SCENES = {
     "twins": ("common",),
     "boundary": ("common",),
     "objectives": ("common",),
+    "recheck": ("common",),
     "grace": ("common",),
     "masked": ("common", "fight"),
     "restore": ("common",),
@@ -48,7 +49,7 @@ def overlays(params):
     if case in {"peers", "remote"}:
         files[case + ".sqf"] = (HERE / "transport.sqf").read_bytes() + b"\n" + files[case + ".sqf"]
         files["node.sqf"] = (HERE.parent / "events/node.sqf").read_bytes()
-    if case in {"boundary", "masked", "objectives"}:
+    if case in {"boundary", "masked", "objectives", "recheck"}:
         helper = "tools/test_harness/bcombat_test.VR/tests/cover_launch_helpers.sqf"
         files["branch.sqf"] = harness._git("show", BUILDS["guard"] + ":" + helper).encode()
     startup = (HERE.parent / "server.sqf").read_bytes()
@@ -132,6 +133,8 @@ def main():
     parser.add_argument("--light", action="store_true")
     parser.add_argument("--volume", default=harness.DEFAULT_VOLUME)
     args = parser.parse_args()
+    if "recheck" in args.scenes and set(args.arms) != {"guard"}:
+        parser.error("recheck uses the guard only")
     if "lend" in args.scenes and set(args.arms) != {"native"}:
         parser.error("Use the native arm alone for lend")
     if args.light and not set(args.scenes) <= {"march", "still"}:
