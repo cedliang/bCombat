@@ -15,6 +15,8 @@
 
 ## Review and follow-up
 
+**Unassigned · [Reachable cover comparison](reachable_cover.md).** The original wall trial left out the approach score change on its own. A separate quiet host could compare all four cases on v1.26 now. Keep the current host free for launch measurements. Use the result alongside the first P3 experiment to decide which change merits implementation.
+
 The [benchmark archive workflow](../benchmarks/README.md) landed in `c8ecd25`. Use the [analyzer](../../tools/benchmark_analysis.md#standard-behaviour-review) after each behavioural comparison. Consider the next release baseline for the first curated collection. Routine runs stay local.
 
 Before the next release, review the [player-led Halt Cover setting](settings_1_26.md). Normal maintenance skips player-led groups. Testing dispatch through maintenance and a real player order can proceed independently of [halt scoring](../decision_roadmap.md#p4). Keep the other AI-led maintenance actions out of player groups.
