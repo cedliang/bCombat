@@ -406,11 +406,16 @@ _unit setVariable ["bcombat_fire_bearing_draws", [[_watchTarget, 0, 1]]];
 _unit setVariable ["bcombat_contact_next", time + 5];
 _unit setVariable ["bcombat_last_hit", time];
 _unit setVariable ["bcombat_cover_retry", [time + 2, time + 4, _grp, _watchTarget, "hit", []]];
+private _opportunity = [_unit getVariable "bcombat_bullet_last_window",_grp,leader _unit,[0,0],false,false,false];
+_unit setVariable ["bcombat_cover_replan",_opportunity];
 [_grp setGroupOwner _hcOwner, "suppression transfer _unit to HC1 should return true"] call BCT_assertTrue;
 private _t9OnHc = [{ !local _unit && { owner _unit == _hcOwner } }, 10, 0.1] call BCT_waitUntil;
 [_t9OnHc, "suppression _unit should arrive on HC1"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_contact_next" } && { isNil { _unit getVariable "bcombat_last_hit" } }, "Local contact cooldowns must not survive transfer"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_cover_retry" }, "Loss of locality must cancel pending movement feedback"] call BCT_assertTrue;
+[isNil { _unit getVariable "bcombat_cover_replan" }, "Loss of locality must cancel a deferred cover comparison"] call BCT_assertTrue;
+[_unit,_opportunity] call bcombat_fnc_cover_replan;
+[isNil { _unit getVariable "bcombat_cover_replan" }, "An old callback cannot revive a deferred comparison"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_suppression_recover_rem" }, "old owner should clear bcombat_suppression_recover_rem on locality loss"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_suppression_threat" }, "old owner should clear bcombat_suppression_threat on locality loss"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_bullet_last_window" }, "old owner should clear bcombat_bullet_last_window on locality loss"] call BCT_assertTrue;
@@ -598,6 +603,7 @@ BCT_pendingTransfer = nil;
 	private _at = diag_frameNo;
 	waitUntil { diag_frameNo > _at + 3 };
 	private _free = local _u && { isNil { _u getVariable "bcombat_move_to_cover_checktime" } }
+		&& { isNil { _u getVariable "bcombat_cover_replan" } }
 		&& { isNil { _u getVariable "bcombat_owner" } } && { !([_u] call bcombat_fnc_has_task) }
 		&& { !([_u] call bcombat_fnc_hop_active) } && { getForcedSpeed _u == -1 }
 		&& { (["TARGET", "AUTOTARGET", "PATH", "MOVE"] findIf { !(_u checkAIFeature _x) }) < 0 };

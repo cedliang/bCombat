@@ -131,6 +131,7 @@ bcombat_fnc_evasive_cover = {
 		&& { _evidence isEqualType [] && { _evidence isNotEqualTo [] } };
 	if (!_coverOn && { !_smoke }) exitWith { ["cover off","",true] call _exit };
 	if (_coverOn) then { _unit setVariable ["bcombat_cover_retry", nil]; };
+	_unit setVariable ["bcombat_cover_replan", nil];
 	private _running = ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover";
 	private _contactLeg = _running && { ([_unit, "trigger", ""] call bcombat_fnc_cover_field) == "contact" };
 	if (_running && { !_contactLeg || { !_coverOn } }) exitWith { ["running",["","move"] select _incoming] call _exit };
@@ -289,13 +290,112 @@ bcombat_fnc_cover_dispatch = {
 		&& { [_unit, _priority] call bcombat_fnc_owner_may_act }
 		&& { !([group _unit, _asl] call bcombat_fnc_cover_is_reserved) }
 		&& { !([_asl, _unit] call bcombat_fnc_cover_is_occupied) }) exitWith { "" };
+	// A fresh comparison cannot arm itself again. Only the opening pass
+	// can supply its actual window, with no synthetic event or timer change.
+	private _offer = [];
+	if (_trigger == "incoming fire" && { (_s getOrDefault ["order", ""]) == "MOVE" }
+		&& { (_s getOrDefault ["mode", ""]) == "LEADER PLANNED" }) then {
+		private _window = _unit getVariable ["bcombat_bullet_last_window", []];
+		if ((_window param [0, -1]) == time && { (_window select 1) == _shooter }) then {
+			private _sight = (_s getOrDefault ["evidence", []]) param [1, []];
+			_offer = [_window, ([_unit, _sight] call bcombat_fnc_smoke_fix) isNotEqualTo [], count formationMembers _unit > 1];
+		};
+	};
 	// Reserve now. Only a launched move publishes this original deadline.
-	if !([_unit, "bcombat_fnc_task_move_to_cover", _priority, [_cover, _shooter, _trigger, -1, time + 10]] call bcombat_fnc_task_set) exitWith { "" };
+	if !([_unit, "bcombat_fnc_task_move_to_cover", _priority, [_cover, _shooter, _trigger, -1, time + 10, _offer]] call bcombat_fnc_task_set) exitWith { "" };
 
 	private _ttl = [25, 45] select ((_cover select 2) == 1);
 	[_unit, _cover select 0, _ttl] call bcombat_fnc_cover_blacklist_add;
 	"bcombat_stats_move_cover" call bcombat_fnc_increment_player_stat;
 	"move"
+};
+
+// Only the original bullet window can fund one more decision. The actor
+// must have kept the same role and actually followed the changed MOVE.
+// Check these conditions again at first issue, even after a rejected hop.
+bcombat_fnc_cover_replan_valid = {
+	params ["_unit", "_token", ["_waypoint", []]];
+	_token params ["_window", "_group", "_leader", "_goal", "", "", "_paired"];
+	_window params ["_at", "_enemy"];
+	if !(
+		time < _at + 1.4 && { local _unit } && { local _group }
+		&& { group _unit == _group } && { leader _unit == _leader }
+		&& { currentCommand _unit == "MOVE" } && { (count formationMembers _unit > 1) == _paired }
+		&& { (_unit getVariable ["bcombat_bullet_last_window", []]) isEqualRef _window }
+		&& { (_unit getVariable ["bcombat_suppression_time", -1]) == _at }
+		&& { (_unit getVariable ["bcombat_suppression_level", 0]) > 0 }
+		&& { [_unit] call bcombat_fnc_is_ai_unit } && { [_unit] call bcombat_fnc_is_in_detail_range }
+		&& { [_unit, _enemy] call bcombat_fnc_search_source_allowed }
+		&& { [_unit, _enemy] call bcombat_fnc_fresh_contact }
+	) exitWith { false };
+	private _now = [_unit, expectedDestination _unit, _waypoint] call bcombat_fnc_cover_waypoint_alignment;
+	_now param [1, false] && { (_now select 0) distance2D _goal < 0.1 }
+};
+
+bcombat_fnc_cover_replan = {
+	params ["_unit", "_token"];
+	if (isNull _unit || { !local _unit } || { !((_unit getVariable ["bcombat_cover_replan", []]) isEqualRef _token) }) exitWith {};
+	_unit setVariable ["bcombat_cover_replan", nil];
+	if !([_unit, _token] call bcombat_fnc_cover_replan_valid
+		&& { [_unit] call bcombat_fnc_can_move_to_cover } && { !([_unit] call bcombat_fnc_has_task) }
+		&& { [_unit, bcombat_task_prio_cover, "move"] call bcombat_fnc_owner_may_act }) exitWith {
+		[_unit, "cover", "withdrawn", "none", "updated route no longer eligible"] call bcombat_fnc_owner_log;
+	};
+
+	_token params ["_window", "_group", "", "", "_saw", "_confirmed"];
+	_window params ["_at", "_enemy", "_pass"];
+	// Confirm after the command update. Once confirmed, any further group command
+	// withdraws the opportunity, including while a renewed launch is pending.
+	if (!_confirmed) exitWith {
+		if (time - _at >= 1 || { (_token select 8) != "observed" }) exitWith {
+			[_unit, "cover", "withdrawn", "none", "route change unconfirmed"] call bcombat_fnc_owner_log;
+		};
+		_token resize 7;
+		_token set [5, true];
+		_unit setVariable ["bcombat_cover_replan", _token];
+		[bcombat_fnc_cover_replan, [_unit, _token], _at + 1.03 - time] call CBA_fnc_waitAndExecute;
+	};
+	if (time - _at <= 1 || { time - (_unit getVariable ["bcombat_move_to_cover_checktime", 0]) <= 1 }) exitWith {};
+
+	// Only an originally sighted contact can still offer smoke. Require a
+	// current personal fix and visibility before entering the usual comparison.
+	private _evidence = [];
+	if (_saw && { bcombat_allow_smoke_grenades }) then {
+		private _raw = _unit targetKnowledge _enemy;
+		if (([_unit, _raw] call bcombat_fnc_smoke_fix) isNotEqualTo [] && { [_unit, _enemy] call bcombat_fnc_is_visible }) then {
+			_evidence = [_enemy, _raw, true];
+		};
+	};
+	[_unit, "cover", "reconsidered", "none", "updated route"] call bcombat_fnc_owner_log;
+	private _outcome = [_unit, _enemy, true, true, _evidence, "incoming fire", _pass] call bcombat_fnc_evasive_cover;
+	// Unscheduled. Keep the watch only on the new pending cover handle.
+	if (_outcome == "move" && { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover" }) then {
+		((_unit getVariable "bcombat_task") select 3) set [9, _token];
+		_unit setVariable ["bcombat_cover_replan", _token];
+	};
+};
+
+// Called only after a waypoint alignment veto on an otherwise intact order.
+// The old task and reservation are gone. Retain neither a spot nor authority.
+bcombat_fnc_cover_replan_schedule = {
+	params ["_unit", "_args", "_waypoint"];
+	_args params ["", "_enemy", "", "", "_order", "", "_alignment", "", "_offer"];
+	if (_offer isEqualTo [] || { !(_alignment param [1, false]) }) exitWith {};
+	_offer params ["_window", "_saw", "_paired"];
+	_window params ["_at", "_source"];
+	_order params ["_group", "_leader"];
+	_waypoint params ["_goal", "", "_type"];
+	if (_type != "MOVE" || { time - _at > 0.5 } || { _source != _enemy }
+		|| { (_alignment select 0) isEqualTo [0,0] } || { _goal distance2D (_alignment select 0) < 0.1 }
+		|| { (count formationMembers _unit > 1) != _paired }) exitWith {};
+	// Slots 7 and 8 last only through the first observation.
+	private _token = [_window, _group, _leader, _goal, _saw, false, _paired, _alignment select 0, "clear"];
+	[_group] call bcombat_fnc_owner_watch_group;
+	_unit setVariable ["bcombat_cover_replan", _token];
+	[_unit, "cover", "deferred", "none", "route edit"] call bcombat_fnc_owner_log;
+	// A fast dedicated server can run several frames before the
+	// command planner clears the old MOVE. The watch is already live.
+	[bcombat_fnc_cover_replan, [_unit, _token], 0.12] call CBA_fnc_waitAndExecute;
 };
 
 // Backward-compatible explicit request. True only if a new cover move was queued.
