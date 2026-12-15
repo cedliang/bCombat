@@ -7,6 +7,17 @@ if (_rcCheap && { _rcEligible }) then {
     private _ms = 0; // timer
     if (_idx >= 0) then {
         _why = "";
+        if (_rcArm == "J") then {
+            // Test the space across this projected end, from 0.4 m before the near
+            // face to the winning addition. One box sweep. No plan or reserved lane.
+            private _tick = diag_tickTime; // timer
+            private _last = AGLToASL (_bestCandidate select 0);
+            private _length = 0.40 + _minDim + ([0.40,0.90,0.12] select _idx);
+            private _from = _last vectorAdd ((vectorNormalized _rcNormal) vectorMultiply _length);
+            _from set [2,getTerrainHeightASL _from];
+            if !([_unit,_from,_last,0.40] call bcombat_fnc_hop_boxes_clear) then { _why = "end blocked" };
+            _ms = (diag_tickTime - _tick)*1000; // timer
+        };
         if (_rcArm == "K") then {
             private _tick = diag_tickTime; // timer
             private _candidate = _bestCandidate select 0;

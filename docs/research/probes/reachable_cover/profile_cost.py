@@ -48,9 +48,9 @@ def validate(meta, data):
         if deep:
             require(ops[:2] == [4,4] and ops[2] == sum(w[1] == "ready" for w in wins), "incomplete workload")
             require(ops[10] == sum(w[3][0] for w in wins) and ops[11] == sum(w[3][1] for w in wins), "quotas")
-            if b[4] in ("A","G","I","M","N","P"):
+            if b[4] in ("A","G","I","M","N","P","J"):
                 require(ops[12] == 0, "unwanted planning")
-            if b[4] in ("G","K","M","N","P"):
+            if b[4] in ("G","K","M","N","P","J"):
                 require(ops[12] <= 4 and b[9][1] <= 12, "expanded too far")
         else:
             require(not any(ops+ms+b[9]), "unexpected deep counters")

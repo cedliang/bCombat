@@ -9,14 +9,16 @@ SHARED = ["addons", ".hemtt", "tools", *("docs/research/probes/" + name for name
           ("run.py", "records.py", "server.sqf", "cover_freeze"))]
 CONCRETE = "Land_CncWall4_F"
 STONE = "Land_Stone_8m_F"
-ARMS = ("A", "B", "C", "D", "E", "F", "H", "I", "G", "K", "S", "N", "M", "P")
+ARMS = ("A", "B", "C", "D", "E", "F", "H", "I", "G", "K", "S", "N", "M", "P", "J")
 COST = ("costWall","costTown","costDense","costOpen","costStay")
 REFERENCE = ("refWall","refTown","refDense","refPair")
 GROUP = ("group","groupReverse","groupWide")
 SMOKE = ("smokeEmpty","smokeTurn")
 BURST = (*GROUP,*SMOKE,"controls","townBurst","stay","detour","straight")
-CONFIRM = ("streetCheck","streetCheckDamage")
-STREET = ("street","streetDamage","streetAA",*CONFIRM)
+GATE = ("streetGate","streetGateDamage")
+LOTS = ("lots","lotsAA")
+CONFIRM = ("streetCheck","streetCheckDamage",*GATE)
+STREET = ("street","streetDamage","streetAA",*CONFIRM,*LOTS)
 MATERIALS = ("Land_Mil_WallBig_4m_F", "Land_HBarrier_5_F", "Land_Wall_IndCnc_4_F",
              STONE, "Land_HBarrier_3_F", "Land_HBarrierWall4_F")
 PANELS = (*STREET,*BURST,*REFERENCE,"course","concrete","stone","survey","models","obstruction",
@@ -49,7 +51,9 @@ def assignments(panel, r, arms):
         # Each town sees both treatments at each fixed start. No claims of paired simulation seeds.
         order = ["A","G","G","A"] if panel != "streetAA" else ["A"]*4
         if panel in CONFIRM:
-            order = ["G","K","K","G"]
+            order = ["G","K","K","G"] if panel not in GATE else ["J","K","K","J"]
+        if panel in LOTS:
+            order = ["A","J","J","A"] if panel=="lots" else ["A"]*4
         return [[i,order[(i+r-1)%4],((r-1)//4)%2] for i in range(4)]
     if panel in COST:
         if not 2 <= len(arms) <= 12 or len(arms) != len(set(arms)):

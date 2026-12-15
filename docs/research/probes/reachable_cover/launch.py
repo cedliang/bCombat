@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import uuid
 
-from design import ARMS, STREET, CONFIRM, BURST, GROUP, SMOKE, REFERENCE, COST, GAME, HARNESS, HERE, PANELS, SHARED, assignments, sign
+from design import ARMS, STREET, CONFIRM, BURST, GROUP, SMOKE, LOTS, REFERENCE, COST, GAME, HARNESS, HERE, PANELS, SHARED, assignments, sign
 from overlay import once, selector
 
 sys.path.insert(0, str(HERE.parent))
@@ -232,8 +232,10 @@ def main():
     args = parser.parse_args()
     if not (1 <= args.start <= args.start + args.repeat - 1 <= 100 and 1 <= args.jobs <= 12):
         parser.error("Choose positive rotations through 100 and 1–12 workers")
-    if args.panel in ("townBurst",*STREET) and args.world != "Altis":
-        parser.error("Use Altis for townBurst")
+    if args.panel in LOTS and args.world != "VR":
+        parser.error("Use VR for the outdoor wall formation panel")
+    if args.panel in ("townBurst",*STREET) and args.panel not in LOTS and args.world != "Altis":
+        parser.error("Use Altis for townBurst and street panels")
     if args.panel in REFERENCE and (args.panel == "refTown") != (args.world == "Altis"):
         parser.error("Use Altis for refTown, VR for other references")
     if args.panel in COST and (args.jobs != 1 or (args.panel == "costTown") != (args.world == "Altis")):

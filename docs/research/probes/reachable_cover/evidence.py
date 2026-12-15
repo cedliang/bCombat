@@ -105,13 +105,13 @@ def validate_decisions(rows, arm, trace, hops):
         points = [r for r in rows if r[0] == "point" and r[2] == i]
         require(trace or not objects and not points, "unexpected detail")
         require(len(objects) <= 16 and len(points) == sum(o[9] for o in objects), "missing candidates")
-        if arm in ("G","K","N","M","P"):
+        if arm in ("G","K","N","M","P","J"):
             require(sum(o[10] for o in objects) <= 1, "more than one expansion")
         for obj in objects:
             group = [r for r in points if r[3] == obj[3]]
             n, count, eligible = obj[8:]
             require([p[4] for p in group] == list(range(-n, count-n)), "enumeration")
-            cheap = arm in ("G","K","N","M","P")
+            cheap = arm in ("G","K","N","M","P","J")
             expected_extra = 3 if cheap else 8 if arm in ("C","D","E","F","H","S") else 0
             require(count-n == (expected_extra if eligible else 0), "submitted additions")
             turns = 0
@@ -156,6 +156,9 @@ def validate_decisions(rows, arm, trace, hops):
             if cheap and eligible:
                 report = one([r for r in rows if r[0]=="reduce" and r[2:4]==[i,obj[3]]], "reduce")
                 require(report[6] in (0,1,2) and (arm == "K" or report[6] == 0), "extra work")
+                if arm == "J":
+                    require(report[5] in ("","no estimate","old better","end blocked") and
+                            (report[4]<0 or report[5] in ("","end blocked")), "end check classification")
                 if report[5]:
                     # The release backup was saved before discount or the positive-score floor.
                     scored = [p.copy() for p in group if len(p)>7 and p[4]<0 and p[6]=="scored" and p[8]>0]
@@ -237,5 +240,5 @@ def validate_course(meta, data):
         require(end[2:6] == [True]*4 and end[6:10] == [n["source"], n["cue"], n["response"], n["choose"]],
                 f"cutoff {end}")
         treatment = arm.split("_")[0]
-        validate_decisions(rows, "A" if not hops and treatment in ("G","K","N","M","P") else treatment, trace, hops)
+        validate_decisions(rows, "A" if not hops and treatment in ("G","K","N","M","P","J") else treatment, trace, hops)
     return by_lane

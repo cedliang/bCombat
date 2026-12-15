@@ -6,8 +6,12 @@ if (RC_shadow && { RC_live } && { _rcId >= 0 && { _rcId mod 10 < 6 } }
     _rcClone deleteAt "smoke";
     _rcClone deleteAt "alternative";
     private _rcOverride = ["A","G"] select ((_rcU getVariable "RC_arm") == "A");
+    if (RC_lots) then { _rcOverride = ["A","J"] select ((_rcU getVariable "RC_arm") == "A") };
     if (RC_same) then { _rcOverride = "A" };
-    if (RC_confirm) then { _rcOverride = ["G","K"] select ((_rcU getVariable "RC_arm") == "G") };
+    if (RC_confirm) then {
+        private _baseArm = ["G","J"] select RC_gate;
+        _rcOverride = [_baseArm,"K"] select ((_rcU getVariable "RC_arm") == _baseArm);
+    };
     private _rcReservations = +((group _rcU) getVariable ["bcombat_cover_blacklist",[]]);
     private _rcHeld = [_rcClone] call bcombat_fnc_cover_held;
     private _rcOther = ([_rcClone,_rcHeld] call RC_choose) select 0;

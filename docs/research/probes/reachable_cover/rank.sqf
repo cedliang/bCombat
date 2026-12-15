@@ -2,7 +2,7 @@
 private _rcOriginal = count _candidatePoints;
 private _rcTurns = 0;
 private _rcExpand = _rcArm in ["C","D","E","F","H","S"];
-private _rcCheap = _rcArm in ["G","K","M","N","P"];
+private _rcCheap = _rcArm in ["G","K","M","N","P","J"];
 private _rcNormal = [];
 private _rcBackup = [];
 private _rcAdded = false;

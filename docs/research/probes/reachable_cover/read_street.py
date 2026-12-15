@@ -5,7 +5,7 @@ from math import dist
 from pathlib import Path
 from statistics import mean
 
-from design import assignments, ARMS, CONFIRM
+from design import assignments, ARMS, CONFIRM, GATE, LOTS
 from evidence import require, one
 from measure import checked, first, write_table, paths_from
 
@@ -13,7 +13,16 @@ from measure import checked, first, write_table, paths_from
 def validate(meta, data):
     scene = meta["params"][1]
     design = meta["design"][3]
-    require(meta["world"] == "Altis" and design == assignments(scene,meta["params"][3],ARMS[:4]), "street plan")
+    require(meta["world"] == ("VR" if scene in LOTS else "Altis") and
+            design == assignments(scene,meta["params"][3],ARMS[:4]), "street plan")
+    base_arm = "J" if scene in GATE else "G"
+    if scene in LOTS:
+        for site,_,side in design:
+            walls = one([r for r in data if r[1]==site],"lots")[2]
+            flip = 1 if side==0 else -1
+            for wall,x,y in zip(walls,[flip,-flip],[-6,13],strict=True):
+                require(wall[0]=="Land_CncWall4_F" and dist(wall[1][:2],[5.196152*x,y])<.04 and
+                        abs(wall[2] - (120 if x>0 else 240))<.05,"lot wall placement")
     _,zero,start,early,shadow,damage = one(data,"field")
     _,end,n,shots = one(data,"fieldEnd")
     require(shadow == meta["design"][2] and damage == scene.endswith("Damage") and start <= zero, "wrong live control")
@@ -32,20 +41,21 @@ def validate(meta, data):
     for row in shadows:
         choice = keys[row[1],row[2]]
         require(choice[3]>=zero and choice[4]==choice[5]==row[7]==row[8]
-                and (row[3] == design[row[1]//10][1]) == (scene == "streetAA")
+                and (row[3] == design[row[1]//10][1]) == (scene in ("streetAA","lotsAA"))
                 and choice[8] in ("dominated","ready") and row[9], "replay frame, arm or reservation drift")
     probes = defaultdict(dict)
     for item in (r for r in data if r[0]=="confirm"):
         code = item[1],item[2]
         require(scene in CONFIRM and code in keys and keys[code][4]==item[11]
                 and item[3] not in probes[code] and item[4] in range(3), "confirmation id")
-        require(item[3] in ("G","K") and (item[3]=="K" or not item[5] and item[6]==0),
+        require(item[3] in (base_arm,"K") and (item[3]=="K" or item[6]==0 and
+                (not item[5] or base_arm=="J" and item[5]=="end blocked")),
                 "unexpected planning")
         probes[code][item[3]] = item
     if shadow:
         for item in probes.values():
-            require(set(item)=={"G","K"} and item["G"][4]==item["K"][4] and
-                    item["G"][7:]==item["K"][7:], "different local finalists")
+            require(set(item)=={base_arm,"K"} and item[base_arm][4]==item["K"][4] and
+                    item[base_arm][7:]==item["K"][7:], "different local finalists")
         expected = {(r[1],r[2]) for r in keys.values() if r[3]>=zero and r[1]%10<6 and
                     r[8] in ("ready","dominated") and r[7] in ("incoming fire","hit","reconsider")}
         require(expected <= {(r[1],r[2]) for r in shadows}, "missing same-frame replay")
@@ -76,6 +86,7 @@ def decisions(meta, data):
             opts = [o for o in same if o[:1]==["option"] and o[3]=="cover"]
             dest = first(opts,lambda s:s[5] == r[19])
             trial = first(rows, lambda s: s[0]=="confirm" and s[2]==r[2] and s[3]=="K")
+            gate = first(rows, lambda s: s[0]=="confirm" and s[2]==r[2] and s[3]=="J")
             elapsed = r[3]-zero
             # Require at least one living opponent for an independent screen.
             # Retain the first confirming sample on or after 11 s. A death,
@@ -121,6 +132,7 @@ def decisions(meta, data):
                 otherChoice=other[4] if other else None,otherGoal=other[6] if other else None,changed=changed,
                 outcome=applied[4] if applied else None,admission=applied[5] if applied else None,
                 checked=int(bool(trial)),checkWhy=trial[5] if trial else None,model=trial[8] if trial else None,
+                gate=int(bool(gate)),gateWhy=gate[5] if gate else None,
                 checkLegs=trial[6] if trial else None,estimate=trial[7] if trial else None,
                 changed3d=changed3d,ms=r[6],frame=r[4],sustain=protected,observed=int(not censor),censor=censor,
                 completed=protected if not censor else None)
@@ -195,6 +207,8 @@ def teams(meta, data, choices):
         active = [s for s in replay if s["search"]=="ready"]
         group = (site+rotation-1)%4
         contrast = arm if meta["params"][1] in CONFIRM else ["A","G","G","A"][group]
+        if meta["params"][1] in LOTS:
+            contrast = ["A","J","J","A"][group]
         yield dict(run=meta["run"],scene=meta["params"][1],rotation=rotation,site=site,set=positions,arm=arm,
               contrast=contrast,shadow=int(meta["design"][2]),roster=6,aliveSamples=len(seq),
               opposed=len(alive),exposed=sum(s[10] for s in alive),exposure=mean(s[10] for s in alive) if alive else None,
@@ -245,6 +259,10 @@ def main():
         subset = [s for s in teams_all if (s["scene"],s["shadow"])==(scene,shadow)]
         for run in sorted(set(s["run"] for s in subset)):
             a,b = ("G","K") if scene in CONFIRM else ("A","G")
+            if scene in LOTS:
+                a,b = "A","J"
+            if scene in GATE:
+                a,b = "J","K"
             first_set = [s for s in subset if s["run"]==run and s["contrast"]==a]
             second_set = [s for s in subset if s["run"]==run and s["contrast"]==b]
             row = dict(scene=scene,shadow=shadow,run=run,first=a,second=b)

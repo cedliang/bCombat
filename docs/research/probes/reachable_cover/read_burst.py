@@ -60,7 +60,7 @@ def validate(meta, data):
                 all(0 < b[2]-a[2] <= .20001 for a,b in zip(seq,seq[1:])), "observation gap or locality")
         require(one(rows,"endSubject")[8:] == [True,True], "lost actor")
         hops, trace = meta["design"][1:3]
-        validate_decisions(rows, "A" if not hops and arm in ("G","K","N","M","P") else arm, trace, hops)
+        validate_decisions(rows, "A" if not hops and arm in ("G","K","N","M","P","J") else arm, trace, hops)
 
 
 def body_run(samples, goal):

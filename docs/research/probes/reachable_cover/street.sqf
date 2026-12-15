@@ -8,8 +8,11 @@ bcombat_allowed_sides = [];
 RC_teams = [];
 RC_liveUnits = [];
 RC_live = false;
-RC_same = _case == "streetAA";
-RC_confirm = _case in ["streetCheck","streetCheckDamage"];
+RC_same = _case in ["streetAA","lotsAA"];
+RC_gate = _case in ["streetGate","streetGateDamage"];
+RC_lots = _case in ["lots","lotsAA"];
+RC_confirm = RC_gate || { _case in ["streetCheck","streetCheckDamage"] };
+RC_scenery = [];
 RC_fieldShots = 0;
 RC_watch = {
     params ["_u","_id","_lane","_arm","_origin"];
@@ -26,12 +29,29 @@ RC_watch = {
     _u addEventHandler ["Suppressed",{ RC_rows pushBack ["pass",(_this select 0) getVariable "RC_id",time] }];
     RC_liveUnits pushBack _u;
 };
-private _damage = _case in ["streetDamage","streetCheckDamage"];
+private _damage = _case in ["streetDamage","streetCheckDamage","streetGateDamage"];
 private _speedMode = "NORMAL";
 private _startAt = time;
 {
     _x params ["_t","_arm","_set"];
     ((_sites select _t) select _set) params ["_base","_target"];
+    if (RC_lots) then {
+        _base = [1200+3100*(_t mod 2),1200+3100*floor(_t/2),0];
+        _target = _base vectorAdd [0,105,0];
+        private _hand = [-1,1] select (_set==0);
+        private _positions = [];
+        {
+            _x params ["_y","_side"];
+            private _angle = [240,120] select (_side>0);
+            private _point = _base vectorAdd [6*sin _angle,_y+6*cos _angle,0];
+            private _wall = createVehicle ["Land_CncWall4_F",_point,[],0,"CAN_COLLIDE"];
+            _wall setDir _angle;
+            _wall setPosATL _point;
+            RC_scenery pushBack _wall;
+            _positions pushBack [typeOf _wall,getPosATL _wall vectorDiff _base,getDir _wall];
+        } forEach [[-3,_hand],[16,-_hand]];
+        RC_rows pushBack ["lots",_t,_positions];
+    };
     private _v = vectorNormalized (_target vectorDiff _base);
     private _side = [_v select 1,-(_v select 0),0];
     private _goal = _base vectorAdd (_v vectorMultiply 155);
@@ -116,5 +136,5 @@ isNil {
     RC_rows pushBack ["fieldEnd",time,RC_limits select 1,RC_fieldShots];
 };
 bcombat_danger_max_distance = _savedDanger;
-[RC_liveUnits] call BCT_cleanup;
+[RC_liveUnits+RC_scenery] call BCT_cleanup;
 true

@@ -4,7 +4,7 @@
 
 ## Answer
 
-**The approach correction by itself failed.** Additional positions helped. A capped three-point estimate matched the complete planner in the clean course at substantially lower cost. That estimate failed in moving formations on Altis. Only one of 41 actual requests for an added point ended in arrival or hold. Check whether early confirmation helps before taking the next step.
+**The approach correction by itself failed.** Additional positions helped. A capped three-point estimate matched the complete planner in the clean course at substantially lower cost. That estimate failed in moving formations on Altis. Only one of 41 actual requests for an added point ended in arrival or hold. Checking the route first rejected many unsuitable additions, but the old fallbacks also struggled.
 
 ## Scope and prior evidence
 
@@ -181,6 +181,76 @@ The first 48 advance missions also warrant one specific follow-up. G selected 41
 
 The original 12 reference missions at `36b9b13` were set aside after review found that even the expanded budget reset the remaining count to zero. G and K deliberately expand at most one object and are unaffected. Decrement the remaining reference budget on each expansion and require a two-object control to demonstrate both expansions. Repeat all reference scenes on the corrected fixture.
 
+### Separating the remaining score effects
+
+Fixture `9733a5c`, 124 missions. Same initial stimulus and four-way lane allocation on both maps. Each column is sustained screening by ten unless otherwise labelled.
+
+| Change to G | Course /72 | ±20° and 0° /48 | Other models /96 | Blockers /32 | Total /248 | Final /248 | Screened at report |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| G | 72 | 42 | 86 | 9 | 209 | 212 | 212/212 |
+| N, keep original approach bonus | 51 | 15 | 47 | 4 | 117 | 124 | 122/124 |
+| M, 0.30 m margin | 72 | 44 | 83 | 9 | 208 | 211 | 207/211 |
+| P, top up to four | 72 | 40 | 85 | 10 | 207 | 210 | 210/210 |
+
+- Removing the conditional correction cost 94 successes and gained two. N lost on 64 servers, tied on 58 and beat G on two. For M the corresponding record was 9/107/8, for P 8/110/6. The independent G repeat gained one and lost none in 124 matched comparisons. P still changed 59 first goals. Eight extra points are not established as necessary. The obstacle correction matters **when something useful can replace the existing point**.
+- M's four concrete +20° successes were actual turns to the shallow addition. Both G successes there were native moves to original destinations. All G, M and P assignments on stone at +20° sustained screening. The four M arrivals without screening, three on the course and one on stone, stopped 0.30–0.36 m short and later screened. Prefer the more conservative margin given the lack of aggregate benefit. No wall touches or solid crossings on these panels.
+
+### Order of admission, spacing and smoke
+
+Fixture `9733a5c`. Reversing the sequence in 12 fresh three-person missions gave 19/23/22/19 sustained outcomes and 18/22/18/17 final positions for A/G/K/S respectively, each of 36. During active movement before 14 s, 6/17/11/11 pairs came within 0.60 m, 0/4/3/2 during a hop. Across both orders G gained 12 sustained successes over A in 72 assignments but increased close pairs from 11 to 29 of 72. Eleven G actors handed off after a blocked hop, versus none in A. Simultaneous opportunities are not independent and good endpoints cannot reserve the way there.
+
+At wider spacing over eight missions the corresponding sustained counts were A 7, G 18, K 15 and M 14 out of 24. Active close pairs numbered 5/7/8/8. One wall contact occurred in M, actor 1 of rotation 6 on native travel to an original point. Neither wider spacing nor a route check removes congestion. No movement claims remained at the 40 s cutoff in either repeat.
+
+In the empty smoke control all 16 subjects had supplies and recognised the contact. Twelve had an actual smoke comparison, accepted it and released smoke. Four lacked a personal fix and pressed instead. With the 6 m wall in 8 more missions all 32 choices bounded out smoke and actually moved. A sustained screening in 5/8 and G/K/S in 8/8 each. A newly priced destination can matter in a situation permitting smoke. This control shows no direct substitution for an otherwise winning throw.
+
+### What the shortlist hides
+
+Fixture `9733a5c`, 16 fresh dedicated missions, four scenes × four rotations × four snapshots. Alternate the order of evaluation each run. Repeated site states are controls, not 64 independent situations. Record a different action or displacement over 0.15 m. All statements concern a stationary, recognised Evade comparison with the stock object caps, positive floor, bounded terrain fallback, held alternatives and unchanged building collection. The verification reference checks every addition **that already passed G's margin**. It cannot find false negatives of the estimate.
+
+- Pricing every retained path in place of the optimistic stop and quota changed **0/64** winners. Keeping every positive original outdoor alternative as well changed two, both at the second Kavala start. The rival was 2 m away and won by 0.35. There was no engagement budget pressure on this intent.
+- Keeping the other positive points and fully pricing G's list changed four of 16 barrier choices. Each chose a depth 0.50 m away. Opening the three-point expansion on all eligible objects then changed **8/16** in the deliberate two-wall control and none in the other three scenes. The control recorded one expansion in G and two under the wider budget. It demonstrates a price of the single-object limit. It does not demonstrate that the new winners would travel better.
+- Full verification after those changes altered four town choices and none elsewhere. On the original capped list K also changed four town choices relative to G, twice each at the second Kavala and Sofia starts. Replacing G with K still left the earlier same-object loss in Kavala. A second round of path refunds on the existing list would miss that mechanism.
+
+### How often a real choice changed
+
+At `36b9b13`, 48 fresh missions, four independent towns per mission, six western soldiers advancing toward three stationary opponents per town. Two fixed starts per town. Marksmanship, damage when enabled, movement, perception after the initial leader report and cover release run normally. No continuous source stream. First contact itself remains outside the comparison. There were no early western shots, seven of the 192 western teams had no observed Suppressed event, and every site remains in the analysis. A near pass is only one possible trigger. Movement in this 60 s window often made little progress toward the mission goal.
+
+In diagnostic missions the other selector also evaluated a copy of the current situation in the same frame. Only the assigned result entered the adapter. The observer checked reservation equality. It cannot remove timing, engine query or cache-warming effects. Count a different action or horizontal destination change over 0.15 m. Adding height to the distance did not change the count. No difference in 953 A/A replays, including 478 that collected candidates.
+
+| With comparison | Fresh searches | Other eligible replays, held option already dominant | Changed | Actual G additions selected |
+| --- | ---: | ---: | ---: | ---: |
+| Invulnerable, 8 missions | 447 | 547 | 33 | 13 |
+| Damage, 8 missions | 285 | 75 | 17 | 7 |
+
+All **50/732** changed searches were cover for cover. There were 35 knowledge anchors and 15 bearings. Changes affected 38 actors in 15 missions, with just 8/343 on the first set of streets and 42/389 on the second. These are conditional opportunities. Under the treatment that actually ran on these 50 occasions, A had 5 sustained successes in 23 complete windows, G 1 in 15. The other twelve windows ended early. Actual opportunities are neither randomly paired nor independent.
+
+Including repetitions without the extra comparison, G chose an addition on 41 of 833 fresh searches (716 matched reactive movement requests, 558 outdoor, 158 building). **One reached a controller hold.** There were 17 timeouts, 11 order replacements, eight deaths, two dropped orders and two new orders before launch. Of the 41, 39 reached an initial route probe. It refused 33 for an obstacle and six for a person in the way. Six still began a short hop, 33 began with native travel. Thirteen observation windows ended with death. Only 2/28 complete windows sustained screening near the original goal by ten. One of these was after an abandonment. Here the 4 Hz independent ray must be screened against *every living opponent in the lane*. It may include intervening people, and an actor may have started another task. This differs from the historical endpoint. The controller finding is independent of the ray definition.
+
+| Actual play, eight missions per row | G−A gap closed to mission goal, m | G−A exposed share, pp | G−A west shots | G−A deaths |
+| --- | ---: | ---: | ---: | ---: |
+| Invulnerable, extra comparison | −3.81 | +5.3 | −2.19 | 0 |
+| Invulnerable, lighter | −0.96 | +1.5 | +9.00 | 0 |
+| Same treatment on both sides, extra comparison | +2.97 | −2.0 | +6.25 | 0 |
+| Same treatment on both sides, lighter | +3.19 | +1.2 | −3.19 | 0 |
+| Damage, extra comparison | −1.12 | +1.3 | −5.94 | −0.06 |
+| Damage, lighter | +1.17 | −3.2 | +2.75 | −0.19 |
+
+Mean within-mission differences of two six-person teams per side. The A/A split uses the same labels and site rotation. Shots and deaths are counts per team. Goal progress is mean change to the last living sample per actor. Exposure is the share of living, opposed observations with at least one open line, averaged over teams. Deaths remove later opportunities. There were 111 western deaths with the extra comparison and 105 without, of 192 western actors per damage panel. During the 48 missions the reader matched 2,253 incoming requests to their actual comparison exactly once. It separated 22 hits, four reconsiderations and 25 Halt Cover requests. There were still active moves at cutoff. No general advance, fire or survival gain is established. The low success of the actual additions and the sensitivity to street set matter more here than the sign of a small casualty difference.
+
+### What confirmation could have prevented
+
+Fixture `9733a5c`, eight invulnerable and eight damage missions, same Altis street starts. Each ready comparison also ran the opposite choice, G or K, with the same perceived inputs and the same locally promoted point if any. A change reflects which point represents the object in the common comparison. No executive substitution occurred.
+
+In 805 fresh searches, 50 distinct evaluations promoted a new point on its object. Of those 35 were on one of two city wall models. K refused **46/50** before dispatch, 33 for an obstacle, six for a person in the way, five for a speed cap and two for height. It changed the overall winner 39 times, all cover for cover. The other 673 replays were already dominated. The preliminary check can identify many unsuitable offers.
+
+Yet the replacement was rarely better in these fights. Where the replay disagreed, 1/18 actual G requests and 1/21 actual K requests reached a hold and sustained protection. Three on each side had incomplete windows. Different actors actually ran the moves. In `1d9b2714c2ab-3` actor 22 K would have refused a city-wall addition. G chose it, the executor refused the direct route, and native travel reached a screened hold after 3.89 s. Conversely, in `18f5cae7989a-3` actor 32 found a real checked turn behind stone, launched and held it. Across all 20 actual requests for additions, only two received full two-leg plans, both previously clear in K. One was displaced by another order. Preserve the distinction between an extra candidate failing proof, the old fallback also failing and a viable launch getting superseded.
+
+### Last feasibility check
+
+The first eight undamaged confirmation missions gave 32 refusals in 35 local promotions, 22 for an obstacle. Mounting a full check on every such promotion is costly in the town timing panel. The two-way comparison cannot say how many are simply extensions of another wall across the predicted end. Test just **one additional local clearance query** J before stopping. On the provisional new point from G, use the existing 0.40 m inflated box segment along the wall normal, from 0.40 m in front of the near face, through the end, to the addition. Keep the release winner on that object if this fails. It makes no people, terrain or turn guarantee. It changes neither the existing route planner nor the first selected task.
+
+Compare J with K on the same live Altis situations, recording both local reasons even when a different object wins. Measure the cost including generation in the matched serial runs. Check what this shortcut gives up on the clean course and multi-object obstructions, then offer it to moving formations in a deliberately favourable VR layout with two isolated walls per lane. The latter removes the adjacency problem but keeps the mission Move, actual contacts and competing choices. Use A as control there, including an A/A order split and a repeat without the extra comparison. This is an opportunity test. It cannot estimate prevalence. Do not tune another route filter if this one fails.
+
 ## Resume
 
-Design recorded in `420a9e6`. HEMTT, self-test, HC rerun 67/67 after a transient suppression failure, 5/5 focused unchanged. In the primary checkout `tmp/reachable_cover_research/`, primary/light, separation, bounded, timing, stress, admissions and field are complete. Raw references in `reference/` are invalidated, run the corrected four including refPair into `referenceFixed/`. The focused A/A then both A/B orders run via the pinned `36b9b13` checkout in `abStudy/`. Next run the final score and admission controls and live G/K. Time townBurst at `36b9b13` and A/G/M/S on the corrected fixture only with the host idle. Keep logs and scripts, review all contrary results and publish research only on `codex/reachable_cover_research`.
+Design checkpoint `420a9e6`. HEMTT, self-test and HC rerun 67/67 after the initial suppression failure, focused 5/5 unchanged. Original runs preserved in the primary checkout under `tmp/reachable_cover_research/`. Tabled through margins, extraGroups, referenceFixed and confirmation at `9733a5c`. Early reference invalid, keep it separate. Finish J end clearance, live gate and lots controls, both simultaneous town series and final serial costs. Check host before timing. Use separate pinned checkout tmp/pinned_36b9b13 for the 36b9b13 simultaneous and A/B probes. Complete benchmark review, replay instructions, verification and evidence index, then deliver only `codex/reachable_cover_research`.
