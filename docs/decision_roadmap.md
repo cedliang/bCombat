@@ -2,7 +2,7 @@
 
 **Active roadmap · 16 December 2026 · [v1.26](../changelog.txt) accepted at `9ad144b` · Unreleased cover launch changes in `b9decc8`**
 
-**Next, check whether a leader can take a second opportunity for cover and still follow the mission.** Keep `e98f9f6` fixed for [diagnostic play](#cover-launch) against v1.26. Resolve the missed turns before recommending acceptance. The [contact experiment](#p3) and [measurement of participation from cover](#participation-from-cover) can use that same revision independently.
+**Next, decide when cover may interrupt a MOVE that could be either a route or a private order.** Keep `e98f9f6` fixed for [diagnostic play](#cover-launch) against v1.26. Resolve the missed turns before recommending acceptance. The [contact experiment](#p3) and [measurement of participation from cover](#participation-from-cover) can use that same revision independently.
 
 The maintainer approved v1.26 in play. Preserve its prompt reactions. Under pressure a soldier may reasonably slow down to reach shelter, observe and act. Check what the delay bought, what happened when the contact changed and whether the soldier resumed the right order.
 
@@ -10,7 +10,7 @@ The maintainer approved v1.26 in play. Preserve its prompt reactions. Under pres
 | --- | --- | --- |
 | [P1](#p1) | Smoke, move now or carry on | Released in v1.26 |
 | [P2](#p2) | What evidence still justifies action after contact changes | Released in v1.26 |
-| [Cover launch](#cover-launch) | Can the soldier start the move and return to the right order? | Merged · next check is a fresh detour during separation |
+| [Cover launch](#cover-launch) | Can the soldier start the move and return to the right order? | Merged · missed turns reproduced · acceptance on hold |
 | [Participation from cover](#participation-from-cover) | Can the soldier stay involved from shelter? | Next measurement · bring forward part of P5 |
 | [P3](#p3) | Which contact offers a useful response? | Parallel experiment · establish missed opportunities on defaults |
 | [P4a](#p4a) | Is a second move at a halt worthwhile? | First small decision change to test after launch if reproduced |
@@ -104,9 +104,9 @@ The [first-contact confirmation](research/cover_freeze.md#confirmation-on-the-pl
 
 **Keep the final permission check, both waypoint checks and the cooldown correction together for diagnostic play.** The [merged change](plans/cover_launch_integrity.md) blocks late conflicting starts through the first command, including hops and fallback. A search still spends its short budget even if the start is refused. Only a movement commitment spends the long cooldown. At nine seconds after refusal the correction restored 16/16 sustained wall protections and 16/16 smoke releases, of which 11 produced sustained screens.
 
-**Open mission risk.** The [second turn](plans/cover_launch_integrity.md#the-next-turn-after-a-fresh-detour) failed in 16/16 isolated route cases when fresh evidence permitted an early detour. A leader without a follower can save the current waypoint as a private point. After release the leader runs to that point even when the mission turns. The same return preserves a genuine private order there. The waypoint parent at `7bde7bf` and the merged build both missed those turns after the old cooldown expired. Reverting the timer delays the failure. Forcing everyone back to formation breaks the opposite case.
+**Unresolved return policy.** In [independent reactions](workpad/cover_launch.md#what-the-return-study-changes) a leader declined a stale start, then took cover, rejoined its partner and led both away from an edited waypoint. The problem also occurs after two completed detours and on v1.26. With a first opportunity during separation, v1.26 and merged each missed 33 of 36 assigned route turns. The [old cooldown](plans/cover_launch_integrity.md#the-next-turn-after-a-fresh-detour) postpones the risk. The experimental exclusion recovered turns but lost protection and private orders on later decisions.
 
-**Next check.** Let two members react independently, then give the leader a fresh opportunity while the partner is away or after reattachment. Include a first opportunity with the partner already away. Compare a later route edit with a private order to the same point. Track both soldiers through the turn and count protection forgone. The [test and decision criteria](workpad/cover_launch.md#the-next-detour) distinguish an unsafe new choice from a conflict that appears during launch. Keep the [human checks](plans/cover_launch_integrity.md#combined-human-checks) separate from automation. Watch for repeated interruption when permission changes repeatedly.
+**Next comparison, subject to maintainer policy.** Check whether a detour would require replacing an uncertain mission obligation. Measure the cost of declining it before admitting a new task. Include acting leaders, changes during a partner's absence and repeated choices after reattachment. Score a genuine private Move to the same coordinates separately. Preserve every identifiable order and keep all permitted alternatives in the common comparison. Defer expanding detours until we know when they can end safely. Use the [player and Zeus checks](research/probes/movement_authority/manual.md) alongside [ordinary play](plans/cover_launch_integrity.md#combined-human-checks).
 
 **Close the historical ATTACK investigation.** The [primary comparison](research/attack_launch.md#primary-replication) found 331 versus 333 arrivals in 568 common requests on v1.26 and the original guard at `23b407c`. It neither explains the earlier loss nor tests the merged build. Reopen for a reproducible departure on the current build, starting with [that approach](research/attack_launch.md#implications). Keep stationary starts, uninterrupted travel, a hidden order and leaving shelter after a hold separate.
 
@@ -216,6 +216,7 @@ Each row states what would make the question worth reopening. The older proposal
 
 Bring these back with the indicated evidence when a choice is due.
 
+- Which guarantee should a mission get when an editable waypoint and a private team Move have identical observable state? Bring separate route, private point, group and [participation](#participation-from-cover) results, including cover forgone. Reconcile the [mission guide](../readme.md#for-mission-makers-and-server-admins) with the agreed limits before release.
 - Should bCombat decline non-smoke throws against unseen contacts even if that removes the current default behaviour? [P2 reproduced a hidden-position dependency](plans/perceived_evidence.md#adversarial-review-and-bounded-exceptions) at admission with a fixed perceived point. Keep that decision separate from P3 ranking. Report legitimate cases lost if disabled and retain all physical and friendly safety checks.
 - Should Contact Cover ever default on for AI-led formations? Bring the P5 comparisons, including progress lost and actual protection in towns.
 - Should distribution include optional PBOs for the danger FSM or global formation settings? Bring demonstrated compatibility benefits, installation costs and the behavioural effect on otherwise untouched AI.

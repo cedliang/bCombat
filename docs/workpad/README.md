@@ -6,11 +6,11 @@
 
 ## Current checkpoint
 
-**No active assignments.** Master includes the [waypoint revision and cooldown correction](cover_launch.md#waypoint-revision-handoff) in `b9decc8`. The maintainer approved integration. Human acceptance and release remain open. Keep `23b407c` as the original comparison for replay.
+**Gameplay checkpoint.** Master includes the [waypoint revision and cooldown correction](cover_launch.md#waypoint-revision-handoff) in `b9decc8`. The maintainer approved integration. Human acceptance and release remain open. Keep `23b407c` as the original comparison for replay.
 
-**Coordinator recommendation.** Use `e98f9f6` for diagnostic play and [test the next detour](cover_launch.md#the-next-detour) before recommending acceptance. The addon and harness match `91575ab`. Keep one owner for permission through return. The [prototype review](prototypes.md) covers all six branch tips outside master and the experiments worth reusing. No branch needs merging.
+**Return research reviewed, integration pending.** I recommend merging `codex/cover_return_research` at `071b799` with its opt-in probes after a joint decision. Keep gameplay acceptance on hold. Use `e98f9f6` for diagnostic play. Its addon and harness match `91575ab` and `cfe2799`. The [return review](cover_launch.md#what-the-return-study-changes) covers the checks, archive, opposing obligations and proposed next comparison. No gameplay intervention has been authorised.
 
-The [same-wall comparison](reachable_cover.md#participating-from-cover) and [P3 batch observation](../plans/contact_responses.md#first-experiment) can proceed independently on that pin. Keep the [roadmap](../decision_roadmap.md) as the priority list. No playtest result or approval to change gameplay is implied.
+The [same-wall comparison](reachable_cover.md#participating-from-cover) and [P3 batch observation](../plans/contact_responses.md#first-experiment) remain independent. Briefs supplied to the maintainer. Check delivery status before assigning more work. The [prototype review](prototypes.md) covers earlier branches as of `e98f9f6`. Keep one owner for movement permission through return.
 
 ## Completed research on master
 
