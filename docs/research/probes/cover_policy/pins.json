@@ -1,0 +1,86 @@
+{
+  "builds": {
+    "A": [
+      "445da94faaaf3f3ae8f332da91d2e590fa25884e37068887073ed508775e4f5d",
+      "19c6369cca3799f9d80d20159858eece0cf5f834ca2550e5d0d02a9355339c18"
+    ],
+    "B": [
+      "d972e467661e5f4331b19670a27a56d27e02600132bd1fa35852e0f7896e0c71",
+      "11c2aa2e07a97ce0d05c8f4e567b1acaf8f60a658caefb018ac568f403e35ec1"
+    ],
+    "C": [
+      "acdc5ba3bf3c363469c5ea506b750d4a6c98c5e90529a2321d9748f1d7b30faf",
+      "6b1b3113410a4223c3e4e21f424a04b80f5b7eeb487e01431e10f7185af39f7c"
+    ],
+    "CE": [
+      "1504b60ca0765e76cdf86ea54876a500f25d6771e9b4aeb533a7b54741a46b4f",
+      "da0493d973bbebfa3f0b97a3f85daabf558c707ea97697f71e18d4382eaf282c"
+    ],
+    "CEH": [
+      "a6e07bd033695eab0adcc3b8e39b1e6ed3d191839b4d0d205cbb67bada56d0c7",
+      "79a364762e3d6727763383a3f7e08269d6ad531b520ef435b0572d5099baae0b"
+    ],
+    "D": [
+      "935156bb140470a46995dba36ff92e098ebebe9b6a5d7fc85d86d2c3354e98da",
+      "cf6fc2d1461579a62d91c16ee3c45c0fdd823c8220d19b96eda4d3988e1f5041"
+    ],
+    "D2": [
+      "a2fd2cbad5c2585dddc61a0ba999af4b541501c01c1190d7ecd12d359623c0c9",
+      "17a70db158e7d7405c7f40fca28e93ecff571d09de34245f5b58a310259393d7"
+    ],
+    "DE": [
+      "f46988129e2dcc7ef7cabd8e51ed3eb444dce4c38073cd8bb178d4ae59f9c3fd",
+      "72cbb6b791772ed25ebdde9e30aacf6961acd58a4f827d36a01e5d5b25926819"
+    ],
+    "DEH": [
+      "a351e2f52b6d804768b9135baee8440e0f65fd2b014a61909e929013cf67c178",
+      "ccddf2aab248772b474cfc28d4e5e8eefef16b458667736692f5a75da06f0695"
+    ],
+    "DH": [
+      "8e24ffd52544b70d8acc9ff4bf29785eb15e7f771915035a57bbb3158ae07151",
+      "e26e0b1a767cbe27d1fc18f07cad8801cf737ce60f7f803794fdf55490b454fa"
+    ],
+    "E": [
+      "a6533b90af4fef7d8326a9f4c25da05fc7c679656964394408f032f89ecc99e8",
+      "cdb0c3c6c0aa464a0aca3b6779fec87c2bd871452ddc7c9e8a283dc071abaaba"
+    ],
+    "G": [
+      "ed5ac759e8946a9c078ecba578dfe12b972a42db18ad4f39c990548efba79abd",
+      "3cd897d6c17efc6c685db30acfeb6be4baa7edc41bc57a677b71cc03e043547f"
+    ],
+    "G2": [
+      "b9200e479b1b2e7019c54a8d24b69c3e5d9925fb2a7de37b864899f648d0e8d9",
+      "8f6cfc6107f47cb396a0cc6fcd516cba5179d5921203b219f11664eebe8bd717"
+    ],
+    "H": [
+      "232a9a18be48bb07405464563be03e3436b90b6c38fc7735aa679937e31c8caa",
+      "2ad9e3829cf2ff0df5fdab4368176ff36af31b7548d1cc348bcbee36953b32b8"
+    ]
+  },
+  "missions": {
+    "150d400c2f49ac970eb5a80b87684de84bf564123c56570950d5aca034b21eaa": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "borrow"
+    },
+    "351bfa9ce28d24838c709e63e71838289ee6f26f2862a11457f5bf53cf6722c6": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "stock"
+    },
+    "43c7de3d3547d0051a90aadfacbeb7998d0af707ae56f827cef0f189eda2c8a4": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "policy"
+    },
+    "47dc5ca0d531519e2a53c45742d8b145a5151d2b80a8ebd4d11e62873bab3f55": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "return"
+    },
+    "575c228398507b6784695e26dc0c5b8935780704198a394cfde9a1eb095d6b35": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "edges"
+    },
+    "dcc2474bf44429e9e02ea44283bae06f236140657ff09628f45991f3eb00f07a": {
+      "config": "42a0c1b407ca2e9b218baebdb6324c314285b4000a84e8352256bf3ac55bcfae",
+      "panel": "streets"
+    }
+  }
+}

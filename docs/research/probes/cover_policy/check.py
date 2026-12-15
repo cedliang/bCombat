@@ -1,0 +1,79 @@
+"""Exercise the offline reader with known comparisons and damaged copies."""
+import argparse
+from collections import Counter
+import json
+from pathlib import Path
+import shutil
+from tempfile import TemporaryDirectory
+
+from audit import check, HERE, journal, verified
+import read
+import rebuild
+
+
+def rejects(fn, detail):
+    try:
+        fn()
+    except (ValueError, KeyError, IndexError):
+        return
+    raise AssertionError("accepted " + detail)
+
+
+def historical(paths, pins):
+    """Recompute the prior reference from the logs and manifest, including opposite orders."""
+    rows = read.collect(paths, pins)["groups"]
+    direct = [r for r in rows if r["pair"] in ("A-B", "B-A")]
+    actual = Counter()
+    for r in direct:
+        prefix = (r["scenario"], r["build"])
+        if r["scenario"] == "activity" and r["point"]:
+            continue
+        actual[prefix + ("n",)] += 1
+        for field in ("leader", "partner", "groupOK", "bothOrder", "order", "flip"):
+            if r[field] != "na":
+                actual[prefix + (field,)] += r[field]
+        actual[prefix + ("issued",)] += int(r["pStart"] != "na" and r["pStart"] > 0)
+        actual[prefix + ("lostAfterFlip",)] += int(r["flip"] and not r["order"])
+    for build, overlap, live in [("A", [54, 42, 45, 43, 31], [50, 44, 4]), ("B", [52, 33, 36, 43, 22], [45, 44, 7])]:
+        for case, fields, expected in (
+            ("overlap", "n leader partner issued groupOK bothOrder", [54, *overlap]),
+            ("encounter", "n order groupOK lostAfterFlip", [54, *live]),
+            ("activity", "n order", [36, 3]),
+        ):
+            got = [actual[case, build, k] for k in fields.split()]
+            check(got == expected, build, case, fields, got, expected)
+            print("Prior", build, case, fields, got)
+
+
+def damage(path, pins):
+    """No file in a measured directory should be touched by a negative control."""
+    with TemporaryDirectory() as temp:
+        copy = Path(temp) / path.name
+        shutil.copytree(path, copy)
+        def load():
+            return list(verified(copy, pins))
+        check(load(), path)
+        for file in ("rows.csv", "base-s1.log", "plan.json"):
+            f = copy / file
+            save = f.read_bytes()
+            f.write_bytes(b"")
+            rejects(load, "empty " + file)
+            f.write_bytes(save)
+        pbo = next(copy.glob("*.VR.pbo"))
+        data = pbo.read_bytes()
+        pbo.write_bytes(data[:-1])
+        rejects(load, "truncated PBO")
+        rejects(lambda: rebuild.contents(pbo), "bad PBO checksum")
+        pbo.write_bytes(data)
+        rejects(lambda: read.collect([copy, copy], pins), "duplicate run")
+        rejects(lambda: journal(['[X] ["probe",0,0,1,[1,2,"cue",[]]]'], "[X] "), "journal gap")
+    print("Negative controls passed")
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("archive", type=Path)
+    args = p.parse_args()
+    catalog = json.loads((HERE / "pins.json").read_text())
+    historical(sorted((args.archive / "prior" / "runs").glob("ab1-*")), catalog)
+    damage(next(iter(sorted((args.archive / "prior" / "runs").glob("ab1-*")))), catalog)

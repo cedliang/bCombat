@@ -1,0 +1,323 @@
+"""Derive route and point results, choices, and physical outcomes for every original actor."""
+import argparse
+from collections import defaultdict
+import csv
+import json
+import math
+from pathlib import Path
+import statistics
+
+from audit import check, verified, HERE
+
+
+def of(seq, label):
+    return [(t, data) for t, _, event, data in seq if event == label]
+
+
+def one(seq, label):
+    item, = of(seq, label)
+    return item
+
+
+def delta(x, origin):
+    return round(x - origin, 3) if x is not None else "na"
+
+
+def gain(a, b, dest):
+    return round(math.dist(a[:2], dest[:2]) - math.dist(b[:2], dest[:2]), 3)
+
+
+def dump(path, rows):
+    fields = list(dict.fromkeys(k for row in rows for k in row))
+    with path.open("x", newline="") as out:
+        w = csv.DictWriter(out, fields)
+        w.writeheader()
+        w.writerows(rows)
+
+
+def expose(seq, origin, after, issue):
+    """Check the sampled run near a reached detour after a specific cue, even in a multi-trip case."""
+    since = first = None
+    longest = 0
+    previous = None
+    for t, (who, speed, flags, stance) in of(seq, "sample"):
+        lit, chest, torso, seen, near, held, moving, hop, still = flags
+        if issue is None or t < issue or not (lit and chest and torso and near):
+            since = None
+        else:
+            if since is None or t - previous > .8:
+                since = t
+            longest = max(longest, t - since)
+            if t - since >= 1 and first is None:
+                first = since
+        previous = t
+    return dict(nearSec=round(longest, 3), atGoal=int(first is not None),
+                cueToGoal=delta(first, after), startToGoal=delta(first, origin))
+
+
+def history(seq, who, old, start, focus, edit, at_edit, goals, all_last, pre_goal, choices, events):
+    idx = who["member"]
+    end, obs = one(seq, "end")
+    last, progress, clean, counts = obs[:4]
+    stats = dict(counts)
+    check(len(of(seq, "issue")) == stats["starts"] and len(of(seq, "choice")) == stats["decisions"]
+          and len(of(seq, "shot")) == stats["shots"], who, "totals")
+    check(end - edit > 19, who, "travel window")
+    changes = [d for _, d in of(seq, "admit") if d[0] == "bcombat_fnc_task_move_to_cover" and d[2]]
+    check(len(changes) == stats["admits"] and sum(int(bool(d[3])) for d in changes) == stats["displaced"]
+          and sum(int(d[4]) for d in changes) == stats["cut"], who, "task handoff")
+    target = goals[idx]
+    check(abs(gain(at_edit[5], last[5], target) - progress) < .25, who, "displacement")
+    carrier = last[1]
+    plan = all_last[carrier] if 0 <= carrier < len(all_last) else None
+    plan_ok = bool(plan and carrier == last[2] and plan[0] == "MOVE" and plan[4][1] == "LEADER PLANNED"
+                   and math.dist(plan[4][0][:2], target[:2]) < .15)
+    physical = plan_ok and progress > 10
+    if not old:
+        check(physical == obs[4], who, "plan or travel disagrees")
+    issues = [d for t, d in of(seq, "issue")]
+    order = [(t, d) for t, d in of(seq, "owner") if d[0] == "cover"]
+    claims = of(seq, "claim")
+    releases = [(t, d[2]) for t, d in order if d[1] == "released"]
+    declines = [d[3] for t, d in order if d[1] == "abandoned" and len(d) > 3]
+    requests = [t for t, d in order if d[1] == "requested"]
+    holds = [t for t, d in order if d[1] == "holding"]
+    waits = [t for t, d in order if d[1:] == ["waiting", "none", "pending follower"]]
+    checks = [t for t, d in order if d[1] == "reconsidered"]
+    cues = of(seq, "cue")
+    replays = [t for t, how in releases if how == "doMove prior move"]
+    observations = of(seq, "choice")
+    for t, d in observations:
+        trigger, source, age, anchor, pressure, intent, speed, task, search, match, alone, peer, status, best, scores, smoke, team = d
+        choices.append(dict(**who, sec=delta(t, start), trigger=trigger, source=source, age=age,
+                            pressure=pressure, intent=intent, speed=speed, task=task, ready=search, match=int(match),
+                            alone=int(alone), linked=peer, status=status, winner=best, scores=json.dumps(scores),
+                            evidence=json.dumps(anchor), smoke=" ".join(smoke),
+                            parents=" ".join(f"{p[1]}/{p[2]}" for p in team)))
+    for t, frame, kind, data in seq:
+        if kind not in ("sample", "shot"):
+            events.append(dict(**who, sec=delta(data[1] if kind == "issue" else t, start), event=kind,
+                               logFrame=frame, data=json.dumps(data, separators=(",", ":"))))
+    opening = next((t for t, d in of(seq, "react") if t >= start), None)
+    first = issues[0][1] if issues else None
+    launched = [d for d in issues if d[1] >= focus]
+    ordered = [d for t, d in claims if t >= focus]
+    returned = [how for t, how in releases]
+    after = launched[0][1] if launched else None
+    # Preserve witnesses of two different completed claims, distinct from a
+    # continuing move out of a hold and from two unrelated requests.
+    same_return = False
+    flip = False
+    for (t1, a), (t2, b) in zip(claims, claims[1:]):
+        if (a[3] and a[2] and b[2] and a[2][:2] == b[2][:2] and
+                any(t1 < t <= t2 and what == "doFollow self" for t, what in releases)):
+            same_return = True
+            flip |= not b[3] and any(t > t2 for t in replays)
+    eligible_wait = next((t for t, d in order if d[1] in ("moving", "abandoned") and waits and t >= waits[0]), None)
+    info = dict(**who, **stats, command=last[0], form=last[1], formation=last[2],
+                destination=last[4][0], mode=last[4][1], objective=target, planOK=int(plan_ok),
+                progress=progress, traveled=int(physical), free=int(clean), stanceTag=int(obs[-2 if old else 5]),
+                suppression=int(obs[-1 if old else 6]), pending="na" if old else int(obs[7]),
+                firstCue=delta(opening, start), cues=len(cues), choices=len(observations),
+                selected=sum(d[13] == "cover" for _, d in observations),
+                admitted=len(requests), firstLaunch=delta(first, start),
+                cueLaunch=delta(first, opening) if opening is not None else "na",
+                launchedEarly=int(first is not None and first < start + 1.5),
+                method=issues[0][0] if issues else "-", claimCount=len(claims),
+                firstClaim=delta(claims[0][0], start) if claims else "na",
+                claimShared=int(ordered[0][3]) if ordered else "na",
+                held=len(holds), laterHold=int(any(t >= focus for t in holds)), replayed=len(replays),
+                releases=" / ".join(returned), release=delta(releases[-1][0], start) if releases else "na",
+                decline=" / ".join(declines), orderVeto=declines.count("new order before launch"),
+                returnVeto=declines.count("waypoint return changed"), alignmentVeto=declines.count("waypoint alignment changed"),
+                lost=declines.count("order replaced"), wait=len(waits), reconsidered=len(checks),
+                waitToEdge=delta(eligible_wait, waits[0]) if waits else "na",
+                afterClaims=len(ordered), laterReplays=sum(int(t >= focus) for t in replays),
+                afterCue=sum(int(t >= focus) for t, _ in cues),
+                replanAt=delta(checks[0], start) if checks else "na", sameXY=int(same_return), flip=int(flip),
+                heldShots=sum(int(d[1]) for t, d in of(seq, "shot") if t >= start),
+                afterIssue=delta(after, focus), nextStarted=int(after is not None))
+    if not old:
+        info.update(hopReplaced=len(of(seq, "interrupted")), endAfter=delta(end, start))
+        # Use the exact full-cadence measurement for the first goal. For a
+        # later, separate detour inspect the compressed samples after issue.
+        info.update(expose(seq, start, focus, after))
+        at_goal = stats["tStrict"] if stats["strict"] else None
+        info.update(firstGoal=delta(at_goal, start),
+                    cueGoal=delta(at_goal, opening) if opening is not None and at_goal is not None and at_goal >= opening else "na")
+        lull, (at_lull, free, *_) = one(seq, "lull")
+        info.update(lullGain=gain(at_lull[5], at_edit[5], pre_goal) if pre_goal else "na",
+                    lullMetres=round(math.dist(at_lull[5][:2], at_edit[5][:2]), 3),
+                    lullFrom=at_lull[5], atEdit=at_edit[5], finalPos=last[5],
+                    lullAt=delta(lull, start), editAt=delta(edit, start),
+                    freeAtLull=int(free), clearAtEdit=int(one(seq, "edit")[1][1]))
+        if idx == 0:
+            snap = one(seq, "snapshot")[1]
+            info.update(snapCmd=snap[0][0], snapStamp=delta(snap[3], start))
+            spot = of(seq, "spot")
+            if spot:
+                orig, reserved, occupied = spot[0][1]
+                info.update(reserved=int(reserved), occupied=int(occupied), proposal=orig,
+                            changedBy=round(math.dist(orig[:2], issues[0][3][:2]), 2) if orig and issues else "na")
+    return info
+
+
+def episode(key, r, team, tables):
+    """Recover all members. Keep a leader-only turn distinct from group success."""
+    old = key["bench"] == "bench_return"
+    start, d = one(team[0], "start")
+    if old:
+        case, role, _, north, turn, point, keep, initial = d
+        check(case == key["scenario"], key)
+        edit, (before, clear) = one(team[0], "edit")
+        separate = role in ("individual", "offpoint")
+    else:
+        role, north, turn, point, keep, separate, initial = d
+        turn = one(team[0], "turn")[1][1]
+        edit = one(team[0], "edit")[0]
+        before = [one(q, "edit")[1][0] for q in team]
+        clear = [one(q, "edit")[1][1] for q in team]
+    check(str(int(keep)) == r["point"] and role == r["role"] and len(initial) == len(team), key)
+    base = dict(**key, role=role, point=int(keep))
+    individual = 1 if key["scenario"] in ("inherit", "untouched") else 0
+    goals = [point if keep and (i == individual or not separate) else turn for i in range(len(team))]
+    all_last = [one(q, "end")[1][0] for q in team]
+    seq = team[0]
+    second = of(seq, "second")
+    members = []
+    for i, journal in enumerate(team):
+        who = dict(**base, member=i)
+        focus = start
+        if second and i == 0:
+            focus = second[0][0]
+        elif key["scenario"] == "activity" and i == 0:
+            focus = float(r["focus"])
+        # Normal route until the final turn. A private order overrides only
+        # that subject. In the edit challenges a second change, deletion etc.
+        # can leave no simple goal for the interval, so retain distance only.
+        pre_goal = None if key["scenario"] in ("revision", "restriction", "rivals", "recheck") else north
+        if keep and (i == individual or not separate):
+            pre_goal = point
+        actor = history(journal, who, old, start, focus, edit, before[i], goals, all_last, pre_goal,
+                        tables["choices"], tables["events"])
+        tables["members"].append(actor)
+        members.append(actor)
+    u = members[0]
+    p = members[1] if len(members) > 1 else None
+    check(all(float(r[k]) == u[k] for k in ("safe", "starts", "admits", "searches", "shots", "decisions")), key)
+    together = all(m[1:3] == [0, 0] for m in all_last)
+    # In individual-order trials, a split can be required. Check the
+    # actual carrier, destination and independent travel for each member.
+    group = all(m["traveled"] for m in members) and (together or separate)
+    check(together == bool(int(r["together"])) and bool(u["traveled"]) == bool(int(r["obeyed"])), key)
+    if not old:
+        check(group == bool(int(r["groupOK"])), key, "group")
+    both = bool(p and u["safe"] and p["safe"])
+    focus = second[0][0] if second else start
+    result = dict(**base, n=len(team), personal=int(separate), leader=u["safe"], partner=p["safe"] if p else "na",
+                  start=u["starts"], pStart=p["starts"] if p else "na", waited=u["wait"], veto=u["returnVeto"],
+                  partnerVeto=p["orderVeto"] if p else "na", partnerLost=p["lost"] if p else "na",
+                  early=u["launchedEarly"], pEarly=p["launchedEarly"] if p else "na",
+                  joint=int(both), bothOrder=int(both and group), order=u["traveled"], groupOK=int(group),
+                  together=int(together), least=min(m["progress"] for m in members),
+                  gain=u["progress"], screen=u["screen"], flip=u["flip"], pFlip=p["flip"] if p else "na",
+                  sharedAgain=u["sameXY"], clear=int(all(clear)), clean=int(all(m["free"] for m in members)),
+                  shots=sum(m["shots"] for m in members), admits=u["admits"], searches=u["searches"],
+                  displaced=u["displaced"], cut=u["cut"], attempts=u["decisions"], newDecision=u["reconsidered"],
+                  newAt=u["replanAt"], approach=u["approach"], delay=u["cueLaunch"],
+                  method=u["method"], decline=u["decline"], release=u["releases"], focusStart=u["nextStarted"],
+                  latestHold=u["laterHold"], latestRoute=u["claimShared"])
+    if not old:
+        check(int(r["numStrict"]) == sum(a["strict"] for a in members) and
+              int(r["numOK"]) == sum(a["traveled"] for a in members) and
+              int(r["bothOK"]) == int(bool(p and u["strict"] and p["strict"] and group)), key, "member totals")
+        result.update(strict=u["strict"], pStrict=p["strict"] if p else "na", bothOK=int(r["bothOK"]),
+                      membersOK=sum(a["traveled"] for a in members), membersStrict=sum(a["strict"] for a in members),
+                      firstGoal=u["firstGoal"], leadLull=u["lullGain"], endPending=sum(a["pending"] for a in members),
+                      reached=u["atGoal"], tGoal=u["cueToGoal"], still=u["still"],
+                      waitBlind=u["blindStill"], changedBy=u.get("changedBy", "na"),
+                      spotOccupied=u.get("occupied","na"), spotReserved=u.get("reserved","na"))
+    if p and of(team[1], "carrier"):
+        _, (roster, shared, saved) = one(team[1], "carrier")
+        result.update(hasLeaderClaim=int(shared), acting=int(roster[1][1:3] == [1,1]), mateOK=p["traveled"],
+                      partnerCarried=p["claimShared"])
+    if second:
+        _, (roster, clear, linked, same) = second[0]
+        result.update(secondAlone=int(roster[0][3] == 1), anchored=int(linked), sameGroup=int(same),
+                      firstFree=int(one(seq, "firstBack")[1][1]), pBusy=int(not clear[1]),
+                      firstReturn=int(any(t < focus and d[1:3] == ["released", "doFollow self"]
+                                          for t, d in of(seq, "owner") if d[0] == "cover")))
+    if old:
+        offered = of(seq, "cue")
+        result.update(linked=u["linked"], alone=r["alone"], opened=r["opener"],
+                      eligible=int(r["aligned"] == r["open"] == r["opener"] == "1" and
+                                   any(t == float(r["focus"]) and d[8:12] == ["ready", True, True, 1]
+                                       and d[16][1][1:3] == [1,1] for t, d in of(seq, "choice"))),
+                      admittedFirst=int(bool(offered and offered[0][1][8])),
+                      priorApart=u["separated"], priorRejoin=u["rejoined"])
+        check(int(r["clean"]) == result["clean"] and (not p or int(r["pSafe"]) == p["safe"]), key)
+    tables["groups"].append(result)
+
+
+def summarize(groups, keys):
+    bins = defaultdict(list)
+    for group in groups:
+        bins[tuple(group[k] for k in keys)].append(group)
+    for k, rows in sorted(bins.items()):
+        result = dict(zip(keys, k))
+        result["assignments"] = len(rows)
+        result["missions"] = len({(x["run"], x["worker"], x["side"]) for x in rows})
+        for field in ("leader partner start pStart waited veto partnerVeto partnerLost early pEarly joint "
+                      "bothOrder order groupOK together flip pFlip sharedAgain clear clean shots admits "
+                      "searches displaced cut attempts newDecision focusStart latestHold strict pStrict bothOK "
+                      "reached secondAlone anchored sameGroup firstFree firstReturn pBusy eligible admittedFirst "
+                      "hasLeaderClaim acting mateOK membersOK membersStrict endPending").split():
+            vals = [int(x[field]) for x in rows if x.get(field,"na") != "na"]
+            if vals:
+                result[field] = sum(vals)
+        for field in "gain least screen delay newAt tGoal firstGoal still waitBlind leadLull".split():
+            vals = [float(x[field]) for x in rows if x.get(field, "na") != "na"]
+            if vals:
+                result[field] = round(statistics.fmean(vals), 4)
+                result[field + "N"] = len(vals)
+        yield result
+
+
+def collect(runs, pins):
+    tables = defaultdict(list)
+    for path in sorted(runs):
+        for key, row, team in verified(path, pins):
+            if team:
+                episode(key, row, team, tables)
+            else:
+                tables["other"].append({**row, **key})
+    pairs = defaultdict(list)
+    for r in tables["groups"]:
+        pairs[r["run"], r["scenario"], r["rep"], r["trial"]].append(r)
+    for k, pair in pairs.items():
+        check(len(pair) == 2 and pair[0]["role"] == pair[1]["role"] and pair[0]["point"] == pair[1]["point"],
+              k, "matched assignment")
+        for row in pair:
+            row["matched"] = int(all(x["eligible"] == 1 for x in pair)) if "eligible" in row else "na"
+    tables["by_mission"] = list(summarize(tables["groups"], ("run","worker","rep","scenario","point","pair","side","build")))
+    tables["by_case"] = list(summarize(tables["groups"], ("bench","pair","side","build","scenario","role","point")))
+    return tables
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("runs", type=Path, nargs="+")
+    a = parser.parse_args()
+    check(len({p.name for p in a.runs}) == len(a.runs), "duplicate run")
+    pins = json.loads((HERE / "pins.json").read_text())
+    tables = collect(a.runs, pins)
+    a.output.mkdir(parents=True)
+    for name, rows in tables.items():
+        if rows:
+            dump(a.output / (name + ".csv"), rows)
+            print(name, len(rows))
+
+
+if __name__ == "__main__":
+    main()
