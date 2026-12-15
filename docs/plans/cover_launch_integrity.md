@@ -30,6 +30,16 @@ The [new VR test](../../tools/test_harness/bcombat_test.VR/tests/test_cover_laun
 
 With the held PBO `264bf29b…3230`, dedicated pilot `0bc3f9c7` and both copies of `f6eea2c7` (also [on HC](../../tools/test_harness/bcombat_test.VR/tests/test_hc_cover_launch.sqf)) failed as intended with no script errors. In each 27-pair panel the 14 alignment changes all started, ten actors missed their later objective and an eleventh kept the team point but split the group. Both interrupted forward hops started then aborted. The private point matched either way. All eleven clear controls started and took the later turn. The settled and out-of-area HOLD cases already yielded. With two extra cases in `b4f49f21`, the 5 cm edit retained the route but the 15 cm edit replayed the old point.
 
+### A counterexample with no waypoint edit during launch
+
+The first experiment fixed the same-frame loss. But in `ab1-1aa080fea7b2` (master vs `4453f6d`) **stopping every other member while the leader's launch was pending** still lost the later waypoint turn. The release rejoined and turned. Both the held candidate and the revision instead replayed the point in all eight copies apiece in `ab1-182e853609ef` and `ab1-c595165d55ae`. This is also visible in the [exploratory comparison](../research/movement_authority.md#test-of-a-narrow-veto). The command, two parents, plan and waypoint still agreed. The return decision changed when the last follower left. The team can also receive a new order at the very same point without any such change. Both builds miss that one.
+
+In a direct repeat (`ab1-0e800f1aa4bf`, master vs `1b5a9fc`, 4 × 7 role cases per build), all four release leaders rejoined and turned. All four revised leaders replayed the point. Both builds missed the equal new team order 4/4. No exclusions. The revised build matched all 20 other role cases, including the entire roster.
+
+Test the smallest extension on the same eligible nonzero point. Keep alignment first, including for solo leaders. When both reads match the waypoint, compare only whether the **existing** return rule would choose a shared route. If that decision has changed, decline this pending request and log a separate reason. Do not store the old decision for use on release. An individual Move to the same point can detach the same followers and need exactly the opposite return. Neither a sibling order in itself, a change of follower count that leaves other followers attached, nor either stable state should prevent a launch.
+
+Before changing the addon again, challenge both directions on the current build. Stop all the followers of a route or a team Move. Reattach followers to a route or personal Move. Try an equal new personal Move and an unaligned point. Check that the intended change actually happened between admission and final issue. Include the practical case of a two-person group whose other member takes cover. Measure travel, later obedience, whole-group agreement, actual screening lost and unwanted refusals. Retain a direction only if it prevents a demonstrated loss, preserving ordinary launches and cleanup. Keep this a single-task check. No new restriction on subsequent admissions.
+
 ## Original candidate at 23b407c
 
 ### Decision
