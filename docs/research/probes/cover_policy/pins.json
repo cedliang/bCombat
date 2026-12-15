@@ -166,6 +166,10 @@
     ]
   },
   "missions": {
+    "069a550ad4bf97a3aa2d959e92cedb1f8225a51d211382011409334d3c2afc2c": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "refresh"
+    },
     "150d400c2f49ac970eb5a80b87684de84bf564123c56570950d5aca034b21eaa": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "borrow"

@@ -186,6 +186,8 @@ def explain(kind, d):
         return f"mission input · {d[0]} · {d[1]} frames after the veto · already confirmed {d[2]}"
     if kind == "replace":
         return f"mission check · {d[0]} · " + ("in scheduled probe" if d[1] else "by clock")
+    if kind == "pointGiven":
+        return f"fixed Move issued · {d[0]} · {d[1]} frames from the original check"
     if kind == "pendingOrder":
         a, b = d[1]
         return (f"before assignment · L pending {a[0]}, claimed {a[1]} · P pending {b[0]}, claimed {b[1]} "
@@ -259,7 +261,7 @@ def panel(key, team, paths, bounds, members, parent, window, zoom, group):
         for t, frame, kind, d in q:
             note = explain(kind, d)
             if note and kind in ("command", "claim", "atReturn", "atChoice", "afterSplit", "whenAssigned",
-                                 "beforeRejoin", "afterRejoin", "afterReturn", "gapInput", "replace", "pendingOrder"):
+                                 "beforeRejoin", "afterRejoin", "afterReturn", "gapInput", "replace", "pendingOrder", "pointGiven"):
                 note += f" · frame {frame}"
             if note and (not i or kind not in ("lull", "edit", "firstBack", "between")):
                 events.append((d[1] if kind == "issue" else t, tag, note))

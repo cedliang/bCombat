@@ -398,7 +398,7 @@ def episode(key, r, team, tables):
               int(r["bothOK"]) == int(bool(p and u["strict"] and p["strict"] and group)), key, "member totals")
         if "atProbe" in u:
             result.update(atProbe=u["atProbe"], replacedAt=u["replacedAt"])
-        if key["bench"] in ("bench_pending", "bench_anchor"):
+        if key["bench"] in ("bench_pending", "bench_anchor", "bench_refresh"):
             # Use ordering in one actor's journal within a frame. A MOVE
             # message has no subject, even when the assignment is known.
             def pos(kind):
@@ -413,6 +413,18 @@ def episode(key, r, team, tables):
                           partnerFollow=int("doFollow anchor" in p["releases"]))
             next_claim = next((j for j in pos("claim") if j > begin), len(seq))
             command = [j for j in pos("command") if begin < j and seq[j][3][0] == "MOVE"]
+            if key["bench"] == "bench_refresh":
+                expected = role not in ("refresh", "index")
+                check(len(pos("pointGiven")) == int(expected) and keep == expected, key, "point input")
+                cutoff = min(next_claim, next(j for j in pos("edit") if j > begin))
+                if expected:
+                    given, = pos("pointGiven")
+                    tag, elapsed, _ = seq[given][3]
+                    check(tag == role and seq[given][1] - seq[begin][1] == elapsed, key, "point frame")
+                    result.update(pointFrames=elapsed, inputBeforeClaim=int(given < next_claim < len(seq)))
+                result.update(movesInWindow=sum(j < cutoff for j in command),
+                              clearsInWindow=sum(begin < j < cutoff and seq[j][3][0] == "NO CMD"
+                                                 for j in pos("command")))
             result.update(inputOnLeader=int(trigger == 0 and u["atProbe"]),
                           leadPending=int(lead[0]), matePending=int(mate[0]),
                           leadHeld=int(lead[1]), mateHeld=int(mate[1]),

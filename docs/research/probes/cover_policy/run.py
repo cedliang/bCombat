@@ -60,7 +60,7 @@ PINS = {
     "Refresh": "f184e4a8c57d96ce8b81794a1335f1d9ab721d2b",
     "Home": "108ed22aecd5fcb01d9b4844b07429d36f4405a0",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
 
 
 def historical(name):
@@ -119,7 +119,7 @@ def wire(panel, mission):
             edited, observer = instrument(historical("bench_return.sqf").decode(), text, watch.read_text())
             script.write_text(edited)
             watch.write_text(observer)
-        if panel in {"pending", "anchor"}:
+        if panel in {"pending", "anchor", "refresh"}:
             extra = (HERE / "edges.sqf").read_text() + (HERE / "pending.sqf").read_text()
             catalog, present = PENDING, source[stop:]
             if panel == "anchor":
@@ -129,6 +129,11 @@ def wire(panel, mission):
                 if extra.count(goal) != 1:
                     raise ValueError(goal)
                 extra = extra.replace(goal, (HERE / "anchor.sqf").read_text() + goal)
+            if panel == "refresh":
+                catalog = REFRESH
+                a = extra.index("switch (_role) do {")
+                b = extra.index('[_u,"afterOrder"', a)
+                extra = extra[:a] + (HERE / "refresh.sqf").read_text() + extra[b:]
             script.write_text(source[:start] + catalog + present)
             for old, new in (
                 ('call CR_watch;', 'call CR_watch;\n' + extra),
@@ -152,6 +157,18 @@ def wire(panel, mission):
                      'if (_name in ["pending","settle"]) then { _actor setVariable ["BCT_launchCase",["ordinary",_role,CP_orderProbe]]; };'),
                     ('_name != "partnerOnly"', '!(_name in ["out","late"])'),
                     ('_elapsed >= 0.7', '_elapsed >= (switch (_name) do { case "out": {1.3}; case "late": {4.5}; default {0.7} })'),
+                ):
+                    if text.count(old) != 1:
+                        raise ValueError(old)
+                    text = text.replace(old, new)
+            if panel == "refresh":
+                for old, new in (
+                    ('private _personal = _role in [', 'private _personal = _role in ["pointNow","pointNext",'),
+                    ('_personal || _role in [', '_personal || _role in ["teamBefore","teamAfter","teamIndex","teamNext",'),
+                    ('if (_first && { _role == "partner" })', 'if (_name == "idle") then { continue };\n\t\tif (_first && { _role == "partner" })'),
+                    ('_first && { !isNull _p } && { _role != "partner" }',
+                     '_first && { _name != "leader" } && { !isNull _p } && { _role != "partner" }'),
+                    ('_elapsed >= 0.7', '_elapsed >= ([0.7,0.1] select (_name == "idle"))'),
                 ):
                     if text.count(old) != 1:
                         raise ValueError(old)
@@ -276,7 +293,7 @@ def wire(panel, mission):
 
 
 ALTIS = {"streets", "town"}
-ONE_SCENARIO = {"anchor", "pending", "exchange", "returning", "later", "regroup", "rejoined", "signals", "light"}
+ONE_SCENARIO = {"anchor", "pending", "refresh", "exchange", "returning", "later", "regroup", "rejoined", "signals", "light"}
 
 
 def independent_servers(scenarios, repeat, jobs, boot_width=None, boot_seconds=0):
@@ -324,6 +341,13 @@ FIELD = '''private _scenarios = [
 ];
 '''
 
+REFRESH = '''private _scenarios = [
+    ["pending", 62, 9, ["refresh","index","team","teamAfter","teamBefore","teamNext","teamIndex","pointNow","pointNext"]],
+    ["settle", 62, 9, ["refresh","index","team","teamAfter","teamBefore","teamNext","teamIndex","pointNow","pointNext"]],
+    ["leader", 62, 9, ["refresh","index","team","teamAfter","teamBefore","teamNext","teamIndex","pointNow","pointNext"]],
+    ["idle", 62, 9, ["refresh","index","team","teamAfter","teamBefore","teamNext","teamIndex","pointNow","pointNext"]]
+];
+'''
 ANCHOR = '''private _scenarios = [
     ["pending", 62, 9, ["steady","refresh","route","advance","replace","index","personal","offset","team"]],
     ["settle", 62, 9, ["steady","refresh","route","advance","replace","index","personal","offset","team"]],
