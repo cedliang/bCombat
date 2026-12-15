@@ -194,7 +194,7 @@ def provenance(run: Run, filters: dict) -> dict:
         "id": run.name, "builds": {side: vars(build) for side, build in run.builds.items()},
         "baseline_side": run.sides[0], "candidate_side": run.sides[1],
         "health": run.health, "excluded": bool(run.problems), "problems": run.problems, "notes": run.notes,
-        "cases": cases,
+        "cases": cases, "manifest": run.manifest,
     }
 
 

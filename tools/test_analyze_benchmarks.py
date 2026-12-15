@@ -1,6 +1,7 @@
 """Run with python3 tools/test_analyze_benchmarks.py. No game, checkout or network needed."""
 
 import csv
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -9,6 +10,14 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+
+if __package__:
+    from .benchmark_analysis import manifest
+    from .benchmark_analysis.tables import comparison_cells
+else:
+    from benchmark_analysis import manifest
+    from benchmark_analysis.tables import comparison_cells
 
 TOOL = Path(__file__).with_name("analyze_benchmarks.py").resolve()
 A, B, C = "aaaaaaa", "bbbbbbb", "ccccccc"
@@ -50,20 +59,292 @@ class Benchmarks(unittest.TestCase):
         plan = [{f"{bench}/{scenario}": rep} for rep in range(n, 0, -1)]
         (path / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
         status = f"- **Run problems (1)**, so read the numbers with care:\n  - {problem}" if problem else HEALTHY
-        # Deliberately bogus displayed numbers catch accidental calculations from Markdown.
-        table = "".join(f"| {scenario} | {k} | 999 | 999 | +0.00 |\n" for k in columns[5:])
+        table = "| Scenario | Metric | base | head | Δ |\n| --- | --- | --- | --- | --- |\n"
+        for key in columns[5:]:
+            sides = [[str(row[key]) for row in rows if row["build"] == s and key in row]
+                     for s in ("base", "head")]
+            table += f"| {scenario} | {key} | {' | '.join(comparison_cells(*sides))} |\n"
         (path / "report.md").write_text(
             f"# bCombat A/B benchmark\n\n- **base**: {description(ids[0])}\n- **head**: {description(ids[1])}\n"
             f"- Benchmarks: {bench}. {n} repeat(s) and {n} container(s) per build, 1 s wall clock.\n"
             f"{status}\n\n## {bench}\n\n{table}", encoding="utf-8")
         return path
 
-    def cli(self, *args, expected=0):
-        process = subprocess.run([sys.executable, "-B", str(TOOL), *map(str, args)], cwd=self.root,
+    def cli(self, *args, expected=0, tool=TOOL):
+        process = subprocess.run([sys.executable, "-B", str(tool), *map(str, args)], cwd=self.root,
                                  capture_output=True, text=True, encoding="utf-8", timeout=15)
         self.assertEqual(process.returncode, expected, process.stdout + process.stderr)
         self.assertNotIn("Traceback", process.stderr)
         return process.stdout if expected == 0 else process.stderr
+
+    def seal(self, path, *, modes=("git", "cached"), revisions=None, binaries=None,
+             trials=1, seconds=10, mission="1", arma="2.22", cba="3.20", dirty=False,
+             table_sum="neumaier-v1"):
+        """Publish a synthetic run through the same binding used by the runner."""
+        plan = json.loads((path / "plan.json").read_text())
+        count = len(plan)
+        report = (path / "report.md").read_text()
+        builds = {}
+        for index, side in enumerate(("base", "head")):
+            mode = modes[index]
+            rev = revisions[index] if revisions else (A, B)[index][0] * 40
+            binary = binaries[index] if binaries else rev[0] * 64
+            builds[side] = dict(mode=mode, revision=rev, mod_sha256=binary, pbo_sha256=binary)
+            desc = f"`Git build` ({rev})"
+            if mode == "working_tree":
+                desc = f"working tree ({rev}{' + uncommitted changes' if dirty else ''})"
+            if mode == "no_build":
+                desc = "existing build (--no-build, source unknown)"
+            report = re.sub(rf"^- \*\*{side}\*\*: .+$", f"- **{side}**: {desc}", report, flags=re.M)
+        meta = {
+            "checkout": dict(revision="b" * 40, dirty=dirty), "builds": builds,
+            "mission_sha256": mission * 64, "server_cfg_sha256": "2" * 64,
+            "worker_pbos": ["3" * 64] * count,
+            "options": dict(repeat=count, jobs=2, workers=2, timeout=None, no_build="no_build" in modes),
+            "scenarios": {key: dict(seconds=seconds, trials=trials) for key in plan[0]},
+            "environment": dict(arma=[arma, arma] * count, cba=[cba, cba] * count,
+                                hemtt="1.22.0", python="3.12.2"),
+        }
+        if table_sum is not None:
+            meta["table_sum"] = table_sum
+        manifest.publish(path, report, meta)
+        return path
+
+    def test_bundle_integrity(self):
+        path = self.seal(self.fixture("ab1-original", [[1.0001]], [[2.3456]]))
+        other = self.seal(self.fixture("ab1-other", [[1.0002]], [[2.3456]]))
+        different_plan = self.seal(self.fixture("ab1-two", [[1], [1]], [[2], [2]]))
+        self.assertAlmostEqual(self.analyse(path)["x"]["estimate"]["delta"], 1.3455)
+        self.assertIn("Manifest v1", self.output)
+        for name in (*manifest.INPUTS, manifest.MANIFEST):
+            item = path / name
+            original = item.read_bytes()
+            item.unlink()
+            self.assertIn(name, self.cli(path, expected=2))
+            item.write_bytes(b"{broken")
+            self.assertIn(name, self.cli(path, expected=2))
+            source = different_plan if name == "plan.json" else other
+            item.write_bytes((source / name).read_bytes())
+            self.assertIn("manifest.json", self.cli(path, expected=2))
+            item.write_bytes(original)
+        file = path / manifest.MANIFEST
+        file.write_text(file.read_text().replace('"cached"', '"git"'))
+        self.assertIn("binding", self.cli(path, expected=2))
+        file.unlink()
+        renamed = path.rename(self.root / "unmarked")
+        self.assertIn("missing required", self.cli(renamed, expected=2))
+
+    def test_manifest_version_and_directory_name(self):
+        path = self.seal(self.fixture("ab1-first", [[1]], [[2]]))
+        copy = self.root / "ab1-renamed"
+        shutil.copytree(path, copy)
+        self.assertIn("run_id", self.cli(copy, expected=2))
+        file = path / manifest.MANIFEST
+        file.write_text(file.read_text().replace('"version": 1', '"version": 2'))
+        self.assertIn("unsupported version", self.cli(path, expected=2))
+        file.unlink()
+        (path / "report.md").unlink()
+        self.assertIn("missing required", self.cli(path, expected=2))
+
+    def test_declared_trailing_trials_and_overflow(self):
+        path = self.seal(self.fixture("short", [[1]], [[2]]), trials=2)
+        self.analyse(path)
+        self.assertIn("missing trials [1]", self.output)
+        path = self.seal(self.fixture("long", [[1, 2]], [[2, 3]]))
+        self.assertIn("outside declared", self.cli(path))
+
+    def test_short_collision_and_reversed_cached_build(self):
+        left, right = A + "1" * 33, A + "2" * 33
+        path = self.seal(self.fixture("collision", [[3]], [[4]]), revisions=(left, right))
+        self.assertIn("ambiguous", self.cli(path, "--baseline", A, expected=2))
+        metric = self.analyse(path, "--baseline", right, "--candidate", left[:8])["x"]
+        self.assertEqual(metric["estimate"]["delta"], -1)
+        self.assertEqual(self.data["baseline"], right[:8])
+        self.assertIn("cached", self.report)
+        self.assertIn("conflicting Git", self.cli(path, "--identify", "collision:head=" + left[:8], expected=2))
+
+    def test_same_revision_different_bytes_and_noise(self):
+        revs = ("a" * 40, "a" * 40)
+        ab = self.seal(self.fixture("ab", [[3]], [[4]]))
+        aa = self.seal(self.fixture("aa", [[3]], [[5]]), revisions=revs)
+        self.analyse(ab, "--noise", aa, "--baseline", A)
+        self.assertEqual(self.data["references"]["runs"], ["aa"])
+        changed = self.seal(self.fixture("changed", [[3]], [[6]]), revisions=revs,
+                            binaries=("a" * 64, "c" * 64))
+        self.assertIn("must be A/A", self.cli(ab, "--noise", changed, expected=2))
+        self.assertIn("ambiguous", self.cli(changed, "--baseline", A, expected=2))
+        self.assertIn("conflicting mod", self.cli(changed, "--identify", "changed:base=same",
+                                                  "--identify", "changed:head=same", expected=2))
+
+    def test_separate_dirty_binaries_and_unknown_no_build_source(self):
+        one = self.seal(self.fixture("one", [[1]], [[2]]), modes=("git", "working_tree"), dirty=True)
+        two = self.seal(self.fixture("two", [[1]], [[4]]), modes=("cached", "working_tree"), dirty=True,
+                        binaries=("a" * 64, "c" * 64))
+        reuse = self.seal(self.fixture("reuse", [[2]], [[3]]), modes=("git", "no_build"),
+                          revisions=("a" * 40, None), binaries=("a" * 64, "b" * 64))
+        self.analyse(one, two, reuse, "--baseline", A)
+        self.assertEqual(len(self.data["comparisons"]), 2)
+        self.assertEqual(self.data["comparisons"][0]["runs"], ["one", "reuse"])
+        self.assertIn("source unknown", self.output)
+        self.assertIsNone(self.data["runs"][1]["builds"]["head"]["commit"])
+        self.assertTrue(self.data["runs"][0]["manifest"]["metadata"]["checkout"]["dirty"])
+
+    def test_incompatible_fixtures_and_environment(self):
+        run = self.seal(self.fixture("main", [[2]], [[3]]))
+        for key, options in (("mission_sha256", dict(mission="a")), ("arma", dict(arma="2.24")),
+                             ("cba", dict(cba="3.19")), ("bench_probe/lane", dict(seconds=60))):
+            aa = self.seal(self.fixture(key.split("/")[0], [[2]], [[2]]),
+                           revisions=("a" * 40, "a" * 40), **options)
+            self.assertIn("incompatible " + key, self.cli(run, "--noise", aa, expected=2))
+        self.assertIn("version unknown", self.cli(self.seal(self.fixture("missing", [[1]], [[3]]), cba=None)))
+        self.assertIn("legacy", self.cli(run, self.fixture("old", [[1]], [[3]]), expected=2))
+
+    def test_mod_digest_is_portable_and_covers_extra_files(self):
+        original = self.root / "build"
+        original.mkdir()
+        (original / "main.pbo").write_bytes(b"original")
+        copy = shutil.copytree(original, self.root / "cache", copy_function=shutil.copyfile)
+        self.assertEqual(manifest.tree_digest(original), manifest.tree_digest(copy))
+        (copy / "extra.pbo").write_bytes(b"extra")
+        self.assertNotEqual(manifest.tree_digest(original), manifest.tree_digest(copy))
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the live runner uses Linux file locks")
+    def test_runner_freezes_actual_cache_and_reused_files(self):
+        if __package__:
+            from . import run_tests as runner
+        else:
+            import run_tests as runner
+        tool = self.root / "hemtt"
+        tool.write_bytes(b"tool")
+        checkout = dict(revision="b" * 40, dirty=True)
+        commit = "a" * 40
+        key = commit + "-" + hashlib.sha256(b"toolbuild --no-bin").hexdigest()[:12]
+        cache = self.root / "builds" / key
+        local = self.root / "local"
+        for folder, content in [(cache, b"cache"), (local, b"stale")]:
+            (folder / "addons").mkdir(parents=True)
+            (folder / "addons/bcombat_main.pbo").write_bytes(content)
+        with (patch.object(runner, "HEMTT_BUILD_DIR", local), patch.object(runner, "TEST_OUT_DIR", self.root),
+              patch.object(runner, "_git", return_value=commit), patch.object(shutil, "which", return_value=tool),
+              patch.object(runner.subprocess, "run", side_effect=AssertionError("unexpected external command")),
+              patch("builtins.print")):
+            reused = runner._prepare_ab_build("head", ".", self.root, checkout, no_build=True)
+            cached = runner._prepare_ab_build("base", "branch", self.root, checkout, no_build=True)
+        for folder in (local, cache):
+            (folder / "addons/bcombat_main.pbo").write_bytes(b"replaced")
+        self.assertIsNone(reused.revision)
+        self.assertEqual(reused.mode, "no_build")
+        self.assertEqual(cached.revision, commit)
+        self.assertEqual(cached.mode, "cached")
+        self.assertEqual(cached.provenance()["pbo_sha256"], hashlib.sha256(b"cache").hexdigest())
+        self.assertEqual(reused.provenance()["pbo_sha256"], hashlib.sha256(b"stale").hexdigest())
+
+    def archive(self, *args, expected=0, name="example"):
+        tools = self.root / "portable" / "tools"
+        self.archive_root = tools.parent / "docs" / "benchmarks"
+        if not tools.exists():
+            tools.mkdir(parents=True)
+            for script in ("archive_benchmarks.py", "analyze_benchmarks.py"):
+                shutil.copyfile(TOOL.with_name(script), tools / script)
+            shutil.copytree(TOOL.with_name("benchmark_analysis"), tools / "benchmark_analysis",
+                            ignore=shutil.ignore_patterns("__pycache__"))
+        return self.cli(name, *args, "--purpose", "Review the trial", "--reference", "release-1",
+                        expected=expected, tool=tools / "archive_benchmarks.py")
+
+    def test_portable_round_trip(self):
+        ab = self.seal(self.fixture("ab1-forward", [[1]], [[2]]))
+        aa = self.seal(self.fixture("ab1-noise", [[1]], [[1]]), revisions=("a" * 40, "a" * 40))
+        for extra in ("base-s1.log", "bench-1.VR.pbo", "analysis.md"):
+            (ab / extra).write_text("never copy")
+        self.analyse(ab, "--noise", aa)
+        self.archive(ab, "--noise", aa)
+        folder = self.archive_root / "example"
+        index = json.loads((folder / "index.json").read_text())
+        self.assertEqual([r["role"] for r in index["runs"]], ["A/B", "A/A"])
+        self.assertEqual(index["purpose"], "Review the trial")
+        self.assertEqual(index["reference"], "release-1")
+        self.assertNotIn(str(self.root), json.dumps(index))
+        for path in (ab, aa):
+            items = {item.name for item in (folder / path.name).iterdir()}
+            self.assertEqual(items, {*manifest.INPUTS, manifest.MANIFEST})
+            for name in items:
+                self.assertEqual((path / name).read_bytes(), (folder / path.name / name).read_bytes())
+            shutil.rmtree(path)
+        moved = folder.rename(self.root / "elsewhere")
+        self.cli(moved / ab.name, "--noise", moved / aa.name, "--json", self.export, "--report", self.md,
+                 tool=self.root / "portable/tools/analyze_benchmarks.py")
+        self.assertEqual(self.report, self.md.read_text())
+        self.assertEqual(self.data, json.loads(self.export.read_text()))
+
+    def test_archive_refuses_partial_overwrite_and_symlinks(self):
+        ab = self.seal(self.fixture("ab1-good", [[1]], [[2]]))
+        bad = self.seal(self.fixture("ab1-bad", [[1]], [[3]]))
+        (bad / "rows.csv").write_text("corrupted")
+        self.assertIn("SHA-256", self.archive(ab, bad, "--failed-reason", "inspect", expected=2))
+        self.assertFalse(self.archive_root.exists())
+        self.assertIn("invalid archive", self.archive(ab, name="../escape", expected=2))
+        self.assertIn("duplicate", self.archive(ab, ab, expected=2))
+        self.assertIn("non-empty", self.archive(ab, "--purpose", "   ", expected=2))
+        self.archive(ab)
+        index = self.archive_root / "example" / "index.json"
+        before = index.read_bytes()
+        self.assertIn("already exists", self.archive(ab, expected=2))
+        self.assertEqual(index.read_bytes(), before)
+        (ab / "rows.csv").unlink()
+        (ab / "rows.csv").symlink_to(bad / "rows.csv")
+        self.assertIn("regular file", self.archive(ab, name="another", expected=2))
+        self.assertEqual(list(self.archive_root.iterdir()), [index.parent])
+
+    @unittest.skipUnless(shutil.which("git"), "requires local Git")
+    def test_collection_names_override_build_ignores_only_under_archive(self):
+        ab = self.seal(self.fixture("build", [[1]], [[2]]))
+        for name in ("build", "releases"):
+            self.archive(ab, name=name)
+        root = self.archive_root.parents[1]
+        project = TOOL.parents[1]
+        for relative in (".gitignore", "docs/benchmarks/.gitignore"):
+            shutil.copyfile(project / relative, root / relative)
+        subprocess.run(["git", "init", "-q", str(root)], check=True)
+        paths = ["docs/benchmarks/.staging-temp/index.json", "build/index.json", "releases/index.json"]
+        evidence = [str(p.relative_to(root)) for p in self.archive_root.rglob("*") if p.is_file()]
+        ignored = subprocess.run(["git", "check-ignore", "--", *paths, *evidence], cwd=root, check=True,
+                                 capture_output=True, text=True)
+        self.assertEqual(ignored.stdout.splitlines(), paths)
+
+    def test_archive_exception_requires_complete_failed_evidence(self):
+        bad = self.fixture("failed", [[1]], [[2]], problem="base-s1: fixture failed")
+        self.assertIn("allow-legacy", self.archive(bad, expected=2))
+        self.assertIn("failed-reason", self.archive(bad, "--allow-legacy", expected=2))
+        args = ("--allow-legacy", "--failed-reason", "document failure")
+        self.archive(bad, *args)
+        index = json.loads((self.archive_root / "example/index.json").read_text())
+        self.assertTrue(index["runs"][0]["excluded"])
+        self.assertIn("legacy", index["runs"][0]["provenance"])
+        self.assertIn("EXCLUDED", self.cli(self.archive_root / "example" / "failed"))
+        (bad / "rows.csv").write_text((bad / "rows.csv").read_text().replace(",2\n", ",9\n"))
+        self.assertIn("inconsistent", self.archive(bad, *args, expected=2, name="mixed"))
+
+    def test_archive_requires_related_references(self):
+        ab = self.seal(self.fixture("ab", [[1]], [[2]]))
+        aa = self.seal(self.fixture("aa", [[2]], [[2]], scenario="far"), revisions=("a" * 40, "a" * 40))
+        self.assertIn("no scenario", self.archive(ab, "--noise", aa, expected=2))
+        other = self.seal(self.fixture("other", [[1]], [[3]]))
+        self.assertIn("must be A/A", self.archive(ab, "--noise", other, expected=2))
+        self.assertIn("without failed", self.archive(ab, "--failed-reason", "why", expected=2))
+
+    def test_archive_copy_error_leaves_no_partial_selection(self):
+        ab = self.seal(self.fixture("ab", [[1]], [[2]]))
+        self.archive(ab, name="first")
+        tools = self.root / "portable/tools"
+        wrapper = tools / "copy_error.py"
+        wrapper.write_text(
+            "import archive_benchmarks as archive\n"
+            "from unittest.mock import patch\n"
+            "with patch('shutil.copyfile', side_effect=OSError('simulated copy error')):\n"
+            "    raise SystemExit(archive.main())\n")
+        error = self.cli("second", ab, "--purpose", "test", "--reference", "v1", tool=wrapper, expected=2)
+        self.assertIn("simulated copy error", error)
+        self.assertEqual([p.name for p in self.archive_root.iterdir()], ["first"])
 
     def analyse(self, *args):
         self.output = self.cli(*args, "--report", self.md, "--json", self.export)
@@ -296,6 +577,79 @@ class Benchmarks(unittest.TestCase):
         self.assertIsNone(self.analyse(path)["x"]["estimate"])
         self.assertIn("rows.csv and report.md disagree", self.output)
 
+    def test_conflicting_metadata_and_headings(self):
+        path = self.fixture("ambiguous", [[1]], [[2]])
+        report = path / "report.md"
+        original = report.read_text()
+        report.write_text(original.replace("base | head", "head | base"))
+        self.assertIn("headed base, head", self.cli(path))
+        report.write_text(original.replace(HEALTHY, HEALTHY + "\n" + HEALTHY))
+        self.assertIn("multiple run health", self.cli(path))
+        report.write_text(original)
+        self.seal(path, binaries=("a" * 64, "a" * 64))
+        self.assertIn("identical mounted mod bytes", self.cli(path))
+
+    def test_same_layout_swap_before_filtering(self):
+        def advance(name, x, y):
+            return self.fixture(name, [[{"wAdvance": x, "other": 0}]], [[{"wAdvance": y, "other": 1}]],
+                                bench="bench_advance", scenario="advance_limited")
+        first = advance("653b6343", 41.95, 68)
+        second = advance("cfcdbefc", 43.15, 51.05)
+        self.assertEqual(self.analyse(first)["wAdvance"]["estimate"]["delta"], 26.05)
+        shutil.copyfile(second / "rows.csv", first / "rows.csv")
+        self.assertIsNone(self.analyse(first, "--metric", "other", "--baseline", B)["other"]["estimate"])
+        self.assertIn("bench_advance/advance_limited/wAdvance base", self.output)
+        self.assertIn("41.95", self.report)
+        self.assertIn("43.15", self.report)
+
+    def test_portable_float_rendering(self):
+        # With sequential binary64 addition the base displays as 0.03.
+        # Compensated addition gives 0.02. The estimate uses the raw decimal rows.
+        values = [0, 0.01, 0.03, 0.06]
+        self.assertEqual(comparison_cells(list(map(str, values)), ["1"]), ("0.02", "1.00", "+0.97"))
+        for kind in ("legacy", "original-v1", "current-v1"):
+            for cell in ("0.02", "0.03"):
+                with self.subTest(kind=kind, cell=cell):
+                    path = self.fixture(kind + cell, [values], [[1] * 4])
+                    report = path / "report.md"
+                    report.write_text(report.read_text().replace("| x | 0.02 |", f"| x | {cell} |"))
+                    if kind != "legacy":
+                        self.seal(path, trials=4, table_sum=None if kind == "original-v1" else "neumaier-v1")
+                    estimate = self.analyse(path)["x"]["estimate"]
+                    if kind == "current-v1" and cell == "0.03":
+                        self.assertIsNone(estimate)
+                    else:
+                        self.assertEqual(estimate["delta"], 0.975)
+
+    def test_historical_rounding_must_match_one_whole_report(self):
+        values = [{"x": v, "y": v} for v in (0, 0.01, 0.03, 0.06)]
+        for name in ("legacy", "original-v1"):
+            path = self.fixture(name, [values], [[{"x": 1, "y": 1}] * 4])
+            report = path / "report.md"
+            text = report.read_text()
+            self.assertIn("| x | 0.02 |", text)
+            report.write_text(text.replace("| x | 0.02 |", "| x | 0.03 |"))
+            if name == "original-v1":
+                self.seal(path, trials=4, table_sum=None)
+            self.assertIsNone(self.analyse(path, "--metric", "y")["y"]["estimate"])
+            self.assertIn("report.md", self.output)
+
+    def test_display_precision_and_coverage(self):
+        a = [{"x": 1.004, "mode": "Z", "time": "na", "sparse": 3}, {"mode": "na", "time": 0}]
+        b = [{"x": 1.006, "mode": "A", "time": "na"}, {"mode": "A", "time": "na"}]
+        path = self.fixture("rounding", [a], [b])
+        report = path / "report.md"
+        original = report.read_text()
+        self.assertIn("| x | 1.00 | 1.01 | +0.00 |", original)
+        self.assertEqual(self.analyse(path, "--baseline", B)["x"]["estimate"]["delta"], -0.002)
+        for old, new in [("1.01", "1.00"), ("+0.00", "-0.01"), ("0.00 (1/2)", "0.00"),
+                         ("na (0/2)", "na (0/3)"), ("Z×1, na×1", "Z×2"), ("–", "0.00")]:
+            with self.subTest(old=old):
+                self.assertIn(old, original)
+                report.write_text(original.replace(old, new))
+                self.assertIsNone(self.analyse(path)["x"]["estimate"])
+                self.assertIn("report.md", self.output)
+
     def test_working_trees_and_explicit_identities(self):
         for label, tree, dirty in (("dirty", TREE, True), ("clean", "working tree (aaaaaaa)", False)):
             first = self.fixture(label + "1", [[2]], [[3]], ids=(A, tree))
@@ -449,6 +803,79 @@ class Benchmarks(unittest.TestCase):
                          header + "base,b,s,1,0,NaN\n", header + "head,b,s,1,-1,2\n"):
             (path / "rows.csv").write_text(csv_text)
             self.assertIn("rows.csv", self.cli(path, expected=2))
+
+
+@unittest.skipUnless(sys.platform.startswith("linux"), "the live runner uses Linux file locks")
+class RunnerInputs(unittest.TestCase):
+    def setUp(self):
+        if __package__:
+            from . import run_tests as runner
+        else:
+            import run_tests as runner
+        self.runner = runner
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.checkout = dict(revision="a" * 40, dirty=False)
+
+    @unittest.skipUnless(shutil.which("git"), "requires local Git")
+    def test_untracked_edit_while_waiting_for_base(self):
+        runner = self.runner
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        git = runner._git
+
+        def local_git(*args):
+            if args == ("rev-parse", "HEAD"):
+                return self.checkout["revision"]
+            return git("-c", "status.showUntrackedFiles=no", *args, cwd=self.root)
+
+        with (patch.object(runner, "_git", side_effect=local_git),
+              patch.object(runner, "TEST_OUT_DIR", self.root / "out"),
+              patch.object(runner, "run_hemtt_build") as build):
+            checkout = runner.ab_checkout()
+            self.assertFalse(checkout["dirty"])
+            (self.root / "addons").mkdir()
+            (self.root / "addons/new.sqf").write_text("changed while building base")
+            self.assertTrue(runner.ab_checkout()["dirty"])
+            with self.assertRaisesRegex(RuntimeError, "dirty state changed"):
+                runner._prepare_ab_build("head", ".", self.root, checkout, no_build=False)
+            build.assert_not_called()
+
+    def test_revision_or_dirty_addon_changes_during_build(self):
+        runner = self.runner
+        self.checkout["dirty"] = True
+        addon = self.root / "addons/main.sqf"
+        addon.parent.mkdir()
+        addon.write_text("already dirty")
+        pbo = self.root / "built/addons/bcombat_main.pbo"
+        pbo.parent.mkdir(parents=True)
+        pbo.write_bytes(b"build")
+        with (patch.multiple(runner, REPO_ROOT=self.root, TEST_OUT_DIR=self.root / "out",
+                             HEMTT_BUILD_DIR=pbo.parent.parent),
+              patch.object(runner, "ab_checkout", return_value=self.checkout) as sample,
+              patch.object(runner, "run_hemtt_build", side_effect=lambda: addon.write_text("edited again"))):
+            with self.assertRaisesRegex(RuntimeError, "inputs changed"):
+                runner._prepare_ab_build("head", ".", self.root / "first", self.checkout, no_build=False)
+            sample.side_effect = [self.checkout, dict(self.checkout, revision="b" * 40)]
+            with self.assertRaisesRegex(RuntimeError, "revision"):
+                runner._prepare_ab_build("head", ".", self.root / "second", self.checkout, no_build=False)
+
+    def test_ab_workers_get_frozen_server_config(self):
+        runner = self.runner
+        mission = self.root / "fixture"
+        mission.mkdir()
+        config = self.root / "source.cfg"
+        config.write_text("original")
+        hashes = manifest.tree_digest(mission), manifest.file_digest(config)
+        with (patch.multiple(runner, MISSION_SRC_DIR=mission, SERVER_CFG_PATH=config),
+              patch.object(runner, "ab_checkout", return_value=self.checkout)):
+            _, frozen = runner.freeze_ab_fixtures(self.root / "first", self.checkout, *hashes)
+            config.write_text("changed")
+            self.assertEqual(frozen.read_text(), "original")
+            with self.assertRaisesRegex(RuntimeError, "inputs changed"):
+                runner.freeze_ab_fixtures(self.root / "second", self.checkout, *hashes)
+            config.write_text("original")
+            self.assertEqual(manifest.file_digest(frozen), hashes[1])
 
 
 if __name__ == "__main__":

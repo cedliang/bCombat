@@ -8,7 +8,7 @@ Subcommands:
                  and zero Arma 3 runtime script errors.
   ab             Build two git refs (or the working tree), run the opt-in benchmark
                  scenarios against each in parallel containers, and write a
-                 markdown comparison plus raw CSV rows.
+                 Markdown comparison, raw CSV rows, worker plan and run manifest.
   pool           Start, inspect or stop optional warm SQF iteration workers.
   seed           One-time interactive seeding of the persistent named Docker volume
                  via native `/steamcmd/steamcmd.sh` for Arma 3 Dedicated Server
@@ -46,9 +46,13 @@ from typing import Iterable, Sequence
 
 if __package__:
     from . import warm_pool
+    from .benchmark_analysis import manifest as artifacts
+    from .benchmark_analysis.tables import comparison_cells, format_summary, summarize_values
     from .harness_scheduler import Admission, Capacity, exclusive, resources
 else:
     import warm_pool
+    from benchmark_analysis import manifest as artifacts
+    from benchmark_analysis.tables import comparison_cells, format_summary, summarize_values
     from harness_scheduler import Admission, Capacity, exclusive, resources
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -673,46 +677,6 @@ def parse_bench_rows(lines: Iterable[str]) -> list[dict[str, str]]:
     return rows
 
 
-def _as_number(value: str) -> float | None:
-    try:
-        return float(value)
-    except ValueError:
-        return None
-
-
-def summarize_values(values: Sequence[str]) -> dict[str, object]:
-    """Summarise one metric across trials.
-
-    Numeric metrics report the mean over trials that produced a number ("na" means the event
-    never happened, e.g. never protected) plus how many did. Anything else is counted by value.
-    """
-    present = [v for v in values if v != "na"]
-    numbers = [_as_number(v) for v in present]
-    if not present:
-        return {"kind": "num", "mean": None, "n": 0, "total": len(values)}
-    if all(n is not None for n in numbers):
-        nums = [float(n) for n in numbers if n is not None]
-        return {"kind": "num", "mean": sum(nums) / len(nums), "n": len(nums), "total": len(values)}
-    counts: dict[str, int] = {}
-    for v in values:
-        counts[v] = counts.get(v, 0) + 1
-    return {"kind": "cat", "counts": counts, "total": len(values)}
-
-
-def format_summary(summary: dict[str, object] | None) -> str:
-    if summary is None:
-        return "–"
-    if summary["kind"] == "num":
-        if summary["mean"] is None:
-            return f"na (0/{summary['total']})"
-        text = f"{float(summary['mean']):.2f}"  # type: ignore[arg-type]
-        if summary["n"] != summary["total"]:
-            text += f" ({summary['n']}/{summary['total']})"
-        return text
-    counts: dict[str, int] = summary["counts"]  # type: ignore[assignment]
-    return ", ".join(f"{k}×{v}" for k, v in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
-
-
 def build_ab_report(
     labels: tuple[str, str],
     rows_by_label: dict[str, list[dict[str, str]]],
@@ -751,17 +715,8 @@ def build_ab_report(
                 "| --- | --- | --- | --- | --- |",
             ]
         per_label = values[key]
-        base = summarize_values(per_label[base_label]) if base_label in per_label else None
-        head = summarize_values(per_label[head_label]) if head_label in per_label else None
-        delta = ""
-        if (
-            base and head and base["kind"] == "num" and head["kind"] == "num"
-            and base["mean"] is not None and head["mean"] is not None
-        ):
-            delta = f"{float(head['mean']) - float(base['mean']):+.2f}"  # type: ignore[arg-type]
-        lines.append(
-            f"| {scenario} | {metric} | {format_summary(base)} | {format_summary(head)} | {delta} |"
-        )
+        cells = comparison_cells(per_label.get(base_label, []), per_label.get(head_label, []))
+        lines.append(f"| {scenario} | {metric} | {' | '.join(cells)} |")
     lines.append("")
     return "\n".join(lines)
 
@@ -1061,6 +1016,7 @@ def _run_single_shard(
     cancel_event: threading.Event,
     on_ready,
     mod_dir: Path = HEMTT_BUILD_DIR,
+    server_cfg: Path = SERVER_CFG_PATH,
     label: str | None = None,
 ) -> ShardResult:
     """Execute one test shard in an isolated Docker container and parse its RPT output."""
@@ -1091,7 +1047,7 @@ def _run_single_shard(
         "-v",
         f"{mod_dir}:/arma3/server/mods/@bcombat:ro",
         "-v",
-        f"{SERVER_CFG_PATH}:/arma3/server/configs/test.cfg:ro",
+        f"{server_cfg}:/arma3/server/configs/test.cfg:ro",
         "-v",
         f"{pbo_path}:/arma3/server/mpmissions/bcombat_test.VR.pbo:ro",
         image,
@@ -1225,7 +1181,7 @@ def _run_single_shard(
     )
 
 
-def dispatch(args, run_id, tasks, *, paired=False):
+def dispatch(args, run_id, tasks, *, paired=False, server_cfg=SERVER_CFG_PATH):
     """Run (spec, pbo, label, mod_dir) tasks. Return in original order for reporting."""
     host = Capacity(*resources())
     limit = min(len(tasks), host.live)
@@ -1236,7 +1192,7 @@ def dispatch(args, run_id, tasks, *, paired=False):
     groups.sort(key=lambda g: -tasks[g[0]][0].est_weight)
     gate = Admission()
     cancel = threading.Event()
-    shared = dict(run_id=run_id, image=args.image, volume=args.volume, verbose=args.verbose,
+    shared = dict(run_id=run_id, image=args.image, volume=args.volume, verbose=args.verbose, server_cfg=server_cfg,
                   multi_shard=len(tasks) > 1, print_lock=threading.Lock(), cancel_event=cancel)
     print(f"[run_tests] Up to {limit} live workers, {host.cpus} boot slots, shared RAM budget")
     results = {}
@@ -1541,6 +1497,13 @@ class AbBuild:
     ref: str
     description: str
     mod_dir: Path
+    mode: str
+    revision: str | None
+
+    def provenance(self) -> dict:
+        return {"mode": self.mode, "revision": self.revision,
+                "mod_sha256": artifacts.tree_digest(self.mod_dir),
+                "pbo_sha256": artifacts.file_digest(self.mod_dir / "addons/bcombat_main.pbo")}
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1628,36 +1591,64 @@ def _git(*args: str, cwd: Path = REPO_ROOT) -> str:
     return proc.stdout.strip()
 
 
-def snapshot_build(root: Path, no_build: bool) -> Path:
+def ab_checkout() -> dict:
+    return {"revision": _git("rev-parse", "HEAD"),
+            "dirty": bool(_git("status", "--porcelain", "--untracked-files=all"))}
+
+
+def check_ab_source(checkout: dict) -> tuple[str, str]:
+    if ab_checkout() != checkout:
+        raise RuntimeError("Checkout revision or dirty state changed during A/B preparation. Retry on a stable checkout.")
+    # A second edit to an already dirty addon can leave Git status unchanged.
+    return artifacts.tree_digest(REPO_ROOT / "addons"), artifacts.tree_digest(REPO_ROOT / ".hemtt")
+
+
+def freeze_ab_fixtures(root: Path, checkout: dict, mission_digest: str, config_digest: str) -> tuple[Path, Path]:
+    """Use exactly the mission and configuration checked at scenario selection for every worker."""
+    mission = shutil.copytree(MISSION_SRC_DIR, root / "mission")
+    server_cfg = shutil.copyfile(SERVER_CFG_PATH, root / "server.cfg")
+    if (artifacts.tree_digest(mission) != mission_digest
+            or artifacts.file_digest(server_cfg) != config_digest or ab_checkout() != checkout):
+        raise RuntimeError("Benchmark inputs changed during preparation. Retry on a stable checkout.")
+    return mission, server_cfg
+
+
+def snapshot_build(root: Path, no_build: bool, *, expected_checkout: dict | None = None) -> Path:
     """A second harness invocation can rebuild the checkout while servers are running."""
     frozen = root / "current"
     if not frozen.exists():
         with exclusive(TEST_OUT_DIR / "build.lock"):
+            if expected_checkout is not None:
+                source = check_ab_source(expected_checkout)
             if not no_build:
                 run_hemtt_build()
             if not (HEMTT_BUILD_DIR / "addons/bcombat_main.pbo").is_file():
                 raise RuntimeError("Missing bCombat build. Run without --no-build first.")
             shutil.copytree(HEMTT_BUILD_DIR, frozen)
+            if expected_checkout is not None and check_ab_source(expected_checkout) != source:
+                raise RuntimeError("Addon or HEMTT inputs changed during the A/B build. Retry on a stable checkout.")
     return frozen
 
 
-def _prepare_ab_build(label: str, ref: str, tmp_root: Path, *, no_build: bool) -> AbBuild:
+def _prepare_ab_build(label: str, ref: str, tmp_root: Path, checkout: dict, *, no_build: bool) -> AbBuild:
     if ref == WORKTREE_REF:
-        sha = _git("rev-parse", "--short", "HEAD")
-        dirty = bool(_git("status", "--porcelain", "--untracked-files=no"))
-        description = f"working tree ({sha}{' + uncommitted changes' if dirty else ''})"
-        mod_dir = snapshot_build(tmp_root, no_build)
+        mode = "no_build" if no_build else "working_tree"
+        sha = None if no_build else checkout["revision"]
+        description = ("existing build (--no-build, source unknown)" if no_build else
+                       f"working tree ({sha}{' + uncommitted changes' if checkout['dirty'] else ''})")
+        mod_dir = snapshot_build(tmp_root, no_build, expected_checkout=None if no_build else checkout)
     else:
         sha = _git("rev-parse", "--verify", f"{ref}^{{commit}}")
-        subject = _git("log", "-1", "--format=%s", sha)
         version = Path(shutil.which("hemtt") or "hemtt").read_bytes()
         key = sha + "-" + hashlib.sha256(version + b"build --no-bin").hexdigest()[:12]
         cache = TEST_OUT_DIR / "builds"
         mod_dir = cache / key
         with exclusive(cache / f"{key}.lock"):
             if (mod_dir / "addons/bcombat_main.pbo").is_file():
+                mode = "cached"
                 print(f"[run_tests] Reusing {ref} ({sha[:7]})")
             else:
+                mode = "git"
                 # Export tracked inputs only. No mutation or pruning of the user's worktrees.
                 src = tmp_root / label
                 archive = tmp_root / f"{label}.tar"
@@ -1671,13 +1662,34 @@ def _prepare_ab_build(label: str, ref: str, tmp_root: Path, *, no_build: bool) -
                     if not (staged / "addons/bcombat_main.pbo").is_file():
                         raise RuntimeError(f"Missing mod PBO for {ref}")
                     staged.rename(mod_dir)
-        description = f"`{ref}` ({sha[:7]} {subject})"
-    return AbBuild(label=label, ref=ref, description=description, mod_dir=mod_dir)
+            mod_dir = shutil.copytree(mod_dir, tmp_root / f"{label}-mod")
+        description = f"`Git build` ({sha})"
+    return AbBuild(label, ref, description, mod_dir, mode, sha)
+
+
+def ab_environment(results) -> dict:
+    """Only record observed versions, never raw log lines, image arguments or environment."""
+    def versions(pattern):
+        return [match[1] if (match := re.search(pattern, "".join(result.captured_lines))) else None
+                for *_, result in results]
+
+    try:
+        output = subprocess.run(["hemtt", "--version"], stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True).stdout
+    except OSError:
+        output = ""
+    hemtt = re.search(r"hemtt (\d+(?:\.\d+)+)", output, re.I)
+    return {"hemtt": hemtt[1] if hemtt else None, "python": sys.version.split()[0],
+            "arma": versions(r"Arma 3 Console version (\d+(?:\.\d+)+)"),
+            "cba": versions(r"(?:VERSIONING:cba=|cba_main\.pbo - )(\d+(?:\.\d+)+)")}
 
 
 def cmd_ab(args: argparse.Namespace) -> int:
     """Run the opt-in benchmark scenarios against two builds and compare their metrics."""
     try:
+        checkout = ab_checkout()
+        mission_digest = artifacts.tree_digest(MISSION_SRC_DIR)
+        config_digest = artifacts.file_digest(SERVER_CFG_PATH)
         benches = parse_registered_bench(INIT_SERVER_PATH)
         if not benches:
             raise RuntimeError(f"No benchmarks registered in the `_bench` list of {INIT_SERVER_PATH}.")
@@ -1698,17 +1710,18 @@ def cmd_ab(args: argparse.Namespace) -> int:
         print(f"[run_tests] ERROR: {exc}", file=sys.stderr)
         return 2
 
-    run_id = uuid.uuid4().hex[:8]
+    run_id = "ab1-" + uuid.uuid4().hex[:12]
     out_dir = TEST_OUT_DIR / "ab" / run_id
-    out_dir.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True)
     tmp_root = Path(tempfile.mkdtemp(prefix=f"bcombat_ab_{run_id}_"))
     builds: list[AbBuild] = []
 
     try:
         try:
             for label, ref in (("base", args.base), ("head", args.head)):
-                builds.append(_prepare_ab_build(label, ref, tmp_root, no_build=args.no_build))
-        except RuntimeError as exc:
+                builds.append(_prepare_ab_build(label, ref, tmp_root, checkout, no_build=args.no_build))
+            mission, server_cfg = freeze_ab_fixtures(tmp_root, checkout, mission_digest, config_digest)
+        except (OSError, RuntimeError) as exc:
             print(f"[run_tests] ERROR: {exc}", file=sys.stderr)
             return 2
 
@@ -1723,7 +1736,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
             if assignment not in missions:
                 pbo_path = out_dir / f"bench-{len(missions) + 1}.VR.pbo"
                 manifest = json.dumps([[s.bench, s.name] for s in shard])
-                pack_pbo(MISSION_SRC_DIR, pbo_path, overrides={
+                pack_pbo(mission, pbo_path, overrides={
                     "test_manifest.sqf": render_test_manifest(spec.tests),
                     "bench_manifest.sqf": manifest.encode("utf-8"),
                 })
@@ -1733,6 +1746,15 @@ def cmd_ab(args: argparse.Namespace) -> int:
         (out_dir / "plan.json").write_text(json.dumps([
             {s.key: rep for s, rep in copies.items()} for copies in plan], indent=2))
         workers = max(1, min(jobs, len(runs)))
+        metadata = {
+            "table_sum": artifacts.TABLE_SUM,
+            "checkout": checkout, "builds": {b.label: b.provenance() for b in builds},
+            "mission_sha256": mission_digest, "server_cfg_sha256": config_digest,
+            "worker_pbos": [artifacts.file_digest(missions[tuple(copies)]) for copies in plan],
+            "scenarios": {s.key: {"seconds": s.seconds, "trials": s.trials} for s in scenarios},
+            "options": {"repeat": repeat, "jobs": jobs, "workers": workers,
+                        "timeout": args.timeout, "no_build": args.no_build},
+        }
         print(
             f"[run_tests] A/B run {run_id}: {', '.join(selected)} × {repeat} repeat(s) per build, "
             f"{workers} container(s) at a time..."
@@ -1742,11 +1764,12 @@ def cmd_ab(args: argparse.Namespace) -> int:
         tasks = [(spec, pbo, label, build.mod_dir) for build, _, label, spec, pbo, _ in runs]
         results = [(build, copies, label, shard, result)
                    for (build, copies, label, _, _, shard), result in
-                   zip(runs, dispatch(args, run_id, tasks, paired=True))]
+                   zip(runs, dispatch(args, run_id, tasks, paired=True, server_cfg=server_cfg))]
         elapsed = time.monotonic() - start_time
 
         rows_by_label: dict[str, list[dict[str, str]]] = {b.label: [] for b in builds}
         problems: list[str] = []
+        metadata["environment"] = ab_environment(results)
         for build, copies, tag, shard, res in results:
             (out_dir / f"{tag}.log").write_text("".join(res.captured_lines), encoding="utf-8")
             rows = parse_bench_rows(res.captured_lines)
@@ -1786,8 +1809,8 @@ def cmd_ab(args: argparse.Namespace) -> int:
         markdown = build_ab_report(("base", "head"), rows_by_label, header_lines=header)
         report_path = out_dir / "report.md"
         csv_path = out_dir / "rows.csv"
-        report_path.write_text(markdown, encoding="utf-8")
         write_ab_csv(csv_path, rows_by_label)
+        markdown = artifacts.publish(out_dir, markdown, metadata)
         if args.report:
             Path(args.report).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(report_path, args.report)
@@ -1798,6 +1821,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
         print("\n" + markdown)
         print(f"[run_tests] Report: {args.report or report_path}")
         print(f"[run_tests] Raw rows: {args.csv or csv_path}")
+        print(f"[run_tests] Manifest: {out_dir / artifacts.MANIFEST}")
         print(f"[run_tests] Container logs: {out_dir}")
         return 1 if problems else 0
     finally:
@@ -2284,7 +2308,7 @@ def build_parser() -> argparse.ArgumentParser:
     # ab
     p_ab = subparsers.add_parser(
         "ab",
-        help="Compare two builds on the opt-in benchmark scenarios and write a markdown + CSV report.",
+        help="Compare two builds and save a Markdown report, CSV, worker plan and run manifest.",
     )
     p_ab.add_argument("--base", default="master", help="Git ref for the baseline build (default: master).")
     p_ab.add_argument(
