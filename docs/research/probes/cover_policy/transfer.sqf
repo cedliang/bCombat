@@ -50,6 +50,7 @@ if (_tracking) then {
 	_enemy disableAI "ALL";
 	[_solo] call BCB_prepPassive;
 	_solo setUnitPos "UP";
+	_solo reveal [_enemy,4];
 };
 { [[_x] call BCT_waitUnitInit,"transfer actor ready"] call BCT_assertTrue; } forEach _people;
 { _x addWaypoint [_goals select _forEachIndex,0]; } forEach _groups;
@@ -108,6 +109,7 @@ if (_tracking) then {
 	// resulting task until Local cancels it on the old owner.
 	bcombat_allow_direct_hop = true;
 	_solo reveal [_enemy,4];
+	[[{ [_solo,_enemy] call bcombat_fnc_fresh_contact },3,0.05] call BCT_waitUntil,"eligible contact before the opening"] call BCT_assertTrue;
 	(group _solo) setVariable ["CP_solo",_solo];
 	(group _solo) addEventHandler ["CommandChanged",{
 		params ["_g","_cmd"];
@@ -123,6 +125,24 @@ if (_tracking) then {
 	_wall setPosATL _pos;
 	_solo setVariable ["CP_edit",true];
 	call BCT_beginCoverLaunch;
+	CP_originalPoll = bcombat_fnc_cover_replan;
+	bcombat_fnc_cover_replan = {
+		_this params ["_u","_obs"];
+		private _opening = _obs select 0;
+		private _enemy = _opening select 1;
+		diag_log format ["[BCOMBAT_TEST] INFO reconsider state %1",[
+			time,diag_frameNo,(_u getVariable ["bcombat_cover_replan",[]]) isEqualRef _obs,
+			(_u getVariable ["bcombat_bullet_last_window",[]]) isEqualRef _opening,
+			_u getVariable ["bcombat_suppression_time",-1],_opening select 0,
+			_u getVariable ["bcombat_suppression_level",0],currentCommand _u,expectedDestination _u,
+			count formationMembers _u,_obs select 6,_obs param [8,""],
+			[_u] call bcombat_fnc_is_ai_unit,[_u] call bcombat_fnc_is_in_detail_range,
+			[_u,_enemy] call bcombat_fnc_search_source_allowed,[_u,_enemy] call bcombat_fnc_fresh_contact,
+			[_u] call bcombat_fnc_has_task,[_u] call bcombat_fnc_can_move_to_cover,
+			[_u,bcombat_task_prio_cover,"move"] call bcombat_fnc_owner_may_act,
+			[_u,_obs] call bcombat_fnc_cover_replan_valid,_u targetKnowledge _enemy]];
+		_this call CP_originalPoll;
+	};
 	CP_originalGuard = bcombat_fnc_cover_launch;
 	bcombat_fnc_cover_launch = {
 		private _u = _this select 0;
@@ -154,6 +174,39 @@ if (_tracking) then {
 private _lastPeer = false;
 private _lastToken = false;
 private _lastStop = false;
+// The leader can reach the HC seconds before the partner. The fixture
+// maintains the same mission cap on both leaders until the pair arrives,
+// then gives back the value observed on the receiving machine.
+CP_caps = nil;
+if (_subordinate) then {
+	[[_leader,_control,_holder,_people select 3],{
+		params ["_left","_right","_a","_b"];
+		private _deadline = diag_tickTime + 42;
+		private _v = [-99,-99];
+		waitUntil {
+			{
+				if (local _x && { (_v select _forEachIndex) == -99 }) then {
+					_v set [_forEachIndex,getForcedSpeed _x];
+					_x forceSpeed 0;
+				};
+			} forEach [_left,_right];
+			([_left,_right,_a,_b] findIf { !local _x } < 0) || { diag_tickTime >= _deadline }
+		};
+		{ if (local _x && { (_v select _forEachIndex) >= -1 }) then { _x forceSpeed (_v select _forEachIndex); }; } forEach [_left,_right];
+		CP_caps = _v;
+		publicVariableServer "CP_caps";
+	}] remoteExec ["spawn",_hc];
+};
+CP_unwatch = bcombat_fnc_owner_unwatch_group;
+bcombat_fnc_owner_unwatch_group = {
+	private _group = _this select 0;
+	private _before = _group getVariable ["bcombat_owner_watch",-1];
+	_this call CP_unwatch;
+	if (_before >= 0) then {
+		diag_log format ["[BCOMBAT_TEST] INFO departing watch %1",[
+			_group,diag_frameNo,time,local _group,{ local _x } count units _group,_before,_group getVariable ["bcombat_owner_watch",-1]]];
+	};
+};
 ["request"] call _status;
 private _at = time;
 { [_x setGroupOwner _hc,"initiate server to HC transfer"] call BCT_assertTrue; } forEach _groups;
@@ -169,7 +222,9 @@ diag_log format ["[BCOMBAT_TEST] INFO policy transfer %1 s, last local peer %2, 
 [_lastToken,_tracking,"last local renewed probe"] call BCT_assertEqual;
 if (_tracking) then {
 	bcombat_fnc_cover_launch = CP_originalGuard;
+	bcombat_fnc_cover_replan = CP_originalPoll;
 	CP_originalGuard = nil;
+	CP_originalPoll = nil;
 	call BCT_endCoverLaunch;
 	[[{ scriptDone _pending },4] call BCT_waitUntil,"old renewal ended"] call BCT_assertTrue;
 	deleteVehicle _enemy;
@@ -186,6 +241,13 @@ private _noBorrow = {
 } < 0 } },6] call BCT_waitUntil,"old owner dropped all evidence, watches and reservations"] call BCT_assertTrue;
 
 ["dropped"] call _status;
+bcombat_fnc_owner_unwatch_group = CP_unwatch;
+CP_unwatch = nil;
+if (_subordinate) then {
+	[[{ !isNil "CP_caps" },8] call BCT_waitUntil,"both leaders reported their original local cap"] call BCT_assertTrue;
+	if (!isNil "CP_caps") then { [CP_caps,[-1,-1],"neither leader inherited a server cap"] call BCT_assertEqual; };
+};
+CP_caps = nil;
 CP_hcAnswer = nil;
 [[_pairs],{
 	params ["_teams"];

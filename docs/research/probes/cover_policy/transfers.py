@@ -4,6 +4,7 @@ from collections import defaultdict
 import json
 from pathlib import Path
 import re
+import subprocess
 
 from audit import HERE, check
 from read import dump
@@ -15,6 +16,9 @@ def observe(path, digests):
     meta, = [json.loads(x) for x in lines if x.startswith('{"build": ')]
     arm = meta["build"]
     check(meta["revision"] == PINS[arm] and [meta["mod"],meta["pbo"]] == digests[arm], path, "wrong addon")
+    renewal = any(b"bcombat_fnc_cover_replan_schedule = " in subprocess.check_output(
+        ["git", "show", f"{meta['revision']}:addons/main/lib/{file}.sqf"], cwd=HERE)
+                  for file in ("suppression", "task"))
     rep = 1
     acts = defaultdict(dict)
     phases = {}
@@ -38,10 +42,10 @@ def observe(path, digests):
     check(set(phases) == set(verdict) == set(acts) and acts, path, "missing exercise")
     for n, phase in sorted(phases.items()):
         crew = acts[n]
-        check(set(crew) == set(range(6 if arm == "FG" else 4)), path, n, "incomplete original roster")
+        check(set(crew) == set(range(6 if renewal else 4)), path, n, "incomplete original roster")
         for i, (before, turn, point, end) in sorted(crew.items()):
             r = dict(label=path.stem, build=arm, revision=meta["revision"], mission=meta["mission"],
-                     holder=meta.get("holder","leader"), repeat=n, setup=verdict[n], **phase,
+                     holder=meta.get("holder","leader"), serverLimit=meta.get("fps",1000), repeat=n, setup=verdict[n], **phase,
                      actor=i, control=int(i in (2,3,5)), subject=["leader","partner","leader","partner","solo","solo"][i],
                      free=int(before[0]), startCmd=before[1], personal=int(point[0] and point[1]>10),
                      privatePlan=int(point[0]), privateGain=point[1], clean=int(end[0]), endCmd=end[1])
