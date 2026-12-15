@@ -24,6 +24,7 @@ private _tests = [
 	["test_waypointless_movement", "tests\test_waypointless_movement.sqf"],
 	["test_tasks", "tests\test_tasks.sqf"],
 	["test_cover_launch", "tests\test_cover_launch.sqf"],
+	["test_cover_cooldown", "tests\test_cover_cooldown.sqf"],
 	["test_cover_launch_waypoints", "tests\test_cover_launch_waypoints.sqf"],
 	["test_smoke_evidence", "tests\test_smoke_evidence.sqf"],
 	["test_smoke_scores", "tests\test_smoke_scores.sqf"],

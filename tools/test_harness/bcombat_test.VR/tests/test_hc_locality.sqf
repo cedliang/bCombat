@@ -555,12 +555,13 @@ private _untouched = [west, [7100, 1760, 0]] call BCT_spawnUnit;
 [[_untouched] call BCT_waitUnitInit, "transfer control initialized"] call BCT_assertTrue;
 [[_pendingUnit] call BCT_waitUnitInit, "pending cover initialized"] call BCT_assertTrue;
 call BCT_beginCoverLaunch;
+_pendingUnit setVariable ["bcombat_move_to_cover_checktime",1234];
 [[_pendingUnit, "whole", "transfer", {
 	params ["_u", "", "_plan"];
 	_u setVariable ["BCT_coverPaused", canSuspend && { (_plan get "why") == "" }];
 	private _deadline = diag_tickTime + 35;
 	if (canSuspend) then { waitUntil { !local _u || { diag_tickTime >= _deadline } }; };
-}] call BCT_submitCoverLaunch, "pending cover accepted"] call BCT_assertTrue;
+},true] call BCT_submitCoverLaunch, "pending cover accepted"] call BCT_assertTrue;
 [[{ _pendingUnit getVariable ["BCT_coverPaused", false] }, 4, 0.05] call BCT_waitUntil, "cover probe paused before issue"] call BCT_assertTrue;
 private _pendingHandle = (_pendingUnit getVariable ["bcombat_task", []]) param [0, scriptNull];
 [[_pendingUnit, "move"] call bcombat_fnc_owner_holds, "pending cover has no travel claim"] call BCT_assertFalse;
@@ -580,7 +581,8 @@ BCT_pendingTransfer = nil;
 	waitUntil { _actors findIf { !local _x || { !local group _x } || { !(_x getVariable ["bcombat_init_done", false]) } } < 0 || { diag_tickTime >= _deadline } };
 	private _at = diag_frameNo;
 	waitUntil { diag_frameNo > _at + 3 };
-	private _free = local _u && { isNil { _u getVariable "bcombat_owner" } } && { !([_u] call bcombat_fnc_has_task) }
+	private _free = local _u && { isNil { _u getVariable "bcombat_move_to_cover_checktime" } }
+		&& { isNil { _u getVariable "bcombat_owner" } } && { !([_u] call bcombat_fnc_has_task) }
 		&& { !([_u] call bcombat_fnc_hop_active) } && { getForcedSpeed _u == -1 }
 		&& { (["TARGET", "AUTOTARGET", "PATH", "MOVE"] findIf { !(_u checkAIFeature _x) }) < 0 };
 	private _pose = toUpper unitPos _u;
@@ -618,6 +620,8 @@ private _gainProbe = _pendingUnit addEventHandler ["Local", {
 [(group _untouched) setGroupOwner 2, "return transfer control"] call BCT_assertTrue;
 [[{ local _untouched && { local _pendingUnit } && { _pendingUnit getVariable ["bcombat_init_done", false] } }, 15, 0.1] call BCT_waitUntil, "pending cover returned"] call BCT_assertTrue;
 _pendingUnit removeEventHandler ["Local", _gainProbe];
+[_pendingUnit getVariable ["bcombat_move_to_cover_checktime",-1],1234,"round trip kept the prior local stamp only"] call BCT_assertEqual;
+[isNil { _pendingUnit getVariable "bcombat_task" }, "no task revived on return"] call BCT_assertTrue;
 [toUpper unitPos _pendingUnit, "AUTO", "no pending travel posture after round trip"] call BCT_assertEqual;
 [[_pendingUnit, _pendingGroup, _untouched]] call BCT_cleanup;
 

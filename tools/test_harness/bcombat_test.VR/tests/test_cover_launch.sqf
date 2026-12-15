@@ -34,6 +34,7 @@ _units params ["_west","_stop","_lock","_control"];
 	[(group _x) getVariable ["bcombat_cover_blacklist",[]],[],"released reservation"] call BCT_assertEqual;
 	[_x getVariable ["bcombat_stance",""],"","travel stance released"] call BCT_assertEqual;
 } forEach [_west,_stop,_lock];
+[isNil { _control getVariable "bcombat_move_to_cover_checktime" }, "raw cover task spends no dispatch budget"] call BCT_assertTrue;
 [_units] call BCT_cleanup;
 
 // Later window. The task has accepted the order snapshot by the time it probes
@@ -60,7 +61,10 @@ call compile preprocessFileLineNumbers "tests\cover_launch_helpers.sqf";
 call BCT_beginCoverLaunch;
 {
 	_x params ["_u", "_path", "_order"];
-	[[_u, _path, _order] call BCT_submitCoverLaunch, format ["%1 %2 accepted", _path, _order]] call BCT_assertTrue;
+	[[_u, _path, _order, {
+		params ["_man"];
+		[isNil { _man getVariable "bcombat_move_to_cover_checktime" }, "no charge during probe"] call BCT_assertTrue;
+	}, true] call BCT_submitCoverLaunch, format ["%1 %2 accepted", _path, _order]] call BCT_assertTrue;
 } forEach _cases;
 // A hop can run east even while the new command is visible, then move west.
 // Record the furthest excursion, including while the controls are travelling.
@@ -87,6 +91,8 @@ call BCT_endCoverLaunch;
 	diag_log format ["[BCOMBAT_TEST] INFO launch %1, east peak %2 m, final %3 m, cmd %4, travel %5", _msg, _peak toFixed 1, _dx toFixed 1, currentCommand _u, _log];
 	private _cmd = switch (_order) do { case "Move": { "MOVE" }; case "Stop": { "STOP" }; default { ["", "MOVE"] select (_path == "prior") }; };
 	[_u getVariable ["BCT_launchSeen", []], [true, ["", "too far"] select (_path in ["ordinary", "prior"]), _cmd], _msg + " scheduled intervention before issue"] call BCT_assertEqual;
+	[_u getVariable ["bcombat_move_to_cover_checktime",-1], [-1, (_u getVariable "BCT_admittedAt") + 10] select (_order == "control"),
+		_msg + " original deadline only on issue"] call BCT_assertEqual;
 	if (_path == "fallback" || { _order != "control" }) then {
 		[getForcedSpeed _u, [-1, 1.5] select (_path == "fallback"), _msg + " mission speed"] call BCT_assertEqual;
 	};
@@ -169,7 +175,9 @@ bcombat_fnc_hop_start = {
 };
 {
 	_x params ["_u", "_case"];
-	[[_u, "whole", _case, _interrupt] call BCT_submitCoverLaunch, _case + " accepted"] call BCT_assertTrue;
+	_u setVariable ["bcombat_move_to_cover_checktime", 9876];
+	_u setVariable ["bcombat_smoke_grenades_checktime", 7654];
+	[[_u, "whole", _case, _interrupt, true] call BCT_submitCoverLaunch, _case + " accepted"] call BCT_assertTrue;
 } forEach _guards;
 [{
 	_guards findIf {
@@ -187,6 +195,9 @@ call BCT_endCoverLaunch;
 	private _seen = _u getVariable ["BCT_launchSeen", []];
 	private _dx = (getPosATL _u select 0) - 1980;
 	private _spots = (group _u) getVariable ["bcombat_cover_blacklist", []];
+	[_u getVariable "bcombat_move_to_cover_checktime", [9876, (_u getVariable "BCT_admittedAt") + 10] select (_case == "ended"),
+		_case + " preserve old commitment unless hop started"] call BCT_assertEqual;
+	[_u getVariable "bcombat_smoke_grenades_checktime",7654,_case + " preserve smoke budget"] call BCT_assertEqual;
 	[_seen select [0, 2], [true, ""], _case + " planned a short hop"] call BCT_assertEqual;
 	if (_case == "replace") then {
 		[_dx < -3 && { [_u, "move"] call bcombat_fnc_owner_holds } && { count _log == 1 }
@@ -298,16 +309,15 @@ private _wp = (group _next) addWaypoint [[2850,2800,0],0];
 [[{ currentCommand _next == "MOVE" && { (expectedDestination _next param [1,""]) == "LEADER PLANNED" } },5] call BCT_waitUntil,
 	"preemption on an active plan"] call BCT_assertTrue;
 isNil {
-	private _taskId = "bcombat_fnc_task_move_to_cover";
 	private _old = (getPosATL _next) vectorAdd [-19,0,0];
-	[[_next,_taskId,bcombat_task_prio_initiative,[[_old,objNull,0]]] call bcombat_fnc_task_set, "first request pending"] call BCT_assertTrue;
-	[_next,_old,25] call bcombat_fnc_cover_blacklist_add;
+	private _s = [_next,objNull,false,"request",-1,bcombat_task_prio_initiative] call bcombat_fnc_cover_situation;
+	[[_s,[_old,objNull,0,createHashMap]] call bcombat_fnc_cover_dispatch, "move", "first request pending"] call BCT_assertEqual;
 	private _clearPending = bcombat_fnc_task_clear;
 	bcombat_fnc_task_clear = {
 		_this call _clearPending;
 		_wp setWaypointType "SAD";
 	};
-	[[_next,"ordinary","replacement"] call BCT_submitCoverLaunch, "preempt pending request"] call BCT_assertTrue;
+	[[_next,"ordinary","replacement",{},true] call BCT_submitCoverLaunch, "preempt pending request"] call BCT_assertTrue;
 	bcombat_fnc_task_clear = _clearPending;
 	[waypointType _wp,"SAD","mission edit during cleanup"] call BCT_assertEqual;
 	_wp setWaypointType "MOVE";
@@ -317,6 +327,7 @@ isNil {
 [([_next,"abandoned"] call BCT_ownerLastEntry) param [5,""],"waypoint alignment changed","captured unmatched plan after cleanup"] call BCT_assertEqual;
 [[_next,"moving"] call BCT_ownerEntries,[],"neither pending script moved"] call BCT_assertEqual;
 [(group _next) getVariable ["bcombat_cover_blacklist", []],[],"both pending reservations released"] call BCT_assertEqual;
+[isNil { _next getVariable "bcombat_move_to_cover_checktime" }, "same-frame preemption and veto leave no commitment"] call BCT_assertTrue;
 [[_next]] call BCT_cleanup;
 
 // Check the other native first command under a real engine ATTACK. Observe
@@ -363,7 +374,10 @@ if (isNull _actor) then {
 	bcombat_fnc_cover_travel = {
 		private _man = _this select 0;
 		private _via = _this call BCT_beforeTravel;
-		if (isNil { _man getVariable "BCT_firstNative" }) then { _man setVariable ["BCT_firstNative",[_via,canSuspend]]; };
+		if (isNil { _man getVariable "BCT_firstNative" }) then {
+			_man setVariable ["BCT_firstNative",[_via,canSuspend]];
+			[_man getVariable ["bcombat_move_to_cover_checktime",-1],(_man getVariable "BCT_admittedAt") + 10,"moveTo commitment at issue"] call BCT_assertEqual;
+		};
 		_via
 	};
 	// Use the same active command on both attempts. The first loses COVER
@@ -374,14 +388,15 @@ if (isNull _actor) then {
 		[[_u,"move"] call bcombat_fnc_owner_holds, "no early moveTo claim"] call BCT_assertFalse;
 		if (_case == "lock") then { _u disableAI "COVER"; };
 	};
-	[[_actor,"ordinary","lock",_boundary] call BCT_submitCoverLaunch,"admitted pending moveTo"] call BCT_assertTrue;
+	[[_actor,"ordinary","lock",_boundary,true] call BCT_submitCoverLaunch,"admitted pending moveTo"] call BCT_assertTrue;
 	[[{ !([_actor] call bcombat_fnc_has_task) },4] call BCT_waitUntil, "late lock ended launch"] call BCT_assertTrue;
 	[isNil { _actor getVariable "BCT_firstNative" } && { !(_actor checkAIFeature "COVER") }
 		&& { !([_actor,"move"] call bcombat_fnc_owner_holds) } && { (_g getVariable ["bcombat_cover_blacklist",[]]) isEqualTo [] },
 		"late lock blocks moveTo and frees its reservation"] call BCT_assertTrue;
+	[isNil { _actor getVariable "bcombat_move_to_cover_checktime" }, "locked moveTo consumes no deadline"] call BCT_assertTrue;
 	_actor enableAI "COVER";
 	private _x0 = getPosATL _actor select 0;
-	[[_actor,"ordinary","clear",_boundary] call BCT_submitCoverLaunch,"fresh unlocked moveTo"] call BCT_assertTrue;
+	[[_actor,"ordinary","clear",_boundary,true] call BCT_submitCoverLaunch,"fresh unlocked moveTo"] call BCT_assertTrue;
 	[{ (getPosATL _actor select 0) > _x0 + 3 },8] call BCT_waitUntil;
 	bcombat_fnc_cover_travel = BCT_beforeTravel;
 	BCT_beforeTravel = nil;

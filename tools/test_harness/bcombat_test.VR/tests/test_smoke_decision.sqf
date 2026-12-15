@@ -20,24 +20,27 @@ _wall setDir 0;
 [[_u] call BCT_waitUnitInit,"decision fixture ready"] call BCT_assertTrue;
 _u reveal [_v,4];
 sleep 4;
+private _fallbackAt = -1;
+private _setFn = bcombat_fnc_task_set;
+private _chooseFn = bcombat_fnc_cover_choose;
+private _calls = 0;
+private _fireFn = bcombat_fnc_react_return_fire;
+private _reset = {
+	[_u] call bcombat_fnc_task_clear;
+	_u setVariable ["bcombat_suppression_level",100];
+	_u setVariable ["bcombat_move_to_cover_checktime",-99];
+	_u setVariable ["bcombat_smoke_grenades_checktime",-99];
+	_u setVariable ["bcombat_evasive_cover",nil];
+	_calls = 0;
+};
+private _pass = {
+	[_u,_v] call BCB_closePass;
+	_u getVariable ["bcombat_cover_decision",[]]
+};
+private _task = { [_u] call bcombat_fnc_task_get_name };
 isNil {
 	bcombat_debug_enable = true;
-	private _calls = 0;
-	private _fireFn = bcombat_fnc_react_return_fire;
 	bcombat_fnc_react_return_fire = { _calls = _calls + 1; false };
-	private _reset = {
-		[_u] call bcombat_fnc_task_clear;
-		_u setVariable ["bcombat_suppression_level",100];
-		_u setVariable ["bcombat_move_to_cover_checktime",-99];
-		_u setVariable ["bcombat_smoke_grenades_checktime",-99];
-		_u setVariable ["bcombat_evasive_cover",nil];
-		_calls = 0;
-	};
-	private _pass = {
-		[_u,_v] call BCB_closePass;
-		_u getVariable ["bcombat_cover_decision",[]]
-	};
-	private _task = { [_u] call bcombat_fnc_task_get_name };
 	call _reset;
 	private _note = call _pass;
 	[_note select 1,"cover",format ["take protection %1",_note]] call BCT_assertEqual;
@@ -45,7 +48,6 @@ isNil {
 	[_u getVariable "bcombat_smoke_grenades_checktime",-99,"bounded proposal skipped"] call BCT_assertEqual;
 	[_calls,0,"no fire after admission"] call BCT_assertEqual;
 	call _reset;
-	private _setFn = bcombat_fnc_task_set;
 	bcombat_fnc_task_set = { false };
 	call _pass;
 	[call _task,"","rejected move yields"] call BCT_assertEqual;
@@ -95,7 +97,6 @@ isNil {
 		_u enableAI _x;
 		call _reset;
 	} forEach ["PATH","MOVE"];
-	private _chooseFn = bcombat_fnc_cover_choose;
 	// Replay one marginal detour. Only its measured shelter changes, then a
 	// group member takes the slot between ranking and admission.
 	private _poolFn = bcombat_fnc_cover_pool;
@@ -151,18 +152,6 @@ isNil {
 	bcombat_fnc_cover_choose = {
 		private _decision = _this call _chooseFn;
 		(group _u) setVariable ["bcombat_smoke_grenade_time",time];
-		_decision
-	};
-	_note = call _pass;
-	[_note select 1,"smoke","preferred action before losing slot"] call BCT_assertEqual;
-	[call _task,"bcombat_fnc_task_move_to_cover","stored second choice admitted"] call BCT_assertEqual;
-	[_collections,5,"one collection per decision"] call BCT_assertEqual;
-	[_u getVariable "bcombat_move_to_cover_checktime",time+10,"only admitted fallback charges movement"] call BCT_assertEqual;
-	(group _u) setVariable ["bcombat_smoke_grenade_time",nil];
-	call _reset;
-	bcombat_fnc_cover_choose = {
-		private _decision = _this call _chooseFn;
-		(group _u) setVariable ["bcombat_smoke_grenade_time",time];
 		[group _u, ((_decision select 2) select 2) select 0, 5] call bcombat_fnc_cover_blacklist_add;
 		_decision
 	};
@@ -170,16 +159,37 @@ isNil {
 	[_note select 1,"smoke","first choice before double loss"] call BCT_assertEqual;
 	[call _task,"","lost fallback destination must yield"] call BCT_assertEqual;
 	[_calls,0,"no third choice"] call BCT_assertEqual;
-	[_collections,6,"lost fallback does not search again"] call BCT_assertEqual;
+	[_collections,5,"lost fallback does not search again"] call BCT_assertEqual;
 	[_u getVariable "bcombat_move_to_cover_checktime",time,"no movement commitment after lost fallback"] call BCT_assertEqual;
 	(group _u) setVariable ["bcombat_cover_blacklist",nil];
 	(group _u) setVariable ["bcombat_smoke_grenade_time",nil];
+	call _reset;
+	bcombat_fnc_cover_choose = {
+		private _decision = _this call _chooseFn;
+		(group _u) setVariable ["bcombat_smoke_grenade_time",time];
+		_decision
+	};
+	_note = call _pass;
+	[_note select 1,"smoke","preferred action before losing slot"] call BCT_assertEqual;
+	[call _task,"bcombat_fnc_task_move_to_cover","stored second choice admitted"] call BCT_assertEqual;
+	[_collections,6,"one collection per decision"] call BCT_assertEqual;
+	[_u getVariable "bcombat_move_to_cover_checktime",time,"only the probe charged before fallback issue"] call BCT_assertEqual;
+	(group _u) setVariable ["bcombat_smoke_grenade_time",nil];
+	_fallbackAt = time;
 	bcombat_fnc_cover_pool = _poolFn;
 	bcombat_fnc_cover_path_term = _pathFn;
 	bcombat_fnc_cover_situation = _situationFn;
 	bcombat_fnc_may_open_fire = _mayFire;
 	bcombat_fnc_cover_choose = _chooseFn;
+	bcombat_fnc_react_return_fire = _fireFn;
+};
+[[{ ([_u] call bcombat_fnc_cover_issued_move) isNotEqualTo [] || { [_u] call bcombat_fnc_hop_active } }, 4, 0.03] call BCT_waitUntil,
+	"stored fallback started"] call BCT_assertTrue;
+[_u getVariable "bcombat_move_to_cover_checktime",_fallbackAt + 10,"original fallback deadline at first issue"] call BCT_assertEqual;
+isNil {
+	bcombat_fnc_react_return_fire = { _calls = _calls + 1; false };
 	call _reset;
+	private _note = [];
 	private _interpose = "slot";
 	bcombat_fnc_cover_choose = {
 		private _decision = _this call _chooseFn;

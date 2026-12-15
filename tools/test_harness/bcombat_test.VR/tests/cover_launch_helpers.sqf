@@ -34,12 +34,17 @@ BCT_endCoverLaunch = {
 };
 
 BCT_submitCoverLaunch = {
-	params ["_u", "_path", "_order", ["_intervene", {}]];
+	params ["_u", "_path", "_order", ["_intervene", {}], ["_dispatch", false]];
 	private _east = (getPosATL _u) vectorAdd [[19, 8] select (_path in ["whole", "fallback"]), 0, 0];
 	private _trigger = ["request", "incoming fire"] select (_path == "partial");
 	private _ok = false;
 	isNil {
 		_u setVariable ["BCT_launchCase", [_path, _order, _intervene]];
+		if (_dispatch) exitWith {
+			private _s = [_u,objNull,_path == "partial",_trigger,-1,bcombat_task_prio_cover] call bcombat_fnc_cover_situation;
+			_u setVariable ["BCT_admittedAt", time];
+			_ok = ([_s, [_east,objNull,0,createHashMap]] call bcombat_fnc_cover_dispatch) == "move";
+		};
 		_ok = [_u, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_east, objNull, 0], objNull, _trigger]] call bcombat_fnc_task_set;
 		if (_ok) then { [_u, _east, 25] call bcombat_fnc_cover_blacklist_add; };
 	};
