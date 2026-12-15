@@ -123,6 +123,7 @@ bcombat_fnc_owner_release = {
 		_cover deleteAt "hold";
 		_cover deleteAt "routeGroup";
 		_cover deleteAt "routePeer";
+		_cover deleteAt "anchorMove";
 		_cover deleteAt "retained";
 		// A new cover request still on its way keeps its own trigger.
 		if !("movingTo" in _cover) then {
@@ -275,6 +276,9 @@ bcombat_fnc_cover_peer_left = {
 		private _record = _x getVariable "bcombat_owner";
 		if (isNil "_record") then { continue };
 		private _cover = _record get "cover";
+		if ((_cover getOrDefault ["anchorMove",grpNull]) == _group) then {
+			_cover deleteAt "anchorMove";
+		};
 		private _peer = _cover get "routePeer";
 		if (!isNil "_peer" && { (_peer select 1) == _group }
 			&& { _leaver in [_x, _peer select 0, _peer select 4] }) then {
@@ -345,6 +349,15 @@ bcombat_fnc_owner_on_command_changed = {
 							};
 						};
 					} else {
+						// A new MOVE while the other soldier is alone can
+						// change what it means to follow that anchor on release.
+						private _anchor = (_cover getOrDefault ["hold",[]]) param [0,objNull];
+						if (_anchor == (_peer select 0) && { _anchor == leader _grp }
+							&& { (_peer select 1) == _grp } && { count units _grp == 2 }
+							&& { local _anchor } && { currentCommand _anchor == "MOVE" }
+							&& { !([_anchor,"move"] call bcombat_fnc_owner_holds) }) then {
+							_cover set ["anchorMove",_grp];
+						};
 						_cover deleteAt "routePeer";
 					};
 				};
@@ -558,6 +571,7 @@ bcombat_fnc_cover_claim_move = {
 	private _cover = _record get "cover";
 	_cover deleteAt "heldPolicy";
 	_cover deleteAt "routePeer";
+	_cover deleteAt "anchorMove";
 	private _peer = [_unit, _anchor, _priorMove, _sharedRoute] call bcombat_fnc_cover_route_peer;
 	if (_peer isNotEqualTo []) then {
 		_cover set ["routePeer", _peer];
