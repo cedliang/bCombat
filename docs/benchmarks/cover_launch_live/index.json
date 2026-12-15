@@ -1,0 +1,54 @@
+{
+  "baseline": "8098148",
+  "failed_reason": null,
+  "purpose": "Retain contrary and mixed results in the repeated standard launch, route, advance and ATTACK controls",
+  "reference": "docs/plans/cover_launch_integrity.md#waypoint-revision",
+  "runs": [
+    {
+      "baseline_side": "base",
+      "candidate": "3ffd508",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-d65d828b337f",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "7d028f7744a41072e159f5b1e233c61c3fb0dd0e515529e5268b5e26f9ba0480",
+        "plan.json": "f343dc685121ebb3934089e2ac2c0e0409a38cfaf36ad32fe929a75157990b02",
+        "report.md": "278c20aad419cfae6ad2e1c45695fe765b0a696e1c67723cd887eb3f17ac581d",
+        "rows.csv": "3110190f5cecd6a866a7482c9e6c27a24db52eb7b9abb040eb8b595956ebc53b"
+      }
+    },
+    {
+      "baseline_side": "head",
+      "candidate": "3ffd508",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-f0dcea79e20a",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "44c635b38a868f29e33bf2949e3204dbce669f2b0d1e89ec25e3a7514785004f",
+        "plan.json": "f343dc685121ebb3934089e2ac2c0e0409a38cfaf36ad32fe929a75157990b02",
+        "report.md": "6bfa4796ad21e0617b4774327c34e7a8ac79216c9af96308df464dd34e688241",
+        "rows.csv": "ddf8deb1006762871e7129141dd38e7a2285b39bdae105790f9671bca783c446"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "8098148",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-33d3902376d4",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "24bce25a2cbbc5a132dbb8d8cbfa97dccb907ce758a8b2f929cea870b98723a5",
+        "plan.json": "f343dc685121ebb3934089e2ac2c0e0409a38cfaf36ad32fe929a75157990b02",
+        "report.md": "fd0c616ac4ea89f84385df414ab8b7caafa7ef5229d2632526c11983acef7e2a",
+        "rows.csv": "0abe6c9e62fab63a4a7994447daf3e5a5c6c9285123ef71b82fcd19525b74310"
+      }
+    }
+  ],
+  "version": 1
+}

@@ -1,0 +1,84 @@
+{
+  "baseline": "1b5a9fc",
+  "failed_reason": null,
+  "purpose": "Isolate the return check on imposed changes and independent incoming reactions in pairs and trios",
+  "reference": "docs/plans/cover_launch_integrity.md#waypoint-revision",
+  "runs": [
+    {
+      "baseline_side": "base",
+      "candidate": "3ffd508",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-6795d08afda2",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "e81dab720ca7119d9e5cd76de9e97ac736f2a7134ae23c356f1db9441eb04129",
+        "plan.json": "96d7bab8c5ce6f3fbd62e7fdd953f858d52eca6a9f4d7e4a8be2ab97982e545d",
+        "report.md": "1748fd95b977ccb4886166b119f95a2e4f3a3281a899177f0908debbf3b384de",
+        "rows.csv": "afdfba7e2143199959b2bf42179412b43c422198eed088d5a79129638d13b4e8"
+      }
+    },
+    {
+      "baseline_side": "head",
+      "candidate": "3ffd508",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-a8a4a20e1b39",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "16f5197e7d909752b43fae39e15d0b132431f1140466594c20d58ce88a1adda2",
+        "plan.json": "96d7bab8c5ce6f3fbd62e7fdd953f858d52eca6a9f4d7e4a8be2ab97982e545d",
+        "report.md": "70379b056ecc7f6a46602016c7650a155ebb33caef0b6099ca9d1c71bb59a250",
+        "rows.csv": "1bfa59258045e100324fd7b69c26349014aa3e25dbad22961aae57432614eea9"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "3ffd508",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-ef6a17df0cb3",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "9a8b516f0cfc58680aec4aa660afc9971dd96f7e66125597b06c121518fe6701",
+        "plan.json": "6fb1ea6f930090a2ea8fca2d6a105b860ca8d5098fe7e48957fb3577c51ba879",
+        "report.md": "5cc4bc57c3c4e2f85b61aa221df20f0b6f3240cbdebe9028a1de6831f89888df",
+        "rows.csv": "f6749da638da94d249862e2cd423c2eb84d53c2bdb481d71b6b8b9da2660d0d8"
+      }
+    },
+    {
+      "baseline_side": "head",
+      "candidate": "3ffd508",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-b4080df6d0ce",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "1bf3bce5f62c1b793fd1e3afa21322389d48561349aefba053e579627c92312c",
+        "plan.json": "6fb1ea6f930090a2ea8fca2d6a105b860ca8d5098fe7e48957fb3577c51ba879",
+        "report.md": "21d6e33cae45d5fd27b03371f6c02a9db79e73c7f2d6424c3c4173653dd32a91",
+        "rows.csv": "b1c5fb0baf945b70adab15665e9014c2c3d9d65c6a0c749c11e77f4832cb24c0"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "1b5a9fc",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-d281a89250e8",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "4721919c84fcea63f27ce90b80d0fccd52a0bb750bed862f1237cfb1bde7aed8",
+        "plan.json": "96d7bab8c5ce6f3fbd62e7fdd953f858d52eca6a9f4d7e4a8be2ab97982e545d",
+        "report.md": "7a7b142b3de0ee2aca0d8516f655a72c690a2c420e960311f6d330e6f559c288",
+        "rows.csv": "9c60e121f23fe2ffbae1c2a5cbdf3bae04b0eff212ebac4c77c6a88131d4b48d"
+      }
+    }
+  ],
+  "version": 1
+}

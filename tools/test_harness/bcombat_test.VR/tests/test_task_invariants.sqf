@@ -348,7 +348,11 @@ _cleanupUnits append [_l7Ldr, _l7Sub, _l7Grp];
 { [_x, 8] call BCT_waitUnitInit; } forEach [_l7Ldr, _l7Sub];
 
 _l7Sub doMove [0, 0, 0];
-[{ currentCommand _l7Sub == "MOVE" }, 2, 0.05] call BCT_waitUntil;
+// MOVE appears one frame before the plan. Exercise the actual zero point,
+// since a change from DoNotPlan during dispatch now cancels a launch.
+[[{
+	currentCommand _l7Sub == "MOVE" && { ((expectedDestination _l7Sub) select [0,2]) isEqualTo [[0,0,0], "LEADER PLANNED"] }
+}, 2, 0.05] call BCT_waitUntil, "Lead7: the zero-destination Move should be planned before dispatch"] call BCT_assertTrue;
 private _l7Started = [_l7Sub, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[[7440, 5000, 0], objNull, 2]]] call bcombat_fnc_task_set;
 [_l7Started, "Lead7: task_move_to_cover should dispatch"] call BCT_assertTrue;
 private _l7HandoffReady = [{ [_l7Sub, "move"] call bcombat_fnc_owner_holds }, 3, 0.05] call BCT_waitUntil;

@@ -546,6 +546,85 @@ bcombat_player_positions_until = -1;
 bcombat_allow_lof_safety = _savedLofSafety;
 publicVariable "bcombat_allow_lof_safety";
 
+// Transfer after the cover route check but before the first stride. Hold only
+// this scheduled probe open until Local cancels the pending task.
+call compile preprocessFileLineNumbers "tests\cover_launch_helpers.sqf";
+private _pendingUnit = [west, [7100, 1610, 0]] call BCT_spawnUnit;
+private _pendingGroup = group _pendingUnit;
+private _untouched = [west, [7100, 1760, 0]] call BCT_spawnUnit;
+[[_untouched] call BCT_waitUnitInit, "transfer control initialized"] call BCT_assertTrue;
+[[_pendingUnit] call BCT_waitUnitInit, "pending cover initialized"] call BCT_assertTrue;
+call BCT_beginCoverLaunch;
+_pendingUnit setVariable ["bcombat_move_to_cover_checktime",1234];
+[[_pendingUnit, "whole", "transfer", {
+	params ["_u", "", "_plan"];
+	_u setVariable ["BCT_coverPaused", canSuspend && { (_plan get "why") == "" }];
+	private _deadline = diag_tickTime + 35;
+	if (canSuspend) then { waitUntil { !local _u || { diag_tickTime >= _deadline } }; };
+},true] call BCT_submitCoverLaunch, "pending cover accepted"] call BCT_assertTrue;
+[[{ _pendingUnit getVariable ["BCT_coverPaused", false] }, 4, 0.05] call BCT_waitUntil, "cover probe paused before issue"] call BCT_assertTrue;
+private _pendingHandle = (_pendingUnit getVariable ["bcombat_task", []]) param [0, scriptNull];
+[[_pendingUnit, "move"] call bcombat_fnc_owner_holds, "pending cover has no travel claim"] call BCT_assertFalse;
+[_pendingGroup setGroupOwner _hcOwner, "transfer pending cover to HC1"] call BCT_assertTrue;
+[(group _untouched) setGroupOwner _hcOwner, "transfer control to HC1"] call BCT_assertTrue;
+[[{ !local _pendingUnit && { owner _pendingUnit == _hcOwner } && { scriptDone _pendingHandle } }, 30, 0.05] call BCT_waitUntil, "old pending script ended on transfer"] call BCT_assertTrue;
+call BCT_endCoverLaunch;
+[_pendingGroup getVariable ["bcombat_cover_blacklist", []], [], "reservation cleared on transfer"] call BCT_assertEqual;
+{
+	[isNil { _pendingUnit getVariable _x }, "server cleared " + _x] call BCT_assertTrue;
+} forEach ["bcombat_task", "bcombat_owner", "bcombat_stance", "bcombat_task_ai_state", "bcombat_hop_ai_state", "bcombat_hop"];
+BCT_pendingTransfer = nil;
+[[_pendingUnit, _untouched], {
+	params ["_u", "_control"];
+	private _actors = [_u, _control];
+	private _deadline = diag_tickTime + 10;
+	waitUntil { _actors findIf { !local _x || { !local group _x } || { !(_x getVariable ["bcombat_init_done", false]) } } < 0 || { diag_tickTime >= _deadline } };
+	private _at = diag_frameNo;
+	waitUntil { diag_frameNo > _at + 3 };
+	private _free = local _u && { isNil { _u getVariable "bcombat_move_to_cover_checktime" } }
+		&& { isNil { _u getVariable "bcombat_owner" } } && { !([_u] call bcombat_fnc_has_task) }
+		&& { !([_u] call bcombat_fnc_hop_active) } && { getForcedSpeed _u == -1 }
+		&& { (["TARGET", "AUTOTARGET", "PATH", "MOVE"] findIf { !(_u checkAIFeature _x) }) < 0 };
+	private _pose = toUpper unitPos _u;
+	private _sample = { _actors apply { [local _x, local group _x, getPosATL _x, currentCommand _x, expectedDestination _x] } };
+	private _before = call _sample;
+	{ if (local _x) then { _x doMove ((getPosATL _x) vectorAdd [-50, 0, 0]); }; } forEach _actors;
+	private _issued = call _sample;
+	_deadline = diag_tickTime + 12;
+	waitUntil { _actors findIf { (getPosATL _x select 0) >= 7097 } < 0 || { diag_tickTime >= _deadline } };
+	BCT_pendingTransfer = [_free, _actors findIf { (getPosATL _x select 0) >= 7097 } < 0, _pose, _before, _issued, call _sample];
+	publicVariableServer "BCT_pendingTransfer";
+}] remoteExec ["spawn", _hcOwner];
+[[{ !isNil "BCT_pendingTransfer" }, 25, 0.1] call BCT_waitUntil, "HC1 reported pending cover transfer"] call BCT_assertTrue;
+if (!isNil "BCT_pendingTransfer") then {
+	diag_log format ["[BCOMBAT_TEST] INFO pending cover and untouched control on HC1 %1", BCT_pendingTransfer];
+	[BCT_pendingTransfer select [0, 3], [true, true, "AUTO"], "HC1 had no stale launch and both units progressed west"] call BCT_assertEqual;
+};
+BCT_pendingTransfer = nil;
+// A Local callback can see the unit before its group has caught up. Even
+// an otherwise eligible actor must decline new work during that interval.
+private _gainProbe = _pendingUnit addEventHandler ["Local", {
+	params ["_u", "_here"];
+	if (!_here || { local group _u }) exitWith {};
+	// The class Local handler can still be waiting. Run normal unit setup
+	// first so its initialization guard cannot mask a missing group check.
+	if !(_u getVariable ["bcombat_init_done",false]) then { [_u] call bcombat_fnc_unit_setup_local; };
+	private _spot = (getPosATL _u) vectorAdd [19,0,0];
+	private _eligible = [_u] call bcombat_fnc_is_ai_unit && { [_u,_spot] call bcombat_fnc_can_move_to_cover };
+	private _ok = [_u,"bcombat_fnc_task_move_to_cover",bcombat_task_prio_cover,[[_spot,objNull,0]]] call bcombat_fnc_task_set;
+	diag_log format ["[BCOMBAT_TEST] INFO cover transfer unit ahead of group, eligible %1 admitted %2", _eligible, _ok];
+	[_eligible, "unit ready before group locality"] call BCT_assertTrue;
+	[_ok, "no admission before group locality"] call BCT_assertFalse;
+}];
+[_pendingGroup setGroupOwner 2, "return pending cover to server"] call BCT_assertTrue;
+[(group _untouched) setGroupOwner 2, "return transfer control"] call BCT_assertTrue;
+[[{ local _untouched && { local _pendingUnit } && { _pendingUnit getVariable ["bcombat_init_done", false] } }, 15, 0.1] call BCT_waitUntil, "pending cover returned"] call BCT_assertTrue;
+_pendingUnit removeEventHandler ["Local", _gainProbe];
+[_pendingUnit getVariable ["bcombat_move_to_cover_checktime",-1],1234,"round trip kept the prior local stamp only"] call BCT_assertEqual;
+[isNil { _pendingUnit getVariable "bcombat_task" }, "no task revived on return"] call BCT_assertTrue;
+[toUpper unitPos _pendingUnit, "AUTO", "no pending travel posture after round trip"] call BCT_assertEqual;
+[[_pendingUnit, _pendingGroup, _untouched]] call BCT_cleanup;
+
 // Ownership: a cover move and a cover hold handed to HC1 mid-way. The departing machine must drop its owner record
 // without commands. HC1 starts with no record, so what it does with the engine's command is recorded, not
 // asserted: a STOP that HC1 keeps indefinitely would be a defect for its own commit.

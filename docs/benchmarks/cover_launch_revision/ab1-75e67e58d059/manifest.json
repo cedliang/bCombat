@@ -1,0 +1,123 @@
+{
+  "files": {
+    "plan.json": "387e35f3323eef50d30d6c2e86352114d26cf3628c8db0671455e84be8552fe1",
+    "report.md": "7336649d018661dac80d804b896302552eb2bfcdfcb8f6e9096420060050d6fa",
+    "rows.csv": "7a9c5715604cb28bd28fd7da53523ee6f9414450dc99f533f63a559f65b4c8c4"
+  },
+  "metadata": {
+    "builds": {
+      "base": {
+        "mod_sha256": "f1cdac7e56e50d3cb5d65c3c027e16432aace5b7460d14e6475e1a697586e782",
+        "mode": "cached",
+        "pbo_sha256": "264bf29b3c634d491ef93eee121639b202a9a6ed1c8b65497b909855d03d3230",
+        "revision": "23b407c0533b89c8ca6e15c3facfe11c5a8486ce"
+      },
+      "head": {
+        "mod_sha256": "49d6095a3b7f884ca18ae7a61e6735dd0260a6f27027844f8ff965475b76b8b9",
+        "mode": "cached",
+        "pbo_sha256": "0226fb0c4e38d505040cdabe5f84d5d4d9ee98314f828f79746d151c8203d06b",
+        "revision": "3ffd508d5472958ef3d60026beced0287fd9c0f5"
+      }
+    },
+    "checkout": {
+      "dirty": false,
+      "revision": "3ffd508d5472958ef3d60026beced0287fd9c0f5"
+    },
+    "environment": {
+      "arma": [
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089"
+      ],
+      "cba": [
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124"
+      ],
+      "hemtt": "1.22.0",
+      "python": "3.14.10"
+    },
+    "mission_sha256": "af3f5aaa4b04f78bfad65ace280bc0ef11aa464a5f4f4af21ff12c13737901a2",
+    "options": {
+      "jobs": 8,
+      "no_build": false,
+      "repeat": 4,
+      "timeout": 1400,
+      "workers": 8
+    },
+    "scenarios": {
+      "bench_cover_launch/launch_clear": {
+        "seconds": 8,
+        "trials": 4
+      },
+      "bench_cover_launch/launch_move": {
+        "seconds": 8,
+        "trials": 4
+      },
+      "bench_cover_launch/launch_stop": {
+        "seconds": 8,
+        "trials": 4
+      },
+      "bench_cover_waypoint/return_shelter": {
+        "seconds": 45,
+        "trials": 9
+      },
+      "bench_cover_waypoint/route_edit": {
+        "seconds": 35,
+        "trials": 8
+      },
+      "bench_cover_waypoint/route_hops": {
+        "seconds": 35,
+        "trials": 6
+      },
+      "bench_cover_waypoint/route_pending": {
+        "seconds": 35,
+        "trials": 8
+      },
+      "bench_cover_waypoint/route_returns": {
+        "seconds": 35,
+        "trials": 9
+      },
+      "bench_cover_waypoint/route_roles": {
+        "seconds": 35,
+        "trials": 6
+      },
+      "bench_cover_waypoint/route_shelter": {
+        "seconds": 45,
+        "trials": 8
+      },
+      "bench_cover_waypoint/route_unchanged": {
+        "seconds": 35,
+        "trials": 8
+      },
+      "bench_launch_reaction/refusal_path": {
+        "seconds": 34,
+        "trials": 8
+      },
+      "bench_launch_reaction/refusal_waypoint": {
+        "seconds": 34,
+        "trials": 8
+      }
+    },
+    "server_cfg_sha256": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+    "table_sum": "neumaier-v1",
+    "worker_pbos": [
+      "66b28ae57254aa2305b12685b61cd6314496c09ea9574bb818a1847908a2ce95",
+      "66b28ae57254aa2305b12685b61cd6314496c09ea9574bb818a1847908a2ce95",
+      "66b28ae57254aa2305b12685b61cd6314496c09ea9574bb818a1847908a2ce95",
+      "66b28ae57254aa2305b12685b61cd6314496c09ea9574bb818a1847908a2ce95"
+    ]
+  },
+  "run_id": "ab1-75e67e58d059",
+  "version": 1
+}

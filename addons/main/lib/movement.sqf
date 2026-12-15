@@ -344,7 +344,7 @@ bcombat_fnc_player_order_free = {
 };
 
 bcombat_fnc_can_move_to_cover = {
-	params ["_unit", ["_pos", []]];
+	params ["_unit", ["_pos", []], ["_waypoint", []]];
 
 	if !(
 		bcombat_allow_cover
@@ -359,7 +359,8 @@ bcombat_fnc_can_move_to_cover = {
 		_playerOrderFree || { [_unit, "move"] call bcombat_fnc_owner_holds }
 	};
 
-	((group _unit) call bcombat_fnc_group_get_waypoint) params ["_wpPos", "_radius", "_type", "_done"];
+	if (_waypoint isEqualTo []) then { _waypoint = group _unit call bcombat_fnc_group_get_waypoint; };
+	_waypoint params ["_wpPos", "_radius", "_type", "_done"];
 	if (_done) exitWith { true };
 	if (_type in ["MOVE", "SAD", "DESTROY"]) exitWith { true };
 

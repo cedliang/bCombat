@@ -11,12 +11,14 @@ _halted = [{ ([_grp] call bcombat_fnc_group_halt_state) select 0 }, 10, 0.2] cal
 // walked at 2.2 m/s in the full suite, where this case followed another test's fight with no guard cases between).
 private _still = [{ currentCommand _sub == "" && { vectorMagnitude (velocity _sub) < 0.2 } }, 15, 0.2] call BCT_waitUntil;
 [_still, format ["M1 fixture: the member should stand still (command %1, %2 m/s)", currentCommand _sub, (vectorMagnitude velocity _sub) toFixed 1]] call BCT_assertTrue;
+_sub setVariable ["bcombat_move_to_cover_checktime", 1234];
 private _moved = [] call _try;
 [_moved, "move", "M1: a halted member in the open should take cover near its slot"] call BCT_assertEqual;
 private _req = [_sub, "requested"] call BCT_ownerLastEntry;
 [_req param [3, ""], "halt", "M1: the request should name the halt trigger"] call BCT_assertEqual;
 private _held = [{ ([_sub, "holding"] call BCT_ownerLastEntry) isNotEqualTo [] && { [_sub, "move"] call bcombat_fnc_owner_holds } }, 15, 0.1] call BCT_waitUntil;
 [_held, format ["M1: the member should hold at its cover (last entry %1)", [_sub] call BCT_ownerLastEntry]] call BCT_assertTrue;
+[_sub getVariable "bcombat_move_to_cover_checktime",1234,"halt leaves the reactive deadline alone"] call BCT_assertEqual;
 // The destination is in the wall's lee. The soldier itself may stop up to 1 m short of it, at the edge of the lee:
 // task_move_to_cover's arrival tolerance, a known cover-hold lead, not the halt posture's choice.
 private _dest = ([_sub] call bcombat_fnc_cover_hold) param [1, []];

@@ -1,8 +1,8 @@
 # bCombat decision roadmap
 
-**Active roadmap · 15 December 2026 · [v1.26](../changelog.txt) · P2 merged in `be6872d`**
+**Active roadmap · 16 December 2026 · [v1.26](../changelog.txt) · P2 merged in `be6872d`**
 
-**Next, protect late orders at [cover launch](#cover-launch).** The cooldown follow-up is in progress. The [ATTACK travel](research/attack_launch.md) and [reachable cover](research/reachable_cover.md) studies are complete. Review them with the launch handoff before choosing the playtest build. The [P3 contact experiment](#p3) follows the launch decision.
+**[Cover launch](#cover-launch) is merged and awaits human playtesting.** Review the handoff alongside [ATTACK travel](research/attack_launch.md) and [reachable cover](research/reachable_cover.md) before choosing the playtest build. The [P3 contact experiment](#p3) follows the launch decision.
 
 The maintainer playtested and approved both the combined smoke and Direct Cover Hops work and the later perception and movement changes. Preserve the soldier's ability to act promptly, remain protected when that is useful and follow a changed mission route. A pause alone is a poor measure of failure.
 
@@ -10,7 +10,7 @@ The maintainer playtested and approved both the combined smoke and Direct Cover 
 | --- | --- | --- |
 | [P1](#p1) | Smoke, move now or carry on | Released in v1.26 |
 | [P2](#p2) | What evidence still justifies action after contact changes | Released in v1.26 |
-| [Cover launch](#cover-launch) | Does the soldier still have permission to start moving? | Next · revision held, cooldown follow-up in progress |
+| [Cover launch](#cover-launch) | Does the soldier still have permission to start moving? | Merged · playtest pending |
 | [P3](#p3) | Which contact offers a useful response | Planned · test real overlaps first |
 | [Reachable cover](#reachable-cover) | Which route can deliver the promised protection? | v1.26 study complete · gameplay decision deferred |
 | [P4](#p4) | What to do during a halt or lull | Recheck after contact and cover work |
@@ -100,7 +100,8 @@ The [first-contact confirmation](research/cover_freeze.md#confirmation-on-the-pl
 
 **Protect orders issued after validation and before the first movement command.** In the [captured scheduling gap](plans/perceived_evidence/movement.md#a-real-order-can-also-arrive-too-late-for-the-first-check), ordinary travel overwrote 10/10 Moves and 2/2 Stops. Hops physically reached the old area in 19/19 and 6/6 cases respectively. These are conditional reproductions. They say little about frequency.
 
-The [movement authority study](research/movement_authority.md) found that candidate `23b407c` blocked all 40 selected starts over visible conflicting orders. An edited waypoint can appear while the old movement plan is still visible. The candidate then treated the old destination as a personal order and missed the next turn in 6/6 cases on each owner. The [waypoint revision](workpad/cover_launch.md#waypoint-revision-handoff) is held separately while the worker tests the cost of a refused start. Keep the final permission check for both native travel and hops. Retain normal launch, locks, cancellation, HC transfer and later obedience as controls.
+The [movement authority study](research/movement_authority.md) found that `23b407c` blocked 40/40 selected late starts but missed the next turn in 6/6 cases per owner when a waypoint edit preceded replanning. The [waypoint revision](plans/cover_launch_integrity.md#waypoint-revision) keeps the final check through native travel and hops. It declines a pending detour if the same plan gains or loses its MOVE waypoint match, or a still-matching point now calls for a different return. It kept the second turn in controlled comparisons at the cost of real shelter. The [separate cooldown correction](plans/cover_launch_integrity.md#cooldown-correction) restored protection after refusal but also exposed missed later turns on isolated leaders and repeated interruptions under recurring conflicts. See the [combined human checks](plans/cover_launch_integrity.md#combined-human-checks).
+
 
 The [uninterrupted ATTACK comparison](research/attack_launch.md) tested v1.26 against `23b407c`. The primary replication did not reproduce the historical arrival loss. Its cause remains open. Preserve the [stationary control](research/attack_launch.md#the-stationary-warning), [live encounters](research/attack_launch.md#does-it-show-up-in-ordinary-encounters) and [verification exceptions](research/attack_launch.md#validation) when reviewing the eventual candidate.
 

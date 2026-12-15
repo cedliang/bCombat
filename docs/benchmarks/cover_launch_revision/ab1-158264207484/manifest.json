@@ -1,0 +1,70 @@
+{
+  "files": {
+    "plan.json": "7e54f094737f2f7d701c04661480806c6939936b223fb63a61410456d62cbc45",
+    "report.md": "9d966a2d9f35df38e352414c0153c3add960146a33e1c965e51577ff9f3acfd5",
+    "rows.csv": "61a909395c227c987c919347e8256d570d96b71c0fa0526b368c5f11a5ee273b"
+  },
+  "metadata": {
+    "builds": {
+      "base": {
+        "mod_sha256": "f1cdac7e56e50d3cb5d65c3c027e16432aace5b7460d14e6475e1a697586e782",
+        "mode": "cached",
+        "pbo_sha256": "264bf29b3c634d491ef93eee121639b202a9a6ed1c8b65497b909855d03d3230",
+        "revision": "23b407c0533b89c8ca6e15c3facfe11c5a8486ce"
+      },
+      "head": {
+        "mod_sha256": "f1cdac7e56e50d3cb5d65c3c027e16432aace5b7460d14e6475e1a697586e782",
+        "mode": "cached",
+        "pbo_sha256": "264bf29b3c634d491ef93eee121639b202a9a6ed1c8b65497b909855d03d3230",
+        "revision": "23b407c0533b89c8ca6e15c3facfe11c5a8486ce"
+      }
+    },
+    "checkout": {
+      "dirty": false,
+      "revision": "3ffd508d5472958ef3d60026beced0287fd9c0f5"
+    },
+    "environment": {
+      "arma": [
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089"
+      ],
+      "cba": [
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124"
+      ],
+      "hemtt": "1.22.0",
+      "python": "3.14.10"
+    },
+    "mission_sha256": "af3f5aaa4b04f78bfad65ace280bc0ef11aa464a5f4f4af21ff12c13737901a2",
+    "options": {
+      "jobs": 6,
+      "no_build": false,
+      "repeat": 3,
+      "timeout": 600,
+      "workers": 6
+    },
+    "scenarios": {
+      "bench_advance/advance_limited": {
+        "seconds": 75,
+        "trials": 2
+      }
+    },
+    "server_cfg_sha256": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+    "table_sum": "neumaier-v1",
+    "worker_pbos": [
+      "be73143818b98137e89c826d05053d7830d100f3ca42870f758fc4aa8c514250",
+      "be73143818b98137e89c826d05053d7830d100f3ca42870f758fc4aa8c514250",
+      "be73143818b98137e89c826d05053d7830d100f3ca42870f758fc4aa8c514250"
+    ]
+  },
+  "run_id": "ab1-158264207484",
+  "version": 1
+}

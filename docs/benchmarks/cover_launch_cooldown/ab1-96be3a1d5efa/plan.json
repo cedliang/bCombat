@@ -1,0 +1,36 @@
+[
+  {
+    "bench_launch_reaction/refusal_path": 4,
+    "bench_launch_reaction/refusal_budget": 4,
+    "bench_launch_repeat/repeat_engagement": 3,
+    "bench_launch_repeat/renewed_route": 1,
+    "bench_launch_repeat/renewed_isolated": 2
+  },
+  {
+    "bench_launch_reaction/refusal_waypoint": 4,
+    "bench_launch_repeat/repeat_engagement": 4,
+    "bench_launch_repeat/renewed_route": 2,
+    "bench_launch_repeat/renewed_isolated": 3
+  },
+  {
+    "bench_launch_reaction/refusal_path": 3,
+    "bench_launch_reaction/refusal_waypoint": 3,
+    "bench_launch_reaction/refusal_budget": 3,
+    "bench_launch_repeat/renewed_route": 3,
+    "bench_launch_repeat/renewed_isolated": 4
+  },
+  {
+    "bench_launch_reaction/refusal_path": 1,
+    "bench_launch_reaction/refusal_waypoint": 1,
+    "bench_launch_reaction/refusal_budget": 1,
+    "bench_launch_repeat/repeat_engagement": 1,
+    "bench_launch_repeat/renewed_route": 4
+  },
+  {
+    "bench_launch_reaction/refusal_path": 2,
+    "bench_launch_reaction/refusal_waypoint": 2,
+    "bench_launch_reaction/refusal_budget": 2,
+    "bench_launch_repeat/repeat_engagement": 2,
+    "bench_launch_repeat/renewed_isolated": 1
+  }
+]

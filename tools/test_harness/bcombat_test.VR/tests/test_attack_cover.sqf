@@ -336,6 +336,7 @@ if (count _tAttackers >= 1) then {
 	// The 10 s outdoor deadline minus 9.5: the move runs out of time half a second in.
 	bcombat_cover_attack_extra_time = -9.5;
 	_t setVariable ["bcombat_owner_log", []];
+	_t setVariable ["bcombat_move_to_cover_checktime",time + 10];
 	[[_t, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_tDest, objNull, 2, createHashMap], _kEnemy, "request"]] call bcombat_fnc_task_set, "K5 the cover task should start"] call BCT_assertTrue;
 	private _tEnded = [{ [_t, "abandoned"] call _logHas }, 5, 0.05] call BCT_waitUntil;
 	private _tWhen = time;

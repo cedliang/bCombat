@@ -13,12 +13,12 @@ private _posed = [{
 [_posed, "Moving formation still required after crouch"] call BCT_assertTrue;
 private _moved = "";
 private _dest = [];
+private _deadline = time + 20;
 private _before = getForcedSpeed _sub;
 isNil {
 	_sub setPosATL _slot;
 	_sub setVariable ["bcombat_owner_log", []];
-	_sub setVariable ["bcombat_move_to_cover_checktime", time + 20];
-	private _deadline = _sub getVariable "bcombat_move_to_cover_checktime";
+	_sub setVariable ["bcombat_move_to_cover_checktime", _deadline];
 	[[_sub, _enemy] call bcombat_fnc_contact_try, "", "Opt-out makes no search"] call BCT_assertEqual;
 	bcombat_allow_contact_cover = true;
 	// Same wall, same clear standing peek. It cannot also shield a standing body.
@@ -44,8 +44,11 @@ if (_moved == "move") then {
 	// The protected low destination is the best response to fire from the same bearing.
 	isNil {
 		private _handle = (_sub getVariable ["bcombat_task", []]) param [0,scriptNull];
+		[_sub getVariable "bcombat_move_to_cover_checktime", _deadline, "contact issue leaves prior commitment alone"] call BCT_assertEqual;
 		_sub setVariable ["bcombat_move_to_cover_checktime", -10];
 		private _answer = [_sub, _enemy, true, true, [], "hit"] call bcombat_fnc_evasive_cover;
+		_deadline = time + 10;
+		[_sub getVariable "bcombat_move_to_cover_checktime", _deadline, "issued adoption commits immediately"] call BCT_assertEqual;
 		[_answer, "continue", format ["Reconsider the live destination %1", _sub getVariable ["bcombat_cover_decision", []]]] call BCT_assertEqual;
 		[((_sub getVariable ["bcombat_task", []]) param [0,scriptNull]) isEqualTo _handle, "Continue must keep the task"] call BCT_assertTrue;
 		[(_sub getVariable "bcombat_task") select 2, bcombat_task_prio_cover, "Continue must promote the live task"] call BCT_assertEqual;
@@ -54,6 +57,7 @@ if (_moved == "move") then {
 		bcombat_allow_contact_cover = false;
 	};
 	private _done = [{ !([_sub] call bcombat_fnc_has_task) }, 13, 0.1] call BCT_waitUntil;
+	[_sub getVariable "bcombat_move_to_cover_checktime", _deadline, "arrival does not re-charge adoption"] call BCT_assertEqual;
 	private _entries = [_sub] call BCT_ownerEntries;
 	[_done && { _entries findIf { (_x select 2) == "holding" } >= 0 }, format ["Arrival should lead to an ordinary hold %1 dest=%2 pos=%3", _entries,_dest,getPosATL _sub]] call BCT_assertTrue;
 	[{ (_x select 2) == "requested" } count _entries, 1, "One move per commitment"] call BCT_assertEqual;

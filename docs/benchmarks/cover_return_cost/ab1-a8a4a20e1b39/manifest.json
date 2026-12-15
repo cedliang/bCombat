@@ -1,0 +1,99 @@
+{
+  "files": {
+    "plan.json": "96d7bab8c5ce6f3fbd62e7fdd953f858d52eca6a9f4d7e4a8be2ab97982e545d",
+    "report.md": "70379b056ecc7f6a46602016c7650a155ebb33caef0b6099ca9d1c71bb59a250",
+    "rows.csv": "1bfa59258045e100324fd7b69c26349014aa3e25dbad22961aae57432614eea9"
+  },
+  "metadata": {
+    "builds": {
+      "base": {
+        "mod_sha256": "49d6095a3b7f884ca18ae7a61e6735dd0260a6f27027844f8ff965475b76b8b9",
+        "mode": "cached",
+        "pbo_sha256": "0226fb0c4e38d505040cdabe5f84d5d4d9ee98314f828f79746d151c8203d06b",
+        "revision": "3ffd508d5472958ef3d60026beced0287fd9c0f5"
+      },
+      "head": {
+        "mod_sha256": "d011cc0ebbd8cc269290b323e753488223375412b04a85153e15e83990de82d2",
+        "mode": "cached",
+        "pbo_sha256": "742cea644f961b8040b15ebc2b341bd4cf5586062da320d5fb81fe615abf91b8",
+        "revision": "1b5a9fc4bde4624fe200bbdf0ecdecdfde425a5e"
+      }
+    },
+    "checkout": {
+      "dirty": false,
+      "revision": "3ffd508d5472958ef3d60026beced0287fd9c0f5"
+    },
+    "environment": {
+      "arma": [
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089"
+      ],
+      "cba": [
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124"
+      ],
+      "hemtt": "1.22.0",
+      "python": "3.14.10"
+    },
+    "mission_sha256": "af3f5aaa4b04f78bfad65ace280bc0ef11aa464a5f4f4af21ff12c13737901a2",
+    "options": {
+      "jobs": 4,
+      "no_build": false,
+      "repeat": 8,
+      "timeout": 600,
+      "workers": 4
+    },
+    "scenarios": {
+      "bench_cover_waypoint/return_shelter": {
+        "seconds": 45,
+        "trials": 9
+      },
+      "bench_cover_waypoint/route_returns": {
+        "seconds": 35,
+        "trials": 9
+      }
+    },
+    "server_cfg_sha256": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+    "table_sum": "neumaier-v1",
+    "worker_pbos": [
+      "291f30663bec5043d36738d0de52c8f1578946d19591dcc7e83f92213f59c4e5",
+      "291f30663bec5043d36738d0de52c8f1578946d19591dcc7e83f92213f59c4e5",
+      "291f30663bec5043d36738d0de52c8f1578946d19591dcc7e83f92213f59c4e5",
+      "291f30663bec5043d36738d0de52c8f1578946d19591dcc7e83f92213f59c4e5",
+      "291f30663bec5043d36738d0de52c8f1578946d19591dcc7e83f92213f59c4e5",
+      "291f30663bec5043d36738d0de52c8f1578946d19591dcc7e83f92213f59c4e5",
+      "291f30663bec5043d36738d0de52c8f1578946d19591dcc7e83f92213f59c4e5",
+      "291f30663bec5043d36738d0de52c8f1578946d19591dcc7e83f92213f59c4e5"
+    ]
+  },
+  "run_id": "ab1-a8a4a20e1b39",
+  "version": 1
+}
