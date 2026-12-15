@@ -38,7 +38,7 @@ private _delay = {
 	sleep ([0.10,0.58] select (_kind == "long"));
 	if (alive _member && { local _member }) then { [_member,"resumed"] call CP_mark; };
 };
-private _revise = {
+private _changeObjective = {
 	params ["_u","_kind"];
 	private _g = group _u;
 	private _old = [_g,currentWaypoint _g];
@@ -152,7 +152,7 @@ isNil {
 		private _first = !(_second || _revise);
 		private _leaderWall = [(getPosATL _u) vectorAdd [-12,0,0]] call _wall;
 		_st set ["wall",_leaderWall];
-		if (_revise) then { _u setVariable ["BCT_launchCase",["ordinary",_role,_revise]]; };
+		if (_revise) then { _u setVariable ["BCT_launchCase",["ordinary",_role,_changeObjective]]; };
 		if (_first && { !isNull _p }) then {
 			[(getPosATL _p) vectorAdd [12,0,0]] call _wall;
 			if (_name == "delayed") then {

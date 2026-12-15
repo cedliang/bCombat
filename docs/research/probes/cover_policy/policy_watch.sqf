@@ -59,6 +59,7 @@ CP_sample = {
 				_near = _gain >= 2 && { _u distance2D _dest <= 3 };
 			};
 		};
+		if (_now - _prev > 0.3) then { _r deleteAt "since"; };
 		if (_blocked) then {
 			_r set ["screen", (_r get "screen") + _dt];
 			private _since = _r getOrDefault ["since",_now,true];
