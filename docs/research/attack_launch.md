@@ -4,13 +4,13 @@
 
 ## Answer
 
-**In progress.** Keep the atomic order check. The question is whether uninterrupted travel also needs an execution change before [playtest](../decision_roadmap.md#cover-launch).
+**The original arrival loss did not replicate in the primary comparison.** Both builds reached 334 of 576 attempted sites. Across 64 fresh pairs the estimated change on common requests was +0.26 percentage points. The first four-worker comparison and the separate 90° approach test were less favourable. Keep the atomic order check while evaluating the controls below.
 
 ## Question and scope
 
 ### Experimental plan
 
-Freeze this plan before fresh observations. Compare candidate minus release. A sustained **ten percentage point** drop in cover arrivals is large enough to matter here, close to the historical warning and the threshold used by the [authority study](movement_authority.md#travel-without-a-replacement-order). This is a decision aid for this stress case. It is not a margin of safety for losing a mission order.
+The [initial plan](https://github.com/cedliang/bCombat/blob/c4a45fa/docs/research/attack_launch.md#experimental-plan) preceded the first fresh pilot. Compare candidate minus release. A sustained **ten percentage point** drop in cover arrivals is large enough to matter here, close to the historical warning and the threshold used by the [authority study](movement_authority.md#travel-without-a-replacement-order). A lost mission order remains important regardless of this threshold.
 
 * **Primary.** For each independent pair of fresh missions, take candidate minus release in the fraction logging `holding` or `arrived` on the first request among lanes with owner requests on both sides. Average pair differences equally. Use the original owner-log fixture, 54 s window, no restrictions on launch, method, retry or endpoint. Also report every scheduled lane (nine per side), request availability, all requests, unmatched lanes, timing and competing outcomes. Retain zero-overlap missions separately. If readiness or admission differs, the matched comparison alone cannot estimate the effect on attempted sites.
 * **Calibration and stopping.** First one pair at one worker. Verify the packed stimulus, logs, actual versions, locality, pairing and measurements. Exclude calibration from the primary result. Then eight blocks of eight fresh pairs, requested `-j 16`, four each way. Interleave four same-release blocks of eight. At a paired SD of 0.24 this gives a rough 95% half-width of six points. Keep single missions and blocks identifiable. Report direction by order, variation, leave-one-block-out and whole-pair and block resampling. A/A describes these missions only. Never count nine lanes as nine independent servers.
@@ -82,11 +82,37 @@ Freeze the diagnostic series separately from the primary. Use 8+8 reversed pairs
 
 ## Results
 
+### Primary replication
+
+**The ten-point warning did not repeat.** The analyzer counted 334 arrivals in 576 attempts per build. Of those attempts, 573 vs 571 had requests and every request launched. There were five release-only requests (three arrivals) and three candidate-only requests (one arrival). Every mission pair had at least one common request. On the 568 common sites there were **331 vs 333 arrivals**, 133 vs 134 timeouts and 104 vs 101 drags. No other terminal outcomes or cutoffs. The mean across the 64 independent pairs was **+0.26 percentage points** (SD 18.7 points). The middle 95% of 10,000 whole-pair resamples was −4.19 to +4.84. Whole-block resampling gave −2.50 to +3.02. Omitting any one A/B block gave −0.87 to +1.29.
+
+| Dispatch order | Pairs lower / tied / higher for candidate or second release | Common arrivals R / C or A / B | Mean difference in points | Pair resampling, 95% |
+| --- | --- | --- | ---: | --- |
+| Release first | 13 / 7 / 12 | 163 / 163 of 284 | −0.09 | −6.16 to +5.90 |
+| Candidate first | 16 / 4 / 12 | 168 / 170 of 284 | +0.61 | −5.90 to +7.51 |
+| Same release | 17 / 6 / 9 | 160 / 154 of 283 | −2.17 | −9.03 to +4.82 |
+
+The two last A/B blocks went against the candidate (−2.95 and −6.94). The A/A block between them went −12.85. The four A/A blocks spanned −12.85 to +5.73 and the eight A/B blocks −6.94 to +8.16. This variation matters when reading the smaller diagnostics. The intervals describe resampling from this host, with no adjustment for multiple secondary comparisons.
+
+The conservative cut below 22 s of mission time gave 322 vs 320 of 552. Long offsets gave 242 vs 243 of 441, including 112 vs 107 of 190 on incoming fire (55 vs 53 and 57 vs 54 by order). The two short sites gave 89 vs 90 of 127. With both sides starting on `moveTo`, 221 vs 221 of 418 arrived. In this subset 89 vs 89 subsequently snapped and 88 vs 85 arrived after a snap. Treat sorting on a first method or later hop as descriptive only.
+
+Across the 568 matches, 389 vs 374 logged a retry. Mean time to terminal outcome, weighted equally by pair, changed by −0.42 s, compared with +0.09 s historically. The owner logged release on 567 vs 568, with one last release-build hold still unresolved at the log cutoff. This log cannot confirm continued protection or the route after release. The analyzer's mean end distance changed from 30.99 to 31.32 m across all attempts, including missing stimuli and movement long after release.
+
 ### Concurrency and observation
+
+Requested jobs are a ceiling. The harness shared startup and memory slots with other sessions. I recorded host CPU, available memory, load, slot counts and running bCombat containers about every two seconds, then aligned them with suite timestamps at one-second resolution. Startup and queue samples stay in the raw record. Some jobs began during a block. No measured pair was removed because of overlap. The 96 primary and control pairs peaked at 2–16 simultaneous measured missions across their individual windows. Inside the 64 A/B pairs the 40 reaching sixteen simultaneous missions gave −0.38 points and the other 24 gave +1.33. The 25 with no sampled outside test containers gave −1.89. These splits are observational.
+
+The last two pair indices yielded 77 vs 79 of 142, against 25 vs 13 of 36 historically. The first six gave 254 vs 254 of 426. Comparing actual starts, 50 pairs starting within 15 s of the earliest start in their block gave −0.28 points and 14 later pairs +2.18. Median request-to-log delay was 33 ms on both. Only 8 vs 8 of 568 exceeded 50 ms, compared with 34 vs 39 of 137 historically. Even in the old data the two logs were both within 50 ms in 78 cases with 43 vs 31 arrivals. The log occurs downstream of dispatch and execution. This split cannot identify a latency effect.
 
 The four-worker owner-log result is the strongest warning at this checkpoint. Both dispatch orders lost arrivals, with 83 vs 70 of 143 matched (−9.1 points). The under-22-second cut gave 81 vs 67 of 140. Long offsets yielded 33 vs 25 of 56 and 32 vs 26 of 55, including 14 vs 10 and 17 vs 11 on incoming fire. The original incoming comparison had been 16 vs 6 in one order but 12 vs 12 in reverse. In the new four-worker sample, 58 vs 50 of 114 paired native starts arrived. There were 23 snaps each in this subset and 18 vs 22 arrivals after one. The difference cannot be assigned simply to fewer snaps.
 
 **One isolated confirmation, specified after seeing both four-worker orders.** Just two pairs had no other sampled bCombat jobs. The four with at most two concurrent outside containers gave −2.8 points and the twelve with three or more at some point during measurement gave −11.2. Splitting instead at 25% aggregate CPU activity gave −9.4 below and −8.3 above, so this is no demonstration of a load effect. Reserve one additional unchanged four-worker owner-log comparison when the host is quiet, eight pairs per dispatch order and eight A/A. Check for no other test jobs and low CPU before each block and sample throughout. Preserve any overlap without repeating to obtain a preferred result. A persistent deficit of ten points across orders without competing workers would keep a low-concurrency execution concern open. A reversal would leave the original cause uncertain. Keep this separate from the primary.
+
+### Replaying the original observer
+
+The recovered wrappers gave 59 vs 60 arrivals in 106 common requests. All 107 requests on each side launched. The one unpaired request per arm failed. Long offsets tied at 43 of 82, including 22 vs 18 on incoming fire and 21 vs 25 on request. On those 46 request-only lanes, 19 vs 23 moved a metre and 7 vs 9 closed a metre in a second from native issue. The old 12 vs 3 closure difference did not recur. Candidate time to terminal outcome **was** longer with wrappers in 9 of 12 pairs (+1.02 s on average, A/A +0.27 s). Historically it had been longer in 10 of 12 (+1.98 s). Both owner-log comparisons gave much smaller duration differences. The wrappers change call cost and observation window together.
+
+On the 90 vs 92 common-site actors who started natively, 3 vs 0 had a gap in frames between the observer's claim and issue markers. All native issue markers and corresponding movement logs shared a frame for these actors. After hops the log could follow handoff by up to two frames. One **release** marker showed an unexpected destination (`ab1-6c5b03bb55c3`, base 1, lane 5). The plan changed between claim at frame 192 and the marker at 194. At the marker the plan was 609 m off. The first logged retry at 256 showed the cover point, but the actor went from 16.76 m to 33.72 m away by abandonment. A wrapper after `owner_note_issued` cannot tell whether the command briefly took effect before the marker.
 
 ### Entry conditions and the first metre
 
