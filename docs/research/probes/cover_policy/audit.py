@@ -65,6 +65,9 @@ def verified(path, pins):
         check(m["server_cfg_sha256"] == pins["missions"][mission]["config"], path, "config")
     plan = json.loads((path / "plan.json").read_text())
     check(len(plan) == len(m["worker_pbos"]), path, "plan")
+    for shard in plan:
+        if any(case.split("/")[0].removeprefix("bench_") in run.ONE_SCENARIO for case in shard):
+            check(len(shard) == 1, path, "multiple setup observers on one server")
     packed = {runner.artifacts.file_digest(f) for f in path.glob("*.VR.pbo")}
     check(packed == set(m["worker_pbos"]), path, "mission PBO")
     with (path / "rows.csv").open() as f:

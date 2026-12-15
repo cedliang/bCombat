@@ -84,6 +84,8 @@ Use [record.py](record.py) for a complete new archive. It starts the launcher, r
 
 The `history` column classifies the seventeen case names once, from the original A/B workers. Five lost a screen with no gain in that soldier’s later obedience. Six lost a screen and gained the order. Five retained a screen and one had none on either side. `originalVeto` records the reason on that original B. These are fixed sets of mission cases. Fresh control results need not reproduce those marks. `protectedOrder` requires the screen and the order on the same actor in the actual measured run. Both the totals by original loss and the totals by assignment type partition the same trials.
 
+The setup observers in `pending`, `exchange`, `returning`, `later`, `regroup`, `rejoined`, `signals` and `light` need their own mission per scenario and repeat. For these panels the launcher assigns each to a separate worker pair while the normal worker pool enforces `-j`. The reader checks this condition on every measured run. Earlier launchers relied on having enough worker slots. Do not replay the stalled pilot `ab1-5cffb4f5cf95` on its old launcher. Its first two worker pairs would enter the setup wrapper twice.
+
 ## Regression evidence
 
 [membership.py](membership.py) installs [a group-event probe](unit_left.sqf) in a fresh temporary export of B. Run `python3 -B "$P/membership.py" --log "$T/group.rpt"` on the seeded host. The test includes an immediate three-change round trip and departures of the nominal leader. `group_events.csv` compares each call and return frame, the former group, its remaining roster and the subject. A group index of −1 means outside the two observed groups.

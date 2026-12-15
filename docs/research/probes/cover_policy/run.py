@@ -254,6 +254,13 @@ def wire(panel, mission):
 
 
 ALTIS = {"streets", "town"}
+ONE_SCENARIO = {"pending", "exchange", "returning", "later", "regroup", "rejoined", "signals", "light"}
+
+
+def independent_servers(scenarios, repeat, jobs, boot_width=None, boot_seconds=0):
+    """Give each setup observer a fresh mission. The pool still enforces -j."""
+    return [{scenario: rep} for scenario in sorted(scenarios, key=lambda s: -s.seconds)
+            for rep in range(1, repeat + 1)]
 
 SIGNALS = '''private _scenarios = [
     ["second", 96, 9, ["away","away","away","personal","personal","personal","offset","offset","offset"]],
@@ -420,6 +427,8 @@ def main():
             return 0
         runner.MISSION_SRC_DIR = mission
         runner.INIT_SERVER_PATH = mission / "initServer.sqf"
+        if args.panel in ONE_SCENARIO:
+            runner.plan_bench_repeats = independent_servers
         runner.load_bench_scenarios = functools.partial(runner.load_bench_scenarios, mission_dir=mission)
         opts = []
         if args.panel != "stock":
