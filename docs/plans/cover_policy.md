@@ -118,3 +118,9 @@ In the first walking control `ab1-8d82f7ced94e`, D4 recovered all three promoted
 A longer control will check each original city and field member at 20 s and again at 62 s after the turn. The short urban control `ab1-da8849f22f23` gave just one complete group in sixteen on identical gameplay. Keep this design separate from the short one. The original city pilot lost the tail of a long roster row and is excluded. Only buffered output changed in the replacement control.
 
 G3 kept 36/36 group obligations with actual interventions in every renewed probe in the first closing comparison. In the first ordinary edit pass it retained all five newly settled eligible starts and holds. Check another boundary before considering adoption. Settle a new private or team Move in the **first** scheduled probe following the edit. An actor already pointing at the new waypoint when a stale task wakes is a weaker witness than an actual observed change.
+
+### Restrict the origin of a fresh comparison
+
+In the settled probe `ab1-cccb209775a3`, G3 lost all four matching team orders. Revision lane 3, head worker 1, shows MOVE at the edited XY and two members by +0.33 s. The first veto was **new order before launch**. Reopening that case turned a real point into a route. Do not recommend this handling of a replaced order.
+
+**G5.** Even if a new movement destination happens to be the active waypoint, no reconsideration after an order change. Require the actual waypoint alignment veto with the original order still intact. Check that the actor is still leading the same size class of formation (one vs more than one), so a settled same-point personal replacement with a simultaneous loss of followers cannot be a reason to reconsider. Retain the bounded checks, actual second issue and original window. Measure how many true edits no longer qualify. Distinguish travel to the point by every member from the stronger roster test when a team splits.
