@@ -1,6 +1,6 @@
 # What can we see during a movement pause?
 
-15 December 2026 · Reviewed the WSL thread, including report text and lane outputs. The investigator kept `codex/animation_queue_research` at `534dd93` and branched `codex/formation_path_investigation` from it. The follow-up probe is `a9a7913`, report `b695a58`, evidence in `tmp/formation_path_investigation/` on WSL. No integration review yet. This does not delay the launch review.
+15 December 2026 · Reviewed the WSL thread, report text and individual traces. The investigator stacked `codex/animation_queue_research` at `534dd93`, `codex/formation_path_investigation` at `b695a58` and `codex/cover_path_handover` at `cb4c472`. Probe commits are `37d285c`, `a9a7913` and `7dd31c3`. Preserve the corresponding ignored directories under `tmp/` on WSL. Review the entire stack from `8098148` before integration. This does not delay the launch review.
 
 The [existing trace](../research/cover_freeze.md#a-trace-that-matches-the-complaint) shows a soldier stationary for nearly five seconds with a live plan and `BUSY`. We can read and vary the [Formation graph](../research/cover_freeze.md#how-much-does-the-native-formation-state-machine-explain). Removing a visible pause still left all 12 moves timing out in one treatment. Keep physical progress and arrival in every comparison.
 
@@ -30,7 +30,17 @@ All four long west stops were screened at every exposure sample during the stop.
 
 **A comparison inside the same endpoint.** In the six matched missions, nine members' first path after issue ended at `[-7.5, -3.5]`. Subtract travel entry from the start of the recorded slow interval (`slowAt - enter`). Five slowed at 3.67–4.53 s and used a final hop. Four slowed at 4.89–5.57 s and timed out without one. This split is exploratory. The [cover task](../../addons/main/lib/task.sqf#L1907) spends one of four checks before it knows whether the route and heading pass. The traces do not show which checks ran or why they failed.
 
-If the pauses still matter, record check times, position, remaining attempts, route verdict, heading and handoff in a matched replay. Preserve legitimate refusals and distinguish a soldier already screened from one standing exposed. For the separate engine question, keep the formation slot and wall fixed and reverse only the issued destination. Look for sustained movement toward the old slot after the new order. The opposite route is open, so a clean reversal alone cannot resolve why the obstructed approach stalled.
+## Close the path and hop investigations
+
+The last study ran 11 dedicated VR missions on gameplay `7ac4152`, harness `5354485`, Stable Linux 2.22.154089. Both direction controls suspended later task polls for six seconds. All six eastward orders moved 6.41–6.66 m east with no sampled westward excursion during the active order. All six westward paths ended at the previous setup endpoint. Only the west route had the obstacle. A compulsory return to formation looks unlikely. The callback source remains unknown.
+
+In the four ordinary missions, five exposed stops spent the fourth check while already slow and still failed on geometry. Four screened timeouts spent it before slowing. In separate repeats two later checks passed for already screened soldiers and two exposed soldiers still failed on the obstacle. No extra hop ran. Keep the existing four attempts. There is no evidence that another would have helped the exposed soldiers.
+
+**Read the events after holding.** In the ordinary runs six members began holding. The three who later lost screening all logged `ATTACK` after hold, then exposure, then firing. Two had hopped and one had travelled natively. The other three stayed screened without a recorded attack or shot. This sequence cannot establish why they moved or whether re-engaging helped. It is separate from launching under an existing `ATTACK`.
+
+For example, west 2/8 was screened from 3.624 s, began holding at 6.690, reported `ATTACK` at 10.328, became exposed at 12.233 and first showed a shot at 12.830. West 2/6 timed out and first met screened proximity at 13.927 s, just before the 14 s cutoff. All four screened timeouts reached screened proximity after release. Their later proximity cannot be credited to the travel task.
+
+**Next decision.** Retain [reachable cover](../decision_roadmap.md#reachable-cover) for obstructed approaches. Track time screened, time near the goal and changes after hold or release separately. Reuse [P4a](../decision_roadmap.md#p4a)'s question about the value of staying sheltered if a costly pause persists. Compare continuing, holding here and releasing earlier through the existing owner. Require protection the soldier can perceive, actual posture, preserved orders and a useful response. An observer's single ray cannot justify broadening [arrival](../../addons/main/lib/task.sqf#L1583) or claiming the original destination.
 
 ## If we need the actual Formation state
 

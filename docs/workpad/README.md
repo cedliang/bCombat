@@ -17,7 +17,7 @@
 
 **Unassigned · [Reachable cover comparison](reachable_cover.md).** The original wall trial left out the approach score change on its own. A separate quiet host could compare all four cases on v1.26 now. Keep the current host free for launch measurements. Use the result alongside the first P3 experiment to decide which change merits implementation.
 
-**[Formation paths](engine_visibility.md#what-changed-with-leader-placement).** The WSL follow-up found different routes to nearly identical cover goals. Four long stops were screened. Keep exposure, task completion and protection after release separate. Check the existing final hop before considering a movement change. The earlier `BUSY` freeze remains open.
+**[Cover path handover](engine_visibility.md#close-the-path-and-hop-investigations).** Close the three WSL studies at `cb4c472` pending integration review. Later hop plans passed only in two already screened cases. Keep the attempt limit. Carry exposure over time and activity after arrival into the reachable-cover comparison. Revisit the value of shelter along the way with P4a.
 
 The [benchmark archive workflow](../benchmarks/README.md) landed in `c8ecd25`. Use the [analyzer](../../tools/benchmark_analysis.md#standard-behaviour-review) after each behavioural comparison. Consider the next release baseline for the first curated collection. Routine runs stay local.
 
