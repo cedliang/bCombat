@@ -70,3 +70,7 @@ Now combine E separately with D and C. Require improvement in simultaneous start
 ### Does a new order leave a local sign during the absence?
 
 The historical collisions do not make every new command invisible. A MOVE replacing a waypoint plan may produce another local group MOVE event with no intervening clear. The group event lacks a subject. Inspect it inside the gap between real detours, including controls with an ordinary sibling movement and an existing hand-back. Record both formation parents, current plan and live claims for each member. If there is a repeatable edge, test invalidating the loan of the relationship only for a live claim. Require a paired route, individual and spectator control. Do not keep group history past a claim or infer a private order from missing events. This is an extra observer and remains separate from the uninstrumented comparisons.
+
+### First joint starts
+
+With the one-cue paired lanes, B vs E in walking mode changed partner protection from 10/12 to 12/12 and leader protection from 2/12 to 0/12. In the separate B vs DE comparison with normal movement, 5/12 vs 11/12 pairs reached both selected detours with sustained screening and completed the later turn. Before deciding whether to retain the wait, compare D vs DE, D vs D with conditional walking alone (DH) and DH vs the same movement with the wait. The same-build pair had 3/12 vs 5/12 in the normal case. The scheduling effect is large enough to require repeated missions.
