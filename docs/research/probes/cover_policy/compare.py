@@ -29,7 +29,7 @@ def slices(r, s):
         if all(x["firstReturn"] == x["firstFree"] == x["secondAlone"] == x["anchored"] == x["sameGroup"] == "1"
                for x in (r, s)):
             yield "matched-away"
-    if r["bench"] in ("bench_returning", "bench_later", "bench_regroup") and r["heldAcross"] == s["heldAcross"] == "1":
+    if r["bench"] in ("bench_returning", "bench_later", "bench_regroup", "bench_rejoined") and r["heldAcross"] == s["heldAcross"] == "1":
         yield "overlapping-" + r["role"]
     if r["bench"] == "bench_cycle" and r["returnAway"] == s["returnAway"] == "1":
         yield "returned-" + r["role"]
@@ -156,7 +156,7 @@ def describe(table):
             all_selected all_held all_shots all_heldShots all_displaced all_cut all_starts all_admits all_decisions
             all_searches all_replayed all_lost all_conditionalWalk
         """
-        for k in (fields + """firstWait10 leadOpeningDelay mateOpeningDelay gain least delay screen newAt firstGoal partnerGoal still waitBlind leadLull tGoal nextMetres beforeNext firstInputMove
+        for k in (fields + """firstWait10 leadOpeningDelay mateOpeningDelay gain least delay screen newAt firstGoal partnerGoal still waitBlind leadLull tGoal nextMetres beforeNext firstInputMove framesAfterRejoin
                   farthest waitToEdge avg_still avg_blindStill avg_exposed avg_heldTime avg_visibleTime avg_screen avg_lullMetres avg_lullGain""").split():
             matched = [(a, b) for a, b in sample if all(x.get(k, "") not in ("na", "") for x in (a, b))]
             if not matched:

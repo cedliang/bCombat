@@ -147,7 +147,7 @@ def history(seq, who, old, start, focus, edit, at_edit, goals, all_last, pre_goa
         info.update(hopReplaced=len(of(seq, "interrupted")), endAfter=delta(end, start))
         # The engine-side strict result uses all samples. Also derive a
         # separate check after the focused issue, including second detours.
-        dense = who["bench"] in ("bench_separation", "bench_cycle", "bench_returning", "bench_later", "bench_regroup") and focus > start
+        dense = who["bench"] in ("bench_separation", "bench_cycle", "bench_returning", "bench_later", "bench_regroup", "bench_rejoined") and focus > start
         info.update(expose(seq, start, focus, after, .301 if dense else .8))
         at_goal = stats["tStrict"] if stats["strict"] else None
         info.update(firstGoal=delta(at_goal, start),
@@ -423,7 +423,7 @@ def episode(key, r, team, tables):
                       firstFree=int(one(seq, "firstBack")[1][1]), pBusy=int(not clear[1]),
                       firstReturn=int(any(t < focus and d[1:3] == ["released", "doFollow self"]
                                           for t, d in of(seq, "owner") if d[0] == "cover")))
-        if key["bench"] in ("bench_returning", "bench_later", "bench_regroup"):
+        if key["bench"] in ("bench_returning", "bench_later", "bench_regroup", "bench_rejoined"):
             first, returned = one(seq, "atReturn")
             later, now = one(seq, "atChoice")
             input_at, (name, frame, observed, _) = one(seq, "afterReturn")
@@ -442,13 +442,14 @@ def episode(key, r, team, tables):
             overrides = [(t, tick) for t, tick, e, d in seq[mark+1:hi] if e == "command" and d[0] == "MOVE"]
             moves = [d for t, d in of(seq, "issue") if d[1] >= later]
             path = math.dist(moves[0][2][:2], moves[0][3][:2]) if moves else "na"
-            if key["bench"] == "bench_regroup":
+            if key["bench"] in ("bench_regroup", "bench_rejoined"):
                 split, out = one(seq, "afterSplit")
                 assigned, off = one(seq, "whenAssigned")
                 reset, detached = one(seq, "beforeRejoin")
                 joined, back = one(seq, "afterRejoin")
                 check(first <= split <= assigned <= reset <= joined <= later, key, "order of changes")
-                result.update(split=int(not out[2]), absentAtOrder=int(not off[2]), apartBeforeJoin=int(not detached[2]),
+                result.update(framesAfterRejoin=seq[hi][1] - seq[source.index("afterRejoin")][1],
+                              split=int(not out[2]), absentAtOrder=int(not off[2]), apartBeforeJoin=int(not detached[2]),
                               presentAfterJoin=int(back[2]), namedWhileGone=int(off[5]), namedOnRejoin=int(back[5]),
                               assignmentLag=delta(assigned, first), membershipLag=delta(joined, first),
                               issueWhileAlone=int(off[7][0][3] == 1))

@@ -55,7 +55,7 @@ PINS = {
     "Link": "506f5713c6daabee4929a70baaf34a8e8e210576",
     "Linked": "58118df331e2a1ccefaf7f7e8856fae1c2974757",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
 
 
 def historical(name):
@@ -143,9 +143,9 @@ def wire(panel, mission):
             before = text.index('switch (_role) do {', text.index('if (_revise && { _elapsed >= 0.45 }'))
             after = text.index('[_u,"spot"', before)
             field.write_text(text[:before] + text[after:])
-        if panel in {"returning", "later", "regroup"}:
+        if panel in {"returning", "later", "regroup", "rejoined"}:
             allowed = '(_saved select 1) && { _name != "walking" }'
-            catalog = REGROUP if panel == "regroup" else RETURNING
+            catalog = REGROUP if panel in {"regroup", "rejoined"} else RETURNING
             script.write_text((source[:start] + catalog + source[stop:]).replace(allowed, "false"))
             watch = dest / "policy_watch.sqf"
             watch.write_text(watch.read_text().replace('_now + 0.5', '_now + ([0.5, 0] select (_now - (_r get "clock") >= 10))'))
@@ -153,8 +153,8 @@ def wire(panel, mission):
             if panel != "returning":
                 if gap.count("_since >= 1.65") != 1:
                     raise ValueError("second opportunity changed")
-                gap = gap.replace("_since >= 1.65", "_since >= 5.25")
-            if panel == "regroup":
+                gap = gap.replace("_since >= 1.65", "_since >= 1.75" if panel == "rejoined" else "_since >= 5.25")
+            if panel in {"regroup", "rejoined"}:
                 earliest = "if (_elapsed >= ([14.5,43]"
                 check_at = gap.index(earliest)
                 gap = gap[:check_at] + (HERE / "regroup.sqf").read_text() + gap[check_at:]
