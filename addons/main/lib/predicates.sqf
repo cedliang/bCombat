@@ -288,13 +288,15 @@ bcombat_fnc_cover_waypoint_alignment = {
 	private _matches = _kind == "MOVE" && { _planned distance2D _goal < 0.1 };
 	[_planned select [0, 2], _matches, _matches && {
 		count formationMembers _unit >= 2 || { (units group _unit) findIf {
-			if (_x == _unit || { !local _x } || { !alive _x }) exitWith { false };
-			private _hold = [_x] call bcombat_fnc_cover_hold;
-			if ((_hold param [0, objNull]) == _unit) exitWith { true };
-			// This soldier can inherit the route while the group leader diverts.
-			// Use only that live claim, for this group and the same saved point.
-			_x == leader _unit && { ([_x, "routeGroup", grpNull] call bcombat_fnc_cover_field) == group _unit }
-				&& { (_hold param [2, []]) isNotEqualTo [] } && { (_hold select 2) distance2D _planned < 0.1 }
+			_x != _unit && { local _x } && { alive _x } && {
+				private _hold = [_x] call bcombat_fnc_cover_hold;
+				// A temporary leader can inherit the same route while the nominal
+				// leader diverts. Only count that current claim, in this group.
+				(_hold param [0, objNull]) == _unit || {
+					_x == leader _unit && { ([_x, "routeGroup", grpNull] call bcombat_fnc_cover_field) == group _unit }
+						&& { (_hold param [2, []]) isNotEqualTo [] } && { (_hold select 2) distance2D _planned < 0.1 }
+				}
+			}
 		} >= 0 }
 	}]
 };
