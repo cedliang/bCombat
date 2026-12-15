@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 from audit import check, HERE, journal, verified
 import read
 import rebuild
+import run
 
 
 def rejects(fn, detail):
@@ -76,10 +77,28 @@ def damage(path, pins):
     print("Negative controls passed")
 
 
+def setups(pins):
+    """No observer that wraps initialization may run twice on a server."""
+    for panel in sorted(run.ONE_SCENARIO):
+        with TemporaryDirectory() as tmp:
+            root, _ = rebuild.mission(panel, Path(tmp) / "mission")
+            digest = run.runner.artifacts.tree_digest(root)
+            check(pins["missions"][digest]["panel"] == panel, panel, "observer fixture")
+            cases = run.runner.load_bench_scenarios(["bench_" + panel], mission_dir=root)
+            for repeat in (1, 2, 3):
+                slots = len(cases) * repeat * 2
+                expected = run.runner.plan_bench_repeats(cases, repeat, slots)
+                check(all(len(s) == 1 for s in expected) and len(expected) == slots // 2, panel)
+                for jobs in (1, 8, 12, slots):
+                    check(run.independent_servers(cases, repeat, jobs) == expected, panel, jobs)
+    print(len(run.ONE_SCENARIO), "observers with independent server assignments")
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("archive", type=Path)
     args = p.parse_args()
     catalog = json.loads((HERE / "pins.json").read_text())
+    setups(catalog)
     historical(sorted((args.archive / "prior" / "runs").glob("ab1-*")), catalog)
     damage(next(iter(sorted((args.archive / "prior" / "runs").glob("ab1-*")))), catalog)
