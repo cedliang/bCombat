@@ -282,3 +282,20 @@ Hold the exact walls, cases and assertions fixed. Register **only the new recons
 The anchored rule with a conditional first walk, DH, already obtained 11/12 joint successes in the first comparison to DEH's 10/12 under ordinary hop settings. Adding the wait instead raised the short-delay result from 1/6 to 5/6 and the native-walk result from 9/12 to 12/12. With the longer delay both admitted leaders still launched but the second member frequently missed out. Reverse the comparison. Record actual use of the conditional walk from the existing movement reason.
 
 One feature can change how often the other is relevant. Compare **NoWait**, the Pair addon without the wait, and **OrdinaryHop**, Pair with the normal hop choice, separately against Pair. Keep the exact peer lifetime, watcher fix, first-issue and cooldown code. No change to the native fallback, movement restrictions or any scores. These are subtraction experiments on the baseline harness. Use independent single cues, reversed pairs, repeated pressure, ordinary contact and already delayed followers. A deliberately paused follower alone cannot establish how frequently the delay matters.
+
+### Launch components on the anchored rule
+
+The following are full assignments from four worker pairs per comparison per scenario, half with each build first. In the six two-member lanes per worker both get a single cue. Both must spend a continuous second screened after travelling towards their actual destinations. Both must satisfy the later order. The two delay columns use the same group outcome with only three or two lanes per worker. They include assigned interventions even if the partner lost permission before the pause. Each row has its own independently run control.
+
+| Change | Ordinary, 24 | Hops off, 24 | Brief pause, 12 | Over budget, 8 |
+| --- | --- | --- | --- | --- |
+| B → E, wait alone | 7 → 8 | 0 → 0 | 5 → 4 | 5 → 2 |
+| DH → DEH, add wait with an anchored return and conditional walk | 21 → 22 | 19 → 22 | 3 → 10 | 2 → 3 |
+| DE → DEH, add conditional walk with an anchored return and wait | 16 → 23 | 24 → 22 | 8 → 12 | 1 → 6 |
+| B → DEH | 10 → 22 | 0 → 22 | 5 → 12 | 5 → 2 |
+
+The standalone wait changed ordinary leader screens from 18 to 12 and partner screens from 13 to 19. Requiring two recorded arrivals as well left just 6 joint successes on each. With hops off the leader went from 5 to 1 and partner from 19 to 24. The failure changed hands. Simply restoring the old wait in this executor is a poor bet.
+
+With the anchored rule and conditional walk, adding the wait produced ordinary joint changes of −1 and +2 across orders. During the brief pause it produced +4 and +3 and eliminated nine requests with no first issue. Mean exposure in that panel fell from 8.09 to 6.11 s. In the over-budget challenge it **rose** from 8.36 to 10.00 s. There is no general reason to stretch the wait until the other soldier finishes.
+
+Adding the conditional walk to DE gained four and three ordinary joint results across orders. The movement reason recorded the feature six times total. Not every gain can be assigned to it. With hops disabled it never applied and the joint result moved by two anyway. The effect on arrivals is more convincing than a claim that it always acts faster. Where both matched partners reached their first shelter (15 pairs), time from admission to that interval rose from 3.83 to 4.25 s. Mean exposure across **all** ordinary members fell from 5.97 to 4.60 s.
