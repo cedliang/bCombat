@@ -132,6 +132,41 @@ With a 90° turn, every common offer met the role and history requirements. Medi
 
 Of 118 per arm, 44 vs 54 were abandoned as dragged and 51 vs 49 timed out. The resulting 23 vs 15 arrivals and 31 vs 23 visits by 21 s are a concern on both measures. Pair differences in visits ranged from −17.4 to +4.8 points in the central 95% of resamples. There were 18 vs 11 screened dwells during ownership. Neither side was still travelling or capped at 20 at the end. Three vs one retained a claim.
 
+### Where the execution actually separated
+
+The [trace mission](probes/attack_launch/instrument.py) inserted buffered markers into copies of the two frozen paths. No outside test containers were sampled during these missions. No markers ran in the primary panel. For mechanism counts below use **all** 142 vs 143 trace requests. First method and retries can themselves change with the build. Keep them out of the primary matching rule.
+
+**Opening hops.** All 48 long incoming-fire requests on each side got `too far` for a whole hop. The opening probe returned `no launch` 34 vs 33 times, followed directly by native issue. This aggregate reason can hide individual eligibility, path or blend failures. On the remaining 14 vs 15 the call to `hop_start` returned with an empty result, having issued the first stride. No start-time eligibility refusal, stale plan, speed cap, blend refusal or launch veto was observed among these proposals. Every one handed off to native travel with MOVE and PATH still off. The new leg clock followed the issue marker by zero, one or two frames (5/5/4 vs 6/8/1). Of the 14 vs 15 opening hops, 11 vs 13 led to arrival. Of the 34 vs 33 direct fallbacks, 11 vs 14 did. The other first hops (7 vs 9) were whole. The whole-hop probe did return `no room to blend` elsewhere, 20 vs 17 times. This is a different stage from rejecting an opening start.
+
+The trace can exclude a hidden refusal only in the observed calls. In separate buffered missions with hops disabled there were 49 vs 57 arrivals of 142 matches, compared with 77 vs 80 of 140 with hops enabled. The reduction on both arms is consistent with useful hops. These are different missions, and disabling every hop changes snaps and handoffs as well as the opening.
+
+**First native issue.** For the 121 vs 119 starts directly on `moveTo`, the release claimed before the probe, the candidate after it. On release, claim and overrides preceded issue by one or two frames three times. On the candidate, they always shared the issue frame. Both had TARGET and AUTOTARGET off by the override marker with an assigned target still present. The assignment was empty at the clear-watch marker. ATTACK remained. All had a movement claim, received a watch command toward the new point and showed the requested destination at issue. The issue marker was scheduled on release and unscheduled on the candidate. The probe and travel-clock markers were scheduled on both. A scheduled marker can itself be delayed. These observations bound what was visible to the script.
+
+| Stage, directly native | Release | Candidate |
+| --- | --- | --- |
+| Request to issue marker, median / max | 33 / 101 ms | 33 / 66 ms |
+| Forced speed at claim, issue, movement log, progress initialisation | −1, −1, −1, 20 | −1, −1, 20, 20 |
+| Issue to log, leg clock and initial position markers | Same frame in 121 | Same frame in 116, one later in 2, two later in 1 |
+| Travel budget from issue marker | 18 s | 18–18.066 s |
+| First classification after issue, median (range) | 132 ms (3–5 frames) | 132 ms (3–6 frames) |
+| First classification shows a match | 109 / 121 | 108 / 119 |
+| Net displacement ≥0.1 m by that read | 66, median turn 111° | 56, median turn 117° |
+| Closer / farther by ≥0.1 m by that read | 15 / 36 | 16 / 31 |
+| First match followed by a different valid point within two seconds | 44 | 51 |
+| Retried at least once / total reissues | 86 / 229 | 92 / 232 |
+| Of these reissues, plan mismatch / ordinary stall rule | 183 / 46 | 187 / 45 |
+| Drag / timeout / arrival | 25 / 35 / 61 | 19 / 41 / 59 |
+
+The turn is relative to cover, using net displacement from issue. The markers give positions and plans. Only the offer and periodic samples record instantaneous velocity. The mean step to first read was 0.27 vs 0.24 m, with medians 0.26 vs 0.05 m and many zero steps.
+
+Among the **61 matched long request-only** lanes, 29 vs 26 moved a metre and 13 vs 5 closed one within a second of issue. Release against itself showed a similar contrast (20 vs 15 moved, 8 vs 2 closed in 32). The median velocity angle at offer was already 98° vs 125° (61 vs 60 defined, one stationary candidate). None of the 122 direct starts in this A/B subset had a clock gap. First-read misses were 5 vs 4, arrivals 33 vs 31 and visits by 21 s 33 vs 36. Using the offer point and a second from request in the other panels, closure on the same assigned lanes was 12 vs 6 of 60 in the ordinary buffer, 7 vs 11 of 62 at four workers, and 7 vs 10 of 63 without hops. The early disadvantage warrants watching but changes sign across conditions.
+
+**The gap exists.** All three delayed candidate clocks followed an unsuccessful opening proposal. Two showed no measurable position change. In `ab1-730b761167d8`, base 5, lane 5, at frame 222 the issue showed the correct goal. By the log and both initialisations at 224 the actor had moved 0.72 m, 158° from the direction to cover, losing 0.67 m. The plan was back 213 m off target. The first read at 228 still saw that mismatch. Five reissues and a snap followed. All three delayed cases reached a hold. This one released in the very same frame because the anchor was too far. Earlier initialisation could change the distance reference, but recording it in the issue frame would not by itself make the first scheduled read see a match.
+
+**What the controller missed.** In the A/B trace the 12 vs 11 without a match on the first read also had none through grace. These were exactly the actors reissued within 2.5 s of native issue. Only 1 vs 2 of them arrived. A/A gives a counterexample to treating that sequence as inevitable. Three of seven first-read misses in `ab1-732f6fd07a15` snapped on 4 m trips before two seconds and held without a retry.
+
+Conversely, in 27 vs 15 trips the actor lost at least 5 m while successive active classifier reads still showed a matching point, resetting the measurement on mismatch or a new issue. In candidate base 6, lane 1 of `ab1-730b761167d8`, distance grew from 24.67 to 47.49 m across 45 matching reads. Release base 1, lane 7 of `ab1-4cd07d987a4a` went from 4.18 to 27.13 m across 43. Both timed out. These are strong examples of the engine plan and physical movement disagreeing on either build. A changed sampling window can matter to individual decisions. There is no consistent excess of these failures on the candidate.
+
 ### Release and launch controls
 
 With `23b407c` alone, [the candidate VR test](https://github.com/cedliang/bCombat/blob/23b407c/tools/test_harness/bcombat_test.VR/tests/test_cover_launch.sqf) passed (`96eed1c3`, fresh dedicated server). No movement log and zero eastward peak at displayed precision for five late Moves and four Stops. Five uninterrupted controls went 6.2–19.1 m east. This also exercised cancellation, the late locks, speed cap, replacement and a prior hold. These are deliberately inserted events. They do not establish their frequency in play or resolve the [separate waypoint regression](movement_authority.md#a-waypoint-can-change-before-the-plan).
