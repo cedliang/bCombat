@@ -238,14 +238,15 @@ bcombat_fnc_owner_watch_group = {
 	};
 };
 
-// The group left this machine: drop its handler and the mark, so that a group that comes back is watched afresh
-// rather than trusting a handler the transfer may not have kept.
+// The final soldier's Local event can precede the group handover.
+// Keep the shared listener for any other local member until then.
 bcombat_fnc_owner_unwatch_group = {
-	params ["_grp"];
+	params ["_grp", ["_leaving", objNull]];
 
-	if (isNull _grp || { local _grp }) exitWith {};
+	if (isNull _grp) exitWith {};
 	private _handler = _grp getVariable "bcombat_owner_watch";
 	if (isNil "_handler") exitWith {};
+	if (local _grp && { (units _grp) findIf { _x != _leaving && { local _x } } >= 0 }) exitWith {};
 	_grp removeEventHandler ["CommandChanged", _handler];
 	_grp setVariable ["bcombat_owner_watch", nil];
 };
