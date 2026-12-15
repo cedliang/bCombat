@@ -27,7 +27,7 @@ def validate(paths):
             value = m.meta["pbo"]
             require(re.fullmatch("[0-9a-f]{64}", value), f"{path}: invalid addon digest")
             pbos[m.arm].add(value)
-        counts[m.case, m.arm, m.light] += 1
+        counts[m.case, m.variant, m.light] += 1
         list(ANALYZE[m.case](m))
     require(all(len(digests) == 1 for digests in pbos.values()), "different PBOs in the same arm")
     require(len(set.union(set(), *pbos.values())) == len(pbos), "identical PBO in different arms")

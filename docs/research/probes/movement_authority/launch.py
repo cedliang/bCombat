@@ -14,7 +14,7 @@ import uuid
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from run import harness, start_read_only
-from evidence import BASE, BUILDS, read
+from evidence import BASE, BUILDS, HC_CASES, read
 from records import expected_engine
 
 # Scene-specific overlays keep the digest stable when unrelated panels change.
@@ -28,6 +28,7 @@ SCENES = {
     "boundary": ("common",),
     "objectives": ("common",),
     "recheck": ("common",),
+    "forward": ("common",),
     "grace": ("common",),
     "masked": ("common", "fight"),
     "restore": ("common",),
@@ -44,7 +45,7 @@ SCENES = {
 
 def overlays(params):
     _, case, *_ = params
-    case = {"unwind": "hidden", "prior": "hidden", "march": "travel", "still": "travel"}.get(case, case)
+    case = {"forward": "recheck", "unwind": "hidden", "prior": "hidden", "march": "travel", "still": "travel"}.get(case, case)
     files = {f"{s}.sqf": (HERE / f"{s}.sqf").read_bytes() for s in (case, *SCENES[params[1]])}
     if case in {"peers", "remote"}:
         files[case + ".sqf"] = (HERE / "transport.sqf").read_bytes() + b"\n" + files[case + ".sqf"]
@@ -52,6 +53,16 @@ def overlays(params):
     if case in {"boundary", "masked", "objectives", "recheck"}:
         helper = "tools/test_harness/bcombat_test.VR/tests/cover_launch_helpers.sqf"
         files["branch.sqf"] = harness._git("show", BUILDS["guard"] + ":" + helper).encode()
+    if params[1] == "forward":
+        # Change only the disposable helper's target from across the stride to straight ahead.
+        default = b'[[19, 8] select (_path in ["whole", "fallback"]), 0, 0]'
+        if files["branch.sqf"].count(default) != 1:
+            raise ValueError("Unexpected test submission helper")
+        files["branch.sqf"] = files["branch.sqf"].replace(default, b"[0, 8, 0]")
+    if params[4] and params[1] in HC_CASES:
+        files["owned.sqf"] = files.pop(case + ".sqf")
+        files["hc.sqf"] = (HERE / "hc.sqf").read_bytes()
+        case = "hc"
     startup = (HERE.parent / "server.sqf").read_bytes()
     retired = b'"bcombat_allow_cqb_radar", '
     if startup.count(retired) != 1:
@@ -68,11 +79,11 @@ def overlays(params):
     return files
 
 
-def run_one(path, case, arm, cycle, light, volume):
+def run_one(path, case, arm, cycle, light, volume, owner_hc):
     if path.exists():
         raise FileExistsError(path)
     native = arm == "native"
-    hc = case in {"peers", "remote"}
+    hc = owner_hc or case in {"peers", "remote"}
     params = ["native" if native else "detail", case, int(light), cycle, hc]
     files = overlays(params)
     digest = sha256()
@@ -131,10 +142,15 @@ def main():
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--start", type=int, default=1)
     parser.add_argument("--light", action="store_true")
+    parser.add_argument("--owner-hc", action="store_true", help="Create the panel and observe on a real HC")
     parser.add_argument("--volume", default=harness.DEFAULT_VOLUME)
     args = parser.parse_args()
-    if "recheck" in args.scenes and set(args.arms) != {"guard"}:
-        parser.error("recheck uses the guard only")
+    if args.owner_hc and not set(args.scenes) <= HC_CASES:
+        parser.error("HC owner replay available for " + ", ".join(sorted(HC_CASES)))
+    if "forward" in args.scenes and not all(i % 4 in (2,3) for i in range(args.start,args.start+args.repeat)):
+        parser.error("Use --start 2 --repeat 2 for the forward 8 m challenge")
+    if set(args.scenes) & {"recheck","forward"} and set(args.arms) != {"guard"}:
+        parser.error("recheck and forward use the guard only")
     if "lend" in args.scenes and set(args.arms) != {"native"}:
         parser.error("Use the native arm alone for lend")
     if args.light and not set(args.scenes) <= {"march", "still"}:
@@ -154,13 +170,13 @@ def main():
     for cycle in range(args.start, args.start + args.repeat):
         for case in args.scenes:
             for arm in (args.arms if cycle % 2 else reversed(args.arms)):
-                path = args.directory / f"{case}-{arm}-{cycle:02d}{'-light' if args.light else ''}.rpt"
+                path = args.directory / f"{case}-{arm}-{cycle:02d}{'-light' if args.light else '-hc' if args.owner_hc else ''}.rpt"
                 if harness._git("diff", "--name-only", BASE, "--", *fixed) or harness._git(
                         "ls-files", "--others", "--exclude-standard", "--", *fixed):
                     parser.error("Release runtime, harness or shared probe helper drift")
                 if sources() != initial:
                     parser.error("Probe changed during batch. Use a fresh invocation")
-                run_one(path, case, arm, cycle, args.light, args.volume)
+                run_one(path, case, arm, cycle, args.light, args.volume, args.owner_hc)
 
 
 if __name__ == "__main__":

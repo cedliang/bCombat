@@ -7,7 +7,7 @@ from pathlib import Path
 from statistics import median
 import sys
 
-from evidence import read
+from evidence import HC_CASES, read
 from peers import paired, peer_summary, replicas, replica_summary
 from attack import ATTACK, veiled, veil_summary, masked, hidden, travel, attack_summary
 
@@ -34,6 +34,8 @@ class Mission:
         self.light, self.cycle = self.meta["params"][2:4]
         self.run = self.meta["run"]
         self.arm = self.meta["arm"]
+        self.owner_hc = self.meta["params"][4] and self.case in HC_CASES
+        self.variant = self.arm + ("@hc" if self.owner_hc else "")
         self.by = defaultdict(list)
         self.samples = defaultdict(list)
         self.events = defaultdict(list)
@@ -388,7 +390,7 @@ def recheck(m):
         peak = max(x[3][18][0]-s[18][0] for x in m.samples[k])
         pairs[name,arm] = dict(key=k, action=name, mode=arm, path=path, role=j, offset=offset, passed=passed,
                                flag=flag, flipped=flipped, started=bool(starts),
-                               method=starts[0][4] if starts else "-", abandoned=" ".join(outcome),
+                               probe=seen[1] if seen else "-", method=starts[0][4] if starts else "-", abandoned=" ".join(outcome),
                                arrived=any(x[2] in ("holding","arrived") for x in logs),
                                release=" ".join(x[4] for x in logs if x[2]=="released"),
                                claim=claim, task=task, hop=hop, stance=stance, peak=round(peak,2),
@@ -451,14 +453,14 @@ def calibration(m):
                        travel=round(max(s[4] for s in samples) - samples[0][4], 2))
 
 
-ANALYZE = {"recheck": recheck, "objectives": objectives, "grace": grace, "veiled": veiled, "remote": replicas, "cost": costs, "peers": paired, "lend": lend, "masked": masked, "restore": restore, "inventory": inventory, "calibrate": calibration, "orders": orders, "twins": twins, "boundary": boundary, "prior": hidden, "unwind": hidden,
+ANALYZE = {"forward": recheck, "recheck": recheck, "objectives": objectives, "grace": grace, "veiled": veiled, "remote": replicas, "cost": costs, "peers": paired, "lend": lend, "masked": masked, "restore": restore, "inventory": inventory, "calibrate": calibration, "orders": orders, "twins": twins, "boundary": boundary, "prior": hidden, "unwind": hidden,
            "hidden": hidden, "still": travel, "march": travel}
 
 
 def describe(case, rows):
     if case in ("hidden", "unwind", "prior", "march", "still"):
         return attack_summary(case, rows)
-    if case == "recheck":
+    if case in {"recheck", "forward"}:
         return recheck_summary(rows)
     if case == "objectives":
         for action in sorted({r["action"] for r in rows}):
@@ -546,17 +548,17 @@ def main():
         require(not args.csv or scene in (None, m.case), "CSV needs a single scene")
         scene = m.case
         if not args.csv and m.case in ("march", "still", "hidden", "prior", "unwind", "masked", "veiled"):
-            print(m.run, m.case, m.arm, m.cycle, "no stimulus", sorted(m.unique("miss")))
-        missions[m.case, m.arm, m.light] += 1
+            print(m.run, m.case, m.variant, m.cycle, "no stimulus", sorted(m.unique("miss")))
+        missions[m.case, m.variant, m.light] += 1
         for row in ANALYZE[m.case](m):
-            data = dict(run=m.run, arm=m.arm, cycle=m.cycle, light=m.light, **row)
+            data = dict(run=m.run, arm=m.arm, cycle=m.cycle, light=m.light, ownerHC=m.owner_hc, **row)
             if args.csv:
                 if writer is None:
                     writer = csv.DictWriter(sys.stdout, list(data))
                     writer.writeheader()
                 writer.writerow(data)
             else:
-                groups[m.case, m.arm, m.light].append(data)
+                groups[m.case, m.variant, m.light].append(data)
     if not args.csv:
         for (case, arm, light), n in sorted(missions.items()):
             rows = groups[case, arm, light]
