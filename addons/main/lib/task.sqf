@@ -162,7 +162,13 @@ bcombat_fnc_task_adopt_cover = {
 	_args set [2, _trigger];
 	((_args select 0) select 3) set ["threatASL", _point];
 	[_unit, _trigger] call bcombat_fnc_cover_adopt;
-	_unit setVariable ["bcombat_move_to_cover_checktime", time + 10];
+	// Continue can win before the voluntary walk has issued anything.
+	private _pending = _args select 7;
+	if (_pending isEqualTo []) then {
+		_unit setVariable ["bcombat_move_to_cover_checktime", time + 10];
+	} else {
+		_pending set [0, time + 10];
+	};
 };
 
 // Cleanup may stop only our own walk. Turn that STOP into a bounded hold at
@@ -298,8 +304,10 @@ bcombat_fnc_task_set = {
 		private _alignment = if (!_fromStop && { (_order select 2) == "MOVE" }) then {
 			[_unit, _order select 3] call bcombat_fnc_cover_waypoint_alignment
 		} else { [] };
+		// Pending [absolute deadline] becomes [] on first issue. Raw, halt and
+		// voluntary walks start with -1 and incur no reactive commitment.
 		_args = [_cover, _args param [1, objNull], _args param [2, "direct"], _args param [3, -1],
-			_order, _fromStop, _alignment];
+			_order, _fromStop, _alignment, [_args param [4, -1, [0]]]];
 		private _coverPos = _cover select 0;
 		[_unit, _coverPos, _args select 2, _args select 3, _fromStop] call bcombat_fnc_cover_begin;
 		private _meta = _cover param [3, createHashMap];
@@ -1532,7 +1540,10 @@ bcombat_fnc_cover_travel = {
 // keep the existing STOP watcher and do not let a fresh movement claim excuse a new STOP or player order.
 bcombat_fnc_cover_launch = {
 	params ["_unit", "_taskHandle", "_args", "_claim", ["_hopStance", ""]];
-	if (!local _unit || { ((_unit getVariable ["bcombat_task", []]) param [0, scriptNull]) isNotEqualTo _taskHandle }) exitWith { false };
+	private _live = _unit getVariable "bcombat_task";
+	if (!local _unit || { isNil "_live" } || { (_live select 0) isNotEqualTo _taskHandle }) exitWith { false };
+	private _pending = (_live select 3) select 7;
+	if (_pending isEqualTo []) exitWith { false };
 	_args params ["_cover", "_threat", "_trigger", "", "_order", "_fromStop", "_atAdmission"];
 	private _pos = _cover select 0;
 	private _contact = _trigger == "contact";
@@ -1621,6 +1632,10 @@ bcombat_fnc_cover_launch = {
 		};
 	};
 	[_unit, _anchor, _pos, _priorMove, _sharedRoute] call bcombat_fnc_cover_claim_move;
+	// No further hop or travel veto. This call takes movement control even
+	// if a new order interrupts the first stride before its animation plays.
+	private _deadline = _pending deleteAt 0;
+	if (_deadline >= 0) then { _unit setVariable ["bcombat_move_to_cover_checktime", _deadline]; };
 	private _speedCap = getForcedSpeed _unit;
 	if (!_contact) then {
 		[_unit, "bcombat_task_ai_state", ["TARGET", "AUTOTARGET"], _speedCap < 0, 20] call bcombat_fnc_save_ai_state;
@@ -2140,8 +2155,12 @@ bcombat_fnc_task_move_to_cover = {
 		} else { _stopOutcome };
 		[_unit, "cover", "abandoned", _outcome, _why] call bcombat_fnc_owner_log;
 		// A move an engine ATTACK slowed down may try again after 2 s, not after evasive cover's 10 s.
-		if (_why in ["timed out", "not reached", "moveTo fell short", "dragged off by the attack"] && { [_unit] call bcombat_fnc_in_engine_attack }) then {
-			_unit setVariable ["bcombat_move_to_cover_checktime", time + 1];
+		if (_why in ["timed out", "not reached", "moveTo fell short", "dragged off by the attack"]) then {
+			isNil {
+				if (local _unit && { local group _unit } && { call _isCurrentTask } && { [_unit] call bcombat_fnc_in_engine_attack }) then {
+					_unit setVariable ["bcombat_move_to_cover_checktime", time + 1];
+				};
+			};
 		};
 	};
 	if (_arrived) then {

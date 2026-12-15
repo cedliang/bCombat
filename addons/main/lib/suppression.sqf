@@ -135,7 +135,8 @@ bcombat_fnc_evasive_cover = {
 	private _contactLeg = _running && { ([_unit, "trigger", ""] call bcombat_fnc_cover_field) == "contact" };
 	if (_running && { !_contactLeg || { !_coverOn } }) exitWith { ["running",["","move"] select _incoming] call _exit };
 	if (_contactLeg && {
-		currentCommand _unit == "STOP" || { [_unit] call bcombat_fnc_in_engine_attack }
+		!local group _unit || { !([_unit] call bcombat_fnc_cover_moving) }
+		|| { currentCommand _unit == "STOP" } || { [_unit] call bcombat_fnc_in_engine_attack }
 		|| { !([_unit, [_unit] call bcombat_fnc_cover_target, false] call bcombat_fnc_owner_move_intact) }
 	}) exitWith { ["lost contact order"] call _exit };
 
@@ -197,7 +198,7 @@ bcombat_fnc_evasive_cover = {
 	private _handle = (_unit getVariable ["bcombat_task",[]]) param [0,scriptNull];
 	_s set ["orders", [_unit] call bcombat_fnc_order_snapshot];
 	private _result = [_s, _held] call bcombat_fnc_cover_choose;
-	// These are probe budgets. Only task admission can consume a move commitment.
+	// Probe budgets stand even if the executor yields before the first move.
 	if ((_s get "search") == "ready") then { _unit setVariable ["bcombat_move_to_cover_checktime", time]; };
 	if ("probe" in (_s getOrDefault ["smoke",[]])) then { _unit setVariable ["bcombat_smoke_grenades_checktime",time]; };
 	_result params ["_best", "", "_available"];
@@ -288,11 +289,11 @@ bcombat_fnc_cover_dispatch = {
 		&& { [_unit, _priority] call bcombat_fnc_owner_may_act }
 		&& { !([group _unit, _asl] call bcombat_fnc_cover_is_reserved) }
 		&& { !([_asl, _unit] call bcombat_fnc_cover_is_occupied) }) exitWith { "" };
-	if !([_unit, "bcombat_fnc_task_move_to_cover", _priority, [_cover, _shooter, _trigger]] call bcombat_fnc_task_set) exitWith { "" };
+	// Reserve now. Only a launched move publishes this original deadline.
+	if !([_unit, "bcombat_fnc_task_move_to_cover", _priority, [_cover, _shooter, _trigger, -1, time + 10]] call bcombat_fnc_task_set) exitWith { "" };
 
 	private _ttl = [25, 45] select ((_cover select 2) == 1);
 	[_unit, _cover select 0, _ttl] call bcombat_fnc_cover_blacklist_add;
-	_unit setVariable ["bcombat_move_to_cover_checktime", time + 10];
 	"bcombat_stats_move_cover" call bcombat_fnc_increment_player_stat;
 	"move"
 };
