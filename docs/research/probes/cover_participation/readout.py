@@ -289,12 +289,16 @@ def main():
                 for item in (r for r in rows if r[:2]==["point",key["id"]]):
                     points.append(dict(**key,index=item[2],model=item[3],pos=item[4],status=item[5],
                                        price=item[6] if len(item)>6 else None))
+            initial, = (View(*s[5]) for s in rows if s[:2]==["start",key["id"]])
             if window_s>=22:
-                journeys.append(travel(key,plan,seq,events,actions_,rows))
+                journey = travel(key,plan,seq,events,actions_,rows)
+                journey.update(preScreen=int(screen(initial)),preFix=int(initial.fix),
+                               preFresh=int(fresh(initial)),preSight=int(sight(initial)))
+                journeys.append(journey)
             shots.extend(actions_)
             for phase,a,b in windows(meta,rows):
                 results.append(window(key,seq,actions_,events,phase,a,b,limit))
-            losses.extend(reacquisition(key,seq,actions_,active,limit))
+            losses.extend(reacquisition(key,seq,actions_,active,limit,sight(initial)))
             received.extend(incoming(key,events))
             for r in probes(key,actions_,rows,events):
                 (searches if r["kind"]=="here" else approaches).append(r)

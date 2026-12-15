@@ -60,6 +60,12 @@ class Conditions(unittest.TestCase):
         self.assertEqual(list(windows(meta,timing)),[("encounter",0,18),("opening",0,18),
                                                     ("before",9,12),("adjust",12,13.5)])
 
+    def test_lost_on_obstacle_placement(self):
+        track = [sample(i/4,i>=10) for i in range(12)]
+        self.assertFalse(list(reacquisition({},track,[],3,.25)))
+        first, = reacquisition({},track,[],3,.25,prior_sight=True)
+        self.assertEqual((first["fromStart"],first["span"],first["result"]),(1,2.5,"renewed"))
+
     def test_unique_serial_and_missing_evidence(self):
         v = list(sample(1).view)
         shot = ["shot",0,1,False,1,"primary",v,[1,1],"STOP","CROUCH","",True]

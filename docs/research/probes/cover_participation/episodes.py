@@ -4,13 +4,16 @@ from math import dist
 from readout import View, screen, sight, fresh, spans
 
 
-def reacquisition(key, track, shots, active, limit):
+def reacquisition(key, track, shots, active, limit, prior_sight=False):
     """A two-second sight loss, with at least one earlier corroborated sample.
 
     A matching shot during a sight loss remains evidence of action. End with
     a new corroborated time stamp or explicitly mark the interval incomplete.
     """
-    last = lost = None
+    # The start record immediately precedes the mission change and first poll.
+    # Warm lanes can lose a real sighting as soon as the obstacle appears.
+    last = 0 if prior_sight else None
+    lost = None
     for l,r,p in spans(track,0,active,limit):
         if last is not None and l!=last:
             if lost is not None and last-lost>=2:
@@ -35,7 +38,7 @@ def loss(key,track,shots,a,b,reason,limit):
     first = next((p for p in track if p.t==a),None)
     window = list(spans(track,a,b,limit))
     hits = [s for s in shots if s["matched"]]
-    return dict(**key,at=a,until=b,result=reason,span=b-a,
+    return dict(**key,at=a,until=b,result=reason,span=b-a,fromStart=int(a==0),
                 claim=int(first.body.claimed) if first else None,
                 screen=sum(r-l for l,r,p in window if p.view and screen(p.view)),
                 fresh=sum(r-l for l,r,p in window if p.view and fresh(p.view)),

@@ -1,0 +1,103 @@
+# Participation from cover · replay
+
+[Findings](../../cover_participation.md) · [Research workflow](../../README.md#run-one-investigation) · [Testing skill](../../../../.agents/skills/bcombat-testing/SKILL.md) · [Harness](../../../../tools/AGENTS.md)
+
+Opt-in VR missions on fresh dedicated servers. No registry edits or addon patch. Use a full history containing the research branch. The research was run with Python 3.14.10 (standard library), Linux x64 Arma 3 2.22.154089 Stable, CBA 3.20.0.261124, HEMTT 1.22.0, Docker and the existing `bcombat_arma3_test` volume. The movement, initiative and cover code under test comes from **`e98f9f6af9529748967afd24addce7d7419d985a`**. Its version string and the earlier `9ad144b` string both read 1.26.
+
+## Read the archive
+
+Use the **main checkout's** ignored `tmp/cover_participation_research/`. Raw data are local. Start at `INDEX.md`, `results/catalog.csv` and `results/timelines.html`. Open the latter locally, choose an example and click a strip or move the shared time marker. The HTML is self-contained and the figures still work without scripting. Each strip is one actor. In the earlier examples the dark event marks mean bracketed by screens only.
+
+Run from the research branch root. The offline replay needs the archived data and Git history. It needs neither Docker nor a copy of the old branch checked out. It never executes code from a saved input directory.
+
+```sh
+p=docs/research/probes/cover_participation
+main=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+a="$main/tmp/cover_participation_research"
+scratch=$(mktemp -d)
+(cd "$a" && sha256sum -c --quiet SHA256SUMS)
+(cd "$a/v126" && sha256sum --check --ignore-missing SHA256SUMS > "$scratch/earlier-checks")
+CP_ARCHIVE="$a" python3 -B "$p/test_readers.py" -v
+python3 -B "$p/archive.py" "$a" "$scratch/results"
+python3 -B - "$a/results" "$scratch/results" <<'PYTHON'
+from pathlib import Path
+from hashlib import sha256
+import sys
+
+def files(path):
+    root = Path(path)
+    return {p.relative_to(root):sha256(p.read_bytes()).digest()
+            for p in root.rglob("*") if p.is_file()}
+
+if files(sys.argv[1]) != files(sys.argv[2]):
+    raise SystemExit("different replay")
+PYTHON
+```
+
+[archive.py](archive.py) checks rotation membership, clean research pins, original gameplay and mission hashes, identical PBO and image, and reconstructs each overlay and assignment using trusted Git source at its pin. Mission PBO headers contain file times. Compare the source and overlay hashes on a new run. A repack can have a different whole-mission digest. [checks.py](checks.py) verifies plan, index, input bytes, engine and addon headers, setup, isolation, clock, roster, scheduled changes, actor locality, shot serials, impact links and test verdict. Each current research RPT starts with a JSON header. `[BCR]` lines carry the observations. The mission wrote these from a memory buffer after the window. Use their simulation timestamps, never the console prefix.
+
+Only the stock A/G comparisons use the normal benchmark format. To rerun the original review including both run orders and the A/A, use the following block. The IDs and byte-identical reference report are from the earlier archive. The JSON can contain local paths.
+
+```sh
+ab="$a/v126/abArchive/docs/benchmarks/reachable_g"
+python3 -B tools/analyze_benchmarks.py "$ab/ab1-0c1db4b9d619" "$ab/ab1-d83a969a7b22" \
+  --baseline 9ad144b --noise "$ab/ab1-b96e7c5f0a6e" \
+  --report "$scratch/combined.md" --json "$scratch/combined.json"
+git diff --no-index --exit-code "$a/v126/abArchive/combined.md" "$scratch/combined.md"
+```
+
+[historical.py](historical.py) instead uses the original [reachable-cover reader](../reachable_cover/measure.py) and [request boundaries](../reachable_cover/read_street.py) for the 32 corrected `openVerified` missions at `7415479`. It checks the archival digests, mod bytes, assignments, 240 polls per soldier, and reproduced progress and firing differences against the original pairs table. `shadow=1` adds a second solve. Within `lotsAA`, `contrast=J` is an A control assigned the J sites. The remote original stays untouched. The local historical directory is a subset, hence `--ignore-missing` only on that **inner** original manifest. Use the complete outer manifest first.
+
+## Make a new observation
+
+Use a clean checkout of a listed fixture pin or the delivery branch. [study.py](study.py) refuses gameplay or harness drift. Keep the installed game version fixed and use the seeded image and volume. The launcher uses the repository scheduler with the game mounted read-only and no container network. It removes the obsolete radar setting only from the research bootstrap in the disposable mission. Each repetition has a new process, fresh plan, random file ID and scheduled site rotation. Start with one. A run keeps failed logs and stops the batch after a failing wave. Never mix reruns into the measured archive.
+
+```sh
+p=docs/research/probes/cover_participation
+out=$(mktemp -d)
+git rev-parse HEAD
+git status --short
+hemtt check && hemtt build --no-bin
+python3 -B tools/run_tests.py self-test
+python3 -B "$p/study.py" "$out/pilot" station
+python3 -B "$p/readout.py" "$out/check" "$out/pilot"
+python3 -B "$p/study.py" "$out/wall" station --repeat 12 -j 4
+python3 -B "$p/study.py" "$out/wall" cold --repeat 8 -j 4
+python3 -B "$p/study.py" "$out/wall" station --repeat 8 -j 4 --light
+python3 -B "$p/readout.py" "$out/wall-read" "$out/wall"
+python3 -B "$p/study.py" "$out/neutral" reverse --repeat 8 -j 4
+python3 -B "$p/pose_read.py" "$out/neutral-read" "$out/neutral"
+```
+
+Repeat a particular case with `--start N --repeat 1`. For example, to reproduce the active edge in the first pair of timelines use `existing --start 2` and `retained --start 2`. For exact fixture bytes use a disposable clean clone of this repository, detached at the corresponding pin. Use the **delivery** readers on the resulting logs. The older launchers have only their contemporary panels. `archive.py` is the strict audit of the recorded study, including the selected run IDs used for timelines. Use the individual readers on new observations. They write to new directories only. Inputs must be disjoint in panel, observer and rotation. Pass neutral and encounter runs to their respective readers.
+
+| Series | Fixture pin | Full observer, mission counts | Lighter |
+| --- | --- | --- | --- |
+| wall | `89aa8c7` | station 12, cold 8 | station 8 |
+| approach | `ecc205d` | arrival 12, precision 12 | — |
+| challenge | `6f6d8bc` | walk, duel, loose, redirect 8 each | arrival 8 |
+| selection | `6f6d8bc` | select, natural, posture 12 each, negative and cost 8 each | select, natural, posture 8 each |
+| pose | `3ef1c6e` | reverse and after 8 each, action, cycles, restricted and move 4 each | — |
+| participation | `3ef1c6e` | lateral 12, interrupt, vertical and quiet 8 each | lateral 4 |
+| settling | `2829c65` | settle, stay, existing and retained 8 each | — |
+| groups | `2829c65` | formation, depart and alignment 8 each | settle, stay 4 each |
+| exchanges | `49c0280` | pressure and pressureOff 12 each | both 4 each |
+| adjustment | `49c0280` | step and still 12 each | both 4 each |
+
+The original `plan.json` records each batch command and all lane assignments. Order the batches by the first load timestamp. For the split 12-versus-12 comparison the order was first 1–4, second 1–8, first 5–12, second 9–12. For 8-versus-8 it was first 1–4, second 1–8, first 5–8. These are independently booted missions. In each mission [panels.py](panels.py) reverses the sites on even rotations and advances the starting site every pair. No fixed RNG seed or promise of identical outcomes. Separate batches can overlap on the shared scheduler. No timing conclusion depends on running them in parallel.
+
+## Reading the measurements
+
+[scene.sqf](scene.sqf) owns the mission and clock. [observer.sqf](observer.sqf) reads actual and perceived states independently. [opportunities.sqf](opportunities.sqf) supplies fixed interventions, [shortlist.py](shortlist.py) and [compare.sqf](compare.sqf) expose normally discarded points. No observation is fed to the selection. [pose.sqf](pose.sqf) handles neutral trials and [lateral.sqf](lateral.sqf) the single scheduled live adjustment and conditional return.
+
+- The lane tuple holds role, model, assigned mark, posture, mode, object offset, direction, tilt, opponent offset, start and treatment. Use the owner request for the actual goal in search panels. Positions are relative to each lane origin. In `select`, suffixes 0 and 1 are duplicates. In `posture` they are AUTO and MIDDLE. In `negative` they index heights. `high` and `low` denote sides of the same sloping object. `natural` and `cost` use level objects at different bearings.
+- Each non-neutral poll carries [State and View](readout.py). The two obstruction masks separately record the named wall and anything else first. Bits 1, 2, 4, 8, 16, 32, 64 and 128 mean pelvis, spine2, spine3, eye, old chest ray, 0.6 m and the two shoulders. The person being observed and the opponent are ignored in the obstruction query. `seen` is relative to the fixture clock. The raw danger field is engine time. A `seen` of −999 means no positive personal timestamp.
+- Read `current/subjects.csv` at **one phase at a time**. `encounter` spans time zero to actual deletion or observation end. `opening` is the first 22 s clipped to contact, `late` is 12–22 s and `later` is 22–62 s in the extended panel. Other windows follow actual changes in `changes.csv`. Endpoints are excluded. Windows overlap. `screen` requires three torso points, `partial` exactly two, `two` at least two. `fix`, `fresh`, `corroborated`, `joint` successively require the personal fix, ≤2 m real horizontal error, a current VIEW value >0.5 and simultaneous three-point screening. `jointHalf` tightens age to 0.5 s. `firstSecond` is the onset, not completion, of a run spanning one second of polls. Missing time is reported separately.
+- `shots.csv` is keyed by run and serial. `matched` requires the assigned opposing actor's first HitPart entry, matching source, linked serial and correct direction. Duplicate callbacks do not multiply impacts. Count by issue time, `hitAt` gives impact time. `shelteredHits` uses the issue-time screen, `strictHits` also requires corroboration. `heldHits` requires screening, actual holding entry, claim and STOP at issue. `incoming.csv` retains opposing registrations and, on the later full pressure panels, the issue and impact masks. `received` in the phase table counts by impact time. A registration can straddle a boundary. Post-deletion events are retained without participation credit.
+- `gaps.csv` measures time without observed corroboration or verified outgoing response. Corroboration in an owner event or shot also breaks a gap. `losses.csv` independently follows sampled loss after prior sight, including responses inside it. `cutoff` and `gap` are incomplete. A last sample cannot prove continued inactivity. The windows under `travel.csv` time responses to a change only until the next change. Its `preSight` field records corroboration just **before** the time-zero change. A loss beginning as the wall appears is marked `fromStart`. A soldier with no prior observed sight has a gap but no such loss.
+- `travel.csv` follows the first request through its own outcome or supersession. The `assigned` field is a design mark. The `goal` field uses the logged request where present. `along` is projected stop error, negative when short. `earlyDisplacement` is peak horizontal displacement before 2.5 s. `owner.csv` keeps subsequent requests and releases. `hold` is sampled STOP with a claim and no active cover travel. `confirmedHold` additionally requires the owner event observed in stream order. `heldIdle` requires speed below 0.3 and no sampled task. `formation.csv` compares actual waypoint receipt, leader, slot and follower trajectories. `search.csv` is the ordinary present-position check, with `requested` restricted to a Halt request in the same simulation timestamp. `walk.csv` logs actual initiative searches only.
+- `points.csv`, `prices.csv` and `switches.csv` follow the same-input exercise. Stock and priced use retained points, wide and full restore positive siblings, path and view separately turn off the other term. `bonus` is engagement, `approach` the pre-existing approach term. `extra` compares wide to full, `ablate` wide to view. The [reader](pricing.py) checks score contributions and agreement with actual decisions. A light stock lane has no price logger. Missing entries there do not mean zero work.
+- `average.csv` gives per-role means with an empty mean if any actor lacks that measurement. [contrasts.py](contrasts.py) produces `comparisons.csv` by rotation. Within each rotation average duplicated assignments **before** differencing. A positive delta favours the second numerically. Use `lower`, `higher`, odd/even and ranges to inspect consistency. With `within=0` the same rotation spans two separate missions. The sign has no built-in qualitative value.
+- In `neutral/poses.csv`, differences use the median pre-pulse reference from 0.5 s until 1.5 s. The settled on interval excludes the first second and final 0.1 s of the command. Off starts 1.2 s after the reverse. Use `after` as residual drift only in no-order trials. `firstMove` and `visit` use the order clock. For `after` and `restricted` no second pulse occurs. [pose_read.py](pose_read.py) retains every actor and observed interruption.
+
+Keep the original observations and pins intact when extending the study. Exclude `pilots/` from all measured comparisons.
