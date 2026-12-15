@@ -24,7 +24,8 @@ private _scenarios = [
 	private _actors = [];
 	private _objects = [];
 	for "_i" from 0 to (_trials - 1) do {
-		private _base = [1050 + 3100 * (_i mod 3), 950 + 3100 * floor (_i / 3), 0];
+		// Smoke can still block VIEW in the next scenario on the same server.
+		private _base = [1050 + 3100 * (_i mod 3), 950 + 3100 * floor (_i / 3) + ([0,480] select _turn), 0];
 		private _u = [west, _base] call BCT_spawnUnit;
 		_objects pushBack _u;
 		[_u, _i] call BCB_watchTrialUnit;
@@ -131,6 +132,17 @@ private _scenarios = [
 					_st set ["eligible", _s get "canMove"];
 					_st set ["open", [_u, _v] call BCB_isExposed];
 					_st set ["speed", vectorMagnitude velocity _u];
+					// Check the smoke opportunity without dispatching or spending
+					// either cooldown. A FIRE ray alone cannot detect old smoke.
+					private _visible = [_u,_v] call bcombat_fnc_is_visible;
+					private _view = [_v,"VIEW",_u] checkVisibility [eyePos _v, eyePos _u];
+					_st set ["clearView", _visible && { _view > 0.5 }];
+					if (!_wall) then {
+						if (_st get "clean") then { [_st get "clearView", "clear smoke site before pass"] call BCT_assertTrue; };
+						private _proposal = [_u, _v, [_v, _u targetKnowledge _v, _visible], [_u] call bcombat_fnc_order_snapshot, []]
+							call bcombat_fnc_smoke_proposal;
+						_st set ["canSmoke", parseNumber (_proposal isNotEqualTo [])];
+					};
 					[_u,_v] call BCB_closePass;
 					private _event = _u getVariable ["bcombat_bullet_last_window", []];
 					private _note = _u getVariable ["bcombat_cover_decision", []];
@@ -164,6 +176,7 @@ private _scenarios = [
 		private _metrics = [
 			["offered", _forEachIndex mod 2], ["wall", parseNumber _wall], ["wait", _delay],
 			["actualWait", (_st get "pass") - _at], ["stamp", _st get "stamp"], ["speed", _st get "speed"],
+			["clearView", parseNumber (_st get "clearView")], ["canSmoke", _st getOrDefault ["canSmoke","na"]],
 			["released", parseNumber ((_u getVariable ["BCB_smokeAt",-1]) >= (_st get "pass"))]
 		];
 		_metrics append (["started","veto","alignment","clean","eligible","open","throttled","move","smoke","shelter","denied"] apply {
