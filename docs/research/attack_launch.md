@@ -70,6 +70,8 @@ The first five serial pairs are separate from every estimate. Both owners in a c
 
 Freeze the diagnostic series separately from the primary. Use 8+8 reversed pairs and 8 A/A per buffer, low-concurrency light, native-only, trace, moving and shallow panel. Use 4+4 and 4 A/A for the stationary control. Repeat the historical full observer in batches of six per direction and six A/A with twelve requested workers. Compare the ordinary damage-enabled scenario in the historical observer with 6+6 and 6 A/A, and without wrappers with 4+4 and 4 A/A. Keep unmodified detour, the late-order comparison and candidate cancellation tests as independent controls. Each diagnostic has much less resolution than the primary. Count failures and sparse eligibility separately. Do not pool panels or increase a panel because a trend looks interesting.
 
+**One host sensitivity check, added after half the primary series.** The first six blocks admitted up to 12–16 simultaneous containers on a 32-thread host. The original comparison had 16 on twelve logical CPUs. Limit the invoking process and each server launcher to twelve logical CPUs on six physical cores, changing no mission bytes. Run one serial calibration and three more blocks of eight at 16 requested workers (both orders and A/A). A workload explanation predicts more delayed logs and a renewed candidate deficit across both orders, especially on late starts. A slower launch on both sides alone cannot explain the contrast. Failure to recreate the load limits the test.
+
 ## Results
 
 Pending calibration.

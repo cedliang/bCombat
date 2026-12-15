@@ -73,6 +73,8 @@ Repeat the staging and self-test steps using the name in column one. Staging alw
 
 **Mission identity.** The historical light and reconstructed full mission source SHA-256 values are `59f7121636955ee1b71c3f810f40da0ac328fb21358cd77d15ae1dfceef16c5d` and `d92979bd3eb888d15a3c1d28844f876136a1481291d67a38a4e2e1aa159f6587`. Both include the dormant live scenario wiring. The stager checks these and the recovered full script SHA. Container PBO dates may change even when file contents agree.
 
+**Separate CPU limit.** In the plain checkout use `taskset -c 2-7,18-23 python3 "$P/limited.py" ab` in place of `python3 tools/run_tests.py ab`. Select twelve permitted logical CPUs on six cores with `lscpu -e` on another host. [limited.py](limited.py) applies that affinity to each test container's launching shell before it runs the server. Check the `Cpus_allowed_list` lines on every worker. Keep one serial calibration separate, then 8+8 and 8 A/A with 16 requested workers. Neither the manifest nor a parent process's affinity proves server placement. Analyze these runs separately.
+
 ### Reading physical and timing evidence
 
 * `[PLAIN]` lines are printed after the window. The stored first field is mission time. The full observer uses `[AIX]` and a different time origin. To export that observer's request rows as well, use `python3 "$P/aix.py" "$D/full.csv" "$forward" "$reverse" "$same"` on the full runs. It measures early closure after the first native issue, including a possible handoff. Filter by the assigned lanes when comparing long request-only trips.
