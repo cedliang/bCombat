@@ -83,7 +83,7 @@ def describe(table):
                     missions=len({(a["run"], a["worker"]) for a, _ in sample}))
         fields = """
             leader partner joint bothOrder strict pStrict bothOK early pEarly bothEarly hasStart mateStart order
-            groupOK together clean clear start pStart waited veto partnerVeto partnerLost flip pFlip sharedAgain
+            groupOK allTraveled together clean clear start pStart waited veto partnerVeto partnerLost flip pFlip sharedAgain
             newDecision focusStart latestHold acting mateOK reached bothReached firstReturn secondAlone anchored
             group20 members20 plans20 laterPlans firstFree endPending endStops stopAfterSelf atProbe hadSmoke hasSmoke membersOK membersStrict followers followersStrict followersOK
             all_selected all_held all_shots all_heldShots all_displaced all_cut all_starts all_admits all_decisions
@@ -94,7 +94,7 @@ def describe(table):
             matched = [(a, b) for a, b in sample if all(x.get(k, "") not in ("na", "") for x in (a, b))]
             if not matched:
                 continue
-            binary = k in ("strict", "pStrict", "bothOK", "leader", "partner", "bothOrder", "groupOK", "order",
+            binary = k in ("strict", "pStrict", "bothOK", "leader", "partner", "bothOrder", "groupOK", "allTraveled", "order",
                            "early", "pEarly", "hasStart", "mateStart", "reached", "mateOK")
             total = k in fields.split()
             diff = defaultdict(list)

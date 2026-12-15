@@ -290,6 +290,7 @@ def episode(key, r, team, tables):
                   partnerVeto=p["orderVeto"] if p else "na", partnerLost=p["lost"] if p else "na",
                   early=u["launchedEarly"], pEarly=p["launchedEarly"] if p else "na",
                   joint=int(both), bothOrder=int(both and group), order=u["traveled"], groupOK=int(group),
+                  allTraveled=int(all(m["traveled"] for m in members)),
                   together=int(together), least=min(m["progress"] for m in members),
                   gain=u["progress"], screen=u["screen"], flip=u["flip"], pFlip=p["flip"] if p else "na",
                   sharedAgain=u["sameXY"], clear=int(all(clear)), clean=int(all(m["free"] for m in members)),
@@ -350,7 +351,7 @@ def summarize(groups, keys):
         result["assignments"] = len(rows)
         result["missions"] = len({(x["run"], x["worker"], x["side"]) for x in rows})
         for field in ("leader partner start pStart waited veto partnerVeto partnerLost early pEarly joint "
-                      "bothOrder order groupOK together flip pFlip sharedAgain clear clean shots admits "
+                      "bothOrder order groupOK allTraveled together flip pFlip sharedAgain clear clean shots admits "
                       "searches displaced cut attempts newDecision focusStart latestHold strict pStrict bothOK "
                       "reached secondAlone anchored sameGroup firstFree firstReturn pBusy eligible admittedFirst "
                       "hasLeaderClaim acting mateOK membersOK membersStrict endPending endStops stopAfterSelf").split():
