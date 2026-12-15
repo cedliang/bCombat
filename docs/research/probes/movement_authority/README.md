@@ -2,7 +2,7 @@
 
 [Report](../../movement_authority.md) · [Human squad and Zeus check](manual.md) · [Harness prerequisites](../../../../.agents/skills/bcombat-testing/SKILL.md)
 
-The entry point is [launch.py](launch.py). Use Bash or Zsh from the root of a **clean checkout of this research branch**, with the existing Linux test image and seeded `bcombat_arma3_test` Docker volume. Python standard library (tested with 3.14.10), Git, HEMTT 1.22.0 in this study. Keep both gameplay objects available locally. If needed run `git fetch origin master codex/cover_launch_integrity` first. No checkout of the unmerged branch is needed.
+The entry point is [launch.py](launch.py). The tested launcher and probe files are pinned at `396acbc043a44903fd858be6242f92442265a1b4`. Use Bash or Zsh from the root of a **clean checkout of this research branch**, with the existing Linux test image and seeded `bcombat_arma3_test` Docker volume. Python standard library (tested with 3.14.10), Git, HEMTT 1.22.0 in this study. Keep both gameplay objects available locally. If needed run `git fetch origin master codex/cover_launch_integrity` first. No checkout of the unmerged branch is needed.
 
 ```sh
 git status --short
@@ -88,9 +88,24 @@ python3 -B "$P/launch.py" "$D" march --arms base guard --light --start 3 --repea
 python3 -B "$P/compare.py" "$D"/{march,still}-*.rpt
 ```
 
+## Original observer spot check
+
+The separate nine-mission verification used a clean `77d3fa4` with its original reader and launcher. From the current checkout the following reproduces its **injected scripts**. These are repeats. Keep them out of the 124 and out of the default-observer control below.
+
+```sh
+V=.hemttout/test/authority-original-spot
+python3 -B "$P/launch.py" "$V" inventory prior --arms native --formation-task
+python3 -B "$P/launch.py" "$V" objectives --arms base guard --repeat 2 --formation-task
+python3 -B "$P/launch.py" "$V" recheck --arms guard --formation-task
+python3 -B "$P/launch.py" "$V" forward --arms guard --start 2 --formation-task
+python3 -B "$P/launch.py" "$V" alignment --arms guard --owner-hc --formation-task
+python3 -B "$P/audit.py" --challenge "$V"/*.rpt
+python3 -B "$P/summarize.py" "$V"/*.rpt
+```
+
 ## Observation control
 
-Run this sensitivity check in its own directory. It omits the unsupported read and otherwise uses the same injected scripts as the corresponding first-series cases. It also exercises the current human recorder on two peers. The quick replay at the top uses this quieter setting too.
+Run this [20-mission sensitivity check](../../movement_authority.md#observer-sensitivity) in its own directory. It omits the unsupported read and otherwise uses the same injected scripts as the corresponding first-series cases. It also exercises the current human recorder on two peers. The quick replay at the top uses this quieter setting too.
 
 ```sh
 Q=.hemttout/test/authority-quiet
