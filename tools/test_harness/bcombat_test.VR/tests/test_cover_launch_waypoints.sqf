@@ -10,8 +10,11 @@ bcombat_fnc_cover_launch = {
 	if (_case != "" && { count _this >= 4 }) then {
 		if (_case != "settled") then { [_u, _case] call BCT_routeEdit; };
 		private _point = (_u getVariable "BCT_routePair") select 0 select 2;
+		private _same = [_u, _point] call BCT_routePlan && {
+			((expectedDestination _u select 0) select [0, 2]) isEqualTo (_point select [0, 2])
+		};
 		_u setVariable ["BCT_boundary", [canSuspend, [_u,"move"] call bcombat_fnc_owner_holds,
-			[_u, _point] call BCT_routePlan, count _this == 5]];
+			_same, count _this == 5]];
 	};
 	_this call BCT_originalLaunch
 };
@@ -33,6 +36,12 @@ BCT_originalLaunch = nil;
 		[_x get "scheduled", _case + " unscheduled first movement"] call BCT_assertFalse;
 		[_x get "approach" > 4, _case + " made progress toward cover"] call BCT_assertTrue;
 	} else {
+		private _reason = switch (_case) do {
+			case "settled": { "new order before launch" };
+			case "hold": { "outside the waypoint area" };
+			default { "waypoint alignment changed" };
+		};
+		[_x get "refusal", _reason, _case + " refusal reason"] call BCT_assertEqual;
 		[_x get "started", _case + " no first movement to cover"] call BCT_assertFalse;
 		[_x get "early", _case + " clean before reservation expiry"] call BCT_assertTrue;
 		[_x get "replay", _case + " no hand-back after refusal"] call BCT_assertFalse;

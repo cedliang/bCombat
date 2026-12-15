@@ -590,13 +590,13 @@ BCT_pendingTransfer = nil;
 	private _issued = call _sample;
 	_deadline = diag_tickTime + 12;
 	waitUntil { _actors findIf { (getPosATL _x select 0) >= 7097 } < 0 || { diag_tickTime >= _deadline } };
-	BCT_pendingTransfer = [_free, (getPosATL _u select 0) < 7097, _pose, _before, _issued, call _sample];
+	BCT_pendingTransfer = [_free, _actors findIf { (getPosATL _x select 0) >= 7097 } < 0, _pose, _before, _issued, call _sample];
 	publicVariableServer "BCT_pendingTransfer";
 }] remoteExec ["spawn", _hcOwner];
 [[{ !isNil "BCT_pendingTransfer" }, 25, 0.1] call BCT_waitUntil, "HC1 reported pending cover transfer"] call BCT_assertTrue;
 if (!isNil "BCT_pendingTransfer") then {
 	diag_log format ["[BCOMBAT_TEST] INFO pending cover and untouched control on HC1 %1", BCT_pendingTransfer];
-	[BCT_pendingTransfer select [0, 3], [true, true, "AUTO"], "HC1 had no stale launch and progressed west"] call BCT_assertEqual;
+	[BCT_pendingTransfer select [0, 3], [true, true, "AUTO"], "HC1 had no stale launch and both units progressed west"] call BCT_assertEqual;
 };
 BCT_pendingTransfer = nil;
 [_pendingGroup setGroupOwner 2, "return pending cover to server"] call BCT_assertTrue;

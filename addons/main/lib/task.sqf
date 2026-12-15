@@ -210,7 +210,7 @@ bcombat_fnc_task_set = {
 
 	if (_task == "bcombat_fnc_task_move_to_cover" && {
 		private _pos = (_args param [0, []]) param [0, []];
-		_pos isEqualTo [] || { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
+		_pos isEqualTo [] || { !local group _unit } || { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
 	}) exitWith { false };
 
 	private _curTask = _unit getVariable "bcombat_task";
@@ -293,10 +293,15 @@ bcombat_fnc_task_set = {
 	if (_task == "bcombat_fnc_task_move_to_cover") then {
 		// Take the launch baseline after preemption cleanup. Slot 3 belongs to halt.
 		private _cover = _args select 0;
+		private _order = [_unit] call bcombat_fnc_order_snapshot;
+		private _fromStop = [_unit] call bcombat_fnc_cover_owns_stop;
+		private _alignment = if (!_fromStop && { (_order select 2) == "MOVE" }) then {
+			[_unit, _order select 3] call bcombat_fnc_cover_waypoint_alignment
+		} else { [] };
 		_args = [_cover, _args param [1, objNull], _args param [2, "direct"], _args param [3, -1],
-			[_unit] call bcombat_fnc_order_snapshot, [_unit] call bcombat_fnc_cover_owns_stop];
+			_order, _fromStop, _alignment];
 		private _coverPos = _cover select 0;
-		[_unit, _coverPos, _args select 2, _args select 3, _args select 5] call bcombat_fnc_cover_begin;
+		[_unit, _coverPos, _args select 2, _args select 3, _fromStop] call bcombat_fnc_cover_begin;
 		private _meta = _cover param [3, createHashMap];
 		private _kind = if (_meta isEqualType createHashMap) then {
 			trim format [
@@ -1528,17 +1533,20 @@ bcombat_fnc_cover_travel = {
 bcombat_fnc_cover_launch = {
 	params ["_unit", "_taskHandle", "_args", "_claim", ["_hopStance", ""]];
 	if (!local _unit || { ((_unit getVariable ["bcombat_task", []]) param [0, scriptNull]) isNotEqualTo _taskHandle }) exitWith { false };
-	_args params ["_cover", "_threat", "_trigger", "", "_order", "_fromStop"];
+	_args params ["_cover", "_threat", "_trigger", "", "_order", "_fromStop", "_atAdmission"];
 	private _pos = _cover select 0;
 	private _contact = _trigger == "contact";
 	private _ownsStop = [_unit] call bcombat_fnc_cover_owns_stop;
 	private _cmd = currentCommand _unit;
 	// Use one live objective for the area check and the return decision.
-	private _waypoint = if (!isNil "_claim" && { _cmd == "MOVE" }) then {
+	private _localGroup = local group _unit;
+	private _checkMove = !isNil "_claim" && { _cmd == "MOVE" };
+	private _waypoint = if (_checkMove && _localGroup) then {
 		group _unit call bcombat_fnc_group_get_waypoint
 	} else { [] };
 	private _reason = switch (true) do {
 		case (!([_unit] call bcombat_fnc_is_ai_unit)): { "ineligible" };
+		case (!_localGroup): { "group not local" };
 		case (_fromStop && { !_ownsStop });
 		case (_cmd == "STOP" && { !_ownsStop });
 		case (_ownsStop && { _cmd == "MOVE" });
@@ -1548,6 +1556,13 @@ bcombat_fnc_cover_launch = {
 		case (_contact && { !([_unit] call bcombat_fnc_in_formation)
 			|| { !([_unit, _threat, _pos, formationLeader _unit] call bcombat_fnc_contact_keep) } }): { "contact or formation lost" };
 		case (_unit distance _pos <= 1.2): { "already there" };
+		// A mission edit can precede replanning. Do not borrow the old point
+		// if its relationship to the route changed in either direction.
+		case (_checkMove && { _atAdmission isNotEqualTo [] } && {
+			private _now = [_unit, expectedDestination _unit, _waypoint] call bcombat_fnc_cover_waypoint_alignment;
+			_now isNotEqualTo [] && { (_now select 0) isEqualTo (_atAdmission select 0) }
+				&& { (_now select 1) != (_atAdmission select 1) }
+		}): { "waypoint alignment changed" };
 		default { "" };
 	};
 	if (_reason != "") exitWith {

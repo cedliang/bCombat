@@ -43,6 +43,7 @@ BCT_routeEdit = {
 BCT_routeClean = {
 	params ["_u"];
 	!([_u, "move"] call bcombat_fnc_owner_holds)
+		&& { !([_u] call bcombat_fnc_cover_moving) && { ([_u] call bcombat_fnc_cover_hold) isEqualTo [] } }
 		&& { ((group _u) getVariable ["bcombat_cover_blacklist", []]) isEqualTo [] }
 		&& { (["bcombat_task", "bcombat_hop", "bcombat_stance", "bcombat_task_ai_state", "bcombat_hop_ai_state"]
 			findIf { !isNil { _u getVariable _x } }) < 0 }
