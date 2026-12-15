@@ -82,6 +82,16 @@ def load(table):
                 if row.get("strict"):
                     row["openingResult"] = row["leadOpeningGoal"] * row["mateOpeningGoal"] * int(row["groupOK"])
                     row["openingWithArrival"] = row["openingResult"] * row["leadArrived"] * row["mateArrived"]
+                    # Both members chose cover at the opening.
+                    # A later request cannot make the first one successful.
+                    onset = [float(items[0]["toFirstScreen"]) if items[0]["firstScreen"] != "na"
+                             else float("inf") for items in first]
+                    check(min(onset) >= 0, row["run"], "screen precedes the request")
+                    row["firstPair5"] = int(max(onset) <= 5 and row["openingResult"])
+                    row["firstPair10"] = int(max(onset) <= 10 and row["openingResult"])
+                    row["firstWait10"] = statistics.fmean(min(10, sec) for sec in onset)
+                    row["bothAfterRetry"] = int(row["bothOK"]) - row["openingResult"]
+                    check(row["bothAfterRetry"] in (0, 1), row["run"], "first result without a later screen")
         row["hasStart"] = float(row["start"]) > 0
         row["mateStart"] = int(float(row["pStart"]) > 0) if row["pStart"] != "na" else ""
         row["bothEarly"] = int(row["early"]) * int(row["pEarly"]) if row["pEarly"] != "na" else ""
@@ -130,7 +140,7 @@ def describe(table):
                     missions=len({(a["run"], a["worker"]) for a, _ in sample}))
         fields = """
             openedTogether leadIssued mateIssued leadArrived mateArrived leadOpeningGoal mateOpeningGoal openingResult openingWithArrival
-            unissued claimsNoTravel extraRequests allArrivals noTravelCut atLeastThree activeAfter shotAfter protectedOrder
+            firstPair5 firstPair10 bothAfterRetry unissued claimsNoTravel extraRequests allArrivals noTravelCut atLeastThree activeAfter shotAfter protectedOrder
             leader partner joint bothOrder strict pStrict bothOK early pEarly bothEarly hasStart mateStart order
             groupOK allTraveled together clean clear start pStart waited veto partnerVeto partnerLost flip pFlip sharedAgain
             leadIntact intact
@@ -144,12 +154,12 @@ def describe(table):
             all_selected all_held all_shots all_heldShots all_displaced all_cut all_starts all_admits all_decisions
             all_searches all_replayed all_lost all_conditionalWalk
         """
-        for k in (fields + """leadOpeningDelay mateOpeningDelay gain least delay screen newAt firstGoal partnerGoal still waitBlind leadLull tGoal nextMetres beforeNext firstInputMove
+        for k in (fields + """firstWait10 leadOpeningDelay mateOpeningDelay gain least delay screen newAt firstGoal partnerGoal still waitBlind leadLull tGoal nextMetres beforeNext firstInputMove
                   farthest waitToEdge avg_still avg_blindStill avg_exposed avg_heldTime avg_visibleTime avg_screen avg_lullMetres avg_lullGain""").split():
             matched = [(a, b) for a, b in sample if all(x.get(k, "") not in ("na", "") for x in (a, b))]
             if not matched:
                 continue
-            binary = k in ("leadIssued","mateIssued","leadArrived","mateArrived","leadOpeningGoal","mateOpeningGoal","openingResult","openingWithArrival",
+            binary = k in ("firstPair5","firstPair10","bothAfterRetry","leadIssued","mateIssued","leadArrived","mateArrived","leadOpeningGoal","mateOpeningGoal","openingResult","openingWithArrival",
                            "strict", "pStrict", "bothOK", "leader", "partner", "bothOrder", "groupOK", "allTraveled", "order",
                            "togetherAtLull", "togetherAtEdit", "longPairOrder", "bothReached", "bothEarly", "allUnderOrder", "nearAfterTravel", "activeOrNear", "group20",
                            "early", "pEarly", "hasStart", "mateStart", "reached", "mateOK")
