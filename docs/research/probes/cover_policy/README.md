@@ -28,6 +28,7 @@ python3 -B "$P/signals.py" "$T/tables"
 python3 -B "$P/renewals.py" "$T/tables"
 python3 -B "$P/journeys.py" "$T/tables"
 python3 -B "$P/ledger.py" "$D" "$T/tables"
+python3 -B "$P/misses.py" "$T/tables" "$T/orders.html"
 python3 -B "$P/exports.py" "$D" "$T/collections"
 python3 -B "$P/qualification.py" "$D" "$T/tables" --require F play_fast --require Pair pair_checked --require Turn2 turn_order
 python3 -B "$P/lanes.py" "$D" "$T/tables"
@@ -36,6 +37,8 @@ python3 -B "$P/traces.py" "$T/tables/members.csv" "$T/paths" "$D"/prior/runs/ab1
 ```
 
 [ledger.py](ledger.py) checks every new command against its launcher's source commit, then joins the worker budget, wall time and sampled load. [index.py](index.py) uses the hand-selected examples in `guide.json`, the ledger, analysis and logs to generate the local navigation page. Rebuild it with `python3 -B "$P/index.py" "$D" "$T/index.html"`. Compare its bytes with the original. Open the original in place so its links work. [seal.py](seal.py) checks the complete file inventory, links, analysis coverage and several independent totals. Omit `--create` on delivered archives. The shipment deliberately keeps the original run directories alongside the smaller benchmark exports.
+
+[misses.py](misses.py) builds `orders.html` from the complete scored population with actor journals. Filter by the missed build, comparison build, duty, final observation and the other side's result. Click the run label to open the exact paired lane. A different result in the same assignment does not establish causation. This view keeps static benchmarks and unscored pilots separate.
 
 [exports.py](exports.py) reads the selected labels in `guide.json` and invokes [the repository archiver](../../../../tools/archive_benchmarks.py) with the output root redirected to a separate directory. Its smaller exports contain the exact review files and A/A controls for those selections. Compare them with `diff -qr "$D/collections" "$T/collections"`. The originals, including console logs and assigned mission files, remain in the main archive.
 

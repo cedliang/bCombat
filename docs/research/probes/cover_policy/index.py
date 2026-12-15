@@ -247,7 +247,7 @@ td:first-child,td:nth-child(2){min-width:152px}.match td{padding:12px 9px}
 .match .minor{overflow-wrap:anywhere}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
 .match:nth-child(odd){background:#edf1ed}summary{overflow-wrap:anywhere}</style>
 <div class="tag">bCombat · Dedicated server · Arma 3 2.22</div>
-<nav><a href="#results">Matched results</a><a href="#launch">17 challenges</a><a href="#examples">Trace guide</a><a href="#tables">Data</a><a href="#reviews">Analyzer</a>
+<nav><a href="#results">Matched results</a><a href="#launch">17 challenges</a><a href="orders.html">Missed orders</a><a href="#examples">Trace guide</a><a href="#tables">Data</a><a href="#reviews">Analyzer</a>
 <a href="#checks">Checks</a><a href="#runs">Run finder</a></nav>
 <header><h1>Cover during an editable MOVE</h1>''',
            f'<p class="lead">{escape(items["summary"])}</p>',
