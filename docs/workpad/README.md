@@ -6,16 +6,16 @@
 
 ## The next decision
 
-**Review both launch branches before playtest.** Keep `codex/cover_launch_integrity` at `23b407c` as the held comparison. Neither branch has been accepted. See the [launch review questions](cover_launch.md#review-of-the-revision-in-progress).
+**Review both launch branches before playtest.** Keep `codex/cover_launch_integrity` at `23b407c` as the held comparison. Neither branch has been accepted. See the [launch assessment](cover_launch.md#waypoint-revision-handoff).
 
 - **[Movement authority](../research/movement_authority.md) merged in `925cdc9`.** Use the [pinned research checkout](../research/probes/movement_authority/README.md) for replay. A universal classifier for movement orders has counterexamples in both directions.
-- **`codex/cover_launch_revision`** owns production changes and `docs/plans/cover_launch_integrity.md`. Check the later route, protection forgone and the next permitted reaction after a refusal. Review any cooldown change separately.
+- **`codex/cover_launch_revision`** delivered `7bde7bf` with code tested at `3ffd508`. Keep both order checks for now. A separate cooldown experiment is recommended before combined playtest. No gameplay merge or new assignment yet.
 - **`codex/attack_launch_research`** owns the comparison of `9ad144b` and `23b407c` in `docs/research/attack_launch.md`. The original logs and fixtures survived transfer. Check recorded host overlap before drawing conclusions about scheduler timing.
 - **Sequence.** Verify changed orders and uninterrupted movement before the [human checks](../research/probes/movement_authority/manual.md). Pin [P3](../decision_roadmap.md#p3) after resolving the launch branch. Further general research into order sources need not hold up the roadmap.
 
 ## Review and follow-up
 
-**Unassigned · [Reachable cover comparison](reachable_cover.md).** The original wall trial left out the approach score change on its own. A separate quiet host could compare all four cases on v1.26 now. Keep the current host free for launch measurements. Use the result alongside the first P3 experiment to decide which change merits implementation.
+**[Reachable cover](reachable_cover.md) delivered at `9ad9bb8`.** The score correction alone did not help. Judge the one-wall variant by [participation from cover](reachable_cover.md#participating-from-cover), including observation and short peeks. The movement traces on the study host can identify cases for closer inspection.
 
 **[Cover path studies](engine_visibility.md#integration-review) landed through `c436a2d`.** Keep the attempt limit. Carry exposure over time and activity after arrival into the reachable-cover comparison. Revisit the value of shelter along the way with P4a.
 
