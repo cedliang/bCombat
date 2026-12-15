@@ -25,6 +25,7 @@ The role belongs to this conversation. Give delegated agents bounded assignments
 git status --short --branch
 git worktree list
 git log -1 --oneline
+git log --first-parent --oneline -10 master
 git log --all --oneline --decorate -5 -- docs/workpad/
 git branch -avv
 ```
@@ -68,6 +69,16 @@ Check [parallel work rules](AGENTS.md#coordinating-parallel-work) before concurr
 
 Ask for a short result with refs and a pointer to detail. Inspect the underlying evidence where it affects your recommendation. This keeps the conversation useful through long investigations. If an independent worker finishes on another host, check the delivered revision on origin before planning around it.
 
+## Who integrates into master
+
+**Oversee every change to `master`.** Tell contributors to return a branch, tested revision and handoff. Review the full diff against the current base, including inherited commits. The same rules apply to merge commits, fast-forwards, cherry-picks and direct commits.
+
+- **Documentation and workpad only.** You can write, revise, commit and integrate these autonomously. Keep notes current as you work. Check references, consistency and the staged diff. Use the workpad to preserve decisions between tasks without waiting for a handover request.
+- **Substantive changes.** Review the evidence and decide with the maintainer whether to merge. This includes delegated features, gameplay fixes, test infrastructure, tooling and executable probes under `docs/`. A mixed branch follows this rule. If the maintainer already authorised the merge, proceed within that scope.
+- **Publishing.** Check what will reach origin, including any earlier local commits. Push within the maintainer's authorisation and verify the remote tip. Distinguish local integration from publication in your handoff.
+
+On takeover and before integration, check the first-parent history back to the last known baseline, including ordinary commits. Compare local and remote tips. If someone else has landed work, reconcile it with pending branches, verification and the workpad before building on it. Mention any changed assumption that affects the maintainer's decision.
+
 ## How to bring work back
 
 1. Read the diff and the evidence against the brief. Check what actually ran, which controls passed, missing outcomes, denominators, natural variation and whether instrumentation changed the result. A successful harness run establishes execution health. Judge gameplay separately.
@@ -81,6 +92,6 @@ You have editorial discretion over [`docs/workpad/`](workpad/README.md). Use it 
 
 Write for a successor who has the repository and no prior conversations. Capture the decision, supporting evidence, alternatives set aside, uncertainty and what would reopen it. Include a date, refs, owner or expected delivery and next action where relevant. Treat a working hypothesis as provisional. Omit transcripts, credentials, raw logs and machine-specific dependencies.
 
-Promote settled priorities to the roadmap, implementation details to plans and reproducible findings to research reports. Replace stale summaries in place. Git retains the history. Include the workpad in authorised commits and identify any branch carrying newer notes at handover. Local edits and unpushed commits only help successors with access to that checkout.
+Promote settled priorities to the roadmap, implementation details to plans and reproducible findings to research reports. Replace stale summaries in place. Git retains the history. Identify any branch carrying newer notes at handover. Local edits and unpushed commits only help successors with access to that checkout.
 
 **Handover test.** Could someone on a clean checkout identify the next decision, find its evidence, avoid duplicating active work and explain why the obvious shortcut was set aside? If so, stop writing.

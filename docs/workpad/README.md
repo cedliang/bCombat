@@ -2,7 +2,7 @@
 
 **Handover · 15 December 2026** · [How to take over](../coordinator.md) · [Decision roadmap](../decision_roadmap.md)
 
-Last checked `origin/master` at **v1.26, `9ad144b`**. The maintainer playtested and accepted the smoke, hop and perceived-evidence changes in that release. Recheck the refs below before resuming. This page records what still needs a coordinator's attention.
+**Gameplay baseline · v1.26, `9ad144b`.** The maintainer playtested and accepted the smoke, hop and perceived-evidence changes in that release. The [public guide](../../readme.md) and [coordinator workflow](../coordinator.md#who-integrates-into-master) have since been updated. Check the first-parent history of `master` and the refs below before resuming.
 
 ## The next decision
 
@@ -16,9 +16,14 @@ Last checked `origin/master` at **v1.26, `9ad144b`**. The maintainer playtested 
 
 | Delivery | Where to look | Next action |
 | --- | --- | --- |
-| Offline benchmark analysis | `origin/codex/benchmark_analysis` at `373f357`, starting with `tools/benchmark_analysis.md` on that branch | Ready for coordinator review. Check reversed build order, unhealthy runs, missing observations and the separation of A/A variation from a gameplay verdict. The author reports offline verification only. |
-| Public documentation | `codex/public_docs_refresh` at `f1bbb53` for the public files | The player guide, examples and launcher text describe v1.26. If the launch branch lands, reconcile its README claim against the actual merged behaviour. |
+| Offline benchmark analysis | `origin/codex/benchmark_analysis` at `373f357`, starting with `tools/benchmark_analysis.md` on that branch | Delivered and [reviewed](#benchmark-review). Awaiting the maintainer's merge decision. No change to the runner or gameplay. |
 | [Settings audit](settings_1_26.md) | Optional snapshot of all 82 controls on `9ad144b` | Revisit player-led Halt Cover when scoping [halt decisions](../decision_roadmap.md#p4). The setting exists but normal maintenance skips player-led groups. Fixing it would change gameplay. |
+
+## Benchmark review
+
+The coordinator reran all 32 offline tests from `373f357` and checked six historical run directories. For `attack_red_damage`, all five selected deltas matched independent CSV calculations in both the reversed A/B and the same-build A/A. The tool excluded a run with fixture failures, kept two working trees separate and showed that faster rejoining coincided with fewer measured outcomes. See the [launch note](cover_launch.md) for the separate matched-request study.
+
+**Recommendation.** Adopt the tool for reviewing intact run directories. Follow up on mixed files. In a scratch copy, pairing `report.md` and `plan.json` from `653b6343` with `rows.csv` from `cfcdbefc` passed the structural checks. The report attributed a gain of 7.90 m per soldier to a build whose original `bench_advance/advance_limited/wAdvance` difference was 26.05 m. Check displayed summaries against CSV values at the runner's precision as a consistency check, keeping calculations on raw observations. A digest recorded by the runner would provide stronger evidence for future runs.
 
 ## Maintaining this directory
 
