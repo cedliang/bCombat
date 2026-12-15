@@ -274,8 +274,8 @@ bcombat_fnc_in_formation = {
 		&& { _planMode in ["DoNotPlanFormation", "FORMATION PLANNED"] }
 };
 
-// For a self-led AI MOVE, [planned XY, matches the active MOVE]. A missing
-// waypoint is a non-match. Other plans supply no comparable observation.
+// For a self-led AI MOVE, [planned XY, matches the active MOVE, would rejoin
+// the route]. A missing waypoint is a non-match. Other plans are incomparable.
 bcombat_fnc_cover_waypoint_alignment = {
 	params ["_unit", "_plan", ["_waypoint", []]];
 
@@ -285,14 +285,15 @@ bcombat_fnc_cover_waypoint_alignment = {
 	if (count _planned < 2) exitWith { [] };
 	if (_waypoint isEqualTo []) then { _waypoint = group _unit call bcombat_fnc_group_get_waypoint; };
 	_waypoint params ["_goal", "", "_kind"];
-	[_planned select [0, 2], _kind == "MOVE" && { _planned distance2D _goal < 0.1 }]
+	private _matches = _kind == "MOVE" && { _planned distance2D _goal < 0.1 };
+	[_planned select [0, 2], _matches, _matches && { count formationMembers _unit >= 2 }]
 };
 
 // A personal order can point at the waypoint too, but usually leaves
-// the soldier leading only itself. Keep this extra test for hand-back.
+// the soldier leading only itself. Use the live relationship for hand-back.
 bcombat_fnc_leads_waypoint_move = {
-	params ["_unit", "_alignment"];
-	(_alignment param [1, false]) && { count formationMembers _unit >= 2 }
+	params ["_unit", "_planned", "_planMode", ["_waypoint", []]];
+	([_unit, [_planned, _planMode], _waypoint] call bcombat_fnc_cover_waypoint_alignment) param [2, false]
 };
 
 // Only renew an existing native formation plan. A personal MOVE can have

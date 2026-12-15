@@ -1556,13 +1556,16 @@ bcombat_fnc_cover_launch = {
 		case (_contact && { !([_unit] call bcombat_fnc_in_formation)
 			|| { !([_unit, _threat, _pos, formationLeader _unit] call bcombat_fnc_contact_keep) } }): { "contact or formation lost" };
 		case (_unit distance _pos <= 1.2): { "already there" };
-		// A mission edit can precede replanning. Do not borrow the old point
-		// if its relationship to the route changed in either direction.
-		case (_checkMove && { _atAdmission isNotEqualTo [] } && {
+		// A waypoint edit can precede replanning. Even without an edit,
+		// the first follower joining or the last leaving can reverse the return.
+		case (_checkMove && { _atAdmission isNotEqualTo [] }): {
+			_atAdmission params ["_xy", "_matched", "_shared"];
 			private _now = [_unit, expectedDestination _unit, _waypoint] call bcombat_fnc_cover_waypoint_alignment;
-			_now isNotEqualTo [] && { (_now select 0) isEqualTo (_atAdmission select 0) }
-				&& { (_now select 1) != (_atAdmission select 1) }
-		}): { "waypoint alignment changed" };
+			if (_now isEqualTo [] || { (_now select 0) isNotEqualTo _xy }) exitWith { "" };
+			if ((_now select 1) != _matched) exitWith { "waypoint alignment changed" };
+			if (_xy isNotEqualTo [0, 0] && { (_now select 2) != _shared }) exitWith { "waypoint return changed" };
+			""
+		};
 		default { "" };
 	};
 	if (_reason != "") exitWith {
@@ -1602,8 +1605,7 @@ bcombat_fnc_cover_launch = {
 				&& { (_planned select [0, 2]) isNotEqualTo [0, 0] }
 			) then {
 				_priorMove = _planned;
-				private _alignment = [_unit, [_planned, _planMode], _waypoint] call bcombat_fnc_cover_waypoint_alignment;
-				_sharedRoute = [_unit, _alignment] call bcombat_fnc_leads_waypoint_move;
+				_sharedRoute = [_unit, _planned, _planMode, _waypoint] call bcombat_fnc_leads_waypoint_move;
 			};
 		};
 		// Free subordinates not in FORMATION PLANNED (e.g., executing leader ATTACK or idle in COMBAT)
