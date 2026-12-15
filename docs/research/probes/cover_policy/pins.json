@@ -86,6 +86,10 @@
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "edges"
     },
+    "b7a962d01c2aab061dc4fcc92f67fc486e2f6a453f2195279abdc55efdd6eabf": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "closing"
+    },
     "dcc2474bf44429e9e02ea44283bae06f236140657ff09628f45991f3eb00f07a": {
       "config": "42a0c1b407ca2e9b218baebdb6324c314285b4000a84e8352256bf3ac55bcfae",
       "panel": "streets"
