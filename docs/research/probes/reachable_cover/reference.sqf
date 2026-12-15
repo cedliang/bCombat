@@ -28,6 +28,7 @@ RC_audit = {
         private _rcAllPoints = _label in ["old","slots","objects","verify"];
         private _rcAllObjects = _label in ["objects","verify"];
         private _rcVerify = _label == "verify";
+        RC_expanded = [];
         RC_auditPlans = 0;
         RC_auditPass = 0;
         private _all = _rcAllPoints || { _label == "price" };
@@ -37,7 +38,7 @@ RC_audit = {
         bcombat_fnc_cover_evaluate = RC_budget;
         _result params ["_best","_options","","_counts"];
         private _pick = _options find _best;
-        RC_rows pushBack ["audit",_id,_label,_pick,_counts,count _options,_s get "search",diag_frameNo,RC_auditPlans,RC_auditPass];
+        RC_rows pushBack ["audit",_id,_label,_pick,_counts,count _options,_s get "search",diag_frameNo,RC_auditPlans,RC_auditPass,RC_expanded];
         {
             _x params ["_kind","_score","_payload"];
             private _more = [];

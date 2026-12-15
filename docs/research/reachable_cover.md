@@ -4,7 +4,7 @@
 
 ## Answer
 
-**The approach correction by itself failed.** Additional positions helped. A capped three-point estimate matched the complete planner in the clean course at substantially lower cost. Check real opportunities and counterexamples below before deciding whether this warrants production work.
+**The approach correction by itself failed.** Additional positions helped. A capped three-point estimate matched the complete planner in the clean course at substantially lower cost. That estimate failed in moving formations on Altis. Only one of 41 actual requests for an added point ended in arrival or hold. Check whether early confirmation helps before taking the next step.
 
 ## Scope and prior evidence
 
@@ -55,6 +55,10 @@ Fixture `33a24bb` on both maps, Linux dedicated Arma 3 2.22.154089 Stable x64, C
 - B removed 78 bonuses. In all 78 the final segment met the contributing object's own **unexpanded** horizontal Geometry box and that same object screened the approach ray. A box is an approximation. B changed the selected point by over 0.15 m in 48/72 comparisons with A. It sent 68/72 to ordinary native travel. The eight-point adjustment alone did not help. Among A and its same-build control on one matched layout per mission, the repeat gained seven successes and lost one. The same check for D in the lighter repeat gained and lost none. Small differences between A and B cannot establish harm.
 - D's 64 successes were all completed turns to added points, 42 at index 4 and 22 at index 6, each 0.70 m beyond the end. All 48 closer layouts succeeded. At 8 m, 16/24 did. The other eight took native travel to the far screen and timed out. In 39 successes both +8 credits applied. The lighter repeat had one segment touching the barrier on A (Altis 10 site 7, native), no solid crossings and two C arrivals without screening at the owner entry. The main comparison had neither wall flag. No claim of whole-body safety.
 - The close source fired toward the original mark. Less return activity is a real trade-off in this fixture. A had 481 non-throw events across 44 responding soldiers, D 90 across eight. A soldier behind the wall has a different opportunity. Damage was off.
+
+For A, 680 outdoor points became 371 priced points after 263 exposure, 20 space and 26 travel rejections. The positive floor removed another 86 and same-object reduction removed 125, leaving 160 cover alternatives across the 72 decisions. For D, 1,256 became 688 after 523 exposure, 20 space and 25 travel rejections. Of these 181 failed the route or margin requirement, 87 fell at the floor and 260 lost in reduction. The same 160 alternatives reached final comparison. D made 425 trial plans and allowed a corner on 140. The value of the later comparison depends on which representative survives.
+
+A/B/C/D median first comparisons came 0.201/0.265/0.234/0.201 s after stimulus, in line with the first cue. Median first commands came at 0.298/0.331/0.299/0.307 s. The primary series had no lost orders, active claims at cutoff or departures from sustained protection. The light A repeat series had three dropped orders. A began with 48 native moves, 20 launches and four turns. B changed 44 A destinations within 12 m to goals beyond it. None of those 44 sustained protection in this series. Do not infer that every longer approach is invalid.
 
 ### Next separation
 
@@ -121,6 +125,62 @@ Fixture `a43b3fc`, 40 fresh servers. After the maintainer restarted unrelated jo
 - Exercise simultaneous real admissions and ownership against a recognised contact, with one adapter stimulus per actor and no actual shots. Observe the first 14 s separately, then withdraw the threat for longer checks. Include occupied routes, three group members sharing an object, protected Stay, a mission Move into shelter, STOP, disabled PATH, straight travel and native travel with hops off. Vary call order. Time four simultaneous fresh town reactions on a quiet host, reversing arm order in the second half and balancing both directions of subject iteration.
 - In four Altis towns use the advance benchmark's mission order and one initial leader report on each side. Keep the subsequent perception and combat live. Compare G with A during 60 s of formation movement, in invulnerable and damage-enabled missions. Count how often the same situation yields a different winner by making an extra, read-only comparison before application. Repeat without the extra work and with A on both sides. Retain missing stimuli, deaths, unfinished moves and all four sites. Check the stock benchmarks separately for smoke, orders, actual activity and damage. None of these tests estimates prevalence across all player missions.
 
+### Transfer to other models, bearings and obstructions
+
+Fixture `36b9b13`, 64 fresh missions split equally across maps. All 576 assignments including the A repeats had 110 source events and a selected point matching the first dispatch probe. All three challenge panels used the same 14 s clock as the course. Six model controls include `Land_Mil_WallBig_4m_F`, `Land_HBarrier_5_F`, `Land_Wall_IndCnc_4_F`, `Land_Stone_8m_F`, `Land_HBarrier_3_F` and `Land_HBarrierWall4_F`. Keep the two oblique bearings together here because they are paired with different faces.
+
+| Sustained by ten | A | G | K | S |
+| --- | ---: | ---: | ---: | ---: |
+| Six models at 0°, /48 | 9 | 44 | 46 | 46 |
+| Same models at ±15°, /48 | 10 | 38 | 38 | 45 |
+| Person near turn, /8 | 0 | 7 | 6 | 8 |
+| Person on landing, /8 | 0 | 0 | 0 | 0 |
+| Perpendicular return wall, /8 | 0 | 1 | 0 | 0 |
+| Both ends extended, /8 | 1 | 0 | 0 | 4 |
+| All, /128 | **20** | **90** | **90** | **103** |
+| At goal at cutoff, /128 | 27 | 93 | 92 | 102 |
+| First-task timeouts, /128 | 104 | 35 | 36 | 25 |
+
+- G beat A on 46 servers, tied on 17 and lost on one. The extra A gained none and lost four on its 64 matched layouts. On the thick, irregular H-barrier wall, G generated no extra points and both A and G scored 15/16. On the thin industrial concrete wall they scored 0/16 and 16/16. G and K had six gains and six losses relative to one another, including the effects of different physical sites. No evidence here for mandatory confirmation.
+- S gained 16 and lost three versus G. The lead was two at 0°, seven at the oblique bearings and four among the blockers. On the extended wall S's four rescues used proposal 7. The short search never proposes that offset. G sometimes promoted an addition even with a blocked corner. In the eight extended cases it chose four additions without a sustained success. K refused six local attempts for an obstacle and won none. A valid native option remained eligible.
+- Excluding people from the screening ray left the same success counts for all four obstruction treatments. No torso segment touched the measured walls or crossed at a solid section. Closest observed horizontal centre distances to a parked soldier were 1.56/0.56/0.57/0.57 m for A/G/K/S. Each of G/K/S came inside 0.6 m once. These are centre distances. The measurements cannot establish capsule penetration.
+
+### Admission, orders and travel
+
+Fixture `36b9b13`, 48 dedicated missions. One real adapter call per actor in a common frame, passive subjects against a known contact, no ongoing firing or Halt Cover. Use the independently observed screen excluding people. Controls have four actors per server. The first window ends after 14 s.
+
+- In 16 control missions the four treatments A/G/K/D kept all 16 useful mission Moves, all 16 came within 1.5 m of that destination and all were screened by the end. STOP and disabled PATH prevented all 32 moves. All 16 straight runs used the existing direct hop and sustained protection. Each arm saw four of each control. They do not establish Zeus or player-order safety.
+- In eight protected missions A/G/K stayed 8/8 each. D sent 4/8 to other cover through the real adapter, all four reaching screening. The pure cost workload had a favourable fixed pose and orientation for such a move. D's search can therefore cost time and change an already protected decision even though the implementation of Stay has not changed.
+- In 12 native-only missions A/B/D/G all handed the old point to `doMove`. For each arm the controller reported nine arrivals and three dropped orders. None of the 36 arrivals was screened at the first following sample. Two soldiers across the 48 gained sustained protection. With hops disabled the checked variants could gain no planning evidence and G used stock selection. This is a limitation on the reach of the design.
+- A refusal can precede a successful detour. In primary Altis rotation 7 site 4 (`55b3337d5d65-1`), B issued native travel at 0.331 s for a point 14.83 m away. One path callback measured 16.66 m. The 10 Hz track through 7.3 s travelled about 16.02 m and deviated laterally by 2.80 m. Sustained screening started at 6.804 s and arrival was reported at 7.167 s. A blocked nominal line must not veto native travel.
+
+### Three soldiers choosing together
+
+Twelve missions at `36b9b13`. Four independent groups per mission, one per arm, starts at 0 and ±2.45 m across the approach. One common adapter frame, sequential admissions and immediate reservations. The leader and first follower crouched and the last follower actually stood in every group despite the same crouch request. The first site orientation and leader-first order varied together, as did the other orientation and last-follower-first order. At 14 s the contact became captive. Follow the controller through 40 s separately.
+
+| 36 assignments per arm | Sustained | Final near goal at 14 s | Screened anywhere at 14 s | Arrived or held | Screened at next sample / arrivals | Timeouts / dropped | Median exposed s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 15 | 15 | 20 | 21 | 11/21 | 12 / 3 | 9.57 |
+| G | 23 | 25 | 28 | 26 | 22/26 | 9 / 1 | 8.46 |
+| K | 25 | 21 | 24 | 27 | 22/27 | 9 / 0 | 7.72 |
+| S | 21 | 20 | 20 | 25 | 16/25 | 8 / 3 | 8.37 |
+
+All 144 moves were admitted. G was better than A in eight missions, tied twice and lost twice. A/G/K/S rejected 48/111/111/222 point instances for reservations. No pair of selected endpoints was closer than 1.73 m. That says little about sharing the approach. At 14 s 12/15/14/12 actors still had a movement claim. None retained one at 40 s. S had one measured segment contact with the fixture wall, on an original point reached by native movement (rotation 2 actor 7). This observer cannot resolve penetration.
+
+G and K each began nine direct hops with two-leg plans. The 10 Hz traces put 5/12/15/9 of 36 distinct pairs per treatment inside 0.60 m during someone’s active approach before 14 s. Of those, 0/1/3/1 came that close during an active hop. In `ce9daf191354-1` K actors 6 and 7 were about 0.16 m apart at 2.417 s during a hop. The owner recorded native continuation after a block at 2.682 s, then arrival at 5.505 s. The trace does not identify the cause of the block. An extra dry check before dispatch does not prevent moving actors from meeting later.
+
+### A final test of the cheap estimate
+
+On the first bounded panel there were 28 G successes with only 0.12 m passing, four with only 0.40 m and 24 with only 0.90 m. Taking a single depth would therefore deny some useful choices before scoring. In 56 of its 112 successes the best original point on that object at its undiscounted price matched or exceeded the adjusted winner. On the challenges S led G by 13/128, just beyond the original 10-point screen. In 11 of 16 discordant pairs favouring S there was no qualifying G estimate. These findings motivate one further comparison.
+
+Keep G and change one component at a time. N leaves the original approach credits alone. P tops up to four instead of eight, retaining an existing higher approach credit. M samples 0.30 m back instead of 0.50 m, just beyond the exposed 0.18–0.28 m stone failures. First use the two 20° panels, the original course and the next material/bearing cases on both maps. Check arrivals and departures in addition to the score. Do not tune further against these layouts. Measure S directly alongside G and M before interpreting the 10-point difference. A smaller credit, shorter margin or dropped penalty has to preserve real screening across surfaces to be preferable. Revisit the simpler choice on live opportunities if this evidence changes the recommendation.
+
+Two further controls matter to the recommendation. Reverse the subject order on the same 12 group rotations and separately widen the spacing from ±2.45 to ±3.50 m. Count distinct pairs in the active 14 s window separately from rejoining. Exercise smoke at a scripted benchmark pass with and without a nearby barrier. The pilot with a 22 m wall bounded out smoke, so remove that distant object in both cases.
+
+The first 48 advance missions also warrant one specific follow-up. G selected 41 additions in actual play. The executor refused a complete direct route in all 39 cases with an initial probe, although it sometimes launched a first leg. Test G against K on the same street designs. Record the locally promoted point and K's reason *before* dispatch as well as the executor's own probe. This can distinguish an avoidable estimation error from a route lost between the comparison and execution. Leave the launch code alone.
+
+The original 12 reference missions at `36b9b13` were set aside after review found that even the expanded budget reset the remaining count to zero. G and K deliberately expand at most one object and are unaffected. Decrement the remaining reference budget on each expansion and require a two-object control to demonstrate both expansions. Repeat all reference scenes on the corrected fixture.
+
 ## Resume
 
-Design checkpoint `420a9e6`. Preflight HEMTT check, build and self-test passed. HC suite `593324d5` failed one suppression restoration test, then 5/5 focused and `58be0098` 67/67 passed unchanged. Primary and light at `33a24bb`, separation at `c5e8d9e`, bounded at `f7fda78` and timing at `a43b3fc` tabled in the primary checkout under `tmp/reachable_cover_research/`. G is the leading cost candidate. Challenges and the research PBO on a stock choice benchmark piloted. Next run the measured challenges, time four simultaneous adapters serially on the unloaded host, then compare the stock benchmarks in both directions and against A/A. No production work on `codex/reachable_cover_research`.
+Design recorded in `420a9e6`. HEMTT, self-test, HC rerun 67/67 after a transient suppression failure, 5/5 focused unchanged. In the primary checkout `tmp/reachable_cover_research/`, primary/light, separation, bounded, timing, stress, admissions and field are complete. Raw references in `reference/` are invalidated, run the corrected four including refPair into `referenceFixed/`. The focused A/A then both A/B orders run via the pinned `36b9b13` checkout in `abStudy/`. Next run the final score and admission controls and live G/K. Time townBurst at `36b9b13` and A/G/M/S on the corrected fixture only with the host idle. Keep logs and scripts, review all contrary results and publish research only on `codex/reachable_cover_research`.

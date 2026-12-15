@@ -10,7 +10,7 @@ RC_armFor = {
 };
 bcombat_fnc_cover_pool = {
     private _rcArm = _this call RC_armFor;
-    if (_rcArm in ["G","K"] && { !bcombat_allow_direct_hop }) then { _rcArm = "A" };
+    if (_rcArm in ["G","K","M","N","P"] && { !bcombat_allow_direct_hop }) then { _rcArm = "A" };
     private _rcState = [0,1];
     _this call RC_pool
 };

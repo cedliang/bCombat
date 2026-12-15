@@ -53,6 +53,21 @@ class Designs(unittest.TestCase):
             for command in ("doMove ", "moveTo ", "doFollow ", "doStop ", "setVariable ", "reveal ", "sleep "):
                 self.assertNotIn(command, code)
 
+    def test_reference_budgets(self):
+        from reference import reference
+        from read_reference import BUDGETS, winners
+        body = reference().decode()
+        self.assertNotIn("_rcState set [1,0]",body)
+        self.assertIn("_rcState set [1,(_rcState select 1)-1]",body)
+        rows = [["snapshot",0,"knowledge","evade","ready",False,False,[],[True],102]]
+        for label in BUDGETS:
+            count = 0 if label in ("stock","price","old") else 2 if label in ("objects","verify") else 1
+            rows.extend([["audit",0,label,0,[0,0],1,"ready",102,0,0,[[5,0,0],[-6,0,0]][:count]],
+                         ["auditOption",0,label,0,"press",0]])
+        self.assertEqual(len(winners(rows,"refPair")),len(BUDGETS))
+        rows[-2][10].pop()
+        self.assertRaises(ValueError,winners,rows,"refPair")
+
     def test_repeated_actor(self):
         self.assertRaises(ValueError,assignments,"course",1,["A","B","C","A"])
 
@@ -76,6 +91,24 @@ class Outcome(unittest.TestCase):
             samples = copy.deepcopy(seq)
             samples[8] = change
             self.assertEqual(kept(samples,[0,0,0]),(.7,None))
+
+    def test_street_cutoff(self):
+        from read_street import decisions
+        meta = {"design":["Altis",True,True,[[0,"G",0]]],"params":["detail","street",60,1],"run":"check"}
+        pick = ["choose",0,1,0,100,100,1,"incoming fire","ready","evade","knowledge","","",0,0,1,
+                [0,0],"cover",55,[2,2,0],[],[],"bounded",False,True]
+        option = ["option",0,1,"cover",55,[2,2,0],2,"full",0]
+        rows = [["field",0],pick,option]
+        for i in range(44):
+            rows.append(["live",0,i,i/4,True,[2,2,0],0,0,"",0,i<40,1])
+        result, = decisions(meta,rows)
+        self.assertEqual((result["observed"],result["completed"]),(0,None))
+        rows.append(["live",0,44,11.02,True,[2,2,0],0,0,"",0,False,1])
+        result, = decisions(meta,rows)
+        self.assertEqual((result["observed"],result["completed"]),(1,1))
+        rows[-1] = ["live",0,44,11.02,False]
+        result, = decisions(meta,rows)
+        self.assertEqual((result["censor"],result["completed"]),("death",None))
 
     def test_mission_tie(self):
         entries = [dict(a="A",b="D",run=run,sustain=value,changed=1) for run,value in

@@ -2,7 +2,7 @@
 private _rcOriginal = count _candidatePoints;
 private _rcTurns = 0;
 private _rcExpand = _rcArm in ["C","D","E","F","H","S"];
-private _rcCheap = _rcArm in ["G","K"];
+private _rcCheap = _rcArm in ["G","K","M","N","P"];
 private _rcNormal = [];
 private _rcBackup = [];
 private _rcAdded = false;
@@ -31,7 +31,7 @@ if (_rcEligible && { _rcCheap }) then {
         _dir set [1 - _axis,-_side];
         _rcNormal = (_obj modelToWorldWorld _dir) vectorDiff _origin;
         _rcNormal set [2,0];
-        _rcNormal = (vectorNormalized _rcNormal) vectorMultiply 0.5;
+        _rcNormal = (vectorNormalized _rcNormal) vectorMultiply ([0.50,0.30] select (_rcArm == "M"));
         {
             private _pos = [_cx,_cy,_bMin select 2];
             _pos set [_axis,_long + _end * (0.5 * _maxDim + 0.70)];
@@ -112,7 +112,7 @@ if (_rcEligible && { _class == "hard" && { _heightClass == "full" } }
     };
 };
 if (_rcEligible && { _class == "hard" && { _heightClass == "full" } }) then {
-    if ((_rcCheap || { _rcArm == "I" }) && { _rcIndex < 0 } && { _approachBonus > 0 }) then {
+    if ((_rcCheap || { _rcArm == "I" }) && { _rcArm != "N" } && { _rcIndex < 0 } && { _approachBonus > 0 }) then {
         private _rcTick = diag_tickTime; // timer
         private _approach = _candASL vectorAdd (vectorNormalized (_unitASL vectorDiff _candASL));
         _approach set [2,getTerrainHeightASL _approach];
@@ -136,7 +136,8 @@ if (_rcEligible && { _class == "hard" && { _heightClass == "full" } }) then {
         if ([_short,0.60,_threatASL,_unit,_enemy,true] call bcombat_fnc_cover_destination_protected &&
             { [_short,1.35,_threatASL,_unit,_enemy,true] call bcombat_fnc_cover_destination_protected }) then {
             _rcWhy = "estimate";
-            _rcChange = bcombat_cover_approach_bonus - _approachBonus;
+            private _value = bcombat_cover_approach_bonus * ([1,0.5] select (_rcArm == "P"));
+            _rcChange = (_value - _approachBonus) max 0;
             _rcKeep = true;
             _rcAdded = true;
         } else { _rcWhy = "estimate exposed" };

@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import uuid
 
-from design import ARMS, STREET, BURST, REFERENCE, COST, GAME, HARNESS, HERE, PANELS, SHARED, assignments, sign
+from design import ARMS, STREET, CONFIRM, BURST, GROUP, SMOKE, REFERENCE, COST, GAME, HARNESS, HERE, PANELS, SHARED, assignments, sign
 from overlay import once, selector
 
 sys.path.insert(0, str(HERE.parent))
@@ -72,6 +72,10 @@ def overlays(params, design):
         files["sites_town.sqf"] = (HERE/"sites_town.sqf").read_bytes()
         files["selector.sqf"] = once(selector(False),b'if !(_s get "incoming") exitWith { "A" };',
             b'if !(_s get "incoming") exitWith { "A" }; if (!isNil "_rcOverride") exitWith { _rcOverride };')
+        if params[1] in CONFIRM:
+            marker = b'    if (_why != "") then {\n        if (_rcBackup isEqualTo [])'
+            log = (HERE/"confirmation.sqf").read_bytes()
+            files["selector.sqf"] = once(files["selector.sqf"], marker,log + marker)
         marker = b"    private _rcResult = _this call RC_choose;"
         observer = once(files["observe.sqf"], marker,
             b'    private _rcReady = (_rcS get "search") == "ready";\n' + marker)
@@ -79,6 +83,11 @@ def overlays(params, design):
         files["observe.sqf"] = once(observer, marker,(HERE/"shadow.sqf").read_bytes()+marker)
     if params[1] in BURST:
         files["scene.sqf"] = (HERE / "subjects.sqf").read_bytes()
+        if params[1] in SMOKE:
+            bench = (harness.MISSION_SRC_DIR/"bench/bench_smoke_cover.sqf").read_text()
+            scripted = bench[bench.index('_x setSkill ["general",1]'):bench.index('_man selectThrowable "SmokeShell";')+len('_man selectThrowable "SmokeShell";')]
+            scripted = scripted.replace('_x setSkill','_u setSkill').replace('private _man = _x;', 'private _man = _u;')
+            files["scene.sqf"] = once(files["scene.sqf"],b"// Scripted smoke load from benchmark.",scripted.encode())
         files["sites_town.sqf"] = (HERE / "sites_town.sqf").read_bytes()
     if params[1] in REFERENCE:
         from reference import reference
@@ -167,7 +176,7 @@ def batch(args, cycles):
             ["docker", "image", "inspect", args.image, "--format", "{{.Id}}"], text=True).strip()
         params_list, tasks = [], []
         for i, cycle in enumerate(cycles, start=1):
-            duration = {"group":40,"townBurst":32}.get(args.panel,14)
+            duration = 40 if args.panel in GROUP else 20 if args.panel in SMOKE else 32 if args.panel=="townBurst" else 14
             if args.panel in STREET:
                 duration = 60
             params = ["detail", args.panel, duration, cycle, False]

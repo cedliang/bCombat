@@ -9,6 +9,7 @@ RC_teams = [];
 RC_liveUnits = [];
 RC_live = false;
 RC_same = _case == "streetAA";
+RC_confirm = _case in ["streetCheck","streetCheckDamage"];
 RC_fieldShots = 0;
 RC_watch = {
     params ["_u","_id","_lane","_arm","_origin"];
@@ -25,7 +26,7 @@ RC_watch = {
     _u addEventHandler ["Suppressed",{ RC_rows pushBack ["pass",(_this select 0) getVariable "RC_id",time] }];
     RC_liveUnits pushBack _u;
 };
-private _damage = _case == "streetDamage";
+private _damage = _case in ["streetDamage","streetCheckDamage"];
 private _speedMode = "NORMAL";
 private _startAt = time;
 {

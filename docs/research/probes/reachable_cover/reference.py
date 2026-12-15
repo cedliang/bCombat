@@ -29,6 +29,8 @@ def reference():
     body = selector(False).decode()
     body = once(body,'private _rcState = [0,1];',
                 'private _rcState = [0,[1,16] select _rcAllObjects];')
+    body = once(body,'_rcState set [1,0];',
+                '_rcState set [1,(_rcState select 1)-1]; RC_expanded pushBack ((getPosASL _obj) vectorDiff _unitASL);')
     body = once(body,'if (isNil "_rcArm" || { _rcArm == "A" && { !RC_detail } })',
                 'if (isNil "_rcArm")')
     body = once(body,'if (!_rcKeep) then { continue };',"""

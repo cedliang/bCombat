@@ -3,7 +3,8 @@
 private _savedHalt = bcombat_allow_halt_cover;
 bcombat_allow_halt_cover = false;
 private _town = _case == "townBurst";
-private _grouped = _case == "group";
+private _grouped = _case in ["group","groupReverse","groupWide"];
+private _smokeFixture = _case in ["smokeEmpty","smokeTurn"];
 private _controlled = _case == "controls";
 private _sites = call compile preprocessFileLineNumbers "sites_town.sqf";
 private _all = [];
@@ -24,19 +25,32 @@ RC_fires = 0;
     private _source = _base vectorAdd [0,15,0];
     private _goal = _base vectorAdd [7*_flip,0,0];
     private _barrier = objNull;
-    if (_town) then {
-        ((_sites select _site) select _alternate) params ["_road","_other"];
-        _base = _road;
-        _source = _other;
+    if (_smokeFixture) then {
+        _source = _base vectorAdd [-60*_flip,104,0];
+        if (_case == "smokeTurn") then {
+            _barrier = [_base vectorAdd [6*_flip,0,0],[90,270] select (_alternate == 1)] call _add;
+        };
         _goal = [];
     } else {
-        if (_kind in ["straight","continue","locked","stop"]) then {
-            [_goal vectorAdd [0,1.45,0],0] call _add;
+        if (_town) then {
+            ((_sites select _site) select _alternate) params ["_road","_other"];
+            _base = _road;
+            _source = _other;
+            _goal = [];
         } else {
-            _barrier = [_base vectorAdd [6*_flip,0,0],[90,270] select (_alternate == 1)] call _add;
-            if (_kind == "stay") then { [_base vectorAdd [0,1.2,0],0] call _add };
-            if (_kind == "group") then { [_base vectorAdd [14*_flip,1.45,0],0] call _add };
+            if (_kind in ["straight","continue","locked","stop"]) then {
+                [_goal vectorAdd [0,1.45,0],0] call _add;
+            } else {
+                _barrier = [_base vectorAdd [6*_flip,0,0],[90,270] select (_alternate == 1)] call _add;
+                if (_kind == "stay") then { [_base vectorAdd [0,1.2,0],0] call _add };
+                if (_grouped) then { [_base vectorAdd [14*_flip,1.45,0],0] call _add };
+            };
         };
+    };
+    if (_case in ["groupReverse","groupWide"]) then {
+        private _other = _all select -1;
+        RC_rows pushBack ["laneObjects",_site,(getPosATL _barrier) vectorDiff _base,getDir _barrier,
+            (getPosATL _other) vectorDiff _base,getDir _other,typeOf _other];
     };
     private _s = [east,_source] call BCT_spawnUnit;
     _s setPosATL _source;
@@ -55,8 +69,16 @@ RC_fires = 0;
         _u forceSpeed 0;
         _u setPosATL _start;
         _u setDir (_u getDir _s);
-        _u setUnitPos "MIDDLE";
-        _u addEventHandler ["FiredMan",{ RC_fires = RC_fires + 1 }];
+        _u setUnitPos (["MIDDLE","UP"] select _smokeFixture);
+        if (_smokeFixture) then {
+            // Scripted smoke load from benchmark.
+        };
+        _u addEventHandler ["FiredMan",{
+            params ["_u","_what","","","_ammo"];
+            if (_what == "Throw" && { _ammo isKindOf "SmokeShell" }) then {
+                RC_rows pushBack ["smokeReleased",_u getVariable "RC_id",time];
+            } else { RC_fires = RC_fires + 1 };
+        }];
         _u setVariable ["RC_id",_id];
         _u setVariable ["RC_arm",_arm];
         _u setVariable ["RC_origin",_start];
@@ -64,7 +86,7 @@ RC_fires = 0;
         _actors pushBack _u;
         _all pushBack _u;
         RC_subjects pushBack [_u,_s,_start,_site,_arm,_kind,_forEachIndex,_goal,_barrier];
-    } forEach ([[0],[0,-2.45,2.45]] select _grouped);
+    } forEach (if (_case == "groupWide") then { [0,-3.5,3.5] } else { [[0],[0,-2.45,2.45]] select _grouped });
 } forEach _design;
 { [[_x select 0,8] call BCT_waitUnitInit,"subject init"] call BCT_assertTrue } forEach RC_subjects;
 sleep 0.6;
@@ -113,7 +135,7 @@ RC_seen = {
             };
         };
         if (_elapsed < .1*RC_tick) then { continue };
-        if (_elapsed >= 14 && { !captive _s }) then { _s setCaptive true };
+        if (_elapsed >= 14 && { RC_limit > 20 } && { !captive _s }) then { _s setCaptive true };
         private _ed = expectedDestination _u;
         private _slot = formationPosition _u;
         RC_rows pushBack ["feet",_forEachIndex,_elapsed,getPosATL _u vectorDiff _start,vectorMagnitude velocity _u,
@@ -142,12 +164,24 @@ isNil {
     } forEach RC_subjects;
     call RC_seen;
     private _order = +RC_subjects;
-    if ((_cycles mod 4) in [0,3]) then { reverse _order };
+    if (((_cycles mod 4) in [0,3]) != (_case == "groupReverse")) then { reverse _order };
     private _frame = diag_frameNo;
     private _stamp = diag_tickTime;
     {
         _x params ["_u","_s"];
-        private _out = [_u,_s,true,true,[],"incoming fire",1] call bcombat_fnc_evasive_cover;
+        private _out = "";
+        if (_smokeFixture) then {
+            private _loaded = ([_u,"smoke"] call bcombat_fnc_find_throwable_muzzle) != "";
+            private _id = _u getVariable "RC_id";
+            RC_rows pushBack ["smokeInput",_id,_loaded,_u distance2D _s,[_u,_s] call BCB_isExposed];
+            _u setVariable ["bcombat_suppression_level",100];
+            _u setVariable ["bcombat_move_to_cover_checktime",-99];
+            [_u,_s] call BCB_closePass;
+            private _applied = RC_rows findIf { (_x select 0) == "apply" && { _x select 1 == _id } };
+            if (_applied >= 0) then { _out = (RC_rows select _applied) select 4 };
+        } else {
+            _out = [_u,_s,true,true,[],"incoming fire",1] call bcombat_fnc_evasive_cover;
+        };
         RC_rows pushBack ["adapter",_u getVariable "RC_id",_out,diag_frameNo,time];
     } forEach _order;
     RC_rows pushBack ["burst",RC_zero,_frame,diag_frameNo,(diag_tickTime-_stamp)*1000,count _order];

@@ -29,6 +29,11 @@ for "_i" from 0 to 3 do {
         ["Land_CncWall4_F",_start vectorAdd [14*_hand,1.45,0],0] call _add;
         ["Land_CncWall4_F",_start vectorAdd [6*_hand,0,0],[90,270] select (_i>1)] call _add;
     };
+    if (_case == "refPair") then {
+        private _hand = [-1,1] select ((_i + _cycles) mod 2);
+        ["Land_CncWall4_F",_start vectorAdd [5.5*_hand,0,0],[90,270] select (_i>1)] call _add;
+        ["Land_CncWall4_F",_start vectorAdd [-6.5*_hand,0,0],[270,90] select (_i>1)] call _add;
+    };
     if (_dense) then {
         _source = _start vectorAdd [0,27,0];
         {
