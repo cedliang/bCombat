@@ -789,5 +789,78 @@ class Benchmarks(unittest.TestCase):
             self.assertIn("rows.csv", self.cli(path, expected=2))
 
 
+@unittest.skipUnless(sys.platform.startswith("linux"), "the live runner uses Linux file locks")
+class RunnerInputs(unittest.TestCase):
+    def setUp(self):
+        if __package__:
+            from . import run_tests as runner
+        else:
+            import run_tests as runner
+        self.runner = runner
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.checkout = dict(revision="a" * 40, dirty=False)
+
+    @unittest.skipUnless(shutil.which("git"), "requires local Git")
+    def test_untracked_edit_while_waiting_for_base(self):
+        runner = self.runner
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        git = runner._git
+
+        def local_git(*args):
+            if args == ("rev-parse", "HEAD"):
+                return self.checkout["revision"]
+            return git("-c", "status.showUntrackedFiles=no", *args, cwd=self.root)
+
+        with (patch.object(runner, "_git", side_effect=local_git),
+              patch.object(runner, "TEST_OUT_DIR", self.root / "out"),
+              patch.object(runner, "run_hemtt_build") as build):
+            checkout = runner.ab_checkout()
+            self.assertFalse(checkout["dirty"])
+            (self.root / "addons").mkdir()
+            (self.root / "addons/new.sqf").write_text("changed while building base")
+            self.assertTrue(runner.ab_checkout()["dirty"])
+            with self.assertRaisesRegex(RuntimeError, "dirty state changed"):
+                runner._prepare_ab_build("head", ".", self.root, checkout, no_build=False)
+            build.assert_not_called()
+
+    def test_revision_or_dirty_addon_changes_during_build(self):
+        runner = self.runner
+        self.checkout["dirty"] = True
+        addon = self.root / "addons/main.sqf"
+        addon.parent.mkdir()
+        addon.write_text("already dirty")
+        pbo = self.root / "built/addons/bcombat_main.pbo"
+        pbo.parent.mkdir(parents=True)
+        pbo.write_bytes(b"build")
+        with (patch.multiple(runner, REPO_ROOT=self.root, TEST_OUT_DIR=self.root / "out",
+                             HEMTT_BUILD_DIR=pbo.parent.parent),
+              patch.object(runner, "ab_checkout", return_value=self.checkout) as sample,
+              patch.object(runner, "run_hemtt_build", side_effect=lambda: addon.write_text("edited again"))):
+            with self.assertRaisesRegex(RuntimeError, "inputs changed"):
+                runner._prepare_ab_build("head", ".", self.root / "first", self.checkout, no_build=False)
+            sample.side_effect = [self.checkout, dict(self.checkout, revision="b" * 40)]
+            with self.assertRaisesRegex(RuntimeError, "revision"):
+                runner._prepare_ab_build("head", ".", self.root / "second", self.checkout, no_build=False)
+
+    def test_ab_workers_get_frozen_server_config(self):
+        runner = self.runner
+        mission = self.root / "fixture"
+        mission.mkdir()
+        config = self.root / "source.cfg"
+        config.write_text("original")
+        hashes = manifest.tree_digest(mission), manifest.file_digest(config)
+        with (patch.multiple(runner, MISSION_SRC_DIR=mission, SERVER_CFG_PATH=config),
+              patch.object(runner, "ab_checkout", return_value=self.checkout)):
+            _, frozen = runner.freeze_ab_fixtures(self.root / "first", self.checkout, *hashes)
+            config.write_text("changed")
+            self.assertEqual(frozen.read_text(), "original")
+            with self.assertRaisesRegex(RuntimeError, "inputs changed"):
+                runner.freeze_ab_fixtures(self.root / "second", self.checkout, *hashes)
+            config.write_text("original")
+            self.assertEqual(manifest.file_digest(frozen), hashes[1])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1016,6 +1016,7 @@ def _run_single_shard(
     cancel_event: threading.Event,
     on_ready,
     mod_dir: Path = HEMTT_BUILD_DIR,
+    server_cfg: Path = SERVER_CFG_PATH,
     label: str | None = None,
 ) -> ShardResult:
     """Execute one test shard in an isolated Docker container and parse its RPT output."""
@@ -1046,7 +1047,7 @@ def _run_single_shard(
         "-v",
         f"{mod_dir}:/arma3/server/mods/@bcombat:ro",
         "-v",
-        f"{SERVER_CFG_PATH}:/arma3/server/configs/test.cfg:ro",
+        f"{server_cfg}:/arma3/server/configs/test.cfg:ro",
         "-v",
         f"{pbo_path}:/arma3/server/mpmissions/bcombat_test.VR.pbo:ro",
         image,
@@ -1180,7 +1181,7 @@ def _run_single_shard(
     )
 
 
-def dispatch(args, run_id, tasks, *, paired=False):
+def dispatch(args, run_id, tasks, *, paired=False, server_cfg=SERVER_CFG_PATH):
     """Run (spec, pbo, label, mod_dir) tasks. Return in original order for reporting."""
     host = Capacity(*resources())
     limit = min(len(tasks), host.live)
@@ -1191,7 +1192,7 @@ def dispatch(args, run_id, tasks, *, paired=False):
     groups.sort(key=lambda g: -tasks[g[0]][0].est_weight)
     gate = Admission()
     cancel = threading.Event()
-    shared = dict(run_id=run_id, image=args.image, volume=args.volume, verbose=args.verbose,
+    shared = dict(run_id=run_id, image=args.image, volume=args.volume, verbose=args.verbose, server_cfg=server_cfg,
                   multi_shard=len(tasks) > 1, print_lock=threading.Lock(), cancel_event=cancel)
     print(f"[run_tests] Up to {limit} live workers, {host.cpus} boot slots, shared RAM budget")
     results = {}
@@ -1590,16 +1591,42 @@ def _git(*args: str, cwd: Path = REPO_ROOT) -> str:
     return proc.stdout.strip()
 
 
-def snapshot_build(root: Path, no_build: bool) -> Path:
+def ab_checkout() -> dict:
+    return {"revision": _git("rev-parse", "HEAD"),
+            "dirty": bool(_git("status", "--porcelain", "--untracked-files=all"))}
+
+
+def check_ab_source(checkout: dict) -> tuple[str, str]:
+    if ab_checkout() != checkout:
+        raise RuntimeError("Checkout revision or dirty state changed during A/B preparation. Retry on a stable checkout.")
+    # A second edit to an already dirty addon can leave Git status unchanged.
+    return artifacts.tree_digest(REPO_ROOT / "addons"), artifacts.tree_digest(REPO_ROOT / ".hemtt")
+
+
+def freeze_ab_fixtures(root: Path, checkout: dict, mission_digest: str, config_digest: str) -> tuple[Path, Path]:
+    """Use exactly the mission and configuration checked at scenario selection for every worker."""
+    mission = shutil.copytree(MISSION_SRC_DIR, root / "mission")
+    server_cfg = shutil.copyfile(SERVER_CFG_PATH, root / "server.cfg")
+    if (artifacts.tree_digest(mission) != mission_digest
+            or artifacts.file_digest(server_cfg) != config_digest or ab_checkout() != checkout):
+        raise RuntimeError("Benchmark inputs changed during preparation. Retry on a stable checkout.")
+    return mission, server_cfg
+
+
+def snapshot_build(root: Path, no_build: bool, *, expected_checkout: dict | None = None) -> Path:
     """A second harness invocation can rebuild the checkout while servers are running."""
     frozen = root / "current"
     if not frozen.exists():
         with exclusive(TEST_OUT_DIR / "build.lock"):
+            if expected_checkout is not None:
+                source = check_ab_source(expected_checkout)
             if not no_build:
                 run_hemtt_build()
             if not (HEMTT_BUILD_DIR / "addons/bcombat_main.pbo").is_file():
                 raise RuntimeError("Missing bCombat build. Run without --no-build first.")
             shutil.copytree(HEMTT_BUILD_DIR, frozen)
+            if expected_checkout is not None and check_ab_source(expected_checkout) != source:
+                raise RuntimeError("Addon or HEMTT inputs changed during the A/B build. Retry on a stable checkout.")
     return frozen
 
 
@@ -1609,7 +1636,7 @@ def _prepare_ab_build(label: str, ref: str, tmp_root: Path, checkout: dict, *, n
         sha = None if no_build else checkout["revision"]
         description = ("existing build (--no-build, source unknown)" if no_build else
                        f"working tree ({sha}{' + uncommitted changes' if checkout['dirty'] else ''})")
-        mod_dir = snapshot_build(tmp_root, no_build)
+        mod_dir = snapshot_build(tmp_root, no_build, expected_checkout=None if no_build else checkout)
     else:
         sha = _git("rev-parse", "--verify", f"{ref}^{{commit}}")
         version = Path(shutil.which("hemtt") or "hemtt").read_bytes()
@@ -1660,8 +1687,9 @@ def ab_environment(results) -> dict:
 def cmd_ab(args: argparse.Namespace) -> int:
     """Run the opt-in benchmark scenarios against two builds and compare their metrics."""
     try:
-        checkout = {"revision": _git("rev-parse", "HEAD"), "dirty": bool(_git("status", "--porcelain"))}
+        checkout = ab_checkout()
         mission_digest = artifacts.tree_digest(MISSION_SRC_DIR)
+        config_digest = artifacts.file_digest(SERVER_CFG_PATH)
         benches = parse_registered_bench(INIT_SERVER_PATH)
         if not benches:
             raise RuntimeError(f"No benchmarks registered in the `_bench` list of {INIT_SERVER_PATH}.")
@@ -1692,10 +1720,8 @@ def cmd_ab(args: argparse.Namespace) -> int:
         try:
             for label, ref in (("base", args.base), ("head", args.head)):
                 builds.append(_prepare_ab_build(label, ref, tmp_root, checkout, no_build=args.no_build))
-            mission = shutil.copytree(MISSION_SRC_DIR, tmp_root / "mission")
-            if artifacts.tree_digest(mission) != mission_digest:
-                raise RuntimeError("Benchmark mission changed during preparation. Retry on a stable checkout.")
-        except RuntimeError as exc:
+            mission, server_cfg = freeze_ab_fixtures(tmp_root, checkout, mission_digest, config_digest)
+        except (OSError, RuntimeError) as exc:
             print(f"[run_tests] ERROR: {exc}", file=sys.stderr)
             return 2
 
@@ -1723,7 +1749,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
         metadata = {
             "table_sum": artifacts.TABLE_SUM,
             "checkout": checkout, "builds": {b.label: b.provenance() for b in builds},
-            "mission_sha256": mission_digest, "server_cfg_sha256": artifacts.file_digest(SERVER_CFG_PATH),
+            "mission_sha256": mission_digest, "server_cfg_sha256": config_digest,
             "worker_pbos": [artifacts.file_digest(missions[tuple(copies)]) for copies in plan],
             "scenarios": {s.key: {"seconds": s.seconds, "trials": s.trials} for s in scenarios},
             "options": {"repeat": repeat, "jobs": jobs, "workers": workers,
@@ -1738,14 +1764,12 @@ def cmd_ab(args: argparse.Namespace) -> int:
         tasks = [(spec, pbo, label, build.mod_dir) for build, _, label, spec, pbo, _ in runs]
         results = [(build, copies, label, shard, result)
                    for (build, copies, label, _, _, shard), result in
-                   zip(runs, dispatch(args, run_id, tasks, paired=True))]
+                   zip(runs, dispatch(args, run_id, tasks, paired=True, server_cfg=server_cfg))]
         elapsed = time.monotonic() - start_time
 
         rows_by_label: dict[str, list[dict[str, str]]] = {b.label: [] for b in builds}
         problems: list[str] = []
         metadata["environment"] = ab_environment(results)
-        if metadata["server_cfg_sha256"] != artifacts.file_digest(SERVER_CFG_PATH):
-            problems.append("server.cfg changed during the run")
         for build, copies, tag, shard, res in results:
             (out_dir / f"{tag}.log").write_text("".join(res.captured_lines), encoding="utf-8")
             rows = parse_bench_rows(res.captured_lines)
