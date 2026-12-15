@@ -604,10 +604,14 @@ BCT_pendingTransfer = nil;
 private _gainProbe = _pendingUnit addEventHandler ["Local", {
 	params ["_u", "_here"];
 	if (!_here || { local group _u }) exitWith {};
+	// The class Local handler can still be waiting. Run normal unit setup
+	// first so its initialization guard cannot mask a missing group check.
+	if !(_u getVariable ["bcombat_init_done",false]) then { [_u] call bcombat_fnc_unit_setup_local; };
 	private _spot = (getPosATL _u) vectorAdd [19,0,0];
 	private _eligible = [_u] call bcombat_fnc_is_ai_unit && { [_u,_spot] call bcombat_fnc_can_move_to_cover };
 	private _ok = [_u,"bcombat_fnc_task_move_to_cover",bcombat_task_prio_cover,[[_spot,objNull,0]]] call bcombat_fnc_task_set;
 	diag_log format ["[BCOMBAT_TEST] INFO cover transfer unit ahead of group, eligible %1 admitted %2", _eligible, _ok];
+	[_eligible, "unit ready before group locality"] call BCT_assertTrue;
 	[_ok, "no admission before group locality"] call BCT_assertFalse;
 }];
 [_pendingGroup setGroupOwner 2, "return pending cover to server"] call BCT_assertTrue;

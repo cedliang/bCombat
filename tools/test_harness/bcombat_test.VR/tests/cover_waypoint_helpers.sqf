@@ -289,7 +289,8 @@ BCT_routePanel = {
 		diag_log format ["[BCOMBAT_TEST] INFO route launch %1 %2 edit %3 first %4 peak %5 release %6 refusal %7 result/control %8 clean %9",
 			clientOwner, _case, _edit, _issue, _peak, _handback, _veto, _outcomes, [_immediate, _clean]];
 		_results pushBack createHashMapFromArray [
-			["case", _case], ["first", _method], ["started", _issue isNotEqualTo []], ["approach", _peak],
+			["case", _case], ["first", _method], ["approach", _peak],
+			["started", ([_u,"moving"] call BCT_ownerEntries) isNotEqualTo []],
 			["delay", if (_issue isEqualTo []) then { "na" } else { (_issue select 1) - _at }],
 			["offset", if (_issue isEqualTo []) then { "na" } else { (_issue select 2) - _edit }],
 			["arrived", _arrived], ["replay", _handback == "doMove prior move"],

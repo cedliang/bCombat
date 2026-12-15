@@ -318,3 +318,81 @@ isNil {
 [[_next,"moving"] call BCT_ownerEntries,[],"neither pending script moved"] call BCT_assertEqual;
 [(group _next) getVariable ["bcombat_cover_blacklist", []],[],"both pending reservations released"] call BCT_assertEqual;
 [[_next]] call BCT_cleanup;
+
+// Check the other native first command under a real engine ATTACK. Observe
+// progress separately. The travel and arrival rules belong to test_attack_cover.
+private _saved = [bcombat_allow_halt_cover,bcombat_allow_initiative,bcombat_allow_direct_hop,bcombat_danger_max_distance,bcombat_degradation_distance];
+bcombat_allow_halt_cover = false;
+bcombat_allow_initiative = false;
+bcombat_allow_direct_hop = false;
+bcombat_danger_max_distance = -1;
+bcombat_degradation_distance = -1;
+private _base = [3750,1830,0];
+private _g = createGroup [west,true];
+private _team = [];
+for "_i" from 0 to 3 do {
+	private _u = _g createUnit ["B_Soldier_F", _base vectorAdd [4*_i,0,0], [], 0, "NONE"];
+	_u allowDamage false;
+	_u allowFleeing 0;
+	_u disableAI "FIREWEAPON";
+	_team pushBack _u;
+};
+leader _g disableAI "PATH";
+_g setBehaviour "COMBAT";
+_g setCombatMode "RED";
+private _v = [east,_base vectorAdd [4,90,0]] call BCT_spawnUnit;
+_v allowDamage false;
+_v disableAI "MOVE";
+_v disableAI "FIREWEAPON";
+_v setUnitPos "UP";
+{ [[_x] call BCT_waitUnitInit,"moveTo subject initialized"] call BCT_assertTrue; _x reveal [_v,4]; } forEach _team;
+private _actor = objNull;
+[{
+	private _i = _team findIf { _x != leader _g && { [_x] call bcombat_fnc_in_engine_attack }
+		&& { [_x,bcombat_task_prio_cover] call bcombat_fnc_owner_may_act } };
+	if (_i >= 0) then { _actor = _team select _i; };
+	!isNull _actor
+}, 20, 0.05] call BCT_waitUntil;
+if (isNull _actor) then {
+	[format ["no eligible engine ATTACK for moveTo, observed %1", _team apply {
+		[currentCommand _x,assignedTarget _x,[_x] call bcombat_fnc_task_get_name]
+	}]] call BCT_fail;
+} else {
+	call BCT_beginCoverLaunch;
+	BCT_beforeTravel = bcombat_fnc_cover_travel;
+	bcombat_fnc_cover_travel = {
+		private _man = _this select 0;
+		private _via = _this call BCT_beforeTravel;
+		if (isNil { _man getVariable "BCT_firstNative" }) then { _man setVariable ["BCT_firstNative",[_via,canSuspend]]; };
+		_via
+	};
+	// Use the same active command on both attempts. The first loses COVER
+	// after validation and must leave the next, unlocked request free.
+	private _boundary = {
+		params ["_u","_case"];
+		[[_u] call bcombat_fnc_in_engine_attack, "ATTACK visible at probe return"] call BCT_assertTrue;
+		[[_u,"move"] call bcombat_fnc_owner_holds, "no early moveTo claim"] call BCT_assertFalse;
+		if (_case == "lock") then { _u disableAI "COVER"; };
+	};
+	[[_actor,"ordinary","lock",_boundary] call BCT_submitCoverLaunch,"admitted pending moveTo"] call BCT_assertTrue;
+	[[{ !([_actor] call bcombat_fnc_has_task) },4] call BCT_waitUntil, "late lock ended launch"] call BCT_assertTrue;
+	[isNil { _actor getVariable "BCT_firstNative" } && { !(_actor checkAIFeature "COVER") }
+		&& { !([_actor,"move"] call bcombat_fnc_owner_holds) } && { (_g getVariable ["bcombat_cover_blacklist",[]]) isEqualTo [] },
+		"late lock blocks moveTo and frees its reservation"] call BCT_assertTrue;
+	_actor enableAI "COVER";
+	private _x0 = getPosATL _actor select 0;
+	[[_actor,"ordinary","clear",_boundary] call BCT_submitCoverLaunch,"fresh unlocked moveTo"] call BCT_assertTrue;
+	[{ (getPosATL _actor select 0) > _x0 + 3 },8] call BCT_waitUntil;
+	bcombat_fnc_cover_travel = BCT_beforeTravel;
+	BCT_beforeTravel = nil;
+	call BCT_endCoverLaunch;
+	diag_log format ["[BCOMBAT_TEST] INFO first moveTo east %1 m, log %2", (getPosATL _actor select 0) - _x0, [_actor] call BCT_ownerEntries];
+	[_actor getVariable ["BCT_firstNative",[]],["moveTo",false],"uninterrupted unscheduled moveTo"] call BCT_assertEqual;
+	[_actor] call bcombat_fnc_task_clear;
+};
+[_team + [_v]] call BCT_cleanup;
+bcombat_allow_halt_cover = _saved select 0;
+bcombat_allow_initiative = _saved select 1;
+bcombat_allow_direct_hop = _saved select 2;
+bcombat_danger_max_distance = _saved select 3;
+bcombat_degradation_distance = _saved select 4;
