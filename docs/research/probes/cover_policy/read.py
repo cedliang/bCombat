@@ -194,6 +194,7 @@ def episode(key, r, team, tables):
     individual = 1 if key["scenario"] in ("inherit", "untouched") else 0
     goals = [point if keep and (i == individual or not separate) else turn for i in range(len(team))]
     all_last = [one(q, "end")[1][0] for q in team]
+    interim = [one(q, "twenty")[1][0] for q in team] if of(team[0], "twenty") else []
     seq = team[0]
     second = of(seq, "second")
     members = []
@@ -212,6 +213,17 @@ def episode(key, r, team, tables):
             pre_goal = point
         actor = history(journal, who, old, start, focus, edit, before[i], goals, all_last, pre_goal,
                         tables["choices"], tables["events"])
+        if interim:
+            now = interim[i]
+            at20 = one(journal, "twenty")[0]
+            check(19 < at20 - edit < 21, who, "first travel check")
+            measured = gain(before[i][5], now[5], goals[i])
+            carrier = now[1]
+            planned = bool(0 <= carrier < len(team) and carrier == now[2] and interim[carrier][0] == "MOVE"
+                           and interim[carrier][4][1] == "LEADER PLANNED"
+                           and math.dist(interim[carrier][4][0][:2], goals[i][:2]) < .15)
+            actor.update(gain20=measured, plan20=int(planned), traveled20=int(planned and measured > 10),
+                         command20=now[0], parents20=now[1:3], free20=int(one(journal, "twenty")[1][1]))
         tables["members"].append(actor)
         members.append(actor)
     u = members[0]
@@ -255,6 +267,11 @@ def episode(key, r, team, tables):
                       reached=u["atGoal"], tGoal=u["cueToGoal"], still=u["still"],
                       waitBlind=u["blindStill"], changedBy=u.get("changedBy", "na"),
                       spotOccupied=u.get("occupied","na"), spotReserved=u.get("reserved","na"))
+    if interim:
+        result.update(group20=int(all(m["traveled20"] and m["parents20"] == [0, 0] for m in members)),
+                      members20=sum(m["traveled20"] for m in members),
+                      plans20=sum(m["plan20"] for m in members),
+                      laterPlans=sum(m["planOK"] for m in members))
     if p and of(team[1], "carrier"):
         _, (roster, shared, saved) = one(team[1], "carrier")
         result.update(hasLeaderClaim=int(shared), acting=int(roster[1][1:3] == [1,1]), mateOK=p["traveled"],

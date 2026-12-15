@@ -38,7 +38,7 @@ PINS = {
     "CEH": "209dfd3bfe9d1f8b78813582534acc1fdce1a94a",
     "DEH": "26ed56a2515414b962de871733664c77b85f03a1",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "closing", "field"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "closing", "field", "town", "march", "settled"}
 
 
 def historical(name):
@@ -66,64 +66,77 @@ def wire(panel, mission):
             raise ValueError("return fixture differs from the historical mission")
     elif panel == "borrow":
         shutil.copyfile(HERE / "bench_borrow.sqf", dest / "bench_borrow.sqf")
-    elif panel in {"policy", "streets", "edges", "separation", "closing", "field"}:
+    elif panel in {"policy", "streets", "edges", "separation", "closing", "field", "town", "march", "settled"}:
         (dest / "return_watch.sqf").write_bytes(historical("return_watch.sqf"))
         for file in ("bench_policy.sqf", "policy_watch.sqf", "policy_field.sqf"):
             shutil.copyfile(HERE / file, dest / file)
-        if panel in {"streets", "field"}:
+        if panel in {"streets", "field", "town", "march"}:
             watch = dest / "policy_watch.sqf"
             text = watch.read_text()
             line = '{ diag_log format ["[POLICY] %1",[_name,_id,_index,_forEachIndex,_x]]; } forEach _events;'
             if text.count(line) != 1:
                 raise ValueError("unexpected journal format")
             watch.write_text(text.replace(line, (HERE / "field_log.sqf").read_text()))
-        if panel == "field":
-            source = (dest / "bench_policy.sqf").read_text()
-            start = source.index("private _scenarios = [")
-            stop = source.index("private _saved", start)
-            (dest / "bench_field.sqf").write_text(source[:start] + FIELD + source[stop:])
+        source = (dest / "bench_policy.sqf").read_text()
+        start = source.index("private _scenarios = [")
+        stop = source.index("private _saved", start)
+        script = dest / f"bench_{panel}.sqf"
+        field = dest / "policy_field.sqf"
+        text = field.read_text()
         if panel == "closing":
-            source = (dest / "bench_policy.sqf").read_text()
-            start = source.index("private _scenarios = [")
-            stop = source.index("private _saved", start)
-            script = source[:start] + (HERE / "closing.sqf").read_text() + CLOSING + source[stop:]
-            (dest / "bench_closing.sqf").write_text(script)
-            field = dest / "policy_field.sqf"
-            text = field.read_text()
+            extra = (HERE / "closing.sqf").read_text()
+            script.write_text(source[:start] + extra + CLOSING + source[stop:])
             before = text.index('if (_revise && { _elapsed >= 0.45 }')
             after = text.index('if (_inherit) then {', before)
-            text = text[:before] + LATE + text[after:]
-            field.write_text(text)
+            field.write_text(text[:before] + LATE + text[after:])
+        if panel == "settled":
+            script.write_text(source[:start] + SETTLED + source[stop:])
+            before = text.index('if (_kind == "earlyTeam")')
+            after = text.index("};\n};", before) + 3
+            text = text[:before] + (HERE / "settle.sqf").read_text() + text[after:]
+            prepare = '_u setVariable ["CP_afterEdit",_name == "recheck"]; '
+            field.write_text(text.replace('_u setVariable ["CP_goal"', prepare + '_u setVariable ["CP_goal"'))
         if panel == "separation":
-            source = (dest / "bench_policy.sqf").read_text()
-            start = source.index("private _scenarios = [")
-            stop = source.index("private _saved", start)
-            script = source[:start] + SEPARATION + source[stop:]
             hops = '(_saved select 1) && { _name != "walking" }'
-            if script.count(hops) != 1:
+            if source.count(hops) != 1:
                 raise ValueError("hop setting changed")
-            (dest / "bench_separation.sqf").write_text(script.replace(hops, "false"))
+            script.write_text((source[:start] + SEPARATION + source[stop:]).replace(hops, "false"))
             # Keep every sample in the later window to score the second
             # detour independently from the first at the full cadence.
             watch = dest / "policy_watch.sqf"
             watch.write_text(watch.read_text().replace('_now + 0.5', '_now + ([0.5, 0] select (_now - (_r get "clock") >= 26))'))
         if panel == "edges":
-            source = (dest / "bench_policy.sqf").read_text()
-            marker = "private _scenarios = ["
-            if source.count(marker) != 1:
-                raise ValueError("unexpected policy registry")
-            observer = (HERE / "edges.sqf").read_text()
-            (dest / "bench_edges.sqf").write_text(source.replace(marker, observer + marker))
-        if panel == "streets":
-            source = (dest / "bench_policy.sqf").read_text()
-            start = source.index("private _scenarios = [")
-            stop = source.index("private _saved", start)
-            (dest / "bench_streets.sqf").write_text(source[:start] + STREETS + source[stop:])
-            sites = f"{BASE}:docs/research/probes/reachable_cover/sites_town.sqf"
-            (dest / "sites_town.sqf").write_bytes(subprocess.check_output(["git", "show", sites], cwd=ROOT))
+            script.write_text(source[:start] + (HERE / "edges.sqf").read_text() + source[start:])
+        if panel in {"streets", "town", "field", "march"}:
+            catalog = STREETS if panel in ALTIS else FIELD
+            if panel in {"town", "march"}:
+                catalog = catalog.replace(", 87,", ", 130,")
+                before = text.index('if (_elapsed >= _edit && { !("from" in _st) })')
+                text = text[:before] + CHECKPOINT + text[before:]
+                field.write_text(text.replace("_elapsed >= _edit + 20\n", "_elapsed >= _edit + 62\n"))
+            script.write_text(source[:start] + catalog + source[stop:])
+            if panel in ALTIS:
+                sites = f"{BASE}:docs/research/probes/reachable_cover/sites_town.sqf"
+                (dest / "sites_town.sqf").write_bytes(subprocess.check_output(["git", "show", sites], cwd=ROOT))
     else:
         raise ValueError(panel)
 
+
+ALTIS = {"streets", "town"}
+
+SETTLED = '''private _scenarios = [
+    ["revision", 62, 9, ["edit","advance","alone","earlyTeam","earlyPersonal","personal","private","team","gain"]],
+    ["recheck", 62, 9, ["edit","advance","alone","earlyTeam","earlyPersonal","personal","private","team","gain"]]
+];
+'''
+
+CHECKPOINT = '''if (_elapsed >= _edit + 20 && { !("twenty" in _st) }) then {
+            isNil {
+                _st set ["twenty",true];
+                { [_x,"twenty"] call CP_mark; } forEach _team;
+            };
+        };
+        '''
 
 FIELD = '''private _scenarios = [
     ["battle", 87, 9, ["live","live","live","live","live","live","live","live","live"]],
@@ -214,7 +227,7 @@ def main():
         mission = Path(tmp) / "mission"
         wire(args.panel, mission)
         print("Mission", runner.artifacts.tree_digest(mission), flush=True)
-        if args.panel == "streets":
+        if args.panel in ALTIS:
             cfg = Path(tmp) / "server.cfg"
             cfg.write_bytes(altis_config())
             runner.SERVER_CFG_PATH = cfg

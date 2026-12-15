@@ -90,6 +90,10 @@
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "stock"
     },
+    "3cc9d5d3e7fd2187d59197f57c9a43b156637ed17fafbbc3029e401c1c4c146b": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "march"
+    },
     "43c7de3d3547d0051a90aadfacbeb7998d0af707ae56f827cef0f189eda2c8a4": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "policy"
@@ -106,6 +110,10 @@
       "config": "42a0c1b407ca2e9b218baebdb6324c314285b4000a84e8352256bf3ac55bcfae",
       "panel": "streets"
     },
+    "92fdbe6dc50bf78bfdc435dc87c1b23e5571bd38750da7558a1273cc7fa6ecd6": {
+      "config": "42a0c1b407ca2e9b218baebdb6324c314285b4000a84e8352256bf3ac55bcfae",
+      "panel": "town"
+    },
     "b7a962d01c2aab061dc4fcc92f67fc486e2f6a453f2195279abdc55efdd6eabf": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "closing"
@@ -113,6 +121,10 @@
     "ead773b7df0eb0d2ecacbc288655ca751d428d88910c5615dc69c4e6ee451b8b": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "field"
+    },
+    "f38d68203df2d762c2ffa23c45cdc3317b334689653ca9c63cf63012dac0dc93": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "settled"
     }
   }
 }

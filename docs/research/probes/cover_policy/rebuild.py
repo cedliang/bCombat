@@ -37,7 +37,7 @@ def mission(panel, target, source=None):
         base = target / "tools/test_harness"
         return base / "bcombat_test.VR", (base / "server.cfg").read_bytes()
     run.wire(panel, target)
-    return target, run.altis_config() if panel == "streets" else runner.SERVER_CFG_PATH.read_bytes()
+    return target, run.altis_config() if panel in run.ALTIS else runner.SERVER_CFG_PATH.read_bytes()
 
 
 def contents(file):
