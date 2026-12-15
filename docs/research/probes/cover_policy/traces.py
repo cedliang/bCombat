@@ -118,6 +118,53 @@ def chart(paths, bounds, edited, goals=()):
     return "".join(out) + "</svg>"
 
 
+def pressure_strip(team, zero):
+    """Show the sampled intervals separately from the full-cadence success check."""
+    stop = one(team[0], "lull")[0]
+    span = stop - zero
+    check(span > 0, "missing pressure window")
+
+    def x(t):
+        return 24 + 454 * min(1, max(0, (t - zero) / span))
+
+    out = [f'<svg viewBox="0 0 492 {len(team) * 23 + 28}" role="img" '
+           'aria-label="Status under pressure from the start to withdrawal, in member order">',
+           '<g font-family="system-ui, sans-serif" font-size="12" fill="#304b42">',
+           '<text x="24" y="13">0 s</text>',
+           f'<text x="478" y="13" text-anchor="end">Withdrawal · {span:.1f} s</text>']
+    for i, seq in enumerate(team):
+        y = 22 + i * 23
+        out += [f'<text x="8" y="{y+11}" fill="{COLORS[i]}">{i}</text>',
+                f'<rect x="24" y="{y}" width="454" height="16" fill="#eaeeeb"/>']
+        samples = of(seq, "sample")
+        for lower, height, shades in ((0, 11, {1: ("#bd4c2c", "Stationary and exposed"),
+                                                 2: ("#187867", "Blocked near destination")}),
+                                      (12, 4, {3: ("#694095", "Still in hold without current sight")})):
+            pieces = []
+            for (t, (_, _, flags, _)), (end, _) in zip(samples, samples[1:]):
+                lit, chest, torso, seen, near, held, _, _, still = flags
+                if not lit or t >= stop or end - t > .8:
+                    continue
+                if lower:
+                    mark = 3 if held and still and not seen else 0
+                else:
+                    mark = 1 if still and not chest else 2 if near and torso else 0
+                if mark:
+                    if pieces and pieces[-1][1:] == (t, mark):
+                        pieces[-1] = (pieces[-1][0], end, mark)
+                    else:
+                        pieces.append((t, end, mark))
+            for t, end, mark in pieces:
+                fill, title = shades[mark]
+                out.append(f'<rect x="{x(t):.2f}" y="{y+lower}" width="{x(end)-x(t):.2f}" height="{height}" '
+                           f'fill="{fill}"><title>{title} · {t-zero:.2f}–{min(stop,end)-zero:.2f} s</title></rect>')
+        for _, issue in of(seq, "issue"):
+            if zero <= issue[1] <= stop:
+                out.append(f'<path d="M{x(issue[1]):.2f} {y-2}v15" stroke="#142521" stroke-width="1.6">'
+                           f'<title>{escape(issue[0])} at {issue[1]-zero:.2f} s</title></path>')
+    return "".join(out) + '</g></svg>'
+
+
 def explain(kind, d):
     if kind == "owner" and d[0] == "cover" and d[1] != "retained":
         return " · ".join(str(s) for s in d[1:] if s and s != "none")
@@ -137,6 +184,17 @@ def explain(kind, d):
         return f"mission input · {d[0]} · {d[1]} frames after the veto · already confirmed {d[2]}"
     if kind == "replace":
         return f"mission change · {d[0]} · " + ("in renewed probe" if d[1] else "by clock")
+    if kind in ("beforeOrder", "beforeChoice"):
+        stage = "before mission input" if kind == "beforeOrder" else "at new choice"
+        return f"{stage} · {d[1]} in formation · walking {d[3]} · anchored hold {d[4]} · named peer {d[5]}"
+    if kind in ("atReturn", "atChoice"):
+        duration = f" · same claim {d[1]}" if kind == "atChoice" else ""
+        stage = "first return check" if kind == "atReturn" else "next opportunity"
+        return f"{stage} · partner moving or holding {d[0]} · anchor {d[3]} · shared {d[4]}" + duration
+    if kind == "afterReturn":
+        return f"mission input · {d[0]} · {d[1]} frames after {'self-follow' if d[2] else 'timeout'}"
+    if kind == "peerEvent":
+        return f"{d[0]} · command {d[4]} · {d[5][1]} · named peer {d[7]}"
     if kind == "second":
         return f"second opportunity · {d[0][0][3]} in formation · anchor {d[2]}"
     if kind in ("interrupted", "lull", "edit", "cue", "between", "intervene", "firstBack", "revised", "smoke", "boundary", "newInput", "twenty"):
@@ -173,6 +231,8 @@ def panel(key, team, paths, bounds, members, parent, window, zoom):
             delay = "—" if goal == "na" else f'{float(goal):.2f} s'
             if goal != "na":
                 events.append((clock + float(goal), tag, "start of first qualifying interval at an approached destination"))
+            if not i and of(q, "second") and actor["startToGoal"] != "na":
+                events.append((clock + float(actor["startToGoal"]), tag, "qualifying interval after the new issue"))
             experience.append(f'<tr><td>{tag}</td><td>{delay}</td><td>{float(actor["best"]):.1f} s</td>'
                               f'<td>{float(actor["still"]):.1f} s</td><td>{float(actor["blindStill"]):.1f} s</td>'
                               f'<td>{actor["shots"]}</td><td>{float(actor["lullMetres"]):.1f} m</td></tr>')
@@ -184,7 +244,10 @@ def panel(key, team, paths, bounds, members, parent, window, zoom):
     if experience:
         rows.append('</table></div><div class="scroll"><table><tr><th>Actor</th><th>First screen</th><th>Longest</th>'
                     '<th>Exposed still</th><th>Blind hold</th><th>Shots</th><th>Lull distance</th></tr>' + "".join(experience))
-    rows.append('</table></div><details><summary>Decision and command timeline</summary><div class="scroll"><table>')
+        rows.append('</table></div>' + pressure_strip(team, clock))
+    else:
+        rows.append('</table></div>')
+    rows.append('<details><summary>Decision and command timeline</summary><div class="scroll"><table>')
     for t, tag, note in sorted(events, key=lambda e: e[0]):
         rows.append(f'<tr><td class="num">{t-clock:.2f}</td><td>{tag}</td><td>{escape(note)}</td></tr>')
     return "".join(rows) + "</table></div></details></article>"
@@ -213,6 +276,12 @@ def write(path, target, members, pins):
                    'It can refer to the first of two detours. Longest is the longest screen there. Blind hold is '
                    'stationary time in a hold without current personal sight. Lull distance is net displacement '
                    'between withdrawal and the final edit.</p>')
+        out.append('<p>Before withdrawal, rows 0, 1 and onward show the original members in order. '
+                   '<b style="color:#bd4c2c">Red</b> means stationary and exposed. '
+                   '<b style="color:#187867">Green</b> marks both lines blocked near an approached destination. '
+                   'The <b style="color:#694095">purple underline</b> marks stationary holds without current sight. '
+                   'Ticks mark travel or animation calls. These are approximate sampled intervals. '
+                   'The screen test also requires continuity.</p>')
     out.append('<p>Gain is distance closed on the assigned obligation after the turn. Order also requires the correct '
                'live plan. Free checks for remaining movement control. A free actor can still be stopped.</p><nav>')
     for (sc, rep, lane) in pairs:

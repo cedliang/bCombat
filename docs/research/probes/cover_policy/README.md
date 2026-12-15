@@ -8,6 +8,8 @@ These are disposable opt-in game missions. The research branch contains no addon
 
 The coordinator host holds the original results under `/home/ced/Projects/bCombat/tmp/cover_policy_research`. Open `index.html` locally. Each paired page links the two actual worker logs. Use the checkbox above each comparison for the early approach or the second opportunity in a two-cue trial. Crosses are requested destinations. Start at the event seconds on that page and inspect the complete entries in `tables/events.csv`. The worker ID and trial both matter. A trial number alone repeats in every mission.
 
+Where the denser observer ran, the strip under the path shows the sampled conditions for each original member through withdrawal. Hover over intervals for times. The strip extends a sample to the next recorded state or checkpoint, omitting gaps over 0.8 s. Use the full-cadence duration checks for estimates. The old observer provides positions but lacks these flags.
+
 From a clean research checkout with Python 3.14, HEMTT 1.22.0 and the Git objects listed in [run.py](run.py), use an empty destination for each derived directory. These commands do not require a server. The archival digest check also covers the large worker logs.
 
 ```sh
