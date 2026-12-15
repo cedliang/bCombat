@@ -2,7 +2,17 @@
 
 [Report](../../movement_authority.md) · [Human squad and Zeus check](manual.md) · [Harness prerequisites](../../../../.agents/skills/bcombat-testing/SKILL.md)
 
-The entry point is [launch.py](launch.py). The tested launcher and probe files are pinned at `396acbc043a44903fd858be6242f92442265a1b4`. Use Bash or Zsh from the root of a **clean checkout of this research branch**, with the existing Linux test image and seeded `bcombat_arma3_test` Docker volume. Python standard library (tested with 3.14.10), Git, HEMTT 1.22.0 in this study. Keep both gameplay objects available locally. If needed run `git fetch origin master codex/cover_launch_integrity` first. No checkout of the unmerged branch is needed.
+The entry point is [launch.py](launch.py). Use a **clean checkout of the completed study** at `ab65841`. It contains the tested launcher and probes from `396acbc` and the final replay instructions. The launcher checks the runtime and tools against v1.26. Later changes to the harness on `master` will fail that check.
+
+Use Bash or Zsh with the existing Linux test image and seeded `bcombat_arma3_test` Docker volume. The study used the Python standard library (3.14.10), Git and HEMTT 1.22.0. Keep both gameplay objects available locally. If needed run `git fetch origin master codex/cover_launch_integrity` first. The launcher reads the candidate from Git. To start from an integrated checkout, create a separate worktree.
+
+```sh
+scratch=$(mktemp -d)
+git worktree add --detach "$scratch/authority" ab658410374e36293c4a790f5740cd4bfe1baaab
+cd "$scratch/authority"
+```
+
+Run the checks and replay commands from that worktree. Save any logs you need before removing it.
 
 ```sh
 git status --short

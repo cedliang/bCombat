@@ -10,7 +10,7 @@ The maintainer playtested and approved both the combined smoke and Direct Cover 
 | --- | --- | --- |
 | [P1](#p1) | Smoke, move now or carry on | Released in v1.26 |
 | [P2](#p2) | What evidence still justifies action after contact changes | Released in v1.26 |
-| [Cover launch](#cover-launch) | Does the soldier still have permission to start moving? | Next · bounded order fix |
+| [Cover launch](#cover-launch) | Does the soldier still have permission to start moving? | Next · candidate held for waypoint and travel checks |
 | [P3](#p3) | Which contact offers a useful response | Planned · test real overlaps first |
 | [Reachable cover](#reachable-cover) | Which route can deliver the promised protection? | Proposed · repeat on v1.26 |
 | [P4](#p4) | What to do during a halt or lull | Recheck after contact and cover work |
@@ -100,7 +100,9 @@ The [first-contact confirmation](research/cover_freeze.md#confirmation-on-the-pl
 
 **Protect orders issued after validation and before the first movement command.** In the [captured scheduling gap](plans/perceived_evidence/movement.md#a-real-order-can-also-arrive-too-late-for-the-first-check), ordinary travel overwrote 10/10 Moves and 2/2 Stops. Hops physically reached the old area in 19/19 and 6/6 cases respectively. These are conditional reproductions. They say little about frequency.
 
-Reproduce on v1.26 and extend `test_cover_launch`. In [the cover task](../addons/main/lib/task.sqf), revalidate task identity, local ownership, permissions, Stop and superseding orders at first issue for both native travel and a hop. Close the scheduling gap through issue. On veto unwind only this task's claims and leave the new command intact. Check actual movement, reservations, posture and return to the changed route. Include a normal launch, locks, cancellation and transfer to HC. Preserve braking and later leg behaviour.
+The [movement authority study](research/movement_authority.md) found that candidate `23b407c` blocked all 40 selected starts over visible conflicting orders. An edited waypoint can appear while the old movement plan is still visible. The candidate then treated the old destination as a personal order and missed the next turn in 6/6 cases on each owner. Keep the final check through first issue for both native travel and hops. Extend `test_cover_launch` with the [same-frame edit](research/movement_authority.md#a-waypoint-can-change-before-the-plan) and test declining the move when an unchanged plan gains or loses its match to the active MOVE. Check the subsequent route, formation, cleanup and cost of a refused start.
+
+Retain normal launch, locks, cancellation and HC transfer as controls. A refusal should release only this task's claims and leave the new order intact. Before playtest, investigate [uninterrupted cover travel during ATTACK](research/movement_authority.md#travel-without-a-replacement-order) separately. The study could not explain the earlier arrival loss. Preserve the late-order checks throughout.
 
 Keep the [pending follower problem](plans/perceived_evidence/movement.md#a-separate-loss-between-acceptance-and-travel) separate. A leader's departure can change a follower's plan and veto a valid launch. Retain the veto. Test a bounded wait independently only if ordinary play warrants the delay. This also differs from [a Move hidden under ATTACK during release](plans/perceived_evidence/release.md#attack-can-hide-a-later-order). Neither a blanket wait nor replaying a saved point is safe there.
 
