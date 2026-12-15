@@ -98,3 +98,9 @@ On the standalone control, 12/12 personal and 12/12 editable points survived a s
 In `ab1-36a631e5e187` (closing, both worker pairs), G2 lost the equal team Move submitted **inside the second scheduled probe**. It protected individual equal and distinct Moves, Stop, locks, takeover marker, protected area and another waypoint edit. The two team cases were also aligned after settling. There was no interval guard once the new choice dispatched. The original comparison had no second launch, and all its controls received the actual change at +1.6 s. Keep G2 as a failed alternative.
 
 **G3.** Bind the already-confirmed command watch to exactly the new pending task and the original opening window. Continue withdrawing on group commands. Enforce its expiry and evidence through the renewed first issue, still running every original check. Release the watch on issue, veto, removal, replacement or locality loss. No third decision. Repeat second-window cases and the earlier edited route, including the stock 17-case comparison. A simpler refusal wins if the bounded extra work does not recover real ordinary routes safely.
+
+### Distinguish the first native callback
+
+D3 missed ordinary walks in `ab1-5a7b7b90f19b`. In the earlier event trace `ab1-baace6aa52a1`, second lane 0, head, the follower claimed and issued on frame 999. The MOVE callback followed on **frame 1000**, still at +26.13 s. In the opposite direction the leader issued on frame 214 with the event on 215. A pure departure-frame test throws away the relationship on a normal departure. Keep that build for comparison and stop widening it.
+
+D4 may consume **one** next-frame MOVE event only when the actor that owns this claim has actually issued a native leg to precisely its now visible planned destination. Any other MOVE still withdraws the evidence. Test a fresh personal command after the gap in both directions and preserve the original team collision as a separate cost.

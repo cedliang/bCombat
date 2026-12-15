@@ -43,6 +43,8 @@ def main():
     if output("git", "status", "--porcelain", "-uall"):
         p.error("run on a clean checkout")
     target = a.archive.resolve()
+    if (target / "PAUSE").exists():
+        p.error("batch paused before the next comparison")
     for sub in ["commands", "host", "runs", "pilots", "review"]:
         (target / sub).mkdir(parents=True, exist_ok=True)
     code = ["tools/run_tests.py", "ab"] if a.standard else [str((HERE / "run.py").relative_to(root))]
