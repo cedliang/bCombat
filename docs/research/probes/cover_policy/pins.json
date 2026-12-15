@@ -221,6 +221,11 @@
       "config": "42a0c1b407ca2e9b218baebdb6324c314285b4000a84e8352256bf3ac55bcfae",
       "panel": "town"
     },
+    "9aa07160ee699762b45fa673ca8b7ee458c6fa80198224645c165e272e4c76c9": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "stock",
+      "source": "58118df331e2a1ccefaf7f7e8856fae1c2974757"
+    },
     "a2833064989fae3caee82698740487ad8bcb391af56e51a565c79ea2f2f0dacd": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "stock",
