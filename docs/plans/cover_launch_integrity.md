@@ -1,14 +1,36 @@
 # Protect orders through the first cover movement
 
-[Cover launch](../decision_roadmap.md#cover-launch) · 15 December 2026 · Base v1.26 `9ad144b` · `codex/cover_launch_integrity`
+[Cover launch](../decision_roadmap.md#cover-launch) · 15 December 2026 · `codex/cover_launch_revision`
 
-## Decision
+**Held for revision and independent ATTACK review.** The first candidate's verification below predates the [movement authority study](../research/movement_authority.md). Its playtest recommendation is superseded.
+
+## Waypoint revision
+
+### Diagnosis and scope
+
+Origin confirmed v1.26 `9ad144b`, master `8098148`, the held candidate `23b407c` and study `ab65841`. Master and v1.26 share addon tree `133bf193`. The topic merge `28a1fba` retained master's roadmap, guide and tools and matched the candidate's addon tree `2895c13c` and mission files.
+
+Replayed the [shortest challenge](../research/probes/movement_authority/README.md#shortest-replay-of-the-waypoint-failure) in a fresh, clean `ab65841` worktree on Linux 2.22.154089, one worker, default quiet observer. In dedicated missions `0f2ec2cd5d` / `427e2fea27` then `fa69696e45` / `a00e5bfd2f` (release first then reversed), edit, deletion with successor and explicit advancement all reached native issue in the edit frame with the old plan. All six actors per build started east. After another edit, v1.26 took the turn **6/6** (74–84 m west) and the candidate **0/6** (73–81 m north). On a matching team Move, **0/2** vs **2/2** kept the private point. Both kept 2/2 individual points. The candidate already refused both settled edits and turned. These are imposed timing windows, with several cases per mission.
+
+The candidate defers its claim until first issue, correctly leaving new Stops and Moves visible. But `order_intact` still accepts the old planned point when the waypoint has already moved. `leads_waypoint_move` then reads the new objective. The task saves the old point as private and eventually issues `doMove` there. Taking the return decision earlier loses the team case. Unconditional follow, replay and an issuer inferred from events or follower counts have [counterexamples](../research/movement_authority.md#same-point-different-obligations). A fixed wait costs responsiveness and has no reliable end condition.
+
+### Proposed change and falsification
+
+1. Before any gameplay edit, add failing VR coverage of the actual first issue and second turn on the held source, including the opposite obligation and untouched groups. Preserve the scheduled boundary in comparisons. Pin the precise frame inside the existing unscheduled entry for deterministic regression tests.
+2. Extract the shared waypoint read and match without changing permissions or the existing return rule. Keep the separate formation refresh tolerance. At cover admission after preemption cleanup, capture the relationship beside the order and prior STOP in the task arguments. Use only a local unit and group, AI-led MOVE, both formation parents self, LEADER PLANNED and no owned STOP. An absent active MOVE is a genuine non-match. A follower, an unplanned command or a previous hold supplies no comparable observation.
+3. In the existing final check, after ordinary order and destination checks, decline only if that same eligible plan (identical XY) gained or lost a match to the current MOVE (distance strictly below 0.1 m). Require group locality as well as unit locality when committing. Preserve the follower-count rule solely for return. Explain a refusal in the owner log. Do this before the first claim, override, ordinary `doMove`, ATTACK `moveTo`, first stride or native fallback. Use normal pending cleanup with no new commands. No unit history, new controller, change to scoring, hop geometry, travel, release or recovery.
+4. Reject a design that starts over an observable conflict, fails a later turn or private point protected by abstaining, suppresses a valid unedited move, changes release merely for index/radius, steps around a lock or leaks a claim, reservation, stance or override. Check the actual first method and displacement, final commands and both parents for each member. Include solo, isolated and acting leaders, sibling and team orders, advancement, deletion, type, refresh, formation changes, player restrictions, holds, preemption, cancellation and transfer. Separate a forward hop from a cross-stride walk. Keep changes before admission, equal new orders and hidden obligations visible as limits.
+5. Count lost starts, arrivals and refusals with no observable advantage against the held candidate. Run a genuine subsequent incoming reaction after a dispatch veto against an untouched control, including a fresh post-expiry comparison. The [shared timestamp](../research/movement_authority.md#through-the-real-dispatcher) is a separate ownership decision. Leave all writes intact. Run all three tiers, ten fresh focused repeats, controlled comparisons with same-build checks and the full A/B against master. Review coverage and variation with the [analyzer](../../tools/benchmark_analysis.md#standard-behaviour-review). Keep uninterrupted ATTACK attribution with the parallel investigator.
+
+## Original candidate at 23b407c
+
+### Decision
 
 A soldier accepts cover to the east. The mission orders him west or stops him while the route is being checked. Yield before the first step. If the original order still permits cover, launch promptly and preserve the usual return to formation, personal Move or shared route.
 
 This is an execution guard. Keep the choice of cover, formation veto, hop geometry, speed, braking, later legs, recovery and release policy. Leave follower waits and orders hidden by ATTACK to their separate investigations.
 
-## Reproduction on v1.26
+### Reproduction on v1.26
 
 The [original test](../../tools/test_harness/bcombat_test.VR/tests/test_cover_launch.sqf) passed on Linux dedicated Arma 3 2.22.154089. It intervenes before the task starts. The extension gives a real mission command as the scheduled `hop_probe` returns, after validation but before travel. It leaves the plan unchanged and adds no sleep. Incoming fire permits an 8 m opening hop toward the 19 m spot. For fallback, the mission caps speed at 1.5 m/s just after a valid 8 m probe.
 
@@ -24,14 +46,14 @@ Three fresh missions ran the extension with the unchanged addon. All 27 interrup
 
 **Natural scheduling check.** A disposable mission queued 96 spaced solo requests together, cycling ordinary, whole and partial travel and alternating Move and Stop. An external per-frame observer acted only on a live claim with no issued movement, hop or travel log yet. No addon hooks or forced yields. One pilot caught a stale hop that went west. In ten more missions all eight observed gaps led to stale hops. One whole hop went 7.7 m east under MOVE. A whole and a partial hop went 7.7 and 18.9 m east under STOP. Five went west without measurable eastward travel. Ordinary-only batches caught no gaps in ten missions of 96 and five of 240. As in the [earlier investigation](perceived_evidence/movement.md#a-real-order-can-also-arrive-too-late-for-the-first-check), actors shared each mission's timing. These conditional results cannot estimate frequency in play.
 
-## Execution and cleanup
+### Execution and cleanup
 
 1. After preemption, [task_set](../../addons/main/lib/task.sqf) keeps the halt epoch in slot 3 and stores an order snapshot and prior STOP ownership in slots 4 and 5 for every cover trigger. The pending task owns the requested position, reservation and any startup stance. An old hold keeps its order watcher. Claiming movement now would let `can_reposition` excuse a foreign STOP and `can_move_to_cover` bypass player orders.
 2. `cover_launch` checks the captured task handle, locality, AI eligibility, destination, player orders and the original group, leader and command. The [order comparison](../../addons/main/lib/movement.sqf) permits formation updates but rejects a changed non-formation MOVE point or plan mode. Contact also requires formation and current evidence. An already held STOP needs continuous ownership. A pending STOP still showing the old MOVE vetoes the launch without discarding the watcher's grace period.
 3. Check once at startup and again **in the same unscheduled execution as the first movement**. On success, take the [movement claim](../command_ownership.md#21-inside-the-task-registry) and travel overrides. The task and hop handoff share the accepted anchor and prior Move. Native travel calls `cover_travel` for `doMove` or ATTACK's `moveTo`. A whole or opening hop calls the guard inside [hop_start](../../addons/main/lib/hop.sqf) after its eligibility checks and before its first stride. Route probes stay scheduled. A plan that goes stale again at handoff counts as a refusal. A refusal allows a newly checked native fallback. A hop that ended before the caller resumed still counts as started.
 4. A veto releases this reservation and stance through task cleanup. It bypasses failed arrival and rejoin, so neither `doStop` nor a hand-back overwrites the new order. [owner.sqf](../../addons/main/lib/owner.sqf) drops a superseded claim and restores a surviving hold's trigger, halt epoch and contact group. A cancelled or remote script yields to the task and locality handlers. The old owner also drops its travel stance tag without changing the remote unit.
 
-## Verification
+### Verification
 
 The failing regression is `5681af2`. Gameplay is `fdf340a` plus `e3b9bf5`. The [extended VR checks](../../tools/test_harness/bcombat_test.VR/tests/test_cover_launch.sqf) in `b7d895e` cover late PATH, MOVE and COVER locks, zero speed, cancellation, a replacement task with only a position request, a new Move during the scheduled re-probe, interruption just after a successful start and an existing halt STOP under a lock or replacement order.
 
@@ -59,7 +81,7 @@ The full A/B (`ab --base master --head . -j 26`) passed all 26 fresh servers, 23
 
 Two timing differences in that run reversed in four more repeats (`--scenario sharp_turn,halt_then_move --repeat 4`). Time below 1 m/s on sharp native turns rose from 0.41 to 0.80 s in the full run and fell from 0.65 to 0.58 s on repeat. All 12 repeat turns per build arrived and stayed in the area. Time until all three followers moved 3 m after a halt rose from 2.33 to 2.82 s, then fell from 2.52 to 2.29 s across 16 groups per build. No consistent slowdown appeared.
 
-## Playtest
+### Playtest
 
 Human play is outstanding. In SP and hosted MP, give a player-led soldier a Move across the intended cover route or a Stop just as they turn for cover. Repeat with Direct Cover Hops on and off. Watch for a step toward the abandoned spot, a stuck stance or a delayed response. Keep an uninterrupted control moving to cover each time.
 
