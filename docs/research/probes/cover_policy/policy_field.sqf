@@ -54,12 +54,25 @@ private _changeObjective = {
 };
 call BCB_beginIsolationCheck;
 call CR_watch;
+CP_hopCheck = bcombat_fnc_hop_order_replaced;
+bcombat_fnc_hop_order_replaced = {
+	private _answer = _this call CP_hopCheck;
+	if (_answer) then {
+		_this params ["_actor","_hop"];
+		private _r = _actor getVariable "CR_record";
+		if (!isNil "_r") then {
+			[_actor,"interrupted",[_hop get "preCmd",_hop get "preDest",_hop get "animAt",_hop get "braking",
+				[_actor] call CP_person,[_r get "team"] call CR_roster]] call CR_event;
+		};
+	};
+	_answer
+};
 private _sites = if (_town) then { call compile preprocessFileLineNumbers "bench\sites_town.sqf" } else { [] };
 {
 	private _id = _forEachIndex;
 	private _role = _x;
 	private _size = switch (_role) do {
-		case "alone": {1}; case "trio": {3}; case "patrol"; case "six": {6}; default {2};
+		case "alone": {1}; case "spare"; case "trio": {3}; case "patrol"; case "six": {6}; default {2};
 	};
 	private _base = [920 + 3100 * (_id mod 3), 850 + 3100 * floor (_id / 3),0];
 	private _opponent = _base vectorAdd [0,[165,270] select _second,0];
@@ -110,9 +123,10 @@ private _sites = if (_town) then { call compile preprocessFileLineNumbers "bench
 	if (_town) then { _north = _base getPos [290,_dir]; _turn = _base getPos [190,_dir + 90]; };
 	private _u = _team select 0;
 	// A true individual point also leaves a separate group obligation.
-	private _personal = _role in ["personal","offset","private","cross","lateMove"];
-	private _keep = _personal || _role in ["team","gain"];
-	private _goal = if (_role == "offset") then { _north vectorAdd [55,0,0] } else { _north };
+	private _personal = _role in ["personal","offset","private","cross","lateMove","privateNow","matePrivate","mateOffset","oldPoint"];
+	private _keep = _personal || _role in ["team","gain","teamNow"];
+	private _goal = if (_role in ["offset","mateOffset"]) then { _north vectorAdd [55,0,0] } else { _north };
+	if (_role in ["privateNow","teamNow"]) then { _goal = _next; };
 	if (_role in ["cross","lateMove"]) then { _goal = _base vectorAdd [350,40,0]; };
 	private _st = createHashMapFromArray [["personal",_personal],["keep",_keep],["next",_next],["base",_base]];
 	_u setVariable ["CP_goal",_goal];
@@ -124,6 +138,7 @@ private _sites = if (_town) then { call compile preprocessFileLineNumbers "bench
 	_x params ["_team","_v","_role","_north","","","_st"];
 	private _u = _team select 0;
 	if (!_live) then { _u reveal [_v,4]; };
+	if (_name == "rivals") then { _u addMagazine "SmokeShell"; _u selectThrowable "SmokeShell"; };
 	group _u addWaypoint [[_north,_st get "next"] select (_role == "gain"),0];
 	if (_role in ["advance","replace"]) then { group _u addWaypoint [_st get "next",0]; };
 } forEach _teams;
@@ -149,7 +164,7 @@ isNil {
 		{ [_x,_team,_v,_start] call CP_setup; } forEach _team;
 		[_u,"start",[_role,_north,_turn,_goal,_st get "keep",_st get "personal",[_team] call CR_roster]] call CR_event;
 		if (_live) then { continue };
-		private _first = !(_second || _revise);
+		private _first = !(_second || _revise || _inherit);
 		private _leaderWall = [(getPosATL _u) vectorAdd [-12,0,0]] call _wall;
 		_st set ["wall",_leaderWall];
 		if (_revise) then { _u setVariable ["BCT_launchCase",["ordinary",_role,_changeObjective]]; };
@@ -160,7 +175,7 @@ isNil {
 			};
 		};
 		if (_first && { _role == "partner" }) then { [_p,_v] call _pass; };
-		[_u,_v] call _pass;
+		if (_role in ["oldStop","oldPoint"]) then { doStop _u; } else { [_u,_v] call _pass; };
 		_st set ["first",[_u] call bcombat_fnc_cover_target];
 		if (_first && { !isNull _p } && { _role != "partner" }) then { [_p,_v] call _pass; };
 	} forEach _teams;
@@ -198,6 +213,16 @@ waitUntil {
 						_people pushBack _other;
 					};
 				};
+				case "privateNow": { _u doMove _goal; };
+				case "teamNow": { _team doMove _goal; };
+				case "ignore": { _g ignoreTarget _v; };
+				case "hold": { [_g,currentWaypoint _g] setWaypointType "HOLD"; };
+				case "skip": { [_u] call bcombat_fnc_task_clear; };
+				case "switch": { _u setVariable ["BIS_fnc_moduleRemoteControl_owner",_v]; };
+				case "smoke"; case "vanish": {
+					deleteVehicle (_st get "wall");
+					if (_role == "vanish") then { _u removeMagazines "SmokeShell"; };
+				};
 				case "shift": {
 					deleteVehicle (_st get "wall");
 					[(getPosATL _u) vectorAdd [10,4,0]] call _wall;
@@ -205,6 +230,19 @@ waitUntil {
 			};
 			[_u,"spot",[_spot, _spot isNotEqualTo [] && { [_g,AGLToASL _spot] call bcombat_fnc_cover_is_reserved },
 				_spot isNotEqualTo [] && { [AGLToASL _spot,_u] call bcombat_fnc_cover_is_occupied }]] call CR_event;
+		};
+		if (_inherit) then {
+			if (_elapsed >= 2 && { !("between" in _st) }) then {
+				_st set ["between",true];
+				if (_role in ["matePrivate","mateOffset","oldPoint"]) then { _p doMove _goal; };
+			};
+			if (_elapsed >= ([4.5,23] select (_role == "later")) && { !("partner" in _st) }) then {
+				_st set ["partner",true];
+				[_p,"carrier",[[_team] call CR_roster,([_u,"routeGroup",grpNull] call bcombat_fnc_cover_field) == _g,
+					([_u] call bcombat_fnc_cover_hold) param [2,[]]]] call CR_event;
+				[(getPosATL _p) vectorAdd [12,0,0]] call _wall;
+				if (_name == "inherit") then { [_p,_v] call _pass; };
+			};
 		};
 		if (_second) then {
 			if (_elapsed >= 22 && { !("firstBack" in _st) }) then {
@@ -237,6 +275,8 @@ waitUntil {
 		if (_elapsed >= 6 && { !("snapshot" in _st) }) then {
 			_st set ["snapshot",true];
 			[_u,"snapshot"] call CP_mark;
+			if (_role == "switch") then { _u setVariable ["BIS_fnc_moduleRemoteControl_owner",nil]; };
+			if (_role == "hold") then { [_g,currentWaypoint _g] setWaypointType "MOVE"; };
 			if (_role in ["stop","lateStop"]) then { _u doFollow _u; };
 			if (_role in ["lock","lateLock"]) then { _u enableAI "PATH"; };
 			if (_role == "busy") then { [_p] call bcombat_fnc_cover_blacklist_release; };
@@ -245,6 +285,7 @@ waitUntil {
 			_st set ["lull",true];
 			{ [_x,"lull"] call CP_mark; } forEach _team;
 			if (!isNull _v) then { deleteVehicle _v; };
+			if (_role in ["oldStop","oldPoint"]) then { _u doFollow _u; };
 			if (_role in ["apart","split","detached"]) then {
 				if (_role == "apart") then { [_p] joinSilent _g; };
 				_p doFollow _u;
@@ -265,6 +306,8 @@ waitUntil {
 	} forEach _teams;
 	_elapsed >= _edit + 20
 };
+bcombat_fnc_hop_order_replaced = CP_hopCheck;
+CP_hopCheck = nil;
 call CR_restore;
 {
 	private _id = _forEachIndex;
@@ -279,7 +322,7 @@ call CR_restore;
 	private _clean = (_team findIf { !([_x] call CR_free) }) < 0;
 	{
 		private _i = _forEachIndex;
-		private _aim = [_st get "final",_goal] select (_keep && { !_personal || { _i == 0 } });
+		private _aim = [_st get "final",_goal] select (_keep && { !_personal || { _i == parseNumber _inherit } });
 		private _gain = (((_st get "from") select _i) distance2D _aim) - (_x distance2D _aim);
 		private _ok = _gain > 10 && { formLeader _x == formationLeader _x }
 			&& { [formLeader _x,_aim] call BCT_routePlan };

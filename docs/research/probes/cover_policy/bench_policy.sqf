@@ -13,6 +13,9 @@ private _scenarios = [
 	["control", 90, 9, ["away","away","team","personal","offset","detached","split","again","apart"]],
 	["revision", 62, 9, ["edit","advance","replace","shift","settled","delete","gain","team","private"]],
 	["restriction", 62, 9, ["edit","lock","stop","cross","gone","twice","newer","busy","occupied"]],
+	["inherit", 71, 9, ["acting","acting","acting","matePrivate","mateOffset","later","oldStop","spare","oldPoint"]],
+	["untouched", 71, 9, ["acting","acting","acting","matePrivate","mateOffset","later","oldStop","spare","oldPoint"]],
+	["rivals", 62, 9, ["smoke","vanish","smoke","ignore","teamNow","privateNow","hold","skip","switch"]],
 	["battle", 87, 9, ["live","live","live","live","live","live","live","live","live"]],
 	["column", 87, 4, ["patrol","patrol","patrol","patrol"]]
 ];
@@ -27,13 +30,15 @@ bcombat_debug_enable = true;
 	private _town = worldName == "Altis";
 	private _live = _town || _name in ["battle","column"];
 	private _second = _name in ["second","control"];
-	private _revise = _name in ["revision","restriction"];
+	private _revise = _name in ["revision","restriction","rivals"];
+	private _inherit = _name in ["inherit","untouched"];
 	private _stop = if (_live) then {35} else { [16,44] select _second };
 	private _edit = if (_live) then {58} else { [36,64] select _second };
+	if (_inherit) then { _stop = 29; _edit = 46; };
 	bcombat_allow_direct_hop = (_saved select 1) && { _name != "walking" };
 	bcombat_allow_halt_cover = _live && (_saved select 3);
 	bcombat_allow_initiative = _live && (_saved select 4);
-	bcombat_allow_smoke_grenades = _live && (_saved select 5);
+	bcombat_allow_smoke_grenades = (_live && (_saved select 5)) || _name == "rivals";
 	call compile preprocessFileLineNumbers "bench\policy_field.sqf";
 } forEach _scenarios;
 bcombat_degradation_distance = _saved select 0;
