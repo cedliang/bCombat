@@ -1689,11 +1689,13 @@ bcombat_fnc_cover_wait_followers = {
 		if (local _unit && { alive _unit } && { local _group }
 			&& { ((_unit getVariable ["bcombat_task", []]) param [0, scriptNull]) isEqualTo _handle }) then {
 			{
-				if (_x != _unit && { [_x] call _direct }
-					&& { ([_x] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover" }) then {
-					private _task = _x getVariable "bcombat_task";
-					private _pending = (_task select 3) select 7;
-					if (_pending isNotEqualTo []) then { _waiting pushBack [_x, _task select 0, _pending]; };
+				if (_x == _unit) then { continue };
+				// Skip idle members before checking both formation parents.
+				private _task = _x getVariable "bcombat_task";
+				if (isNil "_task" || { (_task param [1,""]) != "bcombat_fnc_task_move_to_cover" }) then { continue };
+				private _pending = (_task select 3) select 7;
+				if (_pending isNotEqualTo [] && { [_x] call _direct } && { !scriptDone (_task select 0) }) then {
+					_waiting pushBack [_x, _task select 0, _pending];
 				};
 			} forEach formationMembers _unit;
 			if (_waiting isNotEqualTo []) then {
@@ -1835,8 +1837,8 @@ bcombat_fnc_task_move_to_cover = {
 		// A first hop still carries the formation plan. If its leader is also
 		// diverting, use the validated native leg before that plan can change.
 		// A later snap already has its own destination.
-		if (_ownMoveDest isEqualTo [] && { _trigger != "halt" } && { [_unit] call bcombat_fnc_in_formation }
-			&& { !([_unit] call bcombat_fnc_is_player_led) } && {
+		if (_ownMoveDest isEqualTo [] && { _trigger != "halt" } && { _unit != leader _unit }
+			&& { [_unit] call bcombat_fnc_in_formation } && { !([_unit] call bcombat_fnc_is_player_led) } && {
 				private _parent = formationLeader _unit;
 				!isNull _parent && { local _parent } && { alive _parent }
 					&& { _parent == formLeader _unit } && { group _parent == group _unit }
