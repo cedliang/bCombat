@@ -22,6 +22,7 @@ PINS = {
     "B": BASE,
     "C": "9706c7f28e2acefd0b2967949b7cf57dc0d4f056",
     "D": "5b0e2b62c7c2eeb7b718d1a5371d31f15f8d9c73",
+    "D4": "d62cf5447dbfc1a62ffbfcb14ae81bb5fba6e951",
     "D3": "7f814b42f458dc16857e815d6851141f2933aabf",
     "D2": "a29be1b6c830ec857252339c4f9c82b819d5ca27",
     "H": "aae1349daa97f423d728b252fe33cd8953c28bc5",
