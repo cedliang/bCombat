@@ -1,0 +1,455 @@
+"""Run with python3 tools/test_analyze_benchmarks.py. No game, checkout or network needed."""
+
+import csv
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+TOOL = Path(__file__).with_name("analyze_benchmarks.py").resolve()
+A, B, C = "aaaaaaa", "bbbbbbb", "ccccccc"
+TREE = "working tree (aaaaaaa + uncommitted changes)"
+HEALTHY = "- Run health: every container finished with no fixture failures and no script errors."
+
+
+def description(build):
+    if len(build) == 7:
+        return f"`branch` ({build} Change {build})"
+    return build
+
+
+class Benchmarks(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.md = self.root / "review.md"
+        self.export = self.root / "result.json"
+
+    def fixture(self, name, base, head, ids=(A, B), bench="bench_probe", scenario="lane", problem=None):
+        """Each argument contains repeats of trial rows. None drops the entire trial."""
+        path = self.root / name
+        path.mkdir()
+        rows = []
+        for label, repeats in (("base", base), ("head", head)):
+            for rep, trials in enumerate(repeats, 1):
+                for trial, values in enumerate(trials):
+                    if values is not None:
+                        row = values if isinstance(values, dict) else {"x": values}
+                        rows.append(dict(build=label, bench=bench, scenario=scenario, trial=trial, rep=rep, **row))
+        columns = list(dict.fromkeys(k for row in rows for k in row))
+        with (path / "rows.csv").open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=columns)
+            writer.writeheader()
+            writer.writerows(rows)
+        n = max(len(base), len(head))
+        plan = [{f"{bench}/{scenario}": rep} for rep in range(n, 0, -1)]
+        (path / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
+        status = f"- **Run problems (1)**, so read the numbers with care:\n  - {problem}" if problem else HEALTHY
+        # Deliberately bogus displayed numbers catch accidental calculations from Markdown.
+        table = "".join(f"| {scenario} | {k} | 999 | 999 | +0.00 |\n" for k in columns[5:])
+        (path / "report.md").write_text(
+            f"# bCombat A/B benchmark\n\n- **base**: {description(ids[0])}\n- **head**: {description(ids[1])}\n"
+            f"- Benchmarks: {bench}. {n} repeat(s) and {n} container(s) per build, 1 s wall clock.\n"
+            f"{status}\n\n## {bench}\n\n{table}", encoding="utf-8")
+        return path
+
+    def cli(self, *args, expected=0):
+        process = subprocess.run([sys.executable, "-B", str(TOOL), *map(str, args)], cwd=self.root,
+                                 capture_output=True, text=True, encoding="utf-8", timeout=15)
+        self.assertEqual(process.returncode, expected, process.stdout + process.stderr)
+        self.assertNotIn("Traceback", process.stderr)
+        return process.stdout if expected == 0 else process.stderr
+
+    def analyse(self, *args):
+        self.output = self.cli(*args, "--report", self.md, "--json", self.export)
+        self.report = self.md.read_text(encoding="utf-8")
+        self.data = json.loads(self.export.read_text(encoding="utf-8"))
+        groups = self.data["comparisons"] or [self.data["references"]]
+        return {m["metric"]: m for m in groups[0]["metrics"]}
+
+    def test_raw_rows_and_worker_mapping(self):
+        path = self.fixture("first", [[1, 2], [5, 8]], [[3, 4], [5, 8]])
+        metric = self.analyse(path)["x"]
+        result = metric["estimate"]
+        self.assertEqual(result["baseline"]["mean"], 4)
+        self.assertEqual(result["candidate"]["mean"], 5)
+        self.assertEqual(result["delta"], 1)
+        self.assertEqual(result["relative_pct"], 25)
+        self.assertEqual(result["repeat_deltas"], [2, 0])
+        self.assertEqual([p["worker"] for p in metric["runs"][0]["repeats"]], [2, 1])
+        self.assertEqual(self.data["runs"][0]["cases"][0]["rows"][1]["trial"], 1)
+        self.assertIn("0−/1=/1+", self.report)
+        self.assertNotIn("999", self.report)
+
+    def test_reverse_and_hand_calculated_weights(self):
+        # Short run 2 -> 6 (Δ+4). Reversed long run 10 -> 9 (Δ-1).
+        # Equal run weights give 6 -> 7.5 (Δ+1.5). Pooling eight rows per side gives Δ+0.25.
+        short = self.fixture("short", [[1, 3]], [[5, 7]])
+        long = self.fixture("long", [[7, 9], [8, 10], [9, 11]], [[10, 10]] * 3, ids=(B, A))
+        metric = self.analyse(long, short, "--baseline", A, "--candidate", B)["x"]
+        result = metric["estimate"]
+        self.assertEqual(result["baseline"]["mean"], 6)
+        self.assertEqual(result["candidate"]["mean"], 7.5)
+        self.assertEqual(result["delta"], 1.5)
+        self.assertEqual(result["relative_pct"], 25)
+        self.assertEqual(result["run_deltas"], [-1, 4])
+        self.assertEqual(result["repeat_deltas"], [-2, -1, 0, 4])
+        self.assertIn("opposite run signs", self.output)
+        self.assertIn("long reversed", self.output)
+        self.assertEqual(self.data["runs"][0]["baseline_side"], "head")
+
+    def test_aa_orientation_and_separation(self):
+        rev = self.fixture("rev", [[0.47875]], [[0.696875]], ids=(B, A))
+        aa = self.fixture("noise", [[0.3], [0.5325]], [[0.5], [0.5425]], ids=(A, A))
+        m = self.analyse(rev, "--noise", aa)["x"]
+        self.assertEqual(m["estimate"]["delta"], -0.218125)
+        self.assertEqual(m["estimate"]["runs"], ["rev"])
+        self.assertEqual(m["reference"]["run_deltas"], [0.105])
+        self.assertEqual(m["reference"]["repeat_deltas"], [0.2, 0.01])
+        self.assertIn("A/A +0.105", self.output)
+        self.assertEqual(self.analyse(aa)["x"]["estimate"]["delta"], 0.105)
+        self.assertFalse(self.data["comparisons"])
+        self.assertIn("A/A reference", self.output)
+
+    def test_no_unrelated_noise(self):
+        ab = self.fixture("ab", [[2]], [[3]])
+        aa = self.fixture("wrong", [[1]], [[2]], ids=(C, C))
+        ba = self.fixture("ba", [[3]], [[1]], ids=(B, A))
+        self.assertIn("A/A", self.cli(ab, "--noise", ba, expected=2))
+        self.assertIn("incompatible", self.cli(ab, "--noise", aa, expected=2))
+        wide = self.fixture("wide", [[1, 2]], [[1, 1]], ids=(A, A))
+        m = self.analyse(ab, "--noise", wide)["x"]
+        self.assertIsNone(m["reference"])
+        self.assertIn("A/A trial layout differs", self.report)
+
+    def test_zero_small_negative_and_precision(self):
+        base = {"zero": 0, "small": "1e-8", "negative": -1, "fine": "1.00001", "cross": 2}
+        head = {"zero": 1, "small": 1, "negative": -2, "fine": "1.00002", "cross": -3}
+        metrics = self.analyse(self.fixture("bounds", [[base]], [[head]]))
+        for key in ("zero", "small", "negative", "cross"):
+            self.assertIsNone(metrics[key]["estimate"]["relative_pct"])
+        self.assertEqual(metrics["zero"]["estimate"]["baseline"]["n"], 1)
+        self.assertEqual(metrics["fine"]["estimate"]["delta"], 0.00001)
+        self.assertEqual(self.data["runs"][0]["cases"][0]["rows"][0]["values"]["small"], "1e-8")
+
+    def test_conditional_measurement_and_availability(self):
+        # Trial-weighted within a run: (10 + 8 + 6) / 3 = 8, not a mean of repeat means (7.5).
+        path = self.fixture("condition", [[10, 8], [6, "na"]], [[4, "na"], ["na", "na"]])
+        m = self.analyse(path)["x"]["estimate"]
+        self.assertEqual(m["baseline"]["mean"], 8)
+        self.assertEqual(m["candidate"]["mean"], 4)
+        self.assertEqual(m["candidate"]["na"], 3)
+        self.assertEqual(m["delta"], -4)
+        self.assertEqual(m["availability_delta"], -0.5)
+        self.assertEqual(m["repeat_deltas"], [-5])
+        self.assertIn("1/4, 3 na", self.output)
+        self.assertIn("-50 pp", self.output)
+
+    def test_zero_event_runs_contribute_only_to_availability(self):
+        first = self.fixture("one", [[2, 4]], [["na", "na"]])
+        second = self.fixture("two", [[5, 5], [5, 5]], [[4, 4], [4, 4]])
+        only = self.analyse(first)["x"]["estimate"]
+        self.assertIsNone(only["delta"])
+        self.assertIn("3 (2/2) → na (0/2", self.output)
+        m = self.analyse(first, second)["x"]["estimate"]
+        self.assertEqual(m["runs"], ["one", "two"])
+        self.assertEqual(m["value_runs"], ["two"])
+        self.assertEqual(m["delta"], -1)
+        self.assertEqual(m["candidate"]["n"], 4)
+        self.assertEqual(m["baseline"]["value_n"], 4)
+        self.assertEqual(m["candidate"]["availability"], 0.5)
+        self.assertEqual(m["availability_delta"], -0.5)
+        self.assertIn("50% mean availability", self.report)
+        self.assertIn("6/6, 4 used", self.report)
+        self.assertIn("both measured in 1/2 runs", self.report)
+
+    def test_categories_have_counts_and_equal_run_shares(self):
+        first = self.fixture("first", [["UP", "na"]], [["DOWN", "UP"]])
+        second = self.fixture("second", [["DOWN", "DOWN"]] * 2, [["DOWN", "DOWN"]] * 2)
+        m = self.analyse(first, second)["x"]
+        self.assertEqual(m["runs"][0]["baseline"]["counts"], {"UP": 1})
+        self.assertEqual(m["estimate"]["baseline"]["shares"], {"DOWN": 0.5, "UP": 0.5})
+        self.assertEqual(m["estimate"]["category_delta"], {"DOWN": 0.25, "UP": -0.25})
+        self.assertIsNone(m["estimate"]["delta"])
+        self.assertIn("UP -25 pp", self.output)
+        text = self.fixture("text", [["1/2", "UP|LOW"]], [["UP", "LOW"]])
+        self.assertEqual(self.analyse(text)["x"]["estimate"]["kind"], "categorical")
+        self.assertIn(r"UP\|LOW", self.report)
+
+    def test_absent_vs_na_and_sparse_layout(self):
+        left = [[{"old": 1, "time": "na", "lane0": 0}, {"old": 0, "time": "na"}]]
+        right = [[{"new": 3, "time": "na", "lane0": 1}, {"new": 3, "time": "na"}]]
+        m = self.analyse(self.fixture("schema", left, right))
+        self.assertIsNone(m["old"]["estimate"])
+        self.assertIsNone(m["new"]["estimate"])
+        self.assertEqual(m["old"]["runs"][0]["candidate"]["absent"], 2)
+        self.assertEqual(m["time"]["estimate"]["baseline"]["na"], 2)
+        self.assertIsNone(m["time"]["estimate"]["delta"])
+        self.assertEqual(m["lane0"]["estimate"]["support"], [0])
+        self.assertEqual(m["lane0"]["estimate"]["baseline"]["absent"], 1)
+        self.assertEqual(m["lane0"]["estimate"]["delta"], 1)
+        self.assertIn("absent", self.report)
+
+    def test_incompatible_types_or_layouts_do_not_pool(self):
+        ab = self.fixture("ab", [[1]], [[10]])
+        text = self.fixture("category", [["slow"]], [["fast"]])
+        wide = self.fixture("wide", [[1, 2]], [[10, 11]])
+        mixed = self.fixture("mixed", [[1]], [["fast"]])
+        for run in (text, wide):
+            metric = self.analyse(ab, run)["x"]
+            self.assertIsNone(metric["estimate"])
+            self.assertIn("incompatible", metric["reason"])
+        self.assertIsNone(self.analyse(mixed)["x"]["estimate"])
+        self.assertIn("mixed numeric", self.output)
+
+    def test_schema_change_between_runs_is_visible(self):
+        first = self.fixture("a", [[{"new": 2}]], [[{"new": 1}]])
+        second = self.fixture("b", [[{"old": 10}]], [[{"old": 11}]])
+        m = self.analyse(first, second)
+        self.assertEqual(m["new"]["estimate"]["runs"], ["a"])
+        self.assertEqual(m["old"]["estimate"]["runs"], ["b"])
+        self.assertIn("metric absent from this run", self.report)
+
+    def test_unhealthy_run_excluded_even_outside_filter(self):
+        problem = "base-s3: bench_other: fixture failed"
+        bad = self.fixture("bad", [[1]], [[999]], problem=problem)
+        good = self.fixture("good", [[1]], [[0]])
+        m = self.analyse(bad, good, "--benchmark", "probe")["x"]
+        self.assertEqual(m["estimate"]["runs"], ["good"])
+        self.assertEqual(m["estimate"]["delta"], -1)
+        self.assertIn("EXCLUDED bad", self.output)
+        self.assertIn(problem, self.output)
+        self.assertEqual(self.data["runs"][0]["problems"], [problem])
+        self.assertIsNone(self.analyse(bad)["x"]["estimate"])
+        self.assertIn("No combined estimates", self.output)
+        self.assertIn("Δ +998", self.output)
+
+    def test_unhealthy_reference_never_reaches_estimate(self):
+        ab = self.fixture("clean", [[2]], [[3]])
+        aa = self.fixture("noisy", [[2]], [[3]], ids=(A, A), problem="head-s1: script error")
+        m = self.analyse(ab, "--noise", aa)["x"]
+        self.assertIsNone(m["reference"])
+        self.assertIn("EXCLUDED noisy", self.output)
+
+    def test_missing_trial_and_whole_repeat(self):
+        incomplete = self.fixture("short", [[0, 1], [None, None]], [[0, None], [None, None]])
+        m = self.analyse(incomplete)["x"]
+        self.assertEqual(m["runs"][0]["candidate"]["missing"], 3)
+        self.assertEqual(m["runs"][0]["candidate"]["absent"], 0)
+        self.assertIsNone(m["estimate"])
+        self.assertIn("rep 2 missing trials [0, 1]", self.report)
+        self.analyse(incomplete, "--trial", 0)
+        self.assertIn("1 missing", self.report)
+
+    def test_duplicate_rows_are_discarded_and_excluded(self):
+        path = self.fixture("dup", [[1, 3]], [[4, 5]])
+        csv_path = path / "rows.csv"
+        lines = csv_path.read_text().splitlines()
+        csv_path.write_text("\n".join(lines + [lines[1]]) + "\n")
+        m = self.analyse(path)["x"]
+        self.assertIsNone(m["estimate"])
+        self.assertEqual(m["runs"][0]["baseline"]["n"], 1)
+        self.assertEqual(m["runs"][0]["baseline"]["mean"], 3)
+        self.assertIn("duplicate base", self.output)
+
+    def test_plan_and_worker_checks(self):
+        path = self.fixture("plan", [[1], [2]], [[2], [3]])
+        plan = path / "plan.json"
+        plan.write_text('[{"bench_probe/lane": 1}, {"bench_probe/lane": 1, "bench_extra/none": 2}]')
+        self.assertIsNone(self.analyse(path)["x"]["estimate"])
+        for reason in ("duplicate assignment", "unplanned repeats", "bench_extra/none has no rows"):
+            self.assertIn(reason, self.report)
+        for content in ("{", "[]", "[{}]", '[{"bench_probe/lane": true}]',
+                        '[{"bench_probe/lane": 1, "bench_probe/lane": 2}]'):
+            plan.write_text(content)
+            self.assertIn("plan.json", self.cli(path, expected=2))
+
+    def test_missing_artifacts(self):
+        path = self.fixture("partial", [[1]], [[2]])
+        (path / "plan.json").unlink()
+        self.assertIsNone(self.analyse(path)["x"]["estimate"])
+        self.assertIn("missing plan.json", self.output)
+        (path / "report.md").unlink()
+        self.assertIsNone(self.analyse(path)["x"]["estimate"])
+        self.assertIn("missing report.md", self.output)
+        self.assertIn("unknown@partial.head", self.output)
+        (path / "rows.csv").unlink()
+        self.assertIn("rows.csv", self.cli(path, expected=2))
+
+    def test_no_rows_still_reports_fixture_failure(self):
+        path = self.fixture("failed", [[1]], [[2]], problem="base-s1: did not finish")
+        (path / "rows.csv").write_text("build,bench,scenario,trial,rep\n")
+        self.assertFalse(self.analyse(path))
+        self.assertIn("did not finish", self.output)
+        self.assertIn("no observations", self.report)
+        self.assertIn("no rows for planned repeats", self.report)
+
+    def test_crossed_report_and_csv(self):
+        path = self.fixture("crossed", [[1]], [[2]])
+        report = path / "report.md"
+        report.write_text(report.read_text().replace("| lane |", "| other |"))
+        self.assertIsNone(self.analyse(path)["x"]["estimate"])
+        self.assertIn("rows.csv and report.md disagree", self.output)
+
+    def test_working_trees_and_explicit_identities(self):
+        for label, tree, dirty in (("dirty", TREE, True), ("clean", "working tree (aaaaaaa)", False)):
+            first = self.fixture(label + "1", [[2]], [[3]], ids=(A, tree))
+            second = self.fixture(label + "2", [[2]], [[5]], ids=(A, tree))
+            self.analyse(first, second)
+            self.assertEqual(len(self.data["comparisons"]), 2)
+            self.assertIn("Working trees", self.output)
+            self.assertEqual("uncommitted changes" in self.output, dirty)
+            info = self.data["runs"][0]["builds"]["head"]
+            self.assertEqual(info["commit"], A)
+            self.assertIs(info["dirty"], dirty)
+            self.assertNotEqual(info["identity"], A)
+            m = self.analyse(first, second, "--baseline", A, "--candidate", "saved",
+                             "--identify", first.name + ":head=saved", "--identify", second.name + ":head=saved")
+            self.assertEqual(m["x"]["estimate"]["delta"], 2)
+            self.assertIn("saved (explicit)", self.report)
+        self.assertIn("must name", self.cli(first, "--baseline", A, "--candidate", B, expected=2))
+
+    def test_unknown_identity_and_ambiguous_noise(self):
+        ab = self.fixture("ab", [[1]], [[2]], ids=("work in progress", B))
+        aa = self.fixture("aa", [[1]], [[2]], ids=(TREE, TREE))
+        self.assertIn("unknown@ab.base", self.cli(ab))
+        self.assertIn("must be A/A", self.cli(ab, "--noise", aa, expected=2))
+        m = self.analyse(ab, "--noise", aa, "--identify", "ab:base=tree",
+                         "--identify", "aa:base=tree", "--identify", "aa:head=tree")
+        self.assertEqual(m["x"]["reference"]["run_deltas"], [1])
+        self.assertIn("unknown side", self.cli(ab, "--identify", "typo:base=id", expected=2))
+        self.assertIn("duplicate", self.cli(ab, "--identify", "ab:base=id", "--identify", "ab:base=id", expected=2))
+
+    def test_incompatible_builds_and_multiple_candidates(self):
+        ab = self.fixture("ab", [[1]], [[2]])
+        ca = self.fixture("ca", [[9]], [[2]], ids=(C, A))
+        cd = self.fixture("cd", [[1]], [[2]], ids=(C, "ddddddd"))
+        self.analyse(ab, ca, "--candidate", C, "--candidate", B)
+        self.assertEqual([g["candidate"] for g in self.data["comparisons"]], [B, C])
+        self.assertEqual(self.data["comparisons"][1]["metrics"][0]["estimate"]["delta"], 7)
+        self.assertIn("incompatible", self.cli(ab, cd, expected=2))
+        self.assertIn("incompatible", self.cli(ab, "--baseline", C, expected=2))
+        self.assertIn("conflicting Git", self.cli(ab, "--identify", "ab:base=" + B, expected=2))
+
+    def test_duplicate_inputs_and_copies(self):
+        first = self.fixture("original", [[1]], [[2]])
+        alias = self.root / "alias"
+        alias.symlink_to(first)
+        copy = self.root / "copy"
+        shutil.copytree(first, copy)
+        for path in (first, alias, copy):
+            self.assertIn("duplicate", self.cli(first, path, expected=2))
+        changed = self.fixture("changed", [[1]], [[2]], ids=(A, C))
+        self.analyse(first, changed)
+        self.assertIn("identical rows.csv", self.output)
+        original = self.report
+        self.analyse(changed, first)
+        self.assertEqual(self.report, original)
+
+    def test_selection_keeps_scenarios_separate(self):
+        a = self.fixture("a", [[1, 7]], [[2, 11]], bench="bench_one", scenario="same")
+        b = self.fixture("b", [[5, 2]], [[1, 1]], bench="bench_two", scenario="same")
+        c = self.fixture("c", [[1, 2]], [[2, 3]], bench="bench_one", scenario="other")
+        self.analyse(a, b, c)
+        self.assertEqual(len(self.data["comparisons"][0]["metrics"]), 3)
+        m = self.analyse(a, b, c, "--benchmark", "ONE", "--scenario", "sam", "--metric", "X,Y", "--trial", 1)
+        self.assertEqual(m["x"]["estimate"]["delta"], 4)
+        self.assertEqual(m["x"]["estimate"]["support"], [1])
+        self.assertIn("No matching rows in b, c", self.output)
+        self.assertIn("no comparison metrics", self.cli(a, "--metric", "zzz", expected=2))
+        self.assertIn("no comparison metrics", self.cli(a, "--trial", 2, expected=2))
+
+    def test_review_priorities_and_related_metrics(self):
+        left = {"wCovArr": 1, "wCovMove": 1.5, "wCovLost": 0, "wAdvance": 0, "wLostShare": 0}
+        right = {"wCovArr": 0.5, "wCovMove": 1.2, "wCovLost": 0.1, "wAdvance": 90, "wLostShare": "na"}
+        path = self.fixture("attack", [[left]], [[right]], bench="bench_attack")
+        self.analyse(path, "--top", 1)
+        self.assertIn("Availability · bench_attack/lane/wLostShare", self.output)
+        self.assertIn("Related Δ", self.output)
+        self.assertIn("wCovArr -0.5", self.output)
+        self.assertIn("per west soldier", self.output)
+        self.assertIn("probability per request", self.output)
+        self.assertIn("wAdvance | m/west", self.report)
+        self.analyse(path, "--top", 1, "--metric", "wCov")
+        self.assertIn("Change · bench_attack/lane/wCovArr", self.output)
+        self.assertNotIn("wAdvance |", self.report)
+
+    def test_report_links_resolve_for_each_candidate_and_reference(self):
+        ab = self.fixture("ab", [[1]], [[2]])
+        ac = self.fixture("ac", [[1]], [[3]], ids=(A, C))
+        aa = self.fixture("aa", [[2]], [[2]], ids=(A, A))
+        for args in ((ab, ac, "--noise", aa), (aa,)):
+            self.analyse(*args)
+            links = re.findall(r"\]\(#(case-[\d-]+)\)", self.report)
+            anchors = re.findall(r'<a id="(case-[\d-]+)">', self.report)
+            self.assertGreater(len(links), 0)
+            self.assertEqual(len(anchors), len(set(anchors)))
+            self.assertTrue(set(links) <= set(anchors))
+
+    def test_related_changes_require_same_run_coverage(self):
+        left, right = {"wCovMove": 1, "wCovArr": 1}, {"wCovMove": 0.75, "wCovArr": 0.5}
+        first = self.fixture("a", [[left]], [[right]], bench="bench_attack")
+        second = self.fixture("b", [[{"wCovArr": 1}]], [[{"wCovArr": 0.7}]], bench="bench_attack")
+        self.analyse(first, second, "--top", 1)
+        self.assertIn("Check coverage", self.output)
+        self.assertNotIn("Related Δ", self.output)
+
+    def test_multiple_aa_runs_remain_separate_with_signs(self):
+        ab = self.fixture("change", [[1]], [[2]])
+        aa1 = self.fixture("a1", [[1]], [[2]], ids=(A, A))
+        aa2 = self.fixture("a2", [[3], [6]], [[2], [3]], ids=(A, A))
+        m = self.analyse(ab, "--noise", aa2, "--noise", aa1)["x"]
+        self.assertEqual(m["estimate"]["run_deltas"], [1])
+        self.assertEqual(m["reference"]["run_deltas"], [1, -2])
+        self.assertEqual(m["reference"]["repeat_deltas"], [1, -1, -3])
+
+    def test_only_jointly_measured_repeats_have_deltas(self):
+        ab = self.fixture("disjoint", [[2], ["na"]], [["na"], [5]])
+        e = self.analyse(ab)["x"]["estimate"]
+        self.assertEqual(e["delta"], 3)
+        self.assertEqual(e["repeat_deltas"], [])
+        self.assertIn("0/2 paired repeats", self.output)
+
+    def test_determinism_across_input_order_and_no_input_mutation(self):
+        first = self.fixture("first", [[{"x": 2, "y": 0}]], [[{"x": 3, "y": 1}]])
+        second = self.fixture("second", [[1]], [[2]])
+        before = {p: p.read_bytes() for run in (first, second) for p in run.iterdir()}
+        self.analyse(first, second, "--baseline", A)
+        prior = (self.report, self.output, self.export.read_bytes())
+        self.analyse(second, first, "--baseline", A)
+        self.assertEqual(prior, (self.report, self.output, self.export.read_bytes()))
+        self.assertEqual(before, {p: p.read_bytes() for run in (first, second) for p in run.iterdir()})
+
+    def test_output_paths_cannot_clobber_inputs(self):
+        run = self.fixture("run", [[1]], [[2]])
+        alias = self.root / "alias"
+        alias.symlink_to(run / "rows.csv")
+        for path in (run / "report.md", run / "new.json", alias):
+            self.assertIn("input directory", self.cli(run, "--report", path, expected=2))
+        outside = self.root / "external-report"
+        (run / "report.md").rename(outside)
+        (run / "report.md").symlink_to(outside)
+        self.assertIn("overwrite an input", self.cli(run, "--json", outside, expected=2))
+        self.assertIn("different files", self.cli(run, "--report", self.md, "--json", self.md, expected=2))
+        self.assertFalse(self.md.exists())
+
+    def test_help_and_bad_inputs(self):
+        self.assertIn("--identify", self.cli("--help"))
+        self.assertIn("run directory", self.cli(self.root / "not-a-run", expected=2))
+        path = self.fixture("bad", [[1]], [[2]])
+        self.assertIn("--top", self.cli(path, "--top", 0, expected=2))
+        header = "build,bench,scenario,rep,trial,x\n"
+        for csv_text in ("no,usable,columns\n", header.replace("x", "x,x"),
+                         header + "base,b,s,1,0\n", header + "other,b,s,1,0,1\n",
+                         header + "base,b,s,1,0,NaN\n", header + "head,b,s,1,-1,2\n"):
+            (path / "rows.csv").write_text(csv_text)
+            self.assertIn("rows.csv", self.cli(path, expected=2))
+
+
+if __name__ == "__main__":
+    unittest.main()

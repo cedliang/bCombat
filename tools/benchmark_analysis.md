@@ -1,0 +1,106 @@
+# Reviewing bCombat A/B benchmarks offline
+
+Use [analyze_benchmarks.py](analyze_benchmarks.py) after [the A/B runner](AGENTS.md#comparing-builds-run_testspy-ab) finishes. A successful run establishes fixture health. A change in a metric calls for interpretation in the scenario and, ultimately, playtesting.
+
+The analyzer needs Python 3.10+ and its sibling [benchmark_analysis](benchmark_analysis/) package. Both are portable. The tool uses the standard library, reads existing files and runs without Git, HEMTT, Docker, Arma or network access. No build checkout or worker logs are required.
+
+## Start with the question
+
+Set `AB` to the directory containing the run directories. These examples use historical run names. Replace them with the names of your own artifacts.
+
+```sh
+AB=.hemttout/test/ab
+python3 tools/analyze_benchmarks.py --help
+python3 tools/analyze_benchmarks.py "$AB/0b2cad24"
+```
+
+For a candidate against a release, include either comparison order. Add a same-release reference and save the detail outside the input directories.
+
+```sh
+python3 tools/analyze_benchmarks.py "$AB/753debc7" "$AB/6035b572" \
+  --baseline 9ad144b --candidate 23b407c --noise "$AB/aa3dfb27" \
+  --benchmark attack --scenario attack_red_damage \
+  --metric wCovMove,wCovArr,wCovLost,wLostShare,wAdvance \
+  --report /tmp/attack.md --json /tmp/attack.json
+```
+
+For several candidates, keep each build's comparison to the baseline separate. Narrow down to a particular trial when lanes represent different interventions.
+
+```sh
+python3 tools/analyze_benchmarks.py "$AB/653b6343" "$AB/cfcdbefc" \
+  --baseline 9ad144b --top 10 --report /tmp/broad.md
+python3 tools/analyze_benchmarks.py "$AB/653b6343" "$AB/cfcdbefc" \
+  --benchmark cover_launch --scenario launch_move --trial 2
+```
+
+- `--benchmark`, `--scenario` and `--metric` match case-insensitive substrings in their own fields. Combine alternatives with commas or repeat the option. Different fields must all match. `--trial` selects a zero-based trial after whole-run validation.
+- `--top` limits the review leads per candidate (default 8). Markdown links go to full scenario tables. The tables and JSON retain every matching metric regardless of the limit.
+- `--report` and `--json` replace the named outputs. Keep them separate and outside all inputs. Exit 0 means the analysis ran, even if all runs were excluded. Invalid requests and unreadable or unsupported inputs return 2.
+
+## Establish identity and direction
+
+Each directory name is a run ID. Preserve these names when copying. Keep `rows.csv`, `report.md` and `plan.json` together. The original `base` and `head` labels appear in the provenance. The tool computes **candidate minus baseline** from raw CSV values. The runner's rounded tables never enter a calculation.
+
+- Git builds use the recorded commit ID, usually seven hex digits. Use exactly that ID. Branch names can move. Conflicting commit descriptions require distinct identities.
+- Every working-tree side has a run-specific identity, including trees without reported changes. The header reports tracked changes and a commit, with no content digest or proof about a reused build. An unknown description also gets a distinct identity.
+- To assert a verified identity, repeat `--identify RUN:base=ID` or `--identify RUN:head=ID`. For example, use `--identify trial1:head=snapshot_x --identify trial2:base=snapshot_x` only if you independently know those sides used the same snapshot. The original descriptions remain in the report. Labels cannot restore missing health evidence.
+- Without `--baseline` the shared build becomes the baseline. If both choices work, the first run's base wins unless `--candidate` selects it as the candidate. Repeat `--candidate` to check the **entire** set of expected candidates. Unrelated comparisons are rejected.
+- An A/A run compares the same baseline twice, in original head minus base order. Pass it alone, alongside other runs or via repeatable `--noise`, which requires identical identities. A/A never enters A/B estimates. A shared baseline is required for all supplied runs, including references.
+
+A repeated path, repeated run ID or byte-identical copy of the input artifacts is rejected. Identical CSVs with different metadata warrant a check for independent collection. The artifacts cannot prove independence, identical engine conditions or unchanged stimuli behind a reused scenario name.
+
+## Read coverage before deltas
+
+The tool checks the runner's health line and reported problems, plan assignments, repeat IDs, trial gaps and duplicates before filtering. A fixture problem anywhere excludes the whole run, even when the affected benchmark is hidden by a filter. Missing health or plan, missing trials and inconsistent assignments also exclude the run. Where Markdown tables are available, their metric keys must agree with the CSV. The individual values remain in the report. All copies of a duplicate row are discarded. A missing CSV or malformed layout that prevents parsing produces an error.
+
+`plan.json` assigns each benchmark/scenario repeat to one worker pair, counted from 1. It omits declared trial counts. The analyzer infers a contiguous span starting at trial 0 through the highest observed ID across both sides and all repeats of that scenario. A trailing trial lost everywhere can escape detection. A scenario with no rows is reported as missing without inventing a trial count.
+
+| Observed input | Treatment |
+| --- | --- |
+| `0` | Measured, included in the mean |
+| `na` | Emitted but unmeasured, such as never protected or inapplicable |
+| Blank CSV cell | Metric absent on this row. Some scenarios intentionally emit different metrics by lane |
+| Missing trial | No usable row. Excludes the run |
+
+For each benchmark/scenario/metric, compare only matching emitted trial IDs across sides and repeats, counting `na` as emitted. A changing layout or mixed numeric and text schema withholds the affected contrast. Stable sparse metrics use just the emitting lanes. The report identifies missing fields per run. Across eligible runs the scenario trial span, emitting lanes and value types must agree. A/A matching uses the same checks. Check individual run tables if different runs exercised different subsets of the suite.
+
+## How the estimates work
+
+1. **Within one run**, average the measured trial values on each side just as the runner does. Each emitted fraction or ratio is one trial's measurement. Internal soldier, event and sample denominators generally cannot be recovered. Even when measured trial counts differ, each side retains its own conditional mean.
+2. **Across runs**, average the side means of runs with measurements on both sides, giving each such run equal weight. Subtract these means. A longer run provides more repeat evidence without outweighing a shorter replication. The relative change is 100 × Δ / baseline. The display omits it for negative candidates and baselines below 0.001 in native units to avoid sign reversals and unstable percentages near zero. That presentation rule never affects inclusion or ranking.
+3. **Availability** is measured / emitted, including `na` in the denominator. `n/N` gives raw counts across eligible runs. The availability change in percentage points (pp) averages the run-level changes equally, including zero-event runs. `used` distinguishes measurements contributing to the value estimate when fewer contribute. An isolated one-sided mean remains visible with no contrast. Categories show counts per run and equal-run shares among measured responses, with share changes in pp.
+4. **Variation** uses the signs and range of candidate-minus-baseline means within each repeat and within each run. `5−/0=/3+` means five lower, zero tied and three higher. Only repeats with measured values on both sides have numeric deltas. Thus the range may cover fewer repeats, and its midpoint or average need not equal the headline delta. The individual table maps `2/s4` to repeat 2, worker logs `base-s4.log` and `head-s4.log`. The JSON retains per-repeat denominators.
+5. **Interpretation** stays descriptive. Trials can share a mission and process. Matched scenarios need not produce identical simulations. An observed A/A difference and repeat range describe those runs only. Different repeat counts matter. Avoid reading a noise floor, confidence interval, causal mechanism or acceptance threshold into them.
+
+### Worked example with synthetic rows
+
+The offline test `test_reverse_and_hand_calculated_weights` exercises this case. Each pair of numbers is one repeat.
+
+| Run | Original base | Original head | Baseline mean | Candidate mean | Δ |
+| --- | --- | --- | --- | --- | --- |
+| Short | baseline (1, 3) | candidate (5, 7) | 2 | 6 | +4 |
+| Long | candidate (7, 9), (8, 10), (9, 11) | baseline (10, 10) three times | 10 | 9 | −1 |
+
+The review shows **6 → 7.5, Δ +1.5 (+25%)** and flags opposite run signs. Equal weight gives (4 − 1) / 2 = 1.5. Pooling eight trials per side would give +0.25. Repeat deltas span −2 to +4. Inspect the differing runs before drawing conclusions.
+
+## Choosing what to investigate
+
+The shortlist is a reading order. A positive change has no automatic interpretation.
+
+1. Reserve a place for the largest absolute availability change, the first opposite run signs, the largest absolute category share shift and the first coverage or schema conflict, when present. Deduplicate metrics.
+2. For nonzero numeric deltas, take the largest absolute change in each unit, then the next in each unit and so on. Unregistered metrics compete only with the same metric in the same benchmark. Within a round, prefer agreement across multiple runs, then agreement with the estimate across multiple measured repeat pairs, then compatible A/A context, then known units. Remaining ties use benchmark, scenario and metric names.
+3. Remaining slots can show other coverage changes, unavailable contrasts and observations in a small selection. Related deltas give context for selected scenarios. Narrow the filters to investigate fields that fall outside the shortlist.
+
+The optional [unit and interpretation notes](benchmark_analysis/metrics.py) are scoped by benchmark. In `bench_attack`, `wCovMove`, `wCovArr` and `wCovLost` measure requests, arrivals and losses per west soldier. More arrivals can reflect more requests. `wLostShare` uses the separate tracer's lost / (lost + arrived) within each trial. It omits trials without those tracked outcomes. `wAdvance` measures progress. These fields alone cannot establish a per-request arrival probability or the cause of an outcome.
+
+For timing, read `tProtected` with `protected` and `tRejoin` with its own availability. The `rejoined` flag checks a different final-distance condition. For mixed signs, inspect the per-run and repeat tables. For a single repeat or missing A/A context, prioritise a matching rerun if the effect matters in play. Resolve fixture or coverage issues before interpreting a difference.
+
+## Follow the evidence
+
+JSON `runs` records identity, original sides, health, issues, worker assignments and filtered raw strings. `comparisons` has one entry per candidate and `references` holds A/A results. Each metric has individual `runs` with repeats, an `estimate` or a reason for withholding it, and any compatible `reference`. `estimate.runs` supplies availability and `estimate.value_runs` supplies values. JSON differences and fractions are in the original scale. Only `relative_pct` is already a percentage. The text uses up to four significant digits.
+
+Run the generated-fixture suite without live resources.
+
+```sh
+python3 tools/test_analyze_benchmarks.py
+```
