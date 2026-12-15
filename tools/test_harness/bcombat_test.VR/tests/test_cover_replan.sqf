@@ -23,9 +23,12 @@ private _makeWall = {
 };
 {
 	private _base = [900 + 2250 * (_forEachIndex mod 4),850 + 3100 * floor (_forEachIndex / 4),0];
+	if (_x in ["immediate","array"]) then {
+		_base = [1970,[2320,5420] select (_x == "array"),0];
+	};
 	private _u = [west,_base] call BCT_spawnUnit;
 	private _p = objNull;
-	if (_x != "solo") then { _p = (group _u) createUnit ["B_Soldier_F",_base vectorAdd [5,-5,0],[],0,"NONE"]; };
+	if !(_x in ["solo","immediate"]) then { _p = (group _u) createUnit ["B_Soldier_F",_base vectorAdd [5,-5,0],[],0,"NONE"]; };
 	private _team = [_u,_p] - [objNull];
 	private _v = [east,_base vectorAdd [0,165,0]] call BCT_spawnUnit;
 	{ [_x] call BCB_prepPassive; _x setDir 0; _x setUnitPos "UP"; } forEach _team;
@@ -35,7 +38,7 @@ private _makeWall = {
 	_people append (_team + [_v]);
 	_u setVariable ["BCT_editTo",_base vectorAdd [-200,160,0]];
 	_cases pushBack [_u,_p,_v,_x,_base vectorAdd [0,510,0]];
-} forEach ["turn","shift","stop","point","team","lock","final","another","cancel","busy","occupied","solo"];
+} forEach ["turn","shift","stop","point","team","lock","final","another","cancel","busy","occupied","solo","immediate","array"];
 { [[_x] call BCT_waitUnitInit, "reconsideration actor"] call BCT_assertTrue; } forEach _people;
 {
 	_x params ["_u","","_v","","_north"];
@@ -55,7 +58,17 @@ bcombat_fnc_cover_launch = {
 		private _g = group _u;
 		[_g,currentWaypoint _g] setWaypointPosition [_u getVariable "BCT_editTo",0];
 	};
-	_this call BCT_replanLaunch
+	private _ok = _this call BCT_replanLaunch;
+	// A matching order on the cancellation frame can already be
+	// indistinguishable from the editable route on the next frame.
+	private _inGap = _u getVariable ["BCT_inGap",""];
+	if (!_ok && { count _this >= 4 } && { _inGap != "" }) then {
+		_u setVariable ["BCT_inGap",nil];
+		_u setVariable ["BCT_firstVeto",!isNil { _u getVariable "bcombat_cover_replan" }];
+		private _goal = _u getVariable "BCT_editTo";
+		if (_inGap == "array") then { (units group _u) doMove _goal; } else { _u doMove _goal; };
+	};
+	_ok
 };
 private _start = time;
 isNil {
@@ -64,6 +77,7 @@ isNil {
 		_x params ["_u","","_v","_case"];
 		_x pushBack ([(getPosATL _u) vectorAdd [-12,0,0]] call _makeWall);
 		_u setVariable ["BCT_applyEdit",true];
+		if (_case in ["immediate","array"]) then { _u setVariable ["BCT_inGap",_case]; };
 		_u setVariable ["bcombat_suppression_level",100];
 		[_u,_v,getPosATL _v,1] call bcombat_fnc_bullet_incoming;
 		private _spot = [_u] call bcombat_fnc_cover_target;
@@ -74,7 +88,12 @@ isNil {
 waitUntil { time - _start >= 0.5 };
 {
 	_x params ["_u","_p","","_case","","_wall"];
-	[!isNil { _u getVariable "bcombat_cover_replan" },_case + " fresh comparison pending"] call BCT_assertTrue;
+	if (_case in ["immediate","array"]) then {
+		[_u getVariable ["BCT_firstVeto",false],_case + " intervened immediately after actual veto"] call BCT_assertTrue;
+		[isNil { _u getVariable "bcombat_cover_replan" },_case + " canceled in the handoff"] call BCT_assertTrue;
+	} else {
+		[!isNil { _u getVariable "bcombat_cover_replan" },_case + " fresh comparison pending"] call BCT_assertTrue;
+	};
 	[[_u,"move"] call bcombat_fnc_owner_holds,_case + " no interim movement claim"] call BCT_assertFalse;
 	[(group _u) getVariable ["bcombat_cover_blacklist",[]],[],_case + " old reservation cleared"] call BCT_assertEqual;
 	[_u getVariable ["bcombat_move_to_cover_checktime",-1],_start,_case + " no long charge on veto"] call BCT_assertEqual;
@@ -145,6 +164,25 @@ call BCB_launchRestore;
 	if (!isNil { _u getVariable "BCT_occupant" }) then { _people pushBack (_u getVariable "BCT_occupant"); };
 	[_u] call bcombat_fnc_task_clear;
 } forEach _cases;
+// The matching command must keep its original point through a later
+// group edit. Require physical progress by both members of the array.
+private _turn = [];
+{
+	_x params ["_u","","","_case"];
+	if !(_case in ["immediate","array"]) then { continue };
+	private _goal = _u getVariable "BCT_editTo";
+	private _g = group _u;
+	{ _turn pushBack [_x,_u,_goal,_x distance2D _goal]; } forEach units _g;
+	[_g,currentWaypoint _g] setWaypointPosition [_goal vectorAdd [-320,-230,0],0];
+} forEach _cases;
+[count _turn,3,"all recipients of the two orders"] call BCT_assertEqual;
+[[{
+	_turn findIf {
+		_x params ["_member","_u","_goal","_before"];
+		formLeader _member != _u || { formationLeader _member != _u } || { !([_u,_goal] call BCT_routePlan) }
+			|| { _before - (_member distance2D _goal) <= 10 }
+	} < 0
+},10,0.1] call BCT_waitUntil,"solo and both team members physically follow the fixed point after a route edit"] call BCT_assertTrue;
 [_people + _walls] call BCT_cleanup;
 bcombat_degradation_distance = _saved select 0;
 bcombat_debug_enable = _saved select 1;
