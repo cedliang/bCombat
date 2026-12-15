@@ -1130,6 +1130,18 @@ bcombat_fnc_task_rejoin = {
 				_follow = _unit;
 			} else {
 				_follow = [_unit, [objNull, _anchor] select _hasAnchor] call bcombat_fnc_cover_handback_target;
+				// Let the engine decide which route to resume while
+				// the other soldier has a separate movement plan.
+				if (_hasAnchor && { _follow == _anchor } && { _releaseWhy != "grenade" }
+					&& { currentCommand _unit == "STOP" } && { _inScope }
+					&& { local group _unit } && { count units group _unit == 2 }
+					&& { local _anchor } && { _anchor == leader _unit } && { currentCommand _anchor == "MOVE" }
+					&& { !([_anchor,"move"] call bcombat_fnc_owner_holds) }
+					&& { !([_unit] call bcombat_fnc_is_player_led) }
+					&& { formLeader _anchor == _anchor } && { formationLeader _anchor == _anchor }
+					&& { count formationMembers _anchor == 1 }
+					&& { ((group _unit call bcombat_fnc_group_get_waypoint) param [2,""]) == "MOVE" }
+				) then { _follow = _unit; };
 			};
 			_issued = switch (true) do {
 				case (isNull _follow && { !_shared } && { _priorMove isNotEqualTo [] }): { _moveTo = _priorMove; "doMove prior move" };
