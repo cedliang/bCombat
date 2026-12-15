@@ -9,6 +9,7 @@ import subprocess
 from urllib.parse import unquote, urlsplit
 
 from audit import check, HERE, runner
+from renewals import CHALLENGES
 import run
 
 
@@ -76,6 +77,10 @@ def validate(root):
     check(sum(int(r["starts"]) for r in crew) == sum(r["first"] != "na" for r in moves), "first issues")
     check(sum(int(r["strict"] or 0) for r in crew) == sum(r["firstScreen"] != "na" for r in moves), "first screens")
     check(sum(int(x["decisions"]) for x in crew) == sum(1 for _ in table(root, "choices")), "choice total")
+    edits = list(table(root, "renewals"))
+    check(sum(int(x["newDecision"]) for x in cases if x["scenario"] in CHALLENGES)
+          == sum(int(x["reconsidered"]) for x in edits),
+          "reconsideration total")
     covered = set()
     for file in (root / "comparisons/final").glob("*.json"):
         doc = json.loads(file.read_text())

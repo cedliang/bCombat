@@ -11,6 +11,7 @@ from traces import page
 import run
 
 DESCRIPTIONS = {
+    "renewals": "Order veto, new comparison, work, travel and outcome by edit",
     "transfers": "Every HC recipient and mission obligation",
     "signals": "Peer relationship at actual group callbacks",
     "ledger": "Command ledger, fixture and mounted hashes",
