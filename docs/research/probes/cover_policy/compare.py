@@ -151,6 +151,7 @@ def describe(table):
             split absentAtOrder apartBeforeJoin presentAfterJoin namedWhileGone namedOnRejoin issueWhileAlone
             nextProtectedOrder allThree namedAtReturn namedAtChoice returnPending choicePending movesBetween afterInputMoves
             firstShared firstProtected returnAway beforeIssued afterIssued beforeLoan afterLoan
+            turnActors pointActors turnCompleted pointCompleted pointToTurn turnToOld limitedGain
             underOrder allUnderOrder nearAfterTravel activeOrNear group20 members20 plans20 laterPlans firstFree endPending endStops stopAfterSelf atProbe hadSmoke hasSmoke membersOK membersStrict followers followersStrict followersOK
             all_selected all_held all_shots all_heldShots all_displaced all_cut all_starts all_admits all_decisions
             all_searches all_replayed all_lost all_conditionalWalk

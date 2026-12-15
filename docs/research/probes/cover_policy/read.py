@@ -313,6 +313,26 @@ def episode(key, r, team, tables):
             pre_goal = point
         actor = history(journal, who, old, start, focus, edit, before[i], goals, all_last, pre_goal,
                         tables["choices"], tables["events"])
+        fixed = keep and (i == individual or not separate)
+        actor["duty"] = ("personal" if separate else "team") if fixed else "turn"
+        # Use the actual formation parent's plan. A following soldier can
+        # be on the right route without personally displaying its endpoint.
+        carrier = all_last[i][1]
+        plan = all_last[carrier] if 0 <= carrier < len(team) else None
+        actor["carrierPlan"] = plan[4][0] if plan else []
+        if actor["traveled"]:
+            status = "travelled"
+        elif actor["planOK"]:
+            status = "insufficient gain"
+        elif not plan or carrier != all_last[i][2]:
+            status = "no common parent"
+        elif plan[0] != "MOVE" or plan[4][1] != "LEADER PLANNED" or len(plan[4][0]) < 2:
+            status = "no active plan"
+        elif math.dist(plan[4][0][:2], (turn if fixed else north)[:2]) < .15:
+            status = "edited goal instead" if fixed else "old goal instead"
+        else:
+            status = "other plan"
+        actor["endResult"] = status
         if interim:
             actor.update(under_order(journal, leader, edit, before[i], turn))
             now = interim[i]
@@ -357,6 +377,13 @@ def episode(key, r, team, tables):
                   stopAfterSelf=sum(m["stopAfterSelf"] for m in members),
                   method=u["method"], decline=u["decline"], release=u["releases"], focusStart=u["nextStarted"],
                   latestHold=u["laterHold"], latestRoute=u["claimShared"])
+    result.update(turnActors=sum(m["duty"] == "turn" for m in members),
+                  pointActors=sum(m["duty"] != "turn" for m in members),
+                  turnCompleted=sum(m["traveled"] for m in members if m["duty"] == "turn"),
+                  pointCompleted=sum(m["traveled"] for m in members if m["duty"] != "turn"),
+                  pointToTurn=sum(m["endResult"] == "edited goal instead" for m in members),
+                  turnToOld=sum(m["endResult"] == "old goal instead" for m in members),
+                  limitedGain=sum(m["endResult"] == "insufficient gain" for m in members))
     if not old:
         check(int(r["numStrict"]) == sum(a["strict"] for a in members) and
               int(r["numOK"]) == sum(a["traveled"] for a in members) and
