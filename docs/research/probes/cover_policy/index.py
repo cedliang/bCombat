@@ -115,13 +115,16 @@ def results(d, selected):
         rows = {tuple(r[k] for k in fields): r for r in csv.DictReader(f)
                 if tuple(r[k] for k in fields) in wanted}
     check(wanted == set(rows), "unknown result", wanted - set(rows))
+    with (d / "tables/ledger.csv").open() as f:
+        measured = [r for r in csv.DictReader(f) if r["area"] in ("runs", "prior/runs")]
     html = ['<section id="results"><h2>Matched comparisons</h2>',
             '<p>Each line uses the same assigned lanes on both builds. Gains and losses count changes in either direction. '
-            'Missions count separate pairs of workers. Several lanes share each one.</p>']
+            'Missions count separate pairs of workers. Several lanes share each one. The two differences count net gains '
+            'when the reference ran on the base and head sides respectively. Open a result to see its source missions.</p>']
     for title, note, entries in selected:
         html.append(f'<h3>{escape(title)}</h3><p>{escape(note)}</p><div class="scroll"><table>'
                     '<tr><th>Observed result</th><th>Reference</th><th>Comparison</th>'
-                    '<th>Gains</th><th>Losses</th><th>Missions</th></tr>')
+                    '<th>Gains</th><th>Losses</th><th>Missions</th><th>Δ base / head</th></tr>')
         for label, *keys in entries:
             m = rows[tuple(keys)]
             n, a, b = int(m["matched"]), int(m["before"]), int(m["after"])
@@ -133,9 +136,20 @@ def results(d, selected):
                 return (f'<td><b>{escape(arm)}</b> &nbsp;{value} / {n}'
                         f'<div class="track"><span style="width:{value/n*100:.2f}%"></span></div></td>')
             detail = ' · '.join((m["bench"].removeprefix("bench_"), m["scenario"], m["subset"]))
-            html.append(f'<tr><td>{escape(label)}<br><small>{escape(detail)}</small></td>'
+            sources = []
+            for entry in measured:
+                if {entry["base"], entry["head"]} != {m["baseline"], m["comparison"]}:
+                    continue
+                if m["bench"] + "/" + m["scenario"] not in entry["scenarios"].split(", "):
+                    continue
+                page = "paths/" + entry["run"] + ".html"
+                sources.append(link(page + "#" + m["scenario"] + "-1-0", entry["label"]))
+            check(sources, keys, "no source mission")
+            delta = " / ".join(f'{int(m[s]):+d}' if m[s] else '—' for s in ("baseDelta", "headDelta"))
+            html.append(f'<tr><td><details><summary>{escape(label)}<br><small>{escape(detail)}</small></summary>'
+                        f'<div class="links">{" ".join(sources)}</div></details></td>'
                         + bar(m["baseline"], a) + bar(m["comparison"], b)
-                        + f'<td>{m["gains"]}</td><td>{m["losses"]}</td><td>{m["missions"]}</td></tr>')
+                        + f'<td>{m["gains"]}</td><td>{m["losses"]}</td><td>{m["missions"]}</td><td>{delta}</td></tr>')
         html.append('</table></div>')
     html.append('<p><a href="tables/contrasts.csv">All paired results, worker ranges and run orders</a></p></section>')
     return "".join(html)
