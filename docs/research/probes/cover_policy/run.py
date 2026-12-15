@@ -27,6 +27,10 @@ PINS = {
     "G": "35692fb88122ad06fffc8d32193ba17cfc0bf6da",
     "G2": "c095cd53ee2eb6b53c65d8ba5882d97d69af1eab",
     "E": "0f8765f3c8c1c90030f9781bdcaecf59165c81f8",
+    "CE": "0abc75910693cbb3f39f2fe5b0f8adf96631b11e",
+    "DE": "0d9559eca2b27928ba84262a869a5f625169246d",
+    "CEH": "209dfd3bfe9d1f8b78813582534acc1fdce1a94a",
+    "DEH": "26ed56a2515414b962de871733664c77b85f03a1",
 }
 PANELS = {"stock", "return", "policy", "streets", "borrow"}
 
