@@ -316,6 +316,8 @@ bcombat_fnc_cover_confirm_peer = {
 bcombat_fnc_owner_on_command_changed = {
 	params ["_grp", ["_command", ""]];
 
+	private _waiting = [];
+	private _named = objNull;
 	{
 		if (local _x && { !isNil { _x getVariable "bcombat_cover_retry" } } && { !([_x] call bcombat_fnc_in_engine_attack) }) then {
 			_x setVariable ["bcombat_cover_retry", nil];
@@ -328,6 +330,16 @@ bcombat_fnc_owner_on_command_changed = {
 			// sibling, ends this peer's use as evidence for a route.
 			if (_command == "MOVE") then {
 				private _cover = _record get "cover";
+				if ("movingTo" in _cover) then {
+					private _task = _x getVariable ["bcombat_task",[]];
+					if ((_task param [1,""]) == "bcombat_fnc_task_move_to_cover") then {
+						private _args = _task select 3;
+						private _alignment = _args select 6;
+						if ((_args select 7) isNotEqualTo [] && { count _alignment == 4 }) then {
+							_waiting pushBack [_x,_alignment];
+						};
+					};
+				};
 				private _peer = _cover get "routePeer";
 				if (!isNil "_peer") then {
 					private _sent = _cover getOrDefault ["issuedMove", []];
@@ -336,9 +348,11 @@ bcombat_fnc_owner_on_command_changed = {
 						private _plan = expectedDestination _x;
 						if ((_plan select 0) distance2D _sent < 0.1) then {
 							_peer set [3, -1];
+							_named = _peer select 0;
 						} else {
 							if ((_plan param [1,""]) == "DoNotPlan" && { ((_plan select 0) select [0,2]) isEqualTo [0,0] }) then {
 								_peer set [3,-2];
+								_named = _peer select 0;
 								[bcombat_fnc_cover_confirm_peer, [_x,_peer,+_sent], 0.12] call CBA_fnc_waitAndExecute;
 							} else {
 								_cover deleteAt "routePeer";
@@ -362,6 +376,12 @@ bcombat_fnc_owner_on_command_changed = {
 			};
 		};
 	} forEach units _grp;
+	// The departing member can be later in the roster. Only its named
+	// peer can discount that first native MOVE. Never reset an earlier veto.
+	{
+		_x params ["_actor","_alignment"];
+		if (_actor != _named) then { _alignment set [3,true]; };
+	} forEach _waiting;
 };
 
 // True when bCombat's own order still stands: no busy command (HEAL, GET IN, ...) and, if the unit moves,
