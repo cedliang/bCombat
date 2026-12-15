@@ -172,7 +172,7 @@ def explain(kind, d):
         scores = ", ".join(f"{k} {score:.1f}" for k, score in d[14])
         return f"{d[0]} · {d[1]} · {d[13]} ({scores})"
     if kind == "issue":
-        return f"first {d[0]} towards {d[3][:2]}"
+        return f"issue {d[0]} towards {d[3][:2]}"
     if kind == "claim":
         who = f"anchor {d[0]}" if d[0] >= 0 else "shared" if d[3] else "point" if d[2] else "no point"
         return f"claim · {who} {d[2][:2]}"
@@ -187,12 +187,16 @@ def explain(kind, d):
     if kind in ("beforeOrder", "beforeChoice"):
         stage = "before mission input" if kind == "beforeOrder" else "at new choice"
         return f"{stage} · {d[1]} in formation · walking {d[3]} · anchored hold {d[4]} · named peer {d[5]}"
-    if kind in ("atReturn", "atChoice"):
-        duration = f" · same claim {d[1]}" if kind == "atChoice" else ""
-        stage = "first return check" if kind == "atReturn" else "next opportunity"
-        return f"{stage} · partner moving or holding {d[0]} · anchor {d[3]} · shared {d[4]}" + duration
+    if kind in ("atReturn", "atChoice", "afterSplit", "whenAssigned", "beforeRejoin", "afterRejoin"):
+        duration = f" · same claim {d[1]}" if kind != "atReturn" else ""
+        stage = {"atReturn": "first return check", "atChoice": "next opportunity",
+                 "afterSplit": "after split", "whenAssigned": "order slot",
+                 "beforeRejoin": "before rejoin", "afterRejoin": "after rejoin"}[kind]
+        peer = "suspended" if d[5] and d[6] == -2 else "named" if d[5] else "none"
+        return (f"{stage} · partner moving or holding {d[0]} · same group {d[2]} · peer {peer}"
+                f" · anchor {d[3]} · shared {d[4]}" + duration)
     if kind == "afterReturn":
-        return f"mission input · {d[0]} · {d[1]} frames after {'self-follow' if d[2] else 'timeout'}"
+        return f"assignment · {d[0]} · {d[1]} frames after {'self-follow' if d[2] else 'timeout'}"
     if kind == "peerEvent":
         return f"{d[0]} · command {d[4]} · {d[5][1]} · named peer {d[7]}"
     if kind == "second":
@@ -205,7 +209,7 @@ def yes(value):
     return '<b class="good">yes</b>' if value == "1" else '<b class="bad">no</b>'
 
 
-def panel(key, team, paths, bounds, members, parent, window, zoom):
+def panel(key, team, paths, bounds, members, parent, window, zoom, group):
     u = members[0]
     old = key["bench"] == "bench_return"
     clock = one(team[0], "start")[0]
@@ -214,9 +218,16 @@ def panel(key, team, paths, bounds, members, parent, window, zoom):
     source = f'../{parent}/{key["run"]}/{log}'
     rows = [f'<article><div class="minor">{key["side"]} · <a href="{source}">{log}</a></div>',
             f'<h3>{key["build"]} &nbsp;<code>{run.PINS[key["build"]][:12]}</code></h3>',
+            '<p>All obligations ' + yes(group["groupOK"]) + ' · same formation parents ' + yes(group["together"]) +
+            (' · possible early finish' if group.get("nearAfterTravel") == "1" else '') + '</p>',
             '<div class="overview">' + chart(paths, bounds, edit) + '</div>',
             '<div class="closeup">' + chart(window[0], zoom, edit, window[1]) + '</div>',
             '<div class="scroll"><table><tr><th>Actor</th><th>Starts</th><th>Screen</th><th>Gain</th><th>Order</th><th>Free</th></tr>']
+    if group.get("actualReturn"):
+        proof = "observed first return" if group["actualReturn"] == "1" else "timed fallback"
+        later = ("no second cue" if key["scenario"] == "control" else
+                 "second approached screen " + yes(group["reached"]))
+        rows.insert(-1, f'<p class="minor">{proof} · {later}</p>')
     events, experience = [], []
     for i, q in enumerate(team):
         actor = members[i]
@@ -224,8 +235,11 @@ def panel(key, team, paths, bounds, members, parent, window, zoom):
         color = COLORS[i]
         tag = f'<b style="color:{color}">{label}</b>'
         screen = actor["safe" if old else "strict"]
-        rows.append(f'<tr><td>{tag}</td><td>{actor["starts"]}</td><td>{yes(screen)}</td>'
-                    f'<td>{float(actor["progress"]):.1f} m</td><td>{yes(actor["traveled"])}</td><td>{yes(actor["free"])}</td></tr>')
+        missed = '<br><small>' + escape(actor["endResult"]) + '</small>' if actor["traveled"] == "0" else ''
+        rows.append(f'<tr><td>{tag}<br><small>{escape(actor["duty"])}</small></td>'
+                    f'<td>{actor["starts"]}</td><td>{yes(screen)}</td>'
+                    f'<td>{float(actor["progress"]):.1f} m</td><td>{yes(actor["traveled"])}{missed}</td>'
+                    f'<td>{yes(actor["free"])}</td></tr>')
         if not old:
             goal = actor["firstGoal"]
             delay = "—" if goal == "na" else f'{float(goal):.2f} s'
@@ -236,8 +250,11 @@ def panel(key, team, paths, bounds, members, parent, window, zoom):
             experience.append(f'<tr><td>{tag}</td><td>{delay}</td><td>{float(actor["best"]):.1f} s</td>'
                               f'<td>{float(actor["still"]):.1f} s</td><td>{float(actor["blindStill"]):.1f} s</td>'
                               f'<td>{actor["shots"]}</td><td>{float(actor["lullMetres"]):.1f} m</td></tr>')
-        for t, _, kind, d in q:
+        for t, frame, kind, d in q:
             note = explain(kind, d)
+            if note and kind in ("command", "claim", "atReturn", "atChoice", "afterSplit", "whenAssigned",
+                                 "beforeRejoin", "afterRejoin", "afterReturn", "gapInput", "replace"):
+                note += f" · frame {frame}"
             if note and (not i or kind not in ("lull", "edit", "firstBack", "between")):
                 events.append((d[1] if kind == "issue" else t, tag, note))
         events.append((q[-1][0], tag, f'final {actor["command"] or "empty"} · parents {actor["form"]}/{actor["formation"]}'))
@@ -253,7 +270,7 @@ def panel(key, team, paths, bounds, members, parent, window, zoom):
     return "".join(rows) + "</table></div></details></article>"
 
 
-def write(path, target, members, pins):
+def write(path, target, members, pins, groups):
     pairs = defaultdict(list)
     for key, row, team in verified(path, pins):
         if not team:
@@ -305,7 +322,8 @@ def write(path, target, members, pins):
                    f'<label for="view-{anchor}">{prompt} and issued destinations</label><div class="split">')
         for (key, team, tracks), window in zip(sides, windows, strict=True):
             group = members[path.name, key["side"], sc, rep, lane]
-            out.append(panel(key, team, tracks, bounds, group, parent, window, zoom))
+            summary = groups[path.name, key["side"], sc, rep, lane]
+            out.append(panel(key, team, tracks, bounds, group, parent, window, zoom, summary))
         out.append('</div><nav><a href="#">Top</a><a href="../index.html">Evidence index</a></nav></section>')
     (target / (path.name + ".html")).write_text("".join(out) + '</body></html>\n')
 
@@ -320,10 +338,13 @@ def main():
     with a.members.open() as f:
         for r in csv.DictReader(f):
             members[r["run"], r["side"], r["scenario"], int(r["rep"]), int(r["trial"])].append(r)
+    with (a.members.parent / "groups.csv").open() as f:
+        groups = {(r["run"], r["side"], r["scenario"], int(r["rep"]), int(r["trial"])): r
+                  for r in csv.DictReader(f)}
     pins = json.loads((HERE / "pins.json").read_text())
     a.output.mkdir(parents=True)
     for path in sorted(a.runs):
-        write(path, a.output, members, pins)
+        write(path, a.output, members, pins, groups)
     print(len(list(a.output.glob("*.html"))), "paired path files")
 
 
