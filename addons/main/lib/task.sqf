@@ -1797,6 +1797,16 @@ bcombat_fnc_task_move_to_cover = {
 	// Runs a hop to its end. Returns [how it ended, or "" if it did not start; why it did not start].
 	private _runHop = {
 		params ["_plan", "_arrive", "_kind", ["_ownMoveDest", []]];
+		// A first hop still carries the formation plan. If its leader is also
+		// diverting, use the validated native leg before that plan can change.
+		// A later snap already has its own destination.
+		if (_ownMoveDest isEqualTo [] && { _trigger != "halt" } && { [_unit] call bcombat_fnc_in_formation }
+			&& { !([_unit] call bcombat_fnc_is_player_led) } && {
+				private _parent = formationLeader _unit;
+				!isNull _parent && { local _parent } && { alive _parent }
+					&& { _parent == formLeader _unit } && { group _parent == group _unit }
+					&& { [_parent] call bcombat_fnc_cover_moving }
+			}) exitWith { ["", "leader moving to cover"] };
 		_hopHandoff set [0, ""];
 		private _onEnd = [_hopOnEnd, [_pos, _threatASL, _threat, _claim, _hopHandoff]];
 		private _onStart = if (_ownMoveDest isEqualTo []) then {
