@@ -48,6 +48,7 @@ PINS = {
     "L": "5bc57eef902e05671097ed53a76cbd3b41f6f701",
     "Pair": "cc3d578649ac0de6348f307d7b2933c110004966",
     "Turn": "d4a7cb1e234286097ec8541ea62b4a5158f7dc66",
+    "L2": "9f400c4650ec6189202afbf380469a62615ddf91",
 }
 PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
 
