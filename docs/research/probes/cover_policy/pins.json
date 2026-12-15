@@ -122,6 +122,11 @@
     ]
   },
   "missions": {
+    "0861a63983ec808afd3c2f434dafd4e19f90fcbad40ba7315534a3597b86de17": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "stock",
+      "source": "758ff1dd35855e22156feb98b9bb00c41c5ed548"
+    },
     "150d400c2f49ac970eb5a80b87684de84bf564123c56570950d5aca034b21eaa": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "borrow"
@@ -182,6 +187,11 @@
     "92fdbe6dc50bf78bfdc435dc87c1b23e5571bd38750da7558a1273cc7fa6ecd6": {
       "config": "42a0c1b407ca2e9b218baebdb6324c314285b4000a84e8352256bf3ac55bcfae",
       "panel": "town"
+    },
+    "99f01d253add20412dc5aba3e32424cd5626ef21d6b6a09b1d9331f5b9535300": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "stock",
+      "source": "8e6bc7809e96599a8d9ea833f7d7f97e93864dfa"
     },
     "a2833064989fae3caee82698740487ad8bcb391af56e51a565c79ea2f2f0dacd": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
