@@ -44,6 +44,12 @@ python3 -B "$P/traces.py" "$T/tables/members.csv" "$T/paths" "$D"/prior/runs/ab1
 
 [play.py](play.py) builds the unsigned local playtest copies from Git and verifies the entire extracted mod against the measured bytes. Recreate them with `python3 -B "$P/play.py" "$T/builds" B Pair Turn2 A CEH`. Load one at a time with the same CBA build. These are private evaluation copies.
 
+For small, independent diffs use [patches.py](patches.py). It exports the two source revisions from Git, applies the patch in temporary storage and compares the entire resulting tree against the expected candidate. No research or coordinator documents accompany the gameplay patches.
+
+```sh
+python3 -B "$P/patches.py" "$T/diffs" --compare B Pair --compare Pair Turn2 --compare B L2 --compare L2 Pair --compare B C
+```
+
 ## Single-player observation
 
 Copy [CoverObservation.VR](CoverObservation.VR/mission.sqm) as a folder into your Arma profile's `missions` directory. Load CBA and one bCombat build. Open **Cover Observation** in Eden, play in single-player and use the observer's action menu. North is ahead in the camera. L and P identify the original leader and partner throughout the exercise. Watch whether each moves, stays usefully protected and later turns or returns to the assigned point. Use the same settings and restart the mission between comparisons. Trial transfers, time acceleration and manual intervention can affect the result.
