@@ -286,11 +286,11 @@ bcombat_fnc_cover_waypoint_alignment = {
 	if (_waypoint isEqualTo []) then { _waypoint = group _unit call bcombat_fnc_group_get_waypoint; };
 	_waypoint params ["_goal", "", "_kind"];
 	private _matches = _kind == "MOVE" && { _planned distance2D _goal < 0.1 };
-	[_planned select [0, 2], _matches, _matches && { count formationMembers _unit >= 2 }]
+	[_planned select [0, 2], _matches, _matches]
 };
 
-// A personal order can point at the waypoint too, but usually leaves
-// the soldier leading only itself. Use the live relationship for hand-back.
+// An exact match favours the editable AI route, even for an acting or solo
+// leader. A settled private Move to that same point can lose its independence.
 bcombat_fnc_leads_waypoint_move = {
 	params ["_unit", "_planned", "_planMode", ["_waypoint", []]];
 	([_unit, [_planned, _planMode], _waypoint] call bcombat_fnc_cover_waypoint_alignment) param [2, false]
