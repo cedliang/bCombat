@@ -50,7 +50,7 @@ PINS = {
     "Turn": "d4a7cb1e234286097ec8541ea62b4a5158f7dc66",
     "L2": "9f400c4650ec6189202afbf380469a62615ddf91",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
 
 
 def historical(name):
@@ -78,7 +78,7 @@ def wire(panel, mission):
             raise ValueError("return fixture differs from the historical mission")
     elif panel == "borrow":
         shutil.copyfile(HERE / "bench_borrow.sqf", dest / "bench_borrow.sqf")
-    elif panel in {"policy", "streets", "edges", "separation", "cycle", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}:
+    elif panel in PANELS:
         (dest / "return_watch.sqf").write_bytes(historical("return_watch.sqf"))
         for file in ("bench_policy.sqf", "policy_watch.sqf", "policy_field.sqf"):
             shutil.copyfile(HERE / file, dest / file)
@@ -138,6 +138,25 @@ def wire(panel, mission):
             before = text.index('switch (_role) do {', text.index('if (_revise && { _elapsed >= 0.45 }'))
             after = text.index('[_u,"spot"', before)
             field.write_text(text[:before] + text[after:])
+        if panel == "returning":
+            allowed = '(_saved select 1) && { _name != "walking" }'
+            script.write_text((source[:start] + RETURNING + source[stop:]).replace(allowed, "false"))
+            watch = dest / "policy_watch.sqf"
+            watch.write_text(watch.read_text().replace('_now + 0.5', '_now + ([0.5, 0] select (_now - (_r get "clock") >= 10))'))
+            cut = text.index('if (_second) then {')
+            end = text.index('if (_elapsed >= 6 &&', cut)
+            text = text[:cut] + (HERE / "returning_field.sqf").read_text() + text[end:]
+            setup = '{ [_x,_team,_v,_start] call CP_setup; } forEach _team;'
+            for old, new in (
+                ('call CR_watch;', 'call CR_watch;\n' + (HERE / "edges.sqf").read_text() + (HERE / "returning.sqf").read_text()),
+                (setup, setup + '\n\t\t_u setVariable ["CP_observe",[_st,_role,_north,_goal]];'),
+                ('private _personal = _role in [', 'private _personal = _role in ["instant","next",'),
+                ('call CR_restore;', 'bcombat_fnc_task_rejoin = CP_originalRejoin;\ncall CR_restore;'),
+            ):
+                if text.count(old) != 1:
+                    raise ValueError(old)
+                text = text.replace(old, new)
+            field.write_text(text)
         if panel in {"separation", "cycle"}:
             hops = '(_saved select 1) && { _name != "walking" }'
             if source.count(hops) != 1:
@@ -248,6 +267,12 @@ LATE = '''if (_elapsed >= 0.45 && { !("challenge" in _st) }) then {
             [_u,_role] call CP_supersede;
         };
         '''
+
+RETURNING = '''private _scenarios = [
+    ["second", 96, 9, ["away","away","instant","next","personal","offset","team","apart","again"]],
+    ["control", 96, 9, ["away","away","instant","next","personal","offset","team","apart","again"]]
+];
+'''
 
 CYCLE = '''private _scenarios = [
     ["second", 96, 9, ["away","away","away","personal","personal","personal","offset","apart","again"]],

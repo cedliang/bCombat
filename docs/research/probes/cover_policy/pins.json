@@ -202,6 +202,10 @@
       "panel": "stock",
       "source": "ad2395d5c88c9f2af56fe9270e48fffb3bea076c"
     },
+    "ae05454da2da441985d6c8b9fb7f2fb50d40773e83f528e3610b39562611499c": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "returning"
+    },
     "b7a962d01c2aab061dc4fcc92f67fc486e2f6a453f2195279abdc55efdd6eabf": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "closing"

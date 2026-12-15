@@ -29,6 +29,8 @@ def slices(r, s):
         if all(x["firstReturn"] == x["firstFree"] == x["secondAlone"] == x["anchored"] == x["sameGroup"] == "1"
                for x in (r, s)):
             yield "matched-away"
+    if r["bench"] == "bench_returning" and r["heldAcross"] == s["heldAcross"] == "1":
+        yield "overlapping-" + r["role"]
     if r["bench"] == "bench_cycle" and r["returnAway"] == s["returnAway"] == "1":
         yield "returned-" + r["role"]
     if scene in ("second", "control", "activity", "revision", "restriction", "rivals", "recheck", "inherit", "untouched"):
@@ -126,6 +128,7 @@ def describe(table):
             groupOK allTraveled together clean clear start pStart waited veto partnerVeto partnerLost flip pFlip sharedAgain
             leadIntact intact
             newDecision focusStart latestHold acting mateOK reached bothReached firstReturn secondAlone anchored
+            actualReturn withPartner earlierAnchor earlierShared samePartnerClaim partnerEvidence heldAcross
             firstShared firstProtected returnAway beforeIssued afterIssued beforeLoan afterLoan
             group20 members20 plans20 laterPlans firstFree endPending endStops stopAfterSelf atProbe hadSmoke hasSmoke membersOK membersStrict followers followersStrict followersOK
             all_selected all_held all_shots all_heldShots all_displaced all_cut all_starts all_admits all_decisions

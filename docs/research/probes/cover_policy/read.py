@@ -145,7 +145,7 @@ def history(seq, who, old, start, focus, edit, at_edit, goals, all_last, pre_goa
         info.update(hopReplaced=len(of(seq, "interrupted")), endAfter=delta(end, start))
         # The engine-side strict result uses all samples. Also derive a
         # separate check after the focused issue, including second detours.
-        dense = who["bench"] in ("bench_separation", "bench_cycle") and focus > start
+        dense = who["bench"] in ("bench_separation", "bench_cycle", "bench_returning") and focus > start
         info.update(expose(seq, start, focus, after, .301 if dense else .8))
         at_goal = stats["tStrict"] if stats["strict"] else None
         info.update(firstGoal=delta(at_goal, start),
@@ -341,6 +341,19 @@ def episode(key, r, team, tables):
                       firstFree=int(one(seq, "firstBack")[1][1]), pBusy=int(not clear[1]),
                       firstReturn=int(any(t < focus and d[1:3] == ["released", "doFollow self"]
                                           for t, d in of(seq, "owner") if d[0] == "cover")))
+        if key["bench"] == "bench_returning":
+            first, returned = one(seq, "atReturn")
+            later, now = one(seq, "atChoice")
+            input_at, (name, frame, observed, _) = one(seq, "afterReturn")
+            check(name == role and first <= input_at <= later <= focus, key, "return timing")
+            if role in ("instant", "next"):
+                check(frame == int(role == "next"), key, "input frame", frame)
+            result.update(actualReturn=int(observed), withPartner=int(returned[0] and returned[2]),
+                          earlierAnchor=int(returned[3]), earlierShared=int(returned[4]),
+                          samePartnerClaim=int(now[1] and now[2]), partnerEvidence=int(now[5]),
+                          handbackAt=delta(first, start), beforeNext=delta(later, first), editLag=delta(input_at, first),
+                          heldAcross=int(observed and returned[0] and returned[2] and now[1] and now[2] and
+                                         now[7][0][3] == 1 and (returned[3] or returned[4])))
         if key["bench"] == "bench_cycle":
             prior = [d for t, d in of(seq, "claim") if t < one(seq, "firstBack")[0]]
             result["firstShared"] = int(bool(prior and prior[0][3] and prior[0][2] and
