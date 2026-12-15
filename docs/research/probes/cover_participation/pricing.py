@@ -59,6 +59,7 @@ def compare(key,plan,rows):
             out.append(dict(**key,mode=intent,assigned=agreed,variant=variant,winner=int(index==winner),
                             index=index,action=action,score=score,position=pos,model=model,height=height,
                             path=path,engage=engage,stance=stance,cheap=sum(parts[:-2]) if parts else None,
-                            refund=parts[-2] if parts else None,bonus=parts[-1] if parts else None,
+                            approach=parts[1] if parts else None,refund=parts[-2] if parts else None,
+                            bonus=parts[-1] if parts else None,
                             pathCount=used[0],stanceCount=used[1]))
     return out

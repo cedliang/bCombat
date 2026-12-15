@@ -11,12 +11,25 @@ State = namedtuple("State", "pos speed stance anim heading cmd order tag peek ta
                   "pressure path move cover fire groupMode unitMode forced plan dest ready shift initiative local alive")
 View = namedtuple("View", "wall other eye aim group personal seen danger error fix offset knows "
                  "assigned attack source eyes upper estimate pose")
-Poll = namedtuple("Poll", "t body view")
+Poll = namedtuple("Poll", "t body view owned", defaults=[False])
+
+
+def in_order(rows, actor):
+    """Owner changes only count once observed. Several events can share a simulation time."""
+    holding = False
+    for s in rows:
+        if s[1]!=actor:
+            continue
+        if s[0]=="owner":
+            stage = s[3][2]
+            if stage in ("holding","requested","released","abandoned","arrived"):
+                holding = stage=="holding"
+        yield s,holding
 
 
 def samples(rows, i):
-    return [Poll(s[2], State(*s[3]), View(*s[4]) if s[4] else None)
-            for s in rows if s[:2]==["poll",i]]
+    return [Poll(s[2], State(*s[3]), View(*s[4]) if s[4] else None, holding)
+            for s,holding in in_order(rows,i) if s[0]=="poll"]
 
 
 def screen(v):
@@ -67,6 +80,16 @@ def gaps(track, events, a, b, limit):
         yield from zip(times,times[1:])
 
 
+def evidence_times(shots, events):
+    """A corroborated event can fall between polls, even if a shot misses."""
+    for s in shots:
+        if s["matched"] or s["seen"]:
+            yield s["at"]
+    for e in events:
+        if e[0]=="owner" and e[6] and sight(View(*e[6])):
+            yield e[2]
+
+
 def timing(track, predicate):
     return next((p.t for p in track if predicate(p)),None)
 
@@ -77,7 +100,7 @@ def actions(key, events, light):
     for s in events:
         if s[0]=="impact" and s[3] and s[4]>0 and s[5]:
             hits[s[4]].append(s[2])
-    for s in events:
+    for s,holding in in_order(events,key["id"]):
         if s[0]!="shot" or s[3] or s[5]!="primary":
             continue
         v = View(*s[6]) if s[6] else None
@@ -86,7 +109,8 @@ def actions(key, events, light):
         yield dict(**key,at=s[2],serial=s[4],matched=int(bool(ts)),hitAt=min(ts) if ts else None,
                    callbacks=len(ts),screen=int(screen(v)) if v else None,seen=int(sight(v)) if v else None,
                    identified=int(v.assigned or v.attack) if v else None,mask=v.wall if v else None,
-                   x=s[7][0],y=s[7][1],cmd=s[8],stance=s[9],task=s[10],claim=int(s[11]))
+                   x=s[7][0],y=s[7][1],cmd=s[8],stance=s[9],task=s[10],claim=int(s[11]),
+                   holding=int(holding and s[11] and s[8]=="STOP") if not light else None)
 
 
 def window(key, seq, shots, events, phase, a, b, limit):
@@ -101,22 +125,17 @@ def window(key, seq, shots, events, phase, a, b, limit):
     own = [s for s in shots if a<=s["at"]<b]
     confirmed = [s for s in own if s["matched"]]
     observed = [s for s in own if s["seen"] and s["identified"]]
-    blind = list(gaps(seq,[s["at"] for s in confirmed],a,b,limit))
+    blind = list(gaps(seq,evidence_times(own,events),a,b,limit))
     now = lambda p: p.view and sight(p.view)
     later = timing(sample,lambda p:now(p) and p.view.seen>=a)
     held = lambda u:u.claimed and not u.moving and u.cmd=="STOP"
-    # Require actual owner entry as well as the sampled STOP for attribution.
-    phases = [e for e in events if e[0]=="owner" and e[3][2] in
-              ("holding","requested","released","abandoned","arrived")]
-    def hold_at(t):
-        return next((s[3][2]=="holding" for s in reversed(phases) if s[2]<=t),False)
     blue = lambda u:u.groupMode=="BLUE" or u.unitMode=="BLUE"
     checks = [e for e in events if e[0]=="initiative" and a<=e[2]<b]
     attempts = [e for e in checks if e[4]!=e[5]]
     outcome = dict(**key,phase=phase,begin=a,until=b,available=seconds(lambda u,v:True),
         missing=b-a-sum(r-l for l,r,_ in covered),
         firstSample=timing(sample,lambda p:p.view and screen(p.view)),
-        firstSecond=first,firstSeen=timing(sample,now),firstUpdate=later,
+        firstSecond=first,sustained=int(first is not None),firstSeen=timing(sample,now),firstUpdate=later,
         screen=seconds(lambda u,v:screen(v)), partial=seconds(lambda u,v:(v.wall&7).bit_count()==2),
         torsoOpen=seconds(lambda u,v:(v.wall|v.other)&7==0),stillOpen=seconds(lambda u,v:(v.wall|v.other)&7==0 and u.speed<.3),
         stillScreen=seconds(lambda u,v:screen(v) and u.speed<.3),
@@ -137,7 +156,7 @@ def window(key, seq, shots, events, phase, a, b, limit):
         gap=max((r-l for l,r in blind),default=0),
         unfinished=int(any(r==b for l,r in blind)),
         move=seconds(lambda u,v:u.moving),hold=seconds(lambda u,v:held(u)),
-        confirmedHold=sum(r-l for l,r,p in covered if p.view and held(p.body) and hold_at(p.t))
+        confirmedHold=sum(r-l for l,r,p in covered if p.view and held(p.body) and p.owned)
                       if not key["light"] else None,
         heldStill=seconds(lambda u,v:held(u) and u.speed<.3),
         heldScreen=seconds(lambda u,v:held(u) and screen(v)),
@@ -173,7 +192,7 @@ def window(key, seq, shots, events, phase, a, b, limit):
                       shelteredHits=sum(s["screen"]==1 for s in confirmed),
                       twoHits=sum(s["mask"] is not None and (s["mask"]&7).bit_count()>=2 for s in confirmed),
                       strictHits=sum(s["screen"]==s["seen"]==1 for s in confirmed),
-                      heldHits=sum(s["screen"]==1 and s["claim"]==1 and s["cmd"]=="STOP" and hold_at(s["at"]) for s in confirmed),
+                      heldHits=sum(s["screen"]==1 and s["holding"]==1 for s in confirmed),
                       bothShoulderHits=sum(s["mask"] is not None and s["mask"]&199==199 for s in confirmed),
                       fullUse=int(any(s["screen"]==1 for s in confirmed)),
                       jointUse=int(any(s["screen"]==s["seen"]==1 for s in confirmed)),
@@ -184,13 +203,12 @@ def window(key, seq, shots, events, phase, a, b, limit):
 
 def windows(meta,rows):
     finish = next((s[2] for s in rows if s[:2]==["change","gone"]),meta["params"][2])
+    # A common denominator also covers the tail after a live replacement order.
+    yield "encounter",0,finish
     yield "opening",0,min(22,finish)
     if finish>=22:
         yield "late",12,22
-    if meta["params"][1] in ("step","still"):
-        yield "encounter",0,finish
     if meta["params"][1] in ("existing","retained"):
-        yield "encounter",0,62
         yield "later",22,62
     changes = [s for s in rows if s[0]=="change"]
     if meta["params"][1] in ("lateral","interrupt"):
@@ -204,7 +222,6 @@ def windows(meta,rows):
         yield "before",0,changes[0][2]
         yield "opposed",changes[0][2],changes[1][2]
         yield "quiet",changes[1][2],changes[2][2]
-        yield "encounter",0,changes[2][2]
     if changes and changes[0][1]=="lull":
         yield "opposed",0,changes[0][2]
         yield "quiet",changes[0][2],changes[1][2]
@@ -245,6 +262,7 @@ def main():
     results, shots, costs, intervals = [],[],[],[]
     journeys, prices, points, groups = [],[],[],[]
     searches, approaches, losses, received, owner = [],[],[],[],[]
+    changes = []
     seen = set()
     for path in sorted(f for root in args.sources for f in ([root] if root.is_file() else root.rglob("*.rpt"))):
         meta,rows = read(path)
@@ -254,8 +272,13 @@ def main():
         limit = 1.25 if light else .25
         ticks = [s for s in rows if s[0]=="tick"]
         ts = [r[2] for r in ticks]+[window_s]
+        active = next((s[2] for s in rows if s[:2]==["change","gone"]),window_s)
+        for change in (s for s in rows if s[0]=="change"):
+            changes.append(dict(run=meta["run"],panel=panel,light=int(light),rotation=rotation,
+                                event=change[1],at=change[2],due=change[3]))
         costs.append(dict(run=meta["run"],panel=panel,rotation=rotation,light=int(light),
-                          ticks=len(ticks),meanMs=mean(s[4] for s in ticks),maxMs=max(s[4] for s in ticks),
+                          contactEnd=active,cutoff=window_s,ticks=len(ticks),
+                          meanMs=mean(s[4] for s in ticks),maxMs=max(s[4] for s in ticks),
                           maxGap=max(b-a for a,b in zip(ts,ts[1:])),fixture=meta["fixture"],
                           pbo=meta["build"]["pbo_sha256"]))
         for key,plan,seq,events,actions_ in subjects(meta,rows):
@@ -271,7 +294,6 @@ def main():
             shots.extend(actions_)
             for phase,a,b in windows(meta,rows):
                 results.append(window(key,seq,actions_,events,phase,a,b,limit))
-            active = next((s[2] for s in rows if s[:2]==["change","gone"]),window_s)
             losses.extend(reacquisition(key,seq,actions_,active,limit))
             received.extend(incoming(key,events))
             for r in probes(key,actions_,rows,events):
@@ -283,11 +305,11 @@ def main():
                                       reason=e[3][5],position=e[4],goal=e[5],
                                       mask=view.wall if view else None,
                                       sight=int(sight(view)) if view else None))
-            for l,r in gaps(seq,[s["at"] for s in actions_ if s["matched"]],0,active,limit):
+            for l,r in gaps(seq,evidence_times(actions_,events),0,active,limit):
                 intervals.append(dict(**key,start=l,end=r,span=r-l,censored=int(r==active)))
     require(costs,"no complete input missions")
     args.out.mkdir(parents=True,exist_ok=False)
-    for name, data in (("losses",losses), ("incoming",received), ("search",searches),
+    for name, data in (("changes",changes), ("losses",losses), ("incoming",received), ("search",searches),
                        ("walk",approaches), ("owner",owner)):
         write(args.out,name,data)
     write(args.out,"travel",journeys)

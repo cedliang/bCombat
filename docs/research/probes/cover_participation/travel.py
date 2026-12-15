@@ -67,7 +67,7 @@ def travel(key,plan,seq,events,shots,rows):
                   veto=offer[2] if offer else None,predicted=offer[5] if offer and not offer[2] else None,
                   start=start[:2],request=first_t,trigger=first[3][3] if first else None,
                   priorHits=len(pre) if first else None,priorScreen=int(screen_raw(first[6])) if first and first[6] else None,
-                  walked=max(delta(p.body.pos,start) for p in opening),
+                  earlyDisplacement=max(delta(p.body.pos,start) for p in opening),
                   earlyError=delta(opening[-1].body.pos,wanted),earlyXY=opening[-1].body.pos[:2],
                   shift=logged[0][2] if logged else None,lastXY=seq[-1].body.pos[:2],
                   firstStop=stop.t if stop else None,stopXY=stop.body.pos[:2] if stop else None,
@@ -82,8 +82,8 @@ def travel(key,plan,seq,events,shots,rows):
                   order=order[2] if order else None,claimedAtOrder=int(order[5]) if order else None,
                   plan=response[0],gain3=response[1],visit=response[2],endDistance=response[3],
                   finalCmd=seq[-1].body.cmd,finalClaim=int(seq[-1].body.claimed))
+    result["afterEnd"] = sum(s["at"]>=stages["gone"] for s in shots) if "gone" in stages else None
     for phase in ("away","back","gone","reopen","adjust","return"):
-
         t = stages.get(phase)
         stop = min((s for s in stages.values() if t is not None and s>t), default=seq[-1].t)
         later = [p for p in seq if t is not None and t<=p.t<stop]
@@ -93,7 +93,12 @@ def travel(key,plan,seq,events,shots,rows):
         result[phase+"Claim"] = int(later[0].body.claimed) if later else None
         result[phase+"Release"] = stamp(later,lambda p:not p.body.claimed,t) if later and later[0].body.claimed else None
     trial = [s for s in rows if s[:2]==["adjust",key["id"]]]
-    result.update(sent=trial[0][5] if trial else None,reset=trial[-1][5] if len(trial)>1 else None)
+    for j,phase in enumerate(("adjust","return")):
+        pulse = trial[j] if len(trial)>j else None
+        result[phase+"Issued"] = int(not pulse[5]) if pulse else None
+        result[phase+"Veto"] = pulse[5] if pulse else None
+        result[phase+"Path"] = int(pulse[9]) if pulse else None
+        result[phase+"Reposition"] = int(pulse[10]) if pulse else None
     for name,ref in (("adjust","return"),("return","gone")):
         t = stages.get(name)
         if t is not None:

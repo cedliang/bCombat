@@ -34,7 +34,8 @@ CASES = [
     ("Looking out with a native adjustment",
      "A mission animation at 12 s, with one return attempt at 18 s. Sight and actual responses tell different stories. "
      "Watch how the fresh fix can outlast clear sight.",
-     [("ec2fe40a0fc4-1","right","Marginal position"), ("ec2fe40a0fc4-1","edge","Outer position")]),
+     [("ec2fe40a0fc4-2","right","Marginal position"), ("ec2fe40a0fc4-2","edge","Outer position"),
+      ("ec2fe40a0fc4-1","right","A missed opportunity at the marginal mark")]),
     ("The other side gets a turn",
      "Opposing fire becomes permissible at 12 s. One opponent stays silent. In the other run the soldier "
      "receives a hit and makes a reactive detour. Disabling Halt leaves reactive cover available.",

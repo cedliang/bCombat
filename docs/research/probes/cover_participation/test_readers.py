@@ -11,7 +11,7 @@ from checks import read
 from episodes import incoming, reacquisition
 from historical import first_screen, quiet_windows, shot_class
 from panels import schedule
-from readout import Poll, View, actions, fresh, gaps, screen, sight, spans, windows
+from readout import Poll, View, actions, evidence_times, fresh, gaps, screen, sight, spans, windows
 from shortlist import render
 
 
@@ -57,18 +57,19 @@ class Conditions(unittest.TestCase):
     def test_end(self):
         meta = {"params":["detail","interrupt",38]}
         timing = [["change","adjust",12],["change","order",13.5],["change","gone",18]]
-        self.assertEqual(list(windows(meta,timing)),[("opening",0,18),("before",9,12),("adjust",12,13.5)])
+        self.assertEqual(list(windows(meta,timing)),[("encounter",0,18),("opening",0,18),
+                                                    ("before",9,12),("adjust",12,13.5)])
 
     def test_unique_serial_and_missing_evidence(self):
         v = list(sample(1).view)
         shot = ["shot",0,1,False,1,"primary",v,[1,1],"STOP","CROUCH","",True]
         event = ["impact",0,1.1,True,1,True]
         miss = [*shot[:4],2,*shot[5:]]
-        observations = list(actions({},[shot,miss,event,event,["impact",0,1.1,True,2,False]],False))
+        observations = list(actions({"id":0},[shot,miss,event,event,["impact",0,1.1,True,2,False]],False))
         self.assertEqual([s["matched"] for s in observations],[1,0])
         self.assertEqual(observations[0]["callbacks"],2)
         shot[6] = []
-        light, = actions({},[shot,event],True)
+        light, = actions({"id":0},[shot,event],True)
         self.assertIsNone(light["screen"])
         self.assertEqual(light["matched"],1)
         shot[3],event[3] = True,False
@@ -77,6 +78,16 @@ class Conditions(unittest.TestCase):
         event.append(v)
         received, = incoming({},[shot,event])
         self.assertEqual(received["screened"],1)
+
+    def test_shared_clock(self):
+        v = list(sample(1).view)
+        first = ["shot",0,1,False,1,"primary",v,[1,1],"STOP","CROUCH","",True]
+        last = [*first[:4],2,*first[5:]]
+        log = [["owner",0,1,[0,"cover","holding"],[],[],[]],first,
+               ["owner",0,1,[0,"cover","released"],[],[],[]],last]
+        events = list(actions({"id":0},log,False))
+        self.assertEqual([s["holding"] for s in events],[1,0])
+        self.assertEqual(list(evidence_times(events,log)),[1,1])
 
 
 class Earlier(unittest.TestCase):
