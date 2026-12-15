@@ -134,3 +134,9 @@ In `ab1-fec3b9914aca`, G4 lost 4/4 matching private replacements and all four si
 ### Qualification target
 
 Prepare a clean, independently buildable version of the D4, E and H comparison, with one further guard. The peer evidence must name the same nominal leader as well as the same actor and group. A new commander must not inherit it. Check the direct peer at departure, same-group release and cancellation, superseding personal point and ordinary orders, actual arrival on the former duo refusal, steady HC and transfer. Use the bounded wait helper only for scheduled cover. Never follow a replaced handle or command a peer. Keep the unchanged tests on the prototype pins and an affirmative test on the qualification branch. Keep any reconsideration on a separate branch. The comparison data, including the benefit of each start change, still govern which build to recommend.
+
+### Second qualification build
+
+G6 reached 4/5 ordinary edited opportunities in `ab1-82afe653a9cf` and kept all 36 group outcomes. All 36 settled cases retained their obligations without a new comparison. Both repeats of all nine intrusions in the new probe vetoed the movement. The wider G5 restored some already-private detours but separated the team controls while both members obeyed.
+
+Put G6 on a separate child of the paired-start candidate. Preserve the first build as the direct comparator. Keep the timer and fresh situation in the suppression response, the issue guard in the existing task and command invalidation in the existing watcher. Share the freshness checks between the delayed decision and issue. Recheck current occupancy and reservations excluding the actor's own at renewed issue. Carry no pending evidence beyond issue, veto or locality loss. Add steady HC coverage and retain the previous transfer and command tests. Measure whether three possible recovered shelters on the original panel justify the extra lifecycle.
