@@ -226,6 +226,28 @@ def launch_cases(d, records, panels):
     return ''.join(html)
 
 
+def playtest(d, guidance):
+    # Only advertise archives rebuilt from their own commits. Some are
+    # intentionally incompatible experiments and need a visible warning.
+    entries = json.loads((d / "builds/play.json").read_text())
+    builds = {record["label"]: record for record in entries}
+    check(len(builds) == len(entries) == len(guidance) and set(builds) == set(guidance), "playtest choices")
+    items = ['<section id="play"><h2>Private playtest builds</h2>',
+             '<p>Extract one unsigned build and use the same CBA settings. '
+             'Start with the <a href="PLAY.md">comparison guide</a> and '
+             '<a href="observation/CoverObservation.VR.zip">single-player observation mission</a>. '
+             'No release decision has been made.</p>',
+             '<div class="scroll"><table><tr><th>Load one</th><th>Use</th><th>What to watch</th></tr>']
+    for label, (use, note) in guidance.items():
+        m = builds[label]
+        check(m["revision"] == run.PINS[label], label, "wrong playtest revision")
+        items.append('<tr><td>' + link('builds/' + m["file"], label + ' · ZIP') +
+                     f'<br><code>{m["revision"][:12]}</code></td><td>{escape(use)}</td><td>{escape(note)}</td></tr>')
+    items.append('</table></div><p><a href="diffs/index.json">Verified source comparisons</a> · '
+                 '<a href="builds/play.json">All hashes</a></p></section>')
+    return "".join(items)
+
+
 def create(d, output):
     with (d / "tables/ledger.csv").open() as f:
         records = list(csv.DictReader(f))
@@ -248,7 +270,7 @@ td:first-child,td:nth-child(2){min-width:152px}.match td{padding:12px 9px}
 .match .minor{overflow-wrap:anywhere}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
 .match:nth-child(odd){background:#edf1ed}summary{overflow-wrap:anywhere}</style>
 <div class="tag">bCombat · Dedicated server · Arma 3 2.22</div>
-<nav><a href="#results">Matched results</a><a href="#launch">17 challenges</a><a href="orders.html">Missed orders</a><a href="#examples">Trace guide</a><a href="#tables">Data</a><a href="#reviews">Analyzer</a>
+<nav><a href="#play">Playtest</a><a href="#results">Matched results</a><a href="#launch">17 challenges</a><a href="orders.html">Missed orders</a><a href="#examples">Trace guide</a><a href="#tables">Data</a><a href="#reviews">Analyzer</a>
 <a href="#checks">Checks</a><a href="#runs">Run finder</a></nav>
 <header><h1>Cover during an editable MOVE</h1>''',
            f'<p class="lead">{escape(items["summary"])}</p>',
@@ -257,6 +279,7 @@ td:first-child,td:nth-child(2){min-width:152px}.match td{padding:12px 9px}
            f'<div><b class="big">{count}</b>new worker pairs</div>'
            f'<div><b class="big">{len(review)}</b>analyzer comparisons</div>'
            f'<div><b class="big">{excluded}</b>excluded runs</div></div></header>']
+    out.append(playtest(d, items["play"]))
     out.append(results(d, items["results"]))
     out.append(launch_cases(d, records, items["launch"]))
     out.append('<section id="examples"><h2>Inspect both soldiers through the turn</h2><div class="grid">')

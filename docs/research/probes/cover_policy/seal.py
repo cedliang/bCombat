@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import subprocess
 from urllib.parse import unquote, urlsplit
+from zipfile import ZipFile
 
 from audit import check, HERE, runner
 from renewals import CHALLENGES
@@ -58,7 +59,39 @@ def table(root, name):
         yield from csv.DictReader(f)
 
 
+def verify_delivery(root):
+    def package(src, file):
+        with ZipFile(file) as zipped:
+            files = {f.relative_to(src.parent).as_posix(): f for f in src.rglob("*") if f.is_file()}
+            check(sorted(zipped.namelist()) == sorted(files), file, "zip layout")
+            check(all(zipped.read(key) == f.read_bytes() for key, f in files.items()), file, "zip bytes")
+    builds = root / "builds"
+    pins = json.loads((HERE / "pins.json").read_text())
+    packaged = json.loads((builds / "play.json").read_text())
+    labels = {m["label"] for m in packaged}
+    check(len(labels) == len(packaged) and labels == set(json.loads((root / "guide.json").read_text())["play"]),
+          "playtest list differs")
+    for m in packaged:
+        name = m["label"]
+        src = builds / ("@bCombat-" + name)
+        file = builds / (src.name + ".zip")
+        check(m["directory"] == src.name and m["file"] == file.name and m["revision"] == run.PINS[name], name)
+        hashes = [runner.artifacts.tree_digest(src), runner.artifacts.file_digest(src / "addons/bcombat_main.pbo")]
+        check(hashes == pins["builds"][name] == [m["mod"], m["pbo"]], name, "measurement and playtest differ")
+        check(m["zipSHA256"] == runner.artifacts.file_digest(file), name, "zip checksum")
+        package(src, file)
+    scene = root / "observation/CoverObservation.VR"
+    package(scene, scene.parent / (scene.name + ".zip"))
+    check(runner.artifacts.tree_digest(scene) == runner.artifacts.tree_digest(HERE / scene.name), "different scene")
+    changes = json.loads((root / "diffs/index.json").read_text())
+    for m in changes:
+        check(run.PINS[m["base"]] == m["fromCommit"] and run.PINS[m["result"]] == m["toCommit"]
+              and runner.artifacts.file_digest(root / "diffs" / m["file"]) == m["sha256"], m["file"])
+    print(len(packaged), "playtest zips, one observer and", len(changes), "review patches verified")
+
+
 def validate(root):
+    verify_delivery(root)
     rows = list(table(root, "ledger"))
     recorded = {r["run"] for r in rows}
     check(len(recorded) == len(rows), "duplicate run id")
