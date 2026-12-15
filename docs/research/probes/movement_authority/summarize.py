@@ -453,6 +453,92 @@ def unwrapped(m):
                    dx=round(dx,2), dy=round(dy,2), observed=observed)
 
 
+def dispatch(m):
+    # Include the whole admission side effect while changing one objective property at a time.
+    results, judges = m.unique("result"), m.unique("judge")
+    cases = {"turn", "settled", "steady", "radius", "index", "reuse", "type", "gone"}
+    roles = {"control", "shadow", "veto"}
+    require(m.arm == "guard" and len(m.inputs) == 3*len(cases) and m.inputs.keys() == results.keys() and
+            {(v[0], v[1]) for v in m.inputs.values()} == {(name, r) for name in cases for r in roles} and
+            judges.keys() == {k for k, v in m.inputs.items() if v[1] != "control"}, "dispatch panel")
+    labels = [0, 1, 9, 10.3, 11.3]
+    readings = {(i, label): row for i, label, *row in m.by["cost"]}
+    require(len(readings) == len(m.by["cost"]) == len(labels)*len(m.inputs), "duplicate or missing search")
+    for k, (name, arm, goal, west, turn, spot, search, decision) in m.inputs.items():
+        seen, claim, task, hop, stance = results[k]
+        offer = arm != "control"
+        z = m.marks(k, "pre", "insert", "edited", "later", "second", "end")
+        time, _, state, wp, _ = z["pre"]
+        edit = z["edited"][3]
+        require(search == "ready" and (decision == "move" if offer else decision == "") and
+                match(state, goal) and len(state[10]) >= 2 and match(z["insert"][2], goal) and
+                abs(dist(state[18], spot)-19)<0.04 and z["insert"][1] == z["edited"][1] and
+                dist(wp[3],goal)<0.1 and z["end"][0]-z["later"][0]>17.9 and
+                dist(z["end"][3][3],turn)<0.1, "dispatch setup")
+        logs = [x for x, in m.owners[k] if x[1] == "cover"]
+        started = any(x[2] == "moving" for x in logs)
+        abandoned = " ".join(x[5] for x in logs if x[2] == "abandoned")
+        passed = flag = False
+        offset = "-"
+        same = False
+        if offer:
+            require(seen and seen[0] and any(x[2]=="requested" for x in logs), "no scheduled launch")
+            when, frame, suspend, passed, old, new, flag, enabled = judges[k]
+            offset = frame-z["edited"][1]
+            require(not suspend and offset>=0 and enabled == (arm=="veto") and old and old[2], "judge")
+            same = bool(new and old[0] == new[0])
+            require(flag == (same and old[1]!=new[1] and (old[2] or new[2])), "judge mismatch")
+            if not passed or (flag and enabled):
+                require(not started and "new order before launch" in abandoned, "unexpected launch")
+        else:
+            require(not (seen or logs), "control intervention")
+        expect = list(wp[:5])
+        if name in {"turn", "settled"}:
+            expect[3] = west
+        elif name == "radius":
+            expect[4] = 22
+        elif name == "type":
+            expect[2] = "SAD"
+        elif name == "index":
+            expect[0] += 1
+        elif name == "reuse":
+            expect[1] -= 1
+        elif name == "gone":
+            expect = [1, 1, "", [], 0]
+        require(edit[:5] == expect, f"{name}: unintended objective edit {edit}")
+        row = dict(key=k, action=name, mode=arm, passed=passed, flag=flag,
+                   alignedChanged=bool(offer and same and old[2]!=new[2]),
+                   offset=offset, started=started, abandoned=abandoned,
+                   release=" ".join(x[4] for x in logs if x[2] == "released"),
+                   claim=claim, task=task, hop=hop, stance=stance)
+        for label in labels:
+            t, stamp, reserved, held, busy, jumping, pose, states = readings[k,label]
+            require(-0.01<=t-time-label<0.25 and len(states)==(2 if label else 0), "search timing")
+            clean = not (reserved or held or busy or jumping or pose)
+            row[f"clean{label}"] = clean
+            row[f"reserved{label}"] = reserved
+            row[f"stamp{label}"] = round(stamp-time,3) if stamp!=-100 else "-"
+            if label:
+                row[f"search{label}"] = "/".join(s[0] for s in states)
+                row[f"canMove{label}"] = all(s[1] for s in states)
+        later, final = z["later"][2], z["end"][2]
+        dx, dy = (a-b for a,b in zip(final[18][:2], later[18][:2]))
+        outcome = ("route" if match(final,turn) and dx < -10 else
+                   "point" if match(final,goal) and dy > 10 else "unknown")
+        yield dict(**row, observed=outcome, roster=z["end"][4], dx=round(dx,2), dy=round(dy,2))
+
+
+def dispatch_summary(rows):
+    for action in sorted({r["action"] for r in rows}):
+        sub = [r for r in rows if r["action"] == action]
+        print(action, "mode/passed/flag/alignment changed/started/outcome",
+              counts(sub, "mode", "passed", "flag", "alignedChanged", "started", "observed"))
+    for label, sub in (("untouched", [r for r in rows if r["mode"] == "control"]),
+                       ("declined", [r for r in rows if r["mode"] != "control" and not r["started"]])):
+        print(label, "charge/reserved/clean by +1, request and hit at +1/+9/+10.3/+11.3",
+              counts(sub, "stamp0", "reserved0", "clean1", "search1", "search9", "search10.3", "search11.3"))
+
+
 def costs(m):
     keys = {"empty", "command", "dirty", "plan", "snapshot", "relationship", "roster", "wide"}
     seen = set()
@@ -496,7 +582,7 @@ def calibration(m):
 ANALYZE = {
     "inventory": inventory, "cost": costs, "orders": orders, "twins": twins,
     "restore": restore, "lend": lend, "boundary": boundary, "objectives": objectives,
-    "unwrapped": unwrapped, "forward": recheck, "recheck": recheck, "grace": grace,
+    "dispatch": dispatch, "unwrapped": unwrapped, "forward": recheck, "recheck": recheck, "grace": grace,
     "calibrate": calibration, "masked": masked, "veiled": veiled, "prior": hidden,
     "unwind": hidden, "hidden": hidden, "still": travel, "march": travel,
     "remote": replicas, "peers": paired,
@@ -506,6 +592,8 @@ ANALYZE = {
 def describe(case, rows):
     if case in ("hidden", "unwind", "prior", "march", "still"):
         return attack_summary(case, rows)
+    if case == "dispatch":
+        return dispatch_summary(rows)
     if case == "unwrapped":
         for name in sorted({r["action"] for r in rows}):
             sub = [r for r in rows if r["action"] == name]
