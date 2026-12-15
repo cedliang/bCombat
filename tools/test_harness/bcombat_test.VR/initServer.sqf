@@ -27,7 +27,6 @@ private _tests = [
 	["test_cover_cooldown", "tests\test_cover_cooldown.sqf"],
 	["test_cover_peer", "tests\test_cover_peer.sqf"],
 	["test_cover_followers", "tests\test_cover_followers.sqf"],
-	["test_cover_replan", "tests\test_cover_replan.sqf"],
 	["test_cover_launch_waypoints", "tests\test_cover_launch_waypoints.sqf"],
 	["test_smoke_evidence", "tests\test_smoke_evidence.sqf"],
 	["test_smoke_scores", "tests\test_smoke_scores.sqf"],
@@ -84,7 +83,9 @@ private _tests = [
 	["test_cover_decide", "tests\test_cover_decide.sqf"],
 	["test_evade_posture", "tests\test_evade_posture.sqf"],
 	["test_grenade_evade", "tests\test_grenade_evade.sqf"],
-	["test_cover_path", "tests\test_cover_path.sqf"]
+	["test_cover_path", "tests\test_cover_path.sqf"],
+	// Keep temporary walls out of the earlier route exercises.
+	["test_cover_replan", "tests\test_cover_replan.sqf"]
 ];
 
 // Opt-in A/B benchmarks for `run_tests.py ab`. They measure behaviour and are never part of the
