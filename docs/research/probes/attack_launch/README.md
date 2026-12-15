@@ -9,6 +9,7 @@ Use Linux and a local repository containing all three Git objects below. Use thi
 | A/B runner, builder and analyzer | `80981489783ef70dcf991b51c2dc90b2c79fa459` |
 | Release (R) | `9ad144b48a22e056dc0c54e07a79a71dbecd2601` |
 | Candidate (C) and VR mission before overlay | `23b407c0533b89c8ca6e15c3facfe11c5a8486ce` |
+| Study sources | Recovered scene at `9981fbf`, buffered and trace missions at `b941655`, CPU launcher at `15b7c16`, trace measurements at `aaf8eb0` |
 
 ## Short replay
 
@@ -71,7 +72,26 @@ Repeat the staging and self-test steps using the name in column one. Staging alw
 | `still` | Same role, stationary with a nearby plan, fixed 16 m east or west, request only, no hops | 4+4 and 4 A/A, eight jobs |
 | `stock` | No overlay on the pinned candidate VR mission | Use the stock checks below |
 
-**Mission identity.** The historical light and reconstructed full mission source SHA-256 values are `59f7121636955ee1b71c3f810f40da0ac328fb21358cd77d15ae1dfceef16c5d` and `d92979bd3eb888d15a3c1d28844f876136a1481291d67a38a4e2e1aa159f6587`. Both include the dormant live scenario wiring. The stager checks these and the recovered full script SHA. Container PBO dates may change even when file contents agree.
+**Mission identity.** Compare the stager output and the analyzer manifest's `mission_sha256` with the table. Both historical scenes include the dormant live scenario wiring. The stager checks those two digests and the recovered full script SHA. Container PBO dates may change even when file contents agree.
+
+<details>
+<summary>Source trees and mounted gameplay PBOs on the test host, SHA-256</summary>
+
+| Stage or build | Digest |
+| --- | --- |
+| `plain` | `59f7121636955ee1b71c3f810f40da0ac328fb21358cd77d15ae1dfceef16c5d` |
+| `full` | `d92979bd3eb888d15a3c1d28844f876136a1481291d67a38a4e2e1aa159f6587` |
+| `buffer` | `118fe11de3d0c85c45851d7ccc89136c6525a385aa6925defa9648e26f59ad55` |
+| `native` | `3509a9e69d88afc54e3325828b46b51ad5f69214898682c98cca915467853a49` |
+| `trace` | `4e8fbc216df9e5b560714d24a0707a9084ee05ae90666afff7fcf25c0c554b65` |
+| `steady` | `394a96bb583e07476f4b6670251e2a6f4e685aed36f5481c6a1d80625cb04777` |
+| `shallow` | `1377a8ed170b22d69df7899944fbea68d115d7bc976b296e6875b4946d4c7929` |
+| `still` | `0c55b11f882599edff1e50a9367c7048a9cc4bc084638b0a7247c3c77ec01916` |
+| `stock` | `e4218856044ed9621310e71b1f5694f2ed1f7a35ae9786fc79fdf37a44f71c1b` |
+| R PBO | `19c6369cca3799f9d80d20159858eece0cf5f834ca2550e5d0d02a9355339c18` |
+| C PBO | `264bf29b3c634d491ef93eee121639b202a9a6ed1c8b65497b909855d03d3230` |
+
+</details>
 
 **Separate CPU limit.** In the plain checkout use `taskset -c 2-7,18-23 python3 "$P/limited.py" ab` in place of `python3 tools/run_tests.py ab`. Select twelve permitted logical CPUs on six cores with `lscpu -e` on another host. [limited.py](limited.py) applies that affinity to each test container's launching shell before it runs the server. Check the `Cpus_allowed_list` lines on every worker. Keep one serial calibration separate, then 8+8 and 8 A/A with 16 requested workers. Neither the manifest nor a parent process's affinity proves server placement. Analyze these runs separately.
 

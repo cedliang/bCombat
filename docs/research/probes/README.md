@@ -22,7 +22,7 @@ Use the linked instructions for the case, observation window, passes and rejecti
 | `formation_plan`, `formation_audit`, `formation_order` | [Frame measurements](../native_formation.md#every-frame-check), [recovery call sites](../native_formation.md#temporary-leaders) and [native command controls](../native_formation.md#is-the-command-itself-sufficient). Each has a separate reader. |
 | [utility/compare.py](utility/compare.py) | [Offline decision comparison](../utility_ai_literature.md#reproducible-comparison). No game process. |
 
-The [current gameplay investigations](../README.md#current-gameplay-investigations) use separate entry points and gameplay revisions. Follow the [maintenance decision fixture](maintenance_decisions/README.md), [cover movement fixture](cover_freeze/README.md) or [movement authority comparisons](movement_authority/README.md) for those replays. The last includes an [owner-side player and Zeus recorder](movement_authority/manual.md).
+The [current gameplay investigations](../README.md#current-gameplay-investigations) use separate entry points and gameplay revisions. Follow the [maintenance decision fixture](maintenance_decisions/README.md), [cover movement fixture](cover_freeze/README.md), [uninterrupted ATTACK comparison](attack_launch/README.md) or [movement authority comparisons](movement_authority/README.md) for those replays. The last includes an [owner-side player and Zeus recorder](movement_authority/manual.md).
 
 ## Reproduction
 
