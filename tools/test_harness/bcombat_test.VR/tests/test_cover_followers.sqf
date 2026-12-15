@@ -38,7 +38,12 @@ private _intervene = {
 	[!([_u,"move"] call bcombat_fnc_owner_holds), _case + " no claim while waiting"] call BCT_assertTrue;
 	switch (_case) do {
 		case "over": { sleep 0.85; };
-		case "change": { _u doMove ((getPosATL _u) vectorAdd [-90,0,0]); };
+		case "change": {
+			private _from = getPosATL _u;
+			private _west = _from vectorAdd [-90,0,0];
+			_u setVariable ["BCT_west", [_from,_west,time]];
+			_u doMove _west;
+		};
 		case "stop": { doStop _u; };
 		case "lock": { _u disableAI "PATH"; };
 		case "abort": { [_u] call bcombat_fnc_task_clear; };
@@ -101,10 +106,32 @@ call BCB_launchRestore;
 		switch (_case) do {
 			case "stop": { [currentCommand _u,"STOP","preserve new STOP"] call BCT_assertEqual; };
 			case "lock": { [_u checkAIFeature "PATH","preserve new lock"] call BCT_assertFalse; };
-			case "change": { [(getPosATL _u select 0) < 1699,"actual mission Move west"] call BCT_assertTrue; };
+			case "change": {
+				private _west = _u getVariable ["BCT_west",[]];
+				[_west isNotEqualTo [],"replacement issued during the wait"] call BCT_assertTrue;
+				if (_west isNotEqualTo []) then {
+					[[_u,_west select 1] call BCT_routePlan,"west order planned by two seconds"] call BCT_assertTrue;
+					diag_log format ["[BCOMBAT_TEST] INFO paired order %1 at %2 s, origin %3 now %4 plan %5 crossed %6",
+						clientOwner, time - (_west select 2), _west select 0, getPosATL _u, expectedDestination _u, (getPosATL _u select 0) < 1699];
+				};
+			};
 		};
 	};
 } forEach _cases;
+// A planned westward replacement still has to turn a northbound actor.
+// Measure actual travel from the intervention, including on the HC.
+private _actor = (_cases select 2) select 0;
+private _west = _actor getVariable ["BCT_west",[]];
+if (_west isNotEqualTo []) then {
+	_west params ["_from","_goal","_issuedAt"];
+	private _progress = [{
+		(_from distance2D _goal) - (_actor distance2D _goal) > 10 && { [_actor,_goal] call BCT_routePlan }
+	}, 10, 0.05] call BCT_waitUntil;
+	[_progress,"actual westward travel over 10 m on replacement order"] call BCT_assertTrue;
+	[(getPosATL _actor select 0) < 1699,"actual mission Move west"] call BCT_assertTrue;
+	diag_log format ["[BCOMBAT_TEST] INFO paired progress %1 after %2 s, gain %3 m, command %4 plan %5",
+		clientOwner,time - _issuedAt,(_from distance2D _goal) - (_actor distance2D _goal),currentCommand _actor,expectedDestination _actor];
+};
 { [_x] call bcombat_fnc_task_clear; } forEach _people;
 [_people] call BCT_cleanup;
 bcombat_degradation_distance = _saved select 0;
