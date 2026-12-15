@@ -111,3 +111,43 @@ Repeat the staging and self-test steps using the name in column one. Staging alw
 Use `-k bench_attack --scenario attack_red_damage` instead of `-k bench_attack_check` in the A/B command. The original observed treatment uses the `plain` checkout, **with** the dormant attack watcher now active, 6+6 and 6 A/A with 12 jobs. Use `python3 "$P/aix.py" --live "$D/live.csv" "$forward" "$reverse" "$same"` on those bundles. The unwrapped comparison uses `stock`, 4+4 and 4 A/A with eight jobs. Review total requests, arrivals, losses, exposure, living counts and cutoffs. There is no matched individual in a free encounter.
 
 For stock detours use `-k bench_detour --scenario detour_normal`. For late Move, Stop and uninterrupted controls use `-k bench_cover_launch`. Use 3+3 and 3 A/A with six jobs per comparison. Inspect the appropriate analyzer tables rather than passing stock scenarios to the nine-lane reader. For cancellation use `python3 tools/run_tests.py -k test_cover_launch -j 1` on a **clean candidate checkout**. The staged runner's default working-tree addon is v1.26.
+
+## Run ledger
+
+The new evidence lives under `tmp/attack_launch_research/` in the main checkout on the research host. Start with its `index.html`. For example, the reverse-order trace is in `runs/t03/ab1-730b761167d8/`. Each label below identifies one invocation. Order is base then head. Worker numbers refer to separate pairs within a run. Do not count the second copies in the private staging checkouts or the selective exports as additional evidence.
+
+| Comparison, requested jobs | First | Second | Third |
+| --- | --- | --- | --- |
+| Calibration | `cal01` RC `ab1-d878bc55ae93` | `cal02` RC `ab1-cb1264f16d06` | `cal03` CR `ab1-eb4127ba7132` |
+| Calibration | `cal04` RC `ab1-99c0f3d098d1` | `cal05` CR `ab1-fe32c3b8eeeb` | `cal06` RC `ab1-733f66e48eb4` |
+| Owner logs, 16 | `h01` RC `ab1-62b720006d5f` | `h02` RR `ab1-073201704f82` | `h03` CR `ab1-55d9df3a9808` |
+| Owner logs, 16 | `h04` CR `ab1-ab8824a00af5` | `h05` RR `ab1-b6854708a588` | `h06` RC `ab1-5f57522d59b7` |
+| Owner logs, 16 | `h07` CR `ab1-6875b41305b9` | `h08` RR `ab1-cb93169721e8` | `h09` RC `ab1-3c7422c01de2` |
+| Owner logs, 16 | `h10` RC `ab1-ddcfc918a2bd` | `h11` RR `ab1-0b3d98f125d8` | `h12` CR `ab1-90321f1697d9` |
+| Owner logs, 4 | `l01` RC `ab1-cee23cddea4c` | `l02` RR `ab1-54921bba31f6` | `l03` CR `ab1-6d2a0a165efa` |
+| Quiet start, 4 | `u01` CR `ab1-065a138245f7` | `u02` RR `ab1-2d25efdfd43f` | `u03` RC `ab1-990d2bbfdae8` |
+| Twelve CPUs, 16 | `p01` RC `ab1-b9589a55aa34` | `p02` RR `ab1-7ffc5a5c6542` | `p03` CR `ab1-f1bb838a455e` |
+| Replayed observer, 12 | `f01` CR `ab1-f402dddf5c97` | `f02` RR `ab1-ead4a7430b77` | `f03` RC `ab1-6c5b03bb55c3` |
+| Buffered, 16 | `b01` CR `ab1-bffec3713399` | `b02` RR `ab1-7b3d7a24d498` | `b03` RC `ab1-ae09a6a1d09c` |
+| Buffered, 4 | `q01` CR `ab1-b110c201296b` | `q02` RR `ab1-2530e297379f` | `q03` RC `ab1-d9e8bd3161c9` |
+| Controller trace, 16 | `t01` RC `ab1-4cd07d987a4a` | `t02` RR `ab1-732f6fd07a15` | `t03` CR `ab1-730b761167d8` |
+| No hops, 16 | `n01` CR `ab1-080355d5dfb4` | `n02` RR `ab1-83b01b1c78b0` | `n03` RC `ab1-3487f5a391fa` |
+| 90° approach, 16 | `m01` CR `ab1-8980fbac0d79` | `m02` RR `ab1-65627a5ec553` | `m03` RC `ab1-1da169be7f27` |
+| 30° approach, 16 | `a01` RC `ab1-95c50b5e99c1` | `a02` RR `ab1-339a86d4b795` | `a03` CR `ab1-c3d121d0c1f8` |
+| Stationary, 8 | `s01` RC `ab1-44221436f8df` | `s02` RR `ab1-0475531fb29a` | `s03` CR `ab1-de7859446d21` |
+| Live unwrapped | `w01` CR `ab1-cded1fda4902` | `w02` RR `ab1-383c7735c441` | `w03` RC `ab1-31e5e22d6504` |
+| Live observed | `v01` RC `ab1-21009332ebbd` | `v02` RR `ab1-ec1e60248f8d` | `v03` CR `ab1-99c87ef6d308` |
+| Detour | `d01` RC `ab1-6e0e2d6051fd` | `d02` RR `ab1-9ea3df48a460` | `d03` CR `ab1-45228d7c0f4b` |
+| Late orders | `g01` CR `ab1-fea3d13c90b9` | `g02` RR `ab1-43d0fc132aa0` | `g03` RC `ab1-697f0073eb0b` |
+
+Calibration was one pair and one requested worker each, successively plain, buffer, steady, trace, still and CPU-limited plain. The live, detour and launch commands use the counts in the section above. The launch comparison put the three interventions in each fresh mission. Keep comparisons and A/A separate even when the command lines differ only by SHA. The actual invocation order was
+
+```text
+cal01 h01 h02 h03 cal02 cal03 cal04 cal05 h04 h05 h06
+b01 l01 q01 h07 m01 b02 q02 l02 h08 m02 q03 l03 b03 h09 m03
+cal06 h10 f01 t01 n01 h11 f02 t02 n02 h12 f03 t03 n03
+u01 u02 u03 p01 p02 p03 a01 a02 a03 s01 s02 s03
+w01 w02 w03 v01 v02 v03 d01 d02 d03 g01 g02 g03
+```
+
+In the retained archive, `cells.json` and each `spec.json` record the intended and executed combinations. `analysis/<panel>/` has the whole-run reviews and worker metadata. For controlled cases use `attempts.csv` including missing observations and `pairs.csv` for the sampling unit. In the trace, `stages.csv` records the first occurrence of each phase. Use its frame and mission time to order the events. The native issue can follow an opening stride and precede a later snap. For live encounters, `analysis/game/aix.csv` contains individual observed requests. Keep deaths, cutoffs and repeated subjects. The archive also contains the clean replay checkout, exact staged mission trees and independent recalculation scripts.
