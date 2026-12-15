@@ -1,6 +1,7 @@
 """Run with python3 tools/test_analyze_benchmarks.py. No game, checkout or network needed."""
 
 import csv
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -9,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 if __package__:
     from .benchmark_analysis import manifest
@@ -108,6 +110,7 @@ class Benchmarks(unittest.TestCase):
     def test_bundle_integrity(self):
         path = self.seal(self.fixture("ab1-original", [[1.0001]], [[2.3456]]))
         other = self.seal(self.fixture("ab1-other", [[1.0002]], [[2.3456]]))
+        different_plan = self.seal(self.fixture("ab1-two", [[1], [1]], [[2], [2]]))
         self.assertAlmostEqual(self.analyse(path)["x"]["estimate"]["delta"], 1.3455)
         self.assertIn("Manifest v1", self.output)
         for name in (*manifest.INPUTS, manifest.MANIFEST):
@@ -117,9 +120,9 @@ class Benchmarks(unittest.TestCase):
             self.assertIn(name, self.cli(path, expected=2))
             item.write_bytes(b"{broken")
             self.assertIn(name, self.cli(path, expected=2))
-            if name != "plan.json":
-                item.write_bytes((other / name).read_bytes())
-                self.assertIn("manifest.json", self.cli(path, expected=2))
+            source = different_plan if name == "plan.json" else other
+            item.write_bytes((source / name).read_bytes())
+            self.assertIn("manifest.json", self.cli(path, expected=2))
             item.write_bytes(original)
         file = path / manifest.MANIFEST
         file.write_text(file.read_text().replace('"cached"', '"git"'))
@@ -201,6 +204,37 @@ class Benchmarks(unittest.TestCase):
         self.assertEqual(manifest.tree_digest(original), manifest.tree_digest(copy))
         (copy / "extra.pbo").write_bytes(b"extra")
         self.assertNotEqual(manifest.tree_digest(original), manifest.tree_digest(copy))
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the live runner uses Linux file locks")
+    def test_runner_freezes_actual_cache_and_reused_files(self):
+        if __package__:
+            from . import run_tests as runner
+        else:
+            import run_tests as runner
+        tool = self.root / "hemtt"
+        tool.write_bytes(b"tool")
+        checkout = dict(revision="b" * 40, dirty=True)
+        commit = "a" * 40
+        key = commit + "-" + hashlib.sha256(b"toolbuild --no-bin").hexdigest()[:12]
+        cache = self.root / "builds" / key
+        local = self.root / "local"
+        for folder, content in [(cache, b"cache"), (local, b"stale")]:
+            (folder / "addons").mkdir(parents=True)
+            (folder / "addons/bcombat_main.pbo").write_bytes(content)
+        with (patch.object(runner, "HEMTT_BUILD_DIR", local), patch.object(runner, "TEST_OUT_DIR", self.root),
+              patch.object(runner, "_git", return_value=commit), patch.object(shutil, "which", return_value=tool),
+              patch.object(runner.subprocess, "run", side_effect=AssertionError("unexpected external command")),
+              patch("builtins.print")):
+            reused = runner._prepare_ab_build("head", ".", self.root, checkout, no_build=True)
+            cached = runner._prepare_ab_build("base", "branch", self.root, checkout, no_build=True)
+        for folder in (local, cache):
+            (folder / "addons/bcombat_main.pbo").write_bytes(b"replaced")
+        self.assertIsNone(reused.revision)
+        self.assertEqual(reused.mode, "no_build")
+        self.assertEqual(cached.revision, commit)
+        self.assertEqual(cached.mode, "cached")
+        self.assertEqual(cached.provenance()["pbo_sha256"], hashlib.sha256(b"cache").hexdigest())
+        self.assertEqual(reused.provenance()["pbo_sha256"], hashlib.sha256(b"stale").hexdigest())
 
     def archive(self, *args, expected=0, name="example"):
         tools = self.root / "portable" / "tools"
@@ -523,6 +557,18 @@ class Benchmarks(unittest.TestCase):
         report.write_text(report.read_text().replace("| lane |", "| other |"))
         self.assertIsNone(self.analyse(path)["x"]["estimate"])
         self.assertIn("rows.csv and report.md disagree", self.output)
+
+    def test_conflicting_metadata_and_headings(self):
+        path = self.fixture("ambiguous", [[1]], [[2]])
+        report = path / "report.md"
+        original = report.read_text()
+        report.write_text(original.replace("base | head", "head | base"))
+        self.assertIn("headed base, head", self.cli(path))
+        report.write_text(original.replace(HEALTHY, HEALTHY + "\n" + HEALTHY))
+        self.assertIn("multiple run health", self.cli(path))
+        report.write_text(original)
+        self.seal(path, binaries=("a" * 64, "a" * 64))
+        self.assertIn("identical mounted mod bytes", self.cli(path))
 
     def test_same_layout_swap_before_filtering(self):
         def advance(name, x, y):

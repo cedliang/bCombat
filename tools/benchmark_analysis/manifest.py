@@ -59,6 +59,7 @@ def require(condition, field: str) -> None:
 def validate_metadata(meta: dict) -> None:
     checkout = meta["checkout"]
     require(re.fullmatch(REVISION, checkout["revision"]) and type(checkout["dirty"]) is bool, "checkout")
+    require(set(meta["builds"]) == {"base", "head"}, "build list")
     for side in ("base", "head"):
         build = meta["builds"][side]
         mode = build["mode"]
@@ -67,6 +68,8 @@ def validate_metadata(meta: dict) -> None:
         require(rev is None if mode == "no_build" else re.fullmatch(REVISION, rev), f"{side} revision")
         if mode == "working_tree":
             require(rev == checkout["revision"], "working-tree revision")
+        if mode in ("working_tree", "no_build"):
+            require(meta["options"]["no_build"] == (mode == "no_build"), "no_build option")
         for key in ("mod_sha256", "pbo_sha256"):
             require(re.fullmatch(SHA256, build[key]), f"{side} {key}")
     for key in ("mission_sha256", "server_cfg_sha256"):
@@ -104,6 +107,7 @@ def read_manifest(path: Path) -> dict | None:
         return None
     try:
         data = json.loads(manifest.read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
+        require(set(data) == {"version", "run_id", "metadata", "files"}, "manifest fields")
         require(type(data["version"]) is int and data["version"] == 1, "or unsupported version")
         require(data["run_id"] == path.name, "run_id (preserve the original directory name)")
         require(set(data["files"]) == set(INPUTS), "file list")

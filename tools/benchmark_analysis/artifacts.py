@@ -96,8 +96,13 @@ def read_report(path: Path) -> tuple[Run, int | None, int | None, set[str]]:
         run.health = "ok"
     else:
         run.problems.append("missing report.md or unrecognised run health")
+    if len(re.findall(r"^- (?:\*\*Run problems|Run health:)", header, re.M)) > 1:
+        run.problems.append("multiple run health statements in report.md")
     for table in tables:
         bench, _, rows = table.partition("\n")
+        headings = [line for line in rows.splitlines() if line.startswith("| Scenario | Metric |")]
+        if headings != ["| Scenario | Metric | base | head | Δ |"]:
+            run.problems.append(f"report.md {bench} expected one table headed base, head, Δ")
         for line in rows.splitlines():
             if not line.startswith("|") or line.startswith(("| Scenario | Metric |", "| --- |")):
                 continue
@@ -361,8 +366,12 @@ def check_compatibility(runs: list[Run]) -> None:
     if not all(run.manifest for run in runs):
         raise ValueError("analyse legacy and manifested runs separately, fixture and binary equality unknown")
     seen = {}
+    main_pbos = {}
     for run in runs:
         meta = run.manifest["metadata"]
+        for info in meta["builds"].values():
+            if main_pbos.setdefault(info["mod_sha256"], info["pbo_sha256"]) != info["pbo_sha256"]:
+                raise ValueError(f"{run.name} inconsistent main PBO digest for the same mod")
         fields = {key: meta[key] for key in ("mission_sha256", "server_cfg_sha256")}
         fields.update(meta["scenarios"])
         for key in ("arma", "cba"):
@@ -401,6 +410,10 @@ def load_inputs(paths: list[Path], noise: list[Path], labels: list[str]) -> list
             run.notes.append(f"identical rows.csv to {first.name}, verify independent collection")
     check_compatibility(runs)
     identify(runs, labels)
+    for run in runs:
+        if (run.manifest and run.ids[0] != run.ids[1]
+                and run.builds["base"].mod_sha256 == run.builds["head"].mod_sha256):
+            run.notes.append("distinct labels but identical mounted mod bytes")
     for run in runs[len(paths):]:
         if run.ids[0] != run.ids[1]:
             raise ValueError(f"--noise {run.name} must be A/A, found {run.ids}. "
