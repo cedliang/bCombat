@@ -59,7 +59,10 @@ def read(path):
     require(rows[-1] == one(rows, "end") == ["end", params[1], len(rows)-4, hops, trace], "missing records")
     data = rows[3:-1]
     require(sum(r[0] == "finish" for r in data) == len(design), "unfinished mission")
-    validate_course(meta, data)
+    if params[1] == "survey":
+        require(world == "Altis" and [r[1] for r in data if r[0] == "area"] == list(range(4)), "survey")
+    else:
+        validate_course(meta, data)
     return meta, data
 
 
@@ -84,11 +87,15 @@ def validate_decisions(rows, arm, trace, hops):
         points = [r for r in rows if r[0] == "point" and r[2] == i]
         require(trace or not objects and not points, "unexpected detail")
         require(len(objects) <= 16 and len(points) == sum(o[9] for o in objects), "missing candidates")
+        if arm in ("G","K"):
+            require(sum(o[10] for o in objects) <= 1, "more than one expansion")
         for obj in objects:
             group = [r for r in points if r[3] == obj[3]]
             n, count, eligible = obj[8:]
             require([p[4] for p in group] == list(range(-n, count-n)), "enumeration")
-            require(count-n == (8 if eligible and arm in ("C","D","E","F","H") else 0), "submitted additions")
+            cheap = arm in ("G","K")
+            expected_extra = 3 if cheap else 8 if arm in ("C","D","E","F","H","S") else 0
+            require(count-n == (expected_extra if eligible else 0), "submitted additions")
             turns = 0
             for p in group:
                 if len(p) == 7:
@@ -96,18 +103,26 @@ def validate_decisions(rows, arm, trace, hops):
                             "rejection reason")
                     continue
                 _, _, _, _, idx, _, status, height, _, bonus, delta, why, bend, blocked, legs, short, *times = p
-                planned = eligible and height == "full" and (arm in ("C","D","E","F","H") or (arm == "B" and bonus > 0))
+                if cheap or arm == "I":
+                    require(why in ("footprint","box only","unmeasured","estimate","estimate exposed") and
+                            not bend and not legs and ((why == "estimate") == (idx >= 0 and status == "scored")),
+                            "invalid predicted slot")
+                    require(delta == (-8 if blocked else 8-bonus if why == "estimate" else 0) and
+                            (not blocked or idx < 0 and bonus == 8 and why in ("footprint","box only")),
+                            "proxy credit")
+                    continue
+                planned = eligible and height == "full" and (arm in ("C","D","E","F","H","S") or (arm == "B" and bonus > 0))
                 require((why != "unmeasured") == planned, "plan assignment")
                 require(bend == (planned and idx >= 4 and turns < 2), "corner allowance")
                 turns += bend
-                require(not blocked or (arm in ("B","D","E","F","H") and idx < 0 and bonus == 8 and
+                require(not blocked or (arm in ("B","D","E","F","H","S") and idx < 0 and bonus == 8 and
                         why in ("obstacle","low obstacle")), "invalid correction")
                 require(not planned or hops or why == "disabled", "disabled planner")
                 require(legs in (0,1,2) and (legs != 2 or bend) and (bool(legs) == (why in ("","exposed short"))),
                         "route evidence")
                 if short:
                     require(abs(dist(short[:2], [0,0])-0.5) < 0.03, "unexpected stopping margin")
-                passed = why == "" and arm in ("C","D","E","F","H")
+                passed = why == "" and arm in ("C","D","E","F","H","S")
                 credit = {"E": 0, "H": 8-bonus}.get(arm, 8)
                 require(arm != "F" or why != "exposed short", "margin unexpectedly active")
                 require(delta == (-8 if blocked else credit if passed else 0), "wrong credit")
@@ -115,6 +130,15 @@ def validate_decisions(rows, arm, trace, hops):
                 require(all(ms >= 0 for ms in times[:3]), "negative duration")
             # For the original flat wall panels there is one positive finalist per contributing object.
             scored = [p for p in group if len(p)>7 and p[6] == "scored" and p[8]+p[10] > 0]
+            if cheap and eligible:
+                report = one([r for r in rows if r[0]=="reduce" and r[2:4]==[i,obj[3]]], "reduce")
+                require(report[6] in (0,1,2) and (arm != "G" or report[6] == 0), "extra work")
+                if report[5]:
+                    scored = [p.copy() for p in scored if p[4] < 0]
+                    for p in scored:
+                        p[10] = 0
+                else:
+                    require(report[4] >= 0 and (arm != "K" or report[6] > 0), "no winner confirmation")
             if scored:
                 top = max(p[8]+p[10] for p in scored)
                 require(any(o[3] == "cover" and o[8] == p[4] and abs(top-p[8]-p[10]) < .002 and
@@ -166,5 +190,6 @@ def validate_course(meta, data):
         n = Counter(s[0] for s in rows)
         require(end[2:6] == [True]*4 and end[6:10] == [n["source"], n["cue"], n["response"], n["choose"]],
                 f"cutoff {end}")
-        validate_decisions(rows, arm.split("_")[0], trace, hops)
+        treatment = arm.split("_")[0]
+        validate_decisions(rows, "A" if not hops and treatment in ("G","K") else treatment, trace, hops)
     return by_lane

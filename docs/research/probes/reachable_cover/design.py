@@ -9,8 +9,8 @@ SHARED = ["addons", ".hemtt", "tools", *("docs/research/probes/" + name for name
           ("run.py", "records.py", "server.sqf", "cover_freeze"))]
 CONCRETE = "Land_CncWall4_F"
 STONE = "Land_Stone_8m_F"
-ARMS = ("A", "B", "C", "D", "E", "F", "H")
-PANELS = ("course", "concrete", "stone")
+ARMS = ("A", "B", "C", "D", "E", "F", "H", "I", "G", "K", "S")
+PANELS = ("course", "concrete", "stone", "survey")
 
 
 def sign(r):
@@ -33,6 +33,8 @@ def assignments(panel, r, arms):
     """Rotate modulo nine so each role visits all sites even within a travel direction."""
     if len(arms) != 4 or len(set(arms)) != 4:
         raise ValueError("Choose four distinct treatments")
+    if panel == "survey":
+        return []
     sets = [[k, a, *layout(panel, r, k)] for k in range(2) for a in arms]
     # Repeat first treatment at another site. The new unit has its own engine state.
     extra = (r // 2) % 2

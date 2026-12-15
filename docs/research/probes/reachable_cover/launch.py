@@ -48,7 +48,7 @@ def overlays(params, design):
         "selector.sqf": selector(design[2]),
         "probe.sqf": (HERE / "probe.sqf").read_bytes(),
         "observe.sqf": (HERE / "observe.sqf").read_bytes(),
-        "scene.sqf": (HERE / "course.sqf").read_bytes(),
+        "scene.sqf": (HERE / ("survey.sqf" if params[1] == "survey" else "course.sqf")).read_bytes(),
         "sites.sqf": (historical / "sites.sqf").read_bytes(),
         "sweep.sqf": (historical / "sweep.sqf").read_bytes(),
         "stream.sqf": ("private _w = " + stream).encode(),
@@ -181,6 +181,8 @@ def main():
     args = parser.parse_args()
     if not (1 <= args.start <= args.start + args.repeat - 1 <= 100 and 1 <= args.jobs <= 12):
         parser.error("Choose positive rotations through 100 and 1–12 workers")
+    if args.panel == "survey" and args.world != "Altis":
+        parser.error("Survey needs Altis")
     args.timeout = 240
     args.image, args.volume, args.verbose = harness.DEFAULT_IMAGE, harness.DEFAULT_VOLUME, False
     harness.check_docker_available()

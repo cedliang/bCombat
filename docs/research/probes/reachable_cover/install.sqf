@@ -10,7 +10,8 @@ RC_armFor = {
 };
 bcombat_fnc_cover_pool = {
     private _rcArm = _this call RC_armFor;
-    private _rcState = [0];
+    if (_rcArm in ["G","K"] && { !bcombat_allow_direct_hop }) then { _rcArm = "A" };
+    private _rcState = [0,1];
     _this call RC_pool
 };
 bcombat_fnc_cover_eval_outdoor = {
@@ -19,7 +20,7 @@ bcombat_fnc_cover_eval_outdoor = {
 };
 bcombat_fnc_cover_move_bound = {
     private _limit = _this call RC_bound;
-    if (bcombat_allow_direct_hop && { (_this call RC_armFor) in ["C","D","F"] }) then {
+    if (bcombat_allow_direct_hop && { (_this call RC_armFor) in ["C","D","F","S"] }) then {
         _limit = _limit + bcombat_cover_approach_bonus;
     };
     _limit

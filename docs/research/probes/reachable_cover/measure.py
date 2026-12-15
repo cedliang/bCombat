@@ -114,7 +114,9 @@ def track(meta, data, lane):
     denials = [p for p in checked if p[13]]
     nominal = [p[-1] for p in prices if len(p) == 20 and p[-1]]
     options = [o for o in groups["option"] if o[2] == 1 and o[3] == "cover"]
-    discarded = sum(p[6] == "scored" for p in pts) - sum(o[8] != -100 for o in options)
+    floor = sum(p[6] == "scored" and p[8]+p[10] <= 0 for p in pts)
+    discarded = sum(p[6] == "scored" for p in pts) - floor - sum(o[8] != -100 for o in options)
+    reduction = first(groups["reduce"],lambda r:r[2]==1)
     sample_at_release = first(samples, lambda s: release and s[2] >= since(release))
     samples_after = [s for s in samples if onset is not None and s[2] >= onset+1]
     status = ended[2][2] if ended else ("censored" if request else "no request")
@@ -136,7 +138,11 @@ def track(meta, data, lane):
         credit=chosen[11][7] if chosen else None, refund=chosen[11][9] if chosen else None,
         finalists=len(options), admitted=apply[4] if apply else "", admission=apply[5] if apply else "",
         generated=len(pts), extra=sum(p[4]>=0 for p in pts), priced=len(prices), retained=sum(p[6]=="scored" for p in pts),
-        discarded=discarded if pts else None, checked=len(checked), corner=sum(p[12] for p in checked),
+        discarded=discarded if pts else None, floor=floor if pts else None,
+        reduction=reduction[5] if reduction else None, verified=reduction[6] if reduction else None,
+        verifyMs=reduction[7] if reduction else None,
+        checked=sum(p[11] not in ("footprint","estimate","estimate exposed","box only") for p in checked),
+        corner=sum(p[12] for p in checked),
         shortMiss=sum(p[11]=="exposed short" for p in checked), corrected=len(denials),
         oldBonus=len(nominal), sameBox=sum(p[0] for p in nominal), sameBlocker=sum(p[0] and p[3] for p in nominal),
         boxOnly=sum(p[2] for p in nominal), marginMs=sum(p[18] for p in checked),

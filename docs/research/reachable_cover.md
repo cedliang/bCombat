@@ -58,8 +58,23 @@ Fixture `33a24bb` on both maps, Linux dedicated Arma 3 2.22.154089 Stable x64, C
 
 ### Next separation
 
-Keep D as the control. E admits every checked success without the extra credit. F omits the half-metre test. H limits combined credit to eight. Check the course and both angle panels. Compare these against a much cheaper prediction only after separating what is actually buying protection.
+Fixture `c5e8d9e`, 60 fresh missions including the 36 course missions, 12 each on concrete and stone at −20°, 0° and +20°. The angle denominator is eight per model and bearing, balanced by orientation, direction and map. Compare within each panel.
+
+| Change relative to D | Course sustained /72 | Angles sustained /48 | Reported arrival /120 | Screened at arrival | Final at goal /120 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| D, checked and additive | 63 | 32 | 95 | 95/95 | 95 |
+| E, allow new successes at ordinary price | 39 | 13 | 54 | 54/54 | 54 |
+| F, drop the half-metre margin | 72 | 41 | 120 | 111/120 | 112 |
+| H, cap combined credit at eight | 64 | 29 | 94 | 94/94 | 94 |
+
+E changed 52 of 120 choices and lost 48 successes while gaining five. H changed 26, with two gains and four losses. It kept the original ceiling. D's independent repeat gained two and lost two on its 60 matched layouts. **The size of the incentive matters. There is little support for paying both credits.**
+
+F's +20° concrete result was 8/8 sustained and 7/8 final against D's 2/8 sustained. On stone at +20° it was **1/8 sustained, 8/8 arrived** against D's 8/8 sustained. The seven exposed stone landings were 0.18–0.28 m short along the planned straight leg. On the course the two F soldiers exposed at arrival were 0.36 m short and subsequently gained protection. A hard half-metre test costs real successes, yet rewarding the exact endpoint without a margin can be very misleading. No segment touches or solid crossings in this panel.
+
+### Smaller search to challenge next
+
+Compare the historical spread replacement (S), B with only the final box test (I), and two approaches that use the two winning depths from the course plus the complementary depth from [spread](cover_freeze.md#can-changing-a-single-proposal-keep-both-good-angles). G considers a single wall, estimates the last half metre perpendicular to the long face with at most eight points of combined credit, and restores the original local winner if no new point wins there. K also checks that finalist with the actual planner and final-leg margin before comparison with other objects. Both are limited to slow, hop-eligible actors approaching the long face. Test them on the same layouts before moving to blockers or live scenes.
 
 ## Resume
 
-Design checkpoint `420a9e6`. HEMTT check, build and self-test passed. HC suite `593324d5` failed one suppression restoration test, then 5/5 focused and `58be0098` 67/67 passed unchanged. The host was idle after the maintainer restarted unrelated workloads. Single-server VR pilot, mirror and Altis calibration ran with the release PBO. Next run the 18 rotations per map with `python3 -B docs/research/probes/reachable_cover/launch.py OUT course --repeat 18 -j 6`, adding `--world Altis` on the second map. Evidence root in the primary checkout is `tmp/reachable_cover_research/`.
+Design checkpoint `420a9e6`. HEMTT check, build and self-test passed. HC suite `593324d5` failed one suppression restoration test, then 5/5 focused and `58be0098` 67/67 passed unchanged. The host was idle after the maintainer restarted unrelated workloads. Complete and tabled in the primary checkout under `tmp/reachable_cover_research/`: primary and light at `33a24bb`, separation at `c5e8d9e`. Two smaller-search pilots and the Altis street survey passed. Next run `python3 -B docs/research/probes/reachable_cover/launch.py OUT course --repeat 18 -j 6 --arms I G K S`, the six rotations each of concrete and stone and both worlds. Follow with bounded challenges, serial cost, live opportunity, A/B and independent verification. Research only, branch `codex/reachable_cover_research`.

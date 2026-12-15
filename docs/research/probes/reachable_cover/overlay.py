@@ -32,6 +32,8 @@ def selector(trace):
     body = once(body, chosen, score + "\n" + chosen)
     meta = '_bestCandidate = [_candAGL, _obj, 2, _meta, _score];'
     body = once(body, meta, '_meta set ["rcIndex", _rcIndex];\n\t\t\t' + meta)
+    finish = 'if (isNil "_bestCandidate") exitWith { nil };'
+    body = once(body, finish, (HERE / "reduce.sqf").read_text() + finish)
     if trace:
         # Trace early exits *where they occur*, including the incoming low miss.
         a, rest = body.split("private _candASL = _x;")
