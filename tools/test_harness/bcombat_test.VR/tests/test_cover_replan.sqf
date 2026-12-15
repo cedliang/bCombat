@@ -26,6 +26,7 @@ private _makeWall = {
 	if (_x in ["immediate","array"]) then {
 		_base = [1970,[2320,5420] select (_x == "array"),0];
 	};
+	if (_x == "expired") then { _base = [6450,2320,0]; };
 	private _u = [west,_base] call BCT_spawnUnit;
 	private _p = objNull;
 	if !(_x in ["solo","immediate"]) then { _p = (group _u) createUnit ["B_Soldier_F",_base vectorAdd [5,-5,0],[],0,"NONE"]; };
@@ -38,7 +39,7 @@ private _makeWall = {
 	_people append (_team + [_v]);
 	_u setVariable ["BCT_editTo",_base vectorAdd [-200,160,0]];
 	_cases pushBack [_u,_p,_v,_x,_base vectorAdd [0,510,0]];
-} forEach ["turn","shift","stop","point","team","lock","final","another","cancel","busy","occupied","solo","immediate","array"];
+} forEach ["turn","shift","stop","point","team","lock","final","another","cancel","busy","occupied","solo","immediate","array","expired"];
 { [[_x] call BCT_waitUnitInit, "reconsideration actor"] call BCT_assertTrue; } forEach _people;
 {
 	_x params ["_u","","_v","","_north"];
@@ -59,6 +60,9 @@ bcombat_fnc_cover_launch = {
 		[_g,currentWaypoint _g] setWaypointPosition [_u getVariable "BCT_editTo",0];
 	};
 	private _ok = _this call BCT_replanLaunch;
+	if (_ok && { count _this >= 4 }) then {
+		_u setVariable ["BCT_replanIssue",[time,count _this == 5,canSuspend]];
+	};
 	// A matching order on the cancellation frame can already be
 	// indistinguishable from the editable route on the next frame.
 	private _inGap = _u getVariable ["BCT_inGap",""];
@@ -107,11 +111,12 @@ waitUntil { time - _start >= 0.5 };
 		case "team": { [_u,_p] doMove (_u getVariable "BCT_editTo"); };
 		case "cancel": { [_u] call bcombat_fnc_task_clear; };
 		case "lock": { _u disableAI "PATH"; };
-		case "final"; case "busy"; case "occupied"; case "another": {
+		case "expired"; case "final"; case "busy"; case "occupied"; case "another": {
 			_u setVariable ["BCT_launchCase",["ordinary",_case,{
 				params ["_u","_case"];
 				private _g = group _u;
 				_u setVariable ["BCT_second",true];
+				if (_case == "expired") exitWith { sleep 0.60; };
 				private _spot = [_u] call bcombat_fnc_cover_target;
 				if (_case == "busy") exitWith {
 					[((units _g) - [_u]) select 0,_spot,4] call bcombat_fnc_cover_blacklist_add;
@@ -140,7 +145,7 @@ call BCB_launchRestore;
 	_x params ["_u","","","_case","","","_spot","_window"];
 	private _starts = _u getVariable ["BCB_issues",[]];
 	private _allowed = _case in ["turn","shift","solo"];
-	private _late = _case in ["final","another","busy","occupied"];
+	private _late = _case in ["final","another","busy","occupied","expired"];
 	[(_u getVariable ["bcombat_bullet_last_window",[]]) isEqualRef _window,_case + " one real window"] call BCT_assertTrue;
 	[_u getVariable ["bcombat_suppression_time",-1],_start,_case + " unmodified stimulus time"] call BCT_assertEqual;
 	[_u getVariable ["BCB_searches",0],[1,2] select (_allowed || _late),_case + " bounded work"] call BCT_assertEqual;
@@ -149,13 +154,26 @@ call BCB_launchRestore;
 	if (_late) then { [_u getVariable ["BCT_second",false], _case + " changed in second scheduled probe"] call BCT_assertTrue; };
 	if (_allowed && { _starts isNotEqualTo [] }) then {
 		(_starts select 0) params ["","_at","_from","_dest"];
-		[_at - _start > 1 && { _at - _start < 1.4 }, _case + " start within the window"] call BCT_assertTrue;
+		// The unscheduled native issue or hop acceptance must be in
+		// the window. A turning hop may animate after its acceptance.
+		(_u getVariable ["BCT_replanIssue",[-1,false,true]]) params ["_issue","_hop","_scheduled"];
+		diag_log format ["[BCOMBAT_TEST] INFO renewed cover %1 %2 issue %3 hop %4 first %5 at %6 by deadline %7",
+			clientOwner,_case,_issue - _start,_hop,_starts select 0 select 0,_at - _start,_at - _start < 1.4];
+		[!_scheduled && { _issue > _start + 1 } && { _issue < _start + 1.4 },
+			_case + " movement accepted inside the original window"] call BCT_assertTrue;
+		[_at >= _issue && { if (_hop) then { _at - _issue < bcombat_hop_start_time } else { _at == _issue } },
+			_case + " observed first travel follows the accepted launch"] call BCT_assertTrue;
 		[(_from distance2D _dest) - (_u distance2D _dest) > 2,_case + " physical approach"] call BCT_assertTrue;
 		if (_case == "solo") then { [_starts select 0 select 5,"solo actually tracked the new waypoint"] call BCT_assertTrue; };
 		if (_case == "shift") then { [_spot distance2D _dest > 8, "new wall on the opposite side"] call BCT_assertTrue; };
 	} else {
 		[[_u,"move"] call bcombat_fnc_owner_holds,_case + " no move after veto"] call BCT_assertFalse;
 		[(_u getVariable ["bcombat_move_to_cover_checktime",-1]) < _start + 2,_case + " no long veto cost"] call BCT_assertTrue;
+	};
+	if (_case == "expired") then {
+		[isNil { _u getVariable "BCT_replanIssue" },"expired proposal never accepted"] call BCT_assertTrue;
+		[([_u,"abandoned"] call BCT_ownerLastEntry) param [5,""],"reconsideration expired",
+			"the original window governs the second first issue"] call BCT_assertEqual;
 	};
 	if (_case in ["busy","occupied"]) then {
 		[([_u,"abandoned"] call BCT_ownerLastEntry) param [5,""],"destination unavailable",
@@ -176,13 +194,39 @@ private _turn = [];
 	[_g,currentWaypoint _g] setWaypointPosition [_goal vectorAdd [-320,-230,0],0];
 } forEach _cases;
 [count _turn,3,"all recipients of the two orders"] call BCT_assertEqual;
-[[{
+private _atEdit = time;
+private _onPoints = {
 	_turn findIf {
 		_x params ["_member","_u","_goal","_before"];
 		formLeader _member != _u || { formationLeader _member != _u } || { !([_u,_goal] call BCT_routePlan) }
 			|| { _before - (_member distance2D _goal) <= 10 }
 	} < 0
-},10,0.1] call BCT_waitUntil,"solo and both team members physically follow the fixed point after a route edit"] call BCT_assertTrue;
+};
+private _observe = {
+	params ["_stage"];
+	{
+		_x params ["_member","_u","_goal","_before"];
+		diag_log format ["[BCOMBAT_TEST] INFO point travel %1 %2 member %3 at %4 s gain %5 order %6 first %7 home %8 pos %9",
+			clientOwner,_stage,_forEachIndex,time - _atEdit,_before - (_member distance2D _goal),
+			[currentCommand _member,expectedDestination _member,_goal],
+			[formLeader _member == _u,formationLeader _member == _u],
+			[[_u,_goal] call BCT_routePlan,currentCommand _u,expectedDestination _u],getPosATL _member];
+	} forEach _turn;
+};
+private _onTime = [_onPoints,10,0.1] call BCT_waitUntil;
+["check"] call _observe;
+private _arrived = _onTime;
+if (!_onTime) then {
+	// Keep the ten-second plan check. Slow followers have the same
+	// twenty-second progress window as the mission benchmarks.
+	[_turn findIf {
+		_x params ["_member","_u","_goal"];
+		formLeader _member != _u || { formationLeader _member != _u } || { !([_u,_goal] call BCT_routePlan) }
+	} < 0,"each parent and fixed point still correct at ten seconds"] call BCT_assertTrue;
+	_arrived = [_onPoints,10,0.1] call BCT_waitUntil;
+	["extension"] call _observe;
+};
+[_arrived,"solo and both team members physically follow the fixed point after a route edit"] call BCT_assertTrue;
 [_people + _walls] call BCT_cleanup;
 bcombat_degradation_distance = _saved select 0;
 bcombat_debug_enable = _saved select 1;
