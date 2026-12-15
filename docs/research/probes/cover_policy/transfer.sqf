@@ -1,0 +1,219 @@
+// Supplemental ownership study. The unchanged transfer suite runs on
+// the same worker. Long holds and a stalled probe are fixture delays.
+if !([{ !isNil "HC1" && { !isNull HC1 } && { owner HC1 > 2 } }, 15, 0.1] call BCT_waitUntil) exitWith {
+	["HC1 not connected"] call BCT_skip;
+};
+private _hc = owner HC1;
+private _settings = [bcombat_degradation_distance,bcombat_debug_enable,bcombat_allow_direct_hop,
+	bcombat_allow_halt_cover,bcombat_allow_smoke_grenades,bcombat_allow_initiative];
+bcombat_degradation_distance = -1;
+bcombat_debug_enable = true;
+bcombat_allow_direct_hop = false;
+bcombat_allow_halt_cover = false;
+bcombat_allow_smoke_grenades = false;
+bcombat_allow_initiative = false;
+call compile preprocessFileLineNumbers "tests\cover_launch_helpers.sqf";
+call compile preprocessFileLineNumbers "tests\cover_waypoint_helpers.sqf";
+call compile preprocessFileLineNumbers "bench\helpers.sqf";
+private _tracking = !isNil "bcombat_fnc_cover_replan_schedule";
+private _hasPeer = !isNil "bcombat_fnc_cover_route_peer";
+private _people = [];
+private _groups = [];
+private _goals = [];
+private _pairs = [];
+private _make = {
+	params ["_base","_solo"];
+	private _u = [west,_base] call BCT_spawnUnit;
+	private _grp = group _u;
+	private _team = [_u];
+	if (!_solo) then { _team pushBack (_grp createUnit ["B_Soldier_F",_base vectorAdd [5,-5,0],[],0,"NONE"]); };
+	{ _x setDir 0; _x allowDamage false; _x allowFleeing 0; } forEach _team;
+	_grp setBehaviour "AWARE";
+	_grp setCombatMode "BLUE";
+	_groups pushBack _grp;
+	_goals pushBack (_base vectorAdd [0,480,0]);
+	_people append _team;
+	_pairs pushBack _team;
+	_u
+};
+private _leader = [[1010,4480,0],false] call _make;
+private _control = [[1770,4480,0],false] call _make;
+private _peer = _people select 1;
+private _solo = objNull;
+private _enemy = objNull;
+private _wall = objNull;
+if (_tracking) then {
+	_solo = [[4210,1450,0],true] call _make;
+	[[4960,1450,0],true] call _make;
+	_enemy = [east,[4210,1615,0]] call BCT_spawnUnit;
+	[_enemy] call BCB_prepUnarmed;
+	_enemy disableAI "ALL";
+	[_solo] call BCB_prepPassive;
+	_solo setUnitPos "UP";
+};
+{ [[_x] call BCT_waitUnitInit,"transfer actor ready"] call BCT_assertTrue; } forEach _people;
+{ _x addWaypoint [_goals select _forEachIndex,0]; } forEach _groups;
+[[{
+	_groups findIf { !([leader _x,_goals select (_groups find _x)] call BCT_routePlan) } < 0
+		&& { formLeader _peer == _leader && { formationLeader _peer == _leader } }
+},8] call BCT_waitUntil,"native plans and a direct follower"] call BCT_assertTrue;
+sleep 3;
+[[_leader,"ordinary","control"] call BCT_submitCoverLaunch,"route leader accepted"] call BCT_assertTrue;
+[[{
+	currentCommand _leader == "STOP" && { !([_leader] call bcombat_fnc_has_task) }
+		&& { [_leader,"move"] call bcombat_fnc_owner_holds }
+},14,0.05] call BCT_waitUntil,"real hold on shared route"] call BCT_assertTrue;
+[[_leader,time + 60,time + 60] call bcombat_fnc_cover_hold_begin,"extend only for transfer"] call BCT_assertTrue;
+private _activePeer = {
+	(([_leader,"routePeer",[]] call bcombat_fnc_cover_field) param [0,objNull]) == _peer
+};
+[call _activePeer,_hasPeer,"original named peer at the hold"] call BCT_assertEqual;
+
+private _pending = scriptNull;
+if (_tracking) then {
+	// Renew only after a real veto. Delay the scheduled probe of the
+	// resulting task until Local cancels it on the old owner.
+	_solo reveal [_enemy,4];
+	private _pos = (getPosATL _solo) vectorAdd [-12,0,0];
+	_wall = createVehicle ["Land_Stone_8m_F",_pos,[],0,"CAN_COLLIDE"];
+	_wall setDir 0;
+	_wall setPosATL _pos;
+	_solo setVariable ["CP_edit",true];
+	call BCT_beginCoverLaunch;
+	CP_originalGuard = bcombat_fnc_cover_launch;
+	bcombat_fnc_cover_launch = {
+		private _u = _this select 0;
+		if (count _this >= 4 && { _u getVariable ["CP_edit",false] }) then {
+			_u setVariable ["CP_edit",nil];
+			private _grp = group _u;
+			[_grp,currentWaypoint _grp] setWaypointPosition [[4010,1610,0],0];
+		};
+		_this call CP_originalGuard
+	};
+	isNil {
+		_solo setVariable ["bcombat_suppression_level",100];
+		[_solo,_enemy,getPosATL _enemy,1] call bcombat_fnc_bullet_incoming;
+	};
+	[[{ (_solo getVariable ["bcombat_cover_replan",[]]) param [5,false] },0.9,0.02] call BCT_waitUntil,
+		"reconsideration confirmed"] call BCT_assertTrue;
+	_solo setVariable ["BCT_launchCase",["ordinary","transfer",{
+		params ["_u"];
+		_u setVariable ["CP_pending",canSuspend && { (((_u getVariable ["bcombat_task",[]]) select 3) param [9,[]]) isNotEqualTo [] }];
+		private _deadline = diag_tickTime + 45;
+		if (canSuspend) then { waitUntil { !local _u || { diag_tickTime >= _deadline } }; };
+	}]];
+	[[{ _solo getVariable ["CP_pending",false] },3,0.03] call BCT_waitUntil,"second probe open on real task"] call BCT_assertTrue;
+	_pending = (_solo getVariable ["bcombat_task",[]]) param [0,scriptNull];
+	[[_solo,"move"] call bcombat_fnc_owner_holds,"no premature renewed claim"] call BCT_assertFalse;
+};
+private _lastPeer = false;
+private _lastToken = false;
+private _at = time;
+{ [_x setGroupOwner _hc,"initiate server to HC transfer"] call BCT_assertTrue; } forEach _groups;
+[[{
+	if (local _leader) then { _lastPeer = call _activePeer; };
+	if (_tracking && { local _solo }) then { _lastToken = !isNil { _solo getVariable "bcombat_cover_replan" } && { !scriptDone _pending }; };
+	_people findIf { local _x || { owner _x != _hc } } < 0
+},38,0.03] call BCT_waitUntil,"all original members arrived on HC"] call BCT_assertTrue;
+diag_log format ["[BCOMBAT_TEST] INFO policy transfer %1 s, last local peer %2, renewed probe %3",time - _at,_lastPeer,_lastToken];
+[_lastPeer,_hasPeer,"last local peer evidence"] call BCT_assertEqual;
+[_lastToken,_tracking,"last local renewed probe"] call BCT_assertEqual;
+if (_tracking) then {
+	bcombat_fnc_cover_launch = CP_originalGuard;
+	CP_originalGuard = nil;
+	call BCT_endCoverLaunch;
+	[[{ scriptDone _pending },4] call BCT_waitUntil,"old renewal ended"] call BCT_assertTrue;
+	deleteVehicle _enemy;
+};
+private _noBorrow = {
+	_people findIf {
+		!isNil { _x getVariable "bcombat_cover_replan" } || { [_x] call bcombat_fnc_has_task }
+			|| { ([_x,"routePeer",[]] call bcombat_fnc_cover_field) isNotEqualTo [] }
+			|| { [_x,"move"] call bcombat_fnc_owner_holds }
+	} < 0
+};
+[[{ call _noBorrow && { _groups findIf {
+	!isNil { _x getVariable "bcombat_owner_watch" } || { (_x getVariable ["bcombat_cover_blacklist",[]]) isNotEqualTo [] }
+} < 0 } },6] call BCT_waitUntil,"old owner dropped all evidence, watches and reservations"] call BCT_assertTrue;
+
+CP_hcAnswer = nil;
+[[_pairs],{
+	params ["_teams"];
+	private _people = [];
+	{ _people append _x; } forEach _teams;
+	private _until = diag_tickTime + 10;
+	waitUntil {
+		_people findIf { !local _x || { !local group _x } || { !(_x getVariable ["bcombat_init_done",false]) } } < 0
+		|| { diag_tickTime >= _until }
+	};
+	private _result = [];
+	private _state = {
+		_people apply {
+			[local _x && { local group _x } && { isNil { _x getVariable "bcombat_cover_replan" } }
+				&& { !([_x] call bcombat_fnc_has_task) } && { !([_x,"move"] call bcombat_fnc_owner_holds) }
+				&& { ([_x,"routePeer",[]] call bcombat_fnc_cover_field) isEqualTo [] }
+				&& { ((group _x) getVariable ["bcombat_cover_blacklist",[]]) isEqualTo [] }
+				&& { getForcedSpeed _x == -1 } && { _x checkAIFeature "MOVE" } && { _x checkAIFeature "PATH" },
+				currentCommand _x, getPosATL _x]
+		}
+	};
+	private _initial = call _state;
+	private _target = [];
+	{
+		private _g = group (_x select 0);
+		private _point = (getPosATL (_x select 0)) vectorAdd [-200,40,0];
+		[_g,currentWaypoint _g] setWaypointPosition [_point,0];
+		{ _target pushBack [getPosATL _x,_point]; } forEach _x;
+	} forEach _teams;
+	sleep 20;
+	private _progress = [];
+	{
+		private _unit = _x;
+		(_target select _forEachIndex) params ["_from","_dest"];
+		private _parent = formLeader _unit;
+		private _goal = if (isNull _parent) then { [] } else { expectedDestination _parent };
+		private _ok = !isNull _parent && { _parent == formationLeader _unit } && { currentCommand _parent == "MOVE" }
+			&& { (_goal param [1,""]) == "LEADER PLANNED" } && { (_goal select 0) distance2D _dest < 0.15 };
+		_progress pushBack [_ok,(_from distance2D _dest) - (_unit distance2D _dest),currentCommand _unit];
+	} forEach _people;
+	private _before = _people apply { getPosATL _x };
+	{ _x doMove ((getPosATL _x) vectorAdd [0,-80,0]); } forEach _people;
+	sleep 12;
+	{
+		private _from = _before select _forEachIndex;
+		private _goal = _from vectorAdd [0,-80,0];
+		private _dest = expectedDestination _x;
+		private _personal = currentCommand _x == "MOVE" && { (_dest param [1,""]) == "LEADER PLANNED" }
+			&& { (_dest select 0) distance2D _goal < 0.15 };
+		_result pushBack [_personal,80 - (_x distance2D _goal)];
+	} forEach _people;
+	CP_hcAnswer = [_initial,_progress,_result,call _state];
+	publicVariableServer "CP_hcAnswer";
+}] remoteExec ["spawn",_hc];
+[[{ !isNil "CP_hcAnswer" },52,0.1] call BCT_waitUntil,"HC reported both edits"] call BCT_assertTrue;
+if (!isNil "CP_hcAnswer") then {
+	CP_hcAnswer params ["_before","_progress","_personal","_after"];
+	[count _before,count _people,"all original actors"] call BCT_assertEqual;
+	{
+		private _idx = _forEachIndex;
+		private _route = _progress select _idx;
+		private _point = _personal select _idx;
+		diag_log format ["[BCOMBAT_TEST] INFO policy HC member %1 initial %2 turn %3 point %4 final %5",
+			_idx,_x,_route,_point,_after select _idx];
+		[_x select 0,"no borrowed state on new owner"] call BCT_assertTrue;
+		[(_point select 0) && { (_point select 1) > 10 },"actual travel on replacement mission Move"] call BCT_assertTrue;
+		[(_after select _idx) select 0,"no delayed start on HC"] call BCT_assertTrue;
+	} forEach _before;
+};
+CP_hcAnswer = nil;
+{ [_x setGroupOwner 2,"return group to server"] call BCT_assertTrue; } forEach _groups;
+[[{ _people findIf { !local _x || { !local group _x } || { !(_x getVariable ["bcombat_init_done",false]) } } < 0 },
+	36,0.1] call BCT_waitUntil,"server owns the original roster again"] call BCT_assertTrue;
+[call _noBorrow,"no revival after round trip"] call BCT_assertTrue;
+[_people + [_wall]] call BCT_cleanup;
+bcombat_degradation_distance = _settings select 0;
+bcombat_debug_enable = _settings select 1;
+bcombat_allow_direct_hop = _settings select 2;
+bcombat_allow_halt_cover = _settings select 3;
+bcombat_allow_smoke_grenades = _settings select 4;
+bcombat_allow_initiative = _settings select 5;

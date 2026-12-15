@@ -1,0 +1,61 @@
+"""Run an additional ownership round trip on a freshly rebuilt experimental addon."""
+import argparse
+import json
+from pathlib import Path
+import shutil
+from tempfile import TemporaryDirectory
+
+from audit import check, HERE, runner
+from rebuild import export
+import run
+
+
+def prepare(arm, root):
+    # Keep the stock locality test. Only the disposable mission has the
+    # extra exercise, on the very same HC and server.
+    mission = root / "mission"
+    export(run.BASE, root / "reference", "tools/test_harness")
+    harness = root / "reference/tools/test_harness"
+    shutil.copytree(harness / "bcombat_test.VR", mission)
+    test = "test_hc_policy"
+    init = mission / "initServer.sqf"
+    marker = '\t["test_hc_locality", "tests\\test_hc_locality.sqf"],'
+    contents = init.read_text()
+    check(contents.count(marker) == 1, "locality registry changed")
+    extra = f'\n\t["{test}", "tests\\{test}.sqf"],'
+    init.write_text(contents.replace(marker, marker + extra))
+    shutil.copyfile(HERE / "transfer.sqf", mission / "tests" / (test + ".sqf"))
+    runner.HC_TESTS += (test,)
+    runner.MISSION_SRC_DIR = mission
+    runner.INIT_SERVER_PATH = init
+    runner.SERVER_CFG_PATH = harness / "server.cfg"
+
+    src = root / "build"
+    export(run.PINS[arm], src)
+    runner.run_hemtt_build(src)
+    mod = runner.HEMTT_BUILD_DIR = src / ".hemttout/build"
+    hashes = [runner.artifacts.tree_digest(mod), runner.artifacts.file_digest(mod / "addons/bcombat_main.pbo")]
+    check(hashes == json.loads((HERE / "pins.json").read_text())["builds"][arm], arm, hashes)
+    info = dict(build=arm, revision=run.PINS[arm], mod=hashes[0], pbo=hashes[1], source=run.BASE,
+                mission=runner.artifacts.tree_digest(mission), config=runner.artifacts.file_digest(runner.SERVER_CFG_PATH))
+    print(json.dumps(info), flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("build", choices=sorted(run.PINS))
+    parser.add_argument("--prepare", action="store_true")
+    parser.add_argument("--repeat", default=1, type=int)
+    parser.add_argument("--log", type=Path)
+    a = parser.parse_args()
+    with TemporaryDirectory() as tmp:
+        prepare(a.build, Path(tmp))
+        if a.prepare:
+            raise SystemExit(0)
+        cmd = ["--hc", "--no-build", "-j", "1", "-k", "test_hc_locality,test_hc_policy",
+               "--repeat", str(a.repeat), "--timeout", "520"]
+        if a.log:
+            check(not a.log.exists(), a.log, "use a fresh file")
+            cmd += ["--save-log", str(a.log.resolve())]
+        print(cmd, flush=True)
+        raise SystemExit(runner.main(cmd))
