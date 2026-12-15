@@ -2,7 +2,7 @@
 
 **Active roadmap · 15 December 2026 · [v1.26](../changelog.txt) · P2 merged in `be6872d`**
 
-**Next, protect late orders at [cover launch](#cover-launch).** Then run the [P3 contact experiment](#p3). A separate investigation can measure [reachable cover](#reachable-cover) on the released build in parallel. Integrate any resulting decision changes in sequence before revisiting [Halt Cover](#p4).
+**Next, protect late orders at [cover launch](#cover-launch).** The cooldown follow-up is in progress. The [ATTACK travel](research/attack_launch.md) and [reachable cover](research/reachable_cover.md) studies are complete. Review them with the launch handoff before choosing the playtest build. The [P3 contact experiment](#p3) follows the launch decision.
 
 The maintainer playtested and approved both the combined smoke and Direct Cover Hops work and the later perception and movement changes. Preserve the soldier's ability to act promptly, remain protected when that is useful and follow a changed mission route. A pause alone is a poor measure of failure.
 
@@ -10,9 +10,9 @@ The maintainer playtested and approved both the combined smoke and Direct Cover 
 | --- | --- | --- |
 | [P1](#p1) | Smoke, move now or carry on | Released in v1.26 |
 | [P2](#p2) | What evidence still justifies action after contact changes | Released in v1.26 |
-| [Cover launch](#cover-launch) | Does the soldier still have permission to start moving? | Next · candidate held for waypoint and travel checks |
+| [Cover launch](#cover-launch) | Does the soldier still have permission to start moving? | Next · revision held, cooldown follow-up in progress |
 | [P3](#p3) | Which contact offers a useful response | Planned · test real overlaps first |
-| [Reachable cover](#reachable-cover) | Which route can deliver the promised protection? | Proposed · repeat on v1.26 |
+| [Reachable cover](#reachable-cover) | Which route can deliver the promised protection? | v1.26 study complete · gameplay decision deferred |
 | [P4](#p4) | What to do during a halt or lull | Recheck after contact and cover work |
 | [P5](#p5) | Which position and posture work together | Proposed |
 
@@ -100,9 +100,9 @@ The [first-contact confirmation](research/cover_freeze.md#confirmation-on-the-pl
 
 **Protect orders issued after validation and before the first movement command.** In the [captured scheduling gap](plans/perceived_evidence/movement.md#a-real-order-can-also-arrive-too-late-for-the-first-check), ordinary travel overwrote 10/10 Moves and 2/2 Stops. Hops physically reached the old area in 19/19 and 6/6 cases respectively. These are conditional reproductions. They say little about frequency.
 
-The [movement authority study](research/movement_authority.md) found that candidate `23b407c` blocked all 40 selected starts over visible conflicting orders. An edited waypoint can appear while the old movement plan is still visible. The candidate then treated the old destination as a personal order and missed the next turn in 6/6 cases on each owner. Keep the final check through first issue for both native travel and hops. Extend `test_cover_launch` with the [same-frame edit](research/movement_authority.md#a-waypoint-can-change-before-the-plan) and test declining the move when an unchanged plan gains or loses its match to the active MOVE. Check the subsequent route, formation, cleanup and cost of a refused start.
+The [movement authority study](research/movement_authority.md) found that candidate `23b407c` blocked all 40 selected starts over visible conflicting orders. An edited waypoint can appear while the old movement plan is still visible. The candidate then treated the old destination as a personal order and missed the next turn in 6/6 cases on each owner. The [waypoint revision](workpad/cover_launch.md#waypoint-revision-handoff) is held separately while the worker tests the cost of a refused start. Keep the final permission check for both native travel and hops. Retain normal launch, locks, cancellation, HC transfer and later obedience as controls.
 
-Retain normal launch, locks, cancellation and HC transfer as controls. A refusal should release only this task's claims and leave the new order intact. Before playtest, investigate [uninterrupted cover travel during ATTACK](research/movement_authority.md#travel-without-a-replacement-order) separately. The study could not explain the earlier arrival loss. Preserve the late-order checks throughout.
+The [uninterrupted ATTACK comparison](research/attack_launch.md) tested v1.26 against `23b407c`. The primary replication did not reproduce the historical arrival loss. Its cause remains open. Preserve the [stationary control](research/attack_launch.md#the-stationary-warning), [live encounters](research/attack_launch.md#does-it-show-up-in-ordinary-encounters) and [verification exceptions](research/attack_launch.md#validation) when reviewing the eventual candidate.
 
 Keep the [pending follower problem](plans/perceived_evidence/movement.md#a-separate-loss-between-acceptance-and-travel) separate. A leader's departure can change a follower's plan and veto a valid launch. Retain the veto. Test a bounded wait independently only if ordinary play warrants the delay. This also differs from [a Move hidden under ATTACK during release](plans/perceived_evidence/release.md#attack-can-hide-a-later-order). Neither a blanket wait nor replaying a saved point is safe there.
 
@@ -116,11 +116,9 @@ Apply event effects once. Evaluating a contact must never grant knowledge or red
 
 ### Reachable cover
 
-**Value shelter the soldier can reach and keep.** Against a recognised opponent, the [wall comparison](research/cover_freeze.md#does-the-short-turn-still-work-on-the-new-layouts) improved sustained screening by ten seconds from 12/72 to 48/72 with extra points and checked short routes, then to 65/72 without the obstructed approach bonus. Extra corner checks alone cost a median 4 ms per soldier in that fixture. A [short landing](research/cover_freeze.md#allowing-for-where-the-soldier-stops) can leave a nominal arrival exposed.
+**Value shelter the soldier can reach and use.** The [v1.26 study](research/reachable_cover.md) completed the four-way comparison on the earlier [wall course](research/cover_freeze.md#does-the-short-turn-still-work-on-the-new-layouts). The approach correction alone delivered 5/72 sustained screens against 8/72 on release. Extra checked points delivered 50/72 and the combination 64/72. A [bounded alternative](research/reachable_cover.md#does-the-end-check-pay-for-itself) used three depths on one object and a local clearance check. Its favourable results on the course did not establish general benefit in live fights.
 
-First reproduce the choice on the released build with a separately pinned fixture. Vary wall shape, direction, landing depth, congestion and blocked turns. Include ordinary fights, an already protected soldier, a long native detour and hops disabled. Count sustained screening, final protection, collisions, lost orders, time to first response and simultaneous search cost in towns. Keep direct hops within 12 m. Treat buildings separately.
-
-If warranted, inspect `cover_eval_outdoor` before it discards alternatives from the same object. Test a bounded shortlist and score feasible approaches **inside the existing utility comparison** against staying, continuing, pressing on and eligible smoke. Separate approach exposure from protection at rest. Audit the eight-point approach bonus, pruning bounds, fallback with no budget and actual clearance at dispatch. Avoid a second selector in the executor. Defer recovery commands and behaviour overrides.
+Gameplay selection remains unchanged. Preserve the [replay pins](research/probes/reachable_cover/README.md) and revisit the decision on the accepted launch baseline. Evaluate [participation from shelter](workpad/reachable_cover.md#participating-from-cover) alongside actual movement, congestion, order compliance and cost. Keep the common comparison with staying, continuing, pressing on and smoke, and the existing executor's independent checks.
 
 ### P4
 

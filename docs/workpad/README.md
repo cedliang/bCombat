@@ -4,20 +4,19 @@
 
 **Gameplay baseline · v1.26, `9ad144b`.** The maintainer playtested and accepted the smoke, hop and perceived-evidence changes in that release. The [public guide](../../readme.md) and [coordinator workflow](../coordinator.md#who-integrates-into-master) have since been updated. Check the first-parent history of `master` and the refs below before resuming.
 
-## The next decision
+## Current checkpoint
 
-**Review both launch branches before playtest.** Keep `codex/cover_launch_integrity` at `23b407c` as the held comparison. Neither branch has been accepted. See the [launch assessment](cover_launch.md#waypoint-revision-handoff).
+**One active assignment.** The cover launch worker is testing the cooldown correction on `codex/cover_launch_cooldown`, based on `codex/cover_launch_revision` at `7bde7bf` (tested code `3ffd508`). Both remain outside master. Retain `codex/cover_launch_integrity` at `23b407c` for historical replay. No gameplay change has been accepted since v1.26.
 
-- **[Movement authority](../research/movement_authority.md) merged in `925cdc9`.** Use the [pinned research checkout](../research/probes/movement_authority/README.md) for replay. A universal classifier for movement orders has counterexamples in both directions.
-- **`codex/cover_launch_revision`** delivered `7bde7bf` with code tested at `3ffd508`. Keep both order checks for now. A separate cooldown experiment is recommended before combined playtest. No gameplay merge or new assignment yet.
-- **`codex/attack_launch_research`** owns the comparison of `9ad144b` and `23b407c` in `docs/research/attack_launch.md`. The original logs and fixtures survived transfer. Check recorded host overlap before drawing conclusions about scheduler timing.
-- **Sequence.** Verify changed orders and uninterrupted movement before the [human checks](../research/probes/movement_authority/manual.md). Pin [P3](../decision_roadmap.md#p3) after resolving the launch branch. Further general research into order sources need not hold up the roadmap.
+**When the worker finishes**, review the full branch and the incremental change against its parent. Then bring the findings together with the maintainer before choosing a playtest build. Start with the [launch assessment](cover_launch.md#waypoint-revision-handoff) and [human checks](../research/probes/movement_authority/manual.md). The roadmap sequence remains provisional.
+
+## Completed research on master
+
+- [Native ATTACK travel](../research/attack_launch.md) landed in `dcd64a2`. It compares v1.26 with the held candidate. Keep the [validation exceptions](../research/attack_launch.md#validation) visible in the next verification. See [evidence and replay](cover_launch.md#uninterrupted-attack-travel).
+- [Reachable cover](../research/reachable_cover.md) landed in `b82a0f1`. The [coordinator note](reachable_cover.md) records the study host, the maintainer's [participation criterion](reachable_cover.md#participating-from-cover) and an unassigned stance feasibility idea.
+- [Animation, formation and path studies](engine_visibility.md#integration-review) landed through `c436a2d`. Keep the original archives intact. [Movement authority](../research/movement_authority.md) has its own [pinned checkout](../research/probes/movement_authority/README.md).
 
 ## Review and follow-up
-
-**[Reachable cover](reachable_cover.md) delivered at `9ad9bb8`.** The score correction alone did not help. Judge the one-wall variant by [participation from cover](reachable_cover.md#participating-from-cover), including observation and short peeks. The movement traces on the study host can identify cases for closer inspection.
-
-**[Cover path studies](engine_visibility.md#integration-review) landed through `c436a2d`.** Keep the attempt limit. Carry exposure over time and activity after arrival into the reachable-cover comparison. Revisit the value of shelter along the way with P4a.
 
 The [benchmark archive workflow](../benchmarks/README.md) landed in `c8ecd25`. Use the [analyzer](../../tools/benchmark_analysis.md#standard-behaviour-review) after each behavioural comparison. Consider the next release baseline for the first curated collection. Routine runs stay local.
 

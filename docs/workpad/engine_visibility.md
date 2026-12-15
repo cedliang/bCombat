@@ -4,7 +4,7 @@
 
 ## Integration review
 
-Master advanced from `8098148` to `cb4c472`, retaining all six commits and the two intermediate revisions used by the replay commands. A trial merge with `codex/attack_launch_research` at `2064a0e` conflicted only in `docs/research/README.md`. Retain the ATTACK entry and all three new rows.
+Master advanced from `8098148` to `cb4c472`, retaining all six commits and the two intermediate revisions used by the replay commands. The [research index](../research/README.md#current-gameplay-investigations) also includes the two later studies.
 
 Verified the transfer against the sender's digest and all four manifests. The main checkout's ignored `tmp/cover_research_cb4c472/` contains the complete evidence and `HANDOFF.md`. Offline reconstruction matched 22 mission overlays, 11 CSVs, 103 JSONL traces, three SVGs and the calibration text. The PBO rebuilt from `7ac4152` matched the three archived copies. Build and harness self-test passed. Run the 56 historical reader tests in the prescribed `5354485` checkout. All passed there. Four version guards reject both the unmodified master and the delivery when run directly. No new server or gameplay trials.
 

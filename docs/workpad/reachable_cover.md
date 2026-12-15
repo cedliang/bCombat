@@ -1,8 +1,8 @@
 # Which part of reachable cover earns its cost?
 
-[Coordinator desk](README.md) · 15 December 2026 · [Report at 9ad9bb8](https://github.com/cedliang/bCombat/blob/9ad9bb8ac57fa679bc640aba61865dab3688edfe/docs/research/reachable_cover.md) · [Replay guide](https://github.com/cedliang/bCombat/blob/9ad9bb8ac57fa679bc640aba61865dab3688edfe/docs/research/probes/reachable_cover/README.md)
+[Coordinator desk](README.md) · 15 December 2026 · [Research report](../research/reachable_cover.md) · [Replay guide](../research/probes/reachable_cover/README.md)
 
-**Close the research assignment. Keep the v1.26 selector.** The historical [wall comparison](../research/cover_freeze.md#does-the-short-turn-still-work-on-the-new-layouts) lacked the scoring correction on its own. Removing credit for the blocked final metre changed many choices, often sending the actor farther away. It helped when a useful replacement was available.
+**The study is complete. The v1.26 selector remains in use.** The historical [wall comparison](../research/cover_freeze.md#does-the-short-turn-still-work-on-the-new-layouts) lacked the scoring correction on its own. Removing credit for the blocked final metre changed many choices, often sending the actor farther away. It helped when a useful replacement was available.
 
 ## What changed the decision
 
@@ -33,7 +33,7 @@ The existing [posture change](../../addons/main/lib/task.sqf#L341) works vertica
 
 **Maintainer guidance.** Slower progress under fire can be a good outcome. Reaching protection warrants time away from the route. A soldier stuck in the open has gained nothing. Reaching shelter and then spending the rest of the encounter inactive can waste the initial gain. Judge taking shelter and staying there separately. A change from Press to cover is an opportunity to examine, with no presumption that Press was preferable.
 
-Start with the existing A/J formation logs. The [observer](https://github.com/cedliang/bCombat/blob/9ad9bb8ac57fa679bc640aba61865dab3688edfe/docs/research/probes/reachable_cover/street.sqf) sampled position, command, stance, movement ownership and screening at 4 Hz and recorded incoming cues and firing events. Compare exposed pauses, time to first protection anywhere, the length of screened pauses, subsequent activity and renewed movement toward the objective. Include continued pressure, what teammates did and the response to a lull or a changed order where observable. Separate complete episodes from those still open at 60 s.
+Start with the existing A/J formation logs. The [observer](../research/probes/reachable_cover/street.sqf) sampled position, command, stance, movement ownership and screening at 4 Hz and recorded incoming cues and firing events. Compare exposed pauses, time to first protection anywhere, the length of screened pauses, subsequent activity and renewed movement toward the objective. Include continued pressure, what teammates did and the response to a lull or a changed order where observable. Separate complete episodes from those still open at 60 s.
 
 Keep the comparisons at mission level and include all assigned actors. Inspect individual sequences to explain the differences. Firing can accompany a useful response or needless exposure. Silence can accompany a justified wait. The logs cannot establish every opportunity the soldier perceived. Where continued pressure and inactivity remain indistinguishable, test a controlled lull or redirect and watch how promptly the soldier responds.
 
@@ -45,4 +45,4 @@ Measure exposure away from the nominated goal, useful activity, progress through
 
 ## Delivery
 
-`origin/codex/reachable_cover_research` at `9ad9bb8` descends from `8098148`. Verified the research-only scope, unchanged gameplay and harness, 90 local links, 11 offline reader tests and a clean trial merge with `2c6a12f`. Preserve the eight fixture revisions. The investigator reports 756 accepted missions and 9,750 checksummed files in the primary checkout's ignored `tmp/reachable_cover_research/` on `dev.home.arpa`. Start with `INDEX.md`, `catalog.csv` and `results/`. The coordinator has not replayed the raw archive or approved integration.
+`codex/reachable_cover_research` at `9ad9bb8` merged in `b82a0f1`, preserving all eight fixture pins. The investigator reports 756 accepted missions and 9,750 checksummed files in the main checkout's ignored `tmp/reachable_cover_research/` on `dev.home.arpa`. Start with `INDEX.md`, `catalog.csv` and `results/`. The coordinator verified the research-only scope, unchanged gameplay and harness, links and offline reader tests. The raw archive remains on the study host.
