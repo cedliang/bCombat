@@ -396,6 +396,26 @@ def episode(key, r, team, tables):
               int(r["bothOK"]) == int(bool(p and u["strict"] and p["strict"] and group)), key, "member totals")
         if "atProbe" in u:
             result.update(atProbe=u["atProbe"], replacedAt=u["replacedAt"])
+        if key["bench"] == "bench_pending":
+            # Use ordering in one actor's journal within a frame. A MOVE
+            # message has no subject, even when the assignment is known.
+            def pos(kind):
+                return [j for j, (_, _, label, _) in enumerate(seq) if label == kind]
+            begin, = pos("pendingOrder")
+            end, = pos("afterOrder")
+            check(begin < end and seq[begin][1] == seq[end][1], key, "assignment frame")
+            trigger, (lead, mate) = seq[begin][3]
+            next_claim = next((j for j in pos("claim") if j > begin), len(seq))
+            command = [j for j in pos("command") if begin < j and seq[j][3][0] == "MOVE"]
+            result.update(inputOnLeader=int(trigger == 0 and u["atProbe"]),
+                          leadPending=int(lead[0]), matePending=int(mate[0]),
+                          leadHeld=int(lead[1]), mateHeld=int(mate[1]),
+                          mateNamed=int(mate[2] == 0), mateSuspended=int(mate[3] == -2),
+                          bothPending=int(lead[0] and mate[0]), claimAfter=int(next_claim < len(seq)),
+                          sharedAfter=int(next_claim < len(seq) and seq[next_claim][3][3]),
+                          immediateMove=int(any(j < end for j in command)),
+                          moveBeforeClaim=int(any(j < next_claim for j in command) and next_claim < len(seq)),
+                          mateOK=p["traveled"])
         if "hadSmoke" in u:
             result.update(hadSmoke=u["hadSmoke"], hasSmoke=u["hasSmoke"])
         result.update(strict=u["strict"], pStrict=p["strict"] if p else "na", bothOK=int(r["bothOK"]),

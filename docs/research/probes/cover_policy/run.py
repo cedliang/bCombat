@@ -56,7 +56,7 @@ PINS = {
     "Linked": "58118df331e2a1ccefaf7f7e8856fae1c2974757",
     "Bound": "fa229cc29378d1bca206b93dd356372e754c02d9",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
 
 
 def historical(name):
@@ -115,6 +115,26 @@ def wire(panel, mission):
             edited, observer = instrument(historical("bench_return.sqf").decode(), text, watch.read_text())
             script.write_text(edited)
             watch.write_text(observer)
+        if panel == "pending":
+            extra = (HERE / "edges.sqf").read_text() + (HERE / "pending.sqf").read_text()
+            script.write_text(source[:start] + PENDING + source[stop:])
+            for old, new in (
+                ('call CR_watch;', 'call CR_watch;\n' + extra),
+                ('if (_name == "delayed") then {', '''private _actor = [_u,_p] select (_name in ["pending","partnerOnly"]);
+            _actor setVariable ["CP_timing",_name];
+            _actor setVariable ["BCT_launchCase",["ordinary",_role,CP_orderProbe]];
+            if (_name == "delayed") then {'''),
+                ('} else { [_u,_v] call _pass; };', '} else { if (_name != "partnerOnly") then { [_u,_v] call _pass; }; };'),
+                ('private _g = group _u;\n\t\tif (_revise', '''private _g = group _u;
+        if (_elapsed >= 0.7 && { !(_u getVariable ["CP_intervened",false]) }) then {
+            [_u,_role] call CP_replacePending;
+        };
+        if (_revise'''),
+            ):
+                if text.count(old) != 1:
+                    raise ValueError(old)
+                text = text.replace(old, new)
+            field.write_text(text)
         if panel == "exchange":
             extra = (HERE / "edges.sqf").read_text() + (HERE / "exchange.sqf").read_text()
             script.write_text(source[:start] + EXCHANGE + source[stop:])
@@ -275,6 +295,13 @@ FIELD = '''private _scenarios = [
 ];
 '''
 
+PENDING = '''private _scenarios = [
+    ["pending", 62, 9, ["steady","personal","personal","team","offset","steady","personal","team","offset"]],
+    ["immediate", 62, 9, ["steady","personal","personal","team","offset","steady","personal","team","offset"]],
+    ["settle", 62, 9, ["steady","personal","personal","team","offset","steady","personal","team","offset"]],
+    ["partnerOnly", 62, 9, ["steady","personal","personal","team","offset","steady","personal","team","offset"]]
+];
+'''
 EXCHANGE = '''private _scenarios = [
     ["revision", 62, 9, ["edit","partner","leader","assignAway","assignOffset","assignBack","partnerPoint","teamBack","appoint"]],
     ["recheck", 62, 9, ["edit","partner","leader","assignAway","assignOffset","assignBack","partnerPoint","teamBack","appoint"]]
