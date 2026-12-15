@@ -23,7 +23,9 @@ SCENES = {
     "orders": ("common",),
     "twins": ("common",),
     "boundary": ("common",),
+    "masked": ("common", "fight"),
     "restore": ("common",),
+    "lend": ("common",),
     "hidden": ("common", "fight"),
     "march": ("common", "fight"),
     "still": ("common", "fight"),
@@ -37,7 +39,7 @@ def overlays(params):
     _, case, *_ = params
     case = {"unwind": "hidden", "prior": "hidden", "march": "travel", "still": "travel"}.get(case, case)
     files = {f"{s}.sqf": (HERE / f"{s}.sqf").read_bytes() for s in (case, *SCENES[params[1]])}
-    if case == "boundary":
+    if case in {"boundary", "masked"}:
         helper = "tools/test_harness/bcombat_test.VR/tests/cover_launch_helpers.sqf"
         files["branch.sqf"] = harness._git("show", BUILDS["guard"] + ":" + helper).encode()
     startup = (HERE.parent / "server.sqf").read_bytes()
@@ -115,6 +117,12 @@ def main():
     parser.add_argument("--light", action="store_true")
     parser.add_argument("--volume", default=harness.DEFAULT_VOLUME)
     args = parser.parse_args()
+    if "lend" in args.scenes and set(args.arms) != {"native"}:
+        parser.error("Use the native arm alone for lend")
+    if args.light and not set(args.scenes) <= {"march", "still"}:
+        parser.error("Light observation is available for march and still only")
+    if "native" in args.arms and set(args.scenes) & {"march", "still", "boundary", "masked"}:
+        parser.error("These tasks need a loaded addon. Select --arms base guard")
     if not (1 <= args.repeat <= 50 and 1 <= args.start <= 100):
         parser.error("Invalid batch size or starting index")
     if not args.volume.replace("_", "").replace("-", "").isalnum() or not args.volume[0].isalnum():

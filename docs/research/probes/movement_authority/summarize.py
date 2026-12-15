@@ -4,10 +4,10 @@ from collections import Counter, defaultdict
 import csv
 import math
 from pathlib import Path
-from statistics import median
 import sys
 
 from evidence import read
+from attack import ATTACK, masked, hidden, travel, attack_summary
 
 
 def require(ok, message):
@@ -154,11 +154,153 @@ def boundary(m):
                    west=dx[-1] < -3 and max(dx) < 1, holds=final[0] == "STOP" and max(map(abs, dx)) < 1)
 
 
-ANALYZE = {"orders": orders, "twins": twins, "boundary": boundary}
+def lend(m):
+    offers = m.unique("offer")
+    require(len(m.inputs) == 40 and m.inputs.keys() == offers.keys(), "lend accounting")
+    lanes = {}
+    for k, (role, case, action, origin, goal, turn, size) in m.inputs.items():
+        z = m.marks(k, "score", "issue", "edit", "turn", "end")
+        t, f, start, wp, roster = z["score"]
+        stop, _, before = z["edit"][:3]
+        end = z["end"][2]
+        when, spot = offers[k]
+        require(t == when and z["issue"][1] == f and len(roster) == size and
+                abs(dist(start[18], spot) - 10) < 0.02 and stop - t >= 11.95 and
+                z["end"][0] - stop >= 15.95, "lend schedule")
+        window = [x for x in m.samples[k] if x[0] == "frame" and t <= x[1] <= stop]
+        require(window and max(b-a for a,b in zip([t]+[x[1] for x in window], [x[1] for x in window]+[stop])) < 0.5,
+                "sparse travel")
+        best = min(dist(x[3][18], spot) for x in window)
+        x = (end[18][0] - before[18][0]) * (1 if turn[0] > origin[0] else -1)
+        y = end[18][1] - before[18][1]
+        result = "other"
+        if match(end, turn) and x > 10:
+            result = "route"
+        elif match(end, goal) and y > 10:
+            result = "point"
+        elif role != 0 and end[8:10] == [0, 0] and x > 10:
+            result = "attached"
+        key = case, action
+        require(key not in lanes, "duplicate arm")
+        lanes[key] = dict(key=k, case=case, action=action, role=role, observed=result, cmd=start[0], plan=start[1],
+                          immediate=dist(z["issue"][2][2], spot) < 0.1, completion=any(x[3][20] for x in window),
+                          initialParent=start[8], parentAtEdit=before[8], finalParent=end[8], visit=best<=2.2,
+                          closest=round(best, 2), beforeEdit=before[0], final=end[0], dx=round(x, 2), dy=round(y, 2))
+    for (case, _), r in lanes.items():
+        ref = lanes[case, "control"]["observed"]
+        yield dict(**r, control=ref, equal=r["observed"] == ref != "other")
+
+
+def restore(m):
+    native = m.arm == "native"
+    offers, holds, feet = (m.unique(k) for k in ("offer", "hold", "feet"))
+    arms = {"control", "point", "self", "anchor"} if native else {"control", "cover"}
+    require(len(m.inputs) == (36 if native else 40) and m.inputs.keys() == offers.keys() == feet.keys(),
+            "return accounting")
+    lanes = {}
+    for k, (role, case, action, origin, goal, turn, alt, size) in m.inputs.items():
+        z = m.marks(k, "route", "score", "held", "beforeReturn", "afterReturn", "turn", "end", "direct")
+        t, f, start, wp, roster = z["score"]
+        pred = route_rules(role, t, start, wp, m.commands(k, stop=f))
+        pos, claim, direct = feet[k]
+        end, last = z["end"][2], z["direct"][2]
+        before = z["beforeReturn"][2]
+        when, spot, ok = offers[k]
+        require(ok and t == when and len(roster) == size == len(pos) and
+                abs(dist(start[18], spot) - 9) < 0.02 and dist(pos[role], end[18]) < 0.02 and
+                z["end"][0] - t >= 24.9 and z["direct"][0] - z["end"][0] >= 6.95, "return controls")
+        x = (end[18][0] - before[18][0]) * (1 if turn[0] > origin[0] else -1)
+        y = end[18][1] - before[18][1]
+        if match(end, goal) and y > 10:
+            outcome = "point"
+        elif match(end, turn) and x > 10:
+            outcome = "route"
+        elif match(end, alt) and x < -10:
+            outcome = "replacement"
+        elif end[0] == "STOP" and dist(end[18], before[18]) < 2:
+            outcome = "stop"
+        elif role != 0 and end[8:10] == [0, 0] and x > 10:
+            outcome = "attached"
+        else:
+            outcome = "unknown"
+        h = holds.get(k)
+        owner = [e for e, in m.owners[k] if e[1] == "cover"]
+        release = [e for e in owner if e[2] == "released"]
+        touch = min(dist(s[3][18], spot) for s in m.samples[k] if s[0] == "frame" and s[1] < z["held"][0])
+        key = case, action
+        require(key not in lanes, "duplicate mechanism")
+        lanes[key] = dict(key=k, case=case, action=action, role=role, size=size, **pred, observed=outcome,
+                          close=round(touch, 2), held=k in holds, routeFlag=h[2] if h else "-",
+                          moving=any(e[2] == "moving" for e in owner), loggedHold=any(e[2] == "holding" for e in owner),
+                          method=release[0][4] if release else "-", reason=release[0][5] if release else "-",
+                          dx=round(x, 2), dy=round(y, 2), cmd=end[0], ownStop=before[0] == "STOP", claim=claim,
+                          parent=start[8], atTurn=z["turn"][2][8], finalParent=end[8],
+                          spread=round(max(dist(p, pos[0]) for p in pos), 2),
+                          split=len(set(r[1] for r in z["end"][4])) > 1,
+                          accepted=match(last, direct), directGain=round(end[18][1]-last[18][1], 2))
+    for (case, _), r in lanes.items():
+        require({a for k, a in lanes if k == case} == arms, "no matching control")
+        ref = lanes[case, "control"]
+        yield dict(**r, control=ref["observed"], equal=r["observed"] == ref["observed"] != "unknown",
+                   spreadDelta=round(r["spread"] - ref["spread"], 2))
+
+
+def inventory(m):
+    total, = m.by["entries"]
+    events = m.unique("handler")
+    require(len(events) == 4 and all(x[0] >= 0 for x in events.values()), "inventory handlers")
+    yield dict(total=total[0], filtered=len(m.by["api"]), events=str(m.by["event"]), paths=str(m.by["path"]))
+
+
+def calibration(m):
+    sites = m.unique("site")
+    require(len(sites) == 9 == len(m.unique("seed")), "calibration sites")
+    for k, (_, enemy, _, distance, _) in sites.items():
+        window = [(t, team) for i, t, team in m.by["cal"] if i == k]
+        require(len(window) >= 60 and window[-1][0] >= 23 and enemy, "calibration window")
+        for j in range(1, 4):
+            samples = [team[j] for _, team in window]
+            confirmed = [s for s in samples if s[0] in ATTACK and any(s[6:8])]
+            yield dict(key=k, index=j, distance=distance, screen=k >= 3, stop=k >= 6, n=len(samples),
+                       attack=len(confirmed), modes=" ".join(sorted({s[1] for s in confirmed})),
+                       targetWithout=sum(s[0] not in ATTACK and any(s[6:8]) for s in samples),
+                       moving=sum(s[1] == "LEADER PLANNED" and 30 < s[2] < 1200 and s[3] > 1 for s in confirmed),
+                       travel=round(max(s[4] for s in samples) - samples[0][4], 2))
+
+
+ANALYZE = {"lend": lend, "masked": masked, "restore": restore, "inventory": inventory, "calibrate": calibration, "orders": orders, "twins": twins, "boundary": boundary, "prior": hidden, "unwind": hidden,
+           "hidden": hidden, "still": travel, "march": travel}
 
 
 def describe(case, rows):
-    if case == "orders":
+    if case in ("hidden", "unwind", "prior", "march", "still"):
+        return attack_summary(case, rows)
+    if case == "lend":
+        print("method, visited, matched", counts(rows, "action", "visit", "equal"))
+        print("both", counts([r for r in rows if r["visit"] and r["equal"]], "case", "action"))
+    elif case == "masked":
+        print("all", counts(rows, "valid", "stable", "commands"))
+        print("action, offer, method, west plan", counts([r for r in rows if r["valid"] and r["stable"]],
+                                                        "action", "cover", "launch", "west"))
+    elif case == "restore":
+        intervention = [r for r in rows if r["action"] != "control"]
+        for act in sorted(set(r["action"] for r in intervention)):
+            selected = [r for r in intervention if r["action"] == act]
+            print(act, counts(selected, "control", "observed"), "disagreed",
+                  counts([r for r in selected if not r["equal"]], "case"))
+            aligned = [r for r in selected if r["aligned"] and r["control"] in {"point", "route", "attached"}]
+            print("aligned", len(aligned), "history", counts(aligned, "control", "review"))
+        print("subsequent orders", counts(rows, "accepted"), "minimum gain", min(r["directGain"] for r in rows),
+              "remaining claims", sum(r["claim"] for r in rows))
+    elif case == "inventory":
+        for r in rows:
+            print(r["total"], r["filtered"], r["events"], r["paths"])
+    elif case == "calibrate":
+        for k in sorted(set(r["key"] for r in rows)):
+            sub = [r for r in rows if r["key"] == k]
+            print(k, sub[0]["distance"], "ATTACK, also moving, target outside ATTACK (samples)",
+                  *(sum(r[f] for r in sub) for f in ("attack", "moving", "targetWithout")))
+    elif case == "orders":
         print("radio prior still visible by role", counts([r for r in rows if r["action"].startswith("radio")],
                                                             "role", "immediateSame"))
         for name in ("move", "change", "radioMove", "radioChange", "stop", "radioStop", "sibling", "none"):
@@ -186,10 +328,15 @@ def main():
     seen = set()
     groups = defaultdict(list)
     writer = None
+    scene = None
     for path in args.logs:
         m = Mission(path)
         require(m.run not in seen, f"duplicate {m.run}")
         seen.add(m.run)
+        require(not args.csv or scene in (None, m.case), "CSV needs a single scene")
+        scene = m.case
+        if not args.csv and m.case in ("march", "still", "hidden", "prior", "unwind", "masked"):
+            print(m.run, m.case, m.arm, m.cycle, "no stimulus", sorted(m.unique("miss")))
         for row in ANALYZE[m.case](m):
             data = dict(run=m.run, arm=m.arm, cycle=m.cycle, light=m.light, **row)
             if args.csv:

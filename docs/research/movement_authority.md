@@ -37,10 +37,14 @@ Use the release harness, generated mission overlays and one fresh server per con
 
 **First issue.** Four fresh missions per build, alternating order. Ordinary 19 m and short 8 m requests. Across an immediate west Move, Stop, settled radio Move, settled radio Stop and settled waypoint edit, the release started 40/40 and the guard 0/40. A matching personal Move issued during a route gave a new plan mode at once. After 0.2 s the old signature could return, and the guard started 8/8. Scripted follow from a personal Move also allowed travel. These cases need a separate policy decision.
 
+**Return.** Matched untouched subjects and 9 m real cover requests, 40 pairs per build. In each build 8/18 private points turned with the route and 6/14 route leaders kept the old point. All 80 soldiers per build responded to a subsequent direct order. Sixteen orders to teams or regrouped leaders across both builds split 16/16 after a self-follow return, compared with 0/16 untouched. Follow up with travel-only requests on eight roles. Count both a physical visit within 2.2 m before the edit and agreement with the control after it. No Stop or scripted release.
+
+**Concealment.** In two native trials of Stop before ATTACK, all six subsequent direct or radio Moves emerged on target withdrawal. Zero of those six produced a group command event in the preceding three seconds of observation. Test matching conditions at the scheduled launch probe with both builds and compare with no cover task. Preserve negative controls where a different starting order never reappeared.
+
 ## Implications
 
 Keep the launch gap, the release of hidden orders and the unexplained post-launch ATTACK losses as separate questions.
 
 ## Resume
 
-Run the [isolated controls](probes/movement_authority/README.md) with the committed helper versions. Order, route and boundary summaries verified. Next evaluate ATTACK, actual return and ownership transfer. No registry or production edits.
+Run the [isolated controls](probes/movement_authority/README.md) with the committed helper versions. Order, route, boundary and return summaries verified. Next evaluate lower-level travel, hidden replacements at launch, active ATTACK travel and ownership transfer. No registry or production edits.
