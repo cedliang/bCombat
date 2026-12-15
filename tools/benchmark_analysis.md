@@ -14,11 +14,11 @@ run=0b2cad24
 python3 tools/analyze_benchmarks.py "$AB/$run" --report "$AB/${run}-review.md"
 ```
 
-1. **Check what ran.** Confirm the builds, direction and scenario coverage. Read exclusions first. A successful analyzer exit can still leave no usable comparison. If a run failed before it wrote the inputs, diagnose the runner failure and record the missing evidence.
+1. **Check what ran.** Confirm the original sides, source revisions, mounted mod digests, benchmark checkout and scenario coverage. Read exclusions first. A successful analyzer exit can still leave no usable comparison. If an input is missing or a digest fails, recover the original directory or record the gap. Never splice files from another run.
 2. **Check the intended effect and the behaviour to preserve.** Read those scenarios in the full report even if they missed the terminal shortlist. Compare related metrics, units and measured/emitted counts. Then scan the shortlist for unexpected changes elsewhere. For live differences, check repeat variation and a matching same-build A/A before drawing conclusions.
 3. **Record the decision.** Give build IDs, the checkout revision supplying the scenarios, any local changes, relevant settings, commands, repeats and decisive values on both sides. Include missing outcomes, exclusions, conflicting evidence and what still needs playtesting. Keep this summary in the plan or review so it survives the worktree.
 
-The runner saves files locally under the ignored `.hemttout/` directory. To reanalyse a run elsewhere, copy its original `<run_id>/` directory with `rows.csv`, `report.md` and `plan.json` together. The runner's `--csv` and `--report` copies omit the plan. Files from different runs with the same layout can pass validation if mixed. Keep worker logs for diagnosing failures as needed. You can regenerate the analyzer's Markdown and JSON from the three inputs.
+Keep routine runs in the ignored `.hemttout/` directory. For replay preserve the original `<run_id>/` name and **all four files** together, including `rows.csv`, `report.md`, `plan.json` and `manifest.json`. The runner's `--csv` and `--report` copies omit the plan and manifest. Keep diagnostic logs locally. For release baselines, decisive comparisons and their A/A controls, use [selective archival](../docs/benchmarks/README.md). Older runs have three files and weaker evidence.
 
 ## Focus the comparison
 
@@ -49,21 +49,30 @@ python3 tools/analyze_benchmarks.py "$AB/653b6343" "$AB/cfcdbefc" \
 
 ## Establish identity and direction
 
-Each directory name is a run ID. Preserve these names when copying. Keep `rows.csv`, `report.md` and `plan.json` together. The original `base` and `head` labels appear in the provenance. The tool computes **candidate minus baseline** from raw CSV values. The runner's rounded tables never enter a calculation.
+The original `base` and `head` labels appear in the provenance. The tool computes **candidate minus baseline** from raw CSV values. The runner's rounded tables serve only as a cross-check.
 
-- Git builds use the recorded commit ID, usually seven hex digits. Use exactly that ID. Branch names can move. Conflicting commit descriptions require distinct identities.
-- Every working-tree side has a run-specific identity, including trees without reported changes. The header reports tracked changes and a commit, with no content digest or proof about a reused build. An unknown description also gets a distinct identity.
+- New Git builds require both the full resolved revision and the tested mod digest to agree, including cache hits. Use the full SHA or an unambiguous prefix of at least seven digits. If one revision produced different binaries, use the displayed `SHA@digest` IDs. A cached revision describes the cache request. The hash identifies the bytes actually mounted.
+- Local builds use `local@digest`. Equal mounted bytes group together even if the checkout state differs. A fresh working-tree build records the checkout revision and dirty flag, including untracked files. `--no-build` records an unknown source for the reused binary. The checkout supplying the scenarios remains separately identifiable. Local and Git builds have separate labels by default.
+- Legacy Git builds use the exact recorded ID. Conflicting descriptions require distinct identities. Short-ID collisions with identical descriptions cannot be detected. Legacy working trees and unknown descriptions each have a run-specific identity, even for reportedly clean trees.
 - To assert a verified identity, repeat `--identify RUN:base=ID` or `--identify RUN:head=ID`. For example, use `--identify trial1:head=snapshot_x --identify trial2:base=snapshot_x` only if you independently know those sides used the same snapshot. The original descriptions remain in the report. Labels cannot restore missing health evidence.
 - Without `--baseline` the shared build becomes the baseline. If both choices work, the first run's base wins unless `--candidate` selects it as the candidate. Repeat `--candidate` to check the **entire** set of expected candidates. Unrelated comparisons are rejected.
 - An A/A run compares the same baseline twice, in original head minus base order. Pass it alone, alongside other runs or via repeatable `--noise`, which requires identical identities. A/A never enters A/B estimates. A shared baseline is required for all supplied runs, including references.
 
-A repeated path, repeated run ID or byte-identical copy of the input artifacts is rejected. Identical CSVs with different metadata warrant a check for independent collection. The artifacts cannot prove independence, identical engine conditions or unchanged stimuli behind a reused scenario name.
+A repeated path, repeated run ID or byte-identical copy of the input artifacts is rejected. Identical CSVs with different metadata warrant a check for independent collection. Explicit labels cannot combine conflicting mod digests or Git revisions. Analyse legacy and manifested runs separately.
+
+## What the manifest verifies
+
+New `ab1-…` runs include a versioned manifest with SHA-256 digests of the three original files. The report also carries the run ID and a digest binding the metadata, rows and plan. A missing manifest on a marked run, a renamed directory, an unsupported version or an integrity failure stops analysis and export. These checks catch accidental changes. Anyone who can rewrite the entire bundle can also recompute the hashes.
+
+- The runner snapshots both mod directories and the benchmark mission. Directory digests cover relative file names and byte digests in sorted order, independent of parent paths and timestamps. The main mod PBO and each packed worker mission also have exact file hashes. The worker list follows plan order, with one mission per pair shared between builds. PBO timestamps and assignments may differ between runs.
+- Pooling and A/A matching require the same mission source digest, server configuration digest and overlapping scenario declarations (window and expected trials). The whole mission includes helpers and unrelated tests, so even an unrelated fixture edit may require a separate analysis. The benchmark checkout can differ if inputs agree.
+- The environment records the installed Python and HEMTT versions and observed Arma and CBA versions in pair order, base then head. Unknown observations are explicit. Conflicting known runtime versions prevent pooling. Missing versions leave uncertainty. The manifest also records the selected scenarios, repeat count, resolved jobs, requested worker limit, timeout override and build reuse option. Actual concurrency can be lower. The recorded versions cannot prove identical host load, server data or execution timing.
 
 ## Read coverage before deltas
 
-The tool checks the runner's health line and reported problems, plan assignments, repeat IDs, trial gaps and duplicates before filtering. A fixture problem anywhere excludes the whole run, even when the affected benchmark is hidden by a filter. Missing health or plan, missing trials and inconsistent assignments also exclude the run. Where Markdown tables are available, their metric keys must agree with the CSV. The individual values remain in the report. All copies of a duplicate row are discarded. A missing CSV or malformed layout that prevents parsing produces an error.
+The tool checks health, reported problems, plan assignments, repeat IDs, trial gaps, duplicates and all report tables **before filtering or changing direction**. It reproduces the runner's original base, head and Δ cells from the CSV, including two-decimal rounding, displayed counts, `na`, absent sides and category frequencies. Each metric uses only rows that emitted it. A mismatched cell or key, a fixture problem anywhere, missing health or plan, missing trials or inconsistent assignments excludes the whole run. Individual observations remain available where readable. All copies of a duplicate row are discarded. A missing CSV or unreadable layout produces an error.
 
-`plan.json` assigns each benchmark/scenario repeat to one worker pair, counted from 1. It omits declared trial counts. The analyzer infers a contiguous span starting at trial 0 through the highest observed ID across both sides and all repeats of that scenario. A trailing trial lost everywhere can escape detection. A scenario with no rows is reported as missing without inventing a trial count.
+`plan.json` assigns each benchmark/scenario repeat to one worker pair, counted from 1. New manifests supply the declared trial count, including final trials missing everywhere. For legacy inputs the analyzer infers trial 0 through the highest observed ID across both sides and all repeats. A trailing trial lost everywhere can escape detection. Rounded legacy summaries cannot detect every swap, including changes below display precision, compensating changes or different sparse lanes with matching summaries. They cannot prove common origin.
 
 | Observed input | Treatment |
 | --- | --- |
@@ -107,7 +116,7 @@ For timing, read `tProtected` with `protected` and `tRejoin` with its own availa
 
 ## Follow the evidence
 
-JSON `runs` records identity, original sides, health, issues, worker assignments and filtered raw strings. `comparisons` has one entry per candidate and `references` holds A/A results. Each metric has individual `runs` with repeats, an `estimate` or a reason for withholding it, and any compatible `reference`. `estimate.runs` supplies availability and `estimate.value_runs` supplies values. JSON differences and fractions are in the original scale. Only `relative_pct` is already a percentage. The text uses up to four significant digits.
+JSON `runs` records identity, original sides, the full `manifest` (null for legacy), health, issues, worker assignments and filtered raw strings. `comparisons` has one entry per candidate and `references` holds A/A results. Each metric has individual `runs` with repeats, an `estimate` or a reason for withholding it, and any compatible `reference`. `estimate.runs` supplies availability and `estimate.value_runs` supplies values. JSON differences and fractions are in the original scale. Only `relative_pct` is already a percentage. The text uses up to four significant digits.
 
 Run the generated-fixture suite without live resources.
 

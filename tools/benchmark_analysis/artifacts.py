@@ -1,4 +1,4 @@
-"""Read the runner's three public artifacts without loading the harness."""
+"""Validate original benchmark inputs and resolve build identities without loading the harness."""
 
 from __future__ import annotations
 

@@ -8,7 +8,7 @@ Subcommands:
                  and zero Arma 3 runtime script errors.
   ab             Build two git refs (or the working tree), run the opt-in benchmark
                  scenarios against each in parallel containers, and write a
-                 markdown comparison plus raw CSV rows.
+                 Markdown comparison, raw CSV rows, worker plan and run manifest.
   pool           Start, inspect or stop optional warm SQF iteration workers.
   seed           One-time interactive seeding of the persistent named Docker volume
                  via native `/steamcmd/steamcmd.sh` for Arma 3 Dedicated Server
@@ -2283,7 +2283,7 @@ def build_parser() -> argparse.ArgumentParser:
     # ab
     p_ab = subparsers.add_parser(
         "ab",
-        help="Compare two builds on the opt-in benchmark scenarios and write a markdown + CSV report.",
+        help="Compare two builds and save a Markdown report, CSV, worker plan and run manifest.",
     )
     p_ab.add_argument("--base", default="master", help="Git ref for the baseline build (default: master).")
     p_ab.add_argument(

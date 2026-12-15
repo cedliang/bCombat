@@ -98,7 +98,7 @@ python3 tools/run_tests.py ab --base master --head my_branch -k evasive --report
 - Benchmarks live in `tools/test_harness/bcombat_test.VR/bench/` and are registered in the `_bench` array of `initServer.sqf`, so the default suite never runs them. See `tools/AGENTS.md` for how to write one.
 - Live scenarios are noisy. Run an A/A comparison (same ref on both sides) to see the noise before reading a difference.
 
-After each behavioural A/B, follow the [standard behaviour review](../../../tools/benchmark_analysis.md#standard-behaviour-review). Run `python3 tools/analyze_benchmarks.py .hemttout/test/ab/<run_id>` with the ID printed by the runner. Keep `rows.csv`, `report.md` and `plan.json` together. Check exclusions and measured counts before interpreting changes. Record decisive results and variation even if they fall outside the shortlist.
+After each behavioural A/B, follow the [standard behaviour review](../../../tools/benchmark_analysis.md#standard-behaviour-review). Run `python3 tools/analyze_benchmarks.py .hemttout/test/ab/<run_id>` with the ID printed by the runner. Keep `rows.csv`, `report.md`, `plan.json` and `manifest.json` together under that ID. Verify the mounted build digests, fixture checkout, exclusions and measured counts before interpreting changes. Record decisive results and variation even if they fall outside the shortlist. Follow the [archive policy](../../../docs/benchmarks/README.md) for release or decision evidence. Leave routine runs ignored.
 
 ## Prerequisites & One-Time Seeding
 
