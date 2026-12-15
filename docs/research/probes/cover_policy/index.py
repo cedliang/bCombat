@@ -184,6 +184,11 @@ td:first-child,td:nth-child(2){min-width:152px}.match td{padding:12px 9px}
     for path in sorted((d / "tables").glob("*.csv")):
         desc = DESCRIPTIONS.get(path.stem, path.stem.replace("_", " ").capitalize())
         out.append(f'<div>{link(path.relative_to(d), desc)} <small>· {path.stat().st_size / 1e6:.2f} MB</small></div>')
+    out.append('</div><h3>Portable selections</h3><div class="grid">')
+    for group in items["selections"]:
+        name = group["name"]
+        out.append('<div>' + link(Path("collections") / name / "index.json", name)
+                   + ' · ' + escape(group["purpose"]) + '</div>')
     out.append('</div><details><summary>Game revisions and addon PBO digests</summary><div class="scroll"><table>')
     pins = json.loads((HERE / "pins.json").read_text())
     for label, rev in run.PINS.items():

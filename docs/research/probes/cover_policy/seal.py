@@ -11,6 +11,7 @@ from urllib.parse import unquote, urlsplit
 from audit import check, HERE, runner
 from renewals import CHALLENGES
 import run
+import archive_benchmarks
 
 
 class Links(HTMLParser):
@@ -89,6 +90,19 @@ def validate(root):
             covered.update(result["runs"])
     expected = {r["run"] for r in rows if r["run"] in ids and r["base"] != r["head"]}
     check(covered == expected, "missing analyzer review", covered ^ expected)
+    inputs = {r["label"]: root / r["area"] / r["run"] for r in rows if r["run"] in ids}
+    for group in json.loads((root / "guide.json").read_text())["selections"]:
+        directory = root / "collections" / group["name"]
+        selection = json.loads((directory / "index.json").read_text())
+        entries = {r["id"]: r for r in selection["runs"]}
+        for field, role in (("pairs", "A/B"), ("controls", "A/A")):
+            for label in group[field]:
+                original = inputs[label]
+                ref = entries.pop(original.name)
+                check(ref["role"] == role and ref["health"] == "ok" and not ref["excluded"], original)
+                check(archive_benchmarks.snapshot(directory / original.name) == ref["sha256"]
+                      == archive_benchmarks.snapshot(original), label, "export")
+        check(not entries, directory, entries.keys())
     return dict(comparisons=dict(Counter(r["area"] for r in rows)),
                 measured_worker_pairs=sum(int(r["assignments"]) for r in rows if r["run"] in ids),
                 scored_groups=len(cases), scored_members=len(crew), requests=len(moves))

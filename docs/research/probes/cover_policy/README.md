@@ -25,12 +25,15 @@ python3 -B "$P/transfers.py" "$D" "$T/tables"
 python3 -B "$P/signals.py" "$T/tables"
 python3 -B "$P/renewals.py" "$T/tables"
 python3 -B "$P/ledger.py" "$D" "$T/tables"
+python3 -B "$P/exports.py" "$D" "$T/collections"
 python3 -B "$P/qualification.py" "$D" "$T/tables" --require F play_fast --require FG track_confirm
 python3 -B "$P/review.py" "$T/comparisons" "$D"/prior/runs/ab1-* "$D"/runs/ab1-*
 python3 -B "$P/traces.py" "$T/tables/members.csv" "$T/paths" "$D"/prior/runs/ab1-* "$D"/runs/ab1-*
 ```
 
 [ledger.py](ledger.py) checks every new command against its launcher's source commit, then joins the worker budget, wall time and sampled load. [index.py](index.py) uses the hand-selected examples in `guide.json`, the ledger, analysis and logs to generate the local navigation page. Rebuild it with `python3 -B "$P/index.py" "$D" "$T/index.html"`. Compare its bytes with the original. Open the original in place so its links work. [seal.py](seal.py) checks the complete file inventory, links, analysis coverage and several independent totals. Omit `--create` on delivered archives. The shipment deliberately keeps the original run directories alongside the smaller benchmark exports.
+
+[exports.py](exports.py) reads the selected labels in `guide.json` and invokes [the repository archiver](../../../../tools/archive_benchmarks.py) with the output root redirected to a separate directory. Its smaller exports contain the exact review files and A/A controls for those selections. Compare them with `diff -qr "$D/collections" "$T/collections"`. The originals, including console logs and assigned mission files, remain in the main archive.
 
 [prior.py](prior.py) is needed only to recreate the reference subset. It checks all 501 paths in the older archive, then retains four A/Bs and two B/Bs in a new destination. Run `python3 -B "$P/prior.py" /home/ced/Projects/bCombat/tmp/cover_return_research "$T/prior"`. Count these original processes once. They supply the release reference for repeated overlapping cues, the first opportunity during separation and a live opponent.
 
