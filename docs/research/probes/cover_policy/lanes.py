@@ -16,6 +16,32 @@ RESULT = re.compile(r'INFO route launch (\d+) (\w+) edit (-?\d+) first (\[.*?\])
 PHASE = re.compile(r'INFO group transfer (out|back) ([-.\d]+) s, within (\d+) s (true|false)')
 
 
+def group_changes(root):
+    path = root / "checks/membership/first.rpt"
+    records = []
+    expected = [(0, 1), (1, 1), (0, 1), (1, 1), (0, 0), (1, 0)]
+    completed = []
+    for line in path.read_text().splitlines():
+        header = HEADER.match(line)
+        if header:
+            repeat = int(header[1])
+            continue
+        if "INFO membership at return " in line:
+            raw = line.split("INFO membership at return ", 1)[1].removesuffix('"')
+            before, now, n, count, (data,) = json.loads(raw)
+            previous, member, frame, local, own, during, roster = data
+            check(count == n+1 and frame == before == now and local and own and member not in roster
+                  and expected[n] == (previous, member), repeat, data)
+            records.append(dict(repeat=repeat, event=n, oldGroup=previous, subject=member,
+                                start=before, callback=frame, returned=now, groupDuring=during, oldRoster=roster))
+        if "INFO membership final " in line:
+            final = json.loads(line.split("INFO membership final ", 1)[1].removesuffix('"'))
+            check(len(final) == 6 and [x[2] for x in final] == [r["callback"] for r in records[-6:]], repeat)
+            completed.append(repeat)
+    check(completed == [1,2,3,4] and len(records) == 24, "missing group probes")
+    return records
+
+
 def cases(root):
     labels = {v: k for k, v in PINS.items()}
     groups, samples, clocks = defaultdict(set), [], []
@@ -85,6 +111,7 @@ if __name__ == "__main__":
     p.add_argument("tables", type=Path)
     args = p.parse_args()
     observations, times = cases(args.root)
+    dump(args.tables / "group_events.csv", group_changes(args.root))
     dump(args.tables / "lanes.csv", observations)
     dump(args.tables / "handover.csv", times)
     print(len(observations), "route checks and controls,", len(times), "one-way group transfers")

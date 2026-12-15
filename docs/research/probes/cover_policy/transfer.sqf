@@ -102,6 +102,9 @@ private _activePeer = {
 };
 [call _activePeer,_hasPeer,"original named peer at the hold"] call BCT_assertEqual;
 
+if (!isNil "bcombat_fnc_cover_peer_left") then {
+	[(_g getVariable ["bcombat_owner_leave",-1]) >= 0,"local departure listener at the real hold"] call BCT_assertTrue;
+};
 ["holding"] call _status;
 private _pending = scriptNull;
 if (_tracking) then {
@@ -237,7 +240,8 @@ private _noBorrow = {
 	} < 0
 };
 [[{ call _noBorrow && { _groups findIf {
-	!isNil { _x getVariable "bcombat_owner_watch" } || { (_x getVariable ["bcombat_cover_blacklist",[]]) isNotEqualTo [] }
+	!isNil { _x getVariable "bcombat_owner_watch" } || { !isNil { _x getVariable "bcombat_owner_leave" } }
+			|| { (_x getVariable ["bcombat_cover_blacklist",[]]) isNotEqualTo [] }
 } < 0 } },6] call BCT_waitUntil,"old owner dropped all evidence, watches and reservations"] call BCT_assertTrue;
 
 ["dropped"] call _status;
@@ -264,6 +268,7 @@ CP_hcAnswer = nil;
 			[local _x && { local group _x } && { isNil { _x getVariable "bcombat_cover_replan" } }
 				&& { !([_x] call bcombat_fnc_has_task) } && { !([_x,"move"] call bcombat_fnc_owner_holds) }
 				&& { ([_x,"routePeer",[]] call bcombat_fnc_cover_field) isEqualTo [] }
+				&& { isNil { (group _x) getVariable "bcombat_owner_leave" } }
 				&& { ((group _x) getVariable ["bcombat_cover_blacklist",[]]) isEqualTo [] }
 				&& { getForcedSpeed _x == -1 } && { _x checkAIFeature "MOVE" } && { _x checkAIFeature "PATH" },
 				currentCommand _x, getPosATL _x]
@@ -332,6 +337,7 @@ CP_hcAnswer = nil;
 [[{ _people findIf { !local _x || { !local group _x } || { !(_x getVariable ["bcombat_init_done",false]) } } < 0 },
 	36,0.1] call BCT_waitUntil,"server owns the original roster again"] call BCT_assertTrue;
 ["back"] call _status;
+[_groups findIf { !isNil { _x getVariable "bcombat_owner_leave" } },-1,"no departure listener restored on return"] call BCT_assertEqual;
 [call _noBorrow,"no revival after round trip"] call BCT_assertTrue;
 if (_subordinate) then { { _x forceSpeed -1; } forEach [_leader,_control]; };
 _g removeEventHandler ["CommandChanged",_event];

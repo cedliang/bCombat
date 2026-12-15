@@ -11,6 +11,7 @@ from traces import page
 import run
 
 DESCRIPTIONS = {
+    "group_events": "Membership callback frame, original roster and departing subject",
     "journeys": "Consecutive claims of the same point across an actual self-follow",
     "lanes": "Original waypoint assertions, actors and untreated twins",
     "handover": "Measured group ownership changes and early checkpoints",
