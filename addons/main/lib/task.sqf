@@ -1544,7 +1544,7 @@ bcombat_fnc_cover_replan = {
 	params ["_unit", "_token"];
 	if (isNull _unit || { !local _unit } || { !((_unit getVariable ["bcombat_cover_replan", []]) isEqualRef _token) }) exitWith {};
 	_unit setVariable ["bcombat_cover_replan", nil];
-	_token params ["_window", "_group", "_leader", "_goal", "_saw", "_confirmed", "_before"];
+	_token params ["_window", "_group", "_leader", "_goal", "_saw", "_confirmed", "_before", "_paired"];
 	_window params ["_at", "_enemy", "_pass"];
 	if !(
 		time < _at + 1.4
@@ -1552,6 +1552,7 @@ bcombat_fnc_cover_replan = {
 		&& { (_unit getVariable ["bcombat_suppression_time", -1]) == _at }
 		&& { (_unit getVariable ["bcombat_suppression_level", 0]) > 0 }
 		&& { group _unit == _group } && { local _group } && { leader _unit == _leader }
+		&& { (count formationMembers _unit > 1) == _paired }
 		&& { [_unit] call bcombat_fnc_is_ai_unit } && { [_unit] call bcombat_fnc_is_in_detail_range }
 		&& { currentCommand _unit == "MOVE" } && { [_unit] call bcombat_fnc_can_move_to_cover }
 		&& { !([_unit] call bcombat_fnc_has_task) }
@@ -1577,7 +1578,7 @@ bcombat_fnc_cover_replan = {
 		_unit setVariable ["bcombat_cover_replan", _token];
 		[bcombat_fnc_cover_replan, [_unit, _token], _at + 1.03 - time] call CBA_fnc_waitAndExecute;
 	};
-	if (_xy isNotEqualTo (_token select 7)) exitWith {};
+	if (_xy isNotEqualTo (_token select 8)) exitWith {};
 	if (time - _at <= 1 || { time - (_unit getVariable ["bcombat_move_to_cover_checktime", 0]) <= 1 }) exitWith {};
 
 	// Only an originally sighted contact can still offer smoke. Require a
@@ -1603,7 +1604,7 @@ bcombat_fnc_cover_replan_schedule = {
 	params ["_unit", "_args"];
 	_args params ["", "_enemy", "", "", "_order", "", "_alignment", "", "_offer"];
 	if (_offer isEqualTo [] || { _alignment isEqualTo [] } || { currentCommand _unit != "MOVE" }) exitWith {};
-	_offer params ["_window", "_saw", "_oldGoal"];
+	_offer params ["_window", "_saw", "_oldGoal", "_paired"];
 	_window params ["_at", "_source"];
 	_order params ["_group", "_leader"];
 	if (!local _unit || { !local _group } || { group _unit != _group } || { leader _unit != _leader }
@@ -1614,8 +1615,10 @@ bcombat_fnc_cover_replan_schedule = {
 	if (_type != "MOVE" || { _goal distance2D _oldGoal < 0.1 } || { (_alignment select 0) isEqualTo [0,0] }) exitWith {};
 	if (!(_alignment select 1) && { (_alignment select 0) distance2D _goal >= 0.1 }) exitWith {};
 	private _now = [_unit, expectedDestination _unit, _wp] call bcombat_fnc_cover_waypoint_alignment;
-	if (_now isEqualTo [] || { !(_now select 1) && { (_now select 0) isNotEqualTo (_alignment select 0) } }) exitWith {};
-	private _token = [_window, _group, _leader, _goal, _saw, false, _alignment select 0];
+	// Never reopen a superseding order just because it settled at the new goal.
+	if (_now isEqualTo [] || { (_now select 0) isNotEqualTo (_alignment select 0) }
+		|| { (count formationMembers _unit > 1) != _paired }) exitWith {};
+	private _token = [_window, _group, _leader, _goal, _saw, false, _alignment select 0, _paired];
 	_unit setVariable ["bcombat_cover_replan", _token];
 	[_unit, "cover", "deferred", "none", "route edit"] call bcombat_fnc_owner_log;
 	[bcombat_fnc_cover_replan, [_unit, _token]] call CBA_fnc_execNextFrame;
@@ -1653,9 +1656,10 @@ bcombat_fnc_cover_launch = {
 			!((_unit getVariable ["bcombat_cover_replan", []]) isEqualRef _renewed)
 				|| { time >= (_window select 0) + 1.4 }
 				|| { _cmd != "MOVE" }
+				|| { (count formationMembers _unit > 1) != (_renewed select 7) }
 				|| { _checkMove && {
 					(_waypoint select 2) != "MOVE" || { (_waypoint select 0) distance2D (_renewed select 3) >= 0.1 }
-						|| { ((expectedDestination _unit select 0) select [0,2]) isNotEqualTo (_renewed select 7) }
+						|| { ((expectedDestination _unit select 0) select [0,2]) isNotEqualTo (_renewed select 8) }
 				} }
 				|| { !((_unit getVariable ["bcombat_bullet_last_window", []]) isEqualRef _window) }
 				|| { !([_unit, _threat] call bcombat_fnc_search_source_allowed) }
@@ -1694,7 +1698,7 @@ bcombat_fnc_cover_launch = {
 		if (_renewed isNotEqualTo []) then { _unit setVariable ["bcombat_cover_replan", nil]; };
 		// No walk to stop or rejoin. An older hold still in force follows its ordinary maintenance rules.
 		[_unit, _taskHandle, true, false] call bcombat_fnc_task_self_clear;
-		if (_reason in ["waypoint alignment changed", "new order before launch"]) then {
+		if (_reason == "waypoint alignment changed") then {
 			[_unit, _live select 3] call bcombat_fnc_cover_replan_schedule;
 		};
 		false
@@ -1720,7 +1724,7 @@ bcombat_fnc_cover_launch = {
 				&& { (_planned select [0, 2]) isNotEqualTo [0, 0] }
 			) then {
 				_priorMove = _planned;
-				_sharedRoute = if (_renewed isNotEqualTo []) then { _renewed select 8 } else {
+				_sharedRoute = if (_renewed isNotEqualTo []) then { _renewed select 9 } else {
 					[_unit, _planned, _planMode, _waypoint] call bcombat_fnc_leads_waypoint_move
 				};
 			};

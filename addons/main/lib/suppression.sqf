@@ -300,7 +300,7 @@ bcombat_fnc_cover_dispatch = {
 			private _sight = (_s getOrDefault ["evidence", []]) param [1, []];
 			private _wp = group _unit call bcombat_fnc_group_get_waypoint;
 			if ((_wp select 2) == "MOVE") then {
-				_offer = [_window, ([_unit, _sight] call bcombat_fnc_smoke_fix) isNotEqualTo [], _wp select 0];
+				_offer = [_window, ([_unit, _sight] call bcombat_fnc_smoke_fix) isNotEqualTo [], _wp select 0, count formationMembers _unit > 1];
 			};
 		};
 	};
