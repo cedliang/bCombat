@@ -1,0 +1,184 @@
+"""Build a portable local catalogue of original, derived and excluded evidence."""
+import argparse
+import csv
+from html import escape
+import json
+from pathlib import Path
+import re
+
+from audit import HERE, check
+from traces import page
+import run
+
+DESCRIPTIONS = {
+    "ledger": "Command ledger, fixture and mounted hashes",
+    "groups": "Group obligations and both members' protection",
+    "members": "Every original soldier",
+    "departures": "One row per requested departure",
+    "choices": "Evidence, feasible choices and winner",
+    "events": "Decision, claim and return events",
+    "by_mission": "Independent worker missions",
+    "by_case": "Role counts by comparison order",
+    "contrasts": "Paired gains, losses and repeat ranges",
+    "shelter": "The original 17 cases, by assignment",
+    "shelter_totals": "Original challenges, by run and point or route",
+    "other": "Stock, native and other emitted measurements",
+}
+EXCLUDED = {
+    "wait_pilot": "First single-worker dry run. Excluded from estimates.",
+    "revision_pilot": "Bad callback binding in the fixture. Script errors.",
+    "revision_recheck": "First corrected probe. Earlier mission.",
+    "acting_DD2": "Invalid return type inside the peer predicate. Script errors.",
+    "acting_retry": "Corrected predicate on earlier timing and snapshot code.",
+    "starts_BE": "Two inconsistent displacement records. Earlier observer.",
+    "starts_BH": "Earlier observer and timing.",
+    "rivals_BG": "Early command-replacement diagnostic.",
+    "town_BB": "One overlong roster entry truncated. Superseded by block logging.",
+    "borrow_BW": "Endpoint and recorded displacement differ by 0.78 m on one soldier.",
+}
+
+
+def link(path, title):
+    return f'<a href="{escape(str(path), quote=True)}">{escape(str(title))}</a>'
+
+
+def render_row(d, r):
+    area, key, label = r["area"], r["run"], r["label"]
+    folder = Path(area) / key
+    access = [link(folder / "report.md", "Report"), link(folder / "rows.csv", "Rows"),
+              link(folder / "plan.json", "Plan"), link(folder / "manifest.json", "Manifest")]
+    trace = Path("paths") / (key + ".html")
+    if (d / trace).exists():
+        access.insert(0, link(trace, "Paths"))
+    if area == "launch":
+        access.append(link("launch/comparison.md", "Review"))
+    else:
+        base = Path("prior") if area == "prior/runs" else Path(".")
+        result = base / "review" / (key + ".md")
+        if (d / result).exists():
+            access.append(link(result, "Review"))
+        command = Path("commands") / (label + ".log")
+        if area == "prior/runs":
+            command = Path("prior/console") / (label.removeprefix("prior_") + ".log")
+        access.append(link(command, "Console"))
+        if r["elapsed"]:
+            access.append(link(f"host/{label}.jsonl", "Load"))
+    extra = EXCLUDED.get(label, "")
+    where = "excluded" if area in ("pilots", "calibration") else "new" if area == "runs" else "archive"
+    if where == "excluded":
+        check(extra, "unexplained exclusion", label)
+    cases = ", ".join(x.split("/")[-1] for x in r["scenarios"].split(", "))
+    timing = (str(round(float(r["elapsed"]))) + " s") if r["elapsed"] else "—"
+    logs = " ".join(link(folder / name.name, name.name) for name in sorted((d / folder).glob("*-s*.log")))
+    return f'''<tr class="match" data-type="{where}">
+<td><b>{escape(label)}</b><br><small>{key}</small><br><small>{where}</small></td>
+<td><b>{escape(r["base"])} → {escape(r["head"])}</b><br>{escape(r["panel"])}<br>
+<small>{r["assignments"]} worker pairs · {timing}</small></td>
+<td><span class="bad">{escape(extra)}</span><div class="links">{" ".join(access)}</div>
+<details><summary>{escape(cases[:94])}{"…" if len(cases) > 94 else ""}</summary>
+<p>{escape(cases)}</p><code>{escape(r["command"])}</code>
+<p class="minor">Checkout {r["fixture"]}<br>Mission {r["mission"]}</p>
+<div class="links">{logs}</div></details></td></tr>'''
+
+
+def checks(d):
+    out = ['<div class="scroll"><table><tr><th>Branch or stage</th><th>Commands and results</th><th>Worker output</th></tr>']
+    for sub in sorted((d / "checks").iterdir()):
+        if not sub.is_dir():
+            continue
+        logs, raw = [], []
+        for path in sorted(sub.iterdir()):
+            if path.suffix == ".log":
+                text = path.read_text(errors="replace")
+                tag = re.findall(r"^Verdict:\s*(\w+)", text, re.M)
+                tail = " · " + tag[-1] if tag else ""
+                logs.append(link(path.relative_to(d), path.stem + tail))
+            elif path.is_file():
+                raw.append(link(path.relative_to(d), path.name))
+        out.append(f'<tr><td>{escape(sub.name)}</td><td class="links">{" ".join(logs)}</td><td class="links">{" ".join(raw)}</td></tr>')
+    return "".join(out) + "</table></div>"
+
+
+def create(d, output):
+    with (d / "tables/ledger.csv").open() as f:
+        records = list(csv.DictReader(f))
+    new = [r for r in records if r["area"] == "runs"]
+    count = sum(int(r["assignments"]) for r in new)
+    excluded = sum(r["area"] in ("calibration","pilots") for r in records)
+    review = sorted((d / "comparisons/final").glob("*.md"))
+    items = json.loads((d / "guide.json").read_text())
+    out = [page("Cover during an editable MOVE"),
+           '''<style>.links a{display:inline-block;margin:1px 14px 4px 0}
+header{margin-top:12px}.lead{font-size:18px}.big{font-size:28px;display:block}
+.tag{letter-spacing:1.6px;text-transform:uppercase;color:#3c685b;font-size:12px}
+.scores{display:flex;gap:32px;flex-wrap:wrap;margin:20px 0 0}
+td:first-child,td:nth-child(2){min-width:152px}.match td{padding:12px 9px}
+.match details{border:0;padding:2px 0;background:none}.match summary{font-weight:400}
+.match .minor{overflow-wrap:anywhere}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.match:nth-child(odd){background:#edf1ed}summary{overflow-wrap:anywhere}</style>
+<div class="tag">bCombat · Dedicated server · Arma 3 2.22</div>
+<nav><a href="#examples">Trace guide</a><a href="#tables">Data</a><a href="#reviews">Analyzer</a>
+<a href="#checks">Checks</a><a href="#runs">Run finder</a></nav>
+<header><h1>Cover during an editable MOVE</h1>''',
+           f'<p class="lead">{escape(items["summary"])}</p>',
+           '<div class="links">' + " ".join(link(path, text) for path, text in items["links"]) + '</div>',
+           f'<div class="scores"><div><b class="big">{len(new)}</b>new comparisons</div>'
+           f'<div><b class="big">{count}</b>new worker pairs</div>'
+           f'<div><b class="big">{len(review)}</b>analyzer comparisons</div>'
+           f'<div><b class="big">{excluded}</b>excluded runs</div></div></header>']
+    out.append('<section id="examples"><h2>Inspect both soldiers through the turn</h2><div class="grid">')
+    for title, note, label, scene, rep, trial in items["examples"]:
+        record, = [r for r in records if r["label"] == label]
+        file = f'paths/{record["run"]}.html'
+        target = f"{scene}-{rep}-{trial}"
+        check(f'id="{target}"' in (d / file).read_text(), title, target)
+        out.append(f'<article><small>{escape(scene)} · {rep} · lane {trial}</small>'
+                   f'<h3>{link(file + "#" + target, title)}</h3><p>{escape(note)}</p>'
+                   f'<small>{escape(label)} · {record["run"]}</small></article>')
+    out.append('</div></section><section id="tables"><h2>Tables and build keys</h2><div class="grid">')
+    for path in sorted((d / "tables").glob("*.csv")):
+        desc = DESCRIPTIONS.get(path.stem, path.stem.replace("_", " ").capitalize())
+        out.append(f'<div>{link(path.relative_to(d), desc)} <small>· {path.stat().st_size / 1e6:.2f} MB</small></div>')
+    out.append('</div><details><summary>Game revisions and addon PBO digests</summary><div class="scroll"><table>')
+    pins = json.loads((HERE / "pins.json").read_text())
+    for label, rev in run.PINS.items():
+        out.append(f'<tr><td>{escape(label)}</td><td><code>{rev}</code></td><td><code>{pins["builds"][label][1]}</code></td></tr>')
+    out.append('</table></div></details></section><section id="reviews"><h2>Analyzer comparisons</h2>'
+               '<p>The reference comes first in each name. Compare like fixtures. Historical, calibration and new runs are identified below.</p><div class="grid">')
+    for path in review:
+        out.append('<div>' + link(path.relative_to(d), path.stem) + ' · ' + link(path.with_suffix(".json").relative_to(d), "JSON") + '</div>')
+    out.append('</div></section><section id="checks"><h2>Builds, regressions and locality</h2>'
+               '<p>Initial failing checks are preserved alongside later revisions. Use the report for the reason, exact build and final verification.</p>')
+    out.append(checks(d))
+    out.append('''</section><section id="runs"><h2>Run finder</h2>
+<p>Arrows below show actual base and head order. Use the disclosure for the exact command and worker logs.
+Original launch bundles have four files. Six earlier return comparisons include their original worker logs.</p>
+<label>Filter <input id="filter" type="search" placeholder="Run, case or build"></label>
+<select aria-label="Source" id="source"><option value="">All sources</option>
+<option value="new">New comparisons</option><option value="archive">Prior evidence</option>
+<option value="excluded">Excluded runs</option></select> <output id="total"></output>
+<div class="scroll"><table><tr><th>Run</th><th>Builds</th><th>Evidence</th></tr>''')
+    for r in sorted(records, key=lambda r: (r["area"] != "runs", r["label"])):
+        out.append(render_row(d, r))
+    out.append('''</table></div></section><a href="#">Back to top</a>
+<script>
+const field=document.querySelector('#filter'),source=document.querySelector('#source');
+function search(){
+ let shown=0;
+ for (const row of document.querySelectorAll('tr.match')){
+   row.hidden=Boolean((source.value&&row.dataset.type!==source.value)||!row.textContent.toLowerCase().includes(field.value.toLowerCase()));
+   if (!row.hidden) shown++;
+ }
+ document.querySelector('#total').textContent=shown+' runs';
+}
+field.addEventListener('input',search);source.addEventListener('change',search);search();
+</script></body></html>''')
+    output.write_text("\n".join(out) + "\n")
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("archive", type=Path)
+    p.add_argument("output", type=Path)
+    args = p.parse_args()
+    create(args.archive, args.output)

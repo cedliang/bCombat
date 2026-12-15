@@ -1,0 +1,138 @@
+"""Check local navigation and the measured population before binding the complete archive."""
+import argparse
+from collections import Counter
+import csv
+from html.parser import HTMLParser
+import json
+from pathlib import Path
+import subprocess
+from urllib.parse import unquote, urlsplit
+
+from audit import check, HERE, runner
+import run
+
+
+class Links(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.targets = set()
+        self.links = []
+
+    def handle_starttag(self, tag, attrs):
+        props = dict(attrs)
+        if "id" in props:
+            check(props["id"] not in self.targets, "duplicate target", props["id"])
+            self.targets.add(props["id"])
+        if tag == "a" and "href" in props:
+            self.links.append(props["href"])
+
+
+def navigation(root, reserve=False):
+    pages = {}
+    for file in [root / "index.html", *sorted((root / "paths").glob("*.html"))]:
+        reader = Links()
+        reader.feed(file.read_text())
+        reader.close()
+        pages[file.resolve()] = reader
+    count = 0
+    for file, page in pages.items():
+        for ref in page.links:
+            url = urlsplit(ref)
+            if url.scheme == "https":
+                continue
+            check(not url.scheme and not url.netloc, file, ref)
+            dest = (file.parent / unquote(url.path)).resolve() if url.path else file
+            if reserve and dest in (root / "manifest.json", root / "SHA256SUMS"):
+                continue
+            check(dest.is_relative_to(root) and dest.is_file(), file, ref)
+            if url.fragment:
+                check(dest in pages and unquote(url.fragment) in pages[dest].targets, file, ref)
+            count += 1
+    print(len(pages), "pages,", count, "local links checked")
+
+
+def table(root, name):
+    with (root / "tables" / (name + ".csv")).open() as f:
+        yield from csv.DictReader(f)
+
+
+def validate(root):
+    rows = list(table(root, "ledger"))
+    recorded = {r["run"] for r in rows}
+    check(len(recorded) == len(rows), "duplicate run id")
+    paths = {p.name for area in ("runs", "launch", "prior/runs", "calibration", "pilots")
+             for p in (root / area).glob("ab1-*")}
+    check(paths == recorded, "unrecorded or missing run", paths ^ recorded)
+    ids = {r["run"] for r in rows if r["area"] in ("runs", "prior/runs")}
+    cases = list(table(root, "groups"))
+    scored = {r["run"] for r in cases} | {r["run"] for r in table(root, "other")}
+    check(ids == scored, "missing run or calibration entered estimates", ids ^ scored)
+    crew = list(table(root, "members"))
+    moves = list(table(root, "departures"))
+    check(sum(int(x["n"]) for x in cases) == len(crew), "original roster")
+    check(sum(int(x["admitted"]) for x in crew) == len(moves), "movement requests")
+    for a, b in (("admits", "admits"), ("cut", "activeCut")):
+        check(sum(int(x[a]) for x in crew) == sum(int(x[b]) for x in moves), a, "different actor and event totals")
+    check(sum(int(r["starts"]) for r in crew) == sum(r["first"] != "na" for r in moves), "first issues")
+    check(sum(int(r["strict"] or 0) for r in crew) == sum(r["firstScreen"] != "na" for r in moves), "first screens")
+    check(sum(int(x["decisions"]) for x in crew) == sum(1 for _ in table(root, "choices")), "choice total")
+    covered = set()
+    for file in (root / "comparisons/final").glob("*.json"):
+        doc = json.loads(file.read_text())
+        check(all(not r["excluded"] and r["health"] == "ok" for r in doc["runs"]), file)
+        for result in doc["comparisons"]:
+            covered.update(result["runs"])
+    expected = {r["run"] for r in rows if r["run"] in ids and r["base"] != r["head"]}
+    check(covered == expected, "missing analyzer review", covered ^ expected)
+    return dict(comparisons=dict(Counter(r["area"] for r in rows)),
+                measured_worker_pairs=sum(int(r["assignments"]) for r in rows if r["run"] in ids),
+                scored_groups=len(cases), scored_members=len(crew), requests=len(moves))
+
+
+def files(root):
+    for p in sorted(root.rglob("*")):
+        check(not p.is_symlink(), p, "symlink")
+        if p.is_file() and p not in (root / "manifest.json", root / "SHA256SUMS"):
+            yield p
+
+
+def snapshot(root):
+    return {p.relative_to(root).as_posix(): dict(bytes=p.stat().st_size, sha256=runner.artifacts.file_digest(p))
+            for p in files(root)}
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("directory", type=Path)
+    p.add_argument("--create", action="store_true", help="only for a complete, unsealed archive")
+    args = p.parse_args()
+    root = args.directory.resolve()
+    info = root / "manifest.json"
+    sums = root / "SHA256SUMS"
+    navigation(root, reserve=args.create)
+    totals = validate(root)
+    recorded = snapshot(root)
+    pins = json.loads((HERE / "pins.json").read_text())
+    if args.create:
+        check(not info.exists() and not sums.exists(), "archive is already sealed")
+        check(not subprocess.check_output(["git", "status", "--porcelain", "-uall"], cwd=run.ROOT), "dirty research tree")
+        revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, cwd=run.ROOT).strip()
+        document = dict(research=revision, baseline=run.BASE, historical=run.STUDY, revisions=run.PINS,
+                        digests=pins, totals=totals, files=recorded)
+        with info.open("x") as f:
+            json.dump(document, f, indent=2, sort_keys=True)
+            f.write("\n")
+        with sums.open("x") as f:
+            for name, desc in recorded.items():
+                f.write(desc["sha256"] + "  " + name + "\n")
+            f.write(runner.artifacts.file_digest(info) + "  manifest.json\n")
+    data = json.loads(info.read_text())
+    check(data["files"] == recorded and data["totals"] == totals, "archive or summary changed")
+    check(data["digests"] == pins and data["revisions"] == run.PINS, "wrong probe revision")
+    check(sums.read_text().splitlines() == [r["sha256"] + "  " + k for k, r in recorded.items()] +
+          [runner.artifacts.file_digest(info) + "  manifest.json"], "checksum ledger")
+    print(len(recorded) + 1, "file hashes,", data["research"], totals)
+
+
+if __name__ == "__main__":
+    main()
