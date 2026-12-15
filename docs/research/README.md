@@ -29,6 +29,7 @@ The initial v1.25 series is complete. Each report opens with its findings and li
 | [Cover movement under fire](cover_freeze.md) | What holds a stationary soldier after a move is issued, and what gets them moving? | Unloaded engine, `5354485`, `c4c1926` and [confirmation on `7ac4152`](cover_freeze.md#confirmation-on-the-playtested-build) | Complete |
 | [Movement authority](movement_authority.md) | What can the local owner detect, interrupt and safely return to? | Unloaded engine, v1.26 `9ad144b` and launch candidate `23b407c` | Complete |
 | [Animation queues](animation_queue.md) | Can pending animation or playback distinguish movement pauses from ordinary travel? | Unloaded engine and `7ac4152` on harness `5354485` | Complete |
+| [Formation paths](formation_path.md) | Does an intermediate stop follow the formation destination when only the leader placement changes? | `7ac4152` on harness `5354485` | Complete |
 
 These studies use different gameplay baselines. Keep the original engine replays pinned. Record the report and probe revision separately from the build being observed.
 
