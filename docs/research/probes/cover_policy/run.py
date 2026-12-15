@@ -45,6 +45,7 @@ PINS = {
     "FG": "ff00344598db50afdaaafc9422bdd91d3eb6a163",
     "FG8": "701317893cc459d93b9571fb610262ea84384029",
     "FP": "cd585c3fec64b2ed07b1c425af59189b0ad94db3",
+    "L": "5bc57eef902e05671097ed53a76cbd3b41f6f701",
 }
 PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
 
