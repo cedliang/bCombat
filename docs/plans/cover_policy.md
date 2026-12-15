@@ -167,6 +167,7 @@ The [launcher](../research/probes/cover_policy/run.py) resolves full revisions. 
 | Pair | `cc3d578` | Confirmed peer and both launch changes with L2 |
 | Turn / Turn2 | `d4a7cb1` / `ddf69b6` | Pair with one fresh comparison after a confirmed edit. Identical addon. Run the new test last in Turn2 |
 | NoWait / OrdinaryHop | `fcee074` / `6b3029e` | Pair gameplay without the wait, or with the original hop choice. Both use the baseline harness |
+| Link | `506f571` | Allow the current claim of a promoted partner to carry one reciprocal relationship in a pair |
 
 ### Qualification notes
 
