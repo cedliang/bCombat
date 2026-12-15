@@ -10,8 +10,12 @@
 - Giving all coincident self-led AI moves editable precedence also loses equal points on solos, mission changes in membership and promoted followers. The narrow policy tests a named direct peer on a live movement. Subsequent detours can still replay a point when the first claim has ended. The later-opportunity tests address this separately.
 - For a genuine objective edit, a second utility comparison appears feasible only with evidence that the original order survived the veto and the engine actually replanned to the new destination. Earlier, more permissive versions lost genuine replacement orders. Retain those cases and their controls.
 
+## A failed reciprocal experiment
+
+**Do not adopt Link or Linked.** The partner could carry the relationship during a second detour. Of 27 matched uninterrupted opportunities, it kept 27 vs zero turns on Pair, with all three new screens in 22 vs zero. But the partner could temporarily leave the group while the original leader received a matching private order. On a new opportunity at the moment of rejoining, the earlier relationship overrode that order. Link kept one of eight vs seven on Pair. [The records](../plans/cover_policy.md#a-real-order-bypasses-the-reciprocal-record) include the failed assignments and the engine probe.
+
 ## Resume
 
 The host archive is `/home/ced/Projects/bCombat/tmp/cover_policy_research`. Use the exact [launch commands](probes/cover_policy/README.md#new-measurements) and the corresponding receipt in `commands/`. Current measurements use the clean `cfe2799` harness except for full qualification from each candidate checkout. Keep original directories and exclusions intact.
 
-The last complete historical control passed ten one-shard runs on B. Pair and Turn2 have each missed a different hop requirement in one of ten focused runs. Compare the original RPTs with the sharded and full results. Finish the reciprocal relationship check, movement and order comparisons, headless transfers, live patrols and full behavioral reviews before recommending a human comparison. The [plan](../plans/cover_policy.md#interpreting-the-implementation-pins) identifies the builds.
+The B reference controls passed ten one-shard repeats. Pair and Turn2 passed their complete suites and ten repeats each on two shards. Earlier method failures remain in the comparison. Check the native departure version on both the rejoin frame and later opportunity, then the independent edits, transfers, live patrols and full benchmark reviews. The [plan](../plans/cover_policy.md#interpreting-the-implementation-pins) identifies the builds.

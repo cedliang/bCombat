@@ -168,6 +168,8 @@ The [launcher](../research/probes/cover_policy/run.py) resolves full revisions. 
 | Turn / Turn2 | `d4a7cb1` / `ddf69b6` | Pair with one fresh comparison after a confirmed edit. Identical addon. Run the new test last in Turn2 |
 | NoWait / OrdinaryHop | `fcee074` / `6b3029e` | Pair gameplay without the wait, or with the original hop choice. Both use the baseline harness |
 | Link | `506f571` | Allow the current claim of a promoted partner to carry one reciprocal relationship in a pair |
+| Linked | `58118df` | Same Link addon with regression and player notes. Both are rejected after the same-pass rejoin test |
+| Bound | `fa229cc` | Clear the named relationship at the actual group departure |
 
 ### Qualification notes
 
@@ -428,3 +430,12 @@ Use the engine's group departure signal if it arrives in time. The seeded 2.22 L
 In `checks/membership/first`, four independent clean B exports observed all 24 `UnitLeft` events synchronously before `joinSilent` returned. Each passed [old group, departing unit]. During that callback the unit was still local but **absent** from the group's roster. No duplicates or delayed arrivals. This included three changes within the same frame per worker and movement of the leader. These are measured facts for this server, unit type and mission operation.
 
 **Bound.** Only when a peer has actually been recorded, use one additional local `UnitLeft` listener per group alongside its existing command listener. Examine the departing actor explicitly as well as current members. Remove the relationship if the holder, named peer or nominal leader leaves that very group. Do not change a route, release a STOP, end an unrelated action or infer private intent. A departure can cost a later shared turn. Require removal of the extra handler on last local loss and preservation while another member still needs it. Check the subject leaving and the holder leaving, a still pending confirmation, removal through a same-frame round trip and the exact original point that Link lost. Keep the unmodified first-issue and ownership checks. Test the fixed version against Link on the failure and against Pair for useful protection.
+
+### Predecessor timing and physical controls
+
+
+The two-shard diagnostic used fresh exports of the same three revisions. B and Pair passed all ten repetitions. Turn2 failed one. In `checks/issue_Turn2/paired`, dedicated repetition 10, the hop in the changed-order lane reached the unscheduled return in frame 207 at age 0.033 s and displacement 1.01043 m. That exceeds the 0.65 m fresh-plan bound. The actual hop result was stale plan. Fallback then declined on changed alignment. No stride or point replay followed. Progress on the changed order was 69.18 m against 61.59 m for its untouched twin. In Pair repetition 5 on the HC the deliberately blocked fallback lane also observed a stale plan at 0.081 s and 1.01051 m, followed by the intended walk check and 67.45 m on the later route. The observer adds instructions. This demonstrates a mechanism without attributing every earlier miss to it. No proposed change to the hop staleness rule or test.
+
+All three copies of the **same** two-trip challenge failed on `91b9116`, the Pair addon without the reciprocal record. The route leaders made 32.10–37.79 m of approach but still had the **old** plan. The other soldiers had the new turn. This explains why the test requires the actual current destination as well as distance. The reciprocal version passed that exercise but failed the more demanding group change. It remains rejected.
+
+The additional uninstrumented **two-shard** sets passed all ten on both Pair and Turn2. Across one-shard, two-shard and automatic qualification sets each had 2,160 actor and control pairs with the later obligation, roster and cleanup checks met. The hop-method failures in their respective prior sets remain. See `qualification.csv`, `lanes.csv` and `hop_diagnostic.csv`. Do not count monitored and unmonitored repetitions as the same workload.
