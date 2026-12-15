@@ -565,10 +565,26 @@ _pendingUnit setVariable ["bcombat_move_to_cover_checktime",1234];
 [[{ _pendingUnit getVariable ["BCT_coverPaused", false] }, 4, 0.05] call BCT_waitUntil, "cover probe paused before issue"] call BCT_assertTrue;
 private _pendingHandle = (_pendingUnit getVariable ["bcombat_task", []]) param [0, scriptNull];
 [[_pendingUnit, "move"] call bcombat_fnc_owner_holds, "pending cover has no travel claim"] call BCT_assertFalse;
+// The last unit can leave this machine before its group. Cover can
+// now be watching the group even before claiming movement.
+[count units _pendingGroup,1,"single original recipient"] call BCT_assertEqual;
+[_pendingGroup] call bcombat_fnc_owner_watch_group;
+private _watch = _pendingGroup getVariable ["bcombat_owner_watch",-1];
+[_watch >= 0,"watching the original local group"] call BCT_assertTrue;
+[_pendingGroup] call bcombat_fnc_owner_unwatch_group;
+[_pendingGroup getVariable ["bcombat_owner_watch",-1],_watch,"still local, still watching"] call BCT_assertEqual;
+private _departure = _pendingUnit addEventHandler ["Local",{
+	params ["_u","_here"];
+	private _g = group _u;
+	diag_log format ["[BCOMBAT_TEST] INFO solo transfer here %1, unit %2 group %3 local members %4 watcher %5 frame %6",
+		_here,local _u,local _g,{local _x} count units _g,_g getVariable ["bcombat_owner_watch",-1],diag_frameNo];
+}];
 [_pendingGroup setGroupOwner _hcOwner, "transfer pending cover to HC1"] call BCT_assertTrue;
 [(group _untouched) setGroupOwner _hcOwner, "transfer control to HC1"] call BCT_assertTrue;
 [[{ !local _pendingUnit && { owner _pendingUnit == _hcOwner } && { scriptDone _pendingHandle } }, 30, 0.05] call BCT_waitUntil, "old pending script ended on transfer"] call BCT_assertTrue;
 call BCT_endCoverLaunch;
+[[{ !local _pendingGroup && { isNil { _pendingGroup getVariable "bcombat_owner_watch" } } },4,0.05] call BCT_waitUntil,
+	"old owner must drop the single member group watcher"] call BCT_assertTrue;
 [_pendingGroup getVariable ["bcombat_cover_blacklist", []], [], "reservation cleared on transfer"] call BCT_assertEqual;
 {
 	[isNil { _pendingUnit getVariable _x }, "server cleared " + _x] call BCT_assertTrue;
@@ -623,6 +639,32 @@ _pendingUnit removeEventHandler ["Local", _gainProbe];
 [_pendingUnit getVariable ["bcombat_move_to_cover_checktime",-1],1234,"round trip kept the prior local stamp only"] call BCT_assertEqual;
 [isNil { _pendingUnit getVariable "bcombat_task" }, "no task revived on return"] call BCT_assertTrue;
 [toUpper unitPos _pendingUnit, "AUTO", "no pending travel posture after round trip"] call BCT_assertEqual;
+_pendingUnit removeEventHandler ["Local",_departure];
+[[{ local _pendingGroup },5] call BCT_waitUntil,"group back on server"] call BCT_assertTrue;
+BCT_commandGroup = _pendingGroup;
+BCT_commandSeen = 0;
+BCT_commandExpected = 0;
+private _witness = _pendingGroup addEventHandler ["CommandChanged", {
+	if ((_this param [1,""]) == "MOVE") then { BCT_commandExpected = BCT_commandExpected + 1; };
+}];
+BCT_priorListener = bcombat_fnc_owner_on_command_changed;
+bcombat_fnc_owner_on_command_changed = {
+	if ((_this select 0) == BCT_commandGroup && { (_this param [1,""]) == "MOVE" }) then {
+		BCT_commandSeen = BCT_commandSeen + 1;
+	};
+	_this call BCT_priorListener
+};
+[_pendingGroup] call bcombat_fnc_owner_watch_group;
+_pendingUnit doMove ((getPosATL _pendingUnit) vectorAdd [0,100,0]);
+[[{ BCT_commandSeen > 0 },4] call BCT_waitUntil,"fresh server watcher observes the next Move"] call BCT_assertTrue;
+sleep 0.2;
+[BCT_commandSeen,BCT_commandExpected,"one listener call for each Move after returning to server"] call BCT_assertEqual;
+_pendingGroup removeEventHandler ["CommandChanged",_witness];
+BCT_commandExpected = nil;
+bcombat_fnc_owner_on_command_changed = BCT_priorListener;
+BCT_commandGroup = nil;
+BCT_commandSeen = nil;
+BCT_priorListener = nil;
 [[_pendingUnit, _pendingGroup, _untouched]] call BCT_cleanup;
 
 // Ownership: a cover move and a cover hold handed to HC1 mid-way. The departing machine must drop its owner record
@@ -671,6 +713,12 @@ private _pendingCover = [];
 		private _cmdBefore = currentCommand _cSub;
 		private _tTransfer = time;
 		private _phaseAtFlip = false;
+		if (_phase == "holding") then {
+			private _id = _cGrp getVariable ["bcombat_owner_watch",-1];
+			[_id >= 0,"two local members share a watcher"] call BCT_assertTrue;
+			[_cGrp,_cSub] call bcombat_fnc_owner_unwatch_group;
+			[_cGrp getVariable ["bcombat_owner_watch",-1],_id,"preserve a remaining local member's watcher"] call BCT_assertEqual;
+		};
 		[_cGrp setGroupOwner _hcOwner, format ["cover %1: setGroupOwner to HC1 should return true", _phase]] call BCT_assertTrue;
 		private _onHc = [{
 			if (local _cSub) then {
