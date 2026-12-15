@@ -21,6 +21,14 @@ Compare the same encounter window across variants. Record time with actual prote
 
 The 4 Hz study can narrow the cases. It cannot establish continuous personal observation, brief peeks or partial body protection. Compare two nearby stops at the same wall and a controlled change in the contact. Record actual landing, posture, fresh information and response. Inspect the [existing engagement evaluation](../../addons/main/lib/cover.sqf#L985) and [initiative choices](../../addons/main/lib/initiative.sqf#L199) before considering any controller changes.
 
+### Could a small adjustment restore participation?
+
+The existing [posture change](../../addons/main/lib/task.sqf#L341) works vertically. The [initiative search](../../addons/main/lib/cover.sqf#L1151) starts 1.5 m away, the [walk](../../addons/main/lib/task.sqf#L2292) stops within 0.8 m and [Direct Cover Hops](../../addons/main/lib/hop.sqf#L18) have a 1.5 m minimum. A soldier just short of a useful view may need much less movement.
+
+**Configuration evidence only.** HEMTT extraction and derapification of `config\sdr\config.bin` from the seeded `addons/anims_f.pbo` (config SHA-256 `0ab08c3770df227bcdf4485ca5b544bc14464d3bad9b27ddccd1f7f3516d970e`) shows `AdjustL` and `AdjustR` in both `RifleStandActions` and `RifleKneelActions`. The corresponding stationary states have distinct collision shapes, transitions in and out, and adjusted walking actions. The [player controls](https://community.bohemia.net/wiki/Arma_3%3A_Field_Manual_-_Infantry_Controls) distinguish lateral adjustment from leaning. [getLeaning](https://wiki.arma3.io/commands/getLeaning.html) alone cannot certify that an adjustment changed the AI's view.
+
+**Unassigned feasibility check.** Start with the native action on an AI at rest, both sides, standing and kneeling, with a neutral control. Check the actual pose, eye displacement relative to the feet, drift, return and interruption by an order. If it works, test genuine personal observation at a marginal obstruction and at one too deep to see past. Keep observer truth separate. Compare a small animated step only if needed. Do not commit a gameplay feature on appearance alone. An in-place option belongs in the stance decision. A real step requires movement authority and cleanup. Neither warrants a parallel peek loop.
+
 ## What soldiers gained by slowing down
 
 **Maintainer guidance.** Slower progress under fire can be a good outcome. Reaching protection warrants time away from the route. A soldier stuck in the open has gained nothing. Reaching shelter and then spending the rest of the encounter inactive can waste the initial gain. Judge taking shelter and staying there separately. A change from Press to cover is an opportunity to examine, with no presumption that Press was preferable.
