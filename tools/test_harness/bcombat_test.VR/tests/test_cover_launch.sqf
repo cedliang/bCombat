@@ -61,8 +61,17 @@ call compile preprocessFileLineNumbers "tests\cover_launch_helpers.sqf";
 call BCT_beginCoverLaunch;
 {
 	_x params ["_u", "_path", "_order"];
+	private _delay = _path == "ordinary" && { _order == "control" };
+	_u setVariable ["BCT_delayLaunch", _delay];
 	[[_u, _path, _order, {
 		params ["_man"];
+		if (_man getVariable ["BCT_delayLaunch", false] && { canSuspend }) then {
+			private _handle = (_man getVariable "bcombat_task") select 0;
+			sleep 1.25;
+			[[_man,objNull] call bcombat_fnc_evasive_cover,"move","pending task still owns the response after the search window"] call BCT_assertEqual;
+			[(_man getVariable "bcombat_task") select 0,_handle,"no replacement during delay"] call BCT_assertEqual;
+			_man setVariable ["BCT_delayLaunch",false];
+		};
 		[isNil { _man getVariable "bcombat_move_to_cover_checktime" }, "no charge during probe"] call BCT_assertTrue;
 	}, true] call BCT_submitCoverLaunch, format ["%1 %2 accepted", _path, _order]] call BCT_assertTrue;
 } forEach _cases;
@@ -88,6 +97,7 @@ call BCT_endCoverLaunch;
 	private _log = [_u, "moving"] call BCT_ownerEntries;
 	private _dx = (getPosATL _u select 0) - 1730;
 	private _msg = format ["%1 %2", _path, _order];
+	[_u getVariable "BCT_delayLaunch",_msg + " pending check completed"] call BCT_assertFalse;
 	diag_log format ["[BCOMBAT_TEST] INFO launch %1, east peak %2 m, final %3 m, cmd %4, travel %5", _msg, _peak toFixed 1, _dx toFixed 1, currentCommand _u, _log];
 	private _cmd = switch (_order) do { case "Move": { "MOVE" }; case "Stop": { "STOP" }; default { ["", "MOVE"] select (_path == "prior") }; };
 	[_u getVariable ["BCT_launchSeen", []], [true, ["", "too far"] select (_path in ["ordinary", "prior"]), _cmd], _msg + " scheduled intervention before issue"] call BCT_assertEqual;
