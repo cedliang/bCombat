@@ -16,6 +16,7 @@
 //            "movingTo"   cover position, from task_set until the move task's cleanup
 //            "issuedMove" destination of the doMove the task issued
 //            "routePeer"  [direct peer, group, route XY, departure frame, leader] until a later MOVE or release
+//                         Frame -2 awaits the sent destination. Frame -1 consumed the first MOVE.
 //            "routeGroup" group whose shared waypoint move the hold interrupted, if any
 //            "hold"       [anchor, destination, priorMove, holdUntil, maxHold, quiet, threat, anchorDist0,
 //                         coverWaitUntil], present exactly while cover holds the "move" claim. The first three are
@@ -253,6 +254,28 @@ bcombat_fnc_owner_unwatch_group = {
 	_grp setVariable ["bcombat_owner_watch", nil];
 };
 
+// A native MOVE can publish DoNotPlan for the first frame. The
+// relationship stays unavailable until the actual issued leg is visible.
+// Any intervening MOVE has already invalidated this claim's evidence.
+bcombat_fnc_cover_confirm_peer = {
+	params ["_actor", "_peer", "_sent"];
+	if (isNull _actor || { !local _actor }) exitWith {};
+	private _record = _actor getVariable "bcombat_owner";
+	if (isNil "_record") exitWith {};
+	private _cover = _record get "cover";
+	if !((_cover getOrDefault ["routePeer", []]) isEqualRef _peer) exitWith {};
+	private _plan = expectedDestination _actor;
+	if (alive _actor && { local group _actor } && { group _actor == (_peer select 1) }
+		&& { leader _actor == (_peer select 4) } && { currentCommand _actor == "MOVE" }
+		&& { (_plan param [1,""]) == "LEADER PLANNED" }
+		&& { (_cover getOrDefault ["issuedMove",[]]) isEqualTo _sent }
+		&& { (_plan select 0) distance2D _sent < 0.1 }) then {
+		_peer set [3,-1];
+	} else {
+		_cover deleteAt "routePeer";
+	};
+};
+
 // CommandChanged: a local soldier whose claim's last command is bCombat's STOP, and whose command is no longer
 // STOP after bCombat's own frames, has a new order. Whoever gave it owns the soldier now. The claim is released at
 // once and without commands:
@@ -279,8 +302,18 @@ bcombat_fnc_owner_on_command_changed = {
 				if (!isNil "_peer") then {
 					private _sent = _cover getOrDefault ["issuedMove", []];
 					if (diag_frameNo == (_peer select 3) + 1 && { _sent isNotEqualTo [] }
-						&& { currentCommand _x == "MOVE" } && { (expectedDestination _x select 0) distance2D _sent < 0.1 }) then {
-						_peer set [3, -1];
+						&& { currentCommand _x == "MOVE" }) then {
+						private _plan = expectedDestination _x;
+						if ((_plan select 0) distance2D _sent < 0.1) then {
+							_peer set [3, -1];
+						} else {
+							if ((_plan param [1,""]) == "DoNotPlan" && { ((_plan select 0) select [0,2]) isEqualTo [0,0] }) then {
+								_peer set [3,-2];
+								[bcombat_fnc_cover_confirm_peer, [_x,_peer,+_sent], 0.12] call CBA_fnc_waitAndExecute;
+							} else {
+								_cover deleteAt "routePeer";
+							};
+						};
 					} else {
 						_cover deleteAt "routePeer";
 					};
