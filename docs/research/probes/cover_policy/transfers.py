@@ -1,0 +1,66 @@
+"""Read every supplemental ownership trip, including unsuccessful setups and all control actors."""
+import argparse
+from collections import defaultdict
+import json
+from pathlib import Path
+import re
+
+from audit import HERE, check
+from read import dump
+from run import PINS
+
+
+def observe(path, digests):
+    lines = path.with_suffix(".log").read_text().splitlines()
+    meta, = [json.loads(x) for x in lines if x.startswith('{"build": ')]
+    arm = meta["build"]
+    check(meta["revision"] == PINS[arm] and [meta["mod"],meta["pbo"]] == digests[arm], path, "wrong addon")
+    rep = 1
+    acts = defaultdict(dict)
+    phases = {}
+    verdict = {}
+    for line in path.read_text().splitlines():
+        if line.startswith("===== REPEAT "):
+            rep = int(line.split()[2].split("/")[0])
+        if "INFO policy transfer " in line:
+            hits = re.search(r"policy transfer (\S+) s, last local peer (true|false), renewed probe (true|false)", line)
+            check(hits and rep not in phases, path, rep)
+            elapsed, peer, renewed = hits.groups()
+            phases[rep] = dict(seconds=elapsed, lastPeer=int(peer=="true"), lastRenewed=int(renewed=="true"))
+        if "INFO policy HC member " in line:
+            m = re.search(r'policy HC member (\d+) initial (.*?) turn (.*?) point (.*?) final (.*)"$', line)
+            check(m, path, line)
+            index = int(m[1])
+            check(index not in acts[rep], path, rep, index)
+            acts[rep][index] = [json.loads(t.replace('""','"')) for t in m.groups()[1:]]
+        if (m := re.search(r"\[BCOMBAT_TEST\] (FAIL|PASS|SKIP) test_hc_policy\b", line)):
+            verdict[rep] = m[1]
+    check(set(phases) == set(verdict) == set(acts) and acts, path, "missing exercise")
+    for n, phase in sorted(phases.items()):
+        crew = acts[n]
+        check(set(crew) == set(range(6 if arm == "FG" else 4)), path, n, "incomplete original roster")
+        for i, (before, turn, point, end) in sorted(crew.items()):
+            r = dict(label=path.stem, build=arm, revision=meta["revision"], mission=meta["mission"],
+                     holder=meta.get("holder","leader"), repeat=n, setup=verdict[n], **phase,
+                     actor=i, control=int(i in (2,3,5)), subject=["leader","partner","leader","partner","solo","solo"][i],
+                     free=int(before[0]), startCmd=before[1], personal=int(point[0] and point[1]>10),
+                     privatePlan=int(point[0]), privateGain=point[1], clean=int(end[0]), endCmd=end[1])
+            for sec, trial in zip(("20","62"), turn if isinstance(turn[0], list) else [turn]):
+                r["plan"+sec], r["gain"+sec], r["cmd"+sec] = int(trial[0]), trial[1], trial[2]
+                r["traveled"+sec] = int(trial[0] and trial[1]>10)
+                if len(trial) > 3:
+                    lead = (i // 2) * 2 if i < 4 else i
+                    r["roster"+sec] = int(trial[3] == trial[4] == lead)
+                    r["parent"+sec] = trial[3]
+            yield r
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("archive", type=Path)
+    ap.add_argument("tables", type=Path)
+    args = ap.parse_args()
+    mods = json.loads((HERE / "pins.json").read_text())["builds"]
+    rows = [r for p in sorted((args.archive / "checks/transfer").glob("*.rpt")) for r in observe(p, mods)]
+    dump(args.tables / "transfers.csv", rows)
+    print(len(rows), "recipients in", len({(r["label"],r["repeat"]) for r in rows}), "transfer missions")

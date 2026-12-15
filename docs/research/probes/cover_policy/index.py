@@ -11,6 +11,8 @@ from traces import page
 import run
 
 DESCRIPTIONS = {
+    "transfers": "Every HC recipient and mission obligation",
+    "signals": "Peer relationship at actual group callbacks",
     "ledger": "Command ledger, fixture and mounted hashes",
     "qualification": "Original test results by stage and repeat",
     "hop_diagnostic": "Probe, hop answer and movement at the diagnostic boundary",
@@ -101,6 +103,41 @@ def checks(d):
     return "".join(out) + "</table></div>"
 
 
+def results(d, selected):
+    # All displayed counts come directly from the same paired rows as
+    # the downloadable contrasts, including the per-worker direction.
+    fields = ("bench", "baseline", "comparison", "scenario", "subset", "metric")
+    wanted = {tuple(keys) for _, _, entries in selected for _, *keys in entries}
+    with (d / "tables/contrasts.csv").open() as f:
+        rows = {tuple(r[k] for k in fields): r for r in csv.DictReader(f)
+                if tuple(r[k] for k in fields) in wanted}
+    check(wanted == set(rows), "unknown result", wanted - set(rows))
+    html = ['<section id="results"><h2>Matched comparisons</h2>',
+            '<p>Each line uses the same assigned lanes on both builds. Gains and losses count changes in either direction. '
+            'Missions count separate pairs of workers. Several lanes share each one.</p>']
+    for title, note, entries in selected:
+        html.append(f'<h3>{escape(title)}</h3><p>{escape(note)}</p><div class="scroll"><table>'
+                    '<tr><th>Observed result</th><th>Reference</th><th>Comparison</th>'
+                    '<th>Gains</th><th>Losses</th><th>Missions</th></tr>')
+        for label, *keys in entries:
+            m = rows[tuple(keys)]
+            n, a, b = int(m["matched"]), int(m["before"]), int(m["after"])
+            check(m["statistic"] == "sum" and m["gains"] and m["losses"] and
+                  int(m["gains"]) - int(m["losses"]) == b - a and 0 <= a <= n and 0 <= b <= n,
+                  "expected paired binary contrast", keys)
+
+            def bar(arm, value):
+                return (f'<td><b>{escape(arm)}</b> &nbsp;{value} / {n}'
+                        f'<div class="track"><span style="width:{value/n*100:.2f}%"></span></div></td>')
+            detail = ' · '.join((m["bench"].removeprefix("bench_"), m["scenario"], m["subset"]))
+            html.append(f'<tr><td>{escape(label)}<br><small>{escape(detail)}</small></td>'
+                        + bar(m["baseline"], a) + bar(m["comparison"], b)
+                        + f'<td>{m["gains"]}</td><td>{m["losses"]}</td><td>{m["missions"]}</td></tr>')
+        html.append('</table></div>')
+    html.append('<p><a href="tables/contrasts.csv">All paired results, worker ranges and run orders</a></p></section>')
+    return "".join(html)
+
+
 def create(d, output):
     with (d / "tables/ledger.csv").open() as f:
         records = list(csv.DictReader(f))
@@ -111,6 +148,10 @@ def create(d, output):
     items = json.loads((d / "guide.json").read_text())
     out = [page("Cover during an editable MOVE"),
            '''<style>.links a{display:inline-block;margin:1px 14px 4px 0}
+.track{height:6px;background:#d9e4de;border-radius:3px;margin:5px 4px 3px 0;min-width:110px}
+.track span{display:block;height:100%;background:#59716b;border-radius:3px}
+#results td:nth-child(3) .track span{background:#007365}
+#results th:first-child{width:40%}#results th:nth-child(2),#results th:nth-child(3){width:17%}
 header{margin-top:12px}.lead{font-size:18px}.big{font-size:28px;display:block}
 .tag{letter-spacing:1.6px;text-transform:uppercase;color:#3c685b;font-size:12px}
 .scores{display:flex;gap:32px;flex-wrap:wrap;margin:20px 0 0}
@@ -119,7 +160,7 @@ td:first-child,td:nth-child(2){min-width:152px}.match td{padding:12px 9px}
 .match .minor{overflow-wrap:anywhere}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
 .match:nth-child(odd){background:#edf1ed}summary{overflow-wrap:anywhere}</style>
 <div class="tag">bCombat · Dedicated server · Arma 3 2.22</div>
-<nav><a href="#examples">Trace guide</a><a href="#tables">Data</a><a href="#reviews">Analyzer</a>
+<nav><a href="#results">Matched results</a><a href="#examples">Trace guide</a><a href="#tables">Data</a><a href="#reviews">Analyzer</a>
 <a href="#checks">Checks</a><a href="#runs">Run finder</a></nav>
 <header><h1>Cover during an editable MOVE</h1>''',
            f'<p class="lead">{escape(items["summary"])}</p>',
@@ -128,6 +169,7 @@ td:first-child,td:nth-child(2){min-width:152px}.match td{padding:12px 9px}
            f'<div><b class="big">{count}</b>new worker pairs</div>'
            f'<div><b class="big">{len(review)}</b>analyzer comparisons</div>'
            f'<div><b class="big">{excluded}</b>excluded runs</div></div></header>']
+    out.append(results(d, items["results"]))
     out.append('<section id="examples"><h2>Inspect both soldiers through the turn</h2><div class="grid">')
     for title, note, label, scene, rep, trial in items["examples"]:
         record, = [r for r in records if r["label"] == label]
