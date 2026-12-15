@@ -87,7 +87,7 @@ python3 tools/run_tests.py ab --base master --head . --repeat 2
 # Focus on one scenario and repeat it
 python3 tools/run_tests.py ab -k cover_hold --scenario squad_sustained_20s --repeat 3
 
-# Two refs, one benchmark, report copied somewhere durable
+# Two refs, one benchmark, convenient copies of the report and CSV only
 python3 tools/run_tests.py ab --base master --head my_branch -k evasive --report /tmp/ab.md --csv /tmp/ab.csv
 ```
 
@@ -97,6 +97,8 @@ python3 tools/run_tests.py ab --base master --head my_branch -k evasive --report
 - Output: a markdown table per benchmark (base, head, Δ = head − base) and raw rows as CSV, plus each container's log, under `.hemttout/test/ab/<run_id>/`. The command exits non-zero if any container timed out, failed a fixture assertion or logged a script error.
 - Benchmarks live in `tools/test_harness/bcombat_test.VR/bench/` and are registered in the `_bench` array of `initServer.sqf`, so the default suite never runs them. See `tools/AGENTS.md` for how to write one.
 - Live scenarios are noisy. Run an A/A comparison (same ref on both sides) to see the noise before reading a difference.
+
+After each behavioural A/B, follow the [standard behaviour review](../../../tools/benchmark_analysis.md#standard-behaviour-review). Run `python3 tools/analyze_benchmarks.py .hemttout/test/ab/<run_id>` with the ID printed by the runner. Keep `rows.csv`, `report.md` and `plan.json` together. Check exclusions and measured counts before interpreting changes. Record decisive results and variation even if they fall outside the shortlist.
 
 ## Prerequisites & One-Time Seeding
 

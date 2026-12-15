@@ -16,14 +16,16 @@
 
 | Delivery | Where to look | Next action |
 | --- | --- | --- |
-| Offline benchmark analysis | `origin/codex/benchmark_analysis` at `373f357`, starting with `tools/benchmark_analysis.md` on that branch | Delivered and [reviewed](#benchmark-review). Awaiting the maintainer's merge decision. No change to the runner or gameplay. |
+| [Benchmark artifact validation](#benchmark-artifact-validation) | The [offline analyzer](../../tools/benchmark_analysis.md#standard-behaviour-review) landed in `63fa88d` and is part of behavioural review. | Open follow-up for mixed files. Use intact run directories meanwhile. Independent of Movement Authority. |
 | [Settings audit](settings_1_26.md) | Optional snapshot of all 82 controls on `9ad144b` | Revisit player-led Halt Cover when scoping [halt decisions](../decision_roadmap.md#p4). The setting exists but normal maintenance skips player-led groups. Fixing it would change gameplay. |
 
-## Benchmark review
+## Benchmark artifact validation
 
 The coordinator reran all 32 offline tests from `373f357` and checked six historical run directories. For `attack_red_damage`, all five selected deltas matched independent CSV calculations in both the reversed A/B and the same-build A/A. The tool excluded a run with fixture failures, kept two working trees separate and showed that faster rejoining coincided with fewer measured outcomes. See the [launch note](cover_launch.md) for the separate matched-request study.
 
-**Recommendation.** Adopt the tool for reviewing intact run directories. Follow up on mixed files. In a scratch copy, pairing `report.md` and `plan.json` from `653b6343` with `rows.csv` from `cfcdbefc` passed the structural checks. The report attributed a gain of 7.90 m per soldier to a build whose original `bench_advance/advance_limited/wAdvance` difference was 26.05 m. Check displayed summaries against CSV values at the runner's precision as a consistency check, keeping calculations on raw observations. A digest recorded by the runner would provide stronger evidence for future runs.
+**Open · detect files from different runs with the same layout.** In a scratch copy, pairing `report.md` and `plan.json` from `653b6343` with `rows.csv` from `cfcdbefc` passed the structural checks. The analyzer attributed a gain of 7.90 m per soldier to a build whose original `bench_advance/advance_limited/wAdvance` difference was 26.05 m.
+
+Extend [the crossed-files test](../../tools/test_analyze_benchmarks.py) with identical keys and different values. Make the synthetic tables realistic where they currently use `999`. In [the reader](../../tools/benchmark_analysis/artifacts.py), compare the original sides and measured counts with the tables at [the runner's display precision](../../tools/run_tests.py). Exclude a mismatch before filtering and identify the offending field. Test rounding, `na`, sparse lanes and categories. Keep every estimate based on raw rows. Matching rounded tables cannot prove common origin. A future runner manifest with file digests could give stronger evidence.
 
 ## Maintaining this directory
 

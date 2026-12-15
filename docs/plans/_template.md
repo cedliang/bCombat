@@ -36,6 +36,6 @@ Identify a regression case, a controlled comparison and what to watch in play. F
 
 ## Results and handoff
 
-Summarise what actually changed, deviations and decisions. Give the tested refs, commands or scenario IDs, repeats, decisive metrics, noise and failures. Distinguish automated results, human observations and remaining checks. Include the result itself even when linking a local report.
+Summarise what actually changed, deviations and decisions. For [behavioural comparisons](../../tools/benchmark_analysis.md#standard-behaviour-review), give build and scenario revisions, commands, repeats, decisive values with measured/emitted counts, variation and exclusions. Include the result itself even when linking a local report. Distinguish automated results and failures, human observations and remaining checks.
 
 **Next action** — Last verified ref, outstanding work and how to resume. Replace this line on completion with the merge or release ref, shipped defaults and remaining limitations.

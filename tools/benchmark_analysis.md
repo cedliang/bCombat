@@ -4,15 +4,25 @@ Use [analyze_benchmarks.py](analyze_benchmarks.py) after [the A/B runner](AGENTS
 
 The analyzer needs Python 3.10+ and its sibling [benchmark_analysis](benchmark_analysis/) package. Both are portable. The tool uses the standard library, reads existing files and runs without Git, HEMTT, Docker, Arma or network access. No build checkout or worker logs are required.
 
-## Start with the question
+## Standard behaviour review
 
-Set `AB` to the directory containing the run directories. These examples use historical run names. Replace them with the names of your own artifacts.
+After each behavioural A/B, take the run ID from the runner's output. Start with the whole run. The example uses `0b2cad24` in place of your ID.
 
 ```sh
 AB=.hemttout/test/ab
-python3 tools/analyze_benchmarks.py --help
-python3 tools/analyze_benchmarks.py "$AB/0b2cad24"
+run=0b2cad24
+python3 tools/analyze_benchmarks.py "$AB/$run" --report "$AB/${run}-review.md"
 ```
+
+1. **Check what ran.** Confirm the builds, direction and scenario coverage. Read exclusions first. A successful analyzer exit can still leave no usable comparison. If a run failed before it wrote the inputs, diagnose the runner failure and record the missing evidence.
+2. **Check the intended effect and the behaviour to preserve.** Read those scenarios in the full report even if they missed the terminal shortlist. Compare related metrics, units and measured/emitted counts. Then scan the shortlist for unexpected changes elsewhere. For live differences, check repeat variation and a matching same-build A/A before drawing conclusions.
+3. **Record the decision.** Give build IDs, the checkout revision supplying the scenarios, any local changes, relevant settings, commands, repeats and decisive values on both sides. Include missing outcomes, exclusions, conflicting evidence and what still needs playtesting. Keep this summary in the plan or review so it survives the worktree.
+
+The runner saves files locally under the ignored `.hemttout/` directory. To reanalyse a run elsewhere, copy its original `<run_id>/` directory with `rows.csv`, `report.md` and `plan.json` together. The runner's `--csv` and `--report` copies omit the plan. Files from different runs with the same layout can pass validation if mixed. Keep worker logs for diagnosing failures as needed. You can regenerate the analyzer's Markdown and JSON from the three inputs.
+
+## Focus the comparison
+
+Set `AB` as above or point it to a copy of the runs. Replace the historical IDs below with your own. See `python3 tools/analyze_benchmarks.py --help` for all options.
 
 For a candidate against a release, include either comparison order. Add a same-release reference and save the detail outside the input directories.
 

@@ -70,7 +70,7 @@ Build: `hemtt check && hemtt build --no-bin` (HEMTT ≥ 1.22; PBO prefix `x\bcom
    - Tier 3: `python3 tools/run_tests.py --hc -j auto`.
 
    A run passes only with **zero RPT script errors or warnings** and `test_hc_locality` passing. Add or extend a VR test for every behaviour or invariant you touch.
-   - For a behaviour change, also compare against master with `python3 tools/run_tests.py ab --base master --head .` and add or extend a benchmark when none covers the behaviour (see `tools/AGENTS.md`).
+   - For a behaviour change, add or extend a [benchmark](tools/AGENTS.md#comparing-builds-run_testspy-ab) where coverage is missing. Run `python3 tools/run_tests.py ab --base master --head .`, then [review the run with the analyzer](tools/benchmark_analysis.md#standard-behaviour-review). Record the evidence for and against the intended outcome.
 5. **Update the record.** Keep detailed design, evidence and remaining work with the implementation plan. Leave only the current state, outcome and link in the roadmap. Update [command ownership](docs/command_ownership.md) for changed issuers or cleanup, and the README, changelog and settings descriptions for user-facing changes.
 6. **Report honestly.** Distinguish automated results, human playtest observations and open checks. See the [manual release matrix](tools/AGENTS.md#manual-release-matrix). Mark engine facts you could not confirm.
 

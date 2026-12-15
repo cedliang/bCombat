@@ -81,7 +81,7 @@ On takeover and before integration, check the first-parent history back to the l
 
 ## How to bring work back
 
-1. Read the diff and the evidence against the brief. Check what actually ran, which controls passed, missing outcomes, denominators, natural variation and whether instrumentation changed the result. A successful harness run establishes execution health. Judge gameplay separately.
+1. Read the diff and the evidence against the brief. For behaviour changes, check the [analyzer review](../tools/benchmark_analysis.md#standard-behaviour-review) for the intended effect and the controls. Check what actually ran, missing outcomes, denominators, natural variation and whether instrumentation changed the result. A successful harness run establishes execution health. Judge gameplay separately.
 2. Compare the tested base with the intended integration base. Reconcile changes in commands, ownership, settings, fixtures and assumptions. Follow the [verification workflow](../AGENTS.md#3-workflow-for-any-change) for the combined change. Record any untested modes.
 3. Give the maintainer a fixed playtest revision, representative scenes, expected observations, failure signs and a small set of debug levels on the AI owner. Preserve the tested revision while feedback comes in. When a fix changes it, explain what needs repeating.
 4. Integrate within the maintainer's authorisation. Record the actual landed revision and unresolved limits in the relevant plan or report. Update the [roadmap](decision_roadmap.md) when the project decision changes. Remove resolved work from the workpad index.
