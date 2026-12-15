@@ -77,7 +77,8 @@ def collect(tables):
         for field in ("claimAt", "first", "method", "arrival", "firstScreen", "toFirstScreen", "handedBack"):
             outcome[field] = move.get(field, "na")
         for field in ("still", "blindStill", "heldTime", "free", "traveled", "pending", "changedBy", "occupied",
-                      "reserved", "settledProbe", "inputFrame", "alreadyConfirmed", "atProbe", "replacedAt"):
+                      "reserved", "leaderOut", "partnerOut", "sameLeader", "watchOutside", "watchOnReturn",
+                      "rosterBack", "settledProbe", "inputFrame", "alreadyConfirmed", "atProbe", "replacedAt"):
             outcome[field] = lead.get(field) or "na"
         outcome.update(groupOK=group["groupOK"], membersOK=group["membersOK"], n=group["n"])
         yield outcome

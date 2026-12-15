@@ -56,7 +56,7 @@ PINS = {
     "Linked": "58118df331e2a1ccefaf7f7e8856fae1c2974757",
     "Bound": "fa229cc29378d1bca206b93dd356372e754c02d9",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
 
 
 def historical(name):
@@ -115,6 +115,25 @@ def wire(panel, mission):
             edited, observer = instrument(historical("bench_return.sqf").decode(), text, watch.read_text())
             script.write_text(edited)
             watch.write_text(observer)
+        if panel == "exchange":
+            extra = (HERE / "edges.sqf").read_text() + (HERE / "exchange.sqf").read_text()
+            script.write_text(source[:start] + EXCHANGE + source[stop:])
+            before = text.index('if (_revise && { _elapsed >= 0.45 }')
+            after = text.index('if (_inherit) then {', before)
+            text = text[:before] + (HERE / "exchange_clock.sqf").read_text() + text[after:]
+            for old, new in (
+                ('call CR_watch;', 'call CR_watch;\n' + extra),
+                ('private _personal = _role in [',
+                 'private _personal = _role in ["assignAway","assignOffset","assignBack","partnerPoint",'),
+                ('_personal || _role in [','_personal || _role in ["teamBack",'),
+                ('["privateNow","teamNow","earlyTeam","earlyPersonal"]',
+                 '["assignAway","partnerPoint","assignBack","teamBack","privateNow","teamNow","earlyTeam","earlyPersonal"]'),
+                ('["cross","lateMove"]','["assignOffset","cross","lateMove"]'),
+            ):
+                if text.count(old) != 1:
+                    raise ValueError(old)
+                text = text.replace(old, new)
+            field.write_text(text)
         if panel == "closing":
             extra = (HERE / "closing.sqf").read_text()
             script.write_text(source[:start] + extra + CLOSING + source[stop:])
@@ -253,6 +272,12 @@ CHECKPOINT = '''if (_elapsed >= _edit + 20 && { !("twenty" in _st) }) then {
 FIELD = '''private _scenarios = [
     ["battle", 87, 9, ["live","live","live","live","live","live","live","live","live"]],
     ["column", 87, 4, ["patrol","patrol","patrol","patrol"]]
+];
+'''
+
+EXCHANGE = '''private _scenarios = [
+    ["revision", 62, 9, ["edit","partner","leader","assignAway","assignOffset","assignBack","partnerPoint","teamBack","appoint"]],
+    ["recheck", 62, 9, ["edit","partner","leader","assignAway","assignOffset","assignBack","partnerPoint","teamBack","appoint"]]
 ];
 '''
 

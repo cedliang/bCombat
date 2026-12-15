@@ -243,6 +243,10 @@
       "panel": "stock",
       "source": "00825d6c137aeef9ccaf21e67e1386b68367e2ee"
     },
+    "a62cfcb8987233a79d24cff1be332d63ba973cc62f4fb2172de99834f5882536": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "exchange"
+    },
     "a9f6d70e7861afe521a66f601bf335d2716752cf5ef998fddedb9969976a7f59": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "stock",

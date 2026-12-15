@@ -180,6 +180,8 @@ def explain(kind, d):
         return ("admitted" if d[2] else "unchanged") + (" over " + d[3] if d[3] else "")
     if kind == "command":
         return "group event · " + d[0]
+    if kind in ("exchangeOut", "exchangeBack"):
+        return (f"{kind} · original group L {d[0]}, P {d[1]} · same leader {d[2]} · pending watch {d[3]}")
     if kind == "gapInput":
         return f"mission input · {d[0]} · {d[1]} frames after the veto · already confirmed {d[2]}"
     if kind == "replace":

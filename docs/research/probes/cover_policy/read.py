@@ -177,6 +177,12 @@ def history(seq, who, old, start, focus, edit, at_edit, goals, all_last, pre_goa
                     lullAt=delta(lull, start), editAt=delta(edit, start),
                     freeAtLull=int(free), clearAtEdit=int(one(seq, "edit")[1][1]))
         if idx == 0:
+            if who["bench"] == "bench_exchange":
+                out, left = one(seq, "exchangeOut")
+                back, joined = one(seq, "exchangeBack")
+                check(out <= back, who, "exchange")
+                info.update(leaderOut=int(not left[0]), partnerOut=int(not left[1]), sameLeader=int(left[2]),
+                            watchOutside=int(left[3]), watchOnReturn=int(joined[3]), rosterBack=int(all(joined[:3])))
             if who["bench"] == "bench_handoff":
                 boundary = one(seq, "boundary")[0]
                 intervention, (role, frames, confirmed, _) = one(seq, "gapInput")
