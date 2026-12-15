@@ -43,6 +43,7 @@ EXCLUDED = {
     "rivals_BG": "Early command-replacement diagnostic.",
     "town_BB": "One overlong roster entry truncated. Superseded by block logging.",
     "borrow_BW": "Endpoint and recorded displacement differ by 0.78 m on one soldier.",
+    "main_DEHB": "Original observer. Worker 4, overlap lane 3 recorded 44.9521 m but endpoint gain is 45.735 m.",
 }
 
 
