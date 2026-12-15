@@ -1,5 +1,7 @@
-// One trial pairs a real dispatch and an untouched group. Edit on return
-// from the scheduled route probe, then turn again after the normal release.
+// Fixed spots pair a real dispatch and an untouched group. Edit on return
+// from the scheduled route probe or independently on the next frame, then
+// turn again. The shelter panel instead measures the actual incoming choice.
+// A logged start can end before the first animated stride.
 // "sameTeam" and "split" intentionally challenge a limit of the observations.
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
 call compile preprocessFileLineNumbers "tests\cover_launch_helpers.sqf";
@@ -25,6 +27,9 @@ private _scenarios = [
 		private _row = _x;
 		private _metrics = ["case","first","approach","delay","offset","gain","controlGain"] apply { [_x, _row get _x] };
 		_metrics append (["started","arrived","replay","control","obeyed","roster","clean"] apply { [_x, parseNumber (_row get _x)] });
+		_metrics pushBack ["alignment", parseNumber ((_row get "refusal") == "waypoint alignment changed")];
+		_metrics pushBack ["orderChanged", parseNumber ((_row get "refusal") == "new order before launch")];
+		_metrics pushBack ["pendingAfterVeto", parseNumber (!(_row get "started") && { !(_row get "early") })];
 		_metrics pushBack ["matches", parseNumber ((_row get "control") && { _row get "obeyed" } && { _row get "roster" })];
 		[_scenario, _forEachIndex, _metrics] call BCB_emit;
 	} forEach _results;
