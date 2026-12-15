@@ -54,6 +54,7 @@ PINS = {
     "OrdinaryHop": "6b3029eb4863066b761f9192d8def257ecd14f33",
     "Link": "506f5713c6daabee4929a70baaf34a8e8e210576",
     "Linked": "58118df331e2a1ccefaf7f7e8856fae1c2974757",
+    "Bound": "fa229cc29378d1bca206b93dd356372e754c02d9",
 }
 PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
 
