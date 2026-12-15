@@ -415,6 +415,9 @@ def episode(key, r, team, tables):
             overrides = [(t, tick) for t, tick, e, d in seq[mark+1:hi] if e == "command" and d[0] == "MOVE"]
             moves = [d for t, d in of(seq, "issue") if d[1] >= later]
             path = math.dist(moves[0][2][:2], moves[0][3][:2]) if moves else "na"
+            first_safe = observed and u["strict"] and u["tStrict"] + 1 <= first
+            result.update(firstProtected=int(bool(first_safe)), nextProtectedOrder=int(group and u["atGoal"]),
+                          allThree=int(bool(first_safe and p["strict"] and u["atGoal"] and group)))
             result.update(inputFrame=frame, namedAtReturn=int(returned[5]), namedAtChoice=int(now[5]),
                           returnPending=int(returned[6] == -2), choicePending=int(now[6] == -2),
                           commandsBetween=" / ".join(interval), movesBetween=interval.count("MOVE"),

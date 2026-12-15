@@ -30,6 +30,15 @@ def prepare(arm, root, holder, fps):
     study = mission / "tests" / (test + ".sqf")
     holder_option = "true" if holder != "leader" else "false"
     script = (HERE / "transfer.sqf").read_text()
+    if holder == "reciprocal":
+        # Apply the fixture's matched leader caps only after the first
+        # actual return, so both actors were free to reach their holds.
+        cue = '[[_holder,["ordinary","whole"]'
+        pause = 'if (_subordinate) then {\n\t{ _x forceSpeed 0; } forEach [_leader,_control];\n};'
+        release = '["holding"] call _status;'
+        check(all(script.count(token) == 1 for token in (pause, cue, release)), "transfer phase changed")
+        before, after = (HERE / "reciprocal.sqf").read_text().split("// Return\n")
+        script = script.replace(pause, "").replace(cue, before + cue).replace(release, after + release)
     if holder == "hop":
         # The ordinary native leg can discard peer evidence before
         # arrival. Require physical progress during this alternative.
@@ -68,7 +77,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", choices=sorted(run.PINS))
     parser.add_argument("--fps", type=int, choices=[50, 1000], default=1000)
-    parser.add_argument("--holder", choices=["leader", "follower", "hop"], default="follower")
+    parser.add_argument("--holder", choices=["leader", "follower", "hop", "reciprocal"], default="follower")
     parser.add_argument("--prepare", action="store_true")
     parser.add_argument("--repeat", default=1, type=int)
     parser.add_argument("--log", type=Path)
