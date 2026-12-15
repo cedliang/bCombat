@@ -377,12 +377,12 @@ bcombat_fnc_cover_hold = {
 };
 
 // task_set accepted a cover move. _trigger is kept for the decision log, and _haltEpoch (-1 for none) when the halt
-// posture asked for it.
+// posture asked for it. A pending task from a STOP might still yield before issue.
 bcombat_fnc_cover_begin = {
-	params ["_unit", "_pos", ["_trigger", "direct"], ["_haltEpoch", -1]];
+	params ["_unit", "_pos", ["_trigger", "direct"], ["_haltEpoch", -1], ["_fromStop", false]];
 
 	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
-	if ("hold" in _cover) then {
+	if (_fromStop) then {
 		private _policy = createHashMap;
 		{ if (_x in _cover) then { _policy set [_x, _cover get _x]; }; } forEach ["trigger", "contactGroup", "halt"];
 		_cover set ["heldPolicy", _policy];

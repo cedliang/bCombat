@@ -296,7 +296,7 @@ bcombat_fnc_task_set = {
 		_args = [_cover, _args param [1, objNull], _args param [2, "direct"], _args param [3, -1],
 			[_unit] call bcombat_fnc_order_snapshot, [_unit] call bcombat_fnc_cover_owns_stop];
 		private _coverPos = _cover select 0;
-		[_unit, _coverPos, _args param [2, "direct"], _args param [3, -1]] call bcombat_fnc_cover_begin;
+		[_unit, _coverPos, _args select 2, _args select 3, _args select 5] call bcombat_fnc_cover_begin;
 		private _meta = _cover param [3, createHashMap];
 		private _kind = if (_meta isEqualType createHashMap) then {
 			trim format [
