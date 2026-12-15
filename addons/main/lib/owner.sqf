@@ -261,6 +261,10 @@ bcombat_fnc_owner_on_command_changed = {
 	params ["_grp"];
 
 	{
+		if (local _x && { (_x getVariable ["bcombat_cover_replan", []]) param [5, false] }) then {
+			_x setVariable ["bcombat_cover_replan", nil];
+			[_x, "cover", "abandoned", "none", "command change after replan"] call bcombat_fnc_owner_log;
+		};
 		if (local _x && { !isNil { _x getVariable "bcombat_cover_retry" } } && { !([_x] call bcombat_fnc_in_engine_attack) }) then {
 			_x setVariable ["bcombat_cover_retry", nil];
 		};

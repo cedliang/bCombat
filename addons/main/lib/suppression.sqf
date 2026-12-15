@@ -293,7 +293,8 @@ bcombat_fnc_cover_dispatch = {
 	// A fresh comparison cannot arm itself again. Only the opening pass
 	// can supply its actual window, with no synthetic event or timer change.
 	private _offer = [];
-	if (_trigger == "incoming fire" && { (_s get "order") == "MOVE" }) then {
+	if (_trigger == "incoming fire" && { (_s getOrDefault ["order", ""]) == "MOVE" }
+		&& { count formationMembers _unit >= 2 }) then {
 		private _window = _unit getVariable ["bcombat_bullet_last_window", []];
 		if ((_window param [0, -1]) == time && { (_window select 1) == _shooter }) then {
 			private _sight = (_s getOrDefault ["evidence", []]) param [1, []];

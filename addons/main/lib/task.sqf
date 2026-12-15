@@ -1544,14 +1544,13 @@ bcombat_fnc_cover_replan = {
 	params ["_unit", "_token"];
 	if (isNull _unit || { !local _unit } || { !((_unit getVariable ["bcombat_cover_replan", []]) isEqualRef _token) }) exitWith {};
 	_unit setVariable ["bcombat_cover_replan", nil];
-	_token params ["_window", "_group", "_leader", "_goal", "_saw"];
+	_token params ["_window", "_group", "_leader", "_goal", "_saw", "_confirmed"];
 	_window params ["_at", "_enemy", "_pass"];
 	if !(
-		time > _at + 1 && { time < _at + 1.4 }
+		time < _at + 1.4
 		&& { (_unit getVariable ["bcombat_bullet_last_window", []]) isEqualRef _window }
 		&& { (_unit getVariable ["bcombat_suppression_time", -1]) == _at }
 		&& { (_unit getVariable ["bcombat_suppression_level", 0]) > 0 }
-		&& { time - (_unit getVariable ["bcombat_move_to_cover_checktime", 0]) > 1 }
 		&& { group _unit == _group } && { local _group } && { leader _unit == _leader }
 		&& { [_unit] call bcombat_fnc_is_ai_unit } && { [_unit] call bcombat_fnc_is_in_detail_range }
 		&& { currentCommand _unit == "MOVE" } && { [_unit] call bcombat_fnc_can_move_to_cover }
@@ -1561,7 +1560,19 @@ bcombat_fnc_cover_replan = {
 		&& { [_unit, _enemy] call bcombat_fnc_fresh_contact }
 	) exitWith {};
 	private _now = [_unit, expectedDestination _unit] call bcombat_fnc_cover_waypoint_alignment;
-	if !(_now param [2, false] && { (_now select 0) distance2D _goal < 0.1 }) exitWith {};
+	if !(_now param [1, false] && { count formationMembers _unit >= 2 }
+		&& { (_now select 0) distance2D _goal < 0.1 }) exitWith {};
+
+	// Verify the new shared plan once, on the next frame. The group event
+	// names no actor. Any further command change withdraws this opportunity.
+	if (!_confirmed) exitWith {
+		if (time - _at >= 1) exitWith {};
+		[_group] call bcombat_fnc_owner_watch_group;
+		_token set [5, true];
+		_unit setVariable ["bcombat_cover_replan", _token];
+		[bcombat_fnc_cover_replan, [_unit, _token], _at + 1.03 - time] call CBA_fnc_waitAndExecute;
+	};
+	if (time - _at <= 1 || { time - (_unit getVariable ["bcombat_move_to_cover_checktime", 0]) <= 1 }) exitWith {};
 
 	// Only an originally sighted contact can still offer smoke. Require a
 	// current personal fix and visibility before entering the usual comparison.
@@ -1591,10 +1602,10 @@ bcombat_fnc_cover_replan_schedule = {
 	if (_type != "MOVE" || { _goal distance2D (_alignment select 0) < 0.1 }) exitWith {};
 	private _now = [_unit, expectedDestination _unit, _wp] call bcombat_fnc_cover_waypoint_alignment;
 	if (_now isEqualTo [] || { !(_now select 1) && { (_now select 0) isNotEqualTo (_alignment select 0) } }) exitWith {};
-	private _token = [_window, _group, _leader, _goal, _saw];
+	private _token = [_window, _group, _leader, _goal, _saw, false];
 	_unit setVariable ["bcombat_cover_replan", _token];
 	[_unit, "cover", "deferred", "none", "route edit"] call bcombat_fnc_owner_log;
-	[bcombat_fnc_cover_replan, [_unit, _token], _at + 1.03 - time] call CBA_fnc_waitAndExecute;
+	[bcombat_fnc_cover_replan, [_unit, _token]] call CBA_fnc_execNextFrame;
 };
 
 // Called unscheduled at startup, then within the first native move or hop. Until that last check passes,
