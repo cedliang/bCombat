@@ -497,6 +497,20 @@ bcombat_fnc_cover_route_peer = {
 		[_mate, _group, _prior select [0, 2], diag_frameNo, _unit]
 	};
 
+	// The pair can separate twice before the first detour is over.
+	// Carry the same live relationship back on the promoted member's
+	// claim. An isolated nominal leader cannot pass it on again.
+	if (_shared) exitWith {
+		private _first = leader _group;
+		if (count formationMembers _unit != 1 || { count units _group != 2 }
+			|| { !local _first } || { !alive _first }) exitWith { [] };
+		private _peer = [_first, "routePeer", []] call bcombat_fnc_cover_field;
+		if ((_peer param [0, objNull]) != _unit || { (_peer select 1) != _group }
+			|| { (_peer select 3) == -2 } || { (_peer select 4) != _first }
+			|| { (_peer select 2) distance2D _prior >= 0.1 }) exitWith { [] };
+		[_first, _group, _prior select [0, 2], diag_frameNo, _first]
+	};
+
 	if (isNull _anchor || { _anchor == _unit } || { !local _anchor } || { !alive _anchor }
 		|| { group _anchor != _group } || { _anchor != formLeader _unit } || { _anchor != formationLeader _unit }
 		|| { currentCommand _anchor != "MOVE" }) exitWith { [] };
