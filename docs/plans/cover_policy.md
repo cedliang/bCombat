@@ -386,3 +386,33 @@ The `apart` timing challenge changes groups before the decision and restores the
 After the first return, put the partner in another group at +0.4 s. Log the original and temporary rosters, actual claim identity and peer with the same observer as the later opportunity. In selected lanes assign a matching or distinct personal point to the original leader around +1 s. Bring the same partner back around +1.75 s with no bCombat assistance. Compare the +5.25 s decision, a no-cue control and assignments with the same changes while the partner stays in the original group. Require final travel of each original actor. A clear replacement during absence must not gain a shared return from a reinstated peer. Preserve any losses already present with ordinary reattachment. Run this only against the candidate that may be using that evidence and the narrower control.
 
 At `ab1-4c5de72d16f3` the name survived the actual join in the three matching-point assignments with an observed first release on Link. The same claim was absent by the +5.25 s cue. Retain those and the reversed check. Move only the opportunity into the rejoin pass at +1.75 s. Record frame separation, actual claim presence and what happens at issue when the earlier relationship is about to end. Keep the no-cue controls. Check both timing windows before trusting an overlapping detour after a temporary group change.
+
+### A personal replacement makes the same movement lead somewhere else
+
+On the later-cue panel, both orders of Pair vs C supplied eight uninterrupted second opportunities and twelve with individual Moves matching the waypoint. All issued on both builds. Without replacement, C turned **8/8** against **0/8** and had all three physical screens and both orders in **7/8** against none. With a personal replacement C kept **0/12**, Pair **12/12**. The opportunity had the same overlapping claim on both sides in ten of those twelve, with the same direction of loss. A current movement can therefore carry useful information without resolving the fundamental ambiguity of an earlier team Move.
+
+The fixed precision block adds six missions in each run order to the first two in each. Same `later` mission bytes, four direct comparisons and 16 independent worker pairs. The early experiments use Link (`506f571`), with the same PBO as Linked. Rows count all original assignments and then a subset requiring actual first hand-back, the same partner's claim through the next observation and an isolated leader on both builds. Every setup miss remains. Matching on the observed claim can select different kinds of behaviour. The runs have several lanes per worker.
+
+| Later-cue result | Pair | Link |
+| --- | --- | --- |
+| All uninterrupted assignments, leader’s second issue | 32/32 | 32/32 |
+| Second approached one-second screen | 32/32 | 27/32 |
+| Complete subsequent turn | 1/32 | 32/32 |
+| All three screens and both orders, including the successful first return | 0/32 | 23/32 |
+| Matched continuing partner claim, second screen | 27/27 | 22/27 |
+| Matched continuing partner claim, complete turn | 0/27 | 27/27 |
+| Matched continuing partner claim, all three screens with both orders | 0/27 | 22/27 |
+| Equal personal overrides with both actors obeying | 45/48 | 44/48 |
+| Distinct personal overrides with both actors obeying | 16/16 | 15/16 |
+| All matched personal overrides with both actors obeying | 51/54 | 51/54 |
+| Matching team order, complete | 0/16 | 0/16 |
+| Partner still in another group at choice, both turned later | 2/16 | 0/16 |
+| Later opportunity after the earlier trip ended, both turned | 16/16 | 16/16 |
+
+The 27 matched uninterrupted cases covered 15 separate worker pairs. Link recovered turns on **all 15**. It gained 14 and 13 across the two orders. The five missing screens were on five different workers. The mean per member over the pressure window changed from 22.10 to 22.34 s exposed and 9.06 to 9.58 s stationary in the open. In all assignments, including those without matching setups, those means were 22.64 → 24.99 and 8.92 → 10.30 s. This change gives the return a different meaning. It offers no faster protection in these trials.
+
+During the lull the matched pairs' mean gain per member fell from 91.41 to 65.34 m. In all 32 assignments both builds advanced every original actor over 10 m. Partners averaged 92.72 m on Pair and 42.14 m on Link. The latter soldiers were attached to their actual leader on 24/32 at withdrawal and **32/32** at the edit, against 0/32 and 1/32 on Pair. No actor still had a claim at the edit. All 32 Link partners also travelled through the later turn. Faster separate movement was a poor guide to the subsequent group outcome.
+
+The three Pair and five Link personal losses included no shared second return. All eight kept a private classification but lost the order after a native leg was dropped or replaced. Each missed actor ended up following the edited goal. No equal personal assignment retained a named peer at the next decision on Link. Excluding the extra block, all 16 no-second-cue personal controls kept both assignments on each build. In the separate six-repeat same-build block, each build kept 47/48 personal assignments across its two sides. The corresponding uninterrupted turns were 2/24 on Pair and 24/24 on Link. There is no evidence for a blanket guarantee of point replay, or enough precision to dismiss a small additional cost.
+
+An independent B vs Pair draw also lost three of 16 individual points on B with a non-shared second trip. Two lacked the first return marker and one was a next-frame intervening Move. Alongside the physical issues, correctly preserving a leader’s personal order can still leave its partner detached from an editable mission route. On B none of those 16 mixed assignments met both duties, against all 16 on Pair. Do not cover an order loss by forcing a new movement after the engine has dropped the old one.
