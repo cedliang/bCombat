@@ -13,6 +13,8 @@ from review import ORDER
 def slices(r, s):
     yield "all"
     scene = r["scenario"]
+    if any(int(x["leadIntact"]) for x in (r, s)):
+        yield "native-point" if r["point"] == "1" else "native-turn"
     if scene in ("synchronous", "walking"):
         yield "n" + r["n"]
     if scene in ("synchronous", "walking", "overlap"):
@@ -122,6 +124,7 @@ def describe(table):
             unissued claimsNoTravel extraRequests allArrivals noTravelCut atLeastThree activeAfter shotAfter protectedOrder
             leader partner joint bothOrder strict pStrict bothOK early pEarly bothEarly hasStart mateStart order
             groupOK allTraveled together clean clear start pStart waited veto partnerVeto partnerLost flip pFlip sharedAgain
+            leadIntact intact
             newDecision focusStart latestHold acting mateOK reached bothReached firstReturn secondAlone anchored
             firstShared firstProtected returnAway beforeIssued afterIssued beforeLoan afterLoan
             group20 members20 plans20 laterPlans firstFree endPending endStops stopAfterSelf atProbe hadSmoke hasSmoke membersOK membersStrict followers followersStrict followersOK
