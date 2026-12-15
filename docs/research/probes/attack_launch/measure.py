@@ -62,8 +62,9 @@ def measurements(mode, events, result):
     d = distance(pos, goal)
     row.update(id=uid, slot=slot, role=role, leader=leader, parent=parent, command=cmd,
                stance=stance, speed=hypot(*velocity), facing=turn(heading, goal_dir),
-               velocityAngle=turn(bearing([0,0], velocity), goal_dir), planMode=plan[1],
-               leg=distance(pos, plan[0]), legAngle=turn(bearing(pos, plan[0]), goal_dir),
+               velocityAngle=turn(bearing([0,0], velocity), goal_dir) if hypot(*velocity[:2]) >= 0.1 else None,
+               planMode=plan[1], leg=distance(pos, plan[0]),
+               legAngle=turn(bearing(pos, plan[0]), goal_dir) if distance(pos, plan[0]) >= 0.1 else None,
                goal=d, suppression=sup, nativeSup=native, target=target, auto=auto, cap=cap,
                assigned=assignment, since=ask-scene, offerGap=ask-t0, age=age, priorMove=moved,
                priorGain=closure, planShift=distance(old[2], plan[0]), approach=drift)
@@ -90,6 +91,7 @@ def measurements(mode, events, result):
     require(all(abs(distance(s[2][0], goal)-s[2][1]) < 0.03 for s in samples), "distance")
     observed = [s for s in samples if s[0] <= ask+21]
     active = [s for s in observed if s[0] <= (result["terminal"] or ask+21)]
+    owned = [s for s in observed if s[2][10] and s[0] <= (result["releaseAt"] or ask+21)]
     def when(check, readings=observed):
         return next((round(t-ask, 3) for t, _, x in readings if check(x)), None)
     def matches(x):
@@ -106,6 +108,7 @@ def measurements(mode, events, result):
                closed=when(lambda x: d-x[1] >= 1), firstMatch=match, changed=loss,
                minActive=min((x[1] for t, f, x in active), default=None),
                min21=min(x[1] for t, f, x in observed), visit=when(lambda x: x[1] <= 2.2),
+               dwellOwned=dwell(owned, False), screenedOwned=dwell(owned, True),
                dwell=dwell(observed, False), screened=dwell(observed, True),
                heldEnd=end[2], movingEnd=end[3], speedEnd=end[4], targetEnd=end[5], autoEnd=end[6])
     closest, on_plan = d, None
@@ -137,6 +140,9 @@ def trace(by, ask, goal):
                 require(x[9], "remote marker")
                 if k in ("probe","opening","hopReturn"):
                     out[k+"Result"] = str(x[12])
+                if k in ("overrides", "clearWatch", "watch", "issue"):
+                    out[k+"Assigned"] = x[11]
+                    out[k+"Command"] = x[2]
                 if k in ("claim","issue","moveLog","stride","progress"):
                     out[k+"Cap"] = x[4]
                     out[k+"Target"] = x[5]
@@ -146,6 +152,15 @@ def trace(by, ask, goal):
         t, _, x = by["issue"][0]
         out.update(issueError=distance(x[3][0], goal), oldAtIssue=distance(x[1], x[12][0]),
                    claimHeld=x[10], handoff=not x[7] and not x[8])
+        early = [s for s in by["sample"] if t < s[0] <= t+1]
+        out.update(displaced1=any(distance(x[1], s[2][0]) >= 1 for s in early),
+                   closed1=any(distance(x[1], goal)-s[2][1] >= 1 for s in early))
+        if by["clock"]:
+            leg = by["clock"][0][2][12][0]
+            out.update(clockDelay=leg[0]-t, startError=leg[2]-distance(x[1], goal))
+        if by["progress"]:
+            progress, _, deadline = by["progress"][0][2][12]
+            out.update(progressDelay=progress-t, budget=deadline-t)
     out["reissues"] = len(by["reissue"])
     out["decisions"] = len(by["decision"])
     if by["decision"]:
@@ -154,4 +169,18 @@ def trace(by, ask, goal):
         out.update(firstSeen=leg[3], firstObs=first[0]-leg[0], limit=first[13]-leg[0],
                    matchedBy2=any(x[0]-leg[0] < 2 and x[6][3] for t, f, x in by["decision"]),
                    lost=any(x[7] for t, f, x in by["decision"]))
+        # A new native issue can begin another leg. A reassertion resets the grace.
+        best, rise, key = None, 0, None
+        for _, _, step in by["decision"]:
+            _, d, _, plan, active, _, state = step[:7]
+            step_key = state[0], state[1]
+            if step_key != key:
+                best = None
+            key = step_key
+            if active and plan[:2] != [0, 0] and distance(plan, goal) <= 2.5:
+                best = d if best is None else min(best, d)
+                rise = max(rise, d-best)
+            else:
+                best = None
+        out["matchedRise"] = rise
     return out

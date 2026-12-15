@@ -85,7 +85,8 @@ def owner(events):
         return dict(status="missing", requested=0, started=0, arrived=0)
     request, = [x for x in events if x[2] == "requested"]
     terminal = next((x for x in events if x[2] in TERMINAL), None)
-    require(request == events[0] and all(x[1] == "cover" and x[0] >= request[0] for x in events), events)
+    require(request == events[0] and all(x[1] == "cover" for x in events)
+            and all(a[0] <= b[0] for a, b in zip(events, events[1:])), events)
     moves = [x for x in events if x[2] == "moving" and (not terminal or x[0] <= terminal[0])]
     first = moves[0] if moves else None
     status = "cutoff" if not terminal else terminal[5] if terminal[2] == "abandoned" else terminal[2]
@@ -106,8 +107,13 @@ def attempts(paths, scenario="active_attack"):
     orient(runs, RELEASE[:7], [])
     require(len({run.manifest["metadata"]["options"]["jobs"] for run in runs if run.manifest}) <= 1,
             "Keep workload conditions separate")
+    legacy = set()
     for path, run in zip(paths, runs):
-        modes = re.findall(rb'AL_mode = "([a-z]+)";', (path / "bench-1.VR.pbo").read_bytes())
+        packed = (path / "bench-1.VR.pbo").read_bytes()
+        modes = re.findall(rb'AL_mode = "([a-z]+)";', packed)
+        if not run.manifest:
+            legacy.add(b"[PLAIN] %1" in packed)
+            require(len(legacy) == 1, "Separate legacy light and full observers")
         for info, lines, trials in read_logs(run, path, scenario):
             events = defaultdict(list)
             for lane, entry in records(lines, "PLAIN"):
@@ -133,6 +139,10 @@ def attempts(paths, scenario="active_attack"):
                     require(list(records(lines, "AL_TRACE")) == [info["arm"] == "C"], info)
             for lane, trial in trials.items():
                 result = owner(events[lane])
+                if result["requested"]:
+                    controlled = headers and mode in ("steady", "shallow", "still")
+                    trigger = "request" if controlled or lane not in (3, 4, 5, 6) else "incoming fire"
+                    require(result["trigger"] == trigger, (info, lane, "trigger"))
                 for metric in ("requested", "started", "arrived"):
                     require(int(trial[metric]) == result[metric], (info, lane, metric, events[lane]))
                 if headers:
@@ -186,7 +196,8 @@ def summary(pairs):
             continue
         print("  pairs with overlap", len(values), "lower/tied/higher",
               sum(x < 0 for x in values), values.count(0), sum(x > 0 for x in values),
-              "mean pp", round(100*stats.mean(values), 2), "pair bootstrap", interval(values))
+              "mean pp", round(100*stats.mean(values), 2), "pair bootstrap",
+              interval(values) if len(values) > 1 else "one pair")
         if len(blocks) > 1:
             leave = [stats.mean(x for k, block in blocks.items() if k != omit for x in block) for omit in blocks]
             print("  leave-one-block-out pp", round(100*min(leave), 2), round(100*max(leave), 2))

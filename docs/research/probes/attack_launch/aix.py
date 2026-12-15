@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 from types import SimpleNamespace
 import argparse
 from pathlib import Path
+import sys
 
 from read import RELEASE, TERMINAL, load_inputs, orient, read_logs, records, require, write_csv
 from measure import distance
@@ -36,10 +37,13 @@ def measure(track):
                sup=request.sup, wounded=max(request.damage,request.legs) >= 0.5,
                method=method, status=status, duration=end.t-request.t, closest=min(s.d for s in track))
     if issue:
+        # A hop can log before its native handoff. Time only the log for this issue.
+        native_log = next((s for s in track if s.event == "moving" and s.t >= issue.t and
+                           s.msg == issue.msg and s.why != "given again"), None)
         after = [s for s in track if s.event == "sample" and s.t > issue.t]
         row.update(native=issue.msg, issueError=issue.err, issueTarget=issue.target,
-                   claimGap=issue.frame-claim.frame if claim else None,
-                   issueToLog=movement.frame-issue.frame if movement else None)
+                   claimGap=issue.frame-claim.frame if claim and method != "direct hop" else None,
+                   issueToLog=native_log.frame-issue.frame if native_log else None)
         for sec in [1, 2]:
             samples = [s for s in after if s.t <= issue.t+sec]
             row[f"displaced{sec}"] = any(distance(s.pos,issue.pos) >= 1 for s in samples)
@@ -51,11 +55,24 @@ def extract(paths, live):
     runs = load_inputs(paths, [], [])
     orient(runs, RELEASE[:7], [])
     for path, run in zip(paths, runs):
+        require(b"call AIX_begin;" in (path/"bench-1.VR.pbo").read_bytes(), "Missing attack observer")
         for info, lines, trials in read_logs(run, path, "attack_red_damage" if live else "active_attack"):
             tracks = defaultdict(list)
             for raw in records(lines, "AIX"):
                 sample = SimpleNamespace(**dict(zip(FIELDS, raw, strict=True)))
                 tracks[sample.key, sample.n].append(sample)
+            if live:
+                roster = {f"{i}/{j}" for i in trials for j in range(6)}
+                counts = Counter(k for k, _ in tracks)
+                require(set(counts) <= roster, info)
+                for key, count in counts.items():
+                    require(all((key, i+1) in tracks for i in range(count)), (info, key))
+                for i, trial in trials.items():
+                    sampled = round(float(trial["wCovMove"])*6)
+                    observed = sum(counts[f"{i}/{j}"] for j in range(6))
+                    require(observed >= sampled, (info, i, observed, sampled))
+                    if not observed or observed != sampled:
+                        print(info, "site", i, "observer", observed, "stock poll", sampled, file=sys.stderr)
             for track in tracks.values():
                 row = measure(track)
                 if not live:
