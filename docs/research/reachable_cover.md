@@ -42,4 +42,4 @@ Apply to anchored reactive searches with a positive travel limit on eligible elo
 
 ## Resume
 
-Base and source audit complete. HEMTT check, build and harness self-test passed. Next build the isolated factorial probe and validate a single VR mission. At intake four unrelated Arma processes were busy on dev. Recheck before performance work. Evidence root in the primary checkout is `tmp/reachable_cover_research/`.
+Design checkpoint `420a9e6`. HEMTT check, build and self-test passed. HC suite `593324d5` failed one suppression restoration test, then 5/5 focused and `58be0098` 67/67 passed unchanged. The host was idle after the maintainer restarted unrelated workloads. Single-server VR pilot, mirror and Altis calibration ran with the release PBO. Next run the 18 rotations per map with `python3 -B docs/research/probes/reachable_cover/launch.py OUT course --repeat 18 -j 6`, adding `--world Altis` on the second map. Evidence root in the primary checkout is `tmp/reachable_cover_research/`.
