@@ -9,7 +9,7 @@ import sys
 
 from evidence import read
 from peers import paired, peer_summary, replicas, replica_summary
-from attack import ATTACK, masked, hidden, travel, attack_summary
+from attack import ATTACK, veiled, veil_summary, masked, hidden, travel, attack_summary
 
 
 def require(ok, message):
@@ -274,7 +274,13 @@ def costs(m):
 def inventory(m):
     total, = m.by["entries"]
     events = m.unique("handler")
-    require(len(events) == 4 and all(x[0] >= 0 for x in events.values()), "inventory handlers")
+    args = {"LeaderChanged":"OBJECT", "CommandChanged":"STRING", "FormationChanged":"STRING",
+            "WaypointComplete":"SCALAR"}
+    require(total == [3084] and len(m.by["api"]) == 523, "unexpected 2.22 command inventory")
+    require(events.keys() == args.keys() and all(x[0] >= 0 for x in events.values()), "inventory handlers")
+    require({e[0] for e in m.by["event"]} == args.keys() and
+            all(types == ["GROUP", args[label]] for label, _, types in m.by["event"]), "missing event or signature")
+    require(m.by["path"] and all(types == ["OBJECT","ARRAY"] for _, types, _ in m.by["path"]), "path sample")
     yield dict(total=total[0], filtered=len(m.by["api"]), events=str(m.by["event"]), paths=str(m.by["path"]))
 
 
@@ -294,13 +300,15 @@ def calibration(m):
                        travel=round(max(s[4] for s in samples) - samples[0][4], 2))
 
 
-ANALYZE = {"remote": replicas, "cost": costs, "peers": paired, "lend": lend, "masked": masked, "restore": restore, "inventory": inventory, "calibrate": calibration, "orders": orders, "twins": twins, "boundary": boundary, "prior": hidden, "unwind": hidden,
+ANALYZE = {"veiled": veiled, "remote": replicas, "cost": costs, "peers": paired, "lend": lend, "masked": masked, "restore": restore, "inventory": inventory, "calibrate": calibration, "orders": orders, "twins": twins, "boundary": boundary, "prior": hidden, "unwind": hidden,
            "hidden": hidden, "still": travel, "march": travel}
 
 
 def describe(case, rows):
     if case in ("hidden", "unwind", "prior", "march", "still"):
         return attack_summary(case, rows)
+    if case == "veiled":
+        return veil_summary(rows)
     if case == "cost":
         for key in sorted({r["key"] for r in rows}):
             print(key, "median us per call, including loop",
@@ -352,7 +360,7 @@ def describe(case, rows):
     elif case == "boundary":
         for key in sorted(set(r["action"] for r in rows)):
             sub = [r for r in rows if r["action"] == key]
-            print(key, counts(sub, "method", "same"), "west", sum(r["west"] for r in sub),
+            print(key, counts(sub, "method", "same"), "began", sum(r["began"] for r in sub), "west", sum(r["west"] for r in sub),
                   "stop", sum(r["holds"] for r in sub), "peak", max(r["peak"] for r in sub))
 
 
@@ -363,6 +371,7 @@ def main():
     args = parser.parse_args()
     seen = set()
     groups = defaultdict(list)
+    missions = Counter()
     writer = None
     scene = None
     for path in args.logs:
@@ -371,8 +380,9 @@ def main():
         seen.add(m.run)
         require(not args.csv or scene in (None, m.case), "CSV needs a single scene")
         scene = m.case
-        if not args.csv and m.case in ("march", "still", "hidden", "prior", "unwind", "masked"):
+        if not args.csv and m.case in ("march", "still", "hidden", "prior", "unwind", "masked", "veiled"):
             print(m.run, m.case, m.arm, m.cycle, "no stimulus", sorted(m.unique("miss")))
+        missions[m.case, m.arm, m.light] += 1
         for row in ANALYZE[m.case](m):
             data = dict(run=m.run, arm=m.arm, cycle=m.cycle, light=m.light, **row)
             if args.csv:
@@ -382,9 +392,12 @@ def main():
                 writer.writerow(data)
             else:
                 groups[m.case, m.arm, m.light].append(data)
-    for (case, arm, light), rows in sorted(groups.items()):
-        print(case, arm, "light" if light else "full", f"{len(set(r['run'] for r in rows))} missions, {len(rows)} lanes")
-        describe(case, rows)
+    if not args.csv:
+        for (case, arm, light), n in sorted(missions.items()):
+            rows = groups[case, arm, light]
+            print(case, arm, "light" if light else "full", f"{n} missions, {len(rows)} rows")
+            if rows:
+                describe(case, rows)
 
 
 if __name__ == "__main__":

@@ -36,9 +36,16 @@ def read(path):
         raise ValueError(f"{path}: unexpected build {config}")
     rows = [json.loads(line.split("[BCR] ", 1)[1]) for line in lines if "[BCR] " in line]
     setups = [r for r in rows if r[0] == "setup"]
-    if (setups != [rows[0]] or rows[0][1:7] != [*params[:4], 2, params[4]] or
+    settings = ["true", "true", "true", "-1", "[]"] if loaded else []
+    if (not rows or setups != [rows[0]] or rows[0][11:] != [settings] or rows[0][1:7] != [*params[:4], 2, params[4]] or
             rows[0][8:11] != [loaded] * 3 or rows[1][0] != "roster" or rows[-1] != ["end", params[1]]):
         raise ValueError(f"{path}: setup or end marker mismatch")
+    roster, = [row[1] for row in rows if row[0] == "roster"]
+    if any(unit[1] != "B_Soldier_F" or unit[3:] != [False, True] or
+           sum((p-1011)**2 for p in unit[2][:2]) > 144 for unit in roster):
+        raise ValueError(f"{path}: unexpected stock actor")
+    if params[4] != (params[1] in {"peers","remote"}) or (params[2] and params[1] not in {"march","still"}):
+        raise ValueError(f"{path}: wrong HC or observer mode")
     if params[1] != "inventory" and rows[-2] != ["rows", len(rows) - 4]:
         raise ValueError(f"{path}: corrupt row count")
     return meta, rows

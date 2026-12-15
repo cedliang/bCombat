@@ -20,6 +20,8 @@ def journals(m):
     require(len(ends) == 2 and 2 in ends, "missing HC")
     hc, = ends.keys() - {2}
     require(hc > 2, "invalid HC")
+    acknowledgements = [row[:2] for row in m.by["ack"]]
+    require(acknowledgements == [[i, hc] for i in range(1, 20 if remote else 99)], "HC acknowledgement gap")
     indices = defaultdict(list)
     calls = defaultdict(list)
     for peer, seq, epoch, step, kind, t, frame, tick, args in m.by["row"]:
@@ -38,6 +40,7 @@ def journals(m):
         require(ready[1:] == ([[3, 20, 0, 261124], "1.26"] if loaded else [[], ""]), "peer addons")
         ids = ready[0] if ids is None else ids
         require(ids == ready[0] and len({s for team in ids for s in team}) == (60 if remote else 12), "peer identity")
+        require(traces[p][0][7] == ids[0][1] and traces[p][0][6][4] == ready[2], "recorder identity")
         e, step = (1, 3) if remote else (3, 4)
         detached, = calls[p, e, step, "detached"]
         # The recorder can sample again while its stop request waits for the scheduled cleanup.
@@ -59,7 +62,8 @@ def paired(m):
     hc, = ends.keys() - {2}
     ids = calls[2, -1, 0, "ready"][0][0]
     result = []
-    require(len(m.by["order"]) == 28, "command count")
+    steps = [[e, s] for e, n in enumerate((12, 12, 4), 1) for s in range(1, n+1)]
+    require([row[:2] for row in m.by["order"]] == steps, "command sequence")
     for epoch, step, owner, issuer, index, action, goal in m.by["order"]:
         other = hc if owner == 2 else 2
         require(owner == [2, hc, 2][epoch-1] and issuer in ends, "locality schedule")
@@ -79,7 +83,7 @@ def paired(m):
                            action=action, local=owner == issuer, pre=before[2], post=now[2],
                            immediate=correct(now), ownerEvents=labels(owner), replicaEvents=labels(other),
                            after=settled[2], correct=correct(settled), replica=remote[2], replicaFit=correct(remote)))
-    require(len(m.by["trip"]) == 4, "transfer count")
+    require(sorted(row[:2] for row in m.by["trip"]) == [[1,1],[1,3],[2,1],[2,3]], "transfer panel")
     for epoch, n, old, new, west, north, east in m.by["trip"]:
         require(n in {1, 3} and old == [2, hc][epoch-1] and new == [hc, 2][epoch-1], "transfer roles")
         if n == 3:

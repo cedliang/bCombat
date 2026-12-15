@@ -31,6 +31,7 @@ SCENES = {
     "lend": ("common",),
     "hidden": ("common", "fight"),
     "march": ("common", "fight"),
+    "veiled": ("common", "fight"),
     "still": ("common", "fight"),
     "calibrate": ("common", "fight"),
     "prior": ("common", "fight"),
