@@ -347,8 +347,10 @@ bcombat_fnc_cover_replan = {
 	// Confirm on the next frame. Once confirmed, any further group command
 	// withdraws the opportunity, including while a renewed launch is pending.
 	if (!_confirmed) exitWith {
-		if (time - _at >= 1) exitWith {};
-		[_group] call bcombat_fnc_owner_watch_group;
+		if (time - _at >= 1 || { (_token select 8) != "observed" }) exitWith {
+			[_unit, "cover", "withdrawn", "none", "route change unconfirmed"] call bcombat_fnc_owner_log;
+		};
+		_token resize 7;
 		_token set [5, true];
 		_unit setVariable ["bcombat_cover_replan", _token];
 		[bcombat_fnc_cover_replan, [_unit, _token], _at + 1.03 - time] call CBA_fnc_waitAndExecute;
@@ -386,7 +388,9 @@ bcombat_fnc_cover_replan_schedule = {
 	if (_type != "MOVE" || { time - _at > 0.5 } || { _source != _enemy }
 		|| { (_alignment select 0) isEqualTo [0,0] } || { _goal distance2D (_alignment select 0) < 0.1 }
 		|| { (count formationMembers _unit > 1) != _paired }) exitWith {};
-	private _token = [_window, _group, _leader, _goal, _saw, false, _paired];
+	// Slots 7 and 8 apply only between cancellation and next frame.
+	private _token = [_window, _group, _leader, _goal, _saw, false, _paired, _alignment select 0, "clear"];
+	[_group] call bcombat_fnc_owner_watch_group;
 	_unit setVariable ["bcombat_cover_replan", _token];
 	[_unit, "cover", "deferred", "none", "route edit"] call bcombat_fnc_owner_log;
 	[bcombat_fnc_cover_replan, [_unit, _token]] call CBA_fnc_execNextFrame;
