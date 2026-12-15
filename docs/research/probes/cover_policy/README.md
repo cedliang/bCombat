@@ -22,7 +22,7 @@ python3 -B "$P/read.py" "$T/tables" "$D"/prior/runs/ab1-* "$D"/runs/ab1-*
 python3 -B "$P/compare.py" "$T/tables"
 python3 -B "$P/stock.py" "$D/launch" "$T/tables"
 python3 -B "$P/ledger.py" "$D" "$T/tables"
-python3 -B "$P/qualification.py" "$D" "$T/tables" --require F play_fast --require FG track_early
+python3 -B "$P/qualification.py" "$D" "$T/tables" --require F play_fast --require FG track_guard
 python3 -B "$P/review.py" "$T/comparisons" "$D"/prior/runs/ab1-* "$D"/runs/ab1-*
 python3 -B "$P/traces.py" "$T/tables/members.csv" "$T/paths" "$D"/prior/runs/ab1-* "$D"/runs/ab1-*
 ```

@@ -138,6 +138,11 @@
       "config": "42a0c1b407ca2e9b218baebdb6324c314285b4000a84e8352256bf3ac55bcfae",
       "panel": "streets"
     },
+    "67d779cd5ba02a3ad25016ac32df463439c4d05a171df31de863f1b871f6e2e5": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "stock",
+      "source": "ff00344598db50afdaaafc9422bdd91d3eb6a163"
+    },
     "7cfe4b39031539c298a5ca29c5604c8ca45a3add05e453b8c130e2036f3e46bc": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "handoff"
