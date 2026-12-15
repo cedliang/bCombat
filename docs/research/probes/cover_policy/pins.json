@@ -187,6 +187,10 @@
       "panel": "stock",
       "source": "ddf69b6d6d2b8b64258b83345b0dd0e7096ed4b3"
     },
+    "4bd79982d2ee3cb69ce6a0a038d5b95f00a788e68051e06921e1f3661bd56deb": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "regroup"
+    },
     "575c228398507b6784695e26dc0c5b8935780704198a394cfde9a1eb095d6b35": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "edges"

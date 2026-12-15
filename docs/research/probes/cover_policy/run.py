@@ -55,7 +55,7 @@ PINS = {
     "Link": "506f5713c6daabee4929a70baaf34a8e8e210576",
     "Linked": "58118df331e2a1ccefaf7f7e8856fae1c2974757",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
 
 
 def historical(name):
@@ -143,18 +143,26 @@ def wire(panel, mission):
             before = text.index('switch (_role) do {', text.index('if (_revise && { _elapsed >= 0.45 }'))
             after = text.index('[_u,"spot"', before)
             field.write_text(text[:before] + text[after:])
-        if panel in {"returning", "later"}:
+        if panel in {"returning", "later", "regroup"}:
             allowed = '(_saved select 1) && { _name != "walking" }'
-            script.write_text((source[:start] + RETURNING + source[stop:]).replace(allowed, "false"))
+            catalog = REGROUP if panel == "regroup" else RETURNING
+            script.write_text((source[:start] + catalog + source[stop:]).replace(allowed, "false"))
             watch = dest / "policy_watch.sqf"
             watch.write_text(watch.read_text().replace('_now + 0.5', '_now + ([0.5, 0] select (_now - (_r get "clock") >= 10))'))
-            cut = text.index('if (_second) then {')
-            end = text.index('if (_elapsed >= 6 &&', cut)
             gap = (HERE / "returning_field.sqf").read_text()
-            if panel == "later":
+            if panel != "returning":
                 if gap.count("_since >= 1.65") != 1:
                     raise ValueError("second opportunity changed")
                 gap = gap.replace("_since >= 1.65", "_since >= 5.25")
+            if panel == "regroup":
+                earliest = "if (_elapsed >= ([14.5,43]"
+                check_at = gap.index(earliest)
+                gap = gap[:check_at] + (HERE / "regroup.sqf").read_text() + gap[check_at:]
+                text = text.replace('private _personal = _role in [',
+                                    'private _personal = _role in ["pointBack","offsetBack","samePoint","otherPoint",')
+                text = text.replace('["offset","mateOffset"]','["offset","mateOffset","offsetBack","otherPoint"]')
+            cut = text.index("if (_second) then {")
+            end = text.index("if (_elapsed >= 6 &&", cut)
             text = text[:cut] + gap + text[end:]
             setup = '{ [_x,_team,_v,_start] call CP_setup; } forEach _team;'
             for old, new in (
@@ -277,6 +285,12 @@ LATE = '''if (_elapsed >= 0.45 && { !("challenge" in _st) }) then {
             [_u,_role] call CP_supersede;
         };
         '''
+
+REGROUP = '''private _scenarios = [
+    ["second", 96, 9, ["away","back","back","pointBack","pointBack","offsetBack","offsetBack","samePoint","otherPoint"]],
+    ["control", 96, 9, ["away","back","back","pointBack","pointBack","offsetBack","offsetBack","samePoint","otherPoint"]]
+];
+'''
 
 RETURNING = '''private _scenarios = [
     ["second", 96, 9, ["away","away","instant","next","personal","offset","team","apart","again"]],

@@ -29,7 +29,7 @@ def slices(r, s):
         if all(x["firstReturn"] == x["firstFree"] == x["secondAlone"] == x["anchored"] == x["sameGroup"] == "1"
                for x in (r, s)):
             yield "matched-away"
-    if r["bench"] in ("bench_returning", "bench_later") and r["heldAcross"] == s["heldAcross"] == "1":
+    if r["bench"] in ("bench_returning", "bench_later", "bench_regroup") and r["heldAcross"] == s["heldAcross"] == "1":
         yield "overlapping-" + r["role"]
     if r["bench"] == "bench_cycle" and r["returnAway"] == s["returnAway"] == "1":
         yield "returned-" + r["role"]
@@ -148,6 +148,7 @@ def describe(table):
             contactShots laterContactShots laterHeldScreens activeDuringContact activeAndObeyed
             newDecision focusStart latestHold acting mateOK reached bothReached firstReturn secondAlone anchored
             actualReturn withPartner earlierAnchor earlierShared samePartnerClaim partnerEvidence heldAcross
+            split absentAtOrder apartBeforeJoin presentAfterJoin namedWhileGone namedOnRejoin issueWhileAlone
             nextProtectedOrder allThree namedAtReturn namedAtChoice returnPending choicePending movesBetween afterInputMoves
             firstShared firstProtected returnAway beforeIssued afterIssued beforeLoan afterLoan
             underOrder allUnderOrder nearAfterTravel activeOrNear group20 members20 plans20 laterPlans firstFree endPending endStops stopAfterSelf atProbe hadSmoke hasSmoke membersOK membersStrict followers followersStrict followersOK
