@@ -8,19 +8,26 @@ bcombat_fnc_cover_launch = {
 	private _u = _this select 0;
 	private _case = _u getVariable ["BCT_editCase", ""];
 	if (_case != "" && { count _this >= 4 }) then {
-		if (_case != "settled") then { [_u, _case] call BCT_routeEdit; };
+		if !(_case in BCT_routeSettled) then { [_u, _case] call BCT_routeEdit; };
 		private _point = (_u getVariable "BCT_routePair") select 0 select 2;
 		private _same = [_u, _point] call BCT_routePlan && {
 			((expectedDestination _u select 0) select [0, 2]) isEqualTo (_point select [0, 2])
+		} && { _u == formLeader _u && { _u == formationLeader _u } };
+		if (_case in BCT_routeSettled && { _case != "settled" }) then {
+			private _g = group _u;
+			[waypointPosition [_g,currentWaypoint _g] distance2D _point < 0.1, _case != "offRoute", _case + " waypoint match"] call BCT_assertEqual;
+			[_u getVariable "BCT_attachedBefore", !(_case in ["join","pointJoin"]), _case + " initially has followers"] call BCT_assertEqual;
+			[count formationMembers _u >= 2, _case in ["join","pointJoin"], _case + " now has followers"] call BCT_assertEqual;
 		};
 		_u setVariable ["BCT_boundary", [canSuspend, [_u,"move"] call bcombat_fnc_owner_holds,
 			_same, count _this == 5]];
 	};
 	_this call BCT_originalLaunch
 };
-private _clear = ["steady","append","refresh","index","radius","reuse","shape","sibling","hopClear","openingClear","cross","near"];
+private _clear = ["steady","append","refresh","index","radius","reuse","shape","sibling","hopClear","openingClear","cross","near","offRoute"];
 private _edits = ["edit","replace","advance","type","delete","solo","isolated","acting","private","team","gain","hop","opening","fallback","far"];
-private _results = [_edits + ["settled","hold"] + _clear] call BCT_routePanel;
+private _returns = ["split","pointSplit","join","pointJoin","sameMove"];
+private _results = [_edits + ["settled","hold"] + _clear + _returns] call BCT_routePanel;
 bcombat_fnc_cover_launch = BCT_originalLaunch;
 BCT_originalLaunch = nil;
 {
@@ -36,9 +43,10 @@ BCT_originalLaunch = nil;
 		[_x get "scheduled", _case + " unscheduled first movement"] call BCT_assertFalse;
 		[_x get "approach" > 4, _case + " made progress toward cover"] call BCT_assertTrue;
 	} else {
-		private _reason = switch (_case) do {
-			case "settled": { "new order before launch" };
-			case "hold": { "outside the waypoint area" };
+		private _reason = switch (true) do {
+			case (_case == "settled"): { "new order before launch" };
+			case (_case == "hold"): { "outside the waypoint area" };
+			case (_case in _returns): { "waypoint return changed" };
 			default { "waypoint alignment changed" };
 		};
 		[_x get "refusal", _reason, _case + " refusal reason"] call BCT_assertEqual;

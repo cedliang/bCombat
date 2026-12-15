@@ -43,15 +43,14 @@ private _runs = [];
 {
 	_x params ["_u","_v","","_case","_point","_west"];
 	_u reveal [_v,4];
-	group _u addWaypoint [[_point,_west] select (_case == "gain"),0];
+	group _u addWaypoint [[_point,_west] select (_case in ["gain","offRoute"]),0];
 	if (_case == "advance") then { group _u addWaypoint [_west,0]; };
 } forEach _runs;
 [[{ _runs findIf { !([_x select 0, waypointPosition [group (_x select 0),1]] call BCT_routePlan) } < 0 },
 	6, 0.1] call BCT_waitUntil, "leaders planned the first objective"] call BCT_assertTrue;
 {
 	_x params ["_u","","_team","_case","_point"];
-	if (_case == "private") then { _u doMove _point; };
-	if (_case in ["team","gain"]) then { _team doMove _point; };
+	[_u,_team,_point,_case] call BCT_routeSetup;
 } forEach _runs;
 sleep 4;
 {
@@ -73,6 +72,7 @@ isNil {
 		_x params ["_u","_v","","_case","_point","","_st"];
 		_st set ["speed", vectorMagnitude velocity _u];
 		_st set ["open", [_u,_v] call BCB_isExposed];
+		_st set ["before", count formationMembers _u >= 2];
 		_u setVariable ["BCT_launchCase", ["ordinary",_case,BCT_routeEdit]];
 		_u setVariable ["bcombat_suppression_level", 100];
 		[_u,_v] call BCB_closePass;
@@ -118,7 +118,7 @@ waitUntil {
 call BCT_routeRestore;
 {
 	_x params ["_u","_v","_team","_case","_point","","_st"];
-	private _keep = _case in ["private","team","gain"];
+	private _keep = _case in BCT_routeKeepsPoint;
 	private _d = (getPosATL _u) vectorDiff (_st get "from");
 	private _gain = [-(_d select 0), _d select 1] select _keep;
 	private _ok = _gain > 10 && { [_u, [_st get "turn",_point] select _keep] call BCT_routePlan };
@@ -137,7 +137,7 @@ call BCT_routeRestore;
 	// Suppression can still own posture at +40. Only after observation,
 	// exercise its normal release separately from cover's travel cleanup.
 	if (_suppressed) then { [_u] call bcombat_fnc_suppression_end; };
-	[_scenario, _forEachIndex, [
+	private _metrics = [
 		["case",_case], ["speed",_st get "speed"], ["open",parseNumber (_st get "open")],
 		["choice",_st get "choice"], ["admitted",parseNumber (_st get "admitted")], ["probe",parseNumber _edit],
 		["started",parseNumber (([_u,"moving"] call BCT_ownerEntries) isNotEqualTo [])],
@@ -146,7 +146,13 @@ call BCT_routeRestore;
 		["obeyed",parseNumber _ok], ["gain",_gain], ["travelFree",parseNumber _free],
 		["suppression",parseNumber _suppressed], ["stanceTag",parseNumber ("bcombat_stance" in _residue)],
 		["afterRelease",parseNumber ([_u] call BCT_routeClean)]
-	]] call BCB_emit;
+	];
+	if (_scenario == "return_shelter") then {
+		_metrics pushBack ["returnChanged", parseNumber (_event == "waypoint return changed")];
+		_metrics pushBack ["attachedBefore", parseNumber (_st get "before")];
+		_metrics pushBack ["attachedAfter", if (isNil { _u getVariable "BCT_attachedAfter" }) then { "na" } else { parseNumber (_u getVariable "BCT_attachedAfter") }];
+	};
+	[_scenario, _forEachIndex, _metrics] call BCB_emit;
 	[_u] call bcombat_fnc_task_clear;
 } forEach _runs;
 [_scenario] call BCB_endIsolationCheck;

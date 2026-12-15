@@ -1,5 +1,19 @@
 // Twin groups get the same mission edits. Only one gets a cover request.
 // A later turn distinguishes a live route from continuing to the old point.
+BCT_routeSettled = ["settled","sameTeam","split","pointSplit","join","pointJoin","sameMove","offRoute","duoCover"];
+
+BCT_routeSetup = {
+	params ["_u", "_team", "_point", "_case"];
+	switch (_case) do {
+		case "acting": { doStop leader _u; };
+		case "isolated"; case "join": { { doStop _x } forEach (_team select [1]); };
+		case "private"; case "pointJoin": { _u doMove _point; };
+		case "team"; case "gain"; case "pointSplit"; case "offRoute": { _team doMove _point; };
+	};
+};
+
+BCT_routeKeepsPoint = ["private","team","gain","sameTeam","pointSplit","pointJoin","sameMove","offRoute"];
+
 BCT_routePlan = {
 	params ["_u", "_pos"];
 	private _plan = expectedDestination _u;
@@ -31,20 +45,29 @@ BCT_routeEdit = {
 				case "shape": { _g setFormation "LINE"; };
 				case "sibling": { doStop (_team select 2); };
 				case "sameTeam": { _team doMove _point; };
-				case "split": { { doStop _x } forEach (_team select [1]); };
+				case "sameMove": { _actor doMove _point; };
+				case "split"; case "pointSplit"; case "offRoute": { { doStop _x } forEach (_team select [1]); };
+				case "join"; case "pointJoin": { { _x doFollow _actor } forEach (_team select [1]); };
+				case "duoCover": {
+					private _ok = [_team select 1,"ordinary","control"] call BCT_submitCoverLaunch;
+					[_ok, "partner accepted a separate cover task"] call BCT_assertTrue;
+				};
 				default { _wp setWaypointPosition [_west, 0]; };
 			};
 		} forEach (_u getVariable "BCT_routePair");
 		_u setVariable ["BCT_editFrame", diag_frameNo];
 	};
-	if (_case in ["settled", "sameTeam", "split"]) then { sleep 0.2; };
+	if (canSuspend && { _case in BCT_routeSettled }) then {
+		sleep 0.2;
+		_u setVariable ["BCT_attachedAfter", count formationMembers _u >= 2];
+	};
 };
 
 BCT_routeClean = {
-	params ["_u"];
+	params ["_u", ["_partnerMoving", false]];
 	!([_u, "move"] call bcombat_fnc_owner_holds)
 		&& { !([_u] call bcombat_fnc_cover_moving) && { ([_u] call bcombat_fnc_cover_hold) isEqualTo [] } }
-		&& { ((group _u) getVariable ["bcombat_cover_blacklist", []]) isEqualTo [] }
+		&& { ((group _u) getVariable ["bcombat_cover_blacklist", []]) findIf { !_partnerMoving || { (_x param [2,objNull]) == _u } } < 0 }
 		&& { (["bcombat_task", "bcombat_hop", "bcombat_stance", "bcombat_task_ai_state", "bcombat_hop_ai_state"]
 			findIf { !isNil { _u getVariable _x } }) < 0 }
 		&& { getForcedSpeed _u == -1 }
@@ -105,6 +128,7 @@ BCT_routePanel = {
 		private _case = _x;
 		private _id = _forEachIndex;
 		private _pair = [];
+		private _size = switch (_case) do { case "solo": { 1 }; case "duoCover": { 2 }; default { 3 }; };
 		private _site = if (_bench) then {
 			[850 + 3200 * (_id mod 3), 850 + 3200 * floor (_id / 3), 0]
 		} else {
@@ -123,7 +147,7 @@ BCT_routePanel = {
 				_u allowFleeing 0;
 				if (_bench) then { [_u, _id] call BCB_watchTrialUnit; };
 				_team pushBack _u;
-			} forEach ([[0,0,0], [5,-5,0], [-5,-5,0]] select [0, [3,1] select (_case == "solo")]);
+			} forEach ([[0,0,0], [5,-5,0], [-5,-5,0]] select [0, _size]);
 			_g setBehaviour "AWARE";
 			_g setCombatMode "BLUE";
 			_units append _team;
@@ -138,7 +162,7 @@ BCT_routePanel = {
 		{
 			_x params ["_u", "", "_point", "_west"];
 			private _g = group _u;
-			_g addWaypoint [[_point, _west] select (_case == "gain"), 0];
+			_g addWaypoint [[_point, _west] select (_case in ["gain","offRoute"]), 0];
 			if (_case in ["replace", "advance"]) then { _g addWaypoint [_west, 0]; };
 			if (_case in ["reuse", "index"]) then { _g addWaypoint [_point, 0]; };
 		} forEach _x;
@@ -157,12 +181,7 @@ BCT_routePanel = {
 		private _case = _cases select _forEachIndex;
 		{
 			_x params ["_u", "_team", "_point"];
-			switch (_case) do {
-				case "acting": { doStop leader _u; };
-				case "isolated": { { doStop _x } forEach (_team select [1]); };
-				case "private": { _u doMove _point; };
-				case "team"; case "gain": { _team doMove _point; };
-			};
+			[_u,_team,_point,_case] call BCT_routeSetup;
 		} forEach _x;
 	} forEach _pairs;
 	private _since = time;
@@ -194,8 +213,9 @@ BCT_routePanel = {
 			_spot set [2,0];
 			_u setVariable ["BCT_routePair", _pair];
 			_u setVariable ["BCT_editCase", _case];
-			private _probe = if ((_bench && { !_nextFrame }) || { _case == "settled" }) then { BCT_routeEdit } else { {} };
+			private _probe = if ((_bench && { !_nextFrame }) || { _case in BCT_routeSettled }) then { BCT_routeEdit } else { {} };
 			_u setVariable ["BCT_launchCase", [_path, _case, _probe]];
+			_u setVariable ["BCT_attachedBefore", count formationMembers _u >= 2];
 			private _s = [_u, objNull, false, _trigger, 0, bcombat_task_prio_cover] call bcombat_fnc_cover_situation;
 			private _admitted = [_s, [_spot, objNull, 2, createHashMap]] call bcombat_fnc_cover_dispatch;
 			[_admitted, "move", _case + " admitted"] call BCT_assertEqual;
@@ -229,7 +249,7 @@ BCT_routePanel = {
 					[getForcedSpeed _u, 1.5, "veto preserves speed cap"] call BCT_assertEqual;
 					_u forceSpeed -1;
 				};
-				_u setVariable ["BCT_cleanEarly", [_u] call BCT_routeClean];
+				_u setVariable ["BCT_cleanEarly", [_u, (_cases select _forEachIndex) == "duoCover"] call BCT_routeClean];
 			};
 		} forEach _requests;
 		if (_sampleNow) then { _sampled = true; };
@@ -264,8 +284,15 @@ BCT_routePanel = {
 	{
 		_x params ["_u", "_frame", "", "", "_peak", "_at"];
 		private _case = _cases select _forEachIndex;
-		private _pointOrder = _case in ["private", "team", "gain", "sameTeam"];
+		private _pointOrder = _case in BCT_routeKeepsPoint;
 		private _pair = _pairs select _forEachIndex;
+		if (_case == "duoCover") then {
+			{
+				private _partner = _x select 1 select 1;
+				[([_partner,"moving"] call BCT_ownerEntries) isNotEqualTo [], "partner moved to cover"] call BCT_assertTrue;
+				[[_partner] call BCT_routeClean, "partner released the separate task"] call BCT_assertTrue;
+			} forEach _pair;
+		};
 		private _outcomes = _pair apply {
 			_x params ["_actor", "_team", "_point", "", "_turn", "_from"];
 			private _d = (getPosATL _actor) vectorDiff _from;
@@ -296,6 +323,7 @@ BCT_routePanel = {
 			["arrived", _arrived], ["replay", _handback == "doMove prior move"],
 			["gain", _gain], ["controlGain", _controlGain], ["control", _control], ["obeyed", _ok],
 			["roster", _roster isEqualTo _controlRoster], ["clean", _clean], ["early", _immediate],
+			["before", _u getVariable "BCT_attachedBefore"], ["after", _u getVariable ["BCT_attachedAfter", false]],
 			["refusal", _veto], ["boundary", _u getVariable ["BCT_boundary", []]], ["scheduled", _issue param [3, false]]
 		];
 	} forEach _requests;
