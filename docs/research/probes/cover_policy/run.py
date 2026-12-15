@@ -56,6 +56,7 @@ PINS = {
     "Linked": "58118df331e2a1ccefaf7f7e8856fae1c2974757",
     "Bound": "fa229cc29378d1bca206b93dd356372e754c02d9",
     "Notice": "b757e465a7d50346ae25fab427b16bdf6c706dd9",
+    "Self": "d17d696c23ba5cd8c8cf965e88c48b4d519e312a",
 }
 PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
 
