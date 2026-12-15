@@ -1,0 +1,128 @@
+"""Describe matched assignments, with separate signs by worker pair and comparison order."""
+import argparse
+from collections import defaultdict
+import csv
+from pathlib import Path
+import statistics
+
+from audit import check
+from read import dump
+from review import ORDER
+
+
+def slices(r, s):
+    yield "all"
+    scene = r["scenario"]
+    if scene in ("synchronous", "walking"):
+        yield "n" + r["n"]
+    if scene == "delayed":
+        yield "short" if r["role"] == "brief" else "timeout" if r["role"] == "long" else "intervention"
+    if scene == "activity":
+        if r["matched"] == "1":
+            yield "matched-point" if r["point"] == "1" else "matched-turn"
+    if scene == "second" and r["role"] in ("away", "again", "apart"):
+        if all(x["firstReturn"] == x["firstFree"] == x["secondAlone"] == x["anchored"] == x["sameGroup"] == "1"
+               for x in (r, s)):
+            yield "matched-away"
+    if scene in ("second", "control", "activity", "revision", "restriction", "rivals", "recheck", "inherit", "untouched"):
+        yield "personal" if r["personal"] == "1" else "team" if r["point"] == "1" else "turn"
+    if scene == "revision" and r["role"] in ("edit", "advance", "replace", "shift", "settled"):
+        yield "new-goal"
+    if scene in ("second", "inherit", "control", "untouched", "paired", "private", "walking", "synchronous",
+                 "overlap", "alternatives", "window"):
+        yield "role-" + r["role"]
+
+
+def load(table):
+    def rows(name):
+        with (table / (name + ".csv")).open() as f:
+            yield from csv.DictReader(f)
+    def key(r):
+        return r["run"], r["bench"], r["scenario"], r["rep"], r["trial"]
+    members = defaultdict(list)
+    for m in rows("members"):
+        members[key(m), m["side"]].append(m)
+    pairs = defaultdict(list)
+    for row in rows("groups"):
+        crew = members.pop((key(row), row["side"]))
+        check([x["member"] for x in crew] == [str(i) for i in range(int(row["n"]))], row["run"])
+        row["hasStart"] = float(row["start"]) > 0
+        row["mateStart"] = int(float(row["pStart"]) > 0) if row["pStart"] != "na" else ""
+        row["bothEarly"] = int(row["early"]) * int(row["pEarly"]) if row["pEarly"] != "na" else ""
+        for field in "selected held shots heldShots displaced cut starts admits decisions searches replayed lost".split():
+            row["all_" + field] = sum(int(r[field]) for r in crew)
+        if row.get("strict"):
+            for field in "still blindStill exposed heldTime visibleTime screen lullMetres".split():
+                row["avg_" + field] = statistics.fmean(float(r[field]) for r in crew)
+            row["followers"] = len(crew) - 1
+            row["followersStrict"] = sum(int(r["strict"]) for r in crew[1:])
+            row["followersOK"] = sum(int(r["traveled"]) for r in crew[1:])
+            row["partnerGoal"] = crew[1]["firstGoal"] if len(crew) > 1 else ""
+            row["waitToEdge"] = crew[0]["waitToEdge"]
+            row["bothReached"] = int(row["reached"]) * int(row["pStrict"]) if row["pStrict"] != "na" else ""
+        pairs[key(row)].append(row)
+    check(not members, "missing group")
+    for pair in pairs.values():
+        def order(r):
+            build = r["build"]
+            rank = ORDER.index(build) if build in ORDER else len(ORDER)
+            return rank, build, r["side"]
+        a, b = sorted(pair, key=order)
+        check(a["worker"] == b["worker"] and a["trial"] == b["trial"] and a["side"] != b["side"], a["run"])
+        yield a, b
+
+
+def describe(table):
+    grouped = defaultdict(list)
+    for a, b in load(table):
+        for sub in slices(a, b):
+            grouped[a["bench"], a["build"], b["build"], a["scenario"], sub].append((a, b))
+    for (bench, base, head, scenario, subset), sample in sorted(grouped.items()):
+        info = dict(bench=bench, baseline=base, comparison=head, scenario=scenario, subset=subset,
+                    n=len(sample), runs=len({a["run"] for a, _ in sample}),
+                    missions=len({(a["run"], a["worker"]) for a, _ in sample}))
+        fields = """
+            leader partner joint bothOrder strict pStrict bothOK early pEarly bothEarly hasStart mateStart order
+            groupOK together clean clear start pStart waited veto partnerVeto partnerLost flip pFlip sharedAgain
+            newDecision focusStart latestHold acting mateOK reached bothReached firstReturn secondAlone anchored
+            firstFree endPending membersOK membersStrict followers followersStrict followersOK
+            all_selected all_held all_shots all_heldShots all_displaced all_cut all_starts all_admits all_decisions
+            all_searches all_replayed all_lost
+        """
+        for k in (fields + """gain least delay screen newAt firstGoal partnerGoal still waitBlind leadLull tGoal
+                  waitToEdge avg_still avg_blindStill avg_exposed avg_heldTime avg_visibleTime avg_screen avg_lullMetres""").split():
+            matched = [(a, b) for a, b in sample if all(x.get(k, "") not in ("na", "") for x in (a, b))]
+            if not matched:
+                continue
+            binary = k in ("strict", "pStrict", "bothOK", "leader", "partner", "bothOrder", "groupOK", "order",
+                           "early", "pEarly", "hasStart", "mateStart", "reached", "mateOK")
+            total = k in fields.split()
+            diff = defaultdict(list)
+            for a, b in matched:
+                diff[a["run"], a["worker"]].append(float(b[k]) - float(a[k]))
+            out = dict(info, metric=k, statistic="sum" if total else "mean", matched=len(matched))
+            for i, name in enumerate(("before", "after")):
+                values = [float(p[i][k]) for p in matched]
+                out[name] = int(sum(values)) if total else round(statistics.fmean(values), 4)
+            out["delta"] = round(out["after"] - out["before"], 4)
+            if binary:
+                out["gains"] = sum(x > 0 for v in diff.values() for x in v)
+                out["losses"] = sum(x < 0 for v in diff.values() for x in v)
+            changes = [sum(v) if total else statistics.fmean(v) for v in diff.values()]
+            out.update(lower=sum(x < 0 for x in changes), equal=changes.count(0), higher=sum(x > 0 for x in changes),
+                       low=round(min(changes), 4), high=round(max(changes), 4))
+            for side in ("base", "head"):
+                xs = [float(b[k]) - float(a[k]) for a, b in matched if a["side"] == side]
+                if xs:
+                    out[side + "N"] = len(xs)
+                    out[side + "Delta"] = int(sum(xs)) if total else round(statistics.fmean(xs), 4)
+            yield out
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("tables", type=Path)
+    args = p.parse_args()
+    data = list(describe(args.tables))
+    dump(args.tables / "contrasts.csv", data)
+    print(len(data), "matched contrasts")
