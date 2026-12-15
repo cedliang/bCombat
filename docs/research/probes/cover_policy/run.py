@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
@@ -24,9 +25,10 @@ PINS = {
     "D2": "a29be1b6c830ec857252339c4f9c82b819d5ca27",
     "H": "aae1349daa97f423d728b252fe33cd8953c28bc5",
     "G": "35692fb88122ad06fffc8d32193ba17cfc0bf6da",
+    "G2": "c095cd53ee2eb6b53c65d8ba5882d97d69af1eab",
     "E": "0f8765f3c8c1c90030f9781bdcaecf59165c81f8",
 }
-PANELS = {"stock", "return", "policy"}
+PANELS = {"stock", "return", "policy", "streets", "borrow"}
 
 
 def historical(name):
@@ -52,12 +54,46 @@ def wire(panel, mission):
             (dest / file).write_bytes(historical(file))
         if runner.artifacts.tree_digest(mission) != RETURN:
             raise ValueError("return fixture differs from the historical mission")
-    elif panel == "policy":
+    elif panel == "borrow":
+        shutil.copyfile(HERE / "bench_borrow.sqf", dest / "bench_borrow.sqf")
+    elif panel in {"policy", "streets"}:
         (dest / "return_watch.sqf").write_bytes(historical("return_watch.sqf"))
         for file in ("bench_policy.sqf", "policy_watch.sqf", "policy_field.sqf"):
             shutil.copyfile(HERE / file, dest / file)
+        if panel == "streets":
+            source = (dest / "bench_policy.sqf").read_text()
+            start = source.index("private _scenarios = [")
+            stop = source.index("private _saved", start)
+            (dest / "bench_streets.sqf").write_text(source[:start] + STREETS + source[stop:])
+            sites = f"{BASE}:docs/research/probes/reachable_cover/sites_town.sqf"
+            (dest / "sites_town.sqf").write_bytes(subprocess.check_output(["git", "show", sites], cwd=ROOT))
     else:
         raise ValueError(panel)
+
+
+STREETS = '''[worldName, "Altis", "town world"] call BCT_assertEqual;
+private _scenarios = [
+    ["streetsA", 87, 4, ["patrol","patrol","patrol","patrol"]],
+    ["streetsB", 87, 4, ["patrol","patrol","patrol","patrol"]]
+];
+'''
+
+
+def altis_worker(argv, **opts):
+    """Only the mounted mission suffix changes. The configured template must match."""
+    args = list(argv)
+    tail = ":/arma3/server/mpmissions/bcombat_test.VR.pbo:ro"
+    idx, = (i for i, value in enumerate(args) if str(value).endswith(tail))
+    args[idx] = args[idx][:-len(tail)] + tail.replace(".VR.", ".Altis.")
+    return subprocess.Popen(args, **opts)
+
+
+def altis_config():
+    cfg = runner.SERVER_CFG_PATH.read_bytes()
+    if cfg.count(b"bcombat_test.VR") != 1:
+        raise ValueError("server template changed")
+    return cfg.replace(b"bcombat_test.VR", b"bcombat_test.Altis")
+
 
 
 def main():
@@ -80,6 +116,13 @@ def main():
         mission = Path(tmp) / "mission"
         wire(args.panel, mission)
         print("Mission", runner.artifacts.tree_digest(mission), flush=True)
+        if args.panel == "streets":
+            cfg = Path(tmp) / "server.cfg"
+            cfg.write_bytes(altis_config())
+            runner.SERVER_CFG_PATH = cfg
+            runner.subprocess = SimpleNamespace(**vars(subprocess))
+            runner.subprocess.Popen = altis_worker
+            print("Altis configuration", runner.artifacts.file_digest(cfg))
         if args.prepare:
             return 0
         runner.MISSION_SRC_DIR = mission
