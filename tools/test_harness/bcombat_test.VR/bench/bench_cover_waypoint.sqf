@@ -9,11 +9,16 @@ private _scenarios = [
 	["route_unchanged", 35, 8, ["steady","append","refresh","radius","index","reuse","shape","sibling"]],
 	["route_roles", 35, 7, ["solo","isolated","acting","private","team","sameTeam","split"]],
 	["route_pending", 35, 8, ["edit","type","delete","team","gain","steady","index","radius"]],
+	["route_shelter", 45, 8, ["steady","append","edit","advance","private","team","gain","solo"]],
 	["route_hops", 35, 6, ["hop","hopClear","opening","openingClear","cross","fallback"]]
 ];
 {
 	_x params ["_scenario", "", "_trials", "_cases"];
 	if !([_scenario] call BCB_runScenario) then { continue };
+	if (_scenario == "route_shelter") then {
+		[_scenario, _cases] call compile preprocessFileLineNumbers "bench\waypoint_shelter.sqf";
+		continue
+	};
 	private _results = [_cases, _scenario] call BCT_routePanel;
 	[count _results, _trials, _scenario + " complete pairs"] call BCT_assertEqual;
 	{
