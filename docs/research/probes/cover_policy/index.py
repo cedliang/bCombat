@@ -157,6 +157,74 @@ def results(d, selected):
     return "".join(html)
 
 
+def launch_cases(d, records, panels):
+    """Show the 17 original cases side by side. Each build gets its own direct B control."""
+    if not panels:
+        return ""
+    with (d / "tables/shelter.csv").open() as f:
+        rows = list(csv.DictReader(f))
+    by_label = {r["label"]: r for r in records}
+    samples = {}
+    sources = []
+    cases, mission = None, None
+    for arm, left, right in panels:
+        sample = {}
+        links = []
+        for label, before, after in [(left, "B", arm), (right, arm, "B")]:
+            record = by_label[label]
+            check((record["base"], record["head"]) == (before, after) and record["area"] == "runs",
+                  label, "launch orientation")
+            mission = mission or record["mission"]
+            check(record["mission"] == mission, label, "mixed launch missions")
+            links.append(link("runs/" + record["run"] + "/rows.csv", label))
+            for build in (before, after):
+                group = [r for r in rows if r["run"] == record["run"] and r["build"] == build]
+                names = [(r["scenario"], r["case"], r["point"]) for r in group]
+                cases = cases or names
+                check(len(set(names)) == len(names) == 17 and set(names) == set(cases), label, build, "launch cases")
+                for r in group:
+                    sample.setdefault(r["case"], {}).setdefault(build, []).append(r)
+        samples[arm] = sample
+        sources.append(f'<b>{escape(arm)}</b> · {" / ".join(links)}')
+    title = "The original 17 challenges"
+    html = [f'<section id="launch"><h2>{title}</h2>',
+            '<p>Each column compares the development build <b>B</b> with one alternative. '
+            'Two observations per cell, one with each build first. '
+            'Read counts from left to right as <b>B → alternative</b>. '
+            'Each pair has its own B workers on the same stock mission. '
+            'Added screening and missed orders can occur in the same case.</p>',
+            '<div class="scroll"><table><tr><th>Actor and later obligation</th>']
+    for arm in samples:
+        html.append(f'<th>B → {escape(arm)}</th>')
+    html.append('</tr>')
+
+    def cell(arm, names):
+        def total(build, key):
+            return sum(int(r[key]) for name in names for r in samples[arm][name][build])
+        out = []
+        for name, field in (("Shelter", "shelter"), ("Order", "obeyed")):
+            before, after = total("B", field), total(arm, field)
+            value = f'{name} {before} → {after}'
+            if after != before:
+                cls = 'more' if after > before else 'bad'
+                value = f'<b class="{cls}">{value}</b>'
+            out.append(value)
+        return '<td style="white-space:nowrap">' + '<br>'.join(out) + '</td>'
+
+    names = [name for _, name, _ in cases]
+    html.append('<tr><td><b>Actor totals out of 34</b></td>' +
+                ''.join(cell(arm, names) for arm in samples) + '</tr>')
+    for _, name, point in cases:
+        duty = "fixed point" if point == "1" else "turn"
+        html.append(f'<tr><td>{escape(name)} · {duty}</td>' + ''.join(cell(arm, [name]) for arm in samples) + '</tr>')
+    html.append('</table></div><p>The stock observer scores sustained screening and the assigned actor’s later travel. '
+                'An order also requires the corresponding plan and over 10 m in the required direction. '
+                'It does not score the complete group here. '
+                'See <a href="tables/shelter.csv">the assigned actors</a> for choices, starts and partner fields.</p>')
+    html.append('<div class="links">' + '<br>'.join(sources) + '</div></section>')
+    return ''.join(html)
+
+
 def create(d, output):
     with (d / "tables/ledger.csv").open() as f:
         records = list(csv.DictReader(f))
@@ -171,7 +239,7 @@ def create(d, output):
 .track span{display:block;height:100%;background:#59716b;border-radius:3px}
 #results td:nth-child(3) .track span{background:#007365}
 #results th:first-child{width:40%}#results th:nth-child(2),#results th:nth-child(3){width:17%}
-header{margin-top:12px}.lead{font-size:18px}.big{font-size:28px;display:block}
+.more{color:#00603f}header{margin-top:12px}.lead{font-size:18px}.big{font-size:28px;display:block}
 .tag{letter-spacing:1.6px;text-transform:uppercase;color:#3c685b;font-size:12px}
 .scores{display:flex;gap:32px;flex-wrap:wrap;margin:20px 0 0}
 td:first-child,td:nth-child(2){min-width:152px}.match td{padding:12px 9px}
@@ -179,7 +247,7 @@ td:first-child,td:nth-child(2){min-width:152px}.match td{padding:12px 9px}
 .match .minor{overflow-wrap:anywhere}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
 .match:nth-child(odd){background:#edf1ed}summary{overflow-wrap:anywhere}</style>
 <div class="tag">bCombat · Dedicated server · Arma 3 2.22</div>
-<nav><a href="#results">Matched results</a><a href="#examples">Trace guide</a><a href="#tables">Data</a><a href="#reviews">Analyzer</a>
+<nav><a href="#results">Matched results</a><a href="#launch">17 challenges</a><a href="#examples">Trace guide</a><a href="#tables">Data</a><a href="#reviews">Analyzer</a>
 <a href="#checks">Checks</a><a href="#runs">Run finder</a></nav>
 <header><h1>Cover during an editable MOVE</h1>''',
            f'<p class="lead">{escape(items["summary"])}</p>',
@@ -189,6 +257,7 @@ td:first-child,td:nth-child(2){min-width:152px}.match td{padding:12px 9px}
            f'<div><b class="big">{len(review)}</b>analyzer comparisons</div>'
            f'<div><b class="big">{excluded}</b>excluded runs</div></div></header>']
     out.append(results(d, items["results"]))
+    out.append(launch_cases(d, records, items["launch"]))
     out.append('<section id="examples"><h2>Inspect both soldiers through the turn</h2><div class="grid">')
     for title, note, label, scene, rep, trial in items["examples"]:
         record, = [r for r in records if r["label"] == label]
