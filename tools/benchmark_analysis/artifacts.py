@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 
+from .tables import comparison_cells
+
 SIDES = ("base", "head")
 KEYS = {"build", "bench", "scenario", "rep", "trial"}
 HEALTHY = "- Run health: every container finished with no fixture failures and no script errors."
@@ -43,7 +45,7 @@ class Run:
     problems: list[str]
     notes: list[str] = field(default_factory=list)
     cases: dict[Scenario, Case] = field(default_factory=dict)
-    reported_metrics: set[tuple[str, str, str]] = field(default_factory=set)
+    reported_metrics: dict[tuple[str, str, str], list[str]] = field(default_factory=dict)
     sides: tuple[str, str] = SIDES  # original labels in analysis order
 
     @property
@@ -89,12 +91,19 @@ def read_report(path: Path) -> tuple[Run, int | None, int | None, set[str]]:
         run.health = "ok"
     else:
         run.problems.append("missing report.md or unrecognised run health")
-    # Only check identities against the tables. Their displayed values are rounded.
     for table in tables:
         bench, _, rows = table.partition("\n")
-        for scenario, metric in re.findall(r"^\| ([\w.-]+) \| ([^|\n]+) \| ", rows, re.M):
-            if (scenario, metric) not in (("Scenario", "Metric"), ("---", "---")):
-                run.reported_metrics.add((bench, scenario, metric))
+        for line in rows.splitlines():
+            if not line.startswith("|") or line.startswith(("| Scenario | Metric |", "| --- |")):
+                continue
+            cells = line[2:-2].split(" | ")
+            if len(cells) != 5 or not line.endswith(" |"):
+                run.problems.append(f"malformed report.md table in {bench}")
+                continue
+            key = bench, cells[0], cells[1]
+            if key in run.reported_metrics:
+                run.problems.append(f"duplicate report.md row {'/'.join(key)}")
+            run.reported_metrics[key] = cells[2:]
     summary = re.search(r"^- Benchmarks: (.+?)\. (?:(\d+) repeat\(s\) and )?(\d+) container", header, re.M)
     if summary:
         return run, int(summary[2]) if summary[2] else None, int(summary[3]), set(summary[1].split(", "))
@@ -184,12 +193,6 @@ def check_coverage(run: Run, repeat_count: int | None, benchmarks: set[str]) -> 
     has_plan = any(c.workers for c in run.cases.values())
     if benchmarks and benchmarks != actual:
         run.problems.append(f"benchmark list differs from report.md at {sorted(benchmarks ^ actual)}")
-    if run.reported_metrics:
-        emitted = {(b, s, m) for (b, s), case in run.cases.items() for row in case.rows.values() for m in row}
-        mismatch = sorted(emitted ^ run.reported_metrics)
-        if mismatch:
-            run.problems.append(f"rows.csv and report.md disagree on {len(mismatch)} metric keys, "
-                                f"first at {'/'.join(mismatch[0])}")
     if not repeat_count:
         repeat_count = max((rep for case in run.cases.values() for rep in case.workers), default=None)
     for (bench, scenario), case in sorted(run.cases.items()):
@@ -215,6 +218,31 @@ def check_coverage(run: Run, repeat_count: int | None, benchmarks: set[str]) -> 
                     run.problems.append(f"{side} {key} rep {rep} missing trials {missing}")
 
 
+def check_tables(run: Run) -> None:
+    """Reproduce the runner in CSV order, before orientation and any analysis filters."""
+    emitted = {}
+    for (bench, scenario), case in run.cases.items():
+        for (side, _, _), row in case.rows.items():
+            for name, raw in row.items():
+                values = emitted.setdefault((bench, scenario, name), {"base": [], "head": []})
+                values[side].append(raw)
+    mismatch = sorted(emitted.keys() ^ run.reported_metrics.keys())
+    if mismatch:
+        run.problems.append(f"rows.csv and report.md disagree on {len(mismatch)} metric keys, "
+                            f"first at {'/'.join(mismatch[0])}")
+    errors = []
+    for key, cells in run.reported_metrics.items():
+        if key in emitted:
+            sides = emitted[key]
+            expected = comparison_cells(sides["base"], sides["head"])
+            for field, actual, want in zip(("base", "head", "Δ"), cells, expected):
+                if actual != want:
+                    errors.append(f"{'/'.join(key)} {field}: report.md {actual!r}, rows.csv renders {want!r}")
+    run.problems.extend(errors[:5])
+    if len(errors) > 5:
+        run.problems.append(f"{len(errors) - 5} further report.md cell mismatches")
+
+
 def load_run(path: Path) -> Run:
     run, repeats, pairs, benches = read_report(path)
     read_plan(path, run, pairs)
@@ -223,6 +251,7 @@ def load_run(path: Path) -> Run:
     except csv.Error as error:
         raise ValueError(f"{path / 'rows.csv'}: {error}") from error
     check_coverage(run, repeats, benches)
+    check_tables(run)
     return run
 
 

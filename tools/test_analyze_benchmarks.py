@@ -10,6 +10,11 @@ import sys
 import tempfile
 import unittest
 
+if __package__:
+    from .benchmark_analysis.tables import comparison_cells
+else:
+    from benchmark_analysis.tables import comparison_cells
+
 TOOL = Path(__file__).with_name("analyze_benchmarks.py").resolve()
 A, B, C = "aaaaaaa", "bbbbbbb", "ccccccc"
 TREE = "working tree (aaaaaaa + uncommitted changes)"
@@ -50,8 +55,11 @@ class Benchmarks(unittest.TestCase):
         plan = [{f"{bench}/{scenario}": rep} for rep in range(n, 0, -1)]
         (path / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
         status = f"- **Run problems (1)**, so read the numbers with care:\n  - {problem}" if problem else HEALTHY
-        # Deliberately bogus displayed numbers catch accidental calculations from Markdown.
-        table = "".join(f"| {scenario} | {k} | 999 | 999 | +0.00 |\n" for k in columns[5:])
+        table = "| Scenario | Metric | base | head | Δ |\n| --- | --- | --- | --- | --- |\n"
+        for key in columns[5:]:
+            sides = [[str(row[key]) for row in rows if row["build"] == s and key in row]
+                     for s in ("base", "head")]
+            table += f"| {scenario} | {key} | {' | '.join(comparison_cells(*sides))} |\n"
         (path / "report.md").write_text(
             f"# bCombat A/B benchmark\n\n- **base**: {description(ids[0])}\n- **head**: {description(ids[1])}\n"
             f"- Benchmarks: {bench}. {n} repeat(s) and {n} container(s) per build, 1 s wall clock.\n"
@@ -295,6 +303,35 @@ class Benchmarks(unittest.TestCase):
         report.write_text(report.read_text().replace("| lane |", "| other |"))
         self.assertIsNone(self.analyse(path)["x"]["estimate"])
         self.assertIn("rows.csv and report.md disagree", self.output)
+
+    def test_same_layout_swap_before_filtering(self):
+        def advance(name, x, y):
+            return self.fixture(name, [[{"wAdvance": x, "other": 0}]], [[{"wAdvance": y, "other": 1}]],
+                                bench="bench_advance", scenario="advance_limited")
+        first = advance("653b6343", 41.95, 68)
+        second = advance("cfcdbefc", 43.15, 51.05)
+        self.assertEqual(self.analyse(first)["wAdvance"]["estimate"]["delta"], 26.05)
+        shutil.copyfile(second / "rows.csv", first / "rows.csv")
+        self.assertIsNone(self.analyse(first, "--metric", "other", "--baseline", B)["other"]["estimate"])
+        self.assertIn("bench_advance/advance_limited/wAdvance base", self.output)
+        self.assertIn("41.95", self.report)
+        self.assertIn("43.15", self.report)
+
+    def test_display_precision_and_coverage(self):
+        a = [{"x": 1.004, "mode": "Z", "time": "na", "sparse": 3}, {"mode": "na", "time": 0}]
+        b = [{"x": 1.006, "mode": "A", "time": "na"}, {"mode": "A", "time": "na"}]
+        path = self.fixture("rounding", [a], [b])
+        report = path / "report.md"
+        original = report.read_text()
+        self.assertIn("| x | 1.00 | 1.01 | +0.00 |", original)
+        self.assertEqual(self.analyse(path, "--baseline", B)["x"]["estimate"]["delta"], -0.002)
+        for old, new in [("1.01", "1.00"), ("+0.00", "-0.01"), ("0.00 (1/2)", "0.00"),
+                         ("na (0/2)", "na (0/3)"), ("Z×1, na×1", "Z×2"), ("–", "0.00")]:
+            with self.subTest(old=old):
+                self.assertIn(old, original)
+                report.write_text(original.replace(old, new))
+                self.assertIsNone(self.analyse(path)["x"]["estimate"])
+                self.assertIn("report.md", self.output)
 
     def test_working_trees_and_explicit_identities(self):
         for label, tree, dirty in (("dirty", TREE, True), ("clean", "working tree (aaaaaaa)", False)):
