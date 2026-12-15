@@ -295,6 +295,22 @@ class Benchmarks(unittest.TestCase):
         self.assertIn("regular file", self.archive(ab, name="another", expected=2))
         self.assertEqual(list(self.archive_root.iterdir()), [index.parent])
 
+    @unittest.skipUnless(shutil.which("git"), "requires local Git")
+    def test_collection_names_override_build_ignores_only_under_archive(self):
+        ab = self.seal(self.fixture("build", [[1]], [[2]]))
+        for name in ("build", "releases"):
+            self.archive(ab, name=name)
+        root = self.archive_root.parents[1]
+        project = TOOL.parents[1]
+        for relative in (".gitignore", "docs/benchmarks/.gitignore"):
+            shutil.copyfile(project / relative, root / relative)
+        subprocess.run(["git", "init", "-q", str(root)], check=True)
+        paths = ["docs/benchmarks/.staging-temp/index.json", "build/index.json", "releases/index.json"]
+        evidence = [str(p.relative_to(root)) for p in self.archive_root.rglob("*") if p.is_file()]
+        ignored = subprocess.run(["git", "check-ignore", "--", *paths, *evidence], cwd=root, check=True,
+                                 capture_output=True, text=True)
+        self.assertEqual(ignored.stdout.splitlines(), paths)
+
     def test_archive_exception_requires_complete_failed_evidence(self):
         bad = self.fixture("failed", [[1]], [[2]], problem="base-s1: fixture failed")
         self.assertIn("allow-legacy", self.archive(bad, expected=2))

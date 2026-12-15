@@ -1,1 +1,3 @@
+# Collection and run names can coincide with ignored build directories elsewhere.
+![A-Za-z0-9]*/
 .staging-*/
