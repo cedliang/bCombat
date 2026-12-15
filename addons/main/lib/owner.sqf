@@ -15,7 +15,7 @@
 //   "cover"  the cover activity's state:
 //            "movingTo"   cover position, from task_set until the move task's cleanup
 //            "issuedMove" destination of the doMove the task issued
-//            "routePeer"  [direct peer, group, route XY, departure frame, leader] until a later MOVE or release
+//            "routePeer"  [direct peer, group, route XY, departure frame, leader] until departure, a later MOVE or release
 //                         Frame -2 awaits the sent destination. Frame -1 consumed the first MOVE.
 //            "routeGroup" group whose shared waypoint move the hold interrupted, if any
 //            "hold"       [anchor, destination, priorMove, holdUntil, maxHold, quiet, threat, anchorDist0,
@@ -229,7 +229,7 @@ bcombat_owner_own_frames = 3;
 // "NO CMD" first, with currentCommand "", and the new command a frame later. The first event can fire inside the
 // command, before it returns, so task_rejoin releases the claim before it issues its hand-back.
 bcombat_fnc_owner_watch_group = {
-	params ["_grp"];
+	params ["_grp", ["_withPeer", false]];
 
 	if (isNull _grp) exitWith {};
 	// Two squadmates' scheduled arrivals must not both install it.
@@ -237,6 +237,11 @@ bcombat_fnc_owner_watch_group = {
 		if (isNil { _grp getVariable "bcombat_owner_watch" }) then {
 			_grp setVariable ["bcombat_owner_watch", _grp addEventHandler ["CommandChanged", {
 				_this call bcombat_fnc_owner_on_command_changed
+			}]];
+		};
+		if (_withPeer && { isNil { _grp getVariable "bcombat_owner_leave" } }) then {
+			_grp setVariable ["bcombat_owner_leave", _grp addEventHandler ["UnitLeft", {
+				_this call bcombat_fnc_cover_peer_left
 			}]];
 		};
 	};
@@ -253,6 +258,30 @@ bcombat_fnc_owner_unwatch_group = {
 	if (local _grp && { (units _grp) findIf { _x != _leaving && { local _x } } >= 0 }) exitWith {};
 	_grp removeEventHandler ["CommandChanged", _handler];
 	_grp setVariable ["bcombat_owner_watch", nil];
+	private _departure = _grp getVariable "bcombat_owner_leave";
+	if (!isNil "_departure") then {
+		_grp removeEventHandler ["UnitLeft", _departure];
+		_grp setVariable ["bcombat_owner_leave", nil];
+	};
+};
+
+// A Move while the other actor is away cannot reach its record
+// through the old group's CommandChanged. UnitLeft fires during
+// joinSilent, with the departing soldier already absent from units.
+bcombat_fnc_cover_peer_left = {
+	params ["_group", "_leaver"];
+	{
+		if (!local _x) then { continue };
+		private _record = _x getVariable "bcombat_owner";
+		if (isNil "_record") then { continue };
+		private _cover = _record get "cover";
+		private _peer = _cover get "routePeer";
+		if (!isNil "_peer" && { (_peer select 1) == _group }
+			&& { _leaver in [_x, _peer select 0, _peer select 4] }) then {
+			_cover deleteAt "routePeer";
+		};
+	} forEach ((units _group) + [_leaver]);
+	[_group, _leaver] call bcombat_fnc_owner_unwatch_group;
 };
 
 // A native MOVE can publish DoNotPlan for the first frame. The
@@ -532,7 +561,7 @@ bcombat_fnc_cover_claim_move = {
 	private _peer = [_unit, _anchor, _priorMove, _sharedRoute] call bcombat_fnc_cover_route_peer;
 	if (_peer isNotEqualTo []) then {
 		_cover set ["routePeer", _peer];
-		[group _unit] call bcombat_fnc_owner_watch_group;
+		[group _unit, true] call bcombat_fnc_owner_watch_group;
 	};
 	// A second walk from a hold inherits the original route with the prior move.
 	if (_sharedRoute) then { _cover set ["routeGroup", group _unit]; };

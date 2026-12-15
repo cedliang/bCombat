@@ -68,6 +68,23 @@ sleep 0.3;
 		(_x select 6) call bcombat_fnc_cover_confirm_peer;
 		[[_actor] call _shared,_case + " late confirmation cannot reinstate a replaced order"] call BCT_assertFalse;
 	};
+	if (_forEachIndex < 2) then {
+		// In one pair the departing actor holds the record. In the
+		// other it is the named peer. Do not yield during the round trip.
+		private _g = group _leaver;
+		private _member = [_leaver,_actor] select (_forEachIndex == 1);
+		private _old = [_leaver,"routePeer",[]] call bcombat_fnc_cover_field;
+		private _sent = [_leaver] call bcombat_fnc_cover_issued_move;
+		[_old isNotEqualTo [],_case + " named before group change"] call BCT_assertTrue;
+		isNil {
+			[_member] joinSilent (createGroup [west,true]);
+			[group _member != _g,_case + " left the group"] call BCT_assertTrue;
+			[[_leaver,"routePeer",[]] call bcombat_fnc_cover_field,[],_case + " gone at departure"] call BCT_assertEqual;
+			[_member] joinSilent _g;
+			[_leaver,_old,_sent] call bcombat_fnc_cover_confirm_peer;
+			[[_leaver,"routePeer",[]] call bcombat_fnc_cover_field,[],_case + " no same-frame revival"] call BCT_assertEqual;
+		};
+	};
 	[_leaver] call bcombat_fnc_task_clear;
 } forEach _cases;
 [[{ _people findIf { ([_x,"routePeer",[]] call bcombat_fnc_cover_field) isNotEqualTo [] } < 0 },4,0.05]

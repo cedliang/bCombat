@@ -568,11 +568,14 @@ private _pendingHandle = (_pendingUnit getVariable ["bcombat_task", []]) param [
 // The last unit can leave this machine before its group. Cover can
 // now be watching the group even before claiming movement.
 [count units _pendingGroup,1,"single original recipient"] call BCT_assertEqual;
-[_pendingGroup] call bcombat_fnc_owner_watch_group;
+[_pendingGroup,true] call bcombat_fnc_owner_watch_group;
+private _membership = _pendingGroup getVariable ["bcombat_owner_leave",-1];
+[_membership >= 0,"local departure listener active before transfer"] call BCT_assertTrue;
 private _watch = _pendingGroup getVariable ["bcombat_owner_watch",-1];
 [_watch >= 0,"watching the original local group"] call BCT_assertTrue;
 [_pendingGroup] call bcombat_fnc_owner_unwatch_group;
 [_pendingGroup getVariable ["bcombat_owner_watch",-1],_watch,"still local, still watching"] call BCT_assertEqual;
+[_pendingGroup getVariable ["bcombat_owner_leave",-1],_membership,"still local, still watching departures"] call BCT_assertEqual;
 private _departure = _pendingUnit addEventHandler ["Local",{
 	params ["_u","_here"];
 	private _g = group _u;
@@ -587,6 +590,7 @@ call BCT_endCoverLaunch;
 // immediate cleanup at the unit boundary, independently of group lag.
 [isNil { _pendingGroup getVariable "bcombat_owner_watch" },
 	"old owner must drop the single member group watcher with the unit"] call BCT_assertTrue;
+[isNil { _pendingGroup getVariable "bcombat_owner_leave" },"drop the departure listener with the last soldier"] call BCT_assertTrue;
 private _watchAt = diag_tickTime;
 private _left = { !local _pendingGroup && { isNil { _pendingGroup getVariable "bcombat_owner_watch" } } };
 private _earlyLoss = [_left,4,0.05] call BCT_waitUntil;
@@ -654,6 +658,7 @@ private _home = _earlyReturn || { [{ local _pendingGroup },10] call BCT_waitUnti
 diag_log format ["[BCOMBAT_TEST] INFO group transfer back %1 s, within 5 s %2",diag_tickTime - _watchAt,_earlyReturn];
 [_home && { group _pendingUnit == _pendingGroup },"group back on server"] call BCT_assertTrue;
 [isNil { _pendingGroup getVariable "bcombat_owner_watch" },"listener absent until the next claim"] call BCT_assertTrue;
+[isNil { _pendingGroup getVariable "bcombat_owner_leave" },"no old departure listener on return"] call BCT_assertTrue;
 BCT_commandGroup = _pendingGroup;
 BCT_commandSeen = 0;
 BCT_commandExpected = 0;
@@ -729,7 +734,11 @@ private _pendingCover = [];
 		if (_phase == "holding") then {
 			private _id = _cGrp getVariable ["bcombat_owner_watch",-1];
 			[_id >= 0,"two local members share a watcher"] call BCT_assertTrue;
+			[_cGrp,true] call bcombat_fnc_owner_watch_group;
+			private _leftID = _cGrp getVariable ["bcombat_owner_leave",-1];
+			[_leftID >= 0,"two local members watch departures"] call BCT_assertTrue;
 			[_cGrp,_cSub] call bcombat_fnc_owner_unwatch_group;
+			[_cGrp getVariable ["bcombat_owner_leave",-1],_leftID,"remaining member still watches departures"] call BCT_assertEqual;
 			[_cGrp getVariable ["bcombat_owner_watch",-1],_id,"preserve a remaining local member's watcher"] call BCT_assertEqual;
 		};
 		[_cGrp setGroupOwner _hcOwner, format ["cover %1: setGroupOwner to HC1 should return true", _phase]] call BCT_assertTrue;
@@ -752,6 +761,7 @@ private _pendingCover = [];
 		[_dropped, format ["cover %1: the server should drop its owner record and task upon losing locality (record=%2)", _phase, _cSub getVariable ["bcombat_owner", "NIL"]]] call BCT_assertTrue;
 		// The hold's STOP had the group watched on the server; a group that comes back must be watched afresh.
 		if (_phase == "holding") then {
+			[isNil { _cGrp getVariable "bcombat_owner_leave" },"cover departure handler removed on group transfer"] call BCT_assertTrue;
 			[[{ isNil { _cGrp getVariable "bcombat_owner_watch" } }, 5, 0.05] call BCT_waitUntil, "cover holding: the server should stop watching the group it gave away"] call BCT_assertTrue;
 		};
 

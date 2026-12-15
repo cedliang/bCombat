@@ -18,7 +18,7 @@ private _cases = [];
 	private _goal = _base vectorAdd [0, 410, 0];
 	private _point = [_goal, _goal vectorAdd [65,0,0]] select (_x == "different");
 	_cases pushBack [_u, _p, _goal, _point, _x, _base vectorAdd [-310,110,0]];
-} forEach ["route", "immediate", "settled", "different"];
+} forEach ["route", "immediate", "settled", "different", "absence"];
 { [[_x] call BCT_waitUnitInit, "second detour actor initialized"] call BCT_assertTrue; } forEach _people;
 { group (_x select 0) addWaypoint [_x select 2, 0]; } forEach _cases;
 [[{
@@ -72,12 +72,23 @@ private _peer = {
 [[{ _cases findIf { !([_x select 0, _x select 2] call BCT_routePlan) } < 0 }, 6, 0.05] call BCT_waitUntil,
 	"original XY active again before the next orders"] call BCT_assertTrue;
 {
-	_x params ["_u", "", "", "_point", "_case"];
-	if (_case in ["settled","different"]) then { _u doMove _point; };
+	_x params ["_u", "_p", "", "_point", "_case"];
+	if (_case == "absence") then {
+		// The mission will order the leader while the holder of the
+		// reciprocal record cannot see commands to its former group.
+		[_p] joinSilent (createGroup [west,true]);
+		[group _p != group _u, "partner away at order"] call BCT_assertTrue;
+		[[_p] call _peer, objNull, "left before the intervening order"] call BCT_assertEqual;
+	};
+	if (_case in ["settled","different","absence"]) then { _u doMove _point; };
 } forEach _cases;
 sleep 0.5;
 {
 	_x params ["_u", "_p", "", "_point", "_case"];
+	if (_case == "absence") then {
+		[_p] joinSilent (group _u);
+		[group _p, group _u, "same partner rejoined before second choice"] call BCT_assertEqual;
+	};
 	[[_u, _point] call BCT_routePlan && { count formationMembers _u == 1 }, _case + " isolated again"] call BCT_assertTrue;
 	[[_p] call _peer, [objNull, _u] select (_case == "route"), _case + " real replacement withdraws the relationship"] call BCT_assertEqual;
 } forEach _cases;
@@ -88,7 +99,11 @@ sleep 0.5;
 	[[_u, "routeGroup", grpNull] call bcombat_fnc_cover_field, [grpNull, group _u] select (_case == "route"),
 		_case + " obligation at second arrival"] call BCT_assertEqual;
 	[_u] call _release;
-	[_p] call _release;
+	if (_case == "absence") then {
+		[[_p, "move"] call bcombat_fnc_owner_holds, "membership change displaced the old hold"] call BCT_assertFalse;
+	} else {
+		[_p] call _release;
+	};
 } forEach _cases;
 sleep 2;
 {
