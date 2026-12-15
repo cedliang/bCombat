@@ -67,6 +67,12 @@ def damage(path, pins):
         pbo.write_bytes(data)
         rejects(lambda: read.collect([copy, copy], pins), "duplicate run")
         rejects(lambda: journal(['[X] ["probe",0,0,1,[1,2,"cue",[]]]'], "[X] "), "journal gap")
+        entry = json.dumps(["field", 0, 0, 0, [1, 2, "long", ["a" * 1000]]])
+        chunks = ["[CP_PART] " + json.dumps([len(entry), i, list(map(ord, entry[i:i+160]))])
+                  for i in range(0, len(entry), 160)]
+        check(journal(chunks, "[POLICY] ")["field", 0, 0][0][2] == "long", "long entry")
+        rejects(lambda: journal(chunks[:-1], "[POLICY] "), "missing last block")
+        rejects(lambda: journal(chunks[1:], "[POLICY] "), "missing first block")
     print("Negative controls passed")
 
 

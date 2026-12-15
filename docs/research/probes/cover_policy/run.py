@@ -29,12 +29,13 @@ PINS = {
     "G2": "c095cd53ee2eb6b53c65d8ba5882d97d69af1eab",
     "E": "0f8765f3c8c1c90030f9781bdcaecf59165c81f8",
     "CE": "0abc75910693cbb3f39f2fe5b0f8adf96631b11e",
+    "W": "aa1beea9cdcc11cea4a9714157a387cdacac1f53",
     "DH": "b57290aa76eea18f58109ff7ccef1560486b6f28",
     "DE": "0d9559eca2b27928ba84262a869a5f625169246d",
     "CEH": "209dfd3bfe9d1f8b78813582534acc1fdce1a94a",
     "DEH": "26ed56a2515414b962de871733664c77b85f03a1",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "closing"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "closing", "field"}
 
 
 def historical(name):
@@ -62,10 +63,22 @@ def wire(panel, mission):
             raise ValueError("return fixture differs from the historical mission")
     elif panel == "borrow":
         shutil.copyfile(HERE / "bench_borrow.sqf", dest / "bench_borrow.sqf")
-    elif panel in {"policy", "streets", "edges", "separation", "closing"}:
+    elif panel in {"policy", "streets", "edges", "separation", "closing", "field"}:
         (dest / "return_watch.sqf").write_bytes(historical("return_watch.sqf"))
         for file in ("bench_policy.sqf", "policy_watch.sqf", "policy_field.sqf"):
             shutil.copyfile(HERE / file, dest / file)
+        if panel in {"streets", "field"}:
+            watch = dest / "policy_watch.sqf"
+            text = watch.read_text()
+            line = '{ diag_log format ["[POLICY] %1",[_name,_id,_index,_forEachIndex,_x]]; } forEach _events;'
+            if text.count(line) != 1:
+                raise ValueError("unexpected journal format")
+            watch.write_text(text.replace(line, (HERE / "field_log.sqf").read_text()))
+        if panel == "field":
+            source = (dest / "bench_policy.sqf").read_text()
+            start = source.index("private _scenarios = [")
+            stop = source.index("private _saved", start)
+            (dest / "bench_field.sqf").write_text(source[:start] + FIELD + source[stop:])
         if panel == "closing":
             source = (dest / "bench_policy.sqf").read_text()
             start = source.index("private _scenarios = [")
@@ -108,6 +121,12 @@ def wire(panel, mission):
     else:
         raise ValueError(panel)
 
+
+FIELD = '''private _scenarios = [
+    ["battle", 87, 9, ["live","live","live","live","live","live","live","live","live"]],
+    ["column", 87, 4, ["patrol","patrol","patrol","patrol"]]
+];
+'''
 
 CLOSING = '''private _scenarios = [
     ["recheck", 62, 9, ["teamNow","privateNow","cross","stop","lock","hold","switch","clear","another"]],

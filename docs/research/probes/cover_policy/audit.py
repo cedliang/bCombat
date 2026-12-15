@@ -16,15 +16,30 @@ def check(ok, *detail):
 
 def journal(lines, marker):
     events = defaultdict(list)
+    partial = []
+    length = 0
     for line in lines:
-        if marker not in line:
+        if "[CP_PART] " in line:
+            size, offset, chunk = json.loads(line.split("[CP_PART] ", 1)[1].rstrip().removesuffix('"'))
+            check(marker == "[POLICY] " and size > 720 and offset == len(partial) and (not partial or length == size)
+                  and len(chunk) == min(160, size - offset), "noncontiguous block", line)
+            length = size
+            partial.extend(chunk)
+            if len(partial) < length:
+                continue
+            payload = "".join(map(chr, partial))
+            partial = []
+        elif marker in line:
+            check(not partial, "missing end of journal block")
+            payload = line.split(marker, 1)[1].rstrip().removesuffix('"').replace('""', '"')
+        else:
             continue
-        payload = line.split(marker, 1)[1].rstrip().removesuffix('"').replace('""', '"')
         scenario, trial, member, index, entry = json.loads(payload)
         sequence = events[scenario, trial, member]
         check(index == len(sequence) and len(entry) == 4 and
               (not sequence or entry[1] >= sequence[-1][1]), "noncontiguous events", line)
         sequence.append(entry)
+    check(not partial, "journal ended inside an entry")
     return events
 
 
@@ -81,7 +96,7 @@ def verified(path, pins):
                 check(csv_rows.pop((side, bench, sc, rep, lane)) == row, worker, case, lane, "CSV vs RPT")
                 key = dict(run=path.name, pair=pair, side=side, build=label, worker=idx, bench=bench,
                            scenario=sc, rep=rep, trial=lane)
-                if bench in ("bench_return", "bench_policy", "bench_streets", "bench_edges", "bench_separation", "bench_closing"):
+                if bench in ("bench_return", "bench_policy", "bench_streets", "bench_edges", "bench_separation", "bench_closing", "bench_field"):
                     check(len(shard) == 1, worker, "expected an independent mission")
                     team = [events.pop((sc, lane, j)) for j in range(int(row["members"]))]
                 else:

@@ -59,6 +59,10 @@
     "H": [
       "232a9a18be48bb07405464563be03e3436b90b6c38fc7735aa679937e31c8caa",
       "2ad9e3829cf2ff0df5fdab4368176ff36af31b7548d1cc348bcbee36953b32b8"
+    ],
+    "W": [
+      "9c3217d0678d8ac4b7dd8336fe20561c6eee3e146fe4ce3e2638bff45a2240a6",
+      "8ed24cd10070fe32f203f0a17c615532b68a30c2afd87253f24594ba135a41ee"
     ]
   },
   "missions": {
@@ -86,13 +90,17 @@
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "edges"
     },
+    "675dc5ce16892720e40463a5bba5c67a561407baaac55313403cf1d417d7ee70": {
+      "config": "42a0c1b407ca2e9b218baebdb6324c314285b4000a84e8352256bf3ac55bcfae",
+      "panel": "streets"
+    },
     "b7a962d01c2aab061dc4fcc92f67fc486e2f6a453f2195279abdc55efdd6eabf": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "closing"
     },
-    "dcc2474bf44429e9e02ea44283bae06f236140657ff09628f45991f3eb00f07a": {
-      "config": "42a0c1b407ca2e9b218baebdb6324c314285b4000a84e8352256bf3ac55bcfae",
-      "panel": "streets"
+    "ead773b7df0eb0d2ecacbc288655ca751d428d88910c5615dc69c4e6ee451b8b": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "field"
     }
   }
 }
