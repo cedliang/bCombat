@@ -2,7 +2,19 @@
 
 [Cover launch](../decision_roadmap.md#cover-launch) · 15 December 2026 · `codex/cover_launch_revision`
 
-**Held for coordinator review.** The movement study superseded the original playtest recommendation. Uninterrupted ATTACK travel is still a separate decision.
+**Held for coordinator review.** The movement study superseded the original playtest recommendation. Uninterrupted ATTACK travel is still a separate decision. The waypoint record below describes the fixed parent. See the [cooldown correction](#cooldown-correction) for the separate follow-up.
+
+## Cooldown correction
+
+**Scope and plan, 15 December 2026.** `codex/cover_launch_cooldown` starts at `7bde7bf`. Master `2c6a12f` differs from `8098148` only under research and the workpad. Keep both launch checks. No change to routes, utility, selection, hop policy, ATTACK travel or settings. The [writer audit](#current-writers-and-readers-at-3ffd508) still holds. Losing 16 wall and 16 smoke opportunities after a veto motivates the change. This comparison alone cannot tell whether the soldier was doing something better.
+
+**Decision.** Keep the one-second charge for a ready search and the independent smoke budget. Dispatch supplies an absolute deadline to the task. Store it in the normalized launch arguments, with an explicit issued state even for uncharged contact, halt and raw moves. Consume it on the live handle in the unscheduled final claim shared by native issue and accepted hops. No fallible hop checks remain there. A rejected hop leaves the first issue to the fallback. Snap, reissue and handoff do not acquire movement again. Task clearance or locality loss discards pending state. A timestamp cannot identify a task. Refunding it could erase a later writer or restore an obsolete cooldown.
+
+Continue on a live contact move uses adoption time plus ten. Defer it for a pending walk, publish immediately for an issued walk. Keep normal held options, explicit requests, hits, smoke fallback, queued statistics and reservation handling. Guard the separate ATTACK failure write with the current handle and locality. Preserve its replacement deadline and existing one-shot retry. No reconsideration on a timer after a launch veto.
+
+**What could disprove this.** Exercise the [original matrix](#smallest-correction-to-try-separately) on the parent and correction. Look for a changed successful deadline, lost probe budget, extra issue, preempted writer, leaked STOP or revived task after transfer. Compare true search, dispatch, control, travel and sustained protection on fresh cues inside and outside one second, at nine seconds and after expiry. With ordinary responses permitted, repeat moderate pressure with and without recurring interference. Count displaced activity, shots, response times, refusals and shelter. Turn the route again after a renewed detour, including an isolated leader. A later lost order or a useful action repeatedly cut short warrants a separate assessment before broadening this change.
+
+Verify with the [testing workflow](../../.agents/skills/bcombat-testing/SKILL.md), repeated regressions and identical fixtures against the parent and master. Check both comparison orders and same-build noise for variable results. Archive decisive evidence selectively. Leave human checks, acceptance and integration open.
 
 ## Waypoint revision
 
