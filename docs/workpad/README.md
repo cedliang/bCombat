@@ -6,7 +6,7 @@
 
 ## The next decision
 
-**Review two active assignments before playtest.** Keep `codex/cover_launch_integrity` at `23b407c` as the held comparison. Neither assignment has been accepted. See the [launch review questions](cover_launch.md#review-of-the-revision-in-progress).
+**Review both launch branches before playtest.** Keep `codex/cover_launch_integrity` at `23b407c` as the held comparison. Neither branch has been accepted. See the [launch review questions](cover_launch.md#review-of-the-revision-in-progress).
 
 - **[Movement authority](../research/movement_authority.md) merged in `925cdc9`.** Use the [pinned research checkout](../research/probes/movement_authority/README.md) for replay. A universal classifier for movement orders has counterexamples in both directions.
 - **`codex/cover_launch_revision`** owns production changes and `docs/plans/cover_launch_integrity.md`. Check the later route, protection forgone and the next permitted reaction after a refusal. Review any cooldown change separately.
@@ -17,7 +17,7 @@
 
 **Unassigned · [Reachable cover comparison](reachable_cover.md).** The original wall trial left out the approach score change on its own. A separate quiet host could compare all four cases on v1.26 now. Keep the current host free for launch measurements. Use the result alongside the first P3 experiment to decide which change merits implementation.
 
-**[Cover path handover reviewed](engine_visibility.md#integration-review).** Recommend preserving all six commits through `cb4c472` and applying the tested reader and chart correction separately, pending the maintainer's decision. Keep the attempt limit. Carry exposure over time and activity after arrival into the reachable-cover comparison. Revisit the value of shelter along the way with P4a.
+**[Cover path studies](engine_visibility.md#integration-review) landed through `c436a2d`.** Keep the attempt limit. Carry exposure over time and activity after arrival into the reachable-cover comparison. Revisit the value of shelter along the way with P4a.
 
 The [benchmark archive workflow](../benchmarks/README.md) landed in `c8ecd25`. Use the [analyzer](../../tools/benchmark_analysis.md#standard-behaviour-review) after each behavioural comparison. Consider the next release baseline for the first curated collection. Routine runs stay local.
 
