@@ -95,8 +95,8 @@ CP_sample = {
 		[_u,"sample",[[_u] call CP_person,_speed,_flags,stance _u]] call CR_event;
 	};
 };
-CP_flush = {
-	params ["_u","_name","_id","_index","_gain","_ok"];
+CP_finish = {
+	params ["_u","_gain","_ok"];
 	private _r = _u getVariable "CR_record";
 	private _issues = _u getVariable ["BCB_issues",[]];
 	private _events = _r get "events";
@@ -107,8 +107,12 @@ CP_flush = {
 	[_u,"end",[[_u] call CP_person,_gain,[_u] call CR_free,_counts,_ok,!isNil { _u getVariable "bcombat_stance" },
 		[_u] call bcombat_fnc_suppression_is_active,!isNil { _u getVariable "bcombat_cover_replan" }]] call CR_event;
 	{ [_u,"issue",_x] call CR_event; } forEach _issues;
+	_counts
+};
+CP_flush = {
+	params ["_u","_name","_id","_index"];
+	private _events = (_u getVariable "CR_record") get "events";
 	{ diag_log format ["[POLICY] %1",[_name,_id,_index,_forEachIndex,_x]]; } forEach _events;
 	[local _u && { local group _u } && { alive _u },"original member alive on server"] call BCT_assertTrue;
 	_u setVariable ["CR_record",nil];
-	_counts
 };

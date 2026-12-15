@@ -50,6 +50,8 @@ private _changeObjective = {
 		default { _old setWaypointPosition [_next,0]; };
 	};
 	[_u,"revised",[_g call bcombat_fnc_group_get_waypoint,[_u] call CP_person]] call CR_event;
+	if (_kind == "earlyTeam") then { (units _g) doMove _next; };
+	if (_kind == "earlyPersonal") then { _u doMove _next; };
 	if (_kind == "settled") then { sleep 0.2; };
 };
 call BCB_beginIsolationCheck;
@@ -120,13 +122,14 @@ private _sites = if (_town) then { call compile preprocessFileLineNumbers "bench
 	private _north = _base vectorAdd [0,510,0];
 	private _turn = _base vectorAdd [-400,110,0];
 	private _next = _base vectorAdd [-200,160,0];
+	if (_role == "smoke" && { _id == 2 }) then { _next = _base vectorAdd [0,320,0]; };
 	if (_town) then { _north = _base getPos [290,_dir]; _turn = _base getPos [190,_dir + 90]; };
 	private _u = _team select 0;
 	// A true individual point also leaves a separate group obligation.
-	private _personal = _role in ["personal","offset","private","cross","lateMove","privateNow","matePrivate","mateOffset","oldPoint"];
-	private _keep = _personal || _role in ["team","gain","teamNow"];
+	private _personal = _role in ["personal","offset","private","cross","lateMove","privateNow","earlyPersonal","matePrivate","mateOffset","oldPoint"];
+	private _keep = _personal || _role in ["team","gain","teamNow","earlyTeam"];
 	private _goal = if (_role in ["offset","mateOffset"]) then { _north vectorAdd [55,0,0] } else { _north };
-	if (_role in ["privateNow","teamNow"]) then { _goal = _next; };
+	if (_role in ["privateNow","teamNow","earlyTeam","earlyPersonal"]) then { _goal = _next; };
 	if (_role in ["cross","lateMove"]) then { _goal = _base vectorAdd [350,40,0]; };
 	private _st = createHashMapFromArray [["personal",_personal],["keep",_keep],["next",_next],["base",_base]];
 	_u setVariable ["CP_goal",_goal];
@@ -167,6 +170,12 @@ isNil {
 		private _first = !(_second || _revise || _inherit);
 		private _leaderWall = [(getPosATL _u) vectorAdd [-12,0,0]] call _wall;
 		_st set ["wall",_leaderWall];
+		if (_role == "continue") then {
+			private _nearby = (getPosATL _u) vectorAdd [6,3,0];
+			_nearby set [2,0];
+			_u setVariable ["CP_next",_nearby];
+			[group _u,1] setWaypointStatements ["false",""];
+		};
 		if (_revise) then { _u setVariable ["BCT_launchCase",["ordinary",_role,_changeObjective]]; };
 		if (_first && { !isNull _p }) then {
 			[(getPosATL _p) vectorAdd [12,0,0]] call _wall;
@@ -213,6 +222,15 @@ waitUntil {
 						_people pushBack _other;
 					};
 				};
+				case "another": {
+					_u setVariable ["CP_next",_north];
+					_u setVariable ["BCT_launchCase",["ordinary","revised",_changeObjective]];
+				};
+				case "other": { doStop _p; };
+				case "clear": { _u disableAI "COVER"; };
+				case "recent": { _u setVariable ["bcombat_move_to_cover_checktime",time + 10]; };
+				case "stay": { [(getPosATL _u) vectorAdd [0,2,0]] call _wall; };
+				case "continue": { [(_u getVariable "CP_next") vectorAdd [0,1.5,0]] call _wall; };
 				case "privateNow": { _u doMove _goal; };
 				case "teamNow": { _team doMove _goal; };
 				case "ignore": { _g ignoreTarget _v; };
@@ -245,7 +263,7 @@ waitUntil {
 			};
 		};
 		if (_second) then {
-			if (_elapsed >= 22 && { !("firstBack" in _st) }) then {
+			if (_elapsed >= 26 && { !("firstBack" in _st) }) then {
 				_st set ["firstBack",true];
 				{ [_x,"firstBack"] call CP_mark; } forEach _team;
 				if (_role in ["away","personal","offset","again","apart"]) then {
@@ -253,7 +271,7 @@ waitUntil {
 					[_p,_v] call _pass;
 				};
 			};
-			if (_elapsed >= 24 && { !("between" in _st) }) then {
+			if (_elapsed >= 28 && { !("between" in _st) }) then {
 				_st set ["between",true];
 				{ [_x,"between"] call CP_mark; } forEach _team;
 				switch (_role) do {
@@ -264,7 +282,7 @@ waitUntil {
 					case "apart": { [_p] joinSilent (createGroup [west,true]); };
 				};
 			};
-			if (_elapsed >= ([26,40] select (_role == "again")) && { !("second" in _st) }) then {
+			if (_elapsed >= ([30,44] select (_role == "again")) && { !("second" in _st) }) then {
 				_st set ["second",true];
 				[_u,"second",[[_team] call CR_roster,_team apply { [_x] call CR_free },
 					(([_p] call bcombat_fnc_cover_hold) param [0,objNull]) == _u,group _p == _g]] call CR_event;
@@ -275,6 +293,9 @@ waitUntil {
 		if (_elapsed >= 6 && { !("snapshot" in _st) }) then {
 			_st set ["snapshot",true];
 			[_u,"snapshot"] call CP_mark;
+			if (_role == "other") then { _p doFollow _u; };
+			if (_role == "clear") then { _u enableAI "COVER"; };
+			if (_role == "continue") then { [_g,1] setWaypointStatements ["true",""]; };
 			if (_role == "switch") then { _u setVariable ["BIS_fnc_moduleRemoteControl_owner",nil]; };
 			if (_role == "hold") then { [_g,currentWaypoint _g] setWaypointType "MOVE"; };
 			if (_role in ["stop","lateStop"]) then { _u doFollow _u; };
@@ -293,15 +314,17 @@ waitUntil {
 		};
 		{ [_x,_v,_now,_elapsed < _stop] call CP_sample; } forEach _team;
 		if (_elapsed >= _edit && { !("from" in _st) }) then {
-			_st set ["from",_team apply {getPosATL _x}];
-			{ [_x,"edit"] call CP_mark; } forEach _team;
-			if (currentWaypoint _g >= count waypoints _g) then {
-				_g setCurrentWaypoint (_g addWaypoint [_turn,0]);
-			} else {
-				[_g,currentWaypoint _g] setWaypointPosition [_turn,0];
+			isNil {
+				_st set ["from",_team apply {getPosATL _x}];
+				{ [_x,"edit"] call CP_mark; } forEach _team;
+				if (currentWaypoint _g >= count waypoints _g) then {
+					_g setCurrentWaypoint (_g addWaypoint [_turn,0]);
+				} else {
+					[_g,currentWaypoint _g] setWaypointPosition [_turn,0];
+				};
+				_st set ["final",waypointPosition [_g,currentWaypoint _g]];
+				[_u,"turn",[_turn,_st get "final"]] call CR_event;
 			};
-			_st set ["final",waypointPosition [_g,currentWaypoint _g]];
-			[_u,"turn",[_turn,_st get "final"]] call CR_event;
 		};
 	} forEach _teams;
 	_elapsed >= _edit + 20
@@ -309,39 +332,47 @@ waitUntil {
 bcombat_fnc_hop_order_replaced = CP_hopCheck;
 CP_hopCheck = nil;
 call CR_restore;
+// Take positions, gains and plans together before printing any buffered
+// events. Flushing one soldier's journal can otherwise advance a frame.
+isNil {
+	{
+		private _id = _forEachIndex;
+		_x params ["_team","","_role","_north","_turn","_goal","_st"];
+		private _keep = _st get "keep";
+		private _personal = _st get "personal";
+		private _u = _team select 0;
+		private _counts = [];
+		private _advances = [];
+		private _obeyed = [];
+		private _together = (_team findIf { formLeader _x != _u || { formationLeader _x != _u } }) < 0;
+		private _clean = (_team findIf { !([_x] call CR_free) }) < 0;
+		{
+			private _i = _forEachIndex;
+			private _aim = [_st get "final",_goal] select (_keep && { !_personal || { _i == parseNumber _inherit } });
+			private _gain = (((_st get "from") select _i) distance2D _aim) - (_x distance2D _aim);
+			private _ok = _gain > 10 && { formLeader _x == formationLeader _x }
+				&& { [formLeader _x,_aim] call BCT_routePlan };
+			_obeyed pushBack _ok;
+			_advances pushBack _gain;
+			_counts pushBack (createHashMapFromArray ([_x,_gain,_ok] call CP_finish));
+		} forEach _team;
+		private _groupOK = !(false in _obeyed) && { _together || _personal };
+		private _both = count _team > 1 && { ((_counts select 0) get "strict") == 1 && { ((_counts select 1) get "strict") == 1 } };
+		private _metrics = [["role",_role],["point",parseNumber _keep],["members",count _team],["gain",_advances select 0],
+			["least",selectMin _advances],["obeyed",parseNumber (_obeyed select 0)],["together",parseNumber _together],
+			["groupOK",parseNumber _groupOK],["both",parseNumber _both],["bothOK",parseNumber (_both && _groupOK)],
+			["clean",parseNumber _clean],["numStrict",{(_x get "strict") == 1} count _counts],["numOK",{_x} count _obeyed]];
+		{
+			private _key = _x;
+			_metrics pushBack [_key,(_counts select 0) get _key];
+			_metrics pushBack ["mate" + _key,if (count _counts == 1) then {"na"} else { (_counts select 1) get _key }];
+		} forEach ["safe","strict","screen","still","approach","react","decisions","searches","admits","starts","shots","displaced"];
+		[_name,_id,_metrics] call BCB_emit;
+	} forEach _teams;
+};
 {
 	private _id = _forEachIndex;
-	_x params ["_team","","_role","_north","_turn","_goal","_st"];
-	private _keep = _st get "keep";
-	private _personal = _st get "personal";
-	private _u = _team select 0;
-	private _counts = [];
-	private _advances = [];
-	private _obeyed = [];
-	private _together = (_team findIf { formLeader _x != _u || { formationLeader _x != _u } }) < 0;
-	private _clean = (_team findIf { !([_x] call CR_free) }) < 0;
-	{
-		private _i = _forEachIndex;
-		private _aim = [_st get "final",_goal] select (_keep && { !_personal || { _i == parseNumber _inherit } });
-		private _gain = (((_st get "from") select _i) distance2D _aim) - (_x distance2D _aim);
-		private _ok = _gain > 10 && { formLeader _x == formationLeader _x }
-			&& { [formLeader _x,_aim] call BCT_routePlan };
-		_obeyed pushBack _ok;
-		_advances pushBack _gain;
-		_counts pushBack (createHashMapFromArray ([_x,_name,_id,_i,_gain,_ok] call CP_flush));
-	} forEach _team;
-	private _groupOK = !(_obeyed findIf { !_x } >= 0) && { _together || _personal };
-	private _both = count _team > 1 && { ((_counts select 0) get "strict") == 1 && { ((_counts select 1) get "strict") == 1 } };
-	private _metrics = [["role",_role],["point",parseNumber _keep],["members",count _team],["gain",_advances select 0],
-		["least",selectMin _advances],["obeyed",parseNumber (_obeyed select 0)],["together",parseNumber _together],
-		["groupOK",parseNumber _groupOK],["both",parseNumber _both],["bothOK",parseNumber (_both && _groupOK)],
-		["clean",parseNumber _clean],["numStrict",{(_x get "strict") == 1} count _counts],["numOK",{_x} count _obeyed]];
-	{
-		private _key = _x;
-		_metrics pushBack [_key,(_counts select 0) get _key];
-		_metrics pushBack ["mate" + _key,if (count _counts == 1) then {"na"} else { (_counts select 1) get _key }];
-	} forEach ["safe","strict","screen","still","approach","react","decisions","searches","admits","starts","shots","displaced"];
-	[_name,_id,_metrics] call BCB_emit;
+	{ [_x,_name,_id,_forEachIndex] call CP_flush; } forEach (_x select 0);
 } forEach _teams;
 [_name] call BCB_endIsolationCheck;
 [_people + _objects] call BCT_cleanup;

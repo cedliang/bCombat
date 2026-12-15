@@ -9,13 +9,14 @@ private _scenarios = [
 	["synchronous", 62, 9, ["leader","partner","leader","partner","leader","partner","trio","six","alone"]],
 	["walking", 62, 9, ["leader","partner","leader","partner","leader","partner","trio","six","alone"]],
 	["delayed", 62, 9, ["brief","brief","brief","long","long","leave","lateMove","lateStop","lateLock"]],
-	["second", 90, 9, ["away","away","team","personal","offset","detached","split","again","apart"]],
-	["control", 90, 9, ["away","away","team","personal","offset","detached","split","again","apart"]],
+	["second", 96, 9, ["away","away","team","personal","offset","detached","split","again","apart"]],
+	["control", 96, 9, ["away","away","team","personal","offset","detached","split","again","apart"]],
 	["revision", 62, 9, ["edit","advance","replace","shift","settled","delete","gain","team","private"]],
 	["restriction", 62, 9, ["edit","lock","stop","cross","gone","twice","newer","busy","occupied"]],
 	["inherit", 71, 9, ["acting","acting","acting","matePrivate","mateOffset","later","oldStop","spare","oldPoint"]],
 	["untouched", 71, 9, ["acting","acting","acting","matePrivate","mateOffset","later","oldStop","spare","oldPoint"]],
 	["rivals", 62, 9, ["smoke","vanish","smoke","ignore","teamNow","privateNow","hold","skip","switch"]],
+	["recheck", 62, 9, ["another","earlyTeam","earlyPersonal","other","clear","stay","continue","recent","shift"]],
 	["battle", 87, 9, ["live","live","live","live","live","live","live","live","live"]],
 	["column", 87, 4, ["patrol","patrol","patrol","patrol"]]
 ];
@@ -30,10 +31,10 @@ bcombat_debug_enable = true;
 	private _town = worldName == "Altis";
 	private _live = _town || _name in ["battle","column"];
 	private _second = _name in ["second","control"];
-	private _revise = _name in ["revision","restriction","rivals"];
+	private _revise = _name in ["revision","restriction","rivals","recheck"];
 	private _inherit = _name in ["inherit","untouched"];
-	private _stop = if (_live) then {35} else { [16,44] select _second };
-	private _edit = if (_live) then {58} else { [36,64] select _second };
+	private _stop = if (_live) then {35} else { [16,49] select _second };
+	private _edit = if (_live) then {58} else { [36,70] select _second };
 	if (_inherit) then { _stop = 29; _edit = 46; };
 	bcombat_allow_direct_hop = (_saved select 1) && { _name != "walking" };
 	bcombat_allow_halt_cover = _live && (_saved select 3);
