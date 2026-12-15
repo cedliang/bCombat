@@ -158,6 +158,9 @@ def history(seq, who, old, start, focus, edit, at_edit, goals, all_last, pre_goa
         if supply:
             _, (had, has) = supply[0]
             info.update(hadSmoke=int(bool(had)), hasSmoke=int(bool(has)))
+        info.update(earlyInput=int(bool(of(seq, "newInput"))), settledProbe=int(bool(of(seq, "settledProbe"))),
+                    laterShots=sum(t >= at_goal + 1 for t, _ in of(seq, "shot")) if at_goal is not None else "na",
+                    firstReady=delta(next((t for t, d in observations if d[8] == "ready" and d[3][0]), None), start))
         info.update(lullGain=gain(at_lull[5], at_edit[5], pre_goal) if pre_goal else "na",
                     lullMetres=round(math.dist(at_lull[5][:2], at_edit[5][:2]), 3),
                     lullFrom=at_lull[5], atEdit=at_edit[5], finalPos=last[5],
@@ -172,6 +175,49 @@ def history(seq, who, old, start, focus, edit, at_edit, goals, all_last, pre_goa
                 info.update(reserved=int(reserved), occupied=int(occupied), proposal=orig,
                             changedBy=round(math.dist(orig[:2], issues[0][3][:2]), 2) if orig and issues else "na")
     return info
+
+
+def movements(seq, who, start, actor):
+    """One row per requested departure. Do not attribute a later issue to a vetoed proposal."""
+    journal = [(t, e, d) for t, _, e, d in seq if e != "sample"]
+    requests = [i for i, (_, kind, d) in enumerate(journal) if kind == "owner" and d[:2] == ["cover", "requested"]]
+    goal = actor.get("tStrict", -1)
+    for n, index in enumerate(requests):
+        t = journal[index][0]
+        stop = requests[n+1] if n+1 < len(requests) else len(journal)
+        edge = journal[stop][0] if stop < len(journal) else float("inf")
+        span = journal[index:stop]
+        prior = [(u, d) for u, kind, d in journal[:index] if kind == "choice" and u == t]
+        choice = prior[-1][1] if prior else None
+        changes = [d for _, k, d in span if k == "admit" and d[0] == "bcombat_fnc_task_move_to_cover" and d[2]]
+        claims = [(u, d) for u, k, d in span if k == "claim"]
+        order = [(u, d) for u, k, d in span if k == "owner" and d[0] == "cover"]
+        moves = [d for _, d in of(seq, "issue") if t <= d[1] < edge]
+        issued = moves[0][1] if moves else None
+        risk = [u for u, k, d in journal[:index] if k == "react" and u <= t]
+        departures = [u for u, d in order if d[1] == "moving"]
+        holds = [u for u, d in order if d[1] == "holding"]
+        ended = [(u, d[2]) for u, d in order if d[1] == "released"]
+        abandon = [d[3] for u, d in order if d[1] == "abandoned"]
+        first = issued is not None and issued <= goal < edge
+        shots = [(u, d) for u, k, d in span if k == "shot"]
+        yield dict(**who, request=n+1, sec=delta(t, start), sameTick=int(t == edge),
+                   lastReaction=delta(risk[-1], start) if risk else "na",
+                   trigger=choice[0] if choice else "", source=choice[1] if choice else "",
+                   placed=int(bool(choice and choice[3][0])), winner=choice[13] if choice else "",
+                   decision=choice[12] if choice else "", priorTask=changes[0][3] if changes else "",
+                   admits=len(changes), activeCut=int(any(d[4] for d in changes)),
+                   claimAt=delta(claims[0][0], start) if claims else "na",
+                   saved=claims[0][1][2] if claims else [], shared=int(claims[0][1][3]) if claims else "na",
+                   commands=len(departures), logged=delta(departures[0], start) if departures else "na",
+                   first=delta(issued, start), fromAdmission=delta(issued, t),
+                   method=moves[0][0] if moves else "", dest=moves[0][3] if moves else [],
+                   hold=delta(holds[0], start) if holds else "na", firstScreen=delta(goal, start) if first else "na",
+                   toFirstScreen=delta(goal, t) if first else "na",
+                   shotsAfterScreen=sum(u >= goal + 1 for u, d in shots) if first else "na",
+                   shotsHeld=sum(d[1] for _, d in shots), why=" / ".join(abandon),
+                   release=delta(ended[-1][0], start) if ended else "na", handedBack=ended[-1][1] if ended else "",
+                   traveled=actor["traveled"], free=actor["free"])
 
 
 def episode(key, r, team, tables):
@@ -224,6 +270,7 @@ def episode(key, r, team, tables):
                            and math.dist(interim[carrier][4][0][:2], goals[i][:2]) < .15)
             actor.update(gain20=measured, plan20=int(planned), traveled20=int(planned and measured > 10),
                          command20=now[0], parents20=now[1:3], free20=int(one(journal, "twenty")[1][1]))
+        tables["departures"].extend(movements(journal, who, start, actor))
         tables["members"].append(actor)
         members.append(actor)
     u = members[0]
