@@ -1,7 +1,8 @@
 Unreleased
 ----------
 
-* A new Move, Stop or movement lock can now cancel a cover move right up to its first step, including a Direct Cover Hop or a walk after a rejected hop.
+* A new Move, Stop or movement lock visible to the soldier can now cancel a cover move up to the first movement command, including a Direct Cover Hop or a walk after a rejected hop.
+* A soldier can skip a pending cover move when a waypoint edit changes whether the current destination matches the active MOVE. This protects later route changes and personal orders to the same spot.
 
 v1.26
 -----
