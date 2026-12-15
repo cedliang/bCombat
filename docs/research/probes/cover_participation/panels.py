@@ -7,6 +7,9 @@ PANELS = {"survey":1, "edge":15, "opening":15, "flank":18, "slope":18, "face":18
 PANELS.update(station=22,cold=22)
 PANELS.update(walk=60,arrival=60,loose=60)
 PANELS.update(duel=60,precision=60,redirect=60)
+PROBES = ("pricing","profile","select","posture","negative","angle","sand","natural","cost")
+PANELS.update(pricing=8,profile=8,select=22,posture=22,negative=22,angle=8,sand=8)
+PANELS.update(natural=22,cost=22)
 
 
 def lane(name, model, point, *, pose="MIDDLE", mode="pin", wall=(0,0,0), direction=0,
@@ -49,6 +52,46 @@ def schedule(panel, rotation):
         rows = pair("pin") + [lane("repeat",CONCRETE,(2.65,-1.38)),
                               lane("blue",CONCRETE,(2.65,-1.38),mode="blue"),
                               rise("middle",.8),rise("lip",0,pose="UP")]
+    elif panel in PROBES:
+        rows = []
+        if panel in ("pricing","profile"):
+            for i in range(8):
+                pose = "UP" if panel=="pricing" else "AUTO"
+                height = [-.08,0,.06,.14][i//2]
+                rows.append(lane(f"crest{i}",HESCO,(0,-1.73),wall=(0,0,height),
+                                 tilt=12,pose=pose,mode=("halt","fight")[i%2],start=(0,-6.7)))
+        elif panel in ("angle","sand"):
+            for i,x in enumerate((0,6,12,18,24,30,36,42)):
+                model = HESCO if panel=="angle" else "Land_BagFence_Long_F"
+                rows.append(lane(f"off{i}",model,(0,-1.7),pose="UP" if panel=="angle" else "MIDDLE",
+                                 mode="fight",start=(0,-6.7),enemy=(x,75,0)))
+        elif panel in ("natural","cost"):
+            for mode in ("halt","fight"):
+                for action in ("stock","wide"):
+                    for model,pose,x in ((HESCO,"UP",24),("Land_BagFence_Long_F","MIDDLE",30)):
+                        high = model==HESCO
+                        label = mode+action+("Raised" if high else "Low")
+                        if panel=="cost":
+                            x = 30 if high else 36
+                        rows.append(lane(label,model,(0,-1.7),pose=pose,mode=mode,
+                                         start=(0,-6.7),enemy=(x,75,0),action=action))
+        else:
+            for mode in ("halt","fight"):
+                for action in ("stock","wide"):
+                    for which in (0,1):
+                        label = mode+action+str(which)
+                        posture = "UP"
+                        if panel=="posture":
+                            posture = ("AUTO","MIDDLE")[which]
+                        if panel=="negative":
+                            mode_arg = "evade" if mode=="fight" else mode
+                            label = mode_arg+action+str(which)
+                            height = .14 if which else .06
+                        else:
+                            mode_arg,height = mode,.06
+                        rows.append(lane(label,HESCO,(0,-1.73),wall=(0,0,height),tilt=12,pose=posture,
+                                         mode=mode_arg,start=(0,-6.7),action=action))
+        rows.append(lane("wall",CONCRETE,(2.65,-1.38),pose="MIDDLE",mode="halt",start=(2.15,-6.38)))
     elif panel in ("walk","arrival","loose","precision","redirect"):
         method = "walk" if panel=="walk" else "admit"
         rows = pair(method) + [lane("repeat",CONCRETE,(2.65,-1.38),mode=method),

@@ -199,12 +199,13 @@ def subjects(meta,rows):
 
 def main():
     from travel import travel
+    from pricing import compare
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("out",type=Path)
     p.add_argument("sources",nargs="+",type=Path)
     args = p.parse_args()
     results, shots, costs, intervals = [],[],[],[]
-    journeys = []
+    journeys, prices, points = [],[],[]
     seen = set()
     for path in sorted(f for root in args.sources for f in ([root] if root.is_file() else root.rglob("*.rpt"))):
         meta,rows = read(path)
@@ -219,6 +220,11 @@ def main():
                           maxGap=max(b-a for a,b in zip(ts,ts[1:])),fixture=meta["fixture"],
                           pbo=meta["build"]["pbo_sha256"]))
         for key,plan,seq,events,actions_ in subjects(meta,rows):
+            if plan[4] in ("halt","fight","evade"):
+                prices.extend(compare(key,plan,rows))
+                for item in (r for r in rows if r[:2]==["point",key["id"]]):
+                    points.append(dict(**key,index=item[2],model=item[3],pos=item[4],status=item[5],
+                                       price=item[6] if len(item)>6 else None))
             if window_s>=22:
                 journeys.append(travel(key,plan,seq,events,actions_,rows))
             shots.extend(actions_)
@@ -227,8 +233,11 @@ def main():
             active = min(22,window_s)
             for l,r in gaps(seq,[s["at"] for s in actions_ if s["matched"]],0,active,limit):
                 intervals.append(dict(**key,start=l,end=r,span=r-l,censored=int(r==active)))
+    require(costs,"no complete input missions")
     args.out.mkdir(parents=True,exist_ok=False)
     write(args.out,"travel",journeys)
+    write(args.out,"prices",prices)
+    write(args.out,"points",points)
     for name,table in (("subjects",results),("shots",shots),("missions",costs),("gaps",intervals)):
         write(args.out,name,table)
     by_name = defaultdict(list)

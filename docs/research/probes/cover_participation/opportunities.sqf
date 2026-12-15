@@ -49,7 +49,8 @@ if (CP_case=="precision") then {
 CP_start = {
     params ["_id","_u","_wall","_base","_plan"];
     _plan params ["","","_point","","_mode"];
-    if (_mode in ["walk","stop","admit"]) then { _u enableAI "PATH" };
+    if (_mode in ["walk","stop","admit","halt","fight","evade"]) then { _u enableAI "PATH" };
+    if (_mode in ["halt","fight","evade"]) exitWith { _this call CP_select };
     if (_mode=="stop") then { doStop _u };
     if (_mode=="walk") then { _u doMove (ASLToAGL (_base vectorAdd _point)) };
     if (_mode=="admit") then {

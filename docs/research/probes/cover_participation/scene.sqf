@@ -9,6 +9,7 @@ CP_serial = 0;
 CP_index = 0;
 call compile preprocessFileLineNumbers "observer.sqf";
 call compile preprocessFileLineNumbers "opportunities.sqf";
+call compile preprocessFileLineNumbers "compare.sqf";
 CP_wall = {
     params ["_id","_base","_plan"];
     _plan params ["","_model","","","","_position","_dir","_tilt"];

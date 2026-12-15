@@ -15,7 +15,7 @@ ROOT = HERE.parents[3]
 sys.path.insert(0, str(HERE.parent / "reachable_cover"))
 from launch import digest, harness, monitor, start_read_only
 from records import expected_engine
-from panels import PANELS, schedule
+from panels import PANELS, PROBES, schedule
 
 BASE = "e98f9f6af9529748967afd24addce7d7419d985a"
 
@@ -41,6 +41,10 @@ def overlays(panel, light):
     if panel!="survey":
         files["observer.sqf"] = (HERE/"observer.sqf").read_bytes()
         files["opportunities.sqf"] = (HERE/"opportunities.sqf").read_bytes()
+        files["compare.sqf"] = b""
+        if panel in PROBES:
+            from shortlist import render
+            files["compare.sqf"] = render()
     return files
 
 

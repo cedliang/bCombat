@@ -24,6 +24,12 @@ At fixture `89aa8c7` all 12 matched concrete edge soldiers achieved screened imp
 
 Keep the assigned points and common 22 s window for a mission Move and separately substitute the offer inside one real Halt call. Halt still checks permission, range and orders. Challenge the landing result by omitting just the optional early arrival test on the first direct hop in one diagnostic arm. Compare an AUTO posture, a live replacement Move, and a two-sided encounter where one side falls silent at 14 s. Count every assignment. Keep disabled PATH, mission STOP and unobstructed control. Check new dated corroboration and responses at each change, physical landing along and across the approach, holds, claims and progress. Stop short of changing the controller.
 
+## Test of early reduction
+
+Keep the original collector and its fallback. On one known object compare the original list, the same list with full pricing, the list with discarded positive siblings under normal budgets and all those points fully priced. Omit one term at a time on copies to separate path from engagement. Compare the assigned evaluation with the same-frame replay and real request. Never apply observer truth. Actual assignment is either stock or the wider list with stock budgets. Retain Press or held options where present. Use the adapter with a nominal 6 m pass for Fight and 1 m for Evade without simulating a physical event or supplying smoke evidence. Use the real settled Halt call separately.
+
+The angle survey identified a raised and a low stock obstacle with an oblique opening. Run both as well as the sloped test wall, a steeper bearing where approach credit can matter, a higher blind control, Evade, AUTO and fixed crouch. Include the stock concrete wall end to check generation. Reverse the analysis order and keep same-build controls, missed offers, postures, impact and exposure changes. Check again without the repeated solve. Count one independent mission per contrast.
+
 ## Resume
 
-Historical formation reconstruction and stationary pairs complete. The initial stopping pilot `1b6999bce9df-1` copied shared callback state, invalidating the handoff. Preserve this pilot and confirm holds on the corrected comparison before running the approach panel.
+Historical formation reconstruction, stationary pairs and primary approach runs complete. The initial stopping pilot `1b6999bce9df-1` copied shared callback state, invalidating the handoff. Corrected pilot `981b3d074654-2` restored 8/8 holds. Next, challenge the approach and same-object results.
