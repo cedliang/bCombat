@@ -1,0 +1,99 @@
+{
+  "baseline": "7bde7bf",
+  "failed_reason": null,
+  "purpose": "Review protection after refusal, displaced fire, missed turns and contrary live results against the held waypoint parent",
+  "reference": "docs/plans/cover_launch_integrity.md#cooldown-correction",
+  "runs": [
+    {
+      "baseline_side": "base",
+      "candidate": "91575ab",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-b8a3d64f68bf",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "d3f0928e5113e77feda6426d1aec3d7dd8320104f1dae7491b4524d7dcdbd178",
+        "plan.json": "22fde6628629c0d6d8a5de8a8d9ab1e094f352d5acc65e0ad3062e75aa14993d",
+        "report.md": "508bbac062c3cabde7fbaf517d81489c5b8cbf5ba4b40f843f4b284e184bb6f4",
+        "rows.csv": "e5c1a911e541c489efe5e2e1fe9c3e22e8d33b5c2efb0ffc965a96976be0ecca"
+      }
+    },
+    {
+      "baseline_side": "head",
+      "candidate": "91575ab",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-96be3a1d5efa",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "6bc5b705d442c296373e9510655e5d8ecbf64dfe656f601308b2e7a47b70eae6",
+        "plan.json": "22fde6628629c0d6d8a5de8a8d9ab1e094f352d5acc65e0ad3062e75aa14993d",
+        "report.md": "243e4ecf1fa2eb37dc59a2b4d82ad11d32e0238cb6e4e8c8c867c58f086dd19c",
+        "rows.csv": "abc0789cb54c8fcdff5a02e09f590063e45c68b088d498b853d9907d1e38ee04"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "91575ab",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-07fea47c2e41",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "bde62d109a20ec8497b33a32bd844690cc2f1ddd6221989073d081aff038882c",
+        "plan.json": "4dd0b00350eb1163735f04f3fadc248856d3e0a2cc0d4c1bdf03c084600c6d68",
+        "report.md": "f04cdc8df3d25ce5d47cc3cfcb55264fb37d7152a2391e23c92a8fa8188e1b0d",
+        "rows.csv": "92ccc193941ac2dae2d77fd069350ab893e21ddc3a75820bf31d0b0bd0de859b"
+      }
+    },
+    {
+      "baseline_side": "head",
+      "candidate": "91575ab",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-f9f4bf316838",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "9616d2fa4b2d135105646d3d10e9a0ab104a1012ba236e12042f19ae95bd5596",
+        "plan.json": "4dd0b00350eb1163735f04f3fadc248856d3e0a2cc0d4c1bdf03c084600c6d68",
+        "report.md": "a52c1600f345261de0c4e2f8028c0e8c6ef44c9531f3391e57e1f191b3df02ea",
+        "rows.csv": "524ed1324a531e981bd7ba58a8b1346c66a56df54b313fd15dff66df8921e976"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "7bde7bf",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-7fafbc6aca05",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "ff4fe20b982002b892d3d1a4e6ec31917909bfd8c35450f0f995d56719ed0cf9",
+        "plan.json": "22fde6628629c0d6d8a5de8a8d9ab1e094f352d5acc65e0ad3062e75aa14993d",
+        "report.md": "9fd594fa7bb1f2d5831635aa2c4244f5c38822c6546ead1730e152fc1ee5e062",
+        "rows.csv": "11b6ffa2ab71371d0a4d8c0ec5e58a082bfb4de831beff1c1b9d56f3ff5e0301"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "7bde7bf",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-d526cd00ab8c",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "f5712c826e9d5b79784a35e876b9bb7deb938ce77696de32fd5d00f130414478",
+        "plan.json": "4dd0b00350eb1163735f04f3fadc248856d3e0a2cc0d4c1bdf03c084600c6d68",
+        "report.md": "3736967340035e45655b1734ec1f1d62a17d04e9cd843a6e6bf8e59183474a56",
+        "rows.csv": "a76b6e06c97918aa44d3c9b989d75f195e378e435c3c821bcdc9dfaf29f66e08"
+      }
+    }
+  ],
+  "version": 1
+}
