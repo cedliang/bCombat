@@ -1,6 +1,6 @@
 # Cover launch after the movement authority study
 
-[Back to the desk](README.md) · 15 December 2026 · Linux dedicated Arma 3 2.22.154089 · v1.26 `9ad144b` versus `23b407c`
+[Back to the desk](README.md) · 16 December 2026 · Linux dedicated Arma 3 2.22.154089 · v1.26 `9ad144b` versus `23b407c`
 
 **Keep the final order check. Retain `23b407c` as a comparison only.** The candidate checks permission as it issues the first movement. It also changes when the soldier decides how to return to the mission route. That exposed a second way to lose orders.
 
@@ -14,13 +14,13 @@ At `23b407c`, [cover_launch](https://github.com/cedliang/bCombat/blob/23b407c/ad
 
 ## Waypoint revision handoff
 
-**15 December 2026 · Assessment pending a joint decision.** Verified [the delivery](https://github.com/cedliang/bCombat/blob/7bde7bfdfd2d5e95b1862b217be6cb19ce0d8eed/docs/plans/cover_launch_integrity.md#waypoint-revision) on `codex/cover_launch_revision`. The tested code at `3ffd508` is unchanged in `7bde7bf`. All 60 archive files across 15 runs matched their original bytes and indexes. The three analyzer reviews reproduced exactly. The full comparison against `8098148` has 2,923 comparable metrics, 2,770 measured on both sides. Master at `2c6a12f` has the same gameplay and harness as that baseline.
+**15 December 2026 · Waypoint parent review.** Verified [the delivery](https://github.com/cedliang/bCombat/blob/7bde7bfdfd2d5e95b1862b217be6cb19ce0d8eed/docs/plans/cover_launch_integrity.md#waypoint-revision) on `codex/cover_launch_revision`. The tested code at `3ffd508` is unchanged in `7bde7bf`. All 60 archive files across 15 runs matched their original bytes and indexes. The three analyzer reviews reproduced exactly. The full comparison against `8098148` has 2,923 comparable metrics, 2,770 measured on both sides. Master at `2c6a12f` has the same gameplay and harness as that baseline.
 
 **Keep both checks for now.** Against `23b407c`, the revision kept 64/64 late conflicts from starting, followed 24/24 decisive turns instead of 1/24, and retained all 120 clear detours. Route or point plus roster improved from 178/360 to 352/360. Both missed the eight indistinguishable team replacements. The extra return check against alignment alone cost 128 protected detours in 128 imposed joins and splits, saving 64 obligations. With two independent reactions it declined 5/64 leaders, all cued second. All five stayed exposed. No matched counterfactual establishes whether those five would have reached cover. These panels concentrate the conflicts.
 
-**In progress on `codex/cover_launch_cooldown`.** At nine seconds the earlier refusal prevented 16/16 wall moves and 16/16 smoke releases that untouched controls made. Fresh cases at 11.5 seconds recovered both. Preserve the one-second search cost. Test publishing the original long deadline only at first movement commitment, once through the existing task. Preserve contact adoption, earlier stamps, preemption, locality and the distinct ATTACK retry. No automatic retry or refund by timestamp.
+**16 December 2026 · Merged in `b9decc8`.** The maintainer approved `c899096` including the [cooldown correction](../plans/cover_launch_integrity.md#cooldown-correction). All files outside docs match the tested `91575ab`. The long deadline now takes effect on first movement commitment. The short search cost remains. At nine seconds the controlled cases recovered 16/16 wall protections and 16/16 smoke releases.
 
-Require a second route edit after renewed action. The first refusal may have left a leader alone with a stale point. Also pair a moderate-pressure burst allowing an ordinary response with a repeated refusal and a stable route. Earlier eligibility could displace useful activity with another failed attempt. Count actual response, protection, repeated work and the later turn. Compare the handoff with the [independent ATTACK study](../research/attack_launch.md) before selecting a playtest build. Heavy RED progress against master and LIMITED formation spacing against `23b407c` remain adverse signals in different live comparisons.
+Keep both adverse results visible for [human checks](../plans/cover_launch_integrity.md#combined-human-checks). After a fresh detour, isolated leaders missed 16/16 later turns in the concentrated case. Repeated conflicts displaced active tasks. See the [verification record](../plans/cover_launch_integrity.md#verification-on-the-cooldown-branch) for the full 70/70 suite and the two mixed-run ATTACK precondition failures despite 10/10 standalone passes. Human acceptance remains open.
 
 ## Checks to retain
 
