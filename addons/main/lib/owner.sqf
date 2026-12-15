@@ -26,6 +26,7 @@
 //            "halt"       the group's halt epoch when the halt posture asked for the move
 //                         (bcombat_fnc_group_halt_state); kept and dropped with "trigger". Its hold ends once the
 //                         epoch has moved on
+//            "heldPolicy" release rules of a prior hold while its replacement is still pending
 //            "retained"   the reason last logged for keeping the claim (see "retained" below)
 //   "scout"  a hearing scout, which holds the soldier's movement by time alone:
 //            "until"      when the hold ends
@@ -381,6 +382,11 @@ bcombat_fnc_cover_begin = {
 	params ["_unit", "_pos", ["_trigger", "direct"], ["_haltEpoch", -1]];
 
 	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
+	if ("hold" in _cover) then {
+		private _policy = createHashMap;
+		{ if (_x in _cover) then { _policy set [_x, _cover get _x]; }; } forEach ["trigger", "contactGroup", "halt"];
+		_cover set ["heldPolicy", _policy];
+	};
 	_cover set ["movingTo", _pos];
 	_cover set ["trigger", _trigger];
 	if (_trigger == "contact") then { _cover set ["contactGroup", group _unit]; } else { _cover deleteAt "contactGroup"; };
@@ -394,6 +400,16 @@ bcombat_fnc_cover_owns_stop = {
 	if (isNil "_record") exitWith { false };
 	private _move = (_record get "claims") getOrDefault ["move", []];
 	((_move param [2, []]) param [0, ""]) == "STOP"
+};
+
+// A doStop can still show the old command during the watcher's own frames.
+// A veto must not discard the only record able to release that STOP.
+bcombat_fnc_cover_stop_pending = {
+	params ["_unit"];
+	private _record = _unit getVariable "bcombat_owner";
+	if (isNil "_record") exitWith { false };
+	private _move = (_record get "claims") getOrDefault ["move", []];
+	((_move param [2, []]) param [0, ""]) == "STOP" && { diag_frameNo - (_move select 3) <= bcombat_owner_own_frames }
 };
 
 // Change the policy on an accepted contact walk or stop without replacing its
@@ -422,6 +438,7 @@ bcombat_fnc_cover_claim_move = {
 	private _record = [_unit] call bcombat_fnc_owner_record;
 	(_record get "claims") set ["move", ["cover", time, [], -1]];
 	private _cover = _record get "cover";
+	_cover deleteAt "heldPolicy";
 	// A second walk from a hold inherits the original route with the prior move.
 	if (_sharedRoute) then { _cover set ["routeGroup", group _unit]; };
 	if (_priorMove isEqualTo []) then { _cover deleteAt "routeGroup"; };
@@ -497,10 +514,14 @@ bcombat_fnc_cover_end_move = {
 	_cover deleteAt "via";
 	_cover deleteAt "hopStance";
 	_cover deleteAt "inHop";
-	if !("move" in (_record get "claims")) then {
+	// A pending replacement might end before taking over the prior hold.
+	private _policy = _cover deleteAt "heldPolicy";
+	private _held = "move" in (_record get "claims");
+	if (!_held || { !isNil "_policy" }) then {
 		_cover deleteAt "trigger";
 		_cover deleteAt "contactGroup";
 		_cover deleteAt "halt";
+		if (_held) then { { _cover set [_x, _y]; } forEach _policy; };
 	};
 	[_unit, _record] call bcombat_fnc_owner_compact;
 };

@@ -641,13 +641,15 @@ bcombat_fnc_hop_steer = {
 // check: true ends the hop as "arrived" before the spot (a cover move stops once in cover, as its doMove would).
 // _ownMoveDest, when given (snap from a running doMove), lets that move finish planning without looking like a new order.
 // _onEnd, [code, args], runs unscheduled after braking, just before hop_end restores MOVE/PATH.
+// _onStart, [code, args], lets a first leg validate and claim movement unscheduled just before the first stride.
 bcombat_fnc_hop_start = {
 	params [
 		["_unit", objNull, [objNull]],
 		["_plan", createHashMap, [createHashMap]],
 		["_arrive", [], [[]]],
 		["_ownMoveDest", [], [[]]],
-		["_onEnd", [], [[]]]
+		["_onEnd", [], [[]]],
+		["_onStart", [], [[]]]
 	];
 
 	if (
@@ -659,11 +661,13 @@ bcombat_fnc_hop_start = {
 			_age > 0.5 || { _moved > ([0.3, 0.65] select (_age <= 0.25)) }
 		}
 	) then {
+		// If even the refreshed first leg aged across the scheduler handoff, let the task try native travel.
+		if (!canSuspend && { _onStart isNotEqualTo [] }) exitWith { _plan = createHashMapFromArray [["why", "stale plan"]]; };
 		_plan = [_unit, ASLToAGL (_plan get "dest"), _plan get "gait", _plan get "maxDist", _plan get "corner", _plan get "launch"] call bcombat_fnc_hop_probe;
 	};
 	private _why = _plan getOrDefault ["why", "no plan"];
 	if (_why != "") exitWith { createHashMapFromArray [["result", _why]] };
-	if (canSuspend) exitWith { [bcombat_fnc_hop_start, [_unit, _plan, _arrive, _ownMoveDest, _onEnd]] call CBA_fnc_directCall };
+	if (canSuspend) exitWith { [bcombat_fnc_hop_start, [_unit, _plan, _arrive, _ownMoveDest, _onEnd, _onStart]] call CBA_fnc_directCall };
 
 	([_unit] call bcombat_fnc_hop_eligibility) params ["_reason", ["_missionStance", ""], ["_weapon", ""]];
 	if (_reason != "") exitWith { createHashMapFromArray [["result", _reason]] };
@@ -674,6 +678,9 @@ bcombat_fnc_hop_start = {
 	private _path = _plan get "path";
 	private _moveOff = _plan get "moveOff";
 	if !([_unit, _path select 0, _moveOff] call bcombat_fnc_hop_can_join) exitWith { createHashMapFromArray [["result", "no room to blend"]] };
+	if (_onStart isNotEqualTo [] && { !((_onStart select 1) call (_onStart select 0)) }) exitWith {
+		createHashMapFromArray [["result", "launch veto"]]
+	};
 	// MOVE and PATH off is what frees the soldier from the planner; TARGET and AUTOTARGET off keep standalone hops
 	// from fighting engine target turns mid-run (already off for task_move_to_cover, so save_ai_state won't duplicate).
 	// Speed 20 keeps the vanilla danger fallback's Stop_to_fire from pinning him, as it does for the cover doMove.
