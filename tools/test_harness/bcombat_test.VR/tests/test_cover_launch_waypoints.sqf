@@ -29,9 +29,9 @@ bcombat_fnc_cover_launch = {
 	};
 	_this call BCT_originalLaunch
 };
-private _clear = ["steady","append","refresh","index","radius","reuse","shape","sibling","hopClear","openingClear","cross","near","offRoute"];
+private _clear = ["steady","append","refresh","index","radius","reuse","shape","sibling","hopClear","openingClear","cross","near","offRoute","duoCover"];
 private _edits = ["edit","replace","advance","type","delete","solo","isolated","acting","private","team","gain","hop","opening","fallback","far"];
-private _returns = ["split","pointSplit","join","pointJoin","sameMove","duoCover"];
+private _returns = ["split","pointSplit","join","pointJoin","sameMove"];
 private _results = [_edits + ["settled","hold"] + _clear + _returns] call BCT_routePanel;
 bcombat_fnc_cover_launch = BCT_originalLaunch;
 BCT_originalLaunch = nil;
@@ -52,6 +52,14 @@ BCT_originalLaunch = nil;
 		[_x get "first", ["walk","hop"] select _hop, _case + " uninterrupted launch"] call BCT_assertEqual;
 		[_x get "scheduled", _case + " unscheduled first movement"] call BCT_assertFalse;
 		[_x get "approach" > 4, _case + " made progress toward cover"] call BCT_assertTrue;
+		if (_case == "duoCover") then {
+			// The live departure used to require a veto along with a
+			// mission split. Only this partner owns a real cover claim.
+			[_x get "before","direct follower at admission"] call BCT_assertTrue;
+			[_x get "after","no follower at issue"] call BCT_assertFalse;
+			[_x get "replay","detour must not replay a private point"] call BCT_assertFalse;
+			[_x get "arrived","leader reached cover before the turn"] call BCT_assertTrue;
+		};
 	} else {
 		private _reason = switch (true) do {
 			case (_case == "settled"): { "new order before launch" };

@@ -15,6 +15,7 @@
 //   "cover"  the cover activity's state:
 //            "movingTo"   cover position, from task_set until the move task's cleanup
 //            "issuedMove" destination of the doMove the task issued
+//            "routePeer"  [direct peer, group, route XY, departure frame, leader] until a later MOVE or release
 //            "routeGroup" group whose shared waypoint move the hold interrupted, if any
 //            "hold"       [anchor, destination, priorMove, holdUntil, maxHold, quiet, threat, anchorDist0,
 //                         coverWaitUntil], present exactly while cover holds the "move" claim. The first three are
@@ -38,6 +39,7 @@
 // trigger is what started the activity: "incoming fire", "hit", "request" (react_cover), "halt" (the halt posture)
 // or "direct" (task_set called without one), or "sound" for a scout. outcome is the command bCombat issued, or "none". The cover phases:
 //   requested  task_set accepted a cover move. reason: distance and cover kind
+//   waiting    existing independent starts may issue first, for at most 0.25 s
 //   moving     the doMove is issued and the movement order claimed
 //   abandoned  the move ended before arrival. reason: what ended it. If another order took over, the claim is
 //              dropped at once; otherwise a released or retained entry follows
@@ -119,6 +121,7 @@ bcombat_fnc_owner_release = {
 		private _cover = _record get "cover";
 		_cover deleteAt "hold";
 		_cover deleteAt "routeGroup";
+		_cover deleteAt "routePeer";
 		_cover deleteAt "retained";
 		// A new cover request still on its way keeps its own trigger.
 		if !("movingTo" in _cover) then {
@@ -258,7 +261,7 @@ bcombat_fnc_owner_unwatch_group = {
 // - An engine ATTACK stacks on top of doStop without clearing it (VR probe, December 2026: 3/3 units return to STOP
 //   once the target dies), so ATTACK keeps the claim alive until task_rejoin clears the buried STOP with doFollow.
 bcombat_fnc_owner_on_command_changed = {
-	params ["_grp"];
+	params ["_grp", ["_command", ""]];
 
 	{
 		if (local _x && { !isNil { _x getVariable "bcombat_cover_retry" } } && { !([_x] call bcombat_fnc_in_engine_attack) }) then {
@@ -267,6 +270,22 @@ bcombat_fnc_owner_on_command_changed = {
 		private _record = _x getVariable "bcombat_owner";
 		// A dead soldier's command change is no order.
 		if (!isNil "_record" && { local _x } && { alive _x }) then {
+			// The group event names no subject. Consume one next-frame
+			// callback matching our own leg. Any other MOVE, even from a
+			// sibling, ends this peer's use as evidence for a route.
+			if (_command == "MOVE") then {
+				private _cover = _record get "cover";
+				private _peer = _cover get "routePeer";
+				if (!isNil "_peer") then {
+					private _sent = _cover getOrDefault ["issuedMove", []];
+					if (diag_frameNo == (_peer select 3) + 1 && { _sent isNotEqualTo [] }
+						&& { currentCommand _x == "MOVE" } && { (expectedDestination _x select 0) distance2D _sent < 0.1 }) then {
+						_peer set [3, -1];
+					} else {
+						_cover deleteAt "routePeer";
+					};
+				};
+			};
 			private _claim = (_record get "claims") getOrDefault ["move", []];
 			if (
 				((_claim param [2, []]) param [0, ""]) == "STOP"
@@ -430,6 +449,28 @@ bcombat_fnc_cover_halt_epoch = {
 	[_unit, "halt", -1] call bcombat_fnc_cover_field
 };
 
+// One live relationship at departure. Never lend the route to someone
+// merely present in the group or to a follower who joined in the gap.
+bcombat_fnc_cover_route_peer = {
+	params ["_unit", "_anchor", "_prior", "_shared"];
+	private _group = group _unit;
+	if (!local _group || { !local _unit }) exitWith { [] };
+	if (_shared && { leader _group == _unit }) exitWith {
+		private _attached = formationMembers _unit - [_unit];
+		if (count _attached != 1) exitWith { [] };
+		private _mate = _attached select 0;
+		if (!local _mate || { !alive _mate } || { formLeader _mate != _unit } || { formationLeader _mate != _unit }) exitWith { [] };
+		[_mate, _group, _prior select [0, 2], diag_frameNo, _unit]
+	};
+
+	if (isNull _anchor || { _anchor == _unit } || { !local _anchor } || { !alive _anchor }
+		|| { group _anchor != _group } || { _anchor != formLeader _unit } || { _anchor != formationLeader _unit }
+		|| { currentCommand _anchor != "MOVE" }) exitWith { [] };
+	private _route = [_anchor, expectedDestination _anchor] call bcombat_fnc_cover_waypoint_alignment;
+	if !(_route param [1, false]) exitWith { [] };
+	[_anchor, _group, _route select 0, diag_frameNo, leader _group]
+};
+
 // The cover task takes the movement order just before its doMove. A hold already recorded (a new cover move
 // from a hold) is replaced; the task inherits its anchor and prior move first.
 bcombat_fnc_cover_claim_move = {
@@ -439,6 +480,12 @@ bcombat_fnc_cover_claim_move = {
 	(_record get "claims") set ["move", ["cover", time, [], -1]];
 	private _cover = _record get "cover";
 	_cover deleteAt "heldPolicy";
+	_cover deleteAt "routePeer";
+	private _peer = [_unit, _anchor, _priorMove, _sharedRoute] call bcombat_fnc_cover_route_peer;
+	if (_peer isNotEqualTo []) then {
+		_cover set ["routePeer", _peer];
+		[group _unit] call bcombat_fnc_owner_watch_group;
+	};
 	// A second walk from a hold inherits the original route with the prior move.
 	if (_sharedRoute) then { _cover set ["routeGroup", group _unit]; };
 	if (_priorMove isEqualTo []) then { _cover deleteAt "routeGroup"; };
