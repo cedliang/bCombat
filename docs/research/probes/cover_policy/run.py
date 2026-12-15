@@ -44,7 +44,7 @@ PINS = {
     "F": "ad2395d5c88c9f2af56fe9270e48fffb3bea076c",
     "FG": "ff00344598db50afdaaafc9422bdd91d3eb6a163",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "closing", "field", "town", "march", "settled", "handoff", "pressure"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
 
 
 def historical(name):
@@ -72,7 +72,7 @@ def wire(panel, mission):
             raise ValueError("return fixture differs from the historical mission")
     elif panel == "borrow":
         shutil.copyfile(HERE / "bench_borrow.sqf", dest / "bench_borrow.sqf")
-    elif panel in {"policy", "streets", "edges", "separation", "closing", "field", "town", "march", "settled", "handoff", "pressure"}:
+    elif panel in {"policy", "streets", "edges", "separation", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}:
         (dest / "return_watch.sqf").write_bytes(historical("return_watch.sqf"))
         for file in ("bench_policy.sqf", "policy_watch.sqf", "policy_field.sqf"):
             shutil.copyfile(HERE / file, dest / file)
@@ -89,6 +89,15 @@ def wire(panel, mission):
         script = dest / f"bench_{panel}.sqf"
         field = dest / "policy_field.sqf"
         text = field.read_text()
+        if panel in {"signals", "light"}:
+            choices = LIGHT if panel == "light" else SIGNALS
+            allowed = '(_saved select 1) && { _name != "walking" }'
+            script.write_text((source[:start] + choices + source[stop:]).replace(allowed, "false"))
+            observe = 'call CR_watch;'
+            signal = (HERE / "signals.sqf").read_text()
+            text = text.replace(observe, observe + "\n" + signal)
+            cue = '[_u,"cue"] call CP_mark;'
+            field.write_text(text.replace(cue, '{ [_x,"offer"] call CP_signal; } forEach (units group _u); ' + cue))
         if panel == "pressure":
             from pressure import instrument
             edited, observer = instrument(historical("bench_return.sqf").decode(), text, watch.read_text())
@@ -150,6 +159,20 @@ def wire(panel, mission):
 
 
 ALTIS = {"streets", "town"}
+
+SIGNALS = '''private _scenarios = [
+    ["second", 96, 9, ["away","away","away","personal","personal","personal","offset","offset","offset"]],
+    ["inherit", 71, 9, ["acting","acting","acting","matePrivate","matePrivate","matePrivate","mateOffset","mateOffset","mateOffset"]],
+    ["walking", 62, 9, ["leader","partner","leader","partner","leader","partner","leader","partner","leader"]]
+];
+'''
+
+LIGHT = '''private _scenarios = [
+    ["second", 96, 1, ["away"]],
+    ["inherit", 71, 1, ["acting"]],
+    ["walking", 62, 1, ["leader"]]
+];
+'''
 
 HANDOFF = '''private _scenarios = [
     ["revision", 62, 9, ["edit","alone","earlyTeam","earlyPersonal","soloPoint","personal","cross","stop","lock"]],

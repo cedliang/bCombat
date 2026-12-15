@@ -25,8 +25,26 @@ def prepare(arm, root, holder):
     extra = f'\n\t["{test}", "tests\\{test}.sqf"],'
     init.write_text(contents.replace(marker, marker + extra))
     study = mission / "tests" / (test + ".sqf")
-    holder_option = "true" if holder == "follower" else "false"
-    study.write_text(f"CP_transferFollower = {holder_option};\n" + (HERE / "transfer.sqf").read_text())
+    holder_option = "true" if holder != "leader" else "false"
+    script = (HERE / "transfer.sqf").read_text()
+    if holder == "hop":
+        # The ordinary native leg can discard peer evidence before
+        # arrival. Require physical progress during this alternative.
+        before = '[[_holder,["ordinary","whole"]'
+        after = '"route member accepted"] call BCT_assertTrue;'
+        check(script.count(before) == 1 and script.count(after) == 1, "transfer phase changed")
+        script = script.replace(before, '''
+[[{ vectorMagnitude velocity _holder < 0.3 && { formLeader _holder == _leader }
+    && { formationLeader _holder == _leader } },10,0.04] call BCT_waitUntil,"direct follower at rest"] call BCT_assertTrue;
+_holder setDir 90;
+private _origin = getPosATL _holder;
+bcombat_allow_direct_hop = true;
+''' + before).replace(after, after + '''
+[[{ [_holder] call bcombat_fnc_hop_active && { _holder distance2D _origin > 1 } },6,0.02] call BCT_waitUntil,
+    "real displacement during the follower hop"] call BCT_assertTrue;
+bcombat_allow_direct_hop = false;
+''')
+    study.write_text(f"CP_transferFollower = {holder_option};\n" + script)
     runner.HC_TESTS += (test,)
     runner.MISSION_SRC_DIR = mission
     runner.INIT_SERVER_PATH = init
@@ -46,7 +64,7 @@ def prepare(arm, root, holder):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", choices=sorted(run.PINS))
-    parser.add_argument("--holder", choices=["leader","follower"], default="follower")
+    parser.add_argument("--holder", choices=["leader", "follower", "hop"], default="follower")
     parser.add_argument("--prepare", action="store_true")
     parser.add_argument("--repeat", default=1, type=int)
     parser.add_argument("--log", type=Path)

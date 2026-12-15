@@ -147,6 +147,14 @@
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "handoff"
     },
+    "7dc7f5493b388e7f5e11144d9e293bda96b58ffcbaa2b5b248c7530853c96872": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "light"
+    },
+    "88cc73fd6b5dae09340914b9b7b5548a52d49a5c1cf181c04726ecfe31c52ee5": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "signals"
+    },
     "92fdbe6dc50bf78bfdc435dc87c1b23e5571bd38750da7558a1273cc7fa6ecd6": {
       "config": "42a0c1b407ca2e9b218baebdb6324c314285b4000a84e8352256bf3ac55bcfae",
       "panel": "town"
