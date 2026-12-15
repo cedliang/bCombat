@@ -222,3 +222,99 @@ call BCT_endCoverLaunch;
 	[_u] call bcombat_fnc_task_clear;
 } forEach _guards;
 [_guards apply { _x select 0 }] call BCT_cleanup;
+
+// No UI on the harness. Substitute just the player-leadership predicate.
+// A follower with an editable formation slot may still take cover. A late
+// personal order, a new human leader or a changed follower plan wins.
+private _led = [];
+private _people = [];
+{
+	private _base = [2650, 2480 + 150 * _forEachIndex, 0];
+	private _ldr = [west, _base] call BCT_spawnUnit;
+	private _g = group _ldr;
+	private _u = _g createUnit ["B_Soldier_F", _base vectorAdd [5,-5,0], [], 0, "NONE"];
+	_g setBehaviour "AWARE";
+	_g setCombatMode "BLUE";
+	_g setVariable ["BCT_playerLed", _x in ["Move","Stop","clear"]];
+	_people append [_ldr,_u];
+	_led pushBack [_u,_x,_base vectorAdd [0,230,0]];
+} forEach ["Move","Stop","clear","takeover","promoted"];
+{ [[_x] call BCT_waitUnitInit, "launch follower initialized"] call BCT_assertTrue; } forEach _people;
+{ group (_x select 0) addWaypoint [_x select 2, 0]; } forEach _led;
+private _playerCover = bcombat_allow_player_group_cover;
+private _playerLed = bcombat_fnc_is_player_led;
+bcombat_fnc_is_player_led = { (group (_this select 0)) getVariable ["BCT_playerLed",false] };
+[[{ _led findIf { !([_x select 0] call bcombat_fnc_in_formation) || { currentCommand (_x select 0) != "MOVE" } } < 0 },
+	8, 0.05] call BCT_waitUntil, "followers on formation plans"] call BCT_assertTrue;
+private _follower = (_led select 2) select 0;
+bcombat_allow_player_group_cover = false;
+[[_follower, getPosATL _follower] call bcombat_fnc_can_move_to_cover, "player squad opt-out"] call BCT_assertFalse;
+bcombat_allow_player_group_cover = true;
+call BCT_beginCoverLaunch;
+{
+	_x params ["_u", "_case"];
+	_x pushBack (getPosATL _u select 0);
+	[[_u, "ordinary", _case, {
+		params ["_man", "_order"];
+		if (_order == "takeover") then { group _man setVariable ["BCT_playerLed",true]; };
+		if (_order == "promoted") then {
+			doStop leader _man;
+			[[{ formLeader _man == _man && { formationLeader _man == _man }
+				&& { (expectedDestination _man param [1,""]) == "LEADER PLANNED" }
+			}, 4, 0.05] call BCT_waitUntil, "former follower now leads its own plan"] call BCT_assertTrue;
+		};
+	}] call BCT_submitCoverLaunch, _case + " follower admitted"] call BCT_assertTrue;
+} forEach _led;
+[[{
+	_led findIf {
+		_x params ["_u","_case","","_x0"];
+		private _dx = (getPosATL _u select 0) - _x0;
+		if (_case == "clear") then { _dx < 5 } else {
+			[_u] call bcombat_fnc_has_task || { _case == "Move" && { _dx > -3 } }
+		}
+	} < 0
+}, 10, 0.05] call BCT_waitUntil, "control moved east and personal Move west"] call BCT_assertTrue;
+call BCT_endCoverLaunch;
+{
+	_x params ["_u","_case"];
+	[(_u getVariable ["BCT_launchSeen", []]) param [0,false], _case + " intervention before issue"] call BCT_assertTrue;
+	[([_u, "moving"] call BCT_ownerEntries) isNotEqualTo [], _case == "clear", _case + " follower launch"] call BCT_assertEqual;
+	if (_case == "Stop") then { [currentCommand _u,"STOP","player-led Stop retained"] call BCT_assertEqual; };
+	if (_case == "promoted") then {
+		[([_u,"abandoned"] call BCT_ownerLastEntry) param [5,""], "new order before launch", "follower veto retained"] call BCT_assertEqual;
+	};
+	[_u] call bcombat_fnc_task_clear;
+} forEach _led;
+bcombat_fnc_is_player_led = _playerLed;
+bcombat_allow_player_group_cover = _playerCover;
+[_people] call BCT_cleanup;
+
+// A higher-priority replacement must sample after the previous task's
+// cleanup. Change only the waypoint type inside that cleanup, then restore
+// MOVE before the scheduled task runs. A pre-cleanup snapshot misses both.
+private _next = [west,[2850,2500,0]] call BCT_spawnUnit;
+[[_next] call BCT_waitUnitInit, "preemption unit initialized"] call BCT_assertTrue;
+private _wp = (group _next) addWaypoint [[2850,2800,0],0];
+[[{ currentCommand _next == "MOVE" && { (expectedDestination _next param [1,""]) == "LEADER PLANNED" } },5] call BCT_waitUntil,
+	"preemption on an active plan"] call BCT_assertTrue;
+isNil {
+	private _taskId = "bcombat_fnc_task_move_to_cover";
+	private _old = (getPosATL _next) vectorAdd [-19,0,0];
+	[[_next,_taskId,bcombat_task_prio_initiative,[[_old,objNull,0]]] call bcombat_fnc_task_set, "first request pending"] call BCT_assertTrue;
+	[_next,_old,25] call bcombat_fnc_cover_blacklist_add;
+	private _clearPending = bcombat_fnc_task_clear;
+	bcombat_fnc_task_clear = {
+		_this call _clearPending;
+		_wp setWaypointType "SAD";
+	};
+	[[_next,"ordinary","replacement"] call BCT_submitCoverLaunch, "preempt pending request"] call BCT_assertTrue;
+	bcombat_fnc_task_clear = _clearPending;
+	[waypointType _wp,"SAD","mission edit during cleanup"] call BCT_assertEqual;
+	_wp setWaypointType "MOVE";
+	[count ((group _next) getVariable ["bcombat_cover_blacklist", []]),1,"only new reservation pending"] call BCT_assertEqual;
+};
+[[{ !([_next] call bcombat_fnc_has_task) },5] call BCT_waitUntil,"replacement ended"] call BCT_assertTrue;
+[([_next,"abandoned"] call BCT_ownerLastEntry) param [5,""],"waypoint alignment changed","captured unmatched plan after cleanup"] call BCT_assertEqual;
+[[_next,"moving"] call BCT_ownerEntries,[],"neither pending script moved"] call BCT_assertEqual;
+[(group _next) getVariable ["bcombat_cover_blacklist", []],[],"both pending reservations released"] call BCT_assertEqual;
+[[_next]] call BCT_cleanup;
