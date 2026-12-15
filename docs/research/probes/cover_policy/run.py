@@ -32,7 +32,7 @@ PINS = {
     "CEH": "209dfd3bfe9d1f8b78813582534acc1fdce1a94a",
     "DEH": "26ed56a2515414b962de871733664c77b85f03a1",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges"}
 
 
 def historical(name):
@@ -60,10 +60,17 @@ def wire(panel, mission):
             raise ValueError("return fixture differs from the historical mission")
     elif panel == "borrow":
         shutil.copyfile(HERE / "bench_borrow.sqf", dest / "bench_borrow.sqf")
-    elif panel in {"policy", "streets"}:
+    elif panel in {"policy", "streets", "edges"}:
         (dest / "return_watch.sqf").write_bytes(historical("return_watch.sqf"))
         for file in ("bench_policy.sqf", "policy_watch.sqf", "policy_field.sqf"):
             shutil.copyfile(HERE / file, dest / file)
+        if panel == "edges":
+            source = (dest / "bench_policy.sqf").read_text()
+            marker = "private _scenarios = ["
+            if source.count(marker) != 1:
+                raise ValueError("unexpected policy registry")
+            observer = (HERE / "edges.sqf").read_text()
+            (dest / "bench_edges.sqf").write_text(source.replace(marker, observer + marker))
         if panel == "streets":
             source = (dest / "bench_policy.sqf").read_text()
             start = source.index("private _scenarios = [")
@@ -97,7 +104,6 @@ def altis_config():
     if cfg.count(b"bcombat_test.VR") != 1:
         raise ValueError("server template changed")
     return cfg.replace(b"bcombat_test.VR", b"bcombat_test.Altis")
-
 
 
 def main():
