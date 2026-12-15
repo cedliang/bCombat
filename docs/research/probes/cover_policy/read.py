@@ -1,5 +1,6 @@
 """Derive route and point results, choices, and physical outcomes for every original actor."""
 import argparse
+from bisect import bisect_right
 from collections import defaultdict
 import csv
 import json
@@ -240,6 +241,36 @@ def movements(seq, who, start, actor):
                    traveled=actor["traveled"], free=actor["free"])
 
 
+def after_turn(seq, edit):
+    samples = [(t, data[0]) for t, data in of(seq, "sample") if t > edit]
+    for name in ("twenty", "end"):
+        t, data = one(seq, name)
+        samples.append((t, data[0]))
+    return sorted(samples, key=lambda q: q[0])
+
+
+def under_order(seq, leader, edit, previous, goal):
+    """Supplement the end checks only on the long field and town trials."""
+    samples = after_turn(seq, edit)
+    initial = math.dist(previous[5][:2], goal[:2])
+    closest = min(math.dist(s[5][:2], goal[:2]) for _, s in samples)
+    first = None
+    for t, actor in samples:
+        if actor[1:3] != [0, 0] or initial - math.dist(actor[5][:2], goal[:2]) <= 10:
+            continue
+        i = bisect_right(leader, t, key=lambda q: q[0]) - 1
+        if i < 0 or t - leader[i][0] > 0.8:
+            continue
+        commander = leader[i][1]
+        if (commander[1:3] == [0, 0] and commander[0] == "MOVE" and commander[4][1] == "LEADER PLANNED"
+                and math.dist(commander[4][0][:2], goal[:2]) < .15):
+            first = t
+            break
+    end = one(seq, "end")[1][0]
+    return dict(underOrder=int(first is not None), orderAt=delta(first, edit), closestGoal=round(closest, 3),
+                finalRange=round(math.dist(end[5][:2], goal[:2]), 3))
+
+
 def episode(key, r, team, tables):
     """Recover all members. Keep a leader-only turn distinct from group success."""
     old = key["bench"] == "bench_return"
@@ -263,6 +294,9 @@ def episode(key, r, team, tables):
     interim = [one(q, "twenty")[1][0] for q in team] if of(team[0], "twenty") else []
     seq = team[0]
     second = of(seq, "second")
+    if interim:
+        check(not keep and len(team) >= 2, key, "expected a group turn")
+        leader = after_turn(seq, edit)
     members = []
     for i, journal in enumerate(team):
         who = dict(**base, member=i)
@@ -280,6 +314,7 @@ def episode(key, r, team, tables):
         actor = history(journal, who, old, start, focus, edit, before[i], goals, all_last, pre_goal,
                         tables["choices"], tables["events"])
         if interim:
+            actor.update(under_order(journal, leader, edit, before[i], turn))
             now = interim[i]
             at20 = one(journal, "twenty")[0]
             check(19 < at20 - edit < 21, who, "first travel check")
@@ -341,6 +376,12 @@ def episode(key, r, team, tables):
                       notClearAtEdit=sum(not m["clearAtEdit"] for m in members),
                       longPairOrder=int(group and u["best"] >= 3 and p["best"] >= 3) if p else "na")
     if interim:
+        followed = all(m["underOrder"] for m in members)
+        near = (followed and together and u["finalRange"] <= 3
+                and all(m["command"] == "" and m["progress"] > 10 and m["free"] for m in members))
+        result.update(underOrder=sum(m["underOrder"] for m in members), allUnderOrder=int(followed),
+                      nearAfterTravel=int(near), activeOrNear=int(near or group),
+                      farthest=max(m["finalRange"] for m in members))
         result.update(group20=int(all(m["traveled20"] and m["parents20"] == [0, 0] for m in members)),
                       members20=sum(m["traveled20"] for m in members),
                       plans20=sum(m["plan20"] for m in members),

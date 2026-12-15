@@ -139,18 +139,18 @@ def describe(table):
             newDecision focusStart latestHold acting mateOK reached bothReached firstReturn secondAlone anchored
             actualReturn withPartner earlierAnchor earlierShared samePartnerClaim partnerEvidence heldAcross
             firstShared firstProtected returnAway beforeIssued afterIssued beforeLoan afterLoan
-            group20 members20 plans20 laterPlans firstFree endPending endStops stopAfterSelf atProbe hadSmoke hasSmoke membersOK membersStrict followers followersStrict followersOK
+            underOrder allUnderOrder nearAfterTravel activeOrNear group20 members20 plans20 laterPlans firstFree endPending endStops stopAfterSelf atProbe hadSmoke hasSmoke membersOK membersStrict followers followersStrict followersOK
             all_selected all_held all_shots all_heldShots all_displaced all_cut all_starts all_admits all_decisions
             all_searches all_replayed all_lost all_conditionalWalk
         """
         for k in (fields + """leadOpeningDelay mateOpeningDelay gain least delay screen newAt firstGoal partnerGoal still waitBlind leadLull tGoal
-                  waitToEdge avg_still avg_blindStill avg_exposed avg_heldTime avg_visibleTime avg_screen avg_lullMetres avg_lullGain""").split():
+                  farthest waitToEdge avg_still avg_blindStill avg_exposed avg_heldTime avg_visibleTime avg_screen avg_lullMetres avg_lullGain""").split():
             matched = [(a, b) for a, b in sample if all(x.get(k, "") not in ("na", "") for x in (a, b))]
             if not matched:
                 continue
             binary = k in ("leadIssued","mateIssued","leadArrived","mateArrived","leadOpeningGoal","mateOpeningGoal","openingResult","openingWithArrival",
                            "strict", "pStrict", "bothOK", "leader", "partner", "bothOrder", "groupOK", "allTraveled", "order",
-                           "togetherAtLull", "togetherAtEdit", "longPairOrder", "bothReached", "bothEarly",
+                           "togetherAtLull", "togetherAtEdit", "longPairOrder", "bothReached", "bothEarly", "allUnderOrder", "nearAfterTravel", "activeOrNear", "group20",
                            "early", "pEarly", "hasStart", "mateStart", "reached", "mateOK")
             total = k in fields.split()
             diff = defaultdict(list)
