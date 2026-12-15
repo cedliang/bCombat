@@ -203,6 +203,8 @@ def movements(seq, who, start, actor):
         risk = [u for u, k, d in journal[:index] if k == "react" and u <= t]
         departures = [u for u, d in order if d[1] == "moving"]
         holds = [u for u, d in order if d[1] == "holding"]
+        arrivals = [u for u, d in order if issued is not None and u >= issued and
+                    d[1] in ("holding", "arrived") and d[3] != "stayed at current cover"]
         ended = [(u, d[2]) for u, d in order if d[1] == "released"]
         abandon = [d[3] for u, d in order if d[1] == "abandoned"]
         first = issued is not None and issued <= goal < edge
@@ -218,6 +220,7 @@ def movements(seq, who, start, actor):
                    commands=len(departures), logged=delta(departures[0], start) if departures else "na",
                    first=delta(issued, start), fromAdmission=delta(issued, t),
                    method=moves[0][0] if moves else "", dest=moves[0][3] if moves else [],
+                   arrival=delta(arrivals[0], start) if arrivals else "na",
                    hold=delta(holds[0], start) if holds else "na", firstScreen=delta(goal, start) if first else "na",
                    toFirstScreen=delta(goal, t) if first else "na",
                    shotsAfterScreen=sum(u >= goal + 1 for u, d in shots) if first else "na",

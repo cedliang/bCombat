@@ -15,6 +15,9 @@ def slices(r, s):
     scene = r["scenario"]
     if scene in ("synchronous", "walking"):
         yield "n" + r["n"]
+    if scene in ("synchronous", "walking", "overlap"):
+        if r["n"] == "2" and r["openedTogether"] and s["openedTogether"]:
+            yield "same-opening"
     if scene == "delayed":
         yield "short" if r["role"] == "brief" else "timeout" if r["role"] == "long" else "intervention"
     if scene == "activity":
@@ -42,10 +45,37 @@ def load(table):
     members = defaultdict(list)
     for m in rows("members"):
         members[key(m), m["side"]].append(m)
+    requests = defaultdict(list)
+    for task in rows("departures"):
+        requests[key(task), task["side"], int(task["member"])].append(task)
     pairs = defaultdict(list)
     for row in rows("groups"):
         crew = members.pop((key(row), row["side"]))
         check([x["member"] for x in crew] == [str(i) for i in range(int(row["n"]))], row["run"])
+        tasks = [requests.pop((key(m), m["side"], i), []) for i, m in enumerate(crew)]
+        check(all(int(m["admitted"]) == len(items) for m, items in zip(crew, tasks)), row["run"], "requests")
+        row["unissued"] = sum(t["first"] == "na" for items in tasks for t in items)
+        row["extraRequests"] = sum(max(0, len(items) - 1) for items in tasks)
+        row["noTravelCut"] = sum(int(t["activeCut"]) for items in tasks for t in items if t["first"] == "na")
+        row["claimsNoTravel"] = sum(t["claimAt"] != "na" and t["first"] == "na" for items in tasks for t in items)
+        row["allArrivals"] = sum(t["arrival"] != "na" for items in tasks for t in items)
+        if row["scenario"] in ("synchronous", "walking", "overlap"):
+            def opening(items):
+                return bool(items and float(items[0]["sec"]) == 0 and items[0]["trigger"] == "incoming fire" and
+                            items[0]["winner"] == "cover" and items[0]["decision"] == "ready" and
+                            items[0]["placed"] == items[0]["admits"] == "1")
+            first = tasks[:2]
+            row["openedTogether"] = int(len(first) == 2 and all(opening(items) for items in first))
+            if row["openedTogether"]:
+                for prefix, (task, *_) in zip(("lead", "mate"), first):
+                    row[prefix + "Issued"] = int(task["first"] != "na")
+                    row[prefix + "Arrived"] = int(task["arrival"] != "na")
+                    if row.get("strict"):
+                        row[prefix + "OpeningGoal"] = int(task["firstScreen"] != "na")
+                        row[prefix + "OpeningDelay"] = task["toFirstScreen"]
+                if row.get("strict"):
+                    row["openingResult"] = row["leadOpeningGoal"] * row["mateOpeningGoal"] * int(row["groupOK"])
+                    row["openingWithArrival"] = row["openingResult"] * row["leadArrived"] * row["mateArrived"]
         row["hasStart"] = float(row["start"]) > 0
         row["mateStart"] = int(float(row["pStart"]) > 0) if row["pStart"] != "na" else ""
         row["bothEarly"] = int(row["early"]) * int(row["pEarly"]) if row["pEarly"] != "na" else ""
@@ -59,9 +89,13 @@ def load(table):
             row["followersOK"] = sum(int(r["traveled"]) for r in crew[1:])
             row["partnerGoal"] = crew[1]["firstGoal"] if len(crew) > 1 else ""
             row["waitToEdge"] = crew[0]["waitToEdge"]
+            row["atLeastThree"] = sum(float(m["best"]) >= 3 for m in crew)
+            row["activeAfter"] = sum(int(m["laterShots"]) > 0 for m in crew if m["strict"] == "1")
+            row["shotAfter"] = sum(int(m["laterShots"]) for m in crew if m["strict"] == "1")
+            row["protectedOrder"] = sum(int(m["traveled"]) for m in crew if m["strict"] == "1")
             row["bothReached"] = int(row["reached"]) * int(row["pStrict"]) if row["pStrict"] != "na" else ""
         pairs[key(row)].append(row)
-    check(not members, "missing group")
+    check(not members and not requests, "missing group or orphan request")
     for pair in pairs.values():
         def order(r):
             build = r["build"]
@@ -82,6 +116,8 @@ def describe(table):
                     n=len(sample), runs=len({a["run"] for a, _ in sample}),
                     missions=len({(a["run"], a["worker"]) for a, _ in sample}))
         fields = """
+            openedTogether leadIssued mateIssued leadArrived mateArrived leadOpeningGoal mateOpeningGoal openingResult openingWithArrival
+            unissued claimsNoTravel extraRequests allArrivals noTravelCut atLeastThree activeAfter shotAfter protectedOrder
             leader partner joint bothOrder strict pStrict bothOK early pEarly bothEarly hasStart mateStart order
             groupOK allTraveled together clean clear start pStart waited veto partnerVeto partnerLost flip pFlip sharedAgain
             newDecision focusStart latestHold acting mateOK reached bothReached firstReturn secondAlone anchored
@@ -89,12 +125,13 @@ def describe(table):
             all_selected all_held all_shots all_heldShots all_displaced all_cut all_starts all_admits all_decisions
             all_searches all_replayed all_lost
         """
-        for k in (fields + """gain least delay screen newAt firstGoal partnerGoal still waitBlind leadLull tGoal
+        for k in (fields + """leadOpeningDelay mateOpeningDelay gain least delay screen newAt firstGoal partnerGoal still waitBlind leadLull tGoal
                   waitToEdge avg_still avg_blindStill avg_exposed avg_heldTime avg_visibleTime avg_screen avg_lullMetres""").split():
             matched = [(a, b) for a, b in sample if all(x.get(k, "") not in ("na", "") for x in (a, b))]
             if not matched:
                 continue
-            binary = k in ("strict", "pStrict", "bothOK", "leader", "partner", "bothOrder", "groupOK", "allTraveled", "order",
+            binary = k in ("leadIssued","mateIssued","leadArrived","mateArrived","leadOpeningGoal","mateOpeningGoal","openingResult","openingWithArrival",
+                           "strict", "pStrict", "bothOK", "leader", "partner", "bothOrder", "groupOK", "allTraveled", "order",
                            "early", "pEarly", "hasStart", "mateStart", "reached", "mateOK")
             total = k in fields.split()
             diff = defaultdict(list)
