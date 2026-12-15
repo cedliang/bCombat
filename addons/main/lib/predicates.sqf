@@ -286,11 +286,19 @@ bcombat_fnc_cover_waypoint_alignment = {
 	if (_waypoint isEqualTo []) then { _waypoint = group _unit call bcombat_fnc_group_get_waypoint; };
 	_waypoint params ["_goal", "", "_kind"];
 	private _matches = _kind == "MOVE" && { _planned distance2D _goal < 0.1 };
-	[_planned select [0, 2], _matches, _matches && { count formationMembers _unit >= 2 }]
+	[_planned select [0, 2], _matches, _matches && {
+		count formationMembers _unit >= 2 || { (units group _unit) findIf {
+			_x != _unit && { local _x } && { alive _x } && {
+				private _peer = [_x, "routePeer", []] call bcombat_fnc_cover_field;
+				(_peer param [0, objNull]) == _unit && { (_peer select 1) == group _unit }
+					&& { (_peer select 2) distance2D _planned < 0.1 }
+			}
+		} >= 0 }
+	}]
 };
 
 // A personal order can point at the waypoint too, but usually leaves
-// the soldier leading only itself. Use the live relationship for hand-back.
+// the soldier leading only itself. Count the current detour of a direct peer.
 bcombat_fnc_leads_waypoint_move = {
 	params ["_unit", "_planned", "_planMode", ["_waypoint", []]];
 	([_unit, [_planned, _planMode], _waypoint] call bcombat_fnc_cover_waypoint_alignment) param [2, false]
