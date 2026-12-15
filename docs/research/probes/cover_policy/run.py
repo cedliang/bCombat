@@ -34,7 +34,7 @@ PINS = {
     "CEH": "209dfd3bfe9d1f8b78813582534acc1fdce1a94a",
     "DEH": "26ed56a2515414b962de871733664c77b85f03a1",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "closing"}
 
 
 def historical(name):
@@ -62,10 +62,22 @@ def wire(panel, mission):
             raise ValueError("return fixture differs from the historical mission")
     elif panel == "borrow":
         shutil.copyfile(HERE / "bench_borrow.sqf", dest / "bench_borrow.sqf")
-    elif panel in {"policy", "streets", "edges", "separation"}:
+    elif panel in {"policy", "streets", "edges", "separation", "closing"}:
         (dest / "return_watch.sqf").write_bytes(historical("return_watch.sqf"))
         for file in ("bench_policy.sqf", "policy_watch.sqf", "policy_field.sqf"):
             shutil.copyfile(HERE / file, dest / file)
+        if panel == "closing":
+            source = (dest / "bench_policy.sqf").read_text()
+            start = source.index("private _scenarios = [")
+            stop = source.index("private _saved", start)
+            script = source[:start] + (HERE / "closing.sqf").read_text() + CLOSING + source[stop:]
+            (dest / "bench_closing.sqf").write_text(script)
+            field = dest / "policy_field.sqf"
+            text = field.read_text()
+            before = text.index('if (_revise && { _elapsed >= 0.45 }')
+            after = text.index('if (_inherit) then {', before)
+            text = text[:before] + LATE + text[after:]
+            field.write_text(text)
         if panel == "separation":
             source = (dest / "bench_policy.sqf").read_text()
             start = source.index("private _scenarios = [")
@@ -96,6 +108,37 @@ def wire(panel, mission):
     else:
         raise ValueError(panel)
 
+
+CLOSING = '''private _scenarios = [
+    ["recheck", 62, 9, ["teamNow","privateNow","cross","stop","lock","hold","switch","clear","another"]],
+    ["rivals", 62, 9, ["smoke","vanish","smoke","vanish","smoke","vanish","smoke","vanish","smoke"]]
+];
+'''
+
+LATE = '''if (_elapsed >= 0.45 && { !("challenge" in _st) }) then {
+            _st set ["challenge",true];
+            if (_name == "recheck") then {
+                _u setVariable ["BCT_launchCase",["ordinary",_role,{
+                    params ["_u","_role"];
+                    [_u,_role,true] call CP_supersede;
+                }]];
+            } else {
+                deleteVehicle (_st get "wall");
+                private _before = [_u,"smoke"] call bcombat_fnc_find_throwable;
+                if (_role == "vanish") then {
+                    {
+                        if (([_x select 0] call bcombat_fnc_throwable_class) == "smoke") then {
+                            _u removeMagazines (_x select 0);
+                        };
+                    } forEach throwables _u;
+                };
+                [_u,"smokeOptions",[_before,[_u,"smoke"] call bcombat_fnc_find_throwable]] call CR_event;
+            };
+        };
+        if (_name == "recheck" && { _elapsed >= 1.6 } && { !(_u getVariable ["CP_intervened",false]) }) then {
+            [_u,_role] call CP_supersede;
+        };
+        '''
 
 SEPARATION = '''private _scenarios = [
     ["second", 96, 9, ["away","away","away","personal","personal","offset","apart","again","team"]],

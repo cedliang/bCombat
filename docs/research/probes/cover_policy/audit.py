@@ -81,7 +81,7 @@ def verified(path, pins):
                 check(csv_rows.pop((side, bench, sc, rep, lane)) == row, worker, case, lane, "CSV vs RPT")
                 key = dict(run=path.name, pair=pair, side=side, build=label, worker=idx, bench=bench,
                            scenario=sc, rep=rep, trial=lane)
-                if bench in ("bench_return", "bench_policy", "bench_streets", "bench_edges", "bench_separation"):
+                if bench in ("bench_return", "bench_policy", "bench_streets", "bench_edges", "bench_separation", "bench_closing"):
                     check(len(shard) == 1, worker, "expected an independent mission")
                     team = [events.pop((sc, lane, j)) for j in range(int(row["members"]))]
                 else:
