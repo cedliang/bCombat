@@ -51,6 +51,7 @@ PINS = {
     "L2": "9f400c4650ec6189202afbf380469a62615ddf91",
     "Turn2": "ddf69b6d6d2b8b64258b83345b0dd0e7096ed4b3",
     "NoWait": "fcee07423d11838d6fb5173c0187d32b0ec30185",
+    "OrdinaryHop": "6b3029eb4863066b761f9192d8def257ecd14f33",
 }
 PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
 
