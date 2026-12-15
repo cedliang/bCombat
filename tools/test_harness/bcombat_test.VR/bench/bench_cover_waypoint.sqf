@@ -14,7 +14,7 @@ private _scenarios = [
 	["route_returns", 35, 9, ["split","pointSplit","join","pointJoin","sameMove","offRoute","duoCover","leaderFirst","partnerFirst"]],
 	["route_pending", 35, 8, ["edit","type","delete","team","gain","steady","index","radius"]],
 	["route_shelter", 45, 8, ["steady","append","edit","advance","private","team","gain","solo"]],
-	["return_shelter", 45, 6, ["split","pointSplit","join","pointJoin","sameMove","offRoute"]],
+	["return_shelter", 45, 9, ["split","pointSplit","join","pointJoin","sameMove","offRoute","leaderFirst","partnerFirst","oneOfTwo"]],
 	["route_hops", 35, 6, ["hop","hopClear","opening","openingClear","cross","fallback"]]
 ];
 {

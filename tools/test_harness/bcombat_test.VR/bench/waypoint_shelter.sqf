@@ -12,12 +12,16 @@ call BCB_beginIsolationCheck;
 private _people = [];
 private _objects = [];
 private _runs = [];
+// In these groups two soldiers get separate incoming cues in one frame.
+// Neither request is delayed. A third soldier stays on the route in oneOfTwo.
+private _together = ["leaderFirst","partnerFirst","oneOfTwo"];
 {
 	private _case = _x;
 	private _id = _forEachIndex;
 	private _base = [980 + 3100 * (_id mod 3), 870 + 3100 * floor (_id / 3), 0];
 	private _g = createGroup [west,true];
 	private _team = [];
+	private _size = if (_case in BCT_routeDuos) then { 2 } else { [3,1] select (_case == "solo") };
 	{
 		private _man = _g createUnit ["B_Soldier_F", _base vectorAdd _x, [], 0, "NONE"];
 		[_man, _id] call BCB_watchTrialUnit;
@@ -25,7 +29,7 @@ private _runs = [];
 		_man setDir 0;
 		_man setUnitPos "UP";
 		_team pushBack _man;
-	} forEach ([[0,0,0], [5,-5,0], [-5,-5,0]] select [0, [3,1] select (_case == "solo")]);
+	} forEach ([[0,0,0], [5,-5,0], [-5,-5,0]] select [0, _size]);
 	_g setBehaviour "AWARE";
 	private _v = [east, _base vectorAdd [0,145,0]] call BCT_spawnUnit;
 	[_v, _id] call BCB_watchTrialUnit;
@@ -53,59 +57,77 @@ private _runs = [];
 	[_u,_team,_point,_case] call BCT_routeSetup;
 } forEach _runs;
 sleep 4;
-{
-	_x params ["_u","_v","","_case","_point"];
-	[[_u, _point] call BCT_routePlan, _case + " planned point before pass"] call BCT_assertTrue;
-	// At full pressure the moving search reaches 14 m. Keep the wall
-	// inside that radius whether or not the soldier is between strides.
-	private _pos = (getPosATL _u) vectorAdd [12,0,0];
+private _wall = {
+	params ["_pos"];
 	private _stone = createVehicle ["Land_Stone_8m_F", _pos, [], 0, "CAN_COLLIDE"];
 	_stone setDir 0;
 	_stone setPosATL _pos;
 	_objects pushBack _stone;
+};
+{
+	_x params ["_u","_v","_team","_case","_point","","_st"];
+	[[_u, _point] call BCT_routePlan, _case + " planned point before pass"] call BCT_assertTrue;
+	// At full pressure the moving search reaches 14 m. Keep the wall
+	// inside that radius whether or not the soldier is between strides.
+	if (_case in _together) then {
+		[(getPosATL _u) vectorAdd [-12,0,0]] call _wall;
+		[(getPosATL (_team select 1)) vectorAdd [12,0,0]] call _wall;
+		(_team select 1) setVariable ["BCT_routePair", []];
+		_st set ["partner",createHashMap];
+	} else {
+		[(getPosATL _u) vectorAdd [12,0,0]] call _wall;
+	};
 } forEach _runs;
+private _pass = {
+	params ["_man","_v","_state"];
+	_state set ["open", [_man,_v] call BCB_isExposed];
+	_man setVariable ["bcombat_suppression_level", 100];
+	[_man,_v] call BCB_closePass;
+	private _note = _man getVariable ["bcombat_cover_decision",[]];
+	[_note param [0,-1], time, "pass reached decision"] call BCT_assertEqual;
+	private _choice = _note param [1,""];
+	_state set ["choice", [_choice,"none"] select (_choice == "")];
+	_state set ["admitted", ([_man] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover"];
+};
 call BCT_routeObserve;
 private _start = time;
 isNil {
 	_start = time;
 	{
-		_x params ["_u","_v","","_case","_point","","_st"];
+		_x params ["_u","_v","_team","_case","_point","","_st"];
 		_st set ["speed", vectorMagnitude velocity _u];
-		_st set ["open", [_u,_v] call BCB_isExposed];
 		_st set ["before", count formationMembers _u >= 2];
 		_u setVariable ["BCT_launchCase", ["ordinary",_case,BCT_routeEdit]];
-		_u setVariable ["bcombat_suppression_level", 100];
-		[_u,_v] call BCB_closePass;
-		private _note = _u getVariable ["bcombat_cover_decision",[]];
-		[_note param [0,-1], time, _case + " pass reached decision"] call BCT_assertEqual;
-		private _choice = _note param [1,""];
-		_st set ["choice", [_choice,"none"] select (_choice == "")];
-		private _admitted = ([_u] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover";
-		_st set ["admitted", _admitted];
-		if (!_admitted) then {
+		if (_case in ["partnerFirst","oneOfTwo"]) then { [_team select 1,_v,_st get "partner"] call _pass; };
+		[_u,_v,_st] call _pass;
+		if (_case == "leaderFirst") then { [_team select 1,_v,_st get "partner"] call _pass; };
+		if !(_st get "admitted") then {
 			_u setVariable ["BCT_launchCase",nil];
 			[_u,_case] call BCT_routeEdit;
 		};
 	} forEach _runs;
 };
 private _prev = _start;
+private _screen = {
+	params ["_man","_v","_state"];
+	if ([_man,_v] call BCB_isExposed) exitWith { _state deleteAt "since"; };
+	_state set ["screenTime", (_state getOrDefault ["screenTime",0]) + (time - _prev)];
+	private _since = _state getOrDefault ["since", time, true];
+	if (time - _since >= 1) then { _state set ["shelter", true]; };
+};
 waitUntil {
 	sleep 0.1;
 	_people call BCB_sampleTrialTargets;
 	private _elapsed = time - _start;
 	{
-		_x params ["_u","_v","","_case","","","_st"];
+		_x params ["_u","_v","_team","_case","","","_st"];
 		if (_elapsed < 12) then {
-			if ([_u,_v] call BCB_isExposed) then {
-				_st deleteAt "since";
-			} else {
-				_st set ["screenTime", (_st getOrDefault ["screenTime",0]) + (time - _prev)];
-				private _since = _st getOrDefault ["since", time, true];
-				if (time - _since >= 1) then { _st set ["shelter", true]; };
-			};
+			[_u,_v,_st] call _screen;
+			if (_case in _together) then { [_team select 1,_v,_st get "partner"] call _screen; };
 		};
 		if (_elapsed >= 26 && { !("from" in _st) }) then {
 			_st set ["from", getPosATL _u];
+			if (_case in _together) then { _st set ["partnerFrom", getPosATL (_team select 1)]; };
 			private _turn = (_x select 5) vectorAdd [-160,0,0];
 			_st set ["turn", _turn];
 			private _g = group _u;
@@ -150,7 +172,22 @@ call BCT_routeRestore;
 	if (_scenario == "return_shelter") then {
 		_metrics pushBack ["returnChanged", parseNumber (_event == "waypoint return changed")];
 		_metrics pushBack ["attachedBefore", parseNumber (_st get "before")];
-		_metrics pushBack ["attachedAfter", if (isNil { _u getVariable "BCT_attachedAfter" }) then { "na" } else { parseNumber (_u getVariable "BCT_attachedAfter") }];
+		_metrics pushBack ["attachedAfter", if (_edit) then { parseNumber (_u getVariable "BCT_attachedAfter") } else { "na" }];
+		private _partner = [["partnerOpen","na"],["partnerAdmitted","na"],["partnerFirstMove","na"],
+			["partnerShelter","na"],["partnerGain","na"],["partnerFree","na"]];
+		if (_case in _together) then {
+			private _p = _team select 1;
+			private _ps = _st get "partner";
+			private _dx = (_st get "partnerFrom" select 0) - (getPosATL _p select 0);
+			if ([_p] call bcombat_fnc_suppression_is_active) then { [_p] call bcombat_fnc_suppression_end; };
+			_partner = [
+				["partnerOpen",parseNumber (_ps get "open")], ["partnerAdmitted",parseNumber (_ps get "admitted")],
+				["partnerFirstMove",(_p getVariable ["BCT_routeIssue",[]]) param [0,"none"]],
+				["partnerShelter",parseNumber (_ps getOrDefault ["shelter",false])],
+				["partnerGain",_dx], ["partnerFree",parseNumber ([_p] call BCT_routeClean)]
+			];
+		};
+		_metrics append _partner;
 	};
 	[_scenario, _forEachIndex, _metrics] call BCB_emit;
 	[_u] call bcombat_fnc_task_clear;

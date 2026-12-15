@@ -56,7 +56,7 @@ BCT_routeEdit = {
 				case "split"; case "pointSplit"; case "offRoute": { { doStop _x } forEach (_team select [1]); };
 				case "join"; case "pointJoin": { { _x doFollow _actor } forEach (_team select [1]); };
 				case "duoCover": { [_team] call BCT_routePartner; };
-				case "leaderFirst"; case "partnerFirst": {};
+				case "leaderFirst"; case "partnerFirst"; case "oneOfTwo": {};
 				default { _wp setWaypointPosition [_west, 0]; };
 			};
 		} forEach (_u getVariable "BCT_routePair");
