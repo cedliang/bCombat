@@ -26,6 +26,8 @@ SCENES = {
     "cost": ("common",),
     "twins": ("common",),
     "boundary": ("common",),
+    "objectives": ("common",),
+    "grace": ("common",),
     "masked": ("common", "fight"),
     "restore": ("common",),
     "lend": ("common",),
@@ -46,7 +48,7 @@ def overlays(params):
     if case in {"peers", "remote"}:
         files[case + ".sqf"] = (HERE / "transport.sqf").read_bytes() + b"\n" + files[case + ".sqf"]
         files["node.sqf"] = (HERE.parent / "events/node.sqf").read_bytes()
-    if case in {"boundary", "masked"}:
+    if case in {"boundary", "masked", "objectives"}:
         helper = "tools/test_harness/bcombat_test.VR/tests/cover_launch_helpers.sqf"
         files["branch.sqf"] = harness._git("show", BUILDS["guard"] + ":" + helper).encode()
     startup = (HERE.parent / "server.sqf").read_bytes()
@@ -134,16 +136,13 @@ def main():
         parser.error("Use the native arm alone for lend")
     if args.light and not set(args.scenes) <= {"march", "still"}:
         parser.error("Light observation is available for march and still only")
-    if "native" in args.arms and set(args.scenes) & {"march", "still", "boundary", "masked", "cost"}:
+    if "native" in args.arms and set(args.scenes) & {"march", "still", "boundary", "masked", "cost", "grace", "objectives"}:
         parser.error("These tasks need a loaded addon. Select --arms base guard")
     if not (1 <= args.repeat <= 50 and 1 <= args.start <= 100):
         parser.error("Invalid batch size or starting index")
     if not args.volume.replace("_", "").replace("-", "").isalnum() or not args.volume[0].isalnum():
         parser.error("Expected a named Docker volume")
     fixed = ["addons", "tools", *(f"docs/research/probes/{name}" for name in ("run.py", "records.py", "server.sqf", "events/node.sqf"))]
-    if harness._git("diff", "--name-only", BASE, "--", *fixed) or harness._git(
-            "ls-files", "--others", "--exclude-standard", "--", *fixed):
-        parser.error("Release runtime, harness or shared probe helper drift")
     harness.check_docker_available()
     if not harness.docker_volume_exists(args.volume):
         parser.error("Missing seeded volume")
@@ -153,6 +152,9 @@ def main():
         for case in args.scenes:
             for arm in (args.arms if cycle % 2 else reversed(args.arms)):
                 path = args.directory / f"{case}-{arm}-{cycle:02d}{'-light' if args.light else ''}.rpt"
+                if harness._git("diff", "--name-only", BASE, "--", *fixed) or harness._git(
+                        "ls-files", "--others", "--exclude-standard", "--", *fixed):
+                    parser.error("Release runtime, harness or shared probe helper drift")
                 if sources() != initial:
                     parser.error("Probe changed during batch. Use a fresh invocation")
                 run_one(path, case, arm, cycle, args.light, args.volume)

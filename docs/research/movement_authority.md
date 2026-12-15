@@ -172,14 +172,14 @@ At `9ad144b` [cover](../../addons/main/lib/task.sqf) could claim movement before
 | `doStop` or settled `commandStop` | 16/16 | **0/16** | 0/16 vs 16/16 ended STOP and stayed within 1 m on the travel axis. |
 | No intervention or another member's Move | 16/16 | 16/16 | Each build used eight real hops and eight ordinary moves. |
 | An existing private point or route with no new command | 24/24 | 24/24 | Guard still accepts a previously present AI-led Move in these request cases. |
-| Subordinate radio Move or Stop, no wait | 15/16 | 14/16 | Guard started 8/8 Moves and 6/8 Stops. All 16 met the later physical condition. A release Stop case travelled 7.67 m east. |
+| Subordinate radio Move or Stop, no deliberate wait | 16/16 | 14/16 | Guard started 8/8 Moves and 6/8 Stops. Physical check passed in 15/16 vs 16/16. A release Stop case travelled 7.67 m east. |
 | Individual Move equal to current waypoint, no wait | 8/8 | 0/8 | DoNotPlan exposed the change. Some unissued cases still drifted east, up to 4.99 m. |
 | Same individual Move after settling, or team Move to same point | 16/16 | 16/16 | Matching LP after 0.2 s masked the replacement for the guard. |
 | `doFollow` out of a personal Move, immediate or settled | 16/16 | 16/16 | Formation restored before issue, then the soldier went to cover. This is a scripted analogue of a possible order conflict. |
 
 The guard's **40/40 visible vetoes** and the physical controls support keeping the timing invariant. Requiring equality on every live destination would also fight normal slot changes. Only observable constraints can be protected in this critical section. It cannot serialize future engine acceptance of a radio command.
 
-**Two narrower checks, evaluated offline.** Both start at an LP MOVE led by the actor. Compare the request read with the last pre-issue read. No new production check was installed.
+**Two narrower checks, evaluated offline.** Both start at an LP MOVE led by the actor. Compare the request read with the read just before returning from the injected probe. The scheduler can still intervene. No new production check was installed.
 
 * Both formation parents changing from self to the same other member while the command becomes empty, JOIN or MOVE would flag all 16/16 Follow cases on the guard. It spared the 40 unchanged or sibling controls. In the independent travel-only panel, a similar return to another parent happened five times without a new Follow request. Different window and mechanisms. This can question a pending request, never certify a player order.
 * Going from dependants to leading only self flagged all 16 equal individual replacements on the guard, including eight already vetoed, and none of the eight equal team replacements. In the aligned route panel the same rule caught 20/48 private points and flagged 8/64 valid routes where siblings split or stopped. Losing followers can be someone else's order. Do not make this a permanent prohibition.
@@ -199,14 +199,15 @@ The guard's **40/40 visible vetoes** and the physical controls support keeping t
 | Repeated Stop, direct or radio | 8/8 | 0/8 | 8 STOP. Cannot tell whether a second Stop was accepted. |
 | Follow leader | 4/4 | 0/4 | 4 empty |
 
-All 36 stayed in the observed engagement during the dense window. For **11/12** new westward Moves **every one of 27 fields** was unchanged from the pre-order read through 91–92 frame intervals. The other changed only formation position. Seven of eight no-input controls were equally featureless and one changed that same field. No path callbacks for these Moves. West LP first observed 7.68–9.11 s after issue, after withdrawal. All twelve gained 16.46–23.27 m toward the requested point. No always-on poll of these fields can be assumed to close this gap.
+All 36 stayed in the observed engagement during the dense window. For **11/12** new westward Moves **every one of 27 fields** was unchanged from the pre-order read through 91–92 frame intervals. The other changed only formation position. Seven of eight no-input controls were equally featureless and one changed that same field. No path callbacks for these Moves. The west LP was first visible in group callbacks 7.547–9.076 s after issue, after withdrawal. Periodic samples found it 33–199 ms later, at 7.680–9.109 s. All twelve gained 16.46–23.27 m toward the requested point. No always-on poll of these fields can be assumed to close this gap.
 
 ```text
 prior native 2f4c0d8698, site 2, elapsed from new doMove west
   0.000    ATTACK LP [6954.95,995.19] with both target IDs present
   0..3     unchanged actor reads, no CommandChanged, no PathCalculated
   ~3       contact withdrawn
-  7.701    MOVE LP [6869.95,995.19]
+  7.635    MOVE callback with west LP
+  7.701    sampled MOVE LP [6869.95,995.19]
   end      x=6931.71, gained 23.23 m
 ```
 
@@ -322,4 +323,8 @@ The [current decision model](../decision_roadmap.md#1-decision-model) and [utili
 
 ## Resume
 
-Verified the first-issue, transfer, hidden-order, restoration and fully observed travel panels. Next complete the lighter travel observer, the longer timing loops and the moving attack with a known prior Stop. Keep raw logs under `.hemttout/test/authority`. Run the [audit](probes/movement_authority/README.md) on only the replayed panels. No runtime wiring to revert.
+Two fresh [objective panels](probes/movement_authority/objectives.sqf) per build found a new failure. An edit, deletion with a successor or advance and the ordinary launch shared a frame. The guard stored a point instead of a route and missed 6/6 later turns. Release turned 6/6. A group Move to the same point behaved in the other direction. Check active objectives separately from covered Stops.
+
+**Independent follow-up, before testing.** Challenge a narrow veto only on the pinned guard in a disposable mission. At admission and final check require a self-led AI MOVE with the same LP, no previous Stop claim, and matching the active MOVE point on at least one read. When active index, type, XY or radius differ, compare logging the conflict with refusing only that request through the existing order check. No new command or waiting period. Keep control groups without a request. Rotate positions and compare ordinary and short requests in separate missions. Require both LP and physical travel after a subsequent turn. Count false alarms against otherwise successful returns, remaining errors on unchanged objectives, actual launches and residual claims. Add solo, isolated, acting, incoming alignment and sibling changes. Evidence of benefit warrants a candidate test, never a general permission.
+
+Continue with the isolated launcher. No runtime wiring to revert. Finish reporting the full and light travel comparison, earlier Stop while moving, timing, [Stop grace](probes/movement_authority/grace.sqf) and the objective challenge. Keep logs under `.hemttout/test/authority`. Do not merge or modify either executable baseline.

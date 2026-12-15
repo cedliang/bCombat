@@ -29,6 +29,7 @@ class Mission:
     def __init__(self, path):
         self.path = path
         self.meta, rows = read(path)
+        self.rows = rows
         self.case = self.meta["params"][1]
         self.light, self.cycle = self.meta["params"][2:4]
         self.run = self.meta["run"]
@@ -260,6 +261,88 @@ def restore(m):
                    spreadDelta=round(r["spread"] - ref["spread"], 2))
 
 
+def objectives(m):
+    results, issues = m.unique("result"), m.unique("issue")
+    expected = {"steady", "edit", "settled", "replace", "advance", "hold", "append", "refresh", "private", "team"}
+    require(len(m.inputs) == 20 and results.keys() == m.inputs.keys() and
+            {(v[0], v[1]) for v in m.inputs.values()} == {(a, b) for a in expected for b in (True,False)},
+            "objective controls")
+    pairs = {}
+    for k, (act, offer, goal, west, turn, ok) in m.inputs.items():
+        seen, claim = results[k]
+        z = m.marks(k, "pre", "insert", "edited", "later", "end")
+        before, updated = z["pre"], z["edited"]
+        require(match(before[2],goal) and match(z["insert"][2], goal) and
+                z["insert"][1] == updated[1] and before[3][2] == "MOVE" and
+                dist(before[3][3], goal) < 0.1 and z["end"][0]-z["later"][0] >= 16.9 and
+                dist(z["end"][3][3],turn) < 0.1, "initial or subsequent objective")
+        changed = act in {"edit","settled","replace","advance","team","private"}
+        expected_kind = "HOLD" if act == "hold" else "MOVE"
+        require(updated[3][2] == expected_kind and dist(updated[3][3],west if changed else goal) < 0.1,
+                f"{k} objective edit")
+        require((ok and seen and seen[0]) if offer else not ok and not seen, "scheduled window")
+        logs = [x for x, in m.owners[k] if x[1] == "cover"]
+        started = any(x[2] == "moving" for x in logs)
+        require(started == ("travel" in z) == (k in issues) and (offer or not logs), "travel accounting")
+        old = stored = shared = flag = False
+        offset = "-"
+        if started:
+            t, frame, suspendable, prior, shared = issues[k]
+            read = z["travel"]
+            require(frame >= updated[1] and (m.arm != "guard" or not suspendable), "issue ordering")
+            old = match(read[2],goal)
+            stored = dist(prior,goal) < 0.1
+            offset = frame - updated[1]
+            # Suppress objective-dependent work when the active index, type, XY or radius changes.
+            # Exclude future count. A true flag neither identifies the issuer nor proves dependence.
+            def objective(w):
+                return w[0], w[2], w[3][:2], w[4]
+            flag = objective(before[3]) != objective(read[3])
+        later, final = z["later"][2], z["end"][2]
+        x, y = (a-b for a, b in zip(final[18][:2], later[18][:2]))
+        visited = max(e[3][18][0]-before[2][18][0] for e in m.samples[k])
+        outcome = ("route" if match(final,turn) and x < -10 else
+                   "point" if match(final,goal) and y > 10 else "unknown")
+        row = dict(key=k, action=act, offer=offer, editedOld=match(updated[2],goal),
+                   started=started, offset=offset, oldAtIssue=old, prior=stored, shared=shared, flag=flag,
+                   peak=round(visited,2), claim=claim, dx=round(x,2), dy=round(y,2),
+                   release=" ".join(x[4] for x in logs if x[2]=="released"),
+                   abandoned=" ".join(x[5] for x in logs if x[2]=="abandoned"), observed=outcome)
+        pairs[act,offer] = row
+    for (act, _), row in pairs.items():
+        equivalent = pairs[act,False]["observed"]
+        yield dict(**row, control=equivalent, equal=equivalent == row["observed"] != "unknown")
+
+
+def grace(m):
+    holds, repeats, results = (m.unique(k) for k in ("hold", "repeat", "result"))
+    require(len(m.inputs) == 24 and m.inputs.keys() == holds.keys() == repeats.keys() == results.keys(),
+            "incomplete arrival panel")
+    for k, (act, lag, west, admitted) in m.inputs.items():
+        z = m.marks(k, "pre", "before", "after", "expiry", "end")
+        t, logged, issued, grace = holds[k]
+        stamp, at, owned, after = repeats[k]
+        retained, claim = results[k]
+        require(admitted and stamp == issued and issued <= logged <= at and grace == 3 and
+                at == z["before"][1] == z["after"][1] and owned and z["end"][0]-z["expiry"][0] >= 7.9 and
+                0 <= lag <= 5, "unexpected grace interval")
+        owner = [x for x, in m.owners[k] if x[1] == "cover"]
+        require(any(x[2] == "holding" and x[4] == "doStop" for x in owner), "no real Stop")
+        end = z["end"][2]
+        # A clear reported synchronously can run while the claim still has its three-frame grace.
+        # Exclude earlier events in this very frame, including the original bCombat Stop.
+        ix = next(i for i, r in enumerate(m.rows) if r[:3] == ["sample", k, "before"])
+        edges = [r[2:] for r in m.rows[ix+1:] if r[:3] == ["event", k, "CommandChanged"] and
+                 at <= r[4] < at+6 and r[5] == "NO CMD" and r[6][1][0] == ""]
+        yield dict(key=k, action=act, targetLag=lag, offset=at-issued, before=z["before"][2][0],
+                   immediate=z["after"][2][0], heldAfter=after,
+                   clear=edges[0][2]-issued if edges else "-", atExpiry=z["expiry"][2][0],
+                   ownsAtExpiry=retained, claim=claim,
+                   issued=" ".join(x[4] for x in owner if x[2] == "released"),
+                   reason=" ".join(x[5] for x in owner if x[2] == "released"),
+                   final=end[0], west=match(end,west), displacement=round(dist(end[18],z["before"][2][18]),2))
+
+
 def costs(m):
     keys = {"empty", "command", "dirty", "plan", "snapshot", "relationship", "roster", "wide"}
     seen = set()
@@ -300,13 +383,25 @@ def calibration(m):
                        travel=round(max(s[4] for s in samples) - samples[0][4], 2))
 
 
-ANALYZE = {"veiled": veiled, "remote": replicas, "cost": costs, "peers": paired, "lend": lend, "masked": masked, "restore": restore, "inventory": inventory, "calibrate": calibration, "orders": orders, "twins": twins, "boundary": boundary, "prior": hidden, "unwind": hidden,
+ANALYZE = {"objectives": objectives, "grace": grace, "veiled": veiled, "remote": replicas, "cost": costs, "peers": paired, "lend": lend, "masked": masked, "restore": restore, "inventory": inventory, "calibrate": calibration, "orders": orders, "twins": twins, "boundary": boundary, "prior": hidden, "unwind": hidden,
            "hidden": hidden, "still": travel, "march": travel}
 
 
 def describe(case, rows):
     if case in ("hidden", "unwind", "prior", "march", "still"):
         return attack_summary(case, rows)
+    if case == "objectives":
+        for action in sorted({r["action"] for r in rows}):
+            sub = [r for r in rows if r["offer"] and r["action"] == action]
+            print(action, "start/issue frame from edit/old plan/shared/control/actual",
+                  counts(sub, "started", "offset", "oldAtIssue", "shared", "control", "observed"))
+        return
+    if case == "grace":
+        for action in sorted({r["action"] for r in rows}):
+            sub = [r for r in rows if r["action"] == action]
+            print(action, "order/clear at offset, held after, release, final",
+                  counts(sub, "offset", "clear", "heldAfter", "issued", "final"))
+        return
     if case == "veiled":
         return veil_summary(rows)
     if case == "cost":
