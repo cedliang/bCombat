@@ -50,6 +50,9 @@ def audit(batch, source):
         require(build["revision"]==GAME and meta["harness"]==HARNESS and meta["mission_source"]==source and
                 meta["cfg"]==sha256(config).hexdigest(), "harness source or configuration drift")
         _,case,window,r,_ = meta["params"]
+        if case.startswith("cost") or case=="townBurst":
+            require(meta["jobs"]==1 and slots==1 and first[1]<=2.5 and busy<=16,
+                    f"timing exclusion {run} slots={slots} load={first[1]} busy={busy:.2f}%")
         yield dict(series=batch.parent.name,scene=case,world=meta["world"],detail=int(meta["design"][2]),
                    hops=int(meta["design"][1]),rotation=r,run=run,window=window,records=len(data),jobs=len(plan),
                    initialLoad=first[1],busy=round(busy,3),slots=slots,elapsed=meta["seconds"],
