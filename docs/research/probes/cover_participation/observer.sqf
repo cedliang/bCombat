@@ -50,7 +50,7 @@ CP_state = {
         [_u] call bcombat_fnc_hop_active,_u getVariable ["bcombat_suppression_level",0],
         _u checkAIFeature "PATH",_u checkAIFeature "MOVE",_u checkAIFeature "COVER",
         _u checkAIFeature "FIREWEAPON",combatMode group _u,unitCombatMode _u,getForcedSpeed _u,
-        _plan param [1,""],if (count _goal==3) then {_goal vectorDiff _base} else {[]},
+        _plan param [1,""],if (count _goal==3) then {_goal vectorDiff ASLToAGL _base} else {[]},
         unitReady _u,[_u,_engine] call bcombat_fnc_initiative_can_shift,
         +(_u getVariable ["bcombat_initiative",[]]),local _u,alive _u]
 };
@@ -112,9 +112,25 @@ if (!CP_light) then {
                 (CP_lanes select _cpNo) params ["_cpU","_cpE","_cpW","_cpBase"];
                 private _cpTarget = [_cpU] call bcombat_fnc_cover_target;
                 CP_rows pushBack ["owner",_cpNo,time-CP_zero,(_cpU getVariable "bcombat_owner_log") select -1,
-                    getPosASL _cpU vectorDiff _cpBase,if (_cpTarget isEqualTo []) then {[]} else {_cpTarget vectorDiff _cpBase},
+                    getPosASL _cpU vectorDiff _cpBase,if (_cpTarget isEqualTo []) then {[]} else {_cpTarget vectorDiff ASLToAGL _cpBase},
                     [_cpU,_cpE,_cpW,_cpBase] call CP_view];
             };
         };
+    };
+};
+
+CP_originalInitiative = bcombat_fnc_initiative_try;
+if (!CP_light) then {
+    bcombat_fnc_initiative_try = {
+        private _cpActor = _this select 0;
+        private _cpBefore = +(_cpActor getVariable ["bcombat_initiative",[]]);
+        private _cpResult = _this call CP_originalInitiative;
+        (_cpActor getVariable ["CP_trial",[-1,true]]) params ["_cpNo","_cpEast"];
+        if (CP_live && {!_cpEast}) then {
+            private _cpAfter = +(_cpActor getVariable ["bcombat_initiative",[]]);
+            CP_rows pushBack ["initiative",_cpNo,time-CP_zero,_this select 2,_cpBefore,_cpAfter,_cpResult,
+                [_cpActor] call bcombat_fnc_task_get_name,currentCommand _cpActor];
+        };
+        _cpResult
     };
 };

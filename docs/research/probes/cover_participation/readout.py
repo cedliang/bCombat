@@ -1,0 +1,247 @@
+"""Quantify joint state and event sequences in the current-build missions."""
+import argparse
+from collections import defaultdict, namedtuple
+import csv
+from itertools import groupby
+from math import dist
+from pathlib import Path
+from statistics import mean
+
+from checks import read, require
+
+State = namedtuple("State", "pos speed stance anim heading cmd order tag peek task moving claimed hopping "
+                  "pressure path move cover fire groupMode unitMode forced plan dest ready shift initiative local alive")
+View = namedtuple("View", "wall other eye aim group personal seen danger error fix offset knows "
+                 "assigned attack source eyes upper estimate pose")
+Poll = namedtuple("Poll", "t body view")
+
+
+def samples(rows, i):
+    return [Poll(s[2], State(*s[3]), View(*s[4]) if s[4] else None)
+            for s in rows if s[:2]==["poll",i]]
+
+
+def screen(v):
+    return v.wall & 7 == 7
+
+
+def fresh(v):
+    return v.fix and v.offset <= 2
+
+
+def sight(v):
+    return fresh(v) and max(v.eye,v.aim) > .5
+
+
+def spans(seq, begin, end, gap=.25):
+    """Left sample to next, clipped. Never bridge a lost block of samples."""
+    for i, p in enumerate(seq):
+        a = max(begin,p.t)
+        b = min(end,seq[i+1].t if i+1<len(seq) else end)
+        if b>a and b-p.t<=gap:
+            yield a,b,p
+
+
+def continuous(seq, condition, gap=.25):
+    active = []
+    for p in seq:
+        if active and (not condition(p) or p.t-active[-1].t>gap):
+            yield active
+            active = []
+        if condition(p):
+            active.append(p)
+    if active:
+        yield active
+
+
+def gaps(track, events, a, b, limit):
+    """Complement of corroborated sight and verified responses, unknowns break the span."""
+    cuts = sorted(t for t in events if a<=t<b)
+    edges = []
+    for l,r,p in spans(track,a,b,limit):
+        if p.view and not sight(p.view):
+            if edges and edges[-1][1]==l:
+                edges[-1][1] = r
+            else:
+                edges.append([l,r])
+    for l,r in edges:
+        times = [l,*(t for t in cuts if l<t<r),r]
+        yield from zip(times,times[1:])
+
+
+def timing(track, predicate):
+    return next((p.t for p in track if predicate(p)),None)
+
+
+def actions(key, events, light):
+    """Count a projectile once even when the engine reports several parts."""
+    hits = defaultdict(list)
+    for s in events:
+        if s[0]=="impact" and s[3] and s[4]>0 and s[5]:
+            hits[s[4]].append(s[2])
+    for s in events:
+        if s[0]!="shot" or s[3] or s[5]!="primary":
+            continue
+        v = View(*s[6]) if s[6] else None
+        require(not light or v is None, "unexpected shot observer")
+        ts = hits.get(s[4],[])
+        yield dict(**key,at=s[2],serial=s[4],matched=int(bool(ts)),hitAt=min(ts) if ts else None,
+                   callbacks=len(ts),screen=int(screen(v)) if v else None,seen=int(sight(v)) if v else None,
+                   identified=int(v.assigned or v.attack) if v else None,mask=v.wall if v else None,
+                   x=s[7][0],y=s[7][1],cmd=s[8],stance=s[9],task=s[10],claim=int(s[11]))
+
+
+def window(key, seq, shots, events, phase, a, b, limit):
+    sample = [p for p in seq if a<=p.t<b]
+    covered = list(spans(seq,a,b,limit))
+
+    def seconds(fn):
+        return sum(r-l for l,r,p in covered if p.view and fn(p.body,p.view))
+
+    first = next((seg[0].t for seg in continuous(sample, lambda p:p.view and screen(p.view),limit)
+                  if seg[-1].t-seg[0].t>=.999),None)
+    own = [s for s in shots if a<=s["at"]<b]
+    confirmed = [s for s in own if s["matched"]]
+    observed = [s for s in own if s["seen"] and s["identified"]]
+    blind = list(gaps(seq,[s["at"] for s in confirmed],a,b,limit))
+    now = lambda p: p.view and sight(p.view)
+    later = timing(sample,lambda p:now(p) and p.view.seen>=a)
+    held = lambda u:u.claimed and not u.moving
+    blue = lambda u:u.groupMode=="BLUE" or u.unitMode=="BLUE"
+    checks = [e for e in events if e[0]=="initiative" and a<=e[2]<b]
+    attempts = [e for e in checks if e[4]!=e[5]]
+    outcome = dict(**key,phase=phase,begin=a,until=b,available=seconds(lambda u,v:True),
+        missing=b-a-sum(r-l for l,r,_ in covered),
+        firstSample=timing(sample,lambda p:p.view and screen(p.view)),
+        firstSecond=first,firstSeen=timing(sample,now),firstUpdate=later,
+        screen=seconds(lambda u,v:screen(v)), partial=seconds(lambda u,v:(v.wall&7).bit_count()==2),
+        torsoOpen=seconds(lambda u,v:v.wall&7==0),stillOpen=seconds(lambda u,v:v.wall&7==0 and u.speed<.3),
+        stillScreen=seconds(lambda u,v:screen(v) and u.speed<.3),
+        shoulders=seconds(lambda u,v:screen(v) and v.wall&192==192),
+        eyeBlocked=seconds(lambda u,v:v.wall&8),legacy=seconds(lambda u,v:v.wall&16),
+        floor=seconds(lambda u,v:v.wall&32),other=seconds(lambda u,v:v.other),
+        fix=seconds(lambda u,v:v.fix),fresh=seconds(lambda u,v:fresh(v)),
+        screenFresh=seconds(lambda u,v:screen(v) and fresh(v)),
+        screenEye=seconds(lambda u,v:screen(v) and not v.wall&8),
+        behind=seconds(lambda u,v:v.fix and v.wall&8 and max(v.eye,v.aim)<=.5),
+        corroborated=seconds(lambda u,v:sight(v)),
+        joint=seconds(lambda u,v:screen(v) and sight(v)),
+        joint2=seconds(lambda u,v:(v.wall&7).bit_count()>=2 and sight(v)),
+        jointShoulders=seconds(lambda u,v:v.wall&199==199 and sight(v)),
+        jointHalf=sum(r-l for l,r,p in covered if p.view and screen(p.view) and sight(p.view)
+                              and p.t-p.view.seen<=.501),
+        legacySight=seconds(lambda u,v:v.wall&16 and sight(v)),
+        gap=max((r-l for l,r in blind),default=0),
+        unfinished=int(any(r==b for l,r in blind)),
+        move=seconds(lambda u,v:u.moving),hold=seconds(lambda u,v:held(u)),
+        heldStill=seconds(lambda u,v:held(u) and u.speed<.3),
+        heldScreen=seconds(lambda u,v:held(u) and screen(v)),
+        heldJoint=seconds(lambda u,v:held(u) and screen(v) and sight(v)),
+        canShift=seconds(lambda u,v:u.shift),holdShift=seconds(lambda u,v:held(u) and u.shift),
+        checks=len(checks) if not key["light"] else None,
+        tries=len(attempts) if not key["light"] else None,
+        blank=sum(s[6]=="" for s in attempts) if not key["light"] else None,
+        shifts=sum(s[6]=="shift" for s in attempts) if not key["light"] else None,
+        crouch=seconds(lambda u,v:u.stance=="CROUCH"),stand=seconds(lambda u,v:u.stance=="STAND"),
+        prone=seconds(lambda u,v:u.stance=="PRONE"),peek=seconds(lambda u,v:u.peek),
+        fireTask=seconds(lambda u,v:u.task=="bcombat_fnc_task_fire"),
+        fireLocked=seconds(lambda u,v:blue(u) or not u.fire),
+        near=sum(s[0]=="near" and not s[3] and a<=s[2]<b for s in events),
+        opposing=sum(s[0]=="shot" and s[3] and a<=s[2]<b for s in events),
+        received=len({s[4] for s in events if s[0]=="impact" and not s[3] and s[5] and s[4]>0 and a<=s[2]<b}),
+        fired=len(own),hits=len(confirmed),firstShot=own[0]["at"] if own else None,
+        firstHitShot=confirmed[0]["at"] if confirmed else None,
+        used=int(bool(confirmed)))
+    light = key["light"]
+    for k,val in dict(aimed=len(observed),shelterShots=sum(s["screen"]==1 for s in own),
+                      shelteredAimed=sum(s["screen"]==1 for s in observed),
+                      shelteredHits=sum(s["screen"]==1 for s in confirmed),
+                      strictHits=sum(s["screen"]==s["seen"]==1 for s in confirmed),
+                      heldHits=sum(s["screen"]==1 and s["claim"]==1 and s["cmd"]=="STOP" for s in confirmed),
+                      blindHits=sum(s["seen"]==0 for s in confirmed)).items():
+        outcome[k] = val if not light else None
+    return outcome
+
+
+def windows(meta,rows):
+    finish = meta["params"][2]
+    yield "opening",0,min(22,finish)
+    if finish>=22:
+        yield "late",12,22
+    changes = [s for s in rows if s[0]=="change"]
+    if changes and changes[0][1]=="lull":
+        yield "opposed",0,changes[0][2]
+        yield "quiet",changes[0][2],changes[1][2]
+    for event, stop in zip(changes,changes[1:]):
+        if event[1] in ("away","back"):
+            yield event[1],event[2],stop[2]
+
+
+def write(out,name,rows):
+    if not rows:
+        return
+    with (out/f"{name}.csv").open("x",newline="") as stream:
+        dest = csv.DictWriter(stream, list(rows[0]))
+        dest.writeheader()
+        for row in rows:
+            dest.writerow({k:round(x,5) if isinstance(x,float) else x for k,x in row.items()})
+
+
+def subjects(meta,rows):
+    _,panel,window,rotation,_,light,design = meta["params"]
+    for i,plan in enumerate(design):
+        key = dict(run=meta["run"],panel=panel,light=int(light),rotation=rotation,id=i,name=plan[0])
+        seq = samples(rows,i)
+        events = [r for r in rows if r[0] in ("shot","near","impact","owner","initiative") and r[1]==i]
+        shots = list(actions(key,events,light))
+        yield key,plan,seq,events,shots
+
+
+def main():
+    from travel import travel
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("out",type=Path)
+    p.add_argument("sources",nargs="+",type=Path)
+    args = p.parse_args()
+    results, shots, costs, intervals = [],[],[],[]
+    journeys = []
+    seen = set()
+    for path in sorted(f for root in args.sources for f in ([root] if root.is_file() else root.rglob("*.rpt"))):
+        meta,rows = read(path)
+        _,panel,window_s,rotation,_,light,_ = meta["params"]
+        require((panel,rotation,light) not in seen,"duplicate rotation")
+        seen.add((panel,rotation,light))
+        limit = 1.25 if light else .25
+        ticks = [s for s in rows if s[0]=="tick"]
+        ts = [r[2] for r in ticks]+[window_s]
+        costs.append(dict(run=meta["run"],panel=panel,rotation=rotation,light=int(light),
+                          ticks=len(ticks),meanMs=mean(s[4] for s in ticks),maxMs=max(s[4] for s in ticks),
+                          maxGap=max(b-a for a,b in zip(ts,ts[1:])),fixture=meta["fixture"],
+                          pbo=meta["build"]["pbo_sha256"]))
+        for key,plan,seq,events,actions_ in subjects(meta,rows):
+            if window_s>=22:
+                journeys.append(travel(key,plan,seq,events,actions_,rows))
+            shots.extend(actions_)
+            for phase,a,b in windows(meta,rows):
+                results.append(window(key,seq,actions_,events,phase,a,b,limit))
+            active = min(22,window_s)
+            for l,r in gaps(seq,[s["at"] for s in actions_ if s["matched"]],0,active,limit):
+                intervals.append(dict(**key,start=l,end=r,span=r-l,censored=int(r==active)))
+    args.out.mkdir(parents=True,exist_ok=False)
+    write(args.out,"travel",journeys)
+    for name,table in (("subjects",results),("shots",shots),("missions",costs),("gaps",intervals)):
+        write(args.out,name,table)
+    by_name = defaultdict(list)
+    for row in results:
+        by_name[row["panel"],row["light"],row["phase"],row["name"]].append(row)
+    summary = []
+    for group,batch in sorted(by_name.items()):
+        summary.append(dict(zip(("panel","light","phase","name"),group),n=len(batch),
+                            **{k:mean(r[k] for r in batch) if all(r[k] is not None for r in batch) else None
+                               for k in list(batch[0])[list(batch[0]).index("available"):]}))
+    write(args.out,"average",summary)
+    print(len(costs),"missions,",len(results),"actor windows,",len(shots),"primary shots")
+
+
+if __name__=="__main__":
+    main()

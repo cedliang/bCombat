@@ -5,6 +5,8 @@ HESCO = "Land_HBarrier_3_F"
 LOW = "Land_CncBarrier_F"
 PANELS = {"survey":1, "edge":15, "opening":15, "flank":18, "slope":18, "face":18}
 PANELS.update(station=22,cold=22)
+PANELS.update(walk=60,arrival=60,loose=60)
+PANELS.update(duel=60,precision=60,redirect=60)
 
 
 def lane(name, model, point, *, pose="MIDDLE", mode="pin", wall=(0,0,0), direction=0,
@@ -43,13 +45,31 @@ def schedule(panel, rotation):
     elif panel=="face":
         rows = [lane(f"face{i}",HESCO,(i/100,-1.8),pose="UP",wall=(0,0,0.14))
                 for i in (-155,-120,-60,0,50,80,120,155)]
-    elif panel in ("station","cold"):
+    elif panel in ("station","cold","duel"):
         rows = pair("pin") + [lane("repeat",CONCRETE,(2.65,-1.38)),
                               lane("blue",CONCRETE,(2.65,-1.38),mode="blue"),
                               rise("middle",.8),rise("lip",0,pose="UP")]
+    elif panel in ("walk","arrival","loose","precision","redirect"):
+        method = "walk" if panel=="walk" else "admit"
+        rows = pair(method) + [lane("repeat",CONCRETE,(2.65,-1.38),mode=method),
+                               lane("stop",CONCRETE,(2.65,-1.38),mode="stop"),
+                               lane("locked",CONCRETE,(2.65,-1.38)),
+                               rise("lip",0,pose="UP",mode=method)]
+        if panel=="precision":
+            rows = pair(method)
+            for original in pair(method):
+                original[0] += "Near"
+                original[10] = "near"
+                rows.append(original)
+        for row in rows:
+            row[9] = [2.15,-6.38,0] if row[1]==CONCRETE else [.2,-6.8,0]
+            if panel=="loose":
+                row[3]="AUTO"
+        rows.append(lane("open","",(2.65,-1.38),start=(2.15,-6.38),mode="walk"))
     else:
         raise ValueError(panel)
-    rows.append(lane("open","",(0,-3.7),pose="UP" if panel in ("opening","slope","face") else "MIDDLE"))
+    if len(rows)<9:
+        rows.append(lane("open","",(0,-3.7),pose="UP" if panel in ("opening","slope","face") else "MIDDLE"))
     if rotation%2==0:
         rows.reverse()
     turn = ((rotation-1)//2)%len(rows)

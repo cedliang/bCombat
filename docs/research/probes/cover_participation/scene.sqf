@@ -8,6 +8,7 @@ CP_live = false;
 CP_serial = 0;
 CP_index = 0;
 call compile preprocessFileLineNumbers "observer.sqf";
+call compile preprocessFileLineNumbers "opportunities.sqf";
 CP_wall = {
     params ["_id","_base","_plan"];
     _plan params ["","_model","","","","_position","_dir","_tilt"];
@@ -47,7 +48,9 @@ CP_wall = {
 
 // Only the cold arm starts with the obstacle. Nobody may fire or move yet.
 // Hold the clock fixed even when a soldier never makes personal contact.
-sleep 8;
+sleep 3;
+{ [group (_x select 0)] call bcombat_fnc_group_halt_state } forEach CP_lanes;
+sleep 5;
 isNil {
     CP_zero = time;
     {
@@ -66,11 +69,17 @@ isNil {
             (group _u) setCombatMode "YELLOW";
             _u setUnitCombatMode "YELLOW";
         };
+        [_forEachIndex,_u,_wall,_base,_plan] call CP_start;
+        if (CP_case=="duel") then {
+            (group _e) setCombatMode "YELLOW";
+            _e setUnitCombatMode "YELLOW";
+        };
     } forEach CP_lanes;
     CP_period = [0.1,1] select CP_light;
     call CP_poll;
     CP_handle = addMissionEventHandler ["EachFrame",{
         private _t = time - CP_zero;
+        [_t] call CP_changes;
         if (_t < CP_window && { _t >= CP_index * CP_period }) then { call CP_poll };
     }];
 };
@@ -79,10 +88,13 @@ isNil {
     removeMissionEventHandler ["EachFrame",CP_handle];
     CP_live = false;
     bcombat_fnc_owner_log = CP_originalOwner;
+    bcombat_fnc_initiative_try = CP_originalInitiative;
+    bcombat_fnc_hop_start = CP_originalHop;
     {
         _x params ["_u","_e","_wall","_base"];
         CP_rows pushBack ["finish",_forEachIndex,time-CP_zero,[_u,_base] call CP_state,
-            [_u,_e,_wall,_base] call CP_view,+(_u getVariable ["bcombat_owner_log",[]])];
+            [_u,_e,_wall,_base] call CP_view];
+        CP_rows pushBack ["history",_forEachIndex,+(_u getVariable ["bcombat_owner_log",[]])];
     } forEach CP_lanes;
     CP_rows pushBack ["close",time-CP_zero,CP_index,CP_serial];
 };

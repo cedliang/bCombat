@@ -59,6 +59,17 @@ def validate_panel(meta, rows):
     clock, = (r for r in rows if r[0]=="clock")
     close, = (r for r in rows if r[0]=="close")
     require(rows[-1]==close and window<=close[1]<window+1,"window")
+    changes = [r for r in rows if r[0]=="change"]
+    if panel in ("walk","arrival","loose","redirect","precision","duel"):
+        agenda = {"duel":[("lull",14),("away",22),("back",29),("gone",38)],
+                  "redirect":[("away",22),("back",29),("order",34),("gone",38)]}
+        expected = agenda.get(panel,[("away",22),("back",29),("gone",38),("order",43)])
+        require([(s[1],s[3]) for s in changes]==expected and all(0<=s[2]-s[3]<.4 for s in changes),
+                "wrong changes")
+        ended = next(r[2] for r in changes if r[1]=="gone")
+        # deleteVehicle can leave the object readable in its issuing frame.
+        require(all(bool(s[4])==(s[2]<ended) for s in rows if s[0]=="poll" and s[2]!=ended),
+                "contact lifetime")
     shots = [r for r in rows if r[0]=="shot"]
     require([s[4] for s in shots]==list(range(1,close[3]+1)),"missing shot")
     for s in rows:

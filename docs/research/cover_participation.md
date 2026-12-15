@@ -18,6 +18,12 @@
 
 Use the standing and kneeling marks from the silhouette and lateral sweeps. Count all three animated torso points blocked by the named wall as the primary screen. Keep two of three, shoulders, eye and legacy ray separate. Require a current personal fix, horizontal estimate within 2 m of the observed opponent and either eye ray above 0.5 for corroborated sight. Also report the weaker fix alone. A view can fall even in the open during firing. Count unique outgoing events matched to an opponent impact, separately from the subset with both a screen and corroborated sight at issue. Keep the entire 0–22 s opening and the last 10 s. Use at least eight fresh missions per main contrast, rotate sites, retain an extra edge assignment, a hold-fire case, a cold start and a lighter observer. Repeat the positions before comparing approaches. No result-specific rejection.
 
+## Initial results and approach design
+
+At fixture `89aa8c7` all 12 matched concrete edge soldiers achieved screened impacts and none of the deeper actors did. The same split held in eight cold and eight lighter missions. The issued events alone would mislead. At the raised centre 120 events yielded zero linked impacts despite sustained updates.
+
+Keep the assigned points and common 22 s window for a mission Move and separately substitute the offer inside one real Halt call. Halt still checks permission, range and orders. Challenge the landing result by omitting just the optional early arrival test on the first direct hop in one diagnostic arm. Compare an AUTO posture, a live replacement Move, and a two-sided encounter where one side falls silent at 14 s. Count every assignment. Keep disabled PATH, mission STOP and unobstructed control. Check new dated corroboration and responses at each change, physical landing along and across the approach, holds, claims and progress. Stop short of changing the controller.
+
 ## Resume
 
-Historical formation reconstruction and placement pilots complete. A blind soldier's apparent personal clock can advance for seconds after obstruction. Next, repeat the calibrated pairs and compare physical approaches.
+Historical formation reconstruction and stationary pairs complete. The initial stopping pilot `1b6999bce9df-1` copied shared callback state, invalidating the handoff. Preserve this pilot and confirm holds on the corrected comparison before running the approach panel.

@@ -40,6 +40,7 @@ def overlays(panel, light):
             "scene.sqf": (HERE/("survey.sqf" if panel=="survey" else "scene.sqf")).read_bytes()}
     if panel!="survey":
         files["observer.sqf"] = (HERE/"observer.sqf").read_bytes()
+        files["opportunities.sqf"] = (HERE/"opportunities.sqf").read_bytes()
     return files
 
 
