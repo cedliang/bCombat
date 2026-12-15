@@ -1,28 +1,173 @@
 # Protect orders through the first cover movement
 
-[Cover launch](../decision_roadmap.md#cover-launch) · 15 December 2026 · `codex/cover_launch_revision`
-
-**Held for coordinator review.** The movement study superseded the original playtest recommendation. Uninterrupted ATTACK travel is still a separate decision. The waypoint record below describes the fixed parent. See the [cooldown correction](#cooldown-correction) for the separate follow-up.
+[Cover launch](../decision_roadmap.md#cover-launch) · `codex/cover_launch_cooldown` · [waypoint parent](#waypoint-revision) · [original candidate](#original-candidate-at-23b407c)
 
 ## Cooldown correction
 
-**Scope and plan, 15 December 2026.** `codex/cover_launch_cooldown` starts at `7bde7bf`. Master `2c6a12f` differs from `8098148` only under research and the workpad. Keep both launch checks. No change to routes, utility, selection, hop policy, ATTACK travel or settings. The [writer audit](#current-writers-and-readers-at-3ffd508) still holds. Losing 16 wall and 16 smoke opportunities after a veto motivates the change. This comparison alone cannot tell whether the soldier was doing something better.
+**Held for coordinator review, 16 December 2026.** Tested `91575ab` on `7bde7bf`. Moving the long charge to first issue restores protection on fresh evidence. At nine seconds, previously refused soldiers gained 16/16 sustained wall protections and 16/16 smoke releases, including 11 sustained screens. Both launch checks remain intact. Two findings argue against treating this as ready for acceptance.
 
-**Decision.** Keep the one-second charge for a ready search and the independent smoke budget. Dispatch supplies an absolute deadline to the task. Store it in the normalized launch arguments, with an explicit issued state even for uncharged contact, halt and raw moves. Consume it on the live handle in the unscheduled final claim shared by native issue and accepted hops. No fallible hop checks remain there. A rejected hop leaves the first issue to the fallback. Snap, reissue and handoff do not acquire movement again. Task clearance or locality loss discards pending state. A timestamp cannot identify a task. Refunding it could erase a later writer or restore an obsolete cooldown.
+- [Renewed detours](#the-next-turn-after-a-fresh-detour) lost a later waypoint turn in 16/16 isolated cases where the parent stayed exposed and obeyed. The existing return decision also loses those turns on both builds after expiry. Personal orders to the same point require the opposite result. Review that trade before a combined playtest.
+- [Repeated late conflicts](#repeated-cues-with-firing-permitted) cost seven extra searches per soldier and displaced recently firing tasks. When the lock lifted, all 24 gained shelter, with fewer shots and less subsequent advance. No extra cooldown or change to orders, utility, hops or ATTACK recovery policy was added.
 
-Continue on a live contact move uses adoption time plus ten. Defer it for a pending walk, publish immediately for an issued walk. Keep normal held options, explicit requests, hits, smoke fallback, queued statistics and reservation handling. Guard the separate ATTACK failure write with the current handle and locality. Preserve its replacement deadline and existing one-shot retry. No reconsideration on a timer after a launch veto.
+[Verification](#verification-on-the-cooldown-branch) · [Fresh cues](#fresh-incoming-fire) · [Live signals](#master-comparison-and-live-limits) · [Replay](#reproduce-the-timing-comparison) · [Human checks](#combined-human-checks)
 
-**What could disprove this.** Exercise the [original matrix](#smallest-correction-to-try-separately) on the parent and correction. Look for a changed successful deadline, lost probe budget, extra issue, preempted writer, leaked STOP or revived task after transfer. Compare true search, dispatch, control, travel and sustained protection on fresh cues inside and outside one second, at nine seconds and after expiry. With ordinary responses permitted, repeat moderate pressure with and without recurring interference. Count displaced activity, shots, response times, refusals and shelter. Turn the route again after a renewed detour, including an isolated leader. A later lost order or a useful action repeatedly cut short warrants a separate assessment before broadening this change.
+**Scope agreed 15 December 2026.** Master `2c6a12f` differs from `8098148` only under research and the workpad. The [writer audit](#current-writers-and-readers-at-3ffd508) and [falsification plan](#smallest-correction-to-try-separately) still applied. Distinguish a real search from taking movement control. Keep the short charge, release pending work with the task and preserve the deadline on successful launches. A timestamp cannot identify its writer. Refunding it could erase another commitment. Check for extra work and displaced activity even if the guard successfully yields.
 
-Verify with the [testing workflow](../../.agents/skills/bcombat-testing/SKILL.md), repeated regressions and identical fixtures against the parent and master. Check both comparison orders and same-build noise for variable results. Archive decisive evidence selectively. Leave human checks, acceptance and integration open.
+### What changed
+
+Before the production change, the parent reproducer `c77c0d5e` on the unchanged `7bde7bf` addon passed the waypoint test and failed the three new sets of timing assertions, without script errors. A real collection at 0.33 s left 10.33 after PATH refusal. A hit and an explicit request then failed. A pending contact promoted at 0.363 replaced 20.363 with 10.363 before it moved. The fallback after losing the smoke slot also charged immediately.
+
+The [dispatcher](../../addons/main/lib/suppression.sqf) passes the absolute deadline (admission time plus ten seconds) as the fifth cover input to the [registry](../../addons/main/lib/task.sqf). Reservation and queued statistics still follow admission. Slot 3 still belongs to halt. The registry creates a fresh pending array in slot 7 alongside the order and waypoint observations, after preemption cleanup. It contains the absolute deadline or −1 for an uncharged raw, Halt Cover or Contact Cover task. Empty means issued. No new unit variable or cross-owner state.
+
+- The existing unscheduled `cover_launch` requires the current handle and reads its live pending array. Startup validation does not consume it. At the final movement claim, the executor removes the single element and publishes a nonnegative value once. Both launch guards still run. Native issue is in this same call chain. The last fallible hop check precedes the claim, followed directly by MOVE/PATH control and steering. A rejected hop leaves the charge for the validated walk. An interrupted committed hop keeps it. A later snap, handoff or reissue cannot charge again.
+- Contact adoption requires local unit and group ownership and a live move. Continue sets a pending deadline from promotion time or writes it immediately for an issued walk. A held option can win with no collection. Its veto leaves even a pre-existing future stamp intact. A successful promotion still replaces it. Stay and adoption of a hold use the existing paths.
+- A real search keeps its charge. Clearing a pending task just drops the pending writer. There is no timer rollback or autonomous retry. An ordinary opener requires more than a second past the stamp. A hit can reopen the ordinary budget. Actual smoke probes and releases have their own clocks. After issue, eligible ATTACK failure still replaces the stamp with failure time plus one second, now atomically under current handle and locality. The one-shot retry logic and travel thresholds are unchanged.
+
+### Verification on the cooldown branch
+
+`91575ab67064155fbb65504af39040bf87a86842` is the clean test pin. Production changed only in `cc16e2f`. Addon tree `b9eba28c`, mission tree `96ad90e8`. Linux dedicated Arma 3 2.22.154089 with HC, CBA 3.20.0.261124, HEMTT 1.22.0 and Python 3.14.10. The handoff and evidence follow the pin.
+
+```sh
+hemtt check
+hemtt build --no-bin
+python3 tools/run_tests.py self-test
+python3 tools/test_analyze_benchmarks.py
+python3 tools/run_tests.py --hc -j auto
+python3 tools/run_tests.py --no-build --hc -k test_cover_cooldown,test_cover_launch,test_smoke_decision,test_contact_cover,test_hc_locality,test_attack_cover,test_halt_cover --repeat 10 -j 3 --timeout 500
+```
+
+All three tiers passed. Analyzer 55/55. Full suite `122cf512` passed 70/70 with no skips, including `test_hc_locality`. Zero RPT script errors or warnings under the harness. Linux pre-init `a3_characters_f` and engine animation notices remain in the raw log. In `856b38f1`, twelve tests passed 10/10, one 8/10. No script errors.
+
+- [Cooldown](../../tools/test_harness/bcombat_test.VR/tests/test_cover_cooldown.sqf) exercised an actual collection, persistent and lifted PATH, a hit inside the search window, cancellation, death, equal-deadline replacement, promotion of pending contact tasks with a +20 sentinel and explicit re-entry. A cancelled hit launched nothing. The succeeding explicit walk kept its original deadline through cancellation. [Contact](../../tools/test_harness/bcombat_test.VR/tests/test_contact_cover.sqf) also promoted a real voluntary formation walk after issue and kept its deadline through arrival.
+- [Launch](../../tools/test_harness/bcombat_test.VR/tests/test_cover_launch.sqf) delayed the ordinary control by 1.25 s, offered another reaction and kept the original task and deadline. Whole and opening hops, the interrupted hop and the capped fallback kept the dispatch deadline. Locks, preemption and STOP ownership remained intact. All ten late locks prevented native ATTACK issue. All ten unlocked attempts issued and gained over 3 m east. [Smoke fallback](../../tools/test_harness/bcombat_test.VR/tests/test_smoke_decision.sqf) spent only the probe at admission and the original long deadline on first movement. [Halt Cover](../../tools/test_harness/bcombat_test.VR/tests/test_halt_cover.sqf) kept its independent stamp.
+- [Locality](../../tools/test_harness/bcombat_test.VR/tests/test_hc_locality.sqf) paused a real dispatch before issue. The HC received no pending task or movement stamp. Both actors progressed west and the original owner retained its old sentinel on return. On all ten returns the unit became eligible before the group was local. Admission was refused each time.
+- [ATTACK](../../tools/test_harness/bcombat_test.VR/tests/test_attack_cover.sqf) failure and retry assertions passed in all ten copies, including a timeout with a future stamp. Two copies (3 and 8) failed the separate K2 running precondition. Both issued and reissued a raw `moveTo` without meeting the heading, speed, plan and distance condition within 16 s, so those copies could not test mid-run cancellation. Earlier pilot `5fb3570b` had a K3 timeout after an issued and reissued 5 m Halt Cover walk. Neither case passes through the new dispatcher charge. In a standalone repeat (`d8122110`, `--no-build -k test_attack_cover --repeat 10 --timeout 500`), all ten passed. The two mixed-run failures still need consideration alongside the ATTACK investigation. Their cause remains uncertain.
+
+### Reading the controlled comparisons
+
+The [fresh reaction panel](../../tools/test_harness/bcombat_test.VR/bench/bench_launch_reaction.sqf) keeps the fixed 19 m admission and separated sites at nine seconds and after expiry. The added short panel runs a real explicit search at a wall, locks PATH on both actors, removes the first site and uses a second shooter. Each delay has separate actors, even trials untouched and odd offered. Set pressure to 100 and open one new bullet window via `BCB_closePass`. No movement or smoke stamp edits. [Observation](../../tools/test_harness/bcombat_test.VR/bench/launch_observe.sqf) counts actual `cover_collect` calls and once per task the first native issue or animation request. Steering control may precede animation. Measure displacement over 3 m separately. Shelter requires a full second of blocked FIRE. Smoke release comes from FiredMan. Effective screening needs one second of VIEW at most 0.5 to both eye and aim point while FIRE remains open. Observe for 18 s.
+
+The [repeated response and route panels](../../tools/test_harness/bcombat_test.VR/bench/bench_launch_repeat.sqf) use scripted cues. Trials in a mission share one process. Frequency in play remains unknown. Use the raw trial IDs, since averaging opposite obligations together hides the risk.
+
+#### Fresh incoming fire
+
+In the two comparison orders, `7bde7bf` → `91575ab`. Each build had 96 offered actors and 96 untouched controls. All 96 first admissions per build ended in refusal with no first issue. The short panel charged 32/32 real searches on both. At the next cue those 32 stamps were admission +10 on the parent and admission time on this build. The 64 fixed dispatches left +10 versus no stamp. All actors were eligible, exposed and clear to VIEW. Every smoke site had a proposal.
+
+| Time since admission | Actual collections after refusal | Wall task, first issue, displacement and sustained shelter | Smoke task and release | Sustained VIEW denial | Untouched VIEW denial |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0.66–0.73 s | 0 → 0 / 16 | 0 → 0 / 8 | 0 → 0 / 8 | 0 → 0 / 8 | 7 → 8 / 8 |
+| 1.30–1.40 s | 0 → 16 / 16 | 0 → 8 / 8 | 0 → 8 / 8 | 0 → 7 / 8 | 8 → 7 / 8 |
+| 9.00–9.20 s | 0 → 32 / 32 | 0 → 16 / 16 | 0 → 16 / 16 | 0 → 11 / 16 | 13 → 12 / 16 |
+| 11.50–11.69 s | 32 → 32 / 32 | 16 → 16 / 16 | 16 → 16 / 16 | 14 → 11 / 16 | 14 → 11 / 16 |
+
+Every untouched actor searched once and achieved its wall or release endpoint. Each wall count applies to every stage in that column. Every newly started wall trip after refusal registered an actual hop animation call. At nine seconds the restored wall and release counts each split evenly across PATH and waypoint refusals. At expiry the lower screening count also occurred in untouched controls. Release alone is an optimistic measure of protection.
+
+The broad `clean` check at +0.25 s passed on 27/32 short-window refusals per build and on 25/32 → 30/32 untouched controls. Keep all rows. Even restricting to paired clean refusals, both builds skipped collection 13/13 inside the budget. Just after it, collections rose 0/11 → 11/11. A temporary diagnostic mission replayed just the early snapshot (`69529372`, 32/32 clear) and then the three scenes in sequence (`89ae8fcf`). In the latter 4/48 snapshots failed only on a stance tag under active suppression, three of them untouched. No movement task, hold, claim, reservation, speed or feature residue in any of the 48. The original aggregate flag cannot diagnose individual rows retrospectively.
+
+#### Repeated cues with firing permitted
+
+`repeat_engagement` repeats three situations three times per mission. Each trial uses a YELLOW rifleman following a MOVE beside a wall. Leave movement clear, briefly lock COVER after **every** admission, or do that only for the first two seconds. Unlock when the pending task ends. Use an unarmed, invulnerable opposing contact and permit normal responses. Skill 0.9, initial suppression 20, final cue levels 35–56. Deliver two measured 2 m passes in the same frame every 0.55 s for 16 volleys. Every soldier opened 16 windows for 32 cues. No manual window reset. No two searches within one second. Count primary-weapon shots for 11 s and remove the opponent. First useful response means a shot, gaining 2 m toward issued cover, or a full second screened, whichever occurs first. A shot need not hit, and movement alone need not protect.
+
+Each condition has 24 soldiers per build. Attempts and refusals are per soldier. Searches and admissions had identical counts here. All reached a useful response by this definition. Advance measures metres gained toward the existing waypoint after the firing interval, through +41 s.
+
+| Interference | Attempts | Refusals | Starts and shelter | Mean first useful response | Mean seconds screened | Total shots | Mean subsequent advance |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| None | 1 → 1 | 0 → 0 | 24 → 24 | 1.33 → 1.22 s | 7.77 → 7.80 | 3 → 4 | 46.49 → 45.54 m |
+| Every admission | 1 → 8 | 1 → 8 | 0 → 0 | 1.70 → 2.27 s | 0 → 0 | 123 → 109 | 75.40 → 72.63 m |
+| Ends at two seconds | 1 → 3 | 1 → 2 | 0 → 24 | 1.50 → 1.68 s | 0 → 5.25 | 129 → 28 | 72.32 → 54.79 m |
+
+- **Recurring conflicts waste work and can displace useful activity.** All 168 extra admissions failed. Twenty of 24 soldiers lost at least one running fire task, 54 replacements total versus zero. In 15 cases on nine soldiers, the same fire task had been running when the soldier fired in the preceding second. Eight of nine fired again within observation, a mean 2.09 s after the first such interruption. A lost task does not establish how many shots would otherwise have followed. All 24 fired on both builds. Median first shot was 0.53 → 0.46 s. The mean penalty reversed across build orders. The same-build control itself varied 0.94 → 2.47 s on this arm, with 55 shots on each side and no displacement. There was no independent retry. The fixture supplies another genuine opener each time.
+- **When the conflict lifts**, all 24 gained at least 2 m and sustained protection. Nineteen lost a running fire task, 30 replacements total including three recently firing tasks. Seventeen fired versus all 24 on the parent. Fewer shots and slower subsequent advance occurred in all eight paired repeats. On the parent control the two sides fired 72 vs 63 shots and advanced 74.43 vs 73.10 m. The wall itself denies a line of fire and the detour carries a hold. This comparison cannot attribute the whole change to preemption. With clear launches, both builds gained about 7 m toward cover. In all three arms every actor ended on the original plan and gained over 10 m after contact.
+- These imposed, repeated permission changes demonstrate a real cost. A persistent lock is different. It excludes the move before a new search. The correction adds no timer or retry. A new blanket delay would also remove useful responses when permission returns. Keep this as a decision for the coordinator.
+
+#### The next turn after a fresh detour
+
+The hold-fire panel distinguishes a mission waypoint from a personal order to the same point. Change the active waypoint at the first probe with a follower attached (`edit`) or already stopped (`isolated`). Alternatively stop the last follower there, either on the genuine waypoint (`split`) or after the team was given a personal Move to the same point (`pointSplit`). Each role has independent no-cue, +1.5 s and +11.5 s actors. The cue is a new high-pressure pass at a newly placed wall. At +35 s turn the waypoint west. Check the actual planned destination and more than 10 m gained toward the required objective by +58 s. A continuing team Move must keep its point.
+
+All 96 initial admissions per build yielded without a command. All 32 no-cue cases per build kept their obligation and none restarted. Every actor offered another pass was aligned when it came. Only the `edit` leader still had a follower. At +1.5 s the parent stayed out of cover in all 32 and the correction admitted, started, progressed and sheltered in all 32. At +11.5 s both did so in all 32.
+
+| Required response | No renewed cue | Early cue | After expiry |
+| --- | ---: | ---: | ---: |
+| Follow second edit, attached | 8 → 8 | 8 → 8 | 8 → 8 |
+| Follow second edit, already isolated | 8 → 8 | 8 → 0 | 0 → 0 |
+| Follow new waypoint after split | 8 → 8 | 8 → 0 | 0 → 0 |
+| Keep same-coordinate team order after split | 8 → 8 | 8 → 8 | 8 → 8 |
+
+**Earlier reconsideration exposes a mission regression relative to the parent.** The original launch stayed cancelled. In the isolated cases, both checks on the fresh launch saw the same matched plan with no follower. It saved the then-current point and replayed it on release. All eight isolated leaders stayed on the first edited point and all eight newly split leaders stayed on the original point. Every movement claim was clear by the test turn and the movement cleanup checks passed. The stopped partner remained stopped. Suppression and a stance tag were still present at the end, including no-cue controls. For a team Move to those coordinates the same replay preserved the obligation. Forcing follow would lose those orders. Both sides of the parent control kept all 16 early obligations and lost the same eight isolated turns out of 16 after expiry. The same failure after expiry on both builds identifies an existing return limitation. Review the conditions for accepting a later detour separately. Neither launch guard was weakened and no formation workaround was added.
+
+### Master comparison and live limits
+
+`python3 tools/run_tests.py ab --base master --head .` produced `ab1-5c527697ee27`. Master control `ab1-88d46ff76124` used `ab --base 2c6a12f --head 2c6a12f -j 10`. Identical five-pair plan, one repeat of all 26 benchmarks, 135 scenarios, 502 rows per build. Master mounted mod `ee13274b68da88d09f379e4596fc935faef4630a213897de93f476c86d1a7260`. The clean local build and mission digests matched the pinned correction. No excluded run. The [analyzer](../../tools/benchmark_analysis.md) compared all 3,039 metrics, 2,877 measured on both builds. A/A coverage matched for 3,029. One missing lane in `bench_contact_loss/slow` removed ten A/A contrasts. Both full runs began clear and had no other bCombat workers in ten-second samples.
+
+- **Combined changes against master.** Stale launches fell 8/8 → 0/8. All four clear controls started and passed the physical check on each. The 45 fixed waypoint comparisons improved 28 → 44 matches including roster. The team Move with no observable change (`sameTeam`) still failed. The two incoming shelter panels improved obedience 11/17 → 17/17 at a cost of sustained protection 16/17 → 5/17. All 12 hold trials per build rejoined and all eight turns during or after cover resumed without replay. Master started the first request in all four offered waypoint reaction lanes and all twelve later-turn lanes. Exclude these master lanes from estimates of the effect of refusal.
+- **Live smoke is reciprocal.** In `live_hold`, subject releases fell 2/2 → 0/2 even though sight denial rose. The opponent released in both lanes on both sides. Same-master control subject releases were 0/2 vs 1/2. The scripted burst and late cases each released 2/2, and the throttled cases 0/2 on each build. A smoke cloud in a live encounter does not establish its source.
+- **Contrary live evidence.** At NORMAL speed the mean advance per west soldier at 75 s fell 70.50 → 47.85 m and sustained screening 0.78 → 0.57. After removing opposition the additional advance was 137.9 → 150.15 m. LIMITED advanced 47.6 → 56.65 m. Same-master advance differed by +3.0 and +14.7 m respectively. In heavy ATTACK, mean survivors fell 4.5 → 0, advance 24.4 → 8.85 m, requests 0.915 → 0.50 and arrivals 0.33 → 0.085 per soldier. The control had 5 vs 2 survivors. Standard damage ATTACK went the other way, 2 → 5.5 survivors and 32.4 → 47.1 m. Without damage, arrivals averaged 0.5 on both. These are two trials per scenario. These outcomes combine mortality, changes in requests and incomplete travel observations. Uninterrupted ATTACK attribution remains separate.
+
+#### Stock live comparisons against the parent
+
+We repeated five unchanged scenarios in both build orders and a parent A/A. The filter also selects NORMAL with damage. Three repeats per run, ten workers, two trials per scenario and repeat. Each A/B estimate has twelve trials per build. A/A has six per side. Both full batches and all three focused live batches were staggered. No other bCombat containers in the samples. No fixture exclusions. All 93 metrics had matching A/A coverage.
+
+| Outcome | Parent → correction | Parent A/A | Limits |
+| --- | ---: | ---: | --- |
+| NORMAL advance per west soldier | 47.93 → 46.23 m | 44.17 → 49.75 m | 75 s. The extra 50 s without opposition gave 94.08 → 110.64 m, changing direction between runs. |
+| LIMITED advance | 45.83 → 46.04 m | 49.70 → 52.63 m | Opposite directions. Sustained screening 0.623 → 0.571, lower in both runs. |
+| NORMAL damage advance | 59.43 → 50.31 m | 51.25 → 60.08 m | Difference shrank from −16.03 to −2.22 m in reverse order. Mean survivors 5.08 → 5.58. |
+| Damage ATTACK advance | 24.69 → 21.35 m | 18.20 → 26.62 m | Mean survivors 5.58 → 4.08. Requests 0.818 → 0.708 and arrivals 0.569 → 0.388 per soldier. |
+| Heavy ATTACK advance | 17.09 → 20.83 m | 16.87 → 25.22 m | Mean survivors 2.50 → 3.58. Requests 0.638 → 0.777 and arrivals 0.304 → 0.376. |
+
+The heavy survival collapse against master did not recur on average. Standard damage ATTACK instead had fewer survivors and arrivals in both orders. Its arrival difference shrank from −0.305 to −0.058 per soldier. Total arrivals depend on how many soldiers start and survive. Survivors and arrivals each fell in five of six paired repeats, together in four. In A/A they were −0.17 survivors and +0.055 arrivals. There were also fewer logged losses on the correction. Its mean loss share fell 0.270 → 0.177, measured in 12/12 → 10/12 trials with at least one tracer outcome, using the analyzer’s equal run weights. In heavy ATTACK the A/A itself gained 1.67 survivors and lost 0.108 arrivals. Mean alertness fell on the correction in all six heavy repeats, 46.45 → 40.51. These samples leave live effects unresolved. They justify keeping the adverse results available to the independent investigator without changing attack policy.
+
+### Reproduce the timing comparison
+
+At the clean pin, working from the repository root, run the [standard analysis](../../tools/benchmark_analysis.md#standard-behaviour-review) on each resulting directory. Replace the run IDs below only when rerunning. Both sides received the same worker missions. The [selected archive](../benchmarks/cover_launch_cooldown/index.json) retains both orders and their A/A for the controlled panels and flagged live comparisons. The three controlled runs used four repeats of six scenarios, 180 trial rows per side per run, ten workers. No excluded runs or rows in these three. The analyzer accepted all 156 comparisons with matching A/A coverage, 153 measured on both builds. The other three were the two missing fixed-dispatch stamps on the correction and the post-interruption time unavailable on the parent.
+
+| Build or input | SHA-256 |
+| --- | --- |
+| Parent mounted mod | `49d6095a3b7f884ca18ae7a61e6735dd0260a6f27027844f8ff965475b76b8b9` |
+| Correction mounted mod | `d972e467661e5f4331b19670a27a56d27e02600132bd1fa35852e0f7896e0c71` |
+| Correction main PBO | `11c2aa2e07a97ce0d05c8f4e567b1acaf8f60a658caefb018ac568f403e35ec1` |
+| Test mission source | `351bfa9ce28d24838c709e63e71838289ee6f26f2862a11457f5bf53cf6722c6` |
+| Server configuration | `0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef` |
+
+```sh
+run_cooldown_comparisons() {
+    python3 tools/run_tests.py ab --base "$1" --head "$2" \
+        -k bench_launch_reaction,bench_launch_repeat --repeat 4 -j 10
+    python3 tools/run_tests.py ab --base "$1" --head "$2" -k bench_advance,bench_attack \
+        --scenario advance_normal,advance_limited,attack_red_heavy,attack_red_damage --repeat 3 -j 10
+}
+run_cooldown_comparisons 7bde7bf 91575ab
+run_cooldown_comparisons 91575ab 7bde7bf
+run_cooldown_comparisons 7bde7bf 7bde7bf
+A=docs/benchmarks/cover_launch_cooldown
+python3 tools/analyze_benchmarks.py "$A/ab1-b8a3d64f68bf" "$A/ab1-96be3a1d5efa" \
+    --baseline 7bde7bf --candidate 91575ab --noise "$A/ab1-7fafbc6aca05"
+python3 tools/analyze_benchmarks.py "$A/ab1-07fea47c2e41" "$A/ab1-f9f4bf316838" \
+    --baseline 7bde7bf --candidate 91575ab --noise "$A/ab1-d526cd00ab8c"
+```
+
+Read `rows.csv` by build, scenario, trial and repeat. Reverse `ab1-96be3a1d5efa` and `ab1-f9f4bf316838`. For reaction rows use `offered`, `wait` and `wall`. For engagements use `role` (trials modulo three in table order). For route rows use `role` and `wait` (−1 for no cue). The tables pool equal-sized repetitions. Keep pilots separate. `ab1-1f5537021654` first exposed both problems, `ab1-276d9c535532` found that a newly spawned shooter could lack a personal fix inside the short budget. `ab1-2353f894721f` checked the final two-threat setup and isolated edit with the earlier `782fda7` build. No pilot contributes to the reported totals.
+
+The host has 32 logical CPUs. We used shared harness admission, staggered the batches and sampled bCombat workers and CPU pressure every ten seconds during comparisons. In UTC on 15 December, the forward run overlapped the tail of `652005cc` and up to five `75dfc447` workers from 11:57:56 to 12:01:06. The reverse began clear at 12:02:08, then overlapped one `cbf82adb` and up to four `02569c62` workers. The parent control overlapped the tail of `02569c62` and a single `a21f8423` sample. The functional HC run overlapped the end of `ab1-697f0073eb0b` and the start of the ten copies. Two small cleanup diagnostics overlapped the end of the standalone ATTACK repeats. Peak sampled CPU PSI some avg10 for the three controlled comparisons was 0.23%. These are shared-host results. Neither load average nor PSI guarantees equal scheduling.
+
+Raw harness files remain under `.hemttout/test/ab/<run_id>/`. Regression RPTs, host samples, analyzer reports and local diagnostics are in ignored `tmp/cover_launch_cooldown/`. Only the decisive parent comparisons and controls are archived. Replaying both commands from the committed archive reproduced the original analyzer JSON byte for byte.
+
+### Combined human checks
+
+Once the coordinator has reconciled the missing turns, repeated interruptions and independent ATTACK results, compare identical missions on the held parent and the proposed combined build. Include v1.26 as a feel reference. Log one actor at levels 30 and 70. Note perceived threat, new orders, first visible step, time exposed, useful shots, actual screening, hold release and the next two legs. Keep stock settings first.
+
+1. In SP, put a soldier near a flank wall, then in an open lane with smoke. Cancel the first request before movement with a short PATH lock or an active waypoint edit. Keep the lock for one run. Otherwise lift it and use separate runs for incoming fire within one second, just after, at nine seconds and after eleven. Look for prompt fresh responses when allowed and no old move without new evidence. Contrast a successful walk, opening hop, interrupted hop and a rejected hop that walks.
+2. Permit ordinary engagement. Repeat short bursts while moving past the wall. Alternate clear launches, recurring mission interference and interference that ends after two seconds. Look for repeatedly abandoned starts, lost return fire, jerky posture and visible hesitations. Compare actual shots, cover, formation progress and any compensating native response.
+3. Turn the active MOVE before launch, allow a detour on new fire and turn again after release. Keep one follower, stop the last follower, and repeat the isolated case with a private team Move to the same point. Check all members. Record the exact plan at return. A leader running strongly towards the wrong point is a failure.
+4. Repeat with a player leader, a prior held STOP, an opt-in contact walk promoted before and after issue, Halt Cover and native ATTACK. Check existing orders, fire permissions, hand-backs and recovery. Exercise hosted remote leadership, dedicated HC transfer out and back while pending, JIP settings, Zeus takeover and release. Check RPTs, restored controls and no resumed cancelled action.
 
 ## Waypoint revision
 
-**Handoff.** Review `3ffd508` with the independent ATTACK results before selecting a playtest build. Keep the late-order protection. Yield when the same eligible plan gains or loses its active MOVE match, or a still-matching point would now need a different return. No new movement command. No changes to later travel, recovery or cooldowns.
+**Parent handoff at `7bde7bf`.** Review `3ffd508` with the independent ATTACK results before selecting a playtest build. Keep the late-order protection. Yield when the same eligible plan gains or loses its active MOVE match, or a still-matching point would now need a different return. No new movement command. No changes to later travel, recovery or cooldowns.
 
 - [Orders](#original-candidate-against-the-revision). Both the held guard and revision blocked 64/64 visible late conflicts. The held guard took 1/24 decisive second turns and the revision 24/24. Every one of 120 clear detours on each build launched and arrived. Both lost an equal new team Move with no change in the observed relationship.
 - [Protection](#what-the-extra-return-check-costs). With imposed joins and splits the extra check cost 128/128 protected detours against alignment alone and prevented 64 lost orders. In two-person groups reacting to separate cues, it declined 5/64 leader moves. All five leaders remained exposed. Their partners obtained shelter. Different partner actions on the other build prevent an exact attribution.
-- [Second reaction](#a-second-incoming-reaction-after-refusal). Nine seconds after admission, the timestamp left by refused launches still suppressed 16 wall and 16 smoke opportunities that untouched soldiers took. The [separate proposal](#separate-proposal-for-coordinator-review) defers the long charge until first issue. No change in this branch.
+- [Second reaction](#a-second-incoming-reaction-after-refusal). Nine seconds after admission, the timestamp left by refused launches still suppressed 16 wall and 16 smoke opportunities that untouched soldiers took. The [separate proposal](#separate-proposal-for-coordinator-review) defers the long charge until first issue. No timer change in the waypoint revision.
 - [Live fights](#repeating-the-flagged-live-scenarios). Progress was mixed. At LIMITED speed, soldiers strayed farther from their formation slots than on the original guard. Heavy ATTACK progress was lower against master. Neither comparison isolates a cause.
 - [Automated checks](#final-verification) passed. [Human play](#proposed-combined-playtest) is outstanding. These deliberately concentrated cases do not estimate how often a player will encounter the conflict.
 
@@ -240,7 +385,7 @@ At nine seconds every offered reaction reported throttling. The controls obtaine
 
 ### Separate proposal for coordinator review
 
-**No timer changes on this branch.** The held candidate inherited a commitment on admission. The new refusals expose it on more paths. The [reaction comparison](../../tools/test_harness/bcombat_test.VR/bench/bench_launch_reaction.sqf) demonstrates a lost opportunity, without testing a replacement timer policy.
+**Original proposal at `7bde7bf`, implemented separately in the [cooldown correction](#cooldown-correction).** The held candidate inherited a commitment on admission. The new refusals expose it on more paths. The [reaction comparison](../../tools/test_harness/bcombat_test.VR/bench/bench_launch_reaction.sqf) demonstrates a lost opportunity, without testing a replacement timer policy.
 
 #### Current writers and readers at 3ffd508
 
