@@ -32,6 +32,8 @@ For an unlisted request, say where it fits or describe the gap. A legitimate mis
 
 ## Coordinating parallel work
 
+The maintainer designates the [project coordinator](coordinator.md). The coordinator's [workpad](workpad/README.md) connects open questions across assignments. The roadmap, plans and research reports remain the project records. Contributors work independently through branch delivery. The coordinator [oversees every integration into master](coordinator.md#who-integrates-into-master).
+
 When assignments overlap, name one owner for the behavioural decision and its implementation record. The coordinator keeps the roadmap current and reconciles evidence at integration. Agree on the starting ref, observable outcome, preserved behaviour, permitted files and stopping point in the existing plan or research brief. Two changes can conflict through a command, cooldown, assumption or benchmark even if they edit different files.
 
 - **Implementation** stays with one writer across the affected modules. Delegate independent measurements, review or bounded mechanical work with a specific interface. Keep competing policy decisions together. If a result invalidates the premise, record the counterexample and revise the plan before expanding scope.

@@ -1,47 +1,61 @@
-// bCombat CBA Settings Example (userconfig/cba_settings.sqf)
+// bCombat settings for CBA
 //
-// bCombat configuration is managed authoritatively via CBA Settings
-// (Eden Editor Addon Options or userconfig/cba_settings.sqf), ensuring identical
-// gameplay settings across Server, Headless Clients (HC), Clients, and JIP.
+// Copy the lines you need into userconfig/cba_settings.sqf and remove the
+// leading // from each setting. Keep the semicolon at the end of each line.
+// Editing this example in @bcombat has no effect.
 //
-// MIGRATION FROM LEGACY \@bcombat\config.sqf:
-//   - Legacy \@bcombat\config.sqf overrides (loaded via -filePatching) are no
-//     longer executed because server-only overrides caused Server/HC/Client/JIP
-//     split-brain.
-//   - Move your overrides into userconfig/cba_settings.sqf (or Eden Addon
-//     Options). You no longer need -filePatching for bCombat configuration.
-//   - Prefix gameplay settings with `force` in server cba_settings.sqf to lock
-//     them across server, HCs, and clients.
+// For one mission, you can use Eden > Addon Options instead. On a server,
+// use force to enforce a gameplay setting. The diagnostic settings at the
+// end of this file are local to the machine running them.
 //
-// PRECEDENCE (highest to lowest):
-//   1. CBA Settings `force` (Server > Mission > Client)
-//   2. CBA Settings user/mission/server overrides (cba_settings.sqf / Addon Options)
-//   3. Built-in bCombat CBA Settings defaults (addons/main/config.sqf)
-//
-// Note: Legacy bDetect (bcombat_ballistics_native_handler = false, bdetect_*) has been retired.
-// bCombat always uses Arma 3's native close-bullet detection (danger cause 9 / DCBulletClose).
+// These are independent examples. Some deliberately change the defaults.
 
-// --- Core ---
+// Keep a scripted patrol from sending soldiers to investigate a sound or
+// follow a lost target. The patrol can still hear and respond to danger.
+// force bcombat_allow_investigate = false;
+// force bcombat_allow_pursuit = false;
+
+// To restrict those searches only in groups without an active waypoint,
+// use this switch alone. Leave investigation and pursuit enabled.
+// force bcombat_allow_waypointless_pursuit = false;
+
+// Give players more control over the AI in their own squads. These two
+// switches leave automatic targeting and cover in AI-led groups alone.
+// force bcombat_allow_player_group_targeting = false;
+// force bcombat_allow_player_group_cover = false;
+
+// Keep cover decisions but use ordinary Arma movement for every approach.
+// force bcombat_allow_direct_hop = false;
+
+// Try taking cover on first sight in moving AI-led squads. The first two
+// lines are the required defaults. The third enables the experiment.
+// force bcombat_allow_cover = true;
+// force bcombat_cover_mode = 1;
+// force bcombat_allow_contact_cover = true;
+
+// Smoke is independent of reactive cover. Disable it separately for a
+// mission where you want to keep sight lines clear.
+// force bcombat_allow_smoke_grenades = false;
+
+// Full detail everywhere, including AI-only tests with no player nearby.
+// The default is 1250 m from the nearest player. Full detail costs more.
+// force bcombat_degradation_distance = -1;
+
+// Other gameplay settings, shown at their defaults
+//
+// Distances are in metres and times are in seconds. Danger event distance
+// is measured from the soldier to the event. A value of -1 removes the cap.
 // force bcombat_enable = true;
-// force bcombat_degradation_distance = 1250; // meters (-1 disables degradation)
-// force bcombat_danger_max_distance = 1250;  // meters (-1 disables limit)
-// force bcombat_danger_distance = 250;       // meters
-// force bcombat_features_clock = 3;          // seconds
+// force bcombat_danger_max_distance = 1250;
+// force bcombat_danger_distance = 250;
+// force bcombat_features_clock = 3;
+// force bcombat_allow_hearing = true;
+// force bcombat_allow_reveal = true;
+// force bcombat_allow_initiative = true;
+// force bcombat_initiative_lull = 6;
 
-// --- Performance / scale knobs for crowded missions ---
-// force bcombat_allow_hearing = true;        // disable for very high AI counts
-
-// --- Contact and pursuit ---
-// force bcombat_allow_reveal = true;         // confirm a fresh visible sight during engine registration
-// force bcombat_allow_pursuit = true;        // one search per recent observation
-// force bcombat_allow_investigate = true;    // allow searches near heard events
-
-// --- Combat initiative ---
-// force bcombat_allow_initiative = true;     // short proactive actions when a contact goes quiet
-// force bcombat_initiative_lull = 6;         // seconds of quiet before a steady soldier acts
-
-// --- Array-backed gameplay settings use scalar CBA Settings ---
-// (These automatically update the legacy bcombat_* array globals at runtime.)
+// Set each distance and cooldown separately. For smoke, min and max refer
+// to the distance to the threat. The smoke screen forms closer to the unit.
 // force bcombat_grenades_distance_min = 6;
 // force bcombat_grenades_distance_max = 45;
 // force bcombat_grenades_distance_friendly = 6;
@@ -53,11 +67,28 @@
 // force bcombat_smoke_grenades_timeout_unit = 30;
 // force bcombat_smoke_grenades_timeout_group = 10;
 
-// --- Machine-local diagnostics (defaults: Dedicated/HC debug_enable=true, debug_chat=false) ---
-// Common debug levels (see addons/main/lib/debug.sqf):
-//   0 = startup/general, 1 = danger queue / FSM loop, 5 = suppression.fsm,
-//   6 = danger.fsm / tasks, 9 = incoming fire
+// Local diagnostics
+//
+// To trace cover decisions, enable these three lines on the machine
+// controlling the AI. Search that machine's RPT for L30 and L70.
 // bcombat_debug_enable = true;
-// bcombat_debug_levels_str = "0";
 // bcombat_debug_chat = false;
-// bcombat_startup_hint = true;
+// bcombat_debug_levels_str = "0,30,70";
+//
+// Edit the quoted list to select other topics. Use "0" for normal logging.
+//    0  General messages
+//    3  Contact and visibility
+//    5  Suppression and alertness
+//    6  Task changes and firing on the move
+//    7  Stance and peeking
+//    8  Return fire and line of fire
+//    9  Incoming fire
+//   30  Cover choices and movement
+//   40  Suppressive fire
+//   60  Hearing
+//   70  Orders, cover, smoke and scouts
+//
+// On a machine with a player interface, hide the startup hint or turn on
+// overlays for a private test. Overlays can reveal units on both sides.
+// bcombat_startup_hint = false;
+// bcombat_dev_mode = true;

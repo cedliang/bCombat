@@ -9,6 +9,13 @@ More specific guides live next to the code:
 - [Decision roadmap](docs/decision_roadmap.md) and [planning guide](docs/AGENTS.md) for current priorities, implementation records and handoffs. Earlier roadmaps are archives.
 - [Research queue and workflow](docs/research/README.md) for independent investigations, reproducible probes and evidence for later design decisions.
 
+### Project coordinator
+
+Work as a contributor unless the maintainer explicitly designates you as bCombat's project coordinator. There is **one coordinator at a time**. A new designation transfers the role immediately and permanently retires the previous coordinator. The role stays with the designated conversation. Reviewing a branch, planning a feature, running on `master` or receiving a delegated task confers no such role.
+
+- **Coordinator** — Read the [coordinator guide](docs/coordinator.md) and [workpad index](docs/workpad/README.md) when taking over. Maintain the workpad and oversee every integration into `master`.
+- **Contributors** — Follow the normal workflow below. Keep your handoff in the assigned plan, report or change description. Flag conflicts with other work and assumptions that no longer hold. Deliver your branch, tested revision and outstanding checks to the coordinator through the handoff. Leave the workpad and integration into `master` to the coordinator.
+
 ---
 
 ## 1. Charter: what bCombat is and is not
@@ -67,7 +74,9 @@ Build: `hemtt check && hemtt build --no-bin` (HEMTT ≥ 1.22; PBO prefix `x\bcom
 5. **Update the record.** Keep detailed design, evidence and remaining work with the implementation plan. Leave only the current state, outcome and link in the roadmap. Update [command ownership](docs/command_ownership.md) for changed issuers or cleanup, and the README, changelog and settings descriptions for user-facing changes.
 6. **Report honestly.** Distinguish automated results, human playtest observations and open checks. See the [manual release matrix](tools/AGENTS.md#manual-release-matrix). Mark engine facts you could not confirm.
 
-Branches follow the existing pattern (`new_horizons_tN`, `refactor_rN`, descriptive `snake_case`). Do not commit, push or merge unless asked.
+Branches follow the existing pattern (`new_horizons_tN`, `refactor_rN`, descriptive `snake_case`). Commit, push or merge only as authorised. Permission to deliver a branch covers that branch alone.
+
+**Integration into `master`.** The coordinator oversees all changes to `master`, including fast-forwards and direct commits. The coordinator may maintain the workpad and independently commit and merge changes confined to documentation or workpad notes. For features, fixes, tooling and other substantive changes, the coordinator reviews the delivery and decides with the maintainer whether to merge. Apply the [integration rules](docs/coordinator.md#who-integrates-into-master) to the full diff. Push to origin when authorised by the maintainer.
 
 **Pre-2.0 compatibility policy:** Until a public 2.0 Steam Workshop release, the mod is iterated on locally with no external users depending on old config variable names. Prefer clean, consistent CBA setting and variable names now—breaking config renames are welcome pre-2.0 rather than accumulating legacy naming debt.
 
