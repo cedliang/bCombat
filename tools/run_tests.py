@@ -87,6 +87,7 @@ SUBCOMMANDS = {"pool", "run", "ab", "seed", "self-test"}
 HC_TESTS: tuple[str, ...] = (
     "test_settings_init",
     "test_hc_locality",
+    "test_hc_cover_launch",
     "test_mp_hearing",
 )
 
@@ -127,6 +128,8 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_combat_stress": 17.5,
     "test_ownership_rules": 15.0,
     "test_cover_launch": 5.0,
+    "test_cover_launch_waypoints": 35.0,
+    "test_hc_cover_launch": 35.0,
     "test_smoke_evidence": 7.0,
     "test_smoke_scores": 1.0,
     "test_smoke_decision": 6.0,
