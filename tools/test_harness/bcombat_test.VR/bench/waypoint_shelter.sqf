@@ -173,6 +173,7 @@ call BCT_routeRestore;
 		_metrics pushBack ["returnChanged", parseNumber (_event == "waypoint return changed")];
 		_metrics pushBack ["attachedBefore", parseNumber (_st get "before")];
 		_metrics pushBack ["attachedAfter", if (_edit) then { parseNumber (_u getVariable "BCT_attachedAfter") } else { "na" }];
+		_metrics pushBack ["membersAtIssue", (_u getVariable ["BCT_routeIssue",[]]) param [6,"na"]];
 		private _partner = [["partnerOpen","na"],["partnerAdmitted","na"],["partnerFirstMove","na"],
 			["partnerShelter","na"],["partnerGain","na"],["partnerFree","na"]];
 		if (_case in _together) then {

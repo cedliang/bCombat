@@ -29,6 +29,7 @@ private _scenarios = [
 	{
 		private _row = _x;
 		private _metrics = ["case","first","approach","delay","offset","gain","controlGain"] apply { [_x, _row get _x] };
+		if (_scenario == "route_hops") then { _metrics pushBack ["forwardHop", _row get "forwardHop"]; };
 		_metrics append (["started","arrived","replay","control","obeyed","roster","clean"] apply { [_x, parseNumber (_row get _x)] });
 		_metrics pushBack ["alignment", parseNumber ((_row get "refusal") == "waypoint alignment changed")];
 		if (_scenario == "route_returns") then {

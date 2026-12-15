@@ -17,7 +17,12 @@ bcombat_fnc_cover_launch = {
 			private _g = group _u;
 			[waypointPosition [_g,currentWaypoint _g] distance2D _point < 0.1, _case != "offRoute", _case + " waypoint match"] call BCT_assertEqual;
 			[_u getVariable "BCT_attachedBefore", !(_case in ["join","pointJoin"]), _case + " initially has followers"] call BCT_assertEqual;
-			[count formationMembers _u >= 2, _case in ["join","pointJoin"], _case + " now has followers"] call BCT_assertEqual;
+			[count formationMembers _u >= 2, _case in ["join","pointJoin","sibling"], _case + " now has followers"] call BCT_assertEqual;
+			if (_case == "sibling") then {
+				private _team = (_u getVariable "BCT_routePair") select 0 select 1;
+				[count formationMembers _u, 2, "one follower still attached"] call BCT_assertEqual;
+				[currentCommand (_team select 2), "STOP", "other follower stopped"] call BCT_assertEqual;
+			};
 		};
 		_u setVariable ["BCT_boundary", [canSuspend, [_u,"move"] call bcombat_fnc_owner_holds,
 			_same, count _this == 5]];
@@ -38,6 +43,11 @@ BCT_originalLaunch = nil;
 	[_x get "obeyed", _case + " later plan and over 10 m progress"] call BCT_assertTrue;
 	[_x get "roster", _case + " final commands and both formation parents match control"] call BCT_assertTrue;
 	[_x get "clean", _case + " released task, reservation, claim, stance and overrides"] call BCT_assertTrue;
+	[(_x get "forwardHop") > 1, _hop && { _case in _clear }, _case + " forward progress during the actual hop"] call BCT_assertEqual;
+	if (_case in ["hopClear","openingClear","cross"]) then {
+		diag_log format ["[BCOMBAT_TEST] INFO cover stride %1 %2 first %3 active %4 m, total approach %5 m",
+			clientOwner, _case, _x get "first", _x get "forwardHop", _x get "approach"];
+	};
 	if (_case in _clear) then {
 		[_x get "first", ["walk","hop"] select _hop, _case + " uninterrupted launch"] call BCT_assertEqual;
 		[_x get "scheduled", _case + " unscheduled first movement"] call BCT_assertFalse;

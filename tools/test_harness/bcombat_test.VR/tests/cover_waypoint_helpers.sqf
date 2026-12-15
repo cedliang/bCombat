@@ -1,6 +1,6 @@
 // Twin groups get the same mission edits. Only one gets a cover request.
 // A later turn distinguishes a live route from continuing to the old point.
-BCT_routeSettled = ["settled","sameTeam","split","pointSplit","join","pointJoin","sameMove","offRoute","duoCover"];
+BCT_routeSettled = ["settled","sameTeam","split","pointSplit","join","pointJoin","sameMove","offRoute","duoCover","sibling"];
 BCT_routeDuos = ["duoCover","leaderFirst","partnerFirst"];
 
 BCT_routePartner = {
@@ -89,7 +89,7 @@ BCT_routeIssue = {
 	if (isNil { _u getVariable "BCT_routePair" } || { !isNil { _u getVariable "BCT_routeIssue" } }) exitWith {};
 	private _prior = ([_u] call bcombat_fnc_cover_hold) param [2, []];
 	_u setVariable ["BCT_routeIssue", [_method, time, diag_frameNo, canSuspend,
-		_prior, ([_u, "routeGroup", false] call bcombat_fnc_cover_field) isEqualType grpNull]];
+		_prior, ([_u, "routeGroup", false] call bcombat_fnc_cover_field) isEqualType grpNull, count formationMembers _u]];
 };
 
 BCT_routeObserve = {
@@ -225,7 +225,7 @@ BCT_routePanel = {
 			private _admitted = [_s, [_spot, objNull, 2, createHashMap]] call bcombat_fnc_cover_dispatch;
 			if (_case == "leaderFirst") then { { [_x select 1] call BCT_routePartner } forEach _pair; };
 			[_admitted, "move", _case + " admitted"] call BCT_assertEqual;
-			_requests pushBack [_u, diag_frameNo, _spot, _leg, 0, time];
+			_requests pushBack [_u, diag_frameNo, _spot, _leg, 0, time, 0];
 		} forEach _pairs;
 		if (_nextFrame) then {
 			BCT_nextEdits = _requests apply { [_x select 0, (_x select 0) getVariable "BCT_editCase"] };
@@ -248,8 +248,17 @@ BCT_routePanel = {
 		if (_bench) then { _units call BCB_sampleTrialTargets; };
 		private _sampleNow = !_sampled && { time - _start >= 1.5 };
 		{
-			_x params ["_u", "", "_spot", "_leg", "_peak"];
-			_x set [4, _peak max (_leg - (_u distance2D _spot))];
+			_x params ["_u", "", "_spot", "_leg", "_peak", "", "_stride"];
+			private _gain = _leg - (_u distance2D _spot);
+			_x set [4, _peak max _gain];
+			// Confirm motion with the requested forward animation while
+			// the hop still owns travel. A later native walk cannot qualify.
+			private _hop = _u getVariable "bcombat_hop";
+			if (!isNil "_hop" && { _gain > _stride } && { (_hop get "ownMoveDest") isEqualTo [] }
+				&& { (_hop get "moveOff") == 0 } && { (_hop get "animAt") >= 0 } && { (_hop get "braking") == "" }
+				&& { ((_u getVariable ["BCT_routeIssue",[]]) param [0,""]) == "hop" }
+				&& { toLowerANSI animationState _u == (_hop get "moveL") }
+				&& { vectorMagnitude velocity _u > 1 }) then { _x set [6, _gain]; };
 			if (_sampleNow) then {
 				if ((_cases select _forEachIndex) == "fallback") then {
 					[getForcedSpeed _u, 1.5, "veto preserves speed cap"] call BCT_assertEqual;
@@ -288,16 +297,17 @@ BCT_routePanel = {
 	};
 	private _results = [];
 	{
-		_x params ["_u", "_frame", "", "", "_peak", "_at"];
+		_x params ["_u", "_frame", "", "", "_peak", "_at", "_stride"];
 		private _case = _cases select _forEachIndex;
 		private _pointOrder = _case in BCT_routeKeepsPoint;
 		private _pair = _pairs select _forEachIndex;
 		private _partnerStarts = 0;
+		private _partnerClean = true;
 		if (_case in BCT_routeDuos) then {
 			{
 				private _partner = _x select 1 select 1;
 				if (([_partner,"moving"] call BCT_ownerEntries) isNotEqualTo []) then { _partnerStarts = _partnerStarts + 1; };
-				[[_partner] call BCT_routeClean, "partner released the separate task"] call BCT_assertTrue;
+				if !([_partner] call BCT_routeClean) then { _partnerClean = false; };
 			} forEach _pair;
 			if (_case == "duoCover") then { [_partnerStarts, 2, "both partners moved to cover"] call BCT_assertEqual; };
 		};
@@ -315,7 +325,7 @@ BCT_routePanel = {
 		private _veto = ([_u, "abandoned"] call BCT_ownerLastEntry) param [5, ""];
 		private _handback = ([_u, "released"] call BCT_ownerLastEntry) param [4, ""];
 		private _arrived = ([_u] call BCT_ownerEntries) findIf { (_x select 2) in ["holding","arrived"] } >= 0;
-		private _clean = [_u] call BCT_routeClean;
+		private _clean = _partnerClean && { [_u] call BCT_routeClean };
 		private _immediate = _u getVariable ["BCT_cleanEarly", false];
 		private _probe = _u getVariable ["BCT_launchSeen", []];
 		private _method = _issue param [0, "none"];
@@ -324,7 +334,7 @@ BCT_routePanel = {
 		diag_log format ["[BCOMBAT_TEST] INFO route launch %1 %2 edit %3 first %4 peak %5 release %6 refusal %7 result/control %8 clean %9",
 			clientOwner, _case, _edit, _issue, _peak, _handback, _veto, _outcomes, [_immediate, _clean]];
 		_results pushBack createHashMapFromArray [
-			["case", _case], ["first", _method], ["approach", _peak],
+			["case", _case], ["first", _method], ["approach", _peak], ["forwardHop", _stride],
 			["started", ([_u,"moving"] call BCT_ownerEntries) isNotEqualTo []],
 			["delay", if (_issue isEqualTo []) then { "na" } else { (_issue select 1) - _at }],
 			["offset", if (_issue isEqualTo []) then { "na" } else { (_issue select 2) - _edit }],
