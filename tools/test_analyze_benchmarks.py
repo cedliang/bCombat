@@ -11,8 +11,10 @@ import tempfile
 import unittest
 
 if __package__:
+    from .benchmark_analysis import manifest
     from .benchmark_analysis.tables import comparison_cells
 else:
+    from benchmark_analysis import manifest
     from benchmark_analysis.tables import comparison_cells
 
 TOOL = Path(__file__).with_name("analyze_benchmarks.py").resolve()
@@ -72,6 +74,133 @@ class Benchmarks(unittest.TestCase):
         self.assertEqual(process.returncode, expected, process.stdout + process.stderr)
         self.assertNotIn("Traceback", process.stderr)
         return process.stdout if expected == 0 else process.stderr
+
+    def seal(self, path, *, modes=("git", "cached"), revisions=None, binaries=None,
+             trials=1, seconds=10, mission="1", arma="2.22", cba="3.20", dirty=False):
+        """Publish a synthetic run through the same binding used by the runner."""
+        plan = json.loads((path / "plan.json").read_text())
+        count = len(plan)
+        report = (path / "report.md").read_text()
+        builds = {}
+        for index, side in enumerate(("base", "head")):
+            mode = modes[index]
+            rev = revisions[index] if revisions else (A, B)[index][0] * 40
+            binary = binaries[index] if binaries else rev[0] * 64
+            builds[side] = dict(mode=mode, revision=rev, mod_sha256=binary, pbo_sha256=binary)
+            desc = f"`Git build` ({rev})"
+            if mode == "working_tree":
+                desc = f"working tree ({rev}{' + uncommitted changes' if dirty else ''})"
+            if mode == "no_build":
+                desc = "existing build (--no-build, source unknown)"
+            report = re.sub(rf"^- \*\*{side}\*\*: .+$", f"- **{side}**: {desc}", report, flags=re.M)
+        meta = {
+            "checkout": dict(revision="b" * 40, dirty=dirty), "builds": builds,
+            "mission_sha256": mission * 64, "server_cfg_sha256": "2" * 64,
+            "worker_pbos": ["3" * 64] * count,
+            "options": dict(repeat=count, jobs=2, workers=2, timeout=None, no_build="no_build" in modes),
+            "scenarios": {key: dict(seconds=seconds, trials=trials) for key in plan[0]},
+            "environment": dict(arma=[arma, arma] * count, cba=[cba, cba] * count,
+                                hemtt="1.22.0", python="3.12.2"),
+        }
+        manifest.publish(path, report, meta)
+        return path
+
+    def test_bundle_integrity(self):
+        path = self.seal(self.fixture("ab1-original", [[1.0001]], [[2.3456]]))
+        other = self.seal(self.fixture("ab1-other", [[1.0002]], [[2.3456]]))
+        self.assertAlmostEqual(self.analyse(path)["x"]["estimate"]["delta"], 1.3455)
+        self.assertIn("Manifest v1", self.output)
+        for name in (*manifest.INPUTS, manifest.MANIFEST):
+            item = path / name
+            original = item.read_bytes()
+            item.unlink()
+            self.assertIn(name, self.cli(path, expected=2))
+            item.write_bytes(b"{broken")
+            self.assertIn(name, self.cli(path, expected=2))
+            if name != "plan.json":
+                item.write_bytes((other / name).read_bytes())
+                self.assertIn("manifest.json", self.cli(path, expected=2))
+            item.write_bytes(original)
+        file = path / manifest.MANIFEST
+        file.write_text(file.read_text().replace('"cached"', '"git"'))
+        self.assertIn("binding", self.cli(path, expected=2))
+        file.unlink()
+        renamed = path.rename(self.root / "unmarked")
+        self.assertIn("missing required", self.cli(renamed, expected=2))
+
+    def test_manifest_version_and_directory_name(self):
+        path = self.seal(self.fixture("ab1-first", [[1]], [[2]]))
+        copy = self.root / "ab1-renamed"
+        shutil.copytree(path, copy)
+        self.assertIn("run_id", self.cli(copy, expected=2))
+        file = path / manifest.MANIFEST
+        file.write_text(file.read_text().replace('"version": 1', '"version": 2'))
+        self.assertIn("unsupported version", self.cli(path, expected=2))
+        file.unlink()
+        (path / "report.md").unlink()
+        self.assertIn("missing required", self.cli(path, expected=2))
+
+    def test_declared_trailing_trials_and_overflow(self):
+        path = self.seal(self.fixture("short", [[1]], [[2]]), trials=2)
+        self.analyse(path)
+        self.assertIn("missing trials [1]", self.output)
+        path = self.seal(self.fixture("long", [[1, 2]], [[2, 3]]))
+        self.assertIn("outside declared", self.cli(path))
+
+    def test_short_collision_and_reversed_cached_build(self):
+        left, right = A + "1" * 33, A + "2" * 33
+        path = self.seal(self.fixture("collision", [[3]], [[4]]), revisions=(left, right))
+        self.assertIn("ambiguous", self.cli(path, "--baseline", A, expected=2))
+        metric = self.analyse(path, "--baseline", right, "--candidate", left[:8])["x"]
+        self.assertEqual(metric["estimate"]["delta"], -1)
+        self.assertEqual(self.data["baseline"], right[:8])
+        self.assertIn("cached", self.report)
+        self.assertIn("conflicting Git", self.cli(path, "--identify", "collision:head=" + left[:8], expected=2))
+
+    def test_same_revision_different_bytes_and_noise(self):
+        revs = ("a" * 40, "a" * 40)
+        ab = self.seal(self.fixture("ab", [[3]], [[4]]))
+        aa = self.seal(self.fixture("aa", [[3]], [[5]]), revisions=revs)
+        self.analyse(ab, "--noise", aa, "--baseline", A)
+        self.assertEqual(self.data["references"]["runs"], ["aa"])
+        changed = self.seal(self.fixture("changed", [[3]], [[6]]), revisions=revs,
+                            binaries=("a" * 64, "c" * 64))
+        self.assertIn("must be A/A", self.cli(ab, "--noise", changed, expected=2))
+        self.assertIn("ambiguous", self.cli(changed, "--baseline", A, expected=2))
+        self.assertIn("conflicting mod", self.cli(changed, "--identify", "changed:base=same",
+                                                  "--identify", "changed:head=same", expected=2))
+
+    def test_separate_dirty_binaries_and_unknown_no_build_source(self):
+        one = self.seal(self.fixture("one", [[1]], [[2]]), modes=("git", "working_tree"), dirty=True)
+        two = self.seal(self.fixture("two", [[1]], [[4]]), modes=("cached", "working_tree"), dirty=True,
+                        binaries=("a" * 64, "c" * 64))
+        reuse = self.seal(self.fixture("reuse", [[2]], [[3]]), modes=("git", "no_build"),
+                          revisions=("a" * 40, None), binaries=("a" * 64, "b" * 64))
+        self.analyse(one, two, reuse, "--baseline", A)
+        self.assertEqual(len(self.data["comparisons"]), 2)
+        self.assertEqual(self.data["comparisons"][0]["runs"], ["one", "reuse"])
+        self.assertIn("source unknown", self.output)
+        self.assertIsNone(self.data["runs"][1]["builds"]["head"]["commit"])
+        self.assertTrue(self.data["runs"][0]["manifest"]["metadata"]["checkout"]["dirty"])
+
+    def test_incompatible_fixtures_and_environment(self):
+        run = self.seal(self.fixture("main", [[2]], [[3]]))
+        for key, options in (("mission_sha256", dict(mission="a")), ("arma", dict(arma="2.24")),
+                             ("cba", dict(cba="3.19")), ("bench_probe/lane", dict(seconds=60))):
+            aa = self.seal(self.fixture(key.split("/")[0], [[2]], [[2]]),
+                           revisions=("a" * 40, "a" * 40), **options)
+            self.assertIn("incompatible " + key, self.cli(run, "--noise", aa, expected=2))
+        self.assertIn("version unknown", self.cli(self.seal(self.fixture("missing", [[1]], [[3]]), cba=None)))
+        self.assertIn("legacy", self.cli(run, self.fixture("old", [[1]], [[3]]), expected=2))
+
+    def test_mod_digest_is_portable_and_covers_extra_files(self):
+        original = self.root / "build"
+        original.mkdir()
+        (original / "main.pbo").write_bytes(b"original")
+        copy = shutil.copytree(original, self.root / "cache", copy_function=shutil.copyfile)
+        self.assertEqual(manifest.tree_digest(original), manifest.tree_digest(copy))
+        (copy / "extra.pbo").write_bytes(b"extra")
+        self.assertNotEqual(manifest.tree_digest(original), manifest.tree_digest(copy))
 
     def analyse(self, *args):
         self.output = self.cli(*args, "--report", self.md, "--json", self.export)

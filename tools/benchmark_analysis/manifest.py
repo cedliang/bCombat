@@ -1,0 +1,117 @@
+"""Versioned A/B provenance. Hash original bytes and canonical metadata, never host paths."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+import re
+
+INPUTS = ("rows.csv", "plan.json", "report.md")
+MANIFEST = "manifest.json"
+MARKER = "- Artifact manifest"
+SHA256 = r"[0-9a-f]{64}"
+REVISION = r"[0-9a-f]{40}(?:[0-9a-f]{24})?"
+
+
+def file_digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def digest(value: object) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def tree_digest(root: Path) -> str:
+    """Stable across moves, directory order, owners and mtimes."""
+    return digest({p.relative_to(root).as_posix(): file_digest(p) for p in root.rglob("*") if p.is_file()})
+
+
+def marker(data: dict) -> str:
+    # Bind metadata and the other inputs into the report before hashing the report itself.
+    return (f"{MARKER} v1 · {data['run_id']} · "
+            f"{digest([data['metadata'], data['files']['rows.csv'], data['files']['plan.json']])}")
+
+
+def publish(path: Path, report: str, metadata: dict) -> str:
+    validate_metadata(metadata)
+    data = {"version": 1, "run_id": path.name, "metadata": metadata,
+            "files": {name: file_digest(path / name) for name in INPUTS if name != "report.md"}}
+    report = report.replace("# bCombat A/B benchmark\n\n", "# bCombat A/B benchmark\n\n" + marker(data) + "\n", 1)
+    (path / "report.md").write_text(report, encoding="utf-8")
+    data["files"]["report.md"] = file_digest(path / "report.md")
+    (path / MANIFEST).write_text(json.dumps(data, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    return report
+
+
+def unique_fields(items: list[tuple]) -> dict:
+    result = dict(items)
+    if len(result) != len(items):
+        raise ValueError("duplicate JSON field")
+    return result
+
+
+def require(condition, field: str) -> None:
+    if not condition:
+        raise ValueError(f"invalid {field}")
+
+
+def validate_metadata(meta: dict) -> None:
+    checkout = meta["checkout"]
+    require(re.fullmatch(REVISION, checkout["revision"]) and type(checkout["dirty"]) is bool, "checkout")
+    for side in ("base", "head"):
+        build = meta["builds"][side]
+        mode = build["mode"]
+        require(mode in ("git", "cached", "working_tree", "no_build"), f"{side} mode")
+        rev = build["revision"]
+        require(rev is None if mode == "no_build" else re.fullmatch(REVISION, rev), f"{side} revision")
+        if mode == "working_tree":
+            require(rev == checkout["revision"], "working-tree revision")
+        for key in ("mod_sha256", "pbo_sha256"):
+            require(re.fullmatch(SHA256, build[key]), f"{side} {key}")
+    for key in ("mission_sha256", "server_cfg_sha256"):
+        require(re.fullmatch(SHA256, meta[key]), key)
+    require(meta["scenarios"], "empty scenarios")
+    for key, case in meta["scenarios"].items():
+        require(re.fullmatch(r"[\w.-]+/[\w.-]+", key), "scenario name")
+        for field in ("seconds", "trials"):
+            require(type(case[field]) is int and case[field] > 0, f"{key} {field}")
+    options = meta["options"]
+    for field in ("repeat", "jobs", "workers"):
+        require(type(options[field]) is int and options[field] > 0, field)
+    require(type(options["no_build"]) is bool, "no_build")
+    require(options["timeout"] is None or type(options["timeout"]) is int, "timeout")
+    require(isinstance(meta["worker_pbos"], list) and meta["worker_pbos"]
+            and all(re.fullmatch(SHA256, p) for p in meta["worker_pbos"]), "worker_pbos")
+    count = len(meta["worker_pbos"]) * 2
+    require(options["workers"] == min(options["jobs"], count), "workers")
+    for key in ("python", "hemtt"):
+        version = meta["environment"][key]
+        require(version is None or re.fullmatch(r"\d+(?:\.\d+)+", version), key)
+    for key in ("arma", "cba"):
+        versions = meta["environment"][key]
+        require(isinstance(versions, list) and len(versions) == count
+                and all(v is None or re.fullmatch(r"\d+(?:\.\d+)+", v) for v in versions), key)
+
+
+def read_manifest(path: Path) -> dict | None:
+    """Only old unmarked directories can be legacy. A broken bundle is unusable."""
+    manifest = path / MANIFEST
+    report = path / "report.md"
+    if not manifest.exists() and not manifest.is_symlink():
+        if path.name.startswith("ab1-") or (report.exists() and MARKER in report.read_text(encoding="utf-8")):
+            raise ValueError(f"{path.name}: missing required {MANIFEST}")
+        return None
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
+        require(type(data["version"]) is int and data["version"] == 1, "or unsupported version")
+        require(data["run_id"] == path.name, "run_id (preserve the original directory name)")
+        require(set(data["files"]) == set(INPUTS), "file list")
+        for name in INPUTS:
+            require(file_digest(path / name) == data["files"][name], f"{name} SHA-256")
+        lines = report.read_text(encoding="utf-8").splitlines()
+        require([line for line in lines if line.startswith(MARKER)] == [marker(data)], "report metadata binding")
+        validate_metadata(data["metadata"])
+    except (KeyError, TypeError, AttributeError, ValueError, OSError) as error:
+        raise ValueError(f"{path.name}/{MANIFEST}: {error}") from error
+    return data

@@ -248,7 +248,9 @@ def overview(data: dict, limit: int, *, links: bool = False) -> list[str]:
             if build["dirty"]:
                 lines.append(f"- {run['id']} {side} · uncommitted changes at {build['commit']}")
         lines.extend(f"- {run['id']} · {note}" for note in run["notes"])
-    if any(b["working_tree"] for r in data["runs"] for b in r["builds"].values()):
+    if data["runs"][0]["manifest"]:
+        lines.append("- Manifest v1 · original file digests checked. Local builds identified by mounted bytes.")
+    elif any(b["working_tree"] for r in data["runs"] for b in r["builds"].values()):
         lines.append("- Working trees are separate snapshots unless explicitly identified.")
     references = data["references"]
     if data["comparisons"]:
@@ -294,10 +296,22 @@ def run_section(data: dict) -> list[str]:
         status = "EXCLUDED" if run["excluded"] else "eligible"
         lines.append(f"### {run['id']} · {status} · runner health {run['health']}")
         lines.append("")
+        meta = run["manifest"]["metadata"] if run["manifest"] else None
+        if meta:
+            checkout = meta["checkout"]
+            lines.append(f"- Benchmark checkout {checkout['revision']} · "
+                         f"{'dirty' if checkout['dirty'] else 'clean'} · mission SHA-256 `{meta['mission_sha256']}`")
+            for key in ("arma", "cba"):
+                versions = sorted({v or "unknown" for v in meta["environment"][key]})
+                lines.append(f"- {key} · {', '.join(versions)}")
         for side, build in run["builds"].items():
             role = "baseline" if side == run["baseline_side"] else "candidate"
             override = " (explicit)" if build["explicit"] else ""
             lines.append(f"- {side} → {role} {build['identity']}{override} · {build['description'] or 'unknown'}")
+            if meta:
+                info = meta["builds"][side]
+                lines.append(f"  - {info['mode']} · mod SHA-256 `{info['mod_sha256']}` "
+                             f"· main PBO SHA-256 `{info['pbo_sha256']}`")
         lines.extend(f"- {msg}" for msg in run["problems"] + run["notes"])
         lines.append("")
     return lines
@@ -355,7 +369,7 @@ def markdown(data: dict, limit: int) -> str:
         "- Δ ranges give min and max, with counts of falls, ties and rises. Shared workers and scenarios "
         "can couple trials. Paired assignments can produce different simulations. A/A uses the same build.",
         "- A dash means unavailable. Relative Δ requires baseline ≥ 0.001 and nonnegative candidate. "
-        "Plans omit declared trial counts. Common trailing losses and changes to same-named stimuli may be invisible.",
+        "Legacy plans omit declared trial counts. Common trailing losses and fixture changes may be invisible.",
     ]
     lines.extend(run_section(data))
     for index, group in enumerate(data["comparisons"]):

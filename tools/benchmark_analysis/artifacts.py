@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 
+from .manifest import read_manifest
 from .tables import comparison_cells
 
 SIDES = ("base", "head")
@@ -27,6 +28,7 @@ class Build:
     working_tree: bool = False
     dirty: bool | None = None
     explicit: bool = False
+    mod_sha256: str | None = None
 
 
 @dataclass
@@ -47,6 +49,8 @@ class Run:
     cases: dict[Scenario, Case] = field(default_factory=dict)
     reported_metrics: dict[tuple[str, str, str], list[str]] = field(default_factory=dict)
     sides: tuple[str, str] = SIDES  # original labels in analysis order
+    manifest: dict | None = None
+    fixture_problems: int = 0
 
     @property
     def ids(self) -> tuple[str, str]:
@@ -83,6 +87,7 @@ def read_report(path: Path) -> tuple[Run, int | None, int | None, set[str]]:
     if failed:
         run.health = "problems"
         run.problems.extend(re.findall(r"^  - (.+)$", header[failed.end():], re.M))
+        run.fixture_problems = len(run.problems)
         if not run.problems or len(run.problems) != int(failed[1]):
             run.problems.append(f"report.md lists {failed[1]} problems, details incomplete")
     elif "- **Run problems" in header:
@@ -243,21 +248,87 @@ def check_tables(run: Run) -> None:
         run.problems.append(f"{len(errors) - 5} further report.md cell mismatches")
 
 
+def check_metadata(run: Run, repeats: int | None, pairs: int | None) -> None:
+    meta = run.manifest["metadata"]
+    if meta["options"]["repeat"] != repeats or len(meta["worker_pbos"]) != pairs:
+        run.problems.append("manifest.json repeat or pair count differs from report.md")
+    declared = meta["scenarios"]
+    if set(declared) != {"/".join(case) for case in run.cases}:
+        run.problems.append("manifest.json scenario list differs from plan.json or rows.csv")
+    for case, observations in run.cases.items():
+        key = "/".join(case)
+        if key in declared:
+            trials = declared[key]["trials"]
+            if observations.trials > trials:
+                run.problems.append(f"{key} trial outside declared range 0..{trials - 1}")
+            observations.trials = max(observations.trials, trials)
+    for side, build in run.builds.items():
+        info = meta["builds"][side]
+        revision = info["revision"]
+        if info["mode"] == "no_build":
+            agrees = build.description == "existing build (--no-build, source unknown)"
+            run.notes.append(f"{side} reused existing binary, source unknown")
+        else:
+            tree = info["mode"] == "working_tree"
+            agrees = (build.commit and revision.startswith(build.commit) and build.working_tree == tree
+                      and (not tree or build.dirty == meta["checkout"]["dirty"]))
+        if not agrees:
+            run.problems.append(f"manifest.json {side} build differs from report.md")
+        build.commit = revision
+        build.mod_sha256 = info["mod_sha256"]
+    for key in ("arma", "cba"):
+        versions = set(meta["environment"][key])
+        if None in versions:
+            run.notes.append(f"{key} version unknown for some workers")
+        if len(versions - {None}) > 1:
+            run.problems.append(f"inconsistent {key} versions within run")
+
+
 def load_run(path: Path) -> Run:
+    manifest = read_manifest(path)
     run, repeats, pairs, benches = read_report(path)
+    run.manifest = manifest
     read_plan(path, run, pairs)
     try:
         read_rows(path, run)
     except csv.Error as error:
         raise ValueError(f"{path / 'rows.csv'}: {error}") from error
+    if manifest:
+        check_metadata(run, repeats, pairs)
+        repeats = manifest["metadata"]["options"]["repeat"]
+    else:
+        run.notes.append("Legacy · rounded tables only. Origin, binaries, fixtures and trailing trials unverified.")
     check_coverage(run, repeats, benches)
     check_tables(run)
     return run
 
 
+def prefix(value: str, others: set[str], minimum: int = 7) -> str:
+    for size in range(minimum, len(value)):
+        if not any(other.startswith(value[:size]) for other in others - {value}):
+            return value[:size]
+    return value
+
+
+def identify_binaries(builds: list[Build]) -> None:
+    """Git needs both source and binary agreement. Local snapshots group by mounted bytes."""
+    revisions = {b.commit for b in builds if b.commit and not b.working_tree}
+    hashes = {b.mod_sha256 for b in builds}
+    for build in builds:
+        binary = prefix(build.mod_sha256, hashes, 12)
+        if build.working_tree or not build.commit:
+            build.identity = "local@" + binary
+        else:
+            build.identity = prefix(build.commit, revisions)
+            if any(b.commit == build.commit and not b.working_tree and b.mod_sha256 != build.mod_sha256
+                   for b in builds):
+                build.identity += "@" + binary
+
+
 def identify(runs: list[Run], assignments: list[str]) -> None:
-    """Only explicit labels may identify two working-tree snapshots as the same build."""
     by_side = {f"{r.name}:{side}": build for r in runs for side, build in r.builds.items()}
+    if runs[0].manifest:
+        identify_binaries(list(by_side.values()))
     for assignment in assignments:
         key, _, identity = assignment.partition("=")
         if key not in by_side or not re.fullmatch(r"[\w.@/+-]+", identity):
@@ -270,15 +341,38 @@ def identify(runs: list[Run], assignments: list[str]) -> None:
 
     for run in runs:
         for side, build in run.builds.items():
-            if not build.commit and not build.explicit:
+            if not build.commit and not build.mod_sha256 and not build.explicit:
                 run.notes.append(f"{side} identity unknown, use --identify {run.name}:{side}=ID")
     commits = {}
+    binaries = {}
     for build in by_side.values():
+        if build.mod_sha256:
+            if binaries.setdefault(build.identity, build.mod_sha256) != build.mod_sha256:
+                raise ValueError(f"conflicting mod digests for {build.identity}, use distinct build IDs")
         if build.commit and not build.working_tree:
-            # The runner records only a short SHA. Conflicting subjects deserve attention.
-            signature = build.description.rsplit("` (", 1)[-1]
+            signature = build.commit if build.mod_sha256 else build.description.rsplit("` (", 1)[-1]
             if commits.setdefault(build.identity, signature) != signature:
                 raise ValueError(f"conflicting Git descriptions for {build.identity}, use distinct --identify labels")
+
+
+def check_compatibility(runs: list[Run]) -> None:
+    if not any(run.manifest for run in runs):
+        return
+    if not all(run.manifest for run in runs):
+        raise ValueError("analyse legacy and manifested runs separately, fixture and binary equality unknown")
+    seen = {}
+    for run in runs:
+        meta = run.manifest["metadata"]
+        fields = {key: meta[key] for key in ("mission_sha256", "server_cfg_sha256")}
+        fields.update(meta["scenarios"])
+        for key in ("arma", "cba"):
+            versions = set(meta["environment"][key]) - {None}
+            if len(versions) == 1:
+                fields[key] = versions.pop()
+        for key, value in fields.items():
+            other, expected = seen.setdefault(key, (run.name, value))
+            if value != expected:
+                raise ValueError(f"incompatible {key} in {other} and {run.name}, analyse separately")
 
 
 def load_inputs(paths: list[Path], noise: list[Path], labels: list[str]) -> list[Run]:
@@ -305,6 +399,7 @@ def load_inputs(paths: list[Path], noise: list[Path], labels: list[str]) -> list
         first, *others = sorted(matching, key=lambda r: r.name)
         for run in others:
             run.notes.append(f"identical rows.csv to {first.name}, verify independent collection")
+    check_compatibility(runs)
     identify(runs, labels)
     for run in runs[len(paths):]:
         if run.ids[0] != run.ids[1]:
@@ -315,6 +410,18 @@ def load_inputs(paths: list[Path], noise: list[Path], labels: list[str]) -> list
 
 def orient(runs: list[Run], baseline: str | None, candidates: list[str]) -> str:
     """Use one common build, preserving the first A/B order when either direction works."""
+    def resolve(value):
+        if not runs[0].manifest or not re.fullmatch(r"[a-fA-F0-9]{7,64}", value):
+            return value
+        matches = {b.identity for r in runs for b in r.builds.values()
+                   if b.identity == value or (not b.working_tree and b.commit and b.commit.startswith(value.lower()))}
+        if len(matches) > 1:
+            raise ValueError(f"ambiguous build {value}, select one of {sorted(matches)}")
+        return next(iter(matches), value)
+
+    if baseline:
+        baseline = resolve(baseline)
+    candidates = [resolve(value) for value in candidates]
     common = set.intersection(*(set(run.ids) for run in runs))
     if baseline is None:
         choices = common - set(candidates)

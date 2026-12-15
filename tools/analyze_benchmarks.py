@@ -11,6 +11,7 @@ from pathlib import Path
 
 from benchmark_analysis.analysis import analyse
 from benchmark_analysis.artifacts import load_inputs, orient
+from benchmark_analysis.manifest import INPUTS, MANIFEST
 from benchmark_analysis.report import markdown, overview
 
 
@@ -22,7 +23,7 @@ def parser() -> argparse.ArgumentParser:
         allow_abbrev=False,
     )
     cli.add_argument("runs", type=Path, nargs="+", metavar="RUN",
-                     help="directory containing rows.csv, report.md and plan.json")
+                     help="original run directory with rows.csv, report.md, plan.json and manifest.json (when issued)")
     cli.add_argument("--noise", type=Path, action="append", default=[], metavar="RUN",
                      help="same-build A/A reference for the baseline (repeatable)")
     cli.add_argument("--baseline", metavar="ID", help="common baseline (default: common build or first base)")
@@ -61,7 +62,7 @@ def main(argv=None) -> int:
         paths = [p.resolve() for p in args.runs]
         noise = [p.resolve() for p in args.noise]
         inputs = paths + noise
-        artifacts = {(p / name).resolve() for p in inputs for name in ("report.md", "rows.csv", "plan.json")}
+        artifacts = {(p / name).resolve() for p in inputs for name in (*INPUTS, MANIFEST)}
         outputs = [p.parent.resolve() / p.name for p in (args.report, args.json) if p is not None]
         if len(set(outputs)) != len(outputs):
             cli.error("choose different files for --report and --json")
