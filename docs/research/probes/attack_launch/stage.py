@@ -41,6 +41,51 @@ def original_observer(light):
     return full
 
 
+def buffered(source, bench, kind):
+    observer = (HERE / "observe.sqf").read_text()
+    if kind == "shallow":
+        observer = once(observer, "[-90,90]", "[-30,30]")
+        observer = once(observer, '["steady","still"]', '["shallow","still"]')
+    (bench / "observe.sqf").write_text(observer)
+    source = once(source, "    private _pending = +_cases;",
+                  f'    AL_mode = "{kind}";\n'
+                  '    call compile preprocessFileLineNumbers "bench\\observe.sqf";\n'
+                  '    private _pending = +_cases;')
+    source = once(source, "                    private _actors = units group _u select {",
+                  "                    { [_x, _i] call AL_history; } forEach units group _u;\n"
+                  "                    private _actors = units group _u select {")
+    if kind in ("steady", "still", "shallow"):
+        start = source.index("                    private _actors = units group _u select {")
+        end = source.index("                    if (_actors isEqualTo [])", start)
+        source = (source[:start] +
+                  "                    private _actors = units group _u select { [_x] call AL_ready };\n" +
+                  source[end:])
+        source = once(source, "_p = getPosATL _u vectorAdd _delta;",
+                      "_p = getPosATL _u vectorAdd ([_u,_i] call AL_offset);")
+        source = once(source, 'private _meta = createHashMap', '_trig = "request";\n'
+                      '                    private _meta = createHashMap')
+    if kind in ("native", "steady", "still", "shallow"):
+        source = once(source, "bcombat_allow_direct_hop = true;", "bcombat_allow_direct_hop = false;")
+    if kind == "trace":
+        from instrument import install
+        install(bench, ROOT, RELEASE, CANDIDATE)
+        source = once(source, "    private _pending = +_cases;",
+                      '    call compile preprocessFileLineNumbers "bench\\trace.sqf";\n'
+                      '    private _pending = +_cases;')
+    submit = '[_u,"bcombat_fnc_task_move_to_cover",bcombat_task_prio_cover,[_cover,_e,_trig]] call bcombat_fnc_task_set'
+    source = once(source, f"!({submit})", f'''[_u,_i,_p,_start] call AL_offer;
+                    private _accepted = {submit};
+                    AL_rows pushBack [_i, "admission", time, diag_frameNo, [_accepted, netId _u]];
+                    if (_accepted) then {{
+                        AL_subjects pushBack [_i,_u,_p,units group _e,time];
+                    }} else {{
+                        _u setVariable ["AL_site", nil];
+                    }};
+                    !_accepted''')
+    return once(source, "    [_name] call BCB_endIsolationCheck;", "    call AL_finish;\n"
+                "    [_name] call BCB_endIsolationCheck;")
+
+
 def wire(mission, kind):
     if kind == "stock":
         return
@@ -49,6 +94,8 @@ def wire(mission, kind):
     attack = bench / "bench_attack.sqf"
     light = (HERE / "light.sqf").read_text()
     source = original_observer(light) if kind == "full" else light
+    if kind not in ("plain", "full"):
+        source = buffered(source, bench, kind)
     # Reproduce the dormant wiring too. The same checkout can run the live benchmark.
     reg.write_text(once(reg.read_text(), 'private _bench = [',
                         'private _bench = [\n\t["bench_attack_check", "bench\\bench_attack_check.sqf"],'))
@@ -64,7 +111,8 @@ def wire(mission, kind):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("kind", choices=["plain", "full", "stock"])
+    ap.add_argument("kind", choices=["plain", "full", "stock", "buffer", "native",
+                                    "steady", "shallow", "still", "trace"])
     ap.add_argument("out", type=Path, help="new directory for the disposable checkout")
     args = ap.parse_args()
     out = args.out.resolve()
