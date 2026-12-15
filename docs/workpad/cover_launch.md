@@ -1,10 +1,25 @@
-# Cover launch decision pending movement research
+# Cover launch after the movement authority study
 
 [Back to the desk](README.md) · 15 December 2026 · Linux dedicated Arma 3 2.22.154089 · v1.26 `9ad144b` versus `23b407c`
 
-**Keep protection against late orders as a requirement. Hold the implementation choice.** A mission Move or Stop can arrive while a soldier is checking the route to cover. The candidate checks again as it issues the first movement. It also changes when the soldier takes control of the move and applies movement overrides. Those timing changes are worth separating if the travel problem persists.
+**Keep the final order check. Hold `23b407c` for revision.** The candidate checks permission as it issues the first movement. It also changes when the soldier decides how to return to the mission route. That exposed a second way to lose orders.
 
-## What we know
+## What the research changed
+
+The [movement authority study](https://github.com/cedliang/bCombat/blob/ab65841/docs/research/movement_authority.md) found that the candidate blocked 40/40 selected starts over visible conflicting orders. It also found a same-frame waypoint regression. When the group objective changed but Arma still showed the old plan, v1.26 followed a **second** turn 6/6 times and the candidate 0/6, independently on server and HC. Earlier edits could defeat both builds. These scripted cases establish what can happen. They do not estimate its frequency in play.
+
+At `23b407c`, [cover_launch](https://github.com/cedliang/bCombat/blob/23b407c/addons/main/lib/task.sqf#L1528-L1601) delays the movement claim until issue. The [order check](../../addons/main/lib/movement.sqf) accepts the unchanged plan. The return decision now sees a mismatch with the new waypoint and can save the old point as a personal order. After cover it sends the soldier back to that point. Capturing the return decision earlier also fails when a private team order happens to match a waypoint.
+
+**Design boundary.** A matching point can describe a shared route or a private obligation. An ATTACK can hide another order without a callback. Use positive evidence of conflict to withdraw permission. Keep one utility comparison among eligible alternatives and one executor responsible for issue and cleanup. Preserve P2 formation refresh. Avoid broadening recovery, unconditional follow or a persistent classifier of who issued the order.
+
+## First experiment to commission
+
+1. Start from the unchanged candidate. Reproduce the [same-frame failure](https://github.com/cedliang/bCombat/blob/ab65841/docs/research/movement_authority.md#a-waypoint-can-change-before-the-plan) before changing code. Compare with an untouched group. Require the second turn or continued personal point, actual travel and each member's final command and formation parents. Use the [pinned replay](https://github.com/cedliang/bCombat/blob/ab65841/docs/research/probes/movement_authority/README.md) at `396acbc` for the historical study. Its launcher deliberately refuses later harness changes.
+2. Capture the waypoint match alongside the order snapshot after preemption at admission. Recheck inside the existing final check for ordinary travel, actual first hop and native fallback. Only for the same locally owned, self-led AI MOVE with the same planned XY and no owned Stop, decline if it gained or lost a match to the active MOVE. The experiment used 0.1 m for waypoint alignment and required identical plan XY. Share the waypoint read. The follower-count requirement in [leads_waypoint_move](../../addons/main/lib/predicates.sqf) misses solo and isolated leaders. Do not make a change of index or radius alone a veto. Retain area checks, delayed claim and cleanup without issuing a new command.
+3. Test both directions of change, no edit, an appended waypoint, a changed type, genuine personal and team points, acting leaders, transfer, locks and preemption. Verify the first physical steps and a genuine forward hop. Count unnecessary refusals. The [smaller check](https://github.com/cedliang/bCombat/blob/ab65841/docs/research/movement_authority.md#independent-validation-of-a-smaller-check) improved agreement including the group from 10/19 to 18/19 comparable pairs per owner at the cost of ten starts. Two refusals brought no observed benefit. Both ordinary next-frame turn pairs fell outside that subset. The exact regression still needs a direct test.
+4. Exercise an incoming reaction after a veto. [Dispatch](../../addons/main/lib/suppression.sqf) writes a ten-second timestamp that can suppress new cover and smoke options at nine seconds even after cleanup. The study observed the gate only. Measure actual lost opportunities before changing timer ownership in a separate step.
+
+## Uninterrupted ATTACK travel
 
 The branch's controlled comparison interrupted a cover launch after the first permission check. The release started towards the stale destination in 24/24 cases and the candidate in 0/24. Both moved in 12/12 uninterrupted controls. Inspect the candidate's methods, playtest instructions and implementation without switching worktrees.
 
@@ -27,13 +42,8 @@ The stress test supplied destinations directly and matched admitted requests by 
 
 The controlled runs bypassed cover selection. Actors, headings and native plans could still differ. Extra observation and worker count changed together. The live sample includes deaths and cutoffs. These findings justify a focused check. They do not establish the cause or frequency in ordinary fights.
 
-The numbers above preserve the local investigator's summary. The original checkout held `REPORT.md`, `MEASUREMENTS.md` and `REPLAY.md` under the ignored `tmp/attack_launch_investigation/tmp/`. The custom fixtures and raw records are local. If unavailable, use this as prior evidence and require a reproducible check before relying on a proposed mechanism.
+**Keep this comparison separate.** The [new travel panel](https://github.com/cedliang/bCombat/blob/ab65841/docs/research/movement_authority.md#travel-without-a-replacement-order) had too few jointly eligible moving sites to resolve the warning. I recovered the original scratch fixture on the coordinator host and recounted the 137 matched cases from `plain.csv`. The candidate had fewer arrivals both for requests (39/75 → 29/75) and incoming fire (38/62 → 30/62). Matches were by lane and mission, with no guarantee of identical actor or heading. The fixture relaxes its speed criterion after 22 seconds.
 
-## How to assess the research
-
-1. **Order authority.** Compare a normal formation update, a personal Move or Stop and a later waypoint edit. Which signals are actually visible on the AI owner at the moment a command would be issued? Check how the evidence changes under ATTACK and after locality transfer. An indistinguishable pair is a useful result.
-2. **Safe interruption.** Keep an interruption case and a no-interruption control for native travel and direct hops. Verify the first physical steps, release of reservations and posture, and whether a later waypoint edit still works. A saved coordinate cannot tell us who owns the next move.
-3. **Uninterrupted travel.** Watch an already moving attacker turn correctly and then either continue to cover or depart from the route. If the loss repeats, compare the first native command and first progress sample while retaining the late-order check. Keep the [follower veto](../plans/perceived_evidence/movement.md#a-separate-loss-between-acceptance-and-travel) and [hidden replacement at release](../plans/perceived_evidence/release.md#attack-can-hide-a-later-order) distinct.
-4. **Disposition.** Recommend the narrowest change supported by the evidence. Preserve the [formation behaviour accepted in P2](../plans/perceived_evidence.md) and leave the utility weights alone unless the choice itself is implicated. Transfer the conclusion to the launch plan and [roadmap](../decision_roadmap.md#cover-launch) once decided.
+The ignored `tmp/attack_launch_investigation/tmp/` holds `REPORT.md`, `MEASUREMENTS.md`, `REPLAY.md`, `light.sqf`, `plain.py` and `mission.py`. Preserve these before removing that worktree. Recover the same controls, including reversed build order and A/A, before attributing the difference to a mechanism. Separate still and moving actors. Compare timing of targeting overrides, watch, speed, first movement and progress checks one change at a time. Retain late-order tests throughout. Avoid changing selection weights or the [follower veto](../plans/perceived_evidence/movement.md#a-separate-loss-between-acceptance-and-travel).
 
 If the candidate lands, reconcile its `readme.md` change with the [rewritten v1.26 guide](../../readme.md) from `f1bbb53`. Replace the warning about orders missed at startup only to the extent supported by the final checks. Keep the separate warning about indistinguishable orders at a shared waypoint.

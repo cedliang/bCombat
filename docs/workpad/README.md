@@ -6,28 +6,26 @@
 
 ## The next decision
 
-**Wait for Movement Authority before deciding whether to integrate the cover launch guard.** The maintainer wants to preserve both responsive individual movement and control of the mission route. An AI leader can change a soldier's immediate destination while the group still has the same objective. Can we distinguish that from a new personal order well enough to act safely?
+**Take the movement research and revise the cover launch candidate before playtest.** Both recommendations await the maintainer's decision. The [launch note](cover_launch.md) gives the evidence and next experiment.
 
-- **Research in progress** on a separate host. Expect `codex/movement_authority_research` on origin when the investigator finishes. No published tip was visible at the last check. Look for the report and probe revisions before commissioning a repeat.
-- **Candidate on hold** at `origin/codex/cover_launch_integrity` (`23b407c`). Read [why the order fix and the arrival results need separate checks](cover_launch.md). The branch's playtest checklist predates the wider investigation. Human acceptance is outstanding.
-- **After delivery**, compare the findings with the candidate's actual order checks. Recommend keeping, revising or replacing the guard and identify the smallest remaining playtest. Resolve the launch decision before pinning the [P3 experiment](../decision_roadmap.md#p3).
+- **Research delivered** on `origin/codex/movement_authority_research` at `ab65841`. The [report and executable probes](https://github.com/cedliang/bCombat/blob/ab65841/docs/research/movement_authority.md) warrant integration together. Use the pinned research checkout for replay. A universal classifier for movement orders has counterexamples in both directions.
+- **Hold `origin/codex/cover_launch_integrity` at `23b407c`.** Keep the final order check. Test a change in whether the old plan still matches the active waypoint. A separate comparison must investigate lower cover arrivals during an existing ATTACK. The original stress fixture is available on the coordinator host.
+- **Sequence.** Verify changed orders and uninterrupted movement before the [human checks](https://github.com/cedliang/bCombat/blob/ab65841/docs/research/probes/movement_authority/manual.md). Pin [P3](../decision_roadmap.md#p3) after resolving the launch branch. Further general research into order sources need not hold up the roadmap.
 
 ## Independent work
 
 | Delivery | Where to look | Next action |
 | --- | --- | --- |
-| [Benchmark artifacts](#benchmark-artifact-validation) | Benchmark Tooling is implementing validation, build identification and selective archival on `codex/benchmark_artifacts` from `b60718a`. | Await the pushed branch. Check mixed files, reused builds and offline replay before deciding on integration with the maintainer. |
+| [Benchmark artifacts](#benchmark-artifact-validation) | Reviewed `73e71f3` on `origin/codex/benchmark_artifacts` from `b60718a`. Original agent is correcting replay and provenance on the same branch. | Review the next tip against `73e71f3` before recommending integration. |
 | [Settings audit](settings_1_26.md) | Optional snapshot of all 82 controls on `9ad144b` | Revisit player-led Halt Cover when scoping [halt decisions](../decision_roadmap.md#p4). The setting exists but normal maintenance skips player-led groups. Fixing it would change gameplay. |
 
 ## Benchmark artifact validation
 
-The [offline analyzer](../../tools/benchmark_analysis.md#standard-behaviour-review) landed in `63fa88d`. The follow-up should let us keep selected release baselines, decisive comparisons and exceptional failed evidence under `docs/benchmarks/`. Routine runs stay local. Verify that the manifest distinguishes the actual mod built on each side from the checkout supplying the scenarios. Legacy evidence must retain its limitations.
+The [offline analyzer](../../tools/benchmark_analysis.md#standard-behaviour-review) landed in `63fa88d`. The [proposed archive policy](https://github.com/cedliang/bCombat/blob/73e71f3/docs/benchmarks/README.md) keeps selected release baselines, decisive comparisons and exceptional failed evidence. Routine runs stay local. Retain the conservative whole-mission compatibility check.
 
-The coordinator reran all 32 offline tests from `373f357` and checked six historical run directories. For `attack_red_damage`, all five selected deltas matched independent CSV calculations in both the reversed A/B and the same-build A/A. The tool excluded a run with fixture failures, kept two working trees separate and showed that faster rejoining coincided with fewer measured outcomes. See the [launch note](cover_launch.md) for the separate matched-request study.
+**Coordinator checks on `73e71f3`.** All 49 offline tests and the harness self-test passed with both deliveries applied to a scratch checkout. The analyzer detected the crossed legacy files from `653b6343` and `cfcdbefc` and a swapped new CSV. Exporting two opposite A/B runs and two A/A runs reproduced identical text, Markdown and JSON on Python 3.14. Both gameplay PBO hashes matched the movement study. Reused builds kept their source marked unknown.
 
-**Reproduction · files from different runs with the same layout.** In a scratch copy, pairing `report.md` and `plan.json` from `653b6343` with `rows.csv` from `cfcdbefc` passed the structural checks. The analyzer attributed a gain of 7.90 m per soldier to a build whose original `bench_advance/advance_limited/wAdvance` difference was 26.05 m.
-
-Extend [the crossed-files test](../../tools/test_analyze_benchmarks.py) with identical keys and different values. Make the synthetic tables realistic where they currently use `999`. In [the reader](../../tools/benchmark_analysis/artifacts.py), compare the original sides and measured counts with the tables at [the runner's display precision](../../tools/run_tests.py). Exclude a mismatch before filtering and identify the offending field. Test rounding, `na`, sparse lanes and categories. Keep every estimate based on raw rows. Matching rounded tables cannot prove common origin. A future runner manifest with file digests could give stronger evidence.
+**Before integration.** Python 3.11.18 rejected 20 of 26 healthy historical triples accepted on 3.14.10. The same manifested trial values `[0, 0.01, 0.03, 0.06]` rendered as 0.03 versus 0.02. Verify replay both ways and ensure genuine swaps still fail. Check worktree edits during a baseline build, hidden untracked files, the server configuration used by workers and whether Git sees archives named `build` or `releases`.
 
 ## Maintaining this directory
 
