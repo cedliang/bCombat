@@ -140,3 +140,29 @@ Prepare a clean, independently buildable version of the D4, E and H comparison, 
 G6 reached 4/5 ordinary edited opportunities in `ab1-82afe653a9cf` and kept all 36 group outcomes. All 36 settled cases retained their obligations without a new comparison. Both repeats of all nine intrusions in the new probe vetoed the movement. The wider G5 restored some already-private detours but separated the team controls while both members obeyed.
 
 Put G6 on a separate child of the paired-start candidate. Preserve the first build as the direct comparator. Keep the timer and fresh situation in the suppression response, the issue guard in the existing task and command invalidation in the existing watcher. Share the freshness checks between the delayed decision and issue. Recheck current occupancy and reservations excluding the actor's own at renewed issue. Carry no pending evidence beyond issue, veto or locality loss. Add steady HC coverage and retain the previous transfer and command tests. Measure whether three possible recovered shelters on the original panel justify the extra lifecycle.
+
+### Interpreting the implementation pins
+
+The [launcher](../research/probes/cover_policy/run.py) resolves full revisions. [Mounted digests](../research/probes/cover_policy/pins.json) distinguish each mod directory from its addon. Obtain the branch tips under `codex/cover_policy_*`. An earlier constituent can be checked out by its SHA through the named branch. All are relative to `cfe2799` except for the accepted release.
+
+| Arm | Commit | Change isolated by that arm |
+| --- | --- | --- |
+| A / B | `9ad144b` / `cfe2799` | Accepted release and development control |
+| C | `9706c7f` | Aligned self-led AI plan returns to the editable route |
+| D | `5b0e2b6` | Count an anchored local follower currently in cover |
+| D2 | `a29be1b` | Also use the original leader's live claim for a promoted member |
+| D3 / D4 | `7f814b4` / `d62cf54` | Single named relationship and command withdrawal, then the correction for the next-frame native callback |
+| E / H | `0f8765f` / `aae1349` | Pending wait and conditional first native leg separately |
+| DE / DH / DEH | `0d9559e` / `b57290a` / `26ed56a` | Two-way and three-way combinations with the anchored follower |
+| CE / CEH | `0abc759` / `209dfd3` | The broad alternative with each successive launch change |
+| D4EH | `9d78056` | Current peer plus both start changes, before the play branch's nominal leader guard |
+| W | `aa1beea` | No STOP on successful isolated whole-hop arrivals if the original plan still stands |
+| G / G2 | `35692fb` / `c095cd5` | A single opportunity after an edit, then a watch once the plan catches up |
+| G3 / G4 | `c858b1a` / `feb66bd` | Watch through renewed issue, then classify changed and unchanged points |
+| G5 / G6 | `51faf9a` / `0ba5f8f` | Require an intact first order, then require the plan actually to follow the changed objective as well |
+
+### Qualification notes
+
+The unchanged launch panel at `cfe2799` requires refusal when the only follower starts another cover task. On the playable narrow rule that single `duoCover` case must launch unscheduled, reach cover, return without a point replay, make over 10 m progress and match both parents of the untouched control. The other five change-of-relationship refusals and all waypoint, private and player-order controls still apply. The original tests and failures remain in the archive and at the earlier pins.
+
+The new timing test at `178ddad` and `4377b18` initially expected an interrupted leader to be west of X = 1699 two seconds after the two admissions. That assertion failed on the dedicated server and HC. The corrected test logs that checkpoint, requires the precise replacement plan there and then requires both crossing the same coordinate and over 10 m approach from the intervention on that plan within a further 10 seconds. In the first ten dedicated repeats only five passed the original two-second location check. The actors began at X = 1701.19–1701.49. All ten were on the west plan and measured over 10 m of progress 3.555–4.151 s from the replacement. Gameplay PBOs were unchanged in both branches. The [ownership inventory](../command_ownership.md) on the research branch remains the baseline inventory. See the candidate revisions for each change to tests, command documentation and player notes.
