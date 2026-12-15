@@ -131,6 +131,7 @@ bcombat_fnc_evasive_cover = {
 		&& { _evidence isEqualType [] && { _evidence isNotEqualTo [] } };
 	if (!_coverOn && { !_smoke }) exitWith { ["cover off","",true] call _exit };
 	if (_coverOn) then { _unit setVariable ["bcombat_cover_retry", nil]; };
+	_unit setVariable ["bcombat_cover_replan", nil];
 	private _running = ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover";
 	private _contactLeg = _running && { ([_unit, "trigger", ""] call bcombat_fnc_cover_field) == "contact" };
 	if (_running && { !_contactLeg || { !_coverOn } }) exitWith { ["running",["","move"] select _incoming] call _exit };
@@ -289,8 +290,18 @@ bcombat_fnc_cover_dispatch = {
 		&& { [_unit, _priority] call bcombat_fnc_owner_may_act }
 		&& { !([group _unit, _asl] call bcombat_fnc_cover_is_reserved) }
 		&& { !([_asl, _unit] call bcombat_fnc_cover_is_occupied) }) exitWith { "" };
+	// A fresh comparison cannot arm itself again. Only the opening pass
+	// can supply its actual window, with no synthetic event or timer change.
+	private _offer = [];
+	if (_trigger == "incoming fire" && { (_s get "order") == "MOVE" }) then {
+		private _window = _unit getVariable ["bcombat_bullet_last_window", []];
+		if ((_window param [0, -1]) == time && { (_window select 1) == _shooter }) then {
+			private _sight = (_s getOrDefault ["evidence", []]) param [1, []];
+			_offer = [_window, ([_unit, _sight] call bcombat_fnc_smoke_fix) isNotEqualTo []];
+		};
+	};
 	// Reserve now. Only a launched move publishes this original deadline.
-	if !([_unit, "bcombat_fnc_task_move_to_cover", _priority, [_cover, _shooter, _trigger, -1, time + 10]] call bcombat_fnc_task_set) exitWith { "" };
+	if !([_unit, "bcombat_fnc_task_move_to_cover", _priority, [_cover, _shooter, _trigger, -1, time + 10, _offer]] call bcombat_fnc_task_set) exitWith { "" };
 
 	private _ttl = [25, 45] select ((_cover select 2) == 1);
 	[_unit, _cover select 0, _ttl] call bcombat_fnc_cover_blacklist_add;
