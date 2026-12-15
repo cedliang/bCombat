@@ -11,7 +11,7 @@ private _scenarios = [
 	["route_edit", 35, 8, ["edit","replace","advance","type","delete","settled","hold","gain"]],
 	["route_unchanged", 35, 8, ["steady","append","refresh","radius","index","reuse","shape","sibling"]],
 	["route_roles", 35, 6, ["solo","isolated","acting","private","team","sameTeam"]],
-	["route_returns", 35, 7, ["split","pointSplit","join","pointJoin","sameMove","offRoute","duoCover"]],
+	["route_returns", 35, 9, ["split","pointSplit","join","pointJoin","sameMove","offRoute","duoCover","leaderFirst","partnerFirst"]],
 	["route_pending", 35, 8, ["edit","type","delete","team","gain","steady","index","radius"]],
 	["route_shelter", 45, 8, ["steady","append","edit","advance","private","team","gain","solo"]],
 	["return_shelter", 45, 6, ["split","pointSplit","join","pointJoin","sameMove","offRoute"]],
@@ -35,6 +35,7 @@ private _scenarios = [
 			_metrics pushBack ["returnChanged", parseNumber ((_row get "refusal") == "waypoint return changed")];
 			_metrics pushBack ["attachedBefore", parseNumber (_row get "before")];
 			_metrics pushBack ["attachedAfter", parseNumber (_row get "after")];
+			_metrics pushBack ["partnerStarts", if ((_row get "case") in BCT_routeDuos) then { _row get "partnerStarts" } else { "na" }];
 		};
 		_metrics pushBack ["orderChanged", parseNumber ((_row get "refusal") == "new order before launch")];
 		_metrics pushBack ["pendingAfterVeto", parseNumber (!(_row get "started") && { !(_row get "early") })];

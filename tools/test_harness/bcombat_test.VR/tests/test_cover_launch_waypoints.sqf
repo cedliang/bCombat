@@ -26,7 +26,7 @@ bcombat_fnc_cover_launch = {
 };
 private _clear = ["steady","append","refresh","index","radius","reuse","shape","sibling","hopClear","openingClear","cross","near","offRoute"];
 private _edits = ["edit","replace","advance","type","delete","solo","isolated","acting","private","team","gain","hop","opening","fallback","far"];
-private _returns = ["split","pointSplit","join","pointJoin","sameMove"];
+private _returns = ["split","pointSplit","join","pointJoin","sameMove","duoCover"];
 private _results = [_edits + ["settled","hold"] + _clear + _returns] call BCT_routePanel;
 bcombat_fnc_cover_launch = BCT_originalLaunch;
 BCT_originalLaunch = nil;

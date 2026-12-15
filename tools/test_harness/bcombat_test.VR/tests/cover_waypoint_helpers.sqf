@@ -1,6 +1,13 @@
 // Twin groups get the same mission edits. Only one gets a cover request.
 // A later turn distinguishes a live route from continuing to the old point.
 BCT_routeSettled = ["settled","sameTeam","split","pointSplit","join","pointJoin","sameMove","offRoute","duoCover"];
+BCT_routeDuos = ["duoCover","leaderFirst","partnerFirst"];
+
+BCT_routePartner = {
+	params ["_team"];
+	private _ok = [_team select 1,"ordinary","control"] call BCT_submitCoverLaunch;
+	[_ok, "partner accepted a separate cover task"] call BCT_assertTrue;
+};
 
 BCT_routeSetup = {
 	params ["_u", "_team", "_point", "_case"];
@@ -48,19 +55,15 @@ BCT_routeEdit = {
 				case "sameMove": { _actor doMove _point; };
 				case "split"; case "pointSplit"; case "offRoute": { { doStop _x } forEach (_team select [1]); };
 				case "join"; case "pointJoin": { { _x doFollow _actor } forEach (_team select [1]); };
-				case "duoCover": {
-					private _ok = [_team select 1,"ordinary","control"] call BCT_submitCoverLaunch;
-					[_ok, "partner accepted a separate cover task"] call BCT_assertTrue;
-				};
+				case "duoCover": { [_team] call BCT_routePartner; };
+				case "leaderFirst"; case "partnerFirst": {};
 				default { _wp setWaypointPosition [_west, 0]; };
 			};
 		} forEach (_u getVariable "BCT_routePair");
 		_u setVariable ["BCT_editFrame", diag_frameNo];
 	};
-	if (canSuspend && { _case in BCT_routeSettled }) then {
-		sleep 0.2;
-		_u setVariable ["BCT_attachedAfter", count formationMembers _u >= 2];
-	};
+	if (canSuspend && { _case in BCT_routeSettled }) then { sleep 0.2; };
+	_u setVariable ["BCT_attachedAfter", count formationMembers _u >= 2];
 };
 
 BCT_routeClean = {
@@ -128,7 +131,7 @@ BCT_routePanel = {
 		private _case = _x;
 		private _id = _forEachIndex;
 		private _pair = [];
-		private _size = switch (_case) do { case "solo": { 1 }; case "duoCover": { 2 }; default { 3 }; };
+		private _size = if (_case in BCT_routeDuos) then { 2 } else { [3,1] select (_case == "solo") };
 		private _site = if (_bench) then {
 			[850 + 3200 * (_id mod 3), 850 + 3200 * floor (_id / 3), 0]
 		} else {
@@ -217,7 +220,10 @@ BCT_routePanel = {
 			_u setVariable ["BCT_launchCase", [_path, _case, _probe]];
 			_u setVariable ["BCT_attachedBefore", count formationMembers _u >= 2];
 			private _s = [_u, objNull, false, _trigger, 0, bcombat_task_prio_cover] call bcombat_fnc_cover_situation;
+			// The two simultaneous controls impose no sleep or order of execution.
+			if (_case == "partnerFirst") then { { [_x select 1] call BCT_routePartner } forEach _pair; };
 			private _admitted = [_s, [_spot, objNull, 2, createHashMap]] call bcombat_fnc_cover_dispatch;
+			if (_case == "leaderFirst") then { { [_x select 1] call BCT_routePartner } forEach _pair; };
 			[_admitted, "move", _case + " admitted"] call BCT_assertEqual;
 			_requests pushBack [_u, diag_frameNo, _spot, _leg, 0, time];
 		} forEach _pairs;
@@ -249,7 +255,7 @@ BCT_routePanel = {
 					[getForcedSpeed _u, 1.5, "veto preserves speed cap"] call BCT_assertEqual;
 					_u forceSpeed -1;
 				};
-				_u setVariable ["BCT_cleanEarly", [_u, (_cases select _forEachIndex) == "duoCover"] call BCT_routeClean];
+				_u setVariable ["BCT_cleanEarly", [_u, (_cases select _forEachIndex) in BCT_routeDuos] call BCT_routeClean];
 			};
 		} forEach _requests;
 		if (_sampleNow) then { _sampled = true; };
@@ -286,12 +292,14 @@ BCT_routePanel = {
 		private _case = _cases select _forEachIndex;
 		private _pointOrder = _case in BCT_routeKeepsPoint;
 		private _pair = _pairs select _forEachIndex;
-		if (_case == "duoCover") then {
+		private _partnerStarts = 0;
+		if (_case in BCT_routeDuos) then {
 			{
 				private _partner = _x select 1 select 1;
-				[([_partner,"moving"] call BCT_ownerEntries) isNotEqualTo [], "partner moved to cover"] call BCT_assertTrue;
+				if (([_partner,"moving"] call BCT_ownerEntries) isNotEqualTo []) then { _partnerStarts = _partnerStarts + 1; };
 				[[_partner] call BCT_routeClean, "partner released the separate task"] call BCT_assertTrue;
 			} forEach _pair;
+			if (_case == "duoCover") then { [_partnerStarts, 2, "both partners moved to cover"] call BCT_assertEqual; };
 		};
 		private _outcomes = _pair apply {
 			_x params ["_actor", "_team", "_point", "", "_turn", "_from"];
@@ -324,6 +332,7 @@ BCT_routePanel = {
 			["gain", _gain], ["controlGain", _controlGain], ["control", _control], ["obeyed", _ok],
 			["roster", _roster isEqualTo _controlRoster], ["clean", _clean], ["early", _immediate],
 			["before", _u getVariable "BCT_attachedBefore"], ["after", _u getVariable ["BCT_attachedAfter", false]],
+			["partnerStarts", _partnerStarts],
 			["refusal", _veto], ["boundary", _u getVariable ["BCT_boundary", []]], ["scheduled", _issue param [3, false]]
 		];
 	} forEach _requests;
