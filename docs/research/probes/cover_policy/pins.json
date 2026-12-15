@@ -268,6 +268,11 @@
     "f38d68203df2d762c2ffa23c45cdc3317b334689653ca9c63cf63012dac0dc93": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "settled"
+    },
+    "fdd0dac3df6c9de68674c071aa18d5e0c1ddb1699808c2ad1a81bc890ee18d22": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "stock",
+      "source": "fa229cc29378d1bca206b93dd356372e754c02d9"
     }
   }
 }
