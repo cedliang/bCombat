@@ -2,7 +2,7 @@
 
 [Back to the desk](README.md) · 15 December 2026 · Linux dedicated Arma 3 2.22.154089 · v1.26 `9ad144b` versus `23b407c`
 
-**Keep the final order check. Hold `23b407c` for revision.** The candidate checks permission as it issues the first movement. It also changes when the soldier decides how to return to the mission route. That exposed a second way to lose orders.
+**Keep the final order check. Retain `23b407c` as a comparison only.** The candidate checks permission as it issues the first movement. It also changes when the soldier decides how to return to the mission route. That exposed a second way to lose orders.
 
 ## What the research changed
 
@@ -12,15 +12,15 @@ At `23b407c`, [cover_launch](https://github.com/cedliang/bCombat/blob/23b407c/ad
 
 **Design boundary.** A matching point can describe a shared route or a private obligation. An ATTACK can hide another order without a callback. Use positive evidence of conflict to withdraw permission. Keep one utility comparison among eligible alternatives and one executor responsible for issue and cleanup. Preserve P2 formation refresh. Avoid broadening recovery, unconditional follow or a persistent classifier of who issued the order.
 
-## Review of the revision in progress
+## Waypoint revision handoff
 
-**15 December 2026 · Interim branch evidence.** Read `docs/plans/cover_launch_integrity.md` on `codex/cover_launch_revision` and `docs/research/attack_launch.md` on `codex/attack_launch_research`. Recheck the delivered revisions. These are controlled observations, with no human acceptance or estimate of frequency in play.
+**15 December 2026 · Assessment pending a joint decision.** Verified [the delivery](https://github.com/cedliang/bCombat/blob/7bde7bfdfd2d5e95b1862b217be6cb19ce0d8eed/docs/plans/cover_launch_integrity.md#waypoint-revision) on `codex/cover_launch_revision`. The tested code at `3ffd508` is unchanged in `7bde7bf`. All 60 archive files across 15 runs matched their original bytes and indexes. The three analyzer reviews reproduced exactly. The full comparison against `8098148` has 2,923 comparable metrics, 2,770 measured on both sides. Master at `2c6a12f` has the same gameplay and harness as that baseline.
 
-**Can the soldier still respond after yielding?** In `ab1-7346922075b5` (fixture and revised build `1b5a9fc`, two missions), compare the waypoint trials **within the revision**. Both groups were stationary and exposed when the next cue came. At +9 s the controls without a previous request reached shelter 2/2 and released smoke 2/2 in separate scenes. The actors whose earlier starts were refused did neither (0/2 each), despite cleanup and eligibility. At +11.5 s both outcomes returned in fresh cases. Use this fixture with separated smoke sites. Earlier runs could retain smoke from a preceding scene.
+**Keep both checks for now.** Against `23b407c`, the revision kept 64/64 late conflicts from starting, followed 24/24 decisive turns instead of 1/24, and retained all 120 clear detours. Route or point plus roster improved from 178/360 to 352/360. Both missed the eight indistinguishable team replacements. The extra return check against alignment alone cost 128 protected detours in 128 imposed joins and splits, saving 64 obligations. With two independent reactions it declined 5/64 leaders, all cued second. All five stayed exposed. No matched counterfactual establishes whether those five would have reached cover. These panels concentrate the conflicts.
 
-Test charging the long movement cooldown at first issue while preserving the search budget, existing contact adoption, preemption and ATTACK recovery. Review separately before playtest. [Dispatch](../../addons/main/lib/suppression.sqf) and [adoption](../../addons/main/lib/task.sqf) both write `time + 10`. A timestamp alone does not identify its writer.
+**Next proposed comparison.** At nine seconds the earlier refusal prevented 16/16 wall moves and 16/16 smoke releases that untouched controls made. Fresh cases at 11.5 seconds recovered both. Preserve the one-second search cost. Test publishing the original long deadline only at first movement commitment, once through the existing task. Preserve contact adoption, earlier stamps, preemption, locality and the distinct ATTACK retry. No automatic retry or refund by timestamp.
 
-**How much protection does the added refusal cost?** The last follower leaving or first joining can change the planned return while both waypoint and destination stay fixed. In `ab1-9c90c3b0b927` (`1b5a9fc` → `d5fae1d`, fixture `321f305`), the extra check raised later obedience from 20/27 to 27/27 and reduced sustained shelter from 27/27 to 11/27. Three missions deliberately concentrated on formation changes. Inspect two soldiers reacting together separately from imposed changes. Keep orders hard. Check whether a fresh opportunity after a veto can restore protection without reviving the cancelled move.
+Require a second route edit after renewed action. The first refusal may have left a leader alone with a stale point. Also pair a moderate-pressure burst allowing an ordinary response with a repeated refusal and a stable route. Earlier eligibility could displace useful activity with another failed attempt. Count actual response, protection, repeated work and the later turn. Resolve the independent ATTACK comparison before selecting a playtest build. Heavy RED progress against master and LIMITED formation spacing against `23b407c` remain adverse signals in different live comparisons.
 
 ## Checks to retain
 
