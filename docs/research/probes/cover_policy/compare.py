@@ -85,7 +85,7 @@ def load(table):
         row["hasStart"] = float(row["start"]) > 0
         row["mateStart"] = int(float(row["pStart"]) > 0) if row["pStart"] != "na" else ""
         row["bothEarly"] = int(row["early"]) * int(row["pEarly"]) if row["pEarly"] != "na" else ""
-        for field in "selected held shots heldShots displaced cut starts admits decisions searches replayed lost".split():
+        for field in "selected held shots heldShots displaced cut starts admits decisions searches replayed lost conditionalWalk".split():
             row["all_" + field] = sum(int(r[field]) for r in crew)
         if row.get("strict"):
             for field in "still blindStill exposed heldTime visibleTime screen lullMetres".split():
@@ -141,7 +141,7 @@ def describe(table):
             firstShared firstProtected returnAway beforeIssued afterIssued beforeLoan afterLoan
             group20 members20 plans20 laterPlans firstFree endPending endStops stopAfterSelf atProbe hadSmoke hasSmoke membersOK membersStrict followers followersStrict followersOK
             all_selected all_held all_shots all_heldShots all_displaced all_cut all_starts all_admits all_decisions
-            all_searches all_replayed all_lost
+            all_searches all_replayed all_lost all_conditionalWalk
         """
         for k in (fields + """leadOpeningDelay mateOpeningDelay gain least delay screen newAt firstGoal partnerGoal still waitBlind leadLull tGoal
                   waitToEdge avg_still avg_blindStill avg_exposed avg_heldTime avg_visibleTime avg_screen avg_lullMetres avg_lullGain""").split():

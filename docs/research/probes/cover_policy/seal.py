@@ -73,7 +73,8 @@ def validate(root):
     moves = list(table(root, "departures"))
     check(sum(int(x["n"]) for x in cases) == len(crew), "original roster")
     check(sum(int(x["admitted"]) for x in crew) == len(moves), "movement requests")
-    for a, b in (("admits", "admits"), ("cut", "activeCut")):
+    for a, b in (("admits", "admits"), ("cut", "activeCut"), ("conditionalWalk", "conditionalWalk"),
+                 ("wait", "waiting")):
         check(sum(int(x[a]) for x in crew) == sum(int(x[b]) for x in moves), a, "different actor and event totals")
     check(sum(int(r["starts"]) for r in crew) == sum(r["first"] != "na" for r in moves), "first issues")
     check(sum(int(r["strict"] or 0) for r in crew) == sum(r["firstScreen"] != "na" for r in moves), "first screens")
