@@ -3,6 +3,12 @@ CP_window = _window;
 CP_design = (call compile preprocessFileLineNumbers "params.sqf") select 6;
 CP_lanes = [];
 CP_men = [];
+CP_group = CP_case in ["formation","depart"];
+CP_leaders = [];
+private _haltEnabled = bcombat_allow_halt_cover;
+CP_preplaced = CP_case in ["cold","existing","retained"];
+if (CP_case in ["stay","retained"]) then { bcombat_allow_halt_cover = false };
+CP_rows pushBack ["haltEnabled",bcombat_allow_halt_cover];
 CP_walls = [];
 CP_live = false;
 CP_serial = 0;
@@ -31,8 +37,21 @@ CP_wall = {
 {
     _x params ["_name","_model","_point","_pose","_mode","_position","_dir","_tilt","_enemy","_start"];
     private _base = [1150+3050*(_forEachIndex mod 3),1150+3050*floor(_forEachIndex/3),0];
-    private _wall = if (CP_case=="cold") then { [_forEachIndex,ATLToASL _base,_x] call CP_wall } else {objNull};
-    private _u = [west,_base vectorAdd _start] call BCT_spawnUnit;
+    private _wall = if (CP_preplaced) then { [_forEachIndex,ATLToASL _base,_x] call CP_wall } else {objNull};
+    private _u = if (CP_group) then {
+        private _leadPos = _base vectorAdd _start vectorAdd [-5,4,0];
+        private _lead = [west,_leadPos,"B_Soldier_TL_F"] call BCT_spawnUnit;
+        [_lead] call BCB_prepPassive;
+        _lead setDir 0;
+        _lead disableAI "PATH";
+        _lead disableAI "FIREWEAPON";
+        [_lead,_forEachIndex] call BCB_watchTrialUnit;
+        CP_leaders pushBack _lead;
+        CP_men pushBack _lead;
+        (group _lead) createUnit ["B_Soldier_F",_base vectorAdd _start,[],0,"NONE"]
+    } else {
+        [west,_base vectorAdd _start] call BCT_spawnUnit
+    };
     private _e = [east,_base vectorAdd _enemy] call BCT_spawnUnit;
     {
         [_x] call BCB_prepPassive;
@@ -51,10 +70,12 @@ CP_wall = {
 } forEach CP_design;
 { [[_x,8] call BCT_waitUnitInit,"actor init"] call BCT_assertTrue } forEach CP_men;
 
-// Only the cold arm starts with the obstacle. Nobody may fire or move yet.
+// Compare an existing obstacle with an obstacle introduced after acquisition. Nobody may fire or move yet.
 // Hold the clock fixed even when a soldier never makes personal contact.
 sleep 3;
-{ [group (_x select 0)] call bcombat_fnc_group_halt_state } forEach CP_lanes;
+if !(CP_case in ["settle","stay","existing","retained"]) then {
+    { [group (_x select 0)] call bcombat_fnc_group_halt_state } forEach CP_lanes;
+};
 sleep 5;
 isNil {
     CP_zero = time;
@@ -62,7 +83,7 @@ isNil {
         _x params ["_u","_e","_wall","_base","_plan"];
         CP_rows pushBack ["start",_forEachIndex,_plan,_base,[_u,_base] call CP_state,
             [_u,_e,_wall,_base] call CP_view];
-        if (CP_case != "cold") then {
+        if (!CP_preplaced) then {
             _x set [2,[_forEachIndex,_base,_plan] call CP_wall];
         };
     } forEach CP_lanes;
@@ -70,9 +91,14 @@ isNil {
     CP_rows pushBack ["clock",time,diag_frameNo];
     {
         _x params ["_u","_e","_wall","_base","_plan"];
-        if (_plan select 4 != "blue") then {
+        if !((_plan select 4) in ["blue","waitFire"]) then {
             (group _u) setCombatMode "YELLOW";
             _u setUnitCombatMode "YELLOW";
+        };
+        if (CP_group) then {
+            private _lead = CP_leaders select _forEachIndex;
+            _lead setUnitCombatMode "BLUE";
+            [leader group _u==_lead,"wrong initial leader"] call BCT_assertTrue;
         };
         [_forEachIndex,_u,_wall,_base,_plan] call CP_start;
         if (CP_case=="duel") then {
@@ -104,5 +130,6 @@ isNil {
     CP_rows pushBack ["close",time-CP_zero,CP_index,CP_serial];
 };
 bcombat_allow_initiative = _initial;
+bcombat_allow_halt_cover = _haltEnabled;
 [CP_men+CP_walls] call BCT_cleanup;
 true

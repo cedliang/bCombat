@@ -61,6 +61,17 @@ CP_poll = {
     CP_men call BCB_sampleTrialTargets;
     {
         _x params ["_u","_e","_wall","_base"];
+        if (CP_group) then {
+            private _lead = CP_leaders select _forEachIndex;
+            private _slot = formationPosition _u;
+            CP_rows pushBack ["formation",_forEachIndex,_t,getPosASL _lead vectorDiff _base,
+                if (_slot isEqualTo []) then {[]} else {_slot vectorDiff ASLToAGL _base},
+                leader _u==_lead,formLeader _u==_lead,formationLeader _u==_lead,currentCommand _lead,
+                currentWaypoint group _lead,alive _lead,local _lead,vectorMagnitude velocity _lead,
+                (waypointPosition [group _lead,currentWaypoint group _lead]) vectorDiff ASLToAGL _base,
+                ((expectedDestination _lead) select 0) vectorDiff ASLToAGL _base,
+                (expectedDestination _lead) param [1,""]];
+        };
         CP_rows pushBack ["poll",_forEachIndex,_t,[_u,_base] call CP_state,[_u,_e,_wall,_base] call CP_view];
     } forEach CP_lanes;
     CP_rows pushBack ["tick",CP_index,_t,diag_frameNo,1000*(diag_tickTime - _start)];

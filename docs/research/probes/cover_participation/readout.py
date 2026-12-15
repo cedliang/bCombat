@@ -176,6 +176,9 @@ def windows(meta,rows):
     yield "opening",0,min(22,finish)
     if finish>=22:
         yield "late",12,22
+    if meta["params"][1] in ("existing","retained"):
+        yield "encounter",0,62
+        yield "later",22,62
     changes = [s for s in rows if s[0]=="change"]
     if meta["params"][1] in ("lateral","interrupt"):
         after = changes[0][2]
@@ -214,13 +217,14 @@ def subjects(meta,rows):
 
 def main():
     from travel import travel
+    from formation import formation
     from pricing import compare
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("out",type=Path)
     p.add_argument("sources",nargs="+",type=Path)
     args = p.parse_args()
     results, shots, costs, intervals = [],[],[],[]
-    journeys, prices, points = [],[],[]
+    journeys, prices, points, groups = [],[],[],[]
     seen = set()
     for path in sorted(f for root in args.sources for f in ([root] if root.is_file() else root.rglob("*.rpt"))):
         meta,rows = read(path)
@@ -235,6 +239,8 @@ def main():
                           maxGap=max(b-a for a,b in zip(ts,ts[1:])),fixture=meta["fixture"],
                           pbo=meta["build"]["pbo_sha256"]))
         for key,plan,seq,events,actions_ in subjects(meta,rows):
+            if panel in ("formation","depart"):
+                groups.append(formation(key,seq,rows))
             if plan[4] in ("halt","fight","evade"):
                 prices.extend(compare(key,plan,rows))
                 for item in (r for r in rows if r[:2]==["point",key["id"]]):
@@ -251,6 +257,7 @@ def main():
     require(costs,"no complete input missions")
     args.out.mkdir(parents=True,exist_ok=False)
     write(args.out,"travel",journeys)
+    write(args.out,"formation",groups)
     write(args.out,"prices",prices)
     write(args.out,"points",points)
     for name,table in (("subjects",results),("shots",shots),("missions",costs),("gaps",intervals)):

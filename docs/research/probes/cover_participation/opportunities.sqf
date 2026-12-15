@@ -49,7 +49,7 @@ if (CP_case=="precision") then {
 CP_start = {
     params ["_id","_u","_wall","_base","_plan"];
     _plan params ["","","_point","","_mode"];
-    if (_mode in ["walk","stop","admit","halt","fight","evade","free"]) then { _u enableAI "PATH" };
+    if (_mode in ["walk","stop","admit","halt","fight","evade","free","waitFire"]) then { _u enableAI "PATH" };
     if (_mode in ["halt","fight","evade"]) exitWith { _this call CP_select };
     if (_mode=="stop") then { doStop _u };
     if (_mode=="walk") then { _u doMove (ASLToAGL (_base vectorAdd _point)) };
@@ -72,6 +72,11 @@ if (CP_case=="interrupt") then { CP_agenda = [[12,"adjust"],[13.5,"order"],[18,"
 if (CP_case in ["vertical","quiet"]) then {
     CP_agenda = [[22,"closed"],[29,"reopen"],[38,"gone"],[43,"order"]];
     CP_shutters = [];
+};
+if (CP_case=="formation") then { CP_agenda = [[22,"gone"],[26,"depart"]] };
+if (CP_case=="depart") then { CP_agenda = [[18,"depart"],[22,"gone"]] };
+if (CP_case in ["existing","retained"]) then {
+    CP_agenda = [[62,"gone"],[68,"order"]];
 };
 CP_changes = {
     params ["_t"];
@@ -101,6 +106,15 @@ CP_changes = {
             case "gone": {
                 CP_men = CP_men - [_e];
                 deleteVehicle _e;
+            };
+            case "depart": {
+                private _lead = CP_leaders select _forEachIndex;
+                private _goal = [((_plan select 9) select 0)-5,-42,0];
+                if (_plan select 4=="wait") then { _u enableAI "PATH" };
+                _lead enableAI "PATH";
+                private _wp = (group _lead) addWaypoint [ASLToAGL (_base vectorAdd _goal),0];
+                _wp setWaypointType "MOVE";
+                CP_rows pushBack ["waypoint",_forEachIndex,_t,_goal,_wp select 1];
             };
             case "order": {
                 if (_plan select 4 != "pin") then {

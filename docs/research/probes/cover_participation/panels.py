@@ -13,6 +13,7 @@ PROBES = ("pricing","profile","select","posture","negative","angle","sand","natu
 PANELS.update(pricing=8,profile=8,select=22,posture=22,negative=22,angle=8,sand=8)
 PANELS.update(natural=22,cost=22)
 PANELS.update(pose_design.PANELS)
+PANELS.update(formation=66,depart=66,settle=60,stay=60,existing=88,retained=88,alignment=22)
 PANELS.update(lateral=48,interrupt=38,vertical=60,quiet=60)
 
 
@@ -58,6 +59,23 @@ def schedule(panel, rotation):
         rows = pair("pin") + [lane("repeat",CONCRETE,(2.65,-1.38)),
                               lane("blue",CONCRETE,(2.65,-1.38),mode="blue"),
                               rise("middle",.8),rise("lip",0,pose="UP")]
+    elif panel in ("formation","depart"):
+        rows = pair("admit") + [lane("noDetour",CONCRETE,(2.15,-6.38),mode="wait"),
+                                lane("open","",(2.15,-6.38),mode="wait")]
+        for row in rows[:4]:
+            row[9] = [2.15,-6.38,0] if row[1]==CONCRETE else [.2,-6.8,0]
+    elif panel=="alignment":
+        rows = [lane(f"start{i}",CONCRETE,(2.65,-1.38),start=(i/100,-6.38),mode="admit")
+                for i in (165,215,235,255,265,275,295,315)]
+    elif panel in ("settle","stay","existing","retained"):
+        stone = "Land_Stone_8m_F"
+        rows = []
+        for x, side in ((1,"east"),(-1,"west")):
+            for name,point in (("near",(x*1.8,-6.35)),("far",(x*1.8,-8)),("open",(x*6,-2.65))):
+                rows.append(lane(name+side,stone,point,mode="waitFire"))
+        rows += [lane("active",CONCRETE,(2.83,-6.35),mode="free"),
+                 lane("lip",HESCO,(.8,-6.35),pose="UP",mode="free",tilt=12,wall=(0,0,.06)),
+                 lane("fixed",CONCRETE,(2.83,-6.35),mode="pin")]
     elif panel in ("lateral","interrupt"):
         rows = []
         for name,x,mode in (("blind",2.30,"admit"),("right",2.30,"admit"),("edge",2.65,"admit"),
@@ -133,7 +151,7 @@ def schedule(panel, rotation):
         rows.append(lane("open","",(2.65,-1.38),start=(2.15,-6.38),mode="walk"))
     else:
         raise ValueError(panel)
-    if len(rows)<9:
+    if len(rows)<9 and panel not in ("formation","depart"):
         rows.append(lane("open","",(0,-3.7),pose="UP" if panel in ("opening","slope","face") else "MIDDLE"))
     if rotation%2==0:
         rows.reverse()

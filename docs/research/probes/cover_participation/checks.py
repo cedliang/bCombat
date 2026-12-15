@@ -64,13 +64,18 @@ def validate_panel(meta, rows):
     close, = (r for r in rows if r[0]=="close")
     require(rows[-1]==close and window<=close[1]<window+1,"window")
     changes = [r for r in rows if r[0]=="change"]
-    if panel in ("walk","arrival","loose","redirect","precision","duel","lateral","interrupt","vertical","quiet"):
+    if panel in ("settle","stay","existing","retained","formation","depart"):
+        require([s for s in rows if s[0]=="haltEnabled"]==[["haltEnabled",panel not in ("stay","retained")]],
+                "Halt setting")
+    if panel in ("formation","depart","settle","stay","existing","retained","walk","arrival","loose","redirect","precision","duel","lateral","interrupt","vertical","quiet"):
         agenda = {"duel":[("lull",14),("away",22),("back",29),("gone",38)],
                   "redirect":[("away",22),("back",29),("order",34),("gone",38)]}
         agenda.update(lateral=[("adjust",12),("return",18),("gone",26),("order",32)],
                       interrupt=[("adjust",12),("order",13.5),("gone",18)])
         for name in ("vertical","quiet"):
             agenda[name] = [("closed",22),("reopen",29),("gone",38),("order",43)]
+        agenda.update(formation=[("gone",22),("depart",26)],depart=[("depart",18),("gone",22)],
+                      existing=[("gone",62),("order",68)],retained=[("gone",62),("order",68)])
         expected = agenda.get(panel,[("away",22),("back",29),("gone",38),("order",43)])
         require([(s[1],s[3]) for s in changes]==expected and all(0<=s[2]-s[3]<.4 for s in changes),
                 "wrong changes")
