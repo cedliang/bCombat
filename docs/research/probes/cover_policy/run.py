@@ -53,6 +53,7 @@ PINS = {
     "NoWait": "fcee07423d11838d6fb5173c0187d32b0ec30185",
     "OrdinaryHop": "6b3029eb4863066b761f9192d8def257ecd14f33",
     "Link": "506f5713c6daabee4929a70baaf34a8e8e210576",
+    "Linked": "58118df331e2a1ccefaf7f7e8856fae1c2974757",
 }
 PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
 
