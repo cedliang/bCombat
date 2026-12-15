@@ -20,7 +20,10 @@ from records import expected_engine
 # Scene-specific overlays keep the digest stable when unrelated panels change.
 SCENES = {
     "inventory": (),
+    "peers": ("common", "peer", "manual"),
+    "remote": ("common", "peer", "repnode", "manual"),
     "orders": ("common",),
+    "cost": ("common",),
     "twins": ("common",),
     "boundary": ("common",),
     "masked": ("common", "fight"),
@@ -39,6 +42,9 @@ def overlays(params):
     _, case, *_ = params
     case = {"unwind": "hidden", "prior": "hidden", "march": "travel", "still": "travel"}.get(case, case)
     files = {f"{s}.sqf": (HERE / f"{s}.sqf").read_bytes() for s in (case, *SCENES[params[1]])}
+    if case in {"peers", "remote"}:
+        files[case + ".sqf"] = (HERE / "transport.sqf").read_bytes() + b"\n" + files[case + ".sqf"]
+        files["node.sqf"] = (HERE.parent / "events/node.sqf").read_bytes()
     if case in {"boundary", "masked"}:
         helper = "tools/test_harness/bcombat_test.VR/tests/cover_launch_helpers.sqf"
         files["branch.sqf"] = harness._git("show", BUILDS["guard"] + ":" + helper).encode()
@@ -62,7 +68,7 @@ def run_one(path, case, arm, cycle, light, volume):
     if path.exists():
         raise FileExistsError(path)
     native = arm == "native"
-    hc = case == "peers"
+    hc = case in {"peers", "remote"}
     params = ["native" if native else "detail", case, int(light), cycle, hc]
     files = overlays(params)
     digest = sha256()
@@ -107,6 +113,12 @@ def run_one(path, case, arm, cycle, light, volume):
     print(f"{len(rows)} rows, elapsed {result.elapsed:.2f}s", flush=True)
 
 
+def sources():
+    # One invocation may span several missions. Fail before packaging an edited fixture.
+    paths = [Path(__file__), *sorted(HERE.glob("*.sqf"))]
+    return {p.name: sha256(p.read_bytes()).digest() for p in paths}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
@@ -121,13 +133,13 @@ def main():
         parser.error("Use the native arm alone for lend")
     if args.light and not set(args.scenes) <= {"march", "still"}:
         parser.error("Light observation is available for march and still only")
-    if "native" in args.arms and set(args.scenes) & {"march", "still", "boundary", "masked"}:
+    if "native" in args.arms and set(args.scenes) & {"march", "still", "boundary", "masked", "cost"}:
         parser.error("These tasks need a loaded addon. Select --arms base guard")
     if not (1 <= args.repeat <= 50 and 1 <= args.start <= 100):
         parser.error("Invalid batch size or starting index")
     if not args.volume.replace("_", "").replace("-", "").isalnum() or not args.volume[0].isalnum():
         parser.error("Expected a named Docker volume")
-    fixed = ["addons", "tools", *(f"docs/research/probes/{name}" for name in ("run.py", "records.py", "server.sqf"))]
+    fixed = ["addons", "tools", *(f"docs/research/probes/{name}" for name in ("run.py", "records.py", "server.sqf", "events/node.sqf"))]
     if harness._git("diff", "--name-only", BASE, "--", *fixed) or harness._git(
             "ls-files", "--others", "--exclude-standard", "--", *fixed):
         parser.error("Release runtime, harness or shared probe helper drift")
@@ -135,10 +147,13 @@ def main():
     if not harness.docker_volume_exists(args.volume):
         parser.error("Missing seeded volume")
     args.directory.mkdir(parents=True, exist_ok=True)
+    initial = sources()
     for cycle in range(args.start, args.start + args.repeat):
         for case in args.scenes:
             for arm in (args.arms if cycle % 2 else reversed(args.arms)):
                 path = args.directory / f"{case}-{arm}-{cycle:02d}{'-light' if args.light else ''}.rpt"
+                if sources() != initial:
+                    parser.error("Probe changed during batch. Use a fresh invocation")
                 run_one(path, case, arm, cycle, args.light, args.volume)
 
 

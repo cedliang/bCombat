@@ -4,9 +4,11 @@ from collections import Counter, defaultdict
 import csv
 import math
 from pathlib import Path
+from statistics import median
 import sys
 
 from evidence import read
+from peers import paired, peer_summary, replicas, replica_summary
 from attack import ATTACK, masked, hidden, travel, attack_summary
 
 
@@ -25,6 +27,7 @@ def match(state, goal):
 
 class Mission:
     def __init__(self, path):
+        self.path = path
         self.meta, rows = read(path)
         self.case = self.meta["params"][1]
         self.light, self.cycle = self.meta["params"][2:4]
@@ -93,6 +96,15 @@ def orders(m):
                    lock=not all(p[17][:2]) or p[16] == 0 or p[5])
 
 
+def transitions(before, after, role):
+    # Shadow-only stale-request checks. A relationship changed. No attribution to a player or script.
+    owned = before[:2] == ["MOVE", "LEADER PLANNED"] and before[8:10] == [role, role]
+    attached = owned and after[0] in ("", "JOIN", "MOVE") and after[8] == after[9] and after[8] not in (-1, role)
+    lost = (owned and len(before[10]) > 1 and after[0] == "MOVE" and len(after[10]) == 1 and
+            after[8:10] == [role, role])
+    return dict(attached=attached, lostMembers=lost)
+
+
 def route_rules(role, time, state, wp, events):
     # No names, sites, intervention markers, desired goals or future samples in the predictors.
     aligned = wp[2] == "MOVE" and match(state, wp[3])
@@ -129,6 +141,7 @@ def twins(m):
         yield dict(key=k, role=role, size=n, score=scores, observed=outcome, **pred, cmd=s[0], mode=s[1],
                    nMembers=len(s[10]), issueMode=z["post"][2][1], preWP=wp[0], endWP=z["end"][3][0],
                    endCount=z["end"][3][1], atEdit=match(z["edit"][2], goal), dx=round(dx, 2), dy=round(dy, 2),
+                   **transitions(z["pre"][2], s, role),
                    transitions=" ".join(e[3] for e in ev), extra=" ".join(e[0] for e in m.events[k]
                    if e[0] != "CommandChanged"), paths=len(m.paths[k]),
                    lastOccupied=round(t-events[-1][1], 3) if events else -1)
@@ -148,7 +161,7 @@ def boundary(m):
         dx = [v[3][18][0]-pos[0] for v in m.samples[k]]
         final = z["end"][2]
         yield dict(key=k, role=role, distance=distance, action=action, probe=seen[1], immediate=z["immediate"][2][0],
-                   resume=a[0], mode=a[1], same=a[:3] == z["pre"][2][:3], beforeCheck=seen[2],
+                   **transitions(z["pre"][2], a, role), resume=a[0], mode=a[1], same=a[:3] == z["pre"][2][:3], beforeCheck=seen[2],
                    method=started[0][4] if started else "-", began=int(bool(started)), veto=reason[0] if reason else "",
                    peak=round(max(dx), 2), east=round(dx[-1], 2), final=final[0], owns=owns, task=task, stance=stance,
                    west=dx[-1] < -3 and max(dx) < 1, holds=final[0] == "STOP" and max(map(abs, dx)) < 1)
@@ -183,6 +196,7 @@ def lend(m):
         key = case, action
         require(key not in lanes, "duplicate arm")
         lanes[key] = dict(key=k, case=case, action=action, role=role, observed=result, cmd=start[0], plan=start[1],
+                          **transitions(start, before, role),
                           immediate=dist(z["issue"][2][2], spot) < 0.1, completion=any(x[3][20] for x in window),
                           initialParent=start[8], parentAtEdit=before[8], finalParent=end[8], visit=best<=2.2,
                           closest=round(best, 2), beforeEdit=before[0], final=end[0], dx=round(x, 2), dy=round(y, 2))
@@ -230,6 +244,7 @@ def restore(m):
         key = case, action
         require(key not in lanes, "duplicate mechanism")
         lanes[key] = dict(key=k, case=case, action=action, role=role, size=size, **pred, observed=outcome,
+                          **transitions(z["route"][2], start, role),
                           close=round(touch, 2), held=k in holds, routeFlag=h[2] if h else "-",
                           moving=any(e[2] == "moving" for e in owner), loggedHold=any(e[2] == "holding" for e in owner),
                           method=release[0][4] if release else "-", reason=release[0][5] if release else "-",
@@ -243,6 +258,17 @@ def restore(m):
         ref = lanes[case, "control"]
         yield dict(**r, control=ref["observed"], equal=r["observed"] == ref["observed"] != "unknown",
                    spreadDelta=round(r["spread"] - ref["spread"], 2))
+
+
+def costs(m):
+    keys = {"empty", "command", "dirty", "plan", "snapshot", "relationship", "roster", "wide"}
+    seen = set()
+    for name, trial, n, count, seconds, frame, fps in m.by["cost"]:
+        expect = 1024 if name == "wide" else (4096 if name in {"relationship", "snapshot", "roster"} else 8192)
+        require(count == expect and n in (4, 6) and seconds >= 0 and (name, trial) not in seen, "invalid timing")
+        seen.add((name, trial))
+        yield dict(key=name, trial=trial, size=n, frame=frame, fps=fps, micros=round(seconds*1e6/count, 3))
+    require(seen == {(k, i) for k in keys for i in range(8)}, "missing timing")
 
 
 def inventory(m):
@@ -268,18 +294,28 @@ def calibration(m):
                        travel=round(max(s[4] for s in samples) - samples[0][4], 2))
 
 
-ANALYZE = {"lend": lend, "masked": masked, "restore": restore, "inventory": inventory, "calibrate": calibration, "orders": orders, "twins": twins, "boundary": boundary, "prior": hidden, "unwind": hidden,
+ANALYZE = {"remote": replicas, "cost": costs, "peers": paired, "lend": lend, "masked": masked, "restore": restore, "inventory": inventory, "calibrate": calibration, "orders": orders, "twins": twins, "boundary": boundary, "prior": hidden, "unwind": hidden,
            "hidden": hidden, "still": travel, "march": travel}
 
 
 def describe(case, rows):
     if case in ("hidden", "unwind", "prior", "march", "still"):
         return attack_summary(case, rows)
+    if case == "cost":
+        for key in sorted({r["key"] for r in rows}):
+            print(key, "median us per call, including loop",
+                  {n: median(r["micros"] for r in rows if r["key"] == key and r["size"] == n)
+                   for n in sorted({r["size"] for r in rows})})
+    elif case == "remote":
+        return replica_summary(rows)
+    elif case == "peers":
+        return peer_summary(rows)
     if case == "lend":
         print("method, visited, matched", counts(rows, "action", "visit", "equal"))
         print("both", counts([r for r in rows if r["visit"] and r["equal"]], "case", "action"))
     elif case == "masked":
-        print("all", counts(rows, "valid", "stable", "commands"))
+        print("valid, ATTACK, cover, assigned, targeting, labels", counts(rows, "valid", "stable", "cover",
+              "assigned", "targeting", "commands"))
         print("action, offer, method, west plan", counts([r for r in rows if r["valid"] and r["stable"]],
                                                         "action", "cover", "launch", "west"))
     elif case == "restore":

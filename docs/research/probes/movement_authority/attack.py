@@ -71,14 +71,16 @@ def masked(m):
         require(s[0] in ATTACK and enemy in s[14:16] and z["end"][0] - t > 24, "launch setup")
         inserted = all(phase in z for phase in ("insert", "immediate", "resume"))
         valid = inserted and (not cover or (admitted and bool(seen) and seen[0]))
-        stable = same = False
+        stable = same = assigned = targeting = False
         labels = "-"
         if inserted:
             when, start, before = z["insert"][:3]
             now, stop, after = z["resume"][:3]
             require(z["immediate"][1] == start and now - when >= 0.19 and now < z["withdraw"][0],
                     "insert timing")
-            stable = all(x[0] in ATTACK and enemy in x[14:16] for x in (before, after))
+            stable = all(x[0] in ATTACK for x in (before, after))
+            assigned = all(enemy in x[14:16] for x in (before, after))
+            targeting = all(all(x[17][4:]) for x in (before, after))
             same = before[:3] == after[:3]
             labels = " ".join(e[3] for e in m.commands(k, start, stop))
         owner = [x for x, in m.owners[k] if x[1] == "cover" and x[0] >= t]
@@ -89,7 +91,7 @@ def masked(m):
         west = any(s[0:2] == ["MOVE", "LEADER PLANNED"] and dist(s[2], goal) < 0.1 for s in states)
         end = z["end"][2]
         yield dict(key=k, role=j, misses=len(missing), action=act, cover=cover, valid=valid, stable=stable, same=same,
-                   commands=labels, accepted=admitted, launch=launches[0][4] if launches else "-",
+                   assigned=assigned, targeting=targeting, commands=labels, accepted=admitted, launch=launches[0][4] if launches else "-",
                    peak=round(max(x[18][0]-pos[0] for x in states), 2), west=west, gain=round(pos[0]-end[18][0], 2),
                    final=end[0], claim=owns, verdict=" ".join(e[2] for e in owner))
 

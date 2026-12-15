@@ -15,4 +15,4 @@ python3 "$P/summarize.py" --csv "$D"/twins-*.rpt
 python3 docs/research/probes/records.py "$D"/*.rpt
 ```
 
-Run in Bash or Zsh. The shared diagnostics command is for message review only. Use the local reader for loaded build verification. Extra panels are under calibration.
+Run in Bash or Zsh. The shared diagnostics command is for message review only. Use the local reader for loaded build verification. See [the short human playtest](manual.md) for the separate client and Zeus diagnostic. The other automated panels include `restore`, `lend`, `calibrate`, `prior`, `hidden`, `unwind`, `masked`, `peers` and `remote`. The audit reader recomputes the overlay digest for every mission. Use `python3 "$P/audit.py" --challenge "$D"/*.rpt` on the same checkout.

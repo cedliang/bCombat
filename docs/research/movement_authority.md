@@ -41,10 +41,12 @@ Use the release harness, generated mission overlays and one fresh server per con
 
 **Concealment.** In two native trials of Stop before ATTACK, all six subsequent direct or radio Moves emerged on target withdrawal. Zero of those six produced a group command event in the preceding three seconds of observation. Test matching conditions at the scheduled launch probe with both builds and compare with no cover task. Preserve negative controls where a different starting order never reappeared.
 
+**Locality.** Four fresh server + HC round trips. The waypoint leader took the next edit on all eight transfers. In the same groups the private Move and Stop both disappeared eight times each. The server-only controls kept both. A private tracking value from the original owner surfaced again on reacquisition. In four more missions 64 direct or radio orders issued on replicas gave callbacks on the issuer and none on the owner. Requested coordinates were nevertheless visible in 15/16 remote Moves on idle actors at the first check. See the [human check](probes/movement_authority/manual.md) for ordinary squad and Zeus orders.
+
 ## Implications
 
 Keep the launch gap, the release of hidden orders and the unexplained post-launch ATTACK losses as separate questions.
 
 ## Resume
 
-Run the [isolated controls](probes/movement_authority/README.md) with the committed helper versions. Order, route, boundary and return summaries verified. Next evaluate lower-level travel, hidden replacements at launch, active ATTACK travel and ownership transfer. No registry or production edits.
+Run the [isolated controls](probes/movement_authority/README.md) with the committed helper versions. Order, route, return, hidden launch, server and HC evidence checked. One failed HC repeat during fixture extraction was rejected and rerun with matching overlays. Next finish active ATTACK travel, observation cost and the synthesis. No registry or production edits.
