@@ -315,6 +315,8 @@ def episode(key, r, team, tables):
         # that subject. In the edit challenges a second change, deletion etc.
         # can leave no simple goal for the interval, so retain distance only.
         pre_goal = None if key["scenario"] in ("revision", "restriction", "rivals", "recheck") else north
+        if key["bench"] == "bench_anchor":
+            pre_goal, _ = one(team[0], "anchorGoal")[1]
         if keep and (i == individual or not separate):
             pre_goal = point
         actor = history(journal, who, old, start, focus, edit, before[i], goals, all_last, pre_goal,
@@ -396,7 +398,7 @@ def episode(key, r, team, tables):
               int(r["bothOK"]) == int(bool(p and u["strict"] and p["strict"] and group)), key, "member totals")
         if "atProbe" in u:
             result.update(atProbe=u["atProbe"], replacedAt=u["replacedAt"])
-        if key["bench"] == "bench_pending":
+        if key["bench"] in ("bench_pending", "bench_anchor"):
             # Use ordering in one actor's journal within a frame. A MOVE
             # message has no subject, even when the assignment is known.
             def pos(kind):
@@ -405,6 +407,10 @@ def episode(key, r, team, tables):
             end, = pos("afterOrder")
             check(begin < end and seq[begin][1] == seq[end][1], key, "assignment frame")
             trigger, (lead, mate) = seq[begin][3]
+            at_order = one(seq, "replace")[1][2]
+            result.update(partnerAtInput=at_order[1][0], partnerAway=int(at_order[1][1:3] == [1, 1]),
+                          partnerSelf=int("doFollow self" in p["releases"]),
+                          partnerFollow=int("doFollow anchor" in p["releases"]))
             next_claim = next((j for j in pos("claim") if j > begin), len(seq))
             command = [j for j in pos("command") if begin < j and seq[j][3][0] == "MOVE"]
             result.update(inputOnLeader=int(trigger == 0 and u["atProbe"]),

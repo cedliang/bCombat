@@ -58,7 +58,7 @@ PINS = {
     "Notice": "b757e465a7d50346ae25fab427b16bdf6c706dd9",
     "Self": "d17d696c23ba5cd8c8cf965e88c48b4d519e312a",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
 
 
 def historical(name):
@@ -117,9 +117,17 @@ def wire(panel, mission):
             edited, observer = instrument(historical("bench_return.sqf").decode(), text, watch.read_text())
             script.write_text(edited)
             watch.write_text(observer)
-        if panel == "pending":
+        if panel in {"pending", "anchor"}:
             extra = (HERE / "edges.sqf").read_text() + (HERE / "pending.sqf").read_text()
-            script.write_text(source[:start] + PENDING + source[stop:])
+            catalog, present = PENDING, source[stop:]
+            if panel == "anchor":
+                catalog = ANCHOR
+                present = present.replace('_name != "walking"', '!(_name in ["out","late"])')
+                goal = '[_u,"afterOrder"'
+                if extra.count(goal) != 1:
+                    raise ValueError(goal)
+                extra = extra.replace(goal, (HERE / "anchor.sqf").read_text() + goal)
+            script.write_text(source[:start] + catalog + present)
             for old, new in (
                 ('call CR_watch;', 'call CR_watch;\n' + extra),
                 ('if (_name == "delayed") then {', '''private _actor = [_u,_p] select (_name in ["pending","partnerOnly"]);
@@ -136,6 +144,16 @@ def wire(panel, mission):
                 if text.count(old) != 1:
                     raise ValueError(old)
                 text = text.replace(old, new)
+            if panel == "anchor":
+                for old, new in (
+                    ('_actor setVariable ["BCT_launchCase",["ordinary",_role,CP_orderProbe]];',
+                     'if (_name in ["pending","settle"]) then { _actor setVariable ["BCT_launchCase",["ordinary",_role,CP_orderProbe]]; };'),
+                    ('_name != "partnerOnly"', '!(_name in ["out","late"])'),
+                    ('_elapsed >= 0.7', '_elapsed >= (switch (_name) do { case "out": {1.3}; case "late": {4.5}; default {0.7} })'),
+                ):
+                    if text.count(old) != 1:
+                        raise ValueError(old)
+                    text = text.replace(old, new)
             field.write_text(text)
         if panel == "exchange":
             extra = (HERE / "edges.sqf").read_text() + (HERE / "exchange.sqf").read_text()
@@ -256,7 +274,7 @@ def wire(panel, mission):
 
 
 ALTIS = {"streets", "town"}
-ONE_SCENARIO = {"pending", "exchange", "returning", "later", "regroup", "rejoined", "signals", "light"}
+ONE_SCENARIO = {"anchor", "pending", "exchange", "returning", "later", "regroup", "rejoined", "signals", "light"}
 
 
 def independent_servers(scenarios, repeat, jobs, boot_width=None, boot_seconds=0):
@@ -304,6 +322,13 @@ FIELD = '''private _scenarios = [
 ];
 '''
 
+ANCHOR = '''private _scenarios = [
+    ["pending", 62, 9, ["steady","refresh","route","advance","replace","index","personal","offset","team"]],
+    ["settle", 62, 9, ["steady","refresh","route","advance","replace","index","personal","offset","team"]],
+    ["out", 62, 9, ["steady","refresh","route","advance","replace","index","personal","offset","team"]],
+    ["late", 62, 9, ["steady","refresh","route","advance","replace","index","personal","offset","team"]]
+];
+'''
 PENDING = '''private _scenarios = [
     ["pending", 62, 9, ["steady","personal","personal","team","offset","steady","personal","team","offset"]],
     ["immediate", 62, 9, ["steady","personal","personal","team","offset","steady","personal","team","offset"]],

@@ -22,8 +22,10 @@ def slices(r, s):
             yield "same-opening"
     if scene == "delayed":
         yield "short" if r["role"] == "brief" else "timeout" if r["role"] == "long" else "intervention"
-    if r["bench"] == "bench_pending":
+    if r["bench"] in ("bench_pending", "bench_anchor"):
         yield "role-" + r["role"]
+        if r["mateHeld"] == s["mateHeld"] == "1":
+            yield "partner-claimed-" + r["role"]
         if r["atProbe"] == s["atProbe"] == "1":
             yield "at-probe-" + r["role"]
             if r["leadPending"] == s["leadPending"] == "1":
@@ -155,7 +157,7 @@ def describe(table):
             newDecision focusStart latestHold acting mateOK reached bothReached firstReturn secondAlone anchored
             actualReturn withPartner earlierAnchor earlierShared samePartnerClaim partnerEvidence heldAcross
             split absentAtOrder apartBeforeJoin presentAfterJoin namedWhileGone namedOnRejoin issueWhileAlone
-            inputOnLeader leadPending matePending leadHeld mateHeld mateNamed mateSuspended bothPending
+            partnerAway partnerSelf partnerFollow inputOnLeader leadPending matePending leadHeld mateHeld mateNamed mateSuspended bothPending
             claimAfter sharedAfter immediateMove moveBeforeClaim
             nextProtectedOrder allThree namedAtReturn namedAtChoice returnPending choicePending movesBetween afterInputMoves
             firstShared firstProtected returnAway beforeIssued afterIssued beforeLoan afterLoan

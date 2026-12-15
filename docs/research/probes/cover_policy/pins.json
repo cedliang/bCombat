@@ -268,6 +268,10 @@
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "returning"
     },
+    "b2a0b4040d02586d730b188c5b4f09faf5243eebbb39df38d37a08b537fd1a6c": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "anchor"
+    },
     "b7a962d01c2aab061dc4fcc92f67fc486e2f6a453f2195279abdc55efdd6eabf": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "closing"
