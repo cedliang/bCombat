@@ -1,6 +1,6 @@
 """Keep historical bundles apart from fresh runs and score the original shelter lanes."""
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 import csv
 import json
 from pathlib import Path
@@ -11,6 +11,7 @@ from read import dump
 
 POINT = {"pointSplit", "pointJoin", "sameMove", "offRoute", "private", "team", "gain"}
 SHELTER = {"route_shelter", "return_shelter"}
+HISTORY = ("lost only", "lost with order gain", "screen on both", "neither screened")
 
 
 def original(folder):
@@ -29,6 +30,31 @@ def original(folder):
                     yield dict(raw, run=path.name, side=side, build=labels[side], pair=labels["base"] + "-" + labels["head"])
 
 
+def annotate(rows):
+    """Fix the original loss cohorts once, independent of every later run."""
+    source = [r for r in rows if r["source"] == "launch" and r["pair"] == "A-B"]
+    by_case = {(r["case"], r["build"]): r for r in source}
+    check(len(by_case) == len(source) == 34, "expected distinct historical actors")
+    outcomes = {}
+    for case in sorted({r["case"] for r in source}):
+        a, b = by_case[case, "A"], by_case[case, "B"]
+        check(b["obeyed"] == "1" and a["scenario"] == b["scenario"], case, "historical duty")
+        if a["shelter"] == "1" and b["shelter"] == "0":
+            cohort = HISTORY[int(a["obeyed"] == "0")]
+        else:
+            check(a["shelter"] == b["shelter"] and a["obeyed"] == "1", case, "unexpected outcome")
+            cohort = HISTORY[2 if b["shelter"] == "1" else 3]
+        why = "alignment" if b["alignment"] == "1" else "return" if b.get("returnChanged") == "1" else ""
+        check(bool(why) == (b["started"] == "0"), case, "historic veto")
+        outcomes[case] = (cohort, why)
+    check(Counter(c for c, _ in outcomes.values()) == dict(zip(HISTORY, (5, 6, 5, 1))), "historic loss groups")
+    check(Counter(w for _, w in outcomes.values()) == {"alignment": 6, "return": 6, "": 5}, "historic causes")
+    for r in rows:
+        r["history"], r["originalVeto"] = outcomes[r["case"]]
+        r["issued"] = int(r["first"] in ("walk", "hop"))
+        r["protectedOrder"] = int(r["obeyed"] == r["shelter"] == "1")
+
+
 def compact(rows):
     groups = defaultdict(list)
     for r in rows:
@@ -40,14 +66,16 @@ def compact(rows):
         base = dict(zip(["source", "run", "rep", "pair", "side", "build"], mode))
         cases = {r["case"] for r in sample}
         check(len(cases) == len(sample), mode, "duplicate shelter case")
-        for subset, lanes in [("all", sample), ("point", [r for r in sample if r["case"] in POINT]),
-                              ("route", [r for r in sample if r["case"] not in POINT])]:
+        cuts = [("all", sample), ("point", [r for r in sample if r["case"] in POINT]),
+                ("route", [r for r in sample if r["case"] not in POINT])]
+        cuts.extend((k, [r for r in sample if r["history"] == k]) for k in HISTORY)
+        for subset, lanes in cuts:
             if not lanes:
                 continue
             info = dict(**base, subset=subset, n=len(lanes), complete=int(len(sample) == 17),
                         selected=sum(r["choice"] == "cover" for r in lanes),
-                        calls=sum(r["first"] in ("walk", "hop") for r in lanes),
-                        joint=sum(r["obeyed"] == r["shelter"] == "1" for r in lanes),
+                        calls=sum(r["issued"] for r in lanes),
+                        joint=sum(r["protectedOrder"] for r in lanes),
                         screen=round(statistics.fmean(float(r["screenTime"]) for r in lanes), 3))
             for field in ("open admitted probe started shelter alignment returnChanged travelFree afterRelease obeyed "
                           "partnerOpen partnerAdmitted partnerShelter partnerFree").split():
@@ -75,6 +103,7 @@ def main():
         row = {k: v for k, v in r.items() if v}
         row["point"] = int(r["case"] in POINT)
         out.append(row)
+    annotate(out)
     dump(args.tables / "shelter.csv", out)
     totals = list(compact(out))
     dump(args.tables / "shelter_totals.csv", totals)

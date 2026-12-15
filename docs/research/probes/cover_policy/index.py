@@ -30,7 +30,7 @@ DESCRIPTIONS = {
     "by_case": "Role counts by comparison order",
     "contrasts": "Paired gains, losses and repeat ranges",
     "shelter": "The original 17 cases, by assignment",
-    "shelter_totals": "Original challenges, by run and point or route",
+    "shelter_totals": "Challenges by run, duty and original protection loss",
     "other": "Stock, native and other emitted measurements",
 }
 EXCLUDED = {
@@ -193,7 +193,9 @@ def launch_cases(d, records, panels):
             'Two observations per cell, one with each build first. '
             'Read counts from left to right as <b>B → alternative</b>. '
             'Each pair has its own B workers on the same stock mission. '
-            'Added screening and missed orders can occur in the same case.</p>',
+            'Both requires shelter and the order on the same soldier. '
+            'The first two breakdowns use the eleven cases that lost screening in the original release comparison. '
+            'Order gain refers to that actor alone. The fresh control can behave differently.</p>',
             '<div class="scroll"><table><tr><th>Actor and later obligation</th>']
     for arm in samples:
         html.append(f'<th>B → {escape(arm)}</th>')
@@ -203,7 +205,7 @@ def launch_cases(d, records, panels):
         def total(build, key):
             return sum(int(r[key]) for name in names for r in samples[arm][name][build])
         out = []
-        for name, field in (("Shelter", "shelter"), ("Order", "obeyed")):
+        for name, field in (("Shelter", "shelter"), ("Order", "obeyed"), ("Both", "protectedOrder")):
             before, after = total("B", field), total(arm, field)
             value = f'{name} {before} → {after}'
             if after != before:
@@ -215,6 +217,14 @@ def launch_cases(d, records, panels):
     names = [name for _, name, _ in cases]
     html.append('<tr><td><b>Actor totals out of 34</b></td>' +
                 ''.join(cell(arm, names) for arm in samples) + '</tr>')
+    for kind, title, n in (("lost only", "Lost shelter, no order gain", 5),
+                            ("lost with order gain", "Lost shelter, order gained", 6),
+                            ("screen on both", "Both originally screened", 5),
+                            ("neither screened", "Neither originally screened", 1)):
+        subset = [name for name in names if samples[panels[0][0]][name]["B"][0]["history"] == kind]
+        check(len(subset) == n, kind, subset)
+        html.append(f'<tr><td><b>{title}</b><br>out of {2*n}</td>' +
+                    ''.join(cell(arm, subset) for arm in samples) + '</tr>')
     for _, name, point in cases:
         duty = "fixed point" if point == "1" else "turn"
         html.append(f'<tr><td>{escape(name)} · {duty}</td>' + ''.join(cell(arm, [name]) for arm in samples) + '</tr>')
