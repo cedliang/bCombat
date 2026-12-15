@@ -137,16 +137,27 @@ def history(seq, who, old, start, focus, edit, at_edit, goals, all_last, pre_goa
                 replanAt=delta(checks[0], start) if checks else "na", sameXY=int(same_return), flip=int(flip),
                 heldShots=sum(int(d[1]) for t, d in of(seq, "shot") if t >= start),
                 afterIssue=delta(after, focus), nextStarted=int(after is not None))
+    info.update(stopAtEdit=int(at_edit[0] == "STOP"), endStop=int(last[0] == "STOP"),
+                stopAfterSelf=int(bool(clean and last[0] == "STOP" and releases and releases[-1][1] == "doFollow self")),
+                endAfterRelease=delta(end, releases[-1][0]) if releases else "na")
     if not old:
         info.update(hopReplaced=len(of(seq, "interrupted")), endAfter=delta(end, start))
-        # Use the exact full-cadence measurement for the first goal. For a
-        # later, separate detour inspect the compressed samples after issue.
+        # The engine-side strict result uses all samples. Also derive a
+        # separate check after the focused issue, including second detours.
         dense = who["bench"] == "bench_separation" and focus > start
         info.update(expose(seq, start, focus, after, .301 if dense else .8))
         at_goal = stats["tStrict"] if stats["strict"] else None
         info.update(firstGoal=delta(at_goal, start),
                     cueGoal=delta(at_goal, opening) if opening is not None and at_goal is not None and at_goal >= opening else "na")
         lull, (at_lull, free, *_) = one(seq, "lull")
+        replace = of(seq, "replace")
+        if replace:
+            t, (_, from_probe, _) = replace[0]
+            info.update(replacedAt=delta(t, start), atProbe=int(from_probe))
+        supply = of(seq, "smokeOptions")
+        if supply:
+            _, (had, has) = supply[0]
+            info.update(hadSmoke=int(bool(had)), hasSmoke=int(bool(has)))
         info.update(lullGain=gain(at_lull[5], at_edit[5], pre_goal) if pre_goal else "na",
                     lullMetres=round(math.dist(at_lull[5][:2], at_edit[5][:2]), 3),
                     lullFrom=at_lull[5], atEdit=at_edit[5], finalPos=last[5],
@@ -226,12 +237,18 @@ def episode(key, r, team, tables):
                   shots=sum(m["shots"] for m in members), admits=u["admits"], searches=u["searches"],
                   displaced=u["displaced"], cut=u["cut"], attempts=u["decisions"], newDecision=u["reconsidered"],
                   newAt=u["replanAt"], approach=u["approach"], delay=u["cueLaunch"],
+                  endStops=sum(m["endStop"] for m in members),
+                  stopAfterSelf=sum(m["stopAfterSelf"] for m in members),
                   method=u["method"], decline=u["decline"], release=u["releases"], focusStart=u["nextStarted"],
                   latestHold=u["laterHold"], latestRoute=u["claimShared"])
     if not old:
         check(int(r["numStrict"]) == sum(a["strict"] for a in members) and
               int(r["numOK"]) == sum(a["traveled"] for a in members) and
               int(r["bothOK"]) == int(bool(p and u["strict"] and p["strict"] and group)), key, "member totals")
+        if "atProbe" in u:
+            result.update(atProbe=u["atProbe"], replacedAt=u["replacedAt"])
+        if "hadSmoke" in u:
+            result.update(hadSmoke=u["hadSmoke"], hasSmoke=u["hasSmoke"])
         result.update(strict=u["strict"], pStrict=p["strict"] if p else "na", bothOK=int(r["bothOK"]),
                       membersOK=sum(a["traveled"] for a in members), membersStrict=sum(a["strict"] for a in members),
                       firstGoal=u["firstGoal"], leadLull=u["lullGain"], endPending=sum(a["pending"] for a in members),
@@ -272,7 +289,7 @@ def summarize(groups, keys):
                       "bothOrder order groupOK together flip pFlip sharedAgain clear clean shots admits "
                       "searches displaced cut attempts newDecision focusStart latestHold strict pStrict bothOK "
                       "reached secondAlone anchored sameGroup firstFree firstReturn pBusy eligible admittedFirst "
-                      "hasLeaderClaim acting mateOK membersOK membersStrict endPending").split():
+                      "hasLeaderClaim acting mateOK membersOK membersStrict endPending endStops stopAfterSelf").split():
             vals = [int(x[field]) for x in rows if x.get(field,"na") != "na"]
             if vals:
                 result[field] = sum(vals)
