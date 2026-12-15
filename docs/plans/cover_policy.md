@@ -40,3 +40,11 @@ Keep one [perceived comparison](../../addons/main/lib/utility.sqf) of Stay, Cont
 ## Handoff
 
 Initial plan before addon changes. See the [investigation](../research/cover_policy.md) for the current evidence and next comparison.
+
+### First checks and a narrower extension
+
+On current gameplay both original route tests passed. Against the same unmodified expectations C failed the private-return test and the pending return panel. It started on all six return flips and took the later turn in the three editable histories. It lost the aligned private point on split, join and a settled equal replacement. D failed only the required refusal on the partner's own detour. It started, turned and matched the control roster there. E and G passed both tests. No harness script diagnostics in these checks.
+
+In the first return panel C and D each turned 6/6 in the active separation case where their B controls turned 0/6. Each lost the opposite team point 3/3. E retained the underlying return error. Its pending wait can precede a leader refusal. Reversals, repetition and single-cue controls are needed before choosing a candidate.
+
+**Additional experiment before combining.** In the archived encounter `ab1-bccb98f82330`, head worker 1, lane 2, the partner saved [7120,1670] as private at 19.042 s. The original leader claimed it as shared at 19.009 s. Check the opposite direction from D. Let an acting member count the nominal leader's *current* same-group shared cover claim for this same XY. Check both the resulting return and a true private replacement during that claim. End the exception immediately with the claim. No general inference from previous detours. Reject the extra code if it adds no material recovery over the simpler approaches.
