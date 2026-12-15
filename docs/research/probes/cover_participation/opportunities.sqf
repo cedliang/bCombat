@@ -78,6 +78,7 @@ if (CP_case=="depart") then { CP_agenda = [[18,"depart"],[22,"gone"]] };
 if (CP_case in ["existing","retained"]) then {
     CP_agenda = [[62,"gone"],[68,"order"]];
 };
+if (CP_pressure) then { CP_agenda = [[12,"oppose"],[34,"lull"],[44,"gone"],[49,"order"]] };
 CP_changes = {
     params ["_t"];
     if (CP_agenda isEqualTo [] || {_t < ((CP_agenda select 0) select 0)}) exitWith {};
@@ -96,6 +97,10 @@ CP_changes = {
                 CP_shutters pushBack _screen;
             };
             case "reopen": { deleteVehicle (CP_shutters select _forEachIndex) };
+            case "oppose": {
+                (group _e) setCombatMode "YELLOW";
+                _e setUnitCombatMode "YELLOW";
+            };
             case "lull": {
                 _e disableAI "FIREWEAPON";
                 (group _e) setCombatMode "BLUE";

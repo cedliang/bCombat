@@ -151,11 +151,19 @@ def window(key, seq, shots, events, phase, a, b, limit):
         shifts=sum(s[6]=="shift" for s in attempts) if not key["light"] else None,
         crouch=seconds(lambda u,v:u.stance=="CROUCH"),stand=seconds(lambda u,v:u.stance=="STAND"),
         prone=seconds(lambda u,v:u.stance=="PRONE"),peek=seconds(lambda u,v:u.peek),
+        peekTask=seconds(lambda u,v:u.task=="bcombat_fnc_task_peek"),
+        busy=seconds(lambda u,v:bool(u.task)),
+        heldBusy=seconds(lambda u,v:held(u) and bool(u.task)),
+        heldIdle=seconds(lambda u,v:held(u) and not u.task and u.speed<.3),
+        rising=seconds(lambda u,v:held(u) and u.stance=="STAND" and u.peek),
+        pressured=seconds(lambda u,v:u.pressure>0),
         fireTask=seconds(lambda u,v:u.task=="bcombat_fnc_task_fire"),
         fireLocked=seconds(lambda u,v:blue(u) or not u.fire),
         near=sum(s[0]=="near" and not s[3] and a<=s[2]<b for s in events),
         opposing=sum(s[0]=="shot" and s[3] and a<=s[2]<b for s in events),
         received=len({s[4] for s in events if s[0]=="impact" and not s[3] and s[5] and s[4]>0 and a<=s[2]<b}),
+        unmatched=sum(s[0]=="impact" and (s[4]<=0 or not s[5]) and a<=s[2]<b for s in events),
+        firstPartial=timing(sample,lambda p:p.view and (p.view.wall&7).bit_count()>=2),
         fired=len(own),hits=len(confirmed),firstShot=own[0]["at"] if own else None,
         firstHitShot=confirmed[0]["at"] if confirmed else None,
         used=int(bool(confirmed)))
@@ -166,6 +174,9 @@ def window(key, seq, shots, events, phase, a, b, limit):
                       twoHits=sum(s["mask"] is not None and (s["mask"]&7).bit_count()>=2 for s in confirmed),
                       strictHits=sum(s["screen"]==s["seen"]==1 for s in confirmed),
                       heldHits=sum(s["screen"]==1 and s["claim"]==1 and s["cmd"]=="STOP" and hold_at(s["at"]) for s in confirmed),
+                      bothShoulderHits=sum(s["mask"] is not None and s["mask"]&199==199 for s in confirmed),
+                      fullUse=int(any(s["screen"]==1 for s in confirmed)),
+                      jointUse=int(any(s["screen"]==s["seen"]==1 for s in confirmed)),
                       blindHits=sum(s["seen"]==0 for s in confirmed)).items():
         outcome[k] = val if not light else None
     return outcome
@@ -176,6 +187,8 @@ def windows(meta,rows):
     yield "opening",0,min(22,finish)
     if finish>=22:
         yield "late",12,22
+    if meta["params"][1] in ("step","still"):
+        yield "encounter",0,finish
     if meta["params"][1] in ("existing","retained"):
         yield "encounter",0,62
         yield "later",22,62
@@ -187,6 +200,11 @@ def windows(meta,rows):
         yield "adjust",after,close
         if changes[1][1]=="return":
             yield "returned",close,changes[2][2]
+    if changes and changes[0][1]=="oppose":
+        yield "before",0,changes[0][2]
+        yield "opposed",changes[0][2],changes[1][2]
+        yield "quiet",changes[1][2],changes[2][2]
+        yield "encounter",0,changes[2][2]
     if changes and changes[0][1]=="lull":
         yield "opposed",0,changes[0][2]
         yield "quiet",changes[0][2],changes[1][2]
@@ -218,6 +236,7 @@ def subjects(meta,rows):
 def main():
     from travel import travel
     from formation import formation
+    from episodes import incoming, probes, reacquisition
     from pricing import compare
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("out",type=Path)
@@ -225,6 +244,7 @@ def main():
     args = p.parse_args()
     results, shots, costs, intervals = [],[],[],[]
     journeys, prices, points, groups = [],[],[],[]
+    searches, approaches, losses, received, owner = [],[],[],[],[]
     seen = set()
     for path in sorted(f for root in args.sources for f in ([root] if root.is_file() else root.rglob("*.rpt"))):
         meta,rows = read(path)
@@ -252,10 +272,24 @@ def main():
             for phase,a,b in windows(meta,rows):
                 results.append(window(key,seq,actions_,events,phase,a,b,limit))
             active = next((s[2] for s in rows if s[:2]==["change","gone"]),window_s)
+            losses.extend(reacquisition(key,seq,actions_,active,limit))
+            received.extend(incoming(key,events))
+            for r in probes(key,actions_,rows,events):
+                (searches if r["kind"]=="here" else approaches).append(r)
+            for e in events:
+                if e[0]=="owner":
+                    view = View(*e[6]) if e[6] else None
+                    owner.append(dict(**key,at=e[2],event=e[3][2],trigger=e[3][3],method=e[3][4],
+                                      reason=e[3][5],position=e[4],goal=e[5],
+                                      mask=view.wall if view else None,
+                                      sight=int(sight(view)) if view else None))
             for l,r in gaps(seq,[s["at"] for s in actions_ if s["matched"]],0,active,limit):
                 intervals.append(dict(**key,start=l,end=r,span=r-l,censored=int(r==active)))
     require(costs,"no complete input missions")
     args.out.mkdir(parents=True,exist_ok=False)
+    for name, data in (("losses",losses), ("incoming",received), ("search",searches),
+                       ("walk",approaches), ("owner",owner)):
+        write(args.out,name,data)
     write(args.out,"travel",journeys)
     write(args.out,"formation",groups)
     write(args.out,"prices",prices)

@@ -6,14 +6,15 @@ CP_men = [];
 CP_group = CP_case in ["formation","depart"];
 CP_leaders = [];
 private _haltEnabled = bcombat_allow_halt_cover;
-CP_preplaced = CP_case in ["cold","existing","retained"];
-if (CP_case in ["stay","retained"]) then { bcombat_allow_halt_cover = false };
+CP_pressure = CP_case in ["pressure","pressureOff"];
+CP_preplaced = CP_pressure || { CP_case in ["cold","existing","retained"] };
+if (CP_case in ["stay","retained","pressureOff"]) then { bcombat_allow_halt_cover = false };
 CP_rows pushBack ["haltEnabled",bcombat_allow_halt_cover];
 CP_walls = [];
 CP_live = false;
 CP_serial = 0;
 private _initial = bcombat_allow_initiative;
-if (CP_case=="quiet") then { bcombat_allow_initiative = false };
+if (CP_case in ["quiet","still"]) then { bcombat_allow_initiative = false };
 CP_rows pushBack ["active",bcombat_allow_initiative];
 CP_index = 0;
 call compile preprocessFileLineNumbers "observer.sqf";
@@ -73,7 +74,7 @@ CP_wall = {
 // Compare an existing obstacle with an obstacle introduced after acquisition. Nobody may fire or move yet.
 // Hold the clock fixed even when a soldier never makes personal contact.
 sleep 3;
-if !(CP_case in ["settle","stay","existing","retained"]) then {
+if (!CP_pressure && { !(CP_case in ["settle","stay","existing","retained"]) }) then {
     { [group (_x select 0)] call bcombat_fnc_group_halt_state } forEach CP_lanes;
 };
 sleep 5;
@@ -100,7 +101,9 @@ isNil {
             _lead setUnitCombatMode "BLUE";
             [leader group _u==_lead,"wrong initial leader"] call BCT_assertTrue;
         };
+        if (_plan select 10=="autocombat") then { _u enableAI "AUTOCOMBAT" };
         [_forEachIndex,_u,_wall,_base,_plan] call CP_start;
+        if (CP_pressure) then { CP_rows pushBack ["automatic",_forEachIndex,_u checkAIFeature "AUTOCOMBAT"] };
         if (CP_case=="duel") then {
             (group _e) setCombatMode "YELLOW";
             _e setUnitCombatMode "YELLOW";
@@ -121,6 +124,9 @@ isNil {
     bcombat_fnc_owner_log = CP_originalOwner;
     bcombat_fnc_initiative_try = CP_originalInitiative;
     bcombat_fnc_hop_start = CP_originalHop;
+    bcombat_fnc_find_cover_pos = CP_find;
+    bcombat_fnc_unit_in_cover = CP_near;
+    bcombat_fnc_cover_find_peek_pos = CP_shift;
     {
         _x params ["_u","_e","_wall","_base"];
         CP_rows pushBack ["finish",_forEachIndex,time-CP_zero,[_u,_base] call CP_state,

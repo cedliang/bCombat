@@ -56,7 +56,20 @@ def travel(key,plan,seq,events,shots,rows):
     final,forward,sideways = errors(sample.body.pos if sample else None)
     dest = order[3] if order else None
     response = progress(seq,dest,order[2]) if dest else [None]*4
+    admitted = [s[2] for s in rows if s[0] in ("admission","select") and s[1]==key["id"]]
+    offer = next((s for s in rows if s[:2]==["offer",key["id"]]),None)
+    first_t = first[2] if first else None
+    pre = [s for s in shots if first and s["hitAt"] is not None and s["hitAt"]<first_t]
+    logged = [e for e in events if e[0]=="initiative" and e[6]=="shift"]
+    opening = [p for p in seq if p.t<2.5]
     result = dict(**key,assigned=wanted,goal=judged,departure=departed,
+                  admission=admitted[0] if admitted else None,
+                  veto=offer[2] if offer else None,predicted=offer[5] if offer and not offer[2] else None,
+                  start=start[:2],request=first_t,trigger=first[3][3] if first else None,
+                  priorHits=len(pre) if first else None,priorScreen=int(screen_raw(first[6])) if first and first[6] else None,
+                  walked=max(delta(p.body.pos,start) for p in opening),
+                  earlyError=delta(opening[-1].body.pos,wanted),earlyXY=opening[-1].body.pos[:2],
+                  shift=logged[0][2] if logged else None,lastXY=seq[-1].body.pos[:2],
                   firstStop=stop.t if stop else None,stopXY=stop.body.pos[:2] if stop else None,
                   firstMethod=issue[3][4] if issue else None, outcome=label,
                   reason=outcome[3][5] if outcome else None, held=hold[2] if hold else None,

@@ -42,6 +42,12 @@ Test the current maintenance decision without substituting any offers or startin
 
 Compare a real follower on an assigned Halt detour with no-detour and open controls. Issue a group waypoint before or after the encounter ends. Track actual ownership, leader and member progress separately from the formation plan and slot error. Do not repair orders.
 
+## Test of the extra shelter
+
+The existing wall pilot and first matched series suggest a quiet move can trade an already useful screen for more of the body being hidden. A clean opening cannot price that trade. With the wall present from the start, allow the opposing soldier to respond from 12–34 s, keep it present and quiet until 44 s, then remove it and issue a Move at 49 s. Compare only Halt enabled or disabled. Include mirrored positions, fixed and AUTO posture, one AUTOCOMBAT-enabled actor, exposed starts and real hold fire. Preserve cases where an opponent never responds, reactive claims with Halt disabled and all misses. Observe the original close-cover return and a separate check of the existing engagement estimate here against the perceived anchor. Neither observation chooses a point.
+
+In a separate short comparison, give a free soldier a single mission Move of 0.5, 1 or 1.5 m. Compare untouched free, actual held and restricted actors. Log real walk searches and resulting tasks. Compare stock initiative on and off, never issuing a walking adjustment on a claim. Repeat with fewer observations.
+
 ## Resume
 
-Historical formation reconstruction, stationary pairs, approach, shortlist and native pose measurements complete. The initial stopping pilot `1b6999bce9df-1` copied shared callback state, invalidating the handoff. Corrected pilot `981b3d074654-2` restored 8/8 holds. Next, repeat the maintenance and formation contrasts and publish the readout.
+The first stopping pilot `1b6999bce9df-1` copied the callback state and lost the handoff. Corrected pilot `981b3d074654-2` restored 8/8 holds. Historical reconstruction, paired positioning, approach, shortlist, pose, maintenance and group observations are recorded separately. Finish the two-sided and small movement comparisons before final interpretation.

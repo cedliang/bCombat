@@ -13,6 +13,7 @@ PROBES = ("pricing","profile","select","posture","negative","angle","sand","natu
 PANELS.update(pricing=8,profile=8,select=22,posture=22,negative=22,angle=8,sand=8)
 PANELS.update(natural=22,cost=22)
 PANELS.update(pose_design.PANELS)
+PANELS.update(pressure=68, pressureOff=68, step=32, still=32)
 PANELS.update(formation=66,depart=66,settle=60,stay=60,existing=88,retained=88,alignment=22)
 PANELS.update(lateral=48,interrupt=38,vertical=60,quiet=60)
 
@@ -59,6 +60,25 @@ def schedule(panel, rotation):
         rows = pair("pin") + [lane("repeat",CONCRETE,(2.65,-1.38)),
                               lane("blue",CONCRETE,(2.65,-1.38),mode="blue"),
                               rise("middle",.8),rise("lip",0,pose="UP")]
+    elif panel in ("step","still"):
+        rows = [lane("free",CONCRETE,(1.65,-1.38),mode="free"),
+                lane("auto",CONCRETE,(1.65,-1.38),pose="AUTO",mode="free"),
+                lane("near",CONCRETE,(1.75,-2.44),mode="free"),
+                lane("held",CONCRETE,(1.65,-1.38),mode="admit",start=(2.15,-6.38)),
+                lane("stop",CONCRETE,(1.65,-1.38),mode="stop"),
+                lane("locked",CONCRETE,(1.65,-1.38))]
+        rows += [lane(f"walk{cm}",CONCRETE,(1.65+cm/100,-1.38),mode="walk",start=(1.65,-1.38))
+                 for cm in (50,100,150)]
+    elif panel in ("pressure","pressureOff"):
+        rows = [lane("active",CONCRETE,(2.83,-6.35),mode="free"),
+                lane("other",CONCRETE,(-2.83,-6.35),mode="free"),
+                lane("fixed",CONCRETE,(2.83,-6.35)),
+                lane("auto",CONCRETE,(2.83,-6.35),pose="AUTO",mode="free"),
+                lane("free",CONCRETE,(2.83,-6.35),pose="AUTO",mode="free",action="autocombat"),
+                lane("open","Land_Stone_8m_F",(6,-2.65),mode="free"),
+                lane("blue","Land_Stone_8m_F",(6,-2.65),mode="waitFire"),
+                lane("clear","",(0,-6.35),mode="free"),
+                lane("lip",HESCO,(.8,-6.35),pose="UP",mode="free",tilt=12,wall=(0,0,.06))]
     elif panel in ("formation","depart"):
         rows = pair("admit") + [lane("noDetour",CONCRETE,(2.15,-6.38),mode="wait"),
                                 lane("open","",(2.15,-6.38),mode="wait")]

@@ -89,7 +89,7 @@ CP_watch = {
         (CP_lanes select _id) params ["_u","_e","_wall","_base"];
         private _whatKind = ["other","primary"] select (_what == primaryWeapon _who);
         private _data = [];
-        if (!CP_light && { !_east }) then {
+        if (!CP_light && { CP_pressure || { !_east } }) then {
             _data = [_u,_e,_wall,_base] call CP_view;
         };
         CP_serial = CP_serial + 1;
@@ -102,8 +102,13 @@ CP_watch = {
         if (!CP_live) exitWith {};
         (_this select 0) params ["_who","_from","_proj"];
         (_who getVariable "CP_trial") params ["_id","_east"];
-        CP_rows pushBack ["impact",_id,time-CP_zero,_east,_proj getVariable ["CP_serial",-1],
+        private _impact = ["impact",_id,time-CP_zero,_east,_proj getVariable ["CP_serial",-1],
             _from == ((CP_lanes select _id) select ([1,0] select _east))];
+        if (CP_pressure && { !CP_light } && { !_east }) then {
+            (CP_lanes select _id) params ["_u","_e","_wall","_base"];
+            _impact pushBack ([_u,_e,_wall,_base] call CP_view);
+        };
+        CP_rows pushBack _impact;
     }];
     _unit addEventHandler ["Suppressed",{
         if (!CP_live) exitWith {};
@@ -143,5 +148,50 @@ if (!CP_light) then {
                 [_cpActor] call bcombat_fnc_task_get_name,currentCommand _cpActor];
         };
         _cpResult
+    };
+};
+
+// At an ordinary destination search record the actual close-cover test.
+// The supplementary engagement check uses its perceived anchor, never CP_view.
+CP_find = bcombat_fnc_find_cover_pos;
+CP_near = bcombat_fnc_unit_in_cover;
+if (CP_pressure && { !CP_light }) then {
+    bcombat_fnc_find_cover_pos = {
+        private _cpIntent = _this param [5,"evade"];
+        _this call CP_find
+    };
+    bcombat_fnc_unit_in_cover = {
+        private _cpResult = _this call CP_near;
+        if (CP_live && { !isNil "_cpIntent" }) then {
+            _this params ["_cpU","_cpAnchor","_cpE"];
+            (_cpU getVariable ["CP_trial",[-1,true]]) params ["_cpNo","_cpEast"];
+            if (!_cpEast) then {
+                private _cpStances = if (_cpIntent=="hold") then { [_cpU] call bcombat_fnc_cover_peek_stances } else {[]};
+                private _cpHere = [_cpU,getPosASL _cpU,_cpAnchor,_cpE,_cpStances,-1] call bcombat_fnc_cover_spot_engage_stance;
+                (CP_lanes select _cpNo) params ["","_cpOpponent","_cpWall","_cpBase"];
+                CP_rows pushBack ["here",_cpNo,time-CP_zero,_cpIntent,_cpResult select 0,
+                    _cpResult select 3,_cpHere,_cpAnchor vectorDiff _cpBase,
+                    [_cpU,_cpOpponent,_cpWall,_cpBase] call CP_view];
+            };
+        };
+        _cpResult
+    };
+};
+
+// Only observe a search initiative actually makes. A fresh call could alter reservations.
+CP_shift = bcombat_fnc_cover_find_peek_pos;
+if (CP_case in ["step","still"] && { !CP_light }) then {
+    bcombat_fnc_cover_find_peek_pos = {
+        private _cpAnswer = _this call CP_shift;
+        private _cpUnit = _this select 0;
+        (_cpUnit getVariable ["CP_trial",[-1,true]]) params ["_cpNo","_cpEast"];
+        if (CP_live && { !_cpEast }) then {
+            private _cpBase = (CP_lanes select _cpNo) select 3;
+            CP_rows pushBack ["peekSearch",_cpNo,time-CP_zero,(_this select 1) vectorDiff _cpBase,
+                getPosASL _cpUnit vectorDiff _cpBase,
+                if (_cpAnswer isEqualTo []) then {[]} else {(_cpAnswer select 0) vectorDiff ASLToAGL _cpBase},
+                _cpAnswer param [1,""],[_cpUnit,"move"] call bcombat_fnc_owner_holds];
+        };
+        _cpAnswer
     };
 };

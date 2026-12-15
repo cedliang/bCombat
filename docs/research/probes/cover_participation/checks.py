@@ -22,6 +22,10 @@ def read(path, check_index=True):
             and (v.reported_total,v.reported_passed,v.reported_failed,v.reported_skipped)==(1,1,0,0),
             f"verdict {v.failed} {v.script_errors[:2]}")
     verify_engine(text)
+    case = meta["params"][1]
+    require(text.count("trial isolation test_probe ")==1 and
+            f"trial isolation test_probe {case} hearing=0 assignedTarget=0 suppressed=0 hit=0" in text,
+            "cross-trial interference")
     header, = (s.split("[BCR CONFIG] ",1)[1] for s in lines if "[BCR CONFIG] " in s)
     product,fsm,cba,version = header.split(" | ")
     a,b,c = expected_engine().split(".")
@@ -43,8 +47,8 @@ def read(path, check_index=True):
     rows = [json.loads(s.split("[BCR] ",1)[1]) for s in lines if "[BCR] " in s]
     require(rows[0][:7]==["setup",*params[:4],2,False] and
             rows[0][8:]==[True,True,True,["true","true","true","-1","[]"]],"incorrect setup")
-    require(rows[1][0]=="roster" and rows[2][:16]==["settings","VR",True,1,[40,25],True,True,
-            False,True,True,True,-1,12,8,4,4], f"settings {rows[2]}")
+    require(rows[1][0]=="roster" and rows[2]==["settings","VR",True,1,[40,25],True,True,
+            False,True,True,True,-1,12,8,4,4,True,3,3,1250,True,.5], f"settings {rows[2]}")
     require(rows[-1]==["end",params[1],params[3],params[5],len(rows)-4],"row count or assignment")
     from pose_design import PANELS as poses
     if params[1] in poses:
@@ -64,10 +68,15 @@ def validate_panel(meta, rows):
     close, = (r for r in rows if r[0]=="close")
     require(rows[-1]==close and window<=close[1]<window+1,"window")
     changes = [r for r in rows if r[0]=="change"]
-    if panel in ("settle","stay","existing","retained","formation","depart"):
-        require([s for s in rows if s[0]=="haltEnabled"]==[["haltEnabled",panel not in ("stay","retained")]],
+    pressure = panel in ("pressure","pressureOff")
+    if pressure:
+        require([s for s in rows if s[0]=="automatic"]==
+                [["automatic",i,role[10]=="autocombat"] for i,role in enumerate(design)],"automatic combat")
+    if pressure or panel in ("settle","stay","existing","retained","formation","depart"):
+        require([s for s in rows if s[0]=="haltEnabled"]==[["haltEnabled",panel not in ("stay","retained","pressureOff")]],
                 "Halt setting")
-    if panel in ("formation","depart","settle","stay","existing","retained","walk","arrival","loose","redirect","precision","duel","lateral","interrupt","vertical","quiet"):
+    if pressure or panel in ("formation","depart","settle","stay","existing","retained","walk","arrival",
+                             "loose","redirect","precision","duel","lateral","interrupt","vertical","quiet"):
         agenda = {"duel":[("lull",14),("away",22),("back",29),("gone",38)],
                   "redirect":[("away",22),("back",29),("order",34),("gone",38)]}
         agenda.update(lateral=[("adjust",12),("return",18),("gone",26),("order",32)],
@@ -76,6 +85,8 @@ def validate_panel(meta, rows):
             agenda[name] = [("closed",22),("reopen",29),("gone",38),("order",43)]
         agenda.update(formation=[("gone",22),("depart",26)],depart=[("depart",18),("gone",22)],
                       existing=[("gone",62),("order",68)],retained=[("gone",62),("order",68)])
+        if pressure:
+            agenda[panel] = [("oppose",12),("lull",34),("gone",44),("order",49)]
         expected = agenda.get(panel,[("away",22),("back",29),("gone",38),("order",43)])
         require([(s[1],s[3]) for s in changes]==expected and all(0<=s[2]-s[3]<.4 for s in changes),
                 "wrong changes")
@@ -83,6 +94,11 @@ def validate_panel(meta, rows):
         # deleteVehicle can leave the object readable in its issuing frame.
         require(all(bool(s[4])==(s[2]<ended) for s in rows if s[0]=="poll" and s[2]!=ended),
                 "contact lifetime")
+    else:
+        require(not changes,"unexpected mission event")
+    active = [r for r in rows if r[0]=="active"]
+    if active or panel in ("quiet","vertical","step","still"):
+        require(active==[["active",panel not in ("quiet","still")]],"initiative setting")
     shots = [r for r in rows if r[0]=="shot"]
     require([s[4] for s in shots]==list(range(1,close[3]+1)),"missing shot")
     for s in rows:
