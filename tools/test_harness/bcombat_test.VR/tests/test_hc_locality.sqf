@@ -583,8 +583,16 @@ private _departure = _pendingUnit addEventHandler ["Local",{
 [(group _untouched) setGroupOwner _hcOwner, "transfer control to HC1"] call BCT_assertTrue;
 [[{ !local _pendingUnit && { owner _pendingUnit == _hcOwner } && { scriptDone _pendingHandle } }, 30, 0.05] call BCT_waitUntil, "old pending script ended on transfer"] call BCT_assertTrue;
 call BCT_endCoverLaunch;
-[[{ !local _pendingGroup && { isNil { _pendingGroup getVariable "bcombat_owner_watch" } } },4,0.05] call BCT_waitUntil,
-	"old owner must drop the single member group watcher"] call BCT_assertTrue;
+// The unit can transfer several seconds before the group. Require
+// immediate cleanup at the unit boundary, independently of group lag.
+[isNil { _pendingGroup getVariable "bcombat_owner_watch" },
+	"old owner must drop the single member group watcher with the unit"] call BCT_assertTrue;
+private _watchAt = diag_tickTime;
+private _left = { !local _pendingGroup && { isNil { _pendingGroup getVariable "bcombat_owner_watch" } } };
+private _earlyLoss = [_left,4,0.05] call BCT_waitUntil;
+private _gone = _earlyLoss || { [_left,26,0.05] call BCT_waitUntil };
+diag_log format ["[BCOMBAT_TEST] INFO group transfer out %1 s, within 4 s %2",diag_tickTime - _watchAt,_earlyLoss];
+[_gone && { group _pendingUnit == _pendingGroup },"same group transferred without its listener"] call BCT_assertTrue;
 [_pendingGroup getVariable ["bcombat_cover_blacklist", []], [], "reservation cleared on transfer"] call BCT_assertEqual;
 {
 	[isNil { _pendingUnit getVariable _x }, "server cleared " + _x] call BCT_assertTrue;
@@ -640,7 +648,12 @@ _pendingUnit removeEventHandler ["Local", _gainProbe];
 [isNil { _pendingUnit getVariable "bcombat_task" }, "no task revived on return"] call BCT_assertTrue;
 [toUpper unitPos _pendingUnit, "AUTO", "no pending travel posture after round trip"] call BCT_assertEqual;
 _pendingUnit removeEventHandler ["Local",_departure];
-[[{ local _pendingGroup },5] call BCT_waitUntil,"group back on server"] call BCT_assertTrue;
+_watchAt = diag_tickTime;
+private _earlyReturn = [{ local _pendingGroup },5] call BCT_waitUntil;
+private _home = _earlyReturn || { [{ local _pendingGroup },10] call BCT_waitUntil };
+diag_log format ["[BCOMBAT_TEST] INFO group transfer back %1 s, within 5 s %2",diag_tickTime - _watchAt,_earlyReturn];
+[_home && { group _pendingUnit == _pendingGroup },"group back on server"] call BCT_assertTrue;
+[isNil { _pendingGroup getVariable "bcombat_owner_watch" },"listener absent until the next claim"] call BCT_assertTrue;
 BCT_commandGroup = _pendingGroup;
 BCT_commandSeen = 0;
 BCT_commandExpected = 0;
