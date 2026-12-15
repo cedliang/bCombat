@@ -307,7 +307,9 @@ bcombat_fnc_task_set = {
 		// A replacement can settle back to exactly this shared plan before
 		// first issue. Only the original pending task can observe that gap.
 		if (_alignment param [2,false] && { !((_args param [2,"direct"]) in ["contact","halt"]) }) then {
-			_alignment pushBack false;
+			// -1 has no recent clear, -2 is an unexplained MOVE.
+			// A frame number can explain the following MOVE once.
+			_alignment pushBack -1;
 			[group _unit, true] call bcombat_fnc_owner_watch_group;
 		};
 		// Pending [absolute deadline] becomes [] on first issue. Raw, halt and
@@ -1585,7 +1587,7 @@ bcombat_fnc_cover_launch = {
 		};
 		default { "" };
 	};
-	if (_reason == "" && { _atAdmission param [3,false] }) then { _reason = "movement command before launch"; };
+	if (_reason == "" && { (_atAdmission param [3,-1]) == -2 }) then { _reason = "movement command before launch"; };
 	if (_reason != "") exitWith {
 		private _detail = switch (_reason) do {
 			case "ineligible": { [_unit] call bcombat_fnc_describe_ineligibility };

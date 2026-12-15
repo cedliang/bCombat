@@ -325,21 +325,34 @@ bcombat_fnc_owner_on_command_changed = {
 		private _record = _x getVariable "bcombat_owner";
 		// A dead soldier's command change is no order.
 		if (!isNil "_record" && { local _x } && { alive _x }) then {
+			private _cover = _record get "cover";
+			if (_command in ["MOVE","NO CMD"] && { "movingTo" in _cover }) then {
+				private _task = _x getVariable ["bcombat_task",[]];
+				if ((_task param [1,""]) == "bcombat_fnc_task_move_to_cover") then {
+					private _args = _task select 3;
+					private _alignment = _args select 6;
+					private _clear = _alignment param [3,-2];
+					if (_clear != -2 && { (_args select 7) isNotEqualTo [] }) then {
+						// A waypoint refresh clears this actor with its
+						// original plan and restores it on the next frame.
+						private _plan = expectedDestination _x;
+						private _same = (_plan param [1,""]) == "LEADER PLANNED"
+							&& { (_plan select 0) distance2D (_alignment select 0) < 0.1 };
+						_alignment set [3,-1];
+						if (_command == "NO CMD") then {
+							if (_same && { currentCommand _x == "" }) then { _alignment set [3,diag_frameNo]; };
+						} else {
+							if !(_same && { _clear == diag_frameNo - 1 } && { currentCommand _x == "MOVE" }) then {
+								_waiting pushBack [_x,_alignment];
+							};
+						};
+					};
+				};
+			};
 			// The group event names no subject. Consume one next-frame
 			// callback matching our own leg. Any other MOVE, even from a
 			// sibling, ends this peer's use as evidence for a route.
 			if (_command == "MOVE") then {
-				private _cover = _record get "cover";
-				if ("movingTo" in _cover) then {
-					private _task = _x getVariable ["bcombat_task",[]];
-					if ((_task param [1,""]) == "bcombat_fnc_task_move_to_cover") then {
-						private _args = _task select 3;
-						private _alignment = _args select 6;
-						if ((_args select 7) isNotEqualTo [] && { count _alignment == 4 }) then {
-							_waiting pushBack [_x,_alignment];
-						};
-					};
-				};
 				private _peer = _cover get "routePeer";
 				if (!isNil "_peer") then {
 					private _sent = _cover getOrDefault ["issuedMove", []];
@@ -380,7 +393,7 @@ bcombat_fnc_owner_on_command_changed = {
 	// peer can discount that first native MOVE. Never reset an earlier veto.
 	{
 		_x params ["_actor","_alignment"];
-		if (_actor != _named) then { _alignment set [3,true]; };
+		if (_actor != _named) then { _alignment set [3,-2]; };
 	} forEach _waiting;
 };
 
