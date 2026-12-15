@@ -19,7 +19,7 @@ def definition(blob, name):
     return blob.split(prefix)[1].split("\n};", 1)[0] + "\n};\n"
 
 
-def selector(trace):
+def selector(trace, *, meters=False):
     src = (ROOT / "addons/main/lib/cover.sqf").read_bytes()
     if sha256(src).hexdigest() != COVER:
         raise ValueError("Outdoor baseline changed")
@@ -34,6 +34,17 @@ def selector(trace):
     body = once(body, meta, '_meta set ["rcIndex", _rcIndex];\n\t\t\t' + meta)
     finish = 'if (isNil "_bestCandidate") exitWith { nil };'
     body = once(body, finish, (HERE / "reduce.sqf").read_text() + finish)
+    if meters:
+        body = once(body, begin, """
+        RC_extra set [0,(RC_extra select 0)+_rcOriginal];
+        RC_extra set [1,(RC_extra select 1)+(count _candidatePoints - _rcOriginal)];
+        RC_extra set [2,(RC_extra select 2)+(diag_tickTime-_rcGenerated)*1000];
+        """ + begin)
+        for i, marker in enumerate(["private _rcOriginal = count", "private _short = _candASL vectorAdd",
+                                    "private _short = _last vectorAdd"], start=3):
+            prefix = "private _rcGenerated = diag_tickTime;" if i == 3 else ""
+            code = f"{prefix} RC_extra set [{i},1+(RC_extra select {i})];"
+            body = body.replace(marker, code + "\n" + marker)
     if trace:
         # Trace early exits *where they occur*, including the incoming low miss.
         a, rest = body.split("private _candASL = _x;")

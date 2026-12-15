@@ -10,7 +10,8 @@ SHARED = ["addons", ".hemtt", "tools", *("docs/research/probes/" + name for name
 CONCRETE = "Land_CncWall4_F"
 STONE = "Land_Stone_8m_F"
 ARMS = ("A", "B", "C", "D", "E", "F", "H", "I", "G", "K", "S")
-PANELS = ("course", "concrete", "stone", "survey")
+COST = ("costWall","costTown","costDense","costOpen","costStay")
+PANELS = ("course", "concrete", "stone", "survey", *COST)
 
 
 def sign(r):
@@ -31,6 +32,10 @@ def layout(panel, r, k):
 
 def assignments(panel, r, arms):
     """Rotate modulo nine so each role visits all sites even within a travel direction."""
+    if panel in COST:
+        if not 2 <= len(arms) <= 12 or len(arms) != len(set(arms)):
+            raise ValueError("Supply distinct profiles")
+        return list(arms)
     if len(arms) != 4 or len(set(arms)) != 4:
         raise ValueError("Choose four distinct treatments")
     if panel == "survey":

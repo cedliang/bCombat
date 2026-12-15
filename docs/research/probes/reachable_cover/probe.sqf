@@ -12,13 +12,18 @@ private _settings = [worldName,bcombat_allow_cover,bcombat_cover_mode,bcombat_co
 bcombat_allow_direct_hop = _hops;
 bcombat_allowed_sides = [west];
 call BCB_beginIsolationCheck;
+RC_names = ["bcombat_fnc_cover_eval_outdoor","bcombat_fnc_cover_pool","bcombat_fnc_cover_terms","bcombat_fnc_cover_move_bound"];
+RC_stock = RC_names apply { missionNamespace getVariable _x };
+private _cost = _case find "cost" == 0;
+if (_cost) then { RC_detail = false };
 call compile preprocessFileLineNumbers "selector.sqf";
-call compile preprocessFileLineNumbers "observe.sqf";
+RC_variants = RC_names apply { missionNamespace getVariable _x };
+if (!_cost) then { call compile preprocessFileLineNumbers "observe.sqf" };
 private _ok = call compile preprocessFileLineNumbers "scene.sqf";
 [_case] call BCB_endIsolationCheck;
 bcombat_allow_direct_hop = _settings select 4;
 private _rows = RC_rows;
 RC_rows = [];
 { _x call BCR_log } forEach _rows;
-["end",_case,count _rows,_hops,RC_detail] call BCR_log;
+["end",_case,count _rows,_hops,_trace] call BCR_log;
 _ok

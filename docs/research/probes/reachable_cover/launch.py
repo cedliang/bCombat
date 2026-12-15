@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import uuid
 
-from design import ARMS, GAME, HARNESS, HERE, PANELS, SHARED, assignments, sign
+from design import ARMS, COST, GAME, HARNESS, HERE, PANELS, SHARED, assignments, sign
 from overlay import once, selector
 
 sys.path.insert(0, str(HERE.parent))
@@ -53,6 +53,11 @@ def overlays(params, design):
         "sweep.sqf": (historical / "sweep.sqf").read_bytes(),
         "stream.sqf": ("private _w = " + stream).encode(),
     }
+    if params[1] in COST:
+        files["selector.sqf"] = selector(False, meters=design[2])
+        files["scene.sqf"] = (HERE/"cost.sqf").read_bytes()
+        for name in ("sites_town.sqf","meter.sqf"):
+            files[name] = (HERE/name).read_bytes()
     return files
 
 
@@ -175,12 +180,14 @@ def main():
     parser.add_argument("--start", type=int, default=1)
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("-j", "--jobs", type=int, default=1)
-    parser.add_argument("--arms", choices=ARMS, nargs=4, default=ARMS[:4])
+    parser.add_argument("--arms", choices=ARMS, nargs="+", default=ARMS[:4])
     parser.add_argument("--no-hops", action="store_true")
     parser.add_argument("--light", action="store_true")
     args = parser.parse_args()
     if not (1 <= args.start <= args.start + args.repeat - 1 <= 100 and 1 <= args.jobs <= 12):
         parser.error("Choose positive rotations through 100 and 1–12 workers")
+    if args.panel in COST and (args.jobs != 1 or (args.panel == "costTown") != (args.world == "Altis")):
+        parser.error("One serial worker. Use Altis only for costTown")
     if args.panel == "survey" and args.world != "Altis":
         parser.error("Survey needs Altis")
     args.timeout = 240

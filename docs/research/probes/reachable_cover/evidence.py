@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import sys
 
-from design import GAME, HARNESS, HERE, assignments, sign
+from design import COST, GAME, HARNESS, HERE, assignments, sign
 
 sys.path.insert(0, str(HERE.parent))
 from records import parse_rpt_log, verify_engine, expected_engine
@@ -58,6 +58,10 @@ def read(path):
             "stock roster or settings")
     require(rows[-1] == one(rows, "end") == ["end", params[1], len(rows)-4, hops, trace], "missing records")
     data = rows[3:-1]
+    if params[1] in COST:
+        from profile_cost import validate
+        validate(meta, data)
+        return meta, data
     require(sum(r[0] == "finish" for r in data) == len(design), "unfinished mission")
     if params[1] == "survey":
         require(world == "Altis" and [r[1] for r in data if r[0] == "area"] == list(range(4)), "survey")
