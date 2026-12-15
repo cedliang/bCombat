@@ -160,6 +160,13 @@ The [launcher](../research/probes/cover_policy/run.py) resolves full revisions. 
 | G / G2 | `35692fb` / `c095cd5` | A single opportunity after an edit, then a watch once the plan catches up |
 | G3 / G4 | `c858b1a` / `feb66bd` | Watch through renewed issue, then classify changed and unchanged points |
 | G5 / G6 | `51faf9a` / `0ba5f8f` | Require an intact first order, then require the plan actually to follow the changed objective as well |
+| G7 | `1ad24e7` | Watch the actual sequence of command changes immediately on veto |
+| F / FP | `ad2395d` / `cd585c3` | Named peer, wait and first-leg choice with a nominal leader check, then delayed confirmation of an empty native plan |
+| FG / FG8 | `ff00344` / `7013178` | F with the veto watch, then confirm a replanned MOVE after 0.12 s |
+| L / L2 | `5bc57ee` / `9f400c4` | Clean up the listener on loss of the last local soldier, then distinguish group transfer latency in the new test |
+| Pair | `cc3d578` | Confirmed peer and both launch changes with L2 |
+| Turn / Turn2 | `d4a7cb1` / `ddf69b6` | Pair with one fresh comparison after a confirmed edit. Identical addon. Run the new test last in Turn2 |
+| NoWait / OrdinaryHop | `fcee074` / `6b3029e` | Pair gameplay without the wait, or with the original hop choice. Both use the baseline harness |
 
 ### Qualification notes
 
