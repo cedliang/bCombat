@@ -1,7 +1,8 @@
 // One real cover dispatch, then a fresh measured pass through bullet_incoming.
 // Even trials have no request. Odd twins get the same edit or lock as the
-// control plus the request. Each soldier sees just one pass, at +9 or +11.5.
-// Never write either search timestamp, even after a refused launch.
+// control plus the request. Keep the historical fixed dispatch and delays.
+// The short-window panel runs a real search before the lock, removes that
+// wall and presents a second shooter. Never write either search timestamp.
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
 call compile preprocessFileLineNumbers "tests\cover_launch_helpers.sqf";
 call compile preprocessFileLineNumbers "tests\cover_waypoint_helpers.sqf";
@@ -13,19 +14,36 @@ bcombat_allow_initiative = false;
 bcombat_allow_smoke_grenades = true;
 bcombat_cover_radius = [40,25];
 bcombat_debug_enable = true;
+call compile preprocessFileLineNumbers "bench\launch_observe.sqf";
 private _scenarios = [
 	["refusal_path", 34, 8, false],
-	["refusal_waypoint", 34, 8, true]
+	["refusal_waypoint", 34, 8, true],
+	["refusal_budget", 23, 8, false, true]
 ];
 {
-	_x params ["_name", "_window", "_trials", "_turn"];
+	_x params ["_name", "_window", "_trials", "_turn", ["_budget", false]];
 	if !([_name] call BCB_runScenario) then { continue };
 	call BCB_beginIsolationCheck;
+	call BCB_launchObserve;
+	private _firstSite = [];
+	private _lane = _forEachIndex;
 	private _actors = [];
+	private _targets = [];
 	private _objects = [];
+	private _target = {
+		params ["_u","_i"];
+		private _v = [east,(getPosATL _u) vectorAdd [0,120,0]] call BCT_spawnUnit;
+		_targets pushBack _v;
+		_objects pushBack _v;
+		[_v, _i] call BCB_watchTrialUnit;
+		[_v] call BCB_prepUnarmed;
+		_v disableAI "ALL";
+		_v setDir 180;
+		_u reveal [_v, 4];
+	};
 	for "_i" from 0 to (_trials - 1) do {
 		// Smoke can still block VIEW in the next scenario on the same server.
-		private _base = [1050 + 3100 * (_i mod 3), 950 + 3100 * floor (_i / 3) + ([0,480] select _turn), 0];
+		private _base = [1050 + 3100 * (_i mod 3), 950 + 3100 * floor (_i / 3) + ([0,480,-480] select _lane), 0];
 		private _u = [west, _base] call BCT_spawnUnit;
 		_objects pushBack _u;
 		[_u, _i] call BCB_watchTrialUnit;
@@ -42,6 +60,19 @@ private _scenarios = [
 			};
 		}];
 		_actors pushBack _u;
+		if (_budget) then {
+			// Personal knowledge for a smoke proposal can take longer than
+			// the short budget. Give both threats time to be seen.
+			[_u,_i] call _target;
+			private _first = [east,_base vectorAdd [-8,145,0]] call BCT_spawnUnit;
+			[_first,_i] call BCB_watchTrialUnit;
+			[_first] call BCB_prepUnarmed;
+			_first disableAI "ALL";
+			private _stone = createVehicle ["Land_Stone_8m_F",_base vectorAdd [-22,0,0],[],0,"CAN_COLLIDE"];
+			_stone setDir 0;
+			_u setVariable ["BCB_first",_first];
+			_firstSite append [_first,_stone];
+		};
 	};
 	{ [[_x] call BCT_waitUnitInit, "reaction subject initialized"] call BCT_assertTrue; } forEach _actors;
 	if (_turn) then {
@@ -49,7 +80,13 @@ private _scenarios = [
 		[[{
 			_actors findIf { !([_x, waypointPosition [group _x, 1]] call BCT_routePlan) } < 0
 		}, 6] call BCT_waitUntil, "active routes before dispatch"] call BCT_assertTrue;
-		call BCT_beginCoverLaunch;
+	};
+	if (_budget) then {
+		{
+			_x reveal [_x getVariable "BCB_first",4];
+			_x reveal [_targets select _forEachIndex,4];
+		} forEach _actors;
+		sleep 4;
 	};
 	private _at = time;
 	isNil {
@@ -70,14 +107,20 @@ private _scenarios = [
 					};
 				}]];
 			};
+			if (_budget) then {
+				_u setVariable ["bcombat_suppression_level",100];
+				[[_u,_u getVariable "BCB_first"] call bcombat_fnc_react_cover,"real first search admitted"] call BCT_assertTrue;
+				continue
+			};
 			private _s = [_u, objNull, false, "request", 0, bcombat_task_prio_cover] call bcombat_fnc_cover_situation;
 			private _spot = (getPosATL _u) vectorAdd [19,0,0];
 			[[_s, [_spot,objNull,2,createHashMap]] call bcombat_fnc_cover_dispatch, "move", "initial dispatch admitted"] call BCT_assertEqual;
 		} forEach _actors;
 		if (!_turn) then { { _x disableAI "PATH"; } forEach _actors; };
 	};
-	waitUntil { time - _at >= 1.5 };
-	if (_turn) then { call BCT_endCoverLaunch; } else { { _x enableAI "PATH"; } forEach _actors; };
+	waitUntil { time - _at >= ([1.5,0.25] select _budget) };
+	if (!_turn) then { { _x enableAI "PATH"; } forEach _actors; };
+	[_firstSite] call BCT_cleanup;
 	private _runs = [];
 	{
 		if (_turn && { _forEachIndex mod 2 == 1 }) then {
@@ -86,28 +129,22 @@ private _scenarios = [
 		private _started = ([_x,"moving"] call BCT_ownerEntries) isNotEqualTo [];
 		private _reason = ([_x,"abandoned"] call BCT_ownerLastEntry) param [5, ""];
 		private _state = createHashMapFromArray [
+			["initialSearch", _x getVariable ["BCB_searches",0]], ["initialIssue",count (_x getVariable ["BCB_issues",[]])],
 			["started", _started], ["veto", !_started && { _reason != "" }],
 			["alignment", _reason == "waypoint alignment changed"], ["clean", [_x] call BCT_routeClean]
 		];
-		_runs pushBack [_x, objNull, _forEachIndex mod 4 < 2, [9,11.5] select (_forEachIndex >= 4), _state];
+		private _delays = [[9,11.5],[0.65,1.3]] select _budget;
+		_runs pushBack [_x, objNull, _forEachIndex mod 4 < 2, _delays select (_forEachIndex >= 4), _state];
 	} forEach _actors;
 
 	// Same opportunity relative to each soldier. The old builds can still be
 	// executing the first move here. Report those separately from a veto.
-	waitUntil { time - _at >= 4 };
-	private _targets = [];
+	if (!_budget) then { waitUntil { time - _at >= 4 }; };
 	{
 		_x params ["_u", "", "_wall"];
 		private _here = getPosATL _u;
-		private _v = [east, _here vectorAdd [0,120,0]] call BCT_spawnUnit;
-		_targets pushBack _v;
-		_objects pushBack _v;
-		[_v, _forEachIndex] call BCB_watchTrialUnit;
-		[_v] call BCB_prepUnarmed;
-		_v disableAI "ALL";
-		_v setDir 180;
-		_u reveal [_v, 4];
-		_x set [1, _v];
+		if (!_budget) then { [_u,_forEachIndex] call _target; };
+		_x set [1, _targets select _forEachIndex];
 		if (_wall) then {
 			private _pos = _here vectorAdd [22,0,0];
 			private _stone = createVehicle ["Land_Stone_8m_F", _pos, [], 0, "CAN_COLLIDE"];
@@ -127,6 +164,8 @@ private _scenarios = [
 					_u setVariable ["bcombat_suppression_level", 100];
 					private _s = [_u, _v, true, "incoming fire", 1, bcombat_task_prio_cover] call bcombat_fnc_cover_situation;
 					_st set ["pass", time];
+					_st set ["origin", getPosATL _u];
+					_st set ["before", _u getVariable ["BCB_searches",0]];
 					private _stamp = _u getVariable "bcombat_move_to_cover_checktime";
 					_st set ["stamp", if (isNil "_stamp") then { "na" } else { _stamp - _at }];
 					_st set ["eligible", _s get "canMove"];
@@ -139,11 +178,14 @@ private _scenarios = [
 					_st set ["clearView", _visible && { _view > 0.5 }];
 					if (!_wall) then {
 						if (_st get "clean") then { [_st get "clearView", "clear smoke site before pass"] call BCT_assertTrue; };
-						private _proposal = [_u, _v, [_v, _u targetKnowledge _v, _visible], [_u] call bcombat_fnc_order_snapshot, []]
+						private _status = [];
+						private _proposal = [_u, _v, [_v, _u targetKnowledge _v, _visible], [_u] call bcombat_fnc_order_snapshot, _status]
 							call bcombat_fnc_smoke_proposal;
+						_st set ["smokeCheck",_status];
 						_st set ["canSmoke", parseNumber (_proposal isNotEqualTo [])];
 					};
 					[_u,_v] call BCB_closePass;
+					_st set ["searches",(_u getVariable ["BCB_searches",0]) - (_st get "before")];
 					private _event = _u getVariable ["bcombat_bullet_last_window", []];
 					private _note = _u getVariable ["bcombat_cover_decision", []];
 					[_event select [0,3], [time,_v,1], "fresh pass reached the opener"] call BCT_assertEqual;
@@ -156,6 +198,7 @@ private _scenarios = [
 				};
 			};
 			if (time - (_st get "pass") >= 18) then { continue };
+			_st set ["distance",(_st getOrDefault ["distance",0]) max (_u distance2D (_st get "origin"))];
 			if ([_u, _v] call BCB_isExposed) then {
 				_st deleteAt "screen";
 				if ([_v,"VIEW",_u] checkVisibility [eyePos _v, eyePos _u] <= 0.5
@@ -169,11 +212,15 @@ private _scenarios = [
 				if (time - _since >= 1) then { _st set ["shelter",true]; };
 			};
 		} forEach _runs;
-		sleep 0.1;
+		sleep ([0.1,0.025] select (_budget && { time - _at < 1.5 }));
 	};
 	{
 		_x params ["_u", "", "_wall", "_delay", "_st"];
+		private _issue = (_u getVariable ["BCB_issues",[]]) select { (_x select 1) >= (_st get "pass") };
 		private _metrics = [
+			["initialSearch", _st get "initialSearch"], ["initialIssue", _st get "initialIssue"],
+			["searches", _st get "searches"], ["issued",count _issue], ["method", (_issue param [0,[]]) param [0,"none"]],
+			["progress",_st get "distance"], ["moved",parseNumber ((_st get "distance") > 3)],
 			["offered", _forEachIndex mod 2], ["wall", parseNumber _wall], ["wait", _delay],
 			["actualWait", (_st get "pass") - _at], ["stamp", _st get "stamp"], ["speed", _st get "speed"],
 			["clearView", parseNumber (_st get "clearView")], ["canSmoke", _st getOrDefault ["canSmoke","na"]],
@@ -186,6 +233,7 @@ private _scenarios = [
 		_objects pushBack (_u getVariable ["BCB_shell",objNull]);
 		[_u] call bcombat_fnc_task_clear;
 	} forEach _runs;
+	call BCB_launchRestore;
 	[_name] call BCB_endIsolationCheck;
 	[_objects] call BCT_cleanup;
 } forEach _scenarios;

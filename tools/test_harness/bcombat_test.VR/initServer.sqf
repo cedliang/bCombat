@@ -97,6 +97,7 @@ private _bench = [
 	["bench_cover_launch", "bench\bench_cover_launch.sqf"],
 	["bench_cover_waypoint", "bench\bench_cover_waypoint.sqf"],
 	["bench_launch_reaction", "bench\bench_launch_reaction.sqf"],
+	["bench_launch_repeat", "bench\bench_launch_repeat.sqf"],
 	["bench_cover_route", "bench\bench_cover_route.sqf"],
 	["bench_cover_intents", "bench\bench_cover_intents.sqf"],
 	["bench_fire_bearing", "bench\bench_fire_bearing.sqf"],
