@@ -27,7 +27,7 @@ BCMA_emit = {
         netId _u,local _u,local _g,isPlayer leader _g,isPlayer _u,
         currentCommand _u,expectedDestination _u,unitReady _u,stopped _u,
         _team find _u,_team find (leader _g),_team find (formLeader _u),_team find (formationLeader _u),
-        (formationMembers _u) apply { _team find _x },formationTask _u,formationPosition _u,
+        (formationMembers _u) apply { _team find _x },"unread",formationPosition _u,
         netId assignedTarget _u,netId getAttackTarget _u,getPosATL _u,vectorMagnitude velocity _u,
         _wp,_own,getForcedSpeed _u,["PATH","MOVE","COVER","AUTOCOMBAT"] apply { _u checkAIFeature _x },
         _team apply { [netId _x,currentCommand _x] }

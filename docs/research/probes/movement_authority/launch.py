@@ -46,10 +46,18 @@ SCENES = {
 }
 
 
-def overlays(params):
+def overlays(params, *, formation_task):
     _, case, *_ = params
     case = {"forward": "recheck", "unwind": "hidden", "prior": "hidden", "march": "travel", "still": "travel"}.get(case, case)
     files = {f"{s}.sqf": (HERE / f"{s}.sqf").read_bytes() for s in (case, *SCENES[params[1]])}
+    if formation_task:
+        # Only for reproducing the first series. 2.22 emits an engine message on every read.
+        for name, actor in (("common.sqf", b"_u"), ("manual.sqf", b"_u"), ("twins.sqf", b"_x")):
+            if name not in files:
+                continue
+            if files[name].count(b'"unread"') != 1:
+                raise ValueError("Unexpected formation task placeholder")
+            files[name] = files[name].replace(b'"unread"', b"formationTask " + actor)
     if case in {"peers", "remote"}:
         files[case + ".sqf"] = (HERE / "transport.sqf").read_bytes() + b"\n" + files[case + ".sqf"]
         files["node.sqf"] = (HERE.parent / "events/node.sqf").read_bytes()
@@ -92,13 +100,13 @@ def overlays(params):
     return files
 
 
-def run_one(path, case, arm, cycle, light, volume, owner_hc):
+def run_one(path, case, arm, cycle, light, volume, owner_hc, formation_task):
     if path.exists():
         raise FileExistsError(path)
     native = arm == "native"
     hc = owner_hc or case in {"peers", "remote"}
     params = ["native" if native else "detail", case, int(light), cycle, hc]
-    files = overlays(params)
+    files = overlays(params, formation_task=formation_task)
     digest = sha256()
     for name, data in sorted(files.items()):
         digest.update(name.encode() + b"\0" + data)
@@ -110,7 +118,7 @@ def run_one(path, case, arm, cycle, light, volume, owner_hc):
         launch = launch.replace(mods, 'MODS=""')
     run_id = uuid.uuid4().hex[:10]
     args = SimpleNamespace(image=harness.DEFAULT_IMAGE, volume=volume, jobs="1", verbose=False, timeout=200)
-    meta = dict(topic="movement_authority", arm=arm, params=params, baseline=BUILDS[arm], harness=BASE,
+    meta = dict(topic="movement_authority", formation_task=formation_task, arm=arm, params=params, baseline=BUILDS[arm], harness=BASE,
                 checkout=harness._git("rev-parse", "HEAD"), run=run_id, overlays=digest.hexdigest(),
                 dirty=harness._git("status", "--porcelain", "--", str(HERE)),
                 expected_engine=expected_engine(), volume=volume, image=args.image,
@@ -155,6 +163,8 @@ def main():
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--start", type=int, default=1)
     parser.add_argument("--light", action="store_true")
+    parser.add_argument("--formation-task", action="store_true",
+                        help="Reproduce the original formationTask read and its repeated engine messages")
     parser.add_argument("--owner-hc", action="store_true", help="Create the panel and observe on a real HC")
     parser.add_argument("--volume", default=harness.DEFAULT_VOLUME)
     args = parser.parse_args()
@@ -189,7 +199,7 @@ def main():
                     parser.error("Release runtime, harness or shared probe helper drift")
                 if sources() != initial:
                     parser.error("Probe changed during batch. Use a fresh invocation")
-                run_one(path, case, arm, cycle, args.light, args.volume, args.owner_hc)
+                run_one(path, case, arm, cycle, args.light, args.volume, args.owner_hc, args.formation_task)
 
 
 if __name__ == "__main__":

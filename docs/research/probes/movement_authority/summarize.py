@@ -34,6 +34,7 @@ class Mission:
         self.case = self.meta["params"][1]
         self.light, self.cycle = self.meta["params"][2:4]
         self.run = self.meta["run"]
+        self.formation_task = self.meta.get("formation_task", True)
         self.arm = self.meta["arm"]
         self.owner_hc = self.meta["params"][4] and self.case in HC_CASES
         self.variant = self.arm + ("@hc" if self.owner_hc else "")
@@ -791,17 +792,21 @@ def main():
     missions = Counter()
     writer = None
     scene = None
+    observers = set()
     for path in args.logs:
         m = Mission(path)
         require(m.run not in seen, f"duplicate {m.run}")
         seen.add(m.run)
+        observers.add(m.formation_task)
+        require(len(observers)==1, "summarize original and quieter captures separately")
         require(not args.csv or scene in (None, m.case), "CSV needs a single scene")
         scene = m.case
         if not args.csv and m.case in ("march", "still", "hidden", "prior", "unwind", "masked", "veiled"):
             print(m.run, m.case, m.variant, m.cycle, "no stimulus", sorted(m.unique("miss")))
         missions[m.case, m.variant, m.light] += 1
         for row in ANALYZE[m.case](m):
-            data = dict(run=m.run, arm=m.arm, cycle=m.cycle, light=m.light, ownerHC=m.owner_hc, **row)
+            data = dict(run=m.run, arm=m.arm, cycle=m.cycle, light=m.light, ownerHC=m.owner_hc,
+                        formationTaskRead=m.formation_task, **row)
             if args.csv:
                 if writer is None:
                     writer = csv.DictWriter(sys.stdout, list(data))
@@ -810,6 +815,7 @@ def main():
             else:
                 groups[m.case, m.variant, m.light].append(data)
     if not args.csv:
+        print("formationTask option", "on" if True in observers else "off")
         for (case, arm, light), n in sorted(missions.items()):
             rows = groups[case, arm, light]
             print(case, arm, "light" if light else "full", f"{n} missions, {len(rows)} rows")

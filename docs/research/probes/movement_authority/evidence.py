@@ -36,6 +36,12 @@ def read(path):
     if json.loads(product)[:8] != expected or (fsm, cba, mod.strip()) != addons:
         raise ValueError(f"{path}: unexpected build {config}")
     rows = [json.loads(line.split("[BCR] ", 1)[1]) for line in lines if "[BCR] " in line]
+    # Captures through 77d3fa4 always used formationTask where the scene read full state.
+    flag = meta.get("formation_task", True)
+    if type(flag) is not bool or (not flag and "Formation Task No longer supported" in text):
+        raise ValueError(f"{path}: unexpected formationTask diagnostic")
+    if any((row[5][12]=="unread") == flag for row in rows if row[0]=="sample"):
+        raise ValueError(f"{path}: inconsistent formation task reads")
     setups = [r for r in rows if r[0] == "setup"]
     settings = ["true", "true", "true", "-1", "[]"] if loaded else []
     if (not rows or setups != [rows[0]] or rows[0][11:] != [settings] or rows[0][1:7] != [*params[:4], 2, params[4]] or

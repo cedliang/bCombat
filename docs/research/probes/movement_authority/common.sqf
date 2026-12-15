@@ -49,7 +49,7 @@ MA_state = {
     _members sort true;
     [currentCommand _u,_e param [1,""],_e param [0,[]],_e param [2,false],
         unitReady _u,stopped _u,getUnitState _u,_team find (leader _g),_team find (formLeader _u),
-        _team find (formationLeader _u),_members,isFormationLeader _u,formationTask _u,formationPosition _u,
+        _team find (formationLeader _u),_members,isFormationLeader _u,"unread",formationPosition _u,
         netId (assignedTarget _u),netId (getAttackTarget _u),getForcedSpeed _u,
         ["MOVE","PATH","COVER","AUTOCOMBAT","TARGET","AUTOTARGET"] apply { _u checkAIFeature _x },
         getPosATL _u,velocity _u,moveToCompleted _u,moveToFailed _u,

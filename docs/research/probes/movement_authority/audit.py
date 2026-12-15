@@ -40,6 +40,7 @@ def series():
 def validate(paths, full=False):
     counts = Counter()
     seen_cases = Counter()
+    observers = set()
     pbos = defaultdict(set)
     seen = set()
     for path in paths:
@@ -47,7 +48,9 @@ def validate(paths, full=False):
         require(m.run not in seen, f"{path}: duplicate run")
         seen.add(m.run)
         digest = sha256()
-        for name, data in sorted(overlays(m.meta["params"]).items()):
+        observers.add(m.formation_task)
+        files = overlays(m.meta["params"], formation_task=m.formation_task)
+        for name, data in sorted(files.items()):
             digest.update(name.encode() + b"\0" + data)
         require(digest.hexdigest() == m.meta["overlays"], f"{path}: overlay drift")
         if m.arm != "native":
@@ -59,6 +62,7 @@ def validate(paths, full=False):
         list(ANALYZE[m.case](m))
     require(all(len(digests) == 1 for digests in pbos.values()), "different PBOs in the same arm")
     require(len(set.union(set(), *pbos.values())) == len(pbos), "identical PBO in different arms")
+    require(len(observers)==1, "separate original and quieter captures")
     if full:
         expected = series()
         require(expected == seen_cases, f"missing {expected-seen_cases}, extra {seen_cases-expected}")

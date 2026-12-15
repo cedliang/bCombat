@@ -34,8 +34,11 @@ def outcome(rows):
 def compare(paths):
     panels = defaultdict(dict)
     runs = set()
+    observers = set()
     for path in paths:
         m = Mission(path)
+        observers.add(m.formation_task)
+        require(len(observers)==1, "compare original and quieter captures separately")
         require(m.case in ("march", "still"), "expected march or still")
         selected = panels[m.case, m.light]
         key = (m.cycle, m.arm)

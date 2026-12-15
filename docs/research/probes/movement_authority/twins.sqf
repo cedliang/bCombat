@@ -122,7 +122,7 @@ isNil {
     {
         _x params ["_id","_u","_team","_g","_goal","_turn","_w"];
         MA_rows pushBack ["rosterState",_id,_team apply {
-            [currentCommand _x,(expectedDestination _x) select 1,unitReady _x,formationTask _x,
+            [currentCommand _x,(expectedDestination _x) select 1,unitReady _x,"unread",
                 _team find (formationLeader _x),_team find (formLeader _x),isFormationLeader _x]
         }];
         switch (_id) do {

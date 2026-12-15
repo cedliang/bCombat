@@ -17,6 +17,8 @@ P=docs/research/probes/movement_authority
 D=.hemttout/test/authority-replay
 ```
 
+By default the observer leaves the obsolete `formationTask` field at `unread`. Arma 2.22 otherwise prints an engine message on every call. `--formation-task` reproduces the original 124 missions including that overhead. The first-series commands below opt in. Use **separate directories and reader invocations** for the two modes. The human recorder always omits the read when copied to a mission.
+
 The output directory can be changed. Use a new name for repeats. The launcher refuses to overwrite logs. Do not edit the fixture or run the stock suite concurrently with a batch. Use one worker on a quiet host. The comparisons alternate build order on even cycles. A fresh server normally takes about 17–80 s per mission on this host. The 124 retained missions across 24 scenes used about 88 minutes of server runs. Allow roughly 90–110 minutes for the full set on this host. Do not enable the iteration pool.
 
 ## Shortest replay of the waypoint failure
@@ -40,10 +42,10 @@ python3 -B "$P/summarize.py" --csv "$S"/objectives-*.rpt
 Each command makes fresh missions. Start with the paired tests of matching points, delayed orders and concealed orders.
 
 ```sh
-python3 -B "$P/launch.py" "$D" orders twins --arms native base --repeat 2
-python3 -B "$P/launch.py" "$D" boundary --arms base guard --repeat 4
-python3 -B "$P/launch.py" "$D" prior unwind hidden --arms native --repeat 2
-python3 -B "$P/launch.py" "$D" prior unwind hidden --arms base --repeat 2
+python3 -B "$P/launch.py" "$D" orders twins --arms native base --repeat 2 --formation-task
+python3 -B "$P/launch.py" "$D" boundary --arms base guard --repeat 4 --formation-task
+python3 -B "$P/launch.py" "$D" prior unwind hidden --arms native --repeat 2 --formation-task
+python3 -B "$P/launch.py" "$D" prior unwind hidden --arms base --repeat 2 --formation-task
 python3 -B "$P/summarize.py" "$D"/*.rpt
 python3 -B "$P/summarize.py" --csv "$D"/twins-*.rpt
 ```
@@ -53,37 +55,57 @@ python3 -B "$P/summarize.py" --csv "$D"/twins-*.rpt
 Run only those required. Combining with the first block reproduces the main series. A `--start` selects the first numbered cycle. It affects geometry and order. The engine can still vary across repeats.
 
 ```sh
-python3 -B "$P/launch.py" "$D" inventory calibrate
-python3 -B "$P/launch.py" "$D" restore --arms native base guard --repeat 2
-python3 -B "$P/launch.py" "$D" masked --arms base guard --repeat 2
-python3 -B "$P/launch.py" "$D" lend --repeat 2
-python3 -B "$P/launch.py" "$D" peers --arms native base --repeat 2
-python3 -B "$P/launch.py" "$D" remote --arms native base --repeat 2
-python3 -B "$P/launch.py" "$D" cost --arms base --repeat 2
-python3 -B "$P/launch.py" "$D" veiled --arms base guard --repeat 3
-python3 -B "$P/launch.py" "$D" objectives grace --arms guard base --repeat 2
-python3 -B "$P/launch.py" "$D" recheck --arms guard --repeat 4
-python3 -B "$P/launch.py" "$D" forward --arms guard --start 2 --repeat 2
-python3 -B "$P/launch.py" "$D" unwrapped --arms base guard --repeat 2
-python3 -B "$P/launch.py" "$D" dispatch alignment --arms guard --repeat 2
+python3 -B "$P/launch.py" "$D" inventory calibrate --formation-task
+python3 -B "$P/launch.py" "$D" restore --arms native base guard --repeat 2 --formation-task
+python3 -B "$P/launch.py" "$D" masked --arms base guard --repeat 2 --formation-task
+python3 -B "$P/launch.py" "$D" lend --repeat 2 --formation-task
+python3 -B "$P/launch.py" "$D" peers --arms native base --repeat 2 --formation-task
+python3 -B "$P/launch.py" "$D" remote --arms native base --repeat 2 --formation-task
+python3 -B "$P/launch.py" "$D" cost --arms base --repeat 2 --formation-task
+python3 -B "$P/launch.py" "$D" veiled --arms base guard --repeat 3 --formation-task
+python3 -B "$P/launch.py" "$D" objectives grace --arms guard base --repeat 2 --formation-task
+python3 -B "$P/launch.py" "$D" recheck --arms guard --repeat 4 --formation-task
+python3 -B "$P/launch.py" "$D" forward --arms guard --start 2 --repeat 2 --formation-task
+python3 -B "$P/launch.py" "$D" unwrapped --arms base guard --repeat 2 --formation-task
+python3 -B "$P/launch.py" "$D" dispatch alignment --arms guard --repeat 2 --formation-task
 ```
 
 For a fresh owner-side comparison use a real HC. These are separate from the simultaneous server and HC journals in `peers` and `remote`. The [HC driver](hc.sqf) executes the same packed scene on the HC, including local group creation, setup and assertions. The server verifies the reply from the chosen owner. The log combines both streams. Never deploy this remote execution helper in a live mission.
 
 ```sh
-python3 -B "$P/launch.py" "$D" prior --arms base --owner-hc --repeat 2
-python3 -B "$P/launch.py" "$D" objectives --arms base guard --owner-hc --repeat 2
-python3 -B "$P/launch.py" "$D" grace recheck alignment --arms guard --owner-hc --repeat 2
+python3 -B "$P/launch.py" "$D" prior --arms base --owner-hc --repeat 2 --formation-task
+python3 -B "$P/launch.py" "$D" objectives --arms base guard --owner-hc --repeat 2 --formation-task
+python3 -B "$P/launch.py" "$D" grace recheck alignment --arms guard --owner-hc --repeat 2 --formation-task
 ```
 
 Travel is a separate comparison with no injected replacement. Do not conflate the no-replacement arm with the earlier investigation or with an order buried before a contact.
 
 ```sh
-python3 -B "$P/launch.py" "$D" march still --arms base guard --repeat 2
-python3 -B "$P/launch.py" "$D" march --arms base guard --start 3 --repeat 6
-python3 -B "$P/launch.py" "$D" march still --arms base guard --light --repeat 2
-python3 -B "$P/launch.py" "$D" march --arms base guard --light --start 3 --repeat 2
+python3 -B "$P/launch.py" "$D" march still --arms base guard --repeat 2 --formation-task
+python3 -B "$P/launch.py" "$D" march --arms base guard --start 3 --repeat 6 --formation-task
+python3 -B "$P/launch.py" "$D" march still --arms base guard --light --repeat 2 --formation-task
+python3 -B "$P/launch.py" "$D" march --arms base guard --light --start 3 --repeat 2 --formation-task
 python3 -B "$P/compare.py" "$D"/{march,still}-*.rpt
+```
+
+## Observation control
+
+Run this sensitivity check in its own directory. It omits the unsupported read and otherwise uses the same injected scripts as the corresponding first-series cases. It also exercises the current human recorder on two peers. The quick replay at the top uses this quieter setting too.
+
+```sh
+Q=.hemttout/test/authority-quiet
+python3 -B "$P/launch.py" "$Q" cost --arms base --repeat 2
+python3 -B "$P/launch.py" "$Q" orders twins --arms native
+python3 -B "$P/launch.py" "$Q" objectives boundary --arms base guard
+python3 -B "$P/launch.py" "$Q" objectives --arms base guard --owner-hc
+python3 -B "$P/launch.py" "$Q" recheck forward --arms guard --start 2
+python3 -B "$P/launch.py" "$Q" prior peers --arms base
+python3 -B "$P/launch.py" "$Q" grace alignment --arms guard --repeat 2
+python3 -B "$P/launch.py" "$Q" prior --arms base --owner-hc
+python3 -B "$P/launch.py" "$Q" alignment --arms guard --owner-hc
+python3 -B "$P/audit.py" --challenge "$Q"/*.rpt
+python3 -B "$P/summarize.py" "$Q"/*.rpt
+python3 -B "$P/manual.py" "$Q/peers-base-01.rpt"
 ```
 
 ## Reading and checking
@@ -136,6 +158,6 @@ LC_ALL=C grep -aioE 'pathId|userStopped|lastPlan|planningModeWanted|commandCompl
 
 * `native` loads neither CBA nor bCombat. `base` and `guard` load the named revision with CBA and the danger FSM. Harness and helpers stay on the release. The disposable server bootstrap omits the retired CQB-radar setting. Each arm removes the normal test settings file contents and the test-only init snapshot. Set degradation distance to −1 for loaded full detail. Scenario settings are in the files above, including no voluntary initiative or halt cover for the actual task challenges. The simulation ends with the mission. There is no global settings change on the host.
 * An early inventory run exposed a launcher timeout-field error. A scheduled order pilot could skip the first frame. Both were superseded. Short engagement pilots and the screen sweep informed the stimulus. Early hidden-order passes without a distinct prior-Stop control do not contribute to the scored panels. A native HC repeat packed during extraction of the transport helper failed with missing setup functions. Its failed RPT was rejected. The replacement matched the committed overlay. The launcher now checks for in-batch edits before packing each mission. The 512-call timing pilot was too coarse for cheap reads.
-* The shared diagnostics reader also shows stock startup messages on this installation, including offline Steam, missing ifconfig, animation loop differences, pre-mission `a3_characters_f`, empty settings, and occasional invalid pitch or local-update messages during HC transfers. Inspect context and the actual script verdict. Do not ignore new SQF errors, warnings, invalid stimuli, gaps or a failed mission. Separate ambient messages from script failures.
+* Use `grep -hc 'Formation Task No longer supported' "$D"/*.rpt` to see counts for the initial observer. Its wording escapes the shared reader’s “not supported” expression. In the 12 steady HC-owner runs there were also bursts of `Server: Object 4:… not found` within a second of the owner header. See the [scope of those measurements](../../movement_authority.md#observer-sensitivity). The shared diagnostics reader also shows stock startup messages on this installation, including offline Steam, missing ifconfig, animation loop differences, pre-mission `a3_characters_f`, empty settings, and occasional invalid pitch or local-update messages during HC transfers. Inspect context and the actual script verdict. Do not ignore new SQF errors, warnings, invalid stimuli, gaps or a failed mission. Separate ambient messages from script failures.
 * The local executable, game image and CBA bundle matched the [build record](../../engine_builds/2.22.154089.md#installation-fingerprint). Release and guard addon PBO SHA-256 on this host were `19c6369cca3799f9d80d20159858eece0cf5f834ca2550e5d0d02a9355339c18` and `264bf29b3c634d491ef93eee121639b202a9a6ed1c8b65497b909855d03d3230`. Keep the commits and dependency versions fixed and check consistency within your own builds. Do not substitute one loaded build for another on the strength of `versionStr`.
 * Keep generated RPTs, PBOs and CSVs out of Git. The report quotes representative records with run IDs. Replays have fresh IDs and stochastic outcomes. The task panels bypass cover selection. Only `dispatch` and `alignment` submit via the actual dispatcher in the waypoint tests. `restore` extends holds. It cannot estimate normal player exposure or general game performance.
