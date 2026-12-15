@@ -1533,13 +1533,17 @@ bcombat_fnc_cover_launch = {
 	private _contact = _trigger == "contact";
 	private _ownsStop = [_unit] call bcombat_fnc_cover_owns_stop;
 	private _cmd = currentCommand _unit;
+	// Use one live objective for the area check and the return decision.
+	private _waypoint = if (!isNil "_claim" && { _cmd == "MOVE" }) then {
+		group _unit call bcombat_fnc_group_get_waypoint
+	} else { [] };
 	private _reason = switch (true) do {
 		case (!([_unit] call bcombat_fnc_is_ai_unit)): { "ineligible" };
 		case (_fromStop && { !_ownsStop });
 		case (_cmd == "STOP" && { !_ownsStop });
 		case (_ownsStop && { _cmd == "MOVE" });
 		case (!([_unit, _order] call bcombat_fnc_order_intact)): { "new order before launch" };
-		case (!([_unit, _pos] call bcombat_fnc_can_move_to_cover)): { "cannot move to cover" };
+		case (!([_unit, _pos, _waypoint] call bcombat_fnc_can_move_to_cover)): { "cannot move to cover" };
 		case ([_unit] call bcombat_fnc_is_player_led && { _cmd != "STOP" } && { !([_unit] call bcombat_fnc_player_order_free) }): { "player orders" };
 		case (_contact && { !([_unit] call bcombat_fnc_in_formation)
 			|| { !([_unit, _threat, _pos, formationLeader _unit] call bcombat_fnc_contact_keep) } }): { "contact or formation lost" };
@@ -1583,7 +1587,8 @@ bcombat_fnc_cover_launch = {
 				&& { (_planned select [0, 2]) isNotEqualTo [0, 0] }
 			) then {
 				_priorMove = _planned;
-				_sharedRoute = [_unit, _planned, _planMode] call bcombat_fnc_leads_waypoint_move;
+				private _alignment = [_unit, [_planned, _planMode], _waypoint] call bcombat_fnc_cover_waypoint_alignment;
+				_sharedRoute = [_unit, _alignment] call bcombat_fnc_leads_waypoint_move;
 			};
 		};
 		// Free subordinates not in FORMATION PLANNED (e.g., executing leader ATTACK or idle in COMBAT)
