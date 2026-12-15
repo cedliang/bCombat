@@ -274,8 +274,14 @@ bcombat_fnc_owner_on_command_changed = {
 			if (_command == "MOVE") then {
 				private _cover = _record get "cover";
 				private _peer = _cover get "routePeer";
-				if (!isNil "_peer" && { diag_frameNo > (_peer select 3) }) then {
-					_cover deleteAt "routePeer";
+				if (!isNil "_peer") then {
+					private _sent = _cover getOrDefault ["issuedMove", []];
+					if (diag_frameNo == (_peer select 3) + 1 && { _sent isNotEqualTo [] }
+						&& { currentCommand _x == "MOVE" } && { (expectedDestination _x select 0) distance2D _sent < 0.1 }) then {
+						_peer set [3, -1];
+					} else {
+						_cover deleteAt "routePeer";
+					};
 				};
 			};
 			private _claim = (_record get "claims") getOrDefault ["move", []];
