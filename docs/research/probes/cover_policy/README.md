@@ -22,6 +22,7 @@ python3 -B "$P/read.py" "$T/tables" "$D"/prior/runs/ab1-* "$D"/runs/ab1-*
 python3 -B "$P/compare.py" "$T/tables"
 python3 -B "$P/stock.py" "$D/launch" "$T/tables"
 python3 -B "$P/ledger.py" "$D" "$T/tables"
+python3 -B "$P/qualification.py" "$D" "$T/tables" --require F play_fast --require FG track_early
 python3 -B "$P/review.py" "$T/comparisons" "$D"/prior/runs/ab1-* "$D"/runs/ab1-*
 python3 -B "$P/traces.py" "$T/tables/members.csv" "$T/paths" "$D"/prior/runs/ab1-* "$D"/runs/ab1-*
 ```
@@ -49,6 +50,12 @@ python3 -B "$P/run.py" stock B A route_shelter,return_shelter -j 4
 Use [record.py](record.py) for a complete new archive. It starts the launcher, records process time and Linux host samples, copies the entire original run directory and invokes the stock analyzer. The archive path and label precede the arguments above, in place of `run.py`. Do not append new measurements to the delivered evidence. For example, run `python3 -B "$P/record.py" "$T/new" pilot return B D overlap -j 2`. A `PAUSE` file in the destination stops a sequence before the next comparison. The `--standard` option runs the stock A/B command from a candidate worktree. The command ledger preserves the exact revisions, filters, job counts, repetitions, run order and filenames. Commands for experiments from intermediate probe revisions can be replayed on those revisions. The final reader pins accepted fixture bytes. Pilot and calibration directories are intentionally outside the measured population.
 
 [stock.py](stock.py) keeps the original four-file launch comparison and control under `launch/` distinct from fresh measurements. The older package revisions are identified by the actual addon PBO. The script checks the historical counts and reports actual `walk` or `hop` calls beside the owner-log starts. A logged movement can disappear before a stride. The shelter test scores the original actor against its assigned point or route. Its partner gain fields do not establish whole-group success.
+
+## Regression evidence
+
+[qualification.py](qualification.py) splits the original RPTs by repeat and worker, checks the assigned tests, run totals and script diagnostics, and compares each requested final suite to the registrations at that exact commit. Its rows retain the unsuccessful runs. An empty checkout field means that early console did not print the revision. The older `baseline/hops` console shows a documentation checkout, the clean runtime comparison and the actual addon digest. `checks/hop_diagnostic.patch` is an additional, temporary test observer on the two diagnostic revisions. It records the first scheduled return from hop startup, including the age and displacement of the original plan when the caller resumed. These are return-time observations. The refusal reason itself comes from the actual engine-side addon. The original movement and stride assertions remain in force.
+
+The supplementary [transfer](transfer.sqf) mission deliberately extends a real hold and stalls a second probe. Run `python3 -B "$P/transfer.py" FG --log "$T/renewed.rpt"` from this research checkout or use F for the paired-only case. The [launcher](transfer.py) builds the pinned tracked files, checks the mounted digests and adds just this test to an isolated copy of the baseline harness, on the same HC as the original locality suite. `--prepare` prints the identifiers without launching servers. Compare the last observed local phase, state on the new owner, progress on an edited route at 20 seconds, actual travel after fresh individual Moves and the state on return. Transfer delay and the artificial pauses are excluded from the gameplay timing estimates.
 
 ## Panels
 

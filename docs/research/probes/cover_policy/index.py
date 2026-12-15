@@ -12,6 +12,8 @@ import run
 
 DESCRIPTIONS = {
     "ledger": "Command ledger, fixture and mounted hashes",
+    "qualification": "Original test results by stage and repeat",
+    "hop_diagnostic": "Probe, hop answer and movement at the diagnostic boundary",
     "groups": "Group obligations and both members' protection",
     "members": "Every original soldier",
     "departures": "One row per requested departure",
