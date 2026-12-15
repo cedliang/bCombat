@@ -138,12 +138,13 @@ def describe(table):
             contactShots laterContactShots laterHeldScreens activeDuringContact activeAndObeyed
             newDecision focusStart latestHold acting mateOK reached bothReached firstReturn secondAlone anchored
             actualReturn withPartner earlierAnchor earlierShared samePartnerClaim partnerEvidence heldAcross
+            namedAtReturn namedAtChoice returnPending choicePending movesBetween afterInputMoves
             firstShared firstProtected returnAway beforeIssued afterIssued beforeLoan afterLoan
             underOrder allUnderOrder nearAfterTravel activeOrNear group20 members20 plans20 laterPlans firstFree endPending endStops stopAfterSelf atProbe hadSmoke hasSmoke membersOK membersStrict followers followersStrict followersOK
             all_selected all_held all_shots all_heldShots all_displaced all_cut all_starts all_admits all_decisions
             all_searches all_replayed all_lost all_conditionalWalk
         """
-        for k in (fields + """leadOpeningDelay mateOpeningDelay gain least delay screen newAt firstGoal partnerGoal still waitBlind leadLull tGoal
+        for k in (fields + """leadOpeningDelay mateOpeningDelay gain least delay screen newAt firstGoal partnerGoal still waitBlind leadLull tGoal nextMetres beforeNext firstInputMove
                   farthest waitToEdge avg_still avg_blindStill avg_exposed avg_heldTime avg_visibleTime avg_screen avg_lullMetres avg_lullGain""").split():
             matched = [(a, b) for a, b in sample if all(x.get(k, "") not in ("na", "") for x in (a, b))]
             if not matched:

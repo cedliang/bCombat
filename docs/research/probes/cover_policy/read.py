@@ -403,6 +403,24 @@ def episode(key, r, team, tables):
             check(name == role and first <= input_at <= later <= focus, key, "return timing")
             if role in ("instant", "next"):
                 check(frame == int(role == "next"), key, "input frame", frame)
+            # Marker ordering within the leader's own journal distinguishes an
+            # immediate replacement even when two operations share a clock tick.
+            source = [name for _, _, name, _ in seq]
+            lo, mark, hi = map(source.index, ("atReturn", "afterReturn", "atChoice"))
+            check(lo < mark < hi, key, "markers out of order")
+            if observed:
+                check(any(e == "owner" and d[:3] == ["cover","released","doFollow self"]
+                          for t, _, e, d in seq[:lo] if t == first), key, "no shared hand-back")
+            interval = [d[0] for _, _, e, d in seq[lo+1:hi] if e == "command"]
+            overrides = [(t, tick) for t, tick, e, d in seq[mark+1:hi] if e == "command" and d[0] == "MOVE"]
+            moves = [d for t, d in of(seq, "issue") if d[1] >= later]
+            path = math.dist(moves[0][2][:2], moves[0][3][:2]) if moves else "na"
+            result.update(inputFrame=frame, namedAtReturn=int(returned[5]), namedAtChoice=int(now[5]),
+                          returnPending=int(returned[6] == -2), choicePending=int(now[6] == -2),
+                          commandsBetween=" / ".join(interval), movesBetween=interval.count("MOVE"),
+                          afterInputMoves=len(overrides), firstInputMove=delta(overrides[0][0], input_at) if overrides else "na",
+                          firstMoveFrames=overrides[0][1] - seq[mark][1] if overrides else "na",
+                          nextMetres=round(path, 3) if moves else "na", nextMethod=moves[0][0] if moves else "")
             result.update(actualReturn=int(observed), withPartner=int(returned[0] and returned[2]),
                           earlierAnchor=int(returned[3]), earlierShared=int(returned[4]),
                           samePartnerClaim=int(now[1] and now[2]), partnerEvidence=int(now[5]),
