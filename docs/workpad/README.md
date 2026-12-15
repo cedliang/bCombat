@@ -17,7 +17,7 @@
 
 **Unassigned · [Reachable cover comparison](reachable_cover.md).** The original wall trial left out the approach score change on its own. A separate quiet host could compare all four cases on v1.26 now. Keep the current host free for launch measurements. Use the result alongside the first P3 experiment to decide which change merits implementation.
 
-**[Reading engine state](engine_visibility.md).** The Linux animation pilot found a repeatable stopping point in the subordinate trials. Close the queue investigation. If these pauses still matter after the cover comparisons, check the path already present at contact. The earlier `BUSY` freeze remains separate.
+**[Formation paths](engine_visibility.md#what-changed-with-leader-placement).** The WSL follow-up found different routes to nearly identical cover goals. Four long stops were screened. Keep exposure, task completion and protection after release separate. Check the existing final hop before considering a movement change. The earlier `BUSY` freeze remains open.
 
 The [benchmark archive workflow](../benchmarks/README.md) landed in `c8ecd25`. Use the [analyzer](../../tools/benchmark_analysis.md#standard-behaviour-review) after each behavioural comparison. Consider the next release baseline for the first curated collection. Routine runs stay local.
 
