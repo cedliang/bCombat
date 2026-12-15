@@ -144,7 +144,7 @@ def history(seq, who, old, start, focus, edit, at_edit, goals, all_last, pre_goa
         info.update(hopReplaced=len(of(seq, "interrupted")), endAfter=delta(end, start))
         # The engine-side strict result uses all samples. Also derive a
         # separate check after the focused issue, including second detours.
-        dense = who["bench"] == "bench_separation" and focus > start
+        dense = who["bench"] in ("bench_separation", "bench_cycle") and focus > start
         info.update(expose(seq, start, focus, after, .301 if dense else .8))
         at_goal = stats["tStrict"] if stats["strict"] else None
         info.update(firstGoal=delta(at_goal, start),
@@ -339,6 +339,23 @@ def episode(key, r, team, tables):
                       firstFree=int(one(seq, "firstBack")[1][1]), pBusy=int(not clear[1]),
                       firstReturn=int(any(t < focus and d[1:3] == ["released", "doFollow self"]
                                           for t, d in of(seq, "owner") if d[0] == "cover")))
+        if key["bench"] == "bench_cycle":
+            prior = [d for t, d in of(seq, "claim") if t < one(seq, "firstBack")[0]]
+            result["firstShared"] = int(bool(prior and prior[0][3] and prior[0][2] and
+                                             math.dist(prior[0][2][:2], north[:2]) < .15))
+            result["firstProtected"] = int(u["strict"] and u["tStrict"] + 1 < one(seq, "firstBack")[0])
+            for name, prefix in (("beforeOrder", "before"), ("beforeChoice", "after")):
+                stamp, (aligned, size, belongs, walk, hold, peer, state) = one(seq, name)
+                check(size == state[0][3] and len(state) == 2 and stamp <= focus, key, name)
+                result[prefix + "Apart"] = int(size == 1 and state[0][1:3] == [0, 0] and
+                                              state[1][1:3] == [1, 1] and belongs)
+                result[prefix + "Aligned"] = int(aligned)
+                result[prefix + "Loan"] = int(peer)
+                result[prefix + "Issued"] = int(walk or hold)
+            result["returnAway"] = int(all(result[f] for f in (
+                "firstShared", "firstReturn", "firstFree", "beforeAligned", "beforeApart", "afterApart",
+                "beforeIssued", "afterIssued"
+            )))
     if old or key["bench"] == "bench_pressure":
         offered = of(seq, "cue")
         result.update(alone=r["alone"], opened=r["opener"],

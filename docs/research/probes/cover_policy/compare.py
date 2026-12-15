@@ -27,6 +27,8 @@ def slices(r, s):
         if all(x["firstReturn"] == x["firstFree"] == x["secondAlone"] == x["anchored"] == x["sameGroup"] == "1"
                for x in (r, s)):
             yield "matched-away"
+    if r["bench"] == "bench_cycle" and r["returnAway"] == s["returnAway"] == "1":
+        yield "returned-" + r["role"]
     if scene in ("second", "control", "activity", "revision", "restriction", "rivals", "recheck", "inherit", "untouched"):
         yield "personal" if r["personal"] == "1" else "team" if r["point"] == "1" else "turn"
     if scene == "revision" and r["role"] in ("edit", "advance", "replace", "shift", "settled"):
@@ -121,6 +123,7 @@ def describe(table):
             leader partner joint bothOrder strict pStrict bothOK early pEarly bothEarly hasStart mateStart order
             groupOK allTraveled together clean clear start pStart waited veto partnerVeto partnerLost flip pFlip sharedAgain
             newDecision focusStart latestHold acting mateOK reached bothReached firstReturn secondAlone anchored
+            firstShared firstProtected returnAway beforeIssued afterIssued beforeLoan afterLoan
             group20 members20 plans20 laterPlans firstFree endPending endStops stopAfterSelf atProbe hadSmoke hasSmoke membersOK membersStrict followers followersStrict followersOK
             all_selected all_held all_shots all_heldShots all_displaced all_cut all_starts all_admits all_decisions
             all_searches all_replayed all_lost

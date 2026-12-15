@@ -114,6 +114,10 @@
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "borrow"
     },
+    "18dee01ba8e6c70957cd3a8863be50cd7b29014ed0f0a838dd94aa46773c01df": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "cycle"
+    },
     "2c6860653cd064476f366aa30e17bf3b18da6b66d85786c06730cdb05a07f6d5": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "pressure"

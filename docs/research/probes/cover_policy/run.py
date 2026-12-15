@@ -46,7 +46,7 @@ PINS = {
     "FG8": "701317893cc459d93b9571fb610262ea84384029",
     "FP": "cd585c3fec64b2ed07b1c425af59189b0ad94db3",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
 
 
 def historical(name):
@@ -74,7 +74,7 @@ def wire(panel, mission):
             raise ValueError("return fixture differs from the historical mission")
     elif panel == "borrow":
         shutil.copyfile(HERE / "bench_borrow.sqf", dest / "bench_borrow.sqf")
-    elif panel in {"policy", "streets", "edges", "separation", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}:
+    elif panel in {"policy", "streets", "edges", "separation", "cycle", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}:
         (dest / "return_watch.sqf").write_bytes(historical("return_watch.sqf"))
         for file in ("bench_policy.sqf", "policy_watch.sqf", "policy_field.sqf"):
             shutil.copyfile(HERE / file, dest / file)
@@ -134,11 +134,23 @@ def wire(panel, mission):
             before = text.index('switch (_role) do {', text.index('if (_revise && { _elapsed >= 0.45 }'))
             after = text.index('[_u,"spot"', before)
             field.write_text(text[:before] + text[after:])
-        if panel == "separation":
+        if panel in {"separation", "cycle"}:
             hops = '(_saved select 1) && { _name != "walking" }'
             if source.count(hops) != 1:
                 raise ValueError("hop setting changed")
-            script.write_text((source[:start] + SEPARATION + source[stop:]).replace(hops, "false"))
+            catalog = SEPARATION if panel == "separation" else CYCLE
+            script.write_text((source[:start] + catalog + source[stop:]).replace(hops, "false"))
+            if panel == "cycle":
+                for old, new in (
+                    ("_elapsed >= 28", "_elapsed >= 27"),
+                    ("[30,44]", "[27.65,44]"),
+                    ('{ [_x,"between"] call CP_mark; }', '[_u,_p,_north,"beforeOrder"] call _observePair; { [_x,"between"] call CP_mark; }'),
+                    ('_st set ["second",true];', '_st set ["second",true]; [_u,_p,_north,"beforeChoice"] call _observePair;'),
+                ):
+                    if text.count(old) != 1:
+                        raise ValueError(old)
+                    text = text.replace(old, new)
+                field.write_text((HERE / "cycle.sqf").read_text() + text)
             # Keep every sample in the later window to score the second
             # detour independently from the first at the full cadence.
             watch = dest / "policy_watch.sqf"
@@ -232,6 +244,12 @@ LATE = '''if (_elapsed >= 0.45 && { !("challenge" in _st) }) then {
             [_u,_role] call CP_supersede;
         };
         '''
+
+CYCLE = '''private _scenarios = [
+    ["second", 96, 9, ["away","away","away","personal","personal","personal","offset","apart","again"]],
+    ["control", 96, 9, ["away","away","away","personal","personal","personal","offset","apart","again"]]
+];
+'''
 
 SEPARATION = '''private _scenarios = [
     ["second", 96, 9, ["away","away","away","personal","personal","offset","apart","again","team"]],
