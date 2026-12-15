@@ -1,0 +1,114 @@
+{
+  "baseline": "23b407c",
+  "failed_reason": null,
+  "purpose": "Compare pending order checks with the held candidate and release, including route, shelter and later reaction costs",
+  "reference": "docs/plans/cover_launch_integrity.md#waypoint-revision",
+  "runs": [
+    {
+      "baseline_side": "base",
+      "candidate": "3ffd508",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-75e67e58d059",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "c960a5f1fc3923a80aa64e91bdc66de5135e831e28023c4bee8a8df076c6497e",
+        "plan.json": "387e35f3323eef50d30d6c2e86352114d26cf3628c8db0671455e84be8552fe1",
+        "report.md": "7336649d018661dac80d804b896302552eb2bfcdfcb8f6e9096420060050d6fa",
+        "rows.csv": "7a9c5715604cb28bd28fd7da53523ee6f9414450dc99f533f63a559f65b4c8c4"
+      }
+    },
+    {
+      "baseline_side": "head",
+      "candidate": "3ffd508",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-c4f26a971bfb",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "d75c03741de71dd3d46ed7ac794e2d2a563525c6ec7e0f47513de6c2d40597b6",
+        "plan.json": "387e35f3323eef50d30d6c2e86352114d26cf3628c8db0671455e84be8552fe1",
+        "report.md": "67dc12a6feca86c3287ebecd072db1f63b78b3b6f50baa30bb8193c692008d4d",
+        "rows.csv": "028f6ab8e2905a215f86d11e1bf9da917e9567aa54f916a1f1465a6eee955988"
+      }
+    },
+    {
+      "baseline_side": "head",
+      "candidate": "8098148",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-c56f9209c36d",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "ce66155930ad98b2fe193e1ca18ebe7af0c72ba7746f6d31130414854d33045a",
+        "plan.json": "0bdfbd6e66180a75561171308dc6ef31a724e293d88a1a8b56ecff7f551611d1",
+        "report.md": "88603e68e33e1bc0fc9f728c5e2f476e0f90ce79e2c57f2a40360a7bfee8abd0",
+        "rows.csv": "277a066be6d5db86b8367cc832a9766a49fe20f859c26af917910ae9d7e07598"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "3ffd508",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-b5cf82e8d332",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "c27e09d23f64a9545fc2c7b24390149550d762b82ae5969577253102dd1b69c1",
+        "plan.json": "7e54f094737f2f7d701c04661480806c6939936b223fb63a61410456d62cbc45",
+        "report.md": "0e72e27dde4f72781ee8cc8718390398a614bf60aee456da68122ee9e172acad",
+        "rows.csv": "a357914cfa6fc21ba962e75459a785a649b400f6477ec45f2eaf7d6cb5ede8c5"
+      }
+    },
+    {
+      "baseline_side": "head",
+      "candidate": "3ffd508",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-64efb99cb725",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "87581579bcdc812ebecaa45caf3cf819074acaaea303181688d09a50a35992f8",
+        "plan.json": "7e54f094737f2f7d701c04661480806c6939936b223fb63a61410456d62cbc45",
+        "report.md": "a2a50dc0cd63fd615a89b77e86b25e097a66c4e42107bfabec5596e8d37886bc",
+        "rows.csv": "c4e5e0f5d8468c851b81851b87b665dfe38a0c2ae9426f26b5eb63db7bd24424"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "23b407c",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-9b3b152c4935",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "12573d5978ffc3d996b2b98706e0c6a3e383a8688df75ba0c98bef9c41ca5142",
+        "plan.json": "387e35f3323eef50d30d6c2e86352114d26cf3628c8db0671455e84be8552fe1",
+        "report.md": "e9de4c11bb49ffdc18e25498caf50c3528311e64b392e695e7aa96895ea78816",
+        "rows.csv": "97fa0b84c9b3717ea3007b4e43a43bdac6dc826e2cdf81b22204725aa7359ead"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "23b407c",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-158264207484",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "fd5e253b1cba3d470cd14a5b23917abf9354b61d279fa921bb8283d06fb5ee14",
+        "plan.json": "7e54f094737f2f7d701c04661480806c6939936b223fb63a61410456d62cbc45",
+        "report.md": "9d966a2d9f35df38e352414c0153c3add960146a33e1c965e51577ff9f3acfd5",
+        "rows.csv": "61a909395c227c987c919347e8256d570d96b71c0fa0526b368c5f11a5ee273b"
+      }
+    }
+  ],
+  "version": 1
+}

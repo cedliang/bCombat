@@ -1,0 +1,44 @@
+[
+  {
+    "bench_close_awareness/brief_excluded": 1,
+    "bench_cover_launch/launch_move": 1,
+    "bench_cover_launch/launch_stop": 1,
+    "bench_cover_launch/launch_clear": 1,
+    "bench_cover_route/turn_in_cover": 1,
+    "bench_cover_route/turn_after_cover": 1,
+    "bench_advance/advance_normal": 1,
+    "bench_advance/advance_limited": 1,
+    "bench_advance/advance_normal_damage": 1,
+    "bench_attack/attack_red": 1,
+    "bench_attack/attack_red_damage": 1,
+    "bench_attack/attack_red_heavy": 1
+  },
+  {
+    "bench_close_awareness/brief_excluded": 2,
+    "bench_cover_launch/launch_move": 2,
+    "bench_cover_launch/launch_stop": 2,
+    "bench_cover_launch/launch_clear": 2,
+    "bench_cover_route/turn_in_cover": 2,
+    "bench_cover_route/turn_after_cover": 2,
+    "bench_advance/advance_normal": 2,
+    "bench_advance/advance_limited": 2,
+    "bench_advance/advance_normal_damage": 2,
+    "bench_attack/attack_red": 2,
+    "bench_attack/attack_red_damage": 2,
+    "bench_attack/attack_red_heavy": 2
+  },
+  {
+    "bench_close_awareness/brief_excluded": 3,
+    "bench_cover_launch/launch_move": 3,
+    "bench_cover_launch/launch_stop": 3,
+    "bench_cover_launch/launch_clear": 3,
+    "bench_cover_route/turn_in_cover": 3,
+    "bench_cover_route/turn_after_cover": 3,
+    "bench_advance/advance_normal": 3,
+    "bench_advance/advance_limited": 3,
+    "bench_advance/advance_normal_damage": 3,
+    "bench_attack/attack_red": 3,
+    "bench_attack/attack_red_damage": 3,
+    "bench_attack/attack_red_heavy": 3
+  }
+]

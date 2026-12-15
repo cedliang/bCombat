@@ -1,0 +1,34 @@
+[
+  {
+    "bench_cover_waypoint/route_returns": 1,
+    "bench_cover_waypoint/return_shelter": 1
+  },
+  {
+    "bench_cover_waypoint/route_returns": 2,
+    "bench_cover_waypoint/return_shelter": 2
+  },
+  {
+    "bench_cover_waypoint/route_returns": 3,
+    "bench_cover_waypoint/return_shelter": 3
+  },
+  {
+    "bench_cover_waypoint/route_returns": 4,
+    "bench_cover_waypoint/return_shelter": 4
+  },
+  {
+    "bench_cover_waypoint/route_returns": 5,
+    "bench_cover_waypoint/return_shelter": 5
+  },
+  {
+    "bench_cover_waypoint/route_returns": 6,
+    "bench_cover_waypoint/return_shelter": 6
+  },
+  {
+    "bench_cover_waypoint/route_returns": 7,
+    "bench_cover_waypoint/return_shelter": 7
+  },
+  {
+    "bench_cover_waypoint/route_returns": 8,
+    "bench_cover_waypoint/return_shelter": 8
+  }
+]

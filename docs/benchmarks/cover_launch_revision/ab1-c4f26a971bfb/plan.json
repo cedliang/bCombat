@@ -1,0 +1,62 @@
+[
+  {
+    "bench_cover_launch/launch_move": 1,
+    "bench_cover_launch/launch_stop": 1,
+    "bench_cover_launch/launch_clear": 1,
+    "bench_cover_waypoint/route_edit": 1,
+    "bench_cover_waypoint/route_unchanged": 1,
+    "bench_cover_waypoint/route_roles": 1,
+    "bench_cover_waypoint/route_returns": 1,
+    "bench_cover_waypoint/route_pending": 1,
+    "bench_cover_waypoint/route_shelter": 1,
+    "bench_cover_waypoint/return_shelter": 1,
+    "bench_cover_waypoint/route_hops": 1,
+    "bench_launch_reaction/refusal_path": 1,
+    "bench_launch_reaction/refusal_waypoint": 1
+  },
+  {
+    "bench_cover_launch/launch_move": 2,
+    "bench_cover_launch/launch_stop": 2,
+    "bench_cover_launch/launch_clear": 2,
+    "bench_cover_waypoint/route_edit": 2,
+    "bench_cover_waypoint/route_unchanged": 2,
+    "bench_cover_waypoint/route_roles": 2,
+    "bench_cover_waypoint/route_returns": 2,
+    "bench_cover_waypoint/route_pending": 2,
+    "bench_cover_waypoint/route_shelter": 2,
+    "bench_cover_waypoint/return_shelter": 2,
+    "bench_cover_waypoint/route_hops": 2,
+    "bench_launch_reaction/refusal_path": 2,
+    "bench_launch_reaction/refusal_waypoint": 2
+  },
+  {
+    "bench_cover_launch/launch_move": 3,
+    "bench_cover_launch/launch_stop": 3,
+    "bench_cover_launch/launch_clear": 3,
+    "bench_cover_waypoint/route_edit": 3,
+    "bench_cover_waypoint/route_unchanged": 3,
+    "bench_cover_waypoint/route_roles": 3,
+    "bench_cover_waypoint/route_returns": 3,
+    "bench_cover_waypoint/route_pending": 3,
+    "bench_cover_waypoint/route_shelter": 3,
+    "bench_cover_waypoint/return_shelter": 3,
+    "bench_cover_waypoint/route_hops": 3,
+    "bench_launch_reaction/refusal_path": 3,
+    "bench_launch_reaction/refusal_waypoint": 3
+  },
+  {
+    "bench_cover_launch/launch_move": 4,
+    "bench_cover_launch/launch_stop": 4,
+    "bench_cover_launch/launch_clear": 4,
+    "bench_cover_waypoint/route_edit": 4,
+    "bench_cover_waypoint/route_unchanged": 4,
+    "bench_cover_waypoint/route_roles": 4,
+    "bench_cover_waypoint/route_returns": 4,
+    "bench_cover_waypoint/route_pending": 4,
+    "bench_cover_waypoint/route_shelter": 4,
+    "bench_cover_waypoint/return_shelter": 4,
+    "bench_cover_waypoint/route_hops": 4,
+    "bench_launch_reaction/refusal_path": 4,
+    "bench_launch_reaction/refusal_waypoint": 4
+  }
+]

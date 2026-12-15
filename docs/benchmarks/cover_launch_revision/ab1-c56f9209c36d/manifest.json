@@ -1,0 +1,87 @@
+{
+  "files": {
+    "plan.json": "0bdfbd6e66180a75561171308dc6ef31a724e293d88a1a8b56ecff7f551611d1",
+    "report.md": "88603e68e33e1bc0fc9f728c5e2f476e0f90ce79e2c57f2a40360a7bfee8abd0",
+    "rows.csv": "277a066be6d5db86b8367cc832a9766a49fe20f859c26af917910ae9d7e07598"
+  },
+  "metadata": {
+    "builds": {
+      "base": {
+        "mod_sha256": "ee13274b68da88d09f379e4596fc935faef4630a213897de93f476c86d1a7260",
+        "mode": "cached",
+        "pbo_sha256": "19c6369cca3799f9d80d20159858eece0cf5f834ca2550e5d0d02a9355339c18",
+        "revision": "80981489783ef70dcf991b51c2dc90b2c79fa459"
+      },
+      "head": {
+        "mod_sha256": "f1cdac7e56e50d3cb5d65c3c027e16432aace5b7460d14e6475e1a697586e782",
+        "mode": "cached",
+        "pbo_sha256": "264bf29b3c634d491ef93eee121639b202a9a6ed1c8b65497b909855d03d3230",
+        "revision": "23b407c0533b89c8ca6e15c3facfe11c5a8486ce"
+      }
+    },
+    "checkout": {
+      "dirty": false,
+      "revision": "3ffd508d5472958ef3d60026beced0287fd9c0f5"
+    },
+    "environment": {
+      "arma": [
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089"
+      ],
+      "cba": [
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124"
+      ],
+      "hemtt": "1.22.0",
+      "python": "3.14.10"
+    },
+    "mission_sha256": "af3f5aaa4b04f78bfad65ace280bc0ef11aa464a5f4f4af21ff12c13737901a2",
+    "options": {
+      "jobs": 8,
+      "no_build": false,
+      "repeat": 4,
+      "timeout": 660,
+      "workers": 8
+    },
+    "scenarios": {
+      "bench_cover_waypoint/route_edit": {
+        "seconds": 35,
+        "trials": 8
+      },
+      "bench_cover_waypoint/route_pending": {
+        "seconds": 35,
+        "trials": 8
+      },
+      "bench_cover_waypoint/route_returns": {
+        "seconds": 35,
+        "trials": 9
+      },
+      "bench_cover_waypoint/route_roles": {
+        "seconds": 35,
+        "trials": 6
+      }
+    },
+    "server_cfg_sha256": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+    "table_sum": "neumaier-v1",
+    "worker_pbos": [
+      "46780e9266a121420cb83a845dd145e5ca5cd7a1dcf339a8d20d9ba75679d854",
+      "46780e9266a121420cb83a845dd145e5ca5cd7a1dcf339a8d20d9ba75679d854",
+      "46780e9266a121420cb83a845dd145e5ca5cd7a1dcf339a8d20d9ba75679d854",
+      "46780e9266a121420cb83a845dd145e5ca5cd7a1dcf339a8d20d9ba75679d854"
+    ]
+  },
+  "run_id": "ab1-c56f9209c36d",
+  "version": 1
+}
