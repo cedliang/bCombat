@@ -15,7 +15,7 @@
 
 ## Review and follow-up
 
-**[Reachable cover](reachable_cover.md) delivered at `9ad9bb8`.** The score correction alone did not help. Before judging the one-wall variant, check [what soldiers gained by slowing down](reachable_cover.md#what-soldiers-gained-by-slowing-down) in the existing traces on the study host. Progress and exposure alone leave that question open.
+**[Reachable cover](reachable_cover.md) delivered at `9ad9bb8`.** The score correction alone did not help. Judge the one-wall variant by [participation from cover](reachable_cover.md#participating-from-cover), including observation and short peeks. The movement traces on the study host can identify cases for closer inspection.
 
 **[Cover path studies](engine_visibility.md#integration-review) landed through `c436a2d`.** Keep the attempt limit. Carry exposure over time and activity after arrival into the reachable-cover comparison. Revisit the value of shelter along the way with P4a.
 

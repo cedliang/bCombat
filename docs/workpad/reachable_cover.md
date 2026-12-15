@@ -11,6 +11,16 @@
 - The 762 fresh Altis searches compared **J with K**, which used one full planner check. No added point won. Neither method found a useful difference there. This comparison cannot quantify the live effect against the release. An earlier, less selective version G promoted 41 actual additions on those streets, only one reaching a hold.
 - On deliberately favourable freestanding walls, J cut exposure by 4.9 and 7.0 percentage points with and without the extra comparison. Mean progress in 60 s fell 4.09 and 3.73 m respectively. In the lighter series that meant 5.51 m down to 1.78 m. Of 27 actual J additions with a comparison, the release would have chosen Press in 15 and different cover in 12. Those alternative outcomes were never executed for that actor.
 
+## Participating from cover
+
+**Product goal.** While the fight remains relevant and orders allow it, maximise the time a soldier stays involved from shelter. A metre of displacement can separate a useful view from a blind position behind the same wall. A short peek can renew information while keeping most of the soldier protected. Judge the sequence of shelter, observation, action and return. A longer wait under pressure may be appropriate.
+
+The [earlier hop comparisons](../checkpoint_roadmap_2026_12.md#L1404) motivated [stopping short of the exact destination](../../addons/main/lib/task.sqf#L1666). The live 100 m case was noisy. Use it to challenge a new measure. The [cover intents benchmark](../../tools/test_harness/bcombat_test.VR/bench/bench_cover_intents.sqf#L253) totals protection and possible engagement separately. Those shares can come from entirely different moments. Its engagement test considers hypothetical postures. Check what the soldier actually did.
+
+Compare the same encounter window across variants. Record time with actual protection and fresh personal observation together, actions taken from shelter, and the longest break in participation while contact remains relevant. Keep brief peeks and returns identifiable. Track what the soldier knew separately from observer evidence of the opponent moving, going quiet or leaving the fight. Losing sight behind the wall must not remove the blind interval from the comparison. Mark opportunities that ended and check how the soldier responds to the change.
+
+The 4 Hz study can narrow the cases. It cannot establish continuous personal observation, brief peeks or partial body protection. Compare two nearby stops at the same wall and a controlled change in the contact. Record actual landing, posture, fresh information and response. Inspect the [existing engagement evaluation](../../addons/main/lib/cover.sqf#L985) and [initiative choices](../../addons/main/lib/initiative.sqf#L199) before considering any controller changes.
+
 ## What soldiers gained by slowing down
 
 **Maintainer guidance.** Slower progress under fire can be a good outcome. Reaching protection warrants time away from the route. A soldier stuck in the open has gained nothing. Reaching shelter and then spending the rest of the encounter inactive can waste the initial gain. Judge taking shelter and staying there separately. A change from Press to cover is an opportunity to examine, with no presumption that Press was preferable.
