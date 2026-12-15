@@ -31,6 +31,8 @@ th{font-weight:600;color:var(--muted)}td.num{text-align:right}tr:last-child td{b
 .good{color:var(--cool)}.bad{color:#a13412}.scroll{overflow:auto}b{font-weight:650}
 code{font:13px ui-monospace,monospace;overflow-wrap:anywhere}
 input,select{font:inherit;background:white;border:1px solid #a2b7af;padding:9px;margin:3px}
+.zoom:checked~.split .overview,.zoom:not(:checked)~.split .closeup{display:none}
+.zoom+label{font-size:14px;color:var(--cool);cursor:pointer}.zoom{accent-color:var(--cool);cursor:pointer}
 @media(max-width:820px){.split{grid-template-columns:1fr}body{padding:14px}article{padding:9px}}
 """
 
@@ -57,7 +59,24 @@ def positions(team, old):
     return paths
 
 
-def chart(paths, bounds, edited):
+def area(coords):
+    xs, ys = zip(*(p[:2] for p in coords))
+    return min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)
+
+
+def beginning(team, tracks):
+    second = of(team[0], "second")
+    start = second[0][0] - 2 if second else one(team[0], "start")[0]
+    paths, goals = [], []
+    for i, track in enumerate(tracks):
+        path = [item for item in track if start <= item[0] <= start + 12]
+        check(path, "no samples in selected window")
+        paths.append(path)
+        goals.extend((i, d[3]) for _, d in of(team[i], "issue") if start <= d[1] <= start + 12 and len(d[3]) >= 2)
+    return paths, goals
+
+
+def chart(paths, bounds, edited, goals=()):
     x0, y0, w, h = bounds
     scale = min(442 / max(12, w), 316 / max(12, h))
     def xy(pos):
@@ -70,7 +89,7 @@ def chart(paths, bounds, edited):
         return (f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{size}" stroke="{color}" stroke-width="1.6" '
                 f'fill="{color if kind == "End" else "white"}"><title>{kind}</title></circle>')
     step = next(v for v in (1, 2, 5, 10, 20, 50, 100, 200, 500) if v * scale > 34)
-    out = ['<svg viewBox="0 0 492 372" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Original members from first cue to last position">',
+    out = ['<svg viewBox="0 0 492 372" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Original members on the same scale in both builds">',
            '<rect x="0" y="0" width="492" height="372" fill="#f6f8f5"/>',
            f'<path d="M 20 350 h {step*scale:.2f}" stroke="#193731" stroke-width="2"/>',
            f'<text x="20" y="342" font-size="12">{step} m</text><text x="453" y="20" font-size="12">↑ N</text>']
@@ -84,10 +103,18 @@ def chart(paths, bounds, edited):
         line.append(track[-1])
         j = next((j for j, (t, _, _) in enumerate(line) if t >= edited), len(line) - 1)
         for section, dash in ((line[:j+1], ''), (line[j:], 'stroke-dasharray="5 3"')):
+            if len(section) < 2:
+                continue
             points = " ".join(point(p) for _, p, _ in section)
             out.append(f'<polyline stroke="{color}" stroke-width="2" fill="none" {dash} points="{points}"/>')
-        out.extend([marker(line[0][1], color, 4.2, "Start"), marker(line[j][1], color, 2.9, "Turn"),
-                    marker(line[-1][1], color, 3.8, "End")])
+        out.append(marker(line[0][1], color, 4.2, "Start"))
+        if line[0][0] <= edited <= line[-1][0]:
+            out.append(marker(line[j][1], color, 2.9, "Turn"))
+        out.append(marker(line[-1][1], color, 3.8, "End"))
+    for actor, dest in goals:
+        x, y = xy(dest)
+        out.append(f'<path d="M{x-5:.2f},{y-5:.2f} l10,10 m-10,0 l10,-10" stroke="{COLORS[actor]}" '
+                   f'stroke-width="2.4"><title>Member {actor} · requested goal {dest[:2]}</title></path>')
     return "".join(out) + "</svg>"
 
 
@@ -106,9 +133,13 @@ def explain(kind, d):
         return ("admitted" if d[2] else "unchanged") + (" over " + d[3] if d[3] else "")
     if kind == "command":
         return "group event · " + d[0]
+    if kind == "gapInput":
+        return f"mission input · {d[0]} · {d[1]} frames after the veto · already confirmed {d[2]}"
+    if kind == "replace":
+        return f"mission change · {d[0]} · " + ("in renewed probe" if d[1] else "by clock")
     if kind == "second":
         return f"second opportunity · {d[0][0][3]} in formation · anchor {d[2]}"
-    if kind in ("interrupted", "lull", "edit", "cue", "between", "intervene", "replace", "firstBack", "revised", "smoke"):
+    if kind in ("interrupted", "lull", "edit", "cue", "between", "intervene", "firstBack", "revised", "smoke", "boundary", "newInput", "twenty"):
         return kind
 
 
@@ -116,7 +147,7 @@ def yes(value):
     return '<b class="good">yes</b>' if value == "1" else '<b class="bad">no</b>'
 
 
-def panel(key, team, paths, bounds, members, parent):
+def panel(key, team, paths, bounds, members, parent, window, zoom):
     u = members[0]
     old = key["bench"] == "bench_return"
     clock = one(team[0], "start")[0]
@@ -125,9 +156,10 @@ def panel(key, team, paths, bounds, members, parent):
     source = f'../{parent}/{key["run"]}/{log}'
     rows = [f'<article><div class="minor">{key["side"]} · <a href="{source}">{log}</a></div>',
             f'<h3>{key["build"]} &nbsp;<code>{run.PINS[key["build"]][:12]}</code></h3>',
-            chart(paths, bounds, edit),
+            '<div class="overview">' + chart(paths, bounds, edit) + '</div>',
+            '<div class="closeup">' + chart(window[0], zoom, edit, window[1]) + '</div>',
             '<div class="scroll"><table><tr><th>Actor</th><th>Starts</th><th>Screen</th><th>Gain</th><th>Order</th><th>Free</th></tr>']
-    events = []
+    events, experience = [], []
     for i, q in enumerate(team):
         actor = members[i]
         label = "Leader" if i == 0 else "Partner" if i == 1 else f"Member {i}"
@@ -136,11 +168,22 @@ def panel(key, team, paths, bounds, members, parent):
         screen = actor["safe" if old else "strict"]
         rows.append(f'<tr><td>{tag}</td><td>{actor["starts"]}</td><td>{yes(screen)}</td>'
                     f'<td>{float(actor["progress"]):.1f} m</td><td>{yes(actor["traveled"])}</td><td>{yes(actor["free"])}</td></tr>')
+        if not old:
+            goal = actor["firstGoal"]
+            delay = "—" if goal == "na" else f'{float(goal):.2f} s'
+            if goal != "na":
+                events.append((clock + float(goal), tag, "start of first qualifying interval at an approached destination"))
+            experience.append(f'<tr><td>{tag}</td><td>{delay}</td><td>{float(actor["best"]):.1f} s</td>'
+                              f'<td>{float(actor["still"]):.1f} s</td><td>{float(actor["blindStill"]):.1f} s</td>'
+                              f'<td>{actor["shots"]}</td><td>{float(actor["lullMetres"]):.1f} m</td></tr>')
         for t, _, kind, d in q:
             note = explain(kind, d)
             if note and (not i or kind not in ("lull", "edit", "firstBack", "between")):
                 events.append((d[1] if kind == "issue" else t, tag, note))
         events.append((q[-1][0], tag, f'final {actor["command"] or "empty"} · parents {actor["form"]}/{actor["formation"]}'))
+    if experience:
+        rows.append('</table></div><div class="scroll"><table><tr><th>Actor</th><th>First screen</th><th>Longest</th>'
+                    '<th>Exposed still</th><th>Blind hold</th><th>Shots</th><th>Lull distance</th></tr>' + "".join(experience))
     rows.append('</table></div><details><summary>Decision and command timeline</summary><div class="scroll"><table>')
     for t, tag, note in sorted(events, key=lambda e: e[0]):
         rows.append(f'<tr><td class="num">{t-clock:.2f}</td><td>{tag}</td><td>{escape(note)}</td></tr>')
@@ -160,13 +203,16 @@ def write(path, target, members, pins):
     out = [page(path.name), '<nav><a href="../index.html">← Evidence index</a>',
            f'<a href="../{parent}/{path.name}/report.md">Original report</a></nav>',
            f'<header><div class="minor">{path.name}</div><h1>Paired paths</h1>',
-           '<p>Matched lanes share a scale. Hollow circles mark starts, dashed lines show travel after the final edit, '
-           'and the solid dots mark the last sample. Time is in simulation seconds from the start of observation.</p>']
+           '<p>Matched lanes share a scale. Hollow circles mark initial positions, dashed lines show travel after the final edit, '
+           'and the solid dots mark the last sample. The closer view shows the actual destinations as crosses. '
+           'Time is in simulation seconds from the start of observation.</p>']
     if old:
         out.append('<p>Screen requires a blocked chest ray for a second in the original study. It can precede the move.</p>')
     else:
         out.append('<p>Screen requires both rays blocked for one second near a destination the soldier approached. '
-                   'It can refer to the first of two detours.</p>')
+                   'It can refer to the first of two detours. Longest is the longest screen there. Blind hold is '
+                   'stationary time in a hold without current personal sight. Lull distance is net displacement '
+                   'between withdrawal and the final edit.</p>')
     out.append('<p>Gain is distance closed on the assigned obligation after the turn. Order also requires the correct '
                'live plan. Free checks for remaining movement control. A free actor can still be stopped.</p><nav>')
     for (sc, rep, lane) in pairs:
@@ -176,15 +222,21 @@ def write(path, target, members, pins):
     for (sc, rep, lane), sides in pairs.items():
         check(len(sides) == 2, path, sc, lane)
         coords = [pos for _, _, paths in sides for track in paths for _, pos, _ in track]
-        xs, ys = zip(*(p[:2] for p in coords))
-        bounds = min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)
+        bounds = area(coords)
+        windows = [beginning(team, tracks) for _, team, tracks in sides]
+        zoom = area([p for paths, _ in windows for path in paths for _, p, _ in path] +
+                    [goal for _, goals in windows for _, goal in goals])
         anchor = f"{sc}-{rep}-{lane}"
         role = members[path.name, "base", sc, rep, lane][0]["role"]
+        prompt = ("Show the 12 seconds around the second opportunity"
+                  if of(sides[0][1][0], "second") else "Show the first 12 seconds")
         out.append(f'<section id="{anchor}"><div class="minor">{sc} · repeat {rep} · lane {lane}</div>'
-                   f'<h2>{escape(role)} <a href="#{anchor}">#</a></h2><div class="split">')
-        for key, team, tracks in sides:
+                   f'<h2>{escape(role)} <a href="#{anchor}">#</a></h2>'
+                   f'<input type="checkbox" class="zoom" id="view-{anchor}">'
+                   f'<label for="view-{anchor}">{prompt} and issued destinations</label><div class="split">')
+        for (key, team, tracks), window in zip(sides, windows, strict=True):
             group = members[path.name, key["side"], sc, rep, lane]
-            out.append(panel(key, team, tracks, bounds, group, parent))
+            out.append(panel(key, team, tracks, bounds, group, parent, window, zoom))
         out.append('</div><nav><a href="#">Top</a><a href="../index.html">Evidence index</a></nav></section>')
     (target / (path.name + ".html")).write_text("".join(out) + '</body></html>\n')
 
