@@ -35,7 +35,7 @@ def dump(path, rows):
         w.writerows(rows)
 
 
-def expose(seq, origin, after, issue):
+def expose(seq, origin, after, issue, gap):
     """Check the sampled run near a reached detour after a specific cue, even in a multi-trip case."""
     since = first = None
     longest = 0
@@ -45,7 +45,7 @@ def expose(seq, origin, after, issue):
         if issue is None or t < issue or not (lit and chest and torso and near):
             since = None
         else:
-            if since is None or t - previous > .8:
+            if since is None or t - previous > gap:
                 since = t
             longest = max(longest, t - since)
             if t - since >= 1 and first is None:
@@ -141,7 +141,8 @@ def history(seq, who, old, start, focus, edit, at_edit, goals, all_last, pre_goa
         info.update(hopReplaced=len(of(seq, "interrupted")), endAfter=delta(end, start))
         # Use the exact full-cadence measurement for the first goal. For a
         # later, separate detour inspect the compressed samples after issue.
-        info.update(expose(seq, start, focus, after))
+        dense = who["bench"] == "bench_separation" and focus > start
+        info.update(expose(seq, start, focus, after, .301 if dense else .8))
         at_goal = stats["tStrict"] if stats["strict"] else None
         info.update(firstGoal=delta(at_goal, start),
                     cueGoal=delta(at_goal, opening) if opening is not None and at_goal is not None and at_goal >= opening else "na")

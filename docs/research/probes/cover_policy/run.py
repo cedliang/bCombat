@@ -22,6 +22,7 @@ PINS = {
     "B": BASE,
     "C": "9706c7f28e2acefd0b2967949b7cf57dc0d4f056",
     "D": "5b0e2b62c7c2eeb7b718d1a5371d31f15f8d9c73",
+    "D3": "7f814b42f458dc16857e815d6851141f2933aabf",
     "D2": "a29be1b6c830ec857252339c4f9c82b819d5ca27",
     "H": "aae1349daa97f423d728b252fe33cd8953c28bc5",
     "G": "35692fb88122ad06fffc8d32193ba17cfc0bf6da",
@@ -33,7 +34,7 @@ PINS = {
     "CEH": "209dfd3bfe9d1f8b78813582534acc1fdce1a94a",
     "DEH": "26ed56a2515414b962de871733664c77b85f03a1",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation"}
 
 
 def historical(name):
@@ -61,10 +62,23 @@ def wire(panel, mission):
             raise ValueError("return fixture differs from the historical mission")
     elif panel == "borrow":
         shutil.copyfile(HERE / "bench_borrow.sqf", dest / "bench_borrow.sqf")
-    elif panel in {"policy", "streets", "edges"}:
+    elif panel in {"policy", "streets", "edges", "separation"}:
         (dest / "return_watch.sqf").write_bytes(historical("return_watch.sqf"))
         for file in ("bench_policy.sqf", "policy_watch.sqf", "policy_field.sqf"):
             shutil.copyfile(HERE / file, dest / file)
+        if panel == "separation":
+            source = (dest / "bench_policy.sqf").read_text()
+            start = source.index("private _scenarios = [")
+            stop = source.index("private _saved", start)
+            script = source[:start] + SEPARATION + source[stop:]
+            hops = '(_saved select 1) && { _name != "walking" }'
+            if script.count(hops) != 1:
+                raise ValueError("hop setting changed")
+            (dest / "bench_separation.sqf").write_text(script.replace(hops, "false"))
+            # Keep every sample in the later window to score the second
+            # detour independently from the first at the full cadence.
+            watch = dest / "policy_watch.sqf"
+            watch.write_text(watch.read_text().replace('_now + 0.5', '_now + ([0.5, 0] select (_now - (_r get "clock") >= 26))'))
         if panel == "edges":
             source = (dest / "bench_policy.sqf").read_text()
             marker = "private _scenarios = ["
@@ -82,6 +96,14 @@ def wire(panel, mission):
     else:
         raise ValueError(panel)
 
+
+SEPARATION = '''private _scenarios = [
+    ["second", 96, 9, ["away","away","away","personal","personal","offset","apart","again","team"]],
+    ["control", 96, 9, ["away","away","away","personal","personal","offset","apart","again","team"]],
+    ["inherit", 71, 9, ["acting","acting","acting","matePrivate","matePrivate","mateOffset","later","oldStop","oldPoint"]],
+    ["untouched", 71, 9, ["acting","acting","acting","matePrivate","matePrivate","mateOffset","later","oldStop","oldPoint"]]
+];
+'''
 
 STREETS = '''[worldName, "Altis", "town world"] call BCT_assertEqual;
 private _scenarios = [
