@@ -29,7 +29,7 @@ def slices(r, s):
         if all(x["firstReturn"] == x["firstFree"] == x["secondAlone"] == x["anchored"] == x["sameGroup"] == "1"
                for x in (r, s)):
             yield "matched-away"
-    if r["bench"] == "bench_returning" and r["heldAcross"] == s["heldAcross"] == "1":
+    if r["bench"] in ("bench_returning", "bench_later") and r["heldAcross"] == s["heldAcross"] == "1":
         yield "overlapping-" + r["role"]
     if r["bench"] == "bench_cycle" and r["returnAway"] == s["returnAway"] == "1":
         yield "returned-" + r["role"]

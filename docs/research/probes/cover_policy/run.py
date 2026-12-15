@@ -53,7 +53,7 @@ PINS = {
     "NoWait": "fcee07423d11838d6fb5173c0187d32b0ec30185",
     "OrdinaryHop": "6b3029eb4863066b761f9192d8def257ecd14f33",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
 
 
 def historical(name):
@@ -141,14 +141,19 @@ def wire(panel, mission):
             before = text.index('switch (_role) do {', text.index('if (_revise && { _elapsed >= 0.45 }'))
             after = text.index('[_u,"spot"', before)
             field.write_text(text[:before] + text[after:])
-        if panel == "returning":
+        if panel in {"returning", "later"}:
             allowed = '(_saved select 1) && { _name != "walking" }'
             script.write_text((source[:start] + RETURNING + source[stop:]).replace(allowed, "false"))
             watch = dest / "policy_watch.sqf"
             watch.write_text(watch.read_text().replace('_now + 0.5', '_now + ([0.5, 0] select (_now - (_r get "clock") >= 10))'))
             cut = text.index('if (_second) then {')
             end = text.index('if (_elapsed >= 6 &&', cut)
-            text = text[:cut] + (HERE / "returning_field.sqf").read_text() + text[end:]
+            gap = (HERE / "returning_field.sqf").read_text()
+            if panel == "later":
+                if gap.count("_since >= 1.65") != 1:
+                    raise ValueError("second opportunity changed")
+                gap = gap.replace("_since >= 1.65", "_since >= 5.25")
+            text = text[:cut] + gap + text[end:]
             setup = '{ [_x,_team,_v,_start] call CP_setup; } forEach _team;'
             for old, new in (
                 ('call CR_watch;', 'call CR_watch;\n' + (HERE / "edges.sqf").read_text() + (HERE / "returning.sqf").read_text()),

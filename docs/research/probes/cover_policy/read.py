@@ -147,7 +147,7 @@ def history(seq, who, old, start, focus, edit, at_edit, goals, all_last, pre_goa
         info.update(hopReplaced=len(of(seq, "interrupted")), endAfter=delta(end, start))
         # The engine-side strict result uses all samples. Also derive a
         # separate check after the focused issue, including second detours.
-        dense = who["bench"] in ("bench_separation", "bench_cycle", "bench_returning") and focus > start
+        dense = who["bench"] in ("bench_separation", "bench_cycle", "bench_returning", "bench_later") and focus > start
         info.update(expose(seq, start, focus, after, .301 if dense else .8))
         at_goal = stats["tStrict"] if stats["strict"] else None
         info.update(firstGoal=delta(at_goal, start),
@@ -396,7 +396,7 @@ def episode(key, r, team, tables):
                       firstFree=int(one(seq, "firstBack")[1][1]), pBusy=int(not clear[1]),
                       firstReturn=int(any(t < focus and d[1:3] == ["released", "doFollow self"]
                                           for t, d in of(seq, "owner") if d[0] == "cover")))
-        if key["bench"] == "bench_returning":
+        if key["bench"] in ("bench_returning", "bench_later"):
             first, returned = one(seq, "atReturn")
             later, now = one(seq, "atChoice")
             input_at, (name, frame, observed, _) = one(seq, "afterReturn")

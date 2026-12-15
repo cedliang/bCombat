@@ -48,7 +48,7 @@ python3 -B "$P/traces.py" "$T/tables/members.csv" "$T/paths" "$D"/prior/runs/ab1
 For small, independent diffs use [patches.py](patches.py). It exports the two source revisions from Git, applies the patch in temporary storage and compares the entire resulting tree against the expected candidate. No research or coordinator documents accompany the gameplay patches.
 
 ```sh
-python3 -B "$P/patches.py" "$T/diffs" --compare B Pair --compare Pair Turn2 --compare B L2 --compare L2 Pair --compare B C
+python3 -B "$P/patches.py" "$T/diffs" --compare B Pair --compare Pair Turn2 --compare B L2 --compare L2 Pair --compare B C --compare B CEH --compare B Turn2
 ```
 
 ## Single-player observation
@@ -99,6 +99,7 @@ The supplementary [transfer](transfer.sqf) mission deliberately extends a real h
 | `separation` | Two walks with hops disabled. Three dedicated away lanes and two matching personal replacements in each direction. | Every later sample from +26 s. The leader's second arrival is scored separately. |
 | `cycle` | The earlier shared return, +26 s partner cue and later turn remain. Intervene at +27 s and cue the leader again at +27.65 s, or +44 s in the reattachment control. | [Actual roster and claim](cycle.sqf) at both boundaries. No second cue in `control`. Compare the personal subject and partner separately. |
 | `returning` | Cue the partner at +10 s. [Observe the first self-follow](returning.sqf) and intervene in that frame, the following frame or at least 0.40 s later. | [A new cue or control](returning_field.sqf) 1.65 s or more after hand-back and at least 14.5 s from the start. `again` waits until +43 s. Record the same claim by reference, the issuer's plan and both parents. |
+| `later` | Identical to `returning` with a minimum 5.25 s from self-follow to the next observation. | Give the leader more time to move out from the first wall. Check a fresh detour, a matching override and whether the partner still has the same claim at that later time. |
 | `closing` | [A second intervention](closing.sqf) occurs inside the scheduled probe of the new choice. Without a new probe the same orders arrive at +1.6 s. Inventory controls remove every smoke type in the designated lanes. | Whether the late probe actually ran, current inventory, winner, actual issue, later progress and remaining token. |
 | `settled` | [A replacement](settle.sqf) arrives alongside the first objective edit or 0.08 s after it. A further 0.2 s elapses in the original probe. | Whether an apparently settled route can conceal a new private or team point before reconsideration begins. |
 | `handoff` | [After the original veto](handoff.sqf) give the mission a new command immediately or on the next frame, with unchanged controls. | The actual boundary, input frame, whether the new plan is already confirmed, command events and subsequent paths for every member. |
