@@ -338,13 +338,13 @@ def episode(key, r, team, tables):
                                           for t, d in of(seq, "owner") if d[0] == "cover")))
     if old or key["bench"] == "bench_pressure":
         offered = of(seq, "cue")
-        result.update(linked=u["linked"], alone=r["alone"], opened=r["opener"],
+        result.update(alone=r["alone"], opened=r["opener"],
                       eligible=int(r["aligned"] == r["open"] == r["opener"] == "1" and
                                    any(t == float(r["focus"]) and d[8:12] == ["ready", True, True, 1]
                                        and d[16][1][1:3] == [1,1] for t, d in of(seq, "choice"))),
-                      admittedFirst=int(bool(offered and offered[0][1][8])),
-                      priorApart=u["separated"], priorRejoin=u["rejoined"])
+                      admittedFirst=int(bool(offered and offered[0][1][8])))
         if old:
+            result.update(linked=u["linked"], priorApart=u["separated"], priorRejoin=u["rejoined"])
             check(int(r["clean"]) == result["clean"] and (not p or int(r["pSafe"]) == p["safe"]), key)
     tables["groups"].append(result)
 

@@ -6,7 +6,7 @@ These are disposable opt-in game missions. The research branch contains no addon
 
 ## Offline first
 
-The coordinator host holds the original results under `/home/ced/Projects/bCombat/tmp/cover_policy_research`. Open `index.html` locally. Each paired page links the two actual worker logs. Start at the event seconds on that page and inspect the complete entries in `tables/events.csv`. The worker ID and trial both matter. A trial number alone repeats in every mission.
+The coordinator host holds the original results under `/home/ced/Projects/bCombat/tmp/cover_policy_research`. Open `index.html` locally. Each paired page links the two actual worker logs. Use the checkbox above each comparison for the early approach or the second opportunity in a two-cue trial. Crosses are requested destinations. Start at the event seconds on that page and inspect the complete entries in `tables/events.csv`. The worker ID and trial both matter. A trial number alone repeats in every mission.
 
 From a clean research checkout with Python 3.14, HEMTT 1.22.0 and the Git objects listed in [run.py](run.py), use an empty destination for each derived directory. These commands do not require a server. The archival digest check also covers the large worker logs.
 
@@ -32,6 +32,8 @@ python3 -B "$P/traces.py" "$T/tables/members.csv" "$T/paths" "$D"/prior/runs/ab1
 [prior.py](prior.py) is needed only to recreate the reference subset. It checks all 501 paths in the older archive, then retains four A/Bs and two B/Bs in a new destination. Run `python3 -B "$P/prior.py" /home/ced/Projects/bCombat/tmp/cover_return_research "$T/prior"`. Count these original processes once. They supply the release reference for repeated overlapping cues, the first opportunity during separation and a live opponent.
 
 [rebuild.py](rebuild.py) exports tracked sources, builds without the A/B cache and compares the mounted mod and PBO hashes separately with [the pins](pins.json). It reconstructs each full mission tree and server configuration. It then parses the harness's uncompressed PBO layout and verifies the bytes and injected manifests for every assigned shard. [audit.py](audit.py) verifies the harness manifest, exact Arma/CBA versions, run health, expected scenarios, repetitions, worker results, trials, raw CSV against worker emissions and contiguous actor journals. [check.py](check.py) re-derives the release totals and checks for rejection of damaged or missing data using copies.
+
+[play.py](play.py) builds the unsigned local playtest copies from Git and verifies the entire extracted mod against the measured bytes. Recreate them with `python3 -B "$P/play.py" "$T/builds" B F FG A`. Load one at a time with the same CBA build. These are private evaluation copies.
 
 ## New measurements
 
@@ -62,6 +64,7 @@ The supplementary [transfer](transfer.sqf) mission deliberately extends a real h
 | Panel | What changes | What stays measurable |
 | --- | --- | --- |
 | `return` | Unmodified prior mission. `overlap` has successive cues, `activity` starts during a partner detour, `encounter` allows ordinary engagement. `paired`, `private`, `window` and `alternatives` preserve the prior role controls. | The original focus time, screen, reservations, calls to actual travel or hop animation, hold, shooting and the subsequent route or point. |
+| `pressure` | [Additional observer](pressure.py) on the historical overlap, separated activity and live encounter code. The team generation, cover opportunities and timed cues are retained. | Use the full-cadence approached screen from the start through withdrawal. A new actual issue resets the qualifying interval. Unlike the original, every member has a complete sampled path. |
 | `policy` | [Scenario list](bench_policy.sqf), [field interventions](policy_field.sqf), [observer](policy_watch.sqf). | A fixed original roster. At most the first two members in a scripted group get the incoming cue. All members can act independently in live groups. |
 | `edges` | Adds a passive [local command observer](edges.sqf). | Group callback label, roster and claims, without assuming an issuer. Compare frame number as well as simulation time. |
 | `separation` | Two walks with hops disabled. Three dedicated away lanes and two matching personal replacements in each direction. | Every later sample from +26 s. The leader's second arrival is scored separately. |
