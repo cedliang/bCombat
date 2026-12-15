@@ -130,6 +130,19 @@ def measurements(mode, events, result):
 
 def trace(by, ask, goal):
     out = {}
+    # The task drops a failed opening launch's reason. A later snap is a
+    # different attempt and must not supply a missing opening result.
+    opening = [r for r in by["hopReturn"] if r[2][12][0] == " launch"]
+    require(len(opening) <= 1, "repeated opening attempt")
+    if by["opening"]:
+        t0 = by["opening"][0][0]
+        out["openingNative"] = any(at >= t0 for at, _, _ in by["issue"] + by["doMove"])
+    if opening:
+        require(by["opening"], "missing opening proposal")
+        t, _, entry = opening[0]
+        out["openingReturn"] = entry[12][1] or "running"
+        out["openingStride"] = any(t0 <= at <= t for at, _, _ in by["stride"])
+        out["openingCap"] = entry[4]
     for k in ("claim","overrides","clearWatch","probe","opening","stride","hopReturn","watch","issue",
               "noted","speed","deadline","moveLog","clock","progress","decision","reissue"):
         if by[k]:
@@ -161,6 +174,18 @@ def trace(by, ask, goal):
         if by["progress"]:
             progress, _, deadline = by["progress"][0][2][12]
             out.update(progressDelay=progress-t, budget=deadline-t)
+        # A zero/near-zero step has no usable direction. Measure the net
+        # displacement from the issue marker, never infer heading from the plan.
+        for k in ("moveLog", "clock", "progress", "decision"):
+            if by[k]:
+                _, _, point = by[k][0]
+                pos = point[5] if k == "decision" else point[1]
+                plan = point[3] if k == "decision" else point[3][0]
+                step = distance(x[1], pos)
+                out[k+"Step"] = step
+                out[k+"Closure"] = distance(x[1], goal) - distance(pos, goal)
+                out[k+"PlanError"] = distance(plan, goal) if plan[:2] != [0,0] else None
+                out[k+"Turn"] = turn(bearing(x[1], pos), bearing(x[1], goal)) if step >= 0.1 else None
     out["reissues"] = len(by["reissue"])
     out["decisions"] = len(by["decision"])
     if by["decision"]:

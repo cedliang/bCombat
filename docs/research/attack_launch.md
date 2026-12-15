@@ -4,7 +4,7 @@
 
 ## Answer
 
-**Untested on this host.** Keep the atomic order check. The question is whether uninterrupted travel also needs an execution change before [playtest](../decision_roadmap.md#cover-launch).
+**In progress.** Keep the atomic order check. The question is whether uninterrupted travel also needs an execution change before [playtest](../decision_roadmap.md#cover-launch).
 
 ## Question and scope
 
@@ -46,6 +46,8 @@ In `6448e082` and `fe385e1a`, the analyzer gives 78/144 vs 60/144 arrivals acros
 
 **Exploratory leads.** Long offsets accounted for 17 of the 18 extra misses (55 vs 38 of 105) and gave 47 vs 37 of 78 with wrappers. The short instrumented comparison went the other way (16 vs 22 of 24). In the 42 matched instrumented long request-only pairs, 18 actors on each side had a sample at least a metre from their issue position within one second of native issue, but 12 vs 3 closed a metre. All logged their first move one frame after request. Both sides had the correct point at issue. Matching on leadership and broad plan hemisphere left 17 pairs with 8 vs 9 arrivals. This cannot recover entry momentum or establish a compositional explanation. Among 102 light pairs starting with `moveTo` on both sides, 51 vs 38 arrived. A snap occurred in 21 vs 14, with 21 vs 12 arrivals. These are consequences of approach as well as possible causes of arrival.
 
+The first-second origin matters. In `1e0d73dd` base worker 2 lane 2 the actor shifted 0.79 m between request and issue. Subsequent displacement reached 1.63 m from request but only 0.85 m from issue within a second. Use the recorded issue position for that comparison. The full observer sees the call to `owner_note_issued` just after the command. When a hop precedes travel, compare native issue to its own log. Subtracting from the earlier hop log would yield a negative delay.
+
 ### Where the paths differ
 
 Source comparison of [release](https://github.com/cedliang/bCombat/blob/9ad144b/addons/main/lib/task.sqf#L1510-L1905) and [candidate](https://github.com/cedliang/bCombat/blob/23b407c/addons/main/lib/task.sqf#L1510-L1952). Only task, owner and hop source changed in the addon. Both capture the original order for these triggers after preemption. Admission logs a request and may set a travel stance before spawning the task. [Non-strict validation](../../addons/main/lib/movement.sqf#L316) allows a changed ATTACK point. The [owner](../../addons/main/lib/owner.sqf#L288) also permits ATTACK over this cover move.
@@ -60,13 +62,19 @@ Source comparison of [release](https://github.com/cedliang/bCombat/blob/9ad144b/
 
 Both hand a continuing hop to native travel [before restoring MOVE and PATH](../../addons/main/lib/hop.sqf#L982). Timing of the native leg can precede the caller's post-hop log. A native first method does not preclude a later snap hop. Both start the leg clock after the movement log, extend the outdoor deadline once from ten to eighteen seconds, then initialise physical progress and wait 0.1 s before polling. The [classifier](../../addons/main/lib/task.sqf#L1421) starts with no observed match. It does not inherit an exact issue point. A change of at least 0.4 m in position refreshes the stationary clock even while moving away. Radial progress is separate. After two seconds a mismatched active plan can prompt reissue. Drag also requires an earlier match, no recent closure and sustained displacement evidence. Up to eight reassertions can occur, at least 1.5 s apart. Only the first logs `given again`. A failed incoming-fire request can later lead to a new decision. It cannot turn the first outcome into a success.
 
+**Missing reasons.** A rejected [whole hop](https://github.com/cedliang/bCombat/blob/23b407c/addons/main/lib/task.sqf#L1754-L1764) can set `_hopWhy`. The [opening attempt](https://github.com/cedliang/bCombat/blob/23b407c/addons/main/lib/task.sqf#L1776-L1781) discards `_notStarted`. An ordinary fallback log cannot exclude stale plan, eligibility, speed or blend refusal. A proposal returning [no launch](../../addons/main/lib/hop.sqf#L552) also hides the reasons individual lengths failed. Check the first proposal, actual start return, stride and handoff separately in the trace.
+
 ## Reproduction
 
 Origin matched the release tag (peeled), both branch tips and `master` at the start. The addon tree at `8098148` is identical to v1.26. The [replay](probes/attack_launch/README.md) stages the VR mission from `23b407c` plus an explicit overlay in a new private checkout. Use the [manifested runner and analyzer](../../tools/benchmark_analysis.md) at `8098148`. Its checkout is deliberately dirty with the mission differences. Both gameplay builds come from pinned Git exports, never the working tree. The [Linux installation fingerprint](engine_builds/2.22.154089.md#installation-fingerprint) matched (Stable dedicated Arma 3 2.22.154089 Linux x64, BuildID 25600558, CBA 3.20.0.261124, HEMTT 1.22.0). Python 3.14.10, Ryzen 9 8945HX with 16 cores, affinity 0–31, about 31 GiB RAM, no lower cgroup quota observed. The original host reported twelve logical CPUs. Preserve original run IDs, logs, analyzer exclusions, observed process counts and sampled host conditions.
 
+**The stress population.** Nine sites 3 km apart. Six west actors in COMBAT/RED against four PATH-locked east actors in COMBAT/YELLOW 180 m away, with low barriers at the east end. Both sides loaded and revealed. Damage, fleeing, voluntary initiative, Halt Cover, smoke and detail degradation disabled. The [recovered scene](probes/attack_launch/light.sqf) polls after a 0.05 s sleep for up to 29 s. It selects the first group member under an engine attack with LEADER PLANNED over 20 m away and speed above 1 m/s, dropping the speed requirement after 22 s. The trigger label is fixed by lane. A direct task call can fail admission and be attempted again. The observer records the supplied point and trigger, without requiring the solver to have chosen them or a screen to exist there. There is no injected interruption.
+
+The long offsets in world metres are [8,22], [24,0] and [5,−16] for request then incoming fire, plus [16,0] for request. The short pair is [4,0] incoming and [0,−4] request. Isolation checks cover labelled trials. The [spare VR actor](event_delivery.md) near site 0 is outside them. Omitting site 0 still left 68 vs 53 historical light arrivals in 124 matches. Preserve the original scene. Reversing the build order changes labels and dispatch order. It does not guarantee which simulation starts first. In 12/16 historical light pairs the two suite starts shared a wall-clock second.
+
 ### Calibration and diagnostic limits
 
-The first five serial pairs are separate from every estimate. Both owners in a comparison run in separate fresh server processes. The light replay had eight and nine requests and 2 vs 6 arrivals in eight common sites. The buffer had 4 vs 5 in nine. A steady moving pilot had 8 vs 7 requests and **1 vs 0 in seven common sites**. The trace had 5 vs 5 in nine. Calibration verifies the stimulus and the measurements. It cannot predict rates. After the low steady pilot, add a single angular control with the same history and 30° instead of 90°. Expect earlier closure on both arms. No gain would contradict the simple advantage of forward momentum.
+The first five serial pairs are separate from every estimate. Both owners in a comparison run in separate fresh server processes. The light replay had eight and nine requests and 2 vs 6 arrivals in eight common sites. The buffer had 4 vs 5 in nine. A steady moving pilot had 8 vs 7 requests and **1 vs 0 in seven common sites**. The trace had 5 vs 5 in nine and the stationary control 3 vs 4 in five. Calibration verifies the stimulus and the measurements. It cannot predict rates. After the low steady pilot, add a single angular control with the same history and 30° instead of 90°. Expect earlier closure on both arms. No gain would contradict the simple advantage of forward momentum.
 
 Freeze the diagnostic series separately from the primary. Use 8+8 reversed pairs and 8 A/A per buffer, low-concurrency light, native-only, trace, moving and shallow panel. Use 4+4 and 4 A/A for the stationary control. Repeat the historical full observer in batches of six per direction and six A/A with twelve requested workers. Compare the ordinary damage-enabled scenario in the historical observer with 6+6 and 6 A/A, and without wrappers with 4+4 and 4 A/A. Keep unmodified detour, the late-order comparison and candidate cancellation tests as independent controls. Each diagnostic has much less resolution than the primary. Count failures and sparse eligibility separately. Do not pool panels or increase a panel because a trend looks interesting.
 
@@ -74,7 +82,25 @@ Freeze the diagnostic series separately from the primary. Use 8+8 reversed pairs
 
 ## Results
 
-Pending calibration.
+### Concurrency and observation
+
+The four-worker owner-log result is the strongest warning at this checkpoint. Both dispatch orders lost arrivals, with 83 vs 70 of 143 matched (−9.1 points). The under-22-second cut gave 81 vs 67 of 140. Long offsets yielded 33 vs 25 of 56 and 32 vs 26 of 55, including 14 vs 10 and 17 vs 11 on incoming fire. The original incoming comparison had been 16 vs 6 in one order but 12 vs 12 in reverse. In the new four-worker sample, 58 vs 50 of 114 paired native starts arrived. There were 23 snaps each in this subset and 18 vs 22 arrivals after one. The difference cannot be assigned simply to fewer snaps.
+
+**One isolated confirmation, specified after seeing both four-worker orders.** Just two pairs had no other sampled bCombat jobs. The four with at most two concurrent outside containers gave −2.8 points and the twelve with three or more at some point during measurement gave −11.2. Splitting instead at 25% aggregate CPU activity gave −9.4 below and −8.3 above, so this is no demonstration of a load effect. Reserve one additional unchanged four-worker owner-log comparison when the host is quiet, eight pairs per dispatch order and eight A/A. Check for no other test jobs and low CPU before each block and sample throughout. Preserve any overlap without repeating to obtain a preferred result. A persistent deficit of ten points across orders without competing workers would keep a low-concurrency execution concern open. A reversal would leave the original cause uncertain. Keep this separate from the primary.
+
+### Entry conditions and the first metre
+
+In the four-worker buffered comparison, 140 vs 137 of 141 matched offers had speed over 1 m/s. Only 83 vs 91 had moved at least half a metre since the earlier position sample. A point within 0.25 m of the earlier plan, half a metre of motion and 0.4 m of closure on that plan occurred together in 13 vs 9 cases. Both sides met those three conditions at just **one** common site. This endpoint check is weaker than the separate steady panel's history requirement.
+
+Only 27/141 matches selected the same roster slot (15 vs 15 arrivals). Leaders made up 27 vs 14 of 141. Median native distance was 104 vs 105 m, but the median angle between the native point and requested point was 107° vs 82°. The preceding velocity matters. Projecting horizontal velocity onto the direction of cover, **0/55 vs 0/65** actors initially moving away at ≥1 m/s closed a metre within a second. Among those initially closing at ≥1 m/s, **13/23 vs 16/27** did. A speed or even a plan bearing cannot substitute for the velocity vector. Within a metre per second of the same projection the two builds arrived 31 vs 31 times in 62 matches. Restricting to the same actor class as well leaves 14 vs 15 in 33. These are descriptive checks within this sample. The old light logs cannot support this adjustment.
+
+### Release and launch controls
+
+With `23b407c` alone, [the candidate VR test](https://github.com/cedliang/bCombat/blob/23b407c/tools/test_harness/bcombat_test.VR/tests/test_cover_launch.sqf) passed (`96eed1c3`, fresh dedicated server). No movement log and zero eastward peak at displayed precision for five late Moves and four Stops. Five uninterrupted controls went 6.2–19.1 m east. This also exercised cancellation, the late locks, speed cap, replacement and a prior hold. These are deliberately inserted events. They do not establish their frequency in play or resolve the [separate waypoint regression](movement_authority.md#a-waypoint-can-change-before-the-plan).
+
+### Validation
+
+A clean research checkout at `15b7c16` regenerated all nine mission trees byte for byte. HEMTT check, build and harness self-test passed there and on the original candidate. All 55 offline analyzer tests passed. The first corruption check found that a missing observer header silently disabled physical measurements. The reader now checks the mode against the packed mission. Each of the four buffered calibration bundles passed intact and rejected 13 separate corruptions, including missing entries, bad counts, wrong build, edited PBO, report input changes and script errors. The full reader also checks per-subject sequence and flags disagreement with the live decision poll.
 
 ## Implications
 
@@ -82,4 +108,4 @@ The [late-order controls](movement_authority.md#first-issue-and-interruption) an
 
 ## Resume
 
-Historical logs reconciled. Calibration and the first two directional blocks plus their A/A ran. Continue the prespecified series. No addon change or permanent harness wiring.
+Historical records reconciled. The first six high-worker blocks, one low-worker block per observer, one high-worker buffered block and the candidate safety check ran. Continue the declared comparisons and review before drawing conclusions. No addon change or permanent harness wiring.
