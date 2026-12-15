@@ -19,6 +19,7 @@ python3 -B "$P/check.py" "$D"
 python3 -B "$P/rebuild.py" --all-builds "$D"/prior/runs/ab1-* "$D"/runs/ab1-*
 python3 -B "$P/read.py" "$T/tables" "$D"/prior/runs/ab1-* "$D"/runs/ab1-*
 python3 -B "$P/compare.py" "$T/tables"
+python3 -B "$P/stock.py" "$D/launch" "$T/tables"
 python3 -B "$P/review.py" "$T/comparisons" "$D"/prior/runs/ab1-* "$D"/runs/ab1-*
 python3 -B "$P/traces.py" "$T/tables/members.csv" "$T/paths" "$D"/prior/runs/ab1-* "$D"/runs/ab1-*
 ```
@@ -42,6 +43,8 @@ python3 -B "$P/run.py" stock B A route_shelter,return_shelter -j 4
 ```
 
 Use [record.py](record.py) for a complete new archive. It starts the launcher, records process time and Linux host samples, copies the entire original run directory and invokes the stock analyzer. The archive path and label precede the arguments above, in place of `run.py`. Do not append new measurements to the delivered evidence. For example, run `python3 -B "$P/record.py" "$T/new" pilot return B D overlap -j 2`. A `PAUSE` file in the destination stops a sequence before the next comparison. The `--standard` option runs the stock A/B command from a candidate worktree. The command ledger preserves the exact revisions, filters, job counts, repetitions, run order and filenames. Commands for experiments from intermediate probe revisions can be replayed on those revisions. The final reader pins accepted fixture bytes. Pilot and calibration directories are intentionally outside the measured population.
+
+[stock.py](stock.py) keeps the original four-file launch comparison and control under `launch/` distinct from fresh measurements. The older package revisions are identified by the actual addon PBO. The script checks the historical counts and reports actual `walk` or `hop` calls beside the owner-log starts. A logged movement can disappear before a stride. The shelter test scores the original actor against its assigned point or route. Its partner gain fields do not establish whole-group success.
 
 ## Panels
 
