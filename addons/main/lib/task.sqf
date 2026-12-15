@@ -1660,6 +1660,38 @@ bcombat_fnc_task_move_to_cover = {
 	};
 
 	private _pos = _cover select 0;
+	// Departing can turn a direct follower's accepted formation move into
+	// a different native order. Only yield to the original pending handles.
+	private _waiting = [];
+	private _until = time + 0.25;
+	if (!_contact && { _trigger != "halt" } && { formLeader _unit == _unit }
+		&& { formationLeader _unit == _unit } && { !([_unit] call bcombat_fnc_is_player_led) }) then {
+		isNil {
+			{
+				if (_x != _unit && { local _x } && { alive _x } && { group _x == group _unit }
+					&& { formLeader _x == _unit } && { formationLeader _x == _unit }
+					&& { ([_x] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_move_to_cover" }) then {
+					private _other = _x getVariable "bcombat_task";
+					private _pending = (_other select 3) select 7;
+					if (_pending isNotEqualTo []) then { _waiting pushBack [_x, _other select 0, _pending]; };
+				};
+			} forEach formationMembers _unit;
+		};
+	};
+	if (_waiting isNotEqualTo []) then {
+		[_unit, "cover", "waiting", "none", "pending follower"] call bcombat_fnc_owner_log;
+		waitUntil {
+			time >= _until || { !local _unit || { !alive _unit } || { !local group _unit } }
+				|| { !(call _isCurrentTask) }
+				|| { _waiting findIf {
+					_x params ["_member", "_handle", "_pending"];
+					_pending isNotEqualTo [] && { local _member } && { alive _member }
+						&& { group _member == group _unit } && { formLeader _member == _unit }
+						&& { formationLeader _member == _unit }
+						&& { ((_member getVariable ["bcombat_task", []]) param [0, scriptNull]) isEqualTo _handle }
+				} < 0 }
+		};
+	};
 	private _ready = false;
 	isNil { _ready = [_unit, _taskHandle, _args] call bcombat_fnc_cover_launch; };
 	if (!_ready) exitWith {};
