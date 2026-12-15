@@ -17,7 +17,7 @@
 
 **Unassigned · [Reachable cover comparison](reachable_cover.md).** The original wall trial left out the approach score change on its own. A separate quiet host could compare all four cases on v1.26 now. Keep the current host free for launch measurements. Use the result alongside the first P3 experiment to decide which change merits implementation.
 
-**[Reading engine state](engine_visibility.md).** A short review found two ways to look inside a movement pause. No pilot assigned. Revisit if a soldier retains a valid plan but stops moving.
+**[Reading engine state](engine_visibility.md).** The Linux animation pilot found a repeatable stopping point in the subordinate trials. Close the queue investigation. If these pauses still matter after the cover comparisons, check the path already present at contact. The earlier `BUSY` freeze remains separate.
 
 The [benchmark archive workflow](../benchmarks/README.md) landed in `c8ecd25`. Use the [analyzer](../../tools/benchmark_analysis.md#standard-behaviour-review) after each behavioural comparison. Consider the next release baseline for the first curated collection. Routine runs stay local.
 

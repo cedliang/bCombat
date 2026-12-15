@@ -1,14 +1,22 @@
 # What can we see during a movement pause?
 
-15 December 2026 · Options reviewed against documentation and existing fixtures. No new runtime evidence. This does not delay the launch review.
+15 December 2026 · Reviewed the Linux pilot handoff from `codex/animation_queue_research` at `534dd93` on the WSL host. Probe `37d285c`, report and raw logs remain there. No integration review yet. This does not delay the launch review.
 
 The [existing trace](../research/cover_freeze.md#a-trace-that-matches-the-complaint) shows a soldier stationary for nearly five seconds with a live plan and `BUSY`. We can read and vary the [Formation graph](../research/cover_freeze.md#how-much-does-the-native-formation-state-machine-explain). Removing a visible pause still left all 12 moves timing out in one treatment. Keep physical progress and arrival in every comparison.
 
-## First choice on Linux Stable
+## Close the animation pilot
 
-Does the soldier have a pending animation transition while stationary? [Arma 3 2.22](https://dev.arma3.com/post/spotrep-00120) added [getAnimationsQueue](https://wiki.arma3.io/commands/getAnimationsQueue.html). Pair both queues with [getUnitMovesInfo](https://wiki.arma3.io/commands/getUnitMovesInfo.html), animation state, plan and displacement on the local owner.
+The [confirmation fixture](../research/probes/cover_freeze/confirmation/README.md) on `7ac4152` reproduced four westbound subordinate pauses across rotations 2 and 4. Native starts populated the primary queue. All four stops began with at least two seconds of empty queues and stationary playback, mainly in `WAIT`. The later run was visible only 33–165 ms early in three cases and never pending in the fourth. Two moves timed out despite resuming. Keep the observer for specific playback questions. These results leave the earlier `BUSY` case open.
 
-On a quiet host, first verify a deliberately queued animation on a separate control. Compare a normal start with a reproduced pause, including the frames just before motion resumes. Stop if the control fails, the pause does not recur or the queues add no distinction. A queue clearing at release would justify a targeted comparison. An empty queue cannot diagnose pathfinding. Keep this observer out of the ongoing launch trials.
+## A path to check before the next experiment
+
+In the pilot's four paused lanes (2/6, 2/8, 4/7, 4/8), the first callback after dispatch had three points and ended at local XY `[-4.5, -2.5]`. The soldiers stopped 0.37–0.58 m from that endpoint, still 4.16–4.20 m from the chosen cover. A later six-point callback ended at the cover goal before movement resumed. No callback identifies its issuing order.
+
+I separately checked the original `7ac4152` group logs in `.hemttout/test/cover-freeze-v126/p2-early-knowledge.zip` on the coordinator host. Check `groups/` against `missions.csv`, then use [the original pause measure](../research/probes/cover_freeze/summarize.py) for the nine rotations. In the four westbound rotations all 12 members already had a pre-contact path ending 9.82344 m from the 14 m scene reference. The [old logger](../research/probes/cover_freeze/probe.sqf) stores only that distance, so it cannot establish identical endpoints. After dispatch the nine with three points and that same distance paused. All nine pause starts lay within 0.66 m of the pilot endpoint. The other three got six points and kept moving.
+
+Of the nine pauses, five regained speed above 0.5 m/s before release, all after a six-point callback. Three timed out without another callback and one got it just 0.17 s before timeout.
+
+If warranted, record full path coordinates from setup onwards. The fixture holds the soldier at zero speed until contact and places the stationary leader 8 m south of the start. Vary the leader's offset alone while preserving screening, actor start, selected goal and obstacle. Check whether the early endpoint and stop move together. This could distinguish a formation influence from a fixed obstacle effect. No basis yet for a retry, a timeout change or a rule based on point count.
 
 ## If we need the actual Formation state
 
