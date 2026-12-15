@@ -44,7 +44,7 @@ PINS = {
     "F": "ad2395d5c88c9f2af56fe9270e48fffb3bea076c",
     "FG": "00825d6c137aeef9ccaf21e67e1386b68367e2ee",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "closing", "field", "town", "march", "settled", "handoff"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "closing", "field", "town", "march", "settled", "handoff", "pressure"}
 
 
 def historical(name):
@@ -72,11 +72,11 @@ def wire(panel, mission):
             raise ValueError("return fixture differs from the historical mission")
     elif panel == "borrow":
         shutil.copyfile(HERE / "bench_borrow.sqf", dest / "bench_borrow.sqf")
-    elif panel in {"policy", "streets", "edges", "separation", "closing", "field", "town", "march", "settled", "handoff"}:
+    elif panel in {"policy", "streets", "edges", "separation", "closing", "field", "town", "march", "settled", "handoff", "pressure"}:
         (dest / "return_watch.sqf").write_bytes(historical("return_watch.sqf"))
         for file in ("bench_policy.sqf", "policy_watch.sqf", "policy_field.sqf"):
             shutil.copyfile(HERE / file, dest / file)
-        if panel in {"streets", "field", "town", "march"}:
+        if panel in {"streets", "field", "town", "march", "pressure"}:
             watch = dest / "policy_watch.sqf"
             text = watch.read_text()
             line = '{ diag_log format ["[POLICY] %1",[_name,_id,_index,_forEachIndex,_x]]; } forEach _events;'
@@ -89,6 +89,11 @@ def wire(panel, mission):
         script = dest / f"bench_{panel}.sqf"
         field = dest / "policy_field.sqf"
         text = field.read_text()
+        if panel == "pressure":
+            from pressure import instrument
+            edited, observer = instrument(historical("bench_return.sqf").decode(), text, watch.read_text())
+            script.write_text(edited)
+            watch.write_text(observer)
         if panel == "closing":
             extra = (HERE / "closing.sqf").read_text()
             script.write_text(source[:start] + extra + CLOSING + source[stop:])
