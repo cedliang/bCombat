@@ -1,4 +1,4 @@
-# Two short human checks
+# Short human checks for movement orders
 
 [Investigation](../../movement_authority.md) · [Passive recorder](manual.sqf) · [Local reader](manual.py)
 
@@ -11,7 +11,7 @@ Use a disposable open VR mission. Keep a single group of four healthy dismounted
 };
 ```
 
-Alternatively execute `[MA_subject,90] execVM "manual.sqf";` locally on each participating peer once everyone is in position. Use one capture per subject and RPT extract. Capture the owning server or HC and the human client. First use vanilla without AI mods. If testing bCombat too, use a fresh mission, record its exact build, CBA version, player-group cover setting and any reactive cover you saw. For the launch candidate identify the actual build, since both builds report 1.26.
+Alternatively execute `[MA_subject,90] execVM "manual.sqf";` locally on each participating peer once everyone is in position. Use one capture per subject and RPT extract. Capture the actual owner and the issuing client, plus the server or HC for an MP comparison. First use vanilla without AI mods. If testing bCombat too, use a fresh mission, record its exact build, CBA version, player-group cover setting and any reactive cover you saw. For the launch candidate identify the actual build, since both builds report 1.26.
 
 ## Play as squad leader
 
@@ -35,9 +35,29 @@ Start with a separate **AI-led** editable group. The curator should already be a
 
 Optional MP replay after a JIP or HC transfer can show whether ownership moved during a command. Keep that separate from stable-owner play. Record server/HC ownership as observed in the local flags. Capture starts on join and cannot reconstruct prior orders. A group change ends the capture. Restart on the new group if needed.
 
+## Repeat on the launch candidate
+
+The quiet passes establish what the UI sends. To test [the actual launch and release](https://github.com/cedliang/bCombat/blob/23b407c/docs/plans/cover_launch_integrity.md#playtest) use fresh copies of the same mission with CBA and the exact addon build recorded. Keep an uninterrupted cover control. Start with `23b407c`, then compare a surprising result with `9ad144b`.
+
+* On the **owner**, turn on **Enable Debug Logging** in bCombat Advanced → Diagnostics and set **Debug Levels** to `70,30` (owner, hops). Use the recorder above. The owner is where the unit and its group are both local. It can be the player client or host. The recorder's `cover` claim alone cannot distinguish travel and hold.
+* A naturally triggered move is useful if the owner log confirms a request. For a repeatable timed offer on open, level VR ground, also copy [offer.sqf](offer.sqf) to the mission. This **optional intervention** asks the real executor for a spot 19 m due east. It skips busy soldiers, bypasses cover selection and creates no human command. Keep the approach free of obstacles. Never use it in a live mission. Put the block below **inside** the earlier spawn after starting the recorder. It runs once per mission. Keep ownership stable and check for a single `[MA OFFER]` record. It contains owner, mission time, local frame, subject network ID, destination, busy and admission flags.
+
+```sqf
+waitUntil { sleep 0.02; time >= 20 };
+if (local MA_subject && { local group MA_subject }) then {
+    [MA_subject,19] execVM "offer.sqf";
+};
+```
+
+1. **Squad leader, SP or hosted.** Enable Reactive Cover Under Fire and Reactive Cover for Player Squads. Start from a free subordinate following the player, with the group facing east. Leave the first offer alone. In fresh runs order Move in the opposite direction, Stop, or Return to Formation with the normal UI at about 20 s mission time. Use one input per run. Start the capture well before mission time 20. A soldier on an existing personal Move can be refused at admission. Keep this as a separate negative control. Do not relax player permissions to manufacture a pending request. Try an eligible follower receiving regroup without a parent change. Try 8 in place of 19 for a short offer and check **Direct Cover Hops** both on and off. Confirm the actual method. Watch the first few metres, stance, later order and any residual Stop.
+2. **Zeus, dedicated or HC.** Record the AI leader and direct the group far north before the offer. For the first pass drag the active point far west **during a confirmed hold**, then move it again after release. For another pass change it near submission and repeat the later turn. Record actual waypoint, cohesion and the release command. Following the old point after the second turn is the important failure. A human drag may never meet the one-frame timing of the scripted reproduction.
+3. **Classify from logs.** Separate no request, refused admission, `requested` then `abandoned` without movement, `moving` or hop start before the UI change, `holding`, and `released`. Record any ambiguity in same-frame ordering. A live hop exercises a different check. The offer time is a cue, with no guarantee that a UI order will fall in the pre-issue window. In-flight and missing-request trials must stay out of a pre-issue success rate.
+
+For a short first return, prioritise the quiet squad sequence, one uninterrupted offer and the two-turn Zeus test. Keep takeover, JIP, genuine Engage during ATTACK and a temporary PATH lock on a subsequent halt request as separate follow-ups. The timed offer deliberately skips existing holds.
+
 ## Send back
 
-Return the lines containing `[BCMA]` from each relevant RPT, from `start` to `end`, plus a short timeline of human inputs, role, topology, build, actual behaviour and unexpected cancellations. Separate different runs. No entire RPT, profile names or server credentials are needed. This optional reader checks sequence numbers on each machine and prints the event edges. The CSV keeps every sample.
+Return the lines containing `[BCMA]` from each relevant RPT, from `start` to `end`, plus a short timeline of human inputs, role, topology, build, actual behaviour and unexpected cancellations. For candidate trials include matching `[MA OFFER]`, owner and hop lines for this soldier. Keep each run separate. No entire RPT, profile names or server credentials are needed. This optional reader checks sequence numbers on each machine and prints the event edges. The CSV keeps every sample. Match a single subject and build across peers. With different builds or mods on different machines, read the files separately and note the difference. Even identical network IDs can recur in a different mission.
 
 ```sh
 python3 docs/research/probes/movement_authority/manual.py server.rpt client.rpt

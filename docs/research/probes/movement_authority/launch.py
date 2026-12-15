@@ -30,6 +30,7 @@ SCENES = {
     "recheck": ("common",),
     "forward": ("common",),
     "grace": ("common",),
+    "unwrapped": ("common", "offer"),
     "masked": ("common", "fight"),
     "restore": ("common",),
     "lend": ("common",),
@@ -155,7 +156,7 @@ def main():
         parser.error("Use the native arm alone for lend")
     if args.light and not set(args.scenes) <= {"march", "still"}:
         parser.error("Light observation is available for march and still only")
-    if "native" in args.arms and set(args.scenes) & {"march", "still", "boundary", "masked", "cost", "grace", "objectives"}:
+    if "native" in args.arms and set(args.scenes) & {"march", "still", "boundary", "masked", "cost", "grace", "objectives", "unwrapped"}:
         parser.error("These tasks need a loaded addon. Select --arms base guard")
     if not (1 <= args.repeat <= 50 and 1 <= args.start <= 100):
         parser.error("Invalid batch size or starting index")

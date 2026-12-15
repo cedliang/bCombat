@@ -3,6 +3,7 @@ import argparse
 from collections import Counter, defaultdict
 import csv
 import math
+import json
 from pathlib import Path
 from statistics import median
 import sys
@@ -394,23 +395,62 @@ def recheck(m):
                                arrived=any(x[2] in ("holding","arrived") for x in logs),
                                release=" ".join(x[4] for x in logs if x[2]=="released"),
                                claim=claim, task=task, hop=hop, stance=stance, peak=round(peak,2),
-                               dx=round(dx,2), dy=round(dy,2), observed=observed)
+                               dx=round(dx,2), dy=round(dy,2), observed=observed, roster=z["end"][4])
     for (name,arm),r in pairs.items():
-        ref = pairs[name,"control"]["observed"]
-        yield dict(**r, control=ref, equal=r["observed"] == ref != "unknown")
+        ref = pairs[name,"control"]
+        equal = r["observed"] == ref["observed"] != "unknown"
+        yield dict(**r, control=ref["observed"], equal=equal, withRoster=equal and r["roster"]==ref["roster"])
 
 
 def recheck_summary(rows):
     for path in sorted({r["path"] for r in rows}):
         for mode in ("shadow","veto"):
             sub = [r for r in rows if r["mode"]==mode and r["path"]==path]
-            print(path, mode, "n, passed order check, flagged, started, arrived, matched, claims",
-                  len(sub),*(sum(r[k] for r in sub) for k in ("passed","flag","started","arrived","equal","claim")))
+            print(path, mode, "n, passed order check, flagged, started, arrived, matched, with roster, claims",
+                  len(sub),*(sum(r[k] for r in sub) for k in ("passed","flag","started","arrived","equal","withRoster","claim")))
             print("misses",counts([r for r in sub if not r["equal"]],"action"),
                   "start methods",counts(sub,"method"))
             if mode=="shadow":
                 print("additional flag, route test changed, matched on existing path",
                       counts([r for r in sub if r["passed"]],"flag","flipped","equal"))
+
+
+def unwrapped(m):
+    results, redirects = m.unique("result"), m.unique("redirect")
+    require(len(m.inputs)==30 and m.inputs.keys()==results.keys()==redirects.keys(), "edit panel")
+    require(Counter(v[0] for v in m.inputs.values()) ==
+            {x:5 for x in ("control","steady","now","next","async","late")}, "scheduled cases")
+    offers = [json.loads(line.split("[MA OFFER] ",1)[1]) for line in Path(m.path).read_text().splitlines()
+              if "[MA OFFER] " in line]
+    submits = {r[3]:r for r in offers}
+    require(len(submits)==len(offers)==25, "request records")
+    for k,(action,point,west,turn,ok,actor) in m.inputs.items():
+        z=m.marks(k,"pre","later","end")
+        before, later, end = (z[x][2] for x in ("pre","later","end"))
+        require(match(before,point) and len(before[10])>=2 and before[8:10]==[0,0] and
+                z["end"][0]-z["later"][0]>=17.9 and dist(z["end"][3][3],turn)<0.1, "leader or second edit")
+        t,f,issued,claimed,last,objective=redirects[k]
+        start,frame = z["pre"][:2]
+        require(dist(objective,point if action=="steady" else west)<0.1 and
+                dist(z["later"][3][3],objective)<0.1 and f>=frame, "first edit")
+        logs=[x for x, in m.owners[k] if x[1]=="cover"]
+        if action=="control":
+            require(not ok and actor not in submits and not logs, "control changed")
+        else:
+            peer,when,n,_,spot,busy,admitted=submits[actor]
+            require(ok and admitted and not busy and peer==2 and frame==n and
+                    abs(dist(before[18],spot)-19)<0.04 and any(x[2]=="requested" for x in logs),
+                    "missing request")
+        starts=[x for x in logs if x[2]=="moving"]
+        dx,dy=(a-b for a,b in zip(end[18][:2],later[18][:2]))
+        observed=("route" if match(end,turn) and dx < -10 else
+                  "point" if match(end,point) and dy > 10 else "unknown")
+        yield dict(key=k, action=action, offset=f-frame, priorIssued=bool(issued), claimed=claimed,
+                   last=last[2] if last else "-", started=bool(starts), method=starts[0][4] if starts else "-",
+                   delay=round(1000*(starts[0][0]-t)) if starts else "-",
+                   abandoned=" ".join(x[5] for x in logs if x[2]=="abandoned"),
+                   release=" ".join(x[4] for x in logs if x[2]=="released"), claim=results[k][0],
+                   dx=round(dx,2), dy=round(dy,2), observed=observed)
 
 
 def costs(m):
@@ -453,13 +493,25 @@ def calibration(m):
                        travel=round(max(s[4] for s in samples) - samples[0][4], 2))
 
 
-ANALYZE = {"forward": recheck, "recheck": recheck, "objectives": objectives, "grace": grace, "veiled": veiled, "remote": replicas, "cost": costs, "peers": paired, "lend": lend, "masked": masked, "restore": restore, "inventory": inventory, "calibrate": calibration, "orders": orders, "twins": twins, "boundary": boundary, "prior": hidden, "unwind": hidden,
-           "hidden": hidden, "still": travel, "march": travel}
+ANALYZE = {
+    "inventory": inventory, "cost": costs, "orders": orders, "twins": twins,
+    "restore": restore, "lend": lend, "boundary": boundary, "objectives": objectives,
+    "unwrapped": unwrapped, "forward": recheck, "recheck": recheck, "grace": grace,
+    "calibrate": calibration, "masked": masked, "veiled": veiled, "prior": hidden,
+    "unwind": hidden, "hidden": hidden, "still": travel, "march": travel,
+    "remote": replicas, "peers": paired,
+}
 
 
 def describe(case, rows):
     if case in ("hidden", "unwind", "prior", "march", "still"):
         return attack_summary(case, rows)
+    if case == "unwrapped":
+        for name in sorted({r["action"] for r in rows}):
+            sub = [r for r in rows if r["action"] == name]
+            print(name, "issued, claimed before edit / started / final",
+                  counts(sub,"priorIssued","claimed","started","observed"))
+        return
     if case in {"recheck", "forward"}:
         return recheck_summary(rows)
     if case == "objectives":
