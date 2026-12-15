@@ -1744,6 +1744,21 @@ bcombat_fnc_task_move_to_cover = {
 			_d <= 2.0
 		};
 		if (_arr) exitWith {
+			// A whole hop can leave the engine's MOVE intact. This avoids
+			// choosing between two identical-looking obligations.
+			if (_res == "arrived" && { isNull _anc } && { _pMove isNotEqualTo [] }
+				&& { currentCommand _u == "MOVE" } && { count formationMembers _u == 1 }
+				&& { ([_u] call bcombat_fnc_cover_issued_move) isEqualTo [] }
+				&& { _ho select 2 } && {
+					private _route = [_u,expectedDestination _u] call bcombat_fnc_cover_waypoint_alignment;
+					_route param [1,false] && { (_route select 0) distance2D _pMove < 0.1 }
+				}) exitWith {
+				[_u,"cover","released","none","native move intact"] call bcombat_fnc_owner_log;
+				[_u,"move"] call bcombat_fnc_owner_release;
+				[_u] call bcombat_fnc_cover_blacklist_release;
+				_ho set [0, "intact"];
+				true
+			};
 			if (!isNull _anc || { _pMove isNotEqualTo [] }) exitWith {
 				doStop _u;
 				[_u, "move", ["STOP", _p]] call bcombat_fnc_owner_note_issued;
@@ -1766,6 +1781,7 @@ bcombat_fnc_task_move_to_cover = {
 	private _runHop = {
 		params ["_plan", "_arrive", "_kind", ["_ownMoveDest", []]];
 		_hopHandoff set [0, ""];
+		_hopHandoff set [2, _kind == "" && { _ownMoveDest isEqualTo [] } && { !(_args select 5) }];
 		private _onEnd = [_hopOnEnd, [_pos, _threatASL, _threat, _claim, _hopHandoff]];
 		private _onStart = if (_ownMoveDest isEqualTo []) then {
 			[bcombat_fnc_cover_launch, [_unit, _taskHandle, _args, _claim, _plan get "stance"]]
@@ -1844,7 +1860,8 @@ bcombat_fnc_task_move_to_cover = {
 	private _ownsMove = true;
 	private _travelUntil = -1;
 	// A hop may stop short of the spot yet in its cover; one that did not start leaves the soldier where he was.
-	private _reached = _hopResult != "" && { (_hopHandoff select 0) == "stop" || { call _isArrived } };
+	private _intact = (_hopHandoff select 0) == "intact";
+	private _reached = _hopResult != "" && { _intact || { (_hopHandoff select 0) == "stop" } || { call _isArrived } };
 	private _canFinish = _hopResult == "" || { [_unit] call bcombat_fnc_is_ai_unit && { [_unit, _pos] call bcombat_fnc_can_move_to_cover } };
 	private _snapOrder = false;
 	private _attackTook = false;
@@ -2110,7 +2127,7 @@ bcombat_fnc_task_move_to_cover = {
 		_canFinish = _valid && { ([getPosASL _unit, [stance _unit] call bcombat_fnc_cover_body_height, _point, _unit, _threat] call bcombat_fnc_close_cover_probe) select 0 };
 	};
 	private _arrived = _ownsMove && { _canFinish } && { _reached };
-	private _shouldHold = _arrived && { !isNull _anchor || { _priorMove isNotEqualTo [] } };
+	private _shouldHold = _arrived && { !_intact } && { !isNull _anchor || { _priorMove isNotEqualTo [] } };
 	if (!_arrived) then {
 		[_unit] call bcombat_fnc_cover_blacklist_release;
 		// A spot a moveTo could not reach (failed, short, or out of time) stays blacklisted for 15 s, held by the group
@@ -2122,7 +2139,7 @@ bcombat_fnc_task_move_to_cover = {
 		};
 	};
 	private _stopIssued = (_hopHandoff select 0) == "stop";
-	if (!_stopIssued) then {
+	if (!_stopIssued && { !_intact }) then {
 		// Atomic, so that no order given between the doStop and its note is taken for bCombat's STOP (lib/owner.sqf).
 		isNil {
 			if (
@@ -2189,7 +2206,7 @@ bcombat_fnc_task_move_to_cover = {
 		};
 	};
 	if (_arrived && { !_shouldHold }) then {
-		[_unit, "cover", "arrived", _stopOutcome, "nothing to return to"] call bcombat_fnc_owner_log;
+		[_unit, "cover", "arrived", _stopOutcome, ["nothing to return to","native move intact"] select _intact] call bcombat_fnc_owner_log;
 	};
 	isNil {
 		if (call _isCurrentTask) then {
