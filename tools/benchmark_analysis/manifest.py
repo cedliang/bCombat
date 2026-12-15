@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 import re
 
+from .tables import TABLE_SUM
+
 INPUTS = ("rows.csv", "plan.json", "report.md")
 MANIFEST = "manifest.json"
 MARKER = "- Artifact manifest"
@@ -57,6 +59,8 @@ def require(condition, field: str) -> None:
 
 
 def validate_metadata(meta: dict) -> None:
+    if "table_sum" in meta:
+        require(meta["table_sum"] == TABLE_SUM, "or unsupported table_sum")
     checkout = meta["checkout"]
     require(re.fullmatch(REVISION, checkout["revision"]) and type(checkout["dirty"]) is bool, "checkout")
     require(set(meta["builds"]) == {"base", "head"}, "build list")

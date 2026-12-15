@@ -1721,6 +1721,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
             {s.key: rep for s, rep in copies.items()} for copies in plan], indent=2))
         workers = max(1, min(jobs, len(runs)))
         metadata = {
+            "table_sum": artifacts.TABLE_SUM,
             "checkout": checkout, "builds": {b.label: b.provenance() for b in builds},
             "mission_sha256": mission_digest, "server_cfg_sha256": artifacts.file_digest(SERVER_CFG_PATH),
             "worker_pbos": [artifacts.file_digest(missions[tuple(copies)]) for copies in plan],

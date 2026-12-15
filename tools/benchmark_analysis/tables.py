@@ -1,6 +1,24 @@
 """Shared runner display rules. Analytical estimates always come from raw rows."""
 
+import math
 from typing import Sequence
+
+TABLE_SUM = "neumaier-v1"
+
+
+def _total(numbers: list[float], sequential: bool) -> float:
+    """Pin the summation order and compensation instead of inheriting the host's sum()."""
+    total = correction = 0.0
+    for number in numbers:
+        updated = total + number
+        if not sequential:
+            # Neumaier compensation, as in the newer historical CPython float sums.
+            if abs(total) >= abs(number):
+                correction += (total - updated) + number
+            else:
+                correction += (number - updated) + total
+        total = updated
+    return total + correction if correction and math.isfinite(correction) else total
 
 
 def _as_number(value: str) -> float | None:
@@ -10,7 +28,7 @@ def _as_number(value: str) -> float | None:
         return None
 
 
-def summarize_values(values: Sequence[str]) -> dict[str, object]:
+def summarize_values(values: Sequence[str], *, sequential: bool = False) -> dict[str, object]:
     """Summarise one metric across trials.
 
     Numeric metrics report the mean over trials that produced a number ("na" means the event
@@ -22,7 +40,7 @@ def summarize_values(values: Sequence[str]) -> dict[str, object]:
         return {"kind": "num", "mean": None, "n": 0, "total": len(values)}
     if all(n is not None for n in numbers):
         nums = [float(n) for n in numbers if n is not None]
-        return {"kind": "num", "mean": sum(nums) / len(nums), "n": len(nums), "total": len(values)}
+        return {"kind": "num", "mean": _total(nums, sequential) / len(nums), "n": len(nums), "total": len(values)}
     counts: dict[str, int] = {}
     for v in values:
         counts[v] = counts.get(v, 0) + 1
@@ -43,9 +61,9 @@ def format_summary(summary: dict[str, object] | None) -> str:
     return ", ".join(f"{k}×{v}" for k, v in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
 
 
-def comparison_cells(left: Sequence[str], right: Sequence[str]) -> tuple[str, str, str]:
-    base = summarize_values(left) if left else None
-    head = summarize_values(right) if right else None
+def comparison_cells(left: Sequence[str], right: Sequence[str], *, sequential: bool = False) -> tuple[str, str, str]:
+    base = summarize_values(left, sequential=sequential) if left else None
+    head = summarize_values(right, sequential=sequential) if right else None
     delta = ""
     if (
         base and head and base["kind"] == "num" and head["kind"] == "num"

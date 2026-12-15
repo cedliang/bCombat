@@ -240,14 +240,24 @@ def check_tables(run: Run) -> None:
     if mismatch:
         run.problems.append(f"rows.csv and report.md disagree on {len(mismatch)} metric keys, "
                             f"first at {'/'.join(mismatch[0])}")
-    errors = []
-    for key, cells in run.reported_metrics.items():
-        if key in emitted:
+
+    def differences(*, sequential: bool) -> list[str]:
+        errors = []
+        for key, cells in run.reported_metrics.items():
+            if key not in emitted:
+                continue
             sides = emitted[key]
-            expected = comparison_cells(sides["base"], sides["head"])
+            expected = comparison_cells(sides["base"], sides["head"], sequential=sequential)
             for field, actual, want in zip(("base", "head", "Δ"), cells, expected):
                 if actual != want:
                     errors.append(f"{'/'.join(key)} {field}: report.md {actual!r}, rows.csv renders {want!r}")
+        return errors
+
+    errors = differences(sequential=False)
+    if errors and (not run.manifest or "table_sum" not in run.manifest["metadata"]):
+        # Older writers used Python's sum(). Accept only a whole-report match,
+        # otherwise diagnose the rendering with fewer mismatches.
+        errors = min(errors, differences(sequential=True), key=len)
     run.problems.extend(errors[:5])
     if len(errors) > 5:
         run.problems.append(f"{len(errors) - 5} further report.md cell mismatches")

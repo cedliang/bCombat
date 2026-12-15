@@ -78,7 +78,8 @@ class Benchmarks(unittest.TestCase):
         return process.stdout if expected == 0 else process.stderr
 
     def seal(self, path, *, modes=("git", "cached"), revisions=None, binaries=None,
-             trials=1, seconds=10, mission="1", arma="2.22", cba="3.20", dirty=False):
+             trials=1, seconds=10, mission="1", arma="2.22", cba="3.20", dirty=False,
+             table_sum="neumaier-v1"):
         """Publish a synthetic run through the same binding used by the runner."""
         plan = json.loads((path / "plan.json").read_text())
         count = len(plan)
@@ -104,6 +105,8 @@ class Benchmarks(unittest.TestCase):
             "environment": dict(arma=[arma, arma] * count, cba=[cba, cba] * count,
                                 hemtt="1.22.0", python="3.12.2"),
         }
+        if table_sum is not None:
+            meta["table_sum"] = table_sum
         manifest.publish(path, report, meta)
         return path
 
@@ -582,6 +585,38 @@ class Benchmarks(unittest.TestCase):
         self.assertIn("bench_advance/advance_limited/wAdvance base", self.output)
         self.assertIn("41.95", self.report)
         self.assertIn("43.15", self.report)
+
+    def test_portable_float_rendering(self):
+        # With sequential binary64 addition the base displays as 0.03.
+        # Compensated addition gives 0.02. The estimate uses the raw decimal rows.
+        values = [0, 0.01, 0.03, 0.06]
+        self.assertEqual(comparison_cells(list(map(str, values)), ["1"]), ("0.02", "1.00", "+0.97"))
+        for kind in ("legacy", "original-v1", "current-v1"):
+            for cell in ("0.02", "0.03"):
+                with self.subTest(kind=kind, cell=cell):
+                    path = self.fixture(kind + cell, [values], [[1] * 4])
+                    report = path / "report.md"
+                    report.write_text(report.read_text().replace("| x | 0.02 |", f"| x | {cell} |"))
+                    if kind != "legacy":
+                        self.seal(path, trials=4, table_sum=None if kind == "original-v1" else "neumaier-v1")
+                    estimate = self.analyse(path)["x"]["estimate"]
+                    if kind == "current-v1" and cell == "0.03":
+                        self.assertIsNone(estimate)
+                    else:
+                        self.assertEqual(estimate["delta"], 0.975)
+
+    def test_historical_rounding_must_match_one_whole_report(self):
+        values = [{"x": v, "y": v} for v in (0, 0.01, 0.03, 0.06)]
+        for name in ("legacy", "original-v1"):
+            path = self.fixture(name, [values], [[{"x": 1, "y": 1}] * 4])
+            report = path / "report.md"
+            text = report.read_text()
+            self.assertIn("| x | 0.02 |", text)
+            report.write_text(text.replace("| x | 0.02 |", "| x | 0.03 |"))
+            if name == "original-v1":
+                self.seal(path, trials=4, table_sum=None)
+            self.assertIsNone(self.analyse(path, "--metric", "y")["y"]["estimate"])
+            self.assertIn("report.md", self.output)
 
     def test_display_precision_and_coverage(self):
         a = [{"x": 1.004, "mode": "Z", "time": "na", "sparse": 3}, {"mode": "na", "time": 0}]
