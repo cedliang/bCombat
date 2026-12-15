@@ -170,6 +170,8 @@ The [launcher](../research/probes/cover_policy/run.py) resolves full revisions. 
 | Link | `506f571` | Allow the current claim of a promoted partner to carry one reciprocal relationship in a pair |
 | Linked | `58118df` | Same Link addon with regression and player notes. Both are rejected after the same-pass rejoin test |
 | Bound | `fa229cc` | Clear the named relationship at the actual group departure |
+| Notice | `b757e46` | Bound plus a movement-command veto while an admitted shared start is pending |
+| Self | `d17d696` | Bound with a different return for the original follower after an intervening Move |
 
 ### Qualification notes
 
