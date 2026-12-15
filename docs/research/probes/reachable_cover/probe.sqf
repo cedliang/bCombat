@@ -25,6 +25,12 @@ private _ok = call compile preprocessFileLineNumbers "scene.sqf";
 bcombat_allow_direct_hop = _settings select 4;
 private _rows = RC_rows;
 RC_rows = [];
+if (!isNil "RC_fieldClosed") then {
+    for "_i" from RC_fieldClosed to ((count _rows)-1) do {
+        private _record = _rows select _i;
+        _rows set [_i,["postField",_record select 1,_record]];
+    };
+};
 { _x call BCR_log } forEach _rows;
 ["end",_case,count _rows,_hops,_trace] call BCR_log;
 _ok

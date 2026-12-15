@@ -134,6 +134,8 @@ isNil {
     RC_live = false;
     removeMissionEventHandler ["EachFrame",RC_fieldClock];
     RC_rows pushBack ["fieldEnd",time,RC_limits select 1,RC_fieldShots];
+    // Cleanup can span a scheduler boundary. Keep its late events outside the field.
+    RC_fieldClosed = count RC_rows;
 };
 bcombat_danger_max_distance = _savedDanger;
 [RC_liveUnits+RC_scenery] call BCT_cleanup;

@@ -92,6 +92,23 @@ class Outcome(unittest.TestCase):
             samples[8] = change
             self.assertEqual(kept(samples,[0,0,0]),(.7,None))
 
+    def test_late_events(self):
+        from read_street import validate
+        meta = {"world":"Altis", "params":["detail","street",60,1],
+                "design":["Altis",True,False,assignments("street",1,ARMS[:4])]}
+        data = [["field",1,0,0,False,False]]
+        for site,arm,_ in meta["design"][3]:
+            for i in range(9):
+                actor = site*10+i
+                data.append(["spawn",actor,site,arm if i<6 else "A",[],0,False])
+                if i<6:
+                    data.extend(["live",actor,t,t/4,True,*([0]*10),True] for t in range(240))
+        data.append(["fieldEnd",61.01,240,0])
+        late = ["fired",0,61.1,False]
+        validate(meta,data+[["postField",0,late]])
+        self.assertRaises(ValueError,validate,meta,data+[late])
+        self.assertRaises(ValueError,validate,meta,data[:-1]+[late,data[-1]])
+
     def test_street_cutoff(self):
         from read_street import decisions
         meta = {"design":["Altis",True,True,[[0,"G",0]]],"params":["detail","street",60,1],"run":"check"}

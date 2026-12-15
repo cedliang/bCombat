@@ -24,7 +24,12 @@ def validate(meta, data):
                 require(wall[0]=="Land_CncWall4_F" and dist(wall[1][:2],[5.196152*x,y])<.04 and
                         abs(wall[2] - (120 if x>0 else 240))<.05,"lot wall placement")
     _,zero,start,early,shadow,damage = one(data,"field")
-    _,end,n,shots = one(data,"fieldEnd")
+    stop = one(data,"fieldEnd")
+    _,end,n,shots = stop
+    cut = data.index(stop)
+    require(all(s[0]!="postField" for s in data[:cut]) and all(s[0]=="postField" and len(s)==3 and
+            s[1]==s[2][1] and s[2][0] not in ("field","live","fieldEnd") for s in data[cut+1:]),
+            "field close boundary")
     require(shadow == meta["design"][2] and damage == scene.endswith("Damage") and start <= zero, "wrong live control")
     require(n==240 and 60 <= end-zero < 61 and sum(r[0]=="fired" for r in data)==shots, "clock or shot count")
     for site,arm,group in design:
