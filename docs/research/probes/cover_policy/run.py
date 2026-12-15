@@ -27,6 +27,7 @@ PINS = {
     "D2": "a29be1b6c830ec857252339c4f9c82b819d5ca27",
     "H": "aae1349daa97f423d728b252fe33cd8953c28bc5",
     "G": "35692fb88122ad06fffc8d32193ba17cfc0bf6da",
+    "G4": "feb66bd5adf1df8a2523b197df8e5eb1c401b8fa",
     "G3": "c858b1a3730b3e4d9b7cb232e7672fe53df7ba5d",
     "G2": "c095cd53ee2eb6b53c65d8ba5882d97d69af1eab",
     "E": "0f8765f3c8c1c90030f9781bdcaecf59165c81f8",
