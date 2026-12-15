@@ -26,7 +26,8 @@ python3 -B "$P/signals.py" "$T/tables"
 python3 -B "$P/renewals.py" "$T/tables"
 python3 -B "$P/ledger.py" "$D" "$T/tables"
 python3 -B "$P/exports.py" "$D" "$T/collections"
-python3 -B "$P/qualification.py" "$D" "$T/tables" --require F play_fast --require FG track_confirm
+python3 -B "$P/qualification.py" "$D" "$T/tables" --require F play_fast --require Pair pair_checked --require Turn2 turn_order
+python3 -B "$P/lanes.py" "$D" "$T/tables"
 python3 -B "$P/review.py" "$T/comparisons" "$D"/prior/runs/ab1-* "$D"/runs/ab1-*
 python3 -B "$P/traces.py" "$T/tables/members.csv" "$T/paths" "$D"/prior/runs/ab1-* "$D"/runs/ab1-*
 ```
@@ -39,7 +40,7 @@ python3 -B "$P/traces.py" "$T/tables/members.csv" "$T/paths" "$D"/prior/runs/ab1
 
 [rebuild.py](rebuild.py) exports tracked sources, builds without the A/B cache and compares the mounted mod and PBO hashes separately with [the pins](pins.json). It reconstructs each full mission tree and server configuration. It then parses the harness's uncompressed PBO layout and verifies the bytes and injected manifests for every assigned shard. [audit.py](audit.py) verifies the harness manifest, exact Arma/CBA versions, run health, expected scenarios, repetitions, worker results, trials, raw CSV against worker emissions and contiguous actor journals. [check.py](check.py) re-derives the release totals and checks for rejection of damaged or missing data using copies.
 
-[play.py](play.py) builds the unsigned local playtest copies from Git and verifies the entire extracted mod against the measured bytes. Recreate them with `python3 -B "$P/play.py" "$T/builds" B F FG A`. Load one at a time with the same CBA build. These are private evaluation copies.
+[play.py](play.py) builds the unsigned local playtest copies from Git and verifies the entire extracted mod against the measured bytes. Recreate them with `python3 -B "$P/play.py" "$T/builds" B Pair Turn2 A CEH`. Load one at a time with the same CBA build. These are private evaluation copies.
 
 ## Single-player observation
 
@@ -68,6 +69,8 @@ Use [record.py](record.py) for a complete new archive. It starts the launcher, r
 [stock.py](stock.py) keeps the original four-file launch comparison and control under `launch/` distinct from fresh measurements. The older package revisions are identified by the actual addon PBO. The script checks the historical counts and reports actual `walk` or `hop` calls beside the owner-log starts. A logged movement can disappear before a stride. The shelter test scores the original actor against its assigned point or route. Its partner gain fields do not establish whole-group success.
 
 ## Regression evidence
+
+[lanes.py](lanes.py) parses the 36 recorded actor and untreated-twin pairs in each waypoint test. The early cleanup column can be false on an active detour. The separate `clean` column is the result at the end. The machine column is the engine's client owner ID. Read `qualification.csv` for the actual assertions, including the required animation and travel method. `handover.csv` preserves the four- and five-second checkpoints for group transfer alongside the actual duration. Watcher cleanup itself must already have taken place with the unit.
 
 [qualification.py](qualification.py) splits the original RPTs by repeat and worker, checks the assigned tests, run totals and script diagnostics, and compares each requested final suite to the registrations at that exact commit. Its rows retain the unsuccessful runs. An empty checkout field means that early console did not print the revision. The older `baseline/hops` console shows a documentation checkout, the clean runtime comparison and the actual addon digest. `checks/hop_diagnostic.patch` is an additional, temporary test observer on the two diagnostic revisions. It records the first scheduled return from hop startup, including the age and displacement of the original plan when the caller resumed. These are return-time observations. The refusal reason itself comes from the actual engine-side addon. The original movement and stride assertions remain in force.
 

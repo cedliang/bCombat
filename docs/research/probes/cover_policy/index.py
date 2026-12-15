@@ -11,6 +11,8 @@ from traces import page
 import run
 
 DESCRIPTIONS = {
+    "lanes": "Original waypoint assertions, actors and untreated twins",
+    "handover": "Measured group ownership changes and early checkpoints",
     "renewals": "Order veto, new comparison, work, travel and outcome by edit",
     "transfers": "Every HC recipient and mission obligation",
     "signals": "Peer relationship at actual group callbacks",

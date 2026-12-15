@@ -91,8 +91,9 @@ def qualify(d, rows, arm, folder):
     required = {"test_hc_cover_launch", "test_cover_launch_waypoints", "test_cover_peer", "test_cover_followers"}
     if "test_cover_replan" in expected:
         required.add("test_cover_replan")
+    totals = Counter(r["label"] for r in mine)
     labels = Counter(r["label"] for r in mine if r["healthy"] and required.issubset(r["passTests"].split()))
-    check(any(n == 10 for n in labels.values()), arm, "ten independent complete focused repeats", labels)
+    check(any(n == totals[tag] == 10 for tag, n in labels.items()), arm, "ten complete focused repeats", labels, totals)
     print(arm, sha, len(expected), "registered tests passed, HC and ten complete repeats verified")
 
 
