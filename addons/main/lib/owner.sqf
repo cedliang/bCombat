@@ -39,6 +39,7 @@
 // trigger is what started the activity: "incoming fire", "hit", "request" (react_cover), "halt" (the halt posture)
 // or "direct" (task_set called without one), or "sound" for a scout. outcome is the command bCombat issued, or "none". The cover phases:
 //   requested  task_set accepted a cover move. reason: distance and cover kind
+//   deferred, withdrawn, reconsidered     a changed objective can permit one new comparison
 //   waiting    existing independent starts may issue first, for at most 0.25 s
 //   moving     the doMove is issued and the movement order claimed
 //   abandoned  the move ended before arrival. reason: what ended it. If another order took over, the claim is
@@ -264,6 +265,10 @@ bcombat_fnc_owner_on_command_changed = {
 	params ["_grp", ["_command", ""]];
 
 	{
+		if (local _x && { (_x getVariable ["bcombat_cover_replan", []]) param [5, false] }) then {
+			_x setVariable ["bcombat_cover_replan", nil];
+			[_x, "cover", "withdrawn", "none", "command change after replan"] call bcombat_fnc_owner_log;
+		};
 		if (local _x && { !isNil { _x getVariable "bcombat_cover_retry" } } && { !([_x] call bcombat_fnc_in_engine_attack) }) then {
 			_x setVariable ["bcombat_cover_retry", nil];
 		};

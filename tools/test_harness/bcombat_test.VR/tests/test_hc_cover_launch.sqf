@@ -9,11 +9,12 @@ BCT_routeReply = nil;
 	private _count = call compile preprocessFileLineNumbers "tests\test_cover_launch_waypoints.sqf";
 	call compile preprocessFileLineNumbers "tests\test_cover_peer.sqf";
 	call compile preprocessFileLineNumbers "tests\test_cover_followers.sqf";
+	call compile preprocessFileLineNumbers "tests\test_cover_replan.sqf";
 	BCT_routeReply = [clientOwner, _count, BCT_currentFailures];
 	publicVariableServer "BCT_routeReply";
 }] remoteExec ["spawn", owner HC1];
 [[{ !isNil "BCT_routeReply" }, 90, 0.2] call BCT_waitUntil, "HC returned waypoint results"] call BCT_assertTrue;
 if (!isNil "BCT_routeReply") then {
-	[BCT_routeReply, [owner HC1, 36, []], "HC owned and passed waypoint and paired departures"] call BCT_assertEqual;
+	[BCT_routeReply, [owner HC1, 36, []], "HC owned and passed waypoint, paired and reconsidered departures"] call BCT_assertEqual;
 };
 BCT_routeReply = nil;
