@@ -21,9 +21,10 @@ PINS = {
     "B": BASE,
     "C": "9706c7f28e2acefd0b2967949b7cf57dc0d4f056",
     "D": "5b0e2b62c7c2eeb7b718d1a5371d31f15f8d9c73",
+    "G": "35692fb88122ad06fffc8d32193ba17cfc0bf6da",
     "E": "0f8765f3c8c1c90030f9781bdcaecf59165c81f8",
 }
-PANELS = {"stock", "return"}
+PANELS = {"stock", "return", "policy"}
 
 
 def historical(name):
@@ -49,6 +50,10 @@ def wire(panel, mission):
             (dest / file).write_bytes(historical(file))
         if runner.artifacts.tree_digest(mission) != RETURN:
             raise ValueError("return fixture differs from the historical mission")
+    elif panel == "policy":
+        (dest / "return_watch.sqf").write_bytes(historical("return_watch.sqf"))
+        for file in ("bench_policy.sqf", "policy_watch.sqf", "policy_field.sqf"):
+            shutil.copyfile(HERE / file, dest / file)
     else:
         raise ValueError(panel)
 
