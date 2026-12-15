@@ -1,0 +1,5 @@
+# Preserve the original bytes covered by run and collection digests.
+rows.csv -text whitespace=cr-at-eol
+report.md -text
+plan.json -text
+manifest.json -text

@@ -68,8 +68,8 @@ class Benchmarks(unittest.TestCase):
             f"{status}\n\n## {bench}\n\n{table}", encoding="utf-8")
         return path
 
-    def cli(self, *args, expected=0):
-        process = subprocess.run([sys.executable, "-B", str(TOOL), *map(str, args)], cwd=self.root,
+    def cli(self, *args, expected=0, tool=TOOL):
+        process = subprocess.run([sys.executable, "-B", str(tool), *map(str, args)], cwd=self.root,
                                  capture_output=True, text=True, encoding="utf-8", timeout=15)
         self.assertEqual(process.returncode, expected, process.stdout + process.stderr)
         self.assertNotIn("Traceback", process.stderr)
@@ -201,6 +201,97 @@ class Benchmarks(unittest.TestCase):
         self.assertEqual(manifest.tree_digest(original), manifest.tree_digest(copy))
         (copy / "extra.pbo").write_bytes(b"extra")
         self.assertNotEqual(manifest.tree_digest(original), manifest.tree_digest(copy))
+
+    def archive(self, *args, expected=0, name="example"):
+        tools = self.root / "portable" / "tools"
+        self.archive_root = tools.parent / "docs" / "benchmarks"
+        if not tools.exists():
+            tools.mkdir(parents=True)
+            for script in ("archive_benchmarks.py", "analyze_benchmarks.py"):
+                shutil.copyfile(TOOL.with_name(script), tools / script)
+            shutil.copytree(TOOL.with_name("benchmark_analysis"), tools / "benchmark_analysis",
+                            ignore=shutil.ignore_patterns("__pycache__"))
+        return self.cli(name, *args, "--purpose", "Review the trial", "--reference", "release-1",
+                        expected=expected, tool=tools / "archive_benchmarks.py")
+
+    def test_portable_round_trip(self):
+        ab = self.seal(self.fixture("ab1-forward", [[1]], [[2]]))
+        aa = self.seal(self.fixture("ab1-noise", [[1]], [[1]]), revisions=("a" * 40, "a" * 40))
+        for extra in ("base-s1.log", "bench-1.VR.pbo", "analysis.md"):
+            (ab / extra).write_text("never copy")
+        self.analyse(ab, "--noise", aa)
+        self.archive(ab, "--noise", aa)
+        folder = self.archive_root / "example"
+        index = json.loads((folder / "index.json").read_text())
+        self.assertEqual([r["role"] for r in index["runs"]], ["A/B", "A/A"])
+        self.assertEqual(index["purpose"], "Review the trial")
+        self.assertEqual(index["reference"], "release-1")
+        self.assertNotIn(str(self.root), json.dumps(index))
+        for path in (ab, aa):
+            items = {item.name for item in (folder / path.name).iterdir()}
+            self.assertEqual(items, {*manifest.INPUTS, manifest.MANIFEST})
+            for name in items:
+                self.assertEqual((path / name).read_bytes(), (folder / path.name / name).read_bytes())
+            shutil.rmtree(path)
+        moved = folder.rename(self.root / "elsewhere")
+        self.cli(moved / ab.name, "--noise", moved / aa.name, "--json", self.export, "--report", self.md,
+                 tool=self.root / "portable/tools/analyze_benchmarks.py")
+        self.assertEqual(self.report, self.md.read_text())
+        self.assertEqual(self.data, json.loads(self.export.read_text()))
+
+    def test_archive_refuses_partial_overwrite_and_symlinks(self):
+        ab = self.seal(self.fixture("ab1-good", [[1]], [[2]]))
+        bad = self.seal(self.fixture("ab1-bad", [[1]], [[3]]))
+        (bad / "rows.csv").write_text("corrupted")
+        self.assertIn("SHA-256", self.archive(ab, bad, "--failed-reason", "inspect", expected=2))
+        self.assertFalse(self.archive_root.exists())
+        self.assertIn("invalid archive", self.archive(ab, name="../escape", expected=2))
+        self.assertIn("duplicate", self.archive(ab, ab, expected=2))
+        self.assertIn("non-empty", self.archive(ab, "--purpose", "   ", expected=2))
+        self.archive(ab)
+        index = self.archive_root / "example" / "index.json"
+        before = index.read_bytes()
+        self.assertIn("already exists", self.archive(ab, expected=2))
+        self.assertEqual(index.read_bytes(), before)
+        (ab / "rows.csv").unlink()
+        (ab / "rows.csv").symlink_to(bad / "rows.csv")
+        self.assertIn("regular file", self.archive(ab, name="another", expected=2))
+        self.assertEqual(list(self.archive_root.iterdir()), [index.parent])
+
+    def test_archive_exception_requires_complete_failed_evidence(self):
+        bad = self.fixture("failed", [[1]], [[2]], problem="base-s1: fixture failed")
+        self.assertIn("allow-legacy", self.archive(bad, expected=2))
+        self.assertIn("failed-reason", self.archive(bad, "--allow-legacy", expected=2))
+        args = ("--allow-legacy", "--failed-reason", "document failure")
+        self.archive(bad, *args)
+        index = json.loads((self.archive_root / "example/index.json").read_text())
+        self.assertTrue(index["runs"][0]["excluded"])
+        self.assertIn("legacy", index["runs"][0]["provenance"])
+        self.assertIn("EXCLUDED", self.cli(self.archive_root / "example" / "failed"))
+        (bad / "rows.csv").write_text((bad / "rows.csv").read_text().replace(",2\n", ",9\n"))
+        self.assertIn("inconsistent", self.archive(bad, *args, expected=2, name="mixed"))
+
+    def test_archive_requires_related_references(self):
+        ab = self.seal(self.fixture("ab", [[1]], [[2]]))
+        aa = self.seal(self.fixture("aa", [[2]], [[2]], scenario="far"), revisions=("a" * 40, "a" * 40))
+        self.assertIn("no scenario", self.archive(ab, "--noise", aa, expected=2))
+        other = self.seal(self.fixture("other", [[1]], [[3]]))
+        self.assertIn("must be A/A", self.archive(ab, "--noise", other, expected=2))
+        self.assertIn("without failed", self.archive(ab, "--failed-reason", "why", expected=2))
+
+    def test_archive_copy_error_leaves_no_partial_selection(self):
+        ab = self.seal(self.fixture("ab", [[1]], [[2]]))
+        self.archive(ab, name="first")
+        tools = self.root / "portable/tools"
+        wrapper = tools / "copy_error.py"
+        wrapper.write_text(
+            "import archive_benchmarks as archive\n"
+            "from unittest.mock import patch\n"
+            "with patch('shutil.copyfile', side_effect=OSError('simulated copy error')):\n"
+            "    raise SystemExit(archive.main())\n")
+        error = self.cli("second", ab, "--purpose", "test", "--reference", "v1", tool=wrapper, expected=2)
+        self.assertIn("simulated copy error", error)
+        self.assertEqual([p.name for p in self.archive_root.iterdir()], ["first"])
 
     def analyse(self, *args):
         self.output = self.cli(*args, "--report", self.md, "--json", self.export)
