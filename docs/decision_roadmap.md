@@ -2,7 +2,7 @@
 
 **Active roadmap · 15 December 2026 · [v1.26](../changelog.txt) · P2 merged in `be6872d`**
 
-**Next, protect late orders at [cover launch](#cover-launch).** Then run the [P3 contact experiment](#p3). A separate investigation can measure [reachable cover](#reachable-cover) on the released build in parallel. Integrate any resulting decision changes in sequence before revisiting [Halt Cover](#p4).
+**Next, playtest [cover launch](#cover-launch).** After acceptance and merge, run the [P3 contact experiment](#p3) on the new master. A separate investigation can measure [reachable cover](#reachable-cover) on the released build in parallel. Integrate any resulting decision changes in sequence before revisiting [Halt Cover](#p4).
 
 The maintainer playtested and approved both the combined smoke and Direct Cover Hops work and the later perception and movement changes. Preserve the soldier's ability to act promptly, remain protected when that is useful and follow a changed mission route. A pause alone is a poor measure of failure.
 
@@ -10,7 +10,7 @@ The maintainer playtested and approved both the combined smoke and Direct Cover 
 | --- | --- | --- |
 | [P1](#p1) | Smoke, move now or carry on | Released in v1.26 |
 | [P2](#p2) | What evidence still justifies action after contact changes | Released in v1.26 |
-| [Cover launch](#cover-launch) | Does the soldier still have permission to start moving? | Next · bounded order fix |
+| [Cover launch](#cover-launch) | Does the soldier still have permission to start moving? | Awaiting playtest · [implementation and checks](plans/cover_launch_integrity.md) |
 | [P3](#p3) | Which contact offers a useful response | Planned · test real overlaps first |
 | [Reachable cover](#reachable-cover) | Which route can deliver the promised protection? | Proposed · repeat on v1.26 |
 | [P4](#p4) | What to do during a halt or lull | Recheck after contact and cover work |
@@ -98,9 +98,9 @@ The [first-contact confirmation](research/cover_freeze.md#confirmation-on-the-pl
 
 ### Cover launch
 
-**Protect orders issued after validation and before the first movement command.** In the [captured scheduling gap](plans/perceived_evidence/movement.md#a-real-order-can-also-arrive-too-late-for-the-first-check), ordinary travel overwrote 10/10 Moves and 2/2 Stops. Hops physically reached the old area in 19/19 and 6/6 cases respectively. These are conditional reproductions. They say little about frequency.
+**Yield to a new order before the first step.** A mission Move or Stop could arrive while a soldier checked the route to cover. Even a soldier who eventually followed the order could start a hop the wrong way. The [cover task](../addons/main/lib/task.sqf) now puts the final permission check and movement claim in the same uninterrupted step as the first command, including a walk after a refused hop. Cover selection and later travel stay unchanged.
 
-Reproduce on v1.26 and extend `test_cover_launch`. In [the cover task](../addons/main/lib/task.sqf), revalidate task identity, local ownership, permissions, Stop and superseding orders at first issue for both native travel and a hop. Close the scheduling gap through issue. On veto unwind only this task's claims and leave the new command intact. Check actual movement, reservations, posture and return to the changed route. Include a normal launch, locks, cancellation and transfer to HC. Preserve braking and later leg behaviour.
+In play, issue a Move or Stop as a soldier breaks for cover. Watch the first few metres, then check that an uninterrupted soldier still moves promptly and returns to an edited route. The [original timing study](plans/perceived_evidence/movement.md#a-real-order-can-also-arrive-too-late-for-the-first-check) and [regression test](../tools/test_harness/bcombat_test.VR/tests/test_cover_launch.sqf) establish what happens when an order lands in the gap. Its frequency in play remains unknown.
 
 Keep the [pending follower problem](plans/perceived_evidence/movement.md#a-separate-loss-between-acceptance-and-travel) separate. A leader's departure can change a follower's plan and veto a valid launch. Retain the veto. Test a bounded wait independently only if ordinary play warrants the delay. This also differs from [a Move hidden under ATTACK during release](plans/perceived_evidence/release.md#attack-can-hide-a-later-order). Neither a blanket wait nor replaying a saved point is safe there.
 
