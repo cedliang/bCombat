@@ -1,6 +1,14 @@
 # What can we see during a movement pause?
 
-15 December 2026 · Reviewed the WSL thread, report text and individual traces. The investigator stacked `codex/animation_queue_research` at `534dd93`, `codex/formation_path_investigation` at `b695a58` and `codex/cover_path_handover` at `cb4c472`. Probe commits are `37d285c`, `a9a7913` and `7dd31c3`. Preserve the corresponding ignored directories under `tmp/` on WSL. Review the entire stack from `8098148` before integration. This does not delay the launch review.
+15 December 2026 · The investigator stacked `codex/animation_queue_research` at `534dd93`, `codex/formation_path_investigation` at `b695a58` and `codex/cover_path_handover` at `cb4c472`. Probe commits are `37d285c`, `a9a7913` and `7dd31c3`. This does not delay the launch review.
+
+## Integration review
+
+Verified `origin/codex/cover_path_handover` at `cb4c472` against `master` and `origin/master` at `8098148`. All six commits are confined to 21 research files. A fast-forward retains the two intermediate revisions used by the replay commands. Preserve ancestry if master advances. A trial merge with `codex/attack_launch_research` at `2064a0e` conflicted only in `docs/research/README.md`. Retain the ATTACK entry and all three new rows.
+
+Verified the transfer against the sender's digest and all four manifests. The main checkout's ignored `tmp/cover_research_cb4c472/` contains the complete evidence and `HANDOFF.md`. Offline reconstruction matched 22 mission overlays, 11 CSVs, 103 JSONL traces, three SVGs and the calibration text. The PBO rebuilt from `7ac4152` matched the three archived copies. Build and harness self-test passed. Run the 56 historical reader tests in the prescribed `5354485` checkout. All passed there. Four version guards reject both the unmodified master and the delivery when run directly. No new server or gameplay trials.
+
+Recommend integration with a separate correction, pending joint approval. The tested proposal is in `tmp/cover_review_cb4c472/proposed.patch` beside the evidence. It counts recorded events through the observation window instead of subtracting samples, changing just `afterReleaseShots` for original rotation 2 arm 6 from five to six. It also prevents the charts labelling three pairs as six or assuming a stop or hold. The original evidence remains unchanged. Neither issue affects the conclusions.
 
 The [existing trace](../research/cover_freeze.md#a-trace-that-matches-the-complaint) shows a soldier stationary for nearly five seconds with a live plan and `BUSY`. We can read and vary the [Formation graph](../research/cover_freeze.md#how-much-does-the-native-formation-state-machine-explain). Removing a visible pause still left all 12 moves timing out in one treatment. Keep physical progress and arrival in every comparison.
 
