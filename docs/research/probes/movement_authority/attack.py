@@ -115,7 +115,9 @@ def travel(m):
         first = issued[0] if issued else None
         finished = next((x for x in owner if x[2] in ("holding", "arrived", "abandoned")), None)
         require(not admitted or any(x[2] == "requested" for x in owner), "admission log")
-        end = finished[0] if finished else t + 18.1
+        if finished and finished[0] > t + 21:
+            finished = None
+        end = finished[0] if finished else t + 21
         rows = [x for x in m.samples[k] if x[0] == "frame"]
         if m.light:
             require(all(local for i, _, _, local, _ in m.by["position"] if i == k), "lost owner")
@@ -138,7 +140,7 @@ def travel(m):
         active_rows = [r for r in rows if r[1] <= end]
         events = [e for e in m.commands(k) if e[1] <= end]
         away = 0
-        # Longest loss while continuously reporting the requested point at observer cadence.
+        # Largest loss while continuously reporting the requested point at observer cadence.
         minimum = math.inf
         for row in active_rows:
             state = row[3]
@@ -155,6 +157,8 @@ def travel(m):
                    immediateMatch=dist(post[0][4][0],goal)<0.1 if post else "-",
                    retries=sum(x[5]=="given again" for x in issued), commands=len(events) if not m.light else "-",
                    attackOnly=all(x[3][0] in ATTACK for x in active_rows) if active_rows else "-",
+                   arrival=bool(finished and finished[2] in ("holding", "arrived")),
+                   lost5=loss >= 5, matched5=away >= 5 if rows else "-",
                    outcome=finished[2] if finished else "unresolved", reason=finished[5] if finished else "-",
                    duration=round(end-t,2), closest=round(best,2), visit=best<=2.2, loss=round(loss,2),
                    afterApproach=pull>=5, matchedLoss=round(away,2) if rows else "-",
@@ -179,5 +183,5 @@ def attack_summary(case, rows):
     for key, sub in [*groups.items(),("total", rows)]:
         delays = [x["delay"] for x in sub if x["launched"]]
         print(key, sum(r["accepted"] for r in sub),len(delays),sum(r["outcome"] in ("holding","arrived") for r in sub),
-              sum(r["visit"] for r in sub),sum(r["visit21"] for r in sub),sum(r["loss"]>=5 for r in sub),
+              sum(r["visit"] for r in sub),sum(r["visit21"] for r in sub),sum(r["lost5"] for r in sub),
               sum(r["afterApproach"] for r in sub),median(delays) if delays else "-")
