@@ -7,7 +7,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from records import expected_engine, parse_rpt_log, verify_engine
 
-HC_CASES = {"prior", "objectives", "grace", "recheck", "forward"}
+HC_CASES = {"prior", "objectives", "grace", "recheck", "forward", "alignment"}
 BASE = "9ad144b48a22e056dc0c54e07a79a71dbecd2601"
 BUILDS = {"native": None, "base": BASE, "guard": "23b407c0533b89c8ca6e15c3facfe11c5a8486ce"}
 

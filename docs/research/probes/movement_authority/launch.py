@@ -29,6 +29,7 @@ SCENES = {
     "objectives": ("common",),
     "recheck": ("common",),
     "dispatch": ("common",),
+    "alignment": ("common",),
     "forward": ("common",),
     "grace": ("common",),
     "unwrapped": ("common", "offer"),
@@ -52,13 +53,16 @@ def overlays(params):
     if case in {"peers", "remote"}:
         files[case + ".sqf"] = (HERE / "transport.sqf").read_bytes() + b"\n" + files[case + ".sqf"]
         files["node.sqf"] = (HERE.parent / "events/node.sqf").read_bytes()
-    if case == "dispatch":
+    if case in {"dispatch", "alignment"}:
         # Reuse the exact setup and disposable judge tested on walks and hops.
         source = (HERE / "recheck.sqf").read_bytes()
         boundary = b"private _lanes = [];"
         if source.count(boundary) != 1:
             raise ValueError("Unexpected judge preamble")
-        files["dispatch.sqf"] = source.split(boundary)[0] + files["dispatch.sqf"]
+        preamble = source.split(boundary)[0]
+        if case == "alignment":
+            preamble = preamble.replace(b'call compile preprocessFileLineNumbers "branch.sqf";', b"")
+        files[case + ".sqf"] = preamble + files[case + ".sqf"]
     if case in {"boundary", "masked", "objectives", "recheck", "dispatch"}:
         helper = "tools/test_harness/bcombat_test.VR/tests/cover_launch_helpers.sqf"
         files["branch.sqf"] = harness._git("show", BUILDS["guard"] + ":" + helper).encode()
@@ -158,8 +162,8 @@ def main():
         parser.error("HC owner replay available for " + ", ".join(sorted(HC_CASES)))
     if "forward" in args.scenes and not all(i % 4 in (2,3) for i in range(args.start,args.start+args.repeat)):
         parser.error("Use --start 2 --repeat 2 for the forward 8 m challenge")
-    if set(args.scenes) & {"recheck", "forward", "dispatch"} and set(args.arms) != {"guard"}:
-        parser.error("recheck, forward and dispatch use the guard only")
+    if set(args.scenes) & {"recheck", "forward", "dispatch", "alignment"} and set(args.arms) != {"guard"}:
+        parser.error("recheck, forward, dispatch and alignment use the guard only")
     if "lend" in args.scenes and set(args.arms) != {"native"}:
         parser.error("Use the native arm alone for lend")
     if args.light and not set(args.scenes) <= {"march", "still"}:

@@ -346,6 +346,25 @@ def grace(m):
                    final=end[0], west=match(end,west), displacement=round(dist(end[18],z["before"][2][18]),2))
 
 
+def compared(pairs):
+    # Index by history and treatment within one mission. The subject can have the
+    # expected goal while the remaining formation has a different parent.
+    for (name, _), row in pairs.items():
+        ref, shadow, veto = (pairs[name, mode] for mode in ("control", "shadow", "veto"))
+        equal = row["observed"] == ref["observed"] != "unknown"
+        joint = shadow["passed"] and veto["passed"] and shadow["flag"] == veto["flag"]
+        yield dict(**row, control=ref["observed"], equal=equal,
+                   withRoster=equal and row["roster"] == ref["roster"], joint=joint)
+
+
+def print_joint(rows):
+    # An earlier failure in one arm cannot be credited to the extra check.
+    for mode in ("shadow", "veto"):
+        matched = [r for r in rows if r["mode"] == mode and r["joint"]]
+        print(mode, "both passed, same flag", len(matched),
+              "flag/start/match/with roster", counts(matched, "flag", "started", "equal", "withRoster"))
+
+
 def recheck(m):
     results, judges = m.unique("result"), m.unique("judge")
     cases = {"turn","advance","solo","isolated","acting","team","align","private",
@@ -396,13 +415,11 @@ def recheck(m):
                                release=" ".join(x[4] for x in logs if x[2]=="released"),
                                claim=claim, task=task, hop=hop, stance=stance, peak=round(peak,2),
                                dx=round(dx,2), dy=round(dy,2), observed=observed, roster=z["end"][4])
-    for (name,arm),r in pairs.items():
-        ref = pairs[name,"control"]
-        equal = r["observed"] == ref["observed"] != "unknown"
-        yield dict(**r, control=ref["observed"], equal=equal, withRoster=equal and r["roster"]==ref["roster"])
+    yield from compared(pairs)
 
 
 def recheck_summary(rows):
+    print_joint(rows)
     for path in sorted({r["path"] for r in rows}):
         for mode in ("shadow","veto"):
             sub = [r for r in rows if r["mode"]==mode and r["path"]==path]
@@ -433,6 +450,12 @@ def unwrapped(m):
         start,frame = z["pre"][:2]
         require(dist(objective,point if action=="steady" else west)<0.1 and
                 dist(z["later"][3][3],objective)<0.1 and f>=frame, "first edit")
+        if action in ("control", "steady", "next"):
+            require(f-frame == 1, "expected next frame")
+        elif action == "now":
+            require(f == frame, "expected submission frame")
+        elif action == "late":
+            require(0.99 <= t-start < 1.25, "expected about one second")
         logs=[x for x, in m.owners[k] if x[1]=="cover"]
         if action=="control":
             require(not ok and actor not in submits and not logs, "control changed")
@@ -539,6 +562,91 @@ def dispatch_summary(rows):
               counts(sub, "stamp0", "reserved0", "clean1", "search1", "search9", "search10.3", "search11.3"))
 
 
+def alignment(m):
+    results, judges, edits = (m.unique(k) for k in ("result", "judge", "edit"))
+    cases = {"early", "turn", "type", "gone", "index", "radius", "private", "align", "team",
+             "sameTeam", "late", "steady"}
+    roles = {"control", "shadow", "veto"}
+    require(m.arm == "guard" and len(m.inputs) == 3*len(cases) and
+            m.inputs.keys() == results.keys() == edits.keys() and
+            {(v[0], v[1]) for v in m.inputs.values()} == {(name, r) for name in cases for r in roles} and
+            judges.keys() <= {k for k, v in m.inputs.items() if v[1] != "control"}, "alignment panel")
+    pairs = {}
+    for k, (name, arm, goal, east, turn, spot, search, decision, basis) in m.inputs.items():
+        claim, task, hop, stance = results[k]
+        offer = arm != "control"
+        z = m.marks(k, "pre", "later", "end")
+        time, f, state, wp, _ = z["pre"]
+        when, frame, held, last, edit = edits[k]
+        offset = frame - f
+        require(search=="ready" and (decision=="move" if offer else decision=="") and match(state,goal) and
+                state[8:10]==[0,0] and dist(wp[3],east if name=="align" else goal)<0.1 and
+                abs(dist(state[18],spot)-19)<0.04 and z["end"][0]-z["later"][0]>17.9 and
+                dist(z["end"][3][3],turn)<0.1 and basis and dist(basis[0], goal)<0.1,
+                f"{k}: submission or second turn")
+        if name == "late":
+            require(0.99 <= when-time < 1.25, "late turn")
+        else:
+            require(offset == (0 if name == "early" else 1), f"{k}: edit timing")
+        reference = edit if name == "early" else wp
+        require(basis[1] == [reference[0], reference[2], reference[3][:2], reference[4]] and
+                basis[2] == (dist(reference[3],goal)<0.1), "admission alignment")
+        expect = list(wp[:5])
+        if name in {"turn","early","late","private","team"}:
+            expect[3] = east
+        elif name == "align":
+            expect[3] = goal
+        elif name == "radius":
+            expect[4] = 17
+        elif name == "type":
+            expect[2] = "SAD"
+        elif name == "index":
+            expect[0] += 1
+        elif name == "gone":
+            expect = [1, 1, "", [], 0]
+        require(edit[:5] == expect, f"{name}: unintended edit {edit}")
+        logs = [x for x, in m.owners[k] if x[1]=="cover"]
+        started = any(x[2]=="moving" for x in logs)
+        abandoned = " ".join(x[5] for x in logs if x[2]=="abandoned")
+        passed = flag = False
+        check = "-"
+        if k in judges:
+            t, at, suspend, passed, old, new, flag, enabled = judges[k]
+            check = at-frame
+            require(not suspend and at>=f and enabled==(arm=="veto") and old==basis, "judge")
+            require(flag == bool(new and old[0] == new[0] and old[2] != new[2]), "alignment verdict")
+        if offer:
+            require(any(x[2]=="requested" for x in logs), "unlogged dispatch")
+            if not passed or (flag and arm=="veto"):
+                require(not started and "new order before launch" in abandoned, "unexpected launch")
+        else:
+            require(not logs, "control intervention")
+        later, final = z["later"][2], z["end"][2]
+        dx, dy = (a-b for a,b in zip(final[18][:2], later[18][:2]))
+        outcome = ("route" if match(final,turn) and dx > 10 else
+                   "point" if match(final,goal) and dy > 10 else "unknown")
+        pairs[name,arm] = dict(key=k, action=name, mode=arm, aligned=basis[2], offset=offset,
+                               held=held, last=last[2] if last else "-", check=check,
+                               passed=passed, flag=flag, started=started, abandoned=abandoned,
+                               release=" ".join(x[4] for x in logs if x[2]=="released"),
+                               claim=claim, task=task, hop=hop, stance=stance,
+                               dx=round(dx,2), dy=round(dy,2), observed=outcome, roster=z["end"][4])
+    yield from compared(pairs)
+
+
+def alignment_summary(rows):
+    print_joint(rows)
+    for mode in ("shadow", "veto"):
+        sub = [r for r in rows if r["mode"]==mode]
+        print(mode, "n, final check, passed, flag, started, matched, with roster", len(sub),
+              sum(r["check"]!="-" for r in sub), *(sum(r[k] for r in sub)
+              for k in ("passed","flag","started","equal","withRoster")))
+        print("conditional on pass, flag and roster agreement", counts([r for r in sub if r["passed"]],
+                                                                     "flag","withRoster"))
+        print("misses",counts([r for r in sub if not r["withRoster"]],"action"))
+        print("timing, frames between edit and final check",counts(sub,"action","check"))
+
+
 def costs(m):
     keys = {"empty", "command", "dirty", "plan", "snapshot", "relationship", "roster", "wide"}
     seen = set()
@@ -582,7 +690,7 @@ def calibration(m):
 ANALYZE = {
     "inventory": inventory, "cost": costs, "orders": orders, "twins": twins,
     "restore": restore, "lend": lend, "boundary": boundary, "objectives": objectives,
-    "dispatch": dispatch, "unwrapped": unwrapped, "forward": recheck, "recheck": recheck, "grace": grace,
+    "alignment": alignment, "dispatch": dispatch, "unwrapped": unwrapped, "forward": recheck, "recheck": recheck, "grace": grace,
     "calibrate": calibration, "masked": masked, "veiled": veiled, "prior": hidden,
     "unwind": hidden, "hidden": hidden, "still": travel, "march": travel,
     "remote": replicas, "peers": paired,
@@ -592,6 +700,8 @@ ANALYZE = {
 def describe(case, rows):
     if case in ("hidden", "unwind", "prior", "march", "still"):
         return attack_summary(case, rows)
+    if case == "alignment":
+        return alignment_summary(rows)
     if case == "dispatch":
         return dispatch_summary(rows)
     if case == "unwrapped":
