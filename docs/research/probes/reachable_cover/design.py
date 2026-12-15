@@ -9,7 +9,7 @@ SHARED = ["addons", ".hemtt", "tools", *("docs/research/probes/" + name for name
           ("run.py", "records.py", "server.sqf", "cover_freeze"))]
 CONCRETE = "Land_CncWall4_F"
 STONE = "Land_Stone_8m_F"
-ARMS = ("A", "B", "C", "D")
+ARMS = ("A", "B", "C", "D", "E", "F", "H")
 PANELS = ("course", "concrete", "stone")
 
 

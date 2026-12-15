@@ -40,6 +40,26 @@ Apply to anchored reactive searches with a positive travel limit on eligible elo
 - **Cost.** Compare the complete solve with outer timers and count work in a separate instrumented arm. Inspect individual frames, repeated and first batches, especially simultaneous town decisions. Record load and avoid unrelated work for timing. Use wall ticks and independent callback starts, simulation time for gameplay. Treat sub-tick differences cautiously. Target ≤1 ms extra per fresh solve on typical tested geometry and ≤4 ms extra for four simultaneous fresh choices, with no systematic additional missed frame or >0.1 s delay in first response. Inspect tails and hard caps separately. These are incremental research budgets motivated by the [measured peaks](performance_profile.md#concentration-in-one-frame), not a guarantee of client performance.
 - **Stop** after a supported small correction, a repeatable bounded alternative, a counterexample showing the benefit is too narrow or expensive, or an identified measurement limit. Do not tune offsets indefinitely. Repeat decisive panels on the post-launch baseline before adoption.
 
+## The missing fourth arm
+
+Fixture `33a24bb` on both maps, Linux dedicated Arma 3 2.22.154089 Stable x64, CBA 3.20.0.261124, one server owner, no HC. The observer uses the historical clock and sweep, the v1.26 benchmark listener and a second observation at the actual owner transition. The independent repeat removes point diagnostics and inner timers, runs A through the untouched outdoor function, reverses lane assignment and launches Altis first. Six servers at a time for the first series, nine for the repeat. Compare outcomes within series. The repeat changes several aspects of observation and timing together.
+
+| Choice | VR + Altis sustained | Final at goal | Timeouts | Median exposed s | Median s to 0.4 m | Lighter repeat sustained / final |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| A | 5 + 3 = 8/72 | 11 | 61 | 13.91 | 2.13 | 13 / 16 |
+| B | 2 + 3 = 5/72 | 8 | 64 | 13.91 | 2.32 | 8 / 11 |
+| C | 25 + 25 = 50/72 | 52 | 19 | 4.42 | 1.83 | 54 / 55 |
+| D | 32 + 32 = 64/72 | 64 | 8 | 4.12 | 1.82 | 64 / 64 |
+
+- On every primary assignment the first comparison was incoming with a knowledge anchor. Cover won, was admitted and matched the first dispatch point. All 36 servers completed. D beat A on 34 and tied on two. It beat B on **all 36**, and again on all 36 lighter servers. D−C was less consistent, 10 better, 25 tied and one worse, then 9/24/3. The effect of the correction depends on what is available to replace the point.
+- B removed 78 bonuses. In all 78 the final segment met the contributing object's own **unexpanded** horizontal Geometry box and that same object screened the approach ray. A box is an approximation. B changed the selected point by over 0.15 m in 48/72 comparisons with A. It sent 68/72 to ordinary native travel. The eight-point adjustment alone did not help. Among A and its same-build control on one matched layout per mission, the repeat gained seven successes and lost one. The same check for D in the lighter repeat gained and lost none. Small differences between A and B cannot establish harm.
+- D's 64 successes were all completed turns to added points, 42 at index 4 and 22 at index 6, each 0.70 m beyond the end. All 48 closer layouts succeeded. At 8 m, 16/24 did. The other eight took native travel to the far screen and timed out. In 39 successes both +8 credits applied. The lighter repeat had one segment touching the barrier on A (Altis 10 site 7, native), no solid crossings and two C arrivals without screening at the owner entry. The main comparison had neither wall flag. No claim of whole-body safety.
+- The close source fired toward the original mark. Less return activity is a real trade-off in this fixture. A had 481 non-throw events across 44 responding soldiers, D 90 across eight. A soldier behind the wall has a different opportunity. Damage was off.
+
+### Next separation
+
+Keep D as the control. E admits every checked success without the extra credit. F omits the half-metre test. H limits combined credit to eight. Check the course and both angle panels. Compare these against a much cheaper prediction only after separating what is actually buying protection.
+
 ## Resume
 
 Design checkpoint `420a9e6`. HEMTT check, build and self-test passed. HC suite `593324d5` failed one suppression restoration test, then 5/5 focused and `58be0098` 67/67 passed unchanged. The host was idle after the maintainer restarted unrelated workloads. Single-server VR pilot, mirror and Altis calibration ran with the release PBO. Next run the 18 rotations per map with `python3 -B docs/research/probes/reachable_cover/launch.py OUT course --repeat 18 -j 6`, adding `--world Altis` on the second map. Evidence root in the primary checkout is `tmp/reachable_cover_research/`.

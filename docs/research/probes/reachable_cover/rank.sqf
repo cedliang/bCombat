@@ -1,7 +1,7 @@
 // Inserted before per-object reduction. Only reactive pools supply _rcArm.
 private _rcOriginal = count _candidatePoints;
 private _rcTurns = 0;
-private _rcExpand = _rcArm in ["C","D"];
+private _rcExpand = _rcArm in ["C","D","E","F","H"];
 private _rcEligible = _isElongated && { _hasAnchor && { _allowHard && { _maxTravel > 0 } } }
     && { _unitASL distance2D (getPosASL _obj) < 12 };
 if (_rcEligible && { _rcExpand }) then {
@@ -44,7 +44,7 @@ if (_rcEligible && { _class == "hard" && { _heightClass == "full" } }
     _rcWhy = _rcPlan get "why";
     _rcPlanMs = (diag_tickTime - _rcTick)*1000; // timer
     _rcLegs = count (_rcPlan getOrDefault ["path",[]]); // timer
-    if (_rcArm in ["B","D"] && { _rcIndex < 0 } && { _approachBonus > 0 }
+    if (_rcArm in ["B","D","E","F","H"] && { _rcIndex < 0 } && { _approachBonus > 0 }
         && { _rcWhy in ["obstacle","low obstacle"] }) then {
         _rcTick = diag_tickTime; // timer
         private _approach = _candASL vectorAdd (vectorNormalized (_unitASL vectorDiff _candASL));
@@ -60,9 +60,13 @@ if (_rcEligible && { _class == "hard" && { _heightClass == "full" } }
         private _short = _candASL vectorAdd ((vectorNormalized (_back vectorDiff _candASL)) vectorMultiply 0.50);
         _short set [2,getTerrainHeightASL _short];
         _rcShort = _short vectorDiff _candASL; // timer
-        if ([_short,0.60,_threatASL,_unit,_enemy,true] call bcombat_fnc_cover_destination_protected &&
-            { [_short,1.35,_threatASL,_unit,_enemy,true] call bcombat_fnc_cover_destination_protected }) then {
-            _rcChange = bcombat_cover_approach_bonus;
+        if (_rcArm == "F" || { [_short,0.60,_threatASL,_unit,_enemy,true] call bcombat_fnc_cover_destination_protected &&
+            { [_short,1.35,_threatASL,_unit,_enemy,true] call bcombat_fnc_cover_destination_protected } }) then {
+            _rcChange = switch (_rcArm) do {
+                case "E": { 0 };
+                case "H": { bcombat_cover_approach_bonus - _approachBonus };
+                default { bcombat_cover_approach_bonus };
+            };
             _rcKeep = true;
         } else { _rcWhy = "exposed short" };
         _rcMarginMs = (diag_tickTime - _rcTick)*1000; // timer

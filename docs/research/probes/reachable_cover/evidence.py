@@ -88,7 +88,7 @@ def validate_decisions(rows, arm, trace, hops):
             group = [r for r in points if r[3] == obj[3]]
             n, count, eligible = obj[8:]
             require([p[4] for p in group] == list(range(-n, count-n)), "enumeration")
-            require(count-n == (8 if eligible and arm in ("C","D") else 0), "submitted additions")
+            require(count-n == (8 if eligible and arm in ("C","D","E","F","H") else 0), "submitted additions")
             turns = 0
             for p in group:
                 if len(p) == 7:
@@ -96,19 +96,22 @@ def validate_decisions(rows, arm, trace, hops):
                             "rejection reason")
                     continue
                 _, _, _, _, idx, _, status, height, _, bonus, delta, why, bend, blocked, legs, short, *times = p
-                planned = eligible and height == "full" and (arm in ("C","D") or (arm == "B" and bonus > 0))
+                planned = eligible and height == "full" and (arm in ("C","D","E","F","H") or (arm == "B" and bonus > 0))
                 require((why != "unmeasured") == planned, "plan assignment")
                 require(bend == (planned and idx >= 4 and turns < 2), "corner allowance")
                 turns += bend
-                require(not blocked or (arm in ("B","D") and idx < 0 and bonus == 8 and
+                require(not blocked or (arm in ("B","D","E","F","H") and idx < 0 and bonus == 8 and
                         why in ("obstacle","low obstacle")), "invalid correction")
                 require(not planned or hops or why == "disabled", "disabled planner")
                 require(legs in (0,1,2) and (legs != 2 or bend) and (bool(legs) == (why in ("","exposed short"))),
                         "route evidence")
                 if short:
                     require(abs(dist(short[:2], [0,0])-0.5) < 0.03, "unexpected stopping margin")
-                require(delta == (-8 if blocked else 8 if why == "" and arm in ("C","D") else 0), "wrong credit")
-                require(status == ("scored" if idx < 0 or delta > 0 else "route rejected"), "retention")
+                passed = why == "" and arm in ("C","D","E","F","H")
+                credit = {"E": 0, "H": 8-bonus}.get(arm, 8)
+                require(arm != "F" or why != "exposed short", "margin unexpectedly active")
+                require(delta == (-8 if blocked else credit if passed else 0), "wrong credit")
+                require(status == ("scored" if idx < 0 or passed else "route rejected"), "retention")
                 require(all(ms >= 0 for ms in times[:3]), "negative duration")
             # For the original flat wall panels there is one positive finalist per contributing object.
             scored = [p for p in group if len(p)>7 and p[6] == "scored" and p[8]+p[10] > 0]

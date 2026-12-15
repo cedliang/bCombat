@@ -19,7 +19,7 @@ bcombat_fnc_cover_eval_outdoor = {
 };
 bcombat_fnc_cover_move_bound = {
     private _limit = _this call RC_bound;
-    if (bcombat_allow_direct_hop && { (_this call RC_armFor) in ["C","D"] }) then {
+    if (bcombat_allow_direct_hop && { (_this call RC_armFor) in ["C","D","F"] }) then {
         _limit = _limit + bcombat_cover_approach_bonus;
     };
     _limit
