@@ -88,6 +88,8 @@ HC_TESTS: tuple[str, ...] = (
     "test_settings_init",
     "test_hc_locality",
     "test_hc_cover_launch",
+    "test_hc_cover_detachments",
+    "test_hc_cover_stride",
     "test_mp_hearing",
 )
 
@@ -101,6 +103,8 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_halt_cover_leader": 15.0,
     "test_halt_cover_guards": 33.0,
     "test_hc_locality": 70.0,
+    "test_hc_cover_detachments": 55.0,
+    "test_hc_cover_stride": 42.0,
     "test_initiative": 62.0,
     "test_lof_safety": 23.0,
     "test_lof_safety_crossing": 31.0,
@@ -132,6 +136,9 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_cover_peer": 7.0,
     "test_cover_consecutive": 42.0,
     "test_cover_order_gap": 45.0,
+    "test_cover_anchor_order": 46.0,
+    "test_cover_stride": 42.0,
+    "test_cover_detachments": 9.0,
     "test_cover_recent_route": 46.0,
     "test_cover_followers": 12.0,
     "test_cover_launch_waypoints": 35.0,

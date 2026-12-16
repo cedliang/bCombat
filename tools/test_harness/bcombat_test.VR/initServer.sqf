@@ -49,6 +49,8 @@ private _tests = [
 	["test_phase2_cover_stance", "tests\test_phase2_cover_stance.sqf"],
 	["test_hc_locality", "tests\test_hc_locality.sqf"],
 	["test_hc_cover_launch", "tests\test_hc_cover_launch.sqf"],
+	["test_hc_cover_detachments", "tests\test_hc_cover_detachments.sqf"],
+	["test_hc_cover_stride", "tests\test_hc_cover_stride.sqf"],
 	["test_mp_hearing", "tests\test_mp_hearing.sqf"],
 	["test_mission_compat", "tests\test_mission_compat.sqf"],
 	["test_task_invariants", "tests\test_task_invariants.sqf"],
@@ -86,7 +88,10 @@ private _tests = [
 	["test_cover_path", "tests\test_cover_path.sqf"],
 	["test_cover_consecutive", "tests\test_cover_consecutive.sqf"],
 	["test_cover_order_gap", "tests\test_cover_order_gap.sqf"],
-	["test_cover_recent_route", "tests\test_cover_recent_route.sqf"]
+	["test_cover_recent_route", "tests\test_cover_recent_route.sqf"],
+	["test_cover_detachments", "tests\test_cover_detachments.sqf"],
+	["test_cover_stride", "tests\test_cover_stride.sqf"],
+	["test_cover_anchor_order", "tests\test_cover_anchor_order.sqf"]
 ];
 
 // Opt-in A/B benchmarks for `run_tests.py ab`. They measure behaviour and are never part of the
