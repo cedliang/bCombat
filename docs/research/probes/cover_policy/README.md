@@ -31,7 +31,7 @@ python3 -B "$P/journeys.py" "$T/tables"
 python3 -B "$P/ledger.py" "$D" "$T/tables"
 python3 -B "$P/misses.py" "$T/tables" "$T/orders.html"
 python3 -B "$P/exports.py" "$D" "$T/collections"
-python3 -B "$P/qualification.py" "$D" "$T/tables" --require F play_fast --require Pair pair_checked --require Turn2 turn_order
+python3 -B "$P/qualification.py" "$D" "$T/tables" --require F play_fast --require Pair pair_checked --require Turn2 turn_order --require Guarded guarded
 python3 -B "$P/lanes.py" "$D" "$T/tables"
 python3 -B "$P/review.py" "$T/comparisons" "$D"/prior/runs/ab1-* "$D"/runs/ab1-*
 python3 -B "$P/traces.py" "$T/tables/members.csv" "$T/paths" "$D"/prior/runs/ab1-* "$D"/runs/ab1-*
