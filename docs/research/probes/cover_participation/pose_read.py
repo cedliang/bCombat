@@ -28,7 +28,7 @@ def stages(meta, rows):
     ts = [s[2] for s in rows if s[0]=="tick"]
     require(all(a<b for a,b in zip(ts,ts[1:])) and ts[0]<.25 and ts[-1]>=window-.25,"bad pose clock")
     signals = [r for r in rows if r[0]=="signal"]
-    n = {"cycles":6,"restricted":2,"after":3}.get(panel,4)
+    n = {"fineRepeat":6,"fineLock":2,"cycles":6,"restricted":2,"fineAfter":3,"after":3}.get(panel,4)
     require([s[1] for s in signals]==list(range(n)) and
             all(0<=s[2]-s[3]<.2 for s in signals),"pose signals")
     start,reset = (s[2] for s in signals[:2])
@@ -36,7 +36,7 @@ def stages(meta, rows):
         again,order = (s[2] for s in signals[2:])
     else:
         again = 7
-        order = signals[-1][2] if panel=="after" else window
+        order = signals[-1][2] if panel in ("after","fineAfter") else window
     for i,spec in enumerate(specs):
         entry, = (s for s in rows if s[:2]==["subject",i])
         require(entry[2]==spec and entry[3] and entry[4],"pose setup")

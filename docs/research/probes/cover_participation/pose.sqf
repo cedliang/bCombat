@@ -10,9 +10,29 @@ CP_rows pushBack ["api",count _all,_all select {
     private _label = toLower _x;
     ["getlean","setlean"," lean",":lean","adjuststance","unitpos"] findIf {_x in _label} >= 0
 }];
+if (_case in ["leanPose","finePose"]) then {
+    {
+        private _item = toLower _x;
+        if (["lean",":stance","adjust","input","action","anim","unitpos"] findIf {_x in _item}>=0) then {
+            CP_rows pushBack ["command",_x];
+        };
+    } forEach _all;
+    private _moves = configFile >> "CfgMovesMaleSdr";
+    {
+        private _table = _moves >> "Actions" >> _x;
+        private _fields = configProperties [_table,"'lean' in toLower configName _x || 'adjust' in toLower configName _x",true];
+        CP_rows pushBack ["bindings",_x,_fields apply {[configName _x,getText _x,getNumber _x,getArray _x]}];
+    } forEach ["RifleStandActions","RifleKneelActions"];
+    {
+        CP_rows pushBack ["leanClasses",_x,(configProperties [_moves >> _x,"'lean' in toLower configName _x",true]) apply {configName _x}];
+    } forEach ["States","Actions"];
+};
 CP_pulses = switch (_case) do {
+    case "fineRepeat";
     case "cycles": {[[1.5,"pose"],[4.5,"restore"],[7,"pose"],[9.5,"restore"],[12,"pose"],[14.5,"restore"]]};
+    case "fineLock";
     case "restricted": {[[1.5,"pose"],[4.5,"restore"]]};
+    case "fineAfter";
     case "after": {[[1.5,"pose"],[4.5,"restore"],[8.1,"order"]]};
     default {[[1.5,"pose"],[4.5,"restore"],[7,"pose"],[8.1,"order"]]};
 };
@@ -37,6 +57,7 @@ CP_live = false;
     private _class = ["RifleStandActions","RifleKneelActions"] select (_pose=="MIDDLE");
     private _conf = configFile >> "CfgMovesMaleSdr" >> "Actions" >> _class;
     private _state = getText (_conf >> _token);
+    if ("Lean" in _token && {_state==""}) then { _state = "<no mapped animation>" };
     if (_verb=="vertical") then { _state = getText (configFile >> "CfgMovesMaleSdr" >> "Actions" >> "RifleStandActions" >> "Stop") };
     private _normal = getText (_conf >> "Stop");
     [_state!="" && {_normal!=""},"configured pose"] call BCT_assertTrue;
@@ -55,6 +76,16 @@ CP_doPose = {
     if (_verb=="none") exitWith {};
     private _name = [_state,_normal] select _restore;
     switch (_verb) do {
+        case "native": {
+            private _other = switch (_token) do {
+                case "AdjustF": {"AdjustB"};
+                case "AdjustB": {"AdjustF"};
+                case "AdjustR": {"AdjustL"};
+                case "AdjustL": {"AdjustR"};
+                default {_token};
+            };
+            _u playActionNow ([_token,_other] select _restore);
+        };
         case "action": { _u playActionNow ([_token,"Stop"] select _restore) };
         case "reverse": {
             private _opposite = ["AdjustL","AdjustR"] select (_token=="AdjustL");
