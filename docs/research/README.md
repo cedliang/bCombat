@@ -33,7 +33,7 @@ The initial v1.25 series is complete. Each report opens with its findings and li
 | [Animation queues](animation_queue.md) | Can pending animation or playback distinguish movement pauses from ordinary travel? | Unloaded engine and `7ac4152` on harness `5354485` | Complete |
 | [Formation paths](formation_path.md) | Does an intermediate stop follow the formation destination when only the leader placement changes? | `7ac4152` on harness `5354485` | Complete |
 | [Cover path handover](cover_path_handover.md) | Does an opposing order override formation travel, and when do final hop attempts run out? | `7ac4152` on harness `5354485` | Complete |
-| [Same-batch competing contact opportunities](contact_opportunities.md) | Does single-event danger-queue selection lose enough usable same-batch opportunities on defaults to justify a selector? | v1.26 `e98f9f6`, branch start `cfe2799` · [replay](probes/contact_opportunities/README.md) | Complete |
+| [Same-batch competing contact opportunities](contact_opportunities.md) | Does single-event danger-queue selection lose enough usable same-batch opportunities on defaults to justify a selector? | Unreleased `e98f9f6`, branch start `cfe2799` · [replay](probes/contact_opportunities/README.md) | Complete |
 
 These studies use different gameplay baselines. Keep the original engine replays pinned. Record the report and probe revision separately from the build being observed.
 
