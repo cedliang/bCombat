@@ -541,3 +541,45 @@ Notice caught all eight new team commands in its initial two windows while leavi
 The four independent prototypes change only a pending launch or an anchored hand-back. Add a small exercise to the unchanged Bound addon first. Give a team Move to the old waypoint XY inside a real probe, both with only the leader pending and with the follower delayed during a real wait. In separate pairs give that same instruction earlier, or give just the leader a matching or distinct individual Move during the partner’s detour. Include an editable route in the same timing. Require both original members to follow the obligation they received after a later edit. Check positions, both formation parents, command plan, cleanup, actual issued movement and cancelled cost. Distinguish the two defects using the same mission on the control and accepted prototype bytes. Add this exercise to the dedicated and HC runs of a serious combined candidate. Keep the old waypoint, membership and order checks.
 
 On `later_Bound_C` and its reverse, all 12 uninterrupted editable second opportunities turned on both builds. Bound kept 18/18 matching individual points against 0/18 for coordinate precedence. Both kept 6/6 different personal points. The reverse trade-off was also large. When the other soldier was still in another group at choice and then returned in the lull, C turned 6/6 groups and Bound one. Both missed 6/6 matching team assignments. The follow-up measurements should show whether an alternative changes either genuine loss.
+
+### What the repeated-detour change earns
+
+The corrected membership build `fa229cc` faces Pair over 16 independent worker pairs on the later-cue mission. The two main direct comparisons use three repetitions per direction and include no-second-cue controls. The two additional sets have five more per direction in the second-opportunity panel. The early cue and the comparison against C remain separate.
+
+| Two genuine detours followed by another leader cue | Pair | Bound |
+| --- | --- | --- |
+| Uninterrupted later assignments, actual second leader issue | 32/32 | 31/32 |
+| Physical screen on that second leg | 31/32 | 27/32 |
+| Group through the later turn | 1/32 | 32/32 |
+| All three screens and both duties | 0/32 | 25/32 |
+| Among 28 matched continuing partner claims, both duties | 0/28 | 28/28 |
+| Among those 28, all three screens as well | 0/28 | 24/28 |
+| Among those 28, mean exposed time per actor | 22.24 s | 22.98 s |
+| Among those 28, mean low-speed time exposed | 8.44 s | 9.43 s |
+| Matching individual Moves, both actors meeting their orders | 45/48 | 45/48 |
+| Different individual Moves, both meeting orders | 14/16 | 16/16 |
+| Team Move to the old point, both meeting orders | 0/16 | 0/16 |
+| Partner in another group at choice, both meeting orders | 0/16 | 0/16 |
+| Longer interval before another opportunity, both meeting orders | 16/16 | 15/16 |
+
+The 28 continuing claims were on 16 worker pairs. All 16 showed a gain in complete turns. There were 15 and 13 additional turns across the two orders. Across all 32, mean low-speed exposure rose from 8.64 to 10.36 s. In the lull, the returning partners gained 35.14 m instead of 96.04 m on average. At the later edit 32/32 instead of one had regained the original leader. All 32 partners on both builds individually travelled on the new route. The seconds and metres point to a real cost to assess in play.
+
+The shorter 1.65 s gap gave eight complete turns against zero, with only two newly screened second trips per build. Pair held two out of four matching team points there, neither on an actual second issue. Bound held none and issued all four. At the longer gap both builds kept six of six team points **without** the second cue. The assignment had already dissolved the partner claim and brought the two soldiers together. Both builds treated all 16 new detours per build as shared. A pending-task veto cannot see a replacement that preceded that task.
+
+These mixed orders have another residual risk. In `later_Bound_B` two of six leaders on Bound missed the distinct personal point against none on B. During one lost trip (base worker 1 lane 5) the claim in frame 1001 correctly saved [7175,4460] as private. The partner released its separate hold in frame 1113. A clear of the leader's leg appeared in 1125 and the leader lost the claim to "order replaced" in 1129. Both ended on the edited route. The proximity of those events cannot identify the cause. Both losses used a private claim. Never answer an observed replacement by forcing another replay. The separate Bound/Pair comparison above ran in the other direction on these distinct points. In the B comparison the complete mixed assignment still succeeded four times on Bound against one on B.
+
+### A same-coordinate refresh next to an actual Move
+
+The control at `cc3d9c4` has Bound's exact mounted mod and the new regression. All three copies failed the two real team replacements. Neither soldier carried the later fixed point in those pairs. In the two mixed pairs all six leaders kept their assignments and all six partners missed their own. All three earlier team controls and all three editable controls kept both assignments. The 36 actors can be inspected in `duties.csv`. No script diagnostics.
+
+The first veto (Notice) protected the new fixed team assignment but cost four of four useful starts when a waypoint merely refreshed or advanced to the same XY during the follower delay. Compare the narrower version at `f184e4a` against it in both directions. In `repeat_Notice_Refresh` and the reversal, all thirty team interventions with an actual pending leader kept both orders on **both** builds. All twelve individual replacement leaders kept their own points. Four partners lost their turn on Refresh, three on Notice. These losses all occurred in the window after the partner had already issued. Neither arm changes that partner's return.
+
+There were twelve harmless same-XY updates with an active leader decision. The new version gave the leader eight approached screens, against zero. Both took all twelve groups through the later turn. The four remaining refusals on Refresh occurred after a peer's real movement had already started. The subsequent MOVE cleared the relationship, so the original return guard still withheld launch. A new Move in the frame after an allowed clear and restoration still vetoed movement. In the eighteen idle controls per build everyone met their assignments. The separate `anchor` runs reproduced the four gains during the partner's delay.
+
+### Playtest assembly decision
+
+**Discard Home** (`108ed22`). In the direct older private panel the independent leader kept the point on 26/54 vs 18/54 for Self, yet the whole group succeeded on only 12 vs 18. When the partner alone received its cue **after** a fixed Move of the team, it was the follower's turn away from that fixed point that lost all six missions. Home handed the partner to itself and went 0/6. Self followed the original anchor and kept 6/6. Both kept this obligation in all six untouched lanes, and both kept the corresponding six editable turns after the partner detour. Both had 48/54 group successes across the entire editable panel. These comparisons each span six worker pairs, three per direction. The previous Move of one member alone and a Move of both members require different returns.
+
+**Guarded.** Start at the separately measured refresh branch. Apply the precise Self hand-back, membership cleanup and original red test without altering its expectations. Use only the existing command and departure handlers, the pending task's observation and the current anchored claim. No permission persists through another claim. Keep the quarter-second bound, initial native alternative and all existing first-issue checks. Keep the exercise on the dedicated server and HC. Check the ordinary holding and travelling partner, late substitutions at both probes, refresh contrast, two consecutive decisions and rejoin, current and earlier points and the independent cue timings. Test the candidate's full cohort, dedicated/HC transfer, decision costs, real opponents, terrain and stock benchmarks. Preserve automated failures.
+
+**Combined.** Subject to the pending-order and duty exercise, add the one-shot change from Pair to Turn2 on a child of Guarded. Retain the exact input window, both timing checks, group command withdrawal, solo evidence and usual utility comparison. Do not have a transient absence alone cancel a renewed movement when the group is already restored. The actual control dropped the assignment during the absence even without another cue. Test that choice with genuine replacement, new membership and visible authority at the final issue. On a visible replacement, no launch. Require both older movement panels and the edit tests on the new code, control for an actual stalled second probe moving from server to HC, compare Guarded and Combined directly and qualify the final named builds separately. No part of this record authorizes integration.
