@@ -305,7 +305,8 @@ bcombat_fnc_task_set = {
 			[_unit, _order select 3] call bcombat_fnc_cover_waypoint_alignment
 		} else { [] };
 		// A replacement can settle back to exactly this shared plan before
-		// first issue. Only the original pending task can observe that gap.
+		// first issue. During an opening hop the underlying MOVE can
+		// still be replaced before native travel or arrival.
 		if (_alignment param [2,false] && { !((_args param [2,"direct"]) in ["contact","halt"]) }) then {
 			// -1 has no recent clear, -2 is an unexplained MOVE.
 			// A frame number can explain the following MOVE once.
