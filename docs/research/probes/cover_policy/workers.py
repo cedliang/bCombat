@@ -107,7 +107,7 @@ def worker_page(source, focus):
     A worker contains several lanes. Each mission link opens the two paths, first travel and later orders.</p>
     <noscript>To change the comparison, allow local JavaScript. The worker and table links also work offline without it.</noscript>
     <div class="inputs">""",
-          selector("left","First build", options,"B"), selector("right","Second build",options,focus),
+          selector("left","First build", options,"CEH" if focus=="Recovery" else "B"), selector("right","Second build",options,focus),
           selector("scene","Mission", SCENES,"overlap0"),
           selector("metric","Outcome",{k:m[0] for k,m in METRICS.items()},"joint"),
           """</div><p id="explain"></p><div class="scores" aria-live="polite" id="scores"></div></header>

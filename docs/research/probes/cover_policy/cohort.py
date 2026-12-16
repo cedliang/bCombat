@@ -1,4 +1,4 @@
-"""Compare the complete five-build contact matrix. Keep control sides and individual workers visible."""
+"""Compare the complete contact matrix and two prespecified subsets. Keep control sides and individual workers visible."""
 import argparse
 from collections import Counter, defaultdict
 import csv
@@ -10,7 +10,9 @@ from audit import check
 from read import dump
 
 
-BUILDS = ("A", "B", "CEH", "Guarded", "Combined")
+INITIAL = ("A", "B", "CEH", "Guarded", "Combined")
+FINALISTS = ("A", "B", "CEH", "Recovery")
+BUILDS = (*INITIAL, "Recovery")
 PANELS = {"closeup": ("pressure", ("encounter", "overlap")),
           "multiple": ("multiple", ("synchronous", "walking")),
           "present": ("march", ("battle", "column")),
@@ -32,7 +34,7 @@ def assigned(table, names=BUILDS, panels=PANELS):
         if label not in labels or r["area"] != "runs":
             continue
         key, a, b = labels.pop(label)
-        panel, cases = PANELS[key]
+        panel, cases = panels[key]
         check([a, b, panel, "2"] == [r[k] for k in ("base", "head", "panel", "repeat")], r, "matrix")
         check(int(r["jobs"]) == (12 if key == "closeup" else 8), r, "worker budget")
         runs[r["run"]] = (label, a, b, cases)
@@ -225,19 +227,23 @@ def separate(table):
         yield out
 
 
-def build(table, names=BUILDS, panels=PANELS):
-    runs = assigned(table,names,panels)
-    workers = []
+def subset(blocks, names):
+    """Include only directed pairings within this set. Preserve the original control sides."""
     all_lanes = defaultdict(list)
-    for info, lanes in partitions(table, runs):
-        workers.append(describe(info,lanes))
+    missions = Counter()
+    for info, lanes in blocks:
+        if info["build"] not in names or info["opponent"] not in names:
+            continue
         arm = "direct" if not info["control"] else info["side"]
-        all_lanes[info["scenario"],info["cues"],info["build"],arm].extend(lanes)
+        key = info["scenario"], info["cues"], info["build"], arm
+        all_lanes[key].extend(lanes)
+        missions[key] += 1
     summary = []
     for (case, cues, build, arm), group in sorted(all_lanes.items()):
         meta = dict(scenario=case,cues=cues,build=build,arm=arm,missions=4*(len(names)-1) if arm=="direct" else 2)
+        check(missions[case,cues,build,arm] == meta["missions"], case, build, arm, "worker count")
         summary.append(describe(meta,group))
-    return workers,summary
+    return summary
 
 
 if __name__ == "__main__":
@@ -247,7 +253,10 @@ if __name__ == "__main__":
     extra = list(separate(args.tables))
     if extra:
         dump(args.tables / "separate.csv", extra)
-    workers, data = build(args.tables)
+    blocks = list(partitions(args.tables, assigned(args.tables)))
+    workers = [describe(info, lanes) for info,lanes in blocks]
     dump(args.tables / "contact_missions.csv", workers)
-    dump(args.tables / "cohort.csv", data)
-    print(len(workers), "mission slices", len(data), "cohort rows")
+    for tag, names in (("cohort", BUILDS), ("initial_cohort", INITIAL), ("finalists", FINALISTS)):
+        data = subset(blocks, names)
+        dump(args.tables / (tag+".csv"), data)
+        print(tag, len(names), "builds", len(data), "cohort rows")
