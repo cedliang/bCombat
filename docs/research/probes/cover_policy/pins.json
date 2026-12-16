@@ -266,6 +266,11 @@
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "cycle"
     },
+    "21176b64d53f531be21dd0dc2d738f4255dd32ea6c19044b1da42cb41636bb89": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "stock",
+      "source": "8776677880c47627d0381a84decc698d3257a0f8"
+    },
     "23fd1dfc8fd4e42625ebc9b518135272d0b1415fbfc941084c36c99844e2b4f1": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "pending"
