@@ -79,6 +79,7 @@ PINS = {
     "Recovery": "612c46e65711d69638e197774066f82fd5b740dd",
     "ListenerTrace": "6878d75bd016a6c6e90657a8937a0dc9c7a05346",
     "ReturnTrace": "e9c01dc3172d0621550011bf07b150a6ac1bc588",
+    "ReturnClear": "a35ef1d04eeac6a0eb7cfc4e5c1e6c6f66788843",
 }
 PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light", "multiple", "distance", "runtime", "updates", "basis", "departing", "stride", "promotion", "running", "holdover", "progress", "motion", "stack"}
 
