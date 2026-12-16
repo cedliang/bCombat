@@ -114,6 +114,10 @@ python3 tools/run_tests.py --no-build --hc -j 1 --repeat 10 --timeout 920 -k "$c
 python3 tools/run_tests.py ab --base cfe279992dcd8304f523191efba15fa5abc588da --head .
 ```
 
+For the isolated opening-hop control, build each clean checkout first. Use
+`python3 tools/run_tests.py --no-build -j auto --repeat 18 --timeout 500 -k test_cover_launch_waypoints`
+on B, Recovery, Recovery, B. See each revision's `method_first` and `method_second` logs. These are dedicated-server method checks. The scripts retain separate expectations for the case with two simultaneous detours.
+
 At `209dfd3` the historical `test_cover_launch_waypoints`, `test_hc_cover_launch` and `test_cover_route` expect refusals or preservation of coincident private points. Leave them registered. In a fresh worktree at `2879ce2` run the same build checks and use `python3 tools/run_tests.py --no-build --hc -j auto --repeat 10 --timeout 300 -k test_cover_followers,test_cover_convention,test_hc_cover_convention` for the supplemental comparison only. The extra exercise expects an AI solo on an identical private point to take the later edit if it borrows movement, while its untouched twin continues under its private order. It still requires the different private point, visible later replacement, lock, actual hand-back and travel. Both full and focused reports remain independent.
 
 For a diagnostic repeat in Eden enable local **Debug Logging** and **Debug Levels** `70,30,6` for owner, movement and task. Add `9` for incoming events. Leave **Mirror Debug to Chat** off and compare once without logging too. The two included missions are for human judgement. The worker rehearsals cannot verify a camera, input, damage, hosted MP, human JIP or Zeus control.
