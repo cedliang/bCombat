@@ -88,8 +88,8 @@ bcombat_debug_enable = false;
 				private _total = 0;
 				isNil {
 					private _at = diag_tickTime;
-					for "_j" from 1 to 48 do { _args call _fn; };
-					_total = (diag_tickTime - _at) * 1000000 / 48;
+					for "_j" from 1 to 256 do { _args call _fn; };
+					_total = (diag_tickTime - _at) * 1000000 / 256;
 				};
 				_total
 			};
@@ -143,7 +143,12 @@ bcombat_debug_enable = false;
 					private _cpFrame = diag_frameNo;
 					private _cpClock = time;
 					private _cpBegin = diag_tickTime;
-					private _cpReturn = _this call %1;
+					private "_cpReturn";
+					if ("%2" == "replan") then {
+						_this call %1;
+					} else {
+						_cpReturn = _this call %1;
+					};
 					private _cpEnd = diag_tickTime;
 					private _cpMark = if ("%2" == "gate" && { count _this >= 4 } && { !isNil "_cpReturn" } && { _cpReturn }) then { count _this } else { 0 };
 					CPR_calls pushBack [_cpTag select 0,_cpTag select 1,"%2",(_cpEnd-_cpBegin)*1000000,
@@ -155,7 +160,7 @@ bcombat_debug_enable = false;
 				["owner_on_command_changed","command"],["owner_watch_group","watch"],["cover_peer_left","left"],
 				["cover_waypoint_alignment","match"],["cover_route_peer","peer"],["cover_confirm_peer","confirm"],
 				["cover_wait_followers","yield"],["cover_launch","gate"],["cover_collect","search"],
-				["evasive_cover","choice"],["cover_replan","replan"],["cover_replan_schedule","offer"]
+				["evasive_cover","choice"],["cover_replan","replan"]
 			];
 		};
 		{

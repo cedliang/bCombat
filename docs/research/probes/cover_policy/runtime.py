@@ -87,7 +87,7 @@ def groups(archive, tables):
             if case!="light":
                 summary.update(accepts=len(accepted), hops=sum(x["accepted"]==5 for x in accepted),
                                lateCommands=sum(x["at"]>=26 for x in by_name["command"]))
-                for name in ("choice", "search", "offer", "replan", "gate", "watch", "command", "left",
+                for name in ("choice", "search", "replan", "gate", "watch", "command", "left",
                              "match", "peer", "confirm", "yield"):
                     samples = by_name[name]
                     uninterrupted = [x for x in samples if x["cpuSample"]]
