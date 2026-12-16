@@ -70,6 +70,7 @@ PINS = {
     "Roster": "453ec2b9306a44db5e2aa5b0b1cf690dffc6b742",
     "Relay": "07e243182af5458f8f6cf80391e34aa14c2852ab",
     "Retain": "b9e5db20611dfab0bcebf57debe4295bcab4a9e8",
+    "Through": "35a1d832254bb47a61b7746cf987c282b63b4e82",
 }
 PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light", "multiple", "runtime", "updates", "basis", "departing", "stride", "promotion"}
 
