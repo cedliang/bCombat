@@ -122,6 +122,18 @@ The `history` column classifies the seventeen case names once, from the original
 
 The setup observers in `stack`, `motion`, `progress`, `holdover`, `running`, `promotion`, `stride`, `departing`, `runtime`, `multiple`, `pending`, `anchor`, `refresh`, `exchange`, `returning`, `later`, `regroup`, `rejoined`, `signals` and `light` need their own mission per scenario and repeat. For these panels the launcher assigns each to a separate worker pair while the normal worker pool enforces `-j`. The reader checks this condition on every measured run. Earlier launchers relied on having enough worker slots. Do not replay the stalled pilot `ab1-5cffb4f5cf95` on its old launcher. Its first two worker pairs would enter the setup wrapper twice.
 
+### Reading late-stage checks
+
+Keep three ways of looking at an order distinct.
+
+- `circles_` and `departures_` compare the leader with each of the other original members in the same group. In a `personal` or `offset` assignment the first person alone owes the fixed point. The others owe the later turn, even when the first person's point matches the old waypoint exactly. An old plan can be the correct command for one soldier and a miss for every follower. `turnToOld` undercounts these failures when the private assignment was elsewhere. Read `members.csv` by duty, carrier, formation parents, commanded XY and gain.
+- `promote_` uses three original members. When `inherit` gives the newly acting follower a cue, check what was still on the leader's claim at that instant. `untouched` has the same command and any first detour, without a new proposal for the follower. In the leave-and-return lane the separate group operation is real.
+- The original `legs_` stop at one metre of approach, the moving `runlegs_` use the same clock after a running setup, and `motion_` waits for playback or the expiry clock. Compare `filledLeg`, `method`, `flew` and `screenBeforeEnd`. A screen can occur after yielding a task, including after the correct interruption for a replacement. The assertion in the separate Witness test requires actual playback.
+
+For the earlier STOP, use `previous_` for a prepared ownership challenge, `duties_` for its matched treatments, and `holds_pair_` and `quiet_town_` for ordinary live comparisons. Keep `holds_town_` separate. They requested 12 workers, ran at most ten at once and experienced host memory pressure. The eight-worker comparison used fewer repetitions. The timing comparisons use their own smaller pool. In `holdover.csv` the `free` field checks the follower's movement only. The stricter `leaderFree` and `memberFree` include stance, tasks, AI features and the group reservation list. The later `stack` exercise adds a list of every failing component.
+
+For the delayed progress check, compare both sides of `longturn_` in `bench_progress`. Each member has an original plan, intervening edit and later turn, including any uncued follower. `plan20` requires the right plan and parents at 20 seconds, `traveled20` adds real progress and `traveled` uses the later sample. Compare the first accepted claim with the later travel or animation call in `departures.csv`. A scheduled animation can start after its eligibility check.
+
 ## Regression evidence
 
 [lanes.py](lanes.py) also extracts `recent.csv` from the identical application of `test_cover_recent_route` to the parent and the one-use return build. The final leader goal is independently calculated from the case and initial position. Keep the requirement of over 10 m of travel and the partner's STOP and drift check. The raw suite additionally checks handling of each first and later launch, including no departure for the late intervention.
