@@ -302,7 +302,7 @@ bcombat_fnc_task_set = {
 		private _order = [_unit] call bcombat_fnc_order_snapshot;
 		private _fromStop = [_unit] call bcombat_fnc_cover_owns_stop;
 		private _alignment = if (!_fromStop && { (_order select 2) == "MOVE" }) then {
-			[_unit, _order select 3] call bcombat_fnc_cover_waypoint_alignment
+			[_unit, _order select 3, [], (_args param [2,""]) == "incoming fire"] call bcombat_fnc_cover_waypoint_alignment
 		} else { [] };
 		// A replacement can settle back to exactly this shared plan before
 		// first issue. Only the original pending task can observe that gap.
@@ -1121,6 +1121,7 @@ bcombat_fnc_task_rejoin = {
 	private _issued = "none";
 	private _follow = objNull;
 	private _moveTo = [];
+	private _remember = false;
 	private _nobodyToFollow = false;
 	if (
 		(_holdUntil < 0 || { _hasBuriedStop })
@@ -1136,6 +1137,9 @@ bcombat_fnc_task_rejoin = {
 		if (_shared || { _hasAnchor } || { _priorMove isEqualTo [] && { _hasBuriedStop } }) then {
 			if (_shared && { _route == group _unit } && { !([_unit] call bcombat_fnc_is_player_led) }) then {
 				_follow = _unit;
+				_remember = _inScope && { _releaseWhy != "grenade" } && { _priorMove isNotEqualTo [] }
+					&& { ([_unit,"trigger",""] call bcombat_fnc_cover_field) == "incoming fire" }
+					&& { !([_unit,"resumed",false] call bcombat_fnc_cover_field) };
 			} else {
 				_follow = [_unit, [objNull, _anchor] select _hasAnchor] call bcombat_fnc_cover_handback_target;
 				// Try to hand the original follower back to its own
@@ -1179,6 +1183,7 @@ bcombat_fnc_task_rejoin = {
 	[_unit, "move"] call bcombat_fnc_owner_release;
 	[_unit] call bcombat_fnc_cover_blacklist_release;
 	if (!isNull _follow) then { _unit doFollow _follow; };
+	if (_remember) then { [_unit,_priorMove] call bcombat_fnc_cover_note_return; };
 	if (_moveTo isNotEqualTo []) then { _unit doMove _moveTo; };
 };
 
@@ -1590,7 +1595,7 @@ bcombat_fnc_cover_launch = {
 		// the first follower joining or the last leaving can reverse the return.
 		case (_checkMove && { _atAdmission isNotEqualTo [] }): {
 			_atAdmission params ["_xy", "_matched", "_shared"];
-			private _now = [_unit, expectedDestination _unit, _waypoint] call bcombat_fnc_cover_waypoint_alignment;
+			private _now = [_unit, expectedDestination _unit, _waypoint, _trigger == "incoming fire"] call bcombat_fnc_cover_waypoint_alignment;
 			if (_now isEqualTo [] || { (_now select 0) isNotEqualTo _xy }) exitWith { "" };
 			if ((_now select 1) != _matched) exitWith { "waypoint alignment changed" };
 			if (_xy isNotEqualTo [0, 0] && { (_now select 2) != _shared }) exitWith { "waypoint return changed" };
@@ -1636,7 +1641,7 @@ bcombat_fnc_cover_launch = {
 				&& { (_planned select [0, 2]) isNotEqualTo [0, 0] }
 			) then {
 				_priorMove = _planned;
-				_sharedRoute = [_unit, _planned, _planMode, _waypoint] call bcombat_fnc_leads_waypoint_move;
+				_sharedRoute = [_unit, _planned, _planMode, _waypoint, _trigger == "incoming fire"] call bcombat_fnc_leads_waypoint_move;
 			};
 		};
 		// Free subordinates not in FORMATION PLANNED (e.g., executing leader ATTACK or idle in COMBAT)

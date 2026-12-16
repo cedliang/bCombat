@@ -18,6 +18,8 @@
 //            "routePeer"  [direct peer, group, route XY, departure frame, leader] until departure, a later MOVE or release
 //                         Frame -2 awaits the sent destination. Frame -1 consumed the first MOVE.
 //            "anchorMove" group where the sole named leader was moving on another MOVE event
+//            "recentRoute" one observed self-follow, kept without movement authority for at most ten seconds
+//            "resumed"    the present hold cannot renew an earlier isolated return
 //            "routeGroup" group whose shared waypoint move the hold interrupted, if any
 //            "hold"       [anchor, destination, priorMove, holdUntil, maxHold, quiet, threat, anchorDist0,
 //                         coverWaitUntil], present exactly while cover holds the "move" claim. The first three are
@@ -122,6 +124,7 @@ bcombat_fnc_owner_release = {
 	if (_resource == "move") then {
 		private _cover = _record get "cover";
 		_cover deleteAt "hold";
+		_cover deleteAt "resumed";
 		_cover deleteAt "routeGroup";
 		_cover deleteAt "routePeer";
 		_cover deleteAt "anchorMove";
@@ -249,6 +252,38 @@ bcombat_fnc_owner_watch_group = {
 	};
 };
 
+// A short gap can separate two independent reactions. Once our own
+// shared return has entered JOIN, it can still explain a leader's MOVE
+// when the original partner no longer has a live detour to inspect.
+bcombat_fnc_cover_note_return = {
+	params ["_unit", "_point"];
+	private _group = group _unit;
+	if (!local _group || { leader _group != _unit } || { currentCommand _unit != "JOIN" }) exitWith {};
+	private _mates = units _group - [_unit];
+	if (count _mates != 1) exitWith {};
+	private _mate = _mates select 0;
+	if (!alive _mate || { !local _mate } || { isPlayer _mate }) exitWith {};
+	private _active = _group call bcombat_fnc_group_get_waypoint;
+	if ((_active param [2,""]) != "MOVE" || { (_active select 0) distance2D _point >= 0.1 }) exitWith {};
+
+	// No movement claim, command, reservation or change to either cooldown.
+	private _recent = [_group, _mate, _point select [0,2], currentWaypoint _group, time + 10, diag_frameNo];
+	private _record = [_unit] call bcombat_fnc_owner_record;
+	(_record get "cover") set ["recentRoute",_recent];
+	[_group,true] call bcombat_fnc_owner_watch_group;
+	[{
+		params ["_unit","_recent"];
+		if (isNull _unit || { !local _unit }) exitWith {};
+		private _record = _unit getVariable "bcombat_owner";
+		if (isNil "_record") exitWith {};
+		private _cover = _record get "cover";
+		if ((_cover getOrDefault ["recentRoute",[]]) isEqualRef _recent) then {
+			_cover deleteAt "recentRoute";
+			[_unit,_record] call bcombat_fnc_owner_compact;
+		};
+	}, [_unit,_recent], 10] call CBA_fnc_waitAndExecute;
+};
+
 // The final soldier's Local event can precede the group handover.
 // Keep the shared listener for any other local member until then.
 bcombat_fnc_owner_unwatch_group = {
@@ -277,6 +312,10 @@ bcombat_fnc_cover_peer_left = {
 		private _record = _x getVariable "bcombat_owner";
 		if (isNil "_record") then { continue };
 		private _cover = _record get "cover";
+		if ("recentRoute" in _cover && { ((_cover get "recentRoute") select 0) == _group }) then {
+			_cover deleteAt "recentRoute";
+			[_x,_record] call bcombat_fnc_owner_compact;
+		};
 		if ((_cover getOrDefault ["anchorMove",grpNull]) == _group) then {
 			_cover deleteAt "anchorMove";
 		};
@@ -390,6 +429,17 @@ bcombat_fnc_owner_on_command_changed = {
 		// A dead soldier's command change is no order.
 		if (!isNil "_record" && { local _x } && { alive _x }) then {
 			private _cover = _record get "cover";
+			if ("recentRoute" in _cover) then {
+				// Our JOIN can clear on the next frame. Never discount
+				// even the first group MOVE as a product of our own return.
+				private _now = currentCommand _x;
+				if (_command == "MOVE" || { _now != "MOVE" && {
+					!(_now in ["JOIN",""]) || { diag_frameNo > ((_cover get "recentRoute") select 5) + 1 }
+				} }) then {
+					_cover deleteAt "recentRoute";
+					[_x,_record] call bcombat_fnc_owner_compact;
+				};
+			};
 			if (_command in ["MOVE","NO CMD"] && { "movingTo" in _cover }) then {
 				private _alignment = [_x,_command] call bcombat_fnc_cover_pending_move;
 				if (_alignment isNotEqualTo []) then { _waiting pushBack [_x,_alignment]; };
@@ -614,6 +664,12 @@ bcombat_fnc_cover_claim_move = {
 	private _record = [_unit] call bcombat_fnc_owner_record;
 	(_record get "claims") set ["move", ["cover", time, [], -1]];
 	private _cover = _record get "cover";
+	// The first subsequent claim consumes the observation. Never
+	// propagate an isolated return through a chain of further detours.
+	if ("recentRoute" in _cover) then {
+		_cover deleteAt "recentRoute";
+		if (_sharedRoute && { count formationMembers _unit == 1 }) then { _cover set ["resumed",true]; };
+	};
 	_cover deleteAt "heldPolicy";
 	_cover deleteAt "routePeer";
 	_cover deleteAt "anchorMove";

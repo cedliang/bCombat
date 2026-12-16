@@ -277,7 +277,7 @@ bcombat_fnc_in_formation = {
 // For a self-led AI MOVE, [planned XY, matches the active MOVE, would rejoin
 // the route]. A missing waypoint is a non-match. Other plans are incomparable.
 bcombat_fnc_cover_waypoint_alignment = {
-	params ["_unit", "_plan", ["_waypoint", []]];
+	params ["_unit", "_plan", ["_waypoint", []], ["_incoming",false]];
 
 	if ((_plan param [1, ""]) != "LEADER PLANNED" || { formLeader _unit != _unit } || { formationLeader _unit != _unit }
 		|| { [_unit] call bcombat_fnc_is_player_led }) exitWith { [] };
@@ -297,14 +297,24 @@ bcombat_fnc_cover_waypoint_alignment = {
 			}
 		} >= 0;
 	};
+	if (_incoming && { _matches } && { !_shared }) then {
+		private _recent = [_unit,"recentRoute",[]] call bcombat_fnc_cover_field;
+		if (_recent isNotEqualTo []) then {
+			_recent params ["_group","_mate","_xy","_index","_until"];
+			_shared = time < _until && { _unit == leader _group } && { group _unit == _group }
+				&& { local _group } && { currentWaypoint _group == _index }
+				&& { _xy distance2D _planned < 0.1 } && { group _mate == _group }
+				&& { alive _mate } && { local _mate } && { !isPlayer _mate } && { count units _group == 2 };
+		};
+	};
 	[_planned select [0, 2], _matches, _shared]
 };
 
 // A personal order can point at the waypoint too, but usually leaves
 // the soldier leading only itself. Count the current detour of a direct peer.
 bcombat_fnc_leads_waypoint_move = {
-	params ["_unit", "_planned", "_planMode", ["_waypoint", []]];
-	([_unit, [_planned, _planMode], _waypoint] call bcombat_fnc_cover_waypoint_alignment) param [2, false]
+	params ["_unit", "_planned", "_planMode", ["_waypoint", []], ["_incoming",false]];
+	([_unit, [_planned, _planMode], _waypoint, _incoming] call bcombat_fnc_cover_waypoint_alignment) param [2, false]
 };
 
 // Only renew an existing native formation plan. A personal MOVE can have
