@@ -20,6 +20,8 @@ cd "$R/research"
 python3 -B docs/research/probes/cover_policy/replay.py "$D" "$R/rebuilt"
 ```
 
+In the balanced table each build links to its direct worker comparison with B. The comparison page can also link to a chosen pair, scene and outcome. Time to protection caps every miss at ten seconds and weights the displayed worker averages by the matched actors in that worker. A blank comparison has no such observation. Other mean times and distances use the original roster. The adjacent controls stay outside the direct totals.
+
 ### Separate replay stages
 
 From a clean research checkout with Python 3.14, HEMTT 1.22.0 and the Git objects listed in [run.py](run.py), use an empty destination for each derived directory. These commands do not require a server. The archival digest check also covers the large worker logs.

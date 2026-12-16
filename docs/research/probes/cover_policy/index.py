@@ -5,6 +5,7 @@ from html import escape
 import json
 from pathlib import Path
 import re
+from urllib.parse import urlencode
 
 from audit import HERE, check
 from traces import page
@@ -378,7 +379,8 @@ def overview(d):
              '<p><a href="workers.html">Compare two builds by mission, with controls and paths →</a></p>'
              '<p>Every build faced all the others in each order. Two worker pairs per order. Each row '
              f'covers {missions} server missions, including soldiers who never chose cover. These builds share '
-             'the same comparison design. Same-build controls and later experiments are separate.</p>'
+             'the same comparison design. Same-build controls and later experiments are separate. '
+             'Select a build name for its direct comparison with B. Selecting B shows the control.</p>'
              '<p>Pair success requires an approached screen by each member and the later group order. '
              'The supplied three-cue exercise requires success on the three first choices and correct '
              'travel by everyone. Exposed and blind hold are seconds per soldier during contact. '
@@ -407,7 +409,10 @@ def overview(d):
                      ratio("joint","groups") if joint else ratio("screenOrder","actors"),
                      ratio("groupOK","groups"),ratio("old","actors"),
                      f'{float(row["exposed"]):.1f} s',f'{float(row["blindStill"]):.1f} s']
-            lines.append('<tr>' + ''.join(f'<td>{escape(x)}</td>' for x in cells) + '</tr>')
+            query = urlencode(dict(left="B", right=name, scene=scenario+cues,
+                                   metric="joint" if joint else "screenOrder"))
+            link = f'<a href="workers.html?{escape(query)}">{escape(name)}</a>'
+            lines.append('<tr><td>' + link + '</td>' + ''.join(f'<td>{escape(x)}</td>' for x in cells[1:]) + '</tr>')
         lines.append('</table></div></details>')
     lines.append('<p>In the six-member patrols screen + duty counts individual soldiers who both reached a '
                  'screen and travelled on the next order. Old goal includes followers of a leader travelling '

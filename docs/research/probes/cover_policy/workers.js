@@ -13,6 +13,9 @@ function update() {
     for (const item of select.options) item.disabled = !(item.value in available);
     if (!(select.value in available)) select.value = "screenOrder";
     const key = select.value;
+    control("bookmark").href = "workers.html?left=" + encodeURIComponent(a) +
+        "&right=" + encodeURIComponent(b) + "&scene=" + encodeURIComponent(scene) +
+        "&metric=" + encodeURIComponent(key);
     const [,denominator,detail] = metrics[key];
     const unit = denominator ? "" : key === "lullGain" ? " m" : " s";
     control("explain").textContent = detail;
@@ -22,7 +25,8 @@ function update() {
     const sums = [[0,0],[0,0]];
     const sign = [0,0,0];
     let n = 0;
-    const format = ([value,count]) => count ? (denominator ? value+" / "+count : value.toFixed(2)+unit) : "—";
+    const format = ([value,count]) => count ? (denominator ? value+" / "+count : value.toFixed(2)+unit+
+        (key === "matchedMean10" ? " ("+count+")" : "")) : "—";
     trials.forEach(([code,left,right,base,head], index) => {
         const row = body[index];
         row.hidden = code !== scene || ![a,b].includes(left) || ![a,b].includes(right);
@@ -75,5 +79,12 @@ function update() {
         "Signs count workers where the second value is lower, equal or higher. For counts compare raw totals. " +
         "Missing comparisons have no sign.";
 }
-for (const key of ["left","right","scene","metric"]) control(key).addEventListener("change",update);
+const query = typeof location === "undefined" ? null : new URLSearchParams(location.search);
+for (const key of ["left","right","scene","metric"]) {
+    const menu = control(key);
+    if (query && Array.from(menu.options).some(item => item.value===query.get(key))) {
+        menu.value = query.get(key);
+    }
+    menu.addEventListener("change",update);
+}
 update();
