@@ -78,6 +78,46 @@ def strides(root):
         check(not starts,path,"unmatched actual stride")
 
 
+ANCHOR_DUTY = re.compile(r'INFO anchor duty (\d+) (\w+) member ([012]) gain (\S+) plan (\[.*\]) roster (\[.*\])"$')
+ANCHOR_CASES = ("same","distinct","route")
+
+
+def anchor_duties(root):
+    """Recalculate the three recipients' goals, allowing different leaders for the two followers."""
+    builds = {v:k for k,v in PINS.items()}
+    for path in sorted((root/"checks").glob("*/*.rpt")):
+        source = path.with_suffix(".log").read_text()
+        sha = re.search(r"^\+ git rev-parse HEAD\n([a-f0-9]{40})$", source, re.M)
+        rep, worker = 1, 1
+        seen = defaultdict(set)
+        for line in path.read_text().splitlines():
+            part = HEADER.match(line)
+            if part:
+                rep,worker = int(part[1] or 1),int(part[3])
+                continue
+            if "INFO anchor duty " not in line:
+                continue
+            m = ANCHOR_DUTY.search(line)
+            check(m and sha,path,line)
+            machine,case,index,amount,raw,roster = m.groups()
+            who = rep,worker,machine
+            i = int(index)
+            plan,team = [json.loads(x.replace('""','"')) for x in (raw,roster)]
+            check(case in ANCHOR_CASES and len(team)==3 and (case,i) not in seen[who],path,line)
+            seen[who].add((case,i))
+            x = 1780 + 2500*ANCHOR_CASES.index(case)
+            point = case!="route" and i==0
+            goal = [x+(90 if case=="distinct" else 0),5990] if point else [x-360,5650]
+            parent,other = team[i][1:]
+            on_plan = (parent in (0,1,2) and parent==other and team[parent][0]=="MOVE"
+                       and plan[1]=="LEADER PLANNED" and math.dist(plan[0][:2],goal)<.1)
+            yield dict(folder=path.parent.name,label=path.stem,arm=builds[sha[1]],repeat=rep,worker=worker,
+                       machine=machine,case=case,member=i,point=int(point),goal=goal,plan=plan,roster=team,
+                       onPlan=int(on_plan),gain=amount,traveled=int(on_plan and float(amount)>10))
+        for batch,rows in seen.items():
+            check(len(rows)==9,path,batch,"incomplete recipient set")
+
+
 def duties(root):
     """Recheck the new regression's plans from the actual carrier for both soldiers."""
     builds = {v: k for k, v in PINS.items()}
@@ -299,6 +339,10 @@ if __name__ == "__main__":
     if playing:
         dump(args.tables / "strides.csv", playing)
         print(len(playing), "physical journeys in the stride regression")
+    anchors = list(anchor_duties(args.root))
+    if anchors:
+        dump(args.tables / "anchor_duties.csv", anchors)
+        print(len(anchors), "original soldiers in the three-member hand-back exercise")
     records = list(duties(args.root))
     if records:
         dump(args.tables / "duties.csv", records)

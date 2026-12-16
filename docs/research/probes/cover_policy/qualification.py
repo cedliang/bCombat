@@ -98,7 +98,8 @@ def qualify(d, rows, arm, folder, full=None, label="suite"):
     check(suite["healthy"] and suite["hc"] and sorted(suite["passTests"].split()) == expected, arm, "full tier")
     required = {"test_hc_cover_launch", "test_cover_launch_waypoints", "test_cover_peer", "test_cover_followers"}
     required.update(set(expected) & {"test_cover_replan", "test_cover_consecutive", "test_cover_order_gap",
-                                    "test_cover_recent_route"})
+                                    "test_cover_recent_route", "test_cover_stride", "test_hc_cover_stride",
+                                    "test_cover_detachments", "test_hc_cover_detachments", "test_cover_anchor_order"})
     totals = Counter(r["label"] for r in mine)
     labels = Counter(r["label"] for r in mine if r["healthy"] and required.issubset(r["passTests"].split()))
     check(any(n == totals[tag] == 10 for tag, n in labels.items()), arm, "ten complete focused repeats", labels, totals)
