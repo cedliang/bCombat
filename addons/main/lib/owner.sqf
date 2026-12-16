@@ -339,13 +339,24 @@ bcombat_fnc_cover_pending_move = {
 // The result names the peer that can account for this MOVE. An
 // unexplained event withdraws the relationship without issuing orders.
 bcombat_fnc_cover_peer_move = {
-	params ["_unit", "_group", "_cover", "_peer"];
+	params ["_unit", "_group", "_cover", "_peer", "_explained"];
 	private _sent = _cover getOrDefault ["issuedMove", []];
 	if (diag_frameNo == (_peer select 3) + 1 && { _sent isNotEqualTo [] }
 		&& { currentCommand _unit == "MOVE" }) exitWith {
 		private _plan = expectedDestination _unit;
 		if ((_plan select 0) distance2D _sent < 0.1) exitWith {
-			_peer set [3,-1];
+			// Two followers can publish their matching destinations before
+			// the first of two group callbacks. Let only one of those
+			// direct claims consume this event. The other still has to
+			// match on the very next callback, in this same frame.
+			private _parent = (_cover getOrDefault ["hold",[]]) param [0,objNull];
+			private _direct = (_plan param [1,""]) == "LEADER PLANNED" && { !isNull _parent }
+				&& { _parent == (_peer select 0) } && { _parent == leader _group }
+				&& { (_peer select 1) == _group } && { local _group } && { local _parent } && { alive _parent };
+			if (!_direct || { !(_parent in _explained) }) then {
+				_peer set [3,-1];
+				if (_direct) then { _explained pushBack _parent; };
+			};
 			_peer select 0
 		};
 		if ((_plan param [1,""]) == "DoNotPlan" && { ((_plan select 0) select [0,2]) isEqualTo [0,0] }) exitWith {
@@ -382,6 +393,7 @@ bcombat_fnc_owner_on_command_changed = {
 
 	private _waiting = [];
 	private _named = objNull;
+	private _explained = [];
 	{
 		if (local _x && { !isNil { _x getVariable "bcombat_cover_retry" } } && { !([_x] call bcombat_fnc_in_engine_attack) }) then {
 			_x setVariable ["bcombat_cover_retry", nil];
@@ -397,7 +409,7 @@ bcombat_fnc_owner_on_command_changed = {
 			if (_command == "MOVE") then {
 				private _peer = _cover get "routePeer";
 				if (!isNil "_peer") then {
-					private _actor = [_x,_grp,_cover,_peer] call bcombat_fnc_cover_peer_move;
+					private _actor = [_x,_grp,_cover,_peer,_explained] call bcombat_fnc_cover_peer_move;
 					if (!isNil "_actor") then { _named = _actor; };
 				};
 			};
