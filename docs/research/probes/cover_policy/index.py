@@ -11,6 +11,7 @@ from traces import page
 import run
 
 DESCRIPTIONS = {
+    "incidence": "Use of each mechanism and outcomes for the whole original assignment",
     "work": "Elapsed work and live group events for identical cue schedules",
     "work_actors": "Every original member of the runtime missions",
     "calls": "Individual timed functions and frame boundaries",

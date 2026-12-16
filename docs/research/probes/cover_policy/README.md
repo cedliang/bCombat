@@ -28,6 +28,7 @@ python3 -B "$P/transfers.py" "$D" "$T/tables"
 python3 -B "$P/runtime.py" "$D" "$T/tables"
 python3 -B "$P/signals.py" "$T/tables"
 python3 -B "$P/offers.py" "$T/tables"
+python3 -B "$P/incidence.py" "$T/tables"
 python3 -B "$P/renewals.py" "$T/tables"
 python3 -B "$P/journeys.py" "$T/tables"
 python3 -B "$P/ledger.py" "$D" "$T/tables"
@@ -164,6 +165,8 @@ Use `python3 -B "$P/run.py" runtime B Combined all -j 4` to assign one mission p
 
 ## Reading the results
 
+- [incidence.py](incidence.py) counts what actually occurred on each build in each comparison. The observer, case, opponent build and side still matter. `aloneShared` counts real shared-route claims with saved points and a formation count of one. It need not have changed an outcome. `anchoredSelf` counts a self-follow release following a claim anchored to someone else. `wait` counts a logged yield to an admitted follower. `conditionalWalk` counts native travel with the recorded parent conflict. Neither is an estimate of use across missions. The suffix `Groups` counts affected original assignments once. Check participation only in the live cases. `inactiveHold` counts soldiers with an approached screen, ten cumulative low-speed seconds in a hold without observed sight and no later shot in contact. Those seconds need not be continuous or on the same detour. The scripted passive groups cannot fire.
+- The ordinary timing and incidence views preserve different denominators. In the original `return` mission a screen uses the historical chest line. The additional observers require the stricter approached screen. A hop or native leg in `incidence.csv` is the first observed call for a request. A later snap and a second native leg do not add another start. Failed required-hop assertions remain in the test records.
 - [offers.py](offers.py) keeps every original actor in the pressure, field, march, streets, town and multiple panels. An offer needs an incoming comparison before withdrawal with a ready status and a scored cover alternative. Choosing to press instead is a valid opportunity. A full timing window excludes prior protection and needs eleven seconds after the first offer. Both members of the comparison must qualify. The two sides can differ on when or why a soldier became eligible.
 - In `offer_times.csv`, `n`, `absent`, `prior`, `short` and `full` count each side. Later columns use the matched actors. The direct chain needs a unique same-tick cover request on that comparison. Ties stay in the denominator. `by10` credits the start of an approached continuous second within ten seconds, even after a later reaction. `direct10` also needs the original request. `duty10` adds that actor’s later mission travel to `by10`. `mean10` counts every late or missing screen at ten. `meanReached` averages the full times for successes alone. `lower`, `equal` and `higher` count the signs of the comparison build’s net change in `by10` per worker pair. Role subtotals and the overall rows overlap.
 
