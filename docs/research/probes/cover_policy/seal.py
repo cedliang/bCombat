@@ -82,14 +82,15 @@ def verify_delivery(root):
         check(hashes == pins["builds"][name] == [m["mod"], m["pbo"]], name, "measurement and playtest differ")
         check(m["zipSHA256"] == runner.artifacts.file_digest(file), name, "zip checksum")
         package(src, file)
-    scene = root / "observation/CoverObservation.VR"
-    package(scene, scene.parent / (scene.name + ".zip"))
-    check(runner.artifacts.tree_digest(scene) == runner.artifacts.tree_digest(HERE / scene.name), "different scene")
+    for path in ("observation/CoverObservation.VR","patrol/CoverPatrol.Altis"):
+        scene = root / path
+        package(scene, scene.parent / (scene.name + ".zip"))
+        check(runner.artifacts.tree_digest(scene) == runner.artifacts.tree_digest(HERE / scene.name), "different scene")
     changes = json.loads((root / "diffs/index.json").read_text())
     for m in changes:
         check(run.PINS[m["base"]] == m["fromCommit"] and run.PINS[m["result"]] == m["toCommit"]
               and runner.artifacts.file_digest(root / "diffs" / m["file"]) == m["sha256"], m["file"])
-    print(len(packaged), "playtest zips, one observer and", len(changes), "review patches verified")
+    print(len(packaged), "playtest zips, two observers and", len(changes), "review patches verified")
 
 
 def populations(root, groups, actors, requests):

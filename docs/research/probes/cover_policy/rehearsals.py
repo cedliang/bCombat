@@ -39,6 +39,8 @@ def receipts(archive):
             args.append(info["build"])
         elif program == "observe.py":
             args.extend(["--rehearse", info["build"]])
+            if info.get("town"):
+                args.append("--town")
         for opt in ("holder", "fps"):
             if opt in info:
                 args.extend(["--" + opt, str(info[opt])])

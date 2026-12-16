@@ -316,7 +316,8 @@ def playtest(d, guidance):
     items = ['<section id="play"><h2>Private playtest builds</h2>',
              '<p>Extract one unsigned build and use the same CBA settings. '
              'Start with the <a href="PLAY.md">comparison guide</a> and '
-             '<a href="observation/CoverObservation.VR.zip">single-player observation mission</a>. '
+             '<a href="observation/CoverObservation.VR.zip">eight scenes with a pair</a>. '
+             'Use <a href="patrol/CoverPatrol.Altis.zip">the six-member patrol</a> on the two Altis approaches. '
              'No release decision has been made.</p>',
              '<div class="scroll"><table><tr><th>Load one</th><th>Use</th><th>What to watch</th></tr>']
     for label, (use, note) in guidance.items():
