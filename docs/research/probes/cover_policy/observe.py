@@ -1,5 +1,6 @@
 """Prepare the private Eden folder or rehearse its scene logic on a dedicated server."""
 import argparse
+from functools import partial
 import json
 from pathlib import Path
 import shutil
@@ -75,6 +76,9 @@ bcombat_degradation_distance = _saved;
         cfg = root / "server.cfg"
         cfg.write_bytes(altis_config())
         runner.SERVER_CFG_PATH = cfg
+        # Ordinary test dispatch otherwise uses the VR path bound when the
+        # harness module was loaded. A/B freezes and passes its own copy.
+        runner.dispatch = partial(runner.dispatch, server_cfg=cfg)
         runner.subprocess = SimpleNamespace(**vars(subprocess))
         runner.subprocess.Popen = altis_worker
     print(json.dumps(dict(build=arm, **({"town":True} if town else {}), revision=PINS[arm], mod=hashes[0], pbo=hashes[1], source=BASE,
