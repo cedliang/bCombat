@@ -63,7 +63,7 @@ class Mission
 					dataType="Object";
 					class PositionInfo
 					{
-						position[]={25610,40,21334};
+						position[]={25610,20.672,21334};
 					};
 					side="Civilian";
 					flags=7;
