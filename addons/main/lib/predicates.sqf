@@ -292,7 +292,8 @@ bcombat_fnc_cover_waypoint_alignment = {
 		_shared = (units _group) findIf {
 			_x != _unit && { local _x } && { alive _x } && {
 				private _peer = [_x, "routePeer", []] call bcombat_fnc_cover_field;
-				(_peer param [0, objNull]) == _unit && { (_peer select 1) == _group } && { (_peer select 3) != -2 }
+				_peer isNotEqualTo [] && { (_peer select 0) == _unit || { _unit in (_peer param [5,[]]) } }
+					&& { (_peer select 1) == _group } && { (_peer select 3) != -2 }
 					&& { (_peer select 4) == leader _group } && { (_peer select 2) distance2D _planned < 0.1 }
 			}
 		} >= 0;
