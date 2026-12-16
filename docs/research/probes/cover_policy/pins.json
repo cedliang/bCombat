@@ -365,6 +365,10 @@
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "closing"
     },
+    "bcef0456ac2358a1185140c409c37eb20ce69224cc35d8ab70f7a949fa734547": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "stack"
+    },
     "bd86d14f4cc8a91fe006d88fb2cfb0abf641184829d84e40e954e676da9515ee": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "stock",

@@ -119,7 +119,7 @@ def populations(root, groups, actors, requests):
     check(sum(int(g["oldCarriers"]) for g in columns) == len(carriers)
           and sum(int(g["turnToOld"]) for g in columns) == sum(int(m["people"]) for m in carriers),
           "obsolete plans in the six-member roster")
-    check(sum(x["bench"]=="bench_holdover" for x in table(root,"other"))==sum(1 for _ in table(root,"holdover")),
+    check(sum(x["bench"] in ("bench_holdover","bench_stack") for x in table(root,"other"))==sum(1 for _ in table(root,"holdover")),
           "prepared hold assignments")
     retained = list(table(root,"prior_holds"))
     original = [m for m in actors if m["scenario"] in holds.LIVE.get(m["bench"],())]

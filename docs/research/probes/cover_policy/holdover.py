@@ -11,7 +11,7 @@ from audit import check
 from holds import BUSY
 from read import dump, gain
 
-ROW = re.compile(r'\[HANDOVER(_END|_PARENTS|_LOG)?\] (\[.*\])"$')
+ROW = re.compile(r'\[HANDOVER(_END|_PARENTS|_LOG|_EXTRA)?\] (\[.*\])"$')
 
 
 def route(state, goal):
@@ -23,7 +23,7 @@ def observe(d, tables):
     workers = defaultdict(dict)
     with (tables/"other.csv").open() as f:
         for r in csv.DictReader(f):
-            if r["bench"]=="bench_holdover":
+            if r["bench"] in ("bench_holdover","bench_stack"):
                 key = r["run"],r["side"],r["worker"]
                 lane = int(r["trial"])
                 check(lane not in workers[key],key,"duplicate case")
@@ -68,9 +68,17 @@ def observe(d, tables):
                                  ("issue",bool(issue)),("visible",seen),("busy",before[0] in BUSY),
                                  ("owned",before[1] and before[2]>3),("former",before[0] in BUSY and before[1] and before[2]>3)):
                 check(int(r[field])==int(value),src,i,field)
-            fields = "run pair build side worker scenario rep trial role busy owned former mayMove admitted issue visible stopped leader follower both free gain leaderGain drift".split()
+            fields = "run bench pair build side worker scenario rep trial role busy owned former mayMove admitted issue visible stopped leader follower both free gain leaderGain drift".split()
             history = [event[2:] for event in log[i] if event[1]=="cover"]
-            yield dict({k:r[k] for k in fields}, atStart=before[0], atWithdrawal=withdrawal[0],
+            step = "original panel"
+            extra = ["",""]
+            if r["bench"]=="bench_stack":
+                step = ["untreated","hold","second"][i//3]
+                check(r["role"]==["repeat","stop","point"][i%3],src,i,"assessment")
+                check(not (step!="second" and int(r["admitted"])),src,i,"unexpected submission")
+                extra, = sample[i]["_EXTRA"]
+                check(len(extra)==2 and all(bool(causes)!=bool(clean[j]) for j,causes in enumerate(extra)),src,i,"cleanup")
+            yield dict({k:r[k] for k in fields}, setup=step, leadDetails=extra[0], memberDetails=extra[1], atStart=before[0], atWithdrawal=withdrawal[0],
                        atNext=after[0], afterInput=check_order[0], atTurn=turning[0], final=end[0],
                        method=issue[0] if issue else "", log=history,
                        initialPlan=before[7], laterPlan=check_order[7], finalPlan=end[7], leadPlan=leader[7],

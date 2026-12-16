@@ -72,7 +72,7 @@ PINS = {
     "Retain": "b9e5db20611dfab0bcebf57debe4295bcab4a9e8",
     "Through": "35a1d832254bb47a61b7746cf987c282b63b4e82",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light", "multiple", "runtime", "updates", "basis", "departing", "stride", "promotion", "running", "holdover", "progress", "motion"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light", "multiple", "runtime", "updates", "basis", "departing", "stride", "promotion", "running", "holdover", "progress", "motion", "stack"}
 
 
 def historical(name):
@@ -98,6 +98,27 @@ def wire(panel, mission):
             (dest / file).write_bytes(historical(file))
         if runner.artifacts.tree_digest(mission) != RETURN:
             raise ValueError("return fixture differs from the historical mission")
+    elif panel == "stack":
+        # Same earlier hold and withdrawal. Keep the original probe byte-exact.
+        text = (HERE / "bench_holdover.sqf").read_text()
+        for old, new in (
+            ('"earlyLull", 61, 9, 0.65', '"obscured", 66, 9, 4, 4'),
+            ('"laterLull", 66, 9, 4', '"afterwards", 66, 9, 4, 16'),
+            ('"_lull"];', '"_lull","_intervene"];'),
+            ('"repeat","repeat","repeat","original","fresh","quiet","stop","point","lock"',
+             ','.join(['"repeat","stop","point"']*3)),
+            ('_role=="fresh"', '_forEachIndex < 3'),
+            ('_role!="original"', '_forEachIndex >= 6'),
+            ('_lull+4 &&', '_lull+_intervene &&'),
+            ('_lull+5 &&', '_lull+_intervene+1 &&'),
+            ('call BCB_launchRestore;', 'call BCB_launchRestore; isNil {'),
+            ('[_name] call BCB_endIsolationCheck;', '}; [_name] call BCB_endIsolationCheck;'),
+            ('private _lane = _forEachIndex;',  (HERE / 'stack.sqf').read_text())
+        ):
+            if text.count(old)!=1:
+                raise ValueError(old)
+            text = text.replace(old,new)
+        (dest / f"{name}.sqf").write_text(text)
     elif panel in {"borrow", "runtime", "holdover"}:
         shutil.copyfile(HERE / f"{name}.sqf", dest / f"{name}.sqf")
     elif panel in PANELS:
@@ -455,7 +476,7 @@ call CR_restore;""")
 
 
 ALTIS = {"streets", "town"}
-ONE_SCENARIO = {"anchor", "pending", "refresh", "exchange", "returning", "later", "regroup", "rejoined", "signals", "light", "multiple", "runtime", "departing", "stride", "promotion", "running", "holdover", "progress", "motion"}
+ONE_SCENARIO = {"anchor", "pending", "refresh", "exchange", "returning", "later", "regroup", "rejoined", "signals", "light", "multiple", "runtime", "departing", "stride", "promotion", "running", "holdover", "progress", "motion", "stack"}
 
 
 def independent_servers(scenarios, repeat, jobs, boot_width=None, boot_seconds=0):
