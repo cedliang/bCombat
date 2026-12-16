@@ -18,6 +18,7 @@ P=docs/research/probes/cover_policy
 T=$(mktemp -d)
 (cd "$D" && sha256sum -c --quiet SHA256SUMS)
 python3 -B "$P/check.py" "$D"
+python3 -B "$P/rehearsals.py" "$D"
 python3 -B "$P/seal.py" "$D"
 python3 -B "$P/rebuild.py" --all-builds "$D"/prior/runs/ab1-* "$D"/runs/ab1-*
 python3 -B "$P/read.py" "$T/tables" "$D"/prior/runs/ab1-* "$D"/runs/ab1-*
@@ -36,6 +37,8 @@ python3 -B "$P/lanes.py" "$D" "$T/tables"
 python3 -B "$P/review.py" "$T/comparisons" "$D"/prior/runs/ab1-* "$D"/runs/ab1-*
 python3 -B "$P/traces.py" "$T/tables/members.csv" "$T/paths" "$D"/prior/runs/ab1-* "$D"/runs/ab1-*
 ```
+
+[rehearsals.py](rehearsals.py) checks the separate diagnostics, membership probes, transfer exercises and scene rehearsals. It prepares the original fixtures from their recorded commits in a temporary local clone, including earlier scripts with failed observations. It compares the addon, server configuration and entire mission tree. No Docker service or network access is needed for this step.
 
 [ledger.py](ledger.py) checks every new command against its launcher's source commit, then joins the worker budget, wall time and sampled load. [index.py](index.py) uses the hand-selected examples in `guide.json`, the ledger, analysis and logs to generate the local navigation page. Rebuild it with `python3 -B "$P/index.py" "$D" "$T/index.html"`. Compare its bytes with the original. Open the original in place so its links work. [seal.py](seal.py) checks the complete file inventory, links, analysis coverage and several independent totals. Omit `--create` on delivered archives. The shipment deliberately keeps the original run directories alongside the smaller benchmark exports.
 
