@@ -19,7 +19,7 @@ The [earlier hop comparisons](../checkpoint_roadmap_2026_12.md#L1404) motivated 
 
 Compare the same encounter window across variants. Record time with actual protection and fresh personal observation together, actions taken from shelter, and the longest break in participation while contact remains relevant. Keep brief peeks and returns identifiable. Track what the soldier knew separately from observer evidence of the opponent moving, going quiet or leaving the fight. Losing sight behind the wall must not remove the blind interval from the comparison. Mark opportunities that ended and check how the soldier responds to the change.
 
-**First comparison on `e98f9f6`.** Pick two protected points roughly a metre apart on one wall. At one the soldier can still see around the end. At the other the wall fills the view. Establish the difference with the soldier at rest, then separately approach each point through ordinary travel. Keep the same perceived contact, arrival direction and permitted posture. Repeat with a moved contact and an ended encounter. Include full exposure and an unobstructed return as controls. Check that the observer itself does not change the outcome.
+**First comparison completed on `e98f9f6`.** On the same concrete wall, 12/12 soldiers at the occupied edge responded from three-point screening and 0/12 did so a metre inside. Approaching often erased that advantage. See the [participation review](cover_participation.md) before commissioning more tests.
 
 | Where the useful opportunity disappears | How to tell | What to test if it matters |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ The existing [posture change](../../addons/main/lib/task.sqf#L350) works vertica
 
 **Configuration evidence only.** HEMTT extraction and derapification of `config\sdr\config.bin` from the seeded `addons/anims_f.pbo` (config SHA-256 `0ab08c3770df227bcdf4485ca5b544bc14464d3bad9b27ddccd1f7f3516d970e`) shows `AdjustL` and `AdjustR` in both `RifleStandActions` and `RifleKneelActions`. The corresponding stationary states have distinct collision shapes, transitions in and out, and adjusted walking actions. The [player controls](https://community.bohemia.net/wiki/Arma_3%3A_Field_Manual_-_Infantry_Controls) distinguish lateral adjustment from leaning. [getLeaning](https://wiki.arma3.io/commands/getLeaning.html) alone cannot certify that an adjustment changed the AI's view.
 
-**Unassigned feasibility check.** Start with the native action on an AI at rest, both sides, standing and kneeling, with a neutral control. Check the actual pose, eye displacement relative to the feet, drift, return and interruption by an order. If it works, test genuine personal observation at a marginal obstruction and at one too deep to see past. Keep observer truth separate. Compare a small animated step only if needed. Do not commit a gameplay feature on appearance alone. An in-place option belongs in the stance decision. A real step requires movement authority and cleanup. Neither warrants a parallel peek loop.
+**Feasibility checked.** A single lateral adjustment helped at a marginal stop. Repetition could carry the soldier past shelter. Treat it as movement. Fine vertical adjustment sometimes helped without the displacement. [Timing and exit evidence](cover_participation.md#when-to-end-the-pose) makes the existing hold owner the place to test that option. Genuine Q/E lean remains unproven for AI.
 
 ## What soldiers gained by slowing down
 
