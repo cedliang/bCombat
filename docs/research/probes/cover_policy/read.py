@@ -443,6 +443,20 @@ def episode(key, r, team, tables):
                   pointToTurn=sum(m["endResult"] == "edited goal instead" for m in members),
                   turnToOld=sum(m["endResult"] == "old goal instead" for m in members),
                   limitedGain=sum(m["endResult"] == "insufficient gain" for m in members))
+    # An attached follower can miss the new objective because of its
+    # carrier's plan, even if that follower never made a decision of its own.
+    carriers = defaultdict(list)
+    for m in members:
+        if m["endResult"] == "old goal instead":
+            carriers[m["form"]].append(m["member"])
+    responsible = [members[j] for j in carriers]
+    for m in members:
+        m["carryingOld"] = carriers.get(m["member"], [])
+    result.update(oldGroup=int(bool(carriers)), oldCarriers=len(carriers), oldLeader=int(0 in carriers),
+                  oldReplay=sum(bool(m["replayed"]) for m in responsible),
+                  oldFlip=sum(m["flip"] for m in responsible),
+                  oldSingle=sum(m["claimCount"] == 1 for m in responsible),
+                  oldUntouched=sum(m["claimCount"] == 0 for m in responsible))
     if not old:
         check(int(r["numStrict"]) == sum(a["strict"] for a in members) and
               int(r["numOK"]) == sum(a["traveled"] for a in members) and

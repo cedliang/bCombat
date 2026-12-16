@@ -191,6 +191,7 @@ def describe(table):
             nextProtectedOrder allThree namedAtReturn namedAtChoice returnPending choicePending movesBetween afterInputMoves
             firstShared firstProtected returnAway beforeIssued afterIssued beforeLoan afterLoan
             turnActors pointActors turnCompleted pointCompleted pointToTurn turnToOld limitedGain
+            oldGroup oldCarriers oldLeader oldReplay oldFlip oldSingle oldUntouched
             underOrder allUnderOrder nearAfterTravel activeOrNear group20 members20 plans20 laterPlans firstFree endPending endStops stopAfterSelf atProbe hadSmoke hasSmoke membersOK membersStrict followers followersStrict followersOK
             all_selected all_held all_shots all_heldShots all_displaced all_cut all_starts all_admits all_decisions
             all_searches all_replayed all_lost all_conditionalWalk
@@ -200,7 +201,7 @@ def describe(table):
             matched = [(a, b) for a, b in sample if all(x.get(k, "") not in ("na", "") for x in (a, b))]
             if not matched:
                 continue
-            binary = k in ("mateFirstHop","mateWalk","mateWhole","mateOpeningHop","mateSingleHop","mateReplaced",
+            binary = k in ("oldGroup","oldLeader","mateFirstHop","mateWalk","mateWhole","mateOpeningHop","mateSingleHop","mateReplaced",
                            "threeOpened", "threeOK", "nextProtectedOrder","allThree","firstPair5","firstPair10","bothAfterRetry","leadIssued","mateIssued","leadArrived","mateArrived","leadOpeningGoal","mateOpeningGoal","openingResult","openingWithArrival",
                            "strict", "pStrict", "bothOK", "leader", "partner", "bothOrder", "groupOK", "allTraveled", "order",
                            "togetherAtLull", "togetherAtEdit", "longPairOrder", "bothReached", "bothEarly", "allUnderOrder", "nearAfterTravel", "activeOrNear", "group20",

@@ -98,7 +98,8 @@ def describe(meta, lanes):
     moves = [t for *_,tasks in lanes for requests in tasks for t in requests]
     offers = [o for _,_,crew,_ in lanes for o in crew]
     row = dict(meta, groups=len(groups), actors=len(actors))
-    for field in ("groupOK","togetherAtLull","togetherAtEdit","group20","activeOrNear","allUnderOrder"):
+    for field in ("groupOK","togetherAtLull","togetherAtEdit","group20","activeOrNear","allUnderOrder",
+                  "oldGroup","oldCarriers","oldLeader","oldReplay","oldFlip","oldSingle","oldUntouched"):
         if all(g.get(field) not in (None,"","na") for g in groups):
             row[field] = sum(int(g[field]) for g in groups)
     if all(len(crew) == 2 for _,crew,_,_ in lanes):
