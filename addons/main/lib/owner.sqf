@@ -7,7 +7,7 @@
 // admission rule before it acts, bcombat_fnc_owner_may_act (below), which knows the running task and every holder.
 //
 // bcombat_owner (HashMap):
-//   "claims" resource -> [activity, since, value, frame]
+//   "claims" resource -> [activity, since, value, frame, optional issuing group until the MOVE callback]
 //            Step 1 has one resource, "move" (the movement order). The cover activity takes it just before
 //            its doMove and keeps it through the hold until task_rejoin releases it. value is the command
 //            bCombat last issued under the claim (["MOVE", pos] or ["STOP", pos]) and frame its diag_frameNo,
@@ -105,6 +105,7 @@ bcombat_fnc_owner_note_issued = {
 	if (isNil "_claim") exitWith {};
 	_claim set [2, _value];
 	_claim set [3, diag_frameNo];
+	if (_resource == "move" && { (_value param [0,""]) == "MOVE" }) then { _claim set [4,group _unit]; };
 	_claims set [_resource, _claim];
 	if ((_value param [0, ""]) == "STOP") then {
 		[group _unit] call bcombat_fnc_owner_watch_group;
@@ -276,6 +277,10 @@ bcombat_fnc_cover_peer_left = {
 		if (!local _x) then { continue };
 		private _record = _x getVariable "bcombat_owner";
 		if (isNil "_record") then { continue };
+		if (_x == _leaver) then {
+			private _claim = (_record get "claims") get "move";
+			if (!isNil "_claim" && { (_claim param [4,grpNull]) == _group }) then { _claim set [4,grpNull]; };
+		};
 		private _cover = _record get "cover";
 		if ((_cover getOrDefault ["anchorMove",grpNull]) == _group) then {
 			_cover deleteAt "anchorMove";
@@ -370,6 +375,30 @@ bcombat_fnc_cover_peer_move = {
 	nil
 };
 
+// A sibling's native remainder can publish a MOVE well after its hop
+// began. Account for at most one callback per observed doMove. A stale
+// or incomplete plan cannot protect someone else's relationship.
+bcombat_fnc_cover_native_departure = {
+	params ["_members","_group"];
+	private _actor = objNull;
+	{
+		if (!local _x || { !alive _x }) then { continue };
+		private _record = _x getVariable "bcombat_owner";
+		if (isNil "_record") then { continue };
+		private _claim = (_record get "claims") get "move";
+		if (isNil "_claim" || { (_claim select 3) != diag_frameNo - 1 }
+			|| { (_claim param [4,grpNull]) != _group } || { currentCommand _x != "MOVE" }) then { continue };
+		private _sent = _claim select 2;
+		if ((_sent param [0,""]) != "MOVE" || { ((_record get "cover") getOrDefault ["via",""]) != "doMove" }) then { continue };
+		private _plan = expectedDestination _x;
+		if ((_plan param [1,""]) == "LEADER PLANNED" && { (_plan select 0) distance2D (_sent select 1) < 0.1 }) exitWith {
+			_claim set [4,grpNull];
+			_actor = _x;
+		};
+	} forEach _members;
+	_actor
+};
+
 // CommandChanged: a local soldier whose claim's last command is bCombat's STOP, and whose command is no longer
 // STOP after bCombat's own frames, has a new order. Whoever gave it owns the soldier now. The claim is released at
 // once and without commands:
@@ -382,6 +411,11 @@ bcombat_fnc_owner_on_command_changed = {
 
 	private _waiting = [];
 	private _named = objNull;
+	private _members = units _grp;
+	private _native = if (_command == "MOVE" && { count _members >= 3 } && { local _grp }
+		&& { !isNil { _grp getVariable "bcombat_owner_leave" } }) then {
+		[_members,_grp] call bcombat_fnc_cover_native_departure
+	} else { objNull };
 	{
 		if (local _x && { !isNil { _x getVariable "bcombat_cover_retry" } } && { !([_x] call bcombat_fnc_in_engine_attack) }) then {
 			_x setVariable ["bcombat_cover_retry", nil];
@@ -397,8 +431,15 @@ bcombat_fnc_owner_on_command_changed = {
 			if (_command == "MOVE") then {
 				private _peer = _cover get "routePeer";
 				if (!isNil "_peer") then {
-					private _actor = [_x,_grp,_cover,_peer] call bcombat_fnc_cover_peer_move;
-					if (!isNil "_actor") then { _named = _actor; };
+					if (isNull _native) then {
+						private _actor = [_x,_grp,_cover,_peer] call bcombat_fnc_cover_peer_move;
+						if (!isNil "_actor") then { _named = _actor; };
+					} else {
+						if (_x == _native && { (_peer select 1) == _grp } && { (_peer select 3) != -2 }) then {
+							_peer set [3,-1];
+							_named = _peer select 0;
+						};
+					};
 				};
 			};
 			private _claim = (_record get "claims") getOrDefault ["move", []];
@@ -413,7 +454,7 @@ bcombat_fnc_owner_on_command_changed = {
 				[_x] call bcombat_fnc_cover_blacklist_release;
 			};
 		};
-	} forEach units _grp;
+	} forEach _members;
 	// The departing member can be later in the roster. Only its named
 	// peer can discount that first native MOVE. Never reset an earlier veto.
 	{
