@@ -406,6 +406,52 @@ def overview(d):
     return ''.join(lines)
 
 
+def repetitions(d):
+    with (d / "tables/encounters.csv").open() as f:
+        data = [r for r in csv.DictReader(f) if r["phase"] in ("discovery","confirmation","recent")]
+    result = ['<section id="repeat"><h2>Would the live result repeat?</h2>'
+              '<p>These encounters have nine pairs per worker, a live opponent and no imposed reaction. '
+              'Each line compares the same assignments. Read the original chest screen and the additional '
+              'approach check separately. The latter also requires a second blocked line. '
+              'Joint means both soldiers screened and taking the new turn.</p>'
+              '<p>The W / T / L counts show how many independent paired workers gave the first listed build '
+              'more, equal or fewer joint successes. The two differences show its joint margins when run as '
+              'base and head. A build against itself keeps the two sides in their original order.</p>']
+    first = [("CEH",candidate) for candidate in ("Guarded","Combined","CEH")]
+    extra = sorted({(r["build"],r["head"] if r["side"]=="base" else r["base"]) for r in data
+                    if r["phase"]=="recent" and r["build"] not in ("CEH","Guarded")})
+    for a,b in first+extra:
+        result.append(f'<details><summary>{escape(a)} and {escape(b)}</summary><div class="scroll"><table>'
+                      '<tr><th>Set</th><th>Screen</th><th>Pairs</th><th>Leader</th><th>Partner</th><th>Joint</th>'
+                      '<th>Group order</th><th>Replays</th><th>W / T / L</th><th>Δ base / head</th></tr>')
+        for phase, title in (("discovery","First"), ("confirmation","Confirmation"), ("recent","Return test")):
+            for detail, criterion in (("1","Approach"), ("0","Original")):
+                records = [r for r in data if r["build"]==a and {r["base"],r["head"]}=={a,b}
+                           and (a!=b or r["side"]=="base") and r["detail"]==detail and r["phase"]==phase]
+                if not records:
+                    continue
+                def score(key):
+                    a1 = sum(int(r[key]) for r in records)
+                    a2 = a1 - sum(int(r[key+"Delta"]) for r in records)
+                    return f"{a1} / {a2}"
+                diff = [int(r["jointDelta"]) for r in records]
+                signs = f"{sum(x>0 for x in diff)} / {diff.count(0)} / {sum(x<0 for x in diff)}"
+                delta = []
+                for side in ("base","head"):
+                    subset = [int(r["jointDelta"]) for r in records if r["side"]==side]
+                    delta.append(f"{sum(subset):+d}" if subset else "—")
+                cells = [title, criterion, str(sum(int(r["n"]) for r in records))]
+                cells += [score(key) for key in ("leaders","partners","joint","obedient","changedToReplay")]
+                cells.extend([signs, " / ".join(delta)])
+                result.append('<tr>' + ''.join(f'<td>{escape(x)}</td>' for x in cells) + '</tr>')
+        result.append('</table></div></details>')
+    result.append('<p>Replays count an earlier shared claim, self-follow, and a later private replay of '
+                  'the same XY by the leader. See <a href="tables/journeys.csv">each repeated route</a> '
+                  'for the precise sequence and the partner’s state. The two screen definitions can give '
+                  'different comparisons. Keep the controls with both.</p></section>')
+    return ''.join(result)
+
+
 def live(d, comparisons):
     if not comparisons:
         return ""
@@ -447,11 +493,11 @@ def cost_summary(d, names):
     if not names:
         return ""
     with (d / "tables/workloads.csv").open() as f:
-        work = list(csv.DictReader(f))
+        work = [r for r in csv.DictReader(f) if set(r["pair"].split("-")) <= set(names)]
     with (d / "tables/dispatch.csv").open() as f:
-        calibration = list(csv.DictReader(f))
+        calibration = [r for r in csv.DictReader(f) if set(r["pair"].split("-")) <= set(names)]
     result = ['<section id="cost"><h2>Work and responsiveness</h2>'
-              '<p>Pool each build’s measured missions, including identical-build controls. Each opening uses '
+              '<p>Only measurements between the listed builds, including identical-build controls. Each opening uses '
               '60 soldiers across nine groups. The light clock includes the original reaction, with no nested '
               'timers. The instrumented twin counts searches, active group callbacks and acceptance of first '
               'movement. Counts of searches and command events are means per mission. Leader delay includes scheduler time and requires a start.</p>'
@@ -510,7 +556,7 @@ td:first-child,td:nth-child(2){min-width:152px}.match td{padding:12px 9px}
 .match .minor{overflow-wrap:anywhere}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
 .match:nth-child(odd){background:#edf1ed}summary{overflow-wrap:anywhere}</style>
 <div class="tag">bCombat · Dedicated server · Arma 3 2.22</div>
-<nav><a href="#play">Playtest</a><a href="#matrix">Five builds</a><a href="#live">Live contact</a><a href="#results">Matched results</a><a href="#time">Delay</a><a href="#cost">Runtime</a><a href="#launch">17 challenges</a><a href="orders.html">Missed orders</a><a href="#examples">Trace guide</a><a href="#tables">Data</a><a href="#reviews">Analyzer</a>
+<nav><a href="#play">Playtest</a><a href="#matrix">Five builds</a><a href="#repeat">Live repeats</a><a href="#live">Live contact</a><a href="#results">Matched results</a><a href="#time">Delay</a><a href="#cost">Runtime</a><a href="#launch">17 challenges</a><a href="orders.html">Missed orders</a><a href="#examples">Trace guide</a><a href="#tables">Data</a><a href="#reviews">Analyzer</a>
 <a href="#checks">Checks</a><a href="#runs">Run finder</a></nav>
 <header><h1>Cover during an editable MOVE</h1>''',
            f'<p class="lead">{escape(items["summary"])}</p>',
@@ -521,6 +567,7 @@ td:first-child,td:nth-child(2){min-width:152px}.match td{padding:12px 9px}
            f'<div><b class="big">{excluded}</b>excluded runs</div></div></header>']
     out.append(playtest(d, items["play"]))
     out.append(overview(d))
+    out.append(repetitions(d))
     out.append(live(d, items.get("timing", [])))
     out.append(results(d, items["results"]))
     out.append(elapsed(d, items.get("timing", [])))

@@ -10,6 +10,7 @@ from urllib.parse import unquote, urlsplit
 from zipfile import ZipFile
 
 from audit import check, HERE, runner
+import cohort
 import offers
 from renewals import CHALLENGES
 import run
@@ -91,6 +92,45 @@ def verify_delivery(root):
     print(len(packaged), "playtest zips, one observer and", len(changes), "review patches verified")
 
 
+def populations(root, groups, actors, requests):
+    """Reconcile the assignment subsets with the original groups, including lanes without decisions."""
+    matrix = list(table(root, "contact_missions"))
+    totals = list(table(root, "cohort"))
+    names = set(cohort.assigned(root / "tables"))
+    check(names == {r["run"] for r in matrix}, "contact matrix run identities")
+    key = lambda x: (x["run"],x["side"],x["worker"],x["scenario"],x["rep"])
+    measured = [r for r in groups if r["run"] in names and r["scenario"]!="activity"]
+    per_worker = Counter()
+    for r in matrix:
+        per_worker[key(r)] += int(r["groups"])
+    check(per_worker == Counter(map(key, measured)), "worker coverage")
+    check(sum(int(r["actors"]) for r in matrix) == sum(int(r["n"]) for r in measured), "contact roster")
+    for field in ("groups","actors","old","oldCarriers","oldLeader","oldFlip","strict","groupOK","joint","screenOrder"):
+        check(sum(int(r[field] or 0) for r in totals) == sum(int(r[field] or 0) for r in matrix),
+              field, "cohort and mission totals")
+    check(sum(int(r["turnToOld"]) for r in groups) == sum(len(json.loads(m["carryingOld"])) for m in actors),
+          "assignments on obsolete plans")
+    check(sum(int(r["callbacks"] or 0) for r in groups) == sum(1 for _ in table(root,"departing")),
+          "departure callback count")
+    encounters = list(table(root,"encounters"))
+    check(sum(int(r["n"]) for r in encounters) == sum(1 for g in groups if g["bench"] in
+          ("bench_pressure","bench_return") and g["scenario"]=="encounter"),"unprompted encounter accounting")
+    rows = list(table(root, "incidence"))
+    for field in ("basisStored","basisEligible","basisUsed"):
+        check(sum(int(r.get(field) or 0) for r in requests) == sum(int(r.get(field) or 0) for r in rows),
+              field, "use of an earlier return")
+    units = list(table(root,"workloads"))
+    active = [r for r in table(root,"other") if r["bench"]=="bench_runtime"]
+    check(sum(r["scenario"]=="dispatch" for r in active)==sum(1 for _ in table(root,"dispatch")),
+          "calibration groups")
+    check(len(units)*9==sum(r["scenario"]!="dispatch" for r in active) and
+          len(units)*60==sum(1 for _ in table(root,"work_actors")), "runtime mission roster")
+    check(sum(int(r["samples"]) for r in active if r["scenario"]!="dispatch")==sum(1 for _ in table(root,"calls")),
+          "callback samples")
+    return dict(matrix_runs=len(names), live_encounter_pairs=sum(int(r["n"]) for r in encounters)//2,
+                timed_missions=len(units))
+
+
 def validate(root):
     verify_delivery(root)
     rows = list(table(root, "ledger"))
@@ -146,7 +186,8 @@ def validate(root):
         check(not entries, directory, entries.keys())
     return dict(comparisons=dict(Counter(r["area"] for r in rows)),
                 measured_worker_pairs=sum(int(r["assignments"]) for r in rows if r["run"] in ids),
-                scored_groups=len(cases), scored_members=len(crew), requests=len(moves))
+                scored_groups=len(cases), scored_members=len(crew), requests=len(moves),
+                **populations(root, cases, crew, moves))
 
 
 def files(root):
