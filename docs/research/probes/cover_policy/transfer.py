@@ -111,6 +111,39 @@ private _watch = _g addEventHandler ["CommandChanged",{
     return script
 
 
+def recent_observation(script):
+    """Check the returning leader on both owners, independently of the partner's live peer."""
+    edits = {
+        '[_leader,"ordinary","control"] call BCT_submitCoverLaunch':
+            '[_leader,"partial","control",{},true] call BCT_submitCoverLaunch',
+        '[_leader] call bcombat_fnc_task_rejoin;': '''[_leader] call bcombat_fnc_task_rejoin;
+private _observed = {
+    private _value = [_leader,"recentRoute",[]] call bcombat_fnc_cover_field;
+    _value isNotEqualTo [] && { (_value select 0) == _g } && { (_value select 1) == _peer }
+        && { (_value select 2) distance2D (_goals select 0) < 0.1 }
+        && { (_value select 3) == currentWaypoint _g } && { (_value select 4) > time }
+        && { !([_leader,"move"] call bcombat_fnc_owner_holds) }
+};
+private _lastRecent = false;
+[call _observed,"original hand-back is visible without a movement claim"] call BCT_assertTrue;''',
+        'if (local _holder) then { _lastPeer': '''if (local _leader) then { _lastRecent = call _observed; };
+    if (local _holder) then { _lastPeer''',
+        '[_lastStop,"the original cover hold': '''diag_log format ["[BCOMBAT_TEST] INFO last local recent %1", _lastRecent];
+[_lastRecent,"original hand-back remained observable until transfer"] call BCT_assertTrue;
+[_lastStop,"the original cover hold''',
+        '|| { ([_x,"routePeer",[]]': '''|| { ([_x,"recentRoute",[]] call bcombat_fnc_cover_field) isNotEqualTo [] }
+            || { [_x,"resumed",false] call bcombat_fnc_cover_field }
+            || { ([_x,"routePeer",[]]''',
+        '&& { ([_x,"routePeer",[]]': '''&& { ([_x,"recentRoute",[]] call bcombat_fnc_cover_field) isEqualTo [] }
+                && { !([_x,"resumed",false] call bcombat_fnc_cover_field) }
+                && { ([_x,"routePeer",[]]''',
+    }
+    for old, new in edits.items():
+        check(script.count(old) == 1, old, "recent transfer changed")
+        script = script.replace(old, new)
+    return script
+
+
 def prepare(arm, root, holder, fps):
     defaults = "-limitFPS=1000"
     check(runner.CONTAINER_LAUNCH_SCRIPT.count(defaults) == 2, "rate controls")
@@ -137,7 +170,7 @@ def prepare(arm, root, holder, fps):
             script = point_control(script, arm, holder)
         if arm == "Combined":
             script = matched_solo(script)
-    if holder == "reciprocal":
+    if holder in ("reciprocal","recent"):
         # Apply the fixture's matched leader caps only after the first
         # actual return, so both actors were free to reach their holds.
         cue = '[[_holder,["ordinary","whole"]'
@@ -146,6 +179,8 @@ def prepare(arm, root, holder, fps):
         check(all(script.count(token) == 1 for token in (pause, cue, release)), "transfer phase changed")
         before, after = (HERE / "reciprocal.sqf").read_text().split("// Return\n")
         script = script.replace(pause, "").replace(cue, before + cue).replace(release, after + release)
+    if holder == "recent":
+        script = recent_observation(script)
     if holder == "hop":
         # The ordinary native leg can discard peer evidence before
         # arrival. Require physical progress during this alternative.
@@ -184,7 +219,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", choices=sorted(run.PINS))
     parser.add_argument("--fps", type=int, choices=[50, 1000], default=1000)
-    parser.add_argument("--holder", choices=["leader", "follower", "hop", "reciprocal", "personal", "refresh", "distinct"],
+    parser.add_argument("--holder", choices=["leader", "follower", "hop", "reciprocal", "recent", "personal", "refresh", "distinct"],
                         default="follower")
     parser.add_argument("--prepare", action="store_true")
     parser.add_argument("--repeat", default=1, type=int)

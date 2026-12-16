@@ -24,6 +24,7 @@ def observe(path, digests):
     acts = defaultdict(dict)
     phases = {}
     anchors = {}
+    recent = {}
     matched = {}
     verdict = {}
     for line in path.read_text().splitlines():
@@ -34,6 +35,10 @@ def observe(path, digests):
             check(hits and rep not in phases, path, rep)
             elapsed, peer, renewed = hits.groups()
             phases[rep] = dict(seconds=elapsed, lastPeer=int(peer=="true"), lastRenewed=int(renewed=="true"))
+        if "INFO last local recent " in line:
+            hit = re.search(r"last local recent (true|false)", line)
+            check(hit and rep not in recent, path, rep)
+            recent[rep] = int(hit[1] == "true")
         if "INFO last local anchor " in line:
             hit = re.search(r"last local anchor (true|false)", line)
             check(hit and rep not in anchors, path, rep)
@@ -54,6 +59,7 @@ def observe(path, digests):
             verdict[rep] = m[1]
     check(set(phases) == set(verdict) == set(acts) and acts, path, "missing exercise")
     holder = meta.get("holder", "leader")
+    check(set(recent) == (set(acts) if holder == "recent" else set()), path, "hand-back samples")
     check(set(anchors) == (set(acts) if holder in ("personal", "refresh", "distinct") else set()), path, "anchor samples")
     check(set(matched) == (set(anchors) if arm == "Combined" else set()), path, "matched control samples")
     for n, phase in sorted(phases.items()):
@@ -62,7 +68,7 @@ def observe(path, digests):
         for i, (before, turn, point, end) in sorted(crew.items()):
             r = dict(label=path.stem, build=arm, revision=meta["revision"], mission=meta["mission"],
                      holder=holder, serverLimit=meta.get("fps",1000), repeat=n, setup=verdict[n], **phase,
-                     lastAnchor=anchors.get(n, ""), sameEdit=matched.get(n, "") if i >= 4 else "",
+                     lastAnchor=anchors.get(n, ""), lastRecent=recent.get(n,""), sameEdit=matched.get(n, "") if i >= 4 else "",
                      duty="point" if holder in ("personal", "distinct") and i in (0,2) else "turn",
                      actor=i, control=int(i in (2,3,5)), subject=["leader","partner","leader","partner","solo","solo"][i],
                      free=int(before[0]), startCmd=before[1], personal=int(point[0] and point[1]>10),
