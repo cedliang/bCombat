@@ -1,5 +1,6 @@
 """Fixed mission treatments for the practical displacement comparison."""
-CASES = ("offset", "offsetDuel", "offsetAuto", "offsetSide", "offsetLong", "offsetStock", "offsetOrder")
+CASES = ("offset", "offsetDuel", "offsetAuto", "offsetSide", "offsetLong", "offsetStock", "offsetOrder",
+         "offsetBrief", "offsetBriefDuel")
 TRIALS = {
     "stay": [],
     "once": [[12, 16]],
@@ -7,6 +8,7 @@ TRIALS = {
     "three": [[12, 16], [22, 26], [32, 36]],
     "long": [[12, 36]],
     "leave": [[12, -1]],
+    "short": [[12, 13]],
 }
 
 
@@ -14,7 +16,9 @@ def agenda(case):
     events = [(t, stage) for a, b in TRIALS["three"] for t, stage in ((a, "adjust"), (b, "return"))]
     if case == "offsetOrder":
         return events[:2] + [(32, "order"), (36, "gone")]
-    if case == "offsetDuel":
+    if case in ("offsetBrief", "offsetBriefDuel"):
+        events = [(12, "adjust"), (13, "return"), (16, "return")]
+    if case in ("offsetDuel", "offsetBriefDuel"):
         events.extend([(10, "oppose"), (43, "lull")])
     return sorted(events + [(48, "gone"), (52, "order")])
 
@@ -22,6 +26,8 @@ def agenda(case):
 def layout(case, lane, concrete, barrier):
     sites = [("inner", 2.30, "MIDDLE"), ("middle", 2.57, "MIDDLE"), ("outer", 2.65, "MIDDLE")]
     treatments = ("stay", "once", "three")
+    if case in ("offsetBrief", "offsetBriefDuel"):
+        treatments = ("stay", "short", "once")
     if case == "offsetAuto":
         sites = [(label, x, "AUTO") for label, x, _ in sites]
     if case == "offsetSide":
