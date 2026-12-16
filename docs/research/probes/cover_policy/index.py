@@ -11,6 +11,8 @@ from traces import page
 import run
 
 DESCRIPTIONS = {
+    "recent": "Self-follow, later assignment and partner STOP on each owner",
+    "departing": "Named peers and matched native destinations at each group command",
     "cohort": "Equal sets of opponents for each principal build and separate controls",
     "contact_missions": "Independent missions and original cue assignments in the balanced set",
     "workloads": "Total reaction costs, clocks and observed handler counts by original mission",

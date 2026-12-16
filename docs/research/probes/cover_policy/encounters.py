@@ -29,6 +29,7 @@ def collect(tables):
         check(sorted(groups) == sorted(other) == list(range(9)), run, worker, rep, "encounter lanes")
         label = record["label"]
         phase = ("confirmation" if label.startswith("confirm_live_") else
+                 "recent" if label.startswith("direct_") else
                  "discovery" if label.startswith(("wave_", "closeup_")) else "earlier")
         detailed = groups[0]["bench"] == "bench_pressure"
         joint = "bothOK" if detailed else "bothOrder"

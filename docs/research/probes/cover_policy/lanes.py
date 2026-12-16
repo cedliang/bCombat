@@ -63,6 +63,50 @@ def duties(root):
                            plan=plan, carrierPlan=actual, onPlan=int(on_plan), traveled=int(on_plan and gain > 10))
 
 
+RECENT = re.compile(r'INFO recent return (\d+) (\w+) initial (.*?) pending (true|false)"$')
+NEXT = re.compile(r'INFO recent duty (\d+) (\w+) leader (\S+) movement (\[.*\]) partner (.*?) drift (\S+)"$')
+
+
+def recent_returns(root):
+    """Read the original nine assignments, including the same executable test on the parent."""
+    order = ("route","immediate","next","same","distinct","leave","expire","cancel","late")
+    builds = {v: k for k, v in PINS.items()}
+    for path in sorted((root / "checks").glob("*/*.rpt")):
+        log = path.read_text()
+        if "INFO recent return " not in log:
+            continue
+        source = path.with_suffix(".log").read_text()
+        sha = re.search(r"^\+ git rev-parse HEAD\n([a-f0-9]{40})$", source, re.M)
+        check(sha and sha[1] in builds, path, "recent test checkout")
+        rep, worker = 1, 1
+        initial, end = {}, {}
+        for line in log.splitlines():
+            part = HEADER.match(line)
+            if part:
+                rep,worker = int(part[1] or 1),int(part[3])
+            for regex, store in ((RECENT,initial),(NEXT,end)):
+                hit = regex.search(line)
+                if hit:
+                    key = rep,worker,int(hit[1]),hit[2]
+                    check(key not in store and key[3] in order,path,key)
+                    store[key] = hit.groups()[2:]
+        check(initial.keys()==end.keys() and len(end)==len(order)*len({k[:3] for k in end}),path,"missing return")
+        for (rep,worker,machine,case), (gain, movement, partner, drift) in sorted(end.items()):
+            command, observed = initial[rep,worker,machine,case]
+            index = order.index(case)
+            x,y = 1250 + 2800*(index%3), 1050 + 2700*(index//3)
+            turn = case in ("route","expire","cancel")
+            expected = [x-380,y+125] if turn else [x+170*(case=="distinct"),y+500]
+            current, plan, target = json.loads(movement.replace('""','"'))
+            check(math.dist(target[:2],expected)<.15,path,case,"changed goal")
+            matches = current=="MOVE" and plan[1]=="LEADER PLANNED" and math.dist(plan[0][:2],expected)<.15
+            yield dict(folder=path.parent.name,label=path.stem,arm=builds[sha[1]],repeat=rep,worker=worker,
+                       machine=machine,case=case,first=command,recent=int(observed=="true"),
+                       duty="turn" if turn else "personal",goal=expected,command=current,plan=plan,
+                       gain=float(gain),leaderOK=int(matches and float(gain)>10),partner=partner,
+                       drift=float(drift),partnerOK=int(partner=="STOP" and float(drift)<1))
+
+
 def group_changes(root):
     path = root / "checks/membership/first.rpt"
     records = []
@@ -191,6 +235,10 @@ if __name__ == "__main__":
     observations, times, timings, points = cases(args.root)
     dump(args.tables / "edit_starts.csv", timings)
     dump(args.tables / "edit_points.csv", points)
+    returns = list(recent_returns(args.root))
+    if returns:
+        dump(args.tables / "recent.csv", returns)
+        print(len(returns), "recent return assignments")
     records = list(duties(args.root))
     if records:
         dump(args.tables / "duties.csv", records)
