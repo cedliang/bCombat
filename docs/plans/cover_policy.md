@@ -856,3 +856,41 @@ The corrected dedicated rehearsal `patrol_template/Guarded` loaded Altis for bot
 The early runtime sample contains a possible behavioural cost. In the changed-objective challenge across its first three Combined missions, all 27 leaders accepted the new detour, then travelled under the right plan at 20 s after the turn. Only 127 of 153 followers met the same progress and parent check. Every missed follower had a MOVE, with examples of real negative progress. Guarded had 300/300 including leaders on its first five copies, having forfeited the renewed trips. Check again on the balanced timing set.
 
 Add a separate, behavioural observation of these same nine groups of 2, 6 and 12 actors. Use the same walls, relative objective changes at the real launch gate, one opportunity for each leader, withdrawal at 12 s and turn at 26 s. Keep the standard position, protection and decision observer and sample at both 20 and 62 seconds after the turn. Retain every soldier, including those with the original formation parent but too little progress. Record arrival, approach behind cover, time exposed, lag at withdrawal, progress and the actual carrier. Compare Guarded and Combined in both directions and both same-build controls. These extra scripts can change scheduling. Keep the results out of the timings.
+
+### The five original gameplay comparisons
+
+See [the balanced observations](../research/probes/cover_policy/README.md#reading-the-results). Each of the five builds faced the other four in both roles with two workers per role. These counts exclude same-build controls, earlier exploratory panels and the separate confirmations. Each scene has 16 independent missions per build. Lanes inside one worker share scheduling. A/B pairs see the same scene and interventions but can perceive different evidence. None of the unprompted encounters, moving formations, ordinary town or overlapping-cue cases in this block used the new reconsideration.
+
+**Pairs.** Each entry gives original leader and partner approached screens, both screens plus the complete turn, then the complete turn alone. Each denominator is 144. A soldier must travel over 10 m under the later active plan and the original group must be back together. There are also two same-build worker pairs outside these totals.
+
+| Gameplay | Repeated overlap | Unprompted encounter | Moving pair |
+| --- | --- | --- | --- |
+| Accepted release | 144, 93 · 72 · 123 | 34, 35 · 6 · 118 | 42, 41 · 12 · 115 |
+| Pinned master | 143, 88 · 68 · 125 | 35, 34 · 3 · 111 | 26, 26 · 6 · 126 |
+| CEH | 144, 143 · 143 · 144 | 39, 42 · 30 · 138 | 32, 38 · 29 · 142 |
+| Guarded | 142, 140 · 138 · 144 | 42, 46 · 25 · 127 | 31, 34 · 19 · 131 |
+| Combined | 142, 142 · 140 · 144 | 36, 38 · 22 · 130 | 38, 37 · 24 · 132 |
+
+The fresh A vs B detailed overlap comparison actually favoured **B**, 19 vs 23 in 36, with 27 partner screens on each. The unmodified earlier observer went 31 vs 22 of 54. This is a real counterexample to assuming every draw shows the original joint decline. It does not remove the order conflicts, missed launches, or the recovery against *both* controls.
+
+Require an actual arrival or hold and the entire protected second before an abandonment, new request or hand-back. In the same row order the overlap joint counts become **46, 46, 137, 126, 130**. The equivalent unprompted counts are 6, 2, 30, 25 and 20. The moving pair gives 11, 5, 28, 18 and 24. Across the two direct CEH vs A overlap runs with 36 cases per build, CEH gave 36 against 18 joint physically and 36 against ten on the stricter task check. The eight screens omitted by this additional check on the release came on requests logging an order replacement, seven partners and one leader. Count real protection even if a command ended early, but separate the apparent mechanism. On the first read of 67,304 complete new actor journals across the study, there was just one interval across a subsequent veto without a new movement. The 2,208 actor, 1,735 request and 744 group records of this A versus CEH set retained all their earlier values when the new check was added. Removing any of the issue, sampled protection, requests or earlier ending from the exceptional sequence fails the new check.
+
+Under supplied overlap all 288 original actors per build had a legitimate offer and full observation window. With missing or late protection capped at 10 s, average time to protection fell from 5.17 s on A and 5.42 s on B to 4.23, 4.24 and 4.22 s on CEH, Guarded and Combined. At five seconds the counts were 224, 210, 257, 258 and 258. The same changes reduced initial hop calls from 138 and 150 to 84, 86 and 73. Single successful whole hops fell from 105 and 112 to 79, 78 and 67. Some real animation quality may have been lost. Use the subtraction comparisons for attribution.
+
+**Ordinary activity.** In the unprompted encounter the number with subsequent shots before withdrawal was 18, 17, 25, 30 and 29 out of 288. Only 0, 1, 0, 2 and 1 respectively recorded even one such shot while holding with a screened chest line. Among those reaching protection, 23, 24, 31, 28 and 24 accumulated at least 10 s stationary without observed sight during holds and had no further shot during contact. This does not show that these actors never helped or that a different decision was available. Their progress in the lull merits attention. Among all 288, 33, 22, 44, 46 and 28 gained at most 10 m before the edit. Average exposed low-speed time was within 7.69–8.22 s. A pair reaching a wall and finishing together cannot settle how useful the intervening action felt.
+
+**More than one reacting follower.** With normal hop permissions, of 96 three-person opportunities in trios, quartets and six-member groups, all three chose and were admitted in every case. Both orders of cue delivery contributed. Requiring three first-trip screens and correct travel for all original members gave 26 groups on A, 31 on B, **84 on CEH**, 62 on Guarded and 73 on Combined. The more conservative first-trip requirement gave 9, 7, 72, 55 and 62. Uncued members missed 21, 29, 14, 31 and 24 of 128 duties. Group travel alone was 84, 84, 88, 82 and 85. With hops disabled the three screens and orders gave 10, 5, 80, 71 and 79 of 96. An improvement in the reacting pair alone does not establish that a larger formation kept its orders. In the two-cue controls all 48 groups on each build kept their orders and all 112 uncued duties per build were met under normal settings.
+
+**Moving six and town.** Each cell shows approached screens among the original leaders (64) and the other five actors (320), the number of 64 groups passing the later turn test, and the number of people on an old active plan (384).
+
+| Gameplay | Moving six | Town A | Town B |
+| --- | --- | --- | --- |
+| A | 13, 59 · 63 · 1 | 32, 111 · 35 · 6 | 27, 133 · 35 · 30 |
+| B | 9, 47 · 63 · 1 | 32, 109 · 31 · 15 | 25, 146 · 34 · 41 |
+| CEH | 21, 85 · 64 · 0 | 32, 118 · 40 · 0 | 33, 141 · 44 · 0 |
+| Guarded | 18, 69 · 61 · 3 | 28, 100 · 35 · 2 | 33, 131 · 35 · 67 |
+| Combined | 14, 58 · 60 · 4 | 25, 101 · 40 · 7 | 29, 128 · 33 · 64 |
+
+Include possible early completion after correct observed travel and the town group results become 39, 39, 50, 42, 47 on the first layout and 37, 35, 48, 37, 36 on the second. Even CEH missed 16 groups on the second layout by this measure. Among the 384 actors in town B, the counts with an approached screen and correct subsequent individual travel were 120, 115, 141, 107, 110. When also requiring arrival and the complete protected second before hand-back the results were 90, 85, 110, 81 and 87. Exposed stationary time was similar, 9.35–9.81 s. CEH also had the most long blind holds without subsequent fire, 72 of 384, against 49, 64, 65 and 68. Supplied cues, terrain and a live opponent are distinct tests. Neither the zero old plans nor the extra screens on CEH establish universal superiority.
+
+The two clean isolated `diagnostics` controls on B and Combined each passed all ten repeats of the lifetime and bearing tests. Both CEH ownership setups at 50 FPS (moving hop) and both at the higher limit (held follower) also passed, including the original HC locality test. The earlier unequal full-suite results remain unchanged.
