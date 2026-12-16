@@ -1,0 +1,83 @@
+version=54;
+class EditorData
+{
+	moveGridStep=1;
+	angleGridStep=0.2617994;
+	scaleGridStep=1;
+	autoGroupingDist=10;
+	toggles=1;
+	class ItemIDProvider
+	{
+		nextID=10;
+	};
+};
+binarizationWanted=0;
+sourceName="CoverPatrol";
+addons[]={"A3_Characters_F"};
+class AddonsMetaData
+{
+	class List
+	{
+		items=0;
+	};
+};
+randomSeed=133742;
+class ScenarioData
+{
+	author="bCombat";
+};
+class Mission
+{
+	class Intel
+	{
+		briefingName="Watch a patrol in town";
+		timeOfChanges=1800;
+		startWeather=0;
+		startWind=0.1;
+		startWaves=0.1;
+		forecastWeather=0;
+		forecastWind=0.1;
+		forecastWaves=0.1;
+		forecastLightnings=0.1;
+		year=2035;
+		month=6;
+		day=24;
+		hour=12;
+		minute=0;
+		startFogDecay=0.014;
+		forecastFogDecay=0.014;
+	};
+
+	class Entities
+	{
+		items=1;
+		class Item0
+		{
+			dataType="Group";
+			side="Civilian";
+			class Entities
+			{
+				items=1;
+				class Item0
+				{
+					dataType="Object";
+					class PositionInfo
+					{
+						position[]={25610,20.672,21334};
+					};
+					side="Civilian";
+					flags=7;
+					class Attributes
+					{
+						isPlayer=1;
+						isPlayable=1;
+					};
+					id=2;
+					type="C_man_1";
+				};
+			};
+			class Attributes {};
+			id=1;
+		};
+	};
+};
