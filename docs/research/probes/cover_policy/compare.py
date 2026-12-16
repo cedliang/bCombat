@@ -23,7 +23,7 @@ def slices(r, s):
         yield "size-"+r["n"]
         if r["gateChanged"]==s["gateChanged"]=="1":
             yield "edited"
-    if r["bench"] == "bench_multiple":
+    if r["bench"] in ("bench_multiple","bench_distance"):
         if r["role"].endswith("Pair"):
             yield "two-cues"
         else:
@@ -110,7 +110,7 @@ def load(table):
                             items[0]["winner"] == "cover" and items[0]["decision"] == "ready" and
                             items[0]["placed"] == items[0]["admits"] == "1")
             first = tasks[:2]
-            if row["bench"] == "bench_multiple" and not row["role"].endswith("Pair"):
+            if row["bench"] in ("bench_multiple","bench_distance") and not row["role"].endswith("Pair"):
                 selected = [items[0] for items in tasks[:3] if opening(items)]
                 row["threeOpened"] = int(len(selected) == 3)
                 row["startsOfThree"] = sum(x["first"] != "na" for x in selected)

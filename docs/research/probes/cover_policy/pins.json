@@ -355,6 +355,10 @@
       "panel": "stock",
       "source": "58118df331e2a1ccefaf7f7e8856fae1c2974757"
     },
+    "9ec780751097a921991d24d4a4e175794a39b1602d098c3395edfbf8e076bfa4": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "distance"
+    },
     "a2833064989fae3caee82698740487ad8bcb391af56e51a565c79ea2f2f0dacd": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "stock",

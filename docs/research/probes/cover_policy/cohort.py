@@ -173,6 +173,7 @@ def separate(table):
     """Independent comparisons. Keep the host-pressure measurements and the smaller pool separate."""
     spec = {
         "blocks": ("town", ("streetsB",), 4, 8),
+        "farther": ("distance", ("synchronous","walking"), 2, 8),
         "junction": ("multiple", ("synchronous","walking"), 3, 12),
         "holds_pair": ("pressure", ("encounter",), 6, 12),
         "holds_town": ("town", ("streetsA","streetsB"), 3, 12),
@@ -208,8 +209,20 @@ def separate(table):
         check(set(labels)=={f"{key}_{arm}_{opponent}", f"{key}_{opponent}_{arm}"}
               and len(cases)==expected*len(labels), labels, scene, "opposite orientation or control absent")
         rows = [lane for _,lanes in cases for lane in lanes]
-        yield describe(dict(label=key,scenario=scene,cues=cues,build=arm,opponent=opponent,arm=role,
+        out = describe(dict(label=key,scenario=scene,cues=cues,build=arm,opponent=opponent,arm=role,
                             missions=len(cases),commands=" ".join(labels)),rows)
+        if key=="farther":
+            people = [m for _,crew,_,_ in rows for m in crew]
+            uncued = [m for _,crew,_,_ in rows for m in crew[cues:]]
+            out["missed20"] = sum(m["traveled20"]=="0" for m in people)
+            out["uncuedMiss20"] = sum(m["traveled20"]=="0" for m in uncued)
+            out["rightSlow20"] = sum(m["traveled20"]=="0" and m["plan20"]=="1" for m in people)
+            out["late"] = sum(m["traveled20"]=="0" and m["traveled"]=="1" for m in people)
+            out["uncuedLate"] = sum(m["traveled20"]=="0" and m["traveled"]=="1" for m in uncued)
+            out["stillMissed"] = out["missed20"]-out["late"]
+            out["newMiss"] = sum(m["traveled20"]=="1" and m["traveled"]=="0" for m in people)
+            check(out["stillMissed"]+out["newMiss"]==len(people)-out["traveled"],labels,"late counts")
+        yield out
 
 
 def build(table, names=BUILDS, panels=PANELS):

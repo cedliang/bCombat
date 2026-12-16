@@ -422,7 +422,7 @@ def episode(key, r, team, tables):
         before = [one(q, "edit")[1][0] for q in team]
         clear = [one(q, "edit")[1][1] for q in team]
     check(str(int(keep)) == r["point"] and role == r["role"] and len(initial) == len(team), key)
-    if key["bench"] == "bench_multiple":
+    if key["bench"] in ("bench_multiple","bench_distance"):
         size = {"three": 3, "four": 4, "six": 6}[role.removesuffix("First").removesuffix("Last").removesuffix("Pair")]
         order = [0, 1] if role.endswith("Pair") else [2, 1, 0] if role.endswith("Last") else [0, 1, 2]
         recipients = [item for _, item in of(team[0], "recipient")]
