@@ -27,6 +27,8 @@ BASE = "amovpknlmstpsraswrfldnon"
 
 def measure(key, seq, shots, events, phase, a, b, lim):
     r = window(key,seq,shots,events,phase,a,b,lim)
+    r["opposingPrimary"] = sum(e[0]=="shot" and e[3] and e[5]=="primary" and a<=e[2]<b for e in events)
+    r["opposingOther"] = r["opposing"]-r["opposingPrimary"]
     hit = [s for s in shots if a<=s["at"]<b and s["matched"] and s["pose"]==HIGH]
     polls = list(spans(seq,a,b,lim))
     def clear(p):
@@ -174,7 +176,7 @@ def summary(records):
         avg = ("two screen shoulders joint joint2 corroborated gap high highClear highSight hold stillOpen shifted "
                "peek rising busy heldIdle available").split()
         totals = ("used fullUse twoUse jointUse fired hits shelteredHits twoHits strictHits heldHits "
-                  "highHits highScreened highUse opposing received").split()
+                  "highHits highScreened highUse opposing opposingPrimary opposingOther received").split()
         def agg(k,fn):
             return fn(r[k] for r in data) if all(r[k] is not None for r in data) else None
         yield dict(zip(("panel","light","phase","site","arm"),group),n=len(data),

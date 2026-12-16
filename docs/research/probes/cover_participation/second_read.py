@@ -148,6 +148,25 @@ def review(source,out):
     write(out,"combat.csv",lanes)
     write(out,'teams.csv',teams)
     write(out,'additions.csv',adds)
+    # Use each mission as the unit here. Equal-sized teams occupy fixed sites
+    # in both the comparison and the same-build controls.
+    actor_file = source/"results/p4/actors.csv"
+    actors = list(csv.DictReader(actor_file.read_text().splitlines()))
+    contrasts = []
+    for run in sorted({r["run"] for r in teams}):
+        recorded = [r for r in teams if r["run"]==run]
+        table = [r for r in actors if r["run"]==run]
+        require({int(r["aid"]) for r in table}=={r["id"] for r in recorded} and
+                len(table)==len(recorded)==24,"actor membership")
+        def delta(rows,key):
+            def value(parity):
+                return st.mean(float(r[key]) for r in rows if int(r["team"])%2==parity)
+            return round(value(1)-value(0),5)
+        contrasts.append(dict(run=run,panel=recorded[0]["panel"],
+            reportedTorso=delta(table,"torso_prot_s"),reportedRecent=delta(table,"torso_eye5_s"),
+            reportedLive=delta(table,"torso_live_eye_s"),commonTorso=delta(recorded,"torsoSeconds"),
+            commonLive=delta(recorded,"torsoView")))
+    write(out,"missions.csv",contrasts)
     for label in sorted(set(r['label'] for r in lanes)):
         g=[r for r in lanes if r['label']==label]
         print(label,*[sum(r[k] for r in g) for k in ('shots','clear05','clear50','held','low','torso','head','noScreen','lowVisibleClear','torsoVisibleClear')],*[round(st.mean(r[k] for r in g),3) for k in ("torsoSeconds","torsoView","torsoFreshView","openStill","eyeFresh","hold")])

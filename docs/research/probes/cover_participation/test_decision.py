@@ -68,6 +68,8 @@ class Archive(unittest.TestCase):
         data = defaultdict(list)
         observation(m,rows,data)
         for r in data["windows"]:
+            self.assertEqual(r["opposingPrimary"],0)
+            self.assertEqual(r["opposingOther"],r["opposing"])
             self.assertLessEqual(r["highScreened"],r["shelteredHits"])
             self.assertLessEqual(r["highSight"],r["highClear"])
             self.assertLessEqual(r["highClear"],r["high"])

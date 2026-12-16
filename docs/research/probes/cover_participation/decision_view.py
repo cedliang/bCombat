@@ -32,6 +32,13 @@ CASES = [
 def chart(path,name):
     meta,rows = load(path,False)
     i,end,events,labels,track,ticks = current(path,name)
+    if ticks[-1][0]=="Opposing":
+        # BLUE still allows other FiredMan events. Show like-for-like primaries.
+        _,marks = ticks.pop()
+        opponent = [s for s in rows if s[:2]==["shot",i] and s[3]]
+        primary = [mark for mark,r in zip(marks,opponent,strict=True) if r[5]=="primary"]
+        if primary:
+            ticks.append(("Opposing",primary))
     points = {p.t:p for p in samples(rows,i)}
     labels.insert(1,"Geometric view")
     for t,_,bands in track:
@@ -64,7 +71,7 @@ def render(source,out):
     parts = [HEAD.replace("Participation from cover","After the soldier stops").replace("a pair","a group"),
              "<p>The blue geometric band is the observer’s clear view, even if the soldier has no fresh fix. "
              "Use Together for simultaneous evidence. The torso band uses sampled times. For exact screening "
-             "at each outgoing mark use shots.csv. The dark marks count linked responses at any exposure.</p>",
+             "at each outgoing mark use shots.csv. Event rows show primaries. Dark marks count linked responses at any exposure.</p>",
              "<nav>"]
     for k,(_,_,_,title,_,_) in enumerate(CASES,1):
         parts.append(f'<a href="#case{k}">{k} · {escape(title)}</a>')
