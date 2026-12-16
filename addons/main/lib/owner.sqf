@@ -345,11 +345,11 @@ bcombat_fnc_cover_peer_left = {
 // Any intervening MOVE has already invalidated this claim's evidence.
 bcombat_fnc_cover_confirm_peer = {
 	params ["_actor", "_peer", "_sent"];
-	if (isNull _actor || { !local _actor }) exitWith {};
+	if (isNull _actor || { !local _actor }) exitWith { false };
 	private _record = _actor getVariable "bcombat_owner";
-	if (isNil "_record") exitWith {};
+	if (isNil "_record") exitWith { false };
 	private _cover = _record get "cover";
-	if !((_cover getOrDefault ["routePeer", []]) isEqualRef _peer) exitWith {};
+	if !((_cover getOrDefault ["routePeer", []]) isEqualRef _peer) exitWith { false };
 	private _plan = expectedDestination _actor;
 	if (alive _actor && { local group _actor } && { group _actor == (_peer select 1) }
 		&& { leader _actor == (_peer select 4) } && { currentCommand _actor == "MOVE" }
@@ -357,9 +357,34 @@ bcombat_fnc_cover_confirm_peer = {
 		&& { (_cover getOrDefault ["issuedMove",[]]) isEqualTo _sent }
 		&& { (_plan select 0) distance2D _sent < 0.1 }) then {
 		_peer set [3,-1];
+		true
 	} else {
 		_cover deleteAt "routePeer";
+		false
 	};
+};
+
+// In a larger formation the same unpublished leg may also have
+// suspended an earlier departure. Confirm the issuer once. Never
+// recreate a relationship that a later event or cleanup removed.
+bcombat_fnc_cover_confirm_departure = {
+	params ["_actor", "_peer", "_sent", "_siblings"];
+	private _confirmed = [_actor,_peer,_sent] call bcombat_fnc_cover_confirm_peer;
+	{
+		_x params ["_unit","_previous"];
+		if (isNull _unit || { !local _unit }) then { continue };
+		private _record = _unit getVariable "bcombat_owner";
+		if (isNil "_record") then { continue };
+		private _cover = _record get "cover";
+		if !((_cover getOrDefault ["routePeer",[]]) isEqualRef _previous) then { continue };
+		if (_confirmed && { alive _unit } && { group _unit == (_peer select 1) }
+			&& { (_cover getOrDefault ["anchorMove",grpNull]) == group _unit }) then {
+			_previous set [3,-1];
+			_cover deleteAt "anchorMove";
+		} else {
+			_cover deleteAt "routePeer";
+		};
+	} forEach _siblings;
 };
 
 // Keep the admitted shared plan under observation until the first
@@ -395,7 +420,7 @@ bcombat_fnc_cover_pending_move = {
 // The result names the peer that can account for this MOVE. An
 // unexplained event withdraws the relationship without issuing orders.
 bcombat_fnc_cover_peer_move = {
-	params ["_unit", "_group", "_cover", "_peer"];
+	params ["_unit", "_group", "_cover", "_peer", "_unpublished", "_earlier"];
 	private _sent = _cover getOrDefault ["issuedMove", []];
 	if (diag_frameNo == (_peer select 3) + 1 && { _sent isNotEqualTo [] }
 		&& { currentCommand _unit == "MOVE" }) exitWith {
@@ -406,7 +431,11 @@ bcombat_fnc_cover_peer_move = {
 		};
 		if ((_plan param [1,""]) == "DoNotPlan" && { ((_plan select 0) select [0,2]) isEqualTo [0,0] }) exitWith {
 			_peer set [3,-2];
-			[bcombat_fnc_cover_confirm_peer, [_unit,_peer,+_sent], 0.12] call CBA_fnc_waitAndExecute;
+			// The callback is already spent, even if a further MOVE
+			// arrives in this frame after the native plan becomes visible.
+			private _claim = ((_unit getVariable "bcombat_owner") get "claims") get "move";
+			if (!isNil "_claim" && { count _claim > 4 }) then { _claim set [4,grpNull]; };
+			_unpublished pushBack [_unit,_peer,+_sent,[]];
 			_peer select 0
 		};
 		_cover deleteAt "routePeer";
@@ -419,8 +448,16 @@ bcombat_fnc_cover_peer_move = {
 	if (_anchor == (_peer select 0) && { _anchor == leader _group }
 		&& { (_peer select 1) == _group }
 		&& { local _anchor } && { currentCommand _anchor == "MOVE" }
-		&& { !([_anchor,"move"] call bcombat_fnc_owner_holds) }) then {
+		&& { !([_anchor,"move"] call bcombat_fnc_owner_holds) }) exitWith {
 		_cover set ["anchorMove",_group];
+		// Finish this event after inspecting the whole roster. Even a
+		// second event in the same frame ends a suspended relationship.
+		if ((_peer select 3) == -1 && { (_peer select 4) == _anchor }) then {
+			_earlier pushBack [_unit,_peer,_cover];
+		} else {
+			_cover deleteAt "routePeer";
+		};
+		nil
 	};
 	_cover deleteAt "routePeer";
 	nil
@@ -461,6 +498,8 @@ bcombat_fnc_owner_on_command_changed = {
 	params ["_grp", ["_command", ""]];
 
 	private _waiting = [];
+	private _unpublished = [];
+	private _earlier = [];
 	private _named = objNull;
 	private _members = units _grp;
 	private _native = if (_command == "MOVE" && { count _members >= 3 } && { local _grp }
@@ -501,7 +540,7 @@ bcombat_fnc_owner_on_command_changed = {
 				private _peer = _cover get "routePeer";
 				if (!isNil "_peer") then {
 					if (isNull _native) then {
-						private _actor = [_x,_grp,_cover,_peer] call bcombat_fnc_cover_peer_move;
+						private _actor = [_x,_grp,_cover,_peer,_unpublished,_earlier] call bcombat_fnc_cover_peer_move;
 						if (!isNil "_actor") then { _named = _actor; };
 					} else {
 						if (_x == _native && { (_peer select 1) == _grp } && { (_peer select 3) != -2 }) then {
@@ -524,6 +563,31 @@ bcombat_fnc_owner_on_command_changed = {
 			};
 		};
 	} forEach _members;
+	// Only one pending native leg to the same leader can explain the
+	// change. The old relationship remains unavailable until publication.
+	if (_earlier isNotEqualTo []) then {
+		private _candidate = [];
+		if (count _unpublished == 1 && { count _members >= 3 } && { local _grp }) then {
+			(_unpublished select 0) params ["_actor","_peer"];
+			if ((_peer select 0) == leader _grp && { (_peer select 1) == _grp }
+				&& { (_peer select 4) == leader _grp }
+				&& { ([_actor,"via",""] call bcombat_fnc_cover_field) == "doMove" }) then {
+				_candidate = _peer;
+			};
+		};
+		{
+			_x params ["_unit","_previous","_cover"];
+			if (_candidate isNotEqualTo [] && { (_candidate select 2) distance2D (_previous select 2) < 0.1 }) then {
+				_previous set [3,-2];
+				((_unpublished select 0) select 3) pushBack [_unit,_previous];
+			} else {
+				_cover deleteAt "routePeer";
+			};
+		} forEach _earlier;
+	};
+	{
+		[bcombat_fnc_cover_confirm_departure, _x, 0.12] call CBA_fnc_waitAndExecute;
+	} forEach _unpublished;
 	// The departing member can be later in the roster. Only its named
 	// peer can discount that first native MOVE. Never reset an earlier veto.
 	{

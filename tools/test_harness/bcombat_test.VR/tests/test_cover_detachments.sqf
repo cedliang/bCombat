@@ -18,7 +18,7 @@ private _cases = [];
 	group _u setBehaviour "AWARE";
 	_actors append [_u,_p,_q];
 	_cases pushBack [_u,_p,_q,_x,_base vectorAdd [0,500,0],_forEachIndex<3];
-} forEach ["promotion","promoted point","departure","peers","leader point"];
+} forEach ["promotion","promoted point","departure","peers","leader point","intervening"];
 { [[_x] call BCT_waitUnitInit,"three-person route initialized"] call BCT_assertTrue; } forEach _actors;
 { group (_x select 0) addWaypoint [_x select 4,0]; } forEach _cases;
 [[{
@@ -62,6 +62,20 @@ private _peer = { [_this,"routePeer",[]] call bcombat_fnc_cover_field };
 			|| { !_promote && { !([_q] call _departed) } }
 	} < 0
 },4,0.02] call BCT_waitUntil,"carrier alone and remaining follower accounted for"] call BCT_assertTrue;
+// Intervene as soon as the second native plan becomes visible. On a
+// fast server the event can precede publication and suspend both peers.
+private _extra = _cases select 5;
+_extra params ["_boss","_firstMover","_secondMover","","_point"];
+isNil {
+	private _stages = [_firstMover,_secondMover] apply { (_x call _peer) param [3,-3] };
+	diag_log format ["[BCOMBAT_TEST] INFO intervening Move %1 stages %2 frame %3",clientOwner,_stages,diag_frameNo];
+	if (-2 in _stages) then {
+		[_stages,[-2,-2],"unpublished second leg also suspended the earlier peer"] call BCT_assertEqual;
+		[([_boss,expectedDestination _boss] call bcombat_fnc_cover_waypoint_alignment) param [2,false],
+			"neither suspended relationship lends the route"] call BCT_assertFalse;
+	};
+	_boss doMove _point;
+};
 sleep 0.25;
 private _shared = {
 	params ["_who"];
@@ -70,6 +84,12 @@ private _shared = {
 {
 	_x params ["_u","_p","_q","_case","_goal","_promote"];
 	private _carrier = [_u,_p] select _promote;
+	if (_case=="intervening") then {
+		[_p call _peer,[],"earlier peer invalidated by the real intervening Move"] call BCT_assertEqual;
+		[_q call _peer,[],"later peer invalidated by the real intervening Move"] call BCT_assertEqual;
+		[[_carrier] call _shared,"no confirmation after a new personal Move"] call BCT_assertFalse;
+		continue
+	};
 	[[_carrier] call _shared,_case+" editable with current departures"] call BCT_assertTrue;
 	if (!_promote) then {
 		[(_p call _peer) param [0,objNull],_u,_case+" another issue did not consume the first peer"] call BCT_assertEqual;
