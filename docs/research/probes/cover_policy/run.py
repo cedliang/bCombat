@@ -74,6 +74,7 @@ PINS = {
     "Rally": "065495e5d0785b6869057b15a4205f174575c443",
     "Witness": "3f8bb91072657184338acc8b37dd840df933db8a",
     "Observed": "44fbc65e3f14e6ddee6b6791478bc933c1c4058c",
+    "AnchorControl": "bf7eede7e42e98c829d6a4719a62b0fec92df5aa",
 }
 PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light", "multiple", "runtime", "updates", "basis", "departing", "stride", "promotion", "running", "holdover", "progress", "motion", "stack"}
 
