@@ -3,6 +3,7 @@ CP_adjust = {
     params ["_id","_u","_plan","_back"];
     private _arm = _plan select 10;
     if (_back && {(_arm=="nudge")!=(round (time-CP_zero) in [9,13])}) exitWith {};
+    if (_back && {(_arm=="late")!=(round (time-CP_zero)==27)}) exitWith {};
     if (!_back && {!isNil "CP_opening"}) then {
         private _t = diag_tickTime;
         private _record = [_u] call CP_opening;
@@ -13,6 +14,7 @@ CP_adjust = {
     private _actual = animationState _u;
     private _state = ["RifleKneelActions","RifleStandActions"] select (_tag=="UP");
     private _verb = switch (_arm) do {
+        case "late";
         case "up": {"AdjustF"};
         case "down": {"AdjustB"};
         case "rise": {"UP"};

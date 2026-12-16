@@ -1,21 +1,23 @@
 """Fixed interventions during a real stop. All ordinary initiative remains enabled."""
-READ = ("readSide","readHeight","readStock","readChanged","readDuel","readAuto","readEarly","readCross")
-CASES = READ + ("fineSweep", "fineWall", "fineDuel", "fineAuto", "fineDuck", "fineStand")
+READ = ("readSide","readHeight","readStock","readChanged","readDuel","readAuto","readEarly","readCross","readLost")
+CASES = READ + ("fineSweep", "fineWall", "fineDuel", "fineAuto", "fineDuck", "fineStand", "fineReturn")
 
 
 def agenda(case):
     events = [(8,"adjust"), (22,"return"), (32,"gone"), (36,"order")]
     if case in ("readSide","readDuel","readChanged","readStock"):
         events = [(12,"adjust"),(13,"return"),(22,"return"),(32,"gone"),(36,"order")]
-    if case=="readEarly":
+    if case in ("readEarly","readLost"):
         events.append((9,"return"))
     if case=="readCross":
         events[0] = (12,"adjust")
-    if case=="readChanged":
+    if case in ("readChanged","readLost"):
         events.extend([(6,"away"),(23,"back")])
     if case=="readDuel":
         events.extend([(10,"oppose"),(25,"lull")])
-    if case=="fineDuel":
+    if case=="fineReturn":
+        events.append((27,"return"))
+    if case in ("fineDuel","fineReturn"):
         events.extend([(7,"oppose"), (25,"lull")])
     return sorted(events)
 
@@ -31,7 +33,7 @@ def layout(case, lane, concrete, barrier):
             for arm in arms:
                 rows.append(lane(label+"-"+arm,model,start,pose="AUTO",mode="free",action=arm,wall=(0,0,z)))
         return rows
-    if case in ("readSide","readDuel","readChanged","readEarly","readCross"):
+    if case in ("readSide","readDuel","readChanged","readEarly","readCross","readLost"):
         return [lane(label+"-"+arm,concrete,(x,-1.38),pose="AUTO",mode="admit",start=(2.15,-6.38),action=arm)
                 for label,x in (("inner",2.30),("middle",2.57),("outer",2.65))
                 for arm in (("stay","up","rise") if case=="readCross" else ("stay","nudge","edge"))]
@@ -42,6 +44,8 @@ def layout(case, lane, concrete, barrier):
     if case=="fineStand":
         heights = [("low",0),("lip",.08),("high",.16)]
     arms = ("stay","up","rise")
+    if case=="fineReturn":
+        arms = ("stay","up","late")
     if case=="fineStand":
         arms = ("stay","up","down")
     if case=="fineAuto":
@@ -68,7 +72,8 @@ def validate(panel, rows, design, require):
             forecasts = [r for r in rows if r[:2]==["forecast",i]]
             require(len(forecasts)==1 and forecasts[0][2]<=pulses[0][2],"missing forecast")
         require([(round(r[2]),r[3]) for r in pulses]==[(t,stage=="return") for t,stage in agenda(panel)
-                if stage=="adjust" or (stage=="return" and (t in (9,13))==(role[10]=="nudge"))],"posture clock")
+                if stage=="adjust" or (stage=="return" and (t in (9,13))==(role[10]=="nudge")
+                                      and (t==27)==(role[10]=="late"))],"posture clock")
         for r in pulses:
             require((r[5]=="control")==(role[10] in ("stay","repeat")),"control changed")
             if r[5]=="":
