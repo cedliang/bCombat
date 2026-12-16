@@ -371,6 +371,10 @@
       "panel": "stock",
       "source": "cc3d578649ac0de6348f307d7b2933c110004966"
     },
+    "d84124119a89342041c4917efb64c9c71469885b2598ab10479b105b7e6b9d3f": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "holdover"
+    },
     "da6a2bb8ad26b43343433ac30eff5e53473423288c2a8ca3c2ddc87fd681982d": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "updates"

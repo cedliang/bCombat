@@ -7,7 +7,7 @@ import run
 
 runner = run.runner
 HERE = Path(__file__).resolve().parent
-JOURNALED = {"bench_" + panel for panel in run.PANELS - {"stock", "borrow", "runtime"}}
+JOURNALED = {"bench_" + panel for panel in run.PANELS - {"stock", "borrow", "runtime", "holdover"}}
 
 
 def check(ok, *detail):

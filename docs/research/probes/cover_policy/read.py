@@ -257,6 +257,11 @@ def movements(seq, who, start, actor):
         closed = [u for u,d in order if d[1] in ("abandoned","released") and issued is not None and u>=issued]
         boundary = min([edge] + closed)
         reached = first and bool(arrivals) and arrivals[0]<=boundary and goal<boundary
+        # A second real screen may follow the first already scored
+        # interval. Retain the sample cadence and stop on any hand-back.
+        repeat = {"atGoal":0,"nearSec":0}
+        if n>0 and issued is not None and "strict" in actor:
+            repeat = expose([v for v in seq if issued<=v[0]<boundary], start, t, issued, .8)
         shots = [(u, d) for u, k, d in span if k == "shot"]
         # An actual animation request can precede the owner's "moving"
         # log. Without that log do not guess which plan ran. A snap may
@@ -288,6 +293,7 @@ def movements(seq, who, start, actor):
                    arrival=delta(arrivals[0], start) if arrivals else "na",
                    hold=delta(holds[0], start) if holds else "na", firstScreen=delta(goal, start) if first else "na",
                    toFirstScreen=delta(goal, t) if first else "na",
+                   repeatNear=repeat["atGoal"], repeatSeconds=repeat["nearSec"],
                    screenArrival=int(reached), screenBeforeEnd=int(reached and goal+1<=boundary),
                    shotsAfterScreen=sum(u >= goal + 1 for u, d in shots) if first else "na",
                    shotsHeld=sum(d[1] for _, d in shots), why=" / ".join(abandon),

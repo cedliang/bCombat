@@ -11,6 +11,7 @@ from zipfile import ZipFile
 
 from audit import check, HERE, runner
 import cohort
+import holds
 import offers
 from renewals import CHALLENGES
 import run
@@ -118,6 +119,12 @@ def populations(root, groups, actors, requests):
     check(sum(int(g["oldCarriers"]) for g in columns) == len(carriers)
           and sum(int(g["turnToOld"]) for g in columns) == sum(int(m["people"]) for m in carriers),
           "obsolete plans in the six-member roster")
+    retained = list(table(root,"prior_holds"))
+    original = [m for m in actors if m["scenario"] in holds.LIVE.get(m["bench"],())]
+    check(len(retained)==len(original) and sum(int(m["endStop"]) for m in retained)==
+          sum(int(m["endStop"]) for m in original), "live actors and stopped actors")
+    check(sum(int(m["replacements"]) for m in retained)==sum(1 for _ in table(root,"takeovers")),
+          "ownership transition population")
     encounters = list(table(root,"encounters"))
     check(sum(int(r["n"]) for r in encounters) == sum(1 for g in groups if g["bench"] in
           ("bench_pressure","bench_return") and g["scenario"]=="encounter"),"unprompted encounter accounting")
