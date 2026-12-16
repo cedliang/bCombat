@@ -101,10 +101,23 @@ sleep 0.35;
 	};
 	{ [_x] call bcombat_fnc_task_clear; } forEach [_u,_p,_q];
 } forEach _cases;
+private _remaining = {
+	params ["_unit"];
+	private _owner = _unit getVariable "bcombat_owner";
+	if (isNil "_owner") exitWith { [] };
+	private _cover = _owner get "cover";
+	["routePeer","anchorMove"] select { _x in _cover }
+};
 [[{ _actors findIf {
-	(_x call _peer) isNotEqualTo [] || { ([_x,"anchorMove",grpNull] call bcombat_fnc_cover_field) != grpNull }
-		|| { [_x,"move"] call bcombat_fnc_owner_holds }
+	([_x] call _remaining) isNotEqualTo [] || { [_x,"move"] call bcombat_fnc_owner_holds }
 } < 0 },4,0.05] call BCT_waitUntil,"released claims and evidence after interruption"] call BCT_assertTrue;
+{
+	private _observed = [_x,"anchorMove",grpNull] call bcombat_fnc_cover_field;
+	diag_log format ["[BCOMBAT_TEST] INFO after group departure %1 member %2 anchor %3 unequal %4 remaining %5 held %6",
+		clientOwner,_forEachIndex,_observed,_observed != grpNull,[_x] call _remaining,[_x,"move"] call bcombat_fnc_owner_holds];
+	[_observed,grpNull,"no previous independent anchor"] call BCT_assertEqual;
+	[_x call _peer,[],"no remaining direct relationship"] call BCT_assertEqual;
+} forEach _actors;
 [_actors] call BCT_cleanup;
 bcombat_degradation_distance = _saved select 0;
 bcombat_allow_direct_hop = _saved select 1;
