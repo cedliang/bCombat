@@ -111,7 +111,8 @@ def describe(table):
             row["inactiveHold"] = sum(m["strict"] == "1" and float(m["blindStill"]) >= 10 and
                                       int(m["laterContactShots"]) == 0 for m in people)
             for field in ("hopReplaced", "contactShots", "laterContactShots", "laterHeldScreens"):
-                row[field] = sum(int(m[field]) for m in people)
+                if all(m[field] != "na" for m in people):
+                    row[field] = sum(int(m[field]) for m in people)
             row["firedAfter"] = sum(int(m["laterContactShots"]) > 0 for m in people)
             row["firedAndMoved"] = sum(int(m["laterContactShots"]) > 0 and m["traveled"] == "1" for m in people)
         yield row

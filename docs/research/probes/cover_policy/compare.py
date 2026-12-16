@@ -2,6 +2,8 @@
 import argparse
 from collections import defaultdict
 import csv
+import json
+import math
 from pathlib import Path
 import statistics
 
@@ -29,6 +31,10 @@ def slices(r, s):
     if scene in ("synchronous", "walking", "overlap"):
         if r["n"] == "2" and r["openedTogether"] and s["openedTogether"]:
             yield "same-opening"
+            if r.get("mateGoal") and s.get("mateGoal") and math.dist(r["mateGoal"],s["mateGoal"]) <= 1:
+                yield "same-opening-near"
+                if {r["mateFirstHop"],s["mateFirstHop"]} == {0,1} and r["mateWalk"]+s["mateWalk"] == 1:
+                    yield "same-opening-switch"
     if scene == "delayed":
         yield "short" if r["role"] == "brief" else "timeout" if r["role"] == "long" else "intervention"
     if r["bench"] in ("bench_pending", "bench_anchor", "bench_refresh"):
@@ -105,6 +111,11 @@ def load(table):
                 if row.get("strict"):
                     row["openingResult"] = row["leadOpeningGoal"] * row["mateOpeningGoal"] * int(row["groupOK"])
                     row["openingWithArrival"] = row["openingResult"] * row["leadArrived"] * row["mateArrived"]
+                    mate = first[1][0]
+                    row.update(mateFirstHop=int(mate["method"] == "hop"), mateWalk=int(mate["conditionalWalk"]),
+                               mateGoal=json.loads(mate["dest"])[:2], mateWhole=int(mate["hopKind"] == "whole"),
+                               mateOpeningHop=int(mate["hopKind"] == "opening"), mateSingleHop=int(mate["singleHop"]),
+                               mateReplaced=int("order replaced" in mate["why"]))
                     # Both members chose cover at the opening.
                     # A later request cannot make the first one successful.
                     onset = [float(items[0]["toFirstScreen"]) if items[0]["firstScreen"] != "na"
@@ -163,6 +174,7 @@ def describe(table):
                     missions=len({(a["run"], a["worker"]) for a, _ in sample}))
         fields = """
             threeOpened startsOfThree safeOfThree threeOK
+            mateFirstHop mateWalk mateWhole mateOpeningHop mateSingleHop mateReplaced
             openedTogether leadIssued mateIssued leadArrived mateArrived leadOpeningGoal mateOpeningGoal openingResult openingWithArrival
             firstPair5 firstPair10 bothAfterRetry unissued claimsNoTravel extraRequests allArrivals noTravelCut atLeastThree activeAfter shotAfter protectedOrder
             leader partner joint bothOrder strict pStrict bothOK early pEarly bothEarly hasStart mateStart order
@@ -188,7 +200,8 @@ def describe(table):
             matched = [(a, b) for a, b in sample if all(x.get(k, "") not in ("na", "") for x in (a, b))]
             if not matched:
                 continue
-            binary = k in ("threeOpened", "threeOK", "nextProtectedOrder","allThree","firstPair5","firstPair10","bothAfterRetry","leadIssued","mateIssued","leadArrived","mateArrived","leadOpeningGoal","mateOpeningGoal","openingResult","openingWithArrival",
+            binary = k in ("mateFirstHop","mateWalk","mateWhole","mateOpeningHop","mateSingleHop","mateReplaced",
+                           "threeOpened", "threeOK", "nextProtectedOrder","allThree","firstPair5","firstPair10","bothAfterRetry","leadIssued","mateIssued","leadArrived","mateArrived","leadOpeningGoal","mateOpeningGoal","openingResult","openingWithArrival",
                            "strict", "pStrict", "bothOK", "leader", "partner", "bothOrder", "groupOK", "allTraveled", "order",
                            "togetherAtLull", "togetherAtEdit", "longPairOrder", "bothReached", "bothEarly", "allUnderOrder", "nearAfterTravel", "activeOrNear", "group20",
                            "early", "pEarly", "hasStart", "mateStart", "reached", "mateOK")

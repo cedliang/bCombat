@@ -125,11 +125,17 @@ def describe(meta, lanes):
     for field in ("selected","admitted","starts","decisions","searches","wait","conditionalWalk","reconsidered",
                   "displaced","cut","hopReplaced","strict","traveled","contactShots","laterContactShots",
                   "laterHeldScreens","flip","endStop","free"):
-        row[field] = sum(int(m[field]) for m in actors)
+        if all(m[field] != "na" for m in actors):
+            row[field] = sum(int(m[field]) for m in actors)
     row["extra"] = sum(max(0,int(m["admitted"])-1) for m in actors)
     row["noIssue"] = sum(t["first"]=="na" for t in moves)
     row["cutMiss"] = sum(t["activeCut"]=="1" and t["first"]=="na" for t in moves)
     row["hop"] = sum(t["method"]=="hop" for t in moves)
+    row["whole"] = sum(t["hopKind"]=="whole" for t in moves)
+    row["opening"] = sum(t["hopKind"]=="opening" for t in moves)
+    row["singleHop"] = sum(int(t["singleHop"]) for t in moves)
+    row["snap"] = sum(int(t["snap"]) for t in moves)
+    row["followedByTravel"] = sum(int(t["followedByTravel"]) for t in moves)
     row["arrived"] = sum(t["arrival"]!="na" for t in moves)
     row["screen3"] = sum(float(m["best"])>=3 for m in actors)
     row["old"] = sum(m["endResult"]=="old goal instead" for m in actors)

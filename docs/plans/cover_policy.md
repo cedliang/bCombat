@@ -693,3 +693,9 @@ Finish one balanced set of direct runs for A, B, CEH, Guarded and Combined. For 
 ### Remaining ownership checks
 
 Use the original follower and hop transfers on CEH. It has no peer or extra departure watcher to carry across the transfer. It must still relinquish reservations, holds and the original group command watcher. On a build using one recent personal self-follow, also require that specific observation at last locality, while the originally promoted partner holds a live claim. Require neither field survives on either machine. Keep the existing physical turn, replacement and return checks. No new private-transfer hypotheses.
+
+### A useful whole hop can be exchanged for a walk
+
+Use the existing actual first-call observer and the sequence of owner decisions. Preserve missing descriptions. A single whole hop with no further logged leg, arrival or hold and one real approached screen is evidence of a successful stride. It is an imperfect substitute for visual judgement. Distinguish a native travel handoff from an opening hop, an aborted whole hop, a later snap and a veto before moving at all. The pressure observer never installed the field mission's interruption wrapper. Show its missing samples explicitly. Keep all comparable choices and cases with different destinations.
+
+Compare Pair against OrdinaryHop for the effect of choosing a native leg in the already waiting pair, and against NoWait for the effect of waiting with the same conditional first leg. Keep the two sides, both cue orders and A/A controls. Inspect substitutions where the initial partner targets are within one metre on both builds as a diagnostic only. Do not infer that a hop would have worked on the other build. If those observations are sparse, use an additional independent wave of the two original cases with the same protocol, keeping its results separate.

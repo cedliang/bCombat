@@ -144,7 +144,10 @@ def history(seq, who, old, start, focus, edit, at_edit, goals, all_last, pre_goa
                 stopAfterSelf=int(bool(clean and last[0] == "STOP" and releases and releases[-1][1] == "doFollow self")),
                 endAfterRelease=delta(end, releases[-1][0]) if releases else "na")
     if not old:
-        info.update(hopReplaced=len(of(seq, "interrupted")), endAfter=delta(end, start))
+        # The pressure observer reuses the original encounter setup. It
+        # never installs the extra interruption wrapper in policy_field.
+        info.update(hopReplaced="na" if who["bench"] == "bench_pressure" else len(of(seq, "interrupted")),
+                    endAfter=delta(end, start))
         # The engine-side strict result uses all samples. Also derive a
         # separate check after the focused issue, including second detours.
         dense = who["bench"] in ("bench_separation", "bench_cycle", "bench_returning", "bench_later", "bench_regroup", "bench_rejoined") and focus > start
@@ -225,6 +228,16 @@ def movements(seq, who, start, actor):
         abandon = [d[3] for u, d in order if d[1] == "abandoned"]
         first = issued is not None and issued <= goal < edge
         shots = [(u, d) for u, k, d in span if k == "shot"]
+        # An actual animation request can precede the owner's "moving"
+        # log. Without that log do not guess which plan ran. A snap may
+        # follow a native leg and cannot count as a first hop.
+        legs = [d for _, d in order if d[1] == "moving"]
+        kind = ""
+        if moves and moves[0][0] == "hop":
+            kind = "unlogged"
+            if legs and legs[0][2] == "direct hop" and "snap" not in legs[0][3]:
+                kind = "opening" if "launch" in legs[0][3] else "whole"
+        single = kind == "whole" and len(legs) == 1 and bool(arrivals) and first
         yield dict(**who, request=n+1, sec=delta(t, start), sameTick=int(t == edge),
                    lastReaction=delta(risk[-1], start) if risk else "na",
                    trigger=choice[0] if choice else "", source=choice[1] if choice else "",
@@ -233,6 +246,9 @@ def movements(seq, who, start, actor):
                    admits=len(changes), activeCut=int(any(d[4] for d in changes)),
                    claimAt=delta(claims[0][0], start) if claims else "na",
                    saved=claims[0][1][2] if claims else [], shared=int(claims[0][1][3]) if claims else "na",
+                   hopKind=kind, singleHop=int(single) if "strict" in actor else "na",
+                   snap=sum(d[2] == "direct hop" and "snap" in d[3] for d in legs),
+                   followedByTravel=int(bool(kind) and any(d[2] in ("doMove","moveTo") for d in legs)),
                    commands=len(departures), logged=delta(departures[0], start) if departures else "na",
                    conditionalWalk=sum(d[1] == "moving" and "leader moving to cover" in d[3] for _, d in order),
                    waiting=int(any(d[1] == "waiting" for _, d in order)),
