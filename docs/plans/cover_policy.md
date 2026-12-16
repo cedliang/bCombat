@@ -777,3 +777,22 @@ In the first ten `departures_` comparisons, two `respond` roles give the leader 
 Use the real first-issue checks and commands for supplied ordinary, whole and opening movement. Intervene after measurable travel where practicable. Include true replacements, the same group objective refreshed, a choice with no later mission intervention, a matching fixed team Move with everyone still attached, an entirely different personal point and a private assignment solely to the last follower. That last case can look like the leader losing the whole formation and cost it a useful stride. Compare with B and the parent in both directions. A recovery only in the conditioned set carries less weight than a loss in ordinary encounters. Do not require a fresh classification when all actors remain attached. Leave other native interruption mechanisms alone.
 
 The first dedicated town rehearsal timed out in both shards. The harness tested the Altis mount against a VR template bound as a Python default. No scene ran. Pass the configuration explicitly to ordinary test dispatch as the scored A/B harness already does with its own frozen inputs. Specify the civilian addon dependency in the Eden mission. Keep the first receipts under `checks/patrol_first` including their requested configuration. That digest describes the prepared file. The looping VR mission name in these RPTs shows what actually happened. Require affirmative Altis world and complete scene checks in the replacement run.
+
+### How often the last self-follow mattered
+
+In the two directions of `basis_` without forced orders during contact, the same-frame read of the ordinary rule found just **three** claims in 108 Resume assignments where the last hand-back actually changed the answer. All three went on to the new objective. One also showed a new one-second screen on that detour at the coarser retained-sample cadence. The whole group obeyed in 100 vs 93 assignments on Guarded. The difference exceeds the number of observed changes. The two sides of the Resume control had **11** such uses between them over 108 further assignments. The 11 actors turned, three with a new observed screen. These are useful turns following a real decision. They cannot establish 14 recoveries or grade late choices with under a second of remaining pressure against earlier ones. The Guarded control alone gave 48 and 53 groups turning on its two sides of 54.
+
+### Default-shard controls at the identical gameplay revisions
+
+The isolated suppression checks and the loose-fire test with its three immediate predecessors each passed ten out of ten on **both** B and Combined. All four additional full runs passed locality. The registered rosters differed, so default sharding placed the tests on different workers.
+
+| Order | Full run | Passed | Failure | Harness script diagnostics |
+| --- | --- | --- | --- | --- |
+| First | `reference_sides/suite` | 70/70 | none | 0 |
+| Second | `combined_sides/suite` | 73/75 | search lifetime and first live bearing observation | 111 |
+| Third | `combined_sides/reverse` | 75/75 | none | 0 |
+| Fourth | `reference_sides/reverse` | 68/70 | first live bearing observation and pre-existing movement test K2 | 111 |
+
+The 111 diagnostics in **each** failing control began with a missing first record, followed by invalid uses of its contents in test code. The common failures establish that the candidate is not required to see this symptom. They do not establish its cause. The lifetime assertion has [failed on earlier builds too](#distinguish-an-order-loss-from-a-slow-group-member). Keep these two isolated checks on the unchanged fixtures with both builds. No new native ATTACK study.
+
+In addition to `--require` for a complete first suite with its matching ten-repeat exercise, support naming the **actual** successful full retest and separate ten-repeat directory in the reader. Require an identical gameplay SHA for every input, its offline build and digest, all registered cases in a single full run, clean diagnostics, locality and the same ten complete focused repeats on one schedule. A retest does not change any earlier verdict. Combined has such a passing retest and a clean focused automatic schedule. It has also failed **two of three** complete suites and had failures on the other focused schedules. Keep these distinct in recommending a playtest.

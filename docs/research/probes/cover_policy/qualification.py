@@ -74,7 +74,7 @@ def extract(path, diags):
                    healthy=int(ok), fail=" ".join(failed), skip=" ".join(skipped), passTests=" ".join(passed))
 
 
-def qualify(d, rows, arm, folder):
+def qualify(d, rows, arm, folder, full=None, label="suite"):
     # Read the exact registered set from the candidate, not the research branch.
     sha = PINS[arm]
     with tempfile.TemporaryDirectory() as temp:
@@ -86,7 +86,15 @@ def qualify(d, rows, arm, folder):
     check(all(x in offline for x in [sha, digest, "+ hemtt check", "+ hemtt build --no-bin", "[self-test] PASS"]),
           arm, "offline")
     mine = [r for r in rows if r["folder"] == folder and r["build"] == sha]
-    suite, = [r for r in mine if r["label"] == "suite"]
+    if full is not None:
+        # The original verdict must remain present and distinct from a retest.
+        first, = [r for r in mine if r["label"] == "suite"]
+        check((full,label) != (folder,"suite"), arm, "same test")
+        print(arm, "initial full suite", "pass" if first["healthy"] else "fail",
+              "checking independent full run", full, label)
+        log = (d / "checks" / full / (label+".log")).read_text()
+        check("+ python3 tools/run_tests.py --hc -j auto --save-log " in log, arm, "default-shard full run")
+    suite, = [r for r in rows if r["folder"] == (full or folder) and r["build"] == sha and r["label"] == label]
     check(suite["healthy"] and suite["hc"] and sorted(suite["passTests"].split()) == expected, arm, "full tier")
     required = {"test_hc_cover_launch", "test_cover_launch_waypoints", "test_cover_peer", "test_cover_followers"}
     required.update(set(expected) & {"test_cover_replan", "test_cover_consecutive", "test_cover_order_gap",
@@ -102,10 +110,12 @@ if __name__ == "__main__":
     ap.add_argument("archive", type=Path)
     ap.add_argument("tables", type=Path)
     ap.add_argument("--require", nargs=2, action="append", metavar=("BUILD", "FOLDER"), default=[])
+    ap.add_argument("--retest", nargs=4, action="append", default=[],
+                    metavar=("BUILD", "FOLDER", "FULL_FOLDER", "LABEL"))
     args = ap.parse_args()
     diagnostic = []
     rows = [r for p in sorted((args.archive / "checks").glob("*/*.rpt")) for r in extract(p, diagnostic)]
-    for spec in args.require:
+    for spec in args.require + args.retest:
         qualify(args.archive, rows, *spec)
     dump(args.tables / "qualification.csv", rows)
     dump(args.tables / "hop_diagnostic.csv", diagnostic)

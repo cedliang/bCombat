@@ -36,11 +36,13 @@ python3 -B "$P/encounters.py" "$T/tables"
 python3 -B "$P/cohort.py" "$T/tables"
 python3 -B "$P/misses.py" "$T/tables" "$T/orders.html"
 python3 -B "$P/exports.py" "$D" "$T/collections"
-python3 -B "$P/qualification.py" "$D" "$T/tables" --require F play_fast --require Pair pair_checked --require Turn2 turn_order --require Guarded guarded
+python3 -B "$P/qualification.py" "$D" "$T/tables" --require F play_fast --require Pair pair_checked --require Turn2 turn_order --require Guarded guarded --retest Combined combined combined_sides reverse
 python3 -B "$P/lanes.py" "$D" "$T/tables"
 python3 -B "$P/review.py" "$T/comparisons" "$D"/prior/runs/ab1-* "$D"/runs/ab1-*
 python3 -B "$P/traces.py" "$T/tables/members.csv" "$T/paths" "$D"/prior/runs/ab1-* "$D"/runs/ab1-*
 ```
+
+The `--retest` argument identifies an explicit full, default-shard rerun on the same candidate, with the focused and offline results still drawn from the original directory. Combined failed its initial suite. See each entry in `qualification.csv` including all failed attempts. A passing full suite always requires every registered test, locality, no skips and zero harness script diagnostics. For these candidate checks one complete schedule of ten focused passes is also required.
 
 [rehearsals.py](rehearsals.py) checks the separate diagnostics, membership probes, transfer exercises and scene rehearsals. It prepares the original fixtures from their recorded commits in a temporary local clone, including earlier scripts with failed observations. It compares the addon, server configuration and entire mission tree. No Docker service or network access is needed for this step.
 
