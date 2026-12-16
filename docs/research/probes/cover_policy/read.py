@@ -317,6 +317,22 @@ def episode(key, r, team, tables):
               key, role, "different cues")
         check(all(len(of(q, "cue")) == len(of(q, "after")) == int(i in order) for i, q in enumerate(team)),
               key, role, "cue accounting")
+    objectives = [north]
+    updates = key["bench"] == "bench_updates"
+    if updates:
+        observed = of(team[0], "objective")
+        check(len(team)==2 and len(observed)==15, key, "objective schedule")
+        for step,(at,(number,xy)) in enumerate(observed,1):
+            shift = 5*step if key["scenario"] == "drifting" else 0
+            check(number==step and at-start >= 2+2*step-0.005 and at < one(team[0],"lull")[0]
+                  and math.dist(xy[:2],[north[0]+shift,north[1]])<0.15, key, "change", step)
+            objectives.append(xy)
+        for m in team:
+            clocks = of(m,"clock")
+            check(len(clocks)==15, key, "actor observations")
+            for j,(at,v) in enumerate(clocks):
+                check(len(v)==7 and v[0]==j+1 and at==observed[j][0]
+                      and math.dist(v[1][:2],objectives[j][:2])<0.15, key, j, "pre-edit observation")
     base = dict(**key, role=role, point=int(keep))
     individual = 1 if key["scenario"] in ("inherit", "untouched") else 0
     goals = [point if keep and (i == individual or not separate) else turn for i in range(len(team))]
@@ -339,6 +355,8 @@ def episode(key, r, team, tables):
         # that subject. In the edit challenges a second change, deletion etc.
         # can leave no simple goal for the interval, so retain distance only.
         pre_goal = None if key["scenario"] in ("revision", "restriction", "rivals", "recheck") else north
+        if updates:
+            pre_goal = objectives[-1]
         if key["bench"] == "bench_anchor":
             pre_goal, _ = one(team[0], "anchorGoal")[1]
         if keep and (i == individual or not separate):
@@ -364,6 +382,13 @@ def episode(key, r, team, tables):
             status = "edited goal instead" if fixed else "old goal instead"
         else:
             status = "other plan"
+        if updates:
+            if status=="other plan" and any(math.dist(plan[4][0][:2],xy[:2])<0.15 for xy in objectives):
+                status = "old goal instead"
+            clocks = [v for _,v in of(journal,"clock")]
+            actor.update(clockMoves=sum(v[3] for v in clocks), clockPending=sum(v[3] and not v[4] for v in clocks),
+                         clockHeld=sum(v[5] for v in clocks), clockDeferred=sum(v[6] for v in clocks),
+                         clockLag=round(max(t-start-2-2*v[0] for t,v in of(journal,"clock")),3))
         actor["endResult"] = status
         if interim:
             actor.update(under_order(journal, leader, edit, before[i], turn))

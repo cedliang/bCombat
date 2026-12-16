@@ -10,7 +10,7 @@ from audit import check
 from read import dump
 from review import ORDER
 
-PANELS = {"bench_return", "bench_pressure", "bench_policy", "bench_multiple", "bench_march", "bench_town"}
+PANELS = {"bench_updates", "bench_return", "bench_pressure", "bench_policy", "bench_multiple", "bench_march", "bench_town"}
 KEY = "run side worker bench scenario rep trial".split()
 
 
@@ -82,6 +82,13 @@ def describe(table):
         row = dict(bench=bench, scenario=scenario, baseline=a, comparison=b, arm=arm,
                    build=groups[0]["build"], missions=len({(g["run"],g["worker"]) for g in groups}),
                    groups=len(sample), actors=len(people))
+        if bench == "bench_updates":
+            for field in ("clockMoves","clockPending","clockHeld","clockDeferred","alignmentVeto","orderVeto"):
+                row[field] = sum(int(m[field]) for m in people)
+            row["clockActors"] = sum(int(m["clockPending"])>0 for m in people)
+            row["changes"] = (0 if scenario=="unchanged" else 15)*len(groups)
+            row["worstLag"] = max(float(m["clockLag"]) for m in people)
+            row["onEarlierPlan"] = sum(m["endResult"]=="old goal instead" for m in people)
         codes = [c for _,_,role in sample for c in role]
         for field in ("selected admitted claims hop native noIssue arrivals repeated decisions searches displaced cut cutMiss "
                       "wait conditionalWalk alonePlan aloneShared anchoredSelf lateVeto returnVeto deferred reconsidered "

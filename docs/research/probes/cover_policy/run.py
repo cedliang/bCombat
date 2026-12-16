@@ -66,7 +66,7 @@ PINS = {
     "ResumeControl": "407e07f6cc28db3f4f4c873d4941b3e49b8fb9d2",
     "Resume": "cc0d11daf553287d8e5279447ca9ca3cf10912f8",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light", "multiple", "runtime"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light", "multiple", "runtime", "updates"}
 
 
 def historical(name):
@@ -98,7 +98,7 @@ def wire(panel, mission):
         (dest / "return_watch.sqf").write_bytes(historical("return_watch.sqf"))
         for file in ("bench_policy.sqf", "policy_watch.sqf", "policy_field.sqf"):
             shutil.copyfile(HERE / file, dest / file)
-        if panel in {"streets", "field", "town", "march", "pressure"}:
+        if panel in {"streets", "field", "town", "march", "pressure", "updates"}:
             watch = dest / "policy_watch.sqf"
             text = watch.read_text()
             line = '{ diag_log format ["[POLICY] %1",[_name,_id,_index,_forEachIndex,_x]]; } forEach _events;'
@@ -293,9 +293,19 @@ def wire(panel, mission):
             watch.write_text(watch.read_text().replace('_now + 0.5', '_now + ([0.5, 0] select (_now - (_r get "clock") >= 26))'))
         if panel == "edges":
             script.write_text(source[:start] + (HERE / "edges.sqf").read_text() + source[start:])
-        if panel in {"streets", "town", "field", "march"}:
+        if panel in {"streets", "town", "field", "march", "updates"}:
             catalog = STREETS if panel in ALTIS else FIELD
-            if panel in {"town", "march"}:
+            if panel == "updates":
+                actors = ",".join(['"live"']*9)
+                lines = [f'    ["{case}", 87, 9, [{actors}]]'
+                         for case in ("unchanged","refreshing","drifting")]
+                catalog = "private _scenarios = [\n" + ",\n".join(lines) + "\n];\n"
+                source = source.replace('_name in ["battle","column"]', '_name in ["unchanged","refreshing","drifting"]')
+                slot = "if (_revise && { _elapsed >= 0.45"
+                if text.count(slot) != 1:
+                    raise ValueError("mission clock changed")
+                text = text.replace(slot,(HERE / "updates.sqf").read_text() + slot)
+            if panel in {"town", "march", "updates"}:
                 catalog = catalog.replace(", 87,", ", 130,")
                 before = text.index('if (_elapsed >= _edit && { !("from" in _st) })')
                 text = text[:before] + CHECKPOINT + text[before:]
