@@ -35,6 +35,8 @@ def slices(r, s):
                 yield "same-opening-near"
                 if {r["mateFirstHop"],s["mateFirstHop"]} == {0,1} and r["mateWalk"]+s["mateWalk"] == 1:
                     yield "same-opening-switch"
+    if r["bench"] == "bench_promotion" and all(x["actingAlone"] == x["leaderAway"] == "1" for x in (r,s)):
+        yield "promoted-" + r["role"]
     if r["bench"] == "bench_stride":
         yield "role-" + r["role"]
         if r["flew"] == s["flew"] == "1":
@@ -202,6 +204,7 @@ def describe(table):
             firstShared firstProtected returnAway beforeIssued afterIssued beforeLoan afterLoan
             turnActors pointActors turnCompleted pointCompleted pointToTurn turnToOld limitedGain
             oldGroup oldCarriers oldLeader oldReplay oldFlip oldSingle oldUntouched
+            thirdStopped namedFollower otherNamed stillJoined lastOff leaderAway actingAlone mateShared thirdOK thirdScreen
             suppliedOK filledLeg flew advanced ongoing watched passedProbe heardInFlight marked interrupted
             isolatedMove afterOrderAlone flightHold
             callbacks several emptied onIssue interventionOwners interventionNamed interventionPending interventionAlone

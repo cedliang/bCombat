@@ -271,6 +271,10 @@
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "edges"
     },
+    "5cbfa98a792f7cfd43d9e54db490ffbed99646275ab613066e69a7b1be2baeeb": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "promotion"
+    },
     "675dc5ce16892720e40463a5bba5c67a561407baaac55313403cf1d417d7ee70": {
       "config": "42a0c1b407ca2e9b218baebdb6324c314285b4000a84e8352256bf3ac55bcfae",
       "panel": "streets"

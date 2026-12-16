@@ -684,6 +684,23 @@ def episode(key, r, team, tables):
         if old:
             result.update(linked=u["linked"], priorApart=u["separated"], priorRejoin=u["rejoined"])
             check(int(r["clean"]) == result["clean"] and (not p or int(r["pSafe"]) == p["safe"]), key)
+    if key["bench"] == "bench_promotion":
+        check(len(team) == 3 and key["scenario"] in ("inherit","untouched"), key, "promotion")
+        check([len(of(q,"cue")) for q in team] == [1,int(key["scenario"]=="inherit"),int(role=="react")],
+              key, "cues")
+        at, (name, state) = one(team[2],"third")
+        later = one(team[1],"between")[0]
+        assigned, (snapshot, shared, saved) = one(team[1],"carrier")
+        mark, (direct, roster, status, joined, away) = one(team[1],"followers")
+        check(name == role and at <= later <= assigned == mark and len(state) == len(snapshot) == 3, key, "timing")
+        if role == "leaveBack":
+            check(not one(team[1],"absence")[1][0], key, "departure")
+        if role not in ("steady","react"):
+            result["thirdStopped"] = int(one(team[2],"release")[1][0][0]=="STOP")
+        result.update(namedFollower=int(1 in roster and status!=-2), otherNamed=int(2 in roster and status!=-2),
+                      stillJoined=int(joined), lastOff=int(away), leaderAway=int(shared and bool(saved)),
+                      actingAlone=int(snapshot[1][1:4]==[1,1,1]), mateShared=int(p["claimShared"] == 1),
+                      thirdOK=members[2]["traveled"], thirdScreen=members[2]["strict"])
     if key["bench"] == "bench_stride":
         check(len(team) == 2 and not any(of(s,"cue") for s in team), key, "supplied destinations")
         path = {"wholeLeg":"whole","openingLeg":"partial","nativeLeg":"ordinary"}[key["scenario"]]
