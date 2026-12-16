@@ -22,6 +22,62 @@ DUTY = re.compile(r'INFO paired duty (\d+) (\w+) member ([01]) gain (\S+) plan (
 ORDER_CASES = ("leader", "waiting", "earlier", "personal", "different", "route")
 
 
+PLAYED = re.compile(r'INFO playing (\d+) (whole|partial) (\w+) time (\S+) stride (\S+) first (\[.*\])"$')
+FINISHED = re.compile(r'INFO stride end (\d+) (whole|partial) (\w+) member ([01]) gain (\S+) plan (\[.*\]) roster (\[.*\])"$')
+STRIDE_CASES = ("personal", "team", "steady", "refresh")
+
+
+def strides(root):
+    """Keep every assignment, even if the requested animation never played."""
+    tags = {v:k for k,v in PINS.items()}
+    for path in sorted((root/"checks").glob("*/*.rpt")):
+        checkout = path.with_suffix(".log").read_text()
+        head = re.search(r"^\+ git rev-parse HEAD\n([a-f0-9]{40})$",checkout,re.M)
+        rep, worker = 1, 1
+        starts, ends = {}, defaultdict(dict)
+        for line in path.read_text().splitlines():
+            h = HEADER.match(line)
+            if h:
+                rep, worker = int(h[1] or 1), int(h[3])
+                continue
+            if "INFO playing " in line:
+                match = PLAYED.search(line)
+                check(match,path,line)
+                owner,method,case,second,approach,raw = match.groups()
+                event = json.loads(raw.replace('""','"'))
+                tag = rep,worker,owner,method,case
+                check(tag not in starts and case in STRIDE_CASES and event[0]=="hop" and float(approach)>=1,
+                      path,tag,"method")
+                starts[tag] = dict(played=1,at=second,approach=approach,origin=event[2],target=event[3],shared=int(event[5]))
+            elif "INFO stride end " in line:
+                match = FINISHED.search(line)
+                check(match,path,line)
+                owner,method,case,index,amount,raw,roster = match.groups()
+                i = int(index)
+                plan, team = [json.loads(x.replace('""','"')) for x in (raw,roster)]
+                key = rep,worker,owner
+                check(case in STRIDE_CASES and (method,case,i) not in ends[key],path,key,line)
+                ends[key][method,case,i] = plan,team,float(amount)
+        for (rep,worker,owner), trials in ends.items():
+            check(len(trials)==16 and head, path, rep, worker, "stride roster")
+            for (method,case,i), (plan,team,gain) in trials.items():
+                x = 1530+1900*STRIDE_CASES.index(case)
+                y = 2450+3650*int(method=="partial")
+                fixed = case=="team" or (case=="personal" and i==0)
+                goal = [x,y+510] if fixed else [x-400,y+110]
+                start = starts.get((rep,worker,owner,method,case),dict(played=0))
+                carrier,other = team[i][1:]
+                active = (carrier in (0,1) and carrier==other and team[carrier][0]=="MOVE"
+                          and plan[1]=="LEADER PLANNED" and math.dist(plan[0][:2],goal)<.1)
+                yield dict(folder=path.parent.name,label=path.stem,arm=tags[head[1]],repeat=rep,worker=worker,
+                           machine=owner,method=method,case=case,actor=i,**start,point=int(fixed),goal=goal,
+                           plan=plan,roster=team,correct=int(active),gain=gain,traveled=int(active and gain>10))
+            for method,case,i in trials:
+                if i==0:
+                    starts.pop((rep,worker,owner,method,case),None)
+        check(not starts,path,"unmatched actual stride")
+
+
 def duties(root):
     """Recheck the new regression's plans from the actual carrier for both soldiers."""
     builds = {v: k for k, v in PINS.items()}
@@ -239,6 +295,10 @@ if __name__ == "__main__":
     if returns:
         dump(args.tables / "recent.csv", returns)
         print(len(returns), "recent return assignments")
+    playing = list(strides(args.root))
+    if playing:
+        dump(args.tables / "strides.csv", playing)
+        print(len(playing), "physical journeys in the stride regression")
     records = list(duties(args.root))
     if records:
         dump(args.tables / "duties.csv", records)

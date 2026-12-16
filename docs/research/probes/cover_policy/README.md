@@ -136,6 +136,8 @@ For the delayed progress check, compare both sides of `longturn_` in `bench_prog
 
 ## Regression evidence
 
+In `strides.csv` every method assignment has two member rows, including in a failed repeat. `played` requires the test's observation during real travel on the requested animation. The active carrier, both formation parents and the mission point determine `correct`. `traveled` also requires over 10 m gain by that individual. The independent test-only control `Witness` adds these tests to Guarded without changing the addon. All eight leader replacements in that original two-repeat control would pass on gain alone despite following the other plan. Read the original RPT for the separate early interruption and method requirements.
+
 [lanes.py](lanes.py) also extracts `recent.csv` from the identical application of `test_cover_recent_route` to the parent and the one-use return build. The final leader goal is independently calculated from the case and initial position. Keep the requirement of over 10 m of travel and the partner's STOP and drift check. The raw suite additionally checks handling of each first and later launch, including no departure for the late intervention.
 
 [membership.py](membership.py) installs [a group-event probe](unit_left.sqf) in a fresh temporary export of B. Run `python3 -B "$P/membership.py" --log "$T/group.rpt"` on the seeded host. The test includes an immediate three-change round trip and departures of the nominal leader. `group_events.csv` compares each call and return frame, the former group, its remaining roster and the subject. A group index of −1 means outside the two observed groups.

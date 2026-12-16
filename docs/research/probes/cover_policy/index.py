@@ -27,6 +27,7 @@ DESCRIPTIONS = {
     "work_actors": "Every original member of the runtime missions",
     "calls": "Individual timed functions and frame boundaries",
     "batches": "Rotated dispatch, alignment and registration probes",
+    "strides": "Orders, movement method and later duty for both original members during a running hop",
     "duties": "Both orders, formation parents and actual gains in the paired regression",
     "group_events": "Membership callback frame, original roster and departing subject",
     "journeys": "Consecutive claims of the same point across an actual self-follow",
