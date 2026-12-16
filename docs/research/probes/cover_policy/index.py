@@ -11,6 +11,10 @@ from traces import page
 import run
 
 DESCRIPTIONS = {
+    "work": "Elapsed work and live group events for identical cue schedules",
+    "work_actors": "Every original member of the runtime missions",
+    "calls": "Individual timed functions and frame boundaries",
+    "batches": "Rotated dispatch, alignment and registration probes",
     "duties": "Both orders, formation parents and actual gains in the paired regression",
     "group_events": "Membership callback frame, original roster and departing subject",
     "journeys": "Consecutive claims of the same point across an actual self-follow",
