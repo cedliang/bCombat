@@ -51,6 +51,7 @@ DESCRIPTIONS = {
     "other": "Stock, native and other emitted measurements",
 }
 EXCLUDED = {
+    "direct_return_Resume_CEH": "Both separately logged positions in base worker 5, lane 6 disagree with gain by over 0.9 m. The entire comparison is outside the estimates.",
     "work_B_Combined": "Timing wrapper failed on the route change and disturbed the hop. Exclude all scenarios, including the unaffected dispatch calibration.",
     "wait_pilot": "First single-worker dry run. Excluded from estimates.",
     "revision_pilot": "Bad callback binding in the fixture. Script errors.",
