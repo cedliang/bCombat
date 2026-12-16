@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 import json
+import math
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
@@ -86,6 +87,43 @@ def damage(path, pins):
     print("Negative controls passed")
 
 
+def endpoint_sensitivity(archive, pins):
+    """Print the old unprompted comparison twice. Never add the inconsistent copy to read.collect."""
+    for label in ("direct_return_CEH_Resume","direct_return_Resume_CEH","direct_return_Resume_CEH_repeat"):
+        file = archive / "commands" / (label+".json")
+        if not file.is_file():
+            continue
+        source = json.loads(file.read_text())["run"]
+        excluded = label=="direct_return_Resume_CEH"
+        path = archive / ("calibration" if excluded else "runs") / source
+        counts = {}
+        disagreements = []
+        for key, row, team in verified(path, pins):
+            case, _, _, _, turn, _, keep, _ = read.one(team[0],"start")[1]
+            check(case=="encounter" and not keep and len(team)==2,path,"expected unprompted pairs")
+            start, _ = read.one(team[0],"edit")[1]
+            end = [read.one(q,"end")[1] for q in team]
+            leader = end[0][0]
+            united = all(s[0][1:3]==[0,0] for s in end)
+            on_plan = leader[0]=="MOVE" and leader[4][1]=="LEADER PLANNED" and math.dist(leader[4][0][:2],turn[:2])<.15
+            both = row["safe"]==row["pSafe"]=="1"
+            scores = counts.setdefault(key["build"],Counter())
+            scores["n"] += 1
+            measured = []
+            for j, (state, recorded, *_) in enumerate(end):
+                computed = read.gain(start[j][5],state[5],turn)
+                if abs(recorded-computed)>=.25:
+                    disagreements.append((key["side"],key["worker"],key["trial"],j,recorded,computed))
+                measured.append([recorded,computed])
+            for kind, distance in zip(("reported","positions"),zip(*measured)):
+                order = on_plan and united and min(distance)>10
+                scores[kind+"Order"] += order
+                scores[kind+"Both"] += order and both
+        check(set(counts)=={"CEH","Resume"} and all(v["n"]==54 for v in counts.values()),path)
+        check(bool(disagreements)==excluded,path,"calibration changed")
+        print("Sensitivity only",label,counts,"discrepancies",disagreements)
+
+
 def setups(pins):
     """No observer that wraps initialization may run twice on a server."""
     for panel in sorted(run.ONE_SCENARIO):
@@ -109,5 +147,6 @@ if __name__ == "__main__":
     args = p.parse_args()
     catalog = json.loads((HERE / "pins.json").read_text())
     setups(catalog)
+    endpoint_sensitivity(args.archive,catalog)
     historical(sorted((args.archive / "prior" / "runs").glob("ab1-*")), catalog)
     damage(next(iter(sorted((args.archive / "prior" / "runs").glob("ab1-*")))), catalog)
