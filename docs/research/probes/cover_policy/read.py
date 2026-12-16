@@ -441,7 +441,7 @@ def episode(key, r, team, tables):
                 check(len(v)==7 and v[0]==j+1 and at==observed[j][0]
                       and math.dist(v[1][:2],objectives[j][:2])<0.15, key, j, "pre-edit observation")
     base = dict(**key, role=role, point=int(keep))
-    mate = key["bench"] == "bench_stride" and role in ("matePrivate","mateOffset")
+    mate = key["bench"] in ("bench_stride","bench_running") and role in ("matePrivate","mateOffset")
     individual = 1 if mate or key["scenario"] in ("inherit", "untouched") else 0
     goals = [point if keep and (i == individual or not separate) else turn for i in range(len(team))]
     all_last = [one(q, "end")[1][0] for q in team]
@@ -463,7 +463,7 @@ def episode(key, r, team, tables):
         # that subject. In the edit challenges a second change, deletion etc.
         # can leave no simple goal for the interval, so retain distance only.
         pre_goal = None if key["scenario"] in ("revision", "restriction", "rivals", "recheck") else north
-        if key["bench"] == "bench_stride" and role == "edited":
+        if key["bench"] in ("bench_stride","bench_running") and role == "edited":
             pre_goal = None
         if updates:
             pre_goal = objectives[-1]
@@ -736,14 +736,15 @@ def episode(key, r, team, tables):
                       stillJoined=int(joined), lastOff=int(away), leaderAway=int(shared and bool(saved)),
                       actingAlone=int(snapshot[1][1:4]==[1,1,1]), mateShared=int(p["claimShared"] == 1),
                       thirdOK=members[2]["traveled"], thirdScreen=members[2]["strict"])
-    if key["bench"] == "bench_stride":
+    if key["bench"] in ("bench_stride","bench_running"):
         check(len(team) == 2 and not any(of(s,"cue") for s in team), key, "supplied destinations")
         path = {"wholeLeg":"whole","openingLeg":"partial","nativeLeg":"ordinary"}[key["scenario"]]
         at, (intended, accepted, origin, proposed) = one(team[0], "supplied")
         check(at == start and intended == path and bool(u["admits"]) == accepted, key, "proposal")
         if accepted:
             dist = 8 if path == "whole" else 19
-            check(math.dist([origin[0]+dist,origin[1]],proposed[:2]) < .15, key, "destination")
+            expected = [origin[0]+dist,origin[1]] if key["bench"]=="bench_stride" else [origin[0],origin[1]+dist]
+            check(math.dist(expected,proposed[:2]) < .15, key, "destination")
         stamp, (action, moved, issue, actors, active, anim, brake, watched, probe) = one(team[0], "inFlight")
         after, (post,) = one(team[0], "afterOrder")
         check(stamp == after and role == action and len(actors) == len(post) == 2, key, "order")
@@ -753,6 +754,14 @@ def episode(key, r, team, tables):
                   abs(gain(issue[2], actors[0][5], issue[3]) - moved) < .15, key, "stride")
         settled = int(moved >= 1)
         ready = int(seen and active and anim >= 0 and issue[0] == "hop" and settled and not brake)
+        if key["bench"]=="bench_running":
+            t, (first,offset,planned,animating) = one(team[0],"strideState")
+            _, (velocity,speed,_) = one(team[0],"pace")
+            check(t==stamp and abs(math.hypot(*velocity)-speed)<.01,key,"method observation")
+            ready = int(bool(ready and first and offset==0 and planned and planned==animating and speed>=1))
+            clears = [(t,d) for t,d in of(team[0],"hopClear") if stamp<=t<stamp+.4]
+            result.update(running=int(speed>=1), actualMatch=int(bool(planned and planned==animating)),
+                          sawClear=int(bool(clears)), mateOK=p["traveled"])
         check(settled or stamp-start >= 2.19, key, "flight clock")
         changes = [(t,d) for t,d in of(team[0], "hopMove") if stamp <= t < stamp+.4]
         tags = sum(int(not before and tag) for _,(_,before,tag,_) in of(team[0],"hopMove"))

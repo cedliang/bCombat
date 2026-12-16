@@ -362,6 +362,10 @@
       "panel": "stock",
       "source": "b7abe7b305f01961e9d0cda9136abc8e910dc96f"
     },
+    "c2c025fd641f8595ccd5a7399f66af8f01c1f77c04784998bc0b7736819fe886": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "running"
+    },
     "c553619fbcbcf9a0e2fca8fa36af47990233616593a15c4fad0fd6e55a3392e7": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "stock",

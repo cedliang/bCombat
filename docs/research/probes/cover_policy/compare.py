@@ -37,7 +37,7 @@ def slices(r, s):
                     yield "same-opening-switch"
     if r["bench"] == "bench_promotion" and all(x["actingAlone"] == x["leaderAway"] == "1" for x in (r,s)):
         yield "promoted-" + r["role"]
-    if r["bench"] == "bench_stride":
+    if r["bench"] in ("bench_stride","bench_running"):
         yield "role-" + r["role"]
         if r["flew"] == s["flew"] == "1":
             yield "active-" + r["role"]
@@ -206,7 +206,7 @@ def describe(table):
             turnActors pointActors turnCompleted pointCompleted pointToTurn turnToOld limitedGain
             oldGroup oldCarriers oldLeader oldReplay oldFlip oldSingle oldUntouched
             thirdStopped namedFollower otherNamed stillJoined lastOff leaderAway actingAlone mateShared thirdOK thirdScreen
-            suppliedOK filledLeg flew advanced ongoing watched passedProbe heardInFlight marked interrupted
+            running actualMatch sawClear suppliedOK filledLeg flew advanced ongoing watched passedProbe heardInFlight marked interrupted
             isolatedMove afterOrderAlone flightHold
             callbacks several emptied onIssue interventionOwners interventionNamed interventionPending interventionAlone
             followupNamed followupOwners followupPending followupAlone
