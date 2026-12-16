@@ -235,6 +235,10 @@
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "regroup"
     },
+    "4c8640cdacfb3772fb10d53e4c6be73dc99f57962ea3fa6311c7383766450189": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "multiple"
+    },
     "575c228398507b6784695e26dc0c5b8935780704198a394cfde9a1eb095d6b35": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "edges"

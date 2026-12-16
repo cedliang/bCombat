@@ -64,7 +64,7 @@ PINS = {
     "Collision": "c6b1553176bf5de837ebfba12e590c325e6c0f99",
     "Combined": "b7abe7b305f01961e9d0cda9136abc8e910dc96f",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light", "multiple"}
 
 
 def historical(name):
@@ -109,6 +109,16 @@ def wire(panel, mission):
         script = dest / f"bench_{panel}.sqf"
         field = dest / "policy_field.sqf"
         text = field.read_text()
+        if panel == "multiple":
+            roles = ",".join(f'"{n}{order}"' for n in ("three", "four", "six") for order in ("First", "Last", "Pair"))
+            trials = ",\n".join(f'\t["{case}", 62, 9, [{roles}]]' for case in ("synchronous", "walking"))
+            script.write_text(source[:start] + "private _scenarios = [\n" + trials + "\n];\n" + source[stop:])
+            first = text.index("private _size = switch")
+            last = text.index("private _base =", first)
+            text = text[:first] + ('private _size = [3,4,6] select floor (_id / 3);\n\t') + text[last:]
+            first = text.index("private _leaderWall =")
+            last = text.index("\n\t} forEach _teams;", first)
+            field.write_text(text[:first] + (HERE / "multiple.sqf").read_text().strip() + text[last:])
         if panel in {"signals", "light"}:
             choices = LIGHT if panel == "light" else SIGNALS
             allowed = '(_saved select 1) && { _name != "walking" }'
@@ -297,7 +307,7 @@ def wire(panel, mission):
 
 
 ALTIS = {"streets", "town"}
-ONE_SCENARIO = {"anchor", "pending", "refresh", "exchange", "returning", "later", "regroup", "rejoined", "signals", "light"}
+ONE_SCENARIO = {"anchor", "pending", "refresh", "exchange", "returning", "later", "regroup", "rejoined", "signals", "light", "multiple"}
 
 
 def independent_servers(scenarios, repeat, jobs, boot_width=None, boot_seconds=0):

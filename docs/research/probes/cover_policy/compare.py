@@ -17,6 +17,15 @@ def slices(r, s):
         yield "native-point" if r["point"] == "1" else "native-turn"
     if scene in ("synchronous", "walking"):
         yield "n" + r["n"]
+    if r["bench"] == "bench_multiple":
+        if r["role"].endswith("Pair"):
+            yield "two-cues"
+        else:
+            yield "three-cues"
+            yield "three-cues-" + r["n"]
+            if r["threeOpened"] and s["threeOpened"]:
+                yield "three-chosen"
+                yield "three-chosen-" + r["n"]
     if scene in ("synchronous", "walking", "overlap"):
         if r["n"] == "2" and r["openedTogether"] and s["openedTogether"]:
             yield "same-opening"
@@ -79,6 +88,12 @@ def load(table):
                             items[0]["winner"] == "cover" and items[0]["decision"] == "ready" and
                             items[0]["placed"] == items[0]["admits"] == "1")
             first = tasks[:2]
+            if row["bench"] == "bench_multiple" and not row["role"].endswith("Pair"):
+                selected = [items[0] for items in tasks[:3] if opening(items)]
+                row["threeOpened"] = int(len(selected) == 3)
+                row["startsOfThree"] = sum(x["first"] != "na" for x in selected)
+                row["safeOfThree"] = sum(x["firstScreen"] != "na" for x in selected)
+                row["threeOK"] = int(row["safeOfThree"] == 3 and row["groupOK"] == "1")
             row["openedTogether"] = int(len(first) == 2 and all(opening(items) for items in first))
             if row["openedTogether"]:
                 for prefix, (task, *_) in zip(("lead", "mate"), first):
@@ -147,6 +162,7 @@ def describe(table):
                     n=len(sample), runs=len({a["run"] for a, _ in sample}),
                     missions=len({(a["run"], a["worker"]) for a, _ in sample}))
         fields = """
+            threeOpened startsOfThree safeOfThree threeOK
             openedTogether leadIssued mateIssued leadArrived mateArrived leadOpeningGoal mateOpeningGoal openingResult openingWithArrival
             firstPair5 firstPair10 bothAfterRetry unissued claimsNoTravel extraRequests allArrivals noTravelCut atLeastThree activeAfter shotAfter protectedOrder
             leader partner joint bothOrder strict pStrict bothOK early pEarly bothEarly hasStart mateStart order
