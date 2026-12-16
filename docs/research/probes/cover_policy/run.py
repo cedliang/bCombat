@@ -76,10 +76,11 @@ PINS = {
     "Observed": "44fbc65e3f14e6ddee6b6791478bc933c1c4058c",
     "AnchorControl": "bf7eede7e42e98c829d6a4719a62b0fec92df5aa",
     "Convention": "2879ce2713f084abcdae35e3522e6c1d6b2bf221",
-    "Recovery": "612c46e65711d69638e197774066f82fd5b740dd",
+    "RecoveryInitial": "612c46e65711d69638e197774066f82fd5b740dd",
     "ListenerTrace": "6878d75bd016a6c6e90657a8937a0dc9c7a05346",
     "ReturnTrace": "e9c01dc3172d0621550011bf07b150a6ac1bc588",
     "ReturnClear": "a35ef1d04eeac6a0eb7cfc4e5c1e6c6f66788843",
+    "Recovery": "8776677880c47627d0381a84decc698d3257a0f8",
 }
 PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light", "multiple", "distance", "runtime", "updates", "basis", "departing", "stride", "promotion", "running", "holdover", "progress", "motion", "stack"}
 
