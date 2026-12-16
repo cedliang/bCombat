@@ -10,6 +10,18 @@ The coordinator host holds the original results under `/home/ced/Projects/bComba
 
 Where the denser observer ran, the strip under the path shows the sampled conditions for each original member through withdrawal. Hover over intervals for times. The strip extends a sample to the next recorded state or checkpoint, omitting gaps over 0.8 s. Use the full-cadence duration checks for estimates. The old observer provides positions but lacks these flags.
 
+For a complete offline replay use [replay.py](replay.py) from the delivered revision or the bundled clone below. It checks the source and sealed archive, rebuilds the gameplay and each mission assignment, recomputes the tables and analyzer results, then compares the outputs byte for byte. Use a new scratch directory with space for the derived data. Python 3.14, Git, GNU diff and HEMTT 1.22.0 were used on the coordinator host. The links in the rebuilt HTML are relative to the original archive layout. Run the checksum step and inspect the original HTML in place.
+
+```sh
+D=/home/ced/Projects/bCombat/tmp/cover_policy_research
+R=$(mktemp -d)
+git clone -b codex/cover_policy_research "$D/source.bundle" "$R/research"
+cd "$R/research"
+python3 -B docs/research/probes/cover_policy/replay.py "$D" "$R/rebuilt"
+```
+
+### Separate replay stages
+
 From a clean research checkout with Python 3.14, HEMTT 1.22.0 and the Git objects listed in [run.py](run.py), use an empty destination for each derived directory. These commands do not require a server. The archival digest check also covers the large worker logs.
 
 ```sh
