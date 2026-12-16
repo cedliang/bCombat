@@ -516,6 +516,26 @@ def episode(key, r, team, tables):
             actor.update(clockMoves=sum(v[3] for v in clocks), clockPending=sum(v[3] and not v[4] for v in clocks),
                          clockHeld=sum(v[5] for v in clocks), clockDeferred=sum(v[6] for v in clocks),
                          clockLag=round(max(t-start-2-2*v[0] for t,v in of(journal,"clock")),3))
+        if updates or (key["bench"] in ("bench_pressure","bench_basis","bench_march","bench_town")
+                       and key["scenario"] in ("encounter","battle","column","streetsA","streetsB")):
+            # Same-build workers sometimes reported MOVE without any initial
+            # displacement. Check before the first edit, or at the first
+            # ordinary sample at least four seconds into a live encounter.
+            samples = of(journal, "sample")
+            if updates:
+                at, clock = of(journal, "clock")[0]
+                observed = clock[2]
+            else:
+                at, state = next((s,f) for s,f in samples if s-start>=4)
+                observed = state[0]
+            origin = initial[i][5][:2]
+            earlier = [f[0][5][:2] for s,f in samples if s <= at]
+            check(earlier and at < one(team[0],"lull")[0], who, "missing opening samples")
+            actor.update(openingAt=delta(at,start), openingCommand=observed[0],
+                         openingMetres=round(math.dist(origin,observed[5][:2]),3),
+                         atOrigin=int(observed[5][:2] == origin and all(x == origin for x in earlier)),
+                         earlyReaction=int(any(t<=at for t,_ in of(journal,"react"))),
+                         earlyClaim=int(any(t<=at for t,_ in of(journal,"claim"))))
         actor["endResult"] = status
         if interim:
             actor.update(under_order(journal, leader, edit, before[i], turn))

@@ -439,7 +439,7 @@ def repetitions(d):
               '<p>The W / T / L counts show how many independent paired workers gave the first listed build '
               'more, equal or fewer joint successes. The two differences show its joint margins when run as '
               'base and head. A build against itself keeps the two sides in their original order.</p>']
-    first = [("CEH",candidate) for candidate in ("Guarded","Combined","CEH")]
+    first = [("CEH",candidate) for candidate in ("Recovery","Guarded","Combined","CEH")] + [("Recovery","Recovery")]
     extra = sorted({(r["build"],r["head"] if r["side"]=="base" else r["base"]) for r in data
                     if r["phase"]=="recent" and r["build"] not in ("CEH","Guarded")})
     for a,b in first+extra:
@@ -595,7 +595,7 @@ td:first-child,td:nth-child(2){min-width:152px}.match td{padding:12px 9px}
     out.append(elapsed(d, items.get("timing", [])))
     out.append(cost_summary(d, items.get("runtime", [])))
     out.append(launch_cases(d, records, items["launch"]))
-    out.append('<section id="examples"><h2>Inspect both soldiers through the turn</h2><div class="grid">')
+    out.append('<section id="examples"><h2>Inspect individual paths through the turn</h2><div class="grid">')
     for title, note, label, scene, rep, trial in items["examples"]:
         record, = [r for r in records if r["label"] == label]
         file = f'paths/{record["run"]}.html'
