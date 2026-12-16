@@ -46,12 +46,12 @@ python3 -B "$P/traces.py" "$T/tables/members.csv" "$T/paths" "$D"/prior/runs/ab1
 
 [rebuild.py](rebuild.py) exports tracked sources, builds without the A/B cache and compares the mounted mod and PBO hashes separately with [the pins](pins.json). It reconstructs each full mission tree and server configuration. It then parses the harness's uncompressed PBO layout and verifies the bytes and injected manifests for every assigned shard. [audit.py](audit.py) verifies the harness manifest, exact Arma/CBA versions, run health, expected scenarios, repetitions, worker results, trials, raw CSV against worker emissions and contiguous actor journals. [check.py](check.py) re-derives the release totals and checks for rejection of damaged or missing data using copies.
 
-[play.py](play.py) builds the unsigned local playtest copies from Git and verifies the entire extracted mod against the measured bytes. Recreate them with `python3 -B "$P/play.py" "$T/builds" B Pair Turn2 A CEH`. Load one at a time with the same CBA build. These are private evaluation copies.
+[play.py](play.py) builds the unsigned local playtest copies from Git and verifies the entire extracted mod against the measured bytes. Recreate them with `python3 -B "$P/play.py" "$T/builds" B Pair Turn2 A CEH Guarded Combined`. Load one at a time with the same CBA build. These are private evaluation copies.
 
 For small, independent diffs use [patches.py](patches.py). It exports the two source revisions from Git, applies the patch in temporary storage and compares the entire resulting tree against the expected candidate. No research or coordinator documents accompany the gameplay patches.
 
 ```sh
-python3 -B "$P/patches.py" "$T/diffs" --compare B Pair --compare Pair Turn2 --compare B L2 --compare L2 Pair --compare B C --compare B CEH --compare B Turn2
+python3 -B "$P/patches.py" "$T/diffs" --compare B Pair --compare Pair Turn2 --compare B L2 --compare L2 Pair --compare B C --compare B CEH --compare B Turn2 --compare Pair Bound --compare B Bound --compare Bound Guarded --compare B Guarded --compare Guarded Combined --compare B Combined --compare Collision Combined --compare Pair Guarded
 ```
 
 ## Single-player observation
@@ -93,6 +93,8 @@ The setup observers in `pending`, `anchor`, `refresh`, `exchange`, `returning`, 
 [lanes.py](lanes.py) parses the 36 recorded actor and untreated-twin pairs in each waypoint test. The early cleanup column can be false on an active detour. The separate `clean` column is the result at the end. The machine column is the engine's client owner ID. Read `qualification.csv` for the actual assertions, including the required animation and travel method. `handover.csv` preserves the four- and five-second checkpoints for group transfer alongside the actual duration. Watcher cleanup itself must already have taken place with the unit.
 
 The same reader writes `duties.csv` from the new order-gap control and candidate logs. Each complete copy has six two-person groups. It resolves the two recorded formation parents to the actual carrier and checks the latter’s command and destination against the assigned point. Both the scripted test and this independent read require over 10 m of approach. The control at `cc3d9c4` loads the same addon as Bound with only the test and its registration added.
+
+The edited waypoint regressions also write `edit_starts.csv` and `edit_points.csv`. Check acceptance against the original window and distinguish a hop animation that plays later. The points table retains the actual carrier, position, two parent checks and 10 m progress test for each recipient. The first three actors receive their order on the original veto frame. On Collision and Combined an additional pair receives a matching team order during the probe, followed by an edit at first issue. A row marked `extension` is a later sample of the same actor. Do not double count it.
 
 [qualification.py](qualification.py) splits the original RPTs by repeat and worker, checks the assigned tests, run totals and script diagnostics, and compares each requested final suite to the registrations at that exact commit. Its rows retain the unsuccessful runs. An empty checkout field means that early console did not print the revision. The older `baseline/hops` console shows a documentation checkout, the clean runtime comparison and the actual addon digest. `checks/hop_diagnostic.patch` is an additional, temporary test observer on the two diagnostic revisions. It records the first scheduled return from hop startup, including the age and displacement of the original plan when the caller resumed. These are return-time observations. The refusal reason itself comes from the actual engine-side addon. The original movement and stride assertions remain in force.
 

@@ -14,7 +14,9 @@ from run import PINS
 RESULT = re.compile(r'INFO route launch (\d+) (\w+) edit (-?\d+) first (\[.*?\]) peak (\S+) '
                     r'release (.*?) refusal (.*?) result/control (\[.*\]) clean (\[.*\])"')
 PHASE = re.compile(r'INFO group transfer (out|back) ([-.\d]+) s, within (\d+) s (true|false)')
-
+RENEWED = re.compile(r'INFO renewed cover (\d+) (\w+) issue (\S+) hop (\w+) first (\S+) at (\S+) by deadline (\w+)')
+POINT = re.compile(r'INFO point travel (\d+) (\w+) member (\d+) at (\S+) s gain (\S+) order (\[.*\]) '
+                   r'first (\[.*\]) home (\[.*\]) pos (\[.*\])"$')
 
 DUTY = re.compile(r'INFO paired duty (\d+) (\w+) member ([01]) gain (\S+) plan (\[.*?\]) roster (\[.*\])"$')
 ORDER_CASES = ("leader", "waiting", "earlier", "personal", "different", "route")
@@ -90,6 +92,7 @@ def group_changes(root):
 def cases(root):
     labels = {v: k for k, v in PINS.items()}
     groups, samples, clocks = defaultdict(set), [], []
+    timings, travel = [], defaultdict(dict)
     for file in sorted((root / "checks").glob("*/*.rpt")):
         source = file.with_suffix(".log").read_text()
         match = re.search(r"^\+ git rev-parse HEAD\n([a-f0-9]{40})$", source, re.M)
@@ -103,6 +106,30 @@ def cases(root):
             if part:
                 repeat, shard = int(part[1] or 1), int(part[3])
                 continue
+            if "INFO renewed cover " in line:
+                result = RENEWED.search(line)
+                check(result, file, line)
+                machine, case, issue, hop, first, at, timely = result.groups()
+                timings.append(dict(folder=file.parent.name, label=file.stem, arm=labels.get(runtime, ""),
+                                    repeat=repeat, worker=shard, machine=machine, case=case, issue=issue,
+                                    hop=int(hop=="true"), first=first, seconds=at, early=int(timely=="true")))
+            if "INFO point travel " in line:
+                result = POINT.search(line)
+                check(result, file, line)
+                machine, stage, member, at, gain, *raw = result.groups()
+                order, parents, home, position = [json.loads(x.replace('""','"')) for x in raw]
+                carrier = home[1] == "MOVE" and home[2][1] == "LEADER PLANNED" and math.dist(
+                    home[2][0][:2], order[2][:2]) < 0.1
+                check(carrier == home[0], file, line, "different carrier plan")
+                records = travel[file, repeat, shard, machine, stage]
+                i = int(member)
+                check(i not in records and 0 <= i < 5 and len(parents) == 2, file, line, "point recipient")
+                records[i] = dict(folder=file.parent.name, label=file.stem, arm=labels.get(runtime, ""),
+                                  repeat=repeat, worker=shard, machine=machine, stage=stage, seconds=at,
+                                  role=["immediate", "array", "array", "before", "before"][i],
+                                  member=int(i in (2,4)), gain=gain, goal=order[2], position=position,
+                                  command=order[0], plan=order[1], carrier=home[2], parents=parents,
+                                  traveled=int(carrier and all(parents) and float(gain) > 10))
             if "INFO unscheduled start " in line:
                 data = line.split("INFO unscheduled start ", 1)[1].removesuffix('"').replace('""', '"')
                 owner, lane, answer, first, stride, boundary = json.loads(data)
@@ -147,7 +174,13 @@ def cases(root):
         check(not diagnostic, file, "unmatched hop")
     for k, subset in groups.items():
         check(len(subset) == 36, k, "incomplete waypoint panel", sorted(subset))
-    return samples, clocks
+    for key, records in travel.items():
+        expected = 5 if records[0]["arm"] in ("Combined", "Collision") else 3
+        check(sorted(records) == list(range(expected)), key, "incomplete point recipients")
+        for left in range(1, expected, 2):
+            for field in ("goal", "carrier"):
+                check(records[left][field] == records[left+1][field], key, left, field, "different team order")
+    return samples, clocks, timings, [x for group in travel.values() for x in group.values()]
 
 
 if __name__ == "__main__":
@@ -155,7 +188,9 @@ if __name__ == "__main__":
     p.add_argument("root", type=Path)
     p.add_argument("tables", type=Path)
     args = p.parse_args()
-    observations, times = cases(args.root)
+    observations, times, timings, points = cases(args.root)
+    dump(args.tables / "edit_starts.csv", timings)
+    dump(args.tables / "edit_points.csv", points)
     records = list(duties(args.root))
     if records:
         dump(args.tables / "duties.csv", records)

@@ -172,6 +172,12 @@ The [launcher](../research/probes/cover_policy/run.py) resolves full revisions. 
 | Bound | `fa229cc` | Clear the named relationship at the actual group departure |
 | Notice | `b757e46` | Bound plus a movement-command veto while an admitted shared start is pending |
 | Self | `d17d696` | Bound with a different return for the original follower after an intervening Move |
+| Refresh | `f184e4a` | Allow a matching refresh on the frame after a matching clear on Notice |
+| Home | `108ed22` | Self-follow on release even without a new Move, rejected on previous team orders |
+| OrderControl | `cc3d9c4` | Original Bound gameplay with the paired order regression |
+| Guarded | `ad45c2f` | Refresh plus Self, with the same paired order regression |
+| Collision | `c6b1553` | Unmodified reconsideration on Guarded with the combined veto test |
+| Combined | `b7abe7b` | Guarded plus a confirmed edit window that respects an earlier pending veto |
 
 ### Qualification notes
 
@@ -589,3 +595,5 @@ The first three copies of the unchanged duty exercise passed on Guarded. There i
 **Transfer during the changed assignment.** Add two variants of the same round trip. With a real held follower, refresh the route or issue a personal Move to the leader at the same coordinates. Make the same intervention in an untouched group. Require the original peer to be gone and the anchor observation live at the last local sample. Require both gone on the HC, on the former owner and on return. Score the later HC turn against the actual obligations. In the personal case the two leaders owe their own original points and both partners owe the new turn. In the refresh case all owe the turn. Observe both native parents and physical progress at 20 and 62 seconds, then actual travel on four or six individual replacements. Keep the original transfer checks and all setup misses.
 
 For both candidates retain ten automatic focused repetitions, ten with the server and HC work on two shards and ten on one shard as in the earlier Pair and Bound controls. Guarded passed 74/74 in the default suite but at least two automatic repeats marked a walk in a required hop lane. Use the instrumented first-issue measurement on both builds to check how these cases arise. Keep a method failure regardless of final order or travel. These runs change test packing, not the detector or the gameplay.
+
+Guarded's automatic repetitions passed 8/10. At the waypoint edit the HC missed the opening-hop check in repetition 1 and the whole-hop check in repetition 4. The subsequent fallback still withdrew the departure and the two actors travelled 70.96 and 63.84 m towards their respective changed objectives. Across 720 waypoint cases all actor and twin orders, both parents and cleanup held. The additional paired order check showed actual travel and the right assignment for 240/240 soldiers. Neither overrides the two method failures.

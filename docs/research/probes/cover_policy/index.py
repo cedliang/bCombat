@@ -15,6 +15,8 @@ DESCRIPTIONS = {
     "group_events": "Membership callback frame, original roster and departing subject",
     "journeys": "Consecutive claims of the same point across an actual self-follow",
     "lanes": "Original waypoint assertions, actors and untreated twins",
+    "edit_starts": "Measured acceptance and first travel on a fresh comparison",
+    "edit_points": "Fixed Move recipients and actual carrier at each post-edit check",
     "handover": "Measured group ownership changes and early checkpoints",
     "renewals": "Order veto, new comparison, work, travel and outcome by edit",
     "transfers": "Every HC recipient and mission obligation",
