@@ -709,3 +709,11 @@ Start with a same-build pilot. Compare Guarded directly with Combined, CEH and B
 ### Baseline remains pinned
 
 On 16 December at 04:48 UTC local `master` and the local remote-tracking branch had advanced to `af3dc3f` from `cfe2799`. The change included the two coordinator updates and the competing-contact report with replay probes. No addon, tool, HEMTT or testing skill change was present. The two research indexes now have additional entries to retain at integration. Use the original full hashes in the comparison commands, including the stock baseline.
+
+### Which later claims actually changed?
+
+At the 04:57 UTC replay checkpoint the `wave_` and `closeup_` unprompted missions against A, B, CEH, Guarded and Combined were complete for Guarded and Combined. Include the same-build sides here. Each has 360 encounter lanes over 40 workers with two observers. Guarded missed 27 leader turns. In 26, the next claim after a self-follow saved exactly the same point as private and subsequently replayed it. On Combined this happened on 27 of 30 misses. Each is a distinct lane. All 53 pairs of claims followed incoming-fire choices. The second claim preceded the edit in every case. Of these, 25 on Guarded and 23 on Combined arrived within ten seconds after the self-follow.
+
+On Guarded there were **13** transitions from two members to one and **13** from one to one. On Combined there were 15 and 12. A named peer can already make the first choice shared even though the native formation has only one member. By the next choice the earlier relationship may have ended. A matching XY and a short interval alone cannot tell whether the one-use alternative actually acted.
+
+If the one-use intervention survives the initial challenges, run a separate instrumented encounter. At actual claim time read the original alignment query without the incoming-only observation. Retain the actual claim decision, pre-claim evidence, same frame, prior and next XY, partner activity, intervening release, physical approach, and group result. Count only a confirmed shared choice that would otherwise be private, on an incoming detour from a matching MOVE with no existing hold. Use separate control runs with the same reads. Keep the main contact comparison free of this observer.
