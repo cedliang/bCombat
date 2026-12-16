@@ -12,12 +12,35 @@ bcombat_allow_direct_hop = false;
 bcombat_allow_halt_cover = false;
 bcombat_debug_enable = true;
 private _cases = [];
+// Keep the actual registration and record the transition through self-follow.
+BCT_returnWatch = {
+	params ["_group","_cmd","_where"];
+	private _u = _group getVariable ["BCT_watchSoldier",objNull];
+	if (isNull _u) exitWith {};
+	private _note = [_u,"recentRoute",[]] call bcombat_fnc_cover_field;
+	diag_log format ["[BCOMBAT_TEST] INFO return input %1",[
+		clientOwner, diag_frameNo,time, _group getVariable "BCT_watchRole",_where,_cmd,
+		currentCommand _u,expectedDestination _u,_note param [5,-1],
+		_group getVariable ["bcombat_owner_watch",-1],_group getVariable ["bcombat_owner_leave",-1],
+		local _group, local _u, isNull objectParent _u, count formationMembers _u,
+		[_u,"move"] call bcombat_fnc_owner_holds
+	]];
+};
+BCT_originalCommand = bcombat_fnc_owner_on_command_changed;
+bcombat_fnc_owner_on_command_changed = {
+	_this params ["_group",["_cmd",""]];
+	[_group,_cmd,"before"] call BCT_returnWatch;
+	_this call BCT_originalCommand;
+	[_group,_cmd,"after"] call BCT_returnWatch;
+};
 private _actors = [];
 {
 	private _base = [1250 + 2800*(_forEachIndex mod 3),1050 + 2700*floor (_forEachIndex/3),0];
 	private _u = [west,_base] call BCT_spawnUnit;
 	private _p = (group _u) createUnit ["B_Soldier_F",_base vectorAdd [5,-5,0],[],0,"NONE"];
 	(group _u) setBehaviour "AWARE";
+	group _u setVariable ["BCT_watchSoldier",_u];
+	group _u setVariable ["BCT_watchRole",_x];
 	_actors append [_u,_p];
 	private _goal = _base vectorAdd [0,500,0];
 	private _point = [_goal,_goal vectorAdd [170,0,0]] select (_x == "distinct");
@@ -69,6 +92,7 @@ isNil {
 	{
 		_x params ["_u","_p","_case","","_point"];
 		[_u] call _release;
+		[group _u,"","returned"] call BCT_returnWatch;
 		diag_log format ["[BCOMBAT_TEST] INFO recent return %1 %2 initial %3 pending %4",
 			clientOwner,_case,currentCommand _u,[_u] call _recent];
 		[[_u,"move"] call bcombat_fnc_owner_holds,"return is not a claim"] call BCT_assertFalse;
@@ -147,6 +171,9 @@ sleep 20;
 	[currentCommand _p == "STOP" && { _drift < 1 },_case + " original partner STOP"] call BCT_assertTrue;
 	{ [[_x] call BCT_routeClean,_case + " movement cleaned"] call BCT_assertTrue; } forEach [_u,_p];
 } forEach _cases;
+bcombat_fnc_owner_on_command_changed = BCT_originalCommand;
+BCT_originalCommand = nil;
+BCT_returnWatch = nil;
 [_actors] call BCT_cleanup;
 bcombat_degradation_distance = _saved select 0;
 bcombat_allow_direct_hop = _saved select 1;
