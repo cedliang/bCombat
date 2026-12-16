@@ -335,6 +335,11 @@
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "field"
     },
+    "ec8d210412e7cc779ef8c10be1d661991b17489a8a17402605833f8070f815b1": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "stock",
+      "source": "cc0d11daf553287d8e5279447ca9ca3cf10912f8"
+    },
     "f38d68203df2d762c2ffa23c45cdc3317b334689653ca9c63cf63012dac0dc93": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "settled"
