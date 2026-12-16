@@ -68,6 +68,8 @@ def validate_panel(meta, rows):
     close, = (r for r in rows if r[0]=="close")
     require(rows[-1]==close and window<=close[1]<window+1,"window")
     changes = [r for r in rows if r[0]=="change"]
+    import offset_design
+    drift = panel in offset_design.CASES
     pressure = panel in ("pressure","pressureOff")
     if pressure:
         require([s for s in rows if s[0]=="automatic"]==
@@ -75,7 +77,7 @@ def validate_panel(meta, rows):
     if pressure or panel in ("settle","stay","existing","retained","formation","depart"):
         require([s for s in rows if s[0]=="haltEnabled"]==[["haltEnabled",panel not in ("stay","retained","pressureOff")]],
                 "Halt setting")
-    if pressure or panel in ("formation","depart","settle","stay","existing","retained","walk","arrival",
+    if pressure or drift or panel in ("formation","depart","settle","stay","existing","retained","walk","arrival",
                              "loose","redirect","precision","duel","lateral","interrupt","vertical","quiet"):
         agenda = {"duel":[("lull",14),("away",22),("back",29),("gone",38)],
                   "redirect":[("away",22),("back",29),("order",34),("gone",38)]}
@@ -87,6 +89,22 @@ def validate_panel(meta, rows):
                       existing=[("gone",62),("order",68)],retained=[("gone",62),("order",68)])
         if pressure:
             agenda[panel] = [("oppose",12),("lull",34),("gone",44),("order",49)]
+        if drift:
+            agenda[panel] = [(stage, t) for t, stage in offset_design.agenda(panel)]
+            require([r for r in rows if r[0]=="haltEnabled"] == [["haltEnabled", True]], "Halt disabled")
+            for i, role in enumerate(design):
+                pulses = [s for s in rows if s[:2]==["pulse", i]]
+                times = [(t, stage=="return") for t, stage in offset_design.agenda(panel)
+                         if stage in ("adjust","return")]
+                require([(round(s[2]),s[4]) for s in pulses]==times,"pulse clock")
+                for rec in pulses:
+                    expected_slot = next((k for k,pair in enumerate(role[11])
+                                          if pair[int(rec[4])]==round(rec[2])), -1)
+                    require(rec[3]==expected_slot and (rec[6]=="unassigned")==(expected_slot<0),
+                            "pulse assignment")
+                    if rec[6]=="":
+                        require(rec[8]=="" and rec[9] and rec[10]>=0 and rec[11] and rec[12] and rec[13]=="STOP",
+                                "pulse without permission")
         expected = agenda.get(panel,[("away",22),("back",29),("gone",38),("order",43)])
         require([(s[1],s[3]) for s in changes]==expected and all(0<=s[2]-s[3]<.4 for s in changes),
                 "wrong changes")

@@ -17,6 +17,7 @@ from launch import digest, harness, monitor, start_read_only
 from records import expected_engine
 from panels import PANELS, PROBES, schedule
 import pose_design
+import offset_design
 
 BASE = "e98f9f6af9529748967afd24addce7d7419d985a"
 
@@ -45,6 +46,10 @@ def overlays(panel, light):
         files["observer.sqf"] = (HERE/"observer.sqf").read_bytes()
         files["lateral.sqf"] = (HERE/"lateral.sqf").read_bytes()
         files["opportunities.sqf"] = (HERE/"opportunities.sqf").read_bytes()
+        if panel in offset_design.CASES:
+            changes = [[t, stage] for t, stage in offset_design.agenda(panel)]
+            files["lateral.sqf"] = (b"CP_agenda = " + json.dumps(changes).encode() +
+                                    b";\n" + (HERE/"offset.sqf").read_bytes())
         files["compare.sqf"] = b""
         if panel in PROBES:
             from shortlist import render

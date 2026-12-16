@@ -1,5 +1,6 @@
 """Design in local metres. Roles rotate across distant VR sites, never with observations."""
 import pose_design
+import offset_design
 
 CONCRETE = "Land_CncWall4_F"
 BUNKER = "Land_BagBunker_Small_F"
@@ -13,6 +14,8 @@ PROBES = ("pricing","profile","select","posture","negative","angle","sand","natu
 PANELS.update(pricing=8,profile=8,select=22,posture=22,negative=22,angle=8,sand=8)
 PANELS.update(natural=22,cost=22)
 PANELS.update(pose_design.PANELS)
+PANELS.update(dict.fromkeys(offset_design.CASES, 72))
+PANELS["offsetOrder"] = 56
 PANELS.update(pressure=68, pressureOff=68, step=32, still=32)
 PANELS.update(formation=66,depart=66,settle=60,stay=60,existing=88,retained=88,alignment=22)
 PANELS.update(lateral=48,interrupt=38,vertical=60,quiet=60)
@@ -43,7 +46,9 @@ def schedule(panel, rotation):
         return pose_design.actors(panel,rotation)
     if panel=="survey":
         return []
-    if panel=="edge":
+    if panel in offset_design.CASES:
+        rows = offset_design.layout(panel, lane, CONCRETE, HESCO)
+    elif panel=="edge":
         rows = [archived(f"x{i}",i/100) for i in (335,345,355,365,375,385,405,455)]
     elif panel=="opening":
         rows = [lane(f"slot{i}",BUNKER,(i/100,-3.7),pose="UP") for i in (-120,-50,0,50,120)]
