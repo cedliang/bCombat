@@ -178,6 +178,16 @@ The [launcher](../research/probes/cover_policy/run.py) resolves full revisions. 
 | Guarded | `ad45c2f` | Refresh plus Self, with the same paired order regression |
 | Collision | `c6b1553` | Unmodified reconsideration on Guarded with the combined veto test |
 | Combined | `b7abe7b` | Guarded plus a confirmed edit window that respects an earlier pending veto |
+| ResumeControl / Resume | `407e07f` / `cc0d11d` | Guarded's control for consecutive trips, then an observed return usable once on a paired leader |
+| Siblings | `6596f46` | Distinct own callbacks in the same frame while a pair of followers leaves |
+| Stride | `0f06df7` | Yield an active first hop when a new MOVE also separates the leader |
+| Through | `35a1d83` | Keep the pending shared departure observable throughout its first hop |
+| Roster | `453ec2b` | Count several original direct followers on the departing leader's claim |
+| Relay | `07e2431` | Account for an actual matching native leg on another cover claim |
+| Rally | `065495e` | Extend the follower return after a new personal assignment to a leader with several followers on Relay |
+| Retain | `b9e5db2` | Keep the existing arrived STOP when another command obscures it |
+| Witness / Observed | `3f8bb91` / `44fbc65` | Same Guarded addon, playback and detachment tests, then independent checks of the cleanup assertion |
+| AnchorControl | `bf7eede` | Same Relay addon with the three-person hand-back test |
 
 ### Qualification notes
 
@@ -1023,3 +1033,24 @@ In the separate same-build Rally control, the different private points gave 12/1
 The 20-second reading of simultaneous reactions can overstate lasting route loss. In the first five-build comparison, with three reacting soldiers and hops enabled, B had 43 individual failures, CEH 20, Guarded 48 and Combined 32 out of 416. Every one of these was insufficient gain on a correct active plan. On the release there were 28 such cases and **nine** actors on an obsolete plan instead. With hops disabled the original release had 47 on obsolete plans. The first direct Roster trial also showed fewer uncued members completing their travel in the 20 seconds despite little change to the three screened actors.
 
 Keep all of those misses. Extend a separate set of simultaneous trials to the same long clock as the town observer. Use the same walls, geometry, actual order of incoming cues, formal reaction and withdrawal times. Sample at 20 and 62 seconds after the turn. Do not change the published 20-second mission. Read the original roster, the first admissions and physical screens of all three, group order, late progress and persistent old plans in both the normal and walking variants. Compare the leading assembly with A, B, CEH and Guarded, both directions, two repetitions each and all controls if feasible. A long delay can still feel wrong. This check distinguishes late travel from durable loss of mission control, especially for uncued followers. Prioritize it over further stock runs on discarded predecessor builds.
+
+### Evidence from the original six in the second town layout
+
+Use `blocks_` with Guarded in both orders against each isolated change. Eight paired missions of four groups each. Match the number and duty of the original soldiers. Count a carrier once however many soldiers relied on its obsolete plan. The separate [tables](../research/probes/cover_policy/README.md#reading-the-results) retain the direct draws and controls. Keep the Guarded measurements aligned to their own comparison.
+
+| What changed | Leader and other screens out of 32 and 160 | Screen with correct duty out of 192 | Group orders out of 32 | Obsolete plans, original leaders and others | People on those plans |
+| --- | --- | --- | --- | --- | --- |
+| Guarded → Roster | 16, 60 → 11, 64 | 55 → 54 | 16 → 22 | 6, 15 → 3, 2 | 50 → 23 |
+| Guarded → Relay | 17, 72 → 15, 65 | 62 → 70 | 20 → 19 | 5, 1 → 0, 8 | 30 → 9 |
+
+On Roster the 23 people on obsolete plans included three original leaders. The original comparison had six leaders among 50. The other 20 and 44 were followers at mission start. Of the 15 other carriers on Guarded, twelve had previously replayed that point and eight of those had been in another actor's formation at its departure. On Roster, fewer actors were on the wrong plan in both orders, yet the total passing went up by ten in one direction and down by two in the other. Slow travel with the correct active plan was more frequent, 16 vs 2. Of 155 actors with full opportunities on both sides, 26 vs 38 reached a screen within ten seconds. Exposed low-speed time averaged 9.81 vs 9.69 seconds. The Roster control alone gave 10 vs 20 people on old plans and 46 vs 32 total screens in 96 per side.
+
+On Relay the number of original leaders carrying an old route fell in both orders. The **other** old carriers increased in both. Among the eight on Relay, seven replayed the point. Five of those had earlier been attached to another actor when it left. These are plausible opportunities for Roster. Across the two directions the count of people still on the obsolete plan fell by five and sixteen respectively. Actual duties improved from 136 to 172 out of 192 while group successes went down one. Of 162 matched opportunities, 39 vs 47 reached protection within ten seconds. Exposed low-speed time **rose** from 8.65 to 9.77 seconds. The Relay control gave one vs three people on old plans and 12 vs 9 whole turns out of 16.
+
+The three-cue `junction_` cases gave 29 → 26 joint screens with correct orders on Guarded → Roster, 26 → 21 without hops, each out of 36. Under normal settings, misses among the 48 uncued actors went from four to sixteen, all with insufficient progress. Guarded → Relay gave 24 → 26 with normal settings and 23 → 33 with hops disabled. With hops enabled the uncued misses were 10 → 15. With them off, 14 → 9. On Relay 36/36 leaders got a screen in both configurations. Self comparisons gave 13 vs 12 and 16 vs 17 joint results out of eighteen with normal hops on Roster and Relay respectively. The CBA event and instrumentation schedules can differ across missions. The controls do not set bounds on plausible variation.
+
+This argues for a combined trial, especially on old plans of promoted leaders and followers of an isolated leader. Neither single change provides a general improvement to physical shelter.
+
+### Ownership and method verification in the assembly
+
+Repeat the actual stride and larger-group cases on a steady HC as well as on the server. Keep them separate from the already long HC launch exercise. Register the new wrappers on the same HC shard with their own deadlines and case labels. Use fresh local actors on both machines and the existing suite's checks for transfer. This adds test time without adding runtime observation. Record whether either machine loses a method, any deadline or any eventual obligation. The four-second detachment cleanup check must show empty records and cleared claims on every member.
