@@ -72,6 +72,7 @@ PINS = {
     "Retain": "b9e5db20611dfab0bcebf57debe4295bcab4a9e8",
     "Through": "35a1d832254bb47a61b7746cf987c282b63b4e82",
     "Rally": "065495e5d0785b6869057b15a4205f174575c443",
+    "Witness": "3f8bb91072657184338acc8b37dd840df933db8a",
 }
 PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light", "multiple", "runtime", "updates", "basis", "departing", "stride", "promotion", "running", "holdover", "progress", "motion", "stack"}
 
