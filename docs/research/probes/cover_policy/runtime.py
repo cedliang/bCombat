@@ -46,6 +46,10 @@ def groups(archive, tables):
                 entries = items["BATCH"]
                 check(set(items) == {"BATCH"} and sorted((r,m) for _,r,m,*_ in entries) ==
                       [(r,m) for r in range(4) for m in range(4)], key, "dispatch blocks")
+                for j, field in enumerate(("emptyUS","matchUS","commandUS","installUS")):
+                    avg = fmean(value for _,_,m,value,*_ in entries if m == j)
+                    # The SQF journal and emitted aggregate round independently.
+                    check(abs(avg - float(row[field])) < max(0.002, 0.00002*avg), key, field)
                 for _, rnd, method, cost, before, after in entries:
                     check(before == after == int(row["attached"]) and cost >= 0, key, "changed group")
                     yield "batches", dict(key, block=rnd, method=("empty","match","command","install")[method],
@@ -61,7 +65,11 @@ def groups(archive, tables):
             check(len(calls) == int(row["samples"]) and not items["BATCH"], key, "call count")
             clocks = items["CLOCK"]
             measures = {j:t for (_, j), t in clocks}
-            check(len(measures)==len(clocks)==int(row["cues"]) and all(0 <= j < size for j in measures), key, "cues")
+            order = [0] if case == "changed" else list(range(size if i//3 == 2 else min(3, size)))
+            if i//3 == 1:
+                order.reverse()
+            check(len(measures) == len(clocks) == int(row["cues"]) and list(measures) == order, key, "cues")
+            check((case != "light") == bool(calls), key, "timers")
             by_name = defaultdict(list)
             for _, j, name, us, gap, frame, at, elapsed, scheduled, accepted in calls:
                 check(-1 <= j < size and us >= 0 and gap >= 0 and elapsed >= 0, key, "bad clock")
@@ -97,9 +105,76 @@ def groups(archive, tables):
             yield "work", summary
 
 
+def workers(data):
+    """Keep one count per original mission, including the wall time of the entire opening."""
+    keys = "run pair build side worker rep scenario".split()
+    by_mission = defaultdict(lambda: defaultdict(list))
+    for kind, items in data.items():
+        for item in items:
+            by_mission[tuple(item[k] for k in keys)][kind].append(item)
+    for key, sample in sorted(by_mission.items()):
+        row = dict(zip(keys, key, strict=True))
+        if row["scenario"] == "dispatch":
+            measurements = sample["batches"]
+            check(len(measurements) == 9*4*4, row, "incomplete cost calibration")
+            for mode in ("0","1","2"):
+                for n in ("2","6","12"):
+                    matches = [x for x in measurements if x["kind"] == mode and x["size"] == n]
+                    check(len(matches)==16, row, n, "calibration group")
+                    block = dict(row, size=n, kind=mode, attached=matches[0]["attached"],
+                                 aligned=matches[0]["aligned"], shared=matches[0]["shared"])
+                    for name in ("empty","match","command","install"):
+                        values = [x["us"] for x in matches if x["method"] == name]
+                        block[name+"US"] = round(fmean(values),4)
+                    yield "dispatch", block
+            continue
+        lanes = sample["work"]
+        people = sample["work_actors"]
+        logs = sample["calls"]
+        check(len(lanes) == 9 and len(people) == 60, row, "incomplete load")
+        for field in ("burstMS","tickMax"):
+            check(len({s[field] for s in lanes}) == 1, row, field)
+            row[field] = lanes[0][field]
+        for field in ("cues","admitted","seen","groupOK","turn","residual"):
+            row[field] = sum(int(s[field]) for s in lanes)
+        row["reactionUS"] = round(sum(s["reactionUS"] for s in lanes)/row["cues"],4)
+        row["registered"] = sum(int(s["watch"]) >= 0 for s in lanes)
+        row["departureWatch"] = sum(int(s["leave"]) >= 0 for s in lanes)
+        if row["scenario"] != "light":
+            # The post-score departure is a diagnostic. This tests the
+            # callback count as an outcome rather than assuming one listener.
+            for f in ("leftCalls","gateCalls","searchCalls","commandCalls","lateCommands",
+                      "choiceCalls","matchCalls","watchCalls","peerCalls","confirmCalls","replanCalls"):
+                row[f] = sum(s[f] for s in lanes)
+            row["leaveMismatch"] = sum(s["leftCalls"] != int(int(s["leave"])>=0) for s in lanes)
+            row["accepted"] = sum(s["accepts"] for s in lanes)
+            row["acceptedHops"] = sum(s["hops"] for s in lanes)
+            for name in ("choice","search","watch","command","left","peer","match","gate","confirm","replan"):
+                use = [x["us"] for x in logs if x["function"] == name and x["cpuSample"]]
+                row[name+"N"] = len(use)
+                row[name+"TotalUS"] = round(sum(use),4)
+                if use:
+                    row[name+"MeanUS"] = round(fmean(use),4)
+            waits = [x for x in logs if x["function"] == "yield" and x["member"] == 0]
+            if waits:
+                row["leaderChecks"] = len(waits)
+                row["leaderSuspended"] = sum(x["frames"] > 0 for x in waits)
+                row["leaderElapsed"] = max(x["elapsed"] for x in waits)
+            for field, actors in (("leader", [x for x in people if x["member"]==0]),
+                                  ("follower", [x for x in people if x["member"]!=0])):
+                at = [x["acceptedAt"] for x in actors if x["acceptedAt"]!=""]
+                row[field+"Accepted"] = len(at)
+                if at:
+                    row[field+"Seconds"] = round(fmean(at),4)
+                    row[field+"Max"] = max(at)
+        yield "workloads", row
+
+
 def build(archive, tables):
     data = defaultdict(list)
     for kind, row in groups(archive, tables):
+        data[kind].append(row)
+    for kind, row in workers(data):
         data[kind].append(row)
     for kind, rows in data.items():
         dump(tables / (kind + ".csv"), rows)

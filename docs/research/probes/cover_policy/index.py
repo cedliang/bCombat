@@ -11,6 +11,8 @@ from traces import page
 import run
 
 DESCRIPTIONS = {
+    "workloads": "Total reaction costs, clocks and observed handler counts by original mission",
+    "dispatch": "Group size, observed attachment and microseconds per call",
     "encounters": "The first direct comparisons and separate unprompted confirmation by worker",
     "incidence": "Use of each mechanism and outcomes for the whole original assignment",
     "work": "Elapsed work and live group events for identical cue schedules",
@@ -355,6 +357,88 @@ def elapsed(d, selections):
     return "".join(blocks) + "</section>"
 
 
+def live(d, comparisons):
+    if not comparisons:
+        return ""
+    with (d / "tables/incidence.csv").open() as f:
+        data = [r for r in csv.DictReader(f) if r["bench"] in ("bench_pressure","bench_march","bench_town")
+                and r["scenario"] in ("encounter","battle","column","streetsA","streetsB")]
+    lines = ['<section id="live"><h2>What happened in ordinary contact?</h2>'
+             '<p>All original actors, with no scripted cue. A screen requires approach to a real destination and '
+             'one continuous second behind cover. Pair success requires both screens and the group order. The next order requires over 10 m of progress by every member '
+             'and the correct formation. Use the separate near-goal checks for early finishes.</p>'
+             '<p>Seconds are means per soldier. Still counts low speed while exposed. Blind hold counts '
+             'low speed during an owned stop without observed sight. Later fire counts soldiers who fired '
+             'after a qualifying second and before withdrawal. Lull gain is progress toward the earlier objective.</p>']
+    labels = dict(encounter="Pair", battle="Field pair", column="Six in VR", streetsA="Town A", streetsB="Town B")
+    for title, a, b in comparisons:
+        pool = [r for r in data if {r["baseline"], r["comparison"]} == {a, b}]
+        check(pool, a, b, "missing live outcome")
+        lines.append(f'<details><summary>{escape(title)}</summary><div class="scroll"><table>'
+                     '<tr><th>Scene</th><th>Build</th><th>Leader</th><th>Other soldiers</th><th>Group order</th><th>Pair success</th>'
+                     '<th>Exposed</th><th>Still</th><th>Blind hold</th><th>Later fire</th><th>Lull gain</th></tr>')
+        for r in sorted(pool, key=lambda x: (list(labels).index(x["scenario"]),x["build"]!=a,x["arm"]!="before")):
+            name = r["build"]
+            if a == b:
+                name += " " + ("base" if r["arm"] == "before" else "head")
+            ratio = lambda k, n: f'{r[k]} / {r[n]}'
+            cells = [labels[r["scenario"]], name, ratio("leaderScreen","leaderN"), ratio("followersScreen","followersN"),
+                     ratio("groupOK","groups"), ratio("bothOK","groups") if r["actors"] == str(2*int(r["groups"])) else "—"]
+            cells += [f'{float(r[k]):.1f} s' for k in ("exposed","still","blindStill")]
+            cells += [ratio("firedAfter","actors"), f'{float(r["lullGain"]):.1f} m']
+            lines.append('<tr>' + ''.join(f'<td>{escape(x)}</td>' for x in cells) + '</tr>')
+        lines.append("</table></div></details>")
+    lines.append('<p>Each build pair pools its direct runs, including confirmations. The '
+                 '<a href="tables/encounters.csv">worker table</a> separates the two phases and records the '
+                 'corresponding outcomes with the lighter observer. Different comparisons use different draws.</p>')
+    return ''.join(lines) + '</section>'
+
+
+def cost_summary(d, names):
+    if not names:
+        return ""
+    with (d / "tables/workloads.csv").open() as f:
+        work = list(csv.DictReader(f))
+    with (d / "tables/dispatch.csv").open() as f:
+        calibration = list(csv.DictReader(f))
+    result = ['<section id="cost"><h2>Work and responsiveness</h2>'
+              '<p>Pool each build’s measured missions, including identical-build controls. Each opening uses '
+              '60 soldiers across nine groups. The light clock includes the original reaction, with no nested '
+              'timers. The instrumented twin counts searches, active group callbacks and acceptance of first '
+              'movement. Counts of searches and command events are means per mission. Leader delay includes scheduler time and requires a start.</p>'
+              '<div class="scroll"><table><tr><th>Build</th><th>Light missions</th><th>Cue burst</th><th>Per cue</th>'
+              '<th>Timed missions</th><th>Searches</th><th>Command events</th><th>Leaders accepted</th><th>Time to issue</th></tr>']
+    def mean(rows, k):
+        return sum(float(r[k]) for r in rows) / len(rows)
+    for name in names:
+        light, timed = [[r for r in work if r["build"]==name and r["scenario"]==case] for case in ("light","timed")]
+        check(light and timed, name, "missing live timing")
+        leaders = sum(int(r["leaderAccepted"]) for r in timed)
+        total = sum(float(r["leaderSeconds"] or 0)*int(r["leaderAccepted"]) for r in timed)
+        cells = [name, str(len(light)), f'{mean(light,"burstMS"):.1f} ms', f'{mean(light,"reactionUS")/1000:.2f} ms',
+                 str(len(timed)), f'{mean(timed,"searchCalls"):.1f}', f'{mean(timed,"commandCalls"):.1f}',
+                 f'{leaders} / {len(timed)*9}', f'{total/leaders:.3f} s' if leaders else "—"]
+        result.append('<tr>' + ''.join(f'<td>{escape(x)}</td>' for x in cells) + '</tr>')
+    result.append('</table></div><h3>Isolated work per call</h3><p>Microseconds, including call overhead. '
+                  'After warming the records each inactive group runs four rotated blocks of 256 calls. '
+                  'Attached and isolated refer to the actual native formation count at measurement.</p>'
+                  '<div class="scroll"><table><tr><th>Build</th><th>Group size</th><th>Empty</th><th>Attached plan</th>'
+                  '<th>Isolated plan</th><th>Idle MOVE event</th><th>Repeat registration</th></tr>')
+    for n in ("2", "6", "12"):
+        for name in names:
+            sample = [r for r in calibration if r["build"] == name and r["size"] == n and r["aligned"] == "1"]
+            alone = [r for r in sample if r["attached"] == "1"]
+            together = [r for r in sample if r["attached"] == n]
+            check(sample and alone and together, name, n, "dispatch conditions")
+            cells = [name,n] + [f'{mean(rs,k):.1f}' for rs,k in [(sample,"emptyUS"),(together,"matchUS"),
+                     (alone,"matchUS"),(sample,"commandUS"),(sample,"installUS")]]
+            result.append('<tr>' + ''.join(f'<td>{escape(x)}</td>' for x in cells) + '</tr>')
+    result.append('</table></div><p><a href="tables/workloads.csv">Per-mission costs</a> include the separate '
+                  'edited-objective trial. <a href="tables/calls.csv">Per-call clocks</a> overlap and can round '
+                  'to zero. Count delayed starts and frame crossings separately from uninterrupted work.</p></section>')
+    return ''.join(result)
+
+
 def create(d, output):
     with (d / "tables/ledger.csv").open() as f:
         records = list(csv.DictReader(f))
@@ -377,7 +461,7 @@ td:first-child,td:nth-child(2){min-width:152px}.match td{padding:12px 9px}
 .match .minor{overflow-wrap:anywhere}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
 .match:nth-child(odd){background:#edf1ed}summary{overflow-wrap:anywhere}</style>
 <div class="tag">bCombat · Dedicated server · Arma 3 2.22</div>
-<nav><a href="#play">Playtest</a><a href="#results">Matched results</a><a href="#launch">17 challenges</a><a href="orders.html">Missed orders</a><a href="#examples">Trace guide</a><a href="#tables">Data</a><a href="#reviews">Analyzer</a>
+<nav><a href="#play">Playtest</a><a href="#live">Live contact</a><a href="#results">Matched results</a><a href="#time">Delay</a><a href="#cost">Runtime</a><a href="#launch">17 challenges</a><a href="orders.html">Missed orders</a><a href="#examples">Trace guide</a><a href="#tables">Data</a><a href="#reviews">Analyzer</a>
 <a href="#checks">Checks</a><a href="#runs">Run finder</a></nav>
 <header><h1>Cover during an editable MOVE</h1>''',
            f'<p class="lead">{escape(items["summary"])}</p>',
@@ -387,8 +471,10 @@ td:first-child,td:nth-child(2){min-width:152px}.match td{padding:12px 9px}
            f'<div><b class="big">{len(review)}</b>analyzer comparisons</div>'
            f'<div><b class="big">{excluded}</b>excluded runs</div></div></header>']
     out.append(playtest(d, items["play"]))
+    out.append(live(d, items.get("timing", [])))
     out.append(results(d, items["results"]))
     out.append(elapsed(d, items.get("timing", [])))
+    out.append(cost_summary(d, items.get("runtime", [])))
     out.append(launch_cases(d, records, items["launch"]))
     out.append('<section id="examples"><h2>Inspect both soldiers through the turn</h2><div class="grid">')
     for title, note, label, scene, rep, trial in items["examples"]:
