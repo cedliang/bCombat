@@ -419,6 +419,8 @@ bcombat_fnc_hop_can_join = {
 bcombat_fnc_hop_order_replaced = {
 	params ["_unit", "_hop"];
 
+	if ("routeReplacement" in _hop) exitWith { true };
+
 	if ([_unit] call bcombat_fnc_is_command_busy) exitWith { true };
 	private _cmd = currentCommand _unit;
 	private _preCmd = _hop get "preCmd";

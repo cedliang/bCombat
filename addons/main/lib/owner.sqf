@@ -350,7 +350,8 @@ bcombat_fnc_cover_confirm_peer = {
 	};
 };
 
-// Only an unissued shared departure carries the fourth field. A
+// Keep the admitted shared plan under observation until the first
+// hop hands off. Its animation leaves the previous MOVE underneath. A
 // matching next-frame refresh can explain the MOVE on its own.
 // Otherwise return the actual admission record for the group check.
 bcombat_fnc_cover_pending_move = {
@@ -360,7 +361,11 @@ bcombat_fnc_cover_pending_move = {
 	private _args = _task select 3;
 	private _alignment = _args select 6;
 	private _clear = _alignment param [3,-2];
-	if (_clear == -2 || { (_args select 7) isEqualTo [] }) exitWith { [] };
+	if (_clear == -2) exitWith { [] };
+	private _through = (_args select 7) isEqualTo [];
+	private _hop = _unit getVariable "bcombat_hop";
+	if (_through && { isNil "_hop" || { _hop get "onEndRan" }
+		|| { (_hop get "ownMoveDest") isNotEqualTo [] } }) exitWith { [] };
 
 	private _plan = expectedDestination _unit;
 	private _same = (_plan param [1,""]) == "LEADER PLANNED"
@@ -371,7 +376,7 @@ bcombat_fnc_cover_pending_move = {
 		[]
 	};
 	if (_same && { _clear == diag_frameNo - 1 } && { currentCommand _unit == "MOVE" }) exitWith { [] };
-	_alignment
+	[_alignment,_through]
 };
 
 // Consume at most one next-frame callback matching our own leg.
@@ -441,8 +446,8 @@ bcombat_fnc_owner_on_command_changed = {
 				};
 			};
 			if (_command in ["MOVE","NO CMD"] && { "movingTo" in _cover }) then {
-				private _alignment = [_x,_command] call bcombat_fnc_cover_pending_move;
-				if (_alignment isNotEqualTo []) then { _waiting pushBack [_x,_alignment]; };
+				private _watch = [_x,_command] call bcombat_fnc_cover_pending_move;
+				if (_watch isNotEqualTo []) then { _waiting pushBack [_x,_watch]; };
 			};
 			if (_command == "MOVE") then {
 				private _peer = _cover get "routePeer";
@@ -467,8 +472,14 @@ bcombat_fnc_owner_on_command_changed = {
 	// The departing member can be later in the roster. Only its named
 	// peer can discount that first native MOVE. Never reset an earlier veto.
 	{
-		_x params ["_actor","_alignment"];
-		if (_actor != _named) then { _alignment set [3,-2]; };
+		_x params ["_actor","_watch"];
+		if (_actor != _named) then {
+			_watch params ["_alignment","_through"];
+			_alignment set [3,-2];
+			if (_through) then {
+				(_actor getVariable "bcombat_hop") set ["routeReplacement",true];
+			};
+		};
 	} forEach _waiting;
 };
 
