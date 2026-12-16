@@ -294,6 +294,10 @@
       "config": "42a0c1b407ca2e9b218baebdb6324c314285b4000a84e8352256bf3ac55bcfae",
       "panel": "town"
     },
+    "95f5c4ff474fd5e205e469b33336febd275d7b77bdedf2163aa52c426c82c3f4": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "departing"
+    },
     "9aa07160ee699762b45fa673ca8b7ee458c6fa80198224645c165e272e4c76c9": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "stock",

@@ -10,7 +10,7 @@ from audit import check
 from read import dump
 from review import ORDER
 
-PANELS = {"bench_basis", "bench_updates", "bench_return", "bench_pressure", "bench_policy", "bench_multiple", "bench_march", "bench_town"}
+PANELS = {"bench_departing", "bench_basis", "bench_updates", "bench_return", "bench_pressure", "bench_policy", "bench_multiple", "bench_march", "bench_town"}
 KEY = "run side worker bench scenario rep trial".split()
 
 

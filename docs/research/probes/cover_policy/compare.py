@@ -35,6 +35,12 @@ def slices(r, s):
                 yield "same-opening-near"
                 if {r["mateFirstHop"],s["mateFirstHop"]} == {0,1} and r["mateWalk"]+s["mateWalk"] == 1:
                     yield "same-opening-switch"
+    if r["bench"] == "bench_departing":
+        yield "role-" + r["role"]
+        if r["role"] != "untreated" and all(int(x["followupAlone"]) for x in (r,s)):
+            yield "isolated-" + r["role"]
+        if all(int(x["onIssue"]) for x in (r,s)):
+            yield "issue-" + r["role"]
     if scene == "delayed":
         yield "short" if r["role"] == "brief" else "timeout" if r["role"] == "long" else "intervention"
     if r["bench"] in ("bench_pending", "bench_anchor", "bench_refresh"):
@@ -192,6 +198,8 @@ def describe(table):
             firstShared firstProtected returnAway beforeIssued afterIssued beforeLoan afterLoan
             turnActors pointActors turnCompleted pointCompleted pointToTurn turnToOld limitedGain
             oldGroup oldCarriers oldLeader oldReplay oldFlip oldSingle oldUntouched
+            callbacks several emptied onIssue interventionOwners interventionNamed interventionPending interventionAlone
+            followupNamed followupOwners followupPending followupAlone
             underOrder allUnderOrder nearAfterTravel activeOrNear group20 members20 plans20 laterPlans firstFree endPending endStops stopAfterSelf atProbe hadSmoke hasSmoke membersOK membersStrict followers followersStrict followersOK
             all_selected all_held all_shots all_heldShots all_displaced all_cut all_starts all_admits all_decisions
             all_searches all_replayed all_lost all_conditionalWalk

@@ -321,6 +321,57 @@ def under_order(seq, leader, edit, previous, goal):
                 finalRange=round(math.dist(end[5][:2], goal[:2]), 3))
 
 
+def simultaneous(team, start, group, table):
+    """Compare both sides of each unscheduled group callback by position in the journal."""
+    n = len(team)
+    case = group["scenario"]
+    check(n == (6 if case == "squad" else 3), group["run"], "departure roster")
+    mark, (role,timing,roster) = one(team[0],"intervention")
+    check(role == group["role"] and len(roster)==n, group["run"], "orders")
+    announced = role!="untreated"
+    events = []
+    for j,m in enumerate(team):
+        check(len(of(m,"cue"))==len(of(m,"after"))==int(announced), group["run"], role, j, "cue")
+        events.append([(t,f,d) for t,f,e,d in m if e=="peers"])
+    clocks = [[(t,f,d[0]) for t,f,d in log] for log in events]
+    check(all(c == clocks[0] for c in clocks), group["run"], "missing callbacks")
+    check(all(sum(e[2]==k for e in clocks[0])==1 for k in ("followup","intervention")),group["run"])
+    group["onIssue"] = int(timing=="issue")
+    group["atCommand"] = delta(mark,start)
+    key = {k:group[k] for k in "run pair side build worker bench scenario rep trial role n".split()}
+    pending = None
+    group.update(callbacks=0, several=0, emptied=0)
+    for i,(t,frame,phase) in enumerate(clocks[0]):
+        states = [seq[i][2] for seq in events]
+        names = [j for j,s in enumerate(states) if s[2]==0 and s[3]!=-2 and s[5]]
+        if phase in ("intervention","followup"):
+            group[phase+"Named"] = len(names)
+            group[phase+"Owners"] = sum(s[5] for s in states[1:])
+            group[phase+"Pending"] = int(states[0][6])
+            group[phase+"Alone"] = int(states[0][1][3]==1)
+            continue
+        if phase=="input":
+            check(pending is None, key, "unexpected nested callback")
+            pending = (t,frame,names,states)
+            continue
+        check(phase=="output" and pending is not None and (t,frame)==pending[:2],key,"unpaired command")
+        _, _, before, old = pending
+        pending = None
+        due = [j for j in before if old[j][3]+1==frame and old[j][4] and old[j][1][0]=="MOVE"]
+        exact = [j for j in due if old[j][1][4][1]=="LEADER PLANNED" and
+                 math.dist(old[j][4][:2],old[j][1][4][0][:2]) < .1]
+        group["callbacks"] += 1
+        group["several"] += int(len(due)>=2)
+        group["emptied"] += int(len(before)>=2 and not any(s[2]==0 for s in states))
+        table.append(dict(**key, phase=timing, callback=group["callbacks"], sec=delta(t,start),frame=frame,
+                          before=before, due=due, exact=exact, after=names,
+                          suspended=[j for j in before if states[j][3]==-2],
+                          consumed=[j for j in due if states[j][3] in (-1,-2)],
+                          removed=[j for j in before if states[j][2]<0],
+                          pending=int(old[0][6]), leaderBefore=old[0][7], leaderAfter=states[0][7]))
+    check(pending is None, key)
+
+
 def episode(key, r, team, tables):
     """Recover all members. Keep a leader-only turn distinct from group success."""
     old = key["bench"] == "bench_return"
@@ -630,6 +681,8 @@ def episode(key, r, team, tables):
         if old:
             result.update(linked=u["linked"], priorApart=u["separated"], priorRejoin=u["rejoined"])
             check(int(r["clean"]) == result["clean"] and (not p or int(r["pSafe"]) == p["safe"]), key)
+    if key["bench"] == "bench_departing":
+        simultaneous(team, start, result, tables["departing"])
     tables["groups"].append(result)
 
 

@@ -66,7 +66,7 @@ PINS = {
     "ResumeControl": "407e07f6cc28db3f4f4c873d4941b3e49b8fb9d2",
     "Resume": "cc0d11daf553287d8e5279447ca9ca3cf10912f8",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light", "multiple", "runtime", "updates", "basis"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light", "multiple", "runtime", "updates", "basis", "departing"}
 
 
 def historical(name):
@@ -98,7 +98,7 @@ def wire(panel, mission):
         (dest / "return_watch.sqf").write_bytes(historical("return_watch.sqf"))
         for file in ("bench_policy.sqf", "policy_watch.sqf", "policy_field.sqf"):
             shutil.copyfile(HERE / file, dest / file)
-        if panel in {"streets", "field", "town", "march", "pressure", "updates", "basis"}:
+        if panel in {"streets", "field", "town", "march", "pressure", "updates", "basis", "departing"}:
             watch = dest / "policy_watch.sqf"
             text = watch.read_text()
             line = '{ diag_log format ["[POLICY] %1",[_name,_id,_index,_forEachIndex,_x]]; } forEach _events;'
@@ -111,6 +111,37 @@ def wire(panel, mission):
         script = dest / f"bench_{panel}.sqf"
         field = dest / "policy_field.sqf"
         text = field.read_text()
+        if panel == "departing":
+            roles = '"steady","steady","steady","personal","personal","offset","team","refresh","untreated"'
+            cases = ("trio","squad","spaced","race","respond")
+            trials = ",\n".join(f'    ["{case}", 62, 9, [{roles}]]' for case in cases)
+            hops = '(_saved select 1) && { _name != "walking" }'
+            if source.count(hops) != 1:
+                raise ValueError("hop setting changed")
+            trial = source[:start] + "private _scenarios = [\n" + trials + "\n];\n" + source[stop:]
+            script.write_text(trial.replace(hops,'(_saved select 1) && { _name == "respond" }'))
+            watch, rest = (HERE / "departing.sqf").read_text().split("// Cues\n")
+            cues, clocks = rest.split("// Clocks\n")
+            left = text.index("private _size = switch")
+            right = text.index("private _base =", left)
+            text = text[:left] + 'private _size = [3,6] select (_name == "squad");\n\t' + text[right:]
+            left = text.index("private _leaderWall =")
+            right = text.index("\n\t} forEach _teams;",left)
+            text = text[:left] + cues.strip() + text[right:]
+            left = text.index("if (_revise && { _elapsed >= 0.45")
+            right = text.index('if (_elapsed >= 6 &&',left)
+            text = text[:left] + clocks + text[right:]
+            for before, after in (
+                ('private _personal = _role in [','private _personal = _role in ["untreated",'),
+                ("call CR_watch;", "call CR_watch;\n" + watch),
+                ("call CR_restore;", """bcombat_fnc_cover_travel = CP_departNative;
+bcombat_fnc_owner_on_command_changed = CP_departCommand;
+call CR_restore;""")
+            ):
+                if text.count(before) != 1:
+                    raise ValueError(before)
+                text = text.replace(before, after)
+            field.write_text(text)
         if panel == "multiple":
             roles = ",".join(f'"{n}{order}"' for n in ("three", "four", "six") for order in ("First", "Last", "Pair"))
             trials = ",\n".join(f'\t["{case}", 62, 9, [{roles}]]' for case in ("synchronous", "walking"))
@@ -326,7 +357,7 @@ def wire(panel, mission):
 
 
 ALTIS = {"streets", "town"}
-ONE_SCENARIO = {"anchor", "pending", "refresh", "exchange", "returning", "later", "regroup", "rejoined", "signals", "light", "multiple", "runtime"}
+ONE_SCENARIO = {"anchor", "pending", "refresh", "exchange", "returning", "later", "regroup", "rejoined", "signals", "light", "multiple", "runtime", "departing"}
 
 
 def independent_servers(scenarios, repeat, jobs, boot_width=None, boot_seconds=0):
