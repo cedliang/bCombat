@@ -76,13 +76,46 @@ The `--retest` argument identifies an explicit full, default-shard rerun on the 
 
 [rebuild.py](rebuild.py) exports tracked sources, builds without the A/B cache and compares the mounted mod and PBO hashes separately with [the pins](pins.json). It reconstructs each full mission tree and server configuration. It then parses the harness's uncompressed PBO layout and verifies the bytes and injected manifests for every assigned shard. [audit.py](audit.py) verifies the harness manifest, exact Arma/CBA versions, run health, expected scenarios, repetitions, worker results, trials, raw CSV against worker emissions and contiguous actor journals. [check.py](check.py) re-derives the release totals and checks for rejection of damaged or missing data using copies.
 
-[play.py](play.py) builds the unsigned local playtest copies from Git and verifies the entire extracted mod against the measured bytes. Recreate them with `python3 -B "$P/play.py" "$T/builds" B Pair Turn2 A CEH Guarded Combined`. Load one at a time with the same CBA build. These are private evaluation copies.
+[play.py](play.py) builds the unsigned local playtest copies from Git and verifies the entire extracted mod against the measured bytes. Recreate them with `python3 -B "$P/play.py" "$T/builds" Recovery CEH A B Guarded Combined`. Load one at a time with the same CBA build. These are private evaluation copies.
 
 For small, independent diffs use [patches.py](patches.py). It exports the two source revisions from Git, applies the patch in temporary storage and compares the entire resulting tree against the expected candidate. No research or coordinator documents accompany the gameplay patches.
 
 ```sh
-python3 -B "$P/patches.py" "$T/diffs" --compare B Pair --compare Pair Turn2 --compare B L2 --compare L2 Pair --compare B C --compare B CEH --compare B Turn2 --compare Pair Bound --compare B Bound --compare Bound Guarded --compare B Guarded --compare Guarded Combined --compare B Combined --compare Collision Combined --compare Pair Guarded
+python3 -B "$P/patches.py" "$T/diffs" --compare B Recovery --compare Guarded Recovery --compare CEH Recovery --compare B CEH --compare B Guarded --compare Guarded Combined --compare B Combined --compare Guarded Resume --compare Guarded Through --compare Guarded Roster --compare Guarded Relay --compare Relay Rally --compare CEH Convention --compare B Pair --compare NoWait Pair --compare OrdinaryHop Pair
 ```
+
+### Building the finalists
+
+Take the gameplay sources from the pinned commits. The research worktree supplies disposable missions and readers. The stock suite belongs to the gameplay build. In a clone with the research refs, use a fresh temporary worktree for each. The full console command, registration at that revision and RPT, including failing suites, are under `checks/`. The exact game identities are in [run.py](run.py), [pins.json](pins.json) and `builds/play.json`.
+
+| Build | Branch under `codex/` | Gameplay revision | Original qualification folder |
+| --- | --- | --- | --- |
+| Recovery | `cover_policy_recovery` | `612c46e` | `recovery` |
+| CEH | `cover_policy_editable_wait_walk` | `209dfd3` | `editable_wait_walk` |
+| Guarded | `cover_policy_guarded` | `ad45c2f` | `guarded` |
+| Combined | `cover_policy_combined` | `b7abe7b` | `combined` |
+| Convention | `cover_policy_convention_checks` | `2879ce2`, same mod as CEH | `convention_checks` |
+
+The following uses the repository's seeded Docker environment and HEMTT. Review [the skill](../../../../.agents/skills/bcombat-testing/SKILL.md) first. Run these stages serially on an available host. The last command compares the candidate with pinned gameplay and uses the candidate's stock benchmark mission. Also keep the opposite order and the pinned build against itself. The normal analyzer and command receipts are in `commands/full_*` and `review/`.
+
+```sh
+C=$(mktemp -d)
+git worktree add --detach "$C/game" 612c46e65711d69638e197774066f82fd5b740dd
+cd "$C/game"
+hemtt check
+hemtt build --no-bin
+python3 tools/run_tests.py self-test
+python3 tools/run_tests.py --hc -j auto
+cases=test_cover_peer,test_cover_consecutive,test_cover_order_gap,test_cover_followers,test_cover_launch_waypoints,test_hc_cover_launch,test_cover_recent_route,test_cover_detachments,test_cover_stride,test_cover_anchor_order,test_hc_cover_detachments,test_hc_cover_stride
+python3 tools/run_tests.py --no-build --hc -j auto --repeat 10 --timeout 820 -k "$cases"
+python3 tools/run_tests.py --no-build --hc -j 2 --repeat 10 --timeout 865 -k "$cases"
+python3 tools/run_tests.py --no-build --hc -j 1 --repeat 10 --timeout 920 -k "$cases"
+python3 tools/run_tests.py ab --base cfe279992dcd8304f523191efba15fa5abc588da --head .
+```
+
+At `209dfd3` the historical `test_cover_launch_waypoints`, `test_hc_cover_launch` and `test_cover_route` expect refusals or preservation of coincident private points. Leave them registered. In a fresh worktree at `2879ce2` run the same build checks and use `python3 tools/run_tests.py --no-build --hc -j auto --repeat 10 --timeout 300 -k test_cover_followers,test_cover_convention,test_hc_cover_convention` for the supplemental comparison only. The extra exercise expects an AI solo on an identical private point to take the later edit if it borrows movement, while its untouched twin continues under its private order. It still requires the different private point, visible later replacement, lock, actual hand-back and travel. Both full and focused reports remain independent.
+
+For a diagnostic repeat in Eden enable local **Debug Logging** and **Debug Levels** `70,30,6` for owner, movement and task. Add `9` for incoming events. Leave **Mirror Debug to Chat** off and compare once without logging too. The two included missions are for human judgement. The worker rehearsals cannot verify a camera, input, damage, hosted MP, human JIP or Zeus control.
 
 ## Single-player observation
 
@@ -137,6 +170,8 @@ For the earlier STOP, use `previous_` for a prepared ownership challenge, `dutie
 For the delayed progress check, compare both sides of `longturn_` in `bench_progress`. Each member has an original plan, intervening edit and later turn, including any uncued follower. `plan20` requires the right plan and parents at 20 seconds, `traveled20` adds real progress and `traveled` uses the later sample. Compare the first accepted claim with the later travel or animation call in `departures.csv`. A scheduled animation can start after its eligibility check.
 
 ## Regression evidence
+
+In `solo_duties.csv` compare `originalPlan` with `matches` on the same final plan. The movement threshold is for the designated goal of the new convention. A completed detour to the editable point with `originalPlan=0` still lost the private obligation. Both coordinates are recomputed independently from the placement of each solo actor.
 
 In `anchor_duties.csv` each registered three-member hand-back test has three groups and nine original members. On a matching or distinct private point given to the first member, only that member owes the point. Every other member owes the edited group route. In the untreated group all three owe that route. Reconstruct both formation parents and the actual plan behind each, then require over ten metres of progress by the individual recipient. An adequate gain on the wrong plan fails.
 

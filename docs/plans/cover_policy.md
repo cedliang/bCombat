@@ -1175,3 +1175,24 @@ On repeated overlap the wait let the partner get an actual start 36 vs 30 times.
 Keep the opposing evidence. In unprompted encounters under the detailed observer the wait comparison gave two complete joint results each out of 36 and 33 → 28 complete turns, with no observed wait on either. The method comparison gave four → six joint and 31 → 32 complete turns. Under the lighter observer these joint results were seven → four and seven → seven. The lighter repeated overlaps still went 25 → 34 and 20 → 35. There is no basis here to delay every group leader.
 
 The deliberate pause gave NoWait → Pair seven → twelve joint outcomes on twelve brief assignments and five → one on eight over-budget assignments. Where the same pause actually ran and resumed on both sides, these were **seven → ten of ten** and **five → one of five**. The late-intervention group had eleven of sixteen matched deliveries, and all eleven corresponding group duties held on both. On Pair all sixteen intended interventions ran and stopped the leader's first movement. A delay designed for already accepted work carries a cost when the follower is late. Keep the bound. Never extend it into another decision controller.
+
+### Break the old promise in a visible test
+
+CEH at `209dfd3` passed 66 of 70 tests under the unchanged full harness, including locality. No reported script errors. `test_cover_route`, `test_cover_launch_waypoints` and `test_hc_cover_launch` all failed in the full run and all three additional repeats. Include both the server and HC in the eight complete waypoint panels. Each had an independent, untouched control for every lane.
+
+| Original refusal case | Walked | Took the original duty | Untouched duties |
+| --- | --- | --- | --- |
+| Last follower stopped, editable | 8/8 | 8/8 | 8/8 |
+| First follower joined, editable | 8/8 | 8/8 | 8/8 |
+| Partner began a detour | 8/8 | 8/8 | 8/8 |
+| Last follower stopped, prior matching team Move | 8/8 | 0/8 | 8/8 |
+| First follower joined, prior matching personal Move | 8/8 | 0/8 | 8/8 |
+| New personal Move during admission, same coordinates | 8/8 | 0/8 | 8/8 |
+
+The six cases still had movement state at the original early clearance check. All cleared by the end. In the last row the mission issues a **new** order which changes attachment. A watch can protect it. Keep this cost distinct from a private point already in force with no such intervention. The separately registered historical private return in `test_cover_route` also failed. Do not qualify CEH on the basis that the policy explains an assertion.
+
+The test-only descendant `2879ce2` passed the two initial and ten additional focused repetitions of the supplemental checks on server and HC. Across 24 copies of the solo case all 240 actors advanced on the endpoint specified by the new policy. Minimum gain 67.45 m. All 24 unaltered soldiers given the matching private Move stayed on that point. All 24 detouring counterparts lost the private obligation. The route, different private Move, later visible replacement and locked hand-back checks all passed. Read `solo_duties.csv` for the two different endpoints. The server and HC also passed the same seven pending follower situations as the ownership implementation. None of these supplemental checks erase a red original test.
+
+**Other red tests.** CEH's fourth original failure was the stall precondition or its associated halt response in `test_attack_cover` K3. The actor was moving at 3.9 m/s at the check. Pinned B has a K3 failure in `checks/reference_control/sequence`, repeat eight. In ten new isolated tests on each, K3 did not recur. CEH failed K1 once and K2 twice for 7/10 passes, B failed K2 once for 9/10. Keep all of those outcomes. The earlier native ATTACK exercise is unstable on untreated gameplay too. The single K1 miss remains unattributed. There is insufficient evidence for an additional travel change here.
+
+**Same-build launch controls.** In the detailed repeated overlap mission there were 16 and 14 joint first-trip results for NoWait, twelve on both sides for OrdinaryHop and eighteen on both sides for Pair, out of eighteen each. Requiring both first arrivals gave 16 and 12, eleven and nine, seventeen and fifteen respectively. The lighter observer gave twelve on each side for OrdinaryHop and eighteen each for Pair. Its three failed NoWait comparison directories remain excluded.

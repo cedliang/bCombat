@@ -82,6 +82,46 @@ ANCHOR_DUTY = re.compile(r'INFO anchor duty (\d+) (\w+) member ([012]) gain (\S+
 ANCHOR_CASES = ("same","distinct","route")
 
 
+SOLO = re.compile(r'INFO solo convention (\d+) (\w+) (detour|control) gain (\S+) goal (\[.*?\]) plan (\[.*\])"$')
+SOLO_CASES = ("route","matching","different","replacement","locked")
+
+
+def solo_duties(root):
+    """Reconstruct both the private duty and the proposed editable duty in the solo comparison."""
+    for path in sorted((root/"checks/convention_checks").glob("*.rpt")):
+        source = path.with_suffix(".log").read_text()
+        check("+ git rev-parse HEAD\n"+PINS["Convention"]+"\n" in source, path, "test-only revision")
+        rep, worker = 1, 1
+        seen = defaultdict(set)
+        for line in path.read_text().splitlines():
+            part = HEADER.match(line)
+            if part:
+                rep,worker = int(part[1] or 1),int(part[3])
+                continue
+            if "INFO solo convention " not in line:
+                continue
+            m = SOLO.search(line)
+            check(m,path,line)
+            machine,case,arm,amount,goal,plan = m.groups()
+            who = rep,worker,machine
+            check(case in SOLO_CASES and (case,arm) not in seen[who],path,line)
+            seen[who].add((case,arm))
+            x = 875 + SOLO_CASES.index(case)*1850 + 710*int(arm=="control")
+            east,turn = [x+330,5440],[x-420,5385]
+            original = {"matching":[x,5770],"different":[x+120,5770],"replacement":east}.get(case,turn)
+            proposal = turn if case=="matching" and arm=="detour" else original
+            actual = json.loads(plan.replace('""','"'))
+            check(json.loads(goal)[:2]==proposal, path,line, "designated endpoint")
+            planned = actual[1]=="LEADER PLANNED"
+            matches = planned and math.dist(actual[0][:2],proposal)<.1
+            yield dict(folder=path.parent.name,label=path.stem,build="Convention",repeat=rep,worker=worker,
+                       machine=machine,case=case,arm=arm,original=original,proposal=proposal,plan=actual,
+                       originalPlan=int(planned and math.dist(actual[0][:2],original)<.1),
+                       matches=int(matches),gain=amount,traveled=int(matches and float(amount)>10))
+        for batch, rows in seen.items():
+            check(len(rows)==10,path,batch,"incomplete solo panel")
+
+
 def anchor_duties(root):
     """Recalculate the three recipients' goals, allowing different leaders for the two followers."""
     builds = {v:k for k,v in PINS.items()}
@@ -339,6 +379,10 @@ if __name__ == "__main__":
     if playing:
         dump(args.tables / "strides.csv", playing)
         print(len(playing), "physical journeys in the stride regression")
+    individuals = list(solo_duties(args.root))
+    if individuals:
+        dump(args.tables / "solo_duties.csv", individuals)
+        print(len(individuals), "solo travelers under the editable convention")
     anchors = list(anchor_duties(args.root))
     if anchors:
         dump(args.tables / "anchor_duties.csv", anchors)
