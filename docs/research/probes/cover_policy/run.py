@@ -64,7 +64,7 @@ PINS = {
     "Collision": "c6b1553176bf5de837ebfba12e590c325e6c0f99",
     "Combined": "b7abe7b305f01961e9d0cda9136abc8e910dc96f",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light", "multiple"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light", "multiple", "runtime"}
 
 
 def historical(name):
@@ -90,8 +90,8 @@ def wire(panel, mission):
             (dest / file).write_bytes(historical(file))
         if runner.artifacts.tree_digest(mission) != RETURN:
             raise ValueError("return fixture differs from the historical mission")
-    elif panel == "borrow":
-        shutil.copyfile(HERE / "bench_borrow.sqf", dest / "bench_borrow.sqf")
+    elif panel in {"borrow", "runtime"}:
+        shutil.copyfile(HERE / f"{name}.sqf", dest / f"{name}.sqf")
     elif panel in PANELS:
         (dest / "return_watch.sqf").write_bytes(historical("return_watch.sqf"))
         for file in ("bench_policy.sqf", "policy_watch.sqf", "policy_field.sqf"):
@@ -307,7 +307,7 @@ def wire(panel, mission):
 
 
 ALTIS = {"streets", "town"}
-ONE_SCENARIO = {"anchor", "pending", "refresh", "exchange", "returning", "later", "regroup", "rejoined", "signals", "light", "multiple"}
+ONE_SCENARIO = {"anchor", "pending", "refresh", "exchange", "returning", "later", "regroup", "rejoined", "signals", "light", "multiple", "runtime"}
 
 
 def independent_servers(scenarios, repeat, jobs, boot_width=None, boot_seconds=0):
