@@ -16,6 +16,7 @@
 //            "movingTo"   cover position, from task_set until the move task's cleanup
 //            "issuedMove" destination of the doMove the task issued
 //            "routePeer"  [direct peer, group, route XY, departure frame, leader] until departure, a later MOVE or release
+//                         For several direct followers, index 0 is null and index 5 names those present at issue.
 //                         Frame -2 awaits the sent destination. Frame -1 consumed the first MOVE.
 //            "anchorMove" group where the sole named leader was moving on another MOVE event
 //            "routeGroup" group whose shared waypoint move the hold interrupted, if any
@@ -282,7 +283,7 @@ bcombat_fnc_cover_peer_left = {
 		};
 		private _peer = _cover get "routePeer";
 		if (!isNil "_peer" && { (_peer select 1) == _group }
-			&& { _leaver in [_x, _peer select 0, _peer select 4] }) then {
+			&& { _leaver in [_x, _peer select 0, _peer select 4] || { _leaver in (_peer param [5,[]]) } }) then {
 			_cover deleteAt "routePeer";
 		};
 	} forEach ((units _group) + [_leaver]);
@@ -576,8 +577,17 @@ bcombat_fnc_cover_route_peer = {
 	params ["_unit", "_anchor", "_prior", "_shared"];
 	private _group = group _unit;
 	if (!local _group || { !local _unit }) exitWith { [] };
-	if (_shared && { leader _group == _unit }) exitWith {
+	if (_shared && { leader _group == _unit || { count formationMembers _unit >= 3 } }) exitWith {
 		private _attached = formationMembers _unit - [_unit];
+		if (count _attached >= 2) exitWith {
+			// After this detour any direct follower could carry the route.
+			// Do not extend a claim to soldiers who attached after issue.
+			if (_attached findIf {
+				!local _x || { !alive _x } || { isPlayer _x } || { group _x != _group }
+					|| { formLeader _x != _unit } || { formationLeader _x != _unit }
+			} >= 0) exitWith { [] };
+			[objNull, _group, _prior select [0, 2], diag_frameNo, leader _group, _attached]
+		};
 		if (count _attached != 1) exitWith { [] };
 		private _mate = _attached select 0;
 		if (!local _mate || { !alive _mate } || { formLeader _mate != _unit } || { formationLeader _mate != _unit }) exitWith { [] };
