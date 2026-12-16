@@ -8,6 +8,46 @@ bcombat_degradation_distance = -1;
 bcombat_allow_direct_hop = false;
 bcombat_allow_halt_cover = false;
 bcombat_allow_initiative = false;
+// Test-only observation. Preserve the original callback, issue order and assertions.
+BCT_detachRecord = {
+	params ["_g","_when","_cmd"];
+	private _team = _g getVariable ["BCT_detachTeam",[]];
+	{
+		private _actor = _x;
+		private _r = _actor getVariable ["bcombat_owner",createHashMap];
+		private _claim = (_r getOrDefault ["claims",createHashMap]) getOrDefault ["move",[]];
+		private _cover = _r getOrDefault ["cover",createHashMap];
+		private _peer = _cover getOrDefault ["routePeer",[]];
+		diag_log format ["[BCOMBAT_TEST] INFO departure %1",[
+			clientOwner,diag_frameNo,time,_g getVariable "BCT_detachTag",_forEachIndex,_when,_cmd,
+			local _g,local _actor,_team find leader _g,_team find formLeader _actor,_team find formationLeader _actor,
+			currentCommand _actor,expectedDestination _actor,_actor getVariable ["bcombat_init_done",false],
+			_claim param [2,[]], _claim param [3,-1], (_claim param [4,grpNull]) == _g,
+			_cover getOrDefault ["via",""],_team find (_peer param [0,objNull]),_peer param [3,-3],
+			(_cover getOrDefault ["anchorMove",grpNull])==_g, _cover getOrDefault ["issuedMove",[]]
+		]];
+	} forEach _team;
+};
+BCT_detachBase = bcombat_fnc_owner_on_command_changed;
+bcombat_fnc_owner_on_command_changed = {
+	_this params ["_g","_cmd"];
+	[_g,"begin",_cmd] call BCT_detachRecord;
+	_this call BCT_detachBase;
+	[_g,"end",_cmd] call BCT_detachRecord;
+};
+BCT_identifyBase = bcombat_fnc_cover_native_departure;
+bcombat_fnc_cover_native_departure = {
+	private _answer = _this call BCT_identifyBase;
+	private _group = _this select 1;
+	[_group,"native",(_group getVariable ["BCT_detachTeam",[]]) find _answer] call BCT_detachRecord;
+	_answer
+};
+BCT_traceIssued = bcombat_fnc_cover_travel;
+bcombat_fnc_cover_travel = {
+	private _result = _this call BCT_traceIssued;
+	[group (_this select 0),"sent",_result] call BCT_detachRecord;
+	_result
+};
 private _actors = [];
 private _cases = [];
 {
@@ -16,6 +56,10 @@ private _cases = [];
 	private _p = (group _u) createUnit ["B_Soldier_F",_base vectorAdd [5,-5,0],[],0,"NONE"];
 	private _q = (group _u) createUnit ["B_Soldier_F",_base vectorAdd [-5,-5,0],[],0,"NONE"];
 	group _u setBehaviour "AWARE";
+	if (_x in ["peers","leader point"]) then {
+		group _u setVariable ["BCT_detachTeam",[_u,_p,_q]];
+		group _u setVariable ["BCT_detachTag",_x];
+	};
 	_actors append [_u,_p,_q];
 	_cases pushBack [_u,_p,_q,_x,_base vectorAdd [0,500,0],_forEachIndex<3];
 } forEach ["promotion","promoted point","departure","peers","leader point"];
@@ -63,6 +107,7 @@ private _peer = { [_this,"routePeer",[]] call bcombat_fnc_cover_field };
 	} < 0
 },4,0.02] call BCT_waitUntil,"carrier alone and remaining follower accounted for"] call BCT_assertTrue;
 sleep 0.25;
+{ [group (_x select 0),"check",""] call BCT_detachRecord; } forEach _cases;
 private _shared = {
 	params ["_who"];
 	([_who,expectedDestination _who] call bcombat_fnc_cover_waypoint_alignment) param [2,false]
@@ -118,6 +163,13 @@ private _remaining = {
 	[_observed,grpNull,"no previous independent anchor"] call BCT_assertEqual;
 	[_x call _peer,[],"no remaining direct relationship"] call BCT_assertEqual;
 } forEach _actors;
+bcombat_fnc_cover_travel = BCT_traceIssued;
+bcombat_fnc_cover_native_departure = BCT_identifyBase;
+bcombat_fnc_owner_on_command_changed = BCT_detachBase;
+BCT_traceIssued = nil;
+BCT_identifyBase = nil;
+BCT_detachBase = nil;
+BCT_detachRecord = nil;
 [_actors] call BCT_cleanup;
 bcombat_degradation_distance = _saved select 0;
 bcombat_allow_direct_hop = _saved select 1;
