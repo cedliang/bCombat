@@ -54,7 +54,7 @@ def observe(path, digests):
             verdict[rep] = m[1]
     check(set(phases) == set(verdict) == set(acts) and acts, path, "missing exercise")
     holder = meta.get("holder", "leader")
-    check(set(anchors) == (set(acts) if holder in ("personal", "refresh") else set()), path, "anchor samples")
+    check(set(anchors) == (set(acts) if holder in ("personal", "refresh", "distinct") else set()), path, "anchor samples")
     check(set(matched) == (set(anchors) if arm == "Combined" else set()), path, "matched control samples")
     for n, phase in sorted(phases.items()):
         crew = acts[n]
@@ -63,7 +63,7 @@ def observe(path, digests):
             r = dict(label=path.stem, build=arm, revision=meta["revision"], mission=meta["mission"],
                      holder=holder, serverLimit=meta.get("fps",1000), repeat=n, setup=verdict[n], **phase,
                      lastAnchor=anchors.get(n, ""), sameEdit=matched.get(n, "") if i >= 4 else "",
-                     duty="point" if holder == "personal" and i in (0,2) else "turn",
+                     duty="point" if holder in ("personal", "distinct") and i in (0,2) else "turn",
                      actor=i, control=int(i in (2,3,5)), subject=["leader","partner","leader","partner","solo","solo"][i],
                      free=int(before[0]), startCmd=before[1], personal=int(point[0] and point[1]>10),
                      privatePlan=int(point[0]), privateGain=point[1], clean=int(end[0]), endCmd=end[1])

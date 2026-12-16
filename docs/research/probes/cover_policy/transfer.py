@@ -81,6 +81,36 @@ def after_change(script, personal):
     return script
 
 
+def point_control(script, arm, holder):
+    """Keep the native objective fixed, replace only the personal duty and its checks."""
+    if holder == "distinct":
+        start = 'private _personalOrder = true;'
+        check(script.count(start) == 1, start)
+        script = script.replace(start, start + '''
+{
+	_goals set [_forEachIndex, _x vectorAdd [140,0,0]];
+} forEach (_goals select [0,2]);''')
+    if arm == "B":
+        # Expect no peer or anchor capability on the unmodified build.
+        # Wait for the real MOVE event in addition to the observed plan.
+        changes = {
+            'private _personalOrder = true;': '''private _personalOrder = true;
+private _watch = _g addEventHandler ["CommandChanged",{
+	params ["_group","_command"];
+	if (_command == "MOVE") then { _group setVariable ["CP_newMove",true]; };
+}];''',
+            '[[{ call _changed &&': '[[{ (_g getVariable ["CP_newMove",false]) && { !(call _changed) } &&',
+            '["changed"] call _status;': '''_g removeEventHandler ["CommandChanged",_watch];
+["changed"] call _status;''',
+            '[_lastAnchor,"observed assignment still active at transfer"] call BCT_assertTrue;':
+                '[_lastAnchor,"no anchor memory on the baseline"] call BCT_assertFalse;',
+        }
+        for old, new in changes.items():
+            check(script.count(old) == 1, old, "baseline control")
+            script = script.replace(old, new)
+    return script
+
+
 def prepare(arm, root, holder, fps):
     defaults = "-limitFPS=1000"
     check(runner.CONTAINER_LAUNCH_SCRIPT.count(defaults) == 2, "rate controls")
@@ -101,8 +131,10 @@ def prepare(arm, root, holder, fps):
     study = mission / "tests" / (test + ".sqf")
     holder_option = "true" if holder != "leader" else "false"
     script = (HERE / "transfer.sqf").read_text()
-    if holder in ("personal", "refresh"):
-        script = after_change(script, holder == "personal")
+    if holder in ("personal", "refresh", "distinct"):
+        script = after_change(script, holder != "refresh")
+        if holder != "refresh":
+            script = point_control(script, arm, holder)
         if arm == "Combined":
             script = matched_solo(script)
     if holder == "reciprocal":
@@ -152,7 +184,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", choices=sorted(run.PINS))
     parser.add_argument("--fps", type=int, choices=[50, 1000], default=1000)
-    parser.add_argument("--holder", choices=["leader", "follower", "hop", "reciprocal", "personal", "refresh"],
+    parser.add_argument("--holder", choices=["leader", "follower", "hop", "reciprocal", "personal", "refresh", "distinct"],
                         default="follower")
     parser.add_argument("--prepare", action="store_true")
     parser.add_argument("--repeat", default=1, type=int)
