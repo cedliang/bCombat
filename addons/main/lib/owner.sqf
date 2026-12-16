@@ -18,7 +18,7 @@
 //            "routePeer"  [direct peer, group, route XY, departure frame, leader] until departure, a later MOVE or release
 //                         For several direct followers, index 0 is null and index 5 names those present at issue.
 //                         Frame -2 awaits the sent destination. Frame -1 consumed the first MOVE.
-//            "anchorMove" group where the sole named leader was moving on another MOVE event
+//            "anchorMove" group where the direct leader was moving on another MOVE event
 //            "recentRoute" one observed self-follow, kept without movement authority for at most ten seconds
 //            "resumed"    the present hold cannot renew an earlier isolated return
 //            "routeGroup" group whose shared waypoint move the hold interrupted, if any
@@ -411,7 +411,7 @@ bcombat_fnc_cover_peer_move = {
 	// means to follow that anchor when this soldier leaves cover.
 	private _anchor = (_cover getOrDefault ["hold",[]]) param [0,objNull];
 	if (_anchor == (_peer select 0) && { _anchor == leader _group }
-		&& { (_peer select 1) == _group } && { count units _group == 2 }
+		&& { (_peer select 1) == _group }
 		&& { local _anchor } && { currentCommand _anchor == "MOVE" }
 		&& { !([_anchor,"move"] call bcombat_fnc_owner_holds) }) then {
 		_cover set ["anchorMove",_group];

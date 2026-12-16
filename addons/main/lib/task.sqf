@@ -1148,12 +1148,18 @@ bcombat_fnc_task_rejoin = {
 				if (_hasAnchor && { _follow == _anchor } && { _releaseWhy != "grenade" }
 					&& { currentCommand _unit == "STOP" } && { _inScope }
 					&& { ([_unit,"anchorMove",grpNull] call bcombat_fnc_cover_field) == group _unit }
-					&& { local group _unit } && { count units group _unit == 2 }
+					&& { local group _unit }
 					&& { local _anchor } && { _anchor == leader _unit } && { currentCommand _anchor == "MOVE" }
 					&& { !([_anchor,"move"] call bcombat_fnc_owner_holds) }
 					&& { !([_unit] call bcombat_fnc_is_player_led) }
 					&& { formLeader _anchor == _anchor } && { formationLeader _anchor == _anchor }
-					&& { count formationMembers _anchor == 1 }) then { _follow = _unit; };
+					&& { count formationMembers _anchor == 1 }
+					// More followers can still be taking their own detours.
+					// Keep the fallback for mixed or remotely owned groups.
+					&& {
+						private _members = units group _unit;
+						count _members == 2 || { count _members > 2 && { _members findIf { !local _x || { isPlayer _x } } < 0 } }
+					}) then { _follow = _unit; };
 			};
 			_issued = switch (true) do {
 				case (isNull _follow && { !_shared } && { _priorMove isNotEqualTo [] }): { _moveTo = _priorMove; "doMove prior move" };
