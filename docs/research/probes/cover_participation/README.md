@@ -2,7 +2,7 @@
 
 [Findings](../../cover_participation.md) · [Research workflow](../../README.md#run-one-investigation) · [Testing skill](../../../../.agents/skills/bcombat-testing/SKILL.md) · [Harness](../../../../tools/AGENTS.md)
 
-Opt-in VR missions on fresh dedicated servers. No registry edits or addon patch. Use a full history containing the research branch. The research was run with Python 3.14.10 (standard library), Linux x64 Arma 3 2.22.154089 Stable, CBA 3.20.0.261124, HEMTT 1.22.0, Docker and the existing `bcombat_arma3_test` volume. The movement, initiative and cover code under test comes from **`e98f9f6af9529748967afd24addce7d7419d985a`**. Its version string and the earlier `9ad144b` string both read 1.26.
+Opt-in VR missions on fresh dedicated servers. No permanent registry edits or addon patch. The final task experiment temporarily wraps the existing fire task cleanup in the disposable mission. Use a full history containing the research branch. The research was run with Python 3.14.10 (standard library), Linux x64 Arma 3 2.22.154089 Stable, CBA 3.20.0.261124, HEMTT 1.22.0, Docker and the existing `bcombat_arma3_test` volume. The movement, initiative and cover code under test comes from **`e98f9f6af9529748967afd24addce7d7419d985a`**. Its version string and the earlier `9ad144b` string both read 1.26.
 
 ## Read the archive
 
@@ -173,3 +173,40 @@ The [stationary mission](pose.sqf) samples every simulation frame. In `neutral.c
 - Select a single phase in `windows.csv` or `means.csv`. The common active interval begins at 8 or 12 s and ends at 22 s. `settled` skips its first two seconds. `after` is 22–32 s including the late return if assigned. `last` is 27–32 s. The treatment spans both intervals in some cases. The trial starts at the first offer and ends at contact removal. Means are seconds or distances. Responses and events are totals. `pairs.csv` subtracts the matching mission and site's active stay result. The similar flag requires observed holds, identical animation and starting distance within 10 cm. This is descriptive. `shots.csv` and `incoming.csv` preserve event detail.
 - [Opening estimates](opening.sqf) run before commands in the read panels. Each actor has five rows in `forecasts.csv`. Filter to `observed=1` for the assigned action, including vetoes. `sent` distinguishes actual issuance. Unassigned outcomes are blank. `clear` requires VIEW over 0.5. `forecast` adds three local torso obstructions. `extra` also requires VIEW over 0.5 from 10 cm lower. `here` describes the current pose. `ordinary` is the existing perceived stance estimate. `observerError` is reconstructed offline at the first subsequent poll, never fed into a prediction. `precise` uses the existing precision predicate on personal sight age and error. `fresh` uses the one-second personal sight check.
 - In `confusion.csv`, choose one panel, site (or all), arm, population, criterion and outcome. Positive outcomes are at least two seconds of joint observation, any three-point linked response, both within the same window, or a response with at least two screened points. `both` does not require sight at the event. For that use `strictHits` in the windows. Unknowns and successes among unknowns remain separate. These estimates cannot establish outcomes of choices the soldier was never assigned.
+
+
+## Steps, real peeks and timing
+
+Read the [coordinator handoff](HANDOFF.md) for the interpretation. Reuse `a`, `p` and `scratch` from [Read the archive](#read-the-archive). The new material is under `handoff/` in the same ignored root. Leave the original three manifests in place.
+
+```sh
+h="$a/handoff"
+(cd "$h" && sha256sum --check --quiet SHA256SUMS)
+CP_ARCHIVE="$a" python3 -B "$p/test_decision.py" -v
+python3 -B "$p/decision_read.py" "$scratch/decisions" --archive "$h"
+python3 -B "$p/second_read.py" "$a" "$scratch/recount"
+(cd "$scratch/decisions" && sha256sum --check "$h/verification/result-hashes.log")
+(cd "$scratch/recount" && sha256sum --check "$h/verification/recount-hashes.log")
+```
+
+| Folder | Clean fixture | Fresh missions |
+| --- | --- | --- |
+| steps | `fbf6354` | stepStops, stepBand and stepRisk 8 each. stepOrder, stepLocks, ownerLocks, ownerBrake and light stepStops 4 each |
+| tasks | `fbf6354` | ownerWall, ownerStock, ownerDuel, ownerOrder, ownerBase, ownerTurn and ownerHidden 8 each. Light ownerWall 4 |
+| duration | `2123c10` | timeWall and timeDuel 8 each. timeOrder and light timeWall 4 each |
+
+Use a listed clean fixture and the same seeded server to rerun a single comparison. Use the delivery reader to inspect new results in a separate directory. Full archive replay regenerates the overlay and role assignment from the listed pins. `--runs` checks individual logs and rejects duplicate rotations without requiring the original census. Neither executes saved mission inputs.
+
+```sh
+out=$(mktemp -d)
+python3 -B "$p/study.py" "$out/runs" timeWall --repeat 8 -j 4
+python3 -B "$p/decision_read.py" "$out/read" --runs "$out/runs"
+```
+
+[Design](decision_design.py) · [Ownership checks](held.sqf) · [Step](timed.sqf) · [Task hook](peek.sqf) · [Timing controls](duration.sqf) · [Reader](decision_read.py) · [Examples](decision_view.py) · [Second study](second_read.py)
+
+- Use `catalog.csv` for each log and `pilots.csv` for excluded calibrations. Open `decisions.html` locally. Join tables within a run by actor ID. Means include every assignment in that phase. Count repetitions by mission. Separate light runs, where event geometry and confirmed owner history are unavailable.
+- `subjects.csv` separates assignment, opportunity, issue, actual high pose, task exit, permission for a return and observed neutral pose. `command` denotes an issued brake or reverse. `reason` refers to the first check. When deferred, `lateWhy` describes the single later check. `restored` requires the exact initial animation after an issued reverse. `viewDelay`, `sightDelay`, `highSightDelay` and `hitDelay` run from the offer until removal or a new order, without imputing a time to misses. `observerError` estimates disagreement with the next sampled position and is never passed into an offer. `gain` and `visit` run from the new order to 3 m of progress and a visit within 1.5 m respectively.
+- Step `x` and `y` come from the request. For height they describe the first poll from 8 s. `dx` is the change along the wall after three seconds and can include later actions. `peak` is the largest sampled X change within 2.5 s of the step check, clipped at the first replacement, release or trial end. It may miss a transient. Pair differences at a site use the stock or stay actor even if either action was vetoed. Similar starts require a claimed stop, same animation and ≤10 cm separation.
+- Filter `windows.csv` or `means.csv` to a single phase. `encounter` starts at wall placement and ends at contact removal. `trial` begins at 8 s for height or the 12 s check for steps and ends at removal or replacement order. `first` takes up to three seconds from each actual offer, including vetoes and excluding absent offers. `compare` ends at the 22 s return check or earlier order. `redirect` covers the live remainder after the order. Other periods follow the logged changes. `highClear` requires actual high kneel and view above 0.5. `highSight` adds a fresh personal fix corroborated within 2 m. `highUse` counts actors with a three-point screened linked event in the exact high pose. `highScreened` counts those events. `strictHits` requires a linked event with three points screened and sight at issue in any pose. For those conditions together in the high pose use `shots.csv`. The opposing total includes all recorded FiredMan events. Use `opposingPrimary` and `opposingOther` to separate them. Blank cells are unknown or inapplicable.
+- `comparison/` is the independent archive. The recount checks its original 384-file manifest and known source digests from `2ac6e9b`, with the documented exceptions. It also needs the existing `v126/` subset for the startup check. The independent branch need not be checked out or installed. The two readers have different measurement definitions.
