@@ -66,7 +66,7 @@ PINS = {
     "ResumeControl": "407e07f6cc28db3f4f4c873d4941b3e49b8fb9d2",
     "Resume": "cc0d11daf553287d8e5279447ca9ca3cf10912f8",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light", "multiple", "runtime", "updates"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light", "multiple", "runtime", "updates", "basis"}
 
 
 def historical(name):
@@ -98,7 +98,7 @@ def wire(panel, mission):
         (dest / "return_watch.sqf").write_bytes(historical("return_watch.sqf"))
         for file in ("bench_policy.sqf", "policy_watch.sqf", "policy_field.sqf"):
             shutil.copyfile(HERE / file, dest / file)
-        if panel in {"streets", "field", "town", "march", "pressure", "updates"}:
+        if panel in {"streets", "field", "town", "march", "pressure", "updates", "basis"}:
             watch = dest / "policy_watch.sqf"
             text = watch.read_text()
             line = '{ diag_log format ["[POLICY] %1",[_name,_id,_index,_forEachIndex,_x]]; } forEach _events;'
@@ -130,11 +130,18 @@ def wire(panel, mission):
             text = text.replace(observe, observe + "\n" + signal)
             cue = '[_u,"cue"] call CP_mark;'
             field.write_text(text.replace(cue, '{ [_x,"offer"] call CP_signal; } forEach (units group _u); ' + cue))
-        if panel == "pressure":
+        if panel in ("pressure","basis"):
             from pressure import instrument
             edited, observer = instrument(historical("bench_return.sqf").decode(), text, watch.read_text())
             script.write_text(edited)
             watch.write_text(observer)
+            if panel == "basis":
+                watch = dest / "return_watch.sqf"
+                body = watch.read_text()
+                mark = '[_actor,"claim",'
+                if body.count(mark) != 1:
+                    raise ValueError("claim observation changed")
+                watch.write_text(body.replace(mark,(HERE / "basis.sqf").read_text() + mark))
         if panel in {"pending", "anchor", "refresh"}:
             extra = (HERE / "edges.sqf").read_text() + (HERE / "pending.sqf").read_text()
             catalog, present = PENDING, source[stop:]

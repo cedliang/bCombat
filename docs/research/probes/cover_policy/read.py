@@ -148,7 +148,7 @@ def history(seq, who, old, start, focus, edit, at_edit, goals, all_last, pre_goa
     if not old:
         # The pressure observer reuses the original encounter setup. It
         # never installs the extra interruption wrapper in policy_field.
-        info.update(hopReplaced="na" if who["bench"] == "bench_pressure" else len(of(seq, "interrupted")),
+        info.update(hopReplaced="na" if who["bench"] in ("bench_pressure","bench_basis") else len(of(seq, "interrupted")),
                     endAfter=delta(end, start))
         # The engine-side strict result uses all samples. Also derive a
         # separate check after the focused issue, including second detours.
@@ -204,6 +204,31 @@ def history(seq, who, old, start, focus, edit, at_edit, goals, all_last, pre_goa
     return info
 
 
+def basis(seq, who, span, claims, issued, edge):
+    """A second read on a separate observer after the choice. Never infer use from possession alone."""
+    observations = [(t,d) for t,k,d in span if k == "basis"]
+    check(len(claims)==len(observations)<=1, who, "basis claims")
+    if not observations:
+        return {}
+    at, (trigger, command, plain, evidence, stopped, owned) = observations[0]
+    when, (anchor, spot, saved, shared, team) = claims[0]
+    j = who["member"]
+    check(when == at, who, "different claim time")
+    eligible = bool(command=="MOVE" and trigger=="incoming fire" and saved and
+                    not stopped and not owned and plain and plain[1] and not plain[2] and
+                    team[j][3]==1 and math.dist(plain[0][:2],saved[:2])<.1)
+    used = eligible and shared
+    if used:
+        check(j==0 and evidence and evidence[0] and evidence[1]==1 and evidence[3] and
+              evidence[4]>0 and math.dist(evidence[2][:2],saved[:2])<.1, who, "unexplained new return")
+    # Unlike the full-cadence first screen, this secondary measurement
+    # uses retained changes and half-second samples until the next request.
+    near = expose([s for s in seq if s[0]<edge], at, at, issued, .8)
+    return dict(basisPlain=plain, basisStored=int(bool(evidence)), basisEligible=int(eligible),
+                basisRemaining=evidence[4] if evidence else "", basisUsed=int(used),
+                basisApproach=near["atGoal"], basisDuration=near["nearSec"])
+
+
 def movements(seq, who, start, actor):
     """One row per requested departure. Do not attribute a later issue to a vetoed proposal."""
     journal = [(t, e, d) for t, _, e, d in seq if e != "sample"]
@@ -240,6 +265,7 @@ def movements(seq, who, start, actor):
             if legs and legs[0][2] == "direct hop" and "snap" not in legs[0][3]:
                 kind = "opening" if "launch" in legs[0][3] else "whole"
         single = kind == "whole" and len(legs) == 1 and bool(arrivals) and first
+        status = basis(seq, who, span, claims, issued, edge) if who["bench"] == "bench_basis" else {}
         yield dict(**who, request=n+1, sec=delta(t, start), sameTick=int(t == edge),
                    lastReaction=delta(risk[-1], start) if risk else "na",
                    trigger=choice[0] if choice else "", source=choice[1] if choice else "",
@@ -262,7 +288,7 @@ def movements(seq, who, start, actor):
                    shotsAfterScreen=sum(u >= goal + 1 for u, d in shots) if first else "na",
                    shotsHeld=sum(d[1] for _, d in shots), why=" / ".join(abandon),
                    release=delta(ended[-1][0], start) if ended else "na", handedBack=ended[-1][1] if ended else "",
-                   traveled=actor["traveled"], free=actor["free"])
+                   traveled=actor["traveled"], free=actor["free"], **status)
 
 
 def after_turn(seq, edit):
@@ -594,7 +620,7 @@ def episode(key, r, team, tables):
                 "firstShared", "firstReturn", "firstFree", "beforeAligned", "beforeApart", "afterApart",
                 "beforeIssued", "afterIssued"
             )))
-    if old or key["bench"] == "bench_pressure":
+    if old or key["bench"] in ("bench_pressure","bench_basis"):
         offered = of(seq, "cue")
         result.update(alone=r["alone"], opened=r["opener"],
                       eligible=int(r["aligned"] == r["open"] == r["opener"] == "1" and

@@ -10,7 +10,7 @@ from audit import check
 from read import dump
 from review import ORDER
 
-PANELS = {"bench_updates", "bench_pressure", "bench_field", "bench_march", "bench_streets", "bench_town", "bench_multiple"}
+PANELS = {"bench_basis", "bench_updates", "bench_pressure", "bench_field", "bench_march", "bench_streets", "bench_town", "bench_multiple"}
 
 
 def actors(table):

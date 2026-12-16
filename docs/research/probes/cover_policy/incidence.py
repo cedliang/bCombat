@@ -10,7 +10,7 @@ from audit import check
 from read import dump
 from review import ORDER
 
-PANELS = {"bench_updates", "bench_return", "bench_pressure", "bench_policy", "bench_multiple", "bench_march", "bench_town"}
+PANELS = {"bench_basis", "bench_updates", "bench_return", "bench_pressure", "bench_policy", "bench_multiple", "bench_march", "bench_town"}
 KEY = "run side worker bench scenario rep trial".split()
 
 
@@ -47,6 +47,12 @@ def describe(table):
                 c["anchored"] = 0
     for k, r in rows("departures"):
         c = by_actor[k, int(r["member"])]
+        if r.get("basisUsed"):
+            for f in ("basisStored","basisEligible","basisUsed"):
+                c[f] += int(r[f])
+            if r["basisUsed"]=="1":
+                c["basisApproach"] += int(r["basisApproach"])
+                c["basisTravel"] += int(r["traveled"])
         c["hop"] += r["method"] == "hop"
         c["native"] += r["method"] not in ("hop","")
         c["noIssue"] += r["first"] == "na"
@@ -90,6 +96,10 @@ def describe(table):
             row["worstLag"] = max(float(m["clockLag"]) for m in people)
             row["onEarlierPlan"] = sum(m["endResult"]=="old goal instead" for m in people)
         codes = [c for _,_,role in sample for c in role]
+        if bench == "bench_basis":
+            for field in ("basisStored","basisEligible","basisUsed","basisApproach","basisTravel"):
+                row[field] = sum(c[field] for c in codes)
+            row["basisGroups"] = sum(any(c["basisUsed"] for c in group) for _,_,group in sample)
         for field in ("selected admitted claims hop native noIssue arrivals repeated decisions searches displaced cut cutMiss "
                       "wait conditionalWalk alonePlan aloneShared anchoredSelf lateVeto returnVeto deferred reconsidered "
                       "flip endStop free traveled").split():
