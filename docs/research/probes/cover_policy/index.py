@@ -11,6 +11,8 @@ from traces import page
 import run
 
 DESCRIPTIONS = {
+    "cohort": "Equal sets of opponents for each principal build and separate controls",
+    "contact_missions": "Independent missions and original cue assignments in the balanced set",
     "workloads": "Total reaction costs, clocks and observed handler counts by original mission",
     "dispatch": "Group size, observed attachment and microseconds per call",
     "encounters": "The first direct comparisons and separate unprompted confirmation by worker",
@@ -357,6 +359,51 @@ def elapsed(d, selections):
     return "".join(blocks) + "</section>"
 
 
+def overview(d):
+    with (d / "tables/cohort.csv").open() as f:
+        data = [r for r in csv.DictReader(f) if r["arm"] == "direct"]
+    lines = ['<section id="matrix"><h2>Equal numbers of missions per build</h2>'
+             '<p>Every build faced the other four in each order. Two worker pairs per order. Each row '
+             'covers 16 server missions, including soldiers who never chose cover. These five builds share '
+             'the same comparison design. Same-build controls and later experiments are separate.</p>'
+             '<p>Pair success requires an approached screen by each member and the later group order. '
+             'The supplied three-cue exercise requires success on the three first choices and correct '
+             'travel by everyone. Exposed and blind hold are seconds per soldier during contact. '
+             'Read prolonged holds alongside later activity and the result of the turn.</p>']
+    for scenario, cues, title in (
+        ("encounter", "0", "Unprompted encounter"),
+        ("battle", "0", "Moving pair"),
+        ("column", "0", "Moving six"),
+        ("streetsA", "0", "Six in town A"),
+        ("streetsB", "0", "Six in town B"),
+        ("overlap", "0", "Supplied overlapping opportunities"),
+        ("synchronous", "3", "Three independent cues with hops enabled"),
+        ("walking", "3", "Three independent cues with hops disabled"),
+    ):
+        rows = [r for r in data if r["scenario"]==scenario and r["cues"]==cues]
+        check(len(rows)==5 and all(int(r["missions"])==16 for r in rows), title, "matrix")
+        joint = all(r["joint"] for r in rows)
+        caption = ("Three + duty" if cues == "3" else "Pair + duty") if joint else "Screen + duty"
+        lines.append(f'<details{" open" if scenario == "encounter" else ""}><summary>{title}</summary>'
+                     f'<div class="scroll"><table><tr><th>Build</th><th>Leader</th><th>Others</th><th>{caption}</th>'
+                     '<th>Group order</th><th>Old goal</th><th>Exposed</th><th>Blind hold</th></tr>')
+        for name in ("A", "B", "CEH", "Guarded", "Combined"):
+            row, = [r for r in rows if r["build"]==name]
+            ratio = lambda k,n: f'{row[k]} / {row[n]}'
+            cells = [name,ratio("leadersScreen","leaders"),ratio("followersScreen","followers"),
+                     ratio("joint","groups") if joint else ratio("screenOrder","actors"),
+                     ratio("groupOK","groups"),ratio("old","actors"),
+                     f'{float(row["exposed"]):.1f} s',f'{float(row["blindStill"]):.1f} s']
+            lines.append('<tr>' + ''.join(f'<td>{escape(x)}</td>' for x in cells) + '</tr>')
+        lines.append('</table></div></details>')
+    lines.append('<p>In the six-member patrols screen + duty counts individual soldiers who both reached a '
+                 'screen and travelled on the next order. Old goal includes followers of a leader travelling '
+                 'to the old destination. The detailed <a href="tables/cohort.csv">table with controls</a> '
+                 'and <a href="tables/contact_missions.csv">original mission slices</a> retain other outcomes. '
+                 'Each mission contributes both cue counts in the three-cue exercise.</p></section>')
+    return ''.join(lines)
+
+
 def live(d, comparisons):
     if not comparisons:
         return ""
@@ -461,7 +508,7 @@ td:first-child,td:nth-child(2){min-width:152px}.match td{padding:12px 9px}
 .match .minor{overflow-wrap:anywhere}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
 .match:nth-child(odd){background:#edf1ed}summary{overflow-wrap:anywhere}</style>
 <div class="tag">bCombat · Dedicated server · Arma 3 2.22</div>
-<nav><a href="#play">Playtest</a><a href="#live">Live contact</a><a href="#results">Matched results</a><a href="#time">Delay</a><a href="#cost">Runtime</a><a href="#launch">17 challenges</a><a href="orders.html">Missed orders</a><a href="#examples">Trace guide</a><a href="#tables">Data</a><a href="#reviews">Analyzer</a>
+<nav><a href="#play">Playtest</a><a href="#matrix">Five builds</a><a href="#live">Live contact</a><a href="#results">Matched results</a><a href="#time">Delay</a><a href="#cost">Runtime</a><a href="#launch">17 challenges</a><a href="orders.html">Missed orders</a><a href="#examples">Trace guide</a><a href="#tables">Data</a><a href="#reviews">Analyzer</a>
 <a href="#checks">Checks</a><a href="#runs">Run finder</a></nav>
 <header><h1>Cover during an editable MOVE</h1>''',
            f'<p class="lead">{escape(items["summary"])}</p>',
@@ -471,6 +518,7 @@ td:first-child,td:nth-child(2){min-width:152px}.match td{padding:12px 9px}
            f'<div><b class="big">{len(review)}</b>analyzer comparisons</div>'
            f'<div><b class="big">{excluded}</b>excluded runs</div></div></header>']
     out.append(playtest(d, items["play"]))
+    out.append(overview(d))
     out.append(live(d, items.get("timing", [])))
     out.append(results(d, items["results"]))
     out.append(elapsed(d, items.get("timing", [])))
