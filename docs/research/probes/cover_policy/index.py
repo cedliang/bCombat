@@ -61,6 +61,8 @@ DESCRIPTIONS = {
     "other": "Stock, native and other emitted measurements",
 }
 EXCLUDED = {
+    "wave_NoWait_NoWait": "Head activity worker 6, lane 4, leader. Recorded 55.9058 m, endpoints give 56.880 m. Exclude the entire historical control.",
+    "wave_NoWait_NoWait_repeat": "Base overlap worker 4, lane 8, partner. Recorded 49.3421 m, endpoints give 50.132 m. Exclude the entire fresh control.",
     "wave_A_CEH": "Historical activity worker 6, lane 1. Logged progress was 10.5147 m but logged endpoints give 10.811 m. The entire comparison is excluded.",
     "direct_return_Resume_CEH": "Both separately logged positions in base worker 5, lane 6 disagree with gain by over 0.9 m. The entire comparison is outside the estimates.",
     "work_B_Combined": "Timing wrapper failed on the route change and disturbed the hop. Exclude all scenarios, including the unaffected dispatch calibration.",

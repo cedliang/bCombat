@@ -52,7 +52,11 @@ def slices(r, s):
         if all(int(x["onIssue"]) for x in (r,s)):
             yield "issue-" + r["role"]
     if scene == "delayed":
-        yield "short" if r["role"] == "brief" else "timeout" if r["role"] == "long" else "intervention"
+        kind = "short" if r["role"] == "brief" else "timeout" if r["role"] == "long" else "intervention"
+        yield kind
+        if r["bench"] == "bench_policy" and all(
+                m["resumeSeen"] == "1" and m["inputRequired"] == m["inputSeen"] for m in (r,s)):
+            yield "observed-"+kind
     if r["bench"] in ("bench_pending", "bench_anchor", "bench_refresh"):
         yield "role-" + r["role"]
         if r["mateHeld"] == s["mateHeld"] == "1":
@@ -192,6 +196,7 @@ def describe(table):
             screenArrival screenBeforeEnd gapScreen arrivalBothOK ownedBothOK
             threeOpened startsOfThree safeOfThree threeOK
             mateFirstHop mateWalk mateWhole mateOpeningHop mateSingleHop mateReplaced
+            pauseSeen resumeSeen inputSeen inputRequired
             openedTogether leadIssued mateIssued leadArrived mateArrived leadOpeningGoal mateOpeningGoal openingResult openingWithArrival
             firstPair5 firstPair10 bothAfterRetry unissued claimsNoTravel extraRequests allArrivals noTravelCut atLeastThree activeAfter shotAfter protectedOrder
             leader partner joint bothOrder strict pStrict bothOK early pEarly bothEarly hasStart mateStart order
@@ -218,7 +223,7 @@ def describe(table):
             all_selected all_held all_shots all_heldShots all_displaced all_cut all_starts all_admits all_decisions
             all_searches all_replayed all_lost all_conditionalWalk
         """
-        for k in (fields + """breakTime legGain strideGain firstWait10 leadOpeningDelay mateOpeningDelay gain least delay screen newAt firstGoal partnerGoal still waitBlind leadLull tGoal nextMetres beforeNext firstInputMove framesAfterRejoin
+        for k in (fields + """pauseSeconds breakTime legGain strideGain firstWait10 leadOpeningDelay mateOpeningDelay gain least delay screen newAt firstGoal partnerGoal still waitBlind leadLull tGoal nextMetres beforeNext firstInputMove framesAfterRejoin
                   farthest waitToEdge avg_still avg_blindStill avg_exposed avg_heldTime avg_visibleTime avg_screen avg_lullMetres avg_lullGain""").split():
             matched = [(a, b) for a, b in sample if all(x.get(k, "") not in ("na", "") for x in (a, b))]
             if not matched:

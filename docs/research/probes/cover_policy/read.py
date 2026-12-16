@@ -674,6 +674,19 @@ def episode(key, r, team, tables):
                       members20=sum(m["traveled20"] for m in members),
                       plans20=sum(m["plan20"] for m in members),
                       laterPlans=sum(m["planOK"] for m in members))
+    if key["bench"] == "bench_policy" and key["scenario"] == "delayed":
+        # A lost follower launch can prevent its probe from delivering
+        # the planned pause or order. Preserve the assignment either way.
+        paused = of(team[1],"paused")
+        resumed = of(team[1],"resumed")
+        interventions = of(seq,"intervene")
+        required = role not in ("brief","long")
+        check(len(paused)<=1 and len(resumed)<=len(paused) and len(interventions)<=len(paused),
+              key, "follower probe")
+        check(required or not interventions, key, "unexpected order")
+        result.update(pauseSeen=int(bool(paused)), resumeSeen=int(bool(resumed)),
+                      inputSeen=int(bool(interventions)), inputRequired=int(required),
+                      pauseSeconds=delta(resumed[0][0],paused[0][0]) if resumed else "na")
     if p and of(team[1], "carrier"):
         _, (roster, shared, saved) = one(team[1], "carrier")
         result.update(hasLeaderClaim=int(shared), acting=int(roster[1][1:3] == [1,1]), mateOK=p["traveled"],
