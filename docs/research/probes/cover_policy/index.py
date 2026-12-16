@@ -18,6 +18,7 @@ DESCRIPTIONS = {
     "carriers": "Stale plans in the six-person field and town comparisons, earlier claims and all attached members",
     "recent": "Self-follow, later assignment and partner STOP on each owner",
     "departing": "Named peers and matched native destinations at each group command",
+    "separate": "Supplementary field, activity, multiple-cue and moving-objective comparisons by actual command set",
     "cohort": "Equal sets of opponents for each principal build and separate controls",
     "contact_missions": "Independent missions and original cue assignments in the balanced set",
     "workloads": "Total reaction costs, clocks and observed handler counts by original mission",

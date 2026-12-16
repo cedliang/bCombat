@@ -40,8 +40,10 @@ def assigned(table, names=BUILDS, panels=PANELS):
     return runs
 
 
-def partitions(table, runs):
+def partitions(table, runs, repeats=None):
     """One record per original side and scenario. The 2-cue and 3-cue subgroups share the multiple worker."""
+    counts = {run:2 for run in runs} if repeats is None else repeats
+
     def rows(kind):
         for r in read(table, kind):
             if r["run"] not in runs or r["scenario"] not in runs[r["run"]][3]:
@@ -72,7 +74,7 @@ def partitions(table, runs):
         info = dict(zip(IDENTITY, key, strict=True))
         case, run = info["scenario"], info["run"]
         label, a, b, _ = runs[run]
-        check(info["rep"] in ("1","2"), key)
+        check(1<=int(info["rep"])<=counts[run], key)
         seen[run, case, info["rep"], info["side"]] += 1
         build, other = (a,b) if info["side"] == "base" else (b,a)
         n = 4 if case in ("column","streetsA","streetsB") else 9
@@ -87,7 +89,7 @@ def partitions(table, runs):
         else:
             yield dict(info, cues=0), lanes
     expected = Counter((run,c,r,s) for run, (_,_,_,cases) in runs.items()
-                       for c,r,s in product(cases,("1","2"),("base","head")))
+                       for c,r,s in product(cases,map(str,range(1,counts[run]+1)),("base","head")))
     check(expected == seen, "scene/worker mismatch", expected-seen, seen-expected)
 
 
@@ -167,6 +169,49 @@ def describe(meta, lanes):
     return row
 
 
+def separate(table):
+    """Independent comparisons. Keep the host-pressure measurements and the smaller pool separate."""
+    spec = {
+        "blocks": ("town", ("streetsB",), 4, 8),
+        "junction": ("multiple", ("synchronous","walking"), 3, 12),
+        "holds_pair": ("pressure", ("encounter",), 6, 12),
+        "holds_town": ("town", ("streetsA","streetsB"), 3, 12),
+        "quiet_town": ("town", ("streetsA","streetsB"), 2, 8),
+        "inplay": ("pressure", ("encounter","overlap"), 2, 12),
+        "objective": ("updates", ("unchanged","refreshing","drifting"), 2, 12),
+    }
+    runs, counts, panels = {}, {}, {}
+    for receipt in read(table, "ledger"):
+        if receipt["area"] != "runs":
+            continue
+        label = receipt["label"]
+        if label.count("_")<2:
+            continue
+        key,a,b = label.rsplit("_",2)
+        if key not in spec:
+            continue
+        scene,cases,count,jobs = spec[key]
+        check([a,b,scene,str(count),str(jobs)]==[receipt[x] for x in ("base","head","panel","repeat","jobs")],
+              label, "separate comparison identity")
+        run = receipt["run"]
+        runs[run] = label,a,b,cases
+        counts[run] = count
+        panels[run] = key
+    samples = defaultdict(list)
+    for info,lanes in partitions(table,runs,counts):
+        arm,opponent = info["build"],info["opponent"]
+        role = info["side"] if info["control"] else "direct"
+        samples[panels[info["run"]],arm,opponent,info["scenario"],info["cues"],role].append((info,lanes))
+    for (key,arm,opponent,scene,cues,role),cases in sorted(samples.items()):
+        labels = sorted({w["label"] for w,_ in cases})
+        expected = spec[key][2]
+        check(set(labels)=={f"{key}_{arm}_{opponent}", f"{key}_{opponent}_{arm}"}
+              and len(cases)==expected*len(labels), labels, scene, "opposite orientation or control absent")
+        rows = [lane for _,lanes in cases for lane in lanes]
+        yield describe(dict(label=key,scenario=scene,cues=cues,build=arm,opponent=opponent,arm=role,
+                            missions=len(cases),commands=" ".join(labels)),rows)
+
+
 def build(table, names=BUILDS, panels=PANELS):
     runs = assigned(table,names,panels)
     workers = []
@@ -186,6 +231,9 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("tables", type=Path)
     args = p.parse_args()
+    extra = list(separate(args.tables))
+    if extra:
+        dump(args.tables / "separate.csv", extra)
     workers, data = build(args.tables)
     dump(args.tables / "contact_missions.csv", workers)
     dump(args.tables / "cohort.csv", data)
