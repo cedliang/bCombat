@@ -10,6 +10,49 @@ from rebuild import export
 import run
 
 
+def matched_solo(script):
+    """Give the unused solo the same real encounter, then withdraw just its second opportunity."""
+    edits = {
+        "private _solo = objNull;": """private _twin = objNull;
+private _other = objNull;
+private _screen = objNull;
+private _solo = objNull;""",
+        "[[4960,1450,0],true] call _make;": """_twin = [[4960,1450,0],true] call _make;
+	_other = [east,[4960,1615,0]] call BCT_spawnUnit;
+	[_other] call BCB_prepUnarmed;
+	_other disableAI "ALL";
+	[_twin] call BCB_prepPassive;
+	_twin setUnitPos "UP";
+	_twin reveal [_other,4];""",
+        '_solo setVariable ["CP_edit",true];': '''_solo setVariable ["CP_edit",true];
+	_twin reveal [_other,4];
+	private _spot = (getPosATL _twin) vectorAdd [-12,0,0];
+	_screen = createVehicle ["Land_Stone_8m_F",_spot,[],0,"CAN_COLLIDE"];
+	_screen setDir 0;
+	_screen setPosATL _spot;
+	_twin setVariable ["CP_edit",true];
+	_twin setVariable ["CP_goal",[4760,1610,0]];''',
+        "setWaypointPosition [[4010,1610,0],0]": 'setWaypointPosition [_u getVariable ["CP_goal",[4010,1610,0]],0]',
+        "[_solo,_enemy,getPosATL _enemy,1] call bcombat_fnc_bullet_incoming;": '''[_solo,_enemy,getPosATL _enemy,1] call bcombat_fnc_bullet_incoming;
+		_twin setVariable ["bcombat_suppression_level",100];
+		[_twin,_other,getPosATL _other,1] call bcombat_fnc_bullet_incoming;''',
+        '"reconsideration confirmed"] call BCT_assertTrue;': '''"reconsideration confirmed"] call BCT_assertTrue;
+	[[{ (_twin getVariable ["bcombat_cover_replan",[]]) param [5,false] },0.4,0.01] call BCT_waitUntil,
+		"control has the same confirmed opportunity"] call BCT_assertTrue;
+	diag_log format ["[BCOMBAT_TEST] INFO matched control %1",[_solo,_twin] apply {
+		[currentCommand _x,expectedDestination _x,(_x getVariable ["bcombat_cover_replan",[]]) param [5,false]]
+	}];
+	[_twin] call bcombat_fnc_task_clear;
+	[isNil { _twin getVariable "bcombat_cover_replan" },"explicit withdrawal on control"] call BCT_assertTrue;''',
+        "deleteVehicle _enemy;": "deleteVehicle _enemy;\n\tdeleteVehicle _other;",
+        "[_people + [_wall]]": "[_people + [_wall,_screen]]",
+    }
+    for old, new in edits.items():
+        check(script.count(old) == 1, old, "solo control changed")
+        script = script.replace(old, new)
+    return script
+
+
 def after_change(script, personal):
     """Instrument only the two extra missions. Preserve the earlier transfer bytes."""
     edits = {
@@ -60,6 +103,8 @@ def prepare(arm, root, holder, fps):
     script = (HERE / "transfer.sqf").read_text()
     if holder in ("personal", "refresh"):
         script = after_change(script, holder == "personal")
+        if arm == "Combined":
+            script = matched_solo(script)
     if holder == "reciprocal":
         # Apply the fixture's matched leader caps only after the first
         # actual return, so both actors were free to reach their holds.

@@ -2,6 +2,7 @@
 import argparse
 from collections import defaultdict
 import json
+import math
 from pathlib import Path
 import re
 import subprocess
@@ -23,6 +24,7 @@ def observe(path, digests):
     acts = defaultdict(dict)
     phases = {}
     anchors = {}
+    matched = {}
     verdict = {}
     for line in path.read_text().splitlines():
         if line.startswith("===== REPEAT "):
@@ -36,6 +38,12 @@ def observe(path, digests):
             hit = re.search(r"last local anchor (true|false)", line)
             check(hit and rep not in anchors, path, rep)
             anchors[rep] = int(hit[1] == "true")
+        if "INFO matched control " in line:
+            states = json.loads(line.split("INFO matched control ", 1)[1].removesuffix('"').replace('""','"'))
+            check(len(states) == 2 and rep not in matched, path, "matched control sample")
+            matched[rep] = int(all(s[0] == "MOVE" and len(s[1]) >= 2 and s[1][1] == "LEADER PLANNED"
+                                   and math.dist(s[1][0][:2], [4010 + 750 * i, 1610]) < 0.1 and s[2]
+                                   for i, s in enumerate(states)))
         if "INFO policy HC member " in line:
             m = re.search(r'policy HC member (\d+) initial (.*?) turn (.*?) point (.*?) final (.*)"$', line)
             check(m, path, line)
@@ -47,13 +55,15 @@ def observe(path, digests):
     check(set(phases) == set(verdict) == set(acts) and acts, path, "missing exercise")
     holder = meta.get("holder", "leader")
     check(set(anchors) == (set(acts) if holder in ("personal", "refresh") else set()), path, "anchor samples")
+    check(set(matched) == (set(anchors) if arm == "Combined" else set()), path, "matched control samples")
     for n, phase in sorted(phases.items()):
         crew = acts[n]
         check(set(crew) == set(range(6 if renewal else 4)), path, n, "incomplete original roster")
         for i, (before, turn, point, end) in sorted(crew.items()):
             r = dict(label=path.stem, build=arm, revision=meta["revision"], mission=meta["mission"],
                      holder=holder, serverLimit=meta.get("fps",1000), repeat=n, setup=verdict[n], **phase,
-                     lastAnchor=anchors.get(n, ""), duty="point" if holder == "personal" and i in (0,2) else "turn",
+                     lastAnchor=anchors.get(n, ""), sameEdit=matched.get(n, "") if i >= 4 else "",
+                     duty="point" if holder == "personal" and i in (0,2) else "turn",
                      actor=i, control=int(i in (2,3,5)), subject=["leader","partner","leader","partner","solo","solo"][i],
                      free=int(before[0]), startCmd=before[1], personal=int(point[0] and point[1]>10),
                      privatePlan=int(point[0]), privateGain=point[1], clean=int(end[0]), endCmd=end[1])
