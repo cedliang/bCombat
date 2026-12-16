@@ -274,6 +274,15 @@ bcombat_fnc_in_formation = {
 		&& { _planMode in ["DoNotPlanFormation", "FORMATION PLANNED"] }
 };
 
+// A second destination would replace the claim that still owns the
+// STOP beneath the current command. Keep the existing hand-back. The
+// hold deadlines are absent while a first movement is still arriving.
+bcombat_fnc_cover_stop_obscured = {
+	params ["_unit"];
+	[_unit] call bcombat_fnc_in_engine_attack && { [_unit] call bcombat_fnc_cover_owns_stop }
+		&& { count ([_unit] call bcombat_fnc_cover_hold) > 3 }
+};
+
 // For a self-led AI MOVE, [planned XY, matches the active MOVE, would rejoin
 // the route]. A missing waypoint is a non-match. Other plans are incomparable.
 bcombat_fnc_cover_waypoint_alignment = {

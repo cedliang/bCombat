@@ -353,6 +353,7 @@ bcombat_fnc_can_move_to_cover = {
 		&& { !([_unit] call bcombat_fnc_is_command_busy) }
 	) exitWith { false };
 
+	if ([_unit] call bcombat_fnc_cover_stop_obscured) exitWith { false };
 	if ([_unit] call bcombat_fnc_is_player_led) exitWith {
 		if (!bcombat_allow_player_group_cover) exitWith { false };
 		private _playerOrderFree = [_unit] call bcombat_fnc_player_order_free;
@@ -377,6 +378,7 @@ bcombat_fnc_describe_cover_block = {
 	if !([_unit] call bcombat_fnc_can_reposition) exitWith { [_unit] call bcombat_fnc_describe_ineligibility };
 	if !(_unit checkAIFeature "COVER") exitWith { "COVER lock" };
 	if ([_unit] call bcombat_fnc_is_command_busy) exitWith { "busy command" };
+	if ([_unit] call bcombat_fnc_cover_stop_obscured) exitWith { "previous cover stop still held" };
 	if ([_unit, _pos] call bcombat_fnc_can_move_to_cover) exitWith { "" };
 	["outside the waypoint area", "player orders"] select ([_unit] call bcombat_fnc_is_player_led)
 };
