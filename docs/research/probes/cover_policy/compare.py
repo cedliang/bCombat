@@ -35,6 +35,10 @@ def slices(r, s):
                 yield "same-opening-near"
                 if {r["mateFirstHop"],s["mateFirstHop"]} == {0,1} and r["mateWalk"]+s["mateWalk"] == 1:
                     yield "same-opening-switch"
+    if r["bench"] == "bench_stride":
+        yield "role-" + r["role"]
+        if r["flew"] == s["flew"] == "1":
+            yield "active-" + r["role"]
     if r["bench"] == "bench_departing":
         yield "role-" + r["role"]
         if r["role"] != "untreated" and all(int(x["followupAlone"]) for x in (r,s)):
@@ -198,13 +202,15 @@ def describe(table):
             firstShared firstProtected returnAway beforeIssued afterIssued beforeLoan afterLoan
             turnActors pointActors turnCompleted pointCompleted pointToTurn turnToOld limitedGain
             oldGroup oldCarriers oldLeader oldReplay oldFlip oldSingle oldUntouched
+            suppliedOK filledLeg flew advanced ongoing watched passedProbe heardInFlight marked interrupted
+            isolatedMove afterOrderAlone flightHold
             callbacks several emptied onIssue interventionOwners interventionNamed interventionPending interventionAlone
             followupNamed followupOwners followupPending followupAlone
             underOrder allUnderOrder nearAfterTravel activeOrNear group20 members20 plans20 laterPlans firstFree endPending endStops stopAfterSelf atProbe hadSmoke hasSmoke membersOK membersStrict followers followersStrict followersOK
             all_selected all_held all_shots all_heldShots all_displaced all_cut all_starts all_admits all_decisions
             all_searches all_replayed all_lost all_conditionalWalk
         """
-        for k in (fields + """firstWait10 leadOpeningDelay mateOpeningDelay gain least delay screen newAt firstGoal partnerGoal still waitBlind leadLull tGoal nextMetres beforeNext firstInputMove framesAfterRejoin
+        for k in (fields + """breakTime legGain firstWait10 leadOpeningDelay mateOpeningDelay gain least delay screen newAt firstGoal partnerGoal still waitBlind leadLull tGoal nextMetres beforeNext firstInputMove framesAfterRejoin
                   farthest waitToEdge avg_still avg_blindStill avg_exposed avg_heldTime avg_visibleTime avg_screen avg_lullMetres avg_lullGain""").split():
             matched = [(a, b) for a, b in sample if all(x.get(k, "") not in ("na", "") for x in (a, b))]
             if not matched:

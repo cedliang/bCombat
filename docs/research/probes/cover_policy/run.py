@@ -68,7 +68,7 @@ PINS = {
     "Siblings": "6596f46a8baa9a57319ecb3a5e663352d5b07829",
     "Stride": "0f06df7f359a54210465bd8f2d946f9ad0cee732",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light", "multiple", "runtime", "updates", "basis", "departing"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light", "multiple", "runtime", "updates", "basis", "departing", "stride"}
 
 
 def historical(name):
@@ -100,7 +100,7 @@ def wire(panel, mission):
         (dest / "return_watch.sqf").write_bytes(historical("return_watch.sqf"))
         for file in ("bench_policy.sqf", "policy_watch.sqf", "policy_field.sqf"):
             shutil.copyfile(HERE / file, dest / file)
-        if panel in {"streets", "field", "town", "march", "pressure", "updates", "basis", "departing"}:
+        if panel in {"streets", "field", "town", "march", "pressure", "updates", "basis", "departing", "stride"}:
             watch = dest / "policy_watch.sqf"
             text = watch.read_text()
             line = '{ diag_log format ["[POLICY] %1",[_name,_id,_index,_forEachIndex,_x]]; } forEach _events;'
@@ -113,6 +113,32 @@ def wire(panel, mission):
         script = dest / f"bench_{panel}.sqf"
         field = dest / "policy_field.sqf"
         text = field.read_text()
+        if panel == "stride":
+            roles = '"steady","personal","personal","offset","team","refresh","matePrivate","mateOffset","edited"'
+            cases = ("wholeLeg","openingLeg","nativeLeg")
+            trials = ",\n".join(f'    ["{case}", 62, 9, [{roles}]]' for case in cases)
+            hops = '(_saved select 1) && { _name != "walking" }'
+            if source.count(hops) != 1:
+                raise ValueError("hop setting changed")
+            trial = source[:start] + "private _scenarios = [\n" + trials + "\n];\n" + source[stop:]
+            script.write_text(trial.replace(hops,'(_saved select 1) && { _name != "nativeLeg" }'))
+            watch, rest = (HERE / "stride.sqf").read_text().split("// Cues\n")
+            cues, clocks = rest.split("// Clocks\n")
+            left = text.index("private _leaderWall =")
+            right = text.index("\n\t} forEach _teams;",left)
+            text = text[:left] + cues.strip() + text[right:]
+            left = text.index("if (_revise && { _elapsed >= 0.45")
+            right = text.index('if (_elapsed >= 6 &&',left)
+            text = text[:left] + clocks + text[right:]
+            for before, after in (
+                ("parseNumber _inherit", 'parseNumber (_role in ["matePrivate","mateOffset"])'),
+                ("call CR_watch;", "call CR_watch;\n" + watch),
+                ("call CR_restore;", "bcombat_fnc_owner_on_command_changed = CP_strideOwner;\ncall CR_restore;")
+            ):
+                if text.count(before) != 1:
+                    raise ValueError(before)
+                text = text.replace(before, after)
+            field.write_text(text)
         if panel == "departing":
             roles = '"steady","steady","steady","personal","personal","offset","team","refresh","untreated"'
             cases = ("trio","squad","spaced","race","respond")
@@ -359,7 +385,7 @@ call CR_restore;""")
 
 
 ALTIS = {"streets", "town"}
-ONE_SCENARIO = {"anchor", "pending", "refresh", "exchange", "returning", "later", "regroup", "rejoined", "signals", "light", "multiple", "runtime", "departing"}
+ONE_SCENARIO = {"anchor", "pending", "refresh", "exchange", "returning", "later", "regroup", "rejoined", "signals", "light", "multiple", "runtime", "departing", "stride"}
 
 
 def independent_servers(scenarios, repeat, jobs, boot_width=None, boot_seconds=0):

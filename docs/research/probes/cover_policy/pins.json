@@ -351,6 +351,10 @@
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "updates"
     },
+    "e4785c48ac2d592994717bc6a675eeae7d05f4b23787aa1985041d7b1a840c30": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "stride"
+    },
     "e76b727bec1e1e75a0812c393aa881ff3a2aba3c3a5228f394938cbbaa471288": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "runtime"
