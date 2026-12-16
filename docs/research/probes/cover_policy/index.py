@@ -11,6 +11,7 @@ from traces import page
 import run
 
 DESCRIPTIONS = {
+    "carriers": "Stale plans in the six-person field and town comparisons, earlier claims and all attached members",
     "recent": "Self-follow, later assignment and partner STOP on each owner",
     "departing": "Named peers and matched native destinations at each group command",
     "cohort": "Equal sets of opponents for each principal build and separate controls",
