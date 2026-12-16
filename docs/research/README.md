@@ -31,6 +31,7 @@ The initial v1.25 series is complete. Each report opens with its findings and li
 | [Participation from cover](cover_participation.md) | Can a soldier stay informed and active from shelter, and keep following orders? | `e98f9f6` and v1.26 `9ad144b` · [replay](probes/cover_participation/README.md) | Complete · [coordinator brief](probes/cover_participation/HANDOFF.md) |
 | [Cover travel during ATTACK](attack_launch.md) | Does uninterrupted travel need a further execution change before playtest? | v1.26 `9ad144b` and held `23b407c`, runner `8098148` | Inconclusive |
 | [Movement authority](movement_authority.md) | What can the local owner detect, interrupt and safely return to? | Unloaded engine, v1.26 `9ad144b` and launch candidate `23b407c` | Complete |
+| [Cover and the next mission turn](cover_return.md) | Can a leader safely divert while its partner takes cover? | v1.26, waypoint parent and merged launch at `cfe2799` | Complete |
 | [Animation queues](animation_queue.md) | Can pending animation or playback distinguish movement pauses from ordinary travel? | Unloaded engine and `7ac4152` on harness `5354485` | Complete |
 | [Formation paths](formation_path.md) | Does an intermediate stop follow the formation destination when only the leader placement changes? | `7ac4152` on harness `5354485` | Complete |
 | [Cover path handover](cover_path_handover.md) | Does an opposing order override formation travel, and when do final hop attempts run out? | `7ac4152` on harness `5354485` | Complete |
