@@ -311,6 +311,65 @@ bcombat_fnc_cover_confirm_peer = {
 	};
 };
 
+// Only an unissued shared departure carries the fourth field. A
+// matching next-frame refresh can explain the MOVE on its own.
+// Otherwise return the actual admission record for the group check.
+bcombat_fnc_cover_pending_move = {
+	params ["_unit", "_command"];
+	private _task = _unit getVariable ["bcombat_task", []];
+	if ((_task param [1,""]) != "bcombat_fnc_task_move_to_cover") exitWith { [] };
+	private _args = _task select 3;
+	private _alignment = _args select 6;
+	private _clear = _alignment param [3,-2];
+	if (_clear == -2 || { (_args select 7) isEqualTo [] }) exitWith { [] };
+
+	private _plan = expectedDestination _unit;
+	private _same = (_plan param [1,""]) == "LEADER PLANNED"
+		&& { (_plan select 0) distance2D (_alignment select 0) < 0.1 };
+	_alignment set [3,-1];
+	if (_command == "NO CMD") exitWith {
+		if (_same && { currentCommand _unit == "" }) then { _alignment set [3,diag_frameNo]; };
+		[]
+	};
+	if (_same && { _clear == diag_frameNo - 1 } && { currentCommand _unit == "MOVE" }) exitWith { [] };
+	_alignment
+};
+
+// Consume at most one next-frame callback matching our own leg.
+// The result names the peer that can account for this MOVE. An
+// unexplained event withdraws the relationship without issuing orders.
+bcombat_fnc_cover_peer_move = {
+	params ["_unit", "_group", "_cover", "_peer"];
+	private _sent = _cover getOrDefault ["issuedMove", []];
+	if (diag_frameNo == (_peer select 3) + 1 && { _sent isNotEqualTo [] }
+		&& { currentCommand _unit == "MOVE" }) exitWith {
+		private _plan = expectedDestination _unit;
+		if ((_plan select 0) distance2D _sent < 0.1) exitWith {
+			_peer set [3,-1];
+			_peer select 0
+		};
+		if ((_plan param [1,""]) == "DoNotPlan" && { ((_plan select 0) select [0,2]) isEqualTo [0,0] }) exitWith {
+			_peer set [3,-2];
+			[bcombat_fnc_cover_confirm_peer, [_unit,_peer,+_sent], 0.12] call CBA_fnc_waitAndExecute;
+			_peer select 0
+		};
+		_cover deleteAt "routePeer";
+		nil
+	};
+
+	// A MOVE while the other soldier is alone can change what it
+	// means to follow that anchor when this soldier leaves cover.
+	private _anchor = (_cover getOrDefault ["hold",[]]) param [0,objNull];
+	if (_anchor == (_peer select 0) && { _anchor == leader _group }
+		&& { (_peer select 1) == _group } && { count units _group == 2 }
+		&& { local _anchor } && { currentCommand _anchor == "MOVE" }
+		&& { !([_anchor,"move"] call bcombat_fnc_owner_holds) }) then {
+		_cover set ["anchorMove",_group];
+	};
+	_cover deleteAt "routePeer";
+	nil
+};
+
 // CommandChanged: a local soldier whose claim's last command is bCombat's STOP, and whose command is no longer
 // STOP after bCombat's own frames, has a new order. Whoever gave it owns the soldier now. The claim is released at
 // once and without commands:
@@ -332,62 +391,14 @@ bcombat_fnc_owner_on_command_changed = {
 		if (!isNil "_record" && { local _x } && { alive _x }) then {
 			private _cover = _record get "cover";
 			if (_command in ["MOVE","NO CMD"] && { "movingTo" in _cover }) then {
-				private _task = _x getVariable ["bcombat_task",[]];
-				if ((_task param [1,""]) == "bcombat_fnc_task_move_to_cover") then {
-					private _args = _task select 3;
-					private _alignment = _args select 6;
-					private _clear = _alignment param [3,-2];
-					if (_clear != -2 && { (_args select 7) isNotEqualTo [] }) then {
-						// A waypoint refresh clears this actor with its
-						// original plan and restores it on the next frame.
-						private _plan = expectedDestination _x;
-						private _same = (_plan param [1,""]) == "LEADER PLANNED"
-							&& { (_plan select 0) distance2D (_alignment select 0) < 0.1 };
-						_alignment set [3,-1];
-						if (_command == "NO CMD") then {
-							if (_same && { currentCommand _x == "" }) then { _alignment set [3,diag_frameNo]; };
-						} else {
-							if !(_same && { _clear == diag_frameNo - 1 } && { currentCommand _x == "MOVE" }) then {
-								_waiting pushBack [_x,_alignment];
-							};
-						};
-					};
-				};
+				private _alignment = [_x,_command] call bcombat_fnc_cover_pending_move;
+				if (_alignment isNotEqualTo []) then { _waiting pushBack [_x,_alignment]; };
 			};
-			// The group event names no subject. Consume one next-frame
-			// callback matching our own leg. Any other MOVE, even from a
-			// sibling, ends this peer's use as evidence for a route.
 			if (_command == "MOVE") then {
 				private _peer = _cover get "routePeer";
 				if (!isNil "_peer") then {
-					private _sent = _cover getOrDefault ["issuedMove", []];
-					if (diag_frameNo == (_peer select 3) + 1 && { _sent isNotEqualTo [] }
-						&& { currentCommand _x == "MOVE" }) then {
-						private _plan = expectedDestination _x;
-						if ((_plan select 0) distance2D _sent < 0.1) then {
-							_peer set [3, -1];
-							_named = _peer select 0;
-						} else {
-							if ((_plan param [1,""]) == "DoNotPlan" && { ((_plan select 0) select [0,2]) isEqualTo [0,0] }) then {
-								_peer set [3,-2];
-								_named = _peer select 0;
-								[bcombat_fnc_cover_confirm_peer, [_x,_peer,+_sent], 0.12] call CBA_fnc_waitAndExecute;
-							} else {
-								_cover deleteAt "routePeer";
-							};
-						};
-					} else {
-						// A new MOVE while the other soldier is alone can
-						// change what it means to follow that anchor on release.
-						private _anchor = (_cover getOrDefault ["hold",[]]) param [0,objNull];
-						if (_anchor == (_peer select 0) && { _anchor == leader _grp }
-							&& { (_peer select 1) == _grp } && { count units _grp == 2 }
-							&& { local _anchor } && { currentCommand _anchor == "MOVE" }
-							&& { !([_anchor,"move"] call bcombat_fnc_owner_holds) }) then {
-							_cover set ["anchorMove",_grp];
-						};
-						_cover deleteAt "routePeer";
-					};
+					private _actor = [_x,_grp,_cover,_peer] call bcombat_fnc_cover_peer_move;
+					if (!isNil "_actor") then { _named = _actor; };
 				};
 			};
 			private _claim = (_record get "claims") getOrDefault ["move", []];
