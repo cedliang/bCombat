@@ -32,6 +32,7 @@ python3 -B "$P/incidence.py" "$T/tables"
 python3 -B "$P/renewals.py" "$T/tables"
 python3 -B "$P/journeys.py" "$T/tables"
 python3 -B "$P/ledger.py" "$D" "$T/tables"
+python3 -B "$P/encounters.py" "$T/tables"
 python3 -B "$P/misses.py" "$T/tables" "$T/orders.html"
 python3 -B "$P/exports.py" "$D" "$T/collections"
 python3 -B "$P/qualification.py" "$D" "$T/tables" --require F play_fast --require Pair pair_checked --require Turn2 turn_order --require Guarded guarded
@@ -165,6 +166,7 @@ Use `python3 -B "$P/run.py" runtime B Combined all -j 4` to assign one mission p
 
 ## Reading the results
 
+- [encounters.py](encounters.py) reads each set of nine unprompted lanes per worker separately. It distinguishes earlier comparisons, first measurements and the independent confirmation. In `encounters.csv`, use `detail=0` for the unchanged observer and `detail=1` for the extra approach checks. A delta is for that row’s side relative to its paired worker. Select one side or one build per pair when counting gains. The other tables pool all measurements with the same builds, fixture and scenario.
 - [incidence.py](incidence.py) counts what actually occurred on each build in each comparison. The observer, case, opponent build and side still matter. `aloneShared` counts real shared-route claims with saved points and a formation count of one. It need not have changed an outcome. `anchoredSelf` counts a self-follow release following a claim anchored to someone else. `wait` counts a logged yield to an admitted follower. `conditionalWalk` counts native travel with the recorded parent conflict. Neither is an estimate of use across missions. The suffix `Groups` counts affected original assignments once. Check participation only in the live cases. `inactiveHold` counts soldiers with an approached screen, ten cumulative low-speed seconds in a hold without observed sight and no later shot in contact. Those seconds need not be continuous or on the same detour. The scripted passive groups cannot fire.
 - The ordinary timing and incidence views preserve different denominators. In the original `return` mission a screen uses the historical chest line. The additional observers require the stricter approached screen. A hop or native leg in `incidence.csv` is the first observed call for a request. A later snap and a second native leg do not add another start. Failed required-hop assertions remain in the test records.
 - [offers.py](offers.py) keeps every original actor in the pressure, field, march, streets, town and multiple panels. An offer needs an incoming comparison before withdrawal with a ready status and a scored cover alternative. Choosing to press instead is a valid opportunity. A full timing window excludes prior protection and needs eleven seconds after the first offer. Both members of the comparison must qualify. The two sides can differ on when or why a soldier became eligible.

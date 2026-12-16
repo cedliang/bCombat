@@ -11,6 +11,7 @@ from traces import page
 import run
 
 DESCRIPTIONS = {
+    "encounters": "The first direct comparisons and separate unprompted confirmation by worker",
     "incidence": "Use of each mechanism and outcomes for the whole original assignment",
     "work": "Elapsed work and live group events for identical cue schedules",
     "work_actors": "Every original member of the runtime missions",
