@@ -61,6 +61,7 @@ DESCRIPTIONS = {
     "other": "Stock, native and other emitted measurements",
 }
 EXCLUDED = {
+    "wave_NoWait_NoWait_repeat2": "Head encounter worker 1, lane 8. Both members' recorded gains differ by nearly one metre from the endpoints. Last historical control excluded.",
     "wave_NoWait_NoWait": "Head activity worker 6, lane 4, leader. Recorded 55.9058 m, endpoints give 56.880 m. Exclude the entire historical control.",
     "wave_NoWait_NoWait_repeat": "Base overlap worker 4, lane 8, partner. Recorded 49.3421 m, endpoints give 50.132 m. Exclude the entire fresh control.",
     "wave_A_CEH": "Historical activity worker 6, lane 1. Logged progress was 10.5147 m but logged endpoints give 10.811 m. The entire comparison is excluded.",
