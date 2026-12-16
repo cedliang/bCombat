@@ -2,7 +2,7 @@
 
 **Active roadmap · 16 December 2026 · [v1.26](../changelog.txt) accepted at `9ad144b` · Unreleased cover launch changes in `b9decc8`**
 
-**Next, decide when cover may interrupt a MOVE that could be either a route or a private order.** Keep `e98f9f6` fixed for [diagnostic play](#cover-launch) against v1.26. Resolve the missed turns before recommending acceptance. The [contact experiment](#p3) and [measurement of participation from cover](#participation-from-cover) can use that same revision independently.
+**Next, decide when cover may interrupt a MOVE that could be either a route or a private order.** Keep `e98f9f6` fixed for [diagnostic play](#cover-launch) against v1.26. Resolve the missed turns before recommending acceptance. [Measurement of participation from cover](#participation-from-cover) can continue independently on that revision.
 
 The maintainer approved v1.26 in play. Preserve its prompt reactions. Under pressure a soldier may reasonably slow down to reach shelter, observe and act. Check what the delay bought, what happened when the contact changed and whether the soldier resumed the right order.
 
@@ -12,7 +12,7 @@ The maintainer approved v1.26 in play. Preserve its prompt reactions. Under pres
 | [P2](#p2) | What evidence still justifies action after contact changes | Released in v1.26 |
 | [Cover launch](#cover-launch) | Can the soldier start the move and return to the right order? | Merged · missed turns reproduced · acceptance on hold |
 | [Participation from cover](#participation-from-cover) | Can the soldier stay involved from shelter? | Next measurement · bring forward part of P5 |
-| [P3](#p3) | Which contact offers a useful response? | Parallel experiment · establish missed opportunities on defaults |
+| [P3](#p3) | Would revisiting a second contact in the same queue call help? | Closed on current evidence · no selector |
 | [P4a](#p4a) | Is a second move at a halt worthwhile? | First small decision change to test after launch if reproduced |
 | [Reachable cover](#reachable-cover) | Can a better landing improve participation? | First selector prototype to adapt for comparison |
 | [P4b](#p4b) | Does relocation displace useful activity here? | Conditional on remaining conflicts |
@@ -120,11 +120,9 @@ Start [one metre apart on the same wall](workpad/reachable_cover.md#participatin
 
 ### P3
 
-**Which contact offers a useful response** · [Plan and first experiment](plans/contact_responses.md)
+**Close the same-batch contact selector.** The [study](research/contact_opportunities.md) reproduced a lost second option in controlled queues. In 26 fully observed server missions, eight alternatives looked eligible when the winner failed. Five faced an existing task constraint and the other three had evidence of a timely response. The study found no clear opening a second choice could recover.
 
-The [danger queue](../addons/main/lib/fsm.sqf) selects one event before checking whether a response is possible. Compare both orders of a single batch, then count real opportunities missed on default settings. A blocked view or a higher-priority casualty can exercise the default path. The friendly-obstruction test enables an experimental setting. Keep it as a separate control. A forced batch proves a mechanism. Require live misses that neither the current task nor Arma handles in time before implementing a selector.
-
-Apply event effects once. Evaluating a contact must never grant knowledge or redirect attention. Compare eligible responses with continuing the present activity, respect explicit assignments and commit attention at most once. Keep the danger FSM, hearing relay, urgent timing and existing task ownership. Defer other entry points until the first comparison is justified. If opportunities rarely coexist, use the evidence to narrow or close this step.
+Keep the current handler. Reopen if representative play repeatedly shows a free soldier losing a permitted alternative in the same call and remaining unresponsive until the opportunity closes. A visible opening without a matching cue raises a separate question about what the soldier perceived. See the [decision and conditions for reopening](plans/contact_responses.md#decision-and-scope).
 
 ### Reachable cover
 
@@ -208,7 +206,7 @@ Each row states what would make the question worth reopening. The older proposal
 | Formation tuning | Observation isolates a native limitation and an opt-in trial improves the experience without lost orders or animation regressions. Global config changes need a distribution decision. | A9 |
 | Suppression resistance and native suppression | Evidence shows a specific mismatch with mission skills or native behaviour. Courage already contributes to disposition. Keep the existing recovery decision settled. | D2, D5, D7 |
 | Continuous friendly line checks and sidesteps | Compare positioning and dispatch checks with the opt-in watcher on crossing scenes. Include false blocks, stuck states and release. | E2 |
-| Additional voluntary actions, coordination and ammo awareness | P3 or P4 exposes a concrete missed opportunity that can be resolved from one soldier's perceived situation. Preserve player control. | E3, E4, F3, W2, W3, W5 |
+| Additional voluntary actions, coordination and ammo awareness | Contact or maintenance observations expose a concrete missed opportunity that can be resolved from one soldier's perceived situation. Preserve player control. | E3, E4, F3, W2, W3, W5 |
 | Remembered danger, armour, buildings and range cues | Reproduce a specific failure of the existing evidence or geometry. Avoid blanket indoor rules and unearned knowledge. | W1, W4, W6, W7 |
 | Presets and new public controls | Playtests show a stable choice between styles that missions actually need. Recheck dependencies before retiring a setting. | G2, H3 |
 
@@ -217,7 +215,7 @@ Each row states what would make the question worth reopening. The older proposal
 Bring these back with the indicated evidence when a choice is due.
 
 - Which guarantee should a mission get when an editable waypoint and a private team Move have identical observable state? Bring separate route, private point, group and [participation](#participation-from-cover) results, including cover forgone. Reconcile the [mission guide](../readme.md#for-mission-makers-and-server-admins) with the agreed limits before release.
-- Should bCombat decline non-smoke throws against unseen contacts even if that removes the current default behaviour? [P2 reproduced a hidden-position dependency](plans/perceived_evidence.md#adversarial-review-and-bounded-exceptions) at admission with a fixed perceived point. Keep that decision separate from P3 ranking. Report legitimate cases lost if disabled and retain all physical and friendly safety checks.
+- Should bCombat decline non-smoke throws against unseen contacts even if that removes the current default behaviour? [P2 reproduced a hidden-position dependency](plans/perceived_evidence.md#adversarial-review-and-bounded-exceptions) at admission with a fixed perceived point. Keep that decision separate from contact ranking. Report legitimate cases lost if disabled and retain all physical and friendly safety checks.
 - Should Contact Cover ever default on for AI-led formations? Bring the P5 comparisons, including progress lost and actual protection in towns.
 - Should distribution include optional PBOs for the danger FSM or global formation settings? Bring demonstrated compatibility benefits, installation costs and the behavioural effect on otherwise untouched AI.
 - Should the continuous line-of-fire watcher remain experimental or be retired? Bring crossing-scene results and the cost of intervention alongside playtest observations.
