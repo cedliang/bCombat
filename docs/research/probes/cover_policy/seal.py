@@ -10,6 +10,7 @@ from urllib.parse import unquote, urlsplit
 from zipfile import ZipFile
 
 from audit import check, HERE, runner
+import offers
 from renewals import CHALLENGES
 import run
 import archive_benchmarks
@@ -112,6 +113,12 @@ def validate(root):
     check(sum(int(r["starts"]) for r in crew) == sum(r["first"] != "na" for r in moves), "first issues")
     check(sum(int(r["strict"] or 0) for r in crew) == sum(r["firstScreen"] != "na" for r in moves), "first screens")
     check(sum(int(x["decisions"]) for x in crew) == sum(1 for _ in table(root, "choices")), "choice total")
+    opportunities = list(table(root, "offers"))
+    times = [r for r in table(root, "offer_times") if r["role"] == "all"]
+    check(sum(x["bench"] in offers.PANELS for x in crew) == len(opportunities) == sum(int(x["n"]) for x in times),
+          "incomplete opportunity population")
+    check(sum(int(x["matched"]) for x in opportunities) == sum(int(x["matched"]) for x in times),
+          "unmatched opportunity times")
     edits = list(table(root, "renewals"))
     check(sum(int(x["newDecision"]) for x in cases if x["scenario"] in CHALLENGES)
           == sum(int(x["reconsidered"]) for x in edits),

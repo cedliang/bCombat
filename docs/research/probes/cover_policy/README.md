@@ -25,6 +25,7 @@ python3 -B "$P/compare.py" "$T/tables"
 python3 -B "$P/stock.py" "$D/launch" "$T/tables"
 python3 -B "$P/transfers.py" "$D" "$T/tables"
 python3 -B "$P/signals.py" "$T/tables"
+python3 -B "$P/offers.py" "$T/tables"
 python3 -B "$P/renewals.py" "$T/tables"
 python3 -B "$P/journeys.py" "$T/tables"
 python3 -B "$P/ledger.py" "$D" "$T/tables"
@@ -84,7 +85,7 @@ Use [record.py](record.py) for a complete new archive. It starts the launcher, r
 
 The `history` column classifies the seventeen case names once, from the original A/B workers. Five lost a screen with no gain in that soldier’s later obedience. Six lost a screen and gained the order. Five retained a screen and one had none on either side. `originalVeto` records the reason on that original B. These are fixed sets of mission cases. Fresh control results need not reproduce those marks. `protectedOrder` requires the screen and the order on the same actor in the actual measured run. Both the totals by original loss and the totals by assignment type partition the same trials.
 
-The setup observers in `pending`, `anchor`, `refresh`, `exchange`, `returning`, `later`, `regroup`, `rejoined`, `signals` and `light` need their own mission per scenario and repeat. For these panels the launcher assigns each to a separate worker pair while the normal worker pool enforces `-j`. The reader checks this condition on every measured run. Earlier launchers relied on having enough worker slots. Do not replay the stalled pilot `ab1-5cffb4f5cf95` on its old launcher. Its first two worker pairs would enter the setup wrapper twice.
+The setup observers in `multiple`, `pending`, `anchor`, `refresh`, `exchange`, `returning`, `later`, `regroup`, `rejoined`, `signals` and `light` need their own mission per scenario and repeat. For these panels the launcher assigns each to a separate worker pair while the normal worker pool enforces `-j`. The reader checks this condition on every measured run. Earlier launchers relied on having enough worker slots. Do not replay the stalled pilot `ab1-5cffb4f5cf95` on its old launcher. Its first two worker pairs would enter the setup wrapper twice.
 
 ## Regression evidence
 
@@ -143,6 +144,9 @@ In `second` the first leader cue is at zero. At +26 s some partners receive a cu
 `revision`, `restriction`, `rivals` and `recheck` cover fresh and settled edits, advance, deletion and replacement, distinct and matching points, genuine later commands, locks, stale evidence, changed occupancy, a group reservation, changing walls, the alternative actions and another edit. Role names describe an intervention. For instance, the original `vanish` removed one magazine type and still permitted other smoke. The closing panel measures availability explicitly.
 
 ## Reading the results
+
+- [offers.py](offers.py) keeps every original actor in the pressure, field, march, streets, town and multiple panels. An offer needs an incoming comparison before withdrawal with a ready status and a scored cover alternative. Choosing to press instead is a valid opportunity. A full timing window excludes prior protection and needs eleven seconds after the first offer. Both members of the comparison must qualify. The two sides can differ on when or why a soldier became eligible.
+- In `offer_times.csv`, `n`, `absent`, `prior`, `short` and `full` count each side. Later columns use the matched actors. The direct chain needs a unique same-tick cover request on that comparison. Ties stay in the denominator. `by10` credits the start of an approached continuous second within ten seconds, even after a later reaction. `direct10` also needs the original request. `duty10` adds that actor’s later mission travel to `by10`. `mean10` counts every late or missing screen at ten. `meanReached` averages the full times for successes alone. `lower`, `equal` and `higher` count the signs of the comparison build’s net change in `by10` per worker pair. Role subtotals and the overall rows overlap.
 
 - `departures.csv` groups movement events between consecutive requests on the same member. A choice must occur in the same simulation tick to be attributed to the request. The issue timestamp comes from the actual native leg or animation, even though its journal entry is appended later. A gap between claim and issue can include a pre-animation cancellation. The screen is attributed only to the interval containing the first strict screen in the mission. Later ones need the focused check. `shotsAfterScreen` requires a shot after the full qualifying second and before the next request. It does not prove the soldier was still behind cover.
 - In `members.csv` member zero is the original leader. Member one is its original partner even after promotion or a change of group. A claim, a travel command or first animation call, a logged hold and actual protection are different observations. A whole hop can have a claim without a played stride. An opening hop and later native leg count as a single task start.

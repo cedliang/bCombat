@@ -188,7 +188,7 @@ def describe(table):
             matched = [(a, b) for a, b in sample if all(x.get(k, "") not in ("na", "") for x in (a, b))]
             if not matched:
                 continue
-            binary = k in ("nextProtectedOrder","allThree","firstPair5","firstPair10","bothAfterRetry","leadIssued","mateIssued","leadArrived","mateArrived","leadOpeningGoal","mateOpeningGoal","openingResult","openingWithArrival",
+            binary = k in ("threeOpened", "threeOK", "nextProtectedOrder","allThree","firstPair5","firstPair10","bothAfterRetry","leadIssued","mateIssued","leadArrived","mateArrived","leadOpeningGoal","mateOpeningGoal","openingResult","openingWithArrival",
                            "strict", "pStrict", "bothOK", "leader", "partner", "bothOrder", "groupOK", "allTraveled", "order",
                            "togetherAtLull", "togetherAtEdit", "longPairOrder", "bothReached", "bothEarly", "allUnderOrder", "nearAfterTravel", "activeOrNear", "group20",
                            "early", "pEarly", "hasStart", "mateStart", "reached", "mateOK")

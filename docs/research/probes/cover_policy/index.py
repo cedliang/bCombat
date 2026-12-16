@@ -19,6 +19,8 @@ DESCRIPTIONS = {
     "edit_points": "Fixed Move recipients and actual carrier at each post-edit check",
     "handover": "Measured group ownership changes and early checkpoints",
     "renewals": "Order veto, new comparison, work, travel and outcome by edit",
+    "offers": "Every actor including missing and late incoming opportunities",
+    "offer_times": "First eligible alternative to screen, with failures capped at ten seconds",
     "transfers": "Every HC recipient and mission obligation",
     "signals": "Peer relationship at actual group callbacks",
     "ledger": "Command ledger, fixture and mounted hashes",
@@ -313,6 +315,39 @@ def playtest(d, guidance):
     return "".join(items)
 
 
+def elapsed(d, selections):
+    if not selections:
+        return ""
+    with (d / "tables/offer_times.csv").open() as f:
+        data = [x for x in csv.DictReader(f) if x["role"] == "all"]
+    blocks = ['<section id="time"><h2>How long did protection take?</h2>'
+              '<p>Count every original soldier. Start timing only when both builds scored a cover option under '
+              'incoming fire and left at least eleven seconds to observe a full screen. Each late or missing screen '
+              'costs ten seconds in the mean. The direct column requires the first offer’s own task. The duty '
+              'column also requires the actor to travel on the correct mission order after pressure eased.</p>'
+              '<p>Earlier shelter can change which actors still have this opportunity. '
+              'These are matched observations in each row pair. Compare the full assignments above as well.</p>']
+    for title, a, b in selections:
+        group = [x for x in data if {x["baseline"], x["comparison"]} == {a, b}
+                 and x["bench"] in ("bench_pressure", "bench_march", "bench_town")]
+        check(group, a, b, "missing timings")
+        blocks.append(f'<details><summary>{escape(title)}</summary><div class="scroll"><table>'
+                      '<tr><th>Scene</th><th>Build</th><th>Actors</th><th>Offer</th><th>Matched</th>'
+                      '<th>Admitted</th><th>Issued</th><th>By 5 s</th><th>By 10 s</th><th>Direct ≤10 s</th>'
+                      '<th>≤10 s + duty</th><th>Mean</th></tr>')
+        for r in group:
+            arm = r["baseline" if r["arm"] == "before" else "comparison"]
+            if a == b:
+                arm += " " + ("base" if r["arm"] == "before" else "head")
+            cells = [r["scenario"], arm, r["n"], str(int(r["n"]) - int(r["absent"])), r["matched"]]
+            cells.extend(r[k] if int(r["matched"]) else "—" for k in
+                         ("admitted", "call", "by5", "by10", "direct10", "duty10"))
+            cells.append(r["mean10"] + " s" if r["mean10"] else "—")
+            blocks.append("<tr>" + "".join(f"<td>{escape(s)}</td>" for s in cells) + "</tr>")
+        blocks.append("</table></div></details>")
+    return "".join(blocks) + "</section>"
+
+
 def create(d, output):
     with (d / "tables/ledger.csv").open() as f:
         records = list(csv.DictReader(f))
@@ -346,6 +381,7 @@ td:first-child,td:nth-child(2){min-width:152px}.match td{padding:12px 9px}
            f'<div><b class="big">{excluded}</b>excluded runs</div></div></header>']
     out.append(playtest(d, items["play"]))
     out.append(results(d, items["results"]))
+    out.append(elapsed(d, items.get("timing", [])))
     out.append(launch_cases(d, records, items["launch"]))
     out.append('<section id="examples"><h2>Inspect both soldiers through the turn</h2><div class="grid">')
     for title, note, label, scene, rep, trial in items["examples"]:
