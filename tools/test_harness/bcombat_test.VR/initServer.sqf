@@ -85,7 +85,8 @@ private _tests = [
 	["test_grenade_evade", "tests\test_grenade_evade.sqf"],
 	["test_cover_path", "tests\test_cover_path.sqf"],
 	["test_cover_consecutive", "tests\test_cover_consecutive.sqf"],
-	["test_cover_order_gap", "tests\test_cover_order_gap.sqf"]
+	["test_cover_order_gap", "tests\test_cover_order_gap.sqf"],
+	["test_cover_anchor_order", "tests\test_cover_anchor_order.sqf"]
 ];
 
 // Opt-in A/B benchmarks for `run_tests.py ab`. They measure behaviour and are never part of the
