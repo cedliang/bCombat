@@ -1,10 +1,11 @@
-"""One assigned experiment during a real hold. No registry entry or production patch."""
+"""Mission-only experiments during a real hold. No change to the addon."""
 from pathlib import Path
 import json
 
 HERE = Path(__file__).resolve().parent
 STEPS = ("stepStops","stepBand","stepRisk","stepLocks","stepOrder")
-HEIGHT = ("ownerWall","ownerDuel","ownerStock","ownerOrder","ownerTurn","ownerLocks","ownerBrake","ownerBase","ownerHidden")
+DURATION = ("timeWall","timeDuel","timeOrder")
+HEIGHT = DURATION + ("ownerWall","ownerDuel","ownerStock","ownerOrder","ownerTurn","ownerLocks","ownerBrake","ownerBase","ownerHidden")
 CASES = STEPS + HEIGHT
 
 
@@ -12,7 +13,7 @@ def agenda(case):
     stamps = [(32,"gone"),(36,"order")]
     if case in STEPS:
         stamps.append((12,"adjust"))
-    if case in ("stepRisk","ownerDuel"):
+    if case in ("stepRisk","ownerDuel","timeDuel"):
         stamps.extend([(10,"oppose"),(25,"lull")])
     if case=="stepLocks":
         stamps.append((10,"restrict"))
@@ -26,11 +27,25 @@ def agenda(case):
         stamps.append((6,"restrict"))
     if case=="ownerBrake":
         stamps.append((10,"restrict"))
+    if case=="timeOrder":
+        stamps = [(14,"order"),(24,"gone")]
+    if case in DURATION:
+        stamps.append((22,"return"))
     return sorted(stamps)
 
 
 def layout(case,lane,wall,barrier):
     rows = []
+    if case in DURATION:
+        for site in ("lip","natural"):
+            for arm in ("stock","fine","long","late","repeat"):
+                if arm=="repeat" and site!="lip":
+                    continue
+                natural = site=="natural"
+                rows.append(lane(site+"-"+arm,barrier,(0,-6.8 if natural else -1.8),pose="AUTO",
+                                 mode="free" if natural else "admit",start=(0,-6.8),
+                                 wall=(0,0,-.23),action=arm)+[""])
+        return rows
     if case in HEIGHT:
         natural = case=="ownerStock"
         for site,z in (("low",-.29),("lip",-.23),("high",-.17)):
@@ -77,7 +92,10 @@ def install(files,case):
     files["lateral.sqf"] = (b"CP_agenda = "+json.dumps(agenda(case)).encode()+b";\n"+
                             (HERE/"held.sqf").read_bytes()+
                             ((HERE/"timed.sqf").read_bytes() if case in STEPS else insert_height(case)))
-    files["observer.sqf"] = files["observer.sqf"].replace(b'"fineReturn"',b'"fineReturn","ownerDuel","stepRisk"')
+    tags = b'"fineReturn","ownerDuel","stepRisk"'
+    if case in DURATION:
+        tags += b',"timeDuel"'
+    files["observer.sqf"] = files["observer.sqf"].replace(b'"fineReturn"',tags)
 
 
 def insert_height(case):
@@ -102,8 +120,10 @@ def insert_height(case):
         if update.count("aimPos _enemy")!=2:
             raise ValueError("different sight checks")
         update = update.replace("aimPos _enemy","_threatASL")
+    if case in DURATION:
+        update = once(update,'private _curPeek =','[_unit,_state] call CP_trialCheck; private _curPeek =')
     return ((HERE/"opening.sqf").read_bytes()+b"CP_update = "+update.encode()+
-            (HERE/"peek.sqf").read_bytes())
+            (HERE/"peek.sqf").read_bytes()+(HERE/"duration.sqf").read_bytes())
 
 
 def validate(panel,rows,design,require):
@@ -118,7 +138,9 @@ def validate(panel,rows,design,require):
             require(round(a[2])==12 and a[3]==role[10] and len(brakes)==int(a[4]==""),"step schedule")
             if not a[4]:
                 require(a[5]>=0 and a[6]=="" and all(a[7]) and role[10] in ("short","timed"),"step admission")
-                require(all(brakes[0][5]),"leaked state")
+                b, = brakes
+                require(all(b[5]),"leaked state")
+                require(not b[7] or (b[3] and b[4]),"unauthorised brake")
             if role[11]:
                 require(not a[7][("PATH","MOVE","ANIM").index(role[11])],"missing mission lock")
         if panel in HEIGHT:
@@ -129,7 +151,7 @@ def validate(panel,rows,design,require):
                 a, = offers
                 require(a[3]==role[10] and a[4]>=0,"wrong arm or owner")
                 if not a[5]:
-                    require((not role[11] or a[2]<g[2]) and all(a[11]) and a[3]!="stock" and (a[3]=="fine" or a[6]),
+                    require((not role[11] or a[2]<g[2]) and all(a[11]) and (a[3] in ("fine","long","late") or (a[3]=="choose" and a[6])),
                             "unauthorised rise")
                 if clears:
                     b, = clears
@@ -137,5 +159,18 @@ def validate(panel,rows,design,require):
                     if not b[4]:
                         require(b[5]=="aadjpknlmstpsraswrfldup" and b[6]==a[4] and all(b[7]),
                                 "invalid return")
+            extensions = [s for s in rows if s[:2]==["extend",i]]
+            revoked = [s for s in rows if s[:2]==["revoke",i]]
+            require(len(revoked)<=len(extensions)<=1,"duplicate timing change")
+            if extensions:
+                e, = extensions
+                require(role[10]=="long" and offers and not offers[0][5] and e[2]>=offers[0][2]
+                        and abs(e[4]-max(e[3],offers[0][2]+8))<.01,"unassigned extension")
+            if role[10]=="late":
+                late, = (s for s in rows if s[:2]==["lateReturn",i])
+                if not late[3]:
+                    require(clears and clears[0][4]=="deferred" and clears[0][2]<=late[2]
+                            and late[4]=="aadjpknlmstpsraswrfldup" and late[5]==offers[0][4]
+                            and all(late[6]) and not late[7],"invalid delayed return")
         finish, = (s for s in rows if s[:2]==["finish",i])
         require(all(finish[3][14:16]),"movement not restored")

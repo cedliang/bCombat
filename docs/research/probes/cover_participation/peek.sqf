@@ -21,7 +21,7 @@ CP_peekTry = {
         case ((_task param [1,""])!="bcombat_fnc_task_fire"): {"different task"};
         case (_enemy!=([_u,_u findNearestEnemy _u] call bcombat_fnc_initiative_target)): {"other focus"};
         case (_ordinary!="ok"): {_ordinary};
-        case (_caseArm=="stock"): {"control"};
+        case (_caseArm in ["stock","repeat"]): {"control"};
         case (_caseArm=="continue"): {"wait once"};
         case (_caseArm=="choose" && {!_candidate}): {"keep stand"};
         default {""};
@@ -29,6 +29,7 @@ CP_peekTry = {
     CP_rows pushBack ["offerRise",_id,time-CP_zero,_caseArm,_owner,_why,_candidate,_record,
         animationState _u,unitPos _u,_u getVariable ["bcombat_stance",""],[_u] call CP_features];
     if (_why!="") exitWith {_why=="wait once"};
+    if (_caseArm=="long") then { [_u,_caseArm,_owner] call CP_trialDuration };
     _u setVariable ["CP_rise",[_owner,_task select 0]];
     _u setVariable ["bcombat_peek_stance","Middle"];
     _u playActionNow "AdjustF";
@@ -49,7 +50,12 @@ CP_peekClear = {
         case (animationState _u!="aadjpknlmstpsraswrfldup"): {"other pose"};
         default {""};
     };
-    CP_rows pushBack ["clearRise",(_u getVariable "CP_trial") select 0,time-CP_zero,_cause,_why,
+    private _id = (_u getVariable "CP_trial") select 0;
+    if (_why=="" && {_cause=="task end"} && {time-CP_zero<22} && {((CP_design select _id) select 10)=="late"}) then {
+        _u setVariable ["CP_late",_owner select 0];
+        _why = "deferred";
+    };
+    CP_rows pushBack ["clearRise",_id,time-CP_zero,_cause,_why,
         animationState _u,[_u] call CP_stamp,[_u] call CP_features,_before,getForcedSpeed _u,unitPos _u,
         _u getVariable ["bcombat_stance",""]];
     if (_why=="") then { _u playActionNow "AdjustB" };
