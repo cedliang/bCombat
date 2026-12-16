@@ -157,7 +157,12 @@ def validate(root):
                  ("wait", "waiting")):
         check(sum(int(x[a]) for x in crew) == sum(int(x[b]) for x in moves), a, "different actor and event totals")
     check(sum(int(r["starts"]) for r in crew) == sum(r["first"] != "na" for r in moves), "first issues")
-    check(sum(int(r["strict"] or 0) for r in crew) == sum(r["firstScreen"] != "na" for r in moves), "first screens")
+    gaps = [m for m in crew if m["gapScreen"]=="1"]
+    check(all(m["gapAfterRequest"] and m["gapAfterEnd"] for m in gaps), "unexplained late screens")
+    check(sum(int(r["strict"] or 0) for r in crew) == len(gaps)+sum(r["firstScreen"]!="na" for r in moves),
+          "first screens and observed late screens")
+    for k in ("screenArrival","screenBeforeEnd"):
+        check(sum(int(m[k] or 0) for m in crew)==sum(int(t[k]) for t in moves), k, "screen attribution")
     check(sum(int(x["decisions"]) for x in crew) == sum(1 for _ in table(root, "choices")), "choice total")
     opportunities = list(table(root, "offers"))
     times = [r for r in table(root, "offer_times") if r["role"] == "all"]

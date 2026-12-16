@@ -39,9 +39,12 @@ def actors(table):
         offers = [x for x in choices if float(x["sec"]) < stop]
         tasks = [x for x in requests if float(x["sec"]) < stop]
         goal = float(actor["firstGoal"]) if actor["strict"] == "1" else None
-        check(sum(x["firstScreen"] != "na" for x in requests) == int(goal is not None), key, "screen")
+        linked = sum(x["firstScreen"] != "na" for x in requests)
+        check(linked + int(actor["gapScreen"]) == int(goal is not None), key, "screen")
+        if actor["gapScreen"] == "1":
+            check(actor["gapAfterRequest"] and actor["gapAfterEnd"] and not linked, key, "late screen")
         fields = ("run pair side build worker bench scenario rep trial role point member duty firstCue "
-                  "lullAt firstGoal strict still exposed blindStill contactShots laterContactShots "
+                  "lullAt firstGoal strict gapScreen screenArrival screenBeforeEnd still exposed blindStill contactShots laterContactShots "
                   "lullGain lullMetres free traveled").split()
         result = {k: actor[k] for k in fields}
         result.update(offers=len(offers), requests=len(tasks), repeats=max(0, len(tasks)-1),
@@ -69,6 +72,7 @@ def actors(table):
                 result.update(window="full", seconds=wait, capped=min(10, wait) if wait is not None else 10,
                               by5=int(wait is not None and wait <= 5), by10=int(wait is not None and wait <= 10))
                 result["direct10"] = result["firstHelp"] * result["by10"]
+                result["beforeEnd10"] = int(actor["screenBeforeEnd"]) * result["by10"]
                 result["duty10"] = int(actor["traveled"]) * result["by10"]
         mates[key].append(result)
     check(not moves and not options, "offer or request without actor")
@@ -101,7 +105,7 @@ def summarize(pairs):
                           prior=totals["already screened"], full=totals["full"], matched=len(rows),
                           missions=len(diffs), lower=sum(x < 0 for x in diffs.values()),
                           equal=sum(x == 0 for x in diffs.values()), higher=sum(x > 0 for x in diffs.values()))
-            for k in ("admitted", "call", "arrival", "by5", "by10", "direct10", "duty10", "tied"):
+            for k in ("admitted", "call", "arrival", "by5", "by10", "direct10", "duty10", "beforeEnd10", "tied"):
                 result[k] = sum(r[k] for r in rows)
             if rows:
                 result["mean10"] = round(fmean(r["capped"] for r in rows), 3)

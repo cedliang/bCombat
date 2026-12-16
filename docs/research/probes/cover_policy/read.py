@@ -254,6 +254,9 @@ def movements(seq, who, start, actor):
         ended = [(u, d[2]) for u, d in order if d[1] == "released"]
         abandon = [d[3] for u, d in order if d[1] == "abandoned"]
         first = issued is not None and issued <= goal < edge
+        closed = [u for u,d in order if d[1] in ("abandoned","released") and issued is not None and u>=issued]
+        boundary = min([edge] + closed)
+        reached = first and bool(arrivals) and arrivals[0]<=boundary and goal<boundary
         shots = [(u, d) for u, k, d in span if k == "shot"]
         # An actual animation request can precede the owner's "moving"
         # log. Without that log do not guess which plan ran. A snap may
@@ -285,10 +288,35 @@ def movements(seq, who, start, actor):
                    arrival=delta(arrivals[0], start) if arrivals else "na",
                    hold=delta(holds[0], start) if holds else "na", firstScreen=delta(goal, start) if first else "na",
                    toFirstScreen=delta(goal, t) if first else "na",
+                   screenArrival=int(reached), screenBeforeEnd=int(reached and goal+1<=boundary),
                    shotsAfterScreen=sum(u >= goal + 1 for u, d in shots) if first else "na",
                    shotsHeld=sum(d[1] for _, d in shots), why=" / ".join(abandon),
                    release=delta(ended[-1][0], start) if ended else "na", handedBack=ended[-1][1] if ended else "",
                    traveled=actor["traveled"], free=actor["free"], **status)
+
+
+def screen_credit(seq, who, actor, tickets):
+    """Protect the original physical measure, including screens without an attributable task."""
+    goal = actor["tStrict"]
+    linked = [t for t in tickets if t["firstScreen"] != "na"]
+    gap = 0
+    if actor["strict"] and not linked:
+        # CP_sample uses the last issued destination, even after a
+        # later request was admitted and vetoed. Assign it to neither.
+        requests = [t for t,d in of(seq,"owner") if d[:2] == ["cover","requested"] and t<=goal]
+        issues = [d for _,d in of(seq,"issue") if d[1]<=goal]
+        check(issues and requests and issues[-1][1] < requests[-1],who,"screen without earlier travel")
+        last = issues[-1][1]
+        ended = [t for t,d in of(seq,"owner") if last <= t <= requests[-1] and d[0]=="cover"
+                 and d[1] in ("abandoned","released")]
+        check(ended and any(goal<=t<=goal+1.05 and all(data[2][j] for j in (0,1,2,4))
+                            for t,data in of(seq,"sample")),who,"unexplained screen between requests")
+        gap = 1
+        actor.update(gapAfterEnd=delta(goal,ended[-1]), gapAfterRequest=delta(goal,requests[-1]))
+    check(len(linked)+gap == int(actor["strict"]),who,"screen count")
+    actor.update(gapScreen=gap, screenArrival=sum(x["screenArrival"] for x in tickets),
+                 screenBeforeEnd=sum(x["screenBeforeEnd"] for x in tickets))
+    check(0<=actor["screenBeforeEnd"]<=actor["screenArrival"]<=len(linked), who, "attribution")
 
 
 def after_turn(seq, edit):
@@ -484,7 +512,10 @@ def episode(key, r, team, tables):
                            and math.dist(interim[carrier][4][0][:2], goals[i][:2]) < .15)
             actor.update(gain20=measured, plan20=int(planned), traveled20=int(planned and measured > 10),
                          command20=now[0], parents20=now[1:3], free20=int(one(journal, "twenty")[1][1]))
-        tables["departures"].extend(movements(journal, who, start, actor))
+        tickets = list(movements(journal, who, start, actor))
+        if not old:
+            screen_credit(journal, who, actor, tickets)
+        tables["departures"].extend(tickets)
         tables["members"].append(actor)
         members.append(actor)
     u = members[0]
@@ -581,6 +612,10 @@ def episode(key, r, team, tables):
                           mateOK=p["traveled"])
         if "hadSmoke" in u:
             result.update(hadSmoke=u["hadSmoke"], hasSmoke=u["hasSmoke"])
+        result.update(screenArrival=u["screenArrival"], screenBeforeEnd=u["screenBeforeEnd"],
+                      gapScreen=sum(m["gapScreen"] for m in members),
+                      arrivalBothOK=int(bool(group and p and u["screenArrival"] and p["screenArrival"])),
+                      ownedBothOK=int(bool(group and p and u["screenBeforeEnd"] and p["screenBeforeEnd"])))
         result.update(strict=u["strict"], pStrict=p["strict"] if p else "na", bothOK=int(r["bothOK"]),
                       membersOK=sum(a["traveled"] for a in members), membersStrict=sum(a["strict"] for a in members),
                       firstGoal=u["firstGoal"], leadLull=u["lullGain"], endPending=sum(a["pending"] for a in members),

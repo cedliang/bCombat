@@ -145,6 +145,32 @@ def excluded_positions(archive, pins):
         print("Excluded historical endpoints", path.name, "reported, from positions, crosses 10 m",missed)
 
 
+def late_screen(archive,pins):
+    """The last actual destination remains observable after a different proposal was refused."""
+    path = archive/"runs"/"ab1-e73e39d18ba6"
+    if not path.exists():
+        return
+    case, = [(key,row,team) for key,row,team in verified(path,pins)
+             if key["side"]=="head" and key["scenario"]=="streetsB" and key["worker"]==3 and key["trial"]==0]
+    from collections import defaultdict
+    result = defaultdict(list)
+    read.episode(*case,result)
+    key,_,team = case
+    actor = result["members"][1]
+    tickets = [r for r in result["departures"] if r["member"]==1]
+    check(actor["build"]=="A" and actor["strict"]==actor["gapScreen"]==1 and not actor["screenArrival"]
+          and len(tickets)==2 and all(r["firstScreen"]=="na" for r in tickets)
+          and tickets[1]["first"]=="na" and tickets[0]["release"]<tickets[1]["sec"]<actor["firstGoal"],
+          key,"uncredited late screen")
+    for name in ("issue","sample","requested","closing"):
+        def remove(kind,data):
+            return (kind==name or (kind=="owner" and data[0]=="cover" and
+                    (data[1]==name or name=="closing" and data[1] in ("abandoned","released"))))
+        stripped = [q for q in team[1] if not remove(*q[2:])]
+        rejects(lambda: read.screen_credit(stripped,key,actor.copy(),tickets), "missing "+name)
+    print("Separate physical screen after timeout and fresh veto verified")
+
+
 def setups(pins):
     """No observer that wraps initialization may run twice on a server."""
     for panel in sorted(run.ONE_SCENARIO):
@@ -168,6 +194,7 @@ if __name__ == "__main__":
     args = p.parse_args()
     catalog = json.loads((HERE / "pins.json").read_text())
     setups(catalog)
+    late_screen(args.archive,catalog)
     endpoint_sensitivity(args.archive,catalog)
     excluded_positions(args.archive,catalog)
     historical(sorted((args.archive / "prior" / "runs").glob("ab1-*")), catalog)

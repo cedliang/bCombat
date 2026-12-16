@@ -250,6 +250,8 @@ def panel(key, team, paths, bounds, members, parent, window, zoom, group):
                     f'<td>{yes(actor["free"])}</td></tr>')
         if not old:
             goal = actor["firstGoal"]
+            if actor["gapScreen"]=="1":
+                events.append((clock+float(goal),tag,"physical screen after hand-back and another request, credited to neither"))
             delay = "—" if goal == "na" else f'{float(goal):.2f} s'
             if goal != "na":
                 events.append((clock + float(goal), tag, "start of first qualifying interval at an approached destination"))

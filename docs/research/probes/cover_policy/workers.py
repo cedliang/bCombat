@@ -26,6 +26,8 @@ SCENES = {
 METRICS = {
     "joint": ("Joint protection and orders", "groups",
               "Both actors reached a sustained screen and the group took its turn. In the two- and three-cue trials require this on the first requests by every cued soldier, with all original members obeying."),
+    "ownedJoint": ("Joint with arrival before release", "groups","Also require a recorded arrival or hold on each qualifying movement and the full first second before abandonment, release or the next request."),
+    "ownedOrder": ("Screen on the task and duty", "actors","Also require a recorded arrival or hold and the full first second before abandonment, release or the next request."),
     "screenOrder": ("Screen and duty", "actors","An approached screen for at least one second and subsequent travel under the correct plan, scored per original soldier."),
     "leadersScreen": ("Leader protected", "leaders", "The original leader approached a chosen destination and both protection lines were blocked there for at least one second."),
     "followersScreen": ("Others protected", "followers","The same approached screen for every original subordinate, including those without a scored opportunity."),
@@ -33,6 +35,7 @@ METRICS = {
     "activeOrNear": ("Obeyed or finished near goal", "groups","Also count likely early completion after observed correct travel and release. Only the longer observations have this check."),
     "old": ("Travelling on an obsolete plan", "actors","Includes every original soldier dependent on an obsolete plan, even when they made no detour."),
     "matchedBy10": ("Screen within 10 s", "matched","Among soldiers with a scored cover option and enough time on both builds. Missing attempts remain in the denominator. Check the original opportunities before inferring a launch effect."),
+    "matchedOwned10": ("Screen on the task within 10 s", "matched","Matched opportunity, onset by ten seconds, logged arrival or hold and the first full second before the request ended."),
     "offered": ("Scored cover option", "actors","A ready incoming choice included a destination at least once before withdrawal. This can differ between builds."),
     "exposed": ("Exposed time", "", "Mean seconds per soldier during contact with the chest line unblocked."),
     "still": ("Exposed and stationary", "", "Mean seconds per soldier exposed below 0.5 m/s during contact."),

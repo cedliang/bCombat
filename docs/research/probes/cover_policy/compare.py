@@ -185,6 +185,7 @@ def describe(table):
                     n=len(sample), runs=len({a["run"] for a, _ in sample}),
                     missions=len({(a["run"], a["worker"]) for a, _ in sample}))
         fields = """
+            screenArrival screenBeforeEnd gapScreen arrivalBothOK ownedBothOK
             threeOpened startsOfThree safeOfThree threeOK
             mateFirstHop mateWalk mateWhole mateOpeningHop mateSingleHop mateReplaced
             openedTogether leadIssued mateIssued leadArrived mateArrived leadOpeningGoal mateOpeningGoal openingResult openingWithArrival
@@ -218,7 +219,7 @@ def describe(table):
             matched = [(a, b) for a, b in sample if all(x.get(k, "") not in ("na", "") for x in (a, b))]
             if not matched:
                 continue
-            binary = k in ("oldGroup","oldLeader","mateFirstHop","mateWalk","mateWhole","mateOpeningHop","mateSingleHop","mateReplaced",
+            binary = k in ("arrivalBothOK","ownedBothOK","screenArrival","screenBeforeEnd","oldGroup","oldLeader","mateFirstHop","mateWalk","mateWhole","mateOpeningHop","mateSingleHop","mateReplaced",
                            "threeOpened", "threeOK", "nextProtectedOrder","allThree","firstPair5","firstPair10","bothAfterRetry","leadIssued","mateIssued","leadArrived","mateArrived","leadOpeningGoal","mateOpeningGoal","openingResult","openingWithArrival",
                            "strict", "pStrict", "bothOK", "leader", "partner", "bothOrder", "groupOK", "allTraveled", "order",
                            "togetherAtLull", "togetherAtEdit", "longPairOrder", "bothReached", "bothEarly", "allUnderOrder", "nearAfterTravel", "activeOrNear", "group20",

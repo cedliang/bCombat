@@ -104,6 +104,8 @@ def describe(meta, lanes):
             row[field] = sum(int(g[field]) for g in groups)
     if all(len(crew) == 2 for _,crew,_,_ in lanes):
         row["joint"] = sum(int(g["bothOK"]) for g in groups)
+        row["arrivedJoint"] = sum(int(g["arrivalBothOK"]) for g in groups)
+        row["ownedJoint"] = sum(int(g["ownedBothOK"]) for g in groups)
         row["joint3"] = sum(int(g["longPairOrder"]) for g in groups)
     if meta["cues"]:
         count = meta["cues"]
@@ -116,6 +118,9 @@ def describe(meta, lanes):
             row["opened"] = row.get("opened",0) + int(len(opening)==count)
             good = sum(t["firstScreen"]!="na" for t in opening)
             row["joint"] = row.get("joint",0) + int(good == count and g["groupOK"]=="1")
+            for metric,field in (("arrivedJoint","screenArrival"),("ownedJoint","screenBeforeEnd")):
+                observed = sum(int(t[field]) for t in opening)
+                row[metric] = row.get(metric,0) + int(observed == count and g["groupOK"]=="1")
         row["uncued"] = sum(len(crew)-count for _,crew,_,_ in lanes)
         row["uncuedMiss"] = sum(m["traveled"]=="0" for _,crew,_,_ in lanes for m in crew[count:])
     for role in ("leaders","followers"):
@@ -124,7 +129,7 @@ def describe(meta, lanes):
         row[role+"Screen"] = sum(int(m["strict"]) for m in people)
         row[role+"Travel"] = sum(int(m["traveled"]) for m in people)
     for field in ("selected","admitted","starts","decisions","searches","wait","conditionalWalk","reconsidered",
-                  "displaced","cut","hopReplaced","strict","traveled","contactShots","laterContactShots",
+                  "displaced","cut","hopReplaced","strict","gapScreen","screenArrival","screenBeforeEnd","traveled","contactShots","laterContactShots",
                   "laterHeldScreens","flip","endStop","free"):
         if all(m[field] != "na" for m in actors):
             row[field] = sum(int(m[field]) for m in actors)
@@ -143,6 +148,7 @@ def describe(meta, lanes):
     row["slow"] = sum(m["endResult"]=="insufficient gain" for m in actors)
     row["noPlan"] = sum(m["endResult"]=="no active plan" for m in actors)
     row["screenOrder"] = sum(m["strict"]==m["traveled"]=="1" for m in actors)
+    row["ownedOrder"] = sum(m["screenBeforeEnd"]==m["traveled"]=="1" for m in actors)
     row["firedAfter"] = sum(int(m["laterContactShots"])>0 for m in actors)
     row["heldFire"] = sum(int(m["laterHeldScreens"])>0 for m in actors)
     row["inactive"] = sum(m["strict"]=="1" and float(m["blindStill"])>=10 and
@@ -155,6 +161,7 @@ def describe(meta, lanes):
                           ("matched",[o for o in offers if o["matched"]=="1"])):
         row[label] = len(sample)
         row[label+"By5"] = sum(int(o["by5"]) for o in sample)
+        row[label+"Owned10"] = sum(int(o["beforeEnd10"]) for o in sample)
         row[label+"By10"] = sum(int(o["by10"]) for o in sample)
         row[label+"Mean10"] = round(fmean(float(o["capped"]) for o in sample),3) if sample else ""
     return row
