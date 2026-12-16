@@ -88,16 +88,16 @@ def batches(source, folder):
                              peakWorkers=max(s[2] for s in samples))
 
 
-def inventory(source, out):
+def inventory(source, out, series=SERIES):
     check_sources()
     cfg = harness.artifacts.file_digest(harness.SERVER_CFG_PATH)
     src = harness.artifacts.tree_digest(harness.MISSION_SRC_DIR)
     expected = defaultdict(dict)
-    for pin, counts in SERIES.values():
+    for pin, counts in series.values():
         expected[pin].update(counts)
     by_pin = {pin:regenerate(pin,counts) for pin,counts in expected.items()}
     cover, identities = [],set()
-    for folder,(pin,counts) in SERIES.items():
+    for folder,(pin,counts) in series.items():
         wanted = {(k,i) for k,n in counts.items() for i in range(1,n+1)}
         for item,row in batches(source,folder):
             pair = row["panel"]+"*"*row["light"],row["rotation"]

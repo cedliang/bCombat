@@ -101,3 +101,37 @@ The original `plan.json` records each batch command and all lane assignments. Or
 - In `neutral/poses.csv`, differences use the median pre-pulse reference from 0.5 s until 1.5 s. The settled on interval excludes the first second and final 0.1 s of the command. Off starts 1.2 s after the reverse. Use `after` as residual drift only in no-order trials. `firstMove` and `visit` use the order clock. For `after` and `restricted` no second pulse occurs. [pose_read.py](pose_read.py) retains every actor and observed interruption.
 
 Keep the original observations and pins intact when extending the study. Exclude `pilots/` from all measured comparisons.
+
+## Follow-up on displacement
+
+Use the separate `displacement/` index and manifest below the original archive. The original manifest covers the original files. Reuse `p`, `a` and `scratch` from [Read the archive](#read-the-archive).
+
+```sh
+d="$a/displacement"
+(cd "$d" && sha256sum --check --quiet SHA256SUMS)
+CP_ARCHIVE="$a" python3 -B "$p/test_offsets.py" -v
+python3 -B "$p/offset_read.py" "$scratch/displacement" --archive "$d"
+git diff --no-index --exit-code "$d/results" "$scratch/displacement"
+```
+
+The [reader](offset_read.py) validates the complete measured schedule against the two Git pins and generates [three illustrated sequences](offset_view.py) in `positions.html`. For a **new** run at a clean fixture pin, keep the output separate. Select the panel and repeats from this table. Each arm appears once per site type per mission. Repetitions are the independent units.
+
+| Folder | Fixture | Full observation | Lighter observation |
+| --- | --- | --- | --- |
+| holds | `a5bbdc7` | offset 12, offsetLong and offsetSide 8 each | offset and offsetLong 4 each |
+| challenge | `a5bbdc7` | offsetDuel 12, offsetAuto, offsetOrder and offsetStock 8 each | offsetDuel 4 |
+| timing | `8790256` | offsetBrief and offsetBriefDuel 8 each | None |
+
+```sh
+out=$(mktemp -d)
+python3 -B "$p/study.py" "$out/vr" offset --repeat 12 -j 4
+python3 -B "$p/study.py" "$out/vr" offset --repeat 4 --light -j 4
+python3 -B "$p/offset_read.py" "$out/read" --runs "$out/vr"
+```
+
+Use the delivery branch for offline analysis. `--runs` accepts new mission folders, checks each record and rejects duplicate rotations within a panel and observation mode. Only `--archive` requires the original membership, pins and hashes. Never include the two calibration missions in a run set.
+
+- [Assignments](offset_design.py) append a list of scheduled entry and return times to the lane tuple. A return of −1 means none was planned. The [mission action](offset.sqf) runs once per scheduled instant. The state before each pulse includes the pose, active task, STOP owner, Halt epoch, permission, waypoint completion, command and local position. Unassigned instants only sample. No callback retries a skipped action.
+- Use `catalog.csv` to locate a raw mission. Join `orders.csv`, `pulses.csv`, `windows.csv`, `shots.csv` and `incoming.csv` by run and actor ID. Each pulse row is one assigned cycle. `issued` and `reversed` describe commands. `adjusted` and `restored` are first matching polls before the next boundary. Blank means unobserved. A return can be vetoed even after an observed entry. `orders.csv` keeps the actual starting position at 12 s, time to gain 3 m, visit within 1.5 m, adjusted travel and final state. Times to progress are relative to the new order.
+- In `windows.csv`, select one phase at a time. `trial` ends at the earlier of order and removal. `last` covers its last ten seconds. `first`, `second` and `third` follow the common four-second clock. The intervals after these continue to the next prompt or removal. `short` isolates the first second in the timing panels. `opposed` includes the two seconds before the first prompt. The recorded change times set phase boundaries. `weakStill` counts stationary time with under two points screened by this obstacle. `stillOpen` requires none screened by anything.
+- `means.csv` averages assignments including vetoes. For counts of individuals use sums of the binary columns in `windows.csv`. For example, `fullUse` means any linked response with three torso points screened. `shelteredHits` counts those events and `strictHits` also requires a corroborated view. `differences.csv` subtracts the same mission and mark's stay control. `similar` flags two observed Halt stops with matching starting animation within 0.10 m. Outcomes remain in the main comparison regardless of this flag. `missions.csv` gives sampling gaps and time spent polling. Lighter runs omit instantaneous geometry and owner events. Empty cells are unknown.
