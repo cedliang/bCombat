@@ -725,6 +725,8 @@ bcombat_fnc_hop_start = {
 		["lastPlay", -1],
 		// What the soldier was doing, so that a new order given during the hop shows.
 		["preCmd", currentCommand _unit],
+		["ledCover", _onStart isNotEqualTo [] && { _unit == leader _unit }
+			&& { currentCommand _unit == "MOVE" } && { count formationMembers _unit >= 2 }],
 		["preDest", (expectedDestination _unit) param [0, []]],
 		["ownMoveDest", _ownMoveDest],
 		["arrive", _arrive],

@@ -382,6 +382,7 @@ bcombat_fnc_owner_on_command_changed = {
 
 	private _waiting = [];
 	private _named = objNull;
+	private _aloneHop = objNull;
 	{
 		if (local _x && { !isNil { _x getVariable "bcombat_cover_retry" } } && { !([_x] call bcombat_fnc_in_engine_attack) }) then {
 			_x setVariable ["bcombat_cover_retry", nil];
@@ -395,6 +396,17 @@ bcombat_fnc_owner_on_command_changed = {
 				if (_alignment isNotEqualTo []) then { _waiting pushBack [_x,_alignment]; };
 			};
 			if (_command == "MOVE") then {
+				// A personal Move can repeat the waypoint XY during an opening
+				// stride. Yield on separation unless our own peer explains it.
+				if ("inHop" in _cover && { (_cover getOrDefault ["routeGroup",grpNull]) == _grp }
+					&& { _x == leader _grp } && { currentCommand _x == "MOVE" }) then {
+					private _hop = _x getVariable "bcombat_hop";
+					if (!isNil "_hop" && { _hop getOrDefault ["ledCover",false] }
+						&& { !(_hop get "onEndRan") } && { count formationMembers _x == 1 }
+						&& { ((expectedDestination _x) param [1,""]) == "LEADER PLANNED" }) then {
+						_aloneHop = _x;
+					};
+				};
 				private _peer = _cover get "routePeer";
 				if (!isNil "_peer") then {
 					private _actor = [_x,_grp,_cover,_peer] call bcombat_fnc_cover_peer_move;
@@ -420,6 +432,9 @@ bcombat_fnc_owner_on_command_changed = {
 		_x params ["_actor","_alignment"];
 		if (_actor != _named) then { _alignment set [3,-2]; };
 	} forEach _waiting;
+	if (!isNull _aloneHop && { _aloneHop != _named }) then {
+		(_aloneHop getVariable "bcombat_hop") set ["detachedMove",true];
+	};
 };
 
 // True when bCombat's own order still stands: no busy command (HEAL, GET IN, ...) and, if the unit moves,
