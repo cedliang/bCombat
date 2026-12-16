@@ -8,6 +8,7 @@ sys.path.insert(0, str(HERE.parent))
 from records import expected_engine, parse_rpt_log, verify_engine
 
 BASE = "e98f9f6af9529748967afd24addce7d7419d985a"
+EXPECTED_PBO = "11c2aa2e07a97ce0d05c8f4e567b1acaf8f60a658caefb018ac568f403e35ec1"
 EXPECTED_CBA = "[3,20,0,261124]"
 EXPECTED_MOD = "1.26"
 EXPECTED_FSM = r"x\bcombat\addons\main\fsm\danger.fsm"
@@ -39,7 +40,7 @@ def read(path):
         meta.get("topic") != "contact_opportunities"
         or meta.get("baseline") != BASE
         or meta.get("expected_engine") != expected_engine()
-        or not meta.get("pbo")
+        or meta.get("pbo") != EXPECTED_PBO
     ):
         raise ValueError(f"{path}: unexpected metadata {meta}")
 
@@ -57,13 +58,16 @@ def read(path):
 
     bcr_lines = [line for line in lines if "[BCR] " in line]
     for line in bcr_lines:
-        if len(line) >= 1020:
-            raise ValueError(f"{path}: [BCR] line near/at 1023-byte diag_log truncation limit (len={len(line)})")
+        size = len(line.encode("utf-8"))
+        if size >= 1020:
+            raise ValueError(f"{path}: [BCR] line near/at 1023-byte diag_log truncation limit ({size} bytes)")
     rows = [json.loads(line.split("[BCR] ", 1)[1]) for line in bcr_lines]
     if len(rows) < 5:
         raise ValueError(f"{path}: too few [BCR] rows ({len(rows)})")
     if rows[0][0] != "setup" or rows[1][0] != "roster":
         raise ValueError(f"{path}: missing setup/roster header rows")
+    if rows[0][1:4] != [meta["scene"], meta["obs"], meta["cycle"]] or rows[0][6] != meta["hc"]:
+        raise ValueError(f"{path}: setup does not match header")
     if rows[-1] != ["end", meta["scene"]]:
         raise ValueError(f"{path}: missing end marker, saw {rows[-1]}")
     if rows[-2] != ["rows", len(rows) - 2]:
@@ -79,11 +83,10 @@ def read(path):
         ):
             raise ValueError(f"{path}: unexpected stock unit {unit}")
 
-    # Verify full-detail active and zero vanilla danger fallback calls on active units.
+    # Quiet server runs deliberately install no wrapper and report no counter.
     fallback_rows = [r for r in rows if r[0] == "fallback"]
-    if fallback_rows:
-        for fr in fallback_rows:
-            if fr[1] != 0 or fr[2] != 0:
-                raise ValueError(f"{path}: vanilla danger fallback ran {fr}")
+    quiet = meta["obs"] == "quiet" and not meta["hc"]
+    if fallback_rows != ([] if quiet else [["fallback", 0, 0]]):
+        raise ValueError(f"{path}: unexpected fallback evidence {fallback_rows}")
 
     return meta, rows

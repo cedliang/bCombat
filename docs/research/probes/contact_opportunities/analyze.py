@@ -122,9 +122,14 @@ def reassemble_obs(rows):
 
 
 def summarize_controlled(paths):
-    """Print complete stage-by-stage summary of controlled cases."""
+    """Print and return the stage-by-stage summary of controlled cases."""
+    missions = []
     for path in paths:
         meta, rows = read(path)
+        if meta["scene"] not in ("controlled", "controlled_lof"):
+            raise ValueError(f"{path}: expected a controlled mission")
+        cases = []
+        missions.append({"file": path.name, "scene": meta["scene"], "cycle": meta["cycle"], "cases": cases})
         print(f"\n=== CONTROLLED: {Path(path).name} (scene={meta['scene']}, base={meta['baseline'][:7]}, pbo={meta['pbo'][:12]}) ===")
         batches_by_case = defaultdict(list)
         for b in reassemble_batches(rows):
@@ -141,12 +146,17 @@ def summarize_controlled(paths):
             elif tag == "caseResult":
                 results.append(r)
 
+        if not results:
+            raise ValueError(f"{path}: no controlled results")
         hdr = f"{'Case':26s} | {'Batch':14s} | {'Selected':9s} | {'SyncTask':11s} | {'MidTask':11s} | {'Shots':5s} | {'Alert':5s} | {'Rev':3s} | {'Stage / Lost Alternative'}"
         print(hdr)
         print("-" * len(hdr))
         for res in results:
             _, cname, pre_c, sync_r, mid_r, end_r, post_c = res
             bs = batches_by_case.get(cname, [])
+            case = dict(case=cname, batch_count=len(bs), before=pre_c, sync=sync_r,
+                        mid=mid_r, end=end_r, after=post_c)
+            cases.append(case)
             if not bs:
                 print(f"{cname:26s} | NO BATCH RECORDED")
                 continue
@@ -193,12 +203,13 @@ def summarize_controlled(paths):
                 notes.append(f"execSub:{engs[0][5]}->{engs[0][6]}")
             elif sync_r[1] and mid_r[1] and sync_r[1] != mid_r[1]:
                 notes.append(f"execSub:{sync_r[1]}->{mid_r[1]}")
-            if stats_d[0] > 0 and tasks and not tasks[0][5]:
-                notes.append("statFireIncDespiteRefusal")
 
+            case.update(entries=entries, selected=sel, fates=fates, tasks=tasks,
+                        shots=shots, reveals=reveals, notes=notes)
             print(
                 f"{cname:26s} | {batch_desc:14s} | {sel_desc:9s} | {sync_task:11s} | {mid_task:11s} | {shots:5d} | {alert_val:5.1f} | {rev_cnt:3d} | {'; '.join(notes)}"
             )
+    return missions
 
 
 def build_visibility_windows(obs_rows):
@@ -283,10 +294,11 @@ def analyze_natural_mission(path):
     hits = [r for r in rows if r[0] == "hit"]
     kills = [r for r in rows if r[0] == "kill"]
     task_reqs = [r for r in rows if r[0] == "taskReq"]
-    fire_engages = [r for r in rows if r[0] == "fireEngage"]
     task_rels = [r for r in rows if r[0] == "taskRel"]
     summaries = [r for r in rows if r[0] == "summary"]
-    summary = summaries[0] if summaries else None
+    if len(summaries) != 1 or summaries[0][1:4] != [scene, obs_mode, cycle]:
+        raise ValueError(f"{path}: expected one matching natural mission summary")
+    summary = summaries[0]
 
     result = {
         "file": Path(path).name,
@@ -294,17 +306,17 @@ def analyze_natural_mission(path):
         "obs": obs_mode,
         "cycle": cycle,
         "elapsed": meta.get("seconds"),
-        "w_shots": summary[5][0] if summary else 0,
-        "w_hits": summary[5][1] if summary else 0,
-        "w_first_shot": summary[5][2] if summary else -1,
-        "w_first_hit": summary[5][3] if summary else -1,
-        "w_alive": summary[5][4] if summary else 0,
-        "e_shots": summary[6][0] if summary else 0,
-        "e_hits": summary[6][1] if summary else 0,
-        "e_first_shot": summary[6][2] if summary else -1,
-        "e_first_hit": summary[6][3] if summary else -1,
-        "e_alive": summary[6][4] if summary else 0,
-        "hits_by_pair": dict(summary[7]) if summary else {},
+        "w_shots": summary[5][0],
+        "w_hits": summary[5][1],
+        "w_first_shot": summary[5][2],
+        "w_first_hit": summary[5][3],
+        "w_alive": summary[5][4],
+        "e_shots": summary[6][0],
+        "e_hits": summary[6][1],
+        "e_first_shot": summary[6][2],
+        "e_first_hit": summary[6][3],
+        "e_alive": summary[6][4],
+        "hits_by_pair": dict(summary[7]),
     }
 
     if obs_mode == "quiet":
@@ -378,9 +390,8 @@ def analyze_natural_mission(path):
         geo_overlap_episodes.append(ep)
 
     # Index responses for checking whether a discarded contact received a response before its window closed.
-    # Responses include: (a) task_fire admitted/refreshed on eid, (b) fireEngage on eid,
-    # (c) shot fired while assignedTarget==eid or getAttackTarget==eid, (d) hit on eid,
-    # (e) observer sample showing assignedTarget==eid or getAttackTarget==eid or taskEnemy==eid.
+    # A subsequent admission, shot with matching assignment/attack target,
+    # hit, or matching target/task sample counts as a response.
     def first_response_in_window(uid, eid, t_after, t_close):
         cands = []
         # 1. Subsequent task_fire admitted/refreshed on eid
@@ -699,6 +710,7 @@ def summarize_natural(paths, show_traces=False):
                 print(json.dumps(tr))
         if not any_tr:
             print("(none)")
+    return missions
 
 
 def main():
@@ -710,19 +722,28 @@ def main():
     args = parser.parse_args()
 
     if args.mode == "controlled":
-        summarize_controlled(args.logs)
+        data = summarize_controlled(args.logs)
     elif args.mode == "natural":
-        summarize_natural(args.logs, show_traces=args.traces)
-        if args.json_out:
-            data = [analyze_natural_mission(p) for p in args.logs]
-            args.json_out.write_text(json.dumps(data, indent=2))
-    elif args.mode == "hc":
+        data = summarize_natural(args.logs, show_traces=args.traces)
+    else:
+        data = []
         for p in args.logs:
             meta, rows = read(p)
+            if meta["scene"] != "hc_overlap":
+                raise ValueError(f"{p}: expected an HC mission")
             print(f"\n=== HC VERIFY: {p.name} ===")
+            mission = {"file": p.name, "scene": meta["scene"], "cycle": meta["cycle"]}
             for r in rows:
                 if r[0] in ("hcReady", "hcOwned", "hcSummary", "fallback"):
                     print(" ", r)
+                    mission[r[0]] = r[1] if r[0] in ("hcReady", "hcOwned") else r[1:]
+            mission["batches"] = [r[1] for r in rows if r[0] == "hcBatch"]
+            if (not all(k in mission for k in ("hcReady", "hcOwned", "hcSummary"))
+                    or len(mission["batches"]) != mission["hcSummary"][4]):
+                raise ValueError(f"{p}: missing or inconsistent HC batch summary")
+            data.append(mission)
+    if args.json_out:
+        args.json_out.write_text(json.dumps(data, indent=2) + "\n")
 
 
 if __name__ == "__main__":
