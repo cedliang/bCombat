@@ -314,6 +314,10 @@
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "light"
     },
+    "80fd46dbc69758844dc2ed60e4e3ce326ccb70cdd59cbed5e1ab8e7a7f962ce1": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "progress"
+    },
     "88cc73fd6b5dae09340914b9b7b5548a52d49a5c1cf181c04726ecfe31c52ee5": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "signals"

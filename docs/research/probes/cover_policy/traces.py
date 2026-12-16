@@ -10,7 +10,8 @@ from audit import check, verified, HERE
 from read import of, one
 import run
 
-COLORS = ("#006957", "#b04a19", "#6253a0", "#176691", "#a52866", "#576821")
+COLORS = ("#006957", "#b04a19", "#6253a0", "#176691", "#a52866", "#576821",
+          "#573923", "#437d9b", "#74518c", "#9b591a", "#274537", "#9d313b")
 STYLE = """
 :root{color-scheme:light;--ink:#193731;--rule:#d3ded8;--muted:#526760;--cool:#006957;--paper:#f6f7f3}
 *{box-sizing:border-box}body{margin:0 auto;max-width:1320px;padding:28px;background:var(--paper);color:var(--ink);

@@ -72,7 +72,7 @@ PINS = {
     "Retain": "b9e5db20611dfab0bcebf57debe4295bcab4a9e8",
     "Through": "35a1d832254bb47a61b7746cf987c282b63b4e82",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light", "multiple", "runtime", "updates", "basis", "departing", "stride", "promotion", "running", "holdover"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light", "multiple", "runtime", "updates", "basis", "departing", "stride", "promotion", "running", "holdover", "progress"}
 
 
 def historical(name):
@@ -104,7 +104,7 @@ def wire(panel, mission):
         (dest / "return_watch.sqf").write_bytes(historical("return_watch.sqf"))
         for file in ("bench_policy.sqf", "policy_watch.sqf", "policy_field.sqf"):
             shutil.copyfile(HERE / file, dest / file)
-        if panel in {"streets", "field", "town", "march", "pressure", "updates", "basis", "departing", "stride", "promotion", "running"}:
+        if panel in {"streets", "field", "town", "march", "pressure", "updates", "basis", "departing", "stride", "promotion", "running", "progress"}:
             watch = dest / "policy_watch.sqf"
             text = watch.read_text()
             line = '{ diag_log format ["[POLICY] %1",[_name,_id,_index,_forEachIndex,_x]]; } forEach _events;'
@@ -117,6 +117,45 @@ def wire(panel, mission):
         script = dest / f"bench_{panel}.sqf"
         field = dest / "policy_field.sqf"
         text = field.read_text()
+        if panel == "progress":
+            roles = ",".join(['"edit"'] * 9)
+            cases = f'private _scenarios = [\n    ["following",99,9,[{roles}]]\n];\n'
+            source = source.replace("bcombat_debug_enable = true;","bcombat_debug_enable = false;")
+            trial = source[:start] + cases + source[stop:]
+            trial = trial.replace("private _stop = if (_live) then {35} else { [16,49] select _second };",
+                                  "private _stop = 12;")
+            trial = trial.replace("private _edit = if (_live) then {58} else { [36,70] select _second };",
+                                  "private _edit = 26;")
+            script.write_text(trial)
+            watch, opportunity = (HERE / "progress.sqf").read_text().split("// Opportunity\n")
+            left = text.index("private _size = switch")
+            right = text.index("private _opponent =",left)
+            text = text[:left] + """private _size = [2,6,12] select (_id mod 3);
+    private _base = [910+3100*(_id mod 3),880+3060*floor (_id/3),0];
+    private _offsets = [[0,0,0]];
+    for "_k" from 1 to (_size-1) do {
+        private _d = 5 * ceil (_k/2);
+        _offsets pushBack [[-_d,_d] select (_k mod 2),-_d,0];
+    };
+    """ + text[right:]
+            left = text.index("} forEach ([[0,0,0]")
+            right = text.index("_g setBehaviour",left)
+            text = text[:left] + "} forEach _offsets;\n    " + text[right:]
+            left = text.index("private _leaderWall =")
+            right = text.index("\n\t} forEach _teams;",left)
+            text = text[:left] + opportunity.strip() + text[right:]
+            before = text.index('if (_elapsed >= _edit && { !("from" in _st) })')
+            text = text[:before] + CHECKPOINT + text[before:]
+            for old, new in (('[0,510,0]', '[0,460,0]'),('[-400,110,0]','[-430,120,0]'),
+                             ('_base vectorAdd [-200,160,0]','_north vectorAdd [-190,-225,0]'),
+                             ('sleep 4;', 'sleep 3;'),('_man setUnitPos "UP";',''),
+                             ("call CR_watch;", "call CR_watch;\n"+watch),
+                             ("call CR_restore;","bcombat_fnc_cover_launch = CP_changeGate;\ncall CR_restore;"),
+                             ("_elapsed >= _edit + 20\n","_elapsed >= _edit + 62\n")):
+                if text.count(old) != 1:
+                    raise ValueError(old)
+                text = text.replace(old,new)
+            field.write_text(text)
         if panel in ("stride","running"):
             roles = '"steady","personal","personal","offset","team","refresh","matePrivate","mateOffset","edited"'
             cases = ("wholeLeg","openingLeg","nativeLeg")
@@ -416,7 +455,7 @@ call CR_restore;""")
 
 
 ALTIS = {"streets", "town"}
-ONE_SCENARIO = {"anchor", "pending", "refresh", "exchange", "returning", "later", "regroup", "rejoined", "signals", "light", "multiple", "runtime", "departing", "stride", "promotion", "running", "holdover"}
+ONE_SCENARIO = {"anchor", "pending", "refresh", "exchange", "returning", "later", "regroup", "rejoined", "signals", "light", "multiple", "runtime", "departing", "stride", "promotion", "running", "holdover", "progress"}
 
 
 def independent_servers(scenarios, repeat, jobs, boot_width=None, boot_seconds=0):

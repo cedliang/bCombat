@@ -19,6 +19,10 @@ def slices(r, s):
         yield "native-point" if r["point"] == "1" else "native-turn"
     if scene in ("synchronous", "walking"):
         yield "n" + r["n"]
+    if r["bench"] == "bench_progress":
+        yield "size-"+r["n"]
+        if r["gateChanged"]==s["gateChanged"]=="1":
+            yield "edited"
     if r["bench"] == "bench_multiple":
         if r["role"].endswith("Pair"):
             yield "two-cues"
@@ -206,7 +210,7 @@ def describe(table):
             turnActors pointActors turnCompleted pointCompleted pointToTurn turnToOld limitedGain
             oldGroup oldCarriers oldLeader oldReplay oldFlip oldSingle oldUntouched
             thirdStopped namedFollower otherNamed stillJoined lastOff leaderAway actingAlone mateShared thirdOK thirdScreen
-            running actualMatch sawClear suppliedOK filledLeg flew advanced ongoing watched passedProbe heardInFlight marked interrupted
+            gateChanged rejoinedByEnd running actualMatch sawClear suppliedOK filledLeg flew advanced ongoing watched passedProbe heardInFlight marked interrupted
             isolatedMove afterOrderAlone flightHold
             callbacks several emptied onIssue interventionOwners interventionNamed interventionPending interventionAlone
             followupNamed followupOwners followupPending followupAlone

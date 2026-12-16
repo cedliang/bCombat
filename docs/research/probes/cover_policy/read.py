@@ -430,6 +430,15 @@ def episode(key, r, team, tables):
               key, role, "different cues")
         check(all(len(of(q, "cue")) == len(of(q, "after")) == int(i in order) for i, q in enumerate(team)),
               key, role, "cue accounting")
+    progress = key["bench"]=="bench_progress"
+    if progress:
+        check(len(team)==(2,6,12)[key["trial"]%3],key,"progress roster")
+        check([len(of(member,"cue")) for member in team]==[1]+[0]*(len(team)-1),key,"individual cue")
+        changes = of(team[0],"atChange")
+        check(len(changes)==len(of(team[0],"atGate"))<=1,key,"one edit at most")
+        if changes:
+            new = changes[0][1][0]
+            check(math.dist(new[:2],[north[0]-190,north[1]-225])<.1,key,"wrong edit")
     objectives = [north]
     updates = key["bench"] == "bench_updates"
     if updates:
@@ -473,6 +482,8 @@ def episode(key, r, team, tables):
             pre_goal = None
         if updates:
             pre_goal = objectives[-1]
+        if progress and changes:
+            pre_goal = new
         if key["bench"] == "bench_anchor":
             pre_goal, _ = one(team[0], "anchorGoal")[1]
         if keep and (i == individual or not separate):
@@ -725,6 +736,11 @@ def episode(key, r, team, tables):
         if old:
             result.update(linked=u["linked"], priorApart=u["separated"], priorRejoin=u["rejoined"])
             check(int(r["clean"]) == result["clean"] and (not p or int(r["pSafe"]) == p["safe"]), key)
+    if progress:
+        check(interim and 11.9<=u["lullAt"]<13 and 25.9<=u["editAt"]<27 and u["endAfter"]>=87.9,
+              key,"clock")
+        result.update(gateChanged=int(bool(changes)),rejoinedByEnd=sum(
+            a["traveled20"]==0 and a["traveled"] for a in members))
     if key["bench"] == "bench_promotion":
         check(len(team) == 3 and key["scenario"] in ("inherit","untouched"), key, "promotion")
         check([len(of(q,"cue")) for q in team] == [1,int(key["scenario"]=="inherit"),int(role=="react")],
