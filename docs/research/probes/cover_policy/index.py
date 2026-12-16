@@ -110,14 +110,65 @@ def checks(d):
     return "".join(out) + "</table></div>"
 
 
+def qualification(d):
+    """Keep full attempts and focused repetitions separate for each exact revision."""
+    batches = {}
+    with (d / "tables/qualification.csv").open() as f:
+        for row in csv.DictReader(f):
+            if row["folder"].startswith("issue_"):
+                continue
+            key = row["arm"], row["folder"], row["label"]
+            batches.setdefault(key, []).append(row)
+    shown = []
+    for (arm, folder, label), rows in sorted(batches.items()):
+        suite = label == "suite"
+        repeated = len(rows) == 10 and any("test_hc_cover_launch" in r["passTests"] + r["fail"] for r in rows)
+        if not (suite or repeated):
+            continue
+        tests = sum(int(r["passed"]) + int(r["failures"]) + int(r["skips"]) for r in rows)
+        passed = sum(int(r["passed"]) for r in rows)
+        diagnostics = sum(int(r["scriptDiagnostics"]) for r in rows)
+        green = sum(int(r["healthy"]) for r in rows)
+        failed = sorted({name for r in rows for name in re.findall(r"\btest_\w+", r["fail"] + " " + r["skip"])})
+        colour = "more" if green == len(rows) else "bad"
+        where = Path("checks") / folder
+        logs = link(where / (label + ".log"), folder + "/" + label)
+        rpt = link(where / (label + ".rpt"), "RPT")
+        hc = str(sum(int(r["hc"]) for r in rows)) if suite else "—"
+        name = escape(arm or "Earlier check")
+        revision = rows[0]["build"][:9] or "unknown"
+        shown.append(f'<tr><td>{name} · <code>{revision}</code><br>{logs} · {rpt}</td>'
+                     f'<td>{rows[0]["shards"]}</td><td>{passed}/{tests}</td><td>{hc}</td><td>{diagnostics}</td>'
+                     f'<td class="{colour}">{green}/{len(rows)}</td><td>{escape(", ".join(failed))}</td></tr>')
+    return ('<p>Full suite attempts and uninstrumented sets of ten including the HC launch panel. '
+            'Locality is the separate test_hc_locality result on full suites. Each focused set has its own '
+            'assigned checks. Earlier failures still count. See the original logs for each assertion.</p>'
+            '<div class="scroll"><table><tr><th>Build and console</th><th>Shards</th><th>Tests passed</th>'
+            '<th>Locality</th><th>Script diagnostics</th><th>Clean runs</th><th>Failed or skipped</th></tr>'
+            + "".join(shown) + '</table></div><h3>All test and diagnostic files</h3>')
+
+
 def results(d, selected):
     # All displayed counts come directly from the same paired rows as
     # the downloadable contrasts, including the per-worker direction.
     fields = ("bench", "baseline", "comparison", "scenario", "subset", "metric")
     wanted = {tuple(keys) for _, _, entries in selected for _, *keys in entries}
     with (d / "tables/contrasts.csv").open() as f:
-        rows = {tuple(r[k] for k in fields): r for r in csv.DictReader(f)
-                if tuple(r[k] for k in fields) in wanted}
+        rows = {}
+        for row in csv.DictReader(f):
+            key = tuple(row[k] for k in fields)
+            if key in wanted:
+                rows[key] = row
+            # Present either orientation without changing the measured
+            # sides or duplicating a worker in the source table.
+            reverse = (key[0], key[2], key[1], *key[3:])
+            if reverse != key and reverse in wanted:
+                def invert(k):
+                    return str(-int(row[k])) if row[k] else ""
+                rows[reverse] = dict(row, baseline=key[2], comparison=key[1],
+                                     before=row["after"], after=row["before"],
+                                     gains=row["losses"], losses=row["gains"],
+                                     baseDelta=invert("headDelta"), headDelta=invert("baseDelta"))
     check(wanted == set(rows), "unknown result", wanted - set(rows))
     with (d / "tables/ledger.csv").open() as f:
         measured = [r for r in csv.DictReader(f) if r["area"] in ("runs", "prior/runs")]
@@ -321,6 +372,7 @@ td:first-child,td:nth-child(2){min-width:152px}.match td{padding:12px 9px}
         out.append('<div>' + link(path.relative_to(d), path.stem) + ' · ' + link(path.with_suffix(".json").relative_to(d), "JSON") + '</div>')
     out.append('</div></section><section id="checks"><h2>Builds, regressions and locality</h2>'
                '<p>Initial failing checks are preserved alongside later revisions. Use the report for the reason, exact build and final verification.</p>')
+    out.append(qualification(d))
     out.append(checks(d))
     out.append('''</section><section id="runs"><h2>Run finder</h2>
 <p>Arrows below show actual base and head order. Use the disclosure for the exact command and worker logs.
