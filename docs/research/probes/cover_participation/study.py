@@ -55,6 +55,8 @@ def overlays(panel, light):
             changes = [[t, stage] for t, stage in fine_design.agenda(panel)]
             files["lateral.sqf"] = (b"CP_agenda = " + json.dumps(changes).encode() +
                                     b";\n" + (HERE/"fine.sqf").read_bytes())
+        if panel in fine_design.READ:
+            files["lateral.sqf"] += (HERE/"opening.sqf").read_bytes()
         files["compare.sqf"] = b""
         if panel in PROBES:
             from shortlist import render

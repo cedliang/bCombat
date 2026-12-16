@@ -2,6 +2,12 @@
 CP_adjust = {
     params ["_id","_u","_plan","_back"];
     private _arm = _plan select 10;
+    if (_back && {(_arm=="nudge")!=(round (time-CP_zero) in [9,13])}) exitWith {};
+    if (!_back && {!isNil "CP_opening"}) then {
+        private _t = diag_tickTime;
+        private _record = [_u] call CP_opening;
+        CP_rows pushBack ["forecast",_id,time-CP_zero,_record,1000*(diag_tickTime-_t)];
+    };
     private _tag = _plan select 3;
     private _normal = ["amovpknlmstpsraswrfldnon","amovpercmstpsraswrfldnon"] select (_tag=="UP");
     private _actual = animationState _u;

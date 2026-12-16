@@ -90,7 +90,7 @@ CP_watch = {
         (CP_lanes select _id) params ["_u","_e","_wall","_base"];
         private _whatKind = ["other","primary"] select (_what == primaryWeapon _who);
         private _data = [];
-        if (!CP_light && { CP_pressure || { CP_case in ["offsetDuel","offsetBriefDuel","fineDuel"] } || { !_east } }) then {
+        if (!CP_light && { CP_pressure || { CP_case in ["offsetDuel","offsetBriefDuel","fineDuel","readDuel"] } || { !_east } }) then {
             _data = [_u,_e,_wall,_base] call CP_view;
         };
         CP_serial = CP_serial + 1;
@@ -105,7 +105,7 @@ CP_watch = {
         (_who getVariable "CP_trial") params ["_id","_east"];
         private _impact = ["impact",_id,time-CP_zero,_east,_proj getVariable ["CP_serial",-1],
             _from == ((CP_lanes select _id) select ([1,0] select _east))];
-        if ((CP_pressure || { CP_case in ["offsetDuel","offsetBriefDuel","fineDuel"] }) && { !CP_light } && { !_east }) then {
+        if ((CP_pressure || { CP_case in ["offsetDuel","offsetBriefDuel","fineDuel","readDuel"] }) && { !CP_light } && { !_east }) then {
             (CP_lanes select _id) params ["_u","_e","_wall","_base"];
             _impact pushBack ([_u,_e,_wall,_base] call CP_view);
         };

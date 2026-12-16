@@ -74,7 +74,7 @@ CP_wall = {
 // Compare an existing obstacle with an obstacle introduced after acquisition. Nobody may fire or move yet.
 // Hold the clock fixed even when a soldier never makes personal contact.
 sleep 3;
-if (!CP_pressure && { !(CP_case in ["settle","stay","existing","retained","offsetStock"]) }) then {
+if (!CP_pressure && { !(CP_case in ["settle","stay","existing","retained","offsetStock","readStock"]) }) then {
     { [group (_x select 0)] call bcombat_fnc_group_halt_state } forEach CP_lanes;
 };
 sleep 5;
