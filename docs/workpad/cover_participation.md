@@ -6,9 +6,9 @@
 
 ## Sequencing
 
-The maintainer deferred roadmap changes until `codex/cover_policy_research` finishes. Review its costs in lost or recovered cover, task interruptions and obedience alongside these participation results. Check which observations transfer to the resulting baseline. A soldier who stays voluntarily at a productive spot and one who cannot launch a needed move can look identical in the movement totals.
+The [joint review](cover_policy.md#separating-shelter-from-the-later-turn) found a large gain in ordinary route obedience with little evidence about activity during the hold. Measure participation in a subset of the live movement comparison. A soldier who stays voluntarily at a productive spot and one who cannot launch a needed move can look identical in the movement totals.
 
-My provisional order is to settle movement authority, apply the participation measures to the next comparisons, then test ordinary Halt against continuing at a useful position. For an existing hold, test the high kneel and its exit against continuing and ordinary peeking. Reassess J and additional points on the same object with those measures in place. Revisit the order during the combined review.
+Settle movement authority before testing ordinary Halt against continuing at a useful position. For an existing hold, test the high kneel and its exit against continuing and ordinary peeking. Reassess J and additional points on the same object with those measures in place.
 
 ## Before moving
 

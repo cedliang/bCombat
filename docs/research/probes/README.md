@@ -25,7 +25,7 @@ Use the linked instructions for the case, observation window, passes and rejecti
 The [current gameplay investigations](../README.md#current-gameplay-investigations) use separate entry points and gameplay revisions. Follow the pinned instructions for the experiment you want to replay.
 
 - [Maintenance decisions](maintenance_decisions/README.md), [cover movement under fire](cover_freeze/README.md) and [reachable cover](reachable_cover/README.md)
-- [Reactive cover, formation departures and edited orders](cover_policy/README.md)
+- [Cover return](cover_return/README.md), [reactive cover and edited orders](cover_policy/README.md) and [participation from cover](cover_participation/README.md)
 - [Movement authority](movement_authority/README.md), its [owner-side player and Zeus recorder](movement_authority/manual.md) and [uninterrupted ATTACK travel](attack_launch/README.md)
 - [Animation queues](animation_queue/README.md), [formation paths](formation_path/README.md) and [cover path handover](cover_path_handover/README.md)
 - [Same-batch competing contact opportunities](contact_opportunities/README.md)

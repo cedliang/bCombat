@@ -39,7 +39,7 @@ The main checkout retains both original four-file bundles and the analyzer repor
 
 ## What the return study changes
 
-**Integration review, 16 December 2026.** Recommend the complete [research delivery](https://github.com/cedliang/bCombat/blob/071b799f2e088afce23f58eb31532bb439a78ee7/docs/research/cover_return.md) at `071b799` from `cfe2799`. Its executable probes require a joint merge decision. No production change. Keep the exclusion experimental. The [replay guide](https://github.com/cedliang/bCombat/blob/071b799f2e088afce23f58eb31532bb439a78ee7/docs/research/probes/cover_return/README.md) distinguishes both mission versions. Local evidence starts at `tmp/cover_return_research/index.html` in the main checkout.
+**Integration review, 16 December 2026.** The [research delivery](../research/cover_return.md) at `071b799` from `cfe2799` landed in `254cfc2` with maintainer approval on 17 December. No production change. Keep the exclusion experimental. The [replay guide](../research/probes/cover_return/README.md) distinguishes both mission versions. Local evidence starts at `tmp/cover_return_research/index.html` in the main checkout.
 
 I verified the manifest and all 501 checksum entries. I rebuilt all four mounted builds, reproduced both mission digests and matched the contents of the 101 packed assignments. Regenerated tables, combined analyzer reviews, prior comparisons and paired path pages matched the archive byte for byte. Reparsed the recorded 70/70 suite including HC and all 202 measured worker logs with zero harness script diagnostics. The stock suite used merged gameplay. The overlay had no HC qualification. No new live run or human acceptance.
 
@@ -78,12 +78,14 @@ This is one deliberately loaded comparison. The 12 refusals include a new person
 
 ### Recommended policy comparison
 
+The [reactive cover study](../research/cover_policy.md) followed this brief. Use the [coordinator review](cover_policy.md) for the remaining choices and playtest builds.
+
 1. Keep player commands, positive evidence of a new order, locks, locality and changed mission restrictions hard. Do not increase cover scores to compensate for losses after admission. Compare each change separately with current gameplay, the release and same-build variation.
 2. Revisit the [short wait for pending followers](../plans/perceived_evidence/movement.md#a-separate-loss-between-acceptance-and-travel) on the current executor. Check whether it simply transfers the veto to the leader as the last follower leaves. Separately, for a changed waypoint match, test one fresh comparison after replanning if the situation still warrants it. Never restart a cancelled task or override a new order.
 3. Compare retaining the shared route when a follower goes to cover with a broader policy that favours the matching editable AI waypoint even while isolated. In both cases test the actual return, two completed detours, an initial refusal, first opportunity while apart, acting members, true solos and reattachment. Include a genuine intervening replacement. A blanket veto on ambiguous movement is a cost control. The [existing same-coordinate caveat](../../readme.md#for-mission-makers-and-server-admins) could widen to previously protected private orders. Measure those losses explicitly. Consider optional mission cooperation for strict obligations.
 4. For short trips, test whether a [standalone hop](../../tools/test_harness/bcombat_test.VR/tests/test_c3_hop_guards.sqf#L425) can keep the underlying order and provide a useful pause. G8 verifies settling and restoration only. Require an edited route, a private order and interruption controls. Preserve braking and stop on snap-back, lost orders or no useful protected interval. The [native detour panel](../research/movement_authority.md#interrupt-and-return) limits expectations for ordinary walks.
 
-**Diagnostic play now.** Repeat a familiar v1.26 mission on `e98f9f6` with defaults, then a two-member advance beside a wall, an edited route and a second turn. Watch the leader while the partner moves. Follow an already moving attacker separately. Capture the subject on the owner at debug levels 30 and 70 and use the [player and Zeus recorder](../research/probes/movement_authority/manual.md). Use `7bde7bf` only to isolate timing. Keep the [full checks](../plans/cover_launch_integrity.md#combined-human-checks) for acceptance.
+**Baseline play.** Repeat a familiar v1.26 mission on `e98f9f6` with defaults, then a two-member advance beside a wall, an edited route and a second turn. Watch the leader while the partner moves. Follow an already moving attacker separately. Capture the subject on the owner at debug levels 30 and 70 and use the [player and Zeus recorder](../research/probes/movement_authority/manual.md). Use `7bde7bf` only to isolate timing. Keep the [full checks](../plans/cover_launch_integrity.md#combined-human-checks) for acceptance.
 
 ## Checks to retain
 
