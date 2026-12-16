@@ -16,6 +16,51 @@ RESULT = re.compile(r'INFO route launch (\d+) (\w+) edit (-?\d+) first (\[.*?\])
 PHASE = re.compile(r'INFO group transfer (out|back) ([-.\d]+) s, within (\d+) s (true|false)')
 
 
+DUTY = re.compile(r'INFO paired duty (\d+) (\w+) member ([01]) gain (\S+) plan (\[.*?\]) roster (\[.*\])"$')
+ORDER_CASES = ("leader", "waiting", "earlier", "personal", "different", "route")
+
+
+def duties(root):
+    """Recheck the new regression's plans from the actual carrier for both soldiers."""
+    builds = {v: k for k, v in PINS.items()}
+    for path in sorted((root / "checks").glob("*/*.rpt")):
+        source = path.with_suffix(".log").read_text()
+        sha = re.search(r"^\+ git rev-parse HEAD\n([a-f0-9]{40})$", source, re.M)
+        repeat, shard = 1, 1
+        results = defaultdict(dict)
+        for line in path.read_text().splitlines():
+            part = HEADER.match(line)
+            if part:
+                repeat, shard = int(part[1] or 1), int(part[3])
+            if "INFO paired duty " not in line:
+                continue
+            m = DUTY.search(line)
+            check(m, path, line)
+            machine, case, member, gain, plan, roster = m.groups()
+            group = results[repeat, shard, int(machine)]
+            key = case, int(member)
+            check(key not in group and case in ORDER_CASES, path, key)
+            group[key] = float(gain), json.loads(plan.replace('""','"')), json.loads(roster.replace('""','"'))
+        for (rep, worker, machine), trials in sorted(results.items()):
+            check(len(trials) == 2 * len(ORDER_CASES), path, rep, worker, "incomplete duty record")
+            for (case, member), (gain, plan, roster) in trials.items():
+                private = case in ("personal", "different")
+                expected_carrier = member if private else 0
+                turn = case == "route" or (private and member == 1)
+                x = 920 + 1150 * ORDER_CASES.index(case)
+                goal = [x - 380, 6710] if turn else [x + (150 if case == "different" else 0), 7100]
+                command, first, second = roster[member]
+                check(roster == trials[case, 1 - member][2], path, rep, worker, case, "different rosters")
+                actual = trials[case, first][1] if first in (0, 1) else []
+                on_plan = (first == second == expected_carrier and roster[first][0] == "MOVE"
+                           and actual[1] == "LEADER PLANNED" and math.dist(actual[0][:2], goal) < .15)
+                yield dict(folder=path.parent.name, label=path.stem, arm=builds.get(sha[1], "") if sha else "",
+                           repeat=rep, worker=worker, machine=machine, case=case, member=member,
+                           duty="turn" if turn else "individual" if private else "team", goal=goal, gain=gain,
+                           command=command, parents=[first, second], expectedCarrier=expected_carrier,
+                           plan=plan, carrierPlan=actual, onPlan=int(on_plan), traveled=int(on_plan and gain > 10))
+
+
 def group_changes(root):
     path = root / "checks/membership/first.rpt"
     records = []
@@ -111,6 +156,10 @@ if __name__ == "__main__":
     p.add_argument("tables", type=Path)
     args = p.parse_args()
     observations, times = cases(args.root)
+    records = list(duties(args.root))
+    if records:
+        dump(args.tables / "duties.csv", records)
+        print(len(records), "original soldiers in paired order regressions")
     dump(args.tables / "group_events.csv", group_changes(args.root))
     dump(args.tables / "lanes.csv", observations)
     dump(args.tables / "handover.csv", times)
