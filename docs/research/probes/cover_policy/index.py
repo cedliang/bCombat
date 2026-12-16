@@ -141,7 +141,7 @@ def qualification(d):
             batches.setdefault(key, []).append(row)
     shown = []
     for (arm, folder, label), rows in sorted(batches.items()):
-        suite = label == "suite"
+        suite = label == "suite" or (label == "reverse" and folder in ("combined_sides","reference_sides"))
         repeated = len(rows) == 10 and any("test_hc_cover_launch" in r["passTests"] + r["fail"] for r in rows)
         if not (suite or repeated):
             continue
@@ -367,9 +367,12 @@ def elapsed(d, selections):
 def overview(d):
     with (d / "tables/cohort.csv").open() as f:
         data = [r for r in csv.DictReader(f) if r["arm"] == "direct"]
+    names = sorted({row["build"] for row in data})
+    missions = 4 * (len(names) - 1)
     lines = ['<section id="matrix"><h2>Equal numbers of missions per build</h2>'
-             '<p>Every build faced the other four in each order. Two worker pairs per order. Each row '
-             'covers 16 server missions, including soldiers who never chose cover. These five builds share '
+             '<p><a href="workers.html">Compare two builds by mission, with controls and paths →</a></p>'
+             '<p>Every build faced all the others in each order. Two worker pairs per order. Each row '
+             f'covers {missions} server missions, including soldiers who never chose cover. These builds share '
              'the same comparison design. Same-build controls and later experiments are separate.</p>'
              '<p>Pair success requires an approached screen by each member and the later group order. '
              'The supplied three-cue exercise requires success on the three first choices and correct '
@@ -386,13 +389,13 @@ def overview(d):
         ("walking", "3", "Three independent cues with hops disabled"),
     ):
         rows = [r for r in data if r["scenario"]==scenario and r["cues"]==cues]
-        check(len(rows)==5 and all(int(r["missions"])==16 for r in rows), title, "matrix")
+        check(len(rows)==len(names) and all(int(r["missions"])==missions for r in rows), title, "matrix")
         joint = all(r["joint"] for r in rows)
         caption = ("Three + duty" if cues == "3" else "Pair + duty") if joint else "Screen + duty"
         lines.append(f'<details{" open" if scenario == "encounter" else ""}><summary>{title}</summary>'
                      f'<div class="scroll"><table><tr><th>Build</th><th>Leader</th><th>Others</th><th>{caption}</th>'
                      '<th>Group order</th><th>Old goal</th><th>Exposed</th><th>Blind hold</th></tr>')
-        for name in ("A", "B", "CEH", "Guarded", "Combined"):
+        for name in names:
             row, = [r for r in rows if r["build"]==name]
             ratio = lambda k,n: f'{row[k]} / {row[n]}'
             cells = [name,ratio("leadersScreen","leaders"),ratio("followersScreen","followers"),
@@ -559,7 +562,7 @@ td:first-child,td:nth-child(2){min-width:152px}.match td{padding:12px 9px}
 .match .minor{overflow-wrap:anywhere}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
 .match:nth-child(odd){background:#edf1ed}summary{overflow-wrap:anywhere}</style>
 <div class="tag">bCombat · Dedicated server · Arma 3 2.22</div>
-<nav><a href="#play">Playtest</a><a href="#matrix">Five builds</a><a href="#repeat">Live repeats</a><a href="#live">Live contact</a><a href="#results">Matched results</a><a href="#time">Delay</a><a href="#cost">Runtime</a><a href="#launch">17 challenges</a><a href="orders.html">Missed orders</a><a href="#examples">Trace guide</a><a href="#tables">Data</a><a href="#reviews">Analyzer</a>
+<nav><a href="#play">Playtest</a><a href="#matrix">Builds</a><a href="workers.html">Compare missions</a><a href="#repeat">Live repeats</a><a href="#live">Live contact</a><a href="#results">Matched results</a><a href="#time">Delay</a><a href="#cost">Runtime</a><a href="#launch">17 challenges</a><a href="orders.html">Missed orders</a><a href="#examples">Trace guide</a><a href="#tables">Data</a><a href="#reviews">Analyzer</a>
 <a href="#checks">Checks</a><a href="#runs">Run finder</a></nav>
 <header><h1>Cover during an editable MOVE</h1>''',
            f'<p class="lead">{escape(items["summary"])}</p>',

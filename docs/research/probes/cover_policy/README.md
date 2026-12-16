@@ -36,6 +36,7 @@ python3 -B "$P/ledger.py" "$D" "$T/tables"
 python3 -B "$P/encounters.py" "$T/tables"
 python3 -B "$P/cohort.py" "$T/tables"
 python3 -B "$P/misses.py" "$T/tables" "$T/orders.html"
+python3 -B "$P/workers.py" "$T/tables/contact_missions.csv" "$T/workers.html"
 python3 -B "$P/exports.py" "$D" "$T/collections"
 python3 -B "$P/qualification.py" "$D" "$T/tables" --require F play_fast --require Pair pair_checked --require Turn2 turn_order --require Guarded guarded --retest Combined combined combined_sides reverse
 python3 -B "$P/lanes.py" "$D" "$T/tables"
@@ -48,6 +49,8 @@ The `--retest` argument identifies an explicit full, default-shard rerun on the 
 [rehearsals.py](rehearsals.py) checks the separate diagnostics, membership probes, transfer exercises and scene rehearsals. It prepares the original fixtures from their recorded commits in a temporary local clone, including earlier scripts with failed observations. It compares the addon, server configuration and entire mission tree. No Docker service or network access is needed for this step.
 
 [ledger.py](ledger.py) checks every new command against its launcher's source commit, then joins the worker budget, wall time and sampled load. [index.py](index.py) uses the hand-selected examples in `guide.json`, the ledger, analysis and logs to generate the local navigation page. Rebuild it with `python3 -B "$P/index.py" "$D" "$T/index.html"`. Compare its bytes with the original. Open the original in place so its links work. [seal.py](seal.py) checks the complete file inventory, links, analysis coverage and several independent totals. Omit `--create` on delivered archives. The shipment deliberately keeps the original run directories alongside the smaller benchmark exports.
+
+[workers.py](workers.py) generates `workers.html` with [local controls](workers.js) and links to every lane of the direct and same-build missions. Select the scene, builds and outcome. Each direct comparison has four worker pairs. The two same-build pairs for each side are separate. Direction counts compare raw counts, or the mean per actor for durations and distances. Where denominators differ, inspect the opportunities on each side. Participation measures are meaningful only with a live opponent. The path links use zero-based lane numbers.
 
 [misses.py](misses.py) builds `orders.html` from the complete scored population with actor journals. Filter by the missed build, comparison build, duty, final observation and the other side's result. Click the run label to open the exact paired lane. A different result in the same assignment does not establish causation. This view keeps static benchmarks and unscored pilots separate.
 

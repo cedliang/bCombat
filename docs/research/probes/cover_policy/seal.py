@@ -34,7 +34,7 @@ class Links(HTMLParser):
 
 def navigation(root, reserve=False):
     pages = {}
-    for file in [root / "index.html", root / "orders.html", *sorted((root / "paths").glob("*.html"))]:
+    for file in [root / "index.html", root / "orders.html", root / "workers.html", *sorted((root / "paths").glob("*.html"))]:
         reader = Links()
         reader.feed(file.read_text())
         reader.close()
