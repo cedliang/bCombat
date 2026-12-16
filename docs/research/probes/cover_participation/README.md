@@ -111,7 +111,7 @@ d="$a/displacement"
 (cd "$d" && sha256sum --check --quiet SHA256SUMS)
 CP_ARCHIVE="$a" python3 -B "$p/test_offsets.py" -v
 python3 -B "$p/offset_read.py" "$scratch/displacement" --archive "$d"
-git diff --no-index --exit-code "$d/results" "$scratch/displacement"
+(cd "$scratch/displacement" && sha256sum --check "$d/verification/result-hashes.log")
 ```
 
 The [reader](offset_read.py) validates the complete measured schedule against the two Git pins and generates [three illustrated sequences](offset_view.py) in `positions.html`. For a **new** run at a clean fixture pin, keep the output separate. Select the panel and repeats from this table. Each arm appears once per site type per mission. Repetitions are the independent units.
