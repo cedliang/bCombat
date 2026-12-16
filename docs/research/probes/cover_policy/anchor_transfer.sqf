@@ -1,4 +1,7 @@
 ["holding"] call _status;
+diag_log format ["[BCOMBAT_TEST] INFO empty anchor %1",
+	[grpNull == grpNull,grpNull isEqualTo grpNull,isNull grpNull,
+	([_control,"anchorMove",[]] call bcombat_fnc_cover_field) isEqualTo []]];
 private _personalOrder = CP_PERSONAL;
 {
 	private _goal = _goals select _forEachIndex;

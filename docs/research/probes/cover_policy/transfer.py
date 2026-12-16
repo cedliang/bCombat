@@ -62,9 +62,9 @@ def after_change(script, personal):
         '[_lastPeer,_hasPeer,"last local peer evidence"]': '''diag_log format ["[BCOMBAT_TEST] INFO last local anchor %1", _lastAnchor];
 [_lastAnchor,"observed assignment still active at transfer"] call BCT_assertTrue;
 [_lastPeer,false,"the original peer was withdrawn"]''',
-        '|| { ([_x,"routePeer",[]]': '''|| { ([_x,"anchorMove",grpNull] call bcombat_fnc_cover_field) != grpNull }
+        '|| { ([_x,"routePeer",[]]': '''|| { ([_x,"anchorMove",[]] call bcombat_fnc_cover_field) isNotEqualTo [] }
 			|| { ([_x,"routePeer",[]]''',
-        '&& { ([_x,"routePeer",[]]': '''&& { ([_x,"anchorMove",grpNull] call bcombat_fnc_cover_field) == grpNull }
+        '&& { ([_x,"routePeer",[]]': '''&& { ([_x,"anchorMove",[]] call bcombat_fnc_cover_field) isEqualTo [] }
 				&& { ([_x,"routePeer",[]]''',
         '[[_pairs],{\n\tparams ["_teams"];': '''[[_pairs,_goals,_personalOrder],{
 	params ["_teams","_prior","_split"];''',
