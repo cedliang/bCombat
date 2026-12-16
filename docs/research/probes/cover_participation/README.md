@@ -135,3 +135,41 @@ Use the delivery branch for offline analysis. `--runs` accepts new mission folde
 - Use `catalog.csv` to locate a raw mission. Join `orders.csv`, `pulses.csv`, `windows.csv`, `shots.csv` and `incoming.csv` by run and actor ID. Each pulse row is one assigned cycle. `issued` and `reversed` describe commands. `adjusted` and `restored` are first matching polls before the next boundary. Blank means unobserved. A return can be vetoed even after an observed entry. `orders.csv` keeps the actual starting position at 12 s, time to gain 3 m, visit within 1.5 m, adjusted travel and final state. Times to progress are relative to the new order.
 - In `windows.csv`, select one phase at a time. `trial` ends at the earlier of order and removal. `last` covers its last ten seconds. `first`, `second` and `third` follow the common four-second clock. The intervals after these continue to the next prompt or removal. `short` isolates the first second in the timing panels. `opposed` includes the two seconds before the first prompt. The recorded change times set phase boundaries. `weakStill` counts stationary time with under two points screened by this obstacle. `stillOpen` requires none screened by anything.
 - `means.csv` averages assignments including vetoes. For counts of individuals use sums of the binary columns in `windows.csv`. For example, `fullUse` means any linked response with three torso points screened. `shelteredHits` counts those events and `strictHits` also requires a corroborated view. `differences.csv` subtracts the same mission and mark's stay control. `similar` flags two observed Halt stops with matching starting animation within 0.10 m. Outcomes remain in the main comparison regardless of this flag. `missions.csv` gives sampling gaps and time spent polling. Lighter runs omit instantaneous geometry and owner events. Empty cells are unknown.
+
+## Posture and recognition during a hold
+
+This follow-up has its own `fine/INDEX.md`, `fine/SHA256SUMS` and results. Reuse the variables from [Read the archive](#read-the-archive). Use the delivery branch for replay and its history to regenerate the mission overlays.
+
+```sh
+f="$a/fine"
+(cd "$f" && sha256sum --check --quiet SHA256SUMS)
+CP_ARCHIVE="$a" python3 -B "$p/test_fine.py" -v
+python3 -B "$p/fine_read.py" "$scratch/fine" --archive "$f"
+(cd "$scratch/fine" && sha256sum --check "$f/verification/result-hashes.log")
+```
+
+| Folder | Fixture | Missions |
+| --- | --- | --- |
+| neutral | `4f3a96f` | finePose, fineAfter 8 each. leanPose, fineRepeat, fineMove, fineLock 4 each |
+| wall | `28d8247` | fineWall, fineDuel, fineStand, fineAuto 8 each. fineDuck 4 and fineWall light 4 |
+| recognition | `b0f58f0` | readSide, readEarly, readChanged, readDuel, readCross, readHeight, readAuto and readStock 8 each |
+| challenge | `48c23e6` | readLost and fineReturn 8 each |
+
+For an independent observation use the [same launcher](study.py) at the relevant clean fixture revision with the existing seeded server. Return to the delivery branch to read it. Keep it outside the recorded archive.
+
+```sh
+out=$(mktemp -d)
+python3 -B "$p/study.py" "$out/runs" readHeight --repeat 8 -j 4
+python3 -B "$p/fine_read.py" "$out/read" --runs "$out/runs"
+```
+
+The [stationary mission](pose.sqf) samples every simulation frame. In `neutral.csv` use the pose and returned offsets relative to the same actor before the first request. The lean input tests have no configured target animation. Judge the lean factor and eye displacement during the stationary offer. The movement test starts after a second entry except in fineAfter. Use the terminal `after` distance for accumulated stationary displacement only in fineRepeat.
+
+[Fixed mission treatments](fine_design.py) compare one real hold at a time. `up` raises the present posture by one fine increment, `down` lowers it. `rise` requests standing from kneeling and `lower` requests prone. `edge` holds a lateral adjustment until 22 s. `nudge` offers the opposite action after one second. `late` offers a single fine return at 27 s. `stay` and `repeat` get no command. Normal reactions, including existing initiative, continue in every arm. A control can move, stand or respond on its own. A scripted treatment supplies no permission for production use.
+
+[The reader](fine_read.py) produces `holds.html`, five [illustrated comparisons](fine_view.py) with an aligned time marker. Join tables by run and actor ID. Use `catalog.csv` for raw paths and pins, `missions.csv` for the observation load and maximum gap and `pilots.csv` for the eight excluded calibrations. Pilot `22c672a0ff42-1` failed strict decimal agreement. Its recorded error is expected only on that pilot file. The corrected integer-centimetre sweep is `76121cac87f9-2`. Two perception pilots used a draft overlay. Their saved inputs document what ran. The archive validator checks measured membership, digests, assignments, script errors and engine. It does not execute archived SQF.
+
+- In `subjects.csv` distinguish being assigned the action, actual entry, the opposite command, actual return and later movement. `idleLater` gives the first subsequent half-second observed at rest with the held pose and STOP claim but no task, relative to a busy return. It does not check every permission or retry that return.
+- Select a single phase in `windows.csv` or `means.csv`. The common active interval begins at 8 or 12 s and ends at 22 s. `settled` skips its first two seconds. `after` is 22–32 s including the late return if assigned. `last` is 27–32 s. The treatment spans both intervals in some cases. The trial starts at the first offer and ends at contact removal. Means are seconds or distances. Responses and events are totals. `pairs.csv` subtracts the matching mission and site's active stay result. The similar flag requires observed holds, identical animation and starting distance within 10 cm. This is descriptive. `shots.csv` and `incoming.csv` preserve event detail.
+- [Opening estimates](opening.sqf) run before commands in the read panels. Each actor has five rows in `forecasts.csv`. Filter to `observed=1` for the assigned action, including vetoes. `sent` distinguishes actual issuance. Unassigned outcomes are blank. `clear` requires VIEW over 0.5. `forecast` adds three local torso obstructions. `extra` also requires VIEW over 0.5 from 10 cm lower. `here` describes the current pose. `ordinary` is the existing perceived stance estimate. `observerError` is reconstructed offline at the first subsequent poll, never fed into a prediction. `precise` uses the existing precision predicate on personal sight age and error. `fresh` uses the one-second personal sight check.
+- In `confusion.csv`, choose one panel, site (or all), arm, population, criterion and outcome. Positive outcomes are at least two seconds of joint observation, any three-point linked response, both within the same window, or a response with at least two screened points. `both` does not require sight at the event. For that use `strictHits` in the windows. Unknowns and successes among unknowns remain separate. These estimates cannot establish outcomes of choices the soldier was never assigned.

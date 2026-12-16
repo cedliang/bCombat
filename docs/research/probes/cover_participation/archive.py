@@ -62,7 +62,7 @@ def regenerate(pin, counts):
     return {(k,i):v for k,i,*v in json.loads(data)}
 
 
-def batches(source, folder):
+def batches(source, folder, pilot_errors=None):
     for batch in sorted((source/folder).iterdir()):
         plan = json.loads((batch/"plan.json").read_text())
         index = json.loads((batch/"index.json").read_text())
@@ -73,7 +73,8 @@ def batches(source, folder):
             log = batch/filename
             with log.open() as stream:
                 meta = json.loads(stream.readline())
-            require(not error and checksum==sha256(log.read_bytes()).hexdigest(),f"index {log}")
+            known = (pilot_errors or {}).get(filename,"") if folder=="pilots" else ""
+            require(error==known and checksum==sha256(log.read_bytes()).hexdigest(),f"index {log}")
             require(all(meta.get(k)==v for k,v in item.items()),"plan changed")
             _,panel,seconds,i,_,light,*rest = item["params"]
             lanes = rest[0] if rest else []
@@ -88,7 +89,7 @@ def batches(source, folder):
                              peakWorkers=max(s[2] for s in samples))
 
 
-def inventory(source, out, series=SERIES):
+def inventory(source, out, series=SERIES, pilot_errors=None):
     check_sources()
     cfg = harness.artifacts.file_digest(harness.SERVER_CFG_PATH)
     src = harness.artifacts.tree_digest(harness.MISSION_SRC_DIR)
@@ -116,7 +117,11 @@ def inventory(source, out, series=SERIES):
     require(pbo=="11c2aa2e07a97ce0d05c8f4e567b1acaf8f60a658caefb018ac568f403e35ec1","unexpected PBO")
     print(len(cover),"current missions, reproduced overlays and assignments.",engine,mod,pbo,image,flush=True)
     write(out,"catalog",cover)
-    write(out,"pilots",[r for _,r in batches(source,"pilots")])
+    pilots = [r for _,r in batches(source,"pilots",pilot_errors)]
+    if pilot_errors:
+        for r in pilots:
+            r["excludedError"] = pilot_errors.get(Path(r["path"]).name,"")
+    write(out,"pilots",pilots)
 
 
 def main():
