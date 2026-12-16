@@ -19,6 +19,7 @@ from panels import PANELS, PROBES, schedule
 import pose_design
 import offset_design
 import fine_design
+import decision_design
 
 BASE = "e98f9f6af9529748967afd24addce7d7419d985a"
 
@@ -57,6 +58,8 @@ def overlays(panel, light):
                                     b";\n" + (HERE/"fine.sqf").read_bytes())
         if panel in fine_design.READ:
             files["lateral.sqf"] += (HERE/"opening.sqf").read_bytes()
+        if panel in decision_design.CASES:
+            decision_design.install(files,panel)
         files["compare.sqf"] = b""
         if panel in PROBES:
             from shortlist import render

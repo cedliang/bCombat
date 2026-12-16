@@ -2,6 +2,7 @@
 import pose_design
 import offset_design
 import fine_design
+import decision_design
 
 CONCRETE = "Land_CncWall4_F"
 BUNKER = "Land_BagBunker_Small_F"
@@ -15,6 +16,7 @@ PROBES = ("pricing","profile","select","posture","negative","angle","sand","natu
 PANELS.update(pricing=8,profile=8,select=22,posture=22,negative=22,angle=8,sand=8)
 PANELS.update(natural=22,cost=22)
 PANELS.update(pose_design.PANELS)
+PANELS.update(dict.fromkeys(decision_design.CASES,56))
 PANELS.update(dict.fromkeys(offset_design.CASES, 72))
 PANELS.update(dict.fromkeys(fine_design.CASES,56))
 PANELS["offsetOrder"] = 56
@@ -48,7 +50,9 @@ def schedule(panel, rotation):
         return pose_design.actors(panel,rotation)
     if panel=="survey":
         return []
-    if panel in fine_design.CASES:
+    if panel in decision_design.CASES:
+        rows = decision_design.layout(panel, lane, CONCRETE, HESCO)
+    elif panel in fine_design.CASES:
         rows = fine_design.layout(panel, lane, CONCRETE, HESCO)
     elif panel in offset_design.CASES:
         rows = offset_design.layout(panel, lane, CONCRETE, HESCO)
