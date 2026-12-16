@@ -270,6 +270,12 @@ bcombat_fnc_cover_note_return = {
 
 	// No movement claim, command, reservation or change to either cooldown.
 	private _recent = [_group, _mate, _point select [0,2], currentWaypoint _group, time + 10, diag_frameNo];
+	// The JOIN can clear on the next simulation update, many rendered
+	// frames later on a fast server. Remember only its own residual plan.
+	private _join = expectedDestination _unit;
+	if ((_join param [1,""]) == "DoNotPlan" && { ((_join select 0) select [0,2]) isNotEqualTo [0,0] }) then {
+		_recent append [time + 0.12, (_join select 0) select [0,2]];
+	};
 	private _record = [_unit] call bcombat_fnc_owner_record;
 	(_record get "cover") set ["recentRoute",_recent];
 	[_group,true] call bcombat_fnc_owner_watch_group;
@@ -470,12 +476,19 @@ bcombat_fnc_owner_on_command_changed = {
 		if (!isNil "_record" && { local _x } && { alive _x }) then {
 			private _cover = _record get "cover";
 			if ("recentRoute" in _cover) then {
-				// Our JOIN can clear on the next frame. Never discount
-				// even the first group MOVE as a product of our own return.
+				// Allow one matching clear of our JOIN. Even the very
+				// first MOVE must still withdraw the observation.
+				private _recent = _cover get "recentRoute";
 				private _now = currentCommand _x;
-				if (_command == "MOVE" || { _now != "MOVE" && {
-					!(_now in ["JOIN",""]) || { diag_frameNo > ((_cover get "recentRoute") select 5) + 1 }
-				} }) then {
+				private _initial = _now in ["JOIN",""] && { diag_frameNo <= (_recent select 5) + 1 };
+				if (_command == "NO CMD" && { _now == "" } && { count _recent > 6 }) then {
+					private _plan = expectedDestination _x;
+					_initial = _initial || { time <= (_recent select 6)
+						&& { (_plan param [1,""]) == "DoNotPlan" }
+						&& { (_plan select 0) distance2D (_recent select 7) < 0.1 } };
+					_recent resize 6;
+				};
+				if (_command == "MOVE" || { _now != "MOVE" && { !_initial } }) then {
 					_cover deleteAt "recentRoute";
 					[_x,_record] call bcombat_fnc_owner_compact;
 				};
