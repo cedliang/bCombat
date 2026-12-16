@@ -120,6 +120,7 @@ bcombat_fnc_task_clear = {
 
 	private _task = _unit getVariable "bcombat_task";
 	_unit setVariable ["bcombat_task", nil];
+	_unit setVariable ["bcombat_cover_replan", nil];
 
 	if (bcombat_debug_enable && { 6 in bcombat_debug_levels }) then {
 		private _taskLog = "<nil>";
@@ -314,8 +315,10 @@ bcombat_fnc_task_set = {
 		};
 		// Pending [absolute deadline] becomes [] on first issue. Raw, halt and
 		// voluntary walks start with -1 and incur no reactive commitment.
+		// Slot 8 is the opening observation, slot 9 the command watch
+		// only on a renewed comparison. Both expire with the pending start.
 		_args = [_cover, _args param [1, objNull], _args param [2, "direct"], _args param [3, -1],
-			_order, _fromStop, _alignment, [_args param [4, -1, [0]]]];
+			_order, _fromStop, _alignment, [_args param [4, -1, [0]]], _args param [5, []]];
 		private _coverPos = _cover select 0;
 		[_unit, _coverPos, _args select 2, _args select 3, _fromStop] call bcombat_fnc_cover_begin;
 		private _meta = _cover param [3, createHashMap];
@@ -343,6 +346,7 @@ bcombat_fnc_task_set = {
 	private _handle = [_unit, _task, _priority, _args] spawn _runCode;
 	_unit setVariable ["bcombat_task", [_handle, _task, _priority, _args]];
 	_unit setVariable ["bcombat_cover_retry", nil];
+	_unit setVariable ["bcombat_cover_replan", nil];
 
 	if (bcombat_debug_enable && { 6 in bcombat_debug_levels }) then {
 		private _msg = format ["bcombat_fnc_task_set() - unit=%1, task=%2, priority=%3, args=%4, handle=%5", _unit, _task, _priority, _args, _handle];
@@ -1563,6 +1567,7 @@ bcombat_fnc_cover_launch = {
 	if (!local _unit || { isNil "_live" } || { (_live select 0) isNotEqualTo _taskHandle }) exitWith { false };
 	private _pending = (_live select 3) select 7;
 	if (_pending isEqualTo []) exitWith { false };
+	private _renewed = (_live select 3) param [9, []];
 	_args params ["_cover", "_threat", "_trigger", "", "_order", "_fromStop", "_atAdmission"];
 	private _pos = _cover select 0;
 	private _contact = _trigger == "contact";
@@ -1581,6 +1586,16 @@ bcombat_fnc_cover_launch = {
 		case (_cmd == "STOP" && { !_ownsStop });
 		case (_ownsStop && { _cmd == "MOVE" });
 		case (!([_unit, _order] call bcombat_fnc_order_intact)): { "new order before launch" };
+		case (_renewed isNotEqualTo [] && {
+			!((_unit getVariable ["bcombat_cover_replan", []]) isEqualRef _renewed)
+				|| { !([_unit, _renewed, _waypoint] call bcombat_fnc_cover_replan_valid) }
+		}): { "reconsideration expired" };
+		case (_renewed isNotEqualTo [] && { _checkMove } && {
+			private _asl = AGLToASL _pos;
+			private _others = ([group _unit] call bcombat_fnc_cover_blacklist_purge) select { (_x param [2,objNull]) != _unit };
+			[group _unit, _asl, _others] call bcombat_fnc_cover_is_reserved
+				|| { [_asl, _unit] call bcombat_fnc_cover_is_occupied }
+		}): { "destination unavailable" };
 		case (!([_unit, _pos, _waypoint] call bcombat_fnc_can_move_to_cover)): { "cannot move to cover" };
 		case ([_unit] call bcombat_fnc_is_player_led && { _cmd != "STOP" } && { !([_unit] call bcombat_fnc_player_order_free) }): { "player orders" };
 		case (_contact && { !([_unit] call bcombat_fnc_in_formation)
@@ -1612,11 +1627,17 @@ bcombat_fnc_cover_launch = {
 			[_unit, "move"] call bcombat_fnc_owner_release;
 		};
 		[_unit, AGLToASL _pos] call bcombat_fnc_cover_blacklist_release;
+		if (_renewed isNotEqualTo []) then { _unit setVariable ["bcombat_cover_replan", nil]; };
 		// No walk to stop or rejoin. An older hold still in force follows its ordinary maintenance rules.
 		[_unit, _taskHandle, true, false] call bcombat_fnc_task_self_clear;
+		if (_reason == "waypoint alignment changed") then {
+			[_unit, _live select 3, _waypoint] call bcombat_fnc_cover_replan_schedule;
+		};
 		false
 	};
 	if (isNil "_claim") exitWith { true };
+	(_live select 3) resize 8;
+	if (_renewed isNotEqualTo []) then { _unit setVariable ["bcombat_cover_replan", nil]; };
 
 	[_unit] call bcombat_fnc_stop_clear;
 	private _previousHold = [_unit] call bcombat_fnc_cover_hold;
@@ -1636,7 +1657,8 @@ bcombat_fnc_cover_launch = {
 				&& { (_planned select [0, 2]) isNotEqualTo [0, 0] }
 			) then {
 				_priorMove = _planned;
-				_sharedRoute = [_unit, _planned, _planMode, _waypoint] call bcombat_fnc_leads_waypoint_move;
+				// Even alone, this renewed MOVE followed the actual edit.
+				_sharedRoute = _renewed isNotEqualTo [] || { [_unit, _planned, _planMode, _waypoint] call bcombat_fnc_leads_waypoint_move };
 			};
 		};
 		// Free subordinates not in FORMATION PLANNED (e.g., executing leader ATTACK or idle in COMBAT)
