@@ -4,7 +4,8 @@ Unreleased
 * A new Move, Stop or movement lock visible to the soldier can now cancel a cover move up to the first movement command, including a Direct Cover Hop or a walk after a rejected hop.
 * A leader can skip a pending cover move if the current destination gains or loses its match to the active MOVE waypoint, or if followers joining or leaving would change how the leader returns. This protects later route changes and personal orders to the same spot.
 * Experimental paired departures. A leader briefly yields to direct followers with their own pending cover starts. A follower can walk when a hop would compete with the leader's departure. The pair can retain the editable route across overlapping detours, including a second trip while the partner is still in cover. Leaving the group ends this relationship, even on a quick rejoin. A coincident private point can still be mistaken for a shared route.
-* A new group Move can veto a still-pending shared detour even at the same coordinates. A returning follower can keep the editable route when its leader gets a new personal order.
+* A new group Move can veto a shared detour or interrupt its first hop even at the same coordinates. An order to someone else can also interrupt the hop.
+* Several direct followers can retain their route while the leader is away in cover. Returning followers can keep that route when their leader gets a new personal order.
 * A leader in a pair can use evidence of its own recent shared-route return for a further incoming cover reaction. A visible group Move ends that evidence, even at the identical point.
 * A cover move cancelled before the soldier starts no longer spends the long movement cooldown. The short search delay still applies to fresh incoming fire.
 
