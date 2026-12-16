@@ -11,6 +11,7 @@ from traces import page
 import run
 
 DESCRIPTIONS = {
+    "holdover": "Prepared cover stop, actual later command, intervention, formation and travel",
     "prior_holds": "Soldiers with and without new activity during a cover STOP in ordinary contact",
     "takeovers": "Second claims during an earlier STOP, later screens, actual travel and final command",
     "carriers": "Stale plans in the six-person field and town comparisons, earlier claims and all attached members",

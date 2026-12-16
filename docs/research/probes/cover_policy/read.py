@@ -456,7 +456,7 @@ def episode(key, r, team, tables):
                 check(len(v)==7 and v[0]==j+1 and at==observed[j][0]
                       and math.dist(v[1][:2],objectives[j][:2])<0.15, key, j, "pre-edit observation")
     base = dict(**key, role=role, point=int(keep))
-    mate = key["bench"] in ("bench_stride","bench_running") and role in ("matePrivate","mateOffset")
+    mate = key["bench"] in ("bench_stride","bench_running","bench_motion") and role in ("matePrivate","mateOffset")
     individual = 1 if mate or key["scenario"] in ("inherit", "untouched") else 0
     goals = [point if keep and (i == individual or not separate) else turn for i in range(len(team))]
     all_last = [one(q, "end")[1][0] for q in team]
@@ -478,7 +478,7 @@ def episode(key, r, team, tables):
         # that subject. In the edit challenges a second change, deletion etc.
         # can leave no simple goal for the interval, so retain distance only.
         pre_goal = None if key["scenario"] in ("revision", "restriction", "rivals", "recheck") else north
-        if key["bench"] in ("bench_stride","bench_running") and role == "edited":
+        if key["bench"] in ("bench_stride","bench_running","bench_motion") and role == "edited":
             pre_goal = None
         if updates:
             pre_goal = objectives[-1]
@@ -758,7 +758,7 @@ def episode(key, r, team, tables):
                       stillJoined=int(joined), lastOff=int(away), leaderAway=int(shared and bool(saved)),
                       actingAlone=int(snapshot[1][1:4]==[1,1,1]), mateShared=int(p["claimShared"] == 1),
                       thirdOK=members[2]["traveled"], thirdScreen=members[2]["strict"])
-    if key["bench"] in ("bench_stride","bench_running"):
+    if key["bench"] in ("bench_stride","bench_running","bench_motion"):
         check(len(team) == 2 and not any(of(s,"cue") for s in team), key, "supplied destinations")
         path = {"wholeLeg":"whole","openingLeg":"partial","nativeLeg":"ordinary"}[key["scenario"]]
         at, (intended, accepted, origin, proposed) = one(team[0], "supplied")
@@ -776,7 +776,7 @@ def episode(key, r, team, tables):
                   abs(gain(issue[2], actors[0][5], issue[3]) - moved) < .15, key, "stride")
         settled = int(moved >= 1)
         ready = int(seen and active and anim >= 0 and issue[0] == "hop" and settled and not brake)
-        if key["bench"]=="bench_running":
+        if key["bench"] in ("bench_running","bench_motion"):
             t, (first,offset,planned,animating) = one(team[0],"strideState")
             _, (velocity,speed,_) = one(team[0],"pace")
             check(t==stamp and abs(math.hypot(*velocity)-speed)<.01,key,"method observation")
@@ -784,6 +784,19 @@ def episode(key, r, team, tables):
             clears = [(t,d) for t,d in of(team[0],"hopClear") if stamp<=t<stamp+.4]
             result.update(running=int(speed>=1), actualMatch=int(bool(planned and planned==animating)),
                           sawClear=int(bool(clears)), mateOK=p["traveled"])
+            if key["bench"]=="bench_motion":
+                t,(onset,actual) = one(team[0],"strideInterval")
+                check(t==stamp and (moved>=2 and (path=="ordinary" or actual) or stamp-start>=2.19), key, "playback clock")
+                distance = 0
+                if onset:
+                    when,initial,pos,requested,body = onset
+                    check(seen and issue[1]<=when<=stamp and requested==body==planned
+                          and abs(gain(issue[2],pos,issue[3])-initial)<.15, key, "onset")
+                    distance = moved-initial
+                    check((distance>.999 if actual else distance<1.001), key, "playback interval")
+                check(not actual or (onset and stamp>onset[0] and ready), key, "playing")
+                ready = int(ready and actual and moved>=2)
+                result.update(strideGain=round(distance,4), strideSeen=int(bool(onset)))
         check(settled or stamp-start >= 2.19, key, "flight clock")
         changes = [(t,d) for t,d in of(team[0], "hopMove") if stamp <= t < stamp+.4]
         tags = sum(int(not before and tag) for _,(_,before,tag,_) in of(team[0],"hopMove"))

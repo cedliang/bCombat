@@ -72,7 +72,7 @@ PINS = {
     "Retain": "b9e5db20611dfab0bcebf57debe4295bcab4a9e8",
     "Through": "35a1d832254bb47a61b7746cf987c282b63b4e82",
 }
-PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light", "multiple", "runtime", "updates", "basis", "departing", "stride", "promotion", "running", "holdover", "progress"}
+PANELS = {"stock", "return", "policy", "streets", "borrow", "edges", "separation", "cycle", "returning", "later", "regroup", "rejoined", "exchange", "pending", "anchor", "refresh", "closing", "field", "town", "march", "settled", "handoff", "pressure", "signals", "light", "multiple", "runtime", "updates", "basis", "departing", "stride", "promotion", "running", "holdover", "progress", "motion"}
 
 
 def historical(name):
@@ -104,7 +104,7 @@ def wire(panel, mission):
         (dest / "return_watch.sqf").write_bytes(historical("return_watch.sqf"))
         for file in ("bench_policy.sqf", "policy_watch.sqf", "policy_field.sqf"):
             shutil.copyfile(HERE / file, dest / file)
-        if panel in {"streets", "field", "town", "march", "pressure", "updates", "basis", "departing", "stride", "promotion", "running", "progress"}:
+        if panel in {"streets", "field", "town", "march", "pressure", "updates", "basis", "departing", "stride", "promotion", "running", "progress", "motion"}:
             watch = dest / "policy_watch.sqf"
             text = watch.read_text()
             line = '{ diag_log format ["[POLICY] %1",[_name,_id,_index,_forEachIndex,_x]]; } forEach _events;'
@@ -156,7 +156,7 @@ def wire(panel, mission):
                     raise ValueError(old)
                 text = text.replace(old,new)
             field.write_text(text)
-        if panel in ("stride","running"):
+        if panel in ("stride","running","motion"):
             roles = '"steady","personal","personal","offset","team","refresh","matePrivate","mateOffset","edited"'
             cases = ("wholeLeg","openingLeg","nativeLeg")
             trials = ",\n".join(f'    ["{case}", 62, 9, [{roles}]]' for case in cases)
@@ -181,7 +181,7 @@ def wire(panel, mission):
                 if text.count(before) != 1:
                     raise ValueError(before)
                 text = text.replace(before, after)
-            if panel == "running":
+            if panel in ("running","motion"):
                 wait = """private _since = time;
     [{
         time - _since > 3 && { _teams findIf {
@@ -455,7 +455,7 @@ call CR_restore;""")
 
 
 ALTIS = {"streets", "town"}
-ONE_SCENARIO = {"anchor", "pending", "refresh", "exchange", "returning", "later", "regroup", "rejoined", "signals", "light", "multiple", "runtime", "departing", "stride", "promotion", "running", "holdover", "progress"}
+ONE_SCENARIO = {"anchor", "pending", "refresh", "exchange", "returning", "later", "regroup", "rejoined", "signals", "light", "multiple", "runtime", "departing", "stride", "promotion", "running", "holdover", "progress", "motion"}
 
 
 def independent_servers(scenarios, repeat, jobs, boot_width=None, boot_seconds=0):

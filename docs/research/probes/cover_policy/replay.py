@@ -26,6 +26,7 @@ def tables(d, destination, runs):
     step("stock", d/"launch", path)
     step("transfers", d, path)
     step("runtime", d, path)
+    step("holdover", d, path)
     for name in ("signals","offers","incidence","renewals","journeys","carriers","holds"):
         step(name, path)
     step("ledger", d, path)

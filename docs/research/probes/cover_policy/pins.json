@@ -238,6 +238,10 @@
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "pressure"
     },
+    "310d3bb270788b6930c2c67e14350933a67acdbd843fcbb0aeb2a38b166d0357": {
+      "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+      "panel": "motion"
+    },
     "333a63e17dd28c48c4702fa95944f00b71ce5e96d5814097e39cfc4a8995da2b": {
       "config": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
       "panel": "later"
