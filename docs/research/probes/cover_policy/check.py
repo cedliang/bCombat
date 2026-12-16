@@ -124,6 +124,27 @@ def endpoint_sensitivity(archive, pins):
         print("Sensitivity only",label,counts,"discrepancies",disagreements)
 
 
+def excluded_positions(archive, pins):
+    """Show each failed historical endpoint independent of the experimental branch and print threshold crossings."""
+    for path in sorted((archive / "calibration").glob("ab1-*")):
+        meta = run.runner.artifacts.read_manifest(path)["metadata"]
+        if meta["mission_sha256"] != run.RETURN:
+            continue
+        missed = []
+        for key, _, group in verified(path,pins):
+            case, role, _, _, turn, point, keep, _ = read.one(group[0],"start")[1]
+            before, _ = read.one(group[0],"edit")[1]
+            for i, events in enumerate(group):
+                final, recorded, *_ = read.one(events,"end")[1]
+                goal = point if keep and (i == 0 or role not in ("individual","offpoint")) else turn
+                computed = read.gain(before[i][5],final[5],goal)
+                if abs(recorded-computed)>=.25:
+                    missed.append((key["side"],case,key["worker"],key["trial"],i,
+                                   recorded,computed,(recorded>10)!=(computed>10)))
+        check(missed, path, "unexplained displacement exclusion")
+        print("Excluded historical endpoints", path.name, "reported, from positions, crosses 10 m",missed)
+
+
 def setups(pins):
     """No observer that wraps initialization may run twice on a server."""
     for panel in sorted(run.ONE_SCENARIO):
@@ -148,5 +169,6 @@ if __name__ == "__main__":
     catalog = json.loads((HERE / "pins.json").read_text())
     setups(catalog)
     endpoint_sensitivity(args.archive,catalog)
+    excluded_positions(args.archive,catalog)
     historical(sorted((args.archive / "prior" / "runs").glob("ab1-*")), catalog)
     damage(next(iter(sorted((args.archive / "prior" / "runs").glob("ab1-*")))), catalog)

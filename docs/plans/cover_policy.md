@@ -820,3 +820,7 @@ At the 50 FPS limit, use the two copies each of `B_personal_validated`, `B_disti
 - All 24 original partners and all eight edit and control solos travelled on their assigned turn at both 20 and 62 s. All 56 actors met the cleanup and subsequent fresh individual Move checks. On Guarded, the separate corrected 50 FPS refresh transfers also cleared state and gave 8/8 actual turns. Keep the four failed repeats of the old empty-group sentinel as measurement failures. A passed transfer exercise measures the ownership contract. The old private duties still failed.
 
 This establishes a limitation of the tested transfer and subsequent route edit without a detour. There is no demonstrated additional loss from either candidate here. Stop this investigation of earlier native points. Retain cleanup checks for any new owned evidence.
+
+### Another check on the original endpoint observer
+
+The v1.26 base side of `wave_A_CEH` (`ab1-3867808da3ad`) recorded 10.5147 m for the leader in activity worker 6, lane 1. Logged positions imply 10.811 m. Both exceed 10 m but differ by 0.296 m, beyond the existing 0.25 m limit. Exclude all six paired workers from all estimates. Retain them under `calibration/`. The same command with fresh workers, `wave_A_CEH_repeat`, passed the displacement check. The [offline checks](../research/probes/cover_policy/check.py) print each such historical exclusion and whether it crosses the travel threshold. The detailed matrix uses its own observer with a simultaneous endpoint snapshot.
