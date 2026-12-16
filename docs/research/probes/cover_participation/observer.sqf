@@ -72,6 +72,7 @@ CP_poll = {
                 ((expectedDestination _lead) select 0) vectorDiff ASLToAGL _base,
                 (expectedDestination _lead) param [1,""]];
         };
+        if (!isNil "CP_finePose") then { [_forEachIndex,_u,_t] call CP_finePose };
         CP_rows pushBack ["poll",_forEachIndex,_t,[_u,_base] call CP_state,[_u,_e,_wall,_base] call CP_view];
     } forEach CP_lanes;
     CP_rows pushBack ["tick",CP_index,_t,diag_frameNo,1000*(diag_tickTime - _start)];
@@ -89,7 +90,7 @@ CP_watch = {
         (CP_lanes select _id) params ["_u","_e","_wall","_base"];
         private _whatKind = ["other","primary"] select (_what == primaryWeapon _who);
         private _data = [];
-        if (!CP_light && { CP_pressure || { CP_case in ["offsetDuel","offsetBriefDuel"] } || { !_east } }) then {
+        if (!CP_light && { CP_pressure || { CP_case in ["offsetDuel","offsetBriefDuel","fineDuel"] } || { !_east } }) then {
             _data = [_u,_e,_wall,_base] call CP_view;
         };
         CP_serial = CP_serial + 1;
@@ -104,7 +105,7 @@ CP_watch = {
         (_who getVariable "CP_trial") params ["_id","_east"];
         private _impact = ["impact",_id,time-CP_zero,_east,_proj getVariable ["CP_serial",-1],
             _from == ((CP_lanes select _id) select ([1,0] select _east))];
-        if ((CP_pressure || { CP_case in ["offsetDuel","offsetBriefDuel"] }) && { !CP_light } && { !_east }) then {
+        if ((CP_pressure || { CP_case in ["offsetDuel","offsetBriefDuel","fineDuel"] }) && { !CP_light } && { !_east }) then {
             (CP_lanes select _id) params ["_u","_e","_wall","_base"];
             _impact pushBack ([_u,_e,_wall,_base] call CP_view);
         };

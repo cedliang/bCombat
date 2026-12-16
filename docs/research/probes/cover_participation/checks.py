@@ -68,7 +68,8 @@ def validate_panel(meta, rows):
     close, = (r for r in rows if r[0]=="close")
     require(rows[-1]==close and window<=close[1]<window+1,"window")
     changes = [r for r in rows if r[0]=="change"]
-    import offset_design
+    import offset_design, fine_design
+    fine = panel in fine_design.CASES
     drift = panel in offset_design.CASES
     pressure = panel in ("pressure","pressureOff")
     if pressure:
@@ -77,7 +78,7 @@ def validate_panel(meta, rows):
     if pressure or panel in ("settle","stay","existing","retained","formation","depart"):
         require([s for s in rows if s[0]=="haltEnabled"]==[["haltEnabled",panel not in ("stay","retained","pressureOff")]],
                 "Halt setting")
-    if pressure or drift or panel in ("formation","depart","settle","stay","existing","retained","walk","arrival",
+    if pressure or drift or fine or panel in ("formation","depart","settle","stay","existing","retained","walk","arrival",
                              "loose","redirect","precision","duel","lateral","interrupt","vertical","quiet"):
         agenda = {"duel":[("lull",14),("away",22),("back",29),("gone",38)],
                   "redirect":[("away",22),("back",29),("order",34),("gone",38)]}
@@ -89,6 +90,9 @@ def validate_panel(meta, rows):
                       existing=[("gone",62),("order",68)],retained=[("gone",62),("order",68)])
         if pressure:
             agenda[panel] = [("oppose",12),("lull",34),("gone",44),("order",49)]
+        if fine:
+            agenda[panel] = [(stage, t) for t, stage in fine_design.agenda(panel)]
+            fine_design.validate(panel, rows, design, require)
         if drift:
             agenda[panel] = [(stage, t) for t, stage in offset_design.agenda(panel)]
             require([r for r in rows if r[0]=="haltEnabled"] == [["haltEnabled", True]], "Halt disabled")
