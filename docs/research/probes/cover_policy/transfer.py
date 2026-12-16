@@ -10,6 +10,34 @@ from rebuild import export
 import run
 
 
+def after_change(script, personal):
+    """Instrument only the two extra missions. Preserve the earlier transfer bytes."""
+    edits = {
+        '["holding"] call _status;': (HERE / "anchor_transfer.sqf").read_text().replace(
+            "CP_PERSONAL", "true" if personal else "false"),
+        "if (local _holder) then { _lastPeer": "if (local _holder) then { _lastAnchor = call _changed; _lastPeer",
+        '[_lastPeer,_hasPeer,"last local peer evidence"]': '''diag_log format ["[BCOMBAT_TEST] INFO last local anchor %1", _lastAnchor];
+[_lastAnchor,"observed assignment still active at transfer"] call BCT_assertTrue;
+[_lastPeer,false,"the original peer was withdrawn"]''',
+        '|| { ([_x,"routePeer",[]]': '''|| { ([_x,"anchorMove",grpNull] call bcombat_fnc_cover_field) != grpNull }
+			|| { ([_x,"routePeer",[]]''',
+        '&& { ([_x,"routePeer",[]]': '''&& { ([_x,"anchorMove",grpNull] call bcombat_fnc_cover_field) == grpNull }
+				&& { ([_x,"routePeer",[]]''',
+        '[[_pairs],{\n\tparams ["_teams"];': '''[[_pairs,_goals,_personalOrder],{
+	params ["_teams","_prior","_split"];''',
+        '{ _target pushBack [getPosATL _x,_point]; } forEach _x;': '''private _pair = _x;
+		private _old = _prior select _forEachIndex;
+		{
+			private _keep = _split && { count _pair == 2 } && { _forEachIndex == 0 };
+			_target pushBack [getPosATL _x,[_point,_old] select _keep];
+		} forEach _pair;''',
+    }
+    for old, new in edits.items():
+        check(script.count(old) == 1, old, "transfer phase changed")
+        script = script.replace(old, new)
+    return script
+
+
 def prepare(arm, root, holder, fps):
     defaults = "-limitFPS=1000"
     check(runner.CONTAINER_LAUNCH_SCRIPT.count(defaults) == 2, "rate controls")
@@ -30,6 +58,8 @@ def prepare(arm, root, holder, fps):
     study = mission / "tests" / (test + ".sqf")
     holder_option = "true" if holder != "leader" else "false"
     script = (HERE / "transfer.sqf").read_text()
+    if holder in ("personal", "refresh"):
+        script = after_change(script, holder == "personal")
     if holder == "reciprocal":
         # Apply the fixture's matched leader caps only after the first
         # actual return, so both actors were free to reach their holds.
@@ -77,7 +107,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", choices=sorted(run.PINS))
     parser.add_argument("--fps", type=int, choices=[50, 1000], default=1000)
-    parser.add_argument("--holder", choices=["leader", "follower", "hop", "reciprocal"], default="follower")
+    parser.add_argument("--holder", choices=["leader", "follower", "hop", "reciprocal", "personal", "refresh"],
+                        default="follower")
     parser.add_argument("--prepare", action="store_true")
     parser.add_argument("--repeat", default=1, type=int)
     parser.add_argument("--log", type=Path)
