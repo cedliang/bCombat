@@ -2,11 +2,13 @@
 import argparse
 from bisect import bisect_right
 from collections import defaultdict
+from contextlib import ExitStack
 import csv
 import json
 import math
 from pathlib import Path
 import statistics
+import tempfile
 
 from audit import check, verified, HERE
 
@@ -615,8 +617,8 @@ def summarize(groups, keys):
         yield result
 
 
-def collect(runs, pins):
-    tables = defaultdict(list)
+def collect(runs, pins, outputs=None):
+    tables = defaultdict(list, outputs or {})
     for path in sorted(runs):
         for key, row, team in verified(path, pins):
             if team:
@@ -636,6 +638,47 @@ def collect(runs, pins):
     return tables
 
 
+class Journal:
+    """Write a fixed-schema high-volume table without retaining every logged event in memory."""
+
+    def __init__(self, file):
+        self.file = file
+        self.count = 0
+        self.writer = None
+
+    def append(self, row):
+        if self.writer is None:
+            self.writer = csv.DictWriter(self.file, list(row))
+            self.writer.writeheader()
+        check(len(row) == len(self.writer.fieldnames), "missing journal fields", row.keys())
+        self.writer.writerow(row)
+        self.count += 1
+
+
+def convert(runs, pins, directory):
+    """Stage the tables together. A rejected run must not leave an apparently usable partial table."""
+    directory.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=directory.parent) as tmp:
+        stage = Path(tmp)
+        with ExitStack() as files:
+            outputs = {tag: Journal(files.enter_context((stage / f"{tag}.csv").open("x", newline="")))
+                       for tag in ("choices","events")}
+            tables = collect(runs, pins, outputs)
+        for name, rows in tables.items():
+            if name in outputs:
+                count = rows.count
+            else:
+                count = len(rows)
+                if count:
+                    dump(stage / f"{name}.csv", rows)
+            if count:
+                print(name, count)
+        directory.mkdir()
+        for file in stage.iterdir():
+            if file.stat().st_size:
+                file.rename(directory / file.name)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
@@ -643,12 +686,7 @@ def main():
     a = parser.parse_args()
     check(len({p.name for p in a.runs}) == len(a.runs), "duplicate run")
     pins = json.loads((HERE / "pins.json").read_text())
-    tables = collect(a.runs, pins)
-    a.output.mkdir(parents=True)
-    for name, rows in tables.items():
-        if rows:
-            dump(a.output / (name + ".csv"), rows)
-            print(name, len(rows))
+    convert(a.runs, pins, a.output)
 
 
 if __name__ == "__main__":

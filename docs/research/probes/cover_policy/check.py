@@ -67,6 +67,15 @@ def damage(path, pins):
         rejects(lambda: rebuild.contents(pbo), "bad PBO checksum")
         pbo.write_bytes(data)
         rejects(lambda: read.collect([copy, copy], pins), "duplicate run")
+        output = Path(temp) / "derived"
+        rejects(lambda: read.convert([copy, copy], pins, output), "partial extraction")
+        check(not output.exists(), "left tables from a failed conversion")
+        read.convert([copy], pins, output)
+        for tag, rows in read.collect([copy], pins).items():
+            if rows:
+                expected = Path(temp) / f"{tag}.csv"
+                read.dump(expected, rows)
+                check(expected.read_bytes() == (output / expected.name).read_bytes(), tag, "streamed data changed")
         rejects(lambda: journal(['[X] ["probe",0,0,1,[1,2,"cue",[]]]'], "[X] "), "journal gap")
         entry = json.dumps(["field", 0, 0, 0, [1, 2, "long", ["a" * 1000]]])
         chunks = ["[CP_PART] " + json.dumps([len(entry), i, list(map(ord, entry[i:i+160]))])
