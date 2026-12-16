@@ -1,4 +1,4 @@
-"""Compare the complete contact matrix and two prespecified subsets. Keep control sides and individual workers visible."""
+"""Compare the five-build contact matrix or the prespecified extended comparison. Keep control sides and individual workers visible."""
 import argparse
 from collections import Counter, defaultdict
 import csv
@@ -10,9 +10,9 @@ from audit import check
 from read import dump
 
 
-INITIAL = ("A", "B", "CEH", "Guarded", "Combined")
+BUILDS = ("A", "B", "CEH", "Guarded", "Combined")
 FINALISTS = ("A", "B", "CEH", "Recovery")
-BUILDS = (*INITIAL, "Recovery")
+EXTENDED = (*BUILDS, "Recovery")
 PANELS = {"closeup": ("pressure", ("encounter", "overlap")),
           "multiple": ("multiple", ("synchronous", "walking")),
           "present": ("march", ("battle", "column")),
@@ -249,14 +249,19 @@ def subset(blocks, names):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("tables", type=Path)
+    p.add_argument("--with-recovery", action="store_true",
+                   help="Require the full six-build campaign. This was outside the delivered sample.")
     args = p.parse_args()
+    sets = [("cohort", BUILDS)]
+    if args.with_recovery:
+        sets = [("cohort", EXTENDED), ("initial_cohort", BUILDS), ("finalists", FINALISTS)]
     extra = list(separate(args.tables))
     if extra:
         dump(args.tables / "separate.csv", extra)
-    blocks = list(partitions(args.tables, assigned(args.tables)))
+    blocks = list(partitions(args.tables, assigned(args.tables, sets[0][1])))
     workers = [describe(info, lanes) for info,lanes in blocks]
     dump(args.tables / "contact_missions.csv", workers)
-    for tag, names in (("cohort", BUILDS), ("initial_cohort", INITIAL), ("finalists", FINALISTS)):
+    for tag, names in sets:
         data = subset(blocks, names)
         dump(args.tables / (tag+".csv"), data)
         print(tag, len(names), "builds", len(data), "cohort rows")

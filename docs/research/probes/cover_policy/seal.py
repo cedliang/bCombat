@@ -106,14 +106,11 @@ def populations(root, groups, actors, requests):
         per_worker[key(r)] += int(r["groups"])
     check(per_worker == Counter(map(key, measured)), "worker coverage")
     check(sum(int(r["actors"]) for r in matrix) == sum(int(r["n"]) for r in measured), "contact roster")
-    for tag,builds in (("cohort",cohort.BUILDS), ("initial_cohort",cohort.INITIAL),
-                       ("finalists",cohort.FINALISTS)):
-        selected = [r for r in matrix if r["build"] in builds and r["opponent"] in builds]
-        totals = list(table(root,tag))
-        check({r["run"] for r in selected} == set(cohort.assigned(root/"tables",builds)),tag,"matrix")
-        for field in ("groups","actors","old","oldCarriers","oldLeader","oldFlip","strict","groupOK","joint","screenOrder"):
-            check(sum(int(r[field] or 0) for r in totals) == sum(int(r[field] or 0) for r in selected),
-                  tag, field, "cohort and mission totals")
+    totals = list(table(root,"cohort"))
+    check(len(names) == 100 and {r["build"] for r in matrix} == set(cohort.BUILDS), "five-build matrix")
+    for field in ("groups","actors","old","oldCarriers","oldLeader","oldFlip","strict","groupOK","joint","screenOrder"):
+        check(sum(int(r[field] or 0) for r in totals) == sum(int(r[field] or 0) for r in matrix),
+              field, "cohort and mission totals")
     check(sum(int(r["turnToOld"]) for r in groups) == sum(len(json.loads(m["carryingOld"])) for m in actors),
           "assignments on obsolete plans")
     check(sum(int(r["callbacks"] or 0) for r in groups) == sum(1 for _ in table(root,"departing")),

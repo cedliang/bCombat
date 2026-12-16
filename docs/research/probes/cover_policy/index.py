@@ -19,9 +19,7 @@ DESCRIPTIONS = {
     "recent": "Self-follow, later assignment and partner STOP on each owner",
     "departing": "Named peers and matched native destinations at each group command",
     "separate": "Supplementary field, activity, multiple-cue and moving-objective comparisons by actual command set",
-    "finalists": "Release, master, editable precedence and Recovery against the same three opponents, plus controls",
-    "initial_cohort": "The original five builds with four opponents each before assembly",
-    "cohort": "All six builds with five opponents each and separate controls",
+    "cohort": "All five field builds with four opponents each and separate controls",
     "contact_missions": "Independent missions and original cue assignments in the balanced set",
     "workloads": "Total reaction costs, clocks and observed handler counts by original mission",
     "dispatch": "Group size, observed attachment and microseconds per call",
@@ -379,11 +377,11 @@ def elapsed(d, selections):
 
 
 def overview(d):
-    with (d / "tables/finalists.csv").open() as f:
+    with (d / "tables/cohort.csv").open() as f:
         data = [r for r in csv.DictReader(f) if r["arm"] == "direct"]
     names = sorted({row["build"] for row in data})
     missions = 4 * (len(names) - 1)
-    lines = ['<section id="matrix"><h2>Four finalists on the same missions</h2>'
+    lines = ['<section id="matrix"><h2>Five builds on the same missions</h2>'
              '<p><a href="workers.html">Compare two builds by mission, with controls and paths →</a></p>'
              '<p>Every build faced all the others in each order. Two worker pairs per order. Each row '
              f'covers {missions} server missions, including soldiers who never chose cover. These builds share '
@@ -424,9 +422,7 @@ def overview(d):
         lines.append('</table></div></details>')
     lines.append('<p>In the six-member patrols screen + duty counts individual soldiers who both reached a '
                  'screen and travelled on the next order. Old goal includes followers of a leader travelling '
-                 'to the old destination. Compare the <a href="tables/finalists.csv">four with controls</a>, '
-                 '<a href="tables/initial_cohort.csv">original five builds</a>, '
-                 '<a href="tables/cohort.csv">all six</a> '
+                 'to the old destination. Compare the <a href="tables/cohort.csv">five builds with controls</a> '
                  'and <a href="tables/contact_missions.csv">original mission slices</a>. '
                  'Each mission contributes both cue counts in the three-cue exercise.</p></section>')
     return ''.join(lines)
@@ -443,7 +439,7 @@ def repetitions(d):
               '<p>The W / T / L counts show how many independent paired workers gave the first listed build '
               'more, equal or fewer joint successes. The two differences show its joint margins when run as '
               'base and head. A build against itself keeps the two sides in their original order.</p>']
-    first = [("CEH",candidate) for candidate in ("Recovery","Guarded","Combined","CEH")] + [("Recovery","Recovery")]
+    first = [("CEH",candidate) for candidate in ("Guarded","Combined","CEH")]
     extra = sorted({(r["build"],r["head"] if r["side"]=="base" else r["base"]) for r in data
                     if r["phase"]=="recent" and r["build"] not in ("CEH","Guarded")})
     for a,b in first+extra:

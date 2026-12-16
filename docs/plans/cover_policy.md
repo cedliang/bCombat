@@ -1,6 +1,6 @@
 # Reactive cover during a mission MOVE
 
-[Launch decision](../decision_roadmap.md#cover-launch) · [Investigation](../research/cover_policy.md) · 16 December 2026 · Investigator branch `codex/cover_policy_research`
+[Launch decision](../decision_roadmap.md#cover-launch) · [Investigation](../research/cover_policy.md) · 17 December 2026 · [Close of measurement](#close-of-measurement) `codex/cover_policy_research`
 
 ## Decision before implementation
 
@@ -1229,3 +1229,29 @@ Recovery in the **gameplay comparisons** means `8776677`. Keep the original fail
 Recovery at `8776677` passed 80/80 on the default schedule including HC locality, then 9/10 automatic focused repeats. In the final repeat the dedicated server ran only `test_cover_launch_waypoints` on shard 6. The unchanged opening control missed the hop boundary. The alternative walk approached 18.84 m. The subject later gained 58.42 m in the correct direction and the untreated control gained 53.90 m. The expected method and its progress assertion failed. The other five new server and HC tests passed in all ten repeats.
 
 Use the original standalone dedicated-server test with no other activity on that shard, on B, Recovery, Recovery, B in that order. Eighteen independent servers each, matching the automatic focused run's concurrency limit. Use each build's own assertion for the other lane with a detouring partner. The opening control, hop requirement and geometry are the same. Keep the existing full, one-shard and two-shard series separate. Equal concurrency cannot reconstruct the exact mix of workloads on other servers.
+
+## Close of measurement
+
+The coordinator stopped new measurements during the one-shard focused repetitions. That batch finished. The last game log ends at 15:09 UTC on 16 December (17 December on the Melbourne host). No further game processes or comparisons were started. Read the [decision report](../research/cover_policy.md) for the recommendation. This record preserves earlier proposals and their failure criteria even where the work stopped before a comparison.
+
+**Full run and focused results on Recovery.** At `8776677880c47627d0381a84decc698d3257a0f8` HEMTT check, build, harness self-test and 80/80 including HC locality passed. No script diagnostics in the full or focused runs. During the full run the ownership round trip missed the early 4 s and 5 s observations, at 8.910 s out and 6.701 s back. It met both retained final requirements.
+
+| Scheduling | Complete repetitions | Original missed assertion and outcome |
+| --- | --- | --- |
+| Automatic | 9/10 | Server repeat 10 used a walk for the unchanged opening case as recorded above. |
+| Two shards | 10/10 | The original assembly failed all ten on this schedule. With the correction the interruption landed nine times while both records were suspended and eleven times after publication. |
+| One shard | 8/10 | HC repeat 1 walked on the unchanged opening case, approached 18.73 m and gained 55.42 m on the next order. HC repeat 3 reached the walk check on the edited opening case, declined at the waypoint guard and gained 65.23 m. Neither satisfied the required hop boundary. |
+
+These are three failed repetitions. The implicated actors subsequently obeyed. The earlier B checks in `reference/classic`, `baseline/hops` and the instrumented `issue_B/paired` did not reproduce the same failures. An earlier Turn2 diagnostic demonstrated a stale hop plan before fallback. The cause in these three Recovery repetitions is unproven. **The extra standalone B and Recovery method comparison proposed immediately above was not started.**
+
+Across just those thirty repetitions the independent readers found the following.
+
+- All 2,160 individual waypoint outcomes passed, including their untouched twins, original roster and eventual cleanup. The diagnostic hop boundary column is blank in the uninstrumented cases. Consult the failed assertions and real methods in the logs.
+- All 720 actors in the paired order exercise, 540 in the three-member hand-back exercise and both original members in each of 540 later-return lanes travelled under the required orders. The latter include immediate, next-frame and later matching personal assignments as well as expiry, cancellation, departure and a different point.
+- All 480 stride assignments reached playback, with correct travel by all 960 original members. These supplied movements check interruption during playback. They cannot establish the incidence of missed opening hops during normal decisions.
+
+**Evidence boundary.** Keep the original five-build, four-panel matrix intact. It contains 100 directed comparisons including controls, sixteen non-control worker missions per scene and build. The optional six-build extension and the four-build subset containing Recovery have no observations for the new arm. They are unavailable. No field, runtime, change-of-owner comparison beyond existing regressions, or camera rehearsal on the assembled code. No full stock A/B on the three measured finalists or on Recovery. `full_F` is an earlier prototype. The two independent confirmations and smaller isolation trials are attributable only to the revisions that ran. The unstarted direct comparisons, extra transfer cases and full stock reviews remain outside this handoff. No human playtest.
+
+**What is preserved.** The final [reader and archive instructions](../research/probes/cover_policy/README.md) identify the five-build set, the exclusions and the candidate pins. There are 543 fresh scored comparison directories, six copied from the earlier study, six pilots and twelve excluded calibration comparisons. Two older launch selections are separate. The 549 scored directories supplied 2,687 pairs of mission workers across 39 packed mission identities, with repeated actors within a worker. The normal analyzer covers the 402 cross-build runs. Same-build repeats measure variation. The individual comparisons, portable selections and derived tables overlap.
+
+**Coordinator boundary.** Master moved to `ae7fb3c14904169495a3e3cc2a69452a12ed2e8b` with the participation report, probes and coordinator changes. No difference from the pinned baseline in `addons`, `tools`, `.hemtt` or `.agents`. The investigator branch changes the research index alongside the plan, report and probes. Reconcile the new index row with master's separate entries. No change to the roadmap, coordinator workpad or production checkout. The candidate branches stay separate.
