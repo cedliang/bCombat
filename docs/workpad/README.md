@@ -12,10 +12,11 @@
 
 **Active cover work.** Keep one owner for movement permission through return. The reactive cover comparison is on `codex/cover_policy_research`. Review the cover gained, useful activity, task displacement and subsequent obedience together. The [prototype review](prototypes.md) covers earlier branches as of `e98f9f6`.
 
-**Participation reviewed, integration pending.** [Review and evidence](cover_participation.md) for `30a7379` and Gemini’s `2ac6e9b`. Recommend the first branch with the independent findings preserved separately. Test preserving a useful position at an ordinary halt before trying to recover one. The timing recount changes how to test a high kneel across task boundaries.
+**Hold the roadmap update until the reactive cover investigation finishes.** The maintainer approved integrating the participation evidence now. The roadmap still lists the same-wall measurement as upcoming. It is complete. Review both studies together before revising priorities. The [suggested order](cover_participation.md#sequencing) remains provisional.
 
 ## Completed research on master
 
+- [Participation from cover](../research/cover_participation.md) landed in `aedd4fc` from `30a7379`. The [coordinator review](cover_participation.md) records the separate Gemini study, the timing recount and where to find both archives.
 - [Competing contact opportunities](../research/contact_opportunities.md) landed in `3ba9cbc` from `061a3dd`. [The same-batch selector is closed](../plans/contact_responses.md#decision-and-scope). Use the [corrected replay](../research/probes/contact_opportunities/README.md) at `5b7f6db`. The original RPTs remain on the test host under `tmp/contact_opportunity_research/` according to the handoff. Local review checked the table totals, build and offline readers. No original logs were present here. Treat the ignored-contact counter as a diagnostic caveat if revisiting fire statistics.
 - [Native ATTACK travel](../research/attack_launch.md) landed in `dcd64a2`. It compares v1.26 with the original candidate at `23b407c`. Keep the [validation exceptions](../research/attack_launch.md#validation) visible in the next verification. See [evidence and replay](cover_launch.md#uninterrupted-attack-travel).
 - [Reachable cover](../research/reachable_cover.md) landed in `b82a0f1`. The [coordinator note](reachable_cover.md) records the study host and the maintainer's [participation criterion](reachable_cover.md#participating-from-cover).

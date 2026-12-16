@@ -2,7 +2,13 @@
 
 [Coordinator desk](README.md) · [Product criterion](reachable_cover.md#participating-from-cover) · 16 December 2026
 
-**Recommend integrating [the Codex study](https://github.com/cedliang/bCombat/blob/30a7379d4ff278c698b3f8db103ee4eb07029226/docs/research/cover_participation.md) at `30a7379` after a joint decision.** It includes a reader for [Gemini’s evidence](https://github.com/cedliang/bCombat/blob/2ac6e9b33b4cdcf71bd7aa8f84ea2d97dfe6eec6/docs/research/cover_participation.md) at `2ac6e9b`. Keep the latter pinned. Both branches add files at identical paths from `cfe2799`, and their definitions of a screen and a response differ. The first merges cleanly against `af3dc3f`. Both used the unreleased `e98f9f6` gameplay build. No production change or release decision.
+**[The Codex study](../research/cover_participation.md) at `30a7379` landed in `aedd4fc` with maintainer approval.** It includes a [reader](../research/probes/cover_participation/second_read.py) for [Gemini’s evidence](https://github.com/cedliang/bCombat/blob/2ac6e9b33b4cdcf71bd7aa8f84ea2d97dfe6eec6/docs/research/cover_participation.md) at `2ac6e9b`. Keep the latter pinned separately. Both branches add files at identical paths from `cfe2799`, and their definitions of a screen and a response differ. Both used the unreleased `e98f9f6` gameplay build. No production change or release decision.
+
+## Sequencing
+
+The maintainer deferred roadmap changes until `codex/cover_policy_research` finishes. Review its costs in lost or recovered cover, task interruptions and obedience alongside these participation results. Check which observations transfer to the resulting baseline. A soldier who stays voluntarily at a productive spot and one who cannot launch a needed move can look identical in the movement totals.
+
+My provisional order is to settle movement authority, apply the participation measures to the next comparisons, then test ordinary Halt against continuing at a useful position. For an existing hold, test the high kneel and its exit against continuing and ordinary peeking. Reassess J and additional points on the same object with those measures in place. Revisit the order during the combined review.
 
 ## Before moving
 
