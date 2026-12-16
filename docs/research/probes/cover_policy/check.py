@@ -124,6 +124,58 @@ def endpoint_sensitivity(archive, pins):
         print("Sensitivity only",label,counts,"discrepancies",disagreements)
 
 
+def callback_timing(archive, pins):
+    """Check the actual two-machine diagnosis against both independent server controls."""
+    check(pins["builds"]["ReturnTrace"] == pins["builds"]["RecoveryInitial"], "diagnostic gameplay")
+    check(pins["builds"]["Convention"] == pins["builds"]["CEH"], "convention gameplay")
+    for label in ("join","independent"):
+        path = archive / "checks/trace_route" / (label+".rpt")
+        check(run.PINS["ReturnTrace"] in path.with_suffix(".log").read_text(), path)
+        returned, changes, legs = {}, {}, {}
+        repeat = 1
+        for line in path.read_text().splitlines():
+            if line.startswith("===== REPEAT "):
+                repeat = int(line.split()[2].split("/")[0])
+            if "INFO return input " in line:
+                vals = json.loads(line.split("INFO return input ")[1][:-1].replace('""','"'))
+                owner,frame,t,case,stage,cmd,current,plan,observation = vals[:9]
+                k = (repeat,case)
+                if stage=="returned":
+                    check(owner==2 and current=="JOIN" and frame==observation, k)
+                    returned[k] = frame,t,plan
+                    changes[k] = []
+                if stage=="before" and k in returned:
+                    initial,start,old = returned[k]
+                    if t-start < 1:
+                        changes[k].append((cmd,frame-initial,round(t-start,4),plan[:2]==old[:2]))
+            if "INFO departure " in line:
+                vals = json.loads(line.split("INFO departure ")[1][:-1].replace('""','"'))
+                owner,frame,_,case,member,stage,cmd = vals[:7]
+                k = repeat,owner
+                if case!="peers" or member!=2:
+                    continue
+                if stage=="sent" and vals[15]:
+                    legs[k] = [frame]
+                if k in legs and stage in ("native","check"):
+                    legs[k].append((frame-legs[k][0], vals[13][1], cmd))
+        for rep in (1,2):
+            ordinary = changes[rep,"route"]
+            check([event[0] for event in ordinary]==["JOIN","NO CMD"],label,ordinary)
+            _,frames,seconds,same = ordinary[1]
+            check(same and 0<seconds<=0.12 and (frames>1)==(label=="join"),label,ordinary)
+            for case in ("immediate","next","same"):
+                check(any(r[0]=="MOVE" for r in changes[rep,case]),label,case)
+            print(label, rep, "simulation seconds and frames to JOIN clear",seconds,frames)
+        hosts = (2,4) if label=="join" else (2,)
+        check(set(legs)=={(i,j) for i in (1,2) for j in hosts},path,legs)
+        for (rep,owner),(_,instant,settled) in legs.items():
+            empty = label=="join" and owner==2
+            expected = (1,"DoNotPlan",-1) if empty else (1,"LEADER PLANNED",2)
+            check(instant == expected,label,instant)
+            check(settled[1]=="LEADER PLANNED",label,settled)
+        print(label,len(legs),"independent second departures checked")
+
+
 def excluded_positions(archive, pins):
     """Show each failed historical endpoint independent of the experimental branch and print threshold crossings."""
     for path in sorted((archive / "calibration").glob("ab1-*")):
@@ -194,6 +246,7 @@ if __name__ == "__main__":
     args = p.parse_args()
     catalog = json.loads((HERE / "pins.json").read_text())
     setups(catalog)
+    callback_timing(args.archive,catalog)
     late_screen(args.archive,catalog)
     endpoint_sensitivity(args.archive,catalog)
     excluded_positions(args.archive,catalog)

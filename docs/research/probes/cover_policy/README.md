@@ -81,7 +81,7 @@ The `--retest` argument identifies an explicit full, default-shard rerun on the 
 For small, independent diffs use [patches.py](patches.py). It exports the two source revisions from Git, applies the patch in temporary storage and compares the entire resulting tree against the expected candidate. No research or coordinator documents accompany the gameplay patches.
 
 ```sh
-python3 -B "$P/patches.py" "$T/diffs" --compare B Recovery --compare Guarded Recovery --compare CEH Recovery --compare B CEH --compare B Guarded --compare Guarded Combined --compare B Combined --compare Guarded Resume --compare Guarded Through --compare Guarded Roster --compare Guarded Relay --compare Relay Rally --compare CEH Convention --compare B Pair --compare NoWait Pair --compare OrdinaryHop Pair
+python3 -B "$P/patches.py" "$T/diffs" --compare B Recovery --compare RecoveryInitial ReturnClear --compare ReturnClear Recovery --compare Guarded Recovery --compare CEH Recovery --compare B CEH --compare B Guarded --compare Guarded Combined --compare B Combined --compare Guarded Resume --compare Guarded Through --compare Guarded Roster --compare Guarded Relay --compare Relay Rally --compare CEH Convention --compare B Pair --compare NoWait Pair --compare OrdinaryHop Pair
 ```
 
 ### Building the finalists
@@ -90,7 +90,8 @@ Take the gameplay sources from the pinned commits. The research worktree supplie
 
 | Build | Branch under `codex/` | Gameplay revision | Original qualification folder |
 | --- | --- | --- | --- |
-| Recovery | `cover_policy_recovery` | `612c46e` | `recovery` |
+| Recovery | `cover_policy_recovery` | `8776677` | `recovery_final` |
+| RecoveryInitial | `cover_policy_recovery_first` | `612c46e` | `recovery` |
 | CEH | `cover_policy_editable_wait_walk` | `209dfd3` | `editable_wait_walk` |
 | Guarded | `cover_policy_guarded` | `ad45c2f` | `guarded` |
 | Combined | `cover_policy_combined` | `b7abe7b` | `combined` |
@@ -100,7 +101,7 @@ The following uses the repository's seeded Docker environment and HEMTT. Review 
 
 ```sh
 C=$(mktemp -d)
-git worktree add --detach "$C/game" 612c46e65711d69638e197774066f82fd5b740dd
+git worktree add --detach "$C/game" 8776677880c47627d0381a84decc698d3257a0f8
 cd "$C/game"
 hemtt check
 hemtt build --no-bin
@@ -170,6 +171,15 @@ For the earlier STOP, use `previous_` for a prepared ownership challenge, `dutie
 For the delayed progress check, compare both sides of `longturn_` in `bench_progress`. Each member has an original plan, intervening edit and later turn, including any uncued follower. `plan20` requires the right plan and parents at 20 seconds, `traveled20` adds real progress and `traveled` uses the later sample. Compare the first accepted claim with the later travel or animation call in `departures.csv`. A scheduled animation can start after its eligibility check.
 
 ## Regression evidence
+
+For the frame diagnosis use `checks/trace_route/` at `e9c01dc`. It has the same mod as RecoveryInitial. Compare with `checks/return_clear/` at `a35ef1d`, then `checks/recovery_final/` at `8776677`. Keep the observer off for the latter two. Run the following at each commit on a seeded host.
+
+```sh
+python3 tools/run_tests.py --hc -j 1 --repeat 2 --timeout 800 -k test_hc_cover_detachments,test_cover_recent_route,test_cover_detachments
+python3 tools/run_tests.py --no-build -j 1 --repeat 2 --timeout 800 -k test_cover_recent_route,test_cover_detachments
+```
+
+The labels `join` and `independent` identify those two commands. The saved runs built the addon beforehand. [check.py](check.py) verifies the measured sequence of command clears, positive replacements and second native departures. On the corrected build `INFO intervening Move` records both relationships immediately before a further command. Two −2 values mean neither relationship is usable while the second plan is unpublished. Two −1 values mean both first callbacks have been accounted for. The same command must invalidate the pair in both states.
 
 In `solo_duties.csv` compare `originalPlan` with `matches` on the same final plan. The movement threshold is for the designated goal of the new convention. A completed detour to the editable point with `originalPlan=0` still lost the private obligation. Both coordinates are recomputed independently from the placement of each solo actor.
 
