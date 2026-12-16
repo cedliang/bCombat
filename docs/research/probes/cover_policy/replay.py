@@ -11,7 +11,8 @@ from run import ROOT, BASE, STUDY
 # Each requirement specifies actual, original console and RPT receipts.
 TESTS = ("--require", "F", "play_fast", "--require", "Pair", "pair_checked",
          "--require", "Turn2", "turn_order", "--require", "Guarded", "guarded",
-         "--retest", "Combined", "combined", "combined_sides", "reverse")
+         "--retest", "Combined", "combined", "combined_sides", "reverse",
+         "--require", "Recovery", "recovery_final")
 
 
 def step(name, *args):
