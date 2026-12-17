@@ -3,6 +3,9 @@
 // 0 working, 1 blind, 2 exposed BLUE, 3 opposed, 4 changing bearing,
 // 5 ordinary rise, 6 partial torso, 7 opposed AUTO. Nothing supplies knowledge.
 call BCB_beginIsolationCheck;
+// Keep early admissions even if a later incoming reaction starts several moves.
+private _savedLogSize = bcombat_owner_log_size;
+bcombat_owner_log_size = 128;
 private _roles = ["edge", "blind", "blue", "opposed", "turn", "rise", "partial", "auto"];
 private _lanes = [];
 private _men = [];
@@ -156,6 +159,7 @@ while { time - _zero < _window } do {
 	private _samples = _stats getOrDefault ["samples", 0];
 	private _early = _stats getOrDefault ["early", 0];
 	[_samples > 0 && _early > 0 && "gap" in _stats, "halt opening fixture should measure all windows"] call BCT_assertTrue;
+	[count ([_actor] call BCT_ownerEntries) < bcombat_owner_log_size, "halt opening journal should span the encounter"] call BCT_assertTrue;
 	private _entries = ([_actor] call BCT_ownerEntries) select { (_x select 0) >= _zero && { (_x select 1) == "cover" } };
 	private _pairs = [
 		["role", _role], ["samples", _samples], ["earlyJoint", (_stats getOrDefault ["earlyJoint", 0]) / (_early max 1)],
@@ -172,4 +176,5 @@ while { time - _zero < _window } do {
 } forEach _lanes;
 [_men + _walls] call BCT_cleanup;
 BCB_haltScreen = nil;
+bcombat_owner_log_size = _savedLogSize;
 [_name] call BCB_endIsolationCheck;
