@@ -167,3 +167,51 @@ The starting build is `137aa5b`. A maintenance sweep immediately after `doMove` 
 - Preserve a pending issue across observation until the first matching plan, within the existing six-second walk. A pending issue never authorises cleanup or cover capture. Preemption, a clear, a mismatch or loss of authority must still retire it.
 - Finish a verified member walk and decide on the initial look or fire handoff together. Do not transfer a member's step to cover. Recheck the order after any sleep, including during a watch.
 - Exercise the real sweep, scheduled issue and member task with blocked, visible and replaced orders. Compare movement, watch and fire handoffs with the previous combined build. Keep the existing benchmark for interrupted routes and personal orders. Run the server and HC suite and compare with master.
+
+### What changed
+
+At `4caed1e` an unconfirmed MOVE with DoNotPlan keeps its issuing task under observation. The command watcher, maintenance and walk use the same owner check. The walk waits for the first matching plan before accepting readiness, distance or sight as a reason to stop. Its original six-second bound still applies. A command clear, different plan or permission loss can still withdraw the step immediately. Ending a pending task discards its evidence without issuing cleanup. After confirmation, a return to DoNotPlan loses authority.
+
+The last verified stop and first watch or fire decision now run together. A member can finish with MOVE still visible in that call if the plan is pending or matches its step or current position. After sleeping, a member MOVE vetoes the handoff. A leader still needs its surviving evidence to act over MOVE. The three-second watch remains conditional on no assigned target at issue. Fire still goes through task admission. No new watcher, additional movement order, timer or setting.
+
+### Verification on the combined candidate
+
+[Completion regression](../../tools/test_harness/bcombat_test.VR/tests/test_peek_completion.sqf) · [Interrupted orders](../../tools/test_harness/bcombat_test.VR/tests/test_peek_return.sqf) · [Benchmark](../../tools/test_harness/bcombat_test.VR/bench/bench_peek_completion.sqf)
+
+- The earlier `sameMid` failure reproduced on both `c89433f` and `137aa5b` with the preceding HC test order. In both, `new order before launch` protected the personal replacement directly. The combined actor was already within 0.6 m at inspection. Only that explicit refusal, no diversion command or claim, and an observed personal plan or arrival can bypass the hold assertion. Settled replacements must still reach a hold and replay.
+- Against the exact same completed test mission, `137aa5b` lost pending authority during the forced sweep. The revised task kept the walk through confirmation and reached the look. Cancelling before a plan left no cleanup right. The sweep is deliberately forced at the vulnerable instant. Its incidence in ordinary missions remains unknown.
+- In the member fixture a formation gate is substituted to exercise the executor. The native stop control returned JOIN and admitted a fire task on both builds. To exercise the other branch the fixture uses the real end check and a real move to the soldier's feet. A separate run without the early sweep isolated this result. The previous build lost the immediate and delayed fire handoffs. The candidate admitted both and yielded the look to a new personal Move. Fire admission alone does not establish a shot or hit.
+- Eight of eight focused repeats passed all three tests for interrupted peeks, ordinary completion and search return. No gameplay acceptance or release decision. Check a short opening with a real subordinate, both visible and occluded contacts, player and Zeus replacement orders and multiplayer responsiveness in play.
+
+### Timing comparison
+
+[Original manifests, reports and rows](../benchmarks/peek_completion/index.json) from clean fixtures at `ca8b769`. Five paired repeats compared `137aa5b` with `4caed1e`. A separate five repeats used `137aa5b` on both sides. The main PBO digests start with `60a946ea6f9e` and `c59d5e5caca6`. All 40 metrics had matched coverage and same-build controls. All 80 assignments across the two comparisons caught MOVE with DoNotPlan, including the ordinary lane which observes without invoking maintenance.
+
+| Controlled situation | Previous | Revised |
+| --- | ---: | ---: |
+| Ordinary walk, watch observed | 5/5 | 5/5 |
+| Early sweep, watch observed | 0/5 | 5/5 |
+| Early sweep, mean additional travel from 6.5 to 11 s | 18.44 m | 0.12 m |
+| Target appears one second into the trial, fire task observed | 0/5 | 5/5 |
+| Replacement east, mean displacement east | 37.71 m | 40.69 m |
+
+The ordinary long step stopped after about 13 m on both builds. Neither build started a watch or fire task over the replacement. With an early sweep, the old build against itself missed every watch and fire handoff in the corresponding lanes. Additional travel averaged 18.01 and 15.58 m. These deliberately long walks, forced timing, disabled weapons and scripted sight changes isolate the task. They do not estimate combat incidence, damage or player perception.
+
+The first callback pilot observed a settled plan. A single queued observer then sampled before the command in later scenarios, including all early-sweep cases in `ab1-2f312a831a4e` and its control `ab1-fc416aeed970`. Exclude those pilots for the timing question. Bracketing dispatch with two one-shot observers lets only the first observation of MOVE invoke maintenance. Check both noticed and pending on replay.
+
+```sh
+A=docs/benchmarks/peek_completion
+python3 tools/analyze_benchmarks.py "$A/ab1-afc7d8eec2f8" --baseline 137aa5b --noise "$A/ab1-bec159e0df9b"
+```
+
+### Whole candidate
+
+The full comparison `ab1-edf3ae692a9b` used clean checkout `4caed1e` against `c9f0af4`, with the same candidate PBO as the focused comparison. It completed all 150 scenarios with 586 emitted trials on each side. The analyzer found comparable coverage on 3,289 of 3,299 metrics. This was a single run, with no matching whole-suite A/A. Its earlier completion observer missed the timing window. Use the later paired collection above for that question.
+
+- The returning-member peek cases had four correct plans with more than 10 m progress versus zero on master. Both builds had 20 claims and 20 arrivals across 18 peek assignments, with no residual Stop or claim. All six same or nearby personal assignments on the candidate were seen again as the plan and reached within 1 m.
+- All 20 voluntary search route cases had the correct plan versus zero on master. Nineteen gained over 10 m. The late pursuit member gained only 3.1 m despite the sweep and correct route. Eight personal searches continued on each build.
+- The single working opening retained torso screening with a usable sight for 73.5% of samples versus 2.4% on master. Both shoulders were screened in 0% versus 94.5%. Both blind and exposed BLUE controls still took ordinary cover. Do not infer a universal cover benefit from this one run. Live-combat figures also varied, including two damage-enabled RED attacks averaging 2.5 surviving opponents versus 4.0 on master.
+
+Full server and HC runs `ac323a12` and `84fcb3ca` each passed 76/77 with locality and no script diagnostics. The first had an ATTACK moveTo timeout in K1, the second an angled G8 refusal with “no room to blend”. The same K1 timeout appeared in one of four focused runs on each of `137aa5b` and `4caed1e`. The previous build also had one K2 startup failure. This does not resolve the underlying ATTACK variability.
+
+The final standalone run `9b67b36b` with the benchmark workers idle passed 77/77, including HC locality, ATTACK and hop guards, with no skips or script diagnostics. This leaves the causes of the earlier failures open. HEMTT check, build without binarisation and the harness self-test passed. Gameplay and the delivered PBO are unchanged since `4caed1e`. Later commits only revise the benchmark observer and preserve evidence.

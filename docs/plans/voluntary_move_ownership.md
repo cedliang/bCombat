@@ -114,3 +114,9 @@ The correction is local to `codex/voluntary_move_ownership`. Review the actual g
 ## Combined evaluation follow-up
 
 A scheduled cover fallback can reach `owner_move_order` outside the launch block. Keep the exception for a synchronous clear, command issue and claim update in one unscheduled call. Exercise a scheduled caller and check that the next external replacement still revokes the search. Leave the succession policy and movement choices unchanged.
+
+At `4caed1e` both the common issue helper and cover travel dispatch use the existing direct-call pattern. The latter also keeps an ATTACK moveTo and its claim note together. A [scheduled regression](../../tools/test_harness/bcombat_test.VR/tests/test_search_return.sqf) observed both notes in a suspendable context at `137aa5b` and neither in a suspendable context after the correction. The real personal replacement at the same point still invalidated the origin. This tests the call boundary and next command, without assuming a particular frequency of interleaving.
+
+The independent search lifetime fix at `67e1997` compares current time to the absolute deadline. Of 8,000 injected sight timestamps per build, 1,116 previously survived at precisely 12 seconds and zero survived after the fix. Both retained all at 11.99 seconds and none at 12.01. The [regression](../../tools/test_harness/bcombat_test.VR/tests/test_evidence.sqf) exercises five previously failing fractional timestamps. The earlier contact-loss comparison `ab1-3bac97187bae` showed identical issue and visit counts across six scenarios. This is an expiry correction only.
+
+See [the combined evaluation](peek_ownership.md#whole-candidate) for the full comparison and unresolved controls.
