@@ -191,6 +191,8 @@ bcombat_fnc_initiative_try = {
 	if (_dist < 8 || { _dist > ([_unit] call bcombat_fnc_weapon_max_range) }) exitWith { "" };
 
 	_state = [time, _fails + 1, ""];
+	_unit setVariable ["bcombat_initiative", _state];
+
 	private _grp = group _unit;
 	private _canBurst = bcombat_allow_suppressive_fire
 		&& { currentWeapon _unit == primaryWeapon _unit }
@@ -205,9 +207,9 @@ bcombat_fnc_initiative_try = {
 		&& { time - (_grp getVariable ["bcombat_initiative_burst_time", -1e6]) > 4 }
 		&& { [_unit, _threatASL, _target] call bcombat_fnc_initiative_burst_line_open };
 
-	// A holder records an attempt only when it acts: carrying on or recovering draws no contact to wait for.
+	// A holder's opportunity counts as an attempt whatever it chooses, as any soldier's does: the back-off also keeps
+	// the next opportunity from following a hold's hand-back at once, which would chain a move onto the release.
 	if (_holdingCover) exitWith { [_unit, _target, _threatASL, _canBurst, _state] call bcombat_fnc_hold_try };
-	_unit setVariable ["bcombat_initiative", _state];
 
 	// 1. Fire from here, at the current stance or one a firing peek would rise to. Worth a task only if the
 	// perceived position shows from that height. Only what the soldier perceives: whether the enemy is really there
@@ -275,7 +277,7 @@ bcombat_fnc_initiative_try = {
 // The posture choice of a soldier holding cover (bcombat_fnc_hold_choice) at an initiative opportunity. Carries out
 // the winner through the fire task at initiative priority: from the current posture when it already works or lays a
 // burst, else through the firing peek. The task ends with the hold. Returns "fire", "suppress", "rise" or "" (carry
-// on or recover: no command). _attempt is the initiative state to record if it acts.
+// on or recover: no command). _attempt is the initiative state already recorded for this opportunity.
 bcombat_fnc_hold_try = {
 	params ["_unit", "_target", "_threatASL", "_canBurst", "_attempt"];
 
@@ -298,7 +300,6 @@ bcombat_fnc_hold_try = {
 	if (_act == "") exitWith { "" };
 
 	_attempt set [2, _act];
-	_unit setVariable ["bcombat_initiative", _attempt];
 	// One volunteered burst per group every few seconds, as for any soldier.
 	if (_act == "suppress") then { (group _unit) setVariable ["bcombat_initiative_burst_time", time]; };
 	if (_act == "rise") then { _unit setVariable ["bcombat_hold_look", [time, _threatASL, _s get "evidence"]]; };

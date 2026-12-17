@@ -6,6 +6,8 @@
 //   R4  a lost threat ends the hold at once, as before: no look is slipped in on the way out
 //   R5  the enemy is killed while the soldier stands in the peek: the look ends, the peek goes, nothing follows
 //   R6  the enemy vanishes (deleted) while the soldier stands in the peek: the same
+//   R7  a holder behind a full wall carries on; when the hold ends, the opportunity it spent carrying on still backs off
+//       the next one, so no shift is chained onto the hand-back
 call compile preprocessFileLineNumbers "tests\hold_posture_helpers.sqf";
 
 private _rise = ["Land_HBarrier_3_F", -0.17];
@@ -103,6 +105,32 @@ private _rel4 = [_u4, "released"] call BCT_ownerLastEntry;
 	["R5", [2400, 4450, 0], { params ["_e"]; _e allowDamage true; _e setDamage 1; }],
 	["R6", [2660, 4450, 0], { params ["_e"]; deleteVehicle _e; }]
 ];
+
+// R7: carry on behind a full wall, then the hold ends on the lost threat.
+private _b7 = [2920, 4450, 0];
+([_b7, ["Land_CncWall4_F", 0]] call BCT_holdMake) params ["_u7", "", "_e7", "_o7"];
+_cleanup append _o7;
+[[_u7, _e7] call BCT_holdWaitBlind, "R7 fixture: the soldier should lose sight of the enemy"] call BCT_assertTrue;
+_cleanup pushBack ([_b7, _e7] call BCT_holdHide);
+[_u7] call BCT_holdQuiet;
+[[_u7, _e7] call BCT_holdTry, "", "R7 behind a full wall the soldier should carry on"] call BCT_assertEqual;
+[((_u7 getVariable ["bcombat_hold_choice", []]) param [1, ""]), "continue", "R7 the choice is to carry on"] call BCT_assertEqual;
+private _savedLost7 = bcombat_cover_threat_lost_age;
+bcombat_cover_threat_lost_age = 0.5;
+private _kept7 = true;
+private _next7 = "";
+isNil {
+	bcombat_allow_initiative = true;
+	[_u7] call bcombat_fnc_task_rejoin;
+	_kept7 = [_u7, "move"] call bcombat_fnc_owner_holds;
+	// The maintenance tick that releases a hold offers the same soldier an opportunity straight after.
+	_next7 = [_u7, _e7, _kept7] call bcombat_fnc_initiative_try;
+	bcombat_allow_initiative = false;
+};
+bcombat_cover_threat_lost_age = _savedLost7;
+[_kept7, "R7 the lost threat should end the hold"] call BCT_assertFalse;
+[_next7, "", format ["R7 nothing should be chained onto the hand-back (%1)", ([_u7] call bcombat_fnc_task_get_name)]] call BCT_assertEqual;
+[[_u7] call bcombat_fnc_has_task, "R7 no task after the hand-back"] call BCT_assertFalse;
 
 [_cleanup] call BCT_cleanup;
 call BCT_holdEnd;

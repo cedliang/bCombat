@@ -114,9 +114,10 @@ isNil {
 };
 [_r5, "", "P5 under heavy fire the soldier should not rise"] call BCT_assertEqual;
 [((_u5 getVariable ["bcombat_hold_choice", []]) param [1, ""]), "recover", format ["P5 the choice should be to recover (%1)", _u5 getVariable ["bcombat_hold_choice", []]]] call BCT_assertEqual;
-// The same soldier once the pressure has gone.
+// The same soldier at a later opportunity, once the pressure has gone.
 _u5 setVariable ["bcombat_suppression_level", 0];
 _u5 setVariable ["bcombat_suppression_time", time - 60];
+_u5 setVariable ["bcombat_initiative", nil];
 private _r5b = [_u5, _e5] call BCT_holdTry;
 [_r5b, "rise", "P5 with the pressure gone the soldier should rise"] call BCT_assertEqual;
 [{ !([_u5] call bcombat_fnc_has_task) }, 25, 0.1] call BCT_waitUntil;
