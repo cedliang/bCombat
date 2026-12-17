@@ -1,0 +1,54 @@
+{
+  "baseline": "4a6fe43",
+  "failed_reason": null,
+  "purpose": "Ordinary rises during a cover hold, same-build variation and a rejected alternative under pressure",
+  "reference": "docs/plans/fighting_from_cover.md",
+  "runs": [
+    {
+      "baseline_side": "head",
+      "candidate": "4ddf275",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-f047c2cdb6cc",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "4d6b182372be83cf87d4f8c96b1fe238e83f2c70720e81e54974b304eac34354",
+        "plan.json": "f6b7dba7df806920be505306e94a180e06e0f92276e14b1f47cd7c876b774d7d",
+        "report.md": "87c70c3612b640f2238d7c6429c55c3eb6b0c70615a900ab1d4cf1540c3f765f",
+        "rows.csv": "1d75fe7b33d3146e66fa1839385103c66a964ee0729f06a4e0d09f12ff2e99aa"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "local@1ee1d0478026",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-863124ebc97f",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "543aeac451d625e3264837c3a79044fe9a3b2f874a14988b5fdd73938cfbd136",
+        "plan.json": "b8803a1e2fe5e485526e7f6100aa9cf12794e94b41f87ce518919e2e66dd874a",
+        "report.md": "82dff5e2a7639032d66a1f3c2fb49005b4b600fa9656f41abf4d2274e722ea1f",
+        "rows.csv": "c6c98ab52b5ee9cbe33b904abdb4539ae9a1a74502f360c426c38d322885b01c"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "4a6fe43",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-1f35c1398486",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "7153cdd273a806ffd0e963525dfe62843a1f294d79afd863f3c9ce101c6f5d61",
+        "plan.json": "f6b7dba7df806920be505306e94a180e06e0f92276e14b1f47cd7c876b774d7d",
+        "report.md": "e737a4d4c8d41411236f7470f9600da94dd2f06115d402c81eb5bec062d9a9da",
+        "rows.csv": "55b3233aea44e234af0f1da4b52e30ae1d70e4d1d8f1af06ad9657830541f788"
+      }
+    }
+  ],
+  "version": 1
+}

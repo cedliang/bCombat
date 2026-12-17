@@ -1,0 +1,39 @@
+{
+  "baseline": "4a6fe43",
+  "failed_reason": null,
+  "purpose": "Earlier comparison before pending look cleanup, including the renewed pressure losses",
+  "reference": "docs/plans/fighting_from_cover.md",
+  "runs": [
+    {
+      "baseline_side": "head",
+      "candidate": "904c537",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-af66f91df462",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "ff3f0f66eb58bd08c3c23d813ca83ab402beddd6bb6e29edc149b5625c02d9ac",
+        "plan.json": "f6b7dba7df806920be505306e94a180e06e0f92276e14b1f47cd7c876b774d7d",
+        "report.md": "305d47541e5de8bddd5527ce1476cb076c5938775522b88f4cb7613da17d84fd",
+        "rows.csv": "f7b8a45bd94d4e19334f89d953a8adc1a69cc246a2de925ab6ba8c9ffd81c158"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "4a6fe43",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-7a241b022981",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "e75ac6a61d8a3ed47dba327af8ef01843c491ed71e6c15b4c5137652f2aabd92",
+        "plan.json": "f6b7dba7df806920be505306e94a180e06e0f92276e14b1f47cd7c876b774d7d",
+        "report.md": "89dea0ab8f5b3f8b4c5f530cb343033c0a79020e1ce3ab544302b06c2dd8349a",
+        "rows.csv": "965f5b291ba828ea8c5fc4aa1a91ec6f5ae100465355559aaef5357615bc805b"
+      }
+    }
+  ],
+  "version": 1
+}
