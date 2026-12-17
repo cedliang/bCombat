@@ -625,6 +625,7 @@ bcombat_fnc_suppression_step = {
 	private _droppedPeek = false;
 	if ((_event == 11 || { _level > 65 }) && { (_unit getVariable ["bcombat_peek_stance", ""]) != "" }) then {
 		_unit setVariable ["bcombat_peek_stance", nil];
+		[_unit] call bcombat_fnc_peek_adjust_clear;
 		_droppedPeek = true;
 	};
 
@@ -1550,12 +1551,23 @@ bcombat_fnc_suppress = {
 	true
 };
 
+// Restores a bCombat-owned fine vertical stance adjustment (AdjustF) back to neutral crouch.
+bcombat_fnc_peek_adjust_clear = {
+	params [["_unit", objNull, [objNull]]];
+	if (isNull _unit || { !(_unit getVariable ["bcombat_peek_adjusted", false]) }) exitWith {};
+	_unit setVariable ["bcombat_peek_adjusted", nil];
+	if (local _unit && { alive _unit } && { !isPlayer _unit } && { ((toLower (animationState _unit)) find "adj") >= 0 }) then {
+		_unit playActionNow "AdjustB";
+	};
+};
+
 // Clears any active firing-peek posture override and immediately restores suppression or default stance.
 bcombat_fnc_peek_clear = {
 	params [["_unit", objNull, [objNull]]];
 	if (isNull _unit) exitWith {};
 
 	private _wasPeek = _unit getVariable ["bcombat_peek_stance", ""];
+	[_unit] call bcombat_fnc_peek_adjust_clear;
 	if (_wasPeek == "") exitWith {};
 	_unit setVariable ["bcombat_peek_stance", nil];
 
@@ -1631,7 +1643,7 @@ bcombat_fnc_stance_set = {
 			&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 65 }
 			&& { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_fire" }
 		): {
-			_st = _peek;
+			_st = [_peek, "Middle"] select (_peek == "HighKneel");
 		};
 
 		case (

@@ -139,6 +139,7 @@ bcombat_fnc_on_unit_local = {
 		_unit setVariable ["bcombat_smoke_grenades_checktime", nil];
 		_unit setVariable ["bcombat_cover_retry", nil];
 		_unit setVariable ["bcombat_peek_stance", nil];
+		_unit setVariable ["bcombat_peek_adjusted", nil];
 		_unit setVariable ["bcombat_mission_unitpos", nil];
 		_unit setVariable ["bcombat_hold_decision", nil];
 		_unit setVariable ["bcombat_fire_state", nil];

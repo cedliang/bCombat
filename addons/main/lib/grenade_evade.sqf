@@ -88,6 +88,7 @@ bcombat_fnc_grenade_evade = {
 		_unit setVariable ["bcombat_stance", nil];
 	};
 	_unit setVariable ["bcombat_peek_stance", nil];
+	[_unit] call bcombat_fnc_peek_adjust_clear;
 
 	if (_first) then {
 		[_unit, "grenade", "evading", "none", format ["%1 m", (round (_distance * 10)) / 10]] call bcombat_fnc_owner_log;

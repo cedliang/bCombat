@@ -130,6 +130,7 @@ bcombat_fnc_owner_release = {
 		};
 		_cover deleteAt "retained";
 		_cover deleteAt "inspected";
+		[_unit] call bcombat_fnc_peek_adjust_clear;
 		// A new cover request still on its way keeps its own trigger.
 		if !("movingTo" in _cover) then {
 			_cover deleteAt "trigger";

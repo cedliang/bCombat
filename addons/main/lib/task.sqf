@@ -429,7 +429,12 @@ bcombat_fnc_task_fire_update_peek = {
 			[_unit] call bcombat_fnc_peek_clear;
 		};
 		_state set ["peekAnchorASL", _threatASL];
-		if (([_unit] call bcombat_fnc_stance_get) == _curPeek) then {
+		private _atPeek = if (_curPeek == "HighKneel") then {
+			stance _unit == "CROUCH" && { ((toLower (animationState _unit)) find "adj") >= 0 }
+		} else {
+			([_unit] call bcombat_fnc_stance_get) == _curPeek
+		};
+		if (_atPeek) then {
 			private _reachedAt = _state getOrDefault ["peekReachedAt", -1];
 			if (_reachedAt < 0) then {
 				_reachedAt = time;
@@ -465,6 +470,10 @@ bcombat_fnc_task_fire_update_peek = {
 	private _permitted = ([_unit] call bcombat_fnc_permitted_fire_stances) select { _x != _stance };
 	if (_permitted isEqualTo []) exitWith {};
 
+	private _candidates = _permitted;
+	if (_stance == "Middle" && { _state getOrDefault ["startedInHold", false] } && { _unit checkAIFeature "ANIM" } && { !([_unit] call bcombat_fnc_hop_active) }) then {
+		_candidates = ["HighKneel"] + _permitted;
+	};
 	private _baseASL = getPosASL _unit;
 	private _nextStance = "";
 	{
@@ -473,23 +482,42 @@ bcombat_fnc_task_fire_update_peek = {
 			[_unit, _threatASL, _nextMuzzleZ, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear
 			&& { ([_unit, "VIEW", _enemy] checkVisibility [_baseASL vectorAdd [0, 0, _nextEyeZ], _threatASL]) > bcombat_visibility_threshold }
 		) exitWith { _nextStance = _x; };
-	} forEach _permitted;
+	} forEach _candidates;
 	if (_nextStance == "") exitWith {};
 
-	_unit setUnitPosWeak _nextStance;
-	// A strong mission setUnitPos rejects setUnitPosWeak synchronously: never record a peek marker for a pinned unit.
-	if (toUpper (unitPos _unit) != toUpper _nextStance) exitWith {
-		if (toUpper (unitPos _unit) != "AUTO") then {
-			_unit setVariable ["bcombat_mission_unitpos", toUpper (unitPos _unit)];
+	if (_nextStance == "HighKneel") then {
+		// Verify a strong mission setUnitPos is not pinning this unit before issuing AdjustF.
+		private _prevPos = unitPos _unit;
+		_unit setUnitPosWeak "Up";
+		private _canChange = toUpper (unitPos _unit) == "UP";
+		_unit setUnitPosWeak ([_prevPos, "Middle"] select (_prevPos == "AUTO"));
+		if (!_canChange) exitWith {
+			if (toUpper (unitPos _unit) != "AUTO") then {
+				_unit setVariable ["bcombat_mission_unitpos", toUpper (unitPos _unit)];
+			};
+			_nextStance = "";
 		};
+		_unit playActionNow "AdjustF";
+		_unit setVariable ["bcombat_peek_adjusted", true];
+		_unit setVariable ["bcombat_stance", "Middle"];
+	} else {
+		_unit setUnitPosWeak _nextStance;
+		// A strong mission setUnitPos rejects setUnitPosWeak synchronously: never record a peek marker for a pinned unit.
+		if (toUpper (unitPos _unit) != toUpper _nextStance) exitWith {
+			if (toUpper (unitPos _unit) != "AUTO") then {
+				_unit setVariable ["bcombat_mission_unitpos", toUpper (unitPos _unit)];
+			};
+			_nextStance = "";
+		};
+		_unit setVariable ["bcombat_stance", _nextStance];
 	};
+	if (_nextStance == "") exitWith {};
 
 	_state set ["peekBaseStance", _stance];
 	_state set ["peekAnchorASL", _threatASL];
 	_state set ["peekEnteredAt", time];
 	_state set ["peekReachedAt", -1];
 	_unit setVariable ["bcombat_peek_stance", _nextStance];
-	_unit setVariable ["bcombat_stance", _nextStance];
 	[{ format ["peek enter unit=%1 from=%2 to=%3 level=%4", _unit, _stance, _nextStance, _level] }, 7] call bcombat_fnc_debug;
 };
 
@@ -875,7 +903,13 @@ bcombat_fnc_task_fire_engage = {
 	} else {
 		private _suppressed = false;
 		private _peekTarget = _unit getVariable ["bcombat_peek_stance", ""];
-		private _risingToPeek = _peekTarget != "" && { ([_unit] call bcombat_fnc_stance_get) != _peekTarget };
+		private _risingToPeek = _peekTarget != "" && {
+			if (_peekTarget == "HighKneel") then {
+				stance _unit != "CROUCH" || { ((toLower (animationState _unit)) find "adj") < 0 }
+			} else {
+				([_unit] call bcombat_fnc_stance_get) != _peekTarget
+			}
+		};
 		if (_risingToPeek) then { _state set ["deferredRiseCheck", true]; };
 		private _maySuppressNow = !_holdObs
 			|| { _state getOrDefault ["hadVisual", false] }
@@ -1501,7 +1535,14 @@ bcombat_fnc_task_fire = {
 					if (_state getOrDefault ["peekEmpty", false]) exitWith {};
 					private _peekStance = _unit getVariable ["bcombat_peek_stance", ""];
 					private _deferredNow = false;
-					if (_peekStance != "" && { ([_unit] call bcombat_fnc_stance_get) == _peekStance }) then {
+					private _loopAtPeek = _peekStance != "" && {
+						if (_peekStance == "HighKneel") then {
+							stance _unit == "CROUCH" && { ((toLower (animationState _unit)) find "adj") >= 0 }
+						} else {
+							([_unit] call bcombat_fnc_stance_get) == _peekStance
+						}
+					};
+					if (_loopAtPeek) then {
 						if ((_state getOrDefault ["peekReachedAt", -1]) < 0) then {
 							_state set ["peekReachedAt", time];
 							if (_state getOrDefault ["holdObservation", false]) then {
