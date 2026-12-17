@@ -4,7 +4,7 @@
 
 **Check the origin of the return order first.** A soldier in an AI-led group with no mission order sometimes left to resume bCombat’s own investigation or chase. In one observed cycle the scout record had expired 18 seconds earlier. Replaying a point also cost the next group turn. Preserve the ability to pursue a live objective, including native ATTACK. A useful firing position can advance that objective.
 
-**The cycling was real. Losing an active opening was uncommon here.** In ten fights without a mission order, 40 releases led to movement, renewed incoming fire and another claim. During 39 of those preceding holds I found neither corroborated personal sight nor a shot linked to an opponent impact. Twenty-five returned within 3 m. The main gameplay question is what the soldier can do **during a screened but apparently blind hold**, before the next hand-back. Extending every hold could lengthen those blind intervals. The evidence for a scored alternative at a free Halt still comes chiefly from [the controlled opening](cover_participation.md#already-active-already-screened-or-exposed).
+**The cycling was real. Losing an active opening was uncommon here.** In ten fights without a mission order, 40 releases led to movement, renewed incoming fire and another claim. During 39 of those preceding holds I found neither corroborated personal sight nor a shot linked to an opponent impact. Twenty-five returned within 3 m. The main gameplay question is what the soldier can do **during a screened but apparently blind hold**, before the next hand-back. Extending every hold could lengthen those blind intervals. The evidence for a scored alternative at a free Halt still comes chiefly from [the controlled opening](cover_participation.md#already-active-already-screened-or-exposed) and [its v1.27.1 follow-up](position_value.md#at-the-actual-decision).
 
 ## What the server measured
 
@@ -77,6 +77,10 @@ All ten scripted leaders had replayed north personally before the turn. Seven he
 A-10’s leader still planned the investigation at cutoff despite a new waypoint. After opponents were removed four other actors received a replay of chase points and ended detached on those points, A-1 soldier 8, A-6 soldier 2, A-15 soldier 8 and A-14 soldier 9. The last occurred in the removal frame. The test knows the opponents disappeared. A soldier need not know this immediately.
 
 All 30 individual recipients had an owned STOP. Twenty-nine showed their new private plan within 0.27 s. Only six gained over 10 m before the group turned. At cutoff 27 had the right private plan and gain. All three misses came on Route after another detour captured the private point and then yielded to formation as `order replaced`. Ten of 360 actors still had movement claims and STOP at cutoff. Without the right plan, proximity is insufficient evidence of regrouping.
+
+## Related controls
+
+The [separate release-time check](probes/cover_departures/exit/README.md) found a nominally usable posture against the initiative focus at nine of 24 time-limit releases and none of 35 threat-loss releases in eight further Free missions. The [position study](position_value.md#where-the-shortcuts-fail) shows why a nominal opening cannot establish whether a soldier will use it. The [native comparison](probes/group_turn/README.md) isolates the cost of replay even without a STOP.
 
 ## Recommendation and limits
 

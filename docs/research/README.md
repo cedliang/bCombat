@@ -37,6 +37,9 @@ The initial v1.25 series is complete. Each report opens with its findings and li
 | [Formation paths](formation_path.md) | Does an intermediate stop follow the formation destination when only the leader placement changes? | `7ac4152` on harness `5354485` | Complete |
 | [Cover path handover](cover_path_handover.md) | Does an opposing order override formation travel, and when do final hop attempts run out? | `7ac4152` on harness `5354485` | Complete |
 | [Same-batch competing contact opportunities](contact_opportunities.md) | Does single-event danger-queue selection lose enough usable same-batch opportunities on defaults to justify a selector? | Unreleased `e98f9f6`, branch start `cfe2799` · [replay](probes/contact_opportunities/README.md) | Complete |
+| [Leaving cover](cover_departures.md) · [Posture at release](probes/cover_departures/exit/README.md) | Which decisions cost a useful position in larger fights? | v1.27.1 `3eaebab` | Complete |
+| [Recognising a productive position](position_value.md) | Which evidence can a soldier use before choosing to move? | v1.27.1 `3eaebab` | Complete |
+| [Native group turns](probes/group_turn/README.md) | Can replaying a point change the next group order without combat? | Native · v1.27.1 harness | Complete |
 
 These studies use different gameplay baselines. Keep the original engine replays pinned. Record the report and probe revision separately from the build being observed.
 
