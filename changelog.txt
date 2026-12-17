@@ -5,6 +5,7 @@ Unreleased
 * When two soldiers independently choose cover, a leader can wait up to 0.25 seconds for a direct follower to start. A follower whose leader is also heading for cover can begin with ordinary Arma movement instead of a Direct Cover Hop.
 * A changed destination, Stop or movement lock visible to the soldier can now cancel a cover move up to the first movement command, including a Direct Cover Hop or a walk after a rejected hop. A leader can also cancel if the destination gains or loses its match to the active MOVE waypoint.
 * A cover move cancelled before the soldier starts no longer spends the long movement cooldown. The short search delay still applies to fresh incoming fire.
+* Fixed **Halt Cover for Player Squads**. It stays off by default. When enabled, your AI in COMBAT can seek nearby cover from a known threat after you stand still for about ten seconds. This requires **Halt Cover**, **Reactive Cover Under Fire**, **Reactive Cover for Player Squads** and **Cover Eligible Units** set to **All units**.
 
 v1.26
 -----

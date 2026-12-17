@@ -226,10 +226,15 @@ bcombat_fnc_maintenance_tick = {
 			};
 			[_unit] call bcombat_fnc_scout_expire;
 
-			if (
-				!(isPlayer (leader _unit))
-				&& { behaviour _unit == "COMBAT" }
-			) then {
+			if (behaviour _unit == "COMBAT") then {
+				// A player's squad can opt into Halt alone. Give a fresh hand-back time to take effect.
+				if ([_unit] call bcombat_fnc_is_player_led) then {
+					if (bcombat_allow_player_group_halt_cover && { bcombat_allow_halt_cover } && { !_releasedNow }) then {
+						[_unit, _unit findNearestEnemy _unit, [_unit, "move"] call bcombat_fnc_owner_holds] call bcombat_fnc_halt_try;
+					};
+					continue;
+				};
+
 				private _holdingCover = [_unit, "move"] call bcombat_fnc_owner_holds;
 				private _enemy = _unit findNearestEnemy _unit;
 

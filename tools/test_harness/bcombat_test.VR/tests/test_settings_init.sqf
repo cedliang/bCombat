@@ -58,6 +58,8 @@ if (isDedicated) then {
 [bcombat_cover_mode, 1, "bcombat_cover_mode default should be 1"] call BCT_assertEqual;
 [bcombat_cover_radius, [40, 25], "bcombat_cover_radius default should be [40, 25]"] call BCT_assertEqual;
 [bcombat_allow_player_group_cover, "bcombat_allow_player_group_cover default should be true"] call BCT_assertTrue;
+[bcombat_allow_halt_cover, "Halt Cover should be on by default"] call BCT_assertTrue;
+[bcombat_allow_player_group_halt_cover, "Halt Cover for Player Squads should be off by default"] call BCT_assertFalse;
 [bcombat_allow_targeting, "bcombat_allow_targeting default should be true"] call BCT_assertTrue;
 [bcombat_allow_player_group_targeting, "bcombat_allow_player_group_targeting default should be true"] call BCT_assertTrue;
 [bcombat_allow_pursuit, "bcombat_allow_pursuit default should be true"] call BCT_assertTrue;

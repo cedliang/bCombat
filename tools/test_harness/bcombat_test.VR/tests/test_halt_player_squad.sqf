@@ -2,14 +2,17 @@
 // bcombat_allow_player_group_halt_cover (default off). The harness has no real player, so the leader is an AI soldier that
 // bcombat_fnc_is_player_led reports as a player (as test_phase2_cover_stance does), pinned with PATH and MOVE off and
 // moved only by setPos. What a human leader does (how long it stands, how it shifts about) needs a playtest. The
-// fixture is that leader and one member, BLUE so nobody fires, with an unarmed enemy 120 m north. Calls to halt_try
-// run inside isNil, so the maintenance tick cannot act between a case's set-up and its call.
+// fixture is that leader and one member, BLUE so nobody fires, with an unarmed enemy 120 m north. Exercise the
+// whole maintenance sweep. A raw isPlayer check still sees an AI leader and would reach Halt via the wrong branch.
 
 private _savedDegrade = bcombat_degradation_distance;
 private _savedDangerMax = bcombat_danger_max_distance;
 private _savedAllow = bcombat_allow_halt_cover;
 private _savedPlayerHalt = bcombat_allow_player_group_halt_cover;
 private _savedPlayerCover = bcombat_allow_player_group_cover;
+private _savedCover = bcombat_allow_cover;
+private _savedMode = bcombat_cover_mode;
+private _savedContact = bcombat_allow_contact_cover;
 private _savedSmoke = bcombat_allow_smoke_grenades;
 private _savedInitiative = bcombat_allow_initiative;
 private _origIsPlayerLed = bcombat_fnc_is_player_led;
@@ -19,7 +22,7 @@ bcombat_player_positions_until = -1;
 bcombat_allow_smoke_grenades = false;
 bcombat_allow_initiative = false;
 bcombat_allow_player_group_cover = true;
-// Off until the fixture has settled; _try turns halt cover on for its call only.
+// Keep the background timer from starting a move between controlled sweeps.
 bcombat_allow_halt_cover = false;
 bcombat_allow_player_group_halt_cover = false;
 
@@ -92,35 +95,67 @@ sleep 0.5;
 private _threatASL = ([_sub, _enemy] call bcombat_fnc_get_threat_anchor) select 1;
 [([_sub, _threatASL, _enemy] call bcombat_fnc_unit_in_cover) select 0, "fixture: the member should stand in the open"] call BCT_assertFalse;
 
-private _try = {
-	params [["_setup", {}], ["_unit", _sub]];
-	private _ret = "";
+// Trap AI-only dispatch inside a single unscheduled sweep. The stand-in would otherwise pass both the
+// direct-Halt test and a sweep that still excluded real player leaders. Leave Halt and the executor intact.
+private _aiOnly = ["bcombat_fnc_unstuck_unit", "bcombat_fnc_try_chase_target", "bcombat_fnc_try_combat_actions",
+	"bcombat_fnc_contact_try", "bcombat_fnc_initiative_try"];
+private _aiCalls = 0;
+private _sweep = {
+	params [["_setup", {}], ["_place", true]];
+	private _admitted = false;
 	isNil {
 		bcombat_allow_halt_cover = true;
-		_unit setVariable ["bcombat_halt_next", nil];
-		if (_unit == _sub) then { _sub setPosATL _subHome; };
+		bcombat_allow_contact_cover = true;
+		_sub setVariable ["bcombat_halt_next", nil];
+		if (_place) then { _sub setPosATL _subHome; };
 		call _setup;
-		_ret = [_unit, _enemy, false] call bcombat_fnc_halt_try;
+		private _originals = _aiOnly apply { missionNamespace getVariable _x };
+		{
+			missionNamespace setVariable [_x, {
+				if ((_this select 0) == _sub) then { _aiCalls = _aiCalls + 1; };
+				""
+			}];
+		} forEach _aiOnly;
+		call bcombat_fnc_maintenance_tick;
+		{ missionNamespace setVariable [_x, _originals select _forEachIndex]; } forEach _aiOnly;
+		bcombat_allow_contact_cover = _savedContact;
 		bcombat_allow_halt_cover = false;
+		_admitted = [_sub] call bcombat_fnc_has_task;
 	};
-	_ret
+	_admitted
 };
 
 // G. Guards: the player is never moved; a member under the player's STOP or with player-led cover off stays.
 _halted = [{ ([_grp] call bcombat_fnc_group_halt_state) select 0 }, 12, 0.2] call BCT_waitUntil;
 [_halted, "G fixture: the squad should be halted"] call BCT_assertTrue;
-[[{}, _ldr] call _try, "", "G: the player itself should never take a halt move"] call BCT_assertEqual;
-[[{ bcombat_allow_player_group_halt_cover = false; }] call _try, "", "G: with the setting off the member should stay"] call BCT_assertEqual;
+[[{ bcombat_allow_player_group_halt_cover = false; }] call _sweep, "G: with the setting off the member should stay"] call BCT_assertFalse;
 bcombat_allow_player_group_halt_cover = true;
-[[{ bcombat_allow_player_group_cover = false; }] call _try, "", "G: with player-led cover off the member should stay"] call BCT_assertEqual;
+[[{ bcombat_allow_halt_cover = false; }] call _sweep, "G: Halt Cover disabled"] call BCT_assertFalse;
+[[{ bcombat_allow_cover = false; }] call _sweep, "G: Reactive Cover Under Fire disabled"] call BCT_assertFalse;
+bcombat_allow_cover = _savedCover;
+[[{ bcombat_cover_mode = 0; }] call _sweep, "G: Leader only excludes the member"] call BCT_assertFalse;
+bcombat_cover_mode = _savedMode;
+[[{ bcombat_allow_player_group_cover = false; }] call _sweep, "G: with player-led cover off the member should stay"] call BCT_assertFalse;
 bcombat_allow_player_group_cover = true;
-// The player's STOP is the last case: after a doFollow next to its slot a member reads plan DoNotPlan, which
-// can_move_to_cover's player-led rule takes for a post the player sent it to, so it would block the cases below.
+{
+	private _feature = _x;
+	[[{ _sub disableAI _feature; }] call _sweep, format ["G: respect %1 lock", _feature]] call BCT_assertFalse;
+	[_sub checkAIFeature _feature, format ["G: retain %1 lock", _feature]] call BCT_assertFalse;
+	_sub enableAI _feature;
+} forEach ["PATH", "MOVE", "COVER"];
 
 // M. The member takes cover behind its wall and holds, anchored to the player.
-private _moved = [] call _try;
-[_moved, "move", "M: a member of a halted player's squad in the open should take cover near its slot"] call BCT_assertEqual;
-private _held = [{ [_sub, "move"] call bcombat_fnc_owner_holds && { !([_sub] call bcombat_fnc_has_task) } }, 15, 0.1] call BCT_waitUntil;
+private _moved = [] call _sweep;
+[_moved, "M: maintenance should send a free member to cover near its slot"] call BCT_assertTrue;
+[[_ldr] call bcombat_fnc_has_task, "M: never send the player to cover"] call BCT_assertFalse;
+private _request = [_sub, "requested"] call BCT_ownerLastEntry;
+[_request param [3, ""], "halt", "M: maintenance should request ordinary Halt"] call BCT_assertEqual;
+[[_sub] call bcombat_fnc_has_reactive_task, "M: reactions must be able to preempt Halt"] call BCT_assertFalse;
+private _holding = {
+	(([_sub] call bcombat_fnc_cover_hold) param [4, -1]) > time
+		&& { [_sub, "move"] call bcombat_fnc_owner_holds && { !([_sub] call bcombat_fnc_has_task) } }
+};
+private _held = [_holding, 15, 0.1] call BCT_waitUntil;
 [_held, format ["M: the member should hold at its cover (last entry %1)", [_sub] call BCT_ownerLastEntry]] call BCT_assertTrue;
 private _hold = [_sub] call bcombat_fnc_cover_hold;
 [_hold param [0, objNull], _ldr, "M: the member's anchor should be the player"] call BCT_assertEqual;
@@ -146,24 +181,52 @@ private _rel = [_sub, "released"] call BCT_ownerLastEntry;
 // O. Turning the setting off ends a halt hold the same way. The player goes back where it stood, so the member's slot
 // and its wall are where they were.
 _ldr setPosATL _ldrPos0;
-_settled = [{ currentCommand _sub == "" && { vectorMagnitude (velocity _sub) < 0.2 } }, 15, 0.2] call BCT_waitUntil;
-_halted = [{ ([_grp] call bcombat_fnc_group_halt_state) select 0 }, 15, 0.2] call BCT_waitUntil;
-[_settled && _halted, "O fixture: the squad should be halted again with the member settled"] call BCT_assertTrue;
-_moved = [] call _try;
-[_moved, "move", "O: the member should take cover again once the player has stood again"] call BCT_assertEqual;
-_held = [{ [_sub, "move"] call bcombat_fnc_owner_holds && { !([_sub] call bcombat_fnc_has_task) } }, 15, 0.1] call BCT_waitUntil;
+// After a rejoin the member can still be motionless when the wait starts, then walk while the leader settles.
+// Require both at once and refresh the known enemy after the previous hold behind the wall.
+private _readyAgain = {
+	private _ready = [{
+		([_grp] call bcombat_fnc_group_halt_state) select 0
+			&& { currentCommand _sub == "" && { vectorMagnitude (velocity _sub) < 0.2 } }
+			&& { [_sub] call bcombat_fnc_player_order_free }
+	}, 20, 0.1] call BCT_waitUntil;
+	_sub reveal [_enemy, 4];
+	[_ready, format ["fixture: member must settle with the leader (%1, %2, %3 m/s)", currentCommand _sub, expectedDestination _sub, vectorMagnitude velocity _sub]] call BCT_assertTrue;
+};
+call _readyAgain;
+_moved = [] call _sweep;
+[_moved, "O: the member should take cover again once the player has stood again"] call BCT_assertTrue;
+_held = [_holding, 15, 0.1] call BCT_waitUntil;
 [_held, "O: the member should hold again"] call BCT_assertTrue;
 bcombat_allow_player_group_halt_cover = false;
 _gone = [{ !([_sub, "move"] call bcombat_fnc_owner_holds) }, 8, 0.1] call BCT_waitUntil;
 _rel = [_sub, "released"] call BCT_ownerLastEntry;
 [_gone && { (_rel param [5, ""]) == "squad moving" }, format ["O: turning the setting off should end a halt hold (last entry %1)", [_sub] call BCT_ownerLastEntry]] call BCT_assertTrue;
 
-// G (last). A member the player told to stop stays.
-_settled = [{ currentCommand _sub == "" && { vectorMagnitude (velocity _sub) < 0.2 } }, 15, 0.2] call BCT_waitUntil;
+// G (last). A new Move between admission and launch wins. Further sweeps leave it and a later Stop alone.
 bcombat_allow_player_group_halt_cover = true;
-_halted = [{ ([_grp] call bcombat_fnc_group_halt_state) select 0 }, 15, 0.2] call BCT_waitUntil;
-[_settled && _halted, "G fixture: the squad should be halted again with the member settled"] call BCT_assertTrue;
-[[{ doStop _sub; }] call _try, "", "G: a member the player told to stop should stay"] call BCT_assertEqual;
+call _readyAgain;
+private _post = _subHome vectorAdd [-25, 0, 0];
+private _before = time;
+isNil {
+	_moved = [] call _sweep;
+	[_moved, format ["G: replacement needs a pending Halt (knowledge=%1, searched=%2, slot=%3)",
+		[_sub, _enemy] call bcombat_fnc_get_target_knowledge, !isNil { _sub getVariable "bcombat_halt_next" },
+		_subHome distance2D formationPosition _sub]] call BCT_assertTrue;
+	_sub doMove _post;
+};
+private _replaced = [{
+	!([_sub] call bcombat_fnc_has_task) && { currentCommand _sub == "MOVE" }
+		&& { ((expectedDestination _sub) param [0, []]) distance2D _post < 2 }
+}, 4, 0.05] call BCT_waitUntil;
+[_replaced, format ["G: leave the new Move in place (%1, %2)", currentCommand _sub, expectedDestination _sub]] call BCT_assertTrue;
+[[_sub, "move"] call bcombat_fnc_owner_holds, "G: a cancelled launch must leave no claim"] call BCT_assertFalse;
+[(([_sub, "moving"] call BCT_ownerLastEntry) param [0, -1]) < _before, "G: the superseded move must not start"] call BCT_assertTrue;
+[[_grp] call bcombat_fnc_cover_blacklist_purge, [], "G: release the pending reservation"] call BCT_assertEqual;
+[[{}, false] call _sweep, "G: an active personal Move blocks Halt"] call BCT_assertFalse;
+[currentCommand _sub, "MOVE", "G: keep the active personal Move"] call BCT_assertEqual;
+[[{ doStop _sub; }, false] call _sweep, "G: a member the player told to stop should stay"] call BCT_assertFalse;
+[currentCommand _sub, "STOP", "G: keep the new Stop"] call BCT_assertEqual;
+[_aiCalls, 0, "maintenance must keep AI-only actions out of a player's squad"] call BCT_assertEqual;
 
 bcombat_fnc_is_player_led = _origIsPlayerLed;
 BCT_fakePlayerLeader = nil;
@@ -174,4 +237,5 @@ bcombat_allow_smoke_grenades = _savedSmoke;
 bcombat_allow_initiative = _savedInitiative;
 bcombat_degradation_distance = _savedDegrade;
 bcombat_danger_max_distance = _savedDangerMax;
+bcombat_player_positions_until = -1;
 [_cleanup] call BCT_cleanup;

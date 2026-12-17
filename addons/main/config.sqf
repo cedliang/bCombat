@@ -434,7 +434,7 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 [
 	"bcombat_allow_player_group_halt_cover",
 	"CHECKBOX",
-	["Halt Cover for Player Squads", "Halt Cover for AI in a player-led squad: after the player stands still for ~10 s in COMBAT, idle subordinates in the open take cover near their formation slot and rejoin when the player moves ~3 m, issues an order, or leaves COMBAT. Requires Halt Cover and Reactive Cover for Player Squads."],
+	["Halt Cover for Player Squads", "After you stand still for about 10 s, AI in COMBAT with a known threat can take cover near their formation slots. They yield to new movement orders and can rejoin when you move about 3 m or combat ends. Requires Halt Cover, Reactive Cover Under Fire, Reactive Cover for Player Squads and Cover Eligible Units set to All units."],
 	_catCover,
 	false,
 	1
