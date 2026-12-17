@@ -89,7 +89,9 @@ private _tests = [
 	["test_cover_decide", "tests\test_cover_decide.sqf"],
 	["test_evade_posture", "tests\test_evade_posture.sqf"],
 	["test_grenade_evade", "tests\test_grenade_evade.sqf"],
-	["test_cover_path", "tests\test_cover_path.sqf"]
+	["test_cover_path", "tests\test_cover_path.sqf"],
+	["test_fighting_from_cover", "tests\test_fighting_from_cover.sqf"],
+	["test_fighting_from_cover_guards", "tests\test_fighting_from_cover_guards.sqf"]
 ];
 
 // Opt-in A/B benchmarks for `run_tests.py ab`. They measure behaviour and are never part of the
@@ -124,7 +126,8 @@ private _bench = [
 	["bench_throw", "bench\bench_throw.sqf"],
 	["bench_smoke_cost", "bench\bench_smoke_cost.sqf"],
 	["bench_smoke_cover", "bench\bench_smoke_cover.sqf"],
-	["bench_route_exposure", "bench\bench_route_exposure.sqf"]
+	["bench_route_exposure", "bench\bench_route_exposure.sqf"],
+	["bench_fighting_from_cover", "bench\bench_fighting_from_cover.sqf"]
 ];
 
 if (fileExists "bench_manifest.sqf") then {
