@@ -190,6 +190,9 @@ BCB_openingBody = {
 			private _point = [];
 			private _speed = vectorMagnitude velocity _u;
 			private _stance = stance _u;
+			private _fire = _u getVariable "bcombat_fire_state";
+			private _look = !isNil "_fire" && { "opening" in _fire };
+			private _direct = !isNil "_fire" && { _fire getOrDefault ["directActive",false] };
 			if (!isNull _e) then {
 				_body = [_u,_e,_wall] call BCB_openingBody;
 				_raw = _u targetKnowledge _e;
@@ -201,7 +204,8 @@ BCB_openingBody = {
 				if (_stop && { !("landing" in _s) }) then { _s set ["landing",_p]; _s set ["arrive",_t]; };
 				if (_peek != "" && { !("offer" in _s) }) then { _s set ["offer",_t]; };
 				if (_stop && _fresh && { !("sight" in _s) }) then { _s set ["sight",_t]; };
-				if (_peek != "" && _stance == "STAND" && { !("riseDelay" in _s) }) then { _s set ["riseDelay",_t - (_s get "offer")]; };
+				if (_peek != "" && { (_s getOrDefault ["peek",""]) == "" }) then { _s set ["entry",_t]; };
+				if (_peek != "" && _stance == "STAND" && { !("riseDelay" in _s) }) then { _s set ["riseDelay",_t - (_s get "entry")]; };
 				{
 					_x params ["_k","_yes"];
 					if (_yes) then { _s set [_k,1 + (_s getOrDefault [_k,0])]; };
@@ -209,6 +213,7 @@ BCB_openingBody = {
 					["samples",true],["joint",_body == 3 && _fresh],["usable",_body >= 2 && _fresh],
 					["full",_body == 3],["open",_body == 0],["stillOpen",_body == 0 && _speed < 0.3],
 					["exposed",[_u,_e] call BCB_isExposed],["blind",_stop && !_fresh && (_raw select 1) && (_raw select 2) > 0 && time - (_raw select 2) < 10],
+					["looking",_look],["attackLook",_look && _cmd == "ATTACK"],["direct",_direct],
 					["attack",_cmd == "ATTACK"],["attackHold",_cmd == "ATTACK" && _stop],
 					["drift",_stop && { _p distance2D (_s get "landing") > 3 }],["standing",_stance == "STAND"],
 					["switches",_stance != (_s getOrDefault ["pose",_stance])],["entries",_peek != "" && (_s getOrDefault ["peek",""]) == ""]
@@ -227,7 +232,7 @@ BCB_openingBody = {
 				([_u,_u findNearestEnemy _u] call bcombat_fnc_initiative_target) call _who,
 				_u getVariable ["bcombat_suppression_level",0],[_u] call bcombat_fnc_task_get_name,_point,
 				if (isNull _e) then { [] } else { getPosATL _e vectorDiff _base },_u getVariable ["bcombat_initiative",[]],
-				(eyePos _u select 2) - (getPosASL _u select 2),_raw param [2,-1],time]];
+				(eyePos _u select 2) - (getPosASL _u select 2),_raw param [2,-1],time,_look,_direct]];
 		} forEach _lanes;
 		sleep 0.1;
 	};
@@ -239,7 +244,7 @@ BCB_openingBody = {
 			["claimed",[0,1] select ([_u,"move"] call bcombat_fnc_owner_holds)],["stopEnd",[0,1] select (currentCommand _u == "STOP")],["leak",[0,1] select (!isNil { _u getVariable "bcombat_peek_stance" })]];
 		{ _pairs pushBack [_x,_s getOrDefault [_x,"na"]]; } forEach ["arrive","offer","riseDelay","sight","firstLink","obey"];
 		{ _pairs pushBack [_x,_s getOrDefault [_x,0]]; } forEach ["switches","entries","shots","links","fullLinks","protectedLinks","earlyLinks","heldLinks","attackLinks"];
-		{ _pairs pushBack [_x,(_s getOrDefault [_x,0]) / (_n max 1)]; } forEach ["joint","usable","full","open","stillOpen","exposed","blind","attack","attackHold","drift","standing"];
+		{ _pairs pushBack [_x,(_s getOrDefault [_x,0]) / (_n max 1)]; } forEach ["joint","usable","full","open","stillOpen","exposed","blind","attack","attackHold","drift","standing","looking","attackLook","direct"];
 		[_name,_forEachIndex,_pairs] call BCB_emit;
 		diag_log format ["[opening journal] %1",[_name,_forEachIndex,[_u] call BCT_ownerEntries]];
 	} forEach _lanes;
