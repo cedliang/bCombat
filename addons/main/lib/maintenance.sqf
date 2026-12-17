@@ -105,7 +105,7 @@ bcombat_fnc_chase_point = {
 	if (count _sight != 6 || { isNull _enemy }) exitWith { [] };
 	_sight params ["_actor", "_group", "_seen", "_point", "", "_spent"];
 	if (_spent || { _actor != _enemy } || { group _unit != _group }
-		|| { _seen <= 0 } || { _seen > _now } || { _now - _seen >= bcombat_target_memory_seconds }
+		|| { _seen <= 0 } || { _seen > _now } || { _now >= _seen + bcombat_target_memory_seconds }
 		|| { count _point != 3 }) exitWith { [] };
 	[_point select 0, _point select 1, 0]
 };

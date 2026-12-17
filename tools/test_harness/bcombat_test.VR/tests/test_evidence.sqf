@@ -131,6 +131,16 @@ if (_observed) then {
 		[(_u getVariable ["bcombat_last_sight",[]]) param [3,[]],[],"takeover"] call BCT_assertEqual;
 	};
 	_u setVariable ["bcombat_last_sight",+_original];
+	// These fractional stamps round down when the deadline is converted back to an age.
+	private _trialSight = +_original;
+	{
+		_trialSight set [2, _x];
+		private _deadline = _x + 12;
+		[[_u,_e,_trialSight,_deadline - 0.01] call bcombat_fnc_chase_point,_goal,"search valid before deadline"] call BCT_assertEqual;
+		[[_u,_e,_trialSight,_deadline] call bcombat_fnc_chase_point,[],format ["search expires at deadline for sight %1",_x]] call BCT_assertEqual;
+		[[_u,_e,_trialSight,_deadline + 0.01] call bcombat_fnc_chase_point,[],"search expired after deadline"] call BCT_assertEqual;
+	} forEach [5.002, 15.001, 29.002, 60.004, 120.003];
+
 	_u setDamage 1;
 	[[{isNil {_u getVariable "bcombat_last_sight"}},2] call BCT_waitUntil,"death retires local sight"] call BCT_assertTrue;
 };
