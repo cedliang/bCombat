@@ -31,8 +31,9 @@ bcombat_fnc_cover_launch = {
 };
 private _clear = ["steady","append","refresh","index","radius","reuse","shape","sibling","hopClear","openingClear","cross","near","offRoute"];
 private _edits = ["edit","replace","advance","type","delete","solo","isolated","acting","private","team","gain","hop","opening","fallback","far"];
-private _returns = ["split","pointSplit","join","pointJoin","sameMove","duoCover"];
-private _results = [_edits + ["settled","hold"] + _clear + _returns] call BCT_routePanel;
+private _departures = ["split","pointSplit","join","pointJoin","sameMove","duoCover"];
+_clear append _departures;
+private _results = [_edits + ["settled","hold"] + _clear] call BCT_routePanel;
 bcombat_fnc_cover_launch = BCT_originalLaunch;
 BCT_originalLaunch = nil;
 {
@@ -40,8 +41,24 @@ BCT_originalLaunch = nil;
 	private _hop = _case in ["hop","opening","hopClear","openingClear"];
 	[_x get "boundary", [false, false, _case != "settled", _hop], _case + " pending plan at actual first issue"] call BCT_assertEqual;
 	[_x get "control", _case + " untouched twin follows mission"] call BCT_assertTrue;
-	[_x get "obeyed", _case + " later plan and over 10 m progress"] call BCT_assertTrue;
-	[_x get "roster", _case + " final commands and both formation parents match control"] call BCT_assertTrue;
+	// These three private points coincide with the editable MOVE. In
+	// sameMove the actor even received the order during admission.
+	private _lostPoint = _case in ["pointSplit","pointJoin","sameMove"];
+	[_x get "obeyed", !_lostPoint, _case + " original mission duty after detour"] call BCT_assertEqual;
+	if (_case in _departures) then {
+		[_x get "handback", "doFollow self", _case + " returned to editable route"] call BCT_assertEqual;
+		[_x get "turned", _case + " edited plan and over 10 m progress"] call BCT_assertTrue;
+	};
+	if (_case in ["pointJoin","sameMove"]) then {
+		// The untouched actors keep the personal order. The other
+		// members can therefore follow different formation leaders.
+		private _joined = [["MOVE",0,0],["MOVE",0,0],["MOVE",0,0]];
+		private _split = [["MOVE",0,0],["MOVE",1,1],["MOVE",1,1]];
+		[_x get "rosters", [[_split,_joined],[_joined,_split]] select (_case == "sameMove"),
+			_case + " final commands and both formation parents on each side"] call BCT_assertEqual;
+	} else {
+		[_x get "roster", _case + " final commands and both formation parents match control"] call BCT_assertTrue;
+	};
 	[_x get "clean", _case + " released task, reservation, claim, stance and overrides"] call BCT_assertTrue;
 	[(_x get "forwardHop") > 1, _hop && { _case in _clear }, _case + " forward progress during the actual hop"] call BCT_assertEqual;
 	if (_case in ["hopClear","openingClear","cross"]) then {
@@ -56,7 +73,6 @@ BCT_originalLaunch = nil;
 		private _reason = switch (true) do {
 			case (_case == "settled"): { "new order before launch" };
 			case (_case == "hold"): { "outside the waypoint area" };
-			case (_case in _returns): { "waypoint return changed" };
 			default { "waypoint alignment changed" };
 		};
 		[_x get "refusal", _reason, _case + " refusal reason"] call BCT_assertEqual;

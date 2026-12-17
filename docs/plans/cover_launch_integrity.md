@@ -1,10 +1,62 @@
 # Protect orders through the first cover movement
 
-[Cover launch](../decision_roadmap.md#cover-launch) · `codex/cover_launch_cooldown` · [waypoint parent](#waypoint-revision) · [original candidate](#original-candidate-at-23b407c)
+[Cover launch](../decision_roadmap.md#cover-launch) · [CEH integration](#editable-routes-and-overlapping-cover-moves) · [cooldown](#cooldown-correction) · [waypoint parent](#waypoint-revision) · [original candidate](#original-candidate-at-23b407c)
+
+## Editable routes and overlapping cover moves
+
+**17 December 2026 · `codex/ceh` from `635c1f3` · intended for v1.27.** The maintainer playtested the CEH policy from `209dfd3` and selected it as the default. The evaluation selector was temporary. Keep [Recovery and its checks](../workpad/cover_policy.md) available separately. This decision covers integration. Release remains with the maintainer.
+
+Two soldiers independently choose cover on the same advance. If the leader departs first, Arma can invalidate the follower's start. If the follower departs first, the leader can mistake the route for a private destination. The [return investigation](../research/cover_return.md) reproduced the wrong turn. The [policy comparison](../research/cover_policy.md) found that protection and later obedience improved together under overlapping reactions. Ordinary live differences were smaller and variable.
+
+The research shorthand CEH refers to three changes.
+
+1. **C · Return to the editable route.** For a self-led AI in an AI-led group, match a LEADER PLANNED destination to the active MOVE within 0.1 m horizontally, including acting and solo leaders. Preserve the final order, waypoint alignment and area checks. A change of follower count alone no longer reverses the return. At release use the existing shared-route hand-back. Keep distinct personal destinations and player-led checks.
+2. **E · Let a pending follower start.** In the scheduled cover task, a self-led AI can wait up to 0.25 s for already admitted, local direct followers. Observe only their original pending tasks. Create no follower action. Recheck the leader at launch, including orders, permissions, locality and task identity. Keep Contact and Halt out of the wait.
+3. **H · Use native travel on a conflicting first leg.** When a formation follower's direct leader is also diverting, use the existing validated native start in place of a first hop. Retain later hops from an owned movement. Keep the common utility comparison, release, transfer, reservation cleanup and first-issue cooldown unchanged. See [command ownership](../command_ownership.md).
+
+**Compatibility cost.** A matching personal or team Move can follow a subsequent waypoint edit, including a new same-point order during admission. The [original failures](cover_policy.md#break-the-old-promise-in-a-visible-test) remain evidence of this loss. The [mission guide](../../readme.md#for-mission-makers-and-server-admins) recommends editable group waypoints for squad movement and distinct destinations for independent assignments.
+
+### Production checks
+
+The maintainer reported that CEH felt good in play and approved its behaviour for v1.27. The temporary evaluation build loaded the selected implementation at mission start. The production implementation `912483d` removes the duplicated return flag and unreachable follower-count veto from `209dfd3`. It isolates the bounded wait in `cover_wait_followers`, checks the original group and live task, and keeps the same native fallback. No branch selector, command listener or new gameplay setting. The human report applies to the playtested policy. It does not certify the repackaged build or the entire [manual matrix](../../tools/AGENTS.md#manual-release-matrix).
+
+- The new solo and paired tests originate at `2879ce2`. The waypoint panel now checks both the edited plan and more than ten metres of travel toward it, plus the actual return command. In `pointSplit`, `pointJoin` and `sameMove` the detouring actor loses the private obligation. The untouched twin must still obey it. The original mission-duty metrics in `bench_cover_waypoint` continue to score those losses. The extra order checks, holds, cleanup, unchanged starts, actual hops and caller interruption remain exercised on server and HC.
+- HEMTT check and build, harness self-test and 55 analyzer tests passed. PBO SHA-256 `948106432138b788159b5bef5629cbc202389c1fde4bb8353038be174492ed0a`. Linux Arma 3 2.22.154089 with CBA 3.20.0.261124.
+- Initial full run `86d50a3c` passed 71/73, including all revised tests and HC locality. The F1 observation in `test_fire_bearing` was missing. Subsequent reads of unset values in the test produced script diagnostics. In `test_attack_cover` K2, the requested native move and retry were recorded but the required running phase was missed. The unchanged full rerun `de96552e` passed 73/73, including HC locality, with no skips or script errors.
+- In separate fresh servers the fire-bearing test passed 3/3 on both builds. The ATTACK test passed 3/3 on `635c1f3` (`6714fdc4`) and 2/3 on CEH (`daae3dad`), missing K2 once. The fixture has hops disabled and no group waypoint. There was no logged wait before issue. This small comparison cannot attribute the intermittent failure. Preserve the assertions and the [separate ATTACK evidence](../research/attack_launch.md#validation).
+- In `90e2d762` all six focused tests passed ten times each on two shards per repetition. Server checks covered launch waypoints, solo duties, concurrent followers and cover returns. The HC ran the waypoint, solo and concurrent follower checks.
+
+### Comparison with the playtested policy
+
+Both Git builds ran with the fixture from `912483d`. The analyzer verified the manifests. The checkout for the direct comparison had documentation edits in progress. The mission digest matched the clean control. The original CEH PBO matched the research pin and the new PBO matched the tested production build.
+
+- In `ab1-3705a7d8f9aa`, both builds resumed all eight turns during and after cover, launched and arrived in all nine `route_returns` cases and handled all six hop cases alike. Both met six of the nine original return duties, losing the same three coincident points. Timing varied. The mean leader gain during a turn from cover was 102 m on the prototype and 91 m on production in this single draw.
+- In `return_shelter` one of three followers missed shelter on production. Three extra repeats (`ab1-181ba80f37f0`) gave the opposite result with 8/9 on the prototype and 9/9 on production. Both misses were in `oneOfTwo`, after native starts. Across assignments, followers gained shelter 11/12 on each build, primary actors 35/36 and 36/36 respectively. Weighting each run equally instead gives 94% and 83% for followers because the first run contained only one repeat. The same-prototype control `ab1-a88651cbf232` gave 3/3 on both sides. All 86 metrics had comparable coverage and 27 had matching A/A evidence. This checks for a major departure from playtested behaviour, with too few missions to rank small differences.
+
+### Stock comparison against the previous master
+
+`python3 tools/run_tests.py ab --base master --head .` at clean `912483d` compared `635c1f3` with the production PBO (`ab1-b1c442b713c2`). All 135 scenarios ran once per build. The [analyzer](../../tools/benchmark_analysis.md#standard-behaviour-review) checked the four-file bundles, excluded neither run and found comparable coverage for 3,029/3,039 metrics, 2,873 measured on both sides. The ten unmatched metrics were in contact loss. The same-master reference `ab1-df7afce84876` covered 175 waypoint and route metrics. Local runs are under `.hemttout/test/ab/` on the integration checkout. Use the original harness at `912483d` for a replay.
+
+| Controlled panel | Previous master | CEH |
+| --- | ---: | ---: |
+| Late Move or Stop prevented launch | 8/8 | 8/8 |
+| Uncontested starts | 4/4 | 4/4 |
+| Unchanged waypoint cases arrived | 8/8 | 8/8 |
+| Edited-waypoint panel obeyed | 8/8 | 8/8 |
+| `route_returns` reached the issued spot | 1/9 | 9/9 |
+| `return_shelter` primary soldier gained shelter | 3/9 | 9/9 |
+| Original duties met in each of those last two panels | 9/9 | 6/9 |
+| `renewed_isolated` took the turn | 1/3 | 3/3 |
+
+In `renewed_route`, the three ordinary edits passed on both builds. The split group improved from one to three turns. The matching private orders fell from three to zero preserved. Six CEH actors were still busy at the one-second cleanup check because their first requests actually launched. All nine had released movement by the edit and passed final cleanup. The separate `sameTeam` control in `route_roles` lost the fixed duty on both builds.
+
+These panels deliberately place opposing obligations at the same coordinates. They show what a mission can lose, without establishing how frequently that occurs. Live results varied. For instance, west cover arrivals per soldier in the three RED attack scenarios changed from 0.09 to 0.83 without damage, 0.58 to 0.34 with damage and 0.25 to 0.42 under heavier pressure. There is no matched same-build evidence for those rows. Retain the [ordinary field comparison](../research/cover_policy.md) separately. Human checks still include production play with player orders, Zeus, hosted clients and joining in progress before release.
 
 ## Cooldown correction
 
-**Merged into master on 16 December 2026. Human playtest pending.** Tested `91575ab` on `7bde7bf`. Moving the long charge to first issue restores protection on fresh evidence. At nine seconds, previously refused soldiers gained 16/16 sustained wall protections and 16/16 smoke releases, including 11 sustained screens. Both launch checks remain intact. Two findings argue against treating this as ready for acceptance.
+The following sections preserve earlier decisions, contrary results and replay instructions at their original pins. The [CEH integration](#editable-routes-and-overlapping-cover-moves) supersedes the follower-count veto and the earlier recommendations about holding gameplay acceptance.
+
+**Merged into master on 16 December 2026.** Tested `91575ab` on `7bde7bf`. Moving the long charge to first issue restores protection on fresh evidence. At nine seconds, previously refused soldiers gained 16/16 sustained wall protections and 16/16 smoke releases, including 11 sustained screens. Both launch checks remained intact at that checkpoint. Two findings motivated the later policy comparison.
 
 - [Renewed detours](#the-next-turn-after-a-fresh-detour) lost a later waypoint turn in 16/16 isolated cases where the parent stayed exposed and obeyed. The existing return decision also loses those turns on both builds after expiry. Personal orders to the same point require the opposite result. Review that trade before a combined playtest.
 - [Repeated late conflicts](#repeated-cues-with-firing-permitted) cost seven extra searches per soldier and displaced recently firing tasks. When the lock lifted, all 24 gained shelter, with fewer shots and less subsequent advance. No extra cooldown or change to orders, utility, hops or ATTACK recovery policy was added.

@@ -1567,15 +1567,12 @@ bcombat_fnc_cover_launch = {
 		case (_contact && { !([_unit] call bcombat_fnc_in_formation)
 			|| { !([_unit, _threat, _pos, formationLeader _unit] call bcombat_fnc_contact_keep) } }): { "contact or formation lost" };
 		case (_unit distance _pos <= 1.2): { "already there" };
-		// A waypoint edit can precede replanning. Even without an edit,
-		// the first follower joining or the last leaving can reverse the return.
+		// A waypoint edit can precede replanning at the same destination.
 		case (_checkMove && { _atAdmission isNotEqualTo [] }): {
-			_atAdmission params ["_xy", "_matched", "_shared"];
+			_atAdmission params ["_xy", "_matched"];
 			private _now = [_unit, expectedDestination _unit, _waypoint] call bcombat_fnc_cover_waypoint_alignment;
 			if (_now isEqualTo [] || { (_now select 0) isNotEqualTo _xy }) exitWith { "" };
-			if ((_now select 1) != _matched) exitWith { "waypoint alignment changed" };
-			if (_xy isNotEqualTo [0, 0] && { (_now select 2) != _shared }) exitWith { "waypoint return changed" };
-			""
+			["", "waypoint alignment changed"] select ((_now select 1) != _matched)
 		};
 		default { "" };
 	};
@@ -1616,7 +1613,7 @@ bcombat_fnc_cover_launch = {
 				&& { (_planned select [0, 2]) isNotEqualTo [0, 0] }
 			) then {
 				_priorMove = _planned;
-				_sharedRoute = [_unit, _planned, _planMode, _waypoint] call bcombat_fnc_leads_waypoint_move;
+				_sharedRoute = ([_unit, [_planned, _planMode], _waypoint] call bcombat_fnc_cover_waypoint_alignment) param [1, false];
 			};
 		};
 		// Free subordinates not in FORMATION PLANNED (e.g., executing leader ATTACK or idle in COMBAT)
@@ -1647,6 +1644,48 @@ bcombat_fnc_cover_launch = {
 	true
 };
 
+// Leaving first can replace a direct follower's formation plan before it
+// starts its own detour. Wait only on the tasks already admitted. Their
+// pending arrays empty in place at first issue, even if travel continues.
+bcombat_fnc_cover_wait_followers = {
+	params ["_unit", "_handle"];
+	if (formLeader _unit != _unit || { formationLeader _unit != _unit }
+		|| { [_unit] call bcombat_fnc_is_player_led }) exitWith {};
+
+	private _group = group _unit;
+	private _direct = {
+		params ["_member"];
+		local _member && { alive _member } && { group _member == _group }
+			&& { formLeader _member == _unit } && { formationLeader _member == _unit }
+	};
+	private _waiting = [];
+	private _until = time + 0.25;
+	isNil {
+		if (!local _unit || { !alive _unit } || { !local _group }
+			|| { ((_unit getVariable ["bcombat_task", []]) param [0, scriptNull]) isNotEqualTo _handle }) exitWith {};
+		{
+			if (_x == _unit || { !([_x] call _direct) }
+				|| { ([_x] call bcombat_fnc_task_get_name) != "bcombat_fnc_task_move_to_cover" }) then { continue };
+			private _task = _x getVariable "bcombat_task";
+			private _pending = (_task select 3) select 7;
+			if (_pending isNotEqualTo []) then { _waiting pushBack [_x, _task select 0, _pending]; };
+		} forEach formationMembers _unit;
+		if (_waiting isNotEqualTo []) then {
+			[_unit, "cover", "waiting", "none", "pending follower"] call bcombat_fnc_owner_log;
+		};
+	};
+	if (_waiting isEqualTo []) exitWith {};
+	waitUntil {
+		time >= _until || { !local _unit } || { !alive _unit } || { !local _group } || { group _unit != _group }
+			|| { ((_unit getVariable ["bcombat_task", []]) param [0, scriptNull]) isNotEqualTo _handle }
+			|| { _waiting findIf {
+				_x params ["_member", "_original", "_pending"];
+				_pending isNotEqualTo [] && { [_member] call _direct }
+					&& { ((_member getVariable ["bcombat_task", []]) param [0, scriptNull]) isEqualTo _original }
+			} < 0 }
+	};
+};
+
 bcombat_fnc_task_move_to_cover = {
 	params ["_unit", "_task", "_priority", "_args"];
 	_args params [["_cover", []], ["_threat", objNull], ["_trigger", ""]];
@@ -1660,6 +1699,7 @@ bcombat_fnc_task_move_to_cover = {
 	};
 
 	private _pos = _cover select 0;
+	if (!_contact && { _trigger != "halt" }) then { [_unit, _taskHandle] call bcombat_fnc_cover_wait_followers; };
 	private _ready = false;
 	isNil { _ready = [_unit, _taskHandle, _args] call bcombat_fnc_cover_launch; };
 	if (!_ready) exitWith {};
@@ -1765,6 +1805,16 @@ bcombat_fnc_task_move_to_cover = {
 	// Runs a hop to its end. Returns [how it ended, or "" if it did not start; why it did not start].
 	private _runHop = {
 		params ["_plan", "_arrive", "_kind", ["_ownMoveDest", []]];
+		// A first hop still carries the formation plan. If the leader is also
+		// diverting, take the validated native leg before that plan can change.
+		// A later snap already has its own destination.
+		if (_ownMoveDest isEqualTo [] && { _trigger != "halt" } && { [_unit] call bcombat_fnc_in_formation }
+			&& { !([_unit] call bcombat_fnc_is_player_led) } && {
+				private _parent = formationLeader _unit;
+				!isNull _parent && { local _parent } && { alive _parent }
+					&& { _parent == formLeader _unit } && { group _parent == group _unit }
+					&& { [_parent] call bcombat_fnc_cover_moving }
+			}) exitWith { ["", "leader moving to cover"] };
 		_hopHandoff set [0, ""];
 		private _onEnd = [_hopOnEnd, [_pos, _threatASL, _threat, _claim, _hopHandoff]];
 		private _onStart = if (_ownMoveDest isEqualTo []) then {

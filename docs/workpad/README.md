@@ -2,15 +2,15 @@
 
 **Handover · 17 December 2026** · [How to take over](../coordinator.md) · [Decision roadmap](../decision_roadmap.md)
 
-**Gameplay baseline · v1.26, `9ad144b`.** The maintainer playtested and accepted the smoke, hop and perceived-evidence changes in that release. The [public guide](../../readme.md) and [coordinator workflow](../coordinator.md#who-integrates-into-master) have since been updated. Check the first-parent history of `master` and the refs below before resuming.
+**Release baseline · v1.26, `9ad144b`.** The maintainer selected CEH for v1.27 after playtesting. No release was requested. The version and startup banner still say 1.26. Use a commit or mounted build digest for comparisons.
 
 ## Current checkpoint
 
-**Gameplay checkpoint.** Master includes the [waypoint revision and cooldown correction](cover_launch.md#waypoint-revision-handoff) in `b9decc8`. The maintainer approved integration. Human acceptance and release remain open. Keep `23b407c` as the original comparison for replay.
+**CEH is the development default.** [Production code and checks](../plans/cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves) at `912483d` build on `635c1f3` and retain the first-issue cooldown correction. Use editable group waypoints for squad movement. [The public guide](../../readme.md#for-mission-makers-and-server-admins) describes the same-point limitation, including new orders. No selector ships. [Recovery](cover_policy.md#revisiting-recovery) stays on its own pinned branch as a fallback for a demonstrated mission need.
 
-**Next decision.** [Compare Recovery with CEH](cover_policy.md) in diagnostic play. The measured gain includes more actual shelter under overlapping reactions and better obedience on ordinary routes. CEH also lost new personal orders. Recovery has no ordinary comparison on the assembled code. Qualify that build before widening any compatibility concession. All gameplay candidates remain separate. The maintainer decides the acceptable cost for a genuinely ambiguous private point.
+**Next comparison.** Test ordinary [Halt versus staying](../decision_roadmap.md#p4a) on this baseline, starting at a productive opening and an exposed control. Apply the [participation measures](cover_participation.md#sequencing). Keep movement ownership, landing selection and posture fixed. The [earlier prototype review](prototypes.md) covers branches as of `e98f9f6`. Preserve the original research builds for replay.
 
-**Keep one movement owner through return.** Measure [participation](cover_participation.md#sequencing) during the comparison. Settle the movement policy before changing ordinary Halt, posture or landing selection. The [earlier prototype review](prototypes.md) covers branches as of `e98f9f6`, with the same gameplay and harness as `cfe2799`.
+**No change to YELLOW.** The maintainer is comfortable with the observed native ATTACK behaviour. Reopen for actual formation or mission failures. See [the control](cover_launch.md#native-attack-in-yellow).
 
 ## Completed research on master
 

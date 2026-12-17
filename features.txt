@@ -105,6 +105,12 @@ around a corner. On a longer move you may see a quick start, ordinary Arma
 movement and a final dash. Turning off Direct Cover Hops leaves the choice
 of cover in place and lets Arma handle the whole journey.
 
+In the upcoming v1.27, two AI squadmates can make for cover at almost
+the same time. A leader may wait up to a quarter of a second for a direct
+follower who has already chosen to move. If the leader is also heading
+for cover, the follower may start with ordinary Arma movement so a change
+of formation doesn't interrupt the first dash.
+
 Arma may take a soldier away from the destination at first, for example to
 reach a doorway. The soldier can follow that detour. A spot that looked
 promising can still prove unreachable, or an attack order can pull the
@@ -174,6 +180,12 @@ On a long advance, followers can renew their formation orders while the
 leader moves. A leader leaving cover can rejoin the shared route and
 follow later waypoint edits. You may see several soldiers catch up at
 once, even though each decided separately when to move.
+
+For squad movement, give the group an editable MOVE waypoint. In the
+upcoming v1.27 an AI leader can resume that route even while the last
+follower is away in cover. If a scripted individual Move must keep its
+own destination, choose a point clearly separate from the waypoint.
+A soldier sent to the same spot may follow later edits after cover.
 
 
 Optional experiments

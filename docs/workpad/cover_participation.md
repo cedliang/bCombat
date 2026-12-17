@@ -8,11 +8,11 @@
 
 The [joint review](cover_policy.md#separating-shelter-from-the-later-turn) found a large gain in ordinary route obedience with little evidence about activity during the hold. Measure participation in a subset of the live movement comparison. A soldier who stays voluntarily at a productive spot and one who cannot launch a needed move can look identical in the movement totals.
 
-Settle movement authority before testing ordinary Halt against continuing at a useful position. For an existing hold, test the high kneel and its exit against continuing and ordinary peeking. Reassess J and additional points on the same object with those measures in place.
+With [CEH selected](cover_policy.md), test ordinary Halt against continuing at a useful position on the new baseline. For an existing hold, test the high kneel and its exit against continuing and ordinary peeking. Reassess J and additional points on the same object with those measures in place.
 
 ## Before moving
 
-Keep [movement authority](cover_launch.md#the-next-detour) as the release priority. On the settled baseline, test [ordinary Halt against continuing here](../decision_roadmap.md#p4a). Eight quiet missions per setting showed 59.16 s of corroborated observation with three torso points screened when Halt was disabled against 5.65 s enabled. The detour also hid both shoulders for 52.14 s. From exposure it gained about 58 s of screening. Disabling Halt left reactive moves available.
+On the CEH baseline, test [ordinary Halt against continuing here](../decision_roadmap.md#p4a). Eight quiet missions per setting showed 59.16 s of corroborated observation with three torso points screened when Halt was disabled against 5.65 s enabled. The detour also hid both shoulders for 52.14 s. From exposure it gained about 58 s of screening. Disabling Halt left reactive moves available.
 
 In nine opposed searches with a same-time request, the active soldier had recent screened responses but the nominal engagement check found no usable posture. The wall was about 5.85 m away, outside the normal close-cover test. Give the current position credit for directional protection and recent personal evidence of use. Keep impact links and true opponent locations in the observer. Preserve the exposed, AUTO, restricted and changed-order controls. A decision to continue issues no movement command.
 

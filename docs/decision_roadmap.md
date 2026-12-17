@@ -1,8 +1,8 @@
 # bCombat decision roadmap
 
-**Active roadmap · 17 December 2026 · [v1.26](../changelog.txt) accepted at `9ad144b` · Unreleased cover launch changes in `b9decc8`**
+**Active roadmap · 17 December 2026 · [v1.26](../changelog.txt) released at `9ad144b` · [CEH](#cover-launch) selected for v1.27, unreleased**
 
-**Next, compare Recovery and CEH in [diagnostic play](workpad/cover_policy.md#play-and-replay).** Check whether useful cover and later obedience can coexist without losing observable new orders. Retain v1.26 and the merged gameplay as controls. The [research](research/cover_policy.md) is complete. All four gameplay candidates remain separate and acceptance is on hold.
+**Next, [compare staying with ordinary Halt](#p4a) on the new movement baseline.** Recheck the productive opening and exposed start with [participation measures](#participation-from-cover). Keep the [player-led Halt setting](workpad/settings_1_26.md) as a separate compatibility check before release.
 
 The maintainer approved v1.26 in play. Preserve its prompt reactions. Under pressure a soldier may reasonably slow down to reach shelter, observe and act. Check what the delay bought, what happened when the contact changed and whether the soldier resumed the right order.
 
@@ -10,10 +10,10 @@ The maintainer approved v1.26 in play. Preserve its prompt reactions. Under pres
 | --- | --- | --- |
 | [P1](#p1) | Smoke, move now or carry on | Released in v1.26 |
 | [P2](#p2) | What evidence still justifies action after contact changes | Released in v1.26 |
-| [Cover launch](#cover-launch) | Can the soldier start the move and return to the right order? | Merged · missed turns reproduced · acceptance on hold |
+| [Cover launch](#cover-launch) | Can the soldier start the move and return to the right order? | CEH playtested and accepted · default for v1.27 |
 | [Participation from cover](#participation-from-cover) | Can the soldier stay involved from shelter? | Study complete · apply to live comparisons |
 | [P3](#p3) | Would revisiting a second contact in the same queue call help? | Closed on current evidence · no selector |
-| [P4a](#p4a) | Is a second move at a halt worthwhile? | First small decision change to test after launch if reproduced |
+| [P4a](#p4a) | Is a second move at a halt worthwhile? | Next comparison · preserve useful positions |
 | [Reachable cover](#reachable-cover) | Can a better landing improve participation? | J experimental · check useful activity before adoption |
 | [P4b](#p4b) | Does relocation displace useful activity here? | Conditional on remaining conflicts |
 | [P5](#p5) | Which position and posture work together? | Fine posture feasible · exit and interruption open |
@@ -102,21 +102,17 @@ The [first-contact confirmation](research/cover_freeze.md#confirmation-on-the-pl
 
 ### Cover launch
 
-**Keep the final permission check, both waypoint checks and the cooldown correction together for diagnostic play.** The [merged change](plans/cover_launch_integrity.md) blocks late conflicting starts through the first command, including hops and fallback. A search still spends its short budget even if the start is refused. Only a movement commitment spends the long cooldown. At nine seconds after refusal the correction restored 16/16 sustained wall protections and 16/16 smoke releases, of which 11 produced sustained screens.
+**Editable routes are the default after cover.** The maintainer accepted CEH after playtesting. [The implementation](plans/cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves) keeps the first-issue permission checks and cooldown correction. A leader can wait briefly for a direct follower already starting an independent detour. A follower can take an ordinary first leg when the leader is also leaving. These changes helped both members reach shelter and obey the later turn in the [overlap comparison](workpad/cover_policy.md#separating-shelter-from-the-later-turn).
 
-**Unresolved return policy.** In [independent reactions](research/cover_return.md) a leader declined a stale start, then took cover, rejoined its partner and led both away from an edited waypoint. The problem also occurs after two completed detours and on v1.26. With a first opportunity during separation, v1.26 and merged each missed 33 of 36 assigned route turns. The [old cooldown](plans/cover_launch_integrity.md#the-next-turn-after-a-fresh-detour) postpones the risk. The experimental exclusion recovered turns but lost protection and private orders on later decisions.
-
-**Compare two approaches to return.** [CEH](research/cover_policy.md#what-earns-its-place) favours a matching editable AI route even when alone. It gained ordinary turns and also lost identifiable new orders. Recovery uses observed departures and later command evidence. [Qualify the whole assembly](workpad/cover_policy.md#questions-that-can-change-the-decision) for repeated trips, ordinary play, hop reliability, runtime and ownership transfers. Keep known orders hard. Only the maintainer can accept a wider loss of indistinguishable private points. Retain the [player and Zeus checks](research/probes/movement_authority/manual.md) alongside [ordinary play](plans/cover_launch_integrity.md#combined-human-checks).
+**Mission convention.** Use [editable group waypoints](../readme.md#for-mission-makers-and-server-admins) for squad routes. A matching self-led AI Move follows the route after cover even while isolated. A coincident personal or team order can lose its independence, including one given during admission. Protect distinct destinations, player orders and movement locks. Keep the [old private-duty scores](research/cover_policy.md#what-earns-its-place) visible. Revisit [Recovery](workpad/cover_policy.md#revisiting-recovery) if repeated losses in real missions warrant the trade. Keep reconsideration after an edit separate.
 
 **Close the historical ATTACK investigation.** The [primary comparison](research/attack_launch.md#primary-replication) found 331 versus 333 arrivals in 568 common requests on v1.26 and the original guard at `23b407c`. It neither explains the earlier loss nor tests the merged build. Reopen for a reproducible departure on the current build, starting with [that approach](research/attack_launch.md#implications). Keep stationary starts, uninterrupted travel, a hidden order and leaving shelter after a hold separate.
-
-**Check the price of a better start.** A brief wait for [already admitted followers](plans/perceived_evidence/movement.md#a-separate-loss-between-acceptance-and-travel) helped when paired with a suitable return rule and a conditional native first leg. Measure hesitation, exposure and smooth hops lost. Keep a fresh comparison after an edit separate until ordinary missions demonstrate a need. A [Move hidden under ATTACK](plans/perceived_evidence/release.md#attack-can-hide-a-later-order) remains a different problem.
 
 ### Participation from cover
 
 **Measure this before adding more destinations.** Over the same encounter window, count time with actual protection and fresh personal observation together, useful responses from shelter, exposed pauses and the longest gap in participation. Keep brief looks and returns visible. Include every assigned soldier, even those who never arrive. A soldier losing sight behind a wall is still in the comparison. Independently mark when the opponent moves, stops applying pressure or leaves the fight. Check whether waiting made sense and how quickly the soldier adapts. Observer knowledge stays out of the decision.
 
-The [same-wall study](research/cover_participation.md#decision-for-the-coordinator) found that nearby stops could differ sharply in what the soldier could see and do. Even an already useful position can be lost before landing quality matters. Apply these measures to a small live subset of the movement comparison. Once the return policy is settled, [compare staying with ordinary Halt](#p4a) before widening the search. Keep posture changes separate.
+The [same-wall study](research/cover_participation.md#decision-for-the-coordinator) found that nearby stops could differ sharply in what the soldier could see and do. Even an already useful position can be lost before landing quality matters. Apply these measures to the [Halt comparison](#p4a) before widening the search. Keep posture changes separate.
 
 ### P3
 
@@ -134,7 +130,7 @@ In [deliberately challenging layouts](research/reachable_cover.md#does-the-end-c
 
 **What to do during a halt or lull** · [Completed investigation](research/maintenance_decisions.md) · [Replay instructions](research/probes/maintenance_decisions/README.md)
 
-**Separate the decisions.** The earlier study used P2 candidate `c4c1926`. Recheck the hold-fire case on the settled launch baseline. It needs neither a new contact selector nor extra wall points. If it survives, start with P4a. Recheck P4b after any change to attention, candidate generation or task timing. Preserve the old pins and [repeat the decisive cases](research/maintenance_decisions.md#recheck-before-design-or-adoption) with a separately pinned fixture.
+**Separate the decisions.** The earlier study used P2 candidate `c4c1926`. Recheck the hold-fire case on the CEH baseline. It needs neither a new contact selector nor extra wall points. If it survives, start with P4a. Recheck P4b after any change to attention, candidate generation or task timing. Preserve the old pins and [repeat the decisive cases](research/maintenance_decisions.md#recheck-before-design-or-adoption) with a separately pinned fixture.
 
 #### P4a
 
@@ -214,7 +210,6 @@ Each row states what would make the question worth reopening. The older proposal
 
 Bring these back with the indicated evidence when a choice is due.
 
-- Which guarantee should a mission get when an editable waypoint and a private team Move have identical observable state? Bring separate route, private point, group and [participation](#participation-from-cover) results, including cover forgone. Reconcile the [mission guide](../readme.md#for-mission-makers-and-server-admins) with the agreed limits before release.
 - Should bCombat decline non-smoke throws against unseen contacts even if that removes the current default behaviour? [P2 reproduced a hidden-position dependency](plans/perceived_evidence.md#adversarial-review-and-bounded-exceptions) at admission with a fixed perceived point. Keep that decision separate from contact ranking. Report legitimate cases lost if disabled and retain all physical and friendly safety checks.
 - Should Contact Cover ever default on for AI-led formations? Bring the P5 comparisons, including progress lost and actual protection in towns.
 - Should distribution include optional PBOs for the danger FSM or global formation settings? Bring demonstrated compatibility benefits, installation costs and the behavioural effect on otherwise untouched AI.

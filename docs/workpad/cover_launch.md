@@ -2,7 +2,7 @@
 
 [Back to the desk](README.md) · 16 December 2026 · Linux dedicated Arma 3 2.22.154089 · v1.26 `9ad144b` through merged launch `cfe2799`
 
-**Keep the merged checks and cooldown together for diagnostic play.** The [return study](#what-the-return-study-changes) reproduced the lost order in live VR. Hold gameplay acceptance pending a return policy. Retain `23b407c` as a historical comparison only.
+**17 December · [CEH selected for v1.27](../plans/cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves).** A matching self-led AI Move resumes the editable route after cover regardless of follower count. Keep the alignment and first-issue guards and the cooldown correction. The return veto based on follower count is retired. The earlier checkpoints below explain the alternatives and what each cost.
 
 ## What the research changed
 
@@ -16,7 +16,7 @@ At `23b407c`, [cover_launch](https://github.com/cedliang/bCombat/blob/23b407c/ad
 
 **15 December 2026 · Waypoint parent review.** Verified [the delivery](https://github.com/cedliang/bCombat/blob/7bde7bfdfd2d5e95b1862b217be6cb19ce0d8eed/docs/plans/cover_launch_integrity.md#waypoint-revision) on `codex/cover_launch_revision`. The tested code at `3ffd508` is unchanged in `7bde7bf`. All 60 archive files across 15 runs matched their original bytes and indexes. The three analyzer reviews reproduced exactly. The full comparison against `8098148` has 2,923 comparable metrics, 2,770 measured on both sides. Master at `2c6a12f` has the same gameplay and harness as that baseline.
 
-**Keep both checks for now.** Against `23b407c`, the revision kept 64/64 late conflicts from starting, followed 24/24 decisive turns instead of 1/24, and retained all 120 clear detours. Route or point plus roster improved from 178/360 to 352/360. Both missed the eight indistinguishable team replacements. The extra return check against alignment alone cost 128 protected detours in 128 imposed joins and splits, saving 64 obligations. With two independent reactions it declined 5/64 leaders, all cued second. All five stayed exposed. No matched counterfactual establishes whether those five would have reached cover. These panels concentrate the conflicts.
+**Earlier comparison of both checks.** Against `23b407c`, the revision kept 64/64 late conflicts from starting, followed 24/24 decisive turns instead of 1/24, and retained all 120 clear detours. Route or point plus roster improved from 178/360 to 352/360. Both missed the eight indistinguishable team replacements. The extra return check against alignment alone cost 128 protected detours in 128 imposed joins and splits, saving 64 obligations. With two independent reactions it declined 5/64 leaders, all cued second. All five stayed exposed. No matched counterfactual establishes whether those five would have reached cover. These panels concentrate the conflicts.
 
 **16 December 2026 · Merged in `b9decc8`.** The maintainer approved `c899096` including the [cooldown correction](../plans/cover_launch_integrity.md#cooldown-correction). All files outside docs match the tested `91575ab`. The long deadline now takes effect on first movement commitment. The short search cost remains. At nine seconds the controlled cases recovered 16/16 wall protections and 16/16 smoke releases.
 
@@ -24,7 +24,7 @@ Keep both adverse results visible for [human checks](../plans/cover_launch_integ
 
 ## The next detour
 
-**Decision for the launch owner.** Can bCombat borrow a leader's movement when the last follower is away and still give it back safely? The [alignment predicate](../../addons/main/lib/predicates.sqf#L279) uses a matching waypoint and at least two formation members. If a self-led soldier is already alone at both checks, the [launch](../../addons/main/lib/task.sqf#L1541) can store the matching point as private. [Release](../../addons/main/lib/task.sqf#L1111) can then reissue it with every claim correctly cleared. A later waypoint edit reveals the wrong return. Neither the first cancelled request nor a stale task has to survive.
+**Problem on the pre-CEH baseline.** The [earlier predicate](https://github.com/cedliang/bCombat/blob/635c1f3e5c0728e4fe7e87a636465f949fb0238f/addons/main/lib/predicates.sqf#L277-L297) required at least two formation members for a shared return. When the last follower took cover, the self-led soldier could be alone at both checks. The next detour then saved the matching waypoint as a private point. All claims could clear correctly, yet an edit would reveal the wrong return.
 
 **Direct comparison with the release.** I checked the [full run](../plans/cover_launch_integrity.md#master-comparison-and-live-limits) against its A/A with the analyzer, then read individual `renewed_route` and `renewed_isolated` rows in `ab1-5c527697ee27`. Both sides of `ab1-88d46ff76124` agreed with the release column. The entries below are `obeyed` in order of **no cue / +1.5 s / +11.5 s**. One trial per cell, scripted setup. Use the [fixture](../../tools/test_harness/bcombat_test.VR/bench/bench_launch_repeat.sqf) from `91575ab` for both sides.
 
@@ -62,7 +62,7 @@ In those eleven histories the saved XY was unchanged. The leader had two formati
 
 ### Recovering useful cover
 
-**Maintainer direction.** Keep the merged gameplay for development. Hold release until the loss of useful cover is mitigated. Repeated unsuccessful attempts have lower priority. The maintainer is open to reconsidering mission compatibility. No particular exception has been accepted.
+**Priority at the start of the comparison.** Restore useful cover before addressing repeated unsuccessful attempts. The maintainer subsequently accepted editable waypoint precedence after playtesting CEH.
 
 **Locate the loss before changing preference.** In the [full direct comparison](../plans/cover_launch_integrity.md#master-comparison-and-live-limits), filter `ab1-5c527697ee27` to `route_shelter` and `return_shelter`. Both builds chose and admitted cover in 17/17. Partition both sides by the merged refusal reason, matching scenario and trial. The last column is the number of v1.26 screens lost where the actor already obeyed. This cannot establish the counterfactual for a different return or the full roster.
 
@@ -90,8 +90,14 @@ The [reactive cover study](../research/cover_policy.md) followed this brief. Use
 ## Checks to retain
 
 1. The revision worker reproduced the [same-frame failure](../research/movement_authority.md#a-waypoint-can-change-before-the-plan) at `23b407c`. Compare with an untouched group. Require the second turn or continued personal point, actual travel and each member's final command and formation parents. Use the [pinned replay](../research/probes/movement_authority/README.md) at `ab65841` for the historical study. Its launcher deliberately refuses later harness changes.
-2. Keep the [existing guards](../plans/cover_launch_integrity.md#waypoint-revision) through ordinary travel, first hop and native fallback. Test gains and losses of a waypoint match or a changed return while still aligned. Retain ordinary starts, appended waypoints, area checks, mission locks, preemption, actual forward progress and owner transfer. Count unnecessary refusals as well as protected orders.
+2. Keep the [first-issue guards](../plans/cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves) through ordinary travel, first hop and native fallback. Test gaining and losing the waypoint match. When the match survives a change of followers, check the actual turn and the private duty lost on the same-point control. Retain ordinary starts, appended waypoints, area checks, mission locks, preemption, actual forward progress and owner transfer.
 3. Keep recurring late conflicts separate from a persistent lock. In the [imposed repeat](../plans/cover_launch_integrity.md#repeated-cues-with-firing-permitted), 168 extra admissions failed and 54 running tasks were displaced. When interference ended after two seconds, all 24 soldiers reached shelter. Look for the same pattern in ordinary play before considering any new throttle.
+
+## Native ATTACK in YELLOW
+
+**17 December · observation only.** The maintainer saw more ATTACK labels in AI-led COMBAT/YELLOW firefights but saw no convincing deterioration in cohesion. Keep native leadership and mission permissions intact. The developer overlay reads `currentCommand` on the owner. An assignment, an ATTACK command and movement away from formation are separate observations.
+
+On the coordinator host the local `tmp/yellow_check/README.md` records 50-second six-versus-six VR probes on the pre-CEH builds. At barriers, 16/48 soldiers on v1.24 and 15/48 on `635c1f3` showed ATTACK at least once. With bCombat unloaded, CBA alone produced entire clusters. Across four barrier sites with the test groups' attack permission reversed between batches, 51/192 CBA-only and 46/192 with bCombat entered ATTACK where permitted, zero on both arms where the mission disabled it. Groups share timing. The moving comparisons varied across builds and did not establish a general regression or the exact engine trigger. These observations do not test the separate question of cover travel during an existing ATTACK.
 
 ## Uninterrupted ATTACK travel
 
