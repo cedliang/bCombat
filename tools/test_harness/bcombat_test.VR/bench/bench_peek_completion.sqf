@@ -24,17 +24,21 @@ private _scenarios = [
 	private _east = _base vectorAdd [120,0,0];
 	private _start = time;
 	private _admit = false;
-	isNil {
-		// Enqueue the observer first. On the tested server the task then
-		// runs first. Report missed observations if scheduling differs.
-		[_u,_sweep] spawn {
-			params ["_actor","_observe"];
-			if (currentCommand _actor == "MOVE") then {
+	// Scheduled scripts can run in either order. Bracket dispatch with two
+	// one-shot observers. Only the first to see MOVE may perform a sweep.
+	private _sample = {
+		params ["_actor","_observe"];
+		isNil {
+			if (currentCommand _actor == "MOVE" && { isNil { _actor getVariable "BCB_pending" } }) then {
 				_actor setVariable ["BCB_pending",(expectedDestination _actor) select 1 == "DoNotPlan"];
 				if (_observe) then { call (BCT_evidenceSaved select 0); };
 			};
 		};
+	};
+	isNil {
+		[_u,_sweep] spawn _sample;
 		_admit = [_u,"bcombat_fnc_task_peek",bcombat_task_prio_initiative,[_step,_target,"Middle",eyePos _target]] call bcombat_fnc_task_set;
+		[_u,_sweep] spawn _sample;
 	};
 	private _observed = false;
 	private _watch = false;
