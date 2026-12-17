@@ -4,7 +4,7 @@
 
 **Accepted on master, unreleased.** The maintainer playtested the [combined build](plans/using_cover.md#combined-playtest-and-integration) merged in `aa68412`. AI-led soldiers can keep a working opening at a free halt. A new route can supersede an identifiable voluntary search. An ordinary peek can finish with a look or engagement even as Arma clears the walk.
 
-**Next, [recover a view during an existing hold](#p5a).** Compare continuing in the current posture with an ordinary rise while the contact is still actionable. Include native ATTACK. Measure protection, participation and the return to duty together before adding a posture or changing release timing.
+**[Recovering a view during an existing hold](#p5a) is awaiting playtest on a candidate branch.** Check participation and exposure after an opening returns, including native ATTACK and a replacement order.
 
 **Product direction.** Soldiers should routinely consider how to use cover throughout a fight, even between incoming rounds. Slower progress is welcome when it buys protection, recovery and sustained participation. Preserve prompt reactions and the ability to resume the right order. Allow [more freedom from formation](#formation-and-orders) in AI-led groups without an active waypoint or competing orders.
 
@@ -19,7 +19,7 @@
 | [Leaving cover](#leaving-cover) | Which decisions make soldiers leave? | Measured on v1.27.1 · [squad traces](research/cover_departures.md) |
 | [P4a](#p4a) | Is the proposed trip better than using the current opening? | Accepted at a free AI-led halt · [limits and evidence](plans/halt_position_value.md) |
 | [Formation and orders](#formation-and-orders) | Should cover replay a search that bCombat initiated? | Search return and interrupted peeks accepted · [ownership limits](plans/using_cover.md#movement-duties-and-voluntary-searches) |
-| [P5a](#p5a) | Can a soldier recover a useful view from a hold? | Next comparison · existing postures during a hold |
+| [P5a](#p5a) | Can a soldier recover a useful view from a hold? | Awaiting playtest · [ordinary rise](plans/fighting_from_cover.md) |
 | [ATTACK](#attack-as-an-objective) | Can the soldier keep engaging from shelter? | Include in the same comparisons · track physical movement |
 | [Moving between positions](#moving-between-positions) | Is another piece of cover worth the trip during a hold? | Later · preserve the original obligation across moves |
 | [Reachable cover](#reachable-cover) | Would a different landing have helped? | Conditional on losses at the stop · keep J experimental |
@@ -196,15 +196,8 @@ Start with `test_halt_cover`, `test_halt_player_squad`, `test_initiative`, `test
 **Which position and posture work together**
 
 #### P5a
-[Implementation and verification](plans/fighting_from_cover.md) · In progress on the candidate branch.
 
-**[Use the existing hold while the opportunity lasts](plans/using_cover.md#from-arrival-to-the-next-opening).** In the [timing comparison](workpad/cover_participation.md#when-to-end-the-pose) at one barrier, ordinary rising produced 25/32 responders within eight seconds. Retaining a high kneel across task completion produced none by then and 14/32 later with more of the torso screened. Extending the task itself restored sight for 27/32 and yielded no linked responses. Eight seconds was a reporting point. Avoid a fixed timer.
-
-Use the [accepted short peek](plans/peek_ownership.md#short-step-arrival) as a control. Its last stride can finish without regaining authority to move. The [current peek](../addons/main/lib/task.sqf) obtains a perceived anchor but also checks visibility to `aimPos`. Test both postures with the same permitted evidence when the contact [moves unseen](research/cover_participation.md#can-the-existing-task-use-the-high-kneel). Separate the value of the pose from the effect of changing what the soldier knows.
-
-Compare continuing, the [ordinary rise](research/cover_participation.md#vertical-initiative) and a high kneel on short and sustained openings after real arrivals. Match the actual stops and starting poses where possible. Retain all assignments in the main result. Time the opportunity, actual pose, fresh observation, response and return separately. Check whether the next task can use the pose and whether the existing owner can safely restore it at an eligible transition. Test a changed bearing, a mission stance, interruption, locality transfer and movement on a replacement order. A useful pose must justify any delay and leave no unwanted gait. Preserve ordinary peeking if it wins.
-
-Use the same cases and decision owner as [P4a](#p4a). First measure what the soldier can achieve with existing postures. Add fine adjustment in isolation where it could change the preferred plan, then repeat the stay or move comparison. Use the existing cover owner across task changes. Avoid an independent peek loop. A lateral adjustment can displace the soldier and needs movement permission. Leave [timed steps](research/cover_participation.md#the-animated-step-after-an-actual-approach) aside.
+**[Fighting from an existing position](plans/fighting_from_cover.md) · Awaiting playtest.** A stationary AI-led holder can compare continuing, recovering and an ordinary rise to a recent personal estimate. A blocked posture check leaves initiative available for a later opening. Rejoin still runs and an actual ATTACK can keep moving. The [playtest guide](plans/fighting_from_cover.md#human-playtest-guide) covers missed opportunities, exposure, hidden movement and orders. The [original design](plans/using_cover.md#from-arrival-to-the-next-opening) leaves movement between positions and finer poses separate.
 
 #### P5b
 
