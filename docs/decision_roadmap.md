@@ -197,7 +197,7 @@ Start with `test_halt_cover`, `test_halt_player_squad`, `test_initiative`, `test
 
 #### P5a
 
-**[Fighting from an existing position](plans/fighting_from_cover.md) · Awaiting playtest.** A stationary AI-led holder can compare continuing, recovering and an ordinary rise to a recent personal estimate. A blocked posture check leaves initiative available for a later opening. Rejoin still runs and an actual ATTACK can keep moving. The [playtest guide](plans/fighting_from_cover.md#human-playtest-guide) covers missed opportunities, exposure, hidden movement and orders. The [original design](plans/using_cover.md#from-arrival-to-the-next-opening) leaves movement between positions and finer poses separate.
+**[Fighting from an existing position](plans/fighting_from_cover.md) · Awaiting playtest.** A stationary AI-led holder can compare continuing, recovering and an ordinary rise to a recent personal estimate. A blocked posture check leaves initiative available for a later opening. In four reopening lanes, 12/24 soldiers responded with two torso points screened against 0/24 on master. Full screening fell, and the ATTACK result remains uncertain. The [playtest guide](plans/fighting_from_cover.md#human-playtest-guide) covers missed opportunities, exposure, hidden movement and orders. The [original design](plans/using_cover.md#from-arrival-to-the-next-opening) leaves movement between positions and finer poses separate.
 
 #### P5b
 
