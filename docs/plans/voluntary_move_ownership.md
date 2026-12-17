@@ -110,3 +110,7 @@ The 60 intended turns averaged −18.3 versus +26.3 m, individual ranges −28.0
 ## Handoff
 
 The correction is local to `codex/voluntary_move_ownership`. Review the actual gameplay at `28fcb3a`, tested with fixtures at `8d11598`. No integration, push, version or default change. The controlled cases support testing this route hand-back in play. Keep the original scripted group convention, same-point waypoint caveat, uncertain ownership and hidden orders visible during review. No human playtest here. Exercise player Move, Stop and Return to Formation, Zeus takeover and release, a repeated investigation under pressure, an editable first waypoint both before and after hand-back, transfer and the [manual matrix](../../tools/AGENTS.md#manual-release-matrix). Check the leader's and members' real travel, including when ATTACK ends. The coordinator owns shared planning and integration.
+
+## Combined evaluation follow-up
+
+A scheduled cover fallback can reach `owner_move_order` outside the launch block. Keep the exception for a synchronous clear, command issue and claim update in one unscheduled call. Exercise a scheduled caller and check that the next external replacement still revokes the search. Leave the succession policy and movement choices unchanged.

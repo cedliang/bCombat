@@ -159,3 +159,11 @@ python3 tools/run_tests.py ab --base master --head f63b35f -j 14
 Local contributor branch `codex/peek_ownership`, based directly on `12a29dc`, verified gameplay and fixtures `f63b35f`. Subsequent commits cover documentation and benchmark evidence only. No merge, push, tag, release or default change. No human playtest.
 
 I recommend playtesting the fixed candidate alongside the parent. It protected the demonstrated private orders and stopped the reproduced double replay. The observed cost when both followers leave and the slower later turn without cover need a maintainer judgement. Try both in mission play, including a lone remaining follower, early withdrawal before a plan settles, an editable first waypoint, a concealed order emerging after ATTACK, player Move, Stop and Return to Formation, Zeus takeover, transfer, hosted play and JIP. Compare actual movement and protection across the [manual checks](../../tools/AGENTS.md#manual-release-matrix). The coordinator owns roadmap changes and integration.
+
+## Combined evaluation follow-up
+
+The starting build is `137aa5b`. A maintenance sweep immediately after `doMove` lost the step in three of three controlled trials while the engine still reported MOVE with DoNotPlan. The soldier kept moving. This is a forced ordering, with unknown frequency in play. A separate member pilot observed self-follow returning JOIN or normal completion with an empty command. The review also identified a member cleanup that can leave MOVE visible.
+
+- Preserve a pending issue across observation until the first matching plan, within the existing six-second walk. A pending issue never authorises cleanup or cover capture. Preemption, a clear, a mismatch or loss of authority must still retire it.
+- Finish a verified member walk and decide on the initial look or fire handoff together. Do not transfer a member's step to cover. Recheck the order after any sleep, including during a watch.
+- Exercise the real sweep, scheduled issue and member task with blocked, visible and replaced orders. Compare movement, watch and fire handoffs with the previous combined build. Keep the existing benchmark for interrupted routes and personal orders. Run the server and HC suite and compare with master.

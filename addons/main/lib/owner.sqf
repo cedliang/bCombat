@@ -406,8 +406,8 @@ bcombat_fnc_owner_peek_move = {
 	_unit doMove _pos;
 };
 
-// A MOVE notification can precede the very first plan. Keep watching
-// that issue, but neither cleanup nor cover can act on an unplanned point.
+// A notification, maintenance or the walk can see MOVE before the first
+// plan. Keep observing only a live walk. Pending grants no authority.
 bcombat_fnc_owner_peek_intact = {
 	params ["_unit", ["_event", ""]];
 	private _record = _unit getVariable "bcombat_owner";
@@ -431,7 +431,7 @@ bcombat_fnc_owner_peek_intact = {
 			_peek set ["planned", true];
 			true
 		};
-		if (_event != "" && { !("planned" in _peek) }
+		if ("task" in _peek && { !("planned" in _peek) }
 			&& { (expectedDestination _unit) select 1 == "DoNotPlan" }) exitWith { false };
 		[_unit] call bcombat_fnc_owner_forget_peek;
 		false
@@ -448,8 +448,12 @@ bcombat_fnc_owner_end_peek = {
 	private _record = _unit getVariable "bcombat_owner";
 	if (isNil "_record" || { !("peek" in _record) }) exitWith { false };
 	private _peek = _record get "peek";
-	if (!("task" in _peek) || { (_peek get "task") isNotEqualTo _handle }
-		|| { !([_unit] call bcombat_fnc_owner_peek_intact) }) exitWith { false };
+	if (!("task" in _peek) || { (_peek get "task") isNotEqualTo _handle }) exitWith { false };
+	if !([_unit] call bcombat_fnc_owner_peek_intact) exitWith {
+		// No observer remains to confirm a pending step after timeout or preemption.
+		[_unit] call bcombat_fnc_owner_forget_peek;
+		false
+	};
 	_peek deleteAt "task";
 	// Only an original self-led leader can leave a spent step for cover.
 	if (_unit != leader _unit) then {
@@ -540,6 +544,7 @@ bcombat_fnc_search_rejoin = {
 // one such clear inside the actual issue, never a grace period afterwards.
 // Only cover records the resulting command under a movement claim.
 bcombat_fnc_owner_move_order = {
+	if (canSuspend) exitWith { [bcombat_fnc_owner_move_order, _this] call CBA_fnc_directCall };
 	params ["_unit", "_point", ["_coverOrder", ""]];
 	private _origin = _unit getVariable "bcombat_search_move";
 	if (!isNil "_origin") then {

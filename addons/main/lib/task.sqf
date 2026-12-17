@@ -1545,6 +1545,7 @@ bcombat_fnc_cover_retry_check = {
 // In a player's squad too (Cedric, December 2026): an ATTACK there is often the player's Engage order, and cover still
 // goes first; the Engage resumes after the move, as any ATTACK does.
 bcombat_fnc_cover_travel = {
+	if (canSuspend) exitWith { [bcombat_fnc_cover_travel, _this] call CBA_fnc_directCall };
 	params ["_unit", "_pos", ["_stance", "Up"], ["_observation", []]];
 
 	if (([_unit, "trigger", ""] call bcombat_fnc_cover_field) != "contact" && { [_unit] call bcombat_fnc_in_engine_attack }) exitWith {
@@ -2487,58 +2488,86 @@ bcombat_fnc_task_peek = {
 
 	private _until = time + 6;
 	private _seen = false;
+	private _planned = false;
 	private _nextLook = time;
 	waitUntil {
 		sleep 0.1;
 		if (!call _current || { !([_unit] call bcombat_fnc_owner_has_peek) }) exitWith { true };
+		if (time >= _until || { !alive _enemy } || { [_unit, _enemy] call bcombat_fnc_is_target_ignored }) exitWith { true };
+		// Even unitReady can precede the first plan. Wait inside the original
+		// walk deadline unless a command or permission change broke the issue.
+		if (!_planned) then {
+			isNil { _planned = [_unit] call bcombat_fnc_owner_peek_intact; };
+		};
+		if (!_planned) exitWith { !([_unit] call bcombat_fnc_owner_has_peek) };
 		if (time >= _nextLook) then {
 			_nextLook = time + 0.3;
-			_seen = alive _enemy && { [_unit, _enemy] call bcombat_fnc_is_visible };
+			_seen = [_unit, _enemy] call bcombat_fnc_is_visible;
 		};
 		!([_unit] call bcombat_fnc_is_ai_unit)
 			|| { !([_unit] call bcombat_fnc_can_reposition) }
-			|| { !alive _enemy } || { [_unit, _enemy] call bcombat_fnc_is_target_ignored }
 			|| { _seen }
-			|| { time >= _until }
 			|| { _unit distance2D _pos <= 0.8 }
 			|| { unitReady _unit }
 			|| { !([_unit, _pos] call bcombat_fnc_owner_move_intact) }
 	};
 
-	// Never add a look or fire task after yielding the walk to a new
-	// order. Normal completion can also clear the command at the spot.
-	if !(call _current) exitWith {};
-	private _ended = [_unit, _handle] call bcombat_fnc_task_peek_stop_walk;
+	// A member's own stop can still read MOVE. Accept it only inside
+	// the verified stop itself, never on a later observation of MOVE.
+	private _ended = false;
 	private _free = {
+		params ["_atStop"];
 		call _current && { [_unit] call bcombat_fnc_is_ai_unit }
 			&& { local group _unit && { group _unit == (_order select 0) } && { leader _unit == (_order select 1) } }
 			&& { !([_unit] call bcombat_fnc_is_player_led) } && { [_unit] call bcombat_fnc_can_reposition }
 			&& { alive _enemy } && { !([_unit, _enemy] call bcombat_fnc_is_target_ignored) }
-			&& { currentCommand _unit == "" && { _ended || { unitReady _unit && { _unit distance2D _pos <= 0.8 } } }
-				|| { _ended && { currentCommand _unit == "JOIN" || { [_unit] call bcombat_fnc_owner_has_peek } } } }
+			&& { switch (currentCommand _unit) do {
+				case "": { _ended || { unitReady _unit && { _unit distance2D _pos <= 0.8 } } };
+				case "JOIN": { _ended };
+				case "MOVE": {
+					if (!_ended) exitWith { false };
+					if (_unit == leader _unit) exitWith { [_unit] call bcombat_fnc_owner_has_peek };
+					if (!_atStop) exitWith { false };
+					// A callback inside cleanup can already have replaced the plan.
+					(expectedDestination _unit) params ["_point", "_mode"];
+					_mode == "DoNotPlan" || { _mode == "LEADER PLANNED" && {
+						_point distance2D _unit < 0.1 || { _point distance2D _pos < 0.1 }
+					} }
+				};
+				default { false };
+			} }
 	};
-	private _watch = false;
-	isNil {
-		if (!_seen && { _threatASL isNotEqualTo [] } && { isNull assignedTarget _unit }
-			&& { call _free } && { !([_unit, _enemy] call bcombat_fnc_is_visible) }) then {
-			_unit doWatch (ASLToAGL _threatASL);
-			_unit setVariable ["bcombat_peek_watch", true];
-			_watch = true;
-		};
-	};
-	if (_watch) then {
-		private _lookUntil = time + 3;
-		waitUntil {
-			sleep 0.3;
-			!call _free || { time >= _lookUntil } || { [_unit, _enemy] call bcombat_fnc_is_visible }
-		};
-	};
-
-	isNil {
-		private _fire = call _free && { [_unit, _enemy] call bcombat_fnc_is_visible };
+	private _finish = {
+		params ["_fire"];
 		[_unit, _handle] call bcombat_fnc_task_self_clear;
 		if (_fire) then {
 			[_unit, "bcombat_fnc_task_fire", bcombat_task_prio_initiative, [_enemy, 1]] call bcombat_fnc_task_set;
+		};
+	};
+	private _watch = false;
+	isNil {
+		if (call _current) then {
+			_ended = [_unit, _handle] call bcombat_fnc_task_peek_stop_walk;
+			private _canAct = [true] call _free;
+			private _fire = _canAct && { [_unit, _enemy] call bcombat_fnc_is_visible };
+			if (_canAct && { !_fire } && { !_seen } && { _threatASL isNotEqualTo [] } && { isNull assignedTarget _unit }) then {
+				_unit doWatch (ASLToAGL _threatASL);
+				_unit setVariable ["bcombat_peek_watch", true];
+				_watch = true;
+			} else {
+				[_fire] call _finish;
+			};
+		};
+	};
+	if (!_watch) exitWith {};
+	private _lookUntil = time + 3;
+	waitUntil {
+		sleep 0.3;
+		!([false] call _free) || { time >= _lookUntil } || { [_unit, _enemy] call bcombat_fnc_is_visible }
+	};
+	isNil {
+		if (call _current) then {
+			[[false] call _free && { [_unit, _enemy] call bcombat_fnc_is_visible }] call _finish;
 		};
 	};
 };

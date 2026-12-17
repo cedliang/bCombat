@@ -200,7 +200,25 @@ isNil { [_member,scriptNull,_p] call bcombat_fnc_owner_peek_move; };
 [[{ [_member,_p] call _planned },2] call BCT_waitUntil,"member step planned"] call BCT_assertTrue;
 [[_member,scriptNull] call bcombat_fnc_task_peek_stop_walk,"member cleanup allowed once"] call BCT_assertTrue;
 [[_member] call bcombat_fnc_owner_has_peek,"member cannot leave a spent leader step"] call BCT_assertFalse;
-private _replay = _private + ["sameMid"];
+// A same-point order between admission and launch can still be replanning
+// when checked. Only a recorded launch veto with the personal Move intact
+// can bypass the hold. Settled private orders must always take the detour.
+private _replay = +_private;
+private _late = _actors get "sameMid";
+[[{ !([_late] call bcombat_fnc_has_task) || { [_late,"move"] call bcombat_fnc_owner_holds } },3] call BCT_waitUntil,
+	"late replacement reached the launch decision"] call BCT_assertTrue;
+private _outcome = [_late,"cover"] call bcombat_fnc_owner_log_last;
+if ((_outcome param [2,""]) == "abandoned" && { (_outcome param [5,""]) == "new order before launch" }) then {
+	private _point = _late getVariable "step";
+	[[_late,"move"] call bcombat_fnc_owner_holds,"veto leaves no claim"] call BCT_assertFalse;
+	[(_outcome select 4) == "none" && { ([_late] call BCT_ownerEntries) findIf { (_x select 1) == "cover" && { (_x select 2) == "moving" } } < 0 },
+		"veto never issued the diversion"] call BCT_assertTrue;
+	[[{ [_late,_point] call _planned || { _late distance2D _point <= 1.5 } },3] call BCT_waitUntil,
+		"late private order intact after launch veto"] call BCT_assertTrue;
+} else {
+	_replay pushBack "sameMid";
+};
+diag_log format ["[BCOMBAT_TEST] INFO peek late replacement at launch %1",_outcome];
 [[{ _replay findIf {
 	private _u = _actors get _x;
 	!([_u] call bcombat_fnc_cover_owns_stop) || { [_u] call bcombat_fnc_has_task } || { currentCommand _u != "STOP" }

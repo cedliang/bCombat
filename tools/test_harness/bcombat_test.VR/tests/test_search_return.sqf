@@ -74,6 +74,29 @@ private _lanes = _walks + ["sweep","leader","player","control","lock","group","m
 } forEach _lanes;
 [[{ _lanes findIf { private _u = _actors get _x; !([_u,_u call _point] call _planned) } < 0 },4] call BCT_waitUntil,
 	"initial searches planned"] call BCT_assertTrue;
+// A scheduled caller must not separate an owned command from its note.
+// Keep the actual same-point external replacement below as the next order.
+private _direct = _actors get "same";
+private _pointNow = _direct call _point;
+_direct setVariable ["BCT_notes",[]];
+BCT_savedNote = bcombat_fnc_owner_note_issued;
+bcombat_fnc_owner_note_issued = {
+	params ["_u","_resource","_value"];
+	private _notes = _u getVariable "BCT_notes";
+	if (!isNil "_notes") then {
+		_notes pushBack [canSuspend,currentCommand _u,_value select 0,"clearing" in (_u getVariable ["bcombat_search_move",createHashMap])];
+	};
+	_this call BCT_savedNote;
+};
+[canSuspend,"scheduled command caller"] call BCT_assertTrue;
+[_direct,_pointNow,"MOVE"] call bcombat_fnc_owner_move_order;
+[_direct,_pointNow] call bcombat_fnc_cover_travel;
+bcombat_fnc_owner_note_issued = BCT_savedNote;
+BCT_savedNote = nil;
+[_direct getVariable "BCT_notes",[[false,"MOVE","MOVE",false],[false,"MOVE","MOVE",false]],
+	"scheduled issue and travel note the command unscheduled with the clear exception closed"] call BCT_assertEqual;
+[!(_direct call _forgotten),"owned commands retain the original search"] call BCT_assertTrue;
+[[{ [_direct,_pointNow] call _planned },3] call BCT_waitUntil,"reissued point settled before replacement"] call BCT_assertTrue;
 // Loss of one soldier cannot retire the local watch on a remaining scout.
 private _member = _actors get "member";
 [group _member,leader _member] call bcombat_fnc_owner_unwatch_group;
