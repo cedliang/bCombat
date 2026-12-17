@@ -1,0 +1,39 @@
+{
+  "baseline": "c9f0af4",
+  "failed_reason": null,
+  "purpose": "Compare leaving a working opening available with ordinary Halt travel. Preserve the opposed response, partial exposure and the same-build outlier.",
+  "reference": "docs/plans/halt_position_value.md",
+  "runs": [
+    {
+      "baseline_side": "head",
+      "candidate": "c93e7d5",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-f36569be5e98",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "93b0de38a3104a6e8cd039944047181d98aae4ae5b3e2e53a3e774c89befd130",
+        "plan.json": "01afc05e4cf58a78e450835e32163817626372cf6a985d32a72d9db83ac5736f",
+        "report.md": "2a84a7acd2796372b055e85d7d1a4bac945b6f1ddccaa38d17dde276beac730c",
+        "rows.csv": "a7b7424a63baceaf9248173cca271bb8b7a1788244b3fe43018c89ca13aca39b"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "c9f0af4",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-6f7a8276a528",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "4ea285a95fa8420c1507a05090b5afecbc2df996508462a6bc3bcdcd8c02a174",
+        "plan.json": "01afc05e4cf58a78e450835e32163817626372cf6a985d32a72d9db83ac5736f",
+        "report.md": "8df23f3685674d5a8899e936a9e5debee96f072585b3b8e5b3056019f16f0b00",
+        "rows.csv": "6d1d435bb1e3f191ebe8b0181c00e472e5131b014ec6eee20469836ff3d221a6"
+      }
+    }
+  ],
+  "version": 1
+}
