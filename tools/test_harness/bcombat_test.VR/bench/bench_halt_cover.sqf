@@ -161,7 +161,12 @@ private _scenarios = [
 			} forEach _members;
 			private _from = _st select 6;
 			if (_ordered && { (_st select 7) < 0 } && { _from isNotEqualTo [] }) then {
-				if ((_members findIf { _x distance2D (_from select _forEachIndex) < 3 }) < 0) then {
+				// findIf inherits the outer trial index. Pair each member with its own position at the order.
+				private _allMoved = true;
+				{
+					if (_x distance2D (_from select _forEachIndex) < 3) exitWith { _allMoved = false; };
+				} forEach _members;
+				if (_allMoved) then {
 					_st set [7, _elapsed - _moveAt];
 				};
 			};
