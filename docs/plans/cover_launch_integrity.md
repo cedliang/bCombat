@@ -4,7 +4,7 @@
 
 ## Editable routes and overlapping cover moves
 
-**17 December 2026 · merged as `787a100` from `codex/ceh` (`b1f28ce`) onto `635c1f3` · v1.27 unreleased.** The maintainer playtested the CEH policy from `209dfd3` and selected it as the default. The evaluation selector was temporary. Keep [Recovery and its checks](../workpad/cover_policy.md) available separately. This decision covers integration. Release remains with the maintainer.
+**17 December 2026 · merged as `787a100` from `codex/ceh` (`b1f28ce`) onto `635c1f3` · released in v1.27.** The maintainer playtested the CEH policy from `209dfd3` and selected it as the default. The evaluation selector was temporary. Keep [Recovery and its checks](../workpad/cover_policy.md) available separately.
 
 Two soldiers independently choose cover on the same advance. If the leader departs first, Arma can invalidate the follower's start. If the follower departs first, the leader can mistake the route for a private destination. The [return investigation](../research/cover_return.md) reproduced the wrong turn. The [policy comparison](../research/cover_policy.md) found that protection and later obedience improved together under overlapping reactions. Ordinary live differences were smaller and variable.
 
@@ -50,7 +50,7 @@ Both Git builds ran with the fixture from `912483d`. The analyzer verified the m
 
 In `renewed_route`, the three ordinary edits passed on both builds. The split group improved from one to three turns. The matching private orders fell from three to zero preserved. Six CEH actors were still busy at the one-second cleanup check because their first requests actually launched. All nine had released movement by the edit and passed final cleanup. The separate `sameTeam` control in `route_roles` lost the fixed duty on both builds.
 
-These panels deliberately place opposing obligations at the same coordinates. They show what a mission can lose, without establishing how frequently that occurs. Live results varied. For instance, west cover arrivals per soldier in the three RED attack scenarios changed from 0.09 to 0.83 without damage, 0.58 to 0.34 with damage and 0.25 to 0.42 under heavier pressure. There is no matched same-build evidence for those rows. Retain the [ordinary field comparison](../research/cover_policy.md) separately. Human checks still include production play with player orders, Zeus, hosted clients and joining in progress before release.
+These panels deliberately place opposing obligations at the same coordinates. They show what a mission can lose, without establishing how frequently that occurs. Live results varied. For instance, west cover arrivals per soldier in the three RED attack scenarios changed from 0.09 to 0.83 without damage, 0.58 to 0.34 with damage and 0.25 to 0.42 under heavier pressure. There is no matched same-build evidence for those rows. Retain the [ordinary field comparison](../research/cover_policy.md) separately. The maintainer later approved the [player-squad playtest](player_squad_halt_cover.md). Coverage of every player order, Zeus, hosted clients and joining in progress remains unconfirmed.
 
 ## Cooldown correction
 

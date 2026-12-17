@@ -1,5 +1,5 @@
-Unreleased
-----------
+v1.27
+-----
 
 * Use editable group waypoints for squad movement. After cover, AI leaders now resume a matching MOVE route even when acting alone or temporarily separated from their followers. Give independent scripted orders distinct destinations. Personal and team Moves to the waypoint itself can follow later edits, even when issued while a cover move is pending.
 * When two soldiers independently choose cover, a leader can wait up to 0.25 seconds for a direct follower to start. A follower whose leader is also heading for cover can begin with ordinary Arma movement instead of a Direct Cover Hop.

@@ -105,10 +105,10 @@ around a corner. On a longer move you may see a quick start, ordinary Arma
 movement and a final dash. Turning off Direct Cover Hops leaves the choice
 of cover in place and lets Arma handle the whole journey.
 
-In the upcoming v1.27, two AI squadmates can make for cover at almost
-the same time. A leader may wait up to a quarter of a second for a direct
-follower who has already chosen to move. If the leader is also heading
-for cover, the follower may start with ordinary Arma movement so a change
+Two AI squadmates can make for cover at almost the same time.
+A leader may wait up to a quarter of a second for a direct follower
+who has already chosen to move. If the leader is also heading for cover,
+the follower may start with ordinary Arma movement so a change
 of formation doesn't interrupt the first dash.
 
 Arma may take a soldier away from the destination at first, for example to
@@ -157,14 +157,13 @@ Soldiers and squads have separate cooldowns.
 
 If the patrol stops in combat, Halt Cover lets exposed soldiers move a few
 metres from their formation positions to shelter facing a known threat.
-When the squad moves off, they can rejoin. In 1.26 this works only for
-AI-led groups.
+When the squad moves off, they can rejoin. AI-led groups use this by default.
 
-In the upcoming v1.27, enable Halt Cover for Player Squads to let your AI
-do this too. Stand still for about ten seconds. Soldiers in combat without
-a separate movement order can look for shelter. Walk about three metres
-from where you stopped and they can rejoin. You can still order a soldier
-to stop, move elsewhere or return to formation.
+If you lead the squad, enable Halt Cover for Player Squads and stand
+still for about ten seconds. Soldiers in combat without a separate
+movement order can look for shelter. Walk about three metres from where
+you stopped and they can rejoin. You can still order a soldier to stop,
+move elsewhere or return to formation.
 
 A quiet spell can give a soldier time to act. With Initiative in Lulls,
 one soldier might rise to look over cover while another might shift a few
@@ -187,10 +186,10 @@ leader moves. A leader leaving cover can rejoin the shared route and
 follow later waypoint edits. You may see several soldiers catch up at
 once, even though each decided separately when to move.
 
-For squad movement, give the group an editable MOVE waypoint. In the
-upcoming v1.27 an AI leader can resume that route even while the last
-follower is away in cover. If a scripted individual Move must keep its
-own destination, choose a point clearly separate from the waypoint.
+For squad movement, give the group an editable MOVE waypoint. An AI
+leader can resume that route even while the last follower is away in
+cover. If a scripted individual Move must keep its own destination,
+choose a point clearly separate from the waypoint.
 A soldier sent to the same spot may follow later edits after cover.
 
 

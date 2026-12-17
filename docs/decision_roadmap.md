@@ -1,16 +1,17 @@
 # bCombat decision roadmap
 
-**Active roadmap · 17 December 2026 · [v1.26](../changelog.txt) released at `9ad144b` · [CEH](#cover-launch) selected for v1.27, unreleased**
+**Active roadmap · 17 December 2026 · [v1.27](../changelog.txt) released · [Editable squad routes](#cover-launch) and [Halt Cover for Player Squads](plans/player_squad_halt_cover.md)**
 
-**Next, [preserve a useful position](#p4a), then [use an existing hold](#p5a).** On the CEH baseline, find where soldiers lose the chance to participate from shelter. Move [landing selection](#reachable-cover) up if the loss is already present on arrival and a different stop would help. These are development priorities. Keep the [player-led Halt setting](workpad/settings_1_26.md) and [release checks](../tools/AGENTS.md#manual-release-matrix) separate from new gameplay.
+**Next, [preserve a useful position](#p4a), then [use an existing hold](#p5a).** Use v1.27 as the baseline. Find where soldiers lose the chance to participate from shelter. Move [landing selection](#reachable-cover) up if the loss is already present on arrival and a different stop would help.
 
-The maintainer approved v1.26 in play. Preserve its prompt reactions. Under pressure a soldier may reasonably slow down to reach shelter, observe and act. Check what the delay bought, what happened when the contact changed and whether the soldier resumed the right order.
+Preserve the prompt reactions from v1.26 and the movement behaviour accepted for v1.27. Under pressure a soldier may reasonably slow down to reach shelter, observe and act. Check what the delay bought, what happened when the contact changed and whether the soldier resumed the right order.
 
 | Order | Decision | State |
 | --- | --- | --- |
 | [P1](#p1) | Smoke, move now or carry on | Released in v1.26 |
 | [P2](#p2) | What evidence still justifies action after contact changes | Released in v1.26 |
-| [Cover launch](#cover-launch) | Can the soldier start the move and return to the right order? | CEH playtested and accepted · default for v1.27 |
+| [Cover launch](#cover-launch) | Can the soldier start the move and return to the right order? | CEH released in v1.27 |
+| [Player-led Halt](plans/player_squad_halt_cover.md) | Can AI subordinates seek cover when their player leader stops? | Fixed in v1.27 · opt-in |
 | [Participation from cover](#participation-from-cover) | Can the soldier stay involved from shelter? | Study complete · apply to live comparisons |
 | [P3](#p3) | Would revisiting a second contact in the same queue call help? | Closed on current evidence · no selector |
 | [P4a](#p4a) | Is a second move at a halt worthwhile? | Next · preserve useful positions and still move from exposure |
@@ -135,13 +136,13 @@ In [deliberately challenging layouts](research/reachable_cover.md#does-the-end-c
 
 **What to do during a halt or lull** · [Completed investigation](research/maintenance_decisions.md) · [Replay instructions](research/probes/maintenance_decisions/README.md)
 
-**Separate the decisions.** The earlier study used P2 candidate `c4c1926`. Recheck the hold-fire case on the CEH baseline. It needs neither a new contact selector nor extra wall points. If it survives, start with P4a. Recheck P4b after any change to attention, candidate generation or task timing. Preserve the old pins and [repeat the decisive cases](research/maintenance_decisions.md#recheck-before-design-or-adoption) with a separately pinned fixture.
+**Separate the decisions.** The earlier study used P2 candidate `c4c1926`. Recheck the hold-fire case on v1.27. It needs neither a new contact selector nor extra wall points. If it survives, start with P4a. Recheck P4b after any change to attention, candidate generation or task timing. Preserve the old pins and [repeat the decisive cases](research/maintenance_decisions.md#recheck-before-design-or-adoption) with a separately pinned fixture.
 
 #### P4a
 
 **Compare staying sheltered with moving.** In the [completed Move case](research/maintenance_decisions.md#a-second-move-with-no-new-protection), all eight soldiers ordered 6.35 m behind a wall moved again with Halt Cover enabled, despite continuous screening. None moved again with it disabled. At 8 m the search found no destination. Conversely, [exposed members](research/maintenance_decisions.md#where-leaving-the-slot-helped) gained the full 14 measured seconds of protection by relocating. The [participation investigation](workpad/cover_participation.md#before-moving) reproduced the cost to observation at a protected opening and the benefit of moving from exposure.
 
-**Separate compatibility issue before release.** The only scheduled call to `halt_try` sits inside the [AI-led maintenance guard](../addons/main/lib/maintenance.sqf). The [test](../tools/test_harness/bcombat_test.VR/tests/test_halt_player_squad.sqf) substitutes a helper and calls Halt directly. Maintenance reads the actual leader. Exercise the full sweep with a real player leader, option off and on, movement and new orders. Restore only the promised opt-in behaviour if safe, or correct the option and documentation. Keep other AI-led actions out of player groups.
+**Player squads.** The [v1.27 fix](plans/player_squad_halt_cover.md) lets the maintenance sweep offer Halt to eligible subordinates when enabled. Preserve the opt-in, the player’s orders and the separate AI-led actions. Use the corrected follow measurement from `ae75b14` and check actual formation recovery separately.
 
 Start with ordinary [Halt Cover](../addons/main/lib/halt.sqf) at a free halt. Reproduce the working opening, an equally sheltered but blind position and the exposed start. Against stock Halt, test one comparison of eligible destinations and staying here, including travel exposure and displacement from the slot. Staying issues no command. Test whether recent personal use of the opening adds anything to perceived directional protection and the usual estimate of a usable view. Keep a move eligible when the soldier is protected but the opening is gone. Check the extra protection gained by leaving, including the shoulders, and the cost of the trip.
 

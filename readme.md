@@ -1,4 +1,4 @@
-# bCombat v1.26
+# bCombat v1.27
 
 bCombat gives individual AI soldiers in Arma 3 more say in how they carry out their orders. A rifleman under fire can duck behind a low wall, rise to fire over it and catch up when the squad moves on. Another soldier crossing the same ground may see a better chance of reaching safety by pressing on.
 
@@ -12,21 +12,21 @@ You'll need **Arma 3 2.22 or later** and **CBA_A3**. bCombat works in single-pla
 
 1. Extract the release ZIP. Keep the `@bcombat` folder intact. If you're upgrading, replace the previous folder so that an old `bcombat.pbo` can't load alongside `addons/bcombat_main.pbo`.
 2. Add `@bcombat` as a local mod in the Arma 3 Launcher. Enable both CBA_A3 and bCombat.
-3. Start a mission. Look for the **bcombat v1.26 started** hint or open **Addon Options** and look for **bCombat** and **bCombat Advanced**. No editor module or mission script is required.
+3. Start a mission. Look for the **bcombat v1.27 started** hint or open **Addon Options** and look for **bCombat** and **bCombat Advanced**. No editor module or mission script is required.
 
 **Multiplayer.** Load the same versions on the server, headless clients and players' machines. Include both mods in your server and headless client startup parameters. For example, use `"-mod=@CBA_A3;@bcombat"` if those are your folder names. Restart each instance after updating.
 
 Search the Arma log (RPT) on each machine for `[bcombat] role=`. On a dedicated server with the defaults, look for this entry.
 
 ```text
-[bcombat] role=DEDICATED version=1.26 config=CBA enable=true detector=native
+[bcombat] role=DEDICATED version=1.27 config=CBA enable=true detector=native
 ```
 
 A headless client reports `role=HC`. The same line lists the local logging and chat settings.
 
 ## What to try first
 
-Play a familiar mission with the defaults. Watch a squad come under fire near a wall. In 1.26, soldiers weigh smoke alongside nearby cover. You may see a short dash to shelter, a pause until the threat eases, then a return to the squad's route. If a patrol investigates a shot, watch where it searches after the shooter moves away.
+Play a familiar mission with the defaults. Watch a squad come under fire near a wall. Soldiers weigh smoke alongside nearby cover. You may see a short dash to shelter, a pause until the threat eases, then a return to the squad's route. If a patrol investigates a shot, watch where it searches after the shooter moves away.
 
 The [behaviour guide](features.txt) explains how to read these reactions. For a quick comparison in Eden, run the same MOVE waypoint twice, first at LIMITED speed and then at FULL. Watch how often riflemen pause to shoot and how quickly they catch up.
 
@@ -42,9 +42,9 @@ Open **Addon Options → bCombat** for feature switches. **bCombat Advanced** ho
 | Keep patrols from leaving a scripted scene to check a sound | Turn off **Investigate Heard Gunfire** under **Awareness & Hearing**. Hearing stays on. For lost visual contacts, review **Pursue Hidden Targets (AI Squads)** separately. |
 | Try cover on sight before anyone shoots | Enable **Experimental: Contact Cover** under **Cover & Stance**. Leave **Reactive Cover Under Fire** on and **Cover Eligible Units** set to **All units**. This can slow an advance. |
 
-**When you lead a squad**, reactive cover and automatic targeting are on by default for your AI. In 1.26, **Halt Cover for Player Squads** has no effect during normal play.
+**When you lead a squad**, reactive cover and automatic targeting are on by default for your AI.
 
-**Halt Cover for Player Squads (upcoming v1.27)** stays off by default. Enable it under **Cover & Stance** to let your AI in COMBAT seek cover near their formation slots after you stand still for about ten seconds. Leave **Halt Cover**, **Reactive Cover Under Fire** and **Reactive Cover for Player Squads** on, with **Cover Eligible Units** set to **All units**.
+**Halt Cover for Player Squads** stays off by default. Enable it under **Cover & Stance** to let your AI in COMBAT seek cover near their formation slots after you stand still for about ten seconds. Leave **Halt Cover**, **Reactive Cover Under Fire** and **Reactive Cover for Player Squads** on, with **Cover Eligible Units** set to **All units**.
 
 ## For mission makers and server admins
 
@@ -52,8 +52,8 @@ Use Eden's **Addon Options** to save choices with a mission. For server settings
 
 **Use editable group waypoints for squad movement.** Set the route in Eden, Zeus or by script. If a patrol is heading north and you move its active MOVE waypoint west while the leader is in cover, the leader should resume the route west when leaving cover. Editing the waypoint alone need not end the detour immediately.
 
-- **Individual destinations (upcoming v1.27).** Give a soldier who must stay on a separate assignment a distinct destination. When an AI leader takes cover, bCombat treats a destination within 0.1 m horizontally of the active MOVE waypoint as part of the route. This includes acting leaders and soldiers moving alone in AI-led groups. An individual or team `doMove` to that same point can follow a later waypoint edit after cover. This includes a fresh order to the same point while the soldier is preparing to move. Player-led squads keep their separate order checks.
-- **Starting for cover (upcoming v1.27).** A soldier checks for a changed destination, Stop or movement lock just before starting a walk or hop. An edit that changes whether the original plan matches the waypoint can cancel the start. Arma can still conceal an order or report it too late. If the move is cancelled before it starts, fresh incoming fire can prompt another search for cover or smoke after the usual one-second search delay. A move that starts still has its longer cooldown.
+- **Individual destinations.** Give a soldier who must stay on a separate assignment a distinct destination. When an AI leader takes cover, bCombat treats a destination within 0.1 m horizontally of the active MOVE waypoint as part of the route. This includes acting leaders and soldiers moving alone in AI-led groups. An individual or team `doMove` to that same point can follow a later waypoint edit after cover. This includes a fresh order to the same point while the soldier is preparing to move. Player-led squads keep their separate order checks.
+- **Starting for cover.** A soldier checks for a changed destination, Stop or movement lock just before starting a walk or hop. An edit that changes whether the original plan matches the waypoint can cancel the start. Arma can still conceal an order or report it too late. If the move is cancelled before it starts, fresh incoming fire can prompt another search for cover or smoke after the usual one-second search delay. A move that starts still has its longer cooldown.
 - **Scripted scenes.** bCombat checks restrictions such as `disableAI` movement locks, hold-fire orders and `ignoreTarget`. A script that disables `PATH` or `MOVE` during a direct hop can lose that lock when the hop ends. If your mission needs to freeze soldiers mid-move, turn off **Direct Cover Hops** before the scene.
 - **Which units take part.** Mission scripts can set `bcombat_allowed_sides`, `bcombat_allowed_groups` and `bcombat_allowed_units` on each machine that controls AI. By default all three arrays are empty and all eligible soldiers take part. Once you populate any array, a soldier must match at least one of the lists. These are mission variables, separate from CBA settings.
 - **Large missions.** Under **bCombat Advanced → Core & Performance**, **Detail LOD Distance (m)** defaults to 1,250 m from the nearest player. AI outside that radius use lighter checks, as do AI on an empty server. Setting it to `-1` gives full detail everywhere, useful for observing AI far from players. **Danger Event Max Distance (m)** measures distance from the soldier to an event.

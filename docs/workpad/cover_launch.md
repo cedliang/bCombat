@@ -2,7 +2,7 @@
 
 [Back to the desk](README.md) · 16 December 2026 · Linux dedicated Arma 3 2.22.154089 · v1.26 `9ad144b` through merged launch `cfe2799`
 
-**17 December · [CEH selected for v1.27](../plans/cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves).** A matching self-led AI Move resumes the editable route after cover regardless of follower count. Keep the alignment and first-issue guards and the cooldown correction. The return veto based on follower count is retired. The earlier checkpoints below explain the alternatives and what each cost.
+**17 December · [CEH released in v1.27](../plans/cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves).** A matching self-led AI Move resumes the editable route after cover regardless of follower count. Keep the alignment and first-issue guards and the cooldown correction. The return veto based on follower count is retired. The earlier checkpoints below explain the alternatives and what each cost.
 
 ## What the research changed
 
@@ -100,6 +100,12 @@ The [reactive cover study](../research/cover_policy.md) followed this brief. Use
 On the coordinator host the local `tmp/yellow_check/README.md` records 50-second six-versus-six VR probes on the pre-CEH builds. At barriers, 16/48 soldiers on v1.24 and 15/48 on `635c1f3` showed ATTACK at least once. With bCombat unloaded, CBA alone produced entire clusters. Across four barrier sites with the test groups' attack permission reversed between batches, 51/192 CBA-only and 46/192 with bCombat entered ATTACK where permitted, zero on both arms where the mission disabled it. Groups share timing. The moving comparisons varied across builds and did not establish a general regression or the exact engine trigger. These observations do not test the separate question of cover travel during an existing ATTACK.
 
 ## Uninterrupted ATTACK travel
+
+**v1.27 release check.** The first full suite (`c666beca`) passed 72/73. In [test_attack_cover](../../tools/test_harness/bcombat_test.VR/tests/test_attack_cover.sqf) K1 the nearest logged distance was 2.4 m. The soldier then moved over 22 m from the goal while Arma continued reporting a matching plan. The cover task timed out and released movement. This fixture disables Halt Cover and Direct Cover Hops. The same PBO passed five fresh isolated repeats (`8593b535`). Retain the assertion and distinguish this failure from a late player order or a waypoint edit.
+
+The second full suite (`177b7808`) passed 72/73. K1 passed. In K2 the soldier received the native move and a retry but missed the running precondition for testing interruption. The [CEH checks](../plans/cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves) had also seen this failure. Neither run establishes a new regression or explains the engine response.
+
+The final full run with eight workers (`9df40297`) passed 73/73. All three full runs passed HC locality with no skips or script diagnostics. Only the version header changed under `addons/` from the accepted `f17affb` playtest. HEMTT 1.22.0 verified the signed release PBO and its bytes matched the tested PBO (SHA-256 `25f83df4f50ec1e0eb138c456f457f12992284d3ad5f443eed9ed24f066291a7`). The release logs are in the main checkout under `tmp/release_127/`.
 
 **Research complete, historical cause unresolved.** [Report](../research/attack_launch.md) · [Run ledger and replay](../research/probes/attack_launch/README.md) · `150aea8` merged in `dcd64a2`. The tested candidate was `23b407c`. Neither the waypoint revision nor its cooldown follow-up was part of this comparison.
 

@@ -2,15 +2,15 @@
 
 **Handover · 17 December 2026** · [How to take over](../coordinator.md) · [Decision roadmap](../decision_roadmap.md)
 
-**Release baseline · v1.26, `9ad144b`.** The maintainer selected CEH for v1.27 after playtesting. No release was requested. The version and startup banner still say 1.26. Use a commit or mounted build digest for comparisons.
+**Release baseline · [v1.27](../../changelog.txt).** The maintainer approved CEH and the player-led Halt fix in play. Use the annotated tag `v1.27` for new comparisons. Keep `9ad144b` as the v1.26 reference for historical replays.
 
 ## Current checkpoint
 
-**CEH is the development default, merged in `787a100`.** [Production code and checks](../plans/cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves) at `912483d` build on `635c1f3` and retain the first-issue cooldown correction. Use editable group waypoints for squad movement. [The public guide](../../readme.md#for-mission-makers-and-server-admins) describes the same-point limitation, including new orders. No selector ships. [Recovery](cover_policy.md#revisiting-recovery) stays on its own pinned branch as a fallback for a demonstrated mission need.
+**CEH is the released default, merged in `787a100`.** [Production code and checks](../plans/cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves) at `912483d` build on `635c1f3` and retain the first-issue cooldown correction. Use editable group waypoints for squad movement. [The public guide](../../readme.md#for-mission-makers-and-server-admins) describes the same-point limitation, including new orders. No selector ships. [Recovery](cover_policy.md#revisiting-recovery) stays on its own pinned branch as a fallback for a demonstrated mission need.
 
-**Next comparison.** Test ordinary [Halt versus staying](../decision_roadmap.md#p4a) on CEH at a productive opening, a blind position and an exposed start. Keep movement ownership, landing selection and posture fixed. Use the [participation evidence](cover_participation.md#sequencing) to locate the first loss in ordinary encounters too.
+**Next comparison.** Test ordinary [Halt versus staying](../decision_roadmap.md#p4a) on v1.27 at a productive opening, a blind position and an exposed start. Keep movement ownership, landing selection and posture fixed. Use the [participation evidence](cover_participation.md#sequencing) to locate the first loss in ordinary encounters too.
 
-**Next investigation.** Test [using an existing hold](../decision_roadmap.md#p5a) before widening the search. A separate fixture can compare the ordinary rise with a high kneel through interruption and release in parallel. Bring landing selection forward if the soldier consistently stops blind and a different reachable position works. Keep voluntary Contact Cover opt-in. Neither experiment is committed to v1.27.
+**Next investigation.** Test [using an existing hold](../decision_roadmap.md#p5a) before widening the search. A separate fixture can compare the ordinary rise with a high kneel through interruption and release in parallel. Bring landing selection forward if the soldier consistently stops blind and a different reachable position works. Keep voluntary Contact Cover opt-in.
 
 **Branches.** The [inventory at `a255c9a`](prototypes.md#branch-disposition) found no outstanding integration. Keep the original research builds for replay. The local-only policy variants are also in the original evidence bundle.
 
@@ -30,7 +30,7 @@
 
 The [benchmark archive workflow](../benchmarks/README.md) landed in `c8ecd25`. Use the [analyzer](../../tools/benchmark_analysis.md#standard-behaviour-review) after each behavioural comparison. The [launch plan](../plans/cover_launch_integrity.md) links the curated comparisons. Routine runs stay local.
 
-Before the next release, review the [player-led Halt Cover setting](settings_1_26.md). Normal maintenance skips player-led groups. Testing dispatch through maintenance and a real player order can proceed independently of [halt scoring](../decision_roadmap.md#p4). Keep the other AI-led maintenance actions out of player groups.
+**[Halt Cover for Player Squads](../plans/player_squad_halt_cover.md) shipped in v1.27.** Merged as `aa39762` after playtesting. The setting stays off by default. The [settings audit](settings_1_26.md) applies to v1.26. Discard `bench_halt_cover` follow times from before `ae75b14`. Even the corrected measure only checks displacement. Watch for a physical rejoin when the leader walks away. The optional Eden scene and checks are in the main checkout under `tmp/bCombat-HaltCover-f17affb/`. That kit contains the pre-release build.
 
 ## Maintaining this directory
 

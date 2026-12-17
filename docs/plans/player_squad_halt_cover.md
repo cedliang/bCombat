@@ -1,6 +1,8 @@
 # Halt Cover for Player Squads
 
-[Compatibility issue before release](../decision_roadmap.md#p4a) · 17 December 2026 · Base `099b550` · `codex/player_squad_halt_cover`
+[Halt decisions](../decision_roadmap.md#p4a) · 17 December 2026 · Base `099b550` · `codex/player_squad_halt_cover`
+
+**Released in v1.27.** The maintainer reported a successful playtest and approved the merge and release on 17 December 2026. Branch tip `68d16a3` merged as `aa39762`. Gameplay matches the playtest at `f17affb`. Later branch commits corrected the follow benchmark and recorded evidence.
 
 ## Scope
 
@@ -40,4 +42,4 @@ The optional single-player Eden scene uses the actual player, reads the settings
 - In nine further trials (`e863d6e0`), four did not start a Halt before cutoff. With the leader teleported 5 or 18 m, all three observed holds released and received formation plans. Those members displaced more than 3 m but gained less than 1.5 m towards the projected slot over 34 s. With the leader actually walking away, two of three trials reached a hold. Both members released, followed and ended within 3 m of the engine's final formation destination. The projection used the member's initial position translated by the requested leader displacement. The formation slot can change.
 - The small sample and artificial leader prevent a general conclusion about following a human. In play, watch both the end of the claim and the next physical movement. The comparison gives no reason to add another follow command.
 
-**Human checks still needed** — Lead local AI in COMBAT near cover with a known enemy. With the default off, wait without incoming fire. Turn the option on and wait roughly ten seconds plus maintenance ticks. Check a short shift and then walk beyond three metres. Repeat with Stop, Move and Return to Formation before and during cover. Check other squads and try hosted multiplayer with a remote leader.
+**Playtest protocol.** The positive report covers the playtest overall. Individual cases and multiplayer coverage were not specified. To repeat, lead local AI in COMBAT near cover with a known enemy. With the default off, wait without incoming fire. Turn the option on and wait roughly ten seconds plus maintenance ticks. Check a short shift and then walk beyond three metres. Repeat with Stop, Move and Return to Formation before and during cover. Check other squads and try hosted multiplayer with a remote leader.
