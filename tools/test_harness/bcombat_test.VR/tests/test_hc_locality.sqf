@@ -133,6 +133,9 @@ private _speedSnapshot = _unit getVariable ["bcombat_stop_ai_state", []];
 [_unit, [2510, 2005, 0], 30] call bcombat_fnc_cover_blacklist_add;
 _unit setVariable ["bcombat_cover_meta", [getPosASL _unit, objNull, "hard", "low", [2500, 2110, 6.5], time]];
 _unit setVariable ["bcombat_peek_stance", "Up"];
+// The posture choice of a cover hold keeps its last look and decision on the owning machine only.
+_unit setVariable ["bcombat_hold_look", [time, [2500, 2110, 6.5], time]];
+_unit setVariable ["bcombat_hold_choice", [time, "rise", [], "rise"]];
 // An owner record that nothing but locality loss clears: no hold for task_rejoin to release, no move to end.
 _unit setVariable ["bcombat_owner", createHashMapFromArray [["claims", createHashMap], ["cover", createHashMapFromArray [["probe", true]]]]];
 _unit setVariable ["bcombat_owner_log", [[time, "cover", "probe", "", "none", ""]]];
@@ -163,6 +166,7 @@ private _oldOwnerCleaned = [{
 [isNil { _unit getVariable "bcombat_init_done" }, "server should clear local bcombat_init_done upon losing locality"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_cover_meta" }, "server should clear local bcombat_cover_meta upon losing locality"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_peek_stance" }, "server should clear local bcombat_peek_stance upon losing locality"] call BCT_assertTrue;
+[isNil { _unit getVariable "bcombat_hold_look" } && { isNil { _unit getVariable "bcombat_hold_choice" } }, "server should forget the posture choice of the hold upon losing locality"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_owner" }, "server should drop the local owner record upon losing locality"] call BCT_assertTrue;
 [isNil { _unit getVariable "bcombat_owner_log" }, "server should drop the local decision log upon losing locality"] call BCT_assertTrue;
 [(_grp getVariable ["bcombat_cover_blacklist", []]), [], "server should release local unit cover reservations upon losing locality"] call BCT_assertEqual;
