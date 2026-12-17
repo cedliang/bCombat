@@ -21,7 +21,7 @@ from records import expected_engine, verify_engine
 BASE = "3eaebabf35f6451e9c6952ce1af2e0ab9770319b"
 
 
-def layout(rotation):
+def layout(rotation, sides=False):
     edge = (2.83, -6.35)
     inner = (1.8, -6.35)
     actors = [
@@ -35,18 +35,25 @@ def layout(rotation):
         lane("auto", CONCRETE, edge, mode="free", pose="AUTO"),
         lane("rise", HESCO, (0, -6.8), mode="free", pose="AUTO", wall=(0, 0, -.23)),
     ]
+    if sides:
+        actors = [lane(label+str(cm), CONCRETE, (sign*cm/100,-6.35))
+                  for cm in (270,276,283,291) for sign,label in ((-1,"left"),(1,"right"))]
+        actors.append(lane("rightAuto", CONCRETE, edge, pose="AUTO"))
     if rotation % 2 == 0:
         actors.reverse()
     k = (rotation - 1) // 2 % len(actors)
     return actors[k:] + actors[:k]
 
 
-def inputs():
+def inputs(sides=False):
     files = overlays("pressure", False)
     files["lateral.sqf"] = b"".join((HERE / name).read_bytes() for name in ("read.sqf", "observer.sqf", "scene.sqf"))
     scene = files["scene.sqf"].decode()
     scene = once(scene, "if (CP_preplaced) then",
                  'if !(_name in ["blind","rise"]) then')
+    if sides:
+        # Both sides see through the same open interval before the wall appears.
+        scene = once(scene, 'if !(_name in ["blind","rise"]) then', 'if (false) then')
     scene = once(scene, "if (!CP_preplaced) then", "if (isNull _wall) then")
     scene = once(scene, "CP_men append", 'if (_name=="report") then { [_u,_forEachIndex,_base] call PV_witness };\n    CP_men append')
     scene = once(scene, "bcombat_fnc_owner_log = CP_originalOwner;", "bcombat_fnc_halt_try = PV_halt; bcombat_fnc_owner_log = CP_originalOwner;")
@@ -73,8 +80,8 @@ def inputs():
     return files
 
 
-def params(arm, rotation):
-    return ["detail", "pressure" if arm == "on" else "pressureOff", 68, rotation, False, False, layout(rotation)]
+def params(arm, rotation, sides=False):
+    return ["detail", "pressure" if arm == "on" else "pressureOff", 68, rotation, False, False, layout(rotation, sides)]
 
 
 def read(path):
@@ -92,7 +99,7 @@ def read(path):
             and (fsm,cba,version.strip()) == (r"x\bcombat\addons\main\fsm\danger.fsm","[3,20,0,261124]","1.27.1"),header)
     p = meta["params"]
     require(meta["build"]["revision"] == meta["baseline"] == BASE and meta["engine"] == expected_engine()
-            and p == params(meta["arm"], p[3]), "build or assignment mismatch")
+            and p == params(meta["arm"], p[3], meta.get("sides",False)), "build or assignment mismatch")
     require(text.count("trial isolation test_probe ") == 1 and
             f"trial isolation test_probe {p[1]} hearing=0 assignedTarget=0 suppressed=0 hit=0" in text, "trial isolation")
     rows = [json.loads(s.split("[BCR] ",1)[1]) for s in lines if "[BCR] " in s]
@@ -132,7 +139,10 @@ def main():
     parser.add_argument("--start", type=int, default=1)
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("-j", "--jobs", type=int, choices=range(1, 6), default=1)
+    parser.add_argument("--sides",action="store_true",help="Stationary shoulder controls, use with --arms off")
     args = parser.parse_args()
+    if args.sides and args.arms!="off":
+        parser.error("--sides requires --arms off")
     require(1 <= args.start <= args.start+args.repeat-1 <= 99, "invalid rotations")
     args.image, args.volume = harness.DEFAULT_IMAGE, harness.DEFAULT_VOLUME
     args.timeout, args.verbose = 240, False
@@ -140,7 +150,7 @@ def main():
     harness.check_docker_available()
     require(harness.docker_volume_exists(args.volume), "missing seeded game")
     image = subprocess.check_output(["docker", "image", "inspect", args.image, "--format", "{{.Id}}"], text=True).strip()
-    files = inputs()
+    files = inputs(args.sides)
     checkout = harness.ab_checkout()
     token = "pv" + uuid.uuid4().hex[:10]
     folder = args.out / token
@@ -154,7 +164,7 @@ def main():
         work = Path(tmp)
         build = harness._prepare_ab_build("fixed", BASE, work, checkout, no_build=False)
         identity = build.provenance()
-        common = dict(baseline=BASE, checkout=checkout, build=identity, image=image, volume=args.volume,
+        common = dict(sides=args.sides, baseline=BASE, checkout=checkout, build=identity, image=image, volume=args.volume,
                       engine=expected_engine(), cfg=harness.artifacts.file_digest(harness.SERVER_CFG_PATH),
                       source=harness.artifacts.tree_digest(harness.MISSION_SRC_DIR), fixture=digest(files),
                       command=sys.argv, python=sys.version.split()[0])
@@ -163,7 +173,7 @@ def main():
             for arm in (["on","off"] if i % 2 else ["off","on"]):
                 if args.arms not in (arm, "both"):
                     continue
-                p = params(arm, i)
+                p = params(arm, i, args.sides)
                 mission = {**files, "params.sqf":json.dumps(p).encode()}
                 pbo = work / f"{arm}-{i}.pbo"
                 harness.pack_pbo(harness.MISSION_SRC_DIR, pbo, overrides=mission)
@@ -171,7 +181,7 @@ def main():
                 plans.append(dict(common,run=f"{token}-{arm}-{i}",arm=arm,params=p,overlays=digest(mission),
                                   mission=harness.artifacts.file_digest(pbo)))
         clean()
-        require(inputs() == files and harness.ab_checkout() == checkout, "changed during assembly")
+        require(inputs(args.sides) == files and harness.ab_checkout() == checkout, "changed during assembly")
         save(folder / "plan.json", plans)
         index = []
         with patch.object(harness, "subprocess", proxy):
