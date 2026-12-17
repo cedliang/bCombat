@@ -43,6 +43,121 @@ bcombat_fnc_halt_choice = {
 	[([_options] call bcombat_fnc_utility_best) select 0, _here, _read]
 };
 
+// Fighting from a held position. A soldier holding cover (the cover claim's STOP) weighs, at an initiative
+// opportunity, in the cover score's units:
+//   continue  its current posture: bcombat_cover_hard_low (as the Halt choice values a working opening) when the
+//             perceived position shows from it, else patience in shelter, more for a cautious soldier
+//   recover   staying down while pressure is high: suppression, and fire within the quiet window
+//   suppress  a burst at the perceived position from where it is, eligible when the posture has no opening but its
+//             muzzle line is open up to the enemy's own cover and the group allows a burst (as before this choice):
+//             worth a little less than a working opening, more than patience
+//   rise      the firing peek one posture up, eligible only when that posture would have the opening the current
+//             one lacks: the value of a look at the perceived position, falling with the age of that knowledge,
+//             plus a possible burst, the engine's own attack target and boldness; minus each torso point the rise
+//             would uncover (dearer under suppression), a look at the same position with no news since, and how far
+//             the anchor has moved off
+// The highest wins; continue wins a tie. Every input is the soldier's own: its knowledge, the perceived threat
+// anchor and its own body. Never the enemy's actual position.
+bcombat_hold_patience = [15, 20];
+bcombat_hold_look = [35, 60];
+bcombat_hold_burst_value = 10;
+bcombat_hold_attack_value = 10;
+bcombat_hold_bold_value = 15;
+bcombat_hold_exposure_cost = [4, 0.4];
+bcombat_hold_looked = [30, 20, 5];
+bcombat_hold_gap_cost = 5;
+bcombat_hold_recover = [0.8, 30];
+bcombat_hold_suppress_value = 40;
+// Above this suppression the firing peek will not start (bcombat_fnc_task_fire_update_peek).
+bcombat_hold_peek_level = 60;
+
+// The perceived situation of a holder that knows where _target is (_threatASL, the perceived threat anchor).
+bcombat_fnc_hold_situation = {
+	params ["_unit", "_target", "_threatASL", "_canBurst"];
+
+	private _stance = [_unit] call bcombat_fnc_stance_get;
+	private _missionStance = toUpper (unitPos _unit);
+	private _pinned = _missionStance != "AUTO" && { _missionStance != toUpper (_unit getVariable ["bcombat_stance", ""]) };
+	private _works = [_unit, _stance, _threatASL, _target] call bcombat_fnc_stance_opening;
+	// The posture the firing peek would rise to: the lowest higher one with an opening, and only while the
+	// current muzzle is blocked (bcombat_fnc_task_fire_update_peek).
+	private _rise = "";
+	if (
+		!_works && { !_pinned } && { _stance != "Up" }
+		&& { !([_unit, _threatASL, (bcombat_stance_heights get _stance) select 0, _target, 2.5] call bcombat_fnc_muzzle_probe_clear) }
+	) then {
+		{
+			if ([_unit, _x, _threatASL, _target] call bcombat_fnc_stance_opening) exitWith { _rise = _x; };
+		} forEach ([["Middle", "Up"], ["Up"]] select (_stance == "Middle"));
+	};
+
+	// Torso points the cover close by hides from the perceived position now, and once raised by the rise's change
+	// in eye height. Terrain counts as cover.
+	private _dz = if (_rise == "") then { 0 } else {
+		((bcombat_stance_heights get _rise) select 1) - ((bcombat_stance_heights get _stance) select 1)
+	};
+	private _screen = [0, 0];
+	{
+		private _offset = _unit selectionPosition [_x, "HitPoints"];
+		if (_offset isEqualTo [0, 0, 0]) then { continue };
+		private _body = _unit modelToWorldWorld _offset;
+		{
+			private _point = _body vectorAdd [0, 0, _x];
+			([_threatASL, _point, _unit, _target] call bcombat_fnc_hard_occlusion_hit) params ["_hit", "_at"];
+			if (_hit && { (_point distance2D _at) <= bcombat_cover_opening_range }) then {
+				_screen set [_forEachIndex, (_screen select _forEachIndex) + 1];
+			};
+		} forEach [0, _dz];
+	} forEach ["pelvis", "spine2", "spine3"];
+
+	private _raw = _unit targetKnowledge _target;
+	([_unit, _target] call bcombat_fnc_get_target_knowledge) params ["", "_age"];
+	private _hold = [_unit] call bcombat_fnc_cover_hold;
+	_hold params [["_anchor", objNull], "", "", "", "", "", "", ["_anchorDist0", -1]];
+	private _gap = if (!isNull _anchor && { alive _anchor } && { _anchorDist0 >= 0 }) then { ((_unit distance2D _anchor) - _anchorDist0) max 0 } else { 0 };
+
+	createHashMapFromArray [
+		["stance", _stance], ["works", _works], ["rise", _rise], ["screen", _screen select 0], ["riseScreen", _screen select 1],
+		["age", _age], ["evidence", (_raw param [2, -1]) max (_raw param [3, -1])],
+		["level", _unit getVariable ["bcombat_suppression_level", 0]],
+		["sinceIncoming", time - (_unit getVariable ["bcombat_suppression_time", -1e6])],
+		["quiet", [_unit] call bcombat_fnc_cover_quiet_window],
+		["bold", [_unit] call bcombat_fnc_initiative_disposition],
+		["burst", _canBurst], ["attack", getAttackTarget _unit == _target], ["gap", _gap], ["point", _threatASL]
+	]
+};
+
+// [choice, options] for a holder's situation (bcombat_fnc_hold_situation).
+bcombat_fnc_hold_choice = {
+	params ["_unit", "_s"];
+
+	private _bold = _s get "bold";
+	private _level = _s get "level";
+	private _continue = if (_s get "works") then { bcombat_cover_hard_low } else {
+		(bcombat_hold_patience select 0) + (bcombat_hold_patience select 1) * (1 - _bold)
+	};
+	private _recover = (bcombat_hold_recover select 0) * _level
+		+ (bcombat_hold_recover select 1) * (0 max (1 - (_s get "sinceIncoming") / ((_s get "quiet") max 1)));
+	private _options = [["continue", _continue], ["recover", _recover]];
+	if ((_s get "burst") && { !(_s get "works") }) then { _options pushBack ["suppress", bcombat_hold_suppress_value]; };
+
+	if ((_s get "rise") != "" && { _level <= bcombat_hold_peek_level }) then {
+		// No news since the last look at (nearly) the same position: looking again is worth much less for a while.
+		(_unit getVariable ["bcombat_hold_look", []]) params [["_at", -1e6], ["_where", []], ["_evidence", -1]];
+		private _again = _where isNotEqualTo [] && { time - _at < (bcombat_hold_looked select 1) }
+			&& { (_where distance2D (_s get "point")) < (bcombat_hold_looked select 2) } && { (_s get "evidence") <= _evidence };
+		private _rise = (bcombat_hold_look select 0) * (0 max (1 - (_s get "age") / (bcombat_hold_look select 1)))
+			+ ([0, bcombat_hold_burst_value] select (_s get "burst"))
+			+ ([0, bcombat_hold_attack_value] select (_s get "attack"))
+			+ bcombat_hold_bold_value * _bold
+			- (0 max ((_s get "screen") - (_s get "riseScreen"))) * ((bcombat_hold_exposure_cost select 0) + (bcombat_hold_exposure_cost select 1) * _level)
+			- ([0, bcombat_hold_looked select 0] select _again)
+			- bcombat_hold_gap_cost * (_s get "gap");
+		_options pushBack ["rise", _rise];
+	};
+	[([_options] call bcombat_fnc_utility_best) select 0, _options apply { [_x select 0, round (_x select 1)] }]
+};
+
 // Advance drive (0-1): how hard the soldier is pushing somewhere. An engine ATTACK pushes at
 // bcombat_cover_drive_attack toward its attack point; any other move with a planned destination at
 // bcombat_cover_drive_move toward that destination; a soldier standing still does not push. The drive tilts the cover

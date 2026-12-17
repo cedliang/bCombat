@@ -263,12 +263,14 @@ bcombat_fnc_task_set = {
 	};
 
 	if (_task == "bcombat_fnc_task_fire") then {
-		_args params [["_enemy", objNull], ["_mode", 1]];
+		// _fromHold: started from a cover hold (bcombat_fnc_hold_try), so the task ends with the hold.
+		_args params [["_enemy", objNull], ["_mode", 1], ["_fromHold", false]];
 		if (!isNull _enemy && { _unit != _enemy }) then {
 			private _wasInFormation = [_unit] call bcombat_fnc_in_formation;
 			_unit setVariable ["bcombat_fire_state", createHashMapFromArray [
 				["enemy", _enemy],
 				["mode", _mode],
+				["fromHold", _fromHold],
 				["engageUntil", time + 2],
 				["pauseUntil", 0],
 				["hardEnd", 0],
@@ -818,6 +820,11 @@ bcombat_fnc_task_fire_engage = {
 bcombat_fnc_task_fire_refresh = {
 	params ["_unit", "_curTask", "_priority", "_newEnemy", "_newMode"];
 
+	// A more urgent request makes the engagement its own: it no longer ends with the hold it started from.
+	if (_priority > (_curTask select 2)) then {
+		private _held = _unit getVariable "bcombat_fire_state";
+		if (!isNil "_held") then { _held set ["fromHold", false]; };
+	};
 	_curTask set [2, _priority max (_curTask select 2)];
 	_curTask set [3, [_newEnemy, _newMode]];
 
@@ -1346,6 +1353,9 @@ bcombat_fnc_task_fire = {
 				sleep 0.1;
 				if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { true };
 				if !([_unit] call bcombat_fnc_may_open_fire) exitWith { true };
+				// A look or engagement started from a cover hold is part of holding, so it ends with the hold: an order
+				// that replaces the hold's STOP also ends its fire pause.
+				if ((_state getOrDefault ["fromHold", false]) && { !([_unit, "move"] call bcombat_fnc_owner_holds) }) exitWith { true };
 				if (_canReposition && { !([_unit] call bcombat_fnc_can_reposition) }) exitWith { true };
 				if (_state getOrDefault ["lofRejected", false]) exitWith { true };
 
