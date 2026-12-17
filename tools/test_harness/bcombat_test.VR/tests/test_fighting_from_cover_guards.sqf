@@ -21,17 +21,21 @@ bcombat_debug_enable = true;
 private _cleanup = [];
 
 private _makeFenceHold = {
-	params ["_base", ["_mode", "YELLOW"]];
+	params ["_base", ["_mode", "YELLOW"], ["_preStance", "AUTO"]];
 	private _grp = createGroup [west, true];
 	private _ldr = _grp createUnit ["B_Soldier_F", _base vectorAdd [-8, -6, 0], [], 0, "NONE"];
 	private _sub = _grp createUnit ["B_Soldier_F", _base vectorAdd [0, -1.55, 0], [], 0, "NONE"];
 	private _tgt = [east, _base vectorAdd [0, 75, 0]] call BCT_spawnUnit;
 	_cleanup append [_ldr, _sub, _tgt, _grp];
 	{ _x allowDamage false; _x allowFleeing 0; _x disableAI "AUTOCOMBAT"; } forEach [_ldr, _sub];
-	_ldr disableAI "ALL";
+	_ldr disableAI "PATH";
+	_ldr disableAI "MOVE";
+	_ldr disableAI "FIREWEAPON";
+	_ldr setPosATL (_base vectorAdd [-8, -6, 0]);
 	_sub disableAI "PATH";
 	_sub setPosATL (_base vectorAdd [0, -1.55, 0]);
 	_sub setDir 0;
+	if (_preStance != "AUTO") then { _sub setUnitPos _preStance; };
 	_tgt allowDamage false;
 	_tgt disableAI "ALL";
 	removeAllWeapons _tgt;
@@ -41,12 +45,13 @@ private _makeFenceHold = {
 	{ [_x, 8] call BCT_waitUnitInit; } forEach [_ldr, _sub, _tgt];
 	_sub reveal [_tgt, 4];
 	[{ ((_sub targetKnowledge _tgt) select 2) >= 0 }, 8, 0.1] call BCT_waitUntil;
-	private _fence = createVehicle ["Land_HBarrier_3_F", _base vectorAdd [0, 0, -0.23], [], 0, "CAN_COLLIDE"];
+	private _fence = createVehicle ["Land_HBarrier_3_F", _base vectorAdd [0, 0, -0.32], [], 0, "CAN_COLLIDE"];
 	_fence setDir 0;
-	_fence setPosATL (_base vectorAdd [0, 0, -0.23]);
+	_fence setPosATL (_base vectorAdd [0, 0, -0.32]);
 	_cleanup pushBack _fence;
 	doStop _sub;
-	[{ currentCommand _sub == "STOP" }, 3, 0.05] call BCT_waitUntil;
+	private _stoppedInit = [{ currentCommand _sub == "STOP" }, 4, 0.05] call BCT_waitUntil;
+	[_stoppedInit, format ["guard fixture: doStop should reach STOP before hold claim (cmd=%1)", currentCommand _sub]] call BCT_assertTrue;
 	isNil {
 		[_sub, _ldr, getPosATL _sub, []] call bcombat_fnc_cover_claim_move;
 		[_sub, "move", ["STOP", getPosATL _sub]] call bcombat_fnc_owner_note_issued;
@@ -66,12 +71,11 @@ private _makeFenceHold = {
 // =========================================================================
 // Case 1: Strong mission setUnitPos restrictions (MIDDLE pre-hold, MIDDLE mid-hold, DOWN, restore AUTO).
 // =========================================================================
-// 1a. Pre-hold strong setUnitPos "MIDDLE".
-([[4500, 1600, 0]] call _makeFenceHold) params ["_u1", "", "_t1"];
-_u1 setUnitPos "MIDDLE";
+// 1a. Pre-hold strong setUnitPos "MIDDLE" applied before reveal/contact.
+([[4500, 1600, 0], "YELLOW", "MIDDLE"] call _makeFenceHold) params ["_u1", "", "_t1"];
 [{ stance _u1 == "CROUCH" }, 6, 0.05] call BCT_waitUntil;
 private _perm1a = [_u1] call bcombat_fnc_permitted_fire_stances;
-[_perm1a, ["Middle"], "guard1a: strong pre-hold setUnitPos MIDDLE must restrict permitted stances to Middle"] call BCT_assertEqual;
+[_perm1a, ["Middle"], format ["guard1a: strong pre-hold setUnitPos MIDDLE must restrict permitted stances to Middle (unitPos=%1 own=%2)", unitPos _u1, _u1 getVariable ["bcombat_stance", ""]]] call BCT_assertEqual;
 (group _u1) setCombatMode "YELLOW";
 _u1 setUnitCombatMode "YELLOW";
 [[_u1, "bcombat_fnc_task_fire", bcombat_task_prio_return_fire, [_t1, 2]] call bcombat_fnc_task_set, "guard1a: fire task should start"] call BCT_assertTrue;
@@ -183,7 +187,7 @@ private _yield3a = [{
 		&& { (_u3a getVariable ["bcombat_peek_stance", ""]) == "" }
 		&& { getForcedSpeed _u3a == -1 }
 }, 2, 0.05] call BCT_waitUntil;
-[_yield3a, format ["guard3a: replacement Move must yield hold fire task and clear peek/forceSpeed (holds=%1 task=%2 peek=%3 spd=%4)", [_u3a, "move"] call bcombat_fnc_owner_holds, [_u3a] call bcombat_fnc_task_get_name, _u3a getVariable ["bcombat_peek_stance", ""], getForcedSpeed _u3a]] call BCT_assertTrue;
+[_yield3a, format ["guard3a: replacement Move must yield hold fire task and clear peek/forceSpeed (holds=%1 task=%2 peek=%3 spd=%4 cmd=%5)", [_u3a, "move"] call bcombat_fnc_owner_holds, [_u3a] call bcombat_fnc_task_get_name, _u3a getVariable ["bcombat_peek_stance", ""], getForcedSpeed _u3a, currentCommand _u3a]] call BCT_assertTrue;
 (group _u3a) setCombatMode "BLUE";
 _u3a setUnitCombatMode "BLUE";
 private _moved3a = [{ (getPosATL _u3a) distance2D _start3a >= 3 }, 10, 0.1] call BCT_waitUntil;
@@ -237,7 +241,8 @@ isNil {
 private _peek3c = [{ (_u3c getVariable ["bcombat_peek_stance", ""]) == "Up" }, 4, 0.05] call BCT_waitUntil;
 [_peek3c, "guard3c fixture: hold peek should enter Up before replacement doStop"] call BCT_assertTrue;
 doStop _u3c;
-sleep 0.3;
+[{ currentCommand _u3c == "STOP" }, 2, 0.05] call BCT_waitUntil;
+sleep 0.2;
 if !([_u3c, "move"] call bcombat_fnc_owner_holds) then {
 	private _yield3c = [{
 		!([_u3c] call bcombat_fnc_has_task) && { (_u3c getVariable ["bcombat_peek_stance", ""]) == "" }

@@ -91,7 +91,8 @@ BCB_ffcJoint = {
 				default { [["Land_HBarrier_3_F", [-3, 0, -0.23]], ["Land_HBarrier_3_F", [0, 0, -0.23]], ["Land_HBarrier_3_F", [3, 0, -0.23]]] };
 			};
 			private _grp = createGroup [west, true];
-			private _ldr = _grp createUnit ["B_Soldier_F", _base vectorAdd [-6, -5, 0], [], 0, "NONE"];
+			private _isSolo = _role == "unseen_mover";
+			private _ldr = if (_isSolo) then { objNull } else { _grp createUnit ["B_Soldier_F", _base vectorAdd [-6, -5, 0], [], 0, "NONE"] };
 			private _subOff = switch (_role) do {
 				case "rise_sustained": { [0, -5.5, 0] };
 				case "low_productive": { [0, -1.45, 0] };
@@ -101,6 +102,7 @@ BCB_ffcJoint = {
 			};
 			private _actor = _grp createUnit ["B_Soldier_F", _base vectorAdd _subOff, [], 0, "NONE"];
 			private _enemy = [east, _base vectorAdd [0, 75, 0]] call BCT_spawnUnit;
+			if (_isSolo) then { _ldr = _grp createUnit ["B_Soldier_F", _base vectorAdd [0, -45, 0], [], 0, "NONE"]; };
 			_cleanup append [_ldr, _actor, _enemy, _grp];
 			{
 				[_x] call BCB_prepPassive;
@@ -109,7 +111,20 @@ BCB_ffcJoint = {
 			_ldr disableAI "PATH";
 			_ldr disableAI "MOVE";
 			_ldr disableAI "FIREWEAPON";
-			_ldr setPosATL (_base vectorAdd [-6, -5, 0]);
+			if (_isSolo) then {
+				_ldr setPosATL (_base vectorAdd [0, -45, 0]);
+				_ldr setUnitPos "DOWN";
+				// Enclose anchor leader in unseen_mover so it cannot share vision of the relocated target.
+				{
+					_x params ["_ox", "_oy", "_od"];
+					private _bw = createVehicle ["Land_Stone_8m_F", _base vectorAdd [_ox, -45 + _oy, 0], [], 0, "CAN_COLLIDE"];
+					_bw setDir _od;
+					_bw setPosATL (_base vectorAdd [_ox, -45 + _oy, 0]);
+					_cleanup pushBack _bw;
+				} forEach [[0, 3.8, 0], [0, -3.8, 0], [3.8, 0, 90], [-3.8, 0, 90]];
+			} else {
+				_ldr setPosATL (_base vectorAdd [-6, -5, 0]);
+			};
 			_actor disableAI "PATH";
 			_enemy disableAI "ALL";
 			removeAllWeapons _enemy;
@@ -144,9 +159,9 @@ BCB_ffcJoint = {
 
 		{
 			_x params ["", "", "", "_actor", "_ldr", "_enemy"];
-			{ [[_x, 8] call BCT_waitUnitInit, "hold_geometry unit init"] call BCT_assertTrue; } forEach [_actor, _ldr];
+			{ if (!isNull _x) then { [[_x, 8] call BCT_waitUnitInit, "hold_geometry unit init"] call BCT_assertTrue; }; } forEach [_actor, _ldr];
 			_actor reveal [_enemy, 4];
-			_ldr reveal [_enemy, 4];
+			if (!isNull _ldr && { (_x select 1) != "unseen_mover" }) then { _ldr reveal [_enemy, 4]; };
 		} forEach _lanes;
 		[{ (_lanes findIf { ((_x select 3) targetKnowledge (_x select 5)) select 2 < 0 }) < 0 }, 8, 0.1] call BCT_waitUntil;
 		[{ (_lanes findIf { (_x select 1) != "rise_sustained" && { stance (_x select 3) != "CROUCH" } }) < 0 }, 6, 0.1] call BCT_waitUntil;
@@ -299,8 +314,12 @@ BCB_ffcJoint = {
 
 			// Scripted mid-scenario stimuli.
 			if (_name == "hold_geometry") then {
-				if (_role == "unseen_mover" && { !(_stats get "movedUnseen") } && { _t >= 4 }) then {
+				if (_role == "unseen_mover" && { !(_stats get "movedUnseen") } && { _t >= 5 } && { time - ((_actor targetKnowledge _enemy) select 2) > 1.5 || { _t >= 7 } }) then {
 					_stats set ["movedUnseen", true];
+					private _sideW = createVehicle ["Land_Stone_8m_F", _base vectorAdd [32, 90, 0], [], 0, "CAN_COLLIDE"];
+					_sideW setDir 30;
+					_sideW setPosATL (_base vectorAdd [32, 90, 0]);
+					_cleanup pushBack _sideW;
 					_enemy setPosATL (_base vectorAdd [36, 94, 0]);
 				};
 				if (_role == "rise_short_window") then {
@@ -431,12 +450,16 @@ BCB_ffcJoint = {
 	private _probeMs = "na";
 	if (!isNil "bcombat_fnc_cover_hold_situation" && { _lanes isNotEqualTo [] }) then {
 		(_lanes select 0) params ["", "", "", "_pa", "", "_pe"];
-		private _ps = diag_tickTime;
-		for "_k" from 1 to 10 do {
-			private _s = [_pa, _pe] call bcombat_fnc_cover_hold_situation;
-			[_pa, _s] call bcombat_fnc_cover_hold_choice;
+		private _elapsedMs = 0;
+		isNil {
+			private _ps = diag_tickTime;
+			for "_k" from 1 to 10 do {
+				private _s = [_pa, _pe] call bcombat_fnc_cover_hold_situation;
+				[_pa, _s] call bcombat_fnc_cover_hold_choice;
+			};
+			_elapsedMs = ((diag_tickTime - _ps) * 1000) / 10;
 		};
-		_probeMs = (((diag_tickTime - _ps) * 1000) / 10) toFixed 3;
+		_probeMs = _elapsedMs toFixed 3;
 	};
 
 	{
