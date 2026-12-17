@@ -8,6 +8,7 @@ bcombat_player_positions_until = -1;
 bcombat_owner_log_size = 192;
 private _scenarios = [
 	["opening_hold", 40, 9, ["rise","short","lower","sealed","hidden","turn","pressure","move","higher"]],
+	["opening_recovery", 40, 6, ["reopen","brief","late","lost","pressureGap","lowGap"]],
 	["opening_attack", 40, 8, ["red","redWall","redMove","redFlank","stop","stopWall","stopMove","stopFlank"]]
 ];
 
@@ -66,6 +67,7 @@ BCB_openingBody = {
 		_x params ["_u","_e","_base","_role","_s"];
 		private _sealed = _role in ["sealed","redWall","stopWall"];
 		private _z = switch (_role) do {
+			case "lowGap": { -0.56 };
 			case "lower": { -0.56 };
 			case "higher": { -0.17 };
 			default { -0.23 };
@@ -128,7 +130,27 @@ BCB_openingBody = {
 			if ("gap" in _s && { !("obey" in _s) } && { (_s get "gap") - (_u distance2D _goal) >= 3 }) then {
 				_s set ["obey",_t - _orderAt];
 			};
-			if (!isNull _e && { _t >= ([25,11] select (_role == "short")) }) then {
+			private _end = switch (_role) do {
+				case "short": { 11 };
+				case "brief": { 19 };
+				default { 25 };
+			};
+			if (_name == "opening_recovery" && { _t >= 4 } && { !("shutter" in _s) }) then {
+				// A remote screen denies even a standing view. The near
+				// barrier and all actual landing positions remain untouched.
+				private _at = _base vectorAdd [0,57,0];
+				private _screen = createVehicle ["Land_CncWall4_F",_at,[],0,"CAN_COLLIDE"];
+				_screen setDir 0;
+				_screen setPosATL _at;
+				_objects pushBack _screen;
+				_s set ["shutter",_screen];
+				if (_role == "pressureGap") then { [_u,_e] call BCB_closePass; };
+			};
+			if (_name == "opening_recovery" && { _t >= ([12,15] select (_role == "late")) }
+				&& { _role != "lost" && { !isNull (_s get "shutter") } }) then {
+				deleteVehicle (_s get "shutter");
+			};
+			if (!isNull _e && { _t >= _end }) then {
 				deleteVehicle _e;
 				if (!isNull _flank) then { deleteVehicle _flank; };
 			};
@@ -227,4 +249,3 @@ BCB_openingBody = {
 BCB_openingBody = nil;
 bcombat_degradation_distance = _saved select 0;
 bcombat_owner_log_size = _saved select 1;
-
