@@ -4,7 +4,7 @@
 
 ## Editable routes and overlapping cover moves
 
-**17 December 2026 · `codex/ceh` from `635c1f3` · intended for v1.27.** The maintainer playtested the CEH policy from `209dfd3` and selected it as the default. The evaluation selector was temporary. Keep [Recovery and its checks](../workpad/cover_policy.md) available separately. This decision covers integration. Release remains with the maintainer.
+**17 December 2026 · merged as `787a100` from `codex/ceh` (`b1f28ce`) onto `635c1f3` · v1.27 unreleased.** The maintainer playtested the CEH policy from `209dfd3` and selected it as the default. The evaluation selector was temporary. Keep [Recovery and its checks](../workpad/cover_policy.md) available separately. This decision covers integration. Release remains with the maintainer.
 
 Two soldiers independently choose cover on the same advance. If the leader departs first, Arma can invalidate the follower's start. If the follower departs first, the leader can mistake the route for a private destination. The [return investigation](../research/cover_return.md) reproduced the wrong turn. The [policy comparison](../research/cover_policy.md) found that protection and later obedience improved together under overlapping reactions. Ordinary live differences were smaller and variable.
 

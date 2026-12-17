@@ -6,7 +6,7 @@
 
 ## Current checkpoint
 
-**CEH is the development default.** [Production code and checks](../plans/cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves) at `912483d` build on `635c1f3` and retain the first-issue cooldown correction. Use editable group waypoints for squad movement. [The public guide](../../readme.md#for-mission-makers-and-server-admins) describes the same-point limitation, including new orders. No selector ships. [Recovery](cover_policy.md#revisiting-recovery) stays on its own pinned branch as a fallback for a demonstrated mission need.
+**CEH is the development default, merged in `787a100`.** [Production code and checks](../plans/cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves) at `912483d` build on `635c1f3` and retain the first-issue cooldown correction. Use editable group waypoints for squad movement. [The public guide](../../readme.md#for-mission-makers-and-server-admins) describes the same-point limitation, including new orders. No selector ships. [Recovery](cover_policy.md#revisiting-recovery) stays on its own pinned branch as a fallback for a demonstrated mission need.
 
 **Next comparison.** Test ordinary [Halt versus staying](../decision_roadmap.md#p4a) on this baseline, starting at a productive opening and an exposed control. Apply the [participation measures](cover_participation.md#sequencing). Keep movement ownership, landing selection and posture fixed. The [earlier prototype review](prototypes.md) covers branches as of `e98f9f6`. Preserve the original research builds for replay.
 
