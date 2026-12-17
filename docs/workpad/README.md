@@ -8,15 +8,17 @@
 
 **CEH is the released default, merged in `787a100`.** [Production code and checks](../plans/cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves) at `912483d` build on `635c1f3` and retain the first-issue cooldown correction. Use editable group waypoints for squad movement. [The public guide](../../readme.md#for-mission-makers-and-server-admins) describes the same-point limitation, including new orders. No selector ships. [Recovery](cover_policy.md#revisiting-recovery) stays on its own pinned branch as a fallback for a demonstrated mission need.
 
-**Next decision.** [Why do soldiers leave useful cover?](leaving_cover.md) The maintainer sees alternating departures as pressure shifts in larger fights. Use one owner for [a free halt](../decision_roadmap.md#p4a), [an existing hold](../decision_roadmap.md#p5a) and the value of continuing before release. Start with the [bounded v1.27.1 comparison](leaving_cover.md#proposed-next-check). No assignment is active.
+**Next work.** Both v1.27.1 studies are complete. Use [one implementation plan](../plans/using_cover.md) for preserving a useful opening and recovering from a blind hold. First test the value of continuing at a free Halt. Alongside it, trace the return of [bCombat's own searches](../plans/using_cover.md#movement-duties-and-voluntary-searches) before extending movement ownership. No gameplay candidate or outstanding assignment.
 
-**Formation latitude.** The shared limit for anchored holds rose from 25 m to 80 m in all squads. The maintainer accepts further freedom from native formation in waypoint-free AI-led groups where no order competes. Test that case against a routed patrol and a scripted move without a waypoint. The [46 immediate distance releases](leaving_cover.md#distance-at-the-start-of-a-detour) were observed in routed patrols. Keep those populations separate. Recount actual departures on the hotfix before tuning further.
+**ATTACK is a continuing objective.** The maintainer wants individual tactics to serve the attack, including participating from shelter. [Trace the body as well as the order](leaving_cover.md#the-decision-after-v1271). The 80 m threshold stays. More freedom from formation is acceptable in AI-led groups where no duty competes. Even a group without a waypoint may have a scripted move.
 
 **Branches.** The [inventory at `a255c9a`](prototypes.md#branch-disposition) found no outstanding integration. Keep the original research builds for replay. The local-only policy variants are also in the original evidence bundle.
 
 **No change to YELLOW.** The maintainer is comfortable with the observed native ATTACK behaviour. Reopen for actual formation or mission failures. See [the control](cover_launch.md#native-attack-in-yellow).
 
 ## Completed research on master
+
+- [Cover departures](../research/cover_departures.md) from `d83acd9` and [position value](../research/position_value.md) from `1b7add4` landed in `cf35094` and `89c7fa1` respectively. [Coordinator checks, trace selections and archive locations](leaving_cover.md#the-decision-after-v1271) include the original counterexamples, isolated native turns and the release-time posture check.
 
 - [Reactive cover policy](../research/cover_policy.md) landed in `28d3742` from `6496f12`. See the [joint review, evidence and kit](cover_policy.md#play-and-replay).
 - [Cover return](../research/cover_return.md) landed in `254cfc2` from `071b799`. The [review](cover_launch.md#what-the-return-study-changes) explains why declining one detour can lose an order on the next.

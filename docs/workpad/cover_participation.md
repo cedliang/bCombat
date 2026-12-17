@@ -6,6 +6,8 @@
 
 ## Sequencing
 
+**Follow-up on v1.27.1.** The [position study](../research/position_value.md) and [larger fights](../research/cover_departures.md) now supply the baseline. See the [decision and implementation plan](../plans/using_cover.md). The earlier controls below retain their original pin.
+
 The [joint review](cover_policy.md#separating-shelter-from-the-later-turn) found a large gain in ordinary route obedience with little evidence about activity during the hold. Measure participation in a subset of the live movement comparison. A soldier who stays voluntarily at a productive spot and one who cannot launch a needed move can look identical in the movement totals.
 
 With [CEH selected](cover_policy.md), use one estimate of what the soldier can do here. First distinguish the [decision to leave](leaving_cover.md) from the decision to take another detour at a free halt. Measure usefulness with today's postures. Then check whether high kneel and its exit change the preferred action. Reassess J and additional points on the same object with those measures in place.
