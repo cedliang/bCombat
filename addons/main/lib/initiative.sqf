@@ -71,14 +71,16 @@ bcombat_fnc_initiative_burst_line_open = {
 
 // Shared guard for every initiative action. Returns the chosen target or objNull.
 bcombat_fnc_initiative_target = {
-	params ["_unit", "_enemy"];
+	params ["_unit", "_enemy", ["_raw", []]];
 
 	// The engine's own attack target is the soldier's current focus. Fall back to the nearest known enemy.
 	private _target = getAttackTarget _unit;
 	if (isNull _target || { !alive _target } || { !([_unit, _target] call bcombat_fnc_is_enemy) }) then { _target = _enemy; };
-	if (isNull _target || { !alive _target } || { [_unit, _target] call bcombat_fnc_is_target_ignored }) exitWith { objNull };
+	if (isNull _target || { !alive _target }) exitWith { objNull };
 
-	([_unit, _target] call bcombat_fnc_get_target_knowledge) params ["_known", "_age"];
+	_raw append (_unit targetKnowledge _target);
+	if (_raw param [7, false]) exitWith { objNull };
+	([_raw, time] call bcombat_fnc_knowledge_from_raw) params ["_known", "_age"];
 	if (!_known || { _age < 0 } || { _age >= bcombat_initiative_memory_seconds }) exitWith { objNull };
 	_target
 };
@@ -134,7 +136,29 @@ bcombat_fnc_initiative_can_handback = {
 		&& { !(((_grp call bcombat_fnc_group_get_waypoint) select 2) in ["HOLD", "GUARD", "SENTRY"]) }
 };
 
+// An obstructed view isn't an attempt. Back off only after the owner
+// actually admitted a task. Never repeat a look on the same old sight.
+bcombat_fnc_initiative_opening = {
+	params ["_unit", "_target", "_raw", "_point", "_level", "_bold", "_fails"];
+	if !([_unit, _target] call bcombat_fnc_may_raise_in_cover) exitWith { "" };
+	if !([_unit, bcombat_task_prio_initiative, "fire"] call bcombat_fnc_owner_may_act) exitWith { "" };
+	private _stance = [_unit] call bcombat_fnc_stance_get;
+	private _last = _unit getVariable ["bcombat_initiative", []];
+	if (_stance == "Up" || { (_last param [3, objNull]) == _target && { (_raw select 2) <= (_last select 0) } }) exitWith { "" };
+	([_unit, _target, _raw, _point, _stance] call bcombat_fnc_cover_rises) params ["_view", "_age", "_rises", "_probes"];
+	([_view, _level, _bold, _age, _rises] call bcombat_fnc_opening_choice) params ["_winner", "_options"];
+	[{ format ["opening unit=%1 cmd=%2 focus=%3 assigned=%4 threat=%5 age=%6 view=%7 probes=%8 level=%9 scores=%10 choice=%11",
+		_unit, currentCommand _unit, _target, assignedTarget _unit, ([_unit] call bcombat_fnc_cover_hold) param [6, objNull],
+		_age, _view, _probes + 1, _level, _options, _winner] }, 7] call bcombat_fnc_debug;
+	if !(_winner in ["Middle", "Up"]) exitWith { "" };
+	private _plan = [_winner, _stance, _point, [_unit] call bcombat_fnc_order_snapshot, group _unit call bcombat_fnc_group_get_waypoint];
+	if !([_unit, "bcombat_fnc_task_fire", bcombat_task_prio_initiative, [_target, 1, _plan]] call bcombat_fnc_task_set) exitWith { "" };
+	_unit setVariable ["bcombat_initiative", [time, _fails + 1, "fire", _target]];
+	"fire"
+};
+
 bcombat_fnc_initiative_try = {
+	if (canSuspend && { _this param [2, false] }) exitWith { [bcombat_fnc_initiative_try, _this] call CBA_fnc_directCall };
 	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]], ["_holdingCover", false, [false]]];
 
 	if (!bcombat_allow_initiative || { !([_unit] call bcombat_fnc_is_ai_unit) }) exitWith { "" };
@@ -168,7 +192,7 @@ bcombat_fnc_initiative_try = {
 	private _level = _unit getVariable ["bcombat_suppression_level", 0];
 	if (_level > 30 + 30 * _bold) exitWith { "" };
 
-	// [last attempt time, attempts without contact, last action]. Each attempt that drew no contact
+	// [last attempt time, attempts without contact, last action, optional look target]. Each attempt that drew no contact
 	// doubles, then triples, the wait before the next one (hysteresis).
 	private _state = _unit getVariable ["bcombat_initiative", [-1e6, 0, ""]];
 	_state params ["_lastTry", "_fails"];
@@ -179,12 +203,23 @@ bcombat_fnc_initiative_try = {
 	private _lull = [_unit] call bcombat_fnc_initiative_lull;
 	if (time - _lastActivity < _lull || { time - _lastTry < _lull * (1 + (_fails min 2)) }) exitWith { "" };
 
-	private _target = [_unit, _enemy] call bcombat_fnc_initiative_target;
+	private _raw = [];
+	private _target = [_unit, _enemy, _raw] call bcombat_fnc_initiative_target;
 	if (isNull _target) exitWith { "" };
-	([_unit, _target] call bcombat_fnc_get_threat_anchor) params ["_hasAnchor", "_threatASL"];
+	private _knowledge = [_raw, time] call bcombat_fnc_knowledge_from_raw;
+	([_unit, _knowledge] call bcombat_fnc_anchor_from_knowledge) params ["_hasAnchor", "_threatASL"];
 	if (!_hasAnchor) exitWith { "" };
 	private _dist = (getPosASL _unit) distance2D _threatASL;
 	if (_dist < 8 || { _dist > ([_unit] call bcombat_fnc_weapon_max_range) }) exitWith { "" };
+
+	// At a locally blocked muzzle the existing burst cannot clear
+	// cover. A hold also precludes a shift and movement hand-back.
+	if (_holdingCover && {
+		private _height = (bcombat_stance_heights get ([_unit] call bcombat_fnc_stance_get)) select 0;
+		!([_unit, _threatASL, _height, _target, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear)
+	}) exitWith {
+		[_unit, _target, _raw, _threatASL, _level, _bold, _fails] call bcombat_fnc_initiative_opening
+	};
 
 	_state = [time, _fails + 1, ""];
 	_unit setVariable ["bcombat_initiative", _state];
@@ -197,7 +232,7 @@ bcombat_fnc_initiative_try = {
 		&& { ({ _x == currentMagazine _unit } count (magazines _unit)) > 0 }
 		&& { _dist > (bcombat_suppressive_fire_distance select 0) }
 		&& { _dist < (bcombat_suppressive_fire_distance select 1) }
-		&& { (([_unit, _target] call bcombat_fnc_get_target_knowledge) select 1) < bcombat_target_memory_seconds }
+		&& { (_knowledge select 1) < bcombat_target_memory_seconds }
 		&& { [_unit, _target] call bcombat_fnc_initiative_burst_allowed_at }
 		// One volunteered burst per group every few seconds, so a squad does not fire as one.
 		&& { time - (_grp getVariable ["bcombat_initiative_burst_time", -1e6]) > 4 }
@@ -210,7 +245,7 @@ bcombat_fnc_initiative_try = {
 		private _stances = [["Down", "Middle", "Up"], ["Middle", "Up"], ["Up"]] select (["Down", "Middle", "Up"] find _stance);
 		// A mission stance order pins the soldier where it is.
 		private _missionStance = toUpper (unitPos _unit);
-		if (_missionStance != "AUTO" && { _missionStance != toUpper (_unit getVariable ["bcombat_stance", ""]) }) then {
+		if (_holdingCover || { _missionStance != "AUTO" && { _missionStance != toUpper (_unit getVariable ["bcombat_stance", ""]) } }) then {
 			_stances = [_stance];
 		};
 		private _baseASL = getPosASL _unit;
@@ -219,8 +254,12 @@ bcombat_fnc_initiative_try = {
 			private _eyeASL = _baseASL vectorAdd [0, 0, _eyeZ];
 			[_unit, _threatASL, _muzzleZ, _target, 2.5] call bcombat_fnc_muzzle_probe_clear
 				&& {
-					([_unit, "VIEW", _target] checkVisibility [_eyeASL, aimPos _target]) > bcombat_visibility_threshold
-					|| { _canBurst && { ([_unit, "VIEW", _target] checkVisibility [_eyeASL, _threatASL]) > bcombat_visibility_threshold } }
+					private _visible = if (_holdingCover) then {
+						[_unit, _target] call bcombat_fnc_is_visible
+					} else {
+						([_unit, "VIEW", _target] checkVisibility [_eyeASL, aimPos _target]) > bcombat_visibility_threshold
+					};
+					_visible || { _canBurst && { ([_unit, "VIEW", _target] checkVisibility [_eyeASL, _threatASL]) > bcombat_visibility_threshold } }
 				}
 		};
 		if (_idx >= 0 && { [_unit, "bcombat_fnc_task_fire", bcombat_task_prio_initiative, [_target, 1]] call bcombat_fnc_task_set }) then {

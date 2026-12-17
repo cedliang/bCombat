@@ -73,6 +73,7 @@ private _tests = [
 	["test_contact_cover_guards", "tests\test_contact_cover_guards.sqf"],
 	["test_halt_cover", "tests\test_halt_cover.sqf"],
 	["test_halt_position", "tests\test_halt_position.sqf"],
+	["test_opening", "tests\test_opening.sqf"],
 	["test_halt_cover_leader", "tests\test_halt_cover_leader.sqf"],
 	["test_halt_cover_guards", "tests\test_halt_cover_guards.sqf"],
 	["test_halt_cover_rules", "tests\test_halt_cover_rules.sqf"],

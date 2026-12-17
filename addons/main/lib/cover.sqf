@@ -170,6 +170,44 @@ bcombat_fnc_cover_opening = {
 	["working", _view, _hits]
 };
 
+// A personal estimate can justify looking even after sight_fix expired.
+// Danger, group knowledge and hypothetical sight cannot refresh its clock.
+// Return [eye line to estimate, personal age, feasible rises with cost, probe count].
+bcombat_fnc_cover_rises = {
+	params ["_unit", "_enemy", "_raw", "_point", "_stance"];
+	_raw params ["", "_personal", "_seen", "", "_side", "_error", "", "_ignored"];
+	private _age = time - _seen;
+	if (!_personal || { _ignored } || { _seen <= 0 } || { _side == sideUnknown }
+		|| { side _unit getFriend _side >= 0.6 }
+		|| { _age < 0 || { _age >= bcombat_initiative_memory_seconds } }
+		|| { _error < 0 || { _error > 2 } }) exitWith { [false, -1, [], 0] };
+
+	private _view = [_unit, "VIEW", _enemy];
+	if (_view checkVisibility [eyePos _unit, _point] > bcombat_visibility_threshold) exitWith {
+		[true, _age, [], 1]
+	};
+	private _base = getPosASL _unit;
+	private _probes = 1;
+	private _rises = [];
+	{
+		_x params ["_pose", "_muzzle", "_eye"];
+		if (_pose == _stance) then { continue };
+		_probes = _probes + 1;
+		if !([_unit, _point, _muzzle, _enemy, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear) then { continue };
+		_probes = _probes + 1;
+		if (_view checkVisibility [_base vectorAdd [0, 0, _eye], _point] <= bcombat_visibility_threshold) then { continue };
+		// Prefer a shorter transition. Charge extra when even a low
+		// upper-body sample would clear the obstacle after standing.
+		private _cost = 3;
+		if (_pose == "Up") then {
+			_probes = _probes + 1;
+			_cost = 5 + ([0, 4] select ([_unit, _point, 1.05, _enemy, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear));
+		};
+		_rises pushBack [_pose, _cost];
+	} forEach ([_unit] call bcombat_fnc_cover_peek_stances);
+	[false, _age, _rises, _probes]
+};
+
 // Incoming moves require hard protection at the destination itself.
 bcombat_fnc_cover_destination_protected = {
 	params ["_posASL", "_height", "_threatASL", "_unit", "_enemy", "_requireClose"];
