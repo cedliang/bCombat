@@ -26,6 +26,23 @@ bcombat_fnc_utility_best = {
 	_best
 };
 
+// Compare only after the ordinary destination has passed its final bounds.
+// Equal value favours continuing. A missing observation must never defeat a legal
+// move, even a low-scoring one. No reactive Stay or extra engagement bonus.
+bcombat_fnc_halt_choice = {
+	params ["_unit", "_threat", "_raw", "_point", "_lowHit", "_moveScore"];
+	private _read = if (_moveScore > bcombat_cover_hard_low) then {
+		["higher destination", -1, []]
+	} else {
+		[_unit, _threat, _raw, _point, _lowHit] call bcombat_fnc_cover_opening
+	};
+	private _here = [0, bcombat_cover_hard_low] select ((_read select 0) == "working");
+	private _options = [];
+	if (_here > 0) then { _options pushBack ["continue", _here]; };
+	_options pushBack ["move", _moveScore];
+	[([_options] call bcombat_fnc_utility_best) select 0, _here, _read]
+};
+
 // Advance drive (0-1): how hard the soldier is pushing somewhere. An engine ATTACK pushes at
 // bcombat_cover_drive_attack toward its attack point; any other move with a planned destination at
 // bcombat_cover_drive_move toward that destination; a soldier standing still does not push. The drive tilts the cover

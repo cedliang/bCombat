@@ -44,6 +44,8 @@ Open **Addon Options → bCombat** for feature switches. **bCombat Advanced** ho
 
 A soldier who reaches cover can now hold it up to 80 m from the squadmate they will rejoin. This also applies to player-led squads. They can still leave earlier when the leader moves on, the threat passes or a new order arrives. The cover search radius is unchanged.
 
+When an AI-led squad halts, watch the ends of walls. A soldier who can still see the enemy with their torso screened may pass up a short trip into deeper cover. That leaves the soldier free to act without a new stop order.
+
 **When you lead a squad**, reactive cover and automatic targeting are on by default for your AI.
 
 **Halt Cover for Player Squads** stays off by default. Enable it under **Cover & Stance** to let your AI in COMBAT seek cover near their formation slots after you stand still for about ten seconds. Leave **Halt Cover**, **Reactive Cover Under Fire** and **Reactive Cover for Player Squads** on, with **Cover Eligible Units** set to **All units**.
@@ -73,7 +75,7 @@ Turn on **Enable Debug Logging**, turn off **Mirror Debug to Chat** and enter a 
 
 | Question | Debug Levels | What to look for in the RPT |
 | --- | --- | --- |
-| Why did a soldier move or stay put? | `30,70` | `L30` shows the cover decision. `L70` records requests, movement, holds and releases, including reasons for abandoning a move. |
+| Why did a soldier move or stay put? | `4,30,70` | `L4` shows the Halt comparison. `L30` shows the reactive cover decision. `L70` records requests, movement, holds and releases, including reasons for abandoning a move. |
 | Did the soldier see the contact or hear a sound? | `3,60` | Search for `perception` and `soundalert`. Add `70` to follow scouts sent to investigate. |
 | What made the soldier duck? | `5,7,9` | Suppression and alertness changes, stance and incoming fire. |
 | What interrupted an action? | `6,70` | Task changes and the orders or actions that took over. |

@@ -1,3 +1,8 @@
+Unreleased
+----------
+
+* At a halt, AI-led soldiers can keep a clear view of an enemy from behind nearby cover when a short detour offers little improvement. They remain free to react to fire or follow new orders. Player-led squads and active ATTACK orders keep their existing cover choices.
+
 v1.27.1
 -------
 

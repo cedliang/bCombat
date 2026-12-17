@@ -3,7 +3,8 @@
 // ----------------------------------------
 // Halt posture (what a soldier does when no movement command is given): once a squad has halted in combat, each
 // soldier that stands in the open takes a position in cover near its formation slot, facing the threat it perceives,
-// and holds it until the squad moves on. The leader does the same around its own position. With
+// and holds it until the squad moves on. AI-led soldiers can keep a demonstrated opening without taking a hold.
+// The leader searches around its own position. With
 // bcombat_allow_player_group_halt_cover (default off) a player's squad does too, once the player has stood a
 // while; the player itself is never moved. This file only decides
 // when and where: the move, the stop, the hold and the hand-back are the cover activity's (task_move_to_cover, the
@@ -40,78 +41,120 @@ bcombat_halt_hold_max = [300, 120];
 // bcombat_halt_threat_fresh more than the move asked, so a hold does not end as soon as it starts.
 bcombat_halt_threat_memory = 60;
 
-// The maintenance tick asks this for every local AI soldier in COMBAT, after the combat actions and before the
-// initiative layer. Returns "move" when it started a cover move, else "".
-// In a player's squad the player's orders lead: a soldier with an order of its own keeps it (below, and
-// can_move_to_cover's player-led rules: no STOP, no Move to a post, no busy order), and a new order ends its hold
-// (the CommandChanged release). It needs bcombat_allow_player_group_cover as well, as player-led cover always does.
+// Called before searching and again before committing a scheduled search.
+// A new task, fire or mission order can arrive during the geometry work.
+bcombat_fnc_halt_block = {
+	params ["_unit"];
+	if (!bcombat_allow_halt_cover || { !([_unit] call bcombat_fnc_is_ai_unit) } || { behaviour _unit != "COMBAT" }) exitWith { "ineligible" };
+	if (!bcombat_allow_player_group_halt_cover && { [_unit] call bcombat_fnc_is_player_led }) exitWith { "player setting" };
+	if ([_unit] call bcombat_fnc_has_task || { !([_unit, bcombat_task_prio_initiative, "move"] call bcombat_fnc_owner_may_act) }) exitWith { "busy" };
+	if (vectorMagnitude (velocity _unit) >= 0.5) exitWith { "moving" };
+	if ((_unit getVariable ["bcombat_suppression_level", 0]) > 25 || { time - (_unit getVariable ["bcombat_suppression_time", -1e6]) < 2 }) exitWith { "under fire" };
+	if !([_unit] call bcombat_fnc_is_in_detail_range) exitWith { "outside detail" };
+
+	// Orders precede formation. A stationary engine ATTACK may still seek
+	// cover, including a player's Engage. The executor keeps that order.
+	if (_unit == leader _unit && { !([_unit] call bcombat_fnc_is_player_led) }) exitWith { "" };
+	if (bcombat_cover_mode == 1 && { currentCommand _unit == "" || { [_unit] call bcombat_fnc_in_formation } || { [_unit] call bcombat_fnc_in_engine_attack } }) exitWith { "" };
+	"ordered"
+};
+
+// Maintenance asks after combat actions and before initiative. "move" means
+// admission only. An unclaimed soldier can still act or receive a new order.
 bcombat_fnc_halt_try = {
 	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]], ["_holdingCover", false, [false]]];
 
 	if (!bcombat_allow_halt_cover || { _holdingCover } || { time < (_unit getVariable ["bcombat_halt_next", -1]) }) exitWith { "" };
-	// Busy, ordered, moving or under fire: something else owns the soldier. Under fire that is evasive cover.
-	if !(
-		[_unit] call bcombat_fnc_is_ai_unit
-		&& { behaviour _unit == "COMBAT" }
-		&& { bcombat_allow_player_group_halt_cover || { !([_unit] call bcombat_fnc_is_player_led) } }
-		&& { !([_unit] call bcombat_fnc_has_task) }
-		&& { [_unit, bcombat_task_prio_initiative, "move"] call bcombat_fnc_owner_may_act }
-		&& { vectorMagnitude (velocity _unit) < 0.5 }
-		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 25 }
-		&& { time - (_unit getVariable ["bcombat_suppression_time", -1e6]) >= 2 }
-		&& { [_unit] call bcombat_fnc_is_in_detail_range }
-	) exitWith { "" };
-
+	if (([_unit] call bcombat_fnc_halt_block) != "") exitWith { "" };
 	private _grp = group _unit;
-	// Orders > formation > initiative: a member with an order of its own (a doMove, a STOP) keeps it. One with no
-	// command follows its formation, whether or not the engine is planning a step to its slot just now.
-	// An engine ATTACK that has left the member standing (still, above) in a halted squad is a stalled
-	// attack, not an order to stand in the open; the cover move leaves the ATTACK underneath, and it resumes after. That
-	// holds in a player's squad too, where the ATTACK may be the player's Engage order: cover goes first.
-	// A player's squad: never its leader (bCombat does not move the player; with a real player is_ai_unit says so too).
-	if !(
-		(_unit == leader _grp && { !([_unit] call bcombat_fnc_is_player_led) })
-		|| { bcombat_cover_mode == 1 && { currentCommand _unit == "" || { [_unit] call bcombat_fnc_in_formation } || { [_unit] call bcombat_fnc_in_engine_attack } } }
-	) exitWith { "" };
 	([_grp] call bcombat_fnc_group_halt_state) params ["_halted", "_epoch"];
 	if (!_halted || { !([_unit] call bcombat_fnc_can_move_to_cover) }) exitWith { "" };
 
-	// The nearest enemy the soldier perceives (the tick's findNearestEnemy), fresh and placeable, since the spot is
-	// chosen against it.
+	// One sample dates the ordinary defensive anchor and the distinct personal
+	// sight evidence. A recent danger timestamp cannot refresh a sighting.
 	private _threat = _enemy;
 	if (isNull _threat || { !alive _threat } || { !([_unit, _threat] call bcombat_fnc_is_enemy) }) exitWith { "" };
-	([_unit, _threat] call bcombat_fnc_get_target_knowledge) params ["_known", "_age"];
+	private _order = [_unit] call bcombat_fnc_order_snapshot;
+	private _now = time;
+	private _raw = _unit targetKnowledge _threat;
+	private _knowledge = [_raw, _now] call bcombat_fnc_knowledge_from_raw;
+	_knowledge params ["_known", "_age"];
 	if (!_known || { _age < 0 } || { _age >= bcombat_halt_threat_fresh }) exitWith { "" };
-	([_unit, _threat] call bcombat_fnc_get_threat_anchor) params ["_hasAnchor", "_threatASL"];
+	private _anchor = [_unit, _knowledge] call bcombat_fnc_anchor_from_knowledge;
+	_anchor params ["_hasAnchor", "_threatASL"];
 	if (!_hasAnchor) exitWith { "" };
-	private _dist = (getPosASL _unit) distance2D _threatASL;
+	private _base = getPosASL _unit;
+	private _dist = _base distance2D _threatASL;
 	if (_dist < bcombat_halt_min_distance || { _dist > ([_unit] call bcombat_fnc_weapon_max_range) }) exitWith { "" };
 
 	private _area = [_unit, "hold"] call bcombat_fnc_leash_area;
 	if (_area isEqualTo []) exitWith { "" };
 	private _gap = _unit distance2D (_area select 0);
 	if (_gap > (_area select 1)) exitWith { "" };
-	_unit setVariable ["bcombat_halt_next", time + bcombat_halt_retry];
-	// Objects are found by their centre, so search a few metres past the reach: a wall whose middle is farther off can
-	// still have its lee inside the leash. The leash filters the spots themselves.
+	if (!local _unit) exitWith { "" };
+	private _deadline = time + bcombat_halt_retry;
+	_unit setVariable ["bcombat_halt_next", _deadline];
+	// Objects are found by their centre, so search a few metres past the reach:
+	// a wall whose middle is farther off can still have its lee inside the leash.
 	private _reach = ((_gap + (_area select 1)) min bcombat_halt_max_travel) + 5;
-	// A spot to fire from means nothing to a soldier that may not fire: it takes the most protected one.
 	private _intent = ["evade", "hold"] select (
 		[_unit] call bcombat_fnc_may_open_fire && { !([_unit] call bcombat_fnc_fire_locked_by_mission) }
 	);
-	// Nothing when the soldier is in cover against the threat already, wherever the engine's formation put it.
-	private _cover = [_unit, _threat, [_reach, _reach], _area, [], _intent] call bcombat_fnc_find_cover_pos;
-	// The leash keeps the spot near the slot; a mission's HOLD, GUARD or SENTRY area bounds it as well.
-	if (
-		isNil "_cover"
-		|| { _unit distance2D (_cover select 0) > bcombat_halt_max_travel }
-		|| { _unit distance2D (_cover select 0) < bcombat_halt_min_travel }
-		|| { !([_unit, _cover select 0] call bcombat_fnc_can_move_to_cover) }
-	) exitWith {
-		[{ format ["halt no move unit=%1 threat=%2 reach=%3", _unit, _threat, round _reach] }, 4] call bcombat_fnc_debug;
+	private _here = [];
+	private _cover = [_unit, _threat, [_reach, _reach], _area, [], _intent, [_base, _anchor, _here]] call bcombat_fnc_find_cover_pos;
+	if (isNil "_cover") exitWith {
+		[{ format ["halt no move unit=%1 threat=%2 reach=%3 close=%4", _unit, _threat, _reach, _here] }, 4] call bcombat_fnc_debug;
 		""
 	};
-	if !([_unit, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_initiative, [_cover, _threat, "halt", _epoch]] call bcombat_fnc_task_set) exitWith { "" };
-	[_unit, _cover select 0, [25, 45] select ((_cover select 2) == 1)] call bcombat_fnc_cover_blacklist_add;
-	"move"
+
+	private _result = "";
+	isNil {
+		private _pos = _cover select 0;
+		private _travel = _unit distance2D _pos;
+		private _block = [_unit] call bcombat_fnc_halt_block;
+		private _reason = switch (true) do {
+			case (_block != ""): { _block };
+			// Losing locality clears the search delay, even if the soldier returns.
+			case ((_unit getVariable ["bcombat_halt_next", -1]) != _deadline): { "search superseded" };
+			case (!local _grp || { !([_unit, _order, true] call bcombat_fnc_order_intact) }): { "new order" };
+			case (([_grp] call bcombat_fnc_group_halt_state) isNotEqualTo [true, _epoch]): { "halt ended" };
+			case (!alive _threat || { !([_unit, _threat] call bcombat_fnc_is_enemy) } || { time - _now + _age >= bcombat_halt_threat_fresh }
+				|| { time != _now && { (_unit findNearestEnemy _unit) != _threat } }): { "threat changed" };
+			case (_travel > bcombat_halt_max_travel || { _travel < bcombat_halt_min_travel }): { "travel" };
+			case (!([_unit, _pos] call bcombat_fnc_can_move_to_cover)): { "destination blocked" };
+			case (time != _now && {
+				private _leash = [_unit, "hold"] call bcombat_fnc_leash_area;
+				_leash isEqualTo [] || { !(_pos inArea _leash) } || { !(_unit inArea _leash) }
+			}): { "slot changed" };
+			default { "" };
+		};
+		if (_reason != "") exitWith {
+			[{ format ["halt no move unit=%1 threat=%2 reason=%3", _unit, _threat, _reason] }, 4] call bcombat_fnc_debug;
+		};
+
+		// Preserve the player path. A live ATTACK is observational only until its
+		// own controls pass, regardless of which enemy the soldier was assigned.
+		private _continue = false;
+		if !(_order select 4) then {
+			private _attack = [_unit] call bcombat_fnc_in_engine_attack;
+			if (!_attack || { bcombat_debug_enable && { 4 in bcombat_debug_levels } }) then {
+				private _score = (_cover select 3) get "score";
+				private _low = _here param [3, -1];
+				([_unit, _threat, _raw, _threatASL, _low, _score] call bcombat_fnc_halt_choice) params ["_winner", "_credit", "_read"];
+				_continue = !_attack && { _winner == "continue" };
+				[{
+					format ["halt choice unit=%1 threat=%2 age=%3 group=%4 personal=%5 sightAge=%6 error=%7 ignored=%8 stance=%9 low=%10 read=%11 here=%12 move=%13 winner=%14 attack=%15 action=%16",
+						_unit, _threat, _age, _raw select 0, _raw select 1, if (_raw select 2 > 0) then { time - (_raw select 2) } else { -1 },
+						_raw select 5, _raw select 7, stance _unit, _low, _read, _credit, _score, _winner, _attack, ["request", "continue"] select _continue]
+				}, 4] call bcombat_fnc_debug;
+			};
+		};
+		if (_continue) exitWith {};
+		if !([_unit, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_initiative, [_cover, _threat, "halt", _epoch]] call bcombat_fnc_task_set) exitWith {
+			[{ format ["halt admission refused unit=%1 threat=%2", _unit, _threat] }, 4] call bcombat_fnc_debug;
+		};
+		[_unit, _pos, [25, 45] select ((_cover select 2) == 1)] call bcombat_fnc_cover_blacklist_add;
+		_result = "move";
+	};
+	_result
 };

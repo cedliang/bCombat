@@ -142,6 +142,34 @@ bcombat_fnc_unit_in_cover = {
 	[true, _fullHeight, _hitObj, _hitDist]
 };
 
+// A free soldier can be screened beyond close cover while still seeing round an
+// edge. This local limit is only for evidence of use, never arrival or a hold.
+bcombat_cover_opening_range = 8;
+
+// Returns [reason, VIEW or -1 if unmeasured, torso hit distances (-1 for a miss)].
+// No scan, true target position, pose change or assumption of a safe firing lane.
+bcombat_fnc_cover_opening = {
+	params ["_unit", "_enemy", "_raw", "_point", "_lowHit"];
+	if (_lowHit <= 0 || { _lowHit > bcombat_cover_opening_range }) exitWith { ["no local low screen", -1, []] };
+	if (([_unit, _raw, time] call bcombat_fnc_sight_fix) isEqualTo []) exitWith { ["no fresh personal fix", -1, []] };
+	private _view = [_unit, "VIEW", _enemy] checkVisibility [eyePos _unit, _point];
+	if (_view <= bcombat_visibility_threshold) exitWith { ["blocked view", _view, []] };
+
+	private _hits = [];
+	{
+		private _offset = _unit selectionPosition [_x, "HitPoints"];
+		if (_offset isEqualTo [0, 0, 0]) exitWith {};
+		private _body = _unit modelToWorldWorld _offset;
+		([_point, _body, _unit, _enemy] call bcombat_fnc_hard_occlusion_hit) params ["_hit", "_pos"];
+		// A terrain fallback with no measured intersection cannot establish proximity.
+		private _distance = if (_hit) then { _body distance2D _pos } else { -1 };
+		_hits pushBack _distance;
+	} forEach ["pelvis", "spine2", "spine3"];
+	if (count _hits < 3) exitWith { ["unknown torso", _view, _hits] };
+	if (_hits findIf { _x <= 0 || { _x > bcombat_cover_opening_range } } >= 0) exitWith { ["incomplete screen", _view, _hits] };
+	["working", _view, _hits]
+};
+
 // Incoming moves require hard protection at the destination itself.
 bcombat_fnc_cover_destination_protected = {
 	params ["_posASL", "_height", "_threatASL", "_unit", "_enemy", "_requireClose"];
