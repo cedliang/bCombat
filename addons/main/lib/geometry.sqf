@@ -65,6 +65,30 @@ bcombat_fnc_is_visible_head = {
 	}
 };
 
+// Checks actual visual reacquisition of _enemy from _unit's current physical pose, avoiding
+// omnidirectional checkVisibility leaks against enemies that moved unseen behind the soldier.
+// Returns [_reacquired, _view].
+bcombat_fnc_reacquired_target = {
+	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]], ["_watchASL", [], [[]]], ["_view", -1, [0]]];
+	if (isNull _unit || { isNull _enemy } || { !alive _enemy }) exitWith { [false, 0] };
+	if (_view < 0) then { _view = [_unit, _enemy] call bcombat_fnc_visibility; };
+	if (_view <= bcombat_visibility_threshold) exitWith { [false, _view] };
+
+	// Fresh engine personal sighting always counts as legitimate visual confirmation.
+	if (([_unit, _unit targetKnowledge _enemy, time] call bcombat_fnc_sight_fix) isNotEqualTo []) exitWith { [true, _view] };
+
+	// Otherwise require the target inside the forward observation cone around _watchASL (or gaze direction).
+	private _eye = eyePos _unit;
+	private _toAim = (aimPos _enemy) vectorDiff _eye;
+	if (vectorMagnitude _toAim <= 0.001) exitWith { [true, _view] };
+	private _lookDir = if (_watchASL isNotEqualTo [] && { (_watchASL distance _eye) > 0.001 }) then {
+		vectorNormalized (_watchASL vectorDiff _eye)
+	} else {
+		vectorNormalized (eyeDirection _unit)
+	};
+	[((vectorNormalized _toAim) vectorDotProduct _lookDir) >= 0.70, _view]
+};
+
 // Resolves the soldier's perceived threat eye position (ASL) without ever reading ground-truth enemy coordinates.
 // Returns [_hasAnchor, _threatEyeASL, _error].
 bcombat_fnc_get_threat_anchor = {

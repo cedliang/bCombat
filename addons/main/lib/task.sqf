@@ -263,19 +263,30 @@ bcombat_fnc_task_set = {
 	};
 
 	if (_task == "bcombat_fnc_task_fire") then {
-		_args params [["_enemy", objNull], ["_mode", 1]];
+		_args params [["_enemy", objNull], ["_mode", 1], ["_holdObs", false], ["_allowPeekBurst", false]];
 		if (!isNull _enemy && { _unit != _enemy }) then {
 			private _wasInFormation = [_unit] call bcombat_fnc_in_formation;
+			private _startedInHold = [_unit, "move"] call bcombat_fnc_owner_holds;
 			_unit setVariable ["bcombat_fire_state", createHashMapFromArray [
 				["enemy", _enemy],
 				["mode", _mode],
-				["engageUntil", time + 2],
+				["engageUntil", time + ([2, 3] select _holdObs)],
 				["pauseUntil", 0],
 				["hardEnd", 0],
+				["holdFireHardEnd", -1],
 				["contactDelay", 0],
 				["releaseLevel", 30],
 				["overwatch", false],
 				["wasInFormation", _wasInFormation],
+				["startedInHold", _startedInHold],
+				["holdObservation", _holdObs],
+				["allowPeekBurst", _allowPeekBurst],
+				["hadVisual", false],
+				["peekEmpty", false],
+				["deferredRiseCheck", false],
+				["peekAnchorASL", []],
+				["peekEnteredAt", -1],
+				["peekReachedAt", -1],
 				["paused", false],
 				["engaged", false],
 				["directActive", false],
@@ -397,19 +408,48 @@ bcombat_fnc_task_fire_update_peek = {
 		private _peekEyeZ = (bcombat_stance_heights get _curPeek) select 1;
 		private _baseASL = getPosASL _unit;
 		private _peekEyeASL = [_baseASL select 0, _baseASL select 1, (_baseASL select 2) + _peekEyeZ];
-		private _peekCanSee = ([_unit, "VIEW", _enemy] checkVisibility [_peekEyeASL, aimPos _enemy]) > bcombat_visibility_threshold;
+		private _peekCanSee = ([_unit, "VIEW", _enemy] checkVisibility [_peekEyeASL, _threatASL]) > bcombat_visibility_threshold;
 		private _baseMuzzleZ = (bcombat_stance_heights get _baseStance) select 0;
 		private _baseBlocked = !([_unit, _threatASL, _baseMuzzleZ, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear);
-		if (!_peekCanSee || { !_baseBlocked }) then {
+		if (!_peekCanSee || { !_baseBlocked }) exitWith {
 			[_unit] call bcombat_fnc_peek_clear;
+		};
+		_state set ["peekAnchorASL", _threatASL];
+		if (([_unit] call bcombat_fnc_stance_get) == _curPeek) then {
+			private _reachedAt = _state getOrDefault ["peekReachedAt", -1];
+			if (_reachedAt < 0) then {
+				_reachedAt = time;
+				_state set ["peekReachedAt", _reachedAt];
+				if (_state getOrDefault ["holdObservation", false]) then {
+					_state set ["engageUntil", (_state get "engageUntil") max (time + 1.8)];
+				};
+			};
+			if (
+				(_state getOrDefault ["holdObservation", false])
+				&& { time - _reachedAt >= 1.2 }
+				&& { time >= (_state getOrDefault ["suppressActiveUntil", 0]) }
+				&& { !(([_unit, _enemy, _threatASL] call bcombat_fnc_reacquired_target) select 0) }
+			) then {
+				if ([_unit, "move"] call bcombat_fnc_owner_holds) then {
+					[_unit, _enemy, _threatASL, time] call bcombat_fnc_cover_note_inspected;
+				};
+				[_unit] call bcombat_fnc_peek_clear;
+				_state set ["peekEmpty", true];
+			};
 		};
 	};
 
 	private _stance = [_unit] call bcombat_fnc_stance_get;
 	if (_stance == "Up") exitWith {};
 
+	([_unit, _enemy] call bcombat_fnc_get_target_knowledge) params ["_known", "_age"];
+	if (!_known || { _age < 0 } || { _age >= bcombat_initiative_memory_seconds }) exitWith {};
+
 	private _curMuzzleZ = (bcombat_stance_heights get _stance) select 0;
 	if ([_unit, _threatASL, _curMuzzleZ, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear) exitWith {};
+
+	private _permitted = ([_unit] call bcombat_fnc_permitted_fire_stances) select { _x != _stance };
+	if (_permitted isEqualTo []) exitWith {};
 
 	private _baseASL = getPosASL _unit;
 	private _nextStance = "";
@@ -417,14 +457,24 @@ bcombat_fnc_task_fire_update_peek = {
 		(bcombat_stance_heights get _x) params ["_nextMuzzleZ", "_nextEyeZ"];
 		if (
 			[_unit, _threatASL, _nextMuzzleZ, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear
-			&& { ([_unit, "VIEW", _enemy] checkVisibility [_baseASL vectorAdd [0, 0, _nextEyeZ], aimPos _enemy]) > bcombat_visibility_threshold }
+			&& { ([_unit, "VIEW", _enemy] checkVisibility [_baseASL vectorAdd [0, 0, _nextEyeZ], _threatASL]) > bcombat_visibility_threshold }
 		) exitWith { _nextStance = _x; };
-	} forEach ([["Middle", "Up"], ["Up"]] select (_stance == "Middle"));
+	} forEach _permitted;
 	if (_nextStance == "") exitWith {};
 
-	_state set ["peekBaseStance", _stance];
-	_unit setVariable ["bcombat_peek_stance", _nextStance];
 	_unit setUnitPosWeak _nextStance;
+	// A strong mission setUnitPos rejects setUnitPosWeak synchronously: never record a peek marker for a pinned unit.
+	if (toUpper (unitPos _unit) != toUpper _nextStance) exitWith {
+		if (toUpper (unitPos _unit) != "AUTO") then {
+			_unit setVariable ["bcombat_mission_unitpos", toUpper (unitPos _unit)];
+		};
+	};
+
+	_state set ["peekBaseStance", _stance];
+	_state set ["peekAnchorASL", _threatASL];
+	_state set ["peekEnteredAt", time];
+	_state set ["peekReachedAt", -1];
+	_unit setVariable ["bcombat_peek_stance", _nextStance];
 	_unit setVariable ["bcombat_stance", _nextStance];
 	[{ format ["peek enter unit=%1 from=%2 to=%3 level=%4", _unit, _stance, _nextStance, _level] }, 7] call bcombat_fnc_debug;
 };
@@ -651,8 +701,22 @@ bcombat_fnc_task_fire_engage = {
 
 	private _mgun = [currentWeapon _unit] call bcombat_fnc_is_mgun;
 	private _speed = vectorMagnitude (velocity _unit);
-	if (_view < 0) then { _view = [_unit, _enemy] call bcombat_fnc_visibility; };
-	private _visible = _view > bcombat_visibility_threshold;
+	private _holdObs = _state getOrDefault ["holdObservation", false];
+	private _useCone = _holdObs || { (_unit getVariable ["bcombat_peek_stance", ""]) != "" && { !(_state getOrDefault ["visible", false]) } };
+	private _watchASL = _state getOrDefault ["peekAnchorASL", []];
+	if (_useCone && { _watchASL isEqualTo [] }) then {
+		private _anc = [_unit, _enemy] call bcombat_fnc_get_threat_anchor;
+		if (_anc select 0) then { _watchASL = _anc select 1; };
+	};
+	private _visible = false;
+	if (_useCone && { _watchASL isNotEqualTo [] }) then {
+		([_unit, _enemy, _watchASL, _view] call bcombat_fnc_reacquired_target) params ["_reacq", "_v"];
+		_visible = _reacq;
+		_view = _v;
+	} else {
+		if (_view < 0) then { _view = [_unit, _enemy] call bcombat_fnc_visibility; };
+		_visible = _view > bcombat_visibility_threshold;
+	};
 	_state set ["visible", _visible];
 	[{ format ["perception fire-task unit=%1 enemy=%2 mode=%3 view=%4 direct=%5", _unit, _enemy, _mode, _view, _visible] }, 3] call bcombat_fnc_debug;
 
@@ -707,9 +771,23 @@ bcombat_fnc_task_fire_engage = {
 			_unit doTarget _enemy;
 		};
 
+		private _hadVisBefore = _state getOrDefault ["hadVisual", false];
+		_state set ["hadVisual", true];
+		private _stoppedInHold = (_state getOrDefault ["startedInHold", false])
+			&& { [_unit, "move"] call bcombat_fnc_owner_holds }
+			&& { [_unit] call bcombat_fnc_cover_owns_stop }
+			&& { !([_unit] call bcombat_fnc_in_engine_attack) }
+			&& { currentCommand _unit != "MOVE" };
+		if (_stoppedInHold) then {
+			if (!_hadVisBefore) then {
+				_state set ["engageUntil", (_state get "engageUntil") max (time + 3.0)];
+				_state set ["holdFireHardEnd", time + 6.0];
+			};
+		};
 		private _maxSpeed = [3, 3.5] select (_mode == 2);
 		if (
-			[_unit] call bcombat_fnc_can_reposition
+			!_stoppedInHold
+			&& { [_unit] call bcombat_fnc_can_reposition }
 			&& {
 				_speed < _maxSpeed
 				|| { (assignedTarget _unit) == _enemy }
@@ -784,8 +862,17 @@ bcombat_fnc_task_fire_engage = {
 		private _suppressed = false;
 		private _peekTarget = _unit getVariable ["bcombat_peek_stance", ""];
 		private _risingToPeek = _peekTarget != "" && { ([_unit] call bcombat_fnc_stance_get) != _peekTarget };
+		if (_risingToPeek) then { _state set ["deferredRiseCheck", true]; };
+		private _maySuppressNow = !_holdObs
+			|| { _state getOrDefault ["hadVisual", false] }
+			|| {
+				(_state getOrDefault ["allowPeekBurst", false])
+				&& { _watchASL isNotEqualTo [] }
+				&& { ([_unit, "VIEW", _enemy] checkVisibility [eyePos _unit, _watchASL]) <= bcombat_visibility_threshold }
+			};
 		if (
 			!_risingToPeek
+			&& { _maySuppressNow }
 			&& { bcombat_allow_suppressive_fire }
 			&& { _mode == 1 }
 			&& { currentWeapon _unit == primaryWeapon _unit }
@@ -834,6 +921,10 @@ bcombat_fnc_task_fire_refresh = {
 
 	_state set ["mode", _curMode max _newMode];
 	_state set ["engageUntil", (_state get "engageUntil") max (time + 2)];
+	if (_priority > bcombat_task_prio_initiative) then {
+		_state set ["holdObservation", false];
+		_state set ["peekEmpty", false];
+	};
 
 	if (_newEnemy != _curEnemy) then {
 		if (_state getOrDefault ["sidestepActive", false]) then {
@@ -842,6 +933,12 @@ bcombat_fnc_task_fire_refresh = {
 		};
 		_state set ["sidestepAttempted", false];
 		_state set ["suppressActiveUntil", 0];
+		_state set ["peekAnchorASL", []];
+		_state set ["peekEnteredAt", -1];
+		_state set ["peekReachedAt", -1];
+		_state set ["peekEmpty", false];
+		_state set ["deferredRiseCheck", false];
+		_state set ["hadVisual", false];
 		[_unit] call bcombat_fnc_lof_retire_suppress;
 		_state set ["enemy", _newEnemy];
 		_state set ["enemyDistance", _unit distance _newEnemy];
@@ -1352,6 +1449,8 @@ bcombat_fnc_task_fire = {
 				if !([_unit] call bcombat_fnc_may_open_fire) exitWith { true };
 				if (_canReposition && { !([_unit] call bcombat_fnc_can_reposition) }) exitWith { true };
 				if (_state getOrDefault ["lofRejected", false]) exitWith { true };
+				// Yield immediately when a replacement Move/Stop/waypoint or hold release ends the cover hold.
+				if ((_state getOrDefault ["startedInHold", false]) && { !([_unit, "move"] call bcombat_fnc_owner_holds) || { currentCommand _unit == "MOVE" } }) exitWith { true };
 
 				private _curEnemy = _state get "enemy";
 				if (
@@ -1369,9 +1468,24 @@ bcombat_fnc_task_fire = {
 
 				if !(_state getOrDefault ["sidestepActive", false]) then {
 					[_unit, _state, false] call bcombat_fnc_task_fire_update_peek;
+					if (_state getOrDefault ["peekEmpty", false]) exitWith {};
 					private _peekStance = _unit getVariable ["bcombat_peek_stance", ""];
-					if (_peekStance != "" && { !(_state getOrDefault ["visible", false]) } && { ([_unit] call bcombat_fnc_stance_get) == _peekStance }) then {
-						_nextContactCheck = time;
+					private _deferredNow = false;
+					if (_peekStance != "" && { ([_unit] call bcombat_fnc_stance_get) == _peekStance }) then {
+						if ((_state getOrDefault ["peekReachedAt", -1]) < 0) then {
+							_state set ["peekReachedAt", time];
+							if (_state getOrDefault ["holdObservation", false]) then {
+								_state set ["engageUntil", (_state get "engageUntil") max (time + 1.8)];
+							};
+						};
+						if !(_state getOrDefault ["visible", false]) then {
+							_nextContactCheck = time;
+						};
+						if (_state getOrDefault ["deferredRiseCheck", false]) then {
+							_state set ["deferredRiseCheck", false];
+							_deferredNow = true;
+							_nextContactCheck = time;
+						};
 					};
 
 					if (_curEnemy != _contactEnemy) then {
@@ -1380,8 +1494,20 @@ bcombat_fnc_task_fire = {
 					};
 					if (time >= _nextContactCheck) then {
 						_nextContactCheck = time + 1;
-						private _view = [_unit, _curEnemy] call bcombat_fnc_visibility;
-						if (_view > bcombat_visibility_threshold) then {
+						private _holdObsLoop = _state getOrDefault ["holdObservation", false];
+						private _watchLoop = _state getOrDefault ["peekAnchorASL", []];
+						private _useConeLoop = _watchLoop isNotEqualTo [] && { _holdObsLoop || { _peekStance != "" && { !(_state getOrDefault ["visible", false]) } } };
+						private _reacqLoop = false;
+						private _view = 0;
+						if (_useConeLoop) then {
+							([_unit, _curEnemy, _watchLoop] call bcombat_fnc_reacquired_target) params ["_ok", "_v"];
+							_reacqLoop = _ok;
+							_view = _v;
+						} else {
+							_view = [_unit, _curEnemy] call bcombat_fnc_visibility;
+							_reacqLoop = _view > bcombat_visibility_threshold;
+						};
+						if (_reacqLoop) then {
 							_lastContact = time;
 							if !(_state getOrDefault ["visible", false]) then {
 								[_unit, _state, _view] call bcombat_fnc_task_fire_engage;
@@ -1389,14 +1515,19 @@ bcombat_fnc_task_fire = {
 								if (bcombat_allow_pursuit) then { [_unit, _curEnemy, _view] call bcombat_fnc_observe_focus; };
 							};
 						} else {
-							// One suppression / watch-pin decision when a direct engagement loses sight.
+							// One suppression / watch-pin decision when direct sight is lost or a deferred rise burst is due.
 							if (_state getOrDefault ["visible", false]) then {
 								_state set ["visible", false];
 								[_unit, _state, _view] call bcombat_fnc_task_fire_engage;
+							} else {
+								if (_deferredNow && { !_holdObsLoop || { (_state getOrDefault ["allowPeekBurst", false]) && { _watchLoop isNotEqualTo [] } && { ([_unit, "VIEW", _curEnemy] checkVisibility [eyePos _unit, _watchLoop]) <= bcombat_visibility_threshold } } }) then {
+									[_unit, _state, _view] call bcombat_fnc_task_fire_engage;
+								};
 							};
 						};
 					};
 				};
+				if (_state getOrDefault ["peekEmpty", false]) exitWith { true };
 				if (_state getOrDefault ["lofRejected", false]) exitWith { true };
 
 				if (
@@ -1412,7 +1543,13 @@ bcombat_fnc_task_fire = {
 					&& { ((_unit getVariable ["bcombat_suppress_burst", []]) param [1, 0]) > time };
 
 				if (!_stopped) exitWith {
-					!(_state getOrDefault ["sidestepActive", false]) && { !_supActive } && { time >= _minEnd }
+					private _holdHard = _state getOrDefault ["holdFireHardEnd", -1];
+					private _keepHoldBurst = (_state getOrDefault ["startedInHold", false])
+						&& { _state getOrDefault ["visible", false] }
+						&& { _holdHard > 0 }
+						&& { time < _holdHard }
+						&& { time - (_unit getVariable ["bcombat_fire_time", -1e6]) < 1.5 };
+					!(_state getOrDefault ["sidestepActive", false]) && { !_supActive } && { !_keepHoldBurst } && { time >= _minEnd }
 				};
 
 				private _t1 = _state get "pauseUntil";

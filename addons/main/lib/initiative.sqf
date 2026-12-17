@@ -143,7 +143,7 @@ bcombat_fnc_initiative_try = {
 	// bCombat owns it. An engine ATTACK that left the soldier standing silent through a lull is a stall, not
 	// an order: in team fights it is the commonest idle state (bench_lull).
 	private _cmd = currentCommand _unit;
-	private _engineAttack = _cmd == "ATTACK";
+	private _engineAttack = [_unit] call bcombat_fnc_in_engine_attack;
 	if (
 		behaviour _unit != "COMBAT"
 		|| { [_unit] call bcombat_fnc_has_task }
@@ -177,6 +177,79 @@ bcombat_fnc_initiative_try = {
 		_fails = 0;
 	};
 	private _lull = [_unit] call bcombat_fnc_initiative_lull;
+
+	// Soldiers holding cover compare continuing, recovering and rising on one perceived situation
+	// rather than waiting on the longer open-ground lull clock.
+	if (_holdingCover) exitWith {
+		private _sit = [_unit, _enemy] call bcombat_fnc_cover_hold_situation;
+		([_unit, _sit] call bcombat_fnc_cover_hold_choice) params ["_winner", "_bestScore", "_options", "_terms"];
+		if (bcombat_debug_enable) then {
+			_unit setVariable ["bcombat_hold_decision", [time, _winner, _bestScore, _options, _terms]];
+		};
+		private _focus = _sit getOrDefault ["focus", objNull];
+		private _focusASL = _sit getOrDefault ["focusASL", []];
+		if (isNull _focus || { _focusASL isEqualTo [] }) exitWith { "" };
+
+		if (_winner == "rise") exitWith {
+			private _distH = _sit getOrDefault ["dist", 0];
+			private _grpH = group _unit;
+			private _allowBurst = bcombat_allow_suppressive_fire
+				&& { currentWeapon _unit == primaryWeapon _unit }
+				&& { _unit ammo (currentWeapon _unit) > 10 }
+				&& { ({ _x == currentMagazine _unit } count (magazines _unit)) > 0 }
+				&& { _distH > (bcombat_suppressive_fire_distance select 0) }
+				&& { _distH < (bcombat_suppressive_fire_distance select 1) }
+				&& { (_sit getOrDefault ["focusAge", 999]) < bcombat_target_memory_seconds }
+				&& { [_unit, _focus] call bcombat_fnc_initiative_burst_allowed_at }
+				&& { time - (_grpH getVariable ["bcombat_initiative_burst_time", -1e6]) > 4 };
+			if ([_unit, "bcombat_fnc_task_fire", bcombat_task_prio_initiative, [_focus, 1, true, _allowBurst]] call bcombat_fnc_task_set) exitWith {
+				_unit setVariable ["bcombat_initiative", [time, _fails + 1, "fire"]];
+				"fire"
+			};
+			""
+		};
+		if (_winner == "continue") exitWith {
+			if (
+				time - (_unit getVariable ["bcombat_fire_time", -1e6]) >= 2.5
+				&& { time - _lastTry >= 2.5 }
+				&& { ([_unit, _focus, _focusASL] call bcombat_fnc_reacquired_target) select 0 }
+				&& { [_unit, "bcombat_fnc_task_fire", bcombat_task_prio_initiative, [_focus, 1, false, false]] call bcombat_fnc_task_set }
+			) exitWith {
+				_unit setVariable ["bcombat_initiative", [time, _fails + 1, "fire"]];
+				"fire"
+			};
+			""
+		};
+		// Recover won. Allow an ordinary suppressive burst only when recovered, past the lull,
+		// not already inspected, and with an open burst line from the current posture.
+		if (
+			_level <= 25
+			&& { (_sit getOrDefault ["sinceIncoming", 0]) >= 2.5 }
+			&& { !(_sit getOrDefault ["alreadyInspected", false]) }
+			&& { time - _lastActivity >= _lull }
+			&& { time - _lastTry >= _lull * (1 + (_fails min 2)) }
+		) then {
+			private _distH = _sit getOrDefault ["dist", 0];
+			private _grpH = group _unit;
+			private _canBurstH = bcombat_allow_suppressive_fire
+				&& { currentWeapon _unit == primaryWeapon _unit }
+				&& { _unit ammo (currentWeapon _unit) > 10 }
+				&& { ({ _x == currentMagazine _unit } count (magazines _unit)) > 0 }
+				&& { _distH > (bcombat_suppressive_fire_distance select 0) }
+				&& { _distH < (bcombat_suppressive_fire_distance select 1) }
+				&& { (_sit getOrDefault ["focusAge", 999]) < bcombat_target_memory_seconds }
+				&& { [_unit, _focus] call bcombat_fnc_initiative_burst_allowed_at }
+				&& { time - (_grpH getVariable ["bcombat_initiative_burst_time", -1e6]) > 4 }
+				&& { [_unit, _focusASL, _focus] call bcombat_fnc_initiative_burst_line_open };
+			if (_canBurstH && { [_unit, "bcombat_fnc_task_fire", bcombat_task_prio_initiative, [_focus, 1, false, false]] call bcombat_fnc_task_set }) then {
+				_grpH setVariable ["bcombat_initiative_burst_time", time];
+				_unit setVariable ["bcombat_initiative", [time, _fails + 1, "suppress"]];
+			};
+		};
+		if ([_unit] call bcombat_fnc_has_task) exitWith { "suppress" };
+		""
+	};
+
 	if (time - _lastActivity < _lull || { time - _lastTry < _lull * (1 + (_fails min 2)) }) exitWith { "" };
 
 	private _target = [_unit, _enemy] call bcombat_fnc_initiative_target;
@@ -203,28 +276,31 @@ bcombat_fnc_initiative_try = {
 		&& { time - (_grp getVariable ["bcombat_initiative_burst_time", -1e6]) > 4 }
 		&& { [_unit, _threatASL, _target] call bcombat_fnc_initiative_burst_line_open };
 
-	// 1. Fire from here, at the current stance or one a firing peek would rise to. Worth a task only if the
-	// enemy itself shows from that height, or the perceived position does and a burst may follow.
+	// 1. Fire from here, at the current stance or a permitted higher posture. Hypothetical higher postures
+	// test strictly against the perceived anchor _threatASL rather than the enemy's true aimPos.
 	call {
 		private _stance = [_unit] call bcombat_fnc_stance_get;
-		private _stances = [["Down", "Middle", "Up"], ["Middle", "Up"], ["Up"]] select (["Down", "Middle", "Up"] find _stance);
-		// A mission stance order pins the soldier where it is.
-		private _missionStance = toUpper (unitPos _unit);
-		if (_missionStance != "AUTO" && { _missionStance != toUpper (_unit getVariable ["bcombat_stance", ""]) }) then {
-			_stances = [_stance];
-		};
+		private _stances = [_unit] call bcombat_fnc_permitted_fire_stances;
 		private _baseASL = getPosASL _unit;
 		private _idx = _stances findIf {
 			(bcombat_stance_heights get _x) params ["_muzzleZ", "_eyeZ"];
 			private _eyeASL = _baseASL vectorAdd [0, 0, _eyeZ];
 			[_unit, _threatASL, _muzzleZ, _target, 2.5] call bcombat_fnc_muzzle_probe_clear
 				&& {
-					([_unit, "VIEW", _target] checkVisibility [_eyeASL, aimPos _target]) > bcombat_visibility_threshold
-					|| { _canBurst && { ([_unit, "VIEW", _target] checkVisibility [_eyeASL, _threatASL]) > bcombat_visibility_threshold } }
+					if (_x == _stance) then {
+						(([_unit, _target, _threatASL] call bcombat_fnc_reacquired_target) select 0)
+							|| { _canBurst && { ([_unit, "VIEW", _target] checkVisibility [_eyeASL, _threatASL]) > bcombat_visibility_threshold } }
+					} else {
+						([_unit, "VIEW", _target] checkVisibility [_eyeASL, _threatASL]) > bcombat_visibility_threshold
+					}
 				}
 		};
-		if (_idx >= 0 && { [_unit, "bcombat_fnc_task_fire", bcombat_task_prio_initiative, [_target, 1]] call bcombat_fnc_task_set }) then {
-			_state set [2, "fire"];
+		if (_idx >= 0) then {
+			private _chosen = _stances select _idx;
+			private _holdObs = _chosen != _stance;
+			if ([_unit, "bcombat_fnc_task_fire", bcombat_task_prio_initiative, [_target, 1, _holdObs, _canBurst]] call bcombat_fnc_task_set) then {
+				_state set [2, "fire"];
+			};
 		};
 	};
 	if ([_unit] call bcombat_fnc_has_task) exitWith { "fire" };

@@ -663,10 +663,25 @@ bcombat_fnc_suppression_step = {
 				};
 
 				// Re-asserting the same stance every tick mid-hop is wasted work on an animation-driven run.
-				if (!([_unit] call bcombat_fnc_hop_active) || { (_unit getVariable ["bcombat_stance", ""]) != _st }) then {
-					_unit setUnitPosWeak _st;
+				// Never hijack a non-AUTO unitPos that bCombat did not set itself.
+				private _beforePos = toUpper (unitPos _unit);
+				private _prevOwn = toUpper (_unit getVariable ["bcombat_stance", ""]);
+				if (_beforePos == "AUTO") then { _unit setVariable ["bcombat_mission_unitpos", nil]; };
+				if (_beforePos != "AUTO" && { _beforePos != _prevOwn }) then {
+					_unit setVariable ["bcombat_mission_unitpos", _beforePos];
+				} else {
+					if (!([_unit] call bcombat_fnc_hop_active) || { _prevOwn != toUpper _st }) then {
+						_unit setUnitPosWeak _st;
+					};
+					private _appliedPos = toUpper (unitPos _unit);
+					if (_appliedPos == toUpper _st || { toUpper _st == "AUTO" && { _appliedPos == "AUTO" } }) then {
+						_unit setVariable ["bcombat_stance", _st];
+					} else {
+						if (_appliedPos != "AUTO") then {
+							_unit setVariable ["bcombat_mission_unitpos", _appliedPos];
+						};
+					};
 				};
-				_unit setVariable ["bcombat_stance", _st];
 				if (!_movingToCover) then {
 					_timeoutStanceWait = time + 3;
 					_unit setVariable ["bcombat_suppression_stance_priority", _priority];
@@ -758,10 +773,24 @@ bcombat_fnc_suppression_refresh_stance = {
 	if ([_unit] call bcombat_fnc_is_on_foot && { time > _timeoutStanceWait }) then {
 		private _st = [_unit, _timeoutMin, _timeoutMid, _timeoutMax] call bcombat_fnc_stance_set;
 		if (_st != "") then {
-			if (!([_unit] call bcombat_fnc_hop_active) || { (_unit getVariable ["bcombat_stance", ""]) != _st }) then {
-				_unit setUnitPosWeak _st;
+			private _beforePos = toUpper (unitPos _unit);
+			private _prevOwn = toUpper (_unit getVariable ["bcombat_stance", ""]);
+			if (_beforePos == "AUTO") then { _unit setVariable ["bcombat_mission_unitpos", nil]; };
+			if (_beforePos != "AUTO" && { _beforePos != _prevOwn }) then {
+				_unit setVariable ["bcombat_mission_unitpos", _beforePos];
+			} else {
+				if (!([_unit] call bcombat_fnc_hop_active) || { _prevOwn != toUpper _st }) then {
+					_unit setUnitPosWeak _st;
+				};
+				private _appliedPos = toUpper (unitPos _unit);
+				if (_appliedPos == toUpper _st || { toUpper _st == "AUTO" && { _appliedPos == "AUTO" } }) then {
+					_unit setVariable ["bcombat_stance", _st];
+				} else {
+					if (_appliedPos != "AUTO") then {
+						_unit setVariable ["bcombat_mission_unitpos", _appliedPos];
+					};
+				};
 			};
-			_unit setVariable ["bcombat_stance", _st];
 			if (!([_unit] call bcombat_fnc_cover_moving)) then {
 				_timeoutStanceWait = time + 3;
 			};

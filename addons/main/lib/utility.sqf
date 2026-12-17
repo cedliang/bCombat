@@ -43,6 +43,148 @@ bcombat_fnc_halt_choice = {
 	[([_options] call bcombat_fnc_utility_best) select 0, _here, _read]
 };
 
+// Compares eligible stationary plans during an existing cover hold in cover-score units:
+//   continue  keep the current posture when it already provides a working opening
+//   recover   remain protected in the current posture while recovering from pressure
+//   rise      use a permitted higher ordinary posture to regain observation and engagement
+// Returns [winner, bestScore, options, termsMap]. Tie rule: continue > recover > rise.
+bcombat_fnc_cover_hold_choice = {
+	params [["_unit", objNull, [objNull]], ["_s", createHashMap, [createHashMap]]];
+
+	private _suppression = _s getOrDefault ["suppression", 0];
+	private _sinceIncoming = _s getOrDefault ["sinceIncoming", 1e6];
+	private _sinceFire = _s getOrDefault ["sinceFire", 1e6];
+	private _sinceTask = _s getOrDefault ["sinceTask", 1e6];
+	private _bold = _s getOrDefault ["bold", 0.5];
+	private _curStance = _s getOrDefault ["curStance", "Middle"];
+	private _lowScreen = _s getOrDefault ["lowScreen", false];
+	private _midScreen = _s getOrDefault ["midScreen", false];
+	private _fullScreen = _s getOrDefault ["fullScreen", false];
+	private _screenCount = _s getOrDefault ["screenCount", 0];
+	private _hasFocusAnchor = _s getOrDefault ["hasFocusAnchor", false];
+	private _focus = _s getOrDefault ["focus", objNull];
+	private _focusASL = _s getOrDefault ["focusASL", []];
+	private _focusAge = _s getOrDefault ["focusAge", -1];
+	private _focusErr = _s getOrDefault ["focusErr", 1000];
+	private _dist = _s getOrDefault ["dist", -1];
+	private _sightFix = _s getOrDefault ["sightFix", []];
+	private _curOpen = _s getOrDefault ["curOpen", false];
+	private _curMuzzleClear = _s getOrDefault ["curMuzzleClear", false];
+	private _laneBlocked = _s getOrDefault ["laneBlocked", false];
+	private _riseStance = _s getOrDefault ["riseStance", ""];
+	private _riseLaneBlocked = _s getOrDefault ["riseLaneBlocked", false];
+	private _alreadyInspected = _s getOrDefault ["alreadyInspected", false];
+	private _reloading = _s getOrDefault ["reloading", false];
+	private _woundLocked = _s getOrDefault ["woundLocked", false];
+	private _stationary = _s getOrDefault ["stationary", false];
+	private _engineAttack = _s getOrDefault ["engineAttack", false];
+	private _assigned = _s getOrDefault ["assigned", objNull];
+
+	private _pressure = [_suppression, 15, 60] call bcombat_fnc_utility_ramp;
+	private _recentIncoming = 1 - ([_sinceIncoming, 0, 2.5] call bcombat_fnc_utility_ramp);
+	private _curProt = if (_fullScreen && { _lowScreen }) then {
+		bcombat_cover_hard_full
+	} else {
+		if (_lowScreen && { _curStance != "Up" } && { _screenCount >= 2 }) then {
+			bcombat_cover_hard_low
+		} else {
+			bcombat_cover_hard_low * (_screenCount / 3)
+		}
+	};
+
+	private _canEngageNow = bcombat_allow_initiative
+		&& { !isNull _focus }
+		&& { _hasFocusAnchor }
+		&& { _focusAge >= 0 }
+		&& { _focusAge < bcombat_initiative_memory_seconds }
+		&& { _dist >= 8 }
+		&& { _dist <= ([_unit] call bcombat_fnc_weapon_max_range) }
+		&& { [_unit] call bcombat_fnc_may_open_fire }
+		&& { canFire _unit }
+		&& { !([_unit] call bcombat_fnc_fire_locked_by_mission) }
+		&& { _unit checkAIFeature "FIREWEAPON" }
+		&& { _unit checkAIFeature "TARGET" }
+		&& { _unit checkAIFeature "AUTOTARGET" }
+		&& { !(_unit getVariable ["bcombat_lof_blocked", false]) }
+		&& { !_reloading }
+		&& { !_woundLocked };
+
+	private _options = [];
+	private _terms = createHashMap;
+
+	// 1. Continue in current posture (eligible when the current posture already has a working opening).
+	private _hasLiveOpening = _curOpen || {
+		_hasFocusAnchor && { _sightFix isNotEqualTo [] } && { _curMuzzleClear }
+			&& { ([_unit, _focus, _focusASL] call bcombat_fnc_reacquired_target) select 0 }
+	};
+	if (_hasFocusAnchor && { _hasLiveOpening } && { !_laneBlocked }) then {
+		private _contFresh = if (_sightFix isNotEqualTo [] || { _focusAge <= 4 }) then {
+			1
+		} else {
+			1 - ([_focusAge, 4, 24] call bcombat_fnc_utility_ramp) * 0.40
+		};
+		private _contEng = [0, bcombat_cover_fight_engage_bonus * _contFresh] select _canEngageNow;
+		private _contScore = _curProt + _contEng;
+		_options pushBack ["continue", _contScore];
+		_terms set ["continue", createHashMapFromArray [["protection", _curProt], ["engage", _contEng]]];
+	};
+
+	// 2. Recover in current posture (always eligible while holding cover).
+	private _shelter = (30 * _pressure) + (18 * _recentIncoming);
+	private _recScore = _curProt + _shelter;
+	_options pushBack ["recover", _recScore];
+	_terms set ["recover", createHashMapFromArray [["protection", _curProt], ["shelter", _shelter], ["pressure", _pressure], ["recent", _recentIncoming]]];
+
+	// 3. Rise to a permitted higher ordinary posture (hard permissions + bounded backoff).
+	private _iniState = _unit getVariable ["bcombat_initiative", [-1e6, 0, ""]];
+	_iniState params ["_lastTry", "_fails"];
+	if (_fails > 0 && { (_unit getVariable ["bcombat_fire_time", -1e6]) max (_unit getVariable ["bcombat_suppression_time", -1e6]) > _lastTry }) then {
+		_fails = 0;
+	};
+	private _backoff = 2.5 * (1 + (_fails min 2));
+	private _riseEligible = _canEngageNow
+		&& { _stationary }
+		&& { !_curOpen }
+		&& { _riseStance != "" }
+		&& { !_riseLaneBlocked }
+		&& { !_alreadyInspected }
+		&& { _suppression <= ((30 + 30 * _bold) min 60) }
+		&& { _sinceTask >= 1.5 }
+		&& { _sinceFire >= 2.0 }
+		&& { (time - _lastTry) >= _backoff };
+
+	if (_riseEligible) then {
+		private _riseProt = if (_riseStance == "Middle") then {
+			if (_midScreen || { _fullScreen }) then { bcombat_cover_hard_low } else { [0, 25] select _lowScreen }
+		} else {
+			if (_fullScreen) then { bcombat_cover_hard_low } else { [0, 30] select (_lowScreen || { _midScreen }) }
+		};
+		private _surrendered = (_curProt - _riseProt) max 0;
+		private _freshFactor = 1 - ([_focusAge, 4, 24] call bcombat_fnc_utility_ramp) * 0.30;
+		private _precFactor = 1 - ([_focusErr, 2, 14] call bcombat_fnc_utility_ramp) * 0.35;
+		private _attackBonus = [0, 6] select (_engineAttack || { _assigned == _focus });
+		private _gain = (28 * _freshFactor * _precFactor) + (6 * _bold) + _attackBonus;
+		private _steps = (["Down", "Middle", "Up"] find _riseStance) - (["Down", "Middle", "Up"] find _curStance);
+		private _transCost = [4, 7] select (_steps > 1);
+		private _expCost = _surrendered * (0.8 * _pressure + 0.6 * _recentIncoming);
+		private _riseScore = _riseProt + _gain - _transCost - _expCost;
+		_options pushBack ["rise", _riseScore];
+		_terms set ["rise", createHashMapFromArray [
+			["stance", _riseStance], ["protection", _riseProt], ["gain", _gain],
+			["transition", -_transCost], ["exposure", -_expCost]
+		]];
+	};
+
+	private _best = [_options] call bcombat_fnc_utility_best;
+	_best params ["_winner", "_bestScore"];
+	if (bcombat_debug_enable && { (7 in bcombat_debug_levels) || { 30 in bcombat_debug_levels } }) then {
+		private _summary = (_options apply { format ["%1=%2", _x select 0, (_x select 1) toFixed 1] }) joinString " ";
+		private _msg = format ["hold posture unit=%1 stance=%2 sup=%3 choice=%4 (%5)", _unit, _curStance, round _suppression, _winner, _summary];
+		[_msg, [30, 7] select (7 in bcombat_debug_levels)] call bcombat_fnc_debug;
+	};
+	[_winner, _bestScore, _options, _terms]
+};
+
 // Advance drive (0-1): how hard the soldier is pushing somewhere. An engine ATTACK pushes at
 // bcombat_cover_drive_attack toward its attack point; any other move with a planned destination at
 // bcombat_cover_drive_move toward that destination; a soldier standing still does not push. The drive tilts the cover

@@ -1167,6 +1167,223 @@ bcombat_fnc_cover_peek_stances = {
 	_stances
 };
 
+// Ordinary postures at or above _unit's current physical stance that mission stance orders permit.
+// Also respects a strong setUnitPos previously observed to reject setUnitPosWeak (bcombat_mission_unitpos),
+// clearing that mark automatically once unitPos returns to AUTO or changes.
+bcombat_fnc_permitted_fire_stances = {
+	params [["_unit", objNull, [objNull]]];
+	if (isNull _unit) exitWith { [] };
+
+	private _curStance = [_unit] call bcombat_fnc_stance_get;
+	private _missionPos = toUpper (unitPos _unit);
+	private _pinnedPos = _unit getVariable ["bcombat_mission_unitpos", ""];
+	if (_pinnedPos != "" && { _missionPos == "AUTO" || { _missionPos != _pinnedPos } }) then {
+		_unit setVariable ["bcombat_mission_unitpos", nil];
+		_pinnedPos = "";
+	};
+	private _ownStance = toUpper (_unit getVariable ["bcombat_stance", ""]);
+	if ((_missionPos != "AUTO" && { _missionPos != _ownStance }) || { _pinnedPos != "" && { _missionPos == _pinnedPos } }) exitWith {
+		[_curStance]
+	};
+	private _idx = ["Down", "Middle", "Up"] find _curStance;
+	if (_idx < 0) exitWith { [_curStance] };
+	(["Down", "Middle", "Up"] select [_idx, 3 - _idx])
+};
+
+// Builds one synchronous perceived situation snapshot for a soldier holding cover.
+// Uses strictly perceived threat anchors; never reads aimPos/eyePos of an unseen enemy to judge
+// hypothetical higher postures.
+bcombat_fnc_cover_hold_situation = {
+	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]]];
+
+	private _cmd = currentCommand _unit;
+	private _engineAttack = [_unit] call bcombat_fnc_in_engine_attack;
+	private _ownsStop = _cmd == "STOP" || { _engineAttack };
+	private _speed = vectorMagnitude (velocity _unit);
+	private _stationary = _speed < 0.5;
+	private _hold = [_unit] call bcombat_fnc_cover_hold;
+	private _holdThreat = _hold param [6, objNull];
+	private _assigned = assignedTarget _unit;
+	private _attackTarget = getAttackTarget _unit;
+
+	// Engagement focus: prefer live hostile attack/nearest target, else the threat that motivated cover.
+	private _focus = [_unit, _enemy] call bcombat_fnc_initiative_target;
+	if (isNull _focus && { !isNull _holdThreat }) then {
+		_focus = [_unit, _holdThreat] call bcombat_fnc_initiative_target;
+	};
+	private _rawFocus = if (isNull _focus) then { [] } else { _unit targetKnowledge _focus };
+	private _sightFix = if (_rawFocus isEqualTo []) then { [] } else { [_unit, _rawFocus, time] call bcombat_fnc_sight_fix };
+	([_rawFocus, time] call {
+		params ["_r", "_now"];
+		if (_r isEqualTo []) exitWith { [false, -1, 1000, []] };
+		[_r, _now] call bcombat_fnc_knowledge_from_raw
+	}) params ["_focusKnown", "_focusAge", "_focusErr", "_focusRawASL"];
+	private _hasFocusAnchor = false;
+	private _focusASL = [];
+	if (_focusKnown) then {
+		([_unit, [_focusKnown, _focusAge, _focusErr, _focusRawASL]] call bcombat_fnc_anchor_from_knowledge) params ["_ok", "_pt"];
+		_hasFocusAnchor = _ok;
+		_focusASL = _pt;
+	};
+
+	// Screening threat: threat motivating cover protection (kept distinct from engagement focus).
+	private _screenThreat = objNull;
+	private _screenASL = [];
+	if (!isNull _holdThreat && { alive _holdThreat } && { [_unit, _holdThreat] call bcombat_fnc_is_enemy }) then {
+		private _ha = [_unit, _holdThreat] call bcombat_fnc_get_threat_anchor;
+		if (_ha select 0) then {
+			_screenThreat = _holdThreat;
+			_screenASL = _ha select 1;
+		};
+	};
+	if (_screenASL isEqualTo []) then {
+		private _ret = _unit getVariable ["bcombat_suppression_threat", []];
+		if (count _ret >= 2 && { time - (_ret select 1) <= 15 }) then {
+			private _re = _ret select 0;
+			if (!isNull _re && { alive _re } && { [_unit, _re] call bcombat_fnc_is_enemy }) then {
+				private _ra = [_unit, _re] call bcombat_fnc_get_threat_anchor;
+				if (_ra select 0) then {
+					_screenThreat = _re;
+					_screenASL = _ra select 1;
+				};
+			};
+		};
+	};
+	if (_screenASL isEqualTo [] && { !isNull _enemy } && { alive _enemy } && { [_unit, _enemy] call bcombat_fnc_is_enemy }) then {
+		private _ea = [_unit, _enemy] call bcombat_fnc_get_threat_anchor;
+		if (_ea select 0) then {
+			_screenThreat = _enemy;
+			_screenASL = _ea select 1;
+		};
+	};
+	if (_screenASL isEqualTo [] && { _hasFocusAnchor }) then {
+		_screenThreat = _focus;
+		_screenASL = _focusASL;
+	};
+	if (_screenASL isEqualTo []) then {
+		private _meta = _unit getVariable ["bcombat_cover_meta", []];
+		if (
+			count _meta >= 6
+			&& { time - (_meta select 5) <= 20 }
+			&& { (getPosASL _unit) distance2D (_meta select 0) <= 2.5 }
+			&& { (_meta select 4) isNotEqualTo [] }
+		) then {
+			_screenASL = _meta select 4;
+		};
+	};
+
+	private _baseASL = getPosASL _unit;
+	private _curStance = [_unit] call bcombat_fnc_stance_get;
+	private _lowScreen = false;
+	private _lowHit = -1;
+	private _midScreen = false;
+	private _fullScreen = false;
+	private _screenCount = 0;
+	if (_screenASL isNotEqualTo []) then {
+		([_baseASL, 0.60, _screenASL, _unit, _screenThreat] call bcombat_fnc_close_cover_probe) params ["_ls", "", "_lh"];
+		_lowScreen = _ls;
+		_lowHit = _lh;
+		_midScreen = [_screenASL, _baseASL vectorAdd [0, 0, 1.00], _unit, _screenThreat] call bcombat_fnc_is_hard_occluded;
+		_fullScreen = [_screenASL, _baseASL vectorAdd [0, 0, 1.35], _unit, _screenThreat] call bcombat_fnc_is_hard_occluded;
+		private _hits = [_unit, _screenThreat, _screenASL] call bcombat_fnc_torso_screen_hits;
+		_screenCount = { _x > 0 && { _x <= bcombat_cover_opening_range } } count _hits;
+	};
+
+	private _curMuzzleClear = false;
+	private _curView = 0;
+	private _curOpen = false;
+	private _dist = -1;
+	private _riseStance = "";
+	private _laneBlocked = false;
+	private _riseLaneBlocked = false;
+	if (_hasFocusAnchor) then {
+		_dist = _baseASL distance2D _focusASL;
+		(bcombat_stance_heights get _curStance) params ["_curMuzzleZ"];
+		_curMuzzleClear = [_unit, _focusASL, _curMuzzleZ, _focus, 2.5] call bcombat_fnc_muzzle_probe_clear;
+		_curView = [_unit, "VIEW", _focus] checkVisibility [eyePos _unit, _focusASL];
+		_curOpen = _curMuzzleClear && { _curView > bcombat_visibility_threshold };
+
+		if (_curOpen) then {
+			private _blockers = [_unit, 50, [group _unit] call bcombat_fnc_cover_blacklist_purge] call bcombat_fnc_cover_lane_blockers;
+			_laneBlocked = [_baseASL, _focusASL, _blockers] call bcombat_fnc_cover_lane_blocked;
+		} else {
+			private _higher = ([_unit] call bcombat_fnc_permitted_fire_stances) select { _x != _curStance };
+			{
+				(bcombat_stance_heights get _x) params ["_candMuzzleZ", "_candEyeZ"];
+				if (
+					[_unit, _focusASL, _candMuzzleZ, _focus, 2.5] call bcombat_fnc_muzzle_probe_clear
+					&& { ([_unit, "VIEW", _focus] checkVisibility [_baseASL vectorAdd [0, 0, _candEyeZ], _focusASL]) > bcombat_visibility_threshold }
+				) exitWith { _riseStance = _x; };
+			} forEach _higher;
+			if (_riseStance != "") then {
+				private _blockers = [_unit, 50, [group _unit] call bcombat_fnc_cover_blacklist_purge] call bcombat_fnc_cover_lane_blockers;
+				_riseLaneBlocked = [_baseASL, _focusASL, _blockers] call bcombat_fnc_cover_lane_blocked;
+			};
+		};
+	};
+
+	private _insp = [_unit, "inspected", []] call bcombat_fnc_cover_field;
+	private _alreadyInspected = false;
+	if (count _insp >= 3 && { _hasFocusAnchor } && { !isNull _focus }) then {
+		_insp params ["_inspEnemy", "_inspASL", "_inspAt"];
+		private _lastSeen = _rawFocus param [2, -1];
+		private _lastEnd = _rawFocus param [3, -1];
+		_alreadyInspected = _inspEnemy == _focus
+			&& { (_focusASL distance2D _inspASL) <= 2.5 }
+			&& { _lastSeen <= _inspAt }
+			&& { _lastEnd <= _inspAt };
+	};
+
+	private _weapon = currentWeapon _unit;
+	private _reloading = _weapon == "" || { (_unit ammo _weapon) <= 0 } || { ((weaponState _unit) param [6, 0]) > 0 };
+	private _woundLocked = (_unit getVariable ["bcombat_suppression_stance_priority", 0]) >= ([11] call bcombat_fnc_suppression_event_priority)
+		&& { time < (_unit getVariable ["bcombat_suppression_stance_wait", 0]) };
+
+	createHashMapFromArray [
+		["cmd", _cmd],
+		["engineAttack", _engineAttack],
+		["ownsStop", _ownsStop],
+		["speed", _speed],
+		["stationary", _stationary],
+		["assigned", _assigned],
+		["attackTarget", _attackTarget],
+		["holdThreat", _holdThreat],
+		["focus", _focus],
+		["rawFocus", _rawFocus],
+		["sightFix", _sightFix],
+		["focusKnown", _focusKnown],
+		["focusAge", _focusAge],
+		["focusErr", _focusErr],
+		["hasFocusAnchor", _hasFocusAnchor],
+		["focusASL", _focusASL],
+		["dist", _dist],
+		["screenThreat", _screenThreat],
+		["screenASL", _screenASL],
+		["baseASL", _baseASL],
+		["curStance", _curStance],
+		["lowScreen", _lowScreen],
+		["lowHit", _lowHit],
+		["midScreen", _midScreen],
+		["fullScreen", _fullScreen],
+		["screenCount", _screenCount],
+		["curMuzzleClear", _curMuzzleClear],
+		["curView", _curView],
+		["curOpen", _curOpen],
+		["laneBlocked", _laneBlocked],
+		["riseStance", _riseStance],
+		["riseLaneBlocked", _riseLaneBlocked],
+		["alreadyInspected", _alreadyInspected],
+		["suppression", _unit getVariable ["bcombat_suppression_level", 0]],
+		["sinceIncoming", time - (_unit getVariable ["bcombat_suppression_time", -1e6])],
+		["sinceFire", time - (_unit getVariable ["bcombat_fire_time", -1e6])],
+		["sinceTask", time - (_unit getVariable ["bcombat_task_end_time", -1e6])],
+		["bold", [_unit] call bcombat_fnc_initiative_disposition],
+		["alert", [_unit] call bcombat_fnc_alertness],
+		["reloading", _reloading],
+		["woundLocked", _woundLocked]
+	]
+};
+
 // The first of _stances from which a soldier standing at _posASL could fire at _threatASL: its muzzle clears a
 // hard-cover probe toward the threat (_probeDist m, or the whole line when negative) and its eye sees it. "" when
 // none can. _threatASL is a perceived position.

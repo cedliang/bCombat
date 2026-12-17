@@ -29,6 +29,8 @@
 //                         epoch has moved on
 //            "heldPolicy" release rules of a prior hold while its replacement is still pending
 //            "retained"   the reason last logged for keeping the claim (see "retained" below)
+//            "inspected"  [enemy, anchorASL, inspectedAt] recorded when an observation peek over cover found
+//                         no visual reacquisition at that perceived anchor; cleared on hold release or new claim
 //   "peek"   a local initiative step, with its script handle until the first cleanup.
 //            A surviving leader plan can be identified at cover claim. No movement reservation.
 //   "scout"  a hearing scout, which holds the soldier's movement by time alone:
@@ -127,6 +129,7 @@ bcombat_fnc_owner_release = {
 			_unit setVariable ["bcombat_search_move", nil];
 		};
 		_cover deleteAt "retained";
+		_cover deleteAt "inspected";
 		// A new cover request still on its way keeps its own trigger.
 		if !("movingTo" in _cover) then {
 			_cover deleteAt "trigger";
@@ -651,6 +654,17 @@ bcombat_fnc_cover_field = {
 	(_record get "cover") getOrDefault [_field, _default]
 };
 
+// Records that an observation rise from the active cover hold inspected _anchorASL for _enemy at _at
+// without visually reacquiring it. Ignored when _unit does not hold the "move" claim.
+bcombat_fnc_cover_note_inspected = {
+	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]], ["_anchorASL", [], [[]]], ["_at", time, [0]]];
+
+	if (isNull _unit || { _anchorASL isEqualTo [] } || { !([_unit, "move"] call bcombat_fnc_owner_holds) }) exitWith {};
+	private _record = _unit getVariable "bcombat_owner";
+	if (isNil "_record") exitWith {};
+	(_record get "cover") set ["inspected", [_enemy, +_anchorASL, _at]];
+};
+
 // True while the soldier is on its way to cover (from task_set until the move task's cleanup).
 bcombat_fnc_cover_moving = {
 	params ["_unit"];
@@ -756,8 +770,9 @@ bcombat_fnc_cover_claim_move = {
 	if (_sharedRoute) then { _cover set ["routeGroup", group _unit]; };
 	if (_priorMove isEqualTo []) then { _cover deleteAt "routeGroup"; };
 	_cover set ["hold", [_anchor, _destination, _priorMove]];
-	// A new hold logs its retained reasons afresh.
+	// A new hold logs its retained reasons and inspected anchors afresh.
 	_cover deleteAt "retained";
+	_cover deleteAt "inspected";
 };
 
 bcombat_fnc_cover_issue_move = {

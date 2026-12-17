@@ -222,9 +222,13 @@ bcombat_fnc_maintenance_tick = {
 			};
 
 			private _releasedNow = _searchReleased;
+			private _deferredThreatLost = false;
 			if ([_unit, "move"] call bcombat_fnc_owner_holds) then {
 				if !([_unit] call bcombat_fnc_has_task) then {
-					[_unit] call bcombat_fnc_task_rejoin;
+					_deferredThreatLost = behaviour _unit == "COMBAT"
+						&& { !([_unit] call bcombat_fnc_is_player_led) }
+						&& { bcombat_allow_initiative };
+					[_unit, _deferredThreatLost] call bcombat_fnc_task_rejoin;
 					_releasedNow = !([_unit, "move"] call bcombat_fnc_owner_holds);
 				};
 			};
@@ -253,6 +257,9 @@ bcombat_fnc_maintenance_tick = {
 				[_unit, _enemy, _holdingCover] call bcombat_fnc_halt_try;
 				if (bcombat_allow_contact_cover && { !_releasedNow } && { ([_unit, _enemy] call bcombat_fnc_contact_try) == "move" }) then { continue };
 				[_unit, _enemy, _holdingCover] call bcombat_fnc_initiative_try;
+				if (_deferredThreatLost && { [_unit, "move"] call bcombat_fnc_owner_holds } && { !([_unit] call bcombat_fnc_has_task) }) then {
+					[_unit, false] call bcombat_fnc_task_rejoin;
+				};
 			};
 		};
 	} forEach (allUnits select { local _x });
