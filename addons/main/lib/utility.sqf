@@ -60,7 +60,7 @@ bcombat_fnc_halt_choice = {
 // The highest wins; continue wins a tie. Every input is the soldier's own: its knowledge, the perceived threat
 // anchor and its own body. Never the enemy's actual position.
 bcombat_hold_patience = [15, 20];
-bcombat_hold_look = [35, 60];
+bcombat_hold_look_value = [35, 60];
 bcombat_hold_burst_value = 10;
 bcombat_hold_bold_value = 15;
 bcombat_hold_exposure_cost = [4, 0.4];
@@ -146,7 +146,7 @@ bcombat_fnc_hold_choice = {
 		(_unit getVariable ["bcombat_hold_look", []]) params [["_at", -1e6], ["_where", []], ["_evidence", -1]];
 		private _again = _where isNotEqualTo [] && { time - _at < (bcombat_hold_looked select 1) }
 			&& { (_where distance2D (_s get "point")) < (bcombat_hold_looked select 2) } && { (_s get "evidence") <= _evidence };
-		private _rise = (bcombat_hold_look select 0) * (0 max (1 - (_s get "age") / (bcombat_hold_look select 1)))
+		private _rise = (bcombat_hold_look_value select 0) * (0 max (1 - (_s get "age") / (bcombat_hold_look_value select 1)))
 			+ ([0, bcombat_hold_burst_value] select (_s get "burst"))
 			+ bcombat_hold_bold_value * _bold
 			- (0 max ((_s get "screen") - (_s get "riseScreen"))) * ((bcombat_hold_exposure_cost select 0) + (bcombat_hold_exposure_cost select 1) * _level)
