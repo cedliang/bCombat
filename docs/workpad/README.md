@@ -8,7 +8,11 @@
 
 **CEH is the development default, merged in `787a100`.** [Production code and checks](../plans/cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves) at `912483d` build on `635c1f3` and retain the first-issue cooldown correction. Use editable group waypoints for squad movement. [The public guide](../../readme.md#for-mission-makers-and-server-admins) describes the same-point limitation, including new orders. No selector ships. [Recovery](cover_policy.md#revisiting-recovery) stays on its own pinned branch as a fallback for a demonstrated mission need.
 
-**Next comparison.** Test ordinary [Halt versus staying](../decision_roadmap.md#p4a) on this baseline, starting at a productive opening and an exposed control. Apply the [participation measures](cover_participation.md#sequencing). Keep movement ownership, landing selection and posture fixed. The [earlier prototype review](prototypes.md) covers branches as of `e98f9f6`. Preserve the original research builds for replay.
+**Next comparison.** Test ordinary [Halt versus staying](../decision_roadmap.md#p4a) on CEH at a productive opening, a blind position and an exposed start. Keep movement ownership, landing selection and posture fixed. Use the [participation evidence](cover_participation.md#sequencing) to locate the first loss in ordinary encounters too.
+
+**Next investigation.** Test [using an existing hold](../decision_roadmap.md#p5a) before widening the search. A separate fixture can compare the ordinary rise with a high kneel through interruption and release in parallel. Bring landing selection forward if the soldier consistently stops blind and a different reachable position works. Keep voluntary Contact Cover opt-in. Neither experiment is committed to v1.27.
+
+**Branches.** The [inventory at `a255c9a`](prototypes.md#branch-disposition) found no outstanding integration. Keep the original research builds for replay. The local-only policy variants are also in the original evidence bundle.
 
 **No change to YELLOW.** The maintainer is comfortable with the observed native ATTACK behaviour. Reopen for actual formation or mission failures. See [the control](cover_launch.md#native-attack-in-yellow).
 

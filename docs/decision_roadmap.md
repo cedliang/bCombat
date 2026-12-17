@@ -2,7 +2,7 @@
 
 **Active roadmap · 17 December 2026 · [v1.26](../changelog.txt) released at `9ad144b` · [CEH](#cover-launch) selected for v1.27, unreleased**
 
-**Next, [compare staying with ordinary Halt](#p4a) on the new movement baseline.** Recheck the productive opening and exposed start with [participation measures](#participation-from-cover). Keep the [player-led Halt setting](workpad/settings_1_26.md) as a separate compatibility check before release.
+**Next, [preserve a useful position](#p4a), then [use an existing hold](#p5a).** On the CEH baseline, find where soldiers lose the chance to participate from shelter. Move [landing selection](#reachable-cover) up if the loss is already present on arrival and a different stop would help. These are development priorities. Keep the [player-led Halt setting](workpad/settings_1_26.md) and [release checks](../tools/AGENTS.md#manual-release-matrix) separate from new gameplay.
 
 The maintainer approved v1.26 in play. Preserve its prompt reactions. Under pressure a soldier may reasonably slow down to reach shelter, observe and act. Check what the delay bought, what happened when the contact changed and whether the soldier resumed the right order.
 
@@ -13,10 +13,11 @@ The maintainer approved v1.26 in play. Preserve its prompt reactions. Under pres
 | [Cover launch](#cover-launch) | Can the soldier start the move and return to the right order? | CEH playtested and accepted · default for v1.27 |
 | [Participation from cover](#participation-from-cover) | Can the soldier stay involved from shelter? | Study complete · apply to live comparisons |
 | [P3](#p3) | Would revisiting a second contact in the same queue call help? | Closed on current evidence · no selector |
-| [P4a](#p4a) | Is a second move at a halt worthwhile? | Next comparison · preserve useful positions |
-| [Reachable cover](#reachable-cover) | Can a better landing improve participation? | J experimental · check useful activity before adoption |
-| [P4b](#p4b) | Does relocation displace useful activity here? | Conditional on remaining conflicts |
-| [P5](#p5) | Which position and posture work together? | Fine posture feasible · exit and interruption open |
+| [P4a](#p4a) | Is a second move at a halt worthwhile? | Next · preserve useful positions and still move from exposure |
+| [P5a](#p5a) | Can a soldier use an opening from an existing hold in time? | Next investigation · ordinary rise, high kneel and clean exit |
+| [Reachable cover](#reachable-cover) | Would a different landing have helped? | Conditional on losses at the stop · keep J experimental |
+| [P4b](#p4b) | Does Halt still preempt useful initiative? | Conditional on remaining conflicts after P4a |
+| [P5b](#p5b) | Is a new voluntary detour worth taking on contact? | Deferred · Contact Cover remains opt-in |
 
 Use the [project charter](../AGENTS.md#1-charter-what-bcombat-is-and-is-not) and [planning workflow](AGENTS.md). Read the decision model, then the relevant item and its code. The [checkpoint archive](checkpoint_roadmap_2026_12.md) is available for specific prior experiments. This document is sufficient to start planning without reading it.
 
@@ -112,7 +113,9 @@ The [first-contact confirmation](research/cover_freeze.md#confirmation-on-the-pl
 
 **Measure this before adding more destinations.** Over the same encounter window, count time with actual protection and fresh personal observation together, useful responses from shelter, exposed pauses and the longest gap in participation. Keep brief looks and returns visible. Include every assigned soldier, even those who never arrive. A soldier losing sight behind a wall is still in the comparison. Independently mark when the opponent moves, stops applying pressure or leaves the fight. Check whether waiting made sense and how quickly the soldier adapts. Observer knowledge stays out of the decision.
 
-The [same-wall study](research/cover_participation.md#decision-for-the-coordinator) found that nearby stops could differ sharply in what the soldier could see and do. Even an already useful position can be lost before landing quality matters. Apply these measures to the [Halt comparison](#p4a) before widening the search. Keep posture changes separate.
+In the [Town B comparison](workpad/cover_policy.md#separating-shelter-from-the-later-turn), 115 of 384 soldiers on the previous build and 141 of 384 on the CEH prototype both gained shelter and obeyed the later order. Adding a requirement to fire again before withdrawal left 23 on each. This does not establish whether they had a useful view or a reason to act.
+
+**Locate the first loss.** With the [Halt comparison](#p4a), follow a small sample of ordinary CEH encounters from the last useful observation through release. Separate leaving a working position, stopping somewhere blind, losing the view during a hold and seeing an opening but failing to use it. Compare the selected point with the actual stop. Include soldiers who never needed another action, never reached shelter or had no permission to respond. Keep uncertain cases visible. Use the [existing observer](research/cover_participation.md#what-counts-as-participation) and the same window for all arms.
 
 ### P3
 
@@ -122,7 +125,9 @@ Keep the current handler. Reopen if representative play repeatedly shows a free 
 
 ### Reachable cover
 
-**Keep J as the first selector comparison.** The [participation recount](research/cover_participation.md#what-the-independent-investigation-changes) found little additional simultaneous view in the small current sample. This [bounded experiment](research/reachable_cover.md#engineering-recommendation) tries three landing depths at the end of one object, reprices the approach conditionally and checks room across the end once. Keep the original offer as fallback. Leave Stay, Continue, Press and smoke in the common comparison. Preserve the executor's independent route check and native fallback. In the [formation tests](research/reachable_cover.md#where-the-smaller-change-does-affect-live-play), soldiers still reached a hold in 13 of 22 cases where the executor declined the full initial hop.
+**Reopen for a recurring landing problem.** If soldiers arrive blind, try the [other position on the same object](research/cover_participation.md#which-alternatives-survive) through a real approach. If stopping variation erases the advantage, changing the ranking alone will do little. If the approach itself is obstructed, J is the first selector comparison. The [participation recount](workpad/cover_participation.md#what-to-carry-forward-from-gemini) found little additional simultaneous view in the small current sample.
+
+[J](research/reachable_cover.md#engineering-recommendation) tries three landing depths at the end of one object, reprices the approach conditionally and checks room across the end once. Keep the original offer as fallback. Leave Stay, Continue, Press and smoke in the common comparison. Preserve the executor's independent route check and native fallback. In the [formation tests](research/reachable_cover.md#where-the-smaller-change-does-affect-live-play), soldiers still reached a hold in 13 of 22 cases where the executor declined the full initial hop.
 
 In [deliberately challenging layouts](research/reachable_cover.md#does-the-end-check-pay-for-itself) J delivered 119/152 sustained screens against 23/152 on v1.26. The Altis street panel compared J with a more expensive alternative and found no added winners. The favourable wall encounters reduced exposure and progress together. Compare the current selector directly with J on ordinary routes with both freestanding and continuous walls. Distinguish improving a planned detour from inducing a new one. Require [useful shelter](#participation-from-cover), later obedience, tolerable spacing and measured cost before a gameplay proposal. [Rebase explicitly](research/probes/reachable_cover/README.md) and preserve the original pins.
 
@@ -138,7 +143,9 @@ In [deliberately challenging layouts](research/reachable_cover.md#does-the-end-c
 
 **Separate compatibility issue before release.** The only scheduled call to `halt_try` sits inside the [AI-led maintenance guard](../addons/main/lib/maintenance.sqf). The [test](../tools/test_harness/bcombat_test.VR/tests/test_halt_player_squad.sqf) substitutes a helper and calls Halt directly. Maintenance reads the actual leader. Exercise the full sweep with a real player leader, option off and on, movement and new orders. Restore only the promised opt-in behaviour if safe, or correct the option and documentation. Keep other AI-led actions out of player groups.
 
-Start with ordinary [Halt Cover](../addons/main/lib/halt.sqf). Give the current position credit for effective shelter against the perceived threat, including screening beyond the close-cover probe. Compare the additional benefit of each eligible destination with travel time, exposure and displacement from the slot. Leave the shared arrival and proximity checks unchanged. Repeat both wall depths, the exposed control and both leader departures. Preserve useful moves and measure actual member progress after release.
+Start with ordinary [Halt Cover](../addons/main/lib/halt.sqf) at a free halt. Reproduce the working opening, an equally sheltered but blind position and the exposed start. Against stock Halt, test one comparison of eligible destinations and staying here, including travel exposure and displacement from the slot. Staying issues no command. Test whether recent personal use of the opening adds anything to perceived directional protection and the usual estimate of a usable view. Keep a move eligible when the soldier is protected but the opening is gone. Check the extra protection gained by leaving, including the shoulders, and the cost of the trip.
+
+Keep the shared proximity and arrival checks, search cost, reactive decisions and existing holds unchanged. Repeat both wall depths and leader departures. Look for more protected participation under opposition, retained gains from exposure and physical rejoin. Stop if the problem fails to recur or the only gain is fewer moves.
 
 #### P4b
 
@@ -154,7 +161,19 @@ Start with `test_halt_cover`, `test_halt_player_squad`, `test_initiative`, `test
 
 **Which position and posture work together**
 
-**Test the exit from an adjusted pose.** A [high kneel](research/cover_participation.md#can-the-existing-task-use-the-high-kneel) restored sight, but useful responses could arrive after the task ended. Compare continuing, ordinary peeking and conditional restoration by the existing owner across [task boundaries](workpad/cover_participation.md#when-to-end-the-pose). Check replacement orders and adjusted gait. Lateral adjustment can move the soldier and requires movement permission. Keep the broader voluntary Contact Cover change separate.
+#### P5a
+
+**Use an existing hold while the opportunity lasts.** In the [timing comparison](workpad/cover_participation.md#when-to-end-the-pose) at one barrier, ordinary rising produced 25/32 responders within eight seconds. Retaining a high kneel across task completion produced none by then and 14/32 later with more of the torso screened. Extending the task itself restored sight for 27/32 and yielded no linked responses. Eight seconds was a reporting point. Avoid a fixed timer.
+
+Keep the stock behaviour as a control. The [current peek](../addons/main/lib/task.sqf) obtains a perceived anchor but also checks visibility to `aimPos`. Test both postures with the same permitted evidence when the contact [moves unseen](research/cover_participation.md#can-the-existing-task-use-the-high-kneel). Separate the value of the pose from the effect of changing what the soldier knows.
+
+Compare continuing, the [ordinary rise](research/cover_participation.md#vertical-initiative) and a high kneel on short and sustained openings after real arrivals. Match the actual stops and starting poses where possible. Retain all assignments in the main result. Time the opportunity, actual pose, fresh observation, response and return separately. Check whether the next task can use the pose and whether the existing owner can safely restore it at an eligible transition. Test a changed bearing, a mission stance, interruption, locality transfer and movement on a replacement order. A useful pose must justify any delay and leave no unwanted gait. Preserve ordinary peeking if it wins.
+
+The isolated exit test can run alongside P4a. Use the existing cover owner across task changes. Avoid an independent peek loop. A lateral adjustment can displace the soldier and needs movement permission. Leave [timed steps](research/cover_participation.md#the-animated-step-after-an-actual-approach) aside.
+
+#### P5b
+
+**Choose a new position and posture on contact.** Revisit when actual holds show which postures can be used and relinquished reliably, and a moving soldier repeatedly misses a useful opportunity under the current policy.
 
 A low wall can be excellent cover for a crouched soldier and almost useless for a standing one. The Contact Cover pilot requires protection in the current pose and checks again on arrival. The original pilot often counted a hold that gave little actual protection. The stricter version can miss useful opportunities. Results at raised cover have varied and forward progress can suffer.
 
@@ -211,7 +230,7 @@ Each row states what would make the question worth reopening. The older proposal
 Bring these back with the indicated evidence when a choice is due.
 
 - Should bCombat decline non-smoke throws against unseen contacts even if that removes the current default behaviour? [P2 reproduced a hidden-position dependency](plans/perceived_evidence.md#adversarial-review-and-bounded-exceptions) at admission with a fixed perceived point. Keep that decision separate from contact ranking. Report legitimate cases lost if disabled and retain all physical and friendly safety checks.
-- Should Contact Cover ever default on for AI-led formations? Bring the P5 comparisons, including progress lost and actual protection in towns.
+- Should Contact Cover ever default on for AI-led formations? Bring the [P5b comparisons](#p5b), including progress lost and actual protection in towns.
 - Should distribution include optional PBOs for the danger FSM or global formation settings? Bring demonstrated compatibility benefits, installation costs and the behavioural effect on otherwise untouched AI.
 - Should the continuous line-of-fire watcher remain experimental or be retired? Bring crossing-scene results and the cost of intervention alongside playtest observations.
 
