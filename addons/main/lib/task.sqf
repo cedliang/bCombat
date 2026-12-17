@@ -1378,17 +1378,20 @@ bcombat_fnc_task_throw_cleanup = {
 
 bcombat_fnc_task_fire = {
 	params ["_unit", "_task", "_priority", "_args"];
-	_args params [["_enemy", objNull], ["_mode", 1]];
+	_args params [["_enemy", objNull], ["_mode", 1], ["_opening", [], [[]]]];
+	private _state = _unit getVariable "bcombat_fire_state";
+	// A refresh can replace the original focus before the script starts.
+	if (_opening isNotEqualTo [] && { !isNil "_state" }) then { _enemy = _state get "enemy"; };
 
 	if (
 		!([_unit] call bcombat_fnc_is_ai_unit)
 		|| { isNull _enemy }
 		|| { _unit == _enemy }
 	) exitWith {
-		[_unit, _thisScript, false] call bcombat_fnc_task_self_clear;
+		// Even before its first command, a look has a live plan. A stale
+		// plan would let maintenance review a hold during an unrelated task.
+		[_unit, _thisScript, _opening isNotEqualTo []] call bcombat_fnc_task_self_clear;
 	};
-
-	private _state = _unit getVariable "bcombat_fire_state";
 
 	if ("opening" in _state && { !([_unit, _state] call bcombat_fnc_opening_intact) }) exitWith {
 		[_unit, _thisScript] call bcombat_fnc_task_self_clear;
