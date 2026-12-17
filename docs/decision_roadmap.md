@@ -196,6 +196,7 @@ Start with `test_halt_cover`, `test_halt_player_squad`, `test_initiative`, `test
 **Which position and posture work together**
 
 #### P5a
+[Implementation and verification](plans/fighting_from_cover.md) · In progress on the candidate branch.
 
 **[Use the existing hold while the opportunity lasts](plans/using_cover.md#from-arrival-to-the-next-opening).** In the [timing comparison](workpad/cover_participation.md#when-to-end-the-pose) at one barrier, ordinary rising produced 25/32 responders within eight seconds. Retaining a high kneel across task completion produced none by then and 14/32 later with more of the torso screened. Extending the task itself restored sight for 27/32 and yielded no linked responses. Eight seconds was a reporting point. Avoid a fixed timer.
 
