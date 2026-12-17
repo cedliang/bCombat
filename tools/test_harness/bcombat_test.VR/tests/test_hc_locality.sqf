@@ -231,6 +231,36 @@ if (_retOrigSkill isEqualType [] && { count _retOrigSkill == count _origSkill })
 sleep 0.25;
 [getForcedSpeed _unit, -1, "speed restoration should survive engine updates after locality returns"] call BCT_assertEqual;
 
+// A real search may outlast its reservation. Neither the first hand-off
+// nor the return may transfer (or resurrect) authority over that Move.
+private _searcher = [west,[1900,1500,0]] call BCT_spawnUnit;
+private _searchGroup = group _searcher;
+_searchGroup setCombatMode "YELLOW";
+_searchGroup enableAttack false;
+private _sound = [east,[1900,6100,0]] call BCT_spawnUnit;
+_sound disableAI "ALL";
+[[_searcher,8] call BCT_waitUnitInit,"local scout ready"] call BCT_assertTrue;
+[_searcher,[1900,1650,0],0,_sound] call bcombat_fnc_investigate;
+[!isNil { _searcher getVariable "bcombat_search_move" },"live scout before transfer"] call BCT_assertTrue;
+[_searchGroup setGroupOwner _hcOwner,"transfer scout to HC"] call BCT_assertTrue;
+[[{ !local _searcher && { owner _searcher == _hcOwner } },10] call BCT_waitUntil,"HC owns scout"] call BCT_assertTrue;
+[isNil { _searcher getVariable "bcombat_search_move" },"server forgets scout order"] call BCT_assertTrue;
+[[{ isNil { _searchGroup getVariable "bcombat_search_watch" } },5] call BCT_waitUntil,"server drops group search watches"] call BCT_assertTrue;
+BCT_hcSearchClean = nil;
+[[_searcher], {
+	params ["_u"];
+	BCT_hcSearchClean = local _u && { isNil { _u getVariable "bcombat_search_move" } };
+	publicVariableServer "BCT_hcSearchClean";
+}] remoteExec ["call",_hcOwner];
+[[{ !isNil "BCT_hcSearchClean" },8] call BCT_waitUntil,"HC checked the search"] call BCT_assertTrue;
+[missionNamespace getVariable ["BCT_hcSearchClean",false],"HC inherits no search origin"] call BCT_assertTrue;
+BCT_hcSearchClean = nil;
+[_searchGroup setGroupOwner 2,"return scout to server"] call BCT_assertTrue;
+[[{ local _searcher && { _searcher getVariable ["bcombat_init_done",false] } },10] call BCT_waitUntil,
+	"scout returned to server"] call BCT_assertTrue;
+[isNil { _searcher getVariable "bcombat_search_move" },"old search cannot resume on reacquisition"] call BCT_assertTrue;
+[[_searcher,_sound]] call BCT_cleanup;
+
 // LOF HC locality contract:
 // Transferring a unit to HC1 while LOF-inhibited must clear old-owner state, never leak a permanent
 // FIREWEAPON lock onto HC1, and HC1 must still detect a Server-owned (remote) friendly blocker.

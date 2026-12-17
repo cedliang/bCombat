@@ -1,0 +1,81 @@
+{
+  "files": {
+    "plan.json": "0edb992b7124d65ea6b563520b31439f957ce0f1979a6e3041b2795047afd79b",
+    "report.md": "91fcbdc2f18ec83c55e3b379e0519d02c903feae7e4f5c5148b27215818b5842",
+    "rows.csv": "8868ba4c698c1c1e9214b37bc863301b23dce81a3909666c407f9cc8516f50f8"
+  },
+  "metadata": {
+    "builds": {
+      "base": {
+        "mod_sha256": "53353b115931815b62d7679452e21937d38f3279ded00b10da1938d87b7dfcda",
+        "mode": "cached",
+        "pbo_sha256": "25a651b3628ff93a8e9a84340a308f9836286425d7a158ffc052ea0b18edd42c",
+        "revision": "c9f0af4407dc9c2b3d929cb0a166561452c2ca05"
+      },
+      "head": {
+        "mod_sha256": "53353b115931815b62d7679452e21937d38f3279ded00b10da1938d87b7dfcda",
+        "mode": "cached",
+        "pbo_sha256": "25a651b3628ff93a8e9a84340a308f9836286425d7a158ffc052ea0b18edd42c",
+        "revision": "c9f0af4407dc9c2b3d929cb0a166561452c2ca05"
+      }
+    },
+    "checkout": {
+      "dirty": false,
+      "revision": "8d1159899fcad42587bb774d337c2f4cb260ede0"
+    },
+    "environment": {
+      "arma": [
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089"
+      ],
+      "cba": [
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124"
+      ],
+      "hemtt": "1.22.0",
+      "python": "3.14.10"
+    },
+    "mission_sha256": "018312ef85e692bb8d2b18c8f9f24981c99043e3b7636237813d3ea6f293148b",
+    "options": {
+      "jobs": 4,
+      "no_build": false,
+      "repeat": 2,
+      "timeout": null,
+      "workers": 4
+    },
+    "scenarios": {
+      "bench_search_return/concealment": {
+        "seconds": 43,
+        "trials": 6
+      },
+      "bench_search_return/investigation": {
+        "seconds": 39,
+        "trials": 9
+      },
+      "bench_search_return/pursuit": {
+        "seconds": 39,
+        "trials": 9
+      },
+      "bench_search_return/pursuit_member": {
+        "seconds": 39,
+        "trials": 9
+      },
+      "bench_search_return/scout_member": {
+        "seconds": 39,
+        "trials": 9
+      }
+    },
+    "server_cfg_sha256": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+    "table_sum": "neumaier-v1",
+    "worker_pbos": [
+      "ed9580680886b8f462e45e333f0436c3cd3cff5d020d6904ea04ab063f6836a9",
+      "ed9580680886b8f462e45e333f0436c3cd3cff5d020d6904ea04ab063f6836a9"
+    ]
+  },
+  "run_id": "ab1-f3c70b7c2e6f",
+  "version": 1
+}

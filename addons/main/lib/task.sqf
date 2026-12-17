@@ -1069,6 +1069,14 @@ bcombat_fnc_task_rejoin = {
 	// target dies the soldier drops straight back into STOP, while doFollow clears the buried STOP without breaking
 	// ATTACK). Treat ATTACK as still carrying bCombat's STOP so the claim is never abandoned before doFollow runs.
 	private _hasBuriedStop = currentCommand _unit in ["STOP", "ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"];
+	private _origin = _unit getVariable "bcombat_search_move";
+	if (!isNil "_origin" && { currentCommand _unit != "STOP"
+		|| { !([_unit] call bcombat_fnc_cover_owns_stop) }
+		|| { ([_unit, "search", -1] call bcombat_fnc_cover_field) != (_origin get "generation") }
+		|| { !([_unit, _origin] call bcombat_fnc_search_local) } }) then {
+		_unit setVariable ["bcombat_search_move", nil];
+		_origin = nil;
+	};
 	// The hold stands while every condition below is false. The first one that is true names the release in
 	// the decision log.
 	private _releaseWhy = switch (true) do {
@@ -1125,11 +1133,18 @@ bcombat_fnc_task_rejoin = {
 		// fallback. Never send this soldier back to the old group's point.
 		private _route = [_unit, "routeGroup", false] call bcombat_fnc_cover_field;
 		private _shared = _route isEqualType grpNull;
-		if (_shared || { _hasAnchor } || { _priorMove isEqualTo [] && { _hasBuriedStop } }) then {
-			if (_shared && { _route == group _unit } && { !([_unit] call bcombat_fnc_is_player_led) }) then {
-				_follow = _unit;
+		if (!isNil "_origin" && { !([_unit] call bcombat_fnc_cover_stop_pending) }) then {
+			_follow = [_unit, _origin] call bcombat_fnc_search_successor;
+		};
+		if (!isNull _follow || { _shared } || { _hasAnchor } || { _priorMove isEqualTo [] && { _hasBuriedStop } }) then {
+			if (!isNull _follow) then {
+				[_unit, "search", "released", "none", "new waypoint", _origin get "issuer"] call bcombat_fnc_owner_log;
 			} else {
-				_follow = [_unit, [objNull, _anchor] select _hasAnchor] call bcombat_fnc_cover_handback_target;
+				if (_shared && { _route == group _unit } && { !([_unit] call bcombat_fnc_is_player_led) }) then {
+					_follow = _unit;
+				} else {
+					_follow = [_unit, [objNull, _anchor] select _hasAnchor] call bcombat_fnc_cover_handback_target;
+				};
 			};
 			_issued = switch (true) do {
 				case (isNull _follow && { !_shared } && { _priorMove isNotEqualTo [] }): { _moveTo = _priorMove; "doMove prior move" };
@@ -1160,7 +1175,11 @@ bcombat_fnc_task_rejoin = {
 	[_unit, "move"] call bcombat_fnc_owner_release;
 	[_unit] call bcombat_fnc_cover_blacklist_release;
 	if (!isNull _follow) then { _unit doFollow _follow; };
-	if (_moveTo isNotEqualTo []) then { _unit doMove _moveTo; };
+	if (_moveTo isNotEqualTo []) then {
+		// A valid replay continues the original search, with its original evidence.
+		if (!isNil "_origin") then { _unit setVariable ["bcombat_search_move", _origin]; };
+		[_unit, _moveTo] call bcombat_fnc_owner_move_order;
+	};
 };
 
 // Returns true when it stopped the walk. _reason names what preempted the task, for the decision log.
@@ -1198,8 +1217,7 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 	) then {
 		// Atomic, as on arrival: an order given between the doStop and its note would be taken for bCombat's STOP.
 		isNil {
-			doStop _unit;
-			[_unit, "move", ["STOP", _issuedMove]] call bcombat_fnc_owner_note_issued;
+			[_unit, _issuedMove, "STOP"] call bcombat_fnc_owner_move_order;
 		};
 		_stopped = true;
 	};
@@ -1523,6 +1541,7 @@ bcombat_fnc_cover_travel = {
 	params ["_unit", "_pos", ["_stance", "Up"], ["_observation", []]];
 
 	if (([_unit, "trigger", ""] call bcombat_fnc_cover_field) != "contact" && { [_unit] call bcombat_fnc_in_engine_attack }) exitWith {
+		_unit setVariable ["bcombat_search_move", nil];
 		_observation set [0, (expectedDestination _unit) param [0, []]];
 		[_unit, _pos, _stance, "moveTo"] call bcombat_fnc_cover_issue_move;
 		_unit doWatch (_pos vectorAdd [0, 0, 1.5]);
@@ -1531,8 +1550,7 @@ bcombat_fnc_cover_travel = {
 		"moveTo"
 	};
 	[_unit, _pos, _stance] call bcombat_fnc_cover_issue_move;
-	_unit doMove _pos;
-	[_unit, "move", ["MOVE", _pos]] call bcombat_fnc_owner_note_issued;
+	[_unit, _pos, "MOVE"] call bcombat_fnc_owner_move_order;
 	"doMove"
 };
 
@@ -1785,8 +1803,7 @@ bcombat_fnc_task_move_to_cover = {
 		};
 		if (_arr) exitWith {
 			if (!isNull _anc || { _pMove isNotEqualTo [] }) exitWith {
-				doStop _u;
-				[_u, "move", ["STOP", _p]] call bcombat_fnc_owner_note_issued;
+				[_u, _p, "STOP"] call bcombat_fnc_owner_move_order;
 				_ho set [0, "stop"];
 				true
 			};
@@ -2180,8 +2197,7 @@ bcombat_fnc_task_move_to_cover = {
 				&& { [_unit] call bcombat_fnc_can_reposition }
 				&& { _shouldHold || { !_canFinish } }
 			) then {
-				doStop _unit;
-				[_unit, "move", ["STOP", _pos]] call bcombat_fnc_owner_note_issued;
+				[_unit, _pos, "STOP"] call bcombat_fnc_owner_move_order;
 				_stopIssued = true;
 			};
 		};

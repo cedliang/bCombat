@@ -89,7 +89,7 @@ bcombat_fnc_move_team = {
 	// CommandChanged may run synchronously. Spend the sight before issuing.
 	_sight set [5, true];
 	if (_unit distance2D _pos <= 2) exitWith {};
-	_unit doMove _pos;
+	[_unit, _pos, "chase", _enemy, _seen] call bcombat_fnc_search_move;
 	_unit setVariable ["bcombat_debug_last_move", ["chase", time]];
 	{
 		_x params ["_follower", "_before"];

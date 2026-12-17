@@ -120,6 +120,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_evidence": 8.0,
     "test_contact_loss": 20.0,
     "test_chase_orders": 6.0,
+    "test_search_return": 10.0,
     "test_waypoint_activation": 10.0,
     "test_recovery_measurements": 3.0,
     "test_formation_refresh": 15.0,

@@ -1,0 +1,54 @@
+{
+  "baseline": "c9f0af4",
+  "failed_reason": null,
+  "purpose": "Check route resumption after actual search issues, preservation of private points and hidden orders under ATTACK",
+  "reference": "docs/plans/voluntary_move_ownership.md",
+  "runs": [
+    {
+      "baseline_side": "base",
+      "candidate": "local@0e12913cf0af",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-9dcd6e39f682",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "2955981a2bb18a24ffbc0bb68b258197773366c9c7b5336609fc486409500cbf",
+        "plan.json": "28b53d904d00cc21e90194d4afdd4b772bbb9c2e327eb9703634e06079fde6ad",
+        "report.md": "081d286b54c1242919f502b672d89ab49e829621a2014749ad40940dfb28ffdb",
+        "rows.csv": "0f14d4fd2c1529904cf7d10331c4f65fb6e996f53e3aca2f5a9a0cb252506a6d"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "local@0e12913cf0af",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-ba9d52ecc74c",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "6869fddd8724c2b4a260ab46172eab579cae82e21836e3b36b4b3b1cce102880",
+        "plan.json": "9bf28e2225c0ab33fc3d904686815d23186d837348d606ed504dc802e5297431",
+        "report.md": "5764ae905a54cec902c5e7ad27e47c8acf3403498772a1d042071d933f157810",
+        "rows.csv": "ee7f1b3021cde20c1d43a589ca2f3f6e8884298525a33365b472510850a72d72"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "c9f0af4",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-f3c70b7c2e6f",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "c9a475547342a6416b4afcff8048a177583579c8a816729b744eb6c8d03b2611",
+        "plan.json": "0edb992b7124d65ea6b563520b31439f957ce0f1979a6e3041b2795047afd79b",
+        "report.md": "91fcbdc2f18ec83c55e3b379e0519d02c903feae7e4f5c5148b27215818b5842",
+        "rows.csv": "8868ba4c698c1c1e9214b37bc863301b23dce81a3909666c407f9cc8516f50f8"
+      }
+    }
+  ],
+  "version": 1
+}

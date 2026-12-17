@@ -15,6 +15,7 @@
 //   "cover"  the cover activity's state:
 //            "movingTo"   cover position, from task_set until the move task's cleanup
 //            "issuedMove" destination of the doMove the task issued
+//            "search"     generation of an interrupted voluntary search, while its prior point is owed
 //            "routeGroup" group whose shared waypoint move the hold interrupted, if any
 //            "hold"       [anchor, destination, priorMove, holdUntil, maxHold, quiet, threat, anchorDist0,
 //                         coverWaitUntil], present exactly while cover holds the "move" claim. The first three are
@@ -119,6 +120,10 @@ bcombat_fnc_owner_release = {
 		private _cover = _record get "cover";
 		_cover deleteAt "hold";
 		_cover deleteAt "routeGroup";
+		if ("search" in _cover) then {
+			_cover deleteAt "search";
+			_unit setVariable ["bcombat_search_move", nil];
+		};
 		_cover deleteAt "retained";
 		// A new cover request still on its way keeps its own trigger.
 		if !("movingTo" in _cover) then {
@@ -135,6 +140,7 @@ bcombat_fnc_owner_clear = {
 	params ["_unit"];
 	_unit setVariable ["bcombat_owner", nil];
 	_unit setVariable ["bcombat_owner_log", nil];
+	_unit setVariable ["bcombat_search_move", nil];
 };
 
 // --- Admission ---
@@ -241,13 +247,24 @@ bcombat_fnc_owner_watch_group = {
 // The group left this machine: drop its handler and the mark, so that a group that comes back is watched afresh
 // rather than trusting a handler the transfer may not have kept.
 bcombat_fnc_owner_unwatch_group = {
-	params ["_grp"];
+	params ["_grp", ["_departing", objNull]];
 
-	if (isNull _grp || { local _grp }) exitWith {};
+	if (isNull _grp) exitWith {};
 	private _handler = _grp getVariable "bcombat_owner_watch";
 	if (isNil "_handler") exitWith {};
+	// A solo unit can lose locality before its group. No later unit event
+	// will retire those handlers once the last local soldier has left.
+	if (local _grp && { (units _grp) findIf { _x != _departing && { local _x } } >= 0 }) exitWith {};
 	_grp removeEventHandler ["CommandChanged", _handler];
 	_grp setVariable ["bcombat_owner_watch", nil];
+	private _search = _grp getVariable "bcombat_search_watch";
+	if (!isNil "_search") then {
+		// Group locality can turn before the last member loses locality.
+		{ _x setVariable ["bcombat_search_move", nil]; } forEach units _grp;
+		_grp removeEventHandler ["LeaderChanged", _search select 0];
+		_grp removeEventHandler ["UnitLeft", _search select 1];
+		_grp setVariable ["bcombat_search_watch", nil];
+	};
 };
 
 // CommandChanged: a local soldier whose claim's last command is bCombat's STOP, and whose command is no longer
@@ -265,6 +282,19 @@ bcombat_fnc_owner_on_command_changed = {
 			_x setVariable ["bcombat_cover_retry", nil];
 		};
 		private _record = _x getVariable "bcombat_owner";
+		// A replacement can clear this member synchronously even if the
+		// next Move is to the very same point. A sibling's order need not.
+		private _search = _x getVariable "bcombat_search_move";
+		if (!isNil "_search") then {
+			private _cmd = currentCommand _x;
+			if (_cmd == "" && { "clearing" in _search }) then {
+				_search deleteAt "clearing";
+			} else {
+				if (_cmd != "MOVE" && { _cmd != "STOP" || { !([_x] call bcombat_fnc_cover_owns_stop) } }) then {
+					_x setVariable ["bcombat_search_move", nil];
+				};
+			};
+		};
 		// A dead soldier's command change is no order.
 		if (!isNil "_record" && { local _x } && { alive _x }) then {
 			private _claim = (_record get "claims") getOrDefault ["move", []];
@@ -296,6 +326,120 @@ bcombat_fnc_owner_move_intact = {
 		(expectedDestination _unit) params [["_planned", []], ["_mode", ""]];
 		_mode == "DoNotPlan" || { _planned isNotEqualTo [] && { _planned distance2D _destination <= 2 } }
 	}
+};
+
+// --- Voluntary searches ---
+//
+// Local evidence, never an admission or a resource claim. An investigation's
+// 20 s reservation and a pursuit's spent sight have independent lifetimes.
+bcombat_search_generation = 0;
+
+bcombat_fnc_search_move = {
+	params ["_unit", "_point", "_issuer", "_source", "_observed"];
+	private _grp = group _unit;
+	private _ldr = leader _grp;
+	_unit setVariable ["bcombat_search_move", nil];
+	if (((_grp call bcombat_fnc_group_get_waypoint) select 3) && { [_ldr] call bcombat_fnc_is_ai_unit }) then {
+		[_grp] call bcombat_fnc_owner_watch_group;
+		// Even a change and return between two maintenance samples breaks continuity.
+		if (isNil { _grp getVariable "bcombat_search_watch" }) then {
+			_grp setVariable ["bcombat_search_watch", [
+				_grp addEventHandler ["LeaderChanged", {
+					{ _x setVariable ["bcombat_search_move", nil]; } forEach units (_this select 0);
+				}],
+				_grp addEventHandler ["UnitLeft", { (_this select 1) setVariable ["bcombat_search_move", nil]; }]
+			]];
+		};
+		bcombat_search_generation = bcombat_search_generation + 1;
+		_unit setVariable ["bcombat_search_move", createHashMapFromArray [
+			["generation", bcombat_search_generation], ["unit", _unit], ["group", _grp], ["leader", _ldr],
+			["point", +_point], ["issuer", _issuer], ["source", _source], ["observed", _observed], ["issued", time]
+		]];
+	};
+	[_unit, _point] call bcombat_fnc_owner_move_order;
+};
+
+// Never infer a search from its point. Check that a recorded issue still
+// belongs to this soldier on this machine, including after an interruption.
+bcombat_fnc_search_local = {
+	params ["_unit", "_origin"];
+	private _leader = leader _unit;
+	_unit == (_origin get "unit") && { group _unit == (_origin get "group") } && { local group _unit }
+		&& { !isNil { (group _unit) getVariable "bcombat_search_watch" } }
+		&& { _leader == (_origin get "leader") } && { !([_unit] call bcombat_fnc_is_player_led) }
+		&& { [_unit] call bcombat_fnc_is_ai_unit } && { [_unit] call bcombat_fnc_can_reposition }
+		&& { _unit == _leader || { [_leader] call bcombat_fnc_is_ai_unit } }
+		&& { !([_unit] call bcombat_fnc_in_engine_attack) }
+};
+
+bcombat_fnc_search_planned = {
+	params ["_unit", "_origin"];
+	if (currentCommand _unit != "MOVE") exitWith { false };
+	(expectedDestination _unit) params ["_point", "_mode"];
+	_mode == "LEADER PLANNED" && { _point distance2D (_origin get "point") < 0.1 }
+};
+
+// A new MOVE reserves the leader at activation. A member may continue
+// searching within its leash. Follow only a free leader on the actual route.
+bcombat_fnc_search_successor = {
+	params ["_unit", "_origin"];
+	private _wp = (group _unit) call bcombat_fnc_group_get_waypoint;
+	_wp params ["_point", "_radius", "_type"];
+	private _ldr = leader _unit;
+	if (_type != "MOVE" || { _ldr distance2D _point <= _radius }
+		|| { _point distance2D (_origin get "point") < 0.1 }) exitWith { objNull };
+	if (_unit == _ldr) exitWith { [_unit] call bcombat_fnc_cover_handback_target };
+	if (combatMode group _unit in ["GREEN", "BLUE"]
+		|| { [_unit, _origin get "point", _wp] call bcombat_fnc_unit_can_inspect_pos }
+		|| { currentCommand _ldr != "MOVE" } || { !([_ldr] call bcombat_fnc_can_reposition) }
+		|| { !([_ldr, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act) }
+		|| { !(([_ldr, expectedDestination _ldr, _wp] call bcombat_fnc_cover_waypoint_alignment) param [1, false]) }) exitWith { objNull };
+	[_unit, _ldr] call bcombat_fnc_cover_handback_target
+};
+
+// A new waypoint can arrive after a replay, or without a detour at all.
+// The current owner and the live command must agree at the sweep itself.
+bcombat_fnc_search_rejoin = {
+	if (canSuspend) exitWith { [bcombat_fnc_search_rejoin, _this] call CBA_fnc_directCall };
+	params ["_unit"];
+	private _origin = _unit getVariable "bcombat_search_move";
+	if (isNil "_origin") exitWith { false };
+	if !([_unit, _origin] call bcombat_fnc_search_local) exitWith {
+		_unit setVariable ["bcombat_search_move", nil];
+		false
+	};
+	if ([_unit, "move"] call bcombat_fnc_owner_holds || { diag_frameNo <= (_origin get "frame") }) exitWith { false };
+	if !([_unit, _origin] call bcombat_fnc_search_planned) exitWith {
+		_unit setVariable ["bcombat_search_move", nil];
+		false
+	};
+	if !([_unit, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act) exitWith { false };
+	private _follow = [_unit, _origin] call bcombat_fnc_search_successor;
+	if (isNull _follow) exitWith { false };
+	_unit setVariable ["bcombat_search_move", nil];
+	[_unit, "search", "released", ["doFollow leader", "doFollow self"] select (_follow == _unit), "new waypoint", _origin get "issuer"] call bcombat_fnc_owner_log;
+	_unit doFollow _follow;
+	true
+};
+
+// Both doMove and doStop can synchronously clear the old command. Allow
+// one such clear inside the actual issue, never a grace period afterwards.
+// Only cover records the resulting command under a movement claim.
+bcombat_fnc_owner_move_order = {
+	params ["_unit", "_point", ["_coverOrder", ""]];
+	private _origin = _unit getVariable "bcombat_search_move";
+	if (!isNil "_origin") then {
+		if (currentCommand _unit != "") then { _origin set ["clearing", true]; };
+		if (_coverOrder == "") then { _origin set ["frame", diag_frameNo]; };
+	};
+	if (_coverOrder == "STOP") then { doStop _unit; } else { _unit doMove _point; };
+	if (!isNil "_origin") then {
+		_origin deleteAt "clearing";
+		if (_coverOrder == "" && { currentCommand _unit != "MOVE" }) then { _unit setVariable ["bcombat_search_move", nil]; };
+	};
+	if (_coverOrder != "") then {
+		[_unit, "move", [_coverOrder, _point]] call bcombat_fnc_owner_note_issued;
+	};
 };
 
 // --- Hearing scout ---
@@ -439,6 +583,20 @@ bcombat_fnc_cover_claim_move = {
 	(_record get "claims") set ["move", ["cover", time, [], -1]];
 	private _cover = _record get "cover";
 	_cover deleteAt "heldPolicy";
+	// Transfer a proven search exactly once. From STOP only its original
+	// generation can accompany a second detour.
+	private _origin = _unit getVariable "bcombat_search_move";
+	if (!isNil "_origin") then {
+		private _intact = if ("hold" in _cover) then {
+			currentCommand _unit == "STOP" && { (_cover getOrDefault ["search", -1]) == (_origin get "generation") }
+		} else { [_unit, _origin] call bcombat_fnc_search_planned };
+		if (_intact && { !_sharedRoute } && { isNull _anchor } && { _priorMove isNotEqualTo [] }
+			&& { _priorMove distance2D (_origin get "point") < 0.1 } && { [_unit, _origin] call bcombat_fnc_search_local }) then {
+			_cover set ["search", _origin get "generation"];
+		} else {
+			_unit setVariable ["bcombat_search_move", nil];
+		};
+	};
 	// A second walk from a hold inherits the original route with the prior move.
 	if (_sharedRoute) then { _cover set ["routeGroup", group _unit]; };
 	if (_priorMove isEqualTo []) then { _cover deleteAt "routeGroup"; };
