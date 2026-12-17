@@ -146,12 +146,12 @@ bcombat_fnc_initiative_opening = {
 	private _last = _unit getVariable ["bcombat_initiative", []];
 	if (_stance == "Up" || { (_last param [3, objNull]) == _target && { (_raw select 2) <= (_last select 0) } }) exitWith { "" };
 	([_unit, _target, _raw, _point, _stance] call bcombat_fnc_cover_rises) params ["_view", "_age", "_rises", "_probes"];
-	([_view, _level, _bold, _age, _rises] call bcombat_fnc_opening_choice) params ["_winner", "_options", "_price"];
+	([_view, _level, _bold, _age, _rises] call bcombat_fnc_opening_choice) params ["_winner", "_options"];
 	[{ format ["opening unit=%1 cmd=%2 focus=%3 assigned=%4 threat=%5 age=%6 view=%7 probes=%8 level=%9 scores=%10 choice=%11",
 		_unit, currentCommand _unit, _target, assignedTarget _unit, ([_unit] call bcombat_fnc_cover_hold) param [6, objNull],
 		_age, _view, _probes + 1, _level, _options, _winner] }, 7] call bcombat_fnc_debug;
 	if !(_winner in ["Middle", "Up"]) exitWith { "" };
-	private _plan = [_winner, _stance, _point, [_unit] call bcombat_fnc_order_snapshot, group _unit call bcombat_fnc_group_get_waypoint, _price];
+	private _plan = [_winner, _stance, _point, [_unit] call bcombat_fnc_order_snapshot, group _unit call bcombat_fnc_group_get_waypoint];
 	if !([_unit, "bcombat_fnc_task_fire", bcombat_task_prio_initiative, [_target, 1, _plan]] call bcombat_fnc_task_set) exitWith { "" };
 	_unit setVariable ["bcombat_initiative", [time, _fails + 1, "fire", _target]];
 	"fire"

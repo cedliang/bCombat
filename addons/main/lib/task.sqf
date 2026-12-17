@@ -366,26 +366,7 @@ bcombat_fnc_opening_intact = {
 		&& { [_unit, _order] call bcombat_fnc_order_intact }
 		&& { currentCommand _unit == (_order select 2) }
 		&& { (group _unit call bcombat_fnc_group_get_waypoint) isEqualTo _waypoint }
-		&& {
-			(_unit getVariable ["bcombat_suppression_time", -1e6]) == (_state get "lastIncoming")
-			|| { [_unit, _state, _plan] call bcombat_fnc_opening_under_fire }
-		}
-};
-
-// Fresh danger always vetoes startup. During an actual peek, honour
-// an immediate duck or a new threat. A light pass alone need not end
-// a useful action. Reprice recovery against the admitted benefit.
-bcombat_fnc_opening_under_fire = {
-	params ["_unit", "_state", "_plan"];
-	if !(_state get "engaged") exitWith { false };
-	private _reaction = _unit getVariable ["bcombat_evasive_cover", []];
-	if ((_reaction param [0, ""]) == "stay" && { time < (_reaction param [6, -1]) }
-		&& { (_reaction param [4, ""]) != "" }) exitWith { false };
-	private _shooter = _reaction param [1, objNull];
-	if (!isNull _shooter && { _shooter != (_state get "enemy") }) exitWith { false };
-	private _level = _unit getVariable ["bcombat_suppression_level", 0];
-	private _bold = [_unit] call bcombat_fnc_initiative_disposition;
-	([_level, _bold] call bcombat_fnc_opening_recovery) < (_plan param [5, 0])
+		&& { (_unit getVariable ["bcombat_suppression_time", -1e6]) == (_state get "lastIncoming") }
 };
 
 bcombat_fnc_opening_probe = {

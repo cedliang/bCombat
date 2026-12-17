@@ -26,24 +26,18 @@ bcombat_fnc_utility_best = {
 	_best
 };
 
-bcombat_fnc_opening_recovery = {
-	params ["_level", "_bold"];
-	_level * (0.4 - 0.2 * _bold)
-};
-
 // Marginal value over the next firing opportunity. All options have the same
 // ground underfoot. Prefer a demonstrated view, then the lower pose on ties.
 bcombat_fnc_opening_choice = {
 	params ["_view", "_level", "_bold", "_age", "_rises"];
 	private _gain = bcombat_cover_fight_engage_bonus;
-	private _recover = [_level, _bold] call bcombat_fnc_opening_recovery;
+	private _recover = _level * (0.4 - 0.2 * _bold);
 	private _options = [["continue", [0, _gain] select _view], ["recover", _recover]];
 	{
 		_x params ["_pose", "_cost"];
 		_options pushBack [_pose, _gain * (1 - _age / bcombat_initiative_memory_seconds) - _cost];
 	} forEach _rises;
-	private _best = [_options] call bcombat_fnc_utility_best;
-	[_best select 0, _options, _best select 1]
+	[([_options] call bcombat_fnc_utility_best) select 0, _options]
 };
 
 // Compare only after the ordinary destination has passed its final bounds.
