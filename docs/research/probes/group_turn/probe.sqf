@@ -25,7 +25,7 @@ if (_cycles % 2 == 0) then { reverse _paths };
         _lanes pushBack [_kind,_x,_group,_team select 0,_team select 1,_origin,
             _origin vectorAdd [0,510,0],_origin vectorAdd [-400,55,0]];
     } forEach _paths;
-} forEach ["script","waypoint","private"];
+} forEach ["script","waypoint","private","new"];
 sleep 1;
 private _zero = time;
 {
@@ -51,12 +51,14 @@ private _zero = time;
                         case "script": {_group move _north};
                         case "waypoint": {(_group addWaypoint [_north,0]) setWaypointType "MOVE"};
                         case "private": {_leader doMove _north};
+                        case "new": { if (_path != "control") then {_leader doMove _north} };
                     };
                 };
                 case 4: { if (_walk) then {_leader doMove (_origin vectorAdd [30,25,0])} };
                 case 6: { if !(_path in ["control","point"]) then {doStop _leader} };
                 case 8: {
-                    if (_path in ["point","stopPoint","walkPoint"]) then {_leader doMove _north};
+                    // In the new-waypoint case, point isolates one personal order with no stop.
+                    if (_path in ["stopPoint","walkPoint"] || {_path == "point" && {_kind != "new"}}) then {_leader doMove _north};
                     if (_path in ["stopFollow","walkFollow"]) then {_leader doFollow _leader};
                 };
                 case 9: { if (_case == "partner") then {_mate doMove (_origin vectorAdd [300,-55,0])} };
@@ -64,6 +66,7 @@ private _zero = time;
                     // No later group order in the private control. The leader still owes north.
                     if (_kind == "script") then {_group move _west};
                     if (_kind == "waypoint") then {_wp setWaypointPosition [_west,0]};
+                    if (_kind == "new") then {_group setCurrentWaypoint (_group addWaypoint [_west,0])};
                 };
                 case 12: {
                     if (_delayed) then {
