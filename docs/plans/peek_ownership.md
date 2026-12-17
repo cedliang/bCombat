@@ -233,3 +233,33 @@ The first version withdrew on every group MOVE event. That cost a valid look or 
 - [Short arrival regression](../../tools/test_harness/bcombat_test.VR/tests/test_peek_arrival.sqf) uses real three-metre walks and lets the engine finish by withholding the scheduled early stop. Eight actors also sample the final MOVE with DoNotPlan before its clear. At the first scheduled check with no command the test places the actor 0.95 m away, then moves it to 0.5 m on the next frame. It verifies watch and fire admission, a sibling's Move, a personal Move during a watch, same-point and different replacements, immediate cancellation, Stop, a COVER lock, preemption and no movement cleanup or remaining step.
 - HEMTT check, build without binarisation and harness self-test passed on PBO `cf8ce7ddbc13`. Ten fresh copies passed with all 80 extra observations catching terminal MOVE. Run `fcd6571f` passed all four focused tests for arrival, completion, interrupted peeks and search return with no skips or script diagnostics.
 - [Short walk comparison](../../tools/test_harness/bcombat_test.VR/bench/bench_peek_arrival.sqf) leaves the executor untouched. Eight solo soldiers per scenario take 1.5 or 3 m steps left and right. Keep the initial screen, move a target into view or give an eastward replacement within 1.25 m. Record first response relative to approach, final screening and eastward displacement. A missed response has no delay sample. The actor's weapon is disabled. A fire task establishes admission only. Human play, the broader comparisons and multiplayer verification are separate checks.
+
+### Coordinator verification of short arrivals
+
+The [paired benchmark and same-build control](../benchmarks/peek_arrival/index.json) use clean checkout `f913181` and four repeats with eight soldiers per scenario. Gameplay went from `4caed1e` (also used at `546a3b7`, PBO `c59d5e5caca6`) to `f913181` (PBO `cf8ce7ddbc13`). These are evaluation builds. No release or merge into master.
+
+| Observed during the short walk comparison | Previous | Corrected |
+| --- | ---: | ---: |
+| Screened approach, watch observed | 26/32 | 32/32 |
+| Target moved into sight, fire task observed | 27/32 | 32/32 |
+| Replaced with an eastward Move, watch or fire observed | 0/32 | 0/32 |
+| Replaced with an eastward Move, over 10 m east of the step | 32/32 | 32/32 |
+
+All 96 soldiers per side received an order, planned their step and approached. Screened describes the initial setup. On the previous build three soldiers in that lane also entered a fire task. Do not add those to the watch count. Final body screening was 30/32 and 32/32. Neither fire admission nor a watch proves a successful shot.
+
+The A/A control kept the same issue and planning totals. In repeat two on **both** sides none reached the approach threshold during the observation window. Keep those eight rows per scenario in the archive. They did not receive the target move or replacement stimulus. Among 24 approaches per side the previous build watched 22 and 21 times, started fire on 20 and 21 visible trials, and honoured all 24 replacements each. Variation and missing delay samples limit timing conclusions.
+
+```sh
+A=docs/benchmarks/peek_arrival
+python3 tools/analyze_benchmarks.py "$A/ab1-8c38962907e2" --baseline 4caed1e --noise "$A/ab1-72b14ebb5750"
+```
+
+**Independent reproduction.** I used the original sixteen-soldier review missions from `546a3b7`, with 1.5, 3, 4.5 and 6 m walks to either side. The first observer wraps task admission and stop, the second samples task state and watch each frame without wrappers. In three fresh missions per build and method the previous candidate responded 45/48 and 43/48. Both master (`c9f0af4`) and the corrected PBO responded 48/48 with each observer. All actors admitted and planned their walks. These are deliberately triggered solo tasks without damage, incoming fire or routine maintenance.
+
+**New orders.** In two separate three-mission panels, 75 of 120 candidate walks reached the measured terminal interval before ordinary cleanup. Of those, 16 quiet controls and 15 actors with a sibling-only Move all watched. No watch or fire followed any of the other 44 interventions (6 eastward, 17 same-point, 8 issued then cancelled, 4 Stops and 9 PATH locks). No actor in that interval issued another movement cleanup or kept a peek record. Five of the six eastward orders gained over 10 m, so preserve the difference between accepting an order and making progress. A separate post-clear control on the same candidate bytes kept all 19 sibling looks and yielded to all 17 same-point or cancelled orders. The initial implementation discarded all 18 eligible sibling looks in the first probe. Simultaneous orders with no distinct engine signal remain ambiguous.
+
+The final PBO passed HEMTT check and build, harness self-test and all 78 dedicated server and HC tests in `1b841aa6`, including locality, with no skips or script diagnostics. Check ordinary firing openings and interruptions with human players, multiplayer and terrain clutter before gameplay acceptance.
+
+The full comparison `ab1-454e84019a25` ran on the clean gameplay revision against `c9f0af4`, 153 scenarios and 610 trials per build. The analyzer found comparable coverage on all 3,326 metrics. Both builds responded on all eight ordinary screened and eight new-sight approaches. After a replacement, master still started a watch or fire task on eight of eight. The candidate started none and averaged 25.03 m east versus 13.90 m. The long early-sweep control watched and moved another 0.13 m after the cutoff on the candidate. Its sight control admitted fire.
+
+Returning leaders made all four edited turns with over 10 m of progress versus zero on master. Both sides recorded 20 arrivals on 20 claims and no residual Stop or claim. All six close private orders resumed on the candidate. Five came within 1 m. The returning two-metre replacement came only within 2.76 m. The candidate took the correct plan on all 20 search route cases, with 19 gaining over 10 m. The late pursuing member gained −1.3 m. The working opening kept simultaneous screening and personal view for 100% of samples versus 7% on master, at the cost of both shoulders screened falling from 92% to zero. These single comparisons cannot establish ordinary mission frequency or human playtest quality. The earlier ambiguity when every returning follower leaves independently remains open.

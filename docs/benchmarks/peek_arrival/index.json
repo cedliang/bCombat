@@ -1,0 +1,39 @@
+{
+  "baseline": "4caed1e",
+  "failed_reason": null,
+  "purpose": "Compare the response at the end of a short peek with the previous evaluation, retaining replacement orders and incomplete approaches.",
+  "reference": "docs/plans/peek_ownership.md",
+  "runs": [
+    {
+      "baseline_side": "base",
+      "candidate": "f913181",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-8c38962907e2",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "895a232522cea8c61c6baa43b5a8097a7a8129b8bfe0fa59487b7fd470538bd6",
+        "plan.json": "01f6018c9332ebafc119caa09b13f764946e4df48a823928a6cb8f870c59daab",
+        "report.md": "eb7393d5667cadc3ab964ce694ece341ca894440d3ca9996278004d7afb6f804",
+        "rows.csv": "b801961a247a607ba3a36c4a3f77bce4d5b083a15259b12dbb147e6099dd212c"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "4caed1e",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-72b14ebb5750",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "53339a3dda1a65637ec6824bcba1a11d8369b9230e6510c15444dbc605684fae",
+        "plan.json": "01f6018c9332ebafc119caa09b13f764946e4df48a823928a6cb8f870c59daab",
+        "report.md": "de7ce22b91847a3ee82e855bbb5d51734efb6f611158c8ea92c0b364c4bf672e",
+        "rows.csv": "d628ddfabefe89bd320b2b0f4693f20da1f0804206f99db7aec3972d3a8d7ee2"
+      }
+    }
+  ],
+  "version": 1
+}
