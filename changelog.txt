@@ -1,6 +1,7 @@
 Unreleased
 ----------
 
+* While holding cover, soldiers compare staying in a working posture, staying low to recover from fire, and rising to the lowest permitted ordinary stance that can observe a perceived contact. Decisions use only perceived positions (not an unseen enemy's true location): a soldier who peeks and finds the last seen spot empty drops back, fires nothing, and remembers not to repeat the peek until new information arrives. Dropping a peek back behind cover cancels leftover direct-fire orders into the barrier (outside active `ATTACK` commands). Mission `setUnitPos` locks, hold-fire modes, feature locks, replacement orders and locality transfers are honoured; ordinary postures are retained without fine animated stance adjustment.
 * At a halt, AI-led soldiers can keep a clear view of an enemy from behind nearby cover when a short detour offers little improvement. They remain free to react to fire or follow new orders. Player-led squads and active ATTACK orders keep their existing cover choices.
 * A new MOVE waypoint can take priority over an AI leader’s earlier bCombat investigation or pursuit, even after a cover detour. A member searching outside the new route’s permitted area can rejoin the leader once the leader is taking that route. This applies to searches that began without an active waypoint and whose origin remains clear.
 * Keep track of a peek while Arma plans its first step. Soldiers can watch or engage as they finish the last stride, even if Arma has already cleared the movement command. A new order still takes priority.

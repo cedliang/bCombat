@@ -44,7 +44,7 @@ Open **Addon Options → bCombat** for feature switches. **bCombat Advanced** ho
 
 A soldier who reaches cover can now hold it up to 80 m from the squadmate they will rejoin. This also applies to player-led squads. They can still leave earlier when the leader moves on, the threat passes or a new order arrives. The cover search radius is unchanged.
 
-When an AI-led squad halts, watch the ends of walls. A soldier who can still see the enemy with their torso screened may pass up a short trip into deeper cover. That leaves the soldier free to act without a new stop order.
+When an AI-led squad halts, watch the ends of walls. A soldier who can still see the enemy with their torso screened may pass up a short trip into deeper cover. That leaves the soldier free to act without a new stop order. Once holding cover, a soldier who can already shoot stays in that posture, stays low while recovering from suppression, or rises to the lowest permitted ordinary stance to inspect and engage a last perceived position—ducking back when threatened, on a new order or when the spot turns out to be empty.
 
 **When you lead a squad**, reactive cover and automatic targeting are on by default for your AI.
 

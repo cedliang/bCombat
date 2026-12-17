@@ -19,7 +19,7 @@
 | [Leaving cover](#leaving-cover) | Which decisions make soldiers leave? | Measured on v1.27.1 · [squad traces](research/cover_departures.md) |
 | [P4a](#p4a) | Is the proposed trip better than using the current opening? | Accepted at a free AI-led halt · [limits and evidence](plans/halt_position_value.md) |
 | [Formation and orders](#formation-and-orders) | Should cover replay a search that bCombat initiated? | Search return and interrupted peeks accepted · [ownership limits](plans/using_cover.md#movement-duties-and-voluntary-searches) |
-| [P5a](#p5a) | Can a soldier recover a useful view from a hold? | Next comparison · existing postures during a hold |
+| [P5a](#p5a) | Can a soldier recover a useful view from a hold? | Awaiting playtest (branch candidate) · [plan and evidence](plans/fighting_from_cover.md) |
 | [ATTACK](#attack-as-an-objective) | Can the soldier keep engaging from shelter? | Include in the same comparisons · track physical movement |
 | [Moving between positions](#moving-between-positions) | Is another piece of cover worth the trip during a hold? | Later · preserve the original obligation across moves |
 | [Reachable cover](#reachable-cover) | Would a different landing have helped? | Conditional on losses at the stop · keep J experimental |
