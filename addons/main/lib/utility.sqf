@@ -53,15 +53,15 @@ bcombat_fnc_halt_choice = {
 //             worth a little less than a working opening, more than patience
 //   rise      the firing peek one posture up, eligible only when that posture would have the opening the current
 //             one lacks: the value of a look at the perceived position, falling with the age of that knowledge,
-//             plus a possible burst, the engine's own attack target and boldness; minus each torso point the rise
-//             would uncover (dearer under suppression), a look at the same position with no news since, and how far
-//             the anchor has moved off
+//             plus a possible burst and boldness; minus each torso point the rise would uncover (dearer under
+//             suppression), a look at the same position with no news since, and how far the anchor has moved off.
+//             The engine's attack target earns nothing extra: it is the engine's ordinary choice of target, not proof
+//             of an ATTACK order, and crediting it cost hits under a native ATTACK (bench_hold_posture)
 // The highest wins; continue wins a tie. Every input is the soldier's own: its knowledge, the perceived threat
 // anchor and its own body. Never the enemy's actual position.
 bcombat_hold_patience = [15, 20];
 bcombat_hold_look = [35, 60];
 bcombat_hold_burst_value = 10;
-bcombat_hold_attack_value = 10;
 bcombat_hold_bold_value = 15;
 bcombat_hold_exposure_cost = [4, 0.4];
 bcombat_hold_looked = [30, 20, 5];
@@ -123,7 +123,7 @@ bcombat_fnc_hold_situation = {
 		["sinceIncoming", time - (_unit getVariable ["bcombat_suppression_time", -1e6])],
 		["quiet", [_unit] call bcombat_fnc_cover_quiet_window],
 		["bold", [_unit] call bcombat_fnc_initiative_disposition],
-		["burst", _canBurst], ["attack", getAttackTarget _unit == _target], ["gap", _gap], ["point", _threatASL]
+		["burst", _canBurst], ["gap", _gap], ["point", _threatASL]
 	]
 };
 
@@ -148,7 +148,6 @@ bcombat_fnc_hold_choice = {
 			&& { (_where distance2D (_s get "point")) < (bcombat_hold_looked select 2) } && { (_s get "evidence") <= _evidence };
 		private _rise = (bcombat_hold_look select 0) * (0 max (1 - (_s get "age") / (bcombat_hold_look select 1)))
 			+ ([0, bcombat_hold_burst_value] select (_s get "burst"))
-			+ ([0, bcombat_hold_attack_value] select (_s get "attack"))
 			+ bcombat_hold_bold_value * _bold
 			- (0 max ((_s get "screen") - (_s get "riseScreen"))) * ((bcombat_hold_exposure_cost select 0) + (bcombat_hold_exposure_cost select 1) * _level)
 			- ([0, bcombat_hold_looked select 0] select _again)

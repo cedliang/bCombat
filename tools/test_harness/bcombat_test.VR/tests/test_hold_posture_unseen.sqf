@@ -12,7 +12,7 @@ private _cleanup = [];
 // The perceived inputs of the choice, for comparison.
 private _inputs = {
 	params ["_s"];
-	["works", "rise", "screen", "riseScreen", "age", "evidence", "point", "gap", "attack"] apply { _s get _x }
+	["works", "rise", "screen", "riseScreen", "age", "evidence", "point", "gap"] apply { _s get _x }
 };
 
 // U1 fixture: kneeling blind behind a barrier a standing soldier sees over.
