@@ -1,18 +1,20 @@
 # On the coordinator's desk
 
-**Handover · 17 December 2026** · [How to take over](../coordinator.md) · [Decision roadmap](../decision_roadmap.md)
+**Handover · 18 December 2026** · [How to take over](../coordinator.md) · [Decision roadmap](../decision_roadmap.md)
 
-**Release baseline · [v1.27.1](../../changelog.txt).** Use the annotated tag `v1.27.1` for new comparisons. The maintainer playtested CEH and the player-led Halt fix for v1.27, then requested the [80 m hotfix](../plans/cover_cohesion.md). The hotfix has automated coverage only. Keep `9ad144b` as the v1.26 reference for historical replays.
+**Release baseline · [v1.27.1](../../changelog.txt).** Use the annotated tag `v1.27.1` for release comparisons. Base new work on current master. The accepted gameplay baseline is `aa68412`. The maintainer playtested CEH and the player-led Halt fix for v1.27, then requested the [80 m hotfix](../plans/cover_cohesion.md). The original hotfix had automated coverage only. The later combined playtest retained 80 m. Keep `9ad144b` as the v1.26 reference for historical replays.
 
 ## Current checkpoint
 
+**Playtest accepted and merged, no release.** On 18 December the maintainer approved `codex/halt_movement_evaluation` at `3569325`. The tree at merge `aa68412` matches `3569325`. Its PBO matches the playtested gameplay at `f913181`. [Integration record](../plans/using_cover.md#combined-playtest-and-integration) · [Evidence and open risks](leaving_cover.md#accepted-combined-build). No outstanding gameplay assignment. Keep the version, tags and release decision separate.
+
 **CEH is the released default, merged in `787a100`.** [Production code and checks](../plans/cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves) at `912483d` build on `635c1f3` and retain the first-issue cooldown correction. Use editable group waypoints for squad movement. [The public guide](../../readme.md#for-mission-makers-and-server-admins) describes the same-point limitation, including new orders. No selector ships. [Recovery](cover_policy.md#revisiting-recovery) stays on its own pinned branch as a fallback for a demonstrated mission need.
 
-**Next work.** Both v1.27.1 studies are complete. Use [one implementation plan](../plans/using_cover.md) for preserving a useful opening and recovering from a blind hold. First test the value of continuing at a free Halt. Alongside it, trace the return of [bCombat's own searches](../plans/using_cover.md#movement-duties-and-voluntary-searches) before extending movement ownership. No gameplay candidate or outstanding assignment.
+**Next decision.** [P5a](../decision_roadmap.md#p5a) asks whether a soldier already holding cover can regain useful contact in time. Observe the actual landing and the first eligible opportunity during the hold. Compare staying low with the ordinary rise, including under native ATTACK. Keep one owner across posture, response and departure. Test finer adjustment where the ordinary options fail. Longer STOPs and direct trips between holds remain separate decisions.
 
 **ATTACK is a continuing objective.** The maintainer wants individual tactics to serve the attack, including participating from shelter. [Trace the body as well as the order](leaving_cover.md#the-decision-after-v1271). The 80 m threshold stays. More freedom from formation is acceptable in AI-led groups where no duty competes. Even a group without a waypoint may have a scripted move.
 
-**Branches.** The [inventory at `a255c9a`](prototypes.md#branch-disposition) found no outstanding integration. Keep the original research builds for replay. The local-only policy variants are also in the original evidence bundle.
+**Branches.** The evaluation includes the Halt, voluntary movement and peek candidates, including the short arrival correction. The latter two were applied as deltas. Do not merge their component branches again. The [older prototype inventory](prototypes.md#branch-disposition) remains useful for replay.
 
 **No change to YELLOW.** The maintainer is comfortable with the observed native ATTACK behaviour. Reopen for actual formation or mission failures. See [the control](cover_launch.md#native-attack-in-yellow).
 

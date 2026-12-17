@@ -1,10 +1,10 @@
 # Deciding whether to keep using cover
 
-[Roadmap](../decision_roadmap.md#leaving-cover) · [P4a](../decision_roadmap.md#p4a) · [P5a](../decision_roadmap.md#p5a) · Proposed, 17 December 2026 · Baseline `v1.27.1` (`3eaebab`)
+[Roadmap](../decision_roadmap.md#leaving-cover) · [P4a](../decision_roadmap.md#p4a) · [P5a](../decision_roadmap.md#p5a) · Updated 18 December 2026 · Original baseline `v1.27.1` (`3eaebab`)
 
 ## Decision
 
-**First compare an ordinary Halt detour with continuing at a demonstrated working opening.** This is the smallest change for which we have both a controllable decision and evidence of a lost opportunity. Keep the value of the current position in one design across Halt, renewed danger, attack and release. Prove each caller separately. This plan changes no gameplay. Alongside that first change, [test the origin of movement orders](#movement-duties-and-voluntary-searches). Resolve that separate risk before extending or chaining a hold.
+**A useful opening now competes with a new Halt trip.** The [first implementation](halt_position_value.md) and the [movement corrections](#movement-duties-and-voluntary-searches) are accepted on master. Keep the value of the current position in one design across Halt, renewed danger, attack and release. Prove each caller separately. Next test [recovery of a useful view during a hold](#from-arrival-to-the-next-opening).
 
 [First implementation](#first-implementation-at-a-free-halt) · [During a hold](#from-arrival-to-the-next-opening) · [ATTACK](#attack-is-a-continuing-objective) · [Tests](#build-and-decision-gates)
 
@@ -44,6 +44,8 @@ Do not feed true enemy coordinates, hits, future responses or the observer's geo
 Copying the [reactive Stay bonus](../../addons/main/lib/utility.sqf) of 20 into that comparison would give even blind low protection **65**. That would make the decision before measuring the opening. Omit that bonus here. Also test a blind full screen worth 55 against a genuinely useful opening. Even without the bonus, 55 beats a 6 m exposed crossing. Require evidence about the trade before softening protection, changing journey cost or rewarding participation twice.
 
 ## First implementation at a free halt
+
+The design below records the hypotheses tested against v1.27.1. Use the [landed rules and results](halt_position_value.md) for current behaviour. The first price is fixed at 45 for a demonstrated working opening. Do not infer its value during a hold from this free-Halt experiment.
 
 A rifleman has a view around the right end of a wall. A trip to its centre gains shoulder protection but costs the opening. A metre further in, a second rifleman has identical low and high obstruction and no such view. From the exposed side a third needs the trip. Preserve all three cases.
 
@@ -129,6 +131,8 @@ The [earlier travel study](../research/attack_launch.md) addresses reaching cove
 
 ## Movement duties and voluntary searches
 
+The [search return](voluntary_move_ownership.md) and [peek](peek_ownership.md#short-step-arrival) changes are on master. Keep the following original comparison and its controls when considering further detours.
+
 **Resolve ownership before extending a hold or chaining a second voluntary trip.** In the [live duty test](../research/cover_departures.md#which-duty-survived), 10/10 leaders followed a waypoint edit. With a scripted group move and no active waypoint, 0/10 ended on the new plan with cover on and 10/10 with cover off. Behaviour of the entire encounter changed. The [native control](../research/probes/group_turn/README.md) isolates a sufficient mechanism. Personal replay alone could make a later group instruction ineffective. Unconditional self-follow lost every private point after a stop. There is no licence here to turn absence of a waypoint into permission, change CEH or infer authorship from the plan label.
 
 A more tractable case is a move **we issued**. In Free all 12 pre-intervention prior-point reissues traced to a hearing scout or a pursuit. Six releases named `order resumed`. One leader was still on the investigation after an actual waypoint appeared. This is a real compatibility risk. Neither a scout timer expiring nor the observer deleting an enemy proves what the soldier should have known.
@@ -137,11 +141,11 @@ A more tractable case is a move **we issued**. In Free all 12 pre-intervention p
 2. In the test branch, record the actual local issuer, unit, group, point, issue generation, original source and time at the existing command boundary. Carry a proven voluntary origin through `cover_claim_move` and a second detour. Never promote an inference from `bcombat_debug_last_move`, proximity or a timeout to proof. The [scout record](../../addons/main/lib/owner.sqf) currently protects a resource for 20 s. It does not withdraw the engine's Move. Do not consume another pursuit sight or extend the original deadline.
 3. Compare stock with declining to replay a **provably superseded voluntary objective** through the current safe return path. Require an intact chain of ownership and a valid successor. Respect new orders, command ambiguity, player ownership, group transitions and locks at issue and return. Invalidate on interruption or transfer. Retain current handling when origin is uncertain. Stop if the variant loses a real private point or revives a detached search. If only the mission can distinguish the cases, surface that compatibility decision separately.
 
-Run this as a separate correctness experiment alongside the free-Halt comparison. The first writer owns Halt, cover pricing and the read-only observation. The second writer owns search issuance, origin tracking, cover capture and return tests. Keep the shared regression registry edits with one integrator. Review the results together before letting the same behaviour change release or preemption. Player-led and ambiguous movement rules stay on the released policy.
+The two experiments were combined for verification and play. The movement owner retains the evidence and the existing executor issues commands. Preserve the player and ambiguous-order rules. Verify return through repeated moves before extending the hold.
 
 ## Build and decision gates
 
-Keep one writer across the assessment, callers and tests. Preserve the `v1.27.1` tag as the reference. Do not include the observer in a PBO. Use the ordinary unmodified build for the baseline and keep a fixed candidate revision for review and play.
+Keep one writer across the assessment, callers and tests. Use `aa68412` as the accepted parent and the `v1.27.1` tag as the released reference. Do not include the observer in a PBO. Use the ordinary unmodified build for the baseline and keep a fixed candidate revision for review and play.
 
 1. **Characterise first.** Extend the [Halt cases](../../tools/test_harness/bcombat_test.VR/tests/test_halt_cover.sqf) and the [Halt benchmark](../../tools/test_harness/bcombat_test.VR/bench/bench_halt_cover.sqf). Include a working opening, a blind stop, an exposed slot and a disappearing opening. Check the current output, including no destination and ordinary under-fire intervention. Add a scripted replacement between choice and issue. Keep AI and player-led groups separate.
 2. **Isolate any mechanical change.** A snapshot must not change the current-cover early exit, search area, cheap shortlist, tie order, contact or reactive search, path and engagement caps or the retry deadline. Instrument call counts, candidate identity, unrounded scores, cooldowns, claims and commands. Run the shared geometry, intent and decision tests before enabling a different winner.
@@ -157,6 +161,21 @@ Count everyone over the same time window, including soldiers who never reach the
 
 Both studies used the same v1.27.1 PBO (`25a651b3628f…`). [Position](../research/probes/position_value/README.md) landed via `89c7fa1` and [departures](../research/probes/cover_departures/README.md) via `cf35094`. The coordinator reproduced both sets of tables and timelines byte for byte, independently counted movement while holding under ATTACK and checked the first-search scores against raw records. The [native controls](../research/probes/group_turn/README.md) and [release-time check](../research/probes/cover_departures/exit/README.md) are separate experiments. See the [workpad](../workpad/leaving_cover.md#evidence-in-the-main-checkout) for the archives.
 
-Integration verification passed HEMTT check and build, harness self-test, 55 analyzer tests, eight position reader tests and 73/73 dedicated-server and HC tests (`69bed33b`, locality passed, zero skips or harness script diagnostics). The integrated build matches the release PBO byte for byte. No gameplay change, new default, candidate A/B or human playtest in this delivery.
+The original research integration passed HEMTT check and build, harness self-test, 55 analyzer tests, eight position reader tests and 73/73 dedicated-server and HC tests (`69bed33b`, locality passed, zero skips or harness script diagnostics). The integrated build matches the release PBO byte for byte. No gameplay change, new default, candidate A/B or human playtest in this delivery.
 
-**Next action.** Characterise the wall comparison and the separate search-origin controls against `v1.27.1`. Keep the first candidate narrow enough that a playtester can tell whether the detour was worth taking. Do not use better results at a free halt to claim that cycling or native attack behaviour improved.
+## Combined playtest and integration
+
+On 18 December 2026 the maintainer reported a good playtest and approved integration of the combined evaluation. Merge `aa68412` brings `codex/halt_movement_evaluation` at `3569325` onto `c9f0af4`. Gameplay and test fixtures match `f913181`. The merged build matches the playtest PBO byte for byte (SHA-256 `cf8ce7ddbc1322fe34dda80ac00b94ff90bb226ae8ac2bb65a68989c5f4b58e4`). Release remains a separate decision. Version and defaults are unchanged.
+
+- [Halt](halt_position_value.md) keeps a screened firing opening against a low-value detour. The controlled benefit came with less shoulder screening. Player-led Halt and live ATTACK retain their earlier rules.
+- [Movement](voluntary_move_ownership.md) recognises the local origin of investigations and pursuits, protects the command issue from scheduler interleaving and uses an absolute sight expiry. Retain the limits on inferring who owns a movement order.
+- [Peeking](peek_ownership.md#coordinator-verification-of-short-arrivals) protects replacement orders, avoids replaying an identifiable spent step and preserves a response after ordinary arrival. The accepted build matched master on both independent short-walk replays. An earlier PBO at `4caed1e` still lost responses. The [final paired evidence](../benchmarks/peek_arrival/index.json) includes the control variation.
+
+The [combined verification](peek_ownership.md#coordinator-verification-of-short-arrivals) covers the dedicated server, HC and 153 scenarios against the pre-merge master. The maintainer accepted the combined gameplay. The playtest report did not specify player, Zeus, hosted, JIP or damage-enabled coverage. Keep the [manual release checks](../../tools/AGENTS.md#manual-release-matrix) open for those modes.
+
+**Integration checks at `aa68412`.** HEMTT check and build, harness self-test and 55 analyzer tests passed. The [accepted PBO had passed 78/78](peek_ownership.md#coordinator-verification-of-short-arrivals) before playtesting. The two post-merge full runs each finished 77/78 with no skips or script diagnostics. Keep both failures visible.
+
+- In `ebf428e8` the HC receiver recorded the server shooter's fire bearing 7.22° off, outside the allowed 6.32°. The locality test passed three isolated repeats (`d5371d0d`) and the second full run.
+- In `87a49e9a` the K3 attacker did not request Halt cover in the test window. The same test passed in the first run and three isolated repeats (`1c5adc5e`). Earlier controls also recorded that failure. Neither intermittent cause is resolved. Recheck both in the next release verification.
+
+**Next action.** Compare continued shelter and an ordinary rise at the first eligible opportunity after a real landing. Track protected observation, response, recovery and obedience through the next change of contact. Separate genuine opportunities from lost targets. Include native ATTACK and preserve the 80 m limit. The free-Halt result alone cannot establish that cycling improved.

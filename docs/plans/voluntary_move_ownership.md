@@ -2,6 +2,8 @@
 
 [Formation and orders](../decision_roadmap.md#formation-and-orders) · [Shared plan](using_cover.md#movement-duties-and-voluntary-searches) · Contributor study, 17 December 2026 · Base `c9f0af4` (v1.27.1 gameplay) · `codex/voluntary_move_ownership`
 
+**Accepted on master · 18 December 2026.** The maintainer playtested the combined build at `f913181` and approved [integration in `aa68412`](using_cover.md#combined-playtest-and-integration). The original contributor results below describe earlier builds. No release yet.
+
 ## Decision and scope
 
 A leader heard a shot or lost sight of an assigned enemy and started a search. While the leader takes shelter the mission activates a MOVE waypoint. Can cover return the soldier to that new duty without disturbing an independent personal order? Keep the [editable waypoint convention](cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves), cover selection, timing, player and ATTACK behaviour, scout reservation and perception rules. Change no setting.
@@ -107,9 +109,9 @@ The 60 intended turns averaged −18.3 versus +26.3 m, individual ranges −28.0
 
 **Separate issue for review.** In `review-449d05a8de-candidate-1` a leader had an initiative peek at 19.970 s and a planned Move to [4027.15,3951.48] at 20.003 s. At 23.592 the peek was still active. Cover captured the point at 23.625 and again at 53.826. After the waypoint at 72.005 the leader replayed that point at 76.017, still planned it at 105 s and lost 12.73 m toward the waypoint. This was outside search release. It does not establish what cleanup command reached Arma. Check preemption of the peek task separately before extending any origin rule. The other candidate miss had a valid route after Halt and insufficient progress. Coordinator evidence is in the local implementation review, `movement_28fcb3a/results/` and `peek_checks.csv`.
 
-## Handoff
+## Original handoff
 
-The correction is local to `codex/voluntary_move_ownership`. Review the actual gameplay at `28fcb3a`, tested with fixtures at `8d11598`. No integration, push, version or default change. The controlled cases support testing this route hand-back in play. Keep the original scripted group convention, same-point waypoint caveat, uncertain ownership and hidden orders visible during review. No human playtest here. Exercise player Move, Stop and Return to Formation, Zeus takeover and release, a repeated investigation under pressure, an editable first waypoint both before and after hand-back, transfer and the [manual matrix](../../tools/AGENTS.md#manual-release-matrix). Check the leader's and members' real travel, including when ATTACK ends. The coordinator owns shared planning and integration.
+The original contributor verified gameplay at `28fcb3a` with fixtures at `8d11598`. The combined branch incorporated the search delta at `5526ce9`. The controlled cases support testing this route hand-back in play. Keep the original scripted group convention, same-point waypoint caveat, uncertain ownership and hidden orders visible during review. Exercise player Move, Stop and Return to Formation, Zeus takeover and release, a repeated investigation under pressure, an editable first waypoint both before and after hand-back, transfer and the [manual matrix](../../tools/AGENTS.md#manual-release-matrix). Check the leader's and members' real travel, including when ATTACK ends. The coordinator owns shared planning and integration.
 
 ## Combined evaluation follow-up
 

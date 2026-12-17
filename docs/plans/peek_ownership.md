@@ -2,6 +2,8 @@
 
 [Formation and orders](../decision_roadmap.md#formation-and-orders) · [Cover and movement duties](using_cover.md#movement-duties-and-voluntary-searches) · 17 December 2026 · Contributor candidate on `codex/peek_ownership` from [search ownership](voluntary_move_ownership.md) at `12a29dc`
 
+**Accepted on master · 18 December 2026.** The maintainer playtested the combined build at `f913181` and approved [integration in `aa68412`](using_cover.md#combined-playtest-and-integration). The original contributor results below describe earlier builds. The release version remains v1.27.1.
+
 ## Decision and scope
 
 A leader steps out to see a threat. Two members fall back in. A close pass sends the leader to shelter before the step ends. The leader should be free to take a later mission waypoint. If the mission gave a personal Move, even to the same point, preserve that duty.
@@ -154,11 +156,11 @@ python3 tools/run_tests.py ab --base master --head f63b35f -j 14
 - In the original search panel, planned turns with progress changed 0/20 to 19/20. The one pursuit member without a detour had the route but gained only 8.0 m. All eight private and eight unsuperseded searches per side continued with progress. Neither build had a qualifying ATTACK in the six concealment attempts. This does not settle hidden-order behaviour.
 - Live observations were mixed. In the 150 m RED lull west shifts per soldier averaged 0.25 to zero and shots 40.6 to 34.5. In the damage lull shifts rose from 0.25 to 0.50 and shots from 25.8 to 48.15. Normal advance rose from 36.50 to 42.35 m but mean northward gain in the following 50 s without opposition fell from 138.70 to 103.15 m. Normal advance with damage rose from 33.85 to 60.30 m. RED attack advance rose from 21.15 to 39.75 m while loss share changed from zero on 1/2 measured groups to 0.05 on 2/2. The analyzer also highlighted a change from one to four crouching soldiers at cutoff in four 100 m live cover-choice trials. Two groups per side in each lull, advance and attack comparison and no matching live A/A give little basis for causal claims.
 
-## Handoff
+## Original handoff
 
-Local contributor branch `codex/peek_ownership`, based directly on `12a29dc`, verified gameplay and fixtures `f63b35f`. Subsequent commits cover documentation and benchmark evidence only. No merge, push, tag, release or default change. No human playtest.
+Local contributor branch `codex/peek_ownership`, based directly on `12a29dc`, verified gameplay and fixtures `f63b35f`. Subsequent commits cover documentation and benchmark evidence only. Combined verification and human acceptance followed on the evaluation branch.
 
-I recommend playtesting the fixed candidate alongside the parent. It protected the demonstrated private orders and stopped the reproduced double replay. The observed cost when both followers leave and the slower later turn without cover need a maintainer judgement. Try both in mission play, including a lone remaining follower, early withdrawal before a plan settles, an editable first waypoint, a concealed order emerging after ATTACK, player Move, Stop and Return to Formation, Zeus takeover, transfer, hosted play and JIP. Compare actual movement and protection across the [manual checks](../../tools/AGENTS.md#manual-release-matrix). The coordinator owns roadmap changes and integration.
+The original recommendation was to playtest the fixed candidate alongside the parent. It protected the demonstrated private orders and stopped the reproduced double replay. The cost when both followers leave and the slower later turn without cover remain playtest risks. Keep both in mission checks, including a lone remaining follower, early withdrawal before a plan settles, an editable first waypoint, a concealed order emerging after ATTACK, player Move, Stop and Return to Formation, Zeus takeover, transfer, hosted play and JIP. Compare actual movement and protection across the [manual checks](../../tools/AGENTS.md#manual-release-matrix). The coordinator owns roadmap changes and integration.
 
 ## Combined evaluation follow-up
 
@@ -181,7 +183,7 @@ The last verified stop and first watch or fire decision now run together. A memb
 - The earlier `sameMid` failure reproduced on both `c89433f` and `137aa5b` with the preceding HC test order. In both, `new order before launch` protected the personal replacement directly. The combined actor was already within 0.6 m at inspection. Only that explicit refusal, no diversion command or claim, and an observed personal plan or arrival can bypass the hold assertion. Settled replacements must still reach a hold and replay.
 - Against the exact same completed test mission, `137aa5b` lost pending authority during the forced sweep. The revised task kept the walk through confirmation and reached the look. Cancelling before a plan left no cleanup right. The sweep is deliberately forced at the vulnerable instant. Its incidence in ordinary missions remains unknown.
 - In the member fixture a formation gate is substituted to exercise the executor. The native stop control returned JOIN and admitted a fire task on both builds. To exercise the other branch the fixture uses the real end check and a real move to the soldier's feet. A separate run without the early sweep isolated this result. The previous build lost the immediate and delayed fire handoffs. The candidate admitted both and yielded the look to a new personal Move. Fire admission alone does not establish a shot or hit.
-- Eight of eight focused repeats passed all three tests for interrupted peeks, ordinary completion and search return. No gameplay acceptance or release decision. Check a short opening with a real subordinate, both visible and occluded contacts, player and Zeus replacement orders and multiplayer responsiveness in play.
+- Eight of eight focused repeats passed all three tests for interrupted peeks, ordinary completion and search return. Those checks preceded the short-arrival correction and playtest acceptance. Check a short opening with a real subordinate, both visible and occluded contacts, player and Zeus replacement orders and multiplayer responsiveness in play.
 
 ### Timing comparison
 
@@ -214,13 +216,13 @@ The full comparison `ab1-edf3ae692a9b` used clean checkout `4caed1e` against `c9
 
 Full server and HC runs `ac323a12` and `84fcb3ca` each passed 76/77 with locality and no script diagnostics. The first had an ATTACK moveTo timeout in K1, the second an angled G8 refusal with “no room to blend”. The same K1 timeout appeared in one of four focused runs on each of `137aa5b` and `4caed1e`. The previous build also had one K2 startup failure. This does not resolve the underlying ATTACK variability.
 
-The final standalone run `9b67b36b` with the benchmark workers idle passed 77/77, including HC locality, ATTACK and hop guards, with no skips or script diagnostics. This leaves the causes of the earlier failures open. HEMTT check, build without binarisation and the harness self-test passed. Gameplay and the delivered PBO are unchanged since `4caed1e`. Later commits only revise the benchmark observer and preserve evidence.
+The final standalone run `9b67b36b` with the benchmark workers idle passed 77/77, including HC locality, ATTACK and hop guards, with no skips or script diagnostics. This leaves the causes of the earlier failures open. HEMTT check, build without binarisation and the harness self-test passed. That earlier evaluation used `4caed1e` gameplay through `546a3b7`. The short-step correction below superseded it.
 
 ## Short step arrival
 
 The combined candidate at `546a3b7` has the same gameplay as `4caed1e`. In the coordinator's sixteen-walk fixture, 10/48 instrumented trials and 6/48 passive trials missed both the watch and the fire handoff. In the ten instrumented misses the walk had a matching plan. Seven soldiers cleared MOVE just outside 0.8 m, then coasted inside. Three still showed MOVE with DoNotPlan inside 0.8 m. In a separate frame trace I saw DoNotPlan still naming the step immediately before NO CMD and at that callback. A self-follow instead showed a clear while the plan still read LEADER PLANNED.
 
-Keep the movement check strict. Use the existing observer to retain only a chance to respond when a confirmed local step ends in DoNotPlan at its own point near the destination. Wait briefly within the existing walk limit for readiness, no command and the original arrival distance. Keep the evidence revocable through a watch and disallow any cleanup move or transfer from that state. Reject intervening commands, control changes, locks and preemption. Exercise both orders of observation, same-point and different replacements, locks and withdrawal. Compare short walks and the existing long and interrupted controls. Leave the broad verification and release decision to the coordinator.
+Keep the movement check strict. Use the existing observer to retain only a chance to respond when a confirmed local step ends in DoNotPlan at its own point near the destination. Wait briefly within the existing walk limit for readiness, no command and the original arrival distance. Keep the evidence revocable through a watch and disallow any cleanup move or transfer from that state. Reject intervening commands, control changes, locks and preemption. Exercise both orders of observation, same-point and different replacements, locks and withdrawal. Compare short walks and the existing long and interrupted controls. The coordinator verified the combined build. Release remains with the maintainer.
 
 ### Implementation and focused checks
 
@@ -236,7 +238,7 @@ The first version withdrew on every group MOVE event. That cost a valid look or 
 
 ### Coordinator verification of short arrivals
 
-The [paired benchmark and same-build control](../benchmarks/peek_arrival/index.json) use clean checkout `f913181` and four repeats with eight soldiers per scenario. Gameplay went from `4caed1e` (also used at `546a3b7`, PBO `c59d5e5caca6`) to `f913181` (PBO `cf8ce7ddbc13`). These are evaluation builds. No release or merge into master.
+The [paired benchmark and same-build control](../benchmarks/peek_arrival/index.json) use clean checkout `f913181` and four repeats with eight soldiers per scenario. Gameplay went from `4caed1e` (also used at `546a3b7`, PBO `c59d5e5caca6`) to `f913181` (PBO `cf8ce7ddbc13`). The maintainer subsequently approved the latter build for integration.
 
 | Observed during the short walk comparison | Previous | Corrected |
 | --- | ---: | ---: |

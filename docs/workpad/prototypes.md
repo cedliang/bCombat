@@ -1,6 +1,6 @@
 # What is worth adapting?
 
-[Coordinator desk](README.md) · 17 December 2026 · CEH on `master` at `a255c9a` · [Current priorities](../decision_roadmap.md)
+[Coordinator desk](README.md) · 18 December 2026 · Gameplay at `aa68412` · [Current priorities](../decision_roadmap.md)
 
 **No outstanding branch to merge.** The useful experiments live mostly in research missions. A frequent failure in these studies is success on the quantity the change directly controls, followed by failure one step later. A soldier can start promptly and lose the next order, reach the chosen spot and see nothing, or look stuck while already protected. Follow the same soldier until the tactical opportunity or mission obligation changes.
 
@@ -8,7 +8,7 @@
 
 **Use now as instruments.** Keep the [two-member launch cases](cover_launch.md#the-next-detour), [raw event observer](../plans/contact_responses.md#first-experiment) and [cover observations](reachable_cover.md#participating-from-cover). The [animation and path work](engine_visibility.md) distinguishes a pending animation from a pause and an exposed stop from shelter away from the goal. In the mirrored test the same follower could move directly away from its old slot. No general formation workaround follows. Preserve original harness pins. Use separate fixtures for current gameplay.
 
-**Free halt control.** Use the [v1.27.1 studies](leaving_cover.md#the-decision-after-v1271) and the [implementation plan](../plans/using_cover.md) for the first comparison. At a halt, a soldier can already be protected before [Halt Cover](../../addons/main/lib/halt.sqf) asks for a destination. [P4a](../decision_roadmap.md#p4a) has a clear reversal between sheltered and exposed soldiers, even on hold fire. The current [`cover_held` probe](../../addons/main/lib/utility.sqf) also depends on close cover. Calling it unchanged could miss the 6.35 m case again. Compare staying with reachable destinations using perceived protection here. Keep the definition of travel completion separate. If Halt stops displacing a useful stationary action, remeasure the remaining conflict before extending the comparison.
+**Free halt control.** Use the [accepted Halt comparison](../plans/halt_position_value.md) on `aa68412`. The [v1.27.1 studies](leaving_cover.md#the-decision-after-v1271) establish the earlier behaviour. Keep the definition of travel completion separate from what counts as local screening. Remeasure any remaining conflict with stationary initiative before widening the choice.
 
 **Conditional posture experiment.** At an [existing hold](../decision_roadmap.md#p5a), compare the useful window for a normal rise and a high kneel if it could change the stay or move decision. Include the next task and an urgent order. Keep the [timing and exit recount](cover_participation.md#when-to-end-the-pose) with the test. The ordinary rise has a substantial head start in responsiveness. Check how often a more protected response can still arrive in time.
 

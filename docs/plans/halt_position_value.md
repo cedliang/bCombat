@@ -1,10 +1,12 @@
 # Keeping a working opening at a free halt
 
-[Decision roadmap](../decision_roadmap.md#p4a) · [Shared design](using_cover.md#first-implementation-at-a-free-halt) · Candidate, 17 December 2026 · Base `c9f0af4` · `codex/halt_position_value`
+[Decision roadmap](../decision_roadmap.md#p4a) · [Shared design](using_cover.md#first-implementation-at-a-free-halt) · Original candidate, 17 December 2026 · Base `c9f0af4` · `codex/halt_position_value`
+
+**Accepted on master · 18 December 2026.** The maintainer playtested the combined build at `f913181` and approved [integration in `aa68412`](using_cover.md#combined-playtest-and-integration). The original contributor results below describe earlier builds. No release yet.
 
 ## Decision and scope
 
-**Ready for a focused playtest at `c93e7d5`.** Keeping the crouched opening improved protected observation and effective responses in both comparisons. It also exposed a shoulder and drew more fire. Automatic posture and prompt resumption after a contact changes remain open questions.
+**Initial comparison at `c93e7d5`.** Keeping the crouched opening improved protected observation and effective responses in both comparisons. It also exposed a shoulder and drew more fire. Automatic posture and prompt resumption after a contact changes remain open questions.
 
 A crouched soldier can see around the end of a wall with their torso screened. Will another few metres of cover justify losing that opportunity? The [position panel](../research/position_value.md) found that the ordinary Halt trip often traded observation and effective response for better shoulder protection. A blind mark a metre away had similar obstruction but no clear line out. A soldier behind a lower barrier gained a useful rise **after** moving. The [squad observations](../research/cover_departures.md) found few ordinary Halt requests and many blind holds. This experiment only addresses a fresh Halt trip.
 
@@ -93,10 +95,10 @@ The coordinator checked all eight turning-lane misses. By 15.11–15.41 s each h
 
 An isolated two-actor calibration `haltcost99388e` used four fresh mission pairs and the regression's working edge. Each measured count found one proximity check, one path and one destination engagement. Hard probes went from six to nine, with one additional real-eye VIEW. A successful candidate trace gave low 5.85 m, torso 5.89/5.78/5.74 m, VIEW 1 and scores 45 vs 42.8202. For timing, repeat maintenance on the same frame, reset only the Halt retry between calls, suppress competing pursuit, initiative and combat actions and decline task admission. Each mission timed four blocks of 20 sweeps with level 4 off, on, on, off. Across 160 sweeps per condition and build, means in ms were 0.744 → 0.869 with tracing off and 0.694 → 0.906 with tracing on. This deliberately selects one eligible search per sweep on a shared host. It excludes actual movement and is no estimate of ordinary frame cost. First pilot `haltcost27ca97` excluded because stock did not enter the current-cover check. The final probe requires the same nearest enemy. Local inputs and logs live alongside `tmp/halt/cost.py`.
 
-## Recommendation and handoff
+## Original recommendation and handoff
 
-**Take the fixed candidate into a focused playtest.** It recognises a genuine opening and preserves the ordinary trip from the exposed BLUE and useful-rise controls. The repeated gain under opposition came with much less shoulder protection. AUTO under return fire remains a weak case. The changing-bearing misses merit watching even where an unclaimed Move took over. No human play or damage-enabled test of these openings has established that the trade is acceptable.
+**Original playtest question.** Is preserving the opening worth the extra exposure? It recognises a genuine opening and preserves the ordinary trip from the exposed BLUE and useful-rise controls. The repeated gain under opposition came with much less shoulder protection. AUTO under return fire remains a weak case. The changing-bearing misses merit watching even where an unclaimed Move took over. The later combined playtest was positive. Damage-enabled outcomes at these specific openings remain unconfirmed.
 
 Compare `c93e7d5` with `c9f0af4` at a quiet wall, then allow opposing fire against MIDDLE and AUTO. Watch the first shot after the opening closes, the shoulder left out, later incoming movement, blind pauses and response to an edited order or departing leader. Check player squads with Halt off and on and the [manual release matrix](../../tools/AGENTS.md#manual-release-matrix). Reconsider the price if the extra return fire overwhelms the response gain or a voluntary trip is repeatedly missed. Leave history, other postures and changes to existing holds for separate decisions.
 
-This contributor branch stops before integration. The final evidence commit changes only this record and the two archived runs. Check the neighbouring search-origin work against order resumption and the shared test registry, then verify any combined build separately. The coordinator owns the shared plan and roadmap.
+The [combined verification](peek_ownership.md#coordinator-verification-of-short-arrivals) includes the short-arrival correction and checks of the original Halt controls.

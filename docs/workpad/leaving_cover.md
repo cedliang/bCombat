@@ -1,10 +1,18 @@
 # Why did the soldier leave?
 
-[Coordinator desk](README.md) · 17 December 2026 · [Participation evidence](cover_participation.md) · [Decision model](../decision_roadmap.md#1-decision-model)
+[Coordinator desk](README.md) · 18 December 2026 · [Participation evidence](cover_participation.md) · [Decision model](../decision_roadmap.md#1-decision-model)
 
 **Play observation.** In larger fights the maintainer sees one set of soldiers leave shelter as incoming fire shifts away, draw fire and return to cover while others leave. Slower movement is welcome when it buys sustained, useful participation from shelter. A quiet soldier can be observing or recovering. A long blind wait can waste the same opportunity. The observation motivates a check of individual decisions. It does not establish that suppression decay caused the exchange.
 
 **Maintainer direction.** The ongoing usefulness of a position belongs in the common decision. In AI-led groups without an active waypoint, the maintainer accepts more freedom to stay away from the native formation slot when doing so helps the soldier contribute. Preserve mission and player authority. In the longer term, considering cover should be routine throughout combat, including quiet intervals. That need not entail owning a STOP continuously or searching for destinations on every tick. See [formation and orders](../decision_roadmap.md#formation-and-orders).
+
+## Accepted combined build
+
+The maintainer accepted the [combined playtest](../plans/using_cover.md#combined-playtest-and-integration) on 18 December. Use merge `aa68412` for the next comparison. Release is deferred. The change preserves a working opening at a free halt. The cycling observation above concerns many soldiers who were already holding cover without a useful view. That remains the next decision.
+
+- **Keep the controls separate.** A long timeout walk caught early loss of movement ownership. Short ordinary walks caught a second failure at arrival even after the first fix. A soldier can lose permission to stop or replay the step and still be eligible to look or fire as the last stride ends. Retain the [arrival, replacement and sibling controls](../plans/peek_ownership.md#coordinator-verification-of-short-arrivals) in posture work. Watch for missed looks when Arma clears the destination too early to identify the step.
+- **Keep the movement costs visible.** If every recently rejoined follower gets a separate Move, a leader may preserve an old point. A personal Move can delay a later waypoint. Check actual gain as well as the plan. Keep [native ATTACK travel](cover_launch.md#uninterrupted-attack-travel) separate from deciding how to serve that objective from shelter. The K1 timeout, K2 travel after interruption and G8 angled-hop refusal have earlier examples. Reopen on a reproducible change in behaviour.
+- **Evidence.** The [archived comparison](../benchmarks/peek_arrival/index.json) travels with Git. On this host `tmp/peek_arrival_review/` preserves the original failure. `tmp/cover_evaluation_f913181/` holds the accepted PBO, checksums, independent replays and full report. `tmp/arrival_review_final/` in the evaluation worktree holds the additional diagnostic scripts. Keep the earlier `tmp/three_cover_checks/` and `tmp/cover_evaluation_4caed1e/` builds distinct.
 
 ## The decision after v1.27.1
 
@@ -14,7 +22,9 @@ The [separate stance check](../research/probes/cover_departures/exit/README.md) 
 
 The maintainer wants **ATTACK to describe the objective** and the individual soldier to choose how to pursue it. The [overlap sample](../research/cover_departures.md#attack-is-an-objective) points to checking new incoming choices and physical movement under an owned STOP before changing release timing. Command, assignment and perception can all disagree. An attack can serve its purpose from cover, and an ATTACK can hide a newer order. Preserve the attack while legitimate, take no new ownership on that evidence and check what becomes visible after withdrawal.
 
-**Separate mission issue.** A planned point on a self-led soldier can be a scripted group move, a private assignment or our own old investigation. [Reissuing the point](../research/probes/group_turn/README.md) alone can cost the next turn. Do not solve that by always following self. Inspect the original local issue first. Scout expiry ends a resource reservation, without withdrawing the underlying command. The [next correctness comparison](../plans/using_cover.md#movement-duties-and-voluntary-searches) must include the same order without any detour.
+**Separate mission issue.** A planned point on a self-led soldier can be a scripted group move, a private assignment or our own old investigation. [Reissuing the point](../research/probes/group_turn/README.md) alone can cost the next turn. Do not solve that by always following self. Inspect the original local issue first. Scout expiry ends a resource reservation, without withdrawing the underlying command. The [integrated search comparison](../plans/voluntary_move_ownership.md) includes the same order without any detour. Retain that control when extending movement ownership.
+
+**Before release.** Repeat the [integration checks](../plans/using_cover.md#combined-playtest-and-integration), including the HC fire-bearing tolerance and K3 Halt request under native ATTACK. Both passed three focused runs after separate full-suite failures. Keep the original assertions. The integration logs are under `tmp/integrate_halt_movement_3569325/` in the main checkout.
 
 ### Evidence in the main checkout
 
@@ -24,7 +34,7 @@ The maintainer wants **ATTACK to describe the objective** and the individual sol
 
 ## Three different choices
 
-- At a free halt, [Halt Cover](../../addons/main/lib/halt.sqf) can take a second trip from an already useful position. It skips an existing hold. Staying here means declining the trip. Arma still controls the soldier.
+- At a free halt, [Halt Cover](../../addons/main/lib/halt.sqf) can now decline a second trip from a demonstrated working opening. It skips an existing hold. Staying here means declining the trip. Arma still controls the soldier.
 - During a hold, [task cleanup](../../addons/main/lib/task.sqf) and [maintenance](../../addons/main/lib/maintenance.sqf) can call `task_rejoin`. The latter can release movement before the next initiative opportunity. Declining to release a valid hold preserves an existing STOP. The exit checks already consider suppression, threat freshness, the leader, orders and time. They do not compare the value of continued observation or action here with the alternatives. A native ATTACK can coexist with the owned STOP.
 - Another [incoming reaction](../../addons/main/lib/suppression.sqf) can replace a hold directly. The [Stay offer](../../addons/main/lib/utility.sqf) depends on a close protection probe. Press can also leave the soldier where they are. After hand-back, an ordinary Stay win does not cancel an existing movement order. The opt-in Contact walk has its own conversion to a hold.
 

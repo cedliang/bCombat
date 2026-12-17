@@ -1,8 +1,10 @@
 # bCombat decision roadmap
 
-**Active roadmap · 17 December 2026 · [v1.27.1](../changelog.txt) released · [Cover hold distance](plans/cover_cohesion.md)**
+**Active roadmap · 18 December 2026 · [v1.27.1](../changelog.txt) released · [Cover hold distance](plans/cover_cohesion.md)**
 
-**Next, [compare staying with an ordinary Halt trip](plans/using_cover.md#first-implementation-at-a-free-halt).** Test whether a soldier can recognise and keep a working opening on `v1.27.1`. In parallel, [check what movement cover is returning to](#formation-and-orders). Keep one design for [using cover](plans/using_cover.md) across arrival, combat and release. Neither experiment has changed the game.
+**Accepted on master, unreleased.** The maintainer playtested the [combined build](plans/using_cover.md#combined-playtest-and-integration) merged in `aa68412`. AI-led soldiers can keep a working opening at a free halt. A new route can supersede an identifiable voluntary search. An ordinary peek can finish with a look or engagement even as Arma clears the walk.
+
+**Next, [recover a view during an existing hold](#p5a).** Compare continuing in the current posture with an ordinary rise while the contact is still actionable. Include native ATTACK. Measure protection, participation and the return to duty together before adding a posture or changing release timing.
 
 **Product direction.** Soldiers should routinely consider how to use cover throughout a fight, even between incoming rounds. Slower progress is welcome when it buys protection, recovery and sustained participation. Preserve prompt reactions and the ability to resume the right order. Allow [more freedom from formation](#formation-and-orders) in AI-led groups without an active waypoint or competing orders.
 
@@ -15,9 +17,9 @@
 | [P3](#p3) | Would revisiting a second contact in the same queue call help? | Closed on current evidence · no selector |
 | [Participation from cover](#participation-from-cover) | What does the current position let the soldier do? | Study complete · common measure for the next decisions |
 | [Leaving cover](#leaving-cover) | Which decisions make soldiers leave? | Measured on v1.27.1 · [squad traces](research/cover_departures.md) |
-| [P4a](#p4a) | Is the proposed trip better than using the current opening? | Next gameplay comparison · [plan](plans/using_cover.md) |
-| [Formation and orders](#formation-and-orders) | Should cover replay a search that bCombat initiated? | Next correctness check · before longer holds or chained moves |
-| [P5a](#p5a) | Can a soldier recover a useful view from a hold? | Test existing postures first, then a different opening |
+| [P4a](#p4a) | Is the proposed trip better than using the current opening? | Accepted at a free AI-led halt · [limits and evidence](plans/halt_position_value.md) |
+| [Formation and orders](#formation-and-orders) | Should cover replay a search that bCombat initiated? | Search return and interrupted peeks accepted · [ownership limits](plans/using_cover.md#movement-duties-and-voluntary-searches) |
+| [P5a](#p5a) | Can a soldier recover a useful view from a hold? | Next comparison · existing postures during a hold |
 | [ATTACK](#attack-as-an-objective) | Can the soldier keep engaging from shelter? | Include in the same comparisons · track physical movement |
 | [Moving between positions](#moving-between-positions) | Is another piece of cover worth the trip during a hold? | Later · preserve the original obligation across moves |
 | [Reachable cover](#reachable-cover) | Would a different landing have helped? | Conditional on losses at the stop · keep J experimental |
@@ -83,7 +85,7 @@ Check the current checkout before scoping work. Function names in this document 
 | [Reactive decisions](../addons/main/lib/suppression.sqf) and [events](../addons/main/lib/event_handlers.sqf) | Incoming fire, hits and explicit requests have different permissions. Compatible protected reactions can be reused for up to a second after a protection check. A hit can reopen an ordinary search. On incoming fire, eligible smoke joins the shared comparison. Scripted return fire remains a separate, compatible follow-up. |
 | [Perception](../addons/main/lib/geometry.sqf), [hearing](../addons/main/lib/hearing.sqf) and [danger](../addons/main/lib/fsm.sqf) | Alertness and suppression are separate. Heard gunfire contributes the strongest gain in a one-second window. A recent, precise enemy fix within 150 m can keep effective alertness at 20 while underlying recovery continues. Hearing and incoming fire cannot grant scripted recognition. Visible confirmation requires a fresh, precise personal sighting while Arma is registering it. |
 | [Movement](../addons/main/lib/movement.sqf) and [tasks](../addons/main/lib/task.sqf) | Search estimates shelter along a straight segment. Travel logic observes actual progress and engine plan changes. It allows detours and can reconsider a lost reactive move once. A route estimate cannot establish reachability. |
-| [Halt](../addons/main/lib/halt.sqf), [contact](../addons/main/lib/contact.sqf) and [initiative](../addons/main/lib/initiative.sqf) | Halt uses shared destination scoring. Contact uses the shared comparison with extra eligibility and switching costs. Initiative looks for an engagement from here before comparing a burst and a shift, with a possible later hand-back. [Maintenance](../addons/main/lib/maintenance.sqf) orders these attempts. |
+| [Halt](../addons/main/lib/halt.sqf), [contact](../addons/main/lib/contact.sqf) and [initiative](../addons/main/lib/initiative.sqf) | At a free AI-led halt a demonstrated opening can beat or tie an ordinary destination. Continuing takes no task or movement claim. Contact uses the shared comparison with extra eligibility and switching costs. Initiative looks for an engagement from here before comparing a burst and a shift, with a possible later hand-back. [Maintenance](../addons/main/lib/maintenance.sqf) orders these attempts. |
 | [Cover release](../addons/main/lib/task.sqf) | Since [v1.27.1](plans/cover_cohesion.md), `task_rejoin` checks horizontal distance to the movement anchor against 80 m before `cover_exit_reason` considers the minimum hold, pressure and threat. This is separate from the [formation slot used in selection](../addons/main/lib/movement.sqf). The release rules do not score the continuing value of the position. |
 | [Owner](../addons/main/lib/owner.sqf) and [unit lifecycle](../addons/main/lib/unit.sqf) | Task priority controls preemption. A cover hold, hearing scout or continuing burst can still occupy a resource after the initiating task. Check `owner_may_act` and the [command inventory](command_ownership.md). A free task slot alone is insufficient. |
 
@@ -131,7 +133,7 @@ Use the [existing observer](research/cover_participation.md#what-counts-as-parti
 
 **The [v1.27.1 study](research/cover_departures.md) reproduced cycling.** Of 40 departures followed by movement, renewed pressure and a new claim in initially unordered squads, 39 followed holds without confirmed personal sight or an impact-linked shot. Twenty-five returned within 3 m. Some pauses may have bought recovery. A separate 51 holds across all duties gave way directly to another movement claim. A new shooter can invalidate an otherwise useful position.
 
-A [working opening](research/position_value.md) needs a way to compete at a free halt. A blind hold needs a chance to regain contact or reach a better position. In [eight further fights](research/probes/cover_departures/exit/README.md), an ordinary posture showed a nominal opening to the initiative focus at nine of 24 time limits and none of 35 threat-loss releases. Check [during the hold](plans/using_cover.md#from-arrival-to-the-next-opening) while there is still time to act. Preserve useful waiting, immediate defence and legitimate departures. No general increase in hold duration.
+A [working opening](research/position_value.md) now competes at a free halt. During a hold, a soldier who has lost sight of the fight may still be able to recover a view or reach a better position. In [eight further fights](research/probes/cover_departures/exit/README.md), an ordinary posture showed a nominal opening to the initiative focus at nine of 24 time limits and none of 35 threat-loss releases. Check [during the hold](plans/using_cover.md#from-arrival-to-the-next-opening) while there is still time to act. Preserve useful waiting, immediate defence and legitimate departures. No general increase in hold duration.
 
 #### Formation and orders
 
@@ -139,7 +141,7 @@ A [working opening](research/position_value.md) needs a way to compete at a free
 
 In the [turn comparison](research/cover_departures.md#which-duty-survived), all ten edited routes ended with the correct leader plan. All ten scripted group moves ended on the old point, against zero with cover disabled. The [native check](research/probes/group_turn/README.md) reproduces this cost of personal replay and the loss of private orders with unconditional self-follow. Keep the editable route convention and the current policy for ambiguous duties.
 
-**Parallel correctness experiment.** [Trace voluntary search origins](plans/using_cover.md#movement-duties-and-voluntary-searches) through cover. In the free arm every early personal replay traced to a hearing investigation or pursuit. Check a new order during and after the detour, with and without interruption by cover. Preserve useful searches. Resolve this before increasing how long cover owns movement or carrying a return through more moves.
+**Accepted in `aa68412`.** A distinct MOVE can supersede [a locally proven investigation or pursuit](plans/voluntary_move_ownership.md) that began without a waypoint. The leader can resume the route. A member needs a search outside the permitted area and a leader already following that route. [Interrupted peeks](plans/peek_ownership.md) no longer supply a private return point when the leader’s spent step is still identifiable. Preserve genuine personal orders. If all newly rejoined followers move independently, ambiguity can still cost the leader a turn. Verify the actual travel after hand-back.
 
 #### ATTACK as an objective
 
@@ -171,7 +173,9 @@ Use the same position assessment as [P5a](#p5a). Recheck timing conflicts after 
 
 #### P4a
 
-**[First implementation at a free halt](plans/using_cover.md#first-implementation-at-a-free-halt).** Test a no-command alternative against the ordinary eligible destination. Preserve the existing exposure escape, area, close-cover and arrival checks, separate player-led opt-in, reactive decisions and order guards. An extra voluntary trip must justify its cost.
+**[Free Halt accepted](plans/halt_position_value.md) in `aa68412`.** At a free AI-led halt, staying scores 45 when the soldier has a fresh personal sighting, a clear view and nearby hard cover screening all three torso points. Staying wins a tie with a low hard-cover move. A better destination can still justify a trip. Keep player-led Halt, active ATTACK and reactive cover on their existing paths.
+
+This first comparison can trade shoulder protection for participation. It leaves the relative value of different openings and the duration of an existing hold open for further work. Revisit the value if the exposure cost outweighs the opening in play, or if useful positions are repeatedly missed. Keep the [joint design](plans/using_cover.md) for decisions during a hold.
 
 In the [position panel](research/position_value.md#at-the-actual-decision) a fresh personal fix and a clear line from the actual eye to the perceived point distinguished all eight working MIDDLE positions from all eight inner ones. The nominal stance test missed the opening. Seven of eight AUTO soldiers had no current eye line despite recent screened responses. Treat a positive observation as useful evidence. Leave room for a temporary duck and for geometry to change.
 
@@ -195,7 +199,7 @@ Start with `test_halt_cover`, `test_halt_player_squad`, `test_initiative`, `test
 
 **[Use the existing hold while the opportunity lasts](plans/using_cover.md#from-arrival-to-the-next-opening).** In the [timing comparison](workpad/cover_participation.md#when-to-end-the-pose) at one barrier, ordinary rising produced 25/32 responders within eight seconds. Retaining a high kneel across task completion produced none by then and 14/32 later with more of the torso screened. Extending the task itself restored sight for 27/32 and yielded no linked responses. Eight seconds was a reporting point. Avoid a fixed timer.
 
-Keep the stock behaviour as a control. The [current peek](../addons/main/lib/task.sqf) obtains a perceived anchor but also checks visibility to `aimPos`. Test both postures with the same permitted evidence when the contact [moves unseen](research/cover_participation.md#can-the-existing-task-use-the-high-kneel). Separate the value of the pose from the effect of changing what the soldier knows.
+Use the [accepted short peek](plans/peek_ownership.md#short-step-arrival) as a control. Its last stride can finish without regaining authority to move. The [current peek](../addons/main/lib/task.sqf) obtains a perceived anchor but also checks visibility to `aimPos`. Test both postures with the same permitted evidence when the contact [moves unseen](research/cover_participation.md#can-the-existing-task-use-the-high-kneel). Separate the value of the pose from the effect of changing what the soldier knows.
 
 Compare continuing, the [ordinary rise](research/cover_participation.md#vertical-initiative) and a high kneel on short and sustained openings after real arrivals. Match the actual stops and starting poses where possible. Retain all assignments in the main result. Time the opportunity, actual pose, fresh observation, response and return separately. Check whether the next task can use the pose and whether the existing owner can safely restore it at an eligible transition. Test a changed bearing, a mission stance, interruption, locality transfer and movement on a replacement order. A useful pose must justify any delay and leave no unwanted gait. Preserve ordinary peeking if it wins.
 
