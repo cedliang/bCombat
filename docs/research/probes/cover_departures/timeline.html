@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cover departures · v1.27.1</title>
+<style>
+*{box-sizing:border-box} body{background:#f7f5ed;color:#183531;font:16px/1.45 system-ui;margin:0}main{width:min(100%,1090px);padding:26px 20px;margin:auto}
+h1{font:normal clamp(28px,4vw,44px) Georgia;margin:10px 0}h2{font-size:14px;text-transform:uppercase;letter-spacing:1px}
+small{color:#45625e}select,button{color:inherit;font:inherit;cursor:pointer;background:white;border-radius:4px;padding:8px;border:1px solid #b7c5bf} select{max-width:100%}
+.grid{display:grid;grid-template-columns:1.2fr 1fr;gap:26px;margin-top:15px}#field{width:100%;background:#163530;border-radius:6px}
+nav{display:flex;gap:15px;align-items:center;margin:18px 0}input{flex-grow:1;accent-color:#1a6658;min-width:45px}b,time{font-variant-numeric:tabular-nums}
+#log{max-height:288px;overflow:auto;background:#fff;border:1px solid #c6cfc9}#log button{display:block;border:none;border-bottom:1px solid #ddd;font-size:14px;text-align:left;width:100%}
+#log button:hover,#log button.now{background:#f7da96}time{display:inline-block;min-width:63px;color:#825530}
+#stats{background:#fffcf4;padding:15px;line-height:1.65;border-left:4px solid #c88620}p{margin:8px 0}#time{min-width:72px}
+@media(max-width:740px){.grid{grid-template-columns:1fr}nav{gap:6px}button{font-size:14px}}
+</style>
+<main><small>bCombat &nbsp; / &nbsp; 1.27.1 &nbsp; / &nbsp; Dedicated VR observation</small>
+<h1>What happened after shelter?</h1>
+<label>Trace &nbsp;<select id="pick"></select></label>
+<nav><button id="back" aria-label="Previous sample">−</button><button id="play">Play</button>
+<input type="range" min="0" value="0" id="cursor" aria-label="Sample time">
+<button id="forward" aria-label="Next sample">+</button><b id="time"></b></nav>
+<div class="grid"><div><svg id="field" viewBox="0 0 500 435" role="img" aria-label="Squad positions viewed from above"></svg>
+<p><small>North is up. Positions are in metres relative to the squad start. Thin lines mark barrier centres and approximate widths. The amber path follows the selected soldier over the last eight seconds. A ring means an owned STOP. Green marks current personal sight. Teammates can move beyond the map.</small></p>
+</div><div><div id="stats"></div><h2>Action history</h2><div id="log"></div>
+<p><small>Choose an event to jump to the next sample. The squad view updates about every 0.25 s. A choice alone does not issue a command. Attack targets and observed impacts identify different things.</small></p></div></div>
+<p><small>E0, E1 and E2 were west, centre and east of one another, approximately 120 m north. A screen blocks the three torso rays from that opponent. Sight requires a recent personal fix and a clear view. The combined field lists opponents meeting both tests at this sample. A dash means none. Positions in engine plans are absolute.</small></p></main>
+<script>
+const data=/* LOG */;
+const el=id=>document.getElementById(id), slider=el("cursor"), pick=el("pick"), log=el("log");
+let trace, timer;
+function point(x,y){return [250+4.3*x,260-4.3*y]}
+function draw(){
+ const j=Number(slider.value);
+ const [t,team,pose,cmd,mode,task,level,stop,own,sees,screen,joint,target,plan,goal]=trace.frames[j];
+ const who=trace.actor, a=team[who];
+ el("time").textContent=t.toFixed(2)+" s";
+ const line=(x,y,X,Y,c,w)=>'<line x1="'+x+'" y1="'+y+'" x2="'+X+'" y2="'+Y+'" stroke="'+c+'" stroke-width="'+w+'"/>';
+ let map="";
+ for(let x=-60;x<=60;x+=10){
+  const [u,v]=point(x,x);
+  map+=line(u,0,u,435,"#31504b",1)+line(0,v,500,v,"#31504b",1);
+ }
+ for(const [x,y,k] of trace.walls){
+  const [u,v]=point(x,y),w=k.includes("Stone")?17:11;
+  map+=line(u-w,v,u+w,v,"#8ba09a",5);
+ }
+ const path=trace.frames.slice(Math.max(0,j-32),j+1).map(f=>point(...f[1][who]).join(",")).join(" ");
+ map+='<polyline points="'+path+'" fill="none" stroke="#edbe57" stroke-width="2"/>';
+ for(const i of [...team.keys()].filter(i=>i!==who).concat(who)){
+  const [x,y,active,held]=team[i], [u,v]=point(x,y), c=i===who?"#f8c35e":active?"#77e3b8":"#d4e0e2";
+  if(held)map+='<circle cx="'+u+'" cy="'+v+'" r="13" fill="none" stroke="'+c+'" stroke-width="1.5"/>';
+  map+='<circle cx="'+u+'" cy="'+v+'" r="10" fill="'+c+'"/><text x="'+u+'" y="'+(v+4)+'" font-family="system-ui" font-size="11" text-anchor="middle" fill="#173430">'+i+'</text>';
+ }
+ map+=line(20,413,63,413,"white",2)+'<text x="72" y="417" font-size="13" fill="white">10 m</text>';
+ el("field").innerHTML=map;
+ el("stats").innerHTML="<b>Soldier "+who+" · "+a[0]+", "+a[1]+" m</b><br>"+pose+" · "+(cmd||"no command")+" · "+(stop?"owned STOP":own?"movement claimed":"no movement claim")+"<br>Task "+(task||"–")+" · suppression "+level+"<br>Attack target "+(target<0?"–":"E"+target)+" · plan "+mode+" "+plan.join(", ")+"<br>Screen "+screen+" · sight "+sees+" · both "+joint+"<br>Squad with sight "+team.filter(k=>k[2]).length+" / 12";
+ let pos=-1;
+ trace.events.forEach(([stamp],i)=>{if(stamp<=t)pos=i});
+ Array.from(log.children).forEach((child,i)=>child.className=i===pos?"now":"");
+ if(pos>=0)log.scrollTop=log.children[pos].offsetTop-log.children[0].offsetTop-100;
+}
+function jump(t){
+ const next=trace.frames.findIndex(f=>f[0]>=t);
+ slider.value=next<0?trace.frames.length-1:next;
+ draw();
+}
+function pause(){clearInterval(timer);timer=null;el("play").textContent="Play"}
+function load(){
+ pause();trace=data[Number(pick.value)];slider.max=trace.frames.length-1;log.replaceChildren();
+ for(const [t,msg] of trace.events){
+  const button=document.createElement("button"),time=document.createElement("time");
+  time.textContent=t.toFixed(3);button.append(time,document.createTextNode(msg));button.onclick=()=>{pause();jump(t)};log.append(button);
+ }
+ jump(trace.start);
+}
+data.forEach((d,i)=>pick.add(new Option(d.case+" · soldier "+d.actor+" · "+d.run+(d.control?" · cover off":""),i)));
+pick.onchange=load;slider.oninput=draw;
+function step(k){slider.value=Math.min(Number(slider.max),Math.max(0,Number(slider.value)+k));draw()}
+el("back").onclick=()=>{pause();step(-1)};el("forward").onclick=()=>{pause();step(1)};
+el("play").onclick=()=>{if(timer)return pause();el("play").textContent="Pause";timer=setInterval(()=>{step(1);if(slider.value===slider.max)pause()},250)};
+load();
+</script></html>
