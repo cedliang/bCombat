@@ -4,6 +4,8 @@
 
 **Play observation.** In larger fights the maintainer sees one set of soldiers leave shelter as incoming fire shifts away, draw fire and return to cover while others leave. Slower movement is welcome when it buys sustained, useful participation from shelter. A quiet soldier can be observing or recovering. A long blind wait can waste the same opportunity. The observation motivates a check of individual decisions. It does not establish that suppression decay caused the exchange.
 
+**Maintainer direction.** The ongoing usefulness of a position belongs in the common decision. In AI-led groups without an active waypoint, the maintainer accepts more freedom to stay away from the native formation slot when doing so helps the soldier contribute. Preserve mission and player authority. In the longer term, considering cover should be routine throughout combat, including quiet intervals. That need not entail owning a STOP continuously or searching for destinations on every tick. See [formation and orders](../decision_roadmap.md#formation-and-orders).
+
 ## Three different choices
 
 - At a free halt, [Halt Cover](../../addons/main/lib/halt.sqf) can take a second trip from an already useful position. It skips an existing hold. Staying here means declining the trip. Arma still controls the soldier.
@@ -33,10 +35,31 @@ After 16 of the 220 releases, an incoming-fire comparison selected Stay within o
 
 **Recount.** Join on run, side, worker, scenario, trial and member. Use [the reader](../research/probes/cover_policy/audit.py) on the original worker logs to include samples and shots omitted from `events.csv`. For replacement claims match the preceding request to its choice at the same timestamp. For displacement compare the soldier's XY in the Stay choice roster with subsequent sample XY. The selected logs and index matched the archive checksums. Build manifests matched CEH. First transitions agreed with a second count from `events.csv`. Lanes share a mission and observation after late events is short.
 
+## Distance at the start of a detour
+
+In all 46 immediate cases the first hold and the distance release occurred in the **same frame**. The maintainer has seen the abrupt departure in play and found it unconvincing. The archive shows an ownership transition. Check the soldier's subsequent physical movement separately.
+
+The [current 25 m test](../../addons/main/lib/task.sqf) measures distance to the movement anchor, which can be another follower. It is distinct from the formation slot used for scoring, the radius of an ordinary Halt search and the change in separation since arrival used by `cover_exit_reason`. Changing the slot weight alone leaves this release in place.
+
+For the 46, take the last [claim record](../research/probes/cover_return/return_watch.sqf) preceding the first hold. Use the saved anchor's index in the roster, the member's XY and the proposed destination. Measure both distances to the anchor's **then-current position**. Use the logged frame numbers to pair hold and release.
+
+| At movement claim | Goal within 25 m | Goal beyond 25 m |
+| --- | ---: | ---: |
+| Member within 25 m | 3 | 13 |
+| Member beyond 25 m | 1 | 29 |
+
+Thirty members were already beyond 25 m. In 42 cases even a perfect landing at the chosen destination would be beyond 25 m **if the anchor stayed still**. Among all 266 first holds with a different patrol member as anchor, 83 goals were that far away at claim time. Only 42 of the 83 produced an immediate distance release. The anchor can move, the landing can differ and the detour can buy useful shelter on the way. A blanket rejection at search time could discard useful opportunities. The benefit of changing the distance limit on a route remains unproven.
+
+All three scenes had assigned MOVE waypoints. Use them to explain what to measure. They cannot tell us how often a waypoint-free soldier would benefit from a longer hold. For an immediate release, check whether the gap existed before launch, grew during travel, came from the selected goal or followed a change of anchor. For a later release, check whether the position was still productive when the obligation changed.
+
 ## Proposed next check
 
-One bounded v1.27 comparison, one owner. Trace a larger fight where pressure shifts. For each soldier first leaving a useful position record the last personal observation and action, protection, posture, pressure, movement owner, task, reason, live order, scores if any, issued command and physical outcome. Include soldiers without a bCombat claim. Compare staying, regaining a view with existing postures and resuming movement only where each is legal. Track a soldier who stays through the same change too. Keep observer truth out of scoring.
+**One bounded investigation on v1.27, one owner for P4a and P5a.** Reuse the archived observer and cases. Prefer a single Max or Ultra pass. The decision is where to introduce the comparison first. No persistent survey or new posture implementation is needed to answer that.
+
+1. Trace a larger fight where pressure shifts. Follow the same soldier from the last useful position through the next action. Include a soldier who stays through the same change and soldiers without a bCombat claim. Capture the last personal observation and action, protection, posture, pressure, movement owner, task, reason, live order, scores if any, issued command and physical outcome. Keep observer truth out of scoring.
+2. Pair an AI-led group with **no active waypoint and no competing order** with the same setup on an editable MOVE. Include a [scripted group move without a waypoint](../research/movement_authority.md#same-point-different-obligations) as the critical control. Check an individual Move or Stop, a newly issued waypoint and a leader walking away. Keep player-led squads and uncertain obligations on the released policy. Leave group formation settings alone.
+3. Where distance alone would end a useful, otherwise eligible hold in the free group, compare the normal release with one more opportunity to act from the same place. Use current postures and preserve the other release checks. Record the time spent separated, whether a blind position was abandoned, whether a new duty took precedence and whether the soldier actually regrouped. Keep [player orders](../../tools/test_harness/bcombat_test.VR/tests/test_phase2_cover_stance.sqf) and [regrouping after contact](../../tools/test_harness/bcombat_test.VR/tests/test_combat_stress.sqf) as controls. This tests a trade-off. No fixed grace period or new radius has been selected.
 
 Use the [working opening and exposed start](cover_participation.md#before-moving) as controls. Include an opening that closes, a contact that disappears and a replacement order. Measure protected observation and effective responses, recovery time, exposed pauses, repeated trips without a gain, order response and actual rejoin. Alongside the individual histories, observe how many soldiers remain able to participate as the others move.
 
-Stop once we can choose where to intervene. A useful free position lost to a second Halt move points to P4a. A voluntary release despite an active opening needs a comparison before hand-back. A new detour while already holding calls for inspecting which alternatives were offered. Native movement without a claim, a binding order or a cohesion limit needs its own explanation. Only test a fine posture when it could reverse a real choice. No new controller, wider movement permission or release policy has been approved.
+Stop once we can choose where to intervene, or report the missing reproduction. A useful free position lost to a second Halt move points to P4a. A discretionary release despite an active opening needs a comparison before hand-back. A new detour while already holding calls for inspecting which alternatives were offered. If a binding order ends the hold immediately, inspect what taking the trip bought before changing launch eligibility. A native departure without a claim needs its own explanation. Only test a fine posture when it could reverse a real choice.

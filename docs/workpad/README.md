@@ -8,7 +8,9 @@
 
 **CEH is the released default, merged in `787a100`.** [Production code and checks](../plans/cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves) at `912483d` build on `635c1f3` and retain the first-issue cooldown correction. Use editable group waypoints for squad movement. [The public guide](../../readme.md#for-mission-makers-and-server-admins) describes the same-point limitation, including new orders. No selector ships. [Recovery](cover_policy.md#revisiting-recovery) stays on its own pinned branch as a fallback for a demonstrated mission need.
 
-**Next recommendation.** Give one person responsibility for the value of staying here across [a free halt](../decision_roadmap.md#p4a), [an existing hold](../decision_roadmap.md#p5a) and the moment of release. The maintainer observes alternating departures as pressure shifts in larger fights. Read the [archived transitions and proposed check](leaving_cover.md) before commissioning work. Keep ordinary peeking as the control and test any new posture separately. No assignment is active.
+**Next decision.** [Why do soldiers leave useful cover?](leaving_cover.md) The maintainer sees alternating departures as pressure shifts in larger fights. Use one owner for [a free halt](../decision_roadmap.md#p4a), [an existing hold](../decision_roadmap.md#p5a) and the value of continuing before release. Start with the [bounded v1.27 comparison](leaving_cover.md#proposed-next-check). No assignment is active.
+
+**Formation latitude.** The maintainer accepts looser native formation in waypoint-free AI-led groups where no order competes. Test that case against a routed patrol and a scripted move without a waypoint. The [46 immediate distance releases](leaving_cover.md#distance-at-the-start-of-a-detour) were observed in routed patrols. Keep those populations separate. No production threshold has changed.
 
 **Branches.** The [inventory at `a255c9a`](prototypes.md#branch-disposition) found no outstanding integration. Keep the original research builds for replay. The local-only policy variants are also in the original evidence bundle.
 
