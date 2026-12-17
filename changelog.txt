@@ -1,8 +1,9 @@
 Unreleased
 ----------
 
-* A new Move, Stop or movement lock visible to the soldier can now cancel a cover move up to the first movement command, including a Direct Cover Hop or a walk after a rejected hop.
-* A leader can skip a pending cover move if the current destination gains or loses its match to the active MOVE waypoint, or if followers joining or leaving would change how the leader returns. This protects later route changes and personal orders to the same spot.
+* Use editable group waypoints for squad movement. After cover, AI leaders now resume a matching MOVE route even when acting alone or temporarily separated from their followers. Give independent scripted orders distinct destinations. Personal and team Moves to the waypoint itself can follow later edits, even when issued while a cover move is pending.
+* When two soldiers independently choose cover, a leader can wait up to 0.25 seconds for a direct follower to start. A follower whose leader is also heading for cover can begin with ordinary Arma movement instead of a Direct Cover Hop.
+* A changed destination, Stop or movement lock visible to the soldier can now cancel a cover move up to the first movement command, including a Direct Cover Hop or a walk after a rejected hop. A leader can also cancel if the destination gains or loses its match to the active MOVE waypoint.
 * A cover move cancelled before the soldier starts no longer spends the long movement cooldown. The short search delay still applies to fresh incoming fire.
 
 v1.26

@@ -128,7 +128,7 @@ Four opposing pairs per mission had equal **whole-roster** vectors at scoring in
 
 #### What a classifier would get wrong
 
-Call “route” a positive prediction of the later turn. The released [`leads_waypoint_move`](../../addons/main/lib/predicates.sqf) additionally requires an AI-led group, both parents self, at least two formation members, MOVE waypoint and LP within 0.1 m. The [reader](probes/movement_authority/summarize.py) reproduces its observable test in these AI-only cases. This function chooses a return method today. It provides no permission to divert.
+Call “route” a positive prediction of the later turn. The [v1.26 return rule](https://github.com/cedliang/bCombat/blob/9ad144b48a22e056dc0c54e07a79a71dbecd2601/addons/main/lib/predicates.sqf#L279-L291) required an AI-led group, both parents self, at least two formation members, a MOVE waypoint and LP within 0.1 m. The [reader](probes/movement_authority/summarize.py) reproduces that test in these AI-only cases. It selected a return method and gave no permission to divert. See [the subsequent decision](../plans/cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves) for the change to the follower requirement.
 
 | Test on 112 challenges | Correct route / 64 | False route / 48 | Missed route / 64 | Correct point / 48 |
 | --- | ---: | ---: | ---: | ---: |
