@@ -4,6 +4,8 @@
 //   R3  an order while the soldier stands in the peek and fires: the claim goes at once, the soldier obeys, and the
 //       peek ends with its task
 //   R4  a lost threat ends the hold at once, as before: no look is slipped in on the way out
+//   R5  the enemy is killed while the soldier stands in the peek: the look ends, the peek goes, nothing follows
+//   R6  the enemy vanishes (deleted) while the soldier stands in the peek: the same
 call compile preprocessFileLineNumbers "tests\hold_posture_helpers.sqf";
 
 private _rise = ["Land_HBarrier_3_F", -0.17];
@@ -76,6 +78,31 @@ private _rel4 = [_u4, "released"] call BCT_ownerLastEntry;
 [_rel4 param [5, ""], "threat lost", format ["R4 the hold should end on the lost threat (%1)", _rel4]] call BCT_assertEqual;
 [[_u4] call bcombat_fnc_has_task, "R4 no look on the way out"] call BCT_assertFalse;
 [_u4 getVariable ["bcombat_peek_stance", ""], "", "R4 no peek"] call BCT_assertEqual;
+
+// R5, R6: the enemy is gone while the soldier looks at it.
+{
+	_x params ["_label", "_base", "_gone"];
+	([_base, _rise] call BCT_holdMake) params ["_u", "", "_e", "_o"];
+	_cleanup append _o;
+	(group _u) enableAttack false;
+	[_u] call BCT_holdQuiet;
+	[[_u, _e] call BCT_holdTry, "rise", format ["%1 the soldier should rise", _label]] call BCT_assertEqual;
+	[[{ stance _u == "STAND" && { (_u getVariable ["bcombat_peek_stance", ""]) != "" } }, 4, 0.05] call BCT_waitUntil,
+		format ["%1 standing in the peek", _label]] call BCT_assertTrue;
+	[_e] call _gone;
+	[[{ !([_u] call bcombat_fnc_has_task) }, 8, 0.1] call BCT_waitUntil, format ["%1 the look should end with its target", _label]] call BCT_assertTrue;
+	[_u getVariable ["bcombat_peek_stance", ""], "", format ["%1 no peek outlives the task", _label]] call BCT_assertEqual;
+	private _held = [_u, "move"] call bcombat_fnc_owner_holds;
+	diag_log format ["[BCOMBAT_TEST] INFO %1 after the target went: claim %2, command %3, stance %4", _label, _held, currentCommand _u, stance _u];
+	if (_held) then {
+		[_u] call BCT_holdQuiet;
+		[[_u, _e] call BCT_holdTry, "", format ["%1 nothing to look at any more", _label]] call BCT_assertEqual;
+		[[_u] call bcombat_fnc_has_task, format ["%1 no task after the target went", _label]] call BCT_assertFalse;
+	};
+} forEach [
+	["R5", [2400, 4450, 0], { params ["_e"]; _e allowDamage true; _e setDamage 1; }],
+	["R6", [2660, 4450, 0], { params ["_e"]; deleteVehicle _e; }]
+];
 
 [_cleanup] call BCT_cleanup;
 call BCT_holdEnd;

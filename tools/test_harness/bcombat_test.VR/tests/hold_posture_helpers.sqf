@@ -80,13 +80,13 @@ BCT_holdQuiet = {
 
 // One atomic initiative opportunity for a holder, with the layer switched on and fire permitted.
 BCT_holdTry = {
-	params ["_u", "_enemy", ["_leaving", false]];
+	params ["_u", "_enemy"];
 	private _res = "";
 	isNil {
 		(group _u) setCombatMode "YELLOW";
 		_u setUnitCombatMode "YELLOW";
 		bcombat_allow_initiative = true;
-		_res = [_u, _enemy, [_u, "move"] call bcombat_fnc_owner_holds, _leaving] call bcombat_fnc_initiative_try;
+		_res = [_u, _enemy, [_u, "move"] call bcombat_fnc_owner_holds] call bcombat_fnc_initiative_try;
 		bcombat_allow_initiative = false;
 	};
 	_res
