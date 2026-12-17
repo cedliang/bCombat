@@ -1,0 +1,24 @@
+{
+  "baseline": "12a29dc",
+  "failed_reason": null,
+  "purpose": "Reproduce the same-point loss with two rejoining members and the missing synchronous command callback on the second pilot fixture.",
+  "reference": "docs/plans/peek_ownership.md",
+  "runs": [
+    {
+      "baseline_side": "base",
+      "candidate": "local@c4ae6fde1613",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-df84fbe98b2d",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "4bf8d2cbbf0860623ce96eb16ce8cad8bb1c43f8653116357f386d2f9bfec891",
+        "plan.json": "23e75829ed08468b46f7a25b5ad05b874c32f168b059b5c0b70218463166147a",
+        "report.md": "515044180bed90e775cc580f8518a6cb11386e50ffe7ca5a06ce98ebd13b3616",
+        "rows.csv": "49b35c4e9b281a296ab81ffb57f18c40ead1f28ad6202a2e6b352a9aeaed8b24"
+      }
+    }
+  ],
+  "version": 1
+}

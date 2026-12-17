@@ -35,7 +35,10 @@ if (hasInterface && { bcombat_enable } && { bcombat_startup_hint }) then {
 // Register authoritative class event handlers once per machine (excluding VirtualMan_F / HCs / Curators)
 ["CAManBase", "InitPost", { _this call bcombat_fnc_on_unit_init_post; }, true, ["VirtualMan_F"], true] call CBA_fnc_addClassEventHandler;
 // Dead units can leave allUnits before maintenance runs.
-["CAManBase", "Killed", { (_this select 0) setVariable ["bcombat_last_sight", nil]; }, true, ["VirtualMan_F"]] call CBA_fnc_addClassEventHandler;
+["CAManBase", "Killed", {
+	(_this select 0) setVariable ["bcombat_last_sight", nil];
+	[_this select 0] call bcombat_fnc_owner_forget_origins;
+}, true, ["VirtualMan_F"]] call CBA_fnc_addClassEventHandler;
 ["CAManBase", "Local", { _this call bcombat_fnc_on_unit_local; }, true, ["VirtualMan_F"]] call CBA_fnc_addClassEventHandler;
 ["CAManBase", "Hit", { _this call bcombat_fnc_eh_hit; }, true, ["VirtualMan_F"]] call CBA_fnc_addClassEventHandler;
 ["CAManBase", "FiredMan", { _this call bcombat_fnc_eh_fired; }, true, ["VirtualMan_F"]] call CBA_fnc_addClassEventHandler;

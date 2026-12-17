@@ -1,0 +1,24 @@
+{
+  "baseline": "12a29dc",
+  "failed_reason": null,
+  "purpose": "Keep the unexpected loss of a personal order at the identical point with two rejoining members. See the pilot limitations.",
+  "reference": "docs/plans/peek_ownership.md",
+  "runs": [
+    {
+      "baseline_side": "base",
+      "candidate": "local@c4ae6fde1613",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-afa97cc3c475",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "ac4bb5906d53dc9e7604d931affb182f5f4c69ca836a27abc2332bb8cd401edb",
+        "plan.json": "1eb2fb2f258b3ddf77164d7a753a8cebbfe9ce97857e69e9cc9657e0201956b6",
+        "report.md": "03b6ec4e1889ef5b81a3baa20caa48cb817c7c0dbad5ba14775f237203f586f7",
+        "rows.csv": "2c33c2ddc04b72cd05f45abe41e7d8191310b1a817192029e6b239609544fd7a"
+      }
+    }
+  ],
+  "version": 1
+}

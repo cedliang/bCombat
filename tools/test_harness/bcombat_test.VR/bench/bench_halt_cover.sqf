@@ -32,12 +32,17 @@ private _scenarios = [
 	["halt_hold_60s", 60, 4, createHashMap],
 	["halt_then_move", 60, 4, createHashMapFromArray [["leaderMoveAt", 40], ["leaderMoveTo", [0, -40]]]],
 	["halt_player_off", 45, 4, createHashMapFromArray [["playerHalt", false], ["leaderMoveAt", 30], ["leaderMoveTo", [0, -40]]]],
-	["halt_player_on", 45, 4, createHashMapFromArray [["playerHalt", true], ["leaderMoveAt", 30], ["leaderMoveTo", [0, -40]]]]
+	["halt_player_on", 45, 4, createHashMapFromArray [["playerHalt", true], ["leaderMoveAt", 30], ["leaderMoveTo", [0, -40]]]],
+	["halt_openings", 50, 8, createHashMap]
 ];
 
 {
 	_x params ["_name", "_window", "_trials", "_opts"];
 	if !([_name] call BCB_runScenario) then { continue; };
+	if (_name == "halt_openings") then {
+		#include "halt_openings.sqf"
+		continue;
+	};
 	private _row = _forEachIndex;
 	private _moveAt = _opts getOrDefault ["leaderMoveAt", -1];
 	private _moveTo = _opts getOrDefault ["leaderMoveTo", []];

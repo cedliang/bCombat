@@ -1,0 +1,22 @@
+[
+  {
+    "bench_peek_arrival/screened": 1,
+    "bench_peek_arrival/visible": 1,
+    "bench_peek_arrival/replace": 1
+  },
+  {
+    "bench_peek_arrival/screened": 2,
+    "bench_peek_arrival/visible": 2,
+    "bench_peek_arrival/replace": 2
+  },
+  {
+    "bench_peek_arrival/screened": 3,
+    "bench_peek_arrival/visible": 3,
+    "bench_peek_arrival/replace": 3
+  },
+  {
+    "bench_peek_arrival/screened": 4,
+    "bench_peek_arrival/visible": 4,
+    "bench_peek_arrival/replace": 4
+  }
+]

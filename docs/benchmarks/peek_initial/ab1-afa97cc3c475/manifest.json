@@ -1,0 +1,69 @@
+{
+  "files": {
+    "plan.json": "1eb2fb2f258b3ddf77164d7a753a8cebbfe9ce97857e69e9cc9657e0201956b6",
+    "report.md": "03b6ec4e1889ef5b81a3baa20caa48cb817c7c0dbad5ba14775f237203f586f7",
+    "rows.csv": "2c33c2ddc04b72cd05f45abe41e7d8191310b1a817192029e6b239609544fd7a"
+  },
+  "metadata": {
+    "builds": {
+      "base": {
+        "mod_sha256": "b3283ce1abdbe8f9cb2007e8fc59608dbde6b550a376231bb079b93e06d58491",
+        "mode": "git",
+        "pbo_sha256": "486d924c06ffc5a2c77f866dc6f36ee1a744d2c4978d5cde078e1a6dc932ab47",
+        "revision": "12a29dc6699dcfdd41344c7a12085734e76e3074"
+      },
+      "head": {
+        "mod_sha256": "c4ae6fde16138c56b81d5b0d82a62a2b0032e8bba0257984c263bdbbe5c408da",
+        "mode": "working_tree",
+        "pbo_sha256": "7d760a0011cea6ac149b100a63702cff5b7d3f53a002ed3bd9e42f6a5b653785",
+        "revision": "35b8490e56788a6f6b2a8d71e2f0880271d23afd"
+      }
+    },
+    "checkout": {
+      "dirty": true,
+      "revision": "35b8490e56788a6f6b2a8d71e2f0880271d23afd"
+    },
+    "environment": {
+      "arma": [
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089"
+      ],
+      "cba": [
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124"
+      ],
+      "hemtt": "1.22.0",
+      "python": "3.14.10"
+    },
+    "mission_sha256": "1c8ca3894bbfa682fc6a492a6f07685d8397bbfdd9c1e1ade4e2fb2ee5c32d7c",
+    "options": {
+      "jobs": 4,
+      "no_build": false,
+      "repeat": 1,
+      "timeout": null,
+      "workers": 4
+    },
+    "scenarios": {
+      "bench_peek_return/returning": {
+        "seconds": 38,
+        "trials": 9
+      },
+      "bench_peek_return/waiting": {
+        "seconds": 38,
+        "trials": 9
+      }
+    },
+    "server_cfg_sha256": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+    "table_sum": "neumaier-v1",
+    "worker_pbos": [
+      "4b339512142652d6ddd64376a5eb492b4abe7712a8ff12c4db15da8620881092",
+      "31e1e90f949bf2ff5549034ae9e87e378122c85ffd4e4194b89c91aaca0f85f0"
+    ]
+  },
+  "run_id": "ab1-afa97cc3c475",
+  "version": 1
+}

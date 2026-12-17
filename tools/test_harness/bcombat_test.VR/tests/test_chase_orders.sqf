@@ -121,6 +121,11 @@ isNil {
 		_u setVariable ["bcombat_last_sight",_sample];
 		[_u,_fixed,_e,[_u] call bcombat_fnc_order_snapshot,time] call bcombat_fnc_move_team;
 		[_sample select 5,"actual dispatch spends new observation"] call BCT_assertTrue;
+		private _origin = _u getVariable ["bcombat_search_move",createHashMap];
+		[_origin getOrDefault ["issuer",""],"chase","pursuit records the actual issuer"] call BCT_assertEqual;
+		[_origin getOrDefault ["source",objNull],_e,"same observed target"] call BCT_assertEqual;
+		[_origin getOrDefault ["observed",-1],_sample select 2,"preserve original sight time"] call BCT_assertEqual;
+		[_origin getOrDefault ["point",[]],_fixed,"preserve the issued point"] call BCT_assertEqual;
 		[(_u getVariable ["bcombat_debug_last_move",[]]) param [0,""],"chase","fixed destination issued"] call BCT_assertEqual;
 	};
 	[[{((expectedDestination _u) select 0) distance2D _fixed < 2},3] call BCT_waitUntil,"engine plans the remembered point"] call BCT_assertTrue;

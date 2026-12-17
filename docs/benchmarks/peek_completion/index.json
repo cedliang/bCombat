@@ -1,0 +1,39 @@
+{
+  "baseline": "137aa5b",
+  "failed_reason": null,
+  "purpose": "Check the early maintenance sweep, ordinary completion, new sight and later personal orders against the previous combined build.",
+  "reference": "docs/plans/peek_ownership.md",
+  "runs": [
+    {
+      "baseline_side": "base",
+      "candidate": "4caed1e",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-afc7d8eec2f8",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "e591a8d53a3b3f0829e954bb58e7c1d7511c10f0a1f1dce921a52c011df56893",
+        "plan.json": "aabee6ca8a28cf67b8d4ee68efcf137ac1d6a2d857975c925ea74cf3c94775cc",
+        "report.md": "5357e869cc9b08b6e4814b1dac627d11918598ccaa4dee8cea2d77aab6fb99c5",
+        "rows.csv": "d753b2a8de9c412bba5595159d17ccdf1d954d060b5f7b969630711ab45289a0"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "137aa5b",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-bec159e0df9b",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "870212901de2d883425ab02578c04f4470eccb55edc018d3bac827b40210a155",
+        "plan.json": "aabee6ca8a28cf67b8d4ee68efcf137ac1d6a2d857975c925ea74cf3c94775cc",
+        "report.md": "46c9684ff7b497a1c7ecbbc0ace28da0bd828b28d6dc79a6c1ef57a7b06de8a6",
+        "rows.csv": "35dd75ebabda647fdd135de9406efaaf20e183baa74cfa4eb0c3d8236488ffdc"
+      }
+    }
+  ],
+  "version": 1
+}

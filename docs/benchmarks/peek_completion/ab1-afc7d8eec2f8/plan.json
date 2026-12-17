@@ -1,0 +1,32 @@
+[
+  {
+    "bench_peek_completion/ordinary": 1,
+    "bench_peek_completion/early": 1,
+    "bench_peek_completion/sight": 1,
+    "bench_peek_completion/replacement": 1
+  },
+  {
+    "bench_peek_completion/ordinary": 2,
+    "bench_peek_completion/early": 2,
+    "bench_peek_completion/sight": 2,
+    "bench_peek_completion/replacement": 2
+  },
+  {
+    "bench_peek_completion/ordinary": 3,
+    "bench_peek_completion/early": 3,
+    "bench_peek_completion/sight": 3,
+    "bench_peek_completion/replacement": 3
+  },
+  {
+    "bench_peek_completion/ordinary": 4,
+    "bench_peek_completion/early": 4,
+    "bench_peek_completion/sight": 4,
+    "bench_peek_completion/replacement": 4
+  },
+  {
+    "bench_peek_completion/ordinary": 5,
+    "bench_peek_completion/early": 5,
+    "bench_peek_completion/sight": 5,
+    "bench_peek_completion/replacement": 5
+  }
+]

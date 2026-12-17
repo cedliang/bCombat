@@ -58,6 +58,41 @@ if (_probeReceived) then {
 };
 BCT_hcProbeResult = nil;
 
+call compile preprocessFileLineNumbers "tests\evidence_helpers.sqf";
+// The old owner's authority to stop an initiative step or discard
+// its point on a cover claim must also die with local observation.
+private _peekPair = [[6200,6350,0]] call BCT_screened;
+_peekPair params ["_peeker","_peekTarget"];
+private _peekGroup = group _peeker;
+_peekGroup setCombatMode "BLUE";
+_peeker disableAI "AUTOTARGET";
+[[{ local _peekGroup && { leader _peekGroup == _peeker } && { currentCommand _peeker == "" }
+	&& { [_peeker] call bcombat_fnc_initiative_shift_free } },4] call BCT_waitUntil,"free to peek before transfer"] call BCT_assertTrue;
+[[_peeker,"bcombat_fnc_task_peek",bcombat_task_prio_initiative,[[6200,6310,0],_peekTarget,"Middle",eyePos _peekTarget]] call bcombat_fnc_task_set,
+	"peek scheduled"] call BCT_assertTrue;
+[[{ [_peeker] call bcombat_fnc_owner_has_peek && { currentCommand _peeker == "MOVE" }
+	&& { (expectedDestination _peeker) select 1 == "LEADER PLANNED" }
+	&& { ((expectedDestination _peeker) select 0) distance2D [6200,6310,0] < 0.1 } },3,0.02] call BCT_waitUntil,
+	format ["local peek issued before transfer %1", [currentCommand _peeker, expectedDestination _peeker,
+		[_peeker] call bcombat_fnc_order_snapshot,[_peeker] call BCT_ownerEntries]]] call BCT_assertTrue;
+[_peekGroup setGroupOwner _hcOwner,"transfer walking peeker"] call BCT_assertTrue;
+[[{ !local _peeker && { owner _peeker == _hcOwner } && { !([_peeker] call bcombat_fnc_owner_has_peek) }
+	&& { isNil { _peekGroup getVariable "bcombat_origin_watch" } } },10] call BCT_waitUntil,
+	"old owner drops the peek and its watch"] call BCT_assertTrue;
+BCT_hcPeekClean = nil;
+[[_peeker],{
+	params ["_u"];
+	BCT_hcPeekClean = local _u && { !([_u] call bcombat_fnc_owner_has_peek) };
+	publicVariableServer "BCT_hcPeekClean";
+}] remoteExec ["call",_hcOwner];
+[[{ !isNil "BCT_hcPeekClean" && { BCT_hcPeekClean } },8] call BCT_waitUntil,"HC inherits no peek evidence"] call BCT_assertTrue;
+BCT_hcPeekClean = nil;
+[_peekGroup setGroupOwner 2,"return walking peeker"] call BCT_assertTrue;
+[[{ local _peeker && { _peeker getVariable ["bcombat_init_done",false] } },10] call BCT_waitUntil,"peeker returned"] call BCT_assertTrue;
+[[_peeker] call bcombat_fnc_owner_has_peek,"no evidence on return"] call BCT_assertFalse;
+[_peekPair] call BCT_cleanup;
+call BCT_endEvidence;
+
 private _unit = [west, [2500, 2000, 0]] call BCT_spawnUnit;
 private _initialized = [_unit, 8] call BCT_waitUnitInit;
 
@@ -230,6 +265,36 @@ if (_retOrigSkill isEqualType [] && { count _retOrigSkill == count _origSkill })
 
 sleep 0.25;
 [getForcedSpeed _unit, -1, "speed restoration should survive engine updates after locality returns"] call BCT_assertEqual;
+
+// A real search may outlast its reservation. Neither the first hand-off
+// nor the return may transfer (or resurrect) authority over that Move.
+private _searcher = [west,[1900,1500,0]] call BCT_spawnUnit;
+private _searchGroup = group _searcher;
+_searchGroup setCombatMode "YELLOW";
+_searchGroup enableAttack false;
+private _sound = [east,[1900,6100,0]] call BCT_spawnUnit;
+_sound disableAI "ALL";
+[[_searcher,8] call BCT_waitUnitInit,"local scout ready"] call BCT_assertTrue;
+[_searcher,[1900,1650,0],0,_sound] call bcombat_fnc_investigate;
+[!isNil { _searcher getVariable "bcombat_search_move" },"live scout before transfer"] call BCT_assertTrue;
+[_searchGroup setGroupOwner _hcOwner,"transfer scout to HC"] call BCT_assertTrue;
+[[{ !local _searcher && { owner _searcher == _hcOwner } },10] call BCT_waitUntil,"HC owns scout"] call BCT_assertTrue;
+[isNil { _searcher getVariable "bcombat_search_move" },"server forgets scout order"] call BCT_assertTrue;
+[[{ isNil { _searchGroup getVariable "bcombat_origin_watch" } },5] call BCT_waitUntil,"server drops group search watches"] call BCT_assertTrue;
+BCT_hcSearchClean = nil;
+[[_searcher], {
+	params ["_u"];
+	BCT_hcSearchClean = local _u && { isNil { _u getVariable "bcombat_search_move" } };
+	publicVariableServer "BCT_hcSearchClean";
+}] remoteExec ["call",_hcOwner];
+[[{ !isNil "BCT_hcSearchClean" },8] call BCT_waitUntil,"HC checked the search"] call BCT_assertTrue;
+[missionNamespace getVariable ["BCT_hcSearchClean",false],"HC inherits no search origin"] call BCT_assertTrue;
+BCT_hcSearchClean = nil;
+[_searchGroup setGroupOwner 2,"return scout to server"] call BCT_assertTrue;
+[[{ local _searcher && { _searcher getVariable ["bcombat_init_done",false] } },10] call BCT_waitUntil,
+	"scout returned to server"] call BCT_assertTrue;
+[isNil { _searcher getVariable "bcombat_search_move" },"old search cannot resume on reacquisition"] call BCT_assertTrue;
+[[_searcher,_sound]] call BCT_cleanup;
 
 // LOF HC locality contract:
 // Transferring a unit to HC1 while LOF-inhibited must clear old-owner state, never leak a permanent

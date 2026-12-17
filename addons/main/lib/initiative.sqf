@@ -99,7 +99,14 @@ bcombat_fnc_initiative_can_shift = {
 
 	!_engineAttack
 		&& { [_unit, bcombat_task_prio_initiative, "move"] call bcombat_fnc_owner_may_act }
-		&& { bcombat_allow_cover }
+		&& { [_unit] call bcombat_fnc_initiative_shift_free }
+};
+
+// Also checked at launch, when the task itself occupies the movement slot.
+bcombat_fnc_initiative_shift_free = {
+	params ["_unit"];
+
+	bcombat_allow_cover
 		&& { _unit checkAIFeature "COVER" }
 		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { unitReady _unit }

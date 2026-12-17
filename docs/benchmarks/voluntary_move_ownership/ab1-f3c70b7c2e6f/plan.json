@@ -1,0 +1,16 @@
+[
+  {
+    "bench_search_return/investigation": 1,
+    "bench_search_return/pursuit": 1,
+    "bench_search_return/scout_member": 1,
+    "bench_search_return/pursuit_member": 1,
+    "bench_search_return/concealment": 1
+  },
+  {
+    "bench_search_return/investigation": 2,
+    "bench_search_return/pursuit": 2,
+    "bench_search_return/scout_member": 2,
+    "bench_search_return/pursuit_member": 2,
+    "bench_search_return/concealment": 2
+  }
+]

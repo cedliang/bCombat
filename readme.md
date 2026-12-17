@@ -44,6 +44,8 @@ Open **Addon Options → bCombat** for feature switches. **bCombat Advanced** ho
 
 A soldier who reaches cover can now hold it up to 80 m from the squadmate they will rejoin. This also applies to player-led squads. They can still leave earlier when the leader moves on, the threat passes or a new order arrives. The cover search radius is unchanged.
 
+When an AI-led squad halts, watch the ends of walls. A soldier who can still see the enemy with their torso screened may pass up a short trip into deeper cover. That leaves the soldier free to act without a new stop order.
+
 **When you lead a squad**, reactive cover and automatic targeting are on by default for your AI.
 
 **Halt Cover for Player Squads** stays off by default. Enable it under **Cover & Stance** to let your AI in COMBAT seek cover near their formation slots after you stand still for about ten seconds. Leave **Halt Cover**, **Reactive Cover Under Fire** and **Reactive Cover for Player Squads** on, with **Cover Eligible Units** set to **All units**.
@@ -54,7 +56,9 @@ Use Eden's **Addon Options** to save choices with a mission. For server settings
 
 **Use editable group waypoints for squad movement.** Set the route in Eden, Zeus or by script. If a patrol is heading north and you move its active MOVE waypoint west while the leader is in cover, the leader should resume the route west when leaving cover. Editing the waypoint alone need not end the detour immediately.
 
+- **A new route during a search.** If an AI squad had no active waypoint when bCombat sent a soldier to investigate or pursue, a new MOVE waypoint can take priority. The leader can resume the route when leaving cover or at a later movement check. A member can rejoin a leader already taking that route when the old search point falls outside the permitted area. This depends on bCombat still recognising its own order. A scripted `group move` without an active waypoint provides no such signal.
 - **Individual destinations.** Give a soldier who must stay on a separate assignment a distinct destination. When an AI leader takes cover, bCombat treats a destination within 0.1 m horizontally of the active MOVE waypoint as part of the route. This includes acting leaders and soldiers moving alone in AI-led groups. An individual or team `doMove` to that same point can follow a later waypoint edit after cover. This includes a fresh order to the same point while the soldier is preparing to move. Player-led squads keep their separate order checks.
+- **Peeking from cover.** Soldiers can watch an opening or engage a visible enemy as they finish a short step. An AI leader who stepped out for a view can take cover without being sent back to that spot. If Arma reports a replacement order, bCombat gives way even if the new destination is the same. If every squadmate who just rejoined heads off on a separate Move, the leader may still return to the old spot because the orders can look alike.
 - **Starting for cover.** A soldier checks for a changed destination, Stop or movement lock just before starting a walk or hop. An edit that changes whether the original plan matches the waypoint can cancel the start. Arma can still conceal an order or report it too late. If the move is cancelled before it starts, fresh incoming fire can prompt another search for cover or smoke after the usual one-second search delay. A move that starts still has its longer cooldown.
 - **Scripted scenes.** bCombat checks restrictions such as `disableAI` movement locks, hold-fire orders and `ignoreTarget`. A script that disables `PATH` or `MOVE` during a direct hop can lose that lock when the hop ends. If your mission needs to freeze soldiers mid-move, turn off **Direct Cover Hops** before the scene.
 - **Which units take part.** Mission scripts can set `bcombat_allowed_sides`, `bcombat_allowed_groups` and `bcombat_allowed_units` on each machine that controls AI. By default all three arrays are empty and all eligible soldiers take part. Once you populate any array, a soldier must match at least one of the lists. These are mission variables, separate from CBA settings.
@@ -73,7 +77,7 @@ Turn on **Enable Debug Logging**, turn off **Mirror Debug to Chat** and enter a 
 
 | Question | Debug Levels | What to look for in the RPT |
 | --- | --- | --- |
-| Why did a soldier move or stay put? | `30,70` | `L30` shows the cover decision. `L70` records requests, movement, holds and releases, including reasons for abandoning a move. |
+| Why did a soldier move or stay put? | `4,30,70` | `L4` shows the Halt comparison. `L30` shows the reactive cover decision. `L70` records requests, movement, holds and releases, including reasons for abandoning a move. |
 | Did the soldier see the contact or hear a sound? | `3,60` | Search for `perception` and `soundalert`. Add `70` to follow scouts sent to investigate. |
 | What made the soldier duck? | `5,7,9` | Suppression and alertness changes, stance and incoming fire. |
 | What interrupted an action? | `6,70` | Task changes and the orders or actions that took over. |

@@ -229,7 +229,7 @@ bcombat_fnc_investigate = {
 				|| { !([_unit] call bcombat_fnc_can_search) } || { !canFire _unit }
 				|| { !([_unit, _source] call bcombat_fnc_search_source_allowed) }
 				|| { !([_unit, _destination] call bcombat_fnc_unit_can_inspect_pos) }) then { continue };
-			_unit doMove _destination;
+			[_unit, _destination, "investigate", _source, time] call bcombat_fnc_search_move;
 			_unit setVariable ["bcombat_debug_last_move", ["investigate", time]];
 			[_unit, _destination, time + 20] call bcombat_fnc_scout_begin;
 			_leader setVariable ["bcombat_investigate_time", time];
