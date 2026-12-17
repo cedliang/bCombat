@@ -389,6 +389,10 @@ bcombat_fnc_task_fire_update_peek = {
 		|| { _curPeek == "" && { _level > 60 } }
 	) exitWith {
 		if (_curPeek != "") then {
+			if ((_state getOrDefault ["directActive", false]) && { _state getOrDefault ["startedInHold", false] } && { !([_unit] call bcombat_fnc_in_engine_attack) }) then {
+				[_unit, _enemy] call bcombat_fnc_lof_cancel_fire_order;
+				_state set ["directActive", false];
+			};
 			[_unit] call bcombat_fnc_peek_clear;
 		};
 	};
@@ -400,7 +404,13 @@ bcombat_fnc_task_fire_update_peek = {
 	private _anchor = [_unit, _enemy] call bcombat_fnc_get_threat_anchor;
 	_anchor params ["_hasAnchor", "_threatASL"];
 	if (!_hasAnchor) exitWith {
-		if (_curPeek != "") then { [_unit] call bcombat_fnc_peek_clear; };
+		if (_curPeek != "") then {
+			if ((_state getOrDefault ["directActive", false]) && { _state getOrDefault ["startedInHold", false] } && { !([_unit] call bcombat_fnc_in_engine_attack) }) then {
+				[_unit, _enemy] call bcombat_fnc_lof_cancel_fire_order;
+				_state set ["directActive", false];
+			};
+			[_unit] call bcombat_fnc_peek_clear;
+		};
 	};
 
 	if (_curPeek != "") exitWith {
@@ -412,6 +422,10 @@ bcombat_fnc_task_fire_update_peek = {
 		private _baseMuzzleZ = (bcombat_stance_heights get _baseStance) select 0;
 		private _baseBlocked = !([_unit, _threatASL, _baseMuzzleZ, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear);
 		if (!_peekCanSee || { !_baseBlocked }) exitWith {
+			if (!_peekCanSee && { _baseBlocked } && { _state getOrDefault ["directActive", false] } && { _state getOrDefault ["startedInHold", false] } && { !([_unit] call bcombat_fnc_in_engine_attack) }) then {
+				[_unit, _enemy] call bcombat_fnc_lof_cancel_fire_order;
+				_state set ["directActive", false];
+			};
 			[_unit] call bcombat_fnc_peek_clear;
 		};
 		_state set ["peekAnchorASL", _threatASL];
@@ -873,6 +887,7 @@ bcombat_fnc_task_fire_engage = {
 		if (
 			!_risingToPeek
 			&& { _maySuppressNow }
+			&& { !(_state getOrDefault ["startedInHold", false]) || { _watchASL isEqualTo [] } || { [_unit, _watchASL, (bcombat_stance_heights get ([_unit] call bcombat_fnc_stance_get)) select 0, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear } }
 			&& { bcombat_allow_suppressive_fire }
 			&& { _mode == 1 }
 			&& { currentWeapon _unit == primaryWeapon _unit }
@@ -960,11 +975,26 @@ bcombat_fnc_task_fire_cleanup = {
 	private _wasDirect = if (!isNil "_state") then { _state getOrDefault ["directActive", false] } else { false };
 	private _wasBlocked = _unit getVariable ["bcombat_lof_blocked", false];
 
+	private _wasPeek = _unit getVariable ["bcombat_peek_stance", ""];
+	private _wasHold = if (!isNil "_state") then { _state getOrDefault ["startedInHold", false] } else { false };
+	private _wasPeekBase = if (!isNil "_state") then { _state getOrDefault ["peekBaseStance", ""] } else { "" };
+
 	_unit setVariable ["bcombat_fire_state", nil];
 	_unit setVariable ["bcombat_fire_stopped", nil];
 	_unit setVariable ["bcombat_lof_sidestep_active", nil];
 
-	if (_wasDirect && { local _unit } && { alive _unit } && { _wasBlocked || { !([_unit] call bcombat_fnc_may_open_fire) } }) then {
+	private _dropBlockedFire = false;
+	if (_wasDirect && { _wasHold } && { _wasPeek != "" } && { _wasPeekBase != "" } && { local _unit } && { alive _unit } && { !([_unit] call bcombat_fnc_in_engine_attack) }) then {
+		private _a = [_unit, _curEnemy] call bcombat_fnc_get_threat_anchor;
+		if (!(_a select 0)) then {
+			_dropBlockedFire = true;
+		} else {
+			private _bmz = (bcombat_stance_heights getOrDefault [_wasPeekBase, [0.82]]) select 0;
+			_dropBlockedFire = !([_unit, _a select 1, _bmz, _curEnemy, 2.5] call bcombat_fnc_muzzle_probe_clear);
+		};
+	};
+
+	if (_wasDirect && { local _unit } && { alive _unit } && { _wasBlocked || { _dropBlockedFire } || { !([_unit] call bcombat_fnc_may_open_fire) } }) then {
 		[_unit, _curEnemy] call bcombat_fnc_lof_cancel_fire_order;
 	};
 	[_unit, false] call bcombat_fnc_lof_watch_stop;
