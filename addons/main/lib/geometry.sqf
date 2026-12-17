@@ -305,6 +305,18 @@ bcombat_fnc_is_hard_occluded = {
 	(_this call bcombat_fnc_hard_occlusion_hit) select 0
 };
 
+// True when a soldier who took _stance on the spot where it stands would have an opening towards the position it
+// perceives for the enemy: the muzzle at that stance's measured height clears the cover close in front
+// (bcombat_fnc_muzzle_probe_clear) and the eye at that height has a view of _pointASL. Callers pass the perceived
+// threat anchor, never the enemy's actual position, so the answer is the same whether or not the enemy has since
+// moved unseen.
+bcombat_fnc_stance_opening = {
+	params ["_unit", "_stance", "_pointASL", "_enemy"];
+	(bcombat_stance_heights get _stance) params ["_muzzleZ", "_eyeZ"];
+	[_unit, _pointASL, _muzzleZ, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear
+		&& { ([_unit, "VIEW", _enemy] checkVisibility [(getPosASL _unit) vectorAdd [0, 0, _eyeZ], _pointASL]) > bcombat_visibility_threshold }
+};
+
 // Tests whether a short local muzzle ray (default 2.5m) from _unit at _heightAboveFloor toward _threatASL clears hard cover.
 bcombat_fnc_muzzle_probe_clear = {
 	params [

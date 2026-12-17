@@ -351,7 +351,9 @@ bcombat_fnc_task_set = {
 
 // Active-fire peek controller: rises just enough to fire from behind low cover under moderate suppression
 // (<= 60): Down->Middle, Down->Up when crouching would still be blocked, or Middle->Up. Drops back on > 65,
-// reload, sight loss, or hold-fire.
+// reload, hold-fire, or when the perceived position no longer shows from the peek. Every test aims at the
+// perceived threat anchor, never at the enemy itself: whether the enemy is really there is for the task's own
+// sight check to find out once the soldier has risen.
 bcombat_fnc_task_fire_update_peek = {
 	params ["_unit", "_state", ["_forceProbe", false]];
 
@@ -395,9 +397,8 @@ bcombat_fnc_task_fire_update_peek = {
 	if (_curPeek != "") exitWith {
 		private _baseStance = _state getOrDefault ["peekBaseStance", "Middle"];
 		private _peekEyeZ = (bcombat_stance_heights get _curPeek) select 1;
-		private _baseASL = getPosASL _unit;
-		private _peekEyeASL = [_baseASL select 0, _baseASL select 1, (_baseASL select 2) + _peekEyeZ];
-		private _peekCanSee = ([_unit, "VIEW", _enemy] checkVisibility [_peekEyeASL, aimPos _enemy]) > bcombat_visibility_threshold;
+		private _peekEyeASL = (getPosASL _unit) vectorAdd [0, 0, _peekEyeZ];
+		private _peekCanSee = ([_unit, "VIEW", _enemy] checkVisibility [_peekEyeASL, _threatASL]) > bcombat_visibility_threshold;
 		private _baseMuzzleZ = (bcombat_stance_heights get _baseStance) select 0;
 		private _baseBlocked = !([_unit, _threatASL, _baseMuzzleZ, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear);
 		if (!_peekCanSee || { !_baseBlocked }) then {
@@ -411,14 +412,9 @@ bcombat_fnc_task_fire_update_peek = {
 	private _curMuzzleZ = (bcombat_stance_heights get _stance) select 0;
 	if ([_unit, _threatASL, _curMuzzleZ, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear) exitWith {};
 
-	private _baseASL = getPosASL _unit;
 	private _nextStance = "";
 	{
-		(bcombat_stance_heights get _x) params ["_nextMuzzleZ", "_nextEyeZ"];
-		if (
-			[_unit, _threatASL, _nextMuzzleZ, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear
-			&& { ([_unit, "VIEW", _enemy] checkVisibility [_baseASL vectorAdd [0, 0, _nextEyeZ], aimPos _enemy]) > bcombat_visibility_threshold }
-		) exitWith { _nextStance = _x; };
+		if ([_unit, _x, _threatASL, _enemy] call bcombat_fnc_stance_opening) exitWith { _nextStance = _x; };
 	} forEach ([["Middle", "Up"], ["Up"]] select (_stance == "Middle"));
 	if (_nextStance == "") exitWith {};
 

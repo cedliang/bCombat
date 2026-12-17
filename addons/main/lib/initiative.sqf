@@ -8,9 +8,9 @@
 // layer needs no interrupt logic of its own.
 //
 // Actions:
-//   fire      first choice. The enemy shows from the current stance or one step up (or its perceived
-//             position does and a burst is allowed): a fire task. The firing peek takes the step, then the engine
-//             engages or bcombat_fnc_suppress lays a burst
+//   fire      first choice. The perceived position shows from the current stance or one step up: a fire task.
+//             The firing peek takes the step, then the engine engages, bcombat_fnc_suppress lays a burst or the
+//             soldier watches the position
 //   suppress  the perceived position is hidden but the muzzle line is open up to the enemy's own cover:
 //             a fire task in suppressive mode. Scores higher when a squadmate is firing (emergent
 //             covering fire) and for cautious soldiers
@@ -204,7 +204,8 @@ bcombat_fnc_initiative_try = {
 		&& { [_unit, _threatASL, _target] call bcombat_fnc_initiative_burst_line_open };
 
 	// 1. Fire from here, at the current stance or one a firing peek would rise to. Worth a task only if the
-	// enemy itself shows from that height, or the perceived position does and a burst may follow.
+	// perceived position shows from that height. Only what the soldier perceives: whether the enemy is really there
+	// is for the task's own sight check to find out, and if it is not the task watches the position or lays a burst.
 	call {
 		private _stance = [_unit] call bcombat_fnc_stance_get;
 		private _stances = [["Down", "Middle", "Up"], ["Middle", "Up"], ["Up"]] select (["Down", "Middle", "Up"] find _stance);
@@ -213,16 +214,7 @@ bcombat_fnc_initiative_try = {
 		if (_missionStance != "AUTO" && { _missionStance != toUpper (_unit getVariable ["bcombat_stance", ""]) }) then {
 			_stances = [_stance];
 		};
-		private _baseASL = getPosASL _unit;
-		private _idx = _stances findIf {
-			(bcombat_stance_heights get _x) params ["_muzzleZ", "_eyeZ"];
-			private _eyeASL = _baseASL vectorAdd [0, 0, _eyeZ];
-			[_unit, _threatASL, _muzzleZ, _target, 2.5] call bcombat_fnc_muzzle_probe_clear
-				&& {
-					([_unit, "VIEW", _target] checkVisibility [_eyeASL, aimPos _target]) > bcombat_visibility_threshold
-					|| { _canBurst && { ([_unit, "VIEW", _target] checkVisibility [_eyeASL, _threatASL]) > bcombat_visibility_threshold } }
-				}
-		};
+		private _idx = _stances findIf { [_unit, _x, _threatASL, _target] call bcombat_fnc_stance_opening };
 		if (_idx >= 0 && { [_unit, "bcombat_fnc_task_fire", bcombat_task_prio_initiative, [_target, 1]] call bcombat_fnc_task_set }) then {
 			_state set [2, "fire"];
 		};
