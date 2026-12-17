@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What could the soldier see? · bCombat v1.27.1</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.42 system-ui,sans-serif;color:#132a31;margin:0;background:#f1f3ef}
+main{max-width:1280px;margin:auto;padding:2rem 3vw}header,section{border-top:2px solid #132a31}
+h1{font-size:clamp(1.6rem,4vw,2.7rem);margin:.15rem 0;font-weight:650;letter-spacing:-.045em}
+h2{font-size:1.14rem;margin:.1rem 0 .25rem}p{margin:.3rem 0 1rem}small,.muted{font-size:.83rem;color:#53616b}
+.label,dt{font-size:.73rem;letter-spacing:.07em;font-weight:bold;text-transform:uppercase}
+.tools{display:flex;flex-wrap:wrap;gap:.6rem;margin:1.1rem 0;align-items:center}
+select,button{font:inherit;border:1px solid #889798;background:#fff;padding:.37rem .6rem;color:inherit;border-radius:4px;max-width:100%}
+button{cursor:pointer;font-size:.91rem}button:disabled{opacity:.5;cursor:default}
+button:hover:enabled{background:#e4f2ed}output{font:bold 1.1rem monospace;min-width:4.5em}
+#slider{flex:1;min-width:8em;accent-color:#184e5c}
+#pairs{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr))}
+section{background:#fff;padding:1rem;border-radius:0 0 4px 4px;min-width:0}
+.cell{display:grid;grid-template-columns:8.2em 1fr;line-height:1.2rem;font-size:.8rem;align-items:center;gap:.35rem}
+svg{display:block;height:14px;width:100%;background:#eef1f2}
+.rule{display:grid;grid-template-columns:27.27% 22.73% 27.27% auto 3ch;font:12px monospace}
+.now{stroke:#a92c29;stroke-width:4}dl{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:.35rem 1rem;margin:.4rem 0 1rem}
+dd{margin:0;font-variant-numeric:tabular-nums;font-size:.94rem}dt{color:#53616b}
+.read{color:#1a5f91}.event{color:#85501f}.truth{color:#006752}
+footer{margin-top:1rem}strong{font-weight:670}.label{margin:.8rem 0 .3rem}#explain{min-height:2.9em}
+</style>
+<main>
+<header><div class="label">bCombat · v1.27.1 · VR research</div><h1>What could the soldier see?</h1>
+<p>Follow the evidence through 44 seconds of contact. Each Halt setting has its own simulation. Both columns share a clock.</p></header>
+<div class="tools">
+<select id="case" aria-label="Scenario"></select><select id="rotation" aria-label="Rotation"></select>
+<button id="search">First Halt result</button><button id="close">12.5 s</button><button id="open">34.5 s</button>
+</div>
+<p id="explain"></p>
+<div class="tools"><output id="time"></output><input id="slider" aria-label="Encounter time in seconds" type="range" min="0" max="44" value="4" step=".01"></div>
+<div id="pairs"></div>
+<footer class="muted">
+<p>Blue rows describe the soldier’s own evidence. Green rows use observer information, including the opponent’s true position. Brown ticks mark primary shots, cover requests and responses linked to an impact, by issue time. No damage was enabled. A link establishes contact only.</p>
+<p>Bars use the latest sample at or before the cursor. A gap can mean no qualifying reading. A question mark means unavailable. “Local” checks the final 8 m of the direction. The named wall must be the first obstruction from the opponent to all three torso points. A second screen near the opponent can mask that wall. The target fields compare the engine target to the lane opponent. Neither indicates an active ATTACK command. A nominal firing stance measures geometry only. Halt off leaves initiative, native behaviour and incoming reactions available.</p>
+</footer></main>
+<script>
+const dataset=/*DATA*/;
+const byId=id=>document.getElementById(id);
+const pick=byId("case"),rot=byId("rotation"),slider=byId("slider");
+const names={contrast:"Working edge and inner wall · Halt off",...dataset.roles};
+const options=o=>Object.entries(o).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join("");
+pick.innerHTML=options(names);
+rot.innerHTML=options(Object.fromEntries([...new Set(dataset.tracks.map(d=>d.rotation))].map(i=>[i,"Rotation "+i])));
+pick.value="edge";
+const info={
+ edge:"The concrete wall is about 5.85 m away. Check the last view before the first search, then follow the shoulders and the next response.",
+ blind:"The wall appeared after acquisition. A recent sight timestamp can survive behind it. Watch what happens if the soldier later moves.",
+ blue:"Exposure beside the stone wall. The soldier can see but has orders to hold fire. Does the move restore protection?",
+ opposed:"The opponent may return fire between 12 and 34 s. Watch the first change in suppression and whether the soldier moves again.",
+ auto:"Same pressure clock, with posture left on AUTO. Compare personal view, stance and actual responses.",
+ turn:"The contact moves to the left at 12 s and right at 34 s. Check when the soldier moves and whether the wall still screens the new direction.",
+ rise:"A low barrier appears after acquisition. A nominal Up means the predicted eye and muzzle clear the line. Check actual stance and timing.",
+ report:"The screened member and a group witness are under hold fire and cannot walk. A precise shared estimate can exist without a personal fix.",
+ contrast:"Two starting marks in one mission. The wall is present at the edge from spawn and appears at the inner mark when the clock starts. Inspect the first few seconds."
+};
+let pair=[];
+const known=x=>x==null?"?":x?"Yes":"No";
+const scaled=(n,s)=>n==null?"?":(n/100).toFixed(2)+s;
+function strip(label,bars,color,t){
+ let body=bars.map(([a,b])=>'<rect x="'+a*25+'" width="'+Math.max(.8,(b-a)*25)+'" height="14" fill="'+color+'"/>').join("");
+ return '<div class="cell"><span>'+label+'</span><svg viewBox="0 0 1100 14" preserveAspectRatio="none">'+body+
+  '<path d="M300,0v14M850,0v14" stroke="#748285" stroke-width="2"/><path class="now" d="M'+(25*t)+',0v14"/></svg></div>';
+}
+function card(d,t){
+ const p=d.p;
+ const s=p.filter(x=>x[0]<=t*1000).at(-1)||p[0];
+ const [stance,cmd,task,claim,peek]=d.states[s[1]];
+ const own="#236b9b", truth="#078167",event="#a56121";
+ const pieces=(name,test,color)=>{
+  let a=[];
+  p.forEach((x,i)=>{if(test(x)){let at=x[0]/1000,end=i+1<p.length?p[i+1][0]/1000:44;
+   if(a.length&&a.at(-1)[1]===at)a.at(-1)[1]=end;else a.push([at,end]);}});
+  return strip(name,a,color,t);
+ };
+ const marks=(name,l,color=event)=>strip(name,l.map(x=>[x,x+.09]),color,t);
+ const stats=x=>'<dl>'+x.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join("")+'</dl>';
+ let label=pick.value==="contrast"?dataset.roles[d.role]:"Halt "+d.arm;
+ let offer=d.offers.filter(o=>o[0]<=t).at(-1);
+ let last=d.requests.filter(x=>x[0]<=t).at(-1);
+ return '<section><h2>'+label+'</h2><small>'+d.run+' · actor '+d.id+' · poll '+(s[0]/1000).toFixed(2)+' s</small>'+
+ '<div class="label read">Available to the soldier</div>'+
+ stats([["Sight age",scaled(s[2]," s")],["Eye to estimate",known(s[6])],["Fire age",scaled(s[8]," s")],
+ ["Low obstruction",s[6]==null?"?":s[3]==null?"Clear":scaled(s[3]," m")],["Torso · shoulders",s[4]==null?"?":s[4]+"/3 · "+s[17]+"/2"],["Nominal",s[7]??"?"]].map(([k,v])=>[k,v||"Blocked"]))+
+ pieces("Local torso ×3",x=>x[4]===3,own)+pieces("Fresh personal fix",x=>x[5],own)+pieces("Eye to estimate",x=>x[6],own)+
+ pieces("Suppression > 0",x=>x[9]>0,own)+marks("Shots",d.hits.map(x=>x[0]))+
+ '<div class="label truth">Observer checks</div>'+
+ stats([["Estimate error",scaled(s[16]," m")],["True line clear",known(s[15])],["Position · m",(s[10]/100).toFixed(1)+", "+(s[11]/100).toFixed(1)],["Attack target",known(s[18])],["Assigned target",known(s[19])],["Named screen",known(s[12])]])+
+ pieces("Local wall ×3",x=>x[14],truth)+pieces("Named wall ×3",x=>x[12],truth)+pieces("Sight confirmed",x=>x[13],truth)+
+ marks("Screened links",d.hits.filter(x=>x[1]&&x[2]).map(x=>x[0]))+marks("Opposing shots",d.incoming)+
+ '<div class="label event">Action and ownership</div>'+
+ pieces("Move claimed",x=>d.states[x[1]][3],event)+marks("Cover request",d.requests.map(x=>x[0]))+
+ '<div class="cell"><span></span><div class="rule"><span>0</span><span>12</span><span>22</span><span>34</span><span>44 s</span></div></div>'+
+ stats([["Posture",stance],["Suppression",s[9]],["Peek",peek||"—"],["Command",cmd||"—"],["Task",task||"—"],["Move claim",known(claim)]])+
+ '<small>Latest cover request '+(last?last[1]+" at "+last[0].toFixed(2)+" s":"—")+(offer?"<br>Last Halt destination score "+(offer[1]?.toFixed(2)??"—")+" · "+(offer[2]||"declined"):"")+'</small></section>';
+}
+function draw(t){
+ slider.value=t;
+ byId("time").textContent=(+t).toFixed(2)+" s";
+ byId("pairs").innerHTML=pair.map(d=>card(d,+t)).join("");
+}
+function change(){
+ const role=pick.value, matches=dataset.tracks.filter(d=>d.rotation===+rot.value);
+ pair=role==="contrast"?["edge","blind"].map(k=>matches.find(d=>d.arm==="off"&&d.role===k)):
+  ["on","off"].map(k=>matches.find(d=>d.arm===k&&d.role===role));
+ byId("explain").textContent=info[role]||"A distant wall closes the view at 12 s and disappears at 34 s. "+
+   (pair[0].hidden?"The opponent moved behind the near wall at 28 s.":"The opponent stayed in place.")+" Both soldiers have PATH locked.";
+ const offer=pair[0].offers[0];
+ byId("search").disabled=!offer;
+ byId("search").onclick=()=>draw(offer[0]);
+ draw(+slider.value);
+}
+pick.onchange=rot.onchange=change;
+slider.oninput=()=>draw(+slider.value);
+byId("close").onclick=()=>draw(12.5);
+byId("open").onclick=()=>draw(34.5);
+change();
+</script></html>
