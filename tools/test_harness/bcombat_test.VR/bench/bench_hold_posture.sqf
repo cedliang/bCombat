@@ -16,7 +16,8 @@
 //              for 13 s (the engine keeps following a target for 6.5-12.5 s after the last sight), or at 34 s.
 //   4 opposed  as rise; the enemy never ceases fire (renewed fire whenever the subject shows).
 //   5 renew    as rise; four close passes from 20 to 23 s (renewed suppression in the hold).
-//   6 order    as rise; at 20 s the subject is ordered to move 20 m south-west (a replacement Move).
+//   6 order    as rise; the subject is ordered to move 20 m south-west (a replacement Move) the first time it stands
+//              in a firing peek while holding, or at 16 s at the latest (holds usually end by 17-20 s).
 //   7 attack   as rise in a RED group with attack enabled, so the engine may issue a native ATTACK.
 //
 // Observer truth (never an input to the soldier): "screen" counts the subject's pelvis, spine2 and spine3 hit
@@ -50,6 +51,7 @@
 //   orderMoved         order lane: metres from where the subject stood at the order, 10 s later (the route Arma
 //                      plans to the ordered point is its own business, so this measures the response, not progress)
 //   tOrderMove         order lane: seconds from the order until the subject is 1 m from where it stood ("na" if never)
+//   orderInLook        order lane: 1 if the order came while the subject held cover in a firing peek
 //   endClaim           1 if the cover claim is still held at the end
 //   seenAtStart        fixture check: 1 if the subject had personally seen the enemy before the fight
 //   asked              fixture check: 1 if the cover task to the spot was accepted
@@ -191,7 +193,7 @@ private _scenarios = [
 			(lineIntersectsSurfaces [_from, _to, _unit, _enemy, true, 1, "FIRE", "GEOM"]) isNotEqualTo []
 		} count ["pelvis", "spine2", "spine3"]
 	};
-	private _eventAt = createHashMapFromArray [["moved", 14], ["opposed", 6], ["renew", 20], ["order", 20]];
+	private _eventAt = createHashMapFromArray [["moved", 14], ["opposed", 6], ["renew", 20], ["order", 6]];
 
 	private _t0 = time;
 	private _renew = [20, 21, 22, 23];
@@ -251,7 +253,10 @@ private _scenarios = [
 			if (_view || { !("lastViewAbs" in _stats) }) then { _stats set ["lastViewAbs", time]; };
 			private _event = _eventAt getOrDefault [_role, -1];
 			// The move waits for 13 s without a clear view, so the engine has stopped following the enemy (34 s at most).
-			private _due = _event >= 0 && { _t >= _event } && { _role != "moved" || { time - (_stats get "lastViewAbs") >= 13 } || { _t >= 34 } };
+			// The order comes during the first look from the hold, or at 16 s.
+			private _due = _event >= 0 && { _t >= _event }
+				&& { _role != "moved" || { time - (_stats get "lastViewAbs") >= 13 } || { _t >= 34 } }
+				&& { _role != "order" || { _holding && { _peek } } || { _t >= 16 } };
 			if (_due && { !("event" in _stats) }) then {
 				_stats set ["event", _t];
 				_stats set ["eventBlind", time - (_stats get "lastViewAbs")];
@@ -264,6 +269,7 @@ private _scenarios = [
 					};
 					case "order": {
 						_stats set ["orderFrom", getPosATL _unit];
+						_stats set ["orderInLook", [0, 1] select (_holding && { _peek })];
 						_unit doMove (_base vectorAdd [-14, -14, 0]);
 					};
 				};
@@ -342,6 +348,7 @@ private _scenarios = [
 			["afterEventUpS", ["na", (_stats getOrDefault ["afterEventUpS", 0]) toFixed 1] select _hasEvent],
 			["orderMoved", ["na", (_stats getOrDefault ["orderMoved", 0]) toFixed 1] select (_role == "order")],
 			["tOrderMove", ["na", (_stats getOrDefault ["tOrderMove", -1]) toFixed 1] select (_role == "order" && { "tOrderMove" in _stats })],
+			["orderInLook", ["na", str (_stats getOrDefault ["orderInLook", 0])] select (_role == "order")],
 			["endClaim", [0, 1] select ([_unit, "move"] call bcombat_fnc_owner_holds)],
 			["seenAtStart", _stats getOrDefault ["seenAtStart", 0]],
 			["asked", _stats getOrDefault ["asked", 0]]
