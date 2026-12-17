@@ -1,10 +1,22 @@
 # Protect orders through the first cover movement
 
-[Cover launch](../decision_roadmap.md#cover-launch) · `codex/cover_launch_cooldown` · [waypoint parent](#waypoint-revision) · [original candidate](#original-candidate-at-23b407c)
+[Cover launch](../decision_roadmap.md#cover-launch) · [CEH integration](#editable-routes-and-overlapping-cover-moves) · [cooldown](#cooldown-correction) · [waypoint parent](#waypoint-revision) · [original candidate](#original-candidate-at-23b407c)
+
+## Editable routes and overlapping cover moves
+
+**17 December 2026 · `codex/ceh` from `635c1f3` · intended for v1.27.** The maintainer playtested the CEH policy from `209dfd3` and selected it as the default. The evaluation selector was temporary. Keep [Recovery and its checks](../workpad/cover_policy.md) available separately. This decision covers integration. Release remains with the maintainer.
+
+Two soldiers independently choose cover on the same advance. If the leader departs first, Arma can invalidate the follower's start. If the follower departs first, the leader can mistake the route for a private destination. The [return investigation](../research/cover_return.md) reproduced the wrong turn. The [policy comparison](../research/cover_policy.md) found that protection and later obedience improved together under overlapping reactions. Ordinary live differences were smaller and variable.
+
+1. **Return to the editable route.** For a self-led AI in an AI-led group, match a LEADER PLANNED destination to the active MOVE within 0.1 m horizontally, including acting and solo leaders. Preserve the final order, waypoint alignment and area checks. A change of follower count alone no longer reverses the return. At release use the existing shared-route hand-back. Keep distinct personal destinations and player-led checks.
+2. **Let a pending follower start.** In the scheduled cover task, a self-led AI can wait up to 0.25 s for already admitted, local direct followers. Observe only their original pending tasks. Create no follower action. Recheck the leader at launch, including orders, permissions, locality and task identity. Keep Contact and Halt out of the wait.
+3. **Use native travel on a conflicting first leg.** When a formation follower's direct leader is also diverting, use the existing validated native start in place of a first hop. Retain later hops from an owned movement. Keep the common utility comparison, release, transfer, reservation cleanup and first-issue cooldown unchanged. See [command ownership](../command_ownership.md).
+
+**Compatibility cost.** A matching personal or team Move can follow a subsequent waypoint edit, including a new same-point order during admission. The [original failures](cover_policy.md#break-the-old-promise-in-a-visible-test) remain evidence of this loss. Compare the detouring soldier with an untouched control that still owes the fixed point. Keep measuring actual mission obedience independently in benchmarks. Check both first-issue methods, true edits, distinct replacements and locks, then compare against the previous master with the stock harness and analyzer.
 
 ## Cooldown correction
 
-**Merged into master on 16 December 2026. Human playtest pending.** Tested `91575ab` on `7bde7bf`. Moving the long charge to first issue restores protection on fresh evidence. At nine seconds, previously refused soldiers gained 16/16 sustained wall protections and 16/16 smoke releases, including 11 sustained screens. Both launch checks remain intact. Two findings argue against treating this as ready for acceptance.
+**Merged into master on 16 December 2026.** Tested `91575ab` on `7bde7bf`. Moving the long charge to first issue restores protection on fresh evidence. At nine seconds, previously refused soldiers gained 16/16 sustained wall protections and 16/16 smoke releases, including 11 sustained screens. Both launch checks remained intact at that checkpoint. Two findings motivated the later policy comparison.
 
 - [Renewed detours](#the-next-turn-after-a-fresh-detour) lost a later waypoint turn in 16/16 isolated cases where the parent stayed exposed and obeyed. The existing return decision also loses those turns on both builds after expiry. Personal orders to the same point require the opposite result. Review that trade before a combined playtest.
 - [Repeated late conflicts](#repeated-cues-with-firing-permitted) cost seven extra searches per soldier and displaced recently firing tasks. When the lock lifted, all 24 gained shelter, with fewer shots and less subsequent advance. No extra cooldown or change to orders, utility, hops or ATTACK recovery policy was added.

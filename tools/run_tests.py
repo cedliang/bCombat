@@ -88,6 +88,7 @@ HC_TESTS: tuple[str, ...] = (
     "test_settings_init",
     "test_hc_locality",
     "test_hc_cover_launch",
+    "test_hc_cover_convention",
     "test_mp_hearing",
 )
 
@@ -130,7 +131,10 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_cover_launch": 22.0,
     "test_cover_cooldown": 6.0,
     "test_cover_launch_waypoints": 35.0,
+    "test_cover_convention": 31.0,
+    "test_cover_followers": 12.0,
     "test_hc_cover_launch": 35.0,
+    "test_hc_cover_convention": 43.0,
     "test_smoke_evidence": 7.0,
     "test_smoke_scores": 1.0,
     "test_smoke_decision": 6.0,

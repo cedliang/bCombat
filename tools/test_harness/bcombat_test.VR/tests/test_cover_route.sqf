@@ -1,5 +1,5 @@
-// Start from the same northbound plan. A private Move can have exactly the
-// waypoint's coordinates. Only a shared formation should take a later turn.
+// A private Move exactly matching the northbound waypoint gives way
+// to the edit after cover, even when the actor has no followers.
 private _cases = [];
 {
 	private _base = [1200 + 350 * _forEachIndex, 7150, 0];
@@ -116,7 +116,6 @@ private _newLeader = objNull;
 	};
 	private _event = [_u, "released"] call BCT_ownerLastEntry;
 	private _expect = switch (_case) do {
-		case "private": { "doMove prior move" };
 		case "stop"; case "replace"; case "regroup": { "none" };
 		default { "doFollow self" };
 	};
@@ -136,7 +135,6 @@ private _newLeader = objNull;
 		continue
 	};
 	private _goal = switch (_case) do {
-		case "private": { _north };
 		case "replace": { _east vectorAdd [-420,0,0] };
 		default { _east };
 	};

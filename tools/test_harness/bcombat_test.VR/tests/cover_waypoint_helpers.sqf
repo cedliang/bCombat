@@ -320,6 +320,10 @@ BCT_routePanel = {
 		};
 		(_outcomes select 0) params ["_ok", "_gain", "_roster"];
 		(_outcomes select 1) params ["_control", "_controlGain", "_controlRoster"];
+		// Keep the original private duty in the benchmark even when the
+		// regression test expects the detour to follow the edited waypoint.
+		(_pair select 0) params ["", "", "", "", "_turn", "_from"];
+		private _turned = (_from distance2D _turn) - (_u distance2D _turn) > 10 && { [_u, _turn] call BCT_routePlan };
 		private _issue = _u getVariable ["BCT_routeIssue", []];
 		private _edit = _u getVariable ["BCT_editFrame", -1];
 		private _veto = ([_u, "abandoned"] call BCT_ownerLastEntry) param [5, ""];
@@ -340,6 +344,7 @@ BCT_routePanel = {
 			["offset", if (_issue isEqualTo []) then { "na" } else { (_issue select 2) - _edit }],
 			["arrived", _arrived], ["replay", _handback == "doMove prior move"],
 			["gain", _gain], ["controlGain", _controlGain], ["control", _control], ["obeyed", _ok],
+			["turned", _turned], ["handback", _handback], ["rosters", [_roster, _controlRoster]],
 			["roster", _roster isEqualTo _controlRoster], ["clean", _clean], ["early", _immediate],
 			["before", _u getVariable "BCT_attachedBefore"], ["after", _u getVariable ["BCT_attachedAfter", false]],
 			["partnerStarts", _partnerStarts],
