@@ -386,13 +386,13 @@ bcombat_fnc_owner_forget_peek = {
 	if (isNil "_record" || { !("peek" in _record) }) exitWith {};
 	private _peek = _record deleteAt "peek";
 	if ("task" in _peek) then {
-		[_unit, "peek", "released", "none", "lost movement authority", "initiative"] call bcombat_fnc_owner_log;
+		private _reason = ["lost movement authority", "arrival observation ended"] select ("settling" in _peek);
+		[_unit, "peek", "released", "none", _reason, "initiative"] call bcombat_fnc_owner_log;
 	};
 	[_unit, _record] call bcombat_fnc_owner_compact;
 };
 
-// The step starts from an empty command. A clear at any time after this
-// issue, even inside a same-point replacement, belongs to someone else.
+// A clear always ends movement authority, even on a same-point replacement.
 bcombat_fnc_owner_peek_move = {
 	params ["_unit", "_handle", "_pos"];
 	private _group = group _unit;
@@ -413,10 +413,18 @@ bcombat_fnc_owner_peek_intact = {
 	private _record = _unit getVariable "bcombat_owner";
 	if (isNil "_record" || { !("peek" in _record) }) exitWith { false };
 	private _peek = _record get "peek";
+	private _cmd = currentCommand _unit;
+	// CommandChanged is group-wide. Once the soldier has cleared, a Move
+	// visible on a sibling alone need not cancel the look. If nobody has
+	// the Move it may already have been cancelled, so still withdraw.
+	private _newMove = _event == "MOVE" && {
+		_cmd != "" || { !("cleared" in _peek) } || { !unitReady _unit }
+			|| { (units group _unit) findIf { currentCommand _x == "MOVE" } < 0 }
+	};
 	// A new personal Move can detach the soldiers who rejoined this
 	// leader without ever clearing its MOVE in a callback. Losing all
 	// of those followers on a Move makes even an equal point uncertain.
-	if (_event == "MOVE" && { "followers" in _peek }
+	if (_newMove && { "followers" in _peek }
 		&& { (_peek get "followers") findIf { formLeader _x == _unit } < 0 }) exitWith {
 		[_unit] call bcombat_fnc_owner_forget_peek;
 		false
@@ -425,20 +433,48 @@ bcombat_fnc_owner_peek_intact = {
 		private _followers = formationMembers _unit - [_unit];
 		if (_followers isNotEqualTo []) then { _peek set ["followers", _followers]; };
 	};
-	if (currentCommand _unit == "MOVE" && { [_unit, _peek] call bcombat_fnc_owner_origin_local }
-		&& { bcombat_allow_cover && { _unit checkAIFeature "COVER" } }) then {
-		if ([_unit, _peek] call bcombat_fnc_owner_origin_planned) exitWith {
-			_peek set ["planned", true];
-			true
+	if (!([_unit, _peek] call bcombat_fnc_owner_origin_local)
+		|| { !bcombat_allow_cover || { !(_unit checkAIFeature "COVER") } }) exitWith {
+		[_unit] call bcombat_fnc_owner_forget_peek;
+		false
+	};
+	private _settling = "settling" in _peek;
+	if (!_settling && { [_unit, _peek] call bcombat_fnc_owner_origin_planned }) exitWith {
+		_peek set ["planned", true];
+		true
+	};
+	(expectedDestination _unit) params ["_point", "_mode"];
+	if (_cmd == "MOVE" && { _mode == "DoNotPlan" } && { "task" in _peek && { !("planned" in _peek) } }) exitWith { false };
+
+	// The last stride can outlive the plan and even MOVE. At the transition
+	// DoNotPlan still names the old point. Once the command clears Arma can
+	// zero it. Never accept a new MOVE or restore a stop or cover handoff.
+	if ("planned" in _peek && { "task" in _peek }
+		&& { !isNull (_peek get "task") }
+		&& { ((_unit getVariable ["bcombat_task", []]) param [0, scriptNull]) isEqualTo (_peek get "task") }
+		&& { !_newMove && { _mode == "DoNotPlan" } }
+		&& { _cmd == "" || { _cmd == "MOVE" && { !("cleared" in _peek) } } }
+		&& { _unit distance2D (_peek get "point") <= 1.25 }
+		&& { _point distance2D (_peek get "point") < 0.1 || { _settling && { _cmd == "" } && { _point distance2D [0,0] == 0 } } }) exitWith {
+		if (!_settling) then {
+			_peek set ["settling", time + 0.5];
+			[_unit, "peek", "settling", "none", "plan ended near step", "initiative"] call bcombat_fnc_owner_log;
 		};
-		if ("task" in _peek && { !("planned" in _peek) }
-			&& { (expectedDestination _unit) select 1 == "DoNotPlan" }) exitWith { false };
-		[_unit] call bcombat_fnc_owner_forget_peek;
+		if (_cmd == "") then { _peek set ["cleared", true]; };
 		false
-	} else {
-		[_unit] call bcombat_fnc_owner_forget_peek;
-		false
-	}
+	};
+	[_unit] call bcombat_fnc_owner_forget_peek;
+	false
+};
+
+// The deadline bounds the wait for arrival. An ensuing watch has its own limit.
+bcombat_fnc_owner_peek_settle_until = {
+	params ["_unit", "_handle"];
+	private _record = _unit getVariable "bcombat_owner";
+	if (isNil "_record" || { !("peek" in _record) }) exitWith { -1 };
+	private _peek = _record get "peek";
+	if ((_peek getOrDefault ["task", scriptNull]) isNotEqualTo _handle) exitWith { -1 };
+	_peek getOrDefault ["settling", -1]
 };
 
 // Take cleanup authority before any command. The scheduled walk exit and
