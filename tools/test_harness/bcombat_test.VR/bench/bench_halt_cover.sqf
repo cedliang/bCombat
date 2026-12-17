@@ -15,6 +15,11 @@
 //                 not all did, or no order)
 //   endDistLeader mean metres from each member to the leader at the end of the window
 //   leaderMoved   metres the leader moved from its start (fixture check: ~0 unless ordered to move)
+//   aiOnly        members offered AI-only combat actions in a player stand-in trial (out of 3)
+//   haltHolds     completed Halt arrivals (decision-log "holding" entries)
+//   claimsEnd     members with a movement claim still active after the stand-in leader moved on
+// The stand-in is AI to raw isPlayer checks. An older build can therefore dispatch Halt via AI-only maintenance.
+// Read aiOnly alongside coverMoves. Neither metric alone establishes behaviour with a human in command.
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
 
 private _savedDetail = bcombat_degradation_distance;
@@ -25,7 +30,9 @@ bcombat_player_positions_until = -1;
 // Options: "leaderMoveAt"/"leaderMoveTo" order the leader (doMove) to an offset from its start that many seconds in.
 private _scenarios = [
 	["halt_hold_60s", 60, 4, createHashMap],
-	["halt_then_move", 60, 4, createHashMapFromArray [["leaderMoveAt", 40], ["leaderMoveTo", [0, -40]]]]
+	["halt_then_move", 60, 4, createHashMapFromArray [["leaderMoveAt", 40], ["leaderMoveTo", [0, -40]]]],
+	["halt_player_off", 45, 4, createHashMapFromArray [["playerHalt", false], ["leaderMoveAt", 30], ["leaderMoveTo", [0, -40]]]],
+	["halt_player_on", 45, 4, createHashMapFromArray [["playerHalt", true], ["leaderMoveAt", 30], ["leaderMoveTo", [0, -40]]]]
 ];
 
 {
@@ -35,6 +42,22 @@ private _scenarios = [
 	private _moveAt = _opts getOrDefault ["leaderMoveAt", -1];
 	private _moveTo = _opts getOrDefault ["leaderMoveTo", []];
 	private _holdEnd = [_window, _moveAt] select (_moveAt >= 0);
+	private _playerCase = "playerHalt" in _opts;
+	private _savedPlayerHalt = missionNamespace getVariable ["bcombat_allow_player_group_halt_cover", false];
+	if (_playerCase) then {
+		call BCB_beginIsolationCheck;
+		bcombat_allow_player_group_halt_cover = _opts get "playerHalt";
+		BCB_originalPlayerLed = bcombat_fnc_is_player_led;
+		BCB_originalCombatActions = bcombat_fnc_try_combat_actions;
+		bcombat_fnc_is_player_led = {
+			(leader (_this select 0)) getVariable ["BCB_playerLeader", false] || { _this call BCB_originalPlayerLed }
+		};
+		bcombat_fnc_try_combat_actions = {
+			private _actor = _this select 0;
+			if ((leader _actor) getVariable ["BCB_playerLeader", false]) then { _actor setVariable ["BCB_aiOnly", true]; };
+			_this call BCB_originalCombatActions
+		};
+	};
 
 	private _cases = [];
 	for "_t" from 0 to (_trials - 1) do {
@@ -51,6 +74,7 @@ private _scenarios = [
 
 		private _grp = createGroup [west, true];
 		private _leader = _grp createUnit ["B_Soldier_F", _base, [], 0, "NONE"];
+		if (_playerCase) then { _leader setVariable ["BCB_playerLeader", true]; };
 		_leader setPosATL _base;
 		_leader setDir 0;
 		_grp setFormation "LINE";
@@ -64,6 +88,7 @@ private _scenarios = [
 			_members pushBack _unit;
 		};
 		{ [_x] call BCB_prepPassive; } forEach (_members + [_leader]);
+		if (_playerCase) then { { [_x, _t] call BCB_watchTrialUnit; } forEach (_members + [_leader, _enemy]); };
 		_cases pushBack [_leader, _members, _enemy, _walls, _base];
 	};
 
@@ -116,6 +141,7 @@ private _scenarios = [
 		};
 		{
 			_x params ["_leader", "_members", "_enemy"];
+			if (_playerCase) then { (_members + [_leader, _enemy]) call BCB_sampleTrialTargets; };
 			private _st = _stats select _forEachIndex;
 			private _seen = _st select 0;
 			{
@@ -157,11 +183,25 @@ private _scenarios = [
 			["endDistLeader", (_distLeader / 3) toFixed 1],
 			["leaderMoved", (_leader distance2D _base) toFixed 1]
 		];
+		if (_playerCase) then {
+			_pairs pushBack ["aiOnly", { _x getVariable ["BCB_aiOnly", false] } count _members];
+			private _entries = (_stats select _forEachIndex) select 0;
+			_pairs pushBack ["haltHolds", { ((_x select 1) select [1, 3]) isEqualTo ["cover", "holding", "halt"] } count _entries];
+			_pairs pushBack ["claimsEnd", { [_x, "move"] call bcombat_fnc_owner_holds } count _members];
+		};
 		[_name, _forEachIndex, _pairs] call BCB_emit;
 
 		[_members + [_leader, _enemy]] call BCT_cleanup;
 		{ deleteVehicle _x; } forEach _walls;
 	} forEach _cases;
+	if (_playerCase) then {
+		bcombat_fnc_is_player_led = BCB_originalPlayerLed;
+		bcombat_fnc_try_combat_actions = BCB_originalCombatActions;
+		BCB_originalPlayerLed = nil;
+		BCB_originalCombatActions = nil;
+		bcombat_allow_player_group_halt_cover = _savedPlayerHalt;
+		[_name] call BCB_endIsolationCheck;
+	};
 	sleep 0.5;
 } forEach _scenarios;
 

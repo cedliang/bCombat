@@ -157,8 +157,14 @@ Soldiers and squads have separate cooldowns.
 
 If the patrol stops in combat, Halt Cover lets exposed soldiers move a few
 metres from their formation positions to shelter facing a known threat.
-When the squad moves off, they can rejoin. This happens in AI-led groups.
-In 1.26 the separate player-squad halt option has no effect.
+When the squad moves off, they can rejoin. In 1.26 this works only for
+AI-led groups.
+
+In the upcoming v1.27, enable Halt Cover for Player Squads to let your AI
+do this too. Stand still for about ten seconds. Soldiers in combat without
+a separate movement order can look for shelter. Walk about three metres
+from where you stopped and they can rejoin. You can still order a soldier
+to stop, move elsewhere or return to formation.
 
 A quiet spell can give a soldier time to act. With Initiative in Lulls,
 one soldier might rise to look over cover while another might shift a few

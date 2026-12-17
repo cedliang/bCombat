@@ -42,7 +42,9 @@ Open **Addon Options → bCombat** for feature switches. **bCombat Advanced** ho
 | Keep patrols from leaving a scripted scene to check a sound | Turn off **Investigate Heard Gunfire** under **Awareness & Hearing**. Hearing stays on. For lost visual contacts, review **Pursue Hidden Targets (AI Squads)** separately. |
 | Try cover on sight before anyone shoots | Enable **Experimental: Contact Cover** under **Cover & Stance**. Leave **Reactive Cover Under Fire** on and **Cover Eligible Units** set to **All units**. This can slow an advance. |
 
-**When you lead a squad**, reactive cover and automatic targeting are on by default for your AI. Halt Cover works for AI-led groups. In 1.26, enabling **Halt Cover for Player Squads** has no effect during normal play.
+**When you lead a squad**, reactive cover and automatic targeting are on by default for your AI. In 1.26, **Halt Cover for Player Squads** has no effect during normal play.
+
+**Halt Cover for Player Squads (upcoming v1.27)** stays off by default. Enable it under **Cover & Stance** to let your AI in COMBAT seek cover near their formation slots after you stand still for about ten seconds. Leave **Halt Cover**, **Reactive Cover Under Fire** and **Reactive Cover for Player Squads** on, with **Cover Eligible Units** set to **All units**.
 
 ## For mission makers and server admins
 
