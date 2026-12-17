@@ -511,8 +511,8 @@ _t3Unit setVariable ["bcombat_suppression_level", 35];
 [_t3Unit, _t3Leader, _t3CoverPos, [], time + 6, time + 12] call BCT_fakeCoverHold;
 _t3Leader enableAI "MOVE";
 _t3Leader enableAI "PATH";
-_t3Leader setPosATL [2480, 2000, 0];
-_t3Leader doMove [2490, 2000, 0];
+_t3Leader setPosATL [2520, 2000, 0];
+_t3Leader doMove [2530, 2000, 0];
 private _t3Rejoined = [{
 	!([_t3Unit] call bcombat_fnc_has_task)
 		&& { ((expectedDestination _t3Unit) param [1, ""]) == "FORMATION PLANNED" || { _t3Unit distance _t3Leader < 35 } }

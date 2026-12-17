@@ -928,7 +928,7 @@ bcombat_fnc_cover_rejoin_exposed = {
 // - after a quiet window without incoming fire: once it perceives no fresh threat ("threat lost"), or, with no
 //   formation leader to return to, to resume its ordered move ("order resumed");
 // - when its formation leader has moved off: 5 m farther than at arrival after the quiet window, 10 m even under
-//   fire, so a squad that advances does not leave it to the 25 m leash. With the way back in the threat's view it
+//   fire, so a squad that advances does not leave it to the 80 m leash. With the way back in the threat's view it
 //   first waits up to bcombat_cover_wait_for_cover for a groupmate's covering fire ("covered").
 // Covering fire alone does not send it back: with the leader in place, its slot is the open ground it fled.
 // A halt hold (the halt posture asked for the move) also ends once its squad has moved on ("squad moving",
@@ -1060,7 +1060,7 @@ bcombat_fnc_task_rejoin = {
 	};
 
 	private _hasAnchor = !isNull _anchor && { alive _anchor } && { group _anchor == group _unit };
-	private _cohesionLimit = 25;
+	private _cohesionLimit = 80;
 	private _withinAnchor = !_hasAnchor || { _unit distance2D _anchor <= _cohesionLimit };
 	// bCombat switched off, or the unit dropped from the mission's allowed lists: release now (invariant 3).
 	private _inScope = [_unit] call bcombat_fnc_in_scope;

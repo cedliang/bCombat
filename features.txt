@@ -117,6 +117,10 @@ promising can still prove unreachable, or an attack order can pull the
 soldier away. A soldier who loses a cover move under fire may reconsider
 once.
 
+Distance alone ends a cover hold once a soldier is more than 80 m from
+the squadmate they are due to rejoin. The leader moving away, a new
+order or the end of the threat can still bring them back sooner.
+
 At the wall, watch the soldier's stance. They may duck below the top when
 a round passes, rise briefly to see over it and settle back down. In close
 quarters, or where going prone would put the wall in the way, a soldier

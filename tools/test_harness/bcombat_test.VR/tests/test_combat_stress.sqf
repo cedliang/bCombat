@@ -121,11 +121,11 @@ if (!_promoted && { _westSurvivors isNotEqualTo [] }) then {
 	_westGrp selectLeader (_westSurvivors select 0);
 };
 
-// Move the surviving WEST leader away beyond the 25m cohesion limit so any cover-holding subordinates must rejoin.
+// Move the surviving WEST leader away beyond the 80 m cohesion limit so any cover-holding subordinates must rejoin.
 private _newWestLeader = leader _westGrp;
 if (!isNull _newWestLeader && { alive _newWestLeader }) then {
-	_newWestLeader setPosATL [8010, 5935, 0];
-	_newWestLeader doMove [8010, 5930, 0];
+	_newWestLeader setPosATL [8010, 5875, 0];
+	_newWestLeader doMove [8010, 5870, 0];
 };
 
 // Wait for active tasks, cover holds (including building travel + holdUntil + maintenance tick),

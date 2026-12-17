@@ -767,13 +767,19 @@ _plSub doFollow _plLdr;
 [_plSub] call bcombat_fnc_task_rejoin;
 [!([_plSub, "move"] call bcombat_fnc_owner_holds), "1-1 Return to Formation during cover hold should release the cover hold"] call BCT_assertTrue;
 
-// 5b. Player walking beyond cohesion tether (> 25m) releases cover hold via task_rejoin.
+// 5b. Player walking beyond cohesion tether (> 80 m) releases cover hold via task_rejoin.
 doStop _plSub;
 [{ currentCommand _plSub == "STOP" }, 2, 0.05] call BCT_waitUntil;
 _plSub setVariable ["bcombat_suppression_level", 40];
 [_plSub, _plLdr, getPosATL _plSub, [], time + 6, time + 12] call BCT_fakeCoverHold;
-_plLdr setPosATL [5855, 2015, 0];
-[_plSub] call bcombat_fnc_task_rejoin;
+isNil {
+	private _here = getPosATL _plSub;
+	_plLdr setPosATL (_here vectorAdd [40, 0, 0]);
+	[_plSub] call bcombat_fnc_task_rejoin;
+	[[_plSub, "move"] call bcombat_fnc_owner_holds, "a player 40 m away must not end a suppressed hold by distance alone"] call BCT_assertTrue;
+	_plLdr setPosATL (_here vectorAdd [85, 0, 0]);
+	[_plSub] call bcombat_fnc_task_rejoin;
+};
 private _plTetherReleased = [{ currentCommand _plSub != "STOP" && { !([_plSub, "move"] call bcombat_fnc_owner_holds) } }, 3, 0.05] call BCT_waitUntil;
 [_plTetherReleased, "player moving past cohesion tether must release subordinate cover hold"] call BCT_assertTrue;
 

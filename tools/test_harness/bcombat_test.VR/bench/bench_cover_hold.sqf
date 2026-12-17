@@ -45,10 +45,13 @@ private _formDir = 270;
 // [id, window (s), trials, options]
 // Options: "fireFor" passes every 1.5 s while less than this many seconds have passed (default: one pass);
 // "leaderMoveAt"/"leaderMoveTo" order the leader (doMove) to an offset from its start that many seconds in.
+// "separate" places the leader 40 m away during the detour to isolate the absolute distance check at arrival.
+// Compare tHold to tRelease + the last pass time, and check actual separation at the end independently.
 private _scenarios = [
 	["squad_sustained_20s", 40, 4, createHashMapFromArray [["fireFor", 20]]],
 	["squad_single_pass", 30, 4, createHashMap],
-	["squad_leader_moves", 30, 4, createHashMapFromArray [["leaderMoveAt", 6], ["leaderMoveTo", [28.3, -28.3]]]]
+	["squad_leader_moves", 30, 4, createHashMapFromArray [["leaderMoveAt", 6], ["leaderMoveTo", [28.3, -28.3]]]],
+	["squad_gap_during_travel", 45, 4, createHashMapFromArray [["separate", true], ["fireFor", 12]]]
 ];
 
 {
@@ -62,6 +65,7 @@ private _scenarios = [
 	private _fireEnd = _plannedLast + 1;
 	private _moveAt = _opts getOrDefault ["leaderMoveAt", -1];
 	private _moveTo = _opts getOrDefault ["leaderMoveTo", []];
+	private _separate = _opts getOrDefault ["separate", false];
 
 	private _cases = [];
 	for "_t" from 0 to (_trials - 1) do {
@@ -156,6 +160,13 @@ private _scenarios = [
 			_nextPass = if (_fireFor > 0 && { (_nextPass + _interval) - _t0 < _fireFor }) then { _nextPass + _interval } else { 1e9 };
 		};
 		if (!_ordered) then { call _pinFormation; };
+		if (!_ordered && { _separate } && { time - _t0 >= 1 }) then {
+			_ordered = true;
+			{
+				_x params ["", "_leader", "", "", "", "_leaderPos"];
+				_leader setPosATL (_leaderPos vectorAdd [0, -40, 0]);
+			} forEach _cases;
+		};
 		if (!_ordered && { _moveAt >= 0 } && { time - _t0 >= _moveAt }) then {
 			_ordered = true;
 			{
@@ -245,6 +256,9 @@ private _scenarios = [
 			["endStop", [0, 1] select (currentCommand _unit == "STOP")],
 			["leaderMoved", (_leader distance2D _leaderPos) toFixed 1]
 		];
+		if (_separate) then {
+			_pairs pushBack ["firstHoldSeconds", ["na", (_tReleased - _tHold) toFixed 1] select (_tHold >= 0 && { _tReleased >= _tHold })];
+		};
 		[_name, _forEachIndex, _pairs] call BCB_emit;
 
 		[[_unit, _leader, _shooter]] call BCT_cleanup;

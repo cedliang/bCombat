@@ -150,8 +150,21 @@ private _h13bFree = [{ currentCommand _sub != "STOP" }, 3, 0.05] call BCT_waitUn
 _mate doFollow _ldr;
 [{ currentCommand _mate != "STOP" }, 3, 0.05] call BCT_waitUntil;
 
+// Distance alone must not break a new hold at 80 m. Beyond it the soldier rejoins
+// even before the minimum hold ends. Use the actual member position to test the boundary.
+[_enemy, time + 60, time + 120] call _startHold;
+isNil {
+	private _here = getPosATL _sub;
+	_ldr setPosATL (_here vectorAdd [0, -80, 0]);
+	[[] call _ask, "at 80 m a new cover hold should stand"] call BCT_assertTrue;
+	_ldr setPosATL (_here vectorAdd [0, -81, 0]);
+	[[] call _ask, "beyond 80 m a new cover hold should end"] call BCT_assertFalse;
+	[call _lastRelease, ["doFollow anchor", "anchor too far"], "distance release must follow the anchor"] call BCT_assertEqual;
+	_ldr setPosATL _base;
+};
+
 // H9. The leader moving off. Each case puts the leader back beside the squad, records the hold, then moves the
-// leader 12 m south: more than 5 m farther than at arrival, well inside the 25 m leash.
+// leader 12 m south: more than 5 m farther than at arrival, well inside the 80 m leash.
 private _leaderLeaves = {
 	params ["_label"];
 	_ldr setPosATL _base;

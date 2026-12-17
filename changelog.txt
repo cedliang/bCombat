@@ -1,3 +1,8 @@
+v1.27.1
+-------
+
+* Increased the distance at which a soldier gives up a cover hold to rejoin a squadmate from 25 m to 80 m. This helps soldiers who reached cover only to leave it immediately. It applies to AI-led and player-led squads. Orders, other reasons to regroup and the cover search radius are unchanged.
+
 v1.27
 -----
 
