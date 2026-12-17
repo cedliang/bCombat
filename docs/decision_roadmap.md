@@ -1,8 +1,8 @@
 # bCombat decision roadmap
 
-**Active roadmap · 17 December 2026 · [v1.27](../changelog.txt) released · [Editable squad routes](#cover-launch) and [Halt Cover for Player Squads](plans/player_squad_halt_cover.md)**
+**Active roadmap · 17 December 2026 · [v1.27.1](../changelog.txt) released · [Cover hold distance](plans/cover_cohesion.md)**
 
-**Next, [find out why soldiers leave useful cover](#leaving-cover).** Use v1.27 (`5589ac6`) as the baseline. Use one assessment of the current position at [a free halt](#p4a), during [an existing hold](#p5a) and before giving movement back. Start with one bounded comparison in a larger firefight.
+**Next, [find out why soldiers leave useful cover](#leaving-cover).** Use the `v1.27.1` tag as the baseline. Use one assessment of the current position at [a free halt](#p4a), during [an existing hold](#p5a) and before giving movement back. Start with one bounded comparison in a larger firefight.
 
 **Product direction.** Soldiers should routinely consider how to use cover throughout a fight, even between incoming rounds. Slower progress is welcome when it buys protection, recovery and sustained participation. Preserve prompt reactions and the ability to resume the right order. Allow [more freedom from formation](#formation-and-orders) in AI-led groups without an active waypoint or competing orders.
 
@@ -82,7 +82,7 @@ Check the current checkout before scoping work. Function names in this document 
 | [Perception](../addons/main/lib/geometry.sqf), [hearing](../addons/main/lib/hearing.sqf) and [danger](../addons/main/lib/fsm.sqf) | Alertness and suppression are separate. Heard gunfire contributes the strongest gain in a one-second window. A recent, precise enemy fix within 150 m can keep effective alertness at 20 while underlying recovery continues. Hearing and incoming fire cannot grant scripted recognition. Visible confirmation requires a fresh, precise personal sighting while Arma is registering it. |
 | [Movement](../addons/main/lib/movement.sqf) and [tasks](../addons/main/lib/task.sqf) | Search estimates shelter along a straight segment. Travel logic observes actual progress and engine plan changes. It allows detours and can reconsider a lost reactive move once. A route estimate cannot establish reachability. |
 | [Halt](../addons/main/lib/halt.sqf), [contact](../addons/main/lib/contact.sqf) and [initiative](../addons/main/lib/initiative.sqf) | Halt uses shared destination scoring. Contact uses the shared comparison with extra eligibility and switching costs. Initiative looks for an engagement from here before comparing a burst and a shift, with a possible later hand-back. [Maintenance](../addons/main/lib/maintenance.sqf) orders these attempts. |
-| [Cover release](../addons/main/lib/task.sqf) | In v1.27, `task_rejoin` checks distance to the movement anchor against 25 m before `cover_exit_reason` considers the minimum hold, pressure and threat. This is separate from the [formation slot used in selection](../addons/main/lib/movement.sqf). The release rules do not score the continuing value of the position. |
+| [Cover release](../addons/main/lib/task.sqf) | Since [v1.27.1](plans/cover_cohesion.md), `task_rejoin` checks horizontal distance to the movement anchor against 80 m before `cover_exit_reason` considers the minimum hold, pressure and threat. This is separate from the [formation slot used in selection](../addons/main/lib/movement.sqf). The release rules do not score the continuing value of the position. |
 | [Owner](../addons/main/lib/owner.sqf) and [unit lifecycle](../addons/main/lib/unit.sqf) | Task priority controls preemption. A cover hold, hearing scout or continuing burst can still occupy a resource after the initiating task. Check `owner_may_act` and the [command inventory](command_ownership.md). A free task slot alone is insufficient. |
 
 **Defaults to preserve.** Halt Cover is enabled for AI-led squads. The player-led setting defaults off. Contact Cover and the continuous line-of-fire safety experiment remain opt-in. [Direct Cover Hops](plans/direct_hop_smoothness.md) and Confirm Visible Contacts default on. The [settings source](../addons/main/config.sqf) and [settings test](../tools/test_harness/bcombat_test.VR/tests/test_settings_init.sqf) describe the interface. Preserve existing alertness gains and suppression recovery while comparing new decisions.
@@ -127,7 +127,7 @@ Use the [existing observer](research/cover_participation.md#what-counts-as-parti
 
 ### Leaving cover
 
-**Locate the first loss before changing weights.** The maintainer observed soldiers alternately leaving cover and drawing fire in larger fights. The [patrol recount](workpad/leaving_cover.md#what-the-old-patrols-show) found 46 first holds released for distance in the same frame they began. All came from patrols assigned routes. A separate 28 first holds gave way to new cover claims before release. Only one of those comparisons offered explicit Stay. The observations leave open which mechanism matters in the reported fights.
+**Locate the first loss before changing weights.** The maintainer observed soldiers alternately leaving cover and drawing fire in larger fights. The [patrol recount](workpad/leaving_cover.md#what-the-old-patrols-show) found 46 first holds released for distance in the same frame they began under the old 25 m limit. All came from patrols assigned routes. A separate 28 first holds gave way to new cover claims before release. Only one of those comparisons offered explicit Stay. The observations leave open which mechanism matters in the reported fights.
 
 Run the [bounded check](workpad/leaving_cover.md#proposed-next-check) with current capabilities. Follow the same soldier from the last useful opening through the first change and its consequences. Include a soldier who stays through the same change. Distinguish a blind landing, a voluntary Halt move, a release, another reaction and Arma moving a soldier without a bCombat claim. Record the command, actual movement and whether shelter still allowed participation.
 
@@ -135,9 +135,11 @@ At a free halt, staying can mean issuing nothing. Evaluate a useful hold **befor
 
 #### Formation and orders
 
-**The maintainer accepts looser native formation in waypoint-free AI-led groups.** Where formation is the only competing obligation, a useful position may outweigh returning to the slot. Test treating separation as a cost that grows with the risk of isolation and the difficulty of regrouping. Compare a stable gap with a leader genuinely departing. Keep a way to regroup when the opportunity closes. The distance and duration limits remain open.
+The [80 m limit](plans/cover_cohesion.md) applies to anchored holds in AI-led and player-led squads, with or without waypoints. A leader moving away after arrival can still trigger an earlier release. Check what soldiers do after release and how long they remain separated.
 
-Check the group and the individual. [A scripted group move can exist without an active waypoint](research/movement_authority.md#same-point-different-obligations). Preserve mission and player orders, locks, safety, locality and active waypoint semantics. Keep v1.27 behaviour for player-led groups and for ambiguous movement authority in the first comparison. Recheck when a new order appears, the leader changes or the group moves on. Measure physical progress toward the new duty as well as release of the claim.
+**The maintainer accepts further latitude in waypoint-free AI-led groups.** Where formation is the only competing obligation, a useful position may outweigh returning to the slot. Test treating separation as a cost that grows with the risk of isolation and the difficulty of regrouping. Compare a stable gap with a leader genuinely departing. Keep a way to regroup when the opportunity closes. First check how often the new limit still cuts short a useful hold.
+
+Check the group and the individual. [A scripted group move can exist without an active waypoint](research/movement_authority.md#same-point-different-obligations). Preserve mission and player orders, locks, safety, locality and active waypoint semantics. Keep v1.27.1 behaviour for player-led groups and for ambiguous movement authority in the first comparison. Recheck when a new order appears, the leader changes or the group moves on. Measure physical progress toward the new duty as well as release of the claim.
 
 #### Moving between positions
 
@@ -161,7 +163,7 @@ In [deliberately challenging layouts](research/reachable_cover.md#does-the-end-c
 
 **What to do during a halt or lull** · [Completed investigation](research/maintenance_decisions.md) · [Replay instructions](research/probes/maintenance_decisions/README.md)
 
-**Use the same position assessment as [P5a](#p5a).** The earlier study used P2 candidate `c4c1926`. Preserve the old pins and [repeat the decisive cases](research/maintenance_decisions.md#recheck-before-design-or-adoption) on v1.27. Recheck P4b after any change to attention, candidate generation or task timing.
+**Use the same position assessment as [P5a](#p5a).** The earlier study used P2 candidate `c4c1926`. Preserve the old pins and [repeat the decisive cases](research/maintenance_decisions.md#recheck-before-design-or-adoption) on v1.27.1. Recheck P4b after any change to attention, candidate generation or task timing.
 
 #### P4a
 

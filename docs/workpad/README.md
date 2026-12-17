@@ -2,15 +2,15 @@
 
 **Handover · 17 December 2026** · [How to take over](../coordinator.md) · [Decision roadmap](../decision_roadmap.md)
 
-**Release baseline · [v1.27](../../changelog.txt).** The maintainer approved CEH and the player-led Halt fix in play. Use the annotated tag `v1.27` for new comparisons. Keep `9ad144b` as the v1.26 reference for historical replays.
+**Release baseline · [v1.27.1](../../changelog.txt).** Use the annotated tag `v1.27.1` for new comparisons. The maintainer playtested CEH and the player-led Halt fix for v1.27, then requested the [80 m hotfix](../plans/cover_cohesion.md). The hotfix has automated coverage only. Keep `9ad144b` as the v1.26 reference for historical replays.
 
 ## Current checkpoint
 
 **CEH is the released default, merged in `787a100`.** [Production code and checks](../plans/cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves) at `912483d` build on `635c1f3` and retain the first-issue cooldown correction. Use editable group waypoints for squad movement. [The public guide](../../readme.md#for-mission-makers-and-server-admins) describes the same-point limitation, including new orders. No selector ships. [Recovery](cover_policy.md#revisiting-recovery) stays on its own pinned branch as a fallback for a demonstrated mission need.
 
-**Next decision.** [Why do soldiers leave useful cover?](leaving_cover.md) The maintainer sees alternating departures as pressure shifts in larger fights. Use one owner for [a free halt](../decision_roadmap.md#p4a), [an existing hold](../decision_roadmap.md#p5a) and the value of continuing before release. Start with the [bounded v1.27 comparison](leaving_cover.md#proposed-next-check). No assignment is active.
+**Next decision.** [Why do soldiers leave useful cover?](leaving_cover.md) The maintainer sees alternating departures as pressure shifts in larger fights. Use one owner for [a free halt](../decision_roadmap.md#p4a), [an existing hold](../decision_roadmap.md#p5a) and the value of continuing before release. Start with the [bounded v1.27.1 comparison](leaving_cover.md#proposed-next-check). No assignment is active.
 
-**Formation latitude.** The maintainer accepts looser native formation in waypoint-free AI-led groups where no order competes. Test that case against a routed patrol and a scripted move without a waypoint. The [46 immediate distance releases](leaving_cover.md#distance-at-the-start-of-a-detour) were observed in routed patrols. Keep those populations separate. No production threshold has changed.
+**Formation latitude.** The shared limit for anchored holds rose from 25 m to 80 m in all squads. The maintainer accepts further freedom from native formation in waypoint-free AI-led groups where no order competes. Test that case against a routed patrol and a scripted move without a waypoint. The [46 immediate distance releases](leaving_cover.md#distance-at-the-start-of-a-detour) were observed in routed patrols. Keep those populations separate. Recount actual departures on the hotfix before tuning further.
 
 **Branches.** The [inventory at `a255c9a`](prototypes.md#branch-disposition) found no outstanding integration. Keep the original research builds for replay. The local-only policy variants are also in the original evidence bundle.
 

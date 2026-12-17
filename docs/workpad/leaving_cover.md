@@ -39,7 +39,7 @@ After 16 of the 220 releases, an incoming-fire comparison selected Stay within o
 
 In all 46 immediate cases the first hold and the distance release occurred in the **same frame**. The maintainer has seen the abrupt departure in play and found it unconvincing. The archive shows an ownership transition. Check the soldier's subsequent physical movement separately.
 
-The [current 25 m test](../../addons/main/lib/task.sqf) measures distance to the movement anchor, which can be another follower. It is distinct from the formation slot used for scoring, the radius of an ordinary Halt search and the change in separation since arrival used by `cover_exit_reason`. Changing the slot weight alone leaves this release in place.
+The [distance check](../../addons/main/lib/task.sqf) used 25 m in this prototype and in v1.27. It measures distance to the movement anchor, which can be another follower. It is distinct from the formation slot used for scoring, the radius of an ordinary Halt search and the change in separation since arrival used by `cover_exit_reason`. Changing the slot weight alone leaves this release in place.
 
 For the 46, take the last [claim record](../research/probes/cover_return/return_watch.sqf) preceding the first hold. Use the saved anchor's index in the roster, the member's XY and the proposed destination. Measure both distances to the anchor's **then-current position**. Use the logged frame numbers to pair hold and release.
 
@@ -52,13 +52,19 @@ Thirty members were already beyond 25 m. In 42 cases even a perfect landing at t
 
 All three scenes had assigned MOVE waypoints. Use them to explain what to measure. They cannot tell us how often a waypoint-free soldier would benefit from a longer hold. For an immediate release, check whether the gap existed before launch, grew during travel, came from the selected goal or followed a change of anchor. For a later release, check whether the position was still productive when the obligation changed.
 
+## What changed in v1.27.1
+
+The [hotfix](../plans/cover_cohesion.md) raises the shared limit to 80 m. This also affects routed and player-led groups. A stable gap at arrival and a leader pulling away afterwards still have different consequences. The cover search radius, scoring and release checks for changes after arrival are unchanged.
+
+For each of the 46 immediate releases above, take the nearest position sample for the soldier and the recorded anchor at or before release, then repeat at or after release. All samples were within 0.664 s. In 44 cases both horizontal distances were below 80 m. In two both exceeded it. The median of the larger distances was 40.6 m. These samples describe the scale of the gaps. Other release reasons, changed movement and the value of the position prevent counting 44 saved holds.
+
 ## Proposed next check
 
-**One bounded investigation on v1.27, one owner for P4a and P5a.** Reuse the archived observer and cases. Prefer a single Max or Ultra pass. The decision is where to introduce the comparison first. No persistent survey or new posture implementation is needed to answer that.
+**One bounded investigation on v1.27.1, one owner for P4a and P5a.** Reuse the archived observer and cases. Prefer a single Max or Ultra pass. The decision is where to introduce the comparison first. No persistent survey or new posture implementation is needed to answer that.
 
 1. Trace a larger fight where pressure shifts. Follow the same soldier from the last useful position through the next action. Include a soldier who stays through the same change and soldiers without a bCombat claim. Capture the last personal observation and action, protection, posture, pressure, movement owner, task, reason, live order, scores if any, issued command and physical outcome. Keep observer truth out of scoring.
 2. Pair an AI-led group with **no active waypoint and no competing order** with the same setup on an editable MOVE. Include a [scripted group move without a waypoint](../research/movement_authority.md#same-point-different-obligations) as the critical control. Check an individual Move or Stop, a newly issued waypoint and a leader walking away. Keep player-led squads and uncertain obligations on the released policy. Leave group formation settings alone.
-3. Where distance alone would end a useful, otherwise eligible hold in the free group, compare the normal release with one more opportunity to act from the same place. Use current postures and preserve the other release checks. Record the time spent separated, whether a blind position was abandoned, whether a new duty took precedence and whether the soldier actually regrouped. Keep [player orders](../../tools/test_harness/bcombat_test.VR/tests/test_phase2_cover_stance.sqf) and [regrouping after contact](../../tools/test_harness/bcombat_test.VR/tests/test_combat_stress.sqf) as controls. This tests a trade-off. No fixed grace period or new radius has been selected.
+3. If distance alone still ends a useful, otherwise eligible hold in the free group, compare the normal release with one more opportunity to act from the same place. Use current postures and preserve the other release checks. Record the time spent separated, whether a blind position was abandoned, whether a new duty took precedence and whether the soldier actually regrouped. Keep [player orders](../../tools/test_harness/bcombat_test.VR/tests/test_phase2_cover_stance.sqf) and [regrouping after contact](../../tools/test_harness/bcombat_test.VR/tests/test_combat_stress.sqf) as controls. Skip this intervention if the remaining losses arise elsewhere.
 
 Use the [working opening and exposed start](cover_participation.md#before-moving) as controls. Include an opening that closes, a contact that disappears and a replacement order. Measure protected observation and effective responses, recovery time, exposed pauses, repeated trips without a gain, order response and actual rejoin. Alongside the individual histories, observe how many soldiers remain able to participate as the others move.
 
