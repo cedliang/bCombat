@@ -101,7 +101,8 @@ BCB_ffcJoint = {
 				default { [0, -1.65, 0] };
 			};
 			private _actor = _grp createUnit ["B_Soldier_F", _base vectorAdd _subOff, [], 0, "NONE"];
-			private _enemy = [east, _base vectorAdd [0, 75, 0]] call BCT_spawnUnit;
+			private _enemyOff = [[0, 75, 0], [0, 38, 0]] select _isSolo;
+			private _enemy = [east, _base vectorAdd _enemyOff] call BCT_spawnUnit;
 			if (_isSolo) then { _ldr = _grp createUnit ["B_Soldier_F", _base vectorAdd [0, -45, 0], [], 0, "NONE"]; };
 			_cleanup append [_ldr, _actor, _enemy, _grp];
 			{
@@ -126,11 +127,25 @@ BCB_ffcJoint = {
 				_ldr setPosATL (_base vectorAdd [-6, -5, 0]);
 			};
 			_actor disableAI "PATH";
+			_actor disableAI "FIREWEAPON";
+			if (_isSolo) then {
+				_actor setSkill ["spotTime", 1];
+				_actor setSkill ["spotDistance", 1];
+				_actor disableAI "FSM";
+				_actor disableAI "HEARING";
+				_actor disableAI "MOVE";
+				_actor disableAI "COVER";
+				_actor enableAI "CHECKVISIBLE";
+				_actor enableAI "ANIM";
+				_actor enableAI "WEAPONAIM";
+				_grp setBehaviour "AWARE";
+				_actor setBehaviour "AWARE";
+			};
 			_enemy disableAI "ALL";
 			removeAllWeapons _enemy;
 			_actor setPosATL (_base vectorAdd _subOff);
 			_actor setDir 0;
-			_enemy setPosATL (_base vectorAdd [0, 75, 0]);
+			_enemy setPosATL (_base vectorAdd _enemyOff);
 			_enemy setDir 180;
 			_enemy setUnitPos "UP";
 			private _wallObjs = [];
@@ -160,8 +175,12 @@ BCB_ffcJoint = {
 		{
 			_x params ["", "", "", "_actor", "_ldr", "_enemy"];
 			{ if (!isNull _x) then { [[_x, 8] call BCT_waitUnitInit, "hold_geometry unit init"] call BCT_assertTrue; }; } forEach [_actor, _ldr];
-			_actor reveal [_enemy, 4];
-			if (!isNull _ldr && { (_x select 1) != "unseen_mover" }) then { _ldr reveal [_enemy, 4]; };
+			if ((_x select 1) != "unseen_mover") then {
+				_actor reveal [_enemy, 4];
+				if (!isNull _ldr) then { _ldr reveal [_enemy, 4]; };
+			} else {
+				_actor doWatch _enemy;
+			};
 		} forEach _lanes;
 		[{ (_lanes findIf { ((_x select 3) targetKnowledge (_x select 5)) select 2 < 0 }) < 0 }, 8, 0.1] call BCT_waitUntil;
 		[{ (_lanes findIf { (_x select 1) != "rise_sustained" && { stance (_x select 3) != "CROUCH" } }) < 0 }, 6, 0.1] call BCT_waitUntil;
@@ -181,6 +200,23 @@ BCB_ffcJoint = {
 				} forEach (_stats get "specs");
 			};
 		} forEach _lanes;
+		// Wait for unseen_mover's natural targetKnowledge timestamp to freeze behind the barrier before resuming COMBAT.
+		private _umLane = _lanes select 5;
+		private _umActor = _umLane select 3;
+		private _umEnemy = _umLane select 5;
+		_umActor doWatch objNull;
+		[{ time - ((_umActor targetKnowledge _umEnemy) select 2) > 1.5 }, 6, 0.1] call BCT_waitUntil;
+		// Teleport unseen_mover's enemy behind its distant stone wall while S is frozen, then re-enable combat AI.
+		private _umBase = _umLane select 2;
+		private _umSideW = createVehicle ["Land_Stone_8m_F", _umBase vectorAdd [32, 90, 0], [], 0, "CAN_COLLIDE"];
+		_umSideW setDir 30;
+		_umSideW setPosATL (_umBase vectorAdd [32, 90, 0]);
+		_cleanup pushBack _umSideW;
+		_umEnemy setPosATL (_umBase vectorAdd [36, 94, 0]);
+		(_umLane select 7) set ["movedUnseen", true];
+		{ _umActor enableAI _x; } forEach ["FSM", "HEARING", "MOVE", "COVER"];
+		(group _umActor) setBehaviour "COMBAT";
+		_umActor setBehaviour "COMBAT";
 		[{ (_lanes findIf { (_x select 1) != "rise_sustained" && { currentCommand (_x select 3) != "STOP" } }) < 0 }, 3, 0.05] call BCT_waitUntil;
 
 		// Establish holds, attach independent FiredMan / HitPart linkage, and release PATH at t = 0.
@@ -199,6 +235,7 @@ BCB_ffcJoint = {
 				if (time - _tRef >= 4) then { _st set ["lateShots", (_st getOrDefault ["lateShots", 0]) + 1]; };
 				private _sc = [_a, _e, _cw, ["pelvis", "spine2", "spine3"], "HitPoints"] call BCB_ffcScreen;
 				if (_sc == 3) then { _st set ["screenShots", (_st getOrDefault ["screenShots", 0]) + 1]; };
+				if (_sc >= 2) then { _st set ["screen2Shots", (_st getOrDefault ["screen2Shots", 0]) + 1]; };
 				if !("firstShotT" in _st) then { _st set ["firstShotT", time]; };
 				_proj setVariable ["BCB_ffcShot", [_a, _sc]];
 			}];
@@ -210,11 +247,16 @@ BCB_ffcJoint = {
 				private _st = (_a getVariable "BCB_ffcCtx") select 2;
 				private _k = ["otherHits", "screenHits"] select (_sc == 3);
 				_st set [_k, (_st getOrDefault [_k, 0]) + 1];
+				if (_sc >= 2) then { _st set ["screen2Hits", (_st getOrDefault ["screen2Hits", 0]) + 1]; };
 			}];
 			if (_role == "rise_sustained") then {
+				_actor enableAI "FIREWEAPON";
 				_actor enableAI "PATH";
 				[_actor, _enemy] call BCB_closePass;
 			} else {
+				_actor doTarget objNull;
+				_actor doWatch objNull;
+				_actor enableAI "FIREWEAPON";
 				isNil {
 					[_actor, _ldr, getPosATL _actor, []] call bcombat_fnc_cover_claim_move;
 					[_actor, "move", ["STOP", getPosATL _actor]] call bcombat_fnc_owner_note_issued;
@@ -222,8 +264,11 @@ BCB_ffcJoint = {
 				};
 				_actor enableAI "PATH";
 				_stats set ["arrived", 1];
-				if (_role in ["rise_short_window", "unseen_mover", "tall_blocked", "attack_and_order"]) then {
+				if (_role in ["rise_short_window", "tall_blocked", "attack_and_order"]) then {
 					[_actor, 1, 32, time + 20, time + 35, time + 50, _enemy] call bcombat_fnc_fsm_trigger;
+				};
+				if (_role == "unseen_mover") then {
+					[_actor, 1, 10, time + 12, time + 25, time + 40, _enemy] call bcombat_fnc_fsm_trigger;
 				};
 			};
 			private _mode = ["YELLOW", "RED"] select (_role == "attack_and_order");
@@ -286,6 +331,7 @@ BCB_ffcJoint = {
 				if (time - _tRef >= 4) then { _st set ["lateShots", (_st getOrDefault ["lateShots", 0]) + 1]; };
 				private _sc = [_a, _e, _cw, ["pelvis", "spine2", "spine3"], "HitPoints"] call BCB_ffcScreen;
 				if (_sc == 3) then { _st set ["screenShots", (_st getOrDefault ["screenShots", 0]) + 1]; };
+				if (_sc >= 2) then { _st set ["screen2Shots", (_st getOrDefault ["screen2Shots", 0]) + 1]; };
 				if !("firstShotT" in _st) then { _st set ["firstShotT", time]; };
 				_proj setVariable ["BCB_ffcShot", [_a, _sc]];
 			}];
@@ -297,6 +343,7 @@ BCB_ffcJoint = {
 				private _st = (_a getVariable "BCB_ffcCtx") select 2;
 				private _k = ["otherHits", "screenHits"] select (_sc == 3);
 				_st set [_k, (_st getOrDefault [_k, 0]) + 1];
+				if (_sc >= 2) then { _st set ["screen2Hits", (_st getOrDefault ["screen2Hits", 0]) + 1]; };
 			}];
 			(group _actor) setCombatMode "YELLOW";
 			_actor setUnitCombatMode "YELLOW";
@@ -495,6 +542,8 @@ BCB_ffcJoint = {
 			["lateShots", _stats getOrDefault ["lateShots", 0]],
 			["screenShots", _stats getOrDefault ["screenShots", 0]],
 			["screenHits", _stats getOrDefault ["screenHits", 0]],
+			["screen2Shots", _stats getOrDefault ["screen2Shots", 0]],
+			["screen2Hits", _stats getOrDefault ["screen2Hits", 0]],
 			["otherHits", _stats getOrDefault ["otherHits", 0]],
 			["firstShot", _firstShot],
 			["firstRise", _firstRise],
