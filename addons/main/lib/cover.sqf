@@ -146,15 +146,10 @@ bcombat_fnc_unit_in_cover = {
 // edge. This local limit is only for evidence of use, never arrival or a hold.
 bcombat_cover_opening_range = 8;
 
-// Returns [reason, VIEW or -1 if unmeasured, torso hit distances (-1 for a miss)].
-// No scan, true target position, pose change or assumption of a safe firing lane.
-bcombat_fnc_cover_opening = {
-	params ["_unit", "_enemy", "_raw", "_point", "_lowHit"];
-	if (_lowHit <= 0 || { _lowHit > bcombat_cover_opening_range }) exitWith { ["no local low screen", -1, []] };
-	if (([_unit, _raw, time] call bcombat_fnc_sight_fix) isEqualTo []) exitWith { ["no fresh personal fix", -1, []] };
-	private _view = [_unit, "VIEW", _enemy] checkVisibility [eyePos _unit, _point];
-	if (_view <= bcombat_visibility_threshold) exitWith { ["blocked view", _view, []] };
-
+// Measures 3-point animated torso hard occlusion against _point (pelvis, spine2, spine3 in HitPoints).
+// Returns horizontal hit distances (-1 for a miss), stopping early if a bone offset is unavailable.
+bcombat_fnc_torso_screen_hits = {
+	params ["_unit", "_enemy", "_point"];
 	private _hits = [];
 	{
 		private _offset = _unit selectionPosition [_x, "HitPoints"];
@@ -165,6 +160,19 @@ bcombat_fnc_cover_opening = {
 		private _distance = if (_hit) then { _body distance2D _pos } else { -1 };
 		_hits pushBack _distance;
 	} forEach ["pelvis", "spine2", "spine3"];
+	_hits
+};
+
+// Returns [reason, VIEW or -1 if unmeasured, torso hit distances (-1 for a miss)].
+// No scan, true target position, pose change or assumption of a safe firing lane.
+bcombat_fnc_cover_opening = {
+	params ["_unit", "_enemy", "_raw", "_point", "_lowHit"];
+	if (_lowHit <= 0 || { _lowHit > bcombat_cover_opening_range }) exitWith { ["no local low screen", -1, []] };
+	if (([_unit, _raw, time] call bcombat_fnc_sight_fix) isEqualTo []) exitWith { ["no fresh personal fix", -1, []] };
+	private _view = [_unit, "VIEW", _enemy] checkVisibility [eyePos _unit, _point];
+	if (_view <= bcombat_visibility_threshold) exitWith { ["blocked view", _view, []] };
+
+	private _hits = [_unit, _enemy, _point] call bcombat_fnc_torso_screen_hits;
 	if (count _hits < 3) exitWith { ["unknown torso", _view, _hits] };
 	if (_hits findIf { _x <= 0 || { _x > bcombat_cover_opening_range } } >= 0) exitWith { ["incomplete screen", _view, _hits] };
 	["working", _view, _hits]

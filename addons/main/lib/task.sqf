@@ -1035,7 +1035,7 @@ bcombat_fnc_cover_handback_target = {
 // (lib/owner.sqf).
 bcombat_fnc_task_rejoin = {
 	if (canSuspend) exitWith { [bcombat_fnc_task_rejoin, _this] call CBA_fnc_directCall };
-	params ["_unit"];
+	params ["_unit", ["_deferThreatLost", false, [false]]];
 
 	private _handoff = [_unit] call bcombat_fnc_cover_hold;
 	if (_handoff isEqualTo []) exitWith {};
@@ -1102,7 +1102,7 @@ bcombat_fnc_task_rejoin = {
 		case (!_hasBuriedStop && { !([_unit, _destination] call bcombat_fnc_owner_move_intact) }): { "order replaced" };
 		default { [_unit, _handoff, _anchor] call bcombat_fnc_cover_exit_reason };
 	};
-	if (_releaseWhy == "") exitWith {};
+	if (_releaseWhy == "" || { _deferThreatLost && { _releaseWhy == "threat lost" } }) exitWith {};
 
 	// Retain the cover hold while we still own STOP but cannot issue a rejoin yet
 	// (e.g., dead-leader radio promotion delay, temporary PATH/MOVE/speed lock, unconscious/revive,
