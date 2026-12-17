@@ -64,10 +64,22 @@ if (_ready) then { isNil {
 	private _ordinary = _query call bcombat_fnc_find_cover_pos;
 	[!isNil "_ordinary", "the ordinary search should offer a trip"] call BCT_assertTrue;
 	if (!isNil "_ordinary") then {
+		private _here = [];
+		private _copy = (_query + [[getPosASL _actor, _threat, _here]]) call bcombat_fnc_find_cover_pos;
+		[_here, _near, "a supplied anchor should preserve the whole proximity result"] call BCT_assertEqual;
+		[_copy, _ordinary, "a shared anchor should preserve destination, terms, price and budget statuses"] call BCT_assertEqual;
 		private _cost = (_ordinary select 3) get "score";
 		[_cost, 42.82, 0.1, "unchanged ordinary score includes the sheltered approach"] call BCT_assertNear;
 		[_actor distance2D (_ordinary select 0), 5.25, 0.1, "the trip should fit the leader leash"] call BCT_assertNear;
 	};
+	_actor setPosATL (_base vectorAdd [0, -2, 0]);
+	private _close = [];
+	private _refused = (_query + [[getPosASL _actor, _threat, _close]]) call bcombat_fnc_find_cover_pos;
+	[isNil "_refused" && { _close param [0, false] }, "close protection should end the search with a supplied anchor"] call BCT_assertTrue;
+	private _withoutOutput = (_query + [[getPosASL _actor, _threat]]) call bcombat_fnc_find_cover_pos;
+	[isNil "_withoutOutput", "a destination query without an output buffer should still respect close cover"] call BCT_assertTrue;
+	_actor setPosATL _start;
+
 	private _admission = [_actor, _opponent] call bcombat_fnc_halt_try;
 	[_admission, "move", "the original Halt path admits an ordinary move at the edge"] call BCT_assertEqual;
 	[_actor getVariable ["bcombat_halt_next", -1], time + bcombat_halt_retry, "one search charges the retry delay"] call BCT_assertEqual;

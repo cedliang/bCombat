@@ -812,6 +812,8 @@ bcombat_fnc_cover_find_defilade = {
 // anchor, the winner's score by named term ("terms", see bcombat_fnc_cover_score).
 // _incoming is [] for a request, or [_threatInfo, _maxTravel, _ctx] for a reaction to incoming fire, where _ctx is
 // bcombat_fnc_cover_score's search context [_formSlot, _drive, _headASL].
+// A destination request can supply [baseASL, anchor, hereOut]. The initially empty hereOut receives
+// unit_in_cover's result, including the low hit distance even when the obstruction is beyond close cover.
 // Every evaluator's best lands in _finalists before path and engagement checks: checks too costly for every candidate (the
 // fight engage check and the path term) run on those few only.
 bcombat_fnc_find_cover_pos = {
@@ -821,14 +823,17 @@ bcombat_fnc_find_cover_pos = {
 		["_dist", [40, 25], [[]]],
 		["_area", [], [[]]],
 		["_incoming", [], [[]]],
-		["_intent", "evade", [""]]
+		["_intent", "evade", [""]],
+		["_snapshot", [], [[]]]
 	];
 
 	if (isNull _unit) exitWith { nil };
 	_dist params [["_r1", 40, [0]], ["_r2", 0, [0]]];
 	if (_r1 <= 0 && { _r2 <= 0 }) exitWith { nil };
 
-	private _pool = [_unit, _enemy, _r1, _r2, _area, _incoming] call bcombat_fnc_cover_collect;
+	// Omitting the optional output must never opt a destination request out of the veto.
+	if (count _snapshot == 2) then { _snapshot = [_snapshot select 0, _snapshot select 1, []]; };
+	private _pool = [_unit, _enemy, _r1, _r2, _area, _incoming, _snapshot] call bcombat_fnc_cover_collect;
 	if (_pool isEqualTo []) exitWith { nil };
 	private _stances = if (_intent in ["fight", "hold"] && { [_unit] call bcombat_fnc_may_open_fire } && { !([_unit] call bcombat_fnc_fire_locked_by_mission) }) then {
 		[_unit] call bcombat_fnc_cover_peek_stances
@@ -855,12 +860,15 @@ bcombat_fnc_cover_collect = {
 	private _outdoorReach = _r1 min _maxTravel;
 	private _buildingReach = _r2 min _maxTravel;
 
-	// Incoming reactions already compared the current position at the relevant body height.
-	private _curCover = if (_hasAnchor && { _snapshot isEqualTo [] } && { _incoming isEqualTo [] }) then {
+	// Two-element snapshots have already compared the current position. An ordinary
+	// destination request still needs the close-cover veto when it supplies an anchor.
+	private _hereOut = _snapshot param [2, false];
+	private _curCover = if (_hasAnchor && { _incoming isEqualTo [] } && { _snapshot isEqualTo [] || { _hereOut isEqualType [] } }) then {
 		[_unit, _threatASL, _enemy] call bcombat_fnc_unit_in_cover
 	} else {
 		[false, false, objNull, -1]
 	};
+	if (_hereOut isEqualType []) then { _hereOut append _curCover; };
 	if (_curCover select 0) exitWith {
 		if (bcombat_debug_enable && { 30 in bcombat_debug_levels }) then {
 			[format ["bcombat_fnc_find_cover_pos() - ALREADY IN COVER: unit = %1, obj = %2", _unit, _curCover select 2], 30] call bcombat_fnc_debug;
