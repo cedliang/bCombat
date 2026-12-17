@@ -8,7 +8,7 @@
 
 The [joint review](cover_policy.md#separating-shelter-from-the-later-turn) found a large gain in ordinary route obedience with little evidence about activity during the hold. Measure participation in a subset of the live movement comparison. A soldier who stays voluntarily at a productive spot and one who cannot launch a needed move can look identical in the movement totals.
 
-With [CEH selected](cover_policy.md), test ordinary Halt against continuing at a useful position on the new baseline. For an existing hold, test the high kneel and its exit against continuing and ordinary peeking. Reassess J and additional points on the same object with those measures in place.
+With [CEH selected](cover_policy.md), use one estimate of what the soldier can do here. First distinguish the [decision to leave](leaving_cover.md) from the decision to take another detour at a free halt. Measure usefulness with today's postures. Then check whether high kneel and its exit change the preferred action. Reassess J and additional points on the same object with those measures in place.
 
 ## Before moving
 

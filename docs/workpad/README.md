@@ -8,9 +8,7 @@
 
 **CEH is the released default, merged in `787a100`.** [Production code and checks](../plans/cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves) at `912483d` build on `635c1f3` and retain the first-issue cooldown correction. Use editable group waypoints for squad movement. [The public guide](../../readme.md#for-mission-makers-and-server-admins) describes the same-point limitation, including new orders. No selector ships. [Recovery](cover_policy.md#revisiting-recovery) stays on its own pinned branch as a fallback for a demonstrated mission need.
 
-**Next comparison.** Test ordinary [Halt versus staying](../decision_roadmap.md#p4a) on v1.27 at a productive opening, a blind position and an exposed start. Keep movement ownership, landing selection and posture fixed. Use the [participation evidence](cover_participation.md#sequencing) to locate the first loss in ordinary encounters too.
-
-**Next investigation.** Test [using an existing hold](../decision_roadmap.md#p5a) before widening the search. A separate fixture can compare the ordinary rise with a high kneel through interruption and release in parallel. Bring landing selection forward if the soldier consistently stops blind and a different reachable position works. Keep voluntary Contact Cover opt-in.
+**Next recommendation.** Give one person responsibility for the value of staying here across [a free halt](../decision_roadmap.md#p4a), [an existing hold](../decision_roadmap.md#p5a) and the moment of release. The maintainer observes alternating departures as pressure shifts in larger fights. Read the [archived transitions and proposed check](leaving_cover.md) before commissioning work. Keep ordinary peeking as the control and test any new posture separately. No assignment is active.
 
 **Branches.** The [inventory at `a255c9a`](prototypes.md#branch-disposition) found no outstanding integration. Keep the original research builds for replay. The local-only policy variants are also in the original evidence bundle.
 
