@@ -5,6 +5,8 @@ Unreleased
 * A new MOVE waypoint can take priority over an AI leader’s earlier bCombat investigation or pursuit, even after a cover detour. A member searching outside the new route’s permitted area can rejoin the leader once the leader is taking that route. This applies to searches that began without an active waypoint and whose origin remains clear.
 * Keep track of a peek while Arma plans its first step. Soldiers can watch or engage as they finish the last stride, even if Arma has already cleared the movement command. A new order still takes priority.
 * Protect visible personal Moves that interrupt an initiative peek, including orders to the same spot. A leader who takes cover can leave the interrupted step behind when bCombat can still identify its own Move.
+* Soldiers holding cover in AI-led squads now fight from it. At each quiet moment the soldier compares carrying on, staying down while the fire is heavy, a short burst, and rising to look over its cover. It fires from a posture that already sees over the cover, rises only when the higher posture has the opening, weighs how much of its body the rise uncovers, and does not repeat a look at the same place without fresh news. A look started from cover ends when a new order replaces the hold. Requires **Initiative in Lulls**.
+* Peeks and the initiative fire option now use only where the soldier believes the enemy is, never the enemy's actual position. An enemy that moves away unseen no longer steers a soldier's decision to rise.
 
 v1.27.1
 -------

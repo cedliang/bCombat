@@ -174,6 +174,16 @@ one soldier might rise to look over cover while another might shift a few
 metres along it for a better view. Bolder soldiers tend to act sooner.
 Repeated attempts that turn up nothing make the soldier wait longer.
 
+In an AI-led squad, a soldier already holding cover fights from it. While
+the fire is heavy it stays down. As the pressure eases it looks for the
+posture that shows the place it last knew the enemy to be: it fires from a
+crouch that already sees over the cover, or rises to stand and look over a
+low wall, then ducks back when the look ends. It weighs how much of its
+body the rise would uncover and does not look again at the same place
+without fresh news. It never uses the enemy's true position, so an enemy
+that slipped away unseen is not followed. A new order, hold fire or a
+fixed stance from the mission ends or prevents the look.
+
 Pursue Hidden Targets lets a soldier in an AI-led squad advance once per
 sighting to the place they last saw an assigned enemy. They must have seen
 the enemy within 12 seconds and gone three seconds without firing. If the

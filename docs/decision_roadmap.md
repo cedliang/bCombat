@@ -19,7 +19,7 @@
 | [Leaving cover](#leaving-cover) | Which decisions make soldiers leave? | Measured on v1.27.1 · [squad traces](research/cover_departures.md) |
 | [P4a](#p4a) | Is the proposed trip better than using the current opening? | Accepted at a free AI-led halt · [limits and evidence](plans/halt_position_value.md) |
 | [Formation and orders](#formation-and-orders) | Should cover replay a search that bCombat initiated? | Search return and interrupted peeks accepted · [ownership limits](plans/using_cover.md#movement-duties-and-voluntary-searches) |
-| [P5a](#p5a) | Can a soldier recover a useful view from a hold? | Next comparison · existing postures during a hold |
+| [P5a](#p5a) | Can a soldier recover a useful view from a hold? | Awaiting playtest · [contributor candidate](plans/fighting_from_cover.md) on `codex/fighting_from_cover2` |
 | [ATTACK](#attack-as-an-objective) | Can the soldier keep engaging from shelter? | Include in the same comparisons · track physical movement |
 | [Moving between positions](#moving-between-positions) | Is another piece of cover worth the trip during a hold? | Later · preserve the original obligation across moves |
 | [Reachable cover](#reachable-cover) | Would a different landing have helped? | Conditional on losses at the stop · keep J experimental |
@@ -196,6 +196,8 @@ Start with `test_halt_cover`, `test_halt_player_squad`, `test_initiative`, `test
 **Which position and posture work together**
 
 #### P5a
+
+**Contributor candidate awaiting playtest.** [Fighting from an existing cover position](plans/fighting_from_cover.md) on `codex/fighting_from_cover2` compares carrying on, recovering, a burst and the ordinary rise at each initiative opportunity during a hold, from perceived knowledge only. The high kneel is not included.
 
 **[Use the existing hold while the opportunity lasts](plans/using_cover.md#from-arrival-to-the-next-opening).** In the [timing comparison](workpad/cover_participation.md#when-to-end-the-pose) at one barrier, ordinary rising produced 25/32 responders within eight seconds. Retaining a high kneel across task completion produced none by then and 14/32 later with more of the torso screened. Extending the task itself restored sight for 27/32 and yielded no linked responses. Eight seconds was a reporting point. Avoid a fixed timer.
 
