@@ -37,7 +37,7 @@ if (hasInterface && { bcombat_enable } && { bcombat_startup_hint }) then {
 // Dead units can leave allUnits before maintenance runs.
 ["CAManBase", "Killed", {
 	(_this select 0) setVariable ["bcombat_last_sight", nil];
-	(_this select 0) setVariable ["bcombat_search_move", nil];
+	[_this select 0] call bcombat_fnc_owner_forget_origins;
 }, true, ["VirtualMan_F"]] call CBA_fnc_addClassEventHandler;
 ["CAManBase", "Local", { _this call bcombat_fnc_on_unit_local; }, true, ["VirtualMan_F"]] call CBA_fnc_addClassEventHandler;
 ["CAManBase", "Hit", { _this call bcombat_fnc_eh_hit; }, true, ["VirtualMan_F"]] call CBA_fnc_addClassEventHandler;

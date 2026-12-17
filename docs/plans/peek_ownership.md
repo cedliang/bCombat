@@ -1,0 +1,161 @@
+# Returning from an interrupted initiative peek
+
+[Formation and orders](../decision_roadmap.md#formation-and-orders) · [Cover and movement duties](using_cover.md#movement-duties-and-voluntary-searches) · 17 December 2026 · Contributor candidate on `codex/peek_ownership` from [search ownership](voluntary_move_ownership.md) at `12a29dc`
+
+## Decision and scope
+
+A leader steps out to see a threat. Two members fall back in. A close pass sends the leader to shelter before the step ends. The leader should be free to take a later mission waypoint. If the mission gave a personal Move, even to the same point, preserve that duty.
+
+The independent investigation on the separate local branch `codex/interrupted_peek` (see `git show 0d051ab:docs/research/interrupted_peek.md`) reproduced a surviving MOVE / LEADER PLANNED after self-follow. In the two-trip traces, cover saved and replayed that step twice. I checked the group command callbacks in the archived `returntest/search-1.rpt`. Each returning member produced NO CMD while the leader still read MOVE at its own point. A personal replacement can clear the leader itself, including at zero separation. At the base revision the [peek task](../../addons/main/lib/task.sqf) tried cleanup on both the walk exit and the task exit, even when only a reservation existed. Its generic two-metre check could erase a private order. The cover launch had lost the origin by the time it read the live Move.
+
+## Proposed change
+
+Use the existing [owner](../command_ownership.md) and executor. This corrects command authority after the ordinary comparison. Keep choice, urgency, cooldown, direct hop, hold, route alignment, search and generic movement rules. No new movement command, retry, one-frame delay or setting.
+
+- At scheduled startup, recheck the live task, admission order, freedom to shift and local AI control before issuing the actual step. A reservation permits no cleanup command.
+- Attach evidence of the actual issue to the local owner. Use the group watch to detect a clear on **this actor**, a leader change or departure. Require the original local actor, leader, group, current permissions and matching Move. Yield on a replacement, ATTACK, lock, takeover, death, scope or locality loss. Spend the existing cleanup command at most once.
+- If a matching personal step survives interrupted leader cleanup, test declining that spent point at the first real cover claim. Include separate yield then cover. Keep an ambiguous duty, a formation anchor and a matching editable route on the existing paths. Do not promote a failed launch into a movement claim. Verify that subsequent detours and private orders cannot reuse spent evidence.
+- Test the ordinary free leader with no prior duty. Measure arrival, shelter and subsequent physical progress. If preserving the route loses useful shelter or urgent defence, record the cost before broadening the design. A later order invisible under ATTACK remains unresolved.
+
+## Verification
+
+Add focused VR tests and a controlled benchmark with the two returning partners, repeated detour, intact control, same and nearby private orders and a later waypoint. Inspect command and claim transitions, movement and exposure. Check HEMTT, harness self-test, ten fresh focused copies, full HC suite, full comparison against master and repeated focused comparisons against the parent and itself with the [analyzer](../../tools/benchmark_analysis.md#standard-behaviour-review). Retain contrary outcomes. Human player, Zeus and multiplayer cases remain separate checks.
+
+## Amendment after the first pilot
+
+At `35b8490`, a scripted Move to the same point **after** two members rejoined defeated the clear check. The returning leader had no synchronous command callback. A new MOVE callback showed the old point again. The earlier pilot `ab1-afa97cc3c475` and both returning repeats in `ab1-df84fbe98b2d` lost this assignment on both builds. The second probe also found no synchronous clear on nearby replacements after the members returned. A changed point still withdrew the candidate's cleanup authority.
+
+In `b4de6e30`, at the JOIN callbacks the actor led both members. At the next MOVE after a personal replacement neither still followed this actor, including when one was also given its own Move. A sibling's Move alone left the other attached. Intact self-follow retained both. Test a conservative veto when the previously observed followers have **all** gone on a MOVE event. This cannot prove authorship. Use it only to discard authority and let the ordinary private policy stand. Check concurrent orders and a lone sibling order separately. Preserve the pilot evidence.
+
+## First plan on a dedicated server with an HC
+
+At `0205ba3` the fresh transfer actor had a real Move and lost the local evidence before handoff. The diagnostic in `c1c0bddd` bracketed issue frame 865 and a MOVE callback on 866. On this actor the command was MOVE but the plan still read DoNotPlan, all local eligibility checks true. The requested point settled later. Waiting before admission did not help. Preserve the pending issue across an initial unplanned notification. Require a live personal plan before cleanup or retirement. An observed command clear is still decisive from the instant of issue. Recheck actual HC transfer and all movement controls.
+
+## Candidate
+
+The implementation at `f63b35f` shares the existing group observation helpers with the search candidate. Only the [peek task](../../addons/main/lib/task.sqf) and its interaction with cover change. The [owner](../../addons/main/lib/owner.sqf) keeps the issuing script handle, local soldier, group, leader and requested point. This is evidence of an issue, never admission to movement. The group's existing CommandChanged, LeaderChanged and UnitLeft handlers are shared. No additional movement command, side issuer, timer, setting or per-frame callback.
+
+| Decision point | Rule |
+| --- | --- |
+| Scheduled launch | Recheck the current task, local AI control, strict admission order, empty command, readiness, slot and movement guards in the same unscheduled block as the step. A veto can free the reservation, with no movement or stance to undo. |
+| Command observation | A clear on the actor itself withdraws the issue immediately. An unplanned first notification can precede the first real plan. It gives no permission to act. When a leader's JOIN shows returning members, remember those observed members. If a MOVE then shows **none** still following this leader, give up authority even at the identical point. Neither a surviving follower nor a quiet group proves authorship. |
+| Walk exit and preemption | Require the original local owner, current permissions and a live MOVE / LEADER PLANNED within 0.1 m horizontally of the recorded step. Consume the script handle before the first cleanup command. End a nonleader’s movement under its existing rules. Only the original leader's still-planned step can remain relevant after that. Release only a walking stance set by this task. A superseded walk cannot start a look or a fire task over a visible replacement. |
+| First real cover claim | Recheck the surviving evidence, self leadership and plan after admission. Spend the evidence without transferring it to the hold. A shared route keeps the existing waypoint treatment. An ordinary unmatched personal plan matching the spent step supplies no prior duty. The formation and Halt fallbacks still apply. A free leader therefore releases on arrival. A rejected launch discards the handoff. |
+| Later actions | No second claim or replay can inherit the peek evidence. The command watcher, task, existing sweep and locality and death handlers discard invalid evidence. A visible ATTACK, takeover, lock, change of leader or departure prevents new authority. No search refresh or resumption change. |
+
+The cleanup command can fail to clear the engine plan. A leader can also finish a short step without an interruption. There is no extra follow command for that outcome. Active histories can be lost between observations. Arma still does not tell this code who wrote a command. In particular, an order with no distinct local signal can be mistaken for the old one. Concealed orders under ATTACK, the matching waypoint convention and a scripted group move remain separate limitations. Multiple simultaneous attachments and detachments have no general attribution rule.
+
+**Known regression.** A new personal order can detach every member who just rejoined a peeking leader. Independent new orders to all those members can do the same. In the second case the leader may still owe only a group route. Withdrawing cleanup authority preserves the possible private order at the cost of a turn in this control. A single member's reassignment left the leader in charge of the other and did not cause this withdrawal.
+
+**Independent close-pass checks.** The coordinator ran two paired repetitions of the sibling study's `returnPlain` on `12a29dc` and `f63b35f`, leaving the peek script untouched. A round passed the actor. The fixture supplied a fixed diversion, with no guarantee of directional shelter. In the single, second-trip, delayed and edited lanes the parent saved and replayed ten steps. The candidate saved and replayed zero. STOP at activation changed 8/8 to 0/8. Correct final west plan with over 10 m gain improved from 0/8 to 8/8, mean gain from −11.97 to +19.80 m between 19 and 36 s. In an earlier `0205ba3` pair, four candidate leaders had the right plan but only one advanced over 10 m, with one timed-out trip. Plan and travel can still disagree.
+
+The coordinator also crossed private and member orders with the close pass. Local evidence is under `tmp/peek_ownership_review/replay_f63b35f` in the coordinator's handoff. Each result counts both repetitions.
+
+| After members joined the peeking leader | Parent | Candidate |
+| --- | --- | --- |
+| Actual same-point personal Move on the leader, one or two members returned | 0/4 captured and replayed | 4/4 captured and replayed |
+| Reassign one of two members, no leader replacement | 0/2 correct turns with gain | 2/2 correct turns with gain |
+| Reassign **both** members, no leader replacement, then a delayed diversion | 2/2 correct turns, +25.07 and +35.34 m | 0/2 correct turns, −15.96 and 0.00 m |
+
+In the delayed case the observer still requests cover after the task has yielded. The loss also appeared on `0205ba3` (−16.65 m against +39.69 m). This is a repeatable cost of the conservative choice. The controls establish neither its incidence in missions nor the overall value of the trade. Keep acceptance with the maintainer.
+
+**Before the scheduled step.** The coordinator also observed all 14 supplied private plans at the first sample on the candidate, against two coincident points on the parent. The candidate issued no step across those 14 orders, two Stops, ten waypoint activations or six lock cases. Each of the ten waypoint leaders gained over 10 m by 16 s, then made little additional progress after the same goal was reasserted. Late progress was also limited without initiative.
+
+**Cost without cover.** In two repetitions with only peek cleanup, six leaders received a personal Move to the same point, 1 m away or 2.1 m away. The number reaching within 1.5 m of their assignment before 19 s rose from 2/6 to 6/6. Correct subsequent west plan with over 10 m progress fell from 4/6 to 0/6. Protecting the private order did not guarantee progress on the later waypoint.
+
+## Checks and fixtures
+
+The [new VR regression](../../tools/test_harness/bcombat_test.VR/tests/test_peek_return.sqf) uses deliberate long steps behind a screen so the changes arrive during a walk. It covers abandonment before issue, a new Stop, identical and nearby Moves, pending launch replacement, simultaneous sibling orders, a second detour, withdrawal and one cleanup. It calls the real member movement issuer directly for the subordinate check. Player leadership and detected ATTACK use predicate substitutions. The Zeus case supplies the remote-control marker. The [locality case](../../tools/test_harness/bcombat_test.VR/tests/test_hc_locality.sqf) transfers a real issued step and verifies that neither the HC nor the returning server inherits its evidence.
+
+The [comparison](../../tools/test_harness/bcombat_test.VR/bench/bench_peek_return.sqf) uses ordinary three-metre initiative choices. Full detail, near a wall, a previously seen inert target, COMBAT, BLUE except for the decision, native attacks and the leader FSM off. There is no live incoming round. The benchmark calls the ordinary cover dispatcher with a fixed screened mark behind a second wall. The normal maintenance tick is suspended. Five members include two given independent Moves and two stopped, then either left stopped or told to rejoin. Every actor has its own group. Nine trials within a scenario share a simulation.
+
+- Offer a single detour, a second after release, an editable turn, or an explicit yield then a delayed detour. These four lanes should finish west. A west plan requires MOVE / LEADER PLANNED within 0.1 m. Count a turn only with more than 10 m gain between 19 and 38 s.
+- For personal replacements issue at 1.05 s, at 0, 1, 2 or 2.1 m west of the step. Check the actual settled plan before the 1.45 s interruption. The late case receives a separate east order at 16 s. Record actual replays, personal plans from 17 s and nearest sampled distance. A short Move can complete before 38 s. Final displacement and terminal plan are separate.
+- At 11 s request release for the repeated trip only, then at 11.5 s offer another detour if free. At 16 s activate the waypoint, south first in the edited case. At 17 s advance any remaining owned hold's cap. Edit west at 19 s. The benchmark checks a free owner before the second request, checks the enlarged decision journal never fills and restores its capacity.
+- Sample independent FIRE geometry, proximity within 3 m of the supplied mark and ownership of STOP from 9 to 11 s at roughly 0.15 s intervals. Before waypoint activation take another protection and distance sample using the second mark in the repeated case. A screened low or chest ray alone cannot prove engagement, survival or sustained protection.
+
+### Corrections during testing
+
+The [first pilot](../benchmarks/peek_initial/index.json) and [second pilot](../benchmarks/peek_replacement/index.json) are preserved separately. Both used parent PBO `486d924c06ff` and candidate `7d760a0011ce`, with uncommitted fixtures at `35b8490`. Analyse individually because their mission inputs differ.
+
+| Pilot | Finding | Why the final test differs |
+| --- | --- | --- |
+| `ab1-afa97cc3c475`, 1 repeat, 18 trials per side, mission `1c8ca3894bbf` | All four returning route cases turned on the candidate and none on the parent. Both lost the returning same-point replacement. The 2 m and 2.1 m east offsets did not show an active assignment by interruption on either build. | Those points were close to the start. Use west offsets, check the actual plan, count a second claim only after a free hand-back and enlarge the log to avoid truncating two trips. |
+| `ab1-df84fbe98b2d`, 2 repeats, 36 trials per side, mission `d382abbbb3c0` | Each side saw a synchronous clear on 8/8 waiting private orders and 0/8 with returning members. The candidate replayed 8/8 and 6/8 respectively. Both returning misses were exact replacements. Neither of the parent's returning exact orders survived either. | Withdraw authority when all observed followers detach on a Move. A waiting same-point replay could also reach its mark before cutoff. Measure intermediate plans and nearest approach. |
+
+The analyzer checked both pilots and excluded neither. The original files remain the evidence for the unchanged endpoint counterexample. Treat the first pilot's possible journal truncation and unqualified close inputs as limitations. Neither pilot supplies a matching same-build reference.
+
+- In VR run `5af78a1c`, disabling the whole mod to test scope withdrawal invalidated every actor. Restrict scope loss to one actor. Runs `514aae40`, `0a8ddbf0` and `b4de6e30` then showed the surviving replacement after self-follow and a missed same-point replay. The first attempt at removing diagnostics, `ef9c90c4`, had two RPT script errors from leftover test instrumentation and is invalid. In `2e7d149d` a second request on one copy overlapped the first trip. Wait for that trip to finish independently of the private actors.
+- Ten copies at `6b1b4b0` passed the new regression and search tests but failed to establish the live peek transfer precondition (`f1e0fcbb`). Two more copies (`cc9b5502`) and a diagnostic setup (`530433b0`, stopped early) still lost the evidence. Moving the setup and waiting for a free leader did not fix it. In the isolated `c1c0bddd` trace, the owner received the MOVE callback before its matching plan. The local log and probe are preserved as `tmp/peek_ownership/peek_diag.rpt` and `tmp/peek_ownership/peek_diag.sqf`. The probe records MOVE with `[[0,0,1e+09],"DoNotPlan",false]` and the interrupted owner confirms intact local permissions. The corrected test requires a real settled plan before handing off. Copies of the verified suite and repeat RPTs and the raw journal recount are also in `tmp/peek_ownership/` in this worktree. Historical suite `526ea6f9` and master comparison `ab1-0d4e627d9eab` were retired before completion and supply no result.
+
+### Final verification
+
+Pinned gameplay and fixtures at `f63b35fe346b6d167b96e4e39837ecd2cf7ef9d3`. HEMTT 1.22.0 check, build, harness self-test and 55 offline analyzer tests passed. `python3 tools/run_tests.py --hc -j auto` passed 75/75 on ten shards (`0a258cda`), including `test_hc_locality`, with no skips or harness diagnostics. Ten fresh server and HC pairs (`e4434923`) passed `test_peek_return`, `test_search_return` and `test_hc_locality` 10/10 each with no skips or harness diagnostics.
+
+**Focused comparison.** Run `ab1-674adfebe15f` used the [parent candidate](voluntary_move_ownership.md) at `12a29dc` and this branch at `f63b35f`. Mounted mod hashes begin `b3283ce1abdb` and `cc015a5c7984`, PBOs `486d924c06ff` and `c8c1f5b3c149`. Arma Linux 2.22.154089, CBA 3.20.0.261124, clean mission `114b66e05e3b`, server config `0d64c55dd1b3`. Each build ran 54 trials in three repeats. All 54 leaders chose and planned the shift. All 60 detours including the six second trips started and reached cover on each build. No terminal STOP or claim. The largest journal had 12 entries, capacity 40.
+
+| Case | Parent | Candidate |
+| --- | --- | --- |
+| Two returning members, original step, west plan at 38 s | 8/12 | 12/12 |
+| Same cases also gaining over 10 m west | 0/12 | 12/12 |
+| Mean gain west, individual range | −15.18 m (−16.33 to −13.44) | +19.05 m (+12.17 to +30.93) |
+| Captures and replays of the step in those 15 trips | 15 and 15 | 0 and 0 |
+| Members stay stopped, west plan with gain | 12/12 (+25.80 m) | 12/12 (+26.75 m) |
+| Mission replaces the step by 0, 1 or 2 m before interruption, actual private plan after cover | 0/18 | 18/18 |
+| 2.1 m replacement resumed | 6/6 | 6/6 |
+| Later private Move, final plan and over 10 m gain | 6/6 | 6/6 |
+
+The returning leaders turned 0/4 versus 4/4 in each repeat. Their 11 s owned stops changed 12/12 to zero. All 12 remained screened at 11 s and at waypoint activation on both builds. The mean distance to the current mark at activation was 1.23 versus 1.21 m. All were screened throughout the 9–11 s samples, mean fraction within 3 m 1.000 versus 0.993. An arrival can still include a brief stop and immediate release. In candidate repeat 1, returning `again` retired the peek at 16.263 mission seconds, released the first arrival via self-follow at 23.010, then released the second with no command at 29.628. The selected wall supported early release here. There is no live opposition in this comparison.
+
+Every pre-interruption private input was planned at 1.45 s. In both builds the 12 replacements with waiting members all produced a synchronous clear and the 12 with returning members produced none. In the returning case the two members were following at 1.05 s. Neither still followed this leader at 1.45 s after a replacement. The candidate replayed all 24 settled personal inputs. All six identical replacements came within 0.05–0.27 m of the point and then showed the west plan at cutoff. Counting only a final personal plan would miss them. Of the 18 inputs within two metres, 16 reached within 1 m. Two returning actors in repeat 2 only reached 3.02 and 2.74 m. The 2.1 m controls reached within 1 m in 5/6 versus 6/6. Less westward progress across mixed lanes can mean a private order survived. Split the original CSV by `scenario` and `lane` before interpreting it.
+
+**Same-build variation.** In the [archived comparison and matching reference](../benchmarks/peek_ownership/index.json), the analyzer checked all original digests and excluded neither run. Each had 74/74 comparable metrics with measurements on both sides and all 74 matched. I recounted claims and replays from the CSV and checked all 216 owner journals and command streams against the logged release and callback counts. The maximum journal length was 12 on the candidate and nine on the parent.
+
+In `ab1-91690bef9b31` both sides used the identical parent PBO and the same clean mission. Both turned 0/12 after reattachment, despite both showing the west plan at cutoff on 9/12. Mean gain was −14.69 and −13.73 m. The waiting route controls turned 12/12 on both sides. Both lost all 18 near or identical active private inputs and resumed the six 2.1 m replacements and six late orders. In head repeat 1 the returning delayed request was abandoned before launch with “new order before launch”. That leader was exposed at the turn and made no progress. The original assignments are retained, with 60/60 and 59/60 observed claims and arrivals. This is variation in an unopposed fixture.
+
+Reproduce at `f63b35f` with the seeded Linux environment. The baseline in the focused runs is the direct parent branch. Read the two pilots individually because they have different mission inputs.
+
+```sh
+hemtt check && hemtt build --no-bin
+python3 tools/run_tests.py self-test
+python3 tools/run_tests.py --hc -j auto
+python3 tools/run_tests.py --no-build --hc -k test_peek_return,test_search_return,test_hc_locality -j 1 --repeat 10 --timeout 500
+python3 tools/run_tests.py ab --base 12a29dc --head . -k peek_return --repeat 3 -j 6
+python3 tools/run_tests.py ab --base 12a29dc --head 12a29dc -k peek_return --repeat 3 -j 6
+python3 tools/run_tests.py ab --base master --head . -j 12
+```
+
+Review the original bundles from the completed branch.
+
+```sh
+A=docs/benchmarks/peek_ownership
+python3 tools/analyze_benchmarks.py "$A/ab1-674adfebe15f" --baseline 12a29dc --noise "$A/ab1-91690bef9b31"
+python3 tools/analyze_benchmarks.py docs/benchmarks/peek_initial/ab1-afa97cc3c475
+python3 tools/analyze_benchmarks.py docs/benchmarks/peek_replacement/ab1-df84fbe98b2d
+```
+
+### Comparison with master
+
+The master baseline was `c9f0af4407dc9c2b3d929cb0a166561452c2ca05` (mounted mod `53353b115931`, PBO `25a651b3628f`). This comparison includes the parent search change. The gameplay PBO, mounted candidate and mission match the focused run. I kept the original bundles and worker logs under `tmp/peek_ownership/ab/` in this worktree.
+
+1. Exclude the whole initial 12-worker run `ab1-178ff1443044`. During [cover hold setup](../../tools/test_harness/bcombat_test.VR/bench/bench_cover_hold.sqf), `head-s4` reported `squad_sustained_20s` trial 2 with `slot 0.0 m away, cmd=ATTACK` and failed the formation requirement. Its complete 1,148 rows and 3,240 metrics supply no eligible comparison. The retired earlier run also showed this setup failure on master, trial 3. This does not establish attribution to either build.
+2. Isolate the failed scenario without changing its preconditions. In `ab1-d72c5eb1e5db`, all four soldiers per side held and rejoined with zero final STOP. The analyzer accepted 15/15 metrics. Mean rejoin from last pass was 13.55 s versus 14.05 s. One repeat on each build.
+3. Rerun the complete comparison on the same Git pins. Both the isolated and fresh full runs used the clean fixture checkout at `15e95aa`, identical to `f63b35f` under `tools/`.
+
+```sh
+python3 tools/run_tests.py ab --base master --head f63b35f -k bench_cover_hold --scenario squad_sustained_20s -j 2
+python3 tools/run_tests.py ab --base master --head f63b35f -j 14
+```
+
+**Fresh full result.** `ab1-60fd22a5073a` passed 145 scenarios across 28 benchmarks, one repeat, 574 rows on each side, all 14 workers successful. The analyzer verified all four original files and excluded nothing, with 3,240 comparable metrics and 3,079 measured on both sides. This comparison has no matching master A/A. The focused reference uses the separate parent branch. I also checked the 36 raw issue streams and owner journals against the full comparison's peek rows.
+
+- In the returning route cases, correct plan with gain changed 0/4 to 4/4, mean −11.22 to +22.78 m. The candidate had no personal replay in those five trips and all four leaders were screened at the turn. Master replayed four steps. Its delayed request was vetoed before launch and the actor was exposed at the turn. Waiting controls turned 3/4 to 4/4. On master, the leader taking two trips gained 9.23 m. The candidate resumed all six near or identical assignments against zero on master, and all six came within 0.43 m. Both builds resumed both 2.1 m orders and both late assignments. One candidate 2.1 m order in the returning group came no closer than 3.43 m during observation. No final STOP or claim.
+- The existing cover route panel resumed all 8/8 editable routes per side without a replay or terminal STOP. Edits after cover showed larger mean leader gains (65.33 to 91.30 m) and larger mean maximum gaps (25.98 to 36.05 m). In the separate formation turns all four leaders per side had an east plan, mean east gain fell from 57.53 to 47.95 m and mean maximum gap rose from 44.03 to 58.35 m. In sustained fire all four units per side held and rejoined.
+- In the original search panel, planned turns with progress changed 0/20 to 19/20. The one pursuit member without a detour had the route but gained only 8.0 m. All eight private and eight unsuperseded searches per side continued with progress. Neither build had a qualifying ATTACK in the six concealment attempts. This does not settle hidden-order behaviour.
+- Live observations were mixed. In the 150 m RED lull west shifts per soldier averaged 0.25 to zero and shots 40.6 to 34.5. In the damage lull shifts rose from 0.25 to 0.50 and shots from 25.8 to 48.15. Normal advance rose from 36.50 to 42.35 m but mean northward gain in the following 50 s without opposition fell from 138.70 to 103.15 m. Normal advance with damage rose from 33.85 to 60.30 m. RED attack advance rose from 21.15 to 39.75 m while loss share changed from zero on 1/2 measured groups to 0.05 on 2/2. The analyzer also highlighted a change from one to four crouching soldiers at cutoff in four 100 m live cover-choice trials. Two groups per side in each lull, advance and attack comparison and no matching live A/A give little basis for causal claims.
+
+## Handoff
+
+Local contributor branch `codex/peek_ownership`, based directly on `12a29dc`, verified gameplay and fixtures `f63b35f`. Subsequent commits cover documentation and benchmark evidence only. No merge, push, tag, release or default change. No human playtest.
+
+I recommend playtesting the fixed candidate alongside the parent. It protected the demonstrated private orders and stopped the reproduced double replay. The observed cost when both followers leave and the slower later turn without cover need a maintainer judgement. Try both in mission play, including a lone remaining follower, early withdrawal before a plan settles, an editable first waypoint, a concealed order emerging after ATTACK, player Move, Stop and Return to Formation, Zeus takeover, transfer, hosted play and JIP. Compare actual movement and protection across the [manual checks](../../tools/AGENTS.md#manual-release-matrix). The coordinator owns roadmap changes and integration.

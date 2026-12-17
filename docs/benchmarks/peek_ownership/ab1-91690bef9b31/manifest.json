@@ -1,0 +1,74 @@
+{
+  "files": {
+    "plan.json": "8690751b2e08e10e9c1177509fdbbe12ea202c4d63671160ea020b837c69304d",
+    "report.md": "dcb210954d55e137f71bb56b5d64d489233048d5dfa43af80fc81efd0801e676",
+    "rows.csv": "79d534fd992f3d42d0b8713d82a3ebc6cc1cc430d239d73594b23514cb04d315"
+  },
+  "metadata": {
+    "builds": {
+      "base": {
+        "mod_sha256": "b3283ce1abdbe8f9cb2007e8fc59608dbde6b550a376231bb079b93e06d58491",
+        "mode": "cached",
+        "pbo_sha256": "486d924c06ffc5a2c77f866dc6f36ee1a744d2c4978d5cde078e1a6dc932ab47",
+        "revision": "12a29dc6699dcfdd41344c7a12085734e76e3074"
+      },
+      "head": {
+        "mod_sha256": "b3283ce1abdbe8f9cb2007e8fc59608dbde6b550a376231bb079b93e06d58491",
+        "mode": "cached",
+        "pbo_sha256": "486d924c06ffc5a2c77f866dc6f36ee1a744d2c4978d5cde078e1a6dc932ab47",
+        "revision": "12a29dc6699dcfdd41344c7a12085734e76e3074"
+      }
+    },
+    "checkout": {
+      "dirty": false,
+      "revision": "f63b35fe346b6d167b96e4e39837ecd2cf7ef9d3"
+    },
+    "environment": {
+      "arma": [
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089"
+      ],
+      "cba": [
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124"
+      ],
+      "hemtt": "1.22.0",
+      "python": "3.14.10"
+    },
+    "mission_sha256": "114b66e05e3b97125ccf02997ad411f1d5b5f724beef7490d4a0af1ee8f9fd93",
+    "options": {
+      "jobs": 6,
+      "no_build": false,
+      "repeat": 3,
+      "timeout": null,
+      "workers": 6
+    },
+    "scenarios": {
+      "bench_peek_return/returning": {
+        "seconds": 38,
+        "trials": 9
+      },
+      "bench_peek_return/waiting": {
+        "seconds": 38,
+        "trials": 9
+      }
+    },
+    "server_cfg_sha256": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+    "table_sum": "neumaier-v1",
+    "worker_pbos": [
+      "7c17935d06337c8db25f8fce964ac737fb7169c21a97e71fc06fb314a115b83b",
+      "7c17935d06337c8db25f8fce964ac737fb7169c21a97e71fc06fb314a115b83b",
+      "7c17935d06337c8db25f8fce964ac737fb7169c21a97e71fc06fb314a115b83b"
+    ]
+  },
+  "run_id": "ab1-91690bef9b31",
+  "version": 1
+}

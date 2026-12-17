@@ -77,7 +77,7 @@ private _lanes = _walks + ["sweep","leader","player","control","lock","group","m
 // Loss of one soldier cannot retire the local watch on a remaining scout.
 private _member = _actors get "member";
 [group _member,leader _member] call bcombat_fnc_owner_unwatch_group;
-[!isNil { (group _member) getVariable "bcombat_search_watch" } && { !(_member call _forgotten) },
+[!isNil { (group _member) getVariable "bcombat_origin_watch" } && { !(_member call _forgotten) },
 	"partial departure keeps a local scout watched"] call BCT_assertTrue;
 private _sweep = _actors get "sweep";
 isNil {

@@ -1,0 +1,74 @@
+{
+  "files": {
+    "plan.json": "8690751b2e08e10e9c1177509fdbbe12ea202c4d63671160ea020b837c69304d",
+    "report.md": "b1956955b2da89a98b4c7b29cd9476233d359fcbeea19113233354c74d7b2273",
+    "rows.csv": "d919ade11af5b9c4af2b768e040a2d289114fbdc55644070d06f1952b1c7607a"
+  },
+  "metadata": {
+    "builds": {
+      "base": {
+        "mod_sha256": "b3283ce1abdbe8f9cb2007e8fc59608dbde6b550a376231bb079b93e06d58491",
+        "mode": "cached",
+        "pbo_sha256": "486d924c06ffc5a2c77f866dc6f36ee1a744d2c4978d5cde078e1a6dc932ab47",
+        "revision": "12a29dc6699dcfdd41344c7a12085734e76e3074"
+      },
+      "head": {
+        "mod_sha256": "cc015a5c7984b4226200c4186296681ac530e916ab6e3fa3f432ec353c1d3722",
+        "mode": "working_tree",
+        "pbo_sha256": "c8c1f5b3c1498afd2ffd4144a442c8caff6eb425126f30c58fc7c6b2003dff11",
+        "revision": "f63b35fe346b6d167b96e4e39837ecd2cf7ef9d3"
+      }
+    },
+    "checkout": {
+      "dirty": false,
+      "revision": "f63b35fe346b6d167b96e4e39837ecd2cf7ef9d3"
+    },
+    "environment": {
+      "arma": [
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089"
+      ],
+      "cba": [
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124"
+      ],
+      "hemtt": "1.22.0",
+      "python": "3.14.10"
+    },
+    "mission_sha256": "114b66e05e3b97125ccf02997ad411f1d5b5f724beef7490d4a0af1ee8f9fd93",
+    "options": {
+      "jobs": 6,
+      "no_build": false,
+      "repeat": 3,
+      "timeout": null,
+      "workers": 6
+    },
+    "scenarios": {
+      "bench_peek_return/returning": {
+        "seconds": 38,
+        "trials": 9
+      },
+      "bench_peek_return/waiting": {
+        "seconds": 38,
+        "trials": 9
+      }
+    },
+    "server_cfg_sha256": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+    "table_sum": "neumaier-v1",
+    "worker_pbos": [
+      "465274f4c46c7b6ce220ad0f4c0eab73b556d734861a501332724556facf9437",
+      "465274f4c46c7b6ce220ad0f4c0eab73b556d734861a501332724556facf9437",
+      "465274f4c46c7b6ce220ad0f4c0eab73b556d734861a501332724556facf9437"
+    ]
+  },
+  "run_id": "ab1-674adfebe15f",
+  "version": 1
+}
