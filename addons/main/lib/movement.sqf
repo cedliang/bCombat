@@ -9,7 +9,7 @@
 bcombat_stance_heights = createHashMapFromArray [
 	["Down", [0.17, 0.38]],
 	["Middle", [0.82, 1.05]],
-	["HighKneel", [1.00, 1.26]],
+	["HighKneel", [1.10, 1.26]],
 	["Up", [1.30, 1.53]]
 ];
 
