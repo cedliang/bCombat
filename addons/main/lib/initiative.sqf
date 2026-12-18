@@ -161,6 +161,8 @@ bcombat_fnc_initiative_opening = {
 	params ["_unit", "_target", "_raw", "_point", "_level", "_bold", "_fails"];
 	if !([_unit, _target] call bcombat_fnc_may_raise_in_cover) exitWith { "" };
 	if !([_unit, bcombat_task_prio_initiative, "fire"] call bcombat_fnc_owner_may_act) exitWith { "" };
+	// A lean still being restored keeps the body (lib/lean.sqf).
+	if ((_unit getVariable ["bcombat_lean", []]) isNotEqualTo []) exitWith { "" };
 	private _stance = [_unit] call bcombat_fnc_stance_get;
 	private _looks = [_unit, "looks", []] call bcombat_fnc_cover_field;
 	if (_stance == "Up" || { _looks findIf { _x select 0 == _target && { (_raw select 2) <= (_x select 1) } } >= 0 }) exitWith { "" };

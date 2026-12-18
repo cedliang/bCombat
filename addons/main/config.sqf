@@ -425,7 +425,7 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 [
 	"bcombat_allow_lean",
 	"CHECKBOX",
-	["Experimental: Native Lean", "A kneeling rifleman holding cover whose eye is just hidden by the side of his cover may lean round it with the game's own lean pose to fire at a contact he is still tracking, when that keeps most of his body behind the cover. Weighed against the other looks of Initiative in Lulls during a lull, and by the fire task when no rise would see over the cover. He returns to his normal kneel when the look ends, on any order, under heavy fire or when he has to move. Disabled by default."],
+	["Experimental: Native Lean", "A kneeling rifleman holding cover whose eye is just hidden by the side of his cover may lean round it with the game's own lean pose to fire at a contact he is still tracking, when that keeps most of his body behind the cover. Weighed against the other looks of Initiative in Lulls during a lull, and by the fire task when no rise would see over the cover. Only under his own cover stop, never while the mission has locked his animations. He returns to his normal kneel when the look ends, on any order, under heavy fire or when he has to move. Disabled by default."],
 	_catCover,
 	false,
 	1

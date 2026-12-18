@@ -19,6 +19,10 @@
 // - The engine fires from the lean only at a contact it is still tracking. When the soldier's own last sighting
 //   is about ten seconds old, a clear eye line from the lean does not renew it within the fire task's contact
 //   delay: he leans out and never fires. A current sighting fires within about half a second.
+// - playMoveNow and playActionNow are scripted commands: a disableAI "ANIM" lock does not stop them (nine of nine
+//   locked soldiers entered the transition). Every lean command checks the lock itself (bcombat_fnc_lean_permitted).
+// - A restore leaves the adjusted states within about 0.6 s (the exit transition). Until the animation shows it,
+//   the soldier is still leaning, whatever any record says.
 
 // Per pose: model-frame shift of the eye [x, z], of pelvis, spine2 and spine3 [x], the entry transition, the
 // settled state and the residual [x] a restore leaves. Shifts are from the neutral rifle kneel.
@@ -36,10 +40,25 @@ bcombat_lean_sight_age = 2;
 // its restore leaves. The utility prices exposure; a lean is only worth having while it keeps most of the body
 // screened, and each restore moves him a residual closer to the end of the cover.
 bcombat_lean_min_screen = 2;
+// Seconds a restore may take before it counts as failed.
+bcombat_lean_restore_wait = 2.5;
 
 bcombat_fnc_lean_is_pose = {
 	params ["_pose"];
 	_pose in bcombat_lean_poses
+};
+
+// True for the adjusted (leaned) states, including the transitions into and out of them.
+bcombat_fnc_lean_adjusted = {
+	params ["_anim"];
+	_anim find "aadj" == 0 || { _anim find "_aadj" >= 0 }
+};
+
+// Whether bCombat may hold a lean now: the switch, its own STOP (an order or an engine ATTACK in its place ends the
+// lean) and the mission's animation permission.
+bcombat_fnc_lean_permitted = {
+	params ["_unit"];
+	bcombat_allow_lean && { currentCommand _unit == "STOP" } && { _unit checkAIFeature "ANIM" }
 };
 
 // [eye, muzzle, [pelvis, spine2, spine3], the same after the restore] (ASL) the lean would put where the soldier
@@ -85,14 +104,17 @@ bcombat_fnc_lean_clear = {
 };
 
 // Lean entries for the opening comparison, in bcombat_fnc_cover_rises' [pose, screen now, projected] form,
-// and the rays spent: [entries, probes]. Only a settled neutral rifle kneel can lean, only at a contact he has
-// personally seen within bcombat_lean_sight_age (_age from bcombat_fnc_opening_age), and only when the lean and
-// the kneel after it each keep bcombat_lean_min_screen torso samples behind cover.
+// and the rays spent: [entries, probes]. Only a settled neutral rifle kneel can lean, under bCombat's own STOP and
+// with animation permitted, only at a contact he has personally seen within bcombat_lean_sight_age (_age from
+// bcombat_fnc_opening_age), and only when the lean and the kneel after it each keep bcombat_lean_min_screen torso
+// samples behind cover. Without them the other entries are compared as usual.
 bcombat_fnc_cover_leans = {
 	params ["_unit", "_enemy", "_point", "_stance", "_screen", "_age"];
 	if (!bcombat_allow_lean || { _age < 0 } || { _age > bcombat_lean_sight_age }
 		|| { _stance != "Middle" } || { animationState _unit != bcombat_lean_base_anim }
 		|| { !isNull objectParent _unit }
+		|| { !([_unit] call bcombat_fnc_lean_permitted) }
+		|| { (_unit getVariable ["bcombat_lean", []]) isNotEqualTo [] }
 		|| { ([_unit, "leans", 0] call bcombat_fnc_cover_field) >= bcombat_lean_per_hold }) exitWith { [[], 0] };
 	private _entries = [];
 	private _probes = 0;
@@ -124,60 +146,112 @@ bcombat_fnc_lean_opening_intact = {
 };
 
 // Enter a lean the opening comparison chose, for a voluntary look ("initiative") or the fire task's own peek
-// ("fire"). Only from the neutral rifle kneel, on a local AI soldier.
+// ("fire"). Only from the neutral rifle kneel, on a local AI soldier, while bcombat_fnc_lean_permitted holds and no
+// earlier lean is still being restored.
 bcombat_fnc_lean_enter = {
 	params ["_unit", "_pose", ["_trigger", "initiative"]];
-	if (!local _unit || { !alive _unit } || { isPlayer _unit } || { animationState _unit != bcombat_lean_base_anim }) exitWith { false };
+	if (!local _unit || { !alive _unit } || { isPlayer _unit } || { animationState _unit != bcombat_lean_base_anim }
+		|| { !([_unit] call bcombat_fnc_lean_permitted) }
+		|| { (_unit getVariable ["bcombat_lean", []]) isNotEqualTo [] }) exitWith { false };
 	_unit playMoveNow ((bcombat_lean_poses get _pose) select 3);
-	// Public, so a new owner after a locality change can restore it (bcombat_fnc_lean_guard).
-	_unit setVariable ["bcombat_lean", [_pose, time], true];
+	// Public, so a new owner after a locality change can restore it (bcombat_fnc_lean_guard). The machine says
+	// whose clock the entry time is on.
+	_unit setVariable ["bcombat_lean", [_pose, time, clientOwner], true];
 	[_unit] call bcombat_fnc_cover_note_lean;
 	[_unit, "lean", "entered", "playMoveNow", _pose, _trigger] call bcombat_fnc_owner_log;
 	[{ format ["lean enter unit=%1 pose=%2", _unit, _pose] }, 7] call bcombat_fnc_debug;
 	true
 };
 
-// Restore the neutral kneel after a lean bCombat entered. Idempotent. Only where the soldier is local: a
-// remote one keeps the public record for its owner's guard.
+// Restore the neutral kneel after a lean bCombat entered. One command per exit: the record stays, with
+// bcombat_lean_restore on this machine, until the animation has been seen out of the adjusted states
+// (bcombat_fnc_lean_confirm). Nothing is issued over a body bCombat no longer owns: a player or remote control, an
+// incapacitated or dead soldier, or a pose that is no longer the lean (a mission or engine animation, a vehicle).
+// Those release the record. Under a mission animation lock the record waits, with no command, for the guard.
+// Only where the soldier is local: a remote one keeps the public record for its owner's guard.
 bcombat_fnc_lean_exit = {
-	params ["_unit", ["_reason", ""]];
+	params ["_unit", ["_reason", ""], ["_attempt", 0]];
 	private _lean = _unit getVariable ["bcombat_lean", []];
 	if (_lean isEqualTo [] || { !local _unit }) exitWith { false };
-	_unit setVariable ["bcombat_lean", nil, true];
-	if (!alive _unit || { isPlayer _unit }) exitWith { false };
+	if (!isNil { _unit getVariable "bcombat_lean_restore" }) exitWith { true };
 	private _anim = animationState _unit;
+	// An entry time from another machine's clock is at least a locality change old.
+	private _fresh = (_lean param [2, -1]) == clientOwner && { time - (_lean select 1) < 1 };
 	private _command = switch (true) do {
-		// Kneeling, still or walking (an order can walk him off leaned): the native crouch action.
-		case (_anim find "aadjpknl" == 0 || { _anim find "amovpknlmstpsraswrfldnon_aadjpknl" == 0 }): {
-			_unit playActionNow "PlayerCrouch";
-			"playActionNow"
-		};
+		case (!alive _unit || { isPlayer _unit } || { !isNull remoteControlled _unit } || { lifeState _unit == "INCAPACITATED" }): { "" };
+		// Kneeling, still or walking (an order can walk him off leaned), or entering: the native crouch action.
+		case (_anim find "aadjpknl" == 0 || { _anim find "amovpknlmstpsraswrfldnon_aadjpknl" == 0 }): { "PlayerCrouch" };
 		// The transition may not have started yet; PlayerCrouch would be a no-op and let it play.
-		case (_anim == bcombat_lean_base_anim && { time - (_lean select 1) < 1 }): {
-			_unit playMoveNow "AmovPknlMstpSrasWrflDnon";
-			"playMoveNow"
-		};
+		case (_anim == bcombat_lean_base_anim && { _fresh }): { "AmovPknlMstpSrasWrflDnon" };
 		// Stood or went prone while leaned: the opposite adjustment returns to neutral.
-		case (_anim find "aadj" == 0): {
-			_unit playActionNow (["AdjustR", "AdjustL"] select (_anim find "right" >= 0));
-			"playActionNow"
-		};
+		case (_anim find "aadj" == 0): { ["AdjustR", "AdjustL"] select (_anim find "right" >= 0) };
 		default { "" };
 	};
-	[_unit, "lean", "restored", _command, _reason] call bcombat_fnc_owner_log;
-	[{ format ["lean exit unit=%1 pose=%2 anim=%3 reason=%4", _unit, _lean select 0, _anim, _reason] }, 7] call bcombat_fnc_debug;
+	if (_command == "") exitWith {
+		_unit setVariable ["bcombat_lean", nil, true];
+		[_unit, "lean", "released", "", _reason] call bcombat_fnc_owner_log;
+		[{ format ["lean release unit=%1 pose=%2 anim=%3 reason=%4", _unit, _lean select 0, _anim, _reason] }, 7] call bcombat_fnc_debug;
+		false
+	};
+	if !(_unit checkAIFeature "ANIM") exitWith {
+		private _logged = (_unit getVariable ["bcombat_owner_log", []]) select { _x select 1 == "lean" };
+		if (_logged isEqualTo [] || { ((_logged select -1) select 2) != "deferred" }) then {
+			[_unit, "lean", "deferred", "", _reason] call bcombat_fnc_owner_log;
+		};
+		false
+	};
+	if (_command == "AmovPknlMstpSrasWrflDnon") then { _unit playMoveNow _command; } else { _unit playActionNow _command; };
+	private _restore = [time, _reason, _command, _attempt];
+	_unit setVariable ["bcombat_lean_restore", _restore];
+	[_unit, "lean", "restoring", _command, _reason] call bcombat_fnc_owner_log;
+	[{ format ["lean exit unit=%1 pose=%2 anim=%3 command=%4 reason=%5", _unit, _lean select 0, _anim, _command, _reason] }, 7] call bcombat_fnc_debug;
+	[bcombat_fnc_lean_confirm, bcombat_fnc_lean_restored, [_unit, _restore], bcombat_lean_restore_wait, bcombat_fnc_lean_unconfirmed] call CBA_fnc_waitUntilAndExecute;
 	true
 };
 
+// While a restore is in flight: done once the animation is out of the adjusted states (from half a second on, so a
+// transition that has not yet started cannot pass for the neutral kneel), or once the record is no longer this
+// restore's.
+bcombat_fnc_lean_confirm = {
+	params ["_unit", "_restore"];
+	isNull _unit || { !local _unit } || { !alive _unit }
+		|| { !((_unit getVariable ["bcombat_lean_restore", []]) isEqualRef _restore) }
+		|| { time - (_restore select 0) >= 0.5 && { !([animationState _unit] call bcombat_fnc_lean_adjusted) } }
+};
+
+bcombat_fnc_lean_restored = {
+	params ["_unit", "_restore"];
+	if (isNull _unit || { !((_unit getVariable ["bcombat_lean_restore", []]) isEqualRef _restore) }) exitWith {};
+	_unit setVariable ["bcombat_lean_restore", nil];
+	// A new owner restores for itself (bcombat_fnc_lean_guard).
+	if (!local _unit) exitWith {};
+	_unit setVariable ["bcombat_lean", nil, true];
+	[_unit, "lean", ["released", "restored"] select (alive _unit), _restore select 2,
+		format ["%1 s", (round ((time - (_restore select 0)) * 100)) / 100]] call bcombat_fnc_owner_log;
+};
+
+// The restore did not show within bcombat_lean_restore_wait. One more command, chosen for the pose he is in now,
+// then the record is released whatever happens: never a pulse of commands.
+bcombat_fnc_lean_unconfirmed = {
+	params ["_unit", "_restore"];
+	if (isNull _unit || { !((_unit getVariable ["bcombat_lean_restore", []]) isEqualRef _restore) }) exitWith {};
+	_unit setVariable ["bcombat_lean_restore", nil];
+	if (!local _unit) exitWith {};
+	[_unit, "lean", "unconfirmed", _restore select 2, animationState _unit] call bcombat_fnc_owner_log;
+	if ((_restore select 3) > 0) exitWith { _unit setVariable ["bcombat_lean", nil, true]; };
+	[_unit, "retry", 1] call bcombat_fnc_lean_exit;
+};
+
 // Maintenance safety net: a lean whose peek no longer exists here (a missed exit path, a new owner after a
-// locality change, bCombat switched off), or that has lost its fire task or its STOP, is restored.
+// locality change, bCombat switched off), that has lost its fire task, or that may no longer be held (the switch,
+// its STOP, a mission animation lock that has since lifted) is restored.
 bcombat_fnc_lean_guard = {
 	params ["_unit"];
 	private _lean = _unit getVariable ["bcombat_lean", []];
-	if (_lean isEqualTo [] || { !local _unit }) exitWith {};
+	if (_lean isEqualTo [] || { !local _unit } || { !isNil { _unit getVariable "bcombat_lean_restore" } }) exitWith {};
 	if ((_unit getVariable ["bcombat_peek_stance", ""]) == (_lean select 0)
-		&& { currentCommand _unit == "STOP" }
+		&& { [_unit] call bcombat_fnc_lean_permitted }
 		&& { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_fire" }
 		&& { [_unit] call bcombat_fnc_in_scope }) exitWith {};
-	[_unit, "orphan"] call bcombat_fnc_lean_exit;
+	[_unit, ["orphan", "disabled"] select !bcombat_allow_lean] call bcombat_fnc_lean_exit;
 };

@@ -398,7 +398,7 @@ bcombat_fnc_opening_probe = {
 		(([_view, _level, _bold, _age, _rises] call bcombat_fnc_opening_choice) select 0) == _pose
 	};
 	if ([_pose] call bcombat_fnc_lean_is_pose) exitWith {
-		[_unit, _pose, _now, _enemy] call bcombat_fnc_lean_opening_intact
+		[_unit] call bcombat_fnc_lean_permitted && { [_unit, _pose, _now, _enemy] call bcombat_fnc_lean_opening_intact }
 	};
 	(bcombat_stance_heights get _pose) params ["_muzzle", "_eye"];
 	[_unit, _now, _muzzle, _enemy, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear
@@ -491,9 +491,10 @@ bcombat_fnc_task_fire_update_peek = {
 	// that allowed it stands and the lean still sees the threat.
 	// Any movement duty restores it: the engine would walk him off in the lean.
 	if ([_curPeek] call bcombat_fnc_lean_is_pose) exitWith {
-		if !(currentCommand _unit == "STOP"
+		if !([_unit] call bcombat_fnc_lean_permitted
 			&& { [_unit, _enemy, true] call bcombat_fnc_may_raise_in_cover }
 			&& { [_unit, _curPeek, _threatASL, _enemy] call bcombat_fnc_lean_opening_intact }) then {
+			if (currentCommand _unit != "STOP") then { _state set ["leanReplaced", true]; };
 			[_unit] call bcombat_fnc_peek_clear;
 		};
 	};
@@ -510,6 +511,8 @@ bcombat_fnc_task_fire_update_peek = {
 		};
 	};
 
+	// A lean still being restored (or waiting out a mission animation lock) keeps the body: no new posture yet.
+	if ((_unit getVariable ["bcombat_lean", []]) isNotEqualTo []) exitWith {};
 	private _stance = [_unit] call bcombat_fnc_stance_get;
 	if (_stance == "Up") exitWith {};
 
@@ -528,7 +531,7 @@ bcombat_fnc_task_fire_update_peek = {
 	// No rise clears. A held kneel may lean round the side of his cover instead, when the comparison a voluntary
 	// look uses prefers it. Only at a contact he still tracks (lib/lean.sqf): skip the rays otherwise.
 	if (_nextStance == "") exitWith {
-		if (!bcombat_allow_lean || { !_held } || { _stance != "Middle" } || { currentCommand _unit != "STOP" }) exitWith {};
+		if (!_held || { _stance != "Middle" } || { !([_unit] call bcombat_fnc_lean_permitted) }) exitWith {};
 		private _raw = _unit targetKnowledge _enemy;
 		private _age = [_unit, _raw] call bcombat_fnc_opening_age;
 		if (_age < 0 || { _age > bcombat_lean_sight_age } || { !([_unit, _enemy, false] call bcombat_fnc_may_raise_in_cover) }) exitWith {};
@@ -1520,6 +1523,11 @@ bcombat_fnc_task_fire = {
 				if (_canReposition && { !([_unit] call bcombat_fnc_can_reposition) }) exitWith { true };
 				if ("holdOrder" in _state && { !([_unit, _state] call bcombat_fnc_held_fire_intact) }) exitWith { true };
 				if (_state getOrDefault ["lofRejected", false]) exitWith { true };
+				// An order or an engine ATTACK replaced the STOP a lean was held under. The lean cannot see from
+				// the kneel its restore leaves, so the look and its fire pause end now rather than after the contact
+				// delay.
+				if (_state getOrDefault ["leanReplaced", false]
+					|| { [_unit getVariable ["bcombat_peek_stance", ""]] call bcombat_fnc_lean_is_pose && { currentCommand _unit != "STOP" } }) exitWith { true };
 
 				private _curEnemy = _state get "enemy";
 				if (
