@@ -48,5 +48,7 @@ The script copies the probe in as `tests/test_lean_probe.sqf`, inserts it into `
 - `lanes.py <ab dir> [scenario] [metrics...]`: per-role means for base and head.
 - `poll.py <head-sN.log> <scenario> <trial>`: the state changes of one lane over time (position, stance, torso screen, contact freshness, command, task, animation, peek, shots and links).
 - `leanscreen.py <ab dir>...`: how many of the three torso points the wall screens while the soldier is settled in a lean, by lean origin.
+- `funnel.py <ab dir>... [--roles] [--scenario NAME]`: per scenario and build, how many assignments reach each stage from opportunity to restore and order, with the costs. The opportunity columns (`opp`, `oppFresh`, `oppEligible`, `eligible`) come from the benchmark's 2 Hz observer: a lean would see the opponent's actual position by the lean's own clearance and screening rules while the neutral kneel does not.
+- `opp.py <log>... [--scenario NAME]`: the `[lean opp]` rows of the same observer, per lane: when the opportunities came, the soldier's own sighting age at those moments, whether the mechanism offered a lean and how far his estimate was from the opponent.
 
 `analysis/sqfrows.py` is the shared RPT row parser.
