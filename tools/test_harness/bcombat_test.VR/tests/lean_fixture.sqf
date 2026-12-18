@@ -3,11 +3,13 @@
 //   right, left       just inside each end: the lean is chosen, entered by its fast transition and fires
 //   view              in the neutral eye line: no lean
 //   deep              well inside: no lean entry at all
+//   exposed           blind and screened, but the lean or the kneel after it would bare most of the torso: no lean
 //   order             right lean, then a personal Move: restored and moving
 //   pressure          right lean, then heavy suppression: restored
 //   takeover          right lean, then reactive return fire on the same contact: kept while it sees
 //   preempt           right lean, then a cover move takes over: restored and moving
 //   orphan            right lean, then the peek record is lost: the maintenance guard restores
+//   reactive          right hold, no voluntary look: the soldier's own return fire chooses the lean and fires
 //   transfer (HC run) right lean, then the group moves to the HC: its guard restores
 params ["_hc"];
 private _saved = [bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_halt_cover, bcombat_allow_lean];
@@ -16,16 +18,16 @@ bcombat_player_positions_until = -1;
 bcombat_allow_initiative = false;
 bcombat_allow_halt_cover = false;
 bcombat_allow_lean = true;
-private _cases = [["right", [2.35, -1.9]], ["left", [-2.40, -1.9]], ["view", [2.72, -1.9]], ["deep", [1.39, -2.45]],
+private _cases = [["right", [2.35, -1.9]], ["left", [-2.40, -1.9]], ["view", [2.72, -1.9]], ["deep", [1.39, -2.45]], ["exposed", [2.55, -1.9]],
 	["order", [2.35, -1.9]], ["pressure", [2.35, -1.9]], ["takeover", [2.35, -1.9]], ["preempt", [2.35, -1.9]],
-	["orphan", [2.35, -1.9]]];
+	["orphan", [2.35, -1.9]], ["reactive", [2.35, -1.9]]];
 if (_hc > 0) then { _cases = [["transfer", [2.35, -1.9]]]; };
 private _lanes = [];
 private _all = [];
 private _goal = { _this vectorAdd [0, -20, 0] };
 {
 	_x params ["_case", "_rel"];
-	private _base = [1060 + 2890 * (_forEachIndex mod 3), 1050 + 2890 * floor (_forEachIndex / 3), 0];
+	private _base = [1060 + 2300 * (_forEachIndex mod 4), 1050 + 2300 * floor (_forEachIndex / 4), 0];
 	private _pos = _base vectorAdd [_rel select 0, _rel select 1, 0];
 	private _u = [west, _pos] call BCT_spawnUnit;
 	private _e = [east, _base vectorAdd [0, 75, 0]] call BCT_spawnUnit;
@@ -86,11 +88,19 @@ isNil {
 		_u setUnitCombatMode "YELLOW";
 		[_u] call _quiet;
 		private _point = ([_u, _e] call bcombat_fnc_get_threat_anchor) select 1;
-		private _leans = ([_u, _e, _point, "Middle", 3] call bcombat_fnc_cover_leans) select 0;
-		diag_log format ["[lean test] %1", [_case, getPosATL _u vectorDiff _base, _leans, animationState _u]];
+		private _age = [_u, _u targetKnowledge _e] call bcombat_fnc_opening_age;
+		private _leans = ([_u, _e, _point, "Middle", 3, _age] call bcombat_fnc_cover_leans) select 0;
+		diag_log format ["[lean test] %1", [_case, getPosATL _u vectorDiff _base, _leans, animationState _u, _age]];
 		switch (_case) do {
 			case "deep": {
 				[_leans, [], "no lean reaches round the end from deep inside"] call BCT_assertEqual;
+			};
+			case "exposed": {
+				[_leans, [], "no lean that bares most of the torso, then or after the restore"] call BCT_assertEqual;
+			};
+			case "reactive": {
+				// Atomic with the other decisions, so no voluntary look can come first.
+				[[_u, "bcombat_fnc_task_fire", bcombat_task_prio_return_fire, [_e, 1]] call bcombat_fnc_task_set, "return fire starts"] call BCT_assertTrue;
 			};
 			case "view": {
 				private _rises = ([_u, _e, _u targetKnowledge _e, _point, "Middle"] call bcombat_fnc_cover_rises) select [0, 3];
@@ -102,11 +112,12 @@ isNil {
 				if (_case == "right") then {
 					// Permissions and caps gate the candidates, not the score.
 					bcombat_allow_lean = false;
-					[([_u, _e, _point, "Middle", 3] call bcombat_fnc_cover_leans) select 0, [], "the switch withholds leans"] call BCT_assertEqual;
+					[([_u, _e, _point, "Middle", 3, _age] call bcombat_fnc_cover_leans) select 0, [], "the switch withholds leans"] call BCT_assertEqual;
 					bcombat_allow_lean = true;
-					[([_u, _e, _point, "Up", 3] call bcombat_fnc_cover_leans) select 0, [], "only a kneel leans"] call BCT_assertEqual;
+					[([_u, _e, _point, "Up", 3, _age] call bcombat_fnc_cover_leans) select 0, [], "only a kneel leans"] call BCT_assertEqual;
+					[([_u, _e, _point, "Middle", 3, bcombat_lean_sight_age + 1] call bcombat_fnc_cover_leans) select 0, [], "no lean at a contact no longer tracked"] call BCT_assertEqual;
 					((_u getVariable "bcombat_owner") get "cover") set ["leans", bcombat_lean_per_hold];
-					[([_u, _e, _point, "Middle", 3] call bcombat_fnc_cover_leans) select 0, [], "no lean past the per-hold cap"] call BCT_assertEqual;
+					[([_u, _e, _point, "Middle", 3, _age] call bcombat_fnc_cover_leans) select 0, [], "no lean past the per-hold cap"] call BCT_assertEqual;
 					((_u getVariable "bcombat_owner") get "cover") deleteAt "leans";
 				};
 				private _result = [_u, _e, true] call bcombat_fnc_initiative_try;
@@ -116,7 +127,7 @@ isNil {
 		};
 	} forEach _lanes;
 };
-private _leaners = _lanes select { !((_x select 3) in ["view", "deep"]) };
+private _leaners = _lanes select { !((_x select 3) in ["view", "deep", "exposed"]) };
 private _leaned = [{
 	_leaners findIf {
 		_x params ["_u", "", "", "_case"];
@@ -124,6 +135,11 @@ private _leaned = [{
 	} < 0
 }, 3, 0.05] call BCT_waitUntil;
 { diag_log format ["[lean log] %1", [_x select 3, ((_x select 0) getVariable ["bcombat_owner_log", []]) select { (_x select 1) in ["lean", "edge"] }]]; } forEach _leaners;
+{
+	_x params ["_u", "", "", "_case"];
+	private _entry = ((_u getVariable ["bcombat_owner_log", []]) select { (_x select 1) == "lean" && { (_x select 2) == "entered" } }) param [0, []];
+	[_entry param [3, ""], ["initiative", "fire"] select (_case == "reactive"), format ["%1 lean comes from its own decision %2", _case, _entry]] call BCT_assertEqual;
+} forEach _leaners;
 [_leaned, format ["fast lean reached %1", _leaners apply { [_x select 3, animationState (_x select 0)] }]] call BCT_assertTrue;
 {
 	_x params ["_u", "", "", "_case"];
@@ -140,7 +156,7 @@ private _fired = [{ _leaners findIf { (_x select 0) getVariable ["BCT_leanShots"
 {
 	_x params ["_u", "_e"];
 	[animationState _u find "aadj" < 0, format ["%1 never leans", _x select 3]] call BCT_assertTrue;
-} forEach (_lanes select { (_x select 3) in ["view", "deep"] });
+} forEach (_lanes select { (_x select 3) in ["view", "deep", "exposed"] });
 { [[_x select 0, "leans", 0] call bcombat_fnc_cover_field, 1, format ["%1 hold counts its lean", _x select 3]] call BCT_assertEqual; } forEach _leaners;
 
 private _neutral = { (animationState _this) find "aadj" < 0 };

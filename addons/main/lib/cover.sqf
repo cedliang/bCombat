@@ -226,7 +226,7 @@ bcombat_fnc_cover_rises = {
 		_rises pushBack [_pose, _screen, _projected];
 	} forEach ([_unit] call bcombat_fnc_cover_peek_stances);
 	// A lean keeps the kneel and moves the eye and body sideways (lib/lean.sqf).
-	([_unit, _enemy, _point, _stance, _screen] call bcombat_fnc_cover_leans) params ["_leans", "_leanProbes"];
+	([_unit, _enemy, _point, _stance, _screen, _age] call bcombat_fnc_cover_leans) params ["_leans", "_leanProbes"];
 	_probes = _probes + _leanProbes;
 	if (_leans isNotEqualTo [] && { _screen < 0 }) then {
 		_screen = 0 call _countScreen;

@@ -487,8 +487,8 @@ bcombat_fnc_task_fire_update_peek = {
 		|| { !(toUpper unitPos _unit in ["AUTO", toUpper (_unit getVariable ["bcombat_stance", ""])]) } }) exitWith {
 		[_unit] call bcombat_fnc_peek_clear;
 	};
-	// Only the opening plan starts a lean. A reactive takeover keeps one only
-	// while the hold that allowed it stands and the lean still sees the threat.
+	// Outside its opening plan a lean is kept only while the hold
+	// that allowed it stands and the lean still sees the threat.
 	// Any movement duty restores it: the engine would walk him off in the lean.
 	if ([_curPeek] call bcombat_fnc_lean_is_pose) exitWith {
 		if !(currentCommand _unit == "STOP"
@@ -525,7 +525,20 @@ bcombat_fnc_task_fire_update_peek = {
 			&& { ([_unit, "VIEW", _enemy] checkVisibility [_baseASL vectorAdd [0, 0, _nextEyeZ], if (_held) then { _threatASL } else { aimPos _enemy }]) > bcombat_visibility_threshold }
 		) exitWith { _nextStance = _x; };
 	} forEach ([["Middle", "Up"], ["Up"]] select (_stance == "Middle"));
-	if (_nextStance == "") exitWith {};
+	// No rise clears. A held kneel may lean round the side of his cover instead, when the comparison a voluntary
+	// look uses prefers it. Only at a contact he still tracks (lib/lean.sqf): skip the rays otherwise.
+	if (_nextStance == "") exitWith {
+		if (!bcombat_allow_lean || { !_held } || { _stance != "Middle" } || { currentCommand _unit != "STOP" }) exitWith {};
+		private _raw = _unit targetKnowledge _enemy;
+		private _age = [_unit, _raw] call bcombat_fnc_opening_age;
+		if (_age < 0 || { _age > bcombat_lean_sight_age } || { !([_unit, _enemy, false] call bcombat_fnc_may_raise_in_cover) }) exitWith {};
+		([_unit, _enemy, _raw, _threatASL, _stance] call bcombat_fnc_cover_rises) params ["_view", "_seenAge", "_options"];
+		private _bold = [_unit] call bcombat_fnc_initiative_disposition;
+		private _winner = ([_view, _level, _bold, _seenAge, _options] call bcombat_fnc_opening_choice) select 0;
+		if ([_winner] call bcombat_fnc_lean_is_pose) then {
+			[_unit, _state, _stance, _winner] call bcombat_fnc_task_fire_raise;
+		};
+	};
 
 	[_unit, _state, _stance, _nextStance] call bcombat_fnc_task_fire_raise;
 };
@@ -534,7 +547,7 @@ bcombat_fnc_task_fire_raise = {
 	params ["_unit", "_state", "_stance", "_nextStance"];
 	// A lean keeps the stance and its weak request; the pose itself is the peek (lib/lean.sqf).
 	if ([_nextStance] call bcombat_fnc_lean_is_pose) exitWith {
-		if !([_unit, _nextStance] call bcombat_fnc_lean_enter) exitWith { false };
+		if !([_unit, _nextStance, ["fire", "initiative"] select ("opening" in _state)] call bcombat_fnc_lean_enter) exitWith { false };
 		_state set ["peekBaseStance", _stance];
 		_unit setVariable ["bcombat_peek_stance", _nextStance];
 		true
