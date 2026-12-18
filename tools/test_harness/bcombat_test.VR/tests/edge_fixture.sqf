@@ -23,7 +23,9 @@ private _moved = {
 	{
 		_x allowDamage false;
 		_x allowFleeing 0;
-		_x disableAI "PATH";
+		// The held soldier has a live path before an ordinary move. A
+		// simultaneous fixture unlock and transfer is a different test.
+		if (_x != _u || { _hc < 0 }) then { _x disableAI "PATH"; };
 		_x disableAI "AUTOCOMBAT";
 		(group _x) setBehaviour "COMBAT";
 		(group _x) setCombatMode "BLUE";
@@ -82,7 +84,7 @@ isNil {
 		private _grp = group _u;
 		_grp setCombatMode "YELLOW";
 		_u setUnitCombatMode "YELLOW";
-		_u enableAI "PATH";
+		if (_hc < 0) then { _u enableAI "PATH"; };
 		[_u] call _quiet;
 		private _try = { [_u,_e,true] call bcombat_fnc_initiative_try };
 		if (_case == "complete") then {
@@ -152,28 +154,48 @@ private _issued = [{
 if (_hc > 0) then {
 	(_lanes select 0) params ["_u","_e","_base"];
 	private _grp = group _u;
+
+	// Transfer while the commanded walk is physically under way.
+	private _start = (_lanes select 0) select 6;
+	private _walking = [{
+		_u distance2D _start >= 0.15
+			&& { [_u] call bcombat_fnc_task_get_name == "bcombat_fnc_task_peek" }
+			&& { [_u] call bcombat_fnc_cover_owns_stop }
+	},3,0.02] call BCT_waitUntil;
+	[_walking,"observed a real stride before transfer"] call BCT_assertTrue;
+	diag_log format ["[edge stride] %1",[_u distance2D _start,animationState _u,currentCommand _u,expectedDestination _u]];
 	[_grp setGroupOwner _hc,"transfer the issued walk"] call BCT_assertTrue;
-	[[{ !local _u && { owner _u == _hc } },12] call BCT_waitUntil,"HC owns soldier"] call BCT_assertTrue;
+	[[{ !local _u && { owner _u == _hc } && { !local _grp } && { groupOwner _grp == _hc } },18] call BCT_waitUntil,
+		"HC receives both unit and group before any hand-back"] call BCT_assertTrue;
 	[isNil { _u getVariable "bcombat_owner" } && { isNil { _u getVariable "bcombat_task" } }
 		&& { ([_grp] call bcombat_fnc_cover_blacklist_purge) isEqualTo [] },"local task, reservations and claim retire"] call BCT_assertTrue;
 	BCT_edgeTransfer = nil;
 	[[_u],{
 		params ["_u"];
 		BCT_edgeTransfer = [local _u,[_u] call bcombat_fnc_cover_owns_stop,[_u,"edge",false] call bcombat_fnc_cover_field,
-			[_u] call bcombat_fnc_task_get_name,currentCommand _u,expectedDestination _u];
+			[_u] call bcombat_fnc_task_get_name,currentCommand _u,expectedDestination _u,local group _u,
+			clientOwner,_u checkAIFeature "PATH",_u checkAIFeature "MOVE",getForcedSpeed _u];
 		publicVariableServer "BCT_edgeTransfer";
 	}] remoteExec ["call",_hc];
 	[[{ !isNil "BCT_edgeTransfer" },8] call BCT_waitUntil,"HC reports state"] call BCT_assertTrue;
 	private _reply = missionNamespace getVariable ["BCT_edgeTransfer",[]];
 	diag_log format ["[edge transfer] %1",_reply];
+	[_reply select [6,4],[true,_hc,true,true],"HC sees both owners and movement features"] call BCT_assertEqual;
 	[_reply select [0,3],[true,false,false],"no inherited hold or authority"] call BCT_assertEqual;
 	[(_reply param [3,""]) == "bcombat_fnc_task_peek","no inherited peek task"] call BCT_assertFalse;
 	BCT_edgeTransfer = nil;
 	deleteVehicle _e;
 	[_grp setGroupOwner 2,"transfer back"] call BCT_assertTrue;
-	[[{ local _u && { local _grp } && { group _u == _grp } },12] call BCT_waitUntil,"unit and group local again"] call BCT_assertTrue;
+	[[{ local _u && { local _grp } && { group _u == _grp } && { _u getVariable ["bcombat_init_done",false] }
+		&& { owner _u == 2 && { groupOwner _grp == 2 } } },12] call BCT_waitUntil,"unit and group local again"] call BCT_assertTrue;
+	private _sample = {
+		diag_log format ["[edge return] %1",[_this,local _u,local _grp,owner _u,groupOwner _grp,currentCommand _u,expectedDestination _u,
+			getPosATL _u,animationState _u,_u checkAIFeature "MOVE",_u checkAIFeature "PATH",getForcedSpeed _u]];
+	};
+	"before order" call _sample;
 	_u doMove (_base call _goal);
 	[[{ [_u,_base] call _moved },14] call BCT_waitUntil,"actual travel after transfer"] call BCT_assertTrue;
+	"after order" call _sample;
 } else {
 	sleep 0.6;
 	{
