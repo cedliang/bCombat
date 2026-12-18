@@ -1,0 +1,135 @@
+{
+  "files": {
+    "plan.json": "f454e6f06f4b77aa02c93172ceab8e700c3f6275ffc97f4424e02cf1e3bf8eaf",
+    "report.md": "275d61f4a5d74e2b6d5b32b1bfbdf8d2d64105ea631c3b1a4bca190037a92cae",
+    "rows.csv": "a9a2e9e2532b20be8152a43eccd60cd78d079d4554005700bfd70f1ebf19dabf"
+  },
+  "metadata": {
+    "builds": {
+      "base": {
+        "mod_sha256": "2a152c4073a6c5a9d32f61c462565b0b140c663a0d6aed8a34c717b5069ead9e",
+        "mode": "cached",
+        "pbo_sha256": "cf8ce7ddbc1322fe34dda80ac00b94ff90bb226ae8ac2bb65a68989c5f4b58e4",
+        "revision": "4a6fe4336d0e0695b73343c70dcf0ae17a2f56c3"
+      },
+      "head": {
+        "mod_sha256": "2a152c4073a6c5a9d32f61c462565b0b140c663a0d6aed8a34c717b5069ead9e",
+        "mode": "cached",
+        "pbo_sha256": "cf8ce7ddbc1322fe34dda80ac00b94ff90bb226ae8ac2bb65a68989c5f4b58e4",
+        "revision": "4a6fe4336d0e0695b73343c70dcf0ae17a2f56c3"
+      }
+    },
+    "checkout": {
+      "dirty": false,
+      "revision": "99b8986e6f0a13053a3ab3ccd5fb672a1ec884b2"
+    },
+    "environment": {
+      "arma": [
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089"
+      ],
+      "cba": [
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124"
+      ],
+      "hemtt": "1.22.0",
+      "python": "3.14.10"
+    },
+    "mission_sha256": "da0bfa3dd8abdca99edb09120103b106717f0244f890a0a6ca883fa05f8a5833",
+    "options": {
+      "jobs": 24,
+      "no_build": false,
+      "repeat": 4,
+      "timeout": null,
+      "workers": 24
+    },
+    "scenarios": {
+      "bench_fighting_from_cover/approach_and_recover": {
+        "seconds": 40,
+        "trials": 4
+      },
+      "bench_fighting_from_cover/hold_geometry": {
+        "seconds": 45,
+        "trials": 7
+      },
+      "bench_hold_posture/hold_lanes": {
+        "seconds": 60,
+        "trials": 8
+      },
+      "bench_opening/opening_attack": {
+        "seconds": 40,
+        "trials": 8
+      },
+      "bench_opening/opening_hold": {
+        "seconds": 40,
+        "trials": 9
+      },
+      "bench_opening/opening_recovery": {
+        "seconds": 40,
+        "trials": 6
+      }
+    },
+    "server_cfg_sha256": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+    "table_sum": "neumaier-v1",
+    "worker_pbos": [
+      "b3da3545b176e9cf88a3c4e338ae2ec0e64c58a28bbdbd70d8de0ccb4782c40d",
+      "b3da3545b176e9cf88a3c4e338ae2ec0e64c58a28bbdbd70d8de0ccb4782c40d",
+      "b3da3545b176e9cf88a3c4e338ae2ec0e64c58a28bbdbd70d8de0ccb4782c40d",
+      "b3da3545b176e9cf88a3c4e338ae2ec0e64c58a28bbdbd70d8de0ccb4782c40d",
+      "fb7fd04361a3a439fe4058c5c6b5c035dbe5b287bb3de8af60203fe66c00584f",
+      "fb7fd04361a3a439fe4058c5c6b5c035dbe5b287bb3de8af60203fe66c00584f",
+      "fb7fd04361a3a439fe4058c5c6b5c035dbe5b287bb3de8af60203fe66c00584f",
+      "fb7fd04361a3a439fe4058c5c6b5c035dbe5b287bb3de8af60203fe66c00584f",
+      "7fd6a1401eb0b0e2947d7cfd61676e9a48f2e5d91586e3b87738d1ee9338435c",
+      "7fd6a1401eb0b0e2947d7cfd61676e9a48f2e5d91586e3b87738d1ee9338435c",
+      "7fd6a1401eb0b0e2947d7cfd61676e9a48f2e5d91586e3b87738d1ee9338435c",
+      "7fd6a1401eb0b0e2947d7cfd61676e9a48f2e5d91586e3b87738d1ee9338435c"
+    ]
+  },
+  "run_id": "ab1-339c827ca19c",
+  "version": 1
+}
