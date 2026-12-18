@@ -2,7 +2,8 @@
 // trial; one mission is one repeat, so compare matching trial IDs. Every lane is a real approach and landing:
 // a two-man group in LINE facing north, towards an enemy 55 m away. The leader lies blind in the lee of a 6 m
 // east-west barrier and the subject stands on its slot 5 m to the east, in the open past the barrier's end. Both
-// hold fire while the subject sees the enemy in the open during a settling period; nothing else supplies knowledge.
+// hold fire during acquisition. Give slow starts a bounded extra interval. Retain missed acquisition in the
+// denominator and issue no fixture request without a personal estimate.
 // At 0 s both open fire and the subject is asked to take cover at a fixed spot behind the barrier: the real cover
 // task walks it there, lands it and starts the hold, anchored to the leader. The fixture fixes only the destination,
 // because the reactive search weighs a low barrier against fighting from the open, which is not what this benchmark
@@ -148,7 +149,12 @@ private _scenarios = [
 		} forEach _lanes;
 	};
 	private _settleUntil = time + 6;
-	while { time < _settleUntil } do {
+	private _personal = {
+		_this params ["_unit", "", "_enemy"];
+		private _raw = _unit targetKnowledge _enemy;
+		(_raw select 1) && { (_raw select 2) > 0 }
+	};
+	while { time < _settleUntil || { time < _settleUntil + 6 && { _lanes findIf { !(_x call _personal) } >= 0 } } } do {
 		call _pinFormation;
 		{ if (formationLeader (_x select 0) != (_x select 1)) then { (_x select 0) doFollow (_x select 1); }; } forEach _lanes;
 		sleep 0.1;
@@ -156,7 +162,7 @@ private _scenarios = [
 	{
 		_x params ["_unit", "_leader", "_enemy"];
 		[[_unit, _enemy] call BCB_isExposed, format ["%1 lane %2: the subject should start exposed", _name, _forEachIndex]] call BCT_assertTrue;
-		(_x select 6) set ["seenAtStart", [0, 1] select ((_unit targetKnowledge _enemy) select 1)];
+		(_x select 6) set ["seenAtStart", [0, 1] select (_x call _personal)];
 	} forEach _lanes;
 
 	{
@@ -213,11 +219,14 @@ private _scenarios = [
 					(group _enemy) setCombatMode "YELLOW";
 					_enemy setUnitCombatMode "YELLOW";
 					private _spot = _base vectorAdd [-1, [-1.5, -0.9] select (_role == "wall"), 0];
-					// The description a cover search would give: the spot's cover class and the enemy's position, which
-					// the subject has just seen. Without a threat position the move stops 2 m short, at the barrier's end.
-					private _meta = createHashMapFromArray [["class", "hard"], ["height", ["low", "full"] select (_role == "wall")], ["threatASL", eyePos _enemy]];
-					private _asked = [_unit, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover,
-						[[_spot, _wall, 0, _meta], _enemy, "request", -1, time + 10]] call bcombat_fnc_task_set;
+					// Give the task the soldier's own estimate. A true enemy
+					// position is never a substitute for a failed acquisition.
+					([_unit, _enemy] call bcombat_fnc_get_threat_anchor) params ["_known", "_point"];
+					private _meta = createHashMapFromArray [["class", "hard"], ["height", ["low", "full"] select (_role == "wall")], ["threatASL", _point]];
+					private _asked = (_stats get "seenAtStart") > 0 && { _known } && {
+						[_unit, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover,
+							[[_spot, _wall, 0, _meta], _enemy, "request", -1, time + 10]] call bcombat_fnc_task_set
+					};
 					_stats set ["asked", [0, 1] select _asked];
 					if (_asked) then { [_unit, _spot, 25] call bcombat_fnc_cover_blacklist_add; };
 				};

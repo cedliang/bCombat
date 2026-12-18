@@ -1,5 +1,5 @@
 // A/B benchmark: fighting from an existing cover position.
-// Uses only entry points present in the baseline build (optional new-helper runtime probe is guarded).
+// Uses only entry points present in the baseline build.
 // Observer ground truth is strictly independent of decision inputs.
 //
 // Scenarios:
