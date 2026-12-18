@@ -1521,6 +1521,14 @@ bcombat_fnc_suppress = {
 	true
 };
 
+// True once the soldier is in the posture he peeks in.
+bcombat_fnc_peek_reached = {
+	params ["_unit"];
+	private _peek = _unit getVariable ["bcombat_peek_stance", ""];
+	if (_peek == "") exitWith { false };
+	([_unit] call bcombat_fnc_stance_get) == _peek
+};
+
 // Clears any active firing-peek posture override and immediately restores suppression or default stance.
 bcombat_fnc_peek_clear = {
 	params [["_unit", objNull, [objNull]]];

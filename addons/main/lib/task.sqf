@@ -406,7 +406,7 @@ bcombat_fnc_opening_probe = {
 // A different bearing must get its own response, never redirect this task.
 bcombat_fnc_opening_view = {
 	params ["_unit", "_enemy", "_state"];
-	if ((_unit getVariable ["bcombat_peek_stance", ""]) != ([_unit] call bcombat_fnc_stance_get)) exitWith { 0 };
+	if !([_unit] call bcombat_fnc_peek_reached) exitWith { 0 };
 	private _point = (_state getOrDefault ["opening", []]) param [2, []];
 	if (_point isEqualTo []) exitWith { 0 };
 	if ([_unit, ASLToAGL _point] call bcombat_fnc_relativeDirTo >= 90) exitWith { 0 };
@@ -899,7 +899,7 @@ bcombat_fnc_task_fire_engage = {
 	} else {
 		private _suppressed = false;
 		private _peekTarget = _unit getVariable ["bcombat_peek_stance", ""];
-		private _risingToPeek = _peekTarget != "" && { ([_unit] call bcombat_fnc_stance_get) != _peekTarget };
+		private _risingToPeek = _peekTarget != "" && { !([_unit] call bcombat_fnc_peek_reached) };
 		if (
 			!_risingToPeek
 			&& { bcombat_allow_suppressive_fire }
@@ -1503,8 +1503,7 @@ bcombat_fnc_task_fire = {
 
 				if !(_state getOrDefault ["sidestepActive", false]) then {
 					[_unit, _state, false] call bcombat_fnc_task_fire_update_peek;
-					private _peekStance = _unit getVariable ["bcombat_peek_stance", ""];
-					if (_peekStance != "" && { !(_state getOrDefault ["visible", false]) } && { ([_unit] call bcombat_fnc_stance_get) == _peekStance }) then {
+					if (!(_state getOrDefault ["visible", false]) && { [_unit] call bcombat_fnc_peek_reached }) then {
 						_nextContactCheck = time;
 					};
 
