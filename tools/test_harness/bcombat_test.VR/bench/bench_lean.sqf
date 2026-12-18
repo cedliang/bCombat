@@ -4,7 +4,8 @@
 //   lean's reach; 2.0 m is beyond it and serves as the control. Duel lanes face a returning opponent.
 // lean_encounter: ordinary Halt picks its own destination behind the same wall after natural contact, to
 //   show how often a hold lands within the lean's reach and that nothing else changes.
-// Both: the opponent is removed at 27 s and a personal Move follows at 28 s.
+// Both: the opponent is removed at 27 s and a personal Move follows at 28 s. The residual shift from the
+// landing is read just before the Move.
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
 private _saved = [bcombat_degradation_distance, bcombat_owner_log_size, missionNamespace getVariable ["bcombat_allow_lean", false]];
 bcombat_degradation_distance = -1;
@@ -153,10 +154,11 @@ BCB_leanFresh = {
 				(group _e) setCombatMode "YELLOW";
 				_e setUnitCombatMode "YELLOW";
 			};
-			if (!isNull _e && { _t >= 27 }) then {
+			if (!isNull _e && { _t >= 27 }) then { deleteVehicle _e; };
+			// After the last restore (the look ends with the opponent) and before the order.
+			if (_t >= 27.95 && { !("shift" in _s) }) then {
 				private _here = getPosATL _u vectorDiff _base;
 				_s set ["shift",_here vectorDiff (_s getOrDefault ["landing",_here])];
-				deleteVehicle _e;
 			};
 			private _goal = _base vectorAdd [0,-23,0];
 			if (_t >= 28 && { !("gap" in _s) }) then {
