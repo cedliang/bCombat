@@ -1,0 +1,38 @@
+[
+  {
+    "bench_opening/opening_hold": 1,
+    "bench_opening/opening_attack": 1,
+    "bench_edge_response/edge_encounter": 1
+  },
+  {
+    "bench_opening/opening_hold": 2,
+    "bench_opening/opening_attack": 2,
+    "bench_edge_response/edge_encounter": 2
+  },
+  {
+    "bench_opening/opening_hold": 3,
+    "bench_opening/opening_attack": 3,
+    "bench_edge_response/edge_encounter": 3
+  },
+  {
+    "bench_opening/opening_hold": 4,
+    "bench_opening/opening_attack": 4,
+    "bench_edge_response/edge_encounter": 4
+  },
+  {
+    "bench_opening/opening_recovery": 1,
+    "bench_edge_response/edge_changes": 1
+  },
+  {
+    "bench_opening/opening_recovery": 2,
+    "bench_edge_response/edge_changes": 2
+  },
+  {
+    "bench_opening/opening_recovery": 3,
+    "bench_edge_response/edge_changes": 3
+  },
+  {
+    "bench_opening/opening_recovery": 4,
+    "bench_edge_response/edge_changes": 4
+  }
+]
