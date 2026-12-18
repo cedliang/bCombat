@@ -423,6 +423,15 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 ] call CBA_fnc_addSetting;
 
 [
+	"bcombat_allow_lean",
+	"CHECKBOX",
+	["Experimental: Native Lean", "A kneeling rifleman holding cover whose eye is just hidden by the side of his cover may lean round it with the game's own lean pose to look and fire at a remembered contact, when that keeps most of his body behind the cover. He returns to his normal kneel when the look ends, on any order, under heavy fire or when he has to move. Uses the Initiative in Lulls opportunities. Disabled by default."],
+	_catCover,
+	false,
+	1
+] call CBA_fnc_addSetting;
+
+[
 	"bcombat_allow_halt_cover",
 	"CHECKBOX",
 	["Halt Cover", "When a squad stops in COMBAT, soldiers standing in the open take cover within a few metres of their formation slot facing the known threat, and rejoin when the squad moves on. Player squads also require Halt Cover for Player Squads."],

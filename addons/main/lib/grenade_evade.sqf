@@ -87,6 +87,7 @@ bcombat_fnc_grenade_evade = {
 		_unit setUnitPosWeak "AUTO";
 		_unit setVariable ["bcombat_stance", nil];
 	};
+	[_unit, "grenade"] call bcombat_fnc_lean_exit;
 	_unit setVariable ["bcombat_peek_stance", nil];
 
 	if (_first) then {

@@ -188,7 +188,7 @@ bcombat_fnc_initiative_opening = {
 		_unit setVariable ["bcombat_initiative", [time, _fails + 1, "shift"]];
 		"shift"
 	};
-	if !(_winner in ["Middle", "Up"]) exitWith { "" };
+	if !(_winner in ["Middle", "Up"] || { [_winner] call bcombat_fnc_lean_is_pose }) exitWith { "" };
 	private _plan = [_winner, _stance, _point];
 	if !([_unit, "bcombat_fnc_task_fire", bcombat_task_prio_initiative, [_target, 1, _plan]] call bcombat_fnc_task_set) exitWith { "" };
 	_unit setVariable ["bcombat_initiative", [time, _fails + 1, "fire"]];

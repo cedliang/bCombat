@@ -375,7 +375,8 @@ bcombat_fnc_held_fire_intact = {
 		&& { (group _unit call bcombat_fnc_group_get_waypoint) isEqualTo _waypoint }
 		&& { !("opening" in _state) || {
 			(_unit getVariable ["bcombat_suppression_time", -1e6]) == (_state get "lastIncoming")
-				&& { [_unit, _state get "enemy"] call bcombat_fnc_may_raise_in_cover }
+				// The lean's own root motion is not a walk.
+				&& { [_unit, _state get "enemy", [_unit getVariable ["bcombat_peek_stance", ""]] call bcombat_fnc_lean_is_pose] call bcombat_fnc_may_raise_in_cover }
 		} }
 };
 
@@ -395,6 +396,9 @@ bcombat_fnc_opening_probe = {
 		private _level = _unit getVariable ["bcombat_suppression_level", 0];
 		private _bold = [_unit] call bcombat_fnc_initiative_disposition;
 		(([_view, _level, _bold, _age, _rises] call bcombat_fnc_opening_choice) select 0) == _pose
+	};
+	if ([_pose] call bcombat_fnc_lean_is_pose) exitWith {
+		[_unit, _pose, _now, _enemy] call bcombat_fnc_lean_opening_intact
 	};
 	(bcombat_stance_heights get _pose) params ["_muzzle", "_eye"];
 	[_unit, _now, _muzzle, _enemy, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear
@@ -483,6 +487,16 @@ bcombat_fnc_task_fire_update_peek = {
 		|| { !(toUpper unitPos _unit in ["AUTO", toUpper (_unit getVariable ["bcombat_stance", ""])]) } }) exitWith {
 		[_unit] call bcombat_fnc_peek_clear;
 	};
+	// Only the opening plan starts a lean. A reactive takeover keeps one only
+	// while the hold that allowed it stands and the lean still sees the threat.
+	// Any movement duty restores it: the engine would walk him off in the lean.
+	if ([_curPeek] call bcombat_fnc_lean_is_pose) exitWith {
+		if !(currentCommand _unit == "STOP"
+			&& { [_unit, _enemy, true] call bcombat_fnc_may_raise_in_cover }
+			&& { [_unit, _curPeek, _threatASL, _enemy] call bcombat_fnc_lean_opening_intact }) then {
+			[_unit] call bcombat_fnc_peek_clear;
+		};
+	};
 	if (_curPeek != "") exitWith {
 		private _baseStance = _state getOrDefault ["peekBaseStance", "Middle"];
 		private _peekEyeZ = (bcombat_stance_heights get _curPeek) select 1;
@@ -518,6 +532,13 @@ bcombat_fnc_task_fire_update_peek = {
 
 bcombat_fnc_task_fire_raise = {
 	params ["_unit", "_state", "_stance", "_nextStance"];
+	// A lean keeps the stance and its weak request; the pose itself is the peek (lib/lean.sqf).
+	if ([_nextStance] call bcombat_fnc_lean_is_pose) exitWith {
+		if !([_unit, _nextStance] call bcombat_fnc_lean_enter) exitWith { false };
+		_state set ["peekBaseStance", _stance];
+		_unit setVariable ["bcombat_peek_stance", _nextStance];
+		true
+	};
 	// A strong mission order can match our old tag. A rejected weak
 	// request owns no stance, even if the nominal posture would work.
 	_unit setUnitPosWeak _nextStance;

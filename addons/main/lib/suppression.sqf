@@ -624,6 +624,8 @@ bcombat_fnc_suppression_step = {
 
 	private _droppedPeek = false;
 	if ((_event == 11 || { _level > 65 }) && { (_unit getVariable ["bcombat_peek_stance", ""]) != "" }) then {
+		// The stance below cannot apply while leaned.
+		[_unit, "suppressed"] call bcombat_fnc_lean_exit;
 		_unit setVariable ["bcombat_peek_stance", nil];
 		_droppedPeek = true;
 	};
@@ -1521,11 +1523,12 @@ bcombat_fnc_suppress = {
 	true
 };
 
-// True once the soldier is in the posture he peeks in.
+// True once the soldier is in the posture he peeks in: the peek stance, or the settled lean (lib/lean.sqf).
 bcombat_fnc_peek_reached = {
 	params ["_unit"];
 	private _peek = _unit getVariable ["bcombat_peek_stance", ""];
 	if (_peek == "") exitWith { false };
+	if ([_peek] call bcombat_fnc_lean_is_pose) exitWith { animationState _unit == ((bcombat_lean_poses get _peek) select 4) };
 	([_unit] call bcombat_fnc_stance_get) == _peek
 };
 
@@ -1537,6 +1540,8 @@ bcombat_fnc_peek_clear = {
 	private _wasPeek = _unit getVariable ["bcombat_peek_stance", ""];
 	if (_wasPeek == "") exitWith {};
 	_unit setVariable ["bcombat_peek_stance", nil];
+	// A lean never changed the stance request: restoring the pose is all there is to undo.
+	if ([_wasPeek] call bcombat_fnc_lean_is_pose) exitWith { [_unit, "peek clear"] call bcombat_fnc_lean_exit; };
 
 	if (!local _unit || { !alive _unit } || { isPlayer _unit }) exitWith {
 		// A stale weak-stance tag could disguise a mission order on return.
@@ -1613,7 +1618,8 @@ bcombat_fnc_stance_set = {
 			&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 65 }
 			&& { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_fire" }
 		): {
-			_st = _peek;
+			// A lean holds the kneel it started from.
+			_st = [_peek, "Middle"] select ([_peek] call bcombat_fnc_lean_is_pose);
 		};
 
 		case (

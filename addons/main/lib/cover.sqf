@@ -193,7 +193,7 @@ bcombat_fnc_opening_age = {
 	_age
 };
 
-// Return [eye line to estimate, personal age, feasible rises with screening, probe bound].
+// Return [eye line to estimate, personal age, feasible rises and leans with screening, probe bound].
 bcombat_fnc_cover_rises = {
 	params ["_unit", "_enemy", "_raw", "_point", "_stance"];
 	private _age = [_unit, _raw] call bcombat_fnc_opening_age;
@@ -225,6 +225,14 @@ bcombat_fnc_cover_rises = {
 		private _projected = (_eye - _eyeNow) call _countScreen;
 		_rises pushBack [_pose, _screen, _projected];
 	} forEach ([_unit] call bcombat_fnc_cover_peek_stances);
+	// A lean keeps the kneel and moves the eye and body sideways (lib/lean.sqf).
+	([_unit, _enemy, _point, _stance, _screen] call bcombat_fnc_cover_leans) params ["_leans", "_leanProbes"];
+	_probes = _probes + _leanProbes;
+	if (_leans isNotEqualTo [] && { _screen < 0 }) then {
+		_screen = 0 call _countScreen;
+		{ _x set [1, _screen]; } forEach _leans;
+	};
+	_rises append _leans;
 	[false, _age, _rises, _probes]
 };
 

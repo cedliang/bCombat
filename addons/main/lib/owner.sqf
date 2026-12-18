@@ -28,6 +28,7 @@
 //                         (bcombat_fnc_group_halt_state); kept and dropped with "trigger". Its hold ends once the
 //                         epoch has moved on
 //            "edge"       spent the one walk inside this hold (no new movement claim or deadline)
+//            "leans"      native leans entered on this hold; each restore leaves a sideways residual (lib/lean.sqf)
 //            "heldPolicy" release rules of a prior hold while its replacement is still pending
 //            "retained"   the reason last logged for keeping the claim (see "retained" below)
 //   "peek"   a local initiative step, with its script handle until the first cleanup.
@@ -124,6 +125,7 @@ bcombat_fnc_owner_release = {
 		_cover deleteAt "hold";
 		_cover deleteAt "looks";
 		_cover deleteAt "edge";
+		_cover deleteAt "leans";
 		_cover deleteAt "routeGroup";
 		if ("search" in _cover) then {
 			_cover deleteAt "search";
@@ -716,6 +718,15 @@ bcombat_fnc_cover_note_look = {
 	_cover set ["looks", _looks];
 };
 
+// Count leans on this stop. Each restore leaves a sideways residual (lib/lean.sqf).
+bcombat_fnc_cover_note_lean = {
+	params ["_unit"];
+	private _record = _unit getVariable "bcombat_owner";
+	if (isNil "_record") exitWith {};
+	private _cover = _record get "cover";
+	_cover set ["leans", (_cover getOrDefault ["leans", 0]) + 1];
+};
+
 // moveTo runs underneath STOP without replacing it. Keep its original
 // issue frame so even a Stop during the first stride is an outside order.
 bcombat_fnc_owner_edge_move = {
@@ -802,6 +813,7 @@ bcombat_fnc_cover_claim_move = {
 	if (_priorMove isEqualTo []) then { _cover deleteAt "routeGroup"; };
 	_cover deleteAt "looks";
 	_cover deleteAt "edge";
+	_cover deleteAt "leans";
 	_cover set ["hold", [_anchor, _destination, _priorMove]];
 	// A new hold logs its retained reasons afresh.
 	_cover deleteAt "retained";

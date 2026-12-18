@@ -38,6 +38,7 @@ bcombat_fnc_opening_choice = {
 		// A projection can discount the price of exposure, never earn
 		// protection credit. Missing bones pay the full uncertainty cost.
 		private _lost = if (_before < 0 || { _after < 0 }) then { 3 } else { (_before - _after) max 0 };
+		// A kneeling lean costs like a crouching rise: the body it gives up is priced by _lost.
 		private _cost = ([3, 5] select (_pose == "Up")) + 4 * _lost / 3;
 		_options pushBack [_pose, _gain * (1 - _age / bcombat_initiative_memory_seconds) - _cost];
 	} forEach _rises;
