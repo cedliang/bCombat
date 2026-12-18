@@ -1,0 +1,39 @@
+{
+  "baseline": "4a6fe43",
+  "failed_reason": null,
+  "purpose": "Control acquisition before asking for a real approach, check post-arrival orders and sustained opposition",
+  "reference": "docs/plans/fighting_from_cover.md",
+  "runs": [
+    {
+      "baseline_side": "base",
+      "candidate": "6fa9a17",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-0520e0271677",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "b996cbe90fffa05d7c6f8804feaa0bafc7f61514fd4ce32455fda58300e5c1a0",
+        "plan.json": "24b8d2ade85c1ca70e3587a7263ad433e746162c1d750c499cbb7a2ef7eb26da",
+        "report.md": "badb9de072e0fbea8c1ffab4674cad0a3e72cab8b424470d0394911e106ea1ac",
+        "rows.csv": "c21191314c292c936d6ae9920bcc90c875bc26e17b604ee21f1a0b011ce5fc34"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "4a6fe43",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-9b31eda031ee",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "7af1a8649fbd908f7896f6e2f617709ceeb18e77d16e288258fefd1e83f90fe3",
+        "plan.json": "418be263722537c9c60b9812c34d4ed9100195c06e8f5a82532481a90523e149",
+        "report.md": "610de23a928f7257e69d3d9fe1e62a0508624807d78abb29db9e6cfdcaf8ca1f",
+        "rows.csv": "0d6dc0837c419fbf42e5b007ce717988b6eea7dacc88e132963b594270f9cab7"
+      }
+    }
+  ],
+  "version": 1
+}
