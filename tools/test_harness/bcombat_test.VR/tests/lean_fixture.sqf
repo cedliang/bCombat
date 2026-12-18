@@ -22,6 +22,9 @@
 //   death, down       killed or incapacitated while leaned: the record is released with no command
 //   mission           a mission animation replaces the lean: released, never restored over
 //   attack            an engine ATTACK in place of the STOP: no lean may be held, one entered under the STOP ends
+//   struck            right hold in the lull after a shot of his own: that round stops in the wall in front of him,
+//                     so the look comes at once, leans and fires
+//   through           the same round behind a penetrable tin wall passes through it: no look is considered
 //   transfer (HC run) right lean, then the group moves to the HC: its guard restores
 // Throughout, no lean record clears while its soldier is still in an adjusted pose, and no lane that must not
 // lean ever shows one.
@@ -35,10 +38,11 @@ bcombat_allow_lean = true;
 private _held = [2.35, -1.9];
 private _cases = [["right", _held], ["left", [-2.40, -1.9]], ["view", [2.72, -1.9]], ["deep", [1.39, -2.45]], ["exposed", [2.55, -1.9]]];
 { _cases pushBack [_x, _held]; } forEach ["order", "orderFire", "early", "pressure", "grenade", "stance", "takeover", "preempt", "orphan", "reactive",
-	"animLock", "animLate", "animReactive", "animMid", "death", "down", "mission", "attack"];
+	"animLock", "animLate", "animReactive", "animMid", "death", "down", "mission", "attack", "struck"];
+_cases pushBack ["through", [0, -1.9]];
 if (_hc > 0) then { _cases = [["transfer", _held]]; };
 private _reactive = ["reactive", "orderFire", "animReactive"];
-private _never = ["view", "deep", "exposed", "animLock", "animLate", "animReactive"];
+private _never = ["view", "deep", "exposed", "animLock", "animLate", "animReactive", "through"];
 private _lanes = [];
 private _all = [];
 private _goal = { _this vectorAdd [0, -20, 0] };
@@ -88,8 +92,8 @@ private _ready = [{
 (call compile preprocessFileLineNumbers "tests\initiative_helpers.sqf") params ["", "_quiet"];
 isNil {
 	{
-		_x params ["_u", "_e", "_base"];
-		private _wall = createVehicle ["Land_CncWall4_F", _base, [], 0, "CAN_COLLIDE"];
+		_x params ["_u", "_e", "_base", "_case"];
+		private _wall = createVehicle [["Land_CncWall4_F", "Land_Wall_Tin_4"] select (_case == "through"), _base, [], 0, "CAN_COLLIDE"];
 		_wall setDir 0;
 		_wall setPosATL _base;
 		_all pushBack _wall;
@@ -170,6 +174,11 @@ isNil {
 				// Atomic with the other decisions, so no voluntary look can come first.
 				[[_u, "bcombat_fnc_task_fire", bcombat_task_prio_return_fire, [_e, 1]] call bcombat_fnc_task_set, "return fire starts"] call BCT_assertTrue;
 			};
+			case (_case in ["struck", "through"]): {
+				// In his lull, as after a shot of his own, so no voluntary look can come first. Then one round.
+				_u setVariable ["bcombat_fire_time", time];
+				_u forceWeaponFire [currentMuzzle _u, currentWeaponMode _u];
+			};
 			case (_case == "animLock"): {
 				[_leans, [], "a mission animation lock withholds leans"] call BCT_assertEqual;
 				private _result = [_u, _e, true] call bcombat_fnc_initiative_try;
@@ -225,8 +234,17 @@ private _leaned = [{
 {
 	_x params ["_u", "", "", "_case"];
 	private _entry = ((_u getVariable ["bcombat_owner_log", []]) select { (_x select 1) == "lean" && { (_x select 2) == "entered" } }) param [0, []];
-	[_entry param [3, ""], ["initiative", "fire"] select (_case in _reactive), format ["%1 lean comes from its own decision %2", _case, _entry]] call BCT_assertEqual;
+	private _trigger = switch (true) do { case (_case in _reactive): { "fire" }; case (_case == "struck"): { "struck" }; default { "initiative" }; };
+	[_entry param [3, ""], _trigger, format ["%1 lean comes from its own decision %2", _case, _entry]] call BCT_assertEqual;
 } forEach _leaners;
+if (_hc == 0) then {
+	private _struck = ((_lanes select { (_x select 3) == "struck" }) select 0) select 0;
+	private _look = ((_struck getVariable ["bcombat_owner_log", []]) select { (_x select 1) == "look" }) param [0, []];
+	[[_look param [2, ""], _look param [3, ""], _look param [4, ""]], ["considered", "struck", "LeanR"],
+		format ["his round stopped by his cover brings the look at once %1", _look]] call BCT_assertEqual;
+	private _through = ((_lanes select { (_x select 3) == "through" }) select 0) select 0;
+	[[{ (_through getVariable ["bcombat_lean_through", -1]) >= 0 }, 3, 0.1] call BCT_waitUntil, "his watched round passes through the tin wall"] call BCT_assertTrue;
+};
 [_leaned, format ["fast lean reached %1", _leaners apply { [_x select 3, animationState (_x select 0)] }]] call BCT_assertTrue;
 {
 	_x params ["_u", "", "", "_case"];
@@ -359,6 +377,10 @@ sleep 0.1;
 	_x params ["_u", "", "", "_case"];
 	[_u getVariable ["BCT_adjusted", false], false, format ["%1 never leans", _case]] call BCT_assertEqual;
 } forEach (_lanes select { (_x select 3) in _never });
+{
+	_x params ["_u", "", "", "_case"];
+	[(_u getVariable ["bcombat_owner_log", []]) select { (_x select 1) == "look" }, [], format ["%1 considers no look of a round he fired through", _case]] call BCT_assertEqual;
+} forEach (_lanes select { (_x select 3) == "through" });
 [_all] call BCT_cleanup;
 bcombat_degradation_distance = _saved select 0;
 bcombat_allow_initiative = _saved select 1;

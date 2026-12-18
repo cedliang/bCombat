@@ -550,7 +550,8 @@ bcombat_fnc_task_fire_raise = {
 	params ["_unit", "_state", "_stance", "_nextStance"];
 	// A lean keeps the stance and its weak request; the pose itself is the peek (lib/lean.sqf).
 	if ([_nextStance] call bcombat_fnc_lean_is_pose) exitWith {
-		if !([_unit, _nextStance, ["fire", "initiative"] select ("opening" in _state)] call bcombat_fnc_lean_enter) exitWith { false };
+		private _trigger = if ("opening" in _state) then { (_state get "opening") param [3, "initiative"] } else { "fire" };
+		if !([_unit, _nextStance, _trigger] call bcombat_fnc_lean_enter) exitWith { false };
 		_state set ["peekBaseStance", _stance];
 		_unit setVariable ["bcombat_peek_stance", _nextStance];
 		true

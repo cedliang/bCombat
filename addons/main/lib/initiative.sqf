@@ -158,7 +158,7 @@ bcombat_fnc_initiative_edge = {
 // An obstructed view isn't an attempt. Back off only after the owner
 // actually admitted a task. Never repeat a look on the same old sight.
 bcombat_fnc_initiative_opening = {
-	params ["_unit", "_target", "_raw", "_point", "_level", "_bold", "_fails"];
+	params ["_unit", "_target", "_raw", "_point", "_level", "_bold", "_fails", ["_trigger", "initiative"]];
 	if !([_unit, _target] call bcombat_fnc_may_raise_in_cover) exitWith { "" };
 	if !([_unit, bcombat_task_prio_initiative, "fire"] call bcombat_fnc_owner_may_act) exitWith { "" };
 	// A lean still being restored keeps the body (lib/lean.sqf).
@@ -186,20 +186,22 @@ bcombat_fnc_initiative_opening = {
 		if !([_unit, "bcombat_fnc_task_peek", bcombat_task_prio_initiative, [_pos, _target, "Middle", _point, [], false, _edge]] call bcombat_fnc_task_set) exitWith { "" };
 		// Keep the original reservation. The task owns only the extra footprint.
 		[_unit, _pos, 6, true] call bcombat_fnc_cover_blacklist_add;
-		[_unit, "edge", "requested", "none", "blocked view", "initiative"] call bcombat_fnc_owner_log;
+		[_unit, "edge", "requested", "none", "blocked view", _trigger] call bcombat_fnc_owner_log;
 		_unit setVariable ["bcombat_initiative", [time, _fails + 1, "shift"]];
 		"shift"
 	};
 	if !(_winner in ["Middle", "Up"] || { [_winner] call bcombat_fnc_lean_is_pose }) exitWith { "" };
-	private _plan = [_winner, _stance, _point];
+	private _plan = [_winner, _stance, _point, _trigger];
 	if !([_unit, "bcombat_fnc_task_fire", bcombat_task_prio_initiative, [_target, 1, _plan]] call bcombat_fnc_task_set) exitWith { "" };
 	_unit setVariable ["bcombat_initiative", [time, _fails + 1, "fire"]];
 	"fire"
 };
 
+// _struck: the holder's own round has just stopped in his cover (bcombat_fnc_lean_struck). That is something to
+// react to, so no lull is awaited, but only the look over or round his cover is considered.
 bcombat_fnc_initiative_try = {
 	if (canSuspend && { _this param [2, false] }) exitWith { [bcombat_fnc_initiative_try, _this] call CBA_fnc_directCall };
-	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]], ["_holdingCover", false, [false]]];
+	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]], ["_holdingCover", false, [false]], ["_struck", false, [false]]];
 
 	if (!bcombat_allow_initiative || { !([_unit] call bcombat_fnc_is_ai_unit) }) exitWith { "" };
 
@@ -241,7 +243,7 @@ bcombat_fnc_initiative_try = {
 		_fails = 0;
 	};
 	private _lull = [_unit] call bcombat_fnc_initiative_lull;
-	if (time - _lastActivity < _lull || { time - _lastTry < _lull * (1 + (_fails min 2)) }) exitWith { "" };
+	if (!_struck && { time - _lastActivity < _lull || { time - _lastTry < _lull * (1 + (_fails min 2)) } }) exitWith { "" };
 
 	private _raw = [];
 	private _target = [_unit, _enemy, _raw] call bcombat_fnc_initiative_target;
@@ -258,8 +260,9 @@ bcombat_fnc_initiative_try = {
 		private _height = (bcombat_stance_heights get ([_unit] call bcombat_fnc_stance_get)) select 0;
 		!([_unit, _threatASL, _height, _target, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear)
 	}) exitWith {
-		[_unit, _target, _raw, _threatASL, _level, _bold, _fails] call bcombat_fnc_initiative_opening
+		[_unit, _target, _raw, _threatASL, _level, _bold, _fails, ["initiative", "struck"] select _struck] call bcombat_fnc_initiative_opening
 	};
+	if (_struck) exitWith { "" };
 
 	_state = [time, _fails + 1, ""];
 	_unit setVariable ["bcombat_initiative", _state];

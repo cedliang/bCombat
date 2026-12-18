@@ -16,9 +16,12 @@
 // - The exit transition keeps little of the entry's root motion. Every restore leaves the soldier 0.17 m to
 //   the right (right lean) or 0.22 m to the left (left lean) of where he leaned from, so leans per hold are
 //   capped. PlayerCrouch issued before the entry transition has started is a no-op and the lean still plays.
-// - The engine fires from the lean only at a contact it is still tracking. When the soldier's own last sighting
-//   is about ten seconds old, a clear eye line from the lean does not renew it within the fire task's contact
-//   delay: he leans out and never fires. A current sighting fires within about half a second.
+// - The engine fires from the lean only at a contact it is still tracking. When a wall cuts the view, the
+//   soldier's own last sighting stays current for six to seven seconds, then freezes. A lean in that time fires
+//   within about half a second and hits within about one. Once the sighting is 1.5 s old or more, the lean's first
+//   rounds miss and a clear eye line does not renew it for about fifteen seconds.
+// - In that same time the engine often keeps firing at the contact: 11 to 20 rounds into the wall, each stopping
+//   about a metre from the muzzle. Those shots restart the initiative lull, which then outlasts the sighting.
 // - playMoveNow and playActionNow are scripted commands: a disableAI "ANIM" lock does not stop them (nine of nine
 //   locked soldiers entered the transition). Every lean command checks the lock itself (bcombat_fnc_lean_permitted).
 // - A restore leaves the adjusted states within about 0.6 s (the exit transition). Until the animation shows it,
@@ -254,4 +257,66 @@ bcombat_fnc_lean_guard = {
 		&& { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_fire" }
 		&& { [_unit] call bcombat_fnc_in_scope }) exitWith {};
 	[_unit, ["orphan", "disabled"] select !bcombat_allow_lean] call bcombat_fnc_lean_exit;
+};
+
+// --- A round stopped by his own cover ---
+// A holder in the neutral kneel sees his own round strike his cover a metre or two from his muzzle. That is his own
+// evidence that the cover blocks his firing lane. When a wall cuts a view the engine keeps firing at the contact
+// for several seconds, all into the wall, and the lull after those shots then outlasts the sighting. The voluntary
+// look's comparison therefore runs at once, while the sighting is still current (bcombat_fnc_initiative_try with
+// its struck flag). A round that passes through the obstacle is fire through it, not an obstruction: the engine
+// raises the projectile's Penetrated after its HitPart in the same frame, so the decision waits one frame.
+
+// How far (m) from the muzzle a strike counts as the soldier's own cover.
+bcombat_lean_struck_range = 3;
+
+// FiredMan, local AI only. Watches the round of a soldier who could take the look: the switch, his own cover STOP,
+// the neutral kneel, no task of his own and no lean in progress. At most one decision per maintenance clock.
+bcombat_fnc_lean_watch_shot = {
+	params ["_unit", "_weapon", "_bullet"];
+	if (isNull _bullet || { !local _unit } || { !local _bullet } || { _weapon != primaryWeapon _unit }
+		|| { time - (_unit getVariable ["bcombat_lean_struck", -1e6]) < bcombat_features_clock }
+		|| { animationState _unit != bcombat_lean_base_anim }
+		|| { (_unit getVariable ["bcombat_lean", []]) isNotEqualTo [] }
+		|| { [_unit] call bcombat_fnc_has_task }
+		|| { !([_unit] call bcombat_fnc_lean_permitted) }
+		|| { !([_unit, "move"] call bcombat_fnc_owner_holds) }) exitWith {};
+	_bullet setVariable ["bcombat_lean_shot", [_unit, getPosASL _bullet]];
+	_bullet addEventHandler ["HitPart", { _this call bcombat_fnc_lean_shot_hit }];
+	_bullet addEventHandler ["Penetrated", { _this call bcombat_fnc_lean_shot_through }];
+};
+
+// Projectile HitPart. Only the round's first strike counts.
+bcombat_fnc_lean_shot_hit = {
+	params ["_bullet", "_hit", "", "_pos"];
+	(_bullet getVariable ["bcombat_lean_shot", []]) params [["_unit", objNull], ["_from", []]];
+	if (isNull _unit || { _bullet getVariable ["bcombat_lean_hit", false] }) exitWith {};
+	_bullet setVariable ["bcombat_lean_hit", true];
+	if (isNull _hit || { _hit isKindOf "CAManBase" } || { _from distance2D _pos > bcombat_lean_struck_range }) exitWith {};
+	[{ _this call bcombat_fnc_lean_struck }, [_unit, diag_frameNo]] call CBA_fnc_execNextFrame;
+};
+
+// Projectile Penetrated: the round went through whatever it struck near the muzzle.
+bcombat_fnc_lean_shot_through = {
+	params ["_bullet", "", "", "_entry"];
+	(_bullet getVariable ["bcombat_lean_shot", []]) params [["_unit", objNull], ["_from", []]];
+	if (isNull _unit || { _from distance2D _entry > bcombat_lean_struck_range }) exitWith {};
+	_unit setVariable ["bcombat_lean_through", diag_frameNo];
+};
+
+// The frame after a near strike that did not pass through. The look itself rechecks every permission.
+bcombat_fnc_lean_struck = {
+	params ["_unit", "_frame"];
+	if (isNull _unit || { !alive _unit } || { !local _unit } || { (_unit getVariable ["bcombat_lean_through", -1]) >= _frame }
+		|| { time - (_unit getVariable ["bcombat_lean_struck", -1e6]) < bcombat_features_clock }) exitWith {};
+	_unit setVariable ["bcombat_lean_struck", time];
+	private _holding = [_unit, "move"] call bcombat_fnc_owner_holds;
+	private _choice = [_unit, _unit findNearestEnemy _unit, _holding, true] call bcombat_fnc_initiative_try;
+	// The outcome names the pose a look took, "edge" for the walk to the end of the cover, or "none".
+	private _outcome = switch (_choice) do {
+		case "fire": { ((_unit getVariable ["bcombat_fire_state", createHashMap]) getOrDefault ["opening", []]) param [0, "fire"] };
+		case "shift": { "edge" };
+		default { "none" };
+	};
+	[_unit, "look", "considered", _outcome, "round stopped by own cover", "struck"] call bcombat_fnc_owner_log;
 };
