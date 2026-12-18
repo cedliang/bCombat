@@ -207,17 +207,26 @@ if (_transferTo > 0) then {
 	BCT_openingTransfer = nil;
 	deleteVehicle _e;
 	[_grp setGroupOwner 2,"return group after withdrawal"] call BCT_assertTrue;
-	[[{ local _u && { _u getVariable ["bcombat_init_done",false] } },15] call BCT_waitUntil,"group returned to server"] call BCT_assertTrue;
+	[[{ local _u && { _u getVariable ["bcombat_init_done",false] } },15] call BCT_waitUntil,"unit returned to server"] call BCT_assertTrue;
 	[isNil { _u getVariable "bcombat_peek_stance" } && { _u checkAIFeature "AUTOTARGET" }
 		&& { getForcedSpeed _u != 0 },"no leftover peek or task locks on return"] call BCT_assertTrue;
 	diag_log format ["[opening transfer] returned %1",[unitPos _u,currentCommand _u,_u getVariable ["bcombat_stance",""]]];
 	[isNil { _u getVariable "bcombat_peek_restore" },"no outstanding stance restoration after transfer"] call BCT_assertTrue;
 	[[{ toUpper unitPos _u != "UP" },2] call BCT_waitUntil,"release the firing stance on return"] call BCT_assertTrue;
 	diag_log format ["[opening transfer] settled %1",[unitPos _u,currentCommand _u,stance _u]];
-	private _goal = _base vectorAdd [0,-24,0];
-	_u doMove _goal;
-	[[{ _u distance2D _goal < 17 },12] call BCT_waitUntil,"returning owner can leave the position"] call BCT_assertTrue;
-	diag_log format ["[opening transfer] after Move %1",[unitPos _u,currentCommand _u,stance _u]];
+	// The server can already own the man while his group is still
+	// remote. In that interval doMove can show MOVE for one frame and
+	// then vanish. Test one order from the returning owner of both.
+	private _readyToOrder = [{ local _u && { group _u == _grp } && { local _grp } }, 8, 0.02] call BCT_waitUntil;
+	[_readyToOrder,"unit and group should both return before the new order"] call BCT_assertTrue;
+	if (_readyToOrder) then {
+		private _goal = _base vectorAdd [0,-24,0];
+		_u doMove _goal;
+		private _moved = [{ _u distance2D _goal < 17 },12] call BCT_waitUntil;
+		[_moved,format ["returning owner can leave the position (local %1/%2, command %3, plan %4, remaining %5)",
+			local _u,local _grp,currentCommand _u,expectedDestination _u,_u distance2D _goal]] call BCT_assertTrue;
+		diag_log format ["[opening transfer] after Move %1",[unitPos _u,currentCommand _u,stance _u]];
+	};
 } else {
 	private _order = _base vectorAdd [0,-24,0];
 	_u doMove _order;
