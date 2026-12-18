@@ -22,12 +22,10 @@ private _savedDetail = bcombat_degradation_distance;
 private _savedDanger = bcombat_danger_max_distance;
 private _savedSides = +bcombat_allowed_sides;
 private _savedSmoke = bcombat_allow_smoke_grenades;
-private _savedDebug = bcombat_debug_enable;
 bcombat_degradation_distance = -1;
 bcombat_danger_max_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_smoke_grenades = false;
-bcombat_debug_enable = true;
 
 // [name, window, trials, ...]
 private _scenarios = [
@@ -474,10 +472,8 @@ BCB_ffcJoint = {
 				private _ap = getPosATL _actor;
 				private _ep = getPosATL _enemy;
 				private _pp = (_kn param [3, [0, 0, 0]]);
-				private _dec = _actor getVariable ["bcombat_hold_decision", []];
-				private _win = if (count _dec >= 2) then { _dec select 1 } else { "-" };
 				diag_log format [
-					"[BCOMBAT_FFC_TRACE] t=%1 lane=%2 role=%3 ux=%4 uy=%5 st=%6 pk=%7 sup=%8 sc=%9 jt=%10 bl=%11 sh=%12 ex=%13 ey=%14 px=%15 py=%16 hd=%17 ak=%18 wn=%19",
+					"[BCOMBAT_FFC_TRACE] t=%1 lane=%2 role=%3 ux=%4 uy=%5 st=%6 pk=%7 sup=%8 sc=%9 jt=%10 bl=%11 sh=%12 ex=%13 ey=%14 px=%15 py=%16 hd=%17 ak=%18",
 					_t toFixed 2, _id, _role,
 					((_ap select 0) - (_base select 0)) toFixed 2, ((_ap select 1) - (_base select 1)) toFixed 2,
 					_stNow, [_pkNow, "-"] select (_pkNow == ""),
@@ -486,27 +482,11 @@ BCB_ffcJoint = {
 					_stats getOrDefault ["shots", 0],
 					((_ep select 0) - (_base select 0)) toFixed 1, ((_ep select 1) - (_base select 1)) toFixed 1,
 					((_pp select 0) - (_base select 0)) toFixed 1, ((_pp select 1) - (_base select 1)) toFixed 1,
-					[0, 1] select _holding, [0, 1] select _inAtk, _win
+					[0, 1] select _holding, [0, 1] select _inAtk
 				];
 			};
 		} forEach _lanes;
 		sleep 0.1;
-	};
-
-	// Optional probe cost check on builds that expose cover_hold_situation.
-	private _probeMs = "na";
-	if (!isNil "bcombat_fnc_cover_hold_situation" && { _lanes isNotEqualTo [] }) then {
-		(_lanes select 0) params ["", "", "", "_pa", "", "_pe"];
-		private _elapsedMs = 0;
-		isNil {
-			private _ps = diag_tickTime;
-			for "_k" from 1 to 10 do {
-				private _s = [_pa, _pe] call bcombat_fnc_cover_hold_situation;
-				[_pa, _s] call bcombat_fnc_cover_hold_choice;
-			};
-			_elapsedMs = ((diag_tickTime - _ps) * 1000) / 10;
-		};
-		_probeMs = _elapsedMs toFixed 3;
 	};
 
 	{
@@ -550,8 +530,7 @@ BCB_ffcJoint = {
 			["firstReacq", _firstReacq],
 			["reacqCount", _stats getOrDefault ["reacqCount", 0]],
 			["orderProgress", _prog],
-			["adjustedEnd", _adj],
-			["probeMs", _probeMs]
+			["adjustedEnd", _adj]
 		];
 		[_name, _id, _pairs] call BCB_emit;
 	} forEach _lanes;
@@ -566,5 +545,4 @@ bcombat_degradation_distance = _savedDetail;
 bcombat_danger_max_distance = _savedDanger;
 bcombat_allowed_sides = _savedSides;
 bcombat_allow_smoke_grenades = _savedSmoke;
-bcombat_debug_enable = _savedDebug;
 bcombat_player_positions_until = -1;

@@ -84,18 +84,20 @@ BCB_openingBody = {
 			if (_weapon != primaryWeapon _u || { isNull _e }) exitWith {};
 			private _body = [_u,_e,_wall] call BCB_openingBody;
 			_s set ["shots",1 + (_s getOrDefault ["shots",0])];
-			_bullet setVariable ["BCB_openingIssue",[_u,_body,time - _zero,[_u] call bcombat_fnc_cover_owns_stop,currentCommand _u]];
+			_bullet setVariable ["BCB_openingIssue",[_u,_body,time - _zero,[_u] call bcombat_fnc_cover_owns_stop,currentCommand _u,
+				"reopenedAt" in _s]];
 			diag_log format ["[opening shot] %1",[_name,_id,time - _zero,_body]];
 		}];
 		_e addEventHandler ["HitPart",{
 			(_this select 0) params ["","_from","_bullet"];
-			(_bullet getVariable ["BCB_openingIssue",[objNull]]) params ["_u","_body","_t","_stop","_cmd"];
+			(_bullet getVariable ["BCB_openingIssue",[objNull]]) params ["_u","_body","_t","_stop","_cmd","_reopened"];
 			if (isNull _u || { _u != _from }) exitWith {};
 			_bullet setVariable ["BCB_openingIssue",nil];
 			(_u getVariable "BCB_opening") params ["","","_s","","_name","_id"];
 			{
 				if (_x != "") then { _s set [_x,1 + (_s getOrDefault [_x,0])]; };
 			} forEach ["links",["","fullLinks"] select (_body == 3),["","protectedLinks"] select (_body >= 2),
+				["","recoveredLinks"] select (_reopened && _stop && _body >= 2),
 				["","earlyLinks"] select (_body >= 2 && _t < 11),["","heldLinks"] select _stop,["","attackLinks"] select (_cmd == "ATTACK")];
 			if !("firstLink" in _s) then { _s set ["firstLink",_t]; };
 			diag_log format ["[opening link] %1",[_name,_id,_t,_body]];
@@ -149,6 +151,7 @@ BCB_openingBody = {
 			if (_name == "opening_recovery" && { _t >= ([12,15] select (_role == "late")) }
 				&& { _role != "lost" && { !isNull (_s get "shutter") } }) then {
 				deleteVehicle (_s get "shutter");
+				_s set ["reopenedAt",_t];
 			};
 			if (!isNull _e && { _t >= _end }) then {
 				deleteVehicle _e;
@@ -243,7 +246,7 @@ BCB_openingBody = {
 		private _pairs = [["role",_role],["samples",_n],["progress",(_s get "gap") - (_u distance2D ((_x select 2) vectorAdd [0,-26,0]))],
 			["claimed",[0,1] select ([_u,"move"] call bcombat_fnc_owner_holds)],["stopEnd",[0,1] select (currentCommand _u == "STOP")],["leak",[0,1] select (!isNil { _u getVariable "bcombat_peek_stance" })]];
 		{ _pairs pushBack [_x,_s getOrDefault [_x,"na"]]; } forEach ["arrive","offer","riseDelay","sight","firstLink","obey"];
-		{ _pairs pushBack [_x,_s getOrDefault [_x,0]]; } forEach ["switches","entries","shots","links","fullLinks","protectedLinks","earlyLinks","heldLinks","attackLinks"];
+		{ _pairs pushBack [_x,_s getOrDefault [_x,0]]; } forEach ["switches","entries","shots","links","fullLinks","protectedLinks","recoveredLinks","earlyLinks","heldLinks","attackLinks"];
 		{ _pairs pushBack [_x,(_s getOrDefault [_x,0]) / (_n max 1)]; } forEach ["joint","usable","full","open","stillOpen","exposed","blind","attack","attackHold","drift","standing","looking","attackLook","direct"];
 		[_name,_forEachIndex,_pairs] call BCB_emit;
 		diag_log format ["[opening journal] %1",[_name,_forEachIndex,[_u] call BCT_ownerEntries]];

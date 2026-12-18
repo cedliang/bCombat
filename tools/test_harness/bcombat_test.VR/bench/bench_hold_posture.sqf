@@ -126,7 +126,9 @@ private _scenarios = [
 		_grp setBehaviour "COMBAT";
 		_grp setCombatMode (["YELLOW", "RED"] select (_role == "attack"));
 		_grp enableAttack (_role == "attack");
-		// Hold fire until the fight starts at 0 s.
+		// During setup even a silent soldier can move off the slot. Keep
+		// the exposed starting position until the common approach order.
+		_unit disableAI "PATH";
 		_unit setUnitCombatMode "BLUE";
 		_all append [_leader, _unit, _grp];
 		{ [_x, _id] call BCB_watchTrialUnit; } forEach [_unit, _leader, _enemy];
@@ -206,6 +208,7 @@ private _scenarios = [
 			if (!("hit" in _stats)) then {
 				_stats set ["hit", true];
 				isNil {
+					_unit enableAI "PATH";
 					_unit setUnitCombatMode (["YELLOW", "RED"] select (_role == "attack"));
 					(group _enemy) setCombatMode "YELLOW";
 					_enemy setUnitCombatMode "YELLOW";
