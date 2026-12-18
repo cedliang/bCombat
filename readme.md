@@ -43,6 +43,7 @@ Open **Addon Options → bCombat** for feature switches. **bCombat Advanced** ho
 | Keep cover decisions but use ordinary Arma movement for the whole trip | Turn off **Direct Cover Hops** under **Cover & Stance**. |
 | Keep patrols from leaving a scripted scene to check a sound | Turn off **Investigate Heard Gunfire** under **Awareness & Hearing**. Hearing stays on. For lost visual contacts, review **Pursue Hidden Targets (AI Squads)** separately. |
 | Try cover on sight before anyone shoots | Enable **Experimental: Contact Cover** under **Cover & Stance**. Leave **Reactive Cover Under Fire** on and **Cover Eligible Units** set to **All units**. This can slow an advance. |
+| Let riflemen lean round the end of a wall to fire | Enable **Experimental: Native Lean** under **Cover & Stance**. It helps only a kneeling soldier holding cover within about half a metre of the end, and each lean leaves them about 0.2 m closer to it. |
 
 A soldier who reaches cover can now hold it up to 80 m from the squadmate they will rejoin. This also applies to player-led squads. They can still leave earlier when the leader moves on, the threat passes or a new order arrives. The cover search radius is unchanged.
 

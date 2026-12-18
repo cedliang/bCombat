@@ -178,6 +178,13 @@ and rising to look over the obstacle. A blocked view alone leaves the
 soldier ready to take a later opportunity. A remembered position can be
 wrong. Looking there does not guarantee a sighting or a shot.
 
+With Experimental: Native Lean, a kneeling rifleman holding cover just
+inside the end of a wall can use Arma's own lean to fire round it at an
+enemy they are still tracking. The lean is used only when most of the
+torso stays behind the cover. Each lean leaves the soldier about 0.2 m
+closer to the end, so they lean at most twice from one spot. An order,
+heavy fire or the need to move ends the lean at once.
+
 Pursue Hidden Targets lets a soldier in an AI-led squad advance once per
 sighting to the place they last saw an assigned enemy. They must have seen
 the enemy within 12 seconds and gone three seconds without firing. If the

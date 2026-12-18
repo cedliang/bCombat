@@ -33,6 +33,10 @@
 // force bcombat_cover_mode = 1;
 // force bcombat_allow_contact_cover = true;
 
+// Let a kneeling rifleman holding cover just inside the end of a wall lean
+// round it to fire. Experimental.
+// force bcombat_allow_lean = true;
+
 // Smoke is independent of reactive cover. Disable it separately for a
 // mission where you want to keep sight lines clear.
 // force bcombat_allow_smoke_grenades = false;

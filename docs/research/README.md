@@ -40,6 +40,7 @@ The initial v1.25 series is complete. Each report opens with its findings and li
 | [Leaving cover](cover_departures.md) · [Posture at release](probes/cover_departures/exit/README.md) | Which decisions cost a useful position in larger fights? | v1.27.1 `3eaebab` | Complete |
 | [Recognising a productive position](position_value.md) | Which evidence can a soldier use before choosing to move? | v1.27.1 `3eaebab` | Complete |
 | [Native group turns](probes/group_turn/README.md) | Can replaying a point change the next group order without combat? | Native · v1.27.1 harness | Complete |
+| [Native lateral adjustment](native_lateral_adjustment.md) | Can a kneeling soldier use the game's own lean round the end of cover, and undo it? | Engine 2.22, `6123611` and `1f86e8e` · [replay](probes/native_lateral_adjustment/README.md) | Complete · [prototype](../plans/native_lateral_adjustment.md) |
 
 These studies use different gameplay baselines. Keep the original engine replays pinned. Record the report and probe revision separately from the build being observed.
 
