@@ -311,6 +311,8 @@ bcombat_fnc_task_set = {
 	if (_task == "bcombat_fnc_task_peek") then {
 		_args = +_args;
 		_args set [4, [_unit] call bcombat_fnc_order_snapshot];
+		// Attach the live hold after copying the task arguments.
+		if (count _args > 6) then { (_args select 6) set ["hold", [_unit] call bcombat_fnc_cover_hold]; };
 	};
 
 	if (_task == "bcombat_fnc_task_move_to_cover") then {
@@ -2551,8 +2553,61 @@ bcombat_fnc_task_peek_stop_walk = {
 	true
 };
 
+// A held walk uses the peek task's admission, clock and cleanup. It
+// cannot borrow the free walk's doMove or its follow, watch and fire exits.
+bcombat_fnc_task_edge_check = {
+	params ["_unit", "_args", "_launch"];
+	_args params ["_pos", "_enemy", "", "_point", "_order", "", "_edge"];
+	private _hold = _edge get "hold";
+	if (!([_unit, _order, true] call bcombat_fnc_order_intact)
+		|| { (group _unit call bcombat_fnc_group_get_waypoint) isNotEqualTo (_edge get "waypoint") }) exitWith { "order changed" };
+	if !([_unit, _enemy, !_launch] call bcombat_fnc_may_raise_in_cover) exitWith { "opening permission lost" };
+	if !([_unit, _enemy, _hold] call bcombat_fnc_edge_permitted) exitWith { "movement permission lost" };
+	if ((_unit getVariable ["bcombat_suppression_time", -1e6]) != (_edge get "incoming")
+		|| { (_unit getVariable ["bcombat_suppression_level", 0]) > 25 }) exitWith { "renewed pressure" };
+	private _raw = [];
+	if (([_unit, _unit findNearestEnemy _unit, _raw] call bcombat_fnc_initiative_target) != _enemy) exitWith { "focus changed" };
+	([_unit, [_raw, time] call bcombat_fnc_knowledge_from_raw] call bcombat_fnc_anchor_from_knowledge) params ["_valid", "_now"];
+	if (!_valid || { _now distance2D _point > 2 } || { ([_unit, _raw] call bcombat_fnc_opening_age) < 0 }) exitWith { "lost estimate" };
+	private _spots = [group _unit] call bcombat_fnc_cover_blacklist_purge;
+	private _asl = AGLToASL _pos;
+	if (_spots findIf { _x select 2 == _unit && { (_x select 0) distance _asl < 0.1 } } < 0) exitWith { "reservation lost" };
+	if (_launch) exitWith {
+		if (time - ([_unit] call bcombat_fnc_initiative_last_activity) < ([_unit] call bcombat_fnc_initiative_lull)
+			|| { !([_unit] call bcombat_fnc_is_in_detail_range) }) exitWith { "lull ended" };
+		if ([_unit, _now, (bcombat_stance_heights get "Middle") select 0, _enemy, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear) exitWith { "lane opened" };
+		([_unit, _enemy, _raw, _now, "Middle"] call bcombat_fnc_cover_rises) params ["_view", "_age", "_rises"];
+		private _bold = [_unit] call bcombat_fnc_initiative_disposition;
+		private _level = _unit getVariable ["bcombat_suppression_level", 0];
+		if (([_view, _level, _bold, _age, _rises, true] call bcombat_fnc_opening_choice) select 0 != "edge") exitWith { "choice changed" };
+		private _offer = [_unit, _enemy, _now, _hold] call bcombat_fnc_initiative_edge;
+		if (_offer isEqualTo [] || { _pos distance (_offer select 0) >= 0.1 }) exitWith { "opening changed" };
+		""
+	};
+	(expectedDestination _unit) params ["_plan", "_mode"];
+	if (_mode != "LEADER PLANNED" || { _plan distance2D _pos >= 0.1 }) exitWith { "plan replaced" };
+	if (moveToFailed _unit) exitWith { "walk failed" };
+	if (moveToCompleted _unit) exitWith { "walk complete" };
+	private _start = _edge get "start";
+	if (_unit distance2D _pos > (_start distance2D _pos) + 0.2 || { _unit distance2D _start > 2 }) exitWith { "off course" };
+	if ([_asl, _unit] call bcombat_fnc_cover_is_occupied
+		|| { _spots findIf { _x select 2 != _unit && { (_x select 0) distanceSqr _asl < 3 } } >= 0 }) exitWith { "occupied" };
+	if (time >= (_edge get "until")) exitWith { "walk timed out" };
+	if (([_unit, "VIEW", _enemy] checkVisibility [eyePos _unit, _now]) > bcombat_visibility_threshold) exitWith { "view restored" };
+	""
+};
+
 bcombat_fnc_task_peek_cleanup = {
-	params ["_unit", ["_task", []], ["_preempted", false]];
+	params ["_unit", ["_task", []], ["_preempted", false], ["_reason", "interrupted"]];
+	private _args = _task param [3, []];
+	if (count _args > 6) exitWith {
+		_args params ["_pos", "", "", "", "_order", "", "_edge"];
+		private _issued = "until" in _edge;
+		private _stop = _issued && { [_unit, _pos, _edge get "hold", _order] call bcombat_fnc_owner_edge_stop };
+		[_unit, AGLToASL _pos] call bcombat_fnc_cover_blacklist_release;
+		[_unit, "edge", ["declined", "ended"] select _issued, ["none", "doStop"] select _stop,
+			_edge getOrDefault ["reason", _reason], "initiative"] call bcombat_fnc_owner_log;
+	};
 
 	// The task's own destination, so a peek preempted before its script ran still releases its reservation.
 	private _pos = (_task param [3, []]) param [0, []];
@@ -2592,6 +2647,34 @@ bcombat_fnc_task_peek = {
 	private _handle = _thisScript;
 	private _current = {
 		((_unit getVariable ["bcombat_task", []]) param [0, scriptNull]) isEqualTo _handle
+	};
+
+	if (count _args > 6) exitWith {
+		private _edge = _args select 6;
+		private _check = {
+			if (!call _current) exitWith { true };
+			private _launch = !("until" in _edge);
+			private _reason = [_unit, _args, _launch] call bcombat_fnc_task_edge_check;
+			if (_reason != "") exitWith {
+				_edge set ["reason", _reason];
+				[_unit, _handle] call bcombat_fnc_task_self_clear;
+				true
+			};
+			if (_launch) then {
+				_edge set ["until", time + 4];
+				[_unit, _pos] call bcombat_fnc_owner_edge_move;
+			};
+			false
+		};
+		private _done = false;
+		isNil { _done = call _check; };
+		if (!_done) then {
+			waitUntil {
+				sleep 0.1;
+				isNil { _done = call _check; };
+				_done
+			};
+		};
 	};
 
 	// A reservation precedes the scheduled script. It gives no right to

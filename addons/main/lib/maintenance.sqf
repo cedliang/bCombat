@@ -227,7 +227,8 @@ bcombat_fnc_maintenance_tick = {
 				// refresh can take over the task between scheduled statements.
 				isNil {
 					private _fire = _unit getVariable "bcombat_fire_state";
-					if (!([_unit] call bcombat_fnc_has_task) || { !isNil "_fire" && { "opening" in _fire } }) then {
+					if (!([_unit] call bcombat_fnc_has_task) || { !isNil "_fire" && { "opening" in _fire } }
+						|| { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_peek" }) then {
 						[_unit] call bcombat_fnc_task_rejoin;
 						_releasedNow = !([_unit, "move"] call bcombat_fnc_owner_holds);
 					};

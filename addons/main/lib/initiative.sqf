@@ -136,6 +136,25 @@ bcombat_fnc_initiative_can_handback = {
 		&& { !(((_grp call bcombat_fnc_group_get_waypoint) select 2) in ["HOLD", "GUARD", "SENTRY"]) }
 };
 
+// Only consider movement where it could win. The walk costs at least
+// as much as even a fully exposed rise. No current eye line, no useful
+// ordinary rise and a live, unspent hold are necessary for this search.
+bcombat_fnc_initiative_edge = {
+	params ["_unit", "_target", "_point", "_hold"];
+	if ([_unit, "edge", false] call bcombat_fnc_cover_field
+		|| { !([_unit, _target, _hold] call bcombat_fnc_edge_permitted) }
+		|| { [_unit] call bcombat_fnc_cover_stop_pending }
+		|| { time + 4 >= (_hold select 4) }
+		|| { (expectedDestination _unit) select 1 != "DoNotPlan" }
+		|| { animationState _unit != "amovpknlmstpsraswrfldnon" }
+		|| { _unit distance2D _point < bcombat_halt_min_distance }) exitWith { [] };
+	private _spot = [_unit, _point, _target, 1.8, true] call bcombat_fnc_cover_find_peek_pos;
+	if (_spot isEqualTo []) exitWith { [] };
+	private _area = [_unit, "hold"] call bcombat_fnc_leash_area;
+	if (_area isEqualTo [] || { !(_unit inArea _area) } || { !((_spot select 0) inArea _area) }) exitWith { [] };
+	_spot
+};
+
 // An obstructed view isn't an attempt. Back off only after the owner
 // actually admitted a task. Never repeat a look on the same old sight.
 bcombat_fnc_initiative_opening = {
@@ -146,10 +165,29 @@ bcombat_fnc_initiative_opening = {
 	private _looks = [_unit, "looks", []] call bcombat_fnc_cover_field;
 	if (_stance == "Up" || { _looks findIf { _x select 0 == _target && { (_raw select 2) <= (_x select 1) } } >= 0 }) exitWith { "" };
 	([_unit, _target, _raw, _point, _stance] call bcombat_fnc_cover_rises) params ["_view", "_age", "_rises", "_probes"];
-	([_view, _level, _bold, _age, _rises] call bcombat_fnc_opening_choice) params ["_winner", "_options"];
-	[{ format ["opening unit=%1 cmd=%2 focus=%3 assigned=%4 threat=%5 age=%6 view=%7 probes=%8 level=%9 screen=%10 scores=%11 choice=%12",
+	private _hold = [_unit] call bcombat_fnc_cover_hold;
+	private _spot = [];
+	if (!_view && { _rises isEqualTo [] } && { _stance == "Middle" } && { _age >= 0 }
+		&& { ([_view, _level, _bold, _age, [], true] call bcombat_fnc_opening_choice) select 0 == "edge" }) then {
+		_spot = [_unit, _target, _point, _hold] call bcombat_fnc_initiative_edge;
+	};
+	([_view, _level, _bold, _age, _rises, _spot isNotEqualTo []] call bcombat_fnc_opening_choice) params ["_winner", "_options"];
+	[{ format ["opening unit=%1 cmd=%2 focus=%3 assigned=%4 threat=%5 age=%6 view=%7 probes=%8 level=%9 screen=%10 scores=%11 choice=%12 edge=%13",
 		_unit, currentCommand _unit, _target, assignedTarget _unit, ([_unit] call bcombat_fnc_cover_hold) param [6, objNull],
-		_age, _view, _probes + 1, _level, _rises, _options, _winner] }, 7] call bcombat_fnc_debug;
+		_age, _view, _probes + 1, _level, _rises, _options, _winner, _spot] }, 7] call bcombat_fnc_debug;
+	if (_winner == "edge") exitWith {
+		private _pos = _spot select 0;
+		private _edge = createHashMapFromArray [
+			["incoming", _unit getVariable ["bcombat_suppression_time", -1e6]],
+			["start", getPosATL _unit], ["waypoint", group _unit call bcombat_fnc_group_get_waypoint]
+		];
+		if !([_unit, "bcombat_fnc_task_peek", bcombat_task_prio_initiative, [_pos, _target, "Middle", _point, [], false, _edge]] call bcombat_fnc_task_set) exitWith { "" };
+		// Keep the original reservation. The task owns only the extra footprint.
+		[_unit, _pos, 6, true] call bcombat_fnc_cover_blacklist_add;
+		[_unit, "edge", "requested", "none", "blocked view", "initiative"] call bcombat_fnc_owner_log;
+		_unit setVariable ["bcombat_initiative", [time, _fails + 1, "shift"]];
+		"shift"
+	};
 	if !(_winner in ["Middle", "Up"]) exitWith { "" };
 	private _plan = [_winner, _stance, _point];
 	if !([_unit, "bcombat_fnc_task_fire", bcombat_task_prio_initiative, [_target, 1, _plan]] call bcombat_fnc_task_set) exitWith { "" };
@@ -213,7 +251,7 @@ bcombat_fnc_initiative_try = {
 	if (_dist < 8 || { _dist > ([_unit] call bcombat_fnc_weapon_max_range) }) exitWith { "" };
 
 	// At a locally blocked muzzle the existing burst cannot clear
-	// cover. A hold also precludes a shift and movement hand-back.
+	// cover. Only its own holder can consider a short lateral walk.
 	if (_holdingCover && {
 		private _height = (bcombat_stance_heights get ([_unit] call bcombat_fnc_stance_get)) select 0;
 		!([_unit, _threatASL, _height, _target, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear)

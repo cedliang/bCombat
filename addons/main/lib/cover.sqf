@@ -395,8 +395,9 @@ bcombat_fnc_cover_blacklist_purge = {
 
 // Atomically registers a floor-aware 3D ASL reservation for a unit (replacing any prior reservation owned by that unit).
 // Accepts _posAGL (matching buildingPos / find_cover_pos[0]) and stores ASL internally.
+// A held peek adds its temporary footprint alongside the original reservation.
 bcombat_fnc_cover_blacklist_add = {
-	params ["_unitOrGroup", "_posAGL", ["_ttl", 25, [0]]];
+	params ["_unitOrGroup", "_posAGL", ["_ttl", 25, [0]], ["_retain", false]];
 
 	private _owner = if (_unitOrGroup isEqualType objNull) then { _unitOrGroup } else { objNull };
 	private _grp = if (_unitOrGroup isEqualType grpNull) then { _unitOrGroup } else { group _unitOrGroup };
@@ -406,7 +407,7 @@ bcombat_fnc_cover_blacklist_add = {
 	private _result = [];
 	isNil {
 		private _array = [_grp] call bcombat_fnc_cover_blacklist_purge;
-		if (!isNull _owner) then {
+		if (!isNull _owner && { !_retain }) then {
 			_array = _array select { (_x param [2, objNull]) != _owner };
 		};
 		_array pushBack [_posASL, time + _ttl, _owner];
@@ -1237,6 +1238,24 @@ bcombat_fnc_cover_spot_engage_stance = {
 	_result
 };
 
+// A held crouched rifleman can use the tested right opening only. Price
+// travel to a narrow band at the end of the same nearby obstacle. Arma
+// often settles about half a metre short of a short lateral moveTo. Require
+// shelter there and an opening just beyond it. Never depend on an exact stop.
+bcombat_fnc_cover_edge_distance = {
+	params ["_unit", "_enemy", "_base", "_point", "_right"];
+	([_base, 1.35, _point, _unit, _enemy] call bcombat_fnc_close_cover_probe) params ["_full", "_wall"];
+	if (!_full || { isNull _wall }) exitWith { 0 };
+	private _screened = {
+		private _at = _base vectorAdd (_right vectorMultiply _this);
+		([_at, 0.82, _point, _unit, _enemy] call bcombat_fnc_close_cover_probe) select 1 == _wall
+	};
+	if !(0.85 call _screened) exitWith { 0 };
+	if !(1.1 call _screened) exitWith { 1.5 };
+	if (1.2 call _screened && { !(1.45 call _screened) }) exitWith { 1.8 };
+	0
+};
+
 // Initiative peek shift: the nearest spot a few metres along the soldier's line of cover, at right
 // angles to the perceived threat, from which a crouching (else standing) soldier would see that position.
 // Rays only: floor support, standing room, a straight walk, a clear muzzle and eye-to-anchor visibility.
@@ -1247,7 +1266,8 @@ bcombat_fnc_cover_find_peek_pos = {
 		["_unit", objNull, [objNull]],
 		["_threatASL", [], [[]]],
 		["_enemy", objNull, [objNull]],
-		["_maxShift", 6, [0]]
+		["_maxShift", 6, [0]],
+		["_held", false, [false]]
 	];
 
 	if (isNull _unit || { _threatASL isEqualTo [] }) exitWith { [] };
@@ -1259,11 +1279,27 @@ bcombat_fnc_cover_find_peek_pos = {
 	private _fwd = _to2D vectorMultiply (1 / _len2D);
 	private _right = [_fwd select 1, -(_fwd select 0), 0];
 
+	private _steps = [1.5, 3, 4.5, 6];
+	private _directions = [_right, _right vectorMultiply -1];
 	private _stances = [_unit] call bcombat_fnc_cover_peek_stances;
-	if (_stances isEqualTo []) exitWith { [] };
+	if (_held) then {
+		_steps = [[_unit, _enemy, _unitASL, _threatASL, _right] call bcombat_fnc_cover_edge_distance];
+		_directions = [_right];
+		_stances = _stances select { _x select 0 == "Middle" };
+	};
+	if (_stances isEqualTo [] || { _steps select 0 == 0 }) exitWith { [] };
 
 	private _grp = group _unit;
 	private _reservations = [_grp] call bcombat_fnc_cover_blacklist_purge;
+	if (_held) then {
+		// Keep a still-reserved starting position for the entire leg.
+		private _existing = _reservations findIf {
+			_x select 2 == _unit && { _x select 1 >= time + 4 } && { _unitASL distanceSqr (_x select 0) < 3 }
+				&& { (_x select 0) distance (AGLToASL (([_unit] call bcombat_fnc_cover_hold) select 1)) < 0.1 }
+		};
+		if (_existing < 0) then { _steps = []; };
+		_reservations = _reservations select { _x select 2 != _unit };
+	};
 	private _uz = _unitASL select 2;
 	private _travelFromASL = _unitASL vectorAdd [0, 0, 0.6];
 	private _result = [];
@@ -1289,14 +1325,22 @@ bcombat_fnc_cover_find_peek_pos = {
 			if ([_grp, _candASL, _reservations] call bcombat_fnc_cover_is_reserved) then { continue };
 			if ([_candASL vectorAdd [0, 0, 0.6], _travelFromASL, _unit, _enemy] call bcombat_fnc_is_hard_occluded) then { continue };
 
-			private _stance = [_unit, _candASL, _threatASL, _enemy, _stances] call bcombat_fnc_cover_spot_engage_stance;
+			if (_held) then {
+				private _mid = _unitASL vectorAdd ((_candASL vectorDiff _unitASL) vectorMultiply 0.5);
+				if (abs (_floorZ - _uz) > 0.15
+					|| { [_grp, _mid, _reservations] call bcombat_fnc_cover_is_reserved }
+					|| { [_mid, _unit] call bcombat_fnc_cover_is_occupied }
+					|| { !([_mid, _unit] call bcombat_fnc_cover_pos_clear) }
+					|| { [_candASL vectorAdd [0, 0, 1.1], _unitASL vectorAdd [0, 0, 1.1], _unit, _enemy] call bcombat_fnc_is_hard_occluded }) then { continue };
+			};
+			private _stance = [_unit, _candASL, _threatASL, _enemy, _stances, [2.5, -1] select _held] call bcombat_fnc_cover_spot_engage_stance;
 			if (_stance != "") then {
 				_result = [ASLToAGL _candASL, _stance];
 				break;
 			};
-		} forEach [_right, _right vectorMultiply -1];
+		} forEach _directions;
 		if (_result isNotEqualTo []) then { break };
-	} forEach [1.5, 3, 4.5, 6];
+	} forEach _steps;
 
 	_result
 };

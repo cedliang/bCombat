@@ -27,6 +27,7 @@
 //            "halt"       the group's halt epoch when the halt posture asked for the move
 //                         (bcombat_fnc_group_halt_state); kept and dropped with "trigger". Its hold ends once the
 //                         epoch has moved on
+//            "edge"       spent the one walk inside this hold (no new movement claim or deadline)
 //            "heldPolicy" release rules of a prior hold while its replacement is still pending
 //            "retained"   the reason last logged for keeping the claim (see "retained" below)
 //   "peek"   a local initiative step, with its script handle until the first cleanup.
@@ -122,6 +123,7 @@ bcombat_fnc_owner_release = {
 		private _cover = _record get "cover";
 		_cover deleteAt "hold";
 		_cover deleteAt "looks";
+		_cover deleteAt "edge";
 		_cover deleteAt "routeGroup";
 		if ("search" in _cover) then {
 			_cover deleteAt "search";
@@ -714,6 +716,36 @@ bcombat_fnc_cover_note_look = {
 	_cover set ["looks", _looks];
 };
 
+// moveTo runs underneath STOP without replacing it. Keep its original
+// issue frame so even a Stop during the first stride is an outside order.
+bcombat_fnc_owner_edge_move = {
+	params ["_unit", "_pos"];
+	private _cover = (_unit getVariable "bcombat_owner") get "cover";
+	_cover set ["edge", true];
+	[_unit, "edge", "moving", "moveTo", "blocked view", "initiative"] call bcombat_fnc_owner_log;
+	_unit moveTo _pos;
+};
+
+// Only withdraw a live local leg while the original held command and
+// exact engine plan still agree. The synchronous clear inside this one
+// doStop is our own. No new grace frames, claim or hold after cleanup.
+bcombat_fnc_owner_edge_stop = {
+	params ["_unit", "_pos", "_hold", "_order"];
+	if (!([_unit, true] call bcombat_fnc_is_ai_unit) || { !local group _unit }
+		|| { !([_unit, _order] call bcombat_fnc_order_intact) }
+		|| { currentCommand _unit != "STOP" || { !([_unit] call bcombat_fnc_cover_owns_stop) } }
+		|| { !(([_unit] call bcombat_fnc_cover_hold) isEqualRef _hold) }
+		|| { moveToCompleted _unit || { moveToFailed _unit } }) exitWith { false };
+	(expectedDestination _unit) params ["_planned", "_mode"];
+	if (_mode != "LEADER PLANNED" || { _planned distance2D _pos >= 0.1 }) exitWith { false };
+	private _claim = ((_unit getVariable "bcombat_owner") get "claims") get "move";
+	private _stop = _claim select 2;
+	_claim set [2, []];
+	doStop _unit;
+	_claim set [2, _stop];
+	true
+};
+
 // A doStop can still show the old command during the watcher's own frames.
 // A veto must not discard the only record able to release that STOP.
 bcombat_fnc_cover_stop_pending = {
@@ -769,6 +801,7 @@ bcombat_fnc_cover_claim_move = {
 	if (_sharedRoute) then { _cover set ["routeGroup", group _unit]; };
 	if (_priorMove isEqualTo []) then { _cover deleteAt "routeGroup"; };
 	_cover deleteAt "looks";
+	_cover deleteAt "edge";
 	_cover set ["hold", [_anchor, _destination, _priorMove]];
 	// A new hold logs its retained reasons afresh.
 	_cover deleteAt "retained";

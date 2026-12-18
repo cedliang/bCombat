@@ -1,6 +1,7 @@
 Unreleased
 ----------
 
+* A crouched rifleman holding cover at an AI-led halt can try one short walk towards a nearby right edge when the view over the obstacle is blocked. The walk requires a recent personal sighting and a clear path. Orders and renewed danger can interrupt it.
 * During a lull, AI-led soldiers holding cover can weigh a rise to check a remembered position against staying protected. A blocked check no longer delays the next chance to look over the obstacle. A new order can interrupt the look.
 * At a halt, AI-led soldiers can keep a clear view of an enemy from behind nearby cover when a short detour offers little improvement. They remain free to react to fire or follow new orders. Player-led squads and active ATTACK orders keep their existing cover choices.
 * A new MOVE waypoint can take priority over an AI leader’s earlier bCombat investigation or pursuit, even after a cover detour. A member searching outside the new route’s permitted area can rejoin the leader once the leader is taking that route. This applies to searches that began without an active waypoint and whose origin remains clear.

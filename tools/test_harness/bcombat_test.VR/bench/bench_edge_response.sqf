@@ -138,11 +138,11 @@ BCB_edgeFresh = {
 				_s set ["renewed",true];
 				[_u,_e] call BCB_closePass;
 			};
-			if (_role == "stop" && { _t >= 10 } && { !("stop" in _s) }) then {
+			if (_role == "stop" && { _t >= 11.3 } && { !("stop" in _s) }) then {
 				_s set ["stop",getPosATL _u];
 				doStop _u;
 			};
-			if (_role == "route" && { _t >= 10 } && { !("waypoint" in _s) }) then {
+			if (_role == "route" && { _t >= 11.3 } && { !("waypoint" in _s) }) then {
 				private _wp = (group _u) addWaypoint [_base vectorAdd [0,-25,0],0];
 				_wp setWaypointType "MOVE";
 				(group _u) setCurrentWaypoint _wp;
@@ -153,7 +153,7 @@ BCB_edgeFresh = {
 				_s set ["edited",true];
 			};
 			if (!isNull _e && { _t >= ([27,11] select (_role == "short")) }) then { deleteVehicle _e; };
-			private _at = switch (_role) do { case "order": {10}; case "prior": {0}; case "route": {15}; default {28}; };
+			private _at = switch (_role) do { case "order": {11.3}; case "prior": {0}; case "route": {15}; default {28}; };
 			private _goal = _base vectorAdd (switch (_role) do { case "route": {[-28,-8,0]}; case "prior": {[-28,-12,0]}; default {[0,-23,0]}; });
 			if (_t >= _at && { !("gap" in _s) }) then {
 				_s set ["gap",_u distance2D _goal];
@@ -217,6 +217,8 @@ BCB_edgeFresh = {
 		{ _pairs pushBack [_x,(_s getOrDefault [_x,0]) / (_n max 1)]; } forEach ["full","partial","both","joint","usable","open","stillOpen","exposed","holding","walking","drift"];
 		[_name,_forEachIndex,_pairs] call BCB_emit;
 		diag_log format ["[edge journal] %1",[_name,_forEachIndex,_entries]];
+		// A long journal can exceed one RPT line. Keep a compact copy too.
+		diag_log format ["[edge actions] %1",[_name,_forEachIndex,_entries select { _x select 1 == "edge" }]];
 	} forEach _lanes;
 	[_men + _objects] call BCT_cleanup;
 	[_name] call BCB_endIsolationCheck;
