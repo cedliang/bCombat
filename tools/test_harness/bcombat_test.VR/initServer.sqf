@@ -112,6 +112,7 @@ private _bench = [
 	["bench_cover_route", "bench\bench_cover_route.sqf"],
 	["bench_opening", "bench\bench_opening.sqf"],
 	["bench_edge_response", "bench\bench_edge_response.sqf"],
+	["bench_lean", "bench\bench_lean.sqf"],
 	["bench_hold_posture", "bench\bench_hold_posture.sqf"],
 	["bench_fighting_from_cover", "bench\bench_fighting_from_cover.sqf"],
 	["bench_peek_return", "bench\bench_peek_return.sqf"],
