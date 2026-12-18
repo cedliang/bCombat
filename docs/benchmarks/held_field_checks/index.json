@@ -1,0 +1,39 @@
+{
+  "baseline": "4a6fe43",
+  "failed_reason": null,
+  "purpose": "Check apparent changes in engagement and exposure in ordinary team fights",
+  "reference": "docs/plans/fighting_from_cover.md",
+  "runs": [
+    {
+      "baseline_side": "base",
+      "candidate": "99b8986",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-82f29da09925",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "ddb426e48aa6a9d40c149ecc4c36b85666fbc26ce44432663ecc367b8563d4df",
+        "plan.json": "84ed0a1f5db1a0ba94ede235dc4be4068c9f86a9a9760568378099d1f2104534",
+        "report.md": "741a3ae65e4ee685a1a64159cc983ee91330a71b987c80c7beab5e3e5c08d59e",
+        "rows.csv": "d1554f56f84194a1aac21a067a9795e0adf1611f85fd4c7fe602896a07f88a37"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "4a6fe43",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-a45dacb71936",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "87eee30f262651e1f0f29864b9c3d37c2fcda873a73f8723afab12e10b9568f5",
+        "plan.json": "84ed0a1f5db1a0ba94ede235dc4be4068c9f86a9a9760568378099d1f2104534",
+        "report.md": "f103dde4566c481b8535123271c22b3b6aa8f943c1a840aa1dda2369fa99552d",
+        "rows.csv": "259121398968bc440bc5e4d3b9d2235e7adbe4838dbf5619a04598722fee2cc2"
+      }
+    }
+  ],
+  "version": 1
+}

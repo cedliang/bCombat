@@ -88,7 +88,7 @@ Looking only at the scheduled open windows (12–25 s, 12–19 s and 15–25 s),
 
 Both sides made the next three metres toward the new order in 90/90 non-RED opening assignments. In RED the result was 31/48 for each, with master A/A 13/32 versus 17/32. A new label is insufficient. Three candidate RED failures to progress had previously shown the new plan. They ended with ATTACK and no movement claim. No actor in this panel had a firing peek tag at cutoff. The RED protected responders were 5/48 versus 3/48 (A/A 5/32 on each side). The initial stop and front enemy case was 4/6 versus 3/6.
 
-On master, 14/48 RED assignments had at least one simultaneous held stop and ATTACK sample, versus 12/48 here. Only one candidate assignment showed ATTACK overlapping the new plan. In `stop` trial 2 both appeared together for a single sample. A separate three-mission timing control supplied a quiet initiative opportunity on the first stationary native ATTACK with an installed STOP. It moved the last-task timestamp into the past and removed the routine initiative trigger, without commanding ATTACK. Of 24 actors, eight entered ATTACK, four qualified, three rose facing the flank selected by the engine while the initial cover threat was in front. None of the three showed a speed pause or AUTOTARGET disable during that overlap. None reached direct fire state then either. This supports eligibility only. There is no demonstrated ATTACK win.
+On master, 14/48 RED assignments had at least one simultaneous held stop and ATTACK sample, versus 12/48 here. Only one candidate assignment showed ATTACK overlapping the new plan. In `stop` trial 2 both appeared together for a single sample. A separate three-mission timing control supplied a quiet initiative opportunity on the first stationary native ATTACK with an installed STOP. It moved the last-task timestamp into the past and removed the routine initiative trigger, without commanding ATTACK. Of 24 actors, eight entered ATTACK, four qualified, three rose with the flank contact selected by the engine while the initial cover threat was in front. None of the three showed a speed pause or AUTOTARGET disable during that overlap. None reached direct fire state then either. This supports eligibility only. There is no demonstrated ATTACK win.
 
 ### Why the approach test changed
 
@@ -130,14 +130,38 @@ At `8a99cf3`, keep the immediate return and cleanup assertions. Require the unit
 - HEMTT check and build, harness self-test and all 55 analyzer tests passed. [Opening regression](../../tools/test_harness/bcombat_test.VR/tests/opening_fixture.sqf) covers cost, unknown bones, ties, existing views, a blocked opportunity, fresh evidence, hidden movement, changing focus, task refresh, locks, strong mission stance, an edited route, interrupted startup, physical rise and a replacement Move. The focused run `a654bc39` passed all five tests including [HC locality](../../tools/test_harness/bcombat_test.VR/tests/test_hc_locality.sqf).
 - A first test with a strong crouch failed in all three repetitions of `9d2b9308`. Arma retained the weak Up request under the strong pose. Releasing the strong order revealed Up despite no peek tag. Weak AUTO on refusal fixed this. The opening test passed three repeats after the correction. One separate Halt check observed two of three points screened on the fixture actor before the decision. Isolated repeats passed 8/8 on the master PBO and 8/8 on the candidate. Leave that one-off geometry miss unattributed.
 - The opening read in the focused server and transfer fixtures took about 12 ms for 100 consecutive artificial crouch reads. Up to nine probes on a crouched offer in addition to the initial muzzle test, up to fourteen from prone if both options are feasible. The higher cost only occurs after the usual lull and eligibility checks. This measurement is not a frame budget for whole squads.
-
-- The corrected transfer test passed three focused runs (`ff690cbc`) and the next automatic suite (`5ca99478`). The latter finished 78/79. In `test_fire_bearing`, the first live shot produced no bearing record. Dependent assertions indexed the missing record and produced 111 harness diagnostics. The soldier was frozen with MOVE and PATH disabled and in BLUE. The new posture logic was ineligible. This test and the fire-bearing implementation are unchanged. It passed three fresh runs each on the master and candidate PBOs. The reason for the missing record is unresolved.
+- The corrected transfer test passed three focused runs (`ff690cbc`) and the next automatic suite (`5ca99478`). The latter finished 78/79. In `test_fire_bearing`, the first live shot produced no bearing record. Dependent assertions indexed the missing record and produced 111 harness diagnostics. The actor had MOVE and PATH disabled and the group was in BLUE. The new posture logic was ineligible. This test and the fire-bearing implementation are unchanged. It passed three fresh runs each on the master and candidate PBOs. The reason for the missing record is unresolved.
+- Final complete run `9678f6a8` on a quiet host with `--hc -j 6 --timeout 600` passed 79/79, no skips or script diagnostics. It included the original fire-bearing check and the corrected HC transfer. The playtest kit contains the same PBO as the tested build. The viewer was checked against the logs and its controls exercised programmatically across all 138 pairs. Visual rendering in a browser and human gameplay remain unverified.
 
 ### General behaviour
 
-The default `python3 tools/run_tests.py ab --base master --head . -j 16 --timeout 1500` run `ab1-99fefffb0c55` used clean `6fa9a17` and the same gameplay binary. All 159 scenarios across 33 benchmarks completed, 652 assignments per build, 3,528 comparable metrics with 3,369 measured on both sides. The analyzer verified the manifest. Treat the single broad comparison as descriptive. The focused A/A is not a control for unrelated scenarios.
+The broad `python3 tools/run_tests.py ab --base master --head . -j 16 --timeout 1500` run `ab1-99fefffb0c55` used clean `6fa9a17` and the same gameplay binary. All 159 scenarios across 33 benchmarks completed, 652 assignments per build, 3,528 comparable metrics with 3,369 measured on both sides. The analyzer verified the manifest. Treat the single broad comparison as descriptive. The focused A/A is not a control for unrelated scenarios.
 
-Ordinary walking peeks responded on every visible and screened arrival on each build and never after a replacement. Player-squad Halt recorded zero cover moves when off and three when enabled on both builds. The RED fight without damage fell from 19.10 to 8.15 west shots per soldier while the damaged and heavy encounters rose from 13.60 to 15.65 and 16.40 to 21.50. Limited-speed advance gained 30.5 m with shots falling from 26.4 to 8.0. YELLOW team shots dropped from 43.6 to 19.0. The damage case against vanilla opposition fell from 46.25 to 18.90. These are reasons to repeat those cases. None identifies which shooter had a posture choice.
+Ordinary walking peeks responded on every visible and screened arrival on each build and never after a replacement. Player-squad Halt recorded zero cover moves when off and three when enabled on both builds. The RED fight without damage fell from 19.10 to 8.15 west shots per soldier while the damaged and heavy encounters rose from 13.60 to 15.65 and 16.40 to 21.50. Limited-speed advance gained 30.5 m with shots falling from 26.4 to 8.0. YELLOW team shots dropped from 43.6 to 19.0. The damage case against vanilla opposition fell from 46.25 to 18.90. None of these results identifies which shooter had a posture choice.
+
+### Follow-up firefights
+
+The [repeat comparison and same-build controls](../benchmarks/held_field_checks/index.json) on checkout `c6d46b4` used `ab1-82f29da09925` and `ab1-a45dacb71936`. Replay each with the following filter. Use head `4a6fe43` for the A/A pair.
+
+```sh
+python3 tools/run_tests.py ab --base 4a6fe43 --head 99b8986 \
+  -k bench_attack,bench_advance,bench_lull \
+  --scenario attack_red,advance_limited,teams_200m_yellow,vanilla_180m_damage \
+  --repeat 3 -j 18
+```
+
+The table gives mean shots per west soldier across two trials in each of three missions per scenario. Keep the first, single-pair differences above alongside these repeats.
+
+| Encounter | Master | Candidate | Master A/A |
+| --- | ---: | ---: | ---: |
+| Limited advance | 16.78 | 13.82 | 12.57 / 19.57 |
+| RED | 16.07 | 18.30 | 19.95 / 20.55 |
+| RED, damage | 10.00 | 12.92 | 13.70 / 11.55 |
+| RED, heavy | 19.03 | 20.78 | 18.12 / 19.63 |
+| YELLOW teams | 31.37 | 28.50 | 33.50 / 30.82 |
+| Damage against vanilla opponents | 19.00 | 24.55 | 26.82 / 20.50 |
+
+The initial large reductions do not establish a general loss of participation. YELLOW paired differences were +2.95, −14.90 and +3.35 shots. The RED no-damage result and the vanilla-opponent result changed direction. In damage-enabled RED, west shot more and also spent a greater fraction of samples exposed in all three pairs (mean 17% → 31%). The master A/A exposure shift was similar in magnitude in the opposite direction (39% → 26%). Neither shots nor exposure alone demonstrates better fighting from cover. Retain the short and opposed openings as the more direct concerns.
 
 ## Playtest decision
 
