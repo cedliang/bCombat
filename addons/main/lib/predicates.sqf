@@ -344,6 +344,37 @@ bcombat_fnc_is_command_busy = {
 	_cmd in ["HIDE", "HEAL", "HEAL SELF", "REPAIR", "REFUEL", "REARM", "SUPPORT", "GET IN", "GET OUT"]
 };
 
+// A STOP claim can coexist with ATTACK and with actual travel. A look
+// borrows neither movement nor permission to interrupt a different target.
+bcombat_fnc_may_raise_in_cover = {
+	params ["_unit", "_enemy"];
+	private _hold = [_unit] call bcombat_fnc_cover_hold;
+	private _assigned = assignedTarget _unit;
+	private _focus = getAttackTarget _unit;
+	bcombat_allow_initiative && { bcombat_allow_cover }
+		&& { [_unit] call bcombat_fnc_is_ai_unit } && { local group _unit }
+		&& { !([_unit] call bcombat_fnc_is_player_led) }
+		&& { behaviour _unit == "COMBAT" }
+		&& { currentCommand _unit in ["STOP", "ATTACK"] }
+		&& { (_hold param [3, -1]) >= 0 && { time < (_hold select 4) } }
+		&& { (_hold param [8, -1]) < 0 }
+		&& { [_unit] call bcombat_fnc_cover_owns_stop }
+		&& { ([_unit, "retained", ""] call bcombat_fnc_cover_field) != "squad stopped" }
+		&& { vectorMagnitude velocity _unit < 0.5 }
+		&& { [_unit] call bcombat_fnc_can_reposition }
+		&& { [_unit] call bcombat_fnc_may_open_fire }
+		&& { !([_unit] call bcombat_fnc_grenade_evading) }
+		&& { _unit checkAIFeature "COVER" && { _unit checkAIFeature "FIREWEAPON" } }
+		&& { _unit checkAIFeature "TARGET" }
+		&& { _unit checkAIFeature "AUTOTARGET" || { "AUTOTARGET" in ((_unit getVariable ["bcombat_task_ai_state", [[]]]) select 0) } }
+		&& { toUpper unitPos _unit in ["AUTO", toUpper (_unit getVariable ["bcombat_stance", ""])] }
+		&& { isNull _assigned || { _assigned == _enemy } }
+		&& { isNull _focus || { _focus == _enemy } }
+		&& { alive _enemy && { [_unit, _enemy] call bcombat_fnc_is_enemy } }
+		&& { !([_unit, _enemy] call bcombat_fnc_is_target_ignored) }
+		&& { !([_unit, _enemy] call bcombat_fnc_lof_is_protected) }
+};
+
 // A dry run can yield before the first animation request. Recheck these permissions at the
 // actual handover as well. Returns [refusal] or ["", mission stance, weapon].
 bcombat_fnc_hop_eligibility = {

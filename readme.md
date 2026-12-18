@@ -28,6 +28,8 @@ A headless client reports `role=HC`. The same line lists the local logging and c
 
 Play a familiar mission with the defaults. Watch a squad come under fire near a wall. Soldiers weigh smoke alongside nearby cover. You may see a short dash to shelter, a pause until the threat eases, then a return to the squad's route. If a patrol investigates a shot, watch where it searches after the shooter moves away.
 
+When a soldier stays behind a wall, watch what happens as the pressure eases. An AI-led soldier who loses sight may rise to check a remembered position. If the view stays blocked, the soldier can try again when an opening appears. This uses **Initiative in Lulls**, enabled by default.
+
 The [behaviour guide](features.txt) explains how to read these reactions. For a quick comparison in Eden, run the same MOVE waypoint twice, first at LIMITED speed and then at FULL. Watch how often riflemen pause to shoot and how quickly they catch up.
 
 ## Choose what the AI can do
@@ -79,6 +81,7 @@ Turn on **Enable Debug Logging**, turn off **Mirror Debug to Chat** and enter a 
 | --- | --- | --- |
 | Why did a soldier move or stay put? | `4,30,70` | `L4` shows the Halt comparison. `L30` shows the reactive cover decision. `L70` records requests, movement, holds and releases, including reasons for abandoning a move. |
 | Did the soldier see the contact or hear a sound? | `3,60` | Search for `perception` and `soundalert`. Add `70` to follow scouts sent to investigate. |
+| Why did a soldier rise from cover? | `7,70` | Look for `opening` scores, the actual `peek enter` and `peek clear` messages and the movement claim. |
 | What made the soldier duck? | `5,7,9` | Suppression and alertness changes, stance and incoming fire. |
 | What interrupted an action? | `6,70` | Task changes and the orders or actions that took over. |
 | Why did firing pause? | `3,8,40` | Visibility, return fire, experimental line-of-fire checks (`lof`) and suppressive bursts. |

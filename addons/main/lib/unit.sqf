@@ -124,6 +124,12 @@ bcombat_fnc_on_unit_local = {
 		_unit setVariable ["bcombat_last_sight", nil];
 		_unit setVariable ["bcombat_debug_last_move", nil];
 		_unit setVariable ["bcombat_debug_danger_state", nil];
+		// Like a speed cap, the old owner's weak pose can return with
+		// locality. Save only our own tag, never a command or a target.
+		private _peek = _unit getVariable ["bcombat_peek_stance", ""];
+		if (_peek != "" && { _peek == (_unit getVariable ["bcombat_stance", ""]) }) then {
+			_unit setVariable ["bcombat_peek_restore", _peek];
+		};
 		[_unit] call bcombat_fnc_task_clear;
 		// No brake on a soldier this machine no longer moves; bcombat_hop_ai_state stays for a return, as below.
 		[_unit, "remote", false] call bcombat_fnc_hop_stop;
@@ -168,6 +174,13 @@ bcombat_fnc_on_unit_local = {
 	[_unit, "bcombat_task_ai_state"] call bcombat_fnc_restore_ai_state;
 	[_unit, "bcombat_lof_ai_state"] call bcombat_fnc_restore_ai_state;
 	[_unit, "bcombat_hop_ai_state"] call bcombat_fnc_restore_ai_state;
+	private _peek = _unit getVariable ["bcombat_peek_restore", ""];
+	if (_peek != "") then {
+		_unit setVariable ["bcombat_peek_restore", nil];
+		if (local _unit && { alive _unit } && { !isPlayer _unit } && { toUpper unitPos _unit == toUpper _peek }) then {
+			_unit setUnitPosWeak "AUTO";
+		};
+	};
 	if (!bcombat_enable || { !alive _unit } || { isPlayer _unit }) exitWith {};
 
 	if (isNil { _unit getVariable "bcombat_initialized" }) then {

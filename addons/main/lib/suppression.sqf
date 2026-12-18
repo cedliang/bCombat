@@ -1530,7 +1530,10 @@ bcombat_fnc_peek_clear = {
 	if (_wasPeek == "") exitWith {};
 	_unit setVariable ["bcombat_peek_stance", nil];
 
-	if (!local _unit || { !alive _unit } || { isPlayer _unit }) exitWith {};
+	if (!local _unit || { !alive _unit } || { isPlayer _unit }) exitWith {
+		// A stale weak-stance tag could disguise a mission order on return.
+		if ((_unit getVariable ["bcombat_stance", ""]) == _wasPeek) then { _unit setVariable ["bcombat_stance", nil]; };
+	};
 	if ([_unit] call bcombat_fnc_cover_moving || { [_unit] call bcombat_fnc_hop_active }) exitWith {};
 
 	if ([_unit] call bcombat_fnc_suppression_is_active) then {

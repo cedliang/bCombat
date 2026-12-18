@@ -121,6 +121,7 @@ bcombat_fnc_owner_release = {
 	if (_resource == "move") then {
 		private _cover = _record get "cover";
 		_cover deleteAt "hold";
+		_cover deleteAt "looks";
 		_cover deleteAt "routeGroup";
 		if ("search" in _cover) then {
 			_cover deleteAt "search";
@@ -701,6 +702,18 @@ bcombat_fnc_cover_owns_stop = {
 	((_move param [2, []]) param [0, ""]) == "STOP"
 };
 
+// A spent sight belongs to this stop, independent of initiative's backoff.
+// Remember only the most recent issue per focus, never its position.
+bcombat_fnc_cover_note_look = {
+	params ["_unit", "_target"];
+	private _cover = (_unit getVariable "bcombat_owner") get "cover";
+	private _looks = _cover getOrDefault ["looks", []];
+	private _index = _looks findIf { _x select 0 == _target };
+	if (_index < 0) then { _index = count _looks; };
+	_looks set [_index, [_target, time]];
+	_cover set ["looks", _looks];
+};
+
 // A doStop can still show the old command during the watcher's own frames.
 // A veto must not discard the only record able to release that STOP.
 bcombat_fnc_cover_stop_pending = {
@@ -755,6 +768,7 @@ bcombat_fnc_cover_claim_move = {
 	// A second walk from a hold inherits the original route with the prior move.
 	if (_sharedRoute) then { _cover set ["routeGroup", group _unit]; };
 	if (_priorMove isEqualTo []) then { _cover deleteAt "routeGroup"; };
+	_cover deleteAt "looks";
 	_cover set ["hold", [_anchor, _destination, _priorMove]];
 	// A new hold logs its retained reasons afresh.
 	_cover deleteAt "retained";

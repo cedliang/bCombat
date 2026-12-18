@@ -26,6 +26,24 @@ bcombat_fnc_utility_best = {
 	_best
 };
 
+// Marginal value over the next firing opportunity. All options have the same
+// ground underfoot. Prefer a demonstrated view, then the lower pose on ties.
+bcombat_fnc_opening_choice = {
+	params ["_view", "_level", "_bold", "_age", "_rises"];
+	private _gain = bcombat_cover_fight_engage_bonus;
+	private _recover = _level * (0.4 - 0.2 * _bold);
+	private _options = [["continue", [0, _gain] select _view], ["recover", _recover]];
+	{
+		_x params ["_pose", "_before", "_after"];
+		// A projection can discount the price of exposure, never earn
+		// protection credit. Missing bones pay the full uncertainty cost.
+		private _lost = if (_before < 0 || { _after < 0 }) then { 3 } else { (_before - _after) max 0 };
+		private _cost = ([3, 5] select (_pose == "Up")) + 4 * _lost / 3;
+		_options pushBack [_pose, _gain * (1 - _age / bcombat_initiative_memory_seconds) - _cost];
+	} forEach _rises;
+	[([_options] call bcombat_fnc_utility_best) select 0, _options]
+};
+
 // Compare only after the ordinary destination has passed its final bounds.
 // Equal value favours continuing. A missing observation must never defeat a legal
 // move, even a low-scoring one. No reactive Stay or extra engagement bonus.

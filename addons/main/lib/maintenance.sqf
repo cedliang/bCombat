@@ -223,9 +223,14 @@ bcombat_fnc_maintenance_tick = {
 
 			private _releasedNow = _searchReleased;
 			if ([_unit, "move"] call bcombat_fnc_owner_holds) then {
-				if !([_unit] call bcombat_fnc_has_task) then {
-					[_unit] call bcombat_fnc_task_rejoin;
-					_releasedNow = !([_unit, "move"] call bcombat_fnc_owner_holds);
+				// A voluntary look must never buy time on a hold. A reactive
+				// refresh can take over the task between scheduled statements.
+				isNil {
+					private _fire = _unit getVariable "bcombat_fire_state";
+					if (!([_unit] call bcombat_fnc_has_task) || { !isNil "_fire" && { "opening" in _fire } }) then {
+						[_unit] call bcombat_fnc_task_rejoin;
+						_releasedNow = !([_unit, "move"] call bcombat_fnc_owner_holds);
+					};
 				};
 			};
 			[_unit] call bcombat_fnc_scout_expire;

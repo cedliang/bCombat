@@ -146,6 +146,24 @@ bcombat_fnc_unit_in_cover = {
 // edge. This local limit is only for evidence of use, never arrival or a hold.
 bcombat_cover_opening_range = 8;
 
+// Actual torso samples for Halt. A vertical offset estimates what a rise
+// could give up. Never treat a projected sample as an observed opening.
+bcombat_fnc_torso_screen_hits = {
+	params ["_unit", "_enemy", "_point", ["_offsetZ", 0]];
+	private _hits = [];
+	{
+		private _offset = _unit selectionPosition [_x, "HitPoints"];
+		if (_offset isEqualTo [0, 0, 0]) exitWith {};
+		private _body = _unit modelToWorldWorld _offset;
+		if (_offsetZ != 0) then { _body set [2, (_body select 2) + _offsetZ]; };
+		([_point, _body, _unit, _enemy] call bcombat_fnc_hard_occlusion_hit) params ["_hit", "_pos"];
+		// A terrain fallback with no measured intersection cannot establish proximity.
+		private _distance = if (_hit) then { _body distance2D _pos } else { -1 };
+		_hits pushBack _distance;
+	} forEach ["pelvis", "spine2", "spine3"];
+	_hits
+};
+
 // Returns [reason, VIEW or -1 if unmeasured, torso hit distances (-1 for a miss)].
 // No scan, true target position, pose change or assumption of a safe firing lane.
 bcombat_fnc_cover_opening = {
@@ -155,19 +173,59 @@ bcombat_fnc_cover_opening = {
 	private _view = [_unit, "VIEW", _enemy] checkVisibility [eyePos _unit, _point];
 	if (_view <= bcombat_visibility_threshold) exitWith { ["blocked view", _view, []] };
 
-	private _hits = [];
-	{
-		private _offset = _unit selectionPosition [_x, "HitPoints"];
-		if (_offset isEqualTo [0, 0, 0]) exitWith {};
-		private _body = _unit modelToWorldWorld _offset;
-		([_point, _body, _unit, _enemy] call bcombat_fnc_hard_occlusion_hit) params ["_hit", "_pos"];
-		// A terrain fallback with no measured intersection cannot establish proximity.
-		private _distance = if (_hit) then { _body distance2D _pos } else { -1 };
-		_hits pushBack _distance;
-	} forEach ["pelvis", "spine2", "spine3"];
+	private _hits = [_unit, _enemy, _point] call bcombat_fnc_torso_screen_hits;
 	if (count _hits < 3) exitWith { ["unknown torso", _view, _hits] };
 	if (_hits findIf { _x <= 0 || { _x > bcombat_cover_opening_range } } >= 0) exitWith { ["incomplete screen", _view, _hits] };
 	["working", _view, _hits]
+};
+
+// A personal estimate can justify looking even after sight_fix expired.
+// Danger, group knowledge and hypothetical sight cannot refresh its clock.
+bcombat_fnc_opening_age = {
+	params ["_unit", "_raw"];
+	_raw params ["", "_personal", "_seen", "", "_side", "_error", "", "_ignored"];
+	private _age = time - _seen;
+	if (!_personal || { _ignored } || { _seen <= 0 } || { _side == sideUnknown }
+		|| { side _unit getFriend _side >= 0.6 }
+		|| { _age < 0 || { _age >= bcombat_initiative_memory_seconds } }
+		|| { _error < 0 || { _error > 2 } }) exitWith { -1 };
+
+	_age
+};
+
+// Return [eye line to estimate, personal age, feasible rises with screening, probe bound].
+bcombat_fnc_cover_rises = {
+	params ["_unit", "_enemy", "_raw", "_point", "_stance"];
+	private _age = [_unit, _raw] call bcombat_fnc_opening_age;
+	if (_age < 0) exitWith { [false, -1, [], 0] };
+	private _view = [_unit, "VIEW", _enemy];
+	if (_view checkVisibility [eyePos _unit, _point] > bcombat_visibility_threshold) exitWith {
+		[true, _age, [], 1]
+	};
+	private _base = getPosASL _unit;
+	private _probes = 1;
+	private _rises = [];
+	private _screen = -1;
+	private _eyeNow = (bcombat_stance_heights get _stance) select 1;
+	private _countScreen = {
+		private _hits = [_unit, _enemy, _point, _this] call bcombat_fnc_torso_screen_hits;
+		_probes = _probes + 3;
+		if (count _hits < 3) exitWith { -1 };
+		{ _x > 0 && { _x <= bcombat_cover_opening_range } } count _hits
+	};
+	{
+		_x params ["_pose", "_muzzle", "_eye"];
+		if (_pose == _stance) then { continue };
+		_probes = _probes + 1;
+		if !([_unit, _point, _muzzle, _enemy, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear) then { continue };
+		_probes = _probes + 1;
+		if (_view checkVisibility [_base vectorAdd [0, 0, _eye], _point] <= bcombat_visibility_threshold) then { continue };
+		// Only pay for body rays once the new pose can actually help.
+		if (_screen < 0) then { _screen = 0 call _countScreen; };
+		private _projected = (_eye - _eyeNow) call _countScreen;
+		_rises pushBack [_pose, _screen, _projected];
+	} forEach ([_unit] call bcombat_fnc_cover_peek_stances);
+	[false, _age, _rises, _probes]
 };
 
 // Incoming moves require hard protection at the destination itself.

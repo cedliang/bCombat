@@ -173,6 +173,10 @@ A quiet spell can give a soldier time to act. With Initiative in Lulls,
 one soldier might rise to look over cover while another might shift a few
 metres along it for a better view. Bolder soldiers tend to act sooner.
 Repeated attempts that turn up nothing make the soldier wait longer.
+During a cover hold, a soldier weighs keeping the current view, recovering
+and rising to look over the obstacle. A blocked view alone leaves the
+soldier ready to take a later opportunity. A remembered position can be
+wrong. Looking there does not guarantee a sighting or a shot.
 
 Pursue Hidden Targets lets a soldier in an AI-led squad advance once per
 sighting to the place they last saw an assigned enemy. They must have seen
