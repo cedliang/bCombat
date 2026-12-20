@@ -60,7 +60,10 @@ BCT_hcProbeResult = nil;
 
 [_hcOwner] call compile preprocessFileLineNumbers "tests\opening_fixture.sqf";
 [_hcOwner] call compile preprocessFileLineNumbers "tests\edge_fixture.sqf";
-[_hcOwner] call compile preprocessFileLineNumbers "tests\lean_fixture.sqf";
+// The switch is machine-wide. Finish each hand-back before arming the other guard.
+private _leanFixture = compile preprocessFileLineNumbers "tests\lean_fixture.sqf";
+[_hcOwner, false] call _leanFixture;
+[_hcOwner, true] call _leanFixture;
 
 call compile preprocessFileLineNumbers "tests\evidence_helpers.sqf";
 // The old owner's authority to stop an initiative step or discard
