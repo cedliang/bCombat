@@ -290,12 +290,20 @@ bcombat_fnc_cover_waypoint_alignment = {
 	[_planned select [0, 2], _matches]
 };
 
+// A Zeus-controlled reference can still be an AI-led group's leader or
+// a member's movement anchor. This veto is only for discretionary time.
+bcombat_fnc_cover_duty_ai = {
+	params ["_unit"];
+	!isPlayer _unit && { isNull (remoteControlled _unit) }
+		&& { isNull (_unit getVariable ["BIS_fnc_moduleRemoteControl_owner", objNull]) }
+};
+
 // A discretionary delay needs more evidence than the fallback used to clear STOP.
 // Take the snapshot before borrowing movement. Never infer a duty from STOP itself.
 bcombat_fnc_cover_duty = {
 	params ["_unit", "_shared"];
 	private _group = group _unit;
-	if (!local _group || { [_unit] call bcombat_fnc_is_player_led }
+	if (!local _group || { !([leader _unit] call bcombat_fnc_cover_duty_ai) }
 		|| { !isNil { _unit getVariable "bcombat_search_move" } }
 		|| { [_unit] call bcombat_fnc_owner_has_peek }) exitWith { [] };
 	private _wp = _group call bcombat_fnc_group_get_waypoint;
@@ -306,7 +314,7 @@ bcombat_fnc_cover_duty = {
 			_anchor = formationLeader _unit;
 		};
 	};
-	if (!_shared && { isNull _anchor }) exitWith { [] };
+	if (!_shared && { isNull _anchor || { !([_anchor] call bcombat_fnc_cover_duty_ai) } }) exitWith { [] };
 	[_group, leader _unit, _anchor, _shared, currentWaypoint _group, count waypoints _group, _wp]
 };
 
@@ -314,8 +322,9 @@ bcombat_fnc_cover_duty_intact = {
 	params ["_unit", "_duty"];
 	_duty params ["_group", "_leader", "_anchor", "_shared", "_index", "_count", "_wp"];
 	local _group && { group _unit == _group } && { leader _unit == _leader }
-		&& { alive _leader && { local _leader } && { !([_unit] call bcombat_fnc_is_player_led) } }
-		&& { _shared || { alive _anchor && { local _anchor } && { group _anchor == _group } } }
+		&& { alive _leader && { local _leader } && { [_leader] call bcombat_fnc_cover_duty_ai } }
+		&& { _shared || { alive _anchor && { local _anchor } && { group _anchor == _group }
+			&& { _anchor == _leader || { [_anchor] call bcombat_fnc_cover_duty_ai } } } }
 		&& { currentWaypoint _group == _index && { count waypoints _group == _count } }
 		&& { (_group call bcombat_fnc_group_get_waypoint) isEqualTo _wp }
 };

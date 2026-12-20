@@ -147,6 +147,18 @@ isNil {
 			};
 			case "cutoff": {
 				_cutoff = _u;
+				// Synthetic evidence only. No live curator controls these units.
+				private _tag = "BIS_fnc_moduleRemoteControl_owner";
+				private _duty = +(_r select 0);
+				private _lead = leader _u;
+				_lead setVariable [_tag,_u];
+				[[_u,_duty] call bcombat_fnc_cover_duty_intact,"remote leader veto"] call BCT_assertFalse;
+				_lead setVariable [_tag,nil];
+				_duty set [2,_u];
+				[[_u,_duty] call bcombat_fnc_cover_duty_intact,"uncontrolled alternative anchor"] call BCT_assertTrue;
+				_u setVariable [_tag,_lead];
+				[[_u,_duty] call bcombat_fnc_cover_duty_intact,"remote alternative anchor veto"] call BCT_assertFalse;
+				_u setVariable [_tag,nil];
 				private _copy = +_h;
 				private _pending = [_r select 0,""];
 				private _ask = { ([_u,_copy,_h select 0,_pending] call bcombat_fnc_cover_reassess) select 0 };
