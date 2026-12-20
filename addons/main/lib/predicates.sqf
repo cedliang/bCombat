@@ -290,6 +290,50 @@ bcombat_fnc_cover_waypoint_alignment = {
 	[_planned select [0, 2], _matches]
 };
 
+// A discretionary delay needs more evidence than the fallback used to clear STOP.
+// Take the snapshot before borrowing movement. Never infer a duty from STOP itself.
+bcombat_fnc_cover_duty = {
+	params ["_unit", "_shared"];
+	private _group = group _unit;
+	if (!local _group || { [_unit] call bcombat_fnc_is_player_led }
+		|| { !isNil { _unit getVariable "bcombat_search_move" } }
+		|| { [_unit] call bcombat_fnc_owner_has_peek }) exitWith { [] };
+	private _wp = _group call bcombat_fnc_group_get_waypoint;
+	if ((_wp select 2) != "MOVE" && { _shared || { !(_wp select 3) } }) exitWith { [] };
+	private _anchor = objNull;
+	if (!_shared) then {
+		if ([_unit] call bcombat_fnc_in_formation && { formationLeader _unit == formLeader _unit }) then {
+			_anchor = formationLeader _unit;
+		};
+	};
+	if (!_shared && { isNull _anchor }) exitWith { [] };
+	[_group, leader _unit, _anchor, _shared, currentWaypoint _group, count waypoints _group, _wp]
+};
+
+bcombat_fnc_cover_duty_intact = {
+	params ["_unit", "_duty"];
+	_duty params ["_group", "_leader", "_anchor", "_shared", "_index", "_count", "_wp"];
+	local _group && { group _unit == _group } && { leader _unit == _leader }
+		&& { alive _leader && { local _leader } && { !([_unit] call bcombat_fnc_is_player_led) } }
+		&& { _shared || { alive _anchor && { local _anchor } && { group _anchor == _group } } }
+		&& { currentWaypoint _group == _index && { count waypoints _group == _count } }
+		&& { (_group call bcombat_fnc_group_get_waypoint) isEqualTo _wp }
+};
+
+bcombat_fnc_can_extend_cover = {
+	params ["_unit"];
+	bcombat_allow_cover && { _unit == leader _unit || { bcombat_cover_mode == 1 } }
+		&& { [_unit] call bcombat_fnc_is_ai_unit && { [_unit] call bcombat_fnc_can_reposition } }
+		&& { currentCommand _unit == "STOP" && { [_unit] call bcombat_fnc_cover_owns_stop } }
+		&& { !([_unit] call bcombat_fnc_cover_stop_pending) && { !([_unit] call bcombat_fnc_cover_moving) } }
+		&& { !([_unit] call bcombat_fnc_has_task) && { !([_unit] call bcombat_fnc_is_stopped) } }
+		&& { behaviour _unit == "COMBAT" && { getForcedSpeed _unit < 0 && { vectorMagnitude velocity _unit < 0.5 } } }
+		&& { [_unit] call bcombat_fnc_is_in_detail_range && { [_unit] call bcombat_fnc_may_open_fire } }
+		&& { !(_unit getVariable ["bcombat_lof_blocked", false]) && { time >= (_unit getVariable ["bcombat_lof_suppress_until", 0]) } }
+		&& { (_unit getVariable ["bcombat_lean", []]) isEqualTo [] }
+		&& { ["COVER","AUTOCOMBAT","SUPPRESSION","FIREWEAPON","TARGET","AUTOTARGET"] findIf { !(_unit checkAIFeature _x) } < 0 }
+};
+
 // Only renew an existing native formation plan. A personal MOVE can have
 // the same command and endpoint, and a waypoint edit can precede replanning.
 bcombat_fnc_can_refresh_formation = {
@@ -356,7 +400,9 @@ bcombat_fnc_may_raise_in_cover = {
 		&& { !([_unit] call bcombat_fnc_is_player_led) }
 		&& { behaviour _unit == "COMBAT" }
 		&& { currentCommand _unit in ["STOP", "ATTACK"] }
-		&& { (_hold param [3, -1]) >= 0 && { time < (_hold select 4) } }
+		&& { (_hold param [3, -1]) >= 0 && { time < (_hold select 4) || {
+			currentCommand _unit == "STOP" && { [_unit, _hold] call bcombat_fnc_cover_extra_time }
+		} } }
 		&& { (_hold param [8, -1]) < 0 }
 		&& { [_unit] call bcombat_fnc_cover_owns_stop }
 		&& { ([_unit, "retained", ""] call bcombat_fnc_cover_field) != "squad stopped" }

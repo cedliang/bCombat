@@ -20,6 +20,7 @@ bcombat_cover_quiet_default = 5;
 // leader's STOP halts its whole squad).
 bcombat_cover_hold_max_anchor = 30;
 bcombat_cover_hold_max_prior = 15;
+bcombat_cover_reassessment_window = 10;
 // The threat counts as lost after this many seconds without a sighting or being endangered by it.
 bcombat_cover_threat_lost_age = 10;
 // A groupmate within this range who fired this recently, and knows the threat, covers the soldier's exit.
@@ -329,6 +330,10 @@ bcombat_fnc_task_set = {
 		// voluntary walks start with -1 and incur no reactive commitment.
 		_args = [_cover, _args param [1, objNull], _args param [2, "direct"], _args param [3, -1],
 			_order, _fromStop, _alignment, [_args param [4, -1, [0]]]];
+		private _duty = if (!_fromStop && { _args select 2 == "incoming fire" }) then {
+			[_unit, _alignment param [1, false]] call bcombat_fnc_cover_duty
+		} else { [] };
+		_args pushBack _duty;
 		private _coverPos = _cover select 0;
 		[_unit, _coverPos, _args select 2, _args select 3, _fromStop] call bcombat_fnc_cover_begin;
 		private _meta = _cover param [3, createHashMap];
@@ -1210,6 +1215,64 @@ bcombat_fnc_cover_handback_target = {
 	objNull
 };
 
+// Check one perceived bearing. A fresh danger clock can support shelter.
+// Only personal sight and an open lane can support firing from that shelter.
+bcombat_fnc_cover_reassess = {
+	params ["_unit", "_hold", "_anchor", "_review"];
+	_hold params ["_original", "", "_prior", "", "_cap", "_quiet", "", "_distance", "_wait"];
+	private _first = (_review select 1) == "";
+	if (time >= _cap + bcombat_cover_reassessment_window) exitWith { ["resume", "spent"] };
+	if (_first && { time - _cap > (3 min bcombat_features_clock)
+		|| { (_unit getVariable ["bcombat_task_end_time", -1]) >= _cap } }) exitWith { ["resume", "late"] };
+	if (_wait >= 0 || { _anchor != _original } || { !([_unit] call bcombat_fnc_can_extend_cover) }) exitWith { ["resume", "guard"] };
+	private _shared = (_review select 0) select 3;
+	if (_shared) then {
+		_shared = ([_unit, "routeGroup", grpNull] call bcombat_fnc_cover_field) == group _unit
+			&& { _prior isNotEqualTo [] && { _prior distance2D (((_review select 0) select 6) select 0) < 0.1 } };
+	};
+	if (!_shared && { _prior isNotEqualTo [] || { isNull _anchor || { _unit distance2D _anchor > 80 } }
+		|| { isNull ([_unit, _anchor] call bcombat_fnc_cover_handback_target) } }) exitWith { ["resume", "no hand-back"] };
+
+	private _level = _unit getVariable ["bcombat_suppression_level", 0];
+	private _gap = if (_shared) then { 0 } else { (_unit distance2D _anchor) - _distance };
+	// Below the ordinary suppression threshold, preserve even the start of a
+	// covered rejoin. With a smaller gap exit_reason cannot start a new wait.
+	if (_level <= 25 && { _gap >= ([10,5] select (time - (_unit getVariable ["bcombat_suppression_time", -1e6]) >= _quiet))
+		|| { ([_unit, _hold, _anchor] call bcombat_fnc_cover_exit_reason) != "" } }) exitWith { ["resume", "already leaving"] };
+
+	private _raw = [];
+	private _target = [_unit, _unit findNearestEnemy _unit, _raw] call bcombat_fnc_initiative_target;
+	if (isNull _target || { captive _target } || { !([_unit, _target] call bcombat_fnc_is_enemy) }) exitWith { ["resume", "no focus"] };
+	private _knowledge = [_raw, time] call bcombat_fnc_knowledge_from_raw;
+	([_unit, _knowledge] call bcombat_fnc_anchor_from_knowledge) params ["_known", "_point", "_error"];
+	if (!_known || { !([_knowledge select 1, _error, _unit distance2D _point] call bcombat_fnc_precise_fix) }) exitWith { ["resume", "uncertain"] };
+	private _hits = [_unit, _target, _point] call bcombat_fnc_torso_screen_hits;
+	if (count _hits != 3 || { _hits findIf { _x <= 0 || { _x > bcombat_cover_opening_range } } >= 0 }) exitWith { ["resume", "unscreened"] };
+	private _recover = _level > 25 && { bcombat_penalty_recovery > 0 && { [_unit] call bcombat_fnc_suppression_is_active } };
+	private _opening = ([_unit, _raw, time] call bcombat_fnc_sight_fix) isNotEqualTo []
+		&& { canFire _unit && { currentWeapon _unit == primaryWeapon _unit && { _unit ammo currentWeapon _unit > 0 } } }
+		&& { isNull assignedTarget _unit || { assignedTarget _unit == _target } }
+		&& { _unit distance2D _point <= ([_unit] call bcombat_fnc_weapon_max_range) }
+		&& { ([_unit, "VIEW", _target] checkVisibility [eyePos _unit, _point]) > bcombat_visibility_threshold }
+		&& { private _height = (bcombat_stance_heights get ([_unit] call bcombat_fnc_stance_get)) select 0;
+			[_unit, _point, _height, _target, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear }
+		&& { [_unit, _point, false, _target] call bcombat_fnc_is_lof_clear };
+	([_level, _unit getVariable ["bcombat_disposition", 0.5], _gap, _recover, _opening] call bcombat_fnc_cover_expiry_choice) params ["_plan", "_options"];
+	[{ format ["cover expiry unit=%1 focus=%2 level=%3 gap=%4 hits=%5 scores=%6 choice=%7", _unit, _target, _level, _gap, _hits, _options, _plan] }, 30] call bcombat_fnc_debug;
+	[_plan, "scored"]
+};
+
+// Wake the existing owner once at the absolute cutoff. An order, deferral,
+// replacement claim or locality loss makes this callback permanently inert.
+bcombat_fnc_cover_expire = {
+	params ["_unit", "_review"];
+	if (!local _unit || { !(([_unit, "review", []] call bcombat_fnc_cover_field) isEqualRef _review) }) exitWith {};
+	[_unit] call bcombat_fnc_cover_spend_review;
+	if (!([_unit] call bcombat_fnc_has_task) || { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_fire" }) then {
+		[_unit] call bcombat_fnc_task_rejoin;
+	};
+};
+
 // Runs unscheduled, so a decision to release cannot interleave with the release of a hold by a new order
 // (lib/owner.sqf).
 bcombat_fnc_task_rejoin = {
@@ -1280,6 +1343,25 @@ bcombat_fnc_task_rejoin = {
 		case (!([_unit] call bcombat_fnc_can_reposition)): { "cannot reposition" };
 		case (!_hasBuriedStop && { !([_unit, _destination] call bcombat_fnc_owner_move_intact) }): { "order replaced" };
 		default { [_unit, _handoff, _anchor] call bcombat_fnc_cover_exit_reason };
+	};
+	private _review = [_unit, "review", []] call bcombat_fnc_cover_field;
+	if (_review isNotEqualTo []) then {
+		if !([_unit, _review select 0] call bcombat_fnc_cover_duty_intact) then {
+			[_unit] call bcombat_fnc_cover_spend_review;
+		} else {
+			if (_releaseWhy == "max hold reached") then {
+				private _plan = ([_unit, _handoff, _anchor, _review] call bcombat_fnc_cover_reassess) select 0;
+				if (_plan == "resume") then {
+					[_unit] call bcombat_fnc_cover_spend_review;
+				} else {
+					if (_review select 1 == "") then {
+						[bcombat_fnc_cover_expire, [_unit, _review], _maxHold + bcombat_cover_reassessment_window - time] call CBA_fnc_waitAndExecute;
+					};
+					[_unit, _review, _plan] call bcombat_fnc_cover_extend;
+					_releaseWhy = "";
+				};
+			};
+		};
 	};
 	if (_releaseWhy == "") exitWith {};
 
@@ -1857,7 +1939,10 @@ bcombat_fnc_cover_launch = {
 			_anchor = _unit;
 		};
 	};
-	[_unit, _anchor, _pos, _priorMove, _sharedRoute] call bcombat_fnc_cover_claim_move;
+	private _duty = if (!_spentPeek && { _sharedRoute || { [_unit] call bcombat_fnc_in_formation } }) then {
+		_args param [8, []]
+	} else { [] };
+	[_unit, _anchor, _pos, _priorMove, _sharedRoute, _duty] call bcombat_fnc_cover_claim_move;
 	// No further hop or travel veto. This call takes movement control even
 	// if a new order interrupts the first stride before its animation plays.
 	private _deadline = _pending deleteAt 0;

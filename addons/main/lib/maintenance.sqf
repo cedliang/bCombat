@@ -228,7 +228,14 @@ bcombat_fnc_maintenance_tick = {
 				// refresh can take over the task between scheduled statements.
 				isNil {
 					private _fire = _unit getVariable "bcombat_fire_state";
-					if (!([_unit] call bcombat_fnc_has_task) || { !isNil "_fire" && { "opening" in _fire } }
+					private _review = [_unit, "review", []] call bcombat_fnc_cover_field;
+					// A task can span the ordinary cap or a waypoint edit. Do
+					// not give it a fresh interval when it lets go.
+					if (_review isNotEqualTo [] && { [_unit] call bcombat_fnc_has_task } && {
+						!([_unit, _review select 0] call bcombat_fnc_cover_duty_intact)
+						|| { (_review select 1) == "" && { time >= (([_unit] call bcombat_fnc_cover_hold) param [4, 1e9]) } }
+					}) then { [_unit] call bcombat_fnc_cover_spend_review; };
+					if (!([_unit] call bcombat_fnc_has_task) || { !isNil "_fire" && { "opening" in _fire || { (_review param [1, ""]) != "" } } }
 						|| { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_peek" }) then {
 						[_unit] call bcombat_fnc_task_rejoin;
 						_releasedNow = !([_unit, "move"] call bcombat_fnc_owner_holds);

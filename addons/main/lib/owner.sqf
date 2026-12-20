@@ -17,6 +17,8 @@
 //            "issuedMove" destination of the doMove the task issued
 //            "search"     generation of an interrupted voluntary search, while its prior point is owed
 //            "routeGroup" group whose shared waypoint move the hold interrupted, if any
+//            "review"     [duty, plan] for a first incoming claim. Empty plan until ordinary expiry.
+//                         Discarding this record spends the opportunity. Never recreate it on a hold.
 //            "hold"       [anchor, destination, priorMove, holdUntil, maxHold, quiet, threat, anchorDist0,
 //                         coverWaitUntil], present exactly while cover holds the "move" claim. The first three are
 //                         set with the claim, the rest on arrival (the cover hold): the earliest release, the cap, the
@@ -123,6 +125,7 @@ bcombat_fnc_owner_release = {
 	if (_resource == "move") then {
 		private _cover = _record get "cover";
 		_cover deleteAt "hold";
+		_cover deleteAt "review";
 		_cover deleteAt "looks";
 		_cover deleteAt "edge";
 		_cover deleteAt "leans";
@@ -687,6 +690,7 @@ bcombat_fnc_cover_begin = {
 
 	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
 	if (_fromStop) then {
+		_cover deleteAt "review";
 		private _policy = createHashMap;
 		{ if (_x in _cover) then { _policy set [_x, _cover get _x]; }; } forEach ["trigger", "contactGroup", "halt"];
 		_cover set ["heldPolicy", _policy];
@@ -772,6 +776,7 @@ bcombat_fnc_cover_stop_pending = {
 bcombat_fnc_cover_adopt = {
 	params ["_unit", "_trigger", ["_epoch", -1]];
 	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
+	_cover deleteAt "review";
 	_cover set ["trigger", _trigger];
 	_cover deleteAt "contactGroup";
 	if (_epoch >= 0) then { _cover set ["halt", _epoch]; };
@@ -788,11 +793,17 @@ bcombat_fnc_cover_halt_epoch = {
 // The cover task takes the movement order just before its doMove. A hold already recorded (a new cover move
 // from a hold) is replaced; the task inherits its anchor and prior move first.
 bcombat_fnc_cover_claim_move = {
-	params ["_unit", "_anchor", "_destination", "_priorMove", ["_sharedRoute", false]];
+	params ["_unit", "_anchor", "_destination", "_priorMove", ["_sharedRoute", false], ["_duty", []]];
 
 	private _record = [_unit] call bcombat_fnc_owner_record;
 	(_record get "claims") set ["move", ["cover", time, [], -1]];
 	private _cover = _record get "cover";
+	_cover deleteAt "review";
+	if (_duty isNotEqualTo [] && { !("hold" in _cover) } && { _cover get "trigger" == "incoming fire" }
+		&& { (_duty select 3) == _sharedRoute && { (_duty select 2) == _anchor } }
+		&& { [_unit, _duty] call bcombat_fnc_cover_duty_intact }) then {
+		_cover set ["review", [_duty, ""]];
+	};
 	_cover deleteAt "heldPolicy";
 	// Transfer a proven search exactly once. From STOP only its original
 	// generation can accompany a second detour.
@@ -838,7 +849,7 @@ bcombat_fnc_cover_note_hop = {
 };
 
 // Arrival: the hold may end once _holdUntil has passed and the threat lets the soldier go
-// (bcombat_fnc_cover_exit_reason), and never lasts past _maxHold. _quiet is the soldier's quiet window and _threat
+// (bcombat_fnc_cover_exit_reason). _maxHold is the ordinary cap. _quiet is the soldier's quiet window and _threat
 // what the move fled. A later call that leaves them out (a test moving the deadlines) keeps the recorded ones.
 // Returns false when there is no hold any more: a new order released it after the arrival doStop. Unscheduled, so
 // that release cannot land between the check and the update.
@@ -848,6 +859,7 @@ bcombat_fnc_cover_hold_begin = {
 
 	private _hold = [_unit] call bcombat_fnc_cover_hold;
 	if (_hold isEqualTo [] || { !([_unit, "move"] call bcombat_fnc_owner_holds) }) exitWith { false };
+	if (count _hold >= 5) then { [_unit] call bcombat_fnc_cover_spend_review; };
 	private _anchor = _hold param [0, objNull];
 	if (_quiet < 0) then { _quiet = _hold param [5, bcombat_cover_quiet_default]; };
 	if (isNil "_threat") then { _threat = _hold param [6, objNull]; };
@@ -860,6 +872,28 @@ bcombat_fnc_cover_hold_begin = {
 		_hold set [8, -1];
 	};
 	true
+};
+
+// One opportunity belongs to this claim. Losing it must survive subsequent
+// changes of the most recently logged retention reason.
+bcombat_fnc_cover_spend_review = {
+	params ["_unit"];
+	private _record = _unit getVariable "bcombat_owner";
+	if (!isNil "_record") then { (_record get "cover") deleteAt "review"; };
+};
+
+bcombat_fnc_cover_extra_time = {
+	params ["_unit", "_hold"];
+	private _review = [_unit, "review", []] call bcombat_fnc_cover_field;
+	(_review param [1, ""]) != "" && { time < (_hold select 4) + bcombat_cover_reassessment_window }
+		&& { [_unit, _review select 0] call bcombat_fnc_cover_duty_intact }
+};
+
+bcombat_fnc_cover_extend = {
+	params ["_unit", "_review", "_plan"];
+	if (_review select 1 == _plan) exitWith {};
+	_review set [1, _plan];
+	[_unit, "cover", "retained", "none", _plan] call bcombat_fnc_owner_log;
 };
 
 // The covered rejoin's deadline: until then the hold waits for a squadmate's covering fire.
@@ -906,6 +940,7 @@ bcombat_fnc_cover_log_retained = {
 	private _record = _unit getVariable "bcombat_owner";
 	if (isNil "_record") exitWith {};
 	private _cover = _record get "cover";
+	_cover deleteAt "review";
 	if ((_cover getOrDefault ["retained", ""]) == _reason) exitWith {};
 	_cover set ["retained", _reason];
 	[_unit, "cover", "retained", "none", _reason] call bcombat_fnc_owner_log;
