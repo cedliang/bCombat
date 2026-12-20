@@ -69,6 +69,9 @@ for "_i" from 0 to 8 do {
 	_g setBehaviour "COMBAT";
 	{ [_x, _i, "w", _forEachIndex] call AA_watch } forEach _west;
 	[_e, _i, "e", 0] call AA_watch;
+	// Does a unit-level combat mode change (the pulse) reach a mission's group combat-mode handler?
+	_g setVariable ["AA_site", _i];
+	_g addEventHandler ["CombatModeChanged", { params ["_g", ["_m", ""]]; ["ev", (time - AA_t0) call AA_r2, "CombatModeChanged", _g getVariable ["AA_site", -1], _m] call AA_log; }];
 	["site", _i, _base, _kind, _set, _plan, _dist, _mode] call AA_log;
 	AA_tracks pushBack [_i, _west, _east];
 	_sites pushBack [_i, _west, _e, _plan, _base];

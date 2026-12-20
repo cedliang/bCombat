@@ -8,12 +8,13 @@
 //            gets a one-frame BLUE combat mode (AA_pulse), which ends it in the same frame
 //   pulse    bCombat cover travel first ends an ATTACK with the same pulse, so the move is issued as a doMove
 //   commit   pulse, and while bCombat owns a cover move or hold, any ATTACK that returns is ended the same way
+//   lease    pulse, and any ATTACK during a bCombat-owned hold is ended (not during the rest of the move task)
 // Observers only (never used by any soldier): exposure lines from the east eyes to each west soldier's eyes and aim
 // point, once a second; kills; bCombat's cover claims, travel commands and target hand-offs on loaded arms.
 params ["_window", "_case"];
 private _arm = (_case splitString "_") param [1, "base"];
-if !(_arm in ["base", "noatk", "pulse", "commit"]) exitWith { ["bad arm", _arm] call AA_log; false };
-if (!AA_loaded && { _arm in ["pulse", "commit"] }) exitWith { ["arm needs bCombat", _arm] call AA_log; false };
+if !(_arm in ["base", "noatk", "pulse", "commit", "lease"]) exitWith { ["bad arm", _arm] call AA_log; false };
+if (!AA_loaded && { _arm in ["pulse", "commit", "lease"] }) exitWith { ["arm needs bCombat", _arm] call AA_log; false };
 AA_arm = _arm;
 private _conds = [
 	["YELLOW", false],
@@ -107,7 +108,7 @@ if (AA_loaded) then {
 		private _u = _this select 0;
 		private _id = _u getVariable ["AA_id", []];
 		private _before = currentCommand _u;
-		if (_id isNotEqualTo [] && { (_id select 1) == "w" } && { AA_arm in ["pulse", "commit"] } && { _u call AA_inAttack }) then {
+		if (_id isNotEqualTo [] && { (_id select 1) == "w" } && { AA_arm in ["pulse", "commit", "lease"] } && { _u call AA_inAttack }) then {
 			[_u, "travel"] call AA_pulseLog;
 		};
 		private _r = _this call AA_origTravel;
@@ -120,14 +121,17 @@ if (AA_loaded) then {
 };
 
 // Watchdogs run every frame, before the sampler sees the frame's state.
-if (_arm in ["noatk", "commit"]) then {
+if (_arm in ["noatk", "commit", "lease"]) then {
 	AA_watchdog = addMissionEventHandler ["EachFrame", {
 		{
 			if (alive _x && { _x call AA_inAttack }) then {
 				if (AA_arm == "noatk") then { [_x, "suppress"] call AA_pulseLog; continue };
 				private _task = [_x] call bcombat_fnc_task_get_name;
 				private _hold = [_x] call bcombat_fnc_cover_hold;
-				if (_task == "bcombat_fnc_task_move_to_cover") then { [_x, "move"] call AA_pulseLog; continue };
+				if (_task == "bcombat_fnc_task_move_to_cover") then {
+					if (AA_arm == "commit") then { [_x, "move"] call AA_pulseLog; };
+					continue
+				};
 				if (_hold isNotEqualTo []) then { [_x, "hold"] call AA_pulseLog; };
 			};
 		} forEach AA_westAll;

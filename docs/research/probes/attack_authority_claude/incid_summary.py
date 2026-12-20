@@ -45,7 +45,8 @@ def main(argv):
         for r in m.kind("site"):
             site, base, cond = r[1], r[2], tuple(r[3])
             met = site_metrics(m, site, cond, base)
-            agg[(m.mode, cond)].append(met)
+            arm = m.mode if "_" not in m.case else m.mode + ":" + m.case.split("_", 1)[1]
+            agg[(arm, cond)].append(met)
             if show_sites:
                 print(m.mode, m.cycle, site, cond, {k: (round(v, 2) if isinstance(v, float) else v) for k, v in met.items() if k != "cond"})
     print("arm\tcond\tn\tsubAtk\tleadAtk\teverSubs\tfirstAtk\tadvance\tshots\thitsOnEast\thitsOnWest\tclaims\tholds\tclaimsUnderAtk\tcommands")

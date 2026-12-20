@@ -149,11 +149,102 @@ def site_metrics(m, site, meta):
     return out
 
 
+def claim_records(m, arm):
+    """One record per bCombat cover claim by a west soldier: what ran, whether ATTACK was present, the outcome
+    bCombat logged, physical arrival, and what happened to the position while bCombat held it."""
+    recs = []
+    owner = defaultdict(list)
+    for r in m.kind("o"):
+        if r[2][1] == "w" and r[3][0] == "cover":
+            owner[tuple(r[2])].append(r)
+    claims = [r for r in m.kind("claim") if r[2][1] == "w"]
+    pulses = defaultdict(list)
+    for r in m.kind("p"):
+        pulses[tuple(r[2])].append(r)
+    for k, r in enumerate(claims):
+        t, uid, pos = r[1], tuple(r[2]), r[3]
+        smp = [(ts, st) for ts, st in m.samples.get((uid[0], uid[2]), []) if st["alive"]]
+        nxt = next((c[1] for c in claims[k + 1:] if tuple(c[2]) == uid), float("inf"))
+        rows = [o for o in owner[uid] if t - 0.2 <= o[1] < nxt]
+        methods = [o[3][2] for o in rows if o[3][1] == "moving"]
+        end = next((o for o in rows if o[3][1] in ("holding", "arrived", "abandoned") or
+                    (o[3][1] == "released" and o[3][3] == "dead")), None)
+        t_end = end[1] if end else min(t + 30, nxt)
+        move = [(ts, st) for ts, st in smp if t <= ts <= t_end]
+        hit = next((ts for ts, st in smp if t <= ts <= min(t + 30, nxt) and dist(st["pos"], pos) <= ARRIVE), None)
+        rec = {"arm": arm, "t": t, "uid": uid, "cmdAtClaim": r[4],
+               "atkMove": any(st["cmd"] in ATTACK for _, st in move),
+               "hop": any("hop" in str(x) for x in methods), "moveTo": any(x == "moveTo" for x in methods),
+               "doMove": any(x == "doMove" for x in methods),
+               "outcome": "none" if end is None else (end[3][1] + (": " + end[3][3] if end[3][1] == "abandoned" or
+                                                                     end[3][1] == "released" else "")),
+               "arrived": hit is not None, "tArrive": None if hit is None else hit - t,
+               "pulsesMove": sum(1 for p in pulses[uid] if t <= p[1] <= t_end)}
+        # The hold: from bCombat's holding row to the next release, abandonment or claim.
+        hold = end if end is not None and end[3][1] == "holding" else None
+        if hold is not None:
+            rel = next((o for o in owner[uid] if o[1] > hold[1] and o[3][1] in ("released", "abandoned")), None)
+            t_rel = min(rel[1] if rel else float("inf"), nxt, hold[1] + 120)
+            hs = [(ts, st) for ts, st in smp if hold[1] <= ts <= t_rel]
+            rec["holdS"] = (hs[-1][0] - hs[0][0]) if hs else 0
+            rec["holdDisp"] = max((dist(st["pos"], pos) for _, st in hs), default=0)
+            rec["holdAtk"] = sum(1 for _, st in hs if st["cmd"] in ATTACK) / max(1, len(hs))
+            rec["holdRelease"] = rel[3][3] if rel else "window"
+            rec["pulsesHold"] = sum(1 for p in pulses[uid] if hold[1] <= p[1] <= t_rel)
+            rec["holdShots"] = (hs[-1][1]["shots"] - hs[0][1]["shots"]) if hs else 0
+        recs.append(rec)
+    return recs
+
+
+def claims_table(recs):
+    by = defaultdict(list)
+    for r in recs:
+        by[r["arm"]].append(r)
+    print("## cover claims (west, all sites)")
+    head = ["arm", "claims", "atkAtClaim", "atkInMove", "arrived", "arr|atk", "arr|noAtk", "moveTo", "hopOnly",
+            "dragged", "timedOut", "holds", "holdS", "holdDisp>3", "holdAtk>0", "disp>3|atk", "holdShots/min"]
+    print("\t".join(head))
+    for arm in sorted(by):
+        g = by[arm]
+        n = len(g)
+        atk = [r for r in g if r["atkMove"]]
+        no = [r for r in g if not r["atkMove"]]
+        holds = [r for r in g if "holdDisp" in r]
+        hatk = [r for r in holds if r["holdAtk"] > 0]
+        hs = sum(r["holdS"] for r in holds)
+        row = [arm, n, f"{sum(r['cmdAtClaim'] in ATTACK for r in g) / max(1, n):.2f}", f"{len(atk) / max(1, n):.2f}",
+               f"{sum(r['arrived'] for r in g) / max(1, n):.2f}",
+               f"{sum(r['arrived'] for r in atk) / max(1, len(atk)):.2f} ({len(atk)})",
+               f"{sum(r['arrived'] for r in no) / max(1, len(no)):.2f} ({len(no)})",
+               sum(r["moveTo"] for r in g), sum(r["hop"] and not r["moveTo"] and not r["doMove"] for r in g),
+               sum("dragged" in r["outcome"] for r in g), sum("timed out" in r["outcome"] for r in g), len(holds),
+               f"{hs / max(1, len(holds)):.1f}",
+               f"{sum(r['holdDisp'] > 3 for r in holds) / max(1, len(holds)):.2f}",
+               f"{len(hatk) / max(1, len(holds)):.2f}",
+               f"{sum(r['holdDisp'] > 3 for r in hatk) / max(1, len(hatk)):.2f} ({len(hatk)})",
+               f"{sum(r['holdShots'] for r in holds) / max(1e-9, hs / 60):.1f}"]
+        print("\t".join(str(x) for x in row))
+    print()
+    outs = defaultdict(lambda: defaultdict(int))
+    for r in recs:
+        outs[r["arm"]][r["outcome"]] += 1
+    print("## claim outcomes logged by bCombat")
+    for arm in sorted(outs):
+        print(arm, "\t", "; ".join(f"{k} {v}" for k, v in sorted(outs[arm].items(), key=lambda kv: -kv[1])))
+    print()
+
+
+CLAIMS = []
+
+
 def load_sites(paths):
     rows = []
     for m in aa_read.load(paths):
         if not m.case.startswith("fight"):
             continue
+        arm0 = m.case.split("_")[1]
+        if m.loaded:
+            CLAIMS.extend(claim_records(m, arm0))
         for r in m.kind("site"):
             site, base, cond, arm = r[1], r[2], r[3], r[4]
             meta = {"arm": arm if m.loaded else ("native" if arm == "base" else "native_" + arm),
@@ -203,6 +294,8 @@ def main(argv):
         for r in sorted(rows, key=lambda r: (r["arm"], r["cond"], r["cycle"], r["site"])):
             print("\t".join(fmt(r[c]) for c in ["arm", "cycle", "site", "cond"] + COLS[1:] + ["wipe"]))
         print()
+    if CLAIMS:
+        claims_table(CLAIMS)
     for title, key in (("arm x condition", lambda r: (r["arm"], r["cond"])), ("arm", lambda r: (r["arm"],))):
         print(f"## {title}")
         print("\t".join(["group"] + COLS + ["wipes"]))
