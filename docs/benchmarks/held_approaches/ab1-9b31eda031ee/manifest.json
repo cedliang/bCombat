@@ -1,0 +1,75 @@
+{
+  "files": {
+    "plan.json": "418be263722537c9c60b9812c34d4ed9100195c06e8f5a82532481a90523e149",
+    "report.md": "610de23a928f7257e69d3d9fe1e62a0508624807d78abb29db9e6cfdcaf8ca1f",
+    "rows.csv": "0d6dc0837c419fbf42e5b007ce717988b6eea7dacc88e132963b594270f9cab7"
+  },
+  "metadata": {
+    "builds": {
+      "base": {
+        "mod_sha256": "2a152c4073a6c5a9d32f61c462565b0b140c663a0d6aed8a34c717b5069ead9e",
+        "mode": "cached",
+        "pbo_sha256": "cf8ce7ddbc1322fe34dda80ac00b94ff90bb226ae8ac2bb65a68989c5f4b58e4",
+        "revision": "4a6fe4336d0e0695b73343c70dcf0ae17a2f56c3"
+      },
+      "head": {
+        "mod_sha256": "2a152c4073a6c5a9d32f61c462565b0b140c663a0d6aed8a34c717b5069ead9e",
+        "mode": "cached",
+        "pbo_sha256": "cf8ce7ddbc1322fe34dda80ac00b94ff90bb226ae8ac2bb65a68989c5f4b58e4",
+        "revision": "4a6fe4336d0e0695b73343c70dcf0ae17a2f56c3"
+      }
+    },
+    "checkout": {
+      "dirty": false,
+      "revision": "6fa9a17416f13753b6514daebb34567448df7352"
+    },
+    "environment": {
+      "arma": [
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089"
+      ],
+      "cba": [
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124"
+      ],
+      "hemtt": "1.22.0",
+      "python": "3.14.10"
+    },
+    "mission_sha256": "9e0fa3f306af395607cee76df7745c20b33e7c0a6548a7641b4230c8a56deabe",
+    "options": {
+      "jobs": 8,
+      "no_build": false,
+      "repeat": 4,
+      "timeout": null,
+      "workers": 8
+    },
+    "scenarios": {
+      "bench_hold_posture/hold_lanes": {
+        "seconds": 60,
+        "trials": 8
+      }
+    },
+    "server_cfg_sha256": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+    "table_sum": "neumaier-v1",
+    "worker_pbos": [
+      "3df08a651e29bf68c5009f77990187f12441b6f1541fa2271543d9892a79e782",
+      "3df08a651e29bf68c5009f77990187f12441b6f1541fa2271543d9892a79e782",
+      "3df08a651e29bf68c5009f77990187f12441b6f1541fa2271543d9892a79e782",
+      "3df08a651e29bf68c5009f77990187f12441b6f1541fa2271543d9892a79e782"
+    ]
+  },
+  "run_id": "ab1-9b31eda031ee",
+  "version": 1
+}

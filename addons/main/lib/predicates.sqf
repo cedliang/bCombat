@@ -344,6 +344,62 @@ bcombat_fnc_is_command_busy = {
 	_cmd in ["HIDE", "HEAL", "HEAL SELF", "REPAIR", "REFUEL", "REARM", "SUPPORT", "GET IN", "GET OUT"]
 };
 
+// A STOP claim can coexist with ATTACK and with actual travel. A look
+// borrows neither movement nor permission to interrupt a different target.
+bcombat_fnc_may_raise_in_cover = {
+	params ["_unit", "_enemy", ["_walking", false]];
+	private _hold = [_unit] call bcombat_fnc_cover_hold;
+	private _assigned = assignedTarget _unit;
+	private _focus = getAttackTarget _unit;
+	bcombat_allow_initiative && { bcombat_allow_cover }
+		&& { [_unit] call bcombat_fnc_is_ai_unit } && { local group _unit }
+		&& { !([_unit] call bcombat_fnc_is_player_led) }
+		&& { behaviour _unit == "COMBAT" }
+		&& { currentCommand _unit in ["STOP", "ATTACK"] }
+		&& { (_hold param [3, -1]) >= 0 && { time < (_hold select 4) } }
+		&& { (_hold param [8, -1]) < 0 }
+		&& { [_unit] call bcombat_fnc_cover_owns_stop }
+		&& { ([_unit, "retained", ""] call bcombat_fnc_cover_field) != "squad stopped" }
+		&& { _walking || { vectorMagnitude velocity _unit < 0.5 } }
+		&& { [_unit] call bcombat_fnc_can_reposition }
+		&& { [_unit] call bcombat_fnc_may_open_fire }
+		&& { !([_unit] call bcombat_fnc_grenade_evading) }
+		&& { _unit checkAIFeature "COVER" && { _unit checkAIFeature "FIREWEAPON" } }
+		&& { _unit checkAIFeature "TARGET" }
+		&& { _unit checkAIFeature "AUTOTARGET" || { "AUTOTARGET" in ((_unit getVariable ["bcombat_task_ai_state", [[]]]) select 0) } }
+		&& { toUpper unitPos _unit in ["AUTO", toUpper (_unit getVariable ["bcombat_stance", ""])] }
+		&& { isNull _assigned || { _assigned == _enemy } }
+		&& { isNull _focus || { _focus == _enemy } }
+		&& { alive _enemy && { [_unit, _enemy] call bcombat_fnc_is_enemy } }
+		&& { !([_unit, _enemy] call bcombat_fnc_is_target_ignored) }
+		&& { !([_unit, _enemy] call bcombat_fnc_lof_is_protected) }
+};
+
+// A low-level walk cannot rely on unitReady. An owned STOP is
+// unready even at rest. Require a settled Halt without a movement duty.
+bcombat_fnc_edge_permitted = {
+	params ["_unit", "_enemy", "_hold"];
+	private _leader = leader _unit;
+	private _group = group _unit;
+	private _epoch = [_unit] call bcombat_fnc_cover_halt_epoch;
+	_epoch >= 0 && { bcombat_allow_halt_cover }
+		&& { [_unit] call bcombat_fnc_cover_owns_stop && { currentCommand _unit == "STOP" } }
+		&& { ([_unit] call bcombat_fnc_cover_hold) isEqualRef _hold }
+		&& { (_hold param [4, -1]) > time && { (_hold param [8, -1]) < 0 } }
+		&& { _hold select 6 == _enemy && { _hold select 2 isEqualTo [] } }
+		&& { _hold select 0 == _leader && { alive _leader } && { local _leader } }
+		&& { _unit == _leader || { bcombat_cover_mode == 1 && { [_leader] call bcombat_fnc_is_ai_unit } } }
+		&& { (_group call bcombat_fnc_group_get_waypoint) select 3 }
+		&& { ([_group] call bcombat_fnc_group_halt_state) isEqualTo [true, _epoch] }
+		&& { [_unit] call bcombat_fnc_can_move_to_cover }
+		&& { !([_unit] call bcombat_fnc_scout_active) && { !([_unit] call bcombat_fnc_hop_active) } }
+		&& { !([_unit] call bcombat_fnc_cover_moving) }
+		&& { _unit checkAIFeature "ANIM" && { _unit checkAIFeature "AUTOTARGET" } }
+		&& { canFire _unit && { currentWeapon _unit == primaryWeapon _unit } && { _unit ammo currentWeapon _unit > 0 } }
+		&& { !(_unit getVariable ["bcombat_lof_blocked", false]) }
+		&& { time >= (_unit getVariable ["bcombat_lof_suppress_until", 0]) }
+};
+
 // A dry run can yield before the first animation request. Recheck these permissions at the
 // actual handover as well. Returns [refusal] or ["", mission stance, weapon].
 bcombat_fnc_hop_eligibility = {

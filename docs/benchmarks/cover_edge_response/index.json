@@ -1,0 +1,69 @@
+{
+  "baseline": "4cae5aa",
+  "failed_reason": null,
+  "purpose": "Compare a short walk under a held STOP with the inherited ordinary rise in combined and isolated encounters",
+  "reference": "docs/plans/cover_edge_response.md",
+  "runs": [
+    {
+      "baseline_side": "base",
+      "candidate": "fc2d8fd",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-2253f26a5d95",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "c42b12cee52a2eb1dda3abba84217bbedbcbc92be50f2ea27acf8459f5e69c04",
+        "plan.json": "dc14c86bd1722587565b21b4ca579330a75dd446e85106e3844a1686ccd15504",
+        "report.md": "4d0c486573aae3b29f73938de71ac73d37971b0ee4f49a74f419e997cf9a1727",
+        "rows.csv": "ccc43ff4d3db813fc5c790137c0734c4cf1531283575c5ed877bdd15b118126b"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "fc2d8fd",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-90252dd8b0ef",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "004e4c768f8d1b2b0bccf779f6060999f30f33f0ed1e4e9f332d3679d4d86600",
+        "plan.json": "bd8555cbae6292ac820b32ccf8f0c6bfa7af206cef015e2cf0d55809d3bf9af8",
+        "report.md": "d2b791e9cdc7d09770fd31b655737198c69131303d723b35ff6676b4220f040e",
+        "rows.csv": "345fe590692d9ac6ea64864b84152c8d4ad81badc53abcea5632941ef9be79f2"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "4cae5aa",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-d8c393ea501b",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "d6ecee01cb9d2017b7044afec84f37cab56e12d62107b63d0a0280a411b89b14",
+        "plan.json": "c0438dfa9d8a4c3b290880cc34348b17682fc0450b6dadf43427dc0d1c694926",
+        "report.md": "e38798720734de4e43b2c20e52e698a6e8586706785fe16835e992e0d70deedf",
+        "rows.csv": "3ec4452393ea845624f339cec024d12e8e9361d384f6c9b3ec0c205a0fce3071"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "4cae5aa",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-842c3c27498b",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "34536ba34d7894ae1003d16e4bd248705937354bb091f3b2242358504fd1aae8",
+        "plan.json": "bd8555cbae6292ac820b32ccf8f0c6bfa7af206cef015e2cf0d55809d3bf9af8",
+        "report.md": "d1eeefa93ad1456a11f83bd783ba4a3c2d5b00679b7fd404758540e7acab8eae",
+        "rows.csv": "34c306b3c494e8ed2aef2802ed8c8ded9138e1009f3516b9534b6298953f62e8"
+      }
+    }
+  ],
+  "version": 1
+}

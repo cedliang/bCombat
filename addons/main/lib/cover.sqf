@@ -146,6 +146,24 @@ bcombat_fnc_unit_in_cover = {
 // edge. This local limit is only for evidence of use, never arrival or a hold.
 bcombat_cover_opening_range = 8;
 
+// Actual torso samples for Halt. A vertical offset estimates what a rise
+// could give up. Never treat a projected sample as an observed opening.
+bcombat_fnc_torso_screen_hits = {
+	params ["_unit", "_enemy", "_point", ["_offsetZ", 0]];
+	private _hits = [];
+	{
+		private _offset = _unit selectionPosition [_x, "HitPoints"];
+		if (_offset isEqualTo [0, 0, 0]) exitWith {};
+		private _body = _unit modelToWorldWorld _offset;
+		if (_offsetZ != 0) then { _body set [2, (_body select 2) + _offsetZ]; };
+		([_point, _body, _unit, _enemy] call bcombat_fnc_hard_occlusion_hit) params ["_hit", "_pos"];
+		// A terrain fallback with no measured intersection cannot establish proximity.
+		private _distance = if (_hit) then { _body distance2D _pos } else { -1 };
+		_hits pushBack _distance;
+	} forEach ["pelvis", "spine2", "spine3"];
+	_hits
+};
+
 // Returns [reason, VIEW or -1 if unmeasured, torso hit distances (-1 for a miss)].
 // No scan, true target position, pose change or assumption of a safe firing lane.
 bcombat_fnc_cover_opening = {
@@ -155,19 +173,67 @@ bcombat_fnc_cover_opening = {
 	private _view = [_unit, "VIEW", _enemy] checkVisibility [eyePos _unit, _point];
 	if (_view <= bcombat_visibility_threshold) exitWith { ["blocked view", _view, []] };
 
-	private _hits = [];
-	{
-		private _offset = _unit selectionPosition [_x, "HitPoints"];
-		if (_offset isEqualTo [0, 0, 0]) exitWith {};
-		private _body = _unit modelToWorldWorld _offset;
-		([_point, _body, _unit, _enemy] call bcombat_fnc_hard_occlusion_hit) params ["_hit", "_pos"];
-		// A terrain fallback with no measured intersection cannot establish proximity.
-		private _distance = if (_hit) then { _body distance2D _pos } else { -1 };
-		_hits pushBack _distance;
-	} forEach ["pelvis", "spine2", "spine3"];
+	private _hits = [_unit, _enemy, _point] call bcombat_fnc_torso_screen_hits;
 	if (count _hits < 3) exitWith { ["unknown torso", _view, _hits] };
 	if (_hits findIf { _x <= 0 || { _x > bcombat_cover_opening_range } } >= 0) exitWith { ["incomplete screen", _view, _hits] };
 	["working", _view, _hits]
+};
+
+// A personal estimate can justify looking even after sight_fix expired.
+// Danger, group knowledge and hypothetical sight cannot refresh its clock.
+bcombat_fnc_opening_age = {
+	params ["_unit", "_raw"];
+	_raw params ["", "_personal", "_seen", "", "_side", "_error", "", "_ignored"];
+	private _age = time - _seen;
+	if (!_personal || { _ignored } || { _seen <= 0 } || { _side == sideUnknown }
+		|| { side _unit getFriend _side >= 0.6 }
+		|| { _age < 0 || { _age >= bcombat_initiative_memory_seconds } }
+		|| { _error < 0 || { _error > 2 } }) exitWith { -1 };
+
+	_age
+};
+
+// Return [eye line to estimate, personal age, feasible rises and leans with screening, probe bound].
+bcombat_fnc_cover_rises = {
+	params ["_unit", "_enemy", "_raw", "_point", "_stance"];
+	private _age = [_unit, _raw] call bcombat_fnc_opening_age;
+	if (_age < 0) exitWith { [false, -1, [], 0] };
+	private _view = [_unit, "VIEW", _enemy];
+	if (_view checkVisibility [eyePos _unit, _point] > bcombat_visibility_threshold) exitWith {
+		[true, _age, [], 1]
+	};
+	private _base = getPosASL _unit;
+	private _probes = 1;
+	private _rises = [];
+	private _screen = -1;
+	private _eyeNow = (bcombat_stance_heights get _stance) select 1;
+	private _countScreen = {
+		private _hits = [_unit, _enemy, _point, _this] call bcombat_fnc_torso_screen_hits;
+		_probes = _probes + 3;
+		if (count _hits < 3) exitWith { -1 };
+		{ _x > 0 && { _x <= bcombat_cover_opening_range } } count _hits
+	};
+	{
+		_x params ["_pose", "_muzzle", "_eye"];
+		if (_pose == _stance) then { continue };
+		_probes = _probes + 1;
+		if !([_unit, _point, _muzzle, _enemy, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear) then { continue };
+		_probes = _probes + 1;
+		if (_view checkVisibility [_base vectorAdd [0, 0, _eye], _point] <= bcombat_visibility_threshold) then { continue };
+		// Only pay for body rays once the new pose can actually help.
+		if (_screen < 0) then { _screen = 0 call _countScreen; };
+		private _projected = (_eye - _eyeNow) call _countScreen;
+		_rises pushBack [_pose, _screen, _projected];
+	} forEach ([_unit] call bcombat_fnc_cover_peek_stances);
+	// A lean keeps the kneel and moves the eye and body sideways (lib/lean.sqf).
+	([_unit, _enemy, _point, _stance, _screen, _age] call bcombat_fnc_cover_leans) params ["_leans", "_leanProbes"];
+	_probes = _probes + _leanProbes;
+	if (_leans isNotEqualTo [] && { _screen < 0 }) then {
+		_screen = 0 call _countScreen;
+		{ _x set [1, _screen]; } forEach _leans;
+	};
+	_rises append _leans;
+	[false, _age, _rises, _probes]
 };
 
 // Incoming moves require hard protection at the destination itself.
@@ -337,8 +403,9 @@ bcombat_fnc_cover_blacklist_purge = {
 
 // Atomically registers a floor-aware 3D ASL reservation for a unit (replacing any prior reservation owned by that unit).
 // Accepts _posAGL (matching buildingPos / find_cover_pos[0]) and stores ASL internally.
+// A held peek adds its temporary footprint alongside the original reservation.
 bcombat_fnc_cover_blacklist_add = {
-	params ["_unitOrGroup", "_posAGL", ["_ttl", 25, [0]]];
+	params ["_unitOrGroup", "_posAGL", ["_ttl", 25, [0]], ["_retain", false]];
 
 	private _owner = if (_unitOrGroup isEqualType objNull) then { _unitOrGroup } else { objNull };
 	private _grp = if (_unitOrGroup isEqualType grpNull) then { _unitOrGroup } else { group _unitOrGroup };
@@ -348,7 +415,7 @@ bcombat_fnc_cover_blacklist_add = {
 	private _result = [];
 	isNil {
 		private _array = [_grp] call bcombat_fnc_cover_blacklist_purge;
-		if (!isNull _owner) then {
+		if (!isNull _owner && { !_retain }) then {
 			_array = _array select { (_x param [2, objNull]) != _owner };
 		};
 		_array pushBack [_posASL, time + _ttl, _owner];
@@ -1179,6 +1246,24 @@ bcombat_fnc_cover_spot_engage_stance = {
 	_result
 };
 
+// A held crouched rifleman can use the tested right opening only. Price
+// travel to a narrow band at the end of the same nearby obstacle. Arma
+// often settles about half a metre short of a short lateral moveTo. Require
+// shelter there and an opening just beyond it. Never depend on an exact stop.
+bcombat_fnc_cover_edge_distance = {
+	params ["_unit", "_enemy", "_base", "_point", "_right"];
+	([_base, 1.35, _point, _unit, _enemy] call bcombat_fnc_close_cover_probe) params ["_full", "_wall"];
+	if (!_full || { isNull _wall }) exitWith { 0 };
+	private _screened = {
+		private _at = _base vectorAdd (_right vectorMultiply _this);
+		([_at, 0.82, _point, _unit, _enemy] call bcombat_fnc_close_cover_probe) select 1 == _wall
+	};
+	if !(0.85 call _screened) exitWith { 0 };
+	if !(1.1 call _screened) exitWith { 1.5 };
+	if (1.2 call _screened && { !(1.45 call _screened) }) exitWith { 1.8 };
+	0
+};
+
 // Initiative peek shift: the nearest spot a few metres along the soldier's line of cover, at right
 // angles to the perceived threat, from which a crouching (else standing) soldier would see that position.
 // Rays only: floor support, standing room, a straight walk, a clear muzzle and eye-to-anchor visibility.
@@ -1189,7 +1274,8 @@ bcombat_fnc_cover_find_peek_pos = {
 		["_unit", objNull, [objNull]],
 		["_threatASL", [], [[]]],
 		["_enemy", objNull, [objNull]],
-		["_maxShift", 6, [0]]
+		["_maxShift", 6, [0]],
+		["_held", false, [false]]
 	];
 
 	if (isNull _unit || { _threatASL isEqualTo [] }) exitWith { [] };
@@ -1201,11 +1287,27 @@ bcombat_fnc_cover_find_peek_pos = {
 	private _fwd = _to2D vectorMultiply (1 / _len2D);
 	private _right = [_fwd select 1, -(_fwd select 0), 0];
 
+	private _steps = [1.5, 3, 4.5, 6];
+	private _directions = [_right, _right vectorMultiply -1];
 	private _stances = [_unit] call bcombat_fnc_cover_peek_stances;
-	if (_stances isEqualTo []) exitWith { [] };
+	if (_held) then {
+		_steps = [[_unit, _enemy, _unitASL, _threatASL, _right] call bcombat_fnc_cover_edge_distance];
+		_directions = [_right];
+		_stances = _stances select { _x select 0 == "Middle" };
+	};
+	if (_stances isEqualTo [] || { _steps select 0 == 0 }) exitWith { [] };
 
 	private _grp = group _unit;
 	private _reservations = [_grp] call bcombat_fnc_cover_blacklist_purge;
+	if (_held) then {
+		// Keep a still-reserved starting position for the entire leg.
+		private _existing = _reservations findIf {
+			_x select 2 == _unit && { _x select 1 >= time + 4 } && { _unitASL distanceSqr (_x select 0) < 3 }
+				&& { (_x select 0) distance (AGLToASL (([_unit] call bcombat_fnc_cover_hold) select 1)) < 0.1 }
+		};
+		if (_existing < 0) then { _steps = []; };
+		_reservations = _reservations select { _x select 2 != _unit };
+	};
 	private _uz = _unitASL select 2;
 	private _travelFromASL = _unitASL vectorAdd [0, 0, 0.6];
 	private _result = [];
@@ -1231,14 +1333,22 @@ bcombat_fnc_cover_find_peek_pos = {
 			if ([_grp, _candASL, _reservations] call bcombat_fnc_cover_is_reserved) then { continue };
 			if ([_candASL vectorAdd [0, 0, 0.6], _travelFromASL, _unit, _enemy] call bcombat_fnc_is_hard_occluded) then { continue };
 
-			private _stance = [_unit, _candASL, _threatASL, _enemy, _stances] call bcombat_fnc_cover_spot_engage_stance;
+			if (_held) then {
+				private _mid = _unitASL vectorAdd ((_candASL vectorDiff _unitASL) vectorMultiply 0.5);
+				if (abs (_floorZ - _uz) > 0.15
+					|| { [_grp, _mid, _reservations] call bcombat_fnc_cover_is_reserved }
+					|| { [_mid, _unit] call bcombat_fnc_cover_is_occupied }
+					|| { !([_mid, _unit] call bcombat_fnc_cover_pos_clear) }
+					|| { [_candASL vectorAdd [0, 0, 1.1], _unitASL vectorAdd [0, 0, 1.1], _unit, _enemy] call bcombat_fnc_is_hard_occluded }) then { continue };
+			};
+			private _stance = [_unit, _candASL, _threatASL, _enemy, _stances, [2.5, -1] select _held] call bcombat_fnc_cover_spot_engage_stance;
 			if (_stance != "") then {
 				_result = [ASLToAGL _candASL, _stance];
 				break;
 			};
-		} forEach [_right, _right vectorMultiply -1];
+		} forEach _directions;
 		if (_result isNotEqualTo []) then { break };
-	} forEach [1.5, 3, 4.5, 6];
+	} forEach _steps;
 
 	_result
 };

@@ -1,0 +1,24 @@
+{
+  "baseline": "4a6fe43",
+  "failed_reason": null,
+  "purpose": "Approach orders and reopened views with an initiative attempt charged on a blocked lane",
+  "reference": "docs/plans/fighting_from_cover.md",
+  "runs": [
+    {
+      "baseline_side": "base",
+      "candidate": "7e28454",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-aebe07236781",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "abaf08ec0c4e40d2873bffb3f6616858fabac4328b7064244aa7cda10f93b3dd",
+        "plan.json": "016db6997165d99fe0cf481bfd37841d49caf06f7efd4c08a96f01659ff57279",
+        "report.md": "81e553223609f20bb9a13f86afb62a1ddba334ae867f443c969bf0b6860057bd",
+        "rows.csv": "13874585cfe9dacadf8dcf3318ab7f876962161b9339872e963061e6a3fa88c8"
+      }
+    }
+  ],
+  "version": 1
+}

@@ -1,0 +1,24 @@
+{
+  "baseline": "9dfdb95",
+  "failed_reason": null,
+  "purpose": "Earlier action against waiting for the opening to clear in the contributor comparison",
+  "reference": "docs/plans/fighting_from_cover.md",
+  "runs": [
+    {
+      "baseline_side": "base",
+      "candidate": "9832ae1",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-a2f1f18245b0",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "b4383c1ac969fc9ff9a388b2509a5efb031569dc7b5f8eb00da55679012bb5c2",
+        "plan.json": "016db6997165d99fe0cf481bfd37841d49caf06f7efd4c08a96f01659ff57279",
+        "report.md": "56d169c02c3e57e56baea691a8084fab5da2d3d69bcecba2e82b9d0ee14c5143",
+        "rows.csv": "1e3f5fe838936509e634b770ee3a42d6c349db1e31883dcd41f8056367ee7c5b"
+      }
+    }
+  ],
+  "version": 1
+}

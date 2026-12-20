@@ -197,6 +197,7 @@ bcombat_fnc_maintenance_tick = {
 		if ([_unit] call bcombat_fnc_owner_has_peek) then {
 			isNil { [_unit] call bcombat_fnc_owner_peek_intact; };
 		};
+		[_unit] call bcombat_fnc_lean_guard;
 		private _searchReleased = !isNil { _unit getVariable "bcombat_search_move" } && { [_unit] call bcombat_fnc_search_rejoin };
 		if ([_unit] call bcombat_fnc_is_ai_unit) then {
 			// Self-heal any orphaned LOF inhibit without a live watcher or when LOF safety is disabled.
@@ -223,9 +224,15 @@ bcombat_fnc_maintenance_tick = {
 
 			private _releasedNow = _searchReleased;
 			if ([_unit, "move"] call bcombat_fnc_owner_holds) then {
-				if !([_unit] call bcombat_fnc_has_task) then {
-					[_unit] call bcombat_fnc_task_rejoin;
-					_releasedNow = !([_unit, "move"] call bcombat_fnc_owner_holds);
+				// A voluntary look must never buy time on a hold. A reactive
+				// refresh can take over the task between scheduled statements.
+				isNil {
+					private _fire = _unit getVariable "bcombat_fire_state";
+					if (!([_unit] call bcombat_fnc_has_task) || { !isNil "_fire" && { "opening" in _fire } }
+						|| { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_peek" }) then {
+						[_unit] call bcombat_fnc_task_rejoin;
+						_releasedNow = !([_unit, "move"] call bcombat_fnc_owner_holds);
+					};
 				};
 			};
 			[_unit] call bcombat_fnc_scout_expire;
@@ -272,6 +279,7 @@ bcombat_fnc_maintenance_release_out_of_scope = {
 		if (!isNil { _x getVariable "bcombat_search_move" } && { !([_x] call bcombat_fnc_in_scope) }) then {
 			_x setVariable ["bcombat_search_move", nil];
 		};
+		[_x] call bcombat_fnc_lean_guard;
 		if (!isNil { _x getVariable "bcombat_cover_retry" } && { !([_x] call bcombat_fnc_in_scope) }) then {
 			_x setVariable ["bcombat_cover_retry", nil];
 		};

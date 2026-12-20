@@ -1,0 +1,38 @@
+[
+  {
+    "bench_lull/vanilla_180m_damage": 1,
+    "bench_advance/advance_limited": 1
+  },
+  {
+    "bench_lull/vanilla_180m_damage": 2,
+    "bench_advance/advance_limited": 2
+  },
+  {
+    "bench_lull/vanilla_180m_damage": 3,
+    "bench_advance/advance_limited": 3
+  },
+  {
+    "bench_lull/teams_200m_yellow": 1,
+    "bench_attack/attack_red_damage": 1
+  },
+  {
+    "bench_lull/teams_200m_yellow": 2,
+    "bench_attack/attack_red_damage": 2
+  },
+  {
+    "bench_lull/teams_200m_yellow": 3,
+    "bench_attack/attack_red_damage": 3
+  },
+  {
+    "bench_attack/attack_red": 1,
+    "bench_attack/attack_red_heavy": 1
+  },
+  {
+    "bench_attack/attack_red": 2,
+    "bench_attack/attack_red_heavy": 2
+  },
+  {
+    "bench_attack/attack_red": 3,
+    "bench_attack/attack_red_heavy": 3
+  }
+]

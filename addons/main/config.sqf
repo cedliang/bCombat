@@ -339,7 +339,7 @@ private _catTargetingAdv = ["bCombat Advanced", "Targeting, Pursuit & Initiative
 [
 	"bcombat_allow_initiative",
 	"CHECKBOX",
-	["Initiative in Lulls", "When an AI-led soldier knows where an enemy is but has had nothing to react to for a few seconds, it takes one short action: fires or peeks from cover, lays a short suppressive burst, steps along cover to a firing angle, or (for an Engage-at-Will RED group leader with Auto-Targeting) hands its target back to the engine's ATTACK. Respects hold-fire, AI locks, and HOLD/GUARD/SENTRY waypoints."],
+	["Initiative in Lulls", "When an AI-led soldier knows where an enemy is but has had nothing to react to for a few seconds, it takes one short action: fires or peeks from cover, lays a short suppressive burst, steps along cover to a firing angle, or (for an Engage-at-Will RED group leader with Auto-Targeting) hands its target back to the engine's ATTACK. During a cover hold it can look over a barrier towards a remembered contact. A crouched soldier at a free Halt can also try one short walk to a nearby right edge. A blocked view alone does not start the delay for another attempt. Respects hold-fire, AI locks, and HOLD/GUARD/SENTRY waypoints."],
 	_catTargeting,
 	true,
 	1
@@ -417,6 +417,15 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 	"bcombat_allow_contact_cover",
 	"CHECKBOX",
 	["Experimental: Contact Cover", "AI-led formation members in COMBAT may take nearby cover that protects their current stance and offers a clear view of a fresh enemy contact before incoming fire. Disabled by default."],
+	_catCover,
+	false,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_allow_lean",
+	"CHECKBOX",
+	["Experimental: Native Lean", "A kneeling rifleman holding cover whose eye is just hidden by the side of his cover may lean round it with the game's own lean pose to fire at a contact he is still tracking, when that keeps most of his body behind the cover. Weighed against the other looks of Initiative in Lulls during a lull, or at once when one of his own rounds stops in his cover, and by the fire task when no rise would see over the cover. Only under his own cover stop, never while the mission has locked his animations. He returns to his normal kneel when the look ends, on any order, under heavy fire or when he has to move. Disabled by default."],
 	_catCover,
 	false,
 	1

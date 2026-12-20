@@ -1,0 +1,50 @@
+[
+  {
+    "bench_hold_posture/hold_lanes": 1,
+    "bench_fighting_from_cover/approach_and_recover": 1
+  },
+  {
+    "bench_hold_posture/hold_lanes": 2,
+    "bench_fighting_from_cover/approach_and_recover": 2
+  },
+  {
+    "bench_hold_posture/hold_lanes": 3,
+    "bench_fighting_from_cover/approach_and_recover": 3
+  },
+  {
+    "bench_hold_posture/hold_lanes": 4,
+    "bench_fighting_from_cover/approach_and_recover": 4
+  },
+  {
+    "bench_opening/opening_attack": 1,
+    "bench_fighting_from_cover/hold_geometry": 1
+  },
+  {
+    "bench_opening/opening_attack": 2,
+    "bench_fighting_from_cover/hold_geometry": 2
+  },
+  {
+    "bench_opening/opening_attack": 3,
+    "bench_fighting_from_cover/hold_geometry": 3
+  },
+  {
+    "bench_opening/opening_attack": 4,
+    "bench_fighting_from_cover/hold_geometry": 4
+  },
+  {
+    "bench_opening/opening_hold": 1,
+    "bench_opening/opening_recovery": 1
+  },
+  {
+    "bench_opening/opening_hold": 2,
+    "bench_opening/opening_recovery": 2
+  },
+  {
+    "bench_opening/opening_hold": 3,
+    "bench_opening/opening_recovery": 3
+  },
+  {
+    "bench_opening/opening_hold": 4,
+    "bench_opening/opening_recovery": 4
+  }
+]

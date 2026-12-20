@@ -236,6 +236,8 @@ bcombat_fnc_task_set = {
 		}
 	) exitWith {
 		_args params [["_newEnemy", objNull], ["_newMode", 1]];
+		// A repeat of the voluntary offer cannot promote observation to fire.
+		if (_priority <= bcombat_task_prio_initiative && { "opening" in (_unit getVariable "bcombat_fire_state") }) exitWith { false };
 		[_unit, _curTask, _priority, _newEnemy, _newMode] call bcombat_fnc_task_fire_refresh;
 		if (bcombat_debug_enable && { 6 in bcombat_debug_levels }) then {
 			private _msg = format ["bcombat_fnc_task_set() - REFRESH, unit=%1, task=%2, priority=%3, args=%4", _unit, _task, _priority, _args];
@@ -263,7 +265,7 @@ bcombat_fnc_task_set = {
 	};
 
 	if (_task == "bcombat_fnc_task_fire") then {
-		_args params [["_enemy", objNull], ["_mode", 1]];
+		_args params [["_enemy", objNull], ["_mode", 1], ["_opening", [], [[]]]];
 		if (!isNull _enemy && { _unit != _enemy }) then {
 			private _wasInFormation = [_unit] call bcombat_fnc_in_formation;
 			_unit setVariable ["bcombat_fire_state", createHashMapFromArray [
@@ -279,7 +281,7 @@ bcombat_fnc_task_set = {
 				["paused", false],
 				["engaged", false],
 				["directActive", false],
-				["enemyDistance", _unit distance _enemy],
+				["enemyDistance", if (_opening isNotEqualTo []) then { _unit distance2D (_opening select 2) } else { _unit distance _enemy }],
 				["lofBlocked", _unit getVariable ["bcombat_lof_blocked", false]],
 				["lofRejected", false],
 				["suppressActiveUntil", 0],
@@ -293,12 +295,24 @@ bcombat_fnc_task_set = {
 				["sidestepAnchor", objNull],
 				["sidestepUsedMove", false]
 			]];
+			// Even ordinary initiative fire through a clear lane must yield
+			// when the order that permitted it changes during a hold.
+			if (_priority == bcombat_task_prio_initiative && { _opening isNotEqualTo [] || { [_unit] call bcombat_fnc_cover_owns_stop } }) then {
+				private _state = _unit getVariable "bcombat_fire_state";
+				_state set ["holdOrder", [[_unit] call bcombat_fnc_order_snapshot, group _unit call bcombat_fnc_group_get_waypoint]];
+				if (_opening isNotEqualTo []) then {
+					_state set ["opening", _opening];
+					_state set ["lastIncoming", _unit getVariable ["bcombat_suppression_time", -1e6]];
+				};
+			};
 		};
 	};
 
 	if (_task == "bcombat_fnc_task_peek") then {
 		_args = +_args;
 		_args set [4, [_unit] call bcombat_fnc_order_snapshot];
+		// Attach the live hold after copying the task arguments.
+		if (count _args > 6) then { (_args select 6) set ["hold", [_unit] call bcombat_fnc_cover_hold]; };
 	};
 
 	if (_task == "bcombat_fnc_task_move_to_cover") then {
@@ -349,11 +363,72 @@ bcombat_fnc_task_set = {
 	true
 };
 
+// The current opening may disappear before the script starts. Recheck
+// orders even for an ordinary initiative shot taken from a hold. Only
+// a fresh posture proposal needs permission to expose more of the body.
+bcombat_fnc_held_fire_intact = {
+	params ["_unit", "_state"];
+	(_state get "holdOrder") params ["_order", "_waypoint"];
+	[_unit] call bcombat_fnc_cover_owns_stop
+		&& { [_unit, _order] call bcombat_fnc_order_intact }
+		&& { currentCommand _unit == (_order select 2) }
+		&& { (group _unit call bcombat_fnc_group_get_waypoint) isEqualTo _waypoint }
+		&& { !("opening" in _state) || {
+			(_unit getVariable ["bcombat_suppression_time", -1e6]) == (_state get "lastIncoming")
+				// The lean's own root motion is not a walk.
+				&& { [_unit, _state get "enemy", [_unit getVariable ["bcombat_peek_stance", ""]] call bcombat_fnc_lean_is_pose] call bcombat_fnc_may_raise_in_cover }
+		} }
+};
+
+bcombat_fnc_opening_probe = {
+	params ["_unit", "_state", "_curPeek"];
+	(_state get "opening") params ["_pose", "_base", "_point"];
+	private _enemy = _state get "enemy";
+	if !([_unit, _state] call bcombat_fnc_held_fire_intact) exitWith { false };
+	private _raw = _unit targetKnowledge _enemy;
+	([_unit, [_raw, time] call bcombat_fnc_knowledge_from_raw] call bcombat_fnc_anchor_from_knowledge) params ["_known", "_now"];
+	if (!_known || { _now distance2D _point > 2 } || { ([_unit, _raw] call bcombat_fnc_opening_age) < 0 }) exitWith { false };
+	if (_curPeek == "") exitWith {
+		if (_state get "engaged" || { ([_unit] call bcombat_fnc_stance_get) != _base }) exitWith { false };
+		private _height = (bcombat_stance_heights get _base) select 0;
+		if ([_unit, _now, _height, _enemy, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear) exitWith { false };
+		([_unit, _enemy, _raw, _now, _base] call bcombat_fnc_cover_rises) params ["_view", "_age", "_rises"];
+		private _level = _unit getVariable ["bcombat_suppression_level", 0];
+		private _bold = [_unit] call bcombat_fnc_initiative_disposition;
+		(([_view, _level, _bold, _age, _rises] call bcombat_fnc_opening_choice) select 0) == _pose
+	};
+	if ([_pose] call bcombat_fnc_lean_is_pose) exitWith {
+		[_unit] call bcombat_fnc_lean_permitted && { [_unit, _pose, _now, _enemy] call bcombat_fnc_lean_opening_intact }
+	};
+	(bcombat_stance_heights get _pose) params ["_muzzle", "_eye"];
+	[_unit, _now, _muzzle, _enemy, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear
+		&& { ([_unit, "VIEW", _enemy] checkVisibility [(getPosASL _unit) vectorAdd [0,0,_eye], _now]) > bcombat_visibility_threshold }
+};
+
+// A predicted opening never grants direct fire. Use the normal physical
+// visibility check only after the actual eye reaches the remembered opening.
+// A different bearing must get its own response, never redirect this task.
+bcombat_fnc_opening_view = {
+	params ["_unit", "_enemy", "_state"];
+	if !([_unit] call bcombat_fnc_peek_reached) exitWith { 0 };
+	private _point = (_state getOrDefault ["opening", []]) param [2, []];
+	if (_point isEqualTo []) exitWith { 0 };
+	if ([_unit, ASLToAGL _point] call bcombat_fnc_relativeDirTo >= 90) exitWith { 0 };
+	if (([_unit, "VIEW", _enemy] checkVisibility [eyePos _unit, _point]) <= bcombat_visibility_threshold) exitWith { 0 };
+	private _view = [_unit, _enemy] call bcombat_fnc_visibility;
+	if (_view <= bcombat_visibility_threshold || { aimPos _enemy distance2D _point > 2 }) exitWith { 0 };
+	_view
+};
+
 // Active-fire peek controller: rises just enough to fire from behind low cover under moderate suppression
 // (<= 60): Down->Middle, Down->Up when crouching would still be blocked, or Middle->Up. Drops back on > 65,
 // reload, sight loss, or hold-fire.
 bcombat_fnc_task_fire_update_peek = {
 	params ["_unit", "_state", ["_forceProbe", false]];
+	if (canSuspend && { "holdOrder" in _state }) exitWith { [bcombat_fnc_task_fire_update_peek, _this] call CBA_fnc_directCall };
+	// A voluntary shot admitted through a clear lane cannot silently
+	// turn into a rise. It needs a new comparison if the lane closes.
+	if ("holdOrder" in _state && { !("opening" in _state) }) exitWith {};
 
 	private _curPeek = _unit getVariable ["bcombat_peek_stance", ""];
 	private _level = _unit getVariable ["bcombat_suppression_level", 0];
@@ -386,18 +461,49 @@ bcombat_fnc_task_fire_update_peek = {
 	if (!_forceProbe && { time < _nextProbe }) exitWith {};
 	_state set ["nextPeekProbe", time + 0.5];
 
+	if ("opening" in _state) exitWith {
+		if !([_unit, _state, _curPeek] call bcombat_fnc_opening_probe) exitWith {
+			[_unit] call bcombat_fnc_peek_clear;
+		};
+		if (_curPeek == "") then {
+			(_state get "opening") params ["_pose", "_base"];
+			// Leave the native gaze and assignment alone until actual sight.
+			if ([_unit, _state, _base, _pose] call bcombat_fnc_task_fire_raise) then {
+				[_unit, _enemy] call bcombat_fnc_cover_note_look;
+			};
+		};
+	};
+
 	private _anchor = [_unit, _enemy] call bcombat_fnc_get_threat_anchor;
 	_anchor params ["_hasAnchor", "_threatASL"];
 	if (!_hasAnchor) exitWith {
 		if (_curPeek != "") then { [_unit] call bcombat_fnc_peek_clear; };
 	};
 
+	// A normal fire refresh can take over a voluntary look. Keep all
+	// hypothetical heights during a hold on the permitted point.
+	private _held = [_unit] call bcombat_fnc_cover_owns_stop;
+	if (_held && { !(_unit checkAIFeature "COVER")
+		|| { !(toUpper unitPos _unit in ["AUTO", toUpper (_unit getVariable ["bcombat_stance", ""])]) } }) exitWith {
+		[_unit] call bcombat_fnc_peek_clear;
+	};
+	// Outside its opening plan a lean is kept only while the hold
+	// that allowed it stands and the lean still sees the threat.
+	// Any movement duty restores it: the engine would walk him off in the lean.
+	if ([_curPeek] call bcombat_fnc_lean_is_pose) exitWith {
+		if !([_unit] call bcombat_fnc_lean_permitted
+			&& { [_unit, _enemy, true] call bcombat_fnc_may_raise_in_cover }
+			&& { [_unit, _curPeek, _threatASL, _enemy] call bcombat_fnc_lean_opening_intact }) then {
+			if (currentCommand _unit != "STOP") then { _state set ["leanReplaced", true]; };
+			[_unit] call bcombat_fnc_peek_clear;
+		};
+	};
 	if (_curPeek != "") exitWith {
 		private _baseStance = _state getOrDefault ["peekBaseStance", "Middle"];
 		private _peekEyeZ = (bcombat_stance_heights get _curPeek) select 1;
 		private _baseASL = getPosASL _unit;
 		private _peekEyeASL = [_baseASL select 0, _baseASL select 1, (_baseASL select 2) + _peekEyeZ];
-		private _peekCanSee = ([_unit, "VIEW", _enemy] checkVisibility [_peekEyeASL, aimPos _enemy]) > bcombat_visibility_threshold;
+		private _peekCanSee = ([_unit, "VIEW", _enemy] checkVisibility [_peekEyeASL, if (_held) then { _threatASL } else { aimPos _enemy }]) > bcombat_visibility_threshold;
 		private _baseMuzzleZ = (bcombat_stance_heights get _baseStance) select 0;
 		private _baseBlocked = !([_unit, _threatASL, _baseMuzzleZ, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear);
 		if (!_peekCanSee || { !_baseBlocked }) then {
@@ -405,6 +511,8 @@ bcombat_fnc_task_fire_update_peek = {
 		};
 	};
 
+	// A lean still being restored (or waiting out a mission animation lock) keeps the body: no new posture yet.
+	if ((_unit getVariable ["bcombat_lean", []]) isNotEqualTo []) exitWith {};
 	private _stance = [_unit] call bcombat_fnc_stance_get;
 	if (_stance == "Up") exitWith {};
 
@@ -417,16 +525,53 @@ bcombat_fnc_task_fire_update_peek = {
 		(bcombat_stance_heights get _x) params ["_nextMuzzleZ", "_nextEyeZ"];
 		if (
 			[_unit, _threatASL, _nextMuzzleZ, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear
-			&& { ([_unit, "VIEW", _enemy] checkVisibility [_baseASL vectorAdd [0, 0, _nextEyeZ], aimPos _enemy]) > bcombat_visibility_threshold }
+			&& { ([_unit, "VIEW", _enemy] checkVisibility [_baseASL vectorAdd [0, 0, _nextEyeZ], if (_held) then { _threatASL } else { aimPos _enemy }]) > bcombat_visibility_threshold }
 		) exitWith { _nextStance = _x; };
 	} forEach ([["Middle", "Up"], ["Up"]] select (_stance == "Middle"));
-	if (_nextStance == "") exitWith {};
+	// No rise clears. A held kneel may lean round the side of his cover instead, when the comparison a voluntary
+	// look uses prefers it. Only at a contact he still tracks (lib/lean.sqf): skip the rays otherwise.
+	if (_nextStance == "") exitWith {
+		if (!_held || { _stance != "Middle" } || { !([_unit] call bcombat_fnc_lean_permitted) }) exitWith {};
+		private _raw = _unit targetKnowledge _enemy;
+		private _age = [_unit, _raw] call bcombat_fnc_opening_age;
+		if (_age < 0 || { _age > bcombat_lean_sight_age } || { !([_unit, _enemy, false] call bcombat_fnc_may_raise_in_cover) }) exitWith {};
+		([_unit, _enemy, _raw, _threatASL, _stance] call bcombat_fnc_cover_rises) params ["_view", "_seenAge", "_options"];
+		private _bold = [_unit] call bcombat_fnc_initiative_disposition;
+		private _winner = ([_view, _level, _bold, _seenAge, _options] call bcombat_fnc_opening_choice) select 0;
+		if ([_winner] call bcombat_fnc_lean_is_pose) then {
+			[_unit, _state, _stance, _winner] call bcombat_fnc_task_fire_raise;
+		};
+	};
 
+	[_unit, _state, _stance, _nextStance] call bcombat_fnc_task_fire_raise;
+};
+
+bcombat_fnc_task_fire_raise = {
+	params ["_unit", "_state", "_stance", "_nextStance"];
+	// A lean keeps the stance and its weak request; the pose itself is the peek (lib/lean.sqf).
+	if ([_nextStance] call bcombat_fnc_lean_is_pose) exitWith {
+		private _trigger = if ("opening" in _state) then { (_state get "opening") param [3, "initiative"] } else { "fire" };
+		if !([_unit, _nextStance, _trigger] call bcombat_fnc_lean_enter) exitWith { false };
+		_state set ["peekBaseStance", _stance];
+		_unit setVariable ["bcombat_peek_stance", _nextStance];
+		true
+	};
+	// A strong mission order can match our old tag. A rejected weak
+	// request owns no stance, even if the nominal posture would work.
+	_unit setUnitPosWeak _nextStance;
+	if (toUpper unitPos _unit != toUpper _nextStance && { [_unit] call bcombat_fnc_cover_owns_stop }) exitWith {
+		// Arma keeps a hidden weak request under a strong order. Withdraw
+		// ours now so a later mission AUTO cannot resurrect this peek.
+		_unit setUnitPosWeak "AUTO";
+		_unit setVariable ["bcombat_stance", nil];
+		[{ format ["peek refused unit=%1 wanted=%2 retained=%3", _unit, _nextStance, unitPos _unit] }, 7] call bcombat_fnc_debug;
+		false
+	};
 	_state set ["peekBaseStance", _stance];
 	_unit setVariable ["bcombat_peek_stance", _nextStance];
-	_unit setUnitPosWeak _nextStance;
 	_unit setVariable ["bcombat_stance", _nextStance];
-	[{ format ["peek enter unit=%1 from=%2 to=%3 level=%4", _unit, _stance, _nextStance, _level] }, 7] call bcombat_fnc_debug;
+	[{ format ["peek enter unit=%1 from=%2 to=%3 level=%4", _unit, _stance, _nextStance, _unit getVariable ["bcombat_suppression_level", 0]] }, 7] call bcombat_fnc_debug;
+	true
 };
 
 bcombat_fnc_task_fire_sidestep_release_move = {
@@ -467,6 +612,7 @@ bcombat_fnc_task_fire_try_sidestep = {
 
 	if (
 		!bcombat_allow_lof_sidestep
+		|| { "holdOrder" in _state }
 		|| { _state getOrDefault ["sidestepAttempted", false] }
 		|| { _state getOrDefault ["sidestepActive", false] }
 	) exitWith { false };
@@ -640,9 +786,13 @@ bcombat_fnc_task_fire_engage = {
 
 	private _enemy = _state get "enemy";
 	private _mode = _state get "mode";
+	if ("holdOrder" in _state && { !([_unit, _state] call bcombat_fnc_held_fire_intact) }) exitWith {};
 	if ([_unit, _enemy] call bcombat_fnc_is_target_ignored) exitWith {};
 	if (isNull _enemy || { !alive _enemy } || { !([_unit] call bcombat_fnc_is_ai_unit) }) exitWith {};
 
+	if ("opening" in _state && { _view <= bcombat_visibility_threshold }) exitWith {
+		[_unit] call bcombat_fnc_peek_clear;
+	};
 	private _dist = _unit distance _enemy;
 	_state set ["enemyDistance", _dist];
 	_state set ["lofRejected", false];
@@ -697,7 +847,8 @@ bcombat_fnc_task_fire_engage = {
 		[_unit] call bcombat_fnc_lof_inhibit_clear;
 
 		if (
-			[_unit] call bcombat_fnc_can_auto_target
+			(!("holdOrder" in _state) || { currentCommand _unit != "ATTACK" })
+			&& { [_unit] call bcombat_fnc_can_auto_target }
 			&& { [_unit] call bcombat_fnc_can_reposition }
 			&& { _dist < (bcombat_targeting_max_distance select (unitCombatMode _unit == "RED")) }
 			&& { damage _unit < 0.25 }
@@ -707,9 +858,12 @@ bcombat_fnc_task_fire_engage = {
 			_unit doTarget _enemy;
 		};
 
+		// An ATTACK can move under a buried STOP. Volunteering a
+		// look gives no authority to freeze that movement.
 		private _maxSpeed = [3, 3.5] select (_mode == 2);
 		if (
-			[_unit] call bcombat_fnc_can_reposition
+			!("holdOrder" in _state && { currentCommand _unit == "ATTACK" })
+			&& { [_unit] call bcombat_fnc_can_reposition }
 			&& {
 				_speed < _maxSpeed
 				|| { (assignedTarget _unit) == _enemy }
@@ -783,7 +937,7 @@ bcombat_fnc_task_fire_engage = {
 	} else {
 		private _suppressed = false;
 		private _peekTarget = _unit getVariable ["bcombat_peek_stance", ""];
-		private _risingToPeek = _peekTarget != "" && { ([_unit] call bcombat_fnc_stance_get) != _peekTarget };
+		private _risingToPeek = _peekTarget != "" && { !([_unit] call bcombat_fnc_peek_reached) };
 		if (
 			!_risingToPeek
 			&& { bcombat_allow_suppressive_fire }
@@ -832,6 +986,13 @@ bcombat_fnc_task_fire_refresh = {
 	private _curMode = _state get "mode";
 	private _engaged = _state get "engaged";
 
+	// A reactive refresh takes over the same task and its normal permissions.
+	if ("holdOrder" in _state && { _priority > bcombat_task_prio_initiative }) then {
+		_state deleteAt "holdOrder";
+		_state deleteAt "opening";
+		_state deleteAt "lastIncoming";
+		if (_newEnemy != _curEnemy) then { [_unit] call bcombat_fnc_peek_clear; };
+	};
 	_state set ["mode", _curMode max _newMode];
 	_state set ["engageUntil", (_state get "engageUntil") max (time + 2)];
 
@@ -1279,20 +1440,27 @@ bcombat_fnc_task_throw_cleanup = {
 
 bcombat_fnc_task_fire = {
 	params ["_unit", "_task", "_priority", "_args"];
-	_args params [["_enemy", objNull], ["_mode", 1]];
+	_args params [["_enemy", objNull], ["_mode", 1], ["_opening", [], [[]]]];
+	private _state = _unit getVariable "bcombat_fire_state";
+	// A refresh can replace the original focus before the script starts.
+	if (isNil "_state") exitWith { [_unit, _thisScript, false] call bcombat_fnc_task_self_clear; };
+	if (_opening isNotEqualTo []) then { _enemy = _state get "enemy"; };
 
 	if (
 		!([_unit] call bcombat_fnc_is_ai_unit)
 		|| { isNull _enemy }
 		|| { _unit == _enemy }
 	) exitWith {
-		[_unit, _thisScript, false] call bcombat_fnc_task_self_clear;
+		// Even before its first command, a look has a live plan. A stale
+		// plan would let maintenance review a hold during an unrelated task.
+		[_unit, _thisScript, "holdOrder" in _state || { _opening isNotEqualTo [] }] call bcombat_fnc_task_self_clear;
 	};
 
-	private _state = _unit getVariable "bcombat_fire_state";
-
+	if ("holdOrder" in _state && { !([_unit, _state] call bcombat_fnc_held_fire_intact) }) exitWith {
+		[_unit, _thisScript] call bcombat_fnc_task_self_clear;
+	};
 	private _canReposition = [_unit] call bcombat_fnc_can_reposition;
-	if (_canReposition) then {
+	if (_canReposition && { !("holdOrder" in _state) || { currentCommand _unit != "ATTACK" } }) then {
 		[_unit, "bcombat_task_ai_state", ["AUTOTARGET"]] call bcombat_fnc_save_ai_state;
 	};
 
@@ -1302,7 +1470,8 @@ bcombat_fnc_task_fire = {
 	// Keep currently assigned target, if hostile, unprotected, visible, and LOF-safe (or fallback if _enemy is also blocked)
 	private _atarget = assignedTarget _unit;
 	if (
-		!(isNull _atarget)
+		!("opening" in _state)
+		&& { !(isNull _atarget) }
 		&& { _unit != _atarget }
 		&& { _atarget != _enemy }
 		&& { alive _atarget }
@@ -1338,7 +1507,9 @@ bcombat_fnc_task_fire = {
 		&& { !([_unit, _state get "enemy"] call bcombat_fnc_is_target_ignored) }
 	) then {
 		[_unit, _state, true] call bcombat_fnc_task_fire_update_peek;
-		[_unit, _state] call bcombat_fnc_task_fire_engage;
+		// A remembered opening authorises only a look. Wait for the
+		// existing contact check before giving the fire executor a target.
+		if !("opening" in _state) then { [_unit, _state] call bcombat_fnc_task_fire_engage; };
 		_state set ["engaged", true];
 
 		if !(_state getOrDefault ["lofRejected", false]) then {
@@ -1351,7 +1522,13 @@ bcombat_fnc_task_fire = {
 				if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { true };
 				if !([_unit] call bcombat_fnc_may_open_fire) exitWith { true };
 				if (_canReposition && { !([_unit] call bcombat_fnc_can_reposition) }) exitWith { true };
+				if ("holdOrder" in _state && { !([_unit, _state] call bcombat_fnc_held_fire_intact) }) exitWith { true };
 				if (_state getOrDefault ["lofRejected", false]) exitWith { true };
+				// An order or an engine ATTACK replaced the STOP a lean was held under. The lean cannot see from
+				// the kneel its restore leaves, so the look and its fire pause end now rather than after the contact
+				// delay.
+				if (_state getOrDefault ["leanReplaced", false]
+					|| { [_unit getVariable ["bcombat_peek_stance", ""]] call bcombat_fnc_lean_is_pose && { currentCommand _unit != "STOP" } }) exitWith { true };
 
 				private _curEnemy = _state get "enemy";
 				if (
@@ -1369,8 +1546,7 @@ bcombat_fnc_task_fire = {
 
 				if !(_state getOrDefault ["sidestepActive", false]) then {
 					[_unit, _state, false] call bcombat_fnc_task_fire_update_peek;
-					private _peekStance = _unit getVariable ["bcombat_peek_stance", ""];
-					if (_peekStance != "" && { !(_state getOrDefault ["visible", false]) } && { ([_unit] call bcombat_fnc_stance_get) == _peekStance }) then {
+					if (!(_state getOrDefault ["visible", false]) && { [_unit] call bcombat_fnc_peek_reached }) then {
 						_nextContactCheck = time;
 					};
 
@@ -1380,7 +1556,9 @@ bcombat_fnc_task_fire = {
 					};
 					if (time >= _nextContactCheck) then {
 						_nextContactCheck = time + 1;
-						private _view = [_unit, _curEnemy] call bcombat_fnc_visibility;
+						private _view = if ("opening" in _state) then {
+							[_unit, _curEnemy, _state] call bcombat_fnc_opening_view
+						} else { [_unit, _curEnemy] call bcombat_fnc_visibility };
 						if (_view > bcombat_visibility_threshold) then {
 							_lastContact = time;
 							if !(_state getOrDefault ["visible", false]) then {
@@ -1405,6 +1583,7 @@ bcombat_fnc_task_fire = {
 					&& { (time - (_unit getVariable ["bcombat_lof_blocked_since", time])) >= 4.0 }
 				) exitWith { true };
 
+				if ("opening" in _state && { (_unit getVariable ["bcombat_peek_stance", ""]) == "" }) exitWith { true };
 				private _minEnd = _state get "engageUntil";
 				private _stopped = _state get "paused";
 				// Burst record survives a temporary LOF inhibit (so the hold covers the re-arm) but not ownership loss.
@@ -2416,8 +2595,61 @@ bcombat_fnc_task_peek_stop_walk = {
 	true
 };
 
+// A held walk uses the peek task's admission, clock and cleanup. It
+// cannot borrow the free walk's doMove or its follow, watch and fire exits.
+bcombat_fnc_task_edge_check = {
+	params ["_unit", "_args", "_launch"];
+	_args params ["_pos", "_enemy", "", "_point", "_order", "", "_edge"];
+	private _hold = _edge get "hold";
+	if (!([_unit, _order, true] call bcombat_fnc_order_intact)
+		|| { (group _unit call bcombat_fnc_group_get_waypoint) isNotEqualTo (_edge get "waypoint") }) exitWith { "order changed" };
+	if !([_unit, _enemy, !_launch] call bcombat_fnc_may_raise_in_cover) exitWith { "opening permission lost" };
+	if !([_unit, _enemy, _hold] call bcombat_fnc_edge_permitted) exitWith { "movement permission lost" };
+	if ((_unit getVariable ["bcombat_suppression_time", -1e6]) != (_edge get "incoming")
+		|| { (_unit getVariable ["bcombat_suppression_level", 0]) > 25 }) exitWith { "renewed pressure" };
+	private _raw = [];
+	if (([_unit, _unit findNearestEnemy _unit, _raw] call bcombat_fnc_initiative_target) != _enemy) exitWith { "focus changed" };
+	([_unit, [_raw, time] call bcombat_fnc_knowledge_from_raw] call bcombat_fnc_anchor_from_knowledge) params ["_valid", "_now"];
+	if (!_valid || { _now distance2D _point > 2 } || { ([_unit, _raw] call bcombat_fnc_opening_age) < 0 }) exitWith { "lost estimate" };
+	private _spots = [group _unit] call bcombat_fnc_cover_blacklist_purge;
+	private _asl = AGLToASL _pos;
+	if (_spots findIf { _x select 2 == _unit && { (_x select 0) distance _asl < 0.1 } } < 0) exitWith { "reservation lost" };
+	if (_launch) exitWith {
+		if (time - ([_unit] call bcombat_fnc_initiative_last_activity) < ([_unit] call bcombat_fnc_initiative_lull)
+			|| { !([_unit] call bcombat_fnc_is_in_detail_range) }) exitWith { "lull ended" };
+		if ([_unit, _now, (bcombat_stance_heights get "Middle") select 0, _enemy, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear) exitWith { "lane opened" };
+		([_unit, _enemy, _raw, _now, "Middle"] call bcombat_fnc_cover_rises) params ["_view", "_age", "_rises"];
+		private _bold = [_unit] call bcombat_fnc_initiative_disposition;
+		private _level = _unit getVariable ["bcombat_suppression_level", 0];
+		if (([_view, _level, _bold, _age, _rises, true] call bcombat_fnc_opening_choice) select 0 != "edge") exitWith { "choice changed" };
+		private _offer = [_unit, _enemy, _now, _hold] call bcombat_fnc_initiative_edge;
+		if (_offer isEqualTo [] || { _pos distance (_offer select 0) >= 0.1 }) exitWith { "opening changed" };
+		""
+	};
+	(expectedDestination _unit) params ["_plan", "_mode"];
+	if (_mode != "LEADER PLANNED" || { _plan distance2D _pos >= 0.1 }) exitWith { "plan replaced" };
+	if (moveToFailed _unit) exitWith { "walk failed" };
+	if (moveToCompleted _unit) exitWith { "walk complete" };
+	private _start = _edge get "start";
+	if (_unit distance2D _pos > (_start distance2D _pos) + 0.2 || { _unit distance2D _start > 2 }) exitWith { "off course" };
+	if ([_asl, _unit] call bcombat_fnc_cover_is_occupied
+		|| { _spots findIf { _x select 2 != _unit && { (_x select 0) distanceSqr _asl < 3 } } >= 0 }) exitWith { "occupied" };
+	if (time >= (_edge get "until")) exitWith { "walk timed out" };
+	if (([_unit, "VIEW", _enemy] checkVisibility [eyePos _unit, _now]) > bcombat_visibility_threshold) exitWith { "view restored" };
+	""
+};
+
 bcombat_fnc_task_peek_cleanup = {
-	params ["_unit", ["_task", []], ["_preempted", false]];
+	params ["_unit", ["_task", []], ["_preempted", false], ["_reason", "interrupted"]];
+	private _args = _task param [3, []];
+	if (count _args > 6) exitWith {
+		_args params ["_pos", "", "", "", "_order", "", "_edge"];
+		private _issued = "until" in _edge;
+		private _stop = _issued && { [_unit, _pos, _edge get "hold", _order] call bcombat_fnc_owner_edge_stop };
+		[_unit, AGLToASL _pos] call bcombat_fnc_cover_blacklist_release;
+		[_unit, "edge", ["declined", "ended"] select _issued, ["none", "doStop"] select _stop,
+			_edge getOrDefault ["reason", _reason], "initiative"] call bcombat_fnc_owner_log;
+	};
 
 	// The task's own destination, so a peek preempted before its script ran still releases its reservation.
 	private _pos = (_task param [3, []]) param [0, []];
@@ -2457,6 +2689,34 @@ bcombat_fnc_task_peek = {
 	private _handle = _thisScript;
 	private _current = {
 		((_unit getVariable ["bcombat_task", []]) param [0, scriptNull]) isEqualTo _handle
+	};
+
+	if (count _args > 6) exitWith {
+		private _edge = _args select 6;
+		private _check = {
+			if (!call _current) exitWith { true };
+			private _launch = !("until" in _edge);
+			private _reason = [_unit, _args, _launch] call bcombat_fnc_task_edge_check;
+			if (_reason != "") exitWith {
+				_edge set ["reason", _reason];
+				[_unit, _handle] call bcombat_fnc_task_self_clear;
+				true
+			};
+			if (_launch) then {
+				_edge set ["until", time + 4];
+				[_unit, _pos] call bcombat_fnc_owner_edge_move;
+			};
+			false
+		};
+		private _done = false;
+		isNil { _done = call _check; };
+		if (!_done) then {
+			waitUntil {
+				sleep 0.1;
+				isNil { _done = call _check; };
+				_done
+			};
+		};
 	};
 
 	// A reservation precedes the scheduled script. It gives no right to

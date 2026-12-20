@@ -58,6 +58,10 @@ if (_probeReceived) then {
 };
 BCT_hcProbeResult = nil;
 
+[_hcOwner] call compile preprocessFileLineNumbers "tests\opening_fixture.sqf";
+[_hcOwner] call compile preprocessFileLineNumbers "tests\edge_fixture.sqf";
+[_hcOwner] call compile preprocessFileLineNumbers "tests\lean_fixture.sqf";
+
 call compile preprocessFileLineNumbers "tests\evidence_helpers.sqf";
 // The old owner's authority to stop an initiative step or discard
 // its point on a cover claim must also die with local observation.

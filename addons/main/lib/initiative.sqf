@@ -71,14 +71,16 @@ bcombat_fnc_initiative_burst_line_open = {
 
 // Shared guard for every initiative action. Returns the chosen target or objNull.
 bcombat_fnc_initiative_target = {
-	params ["_unit", "_enemy"];
+	params ["_unit", "_enemy", ["_raw", []]];
 
 	// The engine's own attack target is the soldier's current focus. Fall back to the nearest known enemy.
 	private _target = getAttackTarget _unit;
 	if (isNull _target || { !alive _target } || { !([_unit, _target] call bcombat_fnc_is_enemy) }) then { _target = _enemy; };
-	if (isNull _target || { !alive _target } || { [_unit, _target] call bcombat_fnc_is_target_ignored }) exitWith { objNull };
+	if (isNull _target || { !alive _target }) exitWith { objNull };
 
-	([_unit, _target] call bcombat_fnc_get_target_knowledge) params ["_known", "_age"];
+	_raw append (_unit targetKnowledge _target);
+	if (_raw param [7, false]) exitWith { objNull };
+	([_raw, time] call bcombat_fnc_knowledge_from_raw) params ["_known", "_age"];
 	if (!_known || { _age < 0 } || { _age >= bcombat_initiative_memory_seconds }) exitWith { objNull };
 	_target
 };
@@ -134,8 +136,72 @@ bcombat_fnc_initiative_can_handback = {
 		&& { !(((_grp call bcombat_fnc_group_get_waypoint) select 2) in ["HOLD", "GUARD", "SENTRY"]) }
 };
 
+// Only consider movement where it could win. The walk costs at least
+// as much as even a fully exposed rise. No current eye line, no useful
+// ordinary rise and a live, unspent hold are necessary for this search.
+bcombat_fnc_initiative_edge = {
+	params ["_unit", "_target", "_point", "_hold"];
+	if ([_unit, "edge", false] call bcombat_fnc_cover_field
+		|| { !([_unit, _target, _hold] call bcombat_fnc_edge_permitted) }
+		|| { [_unit] call bcombat_fnc_cover_stop_pending }
+		|| { time + 4 >= (_hold select 4) }
+		|| { (expectedDestination _unit) select 1 != "DoNotPlan" }
+		|| { animationState _unit != "amovpknlmstpsraswrfldnon" }
+		|| { _unit distance2D _point < bcombat_halt_min_distance }) exitWith { [] };
+	private _spot = [_unit, _point, _target, 1.8, true] call bcombat_fnc_cover_find_peek_pos;
+	if (_spot isEqualTo []) exitWith { [] };
+	private _area = [_unit, "hold"] call bcombat_fnc_leash_area;
+	if (_area isEqualTo [] || { !(_unit inArea _area) } || { !((_spot select 0) inArea _area) }) exitWith { [] };
+	_spot
+};
+
+// An obstructed view isn't an attempt. Back off only after the owner
+// actually admitted a task. Never repeat a look on the same old sight.
+bcombat_fnc_initiative_opening = {
+	params ["_unit", "_target", "_raw", "_point", "_level", "_bold", "_fails", ["_trigger", "initiative"]];
+	if !([_unit, _target] call bcombat_fnc_may_raise_in_cover) exitWith { "" };
+	if !([_unit, bcombat_task_prio_initiative, "fire"] call bcombat_fnc_owner_may_act) exitWith { "" };
+	// A lean still being restored keeps the body (lib/lean.sqf).
+	if ((_unit getVariable ["bcombat_lean", []]) isNotEqualTo []) exitWith { "" };
+	private _stance = [_unit] call bcombat_fnc_stance_get;
+	private _looks = [_unit, "looks", []] call bcombat_fnc_cover_field;
+	if (_stance == "Up" || { _looks findIf { _x select 0 == _target && { (_raw select 2) <= (_x select 1) } } >= 0 }) exitWith { "" };
+	([_unit, _target, _raw, _point, _stance] call bcombat_fnc_cover_rises) params ["_view", "_age", "_rises", "_probes"];
+	private _hold = [_unit] call bcombat_fnc_cover_hold;
+	private _spot = [];
+	if (!_view && { _rises isEqualTo [] } && { _stance == "Middle" } && { _age >= 0 }
+		&& { ([_view, _level, _bold, _age, [], true] call bcombat_fnc_opening_choice) select 0 == "edge" }) then {
+		_spot = [_unit, _target, _point, _hold] call bcombat_fnc_initiative_edge;
+	};
+	([_view, _level, _bold, _age, _rises, _spot isNotEqualTo []] call bcombat_fnc_opening_choice) params ["_winner", "_options"];
+	[{ format ["opening unit=%1 cmd=%2 focus=%3 assigned=%4 threat=%5 age=%6 view=%7 probes=%8 level=%9 screen=%10 scores=%11 choice=%12 edge=%13",
+		_unit, currentCommand _unit, _target, assignedTarget _unit, ([_unit] call bcombat_fnc_cover_hold) param [6, objNull],
+		_age, _view, _probes + 1, _level, _rises, _options, _winner, _spot] }, 7] call bcombat_fnc_debug;
+	if (_winner == "edge") exitWith {
+		private _pos = _spot select 0;
+		private _edge = createHashMapFromArray [
+			["incoming", _unit getVariable ["bcombat_suppression_time", -1e6]],
+			["start", getPosATL _unit], ["waypoint", group _unit call bcombat_fnc_group_get_waypoint]
+		];
+		if !([_unit, "bcombat_fnc_task_peek", bcombat_task_prio_initiative, [_pos, _target, "Middle", _point, [], false, _edge]] call bcombat_fnc_task_set) exitWith { "" };
+		// Keep the original reservation. The task owns only the extra footprint.
+		[_unit, _pos, 6, true] call bcombat_fnc_cover_blacklist_add;
+		[_unit, "edge", "requested", "none", "blocked view", _trigger] call bcombat_fnc_owner_log;
+		_unit setVariable ["bcombat_initiative", [time, _fails + 1, "shift"]];
+		"shift"
+	};
+	if !(_winner in ["Middle", "Up"] || { [_winner] call bcombat_fnc_lean_is_pose }) exitWith { "" };
+	private _plan = [_winner, _stance, _point, _trigger];
+	if !([_unit, "bcombat_fnc_task_fire", bcombat_task_prio_initiative, [_target, 1, _plan]] call bcombat_fnc_task_set) exitWith { "" };
+	_unit setVariable ["bcombat_initiative", [time, _fails + 1, "fire"]];
+	"fire"
+};
+
+// _struck: the holder's own round has just stopped in his cover (bcombat_fnc_lean_struck). That is something to
+// react to, so no lull is awaited, but only the look over or round his cover is considered.
 bcombat_fnc_initiative_try = {
-	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]], ["_holdingCover", false, [false]]];
+	if (canSuspend && { _this param [2, false] }) exitWith { [bcombat_fnc_initiative_try, _this] call CBA_fnc_directCall };
+	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]], ["_holdingCover", false, [false]], ["_struck", false, [false]]];
 
 	if (!bcombat_allow_initiative || { !([_unit] call bcombat_fnc_is_ai_unit) }) exitWith { "" };
 
@@ -177,14 +243,26 @@ bcombat_fnc_initiative_try = {
 		_fails = 0;
 	};
 	private _lull = [_unit] call bcombat_fnc_initiative_lull;
-	if (time - _lastActivity < _lull || { time - _lastTry < _lull * (1 + (_fails min 2)) }) exitWith { "" };
+	if (!_struck && { time - _lastActivity < _lull || { time - _lastTry < _lull * (1 + (_fails min 2)) } }) exitWith { "" };
 
-	private _target = [_unit, _enemy] call bcombat_fnc_initiative_target;
+	private _raw = [];
+	private _target = [_unit, _enemy, _raw] call bcombat_fnc_initiative_target;
 	if (isNull _target) exitWith { "" };
-	([_unit, _target] call bcombat_fnc_get_threat_anchor) params ["_hasAnchor", "_threatASL"];
+	private _knowledge = [_raw, time] call bcombat_fnc_knowledge_from_raw;
+	([_unit, _knowledge] call bcombat_fnc_anchor_from_knowledge) params ["_hasAnchor", "_threatASL"];
 	if (!_hasAnchor) exitWith { "" };
 	private _dist = (getPosASL _unit) distance2D _threatASL;
 	if (_dist < 8 || { _dist > ([_unit] call bcombat_fnc_weapon_max_range) }) exitWith { "" };
+
+	// At a locally blocked muzzle the existing burst cannot clear
+	// cover. Only its own holder can consider a short lateral walk.
+	if (_holdingCover && {
+		private _height = (bcombat_stance_heights get ([_unit] call bcombat_fnc_stance_get)) select 0;
+		!([_unit, _threatASL, _height, _target, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear)
+	}) exitWith {
+		[_unit, _target, _raw, _threatASL, _level, _bold, _fails, ["initiative", "struck"] select _struck] call bcombat_fnc_initiative_opening
+	};
+	if (_struck) exitWith { "" };
 
 	_state = [time, _fails + 1, ""];
 	_unit setVariable ["bcombat_initiative", _state];
@@ -197,7 +275,7 @@ bcombat_fnc_initiative_try = {
 		&& { ({ _x == currentMagazine _unit } count (magazines _unit)) > 0 }
 		&& { _dist > (bcombat_suppressive_fire_distance select 0) }
 		&& { _dist < (bcombat_suppressive_fire_distance select 1) }
-		&& { (([_unit, _target] call bcombat_fnc_get_target_knowledge) select 1) < bcombat_target_memory_seconds }
+		&& { (_knowledge select 1) < bcombat_target_memory_seconds }
 		&& { [_unit, _target] call bcombat_fnc_initiative_burst_allowed_at }
 		// One volunteered burst per group every few seconds, so a squad does not fire as one.
 		&& { time - (_grp getVariable ["bcombat_initiative_burst_time", -1e6]) > 4 }
@@ -210,7 +288,7 @@ bcombat_fnc_initiative_try = {
 		private _stances = [["Down", "Middle", "Up"], ["Middle", "Up"], ["Up"]] select (["Down", "Middle", "Up"] find _stance);
 		// A mission stance order pins the soldier where it is.
 		private _missionStance = toUpper (unitPos _unit);
-		if (_missionStance != "AUTO" && { _missionStance != toUpper (_unit getVariable ["bcombat_stance", ""]) }) then {
+		if (_holdingCover || { _missionStance != "AUTO" && { _missionStance != toUpper (_unit getVariable ["bcombat_stance", ""]) } }) then {
 			_stances = [_stance];
 		};
 		private _baseASL = getPosASL _unit;
@@ -219,8 +297,12 @@ bcombat_fnc_initiative_try = {
 			private _eyeASL = _baseASL vectorAdd [0, 0, _eyeZ];
 			[_unit, _threatASL, _muzzleZ, _target, 2.5] call bcombat_fnc_muzzle_probe_clear
 				&& {
-					([_unit, "VIEW", _target] checkVisibility [_eyeASL, aimPos _target]) > bcombat_visibility_threshold
-					|| { _canBurst && { ([_unit, "VIEW", _target] checkVisibility [_eyeASL, _threatASL]) > bcombat_visibility_threshold } }
+					private _visible = if (_holdingCover) then {
+						[_unit, _target] call bcombat_fnc_is_visible
+					} else {
+						([_unit, "VIEW", _target] checkVisibility [_eyeASL, aimPos _target]) > bcombat_visibility_threshold
+					};
+					_visible || { _canBurst && { ([_unit, "VIEW", _target] checkVisibility [_eyeASL, _threatASL]) > bcombat_visibility_threshold } }
 				}
 		};
 		if (_idx >= 0 && { [_unit, "bcombat_fnc_task_fire", bcombat_task_prio_initiative, [_target, 1]] call bcombat_fnc_task_set }) then {

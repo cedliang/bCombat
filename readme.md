@@ -28,6 +28,8 @@ A headless client reports `role=HC`. The same line lists the local logging and c
 
 Play a familiar mission with the defaults. Watch a squad come under fire near a wall. Soldiers weigh smoke alongside nearby cover. You may see a short dash to shelter, a pause until the threat eases, then a return to the squad's route. If a patrol investigates a shot, watch where it searches after the shooter moves away.
 
+When a soldier stays behind a wall, watch what happens as the pressure eases. An AI-led soldier who loses sight may rise to check a remembered position. If the view stays blocked, the soldier can try again when an opening appears. At a halt with no outstanding movement order, a crouched rifleman who cannot see over the wall may try one short walk to its right edge. This can expose the shoulder and draws return fire. These actions use **Initiative in Lulls**, enabled by default.
+
 The [behaviour guide](features.txt) explains how to read these reactions. For a quick comparison in Eden, run the same MOVE waypoint twice, first at LIMITED speed and then at FULL. Watch how often riflemen pause to shoot and how quickly they catch up.
 
 ## Choose what the AI can do
@@ -41,6 +43,7 @@ Open **Addon Options → bCombat** for feature switches. **bCombat Advanced** ho
 | Keep cover decisions but use ordinary Arma movement for the whole trip | Turn off **Direct Cover Hops** under **Cover & Stance**. |
 | Keep patrols from leaving a scripted scene to check a sound | Turn off **Investigate Heard Gunfire** under **Awareness & Hearing**. Hearing stays on. For lost visual contacts, review **Pursue Hidden Targets (AI Squads)** separately. |
 | Try cover on sight before anyone shoots | Enable **Experimental: Contact Cover** under **Cover & Stance**. Leave **Reactive Cover Under Fire** on and **Cover Eligible Units** set to **All units**. This can slow an advance. |
+| Let riflemen lean round the end of a wall to fire | Enable **Experimental: Native Lean** under **Cover & Stance**. It helps only a kneeling soldier holding cover within about half a metre of the end, and each lean leaves them about 0.2 m closer to it. |
 
 A soldier who reaches cover can now hold it up to 80 m from the squadmate they will rejoin. This also applies to player-led squads. They can still leave earlier when the leader moves on, the threat passes or a new order arrives. The cover search radius is unchanged.
 
@@ -79,6 +82,7 @@ Turn on **Enable Debug Logging**, turn off **Mirror Debug to Chat** and enter a 
 | --- | --- | --- |
 | Why did a soldier move or stay put? | `4,30,70` | `L4` shows the Halt comparison. `L30` shows the reactive cover decision. `L70` records requests, movement, holds and releases, including reasons for abandoning a move. |
 | Did the soldier see the contact or hear a sound? | `3,60` | Search for `perception` and `soundalert`. Add `70` to follow scouts sent to investigate. |
+| Why did a soldier rise from cover? | `7,70` | Look for `opening` scores, the actual `peek enter` and `peek clear` messages and the movement claim. |
 | What made the soldier duck? | `5,7,9` | Suppression and alertness changes, stance and incoming fire. |
 | What interrupted an action? | `6,70` | Task changes and the orders or actions that took over. |
 | Why did firing pause? | `3,8,40` | Visibility, return fire, experimental line-of-fire checks (`lof`) and suppressive bursts. |

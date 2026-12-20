@@ -1,0 +1,39 @@
+{
+  "baseline": "4a6fe43",
+  "failed_reason": null,
+  "purpose": "Reopening, interruptions and ordinary cover behaviour on the first common fixture",
+  "reference": "docs/plans/fighting_from_cover.md",
+  "runs": [
+    {
+      "baseline_side": "base",
+      "candidate": "99b8986",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-b58aa1bd9d8d",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "ec42a1afe7909050eaa93e8fa033dd6682ed4c9811e31d1f3bd6323937a2bd7f",
+        "plan.json": "9d265aa89b70632581b564997450172966dfe0679d47f831934a45b4302177a4",
+        "report.md": "0b9486d772763c7e7f1ea14edb60f939005e36ea8c9ae6398113eb6bec6ffeca",
+        "rows.csv": "c6bcf8d1aeff2fce81eda0fcfc2b2fdf2d6f240231b8ee5085927eaf29e152b9"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "4a6fe43",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-339c827ca19c",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "b5740899bd5880025c775540dacb68c3bfde7580a554e87066bf6c5ec82e41b2",
+        "plan.json": "f454e6f06f4b77aa02c93172ceab8e700c3f6275ffc97f4424e02cf1e3bf8eaf",
+        "report.md": "275d61f4a5d74e2b6d5b32b1bfbdf8d2d64105ea631c3b1a4bca190037a92cae",
+        "rows.csv": "a9a2e9e2532b20be8152a43eccd60cd78d079d4554005700bfd70f1ebf19dabf"
+      }
+    }
+  ],
+  "version": 1
+}
