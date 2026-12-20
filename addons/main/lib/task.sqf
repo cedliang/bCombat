@@ -752,7 +752,7 @@ bcombat_fnc_task_fire_step_sidestep = {
 
 // How a direct engagement on a visible _enemy stops the soldier. "full" is the long-standing pause (3 s
 // for a rifle, 10-20 s for an MG), "short" one burst (bcombat_fire_pause_short), "" none: the soldier fires on the
-// move. A soldier standing still loses nothing by a pause. One on the move stops to shoot only when it pays, read
+// move. A stationary soldier gets the full duration, which a cover STOP may already secure. On the move, decide
 // from the group's speed mode, which the mission owns:
 // - LIMITED, a deliberate advance: the full pause.
 // - FULL, a hurried advance: none.
@@ -782,7 +782,7 @@ bcombat_fnc_fire_pause_kind = {
 
 bcombat_fnc_task_fire_engage = {
 	if (canSuspend) exitWith { [bcombat_fnc_task_fire_engage, _this] call CBA_fnc_directCall };
-	params ["_unit", "_state", ["_view", -1]];
+	params ["_unit", "_state", ["_view", -1], ["_reactiveEntry", false]];
 
 	private _enemy = _state get "enemy";
 	private _mode = _state get "mode";
@@ -876,8 +876,9 @@ bcombat_fnc_task_fire_engage = {
 				}
 			}
 		) then {
-			// Decided when the pause starts; a refresh during the pause keeps its kind.
-			private _kind = if (_state get "paused") then {
+			// A refresh keeps the original timing even if a new order has released the cover STOP.
+			private _timed = _state get "paused" || { _state getOrDefault ["coverTiming", false] };
+			private _kind = if (_timed) then {
 				_state getOrDefault ["pauseKind", "full"]
 			} else {
 				[_unit, _enemy, _dist, _mgun] call bcombat_fnc_fire_pause_kind
@@ -895,7 +896,7 @@ bcombat_fnc_task_fire_engage = {
 			_state set ["contactDelay", (_state get "contactDelay") max _timeoutFire];
 			_state set ["releaseLevel", ((_unit getVariable ["bcombat_suppression_level", 0]) + 10) max 30];
 
-			if !(_state get "paused") then {
+			if (!_timed) then {
 				_state set ["pauseKind", _kind];
 				if (_short) then { _unit setVariable ["bcombat_fire_short_time", time]; };
 				_state set ["hardEnd", time + ([[5 + random 5, 20 + random 30] select _mgun, bcombat_fire_pause_short_end] select _short)];
@@ -914,6 +915,18 @@ bcombat_fnc_task_fire_engage = {
 					&& { _unit != leader _unit }
 					&& { leader _unit distance _unit < (bcombat_overwatch_max_distance select 0) }
 					&& { random 100 > (_unit getVariable ["bcombat_suppression_level", 0]) };
+
+				// Cover already holds this soldier. Let its STOP go with the next order
+				// without a second speed lock or a snapshot to restore over a mission cap.
+				if (_reactiveEntry && { !_short && { !_overwatch } } && { _speed < 0.5 }
+					&& { currentCommand _unit == "STOP" && { [_unit] call bcombat_fnc_cover_owns_stop } }
+					&& { (([_unit] call bcombat_fnc_cover_hold) param [3, -1]) >= 0 }
+					&& { (_unit getVariable ["bcombat_lean", []]) isEqualTo [] }
+					&& { isNil { _unit getVariable "bcombat_stop_ai_state" } }
+					&& { !(_unit getVariable ["bcombat_fire_stopped", false]) }
+					&& { !(_unit getVariable ["bcombat_stop_overwatch", false]) }) exitWith {
+					_state set ["coverTiming", true];
+				};
 
 				[_unit] call bcombat_fnc_stop_clear;
 				// A speed cap pauses the engine's path without detaching from formation.
@@ -1509,7 +1522,10 @@ bcombat_fnc_task_fire = {
 		[_unit, _state, true] call bcombat_fnc_task_fire_update_peek;
 		// A remembered opening authorises only a look. Wait for the
 		// existing contact check before giving the fire executor a target.
-		if !("opening" in _state) then { [_unit, _state] call bcombat_fnc_task_fire_engage; };
+		if !("opening" in _state) then {
+			// The original priority survives a voluntary look promoted before its first scheduled command.
+			[_unit, _state, -1, _priority > bcombat_task_prio_initiative] call bcombat_fnc_task_fire_engage;
+		};
 		_state set ["engaged", true];
 
 		if !(_state getOrDefault ["lofRejected", false]) then {
@@ -1585,13 +1601,14 @@ bcombat_fnc_task_fire = {
 
 				if ("opening" in _state && { (_unit getVariable ["bcombat_peek_stance", ""]) == "" }) exitWith { true };
 				private _minEnd = _state get "engageUntil";
-				private _stopped = _state get "paused";
+				private _timed = _state get "paused" || { _state getOrDefault ["coverTiming", false] };
 				// Burst record survives a temporary LOF inhibit (so the hold covers the re-arm) but not ownership loss.
 				private _supActive = time < (_state getOrDefault ["suppressActiveUntil", 0])
 					&& { ((_unit getVariable ["bcombat_suppress_burst", []]) param [1, 0]) > time };
 
-				if (!_stopped) exitWith {
-					!(_state getOrDefault ["sidestepActive", false]) && { !_supActive } && { time >= _minEnd }
+				if (_state getOrDefault ["sidestepActive", false]) exitWith { false };
+				if (!_timed) exitWith {
+					!_supActive && { time >= _minEnd }
 				};
 
 				private _t1 = _state get "pauseUntil";
