@@ -1,20 +1,20 @@
 # On the coordinator's desk
 
-**Handover · 18 December 2026** · [How to take over](../coordinator.md) · [Decision roadmap](../decision_roadmap.md)
+**Handover · 20 December 2026** · [How to take over](../coordinator.md) · [Decision roadmap](../decision_roadmap.md)
 
-**Release baseline · [v1.27.1](../../changelog.txt).** Use the annotated tag `v1.27.1` for release comparisons. Base new work on current master. The accepted gameplay baseline is `aa68412`. The maintainer playtested CEH and the player-led Halt fix for v1.27, then requested the [80 m hotfix](../plans/cover_cohesion.md). The original hotfix had automated coverage only. The later combined playtest retained 80 m. Keep `9ad144b` as the v1.26 reference for historical replays.
+**Release baseline · [v1.28](../../changelog.txt).** Use the annotated tag `v1.28` for comparisons. Base new work on current master. [Integration, signed package and verification](../plans/fighting_from_cover.md#release-and-integration) · [Evidence and next decisions](after_1_28.md). Keep `9ad144b` for v1.26 replays and `3eaebab` for the v1.27.1 departures.
 
 ## Current checkpoint
 
-**Playtest accepted and merged, no release.** On 18 December the maintainer approved `codex/halt_movement_evaluation` at `3569325`. The tree at merge `aa68412` matches `3569325`. Its PBO matches the playtested gameplay at `f913181`. [Integration record](../plans/using_cover.md#combined-playtest-and-integration) · [Evidence and open risks](leaving_cover.md#accepted-combined-build). No outstanding gameplay assignment. Keep the version, tags and release decision separate.
+**Playtest and release approved.** The combined Halt, search and interrupted peek changes at `aa68412` shipped with the full fighting-from-cover build in `29bd512`. The maintainer clarified that acceptance includes the optional native lean. Preserve the opt-in setting and its stopped-round check. See the [earlier integration](../plans/using_cover.md#combined-playtest-and-integration).
 
 **CEH is the released default, merged in `787a100`.** [Production code and checks](../plans/cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves) at `912483d` build on `635c1f3` and retain the first-issue cooldown correction. Use editable group waypoints for squad movement. [The public guide](../../readme.md#for-mission-makers-and-server-admins) describes the same-point limitation, including new orders. No selector ships. [Recovery](cover_policy.md#revisiting-recovery) stays on its own pinned branch as a fallback for a demonstrated mission need.
 
-**Next decision.** [P5a](../decision_roadmap.md#p5a) asks whether a soldier already holding cover can regain useful contact in time. Observe the actual landing and the first eligible opportunity during the hold. Compare staying low with the ordinary rise, including under native ATTACK. Keep one owner across posture, response and departure. Test finer adjustment where the ordinary options fail. Longer STOPs and direct trips between holds remain separate decisions.
+**Next decision.** [Trace replacement Moves](after_1_28.md#when-the-soldier-owes-a-move) and independently [observe routed departures](after_1_28.md#the-next-choice-at-cover) on v1.28. Keep one designer responsible for changes to the shared comparison and release. No assignment in progress.
 
 **ATTACK is a continuing objective.** The maintainer wants individual tactics to serve the attack, including participating from shelter. [Trace the body as well as the order](leaving_cover.md#the-decision-after-v1271). The 80 m threshold stays. More freedom from formation is acceptable in AI-led groups where no duty competes. Even a group without a waypoint may have a scripted move.
 
-**Branches.** The evaluation includes the Halt, voluntary movement and peek candidates, including the short arrival correction. The latter two were applied as deltas. Do not merge their component branches again. The [older prototype inventory](prototypes.md#branch-disposition) remains useful for replay.
+**Branches.** The evaluation included the Halt, voluntary movement and peek candidates, the latter two as deltas. The three original rise implementations were synthesised before edge and lean. Do not merge components again. [Older prototypes](prototypes.md#branch-disposition) remain useful for replay.
 
 **No change to YELLOW.** The maintainer is comfortable with the observed native ATTACK behaviour. Reopen for actual formation or mission failures. See [the control](cover_launch.md#native-attack-in-yellow).
 
