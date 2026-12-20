@@ -1,0 +1,32 @@
+[
+  {
+    "bench_cover_reassessment/member_route": 1,
+    "bench_cover_reassessment/leader_route": 1,
+    "bench_cover_reassessment/member_damage": 1,
+    "bench_cover_reassessment/leader_damage": 1,
+    "bench_cover_reassessment/member_recovery": 1,
+    "bench_cover_reassessment/leader_recovery": 1,
+    "bench_cover_reassessment/member_opening": 1,
+    "bench_cover_reassessment/leader_opening": 1
+  },
+  {
+    "bench_cover_reassessment/member_route": 2,
+    "bench_cover_reassessment/leader_route": 2,
+    "bench_cover_reassessment/member_damage": 2,
+    "bench_cover_reassessment/leader_damage": 2,
+    "bench_cover_reassessment/member_recovery": 2,
+    "bench_cover_reassessment/leader_recovery": 2,
+    "bench_cover_reassessment/member_opening": 2,
+    "bench_cover_reassessment/leader_opening": 2
+  },
+  {
+    "bench_cover_reassessment/member_route": 3,
+    "bench_cover_reassessment/leader_route": 3,
+    "bench_cover_reassessment/member_damage": 3,
+    "bench_cover_reassessment/leader_damage": 3,
+    "bench_cover_reassessment/member_recovery": 3,
+    "bench_cover_reassessment/leader_recovery": 3,
+    "bench_cover_reassessment/member_opening": 3,
+    "bench_cover_reassessment/leader_opening": 3
+  }
+]

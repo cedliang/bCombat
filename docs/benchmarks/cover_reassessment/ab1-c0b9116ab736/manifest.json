@@ -1,0 +1,98 @@
+{
+  "files": {
+    "plan.json": "75641ea7d5cc76a4a76ed22b6009871ab125f2888a8e73ae71a898426ff66882",
+    "report.md": "c53b6830196b56829f02fad986471dfab88dbf352f1c0a3b599b224c4052a16e",
+    "rows.csv": "83e7dc8bc0625de6648e543ddf4a74175a686761e46b7e90ae3e5e7d2b66398f"
+  },
+  "metadata": {
+    "builds": {
+      "base": {
+        "mod_sha256": "672aba35537f18d51559171ca46a11ed9c346380c29258aa19bfc1b1247c3170",
+        "mode": "cached",
+        "pbo_sha256": "1e498b1ee3c2a868062bc2e228879a7a7c84d5eab407811c74d2e92ad3621840",
+        "revision": "b1d5b96ff0027f1299602767c6d6741939cd93e1"
+      },
+      "head": {
+        "mod_sha256": "672aba35537f18d51559171ca46a11ed9c346380c29258aa19bfc1b1247c3170",
+        "mode": "cached",
+        "pbo_sha256": "1e498b1ee3c2a868062bc2e228879a7a7c84d5eab407811c74d2e92ad3621840",
+        "revision": "b1d5b96ff0027f1299602767c6d6741939cd93e1"
+      }
+    },
+    "checkout": {
+      "dirty": false,
+      "revision": "b9c5f170f97ea2629aa326730cae84ef1e7da4a3"
+    },
+    "environment": {
+      "arma": [
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089"
+      ],
+      "cba": [
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124"
+      ],
+      "hemtt": "1.22.0",
+      "python": "3.14.10"
+    },
+    "mission_sha256": "c08043d2f1ea80fafba29ab452b9a955b63200352d3193ba791665ea210513a9",
+    "options": {
+      "jobs": 7,
+      "no_build": false,
+      "repeat": 3,
+      "timeout": null,
+      "workers": 6
+    },
+    "scenarios": {
+      "bench_cover_reassessment/leader_damage": {
+        "seconds": 145,
+        "trials": 1
+      },
+      "bench_cover_reassessment/leader_opening": {
+        "seconds": 35,
+        "trials": 3
+      },
+      "bench_cover_reassessment/leader_recovery": {
+        "seconds": 35,
+        "trials": 3
+      },
+      "bench_cover_reassessment/leader_route": {
+        "seconds": 145,
+        "trials": 1
+      },
+      "bench_cover_reassessment/member_damage": {
+        "seconds": 145,
+        "trials": 1
+      },
+      "bench_cover_reassessment/member_opening": {
+        "seconds": 35,
+        "trials": 3
+      },
+      "bench_cover_reassessment/member_recovery": {
+        "seconds": 35,
+        "trials": 3
+      },
+      "bench_cover_reassessment/member_route": {
+        "seconds": 145,
+        "trials": 1
+      }
+    },
+    "server_cfg_sha256": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+    "table_sum": "neumaier-v1",
+    "worker_pbos": [
+      "70502d1dc98d77492545d1d2268a665b6e9dda31d17d9fb70fb421111fb5fb95",
+      "70502d1dc98d77492545d1d2268a665b6e9dda31d17d9fb70fb421111fb5fb95",
+      "70502d1dc98d77492545d1d2268a665b6e9dda31d17d9fb70fb421111fb5fb95"
+    ]
+  },
+  "run_id": "ab1-c0b9116ab736",
+  "version": 1
+}
