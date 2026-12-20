@@ -1,6 +1,6 @@
 # Fighting from a cover hold
 
-**Playtest candidate on `codex/fighting_from_cover_synthesis`** from master `4a6fe43`. The maintainer accepted the preceding Halt and peek changes. This branch still needs a human comparison. See [using cover](using_cover.md#from-arrival-to-the-next-opening), the [roadmap](../decision_roadmap.md#p5a) and [command ownership](../command_ownership.md#21-inside-the-task-registry).
+**Released in v1.28.** The maintainer accepted the full build including the [edge walk](cover_edge_response.md) and [optional native lean](native_lateral_adjustment.md). See [integration and verification](#release-and-integration). The comparison below records the original synthesis on `4a6fe43`. [Using cover](using_cover.md#from-arrival-to-the-next-opening) · [Roadmap](../decision_roadmap.md#p5a) · [Command ownership](../command_ownership.md#21-inside-the-task-registry)
 
 ## What to play
 
@@ -165,8 +165,48 @@ The initial large reductions do not establish a general loss of participation. Y
 
 ## Playtest decision
 
+These were the checks proposed before the two follow-ups. The release decision covers the combined build.
+
 Compare this one candidate against master with **Initiative in Lulls** on. Start with the ordinary crouched barrier. Then add a brief obstruction, rising fire, a second direction, a different assignment and a new Move. Try a working edge, lower wall and full wall. Watch the actual transition and time back in action, exposure under damage, oscillation, reaction to new fire, separation and return to the edited route. Include player orders, Zeus, hosted MP, JIP and HC handover. In debug levels `7,70`, compare `opening`, `peek enter`, `peek refused`, `peek clear` and movement ownership. Add `3,6,8` for sight, task and fire safety.
 
 A useful check from behind a wall should not turn into routine standing in front of a live gun. Conversely, repeated disengagement on a light pass deserves attention. The third contributor’s earlier light-pass exception at `0a5b5bc` failed to improve the pressure panel. Keep posture selection and movement release separate until there is evidence that a different trade improves the fight. No high kneel, cover-to-cover travel or general release adjustment here.
 
 The local replay files live under `tmp/synthesis/` in the synthesis worktree. `view.py` reads the original worker logs, checks shot and link counts and writes the 23-scene viewer. `recount.py matched noise` measures the opening windows. `outcomes.py matched noise lanes lanesNoise` prints the assignment counts. `native.py` and `roundtrip.py` are local diagnostic overrides. The archived four-file comparisons can be analyzed without those logs. Only the maintainer can accept gameplay or authorise integration.
+
+## Release and integration
+
+On 20 December 2026 the maintainer confirmed the **full playtested build** for v1.28. This covers the synthesis `4cae5aa`, [edge walk](cover_edge_response.md) `6123611` and [native lean](native_lateral_adjustment.md) `6a85e8e`. The last revision built the same PBO as `978a05c`. Merge `29bd512` has the same tree. Release preparation `400184a` changed the version, settings test and descriptions, with no change to gameplay or defaults. The [previously accepted Halt, movement and peek changes](using_cover.md#combined-playtest-and-integration) also ship here.
+
+Ordinary rises and the right-edge walk use the existing opening comparison. Native Lean and the stopped-round trigger are **off by default**. Acceptance applies to the build. No separate human results were supplied for either switch position, damage, other weapons, remote appearance, interruption by Zeus, JIP or transfer before the first stride. Monitor actual exposure, displacement and compliance after orders.
+
+### Verification on the release build
+
+HEMTT check, build without binarisation and the three harness self-tests passed. The dedicated server and HC ran the full suite twice with six workers and once with twelve. Logs are local under `tmp/release_128/`.
+
+- `a9210756` passed 80/81 including locality, with zero script diagnostics. In `test_attack_cover` K1, a moveTo issued twice timed out after 18 s with 14.4 m left. This run failed.
+- Three isolated repeats per build passed 2/3 on each. Pre-merge `4a6fe43` (`36369a78`) reproduced K1 with 18.2 m left. The release build (`4d432a8e`) failed K2 once when the preempted soldier continued from 3.1 to 1.5 m short. The [earlier controls](../research/benchmark_reliability.md) and the same stopping failure on `6123611` (`28f92317`, two of three) establish prior occurrences. Rates remain uncertain.
+- `c3dfe818` passed 78/81 with zero script diagnostics. K2 did not get running. The HC fixture failed to offer a right lean before transfer, a previously seen setup failure. In the separate local `test_opening`, the task, owned STOP, peek and speed cap cleared but the actor missed the replacement Move distance criterion within 12 s. The latter failure recurred once in six isolated missions (`9325393d`). Keep it separate from a still-active fire pause.
+- `72982b39` passed 80/81 with zero script diagnostics. Both movement tests passed. Only the same HC setup failed. The three full runs recorded the same settled start, STOP, permission and fresh sight, but only the first offered LeanR. The two missed offers provide no evidence of restoration during an actual lean transfer. All three full runs failed overall.
+- A local diagnostic copy of the opening fixture (`f6cf2093`, same PBO) added half-second observations after the Move. All ten passed. All 144 samples showed MOVE, no forced speed and no owned STOP. One successful sequence still had 17.67 m left at 10.47 s against a requirement to get within 17 m in 12 s. The original miss remains unexplained.
+- In the final focused repeats (`30dd58ea`) both opening and ATTACK passed 3/3. HC locality passed 2/3. The other run again offered no lean before transfer. No script diagnostics. All three times the fixture established a lean across these six full and focused runs, locality passed. The absence of an offer in the other three still leaves a coverage gap. Preserve both the refusal and the restoration checks.
+- The maintainer authorised release of this build. The decision retains the intermittent results above. No gameplay or assertion was changed to obtain a pass. All 55 offline analyzer tests and the 12 archived file checksums passed.
+
+The [archived comparisons](../benchmarks/release_1_28/index.json) used clean checkout `400184a` for the missions. Each scenario ran once per side on separate servers. The offline analyzer verified all manifests and found no excluded runs. Counts below follow original base → head. With `--baseline 400184a` the analyzer reverses the A/B order. Actors in the same mission share events.
+
+| Test | Earlier build → release | Release against itself |
+| --- | --- | --- |
+| Opening recovered while holding, at least one linked shot with two torso points screened | 0/6 → 3/6 | 4/6 and 3/6 |
+| Edge encounter, protected responders | 0/9 → 4/9 | 2/9 and 1/9 |
+| Changing threats at the edge, protected responders | 0/9 → 1/9 | 0/9 and 1/9 |
+| Three metres towards the order in the RED opening panel | 4/8 → 4/8 | 5/8 and 3/8 |
+
+- Defaults against `4a6fe43` in `ab1-d617aafe909a`, same-build `ab1-8e84cef2a4ba`. Run `tools/run_tests.py ab` with `-k opening,edge_response -j 10`. All 15 non-RED opening assignments per side made the next three metres. Across the whole encounter, assignments with a protected link fell from 3/9 to 1/9 in opening_hold and 3/8 to 1/8 in opening_attack. One release actor ended the latter with STOP and a movement claim. The new opportunities carry exposure and no general ATTACK improvement is established.
+- Optional lean against corrected `f8f392b` in `ab1-c8b321779009` (`-k lean -j 8`, no matching A/A). The fixture enables lean on both builds and requires functions absent from pre-merge master. When the wall appeared with firing permission, protected responders rose from 1/9 to 6/9 and wall shots fell from 133 to five. With the wall already up both scored 6/9. No leans on ordinary approaches (4/9 → 3/9 protected responders) or crossings (3/9 each). Keep the narrow timing effect separate from ordinary incidence.
+- Earlier independent checks on `6a85e8e` implicated lingering smoke in loss of contact at reused sites. Personal acquisition fell to 19/27 on reuse versus 27/27 after a 400 m shift. All 12 misses across four treatments followed a throw with VIEW blocked and FIRE clear. Keep the failed observations. Use fresh sites for independent comparisons.
+
+HEMTT 1.22.0 produced `releases/bcombat-1.28.0.zip` with `release --no-bin`. Verified the signature against the included public key, the PBO against the test build, all nine files against the release directory, ZIP CRCs, latest copy and SHA-256 sidecar.
+
+| File | SHA-256 |
+| --- | --- |
+| bcombat_main.pbo | `c38e7775d3061c6343d8e1bde65847d5537fff6368a6f9ec3cad7e6e5d0c11b2` |
+| bcombat-1.28.0.zip | `1eaf5e82dc6c35c78337bbd1b1063c3d2bf654120df7cafb8709745f0153118c` |

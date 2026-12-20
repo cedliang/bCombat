@@ -1,6 +1,6 @@
 # Native lean round the end of cover
 
-Follow-up to [P5a](../decision_roadmap.md#p5a) and [a blocked view near the end of a wall](cover_edge_response.md) · Contributor prototype, second study complete, awaiting coordinator review and playtest · 2026-12-19 · Base `6123611` (`codex/cover_edge_response`), executable baseline `4cae5aa` · Work `codex/native_lateral_adjustment`: first study `1f86e8e`, corrected prototype `f8f392b`, candidate `978a05c` · Research: [native lateral adjustment](../research/native_lateral_adjustment.md)
+Follow-up to [P5a](../decision_roadmap.md#p5a) and [a blocked view near the end of a wall](cover_edge_response.md) · [Released in v1.28](fighting_from_cover.md#release-and-integration) as an experiment, off by default · 2026-12-19 · Base `6123611` (`codex/cover_edge_response`), executable baseline `4cae5aa` · Work `codex/native_lateral_adjustment`: first study `1f86e8e`, corrected prototype `f8f392b`, candidate `978a05c` · Research: [native lateral adjustment](../research/native_lateral_adjustment.md)
 
 ## Decision and scope
 
@@ -51,7 +51,7 @@ The switch is off by default (`bcombat_allow_lean`, "Experimental: Native Lean")
 - When a wall cuts the view, the soldier's own sighting stays current for six to seven seconds, then freezes. A lean in that window hits within about a second. Once the sighting is about 1.5 s old, a lean's first hit takes 11–17 s.
 - In that window the engine often fires 11–20 rounds into the wall, all striking within 4 m of the muzzle. It does so when the permission to fire arrives with the wall (37 of 69 probe lanes) or the soldier is already firing (26 of 27). It did not when the wall stood 2 s first (0 of 24). Those shots restart the initiative lull of 3–9 s.
 - A round's first strike raises projectile `HitPart`. A round that passes through raises `Penetrated` in the same frame.
-- A contact walking behind the cover line reaches the bearings where a lean stays screened only after the soldier's sighting has gone stale: 3.1 s or older in all 108 logged moments.
+- Of 108 projected openings for a crossing contact, 65 had a sighting age of 3.128–15.5 s and 43 had no usable age. None had a confirmed fresh sighting.
 
 **Hypotheses of the first study.** Both held:
 
@@ -240,6 +240,8 @@ The observer:
 
 ## Results and handoff
 
+The following recommendations record the contributor’s assessment before the maintainer accepted the full build. The stopped-round trigger ships under the same switch as the lean.
+
 ### First study (`1f86e8e`)
 
 **Implemented as designed.** After the first pilots, three changes were made to the original design:
@@ -282,7 +284,7 @@ More on the settled holds:
 - **First protected link.** It came 2.84–3.11 s after the wall appeared, a per-lane mean.
 - **Residual after the last restore.** Exactly +0.17 m after one right lean, +0.34 m after two and −0.22 m after one left lean.
 - **Second leans.** Only the 2.25 m lane leaned twice: 9 of 9 leaners there. The second leans, from 2.42 m, kept two points.
-- **Screening while leaned.** Over the polls of the first two runs, every leaned sample kept at least two torso points screened. That held at every leaned origin, 2.4–2.6 m right and −2.6 to −2.7 m left. The first lean from 2.25 m kept all three in every sample.
+- **Screening while leaned.** Over the polls of the first two runs, every leaned sample in that first study kept at least two torso points screened. The [follow-up](../research/native_lateral_adjustment.md#screening-in-the-second-study) found exceptions. That held at every leaned origin, 2.4–2.6 m right and −2.6 to −2.7 m left. The first lean from 2.25 m kept all three in every sample.
 - **Time to obey the Move.** Leaners reached 3 m in 3.73–3.97 s, a mean per sample. Others took 3.60–3.79 s.
 
 **Cost under return fire.** On the base builds the duel opponent never fired: the soldier was never visible. On the tested build, 11 of 40 duel lean-lane soldiers leaned. The opponent then fired 241 rounds and registered 8 hits on them. Damage was off.
@@ -370,7 +372,7 @@ At stage 3 on `978a05c`, most soldiers leaned within half a second of the wall, 
 - **Same-frame holds.** The trigger reached every lean-lane soldier, at 1.5 s instead of 2.8 s, and doubled the protected links (4.9 → 10.4 per hold).
 - **Wall-first holds.** No blind fire, and the corrected prototype already leaned in every hold. The trigger changed nothing there. The fixture's same-frame timing made the problem look larger than it is when the wall stands first.
 - **Natural encounter.** Still no opportunity. The edge walk produced every protected response.
-- **Crossing contacts.** Opportunities exist in about half the holds, but only once the sighting is 3.1 s or older. No lean was offered on either build. The soldier was fully exposed while he could see the walker past the end.
+- **Crossing contacts.** Opportunities exist in about half the holds, but only when the sighting is at least 3.1 s old or unavailable. No lean was offered on either build. The soldier was fully exposed while he could see the walker past the end.
 
 ### Tests
 

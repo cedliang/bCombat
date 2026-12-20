@@ -1,0 +1,17 @@
+[
+  {
+    "bench_edge_response/edge_encounter": 1
+  },
+  {
+    "bench_edge_response/edge_changes": 1
+  },
+  {
+    "bench_opening/opening_hold": 1
+  },
+  {
+    "bench_opening/opening_recovery": 1
+  },
+  {
+    "bench_opening/opening_attack": 1
+  }
+]

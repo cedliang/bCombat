@@ -1,6 +1,6 @@
 # Native lateral adjustment around cover
 
-[Research queue](README.md) · Last updated 2026-12-19 · Tested refs on `codex/native_lateral_adjustment`: `1f86e8e` (first study), the corrected prototype `f8f392b` and the candidate `978a05c` (second study). Base `6123611`, executable baseline `4cae5aa` · Fixtures in [probes/native_lateral_adjustment](probes/native_lateral_adjustment/README.md) · Implementation record: [native lean](../plans/native_lateral_adjustment.md)
+[Research queue](README.md) · Reviewed 2026-12-20 · Tested refs on `codex/native_lateral_adjustment`: `1f86e8e` (first study), the corrected prototype `f8f392b` and the candidate `978a05c` (second study). Base `6123611`, executable baseline `4cae5aa` · Fixtures in [probes/native_lateral_adjustment](probes/native_lateral_adjustment/README.md) · Implementation record: [native lean](../plans/native_lateral_adjustment.md)
 
 ## Answer
 
@@ -44,7 +44,7 @@ Everything here was measured on one concrete wall (`Land_CncWall4_F`), one rifle
 | Can the soldier tell that his own cover blocks his lane? | Yes. His round's first strike lands about a metre from the muzzle (every wall strike in the probes was within 4 m). Projectile `HitPart` reports it; `Penetrated` follows in the same frame when the round goes through |
 | A missed shot versus an obstructed one | Only a first strike within 3 m of the muzzle, on an object that is not a man and that the round does not penetrate, counts. A miss lands far away |
 | Suppressive fire, and fire through penetrable cover | Untouched. The reaction only runs the existing comparison, in which continuing is a choice, and stops no shot. Rounds through a tin wall (0–3 hits on the opponent per lane) bring no look |
-| Changing bearings | Opportunities exist, but none is perceivable. In 63 crossing holds per build the soldier's sighting was at least 3.1 s old whenever a screened lean would have seen the walker. No lean was offered or entered on either build |
+| Changing bearings | Opportunities exist, but none is perceivable. Across 63 crossing holds per build, no projected opening had a confirmed recent personal sighting. No lean was offered or entered on either build |
 | The engine's estimate of a hidden walker | Sometimes it follows him to within 0.1–0.4 m for several seconds while the sighting ages. Sometimes it freezes, 11–19 m off, once on the wrong side of the wall. Either way the engine does not fire promptly once the sighting is old |
 | A second contact at a new angle | Not run. A contact first seen at another bearing either shows to the neutral kneel or has not been seen by the soldier himself. The lean requires his own sighting (`knownByUnit` and a last-seen time within 2 s). Whether a group report can supply one was not tested |
 
@@ -259,7 +259,11 @@ The neutral kneel after restores was screened at:
 - one point in 88% at 2.75 m;
 - none in 68% at −2.83 m.
 
-The prototype requires two screened points both in the lean and in the kneel its restore leaves. It allows at most two leans per hold. With those gates, every leaned sample in the final comparison kept at least two points.
+The prototype requires two screened points both in the lean and in the kneel its restore leaves. It allows at most two leans per hold. The first comparison recorded two or more points in every leaned sample.
+
+### Screening in the second study
+
+Predicted protection can fail. The independent recount of `ab1-41150778b1bf` (head-s1, right245) found nine samples with one point screened from 6.767 to 7.826 s, eight settled and one returning. The linked shot at 7.496 s was correctly excluded from protected responses. The wall-first control (`ab1-ddad5fac91d8`, base-s2, right245) had two low-screen samples too. The responder counts stand. Six assignments across the two main settled panels displaced 0.34 m over two right leans.
 
 The final benchmark comparison is in the [implementation record](../plans/native_lateral_adjustment.md#results-and-handoff).
 
@@ -322,7 +326,7 @@ The scenario sets were:
 The analyzer's report for the first run is kept with it. Every container finished with no fixture failure and no script error.
 
 - **Same-frame holds.** The trigger did what it was for. It took the first stopped round, usually the first round fired: 1.2 rounds into the wall instead of 11.6. In the duel lanes the opponent fired 28 rounds per soldier instead of 10, because more soldiers showed themselves. Hits taken were the same, five on each build.
-- **Wall-first holds.** The first, four-scenario run also had 13 of 54 lean-lane holds that released at their first check, 4.6 s in. Another 3 kept the hold with no opportunity and no look. Neither build leaned in those holds. Their release matches holds that never acquired the opponent: the hold drops at its first check as "threat lost". The scenario ran second in each mission there. Run alone, it showed no such hold in 36. The table uses that run. The playtest scenes later showed the same at a reused site, where a soldier sometimes never knew of the opponent at all. Fresh sites removed it ([implementation record](../plans/native_lateral_adjustment.md#playtest)). The cause was not traced.
+- **Wall-first holds.** The first, four-scenario run also had 13 of 36 in-range holds (13/54 including deep controls) that released at their first check, 4.6 s in. Another 3 kept the hold with no opportunity and no look. Neither build leaned in those holds. Their release matches holds that never acquired the opponent: the hold drops at its first check as "threat lost". The scenario ran second in each mission there. Run alone, it showed no such hold in 36. The table uses that run. The playtest scenes later showed the same at a reused site, where a soldier sometimes never knew of the opponent at all. Fresh sites removed it ([implementation record](../plans/native_lateral_adjustment.md#playtest)). [Follow-up checks](../plans/fighting_from_cover.md#release-and-integration) implicated smoke from earlier fights. The cause in each original lane remains unknown.
 - **Natural encounter.** On both builds the edge walk produced every protected response, and the protected links per hold varied as in the first study.
 - **Crossing.** Covered in the next section.
 
@@ -332,7 +336,7 @@ The soldier holds the settled recipe at x = 1.1–2.35 m right and −1.5 or −
 
 - **Timeline.** The soldier fires at the walker past the end, loses him, and often fires a few rounds into the wall.
 - **Opportunities.** A screened lean sees the walker in about half the holds, for 0.5–12.5 s in all and about 7 s on average. In two thirds of them that came in two spells of about 4 s, one on the way out and one on the way back. The window lies well behind the point where the neutral kneel lost him: a lean keeps two torso points screened only at bearings deep in the shadow.
-- **The soldier's own evidence.** In the run with per-opportunity rows, all 108 opportunity samples (18 holds) found his sighting 3.1–15.5 s old, or unknown on the walk back. The mechanism offered no lean at any check, on either build.
+- **The soldier's own evidence.** In the run with per-opportunity rows, 65 of 108 opportunity samples (18 holds) had a sighting age of 3.128–15.5 s. The remaining 43 ages were unavailable. The mechanism offered no lean at any check, on either build.
 - **The engine's estimate.** At times it followed the hidden walker to within 0.1–0.4 m for several seconds while the sighting aged. At other times it froze, up to 19 m off, and once on the wrong side of the wall. Neither is ground truth the soldier may use. The probes show that the engine does not fire promptly at an old sighting even when the eye line is clear.
 - **The round-stopped trigger.** It fired 48 times in 63 holds on `978a05c`. In the cases traced in a pilot, the soldier still saw the walker past the end or had lost him within about 3 s. It never found a lean, rise or walk to choose.
 - **Costs that belong to the scenario.** At the end of the wall the soldier is fully exposed while he can see. The duel lanes took 8–16 hits in each three-repeat run (six holds), on both builds. In 2 of 126 holds (one per build) the soldier did not make 3 m within 7 s of the Move. No lean was involved in either.

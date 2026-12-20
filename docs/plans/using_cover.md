@@ -1,10 +1,10 @@
 # Deciding whether to keep using cover
 
-[Roadmap](../decision_roadmap.md#leaving-cover) · [P4a](../decision_roadmap.md#p4a) · [P5a](../decision_roadmap.md#p5a) · Updated 18 December 2026 · Original baseline `v1.27.1` (`3eaebab`)
+[Roadmap](../decision_roadmap.md#leaving-cover) · [P4a](../decision_roadmap.md#p4a) · [P5a](../decision_roadmap.md#p5a) · Updated 20 December 2026 · Original baseline `v1.27.1` (`3eaebab`)
 
 ## Decision
 
-**A useful opening now competes with a new Halt trip.** The [first implementation](halt_position_value.md) and the [movement corrections](#movement-duties-and-voluntary-searches) are accepted on master. Keep the value of the current position in one design across Halt, renewed danger, attack and release. Prove each caller separately. Next test [recovery of a useful view during a hold](#from-arrival-to-the-next-opening).
+**A useful opening now competes with a new Halt trip.** The [first implementation](halt_position_value.md) and the [movement corrections](#movement-duties-and-voluntary-searches) are accepted on master. Keep the value of the current position in one design across Halt, renewed danger, attack and release. Prove each caller separately. The [first options during a hold](fighting_from_cover.md#release-and-integration) shipped in v1.28.
 
 [First implementation](#first-implementation-at-a-free-halt) · [During a hold](#from-arrival-to-the-next-opening) · [ATTACK](#attack-is-a-continuing-objective) · [Tests](#build-and-decision-gates)
 
@@ -145,7 +145,7 @@ The two experiments were combined for verification and play. The movement owner 
 
 ## Build and decision gates
 
-Keep one writer across the assessment, callers and tests. Use `aa68412` as the accepted parent and the `v1.27.1` tag as the released reference. Do not include the observer in a PBO. Use the ordinary unmodified build for the baseline and keep a fixed candidate revision for review and play.
+Keep one writer across the assessment, callers and tests. The original evaluation used `aa68412` as the accepted parent and `v1.27.1` as the released reference. Use `v1.28` for the next comparison. Do not include the observer in a PBO. Use the ordinary unmodified build for the baseline and keep a fixed candidate revision for review and play.
 
 1. **Characterise first.** Extend the [Halt cases](../../tools/test_harness/bcombat_test.VR/tests/test_halt_cover.sqf) and the [Halt benchmark](../../tools/test_harness/bcombat_test.VR/bench/bench_halt_cover.sqf). Include a working opening, a blind stop, an exposed slot and a disappearing opening. Check the current output, including no destination and ordinary under-fire intervention. Add a scripted replacement between choice and issue. Keep AI and player-led groups separate.
 2. **Isolate any mechanical change.** A snapshot must not change the current-cover early exit, search area, cheap shortlist, tie order, contact or reactive search, path and engagement caps or the retry deadline. Instrument call counts, candidate identity, unrounded scores, cooldowns, claims and commands. Run the shared geometry, intent and decision tests before enabling a different winner.
@@ -178,4 +178,4 @@ The [combined verification](peek_ownership.md#coordinator-verification-of-short-
 - In `ebf428e8` the HC receiver recorded the server shooter's fire bearing 7.22° off, outside the allowed 6.32°. The locality test passed three isolated repeats (`d5371d0d`) and the second full run.
 - In `87a49e9a` the K3 attacker did not request Halt cover in the test window. The same test passed in the first run and three isolated repeats (`1c5adc5e`). Earlier controls also recorded that failure. Neither intermittent cause is resolved. Recheck both in the next release verification.
 
-**Next action.** Compare continued shelter and an ordinary rise at the first eligible opportunity after a real landing. Track protected observation, response, recovery and obedience through the next change of contact. Separate genuine opportunities from lost targets. Include native ATTACK and preserve the 80 m limit. The free-Halt result alone cannot establish that cycling improved.
+**Outcome.** [Fighting from the hold](fighting_from_cover.md#release-and-integration) shipped in v1.28. The 80 m limit and hold deadlines remain. Recheck cycling after changes to the use of an opening. An increase in linked shots at one wall cannot establish whether groups sustain contact across departures.

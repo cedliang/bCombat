@@ -1,10 +1,10 @@
 # bCombat decision roadmap
 
-**Active roadmap · 18 December 2026 · [v1.27.1](../changelog.txt) released · [Cover hold distance](plans/cover_cohesion.md)**
+**Active roadmap · 20 December 2026 · [v1.28](../changelog.txt) released · [Integration and verification](plans/fighting_from_cover.md#release-and-integration)**
 
-**Accepted on master, unreleased.** The maintainer playtested the [combined build](plans/using_cover.md#combined-playtest-and-integration) merged in `aa68412`. AI-led soldiers can keep a working opening at a free halt. A new route can supersede an identifiable voluntary search. An ordinary peek can finish with a look or engagement even as Arma clears the walk.
+**Released in v1.28.** The maintainer playtested the [combined build](plans/using_cover.md#combined-playtest-and-integration) merged in `aa68412`. AI-led soldiers can keep a working opening at a free halt. A new route can supersede an identifiable voluntary search. An ordinary peek can finish with a look or engagement even as Arma clears the walk.
 
-**Playtest on this branch.** [Fighting from a hold](plans/fighting_from_cover.md) compares staying low with an ordinary rise. A temporary obstruction now leaves another chance to look. Check the extra exposure, willingness to rejoin under fire and the next order. The accepted master remains the control.
+The full [fighting from cover](plans/fighting_from_cover.md) build adds ordinary rises, one eligible [walk to a right edge](plans/cover_edge_response.md) and an [experimental lean](plans/native_lateral_adjustment.md). Native Lean and its stopped-round trigger default off.
 
 **Product direction.** Soldiers should routinely consider how to use cover throughout a fight, even between incoming rounds. Slower progress is welcome when it buys protection, recovery and sustained participation. Preserve prompt reactions and the ability to resume the right order. Allow [more freedom from formation](#formation-and-orders) in AI-led groups without an active waypoint or competing orders.
 
@@ -19,7 +19,7 @@
 | [Leaving cover](#leaving-cover) | Which decisions make soldiers leave? | Measured on v1.27.1 · [squad traces](research/cover_departures.md) |
 | [P4a](#p4a) | Is the proposed trip better than using the current opening? | Accepted at a free AI-led halt · [limits and evidence](plans/halt_position_value.md) |
 | [Formation and orders](#formation-and-orders) | Should cover replay a search that bCombat initiated? | Search return and interrupted peeks accepted · [ownership limits](plans/using_cover.md#movement-duties-and-voluntary-searches) |
-| [P5a](#p5a) | Can a soldier recover a useful view from a hold? | [Awaiting playtest · ordinary rises](plans/fighting_from_cover.md) |
+| [P5a](#p5a) | Can a soldier recover a useful view from a hold? | [Released in v1.28 · rise, edge walk and optional lean](plans/fighting_from_cover.md) |
 | [ATTACK](#attack-as-an-objective) | Can the soldier keep engaging from shelter? | Include in the same comparisons · track physical movement |
 | [Moving between positions](#moving-between-positions) | Is another piece of cover worth the trip during a hold? | Later · preserve the original obligation across moves |
 | [Reachable cover](#reachable-cover) | Would a different landing have helped? | Conditional on losses at the stop · keep J experimental |
@@ -89,7 +89,7 @@ Check the current checkout before scoping work. Function names in this document 
 | [Cover release](../addons/main/lib/task.sqf) | Since [v1.27.1](plans/cover_cohesion.md), `task_rejoin` checks horizontal distance to the movement anchor against 80 m before `cover_exit_reason` considers the minimum hold, pressure and threat. This is separate from the [formation slot used in selection](../addons/main/lib/movement.sqf). The release rules do not score the continuing value of the position. |
 | [Owner](../addons/main/lib/owner.sqf) and [unit lifecycle](../addons/main/lib/unit.sqf) | Task priority controls preemption. A cover hold, hearing scout or continuing burst can still occupy a resource after the initiating task. Check `owner_may_act` and the [command inventory](command_ownership.md). A free task slot alone is insufficient. |
 
-**Defaults to preserve.** Halt Cover is enabled for AI-led squads. The player-led setting defaults off. Contact Cover and the continuous line-of-fire safety experiment remain opt-in. [Direct Cover Hops](plans/direct_hop_smoothness.md) and Confirm Visible Contacts default on. The [settings source](../addons/main/config.sqf) and [settings test](../tools/test_harness/bcombat_test.VR/tests/test_settings_init.sqf) describe the interface. Preserve existing alertness gains and suppression recovery while comparing new decisions.
+**Defaults to preserve.** Halt Cover is enabled for AI-led squads. The player-led setting defaults off. Contact Cover, Native Lean and continuous line-of-fire safety remain opt-in. [Direct Cover Hops](plans/direct_hop_smoothness.md) and Confirm Visible Contacts default on. The [settings source](../addons/main/config.sqf) and [settings test](../tools/test_harness/bcombat_test.VR/tests/test_settings_init.sqf) describe the interface. Preserve existing alertness gains and suppression recovery while comparing new decisions.
 
 **Known limits.** Attack travel can time out even when a replacement is detected promptly. The north-wall fire-bearing case has intermittently ended exposed. The [v1.25 implementation record](cover_decision_implementation_plan.md) distinguishes those failures from confirmed engine takeovers. Retain the checks and report repeated failures. The positive playtest does not establish that every experimental option or multiplayer configuration was exercised.
 
@@ -197,9 +197,9 @@ Start with `test_halt_cover`, `test_halt_player_squad`, `test_initiative`, `test
 
 #### P5a
 
-**[Use the existing hold while the opportunity lasts](plans/fighting_from_cover.md).** On the playtest branch, a soldier can reconsider an ordinary rise after the view clears. In the three main reopening cases, 10/18 candidate soldiers responded from two-point protection against 0/18 on master. None of those linked shots kept all three points screened. A second incoming pass sometimes ended participation. Check ordinary openings, withdrawal, native ATTACK and transfers in play before accepting a change.
+**[Use the existing hold while the opportunity lasts](plans/fighting_from_cover.md).** Released in v1.28. A blocked view can open again. During the original synthesis, 10/18 soldiers in the three main reopening cases responded with two torso points screened against 0/18 on the parent. None of those linked shots kept all three points screened. A [single short walk](plans/cover_edge_response.md) can recover a right edge at a free AI-led Halt. The [optional lean](plans/native_lateral_adjustment.md) helps at some settled positions. Natural approaches rarely landed in its narrow band.
 
-Keep [the current position assessment](plans/using_cover.md#from-arrival-to-the-next-opening) shared with [P4a](#p4a). A finer pose would need a new advantage over the ordinary rise on comparable landings and an owner that can [restore it at a safe transition](workpad/cover_participation.md#when-to-end-the-pose). A lateral step requires movement authority. Keep [timed steps](research/cover_participation.md#the-animated-step-after-an-actual-approach) separate. Leave release timing and the accepted [walking peek](plans/peek_ownership.md#short-step-arrival) alone.
+Keep [the current position assessment](plans/using_cover.md#from-arrival-to-the-next-opening) shared with [P4a](#p4a). A finer pose would need a new advantage over the ordinary rise on comparable landings and an owner that can [restore it at a safe transition](workpad/cover_participation.md#when-to-end-the-pose). Keep lateral displacement under movement authority. Keep [timed steps](research/cover_participation.md#the-animated-step-after-an-actual-approach) separate. Leave release timing and the accepted [walking peek](plans/peek_ownership.md#short-step-arrival) alone.
 
 #### P5b
 

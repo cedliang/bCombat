@@ -1,0 +1,87 @@
+{
+  "files": {
+    "plan.json": "4fb510a85b36226419510c5dd584f61dfadedf66071c39989040e79026cd6bfc",
+    "report.md": "ba9fdb5e2d92f2bec9fc7fec8a9010ae992a019821a1ca33a828b4139ae7dbb3",
+    "rows.csv": "9d28cf4089a5a1cf1c1435175c32b1e79302b3be3656eb88773e4857cf950c6a"
+  },
+  "metadata": {
+    "builds": {
+      "base": {
+        "mod_sha256": "e2d29817408f00d9280daa0a5e021a94ace6a6023e1deff880b242ab72aef120",
+        "mode": "git",
+        "pbo_sha256": "ea31d91280d243595abf1fa88b0ecee3e87cfc47d05baded51846a76ae820ffd",
+        "revision": "f8f392bf0f7dd39b87c5b8b9029f9457563395e2"
+      },
+      "head": {
+        "mod_sha256": "cb8c138fd9da0aa2c1a78d697becd67a72d117075dfbfe3ae2e7eefb7d135b32",
+        "mode": "cached",
+        "pbo_sha256": "c38e7775d3061c6343d8e1bde65847d5537fff6368a6f9ec3cad7e6e5d0c11b2",
+        "revision": "400184ac760fb2e7581f9611fd1192c190904652"
+      }
+    },
+    "checkout": {
+      "dirty": false,
+      "revision": "400184ac760fb2e7581f9611fd1192c190904652"
+    },
+    "environment": {
+      "arma": [
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089"
+      ],
+      "cba": [
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124"
+      ],
+      "hemtt": "1.22.0",
+      "python": "3.14.10"
+    },
+    "mission_sha256": "d58ed87d04f2b71f28da4a3086661e19e8b12ddde4ce75703cc51dc1f6944b62",
+    "options": {
+      "jobs": 8,
+      "no_build": false,
+      "repeat": 1,
+      "timeout": null,
+      "workers": 8
+    },
+    "scenarios": {
+      "bench_lean/lean_crossing": {
+        "seconds": 90,
+        "trials": 9
+      },
+      "bench_lean/lean_encounter": {
+        "seconds": 43,
+        "trials": 9
+      },
+      "bench_lean/lean_settled": {
+        "seconds": 40,
+        "trials": 9
+      },
+      "bench_lean/lean_settled_lead": {
+        "seconds": 40,
+        "trials": 9
+      }
+    },
+    "server_cfg_sha256": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+    "table_sum": "neumaier-v1",
+    "worker_pbos": [
+      "fcf1893528f12e6c25b1988c551973eee5d7f1662c13edb11a846a9960a3f2f9",
+      "69617bd621ecf11edd20458d2a9c492aa1eb633e67c82a4d7484b80ca6dfde5f",
+      "2019de4b3f2637ea145dbe8e4d32b34286077be023355fd239f028c91fdc5a55",
+      "bd87875b36c5eb31dca9c6c50f42ed2821fd5264b02ea44b96265670692feeb1"
+    ]
+  },
+  "run_id": "ab1-c8b321779009",
+  "version": 1
+}

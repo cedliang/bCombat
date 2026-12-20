@@ -1,0 +1,54 @@
+{
+  "baseline": "400184a",
+  "failed_reason": null,
+  "purpose": "Record the v1.28 release checks for ordinary openings and edge walks, plus the optional stopped-round response against the corrected lean prototype. Same-build variation covers only the defaults.",
+  "reference": "v1.28",
+  "runs": [
+    {
+      "baseline_side": "head",
+      "candidate": "4a6fe43",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-d617aafe909a",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "7541850a7a40c1b596d53c6f1f1a6fc43a6f4451c19ddb30023aceafa20d3389",
+        "plan.json": "0253c5cd747f1b3158ca2d23fd211c58db66d48e5569604da2d959e5ec78c7ff",
+        "report.md": "b54b93505c59bea89cb0325a8df9a4499a71c2cd5f5f2c41a768164a3ae55c1a",
+        "rows.csv": "d76e63150d18f84fd482f9c8a2fe2dea1ef8285e0149484c02c20cf12a178e00"
+      }
+    },
+    {
+      "baseline_side": "head",
+      "candidate": "f8f392b",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-c8b321779009",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "4720a36e56d37434c7070a40f280d3781b1aedf217716bfc35e0048ee46b2b4c",
+        "plan.json": "4fb510a85b36226419510c5dd584f61dfadedf66071c39989040e79026cd6bfc",
+        "report.md": "ba9fdb5e2d92f2bec9fc7fec8a9010ae992a019821a1ca33a828b4139ae7dbb3",
+        "rows.csv": "9d28cf4089a5a1cf1c1435175c32b1e79302b3be3656eb88773e4857cf950c6a"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "400184a",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-8e84cef2a4ba",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "9216dfb5b9166ae9f006cd2d37f2a4680f0517b0656cfba3e38598ed45747fa1",
+        "plan.json": "0253c5cd747f1b3158ca2d23fd211c58db66d48e5569604da2d959e5ec78c7ff",
+        "report.md": "a41e2635f2eaca2a8732a7175b3dc4546faec75dd6ee599dd74acc709ceee810",
+        "rows.csv": "cafe207e2a60c8a84a5506e0a4607092b901754d49c216c3e07406a90e0c274e"
+      }
+    }
+  ],
+  "version": 1
+}
