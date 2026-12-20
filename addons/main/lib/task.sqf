@@ -1828,6 +1828,9 @@ bcombat_fnc_cover_travel = {
 	if (canSuspend) exitWith { [bcombat_fnc_cover_travel, _this] call CBA_fnc_directCall };
 	params ["_unit", "_pos", ["_stance", "Up"], ["_observation", []]];
 
+	// With the ATTACK lease the move goes out as a doMove the soldier executes (bcombat_fnc_attack_release).
+	private _released = [_unit, "cover travel"] call bcombat_fnc_attack_release;
+	(([_unit] call bcombat_fnc_owner_record) get "cover") set ["leased", _released];
 	if (([_unit, "trigger", ""] call bcombat_fnc_cover_field) != "contact" && { [_unit] call bcombat_fnc_in_engine_attack }) exitWith {
 		_unit setVariable ["bcombat_search_move", nil];
 		_observation set [0, (expectedDestination _unit) param [0, []]];
@@ -1838,6 +1841,17 @@ bcombat_fnc_cover_travel = {
 		"moveTo"
 	};
 	[_unit, _pos, _stance] call bcombat_fnc_cover_issue_move;
+	// A Move or a STOP the ATTACK had buried, and not bCombat's, is an order: leave it to run. The move's own checks
+	// then find it replaced or stopped.
+	private _surfaced = currentCommand _unit;
+	if (_released && {
+		(_surfaced == "MOVE" && { !([_unit, _pos] call bcombat_fnc_owner_move_intact) })
+		|| { _surfaced == "STOP" && { !([_unit] call bcombat_fnc_cover_owns_stop) } }
+	}) exitWith {
+		[_unit, _pos, _stance, "yielded"] call bcombat_fnc_cover_issue_move;
+		[_unit, "attack", "surfaced", _surfaced, "cover travel"] call bcombat_fnc_owner_log;
+		"yielded"
+	};
 	[_unit, _pos, "MOVE"] call bcombat_fnc_owner_move_order;
 	"doMove"
 };
@@ -2221,6 +2235,11 @@ bcombat_fnc_task_move_to_cover = {
 	private _startDistance = 0;
 	// After a travel leg went out: a moveTo restarts its clocks, and the move gets its extra start-up time once.
 	private _noteTravel = {
+		// A doMove that ended an ATTACK starts from where the ATTACK left the soldier, often prone: the same start-up time.
+		if (!_moveToExtra && { [_unit, "leased", false] call bcombat_fnc_cover_field } && { ([_unit, "via", ""] call bcombat_fnc_cover_field) == "doMove" }) then {
+			_moveToExtra = true;
+			_travelUntil = _travelUntil + bcombat_cover_attack_extra_time;
+		};
 		if (([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo") then {
 			_moveToAt = time;
 			private _distance = _unit distance2D _pos;

@@ -91,6 +91,7 @@ private _tests = [
 	["test_hop_motion", "tests\test_hop_motion.sqf"],
 	["test_cover_slot", "tests\test_cover_slot.sqf"],
 	["test_attack_cover", "tests\test_attack_cover.sqf"],
+	["test_attack_lease", "tests\test_attack_lease.sqf"],
 	["test_cover_decide", "tests\test_cover_decide.sqf"],
 	["test_evade_posture", "tests\test_evade_posture.sqf"],
 	["test_grenade_evade", "tests\test_grenade_evade.sqf"],

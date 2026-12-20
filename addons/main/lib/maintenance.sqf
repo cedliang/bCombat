@@ -223,6 +223,10 @@ bcombat_fnc_maintenance_tick = {
 			};
 
 			private _releasedNow = _searchReleased;
+			// The ATTACK lease, for an ATTACK that began over a hold without a group command event.
+			if (bcombat_attack_release) then {
+				isNil { if ([_unit] call bcombat_fnc_cover_owns_stop) then { [_unit, "hold"] call bcombat_fnc_attack_release; }; };
+			};
 			if ([_unit, "move"] call bcombat_fnc_owner_holds) then {
 				// A voluntary look must never buy time on a hold. A reactive
 				// refresh can take over the task between scheduled statements.

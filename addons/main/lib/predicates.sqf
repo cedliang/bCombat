@@ -386,6 +386,31 @@ bcombat_fnc_in_engine_attack = {
 	currentCommand _unit in bcombat_engine_attack_commands
 };
 
+// The ATTACK lease (bcombat_attack_release, experimental): ends an AI-led soldier's engine ATTACK so that a cover
+// move or hold bCombat owns can run. Unit combat mode BLUE ends the ATTACK in the same frame and the command it had
+// buried becomes current again (bCombat's STOP, or a Move); the soldier's previous unit combat mode returns on the
+// next frame. Knowledge and the attack target are kept, and the engine plans a new ATTACK by itself later.
+// VR probes, December 2026, 2.22.154089, bCombat off: every one of these pulses ended an established ATTACK, which
+// came back 14-30 s later when nothing else intervened; YELLOW, GREEN, WHITE, enableAttack false, doStop, doFollow,
+// TARGET off and FSM off did not end it. A unit whose mode was restored still followed a later group combat mode.
+// Never in a player-led group: a player's Engage is an order. Returns true when it released.
+bcombat_fnc_attack_release = {
+	params [["_unit", objNull, [objNull]], ["_why", ""]];
+	if (!bcombat_attack_release || { !local _unit } || { !alive _unit } || { !([_unit] call bcombat_fnc_in_engine_attack) }
+		|| { !([_unit] call bcombat_fnc_is_ai_unit) } || { [_unit] call bcombat_fnc_is_player_led }) exitWith { false };
+	private _mode = unitCombatMode _unit;
+	if !(_mode in ["YELLOW", "RED"]) exitWith { false };
+	_unit setUnitCombatMode "BLUE";
+	[{
+		params ["_unit", "_mode"];
+		// Only our own BLUE is undone. A combat mode set in between stays.
+		if (isNull _unit || { unitCombatMode _unit != "BLUE" }) exitWith {};
+		if (local _unit) then { _unit setUnitCombatMode _mode; } else { [_unit, _mode] remoteExecCall ["setUnitCombatMode", _unit]; };
+	}, [_unit, _mode]] call CBA_fnc_execNextFrame;
+	[_unit, "attack", "released", currentCommand _unit, _why] call bcombat_fnc_owner_log;
+	true
+};
+
 bcombat_fnc_is_command_busy = {
 	params [["_unit", objNull, [objNull]], ["_includeMove", false, [false]]];
 

@@ -14,6 +14,8 @@
 //   K6: a moveTo the ATTACK drags away from the spot (stood in for by a forced classifier result) is given
 //       up at once as "dragged off by the attack", long before its deadline; unlike K5 its spot is not blacklisted
 //       (the drag is no fault of the spot), the retry opens as in K5 and the cover move is over.
+// The ATTACK lease (bcombat_attack_release) is off here, so these cases keep testing travel beside the ATTACK.
+// test_attack_lease covers the lease.
 
 private _savedDetail = bcombat_degradation_distance;
 private _savedDanger = bcombat_danger_max_distance;
@@ -23,6 +25,8 @@ private _savedSmoke = bcombat_allow_smoke_grenades;
 private _savedHalt = bcombat_allow_halt_cover;
 private _savedInitiative = bcombat_allow_initiative;
 private _savedMode = bcombat_cover_mode;
+private _savedLease = bcombat_attack_release;
+bcombat_attack_release = false;
 bcombat_degradation_distance = -1;
 bcombat_danger_max_distance = -1;
 bcombat_player_positions_until = -1;
@@ -166,7 +170,7 @@ if (count _attackers < 2) exitWith {
 	["K: the RED subordinates should take an engine ATTACK"] call BCT_fail;
 	bcombat_degradation_distance = _savedDetail; bcombat_danger_max_distance = _savedDanger; bcombat_allowed_sides = _savedSides;
 	bcombat_allow_direct_hop = _savedHop; bcombat_allow_smoke_grenades = _savedSmoke; bcombat_allow_halt_cover = _savedHalt;
-	bcombat_allow_initiative = _savedInitiative; bcombat_cover_mode = _savedMode;
+	bcombat_allow_initiative = _savedInitiative; bcombat_cover_mode = _savedMode; bcombat_attack_release = _savedLease;
 	[_cleanup] call BCT_cleanup;
 };
 _attackers params ["_k1", "_k2"];
@@ -438,5 +442,5 @@ bcombat_allow_direct_hop = _savedHop;
 bcombat_allow_smoke_grenades = _savedSmoke;
 bcombat_allow_halt_cover = _savedHalt;
 bcombat_allow_initiative = _savedInitiative;
-bcombat_cover_mode = _savedMode;
+bcombat_cover_mode = _savedMode; bcombat_attack_release = _savedLease;
 [_cleanup] call BCT_cleanup;

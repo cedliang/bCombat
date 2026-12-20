@@ -450,6 +450,15 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 ] call CBA_fnc_addSetting;
 
 [
+	"bcombat_attack_release",
+	"CHECKBOX",
+	["ATTACK Lease (experimental)", "While a soldier moves to cover or holds it, end the game's own attack order for that soldier so the move or hold runs. The soldier keeps its target and the game resumes the attack by itself afterwards. Player-led squads are not affected."],
+	_catCover,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
 	"bcombat_allow_direct_hop",
 	"CHECKBOX",
 	["Direct Cover Hops", "Soldiers can dash up to 12 m to cover on a clear route, even under close fire. They can also dash at the start or end of a longer move. If the route becomes blocked, they brake and return to normal movement. Turn this off to use normal movement throughout."],

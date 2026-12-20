@@ -305,6 +305,14 @@ bcombat_fnc_owner_on_command_changed = {
 				};
 			};
 		};
+		// The ATTACK lease: an ATTACK over the STOP of a hold ends next frame, and the hold's STOP is current again.
+		// Next frame, because the release changes the command and so would raise this event from inside itself.
+		if (bcombat_attack_release && { local _x } && { [_x] call bcombat_fnc_in_engine_attack } && { [_x] call bcombat_fnc_cover_owns_stop }) then {
+			[{
+				params ["_unit"];
+				if (bcombat_attack_release && { [_unit] call bcombat_fnc_cover_owns_stop }) then { [_unit, "hold"] call bcombat_fnc_attack_release; };
+			}, [_x]] call CBA_fnc_execNextFrame;
+		};
 		// A dead soldier's command change is no order.
 		if (!isNil "_record" && { local _x } && { alive _x }) then {
 			if ("peek" in _record) then { [_x, _event] call bcombat_fnc_owner_peek_intact; };
@@ -920,6 +928,7 @@ bcombat_fnc_cover_end_move = {
 	_cover deleteAt "issuedMove";
 	_cover deleteAt "moveStance";
 	_cover deleteAt "via";
+	_cover deleteAt "leased";
 	_cover deleteAt "hopStance";
 	_cover deleteAt "inHop";
 	// A pending replacement might end before taking over the prior hold.
