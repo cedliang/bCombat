@@ -1,0 +1,85 @@
+{
+  "files": {
+    "plan.json": "c57642cdf6d9808734411bc9f1932dc8716cbcfaf66069b023f1243d4f53fea6",
+    "report.md": "211079b6609150ab225761f67335ae655da42493fd626608f576a52ffa7ebbd0",
+    "rows.csv": "d45895d88e99efb20eecdb35bab2f575437868b9cb3106130d59449bac46e4e6"
+  },
+  "metadata": {
+    "builds": {
+      "base": {
+        "mod_sha256": "cb8c138fd9da0aa2c1a78d697becd67a72d117075dfbfe3ae2e7eefb7d135b32",
+        "mode": "git",
+        "pbo_sha256": "c38e7775d3061c6343d8e1bde65847d5537fff6368a6f9ec3cad7e6e5d0c11b2",
+        "revision": "bfc8925549afc45dcf47fe78cf2be40b8fa2f892"
+      },
+      "head": {
+        "mod_sha256": "43d451098700df39d2d8ebc72ded15f49f0ffec1feffcdd62fb69c82ee92d636",
+        "mode": "git",
+        "pbo_sha256": "1e498b1ee3c2a868062bc2e228879a7a7c84d5eab407811c74d2e92ad3621840",
+        "revision": "1a9150845229f49762040ab9bca76372d791c327"
+      }
+    },
+    "checkout": {
+      "dirty": false,
+      "revision": "1a9150845229f49762040ab9bca76372d791c327"
+    },
+    "environment": {
+      "arma": [
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089"
+      ],
+      "cba": [
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124"
+      ],
+      "hemtt": "1.22.0",
+      "python": "3.14.10"
+    },
+    "mission_sha256": "781e4b22653213f5e39c36a491b616ccc40d25a7aa0044466c78671e1ca49a4d",
+    "options": {
+      "jobs": 6,
+      "no_build": false,
+      "repeat": 6,
+      "timeout": 500,
+      "workers": 6
+    },
+    "scenarios": {
+      "bench_fire_pause_ownership/steady": {
+        "seconds": 16,
+        "trials": 3
+      }
+    },
+    "server_cfg_sha256": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+    "table_sum": "neumaier-v1",
+    "worker_pbos": [
+      "08a728dbfe296af31be48e0bb7eaeab10a3e8576139e63b2aa3c2231524449c6",
+      "08a728dbfe296af31be48e0bb7eaeab10a3e8576139e63b2aa3c2231524449c6",
+      "08a728dbfe296af31be48e0bb7eaeab10a3e8576139e63b2aa3c2231524449c6",
+      "08a728dbfe296af31be48e0bb7eaeab10a3e8576139e63b2aa3c2231524449c6",
+      "08a728dbfe296af31be48e0bb7eaeab10a3e8576139e63b2aa3c2231524449c6",
+      "08a728dbfe296af31be48e0bb7eaeab10a3e8576139e63b2aa3c2231524449c6"
+    ]
+  },
+  "run_id": "ab1-d300a05961a7",
+  "version": 1
+}
