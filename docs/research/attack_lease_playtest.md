@@ -12,7 +12,7 @@ An experimental branch from the ATTACK authority research (report `docs/research
 | PBO | `bcombat_main.pbo`, SHA-256 `c82f64299908a9dd890f6362e1cab194b6b6c130e5edadbed2a8da1fdde5a4bb`, HEMTT 1.22.0 `hemtt build --no-bin`. The A/B harness mounted the same bytes |
 | Requires | Arma 3 2.22 or later, CBA |
 
-The PBO is in the research evidence archive (`prototype/bcombat_main.pbo`). To rebuild it, check out the revision and run `hemtt build --no-bin`. The output is `.hemttout/build/addons/bcombat_main.pbo`. Compare its SHA-256 with the value above.
+The PBO is in the research evidence archive `attack_authority_claude_evidence.zip` (SHA-256 `a8f59bf6371ed3455d618307cc44ce85313d7d22cefcd70cfe1f0f5054fd1454`) as `logs/prototype/bcombat_main.pbo`. To rebuild it, check out the revision and run `hemtt build --no-bin`. The output is `.hemttout/build/addons/bcombat_main.pbo`. Compare its SHA-256 with the value above.
 
 ## Install
 
