@@ -106,6 +106,7 @@ private _bench = [
 	["bench_close_awareness", "bench\bench_close_awareness.sqf"],
 	["bench_lull", "bench\bench_lull.sqf"],
 	["bench_cover_hold", "bench\bench_cover_hold.sqf"],
+	["bench_cover_reassessment", "bench\bench_cover_reassessment.sqf"],
 	["bench_cover_launch", "bench\bench_cover_launch.sqf"],
 	["bench_cover_waypoint", "bench\bench_cover_waypoint.sqf"],
 	["bench_launch_reaction", "bench\bench_launch_reaction.sqf"],
