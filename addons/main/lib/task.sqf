@@ -271,6 +271,8 @@ bcombat_fnc_task_set = {
 			_unit setVariable ["bcombat_fire_state", createHashMapFromArray [
 				["enemy", _enemy],
 				["mode", _mode],
+				// A voluntary look stays voluntary for pause ownership even when promoted before startup.
+				["initialPriority", _priority],
 				["engageUntil", time + 2],
 				["pauseUntil", 0],
 				["hardEnd", 0],
@@ -782,7 +784,7 @@ bcombat_fnc_fire_pause_kind = {
 
 bcombat_fnc_task_fire_engage = {
 	if (canSuspend) exitWith { [bcombat_fnc_task_fire_engage, _this] call CBA_fnc_directCall };
-	params ["_unit", "_state", ["_view", -1], ["_reactiveEntry", false]];
+	params ["_unit", "_state", ["_view", -1]];
 
 	private _enemy = _state get "enemy";
 	private _mode = _state get "mode";
@@ -897,6 +899,8 @@ bcombat_fnc_task_fire_engage = {
 			_state set ["releaseLevel", ((_unit getVariable ["bcombat_suppression_level", 0]) + 10) max 30];
 
 			if (!_timed) then {
+				// Sight may arrive after startup. A sidestep releases a physical pause but leaves its kind.
+				private _firstPause = !("pauseKind" in _state);
 				_state set ["pauseKind", _kind];
 				if (_short) then { _unit setVariable ["bcombat_fire_short_time", time]; };
 				_state set ["hardEnd", time + ([[5 + random 5, 20 + random 30] select _mgun, bcombat_fire_pause_short_end] select _short)];
@@ -918,7 +922,8 @@ bcombat_fnc_task_fire_engage = {
 
 				// Cover already holds this soldier. Let its STOP go with the next order
 				// without a second speed lock or a snapshot to restore over a mission cap.
-				if (_reactiveEntry && { !_short && { !_overwatch } } && { _speed < 0.5 }
+				if (_firstPause && { !_short && { !_overwatch } } && { _speed < 0.5 }
+					&& { (_state getOrDefault ["initialPriority", bcombat_task_prio_initiative]) > bcombat_task_prio_initiative }
 					&& { currentCommand _unit == "STOP" && { [_unit] call bcombat_fnc_cover_owns_stop } }
 					&& { (([_unit] call bcombat_fnc_cover_hold) param [3, -1]) >= 0 }
 					&& { (_unit getVariable ["bcombat_lean", []]) isEqualTo [] }
@@ -1522,10 +1527,7 @@ bcombat_fnc_task_fire = {
 		[_unit, _state, true] call bcombat_fnc_task_fire_update_peek;
 		// A remembered opening authorises only a look. Wait for the
 		// existing contact check before giving the fire executor a target.
-		if !("opening" in _state) then {
-			// The original priority survives a voluntary look promoted before its first scheduled command.
-			[_unit, _state, -1, _priority > bcombat_task_prio_initiative] call bcombat_fnc_task_fire_engage;
-		};
+		if !("opening" in _state) then { [_unit, _state] call bcombat_fnc_task_fire_engage; };
 		_state set ["engaged", true];
 
 		if !(_state getOrDefault ["lofRejected", false]) then {
