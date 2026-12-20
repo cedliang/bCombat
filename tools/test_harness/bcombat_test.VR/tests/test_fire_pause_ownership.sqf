@@ -17,7 +17,8 @@ private _fire = "bcombat_fnc_task_fire";
 {
 	private _case = _x;
 	private _start = [5420 + 200 * _forEachIndex, 7210, 0];
-	private _u = [west, _start] call BCT_spawnUnit;
+	private _late = _case in ["delayed sight", "delayed Move"];
+	private _u = [west, _start, ["B_Soldier_F", "B_Soldier_AR_F"] select _late] call BCT_spawnUnit;
 	private _e = [east, _start vectorAdd [0,75,0]] call BCT_spawnUnit;
 	private _other = [east, _start vectorAdd [12,75,0]] call BCT_spawnUnit;
 	private _group = group _u;
@@ -45,6 +46,15 @@ private _fire = "bcombat_fnc_task_fire";
 	[_u, "move", ["STOP", _start]] call bcombat_fnc_owner_note_issued;
 	[[{ !([_u] call bcombat_fnc_cover_stop_pending) }, 2, 0.02] call BCT_waitUntil, _case + " established claim"] call BCT_assertTrue;
 
+	// Block a known contact until after the fire script's first engagement.
+	private _wall = objNull;
+	if (_late) then {
+		private _at = _start vectorAdd [0,8,0];
+		_wall = createVehicle ["Land_CncWall4_F",_at,[],0,"CAN_COLLIDE"];
+		_wall setDir 0;
+		_wall setPosATL _at;
+		[[{ !([_u,_e] call bcombat_fnc_is_visible) }, 2, 0.02] call BCT_waitUntil, _case + " initial sight blocked"] call BCT_assertTrue;
+	};
 	// A higher priority refresh in the admission frame must keep the original task's origin.
 	isNil {
 		_group setCombatMode "YELLOW";
@@ -55,10 +65,21 @@ private _fire = "bcombat_fnc_task_fire";
 	};
 	private _state = _u getVariable ["bcombat_fire_state", createHashMap];
 	private _handle = (_u getVariable ["bcombat_task", []]) param [0, scriptNull];
+	if (_late) then {
+		[[{ _state getOrDefault ["engaged",false] }, 1, 0.02] call BCT_waitUntil, _case + " task entered while blind"] call BCT_assertTrue;
+		[!("pauseKind" in _state) && { !(_state getOrDefault ["directActive",false]) }
+			&& { [_u,_state] call _noPause } && { getForcedSpeed _u == 2.25 }, _case + " no pause before sight"] call BCT_assertTrue;
+		if (_case == "delayed Move") then {
+			_u doMove (_start vectorAdd [0,25,0]);
+			[[{ currentCommand _u == "MOVE" && { !([_u] call bcombat_fnc_cover_owns_stop) } }, 1, 0.02] call BCT_waitUntil,
+				"replacement took effect before first sight"] call BCT_assertTrue;
+		};
+		deleteVehicle _wall;
+	};
 	[[{ _state getOrDefault ["directActive", false] && { _state getOrDefault ["engaged", false] } }, 2, 0.02] call BCT_waitUntil,
 		format ["%1 direct engagement (command %2)", _case, currentCommand _u]] call BCT_assertTrue;
-	if (_case == "promotion") then {
-		[_state getOrDefault ["paused", false] && { getForcedSpeed _u == 0 }, "promoted voluntary fire retains its physical pause"] call BCT_assertTrue;
+	if (_case in ["promotion", "delayed Move"]) then {
+		[_state getOrDefault ["paused", false] && { getForcedSpeed _u == 0 }, _case + " still needs a physical pause"] call BCT_assertTrue;
 		[_u] call bcombat_fnc_task_clear;
 		[getForcedSpeed _u, 2.25, "physical pause restores the old cap"] call BCT_assertEqual;
 	} else {
@@ -66,8 +87,8 @@ private _fire = "bcombat_fnc_task_fire";
 		[getForcedSpeed _u, 2.25, _case + " leaves the original cap in force"] call BCT_assertEqual;
 		private _hardEnd = _state getOrDefault ["hardEnd", 0];
 		private _until = _state getOrDefault ["pauseUntil", 0];
-		[_hardEnd > _until && { _until > time } && { (_state getOrDefault ["contactDelay",0]) == 3 },
-			_case + " full rifle engagement and contact delay"] call BCT_assertTrue;
+		[_hardEnd > _until && { _until > time } && { (_state getOrDefault ["contactDelay",0]) == ([3,5] select _late) },
+			_case + " full engagement and weapon-specific contact delay"] call BCT_assertTrue;
 		if (_case == "replacement") then {
 			// A fire task with only its minimum engagement would end before this point.
 			[[{ time > (_state getOrDefault ["engageUntil",0]) + 0.2 }, 4, 0.02] call BCT_waitUntil, "passed the minimum duration"] call BCT_assertTrue;
@@ -106,7 +127,7 @@ private _fire = "bcombat_fnc_task_fire";
 		};
 	};
 	[[_u,_e,_other]] call BCT_cleanup;
-} forEach ["replacement", "mission lock", "promotion"];
+} forEach ["replacement", "mission lock", "promotion", "delayed sight", "delayed Move"];
 _saved params ["_detail", "_initiative", "_halt"];
 bcombat_degradation_distance = _detail;
 bcombat_player_positions_until = -1;
