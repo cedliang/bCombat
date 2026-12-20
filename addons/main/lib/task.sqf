@@ -1224,7 +1224,7 @@ bcombat_fnc_cover_reassess = {
 	if (time >= _cap + bcombat_cover_reassessment_window) exitWith { ["resume", "spent"] };
 	if (_first && { time - _cap > (3 min bcombat_features_clock)
 		|| { (_unit getVariable ["bcombat_task_end_time", -1]) >= _cap } }) exitWith { ["resume", "late"] };
-	if (_wait >= 0 || { _anchor != _original } || { !([_unit] call bcombat_fnc_can_extend_cover) }) exitWith { ["resume", "guard"] };
+	if (_wait >= 0 || { _anchor isNotEqualTo _original } || { !([_unit] call bcombat_fnc_can_extend_cover) }) exitWith { ["resume", "guard"] };
 	private _shared = (_review select 0) select 3;
 	if (_shared) then {
 		_shared = ([_unit, "routeGroup", grpNull] call bcombat_fnc_cover_field) == group _unit
@@ -1254,8 +1254,8 @@ bcombat_fnc_cover_reassess = {
 		&& { isNull assignedTarget _unit || { assignedTarget _unit == _target } }
 		&& { _unit distance2D _point <= ([_unit] call bcombat_fnc_weapon_max_range) }
 		&& { ([_unit, "VIEW", _target] checkVisibility [eyePos _unit, _point]) > bcombat_visibility_threshold }
-		&& { private _height = (bcombat_stance_heights get ([_unit] call bcombat_fnc_stance_get)) select 0;
-			[_unit, _point, _height, _target, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear }
+		// Like Halt this values a working view. A central muzzle estimate
+		// can miss a real edge. Fire and initiative keep their own checks.
 		&& { [_unit, _point, false, _target] call bcombat_fnc_is_lof_clear };
 	([_level, _unit getVariable ["bcombat_disposition", 0.5], _gap, _recover, _opening] call bcombat_fnc_cover_expiry_choice) params ["_plan", "_options"];
 	[{ format ["cover expiry unit=%1 focus=%2 level=%3 gap=%4 hits=%5 scores=%6 choice=%7", _unit, _target, _level, _gap, _hits, _options, _plan] }, 30] call bcombat_fnc_debug;

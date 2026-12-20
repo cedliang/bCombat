@@ -341,6 +341,7 @@ bcombat_fnc_owner_move_intact = {
 
 bcombat_fnc_owner_forget_origins = {
 	params ["_unit"];
+	[_unit] call bcombat_fnc_cover_spend_review;
 	_unit setVariable ["bcombat_search_move", nil];
 	[_unit] call bcombat_fnc_owner_forget_peek;
 };
@@ -800,8 +801,9 @@ bcombat_fnc_cover_claim_move = {
 	private _cover = _record get "cover";
 	_cover deleteAt "review";
 	if (_duty isNotEqualTo [] && { !("hold" in _cover) } && { _cover get "trigger" == "incoming fire" }
-		&& { (_duty select 3) == _sharedRoute && { (_duty select 2) == _anchor } }
+		&& { (_duty select 3) == _sharedRoute && { (_duty select 2) isEqualTo _anchor } }
 		&& { [_unit, _duty] call bcombat_fnc_cover_duty_intact }) then {
+		[group _unit] call bcombat_fnc_owner_watch_origin;
 		_cover set ["review", [_duty, ""]];
 	};
 	_cover deleteAt "heldPolicy";
