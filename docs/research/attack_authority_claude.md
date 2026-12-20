@@ -378,13 +378,13 @@ Same-build repeat (base, same cycles; repeat minus original):
 
 ### The experimental branch
 
-`codex/attack_authority_claude_lease` (gameplay `54ef7f1`, documentation `cf76058`) adds the lease to the pinned build behind the setting **ATTACK Lease (experimental)** (`bcombat_attack_release`, on by default on that branch):
+`codex/attack_authority_claude_lease` (gameplay `54ef7f1`, documentation up to `3a0f7c0`) adds the lease to the pinned build behind the setting **ATTACK Lease (experimental)** (`bcombat_attack_release`, on by default on that branch):
 - `bcombat_fnc_attack_release` in `predicates.sqf`
 - the release and yield in `bcombat_fnc_cover_travel`
 - the hold release from `bcombat_fnc_owner_on_command_changed` and the maintenance tick
 - the test `test_attack_lease`
 
-PBO `bcombat_main.pbo` SHA-256 `c82f64299908a9dd890f6362e1cab194b6b6c130e5edadbed2a8da1fdde5a4bb`. It is in the evidence archive. Installation and playtest guidance are in `docs/research/attack_lease_playtest.md` on that branch. The encounter arm `proto` ran `c1b45c5`, which differs from `54ef7f1` only in a comment and in tests.
+PBO `bcombat_main.pbo` SHA-256 `c82f64299908a9dd890f6362e1cab194b6b6c130e5edadbed2a8da1fdde5a4bb`, `logs/prototype/bcombat_main.pbo` in the evidence archive. Installation and playtest guidance are in `docs/research/attack_lease_playtest.md` on that branch. The encounter arm `proto` ran `c1b45c5`, which differs from `54ef7f1` only in a comment and in tests.
 
 **Verification of the branch:**
 - Tier 1 passed: `hemtt check`, `hemtt build --no-bin`.
@@ -471,14 +471,14 @@ The prototype's behaviour against each compatibility concern, with how it was ch
 | Item | Where |
 | --- | --- |
 | Research branch | `codex/attack_authority_claude`: this report, the probes and readers ([probes/attack_authority_claude](probes/attack_authority_claude/README.md)). No production code changes: `addons/` and `tools/` equal `ceb886e` |
-| Experimental branch | `codex/attack_authority_claude_lease`: `c1b45c5` (lease, run by the `proto` arm), `167abbb` (comment), `54ef7f1` (test fix; benchmarked and playtest build), `cf76058` (playtest guide and command inventory) |
-| Playtest PBO | `prototype/bcombat_main.pbo` in the archive, SHA-256 `c82f64299908a9dd890f6362e1cab194b6b6c130e5edadbed2a8da1fdde5a4bb`, built from `54ef7f1` with HEMTT 1.22.0 and identical to the PBO the A/B harness mounted |
+| Experimental branch | `codex/attack_authority_claude_lease`: `c1b45c5` (lease, run by the `proto` arm), `167abbb` (comment), `54ef7f1` (test fix; benchmarked and playtest build), `cf76058` and `3a0f7c0` (playtest guide and command inventory) |
+| Playtest PBO | `logs/prototype/bcombat_main.pbo` in the archive, SHA-256 `c82f64299908a9dd890f6362e1cab194b6b6c130e5edadbed2a8da1fdde5a4bb`, built from `54ef7f1` with HEMTT 1.22.0 and identical to the PBO the A/B harness mounted |
 | Pinned build | `bcombat_main.pbo` SHA-256 `8fd7c1d42aa46dc74c8117f7fb223bb758ee6215247c795cb234f6be9d53fa94` (`ceb886e`) |
 | Engine | Arma 3 2.22.154089 Stable Linux x64, `arma3server_x64` SHA-256 `b2a98f1e249f5027e889eb3f73cf017f9a2ff3d6c83c0bc1ed0baf5ee6ac78b0`, image `ghcr.io/brettmayson/arma3server/arma3server:latest`, CBA 3.20.0.261124 |
 | Raw logs | `tmp/attack_authority_claude/` (ignored): `incid_v1` (12 files), `incid` (12), `incid3` (36), `mech` (42), `pilot` (1), `fight` (44 mission logs, 36 loaded and 8 native, each with its runner output), `fight_aa` (4), `smoke` (6), the job files `jobs_*.txt`, batch logs and the host load log `load_fight4.log` |
-| Benchmark runs | `bench/ab1-29939aee484a`, `bench/ab1-f2e1cf960bdb` (lease against pinned build), `bench/ab1-ef31a7174293` (same-build A/A), each with all four files, and `bench/review_lease_vs_base.md` from `analyze_benchmarks.py` |
-| Reader output | `summaries/`: every report table (`tables.md`), per-site encounter metrics, mechanism rows, incidence by site, onset decomposition |
-| Visualisations | `summary.html`: the authority measures and combat differences by arm, with intervals, tables and a light or dark theme. `encounters.html`: a replay of every encounter site, with each soldier's command, trail, cover claims, releases and deaths. Both are self-contained pages |
-| Evidence archive | `tmp/attack_authority_claude/attack_authority_claude_evidence.zip`, __ZIP__. It holds `INDEX.md` and `SHA256SUMS`; check with `sha256sum -c SHA256SUMS` after unpacking |
+| Benchmark runs | `tmp/attack_authority_claude/bench/`: `ab1-29939aee484a`, `ab1-f2e1cf960bdb` (lease against pinned build), `ab1-ef31a7174293` (same-build A/A), each with all four files, and `review_lease_vs_base.md` from `analyze_benchmarks.py` |
+| Reader output | `tmp/attack_authority_claude/summaries/`: every report table (`tables.md`), per-site encounter metrics, mechanism rows, incidence by site, onset decomposition |
+| Visualisations | `tmp/attack_authority_claude/summary.html`: the authority measures and combat differences by arm, with intervals, tables and a light or dark theme. `encounters.html` (13 MB): a replay of every encounter site, with each soldier's command, trail, cover claims, releases and deaths. Both are self-contained pages |
+| Evidence archive | `tmp/attack_authority_claude/attack_authority_claude_evidence.zip`, 18.7 MB, 263 files, SHA-256 `a8f59bf6371ed3455d618307cc44ce85313d7d22cefcd70cfe1f0f5054fd1454`, packed from commit `72879d1`. Everything above sits under `logs/` in it. It holds `INDEX.md` and `SHA256SUMS`; check with `sha256sum -c SHA256SUMS` after unpacking |
 
 To reproduce, follow the [replay guide](probes/attack_authority_claude/README.md). The batches ran with three missions at a time while other threads shared the host ([section 10](#10-limits-and-contrary-evidence)).
