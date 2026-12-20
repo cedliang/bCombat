@@ -341,8 +341,10 @@ isNil {
 [[_next]] call BCT_cleanup;
 
 // Check the other native first command under a real engine ATTACK. Observe
-// progress separately. The travel and arrival rules belong to test_attack_cover.
-private _saved = [bcombat_allow_halt_cover,bcombat_allow_initiative,bcombat_allow_direct_hop,bcombat_danger_max_distance,bcombat_degradation_distance];
+// progress separately. The travel and arrival rules belong to test_attack_cover. The ATTACK lease is off here: with
+// it the travel ends the ATTACK and issues a doMove (test_attack_lease).
+private _saved = [bcombat_allow_halt_cover,bcombat_allow_initiative,bcombat_allow_direct_hop,bcombat_danger_max_distance,bcombat_degradation_distance,bcombat_attack_release];
+bcombat_attack_release = false;
 bcombat_allow_halt_cover = false;
 bcombat_allow_initiative = false;
 bcombat_allow_direct_hop = false;
@@ -421,3 +423,4 @@ bcombat_allow_initiative = _saved select 1;
 bcombat_allow_direct_hop = _saved select 2;
 bcombat_danger_max_distance = _saved select 3;
 bcombat_degradation_distance = _saved select 4;
+bcombat_attack_release = _saved select 5;
