@@ -393,7 +393,10 @@ bcombat_fnc_in_engine_attack = {
 // VR probes, December 2026, 2.22.154089, bCombat off: every one of these pulses ended an established ATTACK, which
 // came back 14-30 s later when nothing else intervened; YELLOW, GREEN, WHITE, enableAttack false, doStop, doFollow,
 // TARGET off and FSM off did not end it. A unit whose mode was restored still followed a later group combat mode.
-// Never in a player-led group: a player's Engage is an order. Returns true when it released.
+// A soldier the release leaves with no command takes his group's combat mode from the engine within two frames,
+// whatever was restored (VR test, bCombat on), so every caller gives him one in the same frame: the cover travel
+// its doMove, a hold its STOP coming back. Never in a player-led group: a player's Engage is an order. Returns true
+// when it released.
 bcombat_fnc_attack_release = {
 	params [["_unit", objNull, [objNull]], ["_why", ""]];
 	if (!bcombat_attack_release || { !local _unit } || { !alive _unit } || { !([_unit] call bcombat_fnc_in_engine_attack) }
