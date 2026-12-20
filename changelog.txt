@@ -1,3 +1,8 @@
+Unreleased
+----------
+
+* A soldier who starts returning fire while already stopped in cover can take a new Move sooner. Following the order can cost some return fire, especially on withdrawal. Overwatch and voluntary looks from cover keep their current rules.
+
 v1.28
 -----
 

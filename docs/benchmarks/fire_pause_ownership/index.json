@@ -1,0 +1,54 @@
+{
+  "baseline": "bfc8925",
+  "failed_reason": null,
+  "purpose": "Compare movement, speed ownership and linked fire on a settled cover stop, including the initial delayed-contact miss.",
+  "reference": "docs/plans/fire_pause_ownership.md",
+  "runs": [
+    {
+      "baseline_side": "base",
+      "candidate": "local@7cbe523fddcc",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-844c6959f763",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "0328d01b9507f78c851540e16ced9c72a83ed1f2cccd32ec9192fd20f5f5b570",
+        "plan.json": "0462f301e37811894b5131b03ff55accb67d8a42f3de53d49df88c97a2a042c9",
+        "report.md": "7d91ac25b23d75e27027b267bb54a825123382aa21d5ad5b2e3fcc50b859fec7",
+        "rows.csv": "f73a589f7b8cb71bcb0f15c6abf9733313d9a2aab8a5ca75e2d428895feaa81f"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "local@43d451098700",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-34c5114c2644",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "1bc18fc4777a26a97b190da6f2cb167c1a63c0f02d26cf92d6da0aa732dd71ea",
+        "plan.json": "0462f301e37811894b5131b03ff55accb67d8a42f3de53d49df88c97a2a042c9",
+        "report.md": "7a068e67415f3c24e6c296d9eb1235f28c6dac1050324ba057c90a4b3074c149",
+        "rows.csv": "d09f1fe5a0e3c4e390f19d4b845deff9fdcabec2c6f022aff909fd7daa4cdb64"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "bfc8925",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-bc5484baec1a",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "88bd02df78d34fb7b8b8b58c58256e6cff3d36f662d548454e06f97d0ecfbf96",
+        "plan.json": "0462f301e37811894b5131b03ff55accb67d8a42f3de53d49df88c97a2a042c9",
+        "report.md": "3441b1b484f5120b035892ff2735d3b4a6f098b9ad93c428de824541db838eab",
+        "rows.csv": "b3c582d0f4e7f9039f76f906b1eb35284b460978c81fc1f8ec945cf56860c9a9"
+      }
+    }
+  ],
+  "version": 1
+}
