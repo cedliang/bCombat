@@ -9,12 +9,26 @@
 //   pulse    bCombat cover travel first ends an ATTACK with the same pulse, so the move is issued as a doMove
 //   commit   pulse, and while bCombat owns a cover move or hold, any ATTACK that returns is ended the same way
 //   lease    pulse, and any ATTACK during a bCombat-owned hold is ended (not during the rest of the move task)
+//   proto    no mission intervention: run with --build on the experimental lease branch, whose own
+//            bcombat_fnc_attack_release does the work; the mission keeps it to the west squads, as for the other arms
 // Observers only (never used by any soldier): exposure lines from the east eyes to each west soldier's eyes and aim
 // point, once a second; kills; bCombat's cover claims, travel commands and target hand-offs on loaded arms.
 params ["_window", "_case"];
 private _arm = (_case splitString "_") param [1, "base"];
-if !(_arm in ["base", "noatk", "pulse", "commit", "lease"]) exitWith { ["bad arm", _arm] call AA_log; false };
-if (!AA_loaded && { _arm in ["pulse", "commit", "lease"] }) exitWith { ["arm needs bCombat", _arm] call AA_log; false };
+if !(_arm in ["base", "noatk", "pulse", "commit", "lease", "proto"]) exitWith { ["bad arm", _arm] call AA_log; false };
+if (!AA_loaded && { _arm in ["pulse", "commit", "lease", "proto"] }) exitWith { ["arm needs bCombat", _arm] call AA_log; false };
+if (_arm == "proto" && { isNil "bcombat_fnc_attack_release" }) exitWith { ["arm needs the lease build", _arm] call AA_log; false };
+// Every loaded arm records whether the build carries the lease, and its setting.
+if (AA_loaded) then { ["build", !isNil "bcombat_fnc_attack_release", missionNamespace getVariable ["bcombat_attack_release", "none"]] call AA_log; };
+// The lease build runs its lease only in the proto arm, and only for the west squads.
+if (AA_loaded && { !isNil "bcombat_fnc_attack_release" }) then {
+	if (_arm != "proto") then { bcombat_attack_release = false; };
+	AA_origRelease = bcombat_fnc_attack_release;
+	bcombat_fnc_attack_release = {
+		if (side group (_this select 0) != west) exitWith { false };
+		_this call AA_origRelease
+	};
+};
 AA_arm = _arm;
 private _conds = [
 	["YELLOW", false],

@@ -4,7 +4,7 @@
 Usage: pack.py TMPDIR OUT.zip
 
 TMPDIR is the study's ignored log folder (tmp/attack_authority_claude). The archive holds every *.rpt, *.out,
-*.txt, *.log, *.md and *.html file under it, the probe sources at the current commit, INDEX.md (what each folder
+*.txt, *.log, *.md, *.html, *.json, *.csv and *.pbo file under it, the probe sources at the current commit, INDEX.md (what each folder
 holds) and SHA256SUMS (one line per archived file). Nothing is uploaded.
 """
 import hashlib
@@ -19,9 +19,12 @@ FOLDERS = {
     "incid": "Incidence v2: native and bCombat (detail), cycles 1-3, 90 s, invulnerable.",
     "incid3": "Incidence decomposition: bCombat with command-source logging, noReveal, and no fire-task doTarget.",
     "mech": "Mechanism probes on an established ATTACK, prevention and induction (native unless named).",
-    "fight": "Damage-enabled encounters, 300 s: native, native_noatk, base, noatk, pulse, commit.",
+    "fight": "Damage-enabled encounters, 300 s: native, native_noatk, base, noatk, pulse, commit, lease, proto (lease build c1b45c5).",
     "fight_aa": "Repeat runs of the bCombat baseline encounter (same cycle numbers) for run-to-run noise.",
+    "pilot": "Pilot mechanism runs (pulse variants) that feed the mechanism table.",
     "smoke": "40 s smoke run of the commit arm (old exposure row format).",
+    "bench": "Benchmark A/B of the lease build 54ef7f1 against ceb886e (two runs), a same-build A/A, and the analyzer review.",
+    "prototype": "bcombat_main.pbo of the lease build 54ef7f1 (playtest candidate).",
     "summaries": "Reader outputs at packing time.",
 }
 
@@ -37,7 +40,7 @@ def sha(path):
 def main(argv):
     tmp, out = Path(argv[0]).resolve(), Path(argv[1]).resolve()
     rev = subprocess.run(["git", "-C", str(HERE), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    files = sorted(p for p in tmp.rglob("*") if p.is_file() and p.suffix in {".rpt", ".out", ".txt", ".log", ".md", ".html", ".json"}
+    files = sorted(p for p in tmp.rglob("*") if p.is_file() and p.suffix in {".rpt", ".out", ".txt", ".log", ".md", ".html", ".json", ".csv", ".pbo"}
                    and p.resolve() != out)
     src = sorted(p for p in HERE.iterdir() if p.is_file() and p.suffix in {".sqf", ".py", ".sh", ".md"})
     entries = [(p, "logs/" + str(p.relative_to(tmp))) for p in files] + [(p, "probes/" + p.name) for p in src]
@@ -49,7 +52,10 @@ def main(argv):
         n = sum(1 for _, name in entries if name.startswith(f"logs/{folder}/"))
         if n:
             index.append(f"| `logs/{folder}/` | {what} | {n} |")
-    index += ["", "Job files (`logs/jobs_*.txt`) list each mission as CASE MODE CYCLE WINDOW OUTDIR.",
+    top = [name for _, name in entries if name.count("/") == 1 and name.startswith("logs/")]
+    index += ["", "Top-level files: " + ", ".join(f"`{n}`" for n in top) + ".",
+              "`logs/summary.html` is the report's summary charts; `logs/encounters.html` replays every encounter site.",
+              "", "Job files (`logs/jobs_*.txt`) list each mission as CASE MODE CYCLE WINDOW OUTDIR [BUILD].",
               "SHA256SUMS lists every archived file. Verify with `sha256sum -c SHA256SUMS` after unpacking."]
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for p, name in entries:

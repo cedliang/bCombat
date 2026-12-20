@@ -47,6 +47,12 @@ class Mission:
         loaded = self.loaded = self.mode != "native"
         if loaded != ("bcombat" in self.config.lower()):
             raise ValueError(f"{path}: addon state does not match arm: {self.config}")
+        # The lease build's own releases (decision-log "attack released") count as the pulses the mission-side arms
+        # log, so one reader covers both: why = the release's reason, the command before = ATTACK, after = surfaced.
+        why = {"cover travel": "travel", "hold": "hold"}
+        for r in list(self.rows):
+            if r[0] == "o" and r[3][0] == "attack" and r[3][1] == "released":
+                self.rows.append(["p", r[1], r[2], why.get(r[3][3], r[3][3]), "ATTACK", r[3][2], "build"])
         self.samples = {}
         for r in self.rows:
             if r[0] == "s":

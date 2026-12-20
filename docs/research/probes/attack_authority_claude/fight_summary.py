@@ -175,7 +175,7 @@ def claim_records(m, arm):
         rec = {"arm": arm, "t": t, "uid": uid, "cmdAtClaim": r[4],
                "atkMove": any(st["cmd"] in ATTACK for _, st in move),
                "hop": any("hop" in str(x) for x in methods), "moveTo": any(x == "moveTo" for x in methods),
-               "doMove": any(x == "doMove" for x in methods),
+               "doMove": any(x == "doMove" for x in methods), "yielded": any(x == "yielded" for x in methods),
                "outcome": "none" if end is None else (end[3][1] + (": " + end[3][3] if end[3][1] == "abandoned" or
                                                                      end[3][1] == "released" else "")),
                "arrived": hit is not None, "tArrive": None if hit is None else hit - t,
@@ -183,7 +183,9 @@ def claim_records(m, arm):
         # The hold: from bCombat's holding row to the next release, abandonment or claim.
         hold = end if end is not None and end[3][1] == "holding" else None
         if hold is not None:
-            rel = next((o for o in owner[uid] if o[1] > hold[1] and o[3][1] in ("released", "abandoned")), None)
+            # By log order, not time: a hold can be released in the frame it began ("anchor too far").
+            after = owner[uid][owner[uid].index(hold) + 1:]
+            rel = next((o for o in after if o[3][1] in ("released", "abandoned")), None)
             t_rel = min(rel[1] if rel else float("inf"), nxt, hold[1] + 120)
             hs = [(ts, st) for ts, st in smp if hold[1] <= ts <= t_rel]
             rec["holdS"] = (hs[-1][0] - hs[0][0]) if hs else 0
@@ -244,7 +246,11 @@ def load_sites(paths):
             continue
         arm0 = m.case.split("_")[1]
         if m.loaded:
-            CLAIMS.extend(claim_records(m, arm0))
+            conds = {r[1]: f"{r[3][0]} {'MOVE' if r[3][1] else 'none'}" for r in m.kind("site")}
+            for rec in claim_records(m, arm0):
+                # The run and site let readers resample claims by site, as the encounter intervals do.
+                rec["run"], rec["cond"] = m.path.name, conds.get(rec["uid"][0], "")
+                CLAIMS.append(rec)
         for r in m.kind("site"):
             site, base, cond, arm = r[1], r[2], r[3], r[4]
             meta = {"arm": arm if m.loaded else ("native" if arm == "base" else "native_" + arm),

@@ -24,8 +24,19 @@ def main(paths):
         for r in m.kind("o"):
             if r[2][1] == "w" and r[3][0] == "cover":
                 owner[tuple(r[2])].append(r)
+                out[arm]["requests"] += r[3][1] == "requested"
         for rec in claim_records(m, arm):
             o = out[arm]
+            o["issued: doMove"] += rec["doMove"]
+            o["issued: moveTo"] += rec["moveTo"]
+            o["issued: direct hop"] += rec["hop"]
+            o["issued: yielded to a buried order"] += rec["yielded"]
+            o["issued: ATTACK released first"] += rec["pulsesMove"] > 0
+            how = ("hop only" if not (rec["doMove"] or rec["moveTo"]) else "hop, then a walk") if rec["hop"] else (
+                "`moveTo`" if rec["moveTo"] else "`doMove`" if rec["doMove"] else "none")
+            side = "atk" if rec["cmdAtClaim"] in ATTACK else "clear"
+            o[f"method {how} {side}"] += 1
+            o[f"method {how} {side} arrived"] += rec["arrived"]
             uid = rec["uid"]
             smp = [(t, st) for t, st in m.samples.get((uid[0], uid[2]), []) if st["alive"]]
             claim = next(r for r in m.kind("claim") if tuple(r[2]) == uid and r[1] == rec["t"])
@@ -56,6 +67,10 @@ def main(paths):
                 o["hold: release " + rel] += 1
                 after = [st for t, st in smp if hold_row[1] + rec["holdS"] < t <= hold_row[1] + rec["holdS"] + 20]
                 o["after release: atk within 20 s"] += any(st["cmd"] in ATTACK for st in after)
+    return out
+
+
+def show(out):
     keys = sorted({k for o in out.values() for k in o}, key=lambda k: (not k.startswith(("claims", "atk", "dest", "arrived")), k))
     arms = sorted(out)
     print("\t".join(["measure"] + arms))
@@ -64,4 +79,4 @@ def main(paths):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    show(main(sys.argv[1:]))
