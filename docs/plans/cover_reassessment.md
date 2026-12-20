@@ -2,7 +2,7 @@
 
 [Leaving cover](../decision_roadmap.md#leaving-cover) · Experiment · 20 December 2026 · `codex/cover_reassessment` from the [combined playtest](fire_pause_ownership.md#combined-playtest), `b1d5b96ff0027f1299602767c6d6741939cd93e1`
 
-**The controlled soldiers can recover more before moving.** They can also lose sight and fire. A staged leader at a working opening sometimes gets additional screened hits. In ordinary fights all six extra intervals were for recovery and none produced a shot. [Field results](#longer-squad-encounters) and [verification](#verification-and-handoff) give the reasons for caution.
+**In the [opposed wall controls](#what-changes-under-return-fire), 36 early incoming hits fell to zero.** Soldiers recovered more before moving and gave up some return fire. The benefit reversed for followers over 50 seconds. A staged leader at a working opening sometimes gets additional screened hits. In ordinary fights all six extra intervals were for recovery and none produced a shot. [Field results](#longer-squad-encounters) and [verification](#verification-and-handoff) give the reasons for caution.
 
 ## Question
 
@@ -114,6 +114,40 @@ python3 tools/analyze_benchmarks.py "$A/ab1-df73d2986c10" --noise "$A/ab1-c0b911
 python3 tools/run_tests.py ab --base master --head . -k bench_cover_reassessment,bench_cover_hold --scenario recovery,opening,squad_sustained --repeat 2 -j 8
 python3 tools/run_tests.py ab --base master --head master -k bench_cover_reassessment,bench_cover_hold --scenario recovery,opening,squad_sustained --repeat 2 -j 8
 ```
+
+### Independent route replay
+
+The coordinator replayed the [original observer](../research/probes/cover_departures/README.md) with its local `38b6c5a` additions, using the same mission bytes as that investigation. Six separate 105 s dedicated-server encounters per build, three on each barrier layout. Damage and fleeing were disabled. Each 12-person group had a northbound MOVE against three stationary riflemen. A new personal Move arrived at 62 s, the route turned west at 72 s and opponents were removed at 78 s. No role restriction in the candidate. Read each build as an independent panel. Repeats and even soldiers in a squad are not matched trajectories.
+
+| Through 62 s | Parent, archived | Parent, fresh | Candidate |
+| --- | ---: | ---: | ---: |
+| Mean seconds per soldier with all three torso rays open to at least one opponent | 21.90 | 21.82 | 20.15 |
+| Same-opponent screened personal sight, mean seconds | 0.77 | 1.12 | 1.18 |
+| Mean northbound progress, m | 14.71 | 12.81 | 12.28 |
+| Linked outgoing primary rounds, total | 120 | 134 | 121 |
+| Linked incoming primary rounds, total | 149 | 158 | 146 |
+| Mean seconds per mission with leader stopped under cover claim and at least three other owned STOPs last waiting for a free teammate | 6.17 | 5.29 | 11.37 |
+
+Both parent panels used `b1d5b96`. The candidate used `a681ac6`. The initial `601fac0` replay gave no grants. A separate debug overlay had a clock logging error and was excluded. Its corrected three-mission repeat confirmed shared-route claims losing eligibility before the null-anchor correction. The main observer was unchanged. Observer digest `0c2737835ea4d10996ea65845d85c26e00f246b2812bad456abe3c539abe1370` at the original research pin. The archived higher and lower sets were `79d788f92155` and `805067bafeee`, the new parent sets `e3f39b3404d2` and `5793efd8dba5`, the corrected candidate sets `29116418e173` and `3cc96440b77a`.
+
+Four candidate missions supplied six extensions, four leaders and two other soldiers. All six had an aligned waypoint. They spent 47.85 extra seconds behind the three measured screens. No sampled personal sight, primary shot or linked incoming hit during the extra intervals. Suppression went down in five but remained above 25 in all six. One leader went from 95 to 100 under eleven incoming near passes or impacts. In a different mission a leader's 9.76 s extension coincided with no squad shooting. At every sampled leader extension before 62 s, at least three other stopped soldiers had last logged a wait for a free teammate. This association cannot tell us how many would have moved on an earlier release. The two fresh panels each ended with all six leaders and all six private recipients on their intended plans and over 10 m closer to the respective point. No extension coincided with its actor's new order or the group edit.
+
+### What changes under return fire?
+
+The coordinator repeated the four controlled cases at `7094277`, with a 50 s observation window and the opposing rifleman allowed to fire at the decision. The earlier BLUE trials measure opportunities foregone against a passive opponent. This check measures incoming primary impacts too. Damage remained disabled. The controlled leader is alone. A follower has a stationary leader with firing disabled who can attract fire. These roles differ in geometry and duties. Each row is three missions of three actors per build. The [archived comparison and same-build control](../benchmarks/cover_reassessment_opposed/index.json) cover all 188 metrics, with no excluded runs.
+
+| Parent → guarded | Suppression at first 3 m, mean | Incoming hits first 10 s | Incoming hits over 50 s | Outgoing linked rounds over 50 s | Screened outgoing links |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Leader behind wall | 60.44 → 48.44 | 20 → 0 | 42 → 25 | 7 → 0 | 0 → 0 |
+| Follower behind wall | 60.33 → 48.78 | 16 → 0 | 26 → 33 | 12 → 7 | 0 → 6 |
+| Leader at opening | 11.22 → 10.78 | 9 → 7 | 26 → 23 | 19 → 26 | 17 → 24 |
+| Follower at opening | 6.33 → 5.89 | 3 → 15 | 17 → 39 | 22 → 6 | 9 → 3 |
+
+All 18 solid-wall assignments per side had an initial sighting before the wall appeared, plus a settled STOP and a screen at setup. Every candidate crossed 3 m. Leaders crossed at 13.70 s on average against 3.76 s on the parent, followers at 13.24 against 3.89. The suppression advantage at crossing held in all six mission pairs. Same-build differences were under one point in both roles. By 50 s the leader advantage in incoming hits held in all three pairs, while the follower reduction had reversed. The identical-build totals moved 45 → 49 and 25 → 23 respectively. Seven candidate followers finished in STOP versus one parent. Each of those seven had released around 10 s, crossed 3 m and claimed another trip. One later hold earned its own interval. The first grants had ended. The exact cause of each later STOP remains uncertain. Both roles lost opportunities to respond in these controls.
+
+The opening starts were less consistent. Only six leader and two follower pairs matched on all three preconditions. Keep the full rows above. In the six matched leader pairs protected sight averaged 4.49 → 3.52 s. In the two follower pairs it was 10.47 → 0.42 s. Identical builds yielded 14 → 20 and 0 → 61 screened links. There is no robust opening advantage against opposition in this sample. Hit counts with damage disabled do not measure survival.
+
+Replay from a disposable checkout of `7094277`. Apply the [controlled mission delta](../benchmarks/cover_reassessment_opposed/fixture.diff) with `git apply --unidiff-zero`. This only changes the benchmark. The resulting SQF SHA-256 is `c5019835527a7965f6adf712428cf3765fb83007b0a75eb0aa4e8d18a86e2f5e`. Run `python3 tools/run_tests.py ab --base b1d5b96 --head 7094277 -k cover_reassessment --scenario opposed_ --repeat 3 -j 6`, repeating with `--head b1d5b96` for same-build variation. The extra hit and link columns use event time, with the early window ending at ten seconds, and late counts beginning at 35 s. The original observer still owns all screening and assignment checks.
 
 ## Separate release check
 

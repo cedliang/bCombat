@@ -1,0 +1,20 @@
+[
+  {
+    "bench_cover_reassessment/opposed_member_recovery": 1,
+    "bench_cover_reassessment/opposed_leader_recovery": 1,
+    "bench_cover_reassessment/opposed_member_opening": 1,
+    "bench_cover_reassessment/opposed_leader_opening": 1
+  },
+  {
+    "bench_cover_reassessment/opposed_member_recovery": 2,
+    "bench_cover_reassessment/opposed_leader_recovery": 2,
+    "bench_cover_reassessment/opposed_member_opening": 2,
+    "bench_cover_reassessment/opposed_leader_opening": 2
+  },
+  {
+    "bench_cover_reassessment/opposed_member_recovery": 3,
+    "bench_cover_reassessment/opposed_leader_recovery": 3,
+    "bench_cover_reassessment/opposed_member_opening": 3,
+    "bench_cover_reassessment/opposed_leader_opening": 3
+  }
+]
