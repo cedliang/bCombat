@@ -201,6 +201,7 @@ isNil {
 };
 if (_transfer > 2 && { !isNull _move }) then {
 	private _g = group _move;
+	diag_log format ["[expiry transfer] sending %1", [time-_cap,currentCommand _move,(_move call _review) param [1,""]]];
 	[_g setGroupOwner _transfer,"transfer extended STOP"] call BCT_assertTrue;
 	[[{ !local _move && { (_move call _review) isEqualTo [] && { !(_move call _held) } } },10] call BCT_waitUntil,"server forgot grant"] call BCT_assertTrue;
 	BCT_expiryClean = nil;
@@ -210,6 +211,7 @@ if (_transfer > 2 && { !isNull _move }) then {
 		publicVariableServer "BCT_expiryClean";
 	}] remoteExec ["call",_transfer];
 	[[{ !isNil "BCT_expiryClean" && { BCT_expiryClean } },8] call BCT_waitUntil,"no grant inherited by HC"] call BCT_assertTrue;
+	diag_log format ["[expiry transfer] receiver clean %1",missionNamespace getVariable ["BCT_expiryClean",false]];
 	BCT_expiryClean = nil;
 	[_g setGroupOwner 2,"return held group"] call BCT_assertTrue;
 	[[{ local _move && { _move getVariable ["bcombat_init_done",false] } },10] call BCT_waitUntil,"returned to server"] call BCT_assertTrue;
@@ -230,6 +232,9 @@ if (!isNull _successor) then {
 	[[{ currentCommand _u == "MOVE" && { (expectedDestination _u select 0) distance2D _point < 0.1 } && { _u distance2D _point < 49 } },10] call BCT_waitUntil,
 		format ["new destination and real progress %1 %2 %3",currentCommand _u,expectedDestination _u,getPosATL _u]] call BCT_assertTrue;
 } forEach [[_move,_movePoint],[_route,_turn]];
+if (_transfer > 2 && { !isNull _move }) then {
+	diag_log format ["[expiry transfer] returned %1",[time-_cap,local _move,currentCommand _move,expectedDestination _move,_move distance2D _movePoint]];
+};
 [_all] call BCT_cleanup;
 bcombat_degradation_distance = _saved select 0;
 bcombat_player_positions_until = -1;

@@ -59,7 +59,6 @@ if (_probeReceived) then {
 BCT_hcProbeResult = nil;
 
 [_hcOwner] call compile preprocessFileLineNumbers "tests\opening_fixture.sqf";
-[_hcOwner] call compile preprocessFileLineNumbers "tests\expiry_fixture.sqf";
 [_hcOwner] call compile preprocessFileLineNumbers "tests\edge_fixture.sqf";
 // The switch is machine-wide. Finish each hand-back before arming the other guard.
 private _leanFixture = compile preprocessFileLineNumbers "tests\lean_fixture.sqf";
@@ -1006,3 +1005,6 @@ BCT_searchTransfer = nil;
 [(_pursuer getVariable ["bcombat_last_sight",[]]) param [3,[]],[],"returning observer needs new sight"] call BCT_assertEqual;
 [_lost] call BCT_cleanup;
 call BCT_endEvidence;
+
+// Leave the order and timing of the existing movement and pose transfers intact.
+[_hcOwner] call compile preprocessFileLineNumbers "tests\expiry_fixture.sqf";
