@@ -28,6 +28,8 @@ A headless client reports `role=HC`. The same line lists the local logging and c
 
 Play a familiar mission with the defaults. Watch a squad come under fire near a wall. Soldiers weigh smoke alongside nearby cover. You may see a short dash to shelter, a pause until the threat eases, then a return to the squad's route. If a patrol investigates a shot, watch where it searches after the shooter moves away.
 
+**On this experimental branch**, an AI-led soldier about to leave cover after taking fire can stay up to ten more seconds to recover or watch a screened opening. A leader staying put can also delay other soldiers. Compare the next move and shots with the [parent playtest](docs/plans/fire_pause_ownership.md#combined-playtest). The [experiment and controls](docs/plans/cover_reassessment.md) describe when this applies.
+
 When a soldier stays behind a wall, watch what happens as the pressure eases. An AI-led soldier who loses sight may rise to check a remembered position. If the view stays blocked, the soldier can try again when an opening appears. At a halt with no outstanding movement order, a crouched rifleman who cannot see over the wall may try one short walk to its right edge. This can expose the shoulder and draws return fire. These actions use **Initiative in Lulls**, enabled by default.
 
 The [behaviour guide](features.txt) explains how to read these reactions. For a quick comparison in Eden, run the same MOVE waypoint twice, first at LIMITED speed and then at FULL. Watch how often riflemen pause to shoot and how quickly they catch up.
