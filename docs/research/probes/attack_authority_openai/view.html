@@ -1,0 +1,106 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ATTACK • bCombat movement journal</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f3ee;color:#1c302e;font:15px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1220px;margin:auto;padding:28px}h1{font-size:clamp(26px,4vw,43px);letter-spacing:-1.4px;margin:6px 0 8px}h2{font-size:18px;margin:5px 0 10px}p{margin:6px 0 16px;line-height:1.55;max-width:92ch}
+small,label{font-size:12px;font-weight:650;color:#556560}small{letter-spacing:1px}header{border-top:5px solid #204840;padding-top:15px}
+nav,.controls,.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}label{min-width:0;max-width:100%;display:grid;grid-template-columns:minmax(0,1fr);gap:4px}input{accent-color:#116d65}
+select{min-width:0;width:100%}button,select{background:white;border:1px solid #becdc5;border-radius:6px;padding:9px 12px;font:inherit;color:inherit;max-width:100%;cursor:pointer}button:hover,button:focus,select:focus{border-color:#00796e;background:#eefdfa}
+button.primary{background:#195348;color:white;font-weight:600}.grid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(290px,1fr);gap:16px}
+section,aside,details{border-radius:10px;border:1px solid #ced7d0;background:#fff;padding:15px;min-width:0}canvas{display:block;width:100%;border-radius:6px;background:#132d2d}
+#map{aspect-ratio:1.62;cursor:crosshair}#strip{height:36px;cursor:pointer}#time{flex:1;min-width:90px}output{font:600 18px monospace}
+.legend{display:flex;gap:11px;flex-wrap:wrap;font-size:12px;margin:9px 0}b{font-weight:650}.key{font-weight:700;color:#087467}.ember{color:#b53f22}.gold{color:#946000}
+#metrics{background:#e8f0ed;padding:12px;font-size:14px;line-height:1.6;border-radius:6px}dl{display:grid;grid-template-columns:40% 60%;margin:8px 0 14px}dt,dd{margin:0;padding:5px 0;border-bottom:1px solid #edf0ea;font-size:14px}dt{color:#556560}dd{font-weight:600;overflow-wrap:anywhere}
+#journal{height:220px;overflow:auto}#journal button{width:100%;text-align:left;border:0;border-radius:0;padding:6px 3px;font:13px system-ui}#journal .now{background:#e5f2ed}
+details{margin:16px 0;overflow:auto}summary{font-weight:bold;cursor:pointer}table{font-size:13px;border-collapse:collapse;width:100%}th,td{padding:7px 6px;text-align:right;border-bottom:1px solid #dfe6e2;white-space:nowrap}td:first-child{text-align:left}tr.active{background:#e2f4ed}td button{padding:4px 7px}a{color:#126356}
+@media(max-width:820px){.grid{grid-template-columns:1fr}main{padding:14px}aside,section{padding:10px}.controls label:first-child{width:100%}}
+</style>
+<main><header><small>BCOMBAT &nbsp; / &nbsp; DEDICATED VR &nbsp; / &nbsp; CEB886E</small>
+<h1>Who controls the next metre?</h1>
+<p>Watch the soldier, the reported plan and the cover destination separately. A soldier can still carry a cover STOP while attacking. Pick a moment below or explore any field encounter.</p></header>
+<nav id="stories"></nav>
+<div class="controls"><label>Encounter<select id="case"></select></label><label>Soldier<select id="actor"></select></label><label>Map<select id="zoom"><option value="60">Local · 60 m</option><option value="26">Detail · 26 m</option><option value="0">Whole fight</option></select></label><label>Playback<select id="rate"><option>1</option><option>0.25</option><option>2</option><option>5</option></select></label></div>
+<div class="grid"><section><canvas id="map" width="1134" height="700"></canvas>
+<div class="legend"><b class="key">● Soldier &amp; trail</b><b class="gold">◇ Cover</b><b>+ Engine plan</b><b class="ember">▲ Opponents</b><span>North ↑ &nbsp; · &nbsp; Click a soldier</span></div>
+<div class="bar"><button id="play" class="primary">Play</button><button id="back">−1 s</button><input type="range" aria-label="Time" id="time" min="0" max="130" step=".01"><button id="next">+1 s</button><output id="clock"></output></div>
+<canvas id="strip" width="1134" height="56"></canvas><div class="legend"><span class="ember">Top · ATTACK</span><span class="gold">Middle · travel</span><span class="key">Bottom · owned STOP</span></div>
+<div id="metrics"></div></section>
+<aside><h2 id="title"></h2><dl id="detail"></dl><h2>Event log</h2><div id="journal"></div></aside></div>
+<details><summary>All encounters and mission outcomes</summary><p>A and A′ are independent baseline runs. Counts cover the first 80 seconds. The later orders arrive at 80 and 90 seconds. Opponents withdraw at 96 seconds.</p><table><thead><tr><th>Run</th><th>Mode</th><th>Duty</th><th>Arm</th><th>ATTACK s</th><th>Arrived / sent</th><th>Drifts</th><th>Hits out / in</th><th>Deaths W / E</th><th>Joint s</th><th>Still open s</th></tr></thead><tbody id="rows"></tbody></table></details>
+<details><summary>How to read the traces</summary>
+<p>Each position is the last 0.25 s poll. The trail shows up to 20 seconds. The ring marks the recorded position at the start of a hold. A destination can go off the map. Relative positions are metres east and north of the start. A blank command, an empty assignment and a missing sighting are different observations.</p>
+<p>Three rays from each opponent test the animated torso. A star adds fresh personal observation corroborated by geometry. Joint seconds require at least two torso points screened against that same opponent. Still open means below 0.5 m/s with all three rays clear of named barriers to at least one living opponent. Times sum over soldiers. Hits count primary rounds linked to an opposing impact. Drifts exceed 3 m under simultaneous STOP ownership and ATTACK. Check raw events for brief transitions and censored trips.</p>
+<p>Route uses continuous opposition without damage. Free uses damage and a fourth mobile opponent. Excluded keeps the mod loaded outside the test sides. Omission removes positive scripted doTarget and doFire. Suppression control also disables TARGET. Brake applies a temporary engine stop. Group off disables group attack permission. All experiments are diagnostic.</p></details>
+<p><a href="report.md">Study</a> &nbsp; · &nbsp; <a href="tables/missions.csv">Mission CSV</a> &nbsp; · &nbsp; <a href="tables/trips.csv">Trips</a> &nbsp; · &nbsp; <a href="tables/holds.csv">Holds</a> &nbsp; · &nbsp; <a href="SHA256SUMS">Checksums</a></p></main>
+<script>
+const runs=/*SUMMARY*/,packed=/*PACKED*/;
+const $=id=>document.getElementById(id),map=$('map'),strip=$('strip'),clock=$('time'),unit=$('actor'),pick=$('case');
+const arms={base:'A',repeat:'A′',strip:'Suppression control',bare:'Omission',brake:'Brake',excluded:'Excluded',off:'Group off'};
+const stories=[['YELLOW during a hop',19,1,6.32],['Plan matches, body leaves',12,7,25],['Another bend ends in cover',6,2,32.5],['A brief stop',4,6,34]];
+let blue,red,walls,logs,run,playing=false,last=0,token=0,points=[],i=0;
+const at=(seq,t)=>seq.findLast(e=>e[0]<=t)||seq[0], d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),fmt=x=>Number(x).toFixed(1);
+const label=r=>[r.color,r.duty==='free'?'Free · live':'Route · sustained',arms[r.arm],'#'+r.rep,r.run].join('  /  ');
+function button(parent,text,fn){let el=document.createElement('button');el.textContent=text;el.onclick=fn;parent.append(el);return el}
+for(let j=0;j<12;j++)unit.add(new Option('W'+j,j));
+for(const r of runs){
+ pick.add(new Option(label(r),r.run));
+ let row=$('rows').insertRow();row.id=r.run;button(row.insertCell(),r.run,()=>{load(r.run,1,15);scrollTo(0,0)});
+ for(const x of [r.color,r.duty,arms[r.arm],fmt(r.attack),r.arrivals+' / '+r.claims,r.displaced,r.hits+' / '+r.incoming,r.deaths+' / '+r.enemyDeaths,fmt(r.joint),fmt(r.still)])row.insertCell().textContent=x;
+}
+for(const [title,n,j,t] of stories)button($('stories'),title,()=>load('fb04f159e3-'+n,j,t));
+async function load(key,j,t){
+ let id=++token;pause();pick.value=key;
+ const bytes=Uint8Array.from(atob(packed[key]),c=>c.charCodeAt(0));
+ const scene=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).json();
+ if(id!==token)return;
+ if(run)$(run.run).className='';
+ [blue,red,walls,logs]=scene;run=runs.find(r=>r.run===key);$(key).className='active';
+ $('metrics').textContent='First 80 s · '+fmt(run.attack)+' soldier-s in ATTACK · '+run.arrivals+' arrivals / '+run.claims+' claims · '+run.displaced+' displaced holds · '+run.hits+' outgoing / '+run.incoming+' incoming hits · '+run.deaths+' west deaths';
+ unit.value=j;i=+j;clock.value=t;draw();
+}
+function draw(){
+ if(!blue)return;
+ const t=+clock.value,s=at(blue[i],t),p=s.slice(1,3),trail=blue[i].filter(v=>v[0]<=t),first=trail.findLastIndex(v=>!v[6]),origin=s[6]?trail[first+1]?.slice(1,3):null;
+ $('clock').textContent=t.toFixed(2)+' s';
+ const ctx=map.getContext('2d'),w=map.width,h=map.height;
+ let span=+$('zoom').value,center=p;
+ if(!span){
+  let locations=blue.map(a=>at(a,t).slice(1,3)).concat(at(red,t)[1].map(v=>v.slice(0,2)),[[0,0]]);
+  let min=[0,1].map(k=>Math.min(...locations.map(a=>a[k]))),max=[0,1].map(k=>Math.max(...locations.map(a=>a[k])));
+  center=min.map((v,k)=>(v+max[k])/2);span=Math.max(92,max[0]-min[0]+30,(max[1]-min[1]+28)*w/h);
+ }
+ let z=w/span,pt=a=>[w/2+(a[0]-center[0])*z,h/2-(a[1]-center[1])*z];
+ ctx.clearRect(0,0,w,h);
+ function line(a,b,color,width=2,dash=[]){ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([])}
+ function circle(a,r,color,fill=true){ctx.beginPath();ctx.arc(...a,r,0,Math.PI*2);ctx.fillStyle=ctx.strokeStyle=color;ctx.lineWidth=3;if(fill)ctx.fill();else ctx.stroke()}
+ function text(a,v,color){ctx.fillStyle=color;ctx.font='bold 19px system-ui';ctx.fillText(v,...a)}
+ let step=span>100?20:5;
+ for(let k=-600;k<=600;k+=step){line(pt([k,-600]),pt([k,600]),'#214442',1);line(pt([-600,k]),pt([600,k]),'#214442',1)}
+ for(const [a,len] of walls)line(pt([a[0]-len/2,a[1]]),pt([a[0]+len/2,a[1]]),'#a9b6a9',Math.max(5,z*.5));
+ for(let k=1;k<trail.length;k++)if(trail[k][0]>t-20)line(pt(trail[k-1].slice(1,3)),pt(trail[k].slice(1,3)),'#62ead8',5);
+ if(origin)circle(pt(origin),3*z,'#d3a247',false);
+ if(s[11].length){let a=pt(s[11]);line(pt(p),a,'#f3f4f6',2,[6,7]);line([a[0]-12,a[1]],[a[0]+12,a[1]],'#fff',4),line([a[0],a[1]-12],[a[0],a[1]+12],'#fff',4)}
+ if(s[5]&&s[10].length){const a=pt(s[10]);line(pt(p),a,'#ffca67',3,[10,6]);ctx.save();ctx.translate(...a);ctx.rotate(Math.PI/4);ctx.strokeStyle='#ffca67';ctx.lineWidth=4;ctx.strokeRect(-12,-12,24,24);ctx.restore()}
+ points=blue.map(a=>pt(at(a,t).slice(1,3)));
+ for(let k of [...points.keys()].filter(k=>k!==i).concat(i)){let a=points[k],color=!at(blue[k],t)[21]?'#7e908a':k===i?'#5ff7dc':'#92c4ff';circle(a,k===i?11:7,color);text([a[0]+11,a[1]-10],'W'+k,color)}
+ at(red,t)[1].forEach((a,k)=>{if(a[2])text(pt(a),'▲ E'+k,'#ff9d83')});
+ line([24,h-34],[24+step*z,h-34],'#fff',3);text([24,h-46],step+' m','#fff');
+ let bar=strip.getContext('2d');bar.clearRect(0,0,w,56);
+ for(const a of blue[i]){let x=a[0]*w/130;[a[3].startsWith('ATTACK'),a[7],a[6]].forEach((yes,k)=>{if(yes){bar.fillStyle=['#fa9276','#f5c664','#43d3bc'][k];bar.fillRect(x,2+k*18,2.5,16)}})}
+ bar.fillStyle='#fff';bar.fillRect(t*w/130-2,0,4,56);
+ const range=a=>a.length?fmt(d(a,p))+' m':'—',enemy=j=>j<0?'—':'E'+j;
+ $('title').textContent='W'+i+'  /  '+(s[21]?s[3]||'No command':'Dead');
+ let data=[['Group / unit',s[20]+' / '+s[19]],['Task',s[4]||'—'],['Movement',s[6]?'Owned STOP':s[8]?'Hop':s[7]?s[9]||'Travel':s[5]?'Claim':'Free'],['Cover range',s[5]?range(s[10]):'—'],['Plan range',range(s[11])+' · '+s[12]],['From hold',origin?range(origin):'—'],['Body',s[18]+' · '+s[17]+' m/s'],['Suppression',s[16]],['Assigned / focus',enemy(s[14])+' / '+enemy(s[13])],['Cover threat',enemy(s[15])],['Pause',s[22]?'Brake':s[26]?'Fire':'—'],['Screened / 3',s[23].map((v,j)=>'E'+j+' '+v).join('  ')]];
+ $('detail').replaceChildren();for(const pair of data)pair.forEach((v,k)=>{let el=document.createElement(k?'dd':'dt');el.textContent=v;$('detail').append(el)});
+ const log=logs[i],idx=log.findLastIndex(a=>a[0]<=t);$('journal').replaceChildren();
+ log.slice(Math.max(0,idx-5),idx+6).forEach(a=>{let b=button($('journal'),a[0].toFixed(2)+'  '+a[1],()=>seek(a[0]));if(a===log[idx])b.className='now'});
+}
+function pause(){playing=false;$('play').textContent='Play'}
+function seek(t){pause();clock.value=Math.ceil(t*100)/100;draw()}
+function step(t){if(!playing)return;clock.value=+clock.value+(t-last)/1000*(+$('rate').value);last=t;draw();if(+clock.value>=130)pause();else requestAnimationFrame(step)}
+$('play').onclick=()=>{if(playing){pause();return}playing=true;$('play').textContent='Pause';last=performance.now();requestAnimationFrame(step)};
+$('next').onclick=()=>seek(+clock.value+1);$('back').onclick=()=>seek(+clock.value-1);clock.oninput=()=>{pause();draw()};
+unit.onchange=()=>{i=+unit.value;draw()};pick.onchange=()=>load(pick.value,i,+clock.value);$('zoom').onchange=draw;
+map.onclick=e=>{let a=[e.offsetX*map.width/map.clientWidth,e.offsetY*map.height/map.clientHeight];unit.value=i=points.map((v,k)=>[d(a,v),k]).sort((a,b)=>a[0]-b[0])[0][1];draw()};
+strip.onclick=e=>seek(e.offsetX/strip.clientWidth*130);load('fb04f159e3-19',1,6.32);
+</script></html>
