@@ -59,6 +59,7 @@ if (_probeReceived) then {
 BCT_hcProbeResult = nil;
 
 [_hcOwner] call compile preprocessFileLineNumbers "tests\opening_fixture.sqf";
+[_hcOwner] call compile preprocessFileLineNumbers "tests\expiry_fixture.sqf";
 [_hcOwner] call compile preprocessFileLineNumbers "tests\edge_fixture.sqf";
 // The switch is machine-wide. Finish each hand-back before arming the other guard.
 private _leanFixture = compile preprocessFileLineNumbers "tests\lean_fixture.sqf";
