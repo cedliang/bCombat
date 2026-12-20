@@ -118,6 +118,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_phase2_cover_stance": 40.5,
     "test_t9_suppression": 38.0,
     "test_fire_pause": 31.0,
+    "test_fire_pause_ownership": 5.0,
     "test_cover_hold": 27.0,
     "test_cover_route": 18.0,
     "test_evidence": 8.0,

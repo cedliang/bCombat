@@ -81,6 +81,7 @@ private _tests = [
 	["test_halt_cover_rules", "tests\test_halt_cover_rules.sqf"],
 	["test_halt_player_squad", "tests\test_halt_player_squad.sqf"],
 	["test_fire_pause", "tests\test_fire_pause.sqf"],
+	["test_fire_pause_ownership", "tests\test_fire_pause_ownership.sqf"],
 	["test_ai_locks", "tests\test_ai_locks.sqf"],
 	["test_night", "tests\test_night.sqf"],
 	["test_c3_direct_hop", "tests\test_c3_direct_hop.sqf"],
