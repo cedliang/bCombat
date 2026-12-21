@@ -135,6 +135,7 @@ private _bench = [
 	["bench_prefire", "bench\bench_prefire.sqf"],
 	["bench_contact", "bench\bench_contact.sqf"],
 	["bench_attack", "bench\bench_attack.sqf"],
+	["bench_attack_authority", "bench\bench_attack_authority.sqf"],
 	["bench_attack_codex", "bench\bench_attack_codex.sqf"],
 	["bench_throw", "bench\bench_throw.sqf"],
 	["bench_smoke_cost", "bench\bench_smoke_cost.sqf"],
