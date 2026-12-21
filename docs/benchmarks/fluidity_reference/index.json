@@ -1,0 +1,69 @@
+{
+  "baseline": "3092c49",
+  "failed_reason": null,
+  "purpose": "Compare group movement on a quiet approach and during contact and preserve the waypoint edit control",
+  "reference": "docs/workpad/fluidity_and_cover.md",
+  "runs": [
+    {
+      "baseline_side": "base",
+      "candidate": "25f808d",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-d74f31990818",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "b128835fc627e470b22fb4ecc6684f90d3ff5c1c7261bac7aa4a5be490bf77fa",
+        "plan.json": "723db78caae97ad22778acec8ebf63ca030a7a5659d0e4d467fa7e453183a485",
+        "report.md": "5159eb6a50eabbc7c40521e1e9a66a81cc5804ad95346eb71a4e4b8add631f2b",
+        "rows.csv": "00c380d18528a7150464738fa601dd254f9c22ac55ceae0692d500da8b246079"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "9ad144b",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-8a708d702fcd",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "b777efb371a2c159b3d9804a30a162409904b9188a25bc6a829951c7dcf78bd6",
+        "plan.json": "34f6426a7ce2395c5cf1fa74bd016f6e1b3948fd2b8f3ced23c00cb27c5de4cd",
+        "report.md": "78483124bbacaeb6a709a7541f221c348af6455df0c99266e82417614644d1e3",
+        "rows.csv": "58270eee2814dd9db5d67fb8b772c86cb571908327f48be24ce1c12572df5f05"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "527e4d9",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-748b49b21e26",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "f5aeaa89df83ce1271e176d932a3c45c80ee37e449d78a8dc2281c02421d4ca6",
+        "plan.json": "723db78caae97ad22778acec8ebf63ca030a7a5659d0e4d467fa7e453183a485",
+        "report.md": "11e0e0327e003b1d293d38ad97e34897e627a1ad97836f42c0d506ed07525067",
+        "rows.csv": "4a87290f64e04f74894c9ae7e0ac8b560c7e8bb9da90a9a7af7557064508f9a8"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "3092c49",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-c7ad5d5d782c",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "bc5a8fe2644b53a856796fe778bedc57d19bac379942e7dc6f0d564d2c2b10e0",
+        "plan.json": "723db78caae97ad22778acec8ebf63ca030a7a5659d0e4d467fa7e453183a485",
+        "report.md": "5484eb3968a1c67f63d95973fa72b4d8e71c74ad7689d4c9449379e848775579",
+        "rows.csv": "f3c01fe65b16b9bd14ed4e330c626904af3d02632bcd35eebc65aab623451f75"
+      }
+    }
+  ],
+  "version": 1
+}

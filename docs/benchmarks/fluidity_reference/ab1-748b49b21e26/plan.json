@@ -1,0 +1,14 @@
+[
+  {
+    "bench_formation/formation_turn": 1
+  },
+  {
+    "bench_formation/formation_turn": 2
+  },
+  {
+    "bench_advance/advance_full": 1
+  },
+  {
+    "bench_advance/advance_full": 2
+  }
+]

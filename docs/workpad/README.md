@@ -1,22 +1,20 @@
 # On the coordinator's desk
 
-**Handover · 20 December 2026** · [How to take over](../coordinator.md) · [Decision roadmap](../decision_roadmap.md)
+**Handover · 22 December 2026** · [How to take over](../coordinator.md) · [Decision roadmap](../decision_roadmap.md)
 
 **Release baseline · [v1.28](../../changelog.txt).** Use the annotated tag `v1.28` for comparisons. Base new work on current master. [Integration, signed package and verification](../plans/fighting_from_cover.md#release-and-integration) · [Evidence and next decisions](after_1_28.md). Keep `9ad144b` for v1.26 replays and `3eaebab` for the v1.27.1 departures.
 
 ## Current checkpoint
 
-**Playtest and release approved.** The combined Halt, search and interrupted peek changes at `aa68412` shipped with the full fighting-from-cover build in `29bd512`. The maintainer clarified that acceptance includes the optional native lean. Preserve the opt-in setting and its stopped-round check. See the [earlier integration](../plans/using_cover.md#combined-playtest-and-integration).
+**Master · `3092c49`, unreleased.** The maintainer approved [the combined ATTACK build](../plans/attack_tactical_authority_synthesis.md#integration-on-master) for integration. It includes [fire pause ownership](../plans/fire_pause_ownership.md), [opening fixtures](../plans/cover_test_reliability.md), [expiry review](../plans/cover_reassessment.md) and selective tactical control. Keep v1.28 as the last release.
 
 **CEH is the released default, merged in `787a100`.** [Production code and checks](../plans/cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves) at `912483d` build on `635c1f3` and retain the first-issue cooldown correction. Use editable group waypoints for squad movement. [The public guide](../../readme.md#for-mission-makers-and-server-admins) describes the same-point limitation, including new orders. No selector ships. [Recovery](cover_policy.md#revisiting-recovery) stays on its own pinned branch as a fallback for a demonstrated mission need.
 
-**Next decision.** [Trace replacement Moves](after_1_28.md#when-the-soldier-owes-a-move) and independently [observe routed departures](after_1_28.md#the-next-choice-at-cover) on v1.28. Keep one designer responsible for changes to the shared comparison and release. No assignment in progress.
+**Next playtest.** [Recover fluid movement and fight from successive positions](fluidity_and_cover.md). Two independent gameplay prototypes and one shared multi-squad comparison are ready to commission. Start from the same master. No assignment is active. Bring back playable branches early. A general movement history and another waypoint investigation can wait.
 
-**ATTACK is a continuing objective.** The maintainer wants individual tactics to serve the attack, including participating from shelter. [Trace the body as well as the order](leaving_cover.md#the-decision-after-v1271). The 80 m threshold stays. More freedom from formation is acceptable in AI-led groups where no duty competes. Even a group without a waypoint may have a scripted move.
+**Maintainer feedback.** Keep the welcome restraint in YELLOW, reasonable aggression in RED and squad waypoint obedience. Both colours use the same tactical valuation when permissions and circumstances agree. After taking cover, soldiers can be too static even without incoming fire. Restore purposeful simultaneous movement and participation. Use the [earlier integration notes](after_1_28.md) for provenance.
 
-**Branches.** The evaluation included the Halt, voluntary movement and peek candidates, the latter two as deltas. The three original rise implementations were synthesised before edge and lean. Do not merge components again. [Older prototypes](prototypes.md#branch-disposition) remain useful for replay.
-
-**No change to YELLOW.** The maintainer is comfortable with the observed native ATTACK behaviour. Reopen for actual formation or mission failures. See [the control](cover_launch.md#native-attack-in-yellow).
+**Branches.** `24f5542` includes the Codex delivery with selective Gemini changes. Do not merge the component branches or Gemini wholesale. [Preserved artifacts and controls](fluidity_and_cover.md#integration-and-evidence) include the local Gemini bundle. [Older prototypes](prototypes.md#branch-disposition) remain useful for replay.
 
 ## Completed research on master
 

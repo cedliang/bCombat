@@ -1,0 +1,79 @@
+{
+  "files": {
+    "plan.json": "34f6426a7ce2395c5cf1fa74bd016f6e1b3948fd2b8f3ced23c00cb27c5de4cd",
+    "report.md": "78483124bbacaeb6a709a7541f221c348af6455df0c99266e82417614644d1e3",
+    "rows.csv": "58270eee2814dd9db5d67fb8b772c86cb571908327f48be24ce1c12572df5f05"
+  },
+  "metadata": {
+    "builds": {
+      "base": {
+        "mod_sha256": "a7a4854ed5ff5986dd197b2228b7ae69e1a5ab9ba8f95b4350ae6d11252cc9ee",
+        "mode": "cached",
+        "pbo_sha256": "a15c3f4a3529fc2e690aaab36bda02c85fe736cc53be5bb7d8f197f7a9d9d3fc",
+        "revision": "3092c492ba2f84dec14335e47ab64a9b10ea5f7d"
+      },
+      "head": {
+        "mod_sha256": "445da94faaaf3f3ae8f332da91d2e590fa25884e37068887073ed508775e4f5d",
+        "mode": "git",
+        "pbo_sha256": "19c6369cca3799f9d80d20159858eece0cf5f834ca2550e5d0d02a9355339c18",
+        "revision": "9ad144b48a22e056dc0c54e07a79a71dbecd2601"
+      }
+    },
+    "checkout": {
+      "dirty": false,
+      "revision": "3092c492ba2f84dec14335e47ab64a9b10ea5f7d"
+    },
+    "environment": {
+      "arma": [
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089"
+      ],
+      "cba": [
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124"
+      ],
+      "hemtt": "1.22.0",
+      "python": "3.14.10"
+    },
+    "mission_sha256": "df589381a958ccfb8e440283cfcd35fe9cf9f83c9ca00618a84b61108f3ac2bc",
+    "options": {
+      "jobs": 8,
+      "no_build": false,
+      "repeat": 3,
+      "timeout": null,
+      "workers": 8
+    },
+    "scenarios": {
+      "bench_advance/advance_full": {
+        "seconds": 75,
+        "trials": 2
+      },
+      "bench_formation/formation_turn": {
+        "seconds": 110,
+        "trials": 4
+      }
+    },
+    "server_cfg_sha256": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+    "table_sum": "neumaier-v1",
+    "worker_pbos": [
+      "14e3f2a3bb6b6a7666bfb76663f26bd7af0fb9e774943fd0c537d9713f8b7af1",
+      "14e3f2a3bb6b6a7666bfb76663f26bd7af0fb9e774943fd0c537d9713f8b7af1",
+      "9c921ae2d1de20ad6d4b8998ddff45cc9b99646b20d27f4a958e6504c03145bc",
+      "918a69d0734ec60249f250a729aef0359cbf917ec19594463a5f770504c66fc2"
+    ]
+  },
+  "run_id": "ab1-8a708d702fcd",
+  "version": 1
+}

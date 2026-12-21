@@ -1,5 +1,7 @@
 # Reconsidering an expiring cover hold
 
+**Integrated on master in `3092c49` · unreleased.** See the [combined playtest and integration record](attack_tactical_authority_synthesis.md#integration-on-master). The original branch notes and measurements follow.
+
 [Leaving cover](../decision_roadmap.md#leaving-cover) · Experiment · 20 December 2026 · `codex/cover_reassessment` from the [combined playtest](fire_pause_ownership.md#combined-playtest), `b1d5b96ff0027f1299602767c6d6741939cd93e1`
 
 **In the [opposed wall controls](#what-changes-under-return-fire), 36 early incoming hits fell to zero.** Soldiers recovered more before moving and gave up some return fire. The benefit reversed for followers over 50 seconds. A staged leader at a working opening sometimes gets additional screened hits. In ordinary fights all six extra intervals were for recovery and none produced a shot. [Field results](#longer-squad-encounters) and [verification](#verification-and-handoff) give the reasons for caution.

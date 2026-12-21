@@ -1,6 +1,6 @@
 # Native ATTACK during cover travel and holds
 
-Provisional playtest branch built on [the reassessment candidate](cover_reassessment.md) at `ceb886e`. Fits [ATTACK as an objective](../decision_roadmap.md#attack-as-an-objective). No release or gameplay acceptance.
+**Merged in `3092c49` · unreleased.** Built on [cover reassessment](cover_reassessment.md) at `ceb886e`. Fits [ATTACK as an objective](../decision_roadmap.md#attack-as-an-objective). [Integration on master](#integration-on-master) supersedes the original candidate recommendation.
 
 ## Evidence and plan
 
@@ -87,4 +87,14 @@ On a low H-barrier the fraction of samples with sight and at least two torso poi
 
 The low-wall firing event initially referenced the scenario loop’s local name. Avoid using that shot classification from the original panel. Test-only commit `d8c012b` gives the firing event the screening threshold directly. Run the above builds and a same-parent control with `-k bench_attack_authority --scenario hold_low_productive --repeat 2 -j 4` using that checkout. Runs `ab1-6cbc6f252b6c` and `ab1-34fc137f2043` matched on 9/9 metrics. In eight assignments per build, mean rounds fired with at least one screened point increased from 2.50 to 5.38. Repeat changes opposed each other and the control varied by +8.50. Partial cover may permit useful fire but cannot establish good protection or sustained observation.
 
-**Decision for playtest.** Keep the selective travel mechanism and the single reversible pause together for evaluation. Pay particular attention to the one-point low-barrier allowance, firing at the soldier’s own wall, and whether a soldier maintains an angle under real damage. If the extra time is unproductive, isolate the low-cover allowance and the pause before changing pursuit. The maintainer has not accepted this behaviour for integration.
+**Decision for playtest.** Keep the selective travel mechanism and the single reversible pause together for evaluation. Pay particular attention to the one-point low-barrier allowance, firing at the soldier’s own wall, and whether a soldier maintains an angle under real damage. If the extra time is unproductive, isolate the low-cover allowance and the pause before changing pursuit. The later maintainer decision follows below.
+
+## Integration on master
+
+**22 December 2026 · merged, unreleased.** The maintainer playtested the synthesis and authorised `24f5542` for master. Merge `3092c49` has parents `bfc8925` and `24f5542`. Its tree matches the accepted branch exactly. It includes [fire timing and ownership](fire_pause_ownership.md), the [opening test changes](cover_test_reliability.md), [expiry reassessment](cover_reassessment.md) and the ATTACK work. No new setting, tag or release. v1.28 remains the released baseline.
+
+**Human observations.** The maintainer saw fewer unwanted formation breaks in YELLOW, reasonable attacks in RED and squad waypoint obedience in both. A soldier could remain behind a fence in YELLOW after the fire stopped. The cause is unresolved. The three-second pause by itself cannot account for every long hold. Check the ordinary and Halt deadlines, threat age, original duty, availability of a follow target and actual command and displacement before attributing it. Test [the next decision during a hold](../workpad/fluidity_and_cover.md#fight-from-the-next-position) alongside the wider movement concern. Preserve player-led, Zeus, hosted audio, JIP and transfer checks as open until observed.
+
+**Integration checks.** HEMTT check and unbinarised build, harness self-test and 55 analyzer tests passed. The master build and a separate export both matched the tested PBO above. The first full dedicated and HC run `9857f4de` passed 83/85 with locality and zero script errors or skips. The server ATTACK setup missed its native engagement prerequisite and the older K1 request timed out 11.1 m short after two moveTo issues. The new server fixture passed 10/10 fresh repetitions. The older fixture passed 3/5 with one more K1 timeout and a K2 run-on to 1.1 m after cancellation. Both occurred on the existing explicit request path. Retain the [earlier history](../research/benchmark_reliability.md) and the pilot failures above.
+
+The unchanged full rerun `83893f8e` from the separate export passed **85/85** with HC locality, zero skips and zero script diagnostics. The rerun confirms this build can pass the suite. The inconsistent travel and engagement setup above remain open. [Movement controls](../workpad/fluidity_and_cover.md#movement-controls-on-master) pin the same executable for follow-up.

@@ -1,5 +1,7 @@
 # Testing the opening after an order or owner change
 
+**Integrated on master in `3092c49` · unreleased.** See the [combined playtest and integration record](attack_tactical_authority_synthesis.md#integration-on-master). The original branch notes and measurements follow.
+
 [Roadmap](../decision_roadmap.md#what-to-do-next) · [Release checks](fighting_from_cover.md#verification-on-the-release-build) · 20 December 2026 · `codex/cover_test_reliability` from `bfc8925`
 
 ## Scope and evidence

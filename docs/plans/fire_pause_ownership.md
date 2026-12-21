@@ -1,5 +1,7 @@
 # Returning fire from a cover stop
 
+**Integrated on master in `3092c49` · unreleased.** See the [combined playtest and integration record](attack_tactical_authority_synthesis.md#integration-on-master). The original branch notes and measurements follow.
+
 [Replacement Move](../decision_roadmap.md#what-to-do-next) · 20 December 2026 · Base `bfc8925` (v1.28) · `codex/fire_pause_ownership` · Playtest candidate
 
 **[Revised results](#revised-implementation)** · A soldier can obey a Move sooner while the same engagement continues. Withdrawing riflemen and machine gunners also landed far fewer rounds. Judge that loss in play before accepting the change.

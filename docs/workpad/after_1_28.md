@@ -2,6 +2,8 @@
 
 20 December 2026 · [Roadmap](../decision_roadmap.md#what-to-do-next) · [Release record](../plans/fighting_from_cover.md#release-and-integration)
 
+**Superseded checkpoint.** The pause, test fixture, cover expiry and ATTACK work landed together in `3092c49`. See [the current priorities](fluidity_and_cover.md). The original observations and checks below concern their stated builds.
+
 The maintainer accepted the complete branch through `6a85e8e`, including the experiment in its existing off-by-default state. Start from current master. Preserve the [original contributors’ pins](../plans/fighting_from_cover.md#the-three-deliveries) for reproduction. The synthesis, edge and lean are in the release lineage. No further component merges are due.
 
 ## When the soldier owes a Move
