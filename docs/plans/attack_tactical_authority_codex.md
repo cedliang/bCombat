@@ -1,0 +1,11 @@
+# Native ATTACK and the soldier's use of cover · Codex
+
+[ATTACK as an objective](../decision_roadmap.md#attack-as-an-objective) · Contributor investigation, 21 December 2026 · `codex/attack_tactical_authority_codex` from `ceb886e9e97ce8be49ad704b229d7687ddd8e11e`
+
+## Plan before implementation
+
+The planner can still report the right goal while the attacker walks away. Conversely a departure sometimes earns the first view. The coordinator's review of the studies at 7bf6152, 96315a8 and 8e6e85d found 8/45 physical arrivals for already attacking non-hop claims versus 13/27 with the prototype at 3a0f7c0. Of 40 displaced holds only three had screened sight at the first stationary sample, and 15 gained sight only after leaving.
+
+1. Reproduce the buried Move, STOP and doFollow sequence with and without the mod. Determine exactly what becomes visible inside an unscheduled BLUE change. Compare immediate restore, one frame and longer, body travel and time to re-engage. Try one intervention at a committed AI-led planner leg. Prefer no delayed or remote restoration. Preserve direct hops and the old fallback, yield to surfaced orders, retire discretionary extension rights on intervention. No hold-only authority over a lost position.
+2. At a real stationary hold, compare native departure to briefly protecting actual useful participation or acute recovery against one perceived threat. Reconsider while it matters, yield when sight or safety changes. Use existing ownership, deadlines and permission checks. Oppose unnecessary attack cancellation, stale positions, a second speed owner and any veto of a replacement order. Preserve player Engage, group policy, scripted restrictions, voluntary reactions and cleanup across preemption, death and transfer.
+3. Use isolated controls, automated regression and repeated pinned A/B with same-build controls. Separate controller verdicts from body distance, screened sight and linked fire, engagement recovery and progress. Inspect independent and combined mechanisms, exposure, stationary time, loss and subsequent obedience. Reject restraint if the only benefit is immobility or it costs safe hand-back. Record failures and leave subjective acceptance to playtesting.
