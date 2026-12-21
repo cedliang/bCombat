@@ -136,3 +136,21 @@ sleep 5;
 [currentCommand _stopped, "STOP", "stopped member remains stopped"] call BCT_assertEqual;
 [[_mover] call bcombat_fnc_try_refresh_formation, "settled personal move"] call BCT_assertFalse;
 [_team] call BCT_cleanup;
+
+// A supplied assignment can stay in place behind a solid screen.
+// Opening the lane to the same perceived point must protect it again.
+call compile preprocessFileLineNumbers "tests\evidence_helpers.sqf";
+private _pair = [[2100, 4700, 0]] call BCT_screened;
+_pair params ["_observer", "_actor", "_screen"];
+_observer reveal [_actor, 4];
+_observer doTarget _actor;
+private _blind = [{
+	assignedTarget _observer == _actor && { !([_observer] call bcombat_fnc_formation_engaged) }
+}, 7, 0.05] call BCT_waitUntil;
+[_blind, format ["assignment without a view may travel, focus %1 knowledge %2", getAttackTarget _observer,
+	_observer targetKnowledge _actor]] call BCT_assertTrue;
+deleteVehicle _screen;
+[[{ assignedTarget _observer == _actor && { [_observer] call bcombat_fnc_formation_engaged } }, 3, 0.05] call BCT_waitUntil,
+	"same assignment with a clear lane stays engaged"] call BCT_assertTrue;
+[_pair] call BCT_cleanup;
+call BCT_endEvidence;
