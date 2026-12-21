@@ -413,14 +413,18 @@ bcombat_fnc_can_interrupt_attack = {
 	params ["_unit", "_pos"];
 	private _saved = (_unit getVariable ["bcombat_task_ai_state", [[]]]) select 0;
 	private _waypoint = group _unit call bcombat_fnc_group_get_waypoint;
+	private _leader = leader _unit;
 	local group _unit && { [_unit] call bcombat_fnc_is_ai_unit }
+		&& { alive _leader && { local _leader } && { [_leader] call bcombat_fnc_cover_duty_ai } }
+		&& { _unit == _leader || { bcombat_cover_mode == 1 } }
 		&& { !([_unit] call bcombat_fnc_is_player_led) && { [_unit] call bcombat_fnc_may_open_fire } }
 		&& { [_unit, _pos, _waypoint] call bcombat_fnc_can_move_to_cover }
 		&& { _waypoint select 3 || { (_waypoint select 2) in ["MOVE", "SAD", "DESTROY"] } }
 		&& { [_unit] call bcombat_fnc_is_in_detail_range && { !([_unit] call bcombat_fnc_grenade_evading) } }
 		&& { "TARGET" in _saved && { "AUTOTARGET" in _saved } }
 		&& { ["AUTOCOMBAT", "SUPPRESSION", "FIREWEAPON"] findIf { !(_unit checkAIFeature _x) } < 0 }
-		&& { getForcedSpeed _unit < 0 || { getForcedSpeed _unit == 20 && { [_unit] call bcombat_fnc_hop_active } } }
+		&& { getForcedSpeed _unit < 0 || { getForcedSpeed _unit == 20 && { [_unit] call bcombat_fnc_hop_active }
+			&& { ((_unit getVariable ["bcombat_hop_ai_state", []]) param [2, -1]) == 20 } } }
 };
 
 bcombat_fnc_is_command_busy = {

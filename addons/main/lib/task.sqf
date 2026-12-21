@@ -1890,8 +1890,8 @@ bcombat_fnc_cover_retry_check = {
 };
 
 // Only the first planner leg of a fresh reaction can cancel ATTACK.
-// After our own doMove a newly surfaced MOVE could be either soldier's
-// order. Keep the bounded moveTo fallback then, and for player Engage.
+// After our doMove an uncovered MOVE may be ours or a new order.
+// Keep the bounded moveTo fallback then, and for player Engage.
 bcombat_fnc_cover_travel = {
 	if (canSuspend) exitWith { [bcombat_fnc_cover_travel, _this] call CBA_fnc_directCall };
 	params ["_unit", "_pos", ["_stance", "Up"], ["_observation", []], ["_fresh", false]];
