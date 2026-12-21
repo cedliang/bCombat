@@ -114,6 +114,15 @@ bcombat_fnc_owner_note_issued = {
 	};
 };
 
+// Leave a changed mission speed alone. Loss of locality retains only
+// this machine's restoration snapshot until the soldier returns.
+bcombat_fnc_cover_unpause = {
+	params ["_unit", "_why"];
+	if (!local _unit || { isNil { _unit getVariable "bcombat_cover_pause" } }) exitWith {};
+	[_unit, "bcombat_cover_pause"] call bcombat_fnc_restore_ai_state;
+	[_unit, "attack", "resumed", "none", _why] call bcombat_fnc_owner_log;
+};
+
 // Releases a claim without issuing commands; the caller has already handed the resource back. Releasing
 // "move" ends the cover hold.
 bcombat_fnc_owner_release = {
@@ -123,6 +132,7 @@ bcombat_fnc_owner_release = {
 	if (isNil "_record") exitWith {};
 	(_record get "claims") deleteAt _resource;
 	if (_resource == "move") then {
+		[_unit, "release"] call bcombat_fnc_cover_unpause;
 		private _cover = _record get "cover";
 		_cover deleteAt "hold";
 		_cover deleteAt "review";
@@ -796,6 +806,7 @@ bcombat_fnc_cover_halt_epoch = {
 bcombat_fnc_cover_claim_move = {
 	params ["_unit", "_anchor", "_destination", "_priorMove", ["_sharedRoute", false], ["_duty", []]];
 
+	[_unit, "new claim"] call bcombat_fnc_cover_unpause;
 	private _record = [_unit] call bcombat_fnc_owner_record;
 	(_record get "claims") set ["move", ["cover", time, [], -1]];
 	private _cover = _record get "cover";
@@ -872,6 +883,13 @@ bcombat_fnc_cover_hold_begin = {
 	if (count _hold < 8) then {
 		_hold set [7, [-1, _unit distance2D _anchor] select (!isNull _anchor && { _anchor != _unit })];
 		_hold set [8, -1];
+		private _group = group _unit;
+		private _wp = _group call bcombat_fnc_group_get_waypoint;
+		if ((_wp select 3 || { (_wp select 2) == "MOVE" }) && { !([_unit] call bcombat_fnc_is_player_led) }
+			&& { [_unit] call bcombat_fnc_cover_owns_stop }) then {
+			private _duty = [_group, leader _unit, currentWaypoint _group, count waypoints _group, _wp];
+			[bcombat_fnc_cover_attack_check, [_unit, _hold, getPosATL _unit, _duty, -1, -1, objNull], 0.2] call CBA_fnc_waitAndExecute;
+		};
 	};
 	true
 };

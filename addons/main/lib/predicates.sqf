@@ -329,6 +329,26 @@ bcombat_fnc_cover_duty_intact = {
 		&& { (_group call bcombat_fnc_group_get_waypoint) isEqualTo _wp }
 };
 
+// This permission belongs to an established body position only. A STOP
+// retained for cleanup, a new order or a competing speed owner vetoes it.
+bcombat_fnc_can_pause_attack = {
+	params ["_unit", "_duty"];
+	_duty params ["_group", "_leader", "_index", "_count", "_wp"];
+	[_unit] call bcombat_fnc_is_ai_unit && { [_unit] call bcombat_fnc_cover_owns_stop }
+		&& { local _group && { group _unit == _group && { leader _unit == _leader } } }
+		&& { alive _leader && { [_leader] call bcombat_fnc_cover_duty_ai } }
+		&& { !([_unit] call bcombat_fnc_is_player_led) && { [_unit] call bcombat_fnc_may_open_fire } }
+		&& { !([_unit] call bcombat_fnc_cover_moving) && { !([_unit] call bcombat_fnc_grenade_evading) } }
+		&& { ([_unit, "retained", ""] call bcombat_fnc_cover_field) == "" }
+		&& { bcombat_allow_cover && { [_unit] call bcombat_fnc_can_reposition } }
+		&& { currentCommand _unit == "STOP" || { [_unit] call bcombat_fnc_in_engine_attack } }
+		&& { !([_unit] call bcombat_fnc_has_task) || { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_fire" } }
+		&& { isNil { _unit getVariable "bcombat_stop_ai_state" } && { (_unit getVariable ["bcombat_lean", []]) isEqualTo [] } }
+		&& { behaviour _unit == "COMBAT" && { [_unit] call bcombat_fnc_is_in_detail_range } }
+		&& { currentWaypoint _group == _index && { count waypoints _group == _count } && { (_group call bcombat_fnc_group_get_waypoint) isEqualTo _wp } }
+		&& { ["COVER","AUTOCOMBAT","SUPPRESSION","FIREWEAPON","TARGET","AUTOTARGET"] findIf { !(_unit checkAIFeature _x) } < 0 }
+};
+
 bcombat_fnc_can_extend_cover = {
 	params ["_unit"];
 	bcombat_allow_cover && { _unit == leader _unit || { bcombat_cover_mode == 1 } }
