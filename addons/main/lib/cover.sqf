@@ -942,7 +942,7 @@ bcombat_fnc_find_cover_pos = {
 
 // Geometry is shared by destination-only requests and decisions with alternatives.
 bcombat_fnc_cover_collect = {
-	params ["_unit", "_enemy", "_r1", "_r2", "_area", "_incoming", ["_snapshot", []]];
+	params ["_unit", "_enemy", "_r1", "_r2", "_area", "_incoming", ["_snapshot", []], ["_obstaclesOnly", false]];
 	private _grp = group _unit;
 	private _p = getPosATL _unit;
 	private _unitASL = if (_snapshot isEqualTo []) then { getPosASL _unit } else { _snapshot select 0 };
@@ -1069,7 +1069,7 @@ bcombat_fnc_cover_collect = {
 		};
 
 		// 3. Terrain defilade fallback in open terrain when no nearby hard cover scored well.
-		if (_hasAnchor && { _bestScore < 30 }) then {
+		if (!_obstaclesOnly && { _hasAnchor && { _bestScore < 30 } }) then {
 			private _defilade = [_unit, _unitASL, _threatASL, _r1, _area, _grp, _reservations, _outdoorReach, _ctx] call bcombat_fnc_cover_find_defilade;
 			if (!isNil "_defilade") then {
 				private _ret = [_defilade select 0, _defilade select 1, _defilade select 2, _defilade select 3];

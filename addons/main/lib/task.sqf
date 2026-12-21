@@ -346,7 +346,7 @@ bcombat_fnc_task_set = {
 			]
 		} else { "" };
 		[_unit, "cover", "requested", "", trim format ["%1 m %2", round (_unit distance2D _coverPos), _kind]] call bcombat_fnc_owner_log;
-		if ((_args param [2, ""]) != "contact") then {
+		if !((_args param [2, ""]) in ["contact", "position"]) then {
 			if (_unit distance _coverPos > 4 || { stance _unit == "PRONE" }) then {
 				_unit setUnitPosWeak "Up";
 				_unit setVariable ["bcombat_stance", "Up"];
@@ -1363,7 +1363,7 @@ bcombat_fnc_cover_expire = {
 // (lib/owner.sqf).
 bcombat_fnc_task_rejoin = {
 	if (canSuspend) exitWith { [bcombat_fnc_task_rejoin, _this] call CBA_fnc_directCall };
-	params ["_unit"];
+	params ["_unit", ["_resume", false]];
 
 	private _handoff = [_unit] call bcombat_fnc_cover_hold;
 	if (_handoff isEqualTo []) exitWith {};
@@ -1416,6 +1416,7 @@ bcombat_fnc_task_rejoin = {
 	};
 	// The hold stands while every condition below is false. The first one that is true names the release in
 	// the decision log.
+	private _episode = [_unit, "episode", createHashMap] call bcombat_fnc_cover_field;
 	private _releaseWhy = switch (true) do {
 		// An enemy grenade is near: hand back now, never hold the soldier in bCombat's STOP beside it.
 		// First, so that a cover move the grenade cut short logs the grenade, not "move ended".
@@ -1432,6 +1433,8 @@ bcombat_fnc_task_rejoin = {
 		case (!_aiUnit): { "not eligible" };
 		case (!([_unit] call bcombat_fnc_can_reposition)): { "cannot reposition" };
 		case (!_hasBuriedStop && { !([_unit, _destination] call bcombat_fnc_owner_move_intact) }): { "order replaced" };
+		case (_resume): { "resume duty" };
+		case ((_episode getOrDefault ["legs", 0]) > 0 && { !([_unit, _episode] call bcombat_fnc_position_intact) }): { "duty changed" };
 		default { [_unit, _handoff, _anchor] call bcombat_fnc_cover_exit_reason };
 	};
 	private _review = [_unit, "review", []] call bcombat_fnc_cover_field;
@@ -1549,7 +1552,13 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 	private _issuedMove = [_unit] call bcombat_fnc_cover_issued_move;
 	private _travelStances = if (_keepCrouch) then { ["Up"] } else { ["Up", [_unit, "hopStance", "Up"] call bcombat_fnc_cover_field, [_unit, "moveStance", "Up"] call bcombat_fnc_cover_field] };
 	if (_preempted) then {
-		[_unit] call bcombat_fnc_cover_blacklist_release;
+		private _pending = ([_unit, "trigger", ""] call bcombat_fnc_cover_field) == "position"
+			&& { count ([_unit, "heldPolicy", createHashMap] call bcombat_fnc_cover_field) > 0 };
+		if (_pending) then {
+			[_unit, AGLToASL ([_unit] call bcombat_fnc_cover_target)] call bcombat_fnc_cover_blacklist_release;
+		} else {
+			[_unit] call bcombat_fnc_cover_blacklist_release;
+		};
 	};
 	// Stop an active cover doMove BEFORE hop_stop restores MOVE/PATH, so preempting a snap mid-run never
 	// exposes the stale doMove spline to Arma's path-follower (VR probe, December 2026).
@@ -1994,6 +2003,7 @@ bcombat_fnc_cover_launch = {
 		case (!([_unit, _order] call bcombat_fnc_order_intact)): { "new order before launch" };
 		case (!([_unit, _pos, _waypoint] call bcombat_fnc_can_move_to_cover)): { "cannot move to cover" };
 		case ([_unit] call bcombat_fnc_is_player_led && { _cmd != "STOP" } && { !([_unit] call bcombat_fnc_player_order_free) }): { "player orders" };
+		case (_trigger == "position" && { !([_unit, _threat, _cover] call bcombat_fnc_position_launch) }): { "opening changed" };
 		case (_contact && { !([_unit] call bcombat_fnc_in_formation)
 			|| { !([_unit, _threat, _pos, formationLeader _unit] call bcombat_fnc_contact_keep) } }): { "contact or formation lost" };
 		case (_unit distance _pos <= 1.2): { "already there" };
@@ -2031,42 +2041,48 @@ bcombat_fnc_cover_launch = {
 	_previousHold params ["_anchor", "_previousCover", "_priorMove"];
 	private _sharedRoute = false;
 	private _spentPeek = [_unit] call bcombat_fnc_owner_take_peek;
-	if ([_unit] call bcombat_fnc_in_formation) then {
-		_anchor = formationLeader _unit;
-		_priorMove = [];
+	if (_trigger == "position") then {
+		// STOP can still report a formation plan. Carry the recorded
+		// return instead of rediscovering one from that transient plan.
+		_sharedRoute = ([_unit, "routeGroup", grpNull] call bcombat_fnc_cover_field) == group _unit;
 	} else {
-		if (_previousCover isEqualTo [] && { currentCommand _unit == "MOVE" }) then {
-			(expectedDestination _unit) params [["_planned", []], ["_planMode", ""]];
-			if (
-				!(_planMode in ["", "DoNotPlan", "DoNotPlanFormation"])
-				&& { _planned isEqualType [] }
-				&& { count _planned >= 2 }
-				&& { (_planned select [0, 2]) isNotEqualTo [0, 0] }
-			) then {
-				_priorMove = _planned;
-				_sharedRoute = ([_unit, [_planned, _planMode], _waypoint] call bcombat_fnc_cover_waypoint_alignment) param [1, false];
-				if (_spentPeek && { !_sharedRoute }) then {
-					_priorMove = [];
-					[_unit, "peek", "retired", "none", "cover took over", "initiative"] call bcombat_fnc_owner_log;
+		if ([_unit] call bcombat_fnc_in_formation) then {
+			_anchor = formationLeader _unit;
+			_priorMove = [];
+		} else {
+			if (_previousCover isEqualTo [] && { currentCommand _unit == "MOVE" }) then {
+				(expectedDestination _unit) params [["_planned", []], ["_planMode", ""]];
+				if (
+					!(_planMode in ["", "DoNotPlan", "DoNotPlanFormation"])
+					&& { _planned isEqualType [] }
+					&& { count _planned >= 2 }
+					&& { (_planned select [0, 2]) isNotEqualTo [0, 0] }
+				) then {
+					_priorMove = _planned;
+					_sharedRoute = ([_unit, [_planned, _planMode], _waypoint] call bcombat_fnc_cover_waypoint_alignment) param [1, false];
+					if (_spentPeek && { !_sharedRoute }) then {
+						_priorMove = [];
+						[_unit, "peek", "retired", "none", "cover took over", "initiative"] call bcombat_fnc_owner_log;
+					};
 				};
 			};
-		};
-		// Free subordinates not in FORMATION PLANNED (e.g., executing leader ATTACK or idle in COMBAT)
-		// must still capture their squad leader so cover cleanup never strands them in STOP.
-		if (isNull _anchor && { _priorMove isEqualTo [] } && { _unit != leader _unit }) then {
-			private _fl = formationLeader _unit;
-			_anchor = [leader _unit, _fl] select (!isNull _fl && { alive _fl } && { _fl != _unit });
-		};
-		// A leader that took cover where its squad halted holds there too, as its own slot; the hand-back
-		// (doFollow itself) resumes its waypoint.
-		if (isNull _anchor && { _priorMove isEqualTo [] } && { _trigger == "halt" } && { _unit == leader _unit }) then {
-			_anchor = _unit;
+			// Free subordinates not in FORMATION PLANNED (e.g., executing leader ATTACK or idle in COMBAT)
+			// must still capture their squad leader so cover cleanup never strands them in STOP.
+			if (isNull _anchor && { _priorMove isEqualTo [] } && { _unit != leader _unit }) then {
+				private _fl = formationLeader _unit;
+				_anchor = [leader _unit, _fl] select (!isNull _fl && { alive _fl } && { _fl != _unit });
+			};
+			// A leader that took cover where its squad halted holds there too, as its own slot; the hand-back
+			// (doFollow itself) resumes its waypoint.
+			if (isNull _anchor && { _priorMove isEqualTo [] } && { _trigger == "halt" } && { _unit == leader _unit }) then {
+				_anchor = _unit;
+			};
 		};
 	};
 	private _duty = if (!_spentPeek && { _sharedRoute || { [_unit] call bcombat_fnc_in_formation } }) then {
 		_args param [8, []]
 	} else { [] };
-	[_unit, _anchor, _pos, _priorMove, _sharedRoute, _duty] call bcombat_fnc_cover_claim_move;
+	[_unit, _anchor, _pos, _priorMove, _sharedRoute, _duty, (_cover select 2) != 1] call bcombat_fnc_cover_claim_move;
 	// A hop commits here. The first native leg can still uncover a
 	// private order in this same call, before any travel was issued.
 	private _deadline = _pending deleteAt 0;
@@ -2128,6 +2144,12 @@ bcombat_fnc_task_move_to_cover = {
 	params ["_unit", "_task", "_priority", "_args"];
 	_args params [["_cover", []], ["_threat", objNull], ["_trigger", ""]];
 	private _contact = _trigger == "contact";
+	private _transfer = _trigger == "position";
+	private _episode = if (_transfer) then { [_unit, "episode", createHashMap] call bcombat_fnc_cover_field } else { createHashMap };
+	private _carryOn = {
+		!_transfer || { [_unit, _episode] call bcombat_fnc_position_intact && { alive _threat }
+			&& { !([_unit, _threat] call bcombat_fnc_is_target_ignored) } }
+	};
 
 	// Guards against Arma's asynchronous terminate: if task_clear preempted this script while sleeping,
 	// bail immediately without issuing an orphan doMove/doStop or logging on a dead task.
@@ -2163,6 +2185,7 @@ bcombat_fnc_task_move_to_cover = {
 	private _startDist = _unit distance _pos;
 	private _isArrived = {
 		private _d = _unit distance _pos;
+		if (_transfer) exitWith { _d <= 1.0 };
 		if (
 			([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo"
 			&& {
@@ -2204,20 +2227,22 @@ bcombat_fnc_task_move_to_cover = {
 	// itself left soldiers behind full cover seeing nothing to shoot (A/B 8928ca94).
 	private _hopArriveArgs = {
 		params ["_plan"];
-		if (!_knownThreat) exitWith { [] };
+		if (!_knownThreat || { _transfer }) exitWith { [] };
 		[_hopArrival, [_pos, _threatASL, _threat, [1.45, 1.0] select ((_plan get "stance") == "Middle")]]
 	};
 	// Synchronous unscheduled handoff invoked inside hop_end right BEFORE MOVE/PATH are restored, eliminating
 	// both the 0.05 s gap where an old formation/attack order can tug the unit back and Arma's stale-spline
 	// teleport when MOVE/PATH wake up over an unreplaced doMove (VR probe, December 2026).
 	private _hopOnEnd = {
-		params ["_u", "_res", "_p", "_tASL", "_t", "_claim", "_ho"];
+		params ["_u", "_res", "_p", "_tASL", "_t", "_claim", "_ho", "_episode"];
+		if (count _episode > 0 && { !([_u, _episode] call bcombat_fnc_position_intact) || { !alive _t }
+			|| { [_u, _t] call bcombat_fnc_is_target_ignored } }) exitWith { false };
 		_claim params ["_anc", "_pMove"];
 		if (_res in ["order", "remote", "dead", "not eligible", "cannot reposition", "cover ended", "vehicle"]) exitWith { false };
 		if !([_u] call bcombat_fnc_is_ai_unit && { [_u, _p] call bcombat_fnc_can_move_to_cover }) exitWith { false };
 		private _d = _u distance _p;
 		private _arr = if (_tASL isNotEqualTo []) then {
-			_d <= 1.0 || { _d <= 2.2 && { ([_u, _tASL, _t] call bcombat_fnc_unit_in_cover) select 0 } }
+			_d <= 1.0 || { count _episode == 0 && { _d <= 2.2 } && { ([_u, _tASL, _t] call bcombat_fnc_unit_in_cover) select 0 } }
 		} else {
 			_d <= 2.0
 		};
@@ -2254,7 +2279,7 @@ bcombat_fnc_task_move_to_cover = {
 					&& { [_parent] call bcombat_fnc_cover_moving }
 			}) exitWith { ["", "leader moving to cover"] };
 		_hopHandoff set [0, ""];
-		private _onEnd = [_hopOnEnd, [_pos, _threatASL, _threat, _claim, _hopHandoff]];
+		private _onEnd = [_hopOnEnd, [_pos, _threatASL, _threat, _claim, _hopHandoff, _episode]];
 		private _onStart = if (_ownMoveDest isEqualTo []) then {
 			[bcombat_fnc_cover_launch, [_unit, _taskHandle, _args, _claim, _plan get "stance"]]
 		} else { [] };
@@ -2269,7 +2294,7 @@ bcombat_fnc_task_move_to_cover = {
 		if ((_hop get "result") != "") exitWith { [_hop get "result", ""] };
 		waitUntil {
 			sleep 0.05;
-			(_hop get "result") != "" || { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
+			(_hop get "result") != "" || { !(call _carryOn) } || { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
 		};
 		if ((_hop get "result") == "") then { [_unit, "cannot reposition"] call bcombat_fnc_hop_stop; };
 		[_hop get "result", ""]
@@ -2339,7 +2364,7 @@ bcombat_fnc_task_move_to_cover = {
 	private _travelUntil = -1;
 	// A hop may stop short of the spot yet in its cover; one that did not start leaves the soldier where he was.
 	private _reached = _hopResult != "" && { (_hopHandoff select 0) == "stop" || { call _isArrived } };
-	private _canFinish = _hopResult == "" || { [_unit] call bcombat_fnc_is_ai_unit && { [_unit, _pos] call bcombat_fnc_can_move_to_cover } };
+	private _canFinish = call _carryOn && { _hopResult == "" || { [_unit] call bcombat_fnc_is_ai_unit && { [_unit, _pos] call bcombat_fnc_can_move_to_cover } } };
 	private _snapOrder = false;
 	private _attackTook = false;
 	private _reasserts = 0;
@@ -2365,6 +2390,7 @@ bcombat_fnc_task_move_to_cover = {
 	};
 	if (!_reached && { _canFinish }) then {
 		_travelUntil = time + ([10, 20 + random 10] select ((_cover select 2) == 1));
+		if (_transfer) then { _travelUntil = (time + 6) min ((_episode get "limits") select 1); };
 		private _moveObserved = false;
 		if (_hopResult != "") then {
 			_travelStarted = currentCommand _unit != "STOP";
@@ -2423,7 +2449,7 @@ bcombat_fnc_task_move_to_cover = {
 					_progPos = getPosASL _unit;
 					_progT = time;
 				};
-				private _done = !([_unit] call bcombat_fnc_is_ai_unit)
+				private _done = !([_unit] call bcombat_fnc_is_ai_unit) || { !(call _carryOn) }
 					|| { _contact && { !([_unit, _threat, _pos, _anchor] call bcombat_fnc_contact_keep) } }
 					|| { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
 					|| { !([_unit, _pos, !_contact] call bcombat_fnc_owner_move_intact) }
@@ -2575,7 +2601,7 @@ bcombat_fnc_task_move_to_cover = {
 			} else {
 				[_unit, _pos, !_contact] call bcombat_fnc_owner_move_intact
 			};
-			_canFinish = [_unit] call bcombat_fnc_is_ai_unit && { [_unit, _pos] call bcombat_fnc_can_move_to_cover }
+			_canFinish = call _carryOn && { [_unit] call bcombat_fnc_is_ai_unit } && { [_unit, _pos] call bcombat_fnc_can_move_to_cover }
 				&& { !_contact || { [_unit, _threat, _pos, _anchor] call bcombat_fnc_contact_keep } };
 			_reached = (_hopHandoff select 0) == "stop" || { call _isArrived };
 			if (!_contact && { !_ownsMove } && { _reached } && { ((expectedDestination _unit) param [1, ""]) == "FORMATION PLANNED" }) then {
@@ -2602,6 +2628,13 @@ bcombat_fnc_task_move_to_cover = {
 	if (_contact && { _canFinish } && { _reached }) then {
 		([_unit, _threat] call bcombat_fnc_perceived_contact) params ["_valid", "", "_point"];
 		_canFinish = _valid && { ([getPosASL _unit, [stance _unit] call bcombat_fnc_cover_body_height, _point, _unit, _threat] call bcombat_fnc_close_cover_probe) select 0 };
+	};
+	if (_transfer && { _canFinish } && { _reached }) then {
+		// The planner may have stopped at a different spot. No credit
+		// for the intended opening. Check the landing and the new fix.
+		([_unit, _threat] call bcombat_fnc_perceived_contact) params ["_valid", "", "_point"];
+		_canFinish = _valid && { _unit inArea (_episode get "area") }
+			&& { ([getPosASL _unit, 0.60, _point, _unit, _threat] call bcombat_fnc_close_cover_probe) select 0 };
 	};
 	private _arrived = _ownsMove && { _canFinish } && { _reached };
 	private _shouldHold = _arrived && { !isNull _anchor || { _priorMove isNotEqualTo [] } };
@@ -2637,6 +2670,7 @@ bcombat_fnc_task_move_to_cover = {
 	if (!_arrived) then {
 		private _why = switch (true) do {
 			case (!_ownsMove): { "order replaced" };
+			case (!_canFinish && { _transfer }): { "opening or duty lost" };
 			case (!_canFinish && { _contact }): { "contact or slot lost" };
 			case (!_canFinish): { call _whyNot };
 			case (_dragged): { "dragged off by the attack" };
