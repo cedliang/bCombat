@@ -1913,7 +1913,7 @@ bcombat_fnc_cover_retry_check = {
 // Keep the bounded moveTo fallback then, and for player Engage.
 bcombat_fnc_cover_travel = {
 	if (canSuspend) exitWith { [bcombat_fnc_cover_travel, _this] call CBA_fnc_directCall };
-	params ["_unit", "_pos", ["_stance", "Up"], ["_observation", []], ["_fresh", false]];
+	params ["_unit", "_pos", ["_stance", "Up"], ["_observation", []], ["_fresh", false], ["_deadline", -1]];
 
 	private _trigger = [_unit, "trigger", ""] call bcombat_fnc_cover_field;
 	private _attack = _trigger != "contact" && { [_unit] call bcombat_fnc_in_engine_attack };
@@ -1950,6 +1950,8 @@ bcombat_fnc_cover_travel = {
 		[_unit] call bcombat_fnc_cover_blacklist_release;
 		"yield"
 	};
+	// Both native commands can invoke synchronous observers on issue.
+	if (_deadline >= 0) then { _unit setVariable ["bcombat_move_to_cover_checktime", _deadline]; };
 	if (_attack) exitWith {
 		_unit setVariable ["bcombat_search_move", nil];
 		_observation set [0, (expectedDestination _unit) param [0, []]];
@@ -2322,12 +2324,10 @@ bcombat_fnc_task_move_to_cover = {
 		isNil {
 			if !([_unit, _taskHandle, _args, _claim] call bcombat_fnc_cover_launch) exitWith {};
 			_travelStarted = currentCommand _unit != "STOP";
-			private _via = [_unit, _pos, "Up", _planBefore, _claim select 3] call bcombat_fnc_cover_travel;
+			private _via = [_unit, _pos, "Up", _planBefore, _claim select 3, _claim select 4] call bcombat_fnc_cover_travel;
 			if (_via == "yield") exitWith {
 				[_unit, _taskHandle, true, false] call bcombat_fnc_task_self_clear;
 			};
-			private _deadline = _claim select 4;
-			if (_deadline >= 0) then { _unit setVariable ["bcombat_move_to_cover_checktime", _deadline]; };
 			if (!_contact && { (_claim select 2) < 0 } && { getForcedSpeed _unit == (_claim select 2) }) then { _unit forceSpeed 20; };
 		};
 	};
