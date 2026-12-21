@@ -344,11 +344,13 @@ private _gridPos = {
 		_st set ["preAttack", [0, 1] select (currentCommand _actor in _atkCmds)];
 		_st set ["startPos", getPosATL _actor];
 		_st set ["lastTrace", -10];
-		_actor setVariable ["ATA_ctx", [_enemy, _walls, _st]];
+		// FiredMan runs later, outside the scenario loop's local scope.
+		private _minScreen = [2, 1] select (_name in ["hold_contact_loss", "hold_low_productive"]);
+		_actor setVariable ["ATA_ctx", [_enemy, _walls, _st, _minScreen]];
 		_actor addEventHandler ["FiredMan", {
 			params ["_a", "_wep", "", "", "", "", "_proj"];
 			if (_wep != primaryWeapon _a) exitWith {};
-			(_a getVariable "ATA_ctx") params ["_e", "_ws", "_s"];
+			(_a getVariable "ATA_ctx") params ["_e", "_ws", "_s", "_minScreen"];
 			_s set ["shots", (_s getOrDefault ["shots", 0]) + 1];
 			private _tRel = time - (_s getOrDefault ["t0", time]);
 			if (_tRel < 12) then { _s set ["preShots", (_s getOrDefault ["preShots", 0]) + 1]; };
@@ -359,7 +361,7 @@ private _gridPos = {
 				private _hit = (lineIntersectsSurfaces [_from, _to, _a, _e, true, 1, "FIRE", "GEOM"]) param [0, []];
 				(_ws findIf { _x in _hit }) >= 0
 			} count ["pelvis", "spine2", "spine3"];
-			if (_sc >= 2 || { _name in ["hold_contact_loss", "hold_low_productive"] && { _sc >= 1 } }) then { _s set ["screenShots", (_s getOrDefault ["screenShots", 0]) + 1]; };
+			if (_sc >= _minScreen) then { _s set ["screenShots", (_s getOrDefault ["screenShots", 0]) + 1]; };
 			_proj setVariable ["ATA_shot", [_a, _sc, _tRel]];
 		}];
 		_enemy addEventHandler ["HitPart", {
