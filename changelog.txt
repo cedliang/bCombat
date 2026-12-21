@@ -1,6 +1,8 @@
 Unreleased
 ----------
 
+* Codex playtest only. An AI-led soldier can interrupt native ATTACK for a committed reactive cover move, or briefly slow down at a useful screened position. A new attack can take time to start after the trip. Player-led squads retain their existing behaviour.
+
 * On this experimental branch, an AI-led soldier at the ordinary cover time limit can keep a screened position for up to ten more seconds to recover from suppression or use a personal view. This may delay the squad or cost return fire.
 
 * A soldier who starts returning fire while already stopped in cover can take a new Move sooner. Following the order can cost some return fire, especially on withdrawal. Overwatch and voluntary looks from cover keep their current rules.

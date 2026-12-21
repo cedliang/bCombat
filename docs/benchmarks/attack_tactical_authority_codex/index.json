@@ -1,0 +1,54 @@
+{
+  "baseline": "ceb886e",
+  "failed_reason": null,
+  "purpose": "Compare scoped and broad interruption with retained ATTACK and the same-build control",
+  "reference": "docs/plans/attack_tactical_authority_codex.md",
+  "runs": [
+    {
+      "baseline_side": "base",
+      "candidate": "a5a92aa",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-8ad8e1cd4780",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "5d691d3a146c77db340ea0ed5d133893c59bef549eb4be0e6f73b274d83ee1c5",
+        "plan.json": "024f0ec6db9d56479dfa2c524d81de9b32c09b1ccbc4e5af21c189a2d42247a9",
+        "report.md": "7f691d99decd5bdd4c969491abdbce7252cc224f5bdf8f58baefe9212e1e0823",
+        "rows.csv": "5882587a72d9947bcac4a54cad1a43b92c22f924790ce6c16847f0f12b9cce4f"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "2491600",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-cbc4c8de87b4",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "5f9342bbabb8591cbdf3b7152284768925f5b8b918905f46cd8872a57525d91d",
+        "plan.json": "024f0ec6db9d56479dfa2c524d81de9b32c09b1ccbc4e5af21c189a2d42247a9",
+        "report.md": "b31d07401e303cba440a286b120dd0589bf76d55ab9a11b3274223149809f6bd",
+        "rows.csv": "517ee9bea1ba7130745a79473cd4c4988d61335affeb73d4eb2234ed68f4b144"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "ceb886e",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-22eb86db9220",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "34a34a286bb53486469ca6c4dc1f48e5de9fa9b54b76acd99340060243b23b4e",
+        "plan.json": "885caf3d691a307c59c9853f36441f2e4c2b095d9f92d58e3728a88faf0bcf47",
+        "report.md": "72c8f95d21459a85b52e14a969e203e2c2ce97327c8de4b0b37fd6a8ae4df015",
+        "rows.csv": "57254bf64bb8dd8c815bf4cdc20a107b3b5d84f2ebe00cc692f6819c5897662e"
+      }
+    }
+  ],
+  "version": 1
+}

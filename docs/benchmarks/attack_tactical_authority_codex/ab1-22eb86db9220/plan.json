@@ -1,0 +1,42 @@
+[
+  {
+    "bench_cover_reassessment/member_damage": 1,
+    "bench_cover_reassessment/member_recovery": 1
+  },
+  {
+    "bench_cover_reassessment/member_damage": 2,
+    "bench_cover_reassessment/member_recovery": 2
+  },
+  {
+    "bench_advance/advance_normal_damage": 1,
+    "bench_attack/attack_red_heavy": 2
+  },
+  {
+    "bench_advance/advance_full": 1,
+    "bench_advance/advance_normal_damage": 2
+  },
+  {
+    "bench_advance/advance_full": 2,
+    "bench_attack/attack_red": 1
+  },
+  {
+    "bench_cover_hold/squad_leader_moves": 1,
+    "bench_hold_posture/hold_lanes": 1,
+    "bench_attack/attack_red": 2
+  },
+  {
+    "bench_cover_hold/squad_leader_moves": 2,
+    "bench_hold_posture/hold_lanes": 2,
+    "bench_attack/attack_red_damage": 1
+  },
+  {
+    "bench_fighting_from_cover/hold_geometry": 1,
+    "bench_attack/attack_red_damage": 2,
+    "bench_attack_codex/attack_openings_codex": 1
+  },
+  {
+    "bench_fighting_from_cover/hold_geometry": 2,
+    "bench_attack/attack_red_heavy": 1,
+    "bench_attack_codex/attack_openings_codex": 2
+  }
+]
