@@ -55,7 +55,7 @@ for arm in dict.fromkeys(r['arm'] for r in tables['missions']):
         if not rows: continue
         print(event, 'to 130s',times(rows,'back'),times(rows,'shot'),'release',times(rows,'release'))
         print('within 30s',*[sum(bool(r[key]) and float(r[key])<=30 for r in rows) for key in ('back','shot')])
-    print(total(select('service'),'held','heldJoint','heldFire','heldPeek','heldOpenStill','paused','pausedScreen','pausedSeeing','pausedUnderAttack','endSlow','endBlue'))
+    print(total(select('service'),'held','heldJoint','heldFire','heldPeek','heldOpenStill','paused','pausedScreen','pausedSeeing','pausedUnderAttack','endSlow','endBlue','unclaimedStop'))
     a=select('trips')
     b=[r for r in a if r['attacked']=='True']
     c=[r for r in b if r['via']!='direct hop']
@@ -68,15 +68,17 @@ for arm in dict.fromkeys(r['arm'] for r in tables['missions']):
         print('close then protected',times(rows,'close'),times(rows,'protected'))
     for cond in ['REDroute','REDfree','YELLOWroute','all']:
         rows=[r for r in select('missions') if (r['color']+r['duty']==cond or cond=='all')]
+        if not rows: continue
         print(cond,total(rows,*'choices coverWins requested admit claims arrivals censored holds overlaps displaced shots hits protectedHits incoming deaths enemyDeaths contributors attack observing opposed joint still suppressed north privatePlan privateGain private leaderGain leader endStop'.split()))
 if (folder / 'timing.csv').is_file():
-    for kind in ['hold','geometry','planner']:
-        rows=[r for r in load('timing') if r['kind']==kind]
-        print(kind,total(rows,'calls','ms'), 'maximum',max(float(r['maximum']) for r in rows))
+    for version in sorted({r['arm'] for r in load('timing')}):
+      for kind in ['hold','geometry','planner']:
+        rows=[r for r in load('timing') if r['kind']==kind and r['arm']==version]
+        print(version,kind,total(rows,'calls','ms'), 'maximum',max(float(r['maximum']) for r in rows))
 if (folder/'withdrawal.csv').is_file():
-    for arm in ['loss-parent','loss-final']:
+    for arm in dict.fromkeys(r['build'] for r in load('withdrawal')):
         allrows=[r for r in load('withdrawal') if r['build']==arm]
-        for rows in [allrows,[r for r in allrows if r['pre']=='ATTACK'],[r for r in allrows if r['near']=='True'],[r for r in allrows if r['near']=='False']]:
-            print(arm,len(rows),'pre,arrived,visit,hidden',sum(r['pre']=='ATTACK' for r in rows),*[true(rows,k) for k in ('arrived','visit','hidden')],
+        for label,rows in [('all',allrows), ('8m',[r for r in allrows if r['metres']=='8']),('18m',[r for r in allrows if r['metres']=='18']),('keep',[r for r in allrows if r['near']=='True']),('remove',[r for r in allrows if r['near']=='False'])]:
+            print(arm,label,len(rows),'interrupted',true(rows,'interrupted'),'pre,arrived,visit,hidden',sum(r['pre']=='ATTACK' for r in rows),*[true(rows,k) for k in ('arrived','visit','hidden')],
                   'sight',times(rows,'sight'),'after opening',times(rows,'openSight'),'attack',times(rows,'onAttack'),
                   'moved >3',sum(float(r['wander'])>3 for r in rows),total(rows,'seenShots','blind','openShots'))

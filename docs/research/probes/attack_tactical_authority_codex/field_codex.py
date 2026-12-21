@@ -19,6 +19,13 @@ def details(tables, m, seq):
     for i in range(12):
         track = [r for r in seq if r.st is not None and r.i == i]
         polls = [r for r in track if r.kind == 'poll']
+        live = [a for a in polls if a.st.alive]
+        tables['motion'].append(dict(**meta,actor=i,animation=polls[0].st.animation,
+            static=all(a.st.animation==polls[0].st.animation for a in live),
+            farthest=max(xy(polls[0].st.pos,a.st.pos) for a in live),aliveTo=live[-1].t,
+            pauses=sum(a.kind=='owner' and a.data[:2]==['attack','paused'] for a in track),
+            interrupted=sum(a.kind=='owner' and a.data[:2]==['attack','interrupted'] for a in track),
+            endStop=polls[-1].st.cmd=='STOP',endOwned=polls[-1].st.stop))
         stats = defaultdict(float)
         for a, b in pairwise(polls):
             if not a.st.alive or a.t >= 80:
@@ -39,7 +46,7 @@ def details(tables, m, seq):
         for name,v in stats.items():
             mechanics[name] = mechanics.get(name,0)+v
         if polls[-1].st.alive:
-            for key,v in [('endSlow',polls[-1].st.force==0.01),('endBlue',polls[-1].st.mode=='BLUE')]:
+            for key,v in [('endSlow',polls[-1].st.force==0.01),('endBlue',polls[-1].st.mode=='BLUE'),('unclaimedStop',polls[-1].st.cmd=='STOP' and not polls[-1].st.stop)]:
                 mechanics[key] = mechanics.get(key,0)+int(v)
         for index,r in enumerate(track):
             if r.t >= 80:
@@ -91,6 +98,7 @@ def withdrawal(rows, m, seq, arm):
         claims = [r for r in track if r.kind=='claim']
         lo = lane.data[0]
         rows.append(dict(build=arm,run=m['run'],slot=lo,actor=i,near=lo<4,metres=18 if lo%2==0 else 8,
+                         interrupted=any(r.kind=='owner' and r.data[:2]==['attack','interrupted'] for r in track),
                          pre=claims[0].st.cmd if claims else 'no claim',
                          launched=bool(claims),arrived=any(phase(r) in ['arrived','holding'] for r in track),
                          visit=any(xy(r.st.pos,lane.data[2])<=2 and r.t<leave.t for r in track),
