@@ -140,8 +140,8 @@ bcombat_fnc_try_chase_target = {
 	[_unit, _pos, _enemy, [_unit] call bcombat_fnc_order_snapshot, _sight select 2] call bcombat_fnc_move_team;
 };
 
-// Let a follower keep pace while the leader is moving. Check and issue
-// together so an intervening personal order cannot be overwritten.
+// A follower can still have a useful leg when the leader pauses.
+// No saved destination or follow-up command survives this check.
 bcombat_fnc_try_refresh_formation = {
 	if (canSuspend) exitWith { [bcombat_fnc_try_refresh_formation, _this] call CBA_fnc_directCall };
 	params ["_unit"];

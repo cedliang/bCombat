@@ -1,6 +1,8 @@
 Unreleased
 ----------
 
+* In the movement playtest build, a free AI-led follower can renew its formation order through a brief leader pause on an active MOVE route. More soldiers can advance together, but some strides can break briefly. A recent shot or usable assigned firing lane takes priority.
+
 * AI-led soldiers can briefly interrupt an attack to reach cover. They can also pause at a screened firing position or shelter under fire while keeping the attack active. A detour can delay pursuit. Player-led groups keep their existing engagement rules.
 
 * An AI-led soldier at the ordinary cover time limit can keep a screened position for up to ten more seconds to recover from suppression or use a personal view. This may delay the squad or cost return fire.

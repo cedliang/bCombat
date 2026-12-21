@@ -366,7 +366,22 @@ bcombat_fnc_can_extend_cover = {
 		&& { ["COVER","AUTOCOMBAT","SUPPRESSION","FIREWEAPON","TARGET","AUTOTARGET"] findIf { !(_unit checkAIFeature _x) } < 0 }
 };
 
-// Only renew an existing native formation plan. A personal MOVE can have
+// A target assignment can outlast the opening. Keep a shooter on the
+// sector until both recent personal sight and the perceived lane are gone.
+bcombat_fnc_formation_engaged = {
+	params ["_unit"];
+	if (!isNull getAttackTarget _unit || { time - (_unit getVariable ["bcombat_fire_time", -1e6]) <= 3 }
+		|| { !([_unit, bcombat_owner_prio_background, "fire"] call bcombat_fnc_owner_may_act) }) exitWith { true };
+	private _target = assignedTarget _unit;
+	if (isNull _target) exitWith { false };
+	private _raw = _unit targetKnowledge _target;
+	if ((_raw param [2, -1]) > 0 && { time - (_raw select 2) <= 3 }) exitWith { true };
+	private _knowledge = [_raw, time] call bcombat_fnc_knowledge_from_raw;
+	([_unit, _knowledge] call bcombat_fnc_anchor_from_knowledge) params ["_known", "_point"];
+	!_known || { ([_unit, "VIEW", _target] checkVisibility [eyePos _unit, _point]) > bcombat_visibility_threshold }
+};
+
+// Renew only an existing native formation plan. A personal MOVE can have
 // the same command and endpoint, and a waypoint edit can precede replanning.
 bcombat_fnc_can_refresh_formation = {
 	params [["_unit", objNull, [objNull]]];
@@ -374,14 +389,12 @@ bcombat_fnc_can_refresh_formation = {
 	if (isNull _unit || { currentCommand _unit != "MOVE" }) exitWith { false };
 	private _leader = leader _unit;
 	if (_unit == _leader || { isNull _leader } || { !local group _unit }
-		|| { vectorMagnitude velocity _leader <= 1 }
 		|| { formLeader _unit != _leader } || { formationLeader _unit != _leader }
-		|| { !isNull assignedTarget _unit } || { !isNull getAttackTarget _unit }
+		|| { currentCommand _leader != "MOVE" }
 		|| { (_unit getVariable ["bcombat_suppression_level", 0]) > 25 }) exitWith { false };
 
-	private _slot = expectedDestination _unit;
-	if ((_slot param [1, ""]) != "FORMATION PLANNED" || { _unit distance2D (_slot select 0) <= 20 }) exitWith { false };
-	if (currentCommand _leader != "MOVE") exitWith { false };
+	(expectedDestination _unit) params [["_slot", []], ["_mode", ""]];
+	if (_mode != "FORMATION PLANNED" || { count _slot < 2 } || { _unit distance2D _slot <= 8 }) exitWith { false };
 	if (([_unit, _leader] findIf {
 		behaviour _x != "COMBAT" || { getForcedSpeed _x >= 0 } || { !(_x checkAIFeature "AUTOCOMBAT") }
 			|| { !([_x] call bcombat_fnc_is_ai_unit) } || { !([_x] call bcombat_fnc_can_reposition) }
@@ -391,7 +404,14 @@ bcombat_fnc_can_refresh_formation = {
 	private _plan = expectedDestination _leader;
 	if ((_plan param [1, ""]) != "LEADER PLANNED") exitWith { false };
 	(group _unit call bcombat_fnc_group_get_waypoint) params ["_goal", "_radius", "_kind"];
-	_kind == "MOVE" && { _goal distance2D (_plan select 0) < 3 } && { _leader distance2D _goal > (40 max _radius) }
+	if (_kind != "MOVE" || { _goal distance2D (_plan select 0) >= 3 }
+		|| { _leader distance2D _goal <= (40 max _radius) }) exitWith { false };
+
+	// Keep the moving leader's long leg through a bend. During a pause
+	// or on a shorter leg require actual room ahead along this live route.
+	private _long = vectorMagnitude velocity _leader > 1 && { _unit distance2D _slot > 20 };
+	(_long || { (_unit distance2D _goal) - (_slot distance2D _goal) > 5 })
+		&& { !([_unit] call bcombat_fnc_formation_engaged) }
 };
 
 bcombat_fnc_is_on_foot = {
