@@ -1,0 +1,39 @@
+{
+  "baseline": "ceb886e",
+  "failed_reason": null,
+  "purpose": "Check participation and shot screening at a low barrier with a captured event threshold",
+  "reference": "docs/plans/attack_tactical_authority_synthesis.md",
+  "runs": [
+    {
+      "baseline_side": "base",
+      "candidate": "ed376d9",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-6cbc6f252b6c",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "f3334dada7af65d8724e90163e2da09d543b6cd72aa8ad663dbff68fdb202357",
+        "plan.json": "ef1b2fa667b901fa59699abcd70294336175d757bff66a406a8993b84f03a4ee",
+        "report.md": "251dffd580f9a389acc873ae8a178fe310e3e9b58080c619a5bf7ca1d8e91945",
+        "rows.csv": "67b9028e80a0c2d4c52dd97814dc9265c65c9e856b68007505a4c29d24dc6e24"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "ceb886e",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-34fc137f2043",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "fda7c93d3a39e3bae1ca1386055979bfe5c09ebccd14b0cf6f396fa347cf341f",
+        "plan.json": "ef1b2fa667b901fa59699abcd70294336175d757bff66a406a8993b84f03a4ee",
+        "report.md": "c8e8f19d1cee8bf486af0c644e75f6393456dda1b18faa058f83d7219592cfce",
+        "rows.csv": "881583b2d2dba3ac801077841020834ddee6a1fb7fe56ebcceaa8dc7bb076110"
+      }
+    }
+  ],
+  "version": 1
+}

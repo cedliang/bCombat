@@ -1,0 +1,98 @@
+{
+  "files": {
+    "plan.json": "0462f301e37811894b5131b03ff55accb67d8a42f3de53d49df88c97a2a042c9",
+    "report.md": "3441b1b484f5120b035892ff2735d3b4a6f098b9ad93c428de824541db838eab",
+    "rows.csv": "b3c582d0f4e7f9039f76f906b1eb35284b460978c81fc1f8ec945cf56860c9a9"
+  },
+  "metadata": {
+    "builds": {
+      "base": {
+        "mod_sha256": "cb8c138fd9da0aa2c1a78d697becd67a72d117075dfbfe3ae2e7eefb7d135b32",
+        "mode": "cached",
+        "pbo_sha256": "c38e7775d3061c6343d8e1bde65847d5537fff6368a6f9ec3cad7e6e5d0c11b2",
+        "revision": "bfc8925549afc45dcf47fe78cf2be40b8fa2f892"
+      },
+      "head": {
+        "mod_sha256": "cb8c138fd9da0aa2c1a78d697becd67a72d117075dfbfe3ae2e7eefb7d135b32",
+        "mode": "cached",
+        "pbo_sha256": "c38e7775d3061c6343d8e1bde65847d5537fff6368a6f9ec3cad7e6e5d0c11b2",
+        "revision": "bfc8925549afc45dcf47fe78cf2be40b8fa2f892"
+      }
+    },
+    "checkout": {
+      "dirty": false,
+      "revision": "c28eea07e95df94694cfad535d9cf1adf9bd6910"
+    },
+    "environment": {
+      "arma": [
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089"
+      ],
+      "cba": [
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124"
+      ],
+      "hemtt": "1.22.0",
+      "python": "3.14.10"
+    },
+    "mission_sha256": "781e4b22653213f5e39c36a491b616ccc40d25a7aa0044466c78671e1ca49a4d",
+    "options": {
+      "jobs": 6,
+      "no_build": false,
+      "repeat": 3,
+      "timeout": null,
+      "workers": 6
+    },
+    "scenarios": {
+      "bench_fire_pause_ownership/attack_after": {
+        "seconds": 16,
+        "trials": 3
+      },
+      "bench_fire_pause_ownership/attack_before": {
+        "seconds": 16,
+        "trials": 3
+      },
+      "bench_fire_pause_ownership/forward": {
+        "seconds": 16,
+        "trials": 3
+      },
+      "bench_fire_pause_ownership/mission_zero": {
+        "seconds": 16,
+        "trials": 3
+      },
+      "bench_fire_pause_ownership/retarget": {
+        "seconds": 16,
+        "trials": 3
+      },
+      "bench_fire_pause_ownership/steady": {
+        "seconds": 16,
+        "trials": 3
+      },
+      "bench_fire_pause_ownership/support_withdraw": {
+        "seconds": 16,
+        "trials": 3
+      },
+      "bench_fire_pause_ownership/withdraw": {
+        "seconds": 16,
+        "trials": 3
+      }
+    },
+    "server_cfg_sha256": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+    "table_sum": "neumaier-v1",
+    "worker_pbos": [
+      "5350c2d4646eb38315bfe8fd33ddcf0137c8a0125db9d04fccaac442b1f0fe70",
+      "5350c2d4646eb38315bfe8fd33ddcf0137c8a0125db9d04fccaac442b1f0fe70",
+      "5350c2d4646eb38315bfe8fd33ddcf0137c8a0125db9d04fccaac442b1f0fe70"
+    ]
+  },
+  "run_id": "ab1-bc5484baec1a",
+  "version": 1
+}

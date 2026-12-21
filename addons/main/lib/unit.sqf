@@ -169,6 +169,7 @@ bcombat_fnc_on_unit_local = {
 	};
 
 	// Gained locality
+	[_unit, "bcombat_cover_pause"] call bcombat_fnc_restore_ai_state;
 	[_unit] call bcombat_fnc_reset_sight;
 	[_unit, "bcombat_stop_ai_state"] call bcombat_fnc_restore_ai_state;
 	[_unit, "bcombat_task_ai_state"] call bcombat_fnc_restore_ai_state;

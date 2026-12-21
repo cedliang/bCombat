@@ -1,0 +1,39 @@
+{
+  "baseline": "b1d5b96",
+  "failed_reason": null,
+  "purpose": "Assess recovery, screened participation and subsequent travel at ordinary cover expiry",
+  "reference": "docs/plans/cover_reassessment.md",
+  "runs": [
+    {
+      "baseline_side": "base",
+      "candidate": "a681ac6",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-df73d2986c10",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "38649bac1b6d6709af6359117e5b5fcdede4b179af376577054d1d4c6ab74d48",
+        "plan.json": "02f2701e42c94258827a8e92df4da8ccd3743e4b29071dfe0f9938303827711f",
+        "report.md": "0be76347d94d9618a84eda07ad54e67578fa371bfa68eeb047c003493637032e",
+        "rows.csv": "c58b01652785a5eed37eb09d0ee49981f95e73559c2e37eeae7e01657f1dbe9c"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "b1d5b96",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-c0b9116ab736",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "d4a77f2b3b32be6e7a593a36d07877e9c853bd4f2f1414544651e136ac9fcbc3",
+        "plan.json": "75641ea7d5cc76a4a76ed22b6009871ab125f2888a8e73ae71a898426ff66882",
+        "report.md": "c53b6830196b56829f02fad986471dfab88dbf352f1c0a3b599b224c4052a16e",
+        "rows.csv": "83e7dc8bc0625de6648e543ddf4a74175a686761e46b7e90ae3e5e7d2b66398f"
+      }
+    }
+  ],
+  "version": 1
+}

@@ -49,6 +49,25 @@ bcombat_fnc_opening_choice = {
 	[([_options] call bcombat_fnc_utility_best) select 0, _options]
 };
 
+// Marginal value of keeping this screen for the next opportunity.
+// Resume gets the formation movement credit plus lost ground since arrival.
+// Use the same recovery and engagement values as a voluntary opening.
+// Recovery and firing can coexist. Never count the same time twice.
+bcombat_fnc_cover_expiry_choice = {
+	params ["_level", "_bold", "_gap", "_recover", "_opening", ["_attackQuiet", 0]];
+	private _progress = bcombat_cover_drive_move * (bcombat_cover_press_drive + bcombat_cover_press_bold * _bold);
+	private _options = [["resume", _progress + ((_gap max 0) min 10)]];
+	if (_opening) then { _options pushBack ["screened opening", bcombat_cover_fight_engage_bonus]; };
+	if (_recover) then {
+		// Holding back native pursuit costs more once incoming rounds stop.
+		// Ordinary expiry uses the full recovery value as before.
+		private _span = 4 + 4 * ([_level, 25, 80] call bcombat_fnc_utility_ramp);
+		private _weight = (1 - (((_attackQuiet - 2) max 0) / _span)) max 0;
+		_options pushBack ["screened recovery", _level * (0.4 - 0.2 * _bold) * _weight];
+	};
+	[([_options] call bcombat_fnc_utility_best) select 0, _options]
+};
+
 // Compare only after the ordinary destination has passed its final bounds.
 // Equal value favours continuing. A missing observation must never defeat a legal
 // move, even a low-scoring one. No reactive Stay or extra engagement bonus.

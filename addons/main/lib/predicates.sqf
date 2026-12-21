@@ -290,6 +290,82 @@ bcombat_fnc_cover_waypoint_alignment = {
 	[_planned select [0, 2], _matches]
 };
 
+// A Zeus-controlled reference can still be an AI-led group's leader or
+// a member's movement anchor. This veto is only for discretionary time.
+bcombat_fnc_cover_duty_ai = {
+	params ["_unit"];
+	!isPlayer _unit && { isNull (remoteControlled _unit) }
+		&& { isNull (_unit getVariable ["BIS_fnc_moduleRemoteControl_owner", objNull]) }
+};
+
+// A discretionary delay needs more evidence than the fallback used to clear STOP.
+// Take the snapshot before borrowing movement. Never infer a duty from STOP itself.
+bcombat_fnc_cover_duty = {
+	params ["_unit", "_shared"];
+	private _group = group _unit;
+	if (!local _group || { !([leader _unit] call bcombat_fnc_cover_duty_ai) }
+		|| { !isNil { _unit getVariable "bcombat_search_move" } }
+		|| { [_unit] call bcombat_fnc_owner_has_peek }) exitWith { [] };
+	private _wp = _group call bcombat_fnc_group_get_waypoint;
+	if ((_wp select 2) != "MOVE" && { _shared || { !(_wp select 3) } }) exitWith { [] };
+	private _anchor = objNull;
+	if (!_shared) then {
+		if ([_unit] call bcombat_fnc_in_formation && { formationLeader _unit == formLeader _unit }) then {
+			_anchor = formationLeader _unit;
+		};
+	};
+	if (!_shared && { isNull _anchor || { !([_anchor] call bcombat_fnc_cover_duty_ai) } }) exitWith { [] };
+	[_group, leader _unit, _anchor, _shared, currentWaypoint _group, count waypoints _group, _wp]
+};
+
+bcombat_fnc_cover_duty_intact = {
+	params ["_unit", "_duty"];
+	_duty params ["_group", "_leader", "_anchor", "_shared", "_index", "_count", "_wp"];
+	local _group && { group _unit == _group } && { leader _unit == _leader }
+		&& { alive _leader && { local _leader } && { [_leader] call bcombat_fnc_cover_duty_ai } }
+		&& { _shared || { alive _anchor && { local _anchor } && { group _anchor == _group }
+			&& { _anchor == _leader || { [_anchor] call bcombat_fnc_cover_duty_ai } } } }
+		&& { currentWaypoint _group == _index && { count waypoints _group == _count } }
+		&& { (_group call bcombat_fnc_group_get_waypoint) isEqualTo _wp }
+};
+
+// This permission belongs to an established body position only. A STOP
+// retained for cleanup, a new order or a competing speed owner vetoes it.
+bcombat_fnc_can_pause_attack = {
+	params ["_unit", "_duty"];
+	_duty params ["_group", "_leader", "_index", "_count", "_wp"];
+	[_unit] call bcombat_fnc_is_ai_unit && { [_unit] call bcombat_fnc_cover_owns_stop }
+		&& { [_unit] call bcombat_fnc_cover_at_hold }
+		&& { local _group && { group _unit == _group && { leader _unit == _leader } } }
+		&& { alive _leader && { local _leader } && { [_leader] call bcombat_fnc_cover_duty_ai } }
+		&& { _unit == _leader || { bcombat_cover_mode == 1 } }
+		&& { !([_unit] call bcombat_fnc_is_player_led) && { [_unit] call bcombat_fnc_may_open_fire } }
+		&& { !([_unit] call bcombat_fnc_cover_moving) && { !([_unit] call bcombat_fnc_grenade_evading) } }
+		&& { ([_unit, "retained", ""] call bcombat_fnc_cover_field) == "" }
+		&& { bcombat_allow_cover && { [_unit] call bcombat_fnc_can_reposition } }
+		&& { currentCommand _unit == "STOP" || { [_unit] call bcombat_fnc_in_engine_attack } }
+		&& { !([_unit] call bcombat_fnc_has_task) || { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_fire" } }
+		&& { isNil { _unit getVariable "bcombat_stop_ai_state" } && { (_unit getVariable ["bcombat_lean", []]) isEqualTo [] } }
+		&& { behaviour _unit == "COMBAT" && { [_unit] call bcombat_fnc_is_in_detail_range } }
+		&& { currentWaypoint _group == _index && { count waypoints _group == _count } && { (_group call bcombat_fnc_group_get_waypoint) isEqualTo _wp } }
+		&& { ["COVER","AUTOCOMBAT","SUPPRESSION","FIREWEAPON","TARGET","AUTOTARGET"] findIf { !(_unit checkAIFeature _x) } < 0 }
+};
+
+bcombat_fnc_can_extend_cover = {
+	params ["_unit"];
+	bcombat_allow_cover && { _unit == leader _unit || { bcombat_cover_mode == 1 } }
+		&& { [_unit] call bcombat_fnc_is_ai_unit && { [_unit] call bcombat_fnc_can_reposition } }
+		&& { currentCommand _unit == "STOP" && { [_unit] call bcombat_fnc_cover_owns_stop } }
+		&& { [_unit] call bcombat_fnc_cover_at_hold }
+		&& { !([_unit] call bcombat_fnc_cover_stop_pending) && { !([_unit] call bcombat_fnc_cover_moving) } }
+		&& { !([_unit] call bcombat_fnc_has_task) && { !([_unit] call bcombat_fnc_is_stopped) } }
+		&& { behaviour _unit == "COMBAT" && { getForcedSpeed _unit < 0 && { vectorMagnitude velocity _unit < 0.5 } } }
+		&& { [_unit] call bcombat_fnc_is_in_detail_range && { [_unit] call bcombat_fnc_may_open_fire } }
+		&& { !(_unit getVariable ["bcombat_lof_blocked", false]) && { time >= (_unit getVariable ["bcombat_lof_suppress_until", 0]) } }
+		&& { (_unit getVariable ["bcombat_lean", []]) isEqualTo [] }
+		&& { ["COVER","AUTOCOMBAT","SUPPRESSION","FIREWEAPON","TARGET","AUTOTARGET"] findIf { !(_unit checkAIFeature _x) } < 0 }
+};
+
 // Only renew an existing native formation plan. A personal MOVE can have
 // the same command and endpoint, and a waypoint edit can precede replanning.
 bcombat_fnc_can_refresh_formation = {
@@ -333,6 +409,26 @@ bcombat_fnc_in_engine_attack = {
 	currentCommand _unit in bcombat_engine_attack_commands
 };
 
+// Only an AI-led reactive trip can interrupt engagement. TARGET and
+// AUTOTARGET must have been free when this task borrowed them.
+bcombat_fnc_can_interrupt_attack = {
+	params ["_unit", "_pos"];
+	private _saved = (_unit getVariable ["bcombat_task_ai_state", [[]]]) select 0;
+	private _waypoint = group _unit call bcombat_fnc_group_get_waypoint;
+	private _leader = leader _unit;
+	local group _unit && { [_unit] call bcombat_fnc_is_ai_unit }
+		&& { alive _leader && { local _leader } && { [_leader] call bcombat_fnc_cover_duty_ai } }
+		&& { _unit == _leader || { bcombat_cover_mode == 1 } }
+		&& { !([_unit] call bcombat_fnc_is_player_led) && { [_unit] call bcombat_fnc_may_open_fire } }
+		&& { [_unit, _pos, _waypoint] call bcombat_fnc_can_move_to_cover }
+		&& { _waypoint select 3 || { (_waypoint select 2) in ["MOVE", "SAD", "DESTROY"] } }
+		&& { [_unit] call bcombat_fnc_is_in_detail_range && { !([_unit] call bcombat_fnc_grenade_evading) } }
+		&& { "TARGET" in _saved && { "AUTOTARGET" in _saved } }
+		&& { ["AUTOCOMBAT", "SUPPRESSION", "FIREWEAPON"] findIf { !(_unit checkAIFeature _x) } < 0 }
+		&& { getForcedSpeed _unit < 0 || { getForcedSpeed _unit == 20 && { [_unit] call bcombat_fnc_hop_active }
+			&& { ((_unit getVariable ["bcombat_hop_ai_state", []]) param [2, -1]) == 20 } } }
+};
+
 bcombat_fnc_is_command_busy = {
 	params [["_unit", objNull, [objNull]], ["_includeMove", false, [false]]];
 
@@ -356,9 +452,12 @@ bcombat_fnc_may_raise_in_cover = {
 		&& { !([_unit] call bcombat_fnc_is_player_led) }
 		&& { behaviour _unit == "COMBAT" }
 		&& { currentCommand _unit in ["STOP", "ATTACK"] }
-		&& { (_hold param [3, -1]) >= 0 && { time < (_hold select 4) } }
+		&& { (_hold param [3, -1]) >= 0 && { time < (_hold select 4) || {
+			currentCommand _unit == "STOP" && { [_unit, _hold] call bcombat_fnc_cover_extra_time }
+		} } }
 		&& { (_hold param [8, -1]) < 0 }
 		&& { [_unit] call bcombat_fnc_cover_owns_stop }
+		&& { [_unit] call bcombat_fnc_cover_at_hold }
 		&& { ([_unit, "retained", ""] call bcombat_fnc_cover_field) != "squad stopped" }
 		&& { _walking || { vectorMagnitude velocity _unit < 0.5 } }
 		&& { [_unit] call bcombat_fnc_can_reposition }

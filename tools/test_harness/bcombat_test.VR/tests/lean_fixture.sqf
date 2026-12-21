@@ -28,7 +28,7 @@
 //   transfer (HC run) right lean, then the group moves to the HC: its guard restores
 // Throughout, no lean record clears while its soldier is still in an adjusted pose, and no lane that must not
 // lean ever shows one.
-params ["_hc"];
+params ["_hc", ["_hcLean", false]];
 private _saved = [bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_halt_cover, bcombat_allow_lean];
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
@@ -50,6 +50,8 @@ private _goal = { _this vectorAdd [0, -20, 0] };
 	_x params ["_case", "_rel"];
 	// Five by five sites, 1725 m apart: inside the VR map and far beyond gunshot hearing.
 	private _base = [1060 + 1725 * (_forEachIndex mod 5), 1050 + 1725 * floor (_forEachIndex / 5), 0];
+	// Never reuse the preceding edge walk or the other transfer's firing lane.
+	if (_hc > 0) then { _base = [[1460, 1860] select _hcLean, 1050, 0]; };
 	private _pos = _base vectorAdd [_rel select 0, _rel select 1, 0];
 	private _u = [west, _pos] call BCT_spawnUnit;
 	private _e = [east, _base vectorAdd [0, 75, 0]] call BCT_spawnUnit;
@@ -108,7 +110,45 @@ isNil {
 		_x append [_wall, _at];
 	} forEach _lanes;
 };
+// Observe on HC from unit locality. The guard can finish before group locality.
+if (_hc > 0) then {
+	[[(_lanes select 0) select 0, _hcLean], {
+		params ["_u", "_enabled"];
+		if (isNull _u || { _u getVariable ["BCT_leanDone", false] }) exitWith {};
+		private _previous = bcombat_allow_lean;
+		bcombat_allow_lean = _enabled;
+		private _first = [];
+		private _unrecorded = false;
+		private _consistent = true;
+		// Object-scoped replies cannot satisfy the next transfer. Even a lost
+		// finish message or a deleted actor must give the HC its setting back.
+		private _until = diag_tickTime + 50;
+		_u setVariable ["BCT_leanArmed", true, 2];
+		waitUntil {
+			_consistent = _consistent && { bcombat_allow_lean isEqualTo _enabled };
+			if (!isNull _u && { local _u } && { [animationState _u] call bcombat_fnc_lean_adjusted }) then {
+				private _record = _u getVariable ["bcombat_lean", []];
+				if (_first isEqualTo []) then { _first = [time, local group _u, animationState _u, _record]; };
+				if (_record isEqualTo []) then { _unrecorded = true; };
+			};
+			isNull _u || { _u getVariable ["BCT_leanDone", false] } || { diag_tickTime >= _until }
+		};
+		private _active = bcombat_allow_lean;
+		bcombat_allow_lean = _previous;
+		if (isNull _u) exitWith {};
+		private _guard = (_u getVariable ["bcombat_owner_log", []]) select { (_x select 1) == "lean" };
+		_u setVariable ["BCT_leanReceipt", [
+			[clientOwner, local _u, local group _u], _first, _unrecorded, _guard,
+			[animationState _u, _u getVariable ["bcombat_lean", []], _u getVariable ["bcombat_lean_restore", []]],
+			[_previous, _active, _consistent, bcombat_allow_lean]
+		], 2];
+	}] remoteExec ["spawn", _hc];
+};
 sleep 3;
+if (_hc > 0) then {
+	private _u = (_lanes select 0) select 0;
+	[[{ _u getVariable ["BCT_leanArmed", false] }, 3] call BCT_waitUntil, "HC lean observer armed before entry"] call BCT_assertTrue;
+};
 private _leanOf = { (bcombat_lean_poses get _this) select 4 };
 private _leanLog = {
 	params ["_u", ["_after", -1e6]];
@@ -154,6 +194,14 @@ isNil {
 		[_u] call _quiet;
 		if (_case in ["animLock", "animReactive"]) then { _u disableAI "ANIM"; };
 		private _leans = ([_u, _e, _point, "Middle", 3, _age] call bcombat_fnc_cover_leans) select 0;
+		if (_hc > 0 && { _point isNotEqualTo [] } && { _leans findIf { _x select 0 == "LeanR" } < 0 }) then {
+			// Report each gate independently even when the offer short-circuited.
+			([_u, "LeanR"] call bcombat_fnc_lean_projection) params ["_eye", "_muzzle", "_body", "_after"];
+			private _end = _muzzle vectorAdd ((vectorNormalized (_point vectorDiff _muzzle)) vectorMultiply bcombat_cover_opening_range);
+			diag_log format ["[lean setup] HC enabled=%1 VIEW=%2 muzzle clear=%3 screened=%4 after=%5",
+				_hcLean, [_u, "VIEW", _e] checkVisibility [_eye, _point], !([_end, _muzzle, _u, _e] call bcombat_fnc_is_hard_occluded),
+				[_u, _e, _point, _body] call bcombat_fnc_lean_screen, [_u, _e, _point, _after] call bcombat_fnc_lean_screen];
+		};
 		diag_log format ["[lean test] %1", [_case, getPosATL _u vectorDiff _base, _leans, animationState _u, _age, (_u findNearestEnemy _u) == _e,
 			currentCommand _u, _u checkAIFeature "ANIM", ([_u, _e, _u targetKnowledge _e, _point, "Middle"] call bcombat_fnc_cover_rises) select [0, 3], _point]];
 		switch (true) do {
@@ -265,10 +313,31 @@ private _lane = { (_lanes select { (_x select 3) == _this }) select 0 };
 if (_hc > 0) then {
 	(_lanes select 0) params ["_u", "_e", "_base"];
 	private _grp = group _u;
+	private _sent = _u getVariable ["bcombat_lean", []];
+	private _present = animationState _u == ("LeanR" call _leanOf) && { (_sent param [0, ""]) == "LeanR" };
+	[_present, format ["lean setup needs a settled right lean and record at handoff %1", [_hcLean, animationState _u, _sent]]] call BCT_assertTrue;
 	[_grp setGroupOwner _hc, "transfer the leaning soldier"] call BCT_assertTrue;
 	[[{ !local _u && { owner _u == _hc } && { !local _grp } }, 18] call BCT_waitUntil, "HC receives unit and group"] call BCT_assertTrue;
 	[[{ _u call _neutral && { (_u getVariable ["bcombat_lean", []]) isEqualTo [] } }, 12, 0.1] call BCT_waitUntil,
 		format ["the new owner restores the lean %1", [animationState _u, _u getVariable ["bcombat_lean", []]]]] call BCT_assertTrue;
+	_u setVariable ["BCT_leanDone", true, _hc];
+	private _received = [{ !isNil { _u getVariable "BCT_leanReceipt" } }, 5] call BCT_waitUntil;
+	[_received, "HC reports lean history and restores its setting"] call BCT_assertTrue;
+	if (_received) then {
+		private _receipt = _u getVariable "BCT_leanReceipt";
+		_receipt params ["_locality", "_first", "_unrecorded", "_guard", "_final", "_switch"];
+		diag_log format ["[lean transfer] enabled=%1 sent=%2 receipt=%3", _hcLean, _present, _receipt];
+		[_locality, [_hc, true, true], "HC owns both soldier and group at receipt"] call BCT_assertEqual;
+		[_switch, [_switch select 0, _hcLean, true, _switch select 0], "HC holds the requested lean setting then restores it"] call BCT_assertEqual;
+		if (_present) then {
+			[_first param [3, []], _sent, "HC sees an adjusted soldier with the transferred record"] call BCT_assertEqual;
+			[_unrecorded, "HC never sees an adjusted soldier without the lean record"] call BCT_assertFalse;
+			[_guard call _phases, ["restoring", "restored"], "HC guard issues and confirms the restore"] call BCT_assertEqual;
+			[(_guard param [0, []]) param [5, ""], ["disabled", "orphan"] select _hcLean, "HC uses the expected lean guard"] call BCT_assertEqual;
+			[[_final select 0] call bcombat_fnc_lean_adjusted, "HC finishes outside adjusted poses"] call BCT_assertFalse;
+			[_final select [1, 2], [[], []], "HC clears the public record and local restore"] call BCT_assertEqual;
+		};
+	};
 	deleteVehicle _e;
 	[_grp setGroupOwner 2, "transfer back"] call BCT_assertTrue;
 	[[{ local _u && { local _grp } && { _u getVariable ["bcombat_init_done", false] } }, 12] call BCT_waitUntil, "unit local again"] call BCT_assertTrue;

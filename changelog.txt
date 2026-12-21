@@ -1,3 +1,12 @@
+Unreleased
+----------
+
+* ATTACK playtest. AI-led soldiers can briefly interrupt an attack to reach cover. They can also pause at a screened firing position or shelter under fire while keeping the attack active. A detour can delay pursuit. Player-led groups keep their existing engagement rules.
+
+* On this experimental branch, an AI-led soldier at the ordinary cover time limit can keep a screened position for up to ten more seconds to recover from suppression or use a personal view. This may delay the squad or cost return fire.
+
+* A soldier who starts returning fire while already stopped in cover can take a new Move sooner. Following the order can cost some return fire, especially on withdrawal. Overwatch and voluntary looks from cover keep their current rules.
+
 v1.28
 -----
 

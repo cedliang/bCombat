@@ -1,0 +1,39 @@
+{
+  "baseline": "b1d5b96",
+  "failed_reason": null,
+  "purpose": "Check actual incoming hits and participation under opposition across the ten-second limit and the following forty seconds",
+  "reference": "docs/plans/cover_reassessment.md",
+  "runs": [
+    {
+      "baseline_side": "base",
+      "candidate": "7094277",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-90443ca5552a",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "2d18ce06d757c8060c96553cefba7e8883607f4303ff99ad1a0a85df81a83f6e",
+        "plan.json": "70ef408438379f683e84577c2801d1b727e5ad48d881009729605d75c0ad9b9e",
+        "report.md": "cd7aab4f30f6743fb20ad5c31a5d658301f2209e1586438d40d388187e93317c",
+        "rows.csv": "da4856fdca69689030a86a75e2a9cf4cd88fbc92a69d16702f1141a704a12df5"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "b1d5b96",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-2df2f0b0392d",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "c690f3a29d270f557b8e5997b096942b6c098237618253b54ca8b9083ed76217",
+        "plan.json": "70ef408438379f683e84577c2801d1b727e5ad48d881009729605d75c0ad9b9e",
+        "report.md": "f2606514f2acaf7132f039ad7c78495b44e8978b5d6fba0700609e935d7f4a34",
+        "rows.csv": "0eed468921486b1f14b8ec671f55936b6a97601e4936d3da7c52ca091fa61f87"
+      }
+    }
+  ],
+  "version": 1
+}

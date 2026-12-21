@@ -1,0 +1,32 @@
+[
+  {
+    "bench_fire_pause_ownership/withdraw": 1,
+    "bench_fire_pause_ownership/forward": 1,
+    "bench_fire_pause_ownership/retarget": 1,
+    "bench_fire_pause_ownership/mission_zero": 1,
+    "bench_fire_pause_ownership/steady": 1,
+    "bench_fire_pause_ownership/support_withdraw": 1,
+    "bench_fire_pause_ownership/attack_before": 1,
+    "bench_fire_pause_ownership/attack_after": 1
+  },
+  {
+    "bench_fire_pause_ownership/withdraw": 2,
+    "bench_fire_pause_ownership/forward": 2,
+    "bench_fire_pause_ownership/retarget": 2,
+    "bench_fire_pause_ownership/mission_zero": 2,
+    "bench_fire_pause_ownership/steady": 2,
+    "bench_fire_pause_ownership/support_withdraw": 2,
+    "bench_fire_pause_ownership/attack_before": 2,
+    "bench_fire_pause_ownership/attack_after": 2
+  },
+  {
+    "bench_fire_pause_ownership/withdraw": 3,
+    "bench_fire_pause_ownership/forward": 3,
+    "bench_fire_pause_ownership/retarget": 3,
+    "bench_fire_pause_ownership/mission_zero": 3,
+    "bench_fire_pause_ownership/steady": 3,
+    "bench_fire_pause_ownership/support_withdraw": 3,
+    "bench_fire_pause_ownership/attack_before": 3,
+    "bench_fire_pause_ownership/attack_after": 3
+  }
+]

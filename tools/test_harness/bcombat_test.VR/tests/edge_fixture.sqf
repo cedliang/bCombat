@@ -164,6 +164,11 @@ if (_hc > 0) then {
 	},3,0.02] call BCT_waitUntil;
 	[_walking,"observed a real stride before transfer"] call BCT_assertTrue;
 	diag_log format ["[edge stride] %1",[_u distance2D _start,animationState _u,currentCommand _u,expectedDestination _u]];
+	if (!_walking) then {
+		diag_log format ["[edge stride] issued=%1 task=%2 stop=%3 MOVE=%4 PATH=%5 forced=%6 speed=%7 owner=%8",
+			_issued,[_u] call bcombat_fnc_task_get_name,[_u] call bcombat_fnc_cover_owns_stop,
+			_u checkAIFeature "MOVE",_u checkAIFeature "PATH",getForcedSpeed _u,speed _u,[_u] call BCT_ownerEntries];
+	};
 	[_grp setGroupOwner _hc,"transfer the issued walk"] call BCT_assertTrue;
 	[[{ !local _u && { owner _u == _hc } && { !local _grp } && { groupOwner _grp == _hc } },18] call BCT_waitUntil,
 		"HC receives both unit and group before any hand-back"] call BCT_assertTrue;

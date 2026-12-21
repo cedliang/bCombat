@@ -89,6 +89,7 @@ HC_TESTS: tuple[str, ...] = (
     "test_hc_locality",
     "test_hc_cover_launch",
     "test_hc_cover_convention",
+    "test_hc_attack_codex",
     "test_mp_hearing",
 )
 
@@ -118,7 +119,9 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_phase2_cover_stance": 40.5,
     "test_t9_suppression": 38.0,
     "test_fire_pause": 31.0,
+    "test_fire_pause_ownership": 5.0,
     "test_cover_hold": 27.0,
+    "test_cover_reassessment": 20.0,
     "test_cover_route": 18.0,
     "test_evidence": 8.0,
     "test_contact_loss": 20.0,
@@ -143,6 +146,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_cover_followers": 12.0,
     "test_hc_cover_launch": 35.0,
     "test_hc_cover_convention": 43.0,
+    "test_hc_attack_codex": 30.0,
     "test_smoke_evidence": 7.0,
     "test_smoke_scores": 1.0,
     "test_smoke_decision": 6.0,
@@ -153,6 +157,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_c3_hop_extensions": 60.0,
     "test_hop_motion": 14.0,
     "test_attack_cover": 55.0,
+    "test_attack_codex": 16.0,
     "test_cover_decide": 12.0,
     "test_evade_posture": 12.0,
     "test_grenade_evade": 15.0,

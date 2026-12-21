@@ -229,14 +229,60 @@ if (_transferTo > 0) then {
 	};
 } else {
 	private _order = _base vectorAdd [0,-24,0];
+	// Keep the original polls independent of the observer. Retain changes
+	// and periodic progress in memory until after the distance verdict.
+	private _failures = count BCT_currentFailures;
+	private _shot = _u addEventHandler ["FiredMan", {
+		params ["_actor", "_weapon"];
+		if (_weapon == primaryWeapon _actor) then {
+			_actor setVariable ["BCT_moveShots", (_actor getVariable ["BCT_moveShots", 0]) + 1];
+		};
+	}];
+	private _sample = {
+		params ["_context", "_phase"];
+		_context params ["_actor", "_enemy", "_goal", "_start", "_rows"];
+		private _elapsed = diag_tickTime - _start;
+		private _state = [currentCommand _actor, expectedDestination _actor, [_actor] call bcombat_fnc_task_get_name,
+			[_actor] call bcombat_fnc_cover_owns_stop, _actor getVariable ["bcombat_peek_stance",""],
+			!isNil { _actor getVariable "bcombat_fire_state" }, getForcedSpeed _actor,
+			_actor checkAIFeature "PATH", _actor checkAIFeature "MOVE", local _actor, local group _actor,
+			animationState _actor, unitPos _actor, _actor getVariable ["bcombat_stance",""],
+			getAttackTarget _actor == _enemy, assignedTarget _actor == _enemy, _actor getVariable ["BCT_moveShots", 0]];
+		// The CBA handler supplies its numeric ID in place of the phase label.
+		if (_phase isEqualType 0) then { _phase = ""; };
+		if (_phase != "" || { _rows isEqualTo [] } || { _state isNotEqualTo ((_rows select -1) select 2) }
+			|| { _elapsed - ((_rows select -1) select 1) >= 0.25 }) then {
+			_rows pushBack [_phase, _elapsed, _state, _actor distance2D _goal, getPosATL _actor, getDir _actor, speed _actor];
+		};
+	};
+	private _trace = [];
+	private _context = [_u, _e, _order, diag_tickTime, _trace];
+	private _observer = [_sample, 0.05, _context] call CBA_fnc_addPerFrameHandler;
+	[_context, "before"] call _sample;
 	_u doMove _order;
+	[_context, "issued"] call _sample;
 	[[{ !([_u] call bcombat_fnc_has_task) && { !([_u] call bcombat_fnc_cover_owns_stop) }
 		&& { isNil { _u getVariable "bcombat_peek_stance" } } },3] call BCT_waitUntil,"Move releases the peek and owned STOP"] call BCT_assertTrue;
+	[_context, "cleanup poll"] call _sample;
 	[isNil { _u getVariable "bcombat_fire_state" },"fire state retired after interruption"] call BCT_assertTrue;
 	[isNil { _u getVariable "bcombat_stance" } || { [_u] call bcombat_fnc_suppression_is_active
 		&& { (_u getVariable ["bcombat_stance",""]) in ["Middle","Down"] } },"only suppression may keep a protective posture"] call BCT_assertTrue;
 	[getForcedSpeed _u,-1,"no speed cap left after interruption"] call BCT_assertEqual;
-	[[{ _u distance2D _order < 17 },12] call BCT_waitUntil,"move away from the wall on the replacement order"] call BCT_assertTrue;
+	private _check = diag_tickTime;
+	private _moved = [{ _u distance2D _order < 17 },12] call BCT_waitUntil;
+	[_context, "score"] call _sample;
+	[_moved,"move away from the wall on the replacement order"] call BCT_assertTrue;
+	if (!_moved) then {
+		private _late = [{ _u distance2D _order < 17 },6] call BCT_waitUntil;
+		[_context, ["still outside after 6 s", "late crossing"] select _late] call _sample;
+	};
+	[_observer] call CBA_fnc_removePerFrameHandler;
+	_u removeEventHandler ["FiredMan", _shot];
+	if (count BCT_currentFailures > _failures) then {
+		diag_log format ["[opening Move] goal=%1 checkFrom=%2 passed=%3 owner=%4",
+			_order, _check - (_context select 3), _moved, [_u] call BCT_ownerEntries];
+		{ diag_log format ["[opening Move] %1", _x]; } forEach _trace;
+	};
 };
 [[_wall,_screen,_u,_e]] call BCT_cleanup;
 bcombat_degradation_distance = _saved select 0;

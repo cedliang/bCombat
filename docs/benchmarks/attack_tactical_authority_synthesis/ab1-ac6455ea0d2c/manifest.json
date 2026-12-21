@@ -1,0 +1,137 @@
+{
+  "files": {
+    "plan.json": "93d8398a649f9dbdba77882ee399f3f6e71056978cfb105f7b28c9ef46db23b1",
+    "report.md": "3ff07000309eab59c8f8da95e00f502627f06086a188b26fa140d13e6840ef81",
+    "rows.csv": "a6a3262948d1f5b7b18502e61fc5d9f4f655759155c1cdf8e3cd1b29c4e7d5aa"
+  },
+  "metadata": {
+    "builds": {
+      "base": {
+        "mod_sha256": "a45f7eeb9ce3c6429283dd97521a8d6c5a69adea1b007af86b471a72537f5439",
+        "mode": "cached",
+        "pbo_sha256": "8fd7c1d42aa46dc74c8117f7fb223bb758ee6215247c795cb234f6be9d53fa94",
+        "revision": "ceb886e9e97ce8be49ad704b229d7687ddd8e11e"
+      },
+      "head": {
+        "mod_sha256": "174f3174c24f5a46eb2557c304fb12db6000d738dd2f36ebf119d240ca7bd7a8",
+        "mode": "git",
+        "pbo_sha256": "7815f9e852f8b5a52f87494c3dd65a13e89641b543cca2f6e770918bb01dd874",
+        "revision": "f3ac854ebcba0b214e24585070c4fb4137af2a8b"
+      }
+    },
+    "checkout": {
+      "dirty": false,
+      "revision": "f3ac854ebcba0b214e24585070c4fb4137af2a8b"
+    },
+    "environment": {
+      "arma": [
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089"
+      ],
+      "cba": [
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124"
+      ],
+      "hemtt": "1.22.0",
+      "python": "3.14.10"
+    },
+    "mission_sha256": "a32acaaeea4e13d709aa3aec0ca6a8f5b4f9c2852a83657f3610e9b87c83482b",
+    "options": {
+      "jobs": 12,
+      "no_build": false,
+      "repeat": 3,
+      "timeout": null,
+      "workers": 12
+    },
+    "scenarios": {
+      "bench_advance/advance_full": {
+        "seconds": 75,
+        "trials": 2
+      },
+      "bench_advance/advance_normal_damage": {
+        "seconds": 90,
+        "trials": 2
+      },
+      "bench_attack/attack_red": {
+        "seconds": 90,
+        "trials": 2
+      },
+      "bench_attack/attack_red_damage": {
+        "seconds": 90,
+        "trials": 2
+      },
+      "bench_attack/attack_red_heavy": {
+        "seconds": 90,
+        "trials": 2
+      },
+      "bench_attack_authority/buried_order_compat": {
+        "seconds": 30,
+        "trials": 4
+      },
+      "bench_attack_authority/hold_contact_loss": {
+        "seconds": 45,
+        "trials": 4
+      },
+      "bench_attack_authority/hold_low_productive": {
+        "seconds": 45,
+        "trials": 4
+      },
+      "bench_attack_authority/hold_tall_blind": {
+        "seconds": 45,
+        "trials": 4
+      },
+      "bench_attack_authority/player_engage_compat": {
+        "seconds": 30,
+        "trials": 4
+      },
+      "bench_attack_authority/travel_hop_attack": {
+        "seconds": 45,
+        "trials": 4
+      },
+      "bench_attack_authority/travel_native_attack": {
+        "seconds": 45,
+        "trials": 4
+      },
+      "bench_attack_codex/attack_openings_codex": {
+        "seconds": 36,
+        "trials": 8
+      },
+      "bench_cover_hold/squad_leader_moves": {
+        "seconds": 30,
+        "trials": 4
+      }
+    },
+    "server_cfg_sha256": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+    "table_sum": "neumaier-v1",
+    "worker_pbos": [
+      "1a715575ff731d9e280d839b0f7211ba3941da7d62ea2724b82df55237ff226d",
+      "1a715575ff731d9e280d839b0f7211ba3941da7d62ea2724b82df55237ff226d",
+      "1a715575ff731d9e280d839b0f7211ba3941da7d62ea2724b82df55237ff226d",
+      "a071ef12db84f0b57e6dbed8fc760c765554a1fb39e51ac57b0c5e044ddeb08a",
+      "a071ef12db84f0b57e6dbed8fc760c765554a1fb39e51ac57b0c5e044ddeb08a",
+      "a071ef12db84f0b57e6dbed8fc760c765554a1fb39e51ac57b0c5e044ddeb08a"
+    ]
+  },
+  "run_id": "ab1-ac6455ea0d2c",
+  "version": 1
+}

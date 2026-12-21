@@ -1,0 +1,45 @@
+diff --git a/tools/test_harness/bcombat_test.VR/bench/bench_cover_reassessment.sqf b/tools/test_harness/bcombat_test.VR/bench/bench_cover_reassessment.sqf
+index ca751e7..e89a520 100644
+--- a/tools/test_harness/bcombat_test.VR/bench/bench_cover_reassessment.sqf
++++ b/tools/test_harness/bcombat_test.VR/bench/bench_cover_reassessment.sqf
+@@ -10,4 +10,4 @@ private _scenarios = [
+-	["member_recovery", 35, 3, false, false],
+-	["leader_recovery", 35, 3, true, false],
+-	["member_opening", 35, 3, false, false],
+-	["leader_opening", 35, 3, true, false]
++	["opposed_member_recovery", 50, 3, false, false],
++	["opposed_leader_recovery", 50, 3, true, false],
++	["opposed_member_opening", 50, 3, false, false],
++	["opposed_leader_opening", 50, 3, true, false]
+@@ -117 +117,9 @@ BCB_R_watch = {
+-		if (isNil "_s") exitWith { _p setVariable ["BCB_R_enemy",true] };
++		if (isNil "_s") exitWith {
++            _p setVariable ["BCB_R_enemy",true];
++            private _opp = _u getVariable ["BCE_opponent",objNull];
++            if (!isNull _opp) then {
++                private _tgt = _opp getVariable "BCB_R_data";
++                [_tgt,"oppRounds"] call BCB_R_add;
++                if (getAttackTarget _u == _opp) then {[_tgt,"oppAimed"] call BCB_R_add};
++            };
++        };
+@@ -132,0 +141,2 @@ BCB_R_watch = {
++            if (time-BCB_R_start < 10) then { [_s,"earlyLink"] call BCB_R_add };
++            if (time-BCB_R_start >= 35) then { [_s,"lateLink"] call BCB_R_add };
+@@ -142,0 +153,6 @@ BCB_R_watch = {
++            if (time-BCB_R_start < 10) then { [_s,"earlyHit"] call BCB_R_add };
++            if (time-BCB_R_start >= 35) then { [_s,"lateHit"] call BCB_R_add };
++            if (!("hitAt" in _s)) then { _s set ["hitAt",time-BCB_R_start] };
++            if (([_victim,"review",[]] call bcombat_fnc_cover_field) param [1,""] != "") then {
++                [_s,"extraHit"] call BCB_R_add
++            };
+@@ -237,0 +254 @@ BCB_R_sample = {
++            _e setVariable ["BCE_opponent",_u];
+@@ -333,0 +351,2 @@ BCB_R_sample = {
++                (group (_red select 0)) setCombatMode "YELLOW";
++                (_red select 0) setUnitCombatMode "YELLOW";
+@@ -445 +464 @@ BCB_R_sample = {
+-		private _keys = ["caps","holds","tracked","offers","scored","checks","costMs","recover","fight","extra","extraDrop","extraJoint","extraLinks","extraShots",
++		private _keys = ["oppRounds","oppAimed","earlyLink","lateLink","earlyHit","lateHit","extraHit","caps","holds","tracked","offers","scored","checks","costMs","recover","fight","extra","extraDrop","extraJoint","extraLinks","extraShots",
+@@ -449 +468 @@ BCB_R_sample = {
+-		private _maybe = [["privatePlan","privateGain","turnPlan","turnGain","leaderGain"],["level10","release","finalLevel","acquired","settled","screenStart","cross","crossLevel"]] select BCB_R_control;
++		private _maybe = [["privatePlan","privateGain","turnPlan","turnGain","leaderGain"],["hitAt","level10","release","finalLevel","acquired","settled","screenStart","cross","crossLevel"]] select BCB_R_control;

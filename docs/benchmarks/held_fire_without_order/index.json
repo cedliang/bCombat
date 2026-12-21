@@ -1,0 +1,24 @@
+{
+  "baseline": "bfc8925",
+  "failed_reason": null,
+  "purpose": "Check the repeated no-order firing result alongside the three earlier comparisons in fire_pause_ownership.",
+  "reference": "docs/plans/fire_pause_ownership.md",
+  "runs": [
+    {
+      "baseline_side": "base",
+      "candidate": "1a91508",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-d300a05961a7",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "2e295175419c2445f343e2edf0a9a7005a9c53d2cd64b67a8d165ff1e4950106",
+        "plan.json": "c57642cdf6d9808734411bc9f1932dc8716cbcfaf66069b023f1243d4f53fea6",
+        "report.md": "211079b6609150ab225761f67335ae655da42493fd626608f576a52ffa7ebbd0",
+        "rows.csv": "d45895d88e99efb20eecdb35bab2f575437868b9cb3106130d59449bac46e4e6"
+      }
+    }
+  ],
+  "version": 1
+}
