@@ -6,11 +6,13 @@
 
 ## Current checkpoint
 
-**Master · `3092c49`, unreleased.** The maintainer approved [the combined ATTACK build](../plans/attack_tactical_authority_synthesis.md#integration-on-master) for integration. It includes [fire pause ownership](../plans/fire_pause_ownership.md), [opening fixtures](../plans/cover_test_reliability.md), [expiry review](../plans/cover_reassessment.md) and selective tactical control. Keep v1.28 as the last release.
+**Master · unreleased.** Gameplay merged in `3092c49`. The common prototype and benchmark base is `0aa4540`. The maintainer approved [the combined ATTACK build](../plans/attack_tactical_authority_synthesis.md#integration-on-master) for integration. It includes [fire pause ownership](../plans/fire_pause_ownership.md), [opening fixtures](../plans/cover_test_reliability.md), [expiry review](../plans/cover_reassessment.md) and selective tactical control. Keep v1.28 as the last release.
 
 **CEH is the released default, merged in `787a100`.** [Production code and checks](../plans/cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves) at `912483d` build on `635c1f3` and retain the first-issue cooldown correction. Use editable group waypoints for squad movement. [The public guide](../../readme.md#for-mission-makers-and-server-admins) describes the same-point limitation, including new orders. No selector ships. [Recovery](cover_policy.md#revisiting-recovery) stays on its own pinned branch as a fallback for a demonstrated mission need.
 
-**Next playtest.** [Recover fluid movement and fight from successive positions](fluidity_and_cover.md). Two independent gameplay prototypes and one shared multi-squad comparison are ready to commission. Start from the same master. No assignment is active. Bring back playable branches early. A general movement history and another waypoint investigation can wait.
+**[Read the playtest handover first](prototype_review.md).** Both gameplay agents are finished. Local `codex/movement_fluidity` at `7596316` and `codex/successive_cover` at `635fa43` await separate human playtests. The portable archive includes Git history, PBOs, replays and failures. Both full suites had intermittent failures. Neither branch has approval to merge. No combined build exists.
+
+**In progress elsewhere.** `codex/teamfight_benchmarks` has a draft plan for the larger field comparison. Check the developer checkout and live origin before commissioning anything similar. The [original briefs and controls](fluidity_and_cover.md) remain useful for review.
 
 **Maintainer feedback.** Keep the welcome restraint in YELLOW, reasonable aggression in RED and squad waypoint obedience. Both colours use the same tactical valuation when permissions and circumstances agree. After taking cover, soldiers can be too static even without incoming fire. Restore purposeful simultaneous movement and participation. Use the [earlier integration notes](after_1_28.md) for provenance.
 

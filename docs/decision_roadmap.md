@@ -2,7 +2,7 @@
 
 **Active roadmap · 22 December 2026 · [v1.28](../changelog.txt) released · [Current master](plans/attack_tactical_authority_synthesis.md#integration-on-master) unreleased**
 
-**[Next playtest](#what-to-do-next)** · Get several soldiers moving together again when the way is open. Let a rifleman who has recovered behind a blind fence find a better place to fight. Build both behaviours now and [compare them in larger fights](#larger-fights).
+**[Next playtest](#what-to-do-next)** · Get several soldiers moving together again when the way is open. Let a rifleman who has recovered behind a blind fence find a better place to fight. Play the [two delivered builds separately](workpad/prototype_review.md) and [compare them in larger fights](#larger-fights).
 
 **Product direction.** Soldiers should routinely consider how to use cover throughout a fight, even between incoming rounds. Slower progress is welcome when it buys protection, recovery and sustained participation. Preserve prompt reactions and the ability to resume the right order. Allow [more freedom from formation](#formation-and-orders) in AI-led groups without an active waypoint or competing orders.
 
@@ -20,9 +20,9 @@
 | [P5a](#p5a) | Can a soldier recover a useful view from a hold? | [Released in v1.28 · rise, edge walk and optional lean](plans/fighting_from_cover.md) |
 | [Replacement Move](plans/fire_pause_ownership.md) | Can a soldier move away while returning fire? | Merged · the cover STOP can supply timing without a second speed lock |
 | [ATTACK](#attack-as-an-objective) and [expiry](plans/cover_reassessment.md) | When can the soldier keep engaging from shelter? | Merged in `3092c49` · watch for static holds |
-| [Movement fluidity](#movement-fluidity) | Can more soldiers make useful progress at once? | Next · first playable prototype |
-| [Moving between positions](#moving-between-positions) | Can a soldier leave a blind hold for a better fighting position? | Next · parallel playable prototype |
-| [Larger fights](#larger-fights) | Do these choices help across multiple squads? | Next · parallel benchmark and replay |
+| [Movement fluidity](#movement-fluidity) | Can more soldiers make useful progress at once? | Awaiting playtest · `79c812f` |
+| [Moving between positions](#moving-between-positions) | Can a soldier leave a blind hold for a better fighting position? | Awaiting playtest · `dff3e70` |
+| [Larger fights](#larger-fights) | Do these choices help across multiple squads? | In progress · `codex/teamfight_benchmarks` |
 | [Reachable cover](#reachable-cover) | Would a different landing have helped? | Conditional on losses at the stop · keep J experimental |
 | [P4b](#p4b) | Does Halt still preempt useful initiative? | Conditional on remaining conflicts after P4a |
 | [P5b](#p5b) | Is a new voluntary detour worth taking on contact? | Deferred · Contact Cover remains opt-in |
@@ -99,25 +99,23 @@ Check the current checkout before scoping work. Function names in this document 
 
 ### What to do next
 
-**Prototype first.** The maintainer reports better waypoint obedience, a welcome reduction in YELLOW formation breaks and reasonable RED aggression, but less fluid movement than older builds and too much inactivity after taking cover. These are playtest observations. No single patch has been established as the cause. Keep the same tactical valuation for YELLOW and RED given the same duties, permissions and perceived situation. Native engagement can change that situation.
+**Play the two candidates separately.** The maintainer reports better waypoint obedience, less formation breaking in YELLOW and reasonable RED aggression on the [integrated build](plans/attack_tactical_authority_synthesis.md#integration-on-master). Older builds felt more fluid. A soldier behind a fence could still sit out the fight. No single patch explains the perceived loss. Use the same tactical valuation in both colours for the same duties, permissions and evidence.
 
-Start three independent branches from the same [integrated gameplay](plans/attack_tactical_authority_synthesis.md#integration-on-master). The [working briefs](workpad/fluidity_and_cover.md) define the controls and handoffs. Give the maintainer the first promising playable build while the other work continues.
+The [delivery review](workpad/prototype_review.md) records the two local branches, outstanding failures and replay instructions. Neither prototype has human acceptance. Keep the individual controls on `0aa4540`. Get visible changes into play early. A slower assault, some exposure or fewer shots can be worthwhile when the resulting fight is better. Protect real orders, engine permissions and perceived knowledge.
 
-1. **[Recover fluid movement](#movement-fluidity).** Test an assertive way to keep moving across pauses in a leader’s advance. Include the behaviour of the old unstuck helper as a reference.
-2. **[Fight from successive positions](#moving-between-positions).** Prototype the whole choice during a hold, including going directly to another fighting position. Try repeated transitions in the same experiment.
-3. **[Measure larger fights](#larger-fights).** Start recording the baseline immediately. Give the two gameplay branches the same scenarios and observer.
+1. **[Movement](#movement-fluidity) first.** Watch the last rifleman cross when the leader pauses. Decide whether extra stops spoil the improvement.
+2. **[Successive positions](#moving-between-positions).** Judge whether the angle recovered after a transfer earns the crossing and exposure.
+3. **[Larger fights](#larger-fights) in parallel.** Establish how often each choice changes ordinary play. Keep playtesting while the independent benchmark proceeds.
 
-The movement experiment owns free formation travel. The cover experiment owns the choice and execution while a hold exists. The coordinator owns their handoff and combined comparison. Preserve an independent switch or commit for each experiment during evaluation. A result can justify spending more time stationary, accepting some exposure or losing some shots if the resulting fight plays better. Document the cost. Protect actual orders, permissions and perceived knowledge.
+One owner handles free formation travel. The cover owner handles the choice and execution while a hold exists. Before integrating both, exercise the first free maintenance pass after a second hold, including a route edit or a competing order. The coordinator owns this joint review.
 
 ### Movement fluidity
 
-The [old helper](plans/perceived_evidence/follow.md#master-needs-the-personal-move-to-create-this-pattern) changed how unfinished moves progressed. Its active-order retries were already restricted in v1.26. [Refreshing formation](plans/perceived_evidence/timing.md#how-close-to-master) restored much of the quiet advance. Test the gap during contact, around obstacles and when a leader pauses. A follower with a valid movement duty and a safe opening may still have somewhere useful to go.
-
-The [small comparison with earlier builds](workpad/fluidity_and_cover.md#movement-controls-on-master) measured simultaneous progress only in the quiet case. Compare continuous strides, concurrent forward progress, the slowest member, busy versus idle stops and the next order. A faster leader leaving a stationary squad behind is a failure. A deliberate pause to cover another soldier can be a gain. See the [movement prototype](workpad/fluidity_and_cover.md#movement-through-a-pause).
+**Awaiting playtest.** The [old helper](plans/perceived_evidence/follow.md#master-needs-the-personal-move-to-create-this-pattern) improved overlap but lost turns. The new [movement candidate](workpad/prototype_review.md#movement-through-a-pause) can renew a live formation leg while the leader pauses. In a controlled panel, four of six advanced together in 12.9% of samples on master and 23.4% on the prototype. Both retained all 12 edited leader plans. Brief interruptions increased. Check visual continuity, urban stragglers, effective fire and the mixed RED restart before choosing renewal frequency.
 
 ### Larger fights
 
-Compare opposed squads in the same battle, starting at 24 versus 24 with damage. Use repeatable setups, fresh missions, balanced sides and same-build controls. Keep small tests for isolating failures. Report distributions and uncertainty across missions, including bad outcomes and server load. Replay typical fights as well as disagreements between a metric and what the maintainer sees. See the [field comparison](workpad/fluidity_and_cover.md#larger-fights-and-replay).
+**In progress.** The [benchmark brief](workpad/fluidity_and_cover.md#larger-fights-and-replay) starts at 24 versus 24 with damage. Compare fresh paired missions, balanced roles and same-build controls. Report distributions across missions, including the worst outcomes, observer cost and simulation load. Use replay to distinguish effective pauses from stalling. Preserve the small controls. Measure how often each branch actually has an opportunity to act before crediting it for a field outcome.
 
 ### P1
 
@@ -171,9 +169,9 @@ In the [turn comparison](research/cover_departures.md#which-duty-survived), all 
 
 #### Moving between positions
 
-**Prototype a recurring choice while holding cover.** Compare recovering, observing or firing here, an available adjustment or edge, a short move to a better opening, and resuming the duty or native manoeuvre. Reconsider when pressure drops or sight changes, before the contact is too old to use. A stationary squad can still have an effective firing line. A safe but blind soldier needs a credible next action. Start with a short memory of useful openings and failed moves.
+**Awaiting playtest.** The [successive-cover candidate](workpad/prototype_review.md#fighting-from-successive-positions) adds another nearby firing position and resuming duty to the comparison during a blind hold. Up to two voluntary transfers retain the original duty, area and deadline. Preserve [CEH](#cover-launch), distinct orders, fixed posts and immediate reactions. Keep history local to the current episode until a broader use has a demonstrated benefit.
 
-First play the [fence, opening and successive positions](workpad/fluidity_and_cover.md#fight-from-the-next-position) in AI-led combat. A second move inherits the original duty, travel limits and elapsed time. Protect edited waypoints, distinct orders, fixed posts and locks. Measure actual landings and time to renewed participation. [CEH](#cover-launch) remains the default. Revisit additional history for matching orders on a demonstrated loss.
+In deliberately staged blind positions, 20/21 regained sight against none on master. Only 3/21 hit from a held position with a clear view and at least two torso points screened. The opponent held fire. Play with damage and moving opposition. Check whether the soldier keeps a useful first angle, where the body lands and how soon the right duty resumes. The frequency of these opportunities in live team fights remains unknown.
 
 ### P3
 
