@@ -135,6 +135,7 @@ bcombat_fnc_owner_release = {
 		[_unit, "release"] call bcombat_fnc_cover_unpause;
 		private _cover = _record get "cover";
 		_cover deleteAt "hold";
+		_cover deleteAt "holdAt";
 		_cover deleteAt "review";
 		_cover deleteAt "looks";
 		_cover deleteAt "edge";
@@ -721,6 +722,25 @@ bcombat_fnc_cover_owns_stop = {
 	((_move param [2, []]) param [0, ""]) == "STOP"
 };
 
+// The STOP can still need cleanup after native movement has left the
+// original position. Never give a later pass by that wall a fresh hold.
+bcombat_fnc_cover_at_hold = {
+	params ["_unit"];
+	private _at = [_unit, "holdAt", []] call bcombat_fnc_cover_field;
+	_at isNotEqualTo [] && { _unit distance2D _at <= 3 }
+};
+
+// Called inside the owner's unscheduled review, including during ATTACK.
+bcombat_fnc_cover_note_departure = {
+	params ["_unit"];
+	private _cover = (_unit getVariable "bcombat_owner") get "cover";
+	if !("holdAt" in _cover) exitWith {};
+	_cover deleteAt "holdAt";
+	_cover deleteAt "review";
+	[_unit, "left position"] call bcombat_fnc_cover_unpause;
+	[_unit, "cover", "departed", "none", "outside held position"] call bcombat_fnc_owner_log;
+};
+
 // A spent sight belongs to this stop, independent of initiative's backoff.
 // Remember only the most recent issue per focus, never its position.
 bcombat_fnc_cover_note_look = {
@@ -838,6 +858,7 @@ bcombat_fnc_cover_claim_move = {
 	_cover deleteAt "looks";
 	_cover deleteAt "edge";
 	_cover deleteAt "leans";
+	_cover deleteAt "holdAt";
 	_cover set ["hold", [_anchor, _destination, _priorMove]];
 	// A new hold logs its retained reasons afresh.
 	_cover deleteAt "retained";
@@ -883,12 +904,14 @@ bcombat_fnc_cover_hold_begin = {
 	if (count _hold < 8) then {
 		_hold set [7, [-1, _unit distance2D _anchor] select (!isNull _anchor && { _anchor != _unit })];
 		_hold set [8, -1];
+		private _position = getPosATL _unit;
+		(([_unit] call bcombat_fnc_owner_record) get "cover") set ["holdAt", _position];
 		private _group = group _unit;
 		private _wp = _group call bcombat_fnc_group_get_waypoint;
 		if ((_wp select 3 || { (_wp select 2) == "MOVE" }) && { !([_unit] call bcombat_fnc_is_player_led) }
 			&& { [_unit] call bcombat_fnc_cover_owns_stop }) then {
 			private _duty = [_group, leader _unit, currentWaypoint _group, count waypoints _group, _wp];
-			[bcombat_fnc_cover_attack_check, [_unit, _hold, getPosATL _unit, _duty, -1, -1, objNull], 0.2] call CBA_fnc_waitAndExecute;
+			[bcombat_fnc_cover_attack_check, [_unit, _hold, _position, _duty, -1, -1, objNull], 0.2] call CBA_fnc_waitAndExecute;
 		};
 	};
 	true

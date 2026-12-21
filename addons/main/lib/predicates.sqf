@@ -335,6 +335,7 @@ bcombat_fnc_can_pause_attack = {
 	params ["_unit", "_duty"];
 	_duty params ["_group", "_leader", "_index", "_count", "_wp"];
 	[_unit] call bcombat_fnc_is_ai_unit && { [_unit] call bcombat_fnc_cover_owns_stop }
+		&& { [_unit] call bcombat_fnc_cover_at_hold }
 		&& { local _group && { group _unit == _group && { leader _unit == _leader } } }
 		&& { alive _leader && { local _leader } && { [_leader] call bcombat_fnc_cover_duty_ai } }
 		&& { _unit == _leader || { bcombat_cover_mode == 1 } }
@@ -355,6 +356,7 @@ bcombat_fnc_can_extend_cover = {
 	bcombat_allow_cover && { _unit == leader _unit || { bcombat_cover_mode == 1 } }
 		&& { [_unit] call bcombat_fnc_is_ai_unit && { [_unit] call bcombat_fnc_can_reposition } }
 		&& { currentCommand _unit == "STOP" && { [_unit] call bcombat_fnc_cover_owns_stop } }
+		&& { [_unit] call bcombat_fnc_cover_at_hold }
 		&& { !([_unit] call bcombat_fnc_cover_stop_pending) && { !([_unit] call bcombat_fnc_cover_moving) } }
 		&& { !([_unit] call bcombat_fnc_has_task) && { !([_unit] call bcombat_fnc_is_stopped) } }
 		&& { behaviour _unit == "COMBAT" && { getForcedSpeed _unit < 0 && { vectorMagnitude velocity _unit < 0.5 } } }
@@ -455,6 +457,7 @@ bcombat_fnc_may_raise_in_cover = {
 		} } }
 		&& { (_hold param [8, -1]) < 0 }
 		&& { [_unit] call bcombat_fnc_cover_owns_stop }
+		&& { [_unit] call bcombat_fnc_cover_at_hold }
 		&& { ([_unit, "retained", ""] call bcombat_fnc_cover_field) != "squad stopped" }
 		&& { _walking || { vectorMagnitude velocity _unit < 0.5 } }
 		&& { [_unit] call bcombat_fnc_can_reposition }

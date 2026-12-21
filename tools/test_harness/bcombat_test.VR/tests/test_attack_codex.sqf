@@ -7,6 +7,12 @@ bcombat_allowed_sides = [west];
 bcombat_allow_halt_cover = false;
 bcombat_allow_direct_hop = false;
 bcombat_allow_initiative = false;
+// Use the ordinary expiry scale. A blind pause decays after incoming
+// rounds stop. An actual opening can still win without suppression.
+[([60,0.5,0,true,false,0] call bcombat_fnc_cover_expiry_choice) select 0, "screened recovery","recover under fire"] call BCT_assertEqual;
+[([60,0.5,0,true,false,7] call bcombat_fnc_cover_expiry_choice) select 0, "resume","blind shelter fades"] call BCT_assertEqual;
+[([60,0.5,0,true,true,7] call bcombat_fnc_cover_expiry_choice) select 0, "screened opening","engage as pressure fades"] call BCT_assertEqual;
+[([60,0.5,0,true,false] call bcombat_fnc_cover_expiry_choice) select 0, "screened recovery","ordinary expiry keeps its value"] call BCT_assertEqual;
 private _cleanup = [];
 private _lanes = [];
 {
@@ -105,6 +111,24 @@ isNil {
 	[getForcedSpeed _u,0,"later mission zero preserved"] call BCT_assertEqual;
 	[isNil {_u getVariable "bcombat_cover_pause"},"cap ownership released"] call BCT_assertTrue;
 	_u forceSpeed -1;
+	// A real departure loses cover benefits without forfeiting STOP cleanup.
+	private _here = getPosATL _u;
+	[_u,leader _u,_here,[]] call bcombat_fnc_cover_claim_move;
+	[_u,"move",["STOP",_here]] call bcombat_fnc_owner_note_issued;
+	[_u,time+8,time+16,8,_e] call bcombat_fnc_cover_hold_begin;
+	private _next = [_u] call bcombat_fnc_cover_hold;
+	[_u,"bcombat_cover_pause",[],true,bcombat_cover_pause_speed] call bcombat_fnc_save_ai_state;
+	_u forceSpeed bcombat_cover_pause_speed;
+	_u setPosATL (_here vectorAdd [4,0,0]);
+	[_u,_hold,_here,_duty,-1,-1,objNull] call bcombat_fnc_cover_attack_check;
+	[getForcedSpeed _u,bcombat_cover_pause_speed,"stale callback cannot release a new pause"] call BCT_assertEqual;
+	[_u,_next,_here,_duty,-1,time+2,_e] call bcombat_fnc_cover_attack_check;
+	[getForcedSpeed _u,-1,"physical departure releases speed"] call BCT_assertEqual;
+	[[_u] call bcombat_fnc_cover_owns_stop,"still owes STOP cleanup"] call BCT_assertTrue;
+	_u setPosATL _here;
+	[[_u] call bcombat_fnc_cover_at_hold,"passing the old spot cannot revive the hold"] call BCT_assertFalse;
+	[[_u] call bcombat_fnc_can_extend_cover,"no extension after departure"] call BCT_assertFalse;
+	[_u,"move"] call bcombat_fnc_owner_release;
 	// Exercise restoration even when there is no further maintenance pass.
 	{
 		[_u,"bcombat_cover_pause",[],true,bcombat_cover_pause_speed] call bcombat_fnc_save_ai_state;

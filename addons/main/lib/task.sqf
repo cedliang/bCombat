@@ -930,7 +930,10 @@ bcombat_fnc_task_fire_engage = {
 				// without a second speed lock or a snapshot to restore over a mission cap.
 				if (_firstPause && { !_short && { !_overwatch } } && { _speed < 0.5 }
 					&& { (_state getOrDefault ["initialPriority", bcombat_task_prio_initiative]) > bcombat_task_prio_initiative }
-					&& { currentCommand _unit == "STOP" && { [_unit] call bcombat_fnc_cover_owns_stop } }
+					&& { [_unit] call bcombat_fnc_cover_owns_stop }
+					&& { currentCommand _unit == "STOP" || {
+						!isNil { _unit getVariable "bcombat_cover_pause" } && { getForcedSpeed _unit == bcombat_cover_pause_speed }
+					} }
 					&& { (([_unit] call bcombat_fnc_cover_hold) param [3, -1]) >= 0 }
 					&& { (_unit getVariable ["bcombat_lean", []]) isEqualTo [] }
 					&& { isNil { _unit getVariable "bcombat_stop_ai_state" } }
@@ -1227,11 +1230,14 @@ bcombat_cover_pause_speed = 0.01;
 bcombat_fnc_cover_attack_choice = {
 	params ["_unit", "_hold"];
 	private _raw = [];
-	private _target = [_unit, objNull, _raw] call bcombat_fnc_initiative_target;
-	if (isNull _target || { captive _target || { !([_unit, _target] call bcombat_fnc_initiative_burst_allowed_at) } }) exitWith { ["resume", objNull] };
+	private _target = [_unit, assignedTarget _unit, _raw] call bcombat_fnc_initiative_target;
+	if (isNull _target || { captive _target } || { !([_unit, _target] call bcombat_fnc_is_enemy) }
+		|| { !([_unit, _target] call bcombat_fnc_initiative_burst_allowed_at) }
+		|| { [_unit] call bcombat_fnc_has_task && { !([_unit, _target] call bcombat_fnc_task_fires_at) } }) exitWith { ["resume", objNull] };
 	private _level = _unit getVariable ["bcombat_suppression_level", 0];
+	private _sinceFire = time - (_unit getVariable ["bcombat_suppression_time", -1e6]);
 	private _recover = _level > 25 && { _target == (_hold select 6) }
-		&& { time - (_unit getVariable ["bcombat_suppression_time", -1e6]) < (_hold select 5) }
+		&& { _sinceFire < (_hold select 5) }
 		&& { bcombat_penalty_recovery > 0 && { [_unit] call bcombat_fnc_suppression_is_active } };
 	private _sight = ([_unit, _raw, time] call bcombat_fnc_sight_fix) isNotEqualTo [];
 	if (!_sight && { !_recover }) exitWith { ["resume", _target] };
@@ -1239,14 +1245,22 @@ bcombat_fnc_cover_attack_choice = {
 	([_unit, _knowledge] call bcombat_fnc_anchor_from_knowledge) params ["_known", "_point", "_error"];
 	if (!_known || { !([_knowledge select 1, _error, _unit distance2D _point] call bcombat_fnc_precise_fix) }) exitWith { ["resume", _target] };
 	private _hits = [_unit, _target, _point] call bcombat_fnc_torso_screen_hits;
-	if (count _hits != 3 || { { _x > 0 && { _x <= bcombat_cover_opening_range } } count _hits < 2 }) exitWith { ["resume", _target] };
-	private _opening = _sight && { canFire _unit && { currentWeapon _unit == primaryWeapon _unit && { _unit ammo currentWeapon _unit > 0 } } }
+	if (count _hits != 3) exitWith { ["resume", _target] };
+	private _screen = { _x > 0 && { _x <= bcombat_cover_opening_range } } count _hits;
+	// A low barrier can support a working firing position. A single
+	// screened pelvis without a useful shot never earns a blind pause.
+	_recover = _recover && { _screen >= 2 };
+	private _opening = _sight && { _screen >= 2 || {
+		_screen == 1 && { (_hits select 0) > 0 && { (_hits select 0) <= bcombat_cover_opening_range } }
+		&& { ([getPosASL _unit, 0.60, _point, _unit, _target] call bcombat_fnc_close_cover_probe) select 0 }
+	} } && { canFire _unit && { currentWeapon _unit == primaryWeapon _unit && { _unit ammo currentWeapon _unit > 0 } } }
+		&& { !(_unit getVariable ["bcombat_lof_blocked", false]) && { time >= (_unit getVariable ["bcombat_lof_suppress_until", 0]) } }
 		&& { _unit distance2D _point <= ([_unit] call bcombat_fnc_weapon_max_range) }
 		&& { ([_unit, "VIEW", _target] checkVisibility [eyePos _unit, _point]) > bcombat_visibility_threshold }
 		&& { [_unit, _point, _target] call bcombat_fnc_initiative_burst_line_open }
 		&& { [_unit, _point, false, _target] call bcombat_fnc_is_lof_clear };
 	private _gap = if ((_hold select 7) < 0) then { 0 } else { (_unit distance2D (_hold select 0)) - (_hold select 7) };
-	([_level, _unit getVariable ["bcombat_disposition", 0.5], _gap, _recover, _opening] call bcombat_fnc_cover_expiry_choice) params ["_plan", "_scores"];
+	([_level, _unit getVariable ["bcombat_disposition", 0.5], _gap, _recover, _opening, _sinceFire] call bcombat_fnc_cover_expiry_choice) params ["_plan", "_scores"];
 	[{ format ["cover attack unit=%1 target=%2 screen=%3 scores=%4 choice=%5", _unit, _target, _hits, _scores, _plan] }, 30] call bcombat_fnc_debug;
 	[_plan, _target]
 };
@@ -1258,7 +1272,8 @@ bcombat_fnc_cover_attack_check = {
 	params ["_unit", "_hold", "_position", "_duty", "_checkUntil", "_until", "_focus"];
 	if (!local _unit || { !(([_unit] call bcombat_fnc_cover_hold) isEqualRef _hold) }) exitWith {};
 	private _active = _until >= 0;
-	if (time >= (_hold select 4) || { _unit distance2D _position > 1.5 }
+	if !([_unit] call bcombat_fnc_cover_at_hold) exitWith { [_unit] call bcombat_fnc_cover_note_departure; };
+	if (time >= (_hold select 4) || { (_hold select 8) >= 0 } || { _unit distance2D _position > 1.5 }
 		|| { _active && { time >= _until || { getForcedSpeed _unit != bcombat_cover_pause_speed }
 			|| { isNil { _unit getVariable "bcombat_cover_pause" } } } }
 		|| { !_active && { getForcedSpeed _unit >= 0 } }
@@ -1358,6 +1373,10 @@ bcombat_fnc_task_rejoin = {
 		[_unit, "cover", "released", "none", ["remote", "dead"] select (local _unit)] call bcombat_fnc_owner_log;
 		[_unit, "move"] call bcombat_fnc_owner_release;
 		[_unit] call bcombat_fnc_cover_blacklist_release;
+	};
+
+	if (_holdUntil >= 0 && { !([_unit] call bcombat_fnc_cover_at_hold) }) then {
+		[_unit] call bcombat_fnc_cover_note_departure;
 	};
 
 	// If the recorded formation leader died or changed groups mid-cover, fall back to a surviving squadmate
