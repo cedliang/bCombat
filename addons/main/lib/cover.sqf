@@ -606,8 +606,7 @@ bcombat_fnc_cover_eval_outdoor = {
 		"_grp",
 		"_reservations",
 		["_maxTravel", 0],
-		["_ctx", []],
-		["_interior", false]
+		["_ctx", []]
 	];
 
 	if (isNull _obj) exitWith { nil };
@@ -659,9 +658,7 @@ bcombat_fnc_cover_eval_outdoor = {
 	// A soldier walking in from beyond a wall's end stops up to a metre short of its destination, so a spot just inside
 	// the end leaves it at the edge of the lee or in the open (seen in halt and cover-hold testing). Keep spots on a
 	// long wall 1.5 m in from its ends.
-	// A lateral transfer needs room for the final short step inside
-	// the new screen. Keep the ordinary object slots for first cover.
-	private _endMargin = [[0.55,1.1] select _interior, 1.5] select (_maxDim >= 5);
+	private _endMargin = [0.55, 1.5] select (_maxDim >= 5);
 
 	if (_isElongated) then {
 		private _unitModel = _obj worldToModel (ASLToAGL _unitASL);
@@ -945,7 +942,7 @@ bcombat_fnc_find_cover_pos = {
 
 // Geometry is shared by destination-only requests and decisions with alternatives.
 bcombat_fnc_cover_collect = {
-	params ["_unit", "_enemy", "_r1", "_r2", "_area", "_incoming", ["_snapshot", []], ["_interior", false]];
+	params ["_unit", "_enemy", "_r1", "_r2", "_area", "_incoming", ["_snapshot", []], ["_obstaclesOnly", false]];
 	private _grp = group _unit;
 	private _p = getPosATL _unit;
 	private _unitASL = if (_snapshot isEqualTo []) then { getPosASL _unit } else { _snapshot select 0 };
@@ -1043,7 +1040,7 @@ bcombat_fnc_cover_collect = {
 		if (count _hardList > 16) then { _hardList resize 16; };
 
 		{
-			private _eval = [_x select 1, true, _unit, _enemy, _unitASL, _threatASL, _hasAnchor, _area, _grp, _reservations, _outdoorReach, _ctx, _interior] call bcombat_fnc_cover_eval_outdoor;
+			private _eval = [_x select 1, true, _unit, _enemy, _unitASL, _threatASL, _hasAnchor, _area, _grp, _reservations, _outdoorReach, _ctx] call bcombat_fnc_cover_eval_outdoor;
 			if (!isNil "_eval") then {
 				private _score = _eval select 4;
 				private _ret = [_eval select 0, _eval select 1, _eval select 2, _eval select 3];
@@ -1072,7 +1069,7 @@ bcombat_fnc_cover_collect = {
 		};
 
 		// 3. Terrain defilade fallback in open terrain when no nearby hard cover scored well.
-		if (!_interior && { _hasAnchor && { _bestScore < 30 } }) then {
+		if (!_obstaclesOnly && { _hasAnchor && { _bestScore < 30 } }) then {
 			private _defilade = [_unit, _unitASL, _threatASL, _r1, _area, _grp, _reservations, _outdoorReach, _ctx] call bcombat_fnc_cover_find_defilade;
 			if (!isNil "_defilade") then {
 				private _ret = [_defilade select 0, _defilade select 1, _defilade select 2, _defilade select 3];
