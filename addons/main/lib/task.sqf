@@ -1864,8 +1864,8 @@ bcombat_fnc_cover_reissue_due = {
 // Only the original reactive leg can schedule a follow-up. A delayed callback may consume only
 // its own array, even if another leg failed in the same frame.
 bcombat_fnc_cover_retry_schedule = {
-	params ["_unit", "_enemy", "_trigger", "_oldPos"];
-	if !(_trigger in ["incoming fire", "hit"] && { [_unit] call bcombat_fnc_is_ai_unit } && { [_unit] call bcombat_fnc_in_engine_attack }) exitWith {};
+	params ["_unit", "_enemy", "_trigger", "_oldPos", ["_wasAttack", false]];
+	if !(_trigger in ["incoming fire", "hit"] && { [_unit] call bcombat_fnc_is_ai_unit } && { _wasAttack || { [_unit] call bcombat_fnc_in_engine_attack } }) exitWith {};
 	[group _unit] call bcombat_fnc_owner_watch_group;
 	private _token = [time + 2.05, time + 4, group _unit, _enemy, _trigger, _oldPos];
 	_unit setVariable ["bcombat_cover_retry", _token];
@@ -2046,10 +2046,10 @@ bcombat_fnc_cover_launch = {
 		_args param [8, []]
 	} else { [] };
 	[_unit, _anchor, _pos, _priorMove, _sharedRoute, _duty] call bcombat_fnc_cover_claim_move;
-	// No further hop or travel veto. This call takes movement control even
-	// if a new order interrupts the first stride before its animation plays.
+	// A hop commits here. The first native leg can still uncover a
+	// private order in this same call, before any travel was issued.
 	private _deadline = _pending deleteAt 0;
-	if (_deadline >= 0) then { _unit setVariable ["bcombat_move_to_cover_checktime", _deadline]; };
+	if (_hopStance != "" && { _deadline >= 0 }) then { _unit setVariable ["bcombat_move_to_cover_checktime", _deadline]; };
 	private _speedCap = getForcedSpeed _unit;
 	if (!_contact) then {
 		[_unit, "bcombat_task_ai_state", ["TARGET", "AUTOTARGET"], _speedCap < 0, 20] call bcombat_fnc_save_ai_state;
@@ -2057,7 +2057,7 @@ bcombat_fnc_cover_launch = {
 	};
 
 	if (_hopStance != "") then { [_unit, _hopStance] call bcombat_fnc_cover_note_hop; };
-	_claim append [_anchor, _priorMove, _speedCap, !_fromStop && { _previousCover isEqualTo [] }];
+	_claim append [_anchor, _priorMove, _speedCap, !_fromStop && { _previousCover isEqualTo [] }, _deadline];
 	true
 };
 
@@ -2307,6 +2307,8 @@ bcombat_fnc_task_move_to_cover = {
 			if (_via == "yield") exitWith {
 				[_unit, _taskHandle, true, false] call bcombat_fnc_task_self_clear;
 			};
+			private _deadline = _claim select 4;
+			if (_deadline >= 0) then { _unit setVariable ["bcombat_move_to_cover_checktime", _deadline]; };
 			if (!_contact && { (_claim select 2) < 0 } && { getForcedSpeed _unit == (_claim select 2) }) then { _unit forceSpeed 20; };
 		};
 	};
@@ -2608,6 +2610,8 @@ bcombat_fnc_task_move_to_cover = {
 			};
 		};
 	};
+	// Capture active ATTACK before cleanup doStop, which can transiently report STOP on frame 0 before ATTACK resurfaces.
+	private _hadAttack = [_unit] call bcombat_fnc_in_engine_attack;
 	private _keepCrouch = _arrived && { [_unit] call bcombat_fnc_suppression_is_active };
 	private _cleanupStopped = [_unit, [], false, "interrupted", _keepCrouch, _stopIssued] call bcombat_fnc_task_move_to_cover_cleanup;
 	private _stopOutcome = ["none", "doStop"] select (_stopIssued || _cleanupStopped);
@@ -2629,7 +2633,7 @@ bcombat_fnc_task_move_to_cover = {
 		// A move an engine ATTACK slowed down may try again after 2 s, not after evasive cover's 10 s.
 		if (_why in ["timed out", "not reached", "moveTo fell short", "dragged off by the attack"]) then {
 			isNil {
-				if (local _unit && { local group _unit } && { call _isCurrentTask } && { [_unit] call bcombat_fnc_in_engine_attack }) then {
+				if (local _unit && { local group _unit } && { call _isCurrentTask } && { _hadAttack || { [_unit] call bcombat_fnc_in_engine_attack } }) then {
 					_unit setVariable ["bcombat_move_to_cover_checktime", time + 1];
 				};
 			};
@@ -2667,7 +2671,7 @@ bcombat_fnc_task_move_to_cover = {
 		if (call _isCurrentTask) then {
 			[_unit, _thisScript] call bcombat_fnc_task_self_clear;
 			if (_dragged && { _ownsMove } && { _canFinish } && { !_arrived }) then {
-				[_unit, _args param [1, objNull], _trigger, _pos] call bcombat_fnc_cover_retry_schedule;
+				[_unit, _args param [1, objNull], _trigger, _pos, _hadAttack] call bcombat_fnc_cover_retry_schedule;
 			};
 		};
 	};

@@ -43,8 +43,9 @@ if (_ready) then {
 		if (_kind == "pause") then { continue; };
 		isNil {
 			if (_kind == "move") then { _u doMove (_p vectorAdd [-55,0,0]); };
+			_u setVariable ["bcombat_move_to_cover_checktime", -1];
 			[_u,"bcombat_fnc_task_move_to_cover",bcombat_task_prio_cover,
-				[[_p vectorAdd [17,0,0],objNull,1,createHashMap],_e,"hit"]] call bcombat_fnc_task_set;
+				[[_p vectorAdd [17,0,0],objNull,1,createHashMap],_e,"hit",-1,time + 10]] call bcombat_fnc_task_set;
 		};
 	} forEach _lanes;
 	(_lanes select 0) params ["","_fresh"];
@@ -53,11 +54,13 @@ if (_ready) then {
 	private _issued = [{ ([_fresh,"interrupted"] call BCT_ownerEntries) isNotEqualTo [] },4,0.05] call BCT_waitUntil;
 	[_issued && { unitCombatMode _fresh == "RED" && { combatMode group _fresh == "RED" } },
 		format ["mode restored with no delayed ownership %1",[_fresh] call BCT_ownerEntries]] call BCT_assertTrue;
+	[(_fresh getVariable ["bcombat_move_to_cover_checktime",-1]) > time,"issued travel spends its cooldown"] call BCT_assertTrue;
 	_fresh setUnitCombatMode "GREEN";
 	[_fresh] call bcombat_fnc_task_clear;
 	[unitCombatMode _fresh,"GREEN","task cleanup leaves later fire policy"] call BCT_assertEqual;
 	[[{ !([_stop] call bcombat_fnc_cover_moving) && { !([_move] call bcombat_fnc_cover_moving) } },5] call BCT_waitUntil,
 		"yielded to hidden orders"] call BCT_assertTrue;
+	[_stop getVariable ["bcombat_move_to_cover_checktime",0],-1,"hidden STOP wins before the travel cooldown"] call BCT_assertEqual;
 	// ATTACK can already have stacked again. Confirm the real order
 	// once the harmless target is gone, even if the label changed.
 	{ _x allowDamage true; _x setDamage 1; } forEach [_stopEnemy,_moveEnemy];

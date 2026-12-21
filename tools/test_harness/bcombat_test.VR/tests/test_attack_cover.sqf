@@ -418,6 +418,15 @@ private _old = _retry getVariable ["bcombat_cover_retry", []];
 private _evaluated = [{ !isNil { _retry getVariable "bcombat_cover_decision" } }, 5, 0.05] call BCT_waitUntil;
 [_evaluated, "A lost reactive move should reconsider without a new incoming event"] call BCT_assertTrue;
 [isNil { _retry getVariable "bcombat_cover_retry" }, "A check consumes its token"] call BCT_assertTrue;
+// A cleanup doStop may briefly hide the ATTACK that displaced the soldier.
+isNil {
+	private _savedAttack = bcombat_fnc_in_engine_attack;
+	bcombat_fnc_in_engine_attack = {false};
+	[_retry, _kEnemy, "hit", [5420, 6250, 0], true] call bcombat_fnc_cover_retry_schedule;
+	[!isNil { _retry getVariable "bcombat_cover_retry" }, "Pre-cleanup attack can still schedule the single review"] call BCT_assertTrue;
+	_retry setVariable ["bcombat_cover_retry", nil];
+	bcombat_fnc_in_engine_attack = _savedAttack;
+};
 [_retry, _kEnemy, "reconsider", [5420, 6250, 0]] call bcombat_fnc_cover_retry_schedule;
 [isNil { _retry getVariable "bcombat_cover_retry" }, "A reconsidered leg cannot chain"] call BCT_assertTrue;
 [_retry, _kEnemy, "hit", [5420, 6250, 0]] call bcombat_fnc_cover_retry_schedule;
