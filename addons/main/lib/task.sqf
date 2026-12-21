@@ -1899,8 +1899,14 @@ bcombat_fnc_cover_travel = {
 	private _trigger = [_unit, "trigger", ""] call bcombat_fnc_cover_field;
 	private _attack = _trigger != "contact" && { [_unit] call bcombat_fnc_in_engine_attack };
 	private _yield = false;
-	if (_attack && { _fresh && { _trigger in ["incoming fire", "hit"] } }
-		&& { ([_unit] call bcombat_fnc_cover_issued_move) isEqualTo [] }
+	// On short quiet legs the native attack can find another angle
+	// after the trip. Pay its restart cost only for distance, pressure
+	// or the existing one-shot reconsideration after confirmed drag.
+	if (_attack && { _fresh } && {
+		_trigger in ["hit", "reconsider"] || { _trigger == "incoming fire" && {
+			(_unit getVariable ["bcombat_suppression_level", 0]) > 25 || { _unit distance2D _pos > bcombat_hop_max_dist }
+		} }
+	} && { ([_unit] call bcombat_fnc_cover_issued_move) isEqualTo [] }
 		&& { [_unit, _pos] call bcombat_fnc_can_interrupt_attack }) then {
 		// Restore before issuing anything, in this unscheduled call. No
 		// pending write can follow the soldier across locality or a task.
