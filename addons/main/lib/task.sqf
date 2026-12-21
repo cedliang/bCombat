@@ -1818,17 +1818,43 @@ bcombat_fnc_cover_retry_check = {
 	[_unit, _enemy, true, true, [], "reconsider", -1, _oldPos] call bcombat_fnc_evasive_cover;
 };
 
-// Sends a cover move's travel leg to _pos and records it. Returns how: "doMove", or "moveTo" for a soldier under an
-// engine ATTACK, whose doMove the engine buries under the ATTACK without moving him (VR probe, December
-// 2026: 0/9 do/command variants moved an ATTACK subordinate; moveTo did, 20/20, starting 0.7-9 s later, fastest with
-// the soldier told to look where he goes). The ATTACK stays his command underneath and resumes once the move ends.
-// In a player's squad too (Cedric, December 2026): an ATTACK there is often the player's Engage order, and cover still
-// goes first; the Engage resumes after the move, as any ATTACK does.
+// Only the first planner leg of a fresh reaction can cancel ATTACK.
+// After our own doMove a newly surfaced MOVE could be either soldier's
+// order. Keep the bounded moveTo fallback then, and for player Engage.
 bcombat_fnc_cover_travel = {
 	if (canSuspend) exitWith { [bcombat_fnc_cover_travel, _this] call CBA_fnc_directCall };
-	params ["_unit", "_pos", ["_stance", "Up"], ["_observation", []]];
+	params ["_unit", "_pos", ["_stance", "Up"], ["_observation", []], ["_fresh", false]];
 
-	if (([_unit, "trigger", ""] call bcombat_fnc_cover_field) != "contact" && { [_unit] call bcombat_fnc_in_engine_attack }) exitWith {
+	private _trigger = [_unit, "trigger", ""] call bcombat_fnc_cover_field;
+	private _attack = _trigger != "contact" && { [_unit] call bcombat_fnc_in_engine_attack };
+	private _yield = false;
+	if (_attack && { _fresh && { _trigger in ["incoming fire", "hit"] } }
+		&& { ([_unit] call bcombat_fnc_cover_issued_move) isEqualTo [] }
+		&& { [_unit, _pos] call bcombat_fnc_can_interrupt_attack }) then {
+		// Restore before issuing anything, in this unscheduled call. No
+		// pending write can follow the soldier across locality or a task.
+		[_unit] call bcombat_fnc_cover_spend_review;
+		private _mode = unitCombatMode _unit;
+		_unit setUnitCombatMode "BLUE";
+		private _below = currentCommand _unit;
+		if (local _unit && { alive _unit && { unitCombatMode _unit == "BLUE" } }) then {
+			_unit setUnitCombatMode _mode;
+		};
+		_attack = [_unit] call bcombat_fnc_in_engine_attack;
+		// A buried personal MOVE can still report DoNotPlan at the old
+		// point. Only an empty command permits a new doMove.
+		_yield = !(_below == "" || { _below in bcombat_engine_attack_commands })
+			|| { !_attack && { currentCommand _unit != "" } }
+			|| { unitCombatMode _unit != _mode || { !([_unit, _pos] call bcombat_fnc_can_interrupt_attack) } };
+		[_unit, "attack", ["interrupted", "yielded"] select _yield, _below, "first cover leg"] call bcombat_fnc_owner_log;
+	};
+	if (_yield) exitWith {
+		[_unit, "cover", "abandoned", "none", "order under attack"] call bcombat_fnc_owner_log;
+		[_unit, "move"] call bcombat_fnc_owner_release;
+		[_unit] call bcombat_fnc_cover_blacklist_release;
+		"yield"
+	};
+	if (_attack) exitWith {
 		_unit setVariable ["bcombat_search_move", nil];
 		_observation set [0, (expectedDestination _unit) param [0, []]];
 		[_unit, _pos, _stance, "moveTo"] call bcombat_fnc_cover_issue_move;
@@ -1954,7 +1980,7 @@ bcombat_fnc_cover_launch = {
 	};
 
 	if (_hopStance != "") then { [_unit, _hopStance] call bcombat_fnc_cover_note_hop; };
-	_claim append [_anchor, _priorMove, _speedCap];
+	_claim append [_anchor, _priorMove, _speedCap, !_fromStop && { _previousCover isEqualTo [] }];
 	true
 };
 
@@ -2109,7 +2135,8 @@ bcombat_fnc_task_move_to_cover = {
 		private _stance = ["Middle", "Up"] select (_d > 12 || { stance _u == "PRONE" });
 		_u setUnitPosWeak _stance;
 		_u setVariable ["bcombat_stance", _stance];
-		[_u, _p, _stance, _ho select 1] call bcombat_fnc_cover_travel;
+		private _via = [_u, _p, _stance, _ho select 1, _claim select 3] call bcombat_fnc_cover_travel;
+		if (_via == "yield") exitWith { _ho set [0, "yield"]; false };
 		_ho set [0, "move"];
 		true
 	};
@@ -2183,6 +2210,9 @@ bcombat_fnc_task_move_to_cover = {
 
 	if !(call _isCurrentTask) exitWith {};
 	if (_hopResult == "launch veto") exitWith {};
+	if ((_hopHandoff select 0) == "yield") exitWith {
+		[_unit, _taskHandle, true, false] call bcombat_fnc_task_self_clear;
+	};
 	if (_hopResult == "order") exitWith {
 		[_unit, "cover", "abandoned", "none", "order replaced"] call bcombat_fnc_owner_log;
 		[_unit, "move"] call bcombat_fnc_owner_release;
@@ -2196,7 +2226,10 @@ bcombat_fnc_task_move_to_cover = {
 		isNil {
 			if !([_unit, _taskHandle, _args, _claim] call bcombat_fnc_cover_launch) exitWith {};
 			_travelStarted = currentCommand _unit != "STOP";
-			[_unit, _pos, "Up", _planBefore] call bcombat_fnc_cover_travel;
+			private _via = [_unit, _pos, "Up", _planBefore, _claim select 3] call bcombat_fnc_cover_travel;
+			if (_via == "yield") exitWith {
+				[_unit, _taskHandle, true, false] call bcombat_fnc_task_self_clear;
+			};
 			if (!_contact && { (_claim select 2) < 0 } && { getForcedSpeed _unit == (_claim select 2) }) then { _unit forceSpeed 20; };
 		};
 	};
