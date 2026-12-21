@@ -28,9 +28,9 @@ A headless client reports `role=HC`. The same line lists the local logging and c
 
 Play a familiar mission with the defaults. Watch a squad come under fire near a wall. Soldiers weigh smoke alongside nearby cover. You may see a short dash to shelter, a pause until the threat eases, then a return to the squad's route. If a patrol investigates a shot, watch where it searches after the shooter moves away.
 
-**Combined movement and cover playtest.** AI-led followers in COMBAT can [keep moving through a leader’s pause](docs/plans/movement_fluidity.md) on an active MOVE route. Both changes are on by default. Watch how many soldiers cross together, whether they interrupt a good stride, and who follows a waypoint edit after contact.
+**[Combined movement and cover playtest](docs/plans/fluidity_cover_playtest.md).** AI-led followers in COMBAT can [keep moving through a leader’s pause](docs/plans/movement_fluidity.md) on an active MOVE route. Both changes are on by default. Watch how many soldiers cross together, whether they interrupt a good stride, and who follows a waypoint edit after contact.
 
-**[Fighting from successive positions](docs/plans/successive_cover.md)** After taking shelter, an AI-led rifleman who recently saw the enemy can move straight to a nearby low wall for another view and try again if that opening closes. Watch for firing from the new position, standing exposure and delay in returning to the squad. Disable **Initiative in Lulls** to turn these moves off along with other voluntary actions.
+**[Fighting from successive positions](docs/plans/successive_cover.md).** After taking shelter, an AI-led rifleman who recently saw the enemy can move straight to a nearby low wall for another view and try again if that opening closes. Watch for firing from the new position, standing exposure and delay in returning to the squad. Disable **Initiative in Lulls** to turn these moves off along with other voluntary actions.
 
 **In the development build**, an AI-led soldier reaching the usual cover time limit after taking fire may [stay up to ten more seconds](docs/plans/cover_reassessment.md) to recover or use a screened opening. A leader staying put can also delay the squad.
 

@@ -10,7 +10,7 @@
 
 **CEH is the released default, merged in `787a100`.** [Production code and checks](../plans/cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves) at `912483d` build on `635c1f3` and retain the first-issue cooldown correction. Use editable group waypoints for squad movement. [The public guide](../../readme.md#for-mission-makers-and-server-admins) describes the same-point limitation, including new orders. No selector ships. [Recovery](cover_policy.md#revisiting-recovery) stays on its own pinned branch as a fallback for a demonstrated mission need.
 
-**[Read the playtest handover first](prototype_review.md).** Both gameplay agents are finished. Local `codex/movement_fluidity` at `7596316` and `codex/successive_cover` at `635fa43` await separate human playtests. The portable archive includes Git history, PBOs, replays and failures. Both full suites had intermittent failures. Neither branch has approval to merge. No combined build exists.
+**[Read the playtest handover first](prototype_review.md).** Both gameplay agents are finished. Local `codex/movement_fluidity` at `7596316` and `codex/successive_cover` at `635fa43` await separate human playtests. The portable archive includes Git history, PBOs, replays and failures. Both full suites had intermittent failures. Neither branch has approval to merge. The [combined evaluation](../plans/fluidity_cover_playtest.md) is available on its own branch.
 
 **In progress elsewhere.** `codex/teamfight_benchmarks` has a draft plan for the larger field comparison. Check the developer checkout and live origin before commissioning anything similar. The [original briefs and controls](fluidity_and_cover.md) remain useful for review.
 

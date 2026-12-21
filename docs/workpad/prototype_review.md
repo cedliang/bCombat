@@ -2,7 +2,7 @@
 
 22 December 2026 · [Coordinator index](README.md) · [Roadmap](../decision_roadmap.md#what-to-do-next) · [Original briefs and controls](fluidity_and_cover.md)
 
-**Decision pending.** Two xhigh subagents finished independent branches. The coordinator recommends separate playtests. Neither has a recorded human verdict or approval to merge. No combined build exists. Check for newer instructions from the maintainer before acting. The independent benchmark assignment is underway.
+**Decision pending.** Two xhigh subagents finished independent branches. The coordinator recommends separate playtests. Neither has a recorded human verdict or approval to merge. The [combined evaluation](../plans/fluidity_cover_playtest.md) is available on its own branch. Check for newer instructions from the maintainer before acting. The independent benchmark assignment is underway.
 
 ## Pins and recovery
 
@@ -52,7 +52,7 @@ Both builds passed HEMTT, harness self-test, ten focused regressions each and HC
 
 1. Get the maintainer's observations for each exact build. Prefer a fast, reversible gameplay revision where a visible shortcoming remains. Accept slower progress, some exposure or a benchmark loss when the trade improves the fight. Preserve editable squad routes, mission locks, perceived knowledge and current fire permissions. Keep one tactical valuation for YELLOW and RED.
 2. Check for the benchmark handoff before starting any overlapping work. At inspection the branch was at `0aa4540` with an uncommitted plan marked in progress and no published tip. Verify actual implementation and fixture digest on arrival. Compare 24 versus 24 under damage using fresh mission pairs, same-build variation, observer cost, simulation speed, simultaneous progress, useful protected participation and actual order execution. Count how often each prototype could intervene. Keep the small reproductions too.
-3. If the maintainer authorises a combined evaluation, preserve both standalone controls and use a separate branch. The code edits affect separate functions in `predicates.sqf`. Reconcile overlapping documentation and test registrations. Check release from the second hold, leader movement, first free maintenance pass, a concurrent order edit and renewed fire. No combined gameplay has been tested. Agree substantive merges with the maintainer.
+3. The maintainer authorised a separate combined evaluation. Preserve both standalone controls. The code edits affect separate functions in `predicates.sqf`. Reconcile overlapping documentation and test registrations. Check release from the second hold, leader movement, first free maintenance pass, a concurrent order edit and renewed fire. Combined automated results are in the evaluation record. Human acceptance remains open. Agree substantive merges with the maintainer.
 
 ## Branch disposition
 
