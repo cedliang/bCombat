@@ -1,5 +1,7 @@
 # Native ATTACK and the soldier's use of cover · Codex
 
+Historical record of the independent Codex candidate. See [the combined playtest plan](attack_tactical_authority_synthesis.md) for the current implementation and verification.
+
 [ATTACK as an objective](../decision_roadmap.md#attack-as-an-objective) · Contributor investigation, 21 December 2026 · `codex/attack_tactical_authority_codex` from `ceb886e9e97ce8be49ad704b229d7687ddd8e11e`
 
 ## Plan before implementation

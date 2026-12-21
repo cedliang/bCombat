@@ -47,7 +47,9 @@ Open **Addon Options → bCombat** for feature switches. **bCombat Advanced** ho
 | Try cover on sight before anyone shoots | Enable **Experimental: Contact Cover** under **Cover & Stance**. Leave **Reactive Cover Under Fire** on and **Cover Eligible Units** set to **All units**. This can slow an advance. |
 | Let riflemen lean round the end of a wall to fire | Enable **Experimental: Native Lean** under **Cover & Stance** and leave **Initiative in Lulls** on. Lean is off by default. It helps only a kneeling soldier holding cover within about half a metre of the end, and each lean leaves them about 0.2 m closer to it. |
 
-**Codex ATTACK playtest.** In an AI-led group, an incoming round or hit can prompt a soldier to break off a native attack to reach cover. The soldier can also pause briefly while attacking from a screened position. Watch for delayed pursuit after a detour. These experimental behaviours are active on this branch and exclude player-led groups.
+**[ATTACK playtest](docs/plans/attack_tactical_authority_synthesis.md).** In AI-led squads, a hit, heavy suppression or a long dash to cover can prompt a soldier to break off an attack. For a short trip under light fire, the soldier normally keeps the attack active. Watch whether they find the enemy again after a detour.
+
+A soldier already attacking from cover can pause briefly to recover under fire or use a clear firing angle, including over a low wall. Watch whether they move on when the view closes or the fire dies away. Both changes are active by default on this branch. They exclude player-led squads.
 
 A soldier who reaches cover can now hold it up to 80 m from the squadmate they will rejoin. This also applies to player-led squads. They can still leave earlier when the leader moves on, the threat passes or a new order arrives. The cover search radius is unchanged.
 
