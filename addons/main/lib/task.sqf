@@ -256,10 +256,9 @@ bcombat_fnc_task_set = {
 		[_unit, scriptNull, true, format ["preempted by %1", _task select [17, 40]]] call bcombat_fnc_task_clear;
 	};
 
-	if (_task != "bcombat_fnc_task_fire") then { [_unit, "new task"] call bcombat_fnc_cover_unpause; };
-
 	// Retire standalone suppression before spawning a new task; keep blocked LOF holds active until clear.
 	if (_task != "bcombat_fnc_task_fire") then {
+		[_unit, "new task"] call bcombat_fnc_cover_unpause;
 		if (!isNil { _unit getVariable "bcombat_lof_watch" }) then {
 			[_unit, false] call bcombat_fnc_lof_watch_stop;
 		};
@@ -1276,13 +1275,15 @@ bcombat_fnc_cover_attack_check = {
 	if (_active && { _target != _focus || { _plan == "resume" } }) exitWith { [_unit, "opportunity lost"] call bcombat_fnc_cover_unpause; };
 	if (!_active && { _plan != "resume" }) then {
 		_focus = _target;
-		_until = time + 3;
+		_until = (time + 3) min (_hold select 4);
 		[_unit] call bcombat_fnc_cover_spend_review;
 		[_unit, "bcombat_cover_pause", [], true, bcombat_cover_pause_speed] call bcombat_fnc_save_ai_state;
 		_unit forceSpeed bcombat_cover_pause_speed;
 		[_unit, "attack", "paused", "forceSpeed", _plan] call bcombat_fnc_owner_log;
 	};
-	[bcombat_fnc_cover_attack_check, [_unit, _hold, _position, _duty, _checkUntil, _until, _focus], [0.5, 0.2] select _attack] call CBA_fnc_waitAndExecute;
+	private _delay = [0.5, 0.2] select _attack;
+	if (_until >= 0) then { _delay = _delay min (_until - time); };
+	[bcombat_fnc_cover_attack_check, [_unit, _hold, _position, _duty, _checkUntil, _until, _focus], _delay] call CBA_fnc_waitAndExecute;
 };
 
 // Check one perceived bearing. A fresh danger clock can support shelter.

@@ -336,7 +336,8 @@ bcombat_fnc_can_pause_attack = {
 	_duty params ["_group", "_leader", "_index", "_count", "_wp"];
 	[_unit] call bcombat_fnc_is_ai_unit && { [_unit] call bcombat_fnc_cover_owns_stop }
 		&& { local _group && { group _unit == _group && { leader _unit == _leader } } }
-		&& { alive _leader && { [_leader] call bcombat_fnc_cover_duty_ai } }
+		&& { alive _leader && { local _leader } && { [_leader] call bcombat_fnc_cover_duty_ai } }
+		&& { _unit == _leader || { bcombat_cover_mode == 1 } }
 		&& { !([_unit] call bcombat_fnc_is_player_led) && { [_unit] call bcombat_fnc_may_open_fire } }
 		&& { !([_unit] call bcombat_fnc_cover_moving) && { !([_unit] call bcombat_fnc_grenade_evading) } }
 		&& { ([_unit, "retained", ""] call bcombat_fnc_cover_field) == "" }
