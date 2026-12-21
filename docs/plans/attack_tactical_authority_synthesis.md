@@ -34,3 +34,57 @@ Gameplay commit `ed376d9` follows the Codex delivery. Both agents independently 
 - Codex’s `a5a92aa` attack-at-claim field visits were 28/48 versus 40/61 on the parent. Only four interruptions occurred in its main panel. All eight pauses were recovery. One entirely immobile damage fixture affected the comparison. Its short-trip withdrawal experiment is stronger evidence for preserving pursuit than the field totals are for a general arrival gain.
 - Gemini’s travel and hold study at `e198a5a` reported controller arrivals of 7/8 versus 3/8 on long controlled trips. Its heavy RED benchmark gave 5 versus 2.75 west survivors on average across four trials per side. It used broader interruption, extra travel time, a finishing movement and a different hold controller. Small live samples cannot establish the contribution of any single mechanism. The later cleanup correction and final binary were distinct from that benchmark. The unpublished Gemini implementation is preserved locally at `4e27efe`. The adapted [controlled comparison](../../tools/test_harness/bcombat_test.VR/bench/bench_attack_authority.sqf) runs on both sides using the same checkout.
 - The combined build keeps both interventions enabled with no new configuration setting. The optional native lean keeps its existing setting. There is no group policy change, repeated cancellation, or remote combat-mode write. A private command that remains hidden during ordinary STOP cleanup can still be lost.
+
+## Verification and qualification
+
+- The gameplay, `ed376d9`, produces `bcombat_main.pbo` SHA-256 `a15c3f4a3529fc2e690aaab36bda02c85fe736cc53be5bb7d8f197f7a9d9d3fc`. Independent HEMTT builds from an export and the checkout matched. HEMTT check, build without binarisation, harness self-test and 55 analyzer tests passed.
+- Initial combined commit `f3ac854` passed 84/85. Its cooldown was recorded just after command issue, too late for an observer running synchronously inside the call. The correction sets the deadline after the veto and before issuing movement. The original test is unchanged. On `ed376d9`, the full dedicated and HC run `872f01f4` passed 85/85, including HC locality, zero skips and zero script diagnostics.
+- Ten focused repetitions (`c0d2a011`) passed 10/10 each for cover launch, waypoint edits and the new ATTACK checks. The older attack-cover fixture passed 9/10. One stationary Halt case never requested movement (K3). See also [previous Halt and preemption intermittency](cover_policy.md). Five isolated copies passed 4/5. One interrupted moveTo ran on after doStop and doFollow (K2), as did one of six isolated copies on the identical parent PBO used for comparisons. Both used the explicit request path, outside cancellation eligibility. These observations establish a shared issue and leave its incidence unresolved.
+- First corrected comparison `ab1-b012aaafa98a` was interrupted and excluded. The first control `ab1-5cebfd3875ed` used the earlier regression mission. The analyzer rejected it as a match after the test changes. Both original records remain separate. Use the fresh matched comparisons below.
+
+### Playtest checks
+
+1. Against a withdrawing opponent, compare obtaining shelter with time to actually find another angle after short and long trips. A renewed ATTACK label is insufficient. Listen for radio calls when a soldier cancels an attack.
+2. Compare a working low barrier with a blind wall. Watch for firing into cover, prolonged idle shelter and movement after the threat shifts. Level 70 logs `attack interrupted`, `attack yielded`, `attack paused`, `attack resumed` and `cover departed`. Level 30 logs the comparison.
+3. Compare aggressive waypointless RED encounters, ordinary YELLOW patrols and FULL assaults. Edit a waypoint, give a personal order and use player Engage, Stop and regroup. Check in hosted play and with Zeus, JIP and real ownership changes. Scripted controls cannot establish human acceptance.
+
+### Controlled comparisons
+
+The test checkout at `704cd4e` has the gameplay and fixtures of `ed376d9`. Compare the parent `ceb886e` and that candidate with two repetitions each. The same-build control uses the parent on both sides. The reported changes are descriptive. A/B health does not establish improvement.
+
+```sh
+focus=attack_red,attack_openings,travel_native_attack,travel_hop_attack,hold_tall_blind,hold_low_productive,hold_contact_loss,buried_order_compat,player_engage_compat,advance_full,advance_normal_damage,squad_leader_moves
+python3 tools/run_tests.py ab --base ceb886e --head ed376d9 -k bench_attack,bench_advance,bench_cover_hold --scenario "$focus" --repeat 2 -j 12
+python3 tools/run_tests.py ab --base ceb886e --head ceb886e -k bench_attack,bench_advance,bench_cover_hold --scenario "$focus" --repeat 2 -j 16
+```
+
+| Scenario and observation | Parent | Combined |
+|---|---:|---:|
+| Long planner trip, ATTACK at start | 8/8 | 8/8 |
+| Long trip with an arrival entry | 5/8 | 6/8 |
+| Long trip, samples with two torso points screened | 16.1% | 61.4% |
+| First full screen, seconds among observed cases | 16.68 (5/8) | 6.96 (6/8) |
+| Blind wall, two points screened under fire | 82.4% | 94.2% |
+| Personal sight beyond 3 m after fire stopped | 3/8 | 6/8 |
+| Moved after the contact shifted | 8/8 | 8/8 |
+| Opening, linked rounds with two points screened | 22 of 97 | 23 of 82 |
+| Opening, sight recovered after the obstacle | 16/16 | 15/16 |
+| Moving leader, rejoined | 8/8 | 7/8 |
+
+The long-trip screen fraction improved in both repeats. An arrival entry can reflect another attempt and is distinct from physical screening. Blind-wall idle hold fraction increased from 0.316 to 0.360. Time with sight and protection in the established-opening fixture averaged 2.03 versus 1.98 seconds across 16 assignments per side. Only three candidate assignments registered the new pause there. The main build has no evidence of a general improvement in protected engagement.
+
+Do not treat every staged trip as an ATTACK interruption. Only 0/8 parent and 1/8 candidate hop actors were already attacking, as were 1/8 and 2/8 in the private-order fixture. Seven of eight simulated player-led candidate assignments began attacking. None registered the new speed cap or an interruption. The explicit hidden-order and locality regressions are stronger checks than the benchmark setup.
+
+Ordinary RED without damage was less convincing. Idle share rose 0.267 to 0.375 and shots fell 20.0 to 16.2 per soldier. In RED with damage, arrivals increased 0.293 to 0.625 per soldier and shots rose 12.6 to 19.5, but exposure rose 0.245 to 0.365. Heavy RED west survival changed by −1.5 and +2.5 across repeats. FULL and damage-enabled NORMAL advance differed by about a metre or less on average with opposing repeat directions. Each of these cells had four trials per side. Judge whether a slower or interrupted assault earns its delay in play.
+
+Keep the earlier three-repeat comparison at `f3ac854` separate. Long trips showed 7/12 versus 12/12 controller arrivals, but ATTACK was present initially in only 6/12 and 4/12. Early opening drift fell 5.96 to 4.22 m and protected linked rounds rose 17 to 29 across 24 assignments per side. Heavy RED west survival fell 3.50 to 2.17 in six trials per side. Neither that survival result nor the earlier Gemini gain was reliable across builds.
+
+[Main comparison and same-build inputs](../benchmarks/attack_tactical_authority_synthesis/index.json) include `ab1-7d7834d21e21` and pilot `ab1-ac6455ea0d2c` with `ab1-7b7667bd243c`. The analyzer verified compatible coverage and same-build context for 180/180 metrics per candidate. The matching control alone varied by −28.2 percentage points in long-trip screening, −2/8 in long-trip arrivals and one west survivor under heavy RED fire. Treat observed directions as playtest leads.
+
+### Low barriers need a human check
+
+On a low H-barrier the fraction of samples with sight and at least two torso points screened decreased in **all seven repeats**. The pilot changed from 4.4% to 2.0%, the final main panel from 17.7% to 15.1%, and the [separate low-wall check](../benchmarks/attack_low_cover/index.json) from 20.5% to 14.3%. Both builds had ATTACK at the start of all main and follow-up low-wall assignments. The matching controls themselves varied by +0.8 and +5.5 percentage points. Each repeat contained four assignments. The encounters share setup and timing, so these are not seven independent estimates of field incidence.
+
+The low-wall firing event initially referenced the scenario loop’s local name. Avoid using that shot classification from the original panel. Test-only commit `d8c012b` gives the firing event the screening threshold directly. Run the above builds and a same-parent control with `-k bench_attack_authority --scenario hold_low_productive --repeat 2 -j 4` using that checkout. Runs `ab1-6cbc6f252b6c` and `ab1-34fc137f2043` matched on 9/9 metrics. In eight assignments per build, mean rounds fired with at least one screened point increased from 2.50 to 5.38. Repeat changes opposed each other and the control varied by +8.50. Partial cover may permit useful fire but cannot establish good protection or sustained observation.
+
+**Decision for playtest.** Keep the selective travel mechanism and the single reversible pause together for evaluation. Pay particular attention to the one-point low-barrier allowance, firing at the soldier’s own wall, and whether a soldier maintains an angle under real damage. If the extra time is unproductive, isolate the low-cover allowance and the pause before changing pursuit. The maintainer has not accepted this behaviour for integration.

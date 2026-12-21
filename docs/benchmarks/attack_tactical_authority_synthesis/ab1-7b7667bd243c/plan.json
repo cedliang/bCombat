@@ -1,0 +1,46 @@
+[
+  {
+    "bench_cover_hold/squad_leader_moves": 1,
+    "bench_advance/advance_full": 1,
+    "bench_advance/advance_normal_damage": 1
+  },
+  {
+    "bench_cover_hold/squad_leader_moves": 2,
+    "bench_advance/advance_full": 2,
+    "bench_advance/advance_normal_damage": 2
+  },
+  {
+    "bench_attack/attack_red": 1,
+    "bench_attack_authority/travel_native_attack": 1,
+    "bench_attack_authority/hold_low_productive": 1,
+    "bench_attack_authority/player_engage_compat": 1
+  },
+  {
+    "bench_attack/attack_red": 2,
+    "bench_attack_authority/travel_native_attack": 2,
+    "bench_attack_authority/hold_low_productive": 2,
+    "bench_attack_authority/player_engage_compat": 2
+  },
+  {
+    "bench_attack/attack_red_damage": 1,
+    "bench_attack_authority/travel_hop_attack": 1,
+    "bench_attack_authority/hold_contact_loss": 1
+  },
+  {
+    "bench_attack/attack_red_damage": 2,
+    "bench_attack_authority/travel_hop_attack": 2,
+    "bench_attack_authority/hold_contact_loss": 2
+  },
+  {
+    "bench_attack/attack_red_heavy": 1,
+    "bench_attack_authority/hold_tall_blind": 1,
+    "bench_attack_authority/buried_order_compat": 1,
+    "bench_attack_codex/attack_openings_codex": 1
+  },
+  {
+    "bench_attack/attack_red_heavy": 2,
+    "bench_attack_authority/hold_tall_blind": 2,
+    "bench_attack_authority/buried_order_compat": 2,
+    "bench_attack_codex/attack_openings_codex": 2
+  }
+]

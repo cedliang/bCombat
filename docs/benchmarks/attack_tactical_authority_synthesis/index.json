@@ -1,0 +1,54 @@
+{
+  "baseline": "ceb886e",
+  "failed_reason": null,
+  "purpose": "Compare selective travel and conditional retention on the reassessment branch, including the earlier deadline pilot",
+  "reference": "docs/plans/attack_tactical_authority_synthesis.md",
+  "runs": [
+    {
+      "baseline_side": "base",
+      "candidate": "ed376d9",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-7d7834d21e21",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "e45dd85695fbd90dbcec3feaf1665954918c5d53755ec456ee8a7e824bde9949",
+        "plan.json": "056e555a563b9ead748ab5481fbc819e3d5225920bfc91d167cd04c00d20217a",
+        "report.md": "c57db46cfa0010a855f5c2aacb494aec275cc13a4ebd5708fe2b7cb33b8dad29",
+        "rows.csv": "6e5bcad69eb6c58f51c7e0063fea38014b10efcdb6c0efcf57574140a4fd2254"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "f3ac854",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-ac6455ea0d2c",
+      "provenance": "manifest v1",
+      "role": "A/B",
+      "sha256": {
+        "manifest.json": "b574f22342e61bbfcec8fc3f2dc6a1b9e5f451959a9f84bb5277ecba9c2217f2",
+        "plan.json": "93d8398a649f9dbdba77882ee399f3f6e71056978cfb105f7b28c9ef46db23b1",
+        "report.md": "3ff07000309eab59c8f8da95e00f502627f06086a188b26fa140d13e6840ef81",
+        "rows.csv": "a6a3262948d1f5b7b18502e61fc5d9f4f655759155c1cdf8e3cd1b29c4e7d5aa"
+      }
+    },
+    {
+      "baseline_side": "base",
+      "candidate": "ceb886e",
+      "excluded": false,
+      "health": "ok",
+      "id": "ab1-7b7667bd243c",
+      "provenance": "manifest v1",
+      "role": "A/A",
+      "sha256": {
+        "manifest.json": "a8e57483fb7cfd8f6ba4cad3b27b34c18cad2b921ced679368cc7629edcb8444",
+        "plan.json": "bc768675a3b8121c0fd2cb56ff0b97680a41cfbb3546ec0b40f33a7a1d68d78e",
+        "report.md": "59e5afaa838ec948b6dcfb5678eb4d9d416297c8e0107ef021dd9b26881806fa",
+        "rows.csv": "24f8430e656fab878924166b05594ed2248820a319c59149e0780e3028daa691"
+      }
+    }
+  ],
+  "version": 1
+}

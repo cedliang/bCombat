@@ -1,0 +1,65 @@
+{
+  "files": {
+    "plan.json": "ef1b2fa667b901fa59699abcd70294336175d757bff66a406a8993b84f03a4ee",
+    "report.md": "c8e8f19d1cee8bf486af0c644e75f6393456dda1b18faa058f83d7219592cfce",
+    "rows.csv": "881583b2d2dba3ac801077841020834ddee6a1fb7fe56ebcceaa8dc7bb076110"
+  },
+  "metadata": {
+    "builds": {
+      "base": {
+        "mod_sha256": "a45f7eeb9ce3c6429283dd97521a8d6c5a69adea1b007af86b471a72537f5439",
+        "mode": "cached",
+        "pbo_sha256": "8fd7c1d42aa46dc74c8117f7fb223bb758ee6215247c795cb234f6be9d53fa94",
+        "revision": "ceb886e9e97ce8be49ad704b229d7687ddd8e11e"
+      },
+      "head": {
+        "mod_sha256": "a45f7eeb9ce3c6429283dd97521a8d6c5a69adea1b007af86b471a72537f5439",
+        "mode": "cached",
+        "pbo_sha256": "8fd7c1d42aa46dc74c8117f7fb223bb758ee6215247c795cb234f6be9d53fa94",
+        "revision": "ceb886e9e97ce8be49ad704b229d7687ddd8e11e"
+      }
+    },
+    "checkout": {
+      "dirty": false,
+      "revision": "d8c012b6efd959f56ff0c05eb350baf743f7e34a"
+    },
+    "environment": {
+      "arma": [
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089",
+        "2.22.154089"
+      ],
+      "cba": [
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124",
+        "3.20.0.261124"
+      ],
+      "hemtt": "1.22.0",
+      "python": "3.14.10"
+    },
+    "mission_sha256": "df589381a958ccfb8e440283cfcd35fe9cf9f83c9ca00618a84b61108f3ac2bc",
+    "options": {
+      "jobs": 4,
+      "no_build": false,
+      "repeat": 2,
+      "timeout": null,
+      "workers": 4
+    },
+    "scenarios": {
+      "bench_attack_authority/hold_low_productive": {
+        "seconds": 45,
+        "trials": 4
+      }
+    },
+    "server_cfg_sha256": "0d64c55dd1b303ed51d90977edeae570cc321b830f4d4c18375cf42aea03a1ef",
+    "table_sum": "neumaier-v1",
+    "worker_pbos": [
+      "f44c4d988fe3429a8713e70cee5d9cd738b40766f75f36720715cc923cde69e1",
+      "f44c4d988fe3429a8713e70cee5d9cd738b40766f75f36720715cc923cde69e1"
+    ]
+  },
+  "run_id": "ab1-34fc137f2043",
+  "version": 1
+}
