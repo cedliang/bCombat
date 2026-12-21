@@ -1,6 +1,8 @@
 Unreleased
 ----------
 
+* Experimental branch change. AI-led soldiers who lose sight behind cover can use a lull to move directly to a nearby firing angle, up to twice within the original hold. They may stand higher or cross exposed ground to rejoin a fight. Enabled through Initiative in Lulls.
+
 * AI-led soldiers can briefly interrupt an attack to reach cover. They can also pause at a screened firing position or shelter under fire while keeping the attack active. A detour can delay pursuit. Player-led groups keep their existing engagement rules.
 
 * An AI-led soldier at the ordinary cover time limit can keep a screened position for up to ten more seconds to recover from suppression or use a personal view. This may delay the squad or cost return fire.

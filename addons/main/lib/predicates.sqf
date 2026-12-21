@@ -587,3 +587,38 @@ bcombat_fnc_can_search = {
 		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { [_unit, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act }
 };
+
+// The original area never follows the rifleman. A transfer also needs a
+// valid objective throughout the trip, including while the hop owns PATH.
+bcombat_fnc_position_intact = {
+	params ["_unit", "_episode"];
+	!isNil "_episode" && { "limits" in _episode }
+		&& { time < ((_episode get "limits") select 1) }
+		&& { [_unit, _episode get "duty"] call bcombat_fnc_cover_duty_intact }
+		&& { !([_unit] call bcombat_fnc_is_player_led) }
+		&& { _unit == leader _unit || { bcombat_cover_mode == 1 } }
+		&& { bcombat_allow_initiative && { bcombat_allow_cover } }
+		&& {
+			private _epoch = [_unit] call bcombat_fnc_cover_halt_epoch;
+			_epoch < 0 || { bcombat_allow_halt_cover && { ([group _unit] call bcombat_fnc_group_halt_state) isEqualTo [true, _epoch] } }
+		}
+};
+
+// At launch the task has the registry slot but the old STOP still stands.
+bcombat_fnc_position_permitted = {
+	params ["_unit", "_target", "_episode", ["_pos", []]];
+	private _hold = [_unit] call bcombat_fnc_cover_hold;
+	[_unit, _episode] call bcombat_fnc_position_intact
+		&& { (_hold param [4, -1]) > time && { (_hold param [8, -1]) < 0 } }
+		&& { currentCommand _unit == "STOP" && { !([_unit] call bcombat_fnc_cover_stop_pending) } }
+		&& { [_unit, _target] call bcombat_fnc_may_raise_in_cover }
+		&& { [_unit, _pos] call bcombat_fnc_can_move_to_cover }
+		&& { [_unit] call bcombat_fnc_is_in_detail_range }
+		&& { (_unit getVariable ["bcombat_lean", []]) isEqualTo [] }
+		&& { getForcedSpeed _unit < 0 && { !([_unit] call bcombat_fnc_scout_active) } }
+		&& { ([_unit, "retained", ""] call bcombat_fnc_cover_field) == "" }
+		&& { _unit checkAIFeature "SUPPRESSION" && { _unit checkAIFeature "AUTOCOMBAT" } }
+		&& { canFire _unit && { currentWeapon _unit == primaryWeapon _unit && { _unit ammo currentWeapon _unit > 0 } } }
+		&& { !(_unit getVariable ["bcombat_lof_blocked", false]) && { time >= (_unit getVariable ["bcombat_lof_suppress_until", 0]) } }
+		&& { _unit inArea (_episode get "area") && { _pos isEqualTo [] || { _pos inArea (_episode get "area") } } }
+};

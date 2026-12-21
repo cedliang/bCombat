@@ -28,6 +28,8 @@ A headless client reports `role=HC`. The same line lists the local logging and c
 
 Play a familiar mission with the defaults. Watch a squad come under fire near a wall. Soldiers weigh smoke alongside nearby cover. You may see a short dash to shelter, a pause until the threat eases, then a return to the squad's route. If a patrol investigates a shot, watch where it searches after the shooter moves away.
 
+**[Successive cover prototype](docs/plans/successive_cover.md)** is active by default on this branch. After taking shelter, an AI-led rifleman who recently saw the enemy can move straight to a nearby low wall for another view and try again if that opening closes. Watch for firing from the new position, standing exposure and delay in returning to the squad. Disable **Initiative in Lulls** to turn these moves off along with other voluntary actions.
+
 **In the development build**, an AI-led soldier reaching the usual cover time limit after taking fire may [stay up to ten more seconds](docs/plans/cover_reassessment.md) to recover or use a screened opening. A leader staying put can also delay the squad.
 
 When a soldier stays behind a wall, watch what happens as the pressure eases. An AI-led soldier who loses sight may rise to check a remembered position. If the view stays blocked, the soldier can try again when an opening appears. At a halt with no outstanding movement order, a crouched rifleman who cannot see over the wall may try one short walk to its right edge. This can expose the shoulder and draws return fire. These actions use **Initiative in Lulls**, enabled by default.
