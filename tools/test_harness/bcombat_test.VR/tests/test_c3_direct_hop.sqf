@@ -303,7 +303,7 @@ private _orders = [];
 	_u setVariable ["bcombat_move_to_cover_checktime", time + 60];
 	private _cover = [_base vectorAdd [_x, 0, 0], objNull, 2, createHashMap];
 	[[_u, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [_cover, objNull, "incoming fire"]] call bcombat_fnc_task_set, "hop-7 cover should start"] call BCT_assertTrue;
-	_orders pushBack [_u, _base vectorAdd [7, -12, 0], _x, createHashMap];
+	_orders pushBack [_u, _base vectorAdd [7, -12, 0], _x, createHashMap, animationState _u];
 } forEach [7, 22];
 [{
 	{
@@ -317,13 +317,13 @@ private _orders = [];
 	(_orders findIf { count (_x select 3) == 0 }) < 0
 }, 9, 0.02] call BCT_waitUntil;
 {
-	_x params ["_u", "_order", "_length", "_hop"];
+	_x params ["_u", "_order", "_length", "_hop", "_pose"];
 	private _followed = [{
 		(_hop getOrDefault ["result", ""]) == "order" && { !([_u] call bcombat_fnc_cover_moving) }
 			&& { currentCommand _u == "MOVE" } && { _u distance2D _order < 9 }
 	}, 7, 0.05] call BCT_waitUntil;
 	[_followed && { [_u] call _restored } && { !([_u, "move"] call bcombat_fnc_owner_holds) },
-		format ["hop-7 %1 m move should yield during braking and follow the new order (cmd=%2 log=%3)", _length, currentCommand _u, [_u] call BCT_ownerEntries]] call BCT_assertTrue;
+		format ["hop-7 %1 m move should yield during braking and follow the new order (cmd=%2 pose at cover start %3, now %4, log=%5)", _length, currentCommand _u, _pose, animationState _u, [_u] call BCT_ownerEntries]] call BCT_assertTrue;
 } forEach _orders;
 
 [_cleanup] call BCT_cleanup;
