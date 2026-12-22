@@ -5,6 +5,7 @@
   python3 tools/suite_history.py -k attack_cover      # one test: failing against passing conditions
   python3 tools/suite_history.py --since 12 --rev c95a855
   python3 tools/suite_history.py --runs               # one line per run and its verdict
+  python3 tools/suite_history.py --ground [-k lean]   # which ground each test used, and who shares it
 
 A failure rate is only as good as its denominator: compare like with like (same revision, filter and load).
 Standard library only.
@@ -125,6 +126,36 @@ def runs(rows: list[dict]) -> None:
               f"min fps={min(fps) if fps else -1:.0f} {' '.join(failed)}")
 
 
+def ground(rows: list[dict], tokens: list[str]) -> None:
+    """The 250 m cells each test's soldiers used in the newest full run, as a map, and the tests sharing ground."""
+    full = [r for r in rows if not r.get("filter") and r.get("ground")]
+    if not full:
+        print("no full run with ground cells in the history")
+        return
+    newest = max(full, key=lambda r: r.get("time", 0))["run"]
+    cells = defaultdict(set)
+    for r in full:
+        if r["run"] == newest:
+            cells[r["test"]].update(tuple(map(int, c.split(":"))) for c in r["ground"])
+    print(f"ground in run {newest}, {len(cells)} tests, one character per 250 m cell (digit: tests there)")
+    used = defaultdict(int)
+    for found in cells.values():
+        for cell in found:
+            used[cell] += 1
+    xs = [x for x, _ in used] or [0]
+    ys = [y for _, y in used] or [0]
+    for y in range(max(ys), min(ys) - 1, -1):
+        print(f"{y:4d} " + "".join("." if not used.get((x, y)) else str(min(used[(x, y)], 9))
+                                   for x in range(min(xs), max(xs) + 1)))
+    print("     " + "".join(str(abs(x) % 10) for x in range(min(xs), max(xs) + 1)) + f"  (x from {min(xs)})")
+    for name in sorted(n for n in cells if any(t in n for t in tokens)):
+        near = {other: sum(1 for (x, y) in cells[name]
+                           if any(abs(x - a) <= 1 and abs(y - b) <= 1 for (a, b) in theirs))
+                for other, theirs in cells.items() if other != name}
+        print(f"{name} {sorted(cells[name])}\n  within one cell: "
+              + (", ".join(f"{k} ({v})" for k, v in sorted(near.items(), key=lambda kv: -kv[1]) if v) or "none"))
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--history", type=Path, default=DEFAULT)
@@ -133,12 +164,16 @@ def main(argv=None) -> int:
     parser.add_argument("--rev", help="only this revision prefix")
     parser.add_argument("--run", help="only these run IDs (comma-separated)")
     parser.add_argument("--runs", action="store_true", help="one line per run")
+    parser.add_argument("--ground", action="store_true", help="map of the ground tests used in the newest full run")
     args = parser.parse_args(argv)
     rows = load(args.history, args)
     if args.runs:
         runs(rows)
         return 0
     tokens = [t for t in (args.filter or "").split(",") if t]
+    if args.ground:
+        ground(rows, tokens)
+        return 0
     names = sorted({r["test"] for r in rows if (any(t in r["test"] for t in tokens) if tokens
                     else r["verdict"] in ("fail", "missing"))})
     totals = defaultdict(lambda: [0, 0])

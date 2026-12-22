@@ -16,13 +16,16 @@ The full procedure lives in [`.agents/skills/bcombat-testing/SKILL.md`](../.agen
   A passing assertion with an RPT error elsewhere is a failure.
 - Tier 3 needs the seeded Docker volume `bcombat_arma3_test`. If it is missing, tell the user to run `python3 tools/run_tests.py seed`, which needs their Steam login. Never ask for, store or log credentials.
 - Use `--save-log` and `--verbose` to diagnose. Quote the relevant RPT lines when reporting a failure.
+- **Reading a failure.** The summary's *Conditions of failed tests* gives each failed test's server frame rate, simulated against real time, the load on the container and host, the settings it left changed and the earlier tests of its mission that used the same ground. The RPT cuts a line at about 1 kB, so each failure is also logged in full as numbered `DETAIL` lines. Every run appends one line per test to `.hemttout/test/history.jsonl`. `python3 tools/suite_history.py -k <test>` compares its failing and passing runs, `--runs` lists runs and `--ground` maps the ground each test used. How to judge a full run is in [suite reliability](../docs/research/suite_reliability.md#judging-a-full-run).
 
 ## Writing tests (`tools/test_harness/bcombat_test.VR/tests/`)
 
 - One file per feature, `test_<feature>.sqf`, registered in the `_tests` list in `initServer.sqf`. HC-aware tests must also follow the sharding rules in the skill.
 - Keep each file under about a minute of in-mission time. Shards run in parallel, so the longest single test sets the suite's wall clock. Split a longer feature by topic into `test_<feature>_<topic>.sqf` files that load a shared `<feature>_helpers.sqf` (see `test_ownership`, `test_ownership_rules`, `test_ownership_fight`), and add each new file to `DEFAULT_TEST_WEIGHTS` in `run_tests.py`.
 - Use the helpers in `tests/helpers.sqf` (`BCT_assert*`, `BCT_waitUntil`, `BCT_spawnUnit`, `BCT_waitUnitInit`, `BCT_cleanup`).
-- **Isolation**: each test gets its own VR coordinates, restores every `bcombat_*` global or setting it changes, and cleans up every unit and group it spawns. Shards run in parallel and tests run in sequence within a shard, so leaked state causes flaky neighbours.
+- **Isolation**: each test gets its own VR ground, restores every `bcombat_*` global or setting it changes, and cleans up every unit and group it spawns. Shards run in parallel and tests run in sequence within a shard, so leaked state causes flaky neighbours. A `STATE` line in the RPT names any setting a test left changed.
+  - Own ground means no other test's soldiers within about 250 m (one cell of `suite_history.py --ground`). The engine keeps state tied to a place after a fight there. Where earlier tests had fought, it kept a stopped soldier out of the `ATTACK` that `test_attack_codex` needs ([suite reliability](../docs/research/suite_reliability.md)). The band y 250-1000 m was unused in December 2026.
+  - Restore settings in the reverse order of saving them. `test_throwables` saved degradation after a helper had already changed it, restored it after the helper did, and so left degradation off for later tests.
 - Test **behavioural outcomes**, not only function return values. Examples:
   - The soldier ends up on the threat-occluded side of the wall.
   - `currentCommand` is not stranded in `STOP` after cover.
