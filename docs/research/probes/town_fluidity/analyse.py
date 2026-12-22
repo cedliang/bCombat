@@ -57,6 +57,8 @@ EDIT = (
     ("edit_least", "Slowest soldier's gain, m", 1, 0),
     ("edit_four_moving", "Four or more moving after the edit, % of time", 100, 1),
     ("edit_stall", "Longest near-stall after the edit, s", 1, 1),
+    ("walls", "Passages through something solid per soldier, whole run", 1, 2),
+    ("walls_km", "The same per km walked", 1, 1),
     ("end_lead_gap", "Farthest soldier from the leader at the end, m", 1, 0),
     ("end_mid_gap", "Farthest soldier from the squad's middle, m", 1, 0),
     ("end_over50", "Soldiers over 50 m from the middle", 1, 2),
@@ -95,6 +97,7 @@ FIGHT = (
 )
 TABLES = {"travel": (("Before the edit", QUIET), ("After the edit", EDIT)),
           "aware": (("Before the edit", QUIET), ("After the edit", EDIT)),
+          "march": (("Before the edit", QUIET), ("After the edit", EDIT)),
           "contact": (("Contact and lull", FIGHT), ("After the edit", EDIT))}
 
 

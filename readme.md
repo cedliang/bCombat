@@ -30,6 +30,8 @@ Play a familiar mission with the defaults. Watch a squad come under fire near a 
 
 **Combined movement and cover playtest.** AI-led followers in COMBAT can [keep moving through a leader’s pause](docs/plans/movement_fluidity.md) on an active MOVE route. Both changes are on by default. Watch how many soldiers cross together, whether they interrupt a good stride, and who follows a waypoint edit after contact.
 
+**[Long strides in combat](docs/plans/long_strides.md)** On a Move waypoint in COMBAT, soldiers in AI-led squads walk longer stretches instead of stopping at every piece of cover. Try a squad through a dense town, then move its waypoint while it is under way. Watch how the squad spreads, how it reacts when shot at in the open, and whether anyone is left behind. This replaces the renewal described above while it is on.
+
 **[Fighting from successive positions](docs/plans/successive_cover.md)** After taking shelter, an AI-led rifleman who recently saw the enemy can move straight to a nearby low wall for another view and try again if that opening closes. Watch for firing from the new position, standing exposure and delay in returning to the squad. Disable **Initiative in Lulls** to turn these moves off along with other voluntary actions.
 
 **In the development build**, an AI-led soldier reaching the usual cover time limit after taking fire may [stay up to ten more seconds](docs/plans/cover_reassessment.md) to recover or use a screened opening. A leader staying put can also delay the squad.
@@ -46,6 +48,7 @@ Open **Addon Options → bCombat** for feature switches. **bCombat Advanced** ho
 | --- | --- |
 | Choose targets yourself when leading a squad | Turn off **Auto-Targeting for Player Squads** under **Targeting, Pursuit & Initiative**. Your soldiers can still react to fire. |
 | Keep your AI closer to formation under fire | Turn off **Reactive Cover for Player Squads** under **Cover & Stance**. AI-led groups can still seek cover. |
+| Keep Arma's own cautious pace in COMBAT | Turn off **Long Strides in Combat** under **Cover & Stance**. To keep the squad tighter instead, raise **Long Strides Leader Pause** in the Advanced menu. |
 | Keep cover decisions but use ordinary Arma movement for the whole trip | Turn off **Direct Cover Hops** under **Cover & Stance**. |
 | Keep patrols from leaving a scripted scene to check a sound | Turn off **Investigate Heard Gunfire** under **Awareness & Hearing**. Hearing stays on. For lost visual contacts, review **Pursue Hidden Targets (AI Squads)** separately. |
 | Try cover on sight before anyone shoots | Enable **Experimental: Contact Cover** under **Cover & Stance**. Leave **Reactive Cover Under Fire** on and **Cover Eligible Units** set to **All units**. This can slow an advance. |

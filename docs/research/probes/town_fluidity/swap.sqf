@@ -23,6 +23,9 @@ if (TF_loaded) then {
 	if (TF_arm in ["v125_nocall", "combined_nocall"]) then { bcombat_fnc_danger = {} };
 	private _a = ["bcombat_fnc_danger", [["_grp setBehaviour ""COMBAT"";", " [_unit, ""alarm"", _unit] call TF_order;"]]] call TF_noteOrders;
 	[_a, parseNumber !(TF_arm in ["v125_nocall", "combined_nocall"]), "COMBAT order found"] call BCT_assertEqual;
+	if (TF_arm == "strides_rest") then { bcombat_stride_leader_pause = 1e6 };
+	if (TF_arm == "strides_20") then { bcombat_stride_leader_pause = 20 };
+	if ("_paths" in TF_arm) then { call compile preprocessFileLineNumbers "paths.sqf" };
 	if (_prototype) then { call compile preprocessFileLineNumbers "fluid.sqf" };
 	bcombat_degradation_distance = -1;
 	if (!isNil "bcombat_danger_max_distance") then { bcombat_danger_max_distance = -1 };

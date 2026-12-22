@@ -76,6 +76,12 @@ TF_plans = ["", "FORMATION PLANNED", "LEADER PLANNED", "DoNotPlan", "LEADER DIRE
 TF_commands = ["", "MOVE", "STOP", "WAIT", "ATTACK", "ATTACKFIRE", "FIRE", "ATTACK AND FIRE", "FIRE AT POSITION"];
 TF_code = { params ["_list", "_v"]; private _i = _list find _v; if (_i < 0) then { _v } else { _i } };
 
+// Solid things other than people between two points.
+TF_between = {
+	params ["_man", "_from", "_to"];
+	((lineIntersectsSurfaces [_from, _to, _man, objNull, true, 4, "GEOM", "NONE"]) apply { _x select 2 }) select { !isNull _x && { !(_x isKindOf "CAManBase") } }
+};
+
 // Fast row, four times a second: decimetre offsets from the start of the route for each original member.
 TF_fast = {
 	params ["_t"];
@@ -84,12 +90,26 @@ TF_fast = {
 		private _base = _route select 2;
 		private _row = [];
 		{
-			// Did he pass through something solid since the last sample? A tight corner can look like it too.
+			private _man = _x;
+			// Did he pass through something solid since the last sample? Clipping a corner or stepping over a low wall leaves
+			// one of these nine lines clear. A wall or a closed door blocks them all.
 			private _now = (getPosASL _x) vectorAdd [0, 0, 1];
 			private _last = _x getVariable ["TF_last", _now];
 			_x setVariable ["TF_last", _now];
-			if (_now distance2D _last > 0.3 && { (lineIntersectsSurfaces [_last, _now, _x, objNull, true, 1, "GEOM", "NONE"]) isNotEqualTo [] }) then {
-				diag_log text format ["[TF] cross %1", [_x getVariable "TF_id", _t, (_now select [0, 2]) apply { round _x }]];
+			private _solid = [_x, _last, _now] call TF_between;
+			if (_now distance2D _last > 0.3 && { _solid isNotEqualTo [] }) then {
+				private _across = (vectorNormalized (_now vectorDiff _last)) vectorCrossProduct [0, 0, 0.5];
+				private _all = true;
+				{
+					private _side = _across vectorMultiply _x;
+					{
+						private _off = _side vectorAdd [0, 0, _x];
+						if (_all && { ([_man, _last vectorAdd _off, _now vectorAdd _off] call TF_between) isEqualTo [] }) then { _all = false };
+					} forEach [-0.5, 0, 0.6];
+				} forEach [-1, 0, 1];
+				diag_log text format ["[TF] cross %1", [_man getVariable "TF_id", _t, (_now select [0, 2]) apply { round _x }, parseNumber _all, (getModelInfo (_solid select 0)) select 0,
+					// Named parts. A door says so.
+					(([_solid select 0, "GEOM"] intersect [ASLToAGL _last, ASLToAGL _now]) apply { _x select 0 }) select [0, 3]]];
 			};
 			private _p = (getPosATL _x) vectorDiff _base;
 			_row append [round ((_p select 0) * 10), round ((_p select 1) * 10)];

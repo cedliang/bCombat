@@ -4,7 +4,8 @@ call compile preprocessFileLineNumbers "observe.sqf";
 private _layout = (_seed - 1) mod 2;
 private _routes = (call compile preprocessFileLineNumbers "routes.sqf") select { (_x select 1) == _layout };
 TF_cases = ["edits", "deleted", "hold", "member", "leader", "stop", "calm", "path lock", "next"];
-{ [_forEachIndex, _x, "COMBAT", 1] call TF_spawnSquad } forEach _routes;
+// One arm travels in AWARE, to show what Arma does with the same orders when no squad is in COMBAT.
+{ [_forEachIndex, _x, ["COMBAT", "AWARE"] select (TF_arm == "combined_aware"), 1] call TF_spawnSquad } forEach _routes;
 call compile preprocessFileLineNumbers "swap.sqf";
 sleep 4;
 { if (TF_loaded) then { { [[_x, 8] call BCT_waitUnitInit, "actor initialised"] call BCT_assertTrue } forEach (_x select 3) } } forEach TF_squads;

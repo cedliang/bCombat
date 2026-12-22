@@ -39,7 +39,21 @@ FL_pulses = createHashMapFromArray [
 	["p_slot0_pulse", ["leader", "AWARE", 1, true, -1]],
 	["p_slot0_pulse40", ["leader", "AWARE", 1, true, 40]],
 	["p_slot0_pulse25", ["leader", "AWARE", 1, true, 25]],
-	["p_slot0_all40", ["all", "AWARE", 1, true, 40]]
+	["p_slot0_all40", ["all", "AWARE", 1, true, 40]],
+	// Nobody is told to wait. Quick: looked at ten times a second instead of once per maintenance pass. Last value:
+	// seconds the leader has to have been standing before he plans this way, 0 for at once.
+	["p_rest", ["rest", "AWARE", 1, true, -1]],
+	["p_rest_quick", ["rest", "AWARE", 1, true, -1, true]],
+	["p_rest_late", ["all", "AWARE", 1, true, -1, false, 8]],
+	["p_rest_late5", ["all", "AWARE", 1, true, -1, false, 5]],
+	["p_rest_late12", ["all", "AWARE", 1, true, -1, false, 12]],
+	["p_rest_late20", ["all", "AWARE", 1, true, -1, false, 20]],
+	// One rule for everybody: he has been standing for so many seconds.
+	["p_same3", ["same", "AWARE", 1, true, -1, true, 3]],
+	["p_same5", ["same", "AWARE", 1, true, -1, true, 5]],
+	["p_rest_quick_late", ["all", "AWARE", 1, true, -1, true, 8]],
+	["p_all_quick", ["all", "AWARE", 1, true, -1, true]],
+	["p_all_reststint", ["reststint", "AWARE", 1, true, -1]]
 ];
 
 FL_live = {
@@ -173,7 +187,14 @@ FL_tail = {
 
 FL_pulse = {
 	params ["_unit"];
-	(FL_pulses get TF_arm) params ["_who", "_mode", "_most", "_path", "_leash"];
+	(FL_pulses get TF_arm) params ["_who", "_mode", "_most", "_path", "_leash", ["_quick", false], ["_late", 0]];
+	private _leads = _unit == leader _unit;
+	if (_unit getVariable ["FL_pending", false] || { _who == "rest" && { _leads } }) exitWith {};
+	if (_who == "reststint" && { !_leads }) then { _most = 5; _path = false };
+	if (vectorMagnitude velocity _unit > 0.3) then { _unit setVariable ["FL_still_since", nil] } else {
+		if (isNil { _unit getVariable "FL_still_since" }) then { _unit setVariable ["FL_still_since", time] };
+	};
+	if ((_leads || { _who == "same" }) && { _late > 0 } && { time - (_unit getVariable ["FL_still_since", time]) < _late }) exitWith {};
 	private _live = [group _unit] call FL_live;
 	if (_who == "leader" && { _unit != leader _unit } || { _live isEqualTo [] } || { currentCommand _unit != "MOVE" }
 		|| { vectorMagnitude velocity _unit > 0.3 } || { !(_unit checkAIFeature "AUTOCOMBAT") } || { getForcedSpeed _unit >= 0 }
@@ -187,12 +208,14 @@ FL_pulse = {
 	if (_unit != leader _unit && { _kind == "FORMATION PLANNED" } && { _unit distance2D _plan < 3 }) exitWith {};
 	if (_leash >= 0 && { _unit == leader _unit } && { [_unit] call FL_tail > _leash }) exitWith {};
 	_unit setVariable ["FL_path", false];
+	_unit setVariable ["FL_pending", true];
 	_unit setCombatBehaviour _mode;
 	[_unit, "pulse", _live select 2] call TF_order;
 	[
 		{ params ["_unit", "_until", "", "_path"]; time > _until || { _path && { _unit getVariable ["FL_path", false] } } },
 		{
 			params ["_unit", "", "_mode"];
+			_unit setVariable ["FL_pending", false];
 			diag_log text format ["[TF] pulsed %1", [_unit getVariable "TF_id", round (100 * (time - TF_zero)), combatBehaviour _unit, _unit getVariable ["FL_path", false]]];
 			if (combatBehaviour _unit == _mode) then { _unit setCombatBehaviour "COMBAT" };
 		},
@@ -202,6 +225,7 @@ FL_pulse = {
 
 if (TF_arm in FL_settings || { TF_arm in FL_levers } || { TF_arm in FL_pulses } || { TF_arm in FL_fixed }) then {
 	FL_guarded = bcombat_fnc_unstuck_unit;
+	FL_quick = (FL_pulses getOrDefault [TF_arm, []]) param [5, false];
 	FL_run = switch (true) do {
 		case (TF_arm in FL_settings): { FL_leg };
 		case (TF_arm in FL_pulses): { FL_pulse };
@@ -213,10 +237,11 @@ if (TF_arm in FL_settings || { TF_arm in FL_levers } || { TF_arm in FL_pulses } 
 		if (canSuspend) exitWith { [bcombat_fnc_unstuck_unit, _this] call CBA_fnc_directCall };
 		params ["_unit"];
 		_this call FL_guarded;
-		[_unit] call FL_run;
+		if (!FL_quick) then { [_unit] call FL_run };
 	};
 	private _all = [];
 	{ _all append (_x select 3) } forEach TF_squads;
+	if (FL_quick) then { [{ { if (alive _x && { behaviour _x == "COMBAT" }) then { [_x] call FL_pulse } } forEach (_this select 0) }, 0.1, _all] call CBA_fnc_addPerFrameHandler };
 	{
 		_x addEventHandler ["PathCalculated", {
 			params ["_unit", "_path"];

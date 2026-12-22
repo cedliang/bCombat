@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 GONE = 90
 FIELDS = ("command", "plan", "px", "py", "lead", "stance", "task", "hold", "moving", "suppression", "shots", "hits",
           "sight", "exposed", "near", "assigned", "paused", "behaviour")
-TAGS = ("p", "s", "order", "clock", "squad", "edit", "foes", "gone", "noted", "config")
+TAGS = ("p", "s", "order", "clock", "squad", "edit", "foes", "gone", "noted", "config", "cross", "path")
 
 
 def routes():
@@ -39,8 +39,8 @@ def load(path):
         r = ROUTES[name]
         origin = r[2]
         squads[index] = dict(name=name, origin=origin, way=[(w[0] - origin[0], w[1] - origin[1]) for w in r[5]], times=[], tracks=[[] for _ in range(6)], slow={},
-                             goal=[r[3][i] - origin[i] for i in (0, 1)], edit=[r[4][i] - origin[i] for i in (0, 1)],
-                             orders=[], foes=[])
+                             goal=[(goal if meta["scene"] == "march" else r[3])[i] - origin[i] for i in (0, 1)], edit=[r[4][i] - origin[i] for i in (0, 1)],
+                             orders=[], foes=[], crossed=[])
     for index, t, row in rows["p"]:
         s = squads[index]
         s["times"].append(t / 100)
@@ -56,6 +56,14 @@ def load(path):
         squads[who // 6]["orders"].append((t / 100, who % 6, kind, command, to))
     for index, places in rows["foes"]:
         squads[index]["foes"] = [[p[i] - squads[index]["origin"][i] for i in (0, 1)] for p in places]
+    # Runs recorded before the nine-line check logged any hit, corners included. They say nothing about walls.
+    checked = all(len(r) > 3 for r in rows["cross"])
+    for who, t, _, *found in rows["cross"] if checked else ():
+        if found[0]:
+            door = len(found) > 2 and any("door" in part.lower() or "gate" in part.lower() for part in found[2])
+            squads[who // 6]["crossed"].append((t / 100, who % 6, found[1] + (" door" if door else "")))
+    for s in squads.values():
+        s["checked"] = checked
     for row in rows["edit"]:
         squads[row[0]]["edited"] = row[1] / 100
         squads[row[0]]["first_live"] = row[2]
@@ -214,6 +222,9 @@ def score(meta, squad):
     slow = sorted(squad["slow"].items())
     kinds = [o[2] for o in squad["orders"] if o[0] < squad["edited"]]
     row["orders"], row["order_moves"] = len(kinds) - kinds.count("alarm"), kinds.count("move")
+    if squad["checked"]:
+        row["walls"] = len(squad["crossed"]) / 6
+        row["walls_km"] = 1000 * row["walls"] / max(leg(times, tracks, goal, first, end)["walked"], 1)
     row["split_lead"] = mean(mean(m["lead"] != 0 for m in cell[1:]) for t, cell in slow if t < squad["edited"])
     if scene == "contact":
         row.update(fight(times, tracks, slow, goal, squad))
@@ -296,7 +307,7 @@ def main():
     for folder in args.directories:
         for path in sorted(folder.glob("*.rpt.gz")):
             meta, squads, rows = load(path)
-            if meta["scene"] not in ("travel", "aware", "contact"):
+            if meta["scene"] not in ("travel", "aware", "contact", "march"):
                 continue
             if not meta["ok"]:
                 rejected.append(dict(file=path.name, failed=meta["failed"], errors=meta["errors"]))

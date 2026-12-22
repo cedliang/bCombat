@@ -29,6 +29,24 @@ ARMS = {
     "master": "5f6d839",
     "combined": "f65a95a",
     "again": "f65a95a",
+    # Later orders only: the same squads travelling in AWARE.
+    "combined_aware": "f65a95a",
+    # Long strides in combat, on top of the combined build. The leader's pause was 12 s by default at this revision.
+    # The second leaves his stops to Arma altogether.
+    "strides": "99febf8",
+    "strides_rest": "99febf8",
+    "strides_20": "99febf8",
+    # Before it told an ordered COMBAT from the engine's own alarm.
+    "strides_alarm": "6a40580",
+    # Plans and follows again before a leg that runs into a wall. Tried and left out.
+    "strides_again": "1b40102",
+    "strides_again_paths": "1b40102",
+    # The same builds with every path logged. See paths.sqf.
+    "strides_paths": "99febf8",
+    "combined_paths": "f65a95a",
+    "v125_paths": "527e4d9",
+    # The first version, whose leader waited for a man more than 25 m back.
+    "strides_gap": "2e68e9e",
     # Mission-only swaps of the two recovery helpers. See swap.sqf.
     "v125_nohelper": "527e4d9",
     "combined_helper": "f65a95a",
@@ -40,7 +58,7 @@ ARMS = {
     "combined_nocall": "f65a95a",
     "native": None,
 }
-SQF = ("server.sqf", "survey.sqf", "sight.sqf", "observe.sqf", "travel.sqf", "aware.sqf", "contact.sqf", "swap.sqf", "fluid.sqf", "mode.sqf", "challenge.sqf", "routes.sqf")
+SQF = ("server.sqf", "survey.sqf", "sight.sqf", "observe.sqf", "travel.sqf", "aware.sqf", "contact.sqf", "swap.sqf", "fluid.sqf", "mode.sqf", "challenge.sqf", "march.sqf", "paths.sqf", "routes.sqf")
 
 
 def revision(arm):
@@ -90,7 +108,7 @@ def overlays(sources, scene, arm, block):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    parser.add_argument("scene", choices=["survey", "sight", "travel", "aware", "contact", "mode", "challenge"])
+    parser.add_argument("scene", choices=["survey", "sight", "travel", "aware", "contact", "mode", "challenge", "march"])
     parser.add_argument("--arms", nargs="+", default=["v125", "master", "combined", "again"])
     parser.add_argument("--start", type=int, default=1)
     parser.add_argument("--blocks", type=int, default=1)

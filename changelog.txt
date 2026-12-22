@@ -1,6 +1,8 @@
 Unreleased
 ----------
 
+* On a Move waypoint in COMBAT, AI-led squads plan longer stretches of their route instead of stopping at every piece of cover. They cross towns much faster, spread out more and still follow a moved waypoint. Turn it off with **Long Strides in Combat**. **Long Strides Leader Pause** in the Advanced menu trades pace against spread. While it is on it replaces the formation renewal below.
+
 * In the combined playtest build, a free AI-led follower can renew its formation order through a brief leader pause on an active MOVE route. More soldiers can advance together, but some strides can break briefly. A recent shot or usable assigned firing lane takes priority.
 
 * Combined playtest. AI-led soldiers who lose sight behind cover can use a lull to move directly to a nearby firing angle, up to twice within the original hold. They may stand higher or cross exposed ground to rejoin a fight. Enabled through Initiative in Lulls.
