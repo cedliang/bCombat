@@ -76,7 +76,10 @@ if (_ready) then {
 	};
 	// Allow the engine to register the occluder under hold fire.
 	// A shot between the proposal and first issue correctly vetoes it.
-	private _blind = [{ !([_u,_e] call bcombat_fnc_is_visible) && { time - ((_u targetKnowledge _e) select 2) > 1 } },5] call BCT_waitUntil;
+	// The engine can advance the personal timestamp for several
+	// seconds after the physical ray closes. Check the ray itself.
+	private _built = time;
+	private _blind = [{ time > _built + 1 && { !([_u,_e] call bcombat_fnc_is_visible) } },5] call BCT_waitUntil;
 	[_blind,"screen settled before enabling travel"] call BCT_assertTrue;
 	isNil {
 		_raw = _u targetKnowledge _e;
