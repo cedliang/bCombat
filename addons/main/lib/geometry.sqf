@@ -139,6 +139,41 @@ bcombat_fnc_sight_fix = {
 	[_seen, +_point, _error]
 };
 
+// A firing angle needs a place to look, not permission to pursue it.
+// Keep the original personal point through a STOP or temporary movement
+// lock. Neither a later report nor a geometry query can change its date.
+bcombat_fnc_position_observe = {
+	if (canSuspend) exitWith { [bcombat_fnc_position_observe,_this] call CBA_fnc_directCall };
+	params ["_unit", "_target", "_raw", ["_view", -1]];
+	if (!bcombat_allow_initiative || { !bcombat_allow_cover } || { isNull _target }
+		|| { !local _unit || { !local group _unit } } || { !([_unit] call bcombat_fnc_is_ai_unit) }
+		|| { [_unit] call bcombat_fnc_is_player_led }) exitWith {};
+	private _fix = [_unit,_raw,time] call bcombat_fnc_sight_fix;
+	if (_fix isEqualTo [] || { _fix select 2 > 2 }) exitWith {};
+	private _old = _unit getVariable ["bcombat_position_sight",[]];
+	if ((_old param [2,-1]) >= (_fix select 0)) exitWith {};
+	if (_view < 0) then { _view = [_unit,"VIEW",_target] checkVisibility [eyePos _unit, _fix select 1]; };
+	if (_view > bcombat_visibility_threshold) then {
+		_unit setVariable ["bcombat_position_sight", [_target,group _unit] + _fix];
+	};
+};
+
+// Use the sampled place in preference to a drifting estimate for the
+// same sight. A newer personal time supersedes it even before the next poll.
+bcombat_fnc_position_evidence = {
+	params ["_unit","_target","_raw","_point"];
+	private _age = [_unit,_raw] call bcombat_fnc_opening_age;
+	private _old = _unit getVariable ["bcombat_position_sight",[]];
+	if (_old isNotEqualTo [] && { _old select 0 == _target && { _old select 1 == group _unit } }
+		&& { _old select 2 >= (_raw select 2) } && { time - (_old select 2) < bcombat_initiative_memory_seconds }
+		&& { !(_raw select 7) }) exitWith {
+		private _p = +(_old select 3);
+		_p set [2, (_p select 2) max (getTerrainHeightASL _p + 1.5)];
+		[time - (_old select 2), _p, _old select 2, "sample"]
+	};
+	[_age, _point, _raw select 2, ["report","personal"] select (_age >= 0)]
+};
+
 // One local slot [actor, group, original sight time, ASL, error, spent].
 // A reset carries no location. Prevent an immediate round trip through a
 // control change from rearming a sight that is still inside the 1 s gate.

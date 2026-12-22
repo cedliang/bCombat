@@ -122,6 +122,9 @@ bcombat_fnc_on_unit_local = {
 		// Lost locality: cancel local handles and clear transient local state
 		// without executing AL/EG unit mutations on the now-remote unit.
 		_unit setVariable ["bcombat_last_sight", nil];
+		_unit setVariable ["bcombat_position_sight", nil];
+		_unit setVariable ["bcombat_position_trip", nil];
+		_unit setVariable ["bcombat_position_next", nil];
 		_unit setVariable ["bcombat_debug_last_move", nil];
 		_unit setVariable ["bcombat_debug_danger_state", nil];
 		// Like a speed cap, the old owner's weak pose can return with

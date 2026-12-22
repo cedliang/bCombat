@@ -826,7 +826,7 @@ bcombat_fnc_cover_halt_epoch = {
 // The cover task takes the movement order just before its doMove. A hold already recorded (a new cover move
 // from a hold) is replaced; the task inherits its anchor and prior move first.
 bcombat_fnc_cover_claim_move = {
-	params ["_unit", "_anchor", "_destination", "_priorMove", ["_sharedRoute", false], ["_duty", []], ["_outdoor", true]];
+	params ["_unit", "_anchor", "_destination", "_priorMove", ["_sharedRoute", false], ["_duty", []]];
 
 	[_unit, "new claim"] call bcombat_fnc_cover_unpause;
 	private _record = [_unit] call bcombat_fnc_owner_record;
@@ -844,13 +844,18 @@ bcombat_fnc_cover_claim_move = {
 	if ((_cover getOrDefault ["trigger", ""]) != "position") then {
 		_cover deleteAt "episode";
 		// Only the executor witnessing the original duty can start one.
-		if (_outdoor && { "movingTo" in _cover } && { !("hold" in _cover) }
+		if ("movingTo" in _cover && { !("hold" in _cover) || { _priorMove isEqualTo [] && { !isNull _anchor } } }
 			&& { (_cover get "trigger") != "contact" }
 			&& { !([_unit] call bcombat_fnc_is_player_led) }
 			&& { _sharedRoute || { _priorMove isEqualTo [] && { !isNull _anchor } } }) then {
 			private _group = group _unit;
 			private _wp = _group call bcombat_fnc_group_get_waypoint;
 			private _area = [_unit, "hold"] call bcombat_fnc_leash_area;
+			// A waypointless soldier can operate beyond the formation
+			// slot. Keep this centre fixed even if the leader is the mover.
+			if (_wp select 3) then {
+				_area = [_unit] call bcombat_fnc_position_area;
+			};
 			if ((_wp select 3 || { _wp select 2 == "MOVE" }) && { _area isNotEqualTo [] }
 				&& { _destination inArea _area }) then {
 				private _duty = [_group, leader _unit, _anchor, _sharedRoute, currentWaypoint _group, count waypoints _group, _wp];
@@ -944,7 +949,7 @@ bcombat_fnc_cover_hold_begin = {
 				_episode set ["limits", [ _hold select 3, _hold select 4, _quiet, _hold select 7 ]];
 			};
 			private _delay = 1.2 + (1 - ([_unit] call bcombat_fnc_initiative_disposition));
-			if ((_episode get "legs") > 0) then {
+			if ((_episode get "legs") > 0 || { [_unit,_threat] call bcombat_fnc_position_check }) then {
 				_delay = _delay * 0.4;
 				[bcombat_fnc_position_landing, [_unit, _hold, _threat], _delay] call CBA_fnc_waitAndExecute;
 			};

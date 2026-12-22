@@ -29,7 +29,7 @@ bcombat_fnc_utility_best = {
 // Marginal value over the next firing opportunity. All options have the same
 // opportunity to recover. Prefer a working view, then a rise on ties.
 bcombat_fnc_opening_choice = {
-	params ["_view", "_level", "_bold", "_age", "_rises", ["_edge", false]];
+	params ["_view", "_level", "_bold", "_age", "_rises", ["_edge", false], ["_arrival",false]];
 	private _gain = bcombat_cover_fight_engage_bonus;
 	private _recover = _level * (0.4 - 0.2 * _bold);
 	private _options = [["continue", [0, _gain] select _view], ["recover", _recover]];
@@ -40,7 +40,9 @@ bcombat_fnc_opening_choice = {
 		private _lost = if (_before < 0 || { _after < 0 }) then { 3 } else { (_before - _after) max 0 };
 		// A kneeling lean costs like a crouching rise: the body it gives up is priced by _lost.
 		private _cost = ([3, 5] select (_pose == "Up")) + 4 * _lost / 3;
-		_options pushBack [_pose, _gain * (1 - _age / bcombat_initiative_memory_seconds) - _cost];
+		private _opportunity = _gain * (1 - _age / bcombat_initiative_memory_seconds);
+		if (_arrival) then { _opportunity = _opportunity + 6 * ((1 - _age / 30) max 0); };
+		_options pushBack [_pose, _opportunity - _cost];
 	} forEach _rises;
 	if (_edge) then {
 		// A walk takes longer than standing and can lose the entire screen.
@@ -397,7 +399,7 @@ bcombat_fnc_cover_pool = {
 		private _anchor = _s get "anchor";
 		private _search = [_anchor, bcombat_halt_max_travel, [_s get "slot", _s get "drive", _s get "heading"]];
 		private _r = bcombat_halt_max_travel + 5;
-		private _pool = [_unit, _s get "enemy", _r, _r, _s get "area", _search, [_s get "base", _anchor]] call bcombat_fnc_cover_collect;
+		private _pool = [_unit, _s get "enemy", _r min (bcombat_cover_radius select 0), _r min (bcombat_cover_radius select 1), _s get "area", _search, [_s get "base", _anchor]] call bcombat_fnc_cover_collect;
 		private _mission = [_unit, "fight"] call bcombat_fnc_leash_area;
 		// Only voluntary walks must work in the current pose. Reject low
 		// standing options cheaply, then confirm the actual height once per
@@ -408,6 +410,7 @@ bcombat_fnc_cover_pool = {
 			private _pos = _ret select 0;
 			private _d = _unit distance2D _pos;
 			_d >= bcombat_halt_min_travel && { _d <= bcombat_halt_max_travel }
+				&& { _d <= (bcombat_cover_radius select ((_ret select 2) == 1)) }
 				&& { ((_ret select 3) get "class") == "hard" }
 				&& { _bodyHeight < 1.35 || { ((_ret select 3) get "height") == "full" } }
 				&& { _mission isEqualTo [] || { _pos inArea _mission } }

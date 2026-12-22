@@ -606,7 +606,7 @@ bcombat_fnc_cover_eval_outdoor = {
 		"_grp",
 		"_reservations",
 		["_maxTravel", 0],
-		["_ctx", []]
+		["_ctx", []], ["_slots", false]
 	];
 
 	if (isNull _obj) exitWith { nil };
@@ -773,6 +773,12 @@ bcombat_fnc_cover_eval_outdoor = {
 		private _candAGL = ASLToAGL _candASL;
 		if (_area isNotEqualTo [] && { !(_candAGL inArea _area) }) then { continue; };
 		if (_unitASL distance2D _candASL < 1.2 || { _maxTravel > 0 && { _unitASL distance _candASL > _maxTravel } }) then { continue; };
+		// A voluntary trip has its own time and exposure model. Preserve
+		// alternate slots before the reactive score can discard the object.
+		if (_slots isEqualType []) then {
+			if (_allowHard) then { _slots pushBack [_candASL, _obj, 2]; };
+			continue
+		};
 		if ([_grp, _candASL, _reservations] call bcombat_fnc_cover_is_reserved) then { continue; };
 		if ([_candASL, _unit] call bcombat_fnc_cover_is_occupied) then { continue; };
 		if !([_candASL, _unit] call bcombat_fnc_cover_pos_clear) then { continue; };
@@ -952,6 +958,8 @@ bcombat_fnc_cover_collect = {
 		_threatInfo = [_unit, _enemy] call bcombat_fnc_get_threat_anchor;
 	};
 	_threatInfo params ["_hasAnchor", "_threatASL"];
+	private _slots = _incoming param [3, false];
+	private _project = _slots isEqualType [];
 	private _outdoorReach = _r1 min _maxTravel;
 	private _buildingReach = _r2 min _maxTravel;
 
@@ -984,6 +992,18 @@ bcombat_fnc_cover_collect = {
 		if (count _houses > 4) then { _houses resize 4; };
 
 		{
+			if (_project) then {
+				private _house = _x;
+				private _positions = _house buildingPos -1;
+				private _step = (count _positions / 6) max 1;
+				for "_i" from 0 to ((count _positions - 1) min 5) do {
+					private _slot = _positions select floor (_i * _step);
+					if (_slot inArea _area && { _unitASL distance (AGLToASL _slot) <= _buildingReach }) then {
+						_slots pushBack [AGLToASL _slot, _house, 1];
+					};
+				};
+				continue
+			};
 			private _eval = [_x, _unit, _enemy, _area, _threatInfo, _reservations, _buildingReach, _ctx] call bcombat_fnc_building_position_eval;
 			if (!isNil "_eval") then {
 				_eval params ["_slotAGL", "_score", "_heightClass", "_bestLow", "_parts"];
@@ -1037,10 +1057,18 @@ bcombat_fnc_cover_collect = {
 
 		private _hardList = _hardObjs apply { [_unitASL distanceSqr (getPosASL _x), _x] };
 		_hardList sort true;
-		if (count _hardList > 16) then { _hardList resize 16; };
+		if (count _hardList > 16) then {
+			if (_project) then {
+				// Keep four neighbours, then sample through the outermost object.
+				private _step = (count _hardList - 5) / 11;
+				private _sample = _hardList select [0,4];
+				for "_i" from 0 to 11 do { _sample pushBack (_hardList select (4 + round (_i * _step))); };
+				_hardList = _sample;
+			} else { _hardList resize 16; };
+		};
 
 		{
-			private _eval = [_x select 1, true, _unit, _enemy, _unitASL, _threatASL, _hasAnchor, _area, _grp, _reservations, _outdoorReach, _ctx] call bcombat_fnc_cover_eval_outdoor;
+			private _eval = [_x select 1, true, _unit, _enemy, _unitASL, _threatASL, _hasAnchor, _area, _grp, _reservations, _outdoorReach, _ctx, _slots] call bcombat_fnc_cover_eval_outdoor;
 			if (!isNil "_eval") then {
 				private _score = _eval select 4;
 				private _ret = [_eval select 0, _eval select 1, _eval select 2, _eval select 3];

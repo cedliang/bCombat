@@ -339,7 +339,7 @@ private _catTargetingAdv = ["bCombat Advanced", "Targeting, Pursuit & Initiative
 [
 	"bcombat_allow_initiative",
 	"CHECKBOX",
-	["Initiative in Lulls", "When an AI-led soldier knows where an enemy is but has had nothing to react to for a few seconds, it takes one short action: fires or peeks from cover, lays a short suppressive burst, steps along cover to a firing angle, or (for an Engage-at-Will RED group leader with Auto-Targeting) hands its target back to the engine's ATTACK. During a cover hold it can look over a barrier towards a remembered contact. A crouched soldier at a free Halt can also try one short walk to a nearby right edge. On this experimental build, a soldier who loses the view can also move directly to another nearby opening up to twice during a hold. Landing checks can start sooner than the ordinary lull delay. A blocked view alone does not start the delay for another attempt. Respects hold-fire, AI locks, and HOLD/GUARD/SENTRY waypoints."],
+	["Initiative in Lulls", "When an AI-led soldier knows where an enemy is but has had nothing to react to for a few seconds, it takes one short action: fires or peeks from cover, lays a short suppressive burst, steps along cover to a firing angle, or (for an Engage-at-Will RED group leader with Auto-Targeting) hands its target back to the engine's ATTACK. During a cover hold it can look over a barrier towards a remembered contact. A crouched soldier at a free Halt can also try one short walk to a nearby right edge. On this playtest build, a soldier can cross to another angle after losing sight. A new sighting can justify another trip. With no active waypoint the search can reach the configured cover radii, including a free soldier at an enabled Halt. A clear end of a wall can leave the soldier exposed. Landing checks can start sooner than the ordinary lull delay. A blocked view alone does not start the delay for another attempt. Respects hold-fire, AI locks, and HOLD/GUARD/SENTRY waypoints."],
 	_catTargeting,
 	true,
 	1
@@ -434,7 +434,7 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 [
 	"bcombat_allow_halt_cover",
 	"CHECKBOX",
-	["Halt Cover", "When a squad stops in COMBAT, soldiers standing in the open take cover within a few metres of their formation slot facing the known threat, and rejoin when the squad moves on. Player squads also require Halt Cover for Player Squads."],
+	["Halt Cover", "When a squad stops in COMBAT, soldiers standing in the open take cover within a few metres of their formation slot facing the known threat, and rejoin when the squad moves on. With Initiative in Lulls, AI-led soldiers without a waypoint can also seek more distant firing angles. Player squads also require Halt Cover for Player Squads."],
 	_catCover,
 	true,
 	1

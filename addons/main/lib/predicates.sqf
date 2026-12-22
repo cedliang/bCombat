@@ -642,3 +642,36 @@ bcombat_fnc_position_permitted = {
 		&& { !(_unit getVariable ["bcombat_lof_blocked", false]) && { time >= (_unit getVariable ["bcombat_lof_suppress_until", 0]) } }
 		&& { _unit inArea (_episode get "area") && { _pos isEqualTo [] || { _pos inArea (_episode get "area") } } }
 };
+
+// Only borrow a free soldier from a settled AI halt with no active
+// mission waypoint. In particular an advancing formation is ineligible.
+bcombat_fnc_position_free = {
+	params ["_unit","_target"];
+	bcombat_allow_halt_cover && { bcombat_allow_initiative && { bcombat_allow_cover } }
+		&& { [_unit] call bcombat_fnc_is_ai_unit && { local group _unit } }
+		&& { !([_unit] call bcombat_fnc_is_player_led) }
+		&& { currentCommand _unit == "" && { unitReady _unit } }
+		&& { [_unit] call bcombat_fnc_search_order_free }
+		&& { ((group _unit) call bcombat_fnc_group_get_waypoint) select 3 }
+		&& { _unit == leader _unit || { bcombat_cover_mode == 1 } }
+		&& { getForcedSpeed _unit < 0 && { [_unit] call bcombat_fnc_can_move_to_cover } }
+		&& { _unit checkAIFeature "AUTOCOMBAT" && { _unit checkAIFeature "SUPPRESSION" } }
+		&& { _unit checkAIFeature "TARGET" && { _unit checkAIFeature "AUTOTARGET" } }
+		&& { _unit checkAIFeature "FIREWEAPON" && { [_unit] call bcombat_fnc_may_open_fire } }
+		&& { !([_unit] call bcombat_fnc_grenade_evading) && { !([_unit] call bcombat_fnc_scout_active) } }
+		&& { !(_unit getVariable ["bcombat_lof_blocked",false]) && { time >= (_unit getVariable ["bcombat_lof_suppress_until",0]) } }
+		&& { canFire _unit && { currentWeapon _unit == primaryWeapon _unit && { _unit ammo currentWeapon _unit > 0 } } }
+		&& { isNull assignedTarget _unit || { assignedTarget _unit == _target } }
+		&& { isNull getAttackTarget _unit || { getAttackTarget _unit == _target } }
+		&& { alive _target && { [_unit,_target] call bcombat_fnc_is_enemy } }
+		&& { !([_unit,_target] call bcombat_fnc_lof_is_protected) }
+		&& { toUpper unitPos _unit in ["AUTO",toUpper (_unit getVariable ["bcombat_stance",""])] }
+		&& { isNil { _unit getVariable "bcombat_cover_retry" } }
+};
+
+// Don't buy a trip which would immediately hit the hold's 80 m exit.
+bcombat_fnc_position_cohesive = {
+	params ["_unit","_point"];
+	private _anchor = ([_unit] call bcombat_fnc_cover_hold) param [0,leader _unit];
+	isNull _anchor || { _anchor == _unit || { _anchor distance2D _point <= 80 } }
+};
