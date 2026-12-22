@@ -12,6 +12,7 @@
 //   lock            disableAI "PATH"
 //   captive         made captive
 //   clear           the cover task is taken away
+//   quiet           no enemy about, and he has to turn right round first: the engine keeps its walk
 //   disable         bCombat switched off (last, on its own)
 private _oldAllow = bcombat_allow_steady_travel;
 private _oldSmoke = bcombat_allow_smoke_grenades;
@@ -57,7 +58,8 @@ private _lane = {
 	private _s = [east, [100 + 50 * _index, 100, 0]] call BCT_spawnUnit;
 	{ _s disableAI _x } forEach ["MOVE", "PATH", "TARGET", "AUTOTARGET", "FIREWEAPON"];
 	{ _x allowDamage false; _all pushBack _x } forEach [_u, _s];
-	(group _u) setBehaviour "COMBAT";
+	(group _u) setBehaviour (["COMBAT", "AWARE"] select (_case == "quiet"));
+	if (_case == "quiet") then { _u setDir 270 };
 	createHashMapFromArray [["case", _case], ["u", _u], ["s", _s], ["goal", _goal], ["start", _start], ["leader", _leader]]
 };
 
@@ -72,10 +74,12 @@ private _go = {
 			private _u = _rec get "u";
 			private _s = _rec get "s";
 			private _goal = _rec get "goal";
-			_s setPosATL ((_rec get "start") vectorAdd [0, 18, 0]);
-			(group _u) reveal [_s, 4];
-			private _meta = createHashMapFromArray [["threatASL", (getPosASL _s) vectorAdd [0, 0, 1.4]]];
-			_rec set ["accepted", [_u, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_goal, objNull, 2, _meta], _s, ["incoming fire", "hit"] select ((_rec get "case") in ["held", "follow"])]] call bcombat_fnc_task_set];
+			private _quiet = (_rec get "case") == "quiet";
+			if !(_quiet) then { _s setPosATL ((_rec get "start") vectorAdd [0, 18, 0]) };
+			if !(_quiet) then { (group _u) reveal [_s, 4] };
+			private _meta = if (_quiet) then { createHashMap } else { createHashMapFromArray [["threatASL", (getPosASL _s) vectorAdd [0, 0, 1.4]]] };
+			private _trigger = switch (_rec get "case") do { case "held"; case "follow": { "hit" }; case "quiet": { "request" }; default { "incoming fire" } };
+			_rec set ["accepted", [_u, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_goal, objNull, 2, _meta], [_s, objNull] select _quiet, _trigger]] call bcombat_fnc_task_set];
 			_rec set ["boxes", [_u, (_rec get "start") vectorAdd [7, 0, 0], 20] call bcombat_fnc_hop_boxes_collect];
 			{ _rec set _x } forEach [["ran", 0], ["wall", 0], ["held", false], ["last", getPosASL _u], ["cutAt", -1], ["after", 0], ["cutX", 0], ["t0", time], ["until", -1]];
 			_rec set ["pfh", [{
@@ -103,7 +107,7 @@ private _go = {
 				};
 				private _dx = (_at select 0) - ((_rec get "start") select 0);
 				if ((_rec get "cutAt") < 0) then {
-					if ((_rec get "case") in ["open", "wall", "man", "held"] || { !_on } || { _dx < 2.5 }) exitWith {};
+					if ((_rec get "case") in ["open", "wall", "man", "held", "quiet"] || { !_on } || { _dx < 2.5 }) exitWith {};
 					_rec set ["cutAt", diag_frameNo];
 					_rec set ["cutTime", time];
 					_rec set ["cutX", _dx];
@@ -130,8 +134,8 @@ private _go = {
 	};
 };
 
-private _arriving = ["open", "wall", "man", "held"];
-private _cases = ["open", "open", "wall", "wall", "man", "man", "held", "move", "stop", "follow", "waypoint", "lock", "captive", "clear"];
+private _arriving = ["open", "wall", "man", "held", "quiet"];
+private _cases = ["open", "open", "wall", "wall", "man", "man", "held", "move", "stop", "follow", "waypoint", "lock", "captive", "clear", "quiet"];
 private _lanes = [];
 { _lanes pushBack ([_x, _forEachIndex, [1500, 1500, 0]] call _lane) } forEach _cases;
 // The held walk is taken over at once: whether and for how long the engine holds him varies from run to run.
@@ -143,7 +147,7 @@ bcombat_route_wait = 0;
 	_lanes findIf {
 		private _u = _x get "u";
 		switch (_x get "case") do {
-			case "open"; case "wall"; case "man"; case "held": { (_x get "until") < 0 };
+			case "open"; case "wall"; case "man"; case "held"; case "quiet": { (_x get "until") < 0 };
 			case "move"; case "waypoint": { (getPosATL _u select 0) > ((_x get "start") select 0) - 3 };
 			default { (_x get "cutAt") < 0 || { time - (_x get "cutTime") < 3 } };
 		}
@@ -157,7 +161,7 @@ bcombat_route_wait = 0;
 		_x get "ran", _x get "until", _x get "wall", _x get "cutX", _x get "after", currentCommand _u, _dx, _u getVariable ["BCT_hopEnds", []]];
 	[_x get "accepted", _case + " cover task accepted"] call BCT_assertTrue;
 	if ((_x get "ran") == 0) then { diag_log text format ["[BCOMBAT_TEST] INFO steady travel %1 log %2", _case, _u getVariable ["bcombat_owner_log", []]] };
-	[(_x get "ran") > 0, _case + " ran along a route"] call BCT_assertTrue;
+	[(_x get "ran") > 0, _case != "quiet", _case + " ran along a route"] call BCT_assertEqual;
 	[_x get "wall", 0, _case + " never in a wall"] call BCT_assertEqual;
 	[[_u] call BCT_onRoute, _case + " no hop left behind"] call BCT_assertFalse;
 	if (_case in _arriving) then {

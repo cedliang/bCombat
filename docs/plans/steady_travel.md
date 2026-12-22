@@ -22,7 +22,8 @@ Unchanged: the choice of cover, admission, priorities, the ordinary hop of up to
 | Situation | Expected result | Reason |
 | --- | --- | --- |
 | Incoming fire, cover too far for a hop or behind a wall, route known | One hop the whole way | The old 8 m launch stopped him in the open before the `doMove` |
-| An engine walk to cover makes no headway for 1 s before the first step or 0.6 s after it | A hop along the route takes over, at most four in one walk | The engine may hold him for the rest of the walk |
+| In COMBAT, an engine walk to cover makes no headway for 1 s before the first step or 0.6 s after it | A hop along the route takes over, at most four in one walk | The engine may hold him for the rest of the walk |
+| The same outside COMBAT | The engine has 2.2 s | It needs up to 1.8 s to get up and turn in peace, and nothing holds him there |
 | No route: indoors, off terrain, over 60 m, or more than twice the straight line plus 15 m | The engine walks, as before | No checked way to follow |
 | A squadmate in the way | He passes on the clear side | A hop used to end there |
 | New order, waypoint edit, `disableAI "PATH"`, captive or bCombat disabled during the hop | The hop ends and the order stands | Orders come first |

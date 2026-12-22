@@ -210,8 +210,12 @@ call BCT_endCoverLaunch;
 	[_u getVariable "bcombat_smoke_grenades_checktime",7654,_case + " preserve smoke budget"] call BCT_assertEqual;
 	[_seen select [0, 2], [true, ""], _case + " planned a short hop"] call BCT_assertEqual;
 	if (_case == "replace") then {
-		[_dx < -3 && { [_u, "move"] call bcombat_fnc_owner_holds } && { count _log == 1 }
-			&& { count _spots == 1 && { (_spots select 0 select 0 select 0) < 1931 } }, "only the new task owns the westward walk and its reservation"] call BCT_assertTrue;
+		// The new walk may be taken over by a route hop when it is slow to start. A hop of the old task has no route.
+		private _only = (_log param [0, []]) param [4, ""] == "doMove" && { (_log select [1]) findIf { !("route" in (_x param [5, ""])) } < 0 };
+		[_dx < -3 && { [_u, "move"] call bcombat_fnc_owner_holds } && { _only }
+			&& { count _spots == 1 && { (_spots select 0 select 0 select 0) < 1931 } },
+			format ["only the new task owns the westward walk and its reservation (x=%1, log=%2, spots=%3)", _dx, _log, _spots]] call BCT_assertTrue;
+		diag_log format ["[BCOMBAT_TEST] INFO launch replacement x=%1 log=%2", _dx, _log];
 	} else {
 		if (_case == "ended") then {
 			[_u getVariable ["BCT_hopResult", ""], "order", "new order ended the first hop before the task resumed"] call BCT_assertEqual;

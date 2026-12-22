@@ -13,9 +13,8 @@ _u allowDamage false;
 sleep 1;
 // The hop takes over from the engine's walk, so he is handed over with an order. Without one the engine may lose the
 // next order the new owner gives, whether he hops, stands or runs (VR probe).
-private _oldWaits = [bcombat_route_first_wait, bcombat_route_wait];
-bcombat_route_first_wait = 0;
-bcombat_route_wait = 0;
+private _oldWait = bcombat_route_quiet_wait;
+bcombat_route_quiet_wait = 0;
 private _onRoute = {
 	private _hop = _u getVariable "bcombat_hop";
 	!isNil "_hop" && { "route" in _hop }
@@ -49,5 +48,4 @@ if (!isNil "BCT_steadyReply") then {
 };
 BCT_steadyReply = nil;
 [_u] call BCT_cleanup;
-bcombat_route_first_wait = _oldWaits select 0;
-bcombat_route_wait = _oldWaits select 1;
+bcombat_route_quiet_wait = _oldWait;

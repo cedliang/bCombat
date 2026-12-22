@@ -40,6 +40,8 @@ bcombat_route_answer_time = 0.4;
 // 1.8 s in peace, and a stop at a corner 0.4 s (VR probe).
 bcombat_route_first_wait = 1;
 bcombat_route_wait = 0.6;
+// Outside COMBAT nothing holds him, and the engine only needs its time.
+bcombat_route_quiet_wait = 2.2;
 // At most this many hops along a route in one walk to cover, and seconds before the next after one that got nowhere.
 bcombat_route_tries = 4;
 bcombat_route_retry = 0.6;
