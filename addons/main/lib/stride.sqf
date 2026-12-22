@@ -11,23 +11,15 @@
 // Seconds to wait for a path before giving his behaviour back anyway.
 bcombat_stride_window = 1;
 
-// Metres from the leader to his farthest follower who is free to walk with the squad. One who holds cover, was stopped
-// or left on another order never keeps the others waiting.
-bcombat_fnc_stride_tail = {
-	params ["_leader", "_goal"];
-	private _far = 0;
-	{
-		(expectedDestination _x) params [["_plan", []], ["_mode", ""]];
-		if (
-			_x != _leader && { alive _x } && { currentCommand _x == "MOVE" }
-				&& { _mode != "LEADER PLANNED" || { _plan distance2D _goal < 3 } }
-				&& { [_x] call bcombat_fnc_can_reposition }
-				&& { [_x, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act }
-		) then {
-			_far = _far max (_x distance2D _leader);
-		};
-	} forEach units _leader;
-	_far
+// Seconds since a pass first found him free on this spot. One that finds him more than a metre away starts over.
+bcombat_fnc_stride_stood = {
+	params ["_unit"];
+	private _stood = _unit getVariable ["bcombat_stride_stood", []];
+	if (_stood isEqualTo [] || { _unit distance2D (_stood select 1) > 1 }) then {
+		_stood = [time, getPosATL _unit];
+		_unit setVariable ["bcombat_stride_stood", _stood];
+	};
+	time - (_stood select 0)
 };
 
 // A soldier standing still on the squad's live MOVE route, free of tasks, holds, orders and an engagement.
@@ -57,8 +49,8 @@ bcombat_fnc_can_stride = {
 		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { [_unit, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act }
 		&& { !([_unit] call bcombat_fnc_formation_engaged) }
-		// The leader sets off only while the squad is with him.
-		&& { !_leads || { ([_unit, _goal] call bcombat_fnc_stride_tail) <= bcombat_stride_gap } }
+		// The squad catches up during the leader's stops. Leave them to Arma and only cut the long ones short.
+		&& { !_leads || { ([_unit] call bcombat_fnc_stride_stood) >= bcombat_stride_leader_pause } }
 		// An order for the whole squad can land while he plans. One squadmate has to stay in COMBAT to show it.
 		&& { (units _unit) findIf {
 			_x != _unit && { alive _x } && { behaviour _x == "COMBAT" } && { isNil { _x getVariable "bcombat_stride" } }
@@ -115,8 +107,7 @@ bcombat_fnc_stride_lost = {
 	params ["_unit"];
 	private _stride = _unit getVariable "bcombat_stride";
 	private _recent = time - (_unit getVariable ["bcombat_stride_ended", -1e6]) < 3;
-	_unit setVariable ["bcombat_stride", nil];
-	_unit setVariable ["bcombat_stride_ended", nil];
+	{ _unit setVariable [_x, nil] } forEach ["bcombat_stride", "bcombat_stride_ended", "bcombat_stride_stood"];
 	if (!isNil "_stride") then {
 		_unit removeEventHandler ["PathCalculated", _stride select 1];
 		_recent = true;

@@ -1,10 +1,9 @@
 // A soldier who stops on the squad's route plans his next stretch in AWARE and is back in COMBAT once the path arrives.
 // Nobody gets an order, and orders for the squad win while he plans.
-// Maintenance would keep starting strides of its own, so the setting is on only inside each check. Without them the
-// squad strings out, so the gap is wide open except where it is the subject.
-private _saved = [bcombat_allow_long_strides, bcombat_stride_gap];
+// Maintenance would keep starting strides of its own, so the setting is on only inside each check.
+private _saved = [bcombat_allow_long_strides, bcombat_stride_leader_pause];
 bcombat_allow_long_strides = false;
-bcombat_stride_gap = 500;
+bcombat_stride_leader_pause = 0;
 private _spawn = {
 	params ["_base", "_n"];
 	private _g = createGroup [west, true];
@@ -78,9 +77,14 @@ private _wp = [_g, currentWaypoint _g];
 }] call _with;
 
 [_team, "a free leader", {
-	bcombat_stride_gap = 1;
-	[[_this] call bcombat_fnc_can_stride, "leader waits for the squad"] call BCT_assertFalse;
-	bcombat_stride_gap = 500;
+	bcombat_stride_leader_pause = 5;
+	_this setVariable ["bcombat_stride_stood", nil];
+	[[_this] call bcombat_fnc_can_stride, "leader has only just stopped"] call BCT_assertFalse;
+	(_this getVariable "bcombat_stride_stood") set [0, time - 6];
+	[[_this] call bcombat_fnc_can_stride, "leader has stood long enough"] call BCT_assertTrue;
+	(_this getVariable "bcombat_stride_stood") set [1, (getPosATL _this) vectorAdd [2, 0, 0]];
+	[[_this] call bcombat_fnc_can_stride, "his time elsewhere does not count"] call BCT_assertFalse;
+	bcombat_stride_leader_pause = 0;
 	private _at = waypointPosition _wp;
 	_wp setWaypointPosition [_at vectorAdd [200, 0, 0], 0];
 	[[_this] call bcombat_fnc_can_stride, "old plan after an edit"] call BCT_assertFalse;
@@ -159,5 +163,5 @@ private _alone = [{
 [_solo] call BCT_cleanup;
 
 bcombat_allow_long_strides = _saved select 0;
-bcombat_stride_gap = _saved select 1;
+bcombat_stride_leader_pause = _saved select 1;
 BCT_paths = nil;

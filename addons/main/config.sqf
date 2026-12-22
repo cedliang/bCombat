@@ -452,18 +452,18 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 [
 	"bcombat_allow_long_strides",
 	"CHECKBOX",
-	["Long Strides in Combat", "On a Move waypoint in COMBAT, soldiers in AI-led squads plan longer stretches of the route instead of stopping at every piece of cover. The leader waits when the squad falls behind. The waypoint stays the only destination, and soldiers still react to fire. Turn this off for Arma's own pace."],
+	["Long Strides in Combat", "On a Move waypoint in COMBAT, soldiers in AI-led squads plan longer stretches of the route instead of stopping at every piece of cover. The squad moves faster and spreads out more. The waypoint stays the only destination, and soldiers still react to fire. Turn this off for Arma's own pace."],
 	_catCover,
 	true,
 	1
 ] call CBA_fnc_addSetting;
 
 [
-	"bcombat_stride_gap",
+	"bcombat_stride_leader_pause",
 	"SLIDER",
-	["Long Strides Squad Gap (m)", "The leader starts a new long stride only while his farthest free soldier is within this distance. Smaller keeps the squad closer. Larger moves it faster."],
+	["Long Strides Leader Pause (s)", "Followers plan a long stride as soon as they stop. The leader keeps Arma's own stops until he has stood this long. Shorter moves the squad faster and spreads it out. The highest values leave the leader to Arma."],
 	_catCoverAdv,
-	[10, 100, 25, 0],
+	[0, 60, 12, 0],
 	1
 ] call CBA_fnc_addSetting;
 
