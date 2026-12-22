@@ -450,6 +450,24 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 ] call CBA_fnc_addSetting;
 
 [
+	"bcombat_allow_long_strides",
+	"CHECKBOX",
+	["Long Strides in Combat", "On a Move waypoint in COMBAT, soldiers in AI-led squads plan longer stretches of the route instead of stopping at every piece of cover. The leader waits when the squad falls behind. The waypoint stays the only destination, and soldiers still react to fire. Turn this off for Arma's own pace."],
+	_catCover,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_stride_gap",
+	"SLIDER",
+	["Long Strides Squad Gap (m)", "The leader starts a new long stride only while his farthest free soldier is within this distance. Smaller keeps the squad closer. Larger moves it faster."],
+	_catCoverAdv,
+	[10, 100, 25, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
 	"bcombat_allow_direct_hop",
 	"CHECKBOX",
 	["Direct Cover Hops", "Soldiers can dash up to 12 m to cover on a clear route, even under close fire. They can also dash at the start or end of a longer move. If the route becomes blocked, they brake and return to normal movement. Turn this off to use normal movement throughout."],

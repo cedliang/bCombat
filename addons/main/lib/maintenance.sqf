@@ -172,7 +172,7 @@ bcombat_fnc_try_combat_actions = {
 
 	if (!_throwGrenade && { !_holdingCover }) then {
 		[_unit] call bcombat_fnc_fast_move;
-		if (!_releasedNow) then { [_unit] call bcombat_fnc_try_refresh_formation; };
+		if (!_releasedNow && { !bcombat_allow_long_strides }) then { [_unit] call bcombat_fnc_try_refresh_formation; };
 	};
 };
 
@@ -267,6 +267,8 @@ bcombat_fnc_maintenance_tick = {
 				[_unit, _enemy, _holdingCover] call bcombat_fnc_halt_try;
 				if (bcombat_allow_contact_cover && { !_releasedNow } && { ([_unit, _enemy] call bcombat_fnc_contact_try) == "move" }) then { continue };
 				[_unit, _enemy, _holdingCover] call bcombat_fnc_initiative_try;
+				// Last, because everything above needs him to read COMBAT. Whatever they started keeps him from planning.
+				if (!_releasedNow) then { [_unit] call bcombat_fnc_stride_try; };
 			};
 		};
 	} forEach (allUnits select { local _x });
