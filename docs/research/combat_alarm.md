@@ -155,7 +155,7 @@ Normal mode, run on `269fea1` with the setting on. Nine squads per row.
 | 4 near misses, far | 1 | 1 of 1 | 10.8 |
 | 4 rounds, the first a hit, wall | 9 | 7 of 9 | 9.1 (9.1–9.1) |
 
-The timings match the excluded runs. In 2 of 9 hit squads the leader came to know the shooter fully and the alarm stayed up. The probe's rounds are created, not fired, so bCombat's own incoming-fire reaction never ran and no squad got bCombat's COMBAT order. This shows that bCombat does not change Arma's alarm. It does not measure bCombat's own escalation. [The benchmark](../plans/combat_handback.md#ab-results) measures that.
+The timings match the excluded runs. In 2 of 9 hit squads the leader came to know the shooter fully and the alarm stayed up. No squad got bCombat's COMBAT order: the leader's order read AWARE in every sample. Where the hit raised Arma's alarm first, `bcombat_fnc_danger` has nothing to order. Why the probe's created rounds did not trigger it on near misses was not checked. So this shows that bCombat does not change Arma's alarm, and it does not measure bCombat's own escalation. [The benchmark](../plans/combat_handback.md#ab-results) measures that.
 
 ## Implications
 

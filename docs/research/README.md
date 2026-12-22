@@ -45,6 +45,7 @@ The initial v1.25 series is complete. Each report opens with its findings and li
 | [Squad movement in towns](town_fluidity.md) | How does the combined playtest build move through dense towns compared with v1.25, and what does each give up? | v1.25 `527e4d9`, master `5f6d839` and combined `f65a95a` · [replay](probes/town_fluidity/README.md) | Complete |
 | [Moving faster in COMBAT in towns](combat_strides.md) | Can squads in COMBAT reach v1.25's pace in dense towns and still follow a moved waypoint? | v1.25 `527e4d9`, combined `f65a95a` and long strides `99febf8` · [replay](probes/town_fluidity/README.md) | Complete · [built for playtest](../plans/long_strides.md) |
 | [Movement execution under fire](movement_execution.md) | Can a soldier be carried to cover while the engine holds his walk, without losing mission orders? | `9c64f6f` · [replay](probes/movement_execution/README.md) | Complete · [merged](../plans/steady_travel.md#integration-on-master) |
+| [How long Arma's combat alarm lasts](combat_alarm.md) | When would Arma let a squad out of COMBAT by itself, and what keeps its alarm up? | Engine 2.22, bCombat left out, `c95a855` to `269fea1` · [fixture](probes/combat_alarm/) | Complete · [hand-back built for playtest](../plans/combat_handback.md) |
 
 These studies use different gameplay baselines. Keep the original engine replays pinned. Record the report and probe revision separately from the build being observed.
 
