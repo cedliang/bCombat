@@ -15,8 +15,14 @@ bcombat_allow_initiative = false;
 [([60,0.5,0,true,false] call bcombat_fnc_cover_expiry_choice) select 0, "screened recovery","ordinary expiry keeps its value"] call BCT_assertEqual;
 private _cleanup = [];
 private _lanes = [];
+// The engine keeps state tied to a place after a fight there. Where earlier tests fought it could leave a
+// stopped soldier out of the ATTACK this test needs (docs/research/suite_reliability.md). The three fighting
+// lanes therefore stand in the band y 250-1000 m, which no other test uses. test_hc_attack_codex runs this
+// file on the headless client earlier in the same mission, so its lanes take the gaps between the server's.
+// The pause lane needs no engine ATTACK.
+private _laneX = [[1500,4100,6700],[2800,5400,8000]] select (!isServer);
 {
-	private _p = [1210+3100*(_forEachIndex mod 3),1130+3100*floor (_forEachIndex/3),0];
+	private _p = if (_x == "pause") then { [1210,4230,0] } else { [_laneX select _forEachIndex,600,0] };
 	private _g = createGroup [west,true];
 	private _l = _g createUnit ["B_Soldier_F",_p vectorAdd [-6,0,0],[],0,"NONE"];
 	private _u = _g createUnit ["B_Soldier_F",_p,[],0,"NONE"];
