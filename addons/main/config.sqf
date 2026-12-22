@@ -459,6 +459,15 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 ] call CBA_fnc_addSetting;
 
 [
+	"bcombat_allow_steady_travel",
+	"CHECKBOX",
+	["Keep Moving Under Fire", "Soldiers on their way to cover keep running when a new enemy opens fire or their squad is attacking, instead of stopping in the open. They follow a clear route on foot outdoors and yield to any new order. Turn this off to leave the whole walk to the engine."],
+	_catCover,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
 	"bcombat_stance_prone_min_distance",
 	"SLIDER",
 	["Prone Stance Min Distance (m)", "Minimum distance to the enemy before suppressed soldiers drop prone instead of staying crouched."],

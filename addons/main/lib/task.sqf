@@ -1612,6 +1612,7 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 		};
 		_stopped = true;
 	};
+	[_unit, "cover ended"] call bcombat_fnc_steer_end;
 	[_unit, "cover ended"] call bcombat_fnc_hop_stop;
 	// A moveTo's travel watched the cover spot (bcombat_fnc_cover_travel); stop staring at it.
 	if (([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo" && { local _unit } && { alive _unit } && { isNull assignedTarget _unit }) then { _unit doWatch objNull; };
@@ -1995,10 +1996,12 @@ bcombat_fnc_cover_travel = {
 		_unit doWatch (_pos vectorAdd [0, 0, 1.5]);
 		_unit moveTo _pos;
 		[_unit, "move", ["MOVE", _pos]] call bcombat_fnc_owner_note_issued;
+		[_unit, _pos, "moveTo"] call bcombat_fnc_steer_begin;
 		"moveTo"
 	};
 	[_unit, _pos, _stance] call bcombat_fnc_cover_issue_move;
 	[_unit, _pos, "MOVE"] call bcombat_fnc_owner_move_order;
+	[_unit, _pos] call bcombat_fnc_steer_begin;
 	"doMove"
 };
 
