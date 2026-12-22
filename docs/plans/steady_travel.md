@@ -1,6 +1,6 @@
 # Keep moving to cover under fire
 
-[Roadmap](../decision_roadmap.md#mission-compatibility-and-reliability) · Ready for playtest, 22 December 2026 · Base `9c64f6f` (`codex/voluntary_positioning_synthesis`), merged with master `b77d682` · Work `claude/movement_execution`
+[Roadmap](../decision_roadmap.md#mission-compatibility-and-reliability) · Second playtest, 23 December 2026 · Base `9c64f6f` (`codex/voluntary_positioning_synthesis`), merged with master `b77d682` · Work `claude/movement_execution`
 
 ## Decision and scope
 
@@ -25,7 +25,7 @@ Unchanged: the choice of cover, admission, priorities, the ordinary hop of up to
 | In COMBAT, by order or by Arma's own alarm, an engine walk to cover makes no headway for 1 s before the first step or 0.6 s after it | A hop along the route takes over, at most four in one walk | The engine may hold him for the rest of the walk |
 | The same outside COMBAT | The engine has 2.2 s | It needs up to 1.8 s to get up and turn in peace, and nothing holds him there |
 | No route: indoors, off terrain, over 60 m, or more than twice the straight line plus 15 m | The engine walks, as before | No checked way to follow |
-| A squadmate in the way | He passes on the clear side | A hop used to end there |
+| A squadmate in the way | He runs for a point beside him, on the side with more room | A hop used to end there |
 | New order, waypoint edit, `disableAI "PATH"`, captive or bCombat disabled during the hop | The hop ends and the order stands | Orders come first |
 | `disableAI "MOVE"` during the hop | Not noticed. He runs on to the cover and the lock is lifted | Existing limit of hops, see below |
 
@@ -115,6 +115,35 @@ Sixteen existing cover, hop, attack, contact, smoke and waypoint benchmarks, thr
 
 Squad travel with strides is level. Two rows looked worse in this run: survivors in `advance_normal_damage` (5.75 to 5.17 of 6) and progress after the waypoint edit in `stride_pause` (29.4 to 24.9 m). A fresh run of those scenes with 20 repeats (`ab1-c04832a04eae`) gave 5.53 and 5.42 survivors in 40 trials a side, and 28.4 m on both in 80 trials a side. No difference.
 
+### After the first playtest
+
+The maintainer played `7198291` on 22 December in a hosted game with Zeus. Movement was “very good” and “a lot smoother”, and timing and decisions “well tuned and good”. The main fault was that soldiers seemed to render at a much lower frame rate while they turned on a run.
+
+**Cause and fix.** Hops turned the soldier with `setDir` on every frame, which leaves him standing still on screen until his next simulation step, 5 to 10 times a second ([study](../research/movement_execution.md#turning-on-the-run)). They now use `setVectorDir`, once right after each of his steps. This covers all direct hops, the short ones too. The turn rate is as before.
+
+**Passing a squadmate.** A runner now has one chance to turn per step, so the point he runs to is chosen in the same frame. That showed two older flaws. The rays ahead hit the squadmate's rifle, about a metre out, and ended the hop. A man filling the line pulled the aim to half a metre ahead, straight at him. Rays along a route now look past soldiers, whose positions are checked anyway, and he aims for a fixed point beside the man from 3.5 m on.
+
+**Drawn motion**, played build against this one, 48 walks a side in four scenes at 60 frames a second (`probe_task` with `drawn`):
+
+| On a route hop | Played build | Now |
+| --- | --- | --- |
+| Frames standing still while turning | 70% | **0%** |
+| Jumps of more than 15 cm in one frame, per walk | 6.1 | **0** |
+| Past a squadmate, seconds to cover (12 walks) | 6.6 | **5.7** |
+| Past a squadmate, hops ended as “blocked” | 9 | **1** |
+
+`ab --base 7198291 -k bench_steady_travel,bench_hop,bench_cover_launch --repeat 5` (`ab1-da4ffb44f68a`): arrival, times, drift from the lane, launches, timed-out walks in the ambush (2% and 1%) and waypoints are level. No script errors.
+
+**Checks.** Check, build and self-test pass. Full suite with a headless client: 89 of 91, no script errors, `test_hc_locality` passed. `test_attack_cover` and `test_cover_launch_waypoints` failed, as they now and then do. Those two with `test_hc_cover_launch` and `test_c3_hop_guards`, 20 repeats on each build at the same load: 11 runs passed on the played build, 10 on this one.
+
+`test_steady_travel` now counts the frames of a turn in which he is drawn standing still, and the stops in front of a squadmate. It failed 12 of 12 runs on the played build and passed 12 of 12 with the fix.
+
+**Seen, not changed.** Before his first stride a soldier turns at 300° a second, also lying down. From prone that looks like a quick swivel of about a quarter of a second.
+
+**Unanswered planning requests.** The coordinator's review found that `calculatePath` sometimes never answers. Its hidden civilian then stayed on the cover for 8–25 frames and could set off a mission's presence trigger. He is now deleted after 0.15 s and at least five frames, and cannot be hurt. Real answers took at most 0.13 s in 360 requests. Moving him off the spot at once does not work, because the route starts from where he stands. `test_steady_travel` has a case.
+
+**Older fault found.** In case G9 of `test_c3_hop_guards` a soldier slides 1.4–2.2 m in a single frame as he stands up after a hop under an engine `ATTACK`. It happened in 2 of 40 runs on the played build and 2 of 40 on this one, and in none of 144 hops on either in a scene with nothing else about ([probe_snap.sqf](../research/probes/movement_execution/probe_snap.sqf)). Open.
+
 ### Remaining limits
 
 - `disableAI "MOVE"` during a run is not seen, and is lifted at the end.
@@ -125,7 +154,7 @@ Squad travel with strides is level. Two rows looked worse in this run: survivors
 
 ### What to watch in play
 
-No human has watched this yet. Leave **Direct Cover Hops** on and compare with **Keep Moving Under Fire** off.
+The first playtest was positive, see above. The turns after the fix have not been watched yet. Leave **Direct Cover Hops** on and compare with **Keep Moving Under Fire** off.
 
 1. A squad ambushed in the open by an enemy it has not seen. Does anyone still stand still for more than about two seconds?
 2. Runs round walls, rocks and vehicles, on slopes and in towns. Does anyone clip, slide or swing wide?

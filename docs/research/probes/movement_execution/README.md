@@ -14,6 +14,13 @@ python3 $P/run.py task  --mode normal --window 13 --case contact-block,mid-block
 python3 $P/run.py squad --mode normal --window 65 --timeout 300 --case arrive-close --rotations 12 --fps 60 --out $O/squad && python3 $P/squads.py $O/squad/rows.csv && python3 $P/walks.py $O/squad
 ```
 
+For what a player sees on each walk, put `drawn` in the case of `probe_task` and read the logs with [drawn.py](drawn.py). `--build` runs another build beside the present one.
+
+```sh
+python3 $P/run.py turn --window 5 --case near,far --rotations 1 --fps 144 --out $O/turn && python3 $P/turns.py $O/turn/near-1.rpt
+python3 $P/run.py task --mode normal --window 12 --case arrive-block-drawn --rotations 2 --fps 60 --out $O/drawn && python3 $P/drawn.py now=$O/drawn
+```
+
 **`--fps` matters.** It connects a headless client and caps the server at that rate. Without a client an empty dedicated server runs at 30 frames a second whatever the cap.
 
 | Probe | Question |
@@ -27,6 +34,8 @@ python3 $P/run.py squad --mode normal --window 65 --timeout 300 --case arrive-cl
 | [probe_squad.sqf](probe_squad.sqf) | The same in a squad ambush. `arrive` places enemies nobody has seen |
 | [probe_waypoint.sqf](probe_waypoint.sqf) | Waypoint edits while the leader runs to cover |
 | [probe_alarm.sqf](probe_alarm.sqf) | Which command shows a squad that Arma itself alarmed? Only `behaviour` |
+| [probe_turn.sqf](probe_turn.sqf), read by [turns.py](turns.py) | Which way of turning a runner keeps him smooth on screen, for his owner and for a client? |
+| [probe_snap.sqf](probe_snap.sqf) | Does a soldier jump back onto an old path after a hop under an `ATTACK`? |
 | [probe_lock.sqf](probe_lock.sqf) | `disableAI "PATH"` and `"MOVE"` during the run |
 
 In the rows the arm with route hops is called `steer`, after the prototype it replaced. The steering prototype itself and the probes for its first step, crouch and write order are at `ed39973`.

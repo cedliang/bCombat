@@ -31,6 +31,7 @@ def main():
                         help="frame rate limit with a client connected (an empty server runs at 30 whatever the limit)")
     parser.add_argument("-j", "--jobs", default="8")
     parser.add_argument("--timeout", type=int, default=240)
+    parser.add_argument("--build", type=Path, default=ROOT / ".hemttout" / "build", help="built mod to run")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     args.image, args.volume, args.verbose = harness.DEFAULT_IMAGE, harness.DEFAULT_VOLUME, False
@@ -50,7 +51,7 @@ def main():
         root = Path(temp)
         mod = root / "mod"
         import shutil
-        shutil.copytree(ROOT / ".hemttout" / "build", mod)
+        shutil.copytree(args.build, mod)
         work, keys = [], []
         for case in args.case.split(","):
             for rotation in range(args.first, args.first + args.rotations):
@@ -72,7 +73,7 @@ def main():
             print(f"INVALID {case}-{rotation}: {report.script_errors[:4]} {report.failed}")
             continue
         for line in re.findall(r"\[ROW\] (.*)", text):
-            rows.append({"case": case, "rotation": rotation, **dict(json.loads(line))})
+            rows.append({"case": case, "rotation": rotation, **dict(json.JSONDecoder().raw_decode(line)[0])})
     if rows:
         names = list(dict.fromkeys(k for r in rows for k in r))
         with open(args.out / "rows.csv", "w", newline="") as f:

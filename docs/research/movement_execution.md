@@ -69,6 +69,25 @@ The running order writes its own destination over ours before the body moves. **
 
 `doMove` moves nobody during an `ATTACK` (0 of 12). `moveTo` got 3 of 11 there. A hop is indifferent to the command and left the `ATTACK` in place.
 
+## Turning on the run
+
+In the first playtest soldiers looked as if they ran at a low frame rate while they turned, on a fast machine. That is `setDir`.
+
+**The engine moves a soldier only 5 to 10 times a second and draws him in between.** The rate was 10 with the client 15 m away and 5 at 3 km, whatever the server's frame rate. `setDir` drops the frames in between. The drawn position (`getPosWorldVisual`) then stands still until his next step. Steady turn of 90° a second on the run animation, `probe_turn`:
+
+| Command | Frames standing still, 60 fps | At 160 fps | For a client |
+| --- | --- | --- | --- |
+| No turn | 0% | 0% | 0% |
+| `setDir` every frame | **84%** | **94%** | 34%, and the turn itself on 69% |
+| `setVectorDir` every frame | 0%, turn speed swings by half | 0%, the same | 0% |
+| **`setVectorDir` once after each of his steps** | **0%, even** | **0%, even** | **0%, even** |
+| `setVelocityTransformation` | 0%, but he runs 25% too fast | the same | the same |
+| `setFormDir`, `doWatch`, `lookAt`, `glanceAt` | no turn at all | no turn | no turn |
+
+His steps show in `getUnitMovesInfo`, which changes in exactly the frames in which he moves. In a still pose it does not change, and there he can turn on every frame.
+
+The course he runs does not depend on this. He can change it only when he steps.
+
 ## Orders and mission locks during a route hop
 
 - **Waypoints.** A leader ran to cover while his squad's active waypoint was moved, replaced, turned into HOLD or left alone, 12 times each. He followed the change as often as without the hop. All 12 did in each case except HOLD, where it was 6 of 12 against 5 of 12. The time to turn was similar. Squads left every waypoint as the mission placed it.

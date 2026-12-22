@@ -6,7 +6,15 @@
 //   peace    nobody else about
 // "crouch" orders the walk crouched instead of upright; "blue" holds everyone's fire; "now" hops along a route from the
 // start instead of once the engine has held him.
-// with "block" (a wall across the way), "member" (a follower of a standing leader), "hit" (no launch hop).
+// with "block" (a wall across the way), "man" (a squadmate standing in the way), "member" (a follower of a standing leader), "hit" (no launch hop).
+if ("why" in _case) then {
+	MX_lane = bcombat_fnc_hop_man_in_lane; MX_clear = bcombat_fnc_hop_boxes_clear; MX_ray = bcombat_fnc_hop_ray_blocked;
+	bcombat_fnc_hop_man_in_lane = { private _r = _this call MX_lane; if (_r) then { MX_last = ["man", _this select [1, 2], ((_this select 1) nearEntities ["CAManBase", 5]) apply { [str _x, (getPosASL _x) vectorDiff (_this select 1)] }] }; _r };
+	bcombat_fnc_hop_boxes_clear = { private _r = _this call MX_clear; if (!_r) then { MX_last = ["box", _this select [1, 3]] }; _r };
+	bcombat_fnc_hop_ray_blocked = { private _r = _this call MX_ray; if (_r) then { MX_last = ["ray", _this select [0, 2], (lineIntersectsSurfaces [_this select 0, _this select 1, _this select 2, objNull, true, 1, "GEOM", "FIRE"]) apply { str (_x select 2) }] }; _r };
+	MX_check = bcombat_fnc_hop_check;
+	bcombat_fnc_hop_check = { MX_last = []; private _r = _this call MX_check; if (_r == "blocked") then { diag_log text format ["[WHY] %1 pos=%2 dir=%3 aim=%4 dest=%5 left=%6 last=%7", _this select 0, getPosASL (_this select 0), getDir (_this select 0), (_this select 1) getOrDefault ["aim", []], (_this select 1) get "dest", (_this select 1) getOrDefault ["left", -1], MX_last] }; _r };
+};
 MX_request = bcombat_fnc_route_request;
 bcombat_fnc_route_request = { if ((_this select 0) getVariable ["MX_steer", true]) then { _this call MX_request } else { createHashMapFromArray [["points", []], ["why", "stock"]] } };
 MX_end = bcombat_fnc_hop_end;
@@ -15,9 +23,16 @@ bcombat_fnc_hop_end = {
 	if ("route" in _hop && { (_hop get "result") == "" } && { (_hop get "braking") == "" }) then {
 		_u setVariable ["MX_why", (_u getVariable ["MX_why", []]) + [_why]];
 		_u setVariable ["MX_ran", (_u getVariable ["MX_ran", 0]) + time - (_hop get "start")];
+		private _man = _u getVariable ["MX_man", objNull];
+		if (!isNull _man && { _why != "arrived" }) then {
+			diag_log text ("[MAN] " + toJSON [_why, (time - (_hop get "start")) toFixed 2, ((_man getPos [_u distance2D _man, _man getDir _u]) distance2D _man) toFixed 2,
+				round ((((_u getDir _man) - getDir _u + 540) mod 360) - 180), round ((((_u getDir (_hop get "aim")) - getDir _u + 540) mod 360) - 180), (_u distance2D (_hop get "aim")) toFixed 1, (vectorMagnitude velocity _u) toFixed 1, animationState _u]);
+		};
 	};
 	_this call MX_end
 };
+// "why" logs which check of the way ahead ended a hop as "blocked".
+// "drawn" writes down where each soldier is drawn on every frame, for drawn.py.
 // "cost" adds up the time spent in the functions a hop along a route runs.
 if ("cost" in _case) then {
 	MX_cost = createHashMap;
@@ -96,6 +111,15 @@ for "_i" from 0 to 11 do {
 		_l setVariable ["MX_steer", false];
 		_all pushBack _l;
 	};
+	if ("man" in _case) then {
+		private _m = (group _u) createUnit ["B_Soldier_F", _start vectorAdd [_sign * 5, 0, 0], [], 0, "CAN_COLLIDE"];
+		_m setPosATL (_start vectorAdd [_sign * 5, 0, 0]);
+		_m allowDamage false;
+		{ _m disableAI _x } forEach ["PATH", "MOVE"];
+		_m setVariable ["MX_steer", false];
+		_u setVariable ["MX_man", _m];
+		_all pushBack _m;
+	};
 	{ _x allowDamage false; _x allowFleeing 0; _all pushBack _x } forEach ([_u] + _foes);
 	{ private _f = _x; { _f disableAI _x } forEach ["MOVE", "PATH", "TARGET", "AUTOTARGET", "FIREWEAPON"] } forEach _foes;
 	(group _u) setBehaviour "COMBAT";
@@ -130,7 +154,29 @@ if (_mid) then {
 	sleep 1.5;
 	isNil { { (_x select 0) params ["_u"]; private _b = (_x select 1) select 1; _b setCaptive false; (group _u) reveal [_b, 4]; [_u, _b, time + _window] call MX_stream } forEach _lanes };
 };
+if ("drawn" in _case) then {
+	MX_drawn = _lanes apply { [] };
+	MX_drawnPfh = [{
+		params ["_lanes"];
+		{
+			private _u = _x select 0;
+			private _p = getPosWorldVisual _u;
+			private _from = _u getVariable "MX_from";
+			if (isNil "_from") then { _from = _p; _u setVariable ["MX_from", _p] };
+			(MX_drawn select _forEachIndex) pushBack ([(diag_tickTime * 1000) toFixed 1, ((_p select 0) - (_from select 0)) toFixed 3, ((_p select 1) - (_from select 1)) toFixed 3,
+				(getDirVisual _u) toFixed 2, animationState _u, (_u getVariable ["bcombat_hop", createHashMap]) getOrDefault ["braking", "-"]] joinString ",");
+		} forEach _lanes;
+	}, 0, _lanes] call CBA_fnc_addPerFrameHandler;
+};
 sleep _window;
+if ("drawn" in _case) then {
+	[MX_drawnPfh] call CBA_fnc_removePerFrameHandler;
+	{
+		_x params ["_u", "", "", "_on"];
+		private _rows = MX_drawn select _forEachIndex;
+		for "_i" from 0 to count _rows - 1 step 12 do { diag_log text format ["[DRAWN] %1 %2 %3 #", _forEachIndex, ["stock", "steer"] select _on, (_rows select [_i, 12]) joinString " "] };
+	} forEach _lanes;
+};
 {
 	_x params ["_u", "_foes", "_goal", "_on", "_cmd", "_rec"];
 	private _t0 = _rec get "t0";
