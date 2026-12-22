@@ -1,8 +1,10 @@
 // A walk to cover is run along a planned route (lib/route.sqf, lib/hop.sqf) when an enemy never seen before turns up in
 // the frame of the order. It stays out of the walls on the way, and gives way at once to any order, lock or end of the
 // task that comes in the middle of it.
-//   open, wall      he gets there, round a wall across the way in the second
-//   man             a squadmate stands in the way
+//   open, wall      he gets there, round a wall across the way in the second. Turning on the run, he is drawn moving on
+//                   every frame: the engine moves him 5 to 10 times a second and draws him in between, and a command that
+//                   drops the frames in between, such as setDir, leaves him standing still on most of them
+//   man             a squadmate stands in the way and is passed without running up to him first
 //   held            the engine was given the walk, and a hop along a route takes it over
 //   move            a mission doMove the other way
 //   stop            doStop
@@ -15,6 +17,7 @@
 //   alarm           like "held", but only Arma's own alarm puts him in COMBAT: his orders say AWARE
 //   quiet           no enemy about, and he has to turn right round first: the engine keeps its walk
 //   disable         bCombat switched off (last, on its own)
+// At the end, a planning agent whose request gets no answer has to be gone within seven frames or 0.2 s.
 private _oldAllow = bcombat_allow_steady_travel;
 private _oldSmoke = bcombat_allow_smoke_grenades;
 bcombat_allow_steady_travel = true;
@@ -85,7 +88,8 @@ private _go = {
 			private _trigger = switch (_rec get "case") do { case "held"; case "alarm"; case "follow": { "hit" }; case "quiet": { "request" }; default { "incoming fire" } };
 			_rec set ["accepted", [_u, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_goal, objNull, 2, _meta], [_s, objNull] select _quiet, _trigger]] call bcombat_fnc_task_set];
 			_rec set ["boxes", [_u, (_rec get "start") vectorAdd [7, 0, 0], 20] call bcombat_fnc_hop_boxes_collect];
-			{ _rec set _x } forEach [["ran", 0], ["wall", 0], ["held", false], ["last", getPosASL _u], ["cutAt", -1], ["after", 0], ["cutX", 0], ["t0", time], ["until", -1]];
+			{ _rec set _x } forEach [["ran", 0], ["wall", 0], ["held", false], ["last", getPosASL _u], ["cutAt", -1], ["after", 0], ["cutX", 0], ["t0", time], ["until", -1],
+				["drawnAt", getPosWorldVisual _u], ["dir", getDir _u], ["turnAt", -1], ["turning", 0], ["frozen", 0]];
 			_rec set ["pfh", [{
 				params ["_rec", "_handle"];
 				private _u = _rec get "u";
@@ -93,6 +97,15 @@ private _go = {
 				private _at = getPosASL _u;
 				private _on = [_u] call BCT_onRoute;
 				if (_on) then { _rec set ["ran", (_rec get "ran") + 1] };
+				private _drawnAt = getPosWorldVisual _u;
+				private _dir = getDir _u;
+				if (abs (((_dir - (_rec get "dir") + 540) mod 360) - 180) > 0.5) then { _rec set ["turnAt", time] };
+				if (_on && { "mrun" in animationState _u } && { vectorMagnitude velocity _u > 2 } && { time - (_rec get "turnAt") < 0.2 }) then {
+					_rec set ["turning", (_rec get "turning") + 1];
+					if (_drawnAt distance (_rec get "drawnAt") < 0.5 * diag_deltaTime) then { _rec set ["frozen", (_rec get "frozen") + 1] };
+				};
+				_rec set ["drawnAt", _drawnAt];
+				_rec set ["dir", _dir];
 				if !([_u, _rec get "last", _at, 0, _rec get "boxes", true] call bcombat_fnc_hop_boxes_clear) then { _rec set ["wall", (_rec get "wall") + 1] };
 				// Targeting is given back on arrival. Look again with no task of his own holding it (a peek, a shot).
 				if ((_rec get "until") >= 0 && { !([_u] call bcombat_fnc_has_task) } && { !([_u] call bcombat_fnc_cover_moving) }) then {
@@ -161,13 +174,21 @@ bcombat_route_wait = 0;
 	private _case = _x get "case";
 	private _u = _x get "u";
 	private _dx = (getPosATL _u select 0) - ((_x get "start") select 0);
-	diag_log format ["[BCOMBAT_TEST] INFO steady travel %1 frames=%2 ended=%3 wall=%4 cutX=%5 after=%6 cmd=%7 x=%8 hops=%9", _case,
-		_x get "ran", _x get "until", _x get "wall", _x get "cutX", _x get "after", currentCommand _u, _dx, _u getVariable ["BCT_hopEnds", []]];
+	diag_log format ["[BCOMBAT_TEST] INFO steady travel %1 frames=%2 ended=%3 wall=%4 cutX=%5 after=%6 cmd=%7 x=%8 hops=%9 frozen=%10 of %11 turning", _case,
+		_x get "ran", _x get "until", _x get "wall", _x get "cutX", _x get "after", currentCommand _u, _dx, _u getVariable ["BCT_hopEnds", []], _x get "frozen", _x get "turning"];
 	[_x get "accepted", _case + " cover task accepted"] call BCT_assertTrue;
 	if ((_x get "ran") == 0) then { diag_log text format ["[BCOMBAT_TEST] INFO steady travel %1 log %2", _case, _u getVariable ["bcombat_owner_log", []]] };
 	[(_x get "ran") > 0, _case != "quiet", _case + " ran along a route"] call BCT_assertEqual;
 	[_x get "wall", 0, _case + " never in a wall"] call BCT_assertEqual;
 	[[_u] call BCT_onRoute, _case + " no hop left behind"] call BCT_assertFalse;
+	if (_case == "wall") then {
+		[(_x get "turning") >= 8 && { (_x get "frozen") <= 0.2 * (_x get "turning") }, format ["wall drawn on every frame of a turn (%1 of %2 frozen)", _x get "frozen", _x get "turning"]] call BCT_assertTrue;
+	};
+	if (_case == "man") then {
+		private _ends = _u getVariable ["BCT_hopEnds", []];
+		// Each end is written down twice, as he brakes and once he stands.
+		[({ _x == "blocked" } count _ends) <= 2, format ["man passed with at most one stop (%1)", _ends]] call BCT_assertTrue;
+	};
 	if (_case in _arriving) then {
 		[(_x get "until") > 0 && { (_x getOrDefault ["short", 99]) <= 2.5 }, format ["%1 reached the cover (%2 m short)", _case, _x getOrDefault ["short", 99]]] call BCT_assertTrue;
 		[_x getOrDefault ["free", false], _case + " targeting given back at the cover"] call BCT_assertTrue;
@@ -217,6 +238,31 @@ sleep 3;
 [_stock get "accepted", "cover task runs with the setting off"] call BCT_assertTrue;
 [_stock get "ran", 0, "setting off, no hop along a route"] call BCT_assertEqual;
 [_all] call BCT_cleanup;
+
+private _asker = [west, [2400, 3000, 0]] call BCT_spawnUnit;
+[[_asker] call BCT_waitUnitInit, "asker initialised"] call BCT_assertTrue;
+private _screen = createVehicle ["Land_CncWall4_F", [2406, 3000, 0], [], 0, "CAN_COLLIDE"];
+_screen setDir 90;
+private _planners = { (agents apply { agent _x }) select { !isNil { _x getVariable "bcombat_route_agent" } } };
+isNil {
+	[_asker, [2414, 3000, 0]] call bcombat_fnc_route_request;
+	{ _x removeAllEventHandlers "PathCalculated" } forEach (call _planners);
+	BCT_planners = count (call _planners);
+	BCT_planned = [diag_frameNo, time, 0, 0];
+};
+private _watch = [{
+	params ["_planners"];
+	if ((call _planners) isNotEqualTo []) then { BCT_planned set [2, diag_frameNo - (BCT_planned select 0)]; BCT_planned set [3, time - (BCT_planned select 1)] };
+}, 0, _planners] call CBA_fnc_addPerFrameHandler;
+[BCT_planners, 1, "one planning agent for a way round a wall"] call BCT_assertEqual;
+sleep 1;
+[_watch] call CBA_fnc_removePerFrameHandler;
+diag_log format ["[BCOMBAT_TEST] INFO planning agent without an answer stayed %1 frames, %2 s", BCT_planned select 2, BCT_planned select 3];
+[(BCT_planned select 2) <= 7 || { (BCT_planned select 3) <= 0.2 }, format ["a planning agent without an answer goes at once (%1)", BCT_planned]] call BCT_assertTrue;
+BCT_planners = nil;
+BCT_planned = nil;
+deleteVehicle _screen;
+[[_asker]] call BCT_cleanup;
 bcombat_fnc_hop_end = BCT_hopEnd;
 BCT_hopEnd = nil;
 BCT_onRoute = nil;

@@ -88,26 +88,28 @@ bcombat_fnc_hop_stance = {
 	_hop get "stance"
 };
 
-// True when a man other than _unit stands in the lane from _fromASL to _toASL (and _halfWidth past its end), _halfWidth
-// either side of the line. Rays are not enough: a man who has gone prone lies under them (a lane probe missed one in 4
-// of 10 runs), and an animation runs straight through a man.
-bcombat_fnc_hop_man_in_lane = {
+// The men other than _unit in the lane from _fromASL to _toASL (and _halfWidth past its end), _halfWidth either side of
+// the line. Rays are not enough: a man who has gone prone lies under them (a lane probe missed one in 4 of 10 runs), and
+// an animation runs straight through a man.
+bcombat_fnc_hop_men_in_lane = {
 	params ["_unit", "_fromASL", "_toASL", ["_halfWidth", 0.6]];
 
 	private _len = _fromASL distance2D _toASL;
-	if (_len < 0.01) exitWith { false };
+	if (_len < 0.01) exitWith { [] };
 	private _fwd = [((_toASL select 0) - (_fromASL select 0)) / _len, ((_toASL select 1) - (_fromASL select 1)) / _len, 0];
 	private _mid = [((_fromASL select 0) + (_toASL select 0)) / 2, ((_fromASL select 1) + (_toASL select 1)) / 2];
 	private _men = _mid nearEntities [["CAManBase"], _len / 2 + _halfWidth * 2];
-	(_men findIf {
+	_men select {
 		if (_x == _unit || { !alive _x } || { !isNil { _x getVariable "bcombat_route_agent" } }) then { false } else {
 			private _rel = (getPosASL _x) vectorDiff _fromASL;
 			private _along = (_rel select 0) * (_fwd select 0) + (_rel select 1) * (_fwd select 1);
 			private _lat = (_rel select 0) * (_fwd select 1) - (_rel select 1) * (_fwd select 0);
 			_along > 0 && { _along < _len + _halfWidth } && { abs _lat < _halfWidth }
 		}
-	}) >= 0
+	}
 };
+
+bcombat_fnc_hop_man_in_lane = { (_this call bcombat_fnc_hop_men_in_lane) isNotEqualTo [] };
 
 // Map-baked terrain obstacle types whose Geometry boxes are checked alongside placed objects.
 // Trees and bushes are excluded so overhanging canopies do not refuse clear hops; trunks are caught by the capsule rays.
@@ -204,9 +206,15 @@ bcombat_fnc_hop_boxes_clear = {
 	}) < 0
 };
 
-// True when a GEOM surface crosses the segment, cast both ways: a ray finds only faces turned towards it.
+// True when a GEOM surface crosses the segment, cast both ways: a ray finds only faces turned towards it. Without _men
+// it looks past soldiers: a rifle reaches a metre out from the man who holds it.
 bcombat_fnc_hop_ray_blocked = {
-	params ["_a", "_b", "_unit"];
+	params ["_a", "_b", "_unit", ["_men", true]];
+	if (!_men) exitWith {
+		([[_a, _b], [_b, _a]] findIf {
+			((lineIntersectsSurfaces (_x + [_unit, objNull, true, 4, "GEOM", "NONE"])) findIf { !((_x select 2) isKindOf "CAManBase") }) >= 0
+		}) >= 0
+	};
 	(lineIntersectsSurfaces [_a, _b, _unit, objNull, true, 1, "GEOM", "NONE"]) isNotEqualTo []
 		|| { (lineIntersectsSurfaces [_b, _a, _unit, objNull, true, 1, "GEOM", "NONE"]) isNotEqualTo [] }
 };
@@ -215,7 +223,7 @@ bcombat_fnc_hop_ray_blocked = {
 // at _heights above the ground, from _fromASL to _toASL. Legs longer than 4 m are split into terrain-hugging sub-segments
 // so undulating ground (ditches, crests) never lets rays sail over low obstacles or dive underground.
 bcombat_fnc_hop_capsule_clear = {
-	params ["_unit", "_fromASL", "_toASL", "_heights", ["_boxes", []], ["_hasBoxes", false]];
+	params ["_unit", "_fromASL", "_toASL", "_heights", ["_boxes", []], ["_hasBoxes", false], ["_men", true]];
 
 	private _len = _fromASL distance2D _toASL;
 	if (_len < 0.01) exitWith { true };
@@ -239,7 +247,7 @@ bcombat_fnc_hop_capsule_clear = {
 			private _by = _sy0 + _dy * _i / _segs;
 			private _bz = getTerrainHeightASL [_bx, _by];
 			{
-				if ([[_ax, _ay, _az + _x], [_bx, _by, _bz + _x], _unit] call bcombat_fnc_hop_ray_blocked) exitWith { _blocked = true; };
+				if ([[_ax, _ay, _az + _x], [_bx, _by, _bz + _x], _unit, _men] call bcombat_fnc_hop_ray_blocked) exitWith { _blocked = true; };
 			} forEach _heights;
 			if (_blocked) exitWith {};
 			_ax = _bx;
@@ -626,6 +634,11 @@ bcombat_fnc_hop_play = {
 
 // Judge drift by the projected miss in metres. The angle to the spot grows even on a parallel
 // track a few centimetres away, where chasing it would twist the body just before braking.
+//
+// The engine moves a soldier on only 5 to 10 times a second and draws him in between. setDir drops the frames in
+// between, so a turning runner looks like 10 frames a second on any machine. setVectorDir keeps them. Turned right
+// after each of his own steps, by all he can turn in one, he is drawn turning as evenly as he runs (VR probe).
+// "stepTime" is the length of the step he has just made, 0 on a frame without one (bcombat_fnc_hop_tick).
 bcombat_fnc_hop_steer = {
 	params ["_unit", "_hop", "_dest", "_dist", "_last", "_now"];
 
@@ -642,9 +655,11 @@ bcombat_fnc_hop_steer = {
 	private _ready = _miss <= ([0.14, 0.04] select _starting);
 	if (!_ready) then {
 		private _moving = (_hop get "runAt") >= 0 || { vectorMagnitude velocity _unit >= bcombat_hop_moving_speed };
-		// Never spend a long straight leg's elapsed time on a single turn, even on a slow frame.
-		private _dt = (_now - (_hop get "turnAt")) min diag_deltaTime min 0.05;
-		private _step = (([300, bcombat_hop_turn_rate] select _moving) * _dt) min 12;
+		// Before the run and until its first step, turn on every frame. Never spend a long straight leg's elapsed
+		// time on a single turn, even on a slow frame.
+		private _step = if (_moving && { (_hop get "stepAt") >= 0 }) then { bcombat_hop_turn_rate * (_hop get "stepTime") } else {
+			(([300, bcombat_hop_turn_rate] select _moving) * ((_now - (_hop get "turnAt")) min diag_deltaTime min 0.05)) min 12
+		};
 		_ready = _moving || { abs _diff <= _step };
 		if (_step > 0) then {
 			_dir = _dir + ((_diff min _step) max -_step);
@@ -654,7 +669,7 @@ bcombat_fnc_hop_steer = {
 		};
 	};
 	// Restore an intervening engine turn even on a tick with zero elapsed time.
-	if (_correct) then { _unit setDir _dir; };
+	if (_correct) then { _unit setVectorDir [sin _dir, cos _dir, 0]; };
 	if (_starting && _ready) then {
 		[_unit, _hop, _dist, _now] call bcombat_fnc_hop_play;
 	};
@@ -749,6 +764,9 @@ bcombat_fnc_hop_start = {
 		["minDist", _leg0Dist],
 		["turnDir", getDir _unit],
 		["turnAt", _now - diag_deltaTime],
+		["clock", getUnitMovesInfo _unit],
+		["stepAt", -1],
+		["stepTime", 0],
 		["nextCheck", 0],
 		["lastPlay", -1],
 		// What the soldier was doing, so that a new order given during the hop shows.
@@ -832,9 +850,20 @@ bcombat_fnc_hop_tick = {
 		};
 	};
 
-	// Along a route the point to run to moves on ahead of him, and the legs with it.
+	// His animation clock advances with each of his own steps.
+	private _clock = getUnitMovesInfo _unit;
+	private _stepAt = _hop get "stepAt";
+	private _stepped = _clock isNotEqualTo (_hop get "clock") || { _stepAt >= 0 && { _now - _stepAt > 0.25 } };
+	_hop set ["stepTime", if (!_stepped) then { 0 } else { if (_stepAt < 0) then { 0.1 } else { (_now - _stepAt) min 0.2 } }];
+	if (_stepped) then {
+		_hop set ["clock", _clock];
+		_hop set ["stepAt", _now];
+	};
+
+	// Along a route the point to run to moves on ahead of him, and the legs with it. He turns towards it right after a
+	// step, so it has to be the one for where that step has brought him.
 	private _follow = "route" in _hop;
-	if (_follow && { _now >= (_hop get "aimAt") }) then {
+	if (_follow && { _stepped || { _now >= (_hop get "aimAt") } }) then {
 		_hop set ["aimAt", _now + bcombat_hop_aim_interval];
 		[_unit, _hop] call bcombat_fnc_route_aim;
 	};
@@ -983,7 +1012,7 @@ bcombat_fnc_hop_check = {
 		private _s = _from vectorAdd (_right vectorMultiply _x);
 		private _e = _ahead vectorAdd (_right vectorMultiply _x);
 		{
-			if ([[_s select 0, _s select 1, _curTZ + _x], [_e select 0, _e select 1, _aheadTZ + _x], _unit] call bcombat_fnc_hop_ray_blocked) exitWith { _blocked = true; };
+			if ([[_s select 0, _s select 1, _curTZ + _x], [_e select 0, _e select 1, _aheadTZ + _x], _unit, !("route" in _hop)] call bcombat_fnc_hop_ray_blocked) exitWith { _blocked = true; };
 		} forEach [0.35, 1.0];
 		if (_blocked) exitWith {};
 	} forEach [0, -0.25, 0.25];

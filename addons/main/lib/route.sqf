@@ -28,12 +28,14 @@ bcombat_route_heights = [0.5, 1.2];
 bcombat_route_ahead = [5, 3, 1.5];
 // A looser line is preferred: this much room beside footprints, before the 0.4 m of the lane check itself.
 bcombat_route_room = 0.9;
-// Metres to the side tried past a man in the way.
-bcombat_route_sidestep = [1.2, -1.2, 2, -2];
+// Metres beside a man in the way at which to pass him, and how far ahead to look for one. A runner covers up to 0.8 m
+// between two chances to turn.
+bcombat_route_sidestep = [1.1, 1.7];
+bcombat_route_see = 3.5;
 // Within this distance of the leg he is on, a point further along the same leg needs no check.
 bcombat_route_lane = 0.5;
-// calculatePath answers within a frame or two (0.07 s at most in a VR probe at 30 to 144 frames a second), or now and
-// then not at all: ask again after the first of these, and give up waiting after the second.
+// calculatePath answers within a few frames (0.13 s at most in VR probes at 30 to 144 frames a second), or now and then
+// not at all: ask again after the first of these, and give up waiting after the second.
 bcombat_route_ask_again = 0.15;
 bcombat_route_answer_time = 0.4;
 // Held: no headway for this long, before his first step and after it. Getting up and turning takes the engine up to
@@ -56,7 +58,7 @@ bcombat_fnc_route_on_ground = {
 		} < 0 }
 };
 
-// A man's width of level, unobstructed ground between two points (ASL).
+// A man's width of level, unobstructed ground between two points (ASL). Men on it do not count: he passes them.
 bcombat_fnc_route_lane_clear = {
 	params ["_unit", "_fromASL", "_toASL", "_boxes"];
 
@@ -70,7 +72,7 @@ bcombat_fnc_route_lane_clear = {
 		if (abs (_next - _z) > 0.45 || { surfaceIsWater _p }) exitWith { _level = false; };
 		_z = _next;
 	};
-	_level && { [_unit, _fromASL, _toASL, bcombat_route_heights, _boxes, true] call bcombat_fnc_hop_capsule_clear }
+	_level && { [_unit, _fromASL, _toASL, bcombat_route_heights, _boxes, true, false] call bcombat_fnc_hop_capsule_clear }
 };
 
 // Drops the points of an engine route that can be skipped in a straight line. Consecutive points of the engine's own
@@ -142,6 +144,11 @@ bcombat_fnc_route_request = {
 	_agent setVariable ["bcombat_route_agent", true];
 	_agent setVariable ["bcombat_route_for", [_unit, _request]];
 	_agent addEventHandler ["PathCalculated", { _this call bcombat_fnc_route_on_path; }];
+	// It is a civilian standing on the cover, whom a mission's trigger can see. Without an answer the engine would leave
+	// him there a while. He cannot wait elsewhere: the route starts from where he is.
+	_agent allowDamage false;
+	[{ isNull (_this select 0) || { time >= (_this select 1) && { diag_frameNo >= (_this select 2) } } }, { deleteVehicle (_this select 0); },
+		[_agent, time + bcombat_route_ask_again, diag_frameNo + 5]] call CBA_fnc_waitUntilAndExecute;
 	_request
 };
 
@@ -205,14 +212,25 @@ bcombat_fnc_route_aim = {
 	if (_aim isEqualTo []) then {
 		_aim = if (_tight isEqualTo []) then { ([_route, _on, _along, 0.5] call bcombat_fnc_route_point) select 0 } else { _tight };
 	};
-	// A man in the way just ahead: pass him on the side that is clear.
+	// A man in the way: run for a point beside him, on the side where he leaves more room.
 	private _dir = _at getDir _aim;
 	private _fwd = [sin _dir, cos _dir, 0];
-	if ([_unit, _at, _at vectorAdd (_fwd vectorMultiply ((_at distance2D _aim) min 2.5))] call bcombat_fnc_hop_man_in_lane) then {
+	private _man = objNull;
+	{
+		if (isNull _man || { _x distance2D _unit < _man distance2D _unit }) then { _man = _x; };
+	} forEach ([_unit, _at, _at vectorAdd (_fwd vectorMultiply (bcombat_route_see min _left))] call bcombat_fnc_hop_men_in_lane);
+	if (!isNull _man) then {
+		private _right = [cos _dir, -(sin _dir), 0];
+		private _sign = [1, -1] select ((((getPosASL _man) vectorDiff _at) vectorDotProduct _right) > 0);
+		private _past = (getPosASL _man) vectorAdd (_fwd vectorMultiply 0.5);
+		private _beside = [];
 		{
-			private _side = _at vectorAdd (_fwd vectorMultiply 1.8) vectorAdd ([cos _dir, -(sin _dir), 0] vectorMultiply _x);
-			_side set [2, getTerrainHeightASL _side];
-			if (!([_unit, _at, _side] call bcombat_fnc_hop_man_in_lane) && { [_unit, _at, _side, _boxes] call bcombat_fnc_route_lane_clear }) exitWith { _aim = _side; };
+			{
+				private _side = _past vectorAdd (_right vectorMultiply _x);
+				_side set [2, getTerrainHeightASL _side];
+				if (!([_unit, _at, _side] call bcombat_fnc_hop_man_in_lane) && { [_unit, _at, _side, _boxes] call bcombat_fnc_route_lane_clear }) exitWith { _beside = _side; };
+			} forEach [_sign * _x, -_sign * _x];
+			if (_beside isNotEqualTo []) exitWith { _aim = _beside; };
 		} forEach bcombat_route_sidestep;
 	};
 	_hop set ["aim", _aim];
