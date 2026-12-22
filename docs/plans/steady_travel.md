@@ -134,7 +134,7 @@ The maintainer played `7198291` on 22 December in a hosted game with Zeus. Movem
 
 `ab --base 7198291 -k bench_steady_travel,bench_hop,bench_cover_launch --repeat 5` (`ab1-da4ffb44f68a`): arrival, times, drift from the lane, launches, timed-out walks in the ambush (2% and 1%) and waypoints are level. No script errors.
 
-**Checks.** Check, build and self-test pass. Full suite with a headless client: 89 of 91, no script errors, `test_hc_locality` passed. `test_attack_cover` and `test_cover_launch_waypoints` failed, as they now and then do. Those two with `test_hc_cover_launch` and `test_c3_hop_guards`, 20 repeats on each build at the same load: 11 runs passed on the played build, 10 on this one.
+**Checks.** Check, build and self-test pass. The full suite with a headless client passed 91 of 91 at `16f04c5` merged with master `72629aa`, no script errors, `test_hc_locality` included. A run shortly before failed `test_attack_cover` and `test_cover_launch_waypoints`, as they now and then do. Those two with `test_hc_cover_launch` and `test_c3_hop_guards`, 20 repeats on each build at the same load: 11 runs passed on the played build, 10 on this one.
 
 `test_steady_travel` now counts the frames of a turn in which he is drawn standing still, and the stops in front of a squadmate. It failed 12 of 12 runs on the played build and passed 12 of 12 with the fix.
 
