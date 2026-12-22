@@ -50,7 +50,14 @@ private _ready = [{
 			|| { ([_u,_u targetKnowledge _e] call bcombat_fnc_opening_age) < 0 }
 	} < 0
 },14] call BCT_waitUntil;
-[_ready,"stationary actors personally acquired their contacts"] call BCT_assertTrue;
+// Name the lanes that missed it, and what they missed: the order, the pose, the halt or the sighting.
+private _missing = if (_ready) then { [] } else {
+	_lanes apply {
+		_x params ["_u","_e","","_case"];
+		[_case,currentCommand _u,animationState _u,([group _u] call bcombat_fnc_group_halt_state) select 0,([_u,_u targetKnowledge _e] call bcombat_fnc_opening_age) toFixed 1]
+	}
+};
+[_ready,format ["stationary actors personally acquired their contacts (lane/command/pose/halted/sighting age: %1)",_missing]] call BCT_assertTrue;
 (call compile preprocessFileLineNumbers "tests\initiative_helpers.sqf") params ["","_quiet"];
 isNil {
 	bcombat_allow_halt_cover = true;
