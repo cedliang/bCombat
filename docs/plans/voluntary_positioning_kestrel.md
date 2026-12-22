@@ -54,3 +54,111 @@ These are exploratory automated observations. Working-tree pilots used evolving 
 | ab1-68393d1015f9 | A single cleared straight stride reached the far side in 12/12 sheltered, shortcut and free assignments in four mission pairs. Protected hits still varied. Retained it over the native middle leg when the whole lane clears. |
 | ab1-bc836723dd91 | At ccf0036 the common score discouraged Contact Cover so much the enabled pilot made zero requests in nine assignments, versus ten parent requests. Only 8/18 sheltered, shortcut and free starts reached the far side. Original short blind sight fell from 17/18 to 8/18. A short exposed shift repeatedly beat real shelter 9 to 6 without paying exposure. Live opposed trips reached 13 holds from 22 claims. Four gained protected sight at the destination. |
 | ab1-0f20d1d24ed8 | Observer-only ccf0036 against itself. In the crouch pilot, even with an open torso, carrying on scored 18 while a screened destination reached about 15–16. Travel and the extra pilot cost both priced interruption. Retain a smaller readiness-dependent price for leaving formation, and charge short shifts for exposure and an open landing. Keep the working-angle control. |
+
+## Delivery pins and methods
+
+Gameplay **3186befb5faed133c94a35bfc69d0063d87eea42**. The separate fixture commit is **f739f6f570e4e93b1a1fd0a576b815dec54102c0**. The common mission tree is `3410be52f55a135348e2f2ed186d0a5ccd2b575d`. The optional observer lost one trailing blank line at 251d84f after packing. Use the gameplay pin for an exact rerun. No change to the parent, master, roadmap or workpad.
+
+| Item | SHA-256 |
+| --- | --- |
+| Parent PBO | `4ffeca520a40f50da554319f332d176fd6e591e4b5cc9e22e5ab7650518752c5` |
+| Candidate PBO | `3e15d289403ed8f8a8729a62a7d2c8ef1ff267525207566fabe28e3bc7bed1ea` |
+| Mission source | `9983fbe0b2a2b8f23be1b79640362a3b3af0315f8a4c9fd02beefe30bb88a8a7` |
+
+HEMTT 1.22.0, dedicated Arma 3 2.22.154089, CBA 3.20.0.261124. Compare [original and extended fences](../../tools/test_harness/bcombat_test.VR/bench/bench_successive_cover.sqf), [damage-enabled teams](../../tools/test_harness/bcombat_test.VR/bench/bench_lull.sqf) and [independent observer](../../tools/test_harness/bcombat_test.VR/bench/position_trace.sqf). The independent teamfight harness was unavailable locally and on origin. No large-battle claim.
+
+```sh
+B=3266f6e4a77155116ed4f8096ba2c5508d8e30fd
+C=3186befb5faed133c94a35bfc69d0063d87eea42
+families=bench_successive_cover,bench_stride,bench_lull,bench_prefire,bench_attack
+scenes=wall_yellow,wall_red,wall_open,wall_limited,fence_yellow,fence_red,opposed_yellow,opposed_red,stride_pause,crouch_off,crouch_on,attack_red_damage
+hemtt check
+hemtt build --no-bin
+python3 tools/run_tests.py self-test
+python3 tools/run_tests.py --hc -j auto
+python3 tools/run_tests.py --no-build -k test_voluntary_positioning,test_successive_cover --repeat 10 --timeout 500
+python3 tools/run_tests.py --no-build -k test_attack_cover --repeat 3 --timeout 500
+python3 tools/run_tests.py --no-build --hc -j 9
+python3 tools/run_tests.py ab --base "$B" --head "$B" -k "$families" --scenario "$scenes" --repeat 1 -j 24
+python3 tools/run_tests.py ab --base "$B" --head "$C" -k "$families" --scenario "$scenes" --repeat 3 -j 72
+R=.hemttout/test/ab
+python3 tools/analyze_benchmarks.py "$R/ab1-5d5ec022cf3b" --noise "$R/ab1-9c039f348dbb"
+python3 tools/run_tests.py --no-build --hc -j 10
+```
+
+Substitute the new run IDs. The requested job counts give each scenario repeat a fresh mission on each build. Shared admission limits still controlled actual starts. A/A ran on the parent with the identical source tree from ccf0036. The ignored evidence directory includes raw logs, per-assignment and per-mission data, an offline reader and a reproduction script. All numbers are exploratory. Repeats measure variation across these missions only. Actors and samples within a mission are clustered. No human observations.
+
+### Corrections and retained failures
+
+* The early HC run 11318d03 passed 80/86. Four wrong release labels came from forcing a voluntary resume after ordinary threat loss. Restore the original decision when there is no eligible winner. The corrected cases passed the focused run, alongside an earlier missed HC launch and absent native engagement. The new free-start test then failed a launch veto once, followed by 10/10 unchanged copies.
+* A setup check tied physical obstruction to a stale engine timestamp. It failed three isolated trials and was the sole failure in e87bb042, 86/87. Wait for measured physical occlusion independently. This passed 5/5. Preserve the earlier sample until corroboration. The regression also checks that a newer drifting estimate cannot refresh that sample, plus horizon invariance and a live edit during travel.
+* At ccf0036 both positioning tests passed 10/10. Full HC 855a3453 passed 84/87. The angled standalone hop had no room to blend, native engagement did not appear and HC expiry returned with the correct MOVE but insufficient body progress. Isolated hop passed 3/3, engagement passed, HC progress failed again. Unchanged full 5213aac6 passed 86/87 including locality, with the interrupted ATTACK move still 3.1 m from the prior goal against a required margin greater than 6 m. The pass of another fixture cannot clear these observations.
+* At 3186bef HEMTT check, build and self-test passed. Both [free](../../tools/test_harness/bcombat_test.VR/tests/test_voluntary_positioning.sqf) and [held](../../tools/test_harness/bcombat_test.VR/tests/test_successive_cover.sqf) tests passed 10/10 each in 366d387b. The first full run 08c147e7 passed 85/87. A stalled ATTACK did not take Halt and the HC expiry transfer returned with the correct MOVE but still 59.29 m from the goal against a required distance under 49 m. Full repeat 751abd80 passed 86/87 including HC. After a cancellation the ATTACK soldier continued until 1.5 m from his previous goal. The last full run 933ac6ea, after the benchmark workers exited, passed **87/87** including HC locality on the same PBO. No RPT script errors or warnings. The allowlisted Linux engine boot message about a3_characters_f and animation warnings are also present on the parent.
+* The separate ATTACK test 30c9f9fb passed 1/3. Two 16 m movement attempts timed out with 11.9 and 15.0 m remaining. In 5ea26246 the parent passed locality twice but failed the ATTACK running precondition twice. Isolating only expiry transfer gave 3/3 on the parent and 2/3 here, with one return still 56.41 m away. This fixture disables initiative and Halt and uses BLUE. The ATTACK fixture disables initiative. The failures differ, remain unexplained and could include regressions. No change to these assertions or to ATTACK cleanup. Repeat interruption and locality testing before considering integration.
+
+## Matched gameplay review
+
+**ab1-5d5ec022cf3b** ran 36 fresh mission pairs, 210 trials per build. **ab1-9c039f348dbb** ran 12 parent pairs, 70 trials per side. Five families, 12 scenarios, no fixture failures, exclusions or script diagnostics. The [analyzer](../../tools/benchmark_analysis.md) verified digests, 395/395 comparable metrics and compatible A/A controls, 394 measured on both sides. One same-build repeat gives a sense of variation only. Each arrow below runs from the exact parent to the candidate.
+
+### Can he fight again?
+
+The wall appeared after natural sight of a stationary opponent. The fixture staged the cover and openings. The enemy held fire and damage was off. Count every assigned soldier, including those who never held. A protected hit requires a linked bullet, a clear ray and an owned position with at least two of three torso points screened at the shot.
+
+| Controlled scene | Result |
+| --- | --- |
+| 18 long-wall assignments across both modes | Fresh sight 2 → 17. Any hit 1 → 12. Protected hit 0 → 11. All 16 issued trips started, landed and recorded protected sight at the new hold. The parent reached the far side once without a transfer. Parent A/A recorded 1 → 0 fresh views in six starts. |
+| 12 held and six free within those 18 | Both held lanes reached the distant gap every time. All six shortcut tests took the sheltered 31 m route over an exposed alternative about 16 m away. Free sight 2 → 5, with four long trips and four protected hits here. One recovered without a tagged trip and one never recovered. |
+| Cost of the long route | Stationary time without fresh sight or additional shots fell from 89.84% to 49.69%. Mean longest such interval fell from 40.4 to 13.6 s. Exposed chest samples rose from 2.55% to 12.00%. A separate bare wall gave sight on 0 → 8/9 starts, zero protected hits and 0 → 62.86% exposure. |
+| Working and lost contact | No tagged departure on either build in six working lanes. All six hit on both builds, 5 → 4 with protection. Twelve contact removals across the two fence families produced no transfer or final STOP. When pressure returned, three of six candidate soldiers were already moving, three still held and three eventually hit from cover. |
+| First short fence and closing angles | Original short, single and second lanes lost sight recoveries, 16 → 11/18, and linked hits, 114 → 51, despite 1 → 4 actors with a protected hit. On the six longer second lanes sight improved 4 → 6 and protected hits 0 → 5. Across all 12 second lanes three soldiers on each build claimed at least two trips. In wall_yellow pair 2 the candidate started a third just before recording ended. Its arrival is unknown. |
+| Settings | At 12 m object reach and zero buildings, none of nine long assignments reached the distant barrier. Eight found a nearby exposed angle. Two later deadline flags were new Halt requests after interruption and release in pair 3. The original deadline did not roll over on a transfer. The VR test checks zero, shorter admission, unchanged value at 35 and 40 m, recent personal evidence through a PATH lock, a moving order edit and locality cleanup. |
+
+### What survived opposition?
+
+Two independent 4v4 encounters per 75 s mission with damage, leaders given 1.5 knowledge at about 165 m. Three missions per colour and build. The observer checked the nearest known opponent roughly twice per second. A quiet blind sample requires a recent personal point, no sight, a still, lightly suppressed soldier, no task, empty command or STOP, and two seconds since fire or suppression. This approximates opportunity. It cannot prove all permissions or identify the attack focus. Searches are direct evidence that the respective permission checks admitted work. The first two rows count soldiers. Subsequent rows count events with distinct soldiers in parentheses.
+
+| Stage | Parent | Candidate |
+| --- | ---: | ---: |
+| Assigned with personal evidence | 90/96 | 92/96 |
+| At least one quiet blind sample | 45 | 45 |
+| Incoming-fire holds | 82 | 81 |
+| Searches | 22 (11) | 69 (29) |
+| Search with a destination | 4 (3) | 39 (23) |
+| Requested position | 0 | 24 (18) |
+| Claimed and issued | 0 | 22 (17) |
+| Body displaced over 1.5 m | 0 | 18 (17) |
+| Within 2 m | 0 | 15 (14) |
+| New hold | 0 | 10 (10) |
+| Fresh view within 3 m, including in transit | 0 | 11 (11) |
+| New hold, fresh view and two screened torso points together | 0 | 3 (3) |
+
+Of 24 winners, 15 came from holds and nine were free. Thirteen used a stored sample and 11 used the engine personal point. No reported point won a trip. Other position offers lost five times each to recovery and continuing, three times to a rise and once each to fire and chase. A position beat Halt and chase once each. Halt also lost to continuing nine times, fire twice and suppression twice. Two chase wins yielded one recorded issue. The original squad counter gave three orders across the parent missions.
+
+Of the 14 requests without a new hold, eight were interrupted by fire, four lost the opening or duty, one failed its launch check and one was still in progress. Events are matched in RPT order. An issue and interruption at 9.094 s in YELLOW pair 2 share a timestamp. Grouping by time alone missed that claim. Eleven direct hops reached seven holds and eleven native moves reached three. Two held and one free trip produced protected sight there, at 4.5, 14.2 and 10.3 m respectively. **No live claim exceeded 17 m.** The staged long route proves capability. Its ordinary frequency remains unknown.
+
+Mean fractions below weight each assigned soldier once, using living frames. The raw harness also reports pooled living samples. Protected means at least one frame with a fresh view and two screened torso points, including native activity. The final column counts candidate positioning events.
+
+| Mission, 16 assigned per side of the comparison | Idle with knowledge | Exposed | Survived | Ever protected | Issues / starts / holds / useful |
+| --- | --- | --- | --- | --- | --- |
+| YELLOW 1 | 41.8 → 28.8% | 48.8 → 61.3% | 14 → 13 | 4 → 11 | 7 / 5 / 4 / 1 |
+| YELLOW 2 | 41.4 → 37.4% | 52.9 → 53.3% | 12 → 13 | 7 → 8 | 5 / 3 / 2 / 1 |
+| YELLOW 3 | 37.5 → 33.5% | 57.3 → 59.0% | 12 → 14 | 4 → 8 | 5 / 5 / 2 / 0 |
+| RED 1 | 29.8 → 47.2% | 58.9 → 49.2% | 9 → 11 | 13 → 3 | 0 / 0 / 0 / 0 |
+| RED 2 | 34.3 → 32.2% | 54.4 → 69.3% | 12 → 12 | 9 → 10 | 2 / 2 / 1 / 0 |
+| RED 3 | 37.5 → 34.8% | 64.3 → 55.1% | 13 → 12 | 7 → 8 | 3 / 3 / 1 / 1 |
+
+* Across 96 assignments, idle fell from 37.05% to 35.66%, exposure rose from 56.10% to 57.87%, and survivors were 72 → 75. Last living samples counted 2,055 → 2,439 shots. More soldiers ever saw from protection, 44 → 48, and fired during an interval ending with protected sight, 18 → 22. The share of time in protected sight **fell** from 1.225% to 1.055%. There is no basis for promising survival, marksmanship or a general reduction in inactivity.
+* YELLOW idle 40.24% → 33.25%, mean longest interval 17.1 → 12.9 s. RED idle 33.85% → 38.08%, longest 13.1 → 16.9 s. RED pair 1 accounts for the direction of the pooled change. Parent A/A idle 42.47% → 44.28% in YELLOW and 42.91% → 32.62% in RED. An observed A/A swing is not an error bound.
+* Twelve soldiers on each build were over 20 m from the leader at least once. No repeated or reversed recorded positioning claim within 2.5 m and 25 seconds. These counts exclude native path turns, reactive recrossings and peeks. Aggregate search wall time rose from 12 to 98 ms across all live missions. Peak 1 → 3 ms for a single position search. This excludes other decision work and has coarse clock resolution. In a separate fixed-point probe, ten searches past 40 nearer objects cost 2–3 ms each, checked 18 slots and priced two distant exposed trips negatively. A Cargo HQ supplied six of 13 slots. Actual building navigation, large battles and client frame pacing are open.
+
+### Orders and other costs
+
+* Thirty personal Move, edited waypoint and route controls kept the intended plan on each build, without a final STOP. Edits caught six candidate moves in flight and personal orders caught four. Mean gain 49.93 → 50.61 m, minimum 22.27 → 15.41 m. The stride control kept all 12 edited plans. Four moving together 20.56% → 21.20% (A/A 24.72% → 23.60%), east progress 34.05 → 36.44 m. Three of 72 soldiers per build advanced less than 5 m east. Brief interruptions in the rounded tracks rose from 68 to 79. Motion quality needs eyes on the ground.
+* Contact Cover off produced zero pre-fire starts in nine assignments per build. Enabled starts 6 → 10 across nine assignments, holds 2 → 4, releases 9 → 9. Progress fell from 6.38 to 4.68 m. A separate instrumented comparison ab1-e6109eebefd0 against ccf0036 confirms the repricing could win in all three trials. Only one became a hold.
+* In the separate RED ATTACK damage benchmark, west advanced 27.70 → 22.45 m. All three repeats were down by 2.95–7.15 m (A/A +1.75 m). West cover moves per soldier fell from 0.890 to 0.472 and arrivals from 0.612 to 0.278. West survivors fell from 32 to 28. An earlier candidate moved further in that comparison. Losing short responses and voluntarily leaving an adequate screen are serious costs. Compare the parent before adopting any of this.
+
+## Handoff
+
+Playtest only. The design can break the blind hold, including a free start, and allows choices that previously lost to call order. The long hop and the fallback to a bare end are the two highest-risk experiments. Look for an awkward straight run, a soldier standing in the open to shoot and a failure to recognise a new order. Prioritise RED, short walls, missing receivers, a second shutter, a mid-stride lock and a private order on hand-back. Try ordinary town terrain, player-led control, SP, hosted multiplayer, dedicated plus HC, Zeus and JIP. No human acceptance or recommendation to integrate.
+
+On dev2 under `/home/ced/.codex/worktrees/voluntary_positioning_kestrel/bCombat/tmp/voluntary_positioning_kestrel/`, use `bCombat-voluntary-positioning-3186bef.zip`, `playtest/PLAYTEST.md`, `playtest/replay.html`, `bCombat-voluntary-evidence-3186bef.zip` and `SHA256SUMS`. The standalone viewer has parent controls, individual actors, time scrubbing and bookmarks for successes and misses. Read the evidence README for definitions, assignment and journey tables, analyzer and replay commands, all run IDs and retained adverse logs. Keep the gameplay pin for reproduction. The delivery tip adds the observer whitespace cleanup and this record.
