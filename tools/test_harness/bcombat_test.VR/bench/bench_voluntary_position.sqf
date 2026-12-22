@@ -220,6 +220,14 @@ private _body = {
 					["Land_HBarrier_3_F", _base vectorAdd [31.2, 0, -0.23]] call _put;
 				};
 			};
+			// The look a landing committed to, or its refusal ("").
+			private _commit = _episode getOrDefault ["committed", []];
+			if (_commit isNotEqualTo [] && { (_s getOrDefault ["commitAt", -1]) != (_commit select 0) }) then {
+				_s set ["commitAt", _commit select 0];
+				private _key = ["blindLooks", "looks"] select ((_commit select 1) != "");
+				_s set [_key, 1 + (_s getOrDefault [_key, 0])];
+				diag_log format ["[vp look] %1", [_name, _role, _t, _commit select 1]];
+			};
 			_s set ["legs", (_s getOrDefault ["legs", 0]) max (_episode getOrDefault ["legs", 0])];
 			if (_role == "lost" && { _t >= 1 } && { alive _e }) then { _e setDamage 1; };
 			private _goal = _base vectorAdd [-80, -10, 0];
@@ -260,9 +268,13 @@ private _body = {
 			if (_seeing && { "firstLand" in _s } && { !("viewAfterLand" in _s) }) then { _s set ["viewAfterLand", _t - (_s get "firstLand")]; };
 			if (_seeing && { _t > 1 } && { !("firstView" in _s) }) then { _s set ["firstView", _t]; };
 			if ((round (_t * 4)) mod 2 == 0) then {
+				// Where the engine itself is taking him, beside where bCombat sent him.
+				private _engineTo = (expectedDestination _u) param [0, []];
+				if (count _engineTo >= 3) then { _engineTo = (_engineTo vectorDiff _base) apply { round (_x * 10) / 10 }; };
 				diag_log format ["[vp frame] %1", [_name, _role, round (_t * 100) / 100, ((getPosATL _u) vectorDiff _base) apply { round (_x * 10) / 10 },
 					[_moving, _moving vectorDiff _base] select (_moving isNotEqualTo []), _trigger, currentCommand _u, _held, _seeing, _exposed, stance _u,
-					_s getOrDefault ["shots", 0], _s getOrDefault ["hits", 0], alive _e, _episode getOrDefault ["legs", 0], round (_u getVariable ["bcombat_suppression_level", 0]), _permitted, _evidence]];
+					_s getOrDefault ["shots", 0], _s getOrDefault ["hits", 0], alive _e, _episode getOrDefault ["legs", 0], round (_u getVariable ["bcombat_suppression_level", 0]), _permitted, _evidence,
+					_engineTo]];
 			};
 		} forEach _lanes;
 		sleep 0.25;
@@ -277,6 +289,21 @@ private _body = {
 			"enemyDead", "ownDead", "planned", "editAt"];
 		{ _pairs pushBack [_x, (_s getOrDefault [_x, 0]) / (1 max (_s getOrDefault ["samples", 0]))]; } forEach ["blindIdle", "sight",
 			"screenSight", "exposed", "crossExposed", "heldSight", "evidenceBlind", "permittedBlind", "usefulLanded"];
+		// How trips ended, from the soldier's own decision log.
+		private _log = [_u] call BCT_ownerEntries;
+		{
+			_x params ["_key", "_why"];
+			_pairs pushBack [_key, { (_x select 2) == "abandoned" && { (_x select 3) == "position" } && { (_x select 5) == _why } } count _log];
+		} forEach [["diverted", "route diverted"], ["timedOut", "timed out"]];
+		private _landLost = 0;
+		{
+			if ((_x select 2) == "released" && { (_x select 5) == "threat lost" } && { (_x select 3) == "position" } && { _forEachIndex > 0 }
+				&& { ((_log select (_forEachIndex - 1)) select 2) == "holding" } && { (_x select 0) - ((_log select (_forEachIndex - 1)) select 0) < 1 }) then {
+				_landLost = _landLost + 1;
+			};
+		} forEach _log;
+		_pairs pushBack ["landLost", _landLost];
+		{ _pairs pushBack [_x, _s getOrDefault [_x, 0]]; } forEach ["looks", "blindLooks"];
 		[_name, _forEachIndex, _pairs] call BCB_emit;
 		diag_log format ["[vp journal] %1", [_name, _role, [_u] call BCT_ownerEntries]];
 	} forEach _lanes;
