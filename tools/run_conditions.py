@@ -25,6 +25,9 @@ RE_PERF = re.compile(r'\[BCOMBAT_TEST\]\s+PERF\s+(\S+)\s+(.*?)"?\s*$')
 RE_STATE = re.compile(r'\[BCOMBAT_TEST\]\s+STATE\s+(\S+)\s+left changed:\s*(.*?)"?\s*$')
 # The 250 m cells a test's soldiers stood on (initServer.sqf), as "x:y".
 RE_GROUND = re.compile(r'\[BCOMBAT_TEST\]\s+GROUND\s+(\S+)\s+(.*?)"?\s*$')
+# Soldiers a test saw in the pose for dragging a wounded man (initServer.sqf). No test drags anyone: such a
+# soldier cannot walk forward, and the mission rather than the test has failed.
+RE_POSE = re.compile(r'\[BCOMBAT_TEST\]\s+POSE\s+(\S+)\s+drag=(\d+)\s+first=(\S+)')
 PERF_NUMBERS = ("t0", "real", "sim", "fps", "fpsmin", "ratiomin", "lag")
 CENSUS_FIELDS = ("units", "dead", "groups", "objects", "scripts", "agents", "pfh")
 
@@ -41,6 +44,17 @@ def parse_ground_line(line: str) -> tuple[str, list[str]] | None:
     if not match:
         return None
     return match.group(1), [cell for cell in match.group(2).split() if re.fullmatch(r"-?\d+:-?\d+", cell)]
+
+
+def parse_pose_line(line: str) -> tuple[str, int, float] | None:
+    match = RE_POSE.search(line.rstrip("\r\n"))
+    if not match:
+        return None
+    try:
+        first = float(match.group(3))
+    except ValueError:
+        first = -1.0
+    return match.group(1), int(match.group(2)), first
 
 
 def mark_shared_ground(tests: list[dict], reach: int = 1) -> None:
@@ -353,6 +367,9 @@ def describe(record: dict) -> str:
                      f", load {record.get('host_load_max', 0):.0f}, swap-in {record.get('host_swap_in', 0)} pages")
     if "workers_max" in record:
         parts.append(f"{record['workers_max']} harness servers live")
+    if record.get("drag_pose"):
+        parts.append(f"{record['drag_pose']} soldiers stuck in the pose for dragging a wounded man from mission "
+                     f"{record.get('drag_pose_first', -1):.0f} s, so the mission rather than the test failed")
     if record.get("state_changed"):
         parts.append("left changed " + ",".join(record["state_changed"])[:200])
     if record.get("ground_shared"):

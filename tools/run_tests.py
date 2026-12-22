@@ -1124,6 +1124,7 @@ def _run_single_shard(
     details: list[str] = []
     state_by_test: dict[str, list[str]] = {}
     ground_by_test: dict[str, list[str]] = {}
+    pose_by_test: dict[str, tuple[int, float]] = {}
 
     proc = subprocess.Popen(
         docker_cmd,
@@ -1201,6 +1202,9 @@ def _run_single_shard(
                 ground = conditions.parse_ground_line(stripped)
                 if ground:
                     ground_by_test[ground[0]] = ground[1]
+                pose = conditions.parse_pose_line(stripped)
+                if pose:
+                    pose_by_test[pose[0]] = pose[1:]
                 m_detail = RE_DETAIL.search(stripped)
                 if m_detail:
                     sep = "; " if m_detail.group(3) == "1" and details else ""
@@ -1222,6 +1226,8 @@ def _run_single_shard(
                         record["state_changed"] = state_by_test.pop(tname)
                     if tname in ground_by_test:
                         record["ground"] = ground_by_test.pop(tname)
+                    if tname in pose_by_test:
+                        record["drag_pose"], record["drag_pose_first"] = pose_by_test.pop(tname)
                     if errors_in_test:
                         record["script_errors"] = errors_in_test
                     errors_in_test = 0
@@ -2277,6 +2283,9 @@ def _run_parser_unit_tests() -> None:
     assert "ground_shared" not in mission[1] and "ground_shared" not in mission[2], mission
     assert mission[3]["ground_shared"] == {"test_a": 1, "test_b": 1}, mission[3]
     assert "on ground earlier tests used: a (1 cells), b (1 cells)" in conditions.describe(mission[3])
+    pose = conditions.parse_pose_line('20:01:03 [BCOMBAT_TEST] POSE test_lean drag=3 first=12.5 units=[["B Alpha 1-2:1",WEST]]')
+    assert pose == ("test_lean", 3, 12.5), pose
+    assert "3 soldiers stuck in the pose for dragging" in conditions.describe({"drag_pose": 3, "drag_pose_first": 12.5})
 
 
 def cmd_self_test(_args: argparse.Namespace) -> int:

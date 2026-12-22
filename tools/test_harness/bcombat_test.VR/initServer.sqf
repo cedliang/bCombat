@@ -200,6 +200,10 @@ if (!_bootReady) then {
 	BCT_groundCell = 250;
 	BCT_groundStanding = +allUnits;
 	BCT_groundCells = createHashMap;
+	// Soldiers seen in the pose for dragging a wounded man. No test drags anyone, and a soldier held there cannot
+	// walk forward, so every movement check of the mission fails: the mission, not the test, is broken.
+	BCT_dragUnits = [];
+	BCT_dragFirst = -1;
 	BCT_perfSampler = [] spawn {
 		while { true } do {
 			sleep 0.5;
@@ -213,6 +217,9 @@ if (!_bootReady) then {
 					if !(_x in BCT_groundStanding) then {
 						private _p = getPosATL _x;
 						BCT_groundCells set [format ["%1:%2", floor ((_p select 0) / BCT_groundCell), floor ((_p select 1) / BCT_groundCell)], true];
+					};
+					if ((animationState _x) select [0, 4] == "acin" && { (BCT_dragUnits pushBackUnique _x) >= 0 } && { BCT_dragFirst < 0 }) then {
+						BCT_dragFirst = time;
 					};
 				} forEach allUnits;
 			};
@@ -264,7 +271,7 @@ if (!_bootReady) then {
 		private _state0 = createHashMap;
 		isNil { _state0 = call BCT_stateSnapshot; };
 		private _perfStart = [diag_tickTime, time, diag_frameNo, call BCT_perfCensus];
-		isNil { BCT_perfWindow = [diag_tickTime, time, 1e9, 1e9, 0]; BCT_groundCells = createHashMap; };
+		isNil { BCT_perfWindow = [diag_tickTime, time, 1e9, 1e9, 0]; BCT_groundCells = createHashMap; BCT_dragUnits = []; BCT_dragFirst = -1; };
 
 		call compile preprocessFileLineNumbers _testPath;
 
@@ -280,6 +287,10 @@ if (!_bootReady) then {
 				_lagMax toFixed 2, _census0, call BCT_perfCensus];
 			if (count BCT_groundCells > 0) then {
 				diag_log text format ["[BCOMBAT_TEST] GROUND %1 %2", _testName, ((keys BCT_groundCells) joinString " ") select [0, 900]];
+			};
+			if (BCT_dragUnits isNotEqualTo []) then {
+				diag_log text format ["[BCOMBAT_TEST] POSE %1 drag=%2 first=%3 units=%4", _testName, count BCT_dragUnits, BCT_dragFirst toFixed 1,
+					(BCT_dragUnits apply { [str _x, side _x, animationState _x, (_x in BCT_groundStanding)] }) select [0, 12]];
 			};
 			private _changed = [_state0, call BCT_stateSnapshot] call BCT_stateChanged;
 			if (_changed isNotEqualTo []) then {

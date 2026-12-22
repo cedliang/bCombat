@@ -44,6 +44,7 @@ MEASURES = (
     ("agents at start", lambda r: r.get("perf", {}).get("before", {}).get("agents")),
     ("CBA frame handlers at start", lambda r: r.get("perf", {}).get("before", {}).get("pfh")),
     ("earlier tests on its ground", lambda r: len(r.get("ground_shared", {})) if "ground" in r else None),
+    ("soldiers stuck dragging", lambda r: r.get("drag_pose", 0)),
 )
 
 
