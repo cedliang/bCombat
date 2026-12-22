@@ -84,4 +84,4 @@ Two other tests were compared with the untouched build after single failures. `t
 - [ ] Watch in ordinary play: a waypoint deleted on the way, men through house walls, squads stretched past 100 m and any flicker of stance as a soldier starts.
 - [ ] Measure how long Arma's alarm lasts while a living enemy stays out of sight. It sets how soon after a fight strides begin.
 - [ ] Dedicated server with a real headless client handover during a march. The locality tests cover the hand-back, not a long mission.
-- [ ] Decide whether to remove the formation refresh, which strides replace while on. It is still the behaviour with the setting off.
+- [x] The formation refresh stays. Strides replace it while on, so the default build no longer renews a follower's order behind a moving leader, which v1.28 did in COMBAT including during contact. The maintainer decided on 22 December to keep the code and try it during contact, where strides cannot act. `bench_stride` hooks it and `test_formation_refresh` also covers `bcombat_fnc_formation_engaged`, which strides use.

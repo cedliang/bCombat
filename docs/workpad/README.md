@@ -16,7 +16,7 @@
 
 **Raised by the coordinator, not yet discussed.** Whether bCombat should [give its COMBAT order back](long_strides.md#decisions-waiting) once the alarm has lapsed, and how long the alarm lasts while a living enemy stays hidden.
 
-**Owed after the merge.** The leader pause stays at 20 s, adjustable from 10 to 30 s. The formation refresh now runs only with long strides off. No automated scene covers a release from a hold followed by a stride. The maintainer wants the teamfight harness at `bcfa7f0` reviewed for merge. It is local on dev2 and has no origin head.
+**Owed after the merge.** The leader pause stays at 20 s, adjustable from 10 to 30 s. The formation refresh, part of v1.28, now runs only with long strides off. The maintainer keeps it to try during contact. No automated scene covers a release from a hold followed by a stride. The maintainer wants the teamfight harness at `bcfa7f0` reviewed for merge. It is local on dev2 and has no origin head.
 
 **Other work.** One independent session is studying soldiers who freeze on the way to cover under fire. It works on `claude/movement_execution`, based on `9c64f6f`, on a third machine, and has published nothing. The maintainer asked to let it deliver. It will need rebasing onto master. Review points when it does: `MOVE` and `PATH` off during a trip and a restore that could lift a mission lock, orders and waypoint edits under the final version, and its changes to `tools/run_tests.py` and a new default-on setting. The claude.ai project that ran the town movement thread is being retired. Its threads integrate nothing. The coordinator decides what their branches are worth.
 

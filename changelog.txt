@@ -1,11 +1,11 @@
 Unreleased
 ----------
 
-* On a Move waypoint in COMBAT, AI-led squads plan longer stretches of their route instead of stopping at every piece of cover. They cross towns much faster, spread out more and still follow a moved waypoint. Nothing changes during contact. Soldiers can walk through more house walls, and they finish their path after a waypoint is deleted. Turn it off with **Long Strides in Combat**. **Long Strides Leader Pause** in the Advanced menu trades pace against spread, from 10 to 30 s with 20 s as the default.
+* On a Move waypoint in COMBAT, AI-led squads plan longer stretches of their route instead of stopping at every piece of cover. They cross towns much faster, spread out more and still follow a moved waypoint. Nothing changes during contact. Soldiers can walk through more house walls, and they finish their path after a waypoint is deleted. While it is on, a follower's formation order is no longer renewed behind a moving leader. Turn it off with **Long Strides in Combat**. **Long Strides Leader Pause** in the Advanced menu trades pace against spread, from 10 to 30 s with 20 s as the default.
 
 * AI-led soldiers can compare using their current angle, recovering, resuming duty and crossing to a better place to fight. A soldier holding cover without a view can move to another position nearby, and again after a new sighting. At a Halt with no active waypoint, a free soldier can make the same choice without an earlier cover order. The configured cover search distances apply. Soldiers weigh the crossing and the protection left when they rise to shoot. Changing targets alone cannot renew a spent sighting. Reaching an opening can increase exposure or delay progress. These moves use **Initiative in Lulls** and **Halt Cover**. Contact Cover stays opt-in.
 
-* With **Long Strides in Combat** off, a free AI-led follower can renew its formation order through a brief leader pause on an active MOVE route. More soldiers can advance together, but some strides can break briefly. A recent shot or usable assigned firing lane takes priority.
+* With **Long Strides in Combat** off, a free AI-led follower can renew its formation order through a brief leader pause on an active MOVE route as well as behind a moving leader. More soldiers can advance together, but some strides can break briefly. A recent shot or usable assigned firing lane takes priority.
 
 * AI-led soldiers can briefly interrupt an attack to reach cover. They can also pause at a screened firing position or shelter under fire while keeping the attack active. A detour can delay pursuit. Player-led groups keep their existing engagement rules.
 
