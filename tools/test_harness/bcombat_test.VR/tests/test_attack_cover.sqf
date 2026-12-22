@@ -228,6 +228,8 @@ private _k2Running = [{
 }, 16, 0.05] call BCT_waitUntil;
 [_k2Running, format ["K2 the moveTo should get the soldier running (log=%1)", [_k2] call BCT_ownerEntries]] call BCT_assertTrue;
 if (_k2Running) then {
+	// Where and how fast he was when preempted, to tell a long stop from a move that ran on.
+	private _k2At = [time, _k2 distance2D _k2Dest, (velocity _k2) vectorDotProduct (vectorNormalized (_k2Dest vectorDiff getPosATL _k2)), animationState _k2];
 	[_k2] call bcombat_fnc_task_clear;
 	// Resumed movement can follow doStop immediately. Require cleanup and a stop or turn
 	// away from the old goal. The independent arrival check below catches a runaway leg.
@@ -238,7 +240,9 @@ if (_k2Running) then {
 		}
 	}, 3, 0.05] call BCT_waitUntil;
 	private _k2Left = _k2 distance2D _k2Dest;
-	[_k2Stopped && { _k2Left > 6 }, format ["K2 preemption should stop the moveTo short of the spot (%1 m left)", _k2Left toFixed 1]] call BCT_assertTrue;
+	_k2At params ["_k2T", "_k2D", "_k2V", "_k2Anim"];
+	[_k2Stopped && { _k2Left > 6 }, format ["K2 preemption should stop the moveTo short of the spot (%1 m left; preempted %2 m out at %3 m/s in %4, stopped %5 s later, cmd=%6 anim=%7)",
+		_k2Left toFixed 1, _k2D toFixed 1, _k2V toFixed 1, _k2Anim, (time - _k2T) toFixed 2, currentCommand _k2, animationState _k2]] call BCT_assertTrue;
 	// Once the move has ended the ATTACK takes him again and may send him anywhere; what must not go on is the cover
 	// moveTo itself. expectedDestination keeps the stale moveTo point after a doStop, so watch the soldier instead: a
 	// live moveTo would cover the remaining 9+ m in a few seconds, the ATTACK leads elsewhere (the enemy is north).
@@ -281,13 +285,19 @@ if (count _hAttackers >= 1) then {
 	_h setVariable ["bcombat_owner_log", []];
 	bcombat_allow_halt_cover = true;
 	private _res = "";
+	// Each answer halt_try gave, with how often, to say why it never moved him.
+	private _answers = createHashMap;
 	private _hMoved = [{
 		if ([_h] call bcombat_fnc_in_engine_attack && { !([_h] call bcombat_fnc_has_task) }) then {
 			_res = [_h, _hEnemy, false] call bcombat_fnc_halt_try;
+			_answers set [str _res, (_answers getOrDefault [str _res, 0]) + 1];
 		};
 		_res == "move" || { [_h, "requested"] call _logHas }
 	}, 25, 0.25] call BCT_waitUntil;
-	[_hMoved, format ["K3 halt cover should move the stalled attacker (cmd=%1 v=%2 halt=%3 ldr=%5/%6/%7 log=%4)", currentCommand _h, (vectorMagnitude velocity _h) toFixed 1, [_hGrp] call bcombat_fnc_group_halt_state, currentCommand leader _hGrp, unitReady leader _hGrp, (vectorMagnitude velocity leader _hGrp) toFixed 1, [_h] call BCT_ownerEntries]] call BCT_assertTrue;
+	[_hMoved, format ["K3 halt cover should move the stalled attacker (cmd=%1 v=%2 halt=%3 ldr=%4/%5/%6 log=%7 halt_try=%8)", currentCommand _h, (vectorMagnitude velocity _h) toFixed 1, [_hGrp] call bcombat_fnc_group_halt_state, currentCommand leader _hGrp, unitReady leader _hGrp, (vectorMagnitude velocity leader _hGrp) toFixed 1, [_h] call BCT_ownerEntries, [(keys _answers) apply { [_x, _answers get _x] },
+		// halt_try's own gates, in its order: retry clock, block, cover permission, age of the sighting.
+		((_h getVariable ["bcombat_halt_next", -1]) - time) toFixed 1, [_h] call bcombat_fnc_halt_block, [_h] call bcombat_fnc_can_move_to_cover,
+		((([_h targetKnowledge _hEnemy, time] call bcombat_fnc_knowledge_from_raw) param [1, -1]) toFixed 1), bcombat_halt_threat_fresh, (_h distance2D _wall) toFixed 1]]] call BCT_assertTrue;
 	bcombat_allow_halt_cover = false;
 	if (_hMoved) then {
 		private _hTrace = [];
