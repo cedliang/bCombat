@@ -58,7 +58,7 @@ Unchanged: cover, contact and fire decisions, player-led squads, lone soldiers, 
 
 **Known costs**
 
-- Followers go through more house walls. Arma's rough long paths do it, and in COMBAT it seldom corrects them. The best fix tried removed about a third and needs a personal order, so it is [left out](../research/combat_strides.md#through-walls).
+- Followers go through more house walls. Arma's rough long paths do it, and in COMBAT it seldom corrects them. The best fix tried removed about a third and needs a personal order, so it is [left out](../research/combat_strides.md#through-walls). The maintainer is not bothered by the passages (22 December 2026), so no fix is planned.
 - After a deleted waypoint men finish the path they are on, as every squad in AWARE already does. 10 of 42 stopped within 70 s, against 20 of 42 on the combined build.
 
 **Automated checks on `99febf8`.** Tier 1 and 2 pass. Tier 3 with a headless client: 87 of 88 passed with no script errors, and `test_hc_locality` passed. `test_attack_cover` K2 failed. It also fails now and then on untouched `f65a95a` (3 of 16 runs there and 2 of 16 here). Settings, long strides and formation refresh passed again on `e687c6a`, which only changes the default.
@@ -68,6 +68,6 @@ Two other tests were compared with the untouched build after single failures. `t
 ## Remaining work
 
 - [ ] Playtest: a dense town, a long road, a waypoint moved and one deleted on the way, and contact in the open. Compare with the setting off.
-- [ ] Decide on the default pause and whether wall passages need the extra order.
+- [ ] Decide on the default pause.
 - [ ] Dedicated server with a real headless client handover during a march. The locality tests cover the hand-back, not a long mission.
 - [ ] If accepted, remove the formation refresh, which strides replace.
