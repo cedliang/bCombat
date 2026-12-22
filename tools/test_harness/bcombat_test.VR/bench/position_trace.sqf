@@ -94,4 +94,3 @@ BCB_positionSample = {
 		[_u,"trigger",""] call bcombat_fnc_cover_field,currentCommand _u,_held,_view,_screen,_exposed,stance _u,
 		BCB_shots getOrDefault [netId _u,0],_age,_level,_idle,_personal,_opportunity,_u distance2D leader _u,damage _u]];
 };
-
