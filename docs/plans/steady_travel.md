@@ -1,6 +1,6 @@
 # Keep moving to cover under fire
 
-[Roadmap](../decision_roadmap.md#mission-compatibility-and-reliability) · Second playtest, 23 December 2026 · Base `9c64f6f` (`codex/voluntary_positioning_synthesis`), merged with master `b77d682` · Work `claude/movement_execution`
+[Roadmap](../decision_roadmap.md#mission-compatibility-and-reliability) · Merged in `9dedbdf` on 23 December 2026, unreleased · [Integration](#integration-on-master) · Base `9c64f6f` (`codex/voluntary_positioning_synthesis`), merged with master `b77d682` · Work `claude/movement_execution` at `3763ed8`
 
 ## Decision and scope
 
@@ -15,7 +15,7 @@ Unchanged: the choice of cover, admission, priorities, the ordinary hop of up to
 - **Confirmed** — The soldier stops because the engine plans the walk anew when an enemy appears. `doMove`, `moveTo`, repeated orders, and switching off `FSM`, `COVER`, `SUPPRESSION`, `CHECKVISIBLE`, `AUTOCOMBAT` or `WEAPONAIM` do not prevent it reliably. Reproduced on the base revision in single walks and in squad ambushes.
 - **Confirmed** — In squad ambushes by an enemy nobody has seen, 12–29% of walks on the base timed out. The scene used in earlier probes, where a captive enemy turns hostile next to the soldier, is much harsher. Do not use its rates to describe play.
 - **Confirmed** — Only `MOVE` has to be off for a hop. With both `MOVE` and `PATH` on a hop stalls. With only `MOVE` off it arrives, so `PATH` can stay with the mission.
-- **Confirmed** — `calculatePath` answers in 0.01–0.08 s at 30–144 frames a second. Now and then it never answers. Its hidden agent stands on the destination and counts as a man until the frame after its deletion.
+- **Confirmed** — `calculatePath` answers in 0.01–0.08 s at 30–144 frames a second. Now and then it never answers. Its hidden agent is a civilian who counts as a man until the frame after his deletion. He stands on the starting point while the route is planned and on the destination once it is answered ([coordinator probe](#integration-on-master)).
 
 ## Proposed change
 
@@ -147,6 +147,7 @@ The maintainer played `7198291` on 22 December in a hosted game with Zeus. Movem
 ### Remaining limits
 
 - `disableAI "MOVE"` during a run is not seen, and is lifted at the end.
+- Planning a route puts a hidden civilian into the mission for a few frames, which a presence trigger can see. See [integration](#integration-on-master). Open before a release.
 - Getting up from prone and turning still takes up to 1.9 s.
 - Indoors, on bridges and beyond 60 m the engine walks.
 - Under an `ATTACK` the engine can also run a soldier away from his cover. He makes headway, so nothing takes over, and the walk times out as before.
@@ -163,3 +164,36 @@ The first playtest was positive, see above. The turns after the fix have not bee
 5. Whether a long run looks natural at all.
 
 **Next action** — Maintainer playtest of `claude/movement_execution`. Then the coordinator reviews the delivery. The two untouched defects are listed in the [study](../research/movement_execution.md#defects-seen-and-left-alone).
+
+## Integration on master
+
+**23 December 2026 · merged, unreleased.** The maintainer played `7198291` on 22 December, found the movement very good and named the turning as the main fault. The contributor fixed it at `3763ed8`. The coordinator reviewed that revision and the maintainer authorised the merge on that review, without a second playtest. Merge `9dedbdf`. The branch already contained master `72629aa`, so the tree of master equals `3763ed8`. A build of master gives the PBO that was tested, SHA-256 `a918cb01fe14bb57fccf40b86339b452a5fdebcdfbbebfb035688a3a0c929c21`. v1.28 remains the last release.
+
+**Checked by the coordinator on dev2 at `3763ed8`.** HEMTT check, build and self-test pass. The engine on the test server is 2.22, the floor, so `getUnitMovesInfo` is available there.
+
+- **Benchmark against master `72629aa`**, five repeats of `bench_steady_travel`, `bench_hop` and `bench_cover_launch` (`ab1-eac32b7cfb78`), no fixture failures or script errors. In the squad ambush, walks that reached cover rose from 73% to 98%, walks given up fell from 21% to none and stops of 2.5 s or more fell from 3.3 a squad to none. Across open ground 16 of 20 arrived on master and 20 of 20 here. The eight scenes of ordinary hops all arrive on both sides with durations within 0.06 s. A turn is now made in fewer and larger steps (the largest in `bend` grew from 10° to 15°). Launches are level.
+- **Drawn motion**, played build against this one, 48 walks a side at 60 frames a second with the contributor's `probe_task` and `drawn.py`. Frames standing still while turning fell from 71% to 0%, and jumps of more than 15 cm in a frame from 10.4 a walk to none. The quick turn before a soldier rises from prone shows as steps of 6 to 8° in a frame.
+- **Full suite with a Headless Client.** One run of five passed, 91 of 91 with no script errors and locality passing. The other four failed one or two tests each: `test_attack_cover` three times, `test_attack_codex`, `test_fire_bearing` and `test_initiative` once each. Master was run beside the branch twice, alternating which started first. Each time the build started first passed and the other failed two tests. For master those were `test_attack_codex` and `test_hc_locality`. Repeated alone at equal load, `test_fire_bearing` and `test_attack_codex` passed 16 of 16 on both builds, and `test_attack_cover` failed 4 of 20 on master and 3 of 20 here, in the same cases. The coordinator reads this as a suite that is sensitive to timing on that machine on both builds. The maintainer decided to merge and to have the flakiness looked at separately.
+
+**The planning agent, as measured.** VR, 62 frames a second, presence triggers of 6 m radius. `calculatePath` creates a hidden `C_man_1` on side CIV whatever class is asked for. He stands on the starting point, which is the soldier's own spot, while the route is planned, and on the destination from the answer on.
+
+| Case | Where he stands | For how long | Triggers set off |
+| --- | --- | --- | --- |
+| Route answered, 120 requests through `bcombat_fnc_route_request`, 14 m round one wall and 40 m round a barrier | The soldier's own spot | 2 to 4 frames until the answer | None on the cover. On the starting point, with `calculatePath` alone: a trigger evaluated every frame 16 of 16 times, one on the default interval 2 of 32 |
+| No answer, 60 requests with the answer withheld | The cover | 0.16 s, 10 frames | Evaluated every frame 60 of 60. Default interval: **Anybody** 19 of 60, **Civilian** 15 of 60 |
+
+None of the 120 requests went unanswered. In the first review 2 of 30 did, at 65 frames a second and 0.4 s apart. Before the fix an unanswered agent stayed 17 to 19 frames. He cannot be hurt now. A request across a clear line needs no planning and creates no agent.
+
+An **Anybody present** trigger over a soldier is already on because of him. A **Civilian present** trigger over a firefight, such as the destination of an escort, can fire wrongly. This is open before a release. The readme tells mission makers. Untried: an agent of the soldier's own class made with `createAgent`, `setDestination` and `PathCalculated`, which side-based triggers over him would already count.
+
+**Not checked.** Nobody has watched the turning fix. Towns, slopes and a client's view on a dedicated server are unseen. The first playtest was a hosted game with Zeus.
+
+## Remaining work
+
+- [x] First playtest and the turning fix. See [after the first playtest](#after-the-first-playtest).
+- [x] Delete an unanswered planning agent.
+- [ ] Before a release, the hidden civilian during planning: try an agent of the soldier's own class, or keep the stated limit.
+- [ ] Watch the turns after the fix and the list under [what to watch in play](#what-to-watch-in-play).
+- [ ] The slide of 1.4–2.2 m after a hop under an `ATTACK`. It is older than this work.
+- [ ] `disableAI "MOVE"` given during a run is lost. Documented, no fix known.
+- [ ] `probe_agent.sqf` ended with a script error when the coordinator ran it with bCombat active and a Headless Client at `7198291`. Not rechecked.
