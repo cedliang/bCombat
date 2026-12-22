@@ -309,7 +309,13 @@ bcombat_fnc_initiative_offer = {
 		if ([_unit,_engineAttack] call bcombat_fnc_initiative_can_shift && { bcombat_cover_radius select 0 > 0 }) then {
 			private _spot = [_unit,_threatASL,_target,6 min (bcombat_cover_radius select 0)] call bcombat_fnc_cover_find_peek_pos;
 			if (_spot isNotEqualTo []) then {
-				_options pushBack ["shift", 9 + 3 * _bold - 0.45 * (_unit distance2D (_spot select 0)), _spot];
+				// An exposed step costs the same per metre as a longer
+				// crossing, plus the body screen given up at its end.
+				private _to = AGLToASL (_spot select 0);
+				private _exposed = ([_base,_to,_threatASL,_unit,_target] call bcombat_fnc_cover_path_term) select 1;
+				private _screen = ([_to,0.6,_threatASL,_unit,_target] call bcombat_fnc_close_cover_probe) select 0;
+				private _cost = 0.45 * (_base distance2D _to) + (1.1 + 0.015 * _level) * _exposed + ([4,0] select _screen);
+				_options pushBack ["shift",9 + 3 * _bold - _cost,_spot];
 			};
 		};
 		if (_fails >= 1 && { [_unit,_engineAttack] call bcombat_fnc_initiative_can_handback }

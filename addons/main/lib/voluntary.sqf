@@ -12,7 +12,9 @@ bcombat_fnc_voluntary_shelter = {
 	private _exposed = ([_from,_to,_point,_unit,_s get "target"] call bcombat_fnc_cover_path_term) select 1;
 	private _pose = _meta getOrDefault ["engage",""];
 	private _screen = [1,3] select (_meta get "height" == "full");
-	private _cost = if (_kind == "contact") then { 0.35 * ([_s get "alert"] call bcombat_fnc_contact_cost) } else { 0 };
+	// Travel already pays for time, switching and every exposed
+	// metre. Contact adds only the cost of breaking formation.
+	private _cost = if (_kind == "contact") then { 0.10 * ([_s get "alert"] call bcombat_fnc_contact_cost) } else { 0 };
 	private _age = _s get "seen";
 	if (_age < 0) then { _age = 10 max (_s get "age"); };
 	private _score = [_age,_metres,_exposed,_pose,true,false,_screen,_s get "level"] call bcombat_fnc_position_value;

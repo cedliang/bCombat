@@ -82,6 +82,7 @@ bcombat_fnc_halt_try = {
 	_knowledge params ["_known", "_age"];
 	if (!_known || { _age < 0 } || { _age >= bcombat_halt_threat_fresh }) exitWith { "" };
 	private _anchor = [_unit, _knowledge] call bcombat_fnc_anchor_from_knowledge;
+	if (_propose) then { _anchor set [1,_decision get "point"]; };
 	_anchor params ["_hasAnchor", "_threatASL"];
 	if (!_hasAnchor) exitWith { "" };
 	private _base = getPosASL _unit;
