@@ -1,11 +1,14 @@
 // ----------------------------------------
 // bCombat Library: steer.sqf
 // ----------------------------------------
-// Keeps an ordered walk to cover going under fire. When a new enemy shows up, the engine plans the walk again
-// around it: the soldier stands in the open or runs the wrong way, whatever he is told, and under an engine ATTACK
-// a doMove never starts at all (VR probes, December 2026). So the cover task still gives the order, and this file
-// only tells the engine each frame which point of a known route to walk to (setDestination "LEADER DIRECT"). The
-// engine keeps moving, animating and colliding the soldier.
+// Gets a held walk to cover going again. When a new enemy shows up, the engine plans the walk anew around it: the
+// soldier stops in the open for seconds, whatever he is told (VR probes, December 2026). The cover task gives the
+// order as ever and the engine carries it out. This file watches, and once the engine has held him for a moment it
+// tells it each frame which point of a known route to walk to (setDestination "LEADER DIRECT"). The engine keeps
+// moving, animating and colliding the soldier.
+//
+// Only a held soldier is steered. While the engine still follows a route of its own, the two pull him about: he stops
+// at corners, and on a fast server he can take seconds over his first step (VR probes at 30 to 900 frames a second).
 //
 // The order stays the engine's own: the next simulation step puts its destination back, so a write lasts one frame.
 // expectedDestination never shows it, not even right after the write. Stopping therefore needs no clean-up, nothing
@@ -15,10 +18,12 @@
 // where a man's width of it is clear, else a route from calculatePath, which plans on a hidden agent that knows no
 // enemy and vanishes within a second.
 //
-// bcombat_steer (HashMap, machine-local) exists only while a soldier is steered:
+// bcombat_steer (HashMap, machine-local) exists while a walk to cover is watched:
 //   "pos" the ordered spot, "via" the command that carries it ("doMove", or "moveTo" under an ATTACK)
-//   "route" its points from where he set out (ASL), [] until known, and "leg" the one he is on; "aim" where he is sent;
-// "boxes" footprints near it (bcombat_fnc_hop_boxes_collect)
+//   "on" true while he is steered, "moved" once he has made headway since the order or the takeover
+//   "at", "atTime" where and when he last made headway
+//   "route" its points from where he was taken over (ASL), [] until known, and "leg" the one he is on; "aim" where he
+//   is sent; "boxes" footprints near it (bcombat_fnc_hop_boxes_collect)
 
 bcombat_steer_min_dist = 2;
 bcombat_steer_max_dist = 60;
@@ -38,15 +43,22 @@ bcombat_steer_lead = 2.5;
 bcombat_steer_lead_max = 80;
 // Within this distance of the leg he is on, a point further along the same leg needs no check.
 bcombat_steer_lane = 0.5;
-// No headway for this long, after the time a soldier needs to get up and run, means something is in the way.
-bcombat_steer_start_time = 3;
+// Held: no headway for this long, before his first step and after it. Getting up and turning takes the engine up to
+// 1.8 s in peace, and a stop at a corner 0.4 s (VR probe).
+bcombat_steer_first_wait = 2;
+bcombat_steer_wait = 0.6;
+// Steered and still no headway for this long, before his first step and after it: something is in the way, and the
+// engine gets him back until it has held him again.
+bcombat_steer_start_time = 6;
 bcombat_steer_stuck_time = 1.5;
 bcombat_steer_units = [];
 bcombat_steer_pfh = -1;
 
+// True while the soldier is steered, not merely watched.
 bcombat_fnc_steer_active = {
 	params ["_unit"];
-	!isNil { _unit getVariable "bcombat_steer" }
+	private _steer = _unit getVariable "bcombat_steer";
+	!isNil "_steer" && { _steer get "on" }
 };
 
 // Open ground a soldier can be sent straight across: on the terrain, out of the water, not under a roof.
@@ -119,7 +131,7 @@ bcombat_fnc_steer_on_path = {
 	_steer set ["route", _route];
 };
 
-// Call right after the order was given. It gives none itself, and when it finds no route the order simply stands.
+// Call right after the order was given. It gives none itself, and only watches until the engine holds him.
 bcombat_fnc_steer_begin = {
 	params ["_unit", "_pos", ["_via", "doMove"]];
 
@@ -127,22 +139,29 @@ bcombat_fnc_steer_begin = {
 	if (!bcombat_allow_steady_travel || { !local _unit }) exitWith {};
 	private _dist = _unit distance2D _pos;
 	if (_dist < bcombat_steer_min_dist || { _dist > bcombat_steer_max_dist }) exitWith {};
-	private _from = getPosASL _unit;
-	private _to = AGLToASL _pos;
-	if !([_unit, _from] call bcombat_fnc_steer_on_ground && { [_unit, _to] call bcombat_fnc_steer_on_ground }) exitWith {};
-
-	private _boxes = [_unit, ASLToAGL ((_from vectorAdd _to) vectorMultiply 0.5), _dist / 2 + 8] call bcombat_fnc_hop_boxes_collect;
-	private _steer = createHashMapFromArray [
-		["pos", _pos], ["via", _via], ["route", []], ["boxes", _boxes],
-		["leg", 0], ["aim", []], ["aimAt", 0], ["start", time], ["next", 0], ["at", _from], ["atTime", time]
-	];
-	_unit setVariable ["bcombat_steer", _steer];
+	_unit setVariable ["bcombat_steer", createHashMapFromArray [
+		["pos", _pos], ["via", _via], ["on", false], ["moved", false], ["route", []], ["boxes", []],
+		["leg", 0], ["aim", []], ["aimAt", 0], ["next", 0], ["at", getPosASL _unit], ["atTime", time]
+	]];
 	bcombat_steer_units pushBackUnique _unit;
 	if (bcombat_steer_pfh < 0) then { bcombat_steer_pfh = [bcombat_fnc_steer_tick, 0] call CBA_fnc_addPerFrameHandler; };
-	if ([_unit, _from, _to, _boxes] call bcombat_fnc_steer_lane_clear) exitWith { _steer set ["route", [_from, _to]]; };
+};
+
+// The engine holds him: find a route from where he stands and steer him along it. False when that cannot work here.
+bcombat_fnc_steer_take_over = {
+	params ["_unit", "_steer"];
+
+	private _from = getPosASL _unit;
+	private _to = AGLToASL (_steer get "pos");
+	if !([_unit, _from] call bcombat_fnc_steer_on_ground && { [_unit, _to] call bcombat_fnc_steer_on_ground }) exitWith { false };
+	private _boxes = [_unit, ASLToAGL ((_from vectorAdd _to) vectorMultiply 0.5), (_from distance2D _to) / 2 + 8] call bcombat_fnc_hop_boxes_collect;
+	{ _steer set _x } forEach [["on", true], ["moved", false], ["route", []], ["boxes", _boxes], ["leg", 0], ["aim", []], ["aimAt", 0], ["at", _from], ["atTime", time]];
+	[{ format ["steer - unit=%1 held %2 m from the cover", _unit, round (_from distance2D _to)] }, 30] call bcombat_fnc_debug;
+	if ([_unit, _from, _to, _boxes] call bcombat_fnc_steer_lane_clear) exitWith { _steer set ["route", [_from, _to]]; true };
 	private _agent = calculatePath ["man", "CARELESS", ASLToATL _from, ASLToATL _to];
 	_agent setVariable ["bcombat_steer_for", [_unit, _steer]];
 	_agent addEventHandler ["PathCalculated", { _this call bcombat_fnc_steer_on_path; }];
+	true
 };
 
 bcombat_fnc_steer_end = {
@@ -241,6 +260,33 @@ bcombat_fnc_steer_turn = {
 	[_to select 0, _to select 1, getTerrainHeightASL _to]
 };
 
+// Five times a second: may he still walk, is he making headway, and whose turn is it. Returns why to let go, or "".
+bcombat_fnc_steer_review = {
+	params ["_unit", "_steer"];
+
+	if !([_unit] call bcombat_fnc_is_ai_unit && { [_unit] call bcombat_fnc_can_reposition }) exitWith { "not eligible" };
+	private _pos = _steer get "pos";
+	if (([_unit] call bcombat_fnc_cover_target) isNotEqualTo _pos) exitWith { "cover ended" };
+	if (_unit distance2D (_steer get "at") >= 0.4 || { [_unit] call bcombat_fnc_hop_active }) then {
+		private _at = getPosASL _unit;
+		private _aim = [_steer get "aim", _pos] select ((_steer get "aim") isEqualTo []);
+		// A soldier ordered while walking the other way first has to stop and turn round.
+		if ((_at vectorDiff (_steer get "at")) vectorDotProduct ((AGLToASL _aim) vectorDiff _at) > 0) then { _steer set ["moved", true]; };
+		_steer set ["at", _at];
+		_steer set ["atTime", time];
+	};
+	private _held = time - (_steer get "atTime");
+	private _moved = _steer get "moved";
+	if (_steer get "on") exitWith {
+		if (_held >= ([bcombat_steer_start_time, bcombat_steer_stuck_time] select _moved)) then {
+			{ _steer set _x } forEach [["on", false], ["moved", false], ["atTime", time]];
+		};
+		""
+	};
+	if (_held < ([bcombat_steer_first_wait, bcombat_steer_wait] select _moved) || { _unit distance2D _pos < bcombat_steer_min_dist }) exitWith { "" };
+	["no route", ""] select ([_unit, _steer] call bcombat_fnc_steer_take_over)
+};
+
 bcombat_fnc_steer_tick = {
 	bcombat_steer_units = bcombat_steer_units select {
 		private _unit = _x;
@@ -249,23 +295,13 @@ bcombat_fnc_steer_tick = {
 			private _why = call {
 				if (!local _unit || { !alive _unit }) exitWith { "remote" };
 				private _reason = [_unit, _steer] call bcombat_fnc_steer_check;
-				if (_reason != "") exitWith { _reason };
-				if (time < (_steer get "next")) exitWith { "" };
+				if (_reason != "" || { time < (_steer get "next") }) exitWith { _reason };
 				_steer set ["next", time + 0.2];
-				if !([_unit] call bcombat_fnc_is_ai_unit && { [_unit] call bcombat_fnc_can_reposition }) exitWith { "not eligible" };
-				if (([_unit] call bcombat_fnc_cover_target) isNotEqualTo (_steer get "pos")) exitWith { "cover ended" };
-				if (_unit distance2D (_steer get "at") >= 0.4 || { [_unit] call bcombat_fnc_hop_active }) then {
-					_steer set ["at", getPosASL _unit];
-					_steer set ["atTime", time];
-				};
-				["", "stuck"] select (
-					time - (_steer get "start") >= bcombat_steer_start_time
-						&& { time - (_steer get "atTime") >= bcombat_steer_stuck_time }
-				)
+				[_unit, _steer] call bcombat_fnc_steer_review
 			};
 			if (_why != "") then { [_unit, _why] call bcombat_fnc_steer_end; false } else {
 				// A hop moves him by animation; it hands back to a fresh leg.
-				if ((_steer get "route") isNotEqualTo [] && { !([_unit] call bcombat_fnc_hop_active) }) then {
+				if (_steer get "on" && { (_steer get "route") isNotEqualTo [] } && { !([_unit] call bcombat_fnc_hop_active) }) then {
 					if (time >= (_steer get "aimAt")) then {
 						_steer set ["aimAt", time + 0.1];
 						[_unit, _steer] call bcombat_fnc_steer_aim;

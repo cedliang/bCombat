@@ -27,11 +27,18 @@ def main():
     parser.add_argument("--window", type=float, default=16)
     parser.add_argument("--param", default="", help="free text passed to the probe")
     parser.add_argument("--hc", action="store_true")
+    parser.add_argument("--fps", type=int, default=0,
+                        help="frame rate limit with a client connected (an empty server runs at 30 whatever the limit)")
     parser.add_argument("-j", "--jobs", default="8")
     parser.add_argument("--timeout", type=int, default=240)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     args.image, args.volume, args.verbose = harness.DEFAULT_IMAGE, harness.DEFAULT_VOLUME, False
+    if args.fps:
+        args.hc = True
+        script = harness.CONTAINER_LAUNCH_SCRIPT
+        assert "-limitFPS=1000" in script
+        harness.CONTAINER_LAUNCH_SCRIPT = script.replace("-limitFPS=1000", f"-limitFPS={args.fps}")
     harness.check_docker_available()
     args.out.mkdir(parents=True, exist_ok=False)
     desc = (harness.MISSION_SRC_DIR / "description.ext").read_bytes()

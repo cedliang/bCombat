@@ -72,7 +72,13 @@ MX_observe = {
 		if (_d <= (_rec get "near")) exitWith { _rec set ["arrive", _now]; if (_rec get "stop") then { doStop _u }; };
 		if (weaponLowered _u) then { _rec set ["low", (_rec get "low") + _dt] };
 		if (vectorMagnitude velocity _u < 0.5) then {
-			if ((_rec get "still") < 0) then { _rec set ["still", _now] };
+			if ((_rec get "still") < 0) then {
+				_rec set ["still", _now];
+				private _sv = _u getVariable ["bcombat_steer", createHashMap];
+				private _aim = _sv getOrDefault ["aim", []];
+				_rec set ["stopAs", format ["%1,%2 dir%3 aim%4 at %5 m %6 %7", ((_p select 0) - ((_rec get "start") select 0)) toFixed 1, ((_p select 1) - ((_rec get "start") select 1)) toFixed 1,
+					round getDir _u, if (_aim isEqualTo []) then { -1 } else { round (_u getDir _aim) }, if (_aim isEqualTo []) then { -1 } else { (_u distance2D _aim) toFixed 1 }, _sv getOrDefault ["leg", -1], animationState _u]];
+			};
 			_rec set ["total", (_rec get "total") + _dt];
 			private _long = _now - (_rec get "still");
 			if (_long > (_rec get "stall")) then {
@@ -82,6 +88,7 @@ MX_observe = {
 		} else {
 			// Count the stop that just ended when it was a visible one.
 			if ((_rec get "still") >= 0) then {
+				if (_now - (_rec get "still") >= 0.3) then { (_rec getOrDefault ["stopLog", [], true]) pushBack format ["%1 s @%2: %3 > dir%4", (_now - (_rec get "still")) toFixed 2, (_rec get "still") toFixed 1, _rec getOrDefault ["stopAs", ""], round getDir _u] };
 				if (_now - (_rec get "still") >= 1 && { (_rec get "first") >= 0 }) then { _rec set ["stalls", (_rec get "stalls") + 1] };
 				_rec set ["still", -1];
 			};
@@ -93,6 +100,7 @@ MX_observe = {
 MX_result = {
 	params ["_rec", "_extra"];
 	private _u = _rec get "u";
+	{ diag_log text format ["[STOP] %1 %2 %3", _extra select 0 select 1, _forEachIndex, _x] } forEach (_rec getOrDefault ["stopLog", []]);
 	if ((_rec get "pierce") > 0) then {
 		diag_log text format ["[TRACK] contact %1 %2", _extra select 0, _rec get "hitAt"];
 		private _line = [];
