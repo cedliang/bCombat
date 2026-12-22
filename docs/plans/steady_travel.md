@@ -1,6 +1,6 @@
 # Keep moving to cover under fire
 
-[Roadmap](../decision_roadmap.md#mission-compatibility-and-reliability) · Ready for playtest, 22 December 2026 · Base `9c64f6f` (`codex/voluntary_positioning_synthesis`) · Work `claude/movement_execution`
+[Roadmap](../decision_roadmap.md#mission-compatibility-and-reliability) · Ready for playtest, 22 December 2026 · Base `9c64f6f` (`codex/voluntary_positioning_synthesis`), merged with master `b77d682` · Work `claude/movement_execution`
 
 ## Decision and scope
 
@@ -22,7 +22,7 @@ Unchanged: the choice of cover, admission, priorities, the ordinary hop of up to
 | Situation | Expected result | Reason |
 | --- | --- | --- |
 | Incoming fire, cover too far for a hop or behind a wall, route known | One hop the whole way | The old 8 m launch stopped him in the open before the `doMove` |
-| In COMBAT, an engine walk to cover makes no headway for 1 s before the first step or 0.6 s after it | A hop along the route takes over, at most four in one walk | The engine may hold him for the rest of the walk |
+| In COMBAT, by order or by Arma's own alarm, an engine walk to cover makes no headway for 1 s before the first step or 0.6 s after it | A hop along the route takes over, at most four in one walk | The engine may hold him for the rest of the walk |
 | The same outside COMBAT | The engine has 2.2 s | It needs up to 1.8 s to get up and turn in peace, and nothing holds him there |
 | No route: indoors, off terrain, over 60 m, or more than twice the straight line plus 15 m | The engine walks, as before | No checked way to follow |
 | A squadmate in the way | He passes on the clear side | A hop used to end there |
@@ -91,6 +91,29 @@ Sixteen existing cover, hop, attack, contact, smoke and waypoint benchmarks, thr
 
 - `test_cover_launch_waypoints` and `test_hc_cover_launch` fail now and then on the ordinary hop's launch: 2 of 20 runs on the base, 3 of 20 here at the same load, on the same assertions. `test_attack_cover` failed 4 of 16 on the base and 7 of 16 here, within chance of each other. No route hop appears in the failing logs. The engine’s `ATTACK` drags the soldier off while he is on `moveTo`.
 - `test_c3_direct_hop`, `test_c3_hop_guards` and `test_c3_hop_extensions` changed on purpose. `PATH` now stays on during a hop. The short launch, the snap and the refused corner are tested with the new setting off.
+
+### Merged with master
+
+`27f4d10` merges master `b77d682`, which brings [long strides](long_strides.md) and the accepted voluntary positioning. The conflicts were in the locality hand-over in `unit.sqf`, the settings test and the lists in the readme, changelog and research index. Both sides were kept.
+
+**Strides and route hops do not compete.** A stride refuses a soldier with a task, a `"move"` claim or a hop, and it issues no order. `PathCalculated` is read on the soldier for strides and on the hidden agent for routes.
+
+**One mismatch, fixed.** Strides set a stopped soldier to AWARE for up to a second. The takeover read `combatBehaviour`, which shows only orders on a single soldier. In a squad ordered AWARE that Arma itself had alarmed it read AWARE, so a held soldier waited 2.2 s instead of 1 s. This was wrong before the merge too. It now reads `behaviour`, which shows the alarm ([probe](../research/probes/movement_execution/probe_alarm.sqf), two of two runs). `test_steady_travel` has a case for it.
+
+**Checks on the merged build with this fix.** Check, build and self-test pass. The settings, stride, route hop and danger queue tests passed 6 of 6 repeats. The full suite with a headless client had no script errors and `test_hc_locality` passed. Two tests failed, `test_cover_launch_waypoints` and `test_halt_position`. With `test_attack_cover` they then ran 16 times on each build at the same load: master failed 4 of 16 runs, this branch 1 of 16. Master fails `test_halt_position` on the same assertion, in the fixture before the feature is used.
+
+**Benchmark against master**, six repeats (`ab1-694ec53ea695`), no script errors.
+
+| Scene and measure | Master | Merged |
+| --- | --- | --- |
+| Open ground, reached cover | 13 of 24 | **24 of 24** |
+| Open ground, seconds exposed | 9.6 | **4.9** |
+| Wall across the way, seconds to cover | 8.4 | **6.5** |
+| Ambush, share of walks timed out (12 squads) | 32% | **3%** |
+| Ambush, stops of 2.5 s or more per squad | 5.2 | **0.7** |
+| Ambush, waypoints as placed | all | all |
+
+Squad travel with strides is level. Two rows looked worse in this run: survivors in `advance_normal_damage` (5.75 to 5.17 of 6) and progress after the waypoint edit in `stride_pause` (29.4 to 24.9 m). A fresh run of those scenes with 20 repeats (`ab1-c04832a04eae`) gave 5.53 and 5.42 survivors in 40 trials a side, and 28.4 m on both in 80 trials a side. No difference.
 
 ### Remaining limits
 
