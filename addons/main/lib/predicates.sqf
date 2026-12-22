@@ -642,3 +642,33 @@ bcombat_fnc_position_permitted = {
 		&& { !(_unit getVariable ["bcombat_lof_blocked", false]) && { time >= (_unit getVariable ["bcombat_lof_suppress_until", 0]) } }
 		&& { _unit inArea (_episode get "area") && { _pos isEqualTo [] || { _pos inArea (_episode get "area") } } }
 };
+
+// A free rifleman may weigh a fighting position only where Halt Cover could move him: an AI-led squad halted in
+// combat, no order of his own, and every lock a held transfer respects. _launching: the trip's own task now
+// holds the slot.
+bcombat_fnc_position_free_permitted = {
+	params ["_unit", ["_launching", false]];
+	bcombat_allow_initiative && { bcombat_allow_cover } && { bcombat_allow_halt_cover } && { bcombat_position_limit > 0 }
+		&& { [_unit] call bcombat_fnc_is_ai_unit } && { local _unit } && { local group _unit }
+		&& { behaviour _unit == "COMBAT" }
+		&& { !([_unit] call bcombat_fnc_is_player_led) }
+		&& { _unit == leader _unit || { bcombat_cover_mode == 1 } }
+		&& { _launching || { !([_unit] call bcombat_fnc_has_task) && { [_unit, bcombat_task_prio_initiative, "move"] call bcombat_fnc_owner_may_act } } }
+		&& { !([_unit, "move"] call bcombat_fnc_owner_holds) }
+		&& { currentCommand _unit == "" || { [_unit] call bcombat_fnc_in_formation } }
+		&& { [_unit] call bcombat_fnc_search_order_free }
+		&& { isNil { _unit getVariable "bcombat_search_move" } }
+		&& { vectorMagnitude velocity _unit < 0.5 }
+		&& { ([group _unit] call bcombat_fnc_group_halt_state) select 0 }
+		&& { [_unit] call bcombat_fnc_can_move_to_cover }
+		&& { [_unit] call bcombat_fnc_is_in_detail_range }
+		&& { [_unit] call bcombat_fnc_may_open_fire && { !([_unit] call bcombat_fnc_fire_locked_by_mission) } }
+		&& { _unit checkAIFeature "FIREWEAPON" && { _unit checkAIFeature "TARGET" } && { _unit checkAIFeature "AUTOTARGET" } }
+		&& { _unit checkAIFeature "SUPPRESSION" && { _unit checkAIFeature "AUTOCOMBAT" } }
+		&& { toUpper unitPos _unit in ["AUTO", toUpper (_unit getVariable ["bcombat_stance", ""])] }
+		&& { getForcedSpeed _unit < 0 && { !([_unit] call bcombat_fnc_scout_active) } }
+		&& { (_unit getVariable ["bcombat_lean", []]) isEqualTo [] }
+		&& { !([_unit] call bcombat_fnc_grenade_evading) }
+		&& { canFire _unit && { currentWeapon _unit == primaryWeapon _unit && { _unit ammo currentWeapon _unit > 0 } } }
+		&& { !(_unit getVariable ["bcombat_lof_blocked", false]) && { time >= (_unit getVariable ["bcombat_lof_suppress_until", 0]) } }
+};

@@ -153,6 +153,10 @@ bcombat_fnc_on_unit_local = {
 		_unit setVariable ["bcombat_alert_gunfire_window", nil];
 		_unit setVariable ["bcombat_grenade_evade", nil];
 		_unit setVariable ["bcombat_halt_next", nil];
+		_unit setVariable ["bcombat_position_fix", nil];
+		_unit setVariable ["bcombat_position_next", nil];
+		_unit setVariable ["bcombat_position_review", nil];
+		_unit setVariable ["bcombat_position_history", nil];
 		_unit setVariable ["bcombat_contact_next", nil];
 		_unit setVariable ["bcombat_last_hit", nil];
 		_unit setVariable ["bcombat_peek_move", nil];

@@ -136,7 +136,12 @@ bcombat_fnc_owner_release = {
 		[_unit, "release"] call bcombat_fnc_cover_unpause;
 		private _cover = _record get "cover";
 		_cover deleteAt "hold";
-		_cover deleteAt "episode";
+		// Recent trips stay with the soldier for a while, so a free review does not walk him straight back.
+		private _episode = _cover deleteAt "episode";
+		if (!isNil "_episode" && { local _unit }) then {
+			private _recent = (_episode getOrDefault ["history", []]) select { time - (_x select 2) < 25 };
+			if (_recent isEqualTo []) then { _unit setVariable ["bcombat_position_history", nil]; } else { _unit setVariable ["bcombat_position_history", _recent]; };
+		};
 		_cover deleteAt "holdAt";
 		_cover deleteAt "review";
 		_cover deleteAt "looks";
@@ -842,18 +847,29 @@ bcombat_fnc_cover_claim_move = {
 	// An initiative walk continues the same episode. Emergency cover
 	// starts afresh and never inherits a ban on a previous shelter.
 	if ((_cover getOrDefault ["trigger", ""]) != "position") then {
-		_cover deleteAt "episode";
-		// Only the executor witnessing the original duty can start one.
-		if (_outdoor && { "movingTo" in _cover } && { !("hold" in _cover) }
+		private _prior = _cover deleteAt "episode";
+		// Only the executor witnessing the original duty can start one. A new
+		// emergency from a hold keeps the obligation it interrupts: the same
+		// origin and duty, with fresh clocks, trips and bans.
+		if (_outdoor && { "movingTo" in _cover }
 			&& { (_cover get "trigger") != "contact" }
 			&& { !([_unit] call bcombat_fnc_is_player_led) }
 			&& { _sharedRoute || { _priorMove isEqualTo [] && { !isNull _anchor } } }) then {
 			private _group = group _unit;
 			private _wp = _group call bcombat_fnc_group_get_waypoint;
-			private _area = [_unit, "hold"] call bcombat_fnc_leash_area;
+			private _duty = [_group, leader _unit, _anchor, _sharedRoute, currentWaypoint _group, count waypoints _group, _wp];
+			private _area = [];
+			if ("hold" in _cover) then {
+				if (!isNil "_prior" && { ((_prior get "duty") select 2) isEqualTo _anchor }
+					&& { [_unit, _prior get "duty"] call bcombat_fnc_cover_duty_intact }) then {
+					_duty = _prior get "duty";
+					_area = _prior get "area";
+				};
+			} else {
+				_area = [_unit, [_unit] call bcombat_fnc_position_origin] call bcombat_fnc_position_area;
+			};
 			if ((_wp select 3 || { _wp select 2 == "MOVE" }) && { _area isNotEqualTo [] }
 				&& { _destination inArea _area }) then {
-				private _duty = [_group, leader _unit, _anchor, _sharedRoute, currentWaypoint _group, count waypoints _group, _wp];
 				_cover set ["episode", createHashMapFromArray [
 					["duty", _duty], ["area", _area], ["legs", 0], ["history", []]
 				]];
@@ -940,8 +956,12 @@ bcombat_fnc_cover_hold_begin = {
 			if ("limits" in _episode) then {
 				// Neither the return clock nor the leader's head start resets at B or C.
 				{ _hold set [_x, (_episode get "limits") select _forEachIndex]; } forEach [3,4,5,7];
+				// His own walk is not the leader moving off: measure the head start from where the leader stood.
+				private _at = _episode getOrDefault ["anchorAt", []];
+				if (_at isNotEqualTo [] && { (_hold select 7) >= 0 }) then { _hold set [7, _unit distance2D _at]; };
 			} else {
 				_episode set ["limits", [ _hold select 3, _hold select 4, _quiet, _hold select 7 ]];
+				if ((_hold select 7) >= 0) then { _episode set ["anchorAt", getPosATL _anchor]; };
 			};
 			private _delay = 1.2 + (1 - ([_unit] call bcombat_fnc_initiative_disposition));
 			if ((_episode get "legs") > 0) then {
@@ -1016,6 +1036,8 @@ bcombat_fnc_cover_end_move = {
 		_cover deleteAt "halt";
 		if (_held) then { { _cover set [_x, _y]; } forEach _policy; };
 	};
+	// A trip that started free and never claimed leaves no obligation behind.
+	if (!_held) then { _cover deleteAt "episode"; };
 	[_unit, _record] call bcombat_fnc_owner_compact;
 };
 

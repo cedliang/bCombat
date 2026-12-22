@@ -255,6 +255,12 @@ bcombat_fnc_maintenance_tick = {
 
 				private _holdingCover = [_unit, "move"] call bcombat_fnc_owner_holds;
 				private _enemy = _unit findNearestEnemy _unit;
+				// Date a personal sighting while it is fresh, whatever later moves or hides the soldier.
+				private _focus = getAttackTarget _unit;
+				if (isNull _focus) then { _focus = _enemy; };
+				if (!isNull _focus) then { [_unit, _focus] call bcombat_fnc_position_note_fix; };
+				// A free rifleman weighs a fighting position before chase or Halt can take the slot.
+				if (!_releasedNow && { !_holdingCover } && { ([_unit, _enemy] call bcombat_fnc_position_free_try) == "position" }) then { continue };
 
 				// Neither search nor recovery may replace a hand-back before Arma plans it.
 				if (!_releasedNow) then {

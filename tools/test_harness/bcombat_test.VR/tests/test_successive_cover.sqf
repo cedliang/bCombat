@@ -59,7 +59,8 @@ if (_settled && { "limits" in _episode }) then {
 		private _reset = { _episode set ["next",0]; };
 		private _ask = { call _reset; [_u,_e,true] call bcombat_fnc_initiative_try };
 		[[_u,_e,_episode] call bcombat_fnc_position_permitted,format ["free STOP %1 %2 %3",currentCommand _u,_episode,_raw]] call BCT_assertTrue;
-		[[_u,_e,_episode,_base vectorAdd [8,-1,0]] call bcombat_fnc_position_permitted,"never walk the leash forward"] call BCT_assertFalse;
+		[[_u,_e,_episode,_base vectorAdd [8,-1,0]] call bcombat_fnc_position_permitted,"a waypointless obligation reaches past the old slot leash"] call BCT_assertTrue;
+		[[_u,_e,_episode,_base vectorAdd [(bcombat_cover_radius select 0) + 8,-1,0]] call bcombat_fnc_position_permitted,"never walk past the obligation circle"] call BCT_assertFalse;
 		private _options = [];
 		[_u,_e,_point,3,_episode,_options] call bcombat_fnc_position_moves;
 		[_options isNotEqualTo [],format ["actual low wall offers a pose %1 %2",_options,_point]] call BCT_assertTrue;

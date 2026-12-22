@@ -2045,6 +2045,11 @@ bcombat_fnc_cover_launch = {
 		// STOP can still report a formation plan. Carry the recorded
 		// return instead of rediscovering one from that transient plan.
 		_sharedRoute = ([_unit, "routeGroup", grpNull] call bcombat_fnc_cover_field) == group _unit;
+		// A trip that starts free returns to whom its record was opened for.
+		if (_previousCover isEqualTo []) then {
+			_anchor = (([_unit, "episode", createHashMap] call bcombat_fnc_cover_field) get "duty") select 2;
+			_priorMove = [];
+		};
 	} else {
 		if ([_unit] call bcombat_fnc_in_formation) then {
 			_anchor = formationLeader _unit;
@@ -2390,7 +2395,8 @@ bcombat_fnc_task_move_to_cover = {
 	};
 	if (!_reached && { _canFinish }) then {
 		_travelUntil = time + ([10, 20 + random 10] select ((_cover select 2) == 1));
-		if (_transfer) then { _travelUntil = (time + 6) min ((_episode get "limits") select 1); };
+		// Getting up and the planned walk at a modest pace, never past the obligation's cap.
+		if (_transfer) then { _travelUntil = (time + 6 + (_unit distance2D _pos) / 2.2) min ((_episode get "limits") select 1); };
 		private _moveObserved = false;
 		if (_hopResult != "") then {
 			_travelStarted = currentCommand _unit != "STOP";

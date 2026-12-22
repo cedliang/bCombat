@@ -158,7 +158,7 @@ bcombat_fnc_initiative_edge = {
 // An obstructed view isn't an attempt. Back off only after the owner
 // actually admitted a task. Never repeat a look on the same old sight.
 bcombat_fnc_initiative_opening = {
-	params ["_unit", "_target", "_raw", "_point", "_level", "_bold", "_fails", ["_trigger", "initiative"], ["_episode", createHashMap]];
+	params ["_unit", "_target", "_raw", "_point", "_level", "_bold", "_fails", ["_trigger", "initiative"], ["_episode", createHashMap], ["_fixAge", -1]];
 	if !([_unit, _target] call bcombat_fnc_may_raise_in_cover) exitWith { "" };
 	if !([_unit, bcombat_task_prio_initiative, "fire"] call bcombat_fnc_owner_may_act) exitWith { "" };
 	// A lean still being restored keeps the body (lib/lean.sqf).
@@ -178,7 +178,7 @@ bcombat_fnc_initiative_opening = {
 	([_view, _level, _bold, _age, _rises, _spot isNotEqualTo []] call bcombat_fnc_opening_choice) params ["_winner", "_options"];
 	private _chosen = [];
 	if (count _episode > 0) then {
-		_chosen = [_unit, _target, _point, _age, _level, _bold, _options, _episode] call bcombat_fnc_position_compare;
+		_chosen = [_unit, _target, _point, [_age, _fixAge] select (_fixAge >= 0), _level, _bold, _options, _episode] call bcombat_fnc_position_compare;
 		_winner = _chosen select 0;
 	};
 	[{ format ["opening unit=%1 cmd=%2 focus=%3 assigned=%4 threat=%5 age=%6 view=%7 probes=%8 level=%9 screen=%10 scores=%11 choice=%12 edge=%13",
@@ -282,19 +282,22 @@ bcombat_fnc_initiative_try = {
 	private _dist = (getPosASL _unit) distance2D _threatASL;
 	if (_dist < 8 || { _dist > ([_unit] call bcombat_fnc_weapon_max_range) }) exitWith { "" };
 
-	if (_review && { _dist >= bcombat_halt_min_distance }
-		&& { ([_unit, _raw] call bcombat_fnc_opening_age) >= 0 }
+	// The held review looks toward his own latest sighting, kept through cover, not the engine's later estimate.
+	private _evidence = if (_review) then { [_unit, _target, _raw] call bcombat_fnc_position_evidence } else { [] };
+	private _reviewASL = _evidence param [1, _threatASL];
+	if (_review && { _evidence isNotEqualTo [] } && { (_evidence select 2) <= 2 }
+		&& { ((getPosASL _unit) distance2D _reviewASL) >= bcombat_halt_min_distance }
 		&& { [_unit, _target, _episode] call bcombat_fnc_position_permitted }) then {
-		if (([_unit, "VIEW", _target] checkVisibility [eyePos _unit, _threatASL]) > bcombat_visibility_threshold) then {
+		if (([_unit, "VIEW", _target] checkVisibility [eyePos _unit, _reviewASL]) > bcombat_visibility_threshold) then {
 			_review = false;
 			if (bcombat_position_memory && { ([_unit, _raw, time] call bcombat_fnc_sight_fix) isNotEqualTo [] }
-				&& { [_unit, _threatASL, _target] call bcombat_fnc_initiative_burst_line_open }) then {
-				_episode set ["view", [_target, getPosATL _unit, [_unit] call bcombat_fnc_stance_get, time, _threatASL]];
+				&& { [_unit, _reviewASL, _target] call bcombat_fnc_initiative_burst_line_open }) then {
+				_episode set ["view", [_target, getPosATL _unit, [_unit] call bcombat_fnc_stance_get, time, _reviewASL]];
 			};
 		};
 	} else { _review = false; };
 	if (_review) exitWith {
-		[_unit, _target, _raw, _threatASL, _level, _bold, _fails, "initiative", _episode] call bcombat_fnc_initiative_opening
+		[_unit, _target, _raw, _reviewASL, _level, _bold, _fails, "initiative", _episode, _evidence select 0] call bcombat_fnc_initiative_opening
 	};
 	if (!_ordinary) exitWith { "" };
 
