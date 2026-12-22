@@ -21,8 +21,17 @@ import time
 from pathlib import Path
 
 RE_PERF = re.compile(r'\[BCOMBAT_TEST\]\s+PERF\s+(\S+)\s+(.*?)"?\s*$')
+# Shared state a test left changed: bCombat globals, side relations, the date (initServer.sqf).
+RE_STATE = re.compile(r'\[BCOMBAT_TEST\]\s+STATE\s+(\S+)\s+left changed:\s*(.*?)"?\s*$')
 PERF_NUMBERS = ("t0", "real", "sim", "fps", "fpsmin", "ratiomin", "lag")
 CENSUS_FIELDS = ("units", "dead", "groups", "objects", "scripts")
+
+
+def parse_state_line(line: str) -> tuple[str, list[str]] | None:
+    match = RE_STATE.search(line.rstrip("\r\n"))
+    if not match:
+        return None
+    return match.group(1), [name for name in match.group(2).split(",") if name]
 
 
 def parse_perf_line(line: str) -> tuple[str, dict] | None:
@@ -307,6 +316,8 @@ def describe(record: dict) -> str:
                      f", load {record.get('host_load_max', 0):.0f}, swap-in {record.get('host_swap_in', 0)} pages")
     if "workers_max" in record:
         parts.append(f"{record['workers_max']} harness servers live")
+    if record.get("state_changed"):
+        parts.append("left changed " + ",".join(record["state_changed"])[:200])
     before, after = perf.get("before"), perf.get("after")
     if before and after:
         parts.append("mission " + "/".join(str(before[k]) for k in CENSUS_FIELDS) + " -> "

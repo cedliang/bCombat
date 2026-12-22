@@ -199,6 +199,8 @@ RE_SUITE_START = re.compile(r"\[BCOMBAT_TEST\]\s+SUITE_START\b")
 RE_PASS = re.compile(r'\[BCOMBAT_TEST\]\s+PASS\s+(.+?)"?\s*$')
 RE_FAIL = re.compile(r'\[BCOMBAT_TEST\]\s+FAIL\s+(.+?)"?\s*$')
 RE_SKIP = re.compile(r'\[BCOMBAT_TEST\]\s+SKIP\s+(.+?)"?\s*$')
+# Each failed assertion in full, in numbered parts (the RPT cuts the one-line FAIL summary at about 1 kB).
+RE_DETAIL = re.compile(r'\[BCOMBAT_TEST\]\s+DETAIL\s+(\S+)\s+(\d+)\.(\d+)/(\d+):\s?(.*?)"?\s*$')
 RE_SUITE_DONE = re.compile(
     r"\[BCOMBAT_TEST\]\s+SUITE_DONE\s+total=(\d+)\s+passed=(\d+)\s+failed=(\d+)\s+skipped=(\d+)"
 )
@@ -1119,6 +1121,8 @@ def _run_single_shard(
     perf_by_test: dict[str, dict] = {}
     test_snap = None
     errors_in_test = 0
+    details: list[str] = []
+    state_by_test: dict[str, list[str]] = {}
 
     proc = subprocess.Popen(
         docker_cmd,
@@ -1190,6 +1194,13 @@ def _run_single_shard(
                 perf = conditions.parse_perf_line(stripped)
                 if perf:
                     perf_by_test[perf[0]] = perf[1]
+                state = conditions.parse_state_line(stripped)
+                if state:
+                    state_by_test[state[0]] = state[1]
+                m_detail = RE_DETAIL.search(stripped)
+                if m_detail:
+                    sep = "; " if m_detail.group(3) == "1" and details else ""
+                    details.append(sep + m_detail.group(5))
                 m_test = RE_PASS.search(stripped) or RE_FAIL.search(stripped) or RE_SKIP.search(stripped)
                 if m_test and last_marker_time is not None:
                     tname = _extract_test_name(m_test.group(1))
@@ -1202,10 +1213,13 @@ def _run_single_shard(
                               "seconds": round(now_line - last_marker_time, 2),
                               "perf": perf_by_test.pop(tname, {}), **conditions.container_delta(test_snap, snap)}
                     if verdict != "pass":
-                        record["message"] = m_test.group(1)[:600]
+                        record["message"] = ("".join(details) or m_test.group(1))[:8000]
+                    if tname in state_by_test:
+                        record["state_changed"] = state_by_test.pop(tname)
                     if errors_in_test:
                         record["script_errors"] = errors_in_test
                     errors_in_test = 0
+                    details = []
                     test_records.append(record)
                     test_snap = snap
                     last_marker_time = now_line
@@ -1214,7 +1228,8 @@ def _run_single_shard(
 
             if (
                 verbose
-                or "[BCOMBAT_TEST]" in stripped
+                or ("[BCOMBAT_TEST]" in stripped and not conditions.RE_PERF.search(stripped)
+                    and not conditions.RE_STATE.search(stripped))
                 or stripped.startswith("[run]")
                 or _is_script_error(stripped)
             ):
@@ -2240,6 +2255,12 @@ def _run_parser_unit_tests() -> None:
     assert "server 48 fps (min 7)" in described and "sim/real 0.90 (min 0.61)" in described, described
     assert "test 3" in described and "4/0/6/12/3 -> 4/2/7/12/5" in described, described
     assert conditions.describe({}) == "no conditions recorded"
+    assert conditions.parse_state_line("20:01:02 [BCOMBAT_TEST] STATE test_tasks left changed: bcombat_enable,(sides)") == (
+        "test_tasks", ["bcombat_enable", "(sides)"])
+    detail = "20:01:02 [BCOMBAT_TEST] DETAIL test_tasks 2.1/2: K3 the attacker should reach the cover"
+    m_detail = RE_DETAIL.search(detail)
+    assert m_detail and m_detail.groups() == ("test_tasks", "2", "1", "2", "K3 the attacker should reach the cover")
+    assert not RE_FAIL.search(detail) and parse_rpt_log([detail]).failed == [], "DETAIL lines must not count as results"
 
 
 def cmd_self_test(_args: argparse.Namespace) -> int:
