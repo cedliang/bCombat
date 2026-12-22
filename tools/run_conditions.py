@@ -24,7 +24,7 @@ RE_PERF = re.compile(r'\[BCOMBAT_TEST\]\s+PERF\s+(\S+)\s+(.*?)"?\s*$')
 # Shared state a test left changed: bCombat globals, side relations, the date (initServer.sqf).
 RE_STATE = re.compile(r'\[BCOMBAT_TEST\]\s+STATE\s+(\S+)\s+left changed:\s*(.*?)"?\s*$')
 PERF_NUMBERS = ("t0", "real", "sim", "fps", "fpsmin", "ratiomin", "lag")
-CENSUS_FIELDS = ("units", "dead", "groups", "objects", "scripts")
+CENSUS_FIELDS = ("units", "dead", "groups", "objects", "scripts", "agents", "pfh")
 
 
 def parse_state_line(line: str) -> tuple[str, list[str]] | None:
@@ -49,7 +49,7 @@ def parse_perf_line(line: str) -> tuple[str, dict] | None:
                 pass
         elif key in ("before", "after"):
             parts = value.split("/")
-            if len(parts) == len(CENSUS_FIELDS) and all(p.lstrip("-").isdigit() for p in parts):
+            if 5 <= len(parts) <= len(CENSUS_FIELDS) and all(p.lstrip("-").isdigit() for p in parts):
                 fields[key] = dict(zip(CENSUS_FIELDS, map(int, parts)))
     return match.group(1), fields
 
@@ -320,8 +320,8 @@ def describe(record: dict) -> str:
         parts.append("left changed " + ",".join(record["state_changed"])[:200])
     before, after = perf.get("before"), perf.get("after")
     if before and after:
-        parts.append("mission " + "/".join(str(before[k]) for k in CENSUS_FIELDS) + " -> "
-                     + "/".join(str(after[k]) for k in CENSUS_FIELDS) + " units/dead/groups/objects/scripts")
+        parts.append("mission " + "/".join(str(before.get(k, "?")) for k in CENSUS_FIELDS) + " -> "
+                     + "/".join(str(after.get(k, "?")) for k in CENSUS_FIELDS) + " " + "/".join(CENSUS_FIELDS))
     return "; ".join(parts) or "no conditions recorded"
 
 

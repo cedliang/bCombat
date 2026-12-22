@@ -2227,10 +2227,10 @@ def _run_parser_unit_tests() -> None:
 
     # 11. Conditions: the mission's PERF line, container deltas, host windows and the failure line.
     perf_line = ('20:01:00 "[BCOMBAT_TEST] PERF test_tasks t0=12.5 real=10.00 sim=9.00 fps=48.2 fpsmin=7.0 '
-                 'ratiomin=0.61 lag=0.30 before=4/0/6/12/3 after=4/2/7/12/5"')
+                 'ratiomin=0.61 lag=0.30 before=4/0/6/12/3/0/9 after=4/2/7/12/5"')
     name, perf = conditions.parse_perf_line(perf_line)
     assert name == "test_tasks" and perf["fps"] == 48.2 and perf["ratiomin"] == 0.61, perf
-    assert perf["before"] == {"units": 4, "dead": 0, "groups": 6, "objects": 12, "scripts": 3}, perf
+    assert perf["before"] == {"units": 4, "dead": 0, "groups": 6, "objects": 12, "scripts": 3, "agents": 0, "pfh": 9}, perf
     assert perf["after"]["dead"] == 2
     assert conditions.parse_perf_line('20:01:00 "[BCOMBAT_TEST] PASS test_tasks"') is None
     for line in (perf_line,):
@@ -2253,7 +2253,7 @@ def _run_parser_unit_tests() -> None:
     assert sampler.window(20, 30) == {}
     described = conditions.describe({"perf": perf, "position": 3, "ctr_cpu_cores": 0.5, "ctr_cpu_stall": 0.1})
     assert "server 48 fps (min 7)" in described and "sim/real 0.90 (min 0.61)" in described, described
-    assert "test 3" in described and "4/0/6/12/3 -> 4/2/7/12/5" in described, described
+    assert "test 3" in described and "4/0/6/12/3/0/9 -> 4/2/7/12/5/?/?" in described, described
     assert conditions.describe({}) == "no conditions recorded"
     assert conditions.parse_state_line("20:01:02 [BCOMBAT_TEST] STATE test_tasks left changed: bcombat_enable,(sides)") == (
         "test_tasks", ["bcombat_enable", "(sides)"])

@@ -40,6 +40,8 @@ MEASURES = (
     ("units at start", lambda r: r.get("perf", {}).get("before", {}).get("units")),
     ("groups at start", lambda r: r.get("perf", {}).get("before", {}).get("groups")),
     ("scripts at start", lambda r: r.get("perf", {}).get("before", {}).get("scripts")),
+    ("agents at start", lambda r: r.get("perf", {}).get("before", {}).get("agents")),
+    ("CBA frame handlers at start", lambda r: r.get("perf", {}).get("before", {}).get("pfh")),
 )
 
 

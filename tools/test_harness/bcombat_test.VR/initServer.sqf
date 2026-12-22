@@ -206,8 +206,9 @@ if (!_bootReady) then {
 			};
 		};
 	};
-	// Units, dead, groups, mission objects and spawned scripts.
-	BCT_perfCensus = { [count allUnits, count allDeadMen, count allGroups, count allMissionObjects "All", diag_activeScripts select 0] joinString "/" };
+	// Units, dead, groups, mission objects, spawned scripts, agents and CBA per-frame handlers.
+	BCT_perfCensus = { [count allUnits, count allDeadMen, count allGroups, count allMissionObjects "All", diag_activeScripts select 0,
+		count agents, count (missionNamespace getVariable ["cba_common_perFrameHandlerArray", []])] joinString "/" };
 	// Shared state a test must give back: bCombat's settings and functions, side relations and the date.
 	// bCombat's own running state (caches, counters, queues) changes legitimately and is left out.
 	BCT_stateSkip = ["bcombat_cache_", "bcombat_stats", "bcombat_debug_", "bcombat_owner_", "bcombat_danger_queue", "bcombat_maintenance_",
@@ -231,7 +232,13 @@ if (!_bootReady) then {
 	BCT_stateChanged = {
 		params ["_before", "_after"];
 		private _changed = [];
-		{ if (!(_x in _after) || { !(_y isEqualTo (_after get _x)) }) then { _changed pushBack _x; }; } forEach _before;
+		{
+			private _now = _after getOrDefault [_x, "<nil>"];
+			if !(_y isEqualTo _now) then {
+				// A number or flag shows its values, enough to tell which save or restore went wrong.
+				_changed pushBack ([_x, format ["%1=%2>%3", _x, _y, _now]] select ({ _x isEqualTypeAny [0, true] } count [_y, _now] == 2));
+			};
+		} forEach _before;
 		{ if !(_x in _before) then { _changed pushBack ("+" + _x); }; } forEach (keys _after);
 		_changed
 	};
