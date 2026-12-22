@@ -81,9 +81,12 @@ bcombat_fnc_combat_order_wait = {
 	if (_down isEqualTo [] || { time - (_down select 1) > 2 * bcombat_features_clock + 1 }) then { _down = [time, time]; };
 	_down set [1, time];
 	_grp setVariable ["bcombat_combat_order_down", _down];
+	// A new owner has no stir of its own: the quiet starts again, as if the squad had just been stirred.
+	private _stir = _grp getVariable "bcombat_combat_order_stir";
+	if (isNil "_stir") then { _stir = time; _grp setVariable ["bcombat_combat_order_stir", _stir]; };
 	switch (true) do {
 		case (time - (_down select 0) < bcombat_combat_order_settle): { "alarm settling" };
-		case (time - (_grp getVariable ["bcombat_combat_order_stir", -1e6]) < bcombat_combat_order_quiet): { "fire" };
+		case (time - _stir < bcombat_combat_order_quiet): { "fire" };
 		case (!([_leader] call bcombat_fnc_can_escalate)): { "behaviour locked" };
 		// Only a squad with somewhere to go gains anything. One that holds a place keeps its caution.
 		case ((([_grp] call bcombat_fnc_group_get_waypoint) select 2) != "MOVE"): { "no route" };

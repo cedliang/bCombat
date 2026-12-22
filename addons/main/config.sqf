@@ -58,7 +58,7 @@ private _catCoreAdv = ["bCombat Advanced", "Core & Performance"];
 [
 	"bcombat_allow_combat_handback",
 	"CHECKBOX",
-	["Give COMBAT Back After Contact", "When bCombat has put an AI-led squad into COMBAT because it came under fire or heard shots close by, it gives the squad its earlier behaviour back once Arma's own alarm has lapsed and nothing has stirred the squad for a while. The squad then walks on at its normal pace and goes back into COMBAT at the next contact. A squad the mission put in COMBAT, or gave a new order since, is left alone. Turn this off to keep bCombat's COMBAT order until the mission changes it."],
+	["Give COMBAT Back After Contact", "When bCombat has put an AI-led squad on a Move waypoint into COMBAT because it came under fire or heard shots close by, it gives the squad its earlier behaviour back once Arma's own alarm has lapsed and nothing has stirred the squad for 45 s. The squad then walks on at its normal pace and goes back into COMBAT at the next contact, but it is less ready for an ambush. Squads holding a place, squads the mission put in COMBAT and squads given a new order since keep their behaviour. Turn this off to keep bCombat's COMBAT order until the mission changes it."],
 	_catCore,
 	true,
 	1
