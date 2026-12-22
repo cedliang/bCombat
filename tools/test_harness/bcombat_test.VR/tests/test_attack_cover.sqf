@@ -79,8 +79,11 @@ private _restored = {
 		&& { isNil { _u getVariable "bcombat_task_ai_state" } }
 };
 
-private _kBase = [5600, 6400, 0];
-private _hBase = [6000, 6400, 0];
+// The engine keeps state tied to a place after a fight there. On ground where earlier tests of its shard fought
+// it left subordinates out of the ATTACK this test needs (docs/research/suite_reliability.md). The two fights and
+// the retry soldier therefore stand near the west edge, at least 340 m from any other test's soldiers.
+private _kBase = [350, 1750, 0];
+private _hBase = _kBase vectorAdd [400, 0, 0];
 ([_kBase] call _mkFight) params ["_kGrp", "_kEnemy"];
 ([_hBase, 120] call _mkFight) params ["_hGrp", "_hEnemy"];
 { [_x, 8] call BCT_waitUnitInit; } forEach (units _kGrp + units _hGrp);
@@ -411,23 +414,25 @@ bcombat_fnc_cover_leg_sample = _savedClassifier;
 
 // A released leg's timer runs the real adapter once, without a bullet. Isolate the engine ATTACK
 // and knowledge clocks so a random attack ending cannot turn this into a test of Arma's timing.
-private _retry = [west, [5400, 6250, 0]] call BCT_spawnUnit;
+private _retry = [west, _kBase vectorAdd [-200, -150, 0]] call BCT_spawnUnit;
 _cleanup append [_retry, group _retry];
 [_retry, 8] call BCT_waitUnitInit;
 (group _retry) setCombatMode "BLUE";
 _retry setVariable ["bcombat_move_to_cover_checktime", time + 1];
 BCT_retryUnit = _retry;
+BCT_retrySeen = AGLToASL (_kBase vectorAdd [-200, -50, 1.5]);
+private _retryPoint = _kBase vectorAdd [-180, -150, 0];
 BCT_retryAttack = bcombat_fnc_in_engine_attack;
 BCT_retryKnowledge = bcombat_fnc_get_target_knowledge;
 bcombat_fnc_in_engine_attack = { (_this select 0) == BCT_retryUnit || { _this call BCT_retryAttack } };
 bcombat_fnc_get_target_knowledge = {
-	if ((_this select 0) == BCT_retryUnit) exitWith { [true, 1, 1, AGLToASL [5400, 6350, 1.5]] };
+	if ((_this select 0) == BCT_retryUnit) exitWith { [true, 1, 1, BCT_retrySeen] };
 	_this call BCT_retryKnowledge
 };
-[_retry, _kEnemy, "hit", [5420, 6250, 0]] call bcombat_fnc_cover_retry_schedule;
+[_retry, _kEnemy, "hit", _retryPoint] call bcombat_fnc_cover_retry_schedule;
 [!isNil { (group _retry) getVariable "bcombat_owner_watch" }, "A retry watches orders even without an earlier STOP"] call BCT_assertTrue;
 private _old = _retry getVariable ["bcombat_cover_retry", []];
-[_retry, _kEnemy, "incoming fire", [5420, 6250, 0]] call bcombat_fnc_cover_retry_schedule;
+[_retry, _kEnemy, "incoming fire", _retryPoint] call bcombat_fnc_cover_retry_schedule;
 [_retry, _old] call bcombat_fnc_cover_retry_check;
 [!isNil { _retry getVariable "bcombat_cover_retry" }, "An obsolete callback must not clear the current retry"] call BCT_assertTrue;
 private _evaluated = [{ !isNil { _retry getVariable "bcombat_cover_decision" } }, 5, 0.05] call BCT_waitUntil;
@@ -437,17 +442,18 @@ private _evaluated = [{ !isNil { _retry getVariable "bcombat_cover_decision" } }
 isNil {
 	private _savedAttack = bcombat_fnc_in_engine_attack;
 	bcombat_fnc_in_engine_attack = {false};
-	[_retry, _kEnemy, "hit", [5420, 6250, 0], true] call bcombat_fnc_cover_retry_schedule;
+	[_retry, _kEnemy, "hit", _retryPoint, true] call bcombat_fnc_cover_retry_schedule;
 	[!isNil { _retry getVariable "bcombat_cover_retry" }, "Pre-cleanup attack can still schedule the single review"] call BCT_assertTrue;
 	_retry setVariable ["bcombat_cover_retry", nil];
 	bcombat_fnc_in_engine_attack = _savedAttack;
 };
-[_retry, _kEnemy, "reconsider", [5420, 6250, 0]] call bcombat_fnc_cover_retry_schedule;
+[_retry, _kEnemy, "reconsider", _retryPoint] call bcombat_fnc_cover_retry_schedule;
 [isNil { _retry getVariable "bcombat_cover_retry" }, "A reconsidered leg cannot chain"] call BCT_assertTrue;
-[_retry, _kEnemy, "hit", [5420, 6250, 0]] call bcombat_fnc_cover_retry_schedule;
+[_retry, _kEnemy, "hit", _retryPoint] call bcombat_fnc_cover_retry_schedule;
 bcombat_fnc_in_engine_attack = BCT_retryAttack;
 bcombat_fnc_get_target_knowledge = BCT_retryKnowledge;
 BCT_retryUnit = nil;
+BCT_retrySeen = nil;
 BCT_retryAttack = nil;
 BCT_retryKnowledge = nil;
 doStop _retry;
