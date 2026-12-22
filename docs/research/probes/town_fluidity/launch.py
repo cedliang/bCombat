@@ -21,6 +21,7 @@ from unittest.mock import patch
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[3] / "tools"))
 import run_tests as harness
+import slots
 
 # Two names can share a revision. Their difference shows what the fixture does to identical bytes.
 ARMS = {
@@ -39,7 +40,26 @@ ARMS = {
     "combined_nocall": "f65a95a",
     "native": None,
 }
-SQF = ("server.sqf", "survey.sqf", "sight.sqf", "observe.sqf", "travel.sqf", "aware.sqf", "contact.sqf", "swap.sqf", "routes.sqf")
+SQF = ("server.sqf", "survey.sqf", "sight.sqf", "observe.sqf", "travel.sqf", "aware.sqf", "contact.sqf", "swap.sqf", "fluid.sqf", "mode.sqf", "challenge.sqf", "routes.sqf")
+
+
+def revision(arm):
+    """Prototypes (p_...) are mission-only changes on the combined build. fluid.sqf rejects a name it does not know."""
+    return ARMS["combined"] if arm.startswith("p_") else ARMS[arm]
+
+
+def slotted(mod, arm, root):
+    """p_slot<percent>[L]... runs with a config addon next to the build. L includes the leader's own place."""
+    found = re.match(r"p_slot(\d+)(L?)", arm)
+    if not found:
+        return mod
+    copy, source = root / f"mod-{found[0]}", root / f"src-{found[0]}"
+    if not copy.exists():
+        shutil.copytree(mod, copy)
+        source.mkdir()
+        (source / "config.cpp").write_bytes(slots.config(int(found[1]) / 100, bool(found[2])))
+        harness.pack_pbo(source, copy / "addons/town_slots.pbo", prefix="town_slots")
+    return copy
 
 
 def start(argv, **kwargs):
@@ -70,8 +90,8 @@ def overlays(sources, scene, arm, block):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    parser.add_argument("scene", choices=["survey", "sight", "travel", "aware", "contact"])
-    parser.add_argument("--arms", nargs="+", choices=ARMS, default=["v125", "master", "combined", "again"])
+    parser.add_argument("scene", choices=["survey", "sight", "travel", "aware", "contact", "mode", "challenge"])
+    parser.add_argument("--arms", nargs="+", default=["v125", "master", "combined", "again"])
     parser.add_argument("--start", type=int, default=1)
     parser.add_argument("--blocks", type=int, default=1)
     parser.add_argument("-j", "--jobs", type=int, default=4)
@@ -97,14 +117,14 @@ def main():
         cfg.write_bytes(config.replace(b"bcombat_test.VR", b"bcombat_test.Altis"))
         checkout = harness.ab_checkout()
         builds = {}
-        for revision in {ARMS[a] for a in args.arms}:
-            if revision is None:
+        for ref in {revision(a) for a in args.arms}:
+            if ref is None:
                 mod = root / "empty"
                 mod.mkdir()
-                builds[revision] = (mod, None)
+                builds[ref] = (mod, None)
             else:
-                build = harness._prepare_ab_build(f"b{revision}", revision, root, checkout, no_build=False)
-                builds[revision] = (build.mod_dir, build.provenance())
+                build = harness._prepare_ab_build(f"b{ref}", ref, root, checkout, no_build=False)
+                builds[ref] = (build.mod_dir, build.provenance())
         plan = []
         for block in range(args.start, args.start + args.blocks):
             order = list(args.arms)
@@ -122,14 +142,16 @@ def main():
             files = overlays(sources, args.scene, arm, block)
             pbo = root / f"{name}.pbo"
             harness.pack_pbo(harness.MISSION_SRC_DIR, pbo, overrides=files)
-            mod, provenance = builds[ARMS[arm]]
+            mod, provenance = builds[revision(arm)]
+            with lock:
+                mod = slotted(mod, arm, root)
             spec = harness.ShardSpec(1, ["test_probe"], False, 0)
             began = datetime.now(timezone.utc).isoformat()
             load = os.getloadavg()[0]
             result, = harness.dispatch(args, f"town{os.getpid()}-{block}-{arm.replace('_', '')}",
                                        [(spec, pbo, None, mod)], server_cfg=cfg)
             ok = result.report.is_success()
-            meta = dict(scene=args.scene, arm=arm, revision=ARMS[arm], block=block, build=provenance, ok=ok,
+            meta = dict(scene=args.scene, arm=arm, revision=revision(arm), block=block, build=provenance, ok=ok,
                         began=began, load=[load, os.getloadavg()[0]], elapsed=result.elapsed, boot=result.boot_seconds,
                         errors=result.report.script_errors[:5], failed=result.report.failed,
                         timed_out=result.report.timed_out, checkout=checkout,

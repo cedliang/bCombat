@@ -296,6 +296,8 @@ def main():
     for folder in args.directories:
         for path in sorted(folder.glob("*.rpt.gz")):
             meta, squads, rows = load(path)
+            if meta["scene"] not in ("travel", "aware", "contact"):
+                continue
             if not meta["ok"]:
                 rejected.append(dict(file=path.name, failed=meta["failed"], errors=meta["errors"]))
                 continue

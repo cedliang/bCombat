@@ -84,6 +84,13 @@ TF_fast = {
 		private _base = _route select 2;
 		private _row = [];
 		{
+			// Did he pass through something solid since the last sample? A tight corner can look like it too.
+			private _now = (getPosASL _x) vectorAdd [0, 0, 1];
+			private _last = _x getVariable ["TF_last", _now];
+			_x setVariable ["TF_last", _now];
+			if (_now distance2D _last > 0.3 && { (lineIntersectsSurfaces [_last, _now, _x, objNull, true, 1, "GEOM", "NONE"]) isNotEqualTo [] }) then {
+				diag_log text format ["[TF] cross %1", [_x getVariable "TF_id", _t, (_now select [0, 2]) apply { round _x }]];
+			};
 			private _p = (getPosATL _x) vectorDiff _base;
 			_row append [round ((_p select 0) * 10), round ((_p select 1) * 10)];
 		} forEach _team;

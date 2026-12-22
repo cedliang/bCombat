@@ -1,7 +1,8 @@
 // Mission-only changes. Stock arms get counters. The diagnostic arms add or remove the two recovery helpers on test soldiers.
 if (TF_loaded) then {
 	private _helper = !(TF_arm in ["v125_nohelper"]);
-	private _refresh = !isNil "bcombat_fnc_try_refresh_formation" && { !(TF_arm in ["combined_neither", "combined_oldonly"]) };
+	private _prototype = TF_arm select [0, 2] == "p_";
+	private _refresh = !isNil "bcombat_fnc_try_refresh_formation" && { !(TF_arm in ["combined_neither", "combined_oldonly"]) } && { !_prototype };
 	if (!_helper) then { bcombat_fnc_unstuck_unit = {} };
 	if (TF_arm in ["combined_helper", "combined_oldonly", "combined_leader"]) then { call compile preprocessFileLineNumbers "helper125.sqf" };
 	if (!_refresh && { !isNil "bcombat_fnc_try_refresh_formation" }) then { bcombat_fnc_try_refresh_formation = { false } };
@@ -22,6 +23,7 @@ if (TF_loaded) then {
 	if (TF_arm in ["v125_nocall", "combined_nocall"]) then { bcombat_fnc_danger = {} };
 	private _a = ["bcombat_fnc_danger", [["_grp setBehaviour ""COMBAT"";", " [_unit, ""alarm"", _unit] call TF_order;"]]] call TF_noteOrders;
 	[_a, parseNumber !(TF_arm in ["v125_nocall", "combined_nocall"]), "COMBAT order found"] call BCT_assertEqual;
+	if (_prototype) then { call compile preprocessFileLineNumbers "fluid.sqf" };
 	bcombat_degradation_distance = -1;
 	if (!isNil "bcombat_danger_max_distance") then { bcombat_danger_max_distance = -1 };
 	if (!isNil "bcombat_player_positions_until") then { bcombat_player_positions_until = -1 };
