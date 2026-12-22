@@ -390,7 +390,7 @@ bcombat_fnc_held_fire_intact = {
 
 bcombat_fnc_opening_probe = {
 	params ["_unit", "_state", "_curPeek"];
-	(_state get "opening") params ["_pose", "_base", "_point"];
+	(_state get "opening") params ["_pose", "_base", "_point", "", ["_committed", false]];
 	private _enemy = _state get "enemy";
 	if !([_unit, _state] call bcombat_fnc_held_fire_intact) exitWith { false };
 	private _raw = _unit targetKnowledge _enemy;
@@ -401,6 +401,8 @@ bcombat_fnc_opening_probe = {
 		private _height = (bcombat_stance_heights get _base) select 0;
 		if ([_unit, _now, _height, _enemy, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear) exitWith { false };
 		([_unit, _enemy, _raw, _now, _base] call bcombat_fnc_cover_rises) params ["_view", "_age", "_rises"];
+		// A look a fighting-position landing committed to was priced with its trip: it needs only to stay open.
+		if (_committed) exitWith { !_view && { _rises findIf { (_x select 0) == _pose } >= 0 } };
 		private _level = _unit getVariable ["bcombat_suppression_level", 0];
 		private _bold = [_unit] call bcombat_fnc_initiative_disposition;
 		(([_view, _level, _bold, _age, _rises] call bcombat_fnc_opening_choice) select 0) == _pose
@@ -1176,6 +1178,16 @@ bcombat_fnc_cover_exit_reason = {
 		if (isNull _enemy || { !alive _enemy } || { !([_unit, _enemy] call bcombat_fnc_is_enemy) }) exitWith { false };
 		([_unit, _enemy] call bcombat_fnc_get_target_knowledge) params ["_known", "_age"];
 		_known && { _age >= 0 } && { _age < _memory }
+	};
+	// A fighting-position trip ends where its threat should show again: until that look has had its chance, the
+	// walk's own ageing of the knowledge does not count as losing the threat.
+	if (!([_threat] call _isFresh) && { ([_unit, "trigger", ""] call bcombat_fnc_cover_field) == "position" }
+		&& { !isNull _threat } && { alive _threat } && { [_unit, _threat] call bcombat_fnc_is_enemy }) then {
+		private _episode = [_unit, "episode", createHashMap] call bcombat_fnc_cover_field;
+		private _committed = _episode getOrDefault ["committed", []];
+		private _lookFrom = _episode getOrDefault ["landedAt", -1e6];
+		if (_committed isNotEqualTo [] && { (_committed select 1) != "" }) then { _lookFrom = _lookFrom max (_committed select 0); };
+		if (time < _lookFrom + bcombat_position_look) then { _memory = 1e6; };
 	};
 	if !([_threat] call _isFresh) then { _threat = _unit findNearestEnemy _unit; };
 	private _fresh = [_threat] call _isFresh;
@@ -2386,6 +2398,7 @@ bcombat_fnc_task_move_to_cover = {
 	private _moveToExtra = false;
 	private _moveToShort = false;
 	private _dragged = false;
+	private _diverted = false;
 	private _leg = [];
 	private _startDistance = 0;
 	// After a travel leg went out: a moveTo restarts its clocks, and the move gets its extra start-up time once.
@@ -2443,6 +2456,17 @@ bcombat_fnc_task_move_to_cover = {
 		private _issuedAt = time;
 		private _progPos = getPosASL _unit;
 		private _progT = time;
+		// A fighting-position trip was priced along the straight line from here; how far the body strays from it.
+		private _routeFrom = getPosATL _unit;
+		private _offRoute = {
+			private _ab = _pos vectorDiff _routeFrom;
+			_ab set [2, 0];
+			private _ap = (getPosATL _unit) vectorDiff _routeFrom;
+			_ap set [2, 0];
+			private _len2 = _ab vectorDotProduct _ab;
+			private _along = if (_len2 > 0) then { (((_ap vectorDotProduct _ab) / _len2) max 0) min 1 } else { 0 };
+			_ap vectorDistance (_ab vectorMultiply _along)
+		};
 		private _travelling = true;
 		while { _travelling } do {
 			_travelling = false;
@@ -2471,6 +2495,10 @@ bcombat_fnc_task_move_to_cover = {
 					|| { _moveObserved && { currentCommand _unit == "" } }
 					|| { time >= _travelUntil }
 					|| { call _isArrived };
+				if (!_done && { _transfer } && { time - _issuedAt >= 1.5 } && { (call _offRoute) > bcombat_position_corridor }) then {
+					_diverted = true;
+					_done = true;
+				};
 				// An engine ATTACK given during a doMove buries it and the soldier stands; the move goes on
 				// as a moveTo.
 				if (!_done && { !_contact } && { ([_unit, "via", ""] call bcombat_fnc_cover_field) == "doMove" } && { [_unit] call bcombat_fnc_in_engine_attack }) then {
@@ -2661,6 +2689,8 @@ bcombat_fnc_task_move_to_cover = {
 		if (([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo" && { !_dragged } && { _moveToShort || { time >= _travelUntil } }) then {
 			[group _unit, _pos, 15] call bcombat_fnc_cover_blacklist_add;
 		};
+		// The route there, not the spot, failed; the group still keeps it out of the next comparison for a while.
+		if (_diverted) then { [group _unit, _pos, 15] call bcombat_fnc_cover_blacklist_add; };
 	};
 	private _stopIssued = (_hopHandoff select 0) == "stop";
 	if (!_stopIssued) then {
@@ -2689,6 +2719,7 @@ bcombat_fnc_task_move_to_cover = {
 			case (!_canFinish): { call _whyNot };
 			case (_dragged): { "dragged off by the attack" };
 			case (_moveToShort): { "moveTo fell short" };
+			case (_diverted): { "route diverted" };
 			case (time >= _travelUntil): { "timed out" };
 			default { "not reached" };
 		};

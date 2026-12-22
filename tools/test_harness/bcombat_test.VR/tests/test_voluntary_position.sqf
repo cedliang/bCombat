@@ -4,9 +4,12 @@
 // V2 obligation circle: the cover horizon without a waypoint, 20 m with one, no search at a zero horizon.
 // V3 refusals: a visible enemy, Halt Cover off, no trips allowed, a zero horizon, hold fire, a PATH lock and a
 //    mission speed lock each leave a free soldier where he is.
-// V4 a free soldier behind a blind wall walks about 26 m along it to a low wall, regains the view and holds.
+// V4 a free soldier behind a blind wall walks about 26 m along it to a low wall, regains the view, holds and gets
+//    actual sight from there within 10 s.
 // V5 a new waypoint ends that hold and leaves no authority behind.
 // V6 a new emergency from a hold keeps the obligation's origin and duty, with fresh trips and bans.
+// V7 a position landing keeps its threat current through the look the trip was for, then lets it go as usual.
+// V8 a trip whose native route strays from the priced line ends at once and keeps the spot out for the group.
 private _saved = [bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_halt_cover, bcombat_position_limit, +bcombat_cover_radius];
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
@@ -177,12 +180,17 @@ if (_sent == "position") then {
 		[currentCommand _u, "STOP", "V4 holds at the opening"] call BCT_assertEqual;
 		_grp setCombatMode "YELLOW";
 		_u setUnitCombatMode "YELLOW";
+		private _seen = [];
+		// He fights from the landing: from the pose the trip committed to, or from where he stands if that already
+		// sees (then no look is needed and the engine engages).
 		private _fought = [{
-			("committed" in _episode) && { ((_episode get "committed") select 1) != "" }
-				&& { ([_u, "VIEW", _e] checkVisibility [eyePos _u, eyePos _e]) > bcombat_visibility_threshold }
+			private _sees = ([_u, "VIEW", _e] checkVisibility [eyePos _u, eyePos _e]) > bcombat_visibility_threshold;
+			private _now = [round (time * 10) / 10, [_u] call bcombat_fnc_task_get_name, stance _u, currentCommand _u, _sees];
+			if (_seen isEqualTo [] || { ((_seen select -1) select [1, 4]) isNotEqualTo (_now select [1, 4]) }) then { _seen pushBack _now; };
+			_sees
 		}, 10] call BCT_waitUntil;
-		[_fought, format ["V4 fights from the landing in the pose it walked for %1 %2 %3", _episode getOrDefault ["committed", []], stance _u,
-			([_u] call BCT_ownerEntries) select [0 max (count ([_u] call BCT_ownerEntries) - 4)]]] call BCT_assertTrue;
+		[_fought, format ["V4 fights from the landing %1 %2 %3 init=%4 trace=%5", _episode getOrDefault ["committed", []], stance _u,
+			([_u] call BCT_ownerEntries) select [0 max (count ([_u] call BCT_ownerEntries) - 4)], _u getVariable ["bcombat_initiative", []], _seen]] call BCT_assertTrue;
 	};
 	// ---------- V5 ----------
 	private _route = _grp addWaypoint [_base vectorAdd [0, -60, 0], 0];
@@ -225,7 +233,88 @@ isNil {
 	[[_m, "episode", []] call bcombat_fnc_cover_field, [], "V6 release retires the obligation"] call BCT_assertEqual;
 };
 
-[[_u, _e, _l, _m] + _objects] call BCT_cleanup;
+// ---------- V7 ----------
+_m reveal [_e, 4];
+private _dated = [{ (([_m, _e] call bcombat_fnc_get_target_knowledge) select 1) >= 0 }, 5] call BCT_waitUntil;
+[_dated, format ["V7 the threat is known and dated %1", _m targetKnowledge _e]] call BCT_assertTrue;
+isNil {
+	private _lostAge = bcombat_cover_threat_lost_age;
+	// Any dated knowledge is stale from here on, so only the look can keep the threat.
+	bcombat_cover_threat_lost_age = -1;
+	private _here = getPosATL _m;
+	[_m, _here, "incoming fire"] call bcombat_fnc_cover_begin;
+	[_m, _l, _here, []] call bcombat_fnc_cover_claim_move;
+	[_m, _here, "STOP"] call bcombat_fnc_owner_move_order;
+	[_m, time - 1, time + 15, 0, _e] call bcombat_fnc_cover_hold_begin;
+	[_m] call bcombat_fnc_cover_end_move;
+	private _cover = ([_m] call bcombat_fnc_owner_record) get "cover";
+	private _hold = [_m] call bcombat_fnc_cover_hold;
+	private _episode = _cover getOrDefault ["episode", createHashMap];
+	private _exit = { [_m, _hold, _l] call bcombat_fnc_cover_exit_reason };
+	["episode" in _cover, "V7 the hold has an obligation"] call BCT_assertTrue;
+	[call _exit, "threat lost", "V7 an emergency hold lets a stale threat go"] call BCT_assertEqual;
+	_cover set ["trigger", "position"];
+	_episode set ["landedAt", time];
+	[call _exit, "", "V7 a fresh landing keeps its threat for the look"] call BCT_assertEqual;
+	_episode set ["landedAt", time - bcombat_position_look - 1];
+	_episode set ["committed", [time, "Up"]];
+	[call _exit, "", "V7 a committed look keeps it too"] call BCT_assertEqual;
+	_episode set ["committed", [time, ""]];
+	[call _exit, "threat lost", "V7 once the look is over or refused the threat goes as usual"] call BCT_assertEqual;
+	bcombat_cover_threat_lost_age = _lostAge;
+	[_m, "move"] call bcombat_fnc_owner_release;
+};
+
+// ---------- V8 ----------
+// He watches the enemy from in front of the wall, then stands behind it, as the fixture's first soldier did. The
+// first soldier is moved clear of the opening he may still be leaving.
+_u setPosATL (_base vectorAdd [-40, -80, 0]);
+private _d = [west, _base vectorAdd [0, 3, 0]] call BCT_spawnUnit;
+[[_d, 8] call BCT_waitUnitInit, "V8 actor initialised"] call BCT_assertTrue;
+_d allowDamage false;
+_d allowFleeing 0;
+(group _d) setBehaviour "COMBAT";
+(group _d) setCombatMode "BLUE";
+_d setUnitCombatMode "BLUE";
+_d disableAI "PATH";
+_d setDir 0;
+private _watched = [{
+	[_d, _e] call bcombat_fnc_position_note_fix;
+	(([group _d] call bcombat_fnc_group_halt_state) select 0) && { ((_d getVariable ["bcombat_position_fix", []]) param [0, objNull]) == _e }
+		&& { currentCommand _d == "" }
+}, 15] call BCT_waitUntil;
+[_watched, format ["V8 personal sight before the wall %1 %2", _d targetKnowledge _e, currentCommand _d]] call BCT_assertTrue;
+_d setPosATL _start;
+_d setDir 0;
+_d enableAI "PATH";
+sleep 1;
+private _sent8 = "";
+private _spot8 = [];
+isNil {
+	(group _d) setCombatMode "YELLOW";
+	_d setUnitCombatMode "YELLOW";
+	_d setVariable ["bcombat_position_next", 0];
+	_d setVariable ["bcombat_fire_time", -1e6];
+	_sent8 = [_d, _e] call bcombat_fnc_position_free_try;
+	_spot8 = ((((_d getVariable ["bcombat_task", []]) param [3, []]) param [0, []]) param [0, []]);
+};
+[_sent8, "position", format ["V8 a trip goes out %1 %2", _d getVariable ["bcombat_position_review", []], _d call _why]] call BCT_assertEqual;
+if (_sent8 == "position") then {
+	private _walking = [{ vectorMagnitude velocity _d > 0.8 }, 10] call BCT_waitUntil;
+	[_walking, "V8 the body walks"] call BCT_assertTrue;
+	sleep 1.6;
+	private _shoved = time;
+	_d setPosATL ((getPosATL _d) vectorAdd [0, -(bcombat_position_corridor + 3), 0]);
+	private _ended = [{ ([_d, "abandoned"] call BCT_ownerEntries) isNotEqualTo [] }, 8] call BCT_waitUntil;
+	[_ended && { ((([_d, "abandoned"] call BCT_ownerEntries) select -1) select 5) == "route diverted" },
+		format ["V8 a stray route ends the trip after %1 s %2 at %3", time - _shoved, [_d] call BCT_ownerEntries, getPosATL _d]] call BCT_assertTrue;
+	private _banned = ((group _d) getVariable ["bcombat_cover_blacklist", []]) findIf {
+		isNull (_x param [2, objNull]) && { _spot8 isNotEqualTo [] } && { ((_x select 0) distance2D (AGLToASL _spot8)) < 1 }
+	};
+	[_banned >= 0, format ["V8 the group keeps the spot out %1 %2", _spot8, (group _d) getVariable ["bcombat_cover_blacklist", []]]] call BCT_assertTrue;
+};
+
+[[_u, _e, _l, _m, _d] + _objects] call BCT_cleanup;
 bcombat_degradation_distance = _saved select 0;
 bcombat_allow_initiative = _saved select 1;
 bcombat_allow_halt_cover = _saved select 2;

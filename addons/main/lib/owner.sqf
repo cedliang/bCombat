@@ -965,6 +965,7 @@ bcombat_fnc_cover_hold_begin = {
 			};
 			private _delay = 1.2 + (1 - ([_unit] call bcombat_fnc_initiative_disposition));
 			if ((_episode get "legs") > 0) then {
+				_episode set ["landedAt", time];
 				_delay = _delay * 0.4;
 				[bcombat_fnc_position_landing, [_unit, _hold, _threat], _delay] call CBA_fnc_waitAndExecute;
 			};

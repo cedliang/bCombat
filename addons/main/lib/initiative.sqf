@@ -177,16 +177,22 @@ bcombat_fnc_initiative_opening = {
 	};
 	([_view, _level, _bold, _age, _rises, _spot isNotEqualTo []] call bcombat_fnc_opening_choice) params ["_winner", "_options"];
 	private _chosen = [];
-	// The walk here already paid for this look. Take it once, if the pose still sees the same point; a closed
-	// angle or a moved sighting goes back to the ordinary comparison.
+	private _committedLook = false;
+	// The walk here already paid for this look. Take it once, in the planned pose or else the lowest one that
+	// sees the same point from where he actually stopped; a closed angle or a moved sighting goes back to the
+	// ordinary comparison.
 	private _commit = _episode getOrDefault ["engage", []];
 	if (_commit isNotEqualTo []) then {
 		_episode deleteAt "engage";
 		_commit params ["_at", "_pose", "_angle"];
+		private _take = _rises findIf { (_x select 0) == _pose };
+		if (_take < 0 && { _rises isNotEqualTo [] }) then { _take = 0; };
 		if (_unit distance2D _at < 1.5 && { _angle isNotEqualTo [] } && { _angle distance2D _point < 2 }
-			&& { _level <= 25 } && { _rises findIf { (_x select 0) == _pose } >= 0 }) then {
+			&& { _level <= 25 } && { _take >= 0 }) then {
+			_pose = (_rises select _take) select 0;
 			_winner = _pose;
 			_chosen = [_pose];
+			_committedLook = true;
 			_episode set ["committed", [time, _pose]];
 		} else {
 			_episode set ["committed", [time, ""]];
@@ -225,7 +231,7 @@ bcombat_fnc_initiative_opening = {
 		"shift"
 	};
 	if !(_winner in ["Middle", "Up"] || { [_winner] call bcombat_fnc_lean_is_pose }) exitWith { "" };
-	private _plan = [_winner, _stance, _point, _trigger];
+	private _plan = [_winner, _stance, _point, _trigger, _committedLook];
 	if !([_unit, "bcombat_fnc_task_fire", bcombat_task_prio_initiative, [_target, 1, _plan]] call bcombat_fnc_task_set) exitWith { "" };
 	_unit setVariable ["bcombat_initiative", [time, _fails + 1, "fire"]];
 	"fire"

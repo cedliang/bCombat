@@ -42,6 +42,12 @@ bcombat_position_fix_age = 20;
 bcombat_position_objects = [6, 10];
 bcombat_position_views = 24;
 bcombat_position_finalists = 6;
+// A trip priced along a straight, sheltered line: a native route that strays this far (m) from it is another
+// route, unpriced and usually in the open, so the trip ends there.
+bcombat_position_corridor = 5;
+// After a trip lands, and again after its committed look begins, the threat it was chosen for stays current this
+// long (s): the walk itself ages the soldier's knowledge, and the look is what refreshes it.
+bcombat_position_look = 5;
 
 // ---------- Perceived evidence ----------
 
