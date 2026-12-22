@@ -83,6 +83,26 @@ bcombat_fnc_is_player_led = {
 	!isNull _unit && { isPlayer (leader _unit) }
 };
 
+// True when _unit may lay covering fire for a running squadmate (lib/covering.sqf): the setting and suppressive
+// fire are on, he is an AI soldier of a local AI-led group, and nothing the mission set forbids it: a hold-fire
+// combat mode of the group or the unit, or a FIREWEAPON, TARGET, AUTOTARGET or SUPPRESSION lock. A running fire task
+// may own AUTOTARGET itself. A line-of-fire inhibit means a friendly is in his line already.
+bcombat_fnc_may_give_covering_fire = {
+	params [["_unit", objNull, [objNull]]];
+	bcombat_allow_covering_fire
+		&& { bcombat_allow_suppressive_fire }
+		&& { [_unit] call bcombat_fnc_is_ai_unit }
+		&& { local group _unit }
+		&& { !([_unit] call bcombat_fnc_is_player_led) }
+		&& { canFire _unit }
+		&& { [_unit] call bcombat_fnc_may_open_fire }
+		&& { _unit checkAIFeature "FIREWEAPON" }
+		&& { _unit checkAIFeature "TARGET" }
+		&& { _unit checkAIFeature "AUTOTARGET" || { "AUTOTARGET" in ((_unit getVariable ["bcombat_task_ai_state", [[]]]) select 0) } }
+		&& { _unit checkAIFeature "SUPPRESSION" }
+		&& { !(_unit getVariable ["bcombat_lof_blocked", false]) }
+};
+
 // True when bCombat may assign an enemy target (doTarget) to _unit.
 // Player-led AI require bcombat_allow_player_group_targeting, must not be externally stopped/locked,
 // and never overwrite an alive assignedTarget (respecting explicit player ~2 Target orders).

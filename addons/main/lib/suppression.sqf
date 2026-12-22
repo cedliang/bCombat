@@ -1142,6 +1142,11 @@ bcombat_fnc_suppress_burst_tick = {
 			[_unit, "ownership"] call bcombat_fnc_suppress_burst_end;
 			continue;
 		};
+		private _covering = [_unit] call bcombat_fnc_covering_hold;
+		if (_covering != "") then {
+			[_unit, _covering] call bcombat_fnc_covering_finish;
+			continue;
+		};
 
 		_remaining pushBack _unit;
 	} forEach bcombat_suppress_burst_units;

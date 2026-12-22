@@ -125,6 +125,11 @@ bcombat_fnc_voluntary_commit = {
 		[_unit,_pos,if (_held) then {6} else { [25,45] select (_cover select 2 == 1) },_held] call bcombat_fnc_cover_blacklist_add;
 		_winner
 	};
+	if (_winner == "cover") exitWith {
+		(_chosen select 2) params ["_threat","_runner","_until"];
+		if !([_unit,"bcombat_fnc_task_fire",bcombat_task_prio_initiative,[_threat,1,[],false,[_runner,_until]]] call bcombat_fnc_task_set) exitWith { "" };
+		"cover"
+	};
 	if (_winner in ["fire","suppress"]) exitWith {
 		if !([_unit,"bcombat_fnc_task_fire",bcombat_task_prio_initiative,[_target,1,[],_winner == "suppress"]] call bcombat_fnc_task_set) exitWith { "" };
 		_unit setVariable ["bcombat_initiative",[time,_fails + 1,_winner]];
@@ -150,11 +155,13 @@ bcombat_fnc_voluntary_commit = {
 // proposals. Expensive trips have a separate per-frame admission budget.
 bcombat_fnc_initiative_try = {
 	if (canSuspend) exitWith { [bcombat_fnc_initiative_try,_this] call CBA_fnc_directCall };
-	params ["_unit","_enemy",["_holdingCover",false],["_struck",false],["_sweep",false],["_release",""]];
-	if ((!bcombat_allow_initiative && { !_sweep }) || { !([_unit] call bcombat_fnc_is_ai_unit) }
+	params ["_unit","_enemy",["_holdingCover",false],["_struck",false],["_sweep",false],["_release",""],["_runner",objNull]];
+	// _runner: a squadmate who has just set off for cover. Only covering him, carrying on and recovering compete.
+	private _covering = !isNull _runner;
+	if ((!bcombat_allow_initiative && { !_sweep } && { !_covering }) || { !([_unit] call bcombat_fnc_is_ai_unit) }
 		|| { behaviour _unit != "COMBAT" } || { [_unit] call bcombat_fnc_is_player_led }
 		|| { [_unit] call bcombat_fnc_has_task } || { !local group _unit }) exitWith { "" };
-	if (_sweep && { !([_unit] call bcombat_fnc_is_in_detail_range) }) exitWith { "" };
+	if ((_sweep || { _covering }) && { !([_unit] call bcombat_fnc_is_in_detail_range) }) exitWith { "" };
 	private _raw = [];
 	private _target = [_unit,_enemy,_raw] call bcombat_fnc_initiative_target;
 	if (isNull _target || { !([_unit,_target] call bcombat_fnc_is_enemy) } || { captive _target }) exitWith { "" };
@@ -172,7 +179,7 @@ bcombat_fnc_initiative_try = {
 		["unit",_unit], ["target",_target], ["raw",_raw], ["release",_release], ["source",_source], ["point",_point], ["from",_from], ["distance",_distance],
 		["order",[_unit] call bcombat_fnc_order_snapshot], ["held",_holdingCover], ["level",_level], ["bold",_bold],
 		["seen",_seen], ["age",_knowledge select 1], ["stamp",_stamp], ["options",_options],
-		["stance",[_unit] call bcombat_fnc_stance_get], ["alert",[_unit] call bcombat_fnc_alertness], ["trigger",["initiative","struck"] select _struck]
+		["stance",[_unit] call bcombat_fnc_stance_get], ["alert",[_unit] call bcombat_fnc_alertness], ["trigger",["initiative","struck","covering"] select ([[0,1] select _struck,2] select _covering)]
 	];
 	if (_release != "") then { _options pushBack ["resume",4]; };
 	private _view = ([_unit,"VIEW",_target] checkVisibility [eyePos _unit,_point]) > bcombat_visibility_threshold;
@@ -187,7 +194,13 @@ bcombat_fnc_initiative_try = {
 		private _screen = { _x > 0 && { _x <= bcombat_cover_opening_range } } count _hits;
 		(_options select 0) set [1,13 + 4 * _screen + ([0,5] select (time - (_unit getVariable ["bcombat_fire_time",-1e6]) < 3))];
 	};
-	if (_sweep && { !_holdingCover }) then {
+	if (_covering) then { [_s,_runner] call bcombat_fnc_covering_offer; };
+	if (_sweep && { !_covering }) then {
+		// A run already under way is weighed with everything else.
+		private _mate = [_unit] call bcombat_fnc_covering_runner;
+		if (!isNull _mate) then { [_s,_mate] call bcombat_fnc_covering_offer; };
+	};
+	if (_sweep && { !_holdingCover } && { !_covering }) then {
 		if (currentCommand _unit == "MOVE") then { _options pushBack ["advance", 6 + 4 * _bold]; };
 		if (bcombat_allow_halt_cover && { currentCommand _unit != "MOVE" || { [_unit] call bcombat_fnc_in_formation } }) then { [_unit,_target,false,_s] call bcombat_fnc_halt_try; };
 		if (bcombat_allow_contact_cover) then { [_unit,_target,_s] call bcombat_fnc_contact_try; };
@@ -205,7 +218,7 @@ bcombat_fnc_initiative_try = {
 			};
 		};
 	};
-	if (bcombat_allow_initiative && { _distance >= 8 } && { _distance <= ([_unit] call bcombat_fnc_weapon_max_range) }) then {
+	if (bcombat_allow_initiative && { !_covering } && { _distance >= 8 } && { _distance <= ([_unit] call bcombat_fnc_weapon_max_range) }) then {
 		[_s,_struck,_sweep] call bcombat_fnc_initiative_offer;
 	};
 	if ("episode" in _s) then {

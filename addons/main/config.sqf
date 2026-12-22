@@ -146,6 +146,15 @@ private _catCombatAdv = ["bCombat Advanced", "Combat & Fire"];
 ] call CBA_fnc_addSetting;
 
 [
+	"bcombat_allow_covering_fire",
+	"CHECKBOX",
+	["Experimental: Covering Fire", "A settled soldier of an AI-led squad who sees a squadmate run for cover across ground that a known enemy can see may lay suppressive fire on that enemy until the run ends. Each soldier decides for himself, against carrying on and keeping his head down, and only with a magazine more than a third full and a spare. The burst stops when the runner stops or when any friendly comes near its line, and is never laid across the runner's way. Needs Suppressive Fire. Respects hold-fire and the FIREWEAPON, TARGET, AUTOTARGET and SUPPRESSION AI locks. On by default on this playtest build."],
+	_catCombat,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
 	"bcombat_suppressive_fire_duration_infantry",
 	"SLIDER",
 	["Suppressive Burst - Rifleman (s)", "Suppressive fire burst duration for standard riflemen."],
