@@ -87,8 +87,10 @@ bcombat_fnc_combat_order_wait = {
 		case (!([_leader] call bcombat_fnc_can_escalate)): { "behaviour locked" };
 		// Only a squad with somewhere to go gains anything. One that holds a place keeps its caution.
 		case ((([_grp] call bcombat_fnc_group_get_waypoint) select 2) != "MOVE"): { "no route" };
-		// A soldier in a task or a cover hold needs his COMBAT features until bCombat lets him go.
-		case ((units _grp) findIf { alive _x && { [_x] call bcombat_fnc_has_task || { [_x, "move"] call bcombat_fnc_owner_holds } } } >= 0): { "busy" };
+		// A soldier bCombat is acting on (a task, a cover or scout hold, a suppressive burst) needs his COMBAT features
+		// until it lets him go.
+		case ((units _grp) findIf { alive _x && { !([_x, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act)
+			|| { !([_x, bcombat_owner_prio_background, "fire"] call bcombat_fnc_owner_may_act) } } } >= 0): { "busy" };
 		default { "" };
 	}
 };
@@ -116,7 +118,6 @@ bcombat_fnc_combat_order_return = {
 	};
 	_grp setVariable ["bcombat_combat_order", nil, true];
 	_grp setVariable ["bcombat_combat_order_down", nil];
-	_grp setVariable ["bcombat_combat_order_returned", time];
 	[{ format ["combat order returned group=%1 to=%2 soldiers=%3 of %4", _grp, _orders arrayIntersect _orders, count _ours, count _living] }, 50] call bcombat_fnc_debug;
 	true
 };
