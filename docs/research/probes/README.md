@@ -28,6 +28,7 @@ The [current gameplay investigations](../README.md#current-gameplay-investigatio
 - [Cover return](cover_return/README.md), [reactive cover and edited orders](cover_policy/README.md) and [participation from cover](cover_participation/README.md)
 - [Movement authority](movement_authority/README.md), its [owner-side player and Zeus recorder](movement_authority/manual.md) and [uninterrupted ATTACK travel](attack_launch/README.md)
 - [Animation queues](animation_queue/README.md), [formation paths](formation_path/README.md) and [cover path handover](cover_path_handover/README.md)
+- [Movement execution under fire](movement_execution/README.md)
 - [Cover departures](cover_departures/README.md), [stance at release](cover_departures/exit/README.md), [native group turns](group_turn/README.md) and [recognising a productive position](position_value/README.md)
 - [Same-batch competing contact opportunities](contact_opportunities/README.md)
 

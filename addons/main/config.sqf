@@ -461,7 +461,7 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 [
 	"bcombat_allow_steady_travel",
 	"CHECKBOX",
-	["Keep Moving Under Fire", "Soldiers on their way to cover keep running when a new enemy opens fire or their squad is attacking, instead of stopping in the open. They follow a clear route on foot outdoors and yield to any new order. Turn this off to leave the whole walk to the engine."],
+	["Keep Moving Under Fire", "Soldiers under fire run the whole way to cover instead of stopping in the open when a new enemy appears. They follow a planned route round walls and past squadmates, outdoors and up to 60 m, and yield to new orders. Needs Direct Cover Hops. Turn this off to leave longer walks to the engine."],
 	_catCover,
 	true,
 	1

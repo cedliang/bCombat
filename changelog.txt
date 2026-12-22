@@ -1,6 +1,10 @@
 Unreleased
 ----------
 
+* Soldiers keep moving to cover under fire. When a new enemy opens fire, Arma often holds a soldier upright in the open for several seconds. Soldiers now run the whole way along a planned route, round walls and past squadmates, and take over a walk that Arma holds. New orders, waypoint edits and movement locks still stop them. It works outdoors and up to 60 m. Turn it off with **Keep Moving Under Fire** under **Cover & Stance**. It needs **Direct Cover Hops**.
+
+* A script that disables `PATH` during a direct cover hop now stops the soldier and keeps its lock. `MOVE` disabled during a hop can still be lost.
+
 * In the combined playtest build, a free AI-led follower can renew its formation order through a brief leader pause on an active MOVE route. More soldiers can advance together, but some strides can break briefly. A recent shot or usable assigned firing lane takes priority.
 
 * Voluntary positioning playtest. AI-led soldiers can compare using their current angle, recovering, resuming duty and crossing to a place to fight. Initiative in Lulls can move a soldier again after a new sighting. At a waypointless Halt, a free soldier can make the same choice. The configured search distances apply. Soldiers weigh the crossing and the protection left when they rise to shoot. Changing targets alone cannot renew a spent sighting. Reaching an opening can increase exposure or delay progress. Contact Cover stays opt-in.
