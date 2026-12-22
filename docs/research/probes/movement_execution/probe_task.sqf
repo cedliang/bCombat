@@ -18,6 +18,15 @@ bcombat_fnc_hop_end = {
 	};
 	_this call MX_end
 };
+// "cost" adds up the time spent in the functions a hop along a route runs.
+if ("cost" in _case) then {
+	MX_cost = createHashMap;
+	{
+		private _name = _x;
+		missionNamespace setVariable ["MX_was_" + _name, missionNamespace getVariable _name];
+		missionNamespace setVariable [_name, compile format ["private _t = diag_tickTime; private _r = _this call MX_was_%1; private _c = MX_cost getOrDefault ['%1', [0, 0, 0], true]; private _d = diag_tickTime - _t; _c set [0, (_c select 0) + 1]; _c set [1, (_c select 1) + _d]; _c set [2, (_c select 2) max _d]; if (!isNil '_r') then { _r }", _name]];
+	} forEach ["bcombat_fnc_route_aim", "bcombat_fnc_hop_check", "bcombat_fnc_hop_tick", "bcombat_fnc_route_request", "bcombat_fnc_route_on_path"];
+};
 if ("track" in _case) then {
 	MX_onPath = bcombat_fnc_route_on_path;
 	bcombat_fnc_route_on_path = {
@@ -137,6 +146,7 @@ sleep _window;
 		["why", str (_u getVariable ["MX_why", []])], ["back", _u checkAIFeature "TARGET" && { getForcedSpeed _u < 0 }]
 	]] call MX_result;
 } forEach _lanes;
+if ("cost" in _case) then { { diag_log text format ["[COST] %1 calls %2 mean %3 ms max %4 ms", _x, _y select 0, (1000 * (_y select 1) / (_y select 0)) toFixed 3, (1000 * (_y select 2)) toFixed 2] } forEach MX_cost };
 [_all] call BCT_cleanup;
 bcombat_fnc_route_request = MX_request;
 bcombat_fnc_hop_end = MX_end;

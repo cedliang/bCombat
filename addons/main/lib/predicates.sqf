@@ -571,6 +571,12 @@ bcombat_fnc_hop_order_replaced = {
 	private _cmd = currentCommand _unit;
 	private _preCmd = _hop get "preCmd";
 	if (_cmd == "STOP" && { _preCmd != "STOP" }) exitWith { true };
+	// The cover's own move is gone well before its end: doFollow, or whoever else took it away. With MOVE off the
+	// engine plans nothing in its place, so no destination shows it (VR probe).
+	if (
+		_cmd in ["", "FOLLOW"] && { _preCmd == "MOVE" } && { (_hop get "ownMoveDest") isNotEqualTo [] }
+		&& { _unit distance2D (_hop get "dest") > 3 }
+	) exitWith { true };
 	if (_cmd != "MOVE" && { _preCmd != "STOP" }) exitWith { false };
 	(expectedDestination _unit) params [["_pos", []], ["_mode", ""]];
 	if (_preCmd == "STOP" && { _mode == "FORMATION PLANNED" }) exitWith { true };

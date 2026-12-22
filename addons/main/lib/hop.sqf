@@ -815,7 +815,7 @@ bcombat_fnc_hop_tick = {
 	if (!alive _unit) exitWith { [_unit, _hop, "dead", false, true] call bcombat_fnc_hop_end; };
 
 	private _now = time;
-	// Braking settle phase: MOVE stay off briefly while the stop animation decelerates over an unreplaced
+	// Braking settle phase: MOVE stays off briefly while the stop animation decelerates over an unreplaced
 	// MOVE/LEADER PLANNED path so Arma's path-follower never teleports the soldier back onto the stale spline.
 	private _braking = _hop get "braking";
 	if (_braking != "") exitWith {

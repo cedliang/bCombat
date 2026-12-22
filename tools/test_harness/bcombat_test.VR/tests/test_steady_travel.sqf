@@ -1,8 +1,13 @@
-// A walk to cover keeps going when an enemy turns up in the frame it is ordered (lib/steer.sqf), stays out of the
-// walls on the way, and gives way at once to any order, lock or end of the task that comes in the middle of it.
+// A walk to cover is run along a planned route (lib/route.sqf, lib/hop.sqf) when an enemy never seen before turns up in
+// the frame of the order. It stays out of the walls on the way, and gives way at once to any order, lock or end of the
+// task that comes in the middle of it.
 //   open, wall      he gets there, round a wall across the way in the second
+//   man             a squadmate stands in the way
+//   held            the engine was given the walk, and a hop along a route takes it over
 //   move            a mission doMove the other way
-//   stop, follow    doStop, and doFollow of his leader
+//   stop            doStop
+//   follow          doFollow of his leader, who took over from the engine's walk like "held": a man who has been in
+//                   formation all along is given no new order by it
 //   waypoint        his group gets a new MOVE waypoint the other way
 //   lock            disableAI "PATH"
 //   captive         made captive
@@ -13,12 +18,17 @@ private _oldSmoke = bcombat_allow_smoke_grenades;
 bcombat_allow_steady_travel = true;
 bcombat_allow_smoke_grenades = false;
 private _all = [];
-// Why each steering ended, for the failure messages.
-BCT_steerEnd = bcombat_fnc_steer_end;
-bcombat_fnc_steer_end = {
-	params ["_u", ["_why", ""]];
-	if ([_u] call bcombat_fnc_steer_active) then { _u setVariable ["BCT_steerEnds", (_u getVariable ["BCT_steerEnds", []]) + [_why]] };
-	_this call BCT_steerEnd
+// Why each hop ended, for the failure messages.
+BCT_hopEnd = bcombat_fnc_hop_end;
+bcombat_fnc_hop_end = {
+	params ["_u", "", ["_why", ""]];
+	_u setVariable ["BCT_hopEnds", (_u getVariable ["BCT_hopEnds", []]) + [_why]];
+	_this call BCT_hopEnd
+};
+BCT_onRoute = {
+	params ["_u"];
+	private _hop = _u getVariable "bcombat_hop";
+	!isNil "_hop" && { "route" in _hop }
 };
 
 private _lane = {
@@ -26,7 +36,7 @@ private _lane = {
 	private _start = _origin vectorAdd [300 * (_index mod 6), 300 * floor (_index / 6), 0];
 	private _goal = _start vectorAdd [14, 0, 0];
 	_all pushBack createVehicle ["Land_CncWall4_F", _goal vectorAdd [0, 1.45, 0], [], 0, "CAN_COLLIDE"];
-	if (_case == "wall") then {
+	if (_case in ["wall", "held"]) then {
 		private _w = createVehicle ["Land_CncWall4_F", _start vectorAdd [6, 0, 0], [], 0, "CAN_COLLIDE"];
 		_w setDir 90;
 		_w setPosATL (_start vectorAdd [6, 0, 0]);
@@ -35,16 +45,16 @@ private _lane = {
 	private _u = [west, _start] call BCT_spawnUnit;
 	_u setPosATL _start;
 	private _leader = _u;
-	if (_case == "follow") then {
-		_leader = (group _u) createUnit ["B_Soldier_F", _start vectorAdd [0, -8, 0], [], 0, "CAN_COLLIDE"];
+	if (_case in ["follow", "man"]) then {
+		private _spot = _start vectorAdd ([[0, -8, 0], [5, 0, 0]] select (_case == "man"));
+		_leader = (group _u) createUnit ["B_Soldier_F", _spot, [], 0, "CAN_COLLIDE"];
+		_leader setPosATL _spot;
 		(group _u) selectLeader _leader;
 		_leader disableAI "PATH";
 		_leader allowDamage false;
 		_all pushBack _leader;
 	};
-	private _s = [east, _start vectorAdd [0, 18, 0]] call BCT_spawnUnit;
-	_s setPosATL (_start vectorAdd [0, 18, 0]);
-	_s setCaptive true;
+	private _s = [east, [100 + 50 * _index, 100, 0]] call BCT_spawnUnit;
 	{ _s disableAI _x } forEach ["MOVE", "PATH", "TARGET", "AUTOTARGET", "FIREWEAPON"];
 	{ _x allowDamage false; _all pushBack _x } forEach [_u, _s];
 	(group _u) setBehaviour "COMBAT";
@@ -62,19 +72,19 @@ private _go = {
 			private _u = _rec get "u";
 			private _s = _rec get "s";
 			private _goal = _rec get "goal";
-			_s setCaptive false;
+			_s setPosATL ((_rec get "start") vectorAdd [0, 18, 0]);
 			(group _u) reveal [_s, 4];
 			private _meta = createHashMapFromArray [["threatASL", (getPosASL _s) vectorAdd [0, 0, 1.4]]];
-			_rec set ["accepted", [_u, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_goal, objNull, 2, _meta], _s, "hit"]] call bcombat_fnc_task_set];
+			_rec set ["accepted", [_u, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_goal, objNull, 2, _meta], _s, ["incoming fire", "hit"] select ((_rec get "case") in ["held", "follow"])]] call bcombat_fnc_task_set];
 			_rec set ["boxes", [_u, (_rec get "start") vectorAdd [7, 0, 0], 20] call bcombat_fnc_hop_boxes_collect];
-			{ _rec set _x } forEach [["steered", 0], ["wall", 0], ["held", false], ["last", getPosASL _u], ["cutAt", -1], ["after", 0], ["cutX", 0], ["t0", time], ["until", -1]];
+			{ _rec set _x } forEach [["ran", 0], ["wall", 0], ["held", false], ["last", getPosASL _u], ["cutAt", -1], ["after", 0], ["cutX", 0], ["t0", time], ["until", -1]];
 			_rec set ["pfh", [{
 				params ["_rec", "_handle"];
 				private _u = _rec get "u";
 				if (isNull _u) exitWith { [_handle] call CBA_fnc_removePerFrameHandler };
 				private _at = getPosASL _u;
-				private _on = [_u] call bcombat_fnc_steer_active;
-				if (_on) then { _rec set ["steered", (_rec get "steered") + 1] };
+				private _on = [_u] call BCT_onRoute;
+				if (_on) then { _rec set ["ran", (_rec get "ran") + 1] };
 				if !([_u, _rec get "last", _at, 0, _rec get "boxes", true] call bcombat_fnc_hop_boxes_clear) then { _rec set ["wall", (_rec get "wall") + 1] };
 				// Targeting is given back on arrival. Look again with no task of his own holding it (a peek, a shot).
 				if ((_rec get "until") >= 0 && { !([_u] call bcombat_fnc_has_task) } && { !([_u] call bcombat_fnc_cover_moving) }) then {
@@ -93,8 +103,9 @@ private _go = {
 				};
 				private _dx = (_at select 0) - ((_rec get "start") select 0);
 				if ((_rec get "cutAt") < 0) then {
-					if ((_rec get "case") in ["open", "wall"] || { !_on } || { _dx < 2.5 }) exitWith {};
+					if ((_rec get "case") in ["open", "wall", "man", "held"] || { !_on } || { _dx < 2.5 }) exitWith {};
 					_rec set ["cutAt", diag_frameNo];
+					_rec set ["cutTime", time];
 					_rec set ["cutX", _dx];
 					switch (_rec get "case") do {
 						case "move": { _u doMove ((_rec get "start") vectorAdd [-250, 0, 0]) };
@@ -111,7 +122,7 @@ private _go = {
 						case "disable": { bcombat_enable = false };
 					};
 				} else {
-					if (_on) then { _rec set ["after", diag_frameNo - (_rec get "cutAt")]; };
+					if (_on) then { _rec set ["after", time - (_rec get "cutTime")]; };
 					_rec set ["cutX", (_rec get "cutX") max _dx];
 				};
 			}, 0, _rec] call CBA_fnc_addPerFrameHandler];
@@ -119,17 +130,22 @@ private _go = {
 	};
 };
 
-private _cases = ["open", "open", "wall", "wall", "move", "stop", "follow", "waypoint", "lock", "captive", "clear"];
+private _arriving = ["open", "wall", "man", "held"];
+private _cases = ["open", "open", "wall", "wall", "man", "man", "held", "move", "stop", "follow", "waypoint", "lock", "captive", "clear"];
 private _lanes = [];
 { _lanes pushBack ([_x, _forEachIndex, [1500, 1500, 0]] call _lane) } forEach _cases;
+// The held walk is taken over at once: whether and for how long the engine holds him varies from run to run.
+private _oldWaits = [bcombat_route_first_wait, bcombat_route_wait];
+bcombat_route_first_wait = 0;
+bcombat_route_wait = 0;
 [_lanes] call _go;
 [{
 	_lanes findIf {
 		private _u = _x get "u";
 		switch (_x get "case") do {
-			case "open"; case "wall": { (_x get "until") < 0 };
+			case "open"; case "wall"; case "man"; case "held": { (_x get "until") < 0 };
 			case "move"; case "waypoint": { (getPosATL _u select 0) > ((_x get "start") select 0) - 3 };
-			default { (_x get "cutAt") < 0 || { diag_frameNo - (_x get "cutAt") < 100 } };
+			default { (_x get "cutAt") < 0 || { time - (_x get "cutTime") < 3 } };
 		}
 	} < 0
 }, 40, 0.1] call BCT_waitUntil;
@@ -137,29 +153,30 @@ private _lanes = [];
 	private _case = _x get "case";
 	private _u = _x get "u";
 	private _dx = (getPosATL _u select 0) - ((_x get "start") select 0);
-	diag_log format ["[BCOMBAT_TEST] INFO steady travel %1 frames=%2 ended=%3 wall=%4 cutX=%5 after=%6 cmd=%7 x=%8", _case,
-		_x get "steered", _x get "until", _x get "wall", _x get "cutX", _x get "after", currentCommand _u, _dx];
+	diag_log format ["[BCOMBAT_TEST] INFO steady travel %1 frames=%2 ended=%3 wall=%4 cutX=%5 after=%6 cmd=%7 x=%8 hops=%9", _case,
+		_x get "ran", _x get "until", _x get "wall", _x get "cutX", _x get "after", currentCommand _u, _dx, _u getVariable ["BCT_hopEnds", []]];
 	[_x get "accepted", _case + " cover task accepted"] call BCT_assertTrue;
-	[(_x get "steered") > 0, _case + " walk was steered"] call BCT_assertTrue;
+	if ((_x get "ran") == 0) then { diag_log text format ["[BCOMBAT_TEST] INFO steady travel %1 log %2", _case, _u getVariable ["bcombat_owner_log", []]] };
+	[(_x get "ran") > 0, _case + " ran along a route"] call BCT_assertTrue;
 	[_x get "wall", 0, _case + " never in a wall"] call BCT_assertEqual;
-	[[_u] call bcombat_fnc_steer_active, _case + " no steering left behind"] call BCT_assertFalse;
-	if (_case in ["open", "wall"]) then {
+	[[_u] call BCT_onRoute, _case + " no hop left behind"] call BCT_assertFalse;
+	if (_case in _arriving) then {
 		[(_x get "until") > 0 && { (_x getOrDefault ["short", 99]) <= 2.5 }, format ["%1 reached the cover (%2 m short)", _case, _x getOrDefault ["short", 99]]] call BCT_assertTrue;
 		[_x getOrDefault ["free", false], _case + " targeting given back at the cover"] call BCT_assertTrue;
 		continue;
 	};
-	[(_x get "cutAt") > 0, format ["%1 came in the middle of the walk (%2)", _case, _u getVariable ["BCT_steerEnds", []]]] call BCT_assertTrue;
+	[(_x get "cutAt") > 0, format ["%1 came in the middle of the walk (%2)", _case, _u getVariable ["BCT_hopEnds", []]]] call BCT_assertTrue;
 	if ((_x get "cutAt") < 0) then { { diag_log text format ["[BCOMBAT_TEST] INFO steady travel %1 trace %2", _case, _x] } forEach ((_x get "trace") select [0, 30]) };
-	// Orders and the task are looked at every frame, whether he may move at all five times a second.
-	// The leader finishes a short walk to cover before he takes a new route, steered or not, and holds there a while.
+	// The leader finishes a short walk to cover before he takes a new route, as he does without a hop, and holds there
+	// a while.
 	if (_case == "waypoint") then {
 		[_dx < -3, format ["the new group waypoint carried him the other way (%1 m)", _dx toFixed 1]] call BCT_assertTrue;
 		[currentWaypoint group _u, count waypoints group _u - 1, "the new waypoint is still the active one"] call BCT_assertEqual;
 		continue;
 	};
-	[(_x get "after") <= ([3, 20] select (_case in ["captive", "lock"])), format ["%1 ended the steering in %2 frames", _case, _x get "after"]] call BCT_assertTrue;
-	// The rest of a running stride is his own: a sprint ending in a dive slides him 5 m, locked or not (VR probe).
-	// A captive keeps the walk the engine was given, unsteered.
+	// Orders are looked at every 0.08 s, and he brakes for up to 0.75 s.
+	[(_x get "after") <= 1.1, format ["%1 ended the hop in %2 s", _case, _x get "after"]] call BCT_assertTrue;
+	// A captive keeps the walk the engine was given.
 	[_case == "captive" || { (_x get "cutX") < 9 }, _case + " did not carry on to the cover"] call BCT_assertTrue;
 	// Free again he may fire at once, and a fire pause holds him at speed 0. The travel speed is 20.
 	[(getForcedSpeed _u) <= 0, format ["%1 travel speed given back (%2)", _case, getForcedSpeed _u]] call BCT_assertTrue;
@@ -180,19 +197,22 @@ _all = [];
 // Switched off as a whole while he walks, and the setting on its own.
 private _off = ["disable", 0, [1500, 2400, 0]] call _lane;
 [[_off]] call _go;
-[{ (_off get "cutAt") > 0 && { diag_frameNo - (_off get "cutAt") > 30 } }, 10, 0.1] call BCT_waitUntil;
+[{ (_off get "cutAt") > 0 && { time - (_off get "cutTime") > 1.2 } }, 10, 0.1] call BCT_waitUntil;
 bcombat_enable = true;
 [(_off get "cutAt") > 0, "switched off in the middle of the walk"] call BCT_assertTrue;
-[[_off get "u"] call bcombat_fnc_steer_active, "no steering after bCombat is switched off"] call BCT_assertFalse;
+[[_off get "u"] call BCT_onRoute, "no hop after bCombat is switched off"] call BCT_assertFalse;
+[(_off get "u") checkAIFeature "MOVE", "movement given back after bCombat is switched off"] call BCT_assertTrue;
 bcombat_allow_steady_travel = false;
 private _stock = ["open", 1, [1500, 2400, 0]] call _lane;
 [[_stock]] call _go;
 sleep 3;
-[_stock get "accepted", "cover task runs without steering"] call BCT_assertTrue;
-[_stock get "steered", 0, "setting off, no steering"] call BCT_assertEqual;
+[_stock get "accepted", "cover task runs with the setting off"] call BCT_assertTrue;
+[_stock get "ran", 0, "setting off, no hop along a route"] call BCT_assertEqual;
 [_all] call BCT_cleanup;
-[bcombat_steer_units isEqualTo [] && { bcombat_steer_pfh < 0 }, "per-frame handler stops when nobody is steered"] call BCT_assertTrue;
-bcombat_fnc_steer_end = BCT_steerEnd;
-BCT_steerEnd = nil;
+bcombat_fnc_hop_end = BCT_hopEnd;
+BCT_hopEnd = nil;
+BCT_onRoute = nil;
+bcombat_route_first_wait = _oldWaits select 0;
+bcombat_route_wait = _oldWaits select 1;
 bcombat_allow_steady_travel = _oldAllow;
 bcombat_allow_smoke_grenades = _oldSmoke;
