@@ -429,7 +429,10 @@ private _g8Running = [{ vectorMagnitude (velocity _u8) > 1.5 }, 6, 0.05] call BC
 if (_g8Running) then {
 	private _g8HopDest = (getPosATL _u8) vectorAdd [6.5, -3.0, 0];
 	private _g8Plan = [_u8, _g8HopDest] call bcombat_fnc_hop_probe;
-	[_g8Plan get "why", "", format ["G8 angled hop plan should pass (plan=%1)", _g8Plan]] call BCT_assertEqual;
+	// Speed and headings decide hop_can_join, so show them with a refusal.
+	[_g8Plan get "why", "", format ["G8 angled hop plan should pass (plan=%1 speed=%2 dir=%3 motion=%4 bearing=%5 anim=%6)", _g8Plan,
+		(vectorMagnitude velocity _u8) toFixed 2, (getDir _u8) toFixed 0, ([0,0,0] getDir velocity _u8) toFixed 0,
+		(_u8 getDir _g8HopDest) toFixed 0, animationState _u8]] call BCT_assertEqual;
 	BCT_g8MaxStep = 0;
 	BCT_g8Prev = getPosASL _u8;
 	private _g8Pfh = [{

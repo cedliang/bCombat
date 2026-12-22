@@ -163,7 +163,10 @@ _leg = [0,0,6.2,false,-1,0,6.2];
 // ============================================================================
 private _attackers = [_kGrp, 2, 25] call _waitAttackers;
 if (count _attackers < 2) exitWith {
-	["K: the RED subordinates should take an engine ATTACK"] call BCT_fail;
+	// Command, behaviour, mode, knowledge of the enemy, assigned target and speed of each soldier.
+	[format ["K: the RED subordinates should take an engine ATTACK (%1)", (units _kGrp) apply {
+		[currentCommand _x, behaviour _x, unitCombatMode _x, (_x knowsAbout _kEnemy) toFixed 1, assignedTarget _x == _kEnemy, (vectorMagnitude velocity _x) toFixed 1]
+	}]] call BCT_fail;
 	bcombat_degradation_distance = _savedDetail; bcombat_danger_max_distance = _savedDanger; bcombat_allowed_sides = _savedSides;
 	bcombat_allow_direct_hop = _savedHop; bcombat_allow_smoke_grenades = _savedSmoke; bcombat_allow_halt_cover = _savedHalt;
 	bcombat_allow_initiative = _savedInitiative; bcombat_cover_mode = _savedMode;
@@ -293,7 +296,9 @@ if (count _hAttackers >= 1) then {
 			if (count _hTrace < 200) then { _hTrace pushBack format ["%1:%2/%3/v%4/c%5f%6/%7", time toFixed 1, currentCommand _h, (if (_hDest isEqualTo []) then { -1 } else { _h distance2D _hDest }) toFixed 1, (vectorMagnitude velocity _h) toFixed 1, moveToCompleted _h, moveToFailed _h, animationState _h]; };
 			!([_h] call bcombat_fnc_has_task)
 		}, 30, 0.5] call BCT_waitUntil;
-		[_hDone && { [_h, "moving", "moveTo"] call _logHas } && { [_h, "holding"] call _logHas || { [_h, "arrived"] call _logHas } }, format ["K3 the attacker should reach the cover by moveTo (log=%1 trace=%2)", [_h] call BCT_ownerEntries, _hTrace]] call BCT_assertTrue;
+		private _hOk = _hDone && { [_h, "moving", "moveTo"] call _logHas } && { [_h, "holding"] call _logHas || { [_h, "arrived"] call _logHas } };
+		if (!_hOk) then { { diag_log format ["[attack cover K3 trace] %1", _x]; } forEach _hTrace; };
+		[_hOk, format ["K3 the attacker should reach the cover by moveTo (log=%1 trace=%2)", [_h] call BCT_ownerEntries, _hTrace]] call BCT_assertTrue;
 	};
 };
 

@@ -39,10 +39,15 @@ private _lanes = [];
 	group _u reveal [_e,4];
 	_u doFire _e;
 } forEach _lanes;
+private _engageFrom = time;
 private _ready = [{
 	(_lanes select [0,3]) findIf { !([_x select 1] call bcombat_fnc_in_engine_attack) } < 0
 },16,0.1] call BCT_waitUntil;
-[_ready,"native engagement present"] call BCT_assertTrue;
+// Each lane's command, behaviour, mode, knowledge, assigned target and speed, to tell a slow engagement from none.
+[_ready,format ["native engagement present (after %1 s: %2)",(time - _engageFrom) toFixed 1,(_lanes select [0,3]) apply {
+	_x params ["_kind","_u","_e"];
+	[_kind,currentCommand _u,behaviour _u,unitCombatMode _u,(_u knowsAbout _e) toFixed 1,assignedTarget _u == _e,(vectorMagnitude velocity _u) toFixed 1]
+}]] call BCT_assertTrue;
 if (_ready) then {
 	{
 		_x params ["_kind","_u","_e","_p"];
