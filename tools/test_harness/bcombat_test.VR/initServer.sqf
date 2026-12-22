@@ -102,7 +102,8 @@ private _tests = [
 	["test_evade_posture", "tests\test_evade_posture.sqf"],
 	["test_grenade_evade", "tests\test_grenade_evade.sqf"],
 	["test_cover_path", "tests\test_cover_path.sqf"],
-	["test_steady_travel", "tests\test_steady_travel.sqf"]
+	["test_steady_travel", "tests\test_steady_travel.sqf"],
+	["test_advance_contact", "tests\test_advance_contact.sqf"]
 ];
 
 // Opt-in A/B benchmarks for `run_tests.py ab`. They measure behaviour and are never part of the

@@ -88,7 +88,7 @@ bcombat_fnc_voluntary_commit = {
 	{
 		_x params ["_key","_clock"];
 		if (_key in _s) then { _unit setVariable [_clock,_s get _key]; };
-	} forEach [["haltSearch","bcombat_halt_next"],["freeSearch","bcombat_position_next"],["contactSearch","bcombat_contact_next"]];
+	} forEach [["haltSearch","bcombat_halt_next"],["freeSearch","bcombat_position_next"],["contactSearch","bcombat_contact_next"],["advanceSearch","bcombat_advance_next"]];
 	if (_winner in ["continue","recover","advance"]) exitWith {
 		// Remember a completed, fruitless lull only. A blocked held check
 		// or a valuable current action is not a failed initiative attempt.
@@ -101,6 +101,7 @@ bcombat_fnc_voluntary_commit = {
 		[_unit,(_s get "release") == ""] call bcombat_fnc_task_rejoin;
 		["resume",""] select ([_unit,"move"] call bcombat_fnc_owner_holds)
 	};
+	if (_winner == "bound") exitWith { [_s,_chosen] call bcombat_fnc_advance_commit };
 	if (_winner == "chase") exitWith {
 		[_unit,_target] call bcombat_fnc_try_chase_target;
 		["","chase"] select ((_unit getVariable ["bcombat_debug_last_move",[]]) isEqualTo ["chase",time])
@@ -189,6 +190,7 @@ bcombat_fnc_initiative_try = {
 	};
 	if (_sweep && { !_holdingCover }) then {
 		if (currentCommand _unit == "MOVE") then { _options pushBack ["advance", 6 + 4 * _bold]; };
+		if (bcombat_allow_advance_bounds) then { [_s] call bcombat_fnc_advance_offer; };
 		if (bcombat_allow_halt_cover && { currentCommand _unit != "MOVE" || { [_unit] call bcombat_fnc_in_formation } }) then { [_unit,_target,false,_s] call bcombat_fnc_halt_try; };
 		if (bcombat_allow_contact_cover) then { [_unit,_target,_s] call bcombat_fnc_contact_try; };
 		if (bcombat_allow_pursuit && { _target == _enemy }) then {

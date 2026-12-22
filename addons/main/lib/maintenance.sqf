@@ -300,6 +300,8 @@ bcombat_fnc_maintenance_release_out_of_scope = {
 			_x setVariable ["bcombat_position_sight",nil];
 			_x setVariable ["bcombat_position_trip",nil];
 			_x setVariable ["bcombat_position_next",nil];
+			_x setVariable ["bcombat_advance_since",nil];
+			_x setVariable ["bcombat_advance_next",nil];
 		};
 		if (!isNil { _x getVariable "bcombat_last_sight" } && { !([_x] call bcombat_fnc_in_scope) }) then {
 			[_x] call bcombat_fnc_observe_focus;

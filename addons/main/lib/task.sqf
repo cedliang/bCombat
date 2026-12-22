@@ -2370,7 +2370,7 @@ bcombat_fnc_task_move_to_cover = {
 	// between the two, and the engine may then take the long way round (VR probe).
 	if !(call _isCurrentTask) exitWith {};
 	if (
-		_hopResult == "" && { _trigger == "incoming fire" } && { bcombat_allow_steady_travel }
+		_hopResult == "" && { _trigger in ["incoming fire", "advance"] } && { bcombat_allow_steady_travel }
 		&& { _hopWhy in ["too far", "obstacle", "low obstacle"] }
 	) then {
 		private _request = createHashMap;
@@ -2390,7 +2390,7 @@ bcombat_fnc_task_move_to_cover = {
 	if !(call _isCurrentTask) exitWith {};
 	if (
 		_hopResult == ""
-		&& { _trigger == "incoming fire" || { _position && { _cover select 2 != 1 } } }
+		&& { _trigger in ["incoming fire", "advance"] || { _position && { _cover select 2 != 1 } } }
 		&& { _hopWhy in ["too far", "obstacle", "low obstacle", "indoor", "destination", "destination occupied", "water", "slope", "height"] }
 		&& { _unit distance2D _pos >= (bcombat_hop_launch_dists select -1) + bcombat_hop_launch_rest }
 	) then {
@@ -2477,7 +2477,8 @@ bcombat_fnc_task_move_to_cover = {
 	};
 	if (!_reached && { _canFinish }) then {
 		_travelUntil = time + ([10, 20 + random 10] select ((_cover select 2) == 1));
-		if (_position) then {
+		// A bound along the route is a long outdoor run by design.
+		if (_position || { _trigger == "advance" }) then {
 			_travelUntil = time + 6 + 0.5 * _startDist;
 			if (_transfer) then { _travelUntil = _travelUntil min ((_episode get "limits") select 1); };
 		};

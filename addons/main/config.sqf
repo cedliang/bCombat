@@ -459,6 +459,15 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 ] call CBA_fnc_addSetting;
 
 [
+	"bcombat_allow_advance_bounds",
+	"CHECKBOX",
+	["Experimental: Advance Under Contact", "On a Move waypoint during a fight, a soldier in an AI-led squad who has gained no ground on the squad's route for several seconds can run to a protected position farther along it, then carry on. Leaders bound toward the waypoint, followers toward their place in formation. Player orders, mission locks, Hold, Guard and Sentry waypoints and hold-fire modes are respected. Turn this off for Arma's own pace in contact."],
+	_catCover,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
 	"bcombat_stride_leader_pause",
 	"SLIDER",
 	["Long Strides Leader Pause (s)", "Followers plan a long stride as soon as they stop. The leader keeps Arma's own stops until he has stood this long. Shorter moves the squad faster and spreads it out. Longer keeps it tighter and slower."],

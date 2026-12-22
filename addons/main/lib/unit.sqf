@@ -125,6 +125,8 @@ bcombat_fnc_on_unit_local = {
 		_unit setVariable ["bcombat_position_sight", nil];
 		_unit setVariable ["bcombat_position_trip", nil];
 		_unit setVariable ["bcombat_position_next", nil];
+		_unit setVariable ["bcombat_advance_since", nil];
+		_unit setVariable ["bcombat_advance_next", nil];
 		_unit setVariable ["bcombat_debug_last_move", nil];
 		_unit setVariable ["bcombat_debug_danger_state", nil];
 		// Like a speed cap, the old owner's weak pose can return with
