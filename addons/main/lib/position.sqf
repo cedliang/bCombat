@@ -262,6 +262,7 @@ bcombat_fnc_position_launch = {
 		|| { time - (_unit getVariable ["bcombat_suppression_time", -1e6]) < 2 }
 		|| { ([_unit, _target] call bcombat_fnc_is_target_ignored) }) exitWith { false };
 	private _raw = _unit targetKnowledge _target;
+	[_unit,_target,_raw] call bcombat_fnc_position_observe;
 	private _anchor = [_unit,[_raw,time] call bcombat_fnc_knowledge_from_raw] call bcombat_fnc_anchor_from_knowledge;
 	if !(_anchor select 0) exitWith { false };
 	([_unit,_target,_raw,_anchor select 1] call bcombat_fnc_position_evidence) params ["_age","_point","_stamp"];

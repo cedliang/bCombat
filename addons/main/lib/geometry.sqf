@@ -159,13 +159,14 @@ bcombat_fnc_position_observe = {
 };
 
 // Use the sampled place in preference to a drifting estimate for the
-// same sight. A newer personal time supersedes it even before the next poll.
+// same focus. The engine timestamp can keep advancing behind a
+// closed wall. Only a corroborated observation replaces our sample.
 bcombat_fnc_position_evidence = {
 	params ["_unit","_target","_raw","_point"];
 	private _age = [_unit,_raw] call bcombat_fnc_opening_age;
 	private _old = _unit getVariable ["bcombat_position_sight",[]];
 	if (_old isNotEqualTo [] && { _old select 0 == _target && { _old select 1 == group _unit } }
-		&& { _old select 2 >= (_raw select 2) } && { time - (_old select 2) < bcombat_initiative_memory_seconds }
+		&& { time - (_old select 2) < bcombat_initiative_memory_seconds }
 		&& { !(_raw select 7) }) exitWith {
 		private _p = +(_old select 3);
 		_p set [2, (_p select 2) max (getTerrainHeightASL _p + 1.5)];
