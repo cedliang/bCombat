@@ -30,6 +30,7 @@ The [current gameplay investigations](../README.md#current-gameplay-investigatio
 - [Animation queues](animation_queue/README.md), [formation paths](formation_path/README.md) and [cover path handover](cover_path_handover/README.md)
 - [Cover departures](cover_departures/README.md), [stance at release](cover_departures/exit/README.md), [native group turns](group_turn/README.md) and [recognising a productive position](position_value/README.md)
 - [Same-batch competing contact opportunities](contact_opportunities/README.md)
+- [Squad movement in towns](town_fluidity/README.md) on Altis streets, with its own launcher
 
 ## Reproduction
 
