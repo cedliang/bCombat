@@ -58,6 +58,60 @@ UNITS = {
         "m": "eastPeak finalEast",
         "s": "delay",
     },
+    "bench_teamfight": {
+        "sample fraction": (
+            "aSync4 aSync6 aShortMv aSustStp aLagFrac aFlwPauM aStaleM "
+            "protObs supRec blindSt expIdle sightOpp locSrv"
+        ),
+        "soldier fraction": "aEvFire aEvCov aAlive dAlive aObjArr blind12",
+        "event fraction": "covPhysM covProtL editPlan",
+        "soldiers": "aConcFwd",
+        "m": "aStrideM aSlowGn aFwdM aLatM editGain",
+        "s": "aResS regSightS regFireS",
+        "count": "aLeadPau covReq covMov covArr covHold covAband aObjEnd srchTot srchMaxF",
+        "rounds/soldier": "covUseSh",
+        "impacts/soldier": "covHitLk",
+        "damage": "aDmg dDmg",
+        "ratio": "simWall",
+        "FPS": "fpsMean",
+        "ms": "ftP95 ftP99 obsMs",
+    },
+    "bench_teamfight_altis": {
+        "sample fraction": (
+            "aSync4 aSync6 aShortMv aSustStp aLagFrac aFlwPauM aStaleM "
+            "protObs supRec blindSt expIdle sightOpp locSrv"
+        ),
+        "soldier fraction": "aEvFire aEvCov aAlive dAlive aObjArr blind12",
+        "event fraction": "covPhysM covProtL editPlan",
+        "soldiers": "aConcFwd",
+        "m": "aStrideM aSlowGn aFwdM aLatM editGain",
+        "s": "aResS regSightS regFireS",
+        "count": "aLeadPau covReq covMov covArr covHold covAband aObjEnd srchTot srchMaxF",
+        "rounds/soldier": "covUseSh",
+        "impacts/soldier": "covHitLk",
+        "damage": "aDmg dDmg",
+        "ratio": "simWall",
+        "FPS": "fpsMean",
+        "ms": "ftP95 ftP99 obsMs",
+    },
+    "bench_teamfight_cal": {
+        "sample fraction": (
+            "aSync4 aSync6 aShortMv aSustStp aLagFrac aFlwPauM aStaleM "
+            "protObs supRec blindSt expIdle sightOpp locSrv"
+        ),
+        "soldier fraction": "aEvFire aEvCov aAlive dAlive aObjArr blind12",
+        "event fraction": "covPhysM covProtL editPlan",
+        "soldiers": "aConcFwd",
+        "m": "aStrideM aSlowGn aFwdM aLatM editGain",
+        "s": "aResS regSightS regFireS",
+        "count": "aLeadPau covReq covMov covArr covHold covAband aObjEnd srchTot srchMaxF",
+        "rounds/soldier": "covUseSh",
+        "impacts/soldier": "covHitLk",
+        "damage": "aDmg dDmg",
+        "ratio": "simWall",
+        "FPS": "fpsMean",
+        "ms": "ftP95 ftP99 obsMs",
+    },
 }
 
 # Show complementary outcomes when any of these appears in a review lead.
@@ -70,6 +124,9 @@ RELATED = {
     "bench_cover_route": "editInPhase resumed leaderGain leastGain",
     "bench_cover_launch": "started delay eastPeak finalEast physical",
     "bench_waypoint": "leaderEast memberEast leaderRemaining",
+    "bench_teamfight": "aSync4 aFwdM aSlowGn aLagFrac blindSt protObs covUseSh covHitLk aAlive simWall",
+    "bench_teamfight_altis": "aSync4 aFwdM aSlowGn aLagFrac blindSt protObs covUseSh covHitLk aAlive simWall",
+    "bench_teamfight_cal": "aSync4 aFwdM aSlowGn blindSt protObs covUseSh aAlive simWall fpsMean ftP95 obsMs",
 }
 
 NOTES = {
@@ -104,6 +161,19 @@ NOTES = {
     "bench_cover_launch": (
         "Use --trial to separate ordinary travel (0), whole hop (1), launch (2) and capped fallback (3). "
         "Compare logged started and conditional delay with eastPeak, finalEast and the scenario’s physical flag."
+    ),
+    "bench_teamfight": (
+        "Read movement fluidity (aSync4, aStrideM, aFwdM, aSlowGn, aLagFrac) alongside cover participation "
+        "(protObs, covUseSh, covHitLk, supRec, blindSt, expIdle), casualties (aAlive, dAlive) and sim health "
+        "(simWall, fpsMean, ftP95). Each row is one fresh mission; use teamfight_analysis.py for paired mission CIs."
+    ),
+    "bench_teamfight_altis": (
+        "Real-terrain Altis village fights. Check simWall, fpsMean and ftP95 before interpreting tactical deltas; "
+        "pair _w and _e orientations via teamfight_analysis.py."
+    ),
+    "bench_teamfight_cal": (
+        "Calibration, minimal-observer overhead control, focused controls and conditional 48v48 stress checks. "
+        "Compare broken_ground_24v24_minimal_w against full-observer broken_ground_24v24_w to check observer cost."
     ),
 }
 

@@ -25,11 +25,13 @@ from collections import Counter
 import csv
 from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 import dataclasses
+from datetime import datetime, timezone
 import getpass
 import hashlib
 import json
 import os
 import queue
+import random
 import re
 import shutil
 import struct
@@ -285,6 +287,24 @@ class ShardResult:
     # One entry per finished test: verdict, position, mission PERF fields, container stalls (run_conditions).
     tests: list[dict] = dataclasses.field(default_factory=list)
     started_wall: float | None = None
+    started_utc: str | None = None
+    finished_utc: str | None = None
+    launch_index: int | None = None
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def validate_world_name(world: str) -> str:
+    value = (world or "VR").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_]+", value):
+        raise RuntimeError(f"Invalid --world value {world!r}; expected letters, digits or underscores.")
+    return value
+
+
+def world_mount_name(world: str) -> str:
+    return f"bcombat_test.{validate_world_name(world)}.pbo"
 
 
 def parse_registered_tests(init_server_path: Path = INIT_SERVER_PATH) -> list[str]:
@@ -300,11 +320,16 @@ def parse_registered_tests(init_server_path: Path = INIT_SERVER_PATH) -> list[st
     return tests
 
 
-def parse_registered_bench(init_server_path: Path = INIT_SERVER_PATH) -> list[str]:
-    """Read the ordered list of opt-in benchmark names from initServer.sqf."""
+def parse_registered_bench(init_server_path: Path = INIT_SERVER_PATH, *, world: str = "VR") -> list[str]:
+    """Read the ordered list of opt-in benchmark names from initServer.sqf for a world."""
     content = init_server_path.read_text(encoding="utf-8")
+    world_name = validate_world_name(world)
+    var_name = "_bench" if world_name.lower() == "vr" else f"_bench_{world_name.lower()}"
+    block = re.search(rf"^private {re.escape(var_name)} = \[\n(.*?)^\];", content, re.M | re.S)
+    if block is None:
+        return []
     names: list[str] = []
-    for match in RE_REGISTERED_BENCH.finditer(content):
+    for match in RE_REGISTERED_BENCH.finditer(block.group(1)):
         if match.group(1) not in names:
             names.append(match.group(1))
     return names
@@ -1055,6 +1080,8 @@ def _run_single_shard(
     mod_dir: Path = HEMTT_BUILD_DIR,
     server_cfg: Path = SERVER_CFG_PATH,
     label: str | None = None,
+    world: str = "VR",
+    launch_index: int | None = None,
 ) -> ShardResult:
     """Execute one test shard in an isolated Docker container and parse its RPT output."""
     if label:
@@ -1069,6 +1096,7 @@ def _run_single_shard(
     # Docker writes the container ID here, which locates its cgroup for CPU and memory stalls.
     cid_dir = Path(tempfile.mkdtemp(prefix="bcombat-cid-"))
     watch = conditions.ContainerWatch(cid_dir / "cid")
+    mission_mount = world_mount_name(world)
 
     docker_cmd = [
         "docker",
@@ -1091,7 +1119,7 @@ def _run_single_shard(
         "-v",
         f"{server_cfg}:/arma3/server/configs/test.cfg:ro",
         "-v",
-        f"{pbo_path}:/arma3/server/mpmissions/bcombat_test.VR.pbo:ro",
+        f"{pbo_path}:/arma3/server/mpmissions/{mission_mount}:ro",
         image,
         "-c",
         CONTAINER_LAUNCH_SCRIPT,
@@ -1111,6 +1139,7 @@ def _run_single_shard(
                 flush=True,
             )
 
+    started_utc = _utc_now()
     start_time = time.monotonic()
     started_wall = time.time()
     captured_lines: list[str] = []
@@ -1261,6 +1290,7 @@ def _run_single_shard(
         shutil.rmtree(cid_dir, ignore_errors=True)
 
     elapsed = time.monotonic() - start_time
+    finished_utc = _utc_now()
     report = parse_rpt_log(captured_lines, timed_out=timed_out)
     conditions.mark_shared_ground(test_records)
     return ShardResult(
@@ -1273,27 +1303,65 @@ def _run_single_shard(
         boot_seconds=boot_seconds,
         tests=test_records,
         started_wall=started_wall,
+        started_utc=started_utc,
+        finished_utc=finished_utc,
+        launch_index=launch_index,
     )
 
 
-def dispatch(args, run_id, tasks, *, paired=False, server_cfg=SERVER_CFG_PATH):
+def build_ab_dispatch_order(
+    pair_count: int, *, randomize_order: bool, order_seed: int | None
+) -> tuple[int | None, list[tuple[int, tuple[int, int]]]]:
+    """Return (resolved_seed, [(pair_idx, (first_side_offset, second_side_offset)), ...])."""
+    if not randomize_order:
+        return None, [(p, (0, 1)) for p in range(pair_count)]
+    seed = int(order_seed) if order_seed is not None else random.SystemRandom().randrange(1, 2**31)
+    rng = random.Random(seed)
+    pair_order = list(range(pair_count))
+    rng.shuffle(pair_order)
+    half = pair_count // 2
+    flips = [False] * half + [True] * half
+    if pair_count % 2:
+        flips.append(bool(rng.randrange(2)))
+    rng.shuffle(flips)
+    return seed, [(p, (1, 0) if flip else (0, 1)) for p, flip in zip(pair_order, flips)]
+
+
+def dispatch(
+    args,
+    run_id,
+    tasks,
+    *,
+    paired=False,
+    server_cfg=SERVER_CFG_PATH,
+    world: str = "VR",
+    pair_order: Sequence[tuple[int, tuple[int, int]]] | None = None,
+):
     """Run (spec, pbo, label, mod_dir) tasks. Return in original order for reporting."""
     host = Capacity(*resources())
     limit = min(len(tasks), host.live)
     if paired:
         limit = min(limit, resolve_jobs(args.jobs, bench=True))
     width = 2 if paired and min(limit, host.automatic) >= 2 else 1
-    groups = [list(range(i, i + width)) for i in range(0, len(tasks), width)]
-    groups.sort(key=lambda g: -tasks[g[0]][0].est_weight)
+    if paired and pair_order is not None:
+        if width == 2:
+            groups = [[2 * p + first, 2 * p + second] for p, (first, second) in pair_order]
+        else:
+            groups = [[2 * p + offset] for p, offsets in pair_order for offset in offsets]
+    else:
+        groups = [list(range(i, i + width)) for i in range(0, len(tasks), width)]
+        groups.sort(key=lambda g: -tasks[g[0]][0].est_weight)
     gate = Admission()
     cancel = threading.Event()
+    launch_lock = threading.Lock()
+    launch_counter = [0]
     shared = dict(run_id=run_id, image=args.image, volume=args.volume, verbose=args.verbose, server_cfg=server_cfg,
-                  multi_shard=len(tasks) > 1, print_lock=threading.Lock(), cancel_event=cancel)
+                  multi_shard=len(tasks) > 1, print_lock=threading.Lock(), cancel_event=cancel, world=world)
     print(f"[run_tests] Up to {limit} live workers, {host.cpus} boot slots, shared RAM budget")
     results = {}
     pending = set()
 
-    def execute(index, ticket):
+    def execute(index, ticket, launch_idx):
         try:
             spec, pbo, label, mod_dir = tasks[index]
             timeout = shard_timeout(args.timeout, spec.est_weight,
@@ -1301,20 +1369,23 @@ def dispatch(args, run_id, tasks, *, paired=False, server_cfg=SERVER_CFG_PATH):
                                     margin=120 if paired else 60)
             results[index] = _run_single_shard(
                 spec, pbo_path=pbo, label=label, mod_dir=mod_dir, timeout=timeout,
-                on_ready=lambda: gate.ready(ticket), **shared)
+                on_ready=lambda: gate.ready(ticket), launch_index=launch_idx, **shared)
         finally:
             gate.release(ticket)
 
     with conditions.HostSampler(gate.root) as host_samples, ThreadPoolExecutor(max_workers=limit) as pool:
         try:
             for group in groups:
-                while len(pending) + width > limit:
+                while len(pending) + len(group) > limit:
                     done, pending = wait(pending, return_when=FIRST_COMPLETED)
                     for future in done:
                         future.result()
                 tickets = gate.acquire([1 + int(tasks[i][0].use_hc) for i in group])
                 for i, ticket in zip(group, tickets):
-                    pending.add(pool.submit(execute, i, ticket))
+                    with launch_lock:
+                        launch_counter[0] += 1
+                        launch_idx = launch_counter[0]
+                    pending.add(pool.submit(execute, i, ticket, launch_idx))
             for future in pending:
                 future.result()
         finally:
@@ -1692,8 +1763,11 @@ def load_bench_scenarios(
 
 
 def plan_bench_repeats(scenarios: Sequence[BenchScenario], repeat: int, jobs: int,
-                       boot_width: int | None = None, boot_seconds: float = 0) -> list[dict[BenchScenario, int]]:
+                       boot_width: int | None = None, boot_seconds: float = 0,
+                       *, fresh_missions: bool = False) -> list[dict[BenchScenario, int]]:
     """Assign each copy to a distinct pair. Each value is the original repeat number."""
+    if fresh_missions:
+        return [{scenario: rep} for rep in range(1, repeat + 1) for scenario in scenarios]
     count = min(repeat * len(scenarios), max(repeat, jobs // 2))
     bins = [{} for _ in range(count)]
     loads = [boot_seconds * (i // boot_width) if boot_width else 0 for i in range(count)]
@@ -1759,6 +1833,25 @@ def freeze_ab_fixtures(root: Path, checkout: dict, mission_digest: str, config_d
             or artifacts.file_digest(server_cfg) != config_digest or ab_checkout() != checkout):
         raise RuntimeError("Benchmark inputs changed during preparation. Retry on a stable checkout.")
     return mission, server_cfg
+
+
+def apply_world_fixtures(
+    mission: Path, server_cfg: Path, checkout: dict, world: str
+) -> tuple[str, str]:
+    """Adapt frozen VR fixtures for a non-VR world and return updated (mission_digest, config_digest)."""
+    world_name = validate_world_name(world)
+    if world_name.lower() == "vr":
+        return artifacts.tree_digest(mission), artifacts.file_digest(server_cfg)
+    world_sqm = HARNESS_DIR / "worlds" / world_name / "mission.sqm"
+    if world_sqm.is_file():
+        shutil.copyfile(world_sqm, mission / "mission.sqm")
+    cfg_bytes = server_cfg.read_bytes()
+    if cfg_bytes.count(b"bcombat_test.VR") != 1:
+        raise RuntimeError(f"Expected one `bcombat_test.VR` template entry in {SERVER_CFG_PATH}.")
+    server_cfg.write_bytes(cfg_bytes.replace(b"bcombat_test.VR", f"bcombat_test.{world_name}".encode("ascii")))
+    if ab_checkout() != checkout:
+        raise RuntimeError("Benchmark inputs changed during preparation. Retry on a stable checkout.")
+    return artifacts.tree_digest(mission), artifacts.file_digest(server_cfg)
 
 
 def snapshot_build(root: Path, no_build: bool, *, expected_checkout: dict | None = None) -> Path:
@@ -1835,19 +1928,30 @@ def ab_environment(results) -> dict:
 def cmd_ab(args: argparse.Namespace) -> int:
     """Run the opt-in benchmark scenarios against two builds and compare their metrics."""
     try:
+        world = validate_world_name(getattr(args, "world", "VR"))
+        fresh_missions = bool(getattr(args, "fresh_missions", False))
+        randomize_order = bool(getattr(args, "randomize_order", False))
+        order_seed_arg = getattr(args, "order_seed", None)
         checkout = ab_checkout()
-        mission_digest = artifacts.tree_digest(MISSION_SRC_DIR)
-        config_digest = artifacts.file_digest(SERVER_CFG_PATH)
-        benches = parse_registered_bench(INIT_SERVER_PATH)
+        src_mission_digest = artifacts.tree_digest(MISSION_SRC_DIR)
+        src_config_digest = artifacts.file_digest(SERVER_CFG_PATH)
+        benches = parse_registered_bench(INIT_SERVER_PATH, world=world)
         if not benches:
-            raise RuntimeError(f"No benchmarks registered in the `_bench` list of {INIT_SERVER_PATH}.")
+            raise RuntimeError(
+                f"No benchmarks registered for world `{world}` in {INIT_SERVER_PATH}."
+            )
         selected = filter_tests(benches, args.filter)
         scenarios = filter_scenarios(load_bench_scenarios(selected), args.scenario)
         selected = list(dict.fromkeys(s.bench for s in scenarios))
         repeat = max(1, int(args.repeat))
         jobs = resolve_jobs(args.jobs, bench=True)
-        plan = plan_bench_repeats(scenarios, repeat, jobs, max(1, min(jobs, resources()[0]) // 2),
-                                  load_test_weights().get("server_boot", 0))
+        plan = plan_bench_repeats(
+            scenarios, repeat, jobs, max(1, min(jobs, resources()[0]) // 2),
+            load_test_weights().get("server_boot", 0), fresh_missions=fresh_missions,
+        )
+        resolved_seed, pair_order = build_ab_dispatch_order(
+            len(plan), randomize_order=randomize_order, order_seed=order_seed_arg
+        )
         check_docker_available()
         if not docker_volume_exists(args.volume):
             raise RuntimeError(
@@ -1868,7 +1972,8 @@ def cmd_ab(args: argparse.Namespace) -> int:
         try:
             for label, ref in (("base", args.base), ("head", args.head)):
                 builds.append(_prepare_ab_build(label, ref, tmp_root, checkout, no_build=args.no_build))
-            mission, server_cfg = freeze_ab_fixtures(tmp_root, checkout, mission_digest, config_digest)
+            mission, server_cfg = freeze_ab_fixtures(tmp_root, checkout, src_mission_digest, src_config_digest)
+            mission_digest, config_digest = apply_world_fixtures(mission, server_cfg, checkout, world)
         except (OSError, RuntimeError) as exc:
             print(f"[run_tests] ERROR: {exc}", file=sys.stderr)
             return 2
@@ -1882,7 +1987,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
                              sum(s.seconds for s in shard))
             assignment = tuple(shard)
             if assignment not in missions:
-                pbo_path = out_dir / f"bench-{len(missions) + 1}.VR.pbo"
+                pbo_path = out_dir / f"bench-{len(missions) + 1}.{world}.pbo"
                 manifest = json.dumps([[s.bench, s.name] for s in shard])
                 pack_pbo(mission, pbo_path, overrides={
                     "test_manifest.sqf": render_test_manifest(spec.tests),
@@ -1904,16 +2009,64 @@ def cmd_ab(args: argparse.Namespace) -> int:
                         "timeout": args.timeout, "no_build": args.no_build},
         }
         print(
-            f"[run_tests] A/B run {run_id}: {', '.join(selected)} × {repeat} repeat(s) per build, "
+            f"[run_tests] A/B run {run_id} (world={world}, fresh_missions={fresh_missions}, "
+            f"randomize_order={randomize_order}): {', '.join(selected)} × {repeat} repeat(s) per build, "
             f"{workers} container(s) at a time..."
         )
 
+        started_utc = _utc_now()
         start_time = time.monotonic()
         tasks = [(spec, pbo, label, build.mod_dir) for build, _, label, spec, pbo, _ in runs]
+        dispatched = dispatch(
+            args, run_id, tasks, paired=True, server_cfg=server_cfg, world=world,
+            pair_order=pair_order if randomize_order else None,
+        )
         results = [(build, copies, label, shard, result)
-                   for (build, copies, label, _, _, shard), result in
-                   zip(runs, dispatch(args, run_id, tasks, paired=True, server_cfg=server_cfg))]
+                   for (build, copies, label, _, _, shard), result in zip(runs, dispatched)]
         elapsed = time.monotonic() - start_time
+        finished_utc = _utc_now()
+
+        schedule_launches = []
+        for build, copies, tag, shard, res in results:
+            schedule_launches.append({
+                "launch_index": res.launch_index,
+                "pair_index": res.spec.index,
+                "build": build.label,
+                "label": tag,
+                "scenarios": [s.key for s in shard],
+                "reps": {s.key: rep for s, rep in copies.items()},
+                "fresh_mission": len(shard) == 1,
+                "container_name": res.container_name,
+                "started_utc": res.started_utc,
+                "finished_utc": res.finished_utc,
+                "boot_seconds": round(res.boot_seconds, 3) if res.boot_seconds is not None else None,
+                "wall_elapsed_s": round(res.elapsed, 3),
+                "timed_out": res.report.timed_out,
+                "suite_done": res.report.suite_done,
+                "failed_count": len(res.report.failed),
+                "script_error_count": len(res.report.script_errors),
+            })
+        schedule_launches.sort(key=lambda item: (item["launch_index"] or 0, item["pair_index"], item["build"]))
+        schedule_doc = {
+            "version": 1,
+            "run_id": run_id,
+            "world": world,
+            "fresh_missions": fresh_missions,
+            "randomize_order": randomize_order,
+            "order_seed": resolved_seed,
+            "jobs_requested": jobs,
+            "workers_effective": workers,
+            "pair_count": len(plan),
+            "started_utc": started_utc,
+            "finished_utc": finished_utc,
+            "wall_elapsed_s": round(elapsed, 3),
+            "planned_pair_order": [
+                {"pair_index": p + 1, "first_build": ("base", "head")[first], "second_build": ("base", "head")[second]}
+                for p, (first, second) in pair_order
+            ],
+            "launches": schedule_launches,
+        }
+        (out_dir / "schedule.json").write_text(json.dumps(schedule_doc, indent=2) + "\n", encoding="utf-8")
 
         rows_by_label: dict[str, list[dict[str, str]]] = {b.label: [] for b in builds}
         problems: list[str] = []
@@ -2202,6 +2355,33 @@ def _run_parser_unit_tests() -> None:
     assert filter_scenarios(weighted, "x/s2,s4") == [weighted[2], weighted[4]]
     assert len(plan_bench_repeats(weighted[:1], 2, 20)) == 2
     assert max(sum(s.seconds for s in b) for b in plan_bench_repeats(scenarios, 4, 12)) < sum(s.seconds for s in scenarios)
+    # 9b. Fresh-mission planning, randomized balanced build order and world selection.
+    fresh = plan_bench_repeats(weighted[:3], 4, 2, fresh_missions=True)
+    assert len(fresh) == 12 and all(len(b) == 1 for b in fresh), fresh
+    assert Counter(item for bucket in fresh for item in bucket.items()) == Counter(
+        (s, rep) for s in weighted[:3] for rep in range(1, 5)
+    )
+    seed_a, order_a = build_ab_dispatch_order(10, randomize_order=True, order_seed=42)
+    seed_b, order_b = build_ab_dispatch_order(10, randomize_order=True, order_seed=42)
+    assert seed_a == 42 and order_a == order_b
+    assert sorted(p for p, _ in order_a) == list(range(10))
+    assert sum(1 for _, (first, _) in order_a if first == 0) == 5
+    assert sum(1 for _, (first, _) in order_a if first == 1) == 5
+    assert build_ab_dispatch_order(4, randomize_order=False, order_seed=None) == (
+        None, [(0, (0, 1)), (1, (0, 1)), (2, (0, 1)), (3, (0, 1))]
+    )
+    assert world_mount_name("VR") == "bcombat_test.VR.pbo"
+    assert world_mount_name("Altis") == "bcombat_test.Altis.pbo"
+    with tempfile.TemporaryDirectory() as td_world:
+        sample_init = Path(td_world) / "initServer.sqf"
+        sample_init.write_text(
+            'private _bench = [\n\t["bench_vr_one", "bench\\bench_vr_one.sqf"]\n];\n'
+            'private _bench_altis = [\n\t["bench_altis_one", "bench\\bench_altis_one.sqf"]\n];\n',
+            encoding="utf-8",
+        )
+        assert parse_registered_bench(sample_init, world="VR") == ["bench_vr_one"]
+        assert parse_registered_bench(sample_init, world="Altis") == ["bench_altis_one"]
+        assert parse_registered_bench(sample_init, world="Stratis") == []
 
     # 10. Benchmark metric rows (quoted diag_log format), summaries and the A/B table.
     bench_log = [
@@ -2521,6 +2701,27 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_ab.add_argument("--scenario", help="Comma-separated substrings of benchmark/scenario IDs.")
     p_ab.add_argument("--repeat", type=int, default=1, help="Full sets of benchmark scenarios per build (default: 1).")
+    p_ab.add_argument(
+        "--world",
+        default="VR",
+        help="Arma 3 world suffix for benchmark mission template (default: VR; e.g. Altis).",
+    )
+    p_ab.add_argument(
+        "--fresh-missions",
+        action="store_true",
+        help="Assign each scenario repeat to its own fresh server container and mission.",
+    )
+    p_ab.add_argument(
+        "--randomize-order",
+        action="store_true",
+        help="Shuffle worker-pair launch order and balance which build starts first within each pair.",
+    )
+    p_ab.add_argument(
+        "--order-seed",
+        type=int,
+        default=None,
+        help="Deterministic integer seed for --randomize-order (recorded in schedule.json).",
+    )
     p_ab.add_argument(
         "-j",
         "--jobs",

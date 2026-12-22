@@ -149,7 +149,14 @@ private _bench = [
 	["bench_smoke_cost", "bench\bench_smoke_cost.sqf"],
 	["bench_smoke_cover", "bench\bench_smoke_cover.sqf"],
 	["bench_route_exposure", "bench\bench_route_exposure.sqf"],
-	["bench_steady_travel", "bench\bench_steady_travel.sqf"]
+	["bench_steady_travel", "bench\bench_steady_travel.sqf"],
+	["bench_teamfight", "bench\bench_teamfight.sqf"],
+	["bench_teamfight_cal", "bench\bench_teamfight_cal.sqf"]
+];
+
+// Opt-in real-terrain benchmarks (selected via `run_tests.py ab --world Altis`).
+private _bench_altis = [
+	["bench_teamfight_altis", "bench\bench_teamfight_altis.sqf"]
 ];
 
 if (fileExists "bench_manifest.sqf") then {
@@ -161,7 +168,7 @@ if (fileExists "test_manifest.sqf") then {
 	private _manifest = call compile preprocessFileLineNumbers "test_manifest.sqf";
 	if (_manifest isEqualType [] && { count _manifest > 0 }) then {
 		private _byName = createHashMap;
-		{ _byName set [_x select 0, _x]; } forEach (_tests + _bench);
+		{ _byName set [_x select 0, _x]; } forEach (_tests + _bench + _bench_altis);
 		private _ordered = [];
 		{
 			private _entry = _byName get _x;
