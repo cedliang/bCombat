@@ -17,6 +17,7 @@ The release is v1.28 (`e70e63d`). The [accepted ATTACK synthesis](../plans/attac
 | `codex/voluntary_positioning_gemini_p1` | `a67bf7b` | Local review ref and bundle. Adapted observation and wall samples. Heavy search and chained hops left out. |
 | `codex/voluntary_positioning_synthesis` | `9c64f6f`, gameplay `a08a80d` | Pushed playtest only. Read `docs/plans/voluntary_positioning_synthesis.md` **on this branch**. |
 | `codex/teamfight_benchmarks` | `bcfa7f0` | Delivered separately, local review ref and bundle. Used as frozen harness. No origin head at handoff. Review and decide integration separately. |
+| `claude/combat_strides` | `dab6cb5`, gameplay `e687c6a` | Pushed. [Long strides](long_strides.md) on `f65a95a`. Awaiting its own playtest. Not part of the candidate. |
 
 The candidate already contains the standalone branches, their combination and Kestrel. Do not queue those merges again. The archived alternatives and [older experiments](prototypes.md) are controls. If authorised to integrate the synthesis, review the full inherited diff, including test registration, commands and permissions. Its older copies of `docs/workpad/README.md` and `prototype_review.md` conflict with this checkpoint. Keep the latest workpad and reconcile the evaluation record. The ATTACK, expiry, pause and earlier fighting-from-cover components are already accounted for.
 
@@ -71,6 +72,32 @@ These are post-hoc observations with rounded, staggered sampling. Task code zero
 1. **Diagnose with a playable intervention in reach.** Start with the episode list. Separate actual leaders, formation followers, changing slots, attained positions, orders, obstructions, quiet overwatch and real failures to progress. Look at the old helper in `527e4d9` and [its previous ablations](fluidity_and_cover.md#movement-through-a-pause). In the synthesis the remaining unstuck call needs a null nearest enemy. Formation refresh needs a fitting MOVE relationship. Measure who can actually use either. Neither observation proves the cause.
 2. **Give one owner the restart and tactical choice.** Compare native continuation, an assertive old-style diagnostic control on test AI, and using recent progress and a still-live duty to resume or renew once. Compare an eligible protected next step along that same duty against staying, fighting here and ordinary travel in the shared voluntary decision. Keep moving Contact opt-in. Preserve editable turns, personal and player orders and real fire. No second independent anti-stall loop. Use a control that recovers motion but loses orders to identify the mechanism. Keep it out of production.
 3. **Judge the result in motion.** Measure time to useful metres, simultaneous sustained advances, screened participation, exposure, interruptions, stragglers and correct actual turns. Use parent and same-build controls, repeated multi-squad fights, withdrawal and real terrain. Keep a representative good and bad replay. Let the maintainer's current playtest change the priority.
+
+### Recount by how far the fight had got
+
+22 December, by the incoming coordinator, from the same frozen logs of the ten pairs. Attackers only, after 20 s.
+
+| Defenders alive | Forward speed, m/s, v1.25 | Playtest | Standing still, v1.25 | Playtest | Blind, still and without a task, v1.25 | Playtest |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 13 or more | 0.22 | 0.19 | 73% | 77% | 2.0% | 2.8% |
+| 7 to 12 | 0.27 | 0.21 | 63% | 75% | 5.2% | 9.4% |
+| 3 to 6 | 0.68 | 0.50 | 60% | 69% | 17.5% | 23.5% |
+| 0 to 2 | 0.93 | 0.60 | 54% | 71% | 37.6% | 39.7% |
+
+- **Part of the rise is a longer late phase.** Blind standing without a task was 8.6% of attacker samples on v1.25 and 13.5% on the playtest. With the playtest's rates at v1.25's mix of phases it is 11.4%. About two fifths of the rise comes from playtest fights spending longer with few defenders left.
+- **The stall is a soldier on his route, not in a hold.** With six or fewer defenders alive, standing with a MOVE command and no task was 43% of attacker samples on v1.25 and 52% on the playtest. Standing in a recorded hold was 4% and 5%.
+- **Leaders carry it.** After 90 s a leader stood on MOVE without a task in 34% of his samples against 43%. Leaders free and still for 10 s or more with the destination over 25 m away: 5 episodes and 55 s against 17 episodes and 280 s. Followers moved less whether their leader was still (34% against 27%) or moving (38% against 29%).
+- **The surviving restart cannot run here.** It needs an empty command. Attackers reported one in 0.03% of samples. v1.25's helper re-issued a personal move every 3 s to a stopped self-led soldier.
+
+Missions last 150 s with the objective 166 m away, and both builds gained about 62 m. The script and its output are in the main checkout on dev2 under `tmp/coordinator_takeover_2f85167/`. It reads the logs and changes nothing.
+
+### What the Zeus session could show
+
+The maintainer played the candidate in Zeus, with some squads given no command. Read from the gates at `a08a80d`, not confirmed inside Zeus:
+
+- **A squad given a Zeus Move** has an active waypoint and a MOVE command. `bcombat_fnc_position_free` refuses both, so its soldiers were never offered a free trip. They could still transfer between holds.
+- **A squad left alone** was eligible once halted, with a fresh personal sighting and little suppression. In the automated fights such trips were rare: 15 in two waypointless 48-soldier fights.
+- **Bounding forward under a route was not tested by anyone.** No build offers it.
 
 ## Evidence on dev2
 

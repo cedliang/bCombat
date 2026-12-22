@@ -2,7 +2,7 @@
 
 **Active roadmap · 22 December 2026 · [v1.28](../changelog.txt) released · [Current master](plans/attack_tactical_authority_synthesis.md#integration-on-master) unreleased**
 
-**[Next playtest](#what-to-do-next)** · Get several soldiers moving together again when the way is open. Let a rifleman who has recovered behind a blind fence find a better place to fight. Play the [two delivered builds separately](workpad/prototype_review.md) and [compare them in larger fights](#larger-fights).
+**[Next playtest](#what-to-do-next)** · Get several soldiers moving together again when the way is open. Let a rifleman who has recovered behind a blind fence find a better place to fight. Two fixed builds await the maintainer: [long strides](workpad/long_strides.md) for travel in COMBAT and the [voluntary positioning candidate](workpad/positioning_playtest.md) for the better place. Play them separately.
 
 **Product direction.** Soldiers should routinely consider how to use cover throughout a fight, even between incoming rounds. Slower progress is welcome when it buys protection, recovery and sustained participation. Preserve prompt reactions and the ability to resume the right order. Allow [more freedom from formation](#formation-and-orders) in AI-led groups without an active waypoint or competing orders.
 
@@ -20,7 +20,7 @@
 | [P5a](#p5a) | Can a soldier recover a useful view from a hold? | [Released in v1.28 · rise, edge walk and optional lean](plans/fighting_from_cover.md) |
 | [Replacement Move](plans/fire_pause_ownership.md) | Can a soldier move away while returning fire? | Merged · the cover STOP can supply timing without a second speed lock |
 | [ATTACK](#attack-as-an-objective) and [expiry](plans/cover_reassessment.md) | When can the soldier keep engaging from shelter? | Merged in `3092c49` · watch for static holds |
-| [Movement fluidity](#movement-fluidity) | Can more soldiers make useful progress at once? | Awaiting playtest · `79c812f` |
+| [Movement fluidity](#movement-fluidity) | Can more soldiers make useful progress at once? | Built, awaiting playtest · long strides `e687c6a` |
 | [Moving between positions](#moving-between-positions) | Can a soldier leave a blind hold for a better fighting position? | Awaiting playtest · `dff3e70` |
 | [Larger fights](#larger-fights) | Do these choices help across multiple squads? | In progress · `codex/teamfight_benchmarks` |
 | [Reachable cover](#reachable-cover) | Would a different landing have helped? | Conditional on losses at the stop · keep J experimental |
@@ -103,7 +103,7 @@ Check the current checkout before scoping work. Function names in this document 
 
 The [delivery review](workpad/prototype_review.md) records the two local branches, outstanding failures and replay instructions. Neither prototype has human acceptance. Keep the individual controls on `0aa4540`. Get visible changes into play early. A slower assault, some exposure or fewer shots can be worthwhile when the resulting fight is better. Protect real orders, engine permissions and perceived knowledge.
 
-1. **[Movement](#movement-fluidity) first.** Watch the last rifleman cross when the leader pauses. Decide whether extra stops spoil the improvement.
+1. **[Movement](#movement-fluidity) first.** Play long strides through a dense town and along a road, with the setting on and off. Move a waypoint, delete one and let the squad meet somebody. Choose the leader pause.
 2. **[Successive positions](#moving-between-positions).** Judge whether the angle recovered after a transfer earns the crossing and exposure.
 3. **[Larger fights](#larger-fights) in parallel.** Establish how often each choice changes ordinary play. Keep playtesting while the independent benchmark proceeds.
 
@@ -111,7 +111,24 @@ One owner handles free formation travel. The cover owner handles the choice and 
 
 ### Movement fluidity
 
-**Awaiting playtest.** The [old helper](plans/perceived_evidence/follow.md#master-needs-the-personal-move-to-create-this-pattern) improved overlap but lost turns. The new [movement candidate](workpad/prototype_review.md#movement-through-a-pause) can renew a live formation leg while the leader pauses. In a controlled panel, four of six advanced together in 12.9% of samples on master and 23.4% on the prototype. Both retained all 12 edited leader plans. Brief interruptions increased. Check visual continuity, urban stragglers, effective fire and the mixed RED restart before choosing renewal frequency.
+**Built, awaiting the maintainer's playtest.** Long strides is on `origin/claude/combat_strides`, gameplay `e687c6a`, on the combined build `f65a95a`. Read `docs/plans/long_strides.md` on that branch. The [coordinator's review](workpad/long_strides.md) has the kit, the checks and how it fits the other candidates.
+
+In COMBAT Arma plans one short trip to the next cover and then waits. A soldier who has stopped on an AI-led squad's MOVE route now reads AWARE for about a quarter of a second while Arma plans his next stretch. He gets no order, so a moved waypoint has nothing to undo. The leader does it once he has stood for 20 s.
+
+| Quiet travel in COMBAT, twelve Altis street routes | v1.25 | Combined build | Long strides |
+| --- | ---: | ---: | ---: |
+| Four or more of six moving, % of time | 23 | 6 | 45 |
+| Mean gain in 150 s, m | 114 | 55 | 117 |
+| Farthest from the leader, m | 105 | 43 | 51 |
+| Leaders on a moved waypoint, % | 0 | 100 | 100 |
+
+- **It cannot act during contact.** While Arma's own alarm is up a soldier reads COMBAT whatever he is ordered, so the borrowed AWARE changes nothing. Strides help a squad that was ordered into COMBAT and has no alarm, which is where bCombat leaves most squads after a fight. Contact played the same in the study. The [stalled assault](workpad/positioning_playtest.md#the-next-concrete-experiment) remains a separate decision.
+- **Known costs.** About one passage through a house wall per squad in 200 s, against one per three squads. Men finish their path after a waypoint is deleted. Automated runs only, on a 30 fps server.
+- **It replaces the earlier candidate while on.** The [formation refresh](workpad/prototype_review.md#movement-through-a-pause) at `79c812f` renewed a follower's leg with an order. It raised four of six advancing from 12.9% to 23.4% of samples on open ground. In streets the combined build reached 5.7% against 5.2% on master. Remove it if strides are accepted.
+- **For the maintainer after playing.** Accept or not, and a leader pause of 20 or 12 s.
+- **Open.** Whether bCombat should give its own COMBAT order back once the alarm has lapsed. In screening runs squads walking in AWARE gained 344 m in 150 s. The cost in caution is unmeasured.
+
+Do not merge it or combine it with another prototype before the playtest. The [old helper](plans/perceived_evidence/follow.md#master-needs-the-personal-move-to-create-this-pattern) reached the same pace by personal moves and lost later waypoint edits.
 
 ### Larger fights
 
