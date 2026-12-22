@@ -2,7 +2,7 @@
 
 **Active roadmap · 22 December 2026 · [v1.28](../changelog.txt) released · [Current master](plans/attack_tactical_authority_synthesis.md#integration-on-master) unreleased**
 
-**[Next playtest](#what-to-do-next)** · Get several soldiers moving together again when the way is open. Let a rifleman who has recovered behind a blind fence find a better place to fight. Two fixed builds await the maintainer: [long strides](workpad/long_strides.md) for travel in COMBAT and the [voluntary positioning candidate](workpad/positioning_playtest.md) for the better place. Play them separately.
+**[Next playtest](#what-to-do-next)** · Get several soldiers moving together again when the way is open. Let a rifleman who has recovered behind a blind fence find a better place to fight. One build carries both for the maintainer, `origin/claude/positioning_strides_playtest` at `0f287bd`: [long strides](workpad/long_strides.md) for travel in COMBAT and the [voluntary positioning candidate](workpad/positioning_playtest.md) for the better place.
 
 **Product direction.** Soldiers should routinely consider how to use cover throughout a fight, even between incoming rounds. Slower progress is welcome when it buys protection, recovery and sustained participation. Preserve prompt reactions and the ability to resume the right order. Allow [more freedom from formation](#formation-and-orders) in AI-led groups without an active waypoint or competing orders.
 
@@ -128,7 +128,7 @@ In COMBAT Arma plans one short trip to the next cover and then waits. A soldier 
 - **For the maintainer after playing.** Accept or not, and a leader pause of 20 or 12 s.
 - **Open.** Whether bCombat should give its own COMBAT order back once the alarm has lapsed. In screening runs squads walking in AWARE gained 344 m in 150 s. The cost in caution is unmeasured.
 
-Do not merge it or combine it with another prototype before the playtest. The [old helper](plans/perceived_evidence/follow.md#master-needs-the-personal-move-to-create-this-pattern) reached the same pace by personal moves and lost later waypoint edits.
+Do not merge it into master before the playtest. The [old helper](plans/perceived_evidence/follow.md#master-needs-the-personal-move-to-create-this-pattern) reached the same pace by personal moves and lost later waypoint edits.
 
 ### Larger fights
 

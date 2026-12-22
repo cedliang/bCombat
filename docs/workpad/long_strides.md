@@ -2,7 +2,7 @@
 
 22 December 2026 · [Coordinator desk](README.md) · [Movement fluidity](../decision_roadmap.md#movement-fluidity)
 
-**Built. Wait for the maintainer's playtest before merging it or combining it with another prototype.** The town movement thread delivered it and has finished. Its claude.ai project is being retired, so the branch and this note are the handoff. The maintainer's first reaction to the results was positive. Nobody has played it.
+**Built. Wait for the maintainer's playtest before merging anything into master.** The town movement thread delivered it and has finished. Its claude.ai project is being retired, so the branch and this note are the handoff. The maintainer's first reaction to the results was positive. Nobody has played it.
 
 | | |
 | --- | --- |
@@ -65,7 +65,7 @@ That is 3 of 96 on the base and 1 of 96 with strides. Every one was `no room to 
 
 **The two never compete for a soldier.** Strides need a MOVE waypoint, a MOVE command and no alarm. A free voluntary trip on `a08a80d` needs no waypoint, an empty command and a fresh personal sighting. A transfer between holds runs under a bCombat claim, which strides refuse.
 
-**Decide each on its own playtest.** Trial merges, nothing written:
+**Combined for play on 22 December at the maintainer's request.** `origin/claude/positioning_strides_playtest` at `0f287bd` merges `dab6cb5` into `9c64f6f`. The candidate's combat block is unchanged. The stride request is its last statement and the formation refresh yields while strides are on. `readme.md` keeps both notes. HEMTT, self-test and the full HC suite passed, 89 of 89 with no script errors. The joint checks below are still owed. The kit is `tmp/bCombat-positioning-strides-0f287bd.zip` in the main checkout on dev2. Trial merges made beforehand:
 
 | Onto | Conflicts |
 | --- | --- |
