@@ -1,6 +1,6 @@
 # Fighting from successive positions
 
-[Moving between positions](../decision_roadmap.md#moving-between-positions) · Awaiting human playtest · 22 December 2026 · Base `0aa4540` · `codex/successive_cover` · Playable code `dff3e70`
+[Moving between positions](../decision_roadmap.md#moving-between-positions) · Merged in `8b239cc` inside [voluntary positioning](voluntary_positioning_synthesis.md#integration-on-master), unreleased · 22 December 2026 · Base `0aa4540` · `codex/successive_cover` · Playable code `dff3e70`
 
 ## Decision and scope
 

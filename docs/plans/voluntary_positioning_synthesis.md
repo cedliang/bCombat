@@ -1,4 +1,6 @@
-# Unified voluntary positioning playtest
+# Unified voluntary positioning
+
+[Moving between positions](../decision_roadmap.md#moving-between-positions) · [Merged, unreleased](#integration-on-master), 22 December 2026 · `codex/voluntary_positioning_synthesis` at `9c64f6f`, gameplay `a08a80d`
 
 ## Design before integration
 
@@ -80,3 +82,13 @@ HEMTT check, build and harness self-test passed. The initial synthesis passed tw
 The first failure was a personal sighting by the screened squadmate in `test_perception`. The second was the absent native engagement prerequisite in `test_attack_codex`, which disables initiative, Halt and direct hops. Both failures have [earlier examples](movement_fluidity.md). Both tests passed 3/3 separately on each build, including parent controls from a clean archive. Neither full run passed outright. Attribution remains open.
 
 The two interactive replays, raw tallies, analyzer reports, challenge snapshot, handoff bundles and test logs are local artifacts under `tmp/synthesis/` in the playtest worktree, with the separate teamfight run in the detached field checkout. All 132 Claude and 433 Kestrel evidence files and all 56 Gemini payload files matched their lists. The Gemini ZIP itself matched the supplied SHA-256. Its checksum list also tries to hash itself and that one entry differs.
+
+## Integration on master
+
+**22 December 2026 · merged, unreleased.** The maintainer played this build in Zeus, then asked for it combined with [long strides](long_strides.md#integration-on-master). The combined build at `0f287bd` played well and both changes were accepted. Merge `8b239cc` brought it into master with the [movement](movement_fluidity.md) and [successive cover](successive_cover.md) experiments and [Kestrel's comparison](voluntary_positioning_kestrel.md) that this build already contained. v1.28 remains the last release.
+
+**What the Zeus sessions could show.** A squad given a Zeus Move has an active waypoint and a MOVE command, so its soldiers were never offered a free trip. They could still move between holds. A squad left alone was eligible once halted with a fresh personal sighting. No build offers a bound forward under a live route. This is read from the gates and not confirmed inside Zeus.
+
+**Checks.** The full suite with a Headless Client passed on the combined build, 89 of 89 with no script errors and locality passing. The two tests that each failed once on this branch alone passed there. The mixed short-fence result, exposure at a bare wall end and the lost ground after a mid-trip edit recorded above are unchanged by the merge and remain open.
+
+**Still open.** In ten 24v24 assaults this build spent more time in prolonged stops than v1.25, mostly soldiers standing on a live route without a task. Neither accepted change addresses that. See the [coordinator's recount](../workpad/positioning_playtest.md#recount-by-how-far-the-fight-had-got).

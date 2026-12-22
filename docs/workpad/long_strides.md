@@ -2,14 +2,14 @@
 
 22 December 2026 · [Coordinator desk](README.md) · [Movement fluidity](../decision_roadmap.md#movement-fluidity)
 
-**Built. Wait for the maintainer's playtest before merging anything into master.** The town movement thread delivered it and has finished. Its claude.ai project is being retired, so the branch and this note are the handoff. The maintainer's first reaction to the results was positive. Nobody has played it.
+**Accepted and merged in `8b239cc` on 22 December, together with voluntary positioning. Unreleased.** The maintainer played the combined build and found that it plays well. The [plan](../plans/long_strides.md#integration-on-master) has the integration record. This note keeps the coordinator's review from before the merge, the costs to watch and the decisions still waiting. The town movement thread delivered the work and has finished. Its claude.ai project is being retired.
 
 | | |
 | --- | --- |
 | Branch | `origin/claude/combat_strides` at `dab6cb5`. Gameplay is `e687c6a`. The two later commits change documentation only. |
 | Base | `f65a95a`, the combined playtest build. It is not in master. |
 | Kit | `bCombat-long-strides-e687c6a.zip`, unsigned, in the project library. PBO SHA-256 `4f00c7a472e602af6d27b08590586d1197dfdc4ac8b3b96be813186b7b2a4c32`. A fresh build of `e687c6a` on dev2 has the same hash. |
-| Read on the branch | `docs/plans/long_strides.md`, then `docs/research/combat_strides.md` and `docs/research/town_fluidity.md` |
+| Read | [Plan](../plans/long_strides.md), then the [study](../research/combat_strides.md) and the [v1.25 comparison](../research/town_fluidity.md) |
 
 ```sh
 git fetch --no-tags --no-prune origin claude/combat_strides:refs/remotes/origin/claude/combat_strides
@@ -77,14 +77,14 @@ That is 3 of 96 on the base and 1 of 96 with strides. Every one was `no room to 
 
 - **Both accepted.** Port strides onto the candidate. It is the smaller diff. The candidate folded halt, contact and initiative into `bcombat_fnc_try_combat_actions` and calls the old restart only without a known enemy. Keep that block. Add the stride call as the last statement of the COMBAT block under `!_releasedNow`, and `!bcombat_allow_long_strides` on the formation refresh line. Correct the settings count in `test_settings_init`.
 - **Strides alone.** Apply `f65a95a..e687c6a` to master and resolve the formation refresh test.
-- **Joint checks before any combined build is called a candidate.** The first maintenance pass after a hold releases under a live waypoint, where the soldier should stride and not wait. A waypoint edit during a stride. The full HC suite. One same-build pair of the 24v24 route-edit scenes.
+- **Joint checks still owed on master.** The first maintenance pass after a hold releases under a live waypoint, where the soldier should stride and not wait. A waypoint edit during a stride. The full HC suite. One same-build pair of the 24v24 route-edit scenes.
 - **`tools/run_tests.py`** is also changed by the teamfight harness (`bcfa7f0`) and by the unpublished `claude/movement_execution`. Integrate one at a time.
 
 ## Decisions waiting
 
-1. **The maintainer, after playing.** Accept or not, and the default leader pause. 20 s matches v1.25's pace with half its spread. 12 s is faster and spreads squads to about 90 m.
+1. **The default leader pause.** Accepted with 20 s as played. The maintainer has not yet said whether 12 s was tried. 20 s matches v1.25's pace with half its spread. 12 s is faster and spreads squads to about 90 m.
 2. **Should bCombat give its COMBAT order back once the alarm has lapsed?** Coordinator's recommendation, not yet discussed: prototype it on the same base after the strides verdict. In the study, squads out of COMBAT within 110 s rose from 31% to 72% when a test mission stopped the order, and squads walking in AWARE gained 344 m in 150 s against 117 m on strides. The cost in caution is unmeasured. Strides would still serve COMBAT ordered by a mission.
-3. **If accepted,** remove the formation refresh, which strides replace.
+3. **The formation refresh.** Strides replace it while on. Decide whether to keep it for the setting off.
 
 ## What to watch in play
 

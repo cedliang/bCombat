@@ -1,6 +1,6 @@
 # Long strides in combat
 
-[Movement fluidity](../decision_roadmap.md#movement-fluidity) · Awaiting playtest, 22 December 2026 · Base `f65a95a` · Work `claude/combat_strides`, gameplay `2e68e9e`, `6a40580`, `99febf8` and `e687c6a`
+[Movement fluidity](../decision_roadmap.md#movement-fluidity) · [Merged, unreleased](#integration-on-master), 22 December 2026 · Base `f65a95a` · Work `claude/combat_strides`, gameplay `2e68e9e`, `6a40580`, `99febf8` and `e687c6a`
 
 ## Decision and scope
 
@@ -65,9 +65,23 @@ Unchanged: cover, contact and fire decisions, player-led squads, lone soldiers, 
 
 Two other tests were compared with the untouched build after single failures. `test_cover_launch_waypoints` fails on both when it starts under heavy load. `test_c3_hop_guards` G8 failed in 7 of 81 runs here and 1 of 80 there. Its soldier is alone and in AWARE, where strides stop at their first checks, and [an earlier record](peek_ownership.md) has the same failure. It stays an open item.
 
+## Integration on master
+
+**22 December 2026 · merged, unreleased.** The maintainer asked for one build with long strides and [voluntary positioning](voluntary_positioning_synthesis.md#integration-on-master), played it, reported that it plays well and accepted both changes. `claude/positioning_strides_playtest` at `0f287bd` merged `dab6cb5` into `9c64f6f`. Merge `8b239cc` brought it into master. v1.28 remains the last release.
+
+**What changed in the merge.** The positioning build had folded halt, contact and initiative into `bcombat_fnc_try_combat_actions`. Its combat block is unchanged. The stride request is the last statement of that block, after the restart for a soldier without a command. The formation refresh yields while the setting is on.
+
+**The two do not compete for a soldier.** Strides need a MOVE waypoint, a MOVE command and no alarm. A free voluntary trip needs no active waypoint, an empty command and a fresh personal sighting. A transfer between holds runs under a bCombat claim, which strides refuse.
+
+**Checks.** On `0f287bd`: HEMTT check and build, harness self-test and the full suite with a Headless Client passed, 89 of 89 with no script errors and locality passing. `addons/` and `tools/` on master match that revision exactly, and a build of master gives the same PBO, SHA-256 `86d4d99bed716a895b114b40c67c1c7680818d4aa295fb7dc7769cc352327429`. The coordinator's [review](../workpad/long_strides.md) repeated the hop guard case that had failed more often on this branch. On dev2 it failed 3 of 96 times on the base and 1 of 96 with strides, so it is a timing-sensitive test.
+
+**Not checked.** No automated scene exercises both changes on one soldier in sequence, such as a release from a hold under a live waypoint followed by a stride. The human playtest is the only evidence for the combination.
+
 ## Remaining work
 
-- [ ] Playtest: a dense town, a long road, a waypoint moved and one deleted on the way, and contact in the open. Compare with the setting off.
-- [ ] Decide on the default pause.
+- [x] Playtest. The maintainer played it combined with voluntary positioning and accepted it. See [integration](#integration-on-master).
+- [ ] Confirm the default pause. 20 s merged as played. The maintainer has not yet said whether 12 s was tried.
+- [ ] Watch in ordinary play: a waypoint deleted on the way, men through house walls, squads stretched past 100 m and any flicker of stance as a soldier starts.
+- [ ] Measure how long Arma's alarm lasts while a living enemy stays out of sight. It sets how soon after a fight strides begin.
 - [ ] Dedicated server with a real headless client handover during a march. The locality tests cover the hand-back, not a long mission.
-- [ ] If accepted, remove the formation refresh, which strides replace.
+- [ ] Decide whether to remove the formation refresh, which strides replace while on. It is still the behaviour with the setting off.

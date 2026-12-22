@@ -2,7 +2,7 @@
 
 22 December 2026 · [Coordinator desk](README.md) · [Product direction and design decisions](coordinator_handoff.md)
 
-**Wait for the maintainer's verdict on the fixed build before deciding integration.** At handoff the maintainer was playing `codex/voluntary_positioning_synthesis`. The earlier combined build produced some bounding, still felt static and showed little obvious chase. Those observations prompted the synthesis. They are not a verdict on it. No outstanding agent assignment or requested merge. No new release authorised.
+**Accepted and merged in `8b239cc` on 22 December, together with [long strides](long_strides.md). Unreleased.** The maintainer played `codex/voluntary_positioning_synthesis` in Zeus, then the combined `claude/positioning_strides_playtest` at `0f287bd`, which played well. The [integration record](../plans/voluntary_positioning_synthesis.md#integration-on-master) has the checks. What follows is the branch map and evidence from before the merge. The stalled assault it describes is still the next decision. No release authorised.
 
 ## Build map
 
@@ -17,7 +17,8 @@ The release is v1.28 (`e70e63d`). The [accepted ATTACK synthesis](../plans/attac
 | `codex/voluntary_positioning_gemini_p1` | `a67bf7b` | Local review ref and bundle. Adapted observation and wall samples. Heavy search and chained hops left out. |
 | `codex/voluntary_positioning_synthesis` | `9c64f6f`, gameplay `a08a80d` | Pushed playtest only. Read `docs/plans/voluntary_positioning_synthesis.md` **on this branch**. |
 | `codex/teamfight_benchmarks` | `bcfa7f0` | Delivered separately, local review ref and bundle. Used as frozen harness. No origin head at handoff. Review and decide integration separately. |
-| `claude/combat_strides` | `dab6cb5`, gameplay `e687c6a` | Pushed. [Long strides](long_strides.md) on `f65a95a`. Awaiting its own playtest. Not part of the candidate. |
+| `claude/combat_strides` | `dab6cb5`, gameplay `e687c6a` | Pushed. [Long strides](long_strides.md) on `f65a95a`. |
+| `claude/positioning_strides_playtest` | `0f287bd` | The candidate with long strides merged in. Played, accepted and merged into master as `8b239cc`. |
 
 The candidate already contains the standalone branches, their combination and Kestrel. Do not queue those merges again. The archived alternatives and [older experiments](prototypes.md) are controls. If authorised to integrate the synthesis, review the full inherited diff, including test registration, commands and permissions. Its older copies of `docs/workpad/README.md` and `prototype_review.md` conflict with this checkpoint. Keep the latest workpad and reconcile the evaluation record. The ATTACK, expiry, pause and earlier fighting-from-cover components are already accounted for.
 
