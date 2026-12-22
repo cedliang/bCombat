@@ -176,7 +176,7 @@ bcombat_fnc_try_combat_actions = {
 	};
 	if (_action == "" && { !_holdingCover }) then {
 		[_unit] call bcombat_fnc_fast_move;
-		if (!_releasedNow) then { [_unit] call bcombat_fnc_try_refresh_formation; };
+		if (!_releasedNow && { !bcombat_allow_long_strides }) then { [_unit] call bcombat_fnc_try_refresh_formation; };
 	};
 };
 
@@ -284,6 +284,8 @@ bcombat_fnc_maintenance_tick = {
 				if (_unit == leader _unit) then { _unit call bcombat_fnc_cover_blacklist_purge; };
 				[_unit, _enemy, _holdingCover, _releasedNow] call bcombat_fnc_try_combat_actions;
 				if (!_releasedNow && { !_holdingCover } && { isNull _enemy }) then { [_unit] call bcombat_fnc_unstuck_unit; };
+				// Last, because everything above needs him to read COMBAT. Whatever they started keeps him from planning.
+				if (!_releasedNow) then { [_unit] call bcombat_fnc_stride_try; };
 			};
 		};
 	} forEach (allUnits select { local _x });

@@ -1,5 +1,8 @@
 // Exercise the command boundary on a real advancing formation. Change one
 // condition at a time without allowing an engine frame between checks.
+// Renewal is what a squad falls back to when long strides are off.
+private _strides = bcombat_allow_long_strides;
+bcombat_allow_long_strides = false;
 private _base = [2300, 5100, 0];
 private _g = createGroup [west, true];
 private _team = [];
@@ -130,7 +133,7 @@ private _resumed = [{
 	!isNull _mover
 }, 30, 0.05] call BCT_waitUntil;
 [_resumed, "new route admitted followers again"] call BCT_assertTrue;
-if (!_resumed) exitWith { [_team] call BCT_cleanup };
+if (!_resumed) exitWith { [_team] call BCT_cleanup; bcombat_allow_long_strides = _strides };
 sleep 5;
 [((expectedDestination _mover) select 0) distance2D _personal < 3, "personal destination survives maintenance"] call BCT_assertTrue;
 [currentCommand _stopped, "STOP", "stopped member remains stopped"] call BCT_assertEqual;
@@ -154,3 +157,4 @@ deleteVehicle _screen;
 	"same assignment with a clear lane stays engaged"] call BCT_assertTrue;
 [_pair] call BCT_cleanup;
 call BCT_endEvidence;
+bcombat_allow_long_strides = _strides;
