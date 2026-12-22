@@ -6,8 +6,9 @@
 //
 // A hop is one straight leg, or two around a corner (a wall's end, a building's corner) when the straight line is
 // blocked and a corner point clears both legs and the cut between them. The cover move (task_move_to_cover) uses hops
-// three ways: the whole move when it is short and clear, a first leg out of the fire zone before a long doMove (the
-// launch), and the last leg of a doMove that is held or under fire (the snap).
+// four ways: the whole move when it is short and clear, a first leg out of the fire zone before a long doMove (the
+// launch), the last leg of a doMove that is held or under fire (the snap), and the rest of a doMove that is held
+// farther out or behind a corner, along a route from lib/route.sqf.
 //
 // Use: bcombat_fnc_hop_probe (a dry run, no side effects) -> bcombat_fnc_hop_start -> poll the record's "result"
 // ("" while running) -> on anything but "arrived", the caller decides what the engine does next. A caller may pass
@@ -38,6 +39,8 @@ bcombat_hop_start_time = 3.5;
 bcombat_hop_stall_time = 1.2;
 // Orders, eligibility, the path ahead and stalls are checked at this interval; arrival and steering every frame.
 bcombat_hop_check_interval = 0.08;
+// A hop along a route picks the point it runs to at this interval.
+bcombat_hop_aim_interval = 0.1;
 // How long hop_end keeps MOVE/PATH off while braking over an unreplaced MOVE path so Arma's path-follower never
 // snaps the soldier back onto the stale spline (VR probe, December 2026: 1.8-4.4 m teleport without settle).
 bcombat_hop_brake_min = 0.35;
@@ -97,7 +100,7 @@ bcombat_fnc_hop_man_in_lane = {
 	private _mid = [((_fromASL select 0) + (_toASL select 0)) / 2, ((_fromASL select 1) + (_toASL select 1)) / 2];
 	private _men = _mid nearEntities [["CAManBase"], _len / 2 + _halfWidth * 2];
 	(_men findIf {
-		if (_x == _unit || { !alive _x }) then { false } else {
+		if (_x == _unit || { !alive _x } || { !isNil { _x getVariable "bcombat_route_agent" } }) then { false } else {
 			private _rel = (getPosASL _x) vectorDiff _fromASL;
 			private _along = (_rel select 0) * (_fwd select 0) + (_rel select 1) * (_fwd select 1);
 			private _lat = (_rel select 0) * (_fwd select 1) - (_rel select 1) * (_fwd select 0);
@@ -296,7 +299,7 @@ bcombat_fnc_hop_path_clear = {
 	if (_groundWhy != "") exitWith { _groundWhy };
 
 	// The stop slides on a little, and an animation passes through a man standing there.
-	if (_final && { ((nearestObjects [ASLToAGL _toASL, ["CAManBase"], 0.8]) findIf { _x != _unit && { alive _x } }) >= 0 }) exitWith { "destination occupied" };
+	if (_final && { ((nearestObjects [ASLToAGL _toASL, ["CAManBase"], 0.8]) findIf { _x != _unit && { alive _x } && { isNil { _x getVariable "bcombat_route_agent" } } }) >= 0 }) exitWith { "destination occupied" };
 	if ([_unit, _fromASL, _toASL] call bcombat_fnc_hop_man_in_lane) exitWith { "man in the way" };
 
 	if !([_unit, _fromASL, _toASL, _heights, _boxes, _hasBoxes] call bcombat_fnc_hop_capsule_clear) exitWith { "obstacle" };
@@ -399,8 +402,9 @@ bcombat_fnc_hop_corner = {
 // Dry run: may _unit hop to _destAGL now? Changes nothing. Returns a plan whose "why" is "" when the hop may start
 // and names the obstacle otherwise. _gait "" picks one from the mission's stance order. _maxDist caps the hop's length
 // (default bcombat_hop_max_dist); _corner false keeps it to one straight leg. A launch must face the following walk.
+// _request, an answered bcombat_fnc_route_request, has the hop follow that route, whatever its length and corners.
 bcombat_fnc_hop_probe = {
-	params [["_unit", objNull, [objNull]], ["_destAGL", [], [[]]], ["_gait", "", [""]], ["_maxDist", -1, [0]], ["_corner", true, [true]], ["_launch", false, [true]]];
+	params [["_unit", objNull, [objNull]], ["_destAGL", [], [[]]], ["_gait", "", [""]], ["_maxDist", -1, [0]], ["_corner", true, [true]], ["_launch", false, [true]], ["_request", createHashMap, [createHashMap]]];
 
 	if (_maxDist < 0) then { _maxDist = bcombat_hop_max_dist; };
 	private _plan = createHashMapFromArray [["why", ""]];
@@ -408,7 +412,13 @@ bcombat_fnc_hop_probe = {
 		if (isNull _unit || { _destAGL isEqualTo [] }) exitWith { "no position" };
 		([_unit] call bcombat_fnc_hop_eligibility) params ["_reason", ["_missionStance", ""], ["_weapon", ""]];
 		if (_reason != "") exitWith { _reason };
-		if (_gait == "") then { _gait = ["crouch", "upright"] select (_missionStance == "UP"); };
+		private _points = +(_request getOrDefault ["points", []]);
+		private _follow = _points isNotEqualTo [];
+		if (_gait == "") then {
+			// Getting up costs a crouched man more than he gains on a short way.
+			private _long = _follow && { _missionStance == "AUTO" } && { stance _unit != "CROUCH" || { _unit distance2D _destAGL > bcombat_hop_max_dist } };
+			_gait = ["crouch", "upright"] select (_missionStance == "UP" || _long);
+		};
 		private _spec = bcombat_hop_gaits getOrDefault [_gait, []];
 		if (_spec isEqualTo []) exitWith { "no gait" };
 		_spec params ["_stance", "_anims", "_heights"];
@@ -437,14 +447,29 @@ bcombat_fnc_hop_probe = {
 		private _toASL = AGLToASL _destAGL;
 		private _straight = _fromASL distance2D _toASL;
 		if (_straight < bcombat_hop_min_dist) exitWith { "too short" };
-		if (_straight > _maxDist) exitWith { "too far" };
+		if (!_follow && { _straight > _maxDist }) exitWith { "too far" };
 		// Collect obstacle boxes once for straight check, corner fallback, and live lookahead during the run.
 		private _midAGL = ASLToAGL ((_fromASL vectorAdd _toASL) vectorMultiply 0.5);
-		private _boxes = [_unit, _midAGL, _straight / 2 + ([8, 12] select _corner)] call bcombat_fnc_hop_boxes_collect;
+		private _boxes = if (_follow) then { _request get "boxes" } else { [_unit, _midAGL, _straight / 2 + ([8, 12] select _corner)] call bcombat_fnc_hop_boxes_collect };
 		private _path = [_toASL];
-		private _geo = [_unit, _toASL, _heights, _fromASL, true, _boxes, true] call bcombat_fnc_hop_path_clear;
+		private _geo = if (_follow) then {
+			private _moved = _fromASL distance2D (_points select 0);
+			_points set [0, _fromASL];
+			_path = _points select [1, count _points - 1];
+			if (_moved > 0.3 && { !([_unit, _fromASL, _path select 0, _boxes] call bcombat_fnc_route_lane_clear) }) exitWith { "off the route" };
+			if (((nearestObjects [_destAGL, ["CAManBase"], 0.8]) findIf { _x != _unit && { alive _x } && { isNil { _x getVariable "bcombat_route_agent" } } }) >= 0) exitWith { "destination occupied" };
+			// The first strides, as the checks of the running hop will see them.
+			private _start = createHashMapFromArray [["route", _points], ["leg", 0], ["boxes", _boxes]];
+			[_unit, _start] call bcombat_fnc_route_aim;
+			private _aim = _start get "aim";
+			private _near = _fromASL vectorAdd ((_fromASL vectorFromTo _aim) vectorMultiply ((_fromASL distance2D _aim) min (_slide + 1)));
+			if ([_unit, _fromASL, _near] call bcombat_fnc_hop_man_in_lane) exitWith { "man in the way" };
+			["obstacle", ""] select ([_unit, _fromASL, _near, 0.25, _boxes, true] call bcombat_fnc_hop_boxes_clear)
+		} else {
+			[_unit, _toASL, _heights, _fromASL, true, _boxes, true] call bcombat_fnc_hop_path_clear
+		};
 		// A wall's end or a corner across the line: round it on two legs if a corner point clears.
-		if (_corner && { _geo in ["obstacle", "low obstacle"] }) then {
+		if (!_follow && { _corner } && { _geo in ["obstacle", "low obstacle"] }) then {
 			private _p = [_unit, _toASL, _heights, _maxDist, _boxes, true] call bcombat_fnc_hop_corner;
 			if (_p isNotEqualTo []) then {
 				_path = [_p, _toASL];
@@ -457,7 +482,7 @@ bcombat_fnc_hop_probe = {
 		private _moveOff = 0;
 		private _switchDist = bcombat_hop_corner_switch;
 		// Interpolate from a diagonal into a forward run through the bend.
-		if (count _path > 1) then {
+		if (_follow) then { _legMoves = _path apply { _df }; } else { if (count _path > 1) then {
 			private _cp = _path select 0;
 			private _signedTurn = (((_cp getDir _toASL) - (_fromASL getDir _cp) + 540) mod 360) - 180;
 			private _diag = _diagonals param [parseNumber (_signedTurn < 0), []];
@@ -487,7 +512,7 @@ bcombat_fnc_hop_probe = {
 					};
 				} forEach _runs;
 			};
-		};
+		}; };
 
 		if !([_unit, _path select 0, _moveOff] call bcombat_fnc_hop_can_join) exitWith { "no room to blend" };
 		private _total = 0;
@@ -501,6 +526,8 @@ bcombat_fnc_hop_probe = {
 		_plan set ["maxDist", _maxDist];
 		_plan set ["corner", _corner];
 		_plan set ["launch", _launch];
+		_plan set ["request", _request];
+		if (_follow) then { _plan set ["route", _points]; };
 		_plan set ["dest", _toASL];
 		_plan set ["from", _fromASL];
 		_plan set ["at", time];
@@ -663,7 +690,7 @@ bcombat_fnc_hop_start = {
 	) then {
 		// If even the refreshed first leg aged across the scheduler handoff, let the task try native travel.
 		if (!canSuspend && { _onStart isNotEqualTo [] }) exitWith { _plan = createHashMapFromArray [["why", "stale plan"]]; };
-		_plan = [_unit, ASLToAGL (_plan get "dest"), _plan get "gait", _plan get "maxDist", _plan get "corner", _plan get "launch"] call bcombat_fnc_hop_probe;
+		_plan = [_unit, ASLToAGL (_plan get "dest"), _plan get "gait", _plan get "maxDist", _plan get "corner", _plan get "launch", _plan get "request"] call bcombat_fnc_hop_probe;
 	};
 	private _why = _plan getOrDefault ["why", "no plan"];
 	if (_why != "") exitWith { createHashMapFromArray [["result", _why]] };
@@ -737,6 +764,10 @@ bcombat_fnc_hop_start = {
 		["eh", -1],
 		["pfh", -1]
 	];
+	if ("route" in _plan) then {
+		{ _hop set _x; } forEach [["route", _plan get "route"], ["left", _dist], ["progDist", _dist], ["minDist", _dist], ["aimAt", _now + bcombat_hop_aim_interval]];
+		[_unit, _hop] call bcombat_fnc_route_aim;
+	};
 	_unit setVariable ["bcombat_hop", _hop];
 	// Chain the run cycle only when the run animation itself completes (not intermediate idle/stance transitions,
 	// which would otherwise stack redundant playMove entries in the queue). Never chain a brand-new stride right at
@@ -761,7 +792,11 @@ bcombat_fnc_hop_start = {
 	}]];
 	// Give the first stride in the frame that disables MOVE. A frame without an animation request
 	// can insert a standing stop and a crouch transition into an otherwise continuous sprint.
-	[_unit, _hop, _path select 0, _leg0Dist, count _path == 1, _now] call bcombat_fnc_hop_steer;
+	if ("route" in _hop) then {
+		[_unit, _hop, _hop get "aim", (_unit distance2D (_hop get "aim")) max 1.5, false, _now] call bcombat_fnc_hop_steer;
+	} else {
+		[_unit, _hop, _path select 0, _leg0Dist, count _path == 1, _now] call bcombat_fnc_hop_steer;
+	};
 	// Per frame and unscheduled: arrival and steering must not wait on a busy script scheduler, where the
 	// prototype's 0.04 s loop overran the spot and lagged its look-ahead.
 	_hop set ["pfh", [bcombat_fnc_hop_tick, 0, _hop] call CBA_fnc_addPerFrameHandler];
@@ -796,12 +831,19 @@ bcombat_fnc_hop_tick = {
 		};
 	};
 
+	// Along a route the point to run to moves on ahead of him, and the legs with it.
+	private _follow = "route" in _hop;
+	if (_follow && { _now >= (_hop get "aimAt") }) then {
+		_hop set ["aimAt", _now + bcombat_hop_aim_interval];
+		[_unit, _hop] call bcombat_fnc_route_aim;
+	};
 	private _path = _hop get "path";
 	private _leg = _hop get "leg";
 	private _dest = _path select _leg;
 	private _dist = _unit distance2D _dest;
+	if (_follow && { _leg < (count _path) - 1 }) then { _dist = _hop get "left"; };
 	// A corner point: switch onto the next leg before the vertex without braking, or once passed close by.
-	if (_leg < (count _path) - 1 && { _dist <= (_hop get "switchDist") || { _dist < 1.2 && { _dist > (_hop get "minDist") + 0.1 } } }) then {
+	if (!_follow && { _leg < (count _path) - 1 && { _dist <= (_hop get "switchDist") || { _dist < 1.2 && { _dist > (_hop get "minDist") + 0.1 } } } }) then {
 		_leg = _leg + 1;
 		_hop set ["leg", _leg];
 		_dest = _path select _leg;
@@ -839,7 +881,13 @@ bcombat_fnc_hop_tick = {
 		_hop set ["moveOff", 0];
 		_blending = false;
 	};
-	if (!_blending) then {
+	if (_follow) then {
+		if (!_last || { _dist > 1.2 }) then {
+			private _aim = _hop get "aim";
+			[_unit, _hop, _aim, (_unit distance2D _aim) max 1.5, false, _now] call bcombat_fnc_hop_steer;
+		};
+	};
+	if (!_blending && { !_follow }) then {
 		[_unit, _hop, _dest, _dist, _last, _now] call bcombat_fnc_hop_steer;
 	};
 
@@ -888,7 +936,11 @@ bcombat_fnc_hop_check = {
 			_hop set ["progT", _now];
 		};
 	};
-	if (_runAt >= 0 && { _now - (_hop get "progT") >= bcombat_hop_stall_time }) exitWith { "stalled" };
+	// Getting up from prone, which a stride asked for on the way down waits for, is no stall.
+	private _stall = [bcombat_hop_stall_time, bcombat_hop_start_time] select (_state find "ppne" >= 0);
+	// A soldier the engine held can take a moment longer to get into his stride.
+	if ("route" in _hop && { (_hop get "progDist") >= (_hop get "dist") - 0.35 }) then { _stall = _stall max 2; };
+	if (_runAt >= 0 && { _now - (_hop get "progT") >= _stall }) exitWith { "stalled" };
 	if (_dist > (_hop get "minDist") + 1.0) exitWith { "overshoot" };
 
 	// The run queue ran dry (a missed AnimDone): re-issue from a settled stop (never a transition), or at most
@@ -910,6 +962,8 @@ bcombat_fnc_hop_check = {
 	// on the corner wall the instant leg 1 switches.
 	if (_animAt < 0) exitWith { "" };
 	private _look = ([_dist, _dist - 0.15] select _last) min ((_hop get "slide") + 1.0);
+	// Coming round a corner on a route he faces the wall for a moment: look only as far as he can still go that way.
+	if ("aim" in _hop && { abs ((((_unit getDir (_hop get "aim")) - getDir _unit + 540) mod 360) - 180) > 15 }) then { _look = _look min 0.9; };
 	if (_look <= 0.35) exitWith { "" };
 	private _from = getPosASL _unit;
 	private _dir = ((getDir _unit) + (_hop getOrDefault ["moveOff", 0]) + 360) mod 360;

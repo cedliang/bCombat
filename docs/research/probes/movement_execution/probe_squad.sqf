@@ -4,13 +4,42 @@
 // "arrive": the ambushers have never been seen and are put there from kilometres away. Otherwise they stand there as
 // captives, whom the squad may already know, and turn hostile.
 // whether the mission's waypoints were left alone, completed, and by whom. "close" puts the ambush at 45 m.
-private _begin = bcombat_fnc_steer_begin;
-MX_begin = _begin;
-bcombat_fnc_steer_begin = { if ((_this select 0) getVariable ["MX_steer", true]) then { _this call MX_begin } };
-// "now" steers from the start of every walk instead of once the engine has held the soldier.
-if ("now" in _case) then { bcombat_steer_first_wait = 0; bcombat_steer_wait = 0 };
+// The stock arm never gets a route, so it never hops along one.
+MX_request = bcombat_fnc_route_request;
+MX_onPath = bcombat_fnc_route_on_path;
+bcombat_fnc_route_on_path = {
+	private _for = (_this select 0) getVariable ["bcombat_route_for", []];
+	_this call MX_onPath;
+	if (_for isNotEqualTo [] && { count (_this select 1) > 1 }) then { diag_log text ("[PATH] " + toJSON [["took", time - ((_for select 1) get "at")], ["why", (_for select 1) get "why"], ["points", count ((_for select 1) get "points")], ["fps", round diag_fps]]) };
+};
+bcombat_fnc_route_request = { if ((_this select 0) getVariable ["MX_steer", true]) then { _this call MX_request } else { createHashMapFromArray [["points", []], ["why", "stock"]] } };
+// "now" hops along a route from the start of every walk instead of once the engine has held the soldier; "soon" after 1 s.
+if ("now" in _case) then { bcombat_route_first_wait = 0; bcombat_route_wait = 0 };
+if ("soon" in _case) then { bcombat_route_first_wait = 1; bcombat_route_wait = 0.6 };
 bcombat_allow_smoke_grenades = false;
 bcombat_owner_log_size = 200;
+MX_hopEnd = bcombat_fnc_hop_end;
+bcombat_fnc_hop_end = {
+	params ["_u", "_hop", "_result"];
+	if (!isNull _u && { "route" in _hop } && { _result != "arrived" } && { (_hop get "result") == "" } && { (_hop get "braking") == "" }) then {
+		private _from = getPosASL _u;
+		private _ahead = _from vectorAdd [1.5 * sin getDir _u, 1.5 * cos getDir _u, 0];
+		private _z = getTerrainHeightASL _from;
+		private _hits = [];
+		if (_result == "blocked") then {
+			if ([_u, _from, _ahead] call bcombat_fnc_hop_man_in_lane) then { _hits pushBack "man" };
+			if !([_u, _from, _ahead, 0.25, _hop get "boxes", true] call bcombat_fnc_hop_boxes_clear) then { _hits pushBack "box" };
+			if !([_u, _from, _ahead, 0.02, _hop get "boxes", true] call bcombat_fnc_hop_boxes_clear) then { _hits pushBack "box centre" };
+			{
+				private _side = [_x * cos getDir _u, -_x * sin getDir _u, 0];
+				{ if ([_from vectorAdd _side vectorAdd [0, 0, _x], _ahead vectorAdd _side vectorAdd [0, 0, _x], _u] call bcombat_fnc_hop_ray_blocked) then { _hits pushBack format ["ray %1 %2 %3", _side apply { _x toFixed 1 }, _x, typeOf ((lineIntersectsSurfaces [_from vectorAdd _side vectorAdd [0, 0, _x], _ahead vectorAdd _side vectorAdd [0, 0, _x], _u, objNull, true, 1, "GEOM", "NONE"]) param [0, [0, 0, objNull]] select 2)] } } forEach [0.35, 1];
+			} forEach [0, -0.25, 0.25];
+		};
+		diag_log text ("[ENDED] " + toJSON [["hits", _hits], ["turn", round (((((_u getDir (_hop get "aim")) - getDir _u + 540) mod 360) - 180))], ["aim", (_u distance2D (_hop get "aim")) toFixed 1], ["why", _result], ["after", round (100 * (time - (_hop get "start"))) / 100], ["ran", (_hop get "runAt") >= 0], ["left", round (_hop get "left")], ["leg", _hop get "leg"], ["legs", count (_hop get "path")],
+			["cmd", currentCommand _u], ["pre", _hop get "preCmd"], ["mode", (expectedDestination _u) select 1], ["moved", round (((expectedDestination _u) select 0) distance2D (_hop get "preDest"))], ["leader", _u == leader _u], ["anim", animationState _u]]);
+	};
+	_this call MX_hopEnd
+};
 private _far = [90, 45] select ("close" in _case);
 private _all = [];
 private _squads = [];
@@ -100,14 +129,14 @@ isNil {
 							private _log = (_x getVariable ["bcombat_owner_log", []]) select { (_x select 1) == "cover" };
 							private _sent = _log select { (_x select 2) == "moving" };
 							private _goal = [_x] call bcombat_fnc_cover_target;
-							private _steer = _x getVariable ["bcombat_steer", createHashMap];
+							private _way = _x getVariable ["bcombat_route", createHashMap];
 							diag_log text ("[HELD] " + toJSON [["arm", ["stock", "steer"] select (_s get "on")], ["man", _forEachIndex], ["leader", _x == leader _g],
 								["sinceOrder", round (10 * (time - (_sent param [count _sent - 1, [time]] select 0))) / 10], ["how", _sent param [count _sent - 1, ["", "", "", "", ""]] select 4],
 								["cmd", currentCommand _x], ["mode", (expectedDestination _x) select 1], ["planOff", round (((expectedDestination _x) select 0) distance2D _goal)],
 								["left", round (_x distance2D _goal)], ["sinceNew", round (time - (_g getVariable ["MX_newAt", -100]))], ["anim", animationState _x], ["state", getUnitState _x],
 								["stance", stance _x], ["posture", unitPos _x], ["wanted", _x getVariable ["bcombat_stance", ""]], ["speed", getForcedSpeed _x], ["hop", [_x] call bcombat_fnc_hop_active],
-								["path", _x checkAIFeature "PATH" && { _x checkAIFeature "MOVE" }], ["supp", (getSuppression _x) toFixed 1], ["on", _steer getOrDefault ["on", "none"]],
-								["route", count (_steer getOrDefault ["route", []])], ["fired", _x getVariable ["MX_shots", 0]]]);
+								["path", _x checkAIFeature "PATH" && { _x checkAIFeature "MOVE" }], ["supp", (getSuppression _x) toFixed 1], ["why", _way getOrDefault ["why", "none"]],
+								["route", count (_way getOrDefault ["points", []])], ["fired", _x getVariable ["MX_shots", 0]]]);
 						};
 						_stand set [_k, _for];
 					} else { _stand set [_k, 0] };
@@ -124,14 +153,35 @@ isNil {
 	private _g = _s get "g";
 	private _ends = [];
 	{ _ends append ((_x getVariable ["bcombat_owner_log", []]) select { (_x select 1) == "cover" && { (_x select 2) in ["holding", "arrived", "abandoned"] } }) } forEach _team;
+	// Every hop along a route and what followed it.
+	{
+		private _log = (_x getVariable ["bcombat_owner_log", []]) select { (_x select 1) == "cover" };
+		{
+			if ((_x param [5, ""]) find " route" >= 0) then {
+				diag_log text ("[ROUTE] " + toJSON [["sent", _x param [5, ""]], ["after", round (100 * ((_x select 0) - ((_log param [_forEachIndex - 1, _x]) select 0))) / 100],
+					["next", (_log param [_forEachIndex + 1, ["", "", "", "", "", ""]]) select [2, 4]], ["took", round (100 * (((_log param [_forEachIndex + 1, _x]) select 0) - (_x select 0))) / 100]]);
+			};
+		} forEach _log;
+	} forEach _team;
+	// A soldier refused over and over: what came before.
+	{
+		private _log = _x getVariable ["bcombat_owner_log", []];
+		private _i = _log findIf { (_x param [5, ""]) == "new order before launch" };
+		if (_i >= 0) then { diag_log text ("[REFUSED] " + toJSON [["arm", ["stock", "steer"] select (_s get "on")], ["leader", _x == leader _g], ["times", { (_x param [5, ""]) == "new order before launch" } count _log], ["log", (_log select [(_i - 10) max 0, 13]) apply { [(_x select 0) toFixed 1] + (_x select [1, 5]) }]]) };
+	} forEach _team;
 	// One line per walk: how long from the order to its end.
 	{
 		private _open = -1;
+		private _log = _x getVariable ["bcombat_owner_log", []];
 		{
 			_x params ["_at", "_what", "_phase", "", "_how", "_why"];
 			if (_what == "cover") then {
 				if (_phase == "requested") then { _open = _at };
 				if (_open >= 0 && { _phase in ["holding", "arrived", "abandoned"] }) then {
+					if (_why == "order replaced") then {
+						private _i = _log find _x;
+						diag_log text ("[REPLACED] " + toJSON [["arm", ["stock", "steer"] select (_s get "on")], ["before", (_log select [(_i - 5) max 0, 6]) apply { [round (10 * ((_x select 0) - _at)) / 10] + (_x select [1, 5]) }]]);
+					};
 					diag_log text ("[WALK] " + toJSON [["arm", ["stock", "steer"] select (_s get "on")], ["took", round (100 * (_at - _open)) / 100], ["end", _phase], ["why", _why]]);
 					_open = -1;
 				};
@@ -146,9 +196,11 @@ isNil {
 		["timedOut", { (_x param [5, ""]) == "timed out" } count _ends], ["walk", (_s get "walk") call _r], ["still", (_s get "still") call _r],
 		["long", _s get "long"], ["same", count waypoints _g == 3 && { (_s get "spots") findIf { private _p = _x; (waypoints _g) findIf { waypointPosition _x distance2D _p < 0.1 } < 0 } < 0 }],
 		["stops", { currentCommand _x == "STOP" } count _team], ["locked", { !(_x checkAIFeature "TARGET") || { getForcedSpeed _x >= 0 } } count _team],
-		["wps", str ((waypoints _g) apply { [waypointType _x, ((waypointPosition _x) vectorDiff ((_s get "spots") select 0)) apply { round _x }] })], ["leaderLeft", (leader _g distance2D ((_s get "spots") select 1)) call _r], ["steering", { [_x] call bcombat_fnc_steer_active } count _team]
+		["wps", str ((waypoints _g) apply { [waypointType _x, ((waypointPosition _x) vectorDiff ((_s get "spots") select 0)) apply { round _x }] })], ["leaderLeft", (leader _g distance2D ((_s get "spots") select 1)) call _r], ["steering", { [_x] call bcombat_fnc_hop_active } count _team]
 	] call MX_row;
 } forEach _squads;
 [_all] call BCT_cleanup;
-bcombat_fnc_steer_begin = MX_begin;
+bcombat_fnc_route_request = MX_request;
+bcombat_fnc_hop_end = MX_hopEnd;
+bcombat_fnc_route_on_path = MX_onPath;
 true

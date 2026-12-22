@@ -55,10 +55,10 @@ MX_observe = {
 		_rec set ["closest", (_rec get "closest") min _d];
 		if (_step > 0.001) then {
 			_rec set ["path", (_rec get "path") + _step];
-			private _sv = _u getVariable ["bcombat_steer", createHashMap];
+			private _sv = _u getVariable ["bcombat_hop", createHashMap];
 			private _rel = (_p vectorDiff (_rec get "start")) apply { _x toFixed 1 };
 			private _aim = _sv getOrDefault ["aim", []];
-			(_rec getOrDefault ["track", [], true]) pushBack [_now toFixed 1, _rel select 0, _rel select 1, if (_aim isEqualTo []) then { "" } else { (((_aim vectorDiff ASLToAGL (_rec get "start")) select [0, 2]) apply { _x toFixed 1 }) joinString "," }];
+			(_rec getOrDefault ["track", [], true]) pushBack [_now toFixed 1, _rel select 0, _rel select 1, if (_aim isEqualTo []) then { "" } else { (((_aim vectorDiff (_rec get "start")) select [0, 2]) apply { _x toFixed 1 }) joinString "," }];
 			// Rays pass through some walls (lib/hop.sqf), so test the footprints: a body centre inside one is contact.
 			if ((_rec get "walls") isNotEqualTo [] && { !([_u, _was, _p, 0, _rec get "walls", true] call bcombat_fnc_hop_boxes_clear) }) then {
 				_rec set ["pierce", (_rec get "pierce") + 1];
@@ -74,7 +74,7 @@ MX_observe = {
 		if (vectorMagnitude velocity _u < 0.5) then {
 			if ((_rec get "still") < 0) then {
 				_rec set ["still", _now];
-				private _sv = _u getVariable ["bcombat_steer", createHashMap];
+				private _sv = _u getVariable ["bcombat_hop", createHashMap];
 				private _aim = _sv getOrDefault ["aim", []];
 				_rec set ["stopAs", format ["%1,%2 dir%3 aim%4 at %5 m %6 %7", ((_p select 0) - ((_rec get "start") select 0)) toFixed 1, ((_p select 1) - ((_rec get "start") select 1)) toFixed 1,
 					round getDir _u, if (_aim isEqualTo []) then { -1 } else { round (_u getDir _aim) }, if (_aim isEqualTo []) then { -1 } else { (_u distance2D _aim) toFixed 1 }, _sv getOrDefault ["leg", -1], animationState _u]];
@@ -101,7 +101,7 @@ MX_result = {
 	params ["_rec", "_extra"];
 	private _u = _rec get "u";
 	{ diag_log text format ["[STOP] %1 %2 %3", _extra select 0 select 1, _forEachIndex, _x] } forEach (_rec getOrDefault ["stopLog", []]);
-	if ((_rec get "pierce") > 0) then {
+	if ((_rec get "pierce") > 0 || { !isNil "MX_trackAll" }) then {
 		diag_log text format ["[TRACK] contact %1 %2", _extra select 0, _rec get "hitAt"];
 		private _line = [];
 		{
