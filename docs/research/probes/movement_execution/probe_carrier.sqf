@@ -1,5 +1,5 @@
 // What can carry a soldier along a known route at any frame rate, with nothing in the engine working against it?
-// bCombat is left out (mode excluded). Each arm gets the same route (lib/steer.sqf) round a wall to a spot 25 m away.
+// bCombat is left out (mode excluded). Each arm gets the same route (lib/route.sqf) round a wall to a spot 25 m away.
 //   domove      doMove to the spot (the engine alone)
 //   direct      doMove, and setDestination "LEADER DIRECT" on every frame
 //   stopdirect  doStop, and setDestination "LEADER DIRECT" on every frame
@@ -7,9 +7,14 @@
 //   stoponce    doStop, and setDestination only when the point has moved 2 m
 //   stopmoveto  doStop, then one moveTo to the spot
 //   stopaim     doStop, and moveTo to the next point of the route as he nears each
-//   anim        a running animation, turned towards the route on every frame
+//   anim        a running animation, turned towards the route on every frame, with MOVE and PATH off
+//   animmove    the same with only MOVE off
+//   animpath    the same with only PATH off
+//   animfree    the same with both on
+// "locks" in the case name compares only the animation arms.
 // Scenes: "peace", or "contact" (a watched captive turns hostile in the frame of the order, with rounds passing).
 MX_arms = ["domove", "direct", "stopdirect", "stopslow", "stoponce", "stopmoveto", "stopaim", "anim"];
+if ("locks" in _case) then { MX_arms = ["anim", "animmove", "animpath", "animfree"] };
 private _all = [];
 private _recs = [];
 for "_i" from 0 to 23 do {
@@ -33,7 +38,7 @@ for "_i" from 0 to 23 do {
 		{ _s disableAI _x } forEach ["MOVE", "PATH", "TARGET", "AUTOTARGET", "FIREWEAPON"];
 		_all pushBack _s;
 	};
-	_recs pushBack createHashMapFromArray [["u", _u], ["s", _s], ["arm", MX_arms select ((_i + _rotation) mod 8)], ["start", getPosASL _u], ["goal", _start vectorAdd [25, 0, 0]],
+	_recs pushBack createHashMapFromArray [["u", _u], ["s", _s], ["arm", MX_arms select ((_i + _rotation) mod count MX_arms)], ["start", getPosASL _u], ["goal", _start vectorAdd [25, 0, 0]],
 		["first", -1], ["still", 0], ["took", -1], ["wall", 0], ["pos", _start vectorAdd [25, 0, 0]], ["route", []], ["leg", 0], ["aim", []], ["at", 0], ["sent", []]];
 };
 sleep 4;
@@ -48,14 +53,16 @@ isNil {
 		_u setUnitPosWeak "Up";
 		_u forceSpeed 20;
 		_x set ["boxes", [_u, (_from vectorAdd (AGLToASL _goal)) vectorMultiply 0.5, 22] call bcombat_fnc_hop_boxes_collect];
-		_u setVariable ["bcombat_steer", _x];
+		_x set ["from", _from];
+		_x set ["points", []];
 		private _agent = calculatePath ["man", "CARELESS", ASLToATL _from, _goal];
-		_agent setVariable ["bcombat_steer_for", [_u, _x]];
-		_agent addEventHandler ["PathCalculated", { _this call bcombat_fnc_steer_on_path; }];
+		_agent setVariable ["bcombat_route_for", [_u, _x]];
+		_agent addEventHandler ["PathCalculated", { _this call bcombat_fnc_route_on_path; }];
 		private _arm = _x get "arm";
 		if (_arm in ["domove", "direct"]) then { _u doMove _goal } else { doStop _u };
 		if (_arm == "stopmoveto") then { _u moveTo _goal };
-		if (_arm == "anim") then { _u disableAI "MOVE"; _u disableAI "PATH" };
+		if (_arm in ["anim", "animmove"]) then { _u disableAI "MOVE" };
+		if (_arm in ["anim", "animpath"]) then { _u disableAI "PATH" };
 		_x set ["t0", time];
 		_x set ["last", time];
 		_x set ["was", _from];
@@ -72,7 +79,7 @@ isNil {
 			_rec set ["was", _p];
 			if (_u distance2D (_rec get "goal") < 2.2) exitWith {
 				_rec set ["took", _t];
-				if (_arm == "anim") then { _u playMoveNow "AmovPercMstpSrasWrflDnon"; _u enableAI "MOVE"; _u enableAI "PATH" };
+				if ("anim" in _arm) then { _u playMoveNow "AmovPercMstpSrasWrflDnon"; _u enableAI "MOVE"; _u enableAI "PATH" };
 				doStop _u;
 			};
 			if ((_rec get "first") < 0) then {
@@ -80,10 +87,11 @@ isNil {
 			} else {
 				if (vectorMagnitude velocity _u < 0.5) then { _rec set ["still", (_rec get "still") + _dt] };
 			};
+			if ((_rec get "route") isEqualTo []) then { _rec set ["route", _rec get "points"] };
 			if (_arm in ["domove", "stopmoveto"] || { (_rec get "route") isEqualTo [] }) exitWith {};
 			private _new = time >= (_rec get "at");
-			if (_new) then { _rec set ["at", time + 0.1]; [_u, _rec] call bcombat_fnc_steer_aim };
-			private _aim = _rec get "aim";
+			if (_new) then { _rec set ["at", time + 0.1]; [_u, _rec] call bcombat_fnc_route_aim };
+			private _aim = ASLToAGL (_rec get "aim");
 			switch (_arm) do {
 				case "direct"; case "stopdirect": { _u setDestination [_aim, "LEADER DIRECT", false] };
 				case "stopslow": { if (_new) then { _u setDestination [_aim, "LEADER DIRECT", false] } };
@@ -93,9 +101,9 @@ isNil {
 					private _i = _rec getOrDefault ["node", 0];
 					if (_i == 0 || { _i < count _route - 1 && { _u distance2D (_route select _i) < 2.5 } }) then { _i = _i + 1; _rec set ["node", _i]; _u moveTo ASLToATL (_route select _i) };
 				};
-				case "anim": {
+				case "anim"; case "animmove"; case "animpath"; case "animfree": {
 					if (animationState _u != "amovpercmrunsraswrfldf") then { if (time > (_rec getOrDefault ["play", 0])) then { _rec set ["play", time + 1]; _u playMoveNow "AmovPercMrunSrasWrflDf" } };
-					private _off = (((_u getDir (_rec get "aim")) - getDir _u + 540) mod 360) - 180;
+					private _off = (((_u getDir _aim) - getDir _u + 540) mod 360) - 180;
 					private _step = 220 * _dt;
 					_u setDir (getDir _u + ((_off max -_step) min _step));
 				};

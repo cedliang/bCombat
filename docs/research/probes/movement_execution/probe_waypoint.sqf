@@ -1,13 +1,14 @@
-// The squad's active waypoint changes while its leader walks to cover, steered and not. The opponent is known all
-// along, so an unsteered leader walks as well and the two can be compared. In the case name:
+// The squad's active waypoint changes while its leader walks to cover, with hops along a route and without. The opponent is known all
+// along, so a stock leader walks as well and the two can be compared. In the case name:
 //   new      a MOVE waypoint the other way is added and made current
 //   shift    the active MOVE waypoint is dragged there
 //   hold     the active MOVE becomes HOLD at his start
 //   none     nothing changes; the active MOVE leads on past the cover
 // Rows: how long after the edit his plan leaves the cover spot, the cover walk ends, and he is on his way.
-private _begin = bcombat_fnc_steer_begin;
-MX_begin = _begin;
-bcombat_fnc_steer_begin = { if ((_this select 0) getVariable ["MX_steer", true]) then { _this call MX_begin } };
+MX_request = bcombat_fnc_route_request;
+bcombat_fnc_route_request = { if ((_this select 0) getVariable ["MX_steer", true]) then { _this call MX_request } else { createHashMapFromArray [["points", []], ["why", "stock"]] } };
+// "now" runs him along a route from the start; otherwise only once the engine has held him.
+if ("now" in _case) then { bcombat_route_first_wait = 0; bcombat_route_wait = 0 };
 bcombat_allowed_sides = [west];
 bcombat_allow_smoke_grenades = false;
 private _all = [];
@@ -49,7 +50,7 @@ isNil {
 			private _case = _rec get "case";
 			private _dx = (getPosATL _u select 0) - (_start select 0);
 			_rec set ["peak", (_rec get "peak") max _dx];
-			if ([_u] call bcombat_fnc_steer_active) then { _rec set ["steered", (_rec get "steered") + 1] };
+			if ([_u] call bcombat_fnc_hop_active) then { _rec set ["steered", (_rec get "steered") + 1] };
 			if ((_rec get "edit") < 0) exitWith {
 				if (_dx < 5) exitWith {};
 				_rec set ["edit", time];
@@ -77,5 +78,5 @@ isNil {
 		["cmd", currentCommand _u], ["wps", count waypoints group _u], ["cur", currentWaypoint group _u]] call MX_row;
 } forEach _recs;
 [_all] call BCT_cleanup;
-bcombat_fnc_steer_begin = MX_begin;
+bcombat_fnc_route_request = MX_request;
 true

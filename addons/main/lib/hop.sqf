@@ -41,7 +41,7 @@ bcombat_hop_stall_time = 1.2;
 bcombat_hop_check_interval = 0.08;
 // A hop along a route picks the point it runs to at this interval.
 bcombat_hop_aim_interval = 0.1;
-// How long hop_end keeps MOVE/PATH off while braking over an unreplaced MOVE path so Arma's path-follower never
+// How long hop_end keeps MOVE off while braking over an unreplaced MOVE path so Arma's path-follower never
 // snaps the soldier back onto the stale spline (VR probe, December 2026: 1.8-4.4 m teleport without settle).
 bcombat_hop_brake_min = 0.35;
 bcombat_hop_brake_max = 0.75;
@@ -667,7 +667,7 @@ bcombat_fnc_hop_steer = {
 // _arrive, [code, args], is the caller's own arrival test, run as ([unit] + args) call code with each throttled
 // check: true ends the hop as "arrived" before the spot (a cover move stops once in cover, as its doMove would).
 // _ownMoveDest, when given (snap from a running doMove), lets that move finish planning without looking like a new order.
-// _onEnd, [code, args], runs unscheduled after braking, just before hop_end restores MOVE/PATH.
+// _onEnd, [code, args], runs unscheduled after braking, just before hop_end restores MOVE.
 // _onStart, [code, args], lets a first leg validate and claim movement unscheduled just before the first stride.
 bcombat_fnc_hop_start = {
 	params [
@@ -708,10 +708,11 @@ bcombat_fnc_hop_start = {
 	if (_onStart isNotEqualTo [] && { !((_onStart select 1) call (_onStart select 0)) }) exitWith {
 		createHashMapFromArray [["result", "launch veto"]]
 	};
-	// MOVE and PATH off is what frees the soldier from the planner; TARGET and AUTOTARGET off keep standalone hops
+	// MOVE off is what frees the soldier from the planner. PATH stays on: the run needs no more (VR probe), and a
+	// mission that locks him with it, as garrison scripts do, stops the hop. TARGET and AUTOTARGET off keep standalone hops
 	// from fighting engine target turns mid-run (already off for task_move_to_cover, so save_ai_state won't duplicate).
 	// Speed 20 keeps the vanilla danger fallback's Stop_to_fire from pinning him, as it does for the cover doMove.
-	[_unit, "bcombat_hop_ai_state", ["MOVE", "PATH", "TARGET", "AUTOTARGET"], _speedCap < 0, 20] call bcombat_fnc_save_ai_state;
+	[_unit, "bcombat_hop_ai_state", ["MOVE", "TARGET", "AUTOTARGET"], _speedCap < 0, 20] call bcombat_fnc_save_ai_state;
 	if (_speedCap < 0) then { _unit forceSpeed 20; };
 	_unit setUnitPosWeak (_plan get "stance");
 	_unit setVariable ["bcombat_stance", _plan get "stance"];
@@ -814,7 +815,7 @@ bcombat_fnc_hop_tick = {
 	if (!alive _unit) exitWith { [_unit, _hop, "dead", false, true] call bcombat_fnc_hop_end; };
 
 	private _now = time;
-	// Braking settle phase: MOVE/PATH stay off briefly while the stop animation decelerates over an unreplaced
+	// Braking settle phase: MOVE stay off briefly while the stop animation decelerates over an unreplaced
 	// MOVE/LEADER PLANNED path so Arma's path-follower never teleports the soldier back onto the stale spline.
 	private _braking = _hop get "braking";
 	if (_braking != "") exitWith {
@@ -907,6 +908,7 @@ bcombat_fnc_hop_check = {
 	// A hit to the legs mid-run hands the limp back to the engine instead of running on at full speed.
 	if (!canMove _unit || { damage _unit >= 0.5 } || { (_unit getHitPointDamage "hitLegs") >= 0.5 }) exitWith { "wounded" };
 	if (currentWeapon _unit != (_hop get "weapon")) exitWith { "weapon" };
+	if !(_unit checkAIFeature "PATH") exitWith { "cannot reposition" };
 
 	if ([_unit, _hop] call bcombat_fnc_hop_order_replaced) exitWith { "order" };
 	if (_now >= (_hop get "deadline")) exitWith { "timeout" };
@@ -1000,11 +1002,11 @@ bcombat_fnc_hop_may_brake = {
 		&& { lifeState _unit in ["HEALTHY", "INJURED"] }
 };
 
-// Ends _hop once: removes AnimDone, plays the brake animation if the hop started animating, holds MOVE/PATH off
+// Ends _hop once: removes AnimDone, plays the brake animation if the hop started animating, holds MOVE off
 // briefly while a running hop decelerates so Arma's path-follower cannot snap the soldier back onto a stale
 // pre-hop MOVE or ATTACK spline (VR probes, December 2026: 1.8-6.5 m teleports without settle, including under
 // ATTACK where doStop does not replace the active spline), then runs the caller's synchronous _onEnd handoff
-// right BEFORE restoring MOVE/PATH. _immediate bypasses braking settle (preemption, locality loss, ineligibility,
+// right BEFORE restoring MOVE. _immediate bypasses braking settle (preemption, locality loss, ineligibility,
 // or once settling finishes).
 bcombat_fnc_hop_end = {
 	params ["_unit", "_hop", "_result", ["_brake", true], ["_immediate", false]];
@@ -1069,7 +1071,7 @@ bcombat_fnc_hop_end = {
 };
 
 // Ends the soldier's running hop, if any, with _why as its result. Unscheduled, so it cannot interleave with a frame
-// of the hop. Always finalizes immediately so preemption, cleanup, and locality loss never leave MOVE/PATH locked.
+// of the hop. Always finalizes immediately so preemption, cleanup, and locality loss never leave MOVE locked.
 bcombat_fnc_hop_stop = {
 	if (canSuspend) exitWith { [bcombat_fnc_hop_stop, _this] call CBA_fnc_directCall };
 	params [["_unit", objNull, [objNull]], ["_why", "stopped", [""]], ["_brake", true, [true]]];

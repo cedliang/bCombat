@@ -1586,7 +1586,7 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 			[_unit] call bcombat_fnc_cover_blacklist_release;
 		};
 	};
-	// Stop an active cover doMove BEFORE hop_stop restores MOVE/PATH, so preempting a snap mid-run never
+	// Stop an active cover doMove BEFORE hop_stop restores MOVE, so preempting a snap mid-run never
 	// exposes the stale doMove spline to Arma's path-follower (VR probe, December 2026).
 	private _stopped = false;
 	if (
@@ -2269,9 +2269,9 @@ bcombat_fnc_task_move_to_cover = {
 		if (!_knownThreat || { _position }) exitWith { [] };
 		[_hopArrival, [_pos, _threatASL, _threat, [1.45, 1.0] select ((_plan get "stance") == "Middle")]]
 	};
-	// Synchronous unscheduled handoff invoked inside hop_end right BEFORE MOVE/PATH are restored, eliminating
+	// Synchronous unscheduled handoff invoked inside hop_end right BEFORE MOVE is restored, eliminating
 	// both the 0.05 s gap where an old formation/attack order can tug the unit back and Arma's stale-spline
-	// teleport when MOVE/PATH wake up over an unreplaced doMove (VR probe, December 2026).
+	// teleport when MOVE wakes up over an unreplaced doMove (VR probe, December 2026).
 	private _hopOnEnd = {
 		params ["_u", "_res", "_p", "_tASL", "_t", "_claim", "_ho", "_position"];
 		if (_position && { !([_u, _t, _p, _claim select 5] call bcombat_fnc_position_travel_intact)
