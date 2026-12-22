@@ -26,6 +26,7 @@ python3 $P/run.py squad --mode normal --window 65 --timeout 300 --case arrive-cl
 | [probe_task.sqf](probe_task.sqf) | The cover task with route hops and without, one walk |
 | [probe_squad.sqf](probe_squad.sqf) | The same in a squad ambush. `arrive` places enemies nobody has seen |
 | [probe_waypoint.sqf](probe_waypoint.sqf) | Waypoint edits while the leader runs to cover |
+| [probe_alarm.sqf](probe_alarm.sqf) | Which command shows a squad that Arma itself alarmed? Only `behaviour` |
 | [probe_lock.sqf](probe_lock.sqf) | `disableAI "PATH"` and `"MOVE"` during the run |
 
 In the rows the arm with route hops is called `steer`, after the prototype it replaced. The steering prototype itself and the probes for its first step, crouch and write order are at `ed39973`.

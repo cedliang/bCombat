@@ -2639,7 +2639,8 @@ bcombat_fnc_task_move_to_cover = {
 				};
 				if (!_done && { _routeTries > 0 } && { time >= _routeNext }) then {
 					private _wait = [bcombat_route_first_wait, bcombat_route_wait] select _stepped;
-					if (combatBehaviour _unit != "COMBAT") then { _wait = bcombat_route_quiet_wait; };
+					// "behaviour" also shows the alarm Arma itself raises for the squad. "combatBehaviour" on him shows only orders.
+					if (behaviour _unit != "COMBAT") then { _wait = bcombat_route_quiet_wait; };
 					private _held = time - _progT;
 					// Ask a little ahead: the route takes a moment.
 					if (_held < _wait - 0.4) exitWith {};

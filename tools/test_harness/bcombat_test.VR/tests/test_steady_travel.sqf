@@ -12,6 +12,7 @@
 //   lock            disableAI "PATH"
 //   captive         made captive
 //   clear           the cover task is taken away
+//   alarm           like "held", but only Arma's own alarm puts him in COMBAT: his orders say AWARE
 //   quiet           no enemy about, and he has to turn right round first: the engine keeps its walk
 //   disable         bCombat switched off (last, on its own)
 private _oldAllow = bcombat_allow_steady_travel;
@@ -37,7 +38,7 @@ private _lane = {
 	private _start = _origin vectorAdd [300 * (_index mod 6), 300 * floor (_index / 6), 0];
 	private _goal = _start vectorAdd [14, 0, 0];
 	_all pushBack createVehicle ["Land_CncWall4_F", _goal vectorAdd [0, 1.45, 0], [], 0, "CAN_COLLIDE"];
-	if (_case in ["wall", "held"]) then {
+	if (_case in ["wall", "held", "alarm"]) then {
 		private _w = createVehicle ["Land_CncWall4_F", _start vectorAdd [6, 0, 0], [], 0, "CAN_COLLIDE"];
 		_w setDir 90;
 		_w setPosATL (_start vectorAdd [6, 0, 0]);
@@ -58,7 +59,7 @@ private _lane = {
 	private _s = [east, [100 + 50 * _index, 100, 0]] call BCT_spawnUnit;
 	{ _s disableAI _x } forEach ["MOVE", "PATH", "TARGET", "AUTOTARGET", "FIREWEAPON"];
 	{ _x allowDamage false; _all pushBack _x } forEach [_u, _s];
-	(group _u) setBehaviour (["COMBAT", "AWARE"] select (_case == "quiet"));
+	(group _u) setBehaviour (["COMBAT", "AWARE"] select (_case in ["quiet", "alarm"]));
 	if (_case == "quiet") then { _u setDir 270 };
 	// Kept from strolling to his place in the formation before the order.
 	_u forceSpeed 0;
@@ -81,7 +82,7 @@ private _go = {
 			if !(_quiet) then { _s setPosATL ((_rec get "start") vectorAdd [0, 18, 0]) };
 			if !(_quiet) then { (group _u) reveal [_s, 4] };
 			private _meta = if (_quiet) then { createHashMap } else { createHashMapFromArray [["threatASL", (getPosASL _s) vectorAdd [0, 0, 1.4]]] };
-			private _trigger = switch (_rec get "case") do { case "held"; case "follow": { "hit" }; case "quiet": { "request" }; default { "incoming fire" } };
+			private _trigger = switch (_rec get "case") do { case "held"; case "alarm"; case "follow": { "hit" }; case "quiet": { "request" }; default { "incoming fire" } };
 			_rec set ["accepted", [_u, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_goal, objNull, 2, _meta], [_s, objNull] select _quiet, _trigger]] call bcombat_fnc_task_set];
 			_rec set ["boxes", [_u, (_rec get "start") vectorAdd [7, 0, 0], 20] call bcombat_fnc_hop_boxes_collect];
 			{ _rec set _x } forEach [["ran", 0], ["wall", 0], ["held", false], ["last", getPosASL _u], ["cutAt", -1], ["after", 0], ["cutX", 0], ["t0", time], ["until", -1]];
@@ -110,7 +111,7 @@ private _go = {
 				};
 				private _dx = (_at select 0) - ((_rec get "start") select 0);
 				if ((_rec get "cutAt") < 0) then {
-					if ((_rec get "case") in ["open", "wall", "man", "held", "quiet"] || { !_on } || { _dx < 2.5 }) exitWith {};
+					if ((_rec get "case") in ["open", "wall", "man", "held", "alarm", "quiet"] || { !_on } || { _dx < 2.5 }) exitWith {};
 					_rec set ["cutAt", diag_frameNo];
 					_rec set ["cutTime", time];
 					_rec set ["cutX", _dx];
@@ -137,8 +138,8 @@ private _go = {
 	};
 };
 
-private _arriving = ["open", "wall", "man", "held", "quiet"];
-private _cases = ["open", "open", "wall", "wall", "man", "man", "held", "move", "stop", "follow", "waypoint", "lock", "captive", "clear", "quiet"];
+private _arriving = ["open", "wall", "man", "held", "alarm", "quiet"];
+private _cases = ["open", "open", "wall", "wall", "man", "man", "held", "move", "stop", "follow", "waypoint", "lock", "captive", "clear", "quiet", "alarm"];
 private _lanes = [];
 { _lanes pushBack ([_x, _forEachIndex, [1500, 1500, 0]] call _lane) } forEach _cases;
 // The held walk is taken over at once: whether and for how long the engine holds him varies from run to run.
@@ -150,7 +151,7 @@ bcombat_route_wait = 0;
 	_lanes findIf {
 		private _u = _x get "u";
 		switch (_x get "case") do {
-			case "open"; case "wall"; case "man"; case "held"; case "quiet": { (_x get "until") < 0 };
+			case "open"; case "wall"; case "man"; case "held"; case "alarm"; case "quiet": { (_x get "until") < 0 };
 			case "move"; case "waypoint": { (getPosATL _u select 0) > ((_x get "start") select 0) - 3 };
 			default { (_x get "cutAt") < 0 || { time - (_x get "cutTime") < 3 } };
 		}
