@@ -1,14 +1,16 @@
 // A/B benchmark: fire from settled squadmates while one of them crosses open ground under fire.
 // Each squad is one west squad of six in COMBAT with no waypoint. Four soldiers ("settled") stand in a line
-// formation behind low concrete barriers, facing three east riflemen behind barriers 170 m north. The east
-// riflemen are PATH-locked so they keep their places; bCombat still runs on them. Two soldiers ("movers")
-// wait behind a tall wall at the east end of the line, held by a speed cap. After 20 s of exchanged fire mover 1
-// is sent to cover by the bench, and 25 s later mover 2: the same bCombat cover task (trigger "incoming fire")
-// on both builds, so the run is identical and only what the others do differs. As each run starts the east
-// riflemen are shown the runner and told to target him (reveal 4, doTarget), as an enemy who sees a man break
-// cover would. Nobody takes damage except the movers, whose damage the bench counts and then discards.
+// formation behind low concrete barriers, facing three east riflemen behind barriers 170 m north (90 m in
+// close). The east riflemen are PATH-locked so they keep their places; bCombat still runs on them.
+// Two soldiers ("movers") wait behind a tall wall at the east end of the line, held by a speed cap. After 20 s
+// of exchanged fire mover 1 is sent to cover by the bench, and 25 s later mover 2: the same bCombat cover task
+// (trigger "incoming fire") on both builds, so the run is identical and only what the others do differs. As each
+// run starts the east riflemen are shown the runner and told to target him (reveal 4, doTarget), as an enemy who
+// sees a man break cover would. Nobody takes damage except the movers, whose damage the bench counts and then
+// discards.
 //   flank     the run goes 40 m east along the line, away from every settled soldier's line to the enemy
 //   forward   the run goes about 35 m forward and left, across the front of the eastern settled soldiers
+//   close     as flank with the enemy at 90 m, where a suppressive burst fires about twice as fast as at 170 m
 // One row per crossing (trial = 2 x squad + crossing, so a scenario's eight rows come from four squads), measured
 // from the order to arrival or 14 s. A pre window of the same length before the order gives the settled fire with
 // nobody running. Metrics:
@@ -44,7 +46,8 @@ BCB_cfCovering = {
 
 private _scenarios = [
 	["flank", 80, 8, [40, 0]],
-	["forward", 80, 8, [-16, 33]]
+	["forward", 80, 8, [-16, 33]],
+	["close", 80, 8, [40, 0], 90]
 ];
 
 private _savedSmoke = bcombat_allow_smoke_grenades;
@@ -58,7 +61,7 @@ bcombat_danger_max_distance = -1;
 bcombat_allow_waypointless_pursuit = false;
 
 {
-	_x params ["_name", "_window", "_trials", "_run"];
+	_x params ["_name", "_window", "_trials", "_run", ["_range", 170]];
 	if !([_name] call BCB_runScenario) then { continue };
 	call BCB_beginIsolationCheck;
 	BCB_cfShots = [];
@@ -116,7 +119,7 @@ bcombat_allow_waypointless_pursuit = false;
 		private _foes = createGroup [east, true];
 		private _enemies = [];
 		{
-			private _spot = _base vectorAdd [_x, 170, 0];
+			private _spot = _base vectorAdd [_x, _range, 0];
 			private _e = _foes createUnit [["O_Soldier_F", "O_Soldier_AR_F", "O_Soldier_F"] select _forEachIndex, _spot, [], 0, "CAN_COLLIDE"];
 			_e setDir 180;
 			_e disableAI "PATH";
