@@ -4,6 +4,8 @@
 
 **Read first** · [What we are trying to make the soldier do](coordinator_handoff.md) explains the decisions and product direction. [Voluntary positioning and the next advance](positioning_playtest.md) has the branch map, field evidence, the recount and the next experiment. [Long strides](long_strides.md) has the review and what is still owed. The [roadmap's next steps](../decision_roadmap.md#what-to-do-next) are current.
 
+**Standing instruction from the maintainer, 22 December 2026.** Push what you commit to its corresponding remote branch unless told otherwise. This covers publishing only. What may be merged into `master` is still decided as the [coordinator guide](../coordinator.md#who-integrates-into-master) describes.
+
 **Release baseline · [v1.28](../../changelog.txt).** Use the annotated tag `v1.28` for comparisons. Base new work on current master. The maintainer is not ready to release. [Integration, signed package and verification](../plans/fighting_from_cover.md#release-and-integration) · [Evidence and next decisions](after_1_28.md). Keep `9ad144b` for v1.26 replays and `3eaebab` for the v1.27.1 departures.
 
 ## Current checkpoint
