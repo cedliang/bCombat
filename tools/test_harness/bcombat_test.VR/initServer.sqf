@@ -202,7 +202,7 @@ if (!_bootReady) then {
 				private _real = diag_tickTime - _tick;
 				private _sim = time - _time;
 				BCT_perfWindow = [diag_tickTime, time, _fpsMin min diag_fpsMin,
-					[_ratioMin, _ratioMin min (_sim / _real)] select (_real > 0), _lagMax max (_sim - 0.5)];
+					[_ratioMin, _ratioMin min (_sim / (_real max 0.001))] select (_real > 0), _lagMax max (_sim - 0.5)];
 			};
 		};
 	};
@@ -261,7 +261,8 @@ if (!_bootReady) then {
 			private _real = diag_tickTime - _tick0;
 			diag_log format ["[BCOMBAT_TEST] PERF %1 t0=%2 real=%3 sim=%4 fps=%5 fpsmin=%6 ratiomin=%7 lag=%8 before=%9 after=%10",
 				_testName, _time0 toFixed 1, _real toFixed 2, (time - _time0) toFixed 2,
-				([0, (diag_frameNo - _frame0) / _real] select (_real > 0)) toFixed 1,
+				// A test can finish within one frame: never divide by zero.
+				([0, (diag_frameNo - _frame0) / (_real max 0.001)] select (_real > 0)) toFixed 1,
 				([-1, _fpsMin] select (_fpsMin < 1e9)) toFixed 1, ([-1, _ratioMin] select (_ratioMin < 1e9)) toFixed 2,
 				_lagMax toFixed 2, _census0, call BCT_perfCensus];
 			private _changed = [_state0, call BCT_stateSnapshot] call BCT_stateChanged;
