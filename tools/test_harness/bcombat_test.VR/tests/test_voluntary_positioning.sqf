@@ -41,10 +41,12 @@ private _ready = [{
 [_ready,"natural personal knowledge before the wall"] call BCT_assertTrue;
 private _walls = [];
 private _sent = false;
+private _raw = [];
+private _p = [];
 if (_ready) then {
 	isNil {
 		bcombat_allow_initiative = true;
-		private _raw = _u targetKnowledge _e;
+		_raw = _u targetKnowledge _e;
 		private _report = +_raw;
 		_report set [1,false];
 		[_u,_e,_report,1] call bcombat_fnc_position_observe;
@@ -66,11 +68,18 @@ if (_ready) then {
 			_w setPosATL _p;
 			_walls pushBack _w;
 		} forEach [-7.8,0,7.8,15.6,23.4];
-		private _p = _base vectorAdd [31,-1,-0.23];
+		_p = _base vectorAdd [31,-1,-0.23];
 		private _wall = createVehicle ["Land_HBarrier_3_F",_p,[],0,"CAN_COLLIDE"];
 		_wall setDir 0;
 		_wall setPosATL _p;
 		_walls pushBack _wall;
+	};
+	// Allow the engine to register the occluder under hold fire.
+	// A shot between the proposal and first issue correctly vetoes it.
+	private _blind = [{ !([_u,_e] call bcombat_fnc_is_visible) && { time - ((_u targetKnowledge _e) select 2) > 1 } },5] call BCT_waitUntil;
+	[_blind,"screen settled before enabling travel"] call BCT_assertTrue;
+	isNil {
+		_raw = _u targetKnowledge _e;
 		_g setCombatMode "YELLOW";
 		_u setUnitCombatMode "YELLOW";
 		_u setVariable ["bcombat_task_end_time",time];
