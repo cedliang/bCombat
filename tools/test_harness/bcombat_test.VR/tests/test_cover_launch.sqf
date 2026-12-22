@@ -48,7 +48,7 @@ private _cases = [];
 		_u setDir ([90, 0] select (_path == "prior"));
 		_cases pushBack [_u, _path, _x, 0];
 	} forEach ([["Move", "Stop", "control"], ["Move", "control"]] select (_path == "prior"));
-} forEach ["ordinary", "whole", "partial", "fallback", "prior"];
+} forEach ["ordinary", "whole", "partial", "route", "fallback", "prior"];
 { [[_x select 0] call BCT_waitUnitInit, "late order fixture"] call BCT_assertTrue; } forEach _cases;
 // Both personal orders start north. Only one gets replaced.
 private _prior = (_cases select { (_x select 1) == "prior" }) apply { _x select 0 };
@@ -107,7 +107,7 @@ call BCT_endCoverLaunch;
 		[getForcedSpeed _u, [-1, 1.5] select (_path == "fallback"), _msg + " mission speed"] call BCT_assertEqual;
 	};
 	if (_order == "control") then {
-		[(_log param [0, []]) param [4, ""], ["direct hop", "doMove"] select !(_path in ["whole", "partial"]), _msg + " launch method"] call BCT_assertEqual;
+		[(_log param [0, []]) param [4, ""], ["direct hop", "doMove"] select !(_path in ["whole", "partial", "route"]), _msg + " launch method"] call BCT_assertEqual;
 		[_dx >= 6, _msg + " travels east"] call BCT_assertTrue;
 	} else {
 		[_log isEqualTo [], _msg + " no stale launch"] call BCT_assertTrue;

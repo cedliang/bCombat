@@ -1,5 +1,5 @@
 // Direct hops inside the cover move (task_move_to_cover on lib/hop.sqf):
-//   hop-1: A clear ~6 m hop under sustained close fire runs as a "direct hop", holds MOVE/PATH off at speed 20 in
+//   hop-1: A clear ~6 m hop under sustained close fire runs as a "direct hop", holds MOVE off at speed 20 in
 //         the hop's stance, stops in cover near the spot without dropping prone, and gives every override back.
 //   hop-2: A wall across the line too long to round refuses the hop; the move runs as a doMove and says why.
 //   hop-3: A squadmate stepping into the path mid-run ends the hop ("blocked") short of him, and doMove takes over.
@@ -122,7 +122,7 @@ private _c1Cover = [_c1Dest, _w1, 2, createHashMapFromArray [["class", "hard"], 
 // next pass, landing while he still slides from the brake, searches again and queues a second move.
 _u1 setVariable ["bcombat_move_to_cover_checktime", time + 10];
 
-// While it runs: MOVE and PATH off, speed 20 against the vanilla Stop_to_fire, the crouched stance.
+// While it runs: MOVE off, PATH left to the mission, speed 20 against the vanilla Stop_to_fire, the crouched stance.
 private _c1During = [];
 private _c1Hop = createHashMap;
 private _c1Running = [{
@@ -133,7 +133,7 @@ private _c1Running = [{
 	_c1During isNotEqualTo []
 }, 3, 0.03] call BCT_waitUntil;
 [_c1Running, format ["hop-1 the move should run as a hop (log=%1)", _u1 getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
-[_c1During, [false, false, 20, "Middle"], "hop-1 a running hop holds MOVE and PATH off at speed 20, crouched"] call BCT_assertEqual;
+[_c1During, [false, true, 20, "Middle"], "hop-1 a running hop holds MOVE off at speed 20, crouched, and leaves PATH to the mission"] call BCT_assertEqual;
 
 private _c1Done = [{ !([_u1] call bcombat_fnc_has_task) && { _u1 distance2D _c1Dest <= 2.2 } }, 7.0, 0.05] call BCT_waitUntil;
 [_firePfh] call CBA_fnc_removePerFrameHandler;
@@ -165,12 +165,16 @@ _w2Cov setDir 0;
 _cleanup append [_w2Mid, _w2Cov];
 private _c2Dest = _c2Base vectorAdd [6.0, -0.5, 0];
 [([_u2, _c2Dest] call bcombat_fnc_hop_probe) get "why", "obstacle", "hop-2 a wall across the line should fail the probe"] call BCT_assertEqual;
+// Without a route round it (test_steady_travel covers that one).
+private _steady = bcombat_allow_steady_travel;
+bcombat_allow_steady_travel = false;
 _u2 setVariable ["bcombat_owner_log", []];
 [[_u2, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_c2Dest, _w2Cov, 2, createHashMap], objNull, "incoming fire"]] call bcombat_fnc_task_set, "hop-2 the cover task should start"] call BCT_assertTrue;
 private _c2Moving = [{ [_u2, "doMove"] call _logHas }, 3.0, 0.05] call BCT_waitUntil;
 [_c2Moving && { [_u2, "doMove", "no hop (obstacle)"] call _logHas }, format ["hop-2 the move should run as a doMove naming the obstacle (log=%1)", _u2 getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
 [[_u2, "direct hop"] call _logHas, "hop-2 a blocked line must never hop"] call BCT_assertFalse;
 [_u2] call bcombat_fnc_task_clear;
+bcombat_allow_steady_travel = _steady;
 
 // ============================================================================
 // hop-3: a squadmate steps into the path mid-run

@@ -124,6 +124,9 @@ BCT_e2Closest = nil;
 // ============================================================================
 // E3: a long move under fire launches, then the doMove takes it on
 // ============================================================================
+// E3 to E6 are the walks a soldier makes where no route is run. test_steady_travel covers the routes.
+private _steady = bcombat_allow_steady_travel;
+bcombat_allow_steady_travel = false;
 private _e3Dest = _e3Base vectorAdd [24, 0, 0];
 // The cover stands beside the spot: only the line's last metres may be blocked.
 private _w3 = createVehicle ["Land_Stone_8m_F", _e3Base vectorAdd [24, 1.5, 0], [], 0, "CAN_COLLIDE"];
@@ -233,6 +236,7 @@ diag_log format ["[BCOMBAT_TEST] INFO test_c3_hop_extensions: E6 dist=%1 m maxSt
 [[_u6] call _restored, "E6 MOVE, PATH and speed must be back"] call BCT_assertTrue;
 BCT_e6MaxStep = nil;
 BCT_e6Prev = nil;
+bcombat_allow_steady_travel = _steady;
 BCT_e6SawCrouchMove = nil;
 BCT_e6StoodAfterLaunch = nil;
 

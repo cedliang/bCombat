@@ -252,7 +252,7 @@ private _subjects = [];
 	}, 4, 0.03] call BCT_waitUntil;
 	[_running, format ["G4 %1: the move should run as a hop (log=%2)", _label, _s getVariable ["bcombat_owner_log", []]]] call BCT_assertTrue;
 	if (_running) then {
-		[!(_s checkAIFeature "MOVE") && { !(_s checkAIFeature "PATH") } && { getForcedSpeed _s == 20 }, format ["G4 %1: a running hop holds MOVE and PATH off at speed 20", _label]] call BCT_assertTrue;
+		[!(_s checkAIFeature "MOVE") && { _s checkAIFeature "PATH" } && { getForcedSpeed _s == 20 }, format ["G4 %1: a running hop holds MOVE off at speed 20 and leaves PATH to the mission", _label]] call BCT_assertTrue;
 		private _hop = _s getVariable "bcombat_hop";
 		[_s] call _exitCode;
 		private _ended = [{ (_hop get "result") != "" }, 2, 0.03] call BCT_waitUntil;

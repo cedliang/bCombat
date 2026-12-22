@@ -1,4 +1,4 @@
-"""Summarise probe_write rows: first step, later standing and arrival per way of writing. writes.py ROWS.csv..."""
+"""Summarise probe_carrier rows: first step, later standing and arrival per carrier. carriers.py ROWS.csv..."""
 import csv
 import sys
 from collections import defaultdict

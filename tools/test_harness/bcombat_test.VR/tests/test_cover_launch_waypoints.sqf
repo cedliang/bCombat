@@ -29,8 +29,8 @@ bcombat_fnc_cover_launch = {
 	};
 	_this call BCT_originalLaunch
 };
-private _clear = ["steady","append","refresh","index","radius","reuse","shape","sibling","hopClear","openingClear","cross","near","offRoute"];
-private _edits = ["edit","replace","advance","type","delete","solo","isolated","acting","private","team","gain","hop","opening","fallback","far"];
+private _clear = ["steady","append","refresh","index","radius","reuse","shape","sibling","hopClear","openingClear","routeClear","cross","near","offRoute"];
+private _edits = ["edit","replace","advance","type","delete","solo","isolated","acting","private","team","gain","hop","opening","route","fallback","far"];
 private _departures = ["split","pointSplit","join","pointJoin","sameMove","duoCover"];
 _clear append _departures;
 private _results = [_edits + ["settled","hold"] + _clear] call BCT_routePanel;
@@ -38,7 +38,7 @@ bcombat_fnc_cover_launch = BCT_originalLaunch;
 BCT_originalLaunch = nil;
 {
 	private _case = _x get "case";
-	private _hop = _case in ["hop","opening","hopClear","openingClear"];
+	private _hop = _case in ["hop","opening","route","hopClear","openingClear","routeClear"];
 	[_x get "boundary", [false, false, _case != "settled", _hop], _case + " pending plan at actual first issue"] call BCT_assertEqual;
 	[_x get "control", _case + " untouched twin follows mission"] call BCT_assertTrue;
 	// These three private points coincide with the editable MOVE. In
@@ -61,7 +61,7 @@ BCT_originalLaunch = nil;
 	};
 	[_x get "clean", _case + " released task, reservation, claim, stance and overrides"] call BCT_assertTrue;
 	[(_x get "forwardHop") > 1, _hop && { _case in _clear }, _case + " forward progress during the actual hop"] call BCT_assertEqual;
-	if (_case in ["hopClear","openingClear","cross"]) then {
+	if (_case in ["hopClear","openingClear","routeClear","cross"]) then {
 		diag_log format ["[BCOMBAT_TEST] INFO cover stride %1 %2 first %3 active %4 m, total approach %5 m",
 			clientOwner, _case, _x get "first", _x get "forwardHop", _x get "approach"];
 	};

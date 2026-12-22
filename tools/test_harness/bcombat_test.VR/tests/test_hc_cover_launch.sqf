@@ -12,6 +12,6 @@ BCT_routeReply = nil;
 }] remoteExec ["spawn", owner HC1];
 [[{ !isNil "BCT_routeReply" }, 75, 0.2] call BCT_waitUntil, "HC returned waypoint results"] call BCT_assertTrue;
 if (!isNil "BCT_routeReply") then {
-	[BCT_routeReply, [owner HC1, 36, []], "HC owned and passed the waypoint panel"] call BCT_assertEqual;
+	[BCT_routeReply, [owner HC1, 38, []], "HC owned and passed the waypoint panel"] call BCT_assertEqual;
 };
 BCT_routeReply = nil;
