@@ -176,7 +176,8 @@ bcombat_fnc_try_combat_actions = {
 	};
 	if (_action == "" && { !_holdingCover }) then {
 		[_unit] call bcombat_fnc_fast_move;
-		if (!_releasedNow && { !bcombat_allow_long_strides }) then { [_unit] call bcombat_fnc_try_refresh_formation; };
+		// Control arm: strides cannot act while Arma's own alarm is up, so the refresh runs then too.
+		if (!_releasedNow && { !bcombat_allow_long_strides || { combatBehaviour group _unit == "COMBAT" } }) then { [_unit] call bcombat_fnc_try_refresh_formation; };
 	};
 };
 
