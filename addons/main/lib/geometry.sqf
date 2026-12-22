@@ -528,7 +528,8 @@ bcombat_fnc_lof_resolve_endpoint = {
 // Evaluates friendly clearance along _unit's firing line to _target (object or ASL position)
 // using native FIRE-LOD raycasts: a full-range center ray plus two short near-muzzle parallel
 // side rays (+/-0.25m lateral, capped at 15m) to cover close-range barrel offset and crossers
-// without any distance-expanding corridor. Returns [_clear, _blockers, _reason].
+// without any distance-expanding corridor. Returns [_clear, _blockers, _reason]. _always checks the line whatever
+// the line-of-fire setting, for fire that bCombat lays while a friendly is moving (lib/covering.sqf).
 bcombat_fnc_lof_eval = {
 	params [
 		["_unit", objNull, [objNull]],
@@ -536,10 +537,11 @@ bcombat_fnc_lof_eval = {
 		["_isSuppress", false, [false]],
 		["_enemyObj", objNull, [objNull]],
 		["_collectAll", false, [false]],
-		["_overrideFeetASL", [], [[]]]
+		["_overrideFeetASL", [], [[]]],
+		["_always", false, [false]]
 	];
 
-	if (!bcombat_allow_lof_safety) exitWith { [true, [], "disabled"] };
+	if (!bcombat_allow_lof_safety && { !_always }) exitWith { [true, [], "disabled"] };
 	if (isNull _unit) exitWith { [false, [], "invalid_unit"] };
 
 	private _targetASL = [];
