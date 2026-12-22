@@ -215,7 +215,21 @@ if (_transfer > 2 && { !isNull _move }) then {
 	BCT_expiryClean = nil;
 	[_g setGroupOwner 2,"return held group"] call BCT_assertTrue;
 	[[{ local _move && { _move getVariable ["bcombat_init_done",false] } },10] call BCT_waitUntil,"returned to server"] call BCT_assertTrue;
-	if (local _move) then { _move doMove _movePoint; [_move,_old] call bcombat_fnc_cover_expire; };
+	if (local _move) then {
+		_move doMove _movePoint; [_move,_old] call bcombat_fnc_cover_expire;
+		// After the hand-back the soldier now and then leaves late or walks away from the order. Record each
+		// second for the progress check: time after the cap, metres to the order and to the leader, speed,
+		// command and animation.
+		BCT_expiryTrace = [];
+		[_move,_movePoint,_cap] spawn {
+			params ["_u","_point","_cap"];
+			while { !isNil "BCT_expiryTrace" && { alive _u } && { count BCT_expiryTrace < 25 } } do {
+				BCT_expiryTrace pushBack [(time-_cap) toFixed 1,(_u distance2D _point) toFixed 1,(_u distance2D leader _u) toFixed 1,
+					(vectorMagnitude velocity _u) toFixed 1,currentCommand _u,animationState _u];
+				sleep 1;
+			};
+		};
+	};
 };
 if (_transfer < 0 && { !isNull _cutoff }) then {
 	[[{ !(_cutoff call _held) },12] call BCT_waitUntil,"one-shot release"] call BCT_assertTrue;
@@ -230,11 +244,14 @@ if (!isNull _successor) then {
 	_x params ["_u","_point"];
 	if (isNull _u) then { continue };
 	[[{ currentCommand _u == "MOVE" && { (expectedDestination _u select 0) distance2D _point < 0.1 } && { _u distance2D _point < 49 } },10] call BCT_waitUntil,
-		format ["new destination and real progress %1 %2 %3",currentCommand _u,expectedDestination _u,getPosATL _u]] call BCT_assertTrue;
+		format ["new destination and real progress %1 %2 %3 (log=%4, after the hand-back=%5)",currentCommand _u,expectedDestination _u,getPosATL _u,
+			[_u] call BCT_ownerEntries,[[],missionNamespace getVariable ["BCT_expiryTrace",[]]] select (_u == _move)]] call BCT_assertTrue;
 } forEach [[_move,_movePoint],[_route,_turn]];
 if (_transfer > 2 && { !isNull _move }) then {
 	diag_log format ["[expiry transfer] returned %1",[time-_cap,local _move,currentCommand _move,expectedDestination _move,_move distance2D _movePoint]];
+	diag_log format ["[expiry transfer] after the hand-back %1",missionNamespace getVariable ["BCT_expiryTrace",[]]];
 };
+BCT_expiryTrace = nil;
 [_all] call BCT_cleanup;
 bcombat_degradation_distance = _saved select 0;
 bcombat_player_positions_until = -1;
