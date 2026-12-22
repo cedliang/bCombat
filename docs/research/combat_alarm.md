@@ -4,7 +4,7 @@
 
 ## Answer
 
-**Arma lowers its alarm about 30 seconds after the squad stops knowing a living enemy.** It does not lower it 30 seconds after the last sighting. An enemy who is out of sight but alive and within about 1.5 km stays known for about six minutes. The alarm stays up all that time.
+**Arma lowers its alarm about 30 seconds after the squad loses the last living enemy it has seen.** It does not lower it 30 seconds after the last sighting. An enemy who is out of sight but alive and within about 1.5 km stays known for about six minutes. The alarm stays up all that time. A shooter the squad has only been hit by is known at 1.5, and that holds the alarm for only 9 to 14 s after his last round.
 
 | After contact, the enemy… | Squads alarmed | Lapsed | Lapse after he went, median (IQR, range) |
 | --- | ---: | ---: | --- |
@@ -160,7 +160,7 @@ The timings match the excluded runs. In 2 of 9 hit squads the leader came to kno
 ## Implications
 
 - **Findings.**
-  - Arma's alarm follows whether the group knows a living enemy, plus about 30 s.
+  - Arma's alarm follows whether the group knows a living enemy it has seen (knowledge 4 here), plus about 30 s. Knowledge 1.5 from incoming rounds holds it for about 10 s.
   - An enemy alive within about 1.5 km stays known for about six minutes after the last sighting.
   - Unseen fire, the case where bCombat orders COMBAT itself, raises the alarm rarely and briefly.
   - The alarm cannot be written. It ends at AWARE, not SAFE.
