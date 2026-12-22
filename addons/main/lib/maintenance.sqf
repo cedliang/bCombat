@@ -268,6 +268,8 @@ bcombat_fnc_maintenance_tick = {
 				};
 			};
 			[_unit] call bcombat_fnc_scout_expire;
+			// Once per squad, before the block below reads his behaviour.
+			if (_unit == leader _unit) then { [group _unit] call bcombat_fnc_combat_order_return; };
 
 			if (behaviour _unit == "COMBAT") then {
 				// A player's squad can opt into Halt alone. Give a fresh hand-back time to take effect.

@@ -44,6 +44,7 @@ private _tests = [
 	["test_recovery_measurements", "tests\test_recovery_measurements.sqf"],
 	["test_formation_refresh", "tests\test_formation_refresh.sqf"],
 	["test_long_strides", "tests\test_long_strides.sqf"],
+	["test_combat_order", "tests\test_combat_order.sqf"],
 	["test_hearing_evidence", "tests\test_hearing_evidence.sqf"],
 	["test_close_awareness", "tests\test_close_awareness.sqf"],
 	["test_perception", "tests\test_perception.sqf"],

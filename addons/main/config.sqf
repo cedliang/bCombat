@@ -56,6 +56,15 @@ private _catCoreAdv = ["bCombat Advanced", "Core & Performance"];
 ] call CBA_fnc_addSetting;
 
 [
+	"bcombat_allow_combat_handback",
+	"CHECKBOX",
+	["Give COMBAT Back After Contact", "When bCombat has put an AI-led squad into COMBAT because it came under fire or heard shots close by, it gives the squad its earlier behaviour back once Arma's own alarm has lapsed and nothing has stirred the squad for a while. The squad then walks on at its normal pace and goes back into COMBAT at the next contact. A squad the mission put in COMBAT, or gave a new order since, is left alone. Turn this off to keep bCombat's COMBAT order until the mission changes it."],
+	_catCore,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
 	"bcombat_danger_distance",
 	"SLIDER",
 	["Combat Escalation Distance (m)", "Maximum distance to a heard gunshot or spotted threat that escalates an AI-led SAFE or AWARE group into COMBAT behaviour. Respects CARELESS and disabled AUTOCOMBAT."],

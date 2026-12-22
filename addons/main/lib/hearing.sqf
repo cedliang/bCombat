@@ -25,18 +25,19 @@ bcombat_fnc_danger = {
 
 	if (isNull _grp || { !local _grp } || { isPlayer _leader }) exitWith {};
 
-	if (
-		!(behaviour _leader in ["COMBAT", "STEALTH"])
-		&& { [_grp] call bcombat_fnc_group_can_escalate }
-		&& { isNull _enemy || { _unit distance _enemy < bcombat_danger_distance } }
-	) then {
-		if (bcombat_debug_enable && { 50 in bcombat_debug_levels }) then {
-			private _dist = if (isNull _enemy) then { -1 } else { _unit distance _enemy };
-			private _msg = format ["bcombat_fnc_danger() - unit=%1, enemy=%2, distance=%3", _unit, _enemy, _dist];
-			[_msg, 50] call bcombat_fnc_debug;
-		};
+	if (isNull _enemy || { _unit distance _enemy < bcombat_danger_distance }) then {
+		// Close danger keeps a squad bCombat put in COMBAT from getting its behaviour back (lib/combat_order.sqf).
+		[_grp] call bcombat_fnc_combat_order_stir;
+		if (!(behaviour _leader in ["COMBAT", "STEALTH"]) && { [_grp] call bcombat_fnc_group_can_escalate }) then {
+			if (bcombat_debug_enable && { 50 in bcombat_debug_levels }) then {
+				private _dist = if (isNull _enemy) then { -1 } else { _unit distance _enemy };
+				private _msg = format ["bcombat_fnc_danger() - unit=%1, enemy=%2, distance=%3", _unit, _enemy, _dist];
+				[_msg, 50] call bcombat_fnc_debug;
+			};
 
-		_grp setBehaviour "COMBAT";
+			[_grp, "COMBAT"] call bcombat_fnc_combat_order_note;
+			_grp setBehaviour "COMBAT";
+		};
 	};
 };
 
@@ -115,6 +116,7 @@ bcombat_fnc_hearing_leader = {
 
 		// Switch to aware if needed
 		if (behaviour _listener == "SAFE" && { [_grp] call bcombat_fnc_group_can_escalate }) then {
+			[_grp, "AWARE"] call bcombat_fnc_combat_order_note;
 			_grp setBehaviour "AWARE";
 		};
 

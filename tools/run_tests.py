@@ -138,6 +138,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_recovery_measurements": 3.0,
     "test_formation_refresh": 15.0,
     "test_long_strides": 60.0,
+    "test_combat_order": 80.0,
     "test_hearing_evidence": 22.0,
     "test_close_awareness": 6.0,
     "test_perception": 24.0,
