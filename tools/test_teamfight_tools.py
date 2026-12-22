@@ -261,7 +261,7 @@ class TeamfightToolsTest(unittest.TestCase):
         self.assertLess(lo1, 4.5)
         self.assertGreater(hi1, 4.5)
 
-    def test_replay_generation_raw_validation_and_node_controls(self):
+    def test_replay_generation_and_raw_validation(self):
         run_dir = make_synthetic_ab_run(self.root, "ab1-rep000000004", repeats=2, same_build=False)
         html_path = self.root / "replay.html"
         tfr.generate_html([run_dir], html_path, title="Unit Test Replay")
@@ -271,9 +271,12 @@ class TeamfightToolsTest(unittest.TestCase):
         self.assertEqual(val["checked_missions"], 8)
         self.assertEqual(val["checked_units"], 8 * 16)
 
-        # Verify actual replay JavaScript controller in Node.js (when node is present)
+    @unittest.skipUnless(shutil.which("node"), "node is not installed: the replay controller is not exercised")
+    def test_replay_controller_in_node(self):
+        run_dir = make_synthetic_ab_run(self.root, "ab1-rep000000005", repeats=2, same_build=False)
+        html_path = self.root / "replay.html"
+        tfr.generate_html([run_dir], html_path, title="Unit Test Replay")
         node_bin = shutil.which("node")
-        self.assertIsNotNone(node_bin, "Expected node on host for JS replay controller verification")
         payload, ctrl_js = tfr.extract_embedded_data(html_path)
         js_harness = self.root / "test_ctrl.cjs"
         js_harness.write_text(
