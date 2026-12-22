@@ -10,12 +10,12 @@ In squad ambushes the same missions with and without it gave the following.
 
 | Walks to cover, per arm | With route hops | Without |
 | --- | --- | --- |
-| Timed out, 60 frames a second, four batches | **7 of 532 (1%)** | 118 of 559 (21%) |
+| Timed out, 60 frames a second, five batches | **8 of 672 (1%)** | 154 of 701 (22%) |
 | Timed out, 144 frames a second | **2 of 132 (2%)** | 26 of 146 (18%) |
-| Men standing 2.5 s or more on a walk, 60 frames a second | **15** | 174 |
+| Men standing 2.5 s or more on a walk, 60 frames a second | **18** | 220 |
 | Waypoints left as the mission placed them | all squads | all squads |
 
-This does not remove every pause. A soldier lying down still needs up to 1.9 s to get up and turn. The engine still walks indoors and on bridges. A walk that is not launched by incoming fire waits 0.6–1 s before a hop takes over.
+This does not remove every pause. A soldier lying down still needs up to 1.9 s to get up and turn. The engine still walks indoors and on bridges. A walk that is not launched by incoming fire waits 0.6–1 s before a hop takes over, or 2.2 s outside COMBAT.
 
 ## Why he stops
 
@@ -25,6 +25,8 @@ The order survives and so does the plan. When an enemy becomes known, the engine
 
 - *A captive turns hostile* in the frame of the order, already in view. Stock soldiers behind a wall reached cover 3 of 24 times. This is a good stress test and a poor description of play.
 - *An unseen ambush.* Four riflemen nobody has seen are placed on the flank of a moving squad. Stock walks timed out 12–29% of the time. Use these rates.
+
+**One more pause was ours.** Outside the detail range the vanilla danger fallback stops a soldier for 4–8 s to fire. When that fell between the request and the first step, the walk was called off as “speed lock”. The fallback now ignores a soldier with a task.
 
 ## What was tried
 
@@ -86,6 +88,7 @@ Per hopping soldier: `hop_tick` 0.057 ms a frame, `route_aim` 0.18 ms ten times 
 
 ## Not tried
 
+- Taking over a soldier whom an `ATTACK` drags away from his cover. He is moving, so the present rule does not see it.
 - Sprint animations for the longest runs. The run is about 3.9 m/s.
 - Routes indoors, on bridges and across piers. The straight-line check assumes terrain.
 - Skipping the 0.6–1 s wait on walks that are not launched by incoming fire.

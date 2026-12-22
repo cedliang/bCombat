@@ -54,4 +54,60 @@ Setting: **Keep Moving Under Fire** (`bcombat_allow_steady_travel`), on by defau
 
 Revise or drop the change if soldiers clip through walls or each other, ignore orders, or look mechanical on long runs in play.
 
-@@RESULTS@@
+## Results and handoff
+
+**What changed from the first idea.** The first prototype pushed the engine's own movement along the route with `setDestination` on every frame. It passed everything on an empty server, which runs at 30 frames a second, and failed above 60. Hops along the route replaced it. The takeover was later given more time outside COMBAT, where it had cut in on soldiers who were only turning round.
+
+**A second cause of standing still, fixed on the way.** Outside the detail range the vanilla danger fallback could set speed 0 for 4–8 s between the request and the first step. The walk was then called off as “speed lock”. The fallback now leaves a soldier with a task alone. Near players this did not occur in about 1,900 walks.
+
+### Benchmark
+
+`python3 tools/run_tests.py ab --base 9c64f6f --head . -k steady_travel --repeat 8 -j auto`, run `ab1-8e3d07705e2b`, head build of `9bd449b`. Both sides complete, no script errors. Single walks have 32 trials a side, the ambush 16 squads a side.
+
+| Scene and measure | Base | Route hops |
+| --- | --- | --- |
+| Open ground, reached cover | 18 of 32 | **32 of 32** |
+| Open ground, seconds exposed | 9.7 | **5.0** |
+| Wall across the way, seconds to cover | 8.3 (31 of 32) | **6.5** (32 of 32) |
+| Follower of a standing leader, seconds to cover | 8.0 (30 of 32) | **5.4** (32 of 32) |
+| Enemy already known, seconds to cover | 7.4 | **5.5** |
+| Ambush, share of walks timed out | 20% | **0%** |
+| Ambush, share of walks of 8 s or more | 39% | **9%** |
+| Ambush, stops of 2.5 s or more per squad | 3.3 | **0.4** |
+| Ambush, waypoints as placed | all | all |
+
+An earlier run of the same scenes gave 27% and 1% timed out. These servers run at 30 frames a second. At 60, with a client connected, a last batch of 24 squads gave 36 of 142 walks timed out on the base and 1 of 140 with route hops.
+
+### Existing behaviour
+
+Sixteen existing cover, hop, attack, contact, smoke and waypoint benchmarks, three repeats (`ab1-5193967da173`, head `0d8d363`), ran without errors. Arrival, protection and obeyed orders were level in every controlled scene. Two rows were followed up.
+
+- **Squad advance.** Three repeats suggested 6–19 m less progress in three of four `bench_advance` scenes. Twelve repeats, 24 trials a side, gave +1.4 to +6.6 m in every scene, each within 1.4 standard errors. No loss.
+- **Travel under ATTACK.** Eight repeats of `travel_native_attack`: exposed share 0.35 to 0.24, `ATTACK` resumed 47% to 72%. In `travel_hop_attack` soldiers left cover about 5 s later once it was quiet (standard error 2.7). Not settled.
+
+### Tests
+
+`hemtt check`, `hemtt build --no-bin` and the self-test pass. The full suite with a headless client at `3b4b43a` passed 88 of 89 with no script errors, `test_hc_locality` included. The failure was `test_attack_cover`, see below. `test_steady_travel` and `test_hc_steady_travel` passed 16 of 16 repeats.
+
+- `test_cover_launch_waypoints` and `test_hc_cover_launch` fail now and then on the ordinary hop's launch: 2 of 20 runs on the base, 3 of 20 here at the same load, on the same assertions. `test_attack_cover` failed 4 of 16 on the base and 7 of 16 here, within chance of each other. No route hop appears in the failing logs. The engine’s `ATTACK` drags the soldier off while he is on `moveTo`.
+- `test_c3_direct_hop`, `test_c3_hop_guards` and `test_c3_hop_extensions` changed on purpose. `PATH` now stays on during a hop. The short launch, the snap and the refused corner are tested with the new setting off.
+
+### Remaining limits
+
+- `disableAI "MOVE"` during a run is not seen, and is lifted at the end.
+- Getting up from prone and turning still takes up to 1.9 s.
+- Indoors, on bridges and beyond 60 m the engine walks.
+- Under an `ATTACK` the engine can also run a soldier away from his cover. He makes headway, so nothing takes over, and the walk times out as before.
+- A mission speed cap below running speed or an ordered prone stance refuses a hop, as before. An order to stand or crouch is followed.
+
+### What to watch in play
+
+No human has watched this yet. Leave **Direct Cover Hops** on and compare with **Keep Moving Under Fire** off.
+
+1. A squad ambushed in the open by an enemy it has not seen. Does anyone still stand still for more than about two seconds?
+2. Runs round walls, rocks and vehicles, on slopes and in towns. Does anyone clip, slide or swing wide?
+3. Several soldiers running for the same wall.
+4. A waypoint moved in Zeus during a run, and a player's Move, Stop and return to formation.
+5. Whether a long run looks natural at all.
+
+**Next action** — Maintainer playtest of `claude/movement_execution`. Then the coordinator reviews the delivery. The two untouched defects are listed in the [study](../research/movement_execution.md#defects-seen-and-left-alone).
