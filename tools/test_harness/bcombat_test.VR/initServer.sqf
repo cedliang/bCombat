@@ -65,6 +65,7 @@ private _tests = [
 	["test_cover_hold", "tests\test_cover_hold.sqf"],
 	["test_cover_reassessment", "tests\test_cover_reassessment.sqf"],
 	["test_successive_cover", "tests\test_successive_cover.sqf"],
+	["test_voluntary_positioning", "tests\test_voluntary_positioning.sqf"],
 	["test_cover_route", "tests\test_cover_route.sqf"],
 	["test_cover_intents", "tests\test_cover_intents.sqf"],
 	["test_initiative", "tests\test_initiative.sqf"],

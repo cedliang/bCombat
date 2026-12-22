@@ -1,7 +1,12 @@
+// Long wall cases add 25-31 m openings, an exposed shortcut,
+// a free start, a second shutter, renewed passes and a reduced range.
+// The open variant has no low receiving wall. Count issue events
+// separately from claims because a snap belongs to the same journey.
 // One rifleman per lane. Natural sight before the wall appears. No
 // reveal or installed claim. Halt acquires the first wall in free lanes.
 // The route lanes send an ordinary travel task towards that same wall.
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
+call compile preprocessFileLineNumbers "bench\position_trace.sqf";
 private _saved = [bcombat_degradation_distance, bcombat_owner_log_size];
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
@@ -22,12 +27,16 @@ if (!isNil "bcombat_fnc_position_moves") then {
 	};
 };
 private _scenarios = [
+	["wall_yellow", 48, 9, "YELLOW"],
+	["wall_red", 48, 9, "RED"],
+	["wall_open", 48, 9, "YELLOW"],
+	["wall_limited", 48, 9, "YELLOW"],
 	["fence_yellow", 34, 9, "YELLOW"],
 	["fence_red", 34, 9, "RED"],
 	["fence_once", 34, 9, "YELLOW"],
 	["fence_no_memory", 34, 9, "YELLOW"]
 ];
-private _roles = ["single", "second", "working", "sealed", "lost", "order", "route", "edit", "short"];
+private _original = ["single", "second", "working", "sealed", "lost", "order", "route", "edit", "short"];
 private _body = {
 	params ["_u", "_e"];
 	{
@@ -38,6 +47,13 @@ private _body = {
 {
 	_x params ["_name", "_window", "_trials", "_mode"];
 	if !([_name] call BCB_runScenario) then { continue };
+	private _long = _name find "wall_" == 0;
+	private _roles = if (_long) then {
+		["shelter","shortcut","free","working","second","lost","order","edit","renew"]
+	} else { _original };
+	private _bare = _name == "wall_open";
+	private _radii = +bcombat_cover_radius;
+	if (_name == "wall_limited") then { bcombat_cover_radius = [12,0]; };
 	private _limit = missionNamespace getVariable ["bcombat_position_limit", -1];
 	private _memory = missionNamespace getVariable ["bcombat_position_memory", false];
 	if (_limit >= 0) then {
@@ -45,6 +61,7 @@ private _body = {
 		if (_name == "fence_no_memory") then { bcombat_position_memory = false; };
 	};
 	call BCB_beginIsolationCheck;
+	call BCB_positionBegin;
 	private _lanes = [];
 	private _men = [];
 	private _objects = [];
@@ -59,7 +76,7 @@ private _body = {
 	{
 		private _id = _forEachIndex;
 		private _base = [1100 + 3050 * (_id mod 3),1100 + 3050 * floor (_id / 3),0];
-		private _start = _base vectorAdd [0,-5.5,0];
+		private _start = _base vectorAdd [0,[-5.5,-1.55] select (_x == "free"),0];
 		private _u = [west, _start] call BCT_spawnUnit;
 		private _e = [east, _base vectorAdd [0,75,0]] call BCT_spawnUnit;
 		{
@@ -83,6 +100,16 @@ private _body = {
 		private _a = [["Land_CncWall4_F","Land_HBarrier_3_F"] select _working, _base vectorAdd [0,0,[0,-0.54] select _working]] call _wall;
 		_s set ["saw", parseNumber (([_u, _u targetKnowledge _e, time] call bcombat_fnc_sight_fix) isNotEqualTo [])];
 		_s set ["wall", _a];
+		if (_long && { !_working && { _role != "second" } }) then {
+			{ ["Land_Stone_8m_F",_base vectorAdd [_x,0,0]] call _wall; } forEach [5.8,13.6,21.4];
+			if (_bare) then {
+				{ ["Land_Stone_8m_F",_base vectorAdd [_x,0,0]] call _wall; } forEach [-5.8,-13.6,-21.4,-29.2,-37];
+			};
+			if (_role == "free" && { !_bare }) then {
+				["Land_Stone_8m_F",_base vectorAdd [-5.8,0,0]] call _wall;
+				["Land_HBarrier_3_F",_base vectorAdd [30,-1,-0.23]] call _wall;
+			};
+		};
 		_u enableAI "AUTOCOMBAT";
 		_u enableAI "PATH";
 		if (_role in ["route", "edit"]) then {
@@ -97,6 +124,7 @@ private _body = {
 	{
 		_x params ["_u","_e","_base","_role","_s"];
 		_s set ["zero",_zero];
+		_u setVariable ["BCB_position",[_name,_role,0,_zero]];
 		_s set ["label",[_name,_role]];
 		_u setVariable ["BCB_fence", [_s, _e, _body]];
 		_u addEventHandler ["FiredMan", {
@@ -121,6 +149,8 @@ private _body = {
 			diag_log format ["[fence hit] %1", [_s get "label", _time - (_s get "zero"), _screen, _view, _held]];
 			if (_screen >= 2) then { _s set ["protectedHits", 1 + (_s getOrDefault ["protectedHits",0])]; };
 		}];
+		// Free lane uses the start of observation instead of an arrival.
+		if (_role == "free") then { _s set ["first",0]; _s set ["cap",1e9]; };
 		if ("wp" in _s) then {
 			private _meta = createHashMapFromArray [["threatASL", ([_u, _e] call bcombat_fnc_get_threat_anchor) select 1]];
 			private _cover = [_base vectorAdd [0,-1.45,0], _s get "wall", 2, _meta];
@@ -147,8 +177,10 @@ private _body = {
 				_s set ["first", _t];
 				_s set ["cap", _hold select 4];
 				_s set ["return", parseNumber (([_u,"routeGroup",grpNull] call bcombat_fnc_cover_field) == group _u)];
-				if (_role != "sealed") then {
+				if (_role != "sealed" && { !_bare || { _role in ["second","working"] } }) then {
 					private _offset = [5,-1,-0.23];
+					if (_long && { _role != "second" }) then { _offset = [30,-1,-0.23]; };
+					if (_role == "shortcut") then { ["Land_HBarrier_3_F",_base vectorAdd [-16,-1,-0.23]] call _wall; };
 					if (_role == "short") then { _offset = [4.32,-1.2,-0.23]; };
 					["Land_HBarrier_3_F", _base vectorAdd _offset] call _wall;
 				};
@@ -174,6 +206,15 @@ private _body = {
 				["Land_CncWall4_F", _base vectorAdd [5,2,0]] call _wall;
 				["Land_HBarrier_3_F", _base vectorAdd [-5,-1,-0.23]] call _wall;
 			};
+			if (_long && { _role == "second" && { _t > 28 } } && { !("third" in _s) }) then {
+				_s set ["third",true];
+				["Land_CncWall4_F",_base vectorAdd [-5,2,0]] call _wall;
+				["Land_HBarrier_3_F",_base vectorAdd [-11,-1,-0.23]] call _wall;
+			};
+			if (_role == "renew" && { _t > 8 && { _t < 11 } } && { _t > (_s getOrDefault ["pass",0]) + 0.6 }) then {
+				_s set ["pass",_t];
+				[_u,_e,getPosATL _e,2] call bcombat_fnc_bullet_incoming;
+			};
 			private _goal = _base vectorAdd [0,-100,0];
 			if (_role in ["edit", "order"]) then {
 				_goal = _base vectorAdd [-80,-10,0];
@@ -196,6 +237,11 @@ private _body = {
 			private _screen = [_u,_e] call _body;
 			private _still = vectorMagnitude velocity _u < 0.5;
 			private _trigger = [_u, "trigger",""] call bcombat_fnc_cover_field;
+			if (_long && { _moving isNotEqualTo [] && { abs (_moving select 0) > 12 } } && { !("aimX" in _s) }) then {
+				_s set ["aimX",_moving select 0];
+			};
+			if (_long && { (_p select 0) > 24 }) then { _s set ["far",1]; };
+			if (_seeing && { _screen >= 2 }) then { _s set ["screened",1]; };
 			if ("first" in _s) then {
 				{
 					if (_x select 1) then { _s set [_x select 0, 1 + (_s getOrDefault [_x select 0,0])]; };
@@ -217,7 +263,7 @@ private _body = {
 		private _moves = _log select { _x select 3 == "position" };
 		private _pairs = [["role", _role], ["issued", {_x select 2 == "moving"} count _moves],
 			["landed", {_x select 2 == "holding"} count _moves], ["endStop", parseNumber (currentCommand _u == "STOP")]];
-		{ _pairs pushBack [_x, _s getOrDefault [_x,0]]; } forEach ["saw","checks","shots","hits","protectedHits","laterCap","gain","recovered","return","samples","planned","hitView0","hitView1","hitView2","hitView3","searches","searchMs","maxMs"];
+		{ _pairs pushBack [_x, _s getOrDefault [_x,0]]; } forEach ["screened","far","aimX","saw","checks","shots","hits","protectedHits","laterCap","gain","recovered","return","samples","planned","hitView0","hitView1","hitView2","hitView3","searches","searchMs","maxMs"];
 		{ _pairs pushBack [_x, _s getOrDefault [_x,"na"]]; } forEach ["first","firstView"];
 		{ _pairs pushBack [_x, (_s getOrDefault [_x,0]) / (1 max (_s getOrDefault ["samples",0]))]; } forEach ["blind","sight","screenSight","exposed","crossExposed","heldSight"];
 		[_name,_forEachIndex,_pairs] call BCB_emit;
@@ -227,6 +273,8 @@ private _body = {
 		bcombat_position_limit = _limit;
 		bcombat_position_memory = _memory;
 	};
+	call BCB_positionEnd;
+	bcombat_cover_radius = _radii;
 	[_name] call BCB_endIsolationCheck;
 	[_men + _objects] call BCT_cleanup;
 } forEach _scenarios;

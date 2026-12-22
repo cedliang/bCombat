@@ -123,6 +123,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_cover_hold": 27.0,
     "test_cover_reassessment": 20.0,
     "test_successive_cover": 14.0,
+    "test_voluntary_positioning": 14.0,
     "test_cover_route": 18.0,
     "test_evidence": 8.0,
     "test_contact_loss": 20.0,
