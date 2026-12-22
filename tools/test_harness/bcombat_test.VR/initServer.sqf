@@ -56,6 +56,7 @@ private _tests = [
 	["test_hc_locality", "tests\test_hc_locality.sqf"],
 	["test_hc_cover_launch", "tests\test_hc_cover_launch.sqf"],
 	["test_hc_long_strides", "tests\test_hc_long_strides.sqf"],
+	["test_hc_combat_order", "tests\test_hc_combat_order.sqf"],
 	["test_hc_cover_convention", "tests\test_hc_cover_convention.sqf"],
 	["test_hc_attack_codex", "tests\test_hc_attack_codex.sqf"],
 	["test_hc_steady_travel", "tests\test_hc_steady_travel.sqf"],

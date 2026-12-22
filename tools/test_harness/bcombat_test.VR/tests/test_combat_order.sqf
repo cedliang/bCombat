@@ -10,12 +10,15 @@
 //   K5 a soldier on a cover move and its hold: no hand-back until bCombat lets him go
 //   K6 bCombat's danger trigger keeps firing: no hand-back until it has been quiet
 //   K7 setting off: the order stays, and goes back once the setting is on again
-private _saved = [bcombat_combat_order_quiet, bcombat_allow_combat_handback];
+//   K8 no waypoint: a squad with nowhere to go keeps bCombat's COMBAT
+// Every squad but K8's has a MOVE waypoint and PATH off, so it stays in its place.
+private _saved = [bcombat_combat_order_quiet, bcombat_combat_order_settle, bcombat_allow_combat_handback];
 bcombat_combat_order_quiet = 3;
+bcombat_combat_order_settle = 3;
 bcombat_allow_combat_handback = true;
 
 private _squad = {
-	params ["_pos", "_beh"];
+	params ["_pos", "_beh", ["_route", true]];
 	private _g = createGroup [west, true];
 	{
 		private _u = _g createUnit ["B_Soldier_F", _pos vectorAdd _x, [], 0, "NONE"];
@@ -25,6 +28,12 @@ private _squad = {
 	} forEach [[0, 0, 0], [4, -4, 0], [-4, -4, 0]];
 	{ [[_x] call BCT_waitUnitInit, "soldier initialized"] call BCT_assertTrue } forEach units _g;
 	_g setBehaviour _beh;
+	// A route to follow, which only a squad on the move gets its behaviour back for. They stay where they are.
+	if (_route) then {
+		private _wp = _g addWaypoint [_pos vectorAdd [0, 900, 0], 0];
+		_wp setWaypointType "MOVE";
+		{ _x disableAI "PATH" } forEach units _g;
+	};
 	_g
 };
 private _orders = { (units _this) apply { combatBehaviour _x } };
@@ -37,9 +46,9 @@ private _back = { params ["_g", "_beh", ["_wait", 20]]; [{ [_g, _beh] call _all 
 BCT_coResults = [];
 BCT_coRunning = 0;
 private _case = {
-	params ["_label", "_pos", "_beh", "_code"];
+	params ["_label", "_pos", "_beh", "_code", ["_route", true]];
 	BCT_coRunning = BCT_coRunning + 1;
-	private _g = [_pos, _beh] call _squad;
+	private _g = [_pos, _beh, _route] call _squad;
 	// Each case returns a list of [condition, message] for the main thread to assert.
 	[_label, _g, _code, _orders, _all, _record, _order, _back] spawn {
 		params ["_label", "_g", "_code", "_orders", "_all", "_record", "_order", "_back"];
@@ -146,7 +155,7 @@ private _case = {
 	private _lapseAt = time;
 	_r pushBack [_lapsed, "K4 Arma's alarm lapsed"];
 	_r pushBack [[_g, "AWARE"] call _back, format ["K4 back to AWARE after the alarm (%1)", _g call _orders]];
-	_r pushBack [time - _lapseAt >= bcombat_combat_order_quiet - 0.5, format ["K4 waited %1 s after the lapse", (time - _lapseAt) toFixed 1]];
+	_r pushBack [time - _lapseAt >= bcombat_combat_order_settle - 0.5, format ["K4 waited %1 s after the lapse", (time - _lapseAt) toFixed 1]];
 	_r
 }] call _case;
 
@@ -154,6 +163,7 @@ private _case = {
 	params ["_g"];
 	_g call _order;
 	private _u = (units _g) select 2;
+	_u enableAI "PATH";
 	private _busy = { [_u] call bcombat_fnc_has_task || { [_u, "move"] call bcombat_fnc_owner_holds } };
 	private _r = [];
 	private _started = [_u, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[(getPosATL _u) vectorAdd [-6, 6, 0], objNull, 2]]] call bcombat_fnc_task_set;
@@ -188,6 +198,13 @@ private _case = {
 	_r
 }] call _case;
 
+["K8", [3500, 7000, 0], "AWARE", {
+	params ["_g"];
+	_g call _order;
+	sleep 12;
+	[[[_g, "COMBAT"] call _all, format ["K8 a squad with no route keeps COMBAT (%1)", _g call _orders]], [_g call _record, "K8 record kept"]]
+}, false] call _case;
+
 [[{ BCT_coRunning == 0 }, 75, 0.5] call BCT_waitUntil, "side-by-side cases finished"] call BCT_assertTrue;
 {
 	_x params ["_label", "_notes"];
@@ -205,6 +222,7 @@ bcombat_allow_combat_handback = true;
 [units _g] call BCT_cleanup;
 
 bcombat_combat_order_quiet = _saved select 0;
-bcombat_allow_combat_handback = _saved select 1;
+bcombat_combat_order_settle = _saved select 1;
+bcombat_allow_combat_handback = _saved select 2;
 BCT_coResults = nil;
 BCT_coRunning = nil;

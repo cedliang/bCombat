@@ -8,6 +8,7 @@
 //                            them, placed when the ambush starts
 //   lull_hidden              the same, but the first two only step behind a wall 30 m east and stay alive through the
 //                            lull. They come back with the third ambusher
+//   *_vanilla                the squad without bCombat (bcombat_allowed_sides = [east]): plain Arma, for reference
 // Metrics, times in seconds from the end of the first contact unless stated:
 //   ordered   the leader carried an order for COMBAT when the contact ended (bCombat's, as no one else gives one here)
 //   alarmS    Arma's own alarm lapsed (combatBehaviour of the group)    orderS  the leader's ordered behaviour left COMBAT
@@ -19,19 +20,23 @@
 //   first 10 s), cover (living and out of view at the end), dead, damage, shots, hits (rounds that struck an ambusher)
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
 private _scenarios = [
-	["after_contact", 175, 4, false],
-	["after_contact_nostride", 175, 4, false],
-	["lull_ambush", 150, 4, true],
-	["lull_hidden", 150, 4, true]
+	["after_contact", 175, 4, false, []],
+	["after_contact_nostride", 175, 4, false, []],
+	["after_contact_vanilla", 175, 4, false, [east]],
+	["lull_ambush", 150, 4, true, []],
+	["lull_ambush_vanilla", 150, 4, true, [east]],
+	["lull_hidden", 150, 4, true, []]
 ];
 private _savedStrides = bcombat_allow_long_strides;
+private _savedSides = +bcombat_allowed_sides;
 private _savedDetail = bcombat_degradation_distance;
 bcombat_degradation_distance = -1;
 private _contact = 25;
 private _lull = 80;
 {
-	_x params ["_name", "_window", "_trials", "_ambush"];
+	_x params ["_name", "_window", "_trials", "_ambush", "_sides"];
 	if !([_name] call BCB_runScenario) then { continue };
+	bcombat_allowed_sides = +_sides;
 	bcombat_allow_long_strides = _name != "after_contact_nostride";
 	private _hidden = _name == "lull_hidden";
 	call BCB_beginIsolationCheck;
@@ -85,7 +90,10 @@ private _lull = 80;
 			["exposed", 0], ["exposedN", 0], ["exposed10", 0], ["exposed10N", 0]]);
 	};
 	{
-		{ [[_x, 8] call BCT_waitUnitInit, "fixture soldier initialized"] call BCT_assertTrue } forEach ((_x get "team") + (_x get "opp"));
+		// Soldiers outside bcombat_allowed_sides never initialise bCombat.
+		{
+			if (_sides isEqualTo [] || { side _x in _sides }) then { [[_x, 8] call BCT_waitUnitInit, "fixture soldier initialized"] call BCT_assertTrue };
+		} forEach ((_x get "team") + (_x get "opp"));
 	} forEach _cases;
 	{
 		private _team = _x get "team";
@@ -258,4 +266,5 @@ private _lull = 80;
 	BCB_lastShot = nil;
 } forEach _scenarios;
 bcombat_allow_long_strides = _savedStrides;
+bcombat_allowed_sides = _savedSides;
 bcombat_degradation_distance = _savedDetail;

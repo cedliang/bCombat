@@ -5,7 +5,9 @@
 // bcombat_fnc_react_safe_ambush), because unseen fire seldom raises Arma's own alarm. Arma lets its alarm lapse about
 // half a minute after the enemy is out of sight. The order used to stay for good, and in COMBAT Arma moves a squad one
 // short trip at a time. So once Arma's alarm has lapsed and nothing has stirred the squad for a while, bCombat gives the
-// behaviour back: to each soldier whose order is still the one bCombat gave, what he was ordered before.
+// behaviour back: to each soldier whose order is still the one bCombat gave, what he was ordered before. Only a squad on
+// a MOVE waypoint gets it back. A squad without one, or holding, guarding or searching, gains no pace from it and keeps
+// its caution.
 //
 // "combatBehaviour group" reads Arma's alarm (SAFE before any contact, COMBAT while it is up, AWARE once it lapses).
 // "combatBehaviour unit" reads the order, and "behaviour unit" the stronger of the two. See docs/research/combat_alarm.md.
@@ -13,8 +15,12 @@
 // The record lives on the group, public, so a new owner can finish it: [[[unit, order before], ...], raised to]. Its
 // quiet clocks are local and start again on a new machine.
 
-// Seconds the alarm must stay down, and bCombat's own escalation triggers stay silent, before the order goes back.
-bcombat_combat_order_quiet = 15;
+// Seconds Arma's alarm must have stayed down before the order goes back, so a brief lapse does not hand it back.
+bcombat_combat_order_settle = 15;
+// Seconds since bCombat's own last escalation trigger (a near miss, a hit, a close shot). Unseen fire seldom raises Arma's
+// alarm, and when it does the alarm lapses 10 to 15 s after the last round, so this is what holds the order while an
+// unseen shooter pauses. After a fight with a seen enemy the alarm takes longer than this to lapse and settle.
+bcombat_combat_order_quiet = 45;
 
 // A soldier still carries the order bCombat gave. A long stride borrows AWARE from that order for a moment.
 bcombat_fnc_combat_order_ours = {
@@ -70,12 +76,17 @@ bcombat_fnc_combat_order_wait = {
 	};
 	if (_level != "COMBAT") exitWith { "not raised to combat" };
 	if (combatBehaviour _grp == "COMBAT") exitWith { _grp setVariable ["bcombat_combat_order_down", nil]; "alarm" };
-	private _down = _grp getVariable "bcombat_combat_order_down";
-	if (isNil "_down") then { _down = time; _grp setVariable ["bcombat_combat_order_down", _down]; };
+	// [since, last seen down]. A gap in the passes (a change of machine and back, bCombat switched off) starts it again.
+	private _down = _grp getVariable ["bcombat_combat_order_down", []];
+	if (_down isEqualTo [] || { time - (_down select 1) > 2 * bcombat_features_clock + 1 }) then { _down = [time, time]; };
+	_down set [1, time];
+	_grp setVariable ["bcombat_combat_order_down", _down];
 	switch (true) do {
-		case (time - _down < bcombat_combat_order_quiet): { "alarm settling" };
+		case (time - (_down select 0) < bcombat_combat_order_settle): { "alarm settling" };
 		case (time - (_grp getVariable ["bcombat_combat_order_stir", -1e6]) < bcombat_combat_order_quiet): { "fire" };
 		case (!([_leader] call bcombat_fnc_can_escalate)): { "behaviour locked" };
+		// Only a squad with somewhere to go gains anything. One that holds a place keeps its caution.
+		case ((([_grp] call bcombat_fnc_group_get_waypoint) select 2) != "MOVE"): { "no route" };
 		// A soldier in a task or a cover hold needs his COMBAT features until bCombat lets him go.
 		case ((units _grp) findIf { alive _x && { [_x] call bcombat_fnc_has_task || { [_x, "move"] call bcombat_fnc_owner_holds } } } >= 0): { "busy" };
 		default { "" };
