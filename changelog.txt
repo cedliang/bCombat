@@ -3,7 +3,7 @@ Unreleased
 
 * In the combined playtest build, a free AI-led follower can renew its formation order through a brief leader pause on an active MOVE route. More soldiers can advance together, but some strides can break briefly. A recent shot or usable assigned firing lane takes priority.
 
-* Combined playtest. AI-led soldiers who lose sight behind cover can use a lull to move directly to a nearby firing angle, up to twice within the original hold. They may stand higher or cross exposed ground to rejoin a fight. Enabled through Initiative in Lulls.
+* Voluntary positioning playtest. An AI-led rifleman who loses sight behind cover can walk to another fighting position within the cover search radius when a recent personal sighting makes the trip worthwhile. So can a free soldier of a halted squad behind the same wall. Each obligation allows up to four trips, within 20 m of where it began, or anywhere within the radius without an active waypoint. A sheltered route beats an exposed shortcut. On arrival the soldier takes the look he walked for, and moves on if that angle closes. A trip whose route strays into the open ends there. A soldier who already sees and can fire stays put. Uses Initiative in Lulls and, for free soldiers, Halt Cover. Contact Cover is unchanged and stays off by default. Trips can delay a return to the squad, and a soldier who stands to look is exposed.
 
 * AI-led soldiers can briefly interrupt an attack to reach cover. They can also pause at a screened firing position or shelter under fire while keeping the attack active. A detour can delay pursuit. Player-led groups keep their existing engagement rules.
 

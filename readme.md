@@ -30,7 +30,7 @@ Play a familiar mission with the defaults. Watch a squad come under fire near a 
 
 **[Combined movement and cover playtest](docs/plans/fluidity_cover_playtest.md).** AI-led followers in COMBAT can [keep moving through a leader’s pause](docs/plans/movement_fluidity.md) on an active MOVE route. Both changes are on by default. Watch how many soldiers cross together, whether they interrupt a good stride, and who follows a waypoint edit after contact.
 
-**[Fighting from successive positions](docs/plans/successive_cover.md).** After taking shelter, an AI-led rifleman who recently saw the enemy can move straight to a nearby low wall for another view and try again if that opening closes. Watch for firing from the new position, standing exposure and delay in returning to the squad. Disable **Initiative in Lulls** to turn these moves off along with other voluntary actions.
+**[Voluntary fighting positions](docs/plans/voluntary_positioning_claude_q7.md).** An AI-led rifleman behind a blind wall who recently saw the enemy can walk along it to a better opening up to the cover search radius, take the look he walked for, and move on when that angle closes. A free soldier of a halted squad can do the same. Watch for firing from the new position, standing exposure and delay in returning to the squad. Disable **Initiative in Lulls** to turn these moves off along with other voluntary actions. A smaller **Cover Object Search Radius** shortens how far they look.
 
 **In the development build**, an AI-led soldier reaching the usual cover time limit after taking fire may [stay up to ten more seconds](docs/plans/cover_reassessment.md) to recover or use a screened opening. A leader staying put can also delay the squad.
 
