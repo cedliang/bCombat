@@ -42,6 +42,7 @@ MEASURES = (
     ("scripts at start", lambda r: r.get("perf", {}).get("before", {}).get("scripts")),
     ("agents at start", lambda r: r.get("perf", {}).get("before", {}).get("agents")),
     ("CBA frame handlers at start", lambda r: r.get("perf", {}).get("before", {}).get("pfh")),
+    ("earlier tests on its ground", lambda r: len(r.get("ground_shared", {})) if "ground" in r else None),
 )
 
 
@@ -97,6 +98,14 @@ def compare(rows: list[dict], name: str) -> None:
         prev[r.get("previous", "(first)")][r["verdict"] == "pass"] += 1
     print("  previous test in the mission: " + ", ".join(
         f"{k} {v[0]}/{v[0] + v[1]}" for k, v in sorted(prev.items(), key=lambda kv: -sum(kv[1]))))
+    # Earlier tests whose soldiers stood near this one's, as failed/runs when it was there.
+    ground = defaultdict(lambda: [0, 0])
+    for r in mine:
+        for other in r.get("ground_shared", {}):
+            ground[other][r["verdict"] == "pass"] += 1
+    if ground:
+        print("  earlier tests on its ground (failed/runs): " + ", ".join(
+            f"{k} {v[0]}/{v[0] + v[1]}" for k, v in sorted(ground.items(), key=lambda kv: (-kv[1][0], -sum(kv[1])))))
     for r in bad:
         print(f"  - {time.strftime('%d %b %H:%M', time.localtime(r.get('time', 0)))} run {r.get('run')} "
               f"rev {r.get('rev')} S{r.get('shard')}#{r.get('position')}: {r.get('message', r['verdict'])[:300]}")

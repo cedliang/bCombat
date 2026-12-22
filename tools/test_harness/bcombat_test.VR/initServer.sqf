@@ -194,6 +194,12 @@ if (!_bootReady) then {
 	// time (the waits in these tests count real seconds), how late in simulated time a scheduled script woke, and
 	// what earlier tests left in the mission. The sampler wakes every half second and only reads.
 	BCT_perfWindow = [diag_tickTime, time, 1e9, 1e9, 0];
+	// The ground each test's soldiers stood on, in 250 m cells. The engine can keep state tied to a place after
+	// the units that made it are gone, so a later test on the same ground does not start clean. The mission's
+	// own units stand on one spot throughout and are left out.
+	BCT_groundCell = 250;
+	BCT_groundStanding = +allUnits;
+	BCT_groundCells = createHashMap;
 	BCT_perfSampler = [] spawn {
 		while { true } do {
 			sleep 0.5;
@@ -203,6 +209,12 @@ if (!_bootReady) then {
 				private _sim = time - _time;
 				BCT_perfWindow = [diag_tickTime, time, _fpsMin min diag_fpsMin,
 					[_ratioMin, _ratioMin min (_sim / (_real max 0.001))] select (_real > 0), _lagMax max (_sim - 0.5)];
+				{
+					if !(_x in BCT_groundStanding) then {
+						private _p = getPosATL _x;
+						BCT_groundCells set [format ["%1:%2", floor ((_p select 0) / BCT_groundCell), floor ((_p select 1) / BCT_groundCell)], true];
+					};
+				} forEach allUnits;
 			};
 		};
 	};
@@ -213,7 +225,8 @@ if (!_bootReady) then {
 	// bCombat's own running state (caches, counters, queues) changes legitimately and is left out.
 	BCT_stateSkip = ["bcombat_cache_", "bcombat_stats", "bcombat_debug_", "bcombat_owner_", "bcombat_danger_queue", "bcombat_maintenance_",
 		"bcombat_reservation", "bcombat_last_", "bcombat_pfh", "bcombat_suppression_pfh", "bcombat_lof_pfh", "bcombat_frame", "bcombat_hearing_",
-		"bcombat_player_positions", "bcombat_ammo_loudness", "bcombat_search_generation", "bcombat_suppression_units", "bcombat_hop_anim_cache"];
+		"bcombat_player_positions", "bcombat_ammo_loudness", "bcombat_search_generation", "bcombat_suppression_units", "bcombat_hop_anim_cache",
+		"bcombat_suppress_burst_", "bcombat_position_frame", "bcombat_position_scans"];
 	BCT_stateSnapshot = {
 		private _out = createHashMap;
 		{
@@ -251,7 +264,7 @@ if (!_bootReady) then {
 		private _state0 = createHashMap;
 		isNil { _state0 = call BCT_stateSnapshot; };
 		private _perfStart = [diag_tickTime, time, diag_frameNo, call BCT_perfCensus];
-		isNil { BCT_perfWindow = [diag_tickTime, time, 1e9, 1e9, 0]; };
+		isNil { BCT_perfWindow = [diag_tickTime, time, 1e9, 1e9, 0]; BCT_groundCells = createHashMap; };
 
 		call compile preprocessFileLineNumbers _testPath;
 
@@ -265,6 +278,9 @@ if (!_bootReady) then {
 				([0, (diag_frameNo - _frame0) / (_real max 0.001)] select (_real > 0)) toFixed 1,
 				([-1, _fpsMin] select (_fpsMin < 1e9)) toFixed 1, ([-1, _ratioMin] select (_ratioMin < 1e9)) toFixed 2,
 				_lagMax toFixed 2, _census0, call BCT_perfCensus];
+			if (count BCT_groundCells > 0) then {
+				diag_log text format ["[BCOMBAT_TEST] GROUND %1 %2", _testName, ((keys BCT_groundCells) joinString " ") select [0, 900]];
+			};
 			private _changed = [_state0, call BCT_stateSnapshot] call BCT_stateChanged;
 			if (_changed isNotEqualTo []) then {
 				diag_log text format ["[BCOMBAT_TEST] STATE %1 left changed: %2", _testName, (_changed joinString ",") select [0, 900]];

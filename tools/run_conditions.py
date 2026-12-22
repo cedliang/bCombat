@@ -23,6 +23,8 @@ from pathlib import Path
 RE_PERF = re.compile(r'\[BCOMBAT_TEST\]\s+PERF\s+(\S+)\s+(.*?)"?\s*$')
 # Shared state a test left changed: bCombat globals, side relations, the date (initServer.sqf).
 RE_STATE = re.compile(r'\[BCOMBAT_TEST\]\s+STATE\s+(\S+)\s+left changed:\s*(.*?)"?\s*$')
+# The 250 m cells a test's soldiers stood on (initServer.sqf), as "x:y".
+RE_GROUND = re.compile(r'\[BCOMBAT_TEST\]\s+GROUND\s+(\S+)\s+(.*?)"?\s*$')
 PERF_NUMBERS = ("t0", "real", "sim", "fps", "fpsmin", "ratiomin", "lag")
 CENSUS_FIELDS = ("units", "dead", "groups", "objects", "scripts", "agents", "pfh")
 
@@ -32,6 +34,41 @@ def parse_state_line(line: str) -> tuple[str, list[str]] | None:
     if not match:
         return None
     return match.group(1), [name for name in match.group(2).split(",") if name]
+
+
+def parse_ground_line(line: str) -> tuple[str, list[str]] | None:
+    match = RE_GROUND.search(line.rstrip("\r\n"))
+    if not match:
+        return None
+    return match.group(1), [cell for cell in match.group(2).split() if re.fullmatch(r"-?\d+:-?\d+", cell)]
+
+
+def mark_shared_ground(tests: list[dict], reach: int = 1) -> None:
+    """Note on each test the earlier tests of its mission whose soldiers stood within `reach` cells of its own.
+
+    `tests` is one mission in order. The engine keeps some state tied to a place after the units that made it
+    are gone, so a test on ground an earlier test used does not start clean.
+    """
+    def cells(rec):
+        out = set()
+        for cell in rec.get("ground", ()):
+            x, y = cell.split(":")
+            out.add((int(x), int(y)))
+        return out
+
+    seen = []
+    for rec in tests:
+        mine = cells(rec)
+        shared = {}
+        for name, theirs in seen:
+            near = sum(1 for (x, y) in mine
+                       if any(abs(x - a) <= reach and abs(y - b) <= reach for (a, b) in theirs))
+            if near:
+                shared[name] = near
+        if shared:
+            rec["ground_shared"] = shared
+        if mine:
+            seen.append((rec["test"], mine))
 
 
 def parse_perf_line(line: str) -> tuple[str, dict] | None:
@@ -318,6 +355,9 @@ def describe(record: dict) -> str:
         parts.append(f"{record['workers_max']} harness servers live")
     if record.get("state_changed"):
         parts.append("left changed " + ",".join(record["state_changed"])[:200])
+    if record.get("ground_shared"):
+        parts.append("on ground earlier tests used: " + ", ".join(
+            f"{name.removeprefix('test_')} ({count} cells)" for name, count in record["ground_shared"].items())[:200])
     before, after = perf.get("before"), perf.get("after")
     if before and after:
         parts.append("mission " + "/".join(str(before.get(k, "?")) for k in CENSUS_FIELDS) + " -> "

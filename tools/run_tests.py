@@ -1123,6 +1123,7 @@ def _run_single_shard(
     errors_in_test = 0
     details: list[str] = []
     state_by_test: dict[str, list[str]] = {}
+    ground_by_test: dict[str, list[str]] = {}
 
     proc = subprocess.Popen(
         docker_cmd,
@@ -1197,6 +1198,9 @@ def _run_single_shard(
                 state = conditions.parse_state_line(stripped)
                 if state:
                     state_by_test[state[0]] = state[1]
+                ground = conditions.parse_ground_line(stripped)
+                if ground:
+                    ground_by_test[ground[0]] = ground[1]
                 m_detail = RE_DETAIL.search(stripped)
                 if m_detail:
                     sep = "; " if m_detail.group(3) == "1" and details else ""
@@ -1216,6 +1220,8 @@ def _run_single_shard(
                         record["message"] = ("".join(details) or m_test.group(1))[:8000]
                     if tname in state_by_test:
                         record["state_changed"] = state_by_test.pop(tname)
+                    if tname in ground_by_test:
+                        record["ground"] = ground_by_test.pop(tname)
                     if errors_in_test:
                         record["script_errors"] = errors_in_test
                     errors_in_test = 0
@@ -1229,7 +1235,7 @@ def _run_single_shard(
             if (
                 verbose
                 or ("[BCOMBAT_TEST]" in stripped and not conditions.RE_PERF.search(stripped)
-                    and not conditions.RE_STATE.search(stripped))
+                    and not conditions.RE_STATE.search(stripped) and not conditions.RE_GROUND.search(stripped))
                 or stripped.startswith("[run]")
                 or _is_script_error(stripped)
             ):
@@ -1250,6 +1256,7 @@ def _run_single_shard(
 
     elapsed = time.monotonic() - start_time
     report = parse_rpt_log(captured_lines, timed_out=timed_out)
+    conditions.mark_shared_ground(test_records)
     return ShardResult(
         spec=spec,
         container_name=container_name,
@@ -2261,6 +2268,15 @@ def _run_parser_unit_tests() -> None:
     m_detail = RE_DETAIL.search(detail)
     assert m_detail and m_detail.groups() == ("test_tasks", "2", "1", "2", "K3 the attacker should reach the cover")
     assert not RE_FAIL.search(detail) and parse_rpt_log([detail]).failed == [], "DETAIL lines must not count as results"
+    ground = conditions.parse_ground_line("20:01:03 [BCOMBAT_TEST] GROUND test_lean 4:4 17:4 -1:31")
+    assert ground == ("test_lean", ["4:4", "17:4", "-1:31"]), ground
+    assert parse_rpt_log(["20:01:03 [BCOMBAT_TEST] GROUND test_lean 4:4"]).passed == []
+    mission = [{"test": "test_a", "ground": ["4:4", "17:4"]}, {"test": "test_b", "ground": ["30:30"]},
+               {"test": "test_c"}, {"test": "test_d", "ground": ["5:5", "17:6", "30:31"]}]
+    conditions.mark_shared_ground(mission)
+    assert "ground_shared" not in mission[1] and "ground_shared" not in mission[2], mission
+    assert mission[3]["ground_shared"] == {"test_a": 1, "test_b": 1}, mission[3]
+    assert "on ground earlier tests used: a (1 cells), b (1 cells)" in conditions.describe(mission[3])
 
 
 def cmd_self_test(_args: argparse.Namespace) -> int:
