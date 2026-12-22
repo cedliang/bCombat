@@ -3,12 +3,13 @@
 // opens the view again. Nothing is revealed or installed, except the incoming-fire cover move of the held lane.
 // Roles:
 //   far       free soldier behind the run, opening at its end
-//   held      the same, from a cover hold the incoming-fire move gives him at the first wall
+//   held      the same for a squad member, from a cover hold the incoming-fire move gives him at the first wall;
+//             his leader stands passive 20 m behind
 //   blind     the run without an opening: any trip is futile
 //   shortcut  a second, nearer opening reached only across open ground, against the sheltered far one
 //   working   a low barrier he can already see over: he should stay
 //   closing   once he lands, a wall closes that angle and a new barrier opens one a few metres on
-//   edit      his squad gets a new waypoint 2 s into his first trip (or at 20 s): he should follow it
+//   edit      his squad gets a new waypoint at 4.5 s, during a trip if one started: he should follow it
 //   lost      the enemy dies 1 s after the walls appear: no trip should follow
 //   duel      the far lane with damage on and an armed enemy behind his own barrier
 // Scenarios: vp_yellow and vp_red on the build's defaults; vp_conservative with the shorter value horizons where
@@ -89,6 +90,14 @@ private _body = {
 			[_x, _id] call BCB_watchTrialUnit;
 			_men pushBack _x;
 		} forEach [_u, _e];
+		if (_x == "held") then {
+			private _l = (group _u) createUnit ["B_Soldier_F", _base vectorAdd [0, -20, 0], [], 0, "NONE"];
+			[_l] call BCB_prepPassive;
+			_l disableAI "PATH";
+			[_l, _id] call BCB_watchTrialUnit;
+			(group _u) selectLeader _l;
+			_men pushBack _l;
+		};
 		_u setDir 0;
 		_u setPosATL _start;
 		_e setDir 180;
@@ -214,7 +223,7 @@ private _body = {
 			_s set ["legs", (_s getOrDefault ["legs", 0]) max (_episode getOrDefault ["legs", 0])];
 			if (_role == "lost" && { _t >= 1 } && { alive _e }) then { _e setDamage 1; };
 			private _goal = _base vectorAdd [-80, -10, 0];
-			if (_role == "edit" && { !("editAt" in _s) } && { _t >= 20 || { _t >= (_s getOrDefault ["firstIssue", 1e9]) + 2 } }) then {
+			if (_role == "edit" && { !("editAt" in _s) } && { _t >= 4.5 }) then {
 				_s set ["editAt", _t];
 				_s set ["editMoving", parseNumber (_moving isNotEqualTo [])];
 				private _wp = (group _u) addWaypoint [_goal, 0];
