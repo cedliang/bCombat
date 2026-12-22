@@ -46,7 +46,8 @@ private _ready = [{
 // Each lane's command, behaviour, mode, knowledge, assigned target and speed, to tell a slow engagement from none.
 [_ready,format ["native engagement present (after %1 s: %2)",(time - _engageFrom) toFixed 1,(_lanes select [0,3]) apply {
 	_x params ["_kind","_u","_e"];
-	[_kind,currentCommand _u,behaviour _u,unitCombatMode _u,(_u knowsAbout _e) toFixed 1,assignedTarget _u == _e,(vectorMagnitude velocity _u) toFixed 1]
+	[_kind,currentCommand _u,behaviour _u,unitCombatMode _u,(_u knowsAbout _e) toFixed 1,assignedTarget _u == _e,(vectorMagnitude velocity _u) toFixed 1,
+		"leader",currentCommand leader _u,unitReady _u,[_u] call bcombat_fnc_task_get_name,(([_u] call BCT_ownerEntries) select [0 max (count ([_u] call BCT_ownerEntries) - 3),3])]
 }]] call BCT_assertTrue;
 if (_ready) then {
 	{
