@@ -48,6 +48,7 @@ call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\owner.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\cover.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\utility.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\movement.sqf";
+call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\stride.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\hop.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\route.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\lean.sqf";

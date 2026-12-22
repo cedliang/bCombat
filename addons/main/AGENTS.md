@@ -21,6 +21,7 @@ All libraries are plain SQF files that define global `bcombat_fnc_*` code variab
 | `lib/grenades.sqf` | Throw eligibility and queuing |
 | `lib/event_handlers.sqf` | `FiredMan`, `Hit`, `Suppressed` handlers |
 | `lib/grenade_evade.sqf` | Temporary release of bCombat restrictions for native grenade evasion |
+| `lib/stride.sqf` | Long strides: a stopped soldier on the squad's MOVE route plans his next stretch in AWARE, without an order |
 | `lib/hop.sqf` | Direct cover hops, clearance and return to normal movement |
 | `lib/route.sqf` | The way round obstacles that a hop follows to cover, from a clear lane or `calculatePath` |
 | `lib/suppression.sqf` | Incoming-fire reactions, suppression PFH, recovery, stance resolver |
@@ -59,6 +60,7 @@ Keep candidate evaluation free of commands, new claims, reservations and action 
      - hearing scouts (`doMove`)
      - standalone suppressive return fire (`doTarget`/`doWatch`/`suppressFor`)
      - the initiative handback (`doTarget`)
+     - long strides (`setCombatBehaviour` for up to a second, never an order)
 
      `docs/command_ownership.md` lists every site with its owner call, guard and release. Do not add another one; if one is unavoidable, it asks the owner before it acts. If you touch one, keep it on that list's terms and update the inventory.
    - **A cover hold outlives its task.** After `task_move_to_cover` ends, bCombat still owns the soldier's `STOP` through the `"move"` claim in the owner record (`lib/owner.sqf`) until `bcombat_fnc_task_rejoin` releases it, or until someone else gives the soldier an order: the group's `CommandChanged` handler then releases the claim at once, without commands. The handler knows bCombat's own commands only through the claim, and the event can fire inside the command. So a bCombat command to a soldier whose claim records a `STOP` must re-take the claim first (`cover_claim_move`) or release it first (`task_rejoin`). `has_task` is false during the hold, so anything that moves or stops a soldier outside a task asks `owner_may_act` with `"move"`, which checks it. Read and write the record only through `owner.sqf`'s functions, never with `getVariable "bcombat_owner"` (tests excepted). Log every transition of an activity on the record with `bcombat_fnc_owner_log`, with the reason taken from the decision itself, so the decision log can answer "why did he do that?".

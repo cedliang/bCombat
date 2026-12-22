@@ -1,6 +1,6 @@
 # Moving through a leader’s pause
 
-[Movement fluidity](../decision_roadmap.md#movement-fluidity) · Playable experiment · 22 December 2026 · `codex/movement_fluidity` from `0aa4540`
+[Movement fluidity](../decision_roadmap.md#movement-fluidity) · Merged in `8b239cc`, unreleased · 22 December 2026 · `codex/movement_fluidity` from `0aa4540` · [Long strides](long_strides.md) replace it while that setting is on
 
 ## Before implementation
 

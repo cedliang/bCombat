@@ -1,8 +1,8 @@
 # Movement and cover experiment briefs
 
-22 December 2026 · [Roadmap](../decision_roadmap.md#what-to-do-next) · [Merged gameplay](../plans/attack_tactical_authority_synthesis.md#integration-on-master) · [Current delivery and playtest handover](prototype_review.md)
+22 December 2026 · [Roadmap](../decision_roadmap.md#what-to-do-next) · [Merged gameplay](../plans/attack_tactical_authority_synthesis.md#integration-on-master) · [Original component review](prototype_review.md)
 
-**Original briefs.** Both gameplay branches have been delivered for playtesting. The benchmark is in progress. The instructions below record the initial scope and the earlier controls. Follow the [review](prototype_review.md) for actual results, pins and outstanding decisions.
+**Original briefs, now delivered.** Use the [current playtest and field results](positioning_playtest.md) for status and the [direction note](coordinator_handoff.md) for decisions. The assignments below preserve historical controls and rationale. No worker is still due to report.
 
 ## Direction from play
 

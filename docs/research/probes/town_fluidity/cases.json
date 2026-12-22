@@ -1,0 +1,8 @@
+[{"id":"typical","name":"Typical crossing","scene":"travel","route":"NeoWest","block":2,"arms":["v125","combined","combined_helper"],"open":205,
+  "note":"Neochori, no enemy, squad already in COMBAT. Of all 72 crossings, this is the one whose three squads sit closest to their builds’ middle values. v1.25 gets farther because more men walk at once. The combined build keeps the squad closer together and turns with the waypoint."},
+ {"id":"tail","name":"Longest stall","scene":"travel","route":"KavalaN","block":9,"arms":["v125","combined","combined_helper"],"open":150,
+  "note":"Kavala, no enemy. The longest stall of the combined build: 149 seconds in which at least five men stay where they are. The leader has a live order to move and does not go. When the waypoint moves, all six follow it."},
+ {"id":"mislead","name":"Good average, man left behind","scene":"travel","route":"LakkaN","block":9,"arms":["v125","combined","combined_helper"],"open":205,
+  "note":"Lakka, no enemy. The v1.25 squad gains 137 m on average, more than most. One soldier is still at the start after 150 seconds, the leader ends up more than 200 m from him, and nobody follows the new waypoint. The combined squad barely leaves at all."},
+ {"id":"after","name":"After a fight","scene":"contact","route":"ParosE","block":14,"arms":["v125","combined","combined_nocall"],"open":170,
+  "note":"Paros. The opponents are removed at 1:30. The first two squads stay in COMBAT and creep on. In the third, bCombat may not order COMBAT itself, so the game drops the squad back to AWARE about half a minute later and it walks on together."}]

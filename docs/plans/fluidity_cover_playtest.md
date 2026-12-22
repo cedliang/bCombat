@@ -1,6 +1,6 @@
 # Movement and successive cover
 
-Private evaluation of `codex/fluidity_cover_playtest` · Gameplay `f65a95a` · Control `5f6d839`
+Private evaluation of `codex/fluidity_cover_playtest` · Gameplay `f65a95a` · Control `5f6d839` · Superseded by the [combined build merged in `8b239cc`](voluntary_positioning_synthesis.md#integration-on-master)
 
 Load the playtest kit’s `@bCombat` alongside CBA_A3 in Arma 3 2.22 or later. Unload other bCombat copies and use the same PBO on each machine that owns AI. The file is unsigned. The version banner is unchanged.
 
