@@ -2273,7 +2273,8 @@ bcombat_fnc_task_move_to_cover = {
 	// teleport when MOVE/PATH wake up over an unreplaced doMove (VR probe, December 2026).
 	private _hopOnEnd = {
 		params ["_u", "_res", "_p", "_tASL", "_t", "_claim", "_ho", "_position"];
-		if (_position && { !([_u, _t, _p, _claim select 5] call bcombat_fnc_position_travel_intact) }) exitWith { false };
+		if (_position && { !([_u, _t, _p, _claim select 5] call bcombat_fnc_position_travel_intact)
+			|| { !([_u, _p, true] call bcombat_fnc_owner_move_intact) } }) exitWith { false };
 		_claim params ["_anc", "_pMove"];
 		if (_res in ["order", "remote", "dead", "not eligible", "cannot reposition", "cover ended", "vehicle"]) exitWith { false };
 		if !([_u] call bcombat_fnc_is_ai_unit && { [_u, _p] call bcombat_fnc_can_move_to_cover }) exitWith { false };

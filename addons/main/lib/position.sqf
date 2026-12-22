@@ -41,7 +41,7 @@ bcombat_fnc_position_value = {
 	private _parts = [
 		_use * _angle * _confidence, _use * (3 + 2 * _screen),
 		-(_use * (3 - _screen) * (0.8 + _level / 25)) * (parseNumber (_posture != "")),
-		-1.5 - 0.06 * _metres, -(1.1 + _level * 0.015) * (_exposed max 0),
+		-1.5 - 0.06 * _metres, -(1.20 + _level * 0.015) * (_exposed max 0),
 		[ -4,0 ] select _short, [0,-35] select _reverse, _progress
 	];
 	_terms append _parts;

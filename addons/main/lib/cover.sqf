@@ -659,7 +659,7 @@ bcombat_fnc_cover_eval_outdoor = {
 	// the end leaves it at the edge of the lee or in the open (seen in halt and cover-hold testing). Keep spots on a
 	// long wall 1.5 m in from its ends.
 	private _endMargin = [0.55, 1.5] select (_maxDim >= 5);
-	// For voluntary fire lanes sample the centre and both protected
+	// For long voluntary fire lanes sample the centre and both protected
 	// ends as well as the approach. Keep reactive enumeration unchanged.
 	private _addAngles = {
 		params ["_axis","_middle","_extent"];
@@ -684,7 +684,7 @@ bcombat_fnc_cover_eval_outdoor = {
 			private _leeY = _cy + _side * (_hy + 0.85);
 
 			private _xs = [_anchorX];
-			if (_slots isEqualType []) then { [_xs,_cx,_inset] call _addAngles; };
+			if (_maxDim >= 5 && { _slots isEqualType [] }) then { [_xs,_cx,_inset] call _addAngles; };
 			if (_dx >= 3.0) then {
 				{
 					private _sx = (_x max (_cx - _inset)) min (_cx + _inset);
@@ -716,7 +716,7 @@ bcombat_fnc_cover_eval_outdoor = {
 			private _leeX = _cx + _side * (_hx + 0.85);
 
 			private _ys = [_anchorY];
-			if (_slots isEqualType []) then { [_ys,_cy,_inset] call _addAngles; };
+			if (_maxDim >= 5 && { _slots isEqualType [] }) then { [_ys,_cy,_inset] call _addAngles; };
 			if (_dy >= 3.0) then {
 				{
 					private _sy = (_x max (_cy - _inset)) min (_cy + _inset);

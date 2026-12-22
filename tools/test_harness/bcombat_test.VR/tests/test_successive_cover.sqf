@@ -100,8 +100,8 @@ if (_settled && { "limits" in _episode }) then {
 		_u setVariable ["BCT_checkTransfer",true];
 		bcombat_fnc_cover_launch = {
 			private _accepted = _this call BCT_transferLaunch;
-			_this params ["_actor","","_args","_claim"];
-			if (_accepted && { !isNil "_claim" } && { _actor getVariable ["BCT_checkTransfer",false] } && { _args select 2 == "position" }) then {
+			_this params ["_actor","","_args",["_claim",[]]];
+			if (_accepted && { count _claim >= 6 } && { _actor getVariable ["BCT_checkTransfer",false] } && { _args select 2 == "position" }) then {
 				private _guard = _claim select 5;
 				private _probe = [_actor,_args select 1,(_args select 0) select 0,_guard];
 				[_probe call bcombat_fnc_position_travel_intact,"claimed transfer can continue"] call BCT_assertTrue;
