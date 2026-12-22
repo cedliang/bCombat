@@ -175,6 +175,14 @@ if (_sent == "position") then {
 		[_sees > bcombat_visibility_threshold, format ["V4 regains the view %1", _sees]] call BCT_assertTrue;
 		[[_u, "released"] call BCT_ownerEntries, [], "V4 no hand-back on arrival"] call BCT_assertEqual;
 		[currentCommand _u, "STOP", "V4 holds at the opening"] call BCT_assertEqual;
+		_grp setCombatMode "YELLOW";
+		_u setUnitCombatMode "YELLOW";
+		private _fought = [{
+			("committed" in _episode) && { ((_episode get "committed") select 1) != "" }
+				&& { ([_u, "VIEW", _e] checkVisibility [eyePos _u, eyePos _e]) > bcombat_visibility_threshold }
+		}, 10] call BCT_waitUntil;
+		[_fought, format ["V4 fights from the landing in the pose it walked for %1 %2 %3", _episode getOrDefault ["committed", []], stance _u,
+			([_u] call BCT_ownerEntries) select [0 max (count ([_u] call BCT_ownerEntries) - 4)]]] call BCT_assertTrue;
 	};
 	// ---------- V5 ----------
 	private _route = _grp addWaypoint [_base vectorAdd [0, -60, 0], 0];

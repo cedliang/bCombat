@@ -2088,6 +2088,14 @@ bcombat_fnc_cover_launch = {
 		_args param [8, []]
 	} else { [] };
 	[_unit, _anchor, _pos, _priorMove, _sharedRoute, _duty, (_cover select 2) != 1] call bcombat_fnc_cover_claim_move;
+	// The trip was chosen to fight from its landing in one pose: the first look there takes it as decided.
+	if (_trigger == "position") then {
+		private _meta = _cover param [3, createHashMap];
+		private _episode = [_unit, "episode", createHashMap] call bcombat_fnc_cover_field;
+		if (_meta isEqualType createHashMap && { "limits" in _episode }) then {
+			_episode set ["engage", [_pos, _meta getOrDefault ["engage", ""], _meta getOrDefault ["threatASL", []]]];
+		};
+	};
 	// A hop commits here. The first native leg can still uncover a
 	// private order in this same call, before any travel was issued.
 	private _deadline = _pending deleteAt 0;

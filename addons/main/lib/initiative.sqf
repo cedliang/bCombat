@@ -177,7 +177,22 @@ bcombat_fnc_initiative_opening = {
 	};
 	([_view, _level, _bold, _age, _rises, _spot isNotEqualTo []] call bcombat_fnc_opening_choice) params ["_winner", "_options"];
 	private _chosen = [];
-	if (count _episode > 0) then {
+	// The walk here already paid for this look. Take it once, if the pose still sees the same point; a closed
+	// angle or a moved sighting goes back to the ordinary comparison.
+	private _commit = _episode getOrDefault ["engage", []];
+	if (_commit isNotEqualTo []) then {
+		_episode deleteAt "engage";
+		_commit params ["_at", "_pose", "_angle"];
+		if (_unit distance2D _at < 1.5 && { _angle isNotEqualTo [] } && { _angle distance2D _point < 2 }
+			&& { _level <= 25 } && { _rises findIf { (_x select 0) == _pose } >= 0 }) then {
+			_winner = _pose;
+			_chosen = [_pose];
+			_episode set ["committed", [time, _pose]];
+		} else {
+			_episode set ["committed", [time, ""]];
+		};
+	};
+	if (count _episode > 0 && { _chosen isEqualTo [] }) then {
 		_chosen = [_unit, _target, _point, [_age, _fixAge] select (_fixAge >= 0), _level, _bold, _options, _episode] call bcombat_fnc_position_compare;
 		_winner = _chosen select 0;
 	};
