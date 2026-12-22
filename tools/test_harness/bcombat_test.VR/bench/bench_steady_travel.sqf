@@ -7,7 +7,7 @@
 //   travel_ambush   two squads of six on a route past scattered walls, each ambushed by four riflemen nobody has seen.
 //                   They choose their covers themselves. The ambushers disappear 45 s later.
 // arrived is within 2.5 m of the spot when the task ends or at 12 s. still counts seconds below 0.5 m/s before that,
-// longest the longest such stop, seen the share of the walk with a clear line from the enemy. wall counts frames
+// longest the longest such stop, prone those lying down when the order comes, seen the share of the walk with a clear line from the enemy. wall counts frames
 // with the body centre inside a wall. In the ambush, walks counts the squad's walks to cover, made those that got there,
 // timedOut those given up as too slow, slow those of 8 s or more, stops the times a man on such a walk stood for 2.5 s,
 // and route the squad's waypoints left as the mission placed them.
@@ -16,7 +16,8 @@ private _scenarios = [
 	["travel_open", 14, 4, [false, false, false]],
 	["travel_wall", 14, 4, [true, false, false]],
 	["travel_member", 14, 4, [true, true, false]],
-	["travel_known", 14, 4, [true, false, true]]
+	["travel_known", 14, 4, [true, false, true]],
+	["travel_ambush", 110, 2, []]
 ];
 private _savedSmoke = bcombat_allow_smoke_grenades;
 private _savedDetail = bcombat_degradation_distance;
@@ -24,7 +25,7 @@ bcombat_allow_smoke_grenades = false;
 bcombat_degradation_distance = -1;
 {
 	_x params ["_name", "_window", "_trials", "_setup"];
-	if !([_name] call BCB_runScenario) then { continue };
+	if (_name == "travel_ambush" || { !([_name] call BCB_runScenario) }) then { continue };
 	_setup params ["_block", "_follower", "_known"];
 	call BCB_beginIsolationCheck;
 	private _all = [];
@@ -75,6 +76,7 @@ bcombat_degradation_distance = -1;
 			_x set ["t0", time];
 			_x set ["last", time];
 			_x set ["at", getPosASL _u];
+			_x set ["prone", parseNumber (stance _u == "PRONE")];
 			[{
 				params ["_rec", "_handle"];
 				private _u = _rec get "u";
@@ -112,7 +114,7 @@ bcombat_degradation_distance = -1;
 			["arrived", parseNumber _arrived], ["took", if (_arrived) then { (_x get "end") toFixed 2 } else { "na" }],
 			["first", if ((_x get "first") < 0) then { "na" } else { (_x get "first") toFixed 2 }],
 			["still", (_x get "still") toFixed 2], ["longest", (_x get "longest") toFixed 2], ["seen", ((_x get "seen") / ((_x get "total") max 0.01)) toFixed 2],
-			["exposedFor", (_x get "seen") toFixed 2], ["wall", _x get "wall"]
+			["exposedFor", (_x get "seen") toFixed 2], ["wall", _x get "wall"], ["prone", _x get "prone"]
 		]] call BCB_emit;
 	} forEach _recs;
 	[_name] call BCB_endIsolationCheck;
