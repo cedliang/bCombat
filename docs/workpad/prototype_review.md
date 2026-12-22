@@ -2,7 +2,7 @@
 
 22 December 2026 · [Coordinator index](README.md) · [Roadmap](../decision_roadmap.md#what-to-do-next) · [Original briefs and controls](fluidity_and_cover.md)
 
-**Decision pending.** Two xhigh subagents finished independent branches. The coordinator recommends separate playtests. Neither has a recorded human verdict or approval to merge. No combined build exists. Check for newer instructions from the maintainer before acting. The independent benchmark assignment is underway.
+**Earlier standalone reviews.** Both components were subsequently published and included in `3266f6e`, then `9c64f6f`. See [the current playtest, field comparison and branch map](positioning_playtest.md). The results below concern the individual prototypes. Neither needs a separate merge.
 
 ## Pins and recovery
 
@@ -12,9 +12,9 @@ Use the full history of master. Last release `v1.28` points to `e70e63d`. The ma
 | --- | --- | --- | --- |
 | `codex/movement_fluidity` | `7596316` | `79c812f` | `docs/plans/movement_fluidity.md` |
 | `codex/successive_cover` | `635fa43` | `dff3e70` | `docs/plans/successive_cover.md` |
-| `codex/teamfight_benchmarks` | In progress on a separate host | Test the unchanged control first | `docs/plans/teamfight_benchmarks.md` in the developer checkout |
+| `codex/teamfight_benchmarks` | Delivered separately at `bcfa7f0` | Harness only | `docs/plans/teamfight_benchmarks.md` on the harness revision |
 
-Neither prototype was published to origin. Both branch heads contain the tested addon tree. The ignored **`tmp/coordinator_handoff_0aa4540/bCombat-coordinator-0aa4540.zip`** in the original main checkout contains their Git bundle, a baseline mod, two unsigned kits, replays, logs, analyzer inputs and a branch inventory. The private successor prompt gives the SSH source. SHA-256 of the ZIP is `2101f3364911e7c9c94a41db8395987c0527d58deefa907147c774b061f21c31`. Preserve the originals. Use a new directory to unpack the archive and verify its checksums. The README explains the optional background bundle.
+Both standalone branch heads on origin contain their tested addon trees. The ignored **`tmp/coordinator_handoff_0aa4540/bCombat-coordinator-0aa4540.zip`** in the original main checkout contains their Git bundle, a baseline mod, two unsigned kits, replays, logs, analyzer inputs and a branch inventory. SHA-256 of the ZIP is `2101f3364911e7c9c94a41db8395987c0527d58deefa907147c774b061f21c31`. Preserve the originals. Use a new directory to unpack the archive and verify its checksums. The README explains the optional background bundle.
 
 From a full clone with the prerequisite commit, read the local branches directly if available. Otherwise, from the repository root with the archive extracted at the path below, use this verified import. It keeps existing branches and worktrees intact.
 
@@ -22,7 +22,7 @@ From a full clone with the prerequisite commit, read the local branches directly
 D="$PWD/tmp/coordinator_handoff_0aa4540"
 (cd "$D" && sha256sum -c SHA256SUMS)
 git bundle verify "$D/prototypes.bundle"
-git fetch --no-tags "$D/prototypes.bundle" 'refs/heads/codex/*:refs/remotes/handoff/codex/*'
+git fetch --no-prune --no-tags "$D/prototypes.bundle" 'refs/heads/codex/*:refs/remotes/handoff/codex/*'
 git rev-parse handoff/codex/movement_fluidity handoff/codex/successive_cover
 git show handoff/codex/movement_fluidity:docs/plans/movement_fluidity.md
 git show handoff/codex/successive_cover:docs/plans/successive_cover.md
@@ -32,7 +32,7 @@ Open `bCombat_playtest_review.zip` separately. Its `independent-review.md` links
 
 ## Movement through a pause
 
-**Play this first.** A follower with a live formation plan can renew it through a pause by the leader. An assigned target with a blocked lane need no longer prevent that. Existing personal orders, active engagement, locks, movement claims and hand-back retain priority. The implementation uses the existing unscheduled same-leader `doFollow` issuer and retains no movement history. It cannot free a soldier already attacking or following a leader who has switched to an owned STOP.
+**Standalone movement control.** A follower with a live formation plan can renew it through a pause by the leader. An assigned target with a blocked lane need no longer prevent that. Existing personal orders, active engagement, locks, movement claims and hand-back retain priority. The implementation uses the existing unscheduled same-leader `doFollow` issuer and retains no movement history. It cannot free a soldier already attacking or following a leader who has switched to an owned STOP.
 
 - In `ab1-6ad132b07f24`, at least four of six advanced together in 12.9% of samples on master and 23.4% on the candidate. Three fresh pairs each had open ground, staggered walls and two contact lanes. All 12 leader plans per build retained the edit. Short interruptions increased from 0.78 to 2.19 per 100 advancing metres. Most additional breaks were on quiet ground. RED restarts were weaker, largely before the first candidate command. Watch animation, spacing and the last man at ground level.
 - The historical helper and candidate produced similar overlap in a separate experiment, 18.7% and 18.3%. Only 4/16 old leader plans followed the edited route against 16/16 on the candidate. If the new build looks choppy, try the 5.5 s renewal spacing control from `ab1-ecb3571de936`. It reduced brief interruptions but also gave up simultaneous progress.
@@ -50,10 +50,8 @@ Open `bCombat_playtest_review.zip` separately. Its `independent-review.md` links
 
 Both builds passed HEMTT, harness self-test, ten focused regressions each and HC locality. **No full suite passed.** Movement passed 83/85 twice. Cover passed 85/86 then 84/86. Across the runs the failures involved perception, initial ATTACK, interrupted travel or initial fire bearing. In the last run the missing bearing cascaded into 111 script diagnostic lines. All failed cases passed separately. The affected setups offer little evidence of a direct prototype command. Their intermittency and the observed travel failures remain unresolved. Keep the logs, verify failures on the intended integration build and separate missing prerequisites from actual travel. Hosted play, Zeus, JIP and transfers during combat remain human checks.
 
-1. Get the maintainer's observations for each exact build. Prefer a fast, reversible gameplay revision where a visible shortcoming remains. Accept slower progress, some exposure or a benchmark loss when the trade improves the fight. Preserve editable squad routes, mission locks, perceived knowledge and current fire permissions. Keep one tactical valuation for YELLOW and RED.
-2. Check for the benchmark handoff before starting any overlapping work. At inspection the branch was at `0aa4540` with an uncommitted plan marked in progress and no published tip. Verify actual implementation and fixture digest on arrival. Compare 24 versus 24 under damage using fresh mission pairs, same-build variation, observer cost, simulation speed, simultaneous progress, useful protected participation and actual order execution. Count how often each prototype could intervene. Keep the small reproductions too.
-3. If the maintainer authorises a combined evaluation, preserve both standalone controls and use a separate branch. The code edits affect separate functions in `predicates.sqf`. Reconcile overlapping documentation and test registrations. Check release from the second hold, leader movement, first free maintenance pass, a concurrent order edit and renewed fire. No combined gameplay has been tested. Agree substantive merges with the maintainer.
+The combined control passed 86/86. See `git show 3266f6e:docs/plans/fluidity_cover_playtest.md` for the overlapping hold and formation guards, actual travel costs and mixed results on simultaneous movement. Keep standalone controls for attribution. Check release from a second hold, leader movement, the first free maintenance pass, a concurrent order edit and renewed fire in a real multi-member fight.
 
 ## Branch disposition
 
-At inspection 65 of 140 advertised origin heads were outside master history. Many are [older comparisons](prototypes.md#branch-disposition), including 51 cover policy experiments. Retain Recovery for a demonstrated compatibility problem. The fighting-from-cover source alternatives, ATTACK research and lease alternatives are references. The accepted syntheses are already in history. The two playtests plus 29 other local-only unmerged heads are preserved in separate bundles. The latter include the earlier move response, routed departures, opening reliability and hold-exit studies. Treat those as background unless new evidence reopens a decision. Never infer a merge queue from ancestry alone.
+At the original standalone inspection 65 of 140 advertised origin heads were outside master history. Many are [older comparisons](prototypes.md#branch-disposition), including 51 cover policy experiments. Retain Recovery for a demonstrated compatibility problem. The fighting-from-cover source alternatives, ATTACK research and lease alternatives are references. The accepted syntheses are already in history. The two playtests plus 29 other local-only unmerged heads are preserved in separate bundles. The latter include the earlier move response, routed departures, opening reliability and hold-exit studies. Treat those as background unless new evidence reopens a decision. Never infer a merge queue from ancestry alone.

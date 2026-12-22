@@ -2,6 +2,8 @@
 
 **Handover · 22 December 2026** · [How to take over](../coordinator.md) · [Decision roadmap](../decision_roadmap.md)
 
+**Read first** · [What we are trying to make the soldier do](coordinator_handoff.md) explains the decisions and product direction. [Voluntary positioning and the next advance](positioning_playtest.md) has the current playtest, branch dispositions, field evidence and next experiment. These supersede the older separate-playtest and benchmark status in the roadmap. Keep its [decision model](../decision_roadmap.md#1-decision-model).
+
 **Release baseline · [v1.28](../../changelog.txt).** Use the annotated tag `v1.28` for comparisons. Base new work on current master. [Integration, signed package and verification](../plans/fighting_from_cover.md#release-and-integration) · [Evidence and next decisions](after_1_28.md). Keep `9ad144b` for v1.26 replays and `3eaebab` for the v1.27.1 departures.
 
 ## Current checkpoint
@@ -10,13 +12,13 @@
 
 **CEH is the released default, merged in `787a100`.** [Production code and checks](../plans/cover_launch_integrity.md#editable-routes-and-overlapping-cover-moves) at `912483d` build on `635c1f3` and retain the first-issue cooldown correction. Use editable group waypoints for squad movement. [The public guide](../../readme.md#for-mission-makers-and-server-admins) describes the same-point limitation, including new orders. No selector ships. [Recovery](cover_policy.md#revisiting-recovery) stays on its own pinned branch as a fallback for a demonstrated mission need.
 
-**[Read the playtest handover first](prototype_review.md).** Both gameplay agents are finished. Local `codex/movement_fluidity` at `7596316` and `codex/successive_cover` at `635fa43` await separate human playtests. The portable archive includes Git history, PBOs, replays and failures. Both full suites had intermittent failures. Neither branch has approval to merge. No combined build exists.
+**Awaiting human feedback.** The fixed playtest is `origin/codex/voluntary_positioning_synthesis` at `9c64f6f`, gameplay `a08a80d`. It includes [both earlier experiments](prototype_review.md) through `3266f6e`. Keep the candidate fixed. No outstanding worker or authorisation to merge gameplay, publish the benchmark or release. The complete teamfight harness at `bcfa7f0` is available locally on dev2. Its integration needs separate review.
 
-**In progress elsewhere.** `codex/teamfight_benchmarks` has a draft plan for the larger field comparison. Check the developer checkout and live origin before commissioning anything similar. The [original briefs and controls](fluidity_and_cover.md) remain useful for review.
+**Next decision.** Can a soldier resume useful movement under a live route, including via a protected next position? In ten 24v24 assault pairs the playtest spent more time in prolonged stops than v1.25 in every pair. Much of the extra blind stationary time was outside a bCombat hold. Read the [episode evidence](positioning_playtest.md#the-next-concrete-experiment) before changing expiry, targeting or movement commands. Preserve increased protected participation and better turns after waypoint edits.
 
 **Maintainer feedback.** Keep the welcome restraint in YELLOW, reasonable aggression in RED and squad waypoint obedience. Both colours use the same tactical valuation when permissions and circumstances agree. After taking cover, soldiers can be too static even without incoming fire. Restore purposeful simultaneous movement and participation. Use the [earlier integration notes](after_1_28.md) for provenance.
 
-**Branches.** `24f5542` includes the Codex delivery with selective Gemini changes. Do not merge the component branches or Gemini wholesale. [Preserved artifacts and controls](fluidity_and_cover.md#integration-and-evidence) include the local Gemini bundle. [Older prototypes](prototypes.md#branch-disposition) remain useful for replay.
+**Earlier ATTACK branches.** `24f5542` includes the Codex delivery with selective Gemini changes. Do not merge the component branches or Gemini wholesale. [Preserved artifacts and controls](fluidity_and_cover.md#integration-and-evidence) include the local Gemini bundle. [Older prototypes](prototypes.md#branch-disposition) remain useful for replay.
 
 ## Completed research on master
 
