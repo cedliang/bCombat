@@ -307,6 +307,11 @@ bcombat_fnc_task_set = {
 				if (_opening isNotEqualTo []) then {
 					_state set ["opening", _opening];
 					_state set ["lastIncoming", _unit getVariable ["bcombat_suppression_time", -1e6]];
+					// A look a fighting-position trip walked for holds the pose for the landing's look window, so the
+					// engine has time to spot from it. Every abort of an ordinary look still applies.
+					if (_opening param [4, false]) then {
+						_state set ["engageUntil", (_state get "engageUntil") max (time + bcombat_position_look)];
+					};
 				};
 			};
 		};

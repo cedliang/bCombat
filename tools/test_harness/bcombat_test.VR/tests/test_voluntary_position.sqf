@@ -9,6 +9,7 @@
 // V5 a new waypoint ends that hold and leaves no authority behind.
 // V6 a new emergency from a hold keeps the obligation's origin and duty, with fresh trips and bans.
 // V7 a position landing keeps its threat current through the look the trip was for, then lets it go as usual.
+//    The look a trip committed to holds its pose for that window; an ordinary look keeps 2 s.
 // V8 a trip whose native route strays from the priced line ends at once and keeps the spot out for the group.
 private _saved = [bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_halt_cover, bcombat_position_limit, +bcombat_cover_radius];
 bcombat_degradation_distance = -1;
@@ -263,6 +264,18 @@ isNil {
 	[call _exit, "threat lost", "V7 once the look is over or refused the threat goes as usual"] call BCT_assertEqual;
 	bcombat_cover_threat_lost_age = _lostAge;
 	[_m, "move"] call bcombat_fnc_owner_release;
+};
+// The look itself holds the pose for that window; an ordinary look keeps its short one.
+isNil {
+	private _window = {
+		params ["_plan"];
+		[[_m, "bcombat_fnc_task_fire", bcombat_task_prio_initiative, [_e, 1, _plan]] call bcombat_fnc_task_set, "V7 the look starts"] call BCT_assertTrue;
+		private _left = ((_m getVariable ["bcombat_fire_state", createHashMap]) getOrDefault ["engageUntil", time]) - time;
+		[_m, scriptNull, true, "test"] call bcombat_fnc_task_clear;
+		_left
+	};
+	[[["Up", "Middle", eyePos _e, "position", true]] call _window, bcombat_position_look, 0.01, "V7 a committed look holds its pose for the look window"] call BCT_assertNear;
+	[[["Up", "Middle", eyePos _e, "position"]] call _window, 2, 0.01, "V7 an ordinary look keeps its short window"] call BCT_assertNear;
 };
 
 // ---------- V8 ----------
