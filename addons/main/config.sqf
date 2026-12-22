@@ -339,7 +339,7 @@ private _catTargetingAdv = ["bCombat Advanced", "Targeting, Pursuit & Initiative
 [
 	"bcombat_allow_initiative",
 	"CHECKBOX",
-	["Initiative in Lulls", "When an AI-led soldier knows where an enemy is but has had nothing to react to for a few seconds, it takes one short action: fires or peeks from cover, lays a short suppressive burst, steps along cover to a firing angle, or (for an Engage-at-Will RED group leader with Auto-Targeting) hands its target back to the engine's ATTACK. During a cover hold it can look over a barrier towards a remembered contact. A crouched soldier at a free Halt can also try one short walk to a nearby right edge. A blocked view alone does not start the delay for another attempt. Respects hold-fire, AI locks, and HOLD/GUARD/SENTRY waypoints."],
+	["Initiative in Lulls", "When an AI-led soldier knows where an enemy is but has had nothing to react to for a few seconds, it takes one short action: fires or peeks from cover, lays a short suppressive burst, steps along cover to a firing angle, or (for an Engage-at-Will RED group leader with Auto-Targeting) hands its target back to the engine's ATTACK. During a cover hold it can look over a barrier towards a remembered contact. A crouched soldier at a free Halt can also try one short walk to a nearby right edge. On this playtest build, a soldier can cross to another angle after losing sight. A new sighting can justify another trip. With no active waypoint the search can reach the configured cover radii, including a free soldier at an enabled Halt. A clear end of a wall can leave the soldier exposed. Landing checks can start sooner than the ordinary lull delay. A blocked view alone does not start the delay for another attempt. Respects hold-fire, AI locks, and HOLD/GUARD/SENTRY waypoints."],
 	_catTargeting,
 	true,
 	1
@@ -348,7 +348,7 @@ private _catTargetingAdv = ["bCombat Advanced", "Targeting, Pursuit & Initiative
 [
 	"bcombat_initiative_lull",
 	"SLIDER",
-	["Initiative Lull Delay (s)", "Seconds of quiet before a steady soldier takes the initiative. Bold soldiers act after half this delay, cautious ones after 1.5x, and repeated attempts without contact back off further."],
+	["Initiative Lull Delay (s)", "Seconds of quiet before ordinary initiative. An opening lost during a hold or at a settled waypointless halt can prompt an earlier positioning check. Bold soldiers act after half this delay, cautious ones after 1.5x, and repeated attempts without contact back off further."],
 	_catTargetingAdv,
 	[2, 30, 6, 0],
 	1
@@ -434,7 +434,7 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 [
 	"bcombat_allow_halt_cover",
 	"CHECKBOX",
-	["Halt Cover", "When a squad stops in COMBAT, soldiers standing in the open take cover within a few metres of their formation slot facing the known threat, and rejoin when the squad moves on. Player squads also require Halt Cover for Player Squads."],
+	["Halt Cover", "When a squad stops in COMBAT, soldiers standing in the open take cover within a few metres of their formation slot facing the known threat, and rejoin when the squad moves on. With Initiative in Lulls, AI-led soldiers without a waypoint can also seek more distant firing angles. Player squads also require Halt Cover for Player Squads."],
 	_catCover,
 	true,
 	1
@@ -450,9 +450,27 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 ] call CBA_fnc_addSetting;
 
 [
+	"bcombat_allow_long_strides",
+	"CHECKBOX",
+	["Long Strides in Combat", "On a Move waypoint in COMBAT, soldiers in AI-led squads plan longer stretches of the route instead of stopping at every piece of cover. The squad moves faster and spreads out more. The waypoint stays the only destination, and soldiers still react to fire. Turn this off for Arma's own pace."],
+	_catCover,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_stride_leader_pause",
+	"SLIDER",
+	["Long Strides Leader Pause (s)", "Followers plan a long stride as soon as they stop. The leader keeps Arma's own stops until he has stood this long. Shorter moves the squad faster and spreads it out. The highest values leave the leader to Arma."],
+	_catCoverAdv,
+	[0, 60, 20, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
 	"bcombat_allow_direct_hop",
 	"CHECKBOX",
-	["Direct Cover Hops", "Soldiers can dash up to 12 m to cover on a clear route, even under close fire. They can also dash at the start or end of a longer move. If the route becomes blocked, they brake and return to normal movement. Turn this off to use normal movement throughout."],
+	["Direct Cover Hops", "Soldiers can dash up to 12 m to cover under fire. A clear voluntary route to a firing position can use one guarded stride up to 40 m. They can also dash at the start or end of a longer move. If the route becomes blocked, they brake and return to normal movement. Turn this off to use normal movement throughout."],
 	_catCover,
 	true,
 	1

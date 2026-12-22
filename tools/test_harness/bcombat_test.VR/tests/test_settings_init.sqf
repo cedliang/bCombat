@@ -66,6 +66,7 @@ if (isDedicated) then {
 [bcombat_allow_lof_safety, "bcombat_allow_lof_safety default should be false"] call BCT_assertFalse;
 [bcombat_allow_lof_sidestep, "bcombat_allow_lof_sidestep default should be false"] call BCT_assertFalse;
 [bcombat_allow_direct_hop, "Direct Cover Hops should be on by default"] call BCT_assertTrue;
+[bcombat_allow_long_strides, "Long Strides should be on by default"] call BCT_assertTrue;
 [bcombat_suppressive_fire_duration_mg, 4, "bcombat_suppressive_fire_duration_mg default should be 4"] call BCT_assertEqual;
 [bcombat_suppressive_fire_duration select 1, 4, "bcombat_suppressive_fire_duration MG slot should default to 4"] call BCT_assertEqual;
 private _infDefault = (cba_settings_default getVariable ["bcombat_suppressive_fire_duration_infantry", []]) param [0, -1];
@@ -91,7 +92,7 @@ private _mainExpected = [
 	"bcombat_allow_targeting", "bcombat_allow_player_group_targeting", "bcombat_allow_pursuit",
 	"bcombat_allow_waypointless_pursuit", "bcombat_allow_initiative", "bcombat_allow_cover", "bcombat_cover_mode",
 	"bcombat_allow_player_group_cover", "bcombat_allow_halt_cover", "bcombat_allow_contact_cover", "bcombat_allow_lean", "bcombat_allow_player_group_halt_cover",
-	"bcombat_allow_direct_hop", "bcombat_allow_prone_rolls", "bcombat_allow_grenades", "bcombat_grenades_no_los_only",
+	"bcombat_allow_long_strides", "bcombat_allow_direct_hop", "bcombat_allow_prone_rolls", "bcombat_allow_grenades", "bcombat_grenades_no_los_only",
 	"bcombat_allow_smoke_grenades", "bcombat_allow_hearing", "bcombat_allow_investigate", "bcombat_allow_reveal"
 ];
 private _ours = cba_settings_allSettings select { (_x select [0, 8]) == "bcombat_" };
@@ -110,11 +111,11 @@ private _other = [];
 [count _ours, count (_ours arrayIntersect _ours), "every bCombat setting should be registered once"] call BCT_assertEqual;
 [bcombat_allow_contact_cover, false, "Contact cover defaults off"] call BCT_assertEqual;
 [bcombat_allow_lean, false, "Native lean defaults off"] call BCT_assertEqual;
-[count _ours, 83, "bCombat should register 83 settings"] call BCT_assertEqual;
+[count _ours, 85, "bCombat should register 85 settings"] call BCT_assertEqual;
 [_other, [], "every bCombat setting should be in bCombat or bCombat Advanced"] call BCT_assertEqual;
 [_main - _mainExpected, [], "only feature switches should be in the bCombat category"] call BCT_assertEqual;
 [_mainExpected - _main, [], "every feature switch should be in the bCombat category"] call BCT_assertEqual;
-[count _advanced, 83 - count _mainExpected, "the rest should be in bCombat Advanced"] call BCT_assertEqual;
+[count _advanced, 85 - count _mainExpected, "the rest should be in bCombat Advanced"] call BCT_assertEqual;
 
 // 5. Mission-placed entity InitPost (runs BEFORE PostInit) must already see PreInit + CBA Settings.
 [BCT_bootSuppressionDuration, [0.2, 0.2], "mission force override should reach the scalar and backing array by InitPost"] call BCT_assertEqual;

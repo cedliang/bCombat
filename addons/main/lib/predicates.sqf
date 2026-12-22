@@ -366,7 +366,22 @@ bcombat_fnc_can_extend_cover = {
 		&& { ["COVER","AUTOCOMBAT","SUPPRESSION","FIREWEAPON","TARGET","AUTOTARGET"] findIf { !(_unit checkAIFeature _x) } < 0 }
 };
 
-// Only renew an existing native formation plan. A personal MOVE can have
+// A target assignment can outlast the opening. Keep a shooter on the
+// sector until both recent personal sight and the perceived lane are gone.
+bcombat_fnc_formation_engaged = {
+	params ["_unit"];
+	if (!isNull getAttackTarget _unit || { time - (_unit getVariable ["bcombat_fire_time", -1e6]) <= 3 }
+		|| { !([_unit, bcombat_owner_prio_background, "fire"] call bcombat_fnc_owner_may_act) }) exitWith { true };
+	private _target = assignedTarget _unit;
+	if (isNull _target) exitWith { false };
+	private _raw = _unit targetKnowledge _target;
+	if ((_raw param [2, -1]) > 0 && { time - (_raw select 2) <= 3 }) exitWith { true };
+	private _knowledge = [_raw, time] call bcombat_fnc_knowledge_from_raw;
+	([_unit, _knowledge] call bcombat_fnc_anchor_from_knowledge) params ["_known", "_point"];
+	!_known || { ([_unit, "VIEW", _target] checkVisibility [eyePos _unit, _point]) > bcombat_visibility_threshold }
+};
+
+// Renew only an existing native formation plan. A personal MOVE can have
 // the same command and endpoint, and a waypoint edit can precede replanning.
 bcombat_fnc_can_refresh_formation = {
 	params [["_unit", objNull, [objNull]]];
@@ -374,14 +389,12 @@ bcombat_fnc_can_refresh_formation = {
 	if (isNull _unit || { currentCommand _unit != "MOVE" }) exitWith { false };
 	private _leader = leader _unit;
 	if (_unit == _leader || { isNull _leader } || { !local group _unit }
-		|| { vectorMagnitude velocity _leader <= 1 }
 		|| { formLeader _unit != _leader } || { formationLeader _unit != _leader }
-		|| { !isNull assignedTarget _unit } || { !isNull getAttackTarget _unit }
+		|| { currentCommand _leader != "MOVE" }
 		|| { (_unit getVariable ["bcombat_suppression_level", 0]) > 25 }) exitWith { false };
 
-	private _slot = expectedDestination _unit;
-	if ((_slot param [1, ""]) != "FORMATION PLANNED" || { _unit distance2D (_slot select 0) <= 20 }) exitWith { false };
-	if (currentCommand _leader != "MOVE") exitWith { false };
+	(expectedDestination _unit) params [["_slot", []], ["_mode", ""]];
+	if (_mode != "FORMATION PLANNED" || { count _slot < 2 } || { _unit distance2D _slot <= 8 }) exitWith { false };
 	if (([_unit, _leader] findIf {
 		behaviour _x != "COMBAT" || { getForcedSpeed _x >= 0 } || { !(_x checkAIFeature "AUTOCOMBAT") }
 			|| { !([_x] call bcombat_fnc_is_ai_unit) } || { !([_x] call bcombat_fnc_can_reposition) }
@@ -391,7 +404,14 @@ bcombat_fnc_can_refresh_formation = {
 	private _plan = expectedDestination _leader;
 	if ((_plan param [1, ""]) != "LEADER PLANNED") exitWith { false };
 	(group _unit call bcombat_fnc_group_get_waypoint) params ["_goal", "_radius", "_kind"];
-	_kind == "MOVE" && { _goal distance2D (_plan select 0) < 3 } && { _leader distance2D _goal > (40 max _radius) }
+	if (_kind != "MOVE" || { _goal distance2D (_plan select 0) >= 3 }
+		|| { _leader distance2D _goal <= (40 max _radius) }) exitWith { false };
+
+	// Keep the moving leader's long leg through a bend. During a pause
+	// or on a shorter leg require actual room ahead along this live route.
+	private _long = vectorMagnitude velocity _leader > 1 && { _unit distance2D _slot > 20 };
+	(_long || { (_unit distance2D _goal) - (_slot distance2D _goal) > 5 })
+		&& { !([_unit] call bcombat_fnc_formation_engaged) }
 };
 
 bcombat_fnc_is_on_foot = {
@@ -586,4 +606,111 @@ bcombat_fnc_can_search = {
 		&& { [_unit] call bcombat_fnc_search_order_free }
 		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { [_unit, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act }
+};
+
+// The original area never follows the rifleman. A transfer also needs a
+// valid objective throughout the trip, including while the hop owns PATH.
+bcombat_fnc_position_intact = {
+	params ["_unit", "_episode", ["_firstLeg", false]];
+	// A free Halt captures its duty on issue and its hold clock on arrival.
+	!isNil "_episode" && { "duty" in _episode }
+		&& { if ("limits" in _episode) then { time < ((_episode get "limits") select 1) } else {
+			_firstLeg && { ([_unit] call bcombat_fnc_cover_halt_epoch) >= 0 }
+		} }
+		&& { [_unit, _episode get "duty"] call bcombat_fnc_cover_duty_intact }
+		&& { !([_unit] call bcombat_fnc_is_player_led) }
+		&& { _unit == leader _unit || { bcombat_cover_mode == 1 } }
+		&& { bcombat_allow_initiative && { bcombat_allow_cover } }
+		&& {
+			private _epoch = [_unit] call bcombat_fnc_cover_halt_epoch;
+			_epoch < 0 || { bcombat_allow_halt_cover && { ([group _unit] call bcombat_fnc_group_halt_state) isEqualTo [true, _epoch] } }
+		}
+};
+
+// The hop handoff runs outside the travel script. Require the very same
+// task and move claim before either can issue another leg. TARGET and
+// AUTOTARGET are off under the travel task's own snapshot.
+bcombat_fnc_position_travel_intact = {
+	params ["_unit", "_target", "_pos", "_guard"];
+	_guard params ["_handle", "_hold", "_firstLeg", "_from", "_building"];
+	if (isNull _handle || { !([_unit] call bcombat_fnc_is_ai_unit) }
+		|| { ((_unit getVariable ["bcombat_task", []]) param [0, scriptNull]) isNotEqualTo _handle }
+		|| { !([_unit, "move"] call bcombat_fnc_owner_holds) }
+		|| { ([_unit] call bcombat_fnc_cover_target) isNotEqualTo _pos }
+		|| { !(([_unit] call bcombat_fnc_cover_hold) isEqualRef _hold) }) exitWith { false };
+	private _episode = [_unit, "episode", createHashMap] call bcombat_fnc_cover_field;
+	[_unit, _episode, _firstLeg] call bcombat_fnc_position_intact
+		&& { [_unit] call bcombat_fnc_may_open_fire }
+		&& { _unit checkAIFeature "AUTOCOMBAT" && { _unit checkAIFeature "FIREWEAPON" } && { _unit checkAIFeature "SUPPRESSION" } }
+		&& { getForcedSpeed _unit < 0 || { getForcedSpeed _unit == 20 } }
+		&& { _from distance2D _pos <= (bcombat_cover_radius select _building) }
+		&& { _unit distance2D ((_episode get "area") select 0) <= ((selectMax bcombat_cover_radius) min 80) + 1 }
+		&& { _unit distance2D _pos < (_from distance2D _pos) + 8 }
+		&& { [_unit, _target] call bcombat_fnc_search_source_allowed }
+};
+
+// Only long outdoor trips were priced along a straight line. A building
+// may require going around a wall to reach its entrance.
+bcombat_fnc_position_diverted = {
+	params ["_from", "_to", "_here"];
+	private _line = _to vectorDiff _from;
+	_line set [2, 0];
+	private _length2 = _line vectorDotProduct _line;
+	if (_length2 <= 100) exitWith { false };
+	private _delta = _here vectorDiff _from;
+	_delta set [2, 0];
+	private _along = (((_delta vectorDotProduct _line) / _length2) max 0) min 1;
+	_delta vectorDistance (_line vectorMultiply _along) > 5
+};
+
+// At launch the task has the registry slot but the old STOP still stands.
+bcombat_fnc_position_permitted = {
+	params ["_unit", "_target", "_episode", ["_pos", []]];
+	private _hold = [_unit] call bcombat_fnc_cover_hold;
+	[_unit, _episode] call bcombat_fnc_position_intact
+		&& { (_hold param [4, -1]) > time && { (_hold param [8, -1]) < 0 } }
+		&& { currentCommand _unit == "STOP" && { !([_unit] call bcombat_fnc_cover_stop_pending) } }
+		&& { [_unit, _target] call bcombat_fnc_may_raise_in_cover }
+		&& { [_unit, _pos] call bcombat_fnc_can_move_to_cover }
+		&& { [_unit] call bcombat_fnc_is_in_detail_range }
+		&& { (_unit getVariable ["bcombat_lean", []]) isEqualTo [] }
+		&& { getForcedSpeed _unit < 0 && { !([_unit] call bcombat_fnc_scout_active) } }
+		&& { ([_unit, "retained", ""] call bcombat_fnc_cover_field) == "" }
+		&& { _unit checkAIFeature "SUPPRESSION" && { _unit checkAIFeature "AUTOCOMBAT" } }
+		&& { canFire _unit && { currentWeapon _unit == primaryWeapon _unit && { _unit ammo currentWeapon _unit > 0 } } }
+		&& { !(_unit getVariable ["bcombat_lof_blocked", false]) && { time >= (_unit getVariable ["bcombat_lof_suppress_until", 0]) } }
+		&& { _unit inArea (_episode get "area") && { _pos isEqualTo [] || { _pos inArea (_episode get "area") } } }
+};
+
+// Only borrow a free soldier from a settled AI halt with no active
+// mission waypoint. In particular an advancing formation is ineligible.
+bcombat_fnc_position_free = {
+	params ["_unit","_target"];
+	bcombat_allow_halt_cover && { bcombat_allow_initiative && { bcombat_allow_cover } }
+		&& { [_unit] call bcombat_fnc_is_ai_unit && { local group _unit } }
+		&& { !([_unit] call bcombat_fnc_is_player_led) }
+		&& { currentCommand _unit == "" && { unitReady _unit } }
+		&& { [_unit] call bcombat_fnc_search_order_free }
+		&& { ((group _unit) call bcombat_fnc_group_get_waypoint) select 3 }
+		&& { _unit == leader _unit || { bcombat_cover_mode == 1 } }
+		&& { getForcedSpeed _unit < 0 && { [_unit] call bcombat_fnc_can_move_to_cover } }
+		&& { _unit checkAIFeature "AUTOCOMBAT" && { _unit checkAIFeature "SUPPRESSION" } }
+		&& { _unit checkAIFeature "TARGET" && { _unit checkAIFeature "AUTOTARGET" } }
+		&& { _unit checkAIFeature "FIREWEAPON" && { [_unit] call bcombat_fnc_may_open_fire } }
+		&& { !([_unit] call bcombat_fnc_grenade_evading) && { !([_unit] call bcombat_fnc_scout_active) } }
+		&& { !(_unit getVariable ["bcombat_lof_blocked",false]) && { time >= (_unit getVariable ["bcombat_lof_suppress_until",0]) } }
+		&& { canFire _unit && { currentWeapon _unit == primaryWeapon _unit && { _unit ammo currentWeapon _unit > 0 } } }
+		&& { isNull assignedTarget _unit || { assignedTarget _unit == _target } }
+		&& { isNull getAttackTarget _unit || { getAttackTarget _unit == _target } }
+		&& { alive _target && { [_unit,_target] call bcombat_fnc_is_enemy } }
+		&& { !([_unit,_target] call bcombat_fnc_lof_is_protected) }
+		&& { toUpper unitPos _unit in ["AUTO",toUpper (_unit getVariable ["bcombat_stance",""])] }
+		&& { isNil { _unit getVariable "bcombat_cover_retry" } }
+};
+
+// Don't buy a trip which would immediately hit the hold's 80 m exit.
+bcombat_fnc_position_cohesive = {
+	params ["_unit","_point"];
+	private _anchor = ([_unit] call bcombat_fnc_cover_hold) param [0,leader _unit];
+	isNull _anchor || { _anchor == _unit || { _anchor distance2D _point <= 80 } }
 };

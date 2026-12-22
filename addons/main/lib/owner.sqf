@@ -17,6 +17,7 @@
 //            "issuedMove" destination of the doMove the task issued
 //            "search"     generation of an interrupted voluntary search, while its prior point is owed
 //            "routeGroup" group whose shared waypoint move the hold interrupted, if any
+//            "episode"    original duty, area, deadlines and recent openings across voluntary transfers
 //            "review"     [duty, plan] for a first incoming claim. Empty plan until ordinary expiry.
 //                         Discarding this record spends the opportunity. Never recreate it on a hold.
 //            "hold"       [anchor, destination, priorMove, holdUntil, maxHold, quiet, threat, anchorDist0,
@@ -135,6 +136,7 @@ bcombat_fnc_owner_release = {
 		[_unit, "release"] call bcombat_fnc_cover_unpause;
 		private _cover = _record get "cover";
 		_cover deleteAt "hold";
+		_cover deleteAt "episode";
 		_cover deleteAt "holdAt";
 		_cover deleteAt "review";
 		_cover deleteAt "looks";
@@ -702,7 +704,7 @@ bcombat_fnc_cover_begin = {
 
 	private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
 	if (_fromStop) then {
-		_cover deleteAt "review";
+		if (_trigger != "position") then { _cover deleteAt "review"; };
 		private _policy = createHashMap;
 		{ if (_x in _cover) then { _policy set [_x, _cover get _x]; }; } forEach ["trigger", "contactGroup", "halt"];
 		_cover set ["heldPolicy", _policy];
@@ -837,6 +839,37 @@ bcombat_fnc_cover_claim_move = {
 		[group _unit] call bcombat_fnc_owner_watch_origin;
 		_cover set ["review", [_duty, ""]];
 	};
+	// An initiative walk continues the same episode. Emergency cover
+	// starts afresh and never inherits a ban on a previous shelter.
+	if ((_cover getOrDefault ["trigger", ""]) != "position") then {
+		_cover deleteAt "episode";
+		// Only the executor witnessing the original duty can start one.
+		if ("movingTo" in _cover && { !("hold" in _cover) || { _priorMove isEqualTo [] && { !isNull _anchor } } }
+			&& { (_cover get "trigger") != "contact" }
+			&& { !([_unit] call bcombat_fnc_is_player_led) }
+			&& { _sharedRoute || { _priorMove isEqualTo [] && { !isNull _anchor } } }) then {
+			private _group = group _unit;
+			private _wp = _group call bcombat_fnc_group_get_waypoint;
+			private _area = [_unit, "hold"] call bcombat_fnc_leash_area;
+			// A waypointless soldier can operate beyond the formation
+			// slot. Keep this centre fixed even if the leader is the mover.
+			if (_wp select 3) then {
+				_area = [_unit] call bcombat_fnc_position_area;
+			};
+			if ((_wp select 3 || { _wp select 2 == "MOVE" }) && { _area isNotEqualTo [] }
+				&& { _destination inArea _area }) then {
+				private _duty = [_group, leader _unit, _anchor, _sharedRoute, currentWaypoint _group, count waypoints _group, _wp];
+				_cover set ["episode", createHashMapFromArray [
+					["duty", _duty], ["area", _area], ["legs", 0], ["history", []]
+				]];
+			};
+		};
+	} else {
+		private _episode = _cover get "episode";
+		(_episode get "history") pushBack [getPosATL _unit, _destination, time];
+		_episode set ["legs", 1 + (_episode get "legs")];
+		[_unit, _destination, 25] call bcombat_fnc_cover_blacklist_add;
+	};
 	_cover deleteAt "heldPolicy";
 	// Transfer a proven search exactly once. From STOP only its original
 	// generation can accompany a second detour.
@@ -905,7 +938,28 @@ bcombat_fnc_cover_hold_begin = {
 		_hold set [7, [-1, _unit distance2D _anchor] select (!isNull _anchor && { _anchor != _unit })];
 		_hold set [8, -1];
 		private _position = getPosATL _unit;
-		(([_unit] call bcombat_fnc_owner_record) get "cover") set ["holdAt", _position];
+		private _cover = ([_unit] call bcombat_fnc_owner_record) get "cover";
+		_cover set ["holdAt", _position];
+		private _episode = _cover get "episode";
+		if (!isNil "_episode") then {
+			if ("limits" in _episode) then {
+				// Neither the return clock nor the leader's head start resets at B or C.
+				{ _hold set [_x, (_episode get "limits") select _forEachIndex]; } forEach [3,4,5,7];
+				// A lateral walk by the follower is not the leader moving off.
+				// Compare both anchor positions from the new landing.
+				private _at = _episode getOrDefault ["anchorAt", []];
+				if (_at isNotEqualTo [] && { (_hold select 7) >= 0 }) then { _hold set [7, _unit distance2D _at]; };
+			} else {
+				_episode set ["limits", [ _hold select 3, _hold select 4, _quiet, _hold select 7 ]];
+				if ((_hold select 7) >= 0) then { _episode set ["anchorAt", getPosATL _anchor]; };
+			};
+			private _delay = 1.2 + (1 - ([_unit] call bcombat_fnc_initiative_disposition));
+			if ((_episode get "legs") > 0 || { [_unit,_threat] call bcombat_fnc_position_check }) then {
+				_delay = _delay * 0.4;
+				[bcombat_fnc_position_landing, [_unit, _hold, _threat], _delay] call CBA_fnc_waitAndExecute;
+			};
+			_episode set ["next", time + _delay];
+		};
 		private _group = group _unit;
 		private _wp = _group call bcombat_fnc_group_get_waypoint;
 		if ((_wp select 3 || { (_wp select 2) == "MOVE" }) && { !([_unit] call bcombat_fnc_is_player_led) }

@@ -59,19 +59,32 @@ bcombat_fnc_contact_keep = {
 
 bcombat_fnc_contact_try = {
 	if (canSuspend) exitWith { [bcombat_fnc_contact_try, _this] call CBA_fnc_directCall };
-	params ["_unit", "_enemy"];
+	params ["_unit", "_enemy", ["_decision",createHashMap]];
 	if (isNull _enemy || { time < (_unit getVariable ["bcombat_contact_next", -1]) }
 		|| { !([_unit, _enemy, [], true] call bcombat_fnc_contact_valid) }
 		|| { !([_unit, _enemy] call bcombat_fnc_contact_bounds) }) exitWith { "" };
 
 	private _s = [_unit, _enemy, false, "contact", -1, bcombat_task_prio_initiative] call bcombat_fnc_cover_situation;
 	if ((_s get "source") != "knowledge" || { _s get "explicit" } || { (_s get "stances") isEqualTo [] }) exitWith { "" };
-	_unit setVariable ["bcombat_contact_next", time + bcombat_contact_retry];
+	private _propose = "options" in _decision;
+	if (_propose) then {
+		_decision set ["contactSearch",time + bcombat_contact_retry];
+	} else { _unit setVariable ["bcombat_contact_next", time + bcombat_contact_retry]; };
 	// A low obstacle alone says nothing about protection in the current pose.
 	if (_s get "inMotion" && { ([_s get "base", [_s get "stance"] call bcombat_fnc_cover_body_height, (_s get "anchor") select 1, _unit, _enemy] call bcombat_fnc_close_cover_probe) select 0 }) exitWith { "" };
 	private _held = [_s] call bcombat_fnc_cover_held;
 	if (_held findIf { (_x select 0) == "stay" } >= 0) exitWith { "" };
 	private _result = [_s, _held] call bcombat_fnc_cover_choose;
+	if (_propose) exitWith {
+		// Preserve the moving pilot's hard current-pose and lane filters.
+		// The old winner and Press score have no veto on a stationary action.
+		{
+			if (_x select 0 == "cover") then {
+				[_decision,"contact",_x select 2,-1] call bcombat_fnc_voluntary_shelter;
+			};
+		} forEach (_result select 1);
+		""
+	};
 	(_result select 0) params ["_choice", "", "_cover"];
 	private _outcome = _choice;
 	if (_choice == "cover") then {

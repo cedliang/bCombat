@@ -353,10 +353,10 @@ bcombat_cover_path_finalists = 4;
 // its share of the run, tested for hard cover toward the threat at bcombat_cover_path_height. The straight line
 // misjudges a run that must go round an obstacle (the engine's path bends where this one does not).
 bcombat_fnc_cover_path_term = {
-	params ["_unitASL", "_candASL", "_threatASL", "_unit", "_enemy"];
+	params ["_unitASL", "_candASL", "_threatASL", "_unit", "_enemy", ["_includeShort",false]];
 
 	private _len = _unitASL distance2D _candASL;
-	if (_len < bcombat_cover_path_min) exitWith { [0, 0] };
+	if (_len <= 0 || { !_includeShort && { _len < bcombat_cover_path_min } }) exitWith { [0, 0] };
 	private _n = (ceil (_len / bcombat_cover_path_step)) min bcombat_cover_path_samples;
 	private _share = _len / _n;
 	private _run = _candASL vectorDiff _unitASL;
@@ -606,7 +606,7 @@ bcombat_fnc_cover_eval_outdoor = {
 		"_grp",
 		"_reservations",
 		["_maxTravel", 0],
-		["_ctx", []]
+		["_ctx", []], ["_slots", false]
 	];
 
 	if (isNull _obj) exitWith { nil };
@@ -659,6 +659,15 @@ bcombat_fnc_cover_eval_outdoor = {
 	// the end leaves it at the edge of the lee or in the open (seen in halt and cover-hold testing). Keep spots on a
 	// long wall 1.5 m in from its ends.
 	private _endMargin = [0.55, 1.5] select (_maxDim >= 5);
+	// For long voluntary fire lanes sample the centre and both protected
+	// ends as well as the approach. Keep reactive enumeration unchanged.
+	private _addAngles = {
+		params ["_axis","_middle","_extent"];
+		{
+			private _sample = _x;
+			if ((_axis findIf { abs (_x - _sample) < 0.6 }) < 0) then { _axis pushBack _sample; };
+		} forEach [_middle, _middle - _extent, _middle + _extent];
+	};
 
 	if (_isElongated) then {
 		private _unitModel = _obj worldToModel (ASLToAGL _unitASL);
@@ -675,6 +684,7 @@ bcombat_fnc_cover_eval_outdoor = {
 			private _leeY = _cy + _side * (_hy + 0.85);
 
 			private _xs = [_anchorX];
+			if (_maxDim >= 5 && { _slots isEqualType [] }) then { [_xs,_cx,_inset] call _addAngles; };
 			if (_dx >= 3.0) then {
 				{
 					private _sx = (_x max (_cx - _inset)) min (_cx + _inset);
@@ -706,6 +716,7 @@ bcombat_fnc_cover_eval_outdoor = {
 			private _leeX = _cx + _side * (_hx + 0.85);
 
 			private _ys = [_anchorY];
+			if (_maxDim >= 5 && { _slots isEqualType [] }) then { [_ys,_cy,_inset] call _addAngles; };
 			if (_dy >= 3.0) then {
 				{
 					private _sy = (_x max (_cy - _inset)) min (_cy + _inset);
@@ -773,6 +784,12 @@ bcombat_fnc_cover_eval_outdoor = {
 		private _candAGL = ASLToAGL _candASL;
 		if (_area isNotEqualTo [] && { !(_candAGL inArea _area) }) then { continue; };
 		if (_unitASL distance2D _candASL < 1.2 || { _maxTravel > 0 && { _unitASL distance _candASL > _maxTravel } }) then { continue; };
+		// A voluntary trip has its own time and exposure model. Preserve
+		// alternate slots before the reactive score can discard the object.
+		if (_slots isEqualType []) then {
+			if (_allowHard) then { _slots pushBack [_candASL, _obj, 2]; };
+			continue
+		};
 		if ([_grp, _candASL, _reservations] call bcombat_fnc_cover_is_reserved) then { continue; };
 		if ([_candASL, _unit] call bcombat_fnc_cover_is_occupied) then { continue; };
 		if !([_candASL, _unit] call bcombat_fnc_cover_pos_clear) then { continue; };
@@ -942,7 +959,7 @@ bcombat_fnc_find_cover_pos = {
 
 // Geometry is shared by destination-only requests and decisions with alternatives.
 bcombat_fnc_cover_collect = {
-	params ["_unit", "_enemy", "_r1", "_r2", "_area", "_incoming", ["_snapshot", []]];
+	params ["_unit", "_enemy", "_r1", "_r2", "_area", "_incoming", ["_snapshot", []], ["_obstaclesOnly", false]];
 	private _grp = group _unit;
 	private _p = getPosATL _unit;
 	private _unitASL = if (_snapshot isEqualTo []) then { getPosASL _unit } else { _snapshot select 0 };
@@ -952,6 +969,8 @@ bcombat_fnc_cover_collect = {
 		_threatInfo = [_unit, _enemy] call bcombat_fnc_get_threat_anchor;
 	};
 	_threatInfo params ["_hasAnchor", "_threatASL"];
+	private _slots = _incoming param [3, false];
+	private _project = _slots isEqualType [];
 	private _outdoorReach = _r1 min _maxTravel;
 	private _buildingReach = _r2 min _maxTravel;
 
@@ -984,6 +1003,18 @@ bcombat_fnc_cover_collect = {
 		if (count _houses > 4) then { _houses resize 4; };
 
 		{
+			if (_project) then {
+				private _house = _x;
+				private _positions = _house buildingPos -1;
+				private _step = (count _positions / 6) max 1;
+				for "_i" from 0 to ((count _positions - 1) min 5) do {
+					private _slot = _positions select floor (_i * _step);
+					if (_slot inArea _area && { _unitASL distance (AGLToASL _slot) <= _buildingReach }) then {
+						_slots pushBack [AGLToASL _slot, _house, 1];
+					};
+				};
+				continue
+			};
 			private _eval = [_x, _unit, _enemy, _area, _threatInfo, _reservations, _buildingReach, _ctx] call bcombat_fnc_building_position_eval;
 			if (!isNil "_eval") then {
 				_eval params ["_slotAGL", "_score", "_heightClass", "_bestLow", "_parts"];
@@ -1037,10 +1068,18 @@ bcombat_fnc_cover_collect = {
 
 		private _hardList = _hardObjs apply { [_unitASL distanceSqr (getPosASL _x), _x] };
 		_hardList sort true;
-		if (count _hardList > 16) then { _hardList resize 16; };
+		if (count _hardList > 16) then {
+			if (_project) then {
+				// Keep four neighbours, then sample through the outermost object.
+				private _step = (count _hardList - 5) / 11;
+				private _sample = _hardList select [0,4];
+				for "_i" from 0 to 11 do { _sample pushBack (_hardList select (4 + round (_i * _step))); };
+				_hardList = _sample;
+			} else { _hardList resize 16; };
+		};
 
 		{
-			private _eval = [_x select 1, true, _unit, _enemy, _unitASL, _threatASL, _hasAnchor, _area, _grp, _reservations, _outdoorReach, _ctx] call bcombat_fnc_cover_eval_outdoor;
+			private _eval = [_x select 1, true, _unit, _enemy, _unitASL, _threatASL, _hasAnchor, _area, _grp, _reservations, _outdoorReach, _ctx, _slots] call bcombat_fnc_cover_eval_outdoor;
 			if (!isNil "_eval") then {
 				private _score = _eval select 4;
 				private _ret = [_eval select 0, _eval select 1, _eval select 2, _eval select 3];
@@ -1069,7 +1108,7 @@ bcombat_fnc_cover_collect = {
 		};
 
 		// 3. Terrain defilade fallback in open terrain when no nearby hard cover scored well.
-		if (_hasAnchor && { _bestScore < 30 }) then {
+		if (!_obstaclesOnly && { _hasAnchor && { _bestScore < 30 } }) then {
 			private _defilade = [_unit, _unitASL, _threatASL, _r1, _area, _grp, _reservations, _outdoorReach, _ctx] call bcombat_fnc_cover_find_defilade;
 			if (!isNil "_defilade") then {
 				private _ret = [_defilade select 0, _defilade select 1, _defilade select 2, _defilade select 3];

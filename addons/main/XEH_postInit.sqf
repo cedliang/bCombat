@@ -58,6 +58,9 @@ if (hasInterface && { bcombat_enable } && { bcombat_startup_hint }) then {
 	[_shooter, objNull, ASLToATL _posASL, _maxdist, 0, "grenade"] call bcombat_fnc_soundalert;
 }] call CBA_fnc_addEventHandler;
 
+// A soldier changed machines while a long stride had his behaviour. See stride_lost.
+["bcombat_strideLeft", { _this call bcombat_fnc_stride_adopt }] call CBA_fnc_addEventHandler;
+
 // Mark local player units on clients running @bcombat so Server avoids duplicating remote player hearing relays
 if (hasInterface) then {
 	["unit", {

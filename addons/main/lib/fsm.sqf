@@ -371,6 +371,8 @@ bcombat_fnc_danger_handle_queue = {
 	if (_view <= bcombat_visibility_threshold) exitWith {
 		[{ format ["perception danger unit=%1 enemy=%2 cause=%3 view=%4 direct=false", _unit, _topEnemy, _topCause, _view] }, 3] call bcombat_fnc_debug;
 	};
+	// A danger callback can be the last clear view before the next sweep.
+	[_unit, _topEnemy, _unit targetKnowledge _topEnemy, _view] call bcombat_fnc_position_observe;
 	private _dist = _unit distance _topEnemy;
 	private _speed = vectorMagnitude (velocity _unit);
 	private _expDest = expectedDestination _unit;

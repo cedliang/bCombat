@@ -62,7 +62,7 @@ bcombat_fnc_halt_block = {
 // Maintenance asks after combat actions and before initiative. "move" means
 // admission only. An unclaimed soldier can still act or receive a new order.
 bcombat_fnc_halt_try = {
-	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]], ["_holdingCover", false, [false]]];
+	params [["_unit", objNull, [objNull]], ["_enemy", objNull, [objNull]], ["_holdingCover", false, [false]], ["_decision", createHashMap]];
 
 	if (!bcombat_allow_halt_cover || { _holdingCover } || { time < (_unit getVariable ["bcombat_halt_next", -1]) }) exitWith { "" };
 	if (([_unit] call bcombat_fnc_halt_block) != "") exitWith { "" };
@@ -76,11 +76,13 @@ bcombat_fnc_halt_try = {
 	if (isNull _threat || { !alive _threat } || { !([_unit, _threat] call bcombat_fnc_is_enemy) }) exitWith { "" };
 	private _order = [_unit] call bcombat_fnc_order_snapshot;
 	private _now = time;
-	private _raw = _unit targetKnowledge _threat;
+	private _propose = "options" in _decision;
+	private _raw = if (_propose) then { _decision get "raw" } else { _unit targetKnowledge _threat };
 	private _knowledge = [_raw, _now] call bcombat_fnc_knowledge_from_raw;
 	_knowledge params ["_known", "_age"];
 	if (!_known || { _age < 0 } || { _age >= bcombat_halt_threat_fresh }) exitWith { "" };
 	private _anchor = [_unit, _knowledge] call bcombat_fnc_anchor_from_knowledge;
+	if (_propose) then { _anchor set [1,_decision get "point"]; };
 	_anchor params ["_hasAnchor", "_threatASL"];
 	if (!_hasAnchor) exitWith { "" };
 	private _base = getPosASL _unit;
@@ -93,7 +95,7 @@ bcombat_fnc_halt_try = {
 	if (_gap > (_area select 1)) exitWith { "" };
 	if (!local _unit) exitWith { "" };
 	private _deadline = time + bcombat_halt_retry;
-	_unit setVariable ["bcombat_halt_next", _deadline];
+	if (_propose) then { _decision set ["haltSearch",_deadline]; } else { _unit setVariable ["bcombat_halt_next", _deadline]; };
 	// Objects are found by their centre, so search a few metres past the reach:
 	// a wall whose middle is farther off can still have its lee inside the leash.
 	private _reach = ((_gap + (_area select 1)) min bcombat_halt_max_travel) + 5;
@@ -101,9 +103,21 @@ bcombat_fnc_halt_try = {
 		[_unit] call bcombat_fnc_may_open_fire && { !([_unit] call bcombat_fnc_fire_locked_by_mission) }
 	);
 	private _here = [];
-	private _cover = [_unit, _threat, [_reach, _reach], _area, [], _intent, [_base, _anchor, _here]] call bcombat_fnc_find_cover_pos;
+	private _radius = bcombat_cover_radius apply { _x min _reach };
+	private _cover = [_unit, _threat, _radius, _area, [], _intent, [_base, _anchor, _here]] call bcombat_fnc_find_cover_pos;
 	if (isNil "_cover") exitWith {
 		[{ format ["halt no move unit=%1 threat=%2 reach=%3 close=%4", _unit, _threat, _reach, _here] }, 4] call bcombat_fnc_debug;
+		""
+	};
+
+	if (_propose) exitWith {
+		private _pos = _cover select 0;
+		private _metres = _unit distance2D _pos;
+		if (_metres >= bcombat_halt_min_travel && { _metres <= bcombat_halt_max_travel }
+			&& { _metres <= (bcombat_cover_radius select ((_cover select 2) == 1)) }
+			&& { [_unit,_pos] call bcombat_fnc_can_move_to_cover }) then {
+			[_decision,"halt",_cover,_epoch] call bcombat_fnc_voluntary_shelter;
+		};
 		""
 	};
 

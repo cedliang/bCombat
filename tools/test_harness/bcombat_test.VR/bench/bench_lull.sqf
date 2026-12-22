@@ -41,6 +41,7 @@ call compile preprocessFileLineNumbers "bench\recovery.sqf";
 
 call compile preprocessFileLineNumbers "bench\search.sqf";
 call BCB_startSearch;
+call compile preprocessFileLineNumbers "bench\position_trace.sqf";
 
 private _savedDetail = bcombat_degradation_distance;
 private _savedDanger = bcombat_danger_max_distance;
@@ -54,7 +55,9 @@ call compile preprocessFileLineNumbers "bench\morale.sqf";
 private _scenarios = [
 	["teams_200m_yellow", 90, 2, 200, "YELLOW", false, []],
 	["teams_150m_red", 90, 2, 150, "RED", false, []],
-	["vanilla_180m_damage", 120, 2, 180, "YELLOW", true, [west]]
+	["vanilla_180m_damage", 120, 2, 180, "YELLOW", true, [west]],
+	["opposed_yellow", 75, 2, 165, "YELLOW", true, []],
+	["opposed_red", 75, 2, 165, "RED", true, []]
 ];
 
 private _westClasses = ["B_Soldier_TL_F", "B_Soldier_AR_F", "B_Soldier_F", "B_Soldier_F"];
@@ -69,7 +72,9 @@ private _coverLine = [
 {
 	_x params ["_name", "_window", "_trials", "_sep", "_mode", "_damage", "_sides"];
 	if !([_name] call BCB_runScenario) then { continue; };
-	private _row = _forEachIndex;
+	private _trace = _name find "opposed_" == 0;
+	private _row = _forEachIndex - ([0,6] select _trace);
+	if (_trace) then { call BCB_positionBegin; };
 	bcombat_allowed_sides = +_sides;
 
 	call BCB_beginIsolationCheck;
@@ -147,6 +152,19 @@ private _coverLine = [
 	} forEach _cases;
 
 	private _t0 = time;
+	if (_trace) then {
+		{
+			_x params ["_w","_e"];
+			private _trial = _forEachIndex;
+			{
+				_x setVariable ["BCB_position",[_name,_trial,_forEachIndex,_t0]];
+				_x addEventHandler ["Killed",{
+					private _id = (_this select 0) getVariable "BCB_position";
+					diag_log format ["[angle killed] %1",[_id,time - (_id select 3)]];
+				}];
+			} forEach (_w + _e);
+		} forEach _cases;
+	};
 	private _lastSample = _t0;
 	while { time - _t0 < _window } do {
 		sleep 0.5;
@@ -170,14 +188,19 @@ private _coverLine = [
 						[_u,_dt] call BCB_sampleSearch;
 						private _st = _stats get (netId _u);
 						_st set [3, (_st select 3) + 1];
-						if ([_u] call BCB_isIdleWithKnowledge) then {
+						private _idleNow = [_u] call BCB_isIdleWithKnowledge;
+						if (_idleNow) then {
 							_st set [0, (_st select 0) + _dt];
 							_st set [1, (_st select 1) + _dt];
 							_st set [2, (_st select 2) max (_st select 1)];
 						} else {
 							_st set [1, 0];
 						};
-						if ((_liveEnemies findIf { [_u, _x] call BCB_isExposed }) >= 0) then {
+						private _open = (_liveEnemies findIf { [_u, _x] call BCB_isExposed }) >= 0;
+						if (_trace) then {
+							[_u,_liveEnemies,[1500 + _trial * 3000,6000 + _row * 900,0],_idleNow,_open] call BCB_positionSample;
+						};
+						if (_open) then {
 							_st set [4, (_st select 4) + 1];
 							if (((_u getVariable ["bcombat_task", []]) param [2, -99]) isEqualTo 0) then {
 								_st set [5, (_st select 5) + 1];
@@ -244,6 +267,7 @@ private _coverLine = [
 		[_w + _e] call BCT_cleanup;
 		{ deleteVehicle _x; } forEach _objs;
 	} forEach _cases;
+	if (_trace) then { call BCB_positionEnd; };
 	call BCB_moraleEnd;
 	[_name] call BCB_endIsolationCheck;
 	sleep 0.5;

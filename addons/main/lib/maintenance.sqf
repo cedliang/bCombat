@@ -134,14 +134,13 @@ bcombat_fnc_try_chase_target = {
 	if (_pos isEqualTo [] || { !local _unit }) exitWith {};
 	if (_unit distance2D _pos <= 2) exitWith { _sight set [5, true]; };
 	if !([_unit, _enemy] call bcombat_fnc_chase_allowed) exitWith {};
-	if (random 100 <= (_unit getVariable ["bcombat_suppression_level", 0])) exitWith {};
 	if ([_unit, _enemy] call bcombat_fnc_is_visible) exitWith {};
 	if !([_unit, _pos] call bcombat_fnc_can_chase_pos) exitWith {};
 	[_unit, _pos, _enemy, [_unit] call bcombat_fnc_order_snapshot, _sight select 2] call bcombat_fnc_move_team;
 };
 
-// Let a follower keep pace while the leader is moving. Check and issue
-// together so an intervening personal order cannot be overwritten.
+// A follower can still have a useful leg when the leader pauses.
+// No saved destination or follow-up command survives this check.
 bcombat_fnc_try_refresh_formation = {
 	if (canSuspend) exitWith { [bcombat_fnc_try_refresh_formation, _this] call CBA_fnc_directCall };
 	params ["_unit"];
@@ -170,15 +169,24 @@ bcombat_fnc_try_combat_actions = {
 		_throwGrenade = [_unit] call bcombat_fnc_handle_grenade;
 	};
 
-	if (!_throwGrenade && { !_holdingCover }) then {
+	if (_throwGrenade) exitWith {};
+	private _action = "";
+	if (!_releasedNow && { !isNull _enemy || { !isNull getAttackTarget _unit } }) then {
+		_action = [_unit,_enemy,_holdingCover,false,true] call bcombat_fnc_initiative_try;
+	};
+	if (_action == "" && { !_holdingCover }) then {
 		[_unit] call bcombat_fnc_fast_move;
-		if (!_releasedNow) then { [_unit] call bcombat_fnc_try_refresh_formation; };
+		if (!_releasedNow && { !bcombat_allow_long_strides }) then { [_unit] call bcombat_fnc_try_refresh_formation; };
 	};
 };
 
 bcombat_fnc_maintenance_tick = {
 	{
+		// Yield between soldiers, never between evaluation and issue.
+		// The urgent event handlers never wait on a positioning search.
+		if (canSuspend && { bcombat_position_frame == diag_frameNo && { bcombat_position_scans >= 2 } }) then { sleep 0.001; };
 		private _unit = _x;
+		if (!local _unit) then { continue };
 
 		// Fallback init for units spawned while bcombat_enable was false
 		if (
@@ -190,6 +198,16 @@ bcombat_fnc_maintenance_tick = {
 			[_unit] call bcombat_fnc_on_unit_init_post;
 		};
 
+		private _trip = _unit getVariable ["bcombat_position_trip",[]];
+		if (_trip isNotEqualTo [] && { _trip select 0 != group _unit || { time - (_trip select 5) >= 45 } }) then {
+			_unit setVariable ["bcombat_position_trip",nil];
+		};
+		private _observation = _unit getVariable ["bcombat_position_sight",[]];
+		if (_observation isNotEqualTo [] && { _observation select 1 != group _unit
+			|| { time - (_observation select 2) >= bcombat_initiative_memory_seconds }
+			|| { !alive (_observation select 0) || { [_unit] call bcombat_fnc_is_player_led } } }) then {
+			_unit setVariable ["bcombat_position_sight",nil];
+		};
 		if (bcombat_allow_pursuit && { !isNull assignedTarget _unit } || { !isNil { _unit getVariable "bcombat_last_sight" } }) then {
 			[_unit] call bcombat_fnc_observe_focus;
 		};
@@ -237,7 +255,14 @@ bcombat_fnc_maintenance_tick = {
 					}) then { [_unit] call bcombat_fnc_cover_spend_review; };
 					if (!([_unit] call bcombat_fnc_has_task) || { !isNil "_fire" && { "opening" in _fire || { (_review param [1, ""]) != "" } } }
 						|| { ([_unit] call bcombat_fnc_task_get_name) == "bcombat_fnc_task_peek" }) then {
-						[_unit] call bcombat_fnc_task_rejoin;
+						private _defer = [];
+						[_unit,false,_defer] call bcombat_fnc_task_rejoin;
+						if (_defer isNotEqualTo []) then {
+							private _result = [_unit,_unit findNearestEnemy _unit,true,false,true,_defer select 0] call bcombat_fnc_initiative_try;
+							// A missing or inadmissible option leaves the
+							// original cause of release intact.
+							if (_result == "") then { [_unit] call bcombat_fnc_task_rejoin; };
+						};
 						_releasedNow = !([_unit, "move"] call bcombat_fnc_owner_holds);
 					};
 				};
@@ -256,17 +281,11 @@ bcombat_fnc_maintenance_tick = {
 				private _holdingCover = [_unit, "move"] call bcombat_fnc_owner_holds;
 				private _enemy = _unit findNearestEnemy _unit;
 
-				// Neither search nor recovery may replace a hand-back before Arma plans it.
-				if (!_releasedNow) then {
-					private _free = !isNull _enemy && { [_unit] call bcombat_fnc_search_order_free };
-					[_unit] call bcombat_fnc_unstuck_unit;
-					if (_free) then { [_unit, _enemy] call bcombat_fnc_try_chase_target; };
-				};
 				if (_unit == leader _unit) then { _unit call bcombat_fnc_cover_blacklist_purge; };
 				[_unit, _enemy, _holdingCover, _releasedNow] call bcombat_fnc_try_combat_actions;
-				[_unit, _enemy, _holdingCover] call bcombat_fnc_halt_try;
-				if (bcombat_allow_contact_cover && { !_releasedNow } && { ([_unit, _enemy] call bcombat_fnc_contact_try) == "move" }) then { continue };
-				[_unit, _enemy, _holdingCover] call bcombat_fnc_initiative_try;
+				if (!_releasedNow && { !_holdingCover } && { isNull _enemy }) then { [_unit] call bcombat_fnc_unstuck_unit; };
+				// Last, because everything above needs him to read COMBAT. Whatever they started keeps him from planning.
+				if (!_releasedNow) then { [_unit] call bcombat_fnc_stride_try; };
 			};
 		};
 	} forEach (allUnits select { local _x });
@@ -277,6 +296,11 @@ bcombat_fnc_maintenance_tick = {
 // last until bCombat took them back (invariant 3).
 bcombat_fnc_maintenance_release_out_of_scope = {
 	{
+		if !([_x] call bcombat_fnc_in_scope) then {
+			_x setVariable ["bcombat_position_sight",nil];
+			_x setVariable ["bcombat_position_trip",nil];
+			_x setVariable ["bcombat_position_next",nil];
+		};
 		if (!isNil { _x getVariable "bcombat_last_sight" } && { !([_x] call bcombat_fnc_in_scope) }) then {
 			[_x] call bcombat_fnc_observe_focus;
 		};

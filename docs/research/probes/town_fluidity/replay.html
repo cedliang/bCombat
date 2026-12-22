@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Town movement replay</title>
+<meta name="claude:search" content="Side-by-side map replay of six-man AI squads crossing Altis towns in Arma 3 under different bCombat builds. Pick a crossing, press play or drag the time slider, and compare who moves, who waits and how far the squad spreads. White page with street maps, blue, orange and green tracks, and a small set of result charts below.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121212);--ink:light-dark(#111,#f1f1f1);--soft:light-dark(#5c5c5c,#a8a8a8);--line:light-dark(#d9d9d9,#383838);--ground:light-dark(#f1f0ec,#1d1d1c);--road:light-dark(#fff,#33332f);--house:light-dark(#cfccc3,#494741);--wall:light-dark(#dedbd3,#3a3934);
+--v125:light-dark(#257de0,#338ced);--combined:light-dark(#f47230,#e76624);--combined_helper:light-dark(#00b894,#00a888);--combined_nocall:light-dark(#b03a9c,#cf5cc0);--native:light-dark(#777,#999)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+main,header{max-width:1240px;margin:auto;padding:0 max(16px,3vw)}
+header{padding-top:28px}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;font-weight:800;font-stretch:112%;margin:0 0 12px;max-width:21ch;text-wrap:balance}
+h2{font-size:clamp(22px,2.6vw,30px);line-height:1.15;font-weight:800;font-stretch:108%;margin:0 0 8px;text-wrap:balance}
+p{max-width:68ch;margin:0 0 12px}
+.lead{font-size:18px}
+.soft{color:var(--soft);font-size:14px}
+section{border-top:6px solid var(--ink);padding-top:16px;margin-top:36px}
+#cases{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 10px}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:none;color:var(--ink);border-radius:3px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--v125);outline-offset:2px}
+#bar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:2}
+#clock{font-variant-numeric:tabular-nums;font-weight:700;min-width:5.5ch;text-align:right}
+#track{position:relative;padding-top:20px}
+#track input{width:100%;height:28px;margin:0;accent-color:var(--ink);display:block}
+#track span{position:absolute;top:0;font-size:13px;color:var(--soft);transform:translateX(-50%);white-space:nowrap}
+#panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:20px}
+figure{margin:0}
+figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:8px;border-top:5px solid var(--c);padding:6px 0}
+figcaption b{font-weight:700}
+figcaption output{font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+canvas{display:block;width:100%}
+.map{border-radius:3px}
+.strip{height:54px;margin-top:6px}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--soft);margin:10px 0 0;padding:0;list-style:none}
+.key svg{vertical-align:-3px;margin-right:5px}
+#facets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:18px}
+#facets svg{width:100%;height:240px;display:block;overflow:visible}
+svg text{font-size:13px;fill:var(--soft)}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:5px 9px;border-radius:3px;z-index:5;display:none}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;vertical-align:bottom}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+caption{text-align:left;padding-bottom:6px}
+tbody th{font-weight:400}
+td{white-space:nowrap}
+thead th{border-bottom:2px solid var(--ink);font-weight:700}
+thead i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+footer{margin:36px 0 48px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:7px 5px}}
+</style>
+</head>
+<body>
+<header>
+<h1 id="title">Town movement: v1.25 and the combined playtest build</h1>
+<p class="lead">In towns, v1.25 has four or more soldiers moving 21% of the time. The combined playtest build manages 6%, about the same as Arma without bCombat. The old unstuck routine accounts for nearly all of that gap. The same routine strings squads out and makes their leaders ignore a moved waypoint.</p>
+<p class="soft">Six-man AI squads on twelve street routes in six Altis towns, recorded on a Linux dedicated server on 22 December 2026. Pick a crossing, then press play or drag the slider. Playback runs at ten times real speed.</p>
+</header>
+<main>
+<div id="cases" role="group" aria-label="Crossing"></div>
+<p id="note"></p>
+<div id="bar"><button id="play" type="button">Play</button><div id="track"><input id="time" type="range" min="0" step="0.1" aria-label="Seconds since the first order"></div><div id="clock"></div></div>
+<div id="panels"></div>
+<ul class="key">
+<li><svg width="16" height="16"><circle cx="8" cy="8" r="5" fill="currentColor"/></svg>moving</li>
+<li><svg width="16" height="16"><circle cx="8" cy="8" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>still for three seconds or more</li>
+<li><svg width="16" height="16"><circle cx="8" cy="8" r="4" fill="currentColor"/><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor"/></svg>squad leader</li>
+<li><svg width="16" height="16"><path d="M8 0v4M8 12v4M0 8h4M12 8h4" stroke="currentColor" stroke-width="2"/></svg>firing</li>
+<li>Strip below each map: how many of the six are moving</li>
+</ul>
+<section>
+<h2>What each build buys in a quiet town</h2>
+<p>No enemy is present. Squads start in COMBAT, which is where they usually are after a fight. Putting the old routine back into the combined build brings back both its speed and its costs. On the same streets in AWARE all builds move alike, with four or more moving about 79% of the time.</p>
+<div class="scroll"><table>
+<caption class="soft">First 150 seconds, then 70 seconds after the waypoint moves. 72 crossings per build.</caption>
+<thead><tr><th scope="col">Mean per squad</th><th scope="col"><i style="background:var(--native)"></i>No bCombat</th><th scope="col"><i style="background:var(--v125)"></i>v1.25</th><th scope="col"><i style="background:var(--combined)"></i>Combined</th><th scope="col"><i style="background:var(--combined_helper)"></i>Combined + old routine</th></tr></thead>
+<tbody>
+<tr><th scope="row">Four or more moving, share of time</th><td>4%</td><td>21%</td><td>6%</td><td>22%</td></tr>
+<tr><th scope="row">Soldier time standing still</th><td>73%</td><td>51%</td><td>73%</td><td>51%</td></tr>
+<tr><th scope="row">Ground gained by the slowest soldier</th><td>44 m</td><td>73 m</td><td>37 m</td><td>73 m</td></tr>
+<tr><th scope="row">Squads held up for 60 s or more</th><td>17%</td><td>0%</td><td>25%</td><td>1%</td></tr>
+<tr><th scope="row">Brief stops per 100 m walked</th><td>0.4</td><td>0.3</td><td>2.3</td><td>0.5</td></tr>
+<tr><th scope="row">Farthest soldier from the leader</th><td>40 m</td><td>115 m</td><td>44 m</td><td>111 m</td></tr>
+<tr><th scope="row">Leader heading for the moved waypoint</th><td>100%</td><td>1%</td><td>100%</td><td>1%</td></tr>
+<tr><th scope="row">Soldiers at least 10 m nearer it</th><td>77%</td><td>37%</td><td>65%</td><td>40%</td></tr>
+</tbody></table></div>
+</section>
+<section>
+<h2>Every quiet crossing</h2>
+<p>Each dot is one squad after 150 seconds. Higher means the slowest soldier got farther. Further right means the squad is more spread out. v1.25 reaches higher, and only the two builds with the old routine spread past 100 m.</p>
+<div id="facets"></div>
+</section>
+<section>
+<h2>After a fight, the COMBAT mode matters more</h2>
+<p>When opponents vanish, plain Arma squads leave COMBAT after about half a minute and walk off. Most bCombat squads stay in COMBAT, in v1.25 as well. The last column stops bCombat from ordering COMBAT itself. It is a diagnostic, not a proposed change, and what it costs in caution was not measured.</p>
+<div class="scroll"><table>
+<caption class="soft">From the moment the opponents are removed. 48 squads per column.</caption>
+<thead><tr><th scope="col">Mean per squad</th><th scope="col"><i style="background:var(--v125)"></i>v1.25</th><th scope="col"><i style="background:var(--combined)"></i>Combined</th><th scope="col"><i style="background:var(--combined_nocall)"></i>Combined, no COMBAT order</th></tr></thead>
+<tbody>
+<tr><th scope="row">Squads out of COMBAT within 110 s</th><td>31%</td><td>35%</td><td>100%</td></tr>
+<tr><th scope="row">Four or more moving, share of time</th><td>45%</td><td>31%</td><td>72%</td></tr>
+<tr><th scope="row">Soldier time standing still</th><td>36%</td><td>49%</td><td>21%</td></tr>
+<tr><th scope="row">Soldiers at least 10 m nearer the moved waypoint</th><td>54%</td><td>85%</td><td>98%</td></tr>
+<tr><th scope="row">Ground gained on it by the slowest soldier</th><td>−38 m</td><td>43 m</td><td>123 m</td></tr>
+</tbody></table></div>
+</section>
+<section>
+<h2>What this cannot show</h2>
+<p>No players took part, soldiers could not be hurt, and opponents stood still until they were removed all at once. A dedicated server records where soldiers go. It does not show animation or how movement looks on a Windows client, so playtesting still has to judge feel.</p>
+</section>
+<footer class="soft">Builds: v1.25 (527e4d9) and combined playtest gameplay (f65a95a). Method, intervals and rerun commands are in docs/research/town_fluidity.md.</footer>
+</main>
+<div id="tip"></div>
+<script>
+{
+const $=i=>document.getElementById(i), NAMES={v125:'v1.25',combined:'Combined playtest build',combined_helper:'Combined + old routine',combined_nocall:'Combined, no COMBAT order',native:'No bCombat'};
+const MOVE=0.5; let rows=[],cases=[],now=null,time=100,playing=false,last=0,maps=[];
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const probe=document.createElement('i'); document.body.append(probe);
+const colour=n=>{probe.style.color=`var(--${n})`;return getComputedStyle(probe).color};
+const at=(m,t)=>{const i=Math.min(Math.floor(t),m.length/2-1),j=Math.min(i+1,m.length/2-1),f=t-Math.floor(t);return[(m[2*i]+(m[2*j]-m[2*i])*f)/10,(m[2*i+1]+(m[2*j+1]-m[2*i+1])*f)/10]};
+const speed=(m,t)=>{const i=Math.max(0,Math.min(Math.floor(t),m.length/2-2));return Math.hypot(m[2*i+2]-m[2*i],m[2*i+3]-m[2*i+1])/10};
+const still=(m,t)=>{for(let s=Math.max(0,Math.floor(t)-2);s<=t;s++)if(speed(m,s)>0.3)return false;return true};
+const moving=(tr,t)=>tr.men.filter(m=>speed(m,t)>MOVE).length;
+const spread=(tr,t)=>{const p=tr.men.map(m=>at(m,t)),mid=k=>{const v=p.map(q=>q[k]).sort((a,b)=>a-b);return(v[2]+v[3])/2},x=mid(0),y=mid(1);return Math.max(...p.map(q=>Math.hypot(q[0]-x,q[1]-y)))};
+function size(c,h){const r=devicePixelRatio||1,w=c.clientWidth;if(h)c.style.height=h+'px';c.width=Math.round(w*r);c.height=Math.round(c.clientHeight*r);const g=c.getContext('2d');g.scale(r,r);return[g,w,c.clientHeight]}
+function view(c,w,h){const[l,b,r,t]=c.box,k=Math.min(w/(r-l),h/(t-b)),ox=(w-k*(r-l))/2,oy=(h-k*(t-b))/2;return{k,p:([x,y])=>[ox+(x-l)*k,h-oy-(y-b)*k]}}
+function ground(p){
+  const[l,b,r,t]=now.box,w=p.map.clientWidth,h=Math.min(w*(t-b)/(r-l),w*1.25,innerHeight*0.62);
+  p.map.style.height=h+'px'; const off=document.createElement('canvas'),d=devicePixelRatio||1; off.width=w*d; off.height=h*d;
+  const g=off.getContext('2d'); g.scale(d,d); p.v=view(now,w,h); const q=p.v.p,k=p.v.k;
+  g.fillStyle=colour('ground'); g.fillRect(0,0,w,h); g.lineCap='round';
+  g.strokeStyle=colour('road'); g.lineWidth=Math.max(3,7*k); for(const s of now.roads){g.beginPath();g.moveTo(...q([s[0],s[1]]));g.lineTo(...q([s[2],s[3]]));g.stroke()}
+  const shape=(s,f)=>{g.beginPath();for(let i=0;i<8;i+=2)g[i?'lineTo':'moveTo'](...q([s[i],s[i+1]]));g.closePath();g.fillStyle=f;g.fill()};
+  g.strokeStyle=colour('wall'); g.lineWidth=1; for(const s of now.walls){g.beginPath();g.moveTo(...q([(s[0]+s[6])/2,(s[1]+s[7])/2]));g.lineTo(...q([(s[2]+s[4])/2,(s[3]+s[5])/2]));g.stroke()}
+  const f=colour('house'); for(const s of now.houses)shape(s,f);
+  p.off=off;
+  const[c,sw,sh]=size(p.strip); c.fillStyle=colour(p.tr.arm); const n=p.tr.men[0].length/2-1; c.globalAlpha=.75;
+  for(let i=0;i<n;i++){const v=moving(p.tr,i);c.fillRect(i*sw/n,sh-v*(sh-14)/6,Math.max(1,sw/n+.4),v*(sh-14)/6)}
+  c.globalAlpha=1; c.fillStyle=colour('line'); c.fillRect(0,sh-1,sw,1); c.fillRect(0,13,sw,1); c.fillStyle=colour('soft'); c.font='13px Archivo,Arial,sans-serif'; c.fillText('6 moving',0,10);
+  p.stripped=c.getImageData(0,0,p.strip.width,p.strip.height);
+}
+function tag(g,text,[x,y],w){g.font='600 13px Archivo,Arial,sans-serif';const n=g.measureText(text).width;x=Math.min(Math.max(x-n/2,3),w-n-3);y=y<30?y+24:y-13;g.lineWidth=4;g.strokeStyle=colour('ground');g.lineJoin='round';g.strokeText(text,x,y);g.fillStyle=colour('ink');g.fillText(text,x,y)}
+function flag(g,[x,y],on){g.strokeStyle=g.fillStyle=colour(on?'ink':'soft');g.lineWidth=2;g.beginPath();g.arc(x,y,6,0,7);g.stroke();if(on){g.beginPath();g.arc(x,y,2.5,0,7);g.fill()}}
+function draw(){
+  if(!now)return;
+  for(const p of maps){
+    const[g,w,h]=size(p.map),q=p.v.p,c=colour(p.tr.arm),gr=colour('ground'),turned=time>=p.tr.edited;
+    g.drawImage(p.off,0,0,w,h); flag(g,q(now.goal),!turned); tag(g,turned?'Old point':'Waypoint',q(now.goal),w); if(turned){flag(g,q(now.edit),true);tag(g,'New waypoint',q(now.edit),w)}
+    if(p.tr.gone&&time<p.tr.gone){g.strokeStyle=colour('ink');g.lineWidth=2.5;for(const f of now.foes){const[x,y]=q(f);g.beginPath();g.moveTo(x-4,y-4);g.lineTo(x+4,y+4);g.moveTo(x+4,y-4);g.lineTo(x-4,y+4);g.stroke()}tag(g,'Opponents',q(now.foes[0]),w)}
+    g.lineJoin=g.lineCap='round'; g.strokeStyle=c; g.lineWidth=1.6; g.globalAlpha=.5;
+    for(const m of p.tr.men){g.beginPath();g.moveTo(...q([m[0]/10,m[1]/10]));for(let i=1;i<=time&&2*i<m.length;i++)g.lineTo(...q([m[2*i]/10,m[2*i+1]/10]));g.lineTo(...q(at(m,time)));g.stroke()}
+    g.globalAlpha=1;
+    p.tr.men.map((m,i)=>[m,i]).reverse().forEach(([m,i])=>{const[x,y]=q(at(m,time)),s=still(m,time);
+      g.beginPath();g.arc(x,y,7,0,7);g.fillStyle=gr;g.fill();g.beginPath();g.arc(x,y,5,0,7);
+      if(s){g.strokeStyle=c;g.lineWidth=2.4;g.stroke()}else{g.fillStyle=c;g.fill()}
+      if(!i){g.beginPath();g.arc(x,y,9,0,7);g.strokeStyle=colour('ink');g.lineWidth=1.6;g.stroke()}
+      if(p.tr.fired[i].some(t=>t>=time-1&&t<=time+.5)){g.strokeStyle=colour('ink');g.lineWidth=2;g.beginPath();for(const[a,b]of[[0,1],[1,0],[0,-1],[-1,0]]){g.moveTo(x+a*10,y+b*10);g.lineTo(x+a*15,y+b*15)}g.stroke()}});
+    const s=p.strip.getContext('2d');s.putImageData(p.stripped,0,0);const n=p.tr.men[0].length/2-1;s.fillStyle=colour('ink');s.fillRect(Math.min(time/n,1)*p.strip.clientWidth-1,12,2,p.strip.clientHeight-12);
+    p.out.textContent=`${moving(p.tr,time)} moving, ${Math.round(spread(p.tr,time))} m spread`;
+  }
+  $('clock').textContent=Math.floor(time/60)+':'+String(Math.floor(time%60)).padStart(2,'0'); $('time').value=time;
+}
+function open(id){
+  now=cases.find(c=>c.id===id)||cases[0]; const mine=now.arms.map(a=>rows.find(r=>r.kind==='track'&&r.case===now.id&&r.arm===a));
+  document.querySelectorAll('#cases button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===now.id)); $('note').textContent=now.note||'';
+  $('panels').replaceChildren(); maps=mine.map(tr=>{const f=document.createElement('figure'),k=document.createElement('figcaption'),b=document.createElement('b'),out=document.createElement('output'),map=document.createElement('canvas'),strip=document.createElement('canvas');
+    f.style.setProperty('--c',`var(--${tr.arm})`); b.textContent=NAMES[tr.arm]; k.append(b,out); map.className='map'; strip.className='strip'; map.setAttribute('role','img'); map.setAttribute('aria-label',`Street map with the six soldiers under ${NAMES[tr.arm]}`); f.append(k,map,strip); $('panels').append(f); return{tr,map,strip,out}});
+  const end=mine[0].men[0].length/2-1; $('time').max=end; document.querySelectorAll('#track span').forEach(s=>s.remove());
+  for(const[t,l]of[[mine[0].gone,'Opponents go'],[mine[0].edited,'Waypoint moves']])if(t){const s=document.createElement('span');s.textContent=l;s.style.left=100*t/end+'%';$('track').append(s)}
+  time=Math.min(now.open||100,end); maps.forEach(ground); draw();
+}
+function tick(t){if(!playing)return;time+=(t-last)/1000*10;last=t;const end=+$('time').max;if(time>=end){time=end;stop()}draw();if(playing)requestAnimationFrame(tick)}
+function stop(){playing=false;$('play').textContent='Play'}
+$('play').onclick=()=>{if(playing)return stop();if(time>=+$('time').max)time=0;playing=true;$('play').textContent='Pause';last=performance.now();requestAnimationFrame(tick)};
+$('time').oninput=e=>{stop();time=+e.target.value;draw()};
+function facets(){
+  const box=$('facets'); if(!box)return; const all=rows.filter(r=>r.kind==='squad'); box.replaceChildren();
+  const xs=270,made=[],lo=Math.min(-40,...all.map(r=>r.gain)),hi=Math.max(...all.map(r=>r.gain));
+  for(const arm of ['native','v125','combined','combined_helper']){
+    const mine=all.filter(r=>r.arm===arm); if(!mine.length)continue; const f=document.createElement('figure'),k=document.createElement('figcaption'),b=document.createElement('b'); f.style.setProperty('--c',`var(--${arm})`); b.textContent=NAMES[arm]; k.append(b); const s=document.createElementNS('http://www.w3.org/2000/svg','svg'); f.append(k,s); box.append(f); made.push([arm,mine,s]);
+  }
+  // Measure once all are in the grid, or the first ones report the width of a grid with fewer columns.
+  for(const[arm,mine,s]of made){
+    const w=s.clientWidth,h=240,L=34,B=36,X=v=>L+Math.min(v,xs)/xs*(w-L-8),Y=v=>h-B-(v-lo)/(hi-lo)*(h-B-26);
+    const add=(n,a,t)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',n);for(const i in a)e.setAttribute(i,a[i]);if(t!=null)e.textContent=t;s.append(e);return e};
+    for(const v of[0,100,200,300])if(v<=hi){add('line',{x1:L,x2:w,y1:Y(v),y2:Y(v),stroke:'var(--line)'});add('text',{x:L-6,y:Y(v)+4,'text-anchor':'end'},v)}
+    for(const v of[0,100,200])add('text',{x:X(v),y:h-B+18,'text-anchor':'middle'},v);
+    add('text',{x:0,y:4},'slowest soldier’s gain, m');
+    add('text',{x:w,y:h-2,'text-anchor':'end'},'farthest soldier from the middle, m');
+    for(const r of mine){const e=add('circle',{cx:X(r.gap),cy:Y(r.gain),r:4,fill:`var(--${arm})`,stroke:'var(--bg)','stroke-width':1});const hit=add('circle',{cx:X(r.gap),cy:Y(r.gain),r:11,fill:'transparent'});
+      hit.onpointermove=v=>{const t=$('tip');t.textContent=`${r.route}, repeat ${r.block}: slowest gained ${Math.round(r.gain)} m, farthest ${Math.round(r.gap)} m out`;t.style.display='block';t.style.left=Math.min(v.clientX+12,innerWidth-t.offsetWidth-8)+'px';t.style.top=v.clientY+14+'px';e.setAttribute('r',6)};hit.onpointerleave=()=>{$('tip').style.display='none';e.setAttribute('r',4)}}
+  }
+}
+const again=()=>{if(now){maps.forEach(ground);draw();facets()}};
+fetch('replay.json').then(r=>r.json()).then(d=>{rows=d;cases=d.filter(r=>r.kind==='case');for(const c of cases){const b=document.createElement('button');b.type='button';b.textContent=c.name;b.dataset.id=c.id;b.onclick=()=>{stop();open(c.id)};$('cases').append(b)}open(cases[0].id);facets()}).catch(e=>{$('note').textContent='The replay data did not load. '+e.message});
+new MutationObserver(again).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']}); matchMedia('(prefers-color-scheme: dark)').addEventListener('change',again);
+let wide=innerWidth; addEventListener('resize',()=>{if(innerWidth!==wide){wide=innerWidth;again()}});
+}
+</script>
+</body>
+</html>
