@@ -36,6 +36,7 @@ All five branches start from master `c95a855` and are on origin.
 | Full suite `--hc -j 4` on the playtest build | **93 of 93, no script errors, `test_hc_locality` passed** |
 | Full suite `--hc -j 4` on `c1302e7` alone, run beside it | 90 of 91, no script errors. `test_hc_locality` failed "new destination and real progress", the one open item its report names |
 | The new trigger case in `test_steady_travel` | "8 of 8 planned, triggers []" |
+| `ab --base c95a855 --head . -k bench_combat_order --repeat 2 -j 4`, run `ab1-eae43aead385`, 8 trials a side | No fixture failures or script errors. After contact 204 → 474 m in 150 s, four or more walking 20% → 70%, order returned at 47.7 s. Second ambush: standing 3.4 → 6.0 of 6, hits 21.6 → 2.5, dead 3.1 → 4.0 |
 
 To play it, the hand-back is **Give COMBAT Back After Contact** (`bcombat_allow_combat_handback`, on). The plan on the branch, `docs/plans/combat_handback.md`, has three scenes: a squad on a Move waypoint after a short fight should stand up and walk on 45 to 60 s after the enemy is gone; with the enemy alive and hidden nearby it should stay in COMBAT; a second ambush half a minute after it stands shows the cost. Debug level 50 logs `combat order returned` and `combat order dropped`.
 
@@ -79,6 +80,8 @@ The feature records each soldier's order before any of bCombat's three escalatio
 | Half the squad down after | 1.0 s | 3.8 s | 4.8 s |
 | Hits on the ambushers | 22.6 | 2.8 | 6.3 |
 | Dead, of 6 | 2.7 | 3.7 | 4.35 |
+
+**One thing to settle before a merge.** In the scene where the enemy hides nearby and no order goes back, the hand-back build still fired and hit less in the coordinator's run: 232 → 124 rounds, 73 → 29 hits, 1.0 → 2.3 dead, with the leader in COMBAT throughout on both sides. The contributor's main run showed the same direction (79 rounds and 42 hits fewer) and the plan reads it as run-to-run spread, since sides of the same build ranged from 28 to 70 hits. Two runs in one direction are not proof either way. The plain-Arma scene, where no build can matter, differed by 59 m in the same run. A same-build control with more trials would settle it.
 
 The design fits the charter: it cleans up bCombat's own order, reads the engine's alarm, and restores what the mission had set. The cost is what one would expect of a squad that believes the fight is over. Whether it feels fair is for a playtest. A mission's own `setBehaviour "COMBAT"` given after bCombat's order is handed back too, a stated limit.
 
