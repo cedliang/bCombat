@@ -239,3 +239,4 @@ if (_transfer > 2 && { !isNull _move }) then {
 bcombat_degradation_distance = _saved select 0;
 bcombat_player_positions_until = -1;
 bcombat_allow_halt_cover = _saved select 1;
+bcombat_allow_initiative = _saved select 2;
