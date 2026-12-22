@@ -17,6 +17,10 @@ private _moved = {
 };
 {
 	private _base = [1060 + 2890 * (_forEachIndex mod 3),1050 + 2890 * floor (_forEachIndex / 3),0];
+	// test_hc_locality's single lane used to stand where test_edge_response fights its first lane. The engine keeps
+	// state tied to a place after a fight there, and the lane then sometimes never saw its contact
+	// (docs/research/suite_reliability.md). It stands in the north-west corner, which no other test uses.
+	if (_hc > 0) then { _base = [250,7650,0]; };
 	private _pos = _base vectorAdd [1.39,-2.45,0];
 	private _u = [west,_pos] call BCT_spawnUnit;
 	private _e = [east,_base vectorAdd [0,75,0]] call BCT_spawnUnit;
