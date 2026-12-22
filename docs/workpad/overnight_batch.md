@@ -1,0 +1,138 @@
+# The overnight batch of 23 December
+
+[Desk](README.md) · [Roadmap](../decision_roadmap.md#what-to-do-next) · 23 December 2026
+
+**Five contributor branches came back from a night nobody supervised. Three hold up under the coordinator's checks and sit together on a playtest branch. Two are negative results whose findings matter more than their prototypes. Nothing is merged. A second round of five agents followed.**
+
+## How it ran
+
+At 02:02 the maintainer asked for five or six parallel overnight tasks. The coordinator session launched six subagents, each in its own worktree. Two launches failed on a worktree check because they were created at the same moment. One was retried. The teamfight harness task never ran. Straight after the launch every reply of the coordinator session was stopped by the model's safety filter, so nothing was steered or reviewed overnight. The five agents ran to the end on their briefs alone, pushed their branches once, as the briefs told them, and reported between 04:19 and 05:38.
+
+When the request came again at 10:12 the coordinator first launched six new agents, then found the night's branches and stopped all six within five minutes. Nothing of theirs is kept.
+
+**For a successor.** Launch agents one at a time. A brief must stand alone, because the coordinator may not be there to steer. The reports and briefs of this batch are in the coordinator session's transcript on dev2. Each branch carries its own plan or report, which is the durable record.
+
+## What came back
+
+All five branches start from master `c95a855` and are on origin.
+
+| Branch | Tip | Outcome | Coordinator's verdict |
+| --- | --- | --- | --- |
+| `claude/suite_reliability` | `c1302e7` | Why the suite fails by turns, with fixes. Tests and tools only | Merge. Waits for the maintainer |
+| `claude/route_planner_agent` | `13f1b20` | Route planning no longer puts a civilian into the mission. Planning cost in towns bounded | Merge. Waits for the maintainer |
+| `claude/combat_handback` | `28bd50b` | bCombat gives its COMBAT order back after a fight. Squads walk on at about plain Arma's pace | Playtest |
+| `claude/advance_under_contact` | `707a734` | A bound to cover farther along the route. Rarely chosen, no gain | Not merged. Keep the benchmark and the diagnosis |
+| `claude/covering_fire` | `8273776` | Covering fire for a squadmate's run. Almost nobody to recruit, no help to the runner | Not merged. Keep the findings |
+
+`claude/advance_under_contact_control` at `5e0656f` is a local control arm of the fourth branch.
+
+## The playtest build
+
+**`claude/combat_handback_playtest` at `3df95bc`** is master with the first three branches merged in that order. The only conflict was one line each in the research index. PBO SHA-256 `dba7040fac25e3b0e07b46ad1920f3db91c3cede5085aa47a8a28b8f080d39c7`.
+
+| Check, by the coordinator on dev2 | Result |
+| --- | --- |
+| `hemtt check`, `hemtt build --no-bin`, self-test | Pass |
+| Full suite `--hc -j 4` on the playtest build | **93 of 93, no script errors, `test_hc_locality` passed** |
+| Full suite `--hc -j 4` on `c1302e7` alone, run beside it | 90 of 91, no script errors. `test_hc_locality` failed "new destination and real progress", the one open item its report names |
+| The new trigger case in `test_steady_travel` | "8 of 8 planned, triggers []" |
+
+To play it, the hand-back is **Give COMBAT Back After Contact** (`bcombat_allow_combat_handback`, on). The plan on the branch, `docs/plans/combat_handback.md`, has three scenes: a squad on a Move waypoint after a short fight should stand up and walk on 45 to 60 s after the enemy is gone; with the enemy alive and hidden nearby it should stay in COMBAT; a second ambush half a minute after it stands shows the cost. Debug level 50 logs `combat order returned` and `combat order dropped`.
+
+## Review by branch
+
+### Suite reliability
+
+**The suite does not fail because of host load.** Frame rate, simulated against real time, CPU and memory wait and swap looked the same in failing and passing runs. The causes are specific.
+
+- **Tests inherit engine state from earlier fights on the same ground.** After several fights on one spot the engine keeps a stopped soldier out of its own `ATTACK`, with bCombat switched off too. `test_attack_codex` failed 21 of 22 times after the five tests that fight on its ground and 0 of 15 after any one of them. Three tests moved to ground nobody else uses. What the engine keeps is not identified.
+- **Two fixtures left settings changed** for every later test in their mission: initiative off and degradation off.
+- **One missed round in `test_fire_bearing` became 111 script errors.** Fixed. Why the round is sometimes not recorded is unknown.
+- **`test_attack_cover` fails 9 of 41 fresh missions alone.** That is a real shortfall of a cover move while the engine attacks, and no test fault. Not fixed.
+- **`test_hc_locality` now and then sees a soldier stand after his group returns from the Headless Client.** Slow or failed in 9 of 33. Cause unknown. The coordinator's run caught one with the new trace: he runs two seconds, then stands 63.6 m from his order with command `MOVE`, the ordered destination and an empty bCombat log.
+- Of 70 archived full runs since 16 December, 32 passed, so a pass on the first attempt was never the norm.
+
+The branch also adds a conditions line for each failed test, a history file with `tools/suite_history.py`, and a section on how to judge a full run. The coordinator read every change to a test: three moves of ground, restores, diagnostics, and dependent checks in `test_fire_bearing` that now run only when the record exists. No timeout is wider and no check accepts a new outcome.
+
+### The planning agent
+
+`calculatePath` plans on a hidden civilian. The branch plans on an agent bCombat creates itself, of class `VirtualMan_F`, which is the class of Zeus's own entity and of side Game Logic. A **Civilian present** trigger over the soldier went from 78 of 78 to 0. He stands on the soldier's spot and never on the cover.
+
+What it costs: `createAgent` makes the agent on every machine for a few frames, where `calculatePath`'s civilian lived on one. A **Game Logic present** trigger now sees him. Other mods' init handlers for men run for him on the owning machine unless they exclude the class, as bCombat's do. The contributor did not check Zeus or a spectator, and nobody has run it beside ACE. Check both before a release.
+
+The second half is a plain gain: shortening a planned route cost up to 88 ms in one call in Kavala and is now capped at 32 lane checks, 8.6 ms at most, with 165 of 187 town routes unchanged and the rest at most 3.2 m longer.
+
+### The COMBAT hand-back
+
+The study behind it stands by itself. Arma lets its alarm lapse about 30 s after the squad loses the last living enemy it saw (9 of 9 in each of four cases). With the enemy alive and hidden nearby the alarm held for about 386 s in 15 of 18 squads and never lapsed in 3. `combatBehaviour` of a group reads the alarm, of a unit the order.
+
+The feature records each soldier's order before any of bCombat's three escalations and gives it back when Arma's alarm has been down for 15 s, bCombat has had no trigger for 45 s, the squad is on a MOVE waypoint and no soldier is busy with a bCombat action. Squads the mission put in COMBAT, player-led squads and squads holding a place keep their behaviour.
+
+| 150 s after contact | Master | Hand-back | Plain Arma |
+| --- | ---: | ---: | ---: |
+| Distance gained | 205 m | 474 m | 505 m |
+| Four or more walking | 19% | 71% | 79% |
+
+| Second ambush 80 s after the contact | Master | Hand-back | Plain Arma |
+| --- | ---: | ---: | ---: |
+| Leader in COMBAT at the first shot | 64 of 64 | 0 of 32 | 0 of 96 |
+| Half the squad down after | 1.0 s | 3.8 s | 4.8 s |
+| Hits on the ambushers | 22.6 | 2.8 | 6.3 |
+| Dead, of 6 | 2.7 | 3.7 | 4.35 |
+
+The design fits the charter: it cleans up bCombat's own order, reads the engine's alarm, and restores what the mission had set. The cost is what one would expect of a squad that believes the fight is over. Whether it feels fair is for a playtest. A mission's own `setBehaviour "COMBAT"` given after bCombat's order is handed back too, a stated limit.
+
+### The advance under contact
+
+The prototype offered a soldier who had gained under 4 m in 10 s a bound to cover farther along his route, in the shared comparison. Soldiers chose it about once per squad per two-minute fight. Mean gain went from 82.5 to 88.4 m while master against itself differed by 82.5 against 108.1 m between two runs. The formation-refresh control did nothing either.
+
+Its diagnosis is the result. In 470 leader-seconds sampled every half second:
+
+| Leader's state | Seconds | Bouts | Median bout |
+| --- | ---: | ---: | ---: |
+| Standing on MOVE, no task | 132 | 53 | 2.1 s |
+| Walking | 124 | 51 | 2.1 s |
+| In a bCombat task, mostly cover moves | 103 | 27 | 2.6 s |
+| Holding cover on bCombat's STOP | 82 | 15 | 5.7 s |
+| Standing in Arma's ATTACK | 21 | 13 | 1.6 s |
+
+**The leader's stand on MOVE is Arma's stop-and-go, not one long stall. About 40% of his time is bCombat's own reactive cover and the hold after it.** Across all soldiers Arma's `ATTACK` was the largest single state at 32% of samples. That reactive cover is the main brake is inferred from time shares. Nobody switched it off to prove it. The benchmark `bench_advance_contact` (commit `ad66029`) reproduces the stall and is worth keeping whatever happens to the prototype.
+
+This refines the [recount](positioning_playtest.md#recount-by-how-far-the-fight-had-got). The share of time spent standing on a live route with no task is real, but it is made of two-second stands, so a timer on standing rarely opens. The candidate in the roadmap, a protected next position offered to a soldier who stands, is what this branch built.
+
+### Covering fire
+
+A settled soldier who sees the threat fires on it while a squadmate runs to cover. Every guard held. It found about half a soldier to recruit per crossing, who fired a quarter of a round.
+
+- On master the squad already fires 20 to 30% more while a man runs, and 2.6 to 3.1 of 4 settled soldiers are firing.
+- **At 170 m the squad's fire has no relation to the enemy's fire at the runner** (r = −0.04 over 56 crossings). The enemy's suppression level was 5 to 10 of 100. At 90 m there is a relation (r = −0.41) with the level at 21 to 25.
+- `suppressFor` adds nothing to an engaged rifleman's rate of fire and appears to fire nothing at an enemy out of sight. `doSuppressiveFire` leaves a `Suppress` command that the usual cleanup does not end.
+
+The squadmate who could add fire is the one who knows where the enemy is and cannot see him, and no command yet makes him fire. The larger point is on the receiving end: if being fired on does not change what an enemy does at ordinary range, fire and movement has nothing to work with.
+
+## What the night changes
+
+1. **The stalled advance is mostly bCombat's own reactive cover cycle and Arma's `ATTACK`.** The next experiment is the direction of the reactive cover move and the hold after it, not another offer to a standing soldier.
+2. **Fire may not suppress at range.** Until that is measured, covering fire and a mover who times his run are both guesses.
+3. **Caught walking in AWARE, bCombat's squads fire half as many rounds as plain Arma's** (63 against 127) and hit less than half as often, for a difference in deaths inside the noise. Untraced. It concerns every first contact.
+4. **A full run can be judged again**, once the suite branch is merged. Until then each branch carries the known failures.
+5. **Two orders are carried out late**: the walk after a Headless Client round trip, and a cover move under `ATTACK`.
+
+## Waiting on the maintainer
+
+- **Merge `claude/suite_reliability`.** Recommended. Nothing under `addons/` changes.
+- **Merge `claude/route_planner_agent`.** Recommended, with the ACE and Zeus checks owed before a release.
+- **Play `claude/combat_handback_playtest`** and decide on the hand-back.
+- Whether `bench_advance_contact` should go to master by itself.
+
+## The second round
+
+Launched on 23 December after the review, one agent at a time. Each builds on `c1302e7`, the suite branch, so that its full runs mean something. If the suite branch is not merged, these branches carry it. The briefs are in the main checkout on dev2 under `tmp/ov/briefs/`, with shared rules in `RULES.md` and a wrapper that queues Arma runs between agents, `tmp/overnight/arma_run.sh`.
+
+| Branch | Question |
+| --- | --- |
+| `claude/cover_ahead` | Does a route soldier's reactive cover go sideways when forward cover protects as well? Measure the direction and the hold, then prototype a bias if the measurement supports it |
+| `claude/first_contact` | What do bCombat's soldiers do in the first ten seconds after being fired on while walking, and is half the return fire a good trade? |
+| `claude/fire_effect` | How much does a soldier's fire fall when he is fired on, by range and miss distance, for bCombat and plain Arma? Can a soldier fire at a remembered position? |
+| `claude/late_orders` | The stand after a Headless Client round trip, then the cover move under `ATTACK`: bCombat or the engine? |
+| `claude/teamfight_harness` | The harness at `bcfa7f0` on current master, a review for merge, and a 24 against 24 baseline of master against v1.25 |
