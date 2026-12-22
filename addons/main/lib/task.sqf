@@ -395,14 +395,25 @@ bcombat_fnc_opening_probe = {
 	if !([_unit, _state] call bcombat_fnc_held_fire_intact) exitWith { false };
 	private _raw = _unit targetKnowledge _enemy;
 	([_unit, [_raw, time] call bcombat_fnc_knowledge_from_raw] call bcombat_fnc_anchor_from_knowledge) params ["_known", "_now"];
-	if (!_known || { _now distance2D _point > 2 } || { ([_unit, _raw] call bcombat_fnc_opening_age) < 0 }) exitWith { false };
+	// A look a fighting-position landing committed to aims at the soldier's own dated sighting the trip was priced
+	// on, not at the engine's later estimate. It still needs the enemy known, and it never grants fire: only actual
+	// sight does (bcombat_fnc_opening_view).
+	if (_committed && { _known }) then { _now = _point; };
+	if (!_known || { _now distance2D _point > 2 } || { !_committed && { ([_unit, _raw] call bcombat_fnc_opening_age) < 0 } }) exitWith { false };
 	if (_curPeek == "") exitWith {
 		if (_state get "engaged" || { ([_unit] call bcombat_fnc_stance_get) != _base }) exitWith { false };
 		private _height = (bcombat_stance_heights get _base) select 0;
 		if ([_unit, _now, _height, _enemy, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear) exitWith { false };
+		// The trip already priced this look: it needs only to stay open from where he stands.
+		if (_committed) exitWith {
+			if ([_pose] call bcombat_fnc_lean_is_pose) exitWith {
+				[_unit] call bcombat_fnc_lean_permitted && { [_unit, _pose, _now, _enemy] call bcombat_fnc_lean_opening_intact }
+			};
+			(bcombat_stance_heights get _pose) params ["_muzzle", "_eye"];
+			[_unit, _now, _muzzle, _enemy, bcombat_cover_opening_range] call bcombat_fnc_muzzle_probe_clear
+				&& { ([_unit, "VIEW", _enemy] checkVisibility [(getPosASL _unit) vectorAdd [0, 0, _eye], _now]) > bcombat_visibility_threshold }
+		};
 		([_unit, _enemy, _raw, _now, _base] call bcombat_fnc_cover_rises) params ["_view", "_age", "_rises"];
-		// A look a fighting-position landing committed to was priced with its trip: it needs only to stay open.
-		if (_committed) exitWith { !_view && { _rises findIf { (_x select 0) == _pose } >= 0 } };
 		private _level = _unit getVariable ["bcombat_suppression_level", 0];
 		private _bold = [_unit] call bcombat_fnc_initiative_disposition;
 		(([_view, _level, _bold, _age, _rises] call bcombat_fnc_opening_choice) select 0) == _pose
