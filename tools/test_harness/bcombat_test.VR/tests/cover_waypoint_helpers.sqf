@@ -36,7 +36,7 @@ BCT_routeEdit = {
 			private _g = group _actor;
 			private _wp = [_g, currentWaypoint _g];
 			switch (_case) do {
-				case "steady"; case "hopClear"; case "openingClear"; case "cross": {};
+				case "steady"; case "hopClear"; case "openingClear"; case "routeClear"; case "cross": {};
 				case "append": { _g addWaypoint [_west, 0]; };
 				case "near"; case "far": {
 					private _distance = [0.05, 0.15] select (_case == "far");
@@ -205,12 +205,17 @@ BCT_routePanel = {
 			private _pair = _x;
 			private _case = _cases select _forEachIndex;
 			(_pair select 0) params ["_u", "_team"];
-			private _forward = _case in ["hop", "hopClear", "opening", "openingClear", "fallback"];
+			private _forward = _case in ["hop", "hopClear", "opening", "openingClear", "route", "routeClear", "fallback"];
 			private _opening = _case in ["opening", "openingClear"];
 			private _short = _case in ["hop", "hopClear", "cross", "fallback"];
 			private _leg = [19,8] select _short;
-			private _path = if (_opening) then { "partial" } else { ["ordinary","fallback"] select (_case == "fallback") };
-			private _trigger = ["request","incoming fire"] select _opening;
+			private _route = _case in ["route", "routeClear"];
+			private _path = switch (true) do {
+				case _opening: { "partial" };
+				case _route: { "route" };
+				default { ["ordinary","fallback"] select (_case == "fallback") };
+			};
+			private _trigger = ["request","incoming fire"] select (_opening || _route);
 			private _origin = getPosATL _u;
 			private _spot = _origin vectorAdd ([[_leg,0,0], [0,_leg,0]] select _forward);
 			_spot set [2,0];

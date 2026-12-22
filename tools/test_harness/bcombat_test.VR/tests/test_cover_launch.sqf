@@ -48,7 +48,7 @@ private _cases = [];
 		_u setDir ([90, 0] select (_path == "prior"));
 		_cases pushBack [_u, _path, _x, 0];
 	} forEach ([["Move", "Stop", "control"], ["Move", "control"]] select (_path == "prior"));
-} forEach ["ordinary", "whole", "partial", "fallback", "prior"];
+} forEach ["ordinary", "whole", "partial", "route", "fallback", "prior"];
 { [[_x select 0] call BCT_waitUnitInit, "late order fixture"] call BCT_assertTrue; } forEach _cases;
 // Both personal orders start north. Only one gets replaced.
 private _prior = (_cases select { (_x select 1) == "prior" }) apply { _x select 0 };
@@ -107,7 +107,7 @@ call BCT_endCoverLaunch;
 		[getForcedSpeed _u, [-1, 1.5] select (_path == "fallback"), _msg + " mission speed"] call BCT_assertEqual;
 	};
 	if (_order == "control") then {
-		[(_log param [0, []]) param [4, ""], ["direct hop", "doMove"] select !(_path in ["whole", "partial"]), _msg + " launch method"] call BCT_assertEqual;
+		[(_log param [0, []]) param [4, ""], ["direct hop", "doMove"] select !(_path in ["whole", "partial", "route"]), _msg + " launch method"] call BCT_assertEqual;
 		[_dx >= 6, _msg + " travels east"] call BCT_assertTrue;
 	} else {
 		[_log isEqualTo [], _msg + " no stale launch"] call BCT_assertTrue;
@@ -210,8 +210,12 @@ call BCT_endCoverLaunch;
 	[_u getVariable "bcombat_smoke_grenades_checktime",7654,_case + " preserve smoke budget"] call BCT_assertEqual;
 	[_seen select [0, 2], [true, ""], _case + " planned a short hop"] call BCT_assertEqual;
 	if (_case == "replace") then {
-		[_dx < -3 && { [_u, "move"] call bcombat_fnc_owner_holds } && { count _log == 1 }
-			&& { count _spots == 1 && { (_spots select 0 select 0 select 0) < 1931 } }, "only the new task owns the westward walk and its reservation"] call BCT_assertTrue;
+		// The new walk may be taken over by a route hop when it is slow to start. A hop of the old task has no route.
+		private _only = (_log param [0, []]) param [4, ""] == "doMove" && { (_log select [1]) findIf { !("route" in (_x param [5, ""])) } < 0 };
+		[_dx < -3 && { [_u, "move"] call bcombat_fnc_owner_holds } && { _only }
+			&& { count _spots == 1 && { (_spots select 0 select 0 select 0) < 1931 } },
+			format ["only the new task owns the westward walk and its reservation (x=%1, log=%2, spots=%3)", _dx, _log, _spots]] call BCT_assertTrue;
+		diag_log format ["[BCOMBAT_TEST] INFO launch replacement x=%1 log=%2", _dx, _log];
 	} else {
 		if (_case == "ended") then {
 			[_u getVariable ["BCT_hopResult", ""], "order", "new order ended the first hop before the task resumed"] call BCT_assertEqual;

@@ -435,7 +435,8 @@ bcombat_fnc_danger_signal_enemy = {
 
 // Vanilla fallback for danger.fsm Cause 8 (CAN FIRE): may this soldier pause its movement to fire? An
 // unconscious soldier cannot fire, and a pause taken while it is down outlives the revive (command_ownership.md
-// §4.5), so it never pauses.
+// §4.5), so it never pauses. Nor does a soldier with a bCombat task: a pause of 4 to 8 s between the order and the
+// first step of a walk to cover read as a speed lock and called the walk off.
 bcombat_fnc_danger_fallback_may_stop = {
 	params [["_unit", objNull, [objNull]]];
 
@@ -446,4 +447,5 @@ bcombat_fnc_danger_fallback_may_stop = {
 		&& { combatMode (group _unit) in ["RED", "YELLOW"] }
 		&& { unitCombatMode _unit in ["RED", "YELLOW"] }
 		&& { getForcedSpeed _unit < 0 }
+		&& { !([_unit] call bcombat_fnc_has_task) }
 };

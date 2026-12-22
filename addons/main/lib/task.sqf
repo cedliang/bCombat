@@ -1586,7 +1586,7 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 			[_unit] call bcombat_fnc_cover_blacklist_release;
 		};
 	};
-	// Stop an active cover doMove BEFORE hop_stop restores MOVE/PATH, so preempting a snap mid-run never
+	// Stop an active cover doMove BEFORE hop_stop restores MOVE, so preempting a snap mid-run never
 	// exposes the stale doMove spline to Arma's path-follower (VR probe, December 2026).
 	private _stopped = false;
 	if (
@@ -1612,6 +1612,7 @@ bcombat_fnc_task_move_to_cover_cleanup = {
 		};
 		_stopped = true;
 	};
+	_unit setVariable ["bcombat_route", nil];
 	[_unit, "cover ended"] call bcombat_fnc_hop_stop;
 	// A moveTo's travel watched the cover spot (bcombat_fnc_cover_travel); stop staring at it.
 	if (([_unit, "via", ""] call bcombat_fnc_cover_field) == "moveTo" && { local _unit } && { alive _unit } && { isNull assignedTarget _unit }) then { _unit doWatch objNull; };
@@ -2268,9 +2269,9 @@ bcombat_fnc_task_move_to_cover = {
 		if (!_knownThreat || { _position }) exitWith { [] };
 		[_hopArrival, [_pos, _threatASL, _threat, [1.45, 1.0] select ((_plan get "stance") == "Middle")]]
 	};
-	// Synchronous unscheduled handoff invoked inside hop_end right BEFORE MOVE/PATH are restored, eliminating
+	// Synchronous unscheduled handoff invoked inside hop_end right BEFORE MOVE is restored, eliminating
 	// both the 0.05 s gap where an old formation/attack order can tug the unit back and Arma's stale-spline
-	// teleport when MOVE/PATH wake up over an unreplaced doMove (VR probe, December 2026).
+	// teleport when MOVE wakes up over an unreplaced doMove (VR probe, December 2026).
 	private _hopOnEnd = {
 		params ["_u", "_res", "_p", "_tASL", "_t", "_claim", "_ho", "_position"];
 		if (_position && { !([_u, _t, _p, _claim select 5] call bcombat_fnc_position_travel_intact)
@@ -2341,6 +2342,7 @@ bcombat_fnc_task_move_to_cover = {
 		waitUntil {
 			sleep 0.05;
 			(_hop get "result") != "" || { !(call _carryOn) } || { !([_unit, _pos] call bcombat_fnc_can_move_to_cover) }
+				|| { _contact && { !([_unit, _threat, _pos, _claim select 0] call bcombat_fnc_contact_keep) } }
 		};
 		if ((_hop get "result") == "") then { [_unit, "cannot reposition"] call bcombat_fnc_hop_stop; };
 		[_hop get "result", ""]
@@ -2362,6 +2364,25 @@ bcombat_fnc_task_move_to_cover = {
 			([_plan, [_plan] call _hopArriveArgs, ""] call _runHop) params ["_ended", "_notStarted"];
 			_hopResult = _ended;
 			if (_ended == "") then { _hopWhy = _notStarted; };
+		};
+	};
+	// Under fire the whole way is one hop where a route is known. A launch followed by a doMove stops him in the open
+	// between the two, and the engine may then take the long way round (VR probe).
+	if !(call _isCurrentTask) exitWith {};
+	if (
+		_hopResult == "" && { _trigger == "incoming fire" } && { bcombat_allow_steady_travel }
+		&& { _hopWhy in ["too far", "obstacle", "low obstacle"] }
+	) then {
+		private _request = createHashMap;
+		private _until = time + bcombat_route_answer_time;
+		waitUntil {
+			_request = [_unit, _pos] call bcombat_fnc_route_request;
+			(_request get "points") isNotEqualTo [] || { (_request get "why") != "" } || { time >= _until }
+		};
+		private _plan = [_unit, _pos, "", -1, true, false, _request] call bcombat_fnc_hop_probe;
+		if ((_request get "points") isNotEqualTo [] && { (_plan get "why") == "" }) then {
+			([_plan, [_plan] call _hopArriveArgs, " route"] call _runHop) params ["_ended"];
+			_hopResult = _ended;
 		};
 	};
 	// A clear launch also helps a voluntary walk leave STOP along
@@ -2498,6 +2519,10 @@ bcombat_fnc_task_move_to_cover = {
 		private _issuedAt = time;
 		private _progPos = getPosASL _unit;
 		private _progT = time;
+		// The engine can also hold him farther out, or behind a corner: a hop along a route it does not plan.
+		private _routeTries = [0, bcombat_route_tries] select bcombat_allow_steady_travel;
+		private _routeNext = 0;
+		private _stepped = false;
 		private _travelling = true;
 		while { _travelling } do {
 			_travelling = false;
@@ -2515,6 +2540,8 @@ bcombat_fnc_task_move_to_cover = {
 					_moveObserved = true;
 				};
 				if (_unit distance2D _progPos >= 0.4) then {
+					// A soldier ordered while walking the other way first has to stop and turn round.
+					if (_unit distance2D _pos < _progPos distance2D _pos) then { _stepped = true; };
 					_progPos = getPosASL _unit;
 					_progT = time;
 				};
@@ -2610,6 +2637,23 @@ bcombat_fnc_task_move_to_cover = {
 						};
 					};
 				};
+				if (!_done && { _routeTries > 0 } && { time >= _routeNext }) then {
+					private _wait = [bcombat_route_first_wait, bcombat_route_wait] select _stepped;
+					// "behaviour" also shows the alarm Arma itself raises for the squad. "combatBehaviour" on him shows only orders.
+					if (behaviour _unit != "COMBAT") then { _wait = bcombat_route_quiet_wait; };
+					private _held = time - _progT;
+					// Ask a little ahead: the route takes a moment.
+					if (_held < _wait - 0.4) exitWith {};
+					private _request = [_unit, _pos] call bcombat_fnc_route_request;
+					if (_held < _wait || { (_request get "points") isEqualTo [] }) exitWith {};
+					if (_position && { ((_request get "points") findIf { [(_claim select 5) select 3, _pos, ASLToATL _x] call bcombat_fnc_position_diverted }) >= 0 }) exitWith { _routeTries = 0; };
+					private _plan = [_unit, _pos, "", -1, true, false, _request] call bcombat_fnc_hop_probe;
+					if ((_plan get "why") == "") then {
+						_routeTries = _routeTries - 1;
+						_snapPlan = _plan;
+						_done = true;
+					} else { _routeNext = time + 0.3; };
+				};
 				_done
 			};
 			if (_attackTook) then {
@@ -2627,10 +2671,12 @@ bcombat_fnc_task_move_to_cover = {
 				_progT = time;
 			};
 			if (count _snapPlan > 0) then {
-				_snapUsed = true;
 				private _plan = _snapPlan;
+				private _along = "route" in _plan;
+				if (!_along) then { _snapUsed = true; };
+				_routeNext = time + bcombat_route_retry;
 				_snapPlan = createHashMap;
-				([_plan, [_plan] call _hopArriveArgs, " snap", _pos] call _runHop) params ["_ended", "_notStarted"];
+				([_plan, [_plan] call _hopArriveArgs, [" snap", " route"] select _along, _pos] call _runHop) params ["_ended", "_notStarted"];
 				if !(call _isCurrentTask) exitWith {};
 				if (_ended == "order") exitWith { _snapOrder = true; };
 				if (_ended == "") then {
@@ -2647,6 +2693,7 @@ bcombat_fnc_task_move_to_cover = {
 						_issuedAt = time;
 						_progPos = getPosASL _unit;
 						_progT = time;
+						_stepped = false;
 						_travelling = true;
 					} else {
 						// A declined positioning handoff must never restart

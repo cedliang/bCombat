@@ -57,6 +57,7 @@ private _tests = [
 	["test_hc_long_strides", "tests\test_hc_long_strides.sqf"],
 	["test_hc_cover_convention", "tests\test_hc_cover_convention.sqf"],
 	["test_hc_attack_codex", "tests\test_hc_attack_codex.sqf"],
+	["test_hc_steady_travel", "tests\test_hc_steady_travel.sqf"],
 	["test_mp_hearing", "tests\test_mp_hearing.sqf"],
 	["test_mission_compat", "tests\test_mission_compat.sqf"],
 	["test_task_invariants", "tests\test_task_invariants.sqf"],
@@ -100,7 +101,8 @@ private _tests = [
 	["test_cover_decide", "tests\test_cover_decide.sqf"],
 	["test_evade_posture", "tests\test_evade_posture.sqf"],
 	["test_grenade_evade", "tests\test_grenade_evade.sqf"],
-	["test_cover_path", "tests\test_cover_path.sqf"]
+	["test_cover_path", "tests\test_cover_path.sqf"],
+	["test_steady_travel", "tests\test_steady_travel.sqf"]
 ];
 
 // Opt-in A/B benchmarks for `run_tests.py ab`. They measure behaviour and are never part of the
@@ -146,7 +148,8 @@ private _bench = [
 	["bench_throw", "bench\bench_throw.sqf"],
 	["bench_smoke_cost", "bench\bench_smoke_cost.sqf"],
 	["bench_smoke_cover", "bench\bench_smoke_cover.sqf"],
-	["bench_route_exposure", "bench\bench_route_exposure.sqf"]
+	["bench_route_exposure", "bench\bench_route_exposure.sqf"],
+	["bench_steady_travel", "bench\bench_steady_travel.sqf"]
 ];
 
 if (fileExists "bench_manifest.sqf") then {

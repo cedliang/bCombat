@@ -155,9 +155,9 @@ bcombat_fnc_can_reposition = {
 	!isNull _unit
 		&& { canMove _unit }
 		&& { !(stopped _unit) }
-		// A direct hop switches both off while it runs (lib/hop.sqf). A mission lock set during those few seconds
+		&& { _unit checkAIFeature "PATH" }
+		// A direct hop switches this off while it runs (lib/hop.sqf). A mission lock set during those few seconds
 		// cannot be told from the hop's own, so the hop's restore lifts it, as any save/restore pair would.
-		&& { _unit checkAIFeature "PATH" || { [_unit] call bcombat_fnc_hop_active } }
 		&& { _unit checkAIFeature "MOVE" || { [_unit] call bcombat_fnc_hop_active } }
 		&& { !(_unit getVariable ["bcombat_garrisoned", false]) }
 		&& {
@@ -421,7 +421,7 @@ bcombat_fnc_is_on_foot = {
 
 // The commands an engine ATTACK reads as. Probe (December 2026, VR, bCombat off): while a subordinate
 // reads one of these, doMove, doStop + doMove, commandMove, doFollow + doMove and setDestination do not move it and
-// leave currentCommand on ATTACK; only moveTo and a direct hop (MOVE/PATH off) carry it somewhere.
+// leave currentCommand on ATTACK; only moveTo and a direct hop (MOVE off) carry it somewhere.
 bcombat_engine_attack_commands = ["ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"];
 
 bcombat_fnc_in_engine_attack = {
@@ -562,7 +562,7 @@ bcombat_fnc_hop_can_join = {
 	_alignment >= 0.5 && { _radius * (1 - _alignment) <= 0.35 }
 };
 
-// A hop temporarily has MOVE/PATH off. Check the order it inherited both in flight and after braking.
+// A hop temporarily has MOVE off. Check the order it inherited both in flight and after braking.
 // A new engine ATTACK can stack over cover and the snapped doMove may finish planning during the hop.
 bcombat_fnc_hop_order_replaced = {
 	params ["_unit", "_hop"];
@@ -571,6 +571,12 @@ bcombat_fnc_hop_order_replaced = {
 	private _cmd = currentCommand _unit;
 	private _preCmd = _hop get "preCmd";
 	if (_cmd == "STOP" && { _preCmd != "STOP" }) exitWith { true };
+	// The cover's own move is gone well before its end: doFollow, or whoever else took it away. With MOVE off the
+	// engine plans nothing in its place, so no destination shows it (VR probe).
+	if (
+		_cmd in ["", "FOLLOW"] && { _preCmd == "MOVE" } && { (_hop get "ownMoveDest") isNotEqualTo [] }
+		&& { _unit distance2D (_hop get "dest") > 3 }
+	) exitWith { true };
 	if (_cmd != "MOVE" && { _preCmd != "STOP" }) exitWith { false };
 	(expectedDestination _unit) params [["_pos", []], ["_mode", ""]];
 	if (_preCmd == "STOP" && { _mode == "FORMATION PLANNED" }) exitWith { true };

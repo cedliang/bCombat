@@ -91,6 +91,7 @@ HC_TESTS: tuple[str, ...] = (
     "test_hc_long_strides",
     "test_hc_cover_convention",
     "test_hc_attack_codex",
+    "test_hc_steady_travel",
     "test_mp_hearing",
 )
 
@@ -152,6 +153,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_hc_long_strides": 60.0,
     "test_hc_cover_convention": 43.0,
     "test_hc_attack_codex": 30.0,
+    "test_hc_steady_travel": 14.0,
     "test_smoke_evidence": 7.0,
     "test_smoke_scores": 1.0,
     "test_smoke_decision": 6.0,
@@ -169,6 +171,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_halt_cover_rules": 11.5,
     "test_cover_intents": 11.0,
     "test_cover_path": 3.0,
+    "test_steady_travel": 45.0,
     "test_suppression_fsm": 11.0,
     "test_alertness": 8.0,
     "test_mp_hearing": 7.5,
