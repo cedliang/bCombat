@@ -2,10 +2,10 @@
 // bCombat Library: advance.sqf
 // ----------------------------------------
 // Advance under contact. In COMBAT Arma plans one short trip at a time and then waits, and while the squad's own alarm
-// is up long strides cannot borrow AWARE, so a soldier on a live MOVE route can stand for a long time with nothing
-// ahead of him but open ground. Here a soldier of an AI-led squad who has gained no ground on that duty for a while is offered a
-// protected position farther along it, in the shared voluntary comparison (bcombat_fnc_initiative_try), against
-// staying, fighting from here and ordinary travel.
+// is up long strides cannot borrow AWARE, so a soldier on a live MOVE route can make very little ground with nothing
+// ahead of him but open ground. Here a soldier of an AI-led squad who has gained no ground on that duty for a while is
+// offered a protected position farther along it, in the shared voluntary comparison (bcombat_fnc_initiative_try),
+// against staying, fighting from here and ordinary travel.
 //
 // The duty is the group's own: the live MOVE waypoint for a leader whose plan is that waypoint, the formation slot for
 // a follower of such a leader. Nothing here creates, moves or completes a waypoint, and no order is replayed: the cover

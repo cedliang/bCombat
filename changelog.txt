@@ -1,6 +1,8 @@
 Unreleased
 ----------
 
+* Experimental: Advance Under Contact (on by default on its prototype branch only). In a fight on a Move waypoint, a soldier of an AI-led squad who has gained almost no ground for several seconds can run to a protected position farther along the route, then carry on. In automated assaults it happens about once per squad and has not yet sped up the advance.
+
 * Soldiers keep moving to cover under fire. When a new enemy opens fire, Arma often holds a soldier upright in the open for several seconds. Soldiers now run the whole way along a planned route, round walls and past squadmates, and take over a walk that Arma holds. New orders, waypoint edits and movement locks still stop them. It works outdoors and up to 60 m. Turn it off with **Keep Moving Under Fire** under **Cover & Stance**. It needs **Direct Cover Hops**. Known limit: while a route round an obstacle is planned, Arma places a hidden civilian where the soldier stands for a few frames. A **Civilian present** trigger over a firefight can fire because of it.
 
 * Soldiers on a direct cover hop no longer look as if they run at a low frame rate while they turn.
