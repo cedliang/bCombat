@@ -121,7 +121,7 @@ These commands are issued by a task script or its cleanup. Ownership ends when t
 | [voluntary.sqf](../addons/main/lib/voluntary.sqf) | `voluntary_commit` handback | `doTarget` | no task at all; owner: background, `"move"` (the engine's attack moves the soldier) | nothing (gives the engine its own target back) |
 | `unit.sqf:89` | `unit_setup_local` | `selectWeapon` primary (repairs a unit left on `Throw`) | — | not restored. The `enableFatigue false` call went with G4 |
 | `fsm.sqf:321` | `danger_signal_enemy` (vanilla fallback) | `playAction "gestureFreeze"` | — | — |
-| `danger.fsm:127, 149` | `Stop_to_fire` / `Continue_after_stop` (vanilla fallback, only for units bCombat is not handling) | `forceSpeed 0`, then `forceSpeed -1` | entered only with `getForcedSpeed < 0` | Not through `save_ai_state`. *By reading*: the resume clears any `forceSpeed 0` that a mission sets during the 4–8 s pause |
+| `danger.fsm:127, 149` | `Stop_to_fire` / `Continue_after_stop` (vanilla fallback, only for units bCombat is not handling) | `forceSpeed 0`, then `forceSpeed -1` | entered only with `getForcedSpeed < 0` and no bCombat task | Not through `save_ai_state`. *By reading*: the resume clears any `forceSpeed 0` that a mission sets during the 4–8 s pause |
 
 ### 2.3 By engine resource
 
@@ -253,6 +253,7 @@ When cover captures the still-planned personal point, its existing movement clai
     - The speed came back by itself after 4.3–7.5 s.
   - Effect: a soldier revived inside that window keeps a cover hold (*retained*, "speed lock") until the resume, and the next rejoin releases it. This is the cause of Lead2b's rare failure, which waits only 2 s for the release.
 - **Fixed** (B3a step 1, after commit 4): the Cause 8 link now calls `bcombat_fnc_danger_fallback_may_stop` (`lib/fsm.sqf`), which refuses an incapacitated soldier, who cannot fire. Its other checks are the link's old ones plus `alive`.
+- **Fixed** with [route hops](plans/steady_travel.md): the fallback also leaves a soldier with a bCombat task alone. Its pause used to fall between the request and the first step of a walk to cover, which then ended as “speed lock”. This only concerned soldiers outside the detail range.
   - Test: `test_danger_queue` §10 checks the predicate for a conscious, an unconscious and a revived soldier, and for a forced speed. Lead2b passed 20 of 20 copies afterwards; at the probe's 3-in-200 rate that is evidence, not proof.
 - The mission `forceSpeed 0` case above remains; note it for B2, which replaces this FSM.
 

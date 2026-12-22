@@ -60,6 +60,8 @@ private _lane = {
 	{ _x allowDamage false; _all pushBack _x } forEach [_u, _s];
 	(group _u) setBehaviour (["COMBAT", "AWARE"] select (_case == "quiet"));
 	if (_case == "quiet") then { _u setDir 270 };
+	// Kept from strolling to his place in the formation before the order.
+	_u forceSpeed 0;
 	createHashMapFromArray [["case", _case], ["u", _u], ["s", _s], ["goal", _goal], ["start", _start], ["leader", _leader]]
 };
 
@@ -75,6 +77,7 @@ private _go = {
 			private _s = _rec get "s";
 			private _goal = _rec get "goal";
 			private _quiet = (_rec get "case") == "quiet";
+			_u forceSpeed -1;
 			if !(_quiet) then { _s setPosATL ((_rec get "start") vectorAdd [0, 18, 0]) };
 			if !(_quiet) then { (group _u) reveal [_s, 4] };
 			private _meta = if (_quiet) then { createHashMap } else { createHashMapFromArray [["threatASL", (getPosASL _s) vectorAdd [0, 0, 1.4]]] };
