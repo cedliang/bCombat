@@ -82,7 +82,7 @@ That is 3 of 96 on the base and 1 of 96 with strides. Every one was `no room to 
 
 ## Decisions waiting
 
-1. **The default leader pause.** Accepted with 20 s as played. The maintainer has not yet said whether 12 s was tried. 20 s matches v1.25's pace with half its spread. 12 s is faster and spreads squads to about 90 m.
+1. **The default leader pause is settled for now.** The maintainer keeps 20 s, with the Advanced slider narrowed to 10 to 30 s. 20 s matches v1.25's pace with half its spread. 12 s is faster and spreads squads to about 90 m.
 2. **Should bCombat give its COMBAT order back once the alarm has lapsed?** Coordinator's recommendation, not yet discussed: prototype it on the same base after the strides verdict. In the study, squads out of COMBAT within 110 s rose from 31% to 72% when a test mission stopped the order, and squads walking in AWARE gained 344 m in 150 s against 117 m on strides. The cost in caution is unmeasured. Strides would still serve COMBAT ordered by a mission.
 3. **The formation refresh.** Strides replace it while on. Decide whether to keep it for the setting off.
 

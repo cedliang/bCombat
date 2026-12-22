@@ -34,7 +34,7 @@ Unchanged: cover, contact and fire decisions, player-led squads, lone soldiers, 
 
 [`lib/stride.sqf`](../../addons/main/lib/stride.sqf) holds all of it. [Maintenance](../../addons/main/lib/maintenance.sqf) asks last in its pass, after pursuit, halt, contact and initiative, because those read the soldier's behaviour. While the setting is on it replaces the [formation refresh](movement_fluidity.md). [Command ownership](../command_ownership.md#22-outside-the-task-registry-side-systems) lists the guards and the release.
 
-**Settings.** **Long Strides in Combat** (`bcombat_allow_long_strides`, on) under Cover & Stance, and **Long Strides Leader Pause** (`bcombat_stride_leader_pause`, 20 s, 0 to 60) in the Advanced menu.
+**Settings.** **Long Strides in Combat** (`bcombat_allow_long_strides`, on) under Cover & Stance, and **Long Strides Leader Pause** (`bcombat_stride_leader_pause`, 20 s, 10 to 30) in the Advanced menu. The range was 0 to 60 during the study and the playtest. The maintainer narrowed it on 22 December and kept 20 s.
 
 **Spread.** Nobody measures it and nobody is called back. The first version (`2e68e9e`) made the leader wait while a man was more than 25 m behind. The maintainer preferred spread to come out of the walking itself, with something like 100 m as the point where the approach would come into question. What is left is one limit on a stop Arma makes anyway.
 
@@ -80,7 +80,7 @@ Two other tests were compared with the untouched build after single failures. `t
 ## Remaining work
 
 - [x] Playtest. The maintainer played it combined with voluntary positioning and accepted it. See [integration](#integration-on-master).
-- [ ] Confirm the default pause. 20 s merged as played. The maintainer has not yet said whether 12 s was tried.
+- [x] Default pause. The maintainer keeps 20 s for now, adjustable from 10 to 30 s.
 - [ ] Watch in ordinary play: a waypoint deleted on the way, men through house walls, squads stretched past 100 m and any flicker of stance as a soldier starts.
 - [ ] Measure how long Arma's alarm lasts while a living enemy stays out of sight. It sets how soon after a fight strides begin.
 - [ ] Dedicated server with a real headless client handover during a march. The locality tests cover the hand-back, not a long mission.

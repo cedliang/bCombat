@@ -104,7 +104,7 @@ Check the current checkout before scoping work. Function names in this document 
 1. **[The advance that stalls during contact](#movement-fluidity).** In ten 24v24 assaults the positioning build stood still more than v1.25 in every pair, mostly soldiers on a live route with no task. Neither merged change acts there. Start from the [recount](workpad/positioning_playtest.md#recount-by-how-far-the-fight-had-got). The coordinator's candidate is a protected next position along the route, offered in the shared comparison. Not yet discussed with the maintainer.
 2. **Should bCombat give its COMBAT order back?** It orders COMBAT under fire and keeps it after Arma's own alarm has lapsed. Long strides work around the pace that costs. Measure how long the alarm lasts with a living enemy out of sight, then compare a playable build that hands the order back. The cost in caution is unknown.
 3. **[Larger fights](#larger-fights).** Review the teamfight harness for merge. It is the measure for the first item.
-4. **Loose ends of the merge.** The [default leader pause](plans/long_strides.md#remaining-work), whether to keep the formation refresh, and a joint automated scene for a release from a hold followed by a stride.
+4. **[Loose ends of the merge](plans/long_strides.md#remaining-work).** Whether to keep the formation refresh, and a joint automated scene for a release from a hold followed by a stride.
 
 One owner handles free formation travel: long strides while the setting is on, the formation refresh while it is off. The cover owner handles the choice and execution while a hold exists.
 
@@ -112,7 +112,7 @@ One owner handles free formation travel: long strides while the setting is on, t
 
 **Long strides merged in `8b239cc` after the maintainer's playtest. Unreleased.** See the [plan and integration record](plans/long_strides.md), the [study](research/combat_strides.md) and the [v1.25 comparison in towns](research/town_fluidity.md).
 
-In COMBAT Arma plans one short trip to the next cover and then waits. A soldier who has stopped on an AI-led squad's MOVE route now reads AWARE for about a quarter of a second while Arma plans his next stretch. He gets no order, so a moved waypoint has nothing to undo. The leader does it once he has stood for 20 s.
+In COMBAT Arma plans one short trip to the next cover and then waits. A soldier who has stopped on an AI-led squad's MOVE route now reads AWARE for about a quarter of a second while Arma plans his next stretch. He gets no order, so a moved waypoint has nothing to undo. The leader does it once he has stood for 20 s, adjustable from 10 to 30 s.
 
 | Quiet travel in COMBAT, twelve Altis street routes | v1.25 | Before | Long strides |
 | --- | ---: | ---: | ---: |
@@ -125,7 +125,7 @@ In COMBAT Arma plans one short trip to the next cover and then waits. A soldier 
 - **The stalled assault is open.** Soldiers [standing on a live route](workpad/positioning_playtest.md#recount-by-how-far-the-fight-had-got) while defenders are known need a different answer.
 - **Known costs.** About one passage through a house wall per squad in 200 s, against one per three squads. Men finish their path after a waypoint is deleted. The measurements are automated runs on a 30 fps server.
 - **The formation refresh remains for the setting off.** It renewed a follower's leg with an order and did little in streets, 5.7% against 5.2%. Decide whether to keep it.
-- **Open.** The default leader pause, 20 s as merged or 12 s. Whether bCombat should give its own COMBAT order back once the alarm has lapsed. In screening runs squads walking in AWARE gained 344 m in 150 s. The cost in caution is unmeasured.
+- **Open.** Whether bCombat should give its own COMBAT order back once the alarm has lapsed. In screening runs squads walking in AWARE gained 344 m in 150 s. The cost in caution is unmeasured.
 
 The [old helper](plans/perceived_evidence/follow.md#master-needs-the-personal-move-to-create-this-pattern) reached the same pace by personal moves and lost later waypoint edits.
 

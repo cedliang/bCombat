@@ -461,9 +461,9 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 [
 	"bcombat_stride_leader_pause",
 	"SLIDER",
-	["Long Strides Leader Pause (s)", "Followers plan a long stride as soon as they stop. The leader keeps Arma's own stops until he has stood this long. Shorter moves the squad faster and spreads it out. The highest values leave the leader to Arma."],
+	["Long Strides Leader Pause (s)", "Followers plan a long stride as soon as they stop. The leader keeps Arma's own stops until he has stood this long. Shorter moves the squad faster and spreads it out. Longer keeps it tighter and slower."],
 	_catCoverAdv,
-	[0, 60, 20, 0],
+	[10, 30, 20, 0],
 	1
 ] call CBA_fnc_addSetting;
 

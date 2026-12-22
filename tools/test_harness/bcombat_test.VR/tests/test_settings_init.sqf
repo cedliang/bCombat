@@ -67,6 +67,7 @@ if (isDedicated) then {
 [bcombat_allow_lof_sidestep, "bcombat_allow_lof_sidestep default should be false"] call BCT_assertFalse;
 [bcombat_allow_direct_hop, "Direct Cover Hops should be on by default"] call BCT_assertTrue;
 [bcombat_allow_long_strides, "Long Strides should be on by default"] call BCT_assertTrue;
+[bcombat_stride_leader_pause, 20, "Long Strides Leader Pause default should be 20"] call BCT_assertEqual;
 [bcombat_suppressive_fire_duration_mg, 4, "bcombat_suppressive_fire_duration_mg default should be 4"] call BCT_assertEqual;
 [bcombat_suppressive_fire_duration select 1, 4, "bcombat_suppressive_fire_duration MG slot should default to 4"] call BCT_assertEqual;
 private _infDefault = (cba_settings_default getVariable ["bcombat_suppressive_fire_duration_infantry", []]) param [0, -1];
