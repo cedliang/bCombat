@@ -16,6 +16,18 @@ bcombat_fnc_position_area = {
 	[_origin, _bound, _bound, 0, false]
 };
 
+// Price the protection left while using the proposed pose. A bare
+// corner or a soft bush never receives a hard torso screen by proxy.
+bcombat_fnc_position_screen = {
+	params ["_unit","_to","_point","_target","_pose"];
+	private _heights = switch (_pose) do {
+		case "Down": { [0.25,0.32,0.40] };
+		case "Middle": { [0.55,0.69,0.80] };
+		default { [0.92,1.09,1.23] };
+	};
+	{ ([_to,_x,_point,_unit,_target] call bcombat_fnc_close_cover_probe) select 0 } count _heights
+};
+
 // Value the part of a 24 s engagement left after getting into place.
 // Full shelter on the way only eliminates exposure. It never refunds
 // distance. Uncertainty grows both before and during the walk.
@@ -28,6 +40,7 @@ bcombat_fnc_position_value = {
 	private _angle = if (_posture == "") then { 0 } else { [30,34] select (_posture == "Middle") };
 	private _parts = [
 		_use * _angle * _confidence, _use * (3 + 2 * _screen),
+		-(_use * (3 - _screen) * (0.8 + _level / 25)) * (parseNumber (_posture != "")),
 		-1.5 - 0.06 * _metres, -(1.1 + _level * 0.015) * (_exposed max 0),
 		[ -4,0 ] select _short, [0,-35] select _reverse, _progress
 	];
@@ -164,11 +177,12 @@ bcombat_fnc_position_moves = {
 		if ([group _unit,_to,_reservations] call bcombat_fnc_cover_is_reserved || { [_to,_unit] call bcombat_fnc_cover_is_occupied }
 			|| { _type == 2 && { !([_to,_unit] call bcombat_fnc_cover_pos_clear) } }) then { continue };
 		private _pos = ASLToAGL _to;
-		private _near = _to vectorAdd ((vectorNormalized (_from vectorDiff _to)) vectorMultiply 0.9);
+		// Short dashes brake close to the near end. A native long
+		// approach can stop nearly a metre before the selected slot.
+		private _near = _to vectorAdd ((vectorNormalized (_from vectorDiff _to)) vectorMultiply ([0.9,0.4] select (_distance <= bcombat_hop_max_dist)));
 		private _short = ([_near, 0.60, _point, _unit, _target] call bcombat_fnc_close_cover_probe) select 0
 			&& { ([_unit, _near, _point, _target, _stances, -1] call bcombat_fnc_cover_spot_engage_stance) != "" };
-		private _heights = [[0.92,1.09,1.23],[0.55,0.69,0.80]] select (_pose == "Middle");
-		private _screen = { ([_to,_x,_point,_unit,_target] call bcombat_fnc_close_cover_probe) select 0 } count _heights;
+		private _screen = [_unit,_to,_point,_target,_pose] call bcombat_fnc_position_screen;
 		private _exposed = ([_from, _to, _point, _unit, _target] call bcombat_fnc_cover_path_term) select 1;
 		private _reverse = [_unit,_pos,_episode] call bcombat_fnc_position_reversal;
 		// A straight line through a solid surface is a poor arrival
@@ -204,7 +218,23 @@ bcombat_fnc_position_moves = {
 bcombat_fnc_position_fresh = {
 	params ["_unit", "_target", "_stamp"];
 	private _trip = _unit getVariable ["bcombat_position_trip",[]];
-	_trip isEqualTo [] || { _trip select 0 != group _unit || { _trip select 1 != _target } || { _stamp > (_trip select 2) + 0.1 } }
+	if (_trip isEqualTo [] || { _trip select 0 != group _unit }) exitWith { true };
+	if (_trip select 1 == _target) exitWith { _stamp > (_trip select 2) + 0.1 };
+	((_trip param [7,[]]) findIf { _x select 0 == _target && { _stamp <= (_x select 1) + 0.1 } }) < 0
+};
+
+// Carry only the time of each previously used sighting, never a hidden
+// target position. Changing focus and back cannot buy another journey.
+bcombat_fnc_position_depart = {
+	params ["_unit","_target","_pos","_meta"];
+	private _old = _unit getVariable ["bcombat_position_trip",[]];
+	private _spent = [];
+	if (_old isNotEqualTo [] && { _old select 0 == group _unit }) then {
+		_spent = (_old param [7,[]]) + [[_old select 1,_old select 2]];
+		_spent = _spent select { alive (_x select 0) && { _x select 0 != _target }
+			&& { time - (_x select 1) < bcombat_initiative_memory_seconds } };
+	};
+	_unit setVariable ["bcombat_position_trip",[group _unit,_target,_meta get "sighting",getPosATL _unit,_pos,time,_meta get "origin",_spent]];
 };
 
 bcombat_fnc_position_compare = {
@@ -266,8 +296,11 @@ bcombat_fnc_position_launch = {
 	private _anchor = [_unit,[_raw,time] call bcombat_fnc_knowledge_from_raw] call bcombat_fnc_anchor_from_knowledge;
 	if !(_anchor select 0) exitWith { false };
 	([_unit,_target,_raw,_anchor select 1] call bcombat_fnc_position_evidence) params ["_age","_point","_stamp"];
-	_age >= 0 && { _age + _eta < bcombat_initiative_memory_seconds && { _point distance2D ((_cover select 3) get "threatASL") < 2 } }
-		&& { [_unit,_target,_stamp] call bcombat_fnc_position_fresh }
+	if (_age < 0 || { _age + _eta >= bcombat_initiative_memory_seconds }
+		|| { _point distance2D (_meta get "threatASL") >= 2 }
+		|| { !([_unit,_target,_stamp] call bcombat_fnc_position_fresh) }) exitWith { false };
+	_meta set ["sighting",_stamp];
+	true
 };
 
 

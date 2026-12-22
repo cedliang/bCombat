@@ -945,8 +945,13 @@ bcombat_fnc_cover_hold_begin = {
 			if ("limits" in _episode) then {
 				// Neither the return clock nor the leader's head start resets at B or C.
 				{ _hold set [_x, (_episode get "limits") select _forEachIndex]; } forEach [3,4,5,7];
+				// A lateral walk by the follower is not the leader moving off.
+				// Compare both anchor positions from the new landing.
+				private _at = _episode getOrDefault ["anchorAt", []];
+				if (_at isNotEqualTo [] && { (_hold select 7) >= 0 }) then { _hold set [7, _unit distance2D _at]; };
 			} else {
 				_episode set ["limits", [ _hold select 3, _hold select 4, _quiet, _hold select 7 ]];
+				if ((_hold select 7) >= 0) then { _episode set ["anchorAt", getPosATL _anchor]; };
 			};
 			private _delay = 1.2 + (1 - ([_unit] call bcombat_fnc_initiative_disposition));
 			if ((_episode get "legs") > 0 || { [_unit,_threat] call bcombat_fnc_position_check }) then {

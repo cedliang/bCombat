@@ -15,6 +15,8 @@ private _short = [3,16,16,"Up",true,false] call bcombat_fnc_position_value;
 [_long > _short && { _long > 0 },"sheltered distance can earn a crossing"] call BCT_assertTrue;
 [_long < ([3,16,0,"Up",true,false] call bcombat_fnc_position_value),"no profit from extra sheltered metres"] call BCT_assertTrue;
 [_long > ([8,30,0,"Up",true,false] call bcombat_fnc_position_value),"older observations lose value"] call BCT_assertTrue;
+[([3,16,0,"Up",true,false,2] call bcombat_fnc_position_value) > ([3,16,0,"Up",true,false,0] call bcombat_fnc_position_value),
+	"a firing angle is better with a real torso screen"] call BCT_assertTrue;
 private _offers = [["position",_long],["fire",26],["recover",2]];
 [([_offers] call bcombat_fnc_utility_best) select 0,"fire","preserve effective fire"] call BCT_assertEqual;
 reverse _offers;
@@ -121,6 +123,10 @@ if (_ready) then {
 		[_positions select 0,_positions select 1,"same outcome at two horizons"] call BCT_assertEqual;
 		_u setVariable ["bcombat_position_trip",[_g,_e,_raw select 2,_start,_p,time,_start]];
 		[call _ask,"","never launch twice on one personal sight"] call BCT_assertEqual;
+		// Use a second actor merely as a distinct key. No commands here.
+		[_u,_u,_start,createHashMapFromArray [["origin",_start],["sighting",time]]] call bcombat_fnc_position_depart;
+		[[_u,_e,_raw select 2] call bcombat_fnc_position_fresh,"switching back cannot recycle the old sight"] call BCT_assertFalse;
+		[[_u,_e,(_raw select 2)+1] call bcombat_fnc_position_fresh,"a later sight can reopen the choice"] call BCT_assertTrue;
 		_u setVariable ["bcombat_position_trip",nil];
 		_sent = call _ask == "position";
 		[_sent,format ["free decision without Contact cmd=%1 plan=%2 ready=%3 hold=%4 log=%5",currentCommand _u,expectedDestination _u,unitReady _u,[_g] call bcombat_fnc_group_halt_state,[_u] call BCT_ownerEntries]] call BCT_assertTrue;
@@ -148,3 +154,62 @@ bcombat_allow_halt_cover = _saved select 2;
 bcombat_cover_radius = _saved select 3;
 bcombat_allow_contact_cover = _saved select 4;
 bcombat_allow_pursuit = _saved select 5;
+
+// Supply a lost view to the executor on a clear range. With the same
+// gun, knowledge and safety checks a permitted burst must actually issue.
+private _rifle = [west, [3820,6770,0]] call BCT_spawnUnit;
+private _contact = [east, [3820,6870,0]] call BCT_spawnUnit;
+private _squad = group _rifle;
+_squad setCombatMode "BLUE";
+_rifle disableAI "PATH";
+_rifle allowDamage false;
+removeAllWeapons _contact;
+_contact disableAI "PATH";
+_contact allowDamage false;
+_contact setUnitPos "UP";
+_rifle setDir 0;
+_rifle doWatch (ASLToAGL (eyePos _contact));
+private _observed = [{
+	_rifle getVariable ["bcombat_init_done",false] && { canFire _rifle }
+		&& { ([_rifle,_rifle targetKnowledge _contact,time] call bcombat_fnc_sight_fix) isNotEqualTo [] }
+},10] call BCT_waitUntil;
+[_observed,"rifleman sees burst target"] call BCT_assertTrue;
+if (_observed) then {
+	isNil {
+		private _enabled = bcombat_allow_initiative;
+		bcombat_allow_initiative = true;
+		_squad setCombatMode "YELLOW";
+		_rifle setUnitCombatMode "YELLOW";
+		private _admit = {
+			private _s = createHashMapFromArray [
+				["unit",_rifle], ["target",_contact], ["order",[_rifle] call bcombat_fnc_order_snapshot],
+				["options",[]], ["held",false], ["point",(_rifle targetKnowledge _contact) select 6]
+			];
+			[[_s,[_this,1]] call bcombat_fnc_voluntary_commit,_this,format ["admit %1",_this]] call BCT_assertEqual;
+		};
+		private _issued = {
+			private _state = _rifle getVariable "bcombat_fire_state";
+			if (isNil "_state") exitWith { false };
+			[_rifle,_state,0] call bcombat_fnc_task_fire_engage;
+			(_rifle getVariable ["bcombat_lof_suppress_until",0]) > time
+		};
+		"fire" call _admit;
+		[call _issued,"losing a direct lane cannot volunteer suppression"] call BCT_assertFalse;
+		[[_rifle,"bcombat_fnc_task_fire",bcombat_task_prio_return_fire,[_contact,1]] call bcombat_fnc_task_set,
+			"return fire refreshes the existing task"] call BCT_assertTrue;
+		[call _issued,"reactive refresh restores ordinary burst permissions"] call BCT_assertTrue;
+		[_rifle] call bcombat_fnc_task_clear;
+		"suppress" call _admit;
+		[isNil { _squad getVariable "bcombat_initiative_burst_time" },"neither a reaction nor admission spends the group burst"] call BCT_assertTrue;
+		_squad setVariable ["bcombat_initiative_burst_time",time - 1];
+		[call _issued,"a competing group burst wins before dispatch"] call BCT_assertFalse;
+		[_rifle] call bcombat_fnc_task_clear;
+		_squad setVariable ["bcombat_initiative_burst_time",nil];
+		"suppress" call _admit;
+		[call _issued,"an eligible voluntary burst issues"] call BCT_assertTrue;
+		[_squad getVariable ["bcombat_initiative_burst_time",-1],time,"only issue starts the group cooldown"] call BCT_assertEqual;
+		[_rifle] call bcombat_fnc_task_clear;
+		bcombat_allow_initiative = _enabled;
+	};
+};
+[[_rifle,_contact]] call BCT_cleanup;

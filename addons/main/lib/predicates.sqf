@@ -611,9 +611,12 @@ bcombat_fnc_can_search = {
 // The original area never follows the rifleman. A transfer also needs a
 // valid objective throughout the trip, including while the hop owns PATH.
 bcombat_fnc_position_intact = {
-	params ["_unit", "_episode"];
-	!isNil "_episode" && { "limits" in _episode }
-		&& { time < ((_episode get "limits") select 1) }
+	params ["_unit", "_episode", ["_firstLeg", false]];
+	// A free Halt captures its duty on issue and its hold clock on arrival.
+	!isNil "_episode" && { "duty" in _episode }
+		&& { if ("limits" in _episode) then { time < ((_episode get "limits") select 1) } else {
+			_firstLeg && { ([_unit] call bcombat_fnc_cover_halt_epoch) >= 0 }
+		} }
 		&& { [_unit, _episode get "duty"] call bcombat_fnc_cover_duty_intact }
 		&& { !([_unit] call bcombat_fnc_is_player_led) }
 		&& { _unit == leader _unit || { bcombat_cover_mode == 1 } }
@@ -622,6 +625,42 @@ bcombat_fnc_position_intact = {
 			private _epoch = [_unit] call bcombat_fnc_cover_halt_epoch;
 			_epoch < 0 || { bcombat_allow_halt_cover && { ([group _unit] call bcombat_fnc_group_halt_state) isEqualTo [true, _epoch] } }
 		}
+};
+
+// The hop handoff runs outside the travel script. Require the very same
+// task and move claim before either can issue another leg. TARGET and
+// AUTOTARGET are off under the travel task's own snapshot.
+bcombat_fnc_position_travel_intact = {
+	params ["_unit", "_target", "_pos", "_guard"];
+	_guard params ["_handle", "_hold", "_firstLeg", "_from", "_building"];
+	if (isNull _handle || { !([_unit] call bcombat_fnc_is_ai_unit) }
+		|| { ((_unit getVariable ["bcombat_task", []]) param [0, scriptNull]) isNotEqualTo _handle }
+		|| { !([_unit, "move"] call bcombat_fnc_owner_holds) }
+		|| { ([_unit] call bcombat_fnc_cover_target) isNotEqualTo _pos }
+		|| { !(([_unit] call bcombat_fnc_cover_hold) isEqualRef _hold) }) exitWith { false };
+	private _episode = [_unit, "episode", createHashMap] call bcombat_fnc_cover_field;
+	[_unit, _episode, _firstLeg] call bcombat_fnc_position_intact
+		&& { [_unit] call bcombat_fnc_may_open_fire }
+		&& { _unit checkAIFeature "AUTOCOMBAT" && { _unit checkAIFeature "FIREWEAPON" } && { _unit checkAIFeature "SUPPRESSION" } }
+		&& { getForcedSpeed _unit < 0 || { getForcedSpeed _unit == 20 } }
+		&& { _from distance2D _pos <= (bcombat_cover_radius select _building) }
+		&& { _unit distance2D ((_episode get "area") select 0) <= ((selectMax bcombat_cover_radius) min 80) + 1 }
+		&& { _unit distance2D _pos < (_from distance2D _pos) + 8 }
+		&& { [_unit, _target] call bcombat_fnc_search_source_allowed }
+};
+
+// Only long outdoor trips were priced along a straight line. A building
+// may require going around a wall to reach its entrance.
+bcombat_fnc_position_diverted = {
+	params ["_from", "_to", "_here"];
+	private _line = _to vectorDiff _from;
+	_line set [2, 0];
+	private _length2 = _line vectorDotProduct _line;
+	if (_length2 <= 100) exitWith { false };
+	private _delta = _here vectorDiff _from;
+	_delta set [2, 0];
+	private _along = (((_delta vectorDotProduct _line) / _length2) max 0) min 1;
+	_delta vectorDistance (_line vectorMultiply _along) > 5
 };
 
 // At launch the task has the registry slot but the old STOP still stands.

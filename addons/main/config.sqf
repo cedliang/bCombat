@@ -348,7 +348,7 @@ private _catTargetingAdv = ["bCombat Advanced", "Targeting, Pursuit & Initiative
 [
 	"bcombat_initiative_lull",
 	"SLIDER",
-	["Initiative Lull Delay (s)", "Seconds of quiet before a steady soldier takes the initiative. Bold soldiers act after half this delay, cautious ones after 1.5x, and repeated attempts without contact back off further."],
+	["Initiative Lull Delay (s)", "Seconds of quiet before ordinary initiative. An opening lost during a hold or at a settled waypointless halt can prompt an earlier positioning check. Bold soldiers act after half this delay, cautious ones after 1.5x, and repeated attempts without contact back off further."],
 	_catTargetingAdv,
 	[2, 30, 6, 0],
 	1
@@ -452,7 +452,7 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 [
 	"bcombat_allow_direct_hop",
 	"CHECKBOX",
-	["Direct Cover Hops", "Soldiers can dash up to 12 m to cover on a clear route, even under close fire. They can also dash at the start or end of a longer move. If the route becomes blocked, they brake and return to normal movement. Turn this off to use normal movement throughout."],
+	["Direct Cover Hops", "Soldiers can dash up to 12 m to cover under fire. A clear voluntary route to a firing position can use one guarded stride up to 40 m. They can also dash at the start or end of a longer move. If the route becomes blocked, they brake and return to normal movement. Turn this off to use normal movement throughout."],
 	_catCover,
 	true,
 	1

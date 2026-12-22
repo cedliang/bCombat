@@ -11,7 +11,9 @@ bcombat_fnc_voluntary_shelter = {
 	private _metres = _from distance2D _to;
 	private _exposed = ([_from,_to,_point,_unit,_s get "target"] call bcombat_fnc_cover_path_term) select 1;
 	private _pose = _meta getOrDefault ["engage",""];
-	private _screen = [1,3] select (_meta get "height" == "full");
+	private _screen = if (_meta get "class" == "hard") then {
+		[_unit,_to,_point,_s get "target",[_pose,_s get "stance"] select (_pose == "")] call bcombat_fnc_position_screen
+	} else { 0 };
 	// Travel already pays for time, switching and every exposed
 	// metre. Contact adds only the cost of breaking formation.
 	private _cost = if (_kind == "contact") then { 0.10 * ([_s get "alert"] call bcombat_fnc_contact_cost) } else { 0 };
@@ -49,6 +51,27 @@ bcombat_fnc_voluntary_free = {
 	_s set ["freeSearch",time + 3 + (1 - (_s get "bold"))];
 };
 
+// Recheck at issue. Other soldiers can win a burst in the same sweep
+// before any of their scheduled fire tasks has run.
+bcombat_fnc_voluntary_burst_allowed = {
+	params ["_unit", "_target", "_point", "_age"];
+	private _dist = _unit distance2D _point;
+	bcombat_allow_initiative && { bcombat_allow_suppressive_fire }
+		&& { local group _unit && { !([_unit] call bcombat_fnc_is_player_led) } }
+		&& { _unit checkAIFeature "FIREWEAPON" && { _unit checkAIFeature "TARGET" } }
+		// A running fire task can own the AUTOTARGET lock itself.
+		&& { _unit checkAIFeature "AUTOTARGET" || { "AUTOTARGET" in ((_unit getVariable ["bcombat_task_ai_state", [[]]]) select 0) } }
+		&& { _age >= 0 && { _age < bcombat_target_memory_seconds } }
+		&& { _dist > (bcombat_suppressive_fire_distance select 0) }
+		&& { _dist < (bcombat_suppressive_fire_distance select 1) }
+		&& { time - ((group _unit) getVariable ["bcombat_initiative_burst_time", -1e6]) > 4 }
+		&& { currentWeapon _unit == primaryWeapon _unit && { _unit ammo currentWeapon _unit > 10 } }
+		// Keep the last magazine for direct fire.
+		&& { currentMagazine _unit in magazines _unit }
+		&& { [_unit, _target] call bcombat_fnc_initiative_burst_allowed_at }
+		&& { [_unit, _point, _target] call bcombat_fnc_initiative_burst_line_open }
+};
+
 bcombat_fnc_voluntary_commit = {
 	params ["_s","_chosen"];
 	private _unit = _s get "unit";
@@ -76,7 +99,7 @@ bcombat_fnc_voluntary_commit = {
 	};
 	if (_winner == "resume") exitWith {
 		[_unit,(_s get "release") == ""] call bcombat_fnc_task_rejoin;
-		"resume"
+		["resume",""] select ([_unit,"move"] call bcombat_fnc_owner_holds)
 	};
 	if (_winner == "chase") exitWith {
 		[_unit,_target] call bcombat_fnc_try_chase_target;
@@ -103,8 +126,7 @@ bcombat_fnc_voluntary_commit = {
 		_winner
 	};
 	if (_winner in ["fire","suppress"]) exitWith {
-		if !([_unit,"bcombat_fnc_task_fire",bcombat_task_prio_initiative,[_target,1]] call bcombat_fnc_task_set) exitWith { "" };
-		if (_winner == "suppress") then { (group _unit) setVariable ["bcombat_initiative_burst_time",time]; };
+		if !([_unit,"bcombat_fnc_task_fire",bcombat_task_prio_initiative,[_target,1,[],_winner == "suppress"]] call bcombat_fnc_task_set) exitWith { "" };
 		_unit setVariable ["bcombat_initiative",[time,_fails + 1,_winner]];
 		_winner
 	};
@@ -150,7 +172,7 @@ bcombat_fnc_initiative_try = {
 		["unit",_unit], ["target",_target], ["raw",_raw], ["release",_release], ["source",_source], ["point",_point], ["from",_from], ["distance",_distance],
 		["order",[_unit] call bcombat_fnc_order_snapshot], ["held",_holdingCover], ["level",_level], ["bold",_bold],
 		["seen",_seen], ["age",_knowledge select 1], ["stamp",_stamp], ["options",_options],
-		["alert",[_unit] call bcombat_fnc_alertness], ["trigger",["initiative","struck"] select _struck]
+		["stance",[_unit] call bcombat_fnc_stance_get], ["alert",[_unit] call bcombat_fnc_alertness], ["trigger",["initiative","struck"] select _struck]
 	];
 	if (_release != "") then { _options pushBack ["resume",4]; };
 	private _view = ([_unit,"VIEW",_target] checkVisibility [eyePos _unit,_point]) > bcombat_visibility_threshold;
@@ -169,10 +191,15 @@ bcombat_fnc_initiative_try = {
 		if (currentCommand _unit == "MOVE") then { _options pushBack ["advance", 6 + 4 * _bold]; };
 		if (bcombat_allow_halt_cover && { currentCommand _unit != "MOVE" || { [_unit] call bcombat_fnc_in_formation } }) then { [_unit,_target,false,_s] call bcombat_fnc_halt_try; };
 		if (bcombat_allow_contact_cover) then { [_unit,_target,_s] call bcombat_fnc_contact_try; };
-		if (!_working && { bcombat_allow_pursuit } && { _target == _enemy } && { [_unit,_target] call bcombat_fnc_chase_allowed }) then {
+		if (bcombat_allow_pursuit && { _target == _enemy }) then {
 			private _sight = _unit getVariable ["bcombat_last_sight",[]];
 			private _pos = [_unit,_target,_sight,time] call bcombat_fnc_chase_point;
-			if (_pos isNotEqualTo [] && { _unit distance2D _pos > 2 } && { [_unit,_pos] call bcombat_fnc_can_chase_pos }) then {
+			// A different action can reach the remembered point first.
+			if (_pos isNotEqualTo [] && { _unit distance2D _pos <= 2 }) then { _sight set [5,true]; };
+			if (!_working && { _pos isNotEqualTo [] } && { !(_sight select 5) }
+				&& { [_unit,_target] call bcombat_fnc_chase_allowed }
+				&& { [_unit,_pos] call bcombat_fnc_can_chase_pos }
+				&& { !([_unit,_target] call bcombat_fnc_is_visible) }) then {
 				private _cost = 0.04 * ((_unit distance2D _pos) min 120);
 				_options pushBack ["chase",10 + _bold - 0.45 * (time - (_sight select 2)) - _cost];
 			};

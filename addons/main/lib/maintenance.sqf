@@ -171,7 +171,7 @@ bcombat_fnc_try_combat_actions = {
 
 	if (_throwGrenade) exitWith {};
 	private _action = "";
-	if (!_releasedNow && { !isNull _enemy }) then {
+	if (!_releasedNow && { !isNull _enemy || { !isNull getAttackTarget _unit } }) then {
 		_action = [_unit,_enemy,_holdingCover,false,true] call bcombat_fnc_initiative_try;
 	};
 	if (_action == "" && { !_holdingCover }) then {

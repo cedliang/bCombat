@@ -270,18 +270,7 @@ bcombat_fnc_initiative_offer = {
 	if (_struck || { _blocked } || { !_ordinary }) exitWith {};
 	if !([_unit,bcombat_task_prio_initiative,"fire"] call bcombat_fnc_owner_may_act) exitWith {};
 	private _grp = group _unit;
-	private _canBurst = bcombat_allow_suppressive_fire
-		&& { currentWeapon _unit == primaryWeapon _unit }
-		&& { _unit ammo (currentWeapon _unit) > 10 }
-		// Keep the last magazine for direct fire.
-		&& { ({ _x == currentMagazine _unit } count (magazines _unit)) > 0 }
-		&& { _dist > (bcombat_suppressive_fire_distance select 0) }
-		&& { _dist < (bcombat_suppressive_fire_distance select 1) }
-		&& { (_s get "age") < bcombat_target_memory_seconds }
-		&& { [_unit, _target] call bcombat_fnc_initiative_burst_allowed_at }
-		// One volunteered burst per group every few seconds, so a squad does not fire as one.
-		&& { time - (_grp getVariable ["bcombat_initiative_burst_time", -1e6]) > 4 }
-		&& { [_unit, _threatASL, _target] call bcombat_fnc_initiative_burst_line_open };
+	private _canBurst = [_unit, _target, _threatASL, _s get "age"] call bcombat_fnc_voluntary_burst_allowed;
 
 	// Test the perceived point only. The fire executor must perform
 	// its normal visibility, safety and permission checks afterwards.
@@ -299,7 +288,7 @@ bcombat_fnc_initiative_offer = {
 		[_unit,_threatASL,_muzzleZ,_target,2.5] call bcombat_fnc_muzzle_probe_clear
 			&& { ([_unit,"VIEW",_target] checkVisibility [_base vectorAdd [0,0,_eyeZ],_threatASL]) > bcombat_visibility_threshold }
 	};
-	if (_idx >= 0 && { _working || { _canBurst } || { !_holdingCover && { _seen >= 0 } } }) then {
+	if (_idx >= 0 && { _working || { !_canBurst && { !_holdingCover && { _seen >= 0 } } } }) then {
 		_options pushBack ["fire", [16 - 2 * _idx,26] select _working];
 	} else {
 		if (_canBurst) then {
@@ -312,7 +301,7 @@ bcombat_fnc_initiative_offer = {
 				// An exposed step costs the same per metre as a longer
 				// crossing, plus the body screen given up at its end.
 				private _to = AGLToASL (_spot select 0);
-				private _exposed = ([_base,_to,_threatASL,_unit,_target] call bcombat_fnc_cover_path_term) select 1;
+				private _exposed = ([_base,_to,_threatASL,_unit,_target,true] call bcombat_fnc_cover_path_term) select 1;
 				private _screen = ([_to,0.6,_threatASL,_unit,_target] call bcombat_fnc_close_cover_probe) select 0;
 				private _cost = 0.45 * (_base distance2D _to) + (1.1 + 0.015 * _level) * _exposed + ([4,0] select _screen);
 				_options pushBack ["shift",9 + 3 * _bold - _cost,_spot];

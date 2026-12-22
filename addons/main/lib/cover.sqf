@@ -353,10 +353,10 @@ bcombat_cover_path_finalists = 4;
 // its share of the run, tested for hard cover toward the threat at bcombat_cover_path_height. The straight line
 // misjudges a run that must go round an obstacle (the engine's path bends where this one does not).
 bcombat_fnc_cover_path_term = {
-	params ["_unitASL", "_candASL", "_threatASL", "_unit", "_enemy"];
+	params ["_unitASL", "_candASL", "_threatASL", "_unit", "_enemy", ["_includeShort",false]];
 
 	private _len = _unitASL distance2D _candASL;
-	if (_len < bcombat_cover_path_min) exitWith { [0, 0] };
+	if (_len <= 0 || { !_includeShort && { _len < bcombat_cover_path_min } }) exitWith { [0, 0] };
 	private _n = (ceil (_len / bcombat_cover_path_step)) min bcombat_cover_path_samples;
 	private _share = _len / _n;
 	private _run = _candASL vectorDiff _unitASL;
@@ -659,6 +659,15 @@ bcombat_fnc_cover_eval_outdoor = {
 	// the end leaves it at the edge of the lee or in the open (seen in halt and cover-hold testing). Keep spots on a
 	// long wall 1.5 m in from its ends.
 	private _endMargin = [0.55, 1.5] select (_maxDim >= 5);
+	// For voluntary fire lanes sample the centre and both protected
+	// ends as well as the approach. Keep reactive enumeration unchanged.
+	private _addAngles = {
+		params ["_axis","_middle","_extent"];
+		{
+			private _sample = _x;
+			if ((_axis findIf { abs (_x - _sample) < 0.6 }) < 0) then { _axis pushBack _sample; };
+		} forEach [_middle, _middle - _extent, _middle + _extent];
+	};
 
 	if (_isElongated) then {
 		private _unitModel = _obj worldToModel (ASLToAGL _unitASL);
@@ -675,6 +684,7 @@ bcombat_fnc_cover_eval_outdoor = {
 			private _leeY = _cy + _side * (_hy + 0.85);
 
 			private _xs = [_anchorX];
+			if (_slots isEqualType []) then { [_xs,_cx,_inset] call _addAngles; };
 			if (_dx >= 3.0) then {
 				{
 					private _sx = (_x max (_cx - _inset)) min (_cx + _inset);
@@ -706,6 +716,7 @@ bcombat_fnc_cover_eval_outdoor = {
 			private _leeX = _cx + _side * (_hx + 0.85);
 
 			private _ys = [_anchorY];
+			if (_slots isEqualType []) then { [_ys,_cy,_inset] call _addAngles; };
 			if (_dy >= 3.0) then {
 				{
 					private _sy = (_x max (_cy - _inset)) min (_cy + _inset);

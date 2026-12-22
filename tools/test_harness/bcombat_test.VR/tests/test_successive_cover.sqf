@@ -94,6 +94,27 @@ if (_settled && { "limits" in _episode }) then {
 		_episode set ["history",[]];
 		_grp setCombatMode "RED";
 		_u setUnitCombatMode "RED";
+		// Test the guard from the real claim synchronously, before
+		// the task can hand off or the next frame can change policy.
+		BCT_transferLaunch = bcombat_fnc_cover_launch;
+		_u setVariable ["BCT_checkTransfer",true];
+		bcombat_fnc_cover_launch = {
+			private _accepted = _this call BCT_transferLaunch;
+			_this params ["_actor","","_args","_claim"];
+			if (_accepted && { !isNil "_claim" } && { _actor getVariable ["BCT_checkTransfer",false] } && { _args select 2 == "position" }) then {
+				private _guard = _claim select 5;
+				private _probe = [_actor,_args select 1,(_args select 0) select 0,_guard];
+				[_probe call bcombat_fnc_position_travel_intact,"claimed transfer can continue"] call BCT_assertTrue;
+				private _savedHalt = bcombat_allow_halt_cover;
+				bcombat_allow_halt_cover = false;
+				[_probe call bcombat_fnc_position_travel_intact,"Halt disabled before handoff"] call BCT_assertFalse;
+				bcombat_allow_halt_cover = _savedHalt;
+				_probe set [3,[_guard select 0,+(_guard select 1),false,_guard select 3,false]];
+				[_probe call bcombat_fnc_position_travel_intact,"a copied hold cannot authorise another leg"] call BCT_assertFalse;
+				_actor setVariable ["BCT_checkTransfer",false];
+			};
+			_accepted
+		};
 		_sent = call _ask == "position";
 		[_sent,format ["same angle in RED %1",_episode]] call BCT_assertTrue;
 	};
@@ -102,6 +123,7 @@ if (_settled && { "limits" in _episode }) then {
 			(_episode get "legs") == 1 && { count ([_u] call bcombat_fnc_cover_hold) >= 9 && { !([_u] call bcombat_fnc_cover_moving) } }
 		},10,0.05] call BCT_waitUntil;
 		[_landed, format ["direct transfer %1 %2",[_u] call BCT_ownerEntries,_episode]] call BCT_assertTrue;
+		[_u getVariable "BCT_checkTransfer","observed transfer guard at issue"] call BCT_assertFalse;
 		if (_landed) then {
 			private _now = [_u] call bcombat_fnc_cover_hold;
 			[[_now select 3,_now select 4,_now select 5,_now select 7],_limits,"original time and gap"] call BCT_assertEqual;
@@ -116,6 +138,8 @@ if (_settled && { "limits" in _episode }) then {
 		[[{ !([_u,"move"] call bcombat_fnc_owner_holds) },8] call BCT_waitUntil,"new route ends the hold"] call BCT_assertTrue;
 		[[_u,"episode",[]] call bcombat_fnc_cover_field,[],"no authority after release"] call BCT_assertEqual;
 	};
+	bcombat_fnc_cover_launch = BCT_transferLaunch;
+	BCT_transferLaunch = nil;
 };
 // A witnessed shared route is a separate, deterministic ownership control.
 // Keep the review and the old reservation until a replacement actually takes over.
@@ -158,7 +182,47 @@ isNil {
 	[_route,"move"] call bcombat_fnc_owner_release;
 	[_route] call bcombat_fnc_cover_end_move;
 };
-[[_u,_e,_wall,_low,_route]] call BCT_cleanup;
+// The priced crossing is a horizontal segment. Neither a ramp nor a
+// short move should trigger the long outdoor path guard.
+private _from = [3100,6600,0];
+private _to = _from vectorAdd [30,0,2];
+[[_from,_to,_from vectorAdd [15,5,12]] call bcombat_fnc_position_diverted,"within five metres in plan"] call BCT_assertFalse;
+[[_from,_to,_from vectorAdd [15,8,0]] call bcombat_fnc_position_diverted,"sideways detour despite progress"] call BCT_assertTrue;
+[[_from,_to,_from vectorAdd [-6,0,0]] call bcombat_fnc_position_diverted,"past the start of the crossing"] call BCT_assertTrue;
+[[_from,_from vectorAdd [10,0,0],_from vectorAdd [5,8,0]] call bcombat_fnc_position_diverted,"leave short routes alone"] call BCT_assertFalse;
+
+// Isolate body displacement from leader displacement. The second
+// landing restores the first deadline without inventing a leader gap.
+private _lead = [west,[3180,6570,0]] call BCT_spawnUnit;
+private _man = (group _lead) createUnit ["B_Soldier_F",[3180,6565,0],[],0,"NONE"];
+{ [[_x,8] call BCT_waitUnitInit,"gap actor initialised"] call BCT_assertTrue; } forEach [_lead,_man];
+isNil {
+	private _first = getPosATL _man;
+	private _other = _first vectorAdd [20,0,0];
+	[_man,_first,"incoming fire"] call bcombat_fnc_cover_begin;
+	[_man,_lead,_first,[]] call bcombat_fnc_cover_claim_move;
+	[_man,_first,"STOP"] call bcombat_fnc_owner_move_order;
+	[_man,time + 2,time + 15,2,_e] call bcombat_fnc_cover_hold_begin;
+	[_man] call bcombat_fnc_cover_end_move;
+	private _before = [_man] call bcombat_fnc_cover_hold;
+	private _duty = [_man,"episode",createHashMap] call bcombat_fnc_cover_field;
+	["anchorAt" in _duty,"first landing records the stationary leader"] call BCT_assertTrue;
+	if ("anchorAt" in _duty) then {
+		[_man,_other,"position",-1,true] call bcombat_fnc_cover_begin;
+		[_man,_lead,_other,[]] call bcombat_fnc_cover_claim_move;
+		_man setPosATL _other;
+		[_man,_other,"STOP"] call bcombat_fnc_owner_move_order;
+		[_man,time + 8,time + 30,8,_e] call bcombat_fnc_cover_hold_begin;
+		[_man] call bcombat_fnc_cover_end_move;
+		private _after = [_man] call bcombat_fnc_cover_hold;
+		[_after select 4,_before select 4,"step preserves original cap"] call BCT_assertEqual;
+		[_after select 7,_man distance2D _lead,0.1,"walking away cannot count as the leader moving"] call BCT_assertNear;
+		_lead setPosATL ((getPosATL _lead) vectorAdd [-10,0,0]);
+		[(_man distance2D _lead) - (_after select 7) > 5,"real leader progress still counts"] call BCT_assertTrue;
+	};
+	[_man,"move"] call bcombat_fnc_owner_release;
+};
+[[_u,_e,_wall,_low,_route,_man,_lead]] call BCT_cleanup;
 bcombat_degradation_distance = _saved select 0;
 bcombat_allow_initiative = _saved select 1;
 bcombat_position_limit = _saved select 2;
