@@ -305,6 +305,9 @@ bcombat_fnc_task_set = {
 				private _state = _unit getVariable "bcombat_fire_state";
 				// Only an explicit burst proposal grants one burst for this group and focus.
 				_state set ["voluntaryBurst", if (_args param [3, false, [false]]) then { [group _unit, _enemy] } else { [] }];
+				// Covering fire for a runner, [runner, end of the run] (lib/covering.sqf).
+				private _covering = _args param [4, [], [[]]];
+				if (_covering isNotEqualTo []) then { _state set ["covering", +_covering]; };
 				if (_opening isNotEqualTo [] || { [_unit] call bcombat_fnc_cover_owns_stop }) then {
 					_state set ["holdOrder", [[_unit] call bcombat_fnc_order_snapshot, group _unit call bcombat_fnc_group_get_waypoint]];
 				};
@@ -341,6 +344,8 @@ bcombat_fnc_task_set = {
 		_args pushBack _duty;
 		private _coverPos = _cover select 0;
 		[_unit, _coverPos, _args select 2, _args select 3, _fromStop] call bcombat_fnc_cover_begin;
+		// The squadmates who see him go decide for themselves whether to cover the run.
+		[_unit, _coverPos] call bcombat_fnc_covering_cue;
 		private _meta = _cover param [3, createHashMap];
 		private _kind = if (_meta isEqualType createHashMap) then {
 			trim format [
@@ -811,6 +816,8 @@ bcombat_fnc_task_fire_engage = {
 	_state set ["lofRejected", false];
 
 	if !([_unit] call bcombat_fnc_may_open_fire) exitWith {};
+	// A covering burst has its own executor, which keeps every friendly out of its line.
+	if ("covering" in _state) exitWith { [_unit, _state] call bcombat_fnc_covering_engage; };
 
 	private _mgun = [currentWeapon _unit] call bcombat_fnc_is_mgun;
 	private _speed = vectorMagnitude (velocity _unit);
@@ -1032,7 +1039,10 @@ bcombat_fnc_task_fire_refresh = {
 	private _engaged = _state get "engaged";
 
 	// A reactive refresh takes over the same task and its normal permissions.
-	if (_priority > bcombat_task_prio_initiative) then { _state deleteAt "voluntaryBurst"; };
+	if (_priority > bcombat_task_prio_initiative) then {
+		_state deleteAt "voluntaryBurst";
+		_state deleteAt "covering";
+	};
 	if ("holdOrder" in _state && { _priority > bcombat_task_prio_initiative }) then {
 		_state deleteAt "holdOrder";
 		_state deleteAt "opening";
