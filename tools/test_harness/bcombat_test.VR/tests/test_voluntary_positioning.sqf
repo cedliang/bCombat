@@ -83,6 +83,13 @@ if (_ready) then {
 	[_blind,"screen settled before enabling travel"] call BCT_assertTrue;
 	isNil {
 		_raw = _u targetKnowledge _e;
+		private _later = +_raw;
+		_later set [2,time];
+		_later set [6,(_later select 6) vectorAdd [4,0,0]];
+		private _savedSight = _u getVariable ["bcombat_position_sight",[]];
+		[_u,_e,_later,0] call bcombat_fnc_position_observe;
+		private _dated = [_u,_e,_later,_later select 6] call bcombat_fnc_position_evidence;
+		[_dated select 2,_savedSight param [2,-1],"closed view cannot rearm the dated point"] call BCT_assertEqual;
 		_g setCombatMode "YELLOW";
 		_u setUnitCombatMode "YELLOW";
 		_u setVariable ["bcombat_task_end_time",time];
