@@ -190,13 +190,45 @@ if (!_bootReady) then {
 	private _hcConnected = !isNil "HC1" && { !isNull HC1 } && { owner HC1 > 2 };
 	diag_log format ["[BCOMBAT_TEST] INFO bcombat_init_done=true hc1_connected=%1", _hcConnected];
 
+	// The conditions each test ran under, for the runner's report and history: frame rate, simulated against real
+	// time (the waits in these tests count real seconds), how late in simulated time a scheduled script woke, and
+	// what earlier tests left in the mission. The sampler wakes every half second and only reads.
+	BCT_perfWindow = [diag_tickTime, time, 1e9, 1e9, 0];
+	BCT_perfSampler = [] spawn {
+		while { true } do {
+			sleep 0.5;
+			isNil {
+				BCT_perfWindow params ["_tick", "_time", "_fpsMin", "_ratioMin", "_lagMax"];
+				private _real = diag_tickTime - _tick;
+				private _sim = time - _time;
+				BCT_perfWindow = [diag_tickTime, time, _fpsMin min diag_fpsMin,
+					[_ratioMin, _ratioMin min (_sim / _real)] select (_real > 0), _lagMax max (_sim - 0.5)];
+			};
+		};
+	};
+	// Units, dead, groups, mission objects and spawned scripts.
+	BCT_perfCensus = { [count allUnits, count allDeadMen, count allGroups, count allMissionObjects "All", diag_activeScripts select 0] joinString "/" };
+
 	{
 		_x params ["_testName", "_testPath"];
 		BCT_currentTest = _testName;
 		BCT_currentFailures = [];
 		BCT_currentSkipped = "";
+		private _perfStart = [diag_tickTime, time, diag_frameNo, call BCT_perfCensus];
+		isNil { BCT_perfWindow = [diag_tickTime, time, 1e9, 1e9, 0]; };
 
 		call compile preprocessFileLineNumbers _testPath;
+
+		isNil {
+			_perfStart params ["_tick0", "_time0", "_frame0", "_census0"];
+			BCT_perfWindow params ["", "", "_fpsMin", "_ratioMin", "_lagMax"];
+			private _real = diag_tickTime - _tick0;
+			diag_log format ["[BCOMBAT_TEST] PERF %1 t0=%2 real=%3 sim=%4 fps=%5 fpsmin=%6 ratiomin=%7 lag=%8 before=%9 after=%10",
+				_testName, _time0 toFixed 1, _real toFixed 2, (time - _time0) toFixed 2,
+				([0, (diag_frameNo - _frame0) / _real] select (_real > 0)) toFixed 1,
+				([-1, _fpsMin] select (_fpsMin < 1e9)) toFixed 1, ([-1, _ratioMin] select (_ratioMin < 1e9)) toFixed 2,
+				_lagMax toFixed 2, _census0, call BCT_perfCensus];
+		};
 
 		if (BCT_currentSkipped != "" && { count BCT_currentFailures == 0 }) then {
 			_skipped = _skipped + 1;

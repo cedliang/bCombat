@@ -45,11 +45,13 @@ from statistics import median
 from typing import Iterable, Sequence
 
 if __package__:
+    from . import run_conditions as conditions
     from . import warm_pool
     from .benchmark_analysis import manifest as artifacts
     from .benchmark_analysis.tables import comparison_cells, format_summary, summarize_values
     from .harness_scheduler import Admission, Capacity, exclusive, resources
 else:
+    import run_conditions as conditions
     import warm_pool
     from benchmark_analysis import manifest as artifacts
     from benchmark_analysis.tables import comparison_cells, format_summary, summarize_values
@@ -65,6 +67,7 @@ HEMTT_BUILD_DIR = REPO_ROOT / ".hemttout" / "build"
 TEST_OUT_DIR = REPO_ROOT / ".hemttout" / "test"
 MISSION_PBO_PATH = TEST_OUT_DIR / "bcombat_test.VR.pbo"
 TIMINGS_CACHE_PATH = TEST_OUT_DIR / "timings.json"
+HISTORY_PATH = TEST_OUT_DIR / "history.jsonl"
 
 DEFAULT_IMAGE = "ghcr.io/brettmayson/arma3server/arma3server:latest"
 DEFAULT_VOLUME = "bcombat_arma3_test"
@@ -277,6 +280,9 @@ class ShardResult:
     captured_lines: list[str]
     timings: dict[str, float]
     boot_seconds: float | None = None
+    # One entry per finished test: verdict, position, mission PERF fields, container stalls (run_conditions).
+    tests: list[dict] = dataclasses.field(default_factory=list)
+    started_wall: float | None = None
 
 
 def parse_registered_tests(init_server_path: Path = INIT_SERVER_PATH) -> list[str]:
@@ -1058,11 +1064,16 @@ def _run_single_shard(
         )
         prefix = f"[S{spec.index}] " if multi_shard else ""
     hc_count = "1" if spec.use_hc else "0"
+    # Docker writes the container ID here, which locates its cgroup for CPU and memory stalls.
+    cid_dir = Path(tempfile.mkdtemp(prefix="bcombat-cid-"))
+    watch = conditions.ContainerWatch(cid_dir / "cid")
 
     docker_cmd = [
         "docker",
         "run",
         "--rm",
+        "--cidfile",
+        str(watch.cidfile),
         "--name",
         container_name,
         "--entrypoint",
@@ -1099,10 +1110,15 @@ def _run_single_shard(
             )
 
     start_time = time.monotonic()
+    started_wall = time.time()
     captured_lines: list[str] = []
     timings: dict[str, float] = {}
     last_marker_time: float | None = None
     line_queue: queue.Queue[str | None] = queue.Queue()
+    test_records: list[dict] = []
+    perf_by_test: dict[str, dict] = {}
+    test_snap = None
+    errors_in_test = 0
 
     proc = subprocess.Popen(
         docker_cmd,
@@ -1169,13 +1185,32 @@ def _run_single_shard(
                 boot_seconds = now_line - start_time
                 on_ready()
                 last_marker_time = now_line
+                test_snap = watch.snapshot()
             else:
+                perf = conditions.parse_perf_line(stripped)
+                if perf:
+                    perf_by_test[perf[0]] = perf[1]
                 m_test = RE_PASS.search(stripped) or RE_FAIL.search(stripped) or RE_SKIP.search(stripped)
                 if m_test and last_marker_time is not None:
                     tname = _extract_test_name(m_test.group(1))
                     if RE_PASS.search(stripped):
                         timings[tname] = max(0.0, now_line - last_marker_time)
+                    snap = watch.snapshot()
+                    verdict = "pass" if RE_PASS.search(stripped) else ("fail" if RE_FAIL.search(stripped) else "skip")
+                    record = {"test": tname, "verdict": verdict, "position": len(test_records) + 1,
+                              "start_mono": last_marker_time, "end_mono": now_line,
+                              "seconds": round(now_line - last_marker_time, 2),
+                              "perf": perf_by_test.pop(tname, {}), **conditions.container_delta(test_snap, snap)}
+                    if verdict != "pass":
+                        record["message"] = m_test.group(1)[:600]
+                    if errors_in_test:
+                        record["script_errors"] = errors_in_test
+                    errors_in_test = 0
+                    test_records.append(record)
+                    test_snap = snap
                     last_marker_time = now_line
+                elif last_marker_time is not None and _is_script_error(stripped):
+                    errors_in_test += 1
 
             if (
                 verbose
@@ -1196,6 +1231,7 @@ def _run_single_shard(
             proc.kill()
             proc.wait()
         reader_thread.join(timeout=2)
+        shutil.rmtree(cid_dir, ignore_errors=True)
 
     elapsed = time.monotonic() - start_time
     report = parse_rpt_log(captured_lines, timed_out=timed_out)
@@ -1207,6 +1243,8 @@ def _run_single_shard(
         captured_lines=captured_lines,
         timings=timings,
         boot_seconds=boot_seconds,
+        tests=test_records,
+        started_wall=started_wall,
     )
 
 
@@ -1239,7 +1277,7 @@ def dispatch(args, run_id, tasks, *, paired=False, server_cfg=SERVER_CFG_PATH):
         finally:
             gate.release(ticket)
 
-    with ThreadPoolExecutor(max_workers=limit) as pool:
+    with conditions.HostSampler(gate.root) as host_samples, ThreadPoolExecutor(max_workers=limit) as pool:
         try:
             for group in groups:
                 while len(pending) + width > limit:
@@ -1253,10 +1291,53 @@ def dispatch(args, run_id, tasks, *, paired=False, server_cfg=SERVER_CFG_PATH):
                 future.result()
         finally:
             cancel.set()
+    # Order of admission, and the host during each test.
+    for order, result in enumerate(sorted(results.values(), key=lambda r: r.started_wall or 0), start=1):
+        for record in result.tests:
+            record["admitted"] = order
+            record.update(host_samples.window(record["start_mono"], record["end_mono"]))
     boots = [r.boot_seconds for r in results.values() if r.boot_seconds and r.report.is_success()]
     if boots:
         save_test_weights({"server_boot": median(boots)})
     return [results[i] for i in range(len(tasks))]
+
+
+def record_history(args, run_id: str, results: Sequence[ShardResult], *, repeats: Sequence[int] | None = None,
+                   shard_count: int | None = None) -> list[dict]:
+    """Append one line per test to HISTORY_PATH, with the run, shard and conditions. Return the records."""
+    rev = conditions.checkout_revision(REPO_ROOT)
+    env = conditions.environment()
+    now_wall, now_mono = time.time(), time.monotonic()
+    count = shard_count or len(results)
+    records = []
+    for i, res in enumerate(results):
+        seen = {t["test"] for t in res.tests}
+        common = {"run": run_id, "rev": rev, "filter": args.filter or "", "hc_run": bool(args.hc),
+                  "jobs": str(args.jobs), "shards": count, "shard": (res.spec.index - 1) % count + 1,
+                  "shard_hc": res.spec.use_hc, "shard_tests": len(res.spec.tests),
+                  "repeat": repeats[i] if repeats else 1, "boot_seconds": res.boot_seconds,
+                  "shard_timed_out": res.report.timed_out, **env}
+        for test in res.tests:
+            rec = {k: v for k, v in test.items() if k not in ("start_mono", "end_mono")}
+            rec["time"] = round(now_wall - (now_mono - test["start_mono"]), 1)
+            records.append({**common, **rec})
+        for position, name in enumerate(res.spec.tests, start=1):
+            if name not in seen:
+                records.append({**common, "test": name, "verdict": "missing", "position": position})
+    conditions.append_history(HISTORY_PATH, records, exclusive)
+    return records
+
+
+def print_conditions(records: Sequence[dict]) -> None:
+    """Conditions of each failed or missing test, so a failure can be tied to load or to earlier tests."""
+    bad = [r for r in records if r.get("verdict") in ("fail", "missing") or r.get("script_errors")]
+    if not bad:
+        return
+    print("\nConditions of failed tests (history: python3 tools/suite_history.py):")
+    for rec in bad:
+        tag = f"R{rec['repeat']} " if rec.get("repeat", 1) > 1 or len({r.get('repeat') for r in records}) > 1 else ""
+        errors = f", {rec['script_errors']} script errors" if rec.get("script_errors") else ""
+        print(f"  - {tag}S{rec['shard']} {rec['test']} [{rec['verdict']}{errors}]: {conditions.describe(rec)}")
 
 
 def _print_summary(
@@ -1265,6 +1346,7 @@ def _print_summary(
     *,
     require_hc: bool = False,
     shard_results: Sequence[ShardResult] | None = None,
+    records: Sequence[dict] = (),
 ) -> None:
     print("\n================ bCombat Test Summary ================")
     print(f"Elapsed:       {elapsed:.1f}s")
@@ -1287,6 +1369,10 @@ def _print_summary(
                 "TIMEOUT" if r.timed_out else "FAIL"
             )
             hc_tag = " hc=1" if res.spec.use_hc else ""
+            fps = [t["perf"]["fps"] for t in res.tests if "fps" in t.get("perf", {})]
+            fps_min = [t["perf"]["fpsmin"] for t in res.tests if t.get("perf", {}).get("fpsmin", -1) >= 0]
+            if fps:
+                hc_tag += f" fps={min(fps):.0f}/{min(fps_min) if fps_min else -1:.0f}"
             print(
                 f"  - S{res.spec.index} [{status}] {res.elapsed:5.1f}s{hc_tag} "
                 f"pass={len(r.passed)} fail={len(r.failed)} skip={len(r.skipped)} err={len(r.script_errors)} "
@@ -1308,6 +1394,8 @@ def _print_summary(
             print(f"  ! {err}")
         if len(report.script_errors) > 25:
             print(f"  ... ({len(report.script_errors) - 25} more)")
+
+    print_conditions(records)
 
     verdict = "PASS" if report.is_success(require_hc=require_hc) else "FAIL"
     print(f"\nVerdict:       {verdict}")
@@ -1397,6 +1485,8 @@ def _run_repeats(
             print("\nDetected Arma 3 script errors / warnings:")
             for rep, err in errors[:25]:
                 print(f"  ! R{rep} {err}")
+        print_conditions(record_history(args, run_id, [res for _, res in results],
+                                        repeats=[rep for rep, _ in results], shard_count=base_count))
         all_ok = all(rr.is_success(require_hc=require_hc) for rr in reports.values())
         print(f"\nVerdict:       {'PASS' if all_ok else 'FAIL'} ({sum(rr.is_success(require_hc=require_hc) for rr in reports.values())}/{repeat} repeats passed)")
         print("===========================================================")
@@ -1504,7 +1594,8 @@ def cmd_run(args: argparse.Namespace) -> int:
 
         require_hc = bool(args.hc and "test_hc_locality" in selected_tests)
         report = merge_reports(ordered_results, expected_tests=selected_tests)
-        _print_summary(report, elapsed, require_hc=require_hc, shard_results=ordered_results)
+        records = record_history(args, run_id, ordered_results) if not args.pool else []
+        _print_summary(report, elapsed, require_hc=require_hc, shard_results=ordered_results, records=records)
 
         if report.is_success(require_hc=require_hc):
             measured_timings: dict[str, float] = {}
@@ -2118,6 +2209,37 @@ def _run_parser_unit_tests() -> None:
     assert "| s1 | trial |" not in table, "Identity columns must not be reported as metrics"
     never = build_ab_report(("base", "head"), {"base": [rows_a[1]], "head": rows_b})
     assert "| s1 | tProtected | na (0/1) | 2.50 |  |" in never, never
+
+    # 11. Conditions: the mission's PERF line, container deltas, host windows and the failure line.
+    perf_line = ('20:01:00 "[BCOMBAT_TEST] PERF test_tasks t0=12.5 real=10.00 sim=9.00 fps=48.2 fpsmin=7.0 '
+                 'ratiomin=0.61 lag=0.30 before=4/0/6/12/3 after=4/2/7/12/5"')
+    name, perf = conditions.parse_perf_line(perf_line)
+    assert name == "test_tasks" and perf["fps"] == 48.2 and perf["ratiomin"] == 0.61, perf
+    assert perf["before"] == {"units": 4, "dead": 0, "groups": 6, "objects": 12, "scripts": 3}, perf
+    assert perf["after"]["dead"] == 2
+    assert conditions.parse_perf_line('20:01:00 "[BCOMBAT_TEST] PASS test_tasks"') is None
+    for line in (perf_line,):
+        assert not RE_PASS.search(line) and not RE_FAIL.search(line) and not _is_script_error(line)
+    assert parse_rpt_log([perf_line]).passed == [], "PERF lines must not count as results"
+    delta = conditions.container_delta(
+        {"mono": 0.0, "usage_usec": 0, "cpu_some": 0, "memory_some": 0, "pgmajfault": 5},
+        {"mono": 10.0, "usage_usec": 5_000_000, "cpu_some": 1_000_000, "memory_some": 0, "pgmajfault": 9,
+         "swap_bytes": 2**21})
+    assert delta == {"ctr_cpu_cores": 0.5, "ctr_cpu_stall": 0.1, "ctr_memory_stall": 0.0, "ctr_majflt": 4,
+                     "ctr_swap_mb": 2.0}, delta
+    assert conditions.container_delta(None, {"mono": 1.0}) == {}
+    sampler = conditions.HostSampler()
+    sampler.samples = [{"mono": 1.0, "busy": 0.2, "workers": 3, "swap_in": 10},
+                       {"mono": 2.0, "busy": 0.6, "workers": 5, "swap_in": 0},
+                       {"mono": 9.0, "busy": 1.0, "workers": 9}]
+    win = sampler.window(0.5, 2.0)
+    assert win == {"host_samples": 2, "host_busy_mean": 0.4, "host_busy_max": 0.6, "workers_max": 5,
+                   "host_swap_in": 10}, win
+    assert sampler.window(20, 30) == {}
+    described = conditions.describe({"perf": perf, "position": 3, "ctr_cpu_cores": 0.5, "ctr_cpu_stall": 0.1})
+    assert "server 48 fps (min 7)" in described and "sim/real 0.90 (min 0.61)" in described, described
+    assert "test 3" in described and "4/0/6/12/3 -> 4/2/7/12/5" in described, described
+    assert conditions.describe({}) == "no conditions recorded"
 
 
 def cmd_self_test(_args: argparse.Namespace) -> int:
