@@ -7,6 +7,10 @@
 //
 // He gets no order. The group's waypoint stays the only destination, so an edit, a deletion or a personal order needs
 // nothing from us. Only his behaviour is borrowed, and every exit gives it back.
+//
+// "behaviour unit" is the stronger of two things: what somebody ordered ("combatBehaviour unit") and Arma's own alarm for
+// the squad ("combatBehaviour group"), which lapses by itself after a quiet spell. Only an order can be borrowed. Under the
+// alarm he reads COMBAT whatever we do, and giving COMBAT back to a soldier who was never ordered it would keep him there.
 
 // Seconds to wait for a path before giving his behaviour back anyway.
 bcombat_stride_window = 1;
@@ -27,8 +31,9 @@ bcombat_fnc_can_stride = {
 	params [["_unit", objNull, [objNull]]];
 
 	if (!bcombat_allow_long_strides || { isNull _unit } || { currentCommand _unit != "MOVE" }
-		|| { vectorMagnitude velocity _unit > 0.3 } || { behaviour _unit != "COMBAT" }
-		|| { !local group _unit } || { !(_unit checkAIFeature "AUTOCOMBAT") } || { getForcedSpeed _unit >= 0 }
+		|| { vectorMagnitude velocity _unit > 0.3 } || { combatBehaviour _unit != "COMBAT" }
+		|| { combatBehaviour group _unit == "COMBAT" } || { !local group _unit }
+		|| { !(_unit checkAIFeature "AUTOCOMBAT") } || { getForcedSpeed _unit >= 0 }
 		|| { (_unit getVariable ["bcombat_suppression_level", 0]) > 25 }
 		|| { !isNil { _unit getVariable "bcombat_stride" } }) exitWith { false };
 
@@ -53,7 +58,7 @@ bcombat_fnc_can_stride = {
 		&& { !_leads || { ([_unit] call bcombat_fnc_stride_stood) >= bcombat_stride_leader_pause } }
 		// An order for the whole squad can land while he plans. One squadmate has to stay in COMBAT to show it.
 		&& { (units _unit) findIf {
-			_x != _unit && { alive _x } && { behaviour _x == "COMBAT" } && { isNil { _x getVariable "bcombat_stride" } }
+			_x != _unit && { alive _x } && { combatBehaviour _x == "COMBAT" } && { isNil { _x getVariable "bcombat_stride" } }
 		} >= 0 }
 };
 
@@ -91,12 +96,12 @@ bcombat_fnc_stride_end = {
 	[_unit] call bcombat_fnc_stride_restore;
 };
 
-// Any behaviour but AWARE is newer than ours. AWARE is ours only while the squad is still in COMBAT around him.
+// Any order but AWARE is newer than ours. AWARE is ours only while the squad around him is still ordered to COMBAT.
 bcombat_fnc_stride_restore = {
 	params [["_unit", objNull, [objNull]]];
 	if (!local _unit || { !alive _unit } || { isPlayer _unit } || { combatBehaviour _unit != "AWARE" }) exitWith { false };
 	private _others = (units _unit) select { _x != _unit && { alive _x } && { isNil { _x getVariable "bcombat_stride" } } };
-	if (_others isNotEqualTo [] && { _others findIf { behaviour _x == "COMBAT" } < 0 }) exitWith { false };
+	if (_others isNotEqualTo [] && { _others findIf { combatBehaviour _x == "COMBAT" } < 0 }) exitWith { false };
 	_unit setCombatBehaviour "COMBAT";
 	true
 };

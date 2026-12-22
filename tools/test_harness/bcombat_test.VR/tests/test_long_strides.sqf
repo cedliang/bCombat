@@ -70,6 +70,14 @@ private _wp = [_g, currentWaypoint _g];
 	[_u, objNull, [2300, 5700, 0], []] call bcombat_fnc_cover_claim_move;
 	"cover owns his movement" call _no;
 	[_u, "move"] call bcombat_fnc_owner_release;
+	// Arma's own alarm for the squad, which lasts until the engine next looks. He reads COMBAT under it with or without an order.
+	_g setCombatBehaviour "COMBAT";
+	"alarmed squad" call _no;
+	_u setCombatBehaviour "AWARE";
+	[behaviour _u, "COMBAT", "the alarm outranks his order"] call BCT_assertEqual;
+	"alarmed and never ordered to COMBAT" call _no;
+	_u setCombatBehaviour "COMBAT";
+	_g setCombatBehaviour "AWARE";
 	_wp setWaypointType "HOLD";
 	"hold waypoint" call _no;
 	_wp setWaypointType "MOVE";
@@ -124,6 +132,17 @@ private _subject = objNull;
 	[_team findIf { behaviour _x != _order }, -1, format ["%1 reached everyone %2", _order, _team apply { behaviour _x }]] call BCT_assertEqual;
 	_g setBehaviour "COMBAT";
 } forEach ["AWARE", "STEALTH"];
+
+// The squad goes back to AWARE while he plans, and Arma alarms it at the same moment. Its COMBAT has to stay temporary.
+[_team, "a soldier planning when the alarm goes", {
+	[[_this] call bcombat_fnc_stride_try, "stride starts"] call BCT_assertTrue;
+	_g setBehaviour "AWARE";
+	_g setCombatBehaviour "COMBAT";
+	[_this] call bcombat_fnc_stride_end;
+	[[behaviour _this, combatBehaviour _this], ["COMBAT", "AWARE"], "no lasting COMBAT"] call BCT_assertEqual;
+	_g setCombatBehaviour "AWARE";
+	_g setBehaviour "COMBAT";
+}] call _with;
 
 // A death in the middle leaves nothing behind.
 [_team, "a follower who dies planning", {
