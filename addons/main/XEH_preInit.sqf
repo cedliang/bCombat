@@ -40,6 +40,7 @@ if (isNil "bcombat_allowed_units") then { bcombat_allowed_units = []; };
 
 // Measurement build only: v1.25's recovery routine, see lib/maintenance.sqf.
 if (isNil "bcombat_debug_legacy_recovery") then { bcombat_debug_legacy_recovery = false; };
+if (isNil "bcombat_debug_legacy_recovery_followers") then { bcombat_debug_legacy_recovery_followers = false; };
 
 // Compile all core libraries unconditionally so runtime false -> true toggling works
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\debug.sqf";

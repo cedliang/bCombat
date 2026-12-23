@@ -6,6 +6,13 @@
 
 // Measurement build only. With bcombat_debug_legacy_recovery on, the routine below acts as v1.25's did: on every
 // tick, for a soldier with a live command too, and on a DoNotPlan point. Never merge this.
+// bcombat_debug_legacy_recovery_followers leaves the squad's leader to the ordinary routine and restores v1.25's for
+// the others only.
+bcombat_fnc_legacy_recovery_on = {
+	params ["_unit"];
+	bcombat_debug_legacy_recovery && { !bcombat_debug_legacy_recovery_followers || { _unit != leader _unit } }
+};
+
 bcombat_fnc_legacy_recovery_uid = {
 	params ["_who"];
 	if (isNull _who) then { -1 } else { _who getVariable ["BTF_uid", -1] }
@@ -34,7 +41,7 @@ bcombat_fnc_unstuck_unit = {
 
 	// A fresh mission MOVE can be motionless with the previous point still
 	// readable. Neither that nor a stalled chase gives us the order to retry.
-	private _legacy = bcombat_debug_legacy_recovery;
+	private _legacy = [_unit] call bcombat_fnc_legacy_recovery_on;
 	if ((!_legacy && { currentCommand _unit != "" }) || { !([_unit] call bcombat_fnc_is_ai_unit) }
 		|| { !local group _unit } || { [_unit] call bcombat_fnc_is_player_led }) exitWith {};
 
@@ -316,16 +323,15 @@ bcombat_fnc_maintenance_tick = {
 				private _holdingCover = [_unit, "move"] call bcombat_fnc_owner_holds;
 				private _enemy = _unit findNearestEnemy _unit;
 
-				if (bcombat_debug_legacy_recovery) then {
-					if (_unit == leader _unit) then {
-						diag_log format ["legacy recovery forms %1", str [call bcombat_fnc_legacy_recovery_time, [group _unit] call bcombat_fnc_legacy_recovery_forms]];
-					};
-					// First, and with an enemy known, as in v1.25. The owner still refuses during a hold.
-					if (!_releasedNow) then { [_unit] call bcombat_fnc_unstuck_unit; };
+				private _legacy = [_unit] call bcombat_fnc_legacy_recovery_on;
+				if (bcombat_debug_legacy_recovery && { _unit == leader _unit }) then {
+					diag_log format ["legacy recovery forms %1", str [call bcombat_fnc_legacy_recovery_time, [group _unit] call bcombat_fnc_legacy_recovery_forms]];
 				};
+				// First, and with an enemy known, as in v1.25. The owner still refuses during a hold.
+				if (_legacy && { !_releasedNow }) then { [_unit] call bcombat_fnc_unstuck_unit; };
 				if (_unit == leader _unit) then { _unit call bcombat_fnc_cover_blacklist_purge; };
 				[_unit, _enemy, _holdingCover, _releasedNow] call bcombat_fnc_try_combat_actions;
-				if (!bcombat_debug_legacy_recovery && { !_releasedNow } && { !_holdingCover } && { isNull _enemy }) then { [_unit] call bcombat_fnc_unstuck_unit; };
+				if (!_legacy && { !_releasedNow } && { !_holdingCover } && { isNull _enemy }) then { [_unit] call bcombat_fnc_unstuck_unit; };
 				// Last, because everything above needs him to read COMBAT. Whatever they started keeps him from planning.
 				if (!_releasedNow) then { [_unit] call bcombat_fnc_stride_try; };
 			};
