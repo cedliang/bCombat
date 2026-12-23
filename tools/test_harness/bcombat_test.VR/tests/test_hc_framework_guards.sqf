@@ -1,9 +1,12 @@
-// What a round trip between machines does to what bCombat holds on a soldier. disableAI, forceSpeed and the weak
-// stance act on the machine that called them, so the old owner still has them when the soldier comes back.
+// What a round trip between machines does to what bCombat holds on a soldier. disableAI, forceSpeed, the weak stance
+// and doWatch act on the machine that called them, so the old owner still has them when the soldier comes back.
 //
 // L1  suppressed prone on the server, to HC1 and back: free to stand again
 // L2  the same, crouched
 // L3  a dash on HC1 when the soldier leaves it: nothing locked on the server, and nothing left behind on HC1
+// W1  watching the threat at the end of a peek when he leaves: does not turn to the old point when he comes back
+// W2  the same for the spot watched on a cover walk by moveTo
+// W3  a watch of the mission's own: still his when he comes back
 private _ready = [{ !isNil "HC1" && { !isNull HC1 } && { owner HC1 > 2 } }, 8, 0.25] call BCT_waitUntil;
 if (!_ready) exitWith { ["HC1 not connected"] call BCT_skip; };
 private _hc = owner HC1;
@@ -25,6 +28,7 @@ private _soldier = {
 	private _u = _g createUnit ["B_Soldier_F", _p, [], 0, "NONE"];
 	_u allowDamage false;
 	_u setDir 90;
+	_g setFormDir 90;
 	_g setBehaviour "AWARE";
 	_g setCombatMode "BLUE";
 	_cleanup pushBack _u;
@@ -40,14 +44,33 @@ private _lanes = [["L1", "DOWN", 60], ["L2", "MIDDLE", 0]] apply {
 private _runner = [[3300, 160, 0]] call _soldier;
 private _pin = createVehicle ["Land_HelipadEmpty_F", getPosATL _runner, [], 0, "CAN_COLLIDE"];
 _cleanup pushBack _pin;
-private _all = (_lanes apply { _x select 2 }) + [_runner];
+private _watchers = [["W1", 3340], ["W2", 3380], ["W3", 3420]] apply { [_x select 0, [[_x select 1, 160, 0]] call _soldier] };
+private _all = (_lanes apply { _x select 2 }) + [_runner] + (_watchers apply { _x select 1 });
 sleep 3;
 {
 	_x params ["_label", "_stance", "_u"];
 	[toUpper unitPos _u, _stance, format ["%1 stance before the trip", _label]] call BCT_assertEqual;
 } forEach _lanes;
 
-{ [(group _x) setGroupOwner _hc, "transfer to HC1"] call BCT_assertTrue; } forEach _all;
+// They face east and leave in the frame that gives them a point behind them to watch. W1 and W2 leave in the middle of
+// the action, with the marks its task sets.
+private _transfers = [];
+isNil {
+	{
+		_x params ["_label", "_u"];
+		private _point = _u getPos [100, 300];
+		private _task = createHashMapFromArray [["W1", "bcombat_fnc_task_peek"], ["W2", "bcombat_fnc_task_move_to_cover"]] getOrDefault [_label, ""];
+		if (_task != "") then { _u setVariable ["bcombat_task", [[] spawn { sleep 60; }, _task, bcombat_task_prio_initiative, []]]; };
+		if (_label == "W1") then { _u setVariable ["bcombat_peek_watch", true]; };
+		if (_label == "W2") then {
+			[_u, _point, "direct"] call bcombat_fnc_cover_begin;
+			[_u, _point, "Up", "moveTo"] call bcombat_fnc_cover_issue_move;
+		};
+		_u doWatch _point;
+	} forEach _watchers;
+	_transfers = _all apply { (group _x) setGroupOwner _hc };
+};
+[_transfers, _all apply { true }, "transfer to HC1"] call BCT_assertEqual;
 [[{ _all findIf { local _x || { owner _x != _hc } } < 0 }, 40, 0.1] call BCT_waitUntil, "all on HC1"] call BCT_assertTrue;
 BCT_fgHc = nil;
 [[_runner, _pin, _lanes apply { _x select 2 }], {
@@ -96,6 +119,15 @@ BCT_fgHc = nil;
 [[{ !isNil "BCT_fgHc" }, 14, 0.1] call BCT_waitUntil, "L3 HC1 answers"] call BCT_assertTrue;
 [missionNamespace getVariable ["BCT_fgHc", []], [[true, true, true, true], -1, true], "L3 features, speed and record on HC1 after the return"] call BCT_assertEqual;
 BCT_fgHc = nil;
+
+// An idle soldier stops turning about 30 degrees short of the point he watches or of the way his group faces.
+private _off = { params ["_u"]; private _dir = (getDir _u - 300 + 360) % 360; round (_dir min (360 - _dir)) };
+[{ ((_watchers select 2 select 1) call _off) < 45 }, 6, 0.1] call BCT_waitUntil;
+private _angles = _watchers apply { (_x select 1) call _off };
+diag_log format ["[BCOMBAT_TEST] INFO test_hc_framework_guards: W1, W2, W3 face %1 degrees off the point they watched", _angles];
+[(_angles select 0) > 90, format ["W1 the look of a peek stays over (%1 degrees off the old point)", _angles select 0]] call BCT_assertTrue;
+[(_angles select 1) > 90, format ["W2 the watch of a cover walk stays over (%1 degrees off the old point)", _angles select 1]] call BCT_assertTrue;
+[(_angles select 2) < 45, format ["W3 the mission's watch is left alone (%1 degrees off its point)", _angles select 2]] call BCT_assertTrue;
 
 (group _runner) setGroupOwner 2;
 [{ local _runner }, 40, 0.1] call BCT_waitUntil;
