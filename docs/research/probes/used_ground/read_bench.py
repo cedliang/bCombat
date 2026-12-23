@@ -46,10 +46,11 @@ def main():
         for row in harness.parse_bench_rows(lines):
             for key, value in row.items():
                 try:
-                    if key not in IDS:
-                        cells[f"{row['bench']}/{row['scenario']}", key].append(float(value))
+                    number = float(value)
                 except ValueError:
-                    pass
+                    continue
+                if key not in IDS:
+                    cells[f"{row['bench']}/{row['scenario']}", key].append(number)
         for (scene, key), found in cells.items():
             values[scene, key, meta["arm"]].append(statistics.mean(found))
     for scene, at in sorted(order.items(), key=lambda x: (x[0].split("/")[0], x[1])):
