@@ -2,7 +2,7 @@
 
 **Updated 23 December 2026 by the coordinator who took over on 22 December** · [How to take over](../coordinator.md) · [Decision roadmap](../decision_roadmap.md)
 
-**After the restart of 23 December, start here** · [What the coordinator does first](after_restart.md): restore, check the hardware, calibrate, then launch one successor per handed-over branch.
+**The successor round, from 23 December 17:00, is the current work** · [The successor round](successor_round.md) has the machine after the memory upgrade, the five successors and what their reviews found. The restart followed [this checklist](after_restart.md). The first result: [the standing leader is about 12% of the gap to v1.25, and followers in cover holds are most of it](successor_round.md#the-leader-is-a-small-part-of-the-gap). Not yet recounted by the coordinator.
 
 **Read first** · [What we are trying to make the soldier do](coordinator_handoff.md) explains the decisions and product direction. [Voluntary positioning and the next advance](positioning_playtest.md) has the branch map, field evidence, the recount and the next experiment. [Long strides](long_strides.md) has the review and what is still owed. [Keep Moving Under Fire](movement_execution.md) has the review of the latest merge, the hidden civilian and the state of the suite. [The overnight batch](overnight_batch.md) reviews five branches that came back on 23 December, names the playtest build and lists the second round. The [roadmap's next steps](../decision_roadmap.md#what-to-do-next) are current.
 

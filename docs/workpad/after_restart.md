@@ -1,6 +1,6 @@
 # After the memory upgrade: what the coordinator does first
 
-[Workpad](README.md) · Written 23 December 2026 about 16:20, before the shutdown for the memory upgrade. A copy is in the main checkout on dev2 at `tmp/ov/AFTER_BOOT.md`. The session is resumed by the maintainer. All agent contexts are gone. Everything needed is on disk and on origin.
+[Workpad](README.md) · **Done on 23 December from 17:00: see [the successor round](successor_round.md).** Kept as the record of the plan. · Written 23 December 2026 about 16:20, before the shutdown for the memory upgrade. A copy is in the main checkout on dev2 at `tmp/ov/AFTER_BOOT.md`. The session is resumed by the maintainer. All agent contexts are gone. Everything needed is on disk and on origin.
 
 ## 1. Restore and check (10 minutes)
 - `tmp/ov/snapshot_tmp.sh restore` puts back what was in /tmp (scratchpad, harness temp dirs). `git worktree prune` afterwards if a scratch worktree is reported missing.
