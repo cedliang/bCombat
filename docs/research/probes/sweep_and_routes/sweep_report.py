@@ -40,6 +40,8 @@ def read(path):
             row = pairs(words[4:])
             mission[kind].append({"at": float(words[1]), "man": words[2], "role": words[3], **{
                 k: v if k in ("why", "shadow", "answer") else float(v) for k, v in row.items()}})
+        elif kind == "orphanlog":
+            mission[kind].append(" ".join(words[4:7]))
         elif kind == "orphan":
             mission[kind].append({k: float(v) for k, v in (part.split("=") for part in words[5].split(";"))})
         elif kind == "act":
@@ -133,6 +135,7 @@ for (name, fps), missions in sorted(groups.items()):
     total = sum(does.values())
     print(f"  men under them {len(rows('orphan'))}, {total:.0f} s in all, seconds each {quantiles([sum(m.values()) for m in rows('orphan')])}:",
           {k: f"{100 * v / total:.0f}%" for k, v in does.most_common()} if total else "")
+    print("  their cover log:", dict(collections.Counter(rows("orphanlog")).most_common(14)))
     acts = rows("act")
     print("actions from the sweep:", dict(collections.Counter(a["what"] for a in acts)), f"= {len(acts) / alive:.2f} a soldier minute")
     print("shadow check, ms a mission:", [m["shadow"] for m in missions])

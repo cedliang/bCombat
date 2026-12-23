@@ -1,10 +1,11 @@
 // What a stopped man accepts while his leader is dead and the engine has named no other. bCombat is off.
 // Each squad: a leader, the man under test in a doStop, two free mates. The leader dies, a second later the man gets one
-// order, and he is watched until the engine has named a new leader and 6 s beyond, 90 s at the most.
+// order, and he is watched until the engine has named a new leader and 6 s beyond, 90 s at the most. Then he gets a
+// doFollow to the new leader, the hand-back bCombat gives.
 //   quiet    AWARE, nobody else about
 //   combat   COMBAT, an enemy 120 m off whom they know, nobody may fire
 //   apart    as combat, the leader 150 m from his men, behind a wall
-// Orders: see _orders. "free" is a man in formation, never stopped, who gets a doMove.
+// Orders: see _orders. "free" is a man in formation, never stopped.
 params ["_base", "_n"];
 call compile preprocessFileLineNumbers "probes\common.sqf";
 private _was = bcombat_enable;
@@ -19,7 +20,11 @@ private _orders = [
 	["commandMove", { params ["_u", "", "", "_to"]; _u commandMove _to; }],
 	["moveTo", { params ["_u", "", "", "_to"]; _u moveTo _to; }],
 	["setDestination", { params ["_u", "", "", "_to"]; _u setDestination [_to, "LEADER PLANNED", true]; }],
-	["free, doMove", { params ["_u", "", "", "_to"]; _u doMove _to; }]
+	["free, doMove", { params ["_u", "", "", "_to"]; _u doMove _to; }],
+	["free, doStop", { params ["_u"]; doStop _u; }],
+	["free, moveTo", { params ["_u", "", "", "_to"]; _u moveTo _to; }],
+	["free, PATH off", { params ["_u"]; _u disableAI "PATH"; }],
+	["free, forceSpeed 0", { params ["_u"]; _u forceSpeed 0; }]
 ];
 CM_deadLanes = [];
 {
@@ -101,10 +106,12 @@ CM_deadLanes = [];
 		} forEach _lanes;
 		time > _end || { _lanes findIf { (_x get "named") < 0 || { time - _t0 - (_x get "named") < 6 } } < 0 }
 	};
+	isNil { { private _u = _x get "u"; _x set ["fresh", getPosATL _u]; _u doFollow leader (_x get "g"); _x set ["back", currentCommand _u]; } forEach _lanes; };
+	sleep 3;
 	{
-		["%1 | %2 | command before %3, at once %4, after 0.5 s %5 | before the promotion: moved %6 m, first step after %7 s, mate moved %8 m | new leader after %9 s%10",
+		["%1 | %2 | command before %3, at once %4, after 0.5 s %5 | before the promotion: moved %6 m, first step after %7 s, mate moved %8 m | new leader after %9 s%10%11",
 			_scene, _x get "order", _x get "was", _x get "now", _x get "took", (_x get "moved") toFixed 1, (_x get "first") toFixed 1, (_x get "mates") toFixed 1,
-			(_x get "named") toFixed 1, format [", command then %1, moved %2 m in the next 6 s%3", _x getOrDefault ["then", "-"], (_x get "after") toFixed 1, ["", ", named before the order"] select ("early" in _x)]] call CM_say;
+			(_x get "named") toFixed 1, format [", command then %1, moved %2 m in the next 6 s%3", _x getOrDefault ["then", "-"], (_x get "after") toFixed 1, ["", ", named before the order"] select ("early" in _x)], format ["; doFollow then: %1, after 3 s %2", _x get "back", currentCommand (_x get "u")]] call CM_say;
 	} forEach _lanes;
 	{ deleteVehicle _x; } forEach _all;
 	sleep 3;

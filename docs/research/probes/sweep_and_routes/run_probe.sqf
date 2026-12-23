@@ -7,7 +7,8 @@ private _show = {
 CM_doneHere = nil;
 CM_doneThere = nil;
 private _hc = [{ !isNil "HC1" && { !isNull HC1 } && { owner HC1 > 2 } }, 20, 0.2] call BCT_waitUntil;
-if (_hc) then {
+// With a client connected the server runs without its frame cap, which is what turn_load wants from --hc.
+if (_hc && { "PROBE" != "turn_load" }) then {
 	[[[5400, 3000, 0], 120], "probes\PROBE.sqf"] remoteExec ["execVM", owner HC1];
 	[[{ !isNil "CM_doneThere" }, 900, 0.5] call BCT_waitUntil, "finished on the client"] call BCT_assertTrue;
 	if (!isNil "CM_doneThere") then { ["client", CM_doneThere] call _show; };

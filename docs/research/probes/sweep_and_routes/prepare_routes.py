@@ -1,6 +1,6 @@
 """Put the route probe into a disposable checkout and give it the mod of one revision: prepare_routes.py CHECKOUT ADDONS_REV [PROBE]
 
-PROBE is routes (default), scheduled_ask or dead_leader. Give the revision as a hash: HEAD would be the checkout's own.
+PROBE is routes (default), scheduled_ask, dead_leader, dead_walk or turn_load (server only). Give the revision as a hash: HEAD would be the checkout's own.
 """
 import pathlib
 import subprocess

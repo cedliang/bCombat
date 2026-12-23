@@ -10,6 +10,7 @@
 // [SW] man       one line a soldier: seconds sampled, in a hold, in a hold already due, gaps between two visits
 // [SW] leader    a squad whose leader was dead: seconds until the engine named another, men alive, 1 when it had not by the end
 //
+// [SW] orphanlog every entry in the cover log of a man led by a dead man: phase, command given, reason
 // [SW] orphan    one line a soldier who was led by a dead man: seconds in each state (SW_orphanDoes), quarter seconds apart
 //
 // Late is split in two. "pace": due, and the sweep has not asked since. "kept": the sweep has asked and did not let him
@@ -243,6 +244,9 @@ SW_start = {
 	};
 	bcombat_fnc_owner_log = {
 		params ["_u", "_what", "_phase", ["_outcome", ""], ["_reason", ""]];
+		if (_what == "cover" && { alive _u } && { !isNull group _u } && { !alive leader _u }) then {
+			["orphanlog", (time - SW_t0) call SW_r, _u call SW_id, _u call SW_role, _phase, (_outcome + ".") splitString " " joinString "_", (_reason + ".") splitString " " joinString "_"] call SW_say;
+		};
 		if (_what == "cover" && { _phase == "released" }) then {
 			private _m = SW_men get (_u call SW_id);
 			if (!isNil "_m") then {
