@@ -118,6 +118,8 @@ Every walk is asked twice from the same spot: through `route_request`, polled as
 
 **Open.** The effect of a long frame is certain, but how often a live server has one while a retry (2.1 s) or a review (0.5 to 0.9 s) is waiting is not known. No live server has been measured. The test servers have next to none: 8 of 1,696 test runs had a frame of more than 0.1 s.
 
+The two decisions are also rare in the scenes measured. Four 24 against 24 missions of 150 s had one retry asked for and two landing reviews, and twelve `travel_ambush` missions had none ([counts](../plans/clock_margins.md#fights)). Whether missions with other orders have more is not known.
+
 A server owner could settle it with a few lines on the server and on every Headless Client, for an evening. The frame that matters is one of more than 0.15 s for the retry, and of more than 0.1 s for the review. Tested on a server without a client, with three forced frames of 0.12, 0.2 and 0.5 s: it reported 3, 2 and 0.5 s.
 
 ```sqf
