@@ -4,13 +4,38 @@
 // Periodic AI unstuck, formation and stance/target maintenance helpers.
 // The 3s maintenance tick remains ungated by bcombat_fnc_is_in_detail_range.
 
+// Measurement build only. With bcombat_debug_legacy_recovery on, the routine below acts as v1.25's did: on every
+// tick, for a soldier with a live command too, and on a DoNotPlan point. Never merge this.
+bcombat_fnc_legacy_recovery_uid = {
+	params ["_who"];
+	if (isNull _who) then { -1 } else { _who getVariable ["BTF_uid", -1] }
+};
+
+// Who leads whose formation: [uid, formLeader's uid] per living member in group order.
+bcombat_fnc_legacy_recovery_forms = {
+	params ["_grp"];
+	((units _grp) select { alive _x }) apply { [[_x] call bcombat_fnc_legacy_recovery_uid, [formLeader _x] call bcombat_fnc_legacy_recovery_uid] }
+};
+
+bcombat_fnc_legacy_recovery_time = { (round ((time - (missionNamespace getVariable ["BTF_t0", 0])) * 100)) / 100 };
+
+bcombat_fnc_legacy_recovery_log = {
+	params ["_unit", "_what", "_to", "_dist", "_mode", "_cmd", "_before"];
+	diag_log format ["legacy recovery issue %1", str [
+		call bcombat_fnc_legacy_recovery_time, [_unit] call bcombat_fnc_legacy_recovery_uid, _what, [_to] call bcombat_fnc_legacy_recovery_uid,
+		round (_dist min 99999), _mode, _cmd, parseNumber (_unit == leader _unit),
+		_before apply { _x select 1 }, ([group _unit] call bcombat_fnc_legacy_recovery_forms) apply { _x select 1 }
+	]];
+};
+
 bcombat_fnc_unstuck_unit = {
 	if (canSuspend) exitWith { [bcombat_fnc_unstuck_unit, _this] call CBA_fnc_directCall };
 	params ["_unit"];
 
 	// A fresh mission MOVE can be motionless with the previous point still
 	// readable. Neither that nor a stalled chase gives us the order to retry.
-	if (currentCommand _unit != "" || { !([_unit] call bcombat_fnc_is_ai_unit) }
+	private _legacy = bcombat_debug_legacy_recovery;
+	if ((!_legacy && { currentCommand _unit != "" }) || { !([_unit] call bcombat_fnc_is_ai_unit) }
 		|| { !local group _unit } || { [_unit] call bcombat_fnc_is_player_led }) exitWith {};
 
 	if (
@@ -30,9 +55,17 @@ bcombat_fnc_unstuck_unit = {
 			private _destMode = _expDest select 1;
 			// A DoNotPlan point survives cancellation. Never replay it or
 			// follow another soldier on the strength of that residue.
-			if (_destMode != "LEADER PLANNED") exitWith {};
+			if (_destMode != "LEADER PLANNED" && { !_legacy || { _destMode != "DoNotPlan" } }) exitWith {};
 
 			private _destDist = _unit distance _destPos;
+			private _cmdWas = currentCommand _unit;
+			private _formsWas = if (_legacy) then { [group _unit] call bcombat_fnc_legacy_recovery_forms } else { [] };
+			private _note = {
+				params ["_what", ["_to", objNull]];
+				if (_legacy) then {
+					[_unit, _what, _to, _destDist, _destMode, _cmdWas, _formsWas] call bcombat_fnc_legacy_recovery_log;
+				};
+			};
 			if (_destDist > 25) then {
 				if (_destDist < 100000) then {
 					private _stop = false;
@@ -60,7 +93,7 @@ bcombat_fnc_unstuck_unit = {
 									if (
 										_distUnit > 0
 										&& { _distUnit < 25 }
-										&& { (_x distance _p2) < 100000 }
+										&& { _legacy || { (_x distance _p2) < 100000 } }
 										&& { (_x distance _p2) / _distUnit >= 3 }
 									) then {
 										_follow = _x;
@@ -73,17 +106,19 @@ bcombat_fnc_unstuck_unit = {
 
 					if (!isNull _follow) then {
 						_unit doFollow _follow;
+						["follow", _follow] call _note;
 					} else {
 						_unit doMove _destPos;
+						["move"] call _note;
 					};
 				} else {
 					private _fl = [_unit, formationLeader _unit] call bcombat_fnc_cover_handback_target;
-					if (!isNull _fl) then { _unit doFollow _fl; };
+					if (!isNull _fl) then { _unit doFollow _fl; ["far", _fl] call _note; };
 				};
 			} else {
 				if (unitReady _unit || { _destDist < 5 }) then {
 					private _fl = [_unit, formationLeader _unit] call bcombat_fnc_cover_handback_target;
-					if (!isNull _fl) then { _unit doFollow _fl; };
+					if (!isNull _fl) then { _unit doFollow _fl; ["near", _fl] call _note; };
 				};
 			};
 		};
@@ -281,9 +316,16 @@ bcombat_fnc_maintenance_tick = {
 				private _holdingCover = [_unit, "move"] call bcombat_fnc_owner_holds;
 				private _enemy = _unit findNearestEnemy _unit;
 
+				if (bcombat_debug_legacy_recovery) then {
+					if (_unit == leader _unit) then {
+						diag_log format ["legacy recovery forms %1", str [call bcombat_fnc_legacy_recovery_time, [group _unit] call bcombat_fnc_legacy_recovery_forms]];
+					};
+					// First, and with an enemy known, as in v1.25. The owner still refuses during a hold.
+					if (!_releasedNow) then { [_unit] call bcombat_fnc_unstuck_unit; };
+				};
 				if (_unit == leader _unit) then { _unit call bcombat_fnc_cover_blacklist_purge; };
 				[_unit, _enemy, _holdingCover, _releasedNow] call bcombat_fnc_try_combat_actions;
-				if (!_releasedNow && { !_holdingCover } && { isNull _enemy }) then { [_unit] call bcombat_fnc_unstuck_unit; };
+				if (!bcombat_debug_legacy_recovery && { !_releasedNow } && { !_holdingCover } && { isNull _enemy }) then { [_unit] call bcombat_fnc_unstuck_unit; };
 				// Last, because everything above needs him to read COMBAT. Whatever they started keeps him from planning.
 				if (!_releasedNow) then { [_unit] call bcombat_fnc_stride_try; };
 			};

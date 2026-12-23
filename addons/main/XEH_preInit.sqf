@@ -38,6 +38,9 @@ if (isNil "bcombat_allowed_sides") then { bcombat_allowed_sides = []; };
 if (isNil "bcombat_allowed_groups") then { bcombat_allowed_groups = []; };
 if (isNil "bcombat_allowed_units") then { bcombat_allowed_units = []; };
 
+// Measurement build only: v1.25's recovery routine, see lib/maintenance.sqf.
+if (isNil "bcombat_debug_legacy_recovery") then { bcombat_debug_legacy_recovery = false; };
+
 // Compile all core libraries unconditionally so runtime false -> true toggling works
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\debug.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\predicates.sqf";
