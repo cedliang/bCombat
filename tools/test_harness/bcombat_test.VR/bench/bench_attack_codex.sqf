@@ -1,5 +1,8 @@
 // A known body position and actual native engagement on every lane.
 // Break the view at 8 s, move the opponent and measure contact recovery.
+// At 28 s a mission's doMove, at 31 s the opponent dies. `gain` is the ground made towards the order by 42 s. The hold's cap
+// is 20 s, and the maintenance round that ends it comes up to 3 s later: an order given in that gap measured which of the two
+// came first.
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
 private _saved = [bcombat_degradation_distance, bcombat_allowed_sides, bcombat_allow_halt_cover, bcombat_allow_smoke_grenades];
 bcombat_degradation_distance = -1;
@@ -7,7 +10,7 @@ bcombat_allowed_sides = [west];
 bcombat_allow_halt_cover = false;
 bcombat_allow_smoke_grenades = false;
 private _scenarios = [
-	["attack_openings_codex", 36, 8, []]
+	["attack_openings_codex", 42, 8, []]
 ];
 {
 	_x params ["_name", "_window", "_trials"];
@@ -97,12 +100,12 @@ private _scenarios = [
 			};
 			private _sight = (_u targetKnowledge _e select 2) > time-1 && { ([_u,"VIEW",_e] checkVisibility [eyePos _u,eyePos _e]) > 0.5 };
 			if (_t >= 9 && { _sight && { !("contact" in _stats) } }) then { _stats set ["contact",_t-8]; };
-			if (_t >= 22 && { !("order" in _stats) }) then {
+			if (_t >= 28 && { !("order" in _stats) }) then {
 				private _goal = _p vectorAdd [-60,-10,0];
 				_stats set ["order",_u distance2D _goal];
 				_u doMove _goal;
 			};
-			if (_t >= 25 && { alive _e }) then { _e allowDamage true; _e setDamage 1; };
+			if (_t >= 31 && { alive _e }) then { _e allowDamage true; _e setDamage 1; };
 			if (_t < 8) then {
 				private _b = !([_u,_e] call BCB_isExposed);
 				{
