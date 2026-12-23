@@ -6,7 +6,7 @@ After v1.29 the maintainer asked for six pieces of work, each by a contributor i
 
 | Branch | The question | What can end it early | State |
 | --- | --- | --- | --- |
-| `claude/skill_baseline_fix` | Fix the fault by which a soldier's skill stays lowered after suppression, with a test that fails on master every time, then measure what it cost in fights | Nothing: a fix is wanted | **Handed back** at `9a6eb89`. Reviewed, put to the maintainer |
+| `claude/skill_baseline_fix` | Fix the fault by which a soldier's skill stays lowered after suppression, with a test that fails on master every time, then measure what it cost in fights | Nothing: a fix is wanted | **Merged** into master in `9e7b266` on 24 December, with the maintainer's approval. Unreleased |
 | `claude/follower_bound` | Does a follower in a quiet hold, or standing near his slot late in a fight, have protected ground ahead that he could choose? If so, build that move behind a setting and measure it | A count that finds nothing to choose | **Ended at the count**: nothing to choose. Writing up |
 | `claude/covering_fire_volume` | Review the study of what incoming fire does. Can a soldier fire at a position he remembers while the enemy is out of sight, and can that fire be owned and ended? If so, reopen the covering-fire prototype | The review, or no usable command | Running |
 | `claude/test_reliability` | Four tests fail by turns. For each: a real fault, a fixture too tight, or a dependence on load? Fix what can be shown | Nothing | Running |
@@ -118,7 +118,7 @@ Each contributor recounted the numbers its brief rests on. All of them reproduce
 - **Trial merge refreshed to `b715f0c`**: static checks and the self-test pass, and the branch merges into today's master without conflict. The targeted run of the final tests passed on the merge before it (`1f17dc3`), and the full suite's 92 of 93 was on the same `addons/`.
 - **What stays open, by the contributor's own account**: a real network connection, a player's own squad on a remote client (inferred from the Headless Client), ACE's flashbang (a remedy is written in the plan), and why outcomes did not move. For the last it suggests a small firing-range test of what `aimingAccuracy` alone does to hits.
 
-**Put to the maintainer for merge on 23 December.** At the merge: the roadmap's item, a line under the known traps of `AGENTS.md` (a skill write is applied twice, and comes back rounded off the server), and, if `claude/harness_speed` goes in as well, a regenerated shard plan for the two new tests. The "Known issue" line stays in the v1.29 section of the changelog, since v1.29 shipped with it.
+**Merged on 24 December in `9e7b266`**, a normal merge, after the maintainer approved it. One conflict, a row of the probe index beside the firing range's. The merged `addons/` and `tools/` equal the trial merge `b715f0c` that was tested, and `hemtt check`, the build and the self-test pass on master. A full suite on master itself is queued as confirmation. Done with the merge: the roadmap's item, a line under the known traps of `AGENTS.md` (a skill write is applied twice, and comes back rounded off the server), and, if `claude/harness_speed` goes in as well, a regenerated shard plan for the two new tests. The "Known issue" line stays in the v1.29 section of the changelog, since v1.29 shipped with it.
 
 ## First contact: bCombat as shipped loses the fight it could win, and "off" is not Arma
 
