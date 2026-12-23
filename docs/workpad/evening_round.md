@@ -32,7 +32,7 @@ A seventh piece followed at 21:50, in the place the follower's bound left free:
 | `claude/locality_audit` | What does bCombat leave behind when a soldier changes machine? | Running. One fault fixed so far, a watch order that came back with the soldier. Found the hold-fire fault below on the way |
 | `claude/bench_shipped_defaults` | Benchmarks at the settings the mod ships with | Running. [First check](#benchmarks-at-shipped-settings-first-check-and-five-scenes-in-the-far-away-mode): five benchmarks run in the far-away mode |
 | `claude/sweep_and_routes` | How long is a maintenance sweep in a large fight, and route answers that come too late | Running. The sweep's pace is a small part of why soldiers stand. A second route fault found on master and fixed on the branch |
-| `claude/true_arma_arms` | Run the "plain Arma" arms again as Arma's own | Running. [Interim figures](#the-combat-hand-back-against-armas-own-soldier-interim-figures-before-the-playtest) for the playtest |
+| `claude/true_arma_arms` | Run the "plain Arma" arms again as Arma's own | **Handed back** at `3d13997`, research on master in `3ea8915`. [Recounted](#the-combat-hand-back-against-armas-own-soldier): the hand-back walks at 91% of Arma's pace and is caught nearly like Arma |
 | `claude/fire_order_release` | A soldier bCombat told to fire keeps firing after a hold-fire order | Running. Reproduces in 18 of 18. The fix on the branch gives `doTarget` without the explicit fire order. Fights being measured |
 | `claude/handback_keeps_order` | The end of a cover hold must not wipe a mission's order | Brief written, goes to the test-reliability contributor at the next free slot |
 
@@ -174,26 +174,36 @@ Each contributor recounted the numbers its brief rests on. All of them reproduce
 
 - **Merge?** The coordinator recommends it. The setting's description promises that off disables bCombat's behaviour, and until now it did not.
 - **Should the soldier beyond the detail distance also be Arma's?** With the default, that is everyone more than 1,250 m from the nearest player and everyone on a server without players. Today they stop for 4 to 8 s to fire, which gives 5.4 rounds a soldier in the first ten seconds against Arma's 4.6 to 4.8. It would be one more condition in the same two functions. The coordinator recommends leaving it for now: the stop is the same on both sides of the line today, and nothing measured says a player would see the difference at that distance.
-- **Earlier comparisons with "plain Arma" need a second look.** Several switched bCombat off by the setting or a list, so their Arma arm had the stop: it fired more early and moved less than Arma does. The plan lists them. The ones a decision rests on are the combat hand-back's 63 rounds against 127 and 474 m against 505 m, `bench_contact`'s `vanilla_200m` and `bench_lull`. Running those arms again as Arma's own is queued for a contributor.
+- **Earlier comparisons with "plain Arma" need a second look.** Several switched bCombat off by the setting or a list, so their Arma arm had the stop: it fired more early and moved less than Arma does. The plan lists them. The ones a decision rests on are the combat hand-back's 63 rounds against 127 and 474 m against 505 m, `bench_contact`'s `vanilla_200m` and `bench_lull`. Those arms have been run again as Arma's own: [the result](#the-combat-hand-back-against-armas-own-soldier).
 
-### The combat hand-back against Arma's own soldier: interim figures before the playtest
+### The combat hand-back against Arma's own soldier
 
-`claude/true_arma_arms`, a contributor's interim message of 24 December about 03:10. Not recounted, more missions still running. All arms ran at the same moment in fresh missions at 30 fps with shipped burst lengths.
+`claude/true_arma_arms` at `3d13997`, handed back 24 December about 04:00. Research and probes only, merged into master in `3ea8915` ([study](../research/true_arma_arms.md)). 596 missions, all arms of a comparison at the same moment, one fresh mission a scene, 30 fps, shipped burst lengths.
 
-**Ground in the 150 s after a fight** (32 trials an arm so far): the hand-back 481 m, Arma's own squads 527 m, v1.29 204 m. The old "plain Arma" arm also gained 528 m, so the fallback's stop made no difference here. The record's 505 m was low because one squad in 32 turned back.
+**Recounted by the coordinator** from the benchmark's own trial rows with his script (`tmp/taa_review/recount.py`): the second-ambush table below, every cell within one unit of the last digit. The ground gained, the runs at 60 fps and with 0.2 s bursts, the contact and lull scenes and the hidden lull are the contributor's and are not recounted.
 
-**Caught walking by a second ambush** (96 trials an arm):
+**Caught walking by a second ambush**, mean ± one standard error over 12 missions, 96 trials an arm:
 
 | | v1.29 | Hand-back | Arma's own | Old "plain" arm |
 | --- | ---: | ---: | ---: | ---: |
-| Rounds a squad in 45 s | 103 | 67 | 108 | 124 |
-| Hits on the ambushers | 17 | 2.3 | 2.5 | 4.1 |
-| Dead of six | 2.7 | 3.9 | 4.95 | 4.6 |
-| Seconds until half the squad is down | 1.4 | 4.4 | 5.6 | 4.7 |
+| Standing at the first shot, of 6 | 3.4 ±0.1 | 6.0 | 6.0 | 6.0 |
+| Seconds until half the squad is down | 1.4 ±0.1 | 4.4 ±0.3 | 5.6 ±0.1 | 4.7 ±0.2 |
+| Rounds a squad in 45 s | 103 ±5 | 67 ±4 | 108 ±6 | 124 ±8 |
+| Hits on the ambushers | 17.0 ±1.5 | 2.3 ±0.5 | 2.5 ±0.4 | 4.1 ±0.9 |
+| Dead of six | 2.7 ±0.2 | 3.9 ±0.2 | 4.9 ±0.2 | 4.6 ±0.2 |
+| Metres gained in the 150 s after a fight | 205 ±2 | 481 ±1 | 528 ±1 | 527 ±1 |
 
-- **The hand-back's squad fires 62% of what Arma's own does**, 42% in the first ten seconds. It hits as often and loses about one man fewer. The record said half the rounds and less than half the hits.
-- **What the playtest weighs is unchanged and sharper**: v1.29's squad, still standing in its alarm, hits the second ambush seven times as often and loses 2.7 men where the hand-back loses 3.9, and it gains 204 m where the hand-back gains 481 m. The hand-back walks like Arma and is caught like Arma.
-- **A trap in the old benchmark**: a scene that ran after another ambush on the same ground in one mission made 14 of 24 plain squads turn round, with or without the stop. In fresh missions 0 of 32 did. The record's plain-Arma ambush row mixed the two.
+"Arma's own" is the build with the fallback fix and bCombat switched off. A server with no mod at all gave 95 ±7 rounds, 1.8 ±0.5 hits, 5.1 ±0.2 dead and 531 m, so the fix does give Arma's soldier.
+
+- **The hand-back walks at 91% of Arma's pace**, where the record said about 95%.
+- **Caught walking it fires 62% of what Arma's own squad does**, 42% in the first ten seconds, hits as often and loses one man fewer. The record said half the rounds, less than half the hits and deaths inside the noise.
+- **What the playtest weighs is unchanged and sharper.** v1.29's squad, still standing in its alarm with three men already down in cover, hits the second ambush seven times as often and loses 2.7 men where the hand-back loses 3.9. It gains 205 m where the hand-back gains 481 m. The hand-back walks like Arma and is caught nearly like Arma.
+- **The hidden-lull deficit does not exist.** The 232 against 124 rounds that the coordinator wanted settled before a merge came from a scene played after two others on the same ground. In fresh missions: 163 against 157.
+- **A trap for every benchmark in which a squad walks into fire.** A scene played after another ambush on the same ground in one mission made plain squads turn back in 14 of 24 trials, against 0 of 504 in fresh missions. bCombat's squads do it too. `ab` chains a benchmark's scenes in one mission unless `--fresh-missions` is given. By the contributor's reading of the code, `bench_steady_travel`, `bench_cover_route` and `bench_launch_repeat` are the most exposed. Only `bench_combat_order` was measured.
+- **`bench_contact`'s `vanilla_200m` and `bench_lull`'s `vanilla_180m_damage` cannot show bCombat beating Arma.** The west wins there with no mod at all. With bCombat's west in place of Arma's own on open ground at 200 m, 3.0 of four stay alive instead of 3.6 and hits fall from 17 to 13.9 for as many rounds. That agrees with the first-contact review and goes to the study of close contact.
+- **Not known**: why squads turn back, and how far or how long a fight spoils the ground.
+
+The corrections the study lists for master's documents are made, with their date, in the roadmap, [the overnight batch](overnight_batch.md) and two older records. Those on `claude/combat_handback` and `claude/fallback_scope` are for their branches.
 
 ## Two contact postures: one earns a playtest, one stops
 
@@ -228,6 +238,15 @@ Difference from bCombat as shipped, ± one standard error over missions, first 6
 - **The suite on the tip**, both settings off as shipped: `hemtt check`, `hemtt build --no-bin` and the self-test pass. Full suite with a Headless Client **96 of 97, no script error, `test_hc_locality` passed**. The one failure is `test_attack_codex` on its fixture's own precondition, "native engagement present": Arma's attack order did not arise within 16 s. It ran as the 24th test of its mission on ground two earlier tests had used. Alone it passed 16 of 16 missions on the branch and 16 of 16 on master at the same moment, so it is put down to the suite's conditions and added to the list of tests that fail by turns.
 
 **Not checked.** Nobody has played either. Taller cover, a moving enemy, night, machine guns and a Headless Client are not measured. A gap the contributor names: a soldier who stood up and then finds one knee is enough goes flat for 1 to 4 s instead of firing from the knee.
+
+**A caution found afterwards, 24 December about 04:15: the panels fought three waves a mission on ground 60 m apart.** The contributor's next check found that later waves there fall into [the trap of ground that has seen a fight](#the-combat-hand-back-against-armas-own-soldier): at 80 m shipped bCombat's kills rise from 1.62 in the first wave to 2.42 in the third while Arma's stay level. The coordinator recounted both lethal panels by wave with the same script (`tmp/ov/coord_check/fc_post_wave.py`). Difference from shipped, first waves only:
+
+| First waves only | Fight: kills | Fight: deaths | Look: kills | Look: deaths | Arma's handling: kills | Deaths |
+| --- | --- | --- | --- | --- | --- | --- |
+| 200 m, low walls, 83 missions | +0.30 ±0.13 | −0.03 ±0.02 | −0.09 ±0.15 | +0.03 ±0.03 | +0.72 ±0.11 | −0.02 ±0.03 |
+| 80 m, 32 missions | **+0.77 ±0.23** | **−0.20 ±0.05** | **−0.97 ±0.27** | **+0.23 ±0.05** | +1.28 ±0.19 | −0.40 ±0.06 |
+
+At 200 m the second and third waves gave Fight +0.35 ±0.14 and +0.51 ±0.13. So on fresh ground **Fight From Cover is below its mark at 200 m and well above it at 80 m, where it also saves a fifth of a life a soldier. Look Before Lying Down is harmful at 80 m.** Both verdicts stand, the second more firmly. The gap to Arma's handling at 80 m is larger than the table above says: 1.28 kills and 0.40 of each soldier's life. The contributor's new panels fight one wave a mission and will confirm Fight at both ranges.
 
 **A finding that matters more than either prototype.** At 80 m bCombat as shipped loses 0.80 kills of three **and 0.25 more of each soldier's life** against Arma's own danger handling: 0.55 deaths a soldier against 0.30. Reactive Cover explains under a third of either. It is the first scene in which shipped bCombat gets its own soldiers killed, at the range where fights in villages and woods are decided. A study of it by arms is the next task for this contributor (`claude/close_contact`).
 
