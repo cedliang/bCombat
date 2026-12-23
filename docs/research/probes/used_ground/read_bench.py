@@ -53,20 +53,23 @@ def main():
                     cells[f"{row['bench']}/{row['scenario']}", key].append(number)
         for (scene, key), found in cells.items():
             values[scene, key, meta["arm"]].append(statistics.mean(found))
+    lates = sorted({a for *_, a in values if a.startswith("late")})
+    for scene in {s for s, *_ in values} - set(order):
+        order[scene] = 0
     for scene, at in sorted(order.items(), key=lambda x: (x[0].split("/")[0], x[1])):
         limit = 24 + max((d for d, *_ in routes[scene, "fresh"]), default=0)
         print(f"\n{scene} (scene {at + 1}{', control' if at == 0 else ''})")
-        for arm in ("fresh", "late", "chained", "reset"):
+        for arm in ("fresh", *lates, "chained", "reset"):
             if found := routes[scene, arm]:
                 print(f"  {arm:8} {len(found)} routes, farthest off the line {max(d for d, *_ in found):.0f} m, deflected: "
                       f"{sum(d >= limit for d, *_ in found)} soldiers, {sum(d >= limit for d, _, lead in found if lead)}/{sum(l for *_, l in found)} leaders")
         aside = 8 + max((b for b, _ in leads[scene, "fresh"]), default=0)
-        for arm in ("fresh", "late", "chained", "reset"):
+        for arm in ("fresh", *lates, "chained", "reset"):
             if found := leads[scene, arm]:
                 print(f"  {arm:8} {len(found)} leaders after 15 s: beside the line {statistics.median(b for b, _ in found):.0f} m median, {max(b for b, _ in found):.0f} most, "
                       f"along it {statistics.median(a for _, a in found):.0f} m median, aside {sum(b >= aside for b, _ in found)}")
         tried = 0
-        for arm in ("late", "chained", "reset"):
+        for arm in (*lates, "chained", "reset"):
             for key in sorted({k for s, k, a in values if s == scene and a == arm}):
                 a, b = values[scene, key, "fresh"], values[scene, key, arm]
                 if min(len(a), len(b)) < 2:
