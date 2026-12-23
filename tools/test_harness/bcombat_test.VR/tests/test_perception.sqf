@@ -2,10 +2,18 @@
 // the task dispatch in the same frame so the control and smoke trials cannot shoot.
 private _unit = [west, [3300, 3200, 0]] call BCT_spawnUnit;
 private _enemy = [east, [3300, 3234, 0]] call BCT_spawnUnit;
-private _friend = (group _unit) createUnit ["B_Soldier_F", [3293, 3200, 0], [], 0, "NONE"];
-// Screen _friend from _enemy and face it away so passive engine spotting cannot record a personal sighting.
-private _friendScreen = createVehicle ["Land_CncWall4_F", [3293, 3204, 0], [], 0, "CAN_COLLIDE"];
-_friendScreen setDir 0;
+// Screen _friend from _enemy and face it away so passive engine spotting cannot record a personal sighting. All in the frame
+// that creates him: this script can wait between any two lines, and a soldier left alone for two frames may see the enemy.
+private _friend = objNull;
+private _friendScreen = objNull;
+isNil {
+	_friend = (group _unit) createUnit ["B_Soldier_F", [3293, 3200, 0], [], 0, "NONE"];
+	_friendScreen = createVehicle ["Land_CncWall4_F", [3293, 3204, 0], [], 0, "CAN_COLLIDE"];
+	_friendScreen setDir 0;
+	_friend disableAI "ALL";
+	_friend setDir 180;
+	_friend doWatch objNull;
+};
 {
 	_x allowDamage false;
 	_x setUnitPos "UP";
@@ -14,8 +22,6 @@ _friendScreen setDir 0;
 	(group _x) setCombatMode "BLUE";
 } forEach [_unit, _enemy, _friend];
 { removeAllWeapons _x; _x disableAI "ALL"; } forEach [_friend, _enemy];
-_friend setDir 180;
-_friend doWatch objNull;
 _unit disableAI "FSM";
 _unit setDir (_unit getDir _enemy);
 _unit doWatch (ASLToAGL (eyePos _enemy));

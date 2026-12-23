@@ -251,6 +251,7 @@ BCT_attackLane = {
 	private _order = (getPosATL _k2) vectorAdd [-25, 0, 0];
 	isNil {
 		if (_case == "order") then { _k2 doMove _order; };
+		_slot set ["k2before", [currentCommand _k2, moveToCompleted _k2, [_k2, "move"] call bcombat_fnc_owner_holds, [_k2] call bcombat_fnc_can_reposition]];
 		[_k2] call bcombat_fnc_task_clear;
 		_slot set ["k2after", [currentCommand _k2, unitCombatMode _k2 == _mode, [_k2, "move"] call bcombat_fnc_owner_holds]];
 	};
@@ -351,7 +352,7 @@ private _ran = _taken select { _x getOrDefault ["k2running", false] };
 		[_command == "MOVE" && { !_held } && { _log findIf { (_x select 2) == "abandoned" && { (_x select 4) == "none" } && { (_x select 5) == "order under attack" } } >= 0 },
 			format ["K2o a mission's order hidden by the ATTACK should be left to the soldier (%1, cmd=%2 claim=%3 log=%4)", _lane, _command, _held, _log]] call BCT_assertTrue;
 	} else {
-		[_log findIf { (_x select 2) == "abandoned" && { (_x select 4) == "doStop" } && { (_x select 5) == "interrupted" } } >= 0, format ["K2 cleanup should stop the owned moveTo (%1, log=%2)", _lane, _log]] call BCT_assertTrue;
+		[_log findIf { (_x select 2) == "abandoned" && { (_x select 4) == "doStop" } && { (_x select 5) == "interrupted" } } >= 0, format ["K2 cleanup should stop the owned moveTo (%1, log=%2, command/completed/claim/free to move before it=%3)", _lane, _log, _slot get "k2before"]] call BCT_assertTrue;
 		(_slot get "k2stop") params ["_ok", "_how"];
 		[_ok, format ["K2 preemption should stop the moveTo short of the spot (%1, %2)", _lane, _how]] call BCT_assertTrue;
 	};
