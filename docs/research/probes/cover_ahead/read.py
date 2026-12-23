@@ -1,0 +1,309 @@
+#!/usr/bin/env python3
+"""Read the [BCA] trace of bench_cover_ahead from the worker logs of `run_tests.py ab` runs.
+
+Usage: python3 docs/research/probes/cover_ahead/read.py RUN_DIR [RUN_DIR ...] [--json OUT]
+
+RUN_DIR is `.hemttout/test/ab/<run_id>`. Every `*.log` in it is one container. The reader answers, for reactive
+cover decisions (incoming fire or a hit) of west soldiers with a route duty:
+  1. where the chosen cover lies against the direction to the waypoint (forward, sideways, back) and the metres it
+     gains or loses along that direction;
+  2. when the winner went sideways or back, whether a forward candidate that protected as well was among the scored
+     options or the shadow candidates, and how far the scores were apart;
+  3. how long the hold after each cover move lasted and what ended it;
+  4. how far the search reached and how many fixture objects ahead lay inside and outside that reach.
+Standard library only.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import re
+import statistics
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+LINE = re.compile(r'\[BCA\] (\w+) (.*?)"?\s*$')
+PAIR = re.compile(r'(\w+)=(.*?)(?=\s\w+=|$)')
+FORWARD_COS = math.cos(math.radians(45))
+
+
+def parse_pos(text: str):
+    if not text or text.startswith("na"):
+        return None
+    x, y = text.split(",")[:2]
+    return float(x), float(y)
+
+
+def fnum(text, default=None):
+    try:
+        return float(text)
+    except (TypeError, ValueError):
+        return default
+
+
+def read_log(path: Path):
+    """Yield (kind, fields) for each [BCA] line, with the scenario the line belongs to."""
+    scenario = ""
+    for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        m = LINE.search(raw)
+        if not m:
+            continue
+        kind, body = m.group(1), m.group(2)
+        fields = {k: v.strip() for k, v in PAIR.findall(body)}
+        if kind in ("trial", "obj"):
+            scenario = fields.get("sc", scenario)
+        fields["_sc"] = fields.get("sc", scenario)
+        yield kind, fields
+
+
+def classify(step, route):
+    """(class, along, length) of a step against a route direction."""
+    length = math.hypot(*step)
+    rl = math.hypot(*route)
+    if length < 0.5 or rl < 1:
+        return "none", 0.0, length
+    ux, uy = route[0] / rl, route[1] / rl
+    along = step[0] * ux + step[1] * uy
+    cos = along / length
+    cls = "forward" if cos >= FORWARD_COS else ("back" if cos <= -FORWARD_COS else "side")
+    return cls, along, length
+
+
+def protection(opt):
+    """Protection value of a candidate: its base term (45 low, 55 full, 18 soft) and the approach bonus."""
+    return fnum(opt.get("base"), 0) + fnum(opt.get("bonus"), 0)
+
+
+def pre_route(opt):
+    """A scored option's total without the path and engagement terms, comparable with a shadow score."""
+    return fnum(opt["s"], 0) - fnum(opt.get("path"), 0) - fnum(opt.get("engage"), 0)
+
+
+def load(run_dirs):
+    decisions = []
+    logs = defaultdict(list)
+    objects = defaultdict(list)
+    bases = {}
+    for run in run_dirs:
+        for path in sorted(Path(run).glob("*.log")):
+            key = f"{Path(run).name}/{path.stem}"
+            current = {}
+            for kind, f in read_log(path):
+                if kind == "dec":
+                    current = {"key": key, "sc": f["_sc"], **f, "opts": [], "shadow": []}
+                    decisions.append(current)
+                elif kind == "opt" and current and f.get("id") == current.get("id"):
+                    current["opts"].append(f)
+                elif kind == "sh" and current and f.get("id") == current.get("id"):
+                    current["shadow"].append(f)
+                elif kind == "log":
+                    logs[(key, f["u"])].append(f)
+                elif kind == "obj":
+                    objects[(key, f["sc"], f["tr"])].append(f)
+                elif kind == "trial":
+                    bases[(key, f["sc"], f["tr"])] = parse_pos(f["base"])
+    return decisions, logs, objects, bases
+
+
+def route_duty(d):
+    """'leader', 'follower' or '' for a decision's soldier."""
+    if d.get("wpt") != "MOVE":
+        return ""
+    base, wp = parse_pos(d["base"]), parse_pos(d["wp"])
+    if base is None or wp is None:
+        return ""
+    if d["lead"] == "1":
+        return "leader"
+    form = parse_pos(d.get("form", ""))
+    if form is None:
+        return ""
+    # A formation place ahead: nearer the waypoint than he stands.
+    if math.dist(form, wp) < math.dist(base, wp) - 1:
+        return "follower"
+    return ""
+
+
+def summarise(decisions, logs, objects, bases):
+    out = {}
+    reactive = [d for d in decisions if d["trig"] in ("incoming fire", "hit")]
+    out["decisions"] = len(decisions)
+    out["reactive"] = len(reactive)
+    out["triggers"] = Counter(d["trig"] for d in decisions)
+    duty = [d for d in reactive if route_duty(d)]
+    out["with_duty"] = Counter(route_duty(d) for d in duty)
+    out["search"] = Counter((route_duty(d), d["search"]) for d in duty)
+
+    winners = Counter()
+    moves = []
+    for d in duty:
+        win = int(d["win"])
+        opt = next((o for o in d["opts"] if int(o["i"]) == win), None)
+        kind = opt["k"] if opt else "?"
+        winners[(route_duty(d), kind)] += 1
+        if kind != "cover":
+            continue
+        base, wp = parse_pos(d["base"]), parse_pos(d["wp"])
+        route = (wp[0] - base[0], wp[1] - base[1])
+        pos = parse_pos(opt["pos"])
+        cls, along, length = classify((pos[0] - base[0], pos[1] - base[1]), route)
+        # Every scored cover candidate and every shadow candidate, against the same route.
+        cands = []
+        for o in d["opts"]:
+            if o["k"] != "cover":
+                continue
+            p = parse_pos(o["pos"])
+            c, a, ln = classify((p[0] - base[0], p[1] - base[1]), route)
+            cands.append({"src": "opt", "cls": c, "along": a, "len": ln, "prot": protection(o), "h": o.get("h"),
+                          "score": pre_route(o), "full": fnum(o["s"]), "dir": fnum(o.get("direction"), 0),
+                          "travel": fnum(o.get("travel"), 0), "exposure": fnum(o.get("exposure"), 0),
+                          "slot": fnum(o.get("slot"), 0), "pos": p, "win": int(o["i"]) == win})
+        shadow = []
+        for o in d["shadow"]:
+            p = parse_pos(o["pos"])
+            c, a, ln = classify((p[0] - base[0], p[1] - base[1]), route)
+            shadow.append({"src": "shadow", "cls": c, "along": a, "len": ln, "prot": protection(o), "h": o.get("h"),
+                           "score": fnum(o["s"]), "dir": fnum(o.get("direction"), 0), "travel": fnum(o.get("travel"), 0),
+                           "exposure": fnum(o.get("exposure"), 0), "slot": fnum(o.get("slot"), 0), "pos": p,
+                           "obj": o.get("obj")})
+        moves.append({"d": d, "duty": route_duty(d), "cls": cls, "along": along, "len": length, "prot": protection(opt),
+                      "h": opt.get("h"), "score": pre_route(opt), "full": fnum(opt["s"]), "cands": cands,
+                      "shadow": shadow, "dir": fnum(opt.get("direction"), 0), "pos": pos})
+    out["winners"] = winners
+    out["moves"] = moves
+    return out
+
+
+def hold_records(logs):
+    """Per cover move: [unit key, lead, trigger, requested t, hold start, hold end, end phase, reason]."""
+    rows = []
+    for (key, unit), entries in logs.items():
+        entries = [e for e in entries if e.get("act") == "cover"]
+        req = None
+        hold = None
+        for e in entries:
+            t = fnum(e["t"])
+            ph = e["ph"]
+            if ph == "requested":
+                req = e
+                hold = None
+            elif ph == "holding":
+                hold = e
+            elif ph in ("released", "departed", "abandoned", "arrived") and req is not None:
+                start = fnum(hold["t"]) if hold else None
+                rows.append({"key": key, "unit": unit, "lead": e.get("lead"), "trig": req.get("trig"), "sc": e["_sc"],
+                             "req": fnum(req["t"]), "hold": start, "end": t, "phase": ph, "why": e.get("why", ""),
+                             "held": (t - start) if start is not None else 0.0})
+                if ph != "abandoned" or hold is None:
+                    req = None
+                    hold = None
+    return rows
+
+
+def fmt_share(counter, keys):
+    total = sum(counter[k] for k in keys)
+    return ", ".join(f"{k} {counter[k]} ({counter[k] / total:.0%})" for k in keys if total) + f" of {total}"
+
+
+def report(run_dirs):
+    decisions, logs, objects, bases = load(run_dirs)
+    s = summarise(decisions, logs, objects, bases)
+    print(f"Decisions logged: {s['decisions']}; reactive (incoming fire or hit): {s['reactive']}")
+    print(f"Triggers: {dict(s['triggers'])}")
+    print(f"Reactive with a route duty: {dict(s['with_duty'])}")
+    print("Search state with a route duty:", {f"{a}/{b}": n for (a, b), n in sorted(s["search"].items())})
+    print("Winners with a route duty:", {f"{a}/{b}": n for (a, b), n in sorted(s["winners"].items())})
+
+    moves = s["moves"]
+    print("\n== 1. Where cover moves go (winner = cover, route duty) ==")
+    for duty in ("leader", "follower", "all"):
+        sel = [m for m in moves if duty == "all" or m["duty"] == duty]
+        if not sel:
+            continue
+        c = Counter(m["cls"] for m in sel)
+        alongs = [m["along"] for m in sel]
+        print(f"  {duty}: {fmt_share(c, ['forward', 'side', 'back'])}; along-route mean {statistics.mean(alongs):+.1f} m, "
+              f"median {statistics.median(alongs):+.1f} m; length mean {statistics.mean(m['len'] for m in sel):.1f} m")
+        for cls in ("forward", "side", "back"):
+            sub = [m for m in sel if m["cls"] == cls]
+            if sub:
+                print(f"    {cls}: n={len(sub)} along mean {statistics.mean(m['along'] for m in sub):+.1f} m, "
+                      f"length {statistics.mean(m['len'] for m in sub):.1f} m, direction term mean "
+                      f"{statistics.mean(m['dir'] for m in sub):+.1f}, height {dict(Counter(m['h'] for m in sub))}")
+
+    print("\n== 2. Side or back winners: was forward cover available? ==")
+    for src in ("opt", "shadow"):
+        sel = [m for m in moves if m["cls"] in ("side", "back")]
+        if not sel:
+            continue
+        found = 0
+        as_well = 0
+        gaps = []
+        dir_gaps = []
+        for m in sel:
+            pool = m["cands"] if src == "opt" else m["shadow"] + [c for c in m["cands"] if c["cls"] == "forward"]
+            fwd = [c for c in pool if c["cls"] == "forward" and c["along"] >= 2]
+            if not fwd:
+                continue
+            found += 1
+            good = [c for c in fwd if c["prot"] >= m["prot"] - 0.01]
+            if not good:
+                continue
+            as_well += 1
+            best = max(good, key=lambda c: c["score"])
+            gaps.append(m["score"] - best["score"])
+            dir_gaps.append(m["dir"] - best["dir"])
+        label = "scored options" if src == "opt" else "shadow search (all candidates in reach)"
+        print(f"  {label}: {len(sel)} side/back moves; forward candidate (>= 2 m ahead) in {found}; "
+              f"one protecting as well in {as_well}")
+        if gaps:
+            q = statistics.quantiles(gaps, n=4) if len(gaps) >= 4 else gaps
+            print(f"    score gap winner - best equal-protection forward (pre-route terms): median {statistics.median(gaps):.1f}, "
+                  f"quartiles {[round(x, 1) for x in q]}, within 5: {sum(g <= 5 for g in gaps)}, within 10: {sum(g <= 10 for g in gaps)}, "
+                  f"within 20: {sum(g <= 20 for g in gaps)}")
+            print(f"    of which the direction term: median {statistics.median(dir_gaps):.1f}")
+
+    print("\n== 3. Holds after cover moves ==")
+    rows = hold_records(logs)
+    for lead in ("1", "0"):
+        sel = [r for r in rows if r["lead"] == lead and r["trig"] in ("incoming fire", "hit")]
+        if not sel:
+            continue
+        held = [r for r in sel if r["hold"] is not None]
+        name = "leaders" if lead == "1" else "followers"
+        durations = [r["held"] for r in held]
+        print(f"  {name}: {len(sel)} reactive cover moves ended; {len(held)} held, total {sum(durations):.0f} s, "
+              f"median {statistics.median(durations) if durations else 0:.1f} s, >=5 s: {sum(x >= 5 for x in durations)}")
+        print(f"    ends: {dict(Counter((r['phase'], r['why']) for r in sel).most_common(12))}")
+        for sc in sorted({r["sc"] for r in sel}):
+            sub = [r["held"] for r in held if r["sc"] == sc]
+            print(f"    {sc}: held {sum(sub):.0f} s over {len(sub)} holds")
+
+    print("\n== 4. Search reach ==")
+    for duty in ("leader", "follower"):
+        sel = [m["d"] for m in moves if m["duty"] == duty]
+        allsel = [d for d in decisions if d["trig"] in ("incoming fire", "hit") and route_duty(d) == duty]
+        if allsel:
+            reach = [fnum(d["reach"]) for d in allsel]
+            moving = sum(d["mot"] == "1" for d in allsel)
+            print(f"  {duty}: reach median {statistics.median(reach):.1f} m (min {min(reach):.1f}); in motion {moving} of {len(allsel)}; "
+                  f"drive median {statistics.median(fnum(d['drive']) for d in allsel):.3f}; pressure median "
+                  f"{statistics.median(fnum(d['pres']) for d in allsel):.2f}")
+    return s, rows
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("runs", nargs="+")
+    ap.add_argument("--json")
+    args = ap.parse_args(argv)
+    s, rows = report(args.runs)
+    if args.json:
+        Path(args.json).write_text(json.dumps({"moves": [{k: v for k, v in m.items() if k != "d"} for m in s["moves"]],
+                                               "holds": rows}, default=str, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
