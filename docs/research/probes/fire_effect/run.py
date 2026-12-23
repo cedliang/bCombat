@@ -32,6 +32,8 @@ def main():
     parser.add_argument("--ref", default="c1302e7", help="bCombat build for the bcombat arm (cached by commit)")
     parser.add_argument("--log", type=Path)
     parser.add_argument("--timeout", type=int, default=900)
+    parser.add_argument("--server-fps", type=int, help="run this server with idleFPSLimit = N (a copy of the harness's"
+                        " server.cfg; the default, as in the suite, is the engine's 30 for a server without a client)")
     parser.add_argument("--dry", type=Path, help="build and pack only, writing the mission PBO here; no server")
     args = parser.parse_args()
 
@@ -80,7 +82,11 @@ def main():
         else:
             built = harness._prepare_ab_build("bcombat", args.ref, root, harness.ab_checkout(), no_build=False)
             mod, build = built.mod_dir, built.revision
-        meta = dict(probe=probe.name, arm=args.arm, case=args.case, params=args.params, build=build,
+        server_cfg = harness.SERVER_CFG_PATH
+        if args.server_fps:
+            server_cfg = root / "server.cfg"
+            server_cfg.write_text(harness.SERVER_CFG_PATH.read_text() + f"\nidleFPSLimit = {args.server_fps};\n")
+        meta = dict(probe=probe.name, arm=args.arm, case=args.case, params=args.params, build=build, server_fps=args.server_fps,
                     overlays=digest.hexdigest(), checkout=harness._git("rev-parse", "HEAD"), run_id=run_id)
         print(f"Log {log}\n{meta}", flush=True)
         pbo = root / "probe.VR.pbo"
@@ -90,7 +96,7 @@ def main():
             print(f"Packed {args.dry}; mod {mod} ({sum(1 for _ in mod.rglob('*'))} files)")
             return 0
         spec = harness.ShardSpec(1, ["test_probe"], False, args.timeout / 2)
-        result, = harness.dispatch(ns, run_id, [(spec, pbo, None, mod)])
+        result, = harness.dispatch(ns, run_id, [(spec, pbo, None, mod)], server_cfg=server_cfg)
     log.write_text(json.dumps(meta) + "\n" + "".join(result.captured_lines))
     report = harness.merge_reports([result], expected_tests=spec.tests)
     ok = report.is_success() and report.passed == spec.tests and not report.skipped
