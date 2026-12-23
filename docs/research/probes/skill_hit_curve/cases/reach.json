@@ -1,0 +1,7 @@
+{
+  "arm": "native",
+  "cells": [
+    {"kind": "spot", "sub": "spotDistance", "ranges": [250, 260, 270, 280, 290, 300, 310, 320, 330, 340, 350], "values": [0.1, 0.2, 0.34, 0.5, 1], "beh": "COMBAT", "n": 4},
+    {"kind": "spot", "sub": "spotDistance", "ranges": [120, 130, 140, 150, 160, 170, 180], "values": [0.1, 0.2, 0.34, 0.5, 1], "n": 3}
+  ]
+}

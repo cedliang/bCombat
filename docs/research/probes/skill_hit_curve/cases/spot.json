@@ -1,0 +1,9 @@
+{
+  "arm": "native",
+  "cells": [
+    {"kind": "spot", "sub": "spotDistance", "ranges": [100, 200, 300, 400], "values": [0.1, 0.22, 0.35, 0.5, 0.75, 1], "beh": "COMBAT", "n": 20},
+    {"kind": "spot", "sub": "spotDistance", "ranges": [150, 250, 350, 450], "values": [0.1, 0.22, 0.35, 0.5, 0.75, 1], "beh": "COMBAT", "n": 6},
+    {"kind": "spot", "sub": "spotDistance", "ranges": [100, 125, 150, 175, 200], "values": [0.1, 0.22, 0.35, 0.5, 0.75, 1], "n": 8},
+    {"kind": "spot", "sub": "spotDistance", "ranges": [200, 300, 400], "values": [0.1, 0.22, 0.5, 1], "beh": "COMBAT", "act": "run", "n": 8}
+  ]
+}
