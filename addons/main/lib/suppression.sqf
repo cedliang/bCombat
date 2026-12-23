@@ -12,6 +12,14 @@ bcombat_suppress_burst_pfh = -1;
 // Seconds an evasive "stay" posture (for example prone behind a low barrier) outlasts the last
 // confirming close pass, before normal suppression posture (such as a crouch to fire over it) resumes.
 bcombat_evasive_duck_hold = 3;
+// The engine applies each setSkill twice: at once, and again two frames later. After writes in neighbouring frames the
+// older value therefore shows again for a frame. On a client the second one comes back through the server, rounded to a
+// step of 1/254 and later still: 0.38 s at the most with the server at 2 frames a second. bCombat remembers its writes
+// for this many seconds, at most this many of them, and accepts half a step of rounding on a client. The server gives
+// back the exact value.
+bcombat_skill_echo_seconds = 2;
+bcombat_skill_echo_max = 32;
+bcombat_skill_echo_rounding = 0.0021;
 
 bcombat_fnc_calc_bullet_penalty = {
 	params [
@@ -891,6 +899,8 @@ bcombat_fnc_suppression_recover = {
 // Applies composed aimingAccuracy and spotDistance for the given suppression level (0..100).
 // Shared by bcombat_fnc_suppression (1s tick), maintenance.sqf (3s tick), locality setup, and suppression_end.
 bcombat_fnc_suppression_apply_skills = {
+	// A scheduled caller must not be cut between writing a skill and noting it down.
+	if (canSuspend) exitWith { [bcombat_fnc_suppression_apply_skills, _this] call CBA_fnc_directCall };
 	params [["_unit", objNull, [objNull]], ["_level", 0, [0]]];
 
 	if (isNull _unit || { !local _unit } || { !alive _unit } || { isPlayer _unit }) exitWith {};
@@ -899,13 +909,17 @@ bcombat_fnc_suppression_apply_skills = {
 	private _baseSd = _unit getVariable "bcombat_skill_sd";
 	if (isNil "_baseAc" || { isNil "_baseSd" }) exitWith {};
 
-	// A skill the mission, Eden or Zeus changed since bCombat's last write becomes the new baseline.
-	(_unit getVariable ["bcombat_skill_applied", []]) params ["_lastAc", "_lastSd"];
-	if (!isNil "_lastSd") then {
+	// A skill the mission, Eden or Zeus changed since bCombat's last write becomes the new baseline. A value that matches
+	// one of bCombat's recent writes is its own coming back (bcombat_skill_echo_seconds), not a change.
+	// The list is edited in place: every call works on the same one.
+	private _written = _unit getVariable ["bcombat_skill_applied", []];
+	if (_written isNotEqualTo []) then {
+		while { count _written > 1 && { time - (_written select 0 select 2) >= bcombat_skill_echo_seconds } } do { _written deleteAt 0; };
+		private _tolerance = [bcombat_skill_echo_rounding, 0.0002] select isServer;
 		private _curAc = _unit skill "aimingAccuracy";
 		private _curSd = _unit skill "spotDistance";
-		private _acChanged = abs (_curAc - _lastAc) > 0.001;
-		private _sdChanged = abs (_curSd - _lastSd) > 0.001;
+		private _acChanged = _written findIf { abs (_curAc - (_x select 0)) <= _tolerance } < 0;
+		private _sdChanged = _written findIf { abs (_curSd - (_x select 1)) <= _tolerance } < 0;
 		if (_acChanged || _sdChanged) then {
 			if (_acChanged) then { _baseAc = _curAc; _unit setVariable ["bcombat_skill_ac", _baseAc]; };
 			if (_sdChanged) then { _baseSd = _curSd; _unit setVariable ["bcombat_skill_sd", _baseSd]; };
@@ -926,7 +940,9 @@ bcombat_fnc_suppression_apply_skills = {
 	// spotDistance is not scaled for night or fog: the engine already models both.
 	_unit setSkill ["aimingAccuracy", (_baseAc * _kAc) max (0.1 min _baseAc)];
 	_unit setSkill ["spotDistance", (_baseSd * _k) max (0.1 min _baseSd)];
-	_unit setVariable ["bcombat_skill_applied", [_unit skill "aimingAccuracy", _unit skill "spotDistance"]];
+	_written pushBack [_unit skill "aimingAccuracy", _unit skill "spotDistance", time];
+	if (count _written > bcombat_skill_echo_max) then { _written deleteAt 0; };
+	_unit setVariable ["bcombat_skill_applied", _written];
 };
 
 bcombat_fnc_suppression_reset = {
