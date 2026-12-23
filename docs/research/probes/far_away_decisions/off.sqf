@@ -7,4 +7,17 @@
 if ("trips" in FAD_off) then { bcombat_fnc_position_moves = {}; };
 if ("renewal" in FAD_off) then { bcombat_fnc_can_refresh_formation = { false }; };
 if ("pause" in FAD_off) then { bcombat_fnc_fire_pause_kind = { "" }; };
+// "bridge" adds instead: maintenance renews a formation order with Long Strides on too, as long as Arma's alarm keeps the strides away.
+if ("bridge" in FAD_off) then {
+	FAD_fast = bcombat_fnc_fast_move;
+	bcombat_fnc_fast_move = {
+		private _result = _this call FAD_fast;
+		private _u = _this select 0;
+		// _releasedNow belongs to the caller, bcombat_fnc_try_combat_actions, which skips the renewal in the pass of a release.
+		if (bcombat_allow_long_strides && { !isNil "_releasedNow" } && { !_releasedNow } && { combatBehaviour group _u == "COMBAT" }) then {
+			[_u] call bcombat_fnc_try_refresh_formation;
+		};
+		if (isNil "_result") then { nil } else { _result }
+	};
+};
 diag_log text format ["[FAD] off %1", FAD_off];

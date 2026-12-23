@@ -38,6 +38,7 @@ ARMS = {  # name: (forced settings, switched off in the mission)
     "cover": ({"bcombat_allow_cover": "false"}, ()),
     "fireback": ({"bcombat_allow_fire_back": "false", "bcombat_allow_fire_back_group": "false"}, ()),
     "pause": ({}, ("pause",)),
+    "bridge": ({}, ("bridge",)),  # switches nothing off: the renewal also runs with Long Strides on, while the squad's alarm is up
     "prone": ({"bcombat_stance_prone_min_distance": "250"}, ()),  # nobody closer than that is ordered down; the enemies stand at 170 and 200 m
 }
 SCENES = {  # key: (benchmark, scenario, seconds, trials)

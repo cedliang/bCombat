@@ -57,6 +57,8 @@ One build. A block holds one server of every arm, started in shuffled order at t
 
 Blocks: 32 of `contact`, 16 of each `advance` scene (two squads a mission). If a verdict is "not settled" the arm and its reference may be extended once, by as many blocks again.
 
+**Added after the claims in `contact` had been read, before its own run.** Long Strides replaced the renewal in the shipped build, and cannot act while Arma's alarm is up. An arm `bridge` lets the test mission renew orders during that alarm with Long Strides on. 16 blocks of `contact` beside the shipped build and the one with Long Strides off. It answers whether a repair is worth proposing: ground before the turn above the shipped build by 3 standard errors, and no loss by the rule above.
+
 **The lost ground in the stride lane.** An observer logs every half second what each soldier is doing. The difference between far away and full detail is split into the metres gained in each activity. One reaction at a time is then switched off by its setting, 12 blocks: fire back, prone under fire, cover. A later addition, made before any of these runs had been read: the stop a soldier makes to fire, switched off in the test mission (`pause`). A reaction explains the loss as far as its arm gives the ground back. The standing is compared with the 24 against 24 panels by the same definitions: still below 0.3 m/s, a stop from 4 s on, split into holds, fire pauses and soldiers standing on the route.
 
 ## Other decisions that rest on these scenes
