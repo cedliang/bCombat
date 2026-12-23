@@ -3,8 +3,10 @@
     python3 -I read_arms.py holds RUN_DIR [RUN_DIR ...]     how often and how long each side is held at forced speed 0
     python3 -I read_arms.py arms  RUN_DIR [RUN_DIR ...]     each measure by scene and arm, ± one standard error over missions
     python3 -I read_arms.py diff  ARM_A ARM_B RUN_DIR [...] B minus A by scene, paired by block, repeats of an arm pooled
+    python3 -I read_arms.py cross ARM_A ARM_B RUN_DIR [...] the same for A in a hand-back scene and B in its `_vanilla` twin,
+                                                            with the ratio A / B and its 95% interval over blocks
 
-`diff` takes ARM#2 to compare an arm with its own second copy, and `ARM/side` to read another side of the scene.
+`diff` takes ARM#2 to compare an arm with its own second copy, ARM+seq for a mission of several scenes, and `ARM/side` to read another side of the scene.
 The unit is the mission. A hit is one round that struck an enemy (the engine reports one event for each part struck).
 A mission that failed or ran below 90% of its frame cap is named and left out.
 """
@@ -12,6 +14,7 @@ from collections import defaultdict
 import json
 import math
 from pathlib import Path
+import random
 import re
 import statistics as st
 import sys
@@ -58,6 +61,8 @@ def missions(dirs):
                 print(f"left out: {m['run']} {m['tag']} ok={m['ok']} fps={m['rate']}")
                 continue
             m["key"] = (m["run"], m["block"])
+            if len(m["scenes"]) > 1:
+                m["arm"] += "+seq"  # a scene that followed another one in its mission is an arm of its own
             yield m
 
 
@@ -182,10 +187,37 @@ def cmd_diff(a, b, dirs):
               f"  {mean:+8.2f} ±{se:.2f}  up {sum(v > 0 for v in d)} of {len(d)} {flag}")
 
 
+def cmd_cross(a, b, dirs):
+    data = table(dirs)
+    rng = random.Random(1)
+    for scene, side, name in sorted(data):
+        def pooled(arm, where):
+            out = defaultdict(list)
+            for label, blocks in data.get((where, side, name), {}).items():
+                if label.partition("#")[0] == arm:
+                    for k, v in blocks.items():
+                        out[k].append(v)
+            return {k: st.mean(v) for k, v in out.items()}
+        x, y = pooled(a, scene), pooled(b, scene + "_vanilla")
+        common = sorted(x.keys() & y.keys())
+        if len(common) < 2 or not sum(y[k] for k in common):
+            continue
+        mean, se = mean_se([x[k] - y[k] for k in common])
+        ratios = []
+        for _ in range(4000):
+            pick = rng.choices(common, k=len(common))
+            if bottom := sum(y[k] for k in pick):
+                ratios.append(sum(x[k] for k in pick) / bottom)
+        ratios.sort()
+        print(f"{scene:15}{name:14}{a} {st.mean(x[k] for k in common):8.2f}  {b} {st.mean(y[k] for k in common):8.2f}  {mean:+8.2f} ±{se:.2f}"
+              f"  A higher in {sum(x[k] > y[k] for k in common)} of {len(common)}  ratio {sum(x[k] for k in common) / sum(y[k] for k in common):.2f}"
+              f" ({ratios[int(.025 * len(ratios))]:.2f} to {ratios[int(.975 * len(ratios))]:.2f}){'  ***' if se and abs(mean) >= 3 * se else ''}")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) < 3 or sys.argv[1] not in ("holds", "arms", "diff"):
+    if len(sys.argv) < 3 or sys.argv[1] not in ("holds", "arms", "diff", "cross"):
         sys.exit(__doc__)
-    if sys.argv[1] == "diff":
-        cmd_diff(sys.argv[2], sys.argv[3], sys.argv[4:])
+    if sys.argv[1] in ("diff", "cross"):
+        {"diff": cmd_diff, "cross": cmd_cross}[sys.argv[1]](sys.argv[2], sys.argv[3], sys.argv[4:])
     else:
         {"holds": cmd_holds, "arms": cmd_arms}[sys.argv[1]](sys.argv[2:])
