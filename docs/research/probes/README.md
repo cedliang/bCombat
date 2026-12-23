@@ -34,6 +34,7 @@ The [current gameplay investigations](../README.md#current-gameplay-investigatio
 - [Squad movement in towns](town_fluidity/README.md) on Altis streets, with its own launcher
 - [Ground ahead of a stopped follower](../follower_bound.md#reproduction): a log-only trace for the 24v24 teamfight scenes, with its readers
 - [Full-suite reliability](suite_reliability/README.md): engine probes, archive reader and shard replay
+- [How a soldier's skill reads back](skill_readback/README.md) after a write, on the server and a client
 - [Firing range](skill_hit_curve/README.md): hits and spotting by sub-skill, difficulty and the engine's own suppression, with its own launcher
 
 ## Reproduction
