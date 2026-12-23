@@ -1,6 +1,6 @@
 # Answer close fire: shoot back before running for cover
 
-[Roadmap](../decision_roadmap.md) · [Research](../research/close_contact.md) · 24 December 2026 · Base `883316b` · Work `claude/close_contact` · Prototype, off by default · In measurement
+[Roadmap](../decision_roadmap.md) · [Research](../research/close_contact.md) · 24 December 2026 · Base `883316b` · Work `claude/close_contact` · Prototype, off by default · Measured, waiting for a playtest
 
 ## Decision and scope
 
@@ -115,7 +115,7 @@ Logs under `.claude/worktrees/agent-aa9a55ef847646ee3/.hemttout/test/close_conta
 | Prototype and Fight From Cover | +0.45 ±0.12 | −0.05 ±0.02 |
 | Arma's handling | +0.68 ±0.11 | +0.07 ±0.03 |
 
-**The limit of range costs the whole gain.** Without it the rule wins as many kills at 200 m as Arma's handling and loses fewer men (−0.09 ±0.03, exploratory). That led to the second round.
+**In this scene the limit of range costs the whole gain.** Without it the rule wins as many kills at 200 m as Arma's handling and loses fewer men (−0.09 ±0.03, exploratory). That led to the [second round](#6-to-8-the-second-round-the-limit-of-range-stays), where the limit earned its place after all.
 
 ### 3. Elsewhere at 80 m: it holds in all four scenes
 
@@ -164,7 +164,7 @@ Two batches of ten pairs at each frame rate, the setting on against off, each wi
 
 ### 6 to 8. The second round: the limit of range stays
 
-**Question 6 fails, so the limit stays,** by the rule written beforehand. Where the enemy can be killed, the rule without a limit pays at every range tried. Where he cannot, it costs lives:
+**Questions 6 and 8 fail, so the limit stays,** by the rule written beforehand. In a small ambush by an enemy who can be killed, the rule without a limit pays at every range tried. Against one who cannot, and in a large fight, it costs lives:
 
 | Scene, *without the limit* | Missions | Kills | Deaths a soldier | Arma's handling |
 | --- | --- | --- | --- | --- |
@@ -173,5 +173,45 @@ Two batches of ten pairs at each frame rate, the setting on against off, each wi
 | 200 m, ambushers who take no damage, 20 s [`V1a`, `V1b`] | 48 | | **+0.08 ±0.02** on 0.13 | +0.15 ±0.03 |
 
 - **It keeps 43% of what bCombat saves there.** The mark was three quarters, failure under a half. At 80 m the opposite holds: against the same enemy the rule saves lives (question 4), because the run it replaces is deadlier than staying.
-- **24 against 24 without the limit** @@TFW@@
-- **For the maintainer to weigh:** *close only*, as built, brings back the fight at 80 m and leaves 200 m as it is. *Without the limit* also brings back the fight at 200 and 300 m, for more dead in the opening against an enemy too strong or too well covered to be beaten. A rule that ends the answer when it does not work, for example after some seconds without fewer rounds coming in, might have both. *It was not tried.*
+- **24 against 24 without the limit: the attackers pay.** 20 pairs, ten at each frame rate, against the setting off [`ab1-5ef38399d348`, `ab1-cc24b6c3099f`]. After 30 s 2.3 ±0.5 more of the 24 are dead, at the end 3.4 ±1.3 more (4.0 with the setting off), and 0.14 ±0.05 fewer of them survive. The same build against itself moves by 0.01 ±0.02. 2.3 ±0.7 more defenders die in the first half minute too, but no more by the end. *These two batches had no control of their own beside them. The four control batches of question 5 ran in the same night.*
+- **So the first ambush at 200 m was not the whole picture.** A squad that meets three men in the open wins by shooting back at once. Attackers who cross toward a line of defenders, and do the same, stay in the open for them. *That reading is inferred from the two results, not traced.*
+- **An idea left untried:** a rule that ends the answer when it does not work, for example after some seconds without fewer rounds coming in. It might keep the gain at 200 m without the price.
+
+## Recommendation
+
+**Worth a playtest,** by the rule set beforehand: question 1 succeeds and questions 2 to 5 hold. Nobody has played it. The default stays off.
+
+## What to try in a playtest
+
+Turn on *Experimental: Answer Close Fire* alone, under **Cover & Stance**. Leave *Fight From Cover* off. The server decides it, and a change takes effect at once.
+
+1. Send an AI squad of six across open ground towards low walls or sandbags, three riflemen 60 to 100 m behind them in the other side's hands. Watch from Zeus.
+2. The same through a village, with walls a man cannot see over. Shipped bCombat did worst there.
+3. The same scene as 1 with a machine gun among the three, which no test had.
+
+| Look for | It works | It has gone wrong |
+| --- | --- | --- |
+| The first rounds | He turns, takes a knee and fires within two or three seconds | He stands or kneels for seconds without firing |
+| Cover | He takes it when he loses sight of the enemy, runs dry or the fire gets heavy | He never goes to cover, or runs out of it to shoot |
+| The squad | The fight is over in 10 to 20 seconds, one way or the other | Men die on one knee in the open, one after the other, with a wall beside them |
+| Farther than 150 m | Nothing changes | Men stay up under fire from far off |
+
+To see the decisions, turn on **Enable Debug Logging** with **Debug Levels** `30` and look for `cover decision` lines whose winner is `answer`.
+
+## Known limits
+
+- **It makes close fights faster, also for the enemy,** who has the setting too when he is an AI soldier of bCombat.
+- **At 200 m the fight is as before,** and between 100 and 150 m the shot is worth less by the metre.
+- **Against six ambushers nothing helps.** The squad dies either way.
+- **Not measured:** night, machine guns, towns, a player's squad, soldiers on a headless client in a fight. The guards are tested on the server.
+- **The gap in Fight From Cover is still open** (a man who stood up and then finds one knee enough goes flat for one to four seconds). It was left as it is, so that this branch measures the prototype that its record describes.
+
+## Checks
+
+| Check | Build | Result |
+| --- | --- | --- |
+| `hemtt check`, `hemtt build --no-bin`, self-test | `fac073b` | Pass |
+| Full suite with a headless client, setting off | `fac073b` | **97 of 98,** no script error, `test_hc_locality` passed. `test_cover_launch_waypoints` failed, a test on the list of unreliable ones |
+| That test alone, ten times each | `fac073b`, the same with the setting on, and the base `883316b` | Failed 1, 2 and 1 times, on the same line |
+| `test_answer_fire` | `b2fe1a6` | Pass, 6 of 6, and in the suite |
+| `addons/` after `5afaf68` | | Unchanged, so the panels and the suite ran on the delivered code |

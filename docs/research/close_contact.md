@@ -138,6 +138,7 @@ So the still second is mostly the body: starting to walk, turning and getting up
 | Arma's handling | +0.44 ±0.12 | +0.07 ±0.03 |
 
 - **A finding by the plan's rule: everything off does not equal Arma's handling here.** It kills 0.27 ±0.09 more and loses 0.07 ±0.03 fewer. The difference lies inside the margins set beforehand but beyond two standard errors. What the cut leaves in place is bCombat's own danger FSM in Arma's stead, hearing, and the skill bookkeeping. *Which of them helps was not examined.*
+- **Shooting back at once pays here too, but not in every fight.** The prototype without its limit of range gains 0.72 ±0.10 kills at 200 m and 0.84 ±0.15 at 300 m. Against an enemy who cannot be beaten it gives up more than half of the lives that bCombat saves there, and in 24 against 24 it costs the attackers 3.4 ±1.3 men of 24. [The figures](../plans/answer_close_fire.md#6-to-8-the-second-round-the-limit-of-range-stays). So at 200 m the run to cover has a price and a use. At 80 m it has only the price.
 - **Fight From Cover** gains less than its mark of 0.36 kills, and saves lives. See [its record](../plans/contact_posture.md#read-again-by-wave-and-by-field).
 
 ### Does it hold elsewhere at close range?
