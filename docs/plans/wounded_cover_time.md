@@ -129,7 +129,7 @@ More die *on the way* because they are on the way for longer. A soldier stopped 
 
 ## Verification
 
-SUITE
+`hemtt check`, `hemtt build --no-bin` and the self-test pass on the merge with `origin/master`. The full suite (`--hc -j 4`) ran three times with the rule off: 95 of 96 passed each time, no script errors, `test_hc_locality` passed. The one failure was `test_attack_codex` each time: one of its soldiers was not in an `ATTACK` within 16 s. The base `a5bbf36` fails the same way in the same kind of run (1 of 1). Alone the test passed 5 of 5 on both. In all four failures it ran late in its shard, on ground that `test_peek_arrival` or `test_edge_response` had used in three of them. So it is an older fault of that test, not of this change. It is not fixed here.
 
 `test_wounded_cover_time` covers the rule: a wounded soldier walks on past 10 s and arrives, without the rule he is stopped part way, a soldier who is walled in is stopped at 10 s whether wounded or not, and the upper bound ends the walk.
 
