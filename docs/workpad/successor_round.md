@@ -117,6 +117,42 @@ What the panel settles:
 
 `fpsmin` near 4 in two missions at cap 30 is most likely the mission's loading frame caught in the engine's 16-frame window, not the fight. A probe on a small scene showed that. The 24 against 24 probe is still running.
 
+**The harness-speed successor's count**, on the two measures it fixed before seeing the runs, per mission, v1.25 and master:
+
+| Measure | Cap 30 | Cap 60 |
+| --- | --- | --- |
+| Leader stall seconds | 24 and 62, +37, 9 of 10 pairs | 32 and 77, +45, 9 of 10 |
+| Leader still on MOVE without a task after 90 s | 0.39 and 0.48, 9 of 10 | 0.39 and 0.50, 7 of 10 |
+| Sustained stops | 0.30 and 0.39, 10 of 10 | 0.31 and 0.41, 10 of 10 |
+
+The gap at 60 minus the gap at 30 is +7 s (95% interval about −25 to +40). Master's own level does not move detectably between caps (62 against 77 s, p = 0.39). It would pool this 60 arm with the earlier six pairs as a build comparison only: +38 s over 16 pairs, 13 of 16. No mission was starved. At cap 30 the 95th-percentile frame was 50 ms in most missions against 42 ms with the machine free, on both builds alike.
+
+It also logged every call of v1.25's recovery on attacking leaders, four v1.25 missions per cap. The routine ticks every 3.15 s at 30 and 3.07 s at 60, and all its conditions held on about half of its calls on a standing leader (97 of 189, and 117 of 220). **The leader was walking within 3 s of 35% and 26% of those**, so one order rarely restarts him at once.
+
+### Where the followers are going
+
+The teamfight successor split the late follower standing by what the real leader is doing in the same frame. Reader `followers_by_leader.py` on `claude/teamfight_harness`. Not recounted by the coordinator.
+
+- **It is mostly not a knock-on from the leader standing.** A follower stands almost as much behind a walking leader as behind a standing one, so the leader standing more accounts for 16% of the late follower gap at cap 30 and 21% at cap 60, and under a tenth of the sustained part.
+- **What changed is the follower's destination.** Follower time free on a move order with a planned destination over 25 m away fell from 0.42 to 0.21 at cap 30 and from 0.48 to 0.21 at cap 60. All of master's extra sustained standing after 90 s is men whose destination is within 25 m, about half of them within 5 m of it. The same-build control is flat in every row.
+- **Its reading, inferred:** late in the fight master's followers are in formation with a slot close by, where v1.25's were more often on a far destination of their own. The late-stall predecessor saw the same from the other side: v1.25's followers plan to the waypoint themselves in 0.376 of frames against 0.053.
+- **The holds may come from the same change.** It reports that under a formation plan a hold is tied to the formation leader and capped at 30 s, and under a plan of his own the cap is 15 s and he resumes as soon as it is quiet. The coordinator asked for the file and line.
+
+**What this would mean, if the experiments confirm it.** v1.25 kept soldiers moving by taking each of them out of the formation with a personal move to the waypoint. Master keeps them in formation, where under Arma's alarm a man stands at his slot. The leader was never the point. Then the product question is not how to restart a leader. It is how far a soldier in contact should leave his formation, which the charter's leash hierarchy (orders, then formation, then initiative) already frames, and which the maintainer decides. Two measurements bear on it and both are commissioned: master with v1.25's routine restored for every soldier (`claude/late_stall_origin`, on the panel), and **plain Arma on the same panel**, which nobody has measured and which says whether master's standing is simply Arma's formation behaviour. The teamfight successor runs the second with its new observer.
+
+### Standing and firing
+
+A soldier who stands because he is firing is not stalled. The alarm-strides successor found that about half of a master leader's stall seconds have a shot of his in the last 3 s. The coordinator counted the same for every attacker on the reference panel from the shot events (`tmp/ov/coord_check/stand_fire.py`: fired in the last 3 s first, then an enemy in personal sight, then idle).
+
+| Extra standing on master, as shares of the gap | Cap 30, after 20 s | Cap 30, after 90 s | Cap 60, after 20 s | Cap 60, after 90 s |
+| --- | --- | --- | --- | --- |
+| Fired in the last 3 s | 59% | 67% | 36% | 18% |
+| Enemy in sight, no shot | 8% | 4% | 8% | 4% |
+| Idle | 33% | 29% | 56% | 78% |
+| Pairs with the idle part higher on master | 7 of 10 | 5 of 10 | 8 of 10 | 7 of 10 |
+
+**The size of the gap is solid. Its split into shooting and idling is not.** It differs between the caps and holds in barely more than half the pairs. Until it is settled, nobody should describe the whole gap as stalling. The alarm-strides successor is running the same split with its own reader before it hands back.
+
 ### `claude/late_stall_origin`
 
 - **Would not sign:** the effect at 60; the 0.04 against 0.40 share as an effect size, since v1.25 has about twice as many such stands per mission (per ten missions the long ones are 3 against 20 at 30 and 12 against 18 at 60); and the split formation as the mark of the recovery routine, since 209 of 720 follower switches to a waypoint plan come within 1.5 s of that follower's own release from cover.
@@ -128,6 +164,10 @@ What the panel settles:
 - **Would not sign the 10 s pause.** The clock starts at the first maintenance pass that finds the leader free, so he acts 12 to 15 s after stopping. Replayed on master's own stands with every stride assumed to work, stall seconds fall only from 769, 574 and 554 to about 557, 440 and 473, which is inside the same-build error. At 6 s the best case is 261, 163 and 223. The successor is building 6 s. The coordinator asked for the pause to be a setting and for the 10 s arm to be measured beside it if the budget allows.
 - **A 25 m leash binds on the longest stands** (best case 391, 242 and 271 s at 6 s). A 50 m leash costs almost nothing.
 - **The lenient target rule** is judged a sound reading of whether he is engaged, and no answer to whether it is safe to go. The protection has to come from the quiet period, from Arma stopping him when an enemy appears, and from the leash.
+- **The panel came back negative** (`f16d225` against `c95a855`, 6 s pause, 25 m leash, ten pairs per cap, all healthy). Strides are rare: 14 in ten fights at cap 30 and 5 at cap 60. Leader stall seconds per ten missions 626 against 594 at 30 and 502 against 418 at 60, with 5 of 10 and 6 of 10 pairs better. The bar written down beforehand was 25 s less per mission in 8 of 10 pairs, and the result was 3.2 s and 8.4 s. **The successor recommends not shipping it and the coordinator agrees.**
+- **Why strides are rare.** First refusal per long stand: he fired in the last 3 s (29 and 26), he is over 25 m ahead of his squad (11 and 9), forced speed (7 and 14), the pause still running (7 and 3), Arma still holds a target (9 and 11). Of a master leader's 51 s and 46 s of stall per mission, only 18 s and 19 s have no shot, no enemy in sight, no close round and no lead, and little of that comes in stretches of 9 s or more. Tuning the pause cannot rescue it.
+- **What the mechanism does, kept for reuse.** A stride is a walk of about 35 m against 5 to 8 m for Arma's own next trip. The squad does not go with him: followers gain 5 to 6 m while he gains 20 to 24 m. The leash bounds where a stride starts and not where it ends: three of 19 strides put him 50 m or more ahead within 20 s. No leader was hit in the ten seconds after a stride, on too few strides to rule harm out.
+- **The cohesion probe** (open ground, no fire): a re-issued `doMove`, which is what v1.25's routine did, takes the leader about 190 m ahead in 150 s while his squad does no better than untreated. After a stride the followers do come, more slowly than he goes.
 - **`AUTOCOMBAT` ownership, by reading:** no exit loses the restore. Two limits: a mission lock set during the one-second moment is lifted with bCombat's, and a stride that gets no path is retried without bound. The coordinator asked for both to be fixed if the fix is small.
 - **"No more hits after a stride" has little power**: master shows two hits in 110 long stands.
 
