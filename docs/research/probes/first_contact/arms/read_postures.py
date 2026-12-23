@@ -1,11 +1,13 @@
 """Results of the two contact postures: kills, deaths and stance changes by arm, against the shipped arm.
 
     python3 -I read_postures.py DIR [DIR ...] [--window 60] [--ref B] [--contrast A1,A2 B1,B2] [--stance]
+                                 [--waves 0]
 
 DIR holds the logs of run.py. The unit is the squad; arms are compared inside each mission and the standard error is
 that of the per-mission differences. A mission with any wave below 55 fps (60 fps runs) or 27 fps (30 fps runs) is
 left out and named. --contrast gives the mean of the first arms minus the mean of the second, paired the same way.
---stance counts changes of stance a soldier, the share of rounds fired within 2 s of one, and hits a round.
+--waves keeps only the waves
+named: a later wave fights beside ground that has already seen a fight. --stance counts changes of stance a soldier, the share of rounds fired within 2 s of one, and hits a round.
 """
 import argparse
 from collections import defaultdict
@@ -14,7 +16,7 @@ from statistics import mean
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from read_arms import measure, read, se  # noqa: E402
+from read_arms import foes_of, measure, read, se  # noqa: E402
 
 KEYS = ["kills", "cleared", "deaths", "hits taken", "rounds", "enemy rounds", "s|still, cannot see"]
 
@@ -35,7 +37,7 @@ def stances(squad, window):
         for t in filter(inside, events["shot", i]):
             out["fired"] += 1 / 6
             out["soon"] += (min((t - c for c in changes if c <= t), default=99) < 2) / 6
-    out["on target"] = sum(sum(map(inside, events["taken", i])) for i in (10, 11, 12))
+    out["on target"] = sum(sum(map(inside, events["taken", i])) for i in foes_of(squad))
     return out
 
 
@@ -46,6 +48,7 @@ def main():
     parser.add_argument("--ref", default="B")
     parser.add_argument("--contrast", nargs=2, metavar=("ARMS", "ARMS"))
     parser.add_argument("--stance", action="store_true")
+    parser.add_argument("--waves", help="comma-separated, for example 0 for first waves only")
     args = parser.parse_args()
 
     by, slow = defaultdict(lambda: defaultdict(list)), []
@@ -57,6 +60,8 @@ def main():
                 slow.append(f"{folder.name}/{squads[0]['mission']}")
                 continue
             for squad in squads:
+                if args.waves and str(squad["wave"]) not in args.waves.split(","):
+                    continue
                 got = measure(squad, args.window)
                 if got:
                     by[folder.name, squad["mission"]][squad["arm"]].append(

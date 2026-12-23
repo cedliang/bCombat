@@ -13,9 +13,9 @@ from pathlib import Path
 from statistics import mean, stdev
 
 FIELDS = ("idx t stance upos speed sees know err age aim target attack cmd ac sd sup forced feat beh ammo reload anim "
-          "task level base flags dstate px py dir seen via hop plan").split()
+          "task level base flags dstate px py dir seen via hop plan lead").split()
 NUM = {"idx", "t", "speed", "sees", "know", "err", "age", "aim", "target", "attack", "ac", "sd", "sup", "forced", "ammo",
-       "reload", "level", "base", "flags", "px", "py", "dir", "seen", "hop"}
+       "reload", "level", "base", "flags", "px", "py", "dir", "seen", "hop", "lead"}
 
 
 def read(path):
@@ -45,8 +45,9 @@ def read(path):
         elif kind == "Q":
             m, w, l, _, row = rest.split(" ", 4)
             for e in row.split(","):
-                one, two, three, *t = (float(x) for x in e.split("/"))
-                alive = [x for x in (one, two, three) if x >= 0]
+                each = [float(x) for x in e.split("/")]
+                foes = 6 if len(each) > 4 else 3
+                alive, t = [x for x in each[:foes] if x >= 0], each[foes:]
                 # The first runs logged no time here: their samples are about 0.3 s apart.
                 squads[w, l]["asup"].append((t[0] if t else 0.3 * len(squads[w, l]["asup"]), mean(alive or [0])))
         elif kind == "O":
@@ -61,6 +62,11 @@ def read(path):
     for s in squads.values():
         s["perf"] = perf[s["wave"]]
     return list(squads.values())
+
+
+def foes_of(s):
+    """Numbers of the ambushers: three, or six in the scene with as many as the squad."""
+    return range(10, 16 if s["meta"]["scene"].startswith("six") else 13)
 
 
 def state(r):
@@ -123,12 +129,13 @@ def measure(s, window):
                 out["s|" + st2] += dt / 6 * (a["stance"] == st2)
             out["level"] += dt * a["level"] / 6
             out["s|stopped"] += dt / 6 * (a["forced"] == 0)
-    for i in (10, 11, 12):
+    foes = foes_of(s)
+    for i in foes:
         out["enemy hits"] += sum(lo <= t < hi for t in s["ev"]["taken", i])
         out["enemy passes"] += sum(lo <= t < hi for t in s["ev"]["pass", i])
         out["enemy rounds"] += sum(lo <= t < hi for t in s["ev"]["shot", i])
         out["kills"] += any(lo <= t < hi for t in s["ev"]["death", i])
-    out["cleared"] = float(out["kills"] == 3)
+    out["cleared"] = float(out["kills"] == len(foes))
     out["enemy suppression"] = mean([v for t, v in s["asup"] if lo <= t < hi] or [0])
     return out
 

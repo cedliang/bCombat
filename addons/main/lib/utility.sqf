@@ -174,6 +174,79 @@ bcombat_fnc_cover_press_score = {
 	(_terms get "drive") + (_terms get "bold") + (_terms get "alert") + (_terms get "commitment") + (_terms get "pressure")
 };
 
+// Experimental: Answer Close Fire. The comparison above gives a soldier who is shot at nothing for a shot that he already
+// has, so any cover nearby wins and he spends the seconds that decide a close fight on the run. With the setting on, the
+// shot in hand is an option of its own, worth less the farther off the enemy and the heavier the fire. While it is worth
+// anything he does not lie down either (stance_set).
+// It outranks a run to cover. A low wall he can duck behind where he stands is worth 65 and full cover 75.
+bcombat_answer_value = 80;
+// Full value up to the first perceived range (m), none from the second.
+bcombat_answer_range = [100, 150];
+bcombat_answer_level = 60;
+// The first round after this long (s) without one gives him bcombat_answer_find seconds to find the shooter: 96% of
+// soldiers shot at from 80 m had found him 2 s after the first close round.
+bcombat_answer_quiet = 15;
+bcombat_answer_find = 2;
+
+// Called for every close round and hit, before the reaction to it.
+bcombat_fnc_answer_note = {
+	params ["_unit"];
+	private _last = _unit getVariable ["bcombat_answer_last", -1e6];
+	_unit setVariable ["bcombat_answer_last", time];
+	if (time - _last >= bcombat_answer_quiet) then { _unit setVariable ["bcombat_answer_until", time + bcombat_answer_find]; };
+};
+
+// What the shot is worth to him, 0-1: the best of the shooter, his own target and the nearest enemy, each only where he has
+// found the man himself and has him in view. Until he has found any, the place the rounds seem to come from stands in for
+// it, for as long as the first look lasts. _pose asks for another stance than the one he is in.
+bcombat_fnc_answer_worth = {
+	params ["_unit", ["_shooter", objNull], ["_pose", ""]];
+	if (!bcombat_allow_answer_fire || { (_unit getVariable ["bcombat_suppression_level", 0]) > bcombat_answer_level }) exitWith { 0 };
+	private _weapon = currentWeapon _unit;
+	if (
+		_weapon == "" || { _unit ammo _weapon == 0 } || { !canFire _unit }
+		|| { !([_unit] call bcombat_fnc_may_open_fire) }
+		|| { [_unit] call bcombat_fnc_fire_locked_by_mission }
+		|| { _unit getVariable ["bcombat_lof_blocked", false] }
+	) exitWith { 0 };
+
+	if (_pose == "") then { _pose = [_unit] call bcombat_fnc_stance_get; };
+	(bcombat_stance_heights get _pose) params ["_muzzle", "_eye"];
+	private _eyeASL = (getPosASL _unit) vectorAdd [0, 0, _eye];
+	private _near = { linearConversion (bcombat_answer_range + [_this, 1, 0, true]) };
+	private _reach = [_unit] call bcombat_fnc_weapon_max_range;
+	private _found = false;
+	private _worth = 0;
+	private _seen = [];
+	{
+		if (isNull _x || { _x in _seen } || { !alive _x } || { !([_unit, _x] call bcombat_fnc_is_enemy) }) then { continue };
+		_seen pushBack _x;
+		private _raw = _unit targetKnowledge _x;
+		if (([_unit, _raw] call bcombat_fnc_opening_age) < 0) then { continue };
+		([_unit, [_raw, time] call bcombat_fnc_knowledge_from_raw] call bcombat_fnc_anchor_from_knowledge) params ["_known", "_point"];
+		if (!_known) then { continue };
+		_found = true;
+		private _range = _unit distance2D _point;
+		private _value = _range call _near;
+		if (
+			_value > _worth && { _range < _reach }
+			&& { ([_unit, "VIEW", _x] checkVisibility [_eyeASL, _point]) > bcombat_visibility_threshold }
+			&& { [_unit, _point, _muzzle, _x, 2.5] call bcombat_fnc_muzzle_probe_clear }
+		) then { _worth = _value; };
+	} forEach [_shooter, assignedTarget _unit, _unit findNearestEnemy _unit];
+	if (_found || { time >= (_unit getVariable ["bcombat_answer_until", -1]) }) exitWith { _worth };
+
+	([_unit, _shooter] call bcombat_fnc_get_fire_bearing) params ["_heard", "_from"];
+	if (_heard) then { (_unit distance2D _from) call _near } else { 0 }
+};
+
+// stance_set asks only where it would lay a soldier flat. One who is already down stays down.
+bcombat_fnc_answer_stays = {
+	params ["_unit"];
+	bcombat_allow_answer_fire && { stance _unit in ["STAND", "CROUCH"] }
+		&& { ([_unit, objNull, "Middle"] call bcombat_fnc_answer_worth) > 0 }
+};
+
 // A screen only replaces part of the open risk over the next 20 seconds.
 // Seven seconds of visual denial include bloom delay and misses in stationary trials.
 bcombat_smoke_window = 20;
@@ -487,6 +560,14 @@ bcombat_fnc_cover_choose = {
 		_s get "drive", _s get "pressure", _s get "bold", _s get "alert", (_s get "time") - (_s get "pressAt")
 	] call bcombat_fnc_cover_press_terms;
 	_options pushBack ["press", [_terms] call bcombat_fnc_cover_press_score, [], "", _terms];
+	private _worth = if (_s get "incoming") then { [_s get "unit", _s get "enemy"] call bcombat_fnc_answer_worth } else { 0 };
+	if (_worth > 0) then {
+		private _shot = createHashMapFromArray [
+			["shot", bcombat_answer_value * _worth],
+			["pressure", -([_s get "suppression", _s get "bold", true] call bcombat_fnc_recover_value)]
+		];
+		_options pushBack ["answer", (_shot get "shot") + (_shot get "pressure"), [], "", _shot];
+	};
 	// Only skip collection when a held option already wins. Press must know
 	// whether it declined a feasible run before it can claim commitment.
 	if ((_s get "search") == "ready" && { count _options > 1 }) then {
@@ -544,7 +625,7 @@ bcombat_fnc_cover_decision_note = {
 			params ["_opt"];
 			if (_opt isEqualTo []) exitWith { [] };
 			_opt params ["_kind", "_total", "_payload"];
-			if (_kind in ["press","smoke"]) exitWith { [_kind, _total, _opt select 4] };
+			if (_kind in ["press","answer","smoke"]) exitWith { [_kind, _total, _opt select 4] };
 			private _meta = _payload select 3;
 			[[_kind, _payload select 0], _total, _meta get "terms", _meta get "routeStatus", _meta get "engageStatus", _meta get "path"]
 		};

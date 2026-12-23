@@ -1,7 +1,7 @@
 """First-contact arms on disposable dedicated servers: bCombat, parts of it, its fallback, and Arma's own soldiers.
 
     python3 docs/research/probes/first_contact/arms/run.py LAUNCH[:N] [LAUNCH[:N] ...] --set A|C|NAMES
-        [--fps 30|60] [--scene cover_200|cover_80|hidden_120|open_200|cover_200_lethal|cover_80_lethal|open_200_lethal|advance_200_lethal]
+        [--fps 30|60] [--scene cover_200|cover_80_lethal|open_80_lethal|...]
         [--mode YELLOW|RED] [--waves 4] [--jobs 8] [--out DIR]
 
 LAUNCH is what the server starts with, N how many missions:
@@ -34,7 +34,10 @@ SCENES = {"cover_200": ("cover", 200), "cover_80": ("cover", 80), "hidden_120": 
           # The ambushers can be killed.
           "cover_200_lethal": ("cover", 200), "cover_80_lethal": ("cover", 80), "open_200_lethal": ("open", 200),
           # They can be killed, and they advance on the squad.
-          "advance_200_lethal": ("cover", 200)}
+          "advance_200_lethal": ("cover", 200),
+          # Close contact elsewhere: no cover, walls that hide a standing man, an enemy who advances, as many of them as us.
+          "open_80_lethal": ("open", 80), "tall_80_lethal": ("tall", 80), "advance_80_lethal": ("cover", 80),
+          "six_80_lethal": ("cover", 80)}
 
 
 def main():
@@ -90,7 +93,7 @@ def main():
             names = {"native": ["N"], "off": ["X"]}.get(launch, arms)
             for _ in range(int(count or 1)):
                 quoted = ", ".join(f'"{a}"' for a in names)
-                params = (f'["{launch}", {number}, {args.fps}, ["{kind}", {distance}, {args.window}, {args.lanes}, {str(args.scene.endswith("_lethal")).lower()}, "{args.mode}", {str(args.scene.startswith("advance")).lower()}], [{quoted}], '
+                params = (f'["{launch}", {number}, {args.fps}, ["{kind}", {distance}, {args.window}, {args.lanes}, {str(args.scene.endswith("_lethal")).lower()}, "{args.mode}", {str(args.scene.startswith("advance")).lower()}, {6 if args.scene.startswith("six") else 3}], [{quoted}], '
                           f'{args.waves}, {str(cover).lower()}]')
                 files = {
                     "initServer.sqf": (HERE / "server.sqf").read_bytes(),

@@ -265,9 +265,11 @@ bcombat_fnc_evasive_cover = {
 			// Only declining a feasible move earns commitment.
 			if (_available isEqualTo []) then { _outcome = ""; } else { _unit setVariable ["bcombat_cover_press_at", time]; };
 		};
+		// To the callers the shot in hand is pressing on: no move, no duck, free to fire back.
+		if (_choice == "answer") then { _outcome = "press"; };
 		if (_incoming && { _coverOn }) then {
 			private _until = [0, time + bcombat_evasive_duck_hold] select (_choice == "stay");
-			private _confirmed = if (_choice == "press") then { 0 } else { (_payload select 3) get "probeHeight" };
+			private _confirmed = if (_choice in ["press", "answer"]) then { 0 } else { (_payload select 3) get "probeHeight" };
 			_unit setVariable ["bcombat_evasive_cover", [_outcome, _shooter, _baseASL, time + 1, _posture, _destination, _until, _key, _point, _confirmed]];
 		};
 	};
@@ -279,7 +281,7 @@ bcombat_fnc_evasive_cover = {
 			_s set ["admission", ["retained","queued"] select (_choice in ["cover","smoke"])];
 		};
 	};
-	_follow set [0, _choice in ["stay","press"]];
+	_follow set [0, _choice in ["stay","press","answer"]];
 	[_result, _outcome] call bcombat_fnc_cover_decision_note;
 	_outcome
 };
@@ -486,6 +488,7 @@ bcombat_fnc_bullet_incoming = {
 	private _lastSupTime = _unit getVariable ["bcombat_suppression_time", -999];
 	private _now = time;
 	if (bcombat_allow_contact_look) then { [_unit, _now - _lastSupTime, _proximity] call bcombat_fnc_contact_look_note; };
+	if (bcombat_allow_answer_fire) then { [_unit] call bcombat_fnc_answer_note; };
 
 	if (_now - _lastSupTime > bcombat_incoming_bullet_timeout) then {
 		"bcombat_stats_incoming_bullets2" call bcombat_fnc_increment_player_stat;
@@ -967,6 +970,8 @@ bcombat_fnc_suppression_reset = {
 	_unit setVariable ["bcombat_fire_bearing", nil];
 	_unit setVariable ["bcombat_fire_bearing_draws", nil];
 	_unit setVariable ["bcombat_contact_look", nil];
+	_unit setVariable ["bcombat_answer_last", nil];
+	_unit setVariable ["bcombat_answer_until", nil];
 	_unit setVariable ["bcombat_hold_fight_down", nil];
 	_unit setVariable ["bcombat_hold_fight_stay", nil];
 };
@@ -1736,7 +1741,7 @@ bcombat_fnc_stance_set = {
 					};
 
 					private _proneClear = [_unit, _threatASL, (bcombat_stance_heights get "Down") select 0, _enemy, 2.5] call bcombat_fnc_muzzle_probe_clear;
-					_st = ["Middle", "Down"] select (_proneClear && { !([_unit, _enemy] call bcombat_fnc_contact_look_holds) });
+					_st = ["Middle", "Down"] select (_proneClear && { !([_unit, _enemy] call bcombat_fnc_contact_look_holds) } && { !([_unit] call bcombat_fnc_answer_stays) });
 				};
 			};
 		};

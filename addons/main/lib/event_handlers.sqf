@@ -123,6 +123,7 @@ bcombat_fnc_eh_hit = {
 	_unit setVariable ["bcombat_last_hit", time];
 	private _cover = "";
 	if (_isEnemy && { [_unit] call bcombat_fnc_is_in_detail_range }) then {
+		if (bcombat_allow_answer_fire) then { [_unit] call bcombat_fnc_answer_note; };
 		_cover = [_unit, vehicle _enemy, true, true, [], "hit"] call bcombat_fnc_evasive_cover;
 	};
 	[_unit, 11, bcombat_penalty_wounded, time + 5 + random 5, time + 10 + random 5, time + 15 + random 15, _enemy] call bcombat_fnc_fsm_trigger;

@@ -450,6 +450,15 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 ] call CBA_fnc_addSetting;
 
 [
+	"bcombat_allow_answer_fire",
+	"CHECKBOX",
+	["Experimental: Answer Close Fire", "A soldier shot at from about 100 metres or less stays and fires back while he can see an enemy he has found himself, instead of running for cover or lying down. The first round gives him up to two seconds to find the shooter. Heavy suppression, a lost view or an empty weapon sends him to cover as before. Off by default."],
+	_catCover,
+	false,
+	1
+] call CBA_fnc_addSetting;
+
+[
 	"bcombat_allow_halt_cover",
 	"CHECKBOX",
 	["Halt Cover", "When a squad stops in COMBAT, soldiers standing in the open take cover within a few metres of their formation slot facing the known threat, and rejoin when the squad moves on. With Initiative in Lulls, AI-led soldiers without a waypoint can also seek more distant firing angles. Player squads also require Halt Cover for Player Squads."],

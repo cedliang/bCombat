@@ -21,11 +21,13 @@
 //     hold    he runs to cover and is handed back on arrival, without a hold
 //     hop     no direct hop: the run is Arma's own movement all the way
 //     late    no voluntary action, no Halt Cover and no alertness from gunfire
-//   Two suffixes switch an experimental setting on for the soldier instead (builds that have them):
+//     order   the fire task names its target with doTarget instead of doFire
+//   Three suffixes switch an experimental setting on for the soldier instead (builds that have them):
 //     look    Look Before Lying Down
 //     fight   Fight From Cover
+//     answer  Answer Close Fire. With "wide" its range has no limit
 params ["_launch", "_mission", "_scene", "_arms", "_waves", "_coverOn"];
-_scene params ["_kind", "_range", ["_window", 20], ["_lanes", 9], ["_lethal", false], ["_mode", "YELLOW"], ["_advance", false]];
+_scene params ["_kind", "_range", ["_window", 20], ["_lanes", 9], ["_lethal", false], ["_mode", "YELLOW"], ["_advance", false], ["_foes", 3]];
 private _loaded = _launch != "native";
 private _walk = 8;
 private _bearing = 35;
@@ -129,7 +131,9 @@ if (_loaded) then {
 	};
 	bcombat_fnc_evasive_cover = {
 		private _r = _this call (FCA_orig get "evasive_cover");
-		[_this select 0, format ["answer|%1|%2", _r, _this param [5, ""]]] call FCA_note;
+		// Which option won, where a comparison was made just now.
+		((_this select 0) getVariable ["bcombat_cover_decision", [-1, ""]]) params ["_at", "_won"];
+		[_this select 0, format ["answer|%1|%2|%3", _r, _this param [5, ""], ["", _won] select (_at == time)]] call FCA_note;
 		_r
 	};
 	bcombat_fnc_reveal = {
@@ -186,6 +190,35 @@ if (_loaded && { !isNil "bcombat_fnc_hold_fight_due" }) then {
 	} forEach [["contact_look_note", "look", ""], ["contact_look_holds", "look", "false"], ["hold_fight_due", "fight", "false"],
 		["hold_fight_keeps", "fight", "false"]];
 };
+if (_loaded && { !isNil "bcombat_fnc_answer_worth" }) then {
+	bcombat_allow_answer_fire = true;
+	FCA_orig set ["answer_worth", bcombat_fnc_answer_worth];
+	bcombat_fnc_answer_worth = {
+		if !([_this select 0, "answer"] call FCA_cut) exitWith { 0 };
+		if !([_this select 0, "wide"] call FCA_cut) exitWith { _this call (FCA_orig get "answer_worth") };
+		private _args = _this;
+		private _r = 0;
+		isNil {
+			private _saved = bcombat_answer_range;
+			bcombat_answer_range = [1e4, 2e4];
+			_r = _args call (FCA_orig get "answer_worth");
+			bcombat_answer_range = _saved;
+		};
+		_r
+	};
+};
+if (_loaded) then {
+	private _engage = bcombat_fnc_task_fire_engage;
+	private _text = toString _engage;
+	FCA_orig set ["task_fire_engage", _engage];
+	private _at = _text find "_unit doFire _enemy";
+	if (_at < 0) then { ["the fire task does not order doFire any more"] call BCT_fail; } else {
+		FCA_orig set ["order:task_fire_engage", compile ((_text select [0, _at]) + "_unit doTarget _enemy" + (_text select [_at + count "_unit doFire _enemy"]))];
+	};
+	bcombat_fnc_task_fire_engage = {
+		_this call (FCA_orig get (["task_fire_engage", "order:task_fire_engage"] select ([_this select 0, "order"] call FCA_cut)))
+	};
+};
 private _allCuts = ["skill", "stance", "fire", "danger", "level", "tasks", "reveal", "cover"];
 
 // One line per living soldier: what he does, what he sees and knows, what bCombat asks of him.
@@ -230,7 +263,9 @@ FCA_sample = {
 		private _where = [(_at select 0) toFixed 1, (_at select 1) toFixed 1, round getDir _u,
 			{ ([_x, "VIEW", _u] checkVisibility [eyePos _x, _chest]) > 0.5 } count _amb,
 			if (FCA_loaded) then { [_u, "via", ""] call bcombat_fnc_cover_field } else { "" }, [0, 1] select (FCA_loaded && { [_u] call bcombat_fnc_hop_active }),
-			(expectedDestination _u) param [1, ""]];
+			(expectedDestination _u) param [1, ""],
+			// Whom he follows: 2 himself, 1 a living leader, 0 a dead one.
+			[[0, 1] select (alive leader _u), 2] select (leader _u == _u)];
 		_out pushBack (([
 			_forEachIndex, _t toFixed 2, (stance _u) select [0, 1], unitPos _u, (vectorMagnitude velocity _u) toFixed 1, _sees, _know toFixed 1,
 			_err toFixed 1, _age toFixed 1, round _aim, [[2, 1] select (_target in _amb), 0] select (isNull _target),
@@ -334,15 +369,17 @@ for "_w" from 0 to (_waves - 1) do {
 			private _team = _f get "team";
 			private _spot = _f get "spot";
 			if (_kind != "open") then {
+				// A low barrier, or a wall that hides a standing man.
+				private _class = ["Land_CncBarrier_F", "Land_CncWall1_F"] select (_kind == "tall");
 				{
-					private _o = createVehicle ["Land_CncBarrier_F", (_x getPos [6, _bearing]) getPos [1.5, _bearing + 90], [], 0, "CAN_COLLIDE"];
+					private _o = createVehicle [_class, (_x getPos [6, _bearing]) getPos [1.5, _bearing + 90], [], 0, "CAN_COLLIDE"];
 					_o setDir _bearing;
 					(_f get "objects") pushBack _o;
 				} forEach _team;
 			};
 			private _ag = createGroup [east, true];
-			for "_k" from 0 to 2 do {
-				private _p = _spot getPos [6 * (_k - 1), _bearing + 90];
+			for "_k" from 0 to (_foes - 1) do {
+				private _p = _spot getPos [6 * (_k - (_foes - 1) / 2), _bearing + 90];
 				private _u = _ag createUnit [["O_Soldier_F", "BCT_O_Soldier_F"] select _loaded, _p, [], 0, "NONE"];
 				_u setVariable ["FCA_id", [_f get "l", 10 + _k]];
 				_u allowDamage _lethal;
@@ -409,7 +446,7 @@ for "_w" from 0 to (_waves - 1) do {
 			};
 		} forEach (_f get "team");
 		private _asup = _f get "asup";
-		for "_k" from 0 to (count _asup - 1) step 40 do { diag_log text format ["[FCA] Q %1 %2 %3", _tag, _k, (_asup select [_k, 40]) joinString ","]; };
+		for "_k" from 0 to (count _asup - 1) step 20 do { diag_log text format ["[FCA] Q %1 %2 %3", _tag, _k, (_asup select [_k, 20]) joinString ","]; };
 		private _t0 = _f get "t0";
 		private _l = _f get "l";
 		{
@@ -420,7 +457,7 @@ for "_w" from 0 to (_waves - 1) do {
 				for "_k" from 0 to (count _times - 1) step 100 do {
 					diag_log text format ["[FCA] E %1 %2 %3 %4", _tag, _idx, _what, (_times select [_k, 100]) joinString ","];
 				};
-			} forEach [0, 1, 2, 3, 4, 5, 10, 11, 12];
+			} forEach ([0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15] select [0, 6 + _foes]);
 		} forEach ["shot", "pass", "taken", "death"];
 	} forEach _fields;
 	{

@@ -1145,7 +1145,7 @@ bcombat_fnc_cover_evaluate = {
 	private _cheap = -1e6;
 	{
 		_x params ["_kind", "_score", "_ret"];
-		if (_kind == "press") then { continue };
+		if (_kind in ["press", "answer"]) then { continue };
 		private _meta = _ret select 3;
 		private _terms = _meta get "terms";
 		_meta set ["intent", _intent];
@@ -1247,7 +1247,7 @@ bcombat_fnc_cover_evaluate = {
 		_best = _best max (_option select 1);
 	} forEach _order;
 	{
-		if ((_x select 0) != "press") then { ((_x select 2) select 3) set ["score", _x select 1]; };
+		if !((_x select 0) in ["press", "answer"]) then { ((_x select 2) select 3) set ["score", _x select 1]; };
 	} forEach _options;
 	[_priced, _checked]
 };
