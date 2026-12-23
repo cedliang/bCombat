@@ -164,6 +164,25 @@ Each contributor recounted the numbers its brief rests on. All of them reproduce
 - **Should the soldier beyond the detail distance also be Arma's?** With the default, that is everyone more than 1,250 m from the nearest player and everyone on a server without players. Today they stop for 4 to 8 s to fire, which gives 5.4 rounds a soldier in the first ten seconds against Arma's 4.6 to 4.8. It would be one more condition in the same two functions. The coordinator recommends leaving it for now: the stop is the same on both sides of the line today, and nothing measured says a player would see the difference at that distance.
 - **Earlier comparisons with "plain Arma" need a second look.** Several switched bCombat off by the setting or a list, so their Arma arm had the stop: it fired more early and moved less than Arma does. The plan lists them. The ones a decision rests on are the combat hand-back's 63 rounds against 127 and 474 m against 505 m, `bench_contact`'s `vanilla_200m` and `bench_lull`. Running those arms again as Arma's own is queued for a contributor.
 
+### The combat hand-back against Arma's own soldier: interim figures before the playtest
+
+`claude/true_arma_arms`, a contributor's interim message of 24 December about 03:10. Not recounted, more missions still running. All arms ran at the same moment in fresh missions at 30 fps with shipped burst lengths.
+
+**Ground in the 150 s after a fight** (32 trials an arm so far): the hand-back 481 m, Arma's own squads 527 m, v1.29 204 m. The old "plain Arma" arm also gained 528 m, so the fallback's stop made no difference here. The record's 505 m was low because one squad in 32 turned back.
+
+**Caught walking by a second ambush** (96 trials an arm):
+
+| | v1.29 | Hand-back | Arma's own | Old "plain" arm |
+| --- | ---: | ---: | ---: | ---: |
+| Rounds a squad in 45 s | 103 | 67 | 108 | 124 |
+| Hits on the ambushers | 17 | 2.3 | 2.5 | 4.1 |
+| Dead of six | 2.7 | 3.9 | 4.95 | 4.6 |
+| Seconds until half the squad is down | 1.4 | 4.4 | 5.6 | 4.7 |
+
+- **The hand-back's squad fires 62% of what Arma's own does**, 42% in the first ten seconds. It hits as often and loses about one man fewer. The record said half the rounds and less than half the hits.
+- **What the playtest weighs is unchanged and sharper**: v1.29's squad, still standing in its alarm, hits the second ambush seven times as often and loses 2.7 men where the hand-back loses 3.9, and it gains 204 m where the hand-back gains 481 m. The hand-back walks like Arma and is caught like Arma.
+- **A trap in the old benchmark**: a scene that ran after another ambush on the same ground in one mission made 14 of 24 plain squads turn round, with or without the stop. In fresh missions 0 of 32 did. The record's plain-Arma ambush row mixed the two.
+
 ## Rate of fire, not accuracy, is what a suppressed bCombat rifleman loses
 
 The covering-fire contributor's recount of the fire-effect study's one case with hits counted, about 22:50. Barrier lanes at 50 to 200 m, 20 to 40 s under fire, 18 cells of four lanes, each against the no-fire control at its range. Brackets are 95% bootstrap intervals. Its statement, not recounted.
