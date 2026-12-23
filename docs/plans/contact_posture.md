@@ -209,7 +209,9 @@ One batch of ten pairs of 24 against 24 at each frame rate, both settings on [`t
 | Cover holds | +3.6 ±5.1 | +12.5 ±5.2 |
 | Attackers' blind time behind cover, share | −0.003 ±0.018 | −0.026 ±0.019 |
 
-Everything lies within the control's spread. The runner has no count of rounds fired. The nearest measure, the time from sight to fire, moved by −0.2 ±1.1 s. **This shows that nothing breaks, and no gain either:** ten pairs a rate could not have shown the size of effect found at 200 m.
+Everything lies within the control's spread. The runner has no count of rounds fired. The nearest measure, the time from sight to fire, moved by −0.2 ±1.1 s. The criterion also asks that no soldier is left in a hold or a forced stance. The fight's logs do not list that directly. The tests check it for each prototype, and the counts of holds and blind time above show no build-up.
+
+**This shows that nothing breaks, and no gain either:** ten pairs a rate could not have shown the size of effect found at 200 m.
 
 ### Changes of stance
 
@@ -265,9 +267,9 @@ To see the decisions, turn on **Enable Debug Logging** with **Debug Levels** `7,
 | --- | --- | --- |
 | Panels for questions 1 to 5 | `04672d8`, before the merge of `master` | Above |
 | Full suite with a headless client, both settings off | `04672d8`, before the merge | 90 of 93, no script error, `test_hc_locality` passed. `test_halt_position`, `test_hc_cover_launch` and `test_cover_launch_waypoints` failed; all three fail by turns on `master` too, see below |
-| `hemtt check`, `hemtt build --no-bin`, self-test | `67b7684`, after the merge | Pass |
-| `test_hold_fight` | After the merge | Pass, 7 of 7 runs |
-| `test_contact_look` | After the merge | Pass, 9 of 9 runs |
+| `hemtt check`, `hemtt build --no-bin`, self-test | `9548a66`, after the merge | Pass |
+| `test_hold_fight` | After the merge | Pass, 8 of 8 runs |
+| `test_contact_look` | After the merge | Pass, 10 of 10 runs |
 | `test_opening`, `test_initiative_guards`, `test_settings_init`, `test_t9_suppression`, `test_phase2_cover_stance`, `test_framework_guards` | After the merge | Pass |
 | Full suite after the merge | | **Not run.** It belongs with the merge |
 
