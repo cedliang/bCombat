@@ -67,6 +67,8 @@ Runs: 80 m YELLOW at 60 frames a second, 64 missions, for value 1 and again for 
 
 **Added after the planned runs of value 1 and before the next one.** Both 80 m runs together meet 1 to 3. In the 48 RED missions alone, though, deaths in the whole fight lie above the reference, +0.31 (+0.02 to +0.59), while in the 64 YELLOW ones they lie below it, -0.34 (-0.61 to -0.07). So the RED run is repeated with 48 fresh missions, 100 to 147, at the same settings. If the whole-fight deaths of the repeat again lie wholly above 0, the switch is recommended off. If they do not, both RED runs are reported together and the doubt is stated.
 
+**Added after the 200 m run and before the next one.** The deaths meet criterion 7 there, +0.28 (-0.31 to +0.84). The kills do not look equal, 0.84 against 1.45 a squad, -0.60 (-0.93 to -0.24), with only 25 squads on the new path and 21 holds among them. So 200 m gets 64 fresh missions, 100 to 163. If the kills after the leader's fall again lie wholly below 0, the switch is recommended off. The reader now also splits deaths and kills at the first leader's fall. Before it the arms are the same, so a difference there is chance.
+
 ## Evidence
 
 To follow.
