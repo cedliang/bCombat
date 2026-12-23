@@ -10,8 +10,9 @@
 //       doStop of the leader, for a member already level with his place, or once the waypoint is done.
 //   C1: the comparison on a walking leader under fire (situation, held options, choose; no commands): with a wall 12 m
 //       to his side and one about 13 m ahead, the side wall wins with the setting off and the wall ahead with it on.
-//   E1: the existing cover task carries him to the wall ahead, holds him and hands him back to the waypoint, which was
-//       moved meanwhile: he plans the new point and no STOP is left behind.
+//   E1: the existing cover task carries him to the wall ahead (arrival read from the owner log: with no shot fired at
+//       him the hold may end at once) and hands him back to his waypoint, moved after he got there: he plans the new
+//       point, holds no movement claim and no STOP is left behind.
 // Ground: x 4700-4900, y 300-460 (one free 250 m cell, December 2026).
 private _savedDetail = bcombat_degradation_distance;
 private _savedRadius = bcombat_cover_radius;
@@ -157,11 +158,19 @@ _mate setPosATL _keep;
 _lead setVariable ["bcombat_move_to_cover_checktime", -100];
 _lead setVariable ["bcombat_evasive_cover", nil];
 _lead setVariable ["bcombat_suppression_level", 15];
+private _t0 = time;
 private _r = [_lead, _e, true, false, [], "", 10] call bcombat_fnc_evasive_cover;
 private _target = [_lead] call bcombat_fnc_cover_target;
 [_r == "move" && { [_target] call _isAhead }, format ["E1: the cover move should head for the wall ahead (%1, %2)", _r, _target]] call BCT_assertTrue;
-private _arrived = [{ ([_lead, "move"] call bcombat_fnc_owner_holds) && { currentCommand _lead == "STOP" } }, 20] call BCT_waitUntil;
-[_arrived && { _lead distance2D _target < 2.5 }, format ["E1: he should hold at the wall ahead (%1 m away, %2)", _lead distance2D _target, currentCommand _lead]] call BCT_assertTrue;
+// With no shot fired at him the hold can end on the frame it starts, so read the arrival from the owner log.
+private _landed = { ((_lead getVariable ["bcombat_owner_log", []]) findIf {
+	(_x select 0) >= _t0 && { (_x select 1) == "cover" } && { (_x select 2) in ["arrived", "holding", "abandoned"] } }) >= 0 };
+private _arrived = [_landed, 20, 0.05] call BCT_waitUntil;
+private _landing = _lead distance2D _target;
+private _log = _lead getVariable ["bcombat_owner_log", []];
+diag_log format ["[BCOMBAT_TEST] INFO cover ahead E1 landing %1 m, owner log %2", _landing, _log];
+[_arrived && { _landing < 2.5 } && { (_log findIf { (_x select 0) >= _t0 && { (_x select 2) == "abandoned" } }) < 0 },
+	format ["E1: he should reach the wall ahead (%1 m away, %2, log %3)", _landing, currentCommand _lead, _log]] call BCT_assertTrue;
 private _moved = _base vectorAdd [60, 150, 0];
 [_grp, currentWaypoint _grp] setWaypointPosition [_moved, 0];
 private _back = [{
