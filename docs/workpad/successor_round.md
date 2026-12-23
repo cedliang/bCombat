@@ -359,3 +359,52 @@ The 25 m control arm is built: `claude/hold_limit_25` at `c2518ba`, one value ch
 
 **Why the 80 m limit exists.** The maintainer asked for it in v1.27.1, because men reached shelter and gave it up at once when they were already too far from the leader. On v1.25 the 25 m limit ended 16% to 20% of all follower holds, most of them on arrival. Going back would bring that back, so the control arm is an instrument and not a proposal.
 
+**Final hand-back at `81bfa9a`, 20:05 on 23 December. Merge recommended to the maintainer at this tip.** Since `dc10455` the branch gained the 25 m panel's reading, a same-build floor for every measure in its report, a reader for that (`paired_floor.py`) and a "Reading a panel" section in `tools/AGENTS.md` that asks for a same-build control first. The coordinator's review:
+
+- **The whole branch against master `736799c`:** 42 files, 9,201 lines added, none under `addons/`, `git diff --check` clean, no conflict. No home path, network name or address in the added lines. The host's short name appears, as it already does in twelve files on master.
+- **Trial merge `f020ce0` in `tmp/ov/merge_tf`:** `hemtt check`, the build and the self-test pass. `test_teamfight_tools.py` 9 (one skipped for want of Node) and `test_analyze_benchmarks.py` 55 pass. **The full suite with a Headless Client passed 91 of 91, with zero script errors and `test_hc_locality` passed** (`tmp/ov/merge_tf_suite.log`). The two tests that failed on the successor's earlier run passed here, as their repeats predicted.
+- **`claude/harness_speed` follows it.** Its merge request is to be written against a master that has this tip.
+
+**The successor withdrew three of its own statements against the floor:** the recovery routine as "about half" of the late gap at 60 frames a second (−0.064 at 1.6 standard errors; at 30 it stands, 0.438 to 0.308 in 10 of 10 pairs), the 53% and 28% split of who is shooting while he stands, and plain Arma's leaders stalling 1.6 times as much at 60. What clears the floor at both caps on both v1.25 panels: sustained stops in both windows, longer holds, held seconds without fire, and followers' destinations being near.
+
+### The hold limit back at 25 m: keep 80 m
+
+Master against master with only the limit changed (`claude/hold_limit_25` at `c2518ba`, one line under `addons/`, local, never to be merged), ten pairs per cap: `ab1-ae013d18e4f8` at 30 and `ab1-161b3ff97716` at 60, in the successor's `tmp/runner_new`. The successor's reading, and the coordinator's recount from the observer's ownership events (`tmp/ov/coord_check/hold_events.py`, all attackers) beside it:
+
+| Master to the 25 m limit | Cap 30 | Cap 60 |
+| --- | --- | --- |
+| Mean hold, successor (followers) | 15.1 to 10.7 s | 17.3 to 10.8 s |
+| Mean hold, coordinator (all attackers) | 14.2 to 10.6 s | 16.3 to 10.6 s |
+| Holds the limit ended, successor | 0 to 46% | 0 to 48% |
+| Holds released as "anchor too far", coordinator | 0 to 38%, lasting 3.8 s | 0 to 40%, lasting 4.5 s |
+| Holds over within a second, successor and coordinator | 0 to 30%, 1 to 25% | 2 to 30%, 3 to 25% |
+| Mean of the other holds, successor | 15.1 to 16.7 s | 17.3 to 16.6 s |
+| Share of living attackers standing still after 20 s, coordinator | −0.013, 4 of 10 pairs higher | −0.002, 6 of 10 |
+
+- **The limit sets the mean and changes nothing else.** It ends nearly half the holds, most of them on arrival, and the rest last as long as before. Standing is inside the floor, and so are losses and ground.
+- **So `990c240` is not why master stands more.** Ending a hold early gives the man nowhere to go: the successor counts him back in cover within ten seconds in 0.46 and 0.49 of cases, against 0.21 and 0.26. The 80 m limit stays.
+
+### What ends a hold
+
+The coordinator's count of why followers' holds are released, from the same ownership events (`tmp/ov/coord_check/hold_reasons_followers.py`; a follower is an attacker who did not start as squad leader). Each cell is the share of holds and how long they lasted.
+
+| Panel | Arm | Holds, mean | Threat lost | Order resumed | Anchor too far | Max hold reached |
+| --- | --- | --- | --- | --- | --- | --- |
+| Reference, cap 30 | v1.25 | 217, 11.0 s | 36%, 10.7 s | **22%, 7.7 s** | 21%, 3.9 s | 14%, 25.7 s |
+| Reference, cap 30 | master | 255, 16.0 s | 69%, 13.5 s | 5%, 6.3 s | 1% | 15%, 33.6 s |
+| Reference, cap 60 | v1.25 | 203, 8.6 s | 40%, 9.2 s | **29%, 6.9 s** | 18%, 3.0 s | 9%, 22.1 s |
+| Reference, cap 60 | master | 234, 15.4 s | 68%, 12.4 s | 3%, 6.2 s | 0 | 18%, 31.2 s |
+| Same build, cap 30 | master twice | 217 and 240, 14.1 and 15.1 s | 72% and 65% | 4% and 4% | 0 | 11% and 14% |
+| Same build, cap 60 | master twice | 222 and 281, 15.0 and 15.4 s | 69% and 64% | 5% and 5% | 0 | 13% and 16% |
+| Old routine restored, cap 30 | master to restored | 14.9 to 12.1 s | 71% to 68% | **4% to 14%** | 0 | 13% to 8% |
+| Old routine restored, cap 60 | master to restored | 15.1 to 15.0 s | 64% to 55% | **6% to 15%** | 0 | 14% to 21% |
+| 25 m limit, cap 30 | master to limit | 15.2 to 10.7 s | 67% to 28% | 4% to 5% | 0 to 47%, 3.8 s | 16% to 12% |
+| 25 m limit, cap 60 | master to limit | 17.4 to 10.6 s | 62% to 26% | 4% to 7% | 0 to 49%, 4.5 s | 21% to 10% |
+
+- **"Order resumed" is the difference the limit does not explain.** `bcombat_fnc_cover_exit_reason` gives that answer to a soldier who has been left alone by fire for the quiet window, has no formation leader to return to and has an ordered move to resume. It ignores whether he still perceives a threat. The rule is the same in v1.25 and master.
+- **On master almost only leaders qualify.** A follower in formation leaves his hold when he perceives no fresh threat (two thirds of holds, after 12 to 14 s), at the time cap (after 31 to 34 s), or when his leader has gained 5 m, which is rare.
+- **On v1.25 a quarter of the followers' holds end that way, after about 7 s.** Those are the followers the recovery routine's re-issued move had taken out of the formation. With the routine restored on master the share triples at both caps, and at cap 30 the mean hold falls by 2.8 s.
+- **So the shorter holds on v1.25 are a symptom of followers leading themselves, and the 25 m panel shows that a shorter hold alone moves nobody.** What moved v1.25's attack was where the released man went: toward the squad's waypoint on a plan of his own, for 0.56 of his time after 90 s against 0.23 and 0.18 on master.
+- **This sharpens the question for the maintainer.** Under master's rule a follower who is no longer being shot at stays in cover while he remembers the enemy and his leader has not advanced. That is the stillness the maintainer described: static after taking cover, without incoming fire. The rule is deliberate, because his formation slot is the open ground he left. A change would have to give him somewhere better to go than his slot, and two attempts at that (`claude/advance_under_contact`, `claude/cover_ahead`) found little cover ahead to choose.
+- **Still open:** "threat lost" comes 3 s sooner on v1.25 and its time cap about 9 s sooner. Not looked at.
+- **Hold counts do not lean to an arm.** Over 34 same-build pairs the number of holds is higher on the second arm in 16, and by launch order in 16 (`tmp/ov/coord_check/hold_lean.py`). The successor's worry about a lean rested on the mean, which a few pairs pull.
