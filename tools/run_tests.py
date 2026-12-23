@@ -64,6 +64,7 @@ HARNESS_DIR = REPO_ROOT / "tools" / "test_harness"
 MISSION_SRC_DIR = HARNESS_DIR / "bcombat_test.VR"
 INIT_SERVER_PATH = MISSION_SRC_DIR / "initServer.sqf"
 SERVER_CFG_PATH = HARNESS_DIR / "server.cfg"
+SHARD_PLAN_PATH = HARNESS_DIR / "shard_plan.json"
 CBA_PRESET_PATH = HARNESS_DIR / "cba_preset.html"
 HEMTT_BUILD_DIR = REPO_ROOT / ".hemttout" / "build"
 TEST_OUT_DIR = REPO_ROOT / ".hemttout" / "test"
@@ -84,7 +85,7 @@ def shard_timeout(explicit: int | None, est_seconds: float, floor: int, margin: 
     return max(floor, int(margin + 2.0 * max(0.0, est_seconds)))
 
 
-SUBCOMMANDS = {"pool", "run", "ab", "seed", "self-test"}
+SUBCOMMANDS = {"pool", "run", "ab", "seed", "self-test", "shard-plan"}
 
 # Tests that interact with Headless Client `HC1` when `--hc` is enabled.
 # Kept together on the HC-enabled shard during parallel execution so other shards
@@ -97,6 +98,8 @@ HC_TESTS: tuple[str, ...] = (
     "test_hc_cover_convention",
     "test_hc_attack_codex",
     "test_hc_steady_travel",
+    "test_hc_skill_baseline",
+    "test_hc_framework_guards",
     "test_mp_hearing",
 )
 
@@ -110,7 +113,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_halt_position": 9.0,
     "test_opening": 9.0,
     "test_contact_look": 40.0,
-    "test_hold_fight": 25.0,
+    "test_hold_fight": 60.0,
     "test_edge_response": 14.0,
     "test_lean": 12.0,
     "test_halt_cover_leader": 15.0,
@@ -161,6 +164,8 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_hc_cover_convention": 43.0,
     "test_hc_attack_codex": 30.0,
     "test_hc_steady_travel": 14.0,
+    "test_hc_skill_baseline": 42.0,
+    "test_hc_framework_guards": 45.0,
     "test_smoke_evidence": 7.0,
     "test_smoke_scores": 1.0,
     "test_smoke_decision": 6.0,
@@ -168,6 +173,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_throwables": 14.0,
     "test_c3_direct_hop": 40.0,
     "test_c3_hop_guards": 30.0,
+    "test_framework_guards": 45.0,
     "test_c3_hop_extensions": 60.0,
     "test_hop_motion": 14.0,
     "test_attack_cover": 55.0,
@@ -180,6 +186,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_cover_path": 3.0,
     "test_steady_travel": 45.0,
     "test_suppression_fsm": 11.0,
+    "test_skill_baseline": 27.0,
     "test_alertness": 8.0,
     "test_mp_hearing": 7.5,
     "test_evasive_cover": 7.0,
@@ -292,6 +299,8 @@ class ShardResult:
     started_utc: str | None = None
     finished_utc: str | None = None
     launch_index: int | None = None
+    # CPU seconds the container had used when the mission started (cgroup v2), the cost of booting it.
+    boot_cpu_seconds: float | None = None
 
 
 def _utc_now() -> str:
@@ -495,10 +504,107 @@ def partition_tests(
     return shards
 
 
-def render_test_manifest(test_names: Sequence[str]) -> bytes:
-    """Render SQF manifest array consumed by initServer.sqf."""
+# A fixed shard plan (--fixed-shards): which tests share a mission, in which order, written down in
+# SHARD_PLAN_PATH and the same on every host and every run. -j then decides only how many shards run at once.
+# The plan is generated from the weights recorded in the file, never from the checkout's timing cache.
+PLAN_SHARDS = 12
+PLAN_HC_SHARDS = 3
+# Run at the end of their shard. test_hc_long_strides switches a setting on the client, and in the first seconds of a
+# mission the client can lose that change again.
+HC_LAST = ("test_hc_long_strides", "test_hc_locality", "test_mp_hearing")
+
+
+def generate_shard_plan(tests: Sequence[str], weights: dict[str, float], *, shards: int = PLAN_SHARDS,
+                        hc_shards: int = PLAN_HC_SHARDS) -> dict:
+    """Deterministic plan: the HC tests spread over `hc_shards` server and client pairs, every other test placed
+    by LPT over all shards. Ties break by position, so equal inputs give an identical plan on any host."""
+    tests = list(tests)
+    if not 1 <= hc_shards < shards:
+        raise RuntimeError("A fixed plan needs at least one shard with a client and one without.")
+
+    def weight(name: str) -> float:
+        return float(weights.get(name, DEFAULT_TEST_WEIGHTS.get(name, DEFAULT_UNKNOWN_TEST_WEIGHT)))
+
+    hc = [t for t in HC_TESTS if t in tests]
+    buckets = [{"hc": i < hc_shards, "tests": [], "estimate": 0.0} for i in range(shards)]
+    for name in sorted(hc, key=lambda t: (-weight(t), HC_TESTS.index(t))):
+        target = buckets[min(range(hc_shards), key=lambda i: (buckets[i]["estimate"], i))]
+        target["tests"].append(name)
+        target["estimate"] += weight(name)
+    for bucket in buckets[:hc_shards]:
+        bucket["estimate"] += HC_BOOT_OVERHEAD_WEIGHT
+    for name in sorted((t for t in tests if t not in hc), key=lambda t: (-weight(t), tests.index(t))):
+        target = buckets[min(range(shards), key=lambda i: (buckets[i]["estimate"], i))]
+        target["tests"].append(name)
+        target["estimate"] += weight(name)
+    plan = []
+    for bucket in buckets:
+        if not bucket["tests"]:
+            continue
+        # The order of the single HC shard of partition_tests: HC tests first, then ordinary tests in
+        # registration order, then HC_LAST, which gives the client the longest to connect and settle.
+        ordered = [t for t in HC_TESTS if t in bucket["tests"] and t not in HC_LAST]
+        ordered += sorted((t for t in bucket["tests"] if t not in hc), key=tests.index)
+        ordered += [t for t in HC_LAST if t in bucket["tests"]]
+        plan.append({"hc": bucket["hc"], "estimate": round(bucket["estimate"], 1), "tests": ordered})
+    plan.sort(key=lambda shard: (-shard["estimate"], shard["tests"][0]))
+    return {"version": 1, "shards": plan, "weights": {t: round(weight(t), 1) for t in tests}}
+
+
+def load_shard_plan(path: Path = SHARD_PLAN_PATH) -> dict:
+    try:
+        plan = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise RuntimeError(f"Cannot read the shard plan {path}: {exc}") from exc
+    if plan.get("version") != 1 or not isinstance(plan.get("shards"), list):
+        raise RuntimeError(f"Unsupported shard plan {path}")
+    return plan
+
+
+def check_shard_plan(plan: dict, registered: Sequence[str]) -> list[str]:
+    """Problems that make a plan unusable: a registered test missing or repeated, an unknown test, an HC test
+    on a shard without a client, or no shard for the locality check."""
+    problems = []
+    listed = [t for shard in plan["shards"] for t in shard["tests"]]
+    counts = Counter(listed)
+    problems += [f"{t} is listed {n} times" for t, n in counts.items() if n > 1]
+    problems += [f"{t} is registered but not in the plan" for t in registered if t not in counts]
+    problems += [f"{t} is in the plan but not registered" for t in counts if t not in registered]
+    for index, shard in enumerate(plan["shards"], 1):
+        problems += [f"{t} needs a client but shard {index} has none" for t in shard["tests"]
+                     if t in HC_TESTS and not shard["hc"]]
+    if "test_hc_locality" in registered and not any(
+            shard["hc"] and "test_hc_locality" in shard["tests"] for shard in plan["shards"]):
+        problems.append("no shard with a client runs test_hc_locality")
+    return problems
+
+
+def fixed_shards(plan: dict, selected: Sequence[str], *, enable_hc: bool) -> list[ShardSpec]:
+    """The plan's shards restricted to the selected tests, in plan order. A -k filter drops tests and empty
+    shards but never moves a test to another shard."""
+    problems = check_shard_plan(plan, parse_registered_tests(INIT_SERVER_PATH))
+    if problems:
+        raise RuntimeError("Shard plan out of date (python3 tools/run_tests.py shard-plan --write): "
+                           + "; ".join(problems[:5]))
+    chosen = set(selected)
+    weights = plan.get("weights", {})
+    specs = []
+    for shard in plan["shards"]:
+        tests = [t for t in shard["tests"] if t in chosen]
+        if tests:
+            use_hc = bool(shard["hc"] and enable_hc)
+            est = sum(float(weights.get(t, DEFAULT_UNKNOWN_TEST_WEIGHT)) for t in tests)
+            specs.append(ShardSpec(index=len(specs) + 1, tests=tests, use_hc=use_hc,
+                                   est_weight=est + (HC_BOOT_OVERHEAD_WEIGHT if use_hc else 0.0)))
+    return specs
+
+
+def render_test_manifest(test_names: Sequence[str], *, step_trace: bool = False) -> bytes:
+    """Render SQF manifest array consumed by initServer.sqf. With `step_trace` it first installs the injected
+    step observer (STEP_TRACE_SQF), which initServer reads before any test runs."""
     escaped = ", ".join(f'"{name}"' for name in test_names)
-    return f"[{escaped}]\n".encode("utf-8")
+    install = 'call compile preprocessFileLineNumbers "frame_trace.sqf";\n' if step_trace else ""
+    return f"{install}[{escaped}]\n".encode("utf-8")
 
 
 def pack_pbo(
@@ -659,6 +765,22 @@ def summarize_repeats(
         passed = sum(1 for rep in reports.values() if name in rep.passed)
         summary[name] = (passed, len(reports))
     return summary
+
+
+RE_HC_CONNECTED = re.compile(r"Player headlessclient connected\b")
+
+
+def client_problems(shard_results: Sequence[ShardResult]) -> list[str]:
+    """With a client on several shards, each must show it connected and none of its tests may skip."""
+    problems = []
+    for res in sorted(shard_results, key=lambda r: r.spec.index):
+        if not res.spec.use_hc:
+            continue
+        if not any(RE_HC_CONNECTED.search(line) for line in res.captured_lines):
+            problems.append(f"[S{res.spec.index}] no Headless Client connected to this shard")
+        problems += [f"[S{res.spec.index}] {item}: skipped on a shard with a client" for item in res.report.skipped
+                     if _extract_test_name(item) in HC_TESTS]
+    return problems
 
 
 def merge_reports(
@@ -1030,7 +1152,7 @@ if [ "${HEADLESS_CLIENTS:-0}" -gt 0 ]; then
     trap cleanup TERM INT EXIT
 
     ./arma3server_x64 \
-        -limitFPS=1000 \
+        "-limitFPS=${LIMIT_FPS:-1000}" \
         -world=empty \
         -autoInit \
         -port=2302 \
@@ -1042,19 +1164,21 @@ if [ "${HEADLESS_CLIENTS:-0}" -gt 0 ]; then
 
     sleep 4
 
+    # The client gets a frame limit only when the run sets one (--limit-fps); otherwise the engine default.
     ./arma3server_x64 \
         -client \
         -connect=127.0.0.1 \
         -port=2302 \
         -name=hc1 \
         -profiles=/tmp/arma3_profiles \
+        ${LIMIT_FPS:+"-limitFPS=${LIMIT_FPS}"} \
         "-mod=${MODS}" &
     HC_PID=$!
 
     wait "$SERVER_PID"
 else
     exec ./arma3server_x64 \
-        -limitFPS=1000 \
+        "-limitFPS=${LIMIT_FPS:-1000}" \
         -world=empty \
         -autoInit \
         -port=2302 \
@@ -1064,6 +1188,156 @@ else
         "-mod=${MODS}"
 fi
 """
+
+
+# Frame settings of a run. None leaves the engine or harness default: no `idleFPSLimit` (the engine's 30 for a
+# server without a client), `-limitFPS=1000` on the server and no limit argument on the Headless Client.
+IDLE_FPS_RANGE = (5, 60)
+LIMIT_FPS_RANGE = (5, 1000)
+FRAME_DEFAULTS = {"idle_fps": None, "limit_fps": None, "step_trace": False}
+
+# Injected into the mission PBO by --step-trace only, never into the mission source. An EachFrame handler counts
+# every server frame's wall step in whole milliseconds, rounded down, 200 meaning 200 ms or more. The counts start
+# afresh when a new test begins and are reported when the runner's PERF line samples the mission: the report
+# immediately before a test's PERF line covers that test.
+STEP_TRACE_FILE = "frame_trace.sqf"
+STEP_TRACE_SQF = r"""// Generated by tools/run_tests.py --step-trace.
+BCT_stepHist = [];
+BCT_stepHist resize 201;
+BCT_stepHist = BCT_stepHist apply { 0 };
+BCT_stepMax = 0;
+BCT_stepTest = "";
+BCT_stepReset = { BCT_stepHist = BCT_stepHist apply { 0 }; BCT_stepMax = 0; };
+BCT_stepReport = {
+	private _n = 0;
+	{ _n = _n + _x; } forEach BCT_stepHist;
+	if (_n == 0) exitWith {};
+	private _quantile = {
+		private _target = _n * _this;
+		private _seen = 0;
+		private _at = 200;
+		{ _seen = _seen + _x; if (_seen >= _target) exitWith { _at = _forEachIndex; }; } forEach BCT_stepHist;
+		_at
+	};
+	private _over = {
+		private _from = _this;
+		private _count = 0;
+		{ if (_forEachIndex >= _from) then { _count = _count + _x; }; } forEach BCT_stepHist;
+		_count
+	};
+	diag_log text format ["[BCOMBAT_TEST] STEPS %1 n=%2 p50=%3 p95=%4 p99=%5 max=%6 ge50=%7 ge100=%8",
+		BCT_stepTest, _n, 0.5 call _quantile, 0.95 call _quantile, 0.99 call _quantile, BCT_stepMax toFixed 1,
+		50 call _over, 100 call _over];
+};
+addMissionEventHandler ["EachFrame", {
+	private _test = missionNamespace getVariable ["BCT_currentTest", ""];
+	if (_test != BCT_stepTest) then { BCT_stepTest = _test; call BCT_stepReset; };
+	private _ms = diag_deltaTime * 1000;
+	private _bin = (floor _ms) min 200;
+	BCT_stepHist set [_bin, (BCT_stepHist select _bin) + 1];
+	BCT_stepMax = BCT_stepMax max _ms;
+	if (isNil "BCT_stepCensus" && { !isNil "BCT_perfCensus" }) then {
+		BCT_stepCensus = BCT_perfCensus;
+		BCT_perfCensus = { call BCT_stepReport; call BCT_stepReset; call BCT_stepCensus };
+	};
+}];
+"""
+RE_STEPS = re.compile(r"\[BCOMBAT_TEST\]\s+STEPS\s+(\S+)\s+(.*?)\"?\s*$")
+STEP_FIELDS = ("n", "p50", "p95", "p99", "max", "ge50", "ge100")
+
+
+def frame_settings(args) -> dict:
+    """The frame settings a run requested, validated. Missing attributes mean the defaults."""
+    settings = {key: getattr(args, key, default) for key, default in FRAME_DEFAULTS.items()}
+    settings["step_trace"] = bool(settings["step_trace"])
+    for key, (low, high) in (("idle_fps", IDLE_FPS_RANGE), ("limit_fps", LIMIT_FPS_RANGE)):
+        value = settings[key]
+        if value is not None and not (type(value) is int and low <= value <= high):
+            raise RuntimeError(f"--{key.replace('_', '-')} must be a whole number from {low} to {high}, got {value!r}")
+    return settings
+
+
+def describe_frame(settings: dict) -> str:
+    idle = settings.get("idle_fps")
+    limit = settings.get("limit_fps")
+    return (f"idle cap {idle if idle is not None else 'stock (engine 30)'}, "
+            f"-limitFPS {limit if limit is not None else '1000 on the server, none on the client'}"
+            f"{', step trace' if settings.get('step_trace') else ''}")
+
+
+def frame_server_config(source: Path, idle_fps: int | None, out_dir: Path) -> Path:
+    """The server config to mount: the harness file itself, or a copy that adds `idleFPSLimit`."""
+    if idle_fps is None:
+        return source
+    text = source.read_text(encoding="utf-8")
+    if re.search(r"^\s*idleFPSLimit\b", text, re.M | re.I):
+        raise RuntimeError(f"{source} already sets idleFPSLimit; remove it or drop --idle-fps")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    target = out_dir / "server.cfg"
+    target.write_text(text.rstrip("\n") + f"\n\n// Added by run_tests.py --idle-fps.\nidleFPSLimit = {idle_fps};\n",
+                      encoding="utf-8")
+    return target
+
+
+def frame_overrides(settings: dict, manifest_tests: Sequence[str]) -> dict[str, bytes]:
+    """PBO overrides for one shard: its test manifest and, with --step-trace, the step observer."""
+    overrides = {"test_manifest.sqf": render_test_manifest(manifest_tests, step_trace=settings["step_trace"])}
+    if settings["step_trace"]:
+        overrides[STEP_TRACE_FILE] = STEP_TRACE_SQF.encode("utf-8")
+    return overrides
+
+
+def launch_env(hc_count: str, limit_fps: int | None) -> list[str]:
+    """`docker run` environment for CONTAINER_LAUNCH_SCRIPT. Without a limit it is what it always was."""
+    env = ["-e", f"HEADLESS_CLIENTS={hc_count}"]
+    if limit_fps is not None:
+        env += ["-e", f"LIMIT_FPS={int(limit_fps)}"]
+    return env
+
+
+def parse_steps_line(line: str) -> tuple[str, dict] | None:
+    match = RE_STEPS.search(line.rstrip("\r\n"))
+    if not match:
+        return None
+    fields = {}
+    for pair in match.group(2).split():
+        key, _, value = pair.partition("=")
+        if key in STEP_FIELDS:
+            try:
+                fields[key] = float(value) if key == "max" else int(value)
+            except ValueError:
+                pass
+    return match.group(1), fields
+
+
+def frame_observed(records: Sequence[dict], *, min_real: float = 5.0) -> dict:
+    """Achieved server frame rate and step tail over finished tests or benchmarks. A test shorter than
+    `min_real` seconds says little about the rate and is left out of the rate, not of the step counts."""
+    fps = sorted(r["perf"]["fps"] for r in records
+                 if r.get("perf", {}).get("fps", 0) > 0 and r["perf"].get("real", 0) >= min_real)
+    steps = [r["steps"] for r in records if r.get("steps", {}).get("n")]
+    out: dict = {"tests": len(records)}
+    if fps:
+        out["fps"] = {"min": fps[0], "median": round(median(fps), 1), "max": fps[-1], "n": len(fps)}
+    if steps:
+        out["steps"] = {"frames": sum(s["n"] for s in steps), "p95_median": median(s.get("p95", 0) for s in steps),
+                        "p95_max": max(s.get("p95", 0) for s in steps), "p99_max": max(s.get("p99", 0) for s in steps),
+                        "max": max(s.get("max", 0) for s in steps), "ge50": sum(s.get("ge50", 0) for s in steps),
+                        "ge100": sum(s.get("ge100", 0) for s in steps), "n": len(steps)}
+    return out
+
+
+def describe_observed(observed: dict) -> str:
+    parts = []
+    if "fps" in observed:
+        f = observed["fps"]
+        parts.append(f"server {f['median']:.1f} fps median over {f['n']} (range {f['min']:.1f} to {f['max']:.1f})")
+    if "steps" in observed:
+        s = observed["steps"]
+        parts.append(f"step p95 {s['p95_median']:g} ms median (worst {s['p95_max']:g}), p99 worst {s['p99_max']:g} ms, "
+                     f"longest {s['max']:.0f} ms, {s['ge50']} of {s['frames']} frames at 50 ms or more, "
+                     f"{s['ge100']} at 100 ms or more")
+    return "; ".join(parts) or "no frame measurements"
 
 
 def _run_single_shard(
@@ -1084,6 +1358,7 @@ def _run_single_shard(
     label: str | None = None,
     world: str = "VR",
     launch_index: int | None = None,
+    limit_fps: int | None = None,
 ) -> ShardResult:
     """Execute one test shard in an isolated Docker container and parse its RPT output."""
     if label:
@@ -1112,8 +1387,7 @@ def _run_single_shard(
         "/bin/bash",
         "-w",
         "/arma3/server",
-        "-e",
-        f"HEADLESS_CLIENTS={hc_count}",
+        *launch_env(hc_count, limit_fps),
         "-v",
         f"{volume}:/arma3/server",
         "-v",
@@ -1156,6 +1430,7 @@ def _run_single_shard(
     state_by_test: dict[str, list[str]] = {}
     ground_by_test: dict[str, list[str]] = {}
     pose_by_test: dict[str, tuple[int, float]] = {}
+    steps_by_test: dict[str, dict] = {}
 
     proc = subprocess.Popen(
         docker_cmd,
@@ -1179,6 +1454,7 @@ def _run_single_shard(
     reader_thread.start()
 
     boot_seconds = None
+    boot_cpu = None
     suite_done_at: float | None = None
     timed_out = False
     deadline = start_time + timeout
@@ -1223,6 +1499,8 @@ def _run_single_shard(
                 on_ready()
                 last_marker_time = now_line
                 test_snap = watch.snapshot()
+                if test_snap and "usage_usec" in test_snap:
+                    boot_cpu = test_snap["usage_usec"] / 1e6
             else:
                 perf = conditions.parse_perf_line(stripped)
                 if perf:
@@ -1236,6 +1514,10 @@ def _run_single_shard(
                 pose = conditions.parse_pose_line(stripped)
                 if pose:
                     pose_by_test[pose[0]] = pose[1:]
+                steps = parse_steps_line(stripped)
+                if steps:
+                    # The last report before a test's verdict covers that test (STEP_TRACE_SQF).
+                    steps_by_test[steps[0]] = steps[1]
                 m_detail = RE_DETAIL.search(stripped)
                 if m_detail:
                     sep = "; " if m_detail.group(3) == "1" and details else ""
@@ -1259,6 +1541,8 @@ def _run_single_shard(
                         record["ground"] = ground_by_test.pop(tname)
                     if tname in pose_by_test:
                         record["drag_pose"], record["drag_pose_first"] = pose_by_test.pop(tname)
+                    if tname in steps_by_test:
+                        record["steps"] = steps_by_test.pop(tname)
                     if errors_in_test:
                         record["script_errors"] = errors_in_test
                     errors_in_test = 0
@@ -1272,7 +1556,8 @@ def _run_single_shard(
             if (
                 verbose
                 or ("[BCOMBAT_TEST]" in stripped and not conditions.RE_PERF.search(stripped)
-                    and not conditions.RE_STATE.search(stripped) and not conditions.RE_GROUND.search(stripped))
+                    and not conditions.RE_STATE.search(stripped) and not conditions.RE_GROUND.search(stripped)
+                    and not RE_STEPS.search(stripped))
                 or stripped.startswith("[run]")
                 or _is_script_error(stripped)
             ):
@@ -1308,6 +1593,7 @@ def _run_single_shard(
         started_utc=started_utc,
         finished_utc=finished_utc,
         launch_index=launch_index,
+        boot_cpu_seconds=round(boot_cpu, 2) if boot_cpu is not None else None,
     )
 
 
@@ -1338,10 +1624,13 @@ def dispatch(
     server_cfg=SERVER_CFG_PATH,
     world: str = "VR",
     pair_order: Sequence[tuple[int, tuple[int, int]]] | None = None,
+    max_live: int | None = None,
 ):
     """Run (spec, pbo, label, mod_dir) tasks. Return in original order for reporting."""
     host = Capacity(*resources())
     limit = min(len(tasks), host.live)
+    if max_live:
+        limit = min(limit, max_live)
     if paired:
         limit = min(limit, resolve_jobs(args.jobs, bench=True))
     width = 2 if paired and min(limit, host.automatic) >= 2 else 1
@@ -1358,7 +1647,8 @@ def dispatch(
     launch_lock = threading.Lock()
     launch_counter = [0]
     shared = dict(run_id=run_id, image=args.image, volume=args.volume, verbose=args.verbose, server_cfg=server_cfg,
-                  multi_shard=len(tasks) > 1, print_lock=threading.Lock(), cancel_event=cancel, world=world)
+                  multi_shard=len(tasks) > 1, print_lock=threading.Lock(), cancel_event=cancel, world=world,
+                  limit_fps=getattr(args, "limit_fps", None))
     print(f"[run_tests] Up to {limit} live workers, {host.cpus} boot slots, shared RAM budget")
     results = {}
     pending = set()
@@ -1417,7 +1707,9 @@ def record_history(args, run_id: str, results: Sequence[ShardResult], *, repeats
                   "jobs": str(args.jobs), "shards": count, "shard": (res.spec.index - 1) % count + 1,
                   "shard_hc": res.spec.use_hc, "shard_tests": len(res.spec.tests),
                   "repeat": repeats[i] if repeats else 1, "boot_seconds": res.boot_seconds,
-                  "shard_timed_out": res.report.timed_out, **env}
+                  "boot_cpu_s": res.boot_cpu_seconds, "started_utc": res.started_utc,
+                  "shard_timed_out": res.report.timed_out, "plan": getattr(args, "plan_id", "lpt"),
+                  **frame_settings(args), **env}
         for test in res.tests:
             rec = {k: v for k, v in test.items() if k not in ("start_mono", "end_mono")}
             rec["time"] = round(now_wall - (now_mono - test["start_mono"]), 1)
@@ -1448,9 +1740,16 @@ def _print_summary(
     require_hc: bool = False,
     shard_results: Sequence[ShardResult] | None = None,
     records: Sequence[dict] = (),
+    frame: dict | None = None,
 ) -> None:
     print("\n================ bCombat Test Summary ================")
     print(f"Elapsed:       {elapsed:.1f}s")
+    if frame is not None:
+        print(f"Frame:         {describe_frame(frame)}")
+        for name, with_client in (("no client", False), ("with client", True)):
+            group = [t for res in shard_results or () if res.spec.use_hc == with_client for t in res.tests]
+            if group:
+                print(f"  {name + ':':13}{describe_observed(frame_observed(group))}")
     if shard_results and len(shard_results) > 1:
         print(f"Workers:       {len(shard_results)} parallel shards")
     print(f"Suite Done:    {report.suite_done} (timed_out={report.timed_out})")
@@ -1466,7 +1765,8 @@ def _print_summary(
         print("\nShard breakdown:")
         for res in sorted(shard_results, key=lambda r: r.spec.index):
             r = res.report
-            status = "PASS" if r.is_success(require_hc=(require_hc and res.spec.use_hc)) else (
+            # Only the shard that holds the locality test must pass it; a written plan has other client shards.
+            status = "PASS" if r.is_success(require_hc=(require_hc and "test_hc_locality" in res.spec.tests)) else (
                 "TIMEOUT" if r.timed_out else "FAIL"
             )
             hc_tag = " hc=1" if res.spec.use_hc else ""
@@ -1474,6 +1774,13 @@ def _print_summary(
             fps_min = [t["perf"]["fpsmin"] for t in res.tests if t.get("perf", {}).get("fpsmin", -1) >= 0]
             if fps:
                 hc_tag += f" fps={min(fps):.0f}/{min(fps_min) if fps_min else -1:.0f}"
+            longest = max(((t["perf"]["maxms"], t["test"]) for t in res.tests if t.get("perf", {}).get("maxms", -1) >= 0),
+                          default=None)
+            if longest:
+                hc_tag += f" longest={longest[0]:.0f}ms({longest[1]})"
+            p95 = [t["steps"]["p95"] for t in res.tests if "p95" in t.get("steps", {})]
+            if p95:
+                hc_tag += f" step95={max(p95)}ms"
             print(
                 f"  - S{res.spec.index} [{status}] {res.elapsed:5.1f}s{hc_tag} "
                 f"pass={len(r.passed)} fail={len(r.failed)} skip={len(r.skipped)} err={len(r.script_errors)} "
@@ -1525,13 +1832,15 @@ def _run_repeats(
             f"[run_tests] Flakiness run {run_id}: {len(selected_tests)} test(s) in {base_count} shard(s) "
             f"× {repeat} repeat(s) = {len(plan)} container(s)"
         )
+        frame = frame_settings(args)
+        server_cfg = frame_server_config(SERVER_CFG_PATH, frame["idle_fps"], run_dir)
         base_pbos: dict[int, Path] = {}
         for shard in shards:
             tmp_pbo = run_dir / f"shard_{shard.index}.VR.pbo"
             digest = pack_pbo(
                 MISSION_SRC_DIR,
                 tmp_pbo,
-                overrides={"test_manifest.sqf": render_test_manifest(shard.tests)},
+                overrides=frame_overrides(frame, shard.tests),
             )
             hashed_pbo = run_dir / f"shard_{shard.index}_{digest[:8]}.VR.pbo"
             tmp_pbo.rename(hashed_pbo)
@@ -1540,7 +1849,9 @@ def _run_repeats(
         start_time = time.monotonic()
         tasks = [(spec, base_pbos[(spec.index - 1) % base_count + 1],
                   f"r{rep}s{(spec.index - 1) % base_count + 1}", args.mod_dir) for rep, spec in plan]
-        results = [(rep, result) for (rep, _), result in zip(plan, dispatch(args, run_id, tasks))]
+        results = [(rep, result) for (rep, _), result in zip(plan, dispatch(
+            args, run_id, tasks, server_cfg=server_cfg,
+            max_live=getattr(args, "max_live", None) and args.max_live * repeat))]
 
         elapsed = time.monotonic() - start_time
         results.sort(key=lambda item: item[1].spec.index)
@@ -1562,9 +1873,13 @@ def _run_repeats(
         for rep in range(1, repeat + 1):
             rep_results = [res for r, res in results if r == rep]
             reports[rep] = merge_reports(rep_results, expected_tests=selected_tests)
+            if getattr(args, "fixed_shards", False):
+                reports[rep].failed.extend(client_problems(rep_results))
 
         print("\n================ bCombat Flakiness Summary ================")
         print(f"Elapsed:       {elapsed:.1f}s ({len(plan)} containers)")
+        print(f"Frame:         {describe_frame(frame)}; "
+              f"{describe_observed(frame_observed([t for _, res in results for t in res.tests]))}")
         for rep, rep_report in reports.items():
             ok = rep_report.is_success(require_hc=require_hc)
             print(
@@ -1605,15 +1920,28 @@ def cmd_run(args: argparse.Namespace) -> int:
         all_tests = parse_registered_tests(INIT_SERVER_PATH)
         selected_tests = filter_tests(all_tests, args.filter)
         weights = load_test_weights()
-        shards = partition_tests(selected_tests, jobs, enable_hc=args.hc, weights=weights,
-                                 boot_width=resources()[0], boot_seconds=weights.get("server_boot", 0))
+        if getattr(args, "fixed_shards", False):
+            # Composition from the written plan; -j only bounds how many shards run at once.
+            plan = load_shard_plan()
+            shards = fixed_shards(plan, selected_tests, enable_hc=args.hc)
+            args.plan_id = "fixed-" + hashlib.sha256(SHARD_PLAN_PATH.read_bytes()).hexdigest()[:8]
+            args.max_live = jobs
+            print(f"[run_tests] Shard plan {args.plan_id} ({SHARD_PLAN_PATH.name}): {len(shards)} shard(s), "
+                  f"{sum(sp.use_hc for sp in shards)} with a client, at most {jobs} at a time")
+        else:
+            shards = partition_tests(selected_tests, jobs, enable_hc=args.hc, weights=weights,
+                                     boot_width=resources()[0], boot_seconds=weights.get("server_boot", 0))
         repeat = max(1, int(getattr(args, "repeat", 1) or 1))
+        frame = frame_settings(args)
 
         if args.pool:
             if (not args.filter or args.hc or repeat > 1 or args.no_build
                     or set(selected_tests).intersection((*HC_TESTS, "test_smoke_init"))):
                 raise RuntimeError("--pool requires a focused -k selection without HC or startup tests, "
                                    "--hc, --repeat or --no-build. Omit --pool for fresh servers.")
+            if frame != FRAME_DEFAULTS or getattr(args, "fixed_shards", False):
+                raise RuntimeError("--idle-fps, --limit-fps, --step-trace and --fixed-shards need fresh servers. "
+                                   "Omit --pool.")
         else:
             args.mod_dir = snapshot_build(args.snapshot, args.no_build)
         check_docker_available()
@@ -1633,7 +1961,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     run_dir = TEST_OUT_DIR / "runs" / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
     multi_shard = len(shards) > 1
-    need_manifest = multi_shard or bool(args.filter)
+    need_manifest = multi_shard or bool(args.filter) or frame["step_trace"]
 
     shard_pbos: list[tuple[ShardSpec, Path]] = []
     try:
@@ -1657,21 +1985,22 @@ def cmd_run(args: argparse.Namespace) -> int:
                 f"({len(selected_tests)} test(s), run_id={run_id})..."
             )
             for shard in shards:
-                manifest_bytes = render_test_manifest(shard.tests)
                 tmp_pbo = run_dir / f"shard_{shard.index}.VR.pbo"
                 digest = pack_pbo(
                     MISSION_SRC_DIR,
                     tmp_pbo,
-                    overrides={"test_manifest.sqf": manifest_bytes},
+                    overrides=frame_overrides(frame, shard.tests),
                 )
                 hashed_pbo = run_dir / f"shard_{shard.index}_{digest[:8]}.VR.pbo"
                 tmp_pbo.rename(hashed_pbo)
                 shard_pbos.append((shard, hashed_pbo))
 
         if not args.pool:
+            server_cfg = frame_server_config(SERVER_CFG_PATH, frame["idle_fps"], run_dir)
             start_time = time.monotonic()
             tasks = [(spec, pbo, None, args.mod_dir) for spec, pbo in shard_pbos]
-            shard_results = dispatch(args, run_id, tasks)
+            shard_results = dispatch(args, run_id, tasks, server_cfg=server_cfg,
+                                     max_live=getattr(args, "max_live", None))
 
         elapsed = time.monotonic() - start_time
         ordered_results = sorted(shard_results, key=lambda r: r.spec.index)
@@ -1695,8 +2024,11 @@ def cmd_run(args: argparse.Namespace) -> int:
 
         require_hc = bool(args.hc and "test_hc_locality" in selected_tests)
         report = merge_reports(ordered_results, expected_tests=selected_tests)
+        if getattr(args, "fixed_shards", False):
+            report.failed.extend(client_problems(ordered_results))
         records = record_history(args, run_id, ordered_results) if not args.pool else []
-        _print_summary(report, elapsed, require_hc=require_hc, shard_results=ordered_results, records=records)
+        _print_summary(report, elapsed, require_hc=require_hc, shard_results=ordered_results, records=records,
+                       frame=None if args.pool else frame)
 
         if report.is_success(require_hc=require_hc):
             measured_timings: dict[str, float] = {}
@@ -1934,6 +2266,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
         fresh_missions = bool(getattr(args, "fresh_missions", False))
         randomize_order = bool(getattr(args, "randomize_order", False))
         order_seed_arg = getattr(args, "order_seed", None)
+        frame = frame_settings(args)
         checkout = ab_checkout()
         src_mission_digest = artifacts.tree_digest(MISSION_SRC_DIR)
         src_config_digest = artifacts.file_digest(SERVER_CFG_PATH)
@@ -1976,6 +2309,10 @@ def cmd_ab(args: argparse.Namespace) -> int:
                 builds.append(_prepare_ab_build(label, ref, tmp_root, checkout, no_build=args.no_build))
             mission, server_cfg = freeze_ab_fixtures(tmp_root, checkout, src_mission_digest, src_config_digest)
             mission_digest, config_digest = apply_world_fixtures(mission, server_cfg, checkout, world)
+            if frame["idle_fps"] is not None:
+                # The cap is part of the frozen configuration, so its digest tells runs of different caps apart.
+                server_cfg = frame_server_config(server_cfg, frame["idle_fps"], tmp_root / "frame")
+                config_digest = artifacts.file_digest(server_cfg)
         except (OSError, RuntimeError) as exc:
             print(f"[run_tests] ERROR: {exc}", file=sys.stderr)
             return 2
@@ -1992,7 +2329,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
                 pbo_path = out_dir / f"bench-{len(missions) + 1}.{world}.pbo"
                 manifest = json.dumps([[s.bench, s.name] for s in shard])
                 pack_pbo(mission, pbo_path, overrides={
-                    "test_manifest.sqf": render_test_manifest(spec.tests),
+                    **frame_overrides(frame, spec.tests),
                     "bench_manifest.sqf": manifest.encode("utf-8"),
                 })
                 missions[assignment] = pbo_path
@@ -2009,6 +2346,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
             "scenarios": {s.key: {"seconds": s.seconds, "trials": s.trials} for s in scenarios},
             "options": {"repeat": repeat, "jobs": jobs, "workers": workers,
                         "timeout": args.timeout, "no_build": args.no_build},
+            "frame": frame,
         }
         print(
             f"[run_tests] A/B run {run_id} (world={world}, fresh_missions={fresh_missions}, "
@@ -2042,6 +2380,7 @@ def cmd_ab(args: argparse.Namespace) -> int:
                 "started_utc": res.started_utc,
                 "finished_utc": res.finished_utc,
                 "boot_seconds": round(res.boot_seconds, 3) if res.boot_seconds is not None else None,
+                "boot_cpu_s": res.boot_cpu_seconds,
                 "wall_elapsed_s": round(res.elapsed, 3),
                 "timed_out": res.report.timed_out,
                 "suite_done": res.report.suite_done,
@@ -2073,6 +2412,8 @@ def cmd_ab(args: argparse.Namespace) -> int:
         rows_by_label: dict[str, list[dict[str, str]]] = {b.label: [] for b in builds}
         problems: list[str] = []
         metadata["environment"] = ab_environment(results)
+        metadata["frame_observed"] = {b.label: frame_observed([t for build, *_, res in results if build is b
+                                                               for t in res.tests]) for b in builds}
         for build, copies, tag, shard, res in results:
             (out_dir / f"{tag}.log").write_text("".join(res.captured_lines), encoding="utf-8")
             rows = parse_bench_rows(res.captured_lines)
@@ -2102,6 +2443,8 @@ def cmd_ab(args: argparse.Namespace) -> int:
             "- Cells are means over all trials. `(n/N)` means only n of N trials produced a value "
             "(for example, the rest were never protected). Δ is head minus base.",
             "- Live scenarios vary from run to run. Use `--repeat`, or an A/A run (same ref twice), to judge noise.",
+            f"- Frame: {describe_frame(frame)}. "
+            + "; ".join(f"{b.label}: {describe_observed(metadata['frame_observed'][b.label])}" for b in builds) + ".",
         ]
         if problems:
             header.append(f"- **Run problems ({len(problems)})**, so read the numbers with care:")
@@ -2254,6 +2597,10 @@ def _run_parser_unit_tests() -> None:
     gib = 1024**3
     assert Capacity(4, 64*gib, 60*gib).automatic == 10
     assert Capacity(64, 8*gib, 6*gib).automatic == 3
+    # The reserve is a fifth of the memory up to 40 GiB and 8 GiB above.
+    small, large = Capacity(32, 31*gib, 22*gib), Capacity(32, 62*gib, 50*gib)
+    assert (small.reserve, small.automatic, small.live) == (31*gib//5, 11, 18), small
+    assert (large.reserve, large.automatic) == (8*gib, 31), large
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
         cache = root / "weights.json"
@@ -2427,6 +2774,10 @@ def _run_parser_unit_tests() -> None:
     assert name == "test_tasks" and perf["fps"] == 48.2 and perf["ratiomin"] == 0.61, perf
     assert perf["before"] == {"units": 4, "dead": 0, "groups": 6, "objects": 12, "scripts": 3, "agents": 0, "pfh": 9}, perf
     assert perf["after"]["dead"] == 2
+    assert "maxms" not in perf and "(min 7)" in conditions.describe({"perf": perf}), "a record from before maxms stays readable"
+    _, longest = conditions.parse_perf_line(perf_line[:-1] + ' maxms=63.4 maxat=12.6"')
+    assert longest["maxms"] == 63.4 and longest["maxat"] == 12.6 and longest["after"] == perf["after"], longest
+    assert "longest frame 63 ms at 13 s of the test" in conditions.describe({"perf": longest})
     assert conditions.parse_perf_line('20:01:00 "[BCOMBAT_TEST] PASS test_tasks"') is None
     for line in (perf_line,):
         assert not RE_PASS.search(line) and not RE_FAIL.search(line) and not _is_script_error(line)
@@ -2468,6 +2819,91 @@ def _run_parser_unit_tests() -> None:
     pose = conditions.parse_pose_line('20:01:03 [BCOMBAT_TEST] POSE test_lean drag=3 first=12.5 units=[["B Alpha 1-2:1",WEST]]')
     assert pose == ("test_lean", 3, 12.5), pose
     assert "3 soldiers stuck in the pose for dragging" in conditions.describe({"drag_pose": 3, "drag_pose_first": 12.5})
+
+    # 12. Frame settings: defaults change nothing, a cap is generated, the step observer is opt-in.
+    ns = argparse.Namespace
+    assert frame_settings(ns()) == FRAME_DEFAULTS == frame_settings(ns(idle_fps=None, limit_fps=None, step_trace=False))
+    for bad in (ns(idle_fps=61), ns(idle_fps=4), ns(limit_fps=1001), ns(idle_fps="60")):
+        try:
+            frame_settings(bad)
+            raise AssertionError(f"accepted {bad}")
+        except RuntimeError:
+            pass
+    assert render_test_manifest(["test_a", "test_b"]) == b'["test_a", "test_b"]\n'
+    assert frame_overrides(FRAME_DEFAULTS, ["test_a"]) == {"test_manifest.sqf": b'["test_a"]\n'}
+    traced = frame_overrides({**FRAME_DEFAULTS, "step_trace": True}, ["test_a"])
+    assert traced["test_manifest.sqf"].startswith(b'call compile preprocessFileLineNumbers "frame_trace.sqf";')
+    assert traced["test_manifest.sqf"].endswith(b'["test_a"]\n') and STEP_TRACE_FILE in traced
+    assert launch_env("0", None) == ["-e", "HEADLESS_CLIENTS=0"]
+    assert launch_env("1", 60) == ["-e", "HEADLESS_CLIENTS=1", "-e", "LIMIT_FPS=60"]
+    assert CONTAINER_LAUNCH_SCRIPT.count('"-limitFPS=${LIMIT_FPS:-1000}"') == 2
+    assert CONTAINER_LAUNCH_SCRIPT.count('${LIMIT_FPS:+"-limitFPS=${LIMIT_FPS}"}') == 1
+    if shutil.which("bash"):
+        for env, expected in (({}, ["-limitFPS=1000", "|"]), ({"LIMIT_FPS": "60"}, ["-limitFPS=60", "|", "-limitFPS=60"])):
+            out = subprocess.run(["bash", "-c", 'set -u; printf "%s\\n" "-limitFPS=${LIMIT_FPS:-1000}" "|" '
+                                  '${LIMIT_FPS:+"-limitFPS=${LIMIT_FPS}"}'], env={"PATH": os.environ.get("PATH", "")}
+                                 | env, capture_output=True, text=True, check=True).stdout.split()
+            assert out == expected, (env, out)
+    with tempfile.TemporaryDirectory() as tmp:
+        cfg = Path(tmp) / "src.cfg"
+        cfg.write_text('hostname = "x";\n')
+        assert frame_server_config(cfg, None, Path(tmp) / "out") == cfg
+        made = frame_server_config(cfg, 60, Path(tmp) / "out")
+        assert made != cfg and made.read_text().startswith('hostname = "x";') and "\nidleFPSLimit = 60;\n" in made.read_text()
+        try:
+            frame_server_config(made, 45, Path(tmp) / "again")
+            raise AssertionError("a second idleFPSLimit must be refused")
+        except RuntimeError:
+            pass
+    assert not re.search(r"^\s*idleFPSLimit", SERVER_CFG_PATH.read_text(), re.M | re.I), "server.cfg sets the cap"
+    steps = parse_steps_line("20:01:04 [BCOMBAT_TEST] STEPS test_lean n=1800 p50=16 p95=17 p99=33 max=61.2 ge50=2 ge100=0")
+    assert steps == ("test_lean", {"n": 1800, "p50": 16, "p95": 17, "p99": 33, "max": 61.2, "ge50": 2, "ge100": 0}), steps
+    assert parse_rpt_log(["20:01:04 [BCOMBAT_TEST] STEPS test_lean n=1"]).passed == []
+    observed = frame_observed([
+        {"perf": {"fps": 62.0, "real": 20.0}, "steps": steps[1]},
+        {"perf": {"fps": 61.0, "real": 30.0}, "steps": {**steps[1], "p95": 20, "max": 99.0, "ge100": 1}},
+        {"perf": {"fps": 12.0, "real": 1.0}},
+    ])
+    assert observed["fps"] == {"min": 61.0, "median": 61.5, "max": 62.0, "n": 2}, observed
+    assert observed["steps"]["frames"] == 3600 and observed["steps"]["p95_max"] == 20 and observed["steps"]["ge100"] == 1
+    assert "longest 99 ms" in describe_observed(observed) and describe_observed({}) == "no frame measurements"
+    assert "idle cap 60" in describe_frame({**FRAME_DEFAULTS, "idle_fps": 60})
+
+    # 13. Fixed shard plan: covers the registry, regenerates identically, filters without moving tests.
+    registered = parse_registered_tests(INIT_SERVER_PATH)
+    committed = load_shard_plan()
+    assert check_shard_plan(committed, registered) == [], check_shard_plan(committed, registered)
+    regenerated = generate_shard_plan(registered, committed["weights"], shards=len(committed["shards"]),
+                                      hc_shards=sum(sh["hc"] for sh in committed["shards"]))
+    assert regenerated == committed, "shard_plan.json differs from its generator: run `shard-plan --write`"
+    shuffled = dict(reversed(list(committed["weights"].items())))
+    assert generate_shard_plan(registered, shuffled) == generate_shard_plan(registered, committed["weights"])
+    assert sum(sh["hc"] for sh in committed["shards"]) >= 2, "the plan must divide the HC tests"
+    for shard in committed["shards"]:
+        if shard["hc"]:
+            tail = [t for t in shard["tests"] if t in HC_LAST]
+            assert shard["tests"][len(shard["tests"]) - len(tail):] == tail, shard
+    specs = fixed_shards(committed, registered, enable_hc=True)
+    assert [sp.tests for sp in specs] == [sh["tests"] for sh in committed["shards"]]
+    assert [sp.use_hc for sp in specs] == [sh["hc"] for sh in committed["shards"]]
+    assert not any(sp.use_hc for sp in fixed_shards(committed, registered, enable_hc=False))
+    picked = [t for t in registered if t in ("test_hc_locality", "test_lean", "test_degradation")]
+    narrow = fixed_shards(committed, picked, enable_hc=True)
+    homes = {t: i for i, sh in enumerate(committed["shards"]) for t in sh["tests"]}
+    assert sorted(t for sp in narrow for t in sp.tests) == sorted(picked)
+    assert all(len({homes[t] for t in sp.tests}) == 1 for sp in narrow), "a filter must not move a test"
+    broken = {"version": 1, "shards": [{"hc": False, "estimate": 1, "tests": ["test_hc_locality", "test_lean", "test_lean"]}]}
+    issues = check_shard_plan(broken, ["test_hc_locality", "test_lean", "test_tasks"])
+    assert any("test_lean is listed 2 times" in i for i in issues) and any("test_tasks is registered" in i for i in issues)
+    assert any("needs a client" in i for i in issues) and any("no shard with a client" in i for i in issues), issues
+    hc_spec = ShardSpec(2, ["test_settings_init", "test_hc_locality"], True, 1.0)
+    connected = ShardResult(hc_spec, "c", 1.0, parse_rpt_log(['"[BCOMBAT_TEST] SKIP test_hc_locality (HC1 not connected)"']),
+                            ["10:00:00 Player headlessclient connected (id=HC34).\n"], {})
+    alone = ShardResult(ShardSpec(3, ["test_hc_long_strides"], True, 1.0), "d", 1.0, parse_rpt_log([]), [], {})
+    plain = ShardResult(ShardSpec(4, ["test_lean"], False, 1.0), "e", 1.0, parse_rpt_log([]), [], {})
+    assert client_problems([plain, alone, connected]) == [
+        "[S2] test_hc_locality (HC1 not connected): skipped on a shard with a client",
+        "[S3] no Headless Client connected to this shard"], client_problems([plain, alone, connected])
 
 
 def cmd_self_test(_args: argparse.Namespace) -> int:
@@ -2594,6 +3030,49 @@ def cmd_self_test(_args: argparse.Namespace) -> int:
     return 0
 
 
+def add_frame_arguments(sub: argparse.ArgumentParser) -> None:
+    """Frame settings for fresh servers. The defaults run exactly as before and are recorded as such."""
+    group = sub.add_argument_group("frame rate (defaults leave the server and client as they are)")
+    group.add_argument(
+        "--idle-fps", type=int, default=None, metavar="N",
+        help=f"Generate the run's server config with `idleFPSLimit = N;` ({IDLE_FPS_RANGE[0]}-{IDLE_FPS_RANGE[1]}). "
+             "It caps a server without a connected client; the engine's default is 30.",
+    )
+    group.add_argument(
+        "--limit-fps", type=int, default=None, metavar="N",
+        help=f"Pass `-limitFPS=N` ({LIMIT_FPS_RANGE[0]}-{LIMIT_FPS_RANGE[1]}) to the server and the Headless Client. "
+             "Default: 1000 on the server, none on the client. It caps a server with a client connected.",
+    )
+    group.add_argument(
+        "--step-trace", action="store_true",
+        help="Inject a per-frame observer that reports each test's server step times (STEPS lines). "
+             "It changes the worker missions, so compare traced runs only with traced runs.",
+    )
+
+
+def cmd_shard_plan(args: argparse.Namespace) -> int:
+    """Show the fixed shard plan with this checkout's measured durations, or regenerate it."""
+    registered = parse_registered_tests(INIT_SERVER_PATH)
+    if args.write:
+        pinned = load_shard_plan().get("weights", {}) if SHARD_PLAN_PATH.exists() else {}
+        if args.weights:
+            raw = json.loads(Path(args.weights).read_text(encoding="utf-8"))
+            pinned = {k: float(v) for k, v in raw.items() if k.startswith("test_") and isinstance(v, (int, float))}
+        plan = generate_shard_plan(registered, pinned, shards=args.shards, hc_shards=args.hc_shards)
+        SHARD_PLAN_PATH.write_text(json.dumps(plan, indent=1) + "\n", encoding="utf-8")
+        print(f"[shard-plan] Wrote {SHARD_PLAN_PATH} ({len(plan['shards'])} shards)")
+    plan = load_shard_plan()
+    problems = check_shard_plan(plan, registered)
+    local = load_test_weights()
+    for index, shard in enumerate(plan["shards"], 1):
+        here = sum(local.get(t, DEFAULT_UNKNOWN_TEST_WEIGHT) for t in shard["tests"])
+        print(f"S{index:<2} {'hc' if shard['hc'] else '  '} planned {shard['estimate']:6.1f}s here {here:6.1f}s "
+              f"{', '.join(shard['tests'])}")
+    for problem in problems:
+        print(f"[shard-plan] PROBLEM: {problem}")
+    return 1 if problems else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     default_image = os.environ.get("BCOMBAT_ARMA3_IMAGE", DEFAULT_IMAGE)
     default_volume = os.environ.get("BCOMBAT_ARMA3_VOLUME", DEFAULT_VOLUME)
@@ -2682,6 +3161,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=default_volume,
         help=f"Named Docker volume mounted at /arma3/server (default: {default_volume} or $BCOMBAT_ARMA3_VOLUME).",
     )
+    p_run.add_argument(
+        "--fixed-shards",
+        action="store_true",
+        help=f"Run the written shard plan ({SHARD_PLAN_PATH.relative_to(REPO_ROOT)}): the same tests share a "
+             "mission in the same order on every host and run, with the Headless Client tests on several server "
+             "and client pairs. -j then sets only how many shards run at once.",
+    )
+    add_frame_arguments(p_run)
     p_run.set_defaults(func=cmd_run)
 
     # ab
@@ -2758,6 +3245,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=default_volume,
         help=f"Named Docker volume mounted at /arma3/server (default: {default_volume} or $BCOMBAT_ARMA3_VOLUME).",
     )
+    add_frame_arguments(p_ab)
     p_ab.set_defaults(func=cmd_ab)
 
     # seed
@@ -2776,6 +3264,15 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"Named Docker volume mounted at /arma3/server (default: {default_volume} or $BCOMBAT_ARMA3_VOLUME).",
     )
     p_seed.set_defaults(func=cmd_seed)
+
+    # shard-plan
+    p_plan = subparsers.add_parser("shard-plan", help="Show or regenerate the fixed shard plan for --fixed-shards.")
+    p_plan.add_argument("--write", action="store_true",
+                        help="Regenerate the plan from its recorded weights (new tests take DEFAULT_TEST_WEIGHTS).")
+    p_plan.add_argument("--weights", metavar="JSON", help="With --write: take the weights from this file instead.")
+    p_plan.add_argument("--shards", type=int, default=PLAN_SHARDS)
+    p_plan.add_argument("--hc-shards", type=int, default=PLAN_HC_SHARDS)
+    p_plan.set_defaults(func=cmd_shard_plan)
 
     # self-test
     p_self = subparsers.add_parser(

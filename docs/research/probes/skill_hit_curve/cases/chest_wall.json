@@ -1,0 +1,8 @@
+{
+  "arm": "native",
+  "wall": "Land_Concrete_SmallWall_4m_F",
+  "wallLift": 0.55,
+  "cells": [
+    {"ranges": [100, 200], "values": [0.1, 0.22, 0.35, 0.5, 0.75, 1], "cover": "wall", "n": 36}
+  ]
+}

@@ -12,6 +12,9 @@ from pathlib import Path
 
 # Measured ~1.1 GiB per process including HC. Allow for transient startup allocations.
 PROCESS_BYTES = int(1.35 * 1024**3)
+# Most memory kept free for servers that grow after boot (0.1 to 0.15 GiB each) and for other programs.
+# Neither grows with the machine, so a fifth of the memory is too much on a large host.
+RESERVE_MAX = 8 * 1024**3
 
 
 def cpu_ticks():
@@ -58,7 +61,7 @@ class Capacity:
 
     @property
     def reserve(self):
-        return self.total // 5
+        return min(self.total // 5, RESERVE_MAX)
 
     @property
     def live(self):

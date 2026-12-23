@@ -97,3 +97,4 @@ Branches follow the existing pattern (`new_horizons_tN`, `refactor_rN`, descript
   - Arma 3 has no navmesh API.
   - `calculatePath` fires its event handler twice and returns only the first segment of a long path.
   - Native scripted FSMs cannot call native-FSM condition functions.
+  - A `setSkill` is applied at once and again two frames later. Off the server the second copy comes back through the server rounded to steps of 1/254. A value read back can therefore be one's own earlier write ([probes](docs/research/probes/skill_readback/README.md)).

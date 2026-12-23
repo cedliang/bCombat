@@ -28,7 +28,10 @@ RE_GROUND = re.compile(r'\[BCOMBAT_TEST\]\s+GROUND\s+(\S+)\s+(.*?)"?\s*$')
 # Soldiers a test saw in the pose for dragging a wounded man (initServer.sqf). No test drags anyone: such a
 # soldier cannot walk forward, and the mission rather than the test has failed.
 RE_POSE = re.compile(r'\[BCOMBAT_TEST\]\s+POSE\s+(\S+)\s+drag=(\d+)\s+first=(\S+)')
-PERF_NUMBERS = ("t0", "real", "sim", "fps", "fpsmin", "ratiomin", "lag")
+# maxms and maxat: the longest frame of the test in ms and the second of the test it ended. They, and fpsmin (the engine's
+# minimum over 16 frames, sampled every half second), leave out the test's first second. -1 for a shorter test.
+# Records without maxms predate that: their fpsmin can be the frame that loaded the mission (near 4).
+PERF_NUMBERS = ("t0", "real", "sim", "fps", "fpsmin", "ratiomin", "lag", "maxms", "maxat")
 CENSUS_FIELDS = ("units", "dead", "groups", "objects", "scripts", "agents", "pfh")
 
 
@@ -352,7 +355,9 @@ def describe(record: dict) -> str:
     perf = record.get("perf", {})
     parts = []
     if "fps" in perf:
-        parts.append(f"server {perf['fps']:.0f} fps (min {perf.get('fpsmin', -1):.0f})")
+        parts.append(f"server {perf['fps']:.0f} fps (" + (
+            f"longest frame {perf['maxms']:.0f} ms at {perf.get('maxat', -1):.0f} s of the test" if perf.get("maxms", -1) >= 0
+            else f"min {perf.get('fpsmin', -1):.0f}") + ")")
     if "ratiomin" in perf and "sim" in perf and perf.get("real"):
         parts.append(f"sim/real {perf['sim'] / perf['real']:.2f} (min {perf['ratiomin']:.2f})")
     if "lag" in perf:

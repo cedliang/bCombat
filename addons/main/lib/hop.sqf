@@ -798,6 +798,7 @@ bcombat_fnc_hop_start = {
 			!isNil "_h" && { local _u }
 			&& { (_h get "animAt") >= 0 }
 			&& { (_h get "braking") == "" }
+			&& { !([_u] call bcombat_fnc_body_claimed) }
 			&& { toLowerANSI _anim == (_h get "moveL") }
 		) then {
 			private _p = _h get "path";
@@ -831,6 +832,8 @@ bcombat_fnc_hop_tick = {
 	if ((_hop get "result") != "") exitWith { [_handle] call CBA_fnc_removePerFrameHandler; };
 	if (isNull _unit || { !local _unit }) exitWith { [_unit, _hop, "remote", false, true] call bcombat_fnc_hop_end; };
 	if (!alive _unit) exitWith { [_unit, _hop, "dead", false, true] call bcombat_fnc_hop_end; };
+	// Not left to the throttled check: a framework plays its pose once, and the next stride or brake would replace it.
+	if ([_unit] call bcombat_fnc_body_claimed) exitWith { [_unit, _hop, "not eligible", false, true] call bcombat_fnc_hop_end; };
 
 	private _now = time;
 	// Braking settle phase: MOVE stays off briefly while the stop animation decelerates over an unreplaced
@@ -1020,15 +1023,51 @@ bcombat_fnc_hop_check = {
 };
 
 // True when a stop animation may be played on _unit: an AI on foot still in its body. Not for a player (Zeus
-// remote control included), the incapacitated (the medical animation owns the body), or one in a vehicle.
+// remote control included), the incapacitated (the medical animation owns the body), a soldier a mission has made
+// captive or locked in an animation, or one in a vehicle.
+// _ownStride is for bcombat_fnc_hop_let_go alone, which knows that no pose has replaced bCombat's stride.
 bcombat_fnc_hop_may_brake = {
-	params ["_unit"];
+	params ["_unit", ["_ownStride", false]];
 	local _unit
 		&& { alive _unit }
 		&& { !isPlayer _unit }
 		&& { isNull (remoteControlled _unit) }
 		&& { isNull objectParent _unit }
 		&& { lifeState _unit in ["HEALTHY", "INJURED"] }
+		&& { _ownStride || { !([_unit] call bcombat_fnc_body_claimed) } }
+};
+
+// A soldier claimed in mid-run is left alone at first, because a stop animation would replace the pose a mission gives
+// him. Without a pose his run cycle would go on by itself, 18 m for a captive and without end under an animation lock.
+// So half a second later end it, but only if nothing else has started on his body.
+// Arma takes up an animation order at the soldier's next update, up to 0.2 s later, and names it then in AnimChanged.
+// Until then nothing shows it, and any stop erases it (VR probes). So a pose sent 0.3 to 0.5 s after the claim can still
+// be lost. Frameworks send theirs together with the claim. switchMove raises no AnimChanged, but shows at once.
+bcombat_fnc_hop_let_go = {
+	params ["_unit", "_hop"];
+
+	private _left = [_hop get "moveL", false];
+	_unit setVariable ["bcombat_hop_left", _left];
+	private _eh = _unit addEventHandler ["AnimChanged", {
+		params ["_unit", ["_anim", ""]];
+		private _left = _unit getVariable ["bcombat_hop_left", []];
+		if (_left isNotEqualTo [] && { toLowerANSI _anim != (_left select 0) }) then { _left set [1, true]; };
+	}];
+	[{
+		params ["_unit", "_hop", "_left", "_eh"];
+		if (isNull _unit) exitWith {};
+		_unit removeEventHandler ["AnimChanged", _eh];
+		if ((_unit getVariable ["bcombat_hop_left", []]) isEqualRef _left) then { _unit setVariable ["bcombat_hop_left", nil]; };
+		_left params ["_stride", "_posed"];
+		if (
+			!_posed
+			&& { !([_unit] call bcombat_fnc_hop_active) }
+			&& { toLowerANSI (animationState _unit) == _stride }
+			&& { [_unit, true] call bcombat_fnc_hop_may_brake }
+		) then {
+			_unit playMoveNow (_hop get "stop");
+		};
+	}, [_unit, _hop, _left, _eh], 0.5] call CBA_fnc_waitAndExecute;
 };
 
 // Ends _hop once: removes AnimDone, plays the brake animation if the hop started animating, holds MOVE off
@@ -1057,6 +1096,10 @@ bcombat_fnc_hop_end = {
 	) then {
 		_hop set ["braked", true];
 		_unit playMoveNow (_hop get "stop");
+	};
+
+	if (!isNull _unit && { local _unit } && { alive _unit } && { (_hop get "animAt") >= 0 } && { !(_hop get "braked") } && { [_unit] call bcombat_fnc_body_claimed }) then {
+		[_unit, _hop] call bcombat_fnc_hop_let_go;
 	};
 
 	private _needsSettle = !_immediate

@@ -19,6 +19,7 @@ private _tests = [
 	["test_bullet_sensor", "tests\test_bullet_sensor.sqf"],
 	["test_evasive_cover", "tests\test_evasive_cover.sqf"],
 	["test_suppression_fsm", "tests\test_suppression_fsm.sqf"],
+	["test_skill_baseline", "tests\test_skill_baseline.sqf"],
 	["test_alertness", "tests\test_alertness.sqf"],
 	["test_hold_fire", "tests\test_hold_fire.sqf"],
 	["test_waypointless_movement", "tests\test_waypointless_movement.sqf"],
@@ -58,6 +59,7 @@ private _tests = [
 	["test_hc_cover_convention", "tests\test_hc_cover_convention.sqf"],
 	["test_hc_attack_codex", "tests\test_hc_attack_codex.sqf"],
 	["test_hc_steady_travel", "tests\test_hc_steady_travel.sqf"],
+	["test_hc_skill_baseline", "tests\test_hc_skill_baseline.sqf"],
 	["test_mp_hearing", "tests\test_mp_hearing.sqf"],
 	["test_mission_compat", "tests\test_mission_compat.sqf"],
 	["test_task_invariants", "tests\test_task_invariants.sqf"],
@@ -92,6 +94,8 @@ private _tests = [
 	["test_fire_pause", "tests\test_fire_pause.sqf"],
 	["test_fire_pause_ownership", "tests\test_fire_pause_ownership.sqf"],
 	["test_ai_locks", "tests\test_ai_locks.sqf"],
+	["test_framework_guards", "tests\test_framework_guards.sqf"],
+	["test_hc_framework_guards", "tests\test_hc_framework_guards.sqf"],
 	["test_night", "tests\test_night.sqf"],
 	["test_c3_direct_hop", "tests\test_c3_direct_hop.sqf"],
 	["test_c3_hop_guards", "tests\test_c3_hop_guards.sqf"],
@@ -204,6 +208,18 @@ if (!_bootReady) then {
 	// time (the waits in these tests count real seconds), how late in simulated time a scheduled script woke, and
 	// what earlier tests left in the mission. The sampler wakes every half second and only reads.
 	BCT_perfWindow = [diag_tickTime, time, 1e9, 1e9, 0];
+	// The longest frame of a test in ms and the second of the test it ended, from its second second on. The first second is
+	// left out because the frame that loads the mission or tears down the test before is not the test's own.
+	// The engine's own minimum (diag_fpsMin) covers only its last 16 frames, half a second at 30 frames a second and
+	// less above, so it can miss a long frame between two samples. This counts every frame.
+	BCT_perfSettle = 1;
+	BCT_frameLongest = [-1, -1];
+	BCT_frameFrom = diag_tickTime;
+	addMissionEventHandler ["EachFrame", {
+		if (diag_tickTime - BCT_frameFrom >= BCT_perfSettle && { diag_deltaTime * 1000 > BCT_frameLongest select 0 }) then {
+			BCT_frameLongest = [diag_deltaTime * 1000, diag_tickTime - BCT_frameFrom];
+		};
+	}];
 	// The ground each test's soldiers stood on, in 250 m cells. The engine can keep state tied to a place after
 	// the units that made it are gone, so a later test on the same ground does not start clean. The mission's
 	// own units stand on one spot throughout and are left out.
@@ -221,7 +237,7 @@ if (!_bootReady) then {
 				BCT_perfWindow params ["_tick", "_time", "_fpsMin", "_ratioMin", "_lagMax"];
 				private _real = diag_tickTime - _tick;
 				private _sim = time - _time;
-				BCT_perfWindow = [diag_tickTime, time, _fpsMin min diag_fpsMin,
+				BCT_perfWindow = [diag_tickTime, time, [_fpsMin, _fpsMin min diag_fpsMin] select (diag_tickTime - BCT_frameFrom >= BCT_perfSettle),
 					[_ratioMin, _ratioMin min (_sim / (_real max 0.001))] select (_real > 0), _lagMax max (_sim - 0.5)];
 				{
 					if !(_x in BCT_groundStanding) then {
@@ -281,7 +297,7 @@ if (!_bootReady) then {
 		private _state0 = createHashMap;
 		isNil { _state0 = call BCT_stateSnapshot; };
 		private _perfStart = [diag_tickTime, time, diag_frameNo, call BCT_perfCensus];
-		isNil { BCT_perfWindow = [diag_tickTime, time, 1e9, 1e9, 0]; BCT_groundCells = createHashMap; BCT_dragUnits = []; BCT_dragFirst = -1; };
+		isNil { BCT_perfWindow = [diag_tickTime, time, 1e9, 1e9, 0]; BCT_frameFrom = diag_tickTime; BCT_frameLongest = [-1, -1]; BCT_groundCells = createHashMap; BCT_dragUnits = []; BCT_dragFirst = -1; };
 
 		call compile preprocessFileLineNumbers _testPath;
 
@@ -289,12 +305,13 @@ if (!_bootReady) then {
 			_perfStart params ["_tick0", "_time0", "_frame0", "_census0"];
 			BCT_perfWindow params ["", "", "_fpsMin", "_ratioMin", "_lagMax"];
 			private _real = diag_tickTime - _tick0;
-			diag_log format ["[BCOMBAT_TEST] PERF %1 t0=%2 real=%3 sim=%4 fps=%5 fpsmin=%6 ratiomin=%7 lag=%8 before=%9 after=%10",
+			diag_log format ["[BCOMBAT_TEST] PERF %1 t0=%2 real=%3 sim=%4 fps=%5 fpsmin=%6 ratiomin=%7 lag=%8 before=%9 after=%10 maxms=%11 maxat=%12",
 				_testName, _time0 toFixed 1, _real toFixed 2, (time - _time0) toFixed 2,
 				// A test can finish within one frame: never divide by zero.
 				([0, (diag_frameNo - _frame0) / (_real max 0.001)] select (_real > 0)) toFixed 1,
 				([-1, _fpsMin] select (_fpsMin < 1e9)) toFixed 1, ([-1, _ratioMin] select (_ratioMin < 1e9)) toFixed 2,
-				_lagMax toFixed 2, _census0, call BCT_perfCensus];
+				_lagMax toFixed 2, _census0, call BCT_perfCensus,
+				(BCT_frameLongest select 0) toFixed 1, (BCT_frameLongest select 1) toFixed 1];
 			if (count BCT_groundCells > 0) then {
 				diag_log text format ["[BCOMBAT_TEST] GROUND %1 %2", _testName, ((keys BCT_groundCells) joinString " ") select [0, 900]];
 			};
