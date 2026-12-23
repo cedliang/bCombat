@@ -16,11 +16,16 @@
 //   pre     AI features to switch off before the command, or BLUE / GREEN / uBLUE (combat mode of group / soldier)
 //   act     what is done ivt s after the command: keep | watchNull | sf0 | stop | follow | move | targetNull | fireNull |
 //           redirect (again, 25 m to the west) | watchPos | BLUE | GREEN | uBLUE | <AI feature to switch off> |
-//           appear (a second enemy stands up in plain view, 40 degrees to the east)
+//           appear (a second enemy stands up in plain view, 40 degrees to the east) | dsfNull | dsfZero (the same command
+//           at objNull / at [0, 0, 0]) | forget (his group forgets the engine's aim object) | commandStop | commandMove | groupWaypoint |
+//           pulse (his own combat mode to BLUE and back in one frame) | pulseFollow | pulseStop | pulseMove |
+//           hold (his own combat mode BLUE until he no longer holds the command, then back) | holdFollow | holdStop | holdMove
+//   then    [seconds after the command, act]: a second intervention
 //   back    s after the command at which the leader walks 15 m and the soldier gets doFollow (-1: no doFollow)
 //   backMode  follow | lead (the leader walks and the soldier gets no order, to see whose order he is still under)
 //   appearAt  s after the command at which the second enemy stands up (-1: never)
 //   end     s after the command at which the lane stops
+//   retry   times the command is given again when he does not hold it 0.5 s later
 //   mag     rounds left in the rifle at the command (-1: as it is)      attack  whether the leader may send him to attack
 //   barrier a low barrier 1.3 m in front of the shooter      fixed   the shooter may not walk (PATH off from the start)
 UF_params params [["_waves", []], ["_defaults", []], ["_settings", []]];
@@ -57,7 +62,7 @@ UF_make = {
 	params ["_i", "_wave", "_spec"];
 	private _l = createHashMapFromArray [
 		["cmd", "dsfPos"], ["cls", "B_Soldier_F"], ["rng", 150], ["screen", "wall"], ["stale", false], ["age", 4], ["prior", "form"],
-		["pre", []], ["act", "keep"], ["ivt", 4], ["back", 22], ["end", 36], ["mag", -1], ["attack", false], ["barrier", false], ["fixed", false], ["appearAt", -1], ["backMode", "follow"]
+		["pre", []], ["act", "keep"], ["ivt", 4], ["back", 22], ["end", 36], ["mag", -1], ["attack", false], ["barrier", false], ["fixed", false], ["appearAt", -1], ["backMode", "follow"], ["retry", 0], ["then", []]
 	];
 	{ _l set _x } forEach _defaults;
 	{ _l set _x } forEach _spec;
@@ -113,8 +118,17 @@ UF_make = {
 	_l insert [
 		["id", format ["w%1l%2", _wave, _i]], ["o", _o], ["g", _g], ["lead", _lead], ["s", _s], ["e", _e], ["objs", _objs], ["e2", objNull],
 		["phase", 0], ["tHide", -1], ["tCmd", -1], ["aim", []], ["shots", []], ["strikes", createHashMap], ["sup", []], ["reloads", []],
-		["cmdLog", []], ["stLog", []], ["taskLog", []], ["tgtLog", []], ["memLog", []], ["first2", -1], ["maxDisp", 0], ["dispAt", []], ["prone", 0], ["samples", 0]
+		["cmdLog", []], ["stLog", []], ["taskLog", []], ["tgtLog", []], ["dstLog", []], ["memLog", []], ["first2", -1], ["maxDisp", 0], ["dispAt", []], ["prone", 0], ["samples", 0]
 	];
+	_l set ["thenAct", ((_l get "then") param [1, "-"]) + "@" + str ((_l get "then") param [0, -1])];
+	// Whether the engine tells a script of an order that the running command hides.
+	_g setVariable ["UF_lane", _l];
+	_g addEventHandler ["CommandChanged", {
+		private _l = (_this select 0) getVariable "UF_lane";
+		if ((_l get "tCmd") >= 0) then {
+			["event", [["lane", _l get "id"], ["t", (time - (_l get "tCmd")) toFixed 2], ["args", ((str (_this select [1])) splitString " ") joinString "_"], ["soldier", currentCommand (_l get "s")]]] call UF_row;
+		};
+	}];
 	_s setVariable ["UF_lane", _l];
 	_e setVariable ["UF_lane", _l];
 	_s addEventHandler ["FiredMan", {
@@ -127,7 +141,13 @@ UF_make = {
 		private _e2 = _l get "e2";
 		private _m2 = if (isNull _e2) then { -1 } else { [_p, _v, aimPos _e2] call UF_miss };
 		if (_m2 >= 0 && { _m2 < 5 } && { (_l get "first2") < 0 }) then { _l set ["first2", _t] };
-		(_l get "shots") pushBack [_t, [_p, _v, _l get "aim"] call UF_miss, [_p, _v, aimPos (_l get "e")] call UF_miss, _m2];
+		// Bearing and elevation of the round against the commanded point, in degrees.
+		private _off = if ((_l get "aim") isEqualTo []) then { [0, 0] } else {
+			private _d = (_l get "aim") vectorDiff _p;
+			private _az = ((_v select 0) atan2 (_v select 1)) - ((_d select 0) atan2 (_d select 1));
+			[((_az + 540) mod 360) - 180, asin (_v select 2) - asin ((vectorNormalized _d) select 2)]
+		};
+		(_l get "shots") pushBack ([_t, [_p, _v, _l get "aim"] call UF_miss, [_p, _v, aimPos (_l get "e")] call UF_miss, _m2] + _off);
 		if ((_l get "tCmd") >= 0) then {
 			_b setVariable ["UF_lane", _l get "id"];
 			_b addEventHandler ["HitPart", {
@@ -208,6 +228,35 @@ UF_command = {
 	};
 };
 
+// The soldier's own combat mode to BLUE and back within one frame, as cover moves already end an engine ATTACK.
+UF_pulse = {
+	params ["_l"];
+	private _s = _l get "s";
+	private _mode = unitCombatMode _s;
+	private _was = currentCommand _s;
+	_s setUnitCombatMode "BLUE";
+	private _below = currentCommand _s;
+	_s setUnitCombatMode _mode;
+	["pulse", [["lane", _l get "id"], ["t", (time - (_l get "tCmd")) toFixed 1], ["mode", _mode], ["was", _was], ["below", _below], ["after", currentCommand _s], ["modeAfter", unitCombatMode _s],
+		["assigned", typeOf assignedTarget _s], ["destination", (expectedDestination _s) select 1]]] call UF_row;
+};
+
+// The same, but BLUE stays until the command has gone. Ends in UF_step.
+UF_holdEnd = {
+	params ["_l"];
+	private _s = _l get "s";
+	private _below = currentCommand _s;
+	_s setUnitCombatMode (_l get "holdMode");
+	_l set ["holdUntil", -1];
+	switch (_l get "holdNext") do {
+		case "holdFollow": { _s doFollow (_l get "lead") };
+		case "holdStop": { doStop _s };
+		case "holdMove": { _s doMove ((getPosATL _s) vectorAdd [12, 0, 0]) };
+	};
+	["hold", [["lane", _l get "id"], ["t", (time - (_l get "tCmd")) toFixed 2], ["took", (time - (_l get "holdFrom")) toFixed 2], ["frames", diag_frameNo - (_l get "holdFrame")], ["below", _below],
+		["after", currentCommand _s], ["modeAfter", unitCombatMode _s], ["assigned", typeOf assignedTarget _s], ["attack", typeOf getAttackTarget _s]]] call UF_row;
+};
+
 UF_act = {
 	params ["_l", "_what"];
 	private _s = _l get "s";
@@ -222,6 +271,23 @@ UF_act = {
 		case "move": { _s doMove ((getPosATL _s) vectorAdd [12, 0, 0]) };
 		case "targetNull": { _s doTarget objNull };
 		case "fireNull": { _s doFire objNull };
+		case "hold";
+		case "holdFollow";
+		case "holdStop";
+		case "holdMove": {
+			_l insert [["holdMode", unitCombatMode _s], ["holdFrom", time], ["holdFrame", diag_frameNo], ["holdUntil", time + 1], ["holdNext", _what]];
+			_s setUnitCombatMode "BLUE";
+		};
+		case "pulse": { [_l] call UF_pulse };
+		case "pulseFollow": { [_l] call UF_pulse; _s doFollow (_l get "lead") };
+		case "pulseStop": { [_l] call UF_pulse; doStop _s };
+		case "pulseMove": { [_l] call UF_pulse; _s doMove ((getPosATL _s) vectorAdd [12, 0, 0]) };
+		case "dsfNull": { _s doSuppressiveFire objNull };
+		case "dsfZero": { _s doSuppressiveFire [0, 0, 0] };
+		case "forget": { (_l get "g") forgetTarget (assignedTarget _s) };
+		case "commandStop": { commandStop _s };
+		case "commandMove": { _s commandMove ((getPosATL _s) vectorAdd [12, 0, 0]) };
+		case "groupWaypoint": { (_l get "lead") enableAI "PATH"; (_l get "g") move ((getPosATL _s) vectorAdd [40, 0, 0]) };
 		case "watchStop": { _s doWatch objNull; doStop _s };
 		case "watchFollow": { _s doWatch objNull; _s doFollow (_l get "lead") };
 		case "redirect": {
@@ -293,7 +359,15 @@ UF_step = {
 		};
 	};
 	private _since = [-1, time - (_l get "tCmd")] select ((_l get "tCmd") >= 0);
+	if (_since >= 0 && { (_l getOrDefault ["tries", 0]) < (_l get "retry") } && { _since >= 0.5 * (1 + (_l getOrDefault ["tries", 0])) }) then {
+		_l set ["tries", (_l getOrDefault ["tries", 0]) + 1];
+		if (currentCommand _s != "Suppress") then {
+			["retry", [["lane", _l get "id"], ["t", _since toFixed 1], ["has", currentCommand _s], ["task", if (_isB) then { (_s getVariable ["bcombat_task", []]) param [1, "-"] } else { "-" }]]] call UF_row;
+			_s doSuppressiveFire (_l get "aim");
+		};
+	};
 	if (_phase == 2 && { _since >= (_l get "ivt") }) then { _l set ["phase", 3]; [_l, _l get "act"] call UF_act };
+	if ((_l get "then") isNotEqualTo [] && { _since >= ((_l get "then") select 0) }) then { private _next = (_l get "then") select 1; _l set ["then", []]; [_l, _next] call UF_act };
 	if (_phase == 3 && { (_l get "back") >= 0 } && { _since >= (_l get "back") }) then {
 		_l set ["phase", 4];
 		private _lead = _l get "lead";
@@ -311,6 +385,7 @@ UF_step = {
 			if (_l get "cmd" == "force") then { _s forceWeaponFire [currentMuzzle _s, currentWeaponMode _s] } else { _s fireAtTarget [_e, currentMuzzle _s] };
 		};
 	};
+	if ((_l getOrDefault ["holdUntil", -1]) > 0 && { currentCommand _s != "Suppress" || { time > (_l get "holdUntil") } }) then { [_l] call UF_holdEnd };
 	if (time < (_l getOrDefault ["nextSample", 0])) exitWith {};
 	_l set ["nextSample", time + 0.25];
 	private _t = ([_now - 1000, _since] select (_since >= 0)) toFixed 1;
@@ -320,6 +395,7 @@ UF_step = {
 		if (_log isEqualTo [] || { ((_log select (count _log - 1)) select 1) != _val }) then { _log pushBack [_t, _val] };
 	} forEach [
 		["tgtLog", ([getAttackTarget _s, assignedTarget _s] apply { if (isNull _x) then { "-" } else { if (_x == _e) then { "enemy" } else { if (_x == (_l get "e2")) then { "second" } else { typeOf _x } } } }) joinString "/"],
+		["dstLog", ((expectedDestination _s) select 1) + "@" + str round (((expectedDestination _s) select 0) distance2D (_l get "o"))],
 		["cmdLog", [currentCommand _s, "-"] select (currentCommand _s == "")], ["stLog", (stance _s) select [0, 2]],
 		["taskLog", if (_isB) then { private _n = ((_s getVariable ["bcombat_task", []]) param [1, ""]) select [12]; [_n, "-"] select (_n == "") } else { "-" }]
 	];
@@ -344,7 +420,7 @@ UF_emit = {
 	private _join = { (_this apply { (_x select 0) + ":" + (_x select 1) }) joinString ";" };
 	private _shots = _l get "shots";
 	["lane", [["lane", _l get "id"], ["cmd", _l get "cmd"], ["cls", _l get "cls"], ["rng", _l get "rng"], ["screen", _l get "screen"], ["stale", _l get "stale"],
-		["prior", _l get "prior"], ["pre", (_l get "pre") joinString ","], ["act", _l get "act"], ["ivt", _l get "ivt"], ["back", _l get "back"], ["end", _l get "end"], ["barrier", _l get "barrier"], ["attack", _l get "attack"],
+		["prior", _l get "prior"], ["pre", (_l get "pre") joinString ","], ["act", _l get "act"], ["then", _l get "thenAct"], ["ivt", _l get "ivt"], ["back", _l get "back"], ["end", _l get "end"], ["barrier", _l get "barrier"], ["attack", _l get "attack"],
 		["neverHid", _l getOrDefault ["neverHid", false]], ["shots", { (_x select 0) >= 0 } count _shots],
 		["strikes", ((keys (_l get "strikes")) apply { format ["%1:%2", _x, (_l get "strikes") get _x] }) joinString ";"],
 		["sup", count (_l get "sup")], ["lvMax", _l getOrDefault ["lvMax", -1]], ["gsMax", (_l getOrDefault ["gsMax", -1]) toFixed 2],
@@ -354,11 +430,11 @@ UF_emit = {
 		["ammoEnd", _s ammo primaryWeapon _s], ["magsEnd", count magazines _s], ["off", (UF_features select { !(_s checkAIFeature _x) }) joinString ","],
 		["mode", combatMode _s], ["unitPos", unitPos _s], ["fps", round _fps], ["ratio", _ratio toFixed 2]]] call UF_row;
 	["log", [["lane", _l get "id"], ["cmds", (_l get "cmdLog") call _join], ["stance", (_l get "stLog") call _join], ["mem", (_l get "memLog") joinString ";"],
-		["tgt", (_l get "tgtLog") call _join]]] call UF_row;
+		["tgt", (_l get "tgtLog") call _join], ["dst", (((_l get "dstLog") call _join) splitString " ") joinString "_"]]] call UF_row;
 	["walk", [["lane", _l get "id"], ["disp", (_l get "dispAt") joinString ";"]]] call UF_row;
 	if (_isB) then { ["tasks", [["lane", _l get "id"], ["tasks", (_l get "taskLog") call _join]]] call UF_row };
 	for "_k" from 0 to (count _shots - 1) step 30 do {
-		["shots", [["lane", _l get "id"], ["s", ((_shots select [_k, 30]) apply { format ["%1:%2:%3", (_x select 0) toFixed 1, (_x select 1) toFixed 1, (_x select 2) toFixed 1] }) joinString ";"]]] call UF_row;
+		["shots", [["lane", _l get "id"], ["s", ((_shots select [_k, 30]) apply { format ["%1:%2:%3:%4:%5", (_x select 0) toFixed 1, (_x select 1) toFixed 1, (_x select 2) toFixed 1, (_x select 4) toFixed 1, (_x select 5) toFixed 1] }) joinString ";"]]] call UF_row;
 	};
 	if ((_l get "sup") isNotEqualTo []) then {
 		["sup", [["lane", _l get "id"], ["s", (((_l get "sup") select [0, 60]) apply { format ["%1:%2", (_x select 0) toFixed 1, (_x select 1) toFixed 1] }) joinString ";"]]] call UF_row;

@@ -21,7 +21,7 @@ def load(path):
         head = json.loads(fh.readline())
         for line in fh:
             m = ROW.search(line)
-            if not m or m.group(1) not in ("cmd", "lane", "log", "tasks", "shots", "sup", "walk"):
+            if not m or m.group(1) not in ("cmd", "lane", "log", "tasks", "shots", "sup", "walk", "pulse", "hold", "retry"):
                 continue
             kind, v = m.group(1), dict(KV.findall(m.group(2)))
             d = lanes.setdefault(v["lane"], {"arm": head["arm"], "path": path, "shots": [], "sup": []})
@@ -30,8 +30,10 @@ def load(path):
             elif kind == "sup":
                 d["sup"] += [tuple(float(x) for x in s.split(":")) for s in v["s"].split(";") if s]
             elif kind == "log":
-                for k in ("cmds", "stance", "mem", "tgt"):
+                for k in ("cmds", "stance", "mem", "tgt", "dst"):
                     d[k] = [x.split(":") for x in v.get(k, "").split(";") if x]
+            elif kind == "retry":
+                d.setdefault("retries", []).append(v)
             elif kind == "walk":
                 d["disp"] = [int(x) for x in v.get("disp", "").split(";") if x]
             elif kind == "tasks":
