@@ -1,6 +1,6 @@
 # Close contact: why bCombat loses men and kills at 80 m
 
-[Research queue](README.md) · 24 December 2026 · Branch `claude/close_contact` from `883316b`, whose `addons/` is `master` at `710a18a` plus two experimental settings, both off · In progress
+[Research queue](README.md) · 24 December 2026 · Branch `claude/close_contact` from `883316b`, whose `addons/` is `master` at `710a18a` plus two experimental settings, both off · In progress: scenes elsewhere and the [prototype](../plans/answer_close_fire.md) are being measured
 
 ## Question
 
@@ -16,7 +16,129 @@ Read from the 32 missions of the contact-posture work (`E60`, `E30`, build `0467
 - **Without Reactive Cover they lie down instead,** at 0.6 s in the median. Lying in the open at 80 m they are hit as often as Arma's kneeling men (0.27 against 0.23 times a second) and fire more slowly (1.3 against 2.2 rounds a second).
 - **In the same posture with a view, shipped soldiers fire nearly as fast as Arma's** (1.8 against 2.2 rounds a second on one knee).
 
-## Plan, written before the runs
+## Results
+
+448 one-wave missions, 320 at 80 m and 128 at 200 m, half at 30 and half at 60 fps, build `883316b`, 60 s from the ambushers' first round. No mission fell under its frame floor and no script error appeared. ± is one standard error over missions. The logs lie under `.claude/worktrees/agent-aa9a55ef847646ee3/.hemttout/test/close_contact/`, folder names in brackets. Kills are of three ambushers.
+
+### The gap at 80 m stands
+
+Arma's handling kills **1.02 ±0.07** more than shipped bCombat (2.80 against 1.78) and loses **0.27 ±0.02** fewer men a soldier (0.33 against 0.60) [`P1a`–`P1d`, `P2a`–`P2d`, `P4a`, `P4b`]. The two shipped squads of a mission differ by −0.08 ±0.12 kills and 0.02 ±0.03 deaths, so the control holds. Two of 2,642 squads with survivors turned back by more than 15 m.
+
+| Seconds | 0–2 | 2–5 | 5–10 | 10–15 | 15–60 |
+| --- | --- | --- | --- | --- | --- |
+| Rounds a soldier, shipped | 0.3 | 1.1 | 2.6 | 1.8 | 3.0 |
+| Arma's | +0.2 | **+2.3** | +1.7 | −0.7 | −1.8 |
+| Kills, shipped | 0.0 | 0.3 | 0.5 | 0.4 | 0.6 |
+| Arma's | 0.0 | +0.1 | **+1.1** | 0.0 | −0.3 |
+| Deaths a soldier, shipped | 0.08 | 0.18 | 0.17 | 0.06 | 0.12 |
+| Arma's | 0.00 | −0.01 | **−0.11** | −0.04 | −0.10 |
+
+The rounds come first, the kills follow, and the lives follow the kills. The median soldier of Arma's fires after 2.8 s, ours after 6.7 s. By second 5, 82% of theirs have fired and 40% of ours. Their squad has killed all three after 9.7 s in the median.
+
+### The table of arms
+
+Each arm switches one thing off. Bold marks a cause by the rule above: 0.32 kills or 0.10 deaths at three standard errors.
+
+| 80 m | Missions | Kills | Deaths a soldier | First round, median s |
+| --- | --- | --- | --- | --- |
+| Shipped | 320 | 1.78 | 0.60 | 6.7 |
+| No Reactive Cover | 128 | +0.41 ±0.14 | **−0.12 ±0.04** | 3.3 |
+| No run to cover, still ducks | 128 | **+0.45 ±0.15** | −0.06 ±0.04 | 3.4 |
+| Run without a hold | 128 | +0.34 ±0.14 | −0.07 ±0.03 | 7.2 |
+| No direct hop | 128 | −0.18 ±0.16 | +0.07 ±0.04 | 7.7 |
+| No stance orders | 128 | −0.22 ±0.15 | −0.01 ±0.04 | 4.8 |
+| No suppression level | 128 | +0.20 ±0.15 | −0.04 ±0.04 | 4.7 |
+| No aim or spotting penalty | 128 | +0.08 ±0.16 | +0.01 ±0.04 | 6.8 |
+| No fire task, no bursts | 128 | −0.35 ±0.14 | +0.06 ±0.03 | 8.2 |
+| No voluntary action, Halt Cover or alertness | 128 | +0.26 ±0.15 | −0.04 ±0.04 | 6.7 |
+| **Neither run nor stance orders** | 64 | **+0.86 ±0.15** | **−0.26 ±0.05** | 2.4 |
+| **Neither run nor suppression level** | 64 | **+0.89 ±0.13** | **−0.24 ±0.04** | 2.4 |
+| **Neither Reactive Cover nor stance orders** | 192 | **+0.86 ±0.09** | **−0.26 ±0.03** | 2.3 |
+| Run without a hold, no stance orders | 64 | −0.12 ±0.23 | −0.05 ±0.05 | 4.5 |
+| Everything off | 192 | +1.09 ±0.09 | −0.27 ±0.02 | 2.7 |
+| Arma's handling | 320 | +1.02 ±0.07 | −0.27 ±0.02 | 2.8 |
+
+- **Everything off equals Arma's handling** (+0.02 ±0.08 kills, 0.00 ±0.02 deaths). At 80 m nothing else acts.
+- **Two orders make the whole difference, and only together.** The run to cover and the order to lie down. Neither alone gives back half. Without both, all of the lives and 0.84 of the kills are back. The suppression level counts only through the stance: it opens the window in which he is told to lie down.
+- **Why they need each other.** Without the run he is told to go flat, and spends 3.4 of the first 10 s prone in the open. Without the stance orders he runs as before.
+- **The fire task helps** (a lead at 2.5 standard errors). The hold and the voluntary actions cost at most a little.
+
+### The mechanism: he is taken off his shot
+
+What a second is worth to a soldier in the first ten, all shipped squads:
+
+| State | Seconds | Rounds a second | Hits taken a second |
+| --- | --- | --- | --- |
+| On a run to cover | 2.7 | **0.02** | **0.30** |
+| One knee, sees and knows the enemy | 1.4 | 1.66 | 0.13 |
+| Prone, sees and knows him | 0.9 | 1.07 | 0.24 |
+| Prone, cannot see him | 0.8 | 0.19 | 0.03 |
+
+*The hit rates are not a clean comparison of postures, because a soldier kneels longer once the enemy is dying.* The rounds are. Arma's soldier spends 2.5 s on his knee with the enemy in view and 0.9 s prone.
+
+**Was the decision to run sound at 6 m and 80 m? No.** A run costs 2.5 s and 0.75 hits and brings 0.05 rounds. The same time on one knee brings four rounds for 0.33 hits. A quarter of the 4,481 runs ended in death, and 48% of the 2,314 shipped dead died on one. The place it leads to does protect him: 0.03 hits a second there. But he sees nothing from it, and by then the fight is lost.
+
+**He leaves before he knows, and he leaves when he is ready.** In the first two seconds, 71% of the runs begin before he has found the shooter, and those are the deadliest (30%). He would have found him: 96% have, two seconds after their first close round. Of the 1,223 runs that begin between seconds 2 and 10, nearly all are of soldiers who see and know the enemy. Two thirds of these had fired in the three seconds before, with the weapon on the target (2° off in the median).
+
+**Not the explanation:**
+
+- *The rounds after a change of posture* ([firing range](skill_hit_curve.md)). Arma's soldiers change posture as often (7.1 times a soldier against 6.4) and fire as many rounds within two seconds of a change (44% against 38%).
+- *The aim and spotting penalty.* Suppression is 14 in the median between seconds 3 and 5. Without the penalty nothing changes.
+- *A hit changes his chances, not the answer.* Of those hit in the first ten seconds, 63% are dead ten seconds later in the shipped squads, 68% where nobody runs and 54% in Arma's.
+
+### The still second of a run
+
+A run lasts 2.50 s in the mean, 1.14 s of it under 1 m/s. Where that goes, over 4,481 runs of shipped squads [`P1`, `P2`, `P4`]:
+
+| What he is doing | Seconds a run | Share of the deaths on a run (1,083 traced) |
+| --- | --- | --- |
+| Moving | 1.38 | 46% |
+| Walk ordered with `doMove`, body not yet moving. A third of this is turning | 0.45 | 25% |
+| Changing posture, mostly getting up from prone | 0.37 | 22% |
+| Direct hop running, turning or starting | 0.27 | 5% |
+| Waiting for the walk to be issued | 0.02 | 0.3% |
+
+**How the walk was issued first:** `doMove` because there was no room to blend into a hop, 1,748 (22% dead). Direct hop, 1,558 (21%). `doMove` for a wounded man, 495 (**53%**). `doMove` because his leader was moving to cover too, 304 (13%). Obstacle in the way, 159 (31%). Other, 217.
+
+**The faults that other work suspects here**
+
+| Suspect | Count | Reading |
+| --- | --- | --- |
+| A route answer lost or late (`claude/sweep_and_routes`) | 102 of 4,460 runs waited more than 0.25 s for their first order, 20 more than 0.5 s | Not here. The median wait is 0.03 s |
+| A run called off under Arma's attack order (`claude/test_reliability`) | 123 runs began under an ATTACK, 44 of them dead. Two were called off for it | Not here |
+| The turn before a direct hop, slower at low frame rates | 0.25 s a run at 30 fps, 0.29 s at 60 | Real, 5% of the deaths on a run, and no slower at 30 fps |
+| A squad whose leader is dead | The first leader was dead when 1,411 runs were asked for. 265 of their men died on them, 24% of the deaths on a run | Not what kills on the run: 19% of these runs end in death against 24% while the leader lives. But 30% of them are called off as *order replaced*, and 45% of soldiers called off are dead within 10 s, against 23% of those who reach a hold |
+| The leader himself | 707 runs, **54%** dead, 34% of the deaths on a run | He walks in front, and gets the fire |
+| The ten-second limit for a wounded man (`claude/wounded_cover_time`) | 65 walks of the wounded timed out. 20 soldiers were dead within 10 s of a timeout, of 2,314 dead | It could touch 1% of the deaths at 80 m |
+
+*Whether a dead man still led is inferred from the death of soldier 0.* A new leader takes over after some seconds, which the logs of these panels do not show.
+
+So the still second is mostly the body: starting to walk, turning and getting up. No single fault in the code holds him there. Removing it would shorten a run that should not have started.
+
+### At 200 m the same orders cost kills, not lives
+
+128 missions [`P3a`, `P3b`]:
+
+| 200 m | Kills | Deaths a soldier |
+| --- | --- | --- |
+| Shipped | 2.13 | 0.22 |
+| Fight From Cover (two squads) | +0.28 ±0.10 | −0.06 ±0.02 |
+| No Reactive Cover | +0.57 ±0.10 | −0.02 ±0.03 |
+| No stance orders | −0.04 ±0.14 | 0.00 ±0.03 |
+| Neither | +0.68 ±0.10 | −0.03 ±0.02 |
+| Everything off | +0.71 ±0.08 | 0.00 ±0.03 |
+| Arma's handling | +0.44 ±0.12 | +0.07 ±0.03 |
+
+- **A finding by the plan's rule: everything off does not equal Arma's handling here.** It kills 0.27 ±0.09 more and loses 0.07 ±0.03 fewer. The difference lies inside the margins set beforehand but beyond two standard errors. What the cut leaves in place is bCombat's own danger FSM in Arma's stead, hearing, and the skill bookkeeping. *Which of them helps was not examined.*
+- **Fight From Cover** gains less than its mark of 0.36 kills, and saves lives. See [its record](../plans/contact_posture.md#read-again-by-wave-and-by-field).
+
+### Fields are not equal, and what that did to first waves
+
+The nine fields of a mission stand in three columns. In 2,880 squads of these missions, with each arm's mean taken out, the middle column (fields 1, 4 and 7) kills 0.32 ±0.04 fewer and loses 0.08 ±0.01 more a soldier. The third kills 0.24 ±0.04 more. *Why is not known.* Here every arm visits every field equally often, so it cancels.
+
+In the three-wave panels of the contact-posture work it cancels only over all waves. **Their first waves put each arm on the same three or six fields in every mission:** Look Before Lying Down always on the middle column, Arma's handling always on the third, shipped never on the third. So first-wave figures from those panels mix the arm with its field, mine in the first section above and the recount alike.
+
+## The plan as it was written before the runs
 
 **Scene.** `cover_80_lethal` of the [arms probe](probes/first_contact/arms/arms.sqf): nine squads of six side by side, each walks into three ambushers at 80 m, a low concrete barrier 6 m in front of every soldier. 60 s. YELLOW. **One wave a mission**, half the missions at 30 fps and half at 60. Shipped burst lengths. Build `883316b`.
 

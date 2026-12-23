@@ -114,12 +114,13 @@ private _other = [];
 [bcombat_allow_lean, false, "Native lean defaults off"] call BCT_assertEqual;
 [bcombat_allow_contact_look, false, "Look Before Lying Down defaults off"] call BCT_assertEqual;
 [bcombat_allow_hold_fight, false, "Fight From Cover defaults off"] call BCT_assertEqual;
+[bcombat_allow_answer_fire, false, "Answer Close Fire defaults off"] call BCT_assertEqual;
 [bcombat_allow_steady_travel, true, "Keep Moving Under Fire defaults on"] call BCT_assertEqual;
-[count _ours, 88, "bCombat should register 88 settings"] call BCT_assertEqual;
+[count _ours, 89, "bCombat should register 89 settings"] call BCT_assertEqual;
 [_other, [], "every bCombat setting should be in bCombat or bCombat Advanced"] call BCT_assertEqual;
 [_main - _mainExpected, [], "only feature switches should be in the bCombat category"] call BCT_assertEqual;
 [_mainExpected - _main, [], "every feature switch should be in the bCombat category"] call BCT_assertEqual;
-[count _advanced, 88 - count _mainExpected, "the rest should be in bCombat Advanced"] call BCT_assertEqual;
+[count _advanced, 89 - count _mainExpected, "the rest should be in bCombat Advanced"] call BCT_assertEqual;
 
 // 5. Mission-placed entity InitPost (runs BEFORE PostInit) must already see PreInit + CBA Settings.
 [BCT_bootSuppressionDuration, [0.2, 0.2], "mission force override should reach the scalar and backing array by InitPost"] call BCT_assertEqual;
