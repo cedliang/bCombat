@@ -22,7 +22,8 @@ Every multi-squad scene uses mirrored orientations (`_w`: West attacking / East 
 | `bench_teamfight.sqf` | VR | `route_edit_24v24_w`, `route_edit_24v24_e` | 150 s | Broken-ground advance with a 90° east waypoint edit at 55 s mid-contact and reserve counter-shift |
 | `bench_teamfight_altis.sqf` | Altis | `altis_village_24v24_w`, `altis_village_24v24_e` | 150 s | Real-terrain defended village on dry outdoor coordinates verified on Altis (with real map structures exported for replay) |
 | `bench_teamfight_cal.sqf` | VR | `cal_broken_8v8_w`, `cal_broken_8v8_e` | 120 s | Small-scale 8v8 calibration of broken-ground contact and observer output |
-| `bench_teamfight_cal.sqf` | VR | `broken_ground_24v24_minimal_w` | 150 s | Minimal-observation overhead control (no raycast loop, no cover-search wrapper, no tick logs) |
+| `bench_teamfight_cal.sqf` | VR | `broken_ground_24v24_minimal_w` | 150 s | Minimal-observation overhead control (no raycast loop, no tick logs) |
+| `bench_teamfight_cal.sqf` | VR | `broken_ground_24v24_searches_w` | 150 s | The same scene with the cover-search timer installed. The only scenario that writes into the mod |
 | `bench_teamfight_cal.sqf` | VR | `ctrl_quiet_turn` | 100 s | Focused control: 8-soldier quiet advance with waypoint edit at 45 s |
 | `bench_teamfight_cal.sqf` | VR | `ctrl_useful_vs_blind` | 90 s | Focused control: low usable barriers vs tall blind fences with opponent firing 20 s then shifting |
 | `bench_teamfight_cal.sqf` | VR | `ctrl_blocked_interrupted` | 90 s | Focused control: blocked cover approach and leader pause / command interruption |
@@ -40,7 +41,7 @@ Observer state uses the `BTF_` prefix and never writes `bcombat_*` variables, ne
   - Intended vs issued move before `bcombat_owner_log` (on builds without decision records) is unobservable; `bcombat_cover_decision` is logged only where present.
   - Suppression recovery uses `bcombat_suppression_level >= 15` or recent `Suppressed` EH (≤ 4 s) as a proxy for meaningful suppression pressure.
   - Useful cover fire counts primary shots linked to `HitPart` impacts on enemies while screened with fresh personal sight; suppressing near-misses are counted separately in raw shots and cannot be distinguished from wasted rounds without a trajectory proxy.
-  - Cover search competition wraps `bcombat_fnc_cover_evaluate` transparently in `full` mode only (restored at cleanup) and is absent in `minimal` mode.
+  - Cover search competition is timed only where a scenario sets `timeSearches` (`broken_ground_24v24_searches_w`), by a pass-through wrapper on `bcombat_fnc_cover_evaluate` that is restored at cleanup. Everywhere else the observer writes nothing into the mod, and the search fields read −1 or `na`.
   - Server-only headless runs measure server AI locality (`localSrv`) and never substitute for client/Zeus/SP human playtests.
 
 ## Statistical design and harness enhancements
@@ -218,7 +219,7 @@ Host dev2: 32 logical CPUs, 31 GB, Arma 3 server 2.22.154089, CBA 3.20.0.261124,
 
 Read in full (`teamfight_observer.sqf`, 1,430 lines). It never orders a soldier, never calls `reveal`, never sets a bCombat setting or a `bcombat_` unit variable, and nothing under `addons/` reads its `BTF_` variables on units and projectiles. Its event handlers (`FiredMan`, `HitPart`, `Suppressed`, `Killed`) return nothing that the engine uses.
 
-- **One write into the mod.** In full mode it replaces the global `bcombat_fnc_cover_evaluate` with a timing wrapper for the length of the fight and restores it afterwards. The wrapper passes `_this` through and returns the result unchanged, so no decision changes, but every cover evaluation pays two `diag_tickTime` reads and an array push. The file header said it never mutates bCombat state; corrected in `08410da`. If the mod ever finalises its functions, the assignment fails as a script error, which the runner reports. The wrapper only sees the server's calls.
+- **One write into the mod, now opt-in (`7e8e38e`).** As reviewed, full mode replaced the global `bcombat_fnc_cover_evaluate` with a timing wrapper for the length of the fight and restored it afterwards. The wrapper passes `_this` through and returns the result unchanged, so no decision changes, but every cover evaluation pays two `diag_tickTime` reads and an array push. Only `broken_ground_24v24_searches_w` installs it now. The file header said it never mutates bCombat state; corrected in `08410da`. If the mod ever finalises its functions, the assignment fails as a script error, which the runner reports. The wrapper only sees the server's calls.
 - **Ground truth stays in the observer.** It reads every enemy's true position (nearest enemy within 350 m, three nearest within 300 m), `checkVisibility` between soldier and enemy and FIRE-geometry rays from enemy eyes to the soldier's torso, only to compute its outputs.
 - **Its load is not free.** Sampling runs unscheduled in four batches every 0.125 s, each soldier every 0.5 s with up to five rays and six visibility checks. The original record measured 4.4% of wall time and +10.6 ms at the 95th percentile of frame time on VR. Both builds pay it, but a build that raycasts more itself may feel it more. The minimal-observation scenario is the control for this.
 
@@ -239,9 +240,9 @@ Every participation and blindness measure inherits the hybrid: `protObs`, `covUs
 
 ### What is fragile
 
-1. **Positional records with no layout version.** `BTF_TICK` (17 fields), `BTF_UNIT_SUM` (32), `BTF_SQUAD_SUM` (17) and `BTF_PERF` (20) are read by index in the analyzer, the replay, the coordinator's recount and [the baseline recount](../research/probes/larger_fights_baseline/recount.py). A field inserted in the observer shifts every reader silently. *Larger: add a layout version to `BTF_META` and check it in every reader.*
+1. **Positional records.** `BTF_TICK` (17 fields), `BTF_UNIT_SUM` (32), `BTF_SQUAD_SUM` (17) and `BTF_PERF` (20) are read by index in the analyzer, the replay, the coordinator's recount and [the baseline recount](../research/probes/larger_fights_baseline/recount.py). A field inserted in the observer shifts every reader silently. *Improved in `7e8e38e` and `4737bd3`: `BTF_META` carries the observer's version (1 when absent), and the paired analyzer refuses to pool runs of different versions or server configurations. The probe readers accept both versions.*
 2. **One fight per worker log.** The parser keys ticks by second alone, so a worker that ran two scenarios (an `ab` run without `--fresh-missions`) merged both fights without a word. *Fixed in `9c33b0f`: a second `BTF_META` is now a parse error and the mission drops out of the paired tables.*
-3. **The leader is not logged.** Readers take the lowest living uid of the squad as its leader.
+3. **The leader was not logged.** Readers took the lowest living uid of the squad as its leader. *Fixed in `7e8e38e`: `BTF_LEAD` names the engine's leader each frame. For older logs `recount.py` rebuilds it from the leader-pause events; the stand-in was wrong in about 9% of squad-frames on v1.25 and 2% on master.*
 4. **Sampling time is nominal.** A soldier is sampled every fourth `sleep 0.125`, and `aSustStp` counts eight samples as four seconds. A scheduled `sleep` ends on a frame, so at 30 fps the real spacing is longer: frames, nominally one a second, came every 1.25 s or so on dev2 (113 to 127 per 150 s fight, the same on every build). Tick times are rounded seconds, so about one second in five has no frame. Comparisons at equal frame rate are fair; durations in seconds are not exact.
 5. **A3 Support's push at 70 s appends a second waypoint.** The squad takes it only after reaching the first, but from 70 s the observer measures its progress and objective toward the second.
 6. **The Altis world is a full copy of `mission.sqm`** with other positions. It drifts when the VR mission changes. `apply_world_fixtures` could patch the positions instead.

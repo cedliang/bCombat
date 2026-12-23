@@ -196,8 +196,9 @@ def main():
         for p in pairs:
             x, y = p[2]['base'], p[2]['head']
             rows.append((sum(h['s'] for h in x['holds']), sum(h['s'] for h in y['holds']), x['secs'][TAILS[2]] + x['secs'][TAILS[3]], y['secs'][TAILS[2]] + y['secs'][TAILS[3]],
-                         len(x['holds']), len(y['holds']), x['secs'][DUTY[3]], y['secs'][DUTY[3]]))
-        for label, i in (('seconds held', 0), ('seconds held more than 10 s after the last threat', 2), ('seconds held with nothing to do', 6), ('holds', 4)):
+                         len(x['holds']), len(y['holds']), x['secs'][DUTY[3]], y['secs'][DUTY[3]],
+                         sum(x['secs'][k] for k in DUTY[1:]), sum(y['secs'][k] for k in DUTY[1:])))
+        for label, i in (('seconds held', 0), ('seconds held with no near miss or hit in the last 6 s', 8), ('seconds held more than 10 s after the last threat', 2), ('seconds held with nothing to do', 6), ('holds', 4)):
             ds = [r[i + 1] - r[i] for r in rows]
             print(f"  -- {label}: base {sum(r[i] for r in rows):.0f} head {sum(r[i + 1] for r in rows):.0f}, pairs lower/equal/higher {sum(d < 0 for d in ds)}/{sum(d == 0 for d in ds)}/{sum(d > 0 for d in ds)}   "
                   + ' '.join(f'{r[i]:.0f}/{r[i + 1]:.0f}' for r in rows))
