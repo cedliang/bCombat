@@ -60,6 +60,21 @@ The baseline said the extra standing on master is late, on a move order without 
 - **With the real leader**, rebuilt from the pause events in the old logs, leader stalls of ten seconds or more are 24 (316 s) against 42 (797 s) at 30, still 10 of 10 pairs, and 20 (259 s) against 21 (389 s) at 60, 4 of 6.
 - "Six or fewer defenders left" selects on an outcome of the fight. The rows after 90 s do not, and are the ones to quote.
 
+**The coordinator's recount agrees.** A separate script, `tmp/ov/coord_check/role_split.py` in the main checkout, counts every living attacker sample after 20 s as standing below 0.3 m/s or not, with the lowest living uid as the leader and the observer's task code as the state.
+
+| Panel | Standing share, v1.25 and master | Gap | Leaders' part | Followers' part | In cover holds | Free on a move order |
+| --- | --- | --- | --- | --- | --- | --- |
+| 30 fps, ten pairs (`ab1-f6a503c2a9af`), after 20 s | 0.642 and 0.724 | +0.083, 10 of 10 | 13% | 87% | 75% | 17% |
+| The same, after 90 s | 0.581 and 0.688 | +0.107, 10 of 10 | 17% | 83% | 13% | 84% |
+| 60 fps, six pairs (`ab1-02cf63c46ac4`), after 20 s | 0.637 and 0.729 | +0.092, 6 of 6 | 27% | 73% | 122% | −72% |
+| The same, after 90 s | 0.570 and 0.678 | +0.108, 6 of 6 | 29% | 71% | 71% | −3% |
+| Master against itself at 30, ten pairs (`ab1-56e41edb9bf2`), after 20 s | 0.715 and 0.729 | +0.014, 6 of 10 | | | | |
+
+- Leaders are 14% of living attacker samples, so at 30 their part of the gap is their share of the soldiers and no more.
+- **The make-up of the gap differs between the caps.** At 30 the late gap is soldiers standing free on a move order, followers above all (0.372 against 0.444 of samples). At 60, on six pairs, the gap is in cover holds throughout and free standing does not differ. The size of the gap is the same at both.
+- A single pair of the same build differs by −0.07 to +0.15 on this measure, so only the count of pairs and the pooled figure carry weight.
+- The parts do not sum to 100% because other states (fire pauses, and tasks v1.25 names differently) move too.
+
 **What this changes.** Three attempts and two running experiments aim at the standing leader. He is real and worth about a tenth of the gap unless the followers respond to him. The larger part is followers in cover holds, which may be the mod working as designed: more moves arrive at cover and fewer are abandoned. The question there is whether a hold outlasts the threat, which is the fault the maintainer described in play. The late-stall predecessor had counted the same thing from its side and set it aside: follower time in holds 0.080 on v1.25 against 0.161 on master, already there on the control `5f6d839`.
 
 **What the coordinator did with it.** The two agents on the leader were told to judge their arms on the whole squad as well: sustained stops and standing time by role and state. The teamfight successor was given the followers' holds as its next analysis, from existing panels and the reference panel, ahead of the formation-refresh control: how long a hold lasts on each build, what releases it, what the soldier does after, and whether he is held longer than the threat lasts.
