@@ -3,7 +3,7 @@
     python3 -I sequence.py DIR ARM[,ARM...]        # arms as read_arms.py names them, plus native and off
 
 The first tables are means over living soldiers' samples. The chain gives, per soldier, the median time of the first close
-pass, of knowing the shooter (knowledge 4), of the first request to lie down, of lying down and of the first shot, and
+pass, of knowing the shooter (knowledge 4), of unitPos first reading Down, of lying down and of the first shot, and
 then the wait from knowing to the first shot by the posture the soldier was in when he came to know.
 """
 from collections import defaultdict
@@ -72,7 +72,7 @@ for arm in arms:
     rows = chain[arm]
     early = lambda key: sum(r[key] is not None and r[key] < 6 for r in rows) / len(rows)
     print(f"  {arm:14s} n={len(rows)}  first pass {median([r['passed'] for r in rows]):.2f}  "
-          f"asked to lie {median([r['asked'] for r in rows]):.2f} ({early('asked'):.0%} in 6 s)  "
+          f"unitPos Down {median([r['asked'] for r in rows]):.2f} ({early('asked'):.0%} in 6 s)  "
           f"lies {median([r['down'] for r in rows]):.2f} ({early('down'):.0%} in 6 s)  "
           f"knows {median([r['knows'] for r in rows]):.2f}  first shot {median([r['shot'] for r in rows]):.2f}")
     for stance, word in (("S", "standing"), ("C", "crouching"), ("P", "lying")):
