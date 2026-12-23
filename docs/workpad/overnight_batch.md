@@ -241,3 +241,15 @@ Measured by the coordinator on 23 December between 14:20 and 14:45, with one com
 So the host idles at about 90% through most of a run, memory is the standing limit, and the CPU limit is a property of particular fights. A worker count that suits a small scene starves a costly one, with nothing else on the machine. That last row also means part of `claude/first_contact`'s evidence ran starved, and its agent was told.
 
 **The queue was changed to match.** Until 14:50 the wrapper gave every run larger than two servers the machine to itself, and four agents waited up to two and a half hours behind one long run. It now has four kinds: `small` (two processes, three at a time), `big` (up to eight in ordinary scenes), `heavy` (more than eight, 24 against 24 panels, repeats with a Headless Client) and `solo` (nothing else runs, for measuring the machine). A small, a big and a heavy run share the machine. The harness's own admission is host-wide and keeps memory safe. Each agent was told to compare the frame rate of a run that shared the machine with one that did not, and to repeat a starved case before counting it. Runs queued before the change keep the old behaviour until their agent resubmits them. The host log is `tmp/overnight/hostcpu.csv` in the main checkout.
+
+## The static round
+
+Launched on 23 December about 15:30, while the simulation queue was the bottleneck. Three agents that start no Arma server: they read code, history, public sources and output already on disk. Each builds on master `d7e1241`. Shared rules are `tmp/ov/briefs/RULES_STATIC.md` in the main checkout, with one brief each beside it.
+
+| Branch | Question | Why now |
+| --- | --- | --- |
+| `claude/late_stall_origin` | What did v1.25 do for the leader who now stands late in the fight? Every path in v1.25 that could command him, what became of each, and what ends a stand in the recorded 24 against 24 frames of each build | Three attempts tried to move him. Nobody asked what used to. The routine cut back in v1.26 is the first suspect |
+| `claude/frame_rate_audit` | What in the mod depends on the frame rate or on which clock it reads? With a prediction, committed first, of which tests and measures shift at 60 | The mod was tuned at 30 and plays at 20 to 170. The prediction turns `claude/harness_speed`'s runs at 60 into a test of the reading |
+| `claude/framework_compatibility` | What do Antistasi Ultimate, ACE3 and Zeus Enhanced do to a soldier and to a short-lived agent, read from their public source against bCombat's guards | It is where the mod is played, with three Headless Clients, and it answers by reading part of what holds `claude/route_planner_agent` |
+
+Each hands back ranked findings, what is fine, and the runs it wants scheduled. None may be merged without review. A research report alone is the coordinator's to merge.
