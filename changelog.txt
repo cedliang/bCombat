@@ -15,6 +15,8 @@ Unreleased
 
 * A soldier called off a run to cover during an attack no longer walks on to that cover a few seconds later. He stays with what replaced it: returning fire, dodging a grenade or your mission's new order.
 
+* During an attack, a soldier on his way to cover is less often led past it toward the enemy.
+
 v1.29
 -----
 
