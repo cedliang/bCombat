@@ -302,6 +302,16 @@ A one-term change to the first decision cannot fix this. Most soldiers make that
 3. *The gap at rest.* The gap is N − B with Reactive Cover off. A cut explains part of it if it gives back rounds by 2.5 standard errors or more at both frame rates; its share is (cut − B) / (N − B). What the arm with everything cut does not give back is unexplained by these causes. If the gap itself is below 3 standard errors, there is nothing to share out and the study's item is withdrawn.
 4. A mission below 28 or 55 fps, or slower than 0.97 of real time, is run again.
 
+**Added after set A and set C at 30 fps, before the runs it describes.** Those two runs say that Reactive Cover and bCombat's own drop to the ground each cost rounds in the first ten seconds. Whether that buys anything is a separate question, which needs ambushers who can be killed.
+
+| Run | Missions | Arms |
+| --- | --- | --- |
+| `cover_200_lethal`, 60 s, 30 and 60 fps | 40 mixed, three waves | B and B with the Reactive Cover setting off for that squad alone, B without stance requests, B with neither, N, XB |
+| `hidden_120` (smoke), 20 s, 30 fps, two servers | as many as fit in 40 minutes | B, B with 0.2 s bursts, N |
+
+5. *Reactive Cover costs kills* if B kills fewer ambushers in 60 s than B with it off by 3 standard errors or more at both frame rates. It *buys lives* if fewer of B's soldiers die by the same standard. The size is quoted with its 95% interval. The same rule is applied to the stance requests.
+6. *The 0.2 s burst matters* if rounds fired while no enemy is in sight, or close passes and suppression at the ambushers, differ between B and B with 0.2 s bursts by 2.5 standard errors or more.
+
 ## Limits
 
 - **One scene family.** VR flat ground, one barrier type per soldier, three riflemen at skill 0.3 holding still, default squad skill. Real terrain offers taller cover and folds in the ground, which would change what a move buys in sight. The ambushers never move, and their own reactions are bCombat's in every arm.

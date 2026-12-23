@@ -16,13 +16,12 @@
 //     reveal  no confirmation of a contact it sees
 //     all     every one of these
 //     b02     suppressive bursts of 0.2 s for riflemen, the value the benchmark missions force, instead of 1.5 s
-//     cover   no evasive cover (only with the cover setting on)
+//     cover   the Reactive Cover setting reads off for this soldier (only useful with the setting on)
 params ["_launch", "_mission", "_scene", "_arms", "_waves", "_coverOn"];
-_scene params ["_kind", "_range", ["_window", 20]];
+_scene params ["_kind", "_range", ["_window", 20], ["_lanes", 9], ["_lethal", false]];
 private _loaded = _launch != "native";
 private _walk = 8;
 private _bearing = 35;
-private _lanes = 9;
 
 // Event times by [kind, [field, soldier]].
 FCA_shot = { (FCA_events getOrDefault [_this, [], true]) pushBack time; };
@@ -35,7 +34,7 @@ if (_loaded) then {
 	FCA_cut = { _this select 1 in ((_this select 0) getVariable ["FCA_cuts", []]) };
 	FCA_orig = createHashMapFromArray ([
 		"suppression_apply_skills", "stance_set", "task_fire_raise", "task_set", "suppress", "danger",
-		"suppression_accumulate", "initiative_try", "reveal", "danger_fallback_may_stop", "is_in_detail_range", "evasive_cover"
+		"suppression_accumulate", "initiative_try", "reveal", "danger_fallback_may_stop", "is_in_detail_range"
 	] apply { [_x, missionNamespace getVariable ("bcombat_fnc_" + _x)] });
 	FCA_count = {
 		params ["_u", "_what"];
@@ -87,10 +86,6 @@ if (_loaded) then {
 		if ([_this select 0, "reveal"] call FCA_cut) exitWith {};
 		_this call (FCA_orig get "reveal")
 	};
-	bcombat_fnc_evasive_cover = {
-		if ([_this select 0, "cover"] call FCA_cut) exitWith { (_this param [8, []]) set [0, true]; "" };
-		_this call (FCA_orig get "evasive_cover")
-	};
 	bcombat_fnc_danger_fallback_may_stop = {
 		if ([_this select 0, "nostop"] call FCA_cut) exitWith { false };
 		private _r = _this call (FCA_orig get "danger_fallback_may_stop");
@@ -102,13 +97,35 @@ if (_loaded) then {
 		_this call (FCA_orig get "is_in_detail_range")
 	};
 };
+if (_loaded) then {
+	// The setting is global, so for one soldier it is switched off around every function that reads it about him.
+	{
+		private _name = "bcombat_fnc_" + _x;
+		private _code = missionNamespace getVariable _name;
+		FCA_orig set ["cover:" + _x, _code];
+		missionNamespace setVariable [_name, compile format ['
+			if !([_this select 0, "cover"] call FCA_cut) exitWith { _this call (FCA_orig get "cover:%1") };
+			private "_r";
+			private _args = _this;
+			isNil {
+				private _saved = bcombat_allow_cover;
+				bcombat_allow_cover = false;
+				_r = _args call (FCA_orig get "cover:%1");
+				bcombat_allow_cover = _saved;
+			};
+			if (isNil "_r") exitWith {};
+			_r
+		', _x]];
+	} forEach ["evasive_cover", "position_observe", "owner_peek_intact", "can_pause_attack", "can_extend_cover", "may_raise_in_cover",
+		"position_intact", "position_free", "stance_set", "can_move_to_cover", "describe_cover_block", "initiative_shift_free"];
+};
 private _allCuts = ["skill", "stance", "fire", "danger", "level", "tasks", "reveal", "cover"];
 
 // One line per living soldier: what he does, what he sees and knows, what bCombat asks of him.
 FCA_sample = {
 	params ["_lane"];
 	private _t = time - (_lane get "t0");
-	private _amb = _lane get "amb";
+	private _amb = (_lane get "amb") select { alive _x };
 	private _out = _lane get "out";
 	{
 		private _u = _x;
@@ -148,7 +165,7 @@ FCA_sample = {
 			(behaviour _u) select [0, 1], _ws param [4, -1], (_ws param [6, 0]) toFixed 2, animationState _u
 		] + _bco) joinString ",");
 	} forEach (_lane get "team");
-	(_lane get "asup") pushBack ((_amb apply { (getSuppression _x) toFixed 2 }) joinString "/");
+	(_lane get "asup") pushBack ((((_lane get "amb") apply { (getSuppression _x) toFixed 2 }) + [_t toFixed 2]) joinString "/");
 };
 FCA_loaded = _loaded;
 FCA_live = [];
@@ -157,7 +174,7 @@ private _eh = addMissionEventHandler ["EachFrame", {
 	private _lane = createHashMap;
 	{ if ((_x get "next") < (_lane getOrDefault ["next", time])) then { _lane = _x; }; } forEach FCA_live;
 	if (count _lane > 0) then {
-		_lane set ["next", time + 0.25];
+		_lane set ["next", time + ([0.25, 1] select (time - (_lane get "t0") > 12))];
 		[_lane] call FCA_sample;
 	};
 }];
@@ -167,7 +184,7 @@ for "_w" from 0 to (_waves - 1) do {
 	FCA_events = createHashMap;
 	private _fields = [];
 	for "_l" from 0 to (_lanes - 1) do {
-		private _arm = _arms select ((10 * _global + _l) mod (count _arms));
+		private _arm = _arms select (((_lanes + 1) * _global + _l) mod (count _arms));
 		(_arm splitString "-") params ["_base", ["_cutText", ""]];
 		private _cuts = _cutText splitString "+";
 		if ("all" in _cuts) then { _cuts = +_allCuts; };
@@ -252,7 +269,8 @@ for "_w" from 0 to (_waves - 1) do {
 				private _p = _spot getPos [6 * (_k - 1), _bearing + 90];
 				private _u = _ag createUnit [["O_Soldier_F", "BCT_O_Soldier_F"] select _loaded, _p, [], 0, "NONE"];
 				_u setVariable ["FCA_id", [_f get "l", 10 + _k]];
-				_u allowDamage false;
+				_u allowDamage _lethal;
+				_u addEventHandler ["Killed", { ["death", (_this select 0) getVariable "FCA_id"] call FCA_shot; }];
 				_u allowFleeing 0;
 				_u disableAI "PATH";
 				_u setPosATL [_p select 0, _p select 1, 0];
@@ -285,7 +303,7 @@ for "_w" from 0 to (_waves - 1) do {
 				private _f = _x;
 				{
 					if (time > (_x getVariable ["FCA_burst", 0])) then {
-						private _living = (_f get "team") select { alive _x };
+						private _living = [[], (_f get "team") select { alive _x }] select (alive _x);
 						if (_living isNotEqualTo []) then {
 							_x doSuppressiveFire ((getPosASL selectRandom _living) vectorAdd [0, 0, 1]);
 							_x setVariable ["FCA_burst", time + 3 + random 3];

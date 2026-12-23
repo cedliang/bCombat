@@ -44,7 +44,11 @@ def read(path):
             squads[w, l]["rows"].append(v)
         elif kind == "Q":
             m, w, l, _, row = rest.split(" ", 4)
-            squads[w, l]["asup"] += [mean(float(x) for x in e.split("/")) for e in row.split(",")]
+            for e in row.split(","):
+                one, two, three, *t = (float(x) for x in e.split("/"))
+                alive = [x for x in (one, two, three) if x >= 0]
+                # The first runs logged no time here: their samples are about 0.3 s apart.
+                squads[w, l]["asup"].append((t[0] if t else 0.3 * len(squads[w, l]["asup"]), mean(alive or [0])))
         elif kind == "E":
             m, w, l, idx, what, row = rest.split(" ", 5)
             squads[w, l]["ev"][what, int(idx)] += [float(x) for x in row.split(",")]
@@ -117,12 +121,9 @@ def measure(s, window):
         out["enemy hits"] += sum(lo <= t < hi for t in s["ev"]["taken", i])
         out["enemy passes"] += sum(lo <= t < hi for t in s["ev"]["pass", i])
         out["enemy rounds"] += sum(lo <= t < hi for t in s["ev"]["shot", i])
-    n = len(s["asup"])
-    if n:
-        # Samples of a field are a quarter of a second apart from its start.
-        step = max(r["t"] for r in s["rows"]) / max(1, n - 1) if s["rows"] else 0.25
-        inside = [v for k, v in enumerate(s["asup"]) if lo <= k * step < hi]
-        out["enemy suppression"] = mean(inside) if inside else 0
+        out["kills"] += any(lo <= t < hi for t in s["ev"]["death", i])
+    out["cleared"] = float(out["kills"] == 3)
+    out["enemy suppression"] = mean([v for t, v in s["asup"] if lo <= t < hi] or [0])
     return out
 
 
@@ -188,6 +189,7 @@ def main():
         ["rate ready", "rate ready no task", "rate ready task", "rate ready S", "rate ready C", "rate ready P", "s|ready", "s|ready P"],
         ["s|S", "s|C", "s|P", "s|stopped", "level", "ac|ready", "s|still, knows, held by line of fire"],
         ["enemy hits", "enemy passes", "enemy suppression", "enemy rounds", "r|unseen", "s|unseen"],
+        ["kills", "cleared", "deaths", "hits taken", "enemy hits", "enemy rounds", "rounds"],
     ]
     for keys in groups:
         print(f"\n{'arm':12s}{'n':>5s}" + "".join(f"{k:>{max(21, max(len(x) for x in keys) + 2)}}" for k in keys))

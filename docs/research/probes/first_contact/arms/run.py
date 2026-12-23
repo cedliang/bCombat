@@ -1,7 +1,7 @@
 """First-contact arms on disposable dedicated servers: bCombat, parts of it, its fallback, and Arma's own soldiers.
 
     python3 docs/research/probes/first_contact/arms/run.py LAUNCH[:N] [LAUNCH[:N] ...] --set A|C|NAMES
-        [--fps 30|60] [--scene cover_200|cover_80|hidden_120|open_200] [--waves 4] [--jobs 8] [--out DIR]
+        [--fps 30|60] [--scene cover_200|cover_80|hidden_120|open_200|cover_200_lethal] [--waves 4] [--jobs 8] [--out DIR]
 
 LAUNCH is what the server starts with, N how many missions:
   native   no mods at all
@@ -29,7 +29,9 @@ SETS = {
     # Cover setting off, as in the study's comparison at rest: one thing cut at a time.
     "C": (False, ["B", "N", "B-skill", "B-stance", "B-fire", "B-danger", "B-level", "B-all", "B-b02", "XB", "B"]),
 }
-SCENES = {"cover_200": ("cover", 200), "cover_80": ("cover", 80), "hidden_120": ("hidden", 120), "open_200": ("open", 200)}
+SCENES = {"cover_200": ("cover", 200), "cover_80": ("cover", 80), "hidden_120": ("hidden", 120), "open_200": ("open", 200),
+          # The ambushers can be killed.
+          "cover_200_lethal": ("cover", 200)}
 
 
 def main():
@@ -40,6 +42,7 @@ def main():
     parser.add_argument("--scene", default="cover_200", choices=SCENES)
     parser.add_argument("--window", type=float, default=20)
     parser.add_argument("--waves", type=int, default=4)
+    parser.add_argument("--lanes", type=int, default=9, choices=range(1, 10), help="fields per wave; fewer for the costly smoke scene")
     parser.add_argument("--jobs", type=int, default=8)
     parser.add_argument("--first", type=int, default=0, help="number of the first mission, to extend an earlier run")
     parser.add_argument("--ref", default="67a037c")
@@ -83,7 +86,7 @@ def main():
             names = {"native": ["N"], "off": ["X"]}.get(launch, arms)
             for _ in range(int(count or 1)):
                 quoted = ", ".join(f'"{a}"' for a in names)
-                params = (f'["{launch}", {number}, {args.fps}, ["{kind}", {distance}, {args.window}], [{quoted}], '
+                params = (f'["{launch}", {number}, {args.fps}, ["{kind}", {distance}, {args.window}, {args.lanes}, {str(args.scene.endswith("_lethal")).lower()}], [{quoted}], '
                           f'{args.waves}, {str(cover).lower()}]')
                 files = {
                     "initServer.sqf": (HERE / "server.sqf").read_bytes(),
@@ -99,7 +102,7 @@ def main():
                 spec = harness.ShardSpec(number + 1, ["test_probe"], False, 60 + args.waves * 45.0)
                 tasks.append((spec, pbo, f"m{number}", empty if launch == "native" else built.mod_dir))
                 metas.append(dict(run=run_id, mission=number, launch=launch, fps=args.fps, scene=args.scene, cover=cover, arms=names,
-                                  waves=args.waves, window=args.window, build=None if launch == "native" else built.revision, mission_sha=digest,
+                                  waves=args.waves, lanes=args.lanes, window=args.window, build=None if launch == "native" else built.revision, mission_sha=digest,
                                   checkout=harness._git("rev-parse", "HEAD")))
                 number += 1
         ns = argparse.Namespace(image=harness.DEFAULT_IMAGE, volume=harness.DEFAULT_VOLUME, verbose=False, timeout=900, jobs=str(args.jobs))
