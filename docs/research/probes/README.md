@@ -29,14 +29,17 @@ The [current gameplay investigations](../README.md#current-gameplay-investigatio
 - [Movement authority](movement_authority/README.md), its [owner-side player and Zeus recorder](movement_authority/manual.md) and [uninterrupted ATTACK travel](attack_launch/README.md)
 - [Animation queues](animation_queue/README.md), [formation paths](formation_path/README.md) and [cover path handover](cover_path_handover/README.md)
 - [Movement execution under fire](movement_execution/README.md)
+- [Simulation speed, frame rate and an idle Headless Client](time_acceleration/README.md)
+- [Harness speed: frame cap, shard plan and launch pacing](harness_speed/HANDOFF.md)
 - [Cover departures](cover_departures/README.md), [stance at release](cover_departures/exit/README.md), [native group turns](group_turn/README.md) and [recognising a productive position](position_value/README.md)
 - [Same-batch competing contact opportunities](contact_opportunities/README.md)
 - [Squad movement in towns](town_fluidity/README.md) on Altis streets, with its own launcher
 - [Ground ahead of a stopped follower](../follower_bound.md#reproduction): a log-only trace for the 24v24 teamfight scenes, with its readers
 - [Full-suite reliability](suite_reliability/README.md): engine probes, archive reader and shard replay
 - [How a soldier's skill reads back](skill_readback/README.md) after a write, on the server and a client
-- [Firing range](skill_hit_curve/README.md): hits and spotting by sub-skill, difficulty and the engine's own suppression, with its own launcher
+- [Firing range](skill_hit_curve/README.md): hits and spotting by sub-skill, difficulty and the engine's own suppression, and every round of the fire-effect lanes, with its own launchers
 - [Fire at an enemy out of sight](unseen_fire/README.md): what makes a soldier fire at a remembered place, how to end it, and readers for the covering-fire panels and whole fights
+- [Late pose after a claim](framework_compatibility/README.md), for the framework guards
 
 ## Reproduction
 

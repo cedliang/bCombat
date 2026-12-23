@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 
-from .manifest import read_manifest
+from .manifest import frame_settings, read_manifest
 from .tables import comparison_cells
 
 SIDES = ("base", "head")
@@ -383,6 +383,9 @@ def check_compatibility(runs: list[Run]) -> None:
             if main_pbos.setdefault(info["mod_sha256"], info["pbo_sha256"]) != info["pbo_sha256"]:
                 raise ValueError(f"{run.name} inconsistent main PBO digest for the same mod")
         fields = {key: meta[key] for key in ("mission_sha256", "server_cfg_sha256")}
+        # The frame cap changes what a benchmark measures. The idle cap also changes the config digest, but
+        # -limitFPS and the step observer do not, so compare the requested settings themselves.
+        fields.update({f"frame {key}": value for key, value in frame_settings(meta).items()})
         fields.update(meta["scenarios"])
         for key in ("arma", "cba"):
             versions = set(meta["environment"][key]) - {None}

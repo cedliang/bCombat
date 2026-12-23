@@ -26,6 +26,7 @@ DEFAULT = Path(__file__).resolve().parent.parent / ".hemttout" / "test" / "histo
 MEASURES = (
     ("server fps", lambda r: r.get("perf", {}).get("fps")),
     ("lowest fps", lambda r: r.get("perf", {}).get("fpsmin")),
+    ("longest frame ms", lambda r: r.get("perf", {}).get("maxms")),
     ("sim/real", lambda r: (r["perf"]["sim"] / r["perf"]["real"]) if r.get("perf", {}).get("real") else None),
     ("lowest sim/real", lambda r: r.get("perf", {}).get("ratiomin")),
     ("script delay s", lambda r: r.get("perf", {}).get("lag")),

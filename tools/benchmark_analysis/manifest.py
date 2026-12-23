@@ -16,6 +16,23 @@ SHA256 = r"[0-9a-f]{64}"
 REVISION = r"[0-9a-f]{40}(?:[0-9a-f]{24})?"
 
 
+# Frame settings a run requested (run_tests.py --idle-fps, --limit-fps, --step-trace). A manifest written before
+# they existed ran with these defaults: no idleFPSLimit, -limitFPS=1000 on the server, no step observer.
+FRAME_DEFAULTS = {"idle_fps": None, "limit_fps": None, "step_trace": False}
+FRAME_RANGES = {"idle_fps": (5, 60), "limit_fps": (5, 1000)}
+
+
+def frame_settings(meta: dict) -> dict:
+    return {**FRAME_DEFAULTS, **meta.get("frame", {})}
+
+
+def describe_frame(meta: dict) -> str:
+    frame = frame_settings(meta)
+    idle = "stock (engine 30)" if frame["idle_fps"] is None else frame["idle_fps"]
+    limit = "1000 on the server, none on the client" if frame["limit_fps"] is None else frame["limit_fps"]
+    return f"idle cap {idle} · -limitFPS {limit}{' · step trace' if frame['step_trace'] else ''}"
+
+
 def file_digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -78,6 +95,15 @@ def validate_metadata(meta: dict) -> None:
             require(re.fullmatch(SHA256, build[key]), f"{side} {key}")
     for key in ("mission_sha256", "server_cfg_sha256"):
         require(re.fullmatch(SHA256, meta[key]), key)
+    if "frame" in meta:
+        frame = meta["frame"]
+        require(isinstance(frame, dict) and set(frame) == set(FRAME_DEFAULTS), "frame settings")
+        for key, (low, high) in FRAME_RANGES.items():
+            require(frame[key] is None or (type(frame[key]) is int and low <= frame[key] <= high), f"frame {key}")
+        require(type(frame["step_trace"]) is bool, "frame step_trace")
+    if "frame_observed" in meta:
+        require(isinstance(meta["frame_observed"], dict) and set(meta["frame_observed"]) <= {"base", "head"},
+                "frame_observed")
     require(meta["scenarios"], "empty scenarios")
     for key, case in meta["scenarios"].items():
         require(re.fullmatch(r"[\w.-]+/[\w.-]+", key), "scenario name")

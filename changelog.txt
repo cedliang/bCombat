@@ -3,6 +3,16 @@ Unreleased
 
 * A soldier gets his normal aiming accuracy and spotting distance back after suppression. This fixes the known issue listed under v1.29. Soldiers run by a Headless Client, or by a player's own machine on a server, were hit hardest: nearly all of them kept part of the penalty for the rest of the mission. On the server itself it was a few soldiers in a large fight. A mission or Zeus can still change a soldier's skill. Soldiers who already lost skill in a mission under way do not get it back.
 
+* Working out a run to cover through a town no longer stalls the game for up to a tenth of a second. bCombat now limits the time it spends looking for corners to cut. On a long, winding route a soldier may run a few metres further than he needs to.
+
+* A soldier who is made to surrender, or given a scripted animation, in the middle of a dash to cover now keeps the pose. bCombat used to play its stop animation over it. A soldier claimed in mid-dash without a pose runs on for up to 3 m before he stops. A pose that a script sends 0.3 to 0.5 s after it makes the soldier captive or locks his animation can still be lost.
+
+* When a script locks a soldier's `ANIM` during a bCombat action, for example a framework's surrender or revive, `MOVE`, `TARGET`, `AUTOTARGET` and `FSM` now stay off until the script unlocks `ANIM`. bCombat gives its own locks back then. Locked on their own during an action, they can still come back on when it ends.
+
+* A soldier whose `ANIM` is disabled is no longer thrown prone under fire and no longer sent to cover.
+
+* A suppressed soldier who moves to another machine and back, for example to a headless client, no longer stays prone or crouched for good.
+
 v1.29
 -----
 

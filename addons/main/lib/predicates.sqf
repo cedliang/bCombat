@@ -148,6 +148,15 @@ bcombat_fnc_is_ai_unit = {
 		&& { isNull (_unit getVariable ["BIS_fnc_moduleRemoteControl_owner", objNull]) }
 };
 
+// True when a mission owns the soldier's body: he is captive, or a script has locked his animation, as those that
+// pose a prisoner, a medic or a guard do. bCombat then plays no animation on him. Scripted animations ignore the lock,
+// so the engine would not stop one.
+bcombat_fnc_body_claimed = {
+	params [["_unit", objNull, [objNull]]];
+
+	captive _unit || { !(_unit checkAIFeature "ANIM") }
+};
+
 // True when a soldier is physically and mission-script permitted to reposition.
 bcombat_fnc_can_reposition = {
 	params [["_unit", objNull, [objNull]]];
@@ -156,8 +165,10 @@ bcombat_fnc_can_reposition = {
 		&& { canMove _unit }
 		&& { !(stopped _unit) }
 		&& { _unit checkAIFeature "PATH" }
+		// A standing soldier under an animation lock does not walk on an order (VR probe).
+		&& { _unit checkAIFeature "ANIM" }
 		// A direct hop switches this off while it runs (lib/hop.sqf). A mission lock set during those few seconds
-		// cannot be told from the hop's own, so the hop's restore lifts it, as any save/restore pair would.
+		// cannot be told from the hop's own, so the hop's restore lifts it, unless ANIM is locked too (lib/unit.sqf).
 		&& { _unit checkAIFeature "MOVE" || { [_unit] call bcombat_fnc_hop_active } }
 		&& { !(_unit getVariable ["bcombat_garrisoned", false]) }
 		&& {
@@ -192,6 +203,7 @@ bcombat_fnc_describe_ineligibility = {
 		case (!canMove _unit): { "cannot move" };
 		case (stopped _unit): { "stopped" };
 		case (!(_unit checkAIFeature "PATH")): { "PATH lock" };
+		case (!(_unit checkAIFeature "ANIM")): { "ANIM lock" };
 		case (!(_unit checkAIFeature "MOVE")): { "MOVE lock" };
 		case (_unit getVariable ["bcombat_garrisoned", false]): { "garrisoned" };
 		case (
@@ -529,8 +541,8 @@ bcombat_fnc_hop_eligibility = {
 	if (!alive _unit) exitWith { ["dead"] };
 	if !([_unit] call bcombat_fnc_is_ai_unit) exitWith { ["not eligible"] };
 	if ([_unit] call bcombat_fnc_hop_active) exitWith { ["already hopping"] };
-	if !([_unit] call bcombat_fnc_can_reposition) exitWith { ["cannot reposition"] };
 	if !(_unit checkAIFeature "ANIM") exitWith { ["animation locked"] };
+	if !([_unit] call bcombat_fnc_can_reposition) exitWith { ["cannot reposition"] };
 	if (damage _unit >= 0.5 || { (_unit getHitPointDamage "hitLegs") >= 0.5 }) exitWith { ["wounded"] };
 
 	private _stance = toUpper (unitPos _unit);

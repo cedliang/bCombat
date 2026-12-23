@@ -1,0 +1,26 @@
+diff --git a/tools/test_harness/bcombat_test.VR/tests/test_hc_long_strides.sqf b/tools/test_harness/bcombat_test.VR/tests/test_hc_long_strides.sqf
+index 07acc05..d19b3be 100644
+--- a/tools/test_harness/bcombat_test.VR/tests/test_hc_long_strides.sqf
++++ b/tools/test_harness/bcombat_test.VR/tests/test_hc_long_strides.sqf
+@@ -7,6 +7,7 @@ private _saved = bcombat_allow_long_strides;
+ bcombat_allow_long_strides = true;
+ // The HC must not start strides of its own, or a sample could catch one.
+ [{ bcombat_allow_long_strides = false }] remoteExec ["call", _hc];
++diag_log format ["[BCOMBAT_TEST] INFO stride probe: setting switched off on the client at mission time %1", time];
+ {
+ 	private _wait = _x;
+ 	private _base = [2300 + 900 * _forEachIndex, 6900, 0];
+@@ -49,11 +50,11 @@ bcombat_allow_long_strides = true;
+ 		waitUntil { sleep 0.1; time > _until || { _team findIf { !local _x } < 0 } };
+ 		private _arrived = _team apply { behaviour _x };
+ 		sleep 3;
+-		BCT_strideReply = [_team apply { [local _x, behaviour _x] }, _arrived];
++		BCT_strideReply = [_team apply { [local _x, behaviour _x] }, _arrived, bcombat_allow_long_strides, _team apply { _x getVariable ["bcombat_stride", []] }, time];
+ 		publicVariableServer "BCT_strideReply";
+ 	}] remoteExec ["spawn", _hc];
+ 	[[{ !isNil "BCT_strideReply" }, 20, 0.05] call BCT_waitUntil, "HC replied"] call BCT_assertTrue;
+-	diag_log format ["[BCOMBAT_TEST] INFO stride transfer at %1 arrived as %2", _wait, BCT_strideReply select 1];
++	diag_log format ["[BCOMBAT_TEST] INFO stride transfer at %1 arrived as %2 HCsetting=%3 after3s=%4 strides=%5 hcTime=%6 serverTime=%7", _wait, BCT_strideReply select 1, BCT_strideReply select 2, (BCT_strideReply select 0) apply { _x select 1 }, BCT_strideReply select 3, BCT_strideReply select 4, time];
+ 	[BCT_strideReply select 0, _team apply { [true, "COMBAT"] }, format ["everyone in COMBAT after a transfer at %1", _wait]] call BCT_assertEqual;
+ 	[_team] call BCT_cleanup;
+ } forEach [-1, 0, 0.1, 0.3, 1];
