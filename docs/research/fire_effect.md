@@ -41,8 +41,11 @@
 - **Fire at a place (Q4).**
   - **`doSuppressiveFire` at a remembered position works.** It fired 14–20 rounds in 15 s at an enemy hidden behind a wall, in both arms. The rifleman aimed within 2 m of the remembered point, or at a bare point 25 m away when ordered there.
   - **`doWatch` or `doTarget` followed by `suppressFor` fired 0–1 rounds** (n = 4 per arm). These are the commands bCombat's own burst issues for an enemy it cannot see (`bcombat_fnc_suppress`): `doWatch` on the perceived position, then `suppressFor`. So **bCombat's suppressive burst very likely fires nothing once its target is out of sight**. The probe issued the commands directly, not through bCombat's function.
-  - The `Suppress` command ends by itself 10–15.5 s after it starts. In bCombat it then became `ATTACK` in 10 of 13 lanes, native 5 of 14. In `ATTACK` the soldier mostly kept firing at the place, and `doFollow` did not move him.
-  - Ending or handing back the command earlier: *see the resume* (follow-up F2).
+  - The `Suppress` command ends by itself 10–15.5 s after it starts. In bCombat it then became `ATTACK` in 10 of 13 lanes, native 5 of 14. In `ATTACK` the soldier mostly kept firing (where his rounds went was not measured), and `doFollow` did not move him.
+  - **Only `doWatch objNull` ended it early.** It stopped his fire at once (3 of 3 lanes, bCombat arm). Where he had not yet gone to `ATTACK`, `doFollow` then brought him back (2 of 2).
+    - `suppressFor 0`, `doStop`, `doFollow` and `doMove` 5 s into the command changed nothing (10 lanes).
+    - Once he is in the `ATTACK` that follows, `doFollow` never brings him back (23 of 23).
+    - The native arm of this follow-up still has to be repeated.
 
 **Implication.** The decisive variable is close passes per second per enemy. The giving end is where a change belongs. Fire at the remembered position with `doSuppressiveFire` instead of `doWatch` plus `suppressFor`, and concentrate fire on one enemy rather than spreading it. Tuning the level would not help.
 
@@ -444,11 +447,32 @@ Case A1. The rifleman's rounds were counted in each window. "Aim" is how far fro
 - **How the command ends.** Where nothing else intervened, the `Suppress` command ended by itself.
   - **Ending in no command.** It ended at 28.5 s, 15 s after the order at the probe's 0.5 s sampling. He then switched to `MOVE` with `doFollow` at 40 s.
   - **Ending in `ATTACK`.** It ended earlier, at 23–27.5 s.
-  - **bCombat.** 10 of 13 lanes ended in `ATTACK`. In 9 of those 10 he kept firing at the place, 15–19 rounds in each later window, stayed in `ATTACK` through `doFollow` at 40 s, and moved under 8 m in all.
+  - **bCombat.** 10 of 13 lanes ended in `ATTACK`. In 9 of those 10 he kept firing, 15–19 rounds in each later window, stayed in `ATTACK` through `doFollow` at 40 s, and moved under 8 m in all.
     - The exception had `doWatch objNull` at 28 s and stopped firing (n = 1).
   - **Native.** 5 of 14 lanes ended in `ATTACK`. In all 5 he kept firing, including one with `suppressFor 0` at 28 s.
 - **The leader's `ATTACK`.** In 7 of 28 lanes in each arm the engine's team leader sent the rifleman to `ATTACK` before 13 s (8.5–12 s), so the command never took; in one more lane that had no command it came at 16 s. He moved 15–96 m.
-- **The end methods are inconclusive in A1.** `suppressFor 0`, `doWatch objNull`, `doTarget objNull`, `doStop`, `doFollow` and `doMove` were applied at 28 s, after most `Suppress` commands had already ended. Follow-up F2 applies them at 18 s, with `/noattack` lanes for the leader confound. *See the [resume](#resume).*
+- **The end methods are inconclusive in A1.** `suppressFor 0`, `doWatch objNull`, `doTarget objNull`, `doStop`, `doFollow` and `doMove` were applied at 28 s, after most `Suppress` commands had already ended.
+
+**Ending it early and handing back** (case F2, bCombat arm). `doSuppressiveFire` was aimed at the remembered position at 13 s. The end method came at 18 s, 5 s into the command, and `doFollow` at 30 s. In the `/noattack` lanes the group had `enableAttack false`. The F2 native run is invalid: nobody moved or fired before the command in any lane, and the leader never walked. Its repeat is pending (*see the [resume](#resume)*).
+
+| End method at 18 s | Valid / lanes | Rounds 18–30 s | `currentCommand` | After `doFollow` at 30 s |
+| --- | --- | --- | --- | --- |
+| none (`keep`) | 2 / 3 | 14–15 | `Suppress`, then `ATTACK` at 25.5–27.5 s | stays `ATTACK`, 21–22 rounds in 30–45 s |
+| `suppressFor 0` | 3 / 3 | 15 | the same, `ATTACK` at 26–28 s | stays `ATTACK`, 22–23 rounds |
+| `doStop` | 2 / 3 | 14 | the same, `ATTACK` at 26–28 s | stays `ATTACK`, 21–22 rounds |
+| `doFollow` | 3 / 3 | 13–14 | the same, `ATTACK` at 25–27.5 s | stays `ATTACK`, 21–23 rounds |
+| `doMove` 10 m east | 2 / 3 | 14–15 | `ATTACK` at 25 s (1); no command at 28.5 s (1) | `ATTACK`: 22 rounds; no command: `MOVE`, 0 rounds, follows |
+| **`doWatch objNull`** | 2 / 2 | **0** | `Suppress` until 28.5 s, then no command | **`MOVE`, 0 rounds, follows** (10.6–19.7 m) |
+| `doTarget objNull` | 0 / 1 | | | |
+
+A lane is valid when the command took, that is when the leader had not sent the rifleman to `ATTACK` before 13 s.
+
+- **`doWatch objNull` is the only method tried that stops `doSuppressiveFire`.** He stopped firing at once, in 2 of 2 lanes here and in the one A1 lane where it came after `ATTACK`. Nothing else ended the firing, the 15 s command or the `ATTACK` that followed it.
+  - `currentCommand` still read `Suppress` until its natural end, so it is not a reliable sign that he is firing.
+- **The `ATTACK` after `Suppress` is not the group's attack.** It followed in 4 of 5 `/noattack` lanes as well.
+  - `enableAttack false` did prevent the leader's early `ATTACK`: it occurred in 0 of 7 `/noattack` lanes, against 4 of 17 others.
+  - Who issues the later `ATTACK` (the engine's `Suppress` task or bCombat's own engagement) is *verify*.
+- **A soldier in that `ATTACK` cannot be handed back with `doFollow`.** That held in 13 of 13 lanes here and 10 of 10 in A1. Even after `doWatch objNull` had stopped his firing, he stayed in `ATTACK` (A1, n = 1).
 
 ### Why the level stays at 5–10 under a squad's fire
 
@@ -485,9 +509,10 @@ The answer to "why is the response flat?" is therefore partly the giving end. Th
   - (b) Let bCombat's suppressive burst keep firing at a hidden enemy's perceived position with `doSuppressiveFire`.
 
   Both are individual decisions and need no squad planner. Both need a plan for command ownership:
-  - `doSuppressiveFire`'s `Suppress` lasts 10–15 s by itself.
-  - It often turns into an `ATTACK` that ignores `doFollow`.
-  - Whether `suppressFor 0`, `doWatch objNull` or a new order ends it early is the open question F2 is meant to answer.
+  - `doSuppressiveFire`'s `Suppress` lasts 15 s by itself.
+  - In bCombat it usually turns into an `ATTACK` that ignores `doFollow`, even with `enableAttack false`.
+  - `doWatch objNull` stops the firing at once. If it comes before the `ATTACK`, the soldier then follows `doFollow`. No other end method tried did either. An owner would have to end the burst with `doWatch objNull` well before the 15 s run out (bCombat arm only, n = 2–3).
+  - Who issues the later `ATTACK`, and whether it can be released, is *verify*.
 
   Perceived knowledge only: aim at `targetKnowledge` select 6 or the bCombat memory point, never at the enemy object's true position. *Verify* that select 6 is not true position once knowledge really decays; here it tracked him behind the wall.
 - **The receiving end: no level tuning.** Raising `bcombat_penalty_bullet` three-fold doubles the level and only modestly deepens the cut. It also slows the recovery of a level that does not govern his fire anyway.
