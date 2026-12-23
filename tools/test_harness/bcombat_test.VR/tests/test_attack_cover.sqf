@@ -1,10 +1,11 @@
 // Cover moves coexist with an engine ATTACK (lib/task.sqf bcombat_fnc_cover_travel).
 // Under an ATTACK the engine buries doMove without moving the soldier, so the cover move runs as a moveTo, and the
 // ATTACK is no order that replaces it.
-// K1 and K2 run in nine squads side by side. One soldier's moveTo under an ATTACK is no promise: the engine's attack
-// takes the leg back in about one of twenty and the move then runs out of time (docs/research/late_orders.md).
+// K1 and K2 run in nine squads side by side. One soldier's moveTo under an ATTACK is no promise: here the engine's attack
+// took the leg back in 68 of 288 squads, on v1.29 and with later changes alike, and the move then ran out of time or was
+// given up as dragged off (docs/research/late_orders.md).
 //   K1: a RED subordinate in ATTACK, sent to a spot 16 m off (no hop), walks toward it by moveTo, is not abandoned as
-//       "order replaced", and gives TARGET/AUTOTARGET back; a hold's hand-back (doFollow) leaves no STOP. Six of the
+//       "order replaced", and gives TARGET/AUTOTARGET back; a hold's hand-back (doFollow) leaves no STOP. Four of the
 //       nine arrive; the others say why they gave up.
 //   K2: preempting such a moveTo mid-run stops the soldier short of the spot, ends the cover move, and he does not
 //       come back to the spot in the next 14 s: the ATTACK must not walk the abandoned leg after the stop.
@@ -198,6 +199,7 @@ BCT_attackLane = {
 	// --- K1 ---
 	([_k1, -16] call _send) params ["_started", "_dest"];
 	_slot set ["k1started", _started];
+	_slot set ["k1at", time toFixed 1];
 	_slot set ["k1moveTo", [{ [_k1, "moving", "moveTo"] call _logHas }, 3, 0.05] call BCT_waitUntil];
 	private _trace = [];
 	private _gaps = [];
@@ -263,8 +265,9 @@ BCT_attackLane = {
 	_slot set ["k2over", !([_k2] call bcombat_fnc_cover_moving) && { _k2 checkAIFeature "MOVE" } && { _k2 checkAIFeature "PATH" }
 		&& { ((_k2 getVariable ["bcombat_task", []]) param [1, ""]) != "bcombat_fnc_task_move_to_cover" }];
 	// The ATTACK has him again and may send him anywhere but on to the spot he was called off. Without
-	// bcombat_fnc_cover_end_leg he stands and sets off for it again: 42 of 42 soldiers came 4 m nearer within
-	// 7.9 s, and none of 48 did with it. A window of 6 s missed half of them.
+	// bcombat_fnc_cover_end_leg he stands and sets off for it again 3.7 to 7.9 s later: 68 of 69 soldiers came within
+	// 4 m of it in 14 s (docs/plans/cover_leg_end.md). With it none of 114 came within 8 m, though the attack itself
+	// takes some of them a few metres that way. A window of 6 s missed half of those who go on.
 	private _nearest = _k2 distance2D _dest;
 	private _path = [];
 	private _next = 0;
@@ -279,7 +282,8 @@ BCT_attackLane = {
 		};
 		sleep 0.1;
 	};
-	_slot set ["k2gained", (_at select 1) - _nearest];
+	_slot set ["k2nearest", _nearest];
+	_slot set ["k2from", _at select 1];
 	_slot set ["k2path", _path];
 	_slot set ["k2log", [_k2] call BCT_ownerEntries];
 };
@@ -325,11 +329,16 @@ private _late = [];
 	[_slot getOrDefault ["k1released", false], format ["K1 the move or its hold should be released (%1, cmd=%2 log=%3)", _lane, _slot getOrDefault ["k1command", ""], _log]] call BCT_assertTrue;
 	[_slot getOrDefault ["k1command", "STOP"] != "STOP", format ["K1 no STOP may be left after the hand-back (%1)", _lane]] call BCT_assertTrue;
 } forEach _taken;
-diag_log format ["[BCOMBAT_TEST] INFO K1 %1 of %2 arrived", count _taken - count _late, count _taken];
-[count _taken - count _late >= 6, format ["K1 at least six soldiers should arrive (%1 of %2 did; the others: %3)", count _taken - count _late, count _taken, _late]] call BCT_assertTrue;
+diag_log format ["[BCOMBAT_TEST] INFO K1 %1 of %2 arrived (sent at, arrived, metres left: %3)", count _taken - count _late, count _taken,
+	_taken apply { [_x getOrDefault ["k1at", ""], _x getOrDefault ["k1arrived", false], _x getOrDefault ["k1left", ""]] }];
+// 24 in a hundred do not arrive, so fewer than four of nine would be chance in one mission of 135. In 32 missions the least
+// was five. A build that gives a doMove under the ATTACK instead gets none there.
+[count _taken - count _late >= 4, format ["K1 at least four soldiers should arrive (%1 of %2 did; the others: %3)", count _taken - count _late, count _taken, _late]] call BCT_assertTrue;
 
 private _ran = _taken select { _x getOrDefault ["k2running", false] };
-[{ (_x get "case") == "" } count _ran >= 5, format ["K2 the moveTo should get at least five soldiers running (%1 of 7, logs=%2)", { (_x get "case") == "" } count _ran, (_taken - _ran) apply { _x getOrDefault ["k2log", []] }]] call BCT_assertTrue;
+// The engine's attack keeps some soldiers from setting off within 16 s, which is no concern of this check. Three
+// runners are enough for it: without the fix 68 of 69 walk on.
+[{ (_x get "case") == "" } count _ran >= 3, format ["K2 the moveTo should get at least three soldiers running (%1 of 7, logs=%2)", { (_x get "case") == "" } count _ran, (_taken - _ran) apply { _x getOrDefault ["k2log", []] }]] call BCT_assertTrue;
 {
 	private _slot = _x;
 	private _lane = format ["squad %1", _slots find _slot];
@@ -349,14 +358,14 @@ private _ran = _taken select { _x getOrDefault ["k2running", false] };
 	if ((_slot get "case") == "player") then {
 		[_pulse < 0, format ["K2p a player's Engage must not be interrupted (%1, log=%2)", _lane, _log]] call BCT_assertTrue;
 	} else {
-		[(_slot get "k2gained") <= 4, format ["K2 he must not walk on to the abandoned spot (%1, came %2 m nearer in 14 s, log=%3, seconds/command/left/plan error=%4)", _lane, (_slot get "k2gained") toFixed 1, _log, _slot get "k2path"]] call BCT_assertTrue;
+		[(_slot get "k2nearest") > 6, format ["K2 he must not walk on to the abandoned spot (%1, called off %2 m out, came within %3 m in 14 s, log=%4, seconds/command/left/plan error=%5)", _lane, (_slot get "k2from") toFixed 1, (_slot get "k2nearest") toFixed 1, _log, _slot get "k2path"]] call BCT_assertTrue;
 	};
 } forEach _ran;
 {
 	private _case = _x;
 	[_ran findIf { (_x get "case") == _case } >= 0, format ["K2 the %1 case should get its moveTo", _case]] call BCT_assertTrue;
 } forEach ["order", "player"];
-diag_log format ["[BCOMBAT_TEST] INFO K2 metres nearer to the abandoned spot: %1", _ran apply { [_x get "case", (_x get "k2gained") toFixed 1] }];
+diag_log format ["[BCOMBAT_TEST] INFO K2 case, metres left when called off and at the nearest: %1", _ran apply { [_x get "case", (_x get "k2from") toFixed 1, (_x get "k2nearest") toFixed 1] }];
 BCT_attackLane = nil;
 BCT_attackLogHas = nil;
 BCT_attackWait = nil;
@@ -378,10 +387,22 @@ private _hAttackers = [];
 [count _hAttackers >= 1, "K3 a subordinate should take an engine ATTACK"] call BCT_assertTrue;
 if (count _hAttackers >= 1) then {
 	private _h = _hAttackers select 0;
-	// A low wall west of it, its lee within the halt leash.
-	private _wall = createVehicle ["Land_BagFence_Long_F", (getPosATL _h) vectorAdd [-6, 3, 0], [], 0, "CAN_COLLIDE"];
-	_wall setDir 0;
-	_cleanup pushBack _wall;
+	// A low wall west of it, its lee within the halt leash (8 m). Two of sixteen soldiers only paused and then went on
+	// with their attack by 4 or 5 m, which left the wall out of reach. The wall is then put beside him where he stands
+	// next, with his search clock cleared. The search and the move are bCombat's own either way.
+	private _wall = objNull;
+	private _wallAt = [];
+	private _walls = 0;
+	private _placeWall = {
+		if (_wallAt isNotEqualTo [] && { _h distance2D _wallAt < 1.5 || { vectorMagnitude velocity _h >= 0.5 } }) exitWith {};
+		deleteVehicle _wall;
+		_wallAt = getPosATL _h;
+		_wall = createVehicle ["Land_BagFence_Long_F", _wallAt vectorAdd [-6, 3, 0], [], 0, "CAN_COLLIDE"];
+		_wall setDir 0;
+		_walls = _walls + 1;
+		_h setVariable ["bcombat_halt_next", nil];
+	};
+	call _placeWall;
 	_h setVariable ["bcombat_owner_log", []];
 	bcombat_allow_halt_cover = true;
 	private _res = "";
@@ -389,15 +410,17 @@ if (count _hAttackers >= 1) then {
 	private _answers = createHashMap;
 	private _hMoved = [{
 		if ([_h] call bcombat_fnc_in_engine_attack && { !([_h] call bcombat_fnc_has_task) }) then {
+			call _placeWall;
 			_res = [_h, _hEnemy, false] call bcombat_fnc_halt_try;
 			_answers set [str _res, (_answers getOrDefault [str _res, 0]) + 1];
 		};
 		_res == "move" || { [_h, "requested"] call _logHas }
 	}, 25, 0.25] call BCT_waitUntil;
-	[_hMoved, format ["K3 halt cover should move the stalled attacker (cmd=%1 v=%2 halt=%3 ldr=%4/%5/%6 log=%7 halt_try=%8)", currentCommand _h, (vectorMagnitude velocity _h) toFixed 1, [_hGrp] call bcombat_fnc_group_halt_state, currentCommand leader _hGrp, unitReady leader _hGrp, (vectorMagnitude velocity leader _hGrp) toFixed 1, [_h] call BCT_ownerEntries, [(keys _answers) apply { [_x, _answers get _x] },
+	_cleanup pushBack _wall;
+	[_hMoved, format ["K3 halt cover should move the stalled attacker (cmd=%1 v=%2 halt=%3 ldr=%4/%5/%6 log=%7 halt_try=%8 walls=%9)", currentCommand _h, (vectorMagnitude velocity _h) toFixed 1, [_hGrp] call bcombat_fnc_group_halt_state, currentCommand leader _hGrp, unitReady leader _hGrp, (vectorMagnitude velocity leader _hGrp) toFixed 1, [_h] call BCT_ownerEntries, [(keys _answers) apply { [_x, _answers get _x] },
 		// halt_try's own gates, in its order: retry clock, block, cover permission, age of the sighting.
 		((_h getVariable ["bcombat_halt_next", -1]) - time) toFixed 1, [_h] call bcombat_fnc_halt_block, [_h] call bcombat_fnc_can_move_to_cover,
-		((([_h targetKnowledge _hEnemy, time] call bcombat_fnc_knowledge_from_raw) param [1, -1]) toFixed 1), bcombat_halt_threat_fresh, (_h distance2D _wall) toFixed 1]]] call BCT_assertTrue;
+		((([_h targetKnowledge _hEnemy, time] call bcombat_fnc_knowledge_from_raw) param [1, -1]) toFixed 1), bcombat_halt_threat_fresh, (_h distance2D _wall) toFixed 1], _walls]] call BCT_assertTrue;
 	bcombat_allow_halt_cover = false;
 	if (_hMoved) then {
 		private _hTrace = [];

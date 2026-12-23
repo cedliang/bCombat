@@ -239,6 +239,9 @@ if (_transfer > 2 && { !isNull _move }) then {
 		_orderAt = time;
 		_orderLeft = _move distance2D _movePoint;
 		isNil {
+			// His leader may otherwise send him to ATTACK while he still stands, which replaces the order (one mission of
+			// sixteen). That is the engine's to decide and nothing this test asks about.
+			(group _move) enableAttack false;
 			_move doMove _movePoint;
 			private _given = [currentCommand _move,expectedDestination _move,count ([_move] call BCT_ownerEntries)];
 			[_move,_old] call bcombat_fnc_cover_expire;
