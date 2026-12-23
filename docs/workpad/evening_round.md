@@ -239,6 +239,15 @@ Difference from bCombat as shipped, ± one standard error over missions, first 6
 
 **Not checked.** Nobody has played either. Taller cover, a moving enemy, night, machine guns and a Headless Client are not measured. A gap the contributor names: a soldier who stood up and then finds one knee is enough goes flat for 1 to 4 s instead of firing from the knee.
 
+**A caution found afterwards, 24 December about 04:15: the panels fought three waves a mission on ground 60 m apart.** The contributor's next check found that later waves there fall into [the trap of ground that has seen a fight](#the-combat-hand-back-against-armas-own-soldier): at 80 m shipped bCombat's kills rise from 1.62 in the first wave to 2.42 in the third while Arma's stay level. The coordinator recounted both lethal panels by wave with the same script (`tmp/ov/coord_check/fc_post_wave.py`). Difference from shipped, first waves only:
+
+| First waves only | Fight: kills | Fight: deaths | Look: kills | Look: deaths | Arma's handling: kills | Deaths |
+| --- | --- | --- | --- | --- | --- | --- |
+| 200 m, low walls, 83 missions | +0.30 ±0.13 | −0.03 ±0.02 | −0.09 ±0.15 | +0.03 ±0.03 | +0.72 ±0.11 | −0.02 ±0.03 |
+| 80 m, 32 missions | **+0.77 ±0.23** | **−0.20 ±0.05** | **−0.97 ±0.27** | **+0.23 ±0.05** | +1.28 ±0.19 | −0.40 ±0.06 |
+
+At 200 m the second and third waves gave Fight +0.35 ±0.14 and +0.51 ±0.13. So on fresh ground **Fight From Cover is below its mark at 200 m and well above it at 80 m, where it also saves a fifth of a life a soldier. Look Before Lying Down is harmful at 80 m.** Both verdicts stand, the second more firmly. The gap to Arma's handling at 80 m is larger than the table above says: 1.28 kills and 0.40 of each soldier's life. The contributor's new panels fight one wave a mission and will confirm Fight at both ranges.
+
 **A finding that matters more than either prototype.** At 80 m bCombat as shipped loses 0.80 kills of three **and 0.25 more of each soldier's life** against Arma's own danger handling: 0.55 deaths a soldier against 0.30. Reactive Cover explains under a third of either. It is the first scene in which shipped bCombat gets its own soldiers killed, at the range where fights in villages and woods are decided. A study of it by arms is the next task for this contributor (`claude/close_contact`).
 
 **For the maintainer.** Play Fight From Cover: addon options, Cover & Stance, *Experimental: Fight From Cover*, with Reactive Cover and Initiative in Lulls on. An AI-led squad of six in YELLOW crossing towards low walls, three riflemen 150 to 250 m behind them, then 80 to 100 m, then a village. It works if a pinned soldier waits a few seconds, takes a knee, fires for up to 8 s and goes down, and the fight ends sooner. It has gone wrong if he bobs every second or two, the whole wall rises together, he rises into machine-gun fire or within 5 s of a hit, or the squad sticks at the wall longer than with the setting off. **A merge has to be a squash**: one commit of the first-contact study in the branch's history carries a private path.
