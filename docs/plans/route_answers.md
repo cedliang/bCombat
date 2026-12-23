@@ -66,4 +66,50 @@ No new command, claim or setting. `bcombat_route` gets one more entry, `planner`
 
 ## Results and handoff
 
-Nothing yet.
+**Walks without an answer in 0.4 s, of 120.** The dense scene gave every build the same runs. Master and the branch ran at the same moment, and so did the two single changes. A second figure is an earlier run.
+
+| Scene | Machine | Master | Planner's life alone | Handler alone | Both |
+| --- | --- | --- | --- | --- | --- |
+| Open | 20 fps | 26, 28 | 0, 0 | 20 | **0** |
+| Crowd, eight at once | 20 fps | 28, 22 | 18, 17 | 12 | **0** |
+| Dense | 20 fps | 35, 36 | 15, 15 | 36 | **15** |
+| Dense | 30 fps | 23, 23 | 14, 12 | 23 | **10** |
+| Crowd | 60 fps | 0, 0 | 2, 0 | 0 | **0** |
+| Dense | 60 fps | 15, 15 | 1, 1 | 15 | **1** |
+| Crowd | Headless Client, 50 fps | 0, 0 | 2, 4 | 0 | **0** |
+| Dense | Headless Client, 50 fps | 15, 15 | 2, 1 | 15 | **2** |
+
+Open at 30, 60 and on the client and the crowd at 30 lose none on any build.
+
+- **The planner's life (changes 1 to 3)** wins the dense ground everywhere and the open at 20.
+- **The handler in one go (change 4)** wins the crowd: first requests that nobody ever answered go from 16 of 120 to none on the client. Alone it leaves the dense ground as it is.
+- **Do not take the planner's life alone.** Asking again is what rescues a lost answer on master. Without the handler fix a longer life takes that rescue away, and crowds do worse than on master at 60 and on the client.
+
+**Against the criterion.** *Success:* dense at 30 is 10 against 23 and at 60 1 against 15, both at most half. Open at 20 is 0. *Failure, none of the three:* no scene has more walks without an answer than master, no median wait is longer, and planner time a walk in dense ground is 110 ms against 90 at 30 and 56 against 66 at 60, below 1.5 times.
+
+**Open in dense ground.** At 30, ten of the walks need more than 0.4 s or never get an answer. At 60, 11 of the 14 answers gained say that there is no usable way. The soldier then falls back at once and not after 0.4 s, but gains no route. A longer wait than 0.4 s was not tried. The numbers give no reason to ask for one.
+
+**The other planner.** The same scene with `VirtualMan_F` from `claude/route_planner_agent` brought onto `00bf89f`, without and with changes 1 to 3. Measured only, nothing merged.
+
+| Scene | Machine | No answer | Planner ms a walk |
+| --- | --- | --- | --- |
+| Open | 20 fps | 14 → 0 | 105 → 69 |
+| Crowd | 20 fps | 7 → 0 | 104 → 66 |
+| Dense | 20 fps | 39 → 16 | 226 → 167 |
+| Dense | 30 fps | 23 → 11 | 117 → 109 |
+| Dense | 60 fps | 15 → 1 | 79 → 57 |
+| Dense | Headless Client | 15 → 2 | 84 → 65 |
+
+So the gain does not depend on which agent plans. His answers come a frame sooner in the open. He loses none to the scheduler, because that branch sends him off after his handler is set. Bringing the two together conflicts in two places of `route.sqf`, the constant and the creation, and resolves as written above.
+
+**Fights: how often it matters.** Village and broken ground, 24 against 24, one mission each a build and cap.
+
+| | Master | Branch |
+| --- | --- | --- |
+| Planners asked before the first step, never answered | 17 of 76 | 0 of 47 |
+| Planners asked on the way, never answered | 9 of 71 | 0 of 49 |
+| Walks that ended without an answer | 0 of 71 | 0 of 61 |
+| Wait for a planner at 30, median and 90% | 99 and 399 ms | 67 and 174 ms |
+| The same at 60 | 38 and 197 ms | 53 and 104 ms |
+
+A lost answer costs a soldier in such a fight 0.1 to 0.3 s under fire, not his route. Master asks again in time.
