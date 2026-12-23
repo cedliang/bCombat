@@ -15,6 +15,10 @@
 //   againfollow the same, then as stopfollow
 //   againstop2  the same, then doStop twice in the frame
 //   againmoveto the same, then as moveto
+//   againquick  the moveTo given a second time when he first runs in the window, and doStop at the next check (0.05 s):
+//               the order of the cover move's re-issue and its cleanup when a preemption lands just after a re-issue
+//   againquickmoveto  the same, then as moveto instead of the doStop
+//   againquicklate    as againquick, and doStop once more 0.5 s later
 //   bcombat     bCombat on: its own cover task (bcombat_fnc_task_move_to_cover) preempted by task_clear, as K2 does
 //   bcombat0    the same with the cover move's re-issue of the moveTo switched off (bcombat_cover_attack_reasserts 0)
 // bCombat is off for every lane but the bcombat ones, and there the subordinates' danger FSM is off ("FSM"): the first launch
@@ -36,8 +40,9 @@ bcombat_allow_direct_hop = false;
 bcombat_allow_initiative = false;
 bcombat_allow_halt_cover = false;
 bcombat_cover_mode = 1;
-// The first launch (as1) ran ["none", "stop", "stopfollow", "stoplater", "moveto", "setdest", "nomove", "bcombat"].
-private _ways = missionNamespace getVariable ["BCT_attackStopWays", ["none", "stop", "stopfollow", "againstop", "againfollow", "againstop2", "againmoveto", "bcombat", "bcombat0"]];
+// The first launch (as1) ran ["none", "stop", "stopfollow", "stoplater", "moveto", "setdest", "nomove", "bcombat"],
+// the second (as2) the first nine below, the fourth (as4) ["none", "stop", "againquick", "againquickmoveto", "againquicklate", "bcombat"].
+private _ways = missionNamespace getVariable ["BCT_attackStopWays", ["none", "stop", "stopfollow", "againstop", "againfollow", "againstop2", "againmoveto", "bcombat", "bcombat0", "againquick", "againquickmoveto", "againquicklate"]];
 private _savedReasserts = bcombat_cover_attack_reasserts;
 private _roundCount = missionNamespace getVariable ["BCT_attackStopRounds", 4];
 
@@ -87,20 +92,21 @@ BCT_attackStopLane = {
 		_u moveTo _dest;
 	};
 	private _again = (_way select [0, 5]) == "again";
+	private _quick = (_way select [0, 10]) == "againquick";
 	private _againAt = -1;
 	private _running = [{
 		private _d = _u distance2D _dest;
 		private _in = _d >= 9 && { _d < 15 }
 			&& { ((velocity _u) vectorDotProduct (_dest vectorDiff getPosATL _u)) > 1.5 * _d }
 			&& { ((expectedDestination _u) param [0, [0, 0, 0]]) distance2D _dest <= 2.5 };
-		if (_again && { _againAt < 0 } && { _in || { time >= _issuedAt + 1.5 } }) then {
+		if (_again && { _againAt < 0 } && { _in || { !_quick && { time >= _issuedAt + 1.5 } } }) then {
 			_againAt = time;
 			_u doWatch (_dest vectorAdd [0, 0, 1.5]);
 			_u moveTo _dest;
 		};
-		// After a second order, interrupt from 0.5 s later, still at least 6 m out.
+		// After a second order, interrupt from 0.5 s later (the quick ways at the next check), still at least 6 m out.
 		if (_again) then {
-			_againAt >= 0 && { time >= _againAt + 0.5 } && { _d >= 6 } && { _d < 15 }
+			_againAt >= 0 && { time >= _againAt + ([0.5, 0.03] select _quick) } && { _d >= 6 } && { _d < 15 }
 				&& { ((velocity _u) vectorDotProduct (_dest vectorDiff getPosATL _u)) > 1.5 * _d }
 		} else { _in }
 	}, 16, 0.05] call BCT_waitUntil;
@@ -118,6 +124,9 @@ BCT_attackStopLane = {
 			case "againfollow": { doStop _u; call _restore; _u doFollow leader _u; };
 			case "againstop2": { doStop _u; doStop _u; call _restore; };
 			case "againmoveto": { _u moveTo getPosATL _u; call _restore; };
+			case "againquick": { doStop _u; call _restore; };
+			case "againquickmoveto": { _u moveTo getPosATL _u; call _restore; };
+			case "againquicklate": { doStop _u; call _restore; };
 			case "stoplater": { doStop _u; call _restore; };
 			case "moveto": { _u moveTo getPosATL _u; call _restore; };
 			case "setdest": { _u setDestination [getPosATL _u, "DoNotPlan", true]; call _restore; };
@@ -134,9 +143,11 @@ BCT_attackStopLane = {
 	private _reached = false;
 	private _later = _way == "stoplater";
 	private _unlock = _way == "nomove";
+	private _stopAgain = _way == "againquicklate";
 	while { time < _t0 + 6 } do {
 		if (_later && { time >= _t0 + 1 }) then { _later = false; _u doFollow leader _u; };
 		if (_unlock && { time >= _t0 + 0.5 }) then { _unlock = false; _u enableAI "MOVE"; _u doFollow leader _u; };
+		if (_stopAgain && { time >= _t0 + 0.5 }) then { _stopAgain = false; doStop _u; };
 		private _d = _u distance2D _dest;
 		if (_left3 < 0 && { time >= _t0 + 3 }) then { _left3 = _d };
 		if (_d <= 1.5) exitWith { _reached = true };

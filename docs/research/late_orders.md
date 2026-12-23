@@ -4,7 +4,7 @@
 
 ## Answer
 
-**`test_hc_locality`'s late walk after the hand-back is the engine's, not bCombat's.** bCombat issues nothing on the returned soldier, and the fixture's check fails only when the round trip is slow. Three steps add up:
+**`test_hc_locality`'s late walk after the hand-back is the engine's, not bCombat's.** bCombat issues nothing on the returned soldier, and the fixture's check fails almost only when the round trip is slow. Three steps add up:
 
 1. **The `STOP` does not cross `setGroupOwner`** (known, [command ownership §4.6](../command_ownership.md#46-locality-transfer-during-a-cover-move-or-hold)). On the headless client the soldier leaves his cover for his formation slot, out from behind the wall.
 2. **Sometimes the group does not come back when asked.** The fixture asks for it 0.2 s after it left. In 44 of 60 probe lanes with the enemy in view the soldier was local on the server again 0.0–2.4 s later. In the other 16 nothing came back until **9.0–9.3 s after the request**; once the group came back then and the soldier only 9.1 s later still. **The slow return followed an "enemy detected" in the headless client's danger FSM before the request in 16 of 17 lanes that had one, and in none of the 43 that did not.** While he waits there he runs toward his leader, out into the enemy's view, ending 5–14 m farther from the point, and stops and fires there.
@@ -20,9 +20,9 @@ The coordinator's failing trace (`sr_full1`: back 9.3 s after the cap, 62 m out,
 
 **Missions:** a mission that hands groups to a headless client loses their `STOP` (known). A group asked back while it is taking in an enemy can come back about 9 s late. An order given after it arrives starts several seconds late, as any order to a soldier with an enemy in view does. **bCombat should not act.** The order and the transfer are the mission's, and the delay is the engine's. On the server the stand has no bCombat holder. The fixture's check is too tight for the round trip it makes. It asks for 2 m of progress from where the soldier stood before the transfer, by a deadline counted from before it. See [what the test and the docs should say](#what-the-test-and-the-docs-should-say).
 
-**Part 2 (`test_attack_cover`).** *K1* (an 8 s stand and a timeout) could not have been caught by the Keep Moving Under Fire takeover in that test: the test switches Direct Cover Hops off, and the takeover needs them. *K2* (a preempted cover `moveTo` that runs on): *pending `as2`*. See [Part 2](#part-2-the-cover-movetos-under-attack).
+**Part 2 (`test_attack_cover`).** *K1* (an 8 s stand and a timeout) could not have been caught by the Keep Moving Under Fire takeover in that test. The test switches Direct Cover Hops off, and the takeover needs them. *K2* (a preempted cover `moveTo` that runs on) looks like **bCombat's own commands meeting each other**, but that is not confirmed. In every lane where the soldier ran on, the cover move had given its `moveTo` a second time (its bounded re-issue under `ATTACK`) before its cleanup's `doStop`. In the two lanes with timestamps, the re-issue came 0.04 and 0.09 s before the stop (62 fps). Preempted bCombat lanes ran on in 4 of 6 with a re-issue and 0 of 4 without (30 and 62 fps). The game's own orders ran on in 0 of 13: a `doStop` after one `moveTo` or 0.5 s or more after a second, and a `moveTo` to his own position 0.06–0.07 s after a second (bCombat off). The one plain case that would settle it, a `doStop` a frame or two after a second `moveTo`, produced no valid lane. No fix is proposed until it does. See [Part 2](#part-2-the-cover-movetos-under-attack).
 
-**Frame rates.** Part 1 ran with the server at 924–950 fps on average (a dedicated server with a headless client connected runs uncapped here; `fpsmin` 14–18, `ratiomin` 1.00) and the headless client at 50 fps in every sample (logged from `hlr8` on). `hlr8` shared the machine with other runs (6–16 of 32 logical CPUs busy) and its rates match the launches that had it alone. Part 2 ran at 30.0–30.1 fps (a server with no client connected is capped at 30 by `idleFPSLimit`). A real server runs near 70. Part 2 also ran once at 60 fps (`as2`, a temporary `idleFPSLimit = 60` in the harness's `server.cfg`, restored after). For Part 1 no tested way to run the server and headless client near a real rate is known. That check is open.
+**Frame rates.** Part 1 ran with the server at 924–950 fps on average (a dedicated server with a headless client connected runs uncapped here; `fpsmin` 14–18, `ratiomin` 1.00) and the headless client at 50 fps in every sample (logged from `hlr8` on). `hlr8` shared the machine with other runs (6–16 of 32 logical CPUs busy) and its rates match the launches that had it alone. Part 2 ran at 30.1 fps in `as1` and `as4` (a server with no client connected is capped at 30 by `idleFPSLimit`), and at 62.1 fps (`fpsmin` 41.7) in `as2`, with a temporary `idleFPSLimit = 60` in the harness's `server.cfg`, restored after and never committed. A real server runs near 70. `as3` (30 fps) was a broken mission (every soldier in the drag pose, the runner's `POSE` flag) and is left out. For Part 1 no tested way to run the server and headless client near a real rate is known. That check is open.
 
 Confidence is high that bCombat is not the cause in Part 1: there is no bCombat activity in any trace after the hand-back, and the slow return and the stand happen with bCombat off too. Confidence is high that the slow return goes with the early "enemy detected" (16 of 17 against 0 of 43), but that is a correlation, and the engine's rule is not known. The 9 s step is constant enough to suggest a retry; that is an inference. Nothing was checked with bCombat unloaded (the off lanes run bCombat's copy of the vanilla danger FSM), on another engine build or with a player on the headless client's side.
 
@@ -118,6 +118,14 @@ The soldier's own sighting does not travel. On arrival on the headless client, `
 
 When the group stayed 6 s more there, it came back 3.1–5.5 s after the request in 12 of 12 lanes, with or without a stop.
 
+**Measured and inferred.**
+
+- *Measured*, from locality as each machine reported it every frame: the request at 0.2 s; the group's and the soldier's locality on each machine; a slow return 9.0–9.3 s after the request in 16 of 60 lanes; one further 9.1 s step for a soldier after his group.
+- *Measured*, from the danger FSM's own state variable on the headless client: the "enemy detected" before the request in 16 of the 17 slow lanes and 1 of the 44 quick ones.
+- *Measured* in `lo3`: `knowsAbout` and `targetKnowledge` at the send and on arrival.
+- *Inferred*: that the engine defers the request because of the detection rather than something that comes with it. Also inferred: that the 9 s is a retry period, and that the detection is the soldier re-detecting an enemy whose personal sighting did not travel.
+- *Not checked*: whether the request is refused or queued (`setGroupOwner`'s return value was not logged), the network traffic, and any frame-rate or network-setting dependence. The server ran at about 930 fps and the headless client at 50.
+
 #### bCombat on and off
 
 The first two launches suggested bCombat on returned slowly more often: 6 of 12 against 1 of 12. The headless client runs the same fallback FSM for both, since every soldier there is outside bCombat's detail range, so a difference would have to travel with the soldier. The one candidate was bCombat's `bcombat_fnc_reveal` (`lib/geometry.sqf`), which gives the engine a precise copy of a soldier's own fresh sighting (`reveal [enemy, 4]`) on the server before the transfer.
@@ -149,11 +157,26 @@ So the transfer matters only through the drift it allows. The late start after a
 - The plain lanes (bCombat off) showed no effect of a same-frame `doFollow`, but they were confounded. The danger FSM's fallback stopped 10 of 11 interrupted soldiers 0.27 s after `TARGET` came back (`forceSpeed 0` for 4–8 s).
 - So the first hypothesis, a `doFollow` in the same frame undoing the `doStop`, has no support. The new one: a `doStop` does not end a `moveTo` that was given twice under `ATTACK`.
 
-*Second launch (`as2`, 4 rounds × 9 ways, the plain lanes' danger FSM off, the re-issue tested on its own and with bCombat's re-issue switched off): pending.*
+*Second and fourth launches.* `as2` ran at 62 fps with 4 rounds × 9 ways and the plain lanes' danger FSM off. `as4` ran at 30 fps with 4 rounds × 6 ways: a plain `moveTo` given again and interrupted at the next check (0.05 s), by a `doStop`, by a `doStop` repeated 0.5 s later, or by a `moveTo` to his own position. A lane counts only if he ran into the window 9–15 m out with the plan on the spot. 16 of 36 lanes counted in `as2` and 8 of 24 in `as4`; in the others the `ATTACK` took him elsewhere first.
+
+| Way (bCombat off unless named) | Ran on, 62 fps (`as2`) | Ran on, 30 fps (`as1`, `as4`) |
+| --- | --- | --- |
+| nothing (control) | 1/1 | 2/2 |
+| `doStop` after one `moveTo`, alone or with a same-frame `doFollow` | 0/2 | 0/1 (`as4`; `as1`'s plain lanes were confounded by the danger FSM) |
+| `moveTo` given again, `doStop` (once or twice, or with a same-frame `doFollow`) 1.8–5 s later | 0/6 | — |
+| `moveTo` given again, `moveTo` to his own position 1.9–3.5 s later (62 fps) or 0.06–0.07 s later (30 fps) | 0/2 | 0/2 |
+| `moveTo` given again, `doStop` 0.05 s later | — | no valid lane |
+| bCombat's cover task preempted, re-issue 0.04–0.09 s before | 2/2 | — |
+| bCombat's cover task preempted, re-issue at a time not logged (`as1`) | — | 2/3 (the third to 5.3 m) |
+| bCombat's cover task preempted, re-issue 1.0 s before (`as4`) | — | 0/1 |
+| bCombat's cover task preempted, no re-issue | — | 0/4 |
+
+So the same-frame `doFollow` (the first hypothesis) does not undo a `doStop`: 0 of 4. A second `moveTo` does not make the first immune to a later `doStop` either: 0 of 6. What remains is the timing. K2's preemption, like the probe's, waits for the soldier's plan to be within 2.5 m of the spot. Under the `ATTACK` the plan leaves the spot, and the cover move's re-issue brings it back. So the first moment the preemption may happen is often just after a re-issue. A `doStop` given a frame or two after a `moveTo` may not end it (*inferred, not shown in a plain lane*). The re-issue (`bcombat_cover_attack_reasserts`, `lib/task.sqf`) and the cleanup's `doStop` (`bcombat_fnc_task_move_to_cover_cleanup`) are both bCombat's, so if this holds, K2 is bCombat's. `bcombat0` (the re-issue switched off) never produced a valid lane.
 
 ## What the test and the docs should say
 
 - **Test** (for the coordinator; the brief keeps the checks): `test_hc_locality`'s "new destination and real progress" fails whenever the round trip is slow and the soldier drifted, with or without bCombat. The fix is to count from the order rather than the cap, and to ask for progress from where the soldier stood at the order. Allow for the engine stand (up to 15 s here) and the 10 s wait for the return. Alternatively, keep the enemy out of the soldier's view during the round trip; with the enemy deleted it failed 0 of 12.
+- **K2** (for whoever takes the cover move under `ATTACK`): first confirm the timing with the probe's `againquick` ways over several missions (the open check below). If a `doStop` just after a `moveTo` is lost, the candidate fix stays inside bCombat's own commands: in the cleanup, when the move's last `moveTo` is younger than about half a second, end it with a `moveTo` to his own position (it stopped him 2 of 2 times 0.06–0.07 s after a second `moveTo`) or repeat the `doStop` a moment later under the same ownership checks. It needs a setting, K2 itself as the guard at 30 and 60 fps, the three tiers and an `ab` review. Not implemented here.
 - **Docs**: [command ownership §4.6](../command_ownership.md#46-locality-transfer-during-a-cover-move-or-hold) should add two facts.
   - A group asked back to the server while its soldiers take in an enemy on the headless client can come back about 9 s later; its soldier can follow after another 9 s.
   - An order issued after the return starts 3–17 s late here, bCombat on or off.
@@ -167,6 +190,7 @@ So the transfer matters only through the drift it allows. The late start after a
 
 ## Open
 
+- K2's timing, directly: register the attack probe as the [probe readme](probes/late_orders/README.md#register-a-probe-for-one-launch) shows, with `BCT_attackStopWays` defaulting to `["againquick", "againquicklate", "againquickmoveto", "bcombat"]`, then run `python3 tools/run_tests.py --no-build -j 1 -k test_settings_init,test_zz_attack_stop --save-log tmp/lo/as5.rpt --timeout 1500`, at 30 fps and once with a temporary `idleFPSLimit = 60`. Only about a third of lanes are valid, so plan on three or more missions per rate.
 - The engine's rule for deferring `setGroupOwner`, and whether the 9 s step depends on frame rate or network settings.
 - Part 1 with the server near a real rate (about 70 fps). The headless client already ran at 50.
 - Whether the early detection on arrival depends on how long the soldier has seen the enemy before the transfer; the fixture's own lane set-up decides that.
