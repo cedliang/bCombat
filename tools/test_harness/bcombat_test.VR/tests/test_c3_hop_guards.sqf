@@ -268,6 +268,9 @@ private _subjects = [];
 		if (_label == "unconscious") then {
 			[[_s] call bcombat_fnc_hop_may_brake, "G4 unconscious: no stop animation over the medical one"] call BCT_assertFalse;
 		};
+		if (_label == "captive") then {
+			[[_s] call bcombat_fnc_hop_may_brake, "G4 captive: no stop animation over a surrender pose"] call BCT_assertFalse;
+		};
 		if (_label == "wounded") then {
 			// The engine takes the limp on from where the hop stopped.
 			private _fallback = [{ (([_s] call BCT_ownerEntries) findIf { (_x select 4) == "doMove" && { "after hop (wounded)" in (_x select 5) } }) >= 0 }, 2, 0.05] call BCT_waitUntil;

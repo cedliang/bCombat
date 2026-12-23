@@ -1020,7 +1020,8 @@ bcombat_fnc_hop_check = {
 };
 
 // True when a stop animation may be played on _unit: an AI on foot still in its body. Not for a player (Zeus
-// remote control included), the incapacitated (the medical animation owns the body), or one in a vehicle.
+// remote control included), the incapacitated (the medical animation owns the body), or one in a vehicle. Nor for a
+// captive or a soldier whose animations a mission has locked: a framework's surrender pose owns the body then.
 bcombat_fnc_hop_may_brake = {
 	params ["_unit"];
 	local _unit
@@ -1029,6 +1030,7 @@ bcombat_fnc_hop_may_brake = {
 		&& { isNull (remoteControlled _unit) }
 		&& { isNull objectParent _unit }
 		&& { lifeState _unit in ["HEALTHY", "INJURED"] }
+		&& { !captive _unit && { _unit checkAIFeature "ANIM" } }
 };
 
 // Ends _hop once: removes AnimDone, plays the brake animation if the hop started animating, holds MOVE off
