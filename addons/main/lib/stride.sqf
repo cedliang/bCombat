@@ -19,8 +19,27 @@
 
 // Seconds to wait for a path before giving his behaviour back anyway.
 bcombat_stride_window = 1;
+// Under the alarm the path comes on the next frame or not at all, so AUTOCOMBAT is back after this many seconds and at
+// least three frames. A mission that switches it off in between cannot be told apart from us, so keep this short.
+bcombat_stride_alarm_window = 0.25;
 // Under the alarm: seconds without an incoming round, a hit or a sighting of his own before a leader may plan.
 bcombat_stride_alarm_quiet = 5;
+// Under the alarm: metres a leader may be ahead of his followers' centre, along the route, and still plan. One stride can
+// carry him about 90 m, so this bounds where it starts, not how far ahead he ends.
+bcombat_stride_alarm_lead = 25;
+// Under the alarm: times a leader may plan from one spot. After that he waits for Arma to move him.
+bcombat_stride_alarm_tries = 3;
+
+// How far a leader is ahead of the centre of his living followers on the way to _goal, in metres. He knows where his own
+// men are. A leader with nobody left to follow him is out on his own.
+bcombat_fnc_stride_lead = {
+	params ["_unit", "_goal"];
+	private _mates = (units _unit) select { _x != _unit && { alive _x } };
+	if (_mates isEqualTo []) exitWith { 1e6 };
+	private _centre = [0, 0, 0];
+	{ _centre = _centre vectorAdd (getPosATL _x) } forEach _mates;
+	((_centre vectorMultiply (1 / count _mates)) distance2D _goal) - (_unit distance2D _goal)
+};
 
 // Seconds since a pass first found him free on this spot. One that finds him more than a metre away starts over.
 // The decision log keeps its own record (_var), so asking why he may not plan never moves the start of his pause.
@@ -28,7 +47,8 @@ bcombat_fnc_stride_stood = {
 	params ["_unit", ["_var", "bcombat_stride_stood"]];
 	private _stood = _unit getVariable [_var, []];
 	if (_stood isEqualTo [] || { _unit distance2D (_stood select 1) > 1 }) then {
-		_stood = [time, getPosATL _unit];
+		// The last entry counts what stride_try has already tried from this spot under the alarm.
+		_stood = [time, getPosATL _unit, 0];
 		_unit setVariable [_var, _stood];
 	};
 	time - (_stood select 0)
@@ -79,6 +99,8 @@ bcombat_fnc_can_stride = {
 	};
 
 	_travels
+		// Under the alarm a leader who is well ahead lets his squad come up first.
+		&& { !_alarm || { ([_unit, _goal] call bcombat_fnc_stride_lead) <= bcombat_stride_alarm_lead } }
 		&& { [_unit] call bcombat_fnc_is_ai_unit } && { !([_unit] call bcombat_fnc_is_player_led) }
 		&& { [_unit] call bcombat_fnc_can_reposition }
 		&& { [_unit, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act }
@@ -86,7 +108,8 @@ bcombat_fnc_can_stride = {
 		&& { !([_unit, _alarm] call bcombat_fnc_formation_engaged) }
 		// The squad catches up during the leader's stops. Leave them to Arma and only cut the long ones short.
 		&& { !_leads || { ([_unit] call bcombat_fnc_stride_stood) >= ([bcombat_stride_leader_pause, bcombat_stride_alarm_pause] select _alarm) } }
-		&& { !_alarm || { [_unit] call bcombat_fnc_stride_alarm_quiet } }
+		&& { !_alarm || { ((_unit getVariable "bcombat_stride_stood") select 2) < bcombat_stride_alarm_tries
+			&& { [_unit] call bcombat_fnc_stride_alarm_quiet } } }
 		// An order for the whole squad can land while he plans. One squadmate has to stay in COMBAT to show it. Under
 		// the alarm an order of AWARE is not borrowed, so nothing needs showing.
 		&& { _order != "COMBAT" || { (units _unit) findIf {
@@ -109,6 +132,7 @@ bcombat_fnc_stride_alarm_refusal = {
 		if ((_unit getVariable ["bcombat_suppression_level", 0]) > 25) exitWith { "suppression" };
 		if (_type != "MOVE") exitWith { "waypoint " + _type };
 		if (count _plan < 2 || { _mode != "LEADER PLANNED" } || { _plan distance2D _goal >= 3 }) exitWith { "plan " + _mode };
+		if (([_unit, _goal] call bcombat_fnc_stride_lead) > bcombat_stride_alarm_lead) exitWith { "lead" };
 		if !([_unit] call bcombat_fnc_can_reposition) exitWith { "reposition" };
 		if !([_unit, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act) exitWith { "task" };
 		if ([_unit, true] call bcombat_fnc_formation_engaged) exitWith {
@@ -120,6 +144,7 @@ bcombat_fnc_stride_alarm_refusal = {
 			}
 		};
 		if (([_unit] call bcombat_fnc_stride_stood) < bcombat_stride_alarm_pause) exitWith { "pause" };
+		if (((_unit getVariable "bcombat_stride_stood") select 2) >= bcombat_stride_alarm_tries) exitWith { "tries" };
 		if !([_unit] call bcombat_fnc_stride_alarm_quiet) exitWith {
 			private _since = time - bcombat_stride_alarm_quiet;
 			call {
@@ -159,10 +184,13 @@ bcombat_fnc_stride_try = {
 		private _stride = (_this select 0) getVariable "bcombat_stride";
 		if (!isNil "_stride") then { _stride set [2, true] };
 	}];
-	// [deadline, handler, path seen, AUTOCOMBAT switched off, AWARE borrowed]
-	private _stride = [time + bcombat_stride_window, _handler, false, _alarm, _borrow];
+	// [deadline, handler, path seen, AUTOCOMBAT switched off, AWARE borrowed, first frame it may run out]
+	private _window = [bcombat_stride_window, bcombat_stride_alarm_window] select _alarm;
+	private _stride = [time + _window, _handler, false, _alarm, _borrow, diag_frameNo + 3];
 	_unit setVariable ["bcombat_stride", _stride];
 	if (_alarm) then {
+		// Whatever comes of it, another try from this spot waits for a whole new pause.
+		_unit setVariable ["bcombat_stride_stood", [time, getPosATL _unit, ((_unit getVariable "bcombat_stride_stood") select 2) + 1]];
 		[_unit, "bcombat_stride_ai_state", ["AUTOCOMBAT"]] call bcombat_fnc_save_ai_state;
 		// The reason also says which target Arma still kept for him: these no longer hold a leader under the alarm.
 		private _held = [["", " assigned"] select !isNull assignedTarget _unit, " attack"] select !isNull getAttackTarget _unit;
@@ -170,7 +198,7 @@ bcombat_fnc_stride_try = {
 	};
 	if (_borrow) then { _unit setCombatBehaviour "AWARE" };
 	[
-		{ params ["", "_stride"]; (_stride select 2) || { time > (_stride select 0) } },
+		{ params ["", "_stride"]; (_stride select 2) || { time > (_stride select 0) && { diag_frameNo >= (_stride select 5) } } },
 		{
 			params ["_unit", "_stride"];
 			// Locality loss ends it early.

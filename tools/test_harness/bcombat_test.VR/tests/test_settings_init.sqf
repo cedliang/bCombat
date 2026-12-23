@@ -69,7 +69,7 @@ if (isDedicated) then {
 [bcombat_allow_long_strides, "Long Strides should be on by default"] call BCT_assertTrue;
 [bcombat_stride_leader_pause, 20, "Long Strides Leader Pause default should be 20"] call BCT_assertEqual;
 [bcombat_allow_alarm_strides, "Experimental Long Strides Under Alarm should be on by default on this branch"] call BCT_assertTrue;
-[bcombat_stride_alarm_pause, 10, "Long Strides Under Alarm Pause default should be 10"] call BCT_assertEqual;
+[bcombat_stride_alarm_pause, 6, "Long Strides Under Alarm Pause default should be 6"] call BCT_assertEqual;
 [bcombat_suppressive_fire_duration_mg, 4, "bcombat_suppressive_fire_duration_mg default should be 4"] call BCT_assertEqual;
 [bcombat_suppressive_fire_duration select 1, 4, "bcombat_suppressive_fire_duration MG slot should default to 4"] call BCT_assertEqual;
 private _infDefault = (cba_settings_default getVariable ["bcombat_suppressive_fire_duration_infantry", []]) param [0, -1];

@@ -461,7 +461,7 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 [
 	"bcombat_allow_alarm_strides",
 	"CHECKBOX",
-	["Experimental: Long Strides Under Alarm", "While Arma's own alarm holds an AI-led squad in COMBAT, a leader who has stood on his Move route for the Long Strides Under Alarm Pause, with no round, hit or enemy in his own sight for 5 s and no view of where he believes his target to be, plans the next stretch of the route as he would after the alarm. His AI feature AUTOCOMBAT is off for that moment, usually under a tenth of a second and at most one, and never touched when a mission has switched it off. Followers keep Arma's own trips, so the leader can get well ahead of his squad. Requires Long Strides in Combat."],
+	["Experimental: Long Strides Under Alarm", "While Arma's own alarm holds an AI-led squad in COMBAT, a leader who has stood on his Move route for the Long Strides Under Alarm Pause, with no round, hit or enemy in his own sight for 5 s and no view of where he believes his target to be, plans the next stretch of the route as he would after the alarm. His AI feature AUTOCOMBAT is off for that moment, usually under a tenth of a second, and never touched when a mission has switched it off. Followers keep Arma's own trips. A leader more than 25 m ahead of them waits, but one stride can still take him well ahead. Requires Long Strides in Combat."],
 	_catCover,
 	true,
 	1
@@ -479,9 +479,9 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 [
 	"bcombat_stride_alarm_pause",
 	"SLIDER",
-	["Long Strides Under Alarm Pause (s)", "Experimental. While Arma's alarm is up, a leader plans the route ahead once he has stood this long on his Move route in a quiet moment. Shorter keeps assaults moving and exposes leaders more often. Longer leaves more of Arma's own caution."],
+	["Long Strides Under Alarm Pause (s)", "Experimental. While Arma's alarm is up, a leader plans the route ahead once he has stood this long on his Move route in a quiet moment. He is asked every Maintenance Tick Interval, so he moves off up to two ticks later. Shorter keeps assaults moving and exposes leaders more often. Longer leaves more of Arma's own caution."],
 	_catCoverAdv,
-	[5, 30, 10, 0],
+	[3, 30, 6, 0],
 	1
 ] call CBA_fnc_addSetting;
 

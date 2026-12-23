@@ -12,6 +12,9 @@ private _saved = [bcombat_allow_long_strides, bcombat_allow_alarm_strides, bcomb
 bcombat_allow_long_strides = false;
 bcombat_stride_leader_pause = 0;
 bcombat_stride_alarm_pause = 0;
+// His own strides leave the squad behind. This test is about the change of machine.
+private _lead = bcombat_stride_alarm_lead;
+bcombat_stride_alarm_lead = 1e5;
 // The HC must not start strides of its own, or a reading could catch one.
 [{ bcombat_allow_long_strides = false }] remoteExec ["call", _hc];
 
@@ -47,7 +50,8 @@ private _walls = [[0, 2.3, 0], [0, -2.3, 0], [2.3, 0, 90], [-2.3, 0, 90]] apply 
 sleep 4;
 _enemy setPosATL _hide;
 _enemy setUnitPos "DOWN";
-// He now believes the opponent to be behind the walls.
+// A reveal alone can leave an older belief standing. He must believe the opponent to be behind the walls.
+{ _x forgetTarget _enemy } forEach units _g;
 (leader _g) reveal [_enemy, 4];
 sleep (bcombat_stride_alarm_quiet + 1);
 
@@ -103,4 +107,5 @@ bcombat_allow_long_strides = _saved select 0;
 bcombat_allow_alarm_strides = _saved select 1;
 bcombat_stride_leader_pause = _saved select 2;
 bcombat_stride_alarm_pause = _saved select 3;
+bcombat_stride_alarm_lead = _lead;
 BCT_alarmStrideReply = nil;

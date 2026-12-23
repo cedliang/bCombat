@@ -1,10 +1,12 @@
 // Long strides under Arma's alarm: a leader who has stood on the squad's MOVE route switches AUTOCOMBAT off for the
 // planning moment, so his order shows and Arma plans the route ahead. Nobody gets an order.
 //   G1-G9  guards: the setting, his pause, a recent round, hit or suppression, his own sighting, a mission lock,
-//          an order of SAFE, a follower, and the case that may stride
+//          an order of SAFE, a follower, the tries from one spot, and the case that may stride
+//   G10    a leader well ahead of his squad waits for it
 //   S1-S2  the moment itself, ordered AWARE and ordered COMBAT: lock off, order kept or borrowed, a long path,
 //          everything given back
-//   E1-E4  exits that give the lock back: a round in the moment, bCombat switched off, a change of group, a death
+//   E1-E5  exits that give the lock back: a round in the moment, bCombat switched off, a change of group, a death,
+//          and a moment in which Arma plans nothing, which must be short and start a new pause
 // The squad is ordered AWARE or COMBAT by the test; Arma's alarm comes from an opponent who stays known behind walls.
 // Maintenance would keep starting strides of its own, so the settings are on only inside each check.
 private _saved = [bcombat_allow_long_strides, bcombat_allow_alarm_strides, bcombat_stride_leader_pause, bcombat_stride_alarm_pause];
@@ -12,6 +14,9 @@ bcombat_allow_long_strides = false;
 bcombat_allow_alarm_strides = false;
 bcombat_stride_leader_pause = 0;
 bcombat_stride_alarm_pause = 0;
+// His own strides leave the squad behind. Only G10 is about that.
+private _lead = bcombat_stride_alarm_lead;
+bcombat_stride_alarm_lead = 1e5;
 
 private _base = [3500, 600, 0];
 private _g = createGroup [west, true];
@@ -46,10 +51,15 @@ private _walls = [[0, 2.3, 0], [0, -2.3, 0], [2.3, 0, 90], [-2.3, 0, 90]] apply 
 (leader _g) reveal [_enemy, 4];
 [[{ combatBehaviour _g == "COMBAT" }, 10, 0.1] call BCT_waitUntil, "Arma's alarm went up"] call BCT_assertTrue;
 sleep 4;
-_enemy setPosATL _hide;
-_enemy setUnitPos "DOWN";
-// He now believes the opponent to be behind the walls.
-(leader _g) reveal [_enemy, 4];
+// The opponent goes behind the walls and the squad is told so. A reveal alone can leave an older belief standing, and a
+// leader who can see the place he believes the opponent to be is rightly held.
+private _vanish = {
+	_enemy setPosATL _hide;
+	_enemy setUnitPos "DOWN";
+	{ _x forgetTarget _enemy } forEach units _g;
+	(leader _g) reveal [_enemy, 4];
+};
+call _vanish;
 // Their own shots and the sighting must be older than the quiet time.
 sleep (bcombat_stride_alarm_quiet + 1);
 [combatBehaviour _g, "COMBAT", "the alarm stays up with a living enemy out of sight"] call BCT_assertEqual;
@@ -100,6 +110,20 @@ private _with = {
 	_g setBehaviour "SAFE";
 	"G6 an order of SAFE" call _no;
 	_g setBehaviour "AWARE";
+	private _stood = _l getVariable "bcombat_stride_stood";
+	_stood set [2, bcombat_stride_alarm_tries];
+	"G8 enough tries from this spot" call _no;
+	_stood set [2, 0];
+	bcombat_stride_alarm_lead = _lead;
+	private _mates = (units _g) select { _x != _l };
+	private _places = _mates apply { getPosATL _x };
+	{ _x setPosATL ((getPosATL _l) vectorAdd [0, -bcombat_stride_alarm_lead - 5, 0]) } forEach _mates;
+	"G10 his squad is too far behind" call _no;
+	[[_l] call bcombat_fnc_stride_alarm_refusal, "lead", "G10 the reason is his lead"] call BCT_assertEqual;
+	{ _x setPosATL ((getPosATL _l) vectorAdd [0, -bcombat_stride_alarm_lead + 5, 0]) } forEach _mates;
+	[[_l] call bcombat_fnc_can_stride, "G10 his squad is close enough"] call BCT_assertTrue;
+	{ _x setPosATL (_places select _forEachIndex) } forEach _mates;
+	bcombat_stride_alarm_lead = 1e5;
 	private _follower = (units _g) select { _x != _l } select 0;
 	[[_follower] call bcombat_fnc_can_stride, "G7 a follower keeps Arma's trips under the alarm"] call BCT_assertFalse;
 	[[_l] call bcombat_fnc_can_stride, "G9 free again"] call BCT_assertTrue;
@@ -121,10 +145,7 @@ if (_seen) then {
 } else {
 	diag_log "[BCOMBAT_TEST] INFO G4 the leader never saw the opponent; case not checked";
 };
-_enemy setPosATL _hide;
-_enemy setUnitPos "DOWN";
-// He now believes the opponent to be behind the walls.
-(leader _g) reveal [_enemy, 4];
+call _vanish;
 sleep (bcombat_stride_alarm_quiet + 1);
 
 // S1, S2: the moment itself.
@@ -181,6 +202,25 @@ private _subject = objNull;
 bcombat_enable = true;
 _subject setVariable ["bcombat_stride_stood", nil];
 
+// The path handler is taken away, so the moment has to run out by itself.
+private _begun = 0;
+["E5 a moment without a path", {
+	_subject = _this;
+	bcombat_stride_alarm_pause = 5;
+	(_this getVariable "bcombat_stride_stood") set [0, time - 6];
+	[[_this] call bcombat_fnc_stride_try, "E5 stride starts after the pause"] call BCT_assertTrue;
+	_begun = time;
+	_this removeEventHandler ["PathCalculated", (_this getVariable "bcombat_stride") select 1];
+	(_this getVariable "bcombat_stride_stood") params ["_since", "", "_tries"];
+	[[_since, _tries], [time, 1], "E5 a try starts a new pause and is counted"] call BCT_assertEqual;
+}] call _with;
+[[{ isNil { _subject getVariable "bcombat_stride" } }, 2, 0.01] call BCT_waitUntil, "E5 the moment runs out"] call BCT_assertTrue;
+[time - _begun < 0.6, format ["E5 AUTOCOMBAT was off for a fraction of a second (%1 s)", time - _begun]] call BCT_assertTrue;
+[_subject checkAIFeature "AUTOCOMBAT", "E5 AUTOCOMBAT back"] call BCT_assertTrue;
+bcombat_stride_alarm_pause = 0;
+_subject setVariable ["bcombat_stride_stood", nil];
+sleep 1;
+
 ["E3 a change of group in the moment", {
 	_subject = _this;
 	[_this] call bcombat_fnc_stride_try;
@@ -206,4 +246,5 @@ bcombat_allow_long_strides = _saved select 0;
 bcombat_allow_alarm_strides = _saved select 1;
 bcombat_stride_leader_pause = _saved select 2;
 bcombat_stride_alarm_pause = _saved select 3;
+bcombat_stride_alarm_lead = _lead;
 BCT_alarmPaths = nil;
