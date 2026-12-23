@@ -427,7 +427,7 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 	"CHECKBOX",
 	["Experimental: Cover Ahead on the Route", "When an AI-led squad on a Move waypoint comes under fire, a soldier who takes cover prefers protected cover farther along the squad's way: the leader toward the waypoint, a member toward his formation place. Protection still decides. Player-led squads and other waypoints are unchanged."],
 	_catCover,
-	true,
+	false,
 	1
 ] call CBA_fnc_addSetting;
 

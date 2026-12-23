@@ -113,7 +113,7 @@ private _other = [];
 [bcombat_allow_contact_cover, false, "Contact cover defaults off"] call BCT_assertEqual;
 [bcombat_allow_lean, false, "Native lean defaults off"] call BCT_assertEqual;
 [bcombat_allow_steady_travel, true, "Keep Moving Under Fire defaults on"] call BCT_assertEqual;
-[bcombat_allow_cover_ahead, true, "Cover ahead on the route is on for this prototype branch"] call BCT_assertEqual;
+[bcombat_allow_cover_ahead, false, "Cover ahead on the route is opt-in"] call BCT_assertEqual;
 [count _ours, 87, "bCombat should register 87 settings"] call BCT_assertEqual;
 [_other, [], "every bCombat setting should be in bCombat or bCombat Advanced"] call BCT_assertEqual;
 [_main - _mainExpected, [], "only feature switches should be in the bCombat category"] call BCT_assertEqual;
