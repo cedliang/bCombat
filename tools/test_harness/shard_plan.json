@@ -2,170 +2,171 @@
  "version": 1,
  "shards": [
   {
-   "hc": true,
-   "estimate": 151.0,
-   "tests": [
-    "test_contact_cover_guards",
-    "test_hc_locality"
-   ]
-  },
-  {
    "hc": false,
-   "estimate": 150.5,
+   "estimate": 155.5,
    "tests": [
-    "test_chase_orders",
+    "test_cover_launch",
+    "test_peek_completion",
+    "test_waypoint_activation",
     "test_mission_compat",
-    "test_ownership_fight_leader",
-    "test_cover_hold",
-    "test_cover_reassessment",
-    "test_halt_cover_rules",
-    "test_halt_player_squad",
-    "test_cover_decide"
+    "test_voluntary_positioning",
+    "test_initiative",
+    "test_fire_pause",
+    "test_steady_travel"
    ]
   },
   {
    "hc": true,
-   "estimate": 150.5,
+   "estimate": 155.5,
    "tests": [
     "test_hc_cover_launch",
     "test_hc_steady_travel",
-    "test_evidence",
-    "test_peek_return",
-    "test_contact_cover",
+    "test_search_return",
+    "test_cover_route",
+    "test_cover_decide",
     "test_hc_long_strides"
    ]
   },
   {
    "hc": false,
-   "estimate": 150.5,
+   "estimate": 155.5,
    "tests": [
+    "test_smoke_init",
     "test_hold_fire",
-    "test_tasks",
-    "test_cover_launch",
-    "test_peek_completion",
+    "test_throwables",
+    "test_peek_arrival",
+    "test_perception",
     "test_ownership",
-    "test_cover_intents",
-    "test_contact_cover_hold",
-    "test_c3_direct_hop"
+    "test_c3_hop_extensions",
+    "test_grenade_evade"
    ]
   },
   {
    "hc": false,
-   "estimate": 150.0,
+   "estimate": 155.5,
    "tests": [
-    "test_alertness",
-    "test_successive_cover",
-    "test_halt_cover_guards",
-    "test_cover_slot",
-    "test_attack_cover",
-    "test_evade_posture",
-    "test_grenade_evade",
-    "test_steady_travel"
-   ]
-  },
-  {
-   "hc": false,
-   "estimate": 150.0,
-   "tests": [
-    "test_bullet_sensor",
+    "test_suppression_fsm",
+    "test_tasks",
     "test_cover_convention",
-    "test_recovery_measurements",
-    "test_lof_safety_crossing",
-    "test_ownership_rules",
-    "test_initiative",
-    "test_combat_stress",
-    "test_opening",
-    "test_attack_codex"
+    "test_successive_cover",
+    "test_halt_player_squad",
+    "test_fire_pause_ownership",
+    "test_c3_direct_hop",
+    "test_cover_slot"
    ]
   },
   {
    "hc": true,
-   "estimate": 150.0,
+   "estimate": 155.0,
+   "tests": [
+    "test_ai_locks",
+    "test_attack_codex",
+    "test_hc_locality"
+   ]
+  },
+  {
+   "hc": false,
+   "estimate": 155.0,
+   "tests": [
+    "test_alertness",
+    "test_cover_launch_waypoints",
+    "test_cover_followers",
+    "test_evidence",
+    "test_lof_safety",
+    "test_task_invariants",
+    "test_contact_cover",
+    "test_lean"
+   ]
+  },
+  {
+   "hc": false,
+   "estimate": 155.0,
+   "tests": [
+    "test_chase_orders",
+    "test_long_strides",
+    "test_lof_safety_crossing",
+    "test_cover_reassessment",
+    "test_cover_intents",
+    "test_fire_bearing",
+    "test_handback_order"
+   ]
+  },
+  {
+   "hc": false,
+   "estimate": 155.0,
+   "tests": [
+    "test_evasive_cover",
+    "test_waypointless_movement",
+    "test_ownership_fight_leader",
+    "test_halt_cover",
+    "test_halt_cover_guards",
+    "test_framework_guards",
+    "test_hop_motion",
+    "test_evade_posture"
+   ]
+  },
+  {
+   "hc": true,
+   "estimate": 155.0,
    "tests": [
     "test_settings_init",
     "test_hc_cover_convention",
     "test_hc_attack_codex",
     "test_hc_skill_baseline",
     "test_hc_framework_guards",
-    "test_waypointless_movement",
-    "test_cover_route",
-    "test_fire_bearing",
+    "test_peek_return",
+    "test_contact_cover_hold",
+    "test_halt_position",
+    "test_night",
     "test_mp_hearing"
    ]
   },
   {
    "hc": false,
-   "estimate": 150.0,
+   "estimate": 155.0,
    "tests": [
-    "test_smoke_init",
-    "test_evasive_cover",
-    "test_contact_loss",
-    "test_search_return",
-    "test_perception",
-    "test_halt_position",
-    "test_framework_guards",
-    "test_c3_hop_extensions"
-   ]
-  },
-  {
-   "hc": false,
-   "estimate": 150.0,
-   "tests": [
-    "test_suppression_fsm",
     "test_skill_baseline",
-    "test_cover_launch_waypoints",
-    "test_peek_arrival",
-    "test_waypoint_activation",
-    "test_initiative_guards",
-    "test_halt_cover",
-    "test_fire_pause_ownership"
+    "test_cover_cooldown",
+    "test_smoke_decision",
+    "test_smoke_release",
+    "test_contact_loss",
+    "test_recovery_measurements",
+    "test_edge_response",
+    "test_c3_hop_guards",
+    "test_attack_cover"
    ]
   },
   {
    "hc": false,
-   "estimate": 150.0,
+   "estimate": 155.0,
    "tests": [
-    "test_throwables",
-    "test_long_strides",
-    "test_close_awareness",
-    "test_task_invariants",
-    "test_voluntary_positioning",
-    "test_halt_cover_leader",
-    "test_fire_pause",
-    "test_night"
+    "test_smoke_evidence",
+    "test_phase2_cover_stance",
+    "test_ownership_rules",
+    "test_cover_hold",
+    "test_initiative_guards",
+    "test_combat_stress",
+    "test_contact_cover_guards",
+    "test_opening"
    ]
   },
   {
    "hc": false,
-   "estimate": 149.5,
+   "estimate": 154.5,
    "tests": [
     "test_degradation",
     "test_danger_queue",
-    "test_cover_cooldown",
-    "test_cover_followers",
-    "test_smoke_evidence",
+    "test_bullet_sensor",
     "test_smoke_scores",
     "test_formation_refresh",
+    "test_hearing_evidence",
+    "test_close_awareness",
     "test_t9_suppression",
     "test_cover_geometry",
-    "test_phase2_cover_stance",
-    "test_lean",
-    "test_hop_motion",
-    "test_cover_path"
-   ]
-  },
-  {
-   "hc": false,
-   "estimate": 149.5,
-   "tests": [
-    "test_smoke_decision",
-    "test_smoke_release",
-    "test_hearing_evidence",
-    "test_lof_safety",
     "test_ownership_fight",
-    "test_edge_response",
-    "test_ai_locks",
-    "test_c3_hop_guards"
+    "test_halt_cover_leader",
+    "test_halt_cover_rules",
+    "test_cover_path"
    ]
   }
  ],
@@ -259,6 +260,7 @@
   "test_hop_motion": 14.5,
   "test_cover_slot": 1.0,
   "test_attack_cover": 41.0,
+  "test_handback_order": 60.0,
   "test_attack_codex": 3.5,
   "test_cover_decide": 1.5,
   "test_evade_posture": 6.0,
