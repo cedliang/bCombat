@@ -1,0 +1,319 @@
+From 959bf33eb920880ffd0501c141dd7942676653ee Mon Sep 17 00:00:00 2001
+From: cedliang <62864170+cedliang@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 12:26:45 +1100
+Subject: [PATCH 1/2] Experimental: weigh fighting back from where a soldier
+ stands against running to cover
+
+Fight Back Before Cover (bcombat_cover_fight_from_here, off by default). A soldier
+fired on who has a fresh personal sighting of the shooter, a clear view to where
+he saw him, permission to fire and a loaded weapon in range adds the value of
+returning fire from here to Press in the shared cover comparison: as much as low
+hard cover while unsuppressed, fading with pressure to nothing when pinned or hit.
+Off, any cover found wins as before.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ addons/main/config.sqf                        |   9 ++
+ addons/main/lib/utility.sqf                   |  36 ++++++
+ tools/run_tests.py                            |   1 +
+ .../bench/bench_first_contact.sqf             |  13 ++-
+ .../bcombat_test.VR/initServer.sqf            |   1 +
+ .../tests/test_cover_fight_here.sqf           | 109 ++++++++++++++++++
+ .../tests/test_settings_init.sqf              |   7 +-
+ 7 files changed, 172 insertions(+), 4 deletions(-)
+ create mode 100644 tools/test_harness/bcombat_test.VR/tests/test_cover_fight_here.sqf
+
+diff --git a/addons/main/config.sqf b/addons/main/config.sqf
+index 43c0eb9..0f48b88 100644
+--- a/addons/main/config.sqf
++++ b/addons/main/config.sqf
+@@ -422,6 +422,15 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
+ 	1
+ ] call CBA_fnc_addSetting;
+ 
++[
++	"bcombat_cover_fight_from_here",
++	"CHECKBOX",
++	["Experimental: Fight Back Before Cover", "A soldier fired on who can see the shooter from where he stands weighs returning fire there against running to cover, instead of taking any cover he finds. The weight fades as suppression builds, so a pinned or hit soldier still takes cover. Off by default."],
++	_catCover,
++	false,
++	1
++] call CBA_fnc_addSetting;
++
+ [
+ 	"bcombat_allow_lean",
+ 	"CHECKBOX",
+diff --git a/addons/main/lib/utility.sqf b/addons/main/lib/utility.sqf
+index caed210..6f9f38e 100644
+--- a/addons/main/lib/utility.sqf
++++ b/addons/main/lib/utility.sqf
+@@ -164,6 +164,40 @@ bcombat_fnc_cover_press_terms = {
+ bcombat_fnc_cover_press_score = {
+ 	params ["_terms"];
+ 	(_terms get "drive") + (_terms get "bold") + (_terms get "alert") + (_terms get "commitment") + (_terms get "pressure")
++		+ (_terms getOrDefault ["engage", 0])
++};
++
++// Fighting from here (bcombat_cover_fight_from_here, experimental): while unsuppressed, returning fire on a shooter the
++// soldier can see from where he stands is worth as much as reaching low hard cover (bcombat_cover_hard_low). The value
++// fades with pressure, so suppression hands the choice back to protection and a hit (pressure 1) leaves none. The
++// gates are pure so tests can drive them: _fix is bcombat_fnc_sight_fix's result, _view the VIEW visibility from the
++// soldier's eyes to the fixed point, _range the weapon's reach.
++bcombat_fnc_cover_fight_here_value = {
++	params ["_on", "_incoming", "_trigger", "_mayFire", "_armed", "_fix", "_view", "_range", "_distance", "_pressure"];
++	if (!_on || { !_incoming } || { _trigger != "incoming fire" } || { !_mayFire } || { !_armed }
++		|| { _fix isEqualTo [] } || { _view <= bcombat_visibility_threshold } || { _distance > _range }) exitWith { 0 };
++	bcombat_cover_hard_low * ((1 - _pressure) max 0)
++};
++
++// The soldier's own read of the shooter for bcombat_fnc_cover_fight_here_value: a fresh personal sighting and a clear
++// view from his eyes to where he saw him. Nothing he has not perceived.
++bcombat_fnc_cover_fight_here = {
++	params ["_s"];
++	if (!bcombat_cover_fight_from_here) exitWith { 0 };
++	private _unit = _s get "unit";
++	private _enemy = _s get "enemy";
++	if (isNull _enemy || { !alive _enemy }) exitWith { 0 };
++	private _weapon = currentWeapon _unit;
++	private _fix = [_unit, _unit targetKnowledge _enemy, time] call bcombat_fnc_sight_fix;
++	private _view = if (_fix isEqualTo []) then { 0 } else { [_unit, "VIEW", _enemy] checkVisibility [eyePos _unit, _fix select 1] };
++	[
++		true, _s get "incoming", _s get "trigger",
++		[_unit] call bcombat_fnc_may_open_fire && { !([_unit] call bcombat_fnc_fire_locked_by_mission) },
++		_weapon != "" && { _unit ammo _weapon > 0 },
++		_fix, _view, [_unit] call bcombat_fnc_weapon_max_range,
++		if (_fix isEqualTo []) then { 0 } else { _unit distance2D (_fix select 1) },
++		_s get "pressure"
++	] call bcombat_fnc_cover_fight_here_value
+ };
+ 
+ // A screen only replaces part of the open risk over the next 20 seconds.
+@@ -478,6 +512,8 @@ bcombat_fnc_cover_choose = {
+ 	private _terms = [
+ 		_s get "drive", _s get "pressure", _s get "bold", _s get "alert", (_s get "time") - (_s get "pressAt")
+ 	] call bcombat_fnc_cover_press_terms;
++	private _here = [_s] call bcombat_fnc_cover_fight_here;
++	if (_here > 0) then { _terms set ["engage", _here]; };
+ 	_options pushBack ["press", [_terms] call bcombat_fnc_cover_press_score, [], "", _terms];
+ 	// Only skip collection when a held option already wins. Press must know
+ 	// whether it declined a feasible run before it can claim commitment.
+diff --git a/tools/run_tests.py b/tools/run_tests.py
+index cda074e..c5982fd 100755
+--- a/tools/run_tests.py
++++ b/tools/run_tests.py
+@@ -169,6 +169,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
+     "test_attack_cover": 55.0,
+     "test_attack_codex": 16.0,
+     "test_cover_decide": 12.0,
++    "test_cover_fight_here": 6.0,
+     "test_evade_posture": 12.0,
+     "test_grenade_evade": 15.0,
+     "test_halt_cover_rules": 11.5,
+diff --git a/tools/test_harness/bcombat_test.VR/bench/bench_first_contact.sqf b/tools/test_harness/bcombat_test.VR/bench/bench_first_contact.sqf
+index d9b1ede..9d90063 100644
+--- a/tools/test_harness/bcombat_test.VR/bench/bench_first_contact.sqf
++++ b/tools/test_harness/bcombat_test.VR/bench/bench_first_contact.sqf
+@@ -16,6 +16,8 @@
+ //   *_lethal      the ambushers can be killed, so returned fire can end the ambush (kills10, kills30, kills60, clearS)
+ //   *_nocover     bCombat with its Reactive Cover Under Fire setting off (bcombat_allow_cover false): no cover moves and
+ //                 no ducking behind cover, everything else as bCombat
++//   *_fix         bCombat with Fight Back Before Cover on (bcombat_cover_fight_from_here). A build without the setting
++//                 ignores it, so on such a build these repeat the plain bCombat scene
+ // Every scenario uses its own ground, so no fight is fought where an earlier one was.
+ // Metrics, times in seconds from the ambushers' first round:
+ //   first       the squad's first round back ("na": none in 60 s)       firers10  soldiers who fired in the first 10 s
+@@ -58,12 +60,19 @@ private _scenarios = [
+ 	["cover_200_nocover", 74, 4, 200, "cover", [], ["nocover"]],
+ 	["cover_80_lethal_nocover", 74, 4, 80, "cover", [], ["lethal", "nocover"]],
+ 	["cover_200_lethal_nocover", 74, 4, 200, "cover", [], ["lethal", "nocover"]],
+-	["hidden_120_lethal_nocover", 74, 4, 120, "hidden", [], ["lethal", "nocover"]]
++	["hidden_120_lethal_nocover", 74, 4, 120, "hidden", [], ["lethal", "nocover"]],
++	["cover_80_fix", 74, 4, 80, "cover", [], ["fix"]],
++	["cover_200_fix", 74, 4, 200, "cover", [], ["fix"]],
++	["cover_80_lethal_fix", 74, 4, 80, "cover", [], ["lethal", "fix"]],
++	["cover_200_lethal_fix", 74, 4, 200, "cover", [], ["lethal", "fix"]],
++	["open_200_lethal_fix", 74, 4, 200, "open", [], ["lethal", "fix"]],
++	["hidden_120_lethal_fix", 74, 4, 120, "hidden", [], ["lethal", "fix"]]
+ ];
+ private _savedSides = +bcombat_allowed_sides;
+ private _savedDetail = bcombat_degradation_distance;
+ private _savedLogSize = bcombat_owner_log_size;
+ private _savedCover = bcombat_allow_cover;
++private _savedFix = missionNamespace getVariable ["bcombat_cover_fight_from_here", false];
+ bcombat_degradation_distance = -1;
+ // Keep a whole minute of each soldier's decision log for the trace. Diagnostics only.
+ bcombat_owner_log_size = 80;
+@@ -149,6 +158,7 @@ private _sight = {
+ 	private _bare = "bare" in _flags;
+ 	private _lethal = "lethal" in _flags;
+ 	bcombat_allow_cover = _savedCover && { !("nocover" in _flags) };
++	bcombat_cover_fight_from_here = _savedFix || { "fix" in _flags };
+ 	if (_bare) then {
+ 		BCB_fcFallbackStop = bcombat_fnc_danger_fallback_may_stop;
+ 		bcombat_fnc_danger_fallback_may_stop = { false };
+@@ -445,5 +455,6 @@ private _sight = {
+ } forEach _scenarios;
+ bcombat_owner_log_size = _savedLogSize;
+ bcombat_allow_cover = _savedCover;
++bcombat_cover_fight_from_here = _savedFix;
+ bcombat_allowed_sides = _savedSides;
+ bcombat_degradation_distance = _savedDetail;
+diff --git a/tools/test_harness/bcombat_test.VR/initServer.sqf b/tools/test_harness/bcombat_test.VR/initServer.sqf
+index fb12ab8..7b61018 100644
+--- a/tools/test_harness/bcombat_test.VR/initServer.sqf
++++ b/tools/test_harness/bcombat_test.VR/initServer.sqf
+@@ -99,6 +99,7 @@ private _tests = [
+ 	["test_attack_cover", "tests\test_attack_cover.sqf"],
+ 	["test_attack_codex", "tests\test_attack_codex.sqf"],
+ 	["test_cover_decide", "tests\test_cover_decide.sqf"],
++	["test_cover_fight_here", "tests\test_cover_fight_here.sqf"],
+ 	["test_evade_posture", "tests\test_evade_posture.sqf"],
+ 	["test_grenade_evade", "tests\test_grenade_evade.sqf"],
+ 	["test_cover_path", "tests\test_cover_path.sqf"],
+diff --git a/tools/test_harness/bcombat_test.VR/tests/test_cover_fight_here.sqf b/tools/test_harness/bcombat_test.VR/tests/test_cover_fight_here.sqf
+new file mode 100644
+index 0000000..341762f
+--- /dev/null
++++ b/tools/test_harness/bcombat_test.VR/tests/test_cover_fight_here.sqf
+@@ -0,0 +1,109 @@
++// Fight Back Before Cover (bcombat_cover_fight_from_here, experimental): the value of returning fire from where the
++// soldier stands, which the cover decision adds to Press (lib/utility.sqf).
++//   F1: with every gate open the value is bcombat_cover_hard_low, fading with pressure to none at full pressure.
++//   F2: each gate alone closes it: setting off, not incoming fire, a hit, a cover request, hold fire or a mission
++//       FIREWEAPON lock, no weapon or ammunition, no fresh personal sighting, no view from his eyes, out of range.
++//   F3: a real rifleman who has seen his opponent gets the value from his own read; hold fire, a mission
++//       FIREWEAPON lock and the setting off each take it away, and so does an opponent he has never seen.
++//   F4: the shared comparison carries it as Press's named "engage" term, and only while the setting is on.
++private _savedFix = bcombat_cover_fight_from_here;
++private _savedDetail = bcombat_degradation_distance;
++private _savedHalt = bcombat_allow_halt_cover;
++private _savedInitiative = bcombat_allow_initiative;
++bcombat_degradation_distance = -1;
++bcombat_allow_halt_cover = false;
++bcombat_allow_initiative = false;
++private _cleanup = [];
++
++// --- F1/F2: the pure gates.
++private _fix = [time, [0, 100, 0], 0.5];
++private _value = {
++	params [["_on", true], ["_incoming", true], ["_trigger", "incoming fire"], ["_mayFire", true], ["_armed", true],
++		["_f", _fix], ["_view", 1], ["_range", 500], ["_distance", 100], ["_pressure", 0]];
++	[_on, _incoming, _trigger, _mayFire, _armed, _f, _view, _range, _distance, _pressure] call bcombat_fnc_cover_fight_here_value
++};
++[[] call _value, bcombat_cover_hard_low, 0.001, "F1: an unsuppressed soldier who can fight from here should value it as low hard cover"] call BCT_assertNear;
++[[true, true, "incoming fire", true, true, _fix, 1, 500, 100, 0.5] call _value, bcombat_cover_hard_low / 2, 0.001, "F1: half pressure should halve it"] call BCT_assertNear;
++[[true, true, "incoming fire", true, true, _fix, 1, 500, 100, 1] call _value, 0, 0.001, "F1: full pressure should leave none"] call BCT_assertNear;
++{
++	_x params ["_label", "_args"];
++	[_args call _value, 0, 0.001, format ["F2: %1 should give no value", _label]] call BCT_assertNear;
++} forEach [
++	["the setting off", [false]],
++	["no incoming fire", [true, false]],
++	["a hit", [true, true, "hit"]],
++	["a cover request", [true, true, "request"]],
++	["a contact walk", [true, true, "contact"]],
++	["no permission to fire", [true, true, "incoming fire", false]],
++	["no weapon or ammunition", [true, true, "incoming fire", true, false]],
++	["no fresh personal sighting", [true, true, "incoming fire", true, true, []]],
++	["no view from his eyes", [true, true, "incoming fire", true, true, _fix, 0.3]],
++	["a shooter out of range", [true, true, "incoming fire", true, true, _fix, 1, 80, 100]]
++];
++
++// --- F3: a real rifleman's own read.
++private _base = [7300, 5800, 0];
++private _actor = [west, _base] call BCT_spawnUnit;
++private _opponent = [east, _base vectorAdd [0, 100, 0]] call BCT_spawnUnit;
++private _unseen = [east, _base vectorAdd [0, -120, 0]] call BCT_spawnUnit;
++_cleanup append [_actor, _opponent, _unseen];
++{
++	_x allowDamage false;
++	_x allowFleeing 0;
++	_x disableAI "AUTOCOMBAT";
++	_x disableAI "PATH";
++	(group _x) setBehaviour "COMBAT";
++	(group _x) setCombatMode "BLUE";
++} forEach [_actor, _opponent, _unseen];
++_actor setPosATL _base;
++_actor setDir 0;
++_opponent setPosATL (_base vectorAdd [0, 100, 0]);
++_opponent setDir 180;
++_unseen setPosATL (_base vectorAdd [0, -120, 0]);
++_unseen setDir 0;
++// Hidden from every eye, so the rifleman can never sight him.
++_unseen hideObjectGlobal true;
++{ [[_x, 8] call BCT_waitUnitInit, "fight-here fixture should initialise"] call BCT_assertTrue } forEach [_actor, _opponent, _unseen];
++(group _actor) setCombatMode "YELLOW";
++_actor setUnitCombatMode "YELLOW";
++private _seen = [{
++	([_actor, _actor targetKnowledge _opponent, time] call bcombat_fnc_sight_fix) isNotEqualTo []
++		&& { ([_actor, "VIEW", _opponent] checkVisibility [eyePos _actor, (_actor targetKnowledge _opponent) select 6]) > 0.5 }
++}, 15, 0.05] call BCT_waitUntil;
++[_seen, format ["F3: the rifleman should see his opponent (%1)", _actor targetKnowledge _opponent]] call BCT_assertTrue;
++
++if (_seen) then { isNil {
++	_actor setVariable ["bcombat_suppression_level", 0];
++	bcombat_cover_fight_from_here = true;
++	private _situation = { [_actor, _this, true, "incoming fire", -1, bcombat_task_prio_cover] call bcombat_fnc_cover_situation };
++	private _s = _opponent call _situation;
++	[[_s] call bcombat_fnc_cover_fight_here, bcombat_cover_hard_low * (1 - (_s get "pressure")), 0.001,
++		format ["F3: a rifleman who has seen his opponent should get the value (pressure %1)", _s get "pressure"]] call BCT_assertNear;
++	[[_unseen call _situation] call bcombat_fnc_cover_fight_here, 0, 0.001, "F3: an opponent he has never seen should give none"] call BCT_assertNear;
++
++	// F4: the comparison names the term while the setting is on.
++	private _press = {
++		private _result = [_opponent call _situation, []] call bcombat_fnc_cover_choose;
++		private _entry = ((_result select 1) select { (_x select 0) == "press" }) param [0, []];
++		_entry param [4, createHashMap]
++	};
++	private _terms = call _press;
++	[(_terms getOrDefault ["engage", 0]) > 0, format ["F4: Press should carry an engage term (%1)", _terms]] call BCT_assertTrue;
++
++	(group _actor) setCombatMode "BLUE";
++	[[_opponent call _situation] call bcombat_fnc_cover_fight_here, 0, 0.001, "F3: hold fire should take it away"] call BCT_assertNear;
++	(group _actor) setCombatMode "YELLOW";
++	_actor disableAI "FIREWEAPON";
++	[[_opponent call _situation] call bcombat_fnc_cover_fight_here, 0, 0.001, "F3: a mission FIREWEAPON lock should take it away"] call BCT_assertNear;
++	_actor enableAI "FIREWEAPON";
++	bcombat_cover_fight_from_here = false;
++	[[_opponent call _situation] call bcombat_fnc_cover_fight_here, 0, 0.001, "F3: the setting off should take it away"] call BCT_assertNear;
++	_terms = call _press;
++	["engage" in _terms, false, format ["F4: Press should carry no engage term with the setting off (%1)", _terms]] call BCT_assertEqual;
++}; };
++
++[_cleanup] call BCT_cleanup;
++bcombat_cover_fight_from_here = _savedFix;
++bcombat_degradation_distance = _savedDetail;
++bcombat_allow_halt_cover = _savedHalt;
++bcombat_allow_initiative = _savedInitiative;
+diff --git a/tools/test_harness/bcombat_test.VR/tests/test_settings_init.sqf b/tools/test_harness/bcombat_test.VR/tests/test_settings_init.sqf
+index 1508158..66c4706 100644
+--- a/tools/test_harness/bcombat_test.VR/tests/test_settings_init.sqf
++++ b/tools/test_harness/bcombat_test.VR/tests/test_settings_init.sqf
+@@ -92,7 +92,7 @@ private _mainExpected = [
+ 	"bcombat_allow_overwatch", "bcombat_overwatch_mode", "bcombat_allow_lof_safety", "bcombat_allow_lof_sidestep",
+ 	"bcombat_allow_targeting", "bcombat_allow_player_group_targeting", "bcombat_allow_pursuit",
+ 	"bcombat_allow_waypointless_pursuit", "bcombat_allow_initiative", "bcombat_allow_cover", "bcombat_cover_mode",
+-	"bcombat_allow_player_group_cover", "bcombat_allow_halt_cover", "bcombat_allow_contact_cover", "bcombat_allow_lean", "bcombat_allow_player_group_halt_cover",
++	"bcombat_allow_player_group_cover", "bcombat_allow_halt_cover", "bcombat_allow_contact_cover", "bcombat_cover_fight_from_here", "bcombat_allow_lean", "bcombat_allow_player_group_halt_cover",
+ 	"bcombat_allow_long_strides", "bcombat_allow_direct_hop", "bcombat_allow_steady_travel", "bcombat_allow_prone_rolls", "bcombat_allow_grenades", "bcombat_grenades_no_los_only",
+ 	"bcombat_allow_smoke_grenades", "bcombat_allow_hearing", "bcombat_allow_investigate", "bcombat_allow_reveal"
+ ];
+@@ -112,12 +112,13 @@ private _other = [];
+ [count _ours, count (_ours arrayIntersect _ours), "every bCombat setting should be registered once"] call BCT_assertEqual;
+ [bcombat_allow_contact_cover, false, "Contact cover defaults off"] call BCT_assertEqual;
+ [bcombat_allow_lean, false, "Native lean defaults off"] call BCT_assertEqual;
++[bcombat_cover_fight_from_here, false, "Fight Back Before Cover defaults off"] call BCT_assertEqual;
+ [bcombat_allow_steady_travel, true, "Keep Moving Under Fire defaults on"] call BCT_assertEqual;
+-[count _ours, 86, "bCombat should register 86 settings"] call BCT_assertEqual;
++[count _ours, 87, "bCombat should register 87 settings"] call BCT_assertEqual;
+ [_other, [], "every bCombat setting should be in bCombat or bCombat Advanced"] call BCT_assertEqual;
+ [_main - _mainExpected, [], "only feature switches should be in the bCombat category"] call BCT_assertEqual;
+ [_mainExpected - _main, [], "every feature switch should be in the bCombat category"] call BCT_assertEqual;
+-[count _advanced, 86 - count _mainExpected, "the rest should be in bCombat Advanced"] call BCT_assertEqual;
++[count _advanced, 87 - count _mainExpected, "the rest should be in bCombat Advanced"] call BCT_assertEqual;
+ 
+ // 5. Mission-placed entity InitPost (runs BEFORE PostInit) must already see PreInit + CBA Settings.
+ [BCT_bootSuppressionDuration, [0.2, 0.2], "mission force override should reach the scalar and backing array by InitPost"] call BCT_assertEqual;
+-- 
+2.56.1
+
