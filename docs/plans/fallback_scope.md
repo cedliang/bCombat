@@ -86,4 +86,20 @@ These switched bCombat off by the setting or by a list and called the result pla
 
 ## Results and handoff
 
-To be filled in after the runs.
+**Success by the criterion: a switched-off bCombat now fights like Arma without mods.** Nobody was held in either `off` cell, 5,184 soldiers in all.
+
+| Rounds a soldier in the first ten seconds, ± one standard error, 432 squads a cell | 30 fps | 60 fps | Pooled |
+| --- | --- | --- | --- |
+| Arma without mods | 4.89 ± 0.22 | 4.76 ± 0.06 | |
+| bCombat installed, setting off | 4.58 ± 0.06 | 4.67 ± 0.07 | |
+| Off minus no mod | −0.30 ± 0.23 | −0.09 ± 0.10 | **−0.20 ± 0.12** |
+| The same on v1.29 | +0.92 ± 0.16 | +0.87 ± 0.16 | |
+
+- **One server without mods was faulty, and the table keeps it.** In mission 8 at 30 fps no squad ever took a step in four waves, with a move order in force. Its soldiers fired 7.0 rounds, those of the other eleven missions 4.2 to 5.5. The criterion had no rule for that. Without this mission the difference is −0.11 ± 0.13 at 30 fps and −0.10 ± 0.08 pooled.
+- **Frame rates** were 29.8 to 30.2 and 59 to 62. No mission had to be run again.
+- **The test** `test_fallback_scope`: 0 of 8 runs passed on v1.29, 8 of 8 with the fix. On v1.29 it fails on six assertions, F1 to F4, F6 and F7. The soldier beyond the detail distance (F5) stops and signals in both.
+- **The three tiers** at `796a3a0`: `hemtt check` and `hemtt build --no-bin` clean, self-test passed, full suite with a Headless Client 91 of 92 with no script error and `test_hc_locality` passed. The one failure, `test_cover_launch_waypoints`, is on the list of tests that fail by turns on master. Repeated alone it passed 3 of 8 with the fix and 5 of 8 on v1.29, and it failed on the same assertions in both. Its soldiers are run by bCombat, so they never ask the two changed functions.
+
+Evidence: `.claude/worktrees/agent-aa9a55ef847646ee3/.hemttout/test/first_contact_arms/S30` and `S60`, suite log `tmp/logs/a_full_*.rpt` and repeats `tmp/logs/scope_fix8.rpt`, `scope_base8.rpt`, `launch_fix.rpt` and `launch_base.rpt` in the same worktree. Read with `read_arms.py S30 S60 --window 10`.
+
+**Open.** The maintainer's question above. No human has played it: the effect to look for is a squad with bCombat off that keeps walking when it meets the enemy.
