@@ -8,6 +8,7 @@
 // [SW] review    every look at another position in a hold: how long it had been due, how long since the last
 // [SW] act       every voluntary action the sweep started
 // [SW] man       one line a soldier: seconds sampled, in a hold, in a hold already due, gaps between two visits
+// [SW] leader    a squad whose leader was dead: seconds until the engine named another, men alive, 1 when it had not by the end
 //
 // Late is split in two. "pace": due, and the sweep has not asked since. "kept": the sweep has asked and did not let him
 // go, and "by" says why, with what his leader was doing at that moment.
@@ -76,6 +77,13 @@ SW_sample = {
 	params ["_u"];
 	private _m = SW_men get (_u call SW_id);
 	if (isNil "_m" || { !alive _u }) exitWith {};
+	private _g = group _u;
+	private _since = _g getVariable "SW_leaderless";
+	if (alive leader _g) then {
+		if (!isNil "_since") then { [_g, 0] call SW_named; };
+	} else {
+		if (isNil "_since") then { _g setVariable ["SW_leaderless", time]; };
+	};
 	private _dt = (time - (_m get "at")) min 1;
 	_m set ["at", time];
 	_m set ["sampled", (_m get "sampled") + _dt];
@@ -105,6 +113,13 @@ SW_sample = {
 	if ([_u] call SW_ready) then {
 		if ((_m get "ready") < 0) then { _m set ["ready", time]; };
 	} else { _m set ["ready", -1]; };
+};
+
+SW_named = {
+	params ["_g", "_open"];
+	["leader", (time - SW_t0) call SW_r, 0, "g", "seconds", (time - (_g getVariable "SW_leaderless")) call SW_r, "alive", { alive _x } count units _g, "stopped",
+		{ alive _x && { currentCommand _x == "STOP" } } count units _g, "open", _open] call SW_say;
+	_g setVariable ["SW_leaderless", nil];
 };
 
 SW_start = {
@@ -251,5 +266,6 @@ SW_stop = {
 		["man", _forEachIndex, _m get "role", "sampled", (_m get "sampled") call SW_r, "hold", (_m get "hold") call SW_r, "task", (_m get "task") call SW_r,
 			"late", (_m get "late") call SW_r, "lateLed", (_m get "lateLed") call SW_r, "waiting", (_m get "waiting") call SW_r, "lapsed", _m get "lapsed", "kept", ((keys (_m get "kept")) apply { _x + "=" + str (((_m get "kept") get _x) call SW_r) }) joinString ";", "gaps", (_m get "gaps") joinString ","] call SW_say;
 	} forEach SW_all;
+	{ if (!isNil { _x getVariable "SW_leaderless" }) then { [_x, 1] call SW_named; }; } forEach allGroups;
 	["stop", _name, "seconds", (time - SW_t0) call SW_r, "sweeps", SW_n, "shadowMs", round SW_cost, "fps", round diag_fps] call SW_say;
 };

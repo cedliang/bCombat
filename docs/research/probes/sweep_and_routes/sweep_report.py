@@ -36,7 +36,7 @@ def read(path):
             gaps = [float(g) for g in row.pop("gaps", "").split(",") if g]
             kept = {k: float(v) for k, v in (part.split("=") for part in row.pop("kept", "").split(";") if part)}
             mission[kind].append({"role": words[2], "gaps": gaps, "kept": kept, **{k: float(v) for k, v in row.items()}})
-        elif kind in ("release", "review", "reassess", "wait"):
+        elif kind in ("release", "review", "reassess", "wait", "leader"):
             row = pairs(words[4:])
             mission[kind].append({"at": float(words[1]), "man": words[2], "role": words[3], **{
                 k: v if k in ("why", "shadow", "answer") else float(v) for k, v in row.items()}})
@@ -46,8 +46,10 @@ def read(path):
             mission["name"] = words[1]
             mission["seconds"] = float(words[3])
             mission["shadow"] = float(words[7])
+            mission["fps"] = float(words[9])
     found = re.search(r"PERF bench\S* .*?fps=([\d.]+).*?ratiomin=([\d.]+).*?maxms=([\d.]+)", text)
-    mission["perf"] = tuple(map(float, found.groups())) if found else None
+    # On a Headless Client the server's PERF line says nothing about the machine under test.
+    mission["perf"] = tuple(map(float, found.groups())) if found else (mission.get("fps", 0), "client", "client")
     return mission
 
 
@@ -56,7 +58,7 @@ for argument in sys.argv[1:]:
     root = pathlib.Path(argument)
     for log in sorted(root.glob("*-s*.log")) if root.is_dir() else [root]:
         mission = read(log)
-        if "name" not in mission or not mission["perf"]:
+        if "name" not in mission:
             print("incomplete:", log)
             continue
         groups[mission["name"], round(mission["perf"][0] / 5) * 5].append(mission)
@@ -119,6 +121,9 @@ for (name, fps), missions in sorted(groups.items()):
           round(st.mean([r["late"] for r in looks]), 2) if looks else "-",
           " spacing in one hold:", quantiles([r["gap"] for r in looks if r["gap"] >= 0], (0.1, 0.5, 0.9, 1.0)),
           f"over {sum(r['gap'] >= 0 for r in looks)}, over 5 s {sum(r['gap'] > 5 for r in looks)}")
+    dead = rows("leader")
+    print(f"squads under a dead leader {len(dead)}, seconds until another was named {quantiles([r['seconds'] for r in dead if not r['open']])},"
+          f" still dead at the end {[r['seconds'] for r in dead if r['open']]}")
     acts = rows("act")
     print("actions from the sweep:", dict(collections.Counter(a["what"] for a in acts)), f"= {len(acts) / alive:.2f} a soldier minute")
     print("shadow check, ms a mission:", [m["shadow"] for m in missions])
