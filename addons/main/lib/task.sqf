@@ -21,6 +21,10 @@ bcombat_cover_quiet_default = 5;
 bcombat_cover_hold_max_anchor = 30;
 bcombat_cover_hold_max_prior = 15;
 bcombat_cover_reassessment_window = 10;
+// The first look at an expired hold comes one maintenance interval after the last visit, plus the length of the sweep in
+// between. That took 0.4 s as a rule and 1.5 s at the most over 48 soldiers at 30 frames a second (VR, December 2026).
+// The extra time ends with the window above all the same, so this lends nobody more of it.
+bcombat_cover_reassessment_sweep = 1.5;
 // The threat counts as lost after this many seconds without a sighting or being endangered by it.
 bcombat_cover_threat_lost_age = 10;
 // A groupmate within this range who fired this recently, and knows the threat, covers the soldier's exit.
@@ -1326,7 +1330,7 @@ bcombat_fnc_cover_reassess = {
 	_hold params ["_original", "", "_prior", "", "_cap", "_quiet", "", "_distance", "_wait"];
 	private _first = (_review select 1) == "";
 	if (time >= _cap + bcombat_cover_reassessment_window) exitWith { ["resume", "spent"] };
-	if (_first && { time - _cap > (3 min bcombat_features_clock)
+	if (_first && { time - _cap > (3 min bcombat_features_clock) + bcombat_cover_reassessment_sweep
 		|| { (_unit getVariable ["bcombat_task_end_time", -1]) >= _cap } }) exitWith { ["resume", "late"] };
 	if (_wait >= 0 || { _anchor isNotEqualTo _original } || { !([_unit] call bcombat_fnc_can_extend_cover) }) exitWith { ["resume", "guard"] };
 	private _shared = (_review select 0) select 3;
