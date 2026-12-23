@@ -1,0 +1,2 @@
+# Patches keep the context lines of the code they change, blank lines included.
+*.patch -whitespace
