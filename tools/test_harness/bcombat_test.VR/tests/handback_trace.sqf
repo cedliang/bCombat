@@ -7,7 +7,7 @@
 //   T  bCombat task                    F  bCombat fire pause    H  bCombat holds his movement
 //   Z  danger FSM state (bCombat's FSM writes it)               W  assignedTarget is set
 //   I  [PATH, MOVE] enabled                                     M  rounds in his weapon (a drop is a shot)
-// and every half second p [metres to point, metres to leader, speed].
+// and every half second p [metres to point, metres to leader, speed, this machine's frames per second].
 BCT_handbackWatch = {
 	params ["_u","_t0","_span","_var",["_point",[]]];
 	private _log = [];
@@ -44,7 +44,7 @@ BCT_handbackWatch = {
 			if (time >= _next) then {
 				_x set [6,time + 0.5];
 				_log pushBack [_t,"p",[[-1,parseNumber ((_u distance2D _point) toFixed 1)] select (_point isNotEqualTo []),
-					parseNumber ((_u distance2D leader _u) toFixed 1),parseNumber ((vectorMagnitude velocity _u) toFixed 1)]];
+					parseNumber ((_u distance2D leader _u) toFixed 1),parseNumber ((vectorMagnitude velocity _u) toFixed 1),round diag_fps]];
 			};
 		} forEach BCT_handbackWatches;
 		BCT_handbackWatches = BCT_handbackWatches - [0];
