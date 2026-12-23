@@ -13,8 +13,9 @@
 - **Who.** Leaders are 15% of the attackers' time and make up 12 to 17% of the gap in sustained stops over four ten-pair panels, two at each frame rate. Leaders' long stalls (free, still for 10 s or more, destination over 25 m away) are more frequent on master, clearly at 30 fps and less surely at 60: 19 of 26 pairs over three panels.
 - **Holds.** An attacking follower's cover hold lasts about 15 to 16 s on master against 9 to 10 s on v1.25. He is held longer than the fire lasts, though mostly not longer than he knows of an enemy. First suspect, from counting: `990c240`, which raised the hold's distance limit from 25 to 80 m at the maintainer's request.
 - **Late standing.** Putting v1.25's recovery routine back on master, an experiment of the late-stall study, cuts sustained stops after 90 s from 0.438 to 0.308 at 30 fps (10 of 10 pairs) and from 0.411 to 0.331 at 60 (7 of 10). It also gives followers far destinations again. So much of the late part, about half of it at 60 fps and most of it at 30, comes from losing the routine that v1.26 switched off for soldiers with an order.
+- **Ground and losses.** Master gains less ground on all five v1.25 panels, 11 to 42 m less, in 38 of 50 pairs, and more defenders survive in four of the five. Attackers' losses show no consistent difference.
 - **Not all of it is idle.** Of master's extra sustained standing after 90 s, 53% at 30 fps and 28% at 60 is soldiers who have fired in the last 3 s.
-- **What else moved.** In master's favour: cover moves that make progress (0.82 against 0.68 of moves, 10 of 10), screened landings, fewer abandoned cover moves (11 against 34 a mission, 10 of 10), more rounds and hits from protected positions with a confirmed sighting (8 of 10 each), less exposed idling (7 of 10) and fewer stragglers (6 of 10). Against it: more blind stationary time (0.17 against 0.10, 8 of 10; soldiers in a blind stretch of 12 s or more 0.14 against 0.04, 9 of 10), fewer squads with four soldiers advancing at once (8 of 10), and defenders who survive the 150 s (0.18 against 0.09 of them, 8 of 10). Gain toward the objective fell from 81 to 67 m in 7 of 10 pairs, inside the same-build spread. Attacker losses did not change.
+- **What else moved.** In master's favour: cover moves that make progress (0.82 against 0.68 of moves, 10 of 10), screened landings, fewer abandoned cover moves (11 against 34 a mission, 10 of 10), more rounds and hits from protected positions with a confirmed sighting (8 of 10 each), less exposed idling (7 of 10) and fewer stragglers (6 of 10). Against it: more blind stationary time (0.17 against 0.10, 8 of 10; soldiers in a blind stretch of 12 s or more 0.14 against 0.04, 9 of 10), fewer squads with four soldiers advancing at once (8 of 10), and defenders who survive the 150 s (0.18 against 0.09 of them, 8 of 10). Gain toward the objective fell from 81 to 67 m in 7 of 10 pairs, inside the same-build spread. Attacker losses did not change. *(23 December, evening: with four more panels the loss of ground is no longer within the spread, see [ground and losses](#what-goes-with-it-ground-and-losses).)*
 - **Since when.** Before this week. `5f6d839`, master on 22 December before voluntary positioning, long strides and Keep Moving Under Fire, reads 0.39 against master's 0.41 in the same panel (+0.02, higher on master in 8 of 10, interval −0.01 to +0.04). This week's merges did not reduce the stall. Master's leaders may stand a little more late in the fight than on `5f6d839` (7 of 8 pairs, about twice the same-build swing), which ten pairs do not settle. The week's clearest gain is more hits from protected positions with a confirmed sighting (10 of 10).
 - **Under Arma's alarm.** In every mission that logged it (16 on master, 10 on `5f6d839`, 6 on the hand-back branch), Arma's alarm came up 4 to 11 s into the fight and never lapsed for any squad: 0 lapses in 192 squad-fights. It was up in every leader second after 20 s and through every leader stall. The COMBAT hand-back of `claude/combat_handback` waits for the alarm to lapse, so it never acted: no order given back in 36 squad-fights over six pairs. Its differences from master there have no mechanism, since the branch issued no order master did not.
 
@@ -118,6 +119,21 @@ The late-stall study (`git show claude/late_stall_origin:docs/research/late_stal
 - Holds at 60 fps do not change, and at 30 they stay longer than v1.25's. The holds need another cause.
 - The arm restores the routine as a whole. Which part does it, and whether it works through the leaders or directly on the followers, is that study's next question. An arm for followers alone is queued there.
 - This is an instrument, not a proposal. v1.26 stopped the routine for soldiers with an order (`b947d0e`, "Keep legacy recovery off active orders and residual destinations").
+
+### What goes with it: ground and losses
+
+Means over missions from `teamfight_analysis.py`, v1.25 → master, pairs lower/equal/higher on master. The first study's panel is `ab1-f6a503c2a9af`. These differences come with the extra stillness. Nothing here shows that they follow from it.
+
+| | First study, 30 | Reference, 30 | Rerun, 30 | Reference, 60 | Rerun, 60 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ground gained toward the objective, m (`aFwdM`) | 81 → 67 (7/0/3) | 76 → 65 (6/0/4) | 85 → 53 (8/0/2) | 89 → 72 (7/0/3) | 99 → 56 (10/0/0) |
+| Defenders alive at the end (`dAlive`) | 0.09 → 0.18 (1/1/8) | 0.17 → 0.16 (4/1/5) | 0.15 → 0.20 (2/0/8) | 0.09 → 0.16 (2/0/8) | 0.07 → 0.20 (0/0/10) |
+| Attackers alive at the end (`aAlive`) | 0.86 → 0.85 (4/0/6) | 0.79 → 0.82 (3/1/6) | 0.78 → 0.80 (6/0/4) | 0.83 → 0.82 (5/2/3) | 0.91 → 0.79 (6/3/1) |
+
+- **Ground.** Master gains less on every panel, in 38 of 50 pairs. The same-build control moved by 3 m, with an interval of −19 to +10. Three of the five panels taken alone would not have shown it: the size ranges from 11 to 42 m.
+- **Defenders.** More of them survive on master in four of the five panels.
+- **Attackers.** No consistent difference. Master's lost more in the 60 fps rerun and about the same elsewhere.
+- **With v1.25's recovery put back on master** the ground gained is 64 → 81 m at 30 fps (higher in 7 of 10 pairs, interval +2 to +35) and 65 → 70 m at 60 (6 of 10, −17 to +27). At 60 fps that does not show a gain.
 
 ### Who is shooting while he stands
 
