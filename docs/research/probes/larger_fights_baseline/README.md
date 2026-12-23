@@ -78,6 +78,8 @@ The evening of 23 December, after the host's memory upgrade. Directories are rel
 | `ab1-c0f857f2c312` | the same | 60 | 20270114 | 10 | same |
 | `ab1-ddcb1da8c53e` | v1.25 / master, observer 2 | 30 | 20270311 | 10 | `W/runner_new/.hemttout/test/ab/` |
 | `ab1-c2d2978bc8f4` | the same | 60 | 20270312 | 10 | same |
+| `ab1-ae013d18e4f8` | master / master with the hold limit at 25 m `c2518ba`, observer 2 | 30 | 20270511 | 10 | same |
+| `ab1-161b3ff97716` | the same | 60 | 20270512 | 10 | same |
 | `ab1-1124d144f0c0` | plain Arma `2e7063c` / master, observer 2 | 30 | 20270411 | 10 | `W/runner_off/.hemttout/test/ab/` |
 | `ab1-e10d20edb2b3` | the same | 60 | 20270412 | 10 | same |
 | `ab1-8e0a0abade74` | master / master, observer 1 | 60 | 20270301 | 6 | `W/runner_old/.hemttout/test/ab/` |

@@ -6,7 +6,7 @@ Written 23 December 2026, 16:10–16:40, before the host's memory upgrade. Broug
 
 - **Question 1, the harness.** Is it ready to merge? **Yes.** The one open decision is settled: the timer on `bcombat_fnc_cover_evaluate` runs only in the scenario that asks for it. The coordinator reviewed it for merge at `1616093`. Merge it before `claude/harness_speed`.
 - **Question 2, the baseline.** Does master `c95a855` still stand still more than v1.25 `527e4d9`? **Yes, at 30 and 60 fps, 10 of 10 pairs or 9 of 10 on every ten-pair panel.** The first version of this handoff said "leaders first". That is withdrawn: leaders are 15% of the men and 12 to 17% of the gap. It is cover holds that last longer between 20 and 90 s, and followers free on a move order after that.
-- **What causes it.** At 30 fps much of the late part is the loss of v1.25's recovery routine, shown by an experiment of the late-stall study. At 60 fps its effect on standing is within the same-build floor. The holds point to `990c240` (distance limit 25 → 80 m), which is so far only counted.
+- **What causes it.** At 30 fps much of the late part is the loss of v1.25's recovery routine, shown by an experiment of the late-stall study. At 60 fps its effect on standing is within the same-build floor. The longer holds are *not* explained by `990c240` (distance limit 25 → 80 m): put back, it ends half the holds early and leaves the rest as long. Their cause is open.
 - **Question 3, the prototypes.** Does `claude/advance_under_contact` `707a734` reach the late stall? **(a), it rarely acts:** 19 bounds in 10 fights, 6 of 36 leader stalls ended by one, no late row beyond the same-build spread. Fairly sure on 10 pairs from a shared machine. The formation-refresh control `5e0656f` acts on 6 pairs: sustained stops 0.40 → 0.36 (5/0/1, twice the same-build spread), through followers. Its leaders stood on MOVE more late in the fight (4 of 5). Descriptive, shared machine.
 
 ## Results
@@ -79,13 +79,13 @@ Planned and never run:
 ## The remaining plan
 
 1. *Done:* plain Arma against master. Up to 60 s master stands about as much as plain Arma, and v1.25 less than either. The late phase cannot be compared.
-2. **The hold limit back at 25 m against master**, both caps, ten pairs each. `claude/hold_limit_25` (`c2518ba`), an instrument, never to be merged. Its commit message says what counts as confirmed. Script `tmp/p2/limit.sh`, seeds 20270511 and 20270512, from `tmp/runner_new`. Read with `paired_floor.py` and `holds.py`, by the criteria the [report](../../larger_fights_baseline.md#the-25-m-limit-put-back-how-the-run-will-be-read) fixed before the run.
+2. *Done:* the hold limit back at 25 m (`claude/hold_limit_25`, `c2518ba`, local, never to be merged). Keep 80 m. Next is why the holds that run their course are longer than on v1.25.
 3. **Formation-refresh control `5e0656f`**, ten pairs a cap, if the queue allows. Six earlier pairs lowered sustained stops through the followers.
-4. **The harness's `fpsmin`:** skip the first second, report the longest frame in milliseconds and when it happened. Not changed here.
+4. *Done on `claude/harness_speed` (`07f2021`), not here:* `fpsmin` skips the first second, and the longest frame is reported with its time.
 
 ## Where I would doubt this work
 
-- **`990c240` as the cause of the longer holds** rests on counting how v1.25's holds ended. Step 2 settles it.
+- **The hold counts lean toward the head side in the 60 fps same-build runs**, and master is the head side in every v1.25 panel. The share standing still does not lean over 28 pairs. The second same-build control, or a swapped panel, would settle the holds.
 - **The plan split** (own destination on v1.25, formation on master) is logged on one panel per cap. The destination distances behind it agree on all four.
 - **The knock-on figure** is an accounting split by the leader's state in the same frame. It would miss a squad that slows because its leader has been slow for a minute.
 - **One scene, no playtest.** Everything here is broken ground on VR, 24 against 24, on a dedicated server.

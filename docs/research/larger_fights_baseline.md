@@ -11,7 +11,7 @@
 - **Sustained stops** (living attackers below 0.3 m/s for eight samples running, nominally 4 s, about 5 s at this host's frame rate): 0.29 on v1.25 and 0.39 on master, higher on master in **10 of 10** mirrored mission pairs. Paired 95% interval +0.08 to +0.12. The same-build control on master moved 0.38 to 0.39 (6 lower, 1 equal, 3 higher). The playtest build `a08a80d` showed +0.09 in 10 of 10 on 22 December.
 - **When.** With 13 or more defenders alive master stands still a little more (0.79 against 0.73 of samples), and the whole difference is soldiers in a recorded cover hold (0.30 against 0.15). With six or fewer defenders left master stands still 0.68 against 0.56, higher in **8 of 8** pairs that reached that phase, and the extra is soldiers on MOVE with no task (0.57 against 0.46). After 90 s, fewer attackers move at walking pace on master in **10 of 10** pairs (0.30 against 0.40).
 - **Who.** Leaders are 15% of the attackers' time and make up 12 to 17% of the gap in sustained stops over four ten-pair panels, two at each frame rate. Leaders' long stalls (free, still for 10 s or more, destination over 25 m away) are more frequent on master, but one same-build run moved them by as much as the weaker panels did.
-- **Holds.** An attacking follower's cover hold lasts about 15 to 16 s on master against 9 to 10 s on v1.25. He is held longer than the fire lasts, though mostly not longer than he knows of an enemy. First suspect, from counting: `990c240`, which raised the hold's distance limit from 25 to 80 m at the maintainer's request.
+- **Holds.** An attacking follower's cover hold lasts about 15 to 16 s on master against 9 to 10 s on v1.25. He is held longer than the fire lasts, though mostly not longer than he knows of an enemy. The 80 m limit of `990c240` was the first suspect. Put back at 25 m on master, it lowers the average to 10.7 and 10.8 s only by ending nearly half the holds early. The others stay as long as before, and [standing hardly changes](#the-25-m-limit-put-back-what-it-showed). Keep 80 m.
 - **Late standing.** Putting v1.25's recovery routine back on master, an experiment of the late-stall study, cuts sustained stops after 90 s from 0.438 to 0.308 at 30 fps (10 of 10 pairs). At 60 fps the drop is within what two sides of one build give. It gives followers far destinations again at both. So at 30 fps much of the late part comes from losing the routine that v1.26 switched off for soldiers with an order.
 - **Ground and losses.** Master gains less ground on all five v1.25 panels, in 38 of 50 pairs. Only one of them clears the [same-build floor](#same-build-floor) by itself, so the direction is likely and the size is not known. Attackers' losses show no difference.
 - **Against plain Arma.** Up to 60 s, while both sides are still fighting, master stands about as much as Arma without bCombat, and v1.25 stands less than either. Plain soldiers stand free in the open, master's in cover. Plain attackers get to the objective far more often, and far fewer of them live (0.37 and 0.52 alive at the end against 0.78 and 0.86). Their fights are over too soon to compare the late phase.
@@ -24,7 +24,7 @@
 
 **Limits, of the sections from the first study.** One scene (broken ground on VR, three squads a side, 150 s, objective 166 m away), dedicated server only, 30 fps, ten mission pairs per comparison (six for the hand-back). "No task" is the observer's reading of bCombat's task and hold records. It does not exclude a formation wait, an engine plan or a transient action between samples. The leader is approximated as the lowest living soldier of its squad. Everything here is automated, none of it a playtest.
 
-**Implication.** A fix aimed at the leader alone would reach under a fifth of the gap. The two follower effects are larger, and each now has a suspect that one change can test: the 80 m limit for the holds, and the recovery routine for the late standing. Neither should simply be put back. The limit was raised so that men stop leaving cover the moment they reach it, and v1.26 cut the routine to keep it off active orders. A soldier who stands and fires is not a fault, but these logs cannot yet say how much of the extra standing that is. Judge any fix on sustained stops and mean hold length, against a same-build control.
+**Implication.** A fix aimed at the leader alone would reach under a fifth of the gap. The two follower effects are larger. For the late standing the recovery routine is a tested cause at 30 fps, but v1.26 cut it to keep it off active orders, so it should not simply come back. For the holds the distance limit has been tested and should stay at 80 m. Why the holds that run their course last 15 to 16 s on master and 10 to 12 s on v1.25 is open. A soldier who stands and fires is not a fault, but these logs cannot yet say how much of the extra standing that is. Judge any fix on sustained stops and on the length of holds that run their course, against a same-build control. The mean over all holds misleads: ending many of them on arrival lowers it.
 
 ## Who stands, and why: both frame rates, real leader
 
@@ -87,7 +87,7 @@ The coordinator ran master `c95a855` against itself on this host, ten pairs at e
 - **Defenders alive** clears it once in four panels, **attackers alive** never, between v1.25 and master.
 - **Who is shooting while he stands.** See [below](#who-is-shooting-while-he-stands).
 
-**The 60 fps control leans one way.** Three same-build runs exist at 60 fps on this host: this one, and the two sides of the observer comparison with six pairs each (`ab1-8e0a0abade74`, `ab1-2e830a394da9`). Over their 22 pairs the head side had more holds (+5.9 a mission, 2.8 SE), more held seconds without fire (+56 s, 2.6 SE) and less ground (−13 m, 2.4 SE). In `ab1-8e0a0abade74` held seconds without fire rose in 6 of 6 pairs, at 3.8 SE, with the same code on both sides. So the working rule can be met by chance, and held seconds need more care than their SE suggests. I found no cause: the two arms have the same digests, frame rate and port, and either is launched first about equally often. Master is the head side in every v1.25 panel, so a panel with the sides swapped would be a cheap check. The v1.25 gaps in bold are at least three times this lean, except held seconds with or without fire, which are about twice it.
+**The 60 fps control leans one way.** Three same-build runs exist at 60 fps on this host: this one, and the two sides of the observer comparison with six pairs each (`ab1-8e0a0abade74`, `ab1-2e830a394da9`). Over their 22 pairs the head side had more holds (+5.9 a mission, 2.8 SE), more held seconds without fire (+56 s, 2.6 SE) and less ground (−13 m, 2.4 SE). In `ab1-8e0a0abade74` held seconds without fire rose in 6 of 6 pairs, at 3.8 SE, with the same code on both sides. So the working rule can be met by chance, and held seconds need more care than their SE suggests. I found no cause: the two arms have the same digests, frame rate and port, and either is launched first about equally often. On the share standing still, the coordinator and the harness-speed study pooled 28 same-build pairs at this cap and found no lean, +0.007 after 20 s and +0.014 after 90 s (`docs/workpad/successor_round.md` on master, `736799c`). That pool does not cover holds, so for them chance is my reading and not a result. Master is the head side in every v1.25 panel; a panel with the sides swapped would be a cheap check. The v1.25 gaps in bold are at least three times this lean, except held seconds with or without fire, which are about twice it.
 
 ### Role and state
 
@@ -151,7 +151,7 @@ Sustained stops, v1.25 → master. The parts are shares of the gap. Pairs are lo
 
 **After the hold** both builds move 6 to 8 m in ten seconds. Fewer of master's men are back in a cover move by then (22 to 27% against 33 to 41%). While a master follower was held, the same man at the same second on v1.25 was standing free in 33 to 40% of the time, walking free in 17 to 20%, held in 11 to 16% and dead in 11 to 15%.
 
-**What the limit was raised for.** The maintainer asked for 80 m in v1.27.1 because soldiers reached shelter and gave it up at once when they were already too far from the leader ([record](../plans/cover_cohesion.md)). Here the 25 m limit called back 16 to 20% of v1.25's holds, most of them at the moment the man arrived. In the wall test behind that change, the first hold under fire went from 0 s to about 10 s, with no measured gain in screening. A later study of larger fights [did not compare 25 m with 80 m](../plans/using_cover.md). Going back to 25 m would bring those lost arrivals back. A middle value, or a limit that applies only once it is quiet, might not. None of the three has been measured on this scene as a single change. A build with only the limit changed back is the next run.
+**What the limit was raised for.** The maintainer asked for 80 m in v1.27.1 because soldiers reached shelter and gave it up at once when they were already too far from the leader ([record](../plans/cover_cohesion.md)). Here the 25 m limit called back 16 to 20% of v1.25's holds, most of them at the moment the man arrived. In the wall test behind that change, the first hold under fire went from 0 s to about 10 s, with no measured gain in screening. A later study of larger fights [did not compare 25 m with 80 m](../plans/using_cover.md). Going back to 25 m would bring those lost arrivals back. A middle value, or a limit that applies only once it is quiet, might not. Neither of those two has been measured on this scene. The 25 m limit alone [has, below](#the-25-m-limit-put-back-what-it-showed), and it did bring them back.
 
 ### The 25 m limit put back: how the run will be read
 
@@ -162,6 +162,33 @@ Written 23 December, 19:47, before the run had started. Master against `claude/h
 - **Did the change act?** "Anchor too far" must end holds on the changed side. v1.25 had 3.5 to 4.5 a mission, master almost none.
 - **Sustained stops** are read from 20 to 90 s, where the holds are. A change under 0.05 is no evidence either way.
 - **Costs.** With ten pairs one SE is 5 to 8 points of attackers alive and about 8 to 11 m of ground. Only a large cost can show. "None seen" will not mean there is none.
+
+### The 25 m limit put back: what it showed
+
+`ab1-ae013d18e4f8` (30 fps, seed 20270511) and `ab1-161b3ff97716` (60 fps, seed 20270512), 20:02 on 23 December. Healthy: 30.1 and 61.9 fps on average, no script error. Attacking followers. Figures are means per mission unless marked pooled. The number in brackets is the change divided by its standard error (SE).
+
+| Master → master with the limit at 25 m | 30 fps | 60 fps |
+| --- | ---: | ---: |
+| Mean hold, all holds pooled, s | 15.1 → 10.7 | 17.3 → 10.8 |
+| Mean hold per mission, s | −4.2 (−4.1), lower in 8 of 10 | **−6.4 (−4.6)**, lower in 9 of 10 |
+| Holds ended as "anchor too far" | 0 of 268 → 132 of 285 | 1 of 261 → 149 of 313 |
+| Holds over within 1 s | 0% → 30% | 2% → 30% |
+| Mean of the holds not ended that way, pooled, s | 15.1 → 16.7 | 17.3 → 16.6 |
+| Back to cover within 10 s of a hold | 0.21 → 0.46 (+4.6) | 0.26 → 0.49 (+3.0) |
+| Held seconds without fire, per mission | −53 (−2.1), lower in 9 of 10 | −32 (−1.3), lower in 8 of 10 |
+| Sustained stops, 20 to 90 s | −0.017 (−1.1) | −0.026 (−2.0) |
+| Sustained stops, after 90 s | −0.034 (−1.6) | +0.001 (0.0) |
+| Ground gained, m | +2.9 (+0.6) | −3.6 (−0.5) |
+| Attackers alive at the end | +0.055 (+1.2) | +0.032 (+0.4) |
+
+- **By the criteria fixed before the run:** the average falls below 11 s at both caps. The sign rule is met at 60 fps (9 of 10) and missed by one pair at 30 (8 of 10). Held seconds without fire fall, short of 3 SE.
+- **But the average misleads.** The limit does not make a hold shorter. It ends almost half of them, most of those on arrival, and leaves the rest as long as master's. On v1.25, with the same 25 m limit, the holds not ended that way average 9.7 to 12.2 s on the four panels, against 14.9 to 16.3 on master. That difference is two thirds to four fifths of the gap in hold length, and the limit does not touch it.
+- **It does not behave like v1.25 either.** There the limit ended 16 to 20% of holds, here 46 and 48%. I did not look into why.
+- **It does not cure the standing.** The 95% intervals for 20 to 90 s run from −0.052 to +0.018 and from −0.055 to +0.003. The gap to v1.25 there is 0.095 to 0.133. So a shorter average hold does not by itself mean less standing.
+- **It brings back what the limit was raised to stop.** Nearly a third of holds are over within a second, and about twice as many men are back in a cover move within ten seconds.
+- **Cost in losses or ground:** none seen, and ten pairs could not have shown a moderate one.
+
+**Recommendation: keep 80 m.** `claude/hold_limit_25` has done its work and should not be merged.
 
 ### The recovery routine, put back on master
 
@@ -179,7 +206,7 @@ The late-stall study (`git show claude/late_stall_origin:docs/research/late_stal
 
 - At 30 fps the change after 90 s (−0.130) is about the size of the gap to v1.25 (0.124 and 0.172 on the two panels). That compares changes across separate panels, so read it as a rough size. At 60 fps the drop (−0.079 pooled) is within the [same-build floor](#same-build-floor) and shows nothing by itself.
 - It moves followers' destinations most of the way back to v1.25's 0.42 to 0.48. The experiment ties the destinations to the routine at both caps, and the late standing at 30 fps. It does not show that the destinations are what makes the men walk.
-- The holds do not change beyond the floor at either cap, and they stay longer than v1.25's. They need another cause.
+- The holds do not change beyond the floor at either cap, and they stay longer than v1.25's. They need another cause, and it is [not the distance limit](#the-25-m-limit-put-back-what-it-showed).
 - The arm restores the routine as a whole. Which part does it, and whether it works through the leaders or directly on the followers, is that study's next question. An arm for followers alone is queued there.
 - This is an instrument, not a proposal. v1.26 stopped the routine for soldiers with an order (`b947d0e`, "Keep legacy recovery off active orders and residual destinations").
 
@@ -249,7 +276,7 @@ Both use the reference panel. The first is under "What a leader stall is made of
 
 ### `fpsmin`
 
-A value near 4 is not a slow fight. `diag_fpsMin` is one thousand over the longest of the engine's last 16 frames, and the harness first reads it 0.5 s after the test starts. In a probe that logged every early frame, the frame that loads the mission took about 230 ms and left that window at the sixteenth frame. At 30 fps the first reading falls on the fifteenth to seventeenth frame, so it either just includes that frame (about 4) or just misses it (about 17). At 60 fps the window has moved on. Judge starvation by `fps` and `ratiomin`. The harness should skip the first second and report the longest frame in milliseconds with the time it happened. `--step-trace` already gives the distribution.
+A value near 4 is not a slow fight. `diag_fpsMin` is one thousand over the longest of the engine's last 16 frames, and the harness first reads it 0.5 s after the test starts. In a probe that logged every early frame, the frame that loads the mission took about 230 ms and left that window at the sixteenth frame. At 30 fps the first reading falls on the fifteenth to seventeenth frame, so it either just includes that frame (about 4) or just misses it (about 17). At 60 fps the window has moved on. Judge starvation by `fps` and `ratiomin`. `claude/harness_speed` now skips the first second and reports the longest frame in milliseconds with the time it happened (`07f2021`, not on this branch). `--step-trace` already gives the distribution.
 
 ### Whose statement is which
 
@@ -258,7 +285,7 @@ A value near 4 is not a slow fight. `diag_fpsMin` is one thousand over the longe
 - **`claude/late_stall_origin` and `claude/late_stall_legacy_recovery`:** the account of the recovery routine, and the arm that restores it. The counts from its runs are mine.
 - **`claude/alarm_strides`:** the split of sustained standing into fired and idle.
 - **Read in code at `c95a855` and `527e4d9`:** the hold rule and the return after cover.
-- **Not an experiment yet:** `990c240` as the cause of the longer holds.
+- **Mine, by experiment:** what the 25 m limit does on master. It is not the cause of the longer holds that run their course.
 - **The coordinator's:** the same-build control and the working rule for reading a panel. The counts from it are mine.
 
 ### Reproduction of this part
@@ -277,7 +304,7 @@ Raw runs, ignored by Git, relative to the main checkout. Leave them in place: ot
 | Runs | Directory |
 | --- | --- |
 | Reference panel, same-build control | `tmp/ov/runner_hs/.hemttout/test/ab/` |
-| Rerun | `.claude/worktrees/agent-a5948a8db8696755f/tmp/runner_new/.hemttout/test/ab/` |
+| Rerun, 25 m limit | `.claude/worktrees/agent-a5948a8db8696755f/tmp/runner_new/.hemttout/test/ab/` |
 | Restored recovery | `.claude/worktrees/agent-ad80ebe8889e63311/tmp/runner/.hemttout/test/ab/` |
 | Plain Arma | `.claude/worktrees/agent-a5948a8db8696755f/tmp/runner_off/.hemttout/test/ab/` |
 | First study | see [Reproduction](#reproduction) |
@@ -588,6 +615,7 @@ These were written with the first study. Where they put leaders first, read the 
 
 Complete for the question of who stands and in what state.
 
-- **Queued:** master with only the hold's distance limit back at 25 m (`claude/hold_limit_25`, `c2518ba`, never to be merged), against master, at both caps. It is an instrument, judged by held seconds without fire, holds given up on arrival, sustained stops and losses.
+- **Next for the holds:** why a hold that runs its course lasts 15 to 16 s on master and 10 to 12 s on v1.25. The exit rule reads the same on both, so look at what feeds it: how often he sees or is endangered by an enemy, and extensions at the cap.
+- **Next for the measure:** read the hold counts on the coordinator's second same-build control, still queued at 20:05. If they lean again, run one v1.25 panel with the sides swapped.
 - **With the late-stall study:** which part of the recovery routine does the work, and a form that respects orders.
 - **Not measured:** v1.25's alarm and orders, the return after cover on its own, the other scenes (village, waypointless shift, route edit, Altis), a headless client, and any playtest.

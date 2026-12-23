@@ -37,6 +37,8 @@ def values(log, row):
     c = w['c']
     h = holds.mission(log, 'follower', 0)
     held = [x['s'] for x in h['holds']]
+    kept = [x['s'] for x in h['holds'] if x['why'] != 'anchor too far']
+    after = [x['next']['back'] for x in h['holds'] if 'next' in x]
     f = followers_by_leader.mission(log, 90, 1e9)
     n = sum(f['n', s] for s in followers_by_leader.STATES)
     v = {'sustained stops, after 20 s': who_stands.part(c, 'all', 'sustained'),
@@ -52,6 +54,9 @@ def values(log, row):
          '... no near miss or hit for 6 s': sum(h['secs'][k] for k in holds.DUTY[1:]),
          '... over 10 s after the last threat': sum(h['secs'][k] for k in holds.TAILS[2:]),
          'holds ended as "anchor too far"': sum(x['why'] == 'anchor too far' for x in h['holds']),
+         'mean hold not ended that way, s': statistics.mean(kept) if kept else None,
+         'share of holds over within 1 s': sum(s <= 1 for s in held) / len(held) if held else None,
+         'back to cover within 10 s of a hold': sum(after) / len(after) if after else None,
          'free, place over 25 m off, after 90 s': f['free', 'over 25 m'] / n if n else None}
     for k, label in ROWS.items():
         try:
