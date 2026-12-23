@@ -122,6 +122,12 @@ BCT_handbackSoldier = {
 					[_u, _leader, _goal, []] call bcombat_fnc_cover_claim_move;
 					[_u, _goal] call bcombat_fnc_cover_issue_move;
 					[_u, _goal, "MOVE"] call bcombat_fnc_owner_move_order;
+					// Now and then a doMove ends the ATTACK at once, and nothing lies under it: hand back and try again.
+					if !([_u] call bcombat_fnc_in_engine_attack) then {
+						_under = false;
+						[_u, true] call bcombat_fnc_task_rejoin;
+						_u setVariable ["bcombat_owner_log", []];
+					};
 				};
 				if !(_case in ["none", "own"]) then { _u doMove _goal; };
 			};
