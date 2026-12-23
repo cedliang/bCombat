@@ -36,7 +36,7 @@ def main():
         if not meta["ok"]:
             print("left out, failed:", path.parent.name, path.name)
             continue
-        if meta["arm"] != "fresh":
+        if meta["arm"] in ("chained", "reset"):
             order.update({key: i for i, key in enumerate(meta["scenes"])})
         for m in filter(None, map(ROUTE.search, lines)):
             routes[m[2], meta["arm"]].append((abs(float(m[8])), m[3], int(m[4])))
@@ -56,17 +56,17 @@ def main():
     for scene, at in sorted(order.items(), key=lambda x: (x[0].split("/")[0], x[1])):
         limit = 24 + max((d for d, *_ in routes[scene, "fresh"]), default=0)
         print(f"\n{scene} (scene {at + 1}{', control' if at == 0 else ''})")
-        for arm in ("fresh", "chained", "reset"):
+        for arm in ("fresh", "late", "chained", "reset"):
             if found := routes[scene, arm]:
                 print(f"  {arm:8} {len(found)} routes, farthest off the line {max(d for d, *_ in found):.0f} m, deflected: "
                       f"{sum(d >= limit for d, *_ in found)} soldiers, {sum(d >= limit for d, _, lead in found if lead)}/{sum(l for *_, l in found)} leaders")
         aside = 8 + max((b for b, _ in leads[scene, "fresh"]), default=0)
-        for arm in ("fresh", "chained", "reset"):
+        for arm in ("fresh", "late", "chained", "reset"):
             if found := leads[scene, arm]:
                 print(f"  {arm:8} {len(found)} leaders after 15 s: beside the line {statistics.median(b for b, _ in found):.0f} m median, {max(b for b, _ in found):.0f} most, "
                       f"along it {statistics.median(a for _, a in found):.0f} m median, aside {sum(b >= aside for b, _ in found)}")
         tried = 0
-        for arm in ("chained", "reset"):
+        for arm in ("late", "chained", "reset"):
             for key in sorted({k for s, k, a in values if s == scene and a == arm}):
                 a, b = values[scene, key, "fresh"], values[scene, key, arm]
                 if min(len(a), len(b)) < 2:

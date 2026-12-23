@@ -62,6 +62,7 @@ if (isNil "UG_scene") then {
 };
 BCB_runScenario = {
 	private _go = _this call UG_run;
+	if (_go && { UG_late > 0 } && { UG_index == 0 }) then { sleep UG_late };
 	if (_go) then {
 		UG_index = UG_index + 1;
 		if (UG_reset && { UG_index > 1 }) then { call UG_resetNow };

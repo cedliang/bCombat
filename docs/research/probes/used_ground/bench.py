@@ -4,6 +4,7 @@
 
 A repeat is one mission with every scene of the benchmark in registration order, as `ab` runs them, and one mission for each scene.
 The first scene of a chained mission has seen no fight and is the control. Arm `reset` is `chained` with reset.sqf between scenes.
+Arm `late` is `fresh` after 60 s in which nothing happens, for what comes from a mission's age and not from an earlier scene.
 routes.sqf is added to every mission and only reads. Start it through the shared queue. Read the logs with read_bench.py.
 """
 import argparse
@@ -46,20 +47,20 @@ def main():
             for bench in args.benches:
                 own = [s for s in scenes if s.bench == bench]
                 for arm in args.arms.split(","):
-                    jobs += [(rep, arm, [s]) for s in own] if arm == "fresh" else [(rep, arm, own)]
+                    jobs += [(rep, arm, [s]) for s in own] if arm in ("fresh", "late") else [(rep, arm, own)]
         random.Random(run_id).shuffle(jobs)
         jobs.sort(key=lambda job: job[0])
         tasks, metas = [], []
         for rep, arm, own in jobs:
-            tag = f"r{rep:02d}-{arm}-{own[0].bench[6:]}" + (f"-{own[0].name}" if arm == "fresh" else "")
+            tag = f"r{rep:02d}-{arm}-{own[0].bench[6:]}" + (f"-{own[0].name}" if arm in ("fresh", "late") else "")
             pbo = root / tag / "ugb.VR.pbo"
             harness.pack_pbo(source, pbo, overrides={
-                "bench/helpers.sqf": (source / "bench/helpers.sqf").read_bytes() + f"\nUG_reset = {str(arm == 'reset').lower()};\n".encode() + tail.encode(),
+                "bench/helpers.sqf": (source / "bench/helpers.sqf").read_bytes() + f"\nUG_reset = {str(arm == 'reset').lower()};\nUG_late = {60 if arm == 'late' else 0};\n".encode() + tail.encode(),
                 "cba_settings.sqf": b"",
                 "bench_manifest.sqf": json.dumps([[s.bench, s.name] for s in own]).encode(),
                 "test_manifest.sqf": harness.render_test_manifest([own[0].bench]),
             })
-            seconds = sum(s.seconds for s in own)
+            seconds = sum(s.seconds for s in own) + 60 * (arm == "late")
             # The same weight for every server keeps the shuffled order.
             tasks.append((harness.ShardSpec(len(tasks) + 1, [own[0].bench], False, 100.0), pbo, tag, build.mod_dir))
             metas.append(dict(run=run_id, rep=rep, arm=arm, scenes=[s.key for s in own], trials=[s.trials for s in own], seconds=seconds,
