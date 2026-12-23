@@ -333,6 +333,20 @@ sleep 0.2;
 [_l6Sub checkAIFeature "TARGET", "Lead6: stop_clear must restore TARGET"] call BCT_assertTrue;
 [isNil { _l6Sub getVariable "bcombat_stop_overwatch" }, "Lead6: stop_clear must clear the overwatch flag"] call BCT_assertTrue;
 
+// An order the mission gives during such a pause is his. The end of the pause owes him no doFollow: a speed cap never
+// took him out of his formation.
+[_l6Sub, "bcombat_stop_ai_state", ["TARGET"], true, 0] call bcombat_fnc_save_ai_state;
+_l6Sub forceSpeed 0;
+_l6Sub setVariable ["bcombat_stop_overwatch", true];
+private _l6Goal = [7380, 5030, 0];
+_l6Sub doMove _l6Goal;
+[{ currentCommand _l6Sub == "MOVE" && { ((expectedDestination _l6Sub) select 0) distance2D _l6Goal < 2 } }, 3, 0.05] call BCT_waitUntil;
+[_l6Sub] call bcombat_fnc_stop_clear;
+sleep 0.3;
+[currentCommand _l6Sub == "MOVE" && { ((expectedDestination _l6Sub) select 0) distance2D _l6Goal < 2 },
+	format ["Lead6: a mission's order given during an overwatch pause must outlast it (cmd=%1 plan=%2)", currentCommand _l6Sub, expectedDestination _l6Sub]] call BCT_assertTrue;
+[getForcedSpeed _l6Sub, -1, "Lead6: the pause's speed cap must be gone for that order"] call BCT_assertEqual;
+
 // =========================================================================
 // 6. Lead #7: task_move_to_cover must never capture [0,0,0] as _priorMove
 // =========================================================================

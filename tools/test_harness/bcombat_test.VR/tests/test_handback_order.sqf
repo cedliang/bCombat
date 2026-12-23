@@ -2,11 +2,14 @@
 // Under an engine ATTACK a personal doMove is buried: it neither shows in currentCommand nor moves him until the ATTACK
 // ends, and no CommandChanged tells of it. The hold's doFollow would clear it. So the hand-back has to ask what the ATTACK
 // covers, and give no command over an order that is not bCombat's.
-// Eight squads, one case each, with up to two soldiers. Each soldier in an engine ATTACK gets a cover hold, a mission's
+// Nine squads, one case each, with up to two soldiers. Each soldier in an engine ATTACK gets a cover hold, a mission's
 // doMove 45 m off, and then the hold ends. Afterwards the enemy dies, which ends the ATTACK and shows what is left.
 //   cap, reassessment, initiative, grenade, leader: the hold's deadline, the wake-up of the first reassessment, the
 //       initiative layer's own decision, a grenade beside him, and a leader far off. The order must be his command, and
 //       he must walk to it.
+//   pause: no hold but an overwatch pause of the fire task, which ends with a doFollow of its own
+//       (bcombat_fnc_stop_clear). The order must outlast it too. The test interrupts the ATTACK right after it: nothing of
+//       bCombat's does so here, and an order that an ATTACK covers is often lost by the engine itself when the target dies.
 //   none: no order. The hold ends with the ordinary doFollow and he does not stay in bCombat's STOP.
 //   player, waypoint: a player's squad, whose ATTACK may be the player's Engage, and a squad on a HOLD waypoint. There
 //       the ATTACK must not be interrupted, and the hand-back stays the ordinary one.
@@ -63,7 +66,8 @@ private _slots = [];
 	_slots pushBack createHashMapFromArray [["case", _x select 0], ["grp", _grp], ["enemy", _enemy], ["base", _base]];
 } forEach [
 	["cap", [3500, 560, 0]], ["reassessment", [4750, 560, 0]], ["initiative", [6000, 560, 0]], ["grenade", [7250, 560, 0]],
-	["leader", [500, 560, 0]], ["none", [500, 3950, 0]], ["player", [7750, 3500, 0]], ["waypoint", [7750, 2000, 0]]
+	["leader", [500, 560, 0]], ["none", [500, 3950, 0]], ["player", [7750, 3500, 0]], ["waypoint", [7750, 2000, 0]],
+	["pause", [300, 6030, 0]]
 ];
 {
 	private _enemy = _x get "enemy";

@@ -107,7 +107,8 @@ bcombat_fnc_move_team = {
 };
 
 // Ends the fire task's pause: restores the speed and TARGET it saved, and sends an overwatch member back to
-// formation.
+// formation. Only while he has no command of his own: the pause is a speed cap and never took him out of his
+// formation, so whatever shows by then is someone else's order, and under an engine ATTACK one may lie hidden.
 bcombat_fnc_stop_clear = {
 	if (canSuspend) exitWith { [bcombat_fnc_stop_clear, _this] call CBA_fnc_directCall };
 	params ["_unit"];
@@ -118,7 +119,10 @@ bcombat_fnc_stop_clear = {
 	_unit setVariable ["bcombat_stop_overwatch", nil];
 
 	[_unit, "bcombat_stop_ai_state"] call bcombat_fnc_restore_ai_state;
-	if (_wasOverwatch && { [_unit] call bcombat_fnc_is_ai_unit } && { !([_unit, "move"] call bcombat_fnc_owner_holds) }) then {
+	if (
+		_wasOverwatch && { [_unit] call bcombat_fnc_is_ai_unit } && { !([_unit, "move"] call bcombat_fnc_owner_holds) }
+		&& { currentCommand _unit == "" || { [_unit] call bcombat_fnc_in_formation } }
+	) then {
 		private _target = [_unit, formationLeader _unit] call bcombat_fnc_cover_handback_target;
 		if (!isNull _target) then {
 			_unit doFollow _target;
