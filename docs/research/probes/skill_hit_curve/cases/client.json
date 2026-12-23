@@ -1,0 +1,8 @@
+{
+  "arm": "native",
+  "hc": true,
+  "cells": [
+    {"ranges": [100, 200], "values": [0.1, 0.22, 0.5], "owner": "hc", "n": 24},
+    {"ranges": [100, 200], "values": [0.1, 0.22, 0.5], "owner": "srv", "n": 24}
+  ]
+}
