@@ -82,7 +82,7 @@ Each contributor recounted the numbers its brief rests on. All of them reproduce
 - **Read**: the function, both new tests and their fixture, the plan, the changelog line and the ownership row. The design holds. A change of owner in the middle of a suppression, the case most likely to be missed, is covered by `test_hc_skill_baseline` (six soldiers written to in neighbouring frames up to the hand-over, a mission change on two of them, and back).
 - **Hygiene**: four commits, no absolute path or name in any of them.
 - **Trial merge** with local master (`1619187` in `tmp/ov/merge_skill`): no conflict beyond an index row, `hemtt check`, `hemtt build --no-bin` and the self-test pass.
-- **Full suite with a Headless Client, `-j 4`, on the trial merge: 92 of 93, zero script errors, `test_hc_locality` passed, both new tests passed.** The one failure is `test_hc_cover_launch` as the first test of its mission while the client connects ("duoCover now has followers", "both partners moved to cover"), with 34 servers live on the host. On master's addons the same test in the same place failed 11 of 32 times tonight, twice with the same lines. It is in the concurrent replay below for a count on this build.
+- **Full suite with a Headless Client, `-j 4`, on the trial merge: 92 of 93, zero script errors, `test_hc_locality` passed, both new tests passed.** The one failure is `test_hc_cover_launch` as the first test of its mission while the client connects ("duoCover now has followers", "both partners moved to cover"), with 34 servers live on the host. On master's addons the same test in the same place failed 11 of 32 times tonight, twice with the same lines. Run at the same moment as master in the replay below, it failed 2 of 15 on this build and 2 of 15 on master.
 - **The contributor's own run** at its tip: 93 of 93.
 
 **The fights, in at `a1ac590` about 22:20.** `addons/` is still exactly `ed0f2d8`; the new commits change one test, a probe and documents.
@@ -102,7 +102,7 @@ Each contributor recounted the numbers its brief rests on. All of them reproduce
 - **A late write after a change of owner** could not be produced in 288 hand-overs under four combinations of slow and fast machines, on one host with no network delay. No rule was added, because refusing changes after a hand-over would lose the skill a mission sets when it moves soldiers to a client. `test_hc_skill_baseline` now keeps the old owner writing up to the last frame in both directions.
 - **Repeats on the fix, alone**: `test_suppression_fsm` 20 of 20, `test_skill_baseline` 20 of 20 twice, `test_hc_skill_baseline` 20 of 20 before the hand-over case was added.
 
-**Still owed before a merge is put to the maintainer**: twenty repeats of both new tests with the hand-over case on the fix, and on v1.29's addons to show that they fail there every time. The trial merge is refreshed to `1f17dc3` with the static checks and the self-test passing, and one targeted run of the new tests on it is queued.
+**Still owed before a merge is put to the maintainer**: twenty repeats of both new tests with the hand-over case on the fix, and on v1.29's addons to show that they fail there every time. The trial merge is refreshed to `1f17dc3` with the static checks and the self-test passing. One targeted run on it with a Headless Client passed all four of `test_skill_baseline`, `test_hc_skill_baseline`, `test_suppression_fsm` and `test_mission_compat` with zero script errors.
 
 **Limits the maintainer should know**: a mission's change that lands within the tolerance of one of bCombat's writes of the last two seconds is lost (estimated 0.1% a remembered write on the server, 1% on a client). Another mod that calculates from a lowered skill, as ACE's flashbang does, can still set a lowered normal. Soldiers who lost skill in a running mission are not repaired.
 
@@ -180,4 +180,35 @@ Found by the first-contact contributor and confirmed by the coordinator in the c
 
 ## `claude/harness_speed`
 
-Handed back at `dc89e17` and cleaned to `9bb6e35` at the coordinator's request: the probe scripts carried absolute home paths. Tools and documents only. Under review: see the [successor round](successor_round.md).
+Handed back at `dc89e17` and cleaned to `9bb6e35` at the coordinator's request: the probe scripts carried absolute home paths. Tools and documents only, 70 files, nothing under `addons/`. Six earlier commits of its history still carry those paths, so it goes to master as a squash.
+
+**The coordinator's review, 23 December 21:00 to 23:30.**
+
+- **Trial merge** with master `67a037c` (`74b373f` in `tmp/ov/merge_tf`): no conflict, `git diff --check` clean, `hemtt check` and `hemtt build --no-bin` clean, the self-test and both tool test files pass, document links resolve.
+- **Read**: the scheduler's reserve (a fifth of memory, now at most 8 GiB), the `PERF` line's two new fields and the per-frame sampler behind them, the launch script's frame options, the written shard plan and its checks. A default run launches the same server with the same arguments as before.
+- **Full suite under the default plan on the trial merge: 88 of 91, zero script errors, `test_hc_locality` passed.** `test_initiative` and `test_attack_cover` are known. The third, `test_edge_response`, was new to the coordinator and was chased down, because for an hour it looked like the branch's doing.
+
+**What the chase found: two more tests that fail by turns on master, and no effect of the branch.** The default plan had happened to put `test_lean` and `test_edge_response` on the shard with a Headless Client, straight after the `test_hc_*` tests. Replaying that shard's first eight tests in its order (`tmp/hs_review/ordered_run.py` keeps an order inside one mission, which `-k` cannot):
+
+| Arms run one after another, 8 missions a chunk | `test_lean` | `test_edge_response` |
+| --- | --- | --- |
+| Master's addons and tools (`33f8b25`), 32 missions | 3 | 1 |
+| The trial merge, 32 missions | 5 | 5 |
+| The trial merge without its per-frame sampler, 24 missions | 3 | 2 |
+
+| Arms run at the same moment, 15 missions each | `test_lean` | `test_edge_response` | `test_hc_cover_launch`, first in its mission |
+| --- | --- | --- | --- |
+| Master's addons and tools | 2 | 0 | 2 |
+| The trial merge | 2 | 0 | 7 |
+| Master's tools with the branch's `initServer.sqf` | 0 | 1 | 3 |
+| The branch's tools with master's `initServer.sqf` | 1 | 2 | 3 |
+| Master with the skill fix merged | 1 | 2 | 2 |
+
+- **The first table misled for an hour.** After two rounds it stood at 1 failing test-run in 48 for master against 13 in 80 for the branch's tools. The arms ran in turn under a load that kept changing. Run at the same moment, the five builds fail 2, 2, 1, 3 and 3 times in 30. The lesson is the one the same-build control taught for panels: arms that are compared must run together.
+- **Both tests pass 8 of 8 in the opposite order with no `test_hc_*` tests before them**, on both builds. The failing lines are always the same: the `view` lane of the lean fixture ("the neutral eye already sees") and the `complete` lane of the edge fixture ("complete admission"). The server runs at 800 to 900 frames a second on that shard. Host load, the mission's census at the start of the test and its longest frame do not separate failures from passes. Whether it is the ground, the frame rate or the fixture's margin is with the test-reliability contributor, with the recipe.
+- **`test_hc_cover_launch` as the first test of a mission while the client connects** failed 13 of 47 on master and 15 of 47 on the trial merge over the evening. The written plan does not put it first.
+- **The branch's written plan keeps `test_lean` and `test_edge_response` in separate missions without a client**, which is one more reason to prefer it over a plan that changes with each checkout's timing history.
+
+**Still running**: the full suite under the written plan (`--fixed-shards`) on the trial merge. The recommendation follows it.
+
+**At the squash**: one sentence of `tools/AGENTS.md` from master's side of the merge is out of date and is corrected by hand ("Judge a run's health by `fps`, `ratiomin` and `maxms`, the longest frame. In records without `maxms`, an `fpsmin` near 4 is the mission's loading frame, not a slow fight."). A test added to master after the branch, such as the skill fix's two, needs `python3 tools/run_tests.py shard-plan --write`. The mission digest changes, so the first panel series afterwards needs its own same-build control.
