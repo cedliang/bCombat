@@ -11,7 +11,7 @@ After v1.29 the maintainer asked for six pieces of work, each by a contributor i
 | `claude/covering_fire_volume` | Review the study of what incoming fire does. Can a soldier fire at a position he remembers while the enemy is out of sight, and can that fire be owned and ended? If so, reopen the covering-fire prototype | The review, or no usable command | Running |
 | `claude/test_reliability` | Four tests fail by turns. For each: a real fault, a fixture too tight, or a dependence on load? Fix what can be shown | Nothing | Running |
 | `claude/first_contact_review` | Review the study of the first ten seconds of contact. What does a switched-off bCombat run, and why does a soldier at rest fire half as fast as Arma's? Research only | Nothing | **Handed back** at `fe3461f`. Reopened for the fix and two prototypes |
-| `claude/framework_guards` | Reproduce the framework study's conflicts with scripted stand-ins and fix the real ones: a stop animation over a surrender, and AI features restored over a framework's own lock | A conflict that does not reproduce | Running |
+| `claude/framework_guards` | Reproduce the framework study's conflicts with scripted stand-ins and fix the real ones: a stop animation over a surrender, and AI features restored over a framework's own lock | A conflict that does not reproduce | **Handed back** at `da1e122`, about 23:40. [Reviewed](#the-framework-guards-under-review), positive. The suite on the merge with the skill fix is queued |
 
 The last three came out of the coordinator's reading of research branches that nobody had reviewed. Each of those studies names something that may be a fault.
 
@@ -195,6 +195,43 @@ The contributor's probe counts on its working tree, about 21:27. Both conflicts 
 - **What it is building**: the dash ends at once with no animation. Half a second later one stop is played only if his body is still in bCombat's own run. Poses played with `playMoveNow`, `playActionNow` or the Surrender action then stand, 4 of 4 each, against 0 of 4 on `67a037c`. An unposed soldier stops within about 2.4 m.
 - **What it gets wrong**: a pose sent about 0.3 s after the claim was lost in 2 of 4 runs, where `67a037c` keeps 4 of 4. The coordinator asked for the half second to be watched by animation events instead of sampled once, and for the trade to be stated if that cannot close it.
 - **Also reproduced**: the prone drop under fire overrides a locked animation (6 of 6). A suppressed soldier who goes to the Headless Client and back stays prone or crouched with no suppression left (3 of 3). The second gets a commit of its own.
+
+## The framework guards under review
+
+`claude/framework_guards` at `da1e122`, four commits from `67a037c`. Its history carries no paths and `git diff --check` is clean. The code is about a hundred lines in six files of `addons/main/lib`. With it come two tests, the plan (`docs/plans/framework_guards.md`) and the framework study (`docs/research/framework_compatibility.md`), all on the branch.
+
+**What it does**
+
+- **One rule for the body.** A soldier who is captive, or whose `ANIM` a script has switched off, belongs to the mission (`bcombat_fnc_body_claimed`). A dash ends in the frame the claim is seen and plays nothing. Half a second later bCombat stops its own stride, only if no other animation has started. It listens for `AnimChanged` over that half second, as asked.
+- **One rule for the features.** If `ANIM` became locked while a bCombat action held `MOVE`, `TARGET`, `AUTOTARGET` or `FSM` off, they are owed and not given back. They return once `ANIM` is free and no other action holds them. A soldier posed before the action began gets everything back at its end, as in 1.29.
+- **Smaller changes.** A soldier with `ANIM` off is no longer sent to cover, which he could not walk to anyway, and is no longer thrown prone. A weak stance that suppression or a dash had asked for is released when the soldier comes back from another machine. 1.29 did this for a peek only.
+- **No setting.** Yielding to the mission is not optional.
+
+**Recounted by the coordinator** from the contributor's raw logs, with a reader of its own (`tmp/fg_review/pfw.py`, outside git):
+
+| Claim | Recount |
+| --- | --- |
+| A surrender during a dash loses its pose on 1.29, 12 of 12, and gets its features back on | 12 of 12 and 12 of 12, in three arms of four. Without bCombat 0 of 16 lost. Standing still with bCombat 0 of 4 |
+| A revive animation in mid-dash is broken off, 8 of 8 | 8 of 8, against 0 of 4 without bCombat |
+| The table of late poses | Every cell reproduces: 1.29 loses 8 of 8 at 0 s and none later. The branch keeps all up to 0.3 s, then 9, 7, 4 and 4 of 10, and all from 0.55 s |
+| An unposed soldier runs on 2.4 to 3.0 m, against 0.6 to 1.2 m | The same |
+| `test_hc_framework_guards` fails on 1.29, 5 of 5, in the two stance cases | 5 of 5, and passes 5 of 5 on the branch in the same replay |
+| Both new tests pass ten times of ten alone | 10 of 10 each |
+| Two full suites, 92 of 93, no script errors | Both, and both fail `test_hc_locality` at the same check |
+
+**What the coordinator weighed**
+
+- **The blind spot has moved, not gone.** 1.29 loses every pose that comes with the claim, which is how every framework read sends it. The branch loses some poses that come 0.35 to 0.5 s after it. The engine shows nothing of an animation order until the body takes it up, so no script can close this. The trade is the right one.
+- **The cost of the feature rule.** A mission that locks only `ANIM` on a soldier in the middle of a bCombat action, and wants him to keep targeting, finds `TARGET` and `AUTOTARGET` off until it unlocks `ANIM`. Ten of the eleven posing scripts the study read lock those features themselves, so this is the rarer mistake and it errs toward doing less.
+- **A lock without `ANIM`** that arrives during an action is still lifted at its end. One flag has no owner, so this stays as documented.
+- **Every animation bCombat plays** was checked against the guard: the dash and its brake, the forced prone and the rolls (through `can_reposition`). The lean's exit is not guarded. The lean is off by default and the plan says so.
+- **A small point, not blocking**: the snapshot marks "no speed saved" with −2. A mission that had set a forced speed of −2 or lower would not get it back. −1 is the documented reset, so nothing is known to do this.
+
+**`test_hc_locality` failed in both of the branch's full suites.** That check fails about one full run in six on any build today, so two of two would happen by chance about three times in a hundred. The contributor's replays speak against a cause in the change: alone the test passes 10 of 10 on the branch and 8 of 10 on 1.29, and with its shard replayed in order 5 of 5 and 4 of 5. The failing check depends on how late the group returns from the Headless Client, and `claude/test_reliability` is already moving that test's clock. The coordinator's own suite gives a third full run.
+
+**Both fixes together.** The guards and the skill fix touch the same three files by adjacency only: the changelog, the probe index and the test lists of `run_tests.py`. Keeping both sides resolves each. On that merge (`926e7f5`, a scratch worktree) `hemtt check`, the build and the self-test pass. The full suite with a Headless Client is queued behind three other heavy runs.
+
+**Open with the maintainer after the suite**: merge, then the server checklist at the end of the framework study, with the real frameworks loaded. No automated run replaces it.
 
 ## The benchmark mission forces riflemen's bursts to 0.2 s
 
