@@ -1,7 +1,7 @@
 """First contact with the leaderless cover on and off, on disposable dedicated servers, a fresh mission for every wave.
 
     python3 docs/research/probes/leaderless_cover/fights/run.py MISSIONS --ref REV --out DIR
-        [--range 80|200] [--mode YELLOW|RED] [--fps 30|60] [--value 1|2] [--window 40] [--jobs 8] [--first 0]
+        [--range 80|200] [--mode YELLOW|RED] [--fps 30|60] [--value 1|2] [--window 40] [--jobs 8] [--first 0] [--safe-leader]
 
 fight.sqf describes the scene and the arms. The bCombat build is that of --ref, unmodified. The runner follows that of the
 first-contact arms (branch claude/contact_posture). Start it through the shared queue and read the logs with read.py.
@@ -30,6 +30,7 @@ def main():
     parser.add_argument("--window", type=float, default=40)
     parser.add_argument("--jobs", type=int, default=8)
     parser.add_argument("--first", type=int, default=0, help="number of the first mission, to extend an earlier run")
+    parser.add_argument("--safe-leader", action="store_true", help="no leader can be hurt")
     parser.add_argument("--ref", required=True)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
@@ -61,7 +62,7 @@ def main():
             files = {
                 "initServer.sqf": (HERE / "server.sqf").read_bytes(),
                 "llf_fight.sqf": (HERE / "fight.sqf").read_bytes(),
-                "llf_params.sqf": f'[{number}, {args.range}, "{args.mode}", {args.window}, [{quoted}], {args.value}]'.encode(),
+                "llf_params.sqf": f'[{number}, {args.range}, "{args.mode}", {args.window}, [{quoted}], {args.value}, {str(args.safe_leader).lower()}]'.encode(),
                 # Shipped defaults: the test mission's own settings file forces a 0.2 s burst.
                 "cba_settings.sqf": b"",
                 "description.ext": desc,
@@ -69,7 +70,7 @@ def main():
             pbo = root / f"m{number}" / "probe.VR.pbo"
             harness.pack_pbo(harness.MISSION_SRC_DIR, pbo, overrides=files)
             tasks.append((harness.ShardSpec(index + 1, ["test_probe"], False, 60 + args.window), pbo, f"m{number}", built.mod_dir))
-            metas.append(dict(run=run_id, mission=number, fps=args.fps, range=args.range, mode=args.mode, value=args.value, window=args.window, build=built.revision))
+            metas.append(dict(run=run_id, mission=number, fps=args.fps, range=args.range, mode=args.mode, value=args.value, safe_leader=args.safe_leader, window=args.window, build=built.revision))
         ns = argparse.Namespace(image=harness.DEFAULT_IMAGE, volume=harness.DEFAULT_VOLUME, verbose=False, timeout=600, jobs=str(args.jobs))
         results = harness.dispatch(ns, run_id, tasks, server_cfg=cfg)
         bad = 0

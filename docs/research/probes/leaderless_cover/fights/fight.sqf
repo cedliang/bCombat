@@ -2,9 +2,10 @@
 // the first-contact arms (branch claude/contact_posture). Every squad is bCombat's; its arm decides one thing per soldier:
 //   R1, R2  the reference: bcombat_fnc_cover_unled reads false for him, so he runs what the base runs
 //   L       the leaderless cover, at the value of bcombat_leaderless_cover given to the mission
+// With _safe no leader can be hurt. LLF_ran counts how often a soldier of L was treated as leaderless.
 // One line per event: D death, K ambusher killed, W a time without a living leader, C cover log, H what became of a noted hold,
 // X seconds in an ambusher's view.
-params ["_mission", "_range", "_mode", "_window", "_arms", "_value"];
+params ["_mission", "_range", "_mode", "_window", "_arms", "_value", ["_safe", false]];
 private _walk = 8;
 private _bearing = 35;
 bcombat_degradation_distance = -1;
@@ -13,7 +14,12 @@ bcombat_allow_cover = true;
 bcombat_allowed_groups = [grpNull];
 bcombat_leaderless_cover = _value;
 LLF_unled = bcombat_fnc_cover_unled;
-bcombat_fnc_cover_unled = { ((_this select 0) getVariable ["LLF_new", false]) && { _this call LLF_unled } };
+LLF_ran = 0;
+bcombat_fnc_cover_unled = {
+	private _r = ((_this select 0) getVariable ["LLF_new", false]) && { _this call LLF_unled };
+	if (_r) then { LLF_ran = LLF_ran + 1; };
+	_r
+};
 LLF_fields = [];
 LLF_say = {
 	params ["_tag", "_f", "_text"];
@@ -109,7 +115,7 @@ private _tick0 = diag_tickTime;
 		};
 		_ag setBehaviour "COMBAT";
 		_ag setCombatMode "RED";
-		{ _x allowDamage true } forEach _team;
+		{ _x allowDamage !(_safe && { _x == leader _x }) } forEach _team;
 		_f set ["t0", time];
 		_f set ["last", time];
 	};
@@ -153,5 +159,5 @@ sleep _window;
 	if (_x get "gap" >= 0) then { [_x] call LLF_gapClose; };
 	["X", _x, format ["%1 %2 living=%3 ambushers=%4", (_x get "seen") toFixed 1, (_x get "seenGap") toFixed 1, { alive _x } count (_x get "team"), { alive _x } count (_x get "amb")]] call LLF_say;
 } forEach LLF_fields;
-diag_log text format ["[LLF] PERF %1 fps=%2", _mission, ((diag_frameNo - _frame0) / (diag_tickTime - _tick0)) toFixed 1];
+diag_log text format ["[LLF] PERF %1 fps=%2 leaderless=%3", _mission, ((diag_frameNo - _frame0) / (diag_tickTime - _tick0)) toFixed 1, LLF_ran];
 true
