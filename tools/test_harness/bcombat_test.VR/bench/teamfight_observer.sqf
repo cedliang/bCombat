@@ -1,11 +1,16 @@
 // Shared multi-squad teamfight observer for opt-in benchmarks.
 // Read-only with respect to gameplay: it never issues AI commands, never calls reveal,
 // never sets a bcombat_* setting or unit variable and never feeds ground truth back into
-// soldier decisions. One write into the mod: in full mode it wraps the global
-// bcombat_fnc_cover_evaluate with a pass-through timer for the length of the fight
-// (search counts in BTF_PERF) and restores it afterwards. Its own state is BTF_* only.
+// soldier decisions. Its own state is BTF_* only. A scenario that sets "timeSearches" asks
+// for the one write into the mod: a pass-through timer around bcombat_fnc_cover_evaluate for
+// the length of the fight (search counts in BTF_PERF), restored afterwards. Off by default.
 // Compatible with current master, v1.25 (527e4d9) and later prototypes through guarded
 // variable and function lookups.
+
+// Written into BTF_META so that a reader can tell which records a log holds. Raise it with every
+// change to what the observer logs or costs. 1: the observer before this number was logged.
+// 2: BTF_LEAD, and searches timed only on request.
+BTF_observerVersion = 2;
 
 BTF_round1 = { (round ((_this) * 10)) / 10 };
 BTF_round2 = { (round ((_this) * 100)) / 100 };
@@ -41,6 +46,22 @@ BTF_behCode = {
 		default { 5 };
 	}
 };
+
+// expectedDestination planning modes as numbers for BTF_LEAD.
+BTF_planCode = {
+	switch (toUpper _this) do {
+		case "DONOTPLAN": { 0 };
+		case "DONOTPLANFORMATION": { 1 };
+		case "LEADER PLANNED": { 2 };
+		case "LEADER DIRECT": { 3 };
+		case "FORMATION PLANNED": { 4 };
+		case "VEHICLE PLANNED": { 5 };
+		default { 6 };
+	}
+};
+
+// Number of a soldier in this fight, -1 for nobody or a stranger.
+BTF_uidOf = { if (isNull _this) then { -1 } else { _this getVariable ["BTF_uid", -1] } };
 
 BTF_cmdCode = {
 	switch (currentCommand _this) do {
@@ -130,7 +151,7 @@ BTF_evalProtection = {
 // Also return soldier's primary perceived point and stale-target distance for ground-truth vs knowledge checks.
 BTF_evalSightAndKnowledge = {
 	params ["_u", "_liveEnemies", "_allEnemies", "_now"];
-	if (!alive _u) exitWith { [false, false, [], -1, objNull] };
+	if (!alive _u) exitWith { [false, false, [], -1, objNull, -1] };
 	private _eyes = eyePos _u;
 	private _cand = [];
 	private _assigned = assignedTarget _u;
@@ -157,9 +178,12 @@ BTF_evalSightAndKnowledge = {
 	private _opp = false;
 	private _pers = false;
 	private _seenEnemy = objNull;
+	// Visibility of the assigned target, which is checked first when it lives. -1 without one.
+	private _assignedVis = -1;
 	{
 		private _e = _x;
 		private _vis = ([_u, "VIEW", _e] checkVisibility [_eyes, aimPos _e]) max ([_u, "VIEW", _e] checkVisibility [_eyes, eyePos _e]);
+		if (_e isEqualTo _assigned) then { _assignedVis = _vis; };
 		if (_vis > 0.35) then {
 			_opp = true;
 			private _tk = _u targetKnowledge _e;
@@ -196,7 +220,7 @@ BTF_evalSightAndKnowledge = {
 			};
 		};
 	};
-	[_opp, _pers, _percPos, _staleDist, _focus]
+	[_opp, _pers, _percPos, _staleDist, _focus, _assignedVis]
 };
 
 // Percentile helper on a bucketed histogram (bucket upper edges in ms).
@@ -221,7 +245,8 @@ BTF_histPercentile = {
 //   "squads" (array of HashMaps: name, role, isAtk, side, group, units, initPos, goalPos, axisDir,
 //             combatMode, formation, editTime, editGoalPos, editAxisDir, shifts),
 //   "objects" (array of [class, posATL, dir, w, l, h, kind]),
-//   "events" (optional scheduled scenario hooks: array of [timeSec, code, label])
+//   "events" (optional scheduled scenario hooks: array of [timeSec, code, label]),
+//   "timeSearches" (optional, default false: wrap bcombat_fnc_cover_evaluate with a timer, full mode only)
 BTF_runObservedFight = {
 	params ["_cfg"];
 	private _scenario = _cfg get "scenario";
@@ -303,7 +328,7 @@ BTF_runObservedFight = {
 		BTF_ftCounts set [_idx, (BTF_ftCounts select _idx) + 1];
 	}];
 
-	// Cover search competition wrapper (full mode only, strictly pass-through).
+	// Cover search competition wrapper (only where the scenario asks for it, strictly pass-through).
 	BTF_srchCalls = 0;
 	BTF_srchMs = [];
 	BTF_srchLastFrame = -1;
@@ -311,7 +336,7 @@ BTF_runObservedFight = {
 	BTF_srchMaxFrame = 0;
 	BTF_srchMultiFrames = 0;
 	private _wrappedCoverEval = false;
-	if (_isFull && { !isNil "bcombat_fnc_cover_evaluate" }) then {
+	if (_isFull && { _cfg getOrDefault ["timeSearches", false] } && { !isNil "bcombat_fnc_cover_evaluate" }) then {
 		BTF_origCoverEval = bcombat_fnc_cover_evaluate;
 		bcombat_fnc_cover_evaluate = {
 			private _t0 = diag_tickTime;
@@ -415,7 +440,8 @@ BTF_runObservedFight = {
 			["killedAt", -1],
 			["killerUid", -1],
 			["fleeSamp", 0],
-			["lastTickTuple", []]
+			["lastTickTuple", []],
+			["lastLead", []]
 		]
 	};
 
@@ -447,7 +473,7 @@ BTF_runObservedFight = {
 		[0, 1] select (!isNil "bcombat_allow_lean"),
 		if (isNil "bcombat_version") then { "unknown" } else { bcombat_version call BTF_cleanStr }
 	];
-	["BTF_META", str [_scenario, _world, _orient, _mode, _window, [(_origin select 0) call BTF_round1, (_origin select 1) call BTF_round1], _obsFlags]] call BTF_emitTag;
+	["BTF_META", str [_scenario, _world, _orient, _mode, _window, [(_origin select 0) call BTF_round1, (_origin select 1) call BTF_round1], _obsFlags, BTF_observerVersion]] call BTF_emitTag;
 	{
 		["BTF_SQMETA", str [_forEachIndex, _x]] call BTF_emitTag;
 	} forEach _sqMeta;
@@ -587,6 +613,7 @@ BTF_runObservedFight = {
 			private _rx = ((_p select 0) - (_origin select 0)) call BTF_round1;
 			private _ry = ((_p select 1) - (_origin select 1)) call BTF_round1;
 			_st set ["lastTickTuple", [_uid, _rx, _ry, 0, 0, 3, 0, 0, 0, 0, 100, 0, 0, 0, 0, [], []]];
+			_st set ["lastLead", []];
 		};
 
 		_st set ["aliveSamp", (_st get "aliveSamp") + 1];
@@ -689,7 +716,7 @@ BTF_runObservedFight = {
 		if (_screened) then { _st set ["scrSamp", (_st get "scrSamp") + 1]; };
 
 		private _sk = [_u, _enemiesLive, _enemiesAll, _now] call BTF_evalSightAndKnowledge;
-		_sk params ["_opp", "_pers", "_percPos", "_staleDist"];
+		_sk params ["_opp", "_pers", "_percPos", "_staleDist", "", "_targetVis"];
 		_st set ["lastPers", _pers];
 		if (_opp) then { _st set ["oppSamp", (_st get "oppSamp") + 1]; };
 
@@ -818,7 +845,8 @@ BTF_runObservedFight = {
 			case (_expIdle): { 7 };
 			default { 8 };
 		};
-		private _ed = (expectedDestination _u) param [0, []];
+		private _edFull = expectedDestination _u;
+		private _ed = _edFull param [0, []];
 		private _edRel = if (_ed isEqualType [] && { count _ed >= 2 } && { !(_ed isEqualTo [0, 0, 0]) }) then {
 			[round ((_ed select 0) - (_origin select 0)), round ((_ed select 1) - (_origin select 1))]
 		} else { [] };
@@ -843,6 +871,17 @@ BTF_runObservedFight = {
 			[0, 1] select _pers,
 			_pRel,
 			_edRel
+		]];
+		// Whom he follows, how his move is planned, whom he is assigned and how well he sees him, and any speed
+		// limit forced on him: what decides whether he waits for someone. For the BTF_LEAD line.
+		_st set ["lastLead", [
+			_uid,
+			(formLeader _u) call BTF_uidOf,
+			(formationLeader _u) call BTF_uidOf,
+			(_edFull param [1, ""]) call BTF_planCode,
+			(assignedTarget _u) call BTF_uidOf,
+			if (_targetVis < 0) then { -1 } else { round (_targetVis * 100) },
+			(getForcedSpeed _u) call BTF_round1
 		]];
 	};
 
@@ -950,8 +989,28 @@ BTF_runObservedFight = {
 		} forEach _squads;
 	};
 
+	// The leader line of the last replay frame, built with the frame and written one step later, so that one server
+	// frame does not carry both. Per squad: the frame's second and exact time, the squad, its real leader
+	// ("leader group", -1 if none lives), its current waypoint and one BTF_LEAD tuple per living soldier.
+	private _leadPending = [];
+	private _emitLeadPending = {
+		{ ["BTF_LEAD", str _x] call BTF_emitTag; } forEach _leadPending;
+		_leadPending = [];
+	};
+
 	private _emitTickAll = {
-		params ["_relSec"];
+		params ["_relSec", "_exact"];
+		_leadPending = [];
+		{
+			private _grp = _x get "group";
+			private _ldr = if (isNull _grp) then { objNull } else { leader _grp };
+			_leadPending pushBack [
+				_relSec, _exact call BTF_round2, _forEachIndex,
+				if (alive _ldr) then { _ldr call BTF_uidOf } else { -1 },
+				if (isNull _grp) then { -1 } else { currentWaypoint _grp },
+				((_x get "uids") apply { (BTF_uStats select _x) get "lastLead" }) select { _x isNotEqualTo [] }
+			];
+		} forEach _squads;
 		{
 			private _sqIdx = _forEachIndex;
 			private _uids = _x get "uids";
@@ -1022,7 +1081,9 @@ BTF_runObservedFight = {
 				};
 				// Emit 1.0 s replay frame every 8 sub-steps (after all 4 batches updated).
 				if ((_stepNum mod (_numBatches * 2)) == (_numBatches - 1)) then {
-					[round _elapsed] call _emitTickAll;
+					[round _elapsed, _elapsed] call _emitTickAll;
+				} else {
+					if (_leadPending isNotEqualTo []) then { call _emitLeadPending; };
 				};
 				_tms = (diag_tickTime - _tickT0) * 1000;
 			};
@@ -1036,6 +1097,8 @@ BTF_runObservedFight = {
 			sleep 0.5;
 		};
 	};
+
+	if (_leadPending isNotEqualTo []) then { call _emitLeadPending; };
 
 	// Close out final search frame counter and remove handlers/wrappers.
 	if (BTF_srchCurFrame > BTF_srchMaxFrame) then { BTF_srchMaxFrame = BTF_srchCurFrame; };
@@ -1353,11 +1416,11 @@ BTF_runObservedFight = {
 		_obsMeanMs call BTF_round2,
 		_obsTickMax call BTF_round2,
 		_obsPct call BTF_round2,
-		BTF_srchCalls,
-		BTF_srchMaxFrame,
-		BTF_srchMultiFrames,
-		_srchMeanMs call BTF_round2,
-		_srchP95Ms call BTF_round2,
+		[-1, BTF_srchCalls] select _wrappedCoverEval,
+		[-1, BTF_srchMaxFrame] select _wrappedCoverEval,
+		[-1, BTF_srchMultiFrames] select _wrappedCoverEval,
+		[-1, _srchMeanMs call BTF_round2] select _wrappedCoverEval,
+		[-1, _srchP95Ms call BTF_round2] select _wrappedCoverEval,
 		BTF_ftCounts
 	]] call BTF_emitTag;
 
@@ -1420,8 +1483,8 @@ BTF_runObservedFight = {
 			["ftP95", _ftP95],
 			["ftP99", _ftP99],
 			["obsMs", _obsMeanMs toFixed 2],
-			["srchTot", BTF_srchCalls],
-			["srchMaxF", BTF_srchMaxFrame],
+			["srchTot", if (_wrappedCoverEval) then { BTF_srchCalls } else { "na" }],
+			["srchMaxF", if (_wrappedCoverEval) then { BTF_srchMaxFrame } else { "na" }],
 			["locSrv", (_allLocalSrv / _allAliveDen) toFixed 2]
 		]
 	} else {

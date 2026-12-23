@@ -17,6 +17,7 @@ private _scenarios = [
 	["cal_broken_8v8_w", 120, 1, "cal8", "w"],
 	["cal_broken_8v8_e", 120, 1, "cal8", "e"],
 	["broken_ground_24v24_minimal_w", 150, 1, "minimal24", "w"],
+	["broken_ground_24v24_searches_w", 150, 1, "searches24", "w"],
 	["ctrl_quiet_turn", 100, 1, "quiet_turn", "w"],
 	["ctrl_useful_vs_blind", 90, 1, "useful_vs_blind", "w"],
 	["ctrl_blocked_interrupted", 90, 1, "blocked_int", "w"],
@@ -53,8 +54,10 @@ private _scenarios = [
 			[_squads select 0, _a1g, false] call BTF_setSquadGoal;
 		};
 
-		case "minimal24": {
-			// Exact mirror of broken_ground_24v24_w with minimal observation to measure observer cost.
+		// Exact mirrors of broken_ground_24v24_w: with minimal observation to measure observer cost, and with every
+		// cover search timed. Only the second wraps a function of the mod.
+		case "minimal24";
+		case "searches24": {
 			private _built = [_origin, false] call BTF_buildBrokenGround;
 			_objs = _built select 0;
 			_objMeta = _built select 1;
@@ -222,6 +225,7 @@ private _scenarios = [
 		["origin", _origin],
 		["window", _window],
 		["mode", _mode],
+		["timeSearches", _kind == "searches24"],
 		["squads", _squads],
 		["objects", _objMeta],
 		["events", _events]
