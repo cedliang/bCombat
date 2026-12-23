@@ -238,7 +238,8 @@ When cover captures the still-planned personal point, its existing movement clai
   - throw
   - standalone suppression
 - Position watches and even clearing a watch can immediately drop an assignment (dedicated VR). Cover arrival, fire fallback, smoke and standalone suppression now omit a position watch when assigned. A frag throw retains its object watch. Fire cancellation spares a different assignment. The travel commands used to execute cover still control their own watch.
-- Nothing releases them except the next writer. *Verify*: how long an engine `doWatch` on a position persists, and whether it overrides formation watch sectors.
+- Nothing releases them except the next writer. A position watch has no end of its own and overrides the formation's sector: it held for the 60 s watched and through a 40 m walk, 10 of 10 followers ([locality audit](plans/locality_audit.md#engine-facts)).
+- Two watches do have an end, the look of a peek and a cover walk by `moveTo`. `bcombat_fnc_watch_release` ends them, on return if the soldier has left in the meantime (§4.6).
 - Low risk, but it is the kind of residue a claim model would make visible.
 
 ### 4.5 Danger-FSM fallback speed — *confirmed (probe); unconscious case fixed*
@@ -258,6 +259,7 @@ When cover captures the still-planned personal point, its existing movement clai
 - **Fixed** with [route hops](plans/steady_travel.md): the fallback also leaves a soldier with a bCombat task alone. Its pause used to fall between the request and the first step of a walk to cover, which then ended as “speed lock”. This only concerned soldiers outside the detail range.
   - Test: `test_danger_queue` §10 checks the predicate for a conscious, an unconscious and a revived soldier, and for a forced speed. Lead2b passed 20 of 20 copies afterwards; at the probe's 3-in-200 rate that is evidence, not proof.
 - The mission `forceSpeed 0` case above remains; note it for B2, which replaces this FSM.
+- **A change of machine during the pause is safe** — *confirmed (probe)*. The FSM of a soldier who becomes remote stands still on the machine he left, with its state and variables. It goes on in the frame after he returns and releases the cap: 25 of 25 soldiers, away for 21 to 46 s, in both directions. The new owner has no cap. The `!local _this` in the condition of `Stop_to_fire` is therefore never evaluated while it is true.
 
 ### 4.6 Locality transfer during a cover move or hold
 
@@ -268,6 +270,8 @@ When cover captures the still-planned personal point, its existing movement clai
 - **Engine fact**: the movement order does not cross `setGroupOwner`. On HC1 `currentCommand` was `""` on arrival in both phases, and `"STOP"` was never seen in the following 12 s. The soldier walked away from the cover spot (39–42 m from the 60 m spot, 8–13 m from the 8 m one), consistent with rejoining formation.
 - So HC1 starting without a record is safe: there is no `STOP` for it to release. Transfers took 6.6–9.1 s on the harness (once 15.7 s).
 - **What crosses and what stays** — *confirmed (probe and test)*. `disableAI`, `forceSpeed` and `setUnitPosWeak` act on the machine that called them. The new owner finds the features on, no cap and stance `Auto`. The old one still holds all three when the soldier returns. `on_unit_local` gives features and speed back from the kept snapshots, and since the [framework guards](plans/framework_guards.md) every weak stance. Before that a soldier who left suppressed stayed prone or crouched for good after a round trip. `test_hc_framework_guards` covers the stances and a hop that started on HC1.
+- **`doWatch` behaves the same** — *confirmed (probe and test)*, ✅ fixed. The two watches bCombat ends itself (§4.4) were skipped for a soldier who had just become remote, and he turned back to the old point for good when he returned. The departing machine now leaves the note `bcombat_watch_restore`, and `on_unit_local` ends the watch on return. A mission's own watch comes back as before.
+- An order (`doStop`, `doMove`) is gone on both machines after the trip, 22 of 22 each. `setUnitPos` reaches the new owner only sometimes: 17 of 44 were lost, with or without bCombat. The [locality audit](plans/locality_audit.md#the-table) has the full table, by command and state.
 
 ---
 

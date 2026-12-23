@@ -13,6 +13,8 @@ Unreleased
 
 * A suppressed soldier who moves to another machine and back, for example to a headless client, no longer stays prone or crouched for good.
 
+* A soldier who moves to another machine and back while he looks out from cover, or walks to it, no longer keeps facing the old spot.
+
 v1.29
 -----
 
