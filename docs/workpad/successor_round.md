@@ -30,7 +30,7 @@ The host was shut down at about 16:20 for a second memory stick and came back at
 
 Host samples every ten seconds are in `tmp/overnight/hostcpu_after.csv`.
 
-**Still owed: a same-build control for the panel on this machine.** The arms of this round are judged against master's own range, and the only such ranges are from before the upgrade. Master against master at both caps, ten pairs each, from the same runner, was queued at 17:52 (`tmp/ov/panel_aa.sh`, run ids to `tmp/ov/panel_caps/notes_aa`).
+**The same-build control is in, and it sets the floor for every panel of the round.** Master `c95a855` against itself, ten pairs at each cap, from the same runner and mission digest as the reference panel (`ab1-c8d34a056de8` at 30, `ab1-c0f857f2c312` at 60, in `tmp/ov/runner_hs`, finished 19:39). Every mission held its cap: 30.1 frames a second at 30, and 61.7 to 62.1 at 60. Both arms ran the same built mod, by its digest. See [the same-build control](#the-same-build-control-and-what-it-does-to-each-comparison).
 
 **A server costs 1.1 to 1.2 GiB**, in an ordinary test and in a 24 against 24 fight alike, and about 2.1 GiB with its client, by the harness-speed successor's sampler. With about 24 servers up, free memory sat at the harness's reserve of a fifth of total memory and servers were held back, while the host's CPU stayed between 8 and 17 of 32. So memory is still what limits concurrency, and the reserve rule is what binds.
 
@@ -45,7 +45,7 @@ Host samples every ten seconds are in `tmp/overnight/hostcpu_after.csv`.
 - **The scheduler's reserve** of a fifth of total memory is 12.5 GiB here and nothing needs that much. The proposal is the smaller of a fifth and 8 GiB: unchanged on hosts up to 40 GiB, three more servers here. It goes on `claude/harness_speed` as a commit of its own and reaches master with that branch, if the maintainer agrees.
 - **The written shard plan** at the automatic worker count took 170 s against 326 s for the default, one run each, both failing only `test_attack_cover`. The default now starts 27 servers and 26 are done by 84 s, so the client shard alone sets the time.
 
-**The queue now serves each kind first come, first served** (19:23). Waiters used to poll for a free slot with no order, and the coordinator's same-build control waited 90 minutes while newer runs went ahead of it. A waiter now takes a slot only while its ticket is the oldest of its kind, and a dead waiter's ticket is set aside. Tested with sleep commands before installing. The control was resubmitted.
+**The queue now serves each kind first come, first served** (19:23). Waiters used to poll for a free slot with no order, and the coordinator's same-build control waited 90 minutes while newer runs went ahead of it. A waiter now takes a slot only while its ticket is the oldest of its kind, and a dead waiter's ticket is set aside. Tested with sleep commands before installing. The control was resubmitted. Three heavy runs queued before the change were still polling without a ticket and kept losing the race: one of the late-stall successor's panels since 17:52, the teamfight successor's 25 m hold-limit panel since 18:06, and one of the harness-speed successor's since 18:46. At 19:43 the coordinator gave each a ticket dated at its submission, so that newer runs wait behind them (`tmp/overnight/adopt_old_waiters.sh`). Nothing was stopped. The three still race among themselves.
 
 **The harness's `fpsmin` will change.** It is read from a sampler in the mission's own start-up script, so correcting it changes the mission digest. The coordinator allowed it as a commit of its own on `claude/harness_speed`, to go to the maintainer together with the teamfight harness, so that the mission digest changes once on master.
 
@@ -147,6 +147,30 @@ What the panel settles:
 The gap at 60 minus the gap at 30 is +7 s (95% interval about −25 to +40). Master's own level does not move detectably between caps (62 against 77 s, p = 0.39). It would pool this 60 arm with the earlier six pairs as a build comparison only: +38 s over 16 pairs, 13 of 16. No mission was starved. At cap 30 the 95th-percentile frame was 50 ms in most missions against 42 ms with the machine free, on both builds alike.
 
 It also logged every call of v1.25's recovery on attacking leaders, four v1.25 missions per cap. The routine ticks every 3.15 s at 30 and 3.07 s at 60, and all its conditions held on about half of its calls on a standing leader (97 of 189, and 117 of 220). **The leader was walking within 3 s of 35% and 26% of those**, so one order rarely restarts him at once.
+
+### The same-build control and what it does to each comparison
+
+The measure is the share of living attackers standing still, taken per mission pair as the second arm minus the first, then averaged over the ten pairs (`tmp/ov/coord_check/paired.py`, the coordinator's own count on every row). The standard error is computed from the ten pair differences.
+
+| Panel | Cap | After 20 s: mean, standard error, pairs higher | After 90 s: mean, standard error, pairs higher |
+| --- | --- | --- | --- |
+| **Master against master** (`ab1-c8d34a056de8`) | 30 | +0.003, 0.017, 5 of 10 | −0.006, 0.023, 5 of 10 |
+| **Master against master** (`ab1-c0f857f2c312`) | 60 | **+0.037**, 0.016, 7 of 10 | **+0.053**, 0.025, 7 of 10 |
+| v1.25 to master, reference | 30 | +0.074, 0.014, 9 of 10 | +0.085, 0.022, 9 of 10 |
+| v1.25 to master, reference | 60 | +0.084, 0.011, 10 of 10 | +0.102, 0.012, 10 of 10 |
+| v1.25 to master, rerun with the plan logged | 30 | +0.087, 0.014, 9 of 10 | +0.115, 0.020, 9 of 10 |
+| v1.25 to master, rerun with the plan logged | 60 | +0.116, 0.011, 10 of 10 | +0.168, 0.016, 10 of 10 |
+| Master to the old routine restored | 30 | −0.060, 0.009, 0 of 10 | −0.099, 0.015, 0 of 10 |
+| Master to the old routine restored | 60 | −0.030, 0.021, 3 of 10 | −0.055, 0.030, 2 of 10 |
+| Plain Arma to master | 30 | −0.006, 0.030, 5 of 10 | −0.017, 0.065, 4 of 10 |
+| Plain Arma to master | 60 | +0.005, 0.025, 6 of 10 | +0.080, 0.054, 6 of 9 |
+
+- **At cap 30 two copies of master agree.** One mission's share has a standard deviation of about 0.03, so a ten-pair mean has a standard error of about 0.015 to 0.02.
+- **At cap 60 two copies of the same build differed by +0.04 and +0.05, in 7 of 10 pairs.** That is 2.1 to 2.4 standard errors, from two arms with the same mod digest. It follows the arm label and not the launch order: the second mission of a pair against the first gives +0.002 (`tmp/ov/coord_check/order_effect.py`). The likeliest reading is chance at about one in twenty-five. One control cannot rule out something in the harness, so a second control at both caps with new order seeds was queued at 19:44 (`tmp/ov/panel_aa2.sh`, run ids to `tmp/ov/panel_caps/notes_aa2`).
+- **The working rule until then:** a ten-pair difference under 0.05 on this measure is not evidence at either cap, whatever its own standard error says. A result counts when it is three standard errors or more and holds in nearly every pair, or when a second panel repeats it.
+- **The gap from v1.25 stands.** All four panels, both windows: +0.07 to +0.17, in 9 or 10 of 10 pairs, four to ten standard errors.
+- **The restored routine stands at cap 30** (lower in all ten pairs) **and is not shown at cap 60**, where −0.03 and −0.055 are the size of the control's own difference. The late-stall successor had already called cap 60 a miss on pairs. This makes it unproven there and does not make it refuted.
+- **Plain Arma against master shows no difference after 20 s** at either cap, as recorded below. The rows after 90 s on that panel compare few survivors with many and are not read.
 
 ### Where the followers are going
 
