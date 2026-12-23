@@ -14,6 +14,7 @@
 // K  a second, better cover: he hops there and is held again
 // L  he dies in the hold
 // M  the feature is switched off in the hold
+// O  he had a MOVE on the squad's waypoint when the leader fell
 // N  the leader lives: the ordinary STOP from the start
 private _base = [2600, 1500, 0];
 LLC_HOLD = 9;
@@ -58,9 +59,10 @@ private _lanes = [];
 	_g setBehaviour "COMBAT";
 	_g setCombatMode "BLUE";
 	{ _x disableAI "PATH" } forEach [_u, _l, _m];
+	if (_x == "O") then { (_g addWaypoint [_start vectorAdd [0, 700, 0], 0]) setWaypointType "MOVE"; };
 	_u setVariable ["LLC_nohop", _x == "D"];
 	_lanes pushBack createHashMapFromArray [["label", _x], ["u", _u], ["l", _l], ["m", _m], ["s", _s], ["g", _g], ["far", 0], ["to", 0]];
-} forEach ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N"];
+} forEach ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O"];
 { [[_x get "u"] call BCT_waitUnitInit, format ["%1: unit init", _x get "label"]] call BCT_assertTrue; } forEach _lanes;
 sleep 4;
 
@@ -124,7 +126,8 @@ private _watch = {
 		sleep 0.05;
 	};
 };
-private _still = ["A", "B", "D", "G", "H", "I", "J", "M"];
+[(("O" call _lane) getOrDefault ["seen", []]) param [1, ""], "MOVE", "O: fixture, the command he had"] call BCT_assertEqual;
+private _still = ["A", "B", "D", "G", "H", "I", "J", "M", "O"];
 private _stood = {
 	{
 		private _in = _x;
@@ -172,7 +175,7 @@ isNil {
 		if (_label in ["H", "I", "J"]) then { LLC_players pushBack (_e get "m"); };
 		(_e get "g") selectLeader (_e get "m");
 		_e set ["named", time];
-	} forEach ["A", "B", "D", "G", "H", "I", "J"];
+	} forEach ["A", "B", "D", "G", "H", "I", "J", "O"];
 	("H" call _lane) set ["order", (getPosATL ("H" call _unit)) vectorAdd [0, -40, 0]];
 	("H" call _unit) doMove (("H" call _lane) get "order");
 	doStop ("I" call _unit);
@@ -188,11 +191,11 @@ bcombat_leaderless_cover = 0;
 sleep 1;
 {
 	[getForcedSpeed (_x call _unit), -1, format ["%1: his speed should be his own again", _x]] call BCT_assertEqual;
-} forEach ["A", "B", "G", "H", "I", "J", "K", "M"];
+} forEach ["A", "B", "G", "H", "I", "J", "K", "M", "O"];
 [getForcedSpeed ("D" call _unit), 1.5, 0.01, "D: he should have the mission's pace again"] call BCT_assertNear;
 [("B" call _unit) checkAIFeature "PATH", "B: the mission's PATH lock should stay after the hold"] call BCT_assertFalse;
 diag_log format ["[BCOMBAT_TEST] INFO test_leaderless_cover: STOP after %1 s, commands %2", ("A" call _lane) getOrDefault ["stop", -1],
-	["A", "B", "D", "G", "H", "I", "J", "K", "M"] apply { [_x, currentCommand (_x call _unit), [_x call _unit, "move"] call bcombat_fnc_owner_holds] }];
+	["A", "B", "D", "G", "H", "I", "J", "K", "M", "O"] apply { [_x, currentCommand (_x call _unit), [_x call _unit, "move"] call bcombat_fnc_owner_holds] }];
 [currentCommand ("H" call _unit), "MOVE", "H: the player's Move should stand"] call BCT_assertEqual;
 [currentCommand ("I" call _unit), "STOP", "I: the player's Stop should stand"] call BCT_assertEqual;
 [currentCommand ("J" call _unit) != "STOP", "J: a return to formation should not end in a STOP"] call BCT_assertTrue;

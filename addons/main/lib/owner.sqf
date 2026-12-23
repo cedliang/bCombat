@@ -201,10 +201,11 @@ bcombat_fnc_cover_lock_forget = {
 	} forEach bcombat_speed_state_keys;
 };
 
-// Nobody could order him while the squad had no leader. So a command that differs from his last one there is the new
+// Nobody can order him while the squad has no leader. So a command that differs from his last one there is the new
 // leader's or the mission's. Formation, an ATTACK and the group's own waypoint are none.
 bcombat_fnc_cover_lock_free = {
 	params ["_unit"];
+	if ([_unit] call bcombat_fnc_is_leaderless) exitWith { true };
 	([_unit, "lockOrder", ["", []]] call bcombat_fnc_cover_field) params ["_before", "_plan"];
 	private _cmd = currentCommand _unit;
 	if (_cmd == "STOP") exitWith { _before == "STOP" };
@@ -501,6 +502,8 @@ bcombat_fnc_owner_move_intact = {
 	params ["_unit", "_destination", ["_attackKeeps", false]];
 
 	if ([_unit] call bcombat_fnc_is_command_busy) exitWith { false };
+	// Under the lock the command is still the one from before the leader fell.
+	if ([_unit] call bcombat_fnc_cover_locked) exitWith { [_unit] call bcombat_fnc_cover_lock_free };
 	private _cmd = currentCommand _unit;
 	if (_attackKeeps && { _cmd in bcombat_engine_attack_commands }) exitWith { true };
 	!(_cmd in ["MOVE", "ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"]) || {
