@@ -170,3 +170,23 @@ Reported 12:20 on 23 December after 72 missions in four panels. The branch is `c
 **This rehabilitates the question the bound prototype asked.** In the small scene of `claude/advance_under_contact` a leader's stands lasted two seconds and the bound was rarely offered. Late in a larger fight leaders stand for 10 s and more, unsuppressed and screened, which is what that trigger was written for. The same contributor was sent back to run master against `707a734` on this panel, ten pairs, then master against the formation-refresh control `5e0656f`.
 
 **Merge review of the harness.** The contributor's verdict is ready to merge after the branch's fixes, and the coordinator agrees on what was read. It changes nothing for someone who never runs a teamfight beyond one more file per `ab` run and a stricter parse of the benchmark list. One decision first: in full mode the observer replaces `bcombat_fnc_cover_evaluate` with a pass-through timing wrapper for the length of the fight. It changes no decision and is the observer's only write into the mod. Making it opt-in would keep the observer read-only. Larger items can follow a merge: log records read by position with no layout version, the leader approximated as the lowest living soldier of a squad, frames about every 1.25 s where the readers assume 1 s, and archived runs that drop the worker logs the readers need. The raw runs are in the contributor's worktree `.claude/worktrees/agent-a35d4d84388214fc2` under `.hemttout/test/ab/` and `tmp/runner/.hemttout/test/ab/`. Copy them out before removing that worktree.
+
+### Cover ahead on the route · `claude/cover_ahead` at `8749645`
+
+Reported 13:30. **The lever does not hold up.** The measurement is by the contributor and was not rerun by the coordinator. Its full suite passed 92 of 92.
+
+- **Reactive cover moves by soldiers with a route duty go 29% forward, 46% sideways and 24% back** in the sparse scene (192 moves), 24%, 63% and 13% in a dense one (105).
+- **They go sideways because nothing protected is near ahead.** Of 136 sideways or backward moves in the sparse scene, a forward spot of equal protection reached the comparison in 6 and lost by a median 75 points. The nearest object ahead was a median 40 m away. When an object lay within 25 m ahead, the move went forward 53 times against 24. In the dense scene forward cover was compared 43 times in 80 and lost by a median 32 points, mostly to the penalty for closing on the threat and to the longer run.
+- **The search is not blind ahead by radius or count.** It is blind by score beyond about 25 m.
+- **Holds are near their minimum**: a median 7.2 s, ended by "order resumed" after the 5 s quiet window, 10 to 17% of a leader's time.
+- **With damage on, a leader stands on his MOVE with no bCombat claim 0.52 of the time, against 0.09 in bCombat's cover cycle.** The 40% for the cover cycle reported by the first night's branch came from the scene with damage off, where the two are about level. So the reactive cover cycle is not the leader's main brake in a fight that can be won.
+- The prototype (**Experimental: Cover Ahead on the Route**, off by default) doubled the forward share of followers' cover moves and left the squad's advance inside the same-build spread: 78.6 → 88.4 m, where one build against itself gave 107.0 against 85.9 m.
+
+Not merged. Its measurement commits (`cebcd39`, `0ff95e1`, `d7171a8`, `c96d1e8`, `478f038`) carry `bench_advance_contact`, a cover-decision trace and a reader, and could go to master without the prototype.
+
+### Where this leaves the stalled advance
+
+Three results now describe one soldier: a squad leader, late in the fight, on a live MOVE route with no bCombat task, screened and unsuppressed, under Arma's alarm. Reactive cover is not what holds him and long strides cannot reach him. Two candidates act on him and both are being measured on the 24 against 24 panel:
+
+- **The bound** of `claude/advance_under_contact`: a run to cover farther along his route. The harness contributor is running it.
+- **Long strides under the alarm**: `claude/alarm_strides`, commissioned at 13:40. An earlier [study](../research/movement_execution.md) got a soldier under fire walking with AWARE and `AUTOCOMBAT` off, 53 of 59 against 26 of 59 for a stock move, and nobody had tried that pairing for the planning moment of a stride. `AUTOCOMBAT` is a lock that belongs to the mission, so the brief makes the restore, and a change of machine during it, a condition of building anything.
