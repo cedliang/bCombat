@@ -202,13 +202,12 @@ bcombat_fnc_cover_lock_forget = {
 };
 
 // Nobody could order him while the squad had no leader. So a command that differs from his last one there is the new
-// leader's, a player's or the mission's. Formation, an ATTACK and the group's own waypoint are none.
+// leader's or the mission's. Formation, an ATTACK and the group's own waypoint are none.
 bcombat_fnc_cover_lock_free = {
 	params ["_unit"];
 	([_unit, "lockOrder", ["", []]] call bcombat_fnc_cover_field) params ["_before", "_plan"];
 	private _cmd = currentCommand _unit;
 	if (_cmd == "STOP") exitWith { _before == "STOP" };
-	if ([_unit] call bcombat_fnc_is_player_led) exitWith { [_unit] call bcombat_fnc_player_order_free };
 	if (_cmd == "" || { _cmd in bcombat_engine_attack_commands }) exitWith { true };
 	if (_cmd != "MOVE") exitWith { false };
 	private _now = (expectedDestination _unit) select [0, 2];
@@ -233,7 +232,9 @@ bcombat_fnc_cover_lock_review = {
 		// A throw stands him still by a cap of its own.
 		case (!_hidden && { !([_unit] call bcombat_fnc_can_reposition) }): { [_unit] call bcombat_fnc_describe_ineligibility };
 		case (!([_unit] call bcombat_fnc_cover_at_hold)): { "left position" };
-		case (_led && { [_unit] call bcombat_fnc_is_player_led } && { !bcombat_allow_player_group_cover }): { "player-led" };
+		// A return to formation from a new player leader would look like the formation he is in. So a player gets him free,
+		// with whatever order he has by then, and never under a STOP.
+		case (_led && { [_unit] call bcombat_fnc_is_player_led }): { "player leads" };
 		case (_led && { !([_unit] call bcombat_fnc_cover_lock_free) }): { "new order" };
 		default { "" };
 	};
