@@ -63,7 +63,7 @@ A measure **moves** when the difference is at least 3 standard errors over all m
 | The same, small fights | `bench_contact`, `bench_fighting_from_cover`, six repeats per run | More rounds (`wShots`, `eShots`). Hits, suppression and time to first hit open | The same for conclusions resting on these two scenes |
 | Detail distance 1250 against −1 | The five scenes, four repeats per run | No difference where nobody is an enemy (cover launch, cover route, formation). Possible difference in the two stride lanes with opponents and in the heard shot of the waypoint scene | A merged decision is named when a measure it was decided on moves, or when the path it changed never ran in the scene |
 
-**A repeat, written after the first small fights and before the second.** In `vanilla_200m`, where the west runs bCombat and the east plain Arma, the west hit less with the shipped burst: accuracy 23.0% against 18.1% (2.9 standard errors), 16.2 against 12.8 hits a soldier (2.8). That misses the bar and is the only pattern in the small fights that points one way. It gets a second pair of runs with sixteen repeats of `vanilla_200m` and `open_200m` under a new seedless order. The burst counts as changing this scene if `wAcc` and `wHits` of `vanilla_200m` fall again by 2 standard errors or more in the new missions alone. Otherwise the first reading stands as noise.
+**A repeat, written after the first small fights and before the second.** In `vanilla_200m`, where the west runs bCombat and the east plain Arma, the west hit less with the shipped burst: accuracy 23.0% against 18.1% (2.9 standard errors), 16.2 against 12.8 hits a soldier (2.8). That misses the bar and is the only pattern in the small fights that points one way. It gets a second pair of runs with sixteen repeats of `vanilla_200m` and `open_200m`. The burst counts as changing this scene if `wAcc` and `wHits` of `vanilla_200m` fall again by 2 standard errors or more in the new missions alone. Otherwise the first reading stands as noise.
 
 One more pair of runs with a log-only observer counts which paths the soldiers of the five scenes enter in each mode. Those runs decide nothing about the measures.
 
@@ -86,11 +86,23 @@ One more pair of runs with a log-only observer counts which paths the soldiers o
 
 Four of 114 measures passed the bar, where the same-build rate (2 of 228) predicts one. Three are the frame rate and frame times of the scene attacked from the west: 59 against 61 frames a second. The burst is an unlikely cause. In an earlier panel at cap 60, where both bursts ran as pairs inside one run, the frame rate was the same (60.9 and 61.1). The fourth is `covUseSh`, 10.9 against 13.2 in the west scene. The mirrored scene shows +0.8 with an error of 1.7, and the earlier panel had opposite signs in the two scenes.
 
-The expected rise in rounds did not come. A change of about 12% in the attackers' rounds would have shown. That earlier panel, which changed the burst in the build, gave −21 rounds of 1,368 with an error of 77 at cap 60, and −26 of 1,344 with 124 at cap 30. The observer counted about 90 burst requests a mission for 48 soldiers, machine-gunners included and refused ones too. The engine's own fire makes up the rest.
+The expected rise in rounds did not come. A change of about 12% in the attackers' rounds would have shown. That earlier panel, which changed the burst in the build, gave −21 rounds of 1,368 with an error of 77 at cap 60, and −26 of 1,344 with 124 at cap 30. The reason is known from [a study on shipped lengths](../research/unseen_suppress.md): in these fights nine in ten rifle bursts are asked for at an enemy out of sight and fire nothing, and bursts are 1% of all rounds. The observer here counted about 90 requests a mission for 48 soldiers.
 
 ### Riflemen's burst, small fights
 
-PENDING_SMALL
+`ab1-57444835d240` shipped, `ab1-995e2a71f8de` at 0.2 s, twelve missions each. Two of 117 measures passed the bar, where the same-build rate (2 of 234) predicts one.
+
+| Scene | 0.2 s → 1.5 s, difference in standard errors | Reading |
+| --- | --- | --- |
+| `open_200m`, bCombat on both sides | West's shots 19.4 → 17.4 (−1.1), hits 16.3 → 14.3 (−1.2), east's shots 12.8 → 11.6 (−0.7) | No difference. More rounds were expected and did not come |
+| `vanilla_200m`, the west against plain Arma | West's accuracy 23.0 → 18.1% (−2.9), hits 16.2 → 12.8 (−2.8), survivors 3.4 → 2.8 of 4 (−1.8) | Below the bar, one direction. Repeated below |
+| `duel_120m` | East's suppression 35 → 18 (−3.1) and at his first shot 28 → 8 (−3.6) | Passed the bar on the 5 of 12 mission pairs with a value. No duellist asked for a burst in six observed duels, so the setting has no way to act there. Read as chance |
+| `hold_geometry` | None of its measures reaches 2 | No soldier asked for a burst in 14 observed lanes |
+| `approach_and_recover` | None reaches 2 | 4 requests in 8 observed trials |
+
+In the team scenes a soldier asked for a burst about once in four 45 s meetings. That is why a sevenfold change of the setting is so hard to see.
+
+PENDING_CONTACT2
 
 ### The five scenes in far-away mode
 
@@ -108,11 +120,43 @@ Calls a scene's soldiers made, with the detail distance at its default and at �
 
 So in three scenes and in the quiet lanes the mode makes no difference to what runs. In the contact lanes the default measures the engine's fight plus a stop to fire, not bCombat's.
 
-PENDING_FAR
+`ab1-daa02bbfe10f` ran the default detail distance, `ab1-3ab3b33e89e4` −1, eight missions each.
+
+- **Cover launch, cover route, formation, waypoint: no difference.** Every yes-or-no measure is identical in all eight mission pairs: a late order wins 100% of the time, the leader holds, resumes and takes the edited waypoint, two members go to look and the leader never does. The launch passed the bar with 15 ms less delay and 0.23 m more travel. That is half a frame, the same-build pairs of the scene moved as much, and three measures of 69 is what same-build pairs give (5 of 138). In the waypoint scene with a sound the leader's 64.0 and 64.8 m could have hidden a difference of about 6 m.
+- **`bench_stride`, the yellow contact lane: a large difference.** The other three lanes: none beyond chance.
+
+| Yellow contact lane, one squad per mission | Far away (default) | Full detail | Difference in SE |
+| --- | ---: | ---: | ---: |
+| Mean gain north before the turn, m | 41.8 | 22.8 | −5.7, lower in 8 of 8 |
+| Slowest man's gain, m | 28.4 | 11.8 | −5.0, 8 of 8 |
+| Mean longest stride, m | 16.2 | 10.3 | −4.7, 7 of 8 |
+| Samples in which the leader stood | 60.6 | 49.8 | −7.0, 8 of 8 |
+| Gain after the opponents are gone, m | 25.5 | 17.1 | −3.0, 7 of 8 |
+| Gain east after the turn, m | 22.6 | 28.8 | +3.0, 6 of 8 |
+| Shots | 155 | 147 | −1.3 |
+
+In full detail the squad takes cover and reacts while it is shot at, so it covers half the ground. Averaged over the four lanes, as the report prints it, the same change is 48.0 to 43.7 m and stays under the bar. Read this scene by lane.
 
 ### What recorded conclusions rest on
 
-PENDING_REST
+**The burst.** Every recorded comparison ran 0.2 s on both arms. A difference between two builds therefore does not depend on it, unless the change was to the bursts themselves. The two closed [covering-fire prototypes](../research/closed_contact_prototypes.md#covering-fire-from-individual-decisions) are the nearest case. Their covering burst lasts as long as the squadmate's run and not as long as the setting (read in code), so their result does not hang on it. The studies of [fire at an unseen enemy](../research/unseen_fire.md) and of [the unseen burst](../research/unseen_suppress.md) already ran shipped lengths. What could shift is the level a scene reads, and in the 24 against 24 fights no level moved: standing, holds, ground gained, losses and rounds. The conclusions that rest on them stand ([larger fights](../research/larger_fights_baseline.md), [harness speed](../research/harness_speed.md), [skill baseline](skill_baseline.md), [teamfight benchmarks](teamfight_benchmarks.md)). PENDING_VANILLA
+
+**The five scenes.**
+
+| Decision | Recorded in | What it took from the scene | Could full detail change it? |
+| --- | --- | --- | --- |
+| Long strides | [plan](long_strides.md), [study](../research/combat_strides.md) | Nothing. Its evidence is the town and march probe, which switches the detail distance off itself. Its contact figures come from there too | No |
+| Formation renewal behind a pausing leader, merged in `8b239cc` | [movement fluidity](movement_fluidity.md#paired-trial) | Everything in its paired trial | The quiet lanes stand. **The two contact rows describe far-away soldiers**, and the plan says the tactical choices were on ordinary defaults. It already calls contact mixed. Long strides replaced the renewal in the default build, so little hangs on it |
+| Voluntary positioning, merged in `8b239cc` | [synthesis](voluntary_positioning_synthesis.md), [comparison](voluntary_positioning_kestrel.md) | A control that squads keep moving | **The control could not fail.** Voluntary moves need detail range, so none can run in this scene. The cost to a travelling squad in contact is unmeasured |
+| Movement and successive cover combined | [playtest checks](fluidity_cover_playtest.md#paired-sanity-checks) | Four soldiers advancing, progress after the edit | The quiet half stands. The same holds for the contact half |
+| Steady travel | [plan](steady_travel.md) | One sentence: travel after the waypoint edit is level, 28.4 m on both in 80 trials | **That check could not show a cost in contact**, because no soldier starts a walk to cover in the scene. The decision rests on `bench_steady_travel`, `bench_hop` and `bench_advance`, which run in full detail |
+| Launch integrity and late orders | [plan](cover_launch_integrity.md) | All of `bench_cover_launch` and `bench_cover_route` | No. The same code runs in both modes, with the same results |
+| A sound at the moment of a new waypoint | [follow-up](perceived_evidence.md#waypoint-activation-follow-up) | Who goes to look, the leader's way | No. The choice is identical in both modes, the travel level within about 6 m |
+| Following and turning in COMBAT, v1.26 | [formation](perceived_evidence.md) | `bench_formation` | No |
+
+Unmerged work: the quiet-lane result of `claude/alarm_strides` stands. Its gains on the contact lanes of `bench_stride`, if they are used, are far-away gains.
+
+A fix on `claude/fallback_scope` narrows who gets the fallback's stop to fire. It keeps the stop for a soldier who is in scope and beyond the detail distance, so it does not change these five scenes.
 
 ## Handoff
 
