@@ -1953,8 +1953,8 @@ bcombat_fnc_cover_retry_check = {
 };
 
 // A wounded soldier on his way to cover. The ordinary 10 s fit a soldier who runs. One with wounded legs walks at about
-// 1 m/s and was stopped in the open part way. He now goes on while he gets nearer.
-bcombat_cover_wounded_walk_on = true;
+// 1 m/s and is stopped in the open part way. With this on he goes on while he gets nearer (docs/plans/wounded_cover_time.md).
+bcombat_cover_wounded_walk_on = false;
 // But never longer than the spot is reserved for him (bcombat_fnc_cover_dispatch): 25 s from the start of the task.
 bcombat_cover_wounded_max = 25;
 
