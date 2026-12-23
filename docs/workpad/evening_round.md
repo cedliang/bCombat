@@ -33,7 +33,8 @@ A seventh piece followed at 21:50, in the place the follower's bound left free:
 | `claude/bench_shipped_defaults` | Benchmarks at the settings the mod ships with | **Handed back** at `57e4403`. [Recounted](#benchmarks-at-shipped-settings-under-review): the burst changes nothing the panels can see, and one scene's contact lanes never measured bCombat's fight. Waits for the maintainer, with one question: should the five far-away scenes run at full detail |
 | `claude/sweep_and_routes` | How long is a maintenance sweep in a large fight, and route answers that come too late | **Handed back** at `9d67a09`. [Recounted](#the-sweep-the-route-answers-and-the-squad-without-a-leader): two fixes, and a squad without a leader takes no order. Waits for the maintainer |
 | `claude/true_arma_arms` | Run the "plain Arma" arms again as Arma's own | **Handed back** at `3d13997`, research on master in `3ea8915`. [Recounted](#the-combat-hand-back-against-armas-own-soldier): the hand-back walks at 91% of Arma's pace and is caught nearly like Arma |
-| `claude/fire_order_release` | A soldier bCombat told to fire keeps firing after a hold-fire order | Running. Reproduces in 18 of 18. The fix on the branch gives `doTarget` without the explicit fire order. Fights being measured |
+| `claude/fire_order_release` | A soldier bCombat told to fire keeps firing after a hold-fire order | **Handed back** at `19de933`. [Recounted](#the-fire-order-that-outlived-hold-fire-under-review): one line, the fire task assigns a target and no longer orders fire. 18 of 18 fired on under hold fire on master and none on the branch. One check is owed before a merge, a panel under RED |
+| `claude/leaderless_cover` | A soldier whose leader has just died walks off his cover or towards the dead man. Hold him by bCombat's own lock until Arma names a leader | Commissioned about 05:40 from the contributor of `claude/sweep_and_routes`. Prototype behind a script switch |
 | `claude/handback_keeps_order` | The end of a cover hold must not wipe a mission's order | Running, by the test-reliability contributor. First check: the order is wiped in 20 of 20 at five kinds of ending, and four other issuers do the same |
 | `claude/close_contact` | Why does bCombat as shipped lose at 80 m, where half its dead die on a run to cover? | Running, by the first-contact contributor |
 | `claude/used_ground` | Why do squads turn back in a scene played on ground where an earlier fight took place? | Running, by the contributor of the Arma comparison |
@@ -54,6 +55,7 @@ Kept current through the night. Each line links to the review that backs it.
 | `claude/clock_margins` `9dad491` | A cover retry and a landing review survive one long server frame | [Review](#the-clock-fixes-under-review). Suite 95 of 97, both failures known ones | Regenerate the written shard plan |
 | `claude/sweep_and_routes` `9d67a09` | A soldier whose way to cover is blocked gets his route sooner in large fights | [Review](#the-sweep-the-route-answers-and-the-squad-without-a-leader). Route panel recounted | One design question with it: a squad whose leader has just died |
 | `claude/locality_audit` `71da0de` | A soldier back from another machine no longer faces an old point for good | [Review](#the-locality-audit-under-review). Test fails 10 of 10 without the fix | |
+| `claude/fire_order_release` `19de933` | A soldier bCombat told to shoot stops when he is ordered to hold fire | [Review](#the-fire-order-that-outlived-hold-fire-under-review). Fight panel recounted | **Not yet**: a panel under RED is owed first |
 | `claude/bench_shipped_defaults` `57e4403` | Nothing in the game. Benchmarks run the settings players get | [Review](#benchmarks-at-shipped-settings-under-review). One lane's table recounted | After the choice for the five far-away scenes. Ends every benchmark series so far |
 
 **Playtests**
@@ -79,7 +81,7 @@ Kept current through the night. Each line links to the review that backs it.
 - A squad whose leader has just died takes no move or stop order until Arma names another, for up to 63 s (`claude/sweep_and_routes`).
 - A `calculatePath` answer takes frames, not seconds: two as a rule, up to twenty among houses (`claude/sweep_and_routes`).
 - Mission `time` gains at most 100 ms in one frame, while CBA's timers gain the whole frame (`claude/clock_margins`).
-- An explicit `doFire` outranks a hold-fire combat mode and is not ended by `doTarget objNull` or `doWatch objNull`. The group event `CombatModeChanged` did not fire in 12 changes on 2.22 (`claude/fire_order_release`, not handed back yet).
+- An explicit `doFire` outranks a hold-fire combat mode until the target dies and is not ended by `doTarget objNull` or `doWatch objNull`. The group event `CombatModeChanged` did not fire in 12 changes on 2.22 (`claude/fire_order_release`).
 
 **Still running at the time of writing**: see the table above.
 
@@ -558,6 +560,51 @@ Three arms at the same moment, each replaying the failing suite's first shard in
 - **Only server and Headless Client were measured.** A player's own machine runs the same code.
 
 **Recommendation**: merge. The fix is small, sits where the watch lives, and has a test that fails without it. Its contributor's suite passed 92 of 95 with no script errors and `test_hc_locality` passing, and the three that failed are tests that fail by turns on master. The branch is part of [the six-branch rehearsal](#the-reviewed-branches-together).
+
+## The fire order that outlived hold fire, under review
+
+`claude/fire_order_release` at `19de933`, handed back 24 December about 05:35. It contains master `c03b61f`. Not merged: it changes what soldiers do, so it waits for the maintainer. The record is `docs/plans/fire_order_release.md` on the branch.
+
+**The fault.** bCombat's fire task gave the soldier `doFire`. The engine lets an explicit `doFire` outrank hold fire until the target dies. A soldier whose squad was then told to hold fire kept shooting at that enemy, and `bcombat_fnc_lof_cancel_fire_order`, which was meant to take the order back, does not end a `doFire`. Present on v1.29. A player meets it when he orders his squad to hold fire in a firefight and some men go on shooting. A mission meets it when a script or a waypoint sets a hold-fire mode.
+
+**The fix** is one line: the fire task gives `doTarget` where it gave `doFire`. An assigned target does not outrank hold fire, so nothing has to be taken back. bCombat then gives no `doFire` anywhere, and one on a soldier is the mission's or the player's. No setting, no helper object, no event handler.
+
+**His counts**, soldiers who fired on after hold fire had settled, each in a lane of his own:
+
+| Case | Master | Branch |
+| --- | ---: | ---: |
+| The group told BLUE, GREEN or WHITE | 18 of 18 | 0 of 18 |
+| The soldier's own mode | 16 of 18 | 0 of 18 |
+| A `FIREWEAPON` lock lifted under BLUE | 6 of 6 | 0 of 6 |
+| The task over for 8 s, then BLUE | 8 of 8 | 0 of 8 |
+| The enemy out of sight for 60 s, then back | 6 of 6 | 0 of 6 |
+| A waypoint brings the mode | 6 of 6 | 0 of 6 |
+| A friend blocked the lane and left, line-of-fire safety on | 16 of 16 | 0 of 16 |
+
+Plain Arma does the same with a script's `doFire`, 18 of 18, and without any order nobody fires, 0 of 42. A mission's own `doFire` at the same enemy still stands under hold fire on the branch, 24 of 24.
+
+**Recounted by the coordinator**
+
+- **The diff under `addons/`** is that one line and its comment. On master it is the only `doFire` in the mod. Hygiene scan of all commits and `git diff --check` clean. The two existing tests it touches change a position and the wording of a message, no assertion.
+- **The new test** from his raw outputs: on master `test_fire_order` fails with 15 or 16 rounds after hold fire in each of five lanes. On the branch it passed 10 of 10 repeats.
+- **The 24 against 24 panel** with the coordinator's own reader over the per-soldier lines of all forty missions (`tmp/fo_review/recount.py`). His table comes out:
+
+  | A soldier, ten mission pairs | Master → branch | Master → master, same moment |
+  | --- | ---: | ---: |
+  | Rounds | 26.9 → 26.6, −1% with an error of 6% | 29.1 → 30.0 |
+  | Hits | 1.62 → 1.67, +3% with an error of 5% | 1.69 → 1.73 |
+
+  The control's two sides are one PBO, and the trial's two differ, as they should.
+- **A scratch merge with the six reviewed branches** (`ee5b1b5` in `tmp/ov/merge_seven`): one conflict, the written shard plan, regenerated. `hemtt check`, `hemtt build --no-bin` and the self-test pass. Its full suite under both plans is running.
+- **Not recounted**: the lane counts above, the small fights and what ends a `doFire`.
+
+**What stays open**
+
+- **Soldiers standing in formation under RED.** In plain Arma lanes `doTarget` fired as soon and as often as `doFire` in every case but this one: 14.5 rounds against 23, ten soldiers each. The fights he measured are all YELLOW, so no panel covers it. The maintainer asked for reasonable aggression in RED. **A RED panel, master against the branch with a same-build control, should run before the merge.** It goes to the contributor at the next free slot.
+- **The line-of-fire lock.** With line-of-fire safety on, which is off by default, a soldier whose lane was blocked when his task ended keeps `FIREWEAPON` off for as long as hold fire lasts. It was built against the lingering `doFire`, is no longer needed and would silence a mission's own `doFire` in that state. `test_lof_safety_crossing` asserts it. Removing it is a small separate change.
+- **Not checked by him**: a Headless Client, a change of machine, a player-led squad, a friend walking across the lane, terrain other than VR.
+
+**Recommendation**: merge once the RED panel shows no loss. The fault breaks a rule the mod puts first, that hold fire is the mission's and the player's to give, and the repair removes an order where another design would have added one.
 
 ## The test repairs under review, and one fault they uncovered
 
