@@ -174,6 +174,21 @@ def summarise(decisions, logs, objects, bases):
                       "shadow": shadow, "dir": fnum(opt.get("direction"), 0), "pos": pos})
     out["winners"] = winners
     out["moves"] = moves
+    # Every reactive cover winner on a live MOVE waypoint, with or without a duty, as the bench's coverFwd counts them.
+    every = []
+    for d in reactive:
+        if d.get("wpt") != "MOVE":
+            continue
+        win = int(d["win"])
+        opt = next((o for o in d["opts"] if int(o["i"]) == win), None)
+        if not opt or opt["k"] != "cover":
+            continue
+        base, wp, pos = parse_pos(d["base"]), parse_pos(d["wp"]), parse_pos(opt["pos"])
+        if base is None or wp is None or pos is None:
+            continue
+        cls, along, length = classify((pos[0] - base[0], pos[1] - base[1]), (wp[0] - base[0], wp[1] - base[1]))
+        every.append({"duty": route_duty(d) or "none", "cls": cls, "along": along, "trig": d["trig"]})
+    out["every"] = every
     return out
 
 
@@ -233,6 +248,15 @@ def report(run_dirs, side=""):
                 print(f"    {cls}: n={len(sub)} along mean {statistics.mean(m['along'] for m in sub):+.1f} m, "
                       f"length {statistics.mean(m['len'] for m in sub):.1f} m, direction term mean "
                       f"{statistics.mean(m['dir'] for m in sub):+.1f}, height {dict(Counter(m['h'] for m in sub))}")
+
+    every = s["every"]
+    if every:
+        print("  every reactive cover winner on a live MOVE waypoint, with or without a duty:")
+        for duty in ("leader", "follower", "none"):
+            sel = [m for m in every if m["duty"] == duty]
+            if sel:
+                print(f"    {duty}: {fmt_share(Counter(m['cls'] for m in sel), ['forward', 'side', 'back'])}; along-route mean "
+                      f"{statistics.mean(m['along'] for m in sel):+.1f} m")
 
     print("\n== 2. Side or back winners: was forward cover available? ==")
     for src in ("opt", "shadow"):
