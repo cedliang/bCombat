@@ -102,9 +102,20 @@ Each contributor recounted the numbers its brief rests on. All of them reproduce
 - **A late write after a change of owner** could not be produced in 288 hand-overs under four combinations of slow and fast machines, on one host with no network delay. No rule was added, because refusing changes after a hand-over would lose the skill a mission sets when it moves soldiers to a client. `test_hc_skill_baseline` now keeps the old owner writing up to the last frame in both directions.
 - **Repeats on the fix, alone**: `test_suppression_fsm` 20 of 20, `test_skill_baseline` 20 of 20 twice, `test_hc_skill_baseline` 20 of 20 before the hand-over case was added.
 
-**Still owed before a merge is put to the maintainer**: twenty repeats of both new tests with the hand-over case on the fix, and on v1.29's addons to show that they fail there every time. The trial merge is refreshed to `1f17dc3` with the static checks and the self-test passing. One targeted run on it with a Headless Client passed all four of `test_skill_baseline`, `test_hc_skill_baseline`, `test_suppression_fsm` and `test_mission_compat` with zero script errors.
+**Final hand-back at `9a6eb89`, 23 December about 23:35. The review is complete and positive.**
 
-**Limits the maintainer should know**: a mission's change that lands within the tolerance of one of bCombat's writes of the last two seconds is lost (estimated 0.1% a remembered write on the server, 1% on a client). Another mod that calculates from a lowered skill, as ACE's flashbang does, can still set a lowered normal. Soldiers who lost skill in a running mission are not repaired.
+| Alone, twenty missions each, zero script errors | v1.29's addons | Fix |
+| --- | --- | --- |
+| `test_skill_baseline` | 0 of 20 | 20 of 20 |
+| `test_hc_skill_baseline`, with the hand-over case | 0 of 20 | 20 of 20 |
+| `test_suppression_fsm` | 20 of 20 | 20 of 20 |
+
+- **Recounted by the coordinator** from the run output in the contributor's `tmp/logs` (`t3base_20`, `t3fix_20`, `svbase_20`), test by test. The base side is the branch's tests with `suppression.sqf` put back to `67a037c`.
+- **`addons/` is `ed0f2d8` at every later tip.** Seven commits, none with a path or a name. The last one changes the plan only.
+- **Trial merge refreshed to `b715f0c`**: static checks and the self-test pass, and the branch merges into today's master without conflict. The targeted run of the final tests passed on the merge before it (`1f17dc3`), and the full suite's 92 of 93 was on the same `addons/`.
+- **What stays open, by the contributor's own account**: a real network connection, a player's own squad on a remote client (inferred from the Headless Client), ACE's flashbang (a remedy is written in the plan), and why outcomes did not move. For the last it suggests a small firing-range test of what `aimingAccuracy` alone does to hits.
+
+**Put to the maintainer for merge on 23 December.** At the merge: the roadmap's item, a line under the known traps of `AGENTS.md` (a skill write is applied twice, and comes back rounded off the server), and, if `claude/harness_speed` goes in as well, a regenerated shard plan for the two new tests. The "Known issue" line stays in the v1.29 section of the changelog, since v1.29 shipped with it.
 
 ## Rate of fire, not accuracy, is what a suppressed bCombat rifleman loses
 
