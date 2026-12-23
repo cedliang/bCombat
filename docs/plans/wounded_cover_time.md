@@ -53,9 +53,9 @@ Written before the runs.
 
 **Runs.** `bench_teamfight` 24v24, both spawn sides, one fight per fresh mission, shipped burst length, four arms at the same moment: `a5bbf36` twice, A and B. Three panels:
 
-1. 30 fps, 50 missions an arm, every soldier with an even chance of starting with wounded legs (`hitLegs` 0.6). This panel decides. A pilot of 8 missions gave about 9 countable soldiers a mission. The fights as they are give about three.
-2. 30 fps, 25 missions an arm, the scenario as it is. A check on the first.
-3. 60 fps, 25 missions an arm, wounded as in 1. A check on the first.
+1. 30 fps, 48 missions an arm in two runs, every soldier with an even chance of starting with wounded legs (`hitLegs` 0.6). This panel decides. A pilot of 8 missions gave about 9 countable soldiers a mission. The fights as they are give about three.
+2. 30 fps, 24 missions an arm, the scenario as it is. A check on the first.
+3. 60 fps, 24 missions an arm, wounded as in 1. A check on the first.
 
 About 400 soldiers an arm in panel 1 can show a difference of about 6 points. A smaller one stays unseen. The pilot is not counted. Its dead within 30 s were 8 of 21 and 5 of 14 in the two copies, 13 of 22 under A and 8 of 21 under B, which says nothing yet.
 
