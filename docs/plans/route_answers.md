@@ -1,0 +1,65 @@
+# Wait for the route that was asked for
+
+No roadmap item. It comes from the frame-rate audit on `claude/clock_margins` (finding 2) and belongs to [steady travel](steady_travel.md) · In progress, 24 December 2026 · Base `00bf89f` · Work `claude/sweep_and_routes`
+
+## Decision and scope
+
+A soldier under fire whose way to cover is blocked asks a hidden planner for a route and waits up to 0.4 s for it. The answer takes a number of frames: 2 as a rule, 12 at the 90th percentile and 20 at the most in dense ground, whatever the frame rate. bCombat counts in seconds instead. It asks again after 0.15 s and deletes the planner after 0.15 s and five frames. So an answer can come to a request that has been replaced, or never come because its planner is gone. The soldier has then stood for 0.4 s and falls back to the engine's `doMove`, which under fire often stops in the open.
+
+**Outcome that justifies the change:** fewer walks without an answer in dense ground at 30 and 60 and in any ground at 20 to 25, without a soldier standing longer for it and without more hidden planners about.
+
+**Unchanged:** the wait of 0.4 s, who asks and when, the shortening of a route, the fallback, the kind of planner.
+
+## Evidence before implementation
+
+- **Measured** on `67a037c`, 120 walks each (audit on `claude/clock_margins`, "Route answers"). Walks without an answer in 0.4 s: dense ground 34 at 20 fps, 27 at 25, 23 at 30, 15 at 60. Open ground 27 at 20, 15 at 25, none from 30 up. The lines concerned are the same on `00bf89f`.
+- **Read in code and history: the short life is deliberate.** `calculatePath` plans on a hidden civilian. One without an answer used to stay 8 to 25 frames and could set off a mission's presence trigger, so he was given 0.15 s and five frames ([steady travel](steady_travel.md#after-the-first-playtest)). A longer life gives some of that back. While he plans he stands on the soldier's own spot, so **Anybody** is already true there, and only a **Civilian present** trigger over a firefight is concerned.
+- **Read in code: asking again costs planners too.** Within one wait of 0.4 s master creates up to three, one after another.
+- **Open:** how long planners stand about in all, on either build. Measured here.
+
+## Proposed change
+
+1. **A request is replaced only when its planner is gone.** While he lives, the same question returns the same request.
+2. **The planner lives for 20 frames and at least 0.15 s.** The seconds keep the life on fast machines, where 20 frames are 20 ms.
+3. **A soldier has one planner at a time.** A question about another place deletes the old planner, whose answer nobody would read.
+
+| Situation | Expected result | Reason |
+| --- | --- | --- |
+| Clear lane | No planner, answer at once | Unchanged |
+| Answer after 3 frames | The same route at the same moment as before | Neither limit is reached |
+| Answer after 0.2 s at 20 fps | It reaches the request being polled | 1 |
+| Answer after 12 frames at 30 or 60 fps | It reaches the request being polled | 2 |
+| No answer at all | The soldier gives up after 0.4 s as before. The planner goes after 20 frames | 2 |
+| The spot changes, or the soldier has moved more than 1 m | A new request at once, the old planner deleted | 3 |
+| Cover cleanup, locality loss | The record goes as before, the planner at the end of his life | Unchanged |
+
+No new command, claim or setting. `bcombat_route` gets one more entry, `planner`.
+
+**Rejected or left open.**
+
+- *A longer wait than 0.4 s.* Only if the counts say the gain needs it, and then as a question first.
+- *Two planners in parallel, the first answer wins.* The same run gives the same frame count each time, so a second planner that starts later cannot win.
+- *Only the first change.* It removes the loss at 20 and 25 in the open, and nothing in dense ground at 30 and 60, where the planner is deleted too early.
+
+**With `claude/route_planner_agent`** (held for a playtest). That branch replaces the `calculatePath` line by `createAgent` and `setDestination` and keeps the deletion line below it. This change edits the test for reuse above and the deletion line below. The merge keeps that branch's creation and this branch's `planner` entry, reuse test and deletion. Its planner is no civilian, so the price above falls away with it.
+
+## Implementation and verification
+
+| Step | Functions or files | Check and expected outcome |
+| --- | --- | --- |
+| Change | `bcombat_fnc_route_request` in `route.sqf` | Tier 1 |
+| Test | `test_steady_travel`: an answer held back for 12 frames | Fails on `00bf89f` at 30 fps every time, passes here |
+| Existing case | `test_steady_travel`: a planner without an answer goes within 22 frames or 0.2 s | Passes |
+| Walks | Open, crowd and dense scenes, both builds at the same moment, 20, 30 and 60 fps and a Headless Client | Below |
+| The other planner | The same dense scene with `VirtualMan_F` from `claude/route_planner_agent` at `a2c5ee9`, with and without the change | Measured only |
+| Fight | `bench_steady_travel` `travel_ambush`, with a same-build control in the same launch | Below |
+| All three tiers | | Clean, or only failures known on master |
+
+**Written before the runs.**
+
+1. **Walks.** *Success:* in dense ground at 30 and 60 at most half of master's walks without an answer, and in the open at 20 at most 3 of 120. *Failure:* any scene with more walks without an answer than master, a median time to the answer longer by more than a frame, or more than 1.5 times master's planner-seconds a walk in dense ground at 30 or 60.
+2. **Fight.** Set after counting how often a walk in that scene loses its answer at all, and before the comparison starts.
+
+## Results and handoff
+
+Nothing yet.
