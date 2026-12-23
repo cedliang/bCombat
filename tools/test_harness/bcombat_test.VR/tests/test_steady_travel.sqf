@@ -18,7 +18,8 @@
 //   alarm           like "held", but only Arma's own alarm puts him in COMBAT: his orders say AWARE
 //   quiet           no enemy about, and he has to turn right round first: the engine keeps its walk
 //   disable         bCombat switched off (last, on its own)
-// At the end, a planning agent whose request gets no answer has to be gone within seven frames or 0.2 s.
+// At the end, a planning agent whose request gets no answer has to be gone within 22 frames or 0.2 s, and an answer that
+// takes a dozen frames, as among houses, has to reach the request he waits for, with one agent planning at a time.
 private _oldAllow = bcombat_allow_steady_travel;
 private _oldSmoke = bcombat_allow_smoke_grenades;
 bcombat_allow_steady_travel = true;
@@ -301,7 +302,34 @@ private _watch = [{
 sleep 1;
 [_watch] call CBA_fnc_removePerFrameHandler;
 diag_log format ["[BCOMBAT_TEST] INFO planning agent without an answer stayed %1 frames, %2 s", BCT_planned select 2, BCT_planned select 3];
-[(BCT_planned select 2) <= 7 || { (BCT_planned select 3) <= 0.2 }, format ["a planning agent without an answer goes at once (%1)", BCT_planned]] call BCT_assertTrue;
+[(BCT_planned select 2) <= 22 || { (BCT_planned select 3) <= 0.2 }, format ["a planning agent without an answer goes soon (%1)", BCT_planned]] call BCT_assertTrue;
+// Every answer is kept back, so that it comes a dozen frames after the question.
+BCT_onPath = bcombat_fnc_route_on_path;
+bcombat_fnc_route_on_path = {
+	params ["_agent", "_path"];
+	if (count _path < 2 || { !isNil { _agent getVariable "BCT_kept" } }) exitWith {};
+	_agent setVariable ["BCT_kept", true];
+	[{ diag_frameNo >= (_this select 2) }, { (_this select [0, 2]) call BCT_onPath }, [_agent, +_path, diag_frameNo + 10]] call CBA_fnc_waitUntilAndExecute;
+};
+_asker setVariable ["bcombat_route", nil];
+BCT_planners = 0;
+private _asked = [];
+private _request = createHashMap;
+private _until = time + 1.5;
+waitUntil {
+	isNil {
+		_request = [_asker, [2414, 3000, 0]] call bcombat_fnc_route_request;
+		if (_asked findIf { _x isEqualRef _request } < 0) then { _asked pushBack _request };
+		BCT_planners = BCT_planners max count (call _planners);
+	};
+	(_request get "points") isNotEqualTo [] || { (_request get "why") != "" } || { time >= _until }
+};
+diag_log format ["[BCOMBAT_TEST] INFO slow answer: %1 requests, %2 points, %3 s", count _asked, count (_request get "points"), time - ((_asked select 0) get "at")];
+[count (_request get "points") > 2, "a slow answer reaches the man who waits for it"] call BCT_assertTrue;
+[count _asked, 1, "the question is asked once while its planner is at work"] call BCT_assertEqual;
+[BCT_planners, 1, "one planning agent at a time"] call BCT_assertEqual;
+bcombat_fnc_route_on_path = BCT_onPath;
+BCT_onPath = nil;
 BCT_planners = nil;
 BCT_planned = nil;
 deleteVehicle _screen;

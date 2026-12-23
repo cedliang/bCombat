@@ -15,7 +15,7 @@
 //
 // bcombat_route (HashMap, machine-local) is the last request: "pos" the spot, "from" and "at" where and when it was
 // asked, "points" the way from there (ASL) once known, "why" the reason there is none, "boxes" the footprints near it
-// (bcombat_fnc_hop_boxes_collect).
+// (bcombat_fnc_hop_boxes_collect), "planner" the agent planning it, null once he is gone.
 
 bcombat_route_min_dist = 2;
 bcombat_route_max_dist = 60;
@@ -37,9 +37,10 @@ bcombat_route_see = 3.5;
 bcombat_route_shorten_checks = 32;
 // Within this distance of the leg he is on, a point further along the same leg needs no check.
 bcombat_route_lane = 0.5;
-// calculatePath answers within a few frames (0.13 s at most in VR probes at 30 to 144 frames a second), or now and then
-// not at all: ask again after the first of these, and give up waiting after the second.
-bcombat_route_ask_again = 0.15;
+// calculatePath takes frames, not seconds, to answer: 2 as a rule and up to 20 among houses, at 20 to 60 frames a second
+// (VR probes), or now and then never. So a planner lives this many seconds and this many frames, and the soldier stops
+// waiting for him after answer_time seconds.
+bcombat_route_planner_life = [0.15, 20];
 bcombat_route_answer_time = 0.4;
 // Held: no headway for this long, before his first step and after it. Getting up and turning takes the engine up to
 // 1.8 s in peace, and a stop at a corner 0.4 s (VR probe).
@@ -127,7 +128,8 @@ bcombat_fnc_route_on_path = {
 };
 
 // Asks for the way from where _unit stands to _pos (AGL). The answer is in the returned record's "points" or "why",
-// at once for a clear line and a frame or two later otherwise. A recent answer for the same place is used again.
+// at once for a clear line and a few frames later otherwise. For the same place a request still being planned stands, and
+// a recent answer is used again.
 bcombat_fnc_route_request = {
 	params ["_unit", "_pos"];
 
@@ -135,11 +137,15 @@ bcombat_fnc_route_request = {
 	private _old = _unit getVariable "bcombat_route";
 	if (
 		!isNil "_old" && { (_old get "pos") isEqualTo _pos } && { (_old get "from") distance2D _from < 1 }
-		&& { time - (_old get "at") < ([3, bcombat_route_ask_again] select ((_old get "points") isEqualTo [] && { (_old get "why") == "" })) }
+		&& {
+			if ((_old get "points") isEqualTo [] && { (_old get "why") == "" }) then { !isNull (_old get "planner") } else { time - (_old get "at") < 3 }
+		}
 	) exitWith { _old };
+	// Nobody reads the answer about a place he no longer asks for.
+	if (!isNil "_old") then { deleteVehicle (_old get "planner"); };
 	private _to = AGLToASL _pos;
 	private _dist = _from distance2D _to;
-	private _request = createHashMapFromArray [["pos", _pos], ["from", _from], ["at", time], ["points", []], ["why", ""], ["boxes", []]];
+	private _request = createHashMapFromArray [["pos", _pos], ["from", _from], ["at", time], ["points", []], ["why", ""], ["boxes", []], ["planner", objNull]];
 	_unit setVariable ["bcombat_route", _request];
 	if (_dist < bcombat_route_min_dist || { _dist > bcombat_route_max_dist }) exitWith { _request set ["why", "distance"]; _request };
 	if !([_unit, _from] call bcombat_fnc_route_on_ground && { [_unit, _to] call bcombat_fnc_route_on_ground }) exitWith { _request set ["why", "off terrain"]; _request };
@@ -150,12 +156,13 @@ bcombat_fnc_route_request = {
 	// It is a man to whoever looks for one in the way, stands on the spot, and stays until the frame after its deletion.
 	_agent setVariable ["bcombat_route_agent", true];
 	_agent setVariable ["bcombat_route_for", [_unit, _request]];
+	_request set ["planner", _agent];
 	_agent addEventHandler ["PathCalculated", { _this call bcombat_fnc_route_on_path; }];
 	// It is a civilian standing on the cover, whom a mission's trigger can see. Without an answer the engine would leave
 	// him there a while. He cannot wait elsewhere: the route starts from where he is.
 	_agent allowDamage false;
 	[{ isNull (_this select 0) || { time >= (_this select 1) && { diag_frameNo >= (_this select 2) } } }, { deleteVehicle (_this select 0); },
-		[_agent, time + bcombat_route_ask_again, diag_frameNo + 5]] call CBA_fnc_waitUntilAndExecute;
+		[_agent, time + (bcombat_route_planner_life select 0), diag_frameNo + (bcombat_route_planner_life select 1)]] call CBA_fnc_waitUntilAndExecute;
 	_request
 };
 
