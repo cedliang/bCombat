@@ -4,7 +4,7 @@ Tooling · 24 December 2026 · Base `d8aa46d` · Work `claude/bench_shipped_defa
 
 ## Decision and scope
 
-The harness mission's settings file forces riflemen's suppressive bursts to 0.2 s. The shipped default is 1.5 s. One test needs the forced value. The benchmarks loaded the same file, so no benchmark has ever measured the burst a player gets. The [reliability study](../research/benchmark_reliability.md#control-readings) noticed the value. No report or manifest showed it.
+The harness mission's settings file forces riflemen's suppressive bursts to 0.2 s. The shipped default is 1.5 s. One test needs the forced value. The benchmarks loaded the same file, so no benchmark on the stock mission measured the burst a player gets. The [reliability study](../research/benchmark_reliability.md#control-readings) noticed the value. No report or manifest showed it.
 
 `run_tests.py ab` now runs the shipped defaults. `--force-setting NAME=VALUE` forces a bCombat setting for one run. Every server logs what differs from the defaults, and the report and the manifest carry it. Runs with different forced settings cannot be pooled or serve as each other's control.
 
