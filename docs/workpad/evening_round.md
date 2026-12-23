@@ -39,8 +39,34 @@ Each contributor recounted the numbers its brief rests on. All of them reproduce
 **The unreliable tests.** The study's account of `test_hc_locality` reproduces and its proposed correction looks right: the late walk is the engine's and the fixture counts from the wrong moment. Its account of `test_attack_cover` K2 does not survive.
 
 - **K2 is not a stop lost to a re-issued move.** In 25 archived failures with a decision log, 3 had no re-issue at all and in the other 22 the re-issue came 0.55 to 5.4 s before the stop. The new lead: the stop works but stays buried under the ATTACK, the move's destination is left behind, and the engine resumes it later. To be shown.
-- **`test_initiative` points to its fixture**: in 28 of 33 logged failures the soldier was crouched when asked, where the fixture wants a prone pose the engine may raise.
+- **`test_initiative` points to its fixture**: 24 of 33 logged failure lines say the soldier was crouched when asked, where the fixture wants a prone pose the engine may raise. The lines include copies of the same run, so this is not a rate. The contributor is measuring the fixture directly.
 - **`test_cover_launch_waypoints`** fails first in a mission 8 of 16 times with a Headless Client connecting and 0 of 8 without one, and 2 of 24 later in a run. Always the hop is refused and replaced by a walk.
+
+**First contact.** Every cell recounted from the raw logs reproduces: rounds, kills, deaths and frame rates. Two of the study's four conclusions do not follow from them.
+
+- **"A soldier at rest fires under half as fast" is mostly bookkeeping.** The study's reader counted only time without a bCombat task. A bCombat soldier who engages gets a fire task, so his firing time was taken out, and Arma's soldier has no tasks, so his stayed in. Over all time stationary, seeing and knowing the ambusher, the rates at 200 m are 0.75 against 0.89 rounds a second at 30 fps and 0.73 against 0.94 at 60. Over six scene pairs the ratio is 0.65 to 0.88, not 0.27 to 0.51. A gap of 12% to 35% is left to trace.
+- **"The stop to fire adds 1.8 rounds" is not settled.** Each arm had one fixed ground and one fixed place in the mission. Twin scenes that should match differ by 8 squad rounds, nearly the size of the claimed effect.
+- **No arm of the study was plain Arma.** Its bare arm still ran bCombat's danger FSM and gesture, and the ambushers were bCombat everywhere. Its reference was a side removed from `bcombat_allowed_sides`, not the enable setting. Both lead to the same fallback in code.
+- **The fallback reaches further than "off"**: with the default detail distance of 1250 m it runs for every AI soldier further than that from a player, and so for all of them on a server with nobody connected. That is the setting's purpose, but it means a study of the fallback is also a study of distant fights.
+- Next: a truly inert build as the plain arm, fresh missions in random order, and the rate at rest over all stationary time.
+
+**The framework guards.** Read in code at `67a037c`, nothing run yet. The study's reading of both conflicts is right, and it misses a wider one.
+
+- **Surrender during a hop**: the calls are as described. The hop's end plays its brake because the check for a brake does not look at `captive`. What a player would see is inferred, and nobody has run the same soldier without bCombat. That control comes first.
+- **Wider than the study says**: a hop is refused at the start when `ANIM` is locked, but the running hop never looks at `ANIM` again. So a lock on `ANIM` without `captive` does not end a hop at all: a framework's medic during a revive, its radio operator, Zeus's ambient animation. The forced prone drop under suppression does not look at `ANIM` either, so a medic under fire could be dropped out of his revive.
+- **Restore over a foreign lock**: as described, and already a known limit in our own records. The engine shows one flag and no owner, so the bare case, a lone `disableAI "MOVE"` during a hop, probably has no contained fix.
+- **A partial fix to test**: bCombat never touches `ANIM`, and in the sources read 10 of the 11 places that lock `ANIM` on infantry lock `MOVE`, `TARGET` and `AUTOTARGET` with it. A locked `ANIM` is then good evidence of another owner, and the restore can wait for it. It would not cover locks without `ANIM`.
+- The study marked "`disableAI` and `forceSpeed` are local in effect" as unverified. `test_hc_locality` already measures it both ways.
+
+## The benchmark mission forces riflemen's bursts to 0.2 s
+
+Found by the first-contact contributor and confirmed by the coordinator in the checkout. `tools/test_harness/bcombat_test.VR/cba_settings.sqf` holds one line, `force bcombat_suppressive_fire_duration_infantry = 0.2;`. It dates from `4166325` on 30 November and exists for `test_settings_init`, which asserts that a mission's forced value reaches the live setting. The benchmarks pack the same mission and nothing sets the value back. The shipped default is 1.5 s.
+
+- **What reads it**: the reaction burst at whoever fired, the default inside `bcombat_fnc_suppress`, and the fire task's burst at an enemy out of sight. Machine gunners keep 4 s.
+- **What it does not spoil**: a comparison of two bCombat builds has it on both sides.
+- **What it may spoil**: every comparison with plain Arma or with a build that lacks the setting, every statement about how much bCombat's riflemen suppress, and the fire-effect study's finding that the burst at an unseen enemy fires almost nothing. The closed covering-fire prototype may have been short of burst length for the same reason. Both are for the covering-fire contributor to check, and it has been told.
+- **Size unknown.** The first-contact contributor will run its scenes at 1.5 s with 0.2 s as an extra arm.
+- **Owed**: benchmarks should run the shipped defaults. The repair belongs in the harness, with a fresh same-build control afterwards because every level may move. Not started.
 
 ## `claude/harness_speed`
 
