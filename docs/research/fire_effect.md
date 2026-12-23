@@ -4,7 +4,7 @@
 
 ## Answer
 
-**bCombat's receiving end already bites, but only when close passes reach a soldier often enough. Its level is not what stops his fire. Plain Arma barely responds below about two passes a second.** All results come from a 30 fps server with a sim/real ratio of 1.00. The key cases were repeated at 60 fps with the same results.
+**bCombat's receiving end already bites, but only when close passes reach a soldier often enough. Its level is not what stops his fire. Plain Arma barely responds below two to three close passes a second.** All results come from a 30 fps server with a sim/real ratio of 1.00. The key cases were repeated at 60 fps with the same results.
 
 - **bCombat, rifleman behind low cover (Q1).** The stream was one round a second for 20 s, passing within 0.5–6 m. It cut his rounds to **22–44 % of the no-fire control** at 50–300 m (n = 8 per cell). His longest pause under fire was 8–15 s (median), against 2–3 s in the control.
   - Neither the pass distance nor the range had a consistent effect beyond lane noise. 0.5 m was the strongest at 100–300 m (22–27 %), and 50 m the weakest range (34–44 %).
@@ -46,7 +46,7 @@
     - `suppressFor 0`, `doStop`, `doFollow`, `doMove` and `doTarget objNull` 5 s into the command changed nothing (22 lanes).
     - Once he is in that `ATTACK`, `doFollow` never brings him back (35 of 35 lanes). Natively the `ATTACK` is the group's attack and `enableAttack false` prevents it. In bCombat it came even then (4 of 5).
 
-**Implication.** The decisive variable is close passes per second per enemy. The giving end is where a change belongs. Fire at the remembered position with `doSuppressiveFire` instead of `doWatch` plus `suppressFor`, and concentrate fire on one enemy rather than spreading it. Tuning the level would not help.
+**Implication.** The decisive variable is close passes per second per enemy. The giving end is where a change belongs. Fire at the remembered position with `doSuppressiveFire` instead of `doWatch` plus `suppressFor`, and end it with `doWatch objNull` within its 15 s. Concentrate fire on one enemy rather than spreading it. Tuning the level would not help.
 
 **Main limits.**
 - Damage was off for both the soldier and his attackers.
