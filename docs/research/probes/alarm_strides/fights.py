@@ -9,6 +9,9 @@ phase "planning" (reason leader or follower, then "assigned" or "attack" when Ar
 long stand that did not lead to one, phase "refused" names the first reason. Only a build with alarm strides logs them. For both builds the reader also takes the moments a leader had stood on MOVE
 without a bCombat task for 20 s (a "long stand", the moment the stride rule looks for) and follows the next 10 s.
 
+It also measures cohesion in both builds: each leader's lead over the centre of his living followers, his nearest man, and
+what happens to him while he is 50 m or more ahead.
+
 Tick tuple (teamfight_observer.sqf): 0 uid, 1 x, 2 y, 4 speed, 7 command (1 MOVE), 8 task (0 none),
 11 alive, 12 torso points screened from the threat, 14 personal sight. Attackers are uid 0-23 in three squads of
 eight and travel +y; the leader is the lowest living uid of a squad, as in the baseline recount.
@@ -106,7 +109,29 @@ def mission(log):
             if t >= 20 and t - start >= STAND and key not in done:
                 stands.append({'t': t, 'uid': uid, 'def': defenders(t), 'after': follow(uid, t)})
                 done.add(key)
-    return {'strides': strides, 'ends': ends, 'stands': stands, 'refused': refused, 'refused_late': refused_late}
+    # Cohesion: every sample, each attacking squad's leader against the centre of his living followers. "Ahead" is along
+    # the attack (+y). While he is 50 m or more ahead: his hits, death, own sight and exposure.
+    coh = []
+    dt = statistics.median(b - a for a, b in zip(times, times[1:])) if len(times) > 1 else 0.5
+    for t in times:
+        squads = collections.defaultdict(list)
+        for uid, u in ticks[t].items():
+            if uid < 24 and u[11]:
+                squads[uid // 8].append(u)
+        for sq, us in squads.items():
+            us.sort(key=lambda u: u[0])
+            lead, mates = us[0], us[1:]
+            if not mates:
+                continue
+            cx = statistics.mean(u[1] for u in mates)
+            cy = statistics.mean(u[2] for u in mates)
+            near = min(((u[1] - lead[1]) ** 2 + (u[2] - lead[2]) ** 2) ** 0.5 for u in mates)
+            coh.append({'t': t, 'uid': lead[0], 'def': defenders(t), 'ahead': lead[2] - cy, 'near': near,
+                        'centre': ((cx - lead[1]) ** 2 + (cy - lead[2]) ** 2) ** 0.5, 'sees': bool(lead[14]),
+                        'exposed': lead[12] < 2, 'hit': any(t - dt < h <= t for h in hits.get(lead[0], [])),
+                        'killed': t - dt < deaths.get(lead[0], -1) <= t})
+    return {'strides': strides, 'ends': ends, 'stands': stands, 'refused': refused, 'refused_late': refused_late,
+            'coh': coh, 'dt': dt}
 
 
 def summarise(rows):
@@ -127,7 +152,8 @@ def main():
     if args[:1] == ['--stand']:
         STAND, args = float(args[1]), args[2:]
     by = collections.defaultdict(lambda: {'strides': [], 'ends': collections.Counter(), 'stands': [], 'missions': 0,
-                                          'refused': collections.Counter(), 'refused_late': collections.Counter()})
+                                          'refused': collections.Counter(), 'refused_late': collections.Counter(),
+                                          'coh': [], 'dt': 0.5})
     for d in args:
         for log in sorted(Path(d).glob('*-s*.log')):
             m = mission(log)
@@ -136,6 +162,8 @@ def main():
             agg['ends'].update(m['ends'])
             agg['refused'].update(m['refused'])
             agg['refused_late'].update(m['refused_late'])
+            agg['coh'] += m['coh']
+            agg['dt'] = m['dt']
             agg['stands'] += m['stands']
             agg['missions'] += 1
     print('## Strides under the alarm, by role and phase of the fight\n')
@@ -158,6 +186,27 @@ def main():
     for b, a in sorted(by.items()):
         if a['strides']:
             print(f"- {b}: " + ', '.join(f"{k} {v}" for k, v in collections.Counter(x['held'] for x in a['strides']).most_common()))
+    print('\n## Cohesion: each squad leader against the centre of his living followers, every sample\n')
+    print('Seconds per mission. "Ahead" is along the attack. While 50 m or more ahead: hits on him and deaths, '
+          'and the share of that time he had his own sight of an enemy or was exposed to the threat.\n')
+    print('| Build | Phase | Leader-s per mission | Median ahead, m | Median to nearest man, m | Median to centre, m | '
+          's 25 m+ ahead | s 50 m+ ahead | s 100 m+ ahead | Hits while 50 m+ | Deaths while 50 m+ | Own sight while 50 m+ | Exposed while 50 m+ |')
+    print('| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |')
+    for b, a in sorted(by.items()):
+        n, dt = max(a['missions'], 1), a['dt']
+        phases = (('all', lambda c: True), ('0-30 s', lambda c: c['t'] < 30), ('30-90 s', lambda c: 30 <= c['t'] < 90),
+                  ('90+ s', lambda c: c['t'] >= 90), ('6 or fewer defenders', lambda c: c['def'] <= 6))
+        for name, f in phases:
+            cs = [c for c in a['coh'] if f(c)]
+            if not cs:
+                continue
+            far = [c for c in cs if c['ahead'] >= 50]
+            share = lambda k: (sum(c[k] for c in far) / len(far)) if far else float('nan')
+            print(f"| {b} | {name} | {len(cs) * dt / n:.0f} | {statistics.median(c['ahead'] for c in cs):.1f} | "
+                  f"{statistics.median(c['near'] for c in cs):.1f} | {statistics.median(c['centre'] for c in cs):.1f} | "
+                  f"{sum(c['ahead'] >= 25 for c in cs) * dt / n:.1f} | {len(far) * dt / n:.1f} | "
+                  f"{sum(c['ahead'] >= 100 for c in cs) * dt / n:.1f} | {sum(c['hit'] for c in far)} | "
+                  f"{sum(c['killed'] for c in far)} | {share('sees'):.2f} | {share('exposed'):.2f} |")
     print(f"\n## The 10 s after a stride, and after a leader's long stand ({STAND:g} s still on MOVE, no task)\n")
     print('| Build | Moment | Defenders | n | Hit | Killed | Exposed share | Own sight share | Moving share | Gain, m | Ahead of squad median, m |')
     print('| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |')

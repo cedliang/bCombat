@@ -13,10 +13,16 @@
 //             accb     the same, given back inside the PathCalculated handler itself
 //             acnb     AUTOCOMBAT off only, never a borrowed AWARE, until the first path or 1 s
 //             ac3      as ac, but for 3 s whatever happens
+//             acl25    as ac, but a leader more than 25 m ahead of his followers' centre is left alone (a leash)
+//             acl50    the same at 50 m
+//             domove   no behaviour change: doMove to the squad's waypoint for a leader who has stood 3 s, again every
+//                      3 s while he stands (what v1.25's recovery routine did)
 //   stimulus  none, round (a near miss), hit (a round into him, no harm) or view (a second opponent stands up 60 m
 //             ahead of him for 6 s). Given to a walking leader 1.5 s after he sets off from a treated stop.
 //   who       leader (default) or all: followers standing 2 s away from their place get the same treatment.
 // --param: seconds a leader must have stood before a treatment (default 6).
+// Every second each squad also records how far its leader is ahead of his followers' centre, along the route, and
+// how far his nearest follower is.
 (_case splitString "-") params ["_order", "_armList", ["_stim", "none"], ["_who", "leader"]];
 private _arms = _armList splitString ".";
 private _thr = [6, parseNumber _param] select (_param != "");
@@ -44,6 +50,7 @@ AS_start = {
 	];
 	switch (_arm) do {
 		case "control": { _ev set ["tEnd", 0] };
+		case "domove": { _u doMove (_rec get "wp"); _ev set ["tEnd", 0] };
 		case "aware": {
 			if (combatBehaviour _u == "COMBAT") then { _u setCombatBehaviour "AWARE"; _ev set ["borrowed", true] };
 		};
@@ -91,7 +98,7 @@ for "_i" from 0 to 8 do {
 	private _walls = [_hidePos] call AS_ring;
 	private _rec = createHashMapFromArray [["i", _i], ["arm", _arm], ["g", _g], ["s", _s], ["v", _v], ["wp", _pos vectorAdd [0, 500, 0]],
 		["hide", _hidePos], ["walls", _walls], ["events", []], ["paths", []], ["alarmLog", []], ["lastAlarm", -9],
-		["stims", 0], ["pos", _pos], ["start", []]];
+		["stims", 0], ["pos", _pos], ["start", []], ["coh", []]];
 	private _l = leader _g;
 	if (_stim == "hit") then {
 		_l allowDamage true;
@@ -134,6 +141,21 @@ for "_i" from 0 to 8 do {
 			_rec set ["lastAlarm", _alarm];
 		};
 		if (!("armed" in _rec)) exitWith {};
+		// Cohesion, once a second: the leader's lead over his followers' centre along the route, and his nearest man.
+		private _l = leader _g;
+		private _mates = (units _g) select { alive _x && { _x != _l } };
+		private _ahead = 0;
+		if (_mates isNotEqualTo []) then {
+			private _c = [0, 0, 0];
+			{ _c = _c vectorAdd (getPosATL _x) } forEach _mates;
+			_c = _c vectorMultiply (1 / count _mates);
+			_ahead = (_c distance2D (_rec get "wp")) - (_l distance2D (_rec get "wp"));
+			if (time >= (_rec getOrDefault ["nextCoh", 0])) then {
+				_rec set ["nextCoh", time + 1];
+				private _near = selectMin (_mates apply { _x distance2D _l });
+				(_rec get "coh") pushBack [_ahead, _near, _l distance2D _c];
+			};
+		};
 		{
 			private _u = _x;
 			if (!alive _u) then { continue };
@@ -151,13 +173,20 @@ for "_i" from 0 to 8 do {
 				&& { _role == "leader" || { _who == "all" } }) then {
 				private _stood = time - (_still select 0);
 				private _ed = expectedDestination _u;
-				private _ok = if (_role == "leader") then { _stood >= _thr } else {
+				private _arm = _rec get "arm";
+				private _ok = if (_role == "leader") then {
+					_stood >= ([_thr, 3] select (_arm == "domove"))
+						&& { !(_arm in ["acl25", "acl50"]) || { _ahead <= ([50, 25] select (_arm == "acl25")) } }
+				} else {
+					_arm != "domove" &&
 					_stood >= 2 && { (_ed param [1, ""]) == "FORMATION PLANNED" } && { _u distance2D (_ed select 0) > 3 }
 				};
 				if (_ok) then {
 					[_u, _rec, _role, _stood] call AS_start;
 					_still set [2, false];
 					_u setVariable ["AS_lastEvPos", getPosATL _u];
+					// v1.25 re-issued the move every 3 s for as long as he stood.
+					if (_arm == "domove") then { _u setVariable ["AS_still", [time, getPosATL _u, true]] };
 				};
 			};
 		} forEach units _g;
@@ -266,6 +295,15 @@ sleep _window;
 		["ka", ((leader _g) knowsAbout (_x get "s")) call AS_r], ["nPaths", count _paths],
 		["leaderSame", leader _g == _l], ["acAll", _units findIf { !(_x checkAIFeature "AUTOCOMBAT") } < 0],
 		["fps", diag_fps call AS_r], ["fpsMin", diag_fpsMin call AS_r]]) call MX_row;
+	// Cohesion, one row per squad: seconds sampled, seconds 25 / 50 / 100 m or more ahead, the largest lead, and the
+	// lead, nearest man and distance to the centre every 10 s.
+	private _coh = _x get "coh";
+	private _every = [];
+	for "_k" from 0 to (count _coh - 1) step 10 do { _every pushBack ((_coh select _k) apply { _x call AS_r }) };
+	([["kind", "coh"], ["arm", _x get "arm"], ["cell", _x get "i"], ["n", count _coh],
+		["over25", { (_x select 0) >= 25 } count _coh], ["over50", { (_x select 0) >= 50 } count _coh],
+		["over100", { (_x select 0) >= 100 } count _coh],
+		["aheadMax", ([-1, selectMax (_coh apply { _x select 0 })] select (_coh isNotEqualTo [])) call AS_r], ["every10", _every select [0, 16]]]) call MX_row;
 	// Every path, compactly: [t, unit, behaviour, length, end to waypoint, in a treatment window].
 	for "_k" from 0 to (count _paths - 1) step 40 do {
 		diag_log text format ["[PATHS] %1 %2 %3", _x get "i", _x get "arm", toJSON (_paths select [_k, 40])];

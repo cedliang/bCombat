@@ -187,10 +187,31 @@ def handoffs(rows):
     print()
 
 
+def cohesion(rows):
+    out = defaultdict(list)
+    for r in rows:
+        if r.get("kind") == "coh":
+            out[(r["case"], r["arm"])].append(r)
+    if not out:
+        return
+    print("## Cohesion: the leader's lead over his followers' centre along the route, once a second\n")
+    print("| Case | Arm | Squads | s sampled | s 25 m ahead or more | s 50 m or more | s 100 m or more | Largest lead, m | "
+          "Lead at 60 / 120 s, m | Nearest man at 60 / 120 s, m |")
+    print("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |")
+    for (case, arm), sq in sorted(out.items()):
+        ev = [J(r, "every10") or [] for r in sq]
+        at = lambda i, j: med([e[i][j] for e in ev if len(e) > i])
+        n = lambda k: med([float(r[k]) for r in sq])
+        print(f"| {case} | {arm} | {len(sq)} | {fmt(n('n'), 0)} | {fmt(n('over25'), 0)} | {fmt(n('over50'), 0)} | "
+              f"{fmt(n('over100'), 0)} | {fmt(n('aheadMax'))} | {fmt(at(6, 0))} / {fmt(at(12, 0))} | {fmt(at(6, 1))} / {fmt(at(12, 1))} |")
+    print()
+
+
 def main():
     rows, paths = load(sys.argv[1:])
     events(rows)
     squads(rows)
+    cohesion(rows)
     path_table(paths)
     stimuli(rows)
     handoffs(rows)
