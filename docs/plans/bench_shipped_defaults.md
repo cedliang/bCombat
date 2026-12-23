@@ -65,6 +65,8 @@ A measure **moves** when the difference is at least 3 standard errors over all m
 
 **A repeat, written after the first small fights and before the second.** In `vanilla_200m`, where the west runs bCombat and the east plain Arma, the west hit less with the shipped burst: accuracy 23.0% against 18.1% (2.9 standard errors), 16.2 against 12.8 hits a soldier (2.8). That misses the bar and is the only pattern in the small fights that points one way. It gets a second pair of runs with sixteen repeats of `vanilla_200m` and `open_200m`. The burst counts as changing this scene if `wAcc` and `wHits` of `vanilla_200m` fall again by 2 standard errors or more in the new missions alone. Otherwise the first reading stands as noise.
 
+**The large fight at cap 30, written while its missions were still running.** The same panel at the frame cap the recorded panels used most, under the same rule. It also gives the first same-build control on the new mission at that cap. A measure that moved at cap 60 counts as an effect of the burst only if it moves here too, in the same direction.
+
 One more pair of runs with a log-only observer counts which paths the soldiers of the five scenes enter in each mode. Those runs decide nothing about the measures.
 
 ## Results
