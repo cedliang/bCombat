@@ -197,3 +197,5 @@ The coordinator cleared both roles on `codex/cover_reassessment` for **diagnosti
 **Change.** The first check may come 1.5 s later still (`bcombat_cover_reassessment_sweep`). The longest of 1437 sweeps took 1.49 s. The extra interval ends ten seconds after the original cap as before, so a later look lends nobody more time. A check that comes later than that, for example after a pause in the scheduler, is still refused.
 
 **Check.** The cutoff case in `expiry_fixture.sqf`: 4.4 s after the cap he gets the comparison, 4.51 s after it he does not. The first of these fails on master.
+
+**In fights.** Broken ground, 24 against 24, four missions a build and cap at the same moment (`ab1-a543965e4701` at 30, `ab1-cee4532534f1` at 60): 1 of 38 first checks was refused because of the pace on master, none of 26 on the branch. That is too rare to show in fights. The gain is what arithmetic and the test say: 12% of the first checks at 30 frames a second and 5% at 60.

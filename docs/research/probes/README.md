@@ -40,6 +40,7 @@ The [current gameplay investigations](../README.md#current-gameplay-investigatio
 - [Firing range](skill_hit_curve/README.md): hits and spotting by sub-skill, difficulty and the engine's own suppression, and every round of the fire-effect lanes, with its own launchers
 - [Fire at an enemy out of sight](unseen_fire/README.md): what makes a soldier fire at a remembered place, how to end it, and readers for the covering-fire panels and whole fights
 - [Late pose after a claim](framework_compatibility/README.md), for the framework guards
+- [Maintenance sweep and route answers](sweep_and_routes/README.md): the length of a sweep and what waits for it, lost planner answers, orders under a dead leader, and the turn before a hop
 
 ## Reproduction
 

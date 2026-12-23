@@ -118,3 +118,7 @@ So the gain does not depend on which agent plans. His answers come a frame soone
 | The same at 60 | 38 and 197 ms | 53 and 104 ms |
 
 A lost answer costs a soldier in such a fight 0.1 to 0.3 s under fire, not his route. Master asks again in time.
+
+**In a small fight it does not matter.** `travel_ambush`, eight against eight, three missions a build and cap (`ab1-791c64c81fc6` at 30, `ab1-a7dd5afe7ca3` at 60): master answers all 45 first questions, and no walk waits longer than 0.13 s. Few scripts are at work, so the scheduler does not come between the planner and his handler.
+
+**One oddity on the branch, harmless.** In that count at 30, 3 of 23 first questions came to nothing within one or two frames. The soldier asked again at once and had his route 0.10 to 0.17 s after the first question. In 28 more missions with every planner traced, 321 of them, it did not come back. *Inferred:* the question was repeated in the very frame in which an answer is due, so the engine had given that plan up and removed its planner. Master waits 0.15 s in that case.

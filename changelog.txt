@@ -13,6 +13,10 @@ Unreleased
 
 * A suppressed soldier who moves to another machine and back, for example to a headless client, no longer stays prone or crouched for good.
 
+* A soldier under fire whose way to cover is blocked gets his route sooner in large fights. The answer was sometimes lost, and he stood in the open for up to 0.4 s before he ran. The hidden civilian that Arma places where he stands while a route is planned can now stay up to 20 frames when the planning takes that long.
+
+* In large fights a soldier no longer gives up good cover at its time limit only because bCombat came round to him a moment too late.
+
 v1.29
 -----
 
