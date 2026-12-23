@@ -1,0 +1,104 @@
+// What a round trip between machines does to what bCombat holds on a soldier. disableAI, forceSpeed and the weak
+// stance act on the machine that called them, so the old owner still has them when the soldier comes back.
+//
+// L1  suppressed prone on the server, to HC1 and back: free to stand again
+// L2  the same, crouched
+// L3  a dash on HC1 when the soldier leaves it: nothing locked on the server, and nothing left behind on HC1
+private _ready = [{ !isNil "HC1" && { !isNull HC1 } && { owner HC1 > 2 } }, 8, 0.25] call BCT_waitUntil;
+if (!_ready) exitWith { ["HC1 not connected"] call BCT_skip; };
+private _hc = owner HC1;
+private _names = ["bcombat_degradation_distance", "bcombat_player_positions_until", "bcombat_stance_prone_min_distance", "bcombat_allow_prone_rolls",
+	"bcombat_allow_direct_hop", "bcombat_hop_start_time", "bcombat_hop_stall_time"];
+private _saved = _names apply { [_x, missionNamespace getVariable _x] };
+// A transfer takes 6 to 16 s and a dash about 3, so the runner is pinned and its time limits stretched.
+private _set = _names apply { [_x, createHashMapFromArray [["bcombat_degradation_distance", -1], ["bcombat_player_positions_until", -1],
+	["bcombat_stance_prone_min_distance", 0], ["bcombat_allow_prone_rolls", false], ["bcombat_allow_direct_hop", true],
+	["bcombat_hop_start_time", 90], ["bcombat_hop_stall_time", 90]] get _x] };
+private _apply = { { missionNamespace setVariable _x; } forEach _this; };
+_set call _apply;
+[_set, _apply] remoteExec ["call", _hc];
+
+private _cleanup = [];
+private _soldier = {
+	params ["_p"];
+	private _g = createGroup [west, true];
+	private _u = _g createUnit ["B_Soldier_F", _p, [], 0, "NONE"];
+	_u allowDamage false;
+	_u setDir 90;
+	_g setBehaviour "AWARE";
+	_g setCombatMode "BLUE";
+	_cleanup pushBack _u;
+	[[_u, 8] call BCT_waitUnitInit, "unit init"] call BCT_assertTrue;
+	_u
+};
+private _lanes = [["L1", "DOWN", 60], ["L2", "MIDDLE", 0]] apply {
+	_x params ["_label", "_stance", "_min"];
+	private _u = [[1000 + 40 * (count _cleanup), 900, 0]] call _soldier;
+	[[_u, 1, 90, time + _min, time + 60, time + 60, objNull] call bcombat_fnc_fsm_trigger, format ["%1 suppressed", _label]] call BCT_assertTrue;
+	[_label, _stance, _u]
+};
+private _runner = [[1000, 960, 0]] call _soldier;
+private _pin = createVehicle ["Land_HelipadEmpty_F", getPosATL _runner, [], 0, "CAN_COLLIDE"];
+_cleanup pushBack _pin;
+private _all = (_lanes apply { _x select 2 }) + [_runner];
+sleep 3;
+{
+	_x params ["_label", "_stance", "_u"];
+	[toUpper unitPos _u, _stance, format ["%1 stance before the trip", _label]] call BCT_assertEqual;
+} forEach _lanes;
+
+{ [(group _x) setGroupOwner _hc, "transfer to HC1"] call BCT_assertTrue; } forEach _all;
+[[{ _all findIf { local _x || { owner _x != _hc } } < 0 }, 40, 0.1] call BCT_waitUntil, "all on HC1"] call BCT_assertTrue;
+BCT_fgHc = nil;
+[[_runner, _pin, _lanes apply { _x select 2 }], {
+	params ["_u", "_pin", "_others"];
+	private _until = diag_tickTime + 10;
+	waitUntil { diag_tickTime > _until || { ([_u] + _others) findIf { !local _x || { !(_x getVariable ["bcombat_init_done", false]) } } < 0 } };
+	private _hop = createHashMap;
+	isNil {
+		_hop = [_u, [_u, (getPosATL _u) vectorAdd [7, 0, 0]] call bcombat_fnc_hop_probe] call bcombat_fnc_hop_start;
+		_u attachTo [_pin];
+	};
+	BCT_fgHc = [_hop get "result", _others apply { toUpper unitPos _x }, _u checkAIFeature "MOVE"];
+	publicVariableServer "BCT_fgHc";
+}] remoteExec ["spawn", _hc];
+[[{ !isNil "BCT_fgHc" }, 12, 0.1] call BCT_waitUntil, "HC1 answers"] call BCT_assertTrue;
+private _report = missionNamespace getVariable ["BCT_fgHc", ["none", [], true]];
+diag_log format ["[BCOMBAT_TEST] INFO test_hc_framework_guards: on HC1 dash='%1' stances=%2 MOVE=%3", _report select 0, _report select 1, _report select 2];
+[_report select 0, "", "L3 the dash starts on HC1"] call BCT_assertEqual;
+[_report select 2, "L3 and holds MOVE there"] call BCT_assertFalse;
+sleep 1;
+
+{ [(group _x) setGroupOwner 2, "transfer to the server"] call BCT_assertTrue; } forEach _all;
+[[{ _all findIf { !local _x } < 0 }, 40, 0.1] call BCT_waitUntil, "all back on the server"] call BCT_assertTrue;
+sleep 1.5;
+{
+	_x params ["_label", "_stance", "_u"];
+	[toUpper unitPos _u, "AUTO", format ["%1 stance after the trip", _label]] call BCT_assertEqual;
+	[_u getVariable ["bcombat_stance", ""], "", format ["%1 no stance claimed", _label]] call BCT_assertEqual;
+} forEach _lanes;
+private _features = ["MOVE", "TARGET", "AUTOTARGET", "PATH"];
+[_features apply { _runner checkAIFeature _x }, [true, true, true, true], "L3 features on the server"] call BCT_assertEqual;
+[getForcedSpeed _runner, -1, "L3 speed on the server"] call BCT_assertEqual;
+detach _runner;
+
+[(group _runner) setGroupOwner _hc, "L3 back to HC1"] call BCT_assertTrue;
+[[{ !local _runner }, 40, 0.1] call BCT_waitUntil, "L3 on HC1 again"] call BCT_assertTrue;
+BCT_fgHc = nil;
+[[_runner, _features], {
+	params ["_u", "_features"];
+	private _until = diag_tickTime + 10;
+	waitUntil { diag_tickTime > _until || { local _u && { _u getVariable ["bcombat_init_done", false] } } };
+	sleep 1;
+	BCT_fgHc = [_features apply { _u checkAIFeature _x }, getForcedSpeed _u, isNil { _u getVariable "bcombat_hop_ai_state" }];
+	publicVariableServer "BCT_fgHc";
+}] remoteExec ["spawn", _hc];
+[[{ !isNil "BCT_fgHc" }, 14, 0.1] call BCT_waitUntil, "L3 HC1 answers"] call BCT_assertTrue;
+[missionNamespace getVariable ["BCT_fgHc", []], [[true, true, true, true], -1, true], "L3 features, speed and record on HC1 after the return"] call BCT_assertEqual;
+BCT_fgHc = nil;
+
+(group _runner) setGroupOwner 2;
+[{ local _runner }, 40, 0.1] call BCT_waitUntil;
+_saved call _apply;
+[_saved, _apply] remoteExec ["call", _hc];
+[_cleanup] call BCT_cleanup;
