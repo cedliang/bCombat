@@ -60,7 +60,7 @@ Written on 24 December before any fight was run with the change. Each comparison
 | `bench_attack`: rounds fired per attacker, share of time under an `ATTACK`, ground gained | 10% fewer rounds, 0.03 less share or 5 m less ground, beyond the control | **share at the limit**: −0.03, control +0.02. Rounds and ground not |
 | `bench_attack`: share of time idle, or with no command | 0.02 more, beyond the control | not over the three scenes (+0.01). `attack_red` alone +0.04, control −0.04 |
 | 24 against 24: sustained standing, ground gained, attackers alive | 0.05 more, 20 m less or 0.1 less, beyond the control | not crossed |
-| Either suite | a failure that the base does not show at the same moment | RESULT_SUITE |
+| Either suite | a failure that the base does not show at the same moment | one failure in two suites, `test_peek_arrival`. No suite of the base ran at that moment. The base fails the same check by turns ([below](#suites)) |
 
 ## Results and handoff
 
@@ -70,12 +70,14 @@ All on Arma 3 2.22.154089, Linux dedicated, 24 December 2026, about 30 fps, no s
 
 | Check | Old hand-back | With the change |
 | --- | --- | --- |
-| `test_handback_order`, six cases with an order | fails in every case | 14 missions in a row passed |
-| The test's overwatch pause alone, 160 soldiers in eight missions | not run | 160 walked to the ordered place |
+| `test_handback_order`, the six cases with an order | every order lost, one mission | 120 of 120 soldiers walked to the ordered place, ten missions |
+| The same test: no order, a player's squad, a waypoint that ties him | the ordinary hand-back | the same, ten missions |
 | `bench_attack_codex` with the order at 19 s, inside the hold (`ab1-f929cee28a15`, 32 trials a side) | 14 orders lost, ground towards the order 7 m | 0 lost, 31 m |
 | The same as repaired, order at 28 s (`ab1-a89a740aca07`, 32 trials a side) | 0 lost, 19 m | 0 lost, 26 m |
 
 "Lost" is under 5 m of ground. The gain in the last row is time: after an interruption the order shows as soon as it is given. Without one it waits for the target's death.
+
+An earlier state of the test failed twice, both times by its own doing. It laid its pause over a real one, which left the soldier at speed 0. And once a `doMove` ended the `ATTACK` at once, so nothing lay under it. Both are repaired, and each repaired case then ran alone in eight missions without a failure (160 and 156 soldiers).
 
 Deliberate breaks, one mission each. Without the guards the player's squad case fails, with the soldier's own `doMove` taken for an order the `own` case fails, and on the old code the first case fails.
 
@@ -118,7 +120,16 @@ It gave its order at 22 s, between the hold's cap at 20 s and the maintenance ro
 
 ### Suites
 
-SUITES
+On the merge with master of 24 December, 2.22.154089, with a Headless Client. `hemtt check`, the build and the self-test passed.
+
+| Run | Result |
+| --- | --- |
+| `--hc -j 4` | 95 of 96. `test_peek_arrival` failed at "step7 fire handoff". No script errors, `test_hc_locality` passed |
+| `--hc -j 4 --fixed-shards` | 96 of 96, no script errors, `test_hc_locality` passed |
+| Thirteen tests of cover holds, attacks, fire pauses and ownership, this build and `a5bbf36` side by side | both passed, one mission each |
+| `test_peek_arrival` alone with a Headless Client, the same two builds side by side | both 6 of 6 |
+
+`test_peek_arrival` fails by turns on the headless-client shard without this change: [2 of 3 full runs on v1.29](../research/suite_reliability.md#full-runs-of-23-december), on the same check. Its soldiers have `enableAttack` off, so no hand-back in it meets an `ATTACK`. Run alone it does not fail on either build, so the last row does not explain the failure.
 
 ### Open
 
