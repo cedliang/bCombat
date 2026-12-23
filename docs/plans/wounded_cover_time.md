@@ -2,6 +2,10 @@
 
 24 December 2026 · Base `a5bbf36` · Work `claude/wounded_cover_time` · Found while studying cover moves under `ATTACK` (`claude/cover_under_attack`)
 
+## Outcome
+
+Built as rule B: a wounded soldier walks on past the 10 s while he gets nearer, for 25 s at most. **Switched off by default.** Both trials that were to decide on lives missed their mark, so by the criteria below the recommendation is off. All wounded panels together still point the same way, about 7 fewer dead in a hundred of the soldiers concerned, so the maintainer has reason to try it. The switch is `bcombat_cover_wounded_walk_on` in `addons/main/lib/task.sqf`. [Results](#results).
+
 ## Decision and scope
 
 A soldier runs for cover and gets 10 s to reach it. That fits a soldier who runs. One with wounded legs walks at about 1 m/s, so any cover farther than about 8 m is out of his reach: the limit stops him in the open, part way, while he is still getting nearer. A few seconds later he is often sent off again.
@@ -84,3 +88,51 @@ The fights must not be read as a whole: at this size a difference in survivors i
 Neither rule passed. In panel 1 the dead within 30 s were 1.3 points fewer under A [-6.7, +4.0] and 4.3 fewer under B [-9.7, +1.1]. Both intervals exclude 5 points more, so both count as harmless and unproven. But of the measures that decide nothing, one stood out: dead within 60 s under B, 61% of 477 against 69% of 1024 (p 0.003). That is where the rates in the logs had put the gain, after he has arrived. It was picked after the fact, among several, so it needs its own trial.
 
 **Confirmation.** 30 fps, wounded as in panel 1, fresh missions, 48 with B and 48 of the reference at the same moment. The only measure is the share dead within 60 s of the mark. B is recommended on if it is lower with Fisher p < 0.05 and panels 2 and 3 taken together do not show more dead within 60 s. Otherwise the recommendation is off. A is dropped: it gains less everywhere and leaves a stuck soldier waiting.
+
+## Results
+
+24 December 2026, Arma 3 2.22.154089, Linux dedicated, no Headless Client. Share dead after the moment the ordinary limit comes, first such move of each wounded soldier. Every arm ran at the same moment as its references.
+
+| Panel | Rule | Dead within 30 s | Reference | Dead within 60 s | Reference |
+| --- | --- | --- | --- | --- | --- |
+| 1. Wounded from the start, 30 fps, 48 missions an arm | A | 237 of 489 (48%) | 510 of 1024 (50%) | 324 (66%) | 707 (69%) |
+| | B | 217 of 477 (45%) | | 292 (61%) | |
+| 2. The fight as it is, 30 fps, 24 an arm | A | 43 of 95 (45%) | 76 of 180 (42%) | 58 (61%) | 111 (62%) |
+| | B | 37 of 76 (49%) | | 48 (63%) | |
+| 3. As 1, 60 fps, 24 an arm | A | 99 of 230 (43%) | 260 of 494 (53%) | 142 (62%) | 341 (69%) |
+| | B | 98 of 267 (37%) | | 163 (61%) | |
+| 4. Confirmation, as 1, 48 an arm | B | 221 of 517 (43%) | 234 of 506 (46%) | 329 (64%) | 347 (69%) |
+
+**Judged by the criteria.**
+
+- Panel 1, dead within 30 s: A 1.3 points fewer [-6.7, +4.0], p 0.66. B 4.3 fewer [-9.7, +1.1], p 0.12. Neither passes. Both are harmless and unproven.
+- Panel 4, dead within 60 s: B 4.9 points fewer [-10.7, +0.9], p 0.10. It does not pass. So the recommendation is off.
+- The two reference copies never differed at p < 0.05.
+
+**What still speaks for B.** This was added up afterwards and decides nothing. B had fewer dead than its reference in each wounded panel, at 30 s and at 60 s. Together that is 42.5% of 1261 against 49.6% of 2024 at 30 s, 7.1 points fewer [-10.6, -3.7 when whole missions are drawn], and 6.8 points fewer at 60 s [-9.9, -3.7]. Without panel 1, which suggested the 60 s, it is 6.0 fewer at 60 s [-10.3, -2.0].
+
+**What speaks against it.** Panel 2, the only one with the fight as it is, shows nothing: 6.5 points more dead at 30 s [-6.9, +19.8] and 1.5 more at 60 s, on 76 soldiers. It is too small to say either way.
+
+**What it buys and costs.** Panels 1 and 4:
+
+| | Reference | B |
+| --- | --- | --- |
+| Wounded cover moves that arrived | 24 to 25% | 43%, 40% |
+| Ran out of time, a mission | 13 to 15 | 4 |
+| Died on the way | 29 to 32% | 37%, 38% |
+| Reached the spot within 30 s of the old limit | 33%, 34% | 58%, 62% |
+| Seconds in an enemy's view, of those 30 | 13.1 to 14.9 | 12.5, 11.7 |
+| Of them standing still | 7.3 to 8.0 | 4.8, 4.2 |
+| Rounds fired in the 60 s, median | 2 to 3 | 1 |
+
+More die *on the way* because they are on the way for longer. A soldier stopped by the limit dies just as often, but not during a move. He also fires a little more.
+
+## Verification
+
+SUITE
+
+`test_wounded_cover_time` covers the rule: a wounded soldier walks on past 10 s and arrives, without the rule he is stopped part way, a soldier who is walled in is stopped at 10 s whether wounded or not, and the upper bound ends the walk.
+
+Not checked: a Headless Client, terrain other than VR, `bench_attack` and `bench_contact` with the rule, and moves toward spots in buildings, which keep their own limit.
+
+**In play, with the switch on** (`bcombat_cover_wounded_walk_on = true` in the debug console, on every machine that runs AI): a soldier with wounded legs limps the whole way to his cover instead of stopping in the open after ten seconds. If it has gone wrong, he limps on for a long time under fire without shooting back, or toward a spot that no longer protects him.
