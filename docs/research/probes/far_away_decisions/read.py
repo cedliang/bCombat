@@ -196,11 +196,11 @@ def cmd_verdict(args):
         diff = [on[k] - off[k] for k in blocks]
         d, se = mean_se(diff)
         halves = [st.mean(diff[i::2]) for i in (0, 1)]
-        twice = next(a for a in (args.on, args.off, "on") if a + "#2" in by)
-        copies = st.mean(by[twice + "#2"][k] - by[twice][k] for k in by[twice].keys() & by[twice + "#2"].keys())
+        twice = next((a for a in (args.on, args.off, "on") if a + "#2" in by), None)
+        copies = st.mean(by[twice + "#2"][k] - by[twice][k] for k in by[twice].keys() & by[twice + "#2"].keys()) if twice else float("nan")
         level = st.mean(off[k] for k in blocks)
         worst = (d - 2 * se) / abs(level)
-        sure = halves[0] * halves[1] > 0 and abs(d) > abs(copies)
+        sure = halves[0] * halves[1] > 0 and not abs(d) <= abs(copies)
         reading = "LOSS" if d <= -3 * se and sure else "gain" if d >= 3 * se and sure else "no loss of a fifth" if worst > -0.2 else "open"
         print(f"{scene + ' ' + {0: 'bare', 2: 'walls'}.get((lanes or [9])[0], '') + ' ' + name:32}{level:8.1f}{st.mean(on[k] for k in blocks):8.1f}{d:+8.2f}{se:6.2f}"
               f"{d / se:+6.1f}{halves[0]:+8.1f}{halves[1]:+7.1f}{copies:+9.2f}{worst:+8.0%}{len(blocks):4}   {reading}")
