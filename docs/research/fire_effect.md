@@ -42,10 +42,9 @@
   - **`doSuppressiveFire` at a remembered position works.** It fired 14–20 rounds in 15 s at an enemy hidden behind a wall, in both arms. The rifleman aimed within 2 m of the remembered point, or at a bare point 25 m away when ordered there.
   - **`doWatch` or `doTarget` followed by `suppressFor` fired 0–1 rounds** (n = 4 per arm). These are the commands bCombat's own burst issues for an enemy it cannot see (`bcombat_fnc_suppress`): `doWatch` on the perceived position, then `suppressFor`. So **bCombat's suppressive burst very likely fires nothing once its target is out of sight**. The probe issued the commands directly, not through bCombat's function.
   - The `Suppress` command ends by itself 10–15.5 s after it starts. In bCombat it then became `ATTACK` in 10 of 13 lanes, native 5 of 14. In `ATTACK` the soldier mostly kept firing (where his rounds went was not measured), and `doFollow` did not move him.
-  - **Only `doWatch objNull` ended it early.** It stopped his fire at once (3 of 3 lanes, bCombat arm). Where he had not yet gone to `ATTACK`, `doFollow` then brought him back (2 of 2).
-    - `suppressFor 0`, `doStop`, `doFollow` and `doMove` 5 s into the command changed nothing (10 lanes).
-    - Once he is in the `ATTACK` that follows, `doFollow` never brings him back (23 of 23).
-    - The native arm of this follow-up still has to be repeated.
+  - **Only `doWatch objNull` ended it early, in both arms.** It stopped his fire at once (5 of 5 lanes). Given 5 s into the command, it also kept him out of the `ATTACK` that otherwise often follows, and `doFollow` brought him back (4 of 4).
+    - `suppressFor 0`, `doStop`, `doFollow`, `doMove` and `doTarget objNull` 5 s into the command changed nothing (22 lanes).
+    - Once he is in that `ATTACK`, `doFollow` never brings him back (35 of 35 lanes). Natively the `ATTACK` is the group's attack and `enableAttack false` prevents it. In bCombat it came even then (4 of 5).
 
 **Implication.** The decisive variable is close passes per second per enemy. The giving end is where a change belongs. Fire at the remembered position with `doSuppressiveFire` instead of `doWatch` plus `suppressFor`, and concentrate fire on one enemy rather than spreading it. Tuning the level would not help.
 
@@ -453,26 +452,37 @@ Case A1. The rifleman's rounds were counted in each window. "Aim" is how far fro
 - **The leader's `ATTACK`.** In 7 of 28 lanes in each arm the engine's team leader sent the rifleman to `ATTACK` before 13 s (8.5–12 s), so the command never took; in one more lane that had no command it came at 16 s. He moved 15–96 m.
 - **The end methods are inconclusive in A1.** `suppressFor 0`, `doWatch objNull`, `doTarget objNull`, `doStop`, `doFollow` and `doMove` were applied at 28 s, after most `Suppress` commands had already ended.
 
-**Ending it early and handing back** (case F2, bCombat arm). `doSuppressiveFire` was aimed at the remembered position at 13 s. The end method came at 18 s, 5 s into the command, and `doFollow` at 30 s. In the `/noattack` lanes the group had `enableAttack false`. The F2 native run is invalid: nobody moved or fired before the command in any lane, and the leader never walked. Its repeat is pending (*see the [resume](#resume)*).
+**Ending it early and handing back** (case F2; the native arm is its repeat F2b).
+- **The sequence.** `doSuppressiveFire` was aimed at the remembered position at 13 s. The end method came at 18 s, 5 s into the command, and `doFollow` at 30 s.
+- **`/noattack` lanes.** In these the group had `enableAttack false`.
+- **The first native run is invalid.** In all 24 lanes nobody moved, the rifleman did not fire before the command, and the leader never walked. Its repeat, F2b, behaved like A1.
+- **Valid lanes.** A lane counts when the command took, that is when the leader had not sent the rifleman to `ATTACK` before 13 s.
 
-| End method at 18 s | Valid / lanes | Rounds 18–30 s | `currentCommand` | After `doFollow` at 30 s |
-| --- | --- | --- | --- | --- |
-| none (`keep`) | 2 / 3 | 14–15 | `Suppress`, then `ATTACK` at 25.5–27.5 s | stays `ATTACK`, 21–22 rounds in 30–45 s |
-| `suppressFor 0` | 3 / 3 | 15 | the same, `ATTACK` at 26–28 s | stays `ATTACK`, 22–23 rounds |
-| `doStop` | 2 / 3 | 14 | the same, `ATTACK` at 26–28 s | stays `ATTACK`, 21–22 rounds |
-| `doFollow` | 3 / 3 | 13–14 | the same, `ATTACK` at 25–27.5 s | stays `ATTACK`, 21–23 rounds |
-| `doMove` 10 m east | 2 / 3 | 14–15 | `ATTACK` at 25 s (1); no command at 28.5 s (1) | `ATTACK`: 22 rounds; no command: `MOVE`, 0 rounds, follows |
-| **`doWatch objNull`** | 2 / 2 | **0** | `Suppress` until 28.5 s, then no command | **`MOVE`, 0 rounds, follows** (10.6–19.7 m) |
-| `doTarget objNull` | 0 / 1 | | | |
+| End method at 18 s | Arm | Valid / lanes | Rounds 18–30 s | Then | After `doFollow` at 30 s |
+| --- | --- | --- | --- | --- | --- |
+| none (`keep`) | bCombat | 2 / 3 | 14–15 | `ATTACK` at 25.5–27.5 s (2) | stays in `ATTACK`, 21–22 rounds in 30–45 s |
+| | native | 2 / 3 | 14 | no command at 28.6 s (2) | `MOVE`, 0 rounds, follows |
+| `suppressFor 0` | bCombat | 3 / 3 | 15 | `ATTACK` at 26–28 s (3) | stays in `ATTACK`, 22–23 rounds |
+| | native | 3 / 3 | 11–14 | `ATTACK` at 24–26.6 s (2), no command (1) | `ATTACK`: 22–23 rounds; no command: follows |
+| `doStop` | bCombat | 2 / 3 | 14 | `ATTACK` at 26–28 s (2) | stays in `ATTACK`, 21–22 rounds |
+| | native | 3 / 3 | 12–14 | no command (3) | follows |
+| `doFollow` | bCombat | 3 / 3 | 13–14 | `ATTACK` at 25–27.5 s (3) | stays in `ATTACK`, 21–23 rounds |
+| | native | 3 / 3 | 12–14 | `ATTACK` (1), no command (2) | `ATTACK`: 22 rounds; no command: follows |
+| `doMove` 10 m east | bCombat | 2 / 3 | 14–15 | `ATTACK` (1), no command (1) | `ATTACK`: 22 rounds; no command: follows |
+| | native | 2 / 3 | 13–14 | `ATTACK` (1), no command (1) | `ATTACK`: 21 rounds; no command: follows |
+| `doTarget objNull` | bCombat | 0 / 1 | | | |
+| | native | 1 / 1 | 15 | `ATTACK` at 26.6 s | stays in `ATTACK`, 22 rounds |
+| **`doWatch objNull`** | bCombat | 2 / 2 | **0** | `Suppress` until 28.5 s, then no command | **`MOVE`, 0 rounds, follows** (10.6–19.7 m) |
+| | native | 2 / 2 | **0** | the same | **follows** (15.3–18.9 m) |
 
-A lane is valid when the command took, that is when the leader had not sent the rifleman to `ATTACK` before 13 s.
-
-- **`doWatch objNull` is the only method tried that stops `doSuppressiveFire`.** He stopped firing at once, in 2 of 2 lanes here and in the one A1 lane where it came after `ATTACK`. Nothing else ended the firing, the 15 s command or the `ATTACK` that followed it.
-  - `currentCommand` still read `Suppress` until its natural end, so it is not a reliable sign that he is firing.
-- **The `ATTACK` after `Suppress` is not the group's attack.** It followed in 4 of 5 `/noattack` lanes as well.
-  - `enableAttack false` did prevent the leader's early `ATTACK`: it occurred in 0 of 7 `/noattack` lanes, against 4 of 17 others.
-  - Who issues the later `ATTACK` (the engine's `Suppress` task or bCombat's own engagement) is *verify*.
-- **A soldier in that `ATTACK` cannot be handed back with `doFollow`.** That held in 13 of 13 lanes here and 10 of 10 in A1. Even after `doWatch objNull` had stopped his firing, he stayed in `ATTACK` (A1, n = 1).
+- **`doWatch objNull` is the only method tried that stops `doSuppressiveFire`, in both arms.** He stopped firing at once: 4 of 4 lanes here, and the one A1 lane where it came after `ATTACK`. In all 4 F2 lanes he then took no `ATTACK` and followed his leader.
+  - The other five methods left the firing (11–15 rounds in the next 12 s) and the 15 s command running (22 lanes).
+  - `currentCommand` still reads `Suppress` until its natural end, so it is not a reliable sign that he is firing.
+- **The `ATTACK` after `Suppress`.** In plain Arma it is the group's attack.
+  - With attack enabled it came in 7 of 13 lanes (A1: 5 of 14). With `enableAttack false` it came in 0 of 5.
+  - In bCombat it came in 9 of 9 attack-enabled lanes without `doWatch objNull` (A1: 10 of 13), and in 4 of 5 `/noattack` lanes. So with bCombat something besides the group's attack issues it. That is most likely bCombat's own engagement, but this is *verify*.
+  - `enableAttack false` did prevent the leader's early `ATTACK` in both arms: 0 of 14 `/noattack` lanes, against 6 of 34 others.
+- **A soldier in that `ATTACK` cannot be handed back with `doFollow`.** That held in 20 of 20 lanes here and 15 of 15 in A1. He keeps firing, 21–23 rounds in 15 s. Even after `doWatch objNull` had stopped his firing, he stayed in `ATTACK` (A1, n = 1).
 
 ### Why the level stays at 5–10 under a squad's fire
 
@@ -511,8 +521,8 @@ The answer to "why is the response flat?" is therefore partly the giving end. Th
   Both are individual decisions and need no squad planner. Both need a plan for command ownership:
   - `doSuppressiveFire`'s `Suppress` lasts 15 s by itself.
   - In bCombat it usually turns into an `ATTACK` that ignores `doFollow`, even with `enableAttack false`.
-  - `doWatch objNull` stops the firing at once. If it comes before the `ATTACK`, the soldier then follows `doFollow`. No other end method tried did either. An owner would have to end the burst with `doWatch objNull` well before the 15 s run out (bCombat arm only, n = 2–3).
-  - Who issues the later `ATTACK`, and whether it can be released, is *verify*.
+  - `doWatch objNull` stops the firing at once. Given before the `ATTACK`, it leaves the soldier free to follow `doFollow` (both arms, n = 2 each). No other end method tried did either. An owner would end the burst with `doWatch objNull` well before the 15 s run out.
+  - Who issues bCombat's later `ATTACK`, and whether it can be released, is *verify*.
 
   Perceived knowledge only: aim at `targetKnowledge` select 6 or the bCombat memory point, never at the enemy object's true position. *Verify* that select 6 is not true position once knowledge really decays; here it tracked him behind the wall.
 - **The receiving end: no level tuning.** Raising `bcombat_penalty_bullet` three-fold doubles the level and only modestly deepens the cut. It also slows the recovery of a level that does not govern his fire anyway.
@@ -538,21 +548,20 @@ The answer to "why is the response flat?" is therefore partly the giving end. Th
   - The leader confound: about 1 lane in 4 got the leader's `ATTACK` before the command.
   - The `Gone` hide did not hide him from the engine.
   - n = 2 per arm and command in A1, and 2–3 per end method in F2.
-  - F2's ending and hand-back results are bCombat only, because its native run froze.
+  - F2's first native run froze and was replaced by its repeat F2b.
 
 ## Resume
 
 **Last verified (15:40, 23 December):**
 - cases pilot, A1, B1 and K60
 - F2's bCombat arm
+- F2b, the repeat of F2's native arm (`cases/F2-native.txt`). The first native run froze, cause unknown: in all 24 lanes nobody moved and the rifleman did not fire before the command. That server shared the machine with other runs.
 
 Raw logs are in `tmp/fe/` (ignored) and the reader output in `tmp/fe/tables-*.md`. There are no temporary changes outside the branch.
 
-**Pending.** Both runs go in one `arma_run.sh small` slot, queued at 14:52 (`tmp/fe/f1.sh`):
-- **F2b.** F2's native arm again (`cases/F2-native.txt`, logged as `F2b-native`). The first native run froze: in all 24 lanes nobody moved and the rifleman did not fire before the command. The cause is unknown; that server shared the machine with other runs.
-- **F1** (`cases/F1-*.txt`). The curve and the 175 m cells again, 4 lanes per cell, both arms, with the hits count fixed. It gives his hits on target before and under fire (accuracy), a replication, and the per-wave minimum frame rate.
+**Pending: F1** (`cases/F1-*.txt`, running from 15:39). The curve and the 175 m cells again, 4 lanes per cell, both arms, with the hits count fixed. It gives his hits on target before and under fire (accuracy), a replication, and the per-wave minimum frame rate.
 
 **Next action:**
-1. Run `read.py place` on `F2b-native.rpt` and `read.py curve` on the F1 logs.
-2. Add plain Arma's end-method result and his hits on target to this report.
+1. Run `read.py curve` on the F1 logs.
+2. Add his hits on target to this report.
 3. Compare F1's `fpsmin` and `ratiomin` with the main run's 30 fps snapshots, and repeat any starved case.
