@@ -8,8 +8,8 @@ The probes here answer questions the ordinary suite cannot. None is registered i
 
 | File | Question |
 | --- | --- |
-| [test_zz_late_order.sqf](test_zz_late_order.sqf) | After a group comes back from the headless client, does the soldier walk the order he is then given, with bCombat on (the expiry fixture's own steps) and off (the same lane without bCombat's calls)? Six lanes per round. Rounds (`BCT_lateRounds`): bCombat on or off, extra seconds on the headless client, `"hc"` (the round trip), `"local"` (no transfer, a `doFollow` to the leader instead) or `"stay"` (no transfer, the order at the cap), and whether the enemy stays after the cap. Needs `--hc`. |
-| [test_zz_attack_stop.sqf](test_zz_attack_stop.sqf) | Does a `doStop` end a soldier's `moveTo` while the engine has him in its own `ATTACK`, and does a `doFollow` in the same frame (bCombat's cover cleanup and hand-back) undo it? `test_attack_cover` K2's fight, one way of interrupting per lane, rotated over `BCT_attackStopRounds` rounds. bCombat is off except in the `bcombat` lane. No headless client needed. |
+| [test_zz_late_order.sqf](test_zz_late_order.sqf) | After a group comes back from the headless client, does the soldier walk the order he is then given, with bCombat on (the expiry fixture's own steps) and off (the same lane without bCombat's calls)? Six lanes per round. Rounds (`BCT_lateRounds`): bCombat on or off, extra seconds on the headless client, `"hc"` (the round trip), `"local"` (no transfer, a `doFollow` to the leader instead) or `"stay"` (no transfer, the order at the cap), whether the enemy stays after the cap, and whether bCombat's `reveal` of a fresh sighting is allowed. Logs the soldier's knowledge of the enemy at the send and on the headless client. Needs `--hc`. |
+| [test_zz_attack_stop.sqf](test_zz_attack_stop.sqf) | Does a `doStop` end a soldier's `moveTo` while the engine has him in its own `ATTACK`, and does a `doFollow` in the same frame (bCombat's cover cleanup and hand-back) undo it? `test_attack_cover` K2's fight, one way of interrupting per lane (`BCT_attackStopWays`, listed in the file's header), rotated over `BCT_attackStopRounds` rounds. Some ways first give the `moveTo` a second time, as the cover move does. bCombat is off except in the `bcombat` lanes. In the other lanes the subordinates' danger FSM is off too. No headless client needed. |
 | [read.py](read.py) | Reads both from saved RPT logs. Standard library only. |
 
 The trace both use is committed with the suite: [`tests/handback_trace.sqf`](../../../../tools/test_harness/bcombat_test.VR/tests/handback_trace.sqf). It logs, on each machine, every change of the soldier's locality, command, planned destination, animation, forced speed, stance, behaviour, bCombat task, fire pause, movement hold, danger-FSM state, assigned target, `PATH`/`MOVE` locks and rounds in his weapon, plus his distances every half second. `test_hc_locality` prints it in its "new destination and real progress" message and as `[expiry transfer] ...` lines.
@@ -36,7 +36,8 @@ git checkout $T/initServer.sqf && rm $T/tests/test_zz_late_order.sqf $T/tests/te
 ```sh
 R="python3 -I docs/research/probes/late_orders/read.py"
 $R tmp/lo/hl.rpt               # one line per lane, then the fixture check's failures per case
-$R tmp/lo/hl.rpt --why         # per lane: when he was back, stops on each machine, when the order was planned, shots
+$R tmp/lo/hl.rpt --why         # per lane: when he and his group were back, an early enemy detection on the headless client,
+                               # stops on each machine, when the order was planned, shots, frame rates
 $R tmp/lo/hl.rpt --trace 0_4   # one lane's trace on both machines
 $R tmp/lo/hl.rpt --fixture     # test_hc_locality's own hand-back
 $R tmp/lo/as.rpt --attack      # per way: how often the moveTo ran on to the spot

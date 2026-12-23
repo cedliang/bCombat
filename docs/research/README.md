@@ -46,6 +46,7 @@ The initial v1.25 series is complete. Each report opens with its findings and li
 | [Moving faster in COMBAT in towns](combat_strides.md) | Can squads in COMBAT reach v1.25's pace in dense towns and still follow a moved waypoint? | v1.25 `527e4d9`, combined `f65a95a` and long strides `99febf8` · [replay](probes/town_fluidity/README.md) | Complete · [built for playtest](../plans/long_strides.md) |
 | [Movement execution under fire](movement_execution.md) | Can a soldier be carried to cover while the engine holds his walk, without losing mission orders? | `9c64f6f` · [replay](probes/movement_execution/README.md) | Complete · [merged](../plans/steady_travel.md#integration-on-master) |
 | [Full-suite reliability](suite_reliability.md) | Why does the full suite fail by turns on one machine, and how should a full run be judged? | Master `c95a855` (1.28) and branch `claude/suite_reliability` · [replay](probes/suite_reliability/README.md) | Complete · [judging a full run](suite_reliability.md#judging-a-full-run) |
+| [Late orders after a hand-back](late_orders.md) | Is `test_hc_locality`'s late walk after the round trip to the headless client bCombat's or the engine's, and does a cover `moveTo` under `ATTACK` survive its `doStop`? | Branch `claude/late_orders` from `c1302e7`, addon unchanged · [replay](probes/late_orders/README.md) | Complete: the engine's |
 
 These studies use different gameplay baselines. Keep the original engine replays pinned. Record the report and probe revision separately from the build being observed.
 
