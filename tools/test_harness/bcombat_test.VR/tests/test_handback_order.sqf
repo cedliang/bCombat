@@ -156,7 +156,7 @@ BCT_handbackSoldier = {
 			sleep 0.5;
 			deleteVehicle _grenade;
 		};
-		case "pause": { 
+		case "pause": {
 			isNil {
 				_last = currentCommand _u;
 				_row set ["paused", _u getVariable ["bcombat_stop_overwatch", false]];
