@@ -1,6 +1,6 @@
 # Multi-squad teamfight benchmark, analysis and replay
 
-**Status:** Re-applied on master `c95a855` and reviewed; awaiting the coordinator's merge decision ([review](#integration-on-current-master-and-merge-review)) · **Branch:** `claude/teamfight_harness` (the original `codex/teamfight_benchmarks` is kept as `refs/review/teamfight_benchmarks`, `bcfa7f0`) · **Pinned gameplay of the original campaigns:** `0aa4540434698e4d766aba5fb6b22267ba87d035` · **Scope:** Tooling, missions, analysis, replay, tests and documentation only (zero changes to `addons/`, defaults, `docs/decision_roadmap.md`, `docs/workpad/` or other branches).
+**Status:** Reviewed, trial-merged into master `39c1998` without conflict and recommended for merge; awaiting the coordinator and the maintainer ([review](#integration-on-current-master-and-merge-review)) · **Branch:** `claude/teamfight_harness` (the original `codex/teamfight_benchmarks` is kept as `refs/review/teamfight_benchmarks`, `bcfa7f0`) · **Pinned gameplay of the original campaigns:** `0aa4540434698e4d766aba5fb6b22267ba87d035` · **Scope:** Tooling, missions, analysis, replay, tests and documentation only (zero changes to `addons/`, defaults, `docs/decision_roadmap.md`, `docs/workpad/` or other branches).
 
 ## Goal and decision question
 
@@ -182,7 +182,40 @@ On the original host and branch, before the re-application. For the current bran
 
 23 December 2026 · Branch `claude/teamfight_harness` from `c1302e7` (the tip of `claude/suite_reliability`: master `c95a855` plus last night's test and harness fixes, nothing changed under `addons/`) · Reviewer: contributor session, for the coordinator.
 
-**Verdict: ready to merge after the small fixes on this branch.** One decision belongs before the merge, whether the observer may keep wrapping cover evaluation; the larger items below can follow it. It changes nothing under `addons/` and nothing an ordinary run does, and it measured current master on this host without a fixture failure, a timeout or a script error (see [the baseline](../research/larger_fights_baseline.md)). The harness adds about 6,350 lines (6,800 with this branch's fixes and readers) that only the teamfight benchmarks use. The cost of merging is maintenance of positional log records that four readers depend on.
+**Verdict: ready to merge.** The decision that was open, whether the observer may wrap cover evaluation, is settled: the timer is opt-in. The larger items below can follow the merge. It changes nothing under `addons/` and nothing an ordinary run does, and it measured current master on this host without a fixture failure, a timeout or a script error (see [the baseline](../research/larger_fights_baseline.md)). The harness adds about 6,350 lines (6,800 with this branch's fixes and readers) that only the teamfight benchmarks use. The cost of merging is maintenance of positional log records that four readers depend on.
+
+### Summary for the maintainer
+
+*Updated 23 December, evening, after the host's memory upgrade.*
+
+**What you get.** A benchmark that runs whole 24 against 24 fights on two builds, twenty fresh servers a time, and reports who moved, stood, took cover, fired and died. It has an offline replay page and four scenes you can open in the editor. It is the measure behind the current findings on the stalled advance.
+
+**What it touches.** Nothing under `addons/`. No test changes. An ordinary suite or benchmark run does what it did: the same plan, mod, PBO and server configuration digests with and without the merge. The mission folder gains five benchmark files and `initServer.sqf` lists them, so the mission digest changes, as with any new benchmark.
+
+**What changed since the first review**
+
+- The one write into the mod is opt-in. The observer used to wrap the cover search in a timer in every fight. Now only one calibration scenario does.
+- The observer logs each squad's real leader and every man's plan, and numbers its version. The paired analyzer refuses to mix versions or server configurations.
+- On one build the new observer and the old one gave the same fight: twelve missions each at 60 fps, equal frame times, sustained stops 0.41 on both.
+- The scenes also run on a build with bCombat switched off.
+
+**What covers it.** `tools/test_teamfight_tools.py` (9 tests, one skipped here because node is missing), the harness self-test, `tools/test_analyze_benchmarks.py`, and over 200 finished fights on this host.
+
+**What it costs.** About 5,400 lines under `tools/`, 1,000 in the editor scenes and 2,300 of records and readers under `docs/`. The log records are read by position in several readers, so a new field goes at the end.
+
+**Open, none of it blocking.** Nobody has opened the editor scenes in this review. The Altis scene was not run on this host. The replay's controls are tested only where node or a headless browser is available.
+
+### Trial merges
+
+| Check | Result |
+| --- | --- |
+| Merge into master `39c1998` | No conflict, nothing under `addons/`. `hemtt check`, `hemtt build --no-bin`, self-test and both tool test files pass |
+| Full suite on that merge, `python3 tools/run_tests.py run --hc -j 4` | 89 of 91 pass, zero script errors, `test_hc_locality` passed. The verdict is FAIL: `test_initiative` (its unlocked soldier suppressed where the test wants him to fire) and `test_c3_hop_guards` G9 (a 2.17 m step in one frame) |
+| Those two tests alone, sixteen fresh servers on each side by turns | `test_initiative` passes 14 of 16 on `39c1998` and 12 of 16 on the merge, always the same check: the soldier rose to a crouch and suppressed instead of firing. `test_c3_hop_guards` passes 16 of 16 on both. The two checkouts have the same mod and the same test files, so I read `test_initiative` as an unreliable test on this host, and the difference between the counts as chance. G9's step was not seen again and stays unexplained |
+| Ordinary benchmark, `ab --base c95a855 --head c95a855 -k bench_cover_launch --repeat 1 -j 2`, from `39c1998` (`ab1-dec22007519e`) and from the merge (`ab1-6a736b1adeff`) | `plan.json` byte for byte the same. Same mod (`7bdf37877ec9…`), PBO (`a918cb01fe14…`) and server configuration (`0d64c55dd1b3…`). Mission differs only by the added files and their registration |
+| Merge with `claude/harness_speed` `d69ec48` on top of that | No conflict. Both orders give the same tree (`73f00dc6fb5e…`). Self-test, both tool test files and `hemtt check` pass |
+
+**Order: this branch first, then `claude/harness_speed`.** That branch was started from this one at `9dcc7c4`, so merging it first would bring in most of the teamfight harness with it.
 
 ### What was brought over
 
@@ -199,7 +232,7 @@ Host dev2: 32 logical CPUs, 31 GB, Arma 3 server 2.22.154089, CBA 3.20.0.261124,
 | --- | --- |
 | `python3 tools/run_tests.py self-test` | PASS |
 | `python3 tools/test_analyze_benchmarks.py` | 55/55 OK |
-| `python3 tools/test_teamfight_tools.py -v` | 7 run, 6 OK, 1 skipped: the replay controller test needs node, which this host lacks. It was a failure before `6ea9ad0`. The Python replay generation and raw validation run. The same controller assertions pass in headless Chromium ([`controller_in_chromium.py`](../research/probes/larger_fights_baseline/controller_in_chromium.py) prints `NODE_CONTROLLER_OK`; with one expected value changed it prints the failed assertion). |
+| `python3 tools/test_teamfight_tools.py -v` | At the first review 7 run, 6 OK, 1 skipped (now 9, 8 and 1): the replay controller test needs node, which this host lacks. It was a failure before `6ea9ad0`. The Python replay generation and raw validation run. The same controller assertions pass in headless Chromium ([`controller_in_chromium.py`](../research/probes/larger_fights_baseline/controller_in_chromium.py) prints `NODE_CONTROLLER_OK`; with one expected value changed it prints the failed assertion). |
 | Standard tests, `python3 tools/run_tests.py --hc -j 2 -k hc_locality,settings_init,mp_hearing,steady_travel,long_strides,smoke_init` | 8/8 PASS, zero script errors, `test_hc_locality` passed |
 | Standard benchmark, `python3 tools/run_tests.py ab --base c1302e7 --head . -k bench_steady_travel -j 4`, from this branch (`ab1-828d41c0dab7`) and from a checkout of `c1302e7` (`ab1-efe7a4f473e2`) | Identical `plan.json`, identical PBO digest on all four builds (`a918cb01fe14…`), same server config digest, 36 rows each, both healthy. The branch run adds `schedule.json`. The mission digest differs because the mission folder now holds the teamfight files, so `analyze_benchmarks.py --noise` refuses to mix the two, as it should. |
 | Teamfight panels, `bench_teamfight` broken ground `_w` and `_e`, `--fresh-missions --randomize-order`, `-j 4` | Four runs, 72 missions, 36 pairs: v1.25 against master `ab1-f6a503c2a9af`, master against master `ab1-56e41edb9bf2`, master against `claude/combat_handback` `ab1-cde2b6ef98fa`, `5f6d839` against master `ab1-c5369f37c142`. Every mission finished with no timeout, fixture failure or script error, `simWall` 1.00, 30.1 fps. Same-build spread in sustained stops ±0.02 over ten pairs. Results in the [baseline report](../research/larger_fights_baseline.md). |
@@ -269,7 +302,6 @@ Every participation and blindness measure inherits the hybrid: `protObs`, `covUs
 
 ### Before or after a merge
 
-- **Should, before merge:** decide whether the cover-evaluation wrapper is worth being the observer's only write into the mod. It feeds `srchTot`, `srchMaxF` and the search timings. Making it opt-in would leave the default observer purely read-only.
-- **Should, soon after:** a layout version in `BTF_META`, checked by the readers; the leader's uid in the squad line; a documented record layout in this file or next to the observer.
+- **Done:** the cover-search timer is opt-in; `BTF_META` carries a version; the real leader is logged; the record layouts are written down in the [probe folder](../research/probes/larger_fights_baseline/README.md#record-layouts-the-recount-relies-on).
 - **Could:** generate the Altis mission from the VR one; drop the playable missions or give them one manual check; trim the replay if nobody uses it after this round.
 - **Not needed for merge:** the original record's campaigns ran on another host. The baseline on dev2 repeats the priority comparison with v1.25 and a same-build control on current master.

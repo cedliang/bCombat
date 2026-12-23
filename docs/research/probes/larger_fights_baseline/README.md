@@ -9,6 +9,9 @@ The scene, observer and paired tables are the teamfight harness on `claude/teamf
 | File | Question |
 | --- | --- |
 | [recount.py](recount.py) | Where in the fight, and in whom, does attacker stillness differ? Pools by defenders alive and by time, splits leaders from followers, lists leader stall episodes, counts per mission pair, and reads the squad line for Arma's alarm and the hand-back record. Reads worker logs, writes nothing but an optional JSON. |
+| [who_stands.py](who_stands.py) | Who stands still, leader or follower, and in what state: cover hold, fire pause, free on MOVE, other? Splits the gap between two builds so the parts add up, per mission pair, after 20 s and after 90 s. Checks every mission's frame rate first. Uses the real leader. `python3 -I who_stands.py RUN_DIR` |
+| [followers_by_leader.py](followers_by_leader.py) | When a follower stands free on a move order late in the fight, what is his leader doing, how far away is his planned destination, and what kind of plan does he hold? Separates a knock-on from the leader from the rest. `python3 -I followers_by_leader.py RUN_DIR [--since 90] [--until S]` |
+| [holds.py](holds.py) | How long is a soldier held in cover, what lets him go, does the hold outlast the threat, what does he do next, and how much of it lies beyond the old leash and the short cap? `python3 -I holds.py RUN_DIR [--role follower\|leader\|all]` |
 | [leader_profile.py](leader_profile.py) | What does a leader standing on MOVE without a task late in the fight look like, against one walking? Stance, suppression, knowledge, sight, screening, followers and position in the squad. `python3 -I leader_profile.py LABEL RUN_DIR:head RUN_DIR:base ...` |
 | [bounds.py](bounds.py) | How often does the advance-under-contact prototype (`claude/advance_under_contact`) bound, who, when, how far, where it lands and what follows? Counts cover tasks with the trigger `advance` from the owner-log events the observer already writes, so both builds run the same mission. Also the leader's lead over the squad per mission pair. `python3 -I bounds.py RUN_DIR [--list late\|all\|none]`; `--trigger 'incoming fire'` checks the reader on ordinary cover moves. |
 | [episodes_alarm.py](episodes_alarm.py) | Arma's alarm, the leader's order and the hand-back record through each leader stall, from the squad line. `python3 -I episodes_alarm.py RUN_DIR base\|head` |
@@ -41,11 +44,14 @@ python3 tools/teamfight_replay.py $R --out /tmp/replay.html          # optional,
 
 ## Record layouts the recount relies on
 
-Positional, with no layout version. Check `tools/test_harness/bcombat_test.VR/bench/teamfight_observer.sqf` before reading a run made with another observer.
+Positional. The observer's version is the eighth element of `BTF_META`; logs without it are version 1. Every reader here takes both versions. Check `tools/test_harness/bcombat_test.VR/bench/teamfight_observer.sqf` before reading a run made with a later one.
 
 - `BTF_TICK [t, squad index, [tuple, ...]]`, one line per squad and second, one tuple per soldier: 0 uid, 1 x, 2 y, 3 dir, 4 speed, 5 stance, 6 observer state, 7 command, 8 task, 9 suppression, 10 damage, 11 alive, 12 screened points, 13 sight opportunity, 14 personal sight, 15 perceived point, 16 expected destination.
 - `BTF_SQBEH [t, [squad, ...]]`, from `b31b5ef`, one entry per squad in spawn order (A1, A2, A3, D1, D2, D3): 0 Arma's alarm (`combatBehaviour` of the group), 1 the leader's order (`combatBehaviour` of the leader, −1 if none), 2 living members ordered COMBAT, 3 living members, 4 whether the group holds the hand-back record `bcombat_combat_order` (0 or 1). Codes: CARELESS 0, SAFE 1, AWARE 2, COMBAT 3, STEALTH 4, other 5. A squad with no living member reads `[-1, -1, 0, 0, 0]`.
-- Attackers are uids 0 to 23 and advance toward +y in both orientations. The leader is not logged: readers take the lowest living uid of each squad.
+- `BTF_LEAD [second, time to 0.01 s, squad, leader, waypoint index, [[uid, his formLeader, his formationLeader, plan mode, assigned target, sight of that target, forced speed], ...]]`, version 2, one line per squad and frame, living soldiers only. The leader is the uid of `leader group`, −1 if none. Plan modes: 0 do not plan, 1 do not plan in formation, 2 leader planned (a destination of his own), 3 leader direct, 4 formation planned, 5 vehicle planned, 6 other. Sight is 0 to 100, −1 without a target. Forced speed −1 means free.
+- Attackers are uids 0 to 23 and advance toward +y in both orientations. In version 1 the leader is not logged. `recount.real_leaders` rebuilds him from the leader-pause events; `recount.py`, `leader_profile.py` and `bounds.py` still take the lowest living uid, which was wrong in about 9% of squad-frames on v1.25 and 2% on master in `ab1-f6a503c2a9af`.
+- `BTF_PERF`'s search fields read −1 unless the scenario times the cover searches (`broken_ground_24v24_searches_w`).
+- Frames come about every 1.28 s at 30 fps and 1.14 s at 60. `aSustStp` counts eight half-second samples, which lasts about 5.1 s at 30 and 4.6 s at 60. Never compare its level across frame caps.
 
 ## Runs of this study
 
