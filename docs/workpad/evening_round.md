@@ -85,7 +85,24 @@ Each contributor recounted the numbers its brief rests on. All of them reproduce
 - **Full suite with a Headless Client, `-j 4`, on the trial merge: 92 of 93, zero script errors, `test_hc_locality` passed, both new tests passed.** The one failure is `test_hc_cover_launch` as the first test of its mission while the client connects ("duoCover now has followers", "both partners moved to cover"), with 34 servers live on the host. On master's addons the same test in the same place failed 11 of 32 times tonight, twice with the same lines. It is in the concurrent replay below for a count on this build.
 - **The contributor's own run** at its tip: 93 of 93.
 
-**Still owed before a merge is put to the maintainer**: the contributor's twenty repeats of the two new tests on the fix and on v1.29's addons, which show that they fail without the fix every time. The fights are not a condition: the fault is proved by the tests.
+**The fights, in at `a1ac590` about 22:20.** `addons/` is still exactly `ed0f2d8`; the new commits change one test, a probe and documents.
+
+| Arm | v1.29 | Fix |
+| --- | --- | --- |
+| Attackers local to a Headless Client, ten fights each: living attackers with a lowered normal skill at 150 s | 194 of 198 | 0 of 200 |
+| The same fights: their mean normal aim, from 0.5 | 0.22 | 0.50 |
+| The same fights: attackers and defenders alive, of 24 | 19.8 and 4.7 | 20.0 and 4.0 |
+| All on the server, 0.2 s bursts, six fights each: soldiers who lost skill | 26 | 0 |
+| All on the server, 1.5 s bursts, six fights each | 27 | 0 |
+
+- **The coordinator recounted the first three rows** from the raw logs (`hcbase.rpt`, `hcfix.rpt` in the contributor's `tmp/logs`), with his own reading of the `skillfight` lines. They match.
+- **No outcome moved.** Hits per 100 rounds by the attackers on the client were 9.1 against 9.0. Ten fights a side would show a change of about 4.5 men or two fifths in the hit rate, and nothing smaller. So the fault is real and nearly universal off the server, and in this scene more than halving aim for most of a fight did not change who won. That is worth a thought about what the aim penalty of suppression buys at all, and the covering-fire contributor has been told.
+- **Burst length does not change how many soldiers reach the fault.**
+- **The standard panel**: one row met the mark at 30 fps (followers stood less after 90 s, −0.050, 3.0 standard errors, nine of ten pairs) and not at 60 (−0.022, five of ten). Not claimed.
+- **A late write after a change of owner** could not be produced in 288 hand-overs under four combinations of slow and fast machines, on one host with no network delay. No rule was added, because refusing changes after a hand-over would lose the skill a mission sets when it moves soldiers to a client. `test_hc_skill_baseline` now keeps the old owner writing up to the last frame in both directions.
+- **Repeats on the fix, alone**: `test_suppression_fsm` 20 of 20, `test_skill_baseline` 20 of 20 twice, `test_hc_skill_baseline` 20 of 20 before the hand-over case was added.
+
+**Still owed before a merge is put to the maintainer**: twenty repeats of both new tests with the hand-over case on the fix, and on v1.29's addons to show that they fail there every time. The trial merge is refreshed to `1f17dc3` with the static checks and the self-test passing, and one targeted run of the new tests on it is queued.
 
 **Limits the maintainer should know**: a mission's change that lands within the tolerance of one of bCombat's writes of the last two seconds is lost (estimated 0.1% a remembered write on the server, 1% on a client). Another mod that calculates from a lowered skill, as ACE's flashbang does, can still set a lowered normal. Soldiers who lost skill in a running mission are not repaired.
 
