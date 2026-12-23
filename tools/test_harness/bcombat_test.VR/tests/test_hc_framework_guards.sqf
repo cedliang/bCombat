@@ -4,6 +4,7 @@
 // L1  suppressed prone on the server, to HC1 and back: free to stand again
 // L2  the same, crouched
 // L3  a dash on HC1 when the soldier leaves it: nothing locked on the server, and nothing left behind on HC1
+// L4  held in cover on the server while his squad has no leader: no speed cap on HC1, and none on the server after the return
 private _ready = [{ !isNil "HC1" && { !isNull HC1 } && { owner HC1 > 2 } }, 8, 0.25] call BCT_waitUntil;
 if (!_ready) exitWith { ["HC1 not connected"] call BCT_skip; };
 private _hc = owner HC1;
@@ -40,18 +41,31 @@ private _lanes = [["L1", "DOWN", 60], ["L2", "MIDDLE", 0]] apply {
 private _runner = [[3300, 160, 0]] call _soldier;
 private _pin = createVehicle ["Land_HelipadEmpty_F", getPosATL _runner, [], 0, "CAN_COLLIDE"];
 _cleanup pushBack _pin;
-private _all = (_lanes apply { _x select 2 }) + [_runner];
+private _held = [[3300, 400, 0]] call _soldier;
+private _dead = (group _held) createUnit ["B_Soldier_F", [3300, 490, 0], [], 0, "CAN_COLLIDE"];
+private _mate = (group _held) createUnit ["B_Soldier_F", [3354, 400, 0], [], 0, "CAN_COLLIDE"];
+// The mate does not see him fall, so Arma takes its time to name the next leader.
+_cleanup append [_dead, _mate, createVehicle ["Land_CncWall4_F", [3300, 487, 0], [], 0, "CAN_COLLIDE"]];
+(group _held) selectLeader _dead;
+private _all = (_lanes apply { _x select 2 }) + [_runner, _held];
 sleep 3;
 {
 	_x params ["_label", "_stance", "_u"];
 	[toUpper unitPos _u, _stance, format ["%1 stance before the trip", _label]] call BCT_assertEqual;
 } forEach _lanes;
 
+isNil {
+	_dead setDamage 1;
+	[_held, _mate, getPosATL _held, [], time + 90, time + 90] call BCT_fakeCoverHold;
+	if (!isNil "bcombat_fnc_cover_lock") then { [_held, getPosATL _held] call bcombat_fnc_cover_lock; };
+};
+sleep 0.5;
+[getForcedSpeed _held > 0 && { !alive leader _held }, "L4 held without a leader before the trip"] call BCT_assertTrue;
 { [(group _x) setGroupOwner _hc, "transfer to HC1"] call BCT_assertTrue; } forEach _all;
 [[{ _all findIf { local _x || { owner _x != _hc } } < 0 }, 40, 0.1] call BCT_waitUntil, "all on HC1"] call BCT_assertTrue;
 BCT_fgHc = nil;
-[[_runner, _pin, _lanes apply { _x select 2 }], {
-	params ["_u", "_pin", "_others"];
+[[_runner, _pin, _lanes apply { _x select 2 }, _held], {
+	params ["_u", "_pin", "_others", "_held"];
 	private _until = diag_tickTime + 10;
 	waitUntil { diag_tickTime > _until || { ([_u] + _others) findIf { !local _x || { !(_x getVariable ["bcombat_init_done", false]) } } < 0 } };
 	private _hop = createHashMap;
@@ -59,7 +73,7 @@ BCT_fgHc = nil;
 		_hop = [_u, [_u, (getPosATL _u) vectorAdd [7, 0, 0]] call bcombat_fnc_hop_probe] call bcombat_fnc_hop_start;
 		_u attachTo [_pin];
 	};
-	BCT_fgHc = [_hop get "result", _others apply { toUpper unitPos _x }, _u checkAIFeature "MOVE"];
+	BCT_fgHc = [_hop get "result", _others apply { toUpper unitPos _x }, _u checkAIFeature "MOVE", getForcedSpeed _held, isNil { _held getVariable "bcombat_cover_pause" }];
 	publicVariableServer "BCT_fgHc";
 }] remoteExec ["spawn", _hc];
 [[{ !isNil "BCT_fgHc" }, 12, 0.1] call BCT_waitUntil, "HC1 answers"] call BCT_assertTrue;
@@ -67,6 +81,7 @@ private _report = missionNamespace getVariable ["BCT_fgHc", ["none", [], true]];
 diag_log format ["[BCOMBAT_TEST] INFO test_hc_framework_guards: on HC1 dash='%1' stances=%2 MOVE=%3", _report select 0, _report select 1, _report select 2];
 [_report select 0, "", "L3 the dash starts on HC1"] call BCT_assertEqual;
 [_report select 2, "L3 and holds MOVE there"] call BCT_assertFalse;
+[_report select [3, 2], [-1, true], "L4 speed and record on HC1"] call BCT_assertEqual;
 sleep 1;
 
 { [(group _x) setGroupOwner 2, "transfer to the server"] call BCT_assertTrue; } forEach _all;
@@ -81,6 +96,7 @@ private _features = ["MOVE", "TARGET", "AUTOTARGET", "PATH"];
 [_features apply { _runner checkAIFeature _x }, [true, true, true, true], "L3 features on the server"] call BCT_assertEqual;
 [getForcedSpeed _runner, -1, "L3 speed on the server"] call BCT_assertEqual;
 detach _runner;
+[[getForcedSpeed _held, isNil { _held getVariable "bcombat_cover_pause" }], [-1, true], "L4 speed and record on the server after the return"] call BCT_assertEqual;
 
 [(group _runner) setGroupOwner _hc, "L3 back to HC1"] call BCT_assertTrue;
 [[{ !local _runner }, 40, 0.1] call BCT_waitUntil, "L3 on HC1 again"] call BCT_assertTrue;
