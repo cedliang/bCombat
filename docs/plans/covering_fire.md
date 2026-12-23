@@ -2,7 +2,34 @@
 
 [Coordination and voluntary actions](../decision_roadmap.md#3-work-programme) · Prototype, measured, not recommended for merge as is · 23 December 2026 · Base `c95a855` · Work `claude/covering_fire`
 
-## Decision and scope
+## Second attempt: fire at the remembered place
+
+Branch `claude/covering_fire_volume`, base `67a037c` (v1.29). The first prototype below found almost nobody to recruit, because a soldier who has lost sight of the enemy fired nothing. [Fire at an enemy out of sight](../research/unseen_fire.md) found one command that does fire for him. This attempt lets him cover a run with it.
+
+### What counts, written before the measured run
+
+**The run.** `bench_covering_fire`, scenes `screened` (170 m) and `screened_close` (90 m), where reeds hide the settled soldiers and the enemy from each other and the runner stays in the enemy's view. Two comparisons start together in one script: `67a037c` against this branch, and `67a037c` against itself. 22 repeats a side, each in a fresh mission, in random order, about 170 crossings a side and scene. Crossings in which the enemy never fired (`contact` 0) are left out on both sides.
+
+**The unit** is the pair of missions with the same repeat number: the mean over the crossings of one against the mean of the other. A difference counts at three standard errors over the pairs with nine of ten pairs on its side, or at three standard errors here and in the same direction at two or more in a second run. The same difference in the same-build comparison must stay under two.
+
+**Success needs all of these**, in `screened`, with `screened_close` not pointing the other way at two standard errors:
+
+1. *He fires.* Covering rounds pass the enemy: `cNear` at least 3 a crossing, and all the squad's passes (`sNear`) rise.
+2. *The enemy fires less.* `eShots` in the window falls.
+3. *The runner is better off.* `eNear` falls, and `hits` do not rise.
+4. *Nothing is given up for it.* In the plain scenes (`flank`, `close`, `forward`, a separate run with its own same-build comparison) neither `sShots` nor `sFiring` falls.
+5. *Nobody is endangered.* `ffCover` is 0 in every crossing of every run.
+6. *The price is bearable.* No more than one magazine (30 rounds) a crossing for the whole squad in covering rounds.
+
+**Failure whatever else improves:** one covering round whose line passes within 1.5 m of a friendly, or `eNear` or `hits` higher by the rule above.
+
+**A clear negative:** 1 holds, and 2 or 3 does not. The squad then spends ammunition on fire that does not protect the runner, and the change should not be merged for its purpose.
+
+**What the run can see.** From the spread in a trial of 30 crossings, three standard errors are about a fifth of the enemy's rounds, a quarter of the runner's near passes and two fifths of his hits. A smaller effect stays open.
+
+## First attempt: a burst at an enemy in sight
+
+### Decision and scope
 
 The question: when one soldier crosses open ground under fire, can his settled squadmates choose for themselves to fire on the enemy who can see him, and does that help him? Today bCombat has partial pieces. A squadmate's fire raises the score of a lull burst, and a covered rejoin waits for a squadmate's fire. Nothing makes a soldier fire *because* a squadmate is running.
 
