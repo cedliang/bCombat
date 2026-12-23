@@ -7,11 +7,13 @@ SHC_frames = 0; SHC_maxDt = 0; SHC_real0 = 0; SHC_sim0 = 0;
 SHC_subs = ["aimingAccuracy", "aimingShake", "aimingSpeed", "spotDistance", "spotTime", "general", "courage", "reloadSpeed", "commanding", "endurance"];
 
 // Take over a lane: write the sub-skill, start the per-frame check and the shot log.
-// _desc: [id, shooter, target, wall, sub-skill, value]
+// _desc: [id, shooter, target, wall, sub-skill, value, aimingAccuracy set besides it or -1]
 SHC_watch = {
 	params ["_desc"];
-	_desc params ["_id", "_s", "_t", "_wall", "_sub", "_value"];
-	_s setSkill [_sub, _value];
+	_desc params ["_id", "_s", "_t", "_wall", "_sub", "_value", ["_aim", -1]];
+	if (_aim >= 0) then { _s setSkill ["aimingAccuracy", _aim]; };
+	// "armaSuppression" is no skill: the engine's own suppression, held at the value every frame.
+	if (_sub != "armaSuppression") then { _s setSkill [_sub, _value]; };
 	private _lane = createHashMapFromArray [
 		["id", _id], ["s", _s], ["t", _t], ["wall", _wall], ["sub", _sub], ["value", _value], ["from", diag_frameNo + 30],
 		["lo", 9], ["hi", -9], ["checks", 0], ["supMax", 0], ["supEv", 0], ["shots", []], ["pos", getPosASL _s], ["disp", 0],
@@ -66,9 +68,10 @@ SHC_frame = {
 	if (SHC_open) then { SHC_frames = SHC_frames + 1; SHC_maxDt = SHC_maxDt max diag_deltaTime; };
 	{
 		private _s = _x get "s";
+		if ((_x get "sub") == "armaSuppression") then { _s setSuppression (_x get "value"); };
 		// The skill as the engine holds it, every frame from one second after the write.
 		if (diag_frameNo >= (_x get "from") && { !isNull _s }) then {
-			private _v = _s skill (_x get "sub");
+			private _v = if ((_x get "sub") != "armaSuppression") then { _s skill (_x get "sub") } else { getSuppression _s };
 			_x set ["lo", (_x get "lo") min _v];
 			_x set ["hi", (_x get "hi") max _v];
 			_x set ["checks", (_x get "checks") + 1];
@@ -117,6 +120,8 @@ SHC_stop = {
 	{ (group (_x get "s")) setCombatMode "BLUE"; } forEach SHC_mine;
 };
 
+SHC_drop = { { if (local _x && { units _x isEqualTo [] }) then { deleteGroup _x } } forEach allGroups; };
+
 // Rows go to the server's log. The RPT cuts a line near 1 kB, so shots are split.
 SHC_say = { if (isServer) then { diag_log text _this } else { _this remoteExecCall ["SHC_log", 2] } };
 SHC_finish = {
@@ -129,12 +134,12 @@ SHC_finish = {
 		private _hits = _shots select { (_x select 3) in [1, 4] };
 		private _first = if (_hits isEqualTo []) then { -1 } else { selectMin (_hits apply { _x select 4 }) };
 		(format ["[SHC] lane id=%1 wave=%2 set=%3 lo=%4 hi=%5 checks=%6 final=%7 shots=%8 hits=%9 firstShot=%10 firstHit=%11", _l get "id", _wave, _l get "value",
-			(_l get "lo") toFixed 4, (_l get "hi") toFixed 4, _l get "checks", (_s skillFinal (_l get "sub")) toFixed 4, count _shots, count _hits,
+			(_l get "lo") toFixed 4, (_l get "hi") toFixed 4, _l get "checks", (if ((_l get "sub") != "armaSuppression") then { _s skillFinal (_l get "sub") } else { -1 }) toFixed 4, count _shots, count _hits,
 			if (_shots isEqualTo []) then { -1 } else { ((_shots select 0) select 0) toFixed 2 }, _first toFixed 2]
-		+ format [" supMax=%1 supEv=%2 disp=%3 stance=%4 tgt=%5 beh=%6 local=%7 ammo=%8 ka0=%9 ka=%10 tSeen=%11 tUnit=%12 tList=%13 kaFirst=%14 gaze=%15 bc=%16",
+		+ format [" aimSet=%17 supMax=%1 supEv=%2 disp=%3 stance=%4 tgt=%5 beh=%6 local=%7 ammo=%8 ka0=%9 ka=%10 tSeen=%11 tUnit=%12 tList=%13 kaFirst=%14 gaze=%15 bc=%16",
 			(_l get "supMax") toFixed 3, _l get "supEv", (_l get "disp") toFixed 2, stance _s, stance _t, behaviour _s, local _s, _s ammo primaryWeapon _s,
 			(_l get "ka0") toFixed 2, (_s knowsAbout _t) toFixed 2, (_l get "tSeen") toFixed 2, (_l get "tUnit") toFixed 2, (_l get "tList") toFixed 2,
-			(_l get "kaFirst") toFixed 2, (_l get "gazeFirst") toFixed 0, _s getVariable ["bcombat_suppression_level", -1]]) call SHC_say;
+			(_l get "kaFirst") toFixed 2, (_l get "gazeFirst") toFixed 0, _s getVariable ["bcombat_suppression_level", -1], (_s skill "aimingAccuracy") toFixed 3]) call SHC_say;
 		for "_i" from 0 to (count _shots - 1) step 20 do {
 			(format ["[SHC] shots id=%1 v=%2", _l get "id", ((_shots select [_i, 20]) apply {
 				format ["%1:%2:%3:%4:%5:%6", (_x select 0) toFixed 2, (_x select 1) toFixed 1, (_x select 2) toFixed 1, _x select 3, _x select 5, ((_x select 6) select [0, 3]) + str count (_x select 6)]

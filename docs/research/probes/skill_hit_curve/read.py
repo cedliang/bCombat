@@ -2,6 +2,7 @@
 
     python3 -I read.py aim LOG...        rounds, hits, hits a round, first hit, spread of the rounds
     python3 -I read.py spot LOG...       time to know of the target
+    python3 -I read.py reach LOG...      how many of the soldiers knew the man, by distance
     python3 -I read.py checks LOG...     did the skill hold, frame rate, suppression, the difficulty's table
     python3 -I read.py penalty LOG...    hits a round at bCombat's suppression levels, from the aim cells
     python3 -I read.py fire FIRE_EFFECT_LOG LOG...   the same penalty on the lanes of the fire-effect study
@@ -31,7 +32,8 @@ def load(path):
             if kind == "lane":
                 d = dict(KV.findall(body))
                 d["cell"], d["log"], d["v"], d["hc"] = meta["cells"][d["id"]], path, [], meta["hc"]
-                d["difficulty"] = meta["difficulty"]
+                # What the whole mission changes goes to the end of the cell's name.
+                d["cell"] += "/bCombat loaded" * (meta["arm"] == "bcombat") + f"/{meta['difficulty']}" * (meta["difficulty"] != "Regular")
                 lanes[d["id"]] = d
             elif kind == "shots":
                 d = dict(KV.findall(body))
@@ -45,6 +47,8 @@ def load(path):
 
 def bad(d):
     """Why a lane does not count, or None."""
+    if int(d["checks"]) == 0 or not d["tgt"]:
+        return "shooter or target missing"  # early missions ran into the engine's limit of 288 groups a side
     want, tol = float(d["set"]), 0.0021 if d["cell"].split("/")[7] == "hc" else 0.0002
     if float(d["lo"]) < want - tol or float(d["hi"]) > want + tol or int(d["checks"]) < 500:
         return "skill moved"
@@ -54,7 +58,7 @@ def bad(d):
         return "knew the target before the start"
     if int(d["shots"]) != len(d["v"]):
         return "shot rows missing"
-    if d["cell"].startswith("aim") and float(d["supMax"]) > 0.01:
+    if d["cell"].startswith("aim") and "armaSuppression" not in d["cell"] and float(d["supMax"]) > 0.01:
         return "suppressed by a neighbour's round"
     if any(abs(s[1]) > 100 for s in d["v"]):
         return "fired at something else"
@@ -66,7 +70,7 @@ def cells(paths):
     for p in paths:
         for d in load(p)[1].values():
             why = bad(d)
-            key = d["cell"] + ("" if d["difficulty"] == "Regular" else "/" + d["difficulty"])
+            key = d["cell"]
             if why:
                 out[key][why] += 1
             else:
@@ -134,6 +138,18 @@ def spot(paths):
         print(f"{k} | {len(g)}/{sum(out[k].values())} {dict(out[k]) or ''} | {st.median(t):.1f} ({q[0]:.1f}-{q[1]:.1f}) | {never} ({never / len(t):.0%}) | {st.median(s):.1f} | {unseen}")
 
 
+def reach(paths):
+    scenes = defaultdict(lambda: defaultdict(dict))
+    for k, g in cells(paths)[0].items():
+        x = k.split("/")
+        if x[0] == "spot" and g:
+            scenes["/".join(x[4:])][float(x[2])][int(x[3])] = f"{sum(float(d['tUnit']) >= 0 for d in g)}/{len(g)}"
+    for scene, t in sorted(scenes.items()):
+        print(scene, "| spotDistance | soldiers who knew him within the window, by distance in m")
+        for v, row in sorted(t.items()):
+            print(f"  {v} |", "  ".join(f"{m}: {n}" for m, n in sorted(row.items())))
+
+
 def checks(paths):
     for p in paths:
         meta, lanes, extra = load(p)
@@ -165,12 +181,12 @@ def penalty_spot(level, normal=0.5):
     return max(normal * ((100 - max(0, min(100, level))) / 100) ** 1.33, min(0.1, normal))
 
 
-def curves(paths, cover):
-    """{range: {aim value: [(rounds, hits) a shooter]}} of the server's crouched shooters at Regular."""
+def curves(paths, cover, sub="aimingAccuracy", tail=()):
+    """{range: {value: [(rounds, hits) a shooter]}} of the server's crouched shooters, no mods, at Regular or at the difficulty in tail."""
     c = defaultdict(dict)
     for k, g in cells(paths)[0].items():
         x = k.split("/")
-        if x[0] == "aim" and x[1] == "aimingAccuracy" and x[4:] == [cover, "MIDDLE", "west", "srv"]:
+        if x[0] == "aim" and x[1] == sub and x[4:] == [cover, "MIDDLE", "west", "srv", *tail]:
             c[int(x[3])][float(x[2])] = [(len(d["v"]), hits(d)) for d in g]
     return c
 
@@ -184,30 +200,35 @@ def at(points, a):
             return points[x] + (points[y] - points[x]) * (a - x) / (y - x)
 
 
-def draw(curve, rng=None):
-    out = {}
-    for a, rows in curve.items():
+def draw(curve, rng=None, falling=False):
+    """Hits a round at each measured value, made to never fall as it rises, or to never rise (pooled neighbours, weighted by rounds)."""
+    blocks = []
+    for a, rows in sorted(curve.items(), reverse=falling):
         r = rng.choices(rows, k=len(rows)) if rng else rows
-        out[a] = sum(h for _, h in r) / sum(n for n, _ in r)
-    return out
+        blocks.append([[a], sum(h for _, h in r), sum(n for n, _ in r)])
+        while len(blocks) > 1 and blocks[-2][1] / blocks[-2][2] > blocks[-1][1] / blocks[-1][2]:
+            x = blocks.pop()
+            blocks[-1] = [blocks[-1][0] + x[0], blocks[-1][1] + x[1], blocks[-1][2] + x[2]]
+    return {a: h / n for xs, h, n in blocks for a in xs}
 
 
 def penalty(paths):
     rng = random.Random(7)
-    for cover in ("open", "wall"):
-        for r, curve in sorted(curves(paths, cover).items()):
+    print("scene | Arma's suppression in the formula | level: aim, hits a round, share of the normal hits a round (95 %)")
+    for cover, tail in (("open", ()), ("wall", ()), ("open", ("Veteran",))):
+        for r, curve in sorted(curves(paths, cover, tail=tail).items()):
             for native in (0, 1):
-                print(f"{cover} {r} m, Arma's suppression {native}:", end="")
-                for level in (17, 25, 50, 75, 100):
-                    a = penalty_aim(level, native)
-                    p = draw(curve)
+                row = []
+                for level in (0, 25, 50, 75, 100):
+                    a, p = penalty_aim(level, native), draw(curve)
                     b = sorted(at(q, a) / at(q, 0.5) for q in (draw(curve, rng) for _ in range(1000)))
-                    print(f"  level {level} aim {a:.2f}: {at(p, a):.3f}, share of normal {at(p, a) / at(p, 0.5):.2f} ({b[25]:.2f}-{b[974]:.2f})", end="")
-                print()
+                    row.append(f"{level}: {a:.2f}, {at(p, a):.3f}, {at(p, a) / at(p, 0.5):.2f} ({b[25]:.2f}-{b[974]:.2f})")
+                print(" ".join((cover, f"{r} m", *tail)), "|", native, "|", " | ".join(row))
 
 
 def fire(paths):
-    """What the aim penalty alone predicts on the lanes of the fire-effect study (case F1, bCombat, 20 to 40 s), against what they lost."""
+    """The lanes of the fire-effect study (case F1, 20 to 40 s): hits a round they lost, against what bCombat's lowered aim,
+    Arma's own suppression and the two multiplied predict from the range. The study logged both as means over 5 s."""
     log, paths = paths[0], paths[1:]
     lanes = defaultdict(lambda: defaultdict(dict))
     for line in open(log, errors="replace"):
@@ -215,45 +236,42 @@ def fire(paths):
         if m:
             d = dict(KV.findall(m[1]))
             lanes[d["cell"]][d["lane"]][int(d["bin"])] = {k: float(d[k]) for k in ("shots", "hits", "level", "sup", "ownCover")}
-    curve = curves(paths, "open")
-    ranges = sorted(curve)
+    aims, sups = curves(paths, "open"), curves(paths, "open", "armaSuppression")
 
     def rate(tables, r, a):
         """Between the two nearest measured ranges."""
-        lo = max((x for x in ranges if x <= r), default=ranges[0])
-        hi = min((x for x in ranges if x >= r), default=ranges[-1])
+        lo = max((x for x in tables if x <= r), default=min(tables))
+        hi = min((x for x in tables if x >= r), default=max(tables))
         p, q = at(tables[lo], a), at(tables[hi], a)
         return p if lo == hi else p + (q - p) * (r - lo) / (hi - lo)
 
     under = [(int(c.split("/")[0]), list(l.values())) for c, l in lanes.items() if c.split("/")[1] not in ("none", "cover") and int(c.split("/")[0]) <= 200]
     ctrl = {int(c.split("/")[0]): list(l.values()) for c, l in lanes.items() if c.split("/")[1] == "none"}
 
-    def run(tables, under, ctrl, own):
-        S = H = E = N = P = 0
+    def run(ta, ts, under, ctrl, own, lo=-9, hi=999):
+        H = E = A = N = B = 0
         for r, ls in under:
-            c = ctrl[r]
-            cs = sum(b["shots"] for l in c for i, b in l.items() if 4 <= i < 8)
-            ch = sum(b["hits"] for l in c for i, b in l.items() if 4 <= i < 8)
-            for l in ls:
-                for i in range(4, 8):
-                    b = l[i]
-                    n = b["shots"] - (b["ownCover"] if own else 0)
-                    S += n
-                    H += b["hits"]
-                    E += n * ch / cs                       # hits these rounds would have made at the control's rate
-                    P += n * ch / cs * rate(tables, r, penalty_aim(b["level"], b["sup"])) / rate(tables, r, 0.5)
-        return H / E, P / E
+            c = [b for l in ctrl[r] for i, b in l.items() if 4 <= i < 8]
+            base = sum(b["hits"] for b in c) / sum(b["shots"] for b in c)
+            for b in (l[i] for l in ls for i in range(4, 8) if lo <= l[i]["level"] < hi):
+                e = (b["shots"] - (b["ownCover"] if own else 0)) * base   # hits these rounds would have made at the control's rate
+                a = rate(ta, r, penalty_aim(b["level"], b["sup"])) / rate(ta, r, 0.5)
+                n = rate(ts, r, b["sup"]) / rate(ts, r, 0)
+                H, E, A, N, B = H + b["hits"], E + e, A + e * a, N + e * n, B + e * a * n
+        return [x / E for x in (H, A, N, B)]
     rng = random.Random(7)
     for own in (False, True):
-        m, p = run({r: draw(curve[r]) for r in ranges}, under, ctrl, own)
-        B = []
-        for _ in range(1000):
-            B.append(run({r: draw(curve[r], rng) for r in ranges}, [(r, rng.choices(l, k=len(l))) for r, l in under],
-                         {r: rng.choices(l, k=len(l)) for r, l in ctrl.items()}, own))
-        q = lambda i: (sorted(b[i] for b in B)[25], sorted(b[i] for b in B)[974])
-        print(("without rounds into his own barrier" if own else "all rounds") + f": hits a round, share of the control, measured {m:.2f} ({q(0)[0]:.2f}-{q(0)[1]:.2f}),"
-              f" expected from bCombat's lowered aim alone {p:.2f} ({q(1)[0]:.2f}-{q(1)[1]:.2f}), share of the loss (log) {math.log(p) / math.log(m):.2f}")
+        tabs = lambda g: ({r: draw(c, g) for r, c in aims.items()}, {r: draw(c, g, True) for r, c in sups.items()})
+        m = run(*tabs(None), under, ctrl, own)
+        reps = [run(*tabs(rng), [(r, rng.choices(l, k=len(l))) for r, l in under], {r: rng.choices(l, k=len(l)) for r, l in ctrl.items()}, own) for _ in range(1000)]
+        print("without rounds into his own barrier" if own else "all rounds", "| hits a round, share of the control")
+        for i, name in enumerate(("measured", "bCombat's lowered aim alone", "Arma's suppression alone", "both")):
+            q = sorted(x[i] for x in reps)
+            print(f"  {name}: {m[i]:.2f} ({q[25]:.2f}-{q[974]:.2f})" + (f", share of the loss (log) {math.log(m[i]) / math.log(m[0]):.2f}" if i else ""))
+        for lo, hi in ((0, 15), (15, 30), (30, 101)) if any(b["level"] > 0 for _, ls in under for l in ls for b in l.values()) else ():
+            m = run(*tabs(None), under, ctrl, own, lo, hi)
+            print(f"  level {lo} to {hi - 1}: {sum(l[i]['shots'] for _, ls in under for l in ls for i in range(4, 8) if lo <= l[i]['level'] < hi):.0f} rounds, measured {m[0]:.2f}, both {m[3]:.2f}")
 
 
 if __name__ == "__main__":
-    {"aim": aim, "spot": spot, "checks": checks, "penalty": penalty, "fire": fire}[sys.argv[1]](sys.argv[2:])
+    {"aim": aim, "spot": spot, "reach": reach, "checks": checks, "penalty": penalty, "fire": fire}[sys.argv[1]](sys.argv[2:])

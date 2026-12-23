@@ -30,10 +30,10 @@ def schedule(case, seed):
     rng = random.Random(seed)
     kinds = {"aim": [], "spot": []}
     for c in case["cells"]:
-        base = dict(kind="aim", sub="aimingAccuracy", cover="open", posture="MIDDLE", who="west", owner="srv", act="still", watch=False) | c
+        base = dict(kind="aim", sub="aimingAccuracy", cover="open", posture="MIDDLE", who="west", owner="srv", act="still", watch=False, aim=-1) | c
         base.setdefault("beh", "AWARE" if base["kind"] == "spot" else "COMBAT")
         # What differs from the main table's scene goes to the end of the cell's name.
-        extra = [base["beh"]] * ("beh" in c) + [base["act"]] * (base["act"] != "still") + ["watch"] * base["watch"]
+        extra = [base["beh"]] * ("beh" in c) + [base["act"]] * (base["act"] != "still") + ["watch"] * base["watch"] + [f"aim {base['aim']}"] * (base["aim"] >= 0)
         for r in base["ranges"]:
             for v in base["values"]:
                 cell = "/".join(str(x) for x in (base["kind"], base["sub"], v, r, base["cover"], base["posture"], base["who"], base["owner"]))
@@ -48,7 +48,7 @@ def schedule(case, seed):
             for slot, (cell, b, r, v) in zip(rng.sample(range(SLOTS), len(part)), part):
                 i = len(lanes)
                 cells[i] = cell
-                lanes.append([wave, slot, i, b["kind"], r, b["sub"], v, b["cover"], b["posture"], b["who"], b["owner"], b["beh"], b["act"], b["watch"]])
+                lanes.append([wave, slot, i, b["kind"], r, b["sub"], v, b["cover"], b["posture"], b["who"], b["owner"], b["beh"], b["act"], b["watch"], b["aim"]])
             wave += 1
     return lanes, cells, wave
 
@@ -70,7 +70,7 @@ def main():
     if args.dry:
         return 0
     native, hc = case.get("arm", "native") == "native", bool(case.get("hc"))
-    params = json.dumps([case.get("arm", "native"), args.case.stem, seconds, case.get("wall", "Land_CncBarrier_F"), case.get("wallGap", 1), hc, lanes])
+    params = json.dumps([case.get("arm", "native"), args.case.stem, seconds, case.get("wall", "Land_CncBarrier_F"), case.get("wallGap", 1), case.get("wallLift", 0), hc, lanes])
     files = {
         "initServer.sqf": (HERE / "server.sqf").read_bytes(),
         "shc_common.sqf": (HERE / "common.sqf").read_bytes(),

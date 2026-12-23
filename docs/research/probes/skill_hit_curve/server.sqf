@@ -3,7 +3,7 @@ if (!isServer) exitWith {};
 call compile preprocessFileLineNumbers "tests\helpers.sqf";
 diag_log "[BCOMBAT_TEST] SUITE_START";
 BCT_currentTest = "test_probe";
-(call compile preprocessFileLineNumbers "shc_params.sqf") params ["_arm", "_case", "_seconds", "_wallClass", "_wallGap", "_hc", "_lanes"];
+(call compile preprocessFileLineNumbers "shc_params.sqf") params ["_arm", "_case", "_seconds", "_wallClass", "_wallGap", "_wallLift", "_hc", "_lanes"];
 private _native = _arm == "native";
 private _loaded = isClass (configFile >> "CfgPatches" >> "bcombat");
 private _ready = [{
@@ -64,7 +64,7 @@ for "_w" from 0 to (_waves - 1) do {
 	private _descs = [];
 	private _targets = [];
 	{
-		_x params ["", "_slotNo", "_id", "_kind", "_range", "_sub", "_value", "_cover", "_posture", "_who", "_owner", "_beh", "_act", "_watch"];
+		_x params ["", "_slotNo", "_id", "_kind", "_range", "_sub", "_value", "_cover", "_posture", "_who", "_owner", "_beh", "_act", "_watch", "_aim"];
 		private _row = floor (_slotNo / 14);
 		private _x0 = 600 + 500 * (_slotNo mod 14) + 250 * (_row mod 2) + 8 * (_w mod 10);
 		private _y0 = 600 + 900 * _row + 5 * (_w mod 10);
@@ -93,18 +93,20 @@ for "_w" from 0 to (_waves - 1) do {
 		_t allowFleeing 0;
 		_t setUnitPos "UP";
 		_gt setCombatMode "BLUE";
-		_t disableAI "ALL";
+		// "ALL" also stops a scripted shot, so a target that has to fire keeps the rest of his AI.
+		{ _t disableAI _x } forEach ([["ALL"], ["MOVE", "PATH", "TARGET", "AUTOTARGET", "AUTOCOMBAT", "COVER", "SUPPRESSION", "FSM"]] select (_act == "fire"));
 		_t hideObjectGlobal true;
+		if (_act == "fire") then { _t addEventHandler ["FiredMan", { SHC_loud = SHC_loud + 1; }]; };
 		private _wall = objNull;
 		if (_cover == "wall") then {
 			_wall = createVehicle [_wallClass, [_x0, _y0 + _range - _wallGap, 0], [], 0, "CAN_COLLIDE"];
-			_wall setPosATL [_x0, _y0 + _range - _wallGap, 0];
+			_wall setPosATL [_x0, _y0 + _range - _wallGap, _wallLift];
 			_wall setDir 0;
 			_things pushBack _wall;
 		};
 		_things append [_s, _t];
 		_targets pushBack [_t, _act];
-		_descs pushBack [[_id, _s, _t, _wall, _sub, _value], _owner];
+		_descs pushBack [[_id, _s, _t, _wall, _sub, _value, _aim], _owner];
 	} forEach _here;
 	sleep 1.5;
 	private _away = _descs select { (_x select 1) == "hc" };
@@ -121,13 +123,13 @@ for "_w" from 0 to (_waves - 1) do {
 		if (!isNull _wall && { !((round (_s distance _t)) in _covered) }) then {
 			_covered set [round (_s distance _t), 1];
 			private _free = [];
-			for "_h" from 2 to 18 do {
-				private _to = (getPosASL _t) vectorAdd [0, 0, _h / 10];
-				if ((lineIntersectsSurfaces [eyePos _s, _to, _s, _t, true, 1, "FIRE", "GEOM"]) isEqualTo []) then { _free pushBack (_h / 10) };
+			for "_h" from 1 to 36 do {
+				private _to = (getPosASL _t) vectorAdd [0, 0, _h / 20];
+				if ((lineIntersectsSurfaces [eyePos _s, _to, _s, _t, true, 1, "FIRE", "GEOM"]) isEqualTo []) then { _free pushBack (_h / 20) };
 			};
-			diag_log text format ["[SHC] exposure id=%1 wall=%2 height=%3 targetEye=%4 shooterEye=%5 seen=%6", _id, typeOf _wall,
+			diag_log text format ["[SHC] exposure id=%1 wall=%2 height=%3 targetEye=%4 shooterEye=%5 aimPos=%7 seen=%6", _id, typeOf _wall,
 				(((boundingBoxReal _wall) select 1) select 2) - (((boundingBoxReal _wall) select 0) select 2), (eyePos _t select 2) - (getPosASL _t select 2),
-				(eyePos _s select 2) - (getPosASL _s select 2), _free];
+				(eyePos _s select 2) - (getPosASL _s select 2), _free, (aimPos _t select 2) - (getPosASL _t select 2)];
 		};
 	} forEach _descs;
 	{ (_x select 0) hideObjectGlobal false; if ((_x select 1) == "run") then { (_x select 0) switchMove "AmovPercMrunSlowWrflDf"; }; } forEach _targets;
@@ -135,20 +137,25 @@ for "_w" from 0 to (_waves - 1) do {
 	private _to = [[2], [2, _hcOwner]] select (_away isNotEqualTo []);
 	[_spot] remoteExecCall ["SHC_go", _to];
 	private _until = time + _seconds;
+	SHC_loud = 0;
 	private _loud = _targets select { (_x select 1) == "fire" };
 	while { time < _until } do {
 		// One round every 1.5 s, sideways: he can be heard and his flash seen, and he hits nobody.
-		{ (_x select 0) setVehicleAmmo 1; (_x select 0) forceWeaponFire [primaryWeapon (_x select 0), "Single"]; } forEach _loud;
+		{ (_x select 0) forceWeaponFire [primaryWeapon (_x select 0), "Single"]; } forEach _loud;
 		sleep (1.5 min (_until - time) max 0.01);
 	};
 	[] remoteExecCall ["SHC_stop", _to];
 	sleep 1.5;
 	{ if ((_x select 1) == "run") then { diag_log text format ["[SHC] runner wave=%1 ran=%2", _w, (getPosATL (_x select 0)) select 0]; } } forEach (_targets select [0, 3]);
+	if (_loud isNotEqualTo []) then { diag_log text format ["[SHC] loud wave=%1 targets=%2 rounds=%3", _w, count _loud, SHC_loud]; };
 	[_w] remoteExecCall ["SHC_finish", _to];
 	sleep 1.5;
 	{ deleteVehicle _x } forEach _things;
-	sleep 1;
-	diag_log text format ["[SHC] wave=%1 of=%2 spot=%3 lanes=%4 left=%5", _w, _waves, _spot, count _here, count allUnits];
+	sleep 0.5;
+	// The engine stops at 288 groups a side and is slow to drop empty ones. Each machine deletes its own.
+	[] remoteExecCall ["SHC_drop", _to];
+	sleep 0.5;
+	diag_log text format ["[SHC] wave=%1 of=%2 spot=%3 lanes=%4 left=%5 groups=%6", _w, _waves, _spot, count _here, count allUnits, count allGroups];
 };
 if (BCT_currentFailures isEqualTo []) then {
 	diag_log "[BCOMBAT_TEST] PASS test_probe";
