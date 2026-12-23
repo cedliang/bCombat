@@ -198,6 +198,23 @@ Three results now describe one soldier: a squad leader, late in the fight, on a 
 - **The bound** of `claude/advance_under_contact`: a run to cover farther along his route. The harness contributor is running it.
 - **Long strides under the alarm**: `claude/alarm_strides`, commissioned at 13:40. An earlier [study](../research/movement_execution.md) got a soldier under fire walking with AWARE and `AUTOCOMBAT` off, 53 of 59 against 26 of 59 for a stock move, and nobody had tried that pairing for the planning moment of a stride. `AUTOCOMBAT` is a lock that belongs to the mission, so the brief makes the restore, and a change of machine during it, a condition of building anything.
 
+### What incoming fire does to a soldier's own fire · `claude/fire_effect` at `4b7ddca`
+
+*Reported 23 December 15:55. Verified by the coordinator: on origin, 16 commits on `c1302e7`, research and probes only, nothing outside `docs/`. The numbers below are the contributor's and have not been recounted.*
+
+**bCombat's suppression already works on the soldier who receives close passes. Covering fire looked flat because too few passes reached each enemy.**
+
+- Behind low cover, one round a second passing within 0.5 to 6 m cut a bCombat rifleman's rounds to 22–44% of the no-fire control at 50 to 300 m (eight lanes a cell), and his hits to 2–33% at 100 to 200 m (four lanes). He pauses 8 to 15 s where the control pauses 2 to 3. The key cases repeated at 60 frames a second gave the same result.
+- The cut comes through posture, and the level does little: in the open, at the same level, he kept 86–100% of his rate. Tripling the penalty for a close bullet doubled the level and deepened the cut only from 26–40% to 16–30%.
+- Plain Arma keeps its rate at one round a second and loses only aim (53–83% of its hits).
+- At 175 m four rifles delivered no more close passes than two. The engine's `Suppressed` event has a 6 m radius and does not fire for rounds that strike his cover.
+- **A probable defect.** `doSuppressiveFire` at a remembered position fires 14 to 20 rounds in 15 s at an enemy hidden behind a wall. `doWatch` or `doTarget` followed by `suppressFor` fires none or one. Those are the commands bCombat's own suppressive burst issues for an unseen enemy, so that burst very likely fires nothing. The commands were tested directly and bCombat's function was not.
+- The engine's `Suppress` command lasts 15 s and only `doWatch objNull` ends it early. An `ATTACK` often follows it, after which `doFollow` never brings the soldier back (35 of 35). In plain Arma `enableAttack false` prevents that `ATTACK`. Under bCombat it came anyway in 4 of 5 lanes, issuer unknown.
+
+**What it means.** Work on fire and movement belongs at the giving end: get rounds close to one perceived enemy and fire at a remembered position with the command that actually fires. No tuning of the receiving end. Three small checks are named in the report: bCombat in the open with hits counted, the real `bcombat_fnc_suppress` path against an enemy hidden for more than ten seconds, and who issues the `ATTACK` after `Suppress`.
+
+**Owed:** the coordinator's recount of the headline cells from the raw logs in the contributor's worktree (`tmp/fe/`), and the check of `bcombat_fnc_suppress` before the defect is called confirmed.
+
 ## The benchmark's frame rate and how long a run takes
 
 An independent contributor on `dev` studied how to shorten the feedback cycle and how close the benchmark server is to the maintainer's real one. It changed no code. Its reports were uncommitted in a research worktree, so the coordinator fetched the evidence archive over SSH on 23 December (`bcombat-benchmarks-6eb6de8.tar.gz`, SHA-256 `5f50b1cf…1c4c41`, identical to the copy the maintainer attached). It is kept unpacked in the main checkout on dev2 under `tmp/bench_speed_6eb6de8/`. The coordinator recounted the headline tables from the raw files and they hold. The archive's harness files are identical to master's.
