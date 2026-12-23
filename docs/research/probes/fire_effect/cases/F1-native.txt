@@ -1,0 +1,1 @@
+[["curve.sqf", [[50,100,200,300], ["none",0.5,1.5,3,6,"cover"], 4, 1, 1, 30, [], 0, false]], ["curve.sqf", [[175], ["none","real:r1","real:r2","real:r4","real:ar",["mix",1,1],["mix",2,1],["mix",4,1]], 4, 1, 1, 40, [], 0, false]]]

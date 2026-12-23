@@ -1,0 +1,1 @@
+[["place.sqf", [[["dsfGone","keep"],["sfGone","keep"],["dsfObj","stop"],["dsfPos","move"]]]], ["calib.sqf", [14]], ["curve.sqf", [[100], ["none", 1.5, "cover", "real:r2"], 1]], ["curve.sqf", [[100], ["none", 1.5, "cover"], 1, 1, 1, 3, [], 0, false]]]
