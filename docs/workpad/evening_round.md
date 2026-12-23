@@ -24,7 +24,7 @@ A seventh piece followed at 21:50, in the place the follower's bound left free:
 | `claude/fallback_scope` | From the first-contact review, by the same contributor reopened: a soldier bCombat does not run gets no stop and no gesture, so "off" is Arma. A fix with a test | Nothing: a fix is wanted | **Handed back** at `73df3ae`, about 01:00 on 24 December. [Recounted](#the-fallback-fix-under-review-switched-off-now-means-arma), suite 94 of 94 on a trial merge. Waits for the maintainer |
 | `claude/contact_posture` | The same contributor: two prototypes behind experimental settings, default off. A soldier crouches and looks before he lies down. A soldier in a hold may rise to fire under moderate fire | Measurements that say a prototype does not earn its place | **Handed back** at `883316b`, about 03:35 on 24 December. [Recounted](#two-contact-postures-one-earns-a-playtest-one-stops): Fight From Cover wins back half the kills at no cost in lives, Look Before Lying Down does not earn its place. Waits for the maintainer's playtest |
 
-**The night of 23 to 24 December.** The maintainer asked for the pipeline to stay filled while he slept, five or six contributors at a time, a new task whenever one handed back. Nothing but research and documents goes into master without him. Their rules are in `tmp/ov/briefs/RULES_ROUND4.md`. From about 02:00 new contributors run at high effort and resumed ones keep their earlier setting, by his instruction.
+**The night of 23 to 24 December.** The maintainer asked for the pipeline to stay filled while he slept, five or six contributors at a time, a new task whenever one handed back. Nothing but research and documents goes into master without him. Their rules are in `tmp/ov/briefs/RULES_ROUND4.md`. From about 02:00 new contributors run at high effort and resumed ones keep their earlier setting, by his instruction. **At about 08:00 on 24 December he asked that no new contributor be started.** Those running finish their work, and no idle one is given a further task. Follow-ups named below wait for him or are done by the coordinator.
 
 | Branch | The question | State |
 | --- | --- | --- |
@@ -33,14 +33,14 @@ A seventh piece followed at 21:50, in the place the follower's bound left free:
 | `claude/bench_shipped_defaults` | Benchmarks at the settings the mod ships with | **Handed back** at `57e4403`. [Recounted](#benchmarks-at-shipped-settings-under-review): the burst changes nothing the panels can see, and one scene's contact lanes never measured bCombat's fight. Waits for the maintainer, with one question: should the five far-away scenes run at full detail |
 | `claude/sweep_and_routes` | How long is a maintenance sweep in a large fight, and route answers that come too late | **Handed back** at `9d67a09`. [Recounted](#the-sweep-the-route-answers-and-the-squad-without-a-leader): two fixes, and a squad without a leader takes no order. Waits for the maintainer |
 | `claude/true_arma_arms` | Run the "plain Arma" arms again as Arma's own | **Handed back** at `3d13997`, research on master in `3ea8915`. [Recounted](#the-combat-hand-back-against-armas-own-soldier): the hand-back walks at 91% of Arma's pace and is caught nearly like Arma |
-| `claude/fire_order_release` | A soldier bCombat told to fire keeps firing after a hold-fire order | **Handed back** at `19de933`. [Recounted](#the-fire-order-that-outlived-hold-fire-under-review): one line, the fire task assigns a target and no longer orders fire. 18 of 18 fired on under hold fire on master and none on the branch. One check is owed before a merge, a panel under RED |
+| `claude/fire_order_release` | A soldier bCombat told to fire keeps firing after a hold-fire order | **Handed back** at `19de933`. [Recounted](#the-fire-order-that-outlived-hold-fire-under-review): one line, the fire task assigns a target and no longer orders fire. 18 of 18 fired on under hold fire on master and none on the branch. The coordinator's check under RED found no fire lost. Waits for the maintainer |
 | `claude/leaderless_cover` | A soldier whose leader has just died walks off his cover or towards the dead man. Hold him by bCombat's own lock until Arma names a leader | Commissioned about 05:40 from the contributor of `claude/sweep_and_routes`. Prototype behind a script switch |
-| `claude/handback_keeps_order` | The end of a cover hold must not wipe a mission's order | Running, by the test-reliability contributor. First check: the order is wiped in 20 of 20 at five kinds of ending, and four other issuers do the same |
+| `claude/handback_keeps_order` | The end of a cover hold must not wipe a mission's order | **Handed back** at `80b7ebc`. [Recounted](#the-end-of-a-hold-that-kept-a-missions-order-under-review): every such order was lost and none is now. The fix interrupts Arma's attack order at the end of every hold under one, which the fights do not show as harm. A playtest before a merge |
 | `claude/close_contact` | Why does bCombat as shipped lose at 80 m, where half its dead die on a run to cover? | Running, by the first-contact contributor |
 | `claude/used_ground` | Why do squads turn back in a scene played on ground where an earlier fight took place? | Running, by the contributor of the Arma comparison |
 | `claude/cover_under_attack` | A fifth of the cover moves under Arma's attack order never arrive: why, and how often in a fight? | Running. The cause is found: the attack order of some soldiers plans to a point beyond the enemy and overwrites the walk 0.2 to 0.8 s after each order, 22 of 90 soldiers in the test and 17 of them never arrive. **In fights it is rare**: 151 of 2,569 cover moves walked under an attack order, and 25 of those failed for a reason other than the soldier's death, 1% of all. The contributor's counts, not recounted. A fix goes in only if it is small |
 | `claude/wounded_cover_time` | A wounded soldier walks to cover and is stopped after a fixed 10 s whatever the distance: 106 of 445 such moves ran out of time, about 75 of them still getting nearer. Let the limit follow distance or progress | Commissioned about 05:25 from the same contributor, who found it. Prototype behind a script switch, measured in lives |
-| `claude/far_away_decisions` | Four merged decisions whose contact evidence ran in the far-away mode, run again at full detail | Running, by the benchmark-settings contributor. First check: the contact lanes of `bench_stride` hold no cover, so each decision also gets a contact scene with cover on the route |
+| `claude/far_away_decisions` | Four merged decisions whose contact evidence ran in the far-away mode, run again at full detail | **Handed back** at `ccc14d2`, research only. [Recounted](#four-decisions-measured-again-at-full-detail): all four stand. Found on the way: for about 25 s after a contact nothing in the shipped build gets a squad moving, and the formation renewal would. Goes into master with `claude/bench_shipped_defaults` |
 
 ## What waits for the maintainer on the morning of 24 December
 
@@ -55,18 +55,21 @@ Kept current through the night. Each line links to the review that backs it.
 | `claude/clock_margins` `9dad491` | A cover retry and a landing review survive one long server frame | [Review](#the-clock-fixes-under-review). Suite 95 of 97, both failures known ones | Regenerate the written shard plan |
 | `claude/sweep_and_routes` `9d67a09` | A soldier whose way to cover is blocked gets his route sooner in large fights | [Review](#the-sweep-the-route-answers-and-the-squad-without-a-leader). Route panel recounted | One design question with it: a squad whose leader has just died |
 | `claude/locality_audit` `71da0de` | A soldier back from another machine no longer faces an old point for good | [Review](#the-locality-audit-under-review). Test fails 10 of 10 without the fix | |
-| `claude/fire_order_release` `19de933` | A soldier bCombat told to shoot stops when he is ordered to hold fire | [Review](#the-fire-order-that-outlived-hold-fire-under-review). Fight panel recounted | **Not yet**: a panel under RED is owed first |
+| `claude/fire_order_release` `19de933` | A soldier bCombat told to shoot stops when he is ordered to hold fire | [Review](#the-fire-order-that-outlived-hold-fire-under-review). Fight panel recounted, and the coordinator's own check under RED: no fire lost, the first round a third of a second to a second later | Regenerate the written shard plan |
 | `claude/bench_shipped_defaults` `57e4403` | Nothing in the game. Benchmarks run the settings players get | [Review](#benchmarks-at-shipped-settings-under-review). One lane's table recounted | After the choice for the five far-away scenes. Ends every benchmark series so far |
 
 **Playtests**
 
 - **Fight From Cover**, an experimental setting on `claude/contact_posture`, default off: a soldier in a hold under moderate fire rises to shoot. [Review](#two-contact-postures-one-earns-a-playtest-one-stops). On first waves alone it wins back +0.30 of three kills at 200 m and +0.77 at 80 m, at no cost in lives. Its merge must be a squash. The second prototype on the branch, Look Before Lying Down, stops.
+- **`claude/handback_keeps_order`**: a mission's order given to a soldier in cover during an attack survives the end of his hold. Every such order was lost before. The fix interrupts Arma's attack order at the end of each hold under one, so it touches every fight, and the fights show no harm from it. [Review](#the-end-of-a-hold-that-kept-a-missions-order-under-review). Two of its commits can merge without a playtest: the overwatch pause that wiped an order, and a benchmark repair.
 - **`claude/combat_handback_playtest`**: bCombat gives its COMBAT order back once Arma's alarm has lapsed. [Figures against Arma's own soldier](#the-combat-hand-back-against-armas-own-soldier).
 - **`claude/route_planner_agent`**, held since the successor round.
 
 **Choices**
 
-- **Should the five far-away benchmark scenes run at full detail?** Recommended: yes. [Why](#benchmarks-at-shipped-settings-under-review).
+- **Should the five far-away benchmark scenes run at full detail?** Recommended: yes. [Why](#benchmarks-at-shipped-settings-under-review). With it, `bench_stride` should get walls in its contact lanes and every lane on the map, four lines.
+- **Should the formation renewal run while Arma's alarm keeps Long Strides away?** After a contact a shipped squad stands two thirds of the next 25 s and nothing gets it going. In a test-mission arm the renewal gave it 8.9 m more, in 16 of 16 blocks. It needs a branch, a 24 against 24 panel and a playtest, and nobody is building it. [The finding](#four-decisions-measured-again-at-full-detail).
+- **How long should a soldier stay low once the shooting has stopped?** Two thirds of the ground a squad loses at full detail goes after the last shot, crawling and crouching while suppression fades. Same section.
 - **Should a soldier beyond the detail distance get Arma's own danger handling**, as a switched-off one now does on `claude/fallback_scope`? [The question](#the-fallback-fix-under-review-switched-off-now-means-arma).
 - **A squad whose leader has just died** takes no order until Arma names another. [Four options](#the-sweep-the-route-answers-and-the-squad-without-a-leader).
 - **Harness defaults**: one fresh mission a scene for `ab`, 60 frames a second for benchmarks, and the written shard plan for the suite. The last should wait: each new test regroups the plan, and a regrouping put `test_attack_codex` on ground its mission-mates had used, where it fails. See [the fire-order review](#the-fire-order-that-outlived-hold-fire-under-review).
@@ -596,16 +599,27 @@ Plain Arma does the same with a script's `doFire`, 18 of 18, and without any ord
 
   The control's two sides are one PBO, and the trial's two differ, as they should.
 - **A scratch merge with the six reviewed branches** (`ee5b1b5` in `tmp/ov/merge_seven`): one conflict, the written shard plan, regenerated. `hemtt check`, `hemtt build --no-bin` and the self-test pass.
-- **Its full suite**, about 06:30: 99 of 99 on the default plan. 98 of 99 on the written plan, where `test_attack_codex` failed at "native engagement present". No script errors, and `test_hc_locality` passed in both. The failure is not put down to the fix. The regenerated plan put that test eighth in a mission whose earlier tests (`test_fallback_scope`, `test_peek_completion`, `test_lean`) had each used a cell of its ground, and the contributor had met the same thing with another neighbour: 3 of 6 beside `test_framework_guards` 500 m away, 6 of 6 once that test was moved, 8 of 8 on base and branch away from it. A replay with each neighbour in turn is queued (`tmp/seven_review/codex.sh`). **The written plan cannot become the suite's default while a regrouping can do this.** The used-ground contributor has the pointer: a side's memory of enemies met on that ground may be the common cause.
+- **Its full suite**, about 06:30: 99 of 99 on the default plan. 98 of 99 on the written plan, where `test_attack_codex` failed at "native engagement present". No script errors, and `test_hc_locality` passed in both. The failure is not put down to the fix. The regenerated plan put that test eighth in a mission whose earlier tests (`test_fallback_scope`, `test_peek_completion`, `test_lean`) had each used a cell of its ground, and the contributor had met the same thing with another neighbour: 3 of 6 beside `test_framework_guards` 500 m away, 6 of 6 once that test was moved, 8 of 8 on base and branch away from it. A replay with each neighbour in turn is prepared (`tmp/seven_review/codex.sh`) and has not run: it waited two hours behind the contributors' panels and was stopped at the tool's time limit. It is owed once the queue is free. **The written plan cannot become the suite's default while a regrouping can do this.** The used-ground contributor has the pointer: a side's memory of enemies met on that ground may be the common cause.
 - **Not recounted**: the lane counts above, the small fights and what ends a `doFire`.
 
 **What stays open**
 
-- **Soldiers standing in formation under RED.** In plain Arma lanes `doTarget` fired as soon and as often as `doFire` in every case but this one: 14.5 rounds against 23, ten soldiers each. The fights he measured are all YELLOW, so no panel covers it. The maintainer asked for reasonable aggression in RED. **A RED panel, master against the branch with a same-build control, should run before the merge.** It goes to the contributor at the next free slot.
+- **Soldiers standing in formation under RED: checked by the coordinator, and the fix holds.** In plain Arma lanes `doTarget` fired as soon and as often as `doFire` in every case but this one, 14.5 rounds against 23, and every fight he measured was YELLOW. The coordinator ran bCombat's real fire task in that lane on master and on the branch at the same moment, with his probe and an own reader (`tmp/fo_review/red.sh`, `red2.sh`, `red_pool.py`). The criterion was written first: suspect if the branch's median rounds fall below three quarters of master's in both rounds, or three fewer of twelve soldiers fire. Neither happened.
+
+  | Lane, master → branch | Soldiers a build | Fired | Rounds in 28 s | Rounds in the first 5 s | First round, median |
+  | --- | ---: | ---: | ---: | ---: | ---: |
+  | Squad member, RED | 72 | 64 → 67 | 26.4 → 27.5 | 3.0 → 2.2 | 2.7 → 3.1 s |
+  | Squad member, YELLOW | 72 | 70 → 67 | 26.6 → 25.7 | 3.0 → 2.5 | 2.8 → 2.9 s |
+  | Lone soldier, RED | 24 | 24 → 24 | 30.8 → 33.0 | 7.0 → 6.7 | 0.13 → 0.73 s |
+  | Lone soldier, YELLOW | 24 | 24 → 24 | 36.5 → 36.3 | 6.9 → 6.8 | 0.15 → 0.17 s |
+
+  Over 28 s nothing differs, and as many soldiers fire. **Under RED the first round comes later with the fix**: by 0.3 s on the mean for a lone soldier and 0.9 s for a squad member, each at 2.7 to 2.8 standard errors, and the member fires 0.8 fewer rounds in his first five seconds, at 2.4. By ten seconds the gap is gone. Under YELLOW no gap shows. In the first twelve-soldier round 5 of 24 members under YELLOW did not fire on the branch against 1 of 24. That was not a written criterion, so it was tested on 48 new soldiers a build: 48 fired on the branch and 47 on master. It was chance.
+
+  So the plain lane's gap of a third of the rounds is not there for bCombat's task. What is there is a slower opening under RED, indicated and not shown at three standard errors. It is the price of an order that hold fire can end, and the coordinator finds it worth paying. The maintainer should know it is there when he plays a squad under RED.
 - **The line-of-fire lock.** With line-of-fire safety on, which is off by default, a soldier whose lane was blocked when his task ended keeps `FIREWEAPON` off for as long as hold fire lasts. It was built against the lingering `doFire`, is no longer needed and would silence a mission's own `doFire` in that state. `test_lof_safety_crossing` asserts it. Removing it is a small separate change.
 - **Not checked by him**: a Headless Client, a change of machine, a player-led squad, a friend walking across the lane, terrain other than VR.
 
-**Recommendation**: merge once the RED panel shows no loss. The fault breaks a rule the mod puts first, that hold fire is the mission's and the player's to give, and the repair removes an order where another design would have added one.
+**Recommendation**: merge. The check under RED shows no loss of fire, and a first round that comes a little later. The fault breaks a rule the mod puts first, that hold fire is the mission's and the player's to give, and the repair removes an order where another design would have added one.
 
 ## The test repairs under review, and one fault they uncovered
 
@@ -633,6 +647,48 @@ Plain Arma does the same with a script's `doFire`, 18 of 18, and without any ord
 **Found and not fixed, the more serious one.** The end of a cover hold can wipe a mission's order. While Arma's attack order covers a personal move order, bCombat's hand-back takes the soldier for one standing on bCombat's own stop, and its `doFollow` clears the order underneath. In `bench_attack_codex` 24 of 26 orders were lost when the hold ended after the order, against 6 of 205 when it ended before. It is on v1.29 too. It also explains that benchmark's `gain`, which depends on where the 3 s maintenance round falls and not on the build. A cover run that times out under an attack order walks on as well, 23 of 25. The contributor is reopened for both on a branch of its own.
 
 **Recommendation: merge.** The suite goes from three to five failures a run to none, with reasons, and the one change to what soldiers do removes a walk nobody ordered.
+
+## The end of a hold that kept a mission's order, under review
+
+`claude/handback_keeps_order` at `80b7ebc`, handed back 24 December about 08:45. Cut from `claude/test_reliability` at `a5bbf36`, with master `30cfe51` merged in. Not merged: it changes what soldiers do in every fight. The record is `docs/plans/handback_keeps_order.md` on the branch.
+
+**The fault.** A soldier holds cover while his squad attacks, and a mission sends him somewhere with a `doMove`. Under the engine's `ATTACK` that order does not show. When the hold ended, bCombat sent him back to his formation and the order was gone: 20 of 20 soldiers on `a5bbf36`, at each of five ends of a hold. On v1.29 too. A second loss needs no `ATTACK`: the end of an overwatch pause gave `doFollow` over an order in plain view.
+
+**What the branch does**
+
+- **The hand-back looks first.** `bcombat_fnc_task_rejoin` interrupts the `ATTACK` for one frame, as the cleanup of a called-off run already does on `claude/test_reliability`, and reads the command below. If it is not bCombat's own, it gives no command and drops its claim. Where the existing guards forbid the interruption (a player's squad, a waypoint that ties him, a mission lock, hold fire) he gets the old hand-back, 3 of 189 counted.
+- **The overwatch pause** gives its `doFollow` only to a soldier with no command or already in formation. No interruption is involved.
+- **A benchmark repaired**: `bench_attack_codex` gave its order between the hold's cap and the sweep that ends the hold, so its `gain` measured which came first. Nine earlier runs are named whose `gain` is in doubt. Three records cite them (`attack_tactical_authority_codex.md`, its synthesis and `cover_leg_end.md`). Which sentences rested on `gain` has not been checked.
+- **A switch**, the script global `bcombat_handback_keeps_order`, turns the first change off.
+
+**His evidence that orders survive**: `test_handback_order`, six cases with an order, 120 of 120 soldiers walked to the ordered place in ten missions, where the old hand-back lost every one. In `bench_attack_codex` 14 of 32 orders were lost before and none after.
+
+**The price, as he names it.** After the interruption the `ATTACK` often stays away for seconds. Two limits he had written beforehand were about that, and both were met: later than 4 s or never for 24 of 60 hand-backs in `bench_attack` and 29 of 33 in 24 against 24, and 0.03 less of a soldier's time under an `ATTACK`. No limit on rounds, ground or survivors was crossed. One scripted scene loses fire after a hand-back, 9.4 rounds in 10 s against 4.0.
+
+**Recounted by the coordinator**
+
+- **The diff under `addons/`** read in full, 53 lines in four files. One issuer as before, the mode written and restored inside one frame while the claim is held, the `ownMove` mark kept until the next `doStop` or the release. Hygiene scan of his commits and `git diff --check` clean.
+- **The test**, from his raw outputs: ten missions passed on the branch. On the old code the first case fails, without the guards the player's squad case fails, and with the soldier's own `doMove` taken for a mission's the case for it fails.
+- **Survivors in the large fights**, with the coordinator's own reader over the per-soldier lines (`tmp/hk_review/recount.py`), switch off against on and the control beside it:
+
+  | Attackers alive at the end | Mission pairs | Switch off → on | Off → off, same moment |
+  | --- | ---: | ---: | ---: |
+  | Fights of 48 soldiers | 18 | 0.65 → 0.76, +0.10 with an error of 0.05 | 0.73 → 0.68, −0.05 with 0.07 |
+  | Every fight of the run, 8 to 96 soldiers | 30 | 0.68 → 0.77, +0.09 with 0.04 | 0.69 → 0.69, 0.00 with 0.05 |
+
+  His table has sixteen pairs and +0.10 with 0.06. Rounds a soldier are level in both, 22.7 → 23.0.
+- **It merges into the seven reviewed branches** with conflicts in the changelog and the written shard plan only.
+- **Not recounted**: the return times of the `ATTACK`, `bench_attack`, the count of hand-backs. No suite by the coordinator: the run queue is full of the contributors' panels. His were 96 of 96 on the written plan and 95 of 96 on the default one, with `test_peek_arrival` failing at a check that fails by turns on v1.29.
+
+**The coordinator's reading differs from his in one point.** His limits treat every second without the engine's `ATTACK` as harm. The fights do not bear that out. No measure of fire, ground or lives got worse, and in the large fights more attackers lived, at two standard errors over thirty pairs. What a soldier does in those seconds is take up his squad's `MOVE` along its route, which is what a hand-back is for and what the maintainer has asked of squads. So the interruption may be a gain and not a price. Neither is shown: thirty pairs at two standard errors is a lead, and `bench_attack` leans the other way, 4.1 → 3.5 alive of six with an error of 0.4 beside a control of −0.3.
+
+**Recommendation, in three parts**
+
+- **The overwatch pause's fix and the benchmark's repair** (`32fd51a`, `385c56f`): merge. They cost nothing in a fight and each stands alone.
+- **The hand-back that looks first**: a playtest before a merge, with the switch to compare. It changes the end of every hold under an `ATTACK`, 106 of 180 hand-backs in the small scenes and 83 of 1,177 in 24 against 24, for the sake of an order no counted fight gave. What to look for is in his record: attacks that lose heart, with men drifting back to the leader, or a man left standing in `STOP`.
+- **Two measurements are owed before a merge**: the change together with `claude/fire_order_release`, since both alter how long a soldier stays under an `ATTACK`, and one panel at 60 frames a second.
+
+**Still open after it**: the `doStop` on arrival, the `doStop` of a run that ends by itself and the line-of-fire sidestep can each take an order hidden under an `ATTACK`, and a mission's own `doStop` given there cannot be told from bCombat's. All four are listed in `docs/command_ownership.md` on the branch.
 
 ## The sweep, the route answers and the squad without a leader
 
@@ -766,6 +822,43 @@ Found by the first-contact contributor and confirmed by the coordinator in the c
 **Recommendation**: merge, after the maintainer has chosen for the five scenes, so that the mission digest changes once. The coordinator agrees with the contributor that all five should run at full detail: three do not change, and a benchmark of a travelling squad in contact should show the soldier a player meets nearby. Far-away behaviour is what most soldiers of a large mission run, and it deserves a scene of its own, written for it.
 
 **What a merge costs.** Every control so far is void for new panels, the two of 24 December included. The new ones are the shipped arms of his panels, `ab1-4cc8e21933ed` at cap 60 and `ab1-7408d2f73d58` at cap 30, for as long as neither the mission nor the mod changes. A branch keeps running 0.2 s until it takes master in.
+
+### Four decisions measured again at full detail
+
+`claude/far_away_decisions` at `ccc14d2`, handed back 24 December about 08:50. Research and probes only, on top of `claude/bench_shipped_defaults` at `57e4403` with master merged in. It goes into master with that branch, not before: its report links to that branch's record. The report is `docs/research/far_away_decisions.md` on the branch.
+
+**The four decisions stand. Nothing needs reverting.** One build (`d8aa46d`), shipped settings but for the one switched off, all arms of a block at the same moment in fresh missions, 30 fps, criteria committed before the runs. `bench_stride` could not test three of the four at any detail distance, because its contact lanes are bare ground and its RED lane lies off the map. So the claims ran in a stride scene with an enemy in every lane and walls in two, and in `bench_advance` without and with damage.
+
+| Decision | Verdict at full detail | What it did there |
+| --- | --- | --- |
+| Voluntary positioning | Stands: no cost. **Its benefit is untested** | Not one trip in 580 missions. A squad on a live waypoint may make a trip only from a hold |
+| Formation renewal | Stands, with a **larger** effect than recorded | About 41 renewed orders a squad. The gain comes after the shooting stops |
+| Movement and cover combined | Stands. The overlap its record left unconfirmed is shown | Four men moving at once in 10% of samples against 2%, all of it from the renewal |
+| Steady travel | Stands: level | Walks to cover given up as timed out: 3 of 232 with it, 24 of 108 without |
+
+**Recounted by the coordinator**, with an own reader of the benchmark rows in all 288 mission logs of the claims run (`tmp/fad_review/recount.py`), paired by block:
+
+| Ground, feature off → on | Bare lanes, north | Bare lanes, east | Walled lanes, north | Walled lanes, east |
+| --- | ---: | ---: | ---: | ---: |
+| Combined, 32 blocks | 22.0 → 29.6 m, +7.6 with an error of 1.0 | 18.9 → 28.4, +9.5 with 1.0 | 32.5 → 34.7, +2.1 with 1.5 | 20.3 → 33.1, +12.8 with 1.7 |
+| Renewal, one copy of its reference | 22.2 → 29.6, +7.4 with 1.1 | 19.2 → 28.4, +9.1 with 1.1 | 31.7 → 34.7, +3.0 with 1.3 | 18.8 → 33.1, +14.2 with 1.4 |
+| Steady travel | 22.0 → 21.9, −0.2 with 0.8 | 25.6 → 24.0, −1.6 with 1.0 | 31.2 → 32.1, +0.9 with 1.1 | 23.4 → 26.1, +2.7 with 1.6 |
+| Two copies of the shipped build | −0.5 with 0.9 | −1.3 with 1.0 | +1.0 with 1.2 | +1.8 with 1.1 |
+
+The combined row is his to the digit. The renewal row differs by a few tenths because his reference is the mean of two copies. Shots are level in every row. Hygiene scan and `git diff --check` clean. Not recounted: the advance scenes, the split of the lost ground and the arm that renews during the alarm.
+
+**What the study found beside its question**
+
+- **After a contact the shipped build has nothing that gets a squad moving again.** Long Strides replaced the formation renewal, and they need Arma's alarm to be down. For about 25 s after the last shot neither acts, and a squad on a MOVE stands two thirds of that time. Shipped against the renewal on bare ground: 7.5 m less before the turn, with an error of 0.9.
+- **The renewal beside Long Strides gives that ground back in the scene.** An arm in the test mission renews formation orders while the alarm is up and Long Strides are on: 21.1 → 30.0 m north on bare ground, +8.9 with an error of 1.2, higher in 16 of 16 blocks, no loss elsewhere beyond a tenth. It is all YELLOW. A RED squad is mostly under Arma's attack order, where nothing is renewed. What it does in a fight that goes on is not known: the scene with damage renewed 1.9 orders a squad.
+- **In full detail a squad loses its ground to posture, not to standing.** It stands as long as a far-away squad. It crawls at 0.8 m/s or walks crouched where the other gets up and runs at 3, and it goes on doing so while suppression fades: 11.5 of the 17.2 m are lost after the last shot. Returning fire and going prone together explain 84% of the loss, and neither does much alone.
+- **No other record rests a contact claim on a far-away scene.** All 45 benchmarks were checked.
+
+**For the maintainer, from the study**
+
+1. **Should the formation renewal also run while Arma's alarm keeps Long Strides away?** One more condition in `lib/maintenance.sqf`, no new setting. The contributor recommends a branch of its own with a 24 against 24 panel and a playtest before any merge, and the coordinator agrees. It bears on the two things the maintainer has named most often: squads that stay static after taking cover with nobody shooting, and the advance that stalls under Arma's alarm. Nobody is building it: no new contributor is started.
+2. **If the five scenes go to full detail, should `bench_stride` get walls in its contact lanes and all lanes on the map?** Yes. It is four lines and the mission digest changes with the switch anyway.
+3. **How long should a soldier stay low once the shooting has stopped?** A matter of taste as much as of figures: it looks careful and it is slow. Its price in a large fight is unmeasured, where two thirds of the moving is also done crouched or prone.
 
 ## `claude/harness_speed`
 
