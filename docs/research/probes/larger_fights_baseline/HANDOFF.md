@@ -6,7 +6,7 @@ Written 23 December 2026, 16:10–16:40, before the host's memory upgrade. Repor
 
 - **Question 1, the harness.** Is the teamfight harness (`bcfa7f0`), re-applied on master, ready to merge? **Yes, after the small fixes on this branch.** One decision first: the observer's only write into the mod is a pass-through timer on `bcombat_fnc_cover_evaluate`. Fairly sure; reviewed in full, and ordinary runs were shown unaffected.
 - **Question 2, the baseline.** Does master `c95a855` still stand still more than v1.25 `527e4d9` in a 24 v 24 assault? **Yes:** +0.10 in sustained stops in 10 of 10 pairs, late in the fight, leaders first, on MOVE with no task, under Arma's alarm. It was already there on `5f6d839`. Sure of the direction at 30 fps on this one scene.
-- **Question 3, the prototypes.** Does `claude/advance_under_contact` `707a734` reach the late stall? **(a), it rarely acts:** 19 bounds in 10 fights, 6 of 36 leader stalls ended by one, no late row beyond the same-build spread. Fairly sure on 10 pairs from a shared machine. The formation-refresh control `5e0656f`: REFRESH_ONE_LINE
+- **Question 3, the prototypes.** Does `claude/advance_under_contact` `707a734` reach the late stall? **(a), it rarely acts:** 19 bounds in 10 fights, 6 of 36 leader stalls ended by one, no late row beyond the same-build spread. Fairly sure on 10 pairs from a shared machine. The formation-refresh control `5e0656f` acts on 6 pairs: sustained stops 0.40 → 0.36 (5/0/1, twice the same-build spread), through followers. Its leaders stood on MOVE more late in the fight (4 of 5). Descriptive, shared machine.
 
 ## Results
 
@@ -25,7 +25,7 @@ Written 23 December 2026, 16:10–16:40, before the host's memory upgrade. Repor
 | Prototype late rows within spread: stalls 37 (610 s) vs 36 (533 s), 5/0/5; stops 0.39/0.38, 7/1/2 | `recount.py ab1-cfaf130d8e2b` | as above | Shared machine |
 | Prototype costs: blind stationary +0.03 (8/10), rounds from protected positions −1.9 (8/10); losses, defenders alive, exposure unchanged | `teamfight_analysis.py ab1-cfaf130d8e2b` | as above | Shared machine; may be chance |
 | A bound: leader runs ~24 m forward in ~10 s, lands screened, unhit, ends ~20 m further ahead of squad, stands again; gap persists 20 s | `bounds.py --list late`; 9 leader bounds | as above | Small n (9) |
-| Formation-refresh control `5e0656f` | `ab1-6011643155d6` (6 pairs) | REFRESH_FPS | REFRESH_TRUST |
+| Formation-refresh control `5e0656f`: sustained stops 0.40 → 0.36 (−0.07..−0.01, 5/0/1); late standing −0.06 (5/0/0 of 5); gain +17 m (2/0/4); leaders on MOVE with no task late +0.07 (1/0/4 of 5), after 90 s +0.09 (1/0/5); stalls 17 (326 s) vs 23 (362 s) | `ab1-6011643155d6` (6 pairs); `teamfight_analysis.py`, `recount.py` | 30.1 mean, `ratiomin` 0.91–0.93, `fpsmin` ~4 in 6 of 12 | Shared machine, 6 pairs, descriptive |
 
 ## Dead ends
 
@@ -57,7 +57,7 @@ Finished and usable, all under `/home/ced/Projects/bCombat/.claude/worktrees/age
 | `ab1-cde2b6ef98fa` | `tmp/runner/.hemttout/test/ab/` | master vs hand-back `28bd50b` | 6 | 20261225 | alone |
 | `ab1-c5369f37c142` | `tmp/runner/.hemttout/test/ab/` | `5f6d839` vs master | 10 | 20261226 | alone |
 | `ab1-cfaf130d8e2b` | `tmp/runner/.hemttout/test/ab/` | master vs advance under contact `707a734` | 10 | 20261227 | shared (heavy) |
-| `ab1-6011643155d6` | `tmp/runner/.hemttout/test/ab/` | master vs formation-refresh control `5e0656f` | 6 | 20261228 | shared (heavy) REFRESH_RUN_STATE |
+| `ab1-6011643155d6` | `tmp/runner/.hemttout/test/ab/` | master vs formation-refresh control `5e0656f` | 6 | 20261228 | shared (heavy) |
 
 Each panel ran from `tmp/runner` as one `heavy` run (13–15 min for 10 pairs, ~8–10 min for 6):
 
@@ -72,6 +72,7 @@ SC=broken_ground_24v24_w,broken_ground_24v24_e
 Planned and never run:
 
 - **A second panel of the prototype, on an upgraded, unshared machine.** `heavy`, ~15 min: `--base c95a855 --head 707a734 --repeat 5 --order-seed 20261229`. Worth it only if the `fpsmin` question matters for the reading.
+- **Ten pairs of the formation-refresh control on an unshared machine.** `heavy`, ~15 min: `--base c95a855 --head 5e0656f --repeat 5 --order-seed 20261230`. See the remaining plan, step 4.
 - **A debug probe of why the prototype rarely bounds.** Turn on bCombat debug level 30 in the bench for both builds, one repeat (`heavy`, ~8 min), then grep `advance search` and `advance offer`: how many searches found no screened slot, how many offers lost the comparison.
 
 ## The remaining plan
@@ -81,7 +82,7 @@ Planned and never run:
    - At 60 fps the overall gap to v1.25 held in 6 of 6 pairs, but the leader-stall measure separated the builds in only 2 of 5. The 30 fps panel's `fpsmin` was 15.6–17.5. If leader stalls are frame-rate sensitive, then this report's "leaders first" is a 30 fps result. Rerun `recount.py` on the 60 fps run, and compare leader still-on-MOVE-no-task with ≤6 defenders, and episodes, per pair, before relying on the leader claim.
    - A static study on `claude/late_stall_origin` attributes v1.25's shorter stands to its recovery routine re-issuing the leader's move every three seconds. That fits what this panel shows: v1.25's leaders stand less, its stands are shorter, and the alarm doesn't differ. If true, the decisive test is a panel of master plus a re-issued leader move (or the old recovery on leaders only) against master. Expect the leader-stall seconds to fall toward v1.25's 232 s per ten missions.
 3. **On the prototype.** It acts too rarely here to judge its effect. If the debug probe shows that most searches find no screened slot, the lane or screening rule is the limit, not the trigger. If most offers lose, the comparison's values are the limit.
-4. **On the formation-refresh control:** REFRESH_PLAN
+4. **On the formation-refresh control.** Six pairs suggest it moves the squad and not the stalled leader. Run ten pairs on an unshared machine: `heavy`, ~15 min, `--base c95a855 --head 5e0656f --repeat 5 --order-seed 20261230`. If sustained stops still fall by ≥0.03 in ≥8 of 10 while leader rows rise, then it is a follower fix. Pair it with something aimed at the leader (the re-issued leader move from `claude/late_stall_origin`), and test both together against master. If the drop shrinks to within ±0.02, then drop it.
 
 ## Where I would doubt this work
 

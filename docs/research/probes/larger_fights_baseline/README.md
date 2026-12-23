@@ -53,5 +53,7 @@ Positional, with no layout version. Check `tools/test_harness/bcombat_test.VR/be
 | `ab1-56e41edb9bf2` | master / master | 20261224 | `944039d` |
 | `ab1-cde2b6ef98fa` | master `c95a855` / hand-back `28bd50b`, `--repeat 3` | 20261225 | `6f3fa60` |
 | `ab1-c5369f37c142` | `5f6d839` / master `c95a855` | 20261226 | `6f3fa60` |
+| `ab1-cfaf130d8e2b` | master `c95a855` / advance under contact `707a734` | 20261227 | `6f3fa60`, shared machine |
+| `ab1-6011643155d6` | master `c95a855` / formation-refresh control `5e0656f`, `--repeat 3` | 20261228 | `6f3fa60`, shared machine |
 
 The raw directories stay in the study's worktree, ignored by Git: the first two under `.hemttout/test/ab/`, the last two under `tmp/runner/.hemttout/test/ab/` (a detached checkout of `6f3fa60`). Copy a run before the worktree is removed if it should outlive it.

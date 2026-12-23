@@ -13,6 +13,8 @@
 - **Since when.** Before this week. `5f6d839`, master on 22 December before voluntary positioning, long strides and Keep Moving Under Fire, reads 0.39 against master's 0.41 in the same panel (+0.02, higher on master in 8 of 10, interval −0.01 to +0.04). This week's merges did not reduce the stall. Master's leaders may stand a little more late in the fight than on `5f6d839` (7 of 8 pairs, about twice the same-build swing), which ten pairs do not settle. The week's clearest gain is more hits from protected positions with a confirmed sighting (10 of 10).
 - **Under Arma's alarm.** In every mission that logged it (16 on master, 10 on `5f6d839`, 6 on the hand-back branch), Arma's alarm came up 4 to 11 s into the fight and never lapsed for any squad: 0 lapses in 192 squad-fights. It was up in every leader second after 20 s and through every leader stall. The COMBAT hand-back of `claude/combat_handback` waits for the alarm to lapse, so it never acted: no order given back in 36 squad-fights over six pairs. Its differences from master there have no mechanism, since the branch issued no order master did not.
 
+- **Follow-up, two prototypes** ([below](#follow-up-prototypes-that-aim-at-the-late-stall)). Advance under contact `707a734` rarely acts here (19 bounds in ten fights, 6 of 36 leader stalls ended by one) and leaves the late rows within the same-build spread. The formation-refresh control `5e0656f` cuts sustained stops (0.40 to 0.36, 5 of 6 pairs) through the followers, while its leaders stand more. Both ran on a shared machine.
+
 **Limits.** One scene (broken ground on VR, three squads a side, 150 s, objective 166 m away), dedicated server only, 30 fps, ten mission pairs per comparison (six for the hand-back). "No task" is the observer's reading of bCombat's task and hold records. It does not exclude a formation wait, an engine plan or a transient action between samples. The leader is approximated as the lowest living soldier of its squad. Everything here is automated, none of it a playtest.
 
 **Implication.** Nothing merged this week reaches the soldier who stalls, and nothing on the hand-back branch does either. The recount points at the leader in COMBAT, under Arma's alarm, on a live MOVE route without a task, late in the assault, as the coordinator's recount of the playtest build did. Long strides and the hand-back both wait for the alarm to lapse, which in a continuous assault it never does. A fix has to act on that leader while the alarm is up.
@@ -214,7 +216,7 @@ With the alarm up throughout, the branch's code differs from master only in book
 
 Added 23 December, at the coordinator's request, after the baseline above. Same scene, invocation and readers, from the runner checkout at `6f3fa60`, whose mission is the one used for the hand-back and `5f6d839` runs.
 
-**Answer: (a), the advance-under-contact prototype rarely acts here either.** It bounded 19 times in ten fights, nine of them by attacking leaders, and ended 6 of the 36 leader stalls of 10 s or more. The late-fight leader rows and sustained stops stay within the same-build spread. When it does act it does what it was written to do: the leader runs about 24 m forward to a screened slot, unhit, and ends about 20 m further ahead of the squad, then stands again. FORMATION_REFRESH_ANSWER
+**Answer: (a), the advance-under-contact prototype rarely acts here either.** It bounded 19 times in ten fights, nine of them by attacking leaders, and ended 6 of the 36 leader stalls of 10 s or more. The late-fight leader rows and sustained stops stay within the same-build spread. When it does act it does what it was written to do: the leader runs about 24 m forward to a screened slot, unhit, and ends about 20 m further ahead of the squad, then stands again. The formation-refresh control `5e0656f` acts, on six pairs. Sustained stops fell from 0.40 to 0.36 in 5 of 6 pairs, twice the same-build spread, because followers move more. Its leaders stood on MOVE more, not less, late in the fight (4 of 5 pairs), so it does not reach the stalled leader either.
 
 ### The advance-under-contact prototype
 
@@ -280,9 +282,32 @@ Two measures moved against the prototype beyond the control: blind stationary ti
 
 The leader runs forward, lands screened and is not hit. Then it stands again, now far ahead of its squad, and the squad does not close the gap. Twenty seconds after landing the lead was still 12 to 48 m (median about 35) in the eight bounds whose squad was still fighting. Followers' bounds (7) ran 22 m but gained only 7 m toward their slots, and kept their place in the squad (lead −2 → +1 m). Example: `ab1-cfaf130d8e2b` `head-s10.log`, leader uid 0 bounding at 82 s with six defenders left. It covered 28 m in 17 s, from 18 m to 44 m ahead of its squad, screened, with no enemy in sight, then stayed there on MOVE, 45 m ahead 20 s later.
 
-**Frame rate.** This panel shared the machine with other agents' runs; the earlier ones had it alone. Mean server frame rate 30.1 in every mission, `ratiomin` 0.90 to 0.93 (alone 0.91 to 0.92), `simWall` 1.00. Frame time at the 95th percentile averaged 45 to 46 ms (alone 42) and the observer's step 6.0 ms (alone 4.5 to 5.1). `fpsmin` fell to 3.7 to 4.5 in 10 of 20 missions, 6 master and 4 prototype, against 14.9 to 17.9 in all 72 missions run alone. The observer's own frame-time count in those fights has no frame over 85 ms. That does not fit a 16-frame average of 4 fps, so the dip is unexplained. The host had 3 to 16 of 32 logical CPUs busy and 8 to 14 GiB free (`hostcpu.csv`, 15:29 to 15:43). I judged no pair starved, because simulation kept real time and no observed frame was long. I counted every pair: the dipped missions fall on both builds and their measures do not sit apart from the others. REFRESH_PERF
+**Frame rate.** This panel shared the machine with other agents' runs; the earlier ones had it alone. Mean server frame rate 30.1 in every mission, `ratiomin` 0.90 to 0.93 (alone 0.91 to 0.92), `simWall` 1.00. Frame time at the 95th percentile averaged 45 to 46 ms (alone 42) and the observer's step 6.0 ms (alone 4.5 to 5.1). `fpsmin` fell to 3.7 to 4.5 in 10 of 20 missions, 6 master and 4 prototype, against 14.9 to 17.9 in all 72 missions run alone. The observer's own frame-time count in those fights has no frame over 85 ms. That does not fit a 16-frame average of 4 fps, so the dip is unexplained. The host had 3 to 16 of 32 logical CPUs busy and 8 to 14 GiB free (`hostcpu.csv`, 15:29 to 15:43). I judged no pair starved, because simulation kept real time and no observed frame was long. I counted every pair: the dipped missions fall on both builds and their measures do not sit apart from the others.
 
-FORMATION_REFRESH_SECTION
+### The formation-refresh control
+
+`ab1-6011643155d6`: master `c95a855` against `claude/advance_under_contact_control` `5e0656f`, six mission pairs (three per orientation), seed 20261228, 484 s, all healthy, on a shared machine. The only change is that bCombat's formation refresh also runs while the group reads COMBAT, with long strides on. On master the refresh is off whenever long strides are on. Six pairs give descriptive intervals only.
+
+| Measure | Master | Control arm | Δ | Pairs | Same-build Δ (pairs, ten) |
+| --- | ---: | ---: | ---: | :---: | :---: |
+| Sustained stops | 0.40 | 0.36 | −0.04 (−0.07 to −0.01) | 5/0/1 | +0.00 (6/1/3) |
+| Standing still, six or fewer defenders | 0.71 | 0.67 | −0.06 | 5/0/0 of 5 | −0.02 (5/0/2 of 7) |
+| Attackers moving after 90 s | 0.28 | 0.32 | +0.04 | 1/0/5 | −0.02 (6/0/4) |
+| Attacker gain along the axis, m | 57.6 | 74.9 | +17.2 (−4.1 to +40.4) | 2/0/4 | −3.3 (4/0/6) |
+| Four or more of a squad advancing at once | 0.07 | 0.10 | +0.03 | 2/0/4 | −0.01 (5/1/4) |
+| Leader still on MOVE without a task, six or fewer defenders | 0.48 | 0.51 | +0.07 | 1/0/4 of 5 | −0.07 (6/0/1 of 7) |
+| Leader still on MOVE without a task, after 90 s | 0.43 | 0.52 | +0.09 | 1/0/5 | −0.03 (7/0/3) |
+| Follower still on MOVE without a task, six or fewer defenders | 0.59 | 0.58 | −0.01 | 3/0/2 of 5 | −0.03 (4/0/3 of 7) |
+| Leader stall episodes of 10 s or more after 20 s, six missions | 17 (326 s) | 23 (362 s) | | 3/0/3 by seconds | 3/0/7 |
+| Attackers alive at 150 s | 0.84 | 0.81 | −0.03 | 3/1/2 | −0.05 (5/0/5) |
+| Defenders alive at 150 s | 0.19 | 0.14 | −0.05 | 4/0/2 | +0.06 (3/2/5) |
+| Blind stationary behind cover | 0.15 | 0.17 | +0.02 | 1/1/4 | −0.01 (5/0/5) |
+| Rounds from protected positions with a confirmed sighting, per soldier | 12.5 | 11.2 | −1.4 | 4/0/2 | −0.3 (5/0/5) |
+| Exposed idle | 0.12 | 0.11 | −0.00 | 4/0/2 | −0.01 (5/3/2) |
+
+**It acts, but not on the leader who stalls.** Sustained stops fell in 5 of 6 pairs, by twice the same-build spread. The squad stood still less late in the fight (5 of 5) and moved more after 90 s (5 of 6). The gain rose by 17 m, inside a wide interval. The leaders went the other way: on MOVE without a task more often late in the fight (4 of 5) and after 90 s (5 of 6), and their stalls did not shorten. The refresh renews followers' formation moves. That would explain followers closing up on a leader who still stands, but it is inferred, not traced. The cost side shows no clear loss: casualties are level, defenders alive fell a little, and blind time and rounds from protected positions moved slightly against the arm, as for the prototype. Six pairs on a shared machine. This is worth a ten-pair panel on a machine with no other runs before anyone reads the sign of the leader rows.
+
+**Frame rate.** Shared, as for the prototype: 30.1 fps in every mission, `ratiomin` 0.91 to 0.93, frame time at the 95th percentile 42 to 43 ms. `fpsmin` fell to 4.0 to 4.8 in 6 of 12 missions (4 master, 2 control arm). The same reading as above applies, and no pair was repeated.
 
 ## Implications
 
@@ -294,4 +319,4 @@ FORMATION_REFRESH_SECTION
 
 ## State and what is left
 
-Complete for the questions asked. Not measured: v1.25's alarm and orders (its runs predate the squad line), the other scenes of the panel (village, waypointless shift, route edit, Altis), a headless client, and any playtest. Worth doing next, in this order: inspect two or three of master's late leader stalls in the replay (for example `ab1-f6a503c2a9af` `head-s10.log`, A1 from 115 s) to see what the leader is waiting on; then try the coordinator's cheap control, the formation refresh while the alarm is up, on this panel against master.
+Complete for the questions asked, including the two follow-up panels. Not measured: v1.25's alarm and orders (its runs predate the squad line), the other scenes of the panel (village, waypointless shift, route edit, Altis), a headless client, and any playtest. Worth doing next, in this order: inspect two or three of master's late leader stalls in the replay (for example `ab1-f6a503c2a9af` `head-s10.log`, A1 from 115 s) to see what the leader is waiting on; then try the coordinator's cheap control, the formation refresh while the alarm is up, on this panel against master.
