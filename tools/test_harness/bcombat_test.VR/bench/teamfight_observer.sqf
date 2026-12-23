@@ -1,8 +1,11 @@
 // Shared multi-squad teamfight observer for opt-in benchmarks.
-// Strictly read-only with respect to gameplay: never mutates bcombat_* state,
-// never issues AI commands, never calls reveal, and never feeds ground truth
-// back into soldier decisions. Compatible with current master, v1.25 (527e4d9),
-// and future movement/cover prototypes via guarded variable/function lookups.
+// Read-only with respect to gameplay: it never issues AI commands, never calls reveal,
+// never sets a bcombat_* setting or unit variable and never feeds ground truth back into
+// soldier decisions. One write into the mod: in full mode it wraps the global
+// bcombat_fnc_cover_evaluate with a pass-through timer for the length of the fight
+// (search counts in BTF_PERF) and restores it afterwards. Its own state is BTF_* only.
+// Compatible with current master, v1.25 (527e4d9) and later prototypes through guarded
+// variable and function lookups.
 
 BTF_round1 = { (round ((_this) * 10)) / 10 };
 BTF_round2 = { (round ((_this) * 100)) / 100 };
@@ -1410,7 +1413,7 @@ BTF_runObservedFight = {
 			["obsMs", "0.00"],
 			["srchTot", "na"],
 			["srchMaxF", "na"],
-			["locSrv", "1.00"]
+			["locSrv", "na"]
 		]
 	};
 
