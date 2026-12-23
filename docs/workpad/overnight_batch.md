@@ -270,3 +270,25 @@ Launched on 23 December about 15:30, while the simulation queue was the bottlene
 | `claude/framework_compatibility` | What do Antistasi Ultimate, ACE3 and Zeus Enhanced do to a soldier and to a short-lived agent, read from their public source against bCombat's guards | It is where the mod is played, with three Headless Clients, and it answers by reading part of what holds `claude/route_planner_agent` |
 
 Each hands back ranked findings, what is fine, and the runs it wants scheduled. None may be merged without review. A research report alone is the coordinator's to merge.
+
+## The planned restart
+
+*Agreed in principle with the maintainer on 23 December about 16:00. Not yet scheduled. Nothing has been wound down.*
+
+The maintainer has a second 32 GiB stick for dev2: 32 to 64 GiB, single to dual channel. Installing it means a shutdown, which ends every agent and the coordinator session, since both run on that host.
+
+**Why it is worth doing mid-batch.** Since the queue change the host ran a median of 10 servers and at most 15, where available memory reaches the 7 GiB at which the harness stops admitting. CPU sat at a median of 2.9 of 32 logical CPUs and never passed 16. zram swap held 12.7 of 15.5 GiB. About eight heavy runs were waiting, one at a time. And `claude/harness_speed` measures the machine, so its numbers go stale at the upgrade.
+
+**What a reboot destroys.** Every agent's working context and the coordinator's. `/tmp`, which is tmpfs: the session scratchpad, the harness's temporary directories and every queue wait. Worktrees with their raw output, the game volume and commits survive on disk. Resuming a subagent after its parent process has restarted is untested: assume it cannot be done.
+
+**Procedure.**
+
+1. *Status round*, sent 16:05 to the nine running agents: done, remaining, time to finish, what is queued. The harness agent was told to hold every run that measures the machine and to release its queued heavy runs. All were told to commit and push now.
+2. *Sort.* An agent that can finish within about an hour without new heavy runs finishes. The rest hand over.
+3. *Handoff on the branch, committed and pushed*: dead ends and why, how far each result can be trusted, exact commands and where raw output is, what was queued and never ran, the remaining plan with its decision rules.
+4. *The coordinator reads each handoff and asks one round of questions* while its author still has the context.
+5. *Drain.* The coordinator takes the queue's `solo` place so running runs finish and none start. No paired series straddles the hardware change.
+6. *After boot.* Confirm both sticks and their speed, and run a memory test pass. Re-measure the limits, rerun one comparison from before the upgrade as calibration, including the scene that starved, and widen the queue. Same-build spread is never pooled across the change.
+7. *Successors.* The resumed session runs the current Claude Code, where `opus` is Opus 5.6. One successor per unfinished branch, in a new worktree, reading raw output from the old one. Its brief is the original brief, the handoff, and a bounded review first: recount the headline numbers from raw output, list what it would not sign, and report disagreements to the coordinator.
+
+**For a successor coordinator.** Agent identifiers, briefs and the first night's reports are in the main checkout on dev2 under `tmp/ov/` (`NOTES.md`, `briefs/`, `scratch_copy/`). The queue wrapper and the host log are under `tmp/overnight/`.
