@@ -107,6 +107,6 @@ TRIAL
 **The build of "again" in fights.** Written after the trial on the test's soldiers, which it passed, and before any fight with it. The build differs from the probe in two ways: it does not count a frame without any plan as a plan that left the spot, and it keeps the existing repeat after 3 s without headway.
 
 - K1 again, 16 missions an arm, the build beside two copies of the reference: the same bar as above.
-- `bench_attack` and `bench_contact` (24 fresh missions an arm at 30 fps, 12 at 60) and 24v24 (12 an arm at 30 fps), the build beside two copies of the reference at the same moment, all with the observer.
+- `bench_attack` and `bench_contact` (25 fresh missions an arm at 30 fps, 15 at 60) and 24v24 (12 an arm at 30 fps), the build beside three copies of the reference at the same moment, all with the observer.
 - **It costs something**, and is not proposed, if soldiers sent by `moveTo` who live stand still more than 1 s longer (median) than in the pooled copies, if fewer of them arrive by 10 points or more, or if any headline measure of the benchmarks moves against it by more than the two copies differ from each other *and* outside the 95% interval of the pooled copies.
 - A gain in the fights is not expected to show. About 1% of cover moves can change.
