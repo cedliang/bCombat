@@ -25,6 +25,9 @@ The initial v1.25 series is complete. Each report opens with its findings and li
 
 | Investigation | Decision | Runtime and harness | State |
 | --- | --- | --- | --- |
+| [Simulation speed](time_acceleration.md) | Which benchmarks can run faster and what changes with an idle client? | Linux 2.22 · `6eb6de8` · [replay](probes/time_acceleration/README.md) | Complete |
+| [Frame rate and host CPU](benchmark_frame_rate.md) | Which idle cap matches a connected server and when does the host run out of CPU? | Linux 2.22 · `6eb6de8` · [replay](probes/time_acceleration/README.md#normal-speed-and-host-cpu) | Complete |
+| [Harness speed](harness_speed.md) | Does a benchmark conclusion depend on the idle frame cap, can the Headless Client tests be split deterministically, and does launch pacing pay on this host? | `527e4d9`, `72629aa`, `c95a855` on harness `claude/harness_speed` · [handoff](probes/harness_speed/HANDOFF.md) | Complete |
 | [Maintenance decisions](maintenance_decisions.md) | During a halt, does call order cost a useful alternative or cause a needless second move? | P2 candidate `c4c1926` | Complete |
 | [Cover movement under fire](cover_freeze.md) | What holds a stationary soldier after a move is issued, and what gets them moving? | Unloaded engine, `5354485`, `c4c1926` and [confirmation on `7ac4152`](cover_freeze.md#confirmation-on-the-playtested-build) | Complete |
 | [Reachable cover](reachable_cover.md) | Can a better approach score replace costly checks of extra wall-end destinations? | v1.26 `9ad144b`, harness `8098148` · [replay](probes/reachable_cover/README.md) | Complete |
