@@ -24,6 +24,7 @@ eight and travel +y; the leader is the lowest living uid of a squad, as in the b
 """
 import collections
 import json
+import math
 import statistics
 import sys
 from pathlib import Path
@@ -51,6 +52,54 @@ def bucket(d):
 
 def window(t):
     return '0-30' if t < 30 else '30-90' if t < 90 else '90+'
+
+
+def far(u):
+    """His destination is over 25 m away, as recount.py has it (field 16, the engine's planned end)."""
+    return bool(u[16]) and max(map(abs, u[16])) < 500 and math.dist(u[1:3], u[16]) > 25
+
+
+def stalls(ticks, evts, times, defenders):
+    """Seconds of each leader stall of 10 s or more (recount.py's: still, no task, destination over 25 m), by what held
+    him. The first that applies: he fired in the last 3 s, he sees an enemy himself, he is over 25 m ahead of the
+    squad's centre, a round or a sighting came in the last 6 s (approximate: suppression events only), nothing seen."""
+    shots, rounds = collections.defaultdict(list), collections.defaultdict(list)
+    for e in evts:
+        if e[1] == 'shot':
+            shots[e[2]].append(e[0])
+        if e[1] == 'sup':
+            rounds[e[2]].append(e[0])
+    out, run = collections.Counter(), {}
+
+    def close(sq):
+        rows = run.pop(sq, [])
+        if rows and rows[-1][0] - rows[0][0] >= 10:
+            for (t, what), (t2, _) in zip(rows, rows[1:]):
+                out[(what, 'all')] += t2 - t
+                if defenders(t) <= 6:
+                    out[(what, '6 or fewer')] += t2 - t
+
+    for t in (t for t in times if t >= 20):
+        squads = collections.defaultdict(list)
+        for uid, u in ticks[t].items():
+            if uid < 24 and u[11]:
+                squads[uid // 8].append(u)
+        for sq in range(3):
+            us = sorted(squads.get(sq, []), key=lambda u: u[0])
+            u = us[0] if us else None
+            if u is None or u[4] >= 0.3 or u[8] != 0 or not far(u):
+                close(sq)
+                continue
+            ahead = u[2] - statistics.mean(m[2] for m in us[1:]) if us[1:] else 0
+            what = ('fired in the last 3 s' if any(t - 3 <= s <= t for s in shots[u[0]]) else
+                    'sees an enemy himself' if u[14] else
+                    'over 25 m ahead of his squad' if ahead > 25 else
+                    'a round close by in the last 6 s' if any(t - 6 <= s <= t for s in rounds[u[0]]) else
+                    'none of these')
+            run.setdefault(sq, []).append((t, what))
+    for sq in list(run):
+        close(sq)
+    return out
 
 
 def mission(log):
@@ -120,10 +169,13 @@ def mission(log):
             role, _, held = e[3][3].partition(' ')
             strides.append({'t': e[0], 'uid': e[2], 'role': role, 'held': held or 'none', 'trig': e[3][2], 'def': defenders(e[0]),
                             'after': follow(e[2], e[0]), 'walk': restless(e[2], e[0])})
-    ends = collections.Counter(e[3][3] for e in evts if e[1] == 'own' and e[3][0] == 'stride' and e[3][1] == 'walking')
-    refused = collections.Counter(e[3][3] for e in evts if e[1] == 'own' and e[3][0] == 'stride' and e[3][1] == 'refused')
-    refused_late = collections.Counter(e[3][3] for e in evts if e[1] == 'own' and e[3][0] == 'stride'
-                                       and e[3][1] == 'refused' and defenders(e[0]) <= 6)
+    # The defenders hold a position and are not the question: their strides are counted, and left out of every table.
+    defending = sum(s['uid'] >= 24 for s in strides)
+    strides = [s for s in strides if s['uid'] < 24]
+    mine = [e for e in evts if e[1] == 'own' and e[3][0] == 'stride' and e[2] < 24]
+    ends = collections.Counter(e[3][3] for e in mine if e[3][1] == 'walking')
+    refused = collections.Counter(e[3][3] for e in mine if e[3][1] == 'refused')
+    refused_late = collections.Counter(e[3][3] for e in mine if e[3][1] == 'refused' and defenders(e[0]) <= 6)
 
     # Long stands: a leader still on MOVE with no task for 20 s running, after 20 s of fight. Once per stand.
     stands, since, done = [], {}, set()
@@ -201,7 +253,8 @@ def mission(log):
                         'centre': ((cx - lead[1]) ** 2 + (cy - lead[2]) ** 2) ** 0.5, 'sees': bool(lead[14]),
                         'exposed': lead[12] < 2, 'hit': any(t - dt < h <= t for h in hits.get(lead[0], [])),
                         'killed': t - dt < deaths.get(lead[0], -1) <= t})
-    return {'strides': strides, 'ends': ends, 'stands': stands, 'refused': refused, 'refused_late': refused_late,
+    stall = stalls(ticks, evts, times, defenders)
+    return {'strides': strides, 'defending': defending, 'stall': stall, 'ends': ends, 'stands': stands, 'refused': refused, 'refused_late': refused_late,
             'coh': coh, 'dt': dt, 'setoffs': setoffs, 'doing': doing}
 
 
@@ -228,7 +281,7 @@ def main():
         args = args[2:]
     by = collections.defaultdict(lambda: {'strides': [], 'ends': collections.Counter(), 'stands': [], 'missions': 0,
                                           'refused': collections.Counter(), 'refused_late': collections.Counter(),
-                                          'coh': [], 'dt': 0.5, 'setoffs': [],
+                                          'coh': [], 'dt': 0.5, 'setoffs': [], 'defending': 0, 'stall': collections.Counter(),
                                           'doing': collections.defaultdict(lambda: [0.0, 0, 0, 0.0])})
     for d in args:
         for log in sorted(Path(d).glob('*-s*.log')):
@@ -236,6 +289,8 @@ def main():
             agg = by[log.name.split('-')[0]]
             agg['strides'] += m['strides']
             agg['ends'].update(m['ends'])
+            agg['defending'] += m['defending']
+            agg['stall'].update(m['stall'])
             agg['refused'].update(m['refused'])
             agg['refused_late'].update(m['refused_late'])
             agg['coh'] += m['coh']
@@ -262,6 +317,18 @@ def main():
     for b, a in sorted(by.items()):
         if a['refused']:
             print(f"- {b}: " + ', '.join(f"{k} {v}/{a['refused_late'][k]}" for k, v in a['refused'].most_common()))
+    if any(a['defending'] for a in by.values()):
+        print('\nDefenders are left out of every table. Their strides: '
+              + ', '.join(f"{b} {a['defending']}" for b, a in sorted(by.items())) + '.')
+    print('\n## What held a leader during his stalls of 10 s or more, seconds per mission\n')
+    print('The first that applies to each sample; "a round close by" is approximate.\n')
+    whats = ['fired in the last 3 s', 'sees an enemy himself', 'over 25 m ahead of his squad', 'a round close by in the last 6 s', 'none of these']
+    print('| Build | Defenders | ' + ' | '.join(whats) + ' | All |')
+    print('| --- | --- | ' + '---: | ' * (len(whats) + 1))
+    for b, a in sorted(by.items()):
+        for when in ('all', '6 or fewer'):
+            v = [a['stall'][(w, when)] / max(a['missions'], 1) for w in whats]
+            print(f"| {b} | {when} | " + ' | '.join(f'{x:.1f}' for x in v) + f' | {sum(v):.1f} |')
     print('\n## Target Arma still kept for the soldier at the stride\n')
     for b, a in sorted(by.items()):
         if a['strides']:
