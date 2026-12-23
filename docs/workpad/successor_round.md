@@ -219,6 +219,21 @@ The successor's count on its own thresholds, master and arm:
 - **Commands per mission:** 21 and 20 to leaders, 77 and 64 to followers, hardly any to a man in a hold.
 - **The cost is cohesion**, as the alarm-strides probe showed on open ground, and by an earlier study a squad on personal moves no longer follows a waypoint edit.
 
+**What v1.25's pace cost: a moved waypoint.** The successor ran the route-edit scene (`route_edit_24v24`, cap 30, six pairs per arm) and counted living men still planning to the old goal four seconds or more after the waypoint was moved, master and the arm:
+
+| Arm | Master | Arm | Note |
+| --- | --- | --- | --- |
+| v1.25 itself | 2 of 134 | 111 of 133 | 105 of them still past 30 s. Leaders planning to the new goal in 0.71 against 0.07 of frames |
+| Arm A, the routine restored for everyone | 1 of 119 | 36 of 120 | After the edit the routine sent men to the old goal 50 times by `doMove` and 30 by `doFollow` |
+| The routine on followers only | 2 of 127 | 10 of 116 | |
+| Leader told to follow himself | 1 of 128 | 0 of 126 | |
+
+So v1.25's squads largely ignored a moved waypoint, and the restored routine brings a third of that back. Waypoint obedience is one of the things the maintainer has asked to keep.
+
+**Telling the leader to follow himself does not help** (arm B, leader only, ten pairs per cap). At cap 30 leader stall seconds went from 534 to 740 per ten missions, lower in 3 of 10 pairs. At cap 60 from 612 to 464, lower in 6 of 10, with sustained stops no better. The formation leaders were the same before and after in all 524 issues: the leader still waits for his squad.
+
+**No sign of extra harm from the restored routine.** Hits in the ten seconds after one of its commands, per 100, beside master's soldiers at rest on a move order in the same visible state: leaders 1.7 against 3.1 at cap 30 and 7.0 against 7.2 at cap 60, followers 0.7 against 2.1 and 2.0 against 2.8. The intervals are wide and overlap.
+
 The successor does not recommend the arm as it stands and the coordinator agrees. The next arms separate "the leader gets going" from "the formation breaks": the routine on followers only, then the leader given `doFollow` on himself, then the leader alone given `doMove`. The coordinator asked for fight outcomes, hits after an issue and the waypoint-edit check beside the movement measures.
 
 ### `claude/alarm_strides`
