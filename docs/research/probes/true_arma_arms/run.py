@@ -37,6 +37,7 @@ SCENES = {  # key: (benchmark, scenario, seconds, trials)
     "after_plain": (ORDER, "after_contact_vanilla", 175, 4),
     "ambush": (ORDER, "lull_ambush", 150, 4),
     "ambush_plain": (ORDER, "lull_ambush_vanilla", 150, 4),
+    "hidden": (ORDER, "lull_hidden", 150, 4),
     "contact": ("bench_contact", "vanilla_200m", 45, 3),
     "lull": ("bench_lull", "vanilla_180m_damage", 120, 2),
     "cover_holds": ("bench_fighting_from_cover", "hold_geometry", 45, 7),
