@@ -34,7 +34,8 @@ def read(path):
         elif kind == "man":
             row = pairs(words[3:])
             gaps = [float(g) for g in row.pop("gaps", "").split(",") if g]
-            mission[kind].append({"role": words[2], "gaps": gaps, **{k: float(v) for k, v in row.items()}})
+            kept = {k: float(v) for k, v in (part.split("=") for part in row.pop("kept", "").split(";") if part)}
+            mission[kind].append({"role": words[2], "gaps": gaps, "kept": kept, **{k: float(v) for k, v in row.items()}})
         elif kind in ("release", "review", "reassess", "wait"):
             row = pairs(words[4:])
             mission[kind].append({"at": float(words[1]), "man": words[2], "role": words[3], **{
@@ -88,6 +89,15 @@ for (name, fps), missions in sorted(groups.items()):
     led = [m["lateLed"] for m in men]
     print(f"  of it while leading {sum(led) / 60:.2f} min; waiting for cover not begun {sum(m['waiting'] for m in men) / 60:.2f} min;"
           f" due and lapsed unseen {sum(m['lapsed'] for m in men):.0f}")
+    kept = collections.Counter()
+    for m in men:
+        kept.update(m["kept"])
+    paced = late * 60 - sum(kept.values())
+    print(f"  split: not asked yet {paced / alive:.2f} s a soldier minute, asked and kept {sum(kept.values()) / alive:.2f}:",
+          {k: round(v / alive, 2) for k, v in kept.most_common()})
+    for role in "fl":
+        minutes = [(m["late"] - sum(m["kept"].values())) * 60 / m["sampled"] for m in men if m["role"] == role and m["sampled"] > 20 and m["hold"] > 0]
+        print(f"  not asked yet, s a soldier minute, {'followers' if role == 'f' else 'leaders'} who held:", quantiles(minutes, (0.25, 0.5, 0.75, 0.9, 1.0)), "over", len(minutes))
     per = [60 * m["late"] / m["sampled"] for m in men if m["sampled"] > 20 and m["hold"] > 0]
     print("  late seconds a soldier minute, soldiers who held:", quantiles(per, (0.25, 0.5, 0.75, 0.9, 1.0)), "over", len(per))
     first = [r for r in rows("reassess") if r["first"] == 1]
@@ -99,10 +109,11 @@ for (name, fps), missions in sorted(groups.items()):
         released = [r for r in rows("release") if r["role"] == role]
         table = collections.defaultdict(list)
         for r in released:
-            table[r["why"] + ("+ext" if r["ext"] else ""), int(r["sweep"])].append(r["late"])
+            table[r["why"] + ("+ext" if r["ext"] else ""), int(r["sweep"])].append((r["late"], r["pace"]))
         print(f"releases, {'followers' if role == 'f' else 'leaders'}: {len(released)}")
         for (why, sweep), values in sorted(table.items(), key=lambda x: -len(x[1])):
-            print(f"  {len(values):4} {why:28} {'sweep' if sweep else 'event'}  late {quantiles(values)}  mean {st.mean(values):.2f}")
+            print(f"  {len(values):4} {why:28} {'sweep' if sweep else 'event'}  pace {quantiles([p for _, p in values])}"
+                  f"  kept {quantiles([v - p for v, p in values])}  kept over 3 s {sum(v - p > 3 for v, p in values)}")
     looks = [r for r in rows("review") if r["sweep"]]
     print("reviews by the sweep:", len(looks), " late:", quantiles([r["late"] for r in looks]), " mean",
           round(st.mean([r["late"] for r in looks]), 2) if looks else "-",

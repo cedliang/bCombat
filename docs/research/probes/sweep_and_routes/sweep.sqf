@@ -9,12 +9,15 @@
 // [SW] act       every voluntary action the sweep started
 // [SW] man       one line a soldier: seconds sampled, in a hold, in a hold already due, gaps between two visits
 //
+// Late is split in two. "pace": due, and the sweep has not asked since. "kept": the sweep has asked and did not let him
+// go, and "by" says why, with what his leader was doing at that moment.
+//
 // "Due" comes from a shadow check, four times a second for each holding soldier, of the two things the sweep looks at:
 // the hold's cap and cover_exit_reason. It runs unscheduled, issues nothing and leaves no state: what cover_exit_reason
 // would write is stubbed, and the group's halt record, which moves with every look at it, is put back.
 SW_every = 0.25;
 SW_names = ["maintenance_tick", "lean_guard", "position_moves", "cover_reassess", "owner_log", "initiative_try",
-	"initiative_offer", "stride_try", "cover_hold_wait"];
+	"initiative_offer", "stride_try", "cover_hold_wait", "task_rejoin", "cover_log_retained"];
 SW_stubs = ["cover_hold_wait", "cover_adopt", "cover_hold_begin", "cover_log_retained"];
 
 SW_role = { ["f", "l"] select (_this == leader _this) };
@@ -41,6 +44,26 @@ SW_dueWhy = {
 	if (_why == "" && { SW_wait }) then { "wait" } else { _why }
 };
 SW_extended = { params ["_u"]; (([_u, "review", []] call bcombat_fnc_cover_field) param [1, ""]) != "" };
+
+// What holds a leader up, in the eyes of a follower who may not follow him.
+SW_leaderDoes = {
+	params ["_u"];
+	private _l = leader _u;
+	if (_l == _u) exitWith { "self" };
+	if (isNull _l || { !alive _l }) exitWith { "dead" };
+	if (([_l] call bcombat_fnc_cover_hold) isNotEqualTo []) exitWith {
+		private _m = SW_men get (_l call SW_id);
+		if (!isNil "_m" && { (_m get "due") >= 0 }) then { "holds,due" } else { "holds" }
+	};
+	if (currentCommand _l == "STOP") exitWith { "stopped" };
+	"free"
+};
+// First time the sweep asked since _due, or -1.
+SW_asked = {
+	params ["_m", "_due"];
+	private _i = (_m get "asks") findIf { _x >= _due };
+	if (_i < 0) then { -1 } else { (_m get "asks") select _i }
+};
 
 SW_ready = {
 	params ["_u"];
@@ -72,6 +95,10 @@ SW_sample = {
 		};
 		if (_why == "wait") then { _m set ["waiting", (_m get "waiting") + _dt]; } else {
 			_m set ["late", (_m get "late") + _dt];
+			if (([_m, _m get "due"] call SW_asked) >= 0) then {
+				private _by = _m get "by";
+				(_m get "kept") set [_by, ((_m get "kept") getOrDefault [_by, 0]) + _dt];
+			};
 			if (_u == leader _u) then { _m set ["lateLed", (_m get "lateLed") + _dt]; };
 		};
 	};
@@ -88,7 +115,7 @@ SW_start = {
 	{
 		_x setVariable ["SW_id", _forEachIndex];
 		SW_men set [_forEachIndex, createHashMapFromArray [["at", time], ["sampled", 0], ["hold", 0], ["task", 0], ["late", 0], ["lateLed", 0],
-			["due", -1], ["why", ""], ["waiting", 0], ["ext", 0], ["lapsed", 0], ["ready", -1], ["reviewed", -1], ["reviewHold", []], ["visit", -1], ["gaps", []], ["role", _x call SW_role]]];
+			["due", -1], ["why", ""], ["waiting", 0], ["ext", 0], ["lapsed", 0], ["ready", -1], ["reviewed", -1], ["reviewHold", []], ["visit", -1], ["gaps", []], ["asks", []], ["by", "?"], ["kept", createHashMap], ["role", _x call SW_role]]];
 	} forEach SW_all;
 	SW_next = 0;
 
@@ -157,6 +184,17 @@ SW_start = {
 			((_r select 0) + ":" + (_r select 1)) splitString " " joinString "_"] call SW_say;
 		_r
 	};
+	bcombat_fnc_task_rejoin = {
+		private _m = SW_men get ((_this select 0) call SW_id);
+		if (SW_in && { SW_unit == (_this select 0) } && { !isNil "_m" }) then { (_m get "asks") pushBack time; _m set ["by", "?"]; };
+		_this call SW_o_task_rejoin
+	};
+	bcombat_fnc_cover_log_retained = {
+		params ["_u", "_reason"];
+		private _m = SW_men get (_u call SW_id);
+		if (!isNil "_m") then { _m set ["by", ((_reason splitString " ,") joinString "_") + ":" + ([_u] call SW_leaderDoes)]; };
+		_this call SW_o_cover_log_retained
+	};
 	bcombat_fnc_cover_hold_wait = {
 		params ["_u", "_until"];
 		private _m = SW_men get (_u call SW_id);
@@ -173,13 +211,16 @@ SW_start = {
 			if (!isNil "_m") then {
 				private _hold = [_u] call bcombat_fnc_cover_hold;
 				private _cap = _hold param [4, -1];
-				private _late = switch (true) do {
+				private _due = switch (true) do {
 					// A task may outlast the cap. Then he goes when it ends.
-					case (_reason == "max hold reached"): { time - (_cap max (_u getVariable ["bcombat_task_end_time", -1])) };
-					case ((_m get "due") >= 0): { time - (_m get "due") };
-					default { 0 };
+					case (_reason == "max hold reached"): { _cap max (_u getVariable ["bcombat_task_end_time", -1]) };
+					case ((_m get "due") >= 0): { _m get "due" };
+					default { time };
 				};
-				["release", (time - SW_t0) call SW_r, _u call SW_id, _u call SW_role, "late", _late call SW_r, "sweep", parseNumber (SW_in && { SW_unit == _u }),
+				private _late = time - _due;
+				private _seen = [_m, _due] call SW_asked;
+				private _pace = if (_seen < 0) then { _late } else { _seen - _due };
+				["release", (time - SW_t0) call SW_r, _u call SW_id, _u call SW_role, "late", _late call SW_r, "pace", _pace call SW_r, "sweep", parseNumber (SW_in && { SW_unit == _u }),
 					"start", (time - SW_begun) call SW_r, "ext", _m get "ext", "shadow", ((_m get "why") + ".") splitString " " joinString "_", "why", _reason splitString " " joinString "_"] call SW_say;
 				_m set ["due", -1]; _m set ["why", ""]; _m set ["ext", 0];
 			};
@@ -208,7 +249,7 @@ SW_stop = {
 	{
 		private _m = SW_men get _forEachIndex;
 		["man", _forEachIndex, _m get "role", "sampled", (_m get "sampled") call SW_r, "hold", (_m get "hold") call SW_r, "task", (_m get "task") call SW_r,
-			"late", (_m get "late") call SW_r, "lateLed", (_m get "lateLed") call SW_r, "waiting", (_m get "waiting") call SW_r, "lapsed", _m get "lapsed", "gaps", (_m get "gaps") joinString ","] call SW_say;
+			"late", (_m get "late") call SW_r, "lateLed", (_m get "lateLed") call SW_r, "waiting", (_m get "waiting") call SW_r, "lapsed", _m get "lapsed", "kept", ((keys (_m get "kept")) apply { _x + "=" + str (((_m get "kept") get _x) call SW_r) }) joinString ";", "gaps", (_m get "gaps") joinString ","] call SW_say;
 	} forEach SW_all;
 	["stop", _name, "seconds", (time - SW_t0) call SW_r, "sweeps", SW_n, "shadowMs", round SW_cost, "fps", round diag_fps] call SW_say;
 };
