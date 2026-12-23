@@ -454,7 +454,7 @@ bcombat_fnc_cover_move_bound = {
 	private _low = bcombat_cover_hard_low + ([0, bcombat_cover_fight_engage_bonus] select _fight);
 	private _full = bcombat_cover_hard_full + ([0, (bcombat_cover_fight_engage_bonus - bcombat_cover_fight_full_discount) max 0] select _fight);
 	// The route term replaces the heading's credit, and its gain cannot exceed travel either.
-	private _route = if ((_s get "incoming")) then { [_s] call bcombat_fnc_cover_route_ctx } else { [] };
+	private _route = [_s] call bcombat_fnc_cover_route_ctx;
 	private _net = if (_route isEqualTo []) then {
 		(_s get "drive") * bcombat_cover_forward_weight + bcombat_cover_path_shelter - 1
 	} else {
