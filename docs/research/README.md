@@ -46,7 +46,7 @@ The initial v1.25 series is complete. Each report opens with its findings and li
 | [Moving faster in COMBAT in towns](combat_strides.md) | Can squads in COMBAT reach v1.25's pace in dense towns and still follow a moved waypoint? | v1.25 `527e4d9`, combined `f65a95a` and long strides `99febf8` · [replay](probes/town_fluidity/README.md) | Complete · [built for playtest](../plans/long_strides.md) |
 | [Movement execution under fire](movement_execution.md) | Can a soldier be carried to cover while the engine holds his walk, without losing mission orders? | `9c64f6f` · [replay](probes/movement_execution/README.md) | Complete · [merged](../plans/steady_travel.md#integration-on-master) |
 | [Full-suite reliability](suite_reliability.md) | Why does the full suite fail by turns on one machine, and how should a full run be judged? | Master `c95a855` (1.28) and branch `claude/suite_reliability` · [replay](probes/suite_reliability/README.md) | Complete · [judging a full run](suite_reliability.md#judging-a-full-run) |
-| [What incoming fire does to a soldier's own fire](fire_effect.md) | Does being fired on cut a soldier's fire enough for fire and movement to emerge, and where would a change belong? | Master `c1302e7` and native Arma 2.22 · [replay](probes/fire_effect/README.md) | In progress |
+| [What incoming fire does to a soldier's own fire](fire_effect.md) | Does being fired on cut a soldier's fire enough for fire and movement to emerge, and where would a change belong? | Master `c1302e7` and native Arma 2.22 · [replay](probes/fire_effect/README.md) | Complete |
 
 These studies use different gameplay baselines. Keep the original engine replays pinned. Record the report and probe revision separately from the build being observed.
 

@@ -4,32 +4,34 @@
 
 ## Answer
 
-**bCombat's receiving end already bites, but only when close passes reach a soldier often enough. Its level is not what stops his fire. Plain Arma barely responds below two to three close passes a second.** All results come from a 30 fps server with a sim/real ratio of 1.00. The key cases were repeated at 60 fps with the same results.
+**bCombat's receiving end already bites, but only when close passes reach a soldier often enough. His rate of fire falls through posture, not through the level, and his hits fall further still. Plain Arma keeps its rate and loses only some aim.** All results come from a 30 fps server with a sim/real ratio of 1.00. The key cases were repeated at 60 fps with the same results.
 
 - **bCombat, rifleman behind low cover (Q1).** The stream was one round a second for 20 s, passing within 0.5–6 m. It cut his rounds to **22–44 % of the no-fire control** at 50–300 m (n = 8 per cell). His longest pause under fire was 8–15 s (median), against 2–3 s in the control.
   - Neither the pass distance nor the range had a consistent effect beyond lane noise. 0.5 m was the strongest at 100–300 m (22–27 %), and 50 m the weakest range (34–44 %).
   - **Rounds striking his barrier changed nothing** (100–109 %). The engine sends no `Suppressed` event for them.
   - Recovery was slow. Rounds 10–25 s after the stream were still only 74–96 % of control at 50 m, 54–69 % at 100 m and 22–62 % at 200–300 m. The level was 11–31.
-- **The level is not the mechanism.**
+  - **His hits fell further than his rounds** (follow-up F1, n = 4). At 100–200 m one pass a second left 2–33 % of the control's hits on his target, and hits per round fell from 0.32–0.48 to 0.04–0.28. Whether the level or his posture causes the loss of aim is not separated.
+- **The level is not what cuts his rate.**
   - The same stream on bCombat in the open left his fire at **86–96 %**, with an equal or higher level (22–29, max 50). Rounds hitting him (damage off) left it at **98–100 %** with the level at 53 (max 84). He lay prone throughout.
-  - Behind the barrier, each pass moves him below it or away from it (prone, ducking, a short move). His head was then exposed to the enemy only 45–71 % of the time, against 100 % in the control, and 3–8 of 8 lanes moved more than 3 m. That is what stops his fire.
+  - Behind the barrier, each pass moves him below it or away from it (prone, ducking, a short move). His head was then exposed to the enemy only 45–71 % of the time, against 100 % in the control, and 3–8 of 8 lanes moved more than 3 m. That is what cuts his rate of fire.
   - Tripling bCombat's bullet penalty (n = 4) doubled the level but cut fire only from 26–40 % to 16–30 % of control.
-- **Plain Arma (Q1).** One round a second changed nothing at any range or distance (95–101 %, n = 8 per cell, open ground). Behind the barrier it lies down out of sight and never fires (n = 2 per cell).
-  - Its fire falls only when `getSuppression` reaches about 0.8, and even then only to **70–76 %**. That took 2.5–4 close passes a second, four rifles, or an automatic rifle with a rifle. At 0.73 it was still 83 %.
+- **Plain Arma (Q1).** One round a second left its rate unchanged at any range or distance (95–101 %, n = 8 per cell, open ground). Behind the barrier it lies down out of sight and never fires (n = 2 per cell).
+  - Its rate falls only when `getSuppression` reaches about 0.8, and even then only to **70–76 %**. That took 2.5–4 close passes a second, four rifles, or an automatic rifle with a rifle. At 0.73 it was still 83 %.
+  - Its aim does suffer (F1, n = 4). Passes within 1.5 m at 50–100 m left 53–83 % of its hits. At 175 m two or four rifles or an automatic rifle left 33–54 %.
 - **Scaling at 175 m (Q3).** For bCombat behind the barrier (n = 8), measured against the no-fire control:
 
-  | Fire at him | His rounds |
-  | --- | --- |
-  | 1 rifle | 45 % |
-  | 2 rifles | 40 % |
-  | 4 rifles | 33 % |
-  | 1 automatic rifle | 33 % |
-  | Scripted mix, 1 round/s (0.8 passes/s) | 35 % |
-  | Scripted, 2 rounds/s (1.4–2 passes/s) | 20–26 % |
-  | Scripted, 4 rounds/s at a fixed 1.5 m | 20 % |
-  | Scripted mix, 4 rounds/s (2.9 passes/s) | **10 %** |
+  | Fire at him | His rounds | His hits (F1, n = 4) |
+  | --- | --- | --- |
+  | 1 rifle | 45 % | 32 % |
+  | 2 rifles | 40 % | 19 % |
+  | 4 rifles | 33 % | 10 % |
+  | 1 automatic rifle | 33 % | 19 % |
+  | Scripted mix, 1 round/s (0.8 passes/s) | 35 % | 39 % |
+  | Scripted, 2 rounds/s (1.4–2 passes/s) | 20–26 % | 6 % (the mix) |
+  | Scripted, 4 rounds/s at a fixed 1.5 m | 20 % | |
+  | Scripted mix, 4 rounds/s (2.9 passes/s) | **10 %** (F1: 26 %) | 10 % |
 
-  Under the mix at four rounds a second he **all but stops**: 0.9 rounds per 10 s, level 45 (max 95), and a longest pause of 19 of the 20 s at the median.
+  Under the mix at four rounds a second he **all but stops** in B1: 0.9 rounds per 10 s, level 45 (max 95), and a longest pause of 19 of the 20 s at the median. F1 found 2.4 rounds; pooled over both runs it is 15 % of control.
 
   Four real riflemen produced no more close passes than two (5.4 against 5.5 a 10 s). Rounds that strike his barrier or hit him do not count as passes.
 - **The level (Q2).** Only these raise it:
@@ -52,7 +54,7 @@
 - Damage was off for both the soldier and his attackers.
 - The shooters' own suppression was off.
 - There was one low barrier and one rifleman class at skill 0.5, with no player.
-- His hits on his target (accuracy) were not measured in the main run because of an instrument bug ([below](#limits)).
+- His hits on his target were measured only in the follow-up (n = 4 per cell), because of an instrument bug in the main run ([below](#limits)).
 
 ## Question and scope
 
@@ -358,6 +360,52 @@ Case A1, n = 8 per cell, 30 fps. He is prone 100 % of the time in every cell.
 
 His longest pause under fire was the control's 3 s in every cell.
 
+### His hits on his target
+
+Case F1 repeated the curve and the 175 m cells with his hits counted: bCombat behind the barrier, plain Arma in the open, n = 4 per cell and arm.
+- **Load.** It shared the machine with other agents' runs (two small, one big, one heavy). The per-wave minimum was 29–30 fps with a sim/real ratio of at least 0.99, so no wave was starved.
+- **What counts as a hit.** A hit is one of his rounds whose first strike was an east soldier (projectile `HitPart`).
+- **The columns.** Each figure is given with the arm's no-fire control in brackets. The two share columns compare rounds and hits with the control.
+
+| Range | Fire | bCombat: rounds share | hits/10 s | hits share | hits per round | Plain Arma: rounds share | hits/10 s | hits share | hits per round |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 50 m | 0.5 m | 0.40 | 2.9 (15.4) | 0.19 | 0.37 (0.78) | 1.01 | 10.9 (15.9) | 0.69 | 0.56 (0.82) |
+| 50 m | 1.5 m | 0.34 | 3.4 | 0.22 | 0.51 | 1.02 | 13.1 | 0.83 | 0.66 |
+| 50 m | 3 m | 0.49 | 7.4 | 0.48 | 0.77 | 1.02 | 15.9 | 1.00 | 0.80 |
+| 50 m | 6 m | 0.43 | 5.2 | 0.34 | 0.62 | 1.01 | 15.9 | 1.00 | 0.81 |
+| 50 m | cover | 1.03 | 11.2 | 0.73 | 0.55 | 1.02 | 16.5 | 1.04 | 0.84 |
+| 100 m | 0.5 m | 0.10 | 0.2 (7.1) | 0.04 | 0.17 (0.48) | 1.00 | 3.2 (6.1) | 0.53 | 0.22 (0.41) |
+| 100 m | 1.5 m | 0.20 | 0.1 | 0.02 | 0.04 | 1.00 | 4.2 | 0.69 | 0.28 |
+| 100 m | 3 m | 0.27 | 1.1 | 0.16 | 0.28 | 1.00 | 5.8 | 0.94 | 0.38 |
+| 100 m | 6 m | 0.21 | 0.6 | 0.09 | 0.20 | 1.00 | 5.2 | 0.86 | 0.35 |
+| 100 m | cover | 1.00 | 3.8 | 0.53 | 0.25 | 1.00 | 8.0 | 1.31 | 0.53 |
+| 200 m | 0.5 m | 0.32 | 0.5 (2.6) | 0.19 | 0.19 (0.32) | 1.03 | 2.4 (2.8) | 0.86 | 0.29 (0.34) |
+| 200 m | 1.5 m | 0.51 | 0.9 | 0.33 | 0.21 | 1.03 | 2.2 | 0.82 | 0.27 |
+| 200 m | 3 m | 0.23 | 0.2 | 0.10 | 0.13 | 1.02 | 3.5 | 1.27 | 0.43 |
+| 200 m | 6 m | 0.40 | 0.8 | 0.29 | 0.23 | 1.03 | 2.1 | 0.77 | 0.26 |
+| 200 m | cover | 1.03 | 3.0 | 1.14 | 0.36 | 1.05 | 2.9 | 1.05 | 0.34 |
+| 175 m | mix, 1/s | 0.53 | 1.5 (3.9) | 0.39 | 0.31 (0.42) | 1.00 | 2.6 (3.0) | 0.88 | 0.28 (0.32) |
+| 175 m | mix, 2/s | 0.35 | 0.2 | 0.06 | 0.08 | 0.97 | 2.4 | 0.79 | 0.26 |
+| 175 m | mix, 4/s | 0.26 | 0.4 | 0.10 | 0.16 | 0.74 | 0.6 | 0.21 | 0.09 |
+| 175 m | 1 rifle | 0.51 | 1.2 | 0.32 | 0.26 | 0.96 | 3.0 | 1.00 | 0.34 |
+| 175 m | 2 rifles | 0.42 | 0.8 | 0.19 | 0.19 | 0.88 | 1.5 | 0.50 | 0.18 |
+| 175 m | 4 rifles | 0.20 | 0.4 | 0.10 | 0.20 | 0.72 | 1.0 | 0.33 | 0.15 |
+| 175 m | autorifle | 0.35 | 0.8 | 0.19 | 0.23 | 0.91 | 1.6 | 0.54 | 0.19 |
+
+At 300 m the controls hit only 0.9–1.0 times a 10 s, too few to compare.
+
+- **bCombat loses more hits than rounds.**
+  - At 100 and 200 m one close pass a second left him **2–33 % of the control's hits**, from 10–51 % of its rounds. His hits per round fell from 0.48 to 0.04–0.28 at 100 m, and from 0.32 to 0.13–0.23 at 200 m.
+  - Real fire at 175 m left 10–32 % of his hits.
+  - These measurements do not separate the two possible causes. One is the level, which scales his `aimingAccuracy` (0.68 at a level of 25). The other is posture, since he fires from lower and moved positions. Separating them would take the open-lane bCombat cells with hits counted.
+- **Plain Arma keeps its rate but loses aim.**
+  - Passes within 1.5 m at 50–100 m left 53–83 % of its hits at an unchanged rate. Passes at 3–6 m left 86–100 %.
+  - At 175 m two or four rifles or an autorifle left 33–54 % of its hits, and the 4-a-second mix 21 %. Plain Arma's suppression is therefore real, but it acts on aim, and mostly under heavy fire.
+- **Rounds striking his barrier.** They did not change his rate. His hits per round fell at 50 and 100 m (0.55 against 0.78, 0.25 against 0.48) but not at 200 m. That is possibly the level of about 10 they cause; with n = 4 this is *verify*.
+- **Replication of the rates.** bCombat's rates repeat A1 and B1 within lane noise: 10–51 % of control under one pass a second, against 22–55 %, and 20–51 % under real fire at 175 m, against 32–45 %.
+  - The exception is the 4-a-second mix: 26 % here against 10 % in B1. Pooled over both runs (n = 12) it is 15 %.
+  - Plain Arma's rates repeat at 72–103 %.
+
 ### Scaling at 175 m
 
 Case B1. bCombat is behind the barrier with n = 8 per cell. Plain Arma is in the open with n = 10. Shares are of each arm's own no-fire control: 9.2 and 9.3 rounds a 10 s under fire. 30 fps.
@@ -442,7 +490,7 @@ Case A1. The rifleman's rounds were counted in each window. "Aim" is how far fro
 **Supporting observations:**
 - **The memory point.** `targetKnowledge` select 6 tracks the enemy's true position: 0.0 m error 5 s after he is moved behind the wall, `memFromNow` 0.1 s. This held in every lane, both arms.
   - The "remembered" position is therefore where he is, not where he was last seen. This matches [engine knowledge](engine_knowledge.md#hidden-displacements): an 18 m teleport about 2 s after sight was lost was reflected at once, but one after about 10 s was not. Here he was teleported while still in sight. So the probe shows fire at a fresh memory point only. *Verify* fire at a stale one.
-- **The `Gone` arms are not a valid hidden test.** With `hideObjectGlobal` the engine still treats him as visible (visibility 1.00 at 8.5–27.5 s), and `suppressFor` then fires normally.
+- **The `Gone` arms are not a valid hidden test.** With `hideObjectGlobal` nothing stood between the two soldiers' eyes (the probe's `checkVisibility` ray read 1.00 at 8.5–27.5 s). `suppressFor` then fired normally (15–16 rounds), so the engine still engaged the hidden soldier.
 - **How the command ends.** Where nothing else intervened, the `Suppress` command ended by itself.
   - **Ending in no command.** It ended at 28.5 s, 15 s after the order at the probe's 0.5 s sampling. He then switched to `MOVE` with `doFollow` at 40 s.
   - **Ending in `ATTACK`.** It ended earlier, at 23–27.5 s.
@@ -504,12 +552,39 @@ The events themselves were not lost. In this study every scripted round that fle
 
 The answer to "why is the response flat?" is therefore partly the giving end. The same fire concentrated on one man would cut his rounds by more than half.
 
+### Engine facts
+
+These come from Arma 3 2.22, Linux x64 dedicated, no headless client. Each was confirmed by a probe in this study.
+
+- **`Suppressed` radius.** The event fires for a rifle bullet passing within about 6 m (`suppressionRadiusBulletClose = 6`). In the calibration a 5.99 m pass arrived and a 6.98 m pass did not, and the event's distance is close to the pass.
+- **Impacts.** A round that strikes something within 3 m of the soldier, his cover or the ground, gives no `Suppressed`: 1 of 2,144 rounds (curve lanes).
+- **A strike on his cover** gives about one danger-queue explosion cause (4) at 1–2 m (calibration danger spy).
+- **Hits with damage off.** A hit on a damage-off soldier gives 2–3 danger-queue hit causes (2), and his `Hit` event handler did not fire.
+- **Scripted rounds.** A round created with `setShotParents` gives the same `Suppressed`, `getSuppression` step and alerting as a real round.
+- **`getSuppression`.** It steps by 0.03–0.07 for a pass within 3 m and not at all beyond.
+- **`doSuppressiveFire`.** Aimed at a position, it fires at it with the target hidden behind a wall (both arms). Its `Suppress` command lasts 15 s.
+  - `doWatch objNull` stops the fire at once.
+  - `suppressFor 0`, `doStop`, `doFollow`, `doMove` and `doTarget objNull` do not.
+- **`suppressFor`.** After `doWatch` on the position or `doTarget` on the hidden enemy, it fires 0–1 rounds in 15 s.
+- **`enableAttack false`.** It stops the leader sending the soldier to `ATTACK`, and in plain Arma also the `ATTACK` that follows `Suppress`.
+- **`targetKnowledge` select 6** followed a 12 m teleport made while the enemy was in sight: 0.0 m error 5 s later.
+- **Plain Arma behind `Land_CncBarrier_F`** lies prone, out of sight, and never fires.
+- **`idleFPSLimit`.** Set in `server.cfg`, it sets a client-free server's frame rate: 60 gave 61–63 fps.
+
+**Still to verify:**
+- what `suppressionRadiusHit = 8` does
+- which point of the body the 6 m is measured from: a 7.0 m pass from the eyes of a crouched soldier arrived
+- whether select 6 goes stale with a longer hide
+- who issues bCombat's `ATTACK` after `Suppress`
+- whether rounds striking his cover cost aim
+
 ## Implications
 
 **Findings.**
 1. With bCombat, close passes do reduce a covered soldier's fire, strongly and at every range from 50 to 300 m. One pass a second cuts it by 56–78 %. About three a second (the mix at four rounds a second) nearly silences him. bCombat's response is far stronger than plain Arma's, which needs about 2.5 passes a second to lose a quarter of its fire.
-2. The reduction runs through posture and position (ducking below the barrier, lying down, short moves), not through the level. His hit rate on his target under fire (accuracy, which the level does scale) is not yet measured.
-3. Rounds that strike a soldier's cover do not suppress him in either arm. They give no `Suppressed`, and in bCombat only the 2-point explosion cause.
+2. The cut in his rate runs through posture and position (ducking below the barrier, lying down, short moves), not through the level. His hits fall further than his rounds: 2–33 % of control at 100–200 m under one pass a second (n = 4). Whether the level's accuracy scaling or his posture causes that is not separated.
+3. Rounds that strike a soldier's cover do not suppress his rate in either arm. They give no `Suppressed`, and in bCombat only the 2-point explosion cause. A loss of aim at 50–100 m is possible (n = 4).
+6. Plain Arma's suppression acts on aim, not rate. It took passes within 1.5 m, or two to four rifles, to cost it a third to two thirds of its hits.
 4. The commands of bCombat's own suppressive burst for an unseen enemy (`doWatch` on the perceived position, then `suppressFor`) fire nothing once the enemy is out of sight. `doSuppressiveFire` at the perceived position does fire, at the position, in both arms.
 5. A suppressed bCombat soldier's fire is reduced for 10–25 s after the stream stops: little at 50 m, more at 100 m, and most at 200–300 m.
 
@@ -533,14 +608,14 @@ The answer to "why is the response flat?" is therefore partly the giving end. Th
   - Fix the giving end first, then measure the mover's exposure again.
 
 **What would change the conclusion.**
-- **His accuracy.** If his hit rate on his target under fire falls much further than his rate (F1, the [resume](#resume)), the level matters more than this report credits.
+- **His accuracy.** His hits do fall further than his rate. If the open-lane bCombat cells, which hold his posture constant, show the same loss of aim with hits counted, the level matters for aim. In that case tuning it would change hits, not rate.
 - **Other cover.** Other cover shapes (walls, windows, rocks) may give different posture effects. This study used one low barrier.
 - **Damage.** With damage on, the 0.1–1.7 hits a 10 s from real shooters would wound or kill him, which changes the comparison entirely.
 
 ## Limits
 
 - **Damage off** for every soldier. The shooters' own Arma `SUPPRESSION` was off, so his fire did not change theirs. One rifleman class at skill 0.5. No player or headless client.
-- **His hits on his target are unknown in A1, B1 and K60.** An SQF name clash (`_hits` and `_hitS` are the same variable) overwrote the count with the rounds that struck him. The reader prints `nan` for logs from those revisions. Follow-up F1 measures it.
+- **His hits on his target are unknown in A1, B1 and K60.** An SQF name clash (`_hits` and `_hitS` are the same variable) overwrote the count with the rounds that struck him. The reader prints `nan` for logs from those revisions. Only F1 counts them: n = 4 per cell, with no bCombat open lanes, so the level's effect on aim is not separated from posture.
 - **One cover object**, `Land_CncBarrier_F`. Plain Arma's curve could be measured only in the open, because the barrier hides it completely. So the arms are compared at the response (share of control), not lane for lane.
 - **Frame rate.** The main run was at the harness's 30 fps, while a player's server runs at about 70. The 60 fps repeat matched, but only for the key cells and with n = 4–6.
 - **The main run's frame rate is an end-of-lane snapshot.** The per-wave minimum (`fpsmin`, `ratiomin`) was added only for the follow-ups.
@@ -550,18 +625,18 @@ The answer to "why is the response flat?" is therefore partly the giving end. Th
   - n = 2 per arm and command in A1, and 2–3 per end method in F2.
   - F2's first native run froze and was replaced by its repeat F2b.
 
-## Resume
+## Status and next checks
 
-**Last verified (15:40, 23 December):**
-- cases pilot, A1, B1 and K60
-- F2's bCombat arm
-- F2b, the repeat of F2's native arm (`cases/F2-native.txt`). The first native run froze, cause unknown: in all 24 lanes nobody moved and the rifleman did not fire before the command. That server shared the machine with other runs.
+Complete as of 23 December, 15:50.
 
-Raw logs are in `tmp/fe/` (ignored) and the reader output in `tmp/fe/tables-*.md`. There are no temporary changes outside the branch.
+**Runs:**
+- the pilot
+- the main run, A1, B1 and K60
+- the follow-ups F1, F2 and F2b
 
-**Pending: F1** (`cases/F1-*.txt`, running from 15:39). The curve and the 175 m cells again, 4 lanes per cell, both arms, with the hits count fixed. It gives his hits on target before and under fire (accuracy), a replication, and the per-wave minimum frame rate.
+Every log reports `PASS test_probe` and 0 RPT script errors. The first F2 native run froze and is replaced by F2b. Raw logs stay in the study's worktree under `tmp/fe/` (ignored), with the reader output in `tmp/fe/tables-*.md`.
 
-**Next action:**
-1. Run `read.py curve` on the F1 logs.
-2. Add his hits on target to this report.
-3. Compare F1's `fpsmin` and `ratiomin` with the main run's 30 fps snapshots, and repeat any starved case.
+**Smallest next checks, if a plan needs them:**
+- **bCombat's open lanes with hits counted** (A1's last curve call, with the current probes). This separates the level's effect on aim from posture.
+- **`doSuppressiveFire` through bCombat's own burst against an enemy hidden for 10 s or more**, with `doWatch objNull` as the end. This tests a stale memory point and command ownership in the real executor.
+- **Who issues bCombat's `ATTACK` after `Suppress`.** Look for it in a debug-level RPT of a `/noattack` lane.
