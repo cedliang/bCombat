@@ -1,6 +1,6 @@
 # Wait for the route that was asked for
 
-No roadmap item. It comes from the frame-rate audit on `claude/clock_margins` (finding 2) and belongs to [steady travel](steady_travel.md) · In progress, 24 December 2026 · Base `00bf89f` · Work `claude/sweep_and_routes`
+No roadmap item. It comes from the frame-rate audit on `claude/clock_margins` (finding 2) and belongs to [steady travel](steady_travel.md) · Built and measured, 24 December 2026, waits for the maintainer · Base `00bf89f` · Work `claude/sweep_and_routes`
 
 ## Decision and scope
 
@@ -56,7 +56,7 @@ No new command, claim or setting. `bcombat_route` gets one more entry, `planner`
 | Existing case | `test_steady_travel`: a planner without an answer goes within 22 frames or 0.2 s | Passes |
 | Walks | Open, crowd and dense scenes, both builds at the same moment, 20, 30 and 60 fps and a Headless Client | Below |
 | The other planner | The same dense scene with `VirtualMan_F` from `claude/route_planner_agent` at `a2c5ee9`, with and without the change | Measured only |
-| Fight | `bench_teamfight`, village and broken ground 24 against 24, with a same-build control in the same launch | Below |
+| Fight | `bench_teamfight`, village and broken ground 24 against 24, with a same-build control in the same launch | Below, met |
 | All three tiers | | Clean, or only failures known on master |
 
 **Written before the runs.**
@@ -117,8 +117,35 @@ So the gain does not depend on which agent plans. His answers come a frame soone
 | Wait for a planner at 30, median and 90% | 99 and 399 ms | 67 and 174 ms |
 | The same at 60 | 38 and 197 ms | 53 and 104 ms |
 
-A lost answer costs a soldier in such a fight 0.1 to 0.3 s under fire, not his route. Master asks again in time.
+A lost answer costs a soldier in such a fight 0.1 to 0.3 s under fire and seldom his route. Master mostly asks again in time.
+
+**The comparison.** Eight missions an arm and cap, all arms at the same moment, no script errors: `ab1-923c28dd6be9` and `ab1-d1740d16b2db` at 30, `ab1-8809d3ae676b` and `ab1-76654d21647b` at 60. The frame rate was the same on every arm.
+
+| | Change | Master, three arms |
+| --- | --- | --- |
+| At 30: walks that waited 0.15 s or longer | **16 of 121, 13%** | 38 of 141, 43 of 130, 31 of 111, pooled 29% |
+| At 30: wait, median, 90% and longest | 99, 153, 235 ms | 99, 267 to 300, 496 to 729 ms |
+| At 30: walks without an answer | 0 of 121 | 10 of 382 |
+| At 30: first questions never answered | 0 of 65 | 115 of 443 |
+| At 60: walks that waited 0.15 s or longer | **0 of 111** | 11 of 122, 7 of 89, 8 of 94, pooled 9% |
+| At 60: wait, median, 90% and longest | 32, 50, 80 ms | 33, 68 to 72, 212 to 355 ms |
+| At 60: first questions never answered | 0 of 100 | 28 of 313 |
+| Arrivals and holds for each cover request, 30 and 60 | 0.73, 0.72 | 0.70 to 0.72, 0.67 to 0.73 |
+| Attackers alive at the end, 30 and 60 | 0.72, 0.82 | 0.66 to 0.81, 0.56 to 0.71 |
+| Defenders alive at the end, 30 and 60 | 0.13, 0.11 | 0.12 to 0.26, 0.15 to 0.23 |
+
+*Success* on every point: below each master arm at both caps, at most half of their pooled share, and no first question lost. *Harm:* none by the rule written before. The change is below all three master arms only for the defenders at 60, by 0.04, where those arms differ by 0.08 among themselves. The gain is the wait. That it wins or loses fights is not shown.
 
 **In a small fight it does not matter.** `travel_ambush`, eight against eight, three missions a build and cap (`ab1-791c64c81fc6` at 30, `ab1-a7dd5afe7ca3` at 60): master answers all 45 first questions, and no walk waits longer than 0.13 s. Few scripts are at work, so the scheduler does not come between the planner and his handler.
 
 **One oddity on the branch, harmless.** In that count at 30, 3 of 23 first questions came to nothing within one or two frames. The soldier asked again at once and had his route 0.10 to 0.17 s after the first question. In 28 more missions with every planner traced, 321 of them, it did not come back. *Inferred:* the question was repeated in the very frame in which an answer is due, so the engine had given that plan up and removed its planner. Master waits 0.15 s in that case.
+
+**Which gain belongs to which change.** The lane table above separates them. In fights only both together were compared. The first questions that nobody answered are the handler's, change 4: in the crowd lanes it alone brings them to none, and the planner's life alone does not. Answers that need more than five frames, in dense ground and at low frame rates, are the planner's life.
+
+**Tests.** `test_steady_travel` at 30, both builds at the same moment: `00bf89f` fails 4 of 4, the branch passes 4 of 4. Tier 1 and 2 pass. Tier 3 with a Headless Client on `55fcc19`, the merge with master `8900e69`: 94 of 95, no script errors, `test_hc_locality` passed. The one failure is `test_attack_cover` (K3), known on master. Alone it failed 3 of 12 fresh missions on the branch and 4 of 12 on master at the same moment.
+
+**Taking one alone.** The handler alone is safe and is the smaller change. The planner's life alone is not, see above.
+
+**In a playtest.** A large fight among houses on a loaded machine. *Working:* a man under fire whose way is blocked sets off almost at once. *Wrong:* a **Civilian present** trigger fires more often than before over a firefight, or men still stand for half a second before they run round a wall.
+
+**Open.** The Headless Client was measured in lanes, not in the fight panel. A server below 20 frames a second was not measured.
