@@ -71,7 +71,7 @@ Rejected: clearing every watch on return. It would take away the mission's.
 | W2, the watch of a cover walk | Fails, turned to the point | Passes |
 | W3, a watch of the mission's own | Passes | Passes |
 
-The test sets the marks its tasks set and lets the real cleanups run. It passed 10 of 10 on the branch.
+The test sets the marks its tasks set and lets the real cleanups run.
 
 ## A fault that needs no transfer
 
@@ -102,13 +102,20 @@ With bCombat off, a bare `doFire` did the same. The four who held fire did not h
 
 ## Results and handoff
 
-| Check | Result |
-| --- | --- |
-| `hemtt check`, `hemtt build --no-bin`, self-test | Pass |
-| `test_hc_framework_guards`, 10 repeats beside `test_hc_locality` | 10 of 10, no script errors |
-| Full suite | Queued |
-| `test_hc_locality`, base and branch in turn | Queued. In the run above it passed 7 of 10. Two failures are the known "new destination and real progress". One is "fire bearing", which this change does not touch |
+| Check | Base | Branch |
+| --- | --- | --- |
+| `hemtt check`, `hemtt build --no-bin`, self-test | | Pass |
+| `test_hc_framework_guards` | 0 of 10. Only W1 and W2 fail, each time | 10 of 10 |
+| `test_hc_locality`, alone, base and branch in turn | 14 of 16. Four more repeats skipped because the client connected too late | 16 of 20 |
+| Full suite, `--hc -j 4` | | 92 of 95, no script errors, `test_hc_locality` passed |
+| `test_c3_hop_guards`, repeated without a client | 10 of 10 | 10 of 10 |
+| `test_attack_cover`, the same runs | 7 of 10 | 8 of 10 |
+| `test_initiative`, the same runs | 10 of 10 | 9 of 10 |
+
+The full suite's three failures are the three tests repeated below it. `test_attack_cover` and `test_initiative` are known to be unreliable. `test_c3_hop_guards` failed once because the engine gave no `ATTACK` before the test began its hop. It did not fail again.
+
+`test_hc_locality` fails now and then on the base as well. On the branch, three of the four failures were the known "new destination and real progress" and one was "observed a real stride before transfer" with the check after it. The base failed once on each of the first two. In an earlier run beside `test_hc_framework_guards` the branch passed 7 of 10: two were "real progress" and one was "fire bearing". The change is an unlikely cause. One traced run of `test_hc_locality`, `test_hc_cover_launch` and `test_hc_long_strides` never called the new function. Only `test_hc_framework_guards` did.
 
 There is no benchmark. The change acts only when a soldier changes owner, and no benchmark moves soldiers between machines.
 
-**Next action** — Read the two queued runs. Then review.
+**Next action** — Review. Then decide who takes the [hold-fire fault](#a-fault-that-needs-no-transfer). The change has not been played.
