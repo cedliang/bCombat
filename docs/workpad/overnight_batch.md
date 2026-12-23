@@ -20,7 +20,7 @@ All five branches start from master `c95a855` and are on origin.
 | --- | --- | --- | --- |
 | `claude/suite_reliability` | `c1302e7` | Why the suite fails by turns, with fixes. Tests and tools only | **Merged on 23 December in `a238276`** |
 | `claude/route_planner_agent` | `13f1b20` | Route planning no longer puts a civilian into the mission. Planning cost in towns bounded | Held on 23 December for [three questions](#the-planning-agent) |
-| `claude/combat_handback` | `28bd50b` | bCombat gives its COMBAT order back after a fight. Squads walk on at about plain Arma's pace | Playtest |
+| `claude/combat_handback` | `28bd50b` | bCombat gives its COMBAT order back after a fight. Squads walk on at about 91% of the pace of Arma's own soldier | Playtest |
 | `claude/advance_under_contact` | `707a734` | A bound to cover farther along the route. Rarely chosen, no gain | Not merged. Keep the benchmark and the diagnosis |
 | `claude/covering_fire` | `8273776` | Covering fire for a squadmate's run. Almost nobody to recruit, no help to the runner | Not merged. Keep the findings |
 
@@ -76,19 +76,21 @@ The study behind it stands by itself. Arma lets its alarm lapse about 30 s after
 
 The feature records each soldier's order before any of bCombat's three escalations and gives it back when Arma's alarm has been down for 15 s, bCombat has had no trigger for 45 s, the squad is on a MOVE waypoint and no soldier is busy with a bCombat action. Squads the mission put in COMBAT, player-led squads and squads holding a place keep their behaviour.
 
-| 150 s after contact | Master | Hand-back | Plain Arma |
+| 150 s after contact | Master | Hand-back | "Plain Arma", corrected below |
 | --- | ---: | ---: | ---: |
 | Distance gained | 205 m | 474 m | 505 m |
 | Four or more walking | 19% | 71% | 79% |
 
-| Second ambush 80 s after the contact | Master | Hand-back | Plain Arma |
+| Second ambush 80 s after the contact | Master | Hand-back | "Plain Arma", corrected below |
 | --- | ---: | ---: | ---: |
 | Leader in COMBAT at the first shot | 64 of 64 | 0 of 32 | 0 of 96 |
 | Half the squad down after | 1.0 s | 3.8 s | 4.8 s |
 | Hits on the ambushers | 22.6 | 2.8 | 6.3 |
 | Dead, of 6 | 2.7 | 3.7 | 4.35 |
 
-**One thing to settle before a merge.** In the scene where the enemy hides nearby and no order goes back, the hand-back build still fired and hit less in the coordinator's run: 232 → 124 rounds, 73 → 29 hits, 1.0 → 2.3 dead, with the leader in COMBAT throughout on both sides. The contributor's main run showed the same direction (79 rounds and 42 hits fewer) and the plan reads it as run-to-run spread, since sides of the same build ranged from 28 to 70 hits. Two runs in one direction are not proof either way. The plain-Arma scene, where no build can matter, differed by 59 m in the same run. A same-build control with more trials would settle it.
+**Corrected on 24 December** by [the study of Arma's own soldier](../research/true_arma_arms.md), [recounted](evening_round.md#the-combat-hand-back-against-armas-own-soldier). The "plain Arma" column above came from a switched-off bCombat, which up to v1.29 still stopped soldiers to fire, and from a scene played after another ambush on the same ground, where more than half the squads turned back. Against Arma's own soldier in fresh missions: 528 m and 80% walking, half the squad down after 5.6 s, 2.5 hits on the ambushers and 4.9 dead of six. The hand-back gains 481 m, 91% of that.
+
+**One thing to settle before a merge.** In the scene where the enemy hides nearby and no order goes back, the hand-back build still fired and hit less in the coordinator's run: 232 → 124 rounds, 73 → 29 hits, 1.0 → 2.3 dead, with the leader in COMBAT throughout on both sides. The contributor's main run showed the same direction (79 rounds and 42 hits fewer) and the plan reads it as run-to-run spread, since sides of the same build ranged from 28 to 70 hits. Two runs in one direction are not proof either way. The plain-Arma scene, where no build can matter, differed by 59 m in the same run. A same-build control with more trials would settle it. **Settled on 24 December: there is no such deficit.** In fresh missions the scene gave 163 against 157 rounds, −6 ±8. The earlier runs played it after two other scenes on the same ground, and the 59 m in the plain scene fits the mix of squads that walked on and squads that turned back.
 
 The design fits the charter: it cleans up bCombat's own order, reads the engine's alarm, and restores what the mission had set. The cost is what one would expect of a squad that believes the fight is over. Whether it feels fair is for a playtest. A mission's own `setBehaviour "COMBAT"` given after bCombat's order is handed back too, a stated limit.
 
@@ -124,7 +126,7 @@ The squadmate who could add fire is the one who knows where the enemy is and can
 
 1. **The stalled advance is mostly bCombat's own reactive cover cycle and Arma's `ATTACK`.** The next experiment is the direction of the reactive cover move and the hold after it, not another offer to a standing soldier.
 2. **Fire may not suppress at range.** Until that is measured, covering fire and a mover who times his run are both guesses.
-3. **Caught walking in AWARE, bCombat's squads fire half as many rounds as plain Arma's** (63 against 127) and hit less than half as often, for a difference in deaths inside the noise. Untraced. It concerns every first contact.
+3. **Caught walking in AWARE, bCombat's squads fire half as many rounds as plain Arma's** (63 against 127) and hit less than half as often, for a difference in deaths inside the noise. Untraced. It concerns every first contact. *Corrected on 24 December against Arma's own soldier: 62% of the rounds (67 against 108), as many hits (2.3 against 2.5) and about one man fewer dead (3.9 against 4.9).*
 4. **A full run can be judged again**, once the suite branch is merged. Until then each branch carries the known failures.
 5. **Two orders are carried out late**: the walk after a Headless Client round trip, and a cover move under `ATTACK`.
 
