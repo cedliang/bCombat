@@ -15,6 +15,12 @@ After v1.29 the maintainer asked for six pieces of work, each by a contributor i
 
 The last three came out of the coordinator's reading of research branches that nobody had reviewed. Each of those studies names something that may be a fault.
 
+A seventh piece followed at 21:50, in the place the follower's bound left free:
+
+| Branch | The question | What can end it early | State |
+| --- | --- | --- | --- |
+| `claude/clock_margins` | The frame-rate audit on `claude/frame_rate_audit` predicts three faults that no test at a steady frame rate can see: a cover retry dropped after one long frame, a landing review deferred by up to 3 s, and route answers lost when their request is replaced. Reproduce each with an injected long frame, and fix and test the ones that are real | A finding that does not reproduce | Running |
+
 ## What the first checks found
 
 Each contributor recounted the numbers its brief rests on. All of them reproduce. What changed is how to read them.
