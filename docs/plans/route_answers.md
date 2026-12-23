@@ -56,13 +56,18 @@ No new command, claim or setting. `bcombat_route` gets one more entry, `planner`
 | Existing case | `test_steady_travel`: a planner without an answer goes within 22 frames or 0.2 s | Passes |
 | Walks | Open, crowd and dense scenes, both builds at the same moment, 20, 30 and 60 fps and a Headless Client | Below |
 | The other planner | The same dense scene with `VirtualMan_F` from `claude/route_planner_agent` at `a2c5ee9`, with and without the change | Measured only |
-| Fight | `bench_steady_travel` `travel_ambush`, with a same-build control in the same launch | Below |
+| Fight | `bench_teamfight`, village and broken ground 24 against 24, with a same-build control in the same launch | Below |
 | All three tiers | | Clean, or only failures known on master |
 
 **Written before the runs.**
 
 1. **Walks.** *Success:* in dense ground at 30 and 60 at most half of master's walks without an answer, and in the open at 20 at most 3 of 120. *Failure:* any scene with more walks without an answer than master, a median time to the answer longer by more than a frame, or more than 1.5 times master's planner-seconds a walk in dense ground at 30 or 60.
-2. **Fight.** Set after counting how often a walk in that scene loses its answer at all, and before the comparison starts.
+2. **Fight.** Set on 24 December after the count below and before the comparison.
+   - *Scene.* Not `travel_ambush`: eight against eight loses no answer on master, 0 of 45 before the first step. Village and broken ground, 24 against 24, where master loses 17 of 76.
+   - *Runs.* Four missions a scene, at 30 and at 60. Four arms in one launch: the change (`7c59f46`), its base (`00bf89f`), and the base twice more as the control.
+   - *Success:* of the walks that wait for a planner before the first step, the share that waits 0.15 s or longer is at both caps lower than in each of the three master arms, and at most half of their pooled share. In the ambush no master walk waited that long. Of the first questions at most 2 in 100 are never answered.
+   - *Harm:* arrivals and holds for each cover request, or survivors, lie below all three master arms by more than those differ among themselves.
+   - *Not a criterion:* ground gained and standing share, which this many missions cannot tell apart.
 
 ## Results and handoff
 
