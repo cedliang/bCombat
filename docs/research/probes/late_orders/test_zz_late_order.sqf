@@ -53,10 +53,10 @@ BCT_lateLane = {
 	private _all = [_ldr, _u, _e];
 	{ _x allowDamage false; _x allowFleeing 0; } forEach _all;
 	if (_on) then { { [_x, 8] call BCT_waitUnitInit } forEach _all; };
+	// As the fixture: crouched in STOP with a fresh personal sighting of the enemy. bcombat_fnc_sight_fix only reads the
+	// engine's knowledge, so it holds with bCombat off too (the first launch, hla1, asked only knowsAbout > 0 there).
 	_res set ["ready", [{
-		currentCommand _u == "STOP" && { stance _u == "CROUCH" } && {
-			if (_on) then { ([_u, _u targetKnowledge _e, time] call bcombat_fnc_sight_fix) isNotEqualTo [] } else { _u knowsAbout _e > 0 }
-		}
+		currentCommand _u == "STOP" && { stance _u == "CROUCH" } && { ([_u, _u targetKnowledge _e, time] call bcombat_fnc_sight_fix) isNotEqualTo [] }
 	}, 12, 0.05] call BCT_waitUntil];
 	private _cap = 0;
 	isNil {

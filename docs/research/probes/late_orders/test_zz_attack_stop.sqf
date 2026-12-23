@@ -8,6 +8,8 @@
 //   stopfollow  the same, then doFollow the leader in the same frame: what bCombat's cleanup and hand-back do
 //   stoplater   the same as stop, then doFollow the leader 1 s later
 //   moveto      moveTo his own position, then TARGET/AUTOTARGET back and doWatch objNull
+//   setdest     setDestination to his own position (DoNotPlan), then TARGET/AUTOTARGET back and doWatch objNull
+//   nomove      MOVE off, TARGET/AUTOTARGET back and doWatch objNull; 0.5 s later MOVE on and doFollow the leader
 //   bcombat     bCombat on: its own cover task (bcombat_fnc_task_move_to_cover) preempted by task_clear, as K2 does
 // bCombat is off for every lane but "bcombat". Logs "[zz attackstop] ..." per lane: whether he reached 1.5 m of the
 // spot within 6 s (the test's "run on"), the distance left after 3 s, and a 0.25 s trace: seconds, command, metres
@@ -26,7 +28,7 @@ bcombat_allow_direct_hop = false;
 bcombat_allow_initiative = false;
 bcombat_allow_halt_cover = false;
 bcombat_cover_mode = 1;
-private _ways = missionNamespace getVariable ["BCT_attackStopWays", ["none", "stop", "stopfollow", "stoplater", "moveto", "bcombat"]];
+private _ways = missionNamespace getVariable ["BCT_attackStopWays", ["none", "stop", "stopfollow", "stoplater", "moveto", "setdest", "nomove", "bcombat"]];
 private _roundCount = missionNamespace getVariable ["BCT_attackStopRounds", 4];
 
 BCT_attackStopLane = {
@@ -87,6 +89,8 @@ BCT_attackStopLane = {
 			case "stopfollow": { doStop _u; call _restore; _u doFollow leader _u; };
 			case "stoplater": { doStop _u; call _restore; };
 			case "moveto": { _u moveTo getPosATL _u; call _restore; };
+			case "setdest": { _u setDestination [getPosATL _u, "DoNotPlan", true]; call _restore; };
+			case "nomove": { _u disableAI "MOVE"; call _restore; };
 			case "bcombat": { [_u] call bcombat_fnc_task_clear; };
 			default {};
 		};
@@ -96,8 +100,10 @@ BCT_attackStopLane = {
 	private _left3 = -1;
 	private _reached = false;
 	private _later = _way == "stoplater";
+	private _unlock = _way == "nomove";
 	while { time < _t0 + 6 } do {
 		if (_later && { time >= _t0 + 1 }) then { _later = false; _u doFollow leader _u; };
+		if (_unlock && { time >= _t0 + 0.5 }) then { _unlock = false; _u enableAI "MOVE"; _u doFollow leader _u; };
 		private _d = _u distance2D _dest;
 		if (_left3 < 0 && { time >= _t0 + 3 }) then { _left3 = _d };
 		if (_d <= 1.5) exitWith { _reached = true };
@@ -122,7 +128,8 @@ for "_r" from 0 to _roundCount - 1 do {
 		missionNamespace setVariable ["bcombat_enable", _on, true];
 		private _slot = createHashMapFromArray [["way", _way], ["round", _r], ["lane", _forEachIndex]];
 		_slots pushBack _slot;
-		private _base = [350 + _forEachIndex * 1300, 1750 + _r * 1500, 0];
+		// Fresh ground for every lane, inside the 8 km map.
+		private _base = [350 + (_forEachIndex mod 4) * 1300, 1750 + _r * 1500 + (floor (_forEachIndex / 4)) * 700, 0];
 		// One round's lanes run one after the other: bCombat's switch is machine-wide.
 		[_way, _base, _slot] call BCT_attackStopLane;
 		diag_log text format ["[zz attackstop] round=%1 lane=%2 way=%3 attack=%4 running=%5 at=%6 reached=%7 left3=%8 end=%9 log=%10",
