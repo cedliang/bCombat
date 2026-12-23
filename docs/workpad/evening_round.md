@@ -69,7 +69,7 @@ Kept current through the night. Each line links to the review that backs it.
 - **Should the five far-away benchmark scenes run at full detail?** Recommended: yes. [Why](#benchmarks-at-shipped-settings-under-review).
 - **Should a soldier beyond the detail distance get Arma's own danger handling**, as a switched-off one now does on `claude/fallback_scope`? [The question](#the-fallback-fix-under-review-switched-off-now-means-arma).
 - **A squad whose leader has just died** takes no order until Arma names another. [Four options](#the-sweep-the-route-answers-and-the-squad-without-a-leader).
-- **Harness defaults**: one fresh mission a scene for `ab`, 60 frames a second for benchmarks, and the written shard plan for the suite. The last is safe once `claude/test_reliability` is in.
+- **Harness defaults**: one fresh mission a scene for `ab`, 60 frames a second for benchmarks, and the written shard plan for the suite. The last should wait: each new test regroups the plan, and a regrouping put `test_attack_codex` on ground its mission-mates had used, where it fails. See [the fire-order review](#the-fire-order-that-outlived-hold-fire-under-review).
 - **Should suppression cost a soldier his aim at all?** [What it costs on a range](#what-aim-buys-on-a-range).
 - **The benchmark of `claude/first_contact_review`**, and whether to cut 1.30 from what is merged.
 
