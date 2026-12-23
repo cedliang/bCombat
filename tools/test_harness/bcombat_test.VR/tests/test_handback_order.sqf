@@ -2,7 +2,7 @@
 // Under an engine ATTACK a personal doMove is buried: it neither shows in currentCommand nor moves him until the ATTACK
 // ends, and no CommandChanged tells of it. The hold's doFollow would clear it. So the hand-back has to ask what the ATTACK
 // covers, and give no command over an order that is not bCombat's.
-// Nine squads, one case each, with up to two soldiers. Each soldier in an engine ATTACK gets a cover hold, a mission's
+// Ten squads, one case each, with up to two soldiers. Each soldier in an engine ATTACK gets a cover hold, a mission's
 // doMove 45 m off, and then the hold ends. Afterwards the enemy dies, which ends the ATTACK and shows what is left.
 //   cap, reassessment, initiative, grenade, leader: the hold's deadline, the wake-up of the first reassessment, the
 //       initiative layer's own decision, a grenade beside him, and a leader far off. The order must be his command, and
@@ -10,6 +10,8 @@
 //   pause: no hold but an overwatch pause of the fire task, which ends with a doFollow of its own
 //       (bcombat_fnc_stop_clear). The order must outlast it too. The test interrupts the ATTACK right after it: nothing of
 //       bCombat's does so here, and an order that an ATTACK covers is often lost by the engine itself when the target dies.
+//   own: the doMove below the ATTACK is bCombat's own, from the same cover move. It is no order to keep: the ordinary
+//       doFollow, and he does not run on.
 //   none: no order. The hold ends with the ordinary doFollow and he does not stay in bCombat's STOP.
 //   player, waypoint: a player's squad, whose ATTACK may be the player's Engage, and a squad on a HOLD waypoint. There
 //       the ATTACK must not be interrupted, and the hand-back stays the ordinary one.
@@ -67,7 +69,7 @@ private _slots = [];
 } forEach [
 	["cap", [3500, 560, 0]], ["reassessment", [4750, 560, 0]], ["initiative", [6000, 560, 0]], ["grenade", [7250, 560, 0]],
 	["leader", [500, 560, 0]], ["none", [500, 3950, 0]], ["player", [7750, 3500, 0]], ["waypoint", [7750, 2000, 0]],
-	["pause", [300, 6030, 0]]
+	["pause", [300, 6030, 0]], ["own", [1800, 6030, 0]]
 ];
 {
 	private _enemy = _x get "enemy";
@@ -84,12 +86,12 @@ BCT_handbackSoldier = {
 	_row set ["goal", _goal];
 	_u setVariable ["bcombat_owner_log", []];
 	private _hold = [];
-	if (_case == "pause") then {
-		isNil {
+	if (_case in ["pause", "own"]) then {
+		if (_case == "pause") then { isNil {
 			[_u, "bcombat_stop_ai_state", ["TARGET"], true, 0] call bcombat_fnc_save_ai_state;
 			_u forceSpeed 0;
 			_u setVariable ["bcombat_stop_overwatch", true];
-		};
+		}; };
 	} else {
 		isNil {
 			private _p = getPosATL _u;
@@ -106,14 +108,20 @@ BCT_handbackSoldier = {
 		isNil {
 			if ([_u] call bcombat_fnc_in_engine_attack) then {
 				_under = true;
-				if (_case != "none") then { _u doMove _goal; };
+				if (_case == "own") then {
+					[_u, _leader, _goal, []] call bcombat_fnc_cover_claim_move;
+					[_u, _goal] call bcombat_fnc_cover_issue_move;
+					[_u, _goal, "MOVE"] call bcombat_fnc_owner_move_order;
+				};
+				if !(_case in ["none", "own"]) then { _u doMove _goal; };
 			};
 		};
-		_under || { _case != "pause" && { !([_u, "move"] call bcombat_fnc_owner_holds) } }
+		_under || { !(_case in ["pause", "own"]) && { !([_u, "move"] call bcombat_fnc_owner_holds) } }
 	}, 12, 0.05] call BCT_waitUntil;
 	_row set ["under", _under];
 	if (!_under) exitWith {};
-	sleep 0.5;
+	// bCombat's maintenance would soon hand back a claim that has neither a hold nor a task.
+	if (_case != "own") then { sleep 0.5; };
 	private _last = currentCommand _u;
 	switch (_case) do {
 		case "reassessment": {
@@ -125,7 +133,7 @@ BCT_handbackSoldier = {
 				[_u, _review] call bcombat_fnc_cover_expire;
 			};
 		};
-		case "initiative": { isNil { _last = currentCommand _u; [_u, true] call bcombat_fnc_task_rejoin; }; };
+		case "initiative"; case "own": { isNil { _last = currentCommand _u; [_u, true] call bcombat_fnc_task_rejoin; }; };
 		case "grenade": {
 			private _grenade = createVehicle ["Land_HelipadEmpty_F", getPosATL _u, [], 0, "CAN_COLLIDE"];
 			isNil { _last = currentCommand _u; [_u, _grenade, _enemy, 3] call bcombat_fnc_grenade_evade; };
@@ -178,7 +186,7 @@ BCT_handbackLane = {
 			if (_trace isEqualTo [] || { (_trace select -1) select 1 isNotEqualTo _now }) then { _trace pushBack [time toFixed 1, _now, (_u distance2D _goal) toFixed 1]; };
 		} forEach _rows;
 		time > _until || {
-			if (_slot get "case" in ["none", "player", "waypoint"]) then { _rows findIf { !("free" in _x) } < 0 } else { _rows findIf { (_x get "left") > 5 } < 0 }
+			if (_slot get "case" in ["none", "own", "player", "waypoint"]) then { _rows findIf { !("free" in _x) } < 0 } else { _rows findIf { (_x get "left") > 5 } < 0 }
 		}
 	};
 	{
@@ -207,10 +215,14 @@ bcombat_allow_player_group_cover = _savedPlayerCover;
 		private _pulsed = _log findIf { (_x select 1) == "attack" && { (_x select 2) in ["interrupted", "yielded"] } } >= 0;
 		diag_log format ["[BCOMBAT_TEST] INFO hand-back %1", _state];
 		[_x get "released" && { _case == "pause" || { count _release > 0 } }, format ["The hold should end (%1)", _state]] call BCT_assertTrue;
-		if (_case in ["none", "player", "waypoint"]) then {
+		if (_case in ["none", "own", "player", "waypoint"]) then {
 			[((_release param [0, ["", "", "", "", ""]]) select 4) find "doFollow" == 0, format ["The ordinary hand-back should be given (%1)", _state]] call BCT_assertTrue;
 			[_x getOrDefault ["free", false] && { (_x get "last") != "STOP" }, format ["He must not be left in bCombat's STOP (%1)", _state]] call BCT_assertTrue;
-			if (_case != "none") then { [_pulsed, format ["The ATTACK must not be interrupted here (%1)", _state]] call BCT_assertFalse; };
+			if (_case == "own") then {
+				[_log findIf { (_x select 1) == "attack" && { (_x select 2) == "interrupted" } && { (_x select 4) == "MOVE" } } >= 0, format ["bCombat's own doMove should lie under the ATTACK (%1)", _state]] call BCT_assertTrue;
+				[_x getOrDefault ["shown", false], format ["He must not run on with bCombat's own doMove (%1)", _state]] call BCT_assertFalse;
+			};
+			if (_case in ["player", "waypoint"]) then { [_pulsed, format ["The ATTACK must not be interrupted here (%1)", _state]] call BCT_assertFalse; };
 		} else {
 			[_x getOrDefault ["shown", false], format ["The mission's order must be his command once the ATTACK is over (%1)", _state]] call BCT_assertTrue;
 			[(_x get "left") <= 5, format ["He must walk to where the mission sent him (%1)", _state]] call BCT_assertTrue;
