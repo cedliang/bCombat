@@ -48,7 +48,7 @@
     - `suppressFor 0`, `doStop`, `doFollow`, `doMove` and `doTarget objNull` 5 s into the command changed nothing (22 lanes).
     - Once he is in that `ATTACK`, `doFollow` never brings him back (35 of 35 lanes). Natively the `ATTACK` is the group's attack and `enableAttack false` prevents it. In bCombat it came even then (4 of 5).
 
-**Implication.** The decisive variable is close passes per second per enemy. The giving end is where a change belongs. Fire at the remembered position with `doSuppressiveFire` instead of `doWatch` plus `suppressFor`, and end it with `doWatch objNull` within its 15 s. Concentrate fire on one enemy rather than spreading it. Tuning the level would not help.
+**Implication.** The decisive variable is close passes per second per enemy. The giving end is where a change belongs. Fire at the remembered position with `doSuppressiveFire` instead of `doWatch` plus `suppressFor`, and end it with `doWatch objNull` within its 15 s. Concentrate fire on one enemy rather than spreading it. Tuning the level would not change his rate of fire.
 
 **Main limits.**
 - Damage was off for both the soldier and his attackers.
@@ -600,7 +600,7 @@ These come from Arma 3 2.22, Linux x64 dedicated, no headless client. Each was c
   - Who issues bCombat's later `ATTACK`, and whether it can be released, is *verify*.
 
   Perceived knowledge only: aim at `targetKnowledge` select 6 or the bCombat memory point, never at the enemy object's true position. *Verify* that select 6 is not true position once knowledge really decays; here it tracked him behind the wall.
-- **The receiving end: no level tuning.** Raising `bcombat_penalty_bullet` three-fold doubles the level and only modestly deepens the cut. It also slows the recovery of a level that does not govern his fire anyway.
+- **The receiving end: no level tuning.** Raising `bcombat_penalty_bullet` three-fold doubles the level and only modestly deepens the cut. It also slows the recovery of a level that does not govern his rate. Its effect on his hits was not measured with the posture held constant.
   - The one receiving-end gap is the cover strike. A soldier whose cover is being chewed by rounds ignores it in both arms.
   - Whether that should duck him is a design choice. The evidence here is only that it does not.
 - **The mover: later, not first.** The lulls are real. A suppressed bCombat soldier's longest pause is 8–19 s of every 20 s under fire, and his fire stays reduced 10–25 s after. A mover could time his run to them using perceived cues, such as how long since the last round passed him or since that enemy last fired.
