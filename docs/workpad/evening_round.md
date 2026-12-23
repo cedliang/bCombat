@@ -302,7 +302,7 @@ Three arms at the same moment, each replaying the failing suite's first shard in
 
 **With the repaired check the full suite passes.** `22ab0f9` (master, the guards at `d6de497`, the skill fix) with `expiry_fixture.sqf` and `handback_trace.sqf` taken from `claude/test_reliability` at `c750b0f`: 95 of 95, no script errors, `test_hc_locality` passed, 00:40. The return was prompt in that run, so it shows that nothing else fails, not that the repaired check survives a late return. The repair itself arrives with that branch's own review.
 
-**Put to the maintainer for merge on 24 December.** On master the suite will go on failing `test_hc_locality` about one run in five until the repaired check is in, with or without the guards. After the merge: the server checklist at the end of the framework study, with the real frameworks loaded. No automated run replaces it.
+**Put to the maintainer for merge on 24 December.** On master the suite will go on failing `test_hc_locality` about one run in six until the repaired check is in, with or without the guards. After the merge: the server checklist at the end of the framework study, with the real frameworks loaded. No automated run replaces it.
 
 ## The benchmark mission forces riflemen's bursts to 0.2 s
 
