@@ -4,9 +4,17 @@ Working notes for [the frame-rate audit](frame_rate_audit.md), kept so that some
 
 ## State
 
-- **Prediction committed** in `1c485b0` (2026-12-23 15:53 +11:00), before any `claude/harness_speed` result was read. Do not edit the prediction section. Still do not look at `claude/harness_speed` results, or at `agent-aac539b821c43d4aa/tmp/fps60`, until the report is done.
-- Still to write in `frame_rate_audit.md`: Answer, question and scope, how each clock behaves, ten ranked findings with probes, the statement on single-player acceleration, pause and a half-second frame, rate-independent designs, the inventory table, tests and benchmarks, probes to schedule, and reproduction. Then add a row to `docs/research/README.md` (second table), run `git diff --check`, check links, push and hand back.
-- Optional: one small fix in its own commit (cover retry check, below), labelled as not run. Not yet decided. The leaning is to describe it, not commit it.
+- **Prediction committed blind** in `1c485b0` (2026-12-23 15:53 +11:00), before any `claude/harness_speed` result was read. Do not edit the prediction section.
+- **The report is written in full** (16:10 on 23 December). The README row is added. The successor's plan is in [the handoff](probes/frame_rate_audit/HANDOFF.md).
+- No code fix was committed. The designs are in the report.
+
+**Fully audited, do not re-read:**
+- every file in `addons/main/lib/`;
+- `addons/main/fsm/danger.fsm`, `config.sqf`, `config.cpp` and `XEH_preInit.sqf`/`XEH_postInit.sqf`;
+- the CBA files listed below;
+- the tests and benchmarks listed below.
+
+**Not read:** every other test and benchmark file. They were searched for `diag_frameNo`, EachFrame and per-frame handlers, and every hit was read. Also not read: `docs/research/engine_knowledge.md`, beyond searching it for update cadence.
 
 ## Sources read
 

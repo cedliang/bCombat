@@ -33,6 +33,7 @@ The [current gameplay investigations](../README.md#current-gameplay-investigatio
 - [Same-batch competing contact opportunities](contact_opportunities/README.md)
 - [Squad movement in towns](town_fluidity/README.md) on Altis streets, with its own launcher
 - [Full-suite reliability](suite_reliability/README.md): engine probes, archive reader and shard replay
+- [Frame rate and clocks](frame_rate_audit/HANDOFF.md): suite-history reader and the handoff with the probes still to build
 
 ## Reproduction
 
