@@ -58,3 +58,20 @@ One build. A block holds one server of every arm, started in shuffled order at t
 Blocks: 32 of `contact`, 16 of each `advance` scene (two squads a mission). If a verdict is "not settled" the arm and its reference may be extended once, by as many blocks again.
 
 **The lost ground in the stride lane.** An observer logs every half second what each soldier is doing. The difference between far away and full detail is split into the metres gained in each activity. One reaction at a time is then switched off by its setting, 12 blocks: fire back, prone under fire, cover. A reaction explains the loss as far as its arm gives the ground back. The standing is compared with the 24 against 24 panels by the same definitions: still below 0.3 m/s, a stop from 4 s on, split into holds, fire pauses and soldiers standing on the route.
+
+## Other decisions that rest on these scenes
+
+All 45 benchmarks were checked. Ten never set the detail distance in their own file. Four of those (`bench_peek_arrival`, `bench_peek_completion`, `bench_peek_return`, `bench_search_return`) set full detail through a shared helper. The other six are the five known scenes and `bench_cover_waypoint`, which sets it only in `route_shelter` and `return_shelter`. No scene had full detail in one version and lost it in another (read in the history). The two older scenes `bench_close_awareness` and `bench_contact_loss` set it through a list.
+
+| Record | What it took from a far-away scene | A claim about contact? |
+| --- | --- | --- |
+| [Launch integrity and late orders](../plans/cover_launch_integrity.md) | `bench_cover_launch`, `bench_cover_route`, six of the eight scenes of `bench_cover_waypoint`: whether a requested walk starts and a late order wins | No. There is no enemy. Its two scenes with incoming fire run in full detail, and so do its live fights |
+| [Shared route after cover](../plans/perceived_evidence.md#cover-release-and-the-group-route) | `bench_cover_route`: a waypoint edited during or after a leader's hold | No. Its contact figures come from `bench_advance` and a probe of its own |
+| [Following a moving leader, v1.26](../plans/perceived_evidence.md#moving-leader-implementation-and-controls) | `bench_formation`: quiet travel and a turn | No. The record says itself that the quiet test "cannot establish freedom from stragglers after contact". Its contact figures come from `bench_advance` |
+| [Waypoint activation](../plans/perceived_evidence.md#waypoint-activation-follow-up) | `bench_waypoint`: who goes to look at a sound, the leader's way | No fight. [Measured in both modes](../plans/bench_shipped_defaults.md#the-five-scenes-in-far-away-mode): the same scouts, the leader's way level within about 6 m |
+| [Long strides](../plans/long_strides.md) | Nothing. Its probe switches the detail distance off | — |
+| [Framework guards](../plans/framework_guards.md), [team fights](../plans/teamfight_benchmarks.md), [harness speed](harness_speed.md), [time acceleration](time_acceleration.md) | `bench_cover_launch` or `bench_formation` as a check that nothing changed | No |
+| Not merged: `claude/alarm_strides` | "Unchanged on the open lane", a quiet lane of `bench_stride` | No |
+| Not merged: `claude/combat_handback` | `stride_pause` as a regression check, averaged over four lanes: 54.8 → 49.0 m, read as noise because nothing of the change runs there | No, but the check covered far-away soldiers. The change acts after a contact, and its own benchmark sets the distance itself |
+
+So the four decisions above are the only ones with a contact claim from a far-away scene.

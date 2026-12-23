@@ -5,7 +5,7 @@ For [the report](../../far_away_decisions.md). One build, one arm for each featu
 - `run.py ARM@SCENE ... --blocks N` launches the servers. Its header describes arms and scenes. A mission that ran with other settings than its arm asks for fails.
 - `off.sqf` switches off two things that have no setting: the search behind voluntary trips and the renewal of formation orders. For the test mission only.
 - `observer.sqf` logs what each west soldier does every half second, every decision log entry and every task. It changes no decision.
-- `read.py diff|states|events` reads the logs.
+- `read.py verdict` applies the criteria of the report. `diff`, `states`, `standing` and `events` read the rest.
 
 ```sh
 cd docs/research/probes/far_away_decisions

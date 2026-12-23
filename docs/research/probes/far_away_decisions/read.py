@@ -1,13 +1,19 @@
 """Read the logs of run.py.
 
     python3 -I read.py diff ARM REFERENCE SCENE DIR [DIR ...] [--lanes 0,2] [--all]
+    python3 -I read.py verdict ON OFF DIR [DIR ...]
     python3 -I read.py states SCENE ARM[,ARM...] DIR [...] [--lanes 0,2] [--from 0] [--to 47]
+    python3 -I read.py standing SCENE ARM[,ARM...] DIR [...] [--lanes 0,2] [--from 0] [--to 24]
     python3 -I read.py events SCENE ARM[,ARM...] DIR [...] [--lanes 0,2] [--from 0] [--to 47]
 
 diff: ARM minus REFERENCE, paired by block. Copies of an arm (ARM#2) are averaged, the lanes asked for are averaged within a
 mission. `copies` is the second copy of the reference minus the first, in its own standard errors: what one build gives
 against itself. ** marks 3 standard errors.
+verdict: the report's criteria on ground, for the feature that ON has and OFF has not. Ground is the gain before the turn and east
+after it on bare and on walled lanes, and wAdvance in the two advance scenes. `worst` is the loss two standard errors leave open,
+as a share of the level without the feature. The control is the arm of the two that ran twice, or `on`.
 states: where the seconds and the metres north of a soldier go, by what he was doing.
+standing: share of a soldier's time, by the definitions of larger_fights_baseline/who_stands.py.
 events: decision log entries and tasks a soldier, by kind.
 The measures up to `eastPlan` (stride) and `eAlive` (advance) are the benchmark's own. The others come from the half-second trace:
 still = below 0.3 m/s, stop = still for 4 s or more without a break. Contact is 0 to 24 s in the stride scenes.
@@ -165,6 +171,42 @@ def cmd_diff(args):
               f"{sum(a[x] > b[x] for x in common):5} of {len(common)}   {control}{'  **' if abs(t) >= 3 else ''}")
 
 
+GROUND = [("contact", [0, 1], "meanNorth"), ("contact", [0, 1], "meanEast"), ("contact", [2, 3], "meanNorth"), ("contact", [2, 3], "meanEast"),
+          ("advance", [], "wAdvance"), ("advance_damage", [], "wAdvance")]
+
+
+def cmd_verdict(args):
+    loaded = {scene: list(missions(args.dirs, scene)) for scene in dict.fromkeys(g[0] for g in GROUND)}
+    print(f"{args.on} minus {args.off}")
+    print(f"{'ground, m':32}{'off':>8}{'on':>8}{'diff':>8}{'SE':>6}{'t':>6}{'halves':>15}{'copies':>9}{'worst':>8}  n   reading")
+    for scene, lanes, name in GROUND:
+        by = defaultdict(dict)
+        for m in loaded[scene]:
+            by[m["arm"]][m["run"], m["block"]] = measures(m, lanes)[name]
+
+        def pooled(arm):
+            both = [v for label, v in by.items() if label.partition("#")[0] == arm]
+            return {k: st.mean(v[k] for v in both if k in v) for k in set().union(*both)}
+        on, off = pooled(args.on), pooled(args.off)
+        blocks = sorted(on.keys() & off.keys())
+        if len(blocks) < 4:
+            continue
+        diff = [on[k] - off[k] for k in blocks]
+        d, se = mean_se(diff)
+        halves = [st.mean(diff[i::2]) for i in (0, 1)]
+        twice = next(a for a in (args.on, args.off, "on") if a + "#2" in by)
+        copies = st.mean(by[twice + "#2"][k] - by[twice][k] for k in by[twice].keys() & by[twice + "#2"].keys())
+        level = st.mean(off[k] for k in blocks)
+        worst = (d - 2 * se) / abs(level)
+        sure = halves[0] * halves[1] > 0 and abs(d) > abs(copies)
+        reading = "LOSS" if d <= -3 * se and sure else "gain" if d >= 3 * se and sure else "no loss of a fifth" if worst > -0.2 else "open"
+        print(f"{scene + ' ' + {0: 'bare', 2: 'walls'}.get((lanes or [9])[0], '') + ' ' + name:32}{level:8.1f}{st.mean(on[k] for k in blocks):8.1f}{d:+8.2f}{se:6.2f}"
+              f"{d / se:+6.1f}{halves[0]:+8.1f}{halves[1]:+7.1f}{copies:+9.2f}{worst:+8.0%}{len(blocks):4}   {reading}")
+    for arm in (args.on, args.off):
+        plans = [r["eastPlan"] for m in loaded["contact"] if m["arm"].partition("#")[0] == arm for r in m["rows"]]
+        print(f"edits kept, {arm}: {sum(float(p) == 1 for p in plans)} of {len(plans)}")
+
+
 def cmd_states(args):
     arms = args.arms.split(",")
     seconds, metres, soldiers = defaultdict(Counter), defaultdict(Counter), Counter()
@@ -181,6 +223,27 @@ def cmd_states(args):
     for what in STATES:
         print(f"{what:26}" + "".join(f"{seconds[a][what] / max(soldiers[a], 1):12.1f} s {metres[a][what] / max(soldiers[a], 1):+8.1f} m" for a in arms))
     print(f"{'all':26}" + "".join(f"{sum(seconds[a].values()) / max(soldiers[a], 1):12.1f} s {sum(metres[a].values()) / max(soldiers[a], 1):+8.1f} m" for a in arms))
+
+
+def cmd_standing(args):
+    arms = args.arms.split(",")
+    names = ["hold", "fire pause", "free MOVE", "other"]
+    part, total = defaultdict(Counter), Counter()
+    for m in missions(args.dirs, args.scene):
+        arm = m["arm"].partition("#")[0]
+        for lane in m["trace"]:
+            if arm in arms and (not args.lanes or lane in args.lanes):
+                for dt, _, _, still, stop, s in spans(m, lane, args.lo, args.hi):
+                    total[arm] += dt
+                    what = "hold" if s[3] == 2 else "fire pause" if s[3] == 3 else "free MOVE" if s[3] == 0 and s[4] == 1 else "other"
+                    part[arm]["still", what] += dt * still
+                    part[arm]["stop", what] += dt * stop
+    print(f"{args.scene}, lanes {args.lanes or 'all'}, {args.lo:g} to {args.hi:g} s. Share of a soldier's time")
+    print(f"{'':34}" + "".join(f"{a:>16}" for a in arms))
+    for kind, title in (("still", "below 0.3 m/s"), ("stop", "the same for 4 s or more")):
+        print(f"{title:34}" + "".join(f"{sum(part[a][kind, w] for w in names) / max(total[a], 1e-9):16.2f}" for a in arms))
+        for what in names:
+            print(f"{'  ' + what:34}" + "".join(f"{part[a][kind, what] / max(total[a], 1e-9):16.2f}" for a in arms))
 
 
 def cmd_events(args):
@@ -209,7 +272,10 @@ def main():
     d.add_argument("arm")
     d.add_argument("reference")
     d.add_argument("scene")
-    for name in ("states", "events"):
+    v = sub.add_parser("verdict")
+    v.add_argument("on")
+    v.add_argument("off")
+    for name in ("states", "standing", "events"):
         s = sub.add_parser(name)
         s.add_argument("scene")
         s.add_argument("arms")
@@ -219,7 +285,7 @@ def main():
         s.add_argument("dirs", nargs="+")
         s.add_argument("--lanes", type=lambda v: [int(x) for x in v.split(",")], default=[])
     args = parser.parse_args()
-    {"diff": cmd_diff, "states": cmd_states, "events": cmd_events}[args.cmd](args)
+    {"diff": cmd_diff, "verdict": cmd_verdict, "states": cmd_states, "standing": cmd_standing, "events": cmd_events}[args.cmd](args)
 
 
 if __name__ == "__main__":
