@@ -73,6 +73,22 @@ Each contributor recounted the numbers its brief rests on. All of them reproduce
 - **What follows**: the note in v1.29's changelog, "a few soldiers in a large fight", is true of soldiers local to the server only. Any measurement with soldiers local to a Headless Client has crippled aim and spotting after first contact. The 24 against 24 panels are local to the server and carry the small version.
 - **The fix it is building**: remember bCombat's own recent writes and treat a reading that matches one of them, within the rounding, as its own. A mission's change matches none and is still adopted. Tests on the server and on a Headless Client. A lowered skill written by another mod, such as ACE's flashbang, cannot be told apart this way and stays a written limit.
 
+## The skill fix under review
+
+`claude/skill_baseline_fix` at `c25cf83`. The gameplay change is one function, `bcombat_fnc_suppression_apply_skills` (`ed0f2d8`): it remembers its own writes of the last 2 s, at most 32, and treats a reading that matches one of them as its own, within 0.0002 on the server and 0.0021 on a client. Any other value is a mission's change and becomes the normal skill as before. A scheduled caller now runs it in one piece. The plan is `docs/plans/skill_baseline.md` on the branch, with the candidates it rejected and the limits it keeps.
+
+**The coordinator's review so far, 23 December about 22:00.**
+
+- **Read**: the function, both new tests and their fixture, the plan, the changelog line and the ownership row. The design holds. A change of owner in the middle of a suppression, the case most likely to be missed, is covered by `test_hc_skill_baseline` (six soldiers written to in neighbouring frames up to the hand-over, a mission change on two of them, and back).
+- **Hygiene**: four commits, no absolute path or name in any of them.
+- **Trial merge** with local master (`1619187` in `tmp/ov/merge_skill`): no conflict beyond an index row, `hemtt check`, `hemtt build --no-bin` and the self-test pass.
+- **Full suite with a Headless Client, `-j 4`, on the trial merge: 92 of 93, zero script errors, `test_hc_locality` passed, both new tests passed.** The one failure is `test_hc_cover_launch` as the first test of its mission while the client connects ("duoCover now has followers", "both partners moved to cover"), with 34 servers live on the host. On master's addons the same test in the same place failed 11 of 32 times tonight, twice with the same lines. It is in the concurrent replay below for a count on this build.
+- **The contributor's own run** at its tip: 93 of 93.
+
+**Still owed before a merge is put to the maintainer**: the contributor's twenty repeats of the two new tests on the fix and on v1.29's addons, which show that they fail without the fix every time. The fights are not a condition: the fault is proved by the tests.
+
+**Limits the maintainer should know**: a mission's change that lands within the tolerance of one of bCombat's writes of the last two seconds is lost (estimated 0.1% a remembered write on the server, 1% on a client). Another mod that calculates from a lowered skill, as ACE's flashbang does, can still set a lowered normal. Soldiers who lost skill in a running mission are not repaired.
+
 ## The follower's bound ends at its count
 
 The contributor's statement, 23 December about 21:25, not yet recounted. Limits were committed before the first run (`1ea366d`). The runs trace master `67a037c` and change no behaviour: 20 missions each on the panel scene at caps 30 and 60 (`ab1-9bc9f71e714d`, `ab1-e63eb89fafa3`) and in Sofia at 30 (`ab1-de3824691e63`). Candidates come from the mod's own geometry, protection, occupancy and reservation checks, searched to 55 m.
