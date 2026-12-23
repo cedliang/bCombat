@@ -9,7 +9,8 @@ These probes show what `skill` returns after `setSkill`, and what bCombat made o
 | `test_probe_skill_readback.sqf` | What does a read return after one write, by who writes, who reads and how many frames later? | Server, and a client when one is connected |
 | `test_probe_skill_echo.sqf` | The same after writes in frames close together. Read the log with `python3 -I echo_table.py LOG` | Server, and a client when one is connected |
 | `test_probe_skill_delay.sqf` | How long until a client gets its own write back, with either machine slowed? | Client |
-| `test_probe_skill_client.sqf` | What does one suppression leave behind on each machine, and does an old owner's write arrive after a handover? | Both |
+| `test_probe_skill_client.sqf` | What does one suppression leave behind on each machine? Its part C is an early version of the handover probe | Both |
+| `test_probe_skill_handover.sqf` | Can the old owner's last write arrive after the new owner's first? The rows named "silent" have a new owner who writes nothing | Both |
 | `skill_watch.sqf` | In a fight, which calls move a soldier's normal skill? | Server |
 | `test_hc_skill_fight_w.sqf`, `test_hc_skill_fight_e.sqf` | What does the fault do to a fight whose attackers belong to a client? | Client |
 

@@ -33,7 +33,7 @@ The client and the server ran on one machine, so a real connection adds its own 
 - **On the server**, three calls in neighbouring frames are enough. The third call reads the first call's value. In an instrumented 24 against 24 fight, 6, 5, 1 and 3 soldiers' normal skills moved in four missions of 150 s. Of the 15 calls responsible, 12 came from event handlers and 3 from the maintenance tick.
 - **On a client**, the rounding alone is enough. Twelve of 12 soldiers suppressed once on a Headless Client lost normal skill for good: from 0.5 to 0.42, 0.33, 0.29 and 0.12, and eight to 0.098. None of 12 did on the server. The loss is published in `bcombat_skill_orig`, so it stays with the soldier when he changes owner.
 
-The first report blamed a scheduled caller cut in half by the scheduler. That was not the cause. No call was cut in the four instrumented missions, and most of the calls responsible cannot be cut.
+The first report blamed a scheduled caller cut in half by the scheduler. That was not the cause. No call was cut in those four missions, and most of the calls responsible cannot be cut. In the twelve later missions on v1.29, 5 calls were cut, and 2 of the 62 losses came from a scheduled caller.
 
 ## Change
 
@@ -42,6 +42,8 @@ The first report blamed a scheduled caller cut in half by the scheduler. That wa
 Two seconds is five times the longest delay measured. The newest write never expires, because the last value stays rounded on a client however long ago it was written.
 
 The function now also runs in one piece when a scheduled script calls it.
+
+Under heavy fire the list grows to 20 entries, the longest seen in twelve instrumented fights. That is ten writes a second. The cap of 32 could drop a write still on its way only above 80 a second at the longest delay measured, so repeated equal writes are not merged.
 
 ### Candidates
 
@@ -54,9 +56,17 @@ The function now also runs in one piece when a scheduled script calls it.
 | Skip a write that repeats the current value | Fewer echoes, same fault |
 | **Remember recent own writes and compare by value** | See the limits below |
 
+### When a soldier changes owner
+
+The new owner starts with an empty list and writes the published normal skill. A last lowered write by the old owner that arrived after that would match nothing and become the normal skill.
+
+**It was not seen.** Twelve soldiers changed hands three times each way under four conditions: both machines fast, the server at 10 fps, the client at 10 fps, and both. The old owner wrote a lowered skill on every frame until he lost them. In 288 handovers the new owner never read a lowered value after his own first write, over five seconds of frames. In 216 more the new owner wrote nothing. The value he read in his first frame did not change afterwards. The engine logs "is local - update is ignored" around these handovers, which fits: a machine drops updates for a soldier it owns. That reading of the message is an inference, and all of this ran without network delay.
+
+The change therefore adds no rule for it. Refusing every change for two seconds after a handover would lose the skill of a mission script that sets it when it moves soldiers to a client. The handover test keeps the old owner writing up to the last frame in both directions, so a build or engine that behaves otherwise will fail it.
+
 ### Ownership
 
-`bcombat_skill_applied` was one pair of values and is now a list of `[aimingAccuracy, spotDistance, time]`. It stays local to the owner and is still cleared when a soldier becomes local. `bcombat_skill_ac`, `bcombat_skill_sd` and the published `bcombat_skill_orig` keep their meaning. The [command inventory](../command_ownership.md) has the entry.
+`bcombat_skill_applied` was one pair of values and is now a list of `[aimingAccuracy, spotDistance, time]`. It stays local to the owner and is still cleared when a soldier becomes local. `bcombat_skill_ac`, `bcombat_skill_sd` and the published `bcombat_skill_orig` keep their meaning. The issuer of the command does not change. The [command inventory](../command_ownership.md) describes the new rule in the same row.
 
 ### Limits
 
@@ -70,7 +80,7 @@ The function now also runs in one piece when a scheduled script calls it.
 | Check | What it shows |
 | --- | --- |
 | `test_skill_baseline` | On the server: bCombat's own penalty never becomes the normal, through writes in neighbouring frames, a scheduled caller, a long burst and a Zeus takeover. A mission that lowers or raises skill before or during suppression is respected and keeps its value |
-| `test_hc_skill_baseline` | The same on a Headless Client, then a handover of six suppressed soldiers to the client and back, with a mission change on two of them |
+| `test_hc_skill_baseline` | The same on a Headless Client, then a handover of six suppressed soldiers to the client and back while the old owner still writes, with a mission change on two of them |
 | `test_suppression_fsm`, `test_t9_suppression`, `test_mission_compat` | What was already covered |
 
 ### Criteria for the fights
@@ -91,4 +101,54 @@ Written before any fight on the fixed build. Everything runs with the benchmark 
 
 ## Results and handoff
 
-**Next action** — The fights above, then the repeated tests and the full suite.
+### The fault stops
+
+Six mirrored pairs at each burst length, both sides on the server, 30 fps, 150 s.
+
+| Suppressive burst | Run | v1.29: losses, soldiers | Fix: losses |
+| --- | --- | --- | --- |
+| 0.2 s, the benchmark's | `ab1-6e7dc14f3292` | 29 losses, 26 soldiers in 6 fights (2 to 8 a fight) | 0 in 6 fights |
+| 1.5 s, as shipped | `ab1-178654e589f2` | 33 losses, 27 soldiers in 6 fights (2 to 6 a fight) | 0 in 6 fights |
+
+Each fight has 48 soldiers. Burst length made no difference to the count. The v1.29 losses came from rounds and hits (47), the maintenance tick (13) and cover arrival (2).
+
+### With everybody on the server, nothing to see
+
+`67a037c` against `6660bef`, ten mirrored pairs at each frame rate, mission digest `94e4cef1e9b8`, all missions healthy at full speed.
+
+| Measure | 30 fps `ab1-65161836cf0d` | 60 fps `ab1-9f17b6616eee` |
+| --- | --- | --- |
+| Attackers alive | 0.77 to 0.80, +0.6 SE | 0.86 to 0.83, −0.6 SE |
+| Defenders alive | 0.18 to 0.14, −0.8 SE | 0.14 to 0.15, +0.3 SE |
+| Hits by attackers, per fight | 62 to 66, +1.4 SE | 69 to 66, −0.5 SE |
+| Hits by defenders, per fight | 21 to 19, −0.5 SE | 15 to 16, +0.2 SE |
+| Bursts by attackers, per fight | 532 to 516, −0.8 SE | 564 to 524, −1.4 SE |
+| Bursts by defenders, per fight | 224 to 189, −1.5 SE | 209 to 202, −0.3 SE |
+| Time standing blind | 0.14 to 0.16 | 0.15 to 0.16 |
+| Standing share after 20 s | 0.485 to 0.458, −1.6 SE | 0.475 to 0.462, −0.9 SE |
+
+The log holds at most one burst per soldier every 1.2 s, so bursts are counted and not single rounds.
+
+One row of `paired_floor.py` met the mark at 30 fps: followers stood less after 90 s, 0.459 to 0.408, −3.0 SE, nine of ten pairs. At 60 fps it was −0.022, −1.1 SE and five of ten. Leaders went the other way at 30 fps, +0.080 at +2.0 SE. One row out of 21, at one frame rate, only just over the line, is not claimed as an effect. No outcome moved.
+
+### With the attackers on a client, the fault is everywhere and the outcome still does not move
+
+Ten fights of each build, west and east in turn within a mission, 0.2 s bursts, client at 47 to 50 fps.
+
+| After 150 s | v1.29 | Fix |
+| --- | --- | --- |
+| Living attackers with a lowered normal skill | 194 of 198 | 0 of 200 |
+| Their mean normal aim, 0.5 at the start | 0.22 | 0.50 |
+| Attackers alive, of 24 | 19.8 | 20.0 (difference 0.2, SE 1.5) |
+| Defenders alive, of 24 | 4.7 | 4.0 (difference −0.7, SE 1.5) |
+| Hits on defenders per 100 rounds by attackers | 9.1 | 9.0 (difference −0.1, SE 1.3) |
+
+After 30 s it was already 197 of 223.
+
+**What this can show.** Ten fights a side would show about 4.5 men more or fewer alive, or a hit rate changed by about two fifths. Anything smaller stays hidden. In this scene, losing more than half of the normal aim cost less than that. The fights last 150 s and the loss lasts the mission, so this says nothing about a second or third fight. How much `aimingAccuracy` alone changes hits at a given range was not measured.
+
+### Repeats
+
+To be filled in when the last runs are back.
+
+**Next action** — The twenty repeats of both new tests with the handover case, on both builds, and of `test_suppression_fsm` on v1.29.
