@@ -7,7 +7,9 @@
 // whether the walk he starts there (his STOP does not survive the transfer) matters. A "local" round makes no transfer:
 // the server gives him doFollow to his leader instead, as if the STOP had been lost, waits as long, then the order.
 // A "stay" round makes no transfer and gives the order at the cap. A round may delete the enemy at the cap, to test
-// whether the stand after the order is the soldier engaging him.
+// whether the stand after the order is the soldier engaging him. A round may switch bCombat's reveal of a seen enemy off
+// on the server. Each lane logs what the soldier's group knew of the enemy when it was sent, and on the headless
+// client when he got there.
 // Logs per lane "[zz late] lane ..." with the round-trip marks, the soldier's distances at the order, when he set off
 // and came within 49 m, and the fixture's verdict, then the trace on both machines (handback_trace.sqf).
 // Register for one launch (docs/research/probes/late_orders/README.md). Needs --hc.
@@ -21,10 +23,13 @@ private _saved = [bcombat_degradation_distance, bcombat_allow_halt_cover, bcomba
 bcombat_degradation_distance = -1;
 bcombat_allow_halt_cover = false;
 bcombat_allow_initiative = false;
-// [bCombat on, extra seconds on the headless client, "hc", "local" or "stay", enemy kept after the cap]. The first
-// launch (hla1) ran [[true, 0, "hc"], [false, 0, "hc"], [true, 6, "hc"], [false, 6, "hc"], [true, 6, "local"], [false, 6, "local"]].
-private _rounds = missionNamespace getVariable ["BCT_lateRounds", [[true, 0, "hc"], [false, 0, "hc"], [true, 0, "hc", false], [false, 0, "hc", false],
-	[true, 0, "stay"], [false, 0, "stay"]]];
+// [bCombat on, extra seconds on the headless client, "hc", "local" or "stay", enemy kept after the cap, reveal on]. The
+// first launch (hla1) ran [[true, 0, "hc"], [false, 0, "hc"], [true, 6, "hc"], [false, 6, "hc"], [true, 6, "local"],
+// [false, 6, "local"]], the second (hlb1) [[true, 0, "hc"], [false, 0, "hc"], [true, 0, "hc", false], [false, 0, "hc", false],
+// [true, 0, "stay"], [false, 0, "stay"]].
+private _rounds = missionNamespace getVariable ["BCT_lateRounds", [[true, 0, "hc"], [false, 0, "hc"], [true, 0, "hc", true, false],
+	[true, 0, "hc"], [false, 0, "hc"], [true, 0, "hc", true, false]]];
+private _savedReveal = bcombat_allow_reveal;
 private _laneCount = missionNamespace getVariable ["BCT_lateLanes", 6];
 
 BCT_lateLane = {
@@ -107,6 +112,20 @@ BCT_lateLane = {
 	};
 	[_u, _cap, 34, _srvVar, _pt] call BCT_handbackWatch;
 	_res set ["cmdSent", currentCommand _u];
+	if (!isNull _e) then { _res set ["knows", [parseNumber ((_u knowsAbout _e) toFixed 2), (_u targetKnowledge _e) select [0, 3]]]; };
+	private _knowsVar = "BCT_lateKnows_" + _tag;
+	missionNamespace setVariable [_knowsVar, nil];
+	if (_how == "hc" && { !isNull _e }) then {
+		[[_u, _e, _knowsVar, _cap], {
+			_this spawn {
+				params ["_u", "_e", "_v", "_cap"];
+				private _end = diag_tickTime + 3;
+				waitUntil { local _u || { diag_tickTime > _end } };
+				missionNamespace setVariable [_v, [parseNumber ((time - _cap) toFixed 2), local _u, parseNumber ((_u knowsAbout _e) toFixed 2), (_u targetKnowledge _e) select [0, 3]]];
+				publicVariableServer _v;
+			};
+		}] remoteExec ["call", _hc];
+	};
 	"send" call _mark;
 	if (_how == "local") then {
 		// No transfer: the STOP ends here, as the transfer ends it, and he walks to formation as long as a slow round trip.
@@ -153,6 +172,8 @@ BCT_lateLane = {
 	_res set ["stillMax", parseNumber (_stillMax toFixed 1)];
 	_res set ["end", [parseNumber ((_u distance2D _pt) toFixed 1), currentCommand _u, expectedDestination _u]];
 	_res set ["marks", _marks];
+	_res set ["hcKnows", missionNamespace getVariable [_knowsVar, []]];
+	missionNamespace setVariable [_knowsVar, nil];
 	if (_how == "hc") then { [{ !isNil { missionNamespace getVariable _hcVar } }, 6] call BCT_waitUntil; };
 	_res set ["server", missionNamespace getVariable [_srvVar, []]];
 	_res set ["hc", missionNamespace getVariable [_hcVar, []]];
@@ -164,7 +185,8 @@ BCT_lateLane = {
 };
 
 {
-	_x params ["_on", "_dwell", ["_how", "hc"], ["_enemy", true]];
+	_x params ["_on", "_dwell", ["_how", "hc"], ["_enemy", true], ["_reveal", true]];
+	bcombat_allow_reveal = _reveal;
 	private _round = _forEachIndex;
 	missionNamespace setVariable ["bcombat_enable", _on, true];
 	sleep 1;
@@ -186,7 +208,8 @@ BCT_lateLane = {
 		diag_log text format ["[zz late] lane %1 bcombat=%2 dwell=%3%14 ready=%4 review=%5 sent=%6 marks=%7 atOrder=%8 setOff=%9 within49=%10 stillMax=%11 fixture=%12 end=%13",
 			_r get "tag", _r get "on", _r get "dwell", _r get "ready", _r getOrDefault ["review", ""], _r get "cmdSent", _r get "marks", _r get "atOrder",
 			_r get "setOff", _r get "within49", _r get "stillMax", _r get "fixtureVerdict", _r get "end",
-			([" " + (_r get "how"), ""] select ((_r get "how") == "hc")) + ([" noenemy", ""] select (_r get "enemy"))];
+			([" " + (_r get "how"), ""] select ((_r get "how") == "hc")) + ([" noenemy", ""] select (_r get "enemy")) + ([" noreveal", ""] select bcombat_allow_reveal)];
+		diag_log text format ["[zz late] knows %1 sent=%2 hc=%3", _r get "tag", _r getOrDefault ["knows", []], _r getOrDefault ["hcKnows", []]];
 		[format ["[zz late] server %1", _r get "tag"], [_r get "server"] call BCT_handbackText] call BCT_handbackLog;
 		[format ["[zz late] hc %1", _r get "tag"], [_r get "hc"] call BCT_handbackText] call BCT_handbackLog;
 		[_r get "all"] call BCT_cleanup;
@@ -197,3 +220,4 @@ missionNamespace setVariable ["bcombat_enable", _was, true];
 bcombat_degradation_distance = _saved select 0;
 bcombat_allow_halt_cover = _saved select 1;
 bcombat_allow_initiative = _saved select 2;
+bcombat_allow_reveal = _savedReveal;

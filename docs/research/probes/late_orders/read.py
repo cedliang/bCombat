@@ -16,7 +16,7 @@ import collections
 import re
 import sys
 
-LANE = re.compile(r'\[zz late\] lane (\S+) bcombat=(\w+) dwell=(\S+?(?: (?:local|stay|noenemy))*) ready=(\w+) review=(.*?) sent=(\S*) marks=(\[.*?\]\]) '
+LANE = re.compile(r'\[zz late\] lane (\S+) bcombat=(\w+) dwell=(\S+?(?: (?:local|stay|noenemy|noreveal))*) ready=(\w+) review=(.*?) sent=(\S*) marks=(\[.*?\]\]) '
                   r'atOrder=(\[.*?\]) setOff=(\S+) within49=(\S+) stillMax=(\S+) fixture=(\w+) end=(.*)$')
 ATTACK = re.compile(r'\[zz attackstop\] round=(\d+) lane=(\d+) way=(\w+) attack=(\w+) running=(\w+) at=(\[.*?\]) reached=(\S+) '
                     r'left3=(\S+) end=(\[.*?\]) log=(.*)$')
@@ -89,8 +89,9 @@ def why(paths):
     """Per lane: when the group came back, forced stops on each machine, when the order was planned, shots."""
     def fmt(spans):
         return ','.join(f'{a:.1f}-{"" if b is None else f"{b:.1f}"}' for a, b in spans) or '-'
-    print('lane  case                  back  hc-stops        server-stops    planned  setOff  shots(hc/srv)  fixture')
+    print('lane  case                  back  unit  detect hc-stops        server-stops    planned  setOff  shots(hc/srv)  fixture  fps(hc/srv)')
     agg = collections.defaultdict(lambda: collections.Counter())
+    cross = collections.Counter()
     for path in paths:
         tr = parts(path)
         for r in lanes([path]):
@@ -100,6 +101,11 @@ def why(paths):
             srv = events(tr.get(('zz late', 'server', tag, 1), ''))
             hc = events(tr.get(('zz late', 'hc', tag, 1), ''))
             planned = next((t for t, k, v in srv if k == 'D' and 'LEADER PLANNED' in v and t >= back - 0.5), None)
+            # The soldier local on the server again (the group can come back first), and the headless client's danger FSM
+            # taking an "enemy detected" before the group was asked back (cause 0, its Signal_enemy state).
+            unit = next((t for t, k, v in srv if k == 'L' and v == '[true,true]' and t > 0.01), None)
+            ask = float(m.get('return', 'nan'))
+            detect = next((t for t, k, v in hc if k == 'Z' and v == 'signal' and t <= ask + 0.1), None)
             hs = windows(hc, 'S', '0', '-1')
             ss = windows(srv, 'S', '0', '-1')
             def shots(evs):
@@ -114,8 +120,19 @@ def why(paths):
                             n += last - x
                         last = x
                 return n
+            def fps(evs):
+                vals = []
+                for t, k, v in evs:
+                    bits = v.strip('[]').split(',')
+                    if k == 'p' and len(bits) >= 4:
+                        try:
+                            vals.append(float(bits[3]))
+                        except ValueError:
+                            pass
+                vals.sort()
+                return '-' if not vals else f'{vals[len(vals) // 2]:.0f}'
             case = f'on={on[0]} {dwell}'
-            print(f'{tag:5} {case:21} {back:5.1f} {fmt(hs):15} {fmt(ss):15} {"-" if planned is None else f"{planned:5.2f}":7}  {setoff:6} {shots(hc):>4}/{shots(srv):<4}      {verdict}')
+            print(f'{tag:5} {case:21} {back:5.1f} {"-" if unit is None else f"{unit:5.1f}":5} {"-" if detect is None else f"{detect:4.2f}":6} {fmt(hs):15} {fmt(ss):15} {"-" if planned is None else f"{planned:5.2f}":7}  {setoff:6} {shots(hc):>4}/{shots(srv):<4}      {verdict:5}    {fps(hc)}/{fps(srv)}')
             a = agg[case]
             a['n'] += 1
             a['fail'] += verdict == 'false'
@@ -123,9 +140,17 @@ def why(paths):
             a['hc stop'] += bool(hs)
             a['server stop after order'] += any(b is None or b > back for a2, b in ss)
             a['set off > 5 s'] += float(setoff) > 5 or float(setoff) < 0
+            if ask <= 0.5:
+                cross[(detect is not None, unit is None or unit - ask > 5)] += 1
     print()
     for case, a in sorted(agg.items()):
         print(f'{case:21} ' + ', '.join(f'{k} {v}/{a["n"]}' for k, v in a.items() if k != 'n'))
+    if cross:
+        print()
+        for d in (True, False):
+            n = cross[(d, True)] + cross[(d, False)]
+            print(f'group asked back at once, {"an" if d else "no"} enemy detected on the headless client by then: '
+                  f'soldier back more than 5 s later {cross[(d, True)]}/{n}')
     return 0
 
 

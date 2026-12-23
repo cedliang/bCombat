@@ -10,8 +10,16 @@
 //   moveto      moveTo his own position, then TARGET/AUTOTARGET back and doWatch objNull
 //   setdest     setDestination to his own position (DoNotPlan), then TARGET/AUTOTARGET back and doWatch objNull
 //   nomove      MOVE off, TARGET/AUTOTARGET back and doWatch objNull; 0.5 s later MOVE on and doFollow the leader
+//   againstop   the moveTo given a second time (with its watch) 1.5 s after the first, or when he first runs in the
+//               window if sooner, as the cover move re-issues it ("given again"); then as stop
+//   againfollow the same, then as stopfollow
+//   againstop2  the same, then doStop twice in the frame
+//   againmoveto the same, then as moveto
 //   bcombat     bCombat on: its own cover task (bcombat_fnc_task_move_to_cover) preempted by task_clear, as K2 does
-// bCombat is off for every lane but "bcombat". Logs "[zz attackstop] ..." per lane: whether he reached 1.5 m of the
+//   bcombat0    the same with the cover move's re-issue of the moveTo switched off (bcombat_cover_attack_reasserts 0)
+// bCombat is off for every lane but the bcombat ones, and there the subordinates' danger FSM is off ("FSM"): the first launch
+// (as1) found its fallback stopping 10 of 11 interrupted soldiers 0.27 s after TARGET came back (forceSpeed 0 for 4-8 s),
+// which hid what the orders did. Logs "[zz attackstop] ..." per lane: whether he reached 1.5 m of the
 // spot within 6 s (the test's "run on"), the distance left after 3 s, and a 0.25 s trace: seconds, command, metres
 // left, plan's error from the spot, speed, forced speed and danger-FSM state.
 call compile preprocessFileLineNumbers "tests\handback_trace.sqf";
@@ -28,7 +36,9 @@ bcombat_allow_direct_hop = false;
 bcombat_allow_initiative = false;
 bcombat_allow_halt_cover = false;
 bcombat_cover_mode = 1;
-private _ways = missionNamespace getVariable ["BCT_attackStopWays", ["none", "stop", "stopfollow", "stoplater", "moveto", "setdest", "nomove", "bcombat"]];
+// The first launch (as1) ran ["none", "stop", "stopfollow", "stoplater", "moveto", "setdest", "nomove", "bcombat"].
+private _ways = missionNamespace getVariable ["BCT_attackStopWays", ["none", "stop", "stopfollow", "againstop", "againfollow", "againstop2", "againmoveto", "bcombat", "bcombat0"]];
+private _savedReasserts = bcombat_cover_attack_reasserts;
 private _roundCount = missionNamespace getVariable ["BCT_attackStopRounds", 4];
 
 BCT_attackStopLane = {
@@ -43,6 +53,8 @@ BCT_attackStopLane = {
 		_items pushBack _u;
 	};
 	(leader _grp) disableAI "PATH";
+	private _mod = _way in ["bcombat", "bcombat0"];
+	if (!_mod) then { { if (_x != leader _grp) then { _x disableAI "FSM" }; } forEach units _grp; };
 	_grp setBehaviour "COMBAT";
 	_grp setCombatMode "RED";
 	private _e = [east, _base vectorAdd [4, 90, 0]] call BCT_spawnUnit;
@@ -52,7 +64,7 @@ BCT_attackStopLane = {
 	_e setUnitPos "UP";
 	_items append [_e, group _e, _grp];
 	_slot set ["items", _items];
-	if (_way == "bcombat") then { { [_x, 8] call BCT_waitUnitInit } forEach units _grp; };
+	if (_mod) then { { [_x, 8] call BCT_waitUnitInit } forEach units _grp; };
 	{ _x reveal [_e, 4]; } forEach units _grp;
 	private _u = objNull;
 	private _attack = [{
@@ -64,7 +76,9 @@ BCT_attackStopLane = {
 	if (!_attack) exitWith {};
 	private _dest = (getPosATL _u) vectorAdd [16, -2, 0];
 	_dest set [2, 0];
-	if (_way == "bcombat") then {
+	bcombat_cover_attack_reasserts = [_savedReasserts, 0] select (_way == "bcombat0");
+	private _issuedAt = time;
+	if (_mod) then {
 		_slot set ["task", [_u, "bcombat_fnc_task_move_to_cover", bcombat_task_prio_cover, [[_dest, objNull, 2, createHashMap], _e, "request"]] call bcombat_fnc_task_set];
 	} else {
 		_u disableAI "TARGET";
@@ -72,12 +86,25 @@ BCT_attackStopLane = {
 		_u doWatch (_dest vectorAdd [0, 0, 1.5]);
 		_u moveTo _dest;
 	};
+	private _again = (_way select [0, 5]) == "again";
+	private _againAt = -1;
 	private _running = [{
 		private _d = _u distance2D _dest;
-		_d >= 9 && { _d < 15 }
+		private _in = _d >= 9 && { _d < 15 }
 			&& { ((velocity _u) vectorDotProduct (_dest vectorDiff getPosATL _u)) > 1.5 * _d }
-			&& { ((expectedDestination _u) param [0, [0, 0, 0]]) distance2D _dest <= 2.5 }
+			&& { ((expectedDestination _u) param [0, [0, 0, 0]]) distance2D _dest <= 2.5 };
+		if (_again && { _againAt < 0 } && { _in || { time >= _issuedAt + 1.5 } }) then {
+			_againAt = time;
+			_u doWatch (_dest vectorAdd [0, 0, 1.5]);
+			_u moveTo _dest;
+		};
+		// After a second order, interrupt from 0.5 s later, still at least 6 m out.
+		if (_again) then {
+			_againAt >= 0 && { time >= _againAt + 0.5 } && { _d >= 6 } && { _d < 15 }
+				&& { ((velocity _u) vectorDotProduct (_dest vectorDiff getPosATL _u)) > 1.5 * _d }
+		} else { _in }
 	}, 16, 0.05] call BCT_waitUntil;
+	if (_again) then { _slot set ["again", [-1, parseNumber ((_againAt - _issuedAt) toFixed 2)] select (_againAt >= 0)]; };
 	_slot set ["running", _running];
 	if (!_running) exitWith {};
 	private _t0 = time;
@@ -86,16 +113,22 @@ BCT_attackStopLane = {
 	isNil {
 		switch (_way) do {
 			case "stop": { doStop _u; call _restore; };
+			case "againstop": { doStop _u; call _restore; };
 			case "stopfollow": { doStop _u; call _restore; _u doFollow leader _u; };
+			case "againfollow": { doStop _u; call _restore; _u doFollow leader _u; };
+			case "againstop2": { doStop _u; doStop _u; call _restore; };
+			case "againmoveto": { _u moveTo getPosATL _u; call _restore; };
 			case "stoplater": { doStop _u; call _restore; };
 			case "moveto": { _u moveTo getPosATL _u; call _restore; };
 			case "setdest": { _u setDestination [getPosATL _u, "DoNotPlan", true]; call _restore; };
 			case "nomove": { _u disableAI "MOVE"; call _restore; };
 			case "bcombat": { [_u] call bcombat_fnc_task_clear; };
+			case "bcombat0": { [_u] call bcombat_fnc_task_clear; };
 			default {};
 		};
 	};
-	if (_way == "bcombat") then { _slot set ["log", (_u getVariable ["bcombat_owner_log", []]) apply { [_x select 2, _x select 4, _x select 5] }]; };
+	if (_mod) then { _slot set ["log", (_u getVariable ["bcombat_owner_log", []]) apply { [parseNumber (((_x select 0) - _issuedAt) toFixed 2), _x select 2, _x select 4, _x select 5] }]; };
+	_slot set ["at", (_slot get "at") + [parseNumber ((_t0 - _issuedAt) toFixed 2)]];
 	private _trace = [];
 	private _left3 = -1;
 	private _reached = false;
@@ -124,7 +157,7 @@ for "_r" from 0 to _roundCount - 1 do {
 	private _handles = [];
 	{
 		private _way = _ways select ((_forEachIndex + _r) mod count _ways);
-		private _on = _way == "bcombat";
+		private _on = _way in ["bcombat", "bcombat0"];
 		missionNamespace setVariable ["bcombat_enable", _on, true];
 		private _slot = createHashMapFromArray [["way", _way], ["round", _r], ["lane", _forEachIndex]];
 		_slots pushBack _slot;
@@ -132,9 +165,10 @@ for "_r" from 0 to _roundCount - 1 do {
 		private _base = [350 + (_forEachIndex mod 4) * 1300, 1750 + _r * 1500 + (floor (_forEachIndex / 4)) * 700, 0];
 		// One round's lanes run one after the other: bCombat's switch is machine-wide.
 		[_way, _base, _slot] call BCT_attackStopLane;
-		diag_log text format ["[zz attackstop] round=%1 lane=%2 way=%3 attack=%4 running=%5 at=%6 reached=%7 left3=%8 end=%9 log=%10",
+		diag_log text format ["[zz attackstop] round=%1 lane=%2 way=%3 attack=%4 running=%5 at=%6 reached=%7 left3=%8 end=%9 log=%10 again=%11",
 			_r, _forEachIndex, _way, _slot getOrDefault ["attack", false], _slot getOrDefault ["running", false], _slot getOrDefault ["at", []],
-			_slot getOrDefault ["reached", "-"], _slot getOrDefault ["left3", -1], _slot getOrDefault ["end", []], _slot getOrDefault ["log", []]];
+			_slot getOrDefault ["reached", "-"], _slot getOrDefault ["left3", -1], _slot getOrDefault ["end", []], _slot getOrDefault ["log", []],
+			_slot getOrDefault ["again", ""]];
 		[format ["[zz attackstop] trace %1_%2", _r, _forEachIndex], str (_slot getOrDefault ["trace", []])] call BCT_handbackLog;
 		[_slot getOrDefault ["items", []]] call BCT_cleanup;
 		sleep 1;
@@ -149,3 +183,4 @@ bcombat_allow_smoke_grenades = _saved select 4;
 bcombat_allow_halt_cover = _saved select 5;
 bcombat_allow_initiative = _saved select 6;
 bcombat_cover_mode = _saved select 7;
+bcombat_cover_attack_reasserts = _savedReasserts;
