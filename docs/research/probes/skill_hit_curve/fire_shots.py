@@ -4,7 +4,8 @@
 
 ARM is `bcombat` or `native`. The scene, the passes, the launcher and the build are the study's own, read from its branch at
 STUDY and unchanged. shots.sqf is appended to its common.sqf: it observes and gives no order. --what-if appends a file of
-cases/ after it, which runs once before the first lane: an arm that switches something off or gives a schedule. One server process: launch through the shared queue.
+cases/ after it, which runs once before the first lane: an arm that switches something off or gives a schedule.
+One server process: launch through the shared queue.
 """
 import argparse
 from pathlib import Path
