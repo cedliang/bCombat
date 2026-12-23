@@ -37,3 +37,19 @@ In lanes with the `low` screen the engine sometimes went on seeing the enemy alt
 
     fight.sh 709b1b4 bench_teamfight/broken_ground_24v24,bench_teamfight/village_24v24
     fight.sh 709b1b4 altis_village_24v24 bench_teamfight_altis Altis
+
+## bCombat's own burst
+
+Report: [bCombat's own burst at an enemy out of view](../../unseen_suppress.md).
+
+    python3 $P/burst_cases.py 1 > burst1.json
+    python3 $P/run.py bcombat lanes.sqf --ref 6ce9de3 --case burst --params "$(cat burst1.json)" --timeout 1500 --log burst1.rpt
+    python3 $P/burst_read.py lanes burst1.rpt
+    $P/burst_fight.sh 6ce9de3 bench_teamfight bench_teamfight/broken_ground_24v24,bench_teamfight/village_24v24 1
+    $P/burst_fight.sh 6ce9de3 bench_first_contact hidden_120_lethal 4 2
+    python3 $P/burst_read.py fights RUN_FOLDER/*-s*.log
+    python3 $P/burst_hold.py 48 150 RUN_FOLDER/*-s*.log
+
+- `burst_watch.sqf` logs every burst, every call that laid none, and every choice that only a running burst refused. Its header explains each field. `run.py` and `burst_fight.sh` pack it.
+- `burst_fight.sh` runs the same build on both sides with the shipped burst lengths. The test mission's own settings force riflemen's bursts to 0.2 s. It takes `bench_first_contact` from `claude/first_contact_review`, which is not on master.
+- `burst_hold.py` takes the number of bCombat soldiers and the seconds of one mission: 48 and 150 for the 24 v 24 scenes, 24 and 70 for first contact.
