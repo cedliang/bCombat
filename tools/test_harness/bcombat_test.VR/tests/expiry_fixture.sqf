@@ -201,9 +201,22 @@ isNil {
 };
 if (_transfer > 2 && { !isNull _move }) then {
 	private _g = group _move;
+	// When each step of the round trip happened, and what the soldier did on each machine meanwhile
+	// (handback_trace.sqf), for the progress check below.
+	call compile preprocessFileLineNumbers "tests\handback_trace.sqf";
+	BCT_expiryMarks = [];
+	private _mark = { BCT_expiryMarks pushBack [_this,parseNumber ((time-_cap) toFixed 2)] };
+	BCT_expiryHc = nil;
+	[[_move,_cap,30,"BCT_expiryHc",_movePoint],{
+		call compile preprocessFileLineNumbers "tests\handback_trace.sqf";
+		_this spawn BCT_handbackWatchRemote;
+	}] remoteExec ["call",_transfer];
+	[_move,_cap,32,"BCT_expiryServer",_movePoint] call BCT_handbackWatch;
 	diag_log format ["[expiry transfer] sending %1", [time-_cap,currentCommand _move,(_move call _review) param [1,""]]];
+	"send" call _mark;
 	[_g setGroupOwner _transfer,"transfer extended STOP"] call BCT_assertTrue;
 	[[{ !local _move && { (_move call _review) isEqualTo [] && { !(_move call _held) } } },10] call BCT_waitUntil,"server forgot grant"] call BCT_assertTrue;
+	"away" call _mark;
 	BCT_expiryClean = nil;
 	[[_move],{
 		params ["_u"];
@@ -212,9 +225,12 @@ if (_transfer > 2 && { !isNull _move }) then {
 	}] remoteExec ["call",_transfer];
 	[[{ !isNil "BCT_expiryClean" && { BCT_expiryClean } },8] call BCT_waitUntil,"no grant inherited by HC"] call BCT_assertTrue;
 	diag_log format ["[expiry transfer] receiver clean %1",missionNamespace getVariable ["BCT_expiryClean",false]];
+	"clean" call _mark;
 	BCT_expiryClean = nil;
 	[_g setGroupOwner 2,"return held group"] call BCT_assertTrue;
+	"return" call _mark;
 	[[{ local _move && { _move getVariable ["bcombat_init_done",false] } },10] call BCT_waitUntil,"returned to server"] call BCT_assertTrue;
+	"back" call _mark;
 	if (local _move) then {
 		_move doMove _movePoint; [_move,_old] call bcombat_fnc_cover_expire;
 		// After the hand-back the soldier now and then leaves late or walks away from the order. Record each
@@ -243,13 +259,25 @@ if (!isNull _successor) then {
 {
 	_x params ["_u","_point"];
 	if (isNull _u) then { continue };
-	[[{ currentCommand _u == "MOVE" && { (expectedDestination _u select 0) distance2D _point < 0.1 } && { _u distance2D _point < 49 } },10] call BCT_waitUntil,
-		format ["new destination and real progress %1 %2 %3 (log=%4, after the hand-back=%5)",currentCommand _u,expectedDestination _u,getPosATL _u,
-			[_u] call BCT_ownerEntries,[[],missionNamespace getVariable ["BCT_expiryTrace",[]]] select (_u == _move)]] call BCT_assertTrue;
+	private _handback = _transfer > 2 && { _u == _move };
+	private _ok = [{ currentCommand _u == "MOVE" && { (expectedDestination _u select 0) distance2D _point < 0.1 } && { _u distance2D _point < 49 } },10] call BCT_waitUntil;
+	private _round = if (_handback) then {
+		format [" (round trip=%1, server=%2, headless client=%3)",BCT_expiryMarks,
+			[missionNamespace getVariable ["BCT_expiryServer",[]]] call BCT_handbackText,
+			[missionNamespace getVariable ["BCT_expiryHc",[]]] call BCT_handbackText]
+	} else { "" };
+	[_ok,format ["new destination and real progress %1 %2 %3 (log=%4, after the hand-back=%5)%6",currentCommand _u,expectedDestination _u,getPosATL _u,
+		[_u] call BCT_ownerEntries,[[],missionNamespace getVariable ["BCT_expiryTrace",[]]] select _handback,_round]] call BCT_assertTrue;
 } forEach [[_move,_movePoint],[_route,_turn]];
 if (_transfer > 2 && { !isNull _move }) then {
 	diag_log format ["[expiry transfer] returned %1",[time-_cap,local _move,currentCommand _move,expectedDestination _move,_move distance2D _movePoint]];
 	diag_log format ["[expiry transfer] after the hand-back %1",missionNamespace getVariable ["BCT_expiryTrace",[]]];
+	["[expiry transfer] round trip",str BCT_expiryMarks] call BCT_handbackLog;
+	["[expiry transfer] server",[missionNamespace getVariable ["BCT_expiryServer",[]]] call BCT_handbackText] call BCT_handbackLog;
+	["[expiry transfer] headless client",[missionNamespace getVariable ["BCT_expiryHc",[]]] call BCT_handbackText] call BCT_handbackLog;
+	BCT_expiryMarks = nil;
+	BCT_expiryServer = nil;
+	BCT_expiryHc = nil;
 };
 BCT_expiryTrace = nil;
 [_all] call BCT_cleanup;
