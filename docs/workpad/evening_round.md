@@ -31,7 +31,7 @@ A seventh piece followed at 21:50, in the place the follower's bound left free:
 | `claude/unseen_suppress` | Does bCombat's own burst fire at an enemy out of view, and is a repair worth it? | **Closed negative**, research on master in `0dc6537`. [Record](#the-burst-at-an-enemy-out-of-view-first-check) |
 | `claude/locality_audit` | What does bCombat leave behind when a soldier changes machine? | Running. One fault fixed so far, a watch order that came back with the soldier. Found the hold-fire fault below on the way |
 | `claude/bench_shipped_defaults` | Benchmarks at the settings the mod ships with | Running. [First check](#benchmarks-at-shipped-settings-first-check-and-five-scenes-in-the-far-away-mode): five benchmarks run in the far-away mode |
-| `claude/sweep_and_routes` | How long is a maintenance sweep in a large fight, and route answers that come too late | Running. The sweep's pace is a small part of why soldiers stand. A second route fault found on master and fixed on the branch |
+| `claude/sweep_and_routes` | How long is a maintenance sweep in a large fight, and route answers that come too late | **Handed back** at `9d67a09`. [Recounted](#the-sweep-the-route-answers-and-the-squad-without-a-leader): two fixes, and a squad without a leader takes no order. Waits for the maintainer |
 | `claude/true_arma_arms` | Run the "plain Arma" arms again as Arma's own | **Handed back** at `3d13997`, research on master in `3ea8915`. [Recounted](#the-combat-hand-back-against-armas-own-soldier): the hand-back walks at 91% of Arma's pace and is caught nearly like Arma |
 | `claude/fire_order_release` | A soldier bCombat told to fire keeps firing after a hold-fire order | Running. Reproduces in 18 of 18. The fix on the branch gives `doTarget` without the explicit fire order. Fights being measured |
 | `claude/handback_keeps_order` | The end of a cover hold must not wipe a mission's order | Brief written, goes to the test-reliability contributor at the next free slot |
@@ -510,6 +510,51 @@ Three arms at the same moment, each replaying the failing suite's first shard in
 **Found and not fixed, the more serious one.** The end of a cover hold can wipe a mission's order. While Arma's attack order covers a personal move order, bCombat's hand-back takes the soldier for one standing on bCombat's own stop, and its `doFollow` clears the order underneath. In `bench_attack_codex` 24 of 26 orders were lost when the hold ended after the order, against 6 of 205 when it ended before. It is on v1.29 too. It also explains that benchmark's `gain`, which depends on where the 3 s maintenance round falls and not on the build. A cover run that times out under an attack order walks on as well, 23 of 25. The contributor is reopened for both on a branch of its own.
 
 **Recommendation: merge.** The suite goes from three to five failures a run to none, with reasons, and the one change to what soldiers do removes a walk nobody ordered.
+
+## The sweep, the route answers and the squad without a leader
+
+`claude/sweep_and_routes` at `9d67a09`, handed back 24 December about 04:25. It contains master `956b3c3`. Not merged: two of its changes alter what soldiers do, so it waits for the maintainer.
+
+**What it holds.** Two fixes, each with a test that fails on master, and three studies.
+
+- **Route answers** (`lib/route.sqf`), two commits. *The handler*: master creates the route planner and adds the handler for his answer several lines later, from a scheduled script. A busy scheduler can stop the script in between and the answer finds no handler. Planner and handler are now created in one unscheduled go. *The planner's life*: a planner lives 20 frames and at least 0.15 s where he lived 5 frames and 0.15 s, and a request is replaced only when its planner is gone. Master asks again after 0.15 s, so a lost answer costs a soldier time and not his walk.
+- **The second look at cover** (`lib/task.sqf`, one line and one constant). The rule that refuses a first look at an expiring hold as "late" now allows 1.5 s for the sweep's own length.
+- **Studies**: the length of a maintenance sweep in a large fight, a squad whose leader has just died, and the turn before a hop beside an uneven load.
+
+**Recounted by the coordinator.**
+
+- **The diff under `addons/`** read in full. One place creates a route record, so the new key is always there. Hygiene scan of all commits and `git diff --check` clean.
+- **The route panel**, from the raw rows with his reader (`tmp/sr_review/recount.py`), village and broken ground 24 against 24, eight missions an arm and cap, the branch beside three arms of master at the same moment:
+
+  | | Branch | Master, three arms |
+  | --- | --- | --- |
+  | 30 fps: walks that waited 0.15 s or longer for their route | 16 of 121 (13%) | 112 of 382 (29%; 27%, 28% and 33%) |
+  | 30 fps: walks that ended without an answer | 0 of 121 | 10 of 382 |
+  | 30 fps: first planners never answered | 0 | 115 |
+  | 60 fps: walks that waited 0.15 s or longer | 0 of 111 | 26 of 305 (9%) |
+  | 60 fps: first planners never answered | 0 | 28 |
+
+  Every count equals the contributor's. His denominators for the branch's first planners differ from the coordinator's (65 and 100 against 105 and 108) by how a first question is defined. The criterion was committed in `c28b4df` before the panel ran.
+- **The sweep's length**, from the raw rows (`tmp/sr_review/sweep.py`): median 0.33 to 0.43 s at 30 fps and 0.16 to 0.18 s at 60, longest 1.49 s and 1.11 s, with more than 40 soldiers 0.44 to 0.56 s and 0.20 to 0.25 s. The contributor's table groups the same sweeps by scene and agrees.
+- **Not recounted**: the split of a soldier's waiting into "not asked yet" and "asked and kept", the lanes, the dead-leader probes and the turn before a hop.
+- **The suite**: the contributor's on its mod code, 94 of 95 with no script error and `test_hc_locality` passed, the failure `test_attack_cover`. The coordinator ran it as part of [the combined trial merge](#the-four-reviewed-branches-together).
+
+**What the studies say.**
+
+- **The sweep's pace is a small part of why soldiers stand**: 0.7 to 1.1 s a soldier minute, nearly all of it the 3 s clock and little of it the sweep's length. Candidates to change the pace were weighed and left, with the figures, in `docs/research/maintenance_sweep.md`.
+- **Soldiers who were visited and still kept cost as much or more**: 0.8 to 1.9 s a soldier minute, on few men for a long time. Their leader is dead and not yet replaced (44 men in 16 missions, median 31 s at 30 fps, longest 93 s), or their leader is in a hold himself (94 men, median 7 s).
+- **A squad whose leader has just died takes no order at all until Arma names another**, neither a move nor a stop: 0 of 320 lanes, and the order is lost, not late. In 32 fights that lasted up to 6 s for 48 of 90 squads, about 30 s for 18, and longer for 13, up to 63 s. bCombat's wait for the promotion is right.
+- **A fault on master, found there and not fixed.** A cover move under a dead leader goes wrong: a soldier who reaches cover by a hop is not held and walks off, and one sent by `doMove` walks 25 to 35 m towards the dead man. In a probe 0 of 36 such walks were held against 33 of 36 with a living leader. In fights it is a little over one hold a fight.
+- **What the engine does accept in that time**: `moveTo` moves a stopped man (48 of 53) and `disableAI "PATH"` holds a free one (9 of 9).
+
+**For the maintainer.**
+
+- **Merge?** The coordinator recommends it. The handler fix alone is a plain correctness repair. The planner's longer life has one cost a mission maker could see: the hidden civilian that Arma's route planning puts on the spot can now stand for up to 20 frames where he stood for 5, so a "civilian present" trigger over a firefight can see him for longer. `claude/route_planner_agent`, which waits for a playtest, replaces that civilian, conflicts with this branch in `route.sqf`, and gains as much from the longer life. The plan says how to merge the two.
+- **The squad without a leader is a design question.** The options: leave the wait as it is; while the leader is dead use only direct hops and hold the man by a lock of bCombat's own; let a man whose hold is over move by `moveTo`; or name a leader at once. The last one changes a group and was not tested. The contributor recommends the second if the fault is worth a change. The coordinator would first ask what a man without a leader should do at all, since the answer decides between the second and the third.
+
+## The four reviewed branches together
+
+A scratch merge of master `956b3c3` with `claude/fallback_scope`, `claude/clock_margins`, `claude/test_reliability` and `claude/sweep_and_routes`, in that order (`bab1b55` in `tmp/ov/merge_all`). The only conflicts are the changelog and the probes' index, both sides kept each time. The written shard plan is regenerated for the three tests it did not know. `hemtt check`, `hemtt build --no-bin` and the self-test pass. The full suite under both plans is running.
 
 ## The benchmark mission forces riflemen's bursts to 0.2 s
 
