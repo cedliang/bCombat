@@ -2825,8 +2825,10 @@ bcombat_fnc_task_move_to_cover = {
 		} else {
 			// When _hopOnEnd already arrived and issued doStop, an engine ATTACK stacked on top of that STOP
 			// is not an external order replacing our cover move (doStop stays buried under ATTACK).
+			// Under the lock of a squad without a leader a MOVE from before stays.
 			_ownsMove = if ((_hopHandoff select 0) == "stop") then {
-				!([_unit] call bcombat_fnc_is_command_busy) && { currentCommand _unit != "MOVE" }
+				!([_unit] call bcombat_fnc_is_command_busy)
+					&& { currentCommand _unit != "MOVE" || { [_unit] call bcombat_fnc_cover_locked && { [_unit] call bcombat_fnc_cover_lock_free } } }
 			} else {
 				[_unit, _pos, !_contact] call bcombat_fnc_owner_move_intact
 			};
