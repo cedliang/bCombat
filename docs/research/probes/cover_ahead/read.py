@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read the [BCA] trace of bench_cover_ahead from the worker logs of `run_tests.py ab` runs.
 
-Usage: python3 docs/research/probes/cover_ahead/read.py RUN_DIR [RUN_DIR ...] [--json OUT]
+Usage: python3 docs/research/probes/cover_ahead/read.py RUN_DIR [RUN_DIR ...] [--side base|head] [--scenario S] [--json OUT]
 
 RUN_DIR is `.hemttout/test/ab/<run_id>`. Every `*.log` in it is one container. The reader answers, for reactive
 cover decisions (incoming fire or a hit) of west soldiers with a route duty:
@@ -78,12 +78,12 @@ def protection(opt):
     return 2 if opt.get("h") == "full" else 1
 
 
-def pre_route(opt):
+def search_score(opt):
     """A scored option's total without the path and engagement terms, comparable with a shadow score."""
     return fnum(opt["s"], 0) - fnum(opt.get("path"), 0) - fnum(opt.get("engage"), 0)
 
 
-def load(run_dirs, side=""):
+def load(run_dirs, side="", scenario=""):
     decisions = []
     logs = defaultdict(list)
     objects = defaultdict(list)
@@ -93,6 +93,9 @@ def load(run_dirs, side=""):
             key = f"{Path(run).name}/{path.stem}"
             current = {}
             for kind, f in read_log(path):
+                if scenario and not any(x in f["_sc"] for x in scenario.split(",")):
+                    current = {}
+                    continue
                 if kind == "dec":
                     current = {"key": key, "sc": f["_sc"], **f, "opts": [], "shadow": []}
                     decisions.append(current)
@@ -158,7 +161,7 @@ def summarise(decisions, logs, objects, bases):
             p = parse_pos(o["pos"])
             c, a, ln = classify((p[0] - base[0], p[1] - base[1]), route)
             cands.append({"src": "opt", "cls": c, "along": a, "len": ln, "prot": protection(o), "h": o.get("h"),
-                          "score": pre_route(o), "full": fnum(o["s"]), "dir": fnum(o.get("direction"), 0),
+                          "score": search_score(o), "full": fnum(o["s"]), "dir": fnum(o.get("direction"), 0),
                           "travel": fnum(o.get("travel"), 0), "exposure": fnum(o.get("exposure"), 0),
                           "slot": fnum(o.get("slot"), 0), "pos": p, "win": int(o["i"]) == win})
         shadow = []
@@ -170,7 +173,7 @@ def summarise(decisions, logs, objects, bases):
                            "exposure": fnum(o.get("exposure"), 0), "slot": fnum(o.get("slot"), 0), "pos": p,
                            "obj": o.get("obj")})
         moves.append({"d": d, "duty": route_duty(d), "cls": cls, "along": along, "len": length, "prot": protection(opt),
-                      "h": opt.get("h"), "score": pre_route(opt), "full": fnum(opt["s"]), "cands": cands,
+                      "h": opt.get("h"), "score": search_score(opt), "full": fnum(opt["s"]), "cands": cands,
                       "shadow": shadow, "dir": fnum(opt.get("direction"), 0), "pos": pos})
     out["winners"] = winners
     out["moves"] = moves
@@ -223,8 +226,8 @@ def fmt_share(counter, keys):
     return ", ".join(f"{k} {counter[k]} ({counter[k] / total:.0%})" for k in keys if total) + f" of {total}"
 
 
-def report(run_dirs, side=""):
-    decisions, logs, objects, bases = load(run_dirs, side)
+def report(run_dirs, side="", scenario=""):
+    decisions, logs, objects, bases = load(run_dirs, side, scenario)
     s = summarise(decisions, logs, objects, bases)
     print(f"Decisions logged: {s['decisions']}; reactive (incoming fire or hit): {s['reactive']}")
     print(f"Triggers: {dict(s['triggers'])}")
@@ -286,8 +289,8 @@ def report(run_dirs, side=""):
         print(f"  {label}: {len(sel)} side/back moves; forward candidate (>= 2 m ahead) in {found}; "
               f"one protecting as well in {as_well}")
         if gaps:
-            q = statistics.quantiles(gaps, n=4) if len(gaps) >= 4 else gaps
-            print(f"    score gap winner - best equal-protection forward (pre-route terms): median {statistics.median(gaps):.1f}, "
+            q = statistics.quantiles(gaps, n=4) if len(gaps) >= 4 else sorted(gaps)
+            print(f"    score gap winner - best equal-protection forward (scores before the path and engagement terms): median {statistics.median(gaps):.1f}, "
                   f"quartiles {[round(x, 1) for x in q]}, within 5: {sum(g <= 5 for g in gaps)}, within 10: {sum(g <= 10 for g in gaps)}, "
                   f"within 20: {sum(g <= 20 for g in gaps)}")
             print(f"    of which the direction term: median {statistics.median(dir_gaps):.1f}")
@@ -327,7 +330,7 @@ def report(run_dirs, side=""):
               f"ahead only beyond reach {outside}, none ahead {len(total_in) - inside - outside}")
         if nearest:
             print(f"    nearest object ahead: median {statistics.median(nearest):.1f} m, quartiles "
-                  f"{[round(x, 1) for x in statistics.quantiles(nearest, n=4)] if len(nearest) >= 4 else nearest}")
+                  f"{[round(x, 1) for x in statistics.quantiles(nearest, n=4)] if len(nearest) >= 4 else sorted(nearest)}")
         if total_in:
             print(f"    objects inside reach: median {statistics.median(total_in):.0f}, max {max(total_in)}, "
                   f"above the 16-object limit {sum(x > 16 for x in total_in)}")
@@ -396,8 +399,9 @@ def main(argv=None):
     ap.add_argument("runs", nargs="+")
     ap.add_argument("--json")
     ap.add_argument("--side", default="", help="only worker logs whose name starts with this (base or head)")
+    ap.add_argument("--scenario", default="", help="only scenarios whose name contains one of these comma-separated strings")
     args = ap.parse_args(argv)
-    s, rows = report(args.runs, args.side)
+    s, rows = report(args.runs, args.side, args.scenario)
     if args.json:
         Path(args.json).write_text(json.dumps({"moves": [{k: v for k, v in m.items() if k != "d"} for m in s["moves"]],
                                                "holds": rows}, default=str, indent=1))

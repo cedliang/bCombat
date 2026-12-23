@@ -19,6 +19,8 @@ Unreleased
 
 * An AI-led soldier at the ordinary cover time limit can keep a screened position for up to ten more seconds to recover from suppression or use a personal view. This may delay the squad or cost return fire.
 
+* New opt-in setting **Experimental: Cover Ahead on the Route** under **Cover & Stance**. When an AI-led squad on a Move waypoint comes under fire, a soldier who takes cover prefers protected cover farther along the squad's way. The leader looks toward the waypoint but not past the head of his squad, and a member toward his formation place. Protection still decides. In benchmarks members took cover ahead about twice as often, but squads did not advance measurably farther. It is off by default.
+
 * A soldier who starts returning fire while already stopped in cover can take a new Move sooner. Following the order can cost some return fire, especially on withdrawal. Overwatch and voluntary looks from cover keep their current rules.
 
 v1.28
