@@ -6,11 +6,11 @@ After v1.29 the maintainer asked for six pieces of work, each by a contributor i
 
 | Branch | The question | What can end it early | State |
 | --- | --- | --- | --- |
-| `claude/skill_baseline_fix` | Fix the fault by which a soldier's skill stays lowered after suppression, with a test that fails on master every time, then measure what it cost in fights | Nothing: a fix is wanted | Running |
+| `claude/skill_baseline_fix` | Fix the fault by which a soldier's skill stays lowered after suppression, with a test that fails on master every time, then measure what it cost in fights | Nothing: a fix is wanted | **Handed back** at `9a6eb89`. Reviewed, put to the maintainer |
 | `claude/follower_bound` | Does a follower in a quiet hold, or standing near his slot late in a fight, have protected ground ahead that he could choose? If so, build that move behind a setting and measure it | A count that finds nothing to choose | **Ended at the count**: nothing to choose. Writing up |
 | `claude/covering_fire_volume` | Review the study of what incoming fire does. Can a soldier fire at a position he remembers while the enemy is out of sight, and can that fire be owned and ended? If so, reopen the covering-fire prototype | The review, or no usable command | Running |
 | `claude/test_reliability` | Four tests fail by turns. For each: a real fault, a fixture too tight, or a dependence on load? Fix what can be shown | Nothing | Running |
-| `claude/first_contact_review` | Review the study of the first ten seconds of contact. What does a switched-off bCombat run, and why does a soldier at rest fire half as fast as Arma's? Research only | Nothing | Running |
+| `claude/first_contact_review` | Review the study of the first ten seconds of contact. What does a switched-off bCombat run, and why does a soldier at rest fire half as fast as Arma's? Research only | Nothing | **Handed back** at `fe3461f`. Reopened for the fix and two prototypes |
 | `claude/framework_guards` | Reproduce the framework study's conflicts with scripted stand-ins and fix the real ones: a stop animation over a surrender, and AI features restored over a framework's own lock | A conflict that does not reproduce | Running |
 
 The last three came out of the coordinator's reading of research branches that nobody had reviewed. Each of those studies names something that may be a fault.
@@ -116,6 +116,29 @@ Each contributor recounted the numbers its brief rests on. All of them reproduce
 - **What stays open, by the contributor's own account**: a real network connection, a player's own squad on a remote client (inferred from the Headless Client), ACE's flashbang (a remedy is written in the plan), and why outcomes did not move. For the last it suggests a small firing-range test of what `aimingAccuracy` alone does to hits.
 
 **Put to the maintainer for merge on 23 December.** At the merge: the roadmap's item, a line under the known traps of `AGENTS.md` (a skill write is applied twice, and comes back rounded off the server), and, if `claude/harness_speed` goes in as well, a regenerated shard plan for the two new tests. The "Known issue" line stays in the v1.29 section of the changelog, since v1.29 shipped with it.
+
+## First contact: bCombat as shipped loses the fight it could win, and "off" is not Arma
+
+`claude/first_contact_review` at `fe3461f`, handed back 23 December about 23:45. Research, with the study's benchmark and its one-line registration as the only change under `tools/`. Measured on unmodified v1.29 at shipped settings: a squad of six caught walking at 200 m by three riflemen who hold their ground, flat ground with a wall of 0.78 m, YELLOW. Each panel is 40 missions with the arms fighting side by side in every mission. The record is `docs/research/first_contact.md` on the branch and carries nine dated corrections to the study it reviewed.
+
+**Against ambushers who can be killed, first 60 s.** The coordinator counted these from the raw event lines with his own script (`tmp/ov/coord_check/fc_kills.py`) and they equal the contributor's reader to the last digit.
+
+| Squads | Ambushers killed, of 3, at 30 and 60 fps | Ambush cleared | Deaths a soldier |
+| --- | --- | --- | --- |
+| Arma's own danger handling | 2.77 and 2.66 | 0.89 and 0.85 | 0.23 and 0.25 |
+| **bCombat as shipped** | **1.85 and 1.89** | **0.47 and 0.52** | 0.23 and 0.21 |
+| bCombat with Reactive Cover off | 2.54 and 2.63 | 0.77 and 0.83 | 0.21 and 0.20 |
+| bCombat with Reactive Cover and the stance orders off | 2.67 and 2.87 | 0.86 and 0.93 | 0.23 and 0.20 |
+| bCombat with only the stance orders off | 2.02 and 1.91 | 0.56 and 0.55 | 0.23 and 0.26 |
+
+- **Reactive Cover costs 0.7 kills of three in a minute for no fewer dead** (−0.69 ±0.09 and −0.74 ±0.10, 240 squads an arm). The cost is the hold, not the move: 12.3 s of each minute lying still with no sight of the enemy, against under 2 s with it off. He may rise to fire only after 3 to 9 s of quiet, and in 77% of that time a round had passed close within the last 3 s. The last sentence is inferred from code and counts.
+- **Under fire a soldier lies down before he has looked.** The order comes 0.1 s after the first near round, almost 2 s before he knows who is shooting. His first shot comes at 5.7 s against 4.4 s. It saves 0.09 ±0.06 hits a soldier in 20 s. In the first ten seconds bCombat's men fire 2.3 rounds each against Arma's 4.6 to 4.8, and half as many of them die in the first twenty.
+- **"Enable bCombat" off is not Arma: a fault.** `config.cpp` puts bCombat's `danger.fsm` on every soldier whatever the settings, and for a soldier out of scope it runs a copy of an old Arma routine that stops him for 4 to 8 s to fire. With the setting off soldiers fire 5.76 rounds in ten seconds against 4.84 with no mod at 30 fps, 5.47 against 4.60 at 60, and hit half as often again. Taking the stop out removes the difference. The coordinator read `bcombat_fnc_danger_fallback_may_stop` and the setting's description ("disable all bCombat infantry AI behavior"): the stop does not ask whether the soldier is in scope. The same routine ran in several "plain Arma" references of earlier work: the combat hand-back's plain squads, `bench_contact`, `bench_lull` and `bench_fighting_from_cover`. The `2e7063c` panels, the fire-effect study, the town study and the movement-authority study really were Arma.
+- **Withdrawn**: "a soldier at rest fires half as fast". He starts later and then fires alike.
+- **The forced 0.2 s burst** made no measurable difference in three scenes, which agrees with the coordinator's panel. A proposal for the harness is written and not built.
+- **Limits**: one scene, one kind of wall, one enemy who does not move, one distance for most of it, YELLOW only. Neither the stance rule nor the quiet rule asks for the combat mode today, so RED and YELLOW behave alike here.
+
+**What the coordinator makes of it.** This is the measured form of the maintainer's own remark that soldiers are too static after taking cover. It is also the first scene in which bCombat as shipped loses to Arma on the outcome and not on a proxy. The contributor is reopened to build what its findings point to, on a branch of its own and behind settings: the fix that makes "off" mean off, and two prototypes for play, a soldier who crouches and looks before he lies down, and a soldier in a hold who may rise to fire under moderate fire.
 
 ## Rate of fire, not accuracy, is what a suppressed bCombat rifleman loses
 
