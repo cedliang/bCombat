@@ -7,14 +7,14 @@
 **`test_hc_locality`'s late walk after the hand-back is the engine's, not bCombat's.** bCombat issues nothing on the returned soldier, and the fixture's check fails only when the round trip is slow. Three steps add up:
 
 1. **The `STOP` does not cross `setGroupOwner`** (known, [command ownership §4.6](../command_ownership.md#46-locality-transfer-during-a-cover-move-or-hold)). On the headless client the soldier leaves his cover for his formation slot, out from behind the wall.
-2. **Sometimes the group does not come back when asked.** The fixture asks for it 0.2 s after it left. In 17 of 24 lanes with the enemy in view the soldier was local on the server again 0.1–2.6 s later. In the other 7 nothing came back until **9.0–9.2 s after the request**, and in one of them the group came back then and the soldier only 9.1 s later still. All 7, and 1 of the 17, began with the headless client's danger FSM taking an "enemy detected" in the 0.2 s before the request; none of the other 16 did. While he waits there he runs toward his leader, out into the enemy's view, ending 5–14 m farther from the point, and stops and fires there.
-3. **After the fresh `doMove` the soldier stands, with the right plan.** His command is `MOVE` and his planned destination the ordered point within 0.1 s of the order, in every lane. In the first launch he set off 3–17 s later and stood in `MOVE` for 4 s or more at a stretch in 35 of 36 lanes, bCombat on or off. No bCombat task, fire pause, forced speed, movement hold or AI lock was on him.
+2. **Sometimes the group does not come back when asked.** The fixture asks for it 0.2 s after it left. In 44 of 60 probe lanes with the enemy in view the soldier was local on the server again 0.0–2.4 s later. In the other 16 nothing came back until **9.0–9.3 s after the request**; once the group came back then and the soldier only 9.1 s later still. **The slow return followed an "enemy detected" in the headless client's danger FSM before the request in 16 of 17 lanes that had one, and in none of the 43 that did not.** While he waits there he runs toward his leader, out into the enemy's view, ending 5–14 m farther from the point, and stops and fires there.
+3. **After the fresh `doMove` the soldier stands, with the right plan.** His command is `MOVE` and his planned destination the ordered point within 0.1 s of the order, in every lane. In the first launch he set off 3–17 s later and stood in `MOVE` for 4 s or more at a stretch in 35 of 36 lanes, bCombat on or off. In none of the 59 bCombat-on lanes that got the order was a bCombat task, fire pause, forced speed, movement hold or AI lock on him.
 
 **In the real test it is the same.** Over eight fresh missions (`hlr8`) the check failed once. That mission was the only one with the early "enemy detected" (0.18 s) and the only slow return (9.1 s after the request); he ended 60.9 m from the point. The other seven came back 0.06–0.07 s after the request and passed.
 
-**In the probe the fixture's check failed in 5 of the 7 slow round trips and 1 of the 17 quick ones.** With the enemy gone at the start of the round trip, it failed 0 of 12 times. With no transfer at all, the order given where he stood, it failed 0 of 12 times, though he started as late.
+**In the probe the fixture's check failed in 9 of the 16 slow round trips and 1 of the 44 quick ones.** With the enemy gone at the start of the round trip, it failed 0 of 12 times. With no transfer at all, the order given where he stood, it failed 0 of 12 times, though he started as late.
 
-**bCombat on and off differ only in how often step 2 happens:** a slow return in 6 of 12 lanes on and 1 of 12 off, the check failing 5 of 12 against 1 of 12 (two launches, Fisher p = 0.07 and 0.16). With bCombat on, the soldier's danger FSM on the headless client took the early "enemy detected" in 6 of 12 lanes; off, in 2 of 12. *Pending `lo3`*: whether bCombat's precise `reveal` of a fresh sighting causes the difference.
+**bCombat on and off show no reliable difference.** The slow return came in 10 of 24 lanes with bCombat on and 4 of 24 with it off (Fisher p = 0.11), and the launches disagree: 6 of 12 against 1 of 12 in the first two, 4 of 12 against 3 of 12 in the third. The check failed in 6 of 24 against 3 of 24. bCombat's precise `reveal` of a fresh sighting, the one candidate that travels with the soldier, is ruled out. In the third launch the soldier's `knowsAbout` was 4 at the send in all 36 lanes, bCombat on, off or with the reveal off. With the reveal off the slow return came in 2 of 12.
 
 The coordinator's failing trace (`sr_full1`: back 9.3 s after the cap, 62 m out, running to the leader, then six seconds standing in `MOVE`) is the probe's slow-return case line for line.
 
@@ -22,9 +22,9 @@ The coordinator's failing trace (`sr_full1`: back 9.3 s after the cap, 62 m out,
 
 **Part 2 (`test_attack_cover`).** *K1* (an 8 s stand and a timeout) could not have been caught by the Keep Moving Under Fire takeover in that test: the test switches Direct Cover Hops off, and the takeover needs them. *K2* (a preempted cover `moveTo` that runs on): *pending `as2`*. See [Part 2](#part-2-the-cover-movetos-under-attack).
 
-**Frame rates.** Part 1 ran with the server at 924–950 fps on average (a dedicated server with a headless client connected runs uncapped here; `fpsmin` 14–18, `ratiomin` 1.00) and the headless client at 50 fps in every sample (logged from `hlr8` on). `hlr8` shared the machine with other runs (6–16 of 32 logical CPUs busy) and its rates match the launches that had it alone. Part 2 ran at 30.0–30.1 fps (a server with no client connected is capped at 30 by `idleFPSLimit`). A real server runs near 70. *Pending:* Part 2 once at 60 fps. For Part 1 no tested way to run the server and headless client near a real rate is known. That check is open.
+**Frame rates.** Part 1 ran with the server at 924–950 fps on average (a dedicated server with a headless client connected runs uncapped here; `fpsmin` 14–18, `ratiomin` 1.00) and the headless client at 50 fps in every sample (logged from `hlr8` on). `hlr8` shared the machine with other runs (6–16 of 32 logical CPUs busy) and its rates match the launches that had it alone. Part 2 ran at 30.0–30.1 fps (a server with no client connected is capped at 30 by `idleFPSLimit`). A real server runs near 70. Part 2 also ran once at 60 fps (`as2`, a temporary `idleFPSLimit = 60` in the harness's `server.cfg`, restored after). For Part 1 no tested way to run the server and headless client near a real rate is known. That check is open.
 
-Confidence is high that bCombat is not the cause in Part 1: there is no bCombat activity in any trace after the hand-back, and the slow return and the stand happen with bCombat off too. Confidence is moderate in the mechanism of the slow return. The link to the early "enemy detected" rests on 8 lanes with it and 16 without, and it is a correlation. The engine's rule is not known. The 9 s step is constant enough to suggest a retry, but that is an inference. Nothing was checked with bCombat unloaded (the off lanes run bCombat's copy of the vanilla danger FSM), on another engine build or with a player on the headless client's side.
+Confidence is high that bCombat is not the cause in Part 1: there is no bCombat activity in any trace after the hand-back, and the slow return and the stand happen with bCombat off too. Confidence is high that the slow return goes with the early "enemy detected" (16 of 17 against 0 of 43), but that is a correlation, and the engine's rule is not known. The 9 s step is constant enough to suggest a retry; that is an inference. Nothing was checked with bCombat unloaded (the off lanes run bCombat's copy of the vanilla danger FSM), on another engine build or with a player on the headless client's side.
 
 ## Question and scope
 
@@ -61,7 +61,7 @@ Out of scope: changing the test's checks (diagnostics only), changing group sett
 - Launches, each one fresh mission with `test_hc_locality` (passed every time) and the probe registered after it, `--hc -j 1`, through the shared wrapper, zero script errors:
   - `hla1`: on and off, back at once, 6 s more there, and the drift without the transfer. 36 lanes.
   - `hlb1`: on and off, back at once with and without the enemy, and no transfer. 36 lanes.
-  - `lo3`: *pending*. Back at once with bCombat on, off, and on with `bcombat_allow_reveal` off; knowledge at the send and on the headless client.
+  - `lo3`: back at once with bCombat on, off, and on with `bcombat_allow_reveal` off, 12 lanes each; knowledge at the send and on the headless client. 36 lanes.
   - `hlr8`: the real test alone, eight fresh missions at once (`--hc -j 1 --repeat 8 -k test_settings_init,test_hc_locality`). Read with `read.py hlr8.rpt --fixture`.
 - Read with `read.py <rpt>`, `--why` and `--trace <lane>`.
 
@@ -69,25 +69,28 @@ Out of scope: changing the test's checks (diagnostics only), changing group sett
 
 ### Part 1: the hand-back
 
-#### Lanes, two launches
+#### Lanes, three launches
 
-"Back" is seconds after the cap until the soldier was local on the server again. The group was asked back 0.2 s after the cap, or 6.2 s for the "6 s more" rounds. The fixture's own check asks for him within 49 m of the point by 20.5 s after the cap. Server 932–950 fps.
+"Back" is seconds after the cap until the soldier was local on the server again. The group was asked back 0.2 s after the cap, or 6.2 s for the "6 s more" rounds. The fixture's own check asks for him within 49 m of the point by 20.5 s after the cap. Server 932–950 fps; headless client 50 fps (`lo3`).
 
 | Case (launch) | Soldier back after | Enemy detected on the HC before the ask | Stop on the HC | Fixture check failed |
 | --- | --- | --- | --- | --- |
 | bCombat on, back at once (`hla1`, `hlb1`) | 0.2–0.3 s ×6, 9.2–9.4 s ×5, 18.35 s ×1 | 6/12 (the 6 slow ones) | 5/12 | **5/12** |
 | bCombat off, back at once (`hla1`, `hlb1`) | 0.3–0.4 s ×4, 1.0–2.6 s ×7, 9.3 s ×1 | 2/12 (the slow one; one with the return) | 1/12 | **1/12** |
+| bCombat on, back at once (`lo3`) | 0.2–0.3 s ×5, 1.2–1.6 s ×3, 9.2–9.4 s ×4 | 4/12 (the 4 slow ones) | 4/12 | 1/12 |
+| bCombat off, back at once (`lo3`) | 0.2–0.7 s ×9, 9.2–9.3 s ×3 | 3/12 (the 3 slow ones) | 2/12 | 2/12 |
+| bCombat on, reveal off, back at once (`lo3`) | 0.2–0.3 s ×10, 9.2–9.3 s ×2 | 2/12 (the 2 slow ones) | 2/12 | 1/12 |
 | bCombat on, 6 s more there (`hla1`) | 9.3–10.3 s | — | 6/6 | 5/6 |
 | bCombat off, 6 s more there (`hla1`) | 10.7–11.7 s | — | 1/6 (4/6 stood in an engine `ATTACK`) | 5/6 |
 | On and off, back at once, enemy deleted at the cap (`hlb1`) | 0.3 s ×11, 9.2 s ×1 (on) | 3/12 (none slow) | 0/12 | 0/12 |
 | On and off, no transfer, 7 s `doFollow` first (`hla1`) | — | — | — | on 2/6, off 0/6 |
 | On and off, no transfer, the order at the cap (`hlb1`) | — | — | — | 0/12 |
 
-With the enemy kept and the group asked back at once (24 lanes), the soldier came back more than 5 s after the ask in 7 of 8 lanes with an early "enemy detected" on the headless client. That was 0 of 16 without one. The one quick lane with it (`hla1` off `1_5`) took it 0.36 s after the cap, as he left. The check failed in 5 of the 7 slow lanes and 1 of the 17 quick ones (`hla1` `1_4`, a server stop of 7.9 s after the order).
+With the enemy kept and the group asked back at once (60 lanes), the soldier came back more than 5 s after the ask in 16 of 17 lanes with an early "enemy detected" on the headless client. That was 0 of 43 without one. The one quick lane with it (`hla1` off `1_5`) took it 0.36 s after the cap, as he left. The check failed in 9 of the 16 slow lanes and 1 of the 44 quick ones (`hla1` `1_4`, a server stop of 7.9 s after the order).
 
 #### The first divergence is the engine's
 
-bCombat's last act is the fixture's own hand-back at the cap. On the server the departing record is dropped and nothing is issued (`H` false from the send). From the order on, in all 35 bCombat-on lanes that got one, the server trace never shows a bCombat task, a fire pause, a forced speed, a hold or an AI lock. The danger FSM only passes through its queue state for a tenth of a second at a time. The soldier still stands. A bCombat-on lane with a slow return (`hla1` `0_4`):
+bCombat's last act is the fixture's own hand-back at the cap. On the server the departing record is dropped and nothing is issued (`H` false from the send). From the order on, in all 59 bCombat-on lanes that got one, the server trace never shows a bCombat task, a fire pause, a forced speed, a hold or an AI lock. The danger FSM only passes through its queue state for a tenth of a second at a time. The soldier still stands. A bCombat-on lane with a slow return (`hla1` `0_4`):
 
 | s after cap | Headless client | Server |
 | --- | --- | --- |
@@ -104,22 +107,22 @@ bCombat's last act is the fixture's own hand-back at the cap. On the server the 
 
 #### The slow return
 
-In 16 of the 17 quick returns the group's locality reached the server 0.23–0.37 s after the cap (1.84 s in one). The soldier's followed at once or 0.8–2.3 s later; all 7 of the 1–2.6 s returns were bCombat off. In a slow return neither came back on the request.
+In the first two launches, 16 of the 17 quick returns brought the group's locality to the server 0.23–0.37 s after the cap (1.84 s in one). The soldier's followed at once or 0.8–2.3 s later. In a slow return neither came back on the request.
 
-- In 6 of 7 lanes group and soldier arrived together 9.0–9.2 s after it.
+- In 15 of 16 lanes group and soldier arrived together 9.0–9.3 s after it.
 - In `hlb1` `0_5` the group arrived at 9.23 s and the soldier at 18.35 s. He was firing on the headless client the whole time (21 rounds). The fixture's 10 s wait ran out and its order was never issued.
 
-The step is the same whether the danger FSM had him stopped (6 lanes, the stop ending 0.6–1.8 s before the return) or not (`hlb1` `0_5`, and `2_5` with the enemy deleted). The engine's rule is not known. A request that does not take effect is apparently retried after about 9 s (*inferred*). What precedes it, in 7 of the 8 slow returns, is the early "enemy detected". The exception is `hlb1` `2_5` (enemy deleted, no detection, stance and behaviour changed on the headless client at 4.6–6.0 s). In the second launch every slow return with the enemy kept fired on the headless client (10–21 rounds); every quick one fired none there.
+The step is the same whether the danger FSM had him stopped (6 lanes, the stop ending 0.6–1.8 s before the return) or not (`hlb1` `0_5`, and `2_5` with the enemy deleted). The engine's rule is not known. A request that does not take effect is apparently retried after about 9 s (*inferred*). What precedes it, in 16 of the 17 slow returns, is the early "enemy detected". The exception is `hlb1` `2_5` (enemy deleted, no detection, stance and behaviour changed on the headless client at 4.6–6.0 s). From the second launch on, every slow return with the enemy kept fired on the headless client (7–21 rounds), and the quick ones fired none there but one round in one lane.
+
+The soldier's own sighting does not travel. On arrival on the headless client, `targetKnowledge` read known by the group but not by him in all 36 `lo3` lanes, while `knowsAbout` stayed 4; his last-seen time was lost in 13 of them. So the "enemy detected" is most likely his re-detection on the new machine, and whether it lands before or after the request decides the round trip (*inferred*).
 
 When the group stayed 6 s more there, it came back 3.1–5.5 s after the request in 12 of 12 lanes, with or without a stop.
 
-#### Why bCombat on returns slowly more often
+#### bCombat on and off
 
-The 6 slow bCombat-on lanes are the 6 with the early detection. With bCombat off the detection came early in 2 of 12 lanes, and only one of those returned slowly. The headless client runs the same fallback FSM for both, since every soldier there is outside bCombat's detail range. So the difference must travel with the soldier or his group.
+The first two launches suggested bCombat on returned slowly more often: 6 of 12 against 1 of 12. The headless client runs the same fallback FSM for both, since every soldier there is outside bCombat's detail range, so a difference would have to travel with the soldier. The one candidate was bCombat's `bcombat_fnc_reveal` (`lib/geometry.sqf`), which gives the engine a precise copy of a soldier's own fresh sighting (`reveal [enemy, 4]`) on the server before the transfer.
 
-The candidate is bCombat's `bcombat_fnc_reveal` (`lib/geometry.sqf`). It gives the engine a precise copy of a soldier's own fresh sighting (`reveal [enemy, 4]`) and runs on the server before the transfer. *Pending `lo3`*, which runs the same lanes with `bcombat_allow_reveal` off and logs `knowsAbout` and `targetKnowledge` at the send and on the headless client.
-
-Even if the reveal is the cause, it only makes an engine delay more likely in a test that bounces a group back within a second. A mission does that rarely.
+The third launch does not bear it out. Slow returns: on 4 of 12, off 3 of 12, on with `bcombat_allow_reveal` off 2 of 12. `knowsAbout` was 4 at the send in all 36 lanes whatever the setting, so the reveal does not change what the engine carries over. Pooled, on 10 of 24 against off 4 of 24 (p = 0.11), with the launches disagreeing. The rate of the early detection varies from launch to launch; bCombat is not shown to move it.
 
 #### No enemy, no transfer, the drift
 
