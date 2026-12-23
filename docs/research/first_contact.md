@@ -284,6 +284,24 @@ The term opened at the first decision for 17 to 21 of 95 soldiers at 200 m. Cove
 
 A one-term change to the first decision cannot fix this. Most soldiers make that decision before they have placed the shooter, so a rule that uses only what they perceive has nothing to act on. Most of the cost comes later, in the blind hold behind a barrier too low to fight from.
 
+## Review, 23 December 2026: plan of the arms runs
+
+*Written before the runs it describes. Build under test: v1.29 (`67a037c`), unmodified.* The review of this study found that no arm of it is plain Arma, that its scenes always run in the same order on the same ground, and that its "standing still" state leaves out the time a bCombat soldier spends in a fire task. The [arms probe](probes/first_contact/arms/run.py) repeats the `cover_200` scene with those three faults removed.
+
+**Design.** Every mission fights four waves of nine squads on nine fields 2.9 km apart. Each field holds one squad of one arm, and the arms rotate over fields and waves, so load, time and ground are shared. The ambushers are Arma's own soldiers (`fsmDanger "-"`, outside bCombat's allowed groups) in every arm, held in place, not killable. bCombat runs at its shipped defaults, in particular 1.5 s bursts instead of the 0.2 s the benchmark missions force. The unit is the squad. Arms are compared inside a mission, and standard errors are those of the per-mission differences. The main measure is **rounds per soldier in the 10 s after the ambushers' first round**.
+
+| Run | Missions | Arms |
+| --- | --- | --- |
+| Set A, 30 and 60 fps | 24 mixed, 8 with no mod loaded, 8 with `bcombat_enable` off from the start | N (Arma's danger handling), X (outside bCombat's scope), XB (X without the fallback's stop), FAR (beyond the detail distance), B (bCombat), B with 0.2 s bursts |
+| Set C, 30 and 60 fps, Reactive Cover off | 40 mixed | B, N, XB and B with one thing cut out: suppressed skill, stance requests, fire tasks and bursts, the switch to COMBAT, the suppression level, and all of them; B with 0.2 s bursts |
+
+**What counts.**
+
+1. *The instrument is sound* if N squads inside mixed missions match the missions with no mod loaded, and X squads match the missions with the setting off: within 2 standard errors, each no larger than 0.35 rounds. If N does not match, only the missions with no mod loaded stand for Arma.
+2. *"Switched off is not Arma" is confirmed* if X differs from N by 3 standard errors or more at both frame rates. The fallback's stop is named as the cause only if taking it out (XB) returns at least three quarters of the difference.
+3. *The gap at rest.* The gap is N − B with Reactive Cover off. A cut explains part of it if it gives back rounds by 2.5 standard errors or more at both frame rates; its share is (cut − B) / (N − B). What the arm with everything cut does not give back is unexplained by these causes. If the gap itself is below 3 standard errors, there is nothing to share out and the study's item is withdrawn.
+4. A mission below 28 or 55 fps, or slower than 0.97 of real time, is run again.
+
 ## Limits
 
 - **One scene family.** VR flat ground, one barrier type per soldier, three riflemen at skill 0.3 holding still, default squad skill. Real terrain offers taller cover and folds in the ground, which would change what a move buys in sight. The ambushers never move, and their own reactions are bCombat's in every arm.
