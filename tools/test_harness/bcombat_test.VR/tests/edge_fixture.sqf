@@ -1,9 +1,7 @@
 // A settled hold right of centre, reached synthetically after a personal
 // sighting. The benchmark owns ordinary approach and timing coverage.
 params ["_hc"];
-private _saved = [bcombat_degradation_distance,bcombat_allow_initiative,bcombat_allow_halt_cover,bcombat_allow_smoke_grenades];
-// A smoke cloud hides what lies behind it for more than a minute after the test that left it, and no object shows it.
-bcombat_allow_smoke_grenades = false;
+private _saved = [bcombat_degradation_distance,bcombat_allow_initiative,bcombat_allow_halt_cover];
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_initiative = false;
@@ -251,4 +249,3 @@ if (_hc > 0) then {
 bcombat_degradation_distance = _saved select 0;
 bcombat_allow_initiative = _saved select 1;
 bcombat_allow_halt_cover = _saved select 2;
-bcombat_allow_smoke_grenades = _saved select 3;

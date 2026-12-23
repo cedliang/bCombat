@@ -29,9 +29,7 @@
 // Throughout, no lean record clears while its soldier is still in an adjusted pose, and no lane that must not
 // lean ever shows one.
 params ["_hc", ["_hcLean", false]];
-private _saved = [bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_halt_cover, bcombat_allow_lean, bcombat_allow_smoke_grenades];
-// A smoke cloud hides what lies behind it for more than a minute after the test that left it, and no object shows it.
-bcombat_allow_smoke_grenades = false;
+private _saved = [bcombat_degradation_distance, bcombat_allow_initiative, bcombat_allow_halt_cover, bcombat_allow_lean];
 bcombat_degradation_distance = -1;
 bcombat_player_positions_until = -1;
 bcombat_allow_initiative = false;
@@ -59,6 +57,8 @@ private _goal = { _this vectorAdd [0, -20, 0] };
 	private _pos = _base vectorAdd [_rel select 0, _rel select 1, 0];
 	private _u = [west, _pos] call BCT_spawnUnit;
 	private _e = [east, _base vectorAdd [0, 75, 0]] call BCT_spawnUnit;
+	// Under fire the engine has him throw smoke, bCombat's own smoke setting on or off, and it would hide him.
+	_e removeMagazines "SmokeShell";
 	private _team = [_u, _e];
 	if (_case == "attack") then {
 		// A leader well behind the wall, so the engine can give the soldier an ATTACK over his STOP.
@@ -466,4 +466,3 @@ bcombat_degradation_distance = _saved select 0;
 bcombat_allow_initiative = _saved select 1;
 bcombat_allow_halt_cover = _saved select 2;
 bcombat_allow_lean = _saved select 3;
-bcombat_allow_smoke_grenades = _saved select 4;
