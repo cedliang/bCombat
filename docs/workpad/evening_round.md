@@ -106,6 +106,21 @@ Each contributor recounted the numbers its brief rests on. All of them reproduce
 
 **Limits the maintainer should know**: a mission's change that lands within the tolerance of one of bCombat's writes of the last two seconds is lost (estimated 0.1% a remembered write on the server, 1% on a client). Another mod that calculates from a lowered skill, as ACE's flashbang does, can still set a lowered normal. Soldiers who lost skill in a running mission are not repaired.
 
+## Rate of fire, not accuracy, is what a suppressed bCombat rifleman loses
+
+The covering-fire contributor's recount of the fire-effect study's one case with hits counted, about 22:50. Barrier lanes at 50 to 200 m, 20 to 40 s under fire, 18 cells of four lanes, each against the no-fire control at its range. Brackets are 95% bootstrap intervals. Its statement, not recounted.
+
+| Under close passes | Rounds, share of control | Hits a round, share | Hits, share | Part of the loss that is rounds |
+| --- | --- | --- | --- | --- |
+| bCombat, behind a low barrier | 0.34 (0.30 to 0.38) | 0.66 (0.55 to 0.75) | 0.22 (0.17 to 0.28) | 72% (65 to 79) |
+| Plain Arma, in the open | 0.98 (0.97 to 0.99) | 0.83 (0.77 to 0.89) | 0.81 (0.75 to 0.87) | 12% (6 to 20) |
+
+- The rows differ in cover as well as in build, so each is read against its own control.
+- The rate falls mostly through posture: prone and hidden, a soldier fires 0.00 to 0.03 of control, and up and exposed still 0.44 to 0.62.
+- The accuracy part is not split into its causes: bCombat's lowered aim, Arma's own suppression and firing while moving are all inside the 0.66.
+- The skill fix's fights fit this and do not prove it. They exclude only a change above two fifths in hits a round, and the loss here is a third.
+- **For covering fire**: it has to keep the enemy's head down, so it is being judged on his rounds fired and on passes at the runner. The burst at a remembered place now fires, about 9 rounds a crossing in the hidden scene, with no comparison yet.
+
 ## The clock faults: two reproduce, one is something else
 
 The contributor's first check on `claude/clock_margins`, 23 December about 22:10. Server without a client so far. Its measurements, not recounted.
