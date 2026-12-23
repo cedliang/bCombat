@@ -10,7 +10,7 @@
 2. **About 2.4 rounds go to the cover move at first contact.** With Reactive Cover off, bCombat fires 4.4, the same as `_bare`. With it on, the squad starts 0.84 cover moves per soldier in the first 10 s. In 194 of 201 moves the soldier had a line of sight to an ambusher, though fewer than half had yet placed one. A move lasts 3.7 s on average and yields 0.01 rounds. Behind a 0.78 m barrier, 71 of the 201 movers lose sight of every ambusher. Half the squad has fired its first round by 8.8 s, against 5.1 s with Reactive Cover off and 4.8 s for `_bare`.
 3. **In the open, bCombat returns as much fire as Arma** (4.1 against 3.8 rounds; 170 against 155 over 60 s). bCombat soldiers detect the ambushers as fast as Arma's (median 4.0 s against 3.8 s). Neither perception, the fire task, nor a decision forbidding fire costs rounds.
 
-**Whether the cover move pays depends on whether the squad can win the exchange.** Against ambushers who cannot be hurt, it does: with Reactive Cover on the squad takes 13 hits in 60 s against 21 with it off, and loses 2.2 soldiers of 6 against 3.8. Against ambushers who can be killed, at 200 m it does not. With Reactive Cover on, the squad kills 1.6 of 3 ambushers in 60 s and clears the ambush in 11 of 32 trials. With it off, it kills 2.6 and clears 24 of 32, and loses no more soldiers (0.9 off against 1.4 on, intervals overlapping). Both builds of the same-build control agree. **That is a fault, but not in the first decision alone.** Most soldiers decide on the incoming rounds before they have placed the shooter, so moving to cover is a fair choice on what they perceive. The cost runs on long after the move: between 10 and 30 s a soldier with Reactive Cover on spends 5.5 s lying blind behind the barrier and fires 5.9 rounds, against 9.6 with it off. At 80 m the move is neutral: the same kills (1.6 against 1.7) and the same losses (3.5 against 3.5). In smoke it costs nothing measurable.
+**Whether the cover move pays depends on whether the squad can win the exchange.** Against ambushers who cannot be hurt, it does: with Reactive Cover on the squad takes 13 hits in 60 s against 21 with it off, and loses 2.2 soldiers of 6 against 3.8. Against ambushers who can be killed, at 200 m it does not. With Reactive Cover on, the squad kills 1.6 of 3 ambushers in 60 s and clears the ambush in 11 of 32 trials. With it off, it kills 2.6 and clears 24 of 32, and loses no more soldiers (0.9 off against 1.4 on, intervals overlapping). Both builds of the same-build control agree. **That is a fault, but not in the first decision alone.** Most soldiers decide on the incoming rounds before they have placed the shooter, so moving to cover is a fair choice on what they perceive. The cost runs on long after the move: between 10 and 30 s a soldier with Reactive Cover on spends 5.5 s lying blind behind the barrier and fires 5.9 rounds, against 9.6 with it off. At 80 m the move is neutral: the same kills (1.6 against 1.7) and the same losses (3.5 against 3.5). In smoke it costs no measurable kills.
 
 A second, smaller gap is not about cover. bCombat soldiers who stand or lie still without a bCombat task, seeing an ambusher, fire under half as fast as Arma's in the same state (0.3 against 0.75 rounds a second at 200 m, mostly lying down). bCombat's own fire task makes up the difference at 200 m. At 80 m with killable ambushers this shows as a slower start (first round median 3.3 s against 2.3 s, 0.4 against 1.5 kills in 10 s) whether or not cover is on. In smoke Arma's soldiers keep firing at where the ambushers were (8.2 rounds blind in 10 s against 3.4) and kill more (2.8 against 1.8) for the same losses. This study did not trace why.
 
@@ -62,14 +62,36 @@ The [reader](probes/first_contact/trace.py) splits each soldier's first ten seco
 
 ### Runs
 
-Both runs compare `c1302e7` with a working tree whose addon is identical, so each is a same-build control and its two halves are pooled.
+Every run compares `c1302e7` with a working tree whose addon is identical, so each is a same-build control and its two halves are pooled.
 
 | Run | Command | Scenes | Trials per scene |
 | --- | --- | --- | --- |
 | `ab1-27e4cff26dd2` (pilot) | `ab --base c1302e7 --head . -k bench_first_contact -j 2` | the twelve `open`, `cover`, `hidden` and `_plain` scenes | 8 |
 | `ab1-3ee993a5b749` | `ab --base c1302e7 --head . -k bench_first_contact --repeat 4 -j 8` | all 27 | 32 |
+| `ab1-95b436557ed3` | `ab --base c1302e7 --head . -k bench_first_contact --scenario hidden_120,cover_200_lethal -j 2` | the six smoke scenes and the three `cover_200_lethal` scenes, two servers, machine shared | 8 |
 
-**Frame rate.** Every mission in these runs averaged 30.1 server frames a second (the benchmark's `PERF` line; minima 12 to 21), because a dedicated server with no client is capped at 30 by default (`idleFPSLimit`). Real servers run faster, so the [60 fps check](#the-same-scenes-at-60-frames-a-second) repeats the headline scenes once. Figures at the two rates are never pooled.
+**Frame rate.** Every mission in these runs averaged 30.1 to 30.2 server frames a second (the benchmark's `PERF` line; minima 12 to 21), because a dedicated server with no client is capped at 30 by default (`idleFPSLimit`). Real servers run faster, so the [60 fps check](#the-same-scenes-at-60-frames-a-second) repeats the headline scenes once. Figures at the two rates are never pooled. The two-server run shared the machine with three other agents' runs (load average about 9). Its `PERF` lines (30.2 fps, minima 18.5 and 12.0, lowest sim/real ratio 0.93) match the pilot's, which had the machine to itself (30.1 and 30.2, minima 18.2 and 18.5, ratio 0.93 and 0.94).
+
+**The smoke scenes cost each server over three cores, whoever the squad is.** Every shard plays the scenes in the same order at the same moment, so in the eight-server run all eight servers played each smoke scene together. During the last smoke scene of a later eight-server run (`hidden_120_lethal_fix`, prototype runs below) the machine's monitor saw 26 of 32 CPUs busy, about 3.3 per server, with 34% of CPU time spent waiting. The smoke scenes were therefore run again with two servers (`ab1-95b436557ed3`, 8 trials per scene, with the three `cover_200_lethal` scenes as a reference without smoke), sampling `docker stats` every 5 s. Cores per server over the middle 60 s of each scene, mean of the two servers:
+
+| Scene | bCombat squad | Arma's squad (`_plain`, `_bare`) |
+| --- | --- | --- |
+| Smoke, invulnerable ambushers | 3.2 (`hidden_120`) | 3.7 (`_plain`), 3.3 (`_bare`) |
+| Smoke, killable ambushers | 3.1 (`hidden_120_lethal`), 3.2 (`_nocover`) | 3.0 (`_lethal_bare`) |
+| No smoke, killable ambushers, 200 m | 0.6 (`cover_200_lethal`), 0.4 (`_nocover`) | 0.5 (`_lethal_bare`) |
+
+A squad lying behind its barrier, facing ambushers it cannot see through smoke, costs the server over three cores, but bCombat's squad is not the cause: Arma's own squad in the same scene costs as much, and both cost about half a core in the scene without smoke. What the smoke scenes add is the smoke itself, renewed every 25 s, ambushers who cannot see the squad, and the benchmark's scripted bursts from them. The ambushers are bCombat in every arm. That the cores go to the engine's handling of smoke is *inferred*, not isolated (*verify* with a smoke-only scene and with the ambushers outside bCombat).
+
+The mission-wide `PERF` line cannot separate scenes, but the trace's own sampler shows the load per scene ([`cadence.py`](probes/first_contact/cadence.py)): it sleeps 0.25 s and resumes on the next frame the scheduler gives it, so its interval grows when frames or scheduled scripts slow. Mean interval in the first 12 s of each trial:
+
+| Run | Smoke scenes | Other scenes |
+| --- | --- | --- |
+| Pilot, 2 servers, machine to itself | 0.291 (bCombat), 0.301 (`_plain`) | 0.268–0.296 |
+| 8 servers | 0.320–0.339, all six arms | 0.270–0.303 |
+| 2 servers, machine shared (`ab1-95b436557ed3`) | 0.302–0.342 | 0.276–0.303 |
+| 60 fps check, 8 servers | not run | 0.260–0.272 |
+
+The smoke findings below come from the eight-server run. At two servers they mostly hold: ambushers killed in 60 s were 1.8 [1.2, 2.4] with cover on, 2.0 [1.0, 2.8] with it off and 3.0 for `_bare`, against 1.8, 1.6 and 2.8 at eight. The exception is rounds: with cover off the squad fired 36 [31, 42] rounds in the first 10 s at two servers against 24 [18, 29] at eight, so the smoke claim below is limited to kills and losses. The invulnerable smoke scenes agree within their intervals across all three runs (pilot, eight servers, two servers shared).
 
 The original twelve scenes are pooled over both runs (40 trials, 240 soldiers). The rest have 32 trials (192 soldiers). Every container passed with no script errors and no fixture failures. Brackets are 95% bootstrap intervals over trials. Each figure below holds in both builds of the control unless it says otherwise. The noise between halves is large for squad totals at 60 s (for example 121 against 151 rounds in `open_80`), so only differences well outside it are claimed.
 
@@ -174,7 +196,7 @@ Ambushers killable (32 trials each):
 
 - **At 200 m the cover move loses the exchange.** Without it the squad kills one more ambusher per ambush and clears more than twice as many, and loses no more soldiers. Kills hold in both builds (1.8 and 1.5 against 2.8 and 2.4). The lethal scene matters more than the invulnerable one for play: an ambush is usually a few men the squad can shoot.
 - **At 80 m the move neither costs nor saves.** Kills, clears and deaths match. Hits taken fall from 4.6 to 3.3 per soldier with cover, but they no longer change who dies. Arma's own soldiers do better here than bCombat with or without cover: 1.5 kills in the first 10 s against 0.4 to 0.6, and one soldier fewer lost.
-- **In smoke the move costs nothing measurable.** bCombat with and without cover match. Arma's soldiers kill more by firing at where the ambushers were.
+- **In smoke the move costs no measurable kills or losses.** bCombat with and without cover match, here and in the two-server rerun (see [Runs](#runs); rounds fired did not agree between the two). Arma's soldiers kill more by firing at where the ambushers were.
 - **In the open bCombat matches Arma** on kills and clears and loses 0.7 soldiers fewer (intervals overlap).
 - **The cost runs on after the move.** From 10 to 30 s (`ab1-3ee993a5b749`, 192 soldiers each):
 
@@ -252,8 +274,10 @@ A one-term change to the first decision cannot fix this. Most soldiers make that
 
 ## Reproduce
 
+The full benchmark is 27 scenes of 74 s each in every mission. On a shared machine run it in parts, at most four servers at once, for example `--scenario cover_200 --repeat 4 -j 4`. The smoke scenes cost far more than the rest (see [Method](#runs)), so give them their own run with few servers.
+
 ```sh
-python3 tools/run_tests.py ab --base c1302e7 --head . -k bench_first_contact --repeat 4 -j 8
+python3 tools/run_tests.py ab --base c1302e7 --head . -k bench_first_contact --scenario cover_200 --repeat 4 -j 4
 python3 docs/research/probes/first_contact/trace.py .hemttout/test/ab/<run_id> [--scenario cover_80] [--by-build]
 python3 docs/research/probes/first_contact/trace.py .hemttout/test/ab/<run_id> --summary shots10,shots60,hits60,taken60,dead60
 ```
