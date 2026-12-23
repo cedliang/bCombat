@@ -159,7 +159,7 @@ The table gives mean shots per west soldier across two trials in each of three m
 | RED, damage | 10.00 | 12.92 | 13.70 / 11.55 |
 | RED, heavy | 19.03 | 20.78 | 18.12 / 19.63 |
 | YELLOW teams | 31.37 | 28.50 | 33.50 / 30.82 |
-| Damage against vanilla opponents | 19.00 | 24.55 | 26.82 / 20.50 |
+| Damage against vanilla opponents (up to v1.29 these were still stopped to fire by the danger fallback; build against build is unaffected) | 19.00 | 24.55 | 26.82 / 20.50 |
 
 The initial large reductions do not establish a general loss of participation. YELLOW paired differences were +2.95, −14.90 and +3.35 shots. The RED no-damage result and the vanilla-opponent result changed direction. In damage-enabled RED, west shot more and also spent a greater fraction of samples exposed in all three pairs (mean 17% → 31%). The master A/A exposure shift was similar in magnitude in the opposite direction (39% → 26%). Neither shots nor exposure alone demonstrates better fighting from cover. Retain the short and opposed openings as the more direct concerns.
 
