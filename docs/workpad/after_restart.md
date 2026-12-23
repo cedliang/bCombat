@@ -20,7 +20,7 @@ Each brief = the original brief (tmp/ov/briefs/) + RULES.md or RULES_STATIC.md +
 
 | Branch (tip) | Old worktree `.claude/worktrees/agent-…` | Handoff on the branch | First for the successor |
 | --- | --- | --- | --- |
-| claude/late_stall_origin (356b9e0+) | a409afab4928f5be5 | docs/research/probes/late_stall_origin/HANDOFF.md | Build arm A (v1.25 recovery restored behind a switch) and arm B (leader only, doFollow himself). Run A against c95a855 on the 24v24 panel, ten pairs. HIGHEST VALUE |
+| claude/late_stall_origin (e7770df) | a409afab4928f5be5 | docs/research/probes/late_stall_origin/HANDOFF.md | Build arm A (v1.25 recovery restored behind a switch) and arm B (leader only, doFollow himself). Run A against c95a855 on the 24v24 panel, ten pairs, matching its logged commands to the ends of stands. At 60 fps the tick lock is gone, so a split formation is now the likelier mechanism: if A fails, bisect v1.25 to v1.26, then test a676d6a. HIGHEST VALUE |
 | claude/alarm_strides (2972cc9) | aac539b821c43d4aa | docs/research/probes/alarm_strides/HANDOFF.md | Guard tests, cohesion probe (leash 25/50 m, re-issued doMove), then the panel with cohesion measures |
 | claude/teamfight_harness (61e02ee) | a35d4d84388214fc2 | docs/research/probes/larger_fights_baseline/HANDOFF.md | Log the real leader in the observer; reconcile the 60 fps recount; rerun both prototype panels on a quiet machine. Could be merged with the late-stall successor: same panel, same question |
 | claude/harness_speed (d69ec48) | aa25ea32e0e6c4349 | docs/research/probes/harness_speed/HANDOFF.md | Panel at both caps in one batch; same-build spread and suites at both caps; every machine measurement again as before/after |
