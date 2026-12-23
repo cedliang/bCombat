@@ -30,6 +30,12 @@ The host was shut down at about 16:20 for a second memory stick and came back at
 
 Host samples every ten seconds are in `tmp/overnight/hostcpu_after.csv`.
 
+**Still owed: a same-build control for the panel on this machine.** The arms of this round are judged against master's own range, and the only such ranges are from before the upgrade. Master against master at both caps, ten pairs each, from the same runner, was queued at 17:52 (`tmp/ov/panel_aa.sh`, run ids to `tmp/ov/panel_caps/notes_aa`).
+
+**A server costs 1.1 to 1.2 GiB**, in an ordinary test and in a 24 against 24 fight alike, and about 2.1 GiB with its client, by the harness-speed successor's sampler. With about 24 servers up, free memory sat at the harness's reserve of a fifth of total memory and servers were held back, while the host's CPU stayed between 8 and 17 of 32. So memory is still what limits concurrency, and the reserve rule is what binds.
+
+**The harness's `fpsmin` will change.** It is read from a sampler in the mission's own start-up script, so correcting it changes the mission digest. The coordinator allowed it as a commit of its own on `claude/harness_speed`, to go to the maintainer together with the teamfight harness, so that the mission digest changes once on master.
+
 ### The run queue
 
 Memory was the standing limit before the upgrade, at about fifteen servers. It no longer is. The wrapper `tmp/overnight/arma_run.sh` now allows six small runs, two big and two heavy at once, where it allowed three, one and one. The widths are provisional until the harness-speed successor has re-measured the machine. The previous wrapper is `arma_run_v2.sh` beside it.
