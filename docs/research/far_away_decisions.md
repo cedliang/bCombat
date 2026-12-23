@@ -76,11 +76,13 @@ One build (`d8aa46d`), 30 fps, fresh missions, no failed mission and no script e
 
 ### Verdicts
 
+Voluntary positioning and steady travel are compared on the shipped build. The renewal and the combined build are compared with long strides off, as they were when they were decided.
+
 | Decision | In contact, in full detail | What it did there |
 | --- | --- | --- |
 | Voluntary positioning | **Stands: no cost.** But no gain can be shown either, because it never acts here | Not one trip in 521 missions |
 | Formation renewal | **Stands, with a larger effect than recorded.** It gains ground right after a contact. During the contact it changes nothing | About 41 renewed orders a squad in 75 s |
-| Movement and cover combined | **Stands.** The gain in men moving, recorded as unconfirmed, is now shown. All of it comes from the renewal | The renewal as above, no trips |
+| Movement and cover combined | **Stands.** The overlap, recorded as unconfirmed, is now shown. All of it comes from the renewal | The renewal as above, no trips |
 | Steady travel | **Stands: level**, as recorded | Walks to cover end in cover more often |
 
 Every edited waypoint was taken, in every arm.
@@ -126,7 +128,7 @@ After 16 blocks the renewal's cell with damage was not settled (−5.9 ± 4.2 m,
 
 ### What the shipped build does after a contact
 
-The renewal is not in the shipped build. [Long strides](../plans/long_strides.md) replaced it, and they need Arma's alarm to be down. In the 256 shipped squads a stride was under way in 20 squad samples between 5 and 48 s, and in about 1,480 from 48 to 75 s. The opponents are gone at 24 s. So for about 25 s after a contact neither acts, and the shipped squad gains no more than one with both off:
+The renewal is not in the shipped build. [Long strides](../plans/long_strides.md) replaced it, and they need Arma's alarm to be down. In the 256 shipped squads a stride was under way in 20 squad samples between 5 and 48 s, and in about 1,480 from 48 to 75 s. The opponents are gone at 24 s. So for about 25 s after a contact neither acts, and until the turn the shipped squad gains no more than one with both off. Strides help it only later:
 
 | Bare ground | Neither | Long strides, shipped | Renewal |
 | --- | ---: | ---: | ---: |
@@ -186,7 +188,6 @@ The large fights are the shipped arms and the 0.2 s arms of `ab1-7408d2f73d58`, 
 
 - **The fire pause is the scene's own.** On open ground with an enemy in view, a soldier who has stopped gets the full pause, 3 to 10 s, and again at the next round. In a large fight walls end that (inferred).
 - **The posture is common to both.** In the large fight, too, two thirds of the moving is done crouched or prone at 0.9 to 2.2 m/s. What that costs there has not been measured.
-
 ## Other decisions that rest on these scenes
 
 All 45 benchmarks were checked. Ten never set the detail distance in their own file. Four of those (`bench_peek_arrival`, `bench_peek_completion`, `bench_peek_return`, `bench_search_return`) set full detail through a shared helper. The other six are the five known scenes and `bench_cover_waypoint`, which sets it only in `route_shelter` and `return_shelter`. No scene had full detail in one version and lost it in another (read in the history). The two older scenes `bench_close_awareness` and `bench_contact_loss` set it through a list.
@@ -203,7 +204,6 @@ All 45 benchmarks were checked. Ten never set the detail distance in their own f
 | Not merged: `claude/combat_handback` | `stride_pause` as a regression check, averaged over four lanes: 54.8 → 49.0 m, read as noise because nothing of the change runs there | No, but the check covered far-away soldiers. The change acts after a contact, and its own benchmark sets the distance itself |
 
 So the four decisions above are the only ones with a contact claim from a far-away scene.
-
 
 ## Questions for the maintainer
 
