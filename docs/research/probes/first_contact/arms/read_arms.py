@@ -13,9 +13,9 @@ from pathlib import Path
 from statistics import mean, stdev
 
 FIELDS = ("idx t stance upos speed sees know err age aim target attack cmd ac sd sup forced feat beh ammo reload anim "
-          "task level base flags dstate").split()
+          "task level base flags dstate px py dir seen via hop plan").split()
 NUM = {"idx", "t", "speed", "sees", "know", "err", "age", "aim", "target", "attack", "ac", "sd", "sup", "forced", "ammo",
-       "reload", "level", "base", "flags"}
+       "reload", "level", "base", "flags", "px", "py", "dir", "seen", "hop"}
 
 
 def read(path):
@@ -34,11 +34,11 @@ def read(path):
         elif kind == "LANE":
             m, w, l, arm, *_ = rest.split()
             squads[w, l] = dict(meta=meta, mission=int(m), wave=int(w), lane=int(l), arm=arm, rows=[], ev=defaultdict(list),
-                                asup=[], n=rest.partition(" n=")[2])
+                                asup=[], notes=defaultdict(list), n=rest.partition(" n=")[2])
         elif kind == "S":
             m, w, l, row = rest.split(" ", 3)
             v = dict(zip(FIELDS, row.split(",")))
-            for k in NUM:
+            for k in NUM & v.keys():
                 v[k] = float(v[k])
             v["idx"] = int(v["idx"])
             squads[w, l]["rows"].append(v)
@@ -49,6 +49,12 @@ def read(path):
                 alive = [x for x in (one, two, three) if x >= 0]
                 # The first runs logged no time here: their samples are about 0.3 s apart.
                 squads[w, l]["asup"].append((t[0] if t else 0.3 * len(squads[w, l]["asup"]), mean(alive or [0])))
+        elif kind == "O":
+            m, w, l, idx, start, row = rest.split(" ", 5)
+            for note in row.split(";"):
+                at, _, text = note.partition("~")
+                if at:
+                    squads[w, l]["notes"][int(idx)].append((float(at) - float(start), text))
         elif kind == "E":
             m, w, l, idx, what, row = rest.split(" ", 5)
             squads[w, l]["ev"][what, int(idx)] += [float(x) for x in row.split(",")]

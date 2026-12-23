@@ -17,6 +17,10 @@
 //     all     every one of these
 //     b02     suppressive bursts of 0.2 s for riflemen, the value the benchmark missions force, instead of 1.5 s
 //     cover   the Reactive Cover setting reads off for this soldier (only useful with the setting on)
+//     run     he never runs to cover, but still ducks and stays behind cover he is at
+//     hold    he runs to cover and is handed back on arrival, without a hold
+//     hop     no direct hop: the run is Arma's own movement all the way
+//     late    no voluntary action, no Halt Cover and no alertness from gunfire
 //   Two suffixes switch an experimental setting on for the soldier instead (builds that have them):
 //     look    Look Before Lying Down
 //     fight   Fight From Cover
@@ -37,7 +41,8 @@ if (_loaded) then {
 	FCA_cut = { _this select 1 in ((_this select 0) getVariable ["FCA_cuts", []]) };
 	FCA_orig = createHashMapFromArray ([
 		"suppression_apply_skills", "stance_set", "task_fire_raise", "task_set", "suppress", "danger",
-		"suppression_accumulate", "initiative_try", "reveal", "danger_fallback_may_stop", "is_in_detail_range"
+		"suppression_accumulate", "initiative_try", "reveal", "danger_fallback_may_stop", "is_in_detail_range",
+		"cover_situation", "cover_hold_begin", "hop_eligibility", "halt_try", "alert_raise", "owner_log", "evasive_cover"
 	] apply { [_x, missionNamespace getVariable ("bcombat_fnc_" + _x)] });
 	FCA_count = {
 		params ["_u", "_what"];
@@ -60,7 +65,8 @@ if (_loaded) then {
 	};
 	bcombat_fnc_task_set = {
 		params ["_u", ["_task", ""]];
-		if ([_u, "tasks"] call FCA_cut || { _task == "bcombat_fnc_task_fire" && { [_u, "fire"] call FCA_cut } }) exitWith { false };
+		if ([_u, "tasks"] call FCA_cut || { _task == "bcombat_fnc_task_fire" && { [_u, "fire"] call FCA_cut } }
+			|| { _task == "bcombat_fnc_task_move_to_cover" && { [_u, "run"] call FCA_cut } }) exitWith { false };
 		private _r = _this call (FCA_orig get "task_set");
 		if (_r) then {
 			[_u, _task select [12]] call FCA_count;
@@ -86,8 +92,45 @@ if (_loaded) then {
 		_this call (FCA_orig get "suppression_accumulate")
 	};
 	bcombat_fnc_initiative_try = {
-		if ([_this select 0, "tasks"] call FCA_cut) exitWith { "" };
+		if ([_this select 0, "tasks"] call FCA_cut || { [_this select 0, "late"] call FCA_cut }) exitWith { "" };
 		_this call (FCA_orig get "initiative_try")
+	};
+	bcombat_fnc_halt_try = {
+		if ([_this select 0, "late"] call FCA_cut) exitWith { "" };
+		_this call (FCA_orig get "halt_try")
+	};
+	bcombat_fnc_alert_raise = {
+		if ([_this select 0, "late"] call FCA_cut) exitWith { false };
+		_this call (FCA_orig get "alert_raise")
+	};
+	// Without a search the comparison still has staying, carrying on and pressing on.
+	bcombat_fnc_cover_situation = {
+		private _s = _this call (FCA_orig get "cover_situation");
+		if ([_this select 0, "run"] call FCA_cut) then { _s set ["search", "disabled"]; };
+		_s
+	};
+	bcombat_fnc_cover_hold_begin = {
+		if ([_this select 0, "hold"] call FCA_cut) exitWith { [_this select 0, "move"] call bcombat_fnc_owner_release; false };
+		_this call (FCA_orig get "cover_hold_begin")
+	};
+	bcombat_fnc_hop_eligibility = {
+		if ([_this select 0, "hop"] call FCA_cut) exitWith { ["disabled"] };
+		_this call (FCA_orig get "hop_eligibility")
+	};
+	// What became of each run and hold, and what each close round was answered with.
+	FCA_note = {
+		params ["_u", "_text"];
+		private _notes = _u getVariable "FCA_notes";
+		if (!isNil "_notes") then { _notes pushBack format ["%1~%2", time toFixed 2, _text]; };
+	};
+	bcombat_fnc_owner_log = {
+		[_this select 0, (_this select [1, 4]) joinString "|"] call FCA_note;
+		_this call (FCA_orig get "owner_log")
+	};
+	bcombat_fnc_evasive_cover = {
+		private _r = _this call (FCA_orig get "evasive_cover");
+		[_this select 0, format ["answer|%1|%2", _r, _this param [5, ""]]] call FCA_note;
+		_r
 	};
 	bcombat_fnc_reveal = {
 		if ([_this select 0, "reveal"] call FCA_cut) exitWith {};
@@ -180,6 +223,14 @@ FCA_sample = {
 					+ ([0, 4] select (_u getVariable ["bcombat_lof_blocked", false])),
 				_u getVariable ["bcombat_debug_danger_state", ""]]
 		} else { ["", 0, -1, 0, ""] };
+		// Where he is from the squad's start, his heading, and how many ambushers have a view of his chest. How his walk
+		// to cover was issued, whether a direct hop carries him, and where the engine thinks he is going.
+		private _at = (getPosWorld _u) vectorDiff (_lane get "pos0");
+		private _chest = aimPos _u;
+		private _where = [(_at select 0) toFixed 1, (_at select 1) toFixed 1, round getDir _u,
+			{ ([_x, "VIEW", _u] checkVisibility [eyePos _x, _chest]) > 0.5 } count _amb,
+			if (FCA_loaded) then { [_u, "via", ""] call bcombat_fnc_cover_field } else { "" }, [0, 1] select (FCA_loaded && { [_u] call bcombat_fnc_hop_active }),
+			(expectedDestination _u) param [1, ""]];
 		_out pushBack (([
 			_forEachIndex, _t toFixed 2, (stance _u) select [0, 1], unitPos _u, (vectorMagnitude velocity _u) toFixed 1, _sees, _know toFixed 1,
 			_err toFixed 1, _age toFixed 1, round _aim, [[2, 1] select (_target in _amb), 0] select (isNull _target),
@@ -187,7 +238,7 @@ FCA_sample = {
 			(_u skill "spotDistance") toFixed 3, (getSuppression _u) toFixed 2, getForcedSpeed _u,
 			["FIREWEAPON", "TARGET", "AUTOTARGET", "MOVE", "PATH"] apply { [0, 1] select (_u checkAIFeature _x) } joinString "",
 			(behaviour _u) select [0, 1], _ws param [4, -1], (_ws param [6, 0]) toFixed 2, animationState _u
-		] + _bco) joinString ",");
+		] + _bco + _where) joinString ",");
 	} forEach (_lane get "team");
 	(_lane get "asup") pushBack ((((_lane get "amb") apply { (getSuppression _x) toFixed 2 }) + [_t toFixed 2]) joinString "/");
 };
@@ -198,7 +249,7 @@ private _eh = addMissionEventHandler ["EachFrame", {
 	private _lane = createHashMap;
 	{ if ((_x get "next") < (_lane getOrDefault ["next", time])) then { _lane = _x; }; } forEach FCA_live;
 	if (count _lane > 0) then {
-		_lane set ["next", time + ([0.25, 1] select (time - (_lane get "t0") > 12))];
+		_lane set ["next", time + ([0.25, 1] select (time - (_lane get "t0") > 20))];
 		[_lane] call FCA_sample;
 	};
 }];
@@ -226,6 +277,7 @@ for "_w" from 0 to (_waves - 1) do {
 			_u setVariable ["FCA_id", [_l, _forEachIndex]];
 			_u setVariable ["FCA_cuts", _cuts];
 			_u setVariable ["FCA_n", createHashMap];
+			_u setVariable ["FCA_notes", []];
 			_u setPosATL _p;
 			_u setDir 0;
 			_u allowDamage false;
@@ -350,6 +402,12 @@ for "_w" from 0 to (_waves - 1) do {
 			getText (configOf ((_f get "amb") select 0) >> "fsmDanger"),
 			((_f get "team") apply { str toArray (_x getVariable "FCA_n") }) joinString ";"];
 		{ diag_log text format ["[FCA] S %1 %2", _tag, _x]; } forEach (_f get "out");
+		{
+			private _notes = _x getVariable ["FCA_notes", []];
+			for "_k" from 0 to (count _notes - 1) step 20 do {
+				diag_log text format ["[FCA] O %1 %2 %3 %4", _tag, _forEachIndex, (_f get "t0") toFixed 2, (_notes select [_k, 20]) joinString ";"];
+			};
+		} forEach (_f get "team");
 		private _asup = _f get "asup";
 		for "_k" from 0 to (count _asup - 1) step 40 do { diag_log text format ["[FCA] Q %1 %2 %3", _tag, _k, (_asup select [_k, 40]) joinString ","]; };
 		private _t0 = _f get "t0";
