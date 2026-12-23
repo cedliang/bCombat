@@ -57,9 +57,12 @@ private _goal = { _this vectorAdd [0, -20, 0] };
 	private _pos = _base vectorAdd [_rel select 0, _rel select 1, 0];
 	private _u = [west, _pos] call BCT_spawnUnit;
 	private _e = [east, _base vectorAdd [0, 75, 0]] call BCT_spawnUnit;
-	// Under fire either may throw smoke, the enemy by the engine's decision with bCombat's smoke setting off as well. It
-	// would hide the one from the other.
-	{ _x removeMagazines "SmokeShell"; } forEach [_u, _e];
+	// Under fire the enemy throws smoke, by bCombat's decision or, with its setting off, now and then by the engine's.
+	// It would hide the one from the other.
+	{
+		private _man = _x;
+		{ _man removeMagazines _x; } forEach (magazines _man select { _x isKindOf ["SmokeShell", configFile >> "CfgMagazines"] });
+	} forEach [_u, _e];
 	private _team = [_u, _e];
 	if (_case == "attack") then {
 		// A leader well behind the wall, so the engine can give the soldier an ATTACK over his STOP.
