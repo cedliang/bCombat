@@ -32,6 +32,7 @@ The [current gameplay investigations](../README.md#current-gameplay-investigatio
 - [Cover departures](cover_departures/README.md), [stance at release](cover_departures/exit/README.md), [native group turns](group_turn/README.md) and [recognising a productive position](position_value/README.md)
 - [Same-batch competing contact opportunities](contact_opportunities/README.md)
 - [Squad movement in towns](town_fluidity/README.md) on Altis streets, with its own launcher
+- [Ground ahead of a stopped follower](../follower_bound.md#reproduction): a log-only trace for the 24v24 teamfight scenes, with its readers
 - [Full-suite reliability](suite_reliability/README.md): engine probes, archive reader and shard replay
 
 ## Reproduction
