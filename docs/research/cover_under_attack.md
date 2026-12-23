@@ -19,9 +19,9 @@ All counts are of the test's K1: a RED subordinate in `ATTACK`, a spot 16 m off,
 | --- | --- | --- | --- | --- | --- |
 | 128 earlier missions, read from their 0.5 s traces, v1.29 and the test-reliability builds together | 945 of 1152 | 173 | 15 | 15 | 4 |
 
-This is a wider count than the 288 in the brief, which are among them.
+This is not a recount of the 288 in the brief.
 
-The two unchanged arms of the first [trial](#two-remedies-tried) logged every plan change. 32 missions, 288 soldiers, shipped burst length:
+The two unchanged arms of the first [trial](#two-remedies-tried) logged every plan change. 32 missions, 288 soldiers, the test's 0.2 s bursts:
 
 | | Soldiers | Arrived | Dragged off | Timed out |
 | --- | --- | --- | --- | --- |
