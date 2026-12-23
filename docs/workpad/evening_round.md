@@ -20,7 +20,7 @@ A seventh piece followed at 21:50, in the place the follower's bound left free:
 | Branch | The question | What can end it early | State |
 | --- | --- | --- | --- |
 | `claude/clock_margins` | The frame-rate audit on `claude/frame_rate_audit` predicts three faults that no test at a steady frame rate can see: a cover retry dropped after one long frame, a landing review deferred by up to 3 s, and route answers lost when their request is replaced. Reproduce each with an injected long frame, and fix and test the ones that are real | A finding that does not reproduce | **Handed back** at `9dad491`, about 01:15 on 24 December: two of three reproduce and are fixed, the third is something else. [Recounted](#the-clock-fixes-under-review). Waits for the maintainer |
-| `claude/skill_hit_curve` | Research only, from the skill fix's review: on a firing range, what `aimingAccuracy` and `spotDistance` do to hits and to spotting, and so what suppression's penalty costs a soldier | Nothing | **Handed back** at `f02249c`, about 00:35. [Recounted](#what-aim-buys-on-a-range) and merged into master in `db17356`, research and probes only. Reopened for one follow-up, below |
+| `claude/skill_hit_curve` | Research only, from the skill fix's review: on a firing range, what `aimingAccuracy` and `spotDistance` do to hits and to spotting, and so what suppression's penalty costs a soldier | Nothing | **Handed back** at `f02249c`, about 00:35. [Recounted](#what-aim-buys-on-a-range) and merged into master in `db17356`, research and probes only. Its follow-up at `43f8d23` is [recounted](#the-follow-up-his-change-of-posture-is-the-largest-named-cause) and merged in `7669cfb` |
 | `claude/fallback_scope` | From the first-contact review, by the same contributor reopened: a soldier bCombat does not run gets no stop and no gesture, so "off" is Arma. A fix with a test | Nothing: a fix is wanted | **Handed back** at `73df3ae`, about 01:00 on 24 December. [Recounted](#the-fallback-fix-under-review-switched-off-now-means-arma), suite 94 of 94 on a trial merge. Waits for the maintainer |
 | `claude/contact_posture` | The same contributor: two prototypes behind experimental settings, default off. A soldier crouches and looks before he lies down. A soldier in a hold may rise to fire under moderate fire | Measurements that say a prototype does not earn its place | Running since 23:40 |
 
@@ -202,6 +202,26 @@ The covering-fire contributor's recount of the fire-effect study's one case with
 
 **For the maintainer's decision** on whether suppression should cost aim at all: the penalty as built is neither the main thing a suppressed soldier loses nor nothing. Rounds not fired are three quarters of his loss, and posture is the suspect for the unexplained part of the rest. That points at the stance orders, which the first-contact review also found costly.
 
+### The follow-up: his change of posture is the largest named cause
+
+`claude/skill_hit_curve` at `43f8d23`, handed back 24 December about 01:40. Research and probes only, merged into master in `7669cfb`. The fire-effect lanes ran again with a row for every round: 228 lanes and 1,973 rounds under fire, 48 control lanes and 1,266 rounds, three missions.
+
+**Recounted by the coordinator** from the raw rows with his own reader (`tmp/shc_review/recount2.py`): the lanes and rounds, the share of 0.60 of the control's hits a round, and the table below to every digit and count. The first round leaves 0.90 s after the change (median, 315 first rounds), and 41% of his rounds are among the first three after a change. The scheduled arms on plain Arma and the split into causes are the contributor's and are not recounted.
+
+| Rounds fired crouched, by number since his stance last changed | 1st | 2nd | 3rd | 4th to 6th | 7th and later |
+| --- | --- | --- | --- | --- | --- |
+| Hits a round as a share of a crouched soldier nobody shoots at | **0.02** | 0.39 | 0.57 | 0.68 | 0.84 |
+| Rounds | 265 | 229 | 211 | 451 | 698 |
+
+- **He fires before the weapon is on the target.** The contributor's schedule on plain Arma, where a soldier crouches and lies down by turns and nobody shoots at him, gives 0.17 for the first round and 0.76 for the second: getting up from prone costs nearly the whole first round. From standing to one knee it costs about half of one.
+- **The parts of the loss in hits a round**, the contributor's: bCombat's lowered aim 0.11, Arma's suppression 0.22, change of posture 0.36, unnamed 0.31. The unnamed part sits in later rounds fired with the weapon still swinging. Once it has settled nothing is left to explain.
+- **The changes follow bCombat's stance orders**: 293 of the 315 first rounds were fired in the posture the order asked for. The control never changed stance.
+- **With the stance orders off he fired nothing at all in this scene**: he lay down behind the barrier as Arma's soldier does and could not see over it, 0 rounds in 76 lanes. Here the orders are what lets him fire.
+- **Its size in the whole**: posture's accuracy is about a tenth of all hits lost under fire. Rounds not fired are about two thirds.
+- **A correction to the coordinator's brief.** It put the kills lost at 200 m in the first-contact review on the stance orders. By that review's own figures the blind hold cost 0.71 kills and the stance orders 0.09 to 0.19.
+
+**What follows.** Each trip down and up wastes about one and a quarter rounds. That counts for both prototypes on `claude/contact_posture`, the crouch before lying down and the finished burst before dropping, and it is one more cost of changing stance often under fire. Whether a suppressed soldier should hold a stance once taken is a question for after those prototypes report.
+
 ## Covering fire at a remembered place closes negative
 
 `claude/covering_fire_volume` at `349c9d6`, base `67a037c`. The contributor recommends against merging the behaviour and the coordinator agrees. [The study](../research/unseen_fire.md) and [the closing record](../research/closed_contact_prototypes.md#second-attempt-fire-at-a-remembered-place) are on master since `68fe7c0`. The behaviour, its two tests, `bench_covering_fire` and the plan stay on the branch.
@@ -236,7 +256,13 @@ The covering-fire contributor's recount of the fire-effect study's one case with
 - **The cost of the silent bursts is small.** Bursts into a soldier's own cover last 0.41 s a soldier a minute in 24 against 24 and 0.45 s in first contact. One scenario, `hidden_120_lethal`, reaches 1.02 s. That is the most they can have held back.
 - **A baseline for any later rule**: 10 of 97 rounds in unseen bursts already pass within 1.5 m of a friendly on master, by geometry alone.
 
-**Decided by the coordinator.** No repair with the position command. The contributor counts, with a log-only run, how often a running burst was the only reason another action was refused. Under 1 s a soldier a minute in both scenes ends the line as research. Over it, a refusal of the burst into one's own cover is built behind a default-off setting, with its criterion written first.
+**Decided by the coordinator.** No repair with the position command. The contributor then counted, with a watcher that changes no decision, how often a running burst was the only reason another choice was refused.
+
+**Closed negative on 24 December about 02:10**, `claude/unseen_suppress` at `3dda4b6`, research and probes only, merged into master in `0dc6537` ([report](../research/unseen_suppress.md)). In 24 missions, bursts into a soldier's own cover held back 12 choices other than a further burst: 0.05 s a soldier a minute in 24 against 24 and 0.20 s in first contact, against a limit of 1 s set beforehand. **The silent burst is a wasted command that costs little, and it is not why soldiers stand still after taking cover.**
+
+**Recounted by the coordinator** from the watcher's raw rows with his own reader (`tmp/us_review/recount.py`): in the two 24 against 24 runs 969 bursts, 928 without a view, 91% and 90% of unseen rifle bursts silent at 0.11 and 0.12 rounds a burst, 493 into his own cover of which 472 silent. The second first-contact run and `hidden_120_lethal` agree to the digit as well. The held-back choices come to 9 to 15 rows depending on how a row is matched to its burst, where the contributor counts 12: the conclusion does not turn on it. The lanes are not recounted.
+
+**Left open, as leads and not as work**: the fire task fired less than doing nothing on lanes with knowledge four seconds old (0.33 rounds against 1.03), perhaps because it switches `AUTOTARGET` off. Bursts at an enemy in view were silent in 32 of 51, with an open line and the soldier often turned away. Neither has been looked at in a fight.
 
 ## The clock faults: two reproduce, one is something else
 
@@ -271,7 +297,16 @@ The fixes under way: wake the retry and the landing review on mission time.
 
 **Not recounted:** `travel_ambush`, the counter runs and the route-answer counts.
 
-**What the coordinator makes of it.** Both faults are real and the fixes are two lines each. The contributor claims no visible gain and is right not to: in four missions of 24 against 24 the two decisions came due three times. The fix matters where a server has long frames, and nobody has counted those on a live server. **Recommendation: merge**, after the check below.
+**What the coordinator makes of it.** Both faults are real and the fixes are two lines each. The contributor claims no visible gain and is right not to: in four missions of 24 against 24 the two decisions came due three times. The fix matters where a server has long frames, and nobody has counted those on a live server. **Recommendation: merge.**
+
+**The check on `test_attack_cover`.** Its K1 case is a cover move under Arma's attack order, close to what the branch changes, so the coordinator ran the test alone on the trial merge and on master at the same moment, 16 missions each. The rule was written first: the branch is suspect if it fails at least 4 more missions than master.
+
+| | Missions failed, of 16 | With K1 failing | K2 | K3 |
+| --- | ---: | ---: | ---: | ---: |
+| Master `d8aa46d` with the clock fixes | 6 | 2 | 3 | 1 |
+| Master `d8aa46d` | 4 | 2 | 2 | 1 |
+
+Not suspect. K1 fails as often on master, and it is an explicit request, which schedules no retry. The test fails a quarter of its missions alone on master tonight, which goes to `claude/test_reliability`.
 
 ## The follower's bound ends at its count
 
@@ -443,6 +478,16 @@ Left for the maintainer to choose: 60 frames a second as the benchmarks' default
   | Written, 12 shards | 90 of 95 | 202 s | Passed | `test_hc_cover_launch` first in its mission, `test_initiative`, `test_cover_launch_waypoints`, `test_cover_followers` on "brief follower also started", `test_c3_hop_guards` G9 on "squad leader should assign ATTACK before cover hop" |
 
   Three names are new to the list of tests that fail by turns: `test_perception`, `test_cover_followers` and `test_c3_hop_guards`. Each failed once. `test_perception` passed in about twenty other suite logs of the last days. The contributor on `claude/test_reliability` has the first of them. One run a plan cannot rank the plans. It does say that twelve servers on a host this loaded do not give a cleaner suite, so **the coordinator would not make the written plan the default before the reliability fixes are in and both plans have run on a quiet host.**
-- **Owed**: the fresh same-build control for the 24 against 24 panel at 30 and 60, running.
+- **The fresh same-build control**, master `d8aa46d` against itself on master's own tools, ten mirrored pairs a cap, both caps in one batch: `ab1-df6797743508` at 30 and `ab1-88598576db22` at 60, in `tmp/ov/master_hs/.hemttout/test/ab/` of the main checkout. All twenty pairs healthy, at 29.9 and 59.6 frames a second. Read with `tools/teamfight_analysis.py`, second copy minus first, with the 95% interval:
+
+  | Measure | At 30 | At 60 |
+  | --- | --- | --- |
+  | Share of time in a sustained stop (`aSustStp`) | 0.36, −0.00 (−0.03 to +0.03) | 0.41, −0.01 (−0.04 to +0.03) |
+  | Ground gained (`aFwdM`) | 70 m, +6.4 m (−7.5 to +19.4) | 66 m, −3.3 m (−18.0 to +11.1) |
+  | Attackers alive (`aAlive`) | 0.83, **+0.06 (+0.01 to +0.11)** | 0.86, −0.08 (−0.18 to +0.03) |
+  | Defenders alive (`dAlive`) | 0.12, −0.02 (−0.08 to +0.04) | 0.11, +0.08 (−0.01 to +0.17) |
+  | Attackers at the objective (`aObjArr`) | 0.03, +0.06 (−0.00 to +0.13) | 0.02, +0.02 (−0.02 to +0.07) |
+
+  One build against itself moved attackers alive by 0.06 with an interval that excludes zero. So at ten pairs: under 0.05 in standing share, under about 20 m of ground and under 0.1 in survivors is not evidence, and an interval that just clears zero on one measure of many is not either. These two runs replace `ab1-c8d34a056de8` and `ab1-c0f857f2c312` as the control for panels run from master's tools.
 
 **At the squash**: one sentence of `tools/AGENTS.md` from master's side of the merge is out of date and is corrected by hand ("Judge a run's health by `fps`, `ratiomin` and `maxms`, the longest frame. In records without `maxms`, an `fpsmin` near 4 is the mission's loading frame, not a slow fight."). A test added to master after the branch, such as the skill fix's two, needs `python3 tools/run_tests.py shard-plan --write`. The mission digest changes, so the first panel series afterwards needs its own same-build control.

@@ -50,9 +50,53 @@ python3 -I $R fire F1-bcombat.rpt LOG...   # the fire-effect study's lanes again
 
 Several logs pool by cell. The unit is the shooter, and every interval is a 95% bootstrap over shooters. A lane is counted and left out when the skill moved, the target did not stand, the shooter knew the target before the start, a shot row is missing, a neighbour's round suppressed him or he fired at something else.
 
+## Every round of the fire-effect lanes
+
+`fire_shots.py` runs the fire-effect study's case F1 again and logs one row for each round its riflemen fire. The scene, the passes, the launcher and the build (`c1302e7`) come unchanged from that study's commit `4b7ddca` on `claude/fire_effect`, which must be fetched. [`shots.sqf`](shots.sqf) is added to its shared script. It only observes.
+
+```sh
+P=docs/research/probes/skill_hit_curve
+python3 $P/fire_shots.py bcombat --log tmp/shc/shots/b1.rpt
+python3 $P/fire_shots.py native --log tmp/shc/shots/n1.rpt
+python3 $P/fire_shots.py bcombat --what-if $P/cases/no_stance.sqf --log tmp/shc/shots/s1.rpt
+```
+
+One server process and 10 minutes each. The missions have no seed: the study draws its passes with `random`.
+
+**A row** holds the time, bCombat's level, Arma's suppression at the shot and its highest value in the last second, `aimingAccuracy`, stance, `unitPos`, animation, seconds since the stance last changed, whether his eyes see the target's head and chest, the weapon's swing in the last 0.25 s, the error in mrad and what the round struck. The `FES_shot` function lists the fields in order.
+
+| What-if file | What it does |
+| --- | --- |
+| [`posture.sqf`](cases/posture.sqf) | On plain Arma the rifleman crouches and lies down, crouches and stands, or only holds his fire, on a schedule. With or without passes |
+| [`no_stance.sqf`](cases/no_stance.sqf) | bCombat asks for no stance and no raise to peek, the first-contact study's switch |
+
+The schedule's lanes come from `--params`. Half of each mission stands behind the barrier, half in the open (the last but one value):
+
+```sh
+F='["none",1,1],["none",1,2],["none",1,3],["none",1,4],["none",1,5],["none",1,6],["none",1,7],["none",1,8]'
+python3 $P/fire_shots.py native --what-if $P/cases/posture.sqf --log tmp/shc/shots/p2.rpt \
+  --params "[[\"curve.sqf\",[[50,100,200],[$F],4,1,1,30,[],0,true,false]],[\"curve.sqf\",[[50,100,200],[$F],4,1,1,40,[],0,false,false]]]"
+```
+
+With passes, the list is `["none",1,1],["none",1,2],1.501,1.502,1.504,3.001,3.002,3.004` and the last value `true`. To put every lane behind the barrier, use `[1.501,1.502,1.502,1.502,3.001,3.002,3.002,3.002]` twice.
+
+```sh
+S=$P/shots.py      # RANGE_LOG: the aim and arma_suppression logs of the range
+python3 -I $S share b1.rpt b2.rpt b3.rpt                       # hits a round as a share of the control
+python3 -I $S by b1.rpt b2.rpt b3.rpt                          # by posture change, pause, swing, suppression and level
+python3 -I $S posture p1.rpt p2.rpt x1.rpt                     # the schedule, by rounds since the change
+python3 -I $S ledger b1.rpt b2.rpt b3.rpt -- RANGE_LOG...      # every lost hit put down once
+python3 -I $S explain b1.rpt b2.rpt b3.rpt -- RANGE_LOG... -- p1.rpt p2.rpt x1.rpt   # what each cause predicts
+python3 -I $S rest b1.rpt b2.rpt b3.rpt -- RANGE_LOG... -- p1.rpt p2.rpt x1.rpt      # where the unpredicted part sits
+```
+
+The unit is the lane, and every interval is a 95% bootstrap over lanes.
+
 ## Traps
 
 - The engine stops at 288 groups a side and is slow to drop empty ones. `SHC_drop` deletes them between waves. Without it a tenth of the lanes had no shooter or no target.
 - `disableAI "ALL"` also stops `forceWeaponFire`, so a target that must fire keeps part of his AI.
 - `Land_Concrete_SmallWall_4m_F` hides a man only to 0.7 m, whatever its bounding box says. `wallLift` raises it. Read the `exposure` rows before trusting a wall.
 - Take the reach of a soldier's eyes in steps of 10 m. It ends within one step.
+- Behind the study's low barrier Arma's own soldier lies down and never fires. Without bCombat's stance orders so does bCombat's. That arm cannot show what the orders cost.
+- In a row, `unitPos` answers in capitals (`AUTO`, `UP`, `MIDDLE`, `DOWN`).

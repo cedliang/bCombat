@@ -7,6 +7,9 @@
 //   cmd     none | dsfPos | dsfObj | csfPos | csfObj | sfWatch | sfTarget | doFire | fireAt | force
 //           (doSuppressiveFire at the perceived point / at the enemy object, commandSuppressiveFire at the same two,
 //           doWatch + suppressFor, doTarget + suppressFor, doFire, fireAtTarget, doWatch + forceWeaponFire when aimed)
+//           bCombat's own: burst (bcombat_fnc_suppress for the shipped length, as its callers do) | task (the fire task the
+//           danger FSM gives, mode 1) | pass (three rounds from the enemy's eyes fly past 1.2 m to the east, and what
+//           follows is bCombat's reaction to them)
 //   cls     shooter's class           rng    metres to the enemy, due north
 //   screen  what hides him: wall (four-metre concrete, he runs behind it), reeds (hides, stops no bullet; he runs behind
 //           it), low (concrete barrier in front of him, he lies down), own (a wall 3 m in front of the shooter), veil
@@ -28,6 +31,8 @@
 //   end     s after the command at which the lane stops
 //   retry   times the command is given again when he does not hold it 0.5 s later
 //   mag     rounds left in the rifle at the command (-1: as it is)      attack  whether the leader may send him to attack
+//   known   false: the enemy is hidden from the start and nobody is told of him       sure    general skill 1, so that
+//           return fire does not hang on a roll
 //   gap     metres between the reeds and the enemy's line
 //   barrier a low barrier 1.3 m in front of the shooter      fixed   the shooter may not walk (PATH off from the start)
 UF_params params [["_waves", []], ["_defaults", []], ["_settings", []]];
@@ -40,6 +45,7 @@ if (_isB) then {
 { missionNamespace setVariable _x; diag_log text format ["[UF] setting %1=%2", _x select 0, _x select 1] } forEach _settings;
 if (_isB) then { diag_log text format ["[UF] burst lengths rifle, machine gun=%1 allowed sides=%2", bcombat_suppressive_fire_duration, bcombat_allowed_sides] };
 UF_t0 = 0;
+if (_isB && { fileExists "uf_watch.sqf" }) then { call compile preprocessFileLineNumbers "uf_watch.sqf" };
 UF_row = {
 	params ["_kind", "_pairs"];
 	diag_log text format ["[UF] %1 %2", _kind, (_pairs apply { format ["%1=%2", _x select 0, _x select 1] }) joinString " "];
@@ -64,7 +70,7 @@ UF_make = {
 	params ["_i", "_wave", "_spec"];
 	private _l = createHashMapFromArray [
 		["cmd", "dsfPos"], ["cls", "B_Soldier_F"], ["rng", 150], ["screen", "wall"], ["stale", false], ["staleAt", 10], ["age", 4], ["prior", "form"],
-		["pre", []], ["act", "keep"], ["ivt", 4], ["back", 22], ["end", 36], ["mag", -1], ["attack", false], ["barrier", false], ["gap", 3], ["fixed", false], ["appearAt", -1], ["backMode", "follow"], ["retry", 0], ["then", []]
+		["pre", []], ["act", "keep"], ["ivt", 4], ["back", 22], ["end", 36], ["mag", -1], ["attack", false], ["barrier", false], ["gap", 3], ["fixed", false], ["appearAt", -1], ["backMode", "follow"], ["retry", 0], ["then", []], ["known", true], ["sure", false]
 	];
 	{ _l set _x } forEach _defaults;
 	{ _l set _x } forEach _spec;
@@ -88,7 +94,8 @@ UF_make = {
 	_e setDir 180;
 	_e allowDamage false;
 	_e allowFleeing 0;
-	_e setUnitPos "UP";
+	_e setUnitPos (["DOWN", "UP"] select (_l get "known" || { (_l get "screen") != "low" }));
+	if (_l get "sure") then { _s setSkill ["general", 1] };
 	{ _e disableAI _x } forEach ["PATH", "AUTOCOMBAT", "SUPPRESSION", "COVER"];
 	_eg setBehaviour "CARELESS";
 	_eg setCombatMode "BLUE";
@@ -112,6 +119,7 @@ UF_make = {
 			_objs pushBack _w;
 		};
 	};
+	if (!(_l get "known") && { (_l get "screen") in ["wall", "reeds"] }) then { _e setPosATL (_o vectorAdd [15, _rng + 1.5, 0]) };
 	if (_l get "barrier") then {
 		private _w = createVehicle ["Land_CncBarrier_F", _o vectorAdd [0, 1.3, 0], [], 0, "CAN_COLLIDE"];
 		_w setDir 0;
@@ -227,7 +235,24 @@ UF_command = {
 		case "doFire": { _s doFire _e };
 		case "fireAt": { _s doWatch (ASLToAGL _aim) };
 		case "force": { _s doWatch (ASLToAGL _aim) };
+		case "burst": { [_s, _e, bcombat_suppressive_fire_duration select ([currentWeapon _s] call bcombat_fnc_is_mgun)] call bcombat_fnc_suppress };
+		case "task": { [_s, "bcombat_fnc_task_fire", bcombat_task_prio_fire_normal, [_e, 1]] call bcombat_fnc_task_set };
+		case "pass": { { [UF_pass, [_s, _e], _x] call CBA_fnc_waitAndExecute } forEach [0, 0.1, 0.2] };
 	};
+};
+
+// One round from _e's eyes past _s, 1.2 m to his east at chest height.
+UF_pass = {
+	params ["_s", "_e"];
+	private _from = eyePos _e;
+	private _to = (aimPos _s) vectorAdd [1.2, 0, 0];
+	private _fly = (_from distance _to) / 800;
+	private _b = createVehicle ["B_65x39_Caseless", [0, 0, 1000], [], 0, "CAN_COLLIDE"];
+	_b setPosASL _from;
+	_b setShotParents [_e, _e];
+	private _v = ((_to vectorDiff _from) vectorMultiply (1 / _fly)) vectorAdd [0, 0, 4.9 * _fly];
+	_b setVectorDirAndUp [vectorNormalized _v, [0, 0, 1]];
+	_b setVelocity _v;
 };
 
 // The soldier's own combat mode to BLUE and back within one frame, as cover moves already end an engine ATTACK.
@@ -323,7 +348,7 @@ UF_step = {
 	private _screen = _l get "screen";
 	if (_phase == 0 && { _now >= 8 }) then {
 		_l set ["phase", 1];
-		switch (_screen) do {
+		switch ([_screen, "never known"] select !(_l get "known")) do {
 			case "wall";
 			case "reeds": {
 				_e enableAI "PATH";
@@ -426,7 +451,7 @@ UF_emit = {
 	private _s = _l get "s";
 	private _join = { (_this apply { (_x select 0) + ":" + (_x select 1) }) joinString ";" };
 	private _shots = _l get "shots";
-	["lane", [["lane", _l get "id"], ["cmd", _l get "cmd"], ["cls", _l get "cls"], ["rng", _l get "rng"], ["screen", _l get "screen"], ["stale", _l get "stale"], ["staleAt", _l get "staleAt"],
+	["lane", [["lane", _l get "id"], ["cmd", _l get "cmd"], ["cls", _l get "cls"], ["rng", _l get "rng"], ["screen", _l get "screen"], ["known", _l get "known"], ["age", _l get "age"], ["who", netId _s], ["stale", _l get "stale"], ["staleAt", _l get "staleAt"],
 		["prior", _l get "prior"], ["pre", (_l get "pre") joinString ","], ["act", _l get "act"], ["then", _l get "thenAct"], ["ivt", _l get "ivt"], ["back", _l get "back"], ["end", _l get "end"], ["barrier", _l get "barrier"], ["gap", _l get "gap"], ["attack", _l get "attack"],
 		["neverHid", _l getOrDefault ["neverHid", false]], ["shots", { (_x select 0) >= 0 } count _shots],
 		["strikes", ((keys (_l get "strikes")) apply { format ["%1:%2", _x, (_l get "strikes") get _x] }) joinString ";"],
@@ -454,7 +479,7 @@ UF_emit = {
 	{ UF_lanes pushBack ([_forEachIndex, _wave, _x] call UF_make) } forEach _x;
 	sleep 2;
 	UF_t0 = time;
-	{ (_x get "s") reveal [_x get "e", 4]; (_x get "lead") reveal [_x get "e", 4] } forEach UF_lanes;
+	{ if (_x get "known") then { (_x get "s") reveal [_x get "e", 4]; (_x get "lead") reveal [_x get "e", 4] } } forEach UF_lanes;
 	private _fpsMin = 1000;
 	private _ratioMin = 10;
 	private _lastT = time;

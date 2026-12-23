@@ -46,7 +46,7 @@ Rounds in the first five seconds and from five to ten, at an enemy hidden behind
 
 - Range and arm made no consistent difference. The first round leaves 1.7 to 2.2 s after the command (median), because he turns first.
 - The command lasts 15 s. He reloads in the middle of it when his magazine is nearly empty and goes on.
-- **Implication for master, inferred from the code and these lanes:** `bcombat_fnc_suppress` on an enemy out of view issues `doWatch` and `suppressFor`. It should fire a round or two and then nothing, and so should a voluntary burst at a remembered enemy. This was not measured through bCombat's own function.
+- **On master** `bcombat_fnc_suppress` uses `doWatch` and `suppressFor` on an enemy out of view. [Measured through that function since](unseen_suppress.md): about two rounds on a lane, and in 24 v 24 fights usually none.
 
 ### Where the rounds go
 
