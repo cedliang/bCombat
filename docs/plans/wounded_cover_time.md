@@ -34,6 +34,10 @@ The wounded are of two kinds. Of the 275 moves of 5 m or more, 103 went at a wal
 
 **Why this does not settle it.** Those who arrived are not the same soldiers in the same fire. A wounded soldier on his way dies at about 3.6 per 100 s after the sixth second, one stopped in the open at about 1.9 per 100 s over the next 20 s, one in cover at about 0.9. So walking on costs more at first and pays back only once he is there. Put together, these rates promise about the same number of dead after 20 s and slightly fewer later. The gain in lives may be small or nil. Only a trial can tell.
 
+## The other side, not part of this change
+
+A soldier who cannot run could be sent to nearer cover in the first place. Of the 310 moves whose soldier was already wounded when he asked, 114 (37%) went to a spot farther than 12 m and 82 timed out. The median was 6.2 m, against 11.3 m for whole soldiers, of whom 1015 of 2124 (48%) went farther than 12 m. The difference may come from where the wounded are, since nothing in the choice of cover asks about his legs (*read in code*). Whether it should is a separate decision.
+
 ## The two rules
 
 | | A. Limit by distance | B. Limit by progress |
@@ -74,3 +78,9 @@ If both rules pass, the one with fewer dead is recommended, and B if they are wi
 **Also reported, deciding nothing:** wounded moves that ran out of time, arrivals, deaths on the way, dead within 10, 20 and 60 s, seconds in an enemy's view during those 30 s and how many of them he stood still, rounds fired, deaths per mission.
 
 The fights must not be read as a whole: at this size a difference in survivors is noise.
+
+### After panels 1 and 2: one more question, written before its run
+
+Neither rule passed. In panel 1 the dead within 30 s were 1.3 points fewer under A [-6.7, +4.0] and 4.3 fewer under B [-9.7, +1.1]. Both intervals exclude 5 points more, so both count as harmless and unproven. But of the measures that decide nothing, one stood out: dead within 60 s under B, 61% of 477 against 69% of 1024 (p 0.003). That is where the rates in the logs had put the gain, after he has arrived. It was picked after the fact, among several, so it needs its own trial.
+
+**Confirmation.** 30 fps, wounded as in panel 1, fresh missions, 48 with B and 48 of the reference at the same moment. The only measure is the share dead within 60 s of the mark. B is recommended on if it is lower with Fisher p < 0.05 and panels 2 and 3 taken together do not show more dead within 60 s. Otherwise the recommendation is off. A is dropped: it gains less everywhere and leaves a stuck soldier waiting.
