@@ -149,7 +149,8 @@ private _bench = [
 	["bench_smoke_cost", "bench\bench_smoke_cost.sqf"],
 	["bench_smoke_cover", "bench\bench_smoke_cover.sqf"],
 	["bench_route_exposure", "bench\bench_route_exposure.sqf"],
-	["bench_steady_travel", "bench\bench_steady_travel.sqf"]
+	["bench_steady_travel", "bench\bench_steady_travel.sqf"],
+	["bench_first_contact", "bench\bench_first_contact.sqf"]
 ];
 
 if (fileExists "bench_manifest.sqf") then {
