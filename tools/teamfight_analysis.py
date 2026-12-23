@@ -168,6 +168,7 @@ def parse_worker_log(log_path: Path) -> dict[str, Any]:
         "roster": [],
         "objects": [],
         "ticks": defaultdict(dict),  # t_sec -> squad_idx -> list of unit tuples
+        "leads": [],  # observer version 2 on: who leads and whom each soldier follows, per squad and frame
         "events": [],
         "unit_summaries": [],
         "squad_summaries": [],
@@ -220,6 +221,8 @@ def parse_worker_log(log_path: Path) -> dict[str, Any]:
                         "lean": bool(data[6][4]),
                         "bcombat_version": data[6][5],
                     },
+                    # 1: before the observer logged a number. See BTF_observerVersion in teamfight_observer.sqf.
+                    "observer": data[7] if len(data) > 7 else 1,
                 }
             elif tag == "SQMETA":
                 sq_idx, sq = data[0], data[1]
@@ -256,6 +259,12 @@ def parse_worker_log(log_path: Path) -> dict[str, Any]:
             elif tag == "TICK":
                 t_sec, sq_idx, tuples = int(data[0]), int(data[1]), data[2]
                 result["ticks"][t_sec][sq_idx] = tuples
+            elif tag == "LEAD":
+                result["leads"].append({
+                    "t": data[0], "t_exact": data[1], "squad": data[2], "leader": data[3], "waypoint": data[4],
+                    "units": [dict(zip(("uid", "form_leader", "formation_leader", "plan_mode", "target", "target_vis",
+                                        "forced_speed"), u)) for u in data[5]],
+                })
             elif tag == "EVT":
                 result["events"].append({
                     "t": data[0], "kind": data[1], "uid": data[2], "data": data[3],
@@ -287,6 +296,8 @@ def parse_worker_log(log_path: Path) -> dict[str, Any]:
                     "obj_held": bool(data[16]),
                 })
             elif tag == "PERF":
+                # -1: the fight did not time cover searches, which only the "searches" control does.
+                data[14:19] = [None if isinstance(v, (int, float)) and v < 0 else v for v in data[14:19]]
                 result["perf"] = {
                     "mode": data[0], "sim_s": data[1], "wall_s": data[2],
                     "sim_wall": data[3], "fps_mean": data[4], "fps_min": data[5],
@@ -697,9 +708,26 @@ def select_showcases(pairs: Sequence[dict[str, Any]]) -> dict[str, Any]:
     return showcases
 
 
+def check_poolable(runs: Sequence[dict[str, Any]]) -> None:
+    """Refuse to pool runs whose fights were not made under the same conditions: another observer (it logs and costs
+    something else) or another server config (the frame cap). Comparing two such runs needs two reports."""
+    for what, value in (
+        ("teamfight observer", lambda r: sorted({m["log"]["meta"].get("observer", 1) for m in r["missions"]
+                                                 if m.get("log") and m["log"].get("meta")})),
+        ("server config", lambda r: (r.get("manifest") or {}).get("metadata", {}).get("server_cfg_sha256")),
+    ):
+        seen = {}
+        for r in runs:
+            seen.setdefault(json.dumps(value(r)), r["run_id"])
+        if len(seen) > 1:
+            raise ValueError(f"cannot pool runs with a different {what}: "
+                             + ", ".join(f"{run} has {v}" for v, run in seen.items()))
+
+
 def analyze_runs(run_dirs: Sequence[Path], *, minimal_dirs: Sequence[Path] = ()) -> dict[str, Any]:
     runs = [load_ab_run(p, parse_logs=True) for p in run_dirs]
     minimal_runs = [load_ab_run(p, parse_logs=True) for p in minimal_dirs]
+    check_poolable(runs)
     pairs = build_mission_pairs(runs)
 
     # Group pairs by exact scenario AND by balanced mirrored family.

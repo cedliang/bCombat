@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -253,6 +254,31 @@ class TeamfightToolsTest(unittest.TestCase):
         parsed = tfa.parse_worker_log(log)
         self.assertEqual(parsed["meta"]["scenario"], "broken_ground_24v24_w")
         self.assertTrue(any("second fight" in e for e in parsed["parse_errors"]), parsed["parse_errors"])
+
+    def test_observer_version_and_leader_line(self):
+        log = self.root / "v2.log"
+        meta = '12:00:00 "[BTF_META] [""broken_ground_24v24_w"",""VR"",""w"",""full"",150,[3000,3000],[1,1,1,1,1,""1.28""]{}]"\n'
+        lead = '12:00:01 "[BTF_LEAD] [1,0.61,0,3,1,[[3,3,3,2,27,64,-1],[4,3,3,4,-1,-1,0]]]"\n'
+        perf = '12:00:02 "[BTF_PERF] [""full"",150,150,1,30.1,3.9,34,42,50,62,4521,5.9,27,3.5,-1,-1,-1,-1,-1,[0,5]]"\n'
+        log.write_text(meta.format(",2") + lead + perf, encoding="utf-8")
+        parsed = tfa.parse_worker_log(log)
+        self.assertEqual(parsed["parse_errors"], [])
+        self.assertEqual(parsed["meta"]["observer"], 2)
+        self.assertEqual((parsed["leads"][0]["leader"], parsed["leads"][0]["t_exact"]), (3, 0.61))
+        self.assertEqual(parsed["leads"][0]["units"][1]["form_leader"], 3)
+        self.assertIsNone(parsed["perf"]["srch_calls"], "searches that were not timed are not zero searches")
+        log.write_text(meta.format(""), encoding="utf-8")
+        self.assertEqual(tfa.parse_worker_log(log)["meta"]["observer"], 1)
+
+    def test_runs_of_two_observers_are_not_pooled(self):
+        old = make_synthetic_ab_run(self.root, "ab1-aa0000000005", repeats=1, same_build=True)
+        new = make_synthetic_ab_run(self.root, "ab1-aa0000000006", repeats=1, same_build=True)
+        self.assertEqual(len(tfa.analyze_runs([old, new])["runs"]), 2)
+        for log in new.glob("*-s*.log"):
+            text = log.read_text(encoding="utf-8")
+            log.write_text(re.sub(r'(\[BTF_META\] .*)\]"', r'\1, 2]"', text), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "different teamfight observer"):
+            tfa.analyze_runs([old, new])
 
     def test_v125_missing_fields_graceful(self):
         run_dir = make_synthetic_ab_run(self.root, "ab1-v12500000003", repeats=1, same_build=False, v125_missing_fields=True)
