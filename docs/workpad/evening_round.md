@@ -11,7 +11,7 @@ After v1.29 the maintainer asked for six pieces of work, each by a contributor i
 | `claude/covering_fire_volume` | Review the study of what incoming fire does. Can a soldier fire at a position he remembers while the enemy is out of sight, and can that fire be owned and ended? If so, reopen the covering-fire prototype | The review, or no usable command | Running |
 | `claude/test_reliability` | Four tests fail by turns. For each: a real fault, a fixture too tight, or a dependence on load? Fix what can be shown | Nothing | Running |
 | `claude/first_contact_review` | Review the study of the first ten seconds of contact. What does a switched-off bCombat run, and why does a soldier at rest fire half as fast as Arma's? Research only | Nothing | **Handed back** at `fe3461f`. Reopened for the fix and two prototypes |
-| `claude/framework_guards` | Reproduce the framework study's conflicts with scripted stand-ins and fix the real ones: a stop animation over a surrender, and AI features restored over a framework's own lock | A conflict that does not reproduce | **Handed back** at `da1e122`, about 23:40. [Reviewed](#the-framework-guards-under-review), positive. The suite on the merge with the skill fix is queued |
+| `claude/framework_guards` | Reproduce the framework study's conflicts with scripted stand-ins and fix the real ones: a stop animation over a surrender, and AI features restored over a framework's own lock | A conflict that does not reproduce | **Handed back** at `da1e122`, about 23:40. [Reviewed](#the-framework-guards-under-review), positive on the code, now at `d6de497`. **Not put for merge yet**: `test_hc_locality` failed in all three full suites that held it, and a replay to find out why is running |
 
 The last three came out of the coordinator's reading of research branches that nobody had reviewed. Each of those studies names something that may be a fault.
 
@@ -229,9 +229,19 @@ The contributor's probe counts on its working tree, about 21:27. Both conflicts 
 
 **`test_hc_locality` failed in both of the branch's full suites.** That check fails about one full run in six on any build today, so two of two would happen by chance about three times in a hundred. The contributor's replays speak against a cause in the change: alone the test passes 10 of 10 on the branch and 8 of 10 on 1.29, and with its shard replayed in order 5 of 5 and 4 of 5. The failing check depends on how late the group returns from the Headless Client, and `claude/test_reliability` is already moving that test's clock. The coordinator's own suite gives a third full run.
 
-**Both fixes together.** The guards and the skill fix touch the same three files by adjacency only: the changelog, the probe index and the test lists of `run_tests.py`. Keeping both sides resolves each. On that merge (`926e7f5`, a scratch worktree) `hemtt check`, the build and the self-test pass. The full suite with a Headless Client is queued behind three other heavy runs.
+**Both fixes together.** The guards and the skill fix touch the same three files by adjacency only: the changelog, the probe index and the test lists of `run_tests.py`. Keeping both sides resolves each. On that merge (`926e7f5`, a scratch worktree) `hemtt check`, the build and the self-test pass.
 
-**Open with the maintainer after the suite**: merge, then the server checklist at the end of the framework study, with the real frameworks loaded. No automated run replaces it.
+**The change asked for is in.** The branch is at `d6de497`: the snapshot records with a flag whether a speed was saved, so no speed value has a special meaning. The contributor found that Arma reads a forced speed of −3 back as −1, so the old marker could not have been hit that way, and the change removes a dependence and no fault. On the merge with master and the skill fix (`22ab0f9`) the coordinator's targeted run passed 7 of 7 with no script errors: `test_framework_guards`, `test_ai_locks`, `test_fire_pause`, `test_fire_pause_ownership`, `test_c3_hop_guards`, `test_skill_baseline` and `test_suppression_fsm`.
+
+**The full suite on the merge fails the same check a third time.** `926e7f5`, `--hc -j 4`, 00:12 on 24 December: 94 of 95, no script errors, and `test_hc_locality` failed at "new destination and real progress", as in both of the contributor's suites. Three of three is no longer chance at a rate of one in six. What the logs show so far:
+
+- **The signature is the one 1.29 shows too.** The group is back from the Headless Client 9.3 to 9.5 s after the cover hold's cap. The soldier holds a `MOVE` to the right point, planned by his leader, kneels and does not walk for the ten seconds the check allows.
+- **A fast return passes.** In the contributor's saved logs every mission whose group was back at once had walked about 20 m by the time the check looked, on both builds: 24 passes of 24. Every failure followed a late return.
+- **So the question is whether the branch makes the late return more frequent**, by its code or by its new Headless Client test earlier in the same mission. The contributor's replays say no (10 of 10 alone, 5 of 5 with the shard in order), the three suites say yes.
+
+A replay with three arms at the same moment is queued to separate the two: the guards with their new test, the guards without it, and master with the skill fix alone. Each replays the failing suite's first shard in its order, ten missions an arm. The criteria are written in `tmp/fg_review/arms.sh` before the run. `claude/test_reliability` has been asked where its work on that check stands.
+
+**Until that is read the merge is not put to the maintainer.** After it: merge, then the server checklist at the end of the framework study, with the real frameworks loaded. No automated run replaces it.
 
 ## The benchmark mission forces riflemen's bursts to 0.2 s
 
