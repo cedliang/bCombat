@@ -595,7 +595,8 @@ Plain Arma does the same with a script's `doFire`, 18 of 18, and without any ord
   | Hits | 1.62 → 1.67, +3% with an error of 5% | 1.69 → 1.73 |
 
   The control's two sides are one PBO, and the trial's two differ, as they should.
-- **A scratch merge with the six reviewed branches** (`ee5b1b5` in `tmp/ov/merge_seven`): one conflict, the written shard plan, regenerated. `hemtt check`, `hemtt build --no-bin` and the self-test pass. Its full suite under both plans is running.
+- **A scratch merge with the six reviewed branches** (`ee5b1b5` in `tmp/ov/merge_seven`): one conflict, the written shard plan, regenerated. `hemtt check`, `hemtt build --no-bin` and the self-test pass.
+- **Its full suite**, about 06:30: 99 of 99 on the default plan. 98 of 99 on the written plan, where `test_attack_codex` failed at "native engagement present". No script errors, and `test_hc_locality` passed in both. The failure is not put down to the fix. The regenerated plan put that test eighth in a mission whose earlier tests (`test_fallback_scope`, `test_peek_completion`, `test_lean`) had each used a cell of its ground, and the contributor had met the same thing with another neighbour: 3 of 6 beside `test_framework_guards` 500 m away, 6 of 6 once that test was moved, 8 of 8 on base and branch away from it. A replay with each neighbour in turn is queued (`tmp/seven_review/codex.sh`). **The written plan cannot become the suite's default while a regrouping can do this.** The used-ground contributor has the pointer: a side's memory of enemies met on that ground may be the common cause.
 - **Not recounted**: the lane counts above, the small fights and what ends a `doFire`.
 
 **What stays open**
