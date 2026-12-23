@@ -1,6 +1,6 @@
 # Two cover decisions that a long frame can lose
 
-No roadmap item. It comes from the [frame-rate audit](../research/frame_rate_audit.md) · In progress, 23 December 2026 · Base `67a037c` · Work `claude/clock_margins`
+No roadmap item. It comes from the [frame-rate audit](../research/frame_rate_audit.md) · Built and tested, waiting for review, 23 December 2026 · Base `67a037c` · Work `claude/clock_margins`
 
 ## Decision and scope
 
@@ -65,4 +65,87 @@ Both callbacks wait on `time` itself, with `CBA_fnc_waitUntilAndExecute` and the
 
 ## Results and handoff
 
-To be written.
+**Both faults are real and both are fixed.** A long frame loses neither decision on the branch, on a server and on a Headless Client. Fix commits `e25129b` (retry) and `068827d` (review).
+
+### The two timers
+
+[callbacks.sqf](../research/probes/clock_margins/callbacks.sqf), one mission a row. Eight soldiers share one long frame, so the independent trials are the long frames: 15 an arm for the retry, 30 for the review.
+
+| Machine | Long frame | Retries acted on, `67a037c` | Branch | Reviews too early, `67a037c` | Branch |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Server, 30 fps | None | 120 of 120 | 120 of 120 | 2 of 240 | 0 of 240 |
+| | 0.2 s | **0 of 120** (15 long frames) | **120 of 120** | **240 of 240** (30 long frames) | **0 of 240** |
+| | 0.5 s | **0 of 120** (15) | **120 of 120** | **240 of 240** (30) | **0 of 240** |
+| Server, 60 fps | None | 120 of 120 | 120 of 120 | 5 of 240 | 0 of 240 |
+| | 0.2 s | **0 of 120** (15) | **120 of 120** | **240 of 240** (30) | **0 of 240** |
+| | 0.5 s | **0 of 120** (15) | **120 of 120** | **240 of 240** (30) | **0 of 240** |
+| Server with a client, 820 to 840 fps | None | 120 of 120 | 120 of 120 | **36 of 240** | 0 of 240 |
+| | 0.2 s | **0 of 120** (15) | **120 of 120** | **240 of 240** (30) | **0 of 240** |
+| | 0.5 s | **0 of 120** (15) | **120 of 120** | **240 of 240** (30) | **0 of 240** |
+| Headless Client, 45 fps | None | 120 of 120 | 120 of 120 | 2 of 240 | 0 of 240 |
+| | 0.2 s | **0 of 120** (15) | **120 of 120** | **240 of 240** (30) | **0 of 240** |
+| | 0.5 s | **0 of 120** (15) | **120 of 120** | **240 of 240** (30) | **0 of 240** |
+
+- On the branch a retry comes 2.10 to 2.13 s after the failed move at 30 fps, in every arm. On `67a037c` without a long frame it was the same.
+- **A review was also lost without a long frame**, because its margin was zero: 1 to 2 in a hundred at 28 to 57 fps and 15 in a hundred at 837. That goes too.
+
+### The tests
+
+One long frame of 0.5 s is injected in each. Every row is one mission a run.
+
+| Test | Machine | `67a037c` | Branch |
+| --- | --- | --- | --- |
+| `test_long_frame_retry` | Server, 30 fps | Fails 26 of 26 | Passes 26 of 26 |
+| | Server with a client, up to 200 fps | Fails 10 of 10 | Passes 10 of 10 |
+| `test_long_frame_landing` | Server, 30 fps | Fails 12 of 12 | Passes 12 of 12 |
+| | Server with a client, 550 to 840 fps | Fails 6 of 6 | Passes 6 of 6 |
+
+The landing test was wrong at first and failed on the branch too, in 5 of 14 runs at 30 fps. First the soldier had no sighting of his own to act on. Then he could fire during the wait, which puts the look off by design. He now has one and holds his fire. The counts are those of the final version.
+
+### Tiers
+
+- **Tier 1 and 2.** `hemtt check`, `hemtt build --no-bin` and the runner's self-test are clean.
+- **Tier 3, full suite `--hc -j 4`, code and tests of `51ce3d7`.** 89 of 93 passed, no script error, `test_hc_locality` and both new tests passed. **Not clean.** The four failures, repeated alone eight times on each side:
+
+  | Test | In the suite | Alone, branch | Alone, `67a037c` | Reading |
+  | --- | --- | --- | --- | --- |
+  | `test_hc_cover_launch` | "pending plan at actual first issue" | 0 of 8 failed | 1 of 8, the same message | Known on master |
+  | `test_initiative` | "attack-fire: got suppress" | 0 of 8 | 0 of 8 | Known on master, the same message |
+  | `test_halt_position` | "the wall should screen the actual torso" | 0 of 8 | **2 of 8, the same message** | On master too, not listed before |
+  | `test_peek_arrival` | "sibling fire handoff" | 0 of 8 | 0 of 8 | **Not explained.** Never seen in 70 recorded runs on other branches. The test has no cover hold and no retry, so neither changed function runs in it |
+
+### Fights
+
+Runner `7f4778e`, base `67a037c`, head `068827d`. Every mission passed without a script error, at 30.0 to 30.1 fps and at 60.1 to 61.9.
+
+**`travel_ambush`**, twelve squads a side and cap, head minus base, mean of six pairs ± standard error, and pairs up / down:
+
+| Cap | Run | `made` | `slow` | `timedOut` |
+| ---: | --- | --- | --- | --- |
+| 30 | Same build, `ab1-3ae2e4242e1c` | +2.0 ± 1.9 (3/2) | −7.4 ± 2.9 (0/6) | −0.4 ± 1.4 (1/2) |
+| 30 | Branch, `ab1-5771e1e4273d` | +0.1 ± 1.5 (3/2) | +0.5 ± 1.2 (3/2) | +1.3 ± 0.8 (2/0) |
+| 60 | Same build, `ab1-552f5f373ddf` | −4.8 ± 5.0 (1/3) | +7.3 ± 2.0 (6/0) | +0.7 ± 0.8 (1/0) |
+| 60 | Branch, `ab1-27f468aeb209` | +7.2 ± 2.5 (5/1) | −2.1 ± 4.4 (3/3) | 0.0 (0/0) |
+
+In percentage points. At 30 there is no change. At 60 `made` meets the rule for better, which was to be explained before it is believed, and it is **not believed**: the longest frame in those twelve missions was 34 ms, so no retry was at risk on either side, and the base side of that run (0.887) is lower than every other side of this build (0.912 to 0.959). A repeat with another seed is queued.
+
+**24 against 24**, ten pairs a cap, share of soldiers in a sustained stop after 20 s:
+
+| Cap | Run | Base | Head | Difference |
+| ---: | --- | ---: | ---: | --- |
+| 30 | Same build (v1.28), `ab1-c8d34a056de8` | 0.463 | 0.465 | +0.002 ± 0.023 |
+| 30 | Branch, `ab1-46a16dbfdbff` | 0.486 | 0.510 | +0.024 ± 0.024 (6 of 10 pairs up) |
+| 60 | Same build (v1.28), `ab1-c0f857f2c312` | 0.463 | 0.511 | +0.047 ± 0.026 |
+| 60 | Branch, `ab1-73ebf35c8f61` | 0.466 | 0.468 | +0.002 ± 0.024 (4 of 10 pairs up) |
+
+**No change**, as expected and by the rule above: both differences are under 0.05. Of the 21 other measures none is starred at either cap. Two reach 2.5 standard errors at 30 and not at 60: followers' mean hold (+2.9 s, 8 of 10 pairs) and returns to cover within 10 s of a hold (+0.18, 7 of 10 pairs, −0.06 at 60). Reported and not judged: ground gained −5.9 ± 8.4 m at 30 and −2.5 ± 7.5 m at 60, attackers alive −0.10 ± 0.09 and 0.00 ± 0.08. Twelve of the twenty missions at 30 had one frame of 0.30 to 0.43 s, six on each side, and none at 60 had one over 0.1 s. The logs do not say when it fell; on this host it is usually the loading of the mission.
+
+### The route planner
+
+Measured and not changed. [Counts and the candidate](../research/frame_rate_audit.md#route-answers).
+
+### Remaining
+
+- **How much this matters in play is open.** Nobody has counted long frames on a live server. [What a server owner could log](../research/frame_rate_audit.md#how-often-it-happens-in-play).
+- **Playtest.** On a loaded server, watch soldiers whom an attack order pulls out of a run to cover. Some should now break off after about two seconds and take cover where before they stood. *It has gone wrong if* soldiers turn away from an attack late, for a danger that is over, or more often than one time each.
+- `claude/route_planner_agent` changes `route.sqf` only, not these functions. Another branch that changes `cover_retry_schedule`, `cover_retry_check` or `cover_hold_begin` must keep the wait on `time`.
