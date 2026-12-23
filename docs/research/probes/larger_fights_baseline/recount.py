@@ -13,6 +13,10 @@ Tick tuple, from teamfight_observer.sqf:
   0 uid, 1 x, 2 y, 3 dir, 4 speed, 5 stance, 6 observer state, 7 command, 8 task,
   9 suppression, 10 damage, 11 alive, 12 screened points, 13 sight opportunity
   (observer truth), 14 personal sight, 15 perceived point, 16 expected destination.
+Squad line (BTF_SQBEH, logged from the larger-fights baseline on), per squad: 0 Arma's alarm
+(combatBehaviour of the group), 1 the leader's order (combatBehaviour of the leader), 2 living
+members ordered COMBAT, 3 living members, 4 whether the hand-back record bcombat_combat_order
+exists. Behaviour codes: CARELESS 0, SAFE 1, AWARE 2, COMBAT 3, STEALTH 4, other 5, none -1.
 Observer state 6 is "blind stationary": still, screened, no fresh personal sight, no shot in 3 s
 and no suppression recovery. Task 0 means no recorded bCombat task or cover hold.
 Attackers are uid 0-23 in three squads of eight (A1 assault YELLOW, A2 assault RED, A3 support)
@@ -29,6 +33,7 @@ from pathlib import Path
 CMD = {0: 'none', 1: 'MOVE', 2: 'STOP', 3: 'ATTACK', 4: 'FIRE', 5: 'HIDE', 6: 'HEAL', 7: 'other'}
 BUCKETS = ('13+', '7-12', '3-6', '0-2')
 SQUADS = ('A1_AssaultL', 'A2_AssaultR', 'A3_Support')
+WINDOWS = ('0-30', '30-90', '90+')
 
 
 def load(log):
@@ -41,6 +46,42 @@ def load(log):
         for u in tuples:
             ticks[t][u[0]] = u
     return ticks
+
+
+def load_behaviour(log):
+    """[t, [[alarm, leader order, members ordered COMBAT, living, record], ...]] per second, if the observer logged it."""
+    rows = {}
+    for line in log.read_text(errors='replace').splitlines():
+        if '[BTF_SQBEH] ' not in line:
+            continue
+        raw = line.split('[BTF_SQBEH] ', 1)[1]
+        t, squads = json.loads(raw[:raw.rfind(']') + 1])
+        rows[t] = squads
+    return rows
+
+
+def behaviour(log):
+    """Alarm and order per squad, and the moments an order went back (record gone and fewer ordered COMBAT)."""
+    rows = load_behaviour(log)
+    if not rows:
+        return None
+    times = sorted(rows)
+    out = {'seconds': len(times), 'squads': []}
+    for sq in range(len(rows[times[0]])):
+        alive = [t for t in times if rows[t][sq][3] > 0]
+        alarm = sum(rows[t][sq][0] == 3 for t in alive)
+        order = sum(rows[t][sq][1] == 3 for t in alive)
+        held = sum(rows[t][sq][4] == 1 for t in alive)
+        returns, drops, lapses = [], [], []
+        for a, b in zip(times, times[1:]):
+            pa, pb = rows[a][sq], rows[b][sq]
+            if pa[4] == 1 and pb[4] == 0 and pb[3] > 0:
+                (returns if pb[2] < pa[2] else drops).append(b)
+            if pa[0] == 3 and pb[0] not in (3, -1):
+                lapses.append(b)
+        out['squads'].append({'alive_s': len(alive), 'alarm_s': alarm, 'order_combat_s': order, 'record_s': held,
+                              'returns': returns, 'drops': drops, 'alarm_lapses': lapses})
+    return out
 
 
 def bucket(defenders):
@@ -68,13 +109,25 @@ def mission(log):
         'n': 0, 'still': 0, 'still_move_free': 0, 'still_hold': 0, 'free_blind': 0, 'fwd': 0.0, 'sec': 0.0,
         'late_n': 0, 'late_still': 0, 'late_move_free': 0, 'late_hold': 0, 'late_by': collections.Counter(),
         'role': {r: [0, 0, 0] for r in ('leader', 'follower')},  # n, still, still MOVE no task
+        'late_role': {r: [0, 0, 0] for r in ('leader', 'follower')},  # the same with six or fewer defenders
         'squad': {s: [0, 0, 0] for s in range(3)},
         'lead90_n': 0, 'lead90_free_still': 0, 'lead90': collections.Counter(),
         'stalls': 0, 'stall_s': 0, 'stalls_all': 0, 'stall_s_all': 0,
         'follow': {'still': [0, 0], 'moving': [0, 0]},
         'first_late': None, 'ticks': len(times), 'last_t': times[-1] if times else None,
+        'win': {w: [0, 0, 0, 0] for w in WINDOWS},  # n, moving, still, still MOVE no task
     }
     for a, b in zip(times, times[1:]):
+        win = '0-30' if b < 30 else '30-90' if b < 90 else '90+'
+        for uid, u in ticks[b].items():
+            prev = ticks[a].get(uid)
+            if uid >= 24 or not u[11] or not prev or not prev[11]:
+                continue
+            w = m['win'][win]
+            w[0] += 1
+            w[1] += u[4] >= 0.8
+            w[2] += u[4] < 0.3
+            w[3] += u[4] < 0.3 and u[7] == 1 and u[8] == 0
         if a < 20:
             continue
         defenders = sum(1 for u in ticks[b].values() if u[0] >= 24 and u[11])
@@ -111,6 +164,10 @@ def mission(log):
                 tally[1] += still
                 tally[2] += move_free
             if key in ('3-6', '0-2'):
+                tally = m['late_role'][role]
+                tally[0] += 1
+                tally[1] += still
+                tally[2] += move_free
                 m['late_n'] += 1
                 m['late_still'] += still
                 m['late_move_free'] += move_free
@@ -167,7 +224,12 @@ MEASURES = (
     ('a1_still_free', 'A1 assault YELLOW still on MOVE without a task', lambda m: share(m['squad'][0][2], m['squad'][0][0])),
     ('a2_still_free', 'A2 assault RED still on MOVE without a task', lambda m: share(m['squad'][1][2], m['squad'][1][0])),
     ('a3_still_free', 'A3 support still on MOVE without a task', lambda m: share(m['squad'][2][2], m['squad'][2][0])),
+    ('late_leader_free', 'Leader still on MOVE without a task, six or fewer defenders', lambda m: share(m['late_role']['leader'][2], m['late_role']['leader'][0])),
+    ('late_follower_free', 'Follower still on MOVE without a task, six or fewer defenders', lambda m: share(m['late_role']['follower'][2], m['late_role']['follower'][0])),
     ('first_late', 'Time six or fewer defenders were left, s', lambda m: m['first_late']),
+    ('moving_0_30', 'Moving (>=0.8 m/s), first 30 s', lambda m: share(m['win']['0-30'][1], m['win']['0-30'][0])),
+    ('moving_90', 'Moving (>=0.8 m/s), after 90 s', lambda m: share(m['win']['90+'][1], m['win']['90+'][0])),
+    ('free_still_90', 'Still on MOVE without a task, after 90 s', lambda m: share(m['win']['90+'][3], m['win']['90+'][0])),
 )
 
 
@@ -177,6 +239,7 @@ def pooled(ms, out):
     late_by = collections.Counter()
     lead90 = collections.Counter()
     role = {r: [0, 0, 0] for r in ('leader', 'follower')}
+    late_role = {r: [0, 0, 0] for r in ('leader', 'follower')}
     follow = {'still': [0, 0], 'moving': [0, 0]}
     for m in ms:
         for k in BUCKETS:
@@ -190,9 +253,17 @@ def pooled(ms, out):
         for r in role:
             for i in range(3):
                 role[r][i] += m['role'][r][i]
+                late_role[r][i] += m['late_role'][r][i]
         for k in follow:
             for i in range(2):
                 follow[k][i] += m['follow'][k][i]
+    win = {w: [0, 0, 0, 0] for w in WINDOWS}
+    for m in ms:
+        for w in WINDOWS:
+            for i in range(4):
+                win[w][i] += m['win'][w][i]
+    out('  by time: ' + '  '.join(f'{w} s moving {v[1] / v[0]:.3f} still {v[2] / v[0]:.3f} still MOVE no task {v[3] / v[0]:.3f}'
+                                  for w, v in win.items() if v[0]))
     for k in BUCKETS:
         g = phase[k]
         if g[4]:
@@ -208,7 +279,9 @@ def pooled(ms, out):
             + str([(k, round(v / agg['late_n'], 3)) for k, v in late_by.most_common(5)]))
     for r in role:
         n, still, free = role[r]
-        out(f'  {r}s: samples {n}  still {still / n:.3f}  still MOVE no task {free / n:.3f}')
+        ln, lstill, lfree = late_role[r]
+        out(f'  {r}s: samples {n}  still {still / n:.3f}  still MOVE no task {free / n:.3f}'
+            + (f'  | six or fewer defenders: samples {ln}  still {lstill / ln:.3f}  still MOVE no task {lfree / ln:.3f}' if ln else ''))
     if agg['lead90_n']:
         out('  leaders after 90 s: ' + str([(k, round(v / agg['lead90_n'], 3)) for k, v in lead90.most_common(5)]))
     out(f"  leader free and still for 10 s or more with the destination over 25 m away: after 90 s {agg['stalls']} episodes, "
@@ -248,6 +321,13 @@ def main():
                 row[build] = {k: f(m) for k, _, f in MEASURES}
                 row[build]['ticks'] = m['ticks']
             pairs.append(row)
+    beh = {'base': [], 'head': []}
+    for run in args.runs:
+        for idx, scenario, rep in missions_of(run):
+            for build in ('base', 'head'):
+                b = behaviour(run / f'{build}-s{idx}.log')
+                if b is not None:
+                    beh[build].append((f"{run.name[-6:]}:s{idx}:{scenario[-1]}:r{rep}", b))
     phases = {}
     for build in ('base', 'head'):
         out(f'== {build} ({len(data[build])} missions)')
@@ -283,6 +363,24 @@ def main():
         head_mean = statistics.mean(p['head'][k] for p in pairs if p['head'][k] is not None)
         out(f'  {label[:62]:62s} base {base_mean:7.3f} head {head_mean:7.3f}  delta {statistics.mean(deltas):+7.3f} '
             f'median {statistics.median(deltas):+7.3f}  {lo}/{eq}/{hi} of {len(deltas)}')
+    if beh['base'] or beh['head']:
+        out('')
+        out('== squad alarm and orders (observer squad line): share of living-squad seconds, attackers then defenders')
+        for build in ('base', 'head'):
+            for side, sqs in (('attackers', range(0, 3)), ('defenders', range(3, 6))):
+                alive = sum(b['squads'][q]['alive_s'] for _, b in beh[build] for q in sqs)
+                if not alive:
+                    continue
+                alarm = sum(b['squads'][q]['alarm_s'] for _, b in beh[build] for q in sqs)
+                order = sum(b['squads'][q]['order_combat_s'] for _, b in beh[build] for q in sqs)
+                held = sum(b['squads'][q]['record_s'] for _, b in beh[build] for q in sqs)
+                returns = [(name, q, t) for name, b in beh[build] for q in sqs for t in b['squads'][q]['returns']]
+                drops = [(name, q, t) for name, b in beh[build] for q in sqs for t in b['squads'][q]['drops']]
+                lapses = sum(len(b['squads'][q]['alarm_lapses']) for _, b in beh[build] for q in sqs)
+                out(f'  {build} {side}: missions {len(beh[build])}  alarm up {alarm / alive:.3f}  leader ordered COMBAT {order / alive:.3f}  '
+                    f'hand-back record held {held / alive:.3f}  alarm lapses {lapses}  orders given back {len(returns)}  records dropped {len(drops)}')
+                if returns:
+                    out('    given back (mission, squad, s): ' + str(returns))
     print('\n'.join(lines))
     if args.json:
         args.json.write_text(json.dumps(pairs, indent=1) + '\n')
