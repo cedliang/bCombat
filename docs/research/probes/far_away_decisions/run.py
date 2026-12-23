@@ -88,6 +88,21 @@ def mission_files(arm, scene):
     }
 
 
+def save(meta, result, out):
+    """Write the log of one mission under its description. False when it cannot be used."""
+    rows = harness.parse_bench_rows(result.captured_lines)
+    forced = {k: v for k, v in meta["forced"].items() if v != "1250"}
+    wrong = harness.settings_problems(harness.parse_settings(result.captured_lines), forced, ["/".join(SCENES[meta["scene"]][:2])])
+    if not any(f"[FAD] off {json.dumps(meta['off'], separators=(',', ':'))}" in line.replace('""', '"') for line in result.captured_lines):
+        wrong.append("the mission did not log what it switched off")
+    meta.update(ok=result.report.is_success() and len(rows) == SCENES[meta["scene"]][3] and not wrong,
+                started=result.started_utc, finished=result.finished_utc)
+    (out / f"{meta['tag']}.rpt").write_text(json.dumps(meta) + "\n" + "".join(result.captured_lines))
+    if not meta["ok"]:
+        print(f"{meta['tag']} FAILED: {len(rows)} rows, {result.report.failed}, {result.report.script_errors[:3]}, {wrong}")
+    return meta["ok"]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("servers", nargs="+", metavar="ARM@SCENE")
@@ -138,20 +153,13 @@ def main():
                                   dirty=checkout["dirty"], tag=tag))
         ns = argparse.Namespace(image=harness.DEFAULT_IMAGE, volume=harness.DEFAULT_VOLUME, verbose=False, timeout=longest * 2 + 240,
                                 jobs=str(args.jobs))
-        results = harness.dispatch(ns, run_id, tasks, server_cfg=cfg, max_live=args.jobs)
         bad = 0
-        for (spec, *_), meta, result in zip(tasks, metas, results):
-            rows = harness.parse_bench_rows(result.captured_lines)
-            forced = {k: v for k, v in meta["forced"].items() if v != "1250"}
-            wrong = harness.settings_problems(harness.parse_settings(result.captured_lines), forced, ["/".join(SCENES[meta["scene"]][:2])])
-            if not any(f"[FAD] off {json.dumps(meta['off'], separators=(',', ':'))}" in line.replace('""', '"') for line in result.captured_lines):
-                wrong.append("the mission did not log what it switched off")
-            meta.update(ok=result.report.is_success() and len(rows) == SCENES[meta["scene"]][3] and not wrong,
-                        started=result.started_utc, finished=result.finished_utc)
-            (out / f"{meta['tag']}.rpt").write_text(json.dumps(meta) + "\n" + "".join(result.captured_lines))
-            if not meta["ok"]:
-                bad += 1
-                print(f"{meta['tag']} FAILED: {len(rows)} rows, {result.report.failed}, {result.report.script_errors[:3]}, {wrong}")
+        # Whole blocks at a time, enough to fill the jobs. The logs of a finished group survive when the run is cut off.
+        size = len(listed) * -(-args.jobs // len(listed))
+        for at in range(0, len(tasks), size):
+            results = harness.dispatch(ns, run_id, tasks[at:at + size], server_cfg=cfg, max_live=args.jobs)
+            for meta, result in zip(metas[at:at + size], results):
+                bad += not save(meta, result, out)
     print(f"{run_id}: {len(tasks) - bad} of {len(tasks)} missions passed, logs in {out.relative_to(harness.REPO_ROOT)}")
     return int(bad > 0)
 
