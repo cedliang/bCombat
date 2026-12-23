@@ -363,4 +363,11 @@ Handed back at `dc89e17` and cleaned to `9bb6e35` at the coordinator's request: 
 
 Left for the maintainer to choose: 60 frames a second as the benchmarks' default, and the written plan as the suite's default.
 
+**Merged on 24 December in `9525eec`**, squashed, after the maintainer approved it. The merge with master was clean. Done with it:
+
+- The sentence of `tools/AGENTS.md` about a run's health is brought up to date.
+- The written plan is regenerated for the four tests master had gained (`shard-plan --write`, which keeps the plan's pinned weights and takes the new tests' defaults). It reports no problems. `test_lean` and `test_edge_response` are still in separate missions without a client. `test_hc_cover_launch` is still first on its shard.
+- On master: `hemtt check`, the build, the self-test and both tool test files pass, and three tests ran through the merged runner with no script errors, each with its new longest-frame figure.
+- **Owed**: a full suite under each plan on master, and a fresh same-build control for the 24 against 24 panel at 30 and 60, since the benchmark mission's digest changed.
+
 **At the squash**: one sentence of `tools/AGENTS.md` from master's side of the merge is out of date and is corrected by hand ("Judge a run's health by `fps`, `ratiomin` and `maxms`, the longest frame. In records without `maxms`, an `fpsmin` near 4 is the mission's loading frame, not a slow fight."). A test added to master after the branch, such as the skill fix's two, needs `python3 tools/run_tests.py shard-plan --write`. The mission digest changes, so the first panel series afterwards needs its own same-build control.
