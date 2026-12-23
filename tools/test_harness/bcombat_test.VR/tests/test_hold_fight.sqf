@@ -201,7 +201,20 @@ diag_log format ["[BCOMBAT_TEST] INFO fight from cover: up after %1 s, down afte
 deleteVehicle _wall;
 _wall = createVehicle ["Land_BagFence_Long_F", _base vectorAdd [0, -2, 0], [], 0, "CAN_COLLIDE"];
 _wall setDir 0;
-_wall setPosATL (_base vectorAdd [0, -2, 0]);
+// Sunk a little: at its full height it just reaches the muzzle of a kneeling soldier, who then stands or not by chance.
+_wall setPosATL (_base vectorAdd [0, -2, -0.2]);
+// The value of a shot falls with the age of his last sight of the enemy, and with nothing to look at he may not have
+// looked that way for half a minute. Each case starts with a soldier who has just seen him.
+private _sees = {
+	_u doWatch _e;
+	private _seen = [{
+		stance _u == "CROUCH" && { [_u, _e] call bcombat_fnc_is_visible }
+			&& { ([_u, _u targetKnowledge _e, time] call bcombat_fnc_sight_fix) isNotEqualTo [] }
+	}, 15] call BCT_waitUntil;
+	_u doWatch objNull;
+	[_seen, format ["he should have just seen the enemy over the wall (%1, last seen %2 s ago)", stance _u,
+		time - ((_u targetKnowledge _e) select 2)]] call BCT_assertTrue;
+};
 private _burst = {
 	params ["_on", "_level"];
 	bcombat_allow_hold_fight = false;
@@ -210,7 +223,9 @@ private _burst = {
 	[_u] call bcombat_fnc_suppression_end;
 	_u setUnitPosWeak "Middle";
 	_u setVariable ["bcombat_stance", "Middle"];
-	[{ stance _u == "CROUCH" && { [_u, _e] call bcombat_fnc_is_visible } }, 5] call BCT_waitUntil;
+	call _sees;
+	// A reload ends the burst, and rightly: he has to be able to finish it.
+	_u setAmmo [currentWeapon _u, 30];
 	isNil {
 		call _hold;
 		[_level] call _pressed;
@@ -225,22 +240,26 @@ private _burst = {
 	private _shot = time + 0.7;
 	private _flat = 0;
 	private _all = 0;
+	private _posture = [];
 	while { time < _t + 4 && { [_u] call bcombat_fnc_has_task } } do {
 		if (time >= _shot) then { [_u, _e, getPosATL _e, 3] call bcombat_fnc_bullet_incoming; _shot = time + 1; };
 		_all = _all + 1;
+		private _is = [stance _u, unitPos _u, _u getVariable ["bcombat_peek_stance", ""], _u ammo currentWeapon _u];
+		if (count _posture < 12 && { _posture isEqualTo [] || { ((_posture select -1) select 1) select [0, 3] isNotEqualTo (_is select [0, 3]) } }) then { _posture pushBack [(time - _t) toFixed 2, _is]; };
 		if (toUpper unitPos _u == "DOWN" || { stance _u == "PRONE" }) then { _flat = _flat + 1; };
 		sleep 0.05;
 	};
 	(group _u) setCombatMode "BLUE";
 	_u setUnitCombatMode "BLUE";
-	private _end = [_flat / (_all max 1), time - _t, _u getVariable ["bcombat_suppression_level", 0]];
+	private _end = [_flat / (_all max 1), time - _t, _u getVariable ["bcombat_suppression_level", 0],
+		(_u getVariable ["bcombat_evasive_cover", []]) param [0, "no answer"], (_u getVariable ["bcombat_evasive_cover", []]) param [4, ""], _posture];
 	[_u] call bcombat_fnc_task_clear;
 	_end
 };
 private _off = [false, 20] call _burst;
 private _on = [true, 20] call _burst;
 private _heavy = [true, 70] call _burst;
-diag_log format ["[BCOMBAT_TEST] INFO burst over a low wall [share flat, seconds, level]: off %1, on %2, on under heavy fire %3", _off, _on, _heavy];
+diag_log format ["[BCOMBAT_TEST] INFO burst over a low wall [share flat, seconds, level, last answer to a round, its stance]: off %1, on %2, on under heavy fire %3", _off, _on, _heavy];
 [(_off select 0) > 0.2, format ["H13 setting off: near rounds put him flat during the burst (%1)", _off]] call BCT_assertTrue;
 [(_on select 0) < 0.05 && { (_on select 1) > 1 }, format ["H13 setting on: he finishes it (%1)", _on]] call BCT_assertTrue;
 [(_heavy select 0) > 0.5, format ["H13 heavy fire puts him flat (%1)", _heavy]] call BCT_assertTrue;
@@ -249,7 +268,7 @@ diag_log format ["[BCOMBAT_TEST] INFO burst over a low wall [share flat, seconds
 // H14.
 [_u] call bcombat_fnc_suppression_end;
 _u setUnitPosWeak "Middle";
-[{ stance _u == "CROUCH" && { [_u, _e] call bcombat_fnc_is_visible } }, 5] call BCT_waitUntil;
+call _sees;
 isNil {
 	// The answer to a near round behind this wall: down for three seconds.
 	private _duck = { _u setVariable ["bcombat_evasive_cover", ["stay", _e, getPosASL _u, time + 1, "Down", [], time + 3]]; };

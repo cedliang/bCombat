@@ -31,6 +31,8 @@ private _e = [east, _base vectorAdd [0, 90, 0]] call BCT_spawnUnit;
 	_x allowFleeing 0;
 	(group _x) setCombatMode "BLUE";
 } forEach [_u, _e];
+// Outside COMBAT Arma takes a weak stance request back within a frame.
+(group _u) setBehaviour "COMBAT";
 { _u disableAI _x } forEach ["PATH", "AUTOCOMBAT", "TARGET", "AUTOTARGET"];
 _e disableAI "ALL";
 removeAllWeapons _e;
@@ -158,7 +160,8 @@ isNil {
 	call _quiet;
 };
 
-// The body. Returns [seconds until prone or -1, was he ever prone during the look].
+// The body. Returns the seconds until he is prone, or -1. _posture takes the first changes for the log.
+private _posture = [];
 private _underFire = {
 	params ["_on"];
 	call _stand;
@@ -166,8 +169,11 @@ private _underFire = {
 	private _t0 = time;
 	private _next = 0;
 	private _prone = -1;
+	private _last = [];
 	while { time < _t0 + 11 } do {
 		if (time >= _next) then { 3 call _round; _next = time + 1; };
+		private _is = [stance _u, unitPos _u];
+		if (_is isNotEqualTo _last && { count _posture < 12 }) then { _posture pushBack ([(time - _t0) toFixed 2] + _is); _last = _is; };
 		if (_prone < 0 && { stance _u == "PRONE" }) then { _prone = time - _t0; };
 		sleep 0.05;
 	};
@@ -175,10 +181,12 @@ private _underFire = {
 	_prone
 };
 private _off = [false] call _underFire;
+_posture = [];
 private _on = [true] call _underFire;
-diag_log format ["[BCOMBAT_TEST] INFO contact look: prone after %1 s with the setting off, %2 s on", _off, _on];
+diag_log format ["[BCOMBAT_TEST] INFO contact look: prone after %1 s with the setting off, %2 s on %3", _off, _on, _posture];
 [_off >= 0 && { _off < 4 }, format ["L12 setting off: prone within 4 s (%1)", _off]] call BCT_assertTrue;
 [_on < 0 || { _on >= bcombat_contact_look_seconds }, format ["L13 setting on: not prone during the look (%1)", _on]] call BCT_assertTrue;
+[(_posture findIf { _x select 1 == "CROUCH" }) >= 0, "L13 setting on: on one knee first"] call BCT_assertTrue;
 [_on >= 0, format ["L13 setting on: prone once it is over (%1)", _on]] call BCT_assertTrue;
 
 // L8: a soldier who is already flat stays flat.
