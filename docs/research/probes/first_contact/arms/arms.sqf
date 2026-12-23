@@ -21,7 +21,7 @@
 //     look    Look Before Lying Down
 //     fight   Fight From Cover
 params ["_launch", "_mission", "_scene", "_arms", "_waves", "_coverOn"];
-_scene params ["_kind", "_range", ["_window", 20], ["_lanes", 9], ["_lethal", false], ["_mode", "YELLOW"]];
+_scene params ["_kind", "_range", ["_window", 20], ["_lanes", 9], ["_lethal", false], ["_mode", "YELLOW"], ["_advance", false]];
 private _loaded = _launch != "native";
 private _walk = 8;
 private _bearing = 35;
@@ -140,7 +140,8 @@ if (_loaded && { !isNil "bcombat_fnc_hold_fight_due" }) then {
 			if (_r isEqualTo true) then { [_this select 0, "%1"] call FCA_count; };
 			_r
 		', _name, _arm, _without]];
-	} forEach [["contact_look_note", "look", ""], ["contact_look_holds", "look", "false"], ["hold_fight_due", "fight", "false"]];
+	} forEach [["contact_look_note", "look", ""], ["contact_look_holds", "look", "false"], ["hold_fight_due", "fight", "false"],
+		["hold_fight_keeps", "fight", "false"]];
 };
 private _allCuts = ["skill", "stance", "fire", "danger", "level", "tasks", "reveal", "cover"];
 
@@ -295,7 +296,7 @@ for "_w" from 0 to (_waves - 1) do {
 				_u allowDamage _lethal;
 				_u addEventHandler ["Killed", { ["death", (_this select 0) getVariable "FCA_id"] call FCA_shot; }];
 				_u allowFleeing 0;
-				_u disableAI "PATH";
+				if (!_advance) then { _u disableAI "PATH"; };
 				_u setPosATL [_p select 0, _p select 1, 0];
 				_u setDir (_bearing + 180);
 				_u setSkill 0.3;
@@ -308,6 +309,8 @@ for "_w" from 0 to (_waves - 1) do {
 			};
 			_ag setBehaviour "COMBAT";
 			_ag setCombatMode "RED";
+			// The advancing ambushers walk at the squad, as Arma's own soldiers do on a Move waypoint in COMBAT.
+			if (_advance) then { (_ag addWaypoint [getPosATL leader (_f get "g"), 0]) setWaypointType "MOVE"; };
 			{ _x allowDamage true } forEach _team;
 			_f set ["t0", time];
 			_f set ["next", time];
