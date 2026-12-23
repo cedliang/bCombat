@@ -2,12 +2,18 @@
 
 Reads the worker logs of a `tools/run_tests.py ab` run of bench_teamfight and writes nothing.
 
-    python3 -I docs/research/probes/alarm_strides/fights.py [--stand S] RUN_DIR [RUN_DIR ...]
+    python3 -I docs/research/probes/alarm_strides/fights.py [--stand S] [--after S] RUN_DIR [RUN_DIR ...]
 
 Strides are the decision-log entries the teamfight observer copies into BTF_EVT "own" lines: activity "stride",
 phase "planning" (reason leader or follower, then "assigned" or "attack" when Arma still kept such a target for him) and "walking" (reason path, timeout or fire), trigger "alarm". Once per
 long stand that did not lead to one, phase "refused" names the first reason. Only a build with alarm strides logs them. For both builds the reader also takes the moments a leader had stood on MOVE
 without a bCombat task for 20 s (a "long stand", the moment the stride rule looks for) and follows the next 10 s.
+
+A man who walks is seen more than one who stands behind a wall, so a long stand alone is an unfair control. The reader
+also takes every "set-off": a leader free on MOVE who had stood 5 s and then walks at 0.8 m/s or more, with no stride in
+the 6 s before. That is Arma's own next trip, the walk a stride replaces.
+
+The last table counts each leader's hits and deaths over the whole fight by what he was doing, per 100 s.
 
 It also measures cohesion in both builds: each leader's lead over the centre of his living followers, his nearest man, and
 what happens to him while he is 50 m or more ahead.
@@ -70,7 +76,18 @@ def mission(log):
             return None
         end_t = max(t for t in times if t <= t0 + AFTER)
         mates = [u for k, u in ticks[end_t].items() if k // 8 == uid // 8 and k != uid and k < 24 and u[11]]
+        # The squad: every follower alive at both ends. In a hold: standing in a recorded bCombat cover hold (task 2).
+        first = next(t for t in times if t >= t0 and uid in ticks[t])
+        crew = [k for k, u in ticks[first].items() if k // 8 == uid // 8 and k != uid and k < 24 and u[11]
+                and k in ticks[end_t] and ticks[end_t][k][11]]
+        span = [ticks[t][k] for t in times if t0 < t <= end_t for k in crew if k in ticks[t]]
+        held = [k for k in crew if ticks[first][k][8] == 2]
         return {
+            'crew': len(crew),
+            'crew_moving': sum(u[4] >= 0.8 for u in span) / len(span) if span else None,
+            'crew_gain': statistics.mean(ticks[end_t][k][2] - ticks[first][k][2] for k in crew) if crew else None,
+            'crew_held': len(held), 'crew_released': sum(ticks[end_t][k][8] != 2 for k in held),
+            'crew_held_end': sum(ticks[end_t][k][8] == 2 for k in crew),
             'hit': any(t0 < h <= t0 + AFTER for h in hits.get(uid, [])),
             'killed': t0 < deaths.get(uid, -1) <= t0 + AFTER,
             'exposed': sum(1 for u in later if u[12] < 2) / len(later),
@@ -80,12 +97,29 @@ def mission(log):
             'ahead': later[-1][2] - statistics.median(u[2] for u in mates) if mates else None,
         }
 
+    def restless(uid, t0):
+        """Distance to his next stop of 2 s or more after t0, or None if he never set off within 10 s."""
+        track = [(t, ticks[t][uid]) for t in times if t >= t0 and uid in ticks[t] and ticks[t][uid][11]]
+        start = next((i for i, (t, u) in enumerate(track) if u[4] >= 0.8 and t <= t0 + 10), None)
+        if start is None:
+            return None
+        still = None
+        for t, u in track[start:]:
+            if u[4] >= 0.3:
+                still = None
+            elif still is None:
+                still = (t, u)
+            if still and t - still[0] >= 2:
+                break
+        end = still[1] if still else track[-1][1]
+        return ((end[1] - track[0][1][1]) ** 2 + (end[2] - track[0][1][2]) ** 2) ** 0.5
+
     strides = []
     for e in evts:
         if e[1] == 'own' and e[3][0] == 'stride' and e[3][1] == 'planning':
             role, _, held = e[3][3].partition(' ')
             strides.append({'t': e[0], 'uid': e[2], 'role': role, 'held': held or 'none', 'trig': e[3][2], 'def': defenders(e[0]),
-                            'after': follow(e[2], e[0])})
+                            'after': follow(e[2], e[0]), 'walk': restless(e[2], e[0])})
     ends = collections.Counter(e[3][3] for e in evts if e[1] == 'own' and e[3][0] == 'stride' and e[3][1] == 'walking')
     refused = collections.Counter(e[3][3] for e in evts if e[1] == 'own' and e[3][0] == 'stride' and e[3][1] == 'refused')
     refused_late = collections.Counter(e[3][3] for e in evts if e[1] == 'own' and e[3][0] == 'stride'
@@ -109,6 +143,43 @@ def mission(log):
             if t >= 20 and t - start >= STAND and key not in done:
                 stands.append({'t': t, 'uid': uid, 'def': defenders(t), 'after': follow(uid, t)})
                 done.add(key)
+    # Set-offs: Arma's own next trip of a leader who had stood free for 5 s.
+    setoffs, stood = [], {}
+    for t in times:
+        lead = {}
+        for uid, u in ticks[t].items():
+            if uid < 24 and u[11]:
+                lead[uid // 8] = min(lead.get(uid // 8, 99), uid)
+        for sq, uid in lead.items():
+            u = ticks[t][uid]
+            free = u[7] == 1 and u[8] == 0
+            if free and u[4] < 0.3:
+                if stood.get(sq, (None,))[0] != uid:
+                    stood[sq] = (uid, t)
+                continue
+            if free and u[4] < 0.8:
+                continue
+            was = stood.pop(sq, None)
+            if (free and was and was[0] == uid and t >= 20 and t - was[1] >= 5
+                    and not any(s['uid'] == uid and t - 6 <= s['t'] <= t for s in strides)):
+                setoffs.append({'t': t, 'uid': uid, 'def': defenders(t), 'after': follow(uid, t), 'walk': restless(uid, t)})
+    # Leaders over the whole fight, by what they were doing: seconds, hits, deaths, exposed seconds.
+    doing = collections.defaultdict(lambda: [0.0, 0, 0, 0.0])
+    for a, b in zip(times, times[1:]):
+        lead = {}
+        for uid, u in ticks[a].items():
+            if uid < 24 and u[11]:
+                lead[uid // 8] = min(lead.get(uid // 8, 99), uid)
+        for uid in lead.values():
+            u = ticks[a][uid]
+            free = u[7] == 1 and u[8] == 0
+            what = 'walking free on MOVE' if free and u[4] >= 0.8 else 'standing free on MOVE' if free and u[4] < 0.3 else 'anything else'
+            for key in ((what, 'all'),) + (((what, '6 or fewer'),) if defenders(a) <= 6 else ()):
+                d = doing[key]
+                d[0] += b - a
+                d[1] += sum(a < h <= b for h in hits.get(uid, []))
+                d[2] += a < deaths.get(uid, -1) <= b
+                d[3] += (b - a) * (u[12] < 2)
     # Cohesion: every sample, each attacking squad's leader against the centre of his living followers. "Ahead" is along
     # the attack (+y). While he is 50 m or more ahead: his hits, death, own sight and exposure.
     coh = []
@@ -131,7 +202,7 @@ def mission(log):
                         'exposed': lead[12] < 2, 'hit': any(t - dt < h <= t for h in hits.get(lead[0], [])),
                         'killed': t - dt < deaths.get(lead[0], -1) <= t})
     return {'strides': strides, 'ends': ends, 'stands': stands, 'refused': refused, 'refused_late': refused_late,
-            'coh': coh, 'dt': dt}
+            'coh': coh, 'dt': dt, 'setoffs': setoffs, 'doing': doing}
 
 
 def summarise(rows):
@@ -147,13 +218,18 @@ def summarise(rows):
 
 
 def main():
-    global STAND
+    global STAND, AFTER
     args = sys.argv[1:]
-    if args[:1] == ['--stand']:
-        STAND, args = float(args[1]), args[2:]
+    while args[:1] in (['--stand'], ['--after']):
+        if args[0] == '--stand':
+            STAND = float(args[1])
+        else:
+            AFTER = float(args[1])
+        args = args[2:]
     by = collections.defaultdict(lambda: {'strides': [], 'ends': collections.Counter(), 'stands': [], 'missions': 0,
                                           'refused': collections.Counter(), 'refused_late': collections.Counter(),
-                                          'coh': [], 'dt': 0.5})
+                                          'coh': [], 'dt': 0.5, 'setoffs': [],
+                                          'doing': collections.defaultdict(lambda: [0.0, 0, 0, 0.0])})
     for d in args:
         for log in sorted(Path(d).glob('*-s*.log')):
             m = mission(log)
@@ -165,6 +241,10 @@ def main():
             agg['coh'] += m['coh']
             agg['dt'] = m['dt']
             agg['stands'] += m['stands']
+            agg['setoffs'] += m['setoffs']
+            for k, v in m['doing'].items():
+                for i in range(4):
+                    agg['doing'][k][i] += v[i]
             agg['missions'] += 1
     print('## Strides under the alarm, by role and phase of the fight\n')
     print('| Build | Missions | Strides | Leader | Follower | 13+ defenders | 7-12 | 3-6 | 0-2 | 0-30 s | 30-90 s | 90+ s | Ends |')
@@ -207,18 +287,51 @@ def main():
                   f"{sum(c['ahead'] >= 25 for c in cs) * dt / n:.1f} | {len(far) * dt / n:.1f} | "
                   f"{sum(c['ahead'] >= 100 for c in cs) * dt / n:.1f} | {sum(c['hit'] for c in far)} | "
                   f"{sum(c['killed'] for c in far)} | {share('sees'):.2f} | {share('exposed'):.2f} |")
-    print(f"\n## The 10 s after a stride, and after a leader's long stand ({STAND:g} s still on MOVE, no task)\n")
+    print(f"\n## The {AFTER:g} s after a stride, after a leader's long stand ({STAND:g} s still on MOVE, no task), and after Arma's own set-off\n")
     print('| Build | Moment | Defenders | n | Hit | Killed | Exposed share | Own sight share | Moving share | Gain, m | Ahead of squad median, m |')
     print('| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |')
     for b, a in sorted(by.items()):
         held = [('stride, ' + h, [x for x in a['strides'] if x['held'] == h]) for h in ('none', 'assigned', 'attack')]
-        for name, rows in [('stride', a['strides'])] + held + [('long stand', a['stands'])]:
+        for name, rows in [('stride', a['strides'])] + held + [('long stand', a['stands']), ('set-off', a['setoffs'])]:
             if not rows:
                 continue
             print(f"| {b} | {name} | all | {summarise(rows)} |")
             late = [x for x in rows if x['def'] <= 6]
             if late:
                 print(f"| {b} | {name} | 6 or fewer | {summarise(late)} |")
+    print(f"\n## The squad in the {AFTER:g} s after the same moments\n")
+    print('Followers alive at both ends. "In a hold" is a recorded bCombat cover hold.\n')
+    print('| Build | Moment | Defenders | n | Followers | Moving share | Gain, m | In a hold at the start | Of those, out of it at the end | In a hold at the end |')
+    print('| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |')
+    for b, a in sorted(by.items()):
+        for name, rows in (('stride', a['strides']), ('long stand', a['stands']), ('set-off', a['setoffs'])):
+            for when, some in (('all', rows), ('6 or fewer', [x for x in rows if x['def'] <= 6])):
+                xs = [x['after'] for x in some if x['after'] and x['after']['crew']]
+                if not xs:
+                    continue
+                crew = sum(x['crew'] for x in xs)
+                w = lambda k: sum(x[k] * x['crew'] for x in xs) / crew
+                print(f"| {b} | {name} | {when} | {len(xs)} | {crew} | {w('crew_moving'):.2f} | {w('crew_gain'):.1f} | "
+                      f"{sum(x['crew_held'] for x in xs)} | {sum(x['crew_released'] for x in xs)} | {sum(x['crew_held_end'] for x in xs)} |")
+    print('\n## Walks: from the moment to his next stop of 2 s or more\n')
+    print('| Build | Moment | n | Never set off within 10 s | Median walk, m | 90th pct, m |')
+    print('| --- | --- | ---: | ---: | ---: | ---: |')
+    for b, a in sorted(by.items()):
+        for name, rows in (('stride', a['strides']), ('set-off', a['setoffs'])):
+            w = sorted(x['walk'] for x in rows if x['walk'] is not None)
+            if rows:
+                print(f"| {b} | {name} | {len(rows)} | {len(rows) - len(w)} | {statistics.median(w) if w else float('nan'):.1f} | "
+                      f"{w[int(0.9 * (len(w) - 1))] if w else float('nan'):.1f} |")
+    print('\n## Leaders over the whole fight, by what they were doing\n')
+    print('| Build | Doing | Defenders | Leader-s per mission | Hits | Deaths | Hits per 100 s | Exposed share |')
+    print('| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |')
+    for b, a in sorted(by.items()):
+        tot = [0.0, 0, 0, 0.0]
+        for (what, when), v in sorted(a['doing'].items()):
+            print(f"| {b} | {what} | {when} | {v[0] / max(a['missions'], 1):.0f} | {v[1]} | {v[2]} | {100 * v[1] / v[0]:.2f} | {v[3] / v[0]:.2f} |")
+            if when == 'all':
+                tot = [x + y for x, y in zip(tot, v)]
+        print(f"| {b} | everything | all | {tot[0] / max(a['missions'], 1):.0f} | {tot[1]} | {tot[2]} | {100 * tot[1] / tot[0]:.2f} | {tot[3] / tot[0]:.2f} |")
 
 
 if __name__ == '__main__':

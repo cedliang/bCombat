@@ -97,6 +97,49 @@ All of it is in [`lib/stride.sqf`](../../addons/main/lib/stride.sqf): `can_strid
 - **Every exit.** The end is driven by the moment's own `CBA_fnc_waitUntilAndExecute`, so it runs whatever happened to the soldier. bCombat switched off, a change of group and death are checked by E2, E3 and E4. After a death the snapshot is dropped without `enableAI`. A deleted soldier leaves nothing to restore (untested). A player taking over the squad or the soldier in the moment changes nothing: the restore still runs within 1 s (untested). A change of machine in the moment: `stride_lost` drops the record and handler, the snapshot stays on the departing machine, and `on_unit_local` restores it if the soldier comes back. The new owner has AUTOCOMBAT on, because the switch is local to the machine (handoff probe). `test_hc_alarm_strides` H1 to H3 check a transfer inside the moment and 0.05 s and 0.3 s after it.
 - **A mission lock set inside the moment** is lifted with ours, as for every save and restore pair in bCombat.
 
+## What would count as success in the panel
+
+Written down on 23 December 2026 at 17:20, before the panel ran. Each frame cap is judged alone, ten mission pairs each, master `c95a855` against the build. "Same build" figures are master against itself on the old machine (`ab1-56e41edb9bf2`, ten pairs at 30 fps). A fresh reference at both caps is with the coordinator.
+
+**It helps** if the first row holds and at least one of the next two does.
+
+| Measure | Needed | Same build |
+| --- | --- | --- |
+| Leader stall seconds, stands of 10 s or more (`recount.py`) | Lower in 8 of 10 pairs and by 25 s per mission or more on average | mean −2 s, median +26 s, sd 58 s per pair |
+| Leader still on MOVE without a task, six or fewer defenders | Lower by 0.10 or more on average | −0.07 |
+| All seconds a leader stands free on MOVE, whatever the length | Lower in 8 of 10 pairs | 179 against 171 s per mission |
+
+The second and third rows are there because a stride ends a stand after 6 to 12 s, so many stands leave the "10 s or more" count by construction.
+
+**It changes the fight** only if the squad moves too. Leaders are 14% of attacker time (teamfight review, not recounted here). So the panel also reports sustained stops, standing time by role and state, and the followers in the 10 s after a stride against the 10 s after a long stand: how many move, how far they get, and whether those in a cover hold leave it. A build that passes the leader rows and leaves the squad rows where they were is a partial result and will be called one.
+
+**It costs too much** if any of these happens.
+
+| Measure | Failure | Reference |
+| --- | --- | --- |
+| Leader hit or killed in the 10 s after a stride | Three or more, and a share more than twice that after Arma's own set-off on master in the same run | On master 8 of 200 set-offs were followed by a hit and 4 by a death, 2 and 2 of 110 long stands |
+| Leader exposed in the 10 s after a stride | Share more than 0.05 above Arma's own set-off | 0.12 to 0.23 after a set-off, 0.06 to 0.13 after a long stand |
+| Leader hits and deaths over the whole fight | Higher in 8 of 10 pairs, or half as many again in total | 19 and 21 hits, 6 and 5 deaths per ten missions |
+| Attackers alive at 150 s | Lower by more than 0.05 on average, or in 8 of 10 pairs | −0.05 |
+| Defenders alive at 150 s | Higher by more than 0.06 on average, or in 8 of 10 pairs | +0.06 |
+| Leader 50 m or more ahead of his followers' centre | More than 11.3 s per mission, v1.25's figure | 0 to 1.6 s on master |
+
+The walk is compared with Arma's own set-off as well as with a long stand, because a man who walks is seen more than one who stands behind a wall. Late in the fight hits cannot decide anything on this field: in the four baseline builds a free leader took none in 1,859 s of walking and none in 2,954 s of standing.
+
+## Why the pause is 6 s
+
+The first build waited 10 s. That could not have shown a success. The pause starts at the first maintenance pass that finds the leader free, and passes are 3 s apart, so a 10 s pause acts 12 to 15 s after he stopped. Replaying the rule on master's own stands, and assuming every stride ends the stand it acts on:
+
+| Leader stall seconds in ten missions | Now | Pause 10 s | Pause 7 s | Pause 6 s | Pause 6 s, leash 50 m | Pause 6 s, leash 25 m |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Master, `ab1-f6a503c2a9af` head | 769 | 557 | 425 | 261 | 272 | 391 |
+| Master, `ab1-56e41edb9bf2` base | 574 | 440 | 349 | 163 | 159 | 242 |
+| Master, `ab1-56e41edb9bf2` head | 554 | 473 | 369 | 223 | 221 | 271 |
+
+The best case at 10 s is 8 to 21 s per mission. The standard error of master against itself over ten pairs is 18 s. At 6 s he acts 6 to 9 s after stopping. This is an estimate from old ticks (inferred): it assumes he always sets off, and it counts neither new stops nor stops a longer walk saves.
+
+**The caveat.** 6 s was chosen from a replay of the same panel it is judged on. The judgement rests on fresh runs and on the measures above, fixed before them. It also changes what he does, not only how often. Arma's own short trips under the alarm come with stops of about 8 to 10 s, so at 6 s most of those stops become strides and the leader advances with short pauses instead of bounding. The leash and the 5 s of quiet are then the only brakes. The pause is a setting, so a playtest can compare 6 and 10 without a new build.
+
 ## Results and handoff
 
 **Status: unfinished.** The host was shut down for a memory upgrade on 23 December before the guard tests passed and before the 24 against 24 panel ran. The handoff for the successor is in [`docs/research/probes/alarm_strides/HANDOFF.md`](../research/probes/alarm_strides/HANDOFF.md), with every planned run and its command.
