@@ -266,10 +266,21 @@ bcombat_cover_closer_weight = 2.0;
 bcombat_cover_forward_weight = 1.0;
 bcombat_cover_forward_cap = 10;
 bcombat_cover_back_weight = 1.5;
+// The route term (Experimental: Cover Ahead on the Route). A soldier under fire who still has somewhere to go
+// (bcombat_fnc_cover_route_duty) earns w points per metre a candidate brings him nearer that point, up to
+// bcombat_cover_route_cap metres, and pays w * bcombat_cover_back_weight per metre it takes him away. w is
+// bcombat_cover_route_weight scaled down by pressure to bcombat_cover_route_floor at full pressure
+// (bcombat_fnc_cover_route_ctx). The metres he closes on the threat along that way no longer cost the "closer" penalty.
+// Protection is untouched: an incoming move still needs hard cover at the spot, and the full-height and low bases,
+// travel and exposure still weigh as before.
+bcombat_cover_route_weight = 1.0;
+bcombat_cover_route_floor = 0.5;
+bcombat_cover_route_cap = 15;
 
 // Unified utility score shared across outdoor hard/soft cover, building slots, and terrain defilade: the sum of named
-// terms. _ctx is the search context [_formSlot, _drive, _headASL] ([] for none): the formation slot for the slot cost,
-// and the advance drive with the heading it pulls toward for the direction term. Pass a
+// terms. _ctx is the search context [_formSlot, _drive, _headASL, _duty] ([] for none): the formation slot for the
+// slot cost, the advance drive with the heading it pulls toward for the direction term, and [_dutyASL, w] for the
+// route term ([] for none). Pass a
 // hashmap as _terms to receive each term by name (for the decision log; bcombat_fnc_find_cover_pos fills the winner's).
 // A term too costly for every candidate belongs in find_cover_pos's finalist stage: the path term
 // (bcombat_fnc_cover_path_term) is one.
@@ -287,7 +298,7 @@ bcombat_fnc_cover_score = {
 		["_ctx", []],
 		["_terms", 0]
 	];
-	_ctx params [["_formSlot", []], ["_drive", 0], ["_headASL", []]];
+	_ctx params [["_formSlot", []], ["_drive", 0], ["_headASL", []], ["_duty", []]];
 
 	private _base = if (_class == "hard") then {
 		[bcombat_cover_hard_low, bcombat_cover_hard_full] select (_heightClass == "full")
@@ -302,8 +313,17 @@ bcombat_fnc_cover_score = {
 	} else {
 		0
 	};
+	// The route term: see bcombat_cover_route_weight. It replaces the heading's credit, which pays for the same ground.
+	private _route = 0;
+	if (_duty isNotEqualTo []) then {
+		_duty params ["_dutyASL", "_weight"];
+		private _gain = (_unitASL distance2D _dutyASL) - (_candASL distance2D _dutyASL);
+		// Closing on the threat along the way he must go anyway is his duty, not a risk he chooses.
+		_advanceDist = (_advanceDist - (_gain max 0)) max 0;
+		_route = _weight * ([bcombat_cover_back_weight * _gain, _gain min bcombat_cover_route_cap] select (_gain > 0));
+	};
 	private _direction = -bcombat_cover_closer_weight * (1 - _drive) * _advanceDist;
-	if (_drive > 0 && { _headASL isNotEqualTo [] }) then {
+	if (_duty isEqualTo [] && { _drive > 0 } && { _headASL isNotEqualTo [] }) then {
 		private _progress = (_unitASL distance2D _headASL) - (_candASL distance2D _headASL);
 		_direction = _direction + _drive * ([
 			bcombat_cover_back_weight * _progress,
@@ -315,20 +335,20 @@ bcombat_fnc_cover_score = {
 	private _vertical = _verticalWeight * _deltaZ;
 	private _slot = [_candASL, _formSlot] call bcombat_fnc_cover_slot_cost;
 	if !(_terms isEqualType 0) then {
-		private _values = [_base, _extraBonus, -_travelDist, -_extraExposure, _direction, -_vertical, -_slot];
+		private _values = [_base, _extraBonus, -_travelDist, -_extraExposure, _direction, -_vertical, -_slot, _route];
 		if (_terms isEqualType []) then {
 			_terms append _values;
 		} else {
 			[_values, _terms] call bcombat_fnc_cover_terms;
 		};
 	};
-	_base + _extraBonus - _travelDist - _extraExposure + _direction - _vertical - _slot
+	_base + _extraBonus - _travelDist - _extraExposure + _direction - _vertical - _slot + _route
 };
 
 // Keep the cheap terms compact through the geometry loops. Expand only the shortlist.
 bcombat_fnc_cover_terms = {
 	params ["_values", ["_terms", createHashMap]];
-	{ _terms set [_x, _values select _forEachIndex]; } forEach ["base", "bonus", "travel", "exposure", "direction", "vertical", "slot"];
+	{ _terms set [_x, _values select _forEachIndex]; } forEach ["base", "bonus", "travel", "exposure", "direction", "vertical", "slot", "route"];
 	_terms
 };
 

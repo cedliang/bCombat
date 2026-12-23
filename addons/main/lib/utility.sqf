@@ -322,13 +322,14 @@ bcombat_fnc_cover_situation = {
 		_search = ["locked", "ready"] select _canMove;
 	};
 	private _slot = if (_planned) then { [_unit] call bcombat_fnc_cover_slot_anchor } else { [] };
+	private _duty = if (_incoming) then { [_unit] call bcombat_fnc_cover_route_duty } else { [] };
 	createHashMapFromArray [
 		["unit", _unit], ["enemy", _shooter], ["time", time], ["trigger", _trigger], ["priority", _priority],
 		["incoming", _incoming], ["hit", _trigger == "hit"], ["proximity", _proximity], ["intent", _intent],
 		["base", _baseASL], ["order", _command], ["mode", _mode], ["destination", _destination], ["hasDestination", _hasDestination],
 		["ownLeg", _ownLeg], ["inMotion", _inMotion], ["moving", _moving], ["speed", _speed], ["explicit", _explicit], ["action", [_unit] call bcombat_fnc_task_get_name],
 		["stance", stance _unit], ["mission", _mission], ["duck", _canDuck], ["stances", [_unit] call bcombat_fnc_cover_peek_stances],
-		["slot", _slot], ["area", [_unit, ["evade", "hold"] select _contact] call bcombat_fnc_leash_area], ["canMove", _canMove], ["search", _search],
+		["slot", _slot], ["duty", _duty], ["area", [_unit, ["evade", "hold"] select _contact] call bcombat_fnc_leash_area], ["canMove", _canMove], ["search", _search],
 		["anchor", _anchor], ["source", [["unknown", "knowledge"] select _placed, "bearing"] select _bearing],
 		["age", [_evidence param [1, -1], -1] select _bearing], ["contact", _evidence param [0, objNull]],
 		["suppression", _suppression], ["alert", [_unit] call bcombat_fnc_alertness], ["bold", [_unit] call bcombat_fnc_initiative_disposition],
@@ -391,6 +392,17 @@ bcombat_fnc_cover_held = {
 	_options
 };
 
+// The route term's context for bcombat_fnc_cover_score, [_dutyASL, w], or [] without a duty. Pressure weakens the pull
+// toward the duty point, but not below bcombat_cover_route_floor of it: every candidate is protected, so the term
+// only orders shelter that is already there.
+bcombat_fnc_cover_route_ctx = {
+	params ["_s"];
+	private _duty = _s getOrDefault ["duty", []];
+	if (_duty isEqualTo []) exitWith { [] };
+	private _keep = 1 - (1 - bcombat_cover_route_floor) * (_s get "pressure");
+	[AGLToASL (_duty select 0), bcombat_cover_route_weight * _keep]
+};
+
 // Search scope depends on motion and knowledge. The explicit request keeps its original radii.
 bcombat_fnc_cover_pool = {
 	params ["_s"];
@@ -427,7 +439,7 @@ bcombat_fnc_cover_pool = {
 		if (_s get "inMotion") then { _reach = _reach min (14 + ((_reach - 14) max 0) * (_s get "drive")); };
 		if !(_anchor select 0) then { _reach = _reach min 5; };
 		_radius = [(_radius select 0) min _reach, [0, (_radius select 1) min _reach] select (_anchor select 0)];
-		_search = [_anchor, _reach, [_s get "slot", _s get "drive", _s get "heading"]];
+		_search = [_anchor, _reach, [_s get "slot", _s get "drive", _s get "heading", [_s] call bcombat_fnc_cover_route_ctx]];
 	};
 	[_s get "unit", _s get "enemy", _radius select 0, _radius select 1, _s get "area", _search, [_s get "base", _anchor]] call bcombat_fnc_cover_collect
 };
@@ -441,8 +453,14 @@ bcombat_fnc_cover_move_bound = {
 	private _fight = (_s get "intent") == "fight" && { (_s get "stances") isNotEqualTo [] };
 	private _low = bcombat_cover_hard_low + ([0, bcombat_cover_fight_engage_bonus] select _fight);
 	private _full = bcombat_cover_hard_full + ([0, (bcombat_cover_fight_engage_bonus - bcombat_cover_fight_full_discount) max 0] select _fight);
-	private _net = (_s get "drive") * bcombat_cover_forward_weight + bcombat_cover_path_shelter - 1;
-	(_low max _full) + bcombat_cover_approach_bonus + (_net max 0) * bcombat_cover_forward_cap
+	// The route term replaces the heading's credit, and its gain cannot exceed travel either.
+	private _route = if ((_s get "incoming")) then { [_s] call bcombat_fnc_cover_route_ctx } else { [] };
+	private _net = if (_route isEqualTo []) then {
+		(_s get "drive") * bcombat_cover_forward_weight + bcombat_cover_path_shelter - 1
+	} else {
+		(_route select 1) + bcombat_cover_path_shelter - 1
+	};
+	(_low max _full) + bcombat_cover_approach_bonus + (_net max 0) * ([bcombat_cover_forward_cap, bcombat_cover_route_cap] select (_route isNotEqualTo []))
 };
 
 // Smoke protects the present line only. Finish the bounded destination search

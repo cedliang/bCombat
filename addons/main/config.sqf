@@ -423,6 +423,15 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 ] call CBA_fnc_addSetting;
 
 [
+	"bcombat_allow_cover_ahead",
+	"CHECKBOX",
+	["Experimental: Cover Ahead on the Route", "When an AI-led squad on a Move waypoint comes under fire, a soldier who takes cover prefers protected cover farther along the squad's way: the leader toward the waypoint, a member toward his formation place. Protection still decides. Player-led squads and other waypoints are unchanged."],
+	_catCover,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
 	"bcombat_allow_lean",
 	"CHECKBOX",
 	["Experimental: Native Lean", "Kneeling riflemen in AI-led squads can lean around nearby cover to fire at a recently seen enemy. A round stopped by cover can prompt an immediate look. Requires Initiative in Lulls. Each lean shifts the soldier about 0.2 m, up to twice per hold. An order interrupts the look. An animation lock can delay recovery. Off by default."],

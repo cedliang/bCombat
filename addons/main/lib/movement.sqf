@@ -241,6 +241,49 @@ bcombat_fnc_cover_slot_anchor = {
 	_slot
 };
 
+// Where a soldier under fire is still bound to go, for the cover-ahead preference (bcombat_cover_route_weight), as
+// [point AGL, "leader" or "follower"], or [] for none. Only an AI-led squad on a Move waypoint that its leader is
+// actually walking: his own command is MOVE and Arma plans the leg to that waypoint (LEADER PLANNED within 3 m of
+// it), so a mission doMove, a doStop, a HOLD or GUARD point or a player's order gives no duty. The leader is bound
+// to the head of his squad on the way to the waypoint. A member following his formation is bound to his place in
+// it, and only while that place lies nearer the waypoint than he does: it keeps him with the squad, and a member
+// already ahead of his place gets no pull forward. Reads the soldier's own group only.
+bcombat_cover_route_lead = 20;
+bcombat_fnc_cover_route_duty = {
+	params [["_unit", objNull, [objNull]]];
+
+	if (!bcombat_allow_cover_ahead || { isNull _unit } || { [_unit] call bcombat_fnc_is_player_led }) exitWith { [] };
+	private _leader = leader _unit;
+	if (isNull _leader || { !alive _leader } || { !local _leader } || { isPlayer _leader }) exitWith { [] };
+	((group _unit) call bcombat_fnc_group_get_waypoint) params ["_wpPos", "", "_type", "_done"];
+	if (_done || { _type != "MOVE" }) exitWith { [] };
+	if (currentCommand _leader != "MOVE") exitWith { [] };
+	(expectedDestination _leader) params [["_plan", []], ["_mode", ""]];
+	if (_mode != "LEADER PLANNED" || { count _plan < 2 } || { _plan distance2D _wpPos > 3 }) exitWith { [] };
+	if (_unit == _leader) exitWith {
+		// The head of his squad, not the waypoint itself: a point bcombat_cover_route_lead metres from the middle of
+		// his men toward the waypoint, so cover ahead cannot carry him away from them.
+		private _men = (units _unit) select { _x != _unit && { alive _x } && { isNull objectParent _x } };
+		private _middle = getPosATL _unit;
+		if (_men isNotEqualTo []) then {
+			_middle = [0, 0, 0];
+			{ _middle = _middle vectorAdd (getPosATL _x); } forEach _men;
+			_middle = _middle vectorMultiply (1 / count _men);
+		};
+		private _way = _wpPos vectorDiff _middle;
+		_way set [2, 0];
+		private _reach = (vectorMagnitude _way) min bcombat_cover_route_lead;
+		private _head = if (_reach < 0.5) then { +_wpPos } else { _middle vectorAdd ((vectorNormalized _way) vectorMultiply _reach) };
+		_head set [2, 0];
+		[_head, "leader"]
+	};
+	if !([_unit] call bcombat_fnc_in_formation) exitWith { [] };
+	private _slot = formationPosition _unit;
+	if (count _slot < 2 || { (_slot select [0, 2]) isEqualTo [0, 0] }) exitWith { [] };
+	if (_slot distance2D _wpPos >= (_unit distance2D _wpPos) - 1) exitWith { [] };
+	[_slot, "follower"]
+};
+
 // Whether _grp has halted, as [halted, epoch]. Halted: its leader is local, alive and on foot, and an AI
 // leader has stood still (below 0.5 m/s) with nowhere to go for bcombat_halt_settle seconds. Nowhere to go is unitReady, any
 // STOP (a mission doStop halts the squad too) or the brief JOIN of a leader following itself; a leader walking to a
