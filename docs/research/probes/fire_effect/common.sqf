@@ -14,6 +14,24 @@ FE_isBCombat = isClass (configFile >> "CfgPatches" >> "bcombat");
 // Only the west subjects are bCombat soldiers. The east foes are the stimulus and must behave alike in both arms.
 if (FE_isBCombat) then { bcombat_allowed_sides = [west] };
 
+// bCombat arm: count the danger-queue causes that feed the level besides Suppressed, per lane and bin: an
+// explosion (cause 4) within 30 m, and a hit (cause 2).
+if (FE_isBCombat && { isNil "FE_origQueueAll" }) then {
+	FE_origQueueAll = bcombat_fnc_process_danger_queue;
+	bcombat_fnc_process_danger_queue = {
+		params ["_unit", "_queue"];
+		private _lane = _unit getVariable ["FE_lane", createHashMap];
+		if (!isNil "FE_t0" && { (_lane getOrDefault ["subject", objNull]) isEqualTo _unit }) then {
+			{
+				private _c = _x param [0, -1];
+				if (_c == 4 && { _unit distance (_x param [1, [0, 0, 0]]) <= 30 }) then { [_lane, 18] call FE_addBin };
+				if (_c == 2) then { [_lane, 19] call FE_addBin };
+			} forEach _queue;
+		};
+		_this call FE_origQueueAll
+	};
+};
+
 FE_row = {
 	params ["_kind", "_pairs"];
 	diag_log text format ["[FE] %1 %2", _kind, (_pairs apply { format ["%1=%2", _x select 0, _x select 1] }) joinString " "];
@@ -33,8 +51,8 @@ FE_newBins = {
 	params ["_n"];
 	private _bins = [];
 	// shots hits near nearSum samples levelSum supSum prone crouch stand expHead expChest sent hitsSubj burst
-	// ownCover elsewhere foreign
-	for "_i" from 1 to _n do { _bins pushBack [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] };
+	// ownCover elsewhere foreign explosionNear hitDanger
+	for "_i" from 1 to _n do { _bins pushBack [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] };
 	_bins
 };
 
@@ -310,12 +328,12 @@ FE_emit = {
 	private _id = _lane get "id";
 	{
 		_x params ["_shots", "_hits", "_near", "_nearSum", "_n", "_lv", "_sup", "_pr", "_cr", "_stn", "_eh", "_ec", "_sent", "_hitS", "_burst",
-			"_own", "_else", "_foreign"];
+			"_own", "_else", "_foreign", "_d4", "_d2"];
 		["bin", [["lane", _id], ["cell", _lane get "cell"], ["bin", _forEachIndex], ["shots", _shots], ["hits", _hits],
 			["near", _near], ["nearD", [-1, (_nearSum / (_near max 1)) toFixed 2] select (_near > 0)], ["sent", _sent], ["hitS", _hitS],
 			["n", _n], ["level", (_lv / (_n max 1)) toFixed 1], ["sup", (_sup / (_n max 1)) toFixed 3],
 			["prone", _pr], ["crouch", _cr], ["stand", _stn], ["expHead", _eh], ["expChest", _ec], ["burst", _burst],
-			["ownCover", _own], ["elsewhere", _else], ["foreign", _foreign]]] call FE_row;
+			["ownCover", _own], ["elsewhere", _else], ["foreign", _foreign], ["d4", _d4], ["d2", _d2]]] call FE_row;
 	} forEach (_lane get "bins");
 	{
 		_x params ["", "_t", "_mode", "_min", "_imp", "_supD", "_supT", "_off", "_sup0", "_lv0", "_sup1", "_lv1", "_pen"];

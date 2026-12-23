@@ -38,7 +38,7 @@ if (FE_isBCombat) then {
 		params ["_unit", "_queue"];
 		private _lane = _unit getVariable ["FE_lane", createHashMap];
 		if (_lane isNotEqualTo createHashMap && { !isNil "FE_t0" }) then {
-			["danger", [["lane", _lane get "id"], ["t", (time - FE_t0) toFixed 2], ["causes", _queue apply { _x select 0 }]]] call FE_row;
+			["danger", [["lane", _lane get "id"], ["t", (time - FE_t0) toFixed 2], ["causes", _queue apply { [_x select 0, round (_unit distance (_x param [1, [0, 0, 0]]))] }]]] call FE_row;
 		};
 		_this call FE_origQueue
 	};
