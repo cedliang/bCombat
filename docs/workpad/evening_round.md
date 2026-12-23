@@ -29,12 +29,58 @@ A seventh piece followed at 21:50, in the place the follower's bound left free:
 | Branch | The question | State |
 | --- | --- | --- |
 | `claude/unseen_suppress` | Does bCombat's own burst fire at an enemy out of view, and is a repair worth it? | **Closed negative**, research on master in `0dc6537`. [Record](#the-burst-at-an-enemy-out-of-view-first-check) |
-| `claude/locality_audit` | What does bCombat leave behind when a soldier changes machine? | Running. One fault fixed so far, a watch order that came back with the soldier. Found the hold-fire fault below on the way |
-| `claude/bench_shipped_defaults` | Benchmarks at the settings the mod ships with | Running. [First check](#benchmarks-at-shipped-settings-first-check-and-five-scenes-in-the-far-away-mode): five benchmarks run in the far-away mode |
+| `claude/locality_audit` | What does bCombat leave behind when a soldier changes machine? | **Handed back** at `71da0de`. [Recounted](#the-locality-audit-under-review): one fault fixed, a watch that came back with the soldier, and the three cases that started it are not bCombat's. Found the hold-fire fault below on the way. Waits for the maintainer |
+| `claude/bench_shipped_defaults` | Benchmarks at the settings the mod ships with | **Handed back** at `57e4403`. [Recounted](#benchmarks-at-shipped-settings-under-review): the burst changes nothing the panels can see, and one scene's contact lanes never measured bCombat's fight. Waits for the maintainer, with one question: should the five far-away scenes run at full detail |
 | `claude/sweep_and_routes` | How long is a maintenance sweep in a large fight, and route answers that come too late | **Handed back** at `9d67a09`. [Recounted](#the-sweep-the-route-answers-and-the-squad-without-a-leader): two fixes, and a squad without a leader takes no order. Waits for the maintainer |
 | `claude/true_arma_arms` | Run the "plain Arma" arms again as Arma's own | **Handed back** at `3d13997`, research on master in `3ea8915`. [Recounted](#the-combat-hand-back-against-armas-own-soldier): the hand-back walks at 91% of Arma's pace and is caught nearly like Arma |
 | `claude/fire_order_release` | A soldier bCombat told to fire keeps firing after a hold-fire order | Running. Reproduces in 18 of 18. The fix on the branch gives `doTarget` without the explicit fire order. Fights being measured |
-| `claude/handback_keeps_order` | The end of a cover hold must not wipe a mission's order | Brief written, goes to the test-reliability contributor at the next free slot |
+| `claude/handback_keeps_order` | The end of a cover hold must not wipe a mission's order | Running, by the test-reliability contributor. First check: the order is wiped in 20 of 20 at five kinds of ending, and four other issuers do the same |
+| `claude/close_contact` | Why does bCombat as shipped lose at 80 m, where half its dead die on a run to cover? | Running, by the first-contact contributor |
+| `claude/used_ground` | Why do squads turn back in a scene played on ground where an earlier fight took place? | Running, by the contributor of the Arma comparison |
+| `claude/cover_under_attack` | A fifth of the cover moves under Arma's attack order never arrive: why, and how often in a fight? | Running. First check: 173 of 207 failures came within 5 m and walked away again, and the plan had already jumped to the attack's own point 0.5 to 1.1 s after the order |
+| `claude/far_away_decisions` | Four merged decisions whose contact evidence ran in the far-away mode, run again at full detail | Running, by the benchmark-settings contributor. First check: the contact lanes of `bench_stride` hold no cover, so each decision also gets a contact scene with cover on the route |
+
+## What waits for the maintainer on the morning of 24 December
+
+Kept current through the night. Each line links to the review that backs it.
+
+**Merges the coordinator recommends.** All are reviewed with the code read and a headline recounted from raw logs. They merge into each other with conflicts only in the changelog and the probes' index, where both sides are kept. See [the rehearsal](#the-reviewed-branches-together).
+
+| Branch | What a player gets | Coordinator's check | At the merge |
+| --- | --- | --- | --- |
+| `claude/test_reliability` `a5bbf36` | A soldier called off a run to cover during an attack no longer walks on to it. Six test fixtures are repaired, so tests that failed by turns pass | [Review](#the-test-repairs-under-review-and-one-fault-they-uncovered). Both suites 95 of 95 on its tip | First, so the others' suites run on repaired tests |
+| `claude/fallback_scope` `73df3ae` | A switched-off bCombat, or a soldier left out by side, group or unit, behaves as Arma's own | [Review](#the-fallback-fix-under-review-switched-off-now-means-arma). Suite 94 of 94 on a trial merge | One question with it: should a soldier beyond the detail distance be Arma's too |
+| `claude/clock_margins` `9dad491` | A cover retry and a landing review survive one long server frame | [Review](#the-clock-fixes-under-review). Suite 95 of 97, both failures known ones | Regenerate the written shard plan |
+| `claude/sweep_and_routes` `9d67a09` | A soldier whose way to cover is blocked gets his route sooner in large fights | [Review](#the-sweep-the-route-answers-and-the-squad-without-a-leader). Route panel recounted | One design question with it: a squad whose leader has just died |
+| `claude/locality_audit` `71da0de` | A soldier back from another machine no longer faces an old point for good | [Review](#the-locality-audit-under-review). Test fails 10 of 10 without the fix | |
+| `claude/bench_shipped_defaults` `57e4403` | Nothing in the game. Benchmarks run the settings players get | [Review](#benchmarks-at-shipped-settings-under-review). One lane's table recounted | After the choice for the five far-away scenes. Ends every benchmark series so far |
+
+**Playtests**
+
+- **Fight From Cover**, an experimental setting on `claude/contact_posture`, default off: a soldier in a hold under moderate fire rises to shoot. [Review](#two-contact-postures-one-earns-a-playtest-one-stops). On first waves alone it wins back +0.30 of three kills at 200 m and +0.77 at 80 m, at no cost in lives. Its merge must be a squash. The second prototype on the branch, Look Before Lying Down, stops.
+- **`claude/combat_handback_playtest`**: bCombat gives its COMBAT order back once Arma's alarm has lapsed. [Figures against Arma's own soldier](#the-combat-hand-back-against-armas-own-soldier).
+- **`claude/route_planner_agent`**, held since the successor round.
+
+**Choices**
+
+- **Should the five far-away benchmark scenes run at full detail?** Recommended: yes. [Why](#benchmarks-at-shipped-settings-under-review).
+- **Should a soldier beyond the detail distance get Arma's own danger handling**, as a switched-off one now does on `claude/fallback_scope`? [The question](#the-fallback-fix-under-review-switched-off-now-means-arma).
+- **A squad whose leader has just died** takes no order until Arma names another. [Four options](#the-sweep-the-route-answers-and-the-squad-without-a-leader).
+- **Harness defaults**: one fresh mission a scene for `ab`, 60 frames a second for benchmarks, and the written shard plan for the suite. The last is safe once `claude/test_reliability` is in.
+- **Should suppression cost a soldier his aim at all?** [What it costs on a range](#what-aim-buys-on-a-range).
+- **The benchmark of `claude/first_contact_review`**, and whether to cut 1.30 from what is merged.
+
+**Engine facts to add to the known traps in `AGENTS.md`** when the branch that proves each one merges, with a link to its probe:
+
+- A `doWatch` at a point belongs to the machine that gave it and comes back with a soldier who returns there (`claude/locality_audit`, recounted).
+- The danger FSM of a soldier who becomes remote stands still on the machine he left and goes on in the frame after he returns (`claude/locality_audit`).
+- `setUnitPos` reaches a new owner only sometimes: lost in 17 of 44 handovers (`claude/locality_audit`).
+- A squad whose leader has just died takes no move or stop order until Arma names another, for up to 63 s (`claude/sweep_and_routes`).
+- A `calculatePath` answer takes frames, not seconds: two as a rule, up to twenty among houses (`claude/sweep_and_routes`).
+- Mission `time` gains at most 100 ms in one frame, while CBA's timers gain the whole frame (`claude/clock_margins`).
+- An explicit `doFire` outranks a hold-fire combat mode and is not ended by `doTarget objNull` or `doWatch objNull`. The group event `CombatModeChanged` did not fire in 12 changes on 2.22 (`claude/fire_order_release`, not handed back yet).
+
+**Still running at the time of writing**: see the table above.
 
 ## What the first checks found
 
@@ -484,6 +530,34 @@ Three arms at the same moment, each replaying the failing suite's first shard in
 
 **Merged on 24 December in `b1ae7f1`**, a normal merge, after the maintainer approved it. Four conflicts by adjacency (changelog, two research indexes, the test lists), both sides kept. The guards' files equal the trial merge `22ab0f9` that was tested, and the merged mod differs from it only by the cap on route shortening. On master `hemtt check`, the build and the self-test pass, and a targeted run of eight tests passed with no script errors (`test_framework_guards`, `test_ai_locks`, both fire-pause tests, `test_c3_hop_guards`, `test_skill_baseline`, `test_suppression_fsm`, `test_steady_travel`). On master the suite will go on failing `test_hc_locality` about one run in six until the repaired check is in, with or without the guards. After the merge: the server checklist at the end of the framework study, with the real frameworks loaded. No automated run replaces it.
 
+## The locality audit under review
+
+`claude/locality_audit` at `71da0de`, four commits from `d8aa46d`, handed back 24 December about 04:15. Not merged: its fix changes `addons/`, so it waits for the maintainer. The record is `docs/plans/locality_audit.md` on the branch.
+
+**What it holds**
+
+- **A table of everything bCombat puts on a soldier**, 21 rows: where each state lives, what happens to it when he leaves for another machine, what the new owner sees and what comes back with him. Most rows are probed between a dedicated server and one Headless Client, in both directions, and again with bCombat's `Local` handler taken out to show the engine alone.
+- **One fault, fixed.** bCombat ends its own watch in two places: after the look that closes a peek, and at the end of a cover walk by `moveTo`. Both cleanups run when the soldier leaves, find him remote and skip the command. A `doWatch` belongs to the machine that gave it, so the point came back with him and he faced it for good. `bcombat_fnc_watch_release` (`lib/unit.sqf`, eleven lines) now ends both. For a remote soldier it leaves a note on the machine he left, and the `Local` handler settles the note when he returns. A watch without one of bCombat's two marks is left alone, so a mission's own watch still comes back.
+- **The three cases that started the audit are not bCombat faults.** The danger fallback's speed cap is released by the danger FSM in the frame after the soldier returns. A burst cut by a transfer leaves nothing locked. A strong `setUnitPos` is lost by the engine, with or without bCombat.
+- **A fault that needs no transfer**: the fire task's `doFire` overrides hold fire. It is described on the branch and fixed on `claude/fire_order_release`.
+
+**Recounted by the coordinator**
+
+- **The diff under `addons/`** read in full: the new function, one line in the `Local` handler placed before the exit for a switched-off mod, so the note is settled even then, and the two cleanups that now call it. Hygiene scan of all commits and `git diff --check` clean.
+- **The new test cases**, from his raw outputs: on the base `test_hc_framework_guards` fails 10 of 10, each time at W1 and W2 with the soldier 30 degrees off the old point, which is where an idle soldier stops turning. On the branch 10 of 10 pass, with 120, 120 and 30 degrees for the peek, the cover walk and the mission's own watch.
+- **The bare watch**, with the coordinator's own reader over the three logs of the states probe (`tmp/la_review/recount.py`): 22 of 22 soldiers who left the server faced within 45 degrees of the watched point after their return, and all 22 were more than 45 degrees off it while away. 11 of them ran without bCombat's handler. With the 5 of the orders probe that is his 27 of 27.
+- **`test_hc_locality` alone, base and branch in turn**: base 14 passed, 2 failed and 4 skipped for a late client. Branch 16 of 20, at the checks he names. The late return is the known one.
+- **A trial merge with master** (`9a69527` in `tmp/ov/merge_la`): one conflict, the probes' index, both sides kept. `hemtt check`, `hemtt build --no-bin` and the self-test pass.
+- **Not recounted**: the other rows of the table, the 25 of 25 for the fallback's pause and the hold-fire counts.
+
+**What stays open**
+
+- **A soldier who returns with a target assigned** loses the note and keeps the watch. The guard is the one master had. Whether the old point shows again once the target is gone is not measured. It is small.
+- **A new owner without bCombat does not give a lowered skill back**, and a player who takes over a suppressed soldier is the same case. Read, not probed.
+- **Only server and Headless Client were measured.** A player's own machine runs the same code.
+
+**Recommendation**: merge. The fix is small, sits where the watch lives, and has a test that fails without it. Its contributor's suite passed 92 of 95 with no script errors and `test_hc_locality` passing, and the three that failed are tests that fail by turns on master. The branch is part of [the six-branch rehearsal](#the-reviewed-branches-together).
+
 ## The test repairs under review, and one fault they uncovered
 
 `claude/test_reliability` at `a5bbf36`, handed back 24 December about 02:30. It contains master `8900e69`. Not merged: it changes the mod and the tests, so it waits for the maintainer.
@@ -537,7 +611,7 @@ Three arms at the same moment, each replaying the failing suite's first shard in
   Every count equals the contributor's. His denominators for the branch's first planners differ from the coordinator's (65 and 100 against 105 and 108) by how a first question is defined. The criterion was committed in `c28b4df` before the panel ran.
 - **The sweep's length**, from the raw rows (`tmp/sr_review/sweep.py`): median 0.33 to 0.43 s at 30 fps and 0.16 to 0.18 s at 60, longest 1.49 s and 1.11 s, with more than 40 soldiers 0.44 to 0.56 s and 0.20 to 0.25 s. The contributor's table groups the same sweeps by scene and agrees.
 - **Not recounted**: the split of a soldier's waiting into "not asked yet" and "asked and kept", the lanes, the dead-leader probes and the turn before a hop.
-- **The suite**: the contributor's on its mod code, 94 of 95 with no script error and `test_hc_locality` passed, the failure `test_attack_cover`. The coordinator ran it as part of [the combined trial merge](#the-four-reviewed-branches-together).
+- **The suite**: the contributor's on its mod code, 94 of 95 with no script error and `test_hc_locality` passed, the failure `test_attack_cover`. The coordinator ran it as part of [the combined trial merge](#the-reviewed-branches-together).
 
 **What the studies say.**
 
@@ -552,9 +626,15 @@ Three arms at the same moment, each replaying the failing suite's first shard in
 - **Merge?** The coordinator recommends it. The handler fix alone is a plain correctness repair. The planner's longer life has one cost a mission maker could see: the hidden civilian that Arma's route planning puts on the spot can now stand for up to 20 frames where he stood for 5, so a "civilian present" trigger over a firefight can see him for longer. `claude/route_planner_agent`, which waits for a playtest, replaces that civilian, conflicts with this branch in `route.sqf`, and gains as much from the longer life. The plan says how to merge the two.
 - **The squad without a leader is a design question.** The options: leave the wait as it is; while the leader is dead use only direct hops and hold the man by a lock of bCombat's own; let a man whose hold is over move by `moveTo`; or name a leader at once. The last one changes a group and was not tested. The contributor recommends the second if the fault is worth a change. The coordinator would first ask what a man without a leader should do at all, since the answer decides between the second and the third.
 
-## The four reviewed branches together
+## The reviewed branches together
 
-A scratch merge of master `956b3c3` with `claude/fallback_scope`, `claude/clock_margins`, `claude/test_reliability` and `claude/sweep_and_routes`, in that order (`bab1b55` in `tmp/ov/merge_all`). The only conflicts are the changelog and the probes' index, both sides kept each time. The written shard plan is regenerated for the three tests it did not know. `hemtt check`, `hemtt build --no-bin` and the self-test pass. The full suite under both plans is running.
+A scratch merge of master `956b3c3` with `claude/fallback_scope`, `claude/clock_margins`, `claude/test_reliability` and `claude/sweep_and_routes`, in that order (`bab1b55` in `tmp/ov/merge_all`). The only conflicts are the changelog and the probes' index, both sides kept each time. The written shard plan is regenerated for the three tests it did not know. `hemtt check`, `hemtt build --no-bin` and the self-test pass.
+
+**The full suite passes under both plans**, 24 December about 04:25: 98 of 98 on the default plan and 98 of 98 on the written one, no script errors, `test_hc_locality` passed in both. Not one of the tests that fail by turns on master failed, which is what the repairs on `claude/test_reliability` were for. Two runs prove little about tests that failed once in four to twenty missions. They do show that the four branches do not disturb each other.
+
+**Order at the merge.** `claude/test_reliability` first, then `claude/fallback_scope`, `claude/clock_margins` and `claude/sweep_and_routes`. After the last, `python3 tools/run_tests.py shard-plan --write` for the three new tests.
+
+**Six branches.** A second scratch merge adds `claude/locality_audit` and `claude/bench_shipped_defaults` (`51e53da` in `tmp/ov/merge_six`), with the same two conflicts and no other. `hemtt check`, `hemtt build --no-bin`, the self-test, the shard plan's check and the tests of the analyser and the teamfight tool pass. Its full suite under both plans is queued.
 
 ## The benchmark mission forces riflemen's bursts to 0.2 s
 
@@ -584,6 +664,47 @@ Found by the first-contact contributor and confirmed by the coordinator in the c
 - **The coordinator's burst panel reproduces** to the last digit, and it does count rounds: 1.5 s against 0.2 s gives −26 ±124 rounds of 1,344 at 30 fps and −21 ±77 of 1,368 at 60, where two copies of one build gave +76 ±91 and +181 ±130. The earlier panels stand.
 - **Five benchmarks run bCombat's far-away mode.** `bench_cover_launch`, `bench_cover_route`, `bench_formation`, `bench_stride` and `bench_waypoint` never set the detail distance. With nobody connected, the shipped 1,250 m puts every soldier beyond it, and cover search, hearing and more are gated on it. Every soldier in all five measured as outside detail range. The coordinator confirms by reading that these five files never name the setting and that the other benchmarks do. **Not known yet**: which of the things each of the five measures is gated, and whether a merged decision rested on one. Long strides used `bench_stride`. The contributor is asked for that table and for a same-moment run of each scene at the default and at −1. The five scenes stay as they are until the maintainer chooses.
 - **The plan**: `ab` runs the shipped settings by default and can still run the suite's, the choice goes into the manifest and the mission digest, the analysers refuse to mix the two, each scenario logs the settings it changes, and a run fails if a setting is off its default before the first scenario. "Shipped defaults" will not describe a whole benchmark: most scenes switch features off on purpose, and the record will show that per scenario.
+
+### Benchmarks at shipped settings under review
+
+`claude/bench_shipped_defaults` at `57e4403`, handed back 24 December about 04:15. It contains master `2f0ea2c`. Not merged: it is tooling, and merging it ends every benchmark series made so far. The record is `docs/plans/bench_shipped_defaults.md` on the branch.
+
+**What it changes.** Nothing under `addons/`, no test and no scene.
+
+- **`ab` runs what players get.** It empties `cba_settings.sqf` in its frozen copy of the mission, so every setting starts at its shipped default. The suite keeps the checked-in file, which `test_settings_init` needs.
+- **`--force-setting bcombat_NAME=VALUE`** forces a setting for one run on both builds. It goes into the manifest and, through the settings file, into the mission digest.
+- **Every server logs its settings**: the defaults once, what differs before the first scenario, and what each scenario runs off its default whenever that changes. The report and the manifest carry it.
+- **Three new run problems**: a setting off its default that the run did not force, a forced one that did not arrive, a scenario without a record.
+- **The analysers refuse to mix** runs with different forced settings. A manifest from before the change counts as 0.2 s, which is what it ran.
+
+**What it measured**
+
+- **The rifleman's burst, 1.5 s against 0.2 s, changes nothing that these panels can see.** 24 against 24 at both caps, twenty missions an arm: 4 of 114 measures passed three standard errors at cap 60 and none at cap 30, where two copies of one build give one or two. Small fights the same, and the one pattern that pointed one way (the west's accuracy in `vanilla_200m`) did not repeat in 32 missions an arm. The expected rise in rounds did not come either, for the reason the unseen-burst study found: nine in ten rifle bursts are asked for at an enemy out of sight and fire nothing.
+- **Three of the five far-away scenes measure the same thing in both modes.** Cover launch, cover route and formation have no enemy, and nothing in them asks for what the detail distance gates. The waypoint scene's choice of scouts is identical.
+- **`bench_stride` in contact does not measure bCombat's fight.** At the default the danger queue never ran in its two contact lanes: 604 rounds passed without a reaction, and the engine's fight plus the fallback's stop to fire is what the scene read. At full detail the yellow lane covers half the ground.
+- **What rested on it**: long strides took nothing from the scene. The contact rows of formation renewal, the control of voluntary positioning, the contact half of the combined movement check and one sentence of steady travel describe far-away soldiers. `claude/far_away_decisions` runs those four again at full detail.
+
+**Recounted by the coordinator**
+
+- **The diff under `tools/`** read in full. The settings record is written from the sampler that already runs twice a second and does nothing outside a benchmark scenario. Hygiene scan of all commits and `git diff --check` clean.
+- **The yellow contact lane**, from the raw rows of `ab1-daa02bbfe10f` (default) and `ab1-3ab3b33e89e4` (full detail), eight missions each, paired by mission copy with the coordinator's own arithmetic. Every figure of his table comes out:
+
+  | Yellow contact lane | Far away | Full detail | Difference in SE |
+  | --- | ---: | ---: | ---: |
+  | Mean gain north, m | 41.8 | 22.8 | −5.7, lower in 8 of 8 |
+  | Slowest man's gain, m | 28.4 | 11.8 | −5.0, 8 of 8 |
+  | Mean longest stride, m | 16.2 | 10.3 | −4.7, 7 of 8 |
+  | Gain after the opponents are gone, m | 25.5 | 17.1 | −3.0, 7 of 8 |
+  | Shots | 155 | 147 | −1.3 |
+
+  The two quiet lanes show nothing beyond chance, as he says. So does the red contact lane, which gains 10 m in either mode: that squad barely moves whoever runs its fight.
+- **Both manifests** carry the forced setting as recorded, none and `bcombat_degradation_distance=-1`.
+- **It merges into the other reviewed branches without a conflict**, and the analyser's and the teamfight tool's tests pass on that merge.
+- **Not recounted**: the burst panels and the count of what ran in each mode.
+
+**Recommendation**: merge, after the maintainer has chosen for the five scenes, so that the mission digest changes once. The coordinator agrees with the contributor that all five should run at full detail: three do not change, and a benchmark of a travelling squad in contact should show the soldier a player meets nearby. Far-away behaviour is what most soldiers of a large mission run, and it deserves a scene of its own, written for it.
+
+**What a merge costs.** Every control so far is void for new panels, the two of 24 December included. The new ones are the shipped arms of his panels, `ab1-4cc8e21933ed` at cap 60 and `ab1-7408d2f73d58` at cap 30, for as long as neither the mission nor the mod changes. A branch keeps running 0.2 s until it takes master in.
 
 ## `claude/harness_speed`
 
