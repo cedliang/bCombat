@@ -37,6 +37,7 @@ ARMS = {  # name: (forced settings, switched off in the mission)
     "renewal": ({}, ("renewal",)),
     "cover": ({"bcombat_allow_cover": "false"}, ()),
     "fireback": ({"bcombat_allow_fire_back": "false", "bcombat_allow_fire_back_group": "false"}, ()),
+    "pause": ({}, ("pause",)),
     "prone": ({"bcombat_stance_prone_min_distance": "250"}, ()),  # nobody closer than that is ordered down; the enemies stand at 170 and 200 m
 }
 SCENES = {  # key: (benchmark, scenario, seconds, trials)
