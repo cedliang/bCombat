@@ -231,6 +231,27 @@ The [firing-range study](../research/skill_hit_curve.md) found that a rifleman's
 
 The fight steadies him: fewer of his rounds follow a change, and more of them hit. So its gain comes from better rounds as well as more of them. The look adds a change on open ground, from standing to one knee and then to prone, without a loss in hits a round.
 
+### Read again by wave and by field
+
+*Added on 24 December from `claude/close_contact`, after the hand-back. The tables above stay as they were measured.*
+
+**The panels fought three waves a mission on ground 60 m apart, and a squad does better where a fight has already been.** At 80 m shipped bCombat kills 1.62 of the three in its first wave and 2.42 in its third, while Arma's handling stays level. So I read every panel again by wave. Kills, difference from shipped, first wave and then the later two:
+
+| Scene | Fight: first | Later | Look: first | Later | Arma's: first | Later |
+| --- | --- | --- | --- | --- | --- | --- |
+| 200 m, low walls, YELLOW | +0.30 ±0.13 | +0.43 ±0.09 | −0.09 ±0.15 | +0.23 ±0.11 | +0.72 ±0.11 | +0.80 ±0.11 |
+| The same in RED | +0.51 ±0.22 | +0.20 ±0.13 | | | +0.98 ±0.21 | +0.88 ±0.11 |
+| 80 m, low walls | +0.77 ±0.23 | +0.12 ±0.13 | −0.97 ±0.27 | +0.11 ±0.19 | +1.28 ±0.19 | +0.56 ±0.16 |
+| 200 m, open ground | +0.34 ±0.16 | −0.23 ±0.13 | +0.27 ±0.19 | +0.18 ±0.09 | +0.64 ±0.11 | +0.15 ±0.09 |
+
+Deaths a soldier at 80 m in the first wave: Fight −0.20 ±0.05, Look +0.23 ±0.05, Arma's −0.40 ±0.06. Where the enemy cannot be killed the waves do not differ.
+
+**The first waves at 80 m mislead as well.** They put each arm on the same three or six of the nine fields in every mission, and at 80 m [the fields are not equal](../research/close_contact.md#at-80-m-the-fields-are-not-equal-and-what-that-did-to-first-waves): a squad on fields 1, 4 and 7 kills 0.5 fewer than one on the others. Look stood only on those, and Arma's only on the best three. On the fields it shares with shipped, the first-wave effect of Fight at 80 m is +0.34 ±0.32 kills and −0.13 ±0.08 deaths, and that of Look −0.59 ±0.30 and +0.16 ±0.07. At 200 m the fields are alike.
+
+**So both prototypes were run again on clean missions:** one wave each, every arm on every field equally often [`.hemttout/test/close_contact/`].
+
+@@CLEAN@@
+
 ## What to try in a playtest
 
 *Nobody has played either prototype.* Both settings are on the addon options page under **Cover & Stance**. The server decides them, and a change takes effect at once, also in a running mission. Stay within bCombat's detail distance of the squad you watch: soldiers farther from every player do not weigh a rise.

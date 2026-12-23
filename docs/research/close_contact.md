@@ -132,11 +132,19 @@ So the still second is mostly the body: starting to walk, turning and getting up
 - **A finding by the plan's rule: everything off does not equal Arma's handling here.** It kills 0.27 ±0.09 more and loses 0.07 ±0.03 fewer. The difference lies inside the margins set beforehand but beyond two standard errors. What the cut leaves in place is bCombat's own danger FSM in Arma's stead, hearing, and the skill bookkeeping. *Which of them helps was not examined.*
 - **Fight From Cover** gains less than its mark of 0.36 kills, and saves lives. See [its record](../plans/contact_posture.md#read-again-by-wave-and-by-field).
 
-### Fields are not equal, and what that did to first waves
+### At 80 m the fields are not equal, and what that did to first waves
 
-The nine fields of a mission stand in three columns. In 2,880 squads of these missions, with each arm's mean taken out, the middle column (fields 1, 4 and 7) kills 0.32 ±0.04 fewer and loses 0.08 ±0.01 more a soldier. The third kills 0.24 ±0.04 more. *Why is not known.* Here every arm visits every field equally often, so it cancels.
+The nine fields of a mission stand in three columns, 2.9 km apart. In the 2,880 squads at 80 m, with each arm's mean taken out:
 
-In the three-wave panels of the contact-posture work it cancels only over all waves. **Their first waves put each arm on the same three or six fields in every mission:** Look Before Lying Down always on the middle column, Arma's handling always on the third, shipped never on the third. So first-wave figures from those panels mix the arm with its field, mine in the first section above and the recount alike.
+| Fields | Kills | Deaths a soldier | Hits on the enemy a round, all arms |
+| --- | --- | --- | --- |
+| 0, 3 and 6 | +0.08 ±0.04 | −0.02 ±0.01 | 0.24 |
+| **1, 4 and 7** | **−0.32 ±0.04** | **+0.08 ±0.01** | **0.18** |
+| 2, 5 and 8 | +0.24 ±0.04 | −0.06 ±0.01 | 0.28 |
+
+The three fields of a column agree, and in the middle column Arma's men too need more rounds for a kill. So it goes with the place on the map and not with a decision. *Why is not known.* At 200 m there is no such difference (none beyond 0.05 kills). Here every arm visits every field equally often, so it cancels.
+
+In the three-wave panels of the contact-posture work it cancels only over all waves. **Their first waves put each arm on the same three or six fields in every mission:** Look Before Lying Down always on the middle column, Arma's handling always on the third, shipped never on the third. So their first-wave figures at 80 m mix the arm with its field, mine in the section above and the coordinator's recount alike. The trap of used ground is real as well: on the middle column alone, shipped kills 1.25 in the first wave and 2.50 in the third.
 
 ## The plan as it was written before the runs
 
