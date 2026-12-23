@@ -87,6 +87,7 @@ private _tests = [
 	["test_lean", "tests\test_lean.sqf"],
 	["test_contact_look", "tests\test_contact_look.sqf"],
 	["test_hold_fight", "tests\test_hold_fight.sqf"],
+	["test_answer_fire", "tests\test_answer_fire.sqf"],
 	["test_halt_cover_leader", "tests\test_halt_cover_leader.sqf"],
 	["test_halt_cover_guards", "tests\test_halt_cover_guards.sqf"],
 	["test_halt_cover_rules", "tests\test_halt_cover_rules.sqf"],

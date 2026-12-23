@@ -114,6 +114,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_opening": 9.0,
     "test_contact_look": 40.0,
     "test_hold_fight": 60.0,
+    "test_answer_fire": 45.0,
     "test_edge_response": 14.0,
     "test_lean": 12.0,
     "test_halt_cover_leader": 15.0,
