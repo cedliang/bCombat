@@ -120,6 +120,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_halt_player_squad": 52.5,
     "test_initiative_guards": 46.5,
     "test_covering_fire": 40.0,
+    "test_covering_fire_point": 150.0,
     "test_ownership": 44.5,
     "test_ownership_fight": 34.0,
     "test_ownership_fight_leader": 24.0,

@@ -155,6 +155,7 @@ bcombat_fnc_on_unit_local = {
 		_unit setVariable ["bcombat_task_end_time", nil];
 		_unit setVariable ["bcombat_initiative", nil];
 		_unit setVariable ["bcombat_covering_next", nil];
+		_unit setVariable ["bcombat_covering_point", nil];
 		_unit setVariable ["bcombat_alert", nil];
 		_unit setVariable ["bcombat_alert_gunfire_window", nil];
 		_unit setVariable ["bcombat_grenade_evade", nil];

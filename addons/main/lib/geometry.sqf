@@ -665,6 +665,8 @@ bcombat_fnc_lof_retire_suppress = {
 	if ((_unit getVariable ["bcombat_lof_suppress_until", 0]) > time && { local _unit } && { alive _unit }) then {
 		_unit suppressFor 0;
 	};
+	// A burst at a remembered place holds the soldier in an engine command of its own (lib/covering.sqf).
+	[_unit] call bcombat_fnc_covering_point_end;
 	_unit setVariable ["bcombat_lof_suppress_until", nil];
 	if (!_keepBurst) then { _unit setVariable ["bcombat_suppress_burst", nil]; };
 };

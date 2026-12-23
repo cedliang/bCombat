@@ -11,6 +11,12 @@
 //   flank     the run goes 40 m east along the line, away from every settled soldier's line to the enemy
 //   forward   the run goes about 35 m forward and left, across the front of the eastern settled soldiers
 //   close     as flank with the enemy at 90 m, where a suppressive burst fires about twice as fast as at 170 m
+//   screened  as flank, but from 6 s before each run until its end reeds stand 20 m in front of each east rifleman, on
+//             the lines between him and the settled soldiers. They hide the two sides from each other and stop no
+//             round. The runner, off to the side, stays in plain view of the enemy. So the men who could cover him
+//             know where the enemy is and cannot see him.
+//   screened_close  the same with the enemy at 90 m
+// Suppressive bursts have their shipped length (rifle 1.5 s, machine gun 4 s) on both builds.
 // One row per crossing (trial = 2 x squad + crossing, so a scenario's eight rows come from four squads), measured
 // from the order to arrival or 14 s. A pre window of the same length before the order gives the settled fire with
 // nobody running. Metrics:
@@ -24,6 +30,7 @@
 //   sFiring            settled soldiers with at least two rounds in the window
 //   sBurst             settled soldiers holding a bCombat suppressive burst at some moment of the window
 //   sCover             settled soldiers whose fire task was covering a run at some moment (0 without covering fire)
+//   sPoint             settled soldiers who fired at a remembered place at some moment (0 without that burst)
 //   cShots, cNear      sShots and sNear counting only rounds fired during a covering burst (0 without covering fire)
 //   eSup, eLevel       mean Arma suppression (getSuppression) and bCombat suppression level of the east riflemen
 //   sLevel             mean bCombat suppression level of the settled soldiers
@@ -33,6 +40,8 @@
 //                      runner; ffLineMin the closest such line within 3 m ("na" if none). Measured from the round's
 //                      velocity at the muzzle, so walls in between are ignored: an upper bound on endangered men.
 //   ffCover            ffLine counting only rounds fired during a covering burst; each such round is also logged
+//   hidden, plain      share of the settled soldiers' lines to the east riflemen that are closed to the eye, and of the
+//                      east riflemen's lines to the runner that are open, over the window
 //   drift              mean distance in metres the settled soldiers stood from their start at the window's end
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
 
@@ -47,7 +56,9 @@ BCB_cfCovering = {
 private _scenarios = [
 	["flank", 80, 8, [40, 0]],
 	["forward", 80, 8, [-16, 33]],
-	["close", 80, 8, [40, 0], 90]
+	["close", 80, 8, [40, 0], 90],
+	["screened", 80, 8, [40, 0], 170, true],
+	["screened_close", 80, 8, [40, 0], 90, true]
 ];
 
 private _savedSmoke = bcombat_allow_smoke_grenades;
@@ -59,9 +70,12 @@ bcombat_degradation_distance = -1;
 bcombat_danger_max_distance = -1;
 // The squad holds its line: no waypointless pursuit or gunfire investigation walks it off.
 bcombat_allow_waypointless_pursuit = false;
+// The shipped burst lengths, [rifle, machine gun]. The test mission's settings file forces riflemen to 0.2 s.
+private _savedBurst = bcombat_suppressive_fire_duration;
+bcombat_suppressive_fire_duration = [1.5, 4];
 
 {
-	_x params ["_name", "_window", "_trials", "_run", ["_range", 170]];
+	_x params ["_name", "_window", "_trials", "_run", ["_range", 170], ["_screened", false]];
 	if !([_name] call BCB_runScenario) then { continue };
 	call BCB_beginIsolationCheck;
 	BCB_cfShots = [];
@@ -204,7 +218,7 @@ bcombat_allow_waypointless_pursuit = false;
 		} forEach (_settled + _movers + _enemies);
 		_all append _objs;
 		_cases pushBack createHashMapFromArray [["g", _g], ["settled", _settled], ["movers", _movers], ["enemies", _enemies],
-			["goals", _goals], ["starts", _settled apply { getPosATL _x }], ["trial", _t]];
+			["goals", _goals], ["starts", _settled apply { getPosATL _x }], ["trial", _t], ["base", _base]];
 	};
 
 	private _ready = true;
@@ -224,6 +238,20 @@ bcombat_allow_waypointless_pursuit = false;
 	{
 		private _k = _forEachIndex;
 		private _at = _t0 + _x;
+		if (_screened) then {
+			waitUntil { sleep 0.5; { ((_x get "settled") + (_x get "movers")) call BCB_sampleTrialTargets } forEach _cases; time >= _at - 6 };
+			{
+				private _case = _x;
+				private _reeds = [];
+				{
+					// The settled soldiers' lines to him are 2.1 m apart here, the runner's 2 m further out and more.
+					private _at = (_case get "base") vectorAdd [0.88 * ((getPosATL _x select 0) - (_case get "base" select 0)), 0.88 * _range, 0];
+					{ _reeds pushBack createSimpleObject ["a3\plants_f\Bush\b_arundoD2s_F.p3d", AGLToASL (_at vectorAdd [_x, 0, 0])]; } forEach [-0.8, 0.2];
+				} forEach (_case get "enemies");
+				_case set ["reeds", _reeds];
+				_all append _reeds;
+			} forEach _cases;
+		};
 		waitUntil { sleep 0.5; { ((_x get "settled") + (_x get "movers")) call BCB_sampleTrialTargets } forEach _cases; time >= _at };
 		private _batch = [];
 		isNil {
@@ -240,7 +268,8 @@ bcombat_allow_waypointless_pursuit = false;
 				{ _x reveal [_m, 4]; _x doTarget _m } forEach _enemies;
 				private _rec = createHashMapFromArray [
 					["case", _case], ["m", _m], ["goal", _goal], ["k", _k], ["t0", time], ["last", time], ["end", -1], ["exposed", 0],
-					["samples", 0], ["eSup", 0], ["eLevel", 0], ["sLevel", 0], ["burst", []], ["cover", []]
+					["samples", 0], ["eSup", 0], ["eLevel", 0], ["sLevel", 0], ["burst", []], ["cover", []], ["point", []],
+					["looks", 0], ["hidden", 0], ["plain", 0]
 				];
 				_batch pushBack _rec;
 				[{
@@ -266,16 +295,28 @@ bcombat_allow_waypointless_pursuit = false;
 					_rec set ["eSup", (_rec get "eSup") + ((_enemies apply { getSuppression _x }) call { private _s = 0; { _s = _s + _x } forEach _this; _s / ((count _this) max 1) })];
 					_rec set ["eLevel", (_rec get "eLevel") + ((_enemies apply { _x getVariable ["bcombat_suppression_level", 0] }) call { private _s = 0; { _s = _s + _x } forEach _this; _s / ((count _this) max 1) })];
 					private _settled = _case get "settled";
+					if ((_rec get "samples") mod 5 == 1 && { _enemies isNotEqualTo [] }) then {
+						_rec set ["looks", (_rec get "looks") + 1];
+						private _closed = 0;
+						{
+							private _e = _x;
+							_closed = _closed + ({ ([_x, "VIEW", _e] checkVisibility [eyePos _x, aimPos _e]) < 0.1 } count _settled);
+						} forEach _enemies;
+						_rec set ["hidden", (_rec get "hidden") + _closed / (count _enemies * count _settled)];
+						_rec set ["plain", (_rec get "plain") + ({ ([_x, "VIEW", _m] checkVisibility [eyePos _x, aimPos _m]) > 0.3 } count _enemies) / count _enemies];
+					};
 					_rec set ["sLevel", (_rec get "sLevel") + ((_settled apply { _x getVariable ["bcombat_suppression_level", 0] }) call { private _s = 0; { _s = _s + _x } forEach _this; _s / ((count _this) max 1) })];
 					{ if (!isNil { _x getVariable "bcombat_suppress_burst" }) then { (_rec get "burst") pushBackUnique netId _x } } forEach _settled;
 					// Read on both builds; only a build with covering fire records a run in the fire task.
 					{ if ("covering" in (_x getVariable ["bcombat_fire_state", createHashMap])) then { (_rec get "cover") pushBackUnique netId _x } } forEach _settled;
+					{ if (!isNil { _x getVariable "bcombat_covering_point" }) then { (_rec get "point") pushBackUnique netId _x } } forEach _settled;
 				}, 0.1, _rec] call CBA_fnc_addPerFrameHandler;
 			} forEach _cases;
 		};
 		_crossings append _batch;
 		waitUntil { sleep 0.25; (_batch findIf { (_x get "end") < 0 }) < 0 };
 		{ (_x get "m") forceSpeed 0 } forEach _batch;
+		{ { deleteVehicle _x } forEach (_x getOrDefault ["reeds", []]) } forEach _cases;
 	} forEach [20, 45];
 	sleep 1;
 
@@ -328,13 +369,14 @@ bcombat_allow_waypointless_pursuit = false;
 			["parts", { (_x select 1) == _mover && { (_ids getOrDefault [_x select 2, ""]) == "e" } && { [_x select 0, _from, _to] call _in } } count BCB_cfParts],
 			["sShots", count _sShots], ["sPre", count (["s", _preFrom, _from] call _shotsBy)],
 			["sNear", count ([["e"], ["s"], _from, _to] call _passes)], ["sNearPre", count ([["e"], ["s"], _preFrom, _from] call _passes)],
-			["sFiring", { _x >= 2 } count (values _byShooter)], ["sBurst", count (_rec get "burst")], ["sCover", count (_rec get "cover")],
+			["sFiring", { _x >= 2 } count (values _byShooter)], ["sBurst", count (_rec get "burst")], ["sCover", count (_rec get "cover")], ["sPoint", count (_rec get "point")],
 			["cShots", { _x select 2 } count _sShots], ["cNear", { _x select 4 } count ([["e"], ["s"], _from, _to] call _passes)],
 			["eSup", ((_rec get "eSup") / _n) toFixed 2], ["eLevel", ((_rec get "eLevel") / _n) toFixed 1], ["sLevel", ((_rec get "sLevel") / _n) toFixed 1],
 			["ffNear", count _ff], ["ffMin", if (_ff isEqualTo []) then { "na" } else { _ffMin toFixed 2 }], ["ffHits", count _ffHits],
 			["ffLine", { (_x select 3) < 1.5 } count _danger], ["ffRunner", { (_x select 3) < 1.5 && { (_x select 2) == _mover } } count _danger],
 			["ffLineMin", if (_danger isEqualTo []) then { "na" } else { _dangerMin toFixed 2 }],
 			["ffCover", { (_x select 3) < 1.5 && { _x select 4 } } count _danger],
+			["hidden", ((_rec get "hidden") / ((_rec get "looks") max 1)) toFixed 2], ["plain", ((_rec get "plain") / ((_rec get "looks") max 1)) toFixed 2],
 			["drift", (_rec getOrDefault ["drift", 0]) toFixed 1]
 		]] call BCB_emit;
 	} forEach _crossings;
@@ -353,3 +395,4 @@ bcombat_allow_smoke_grenades = _savedSmoke;
 bcombat_degradation_distance = _savedDetail;
 bcombat_danger_max_distance = _savedDanger;
 bcombat_allow_waypointless_pursuit = _savedWaypointless;
+bcombat_suppressive_fire_duration = _savedBurst;

@@ -9,8 +9,9 @@
 //           doWatch + suppressFor, doTarget + suppressFor, doFire, fireAtTarget, doWatch + forceWeaponFire when aimed)
 //   cls     shooter's class           rng    metres to the enemy, due north
 //   screen  what hides him: wall (four-metre concrete, he runs behind it), reeds (hides, stops no bullet; he runs behind
-//           it), low (concrete barrier in front of him, he lies down), own (a wall 3 m in front of the shooter), open
-//   stale   true: 10 s after he is lost he is moved 40 m away, behind the same screen
+//           it), low (concrete barrier in front of him, he lies down), own (a wall 3 m in front of the shooter), veil
+//           (reeds 6 m in front of the shooter), open
+//   stale   true: staleAt seconds (10) after he is lost he is moved 40 m away, behind the same screen
 //   age     seconds after he was last in view (all rays) at which the command comes; after the move if stale
 //   prior   form (no order) | stop (doStop before) | move (under way on a doMove when the command comes)
 //   pre     AI features to switch off before the command, or BLUE / GREEN / uBLUE (combat mode of group / soldier)
@@ -27,6 +28,7 @@
 //   end     s after the command at which the lane stops
 //   retry   times the command is given again when he does not hold it 0.5 s later
 //   mag     rounds left in the rifle at the command (-1: as it is)      attack  whether the leader may send him to attack
+//   gap     metres between the reeds and the enemy's line
 //   barrier a low barrier 1.3 m in front of the shooter      fixed   the shooter may not walk (PATH off from the start)
 UF_params params [["_waves", []], ["_defaults", []], ["_settings", []]];
 private _isB = isClass (configFile >> "CfgPatches" >> "bcombat");
@@ -61,8 +63,8 @@ UF_features = ["TARGET", "AUTOTARGET", "MOVE", "PATH", "AUTOCOMBAT", "COVER", "S
 UF_make = {
 	params ["_i", "_wave", "_spec"];
 	private _l = createHashMapFromArray [
-		["cmd", "dsfPos"], ["cls", "B_Soldier_F"], ["rng", 150], ["screen", "wall"], ["stale", false], ["age", 4], ["prior", "form"],
-		["pre", []], ["act", "keep"], ["ivt", 4], ["back", 22], ["end", 36], ["mag", -1], ["attack", false], ["barrier", false], ["fixed", false], ["appearAt", -1], ["backMode", "follow"], ["retry", 0], ["then", []]
+		["cmd", "dsfPos"], ["cls", "B_Soldier_F"], ["rng", 150], ["screen", "wall"], ["stale", false], ["staleAt", 10], ["age", 4], ["prior", "form"],
+		["pre", []], ["act", "keep"], ["ivt", 4], ["back", 22], ["end", 36], ["mag", -1], ["attack", false], ["barrier", false], ["gap", 3], ["fixed", false], ["appearAt", -1], ["backMode", "follow"], ["retry", 0], ["then", []]
 	];
 	{ _l set _x } forEach _defaults;
 	{ _l set _x } forEach _spec;
@@ -101,7 +103,7 @@ UF_make = {
 		};
 		case "reeds": {
 			for "_x" from 6 to 26 step 1.5 do {
-				_objs pushBack createSimpleObject ["a3\plants_f\Bush\b_arundoD2s_F.p3d", AGLToASL (_o vectorAdd [_x, _rng - 3, 0])];
+				_objs pushBack createSimpleObject ["a3\plants_f\Bush\b_arundoD2s_F.p3d", AGLToASL (_o vectorAdd [_x, _rng - (_l get "gap"), 0])];
 			};
 		};
 		case "low": {
@@ -206,7 +208,7 @@ UF_command = {
 	_l set ["aim", _aim];
 	_l set ["mem", _mem];
 	if ((_l get "mag") >= 0) then { _s setAmmo [primaryWeapon _s, _l get "mag"] };
-	["cmd", [["lane", _l get "id"], ["cmd", _l get "cmd"], ["cls", _l get "cls"], ["rng", _l get "rng"], ["screen", _l get "screen"], ["stale", _l get "stale"],
+	["cmd", [["lane", _l get "id"], ["cmd", _l get "cmd"], ["cls", _l get "cls"], ["rng", _l get "rng"], ["screen", _l get "screen"], ["stale", _l get "stale"], ["staleAt", _l get "staleAt"],
 		["prior", _l get "prior"], ["pre", (_l get "pre") joinString ","], ["act", _l get "act"], ["t", (time - UF_t0) toFixed 1],
 		["hidFor", (time - (_l get "tHide")) toFixed 1], ["seenAge", (time - (_tk select 2)) toFixed 1], ["err", (_tk select 5) toFixed 2],
 		["known", [_tk select 0, _tk select 1] joinString "/"], ["memOff", (_e distance2D _mem) toFixed 1], ["memFromStart", (_mem distance2D ((_l get "o") vectorAdd [0, _l get "rng", 0])) toFixed 1],
@@ -336,6 +338,11 @@ UF_step = {
 					(_l get "objs") pushBack _w;
 				} forEach [-4, 0, 4];
 			};
+			case "veil": {
+				for "_x" from -6 to 6 step 1.5 do {
+					(_l get "objs") pushBack createSimpleObject ["a3\plants_f\Bush\b_arundoD2s_F.p3d", AGLToASL ((_l get "o") vectorAdd [_x, 6, 0])];
+				};
+			};
 		};
 		if (_l get "prior" == "stop") then { doStop _s };
 		if (_screen == "open") then { _l set ["tHide", time] };
@@ -346,7 +353,7 @@ UF_step = {
 			if (_now > 25) then { _l set ["tHide", time]; _l set ["neverHid", true] };
 		} else {
 			private _hid = time - (_l get "tHide");
-			if (_l get "stale" && { !(_l getOrDefault ["moved", false]) } && { _hid >= 10 }) then {
+			if (_l get "stale" && { !(_l getOrDefault ["moved", false]) } && { _hid >= (_l get "staleAt") }) then {
 				_l set ["moved", true];
 				_e setPosATL ((getPosATL _e) vectorAdd [0, 40, 0]);
 			};
@@ -419,8 +426,8 @@ UF_emit = {
 	private _s = _l get "s";
 	private _join = { (_this apply { (_x select 0) + ":" + (_x select 1) }) joinString ";" };
 	private _shots = _l get "shots";
-	["lane", [["lane", _l get "id"], ["cmd", _l get "cmd"], ["cls", _l get "cls"], ["rng", _l get "rng"], ["screen", _l get "screen"], ["stale", _l get "stale"],
-		["prior", _l get "prior"], ["pre", (_l get "pre") joinString ","], ["act", _l get "act"], ["then", _l get "thenAct"], ["ivt", _l get "ivt"], ["back", _l get "back"], ["end", _l get "end"], ["barrier", _l get "barrier"], ["attack", _l get "attack"],
+	["lane", [["lane", _l get "id"], ["cmd", _l get "cmd"], ["cls", _l get "cls"], ["rng", _l get "rng"], ["screen", _l get "screen"], ["stale", _l get "stale"], ["staleAt", _l get "staleAt"],
+		["prior", _l get "prior"], ["pre", (_l get "pre") joinString ","], ["act", _l get "act"], ["then", _l get "thenAct"], ["ivt", _l get "ivt"], ["back", _l get "back"], ["end", _l get "end"], ["barrier", _l get "barrier"], ["gap", _l get "gap"], ["attack", _l get "attack"],
 		["neverHid", _l getOrDefault ["neverHid", false]], ["shots", { (_x select 0) >= 0 } count _shots],
 		["strikes", ((keys (_l get "strikes")) apply { format ["%1:%2", _x, (_l get "strikes") get _x] }) joinString ";"],
 		["sup", count (_l get "sup")], ["lvMax", _l getOrDefault ["lvMax", -1]], ["gsMax", (_l getOrDefault ["gsMax", -1]) toFixed 2],

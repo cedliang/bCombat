@@ -389,7 +389,7 @@ bcombat_fnc_held_fire_intact = {
 	(_state get "holdOrder") params ["_order", "_waypoint"];
 	[_unit] call bcombat_fnc_cover_owns_stop
 		&& { [_unit, _order] call bcombat_fnc_order_intact }
-		&& { currentCommand _unit == (_order select 2) }
+		&& { currentCommand _unit == (_order select 2) || { !isNil { _unit getVariable "bcombat_covering_point" } } }
 		&& { (group _unit call bcombat_fnc_group_get_waypoint) isEqualTo _waypoint }
 		&& { !("opening" in _state) || {
 			(_unit getVariable ["bcombat_suppression_time", -1e6]) == (_state get "lastIncoming")
@@ -1041,6 +1041,8 @@ bcombat_fnc_task_fire_refresh = {
 	// A reactive refresh takes over the same task and its normal permissions.
 	if (_priority > bcombat_task_prio_initiative) then {
 		_state deleteAt "voluntaryBurst";
+		// Nobody would watch the line of a burst at a remembered place any more.
+		if (!isNil { _unit getVariable "bcombat_covering_point" }) then { [_unit, "reaction"] call bcombat_fnc_suppress_burst_end; };
 		_state deleteAt "covering";
 	};
 	if ("holdOrder" in _state && { _priority > bcombat_task_prio_initiative }) then {
@@ -1433,7 +1435,9 @@ bcombat_fnc_task_rejoin = {
 	// An engine ATTACK stacks on top of bCombat's doStop without clearing it (VR probe, December 2026: when the
 	// target dies the soldier drops straight back into STOP, while doFollow clears the buried STOP without breaking
 	// ATTACK). Treat ATTACK as still carrying bCombat's STOP so the claim is never abandoned before doFollow runs.
-	private _hasBuriedStop = currentCommand _unit in ["STOP", "ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"];
+	// A covering burst at a remembered place gives the STOP back when it ends (lib/covering.sqf).
+	private _hasBuriedStop = currentCommand _unit in ["STOP", "ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"]
+		|| { !isNil { _unit getVariable "bcombat_covering_point" } };
 	private _origin = _unit getVariable "bcombat_search_move";
 	if (!isNil "_origin" && { currentCommand _unit != "STOP"
 		|| { !([_unit] call bcombat_fnc_cover_owns_stop) }
@@ -2205,6 +2209,11 @@ bcombat_fnc_task_move_to_cover = {
 	};
 
 	private _pos = _cover select 0;
+	// He drops every order until a covering burst at a remembered place has let him go: a frame or two.
+	if (!isNil { _unit getVariable "bcombat_covering_point" }) then {
+		private _by = time + 1;
+		waitUntil { isNil { _unit getVariable "bcombat_covering_point" } || { time > _by } };
+	};
 	if (!_contact && { _trigger != "halt" }) then { [_unit, _taskHandle] call bcombat_fnc_cover_wait_followers; };
 	private _ready = false;
 	isNil { _ready = [_unit, _taskHandle, _args] call bcombat_fnc_cover_launch; };
@@ -3117,6 +3126,10 @@ bcombat_fnc_task_peek = {
 	private _handle = _thisScript;
 	private _current = {
 		((_unit getVariable ["bcombat_task", []]) param [0, scriptNull]) isEqualTo _handle
+	};
+	if (!isNil { _unit getVariable "bcombat_covering_point" }) then {
+		private _by = time + 1;
+		waitUntil { isNil { _unit getVariable "bcombat_covering_point" } || { time > _by } };
 	};
 
 	if (count _args > 6) exitWith {

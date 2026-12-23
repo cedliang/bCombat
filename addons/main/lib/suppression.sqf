@@ -1089,8 +1089,9 @@ bcombat_fnc_suppress_burst_owned = {
 		|| { [_unit] call bcombat_fnc_is_command_busy }
 	) exitWith { false };
 
+	// A burst at a remembered place is assigned the engine's own marker object.
 	private _asg = assignedTarget _unit;
-	if (!isNull _asg && { _asg != _enemy }) exitWith { false };
+	if (!isNull _asg && { _asg != _enemy } && { isNil { _unit getVariable "bcombat_covering_point" } }) exitWith { false };
 
 	!([_unit, _enemy] call bcombat_fnc_lof_is_protected)
 		&& { isNull (objectParent _enemy) || { !([_unit, objectParent _enemy] call bcombat_fnc_lof_is_protected) } }
@@ -1135,6 +1136,7 @@ bcombat_fnc_suppress_burst_tick = {
 		_burst params ["_enemy", "_endTime"];
 		if (_now >= _endTime) then {
 			_unit setVariable ["bcombat_suppress_burst", nil];
+			[_unit] call bcombat_fnc_covering_point_end;
 			continue;
 		};
 

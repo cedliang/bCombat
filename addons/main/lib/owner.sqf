@@ -201,6 +201,8 @@ bcombat_fnc_owner_may_act = {
 	switch (_resource) do {
 		case "move": {
 			!([_unit, "move"] call bcombat_fnc_owner_holds)
+				// He would drop the order (lib/covering.sqf).
+				&& { isNil { _unit getVariable "bcombat_covering_point" } }
 				&& { !([_unit] call bcombat_fnc_scout_active) }
 				&& { !([_unit] call bcombat_fnc_hop_active) }
 		};
@@ -322,8 +324,10 @@ bcombat_fnc_owner_on_command_changed = {
 		if (!isNil "_record" && { local _x } && { alive _x }) then {
 			if ("peek" in _record) then { [_x, _event] call bcombat_fnc_owner_peek_intact; };
 			private _claim = (_record get "claims") getOrDefault ["move", []];
+			// A covering burst at a remembered place puts its own command over the STOP and gives the STOP back.
 			if (
 				((_claim param [2, []]) param [0, ""]) == "STOP"
+				&& { isNil { _x getVariable "bcombat_covering_point" } }
 				&& { !(currentCommand _x in ["STOP", "ATTACK", "ATTACKFIRE", "ATTACK AND FIRE"]) }
 				&& { diag_frameNo - (_claim select 3) > bcombat_owner_own_frames }
 			) then {
