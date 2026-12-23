@@ -20,9 +20,9 @@ A seventh piece followed at 21:50, in the place the follower's bound left free:
 | Branch | The question | What can end it early | State |
 | --- | --- | --- | --- |
 | `claude/clock_margins` | The frame-rate audit on `claude/frame_rate_audit` predicts three faults that no test at a steady frame rate can see: a cover retry dropped after one long frame, a landing review deferred by up to 3 s, and route answers lost when their request is replaced. Reproduce each with an injected long frame, and fix and test the ones that are real | A finding that does not reproduce | Running. Two of three reproduce |
-| `claude/skill_hit_curve` | Research only, from the skill fix's review: on a firing range, what `aimingAccuracy` and `spotDistance` do to hits and to spotting, and so what suppression's penalty costs a soldier | Nothing | Running since 23:40 |
-| `claude/fallback_scope` | From the first-contact review, by the same contributor reopened: a soldier bCombat does not run gets no stop and no gesture, so "off" is Arma. A fix with a test | Nothing: a fix is wanted | Running since 00:15 |
-| `claude/contact_posture` | The same contributor: two prototypes behind experimental settings, default off. A soldier crouches and looks before he lies down. A soldier in a hold may rise to fire under moderate fire | Measurements that say a prototype does not earn its place | Running since 00:15 |
+| `claude/skill_hit_curve` | Research only, from the skill fix's review: on a firing range, what `aimingAccuracy` and `spotDistance` do to hits and to spotting, and so what suppression's penalty costs a soldier | Nothing | Running since about 23:30 |
+| `claude/fallback_scope` | From the first-contact review, by the same contributor reopened: a soldier bCombat does not run gets no stop and no gesture, so "off" is Arma. A fix with a test | Nothing: a fix is wanted | Running since 23:40 |
+| `claude/contact_posture` | The same contributor: two prototypes behind experimental settings, default off. A soldier crouches and looks before he lies down. A soldier in a hold may rise to fire under moderate fire | Measurements that say a prototype does not earn its place | Running since 23:40 |
 
 ## What the first checks found
 
@@ -99,13 +99,13 @@ Each contributor recounted the numbers its brief rests on. All of them reproduce
 | All on the server, 1.5 s bursts, six fights each | 27 | 0 |
 
 - **The coordinator recounted the first three rows** from the raw logs (`hcbase.rpt`, `hcfix.rpt` in the contributor's `tmp/logs`), with his own reading of the `skillfight` lines. They match.
-- **No outcome moved.** Hits per 100 rounds by the attackers on the client were 9.1 against 9.0. Ten fights a side would show a change of about 4.5 men or two fifths in the hit rate, and nothing smaller. So the fault is real and nearly universal off the server, and it did not change who won these fights. **The coordinator first read this as "more than halving aim changed nothing", and that does not follow** (the firing-range contributor's check, about 00:10). The 0.22 is the normal skill at 150 s, not the aim a soldier shot with. A suppressed attacker on the fixed build shoots with lowered aim as well, so the contrast in real aim is smaller, and nobody logged it. The whole-fight rate also includes the first 30 s, while the fault is still building. From 30 to 150 s the rate is 7.25 against 8.09 hits per 100 rounds, standard error 1.12: the expected direction and not evidence. What the aim penalty buys is being measured on a range (`claude/skill_hit_curve`).
+- **No outcome moved.** Hits per 100 rounds by the attackers on the client were 9.1 against 9.0. Ten fights a side would show a change of about 4.5 men or two fifths in the hit rate, and nothing smaller. So the fault is real and nearly universal off the server, and it did not change who won these fights. **The coordinator first read this as "more than halving aim changed nothing", and that does not follow** (the firing-range contributor's check, about 23:38). The 0.22 is the normal skill at 150 s, not the aim a soldier shot with. A suppressed attacker on the fixed build shoots with lowered aim as well, so the contrast in real aim is smaller, and nobody logged it. The whole-fight rate also includes the first 30 s, while the fault is still building. From 30 to 150 s the rate is 7.25 against 8.09 hits per 100 rounds, standard error 1.12: the expected direction and not evidence. What the aim penalty buys is being measured on a range (`claude/skill_hit_curve`).
 - **Burst length does not change how many soldiers reach the fault.**
 - **The standard panel**: one row met the mark at 30 fps (followers stood less after 90 s, −0.050, 3.0 standard errors, nine of ten pairs) and not at 60 (−0.022, five of ten). Not claimed.
 - **A late write after a change of owner** could not be produced in 288 hand-overs under four combinations of slow and fast machines, on one host with no network delay. No rule was added, because refusing changes after a hand-over would lose the skill a mission sets when it moves soldiers to a client. `test_hc_skill_baseline` now keeps the old owner writing up to the last frame in both directions.
 - **Repeats on the fix, alone**: `test_suppression_fsm` 20 of 20, `test_skill_baseline` 20 of 20 twice, `test_hc_skill_baseline` 20 of 20 before the hand-over case was added.
 
-**Final hand-back at `9a6eb89`, 23 December about 23:35. The review is complete and positive.**
+**Final hand-back at `9a6eb89`, 23 December about 23:25. The review is complete and positive.**
 
 | Alone, twenty missions each, zero script errors | v1.29's addons | Fix |
 | --- | --- | --- |
@@ -122,7 +122,7 @@ Each contributor recounted the numbers its brief rests on. All of them reproduce
 
 ## First contact: bCombat as shipped loses the fight it could win, and "off" is not Arma
 
-`claude/first_contact_review` at `fe3461f`, handed back 23 December about 23:45. Research, with the study's benchmark and its one-line registration as the only change under `tools/`. Measured on unmodified v1.29 at shipped settings: a squad of six caught walking at 200 m by three riflemen who hold their ground, flat ground with a wall of 0.78 m, YELLOW. Each panel is 40 missions with the arms fighting side by side in every mission. The record is `docs/research/first_contact.md` on the branch and carries nine dated corrections to the study it reviewed.
+`claude/first_contact_review` at `fe3461f`, handed back 23 December about 23:30. Research, with the study's benchmark and its one-line registration as the only change under `tools/`. Measured on unmodified v1.29 at shipped settings: a squad of six caught walking at 200 m by three riflemen who hold their ground, flat ground with a wall of 0.78 m, YELLOW. Each panel is 40 missions with the arms fighting side by side in every mission. The record is `docs/research/first_contact.md` on the branch and carries nine dated corrections to the study it reviewed.
 
 **Against ambushers who can be killed, first 60 s.** The coordinator counted these from the raw event lines with his own script (`tmp/ov/coord_check/fc_kills.py`) and they equal the contributor's reader to the last digit.
 
