@@ -144,6 +144,25 @@ The maintainer played `7198291` on 22 December in a hosted game with Zeus. Movem
 
 **Older fault found.** In case G9 of `test_c3_hop_guards` a soldier slides 1.4–2.2 m in a single frame as he stands up after a hop under an engine `ATTACK`. It happened in 2 of 40 runs on the played build and 2 of 40 on this one, and in none of 144 hops on either in a scene with nothing else about ([probe_snap.sqf](../research/probes/movement_execution/probe_snap.sqf)). Open.
 
+### After the merge: a bound on shortening a route
+
+*23 December 2026 · `claude/route_shorten_cap` from master `39c1998` · reviewed by the coordinator on 23 December and merged on 24 December in `10a1af5`, unreleased.*
+
+**What it is for.** The engine's route comes back with many corners. `bcombat_fnc_route_shorten` drops those a soldier can cut across, trying the farthest point first from every point it keeps. That is up to n²/2 lane checks in one unscheduled call. For a long route through a town it stalled the machine that runs the AI for 20–88 ms, in 8 of 170 runs in Kavala and 2 of 171 in Pyrgos. It did not happen in 157 runs in Athira and Sofia. The worst was a route of 36 points.
+
+**What bounds it.** The call stops after 32 lane checks (`bcombat_route_shorten_checks` in `lib/route.sqf`) and keeps the rest of the engine's route as it came. Nine in ten town routes need no more than that. The worst call measured is now 9 ms. The number is an internal constant like its neighbours and no addon option, since a player has nothing to choose there. What he may see, a run a few metres longer, is in the description of **Keep Moving Under Fire**.
+
+**What shows no harm.** The probes are on `claude/route_planner_agent`, results in its movement execution study under “Cost”.
+
+- *Same routes.* 165 of 187 routes in Kavala and Pyrgos and 92 of 107 in dense VR clutter came out identical. The others were at most 3.2 m longer. None was refused as a long way round because of the bound.
+- *Same walks.* 24 pairs of walks in the four towns along routes that do need more than 32 checks, bounded and unbounded, reached cover in the same 8 runs and took 14.4 and 14.3 s. The longest call was 4 ms against 83. Four fields of clutter on VR: 6 of 32 on both sides. Such routes were 24 of 1,923 planned runs of 8–45 m. The first measurement, with runs of up to 55 m, met them about one time in ten.
+- *A test.* `test_steady_travel` shortens a route of 40 points. In the open one check is enough and 2 points stay. With nothing to skip it stops at 32 checks and keeps all 40. With a short view it stops at 32 and keeps 33. What is left always leads from one end to the other over the engine's own legs or lanes found clear.
+- *The benchmark does not reach the bound.* It cannot speak for or against it. An instrumented run (`ab1-ca18617575b2`) needed at most 7 checks in each of its 48 shortenings, so both builds do the same there. As a regression check, `ab --base c95a855 --head 3232853 -k bench_steady_travel --repeat 5 -j 4` (`ab1-976d9f97ddd9`) had no fixture failures or script errors. In the ambush 96% against 97% of walks reached cover, and 2% against none timed out. Base against base beside it (`ab1-7a364a29fecc`) gave 99 against 94% and none against 2%. The other scenes are level: every walk arrived, within 0.1 s. The one lead, a first step 0.13 s later past a squadmate, comes mostly from one repeat, and he arrived as soon.
+
+**Checks.** HEMTT check, build and self-test pass. The full suite with a headless client passed 91 of 91 at `3232853`, with no script errors and `test_hc_locality` included. `test_steady_travel` alone passed in 10 of 10 fresh missions at `a031de1`. After `3232853` only the setting's description, a test's header comment and the documents changed.
+
+**Seen, not changed.** On the routes that need more than 32 checks a hop mostly ends as “blocked”, with the bound and without (23 of 24 walks each), and the engine walks on. They seem to lead through houses (*inferred* from their points). That is older than the bound, and probably why only 8 of 24 arrive.
+
 ### Remaining limits
 
 - `disableAI "MOVE"` during a run is not seen, and is lifted at the end.

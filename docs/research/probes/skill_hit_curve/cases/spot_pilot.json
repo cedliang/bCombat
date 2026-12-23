@@ -1,0 +1,11 @@
+{
+  "arm": "native",
+  "cells": [
+    {"kind": "spot", "sub": "spotDistance", "ranges": [100, 125, 150, 175], "values": [0.1, 0.5, 1], "n": 8},
+    {"kind": "spot", "sub": "spotDistance", "ranges": [200], "values": [0.5, 1], "n": 8, "watch": true},
+    {"kind": "spot", "sub": "spotDistance", "ranges": [200], "values": [0.5, 1], "n": 8, "beh": "COMBAT"},
+    {"kind": "spot", "sub": "spotDistance", "ranges": [200], "values": [0.5, 1], "n": 8, "posture": "UP"},
+    {"kind": "spot", "sub": "spotDistance", "ranges": [200, 300], "values": [0.1, 0.5, 1], "n": 8, "act": "run"},
+    {"kind": "spot", "sub": "spotDistance", "ranges": [200, 300], "values": [0.1, 0.5, 1], "n": 8, "act": "fire"}
+  ]
+}

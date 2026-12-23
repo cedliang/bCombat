@@ -211,7 +211,7 @@ if (_transferTo > 0) then {
 	[isNil { _u getVariable "bcombat_peek_stance" } && { _u checkAIFeature "AUTOTARGET" }
 		&& { getForcedSpeed _u != 0 },"no leftover peek or task locks on return"] call BCT_assertTrue;
 	diag_log format ["[opening transfer] returned %1",[unitPos _u,currentCommand _u,_u getVariable ["bcombat_stance",""]]];
-	[isNil { _u getVariable "bcombat_peek_restore" },"no outstanding stance restoration after transfer"] call BCT_assertTrue;
+	[isNil { _u getVariable "bcombat_stance_restore" },"no outstanding stance restoration after transfer"] call BCT_assertTrue;
 	[[{ toUpper unitPos _u != "UP" },2] call BCT_waitUntil,"release the firing stance on return"] call BCT_assertTrue;
 	diag_log format ["[opening transfer] settled %1",[unitPos _u,currentCommand _u,stance _u]];
 	// The server can already own the man while his group is still

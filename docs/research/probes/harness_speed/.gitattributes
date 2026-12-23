@@ -1,0 +1,2 @@
+# The probe diff is kept as git wrote it.
+*.diff -whitespace

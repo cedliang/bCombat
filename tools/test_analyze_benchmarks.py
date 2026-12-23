@@ -79,7 +79,7 @@ class Benchmarks(unittest.TestCase):
 
     def seal(self, path, *, modes=("git", "cached"), revisions=None, binaries=None,
              trials=1, seconds=10, mission="1", arma="2.22", cba="3.20", dirty=False,
-             table_sum="neumaier-v1"):
+             table_sum="neumaier-v1", frame=None, config="2"):
         """Publish a synthetic run through the same binding used by the runner."""
         plan = json.loads((path / "plan.json").read_text())
         count = len(plan)
@@ -98,7 +98,7 @@ class Benchmarks(unittest.TestCase):
             report = re.sub(rf"^- \*\*{side}\*\*: .+$", f"- **{side}**: {desc}", report, flags=re.M)
         meta = {
             "checkout": dict(revision="b" * 40, dirty=dirty), "builds": builds,
-            "mission_sha256": mission * 64, "server_cfg_sha256": "2" * 64,
+            "mission_sha256": mission * 64, "server_cfg_sha256": config * 64,
             "worker_pbos": ["3" * 64] * count,
             "options": dict(repeat=count, jobs=2, workers=2, timeout=None, no_build="no_build" in modes),
             "scenarios": {key: dict(seconds=seconds, trials=trials) for key in plan[0]},
@@ -107,6 +107,8 @@ class Benchmarks(unittest.TestCase):
         }
         if table_sum is not None:
             meta["table_sum"] = table_sum
+        if frame is not None:
+            meta["frame"] = {**manifest.FRAME_DEFAULTS, **frame}
         manifest.publish(path, report, meta)
         return path
 
@@ -198,6 +200,28 @@ class Benchmarks(unittest.TestCase):
             self.assertIn("incompatible " + key, self.cli(run, "--noise", aa, expected=2))
         self.assertIn("version unknown", self.cli(self.seal(self.fixture("missing", [[1]], [[3]]), cba=None)))
         self.assertIn("legacy", self.cli(run, self.fixture("old", [[1]], [[3]]), expected=2))
+
+    def test_frame_settings_never_pool_or_serve_as_noise(self):
+        stock = self.seal(self.fixture("stock", [[2]], [[3]]))
+        explicit = self.seal(self.fixture("explicit", [[2]], [[2]]), revisions=("a" * 40, "a" * 40),
+                             frame={"step_trace": False})
+        self.cli(stock, "--noise", explicit)  # A manifest from before the settings existed ran at the defaults.
+        capped = self.seal(self.fixture("capped", [[2]], [[4]]), frame={"idle_fps": 60}, config="4")
+        capped_aa = self.seal(self.fixture("capped_aa", [[2]], [[2]]), revisions=("a" * 40, "a" * 40),
+                              frame={"idle_fps": 60}, config="4")
+        self.cli(capped, "--noise", capped_aa)
+        self.assertIn("incompatible", self.cli(stock, "--noise", capped_aa, expected=2))
+        self.assertIn("incompatible", self.cli(stock, capped, expected=2))
+        # Same configuration bytes, different launch limit or observer: still refused.
+        for name, frame in (("limited", {"limit_fps": 60}), ("traced", {"step_trace": True})):
+            other = self.seal(self.fixture(name, [[2]], [[2]]), revisions=("a" * 40, "a" * 40), frame=frame)
+            key = next(iter(frame))
+            self.assertIn(f"incompatible frame {key}", self.cli(stock, "--noise", other, expected=2))
+            self.assertIn(f"incompatible frame {key}", self.cli(stock, other, expected=2))
+        with self.assertRaises(ValueError):
+            self.seal(self.fixture("bad", [[1]], [[1]]), frame={"idle_fps": 61})
+        self.cli(capped, "--noise", capped_aa, "--report", self.md)
+        self.assertIn("- frame · idle cap 60 · -limitFPS 1000 on the server", self.md.read_text(encoding="utf-8"))
 
     def test_mod_digest_is_portable_and_covers_extra_files(self):
         original = self.root / "build"

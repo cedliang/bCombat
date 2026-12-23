@@ -32,6 +32,9 @@ bcombat_route_room = 0.9;
 // between two chances to turn.
 bcombat_route_sidestep = [1.1, 1.7];
 bcombat_route_see = 3.5;
+// Lane checks to shorten one route, all of them in one unscheduled call. Without a bound a route of 35 points in Kavala
+// took 557 checks and 78 ms. Nine in ten routes in Altis towns need at most 32, which take 9 ms at the most.
+bcombat_route_shorten_checks = 32;
 // Within this distance of the leg he is on, a point further along the same leg needs no check.
 bcombat_route_lane = 0.5;
 // calculatePath answers within a few frames (0.13 s at most in VR probes at 30 to 144 frames a second), or now and then
@@ -75,17 +78,21 @@ bcombat_fnc_route_lane_clear = {
 	_level && { [_unit, _fromASL, _toASL, bcombat_route_heights, _boxes, true, false] call bcombat_fnc_hop_capsule_clear }
 };
 
-// Drops the points of an engine route that can be skipped in a straight line. Consecutive points of the engine's own
-// route need no check: it planned them for a man on foot.
+// Drops the points of an engine route that can be skipped in a straight line, trying the farthest first. Consecutive
+// points of the engine's own route need no check: it planned them for a man on foot. So once the checks run out, the
+// rest of the route stands as planned.
 bcombat_fnc_route_shorten = {
 	params ["_unit", "_points", "_boxes"];
 
 	private _route = [_points select 0];
 	private _at = 0;
 	private _last = count _points - 1;
+	private _checks = bcombat_route_shorten_checks;
 	while { _at < _last } do {
 		private _next = _at + 1;
 		for "_i" from _last to _at + 2 step -1 do {
+			if (_checks <= 0) exitWith {};
+			_checks = _checks - 1;
 			if ([_unit, _points select _at, _points select _i, _boxes] call bcombat_fnc_route_lane_clear) exitWith { _next = _i; };
 		};
 		_at = _next;

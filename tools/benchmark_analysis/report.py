@@ -6,6 +6,7 @@ from collections import defaultdict
 from itertools import groupby
 
 from .analysis import scenario_key
+from .manifest import describe_frame
 from .metrics import NOTES, RELATED
 
 DASH = "—"
@@ -304,6 +305,7 @@ def run_section(data: dict) -> list[str]:
             for key in ("arma", "cba"):
                 versions = sorted({v or "unknown" for v in meta["environment"][key]})
                 lines.append(f"- {key} · {', '.join(versions)}")
+            lines.append(f"- frame · {describe_frame(meta)}")
         for side, build in run["builds"].items():
             role = "baseline" if side == run["baseline_side"] else "candidate"
             override = " (explicit)" if build["explicit"] else ""
