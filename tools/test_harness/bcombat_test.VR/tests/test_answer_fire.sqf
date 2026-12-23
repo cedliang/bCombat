@@ -169,9 +169,11 @@ deleteVehicle _wall;
 
 _u setUnitPos "DOWN";
 [[{ stance _u == "PRONE" }, 8] call BCT_waitUntil, "the soldier should lie down"] call BCT_assertTrue;
+[] call _fresh;
+// The wall has just gone. He may have to find the enemy again.
+[[{ ([_u, _e] call bcombat_fnc_answer_worth) > 0 }, 8] call BCT_waitUntil, format ["F10 a lying soldier has a shot too (%1)", _u targetKnowledge _e]] call BCT_assertTrue;
 isNil {
 	[] call _fresh;
-	[[_u, _e] call bcombat_fnc_answer_worth > 0, "F10 a lying soldier has a shot too"] call BCT_assertTrue;
 	[[_u] call bcombat_fnc_answer_stays, "F10 but is not asked to get up for it"] call BCT_assertFalse;
 };
 
