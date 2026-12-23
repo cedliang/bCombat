@@ -37,7 +37,8 @@ A seventh piece followed at 21:50, in the place the follower's bound left free:
 | `claude/handback_keeps_order` | The end of a cover hold must not wipe a mission's order | Running, by the test-reliability contributor. First check: the order is wiped in 20 of 20 at five kinds of ending, and four other issuers do the same |
 | `claude/close_contact` | Why does bCombat as shipped lose at 80 m, where half its dead die on a run to cover? | Running, by the first-contact contributor |
 | `claude/used_ground` | Why do squads turn back in a scene played on ground where an earlier fight took place? | Running, by the contributor of the Arma comparison |
-| `claude/cover_under_attack` | A fifth of the cover moves under Arma's attack order never arrive: why, and how often in a fight? | Running. First check: 173 of 207 failures came within 5 m and walked away again, and the plan had already jumped to the attack's own point 0.5 to 1.1 s after the order |
+| `claude/cover_under_attack` | A fifth of the cover moves under Arma's attack order never arrive: why, and how often in a fight? | Running. The cause is found: the attack order of some soldiers plans to a point beyond the enemy and overwrites the walk 0.2 to 0.8 s after each order, 22 of 90 soldiers in the test and 17 of them never arrive. **In fights it is rare**: 151 of 2,569 cover moves walked under an attack order, and 25 of those failed for a reason other than the soldier's death, 1% of all. The contributor's counts, not recounted. A fix goes in only if it is small |
+| `claude/wounded_cover_time` | A wounded soldier walks to cover and is stopped after a fixed 10 s whatever the distance: 106 of 445 such moves ran out of time, about 75 of them still getting nearer. Let the limit follow distance or progress | Commissioned about 05:25 from the same contributor, who found it. Prototype behind a script switch, measured in lives |
 | `claude/far_away_decisions` | Four merged decisions whose contact evidence ran in the far-away mode, run again at full detail | Running, by the benchmark-settings contributor. First check: the contact lanes of `bench_stride` hold no cover, so each decision also gets a contact scene with cover on the route |
 
 ## What waits for the maintainer on the morning of 24 December
@@ -634,7 +635,19 @@ A scratch merge of master `956b3c3` with `claude/fallback_scope`, `claude/clock_
 
 **Order at the merge.** `claude/test_reliability` first, then `claude/fallback_scope`, `claude/clock_margins` and `claude/sweep_and_routes`. After the last, `python3 tools/run_tests.py shard-plan --write` for the three new tests.
 
-**Six branches.** A second scratch merge adds `claude/locality_audit` and `claude/bench_shipped_defaults` (`51e53da` in `tmp/ov/merge_six`), with the same two conflicts and no other. `hemtt check`, `hemtt build --no-bin`, the self-test, the shard plan's check and the tests of the analyser and the teamfight tool pass. Its full suite under both plans is queued.
+**Six branches.** A second scratch merge adds `claude/locality_audit` and `claude/bench_shipped_defaults` (`51e53da` in `tmp/ov/merge_six`), with the same two conflicts and no other. `hemtt check`, `hemtt build --no-bin`, the self-test, the shard plan's check and the tests of the analyser and the teamfight tool pass.
+
+**Its full suite fails one test under each plan, and neither failure is put down to the two added branches.** 97 of 98 on the default plan, with `test_contact_cover` failing ("Expected contact cover", no cover move started). 97 of 98 on the written plan, with `test_c3_hop_guards` failing at G8 ("no room to blend"). No script errors, and `test_hc_locality` passed in both. At each failure the host was 74 to 80% busy with the contributors' panels. No such figure exists for the four-branch run, which had no failure to log one.
+
+The coordinator then ran both merges side by side at the same moment, the two tests and their two neighbours in one mission, sixteen missions an arm (`tmp/six_review/arms.sh`). The criterion was written before the run: an added branch is suspect if its arm fails a test in at least three more missions of sixteen.
+
+| Test | Six branches `51e53da` | Four branches `bab1b55` |
+| --- | ---: | ---: |
+| `test_contact_cover` | 16 of 16 | 16 of 16 |
+| `test_contact_cover_hold`, `test_contact_cover_guards` | 16 of 16 each | 16 of 16 each |
+| `test_c3_hop_guards` | 15 of 16 | 15 of 16 |
+
+Both arms lost `test_c3_hop_guards` once, at G9 each time (a step of 1.5 m on arrival under an `ATTACK`). That test has now failed at three of its cases in one night, on master and on every merge, and `claude/test_reliability` did not repair it. `test_contact_cover` did not fail again in 32 missions. It had not failed in nine earlier suites of the night either, so one failure in a busy suite is all there is against it.
 
 ## The benchmark mission forces riflemen's bursts to 0.2 s
 
