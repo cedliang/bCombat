@@ -101,7 +101,7 @@ Check the current checkout before scoping work. Function names in this document 
 
 **Three accepted changes are on master, unreleased.** The maintainer played [voluntary positioning](plans/voluntary_positioning_synthesis.md#integration-on-master) and [long strides](plans/long_strides.md#integration-on-master) together, found that the build plays well and accepted both. Merge `8b239cc`. [Keep Moving Under Fire](plans/steady_travel.md#integration-on-master) followed in merge `9dedbdf` after its own playtest. Earlier feedback still applies: keep the restraint in YELLOW, reasonable aggression in RED and waypoint obedience, and use the same tactical valuation in both colours.
 
-**An unsupervised overnight batch on 23 December returned five branches. None is merged.** The [coordinator's review](workpad/overnight_batch.md) has the evidence for each. Three are verified together on `claude/combat_handback_playtest` at `3df95bc`: the full suite passed 93 of 93 there. Five follow-up branches were commissioned the same day and are named below.
+**An unsupervised overnight batch on 23 December returned five branches. None is merged.** The [coordinator's review](workpad/overnight_batch.md) has the evidence for each. Three are verified together on `claude/combat_handback_playtest` at `3df95bc`: the full suite passed 93 of 93 there. Seven follow-up branches were commissioned the same day and are named below.
 
 1. **Decide on three branches.**
    - Merge `claude/suite_reliability`, tests and tools only. It explains why the suite failed by turns and fixes most of it.
@@ -113,6 +113,7 @@ Check the current checkout before scoping work. Function names in this document 
 5. **[Larger fights](#larger-fights).** The teamfight harness is on `claude/teamfight_harness` at `9dcc7c4`, reviewed and ready for a merge decision. Its [baseline](workpad/overnight_batch.md#results-of-the-second-round) shows master standing still more than v1.25 in 10 of 10 mirrored pairs, late in the fight, leaders first, with Arma's alarm up throughout. The bound prototype of item 2 is being run on that panel.
 6. **Two orders carried out late.** A soldier who stands after his group returns from a Headless Client, slow or failed in 9 of 33 missions, and a cover move under an engine `ATTACK`, failed in 9 of 41: `claude/late_orders`, commissioned.
 7. **[Loose end of the merge](plans/long_strides.md#remaining-work).** A joint automated scene for a release from a hold followed by a stride.
+8. **The benchmark's frame rate.** Every no-client test and benchmark runs at 30 server frames a second, the engine's idle cap, and the Headless Client shard runs uncapped near 950. The maintainer's real server runs at about 70, and 52 to 60 under load. One merged feature measured the same at 30 and 60. The larger-fights finding of item 5 has not been checked there. `claude/harness_speed`, commissioned, makes the cap a recorded option, rechecks that finding at 60 and shortens the suite with a deterministic shard plan. See the [coordinator's assessment](workpad/overnight_batch.md#the-benchmarks-frame-rate-and-how-long-a-run-takes).
 
 One owner handles free formation travel: long strides while the setting is on, the formation refresh while it is off. The cover owner handles the choice and execution while a hold exists.
 

@@ -190,3 +190,32 @@ Three results now describe one soldier: a squad leader, late in the fight, on a 
 
 - **The bound** of `claude/advance_under_contact`: a run to cover farther along his route. The harness contributor is running it.
 - **Long strides under the alarm**: `claude/alarm_strides`, commissioned at 13:40. An earlier [study](../research/movement_execution.md) got a soldier under fire walking with AWARE and `AUTOCOMBAT` off, 53 of 59 against 26 of 59 for a stock move, and nobody had tried that pairing for the planning moment of a stride. `AUTOCOMBAT` is a lock that belongs to the mission, so the brief makes the restore, and a change of machine during it, a condition of building anything.
+
+## The benchmark's frame rate and how long a run takes
+
+An independent contributor on `dev` studied how to shorten the feedback cycle and how close the benchmark server is to the maintainer's real one. It changed no code. Its reports were uncommitted in a research worktree, so the coordinator fetched the evidence archive over SSH on 23 December (`bcombat-benchmarks-6eb6de8.tar.gz`, SHA-256 `5f50b1cf…1c4c41`, identical to the copy the maintainer attached). It is kept unpacked in the main checkout on dev2 under `tmp/bench_speed_6eb6de8/`. The coordinator recounted the headline tables from the raw files and they hold. The archive's harness files are identical to master's.
+
+**What the evidence shows.**
+
+| Finding | Numbers | Limits |
+| --- | --- | --- |
+| Every no-client run is held at 30 server frames a second | A dedicated server without a client is capped by `idleFPSLimit`, 30 unless set, range 5 to 60. Measured 30.1, 49.7 and 62.0 for stock, 50 and 60 | Engine default, added in 2.22 |
+| The real server is nowhere near 30 | The maintainer's Antistasi server over three days: 299 readings, median 70, 59.6 with 200 or more units, 52.5 with 300 to 399. One reading below 30 and 18 below 40 | One deployment, a reading every 30 s |
+| One merged feature measured the same at both caps | Keep Moving Under Fire in its squad ambush: +21.5 points at 30 and +20.4 at 60, twelve pairs each, 10 and 12 pairs positive | One behaviour. Same-build pairs at 60: two |
+| The cap costs CPU and no time | 37% more CPU in the mission at 60, same wall time | Small scene |
+| Sustained 2× simulation works and changes the mod | The mod's CBA timers follow wall time, so the reactive cover retry (a 2.05 to 4 s window) stops happening and the start of a turn takes twice as long. Saves 40% of a 95 s run | Against the engine's documentation |
+| Booting is the CPU peak, on `dev` | Twelve servers launched together boot in 16.4 s each against 7.7 s alone and burn twice the CPU. In the fight the twelve use about two logical CPUs | 12 logical CPUs on six cores |
+| The Headless Client shard sets the suite's run time, on `dev` | 351 s against 121 s for the longest other worker. Three pairs ran the same eight tests in 147, 100 and 91 s | One measurement |
+
+**The coordinator's assessment of the proposals.**
+
+1. **An idle cap of 60 at normal speed: adopt, in two steps.** 30 is below nearly everything the real server does and 60 is close to its median under load. First make the cap an explicit, recorded property of a run, with today's default. Then change the benchmark default once these are measured: same-build spread at 60, the full suite at 60, whether a 24 against 24 server with the observer can hold 60, and whether the [larger-fights finding](#results-of-the-second-round) survives there. That finding steers the main line of work and was measured at 30. Use about 40 as the slow-server sensitivity check, since the real server's slow end is 37 to 45.
+2. **A 2× mode: keep it out of the standard tool.** It measures a mod whose timers run at half speed against the fight. A fast null rules nothing out and a fast positive must be rerun at 1×. Parallel runs at 1× buy more. The research runner stays available for a one-off.
+3. **Staggered launches: measure before building.** The scheduler already limits simultaneous boots to one per logical CPU and holds new admissions while the host is over 70% busy. Pacing the first wave lowers the peak without clearly shortening it, so it can only pay with a backlog. dev2 is a different machine: 32 logical CPUs and 31 GiB, where memory sets the limit (18 live processes, about 7 automatic workers).
+4. **Dividing the Headless Client shard: the clearest gain, with one condition.** The [suite study](#suite-reliability) found that which tests share a mission decides who inherits spoiled ground. A split changes that mix. Make the shard plan deterministic, a fixed roster for each shard that does not follow the worker count or the timing cache, and speed and comparability are both served.
+
+**One more thing the study exposes.** The suite never runs near a realistic frame rate. No-client shards run at 30 and the Headless Client shard runs uncapped: the coordinator's last full run logged it at 954 when `test_hc_locality` failed. Steering by `setDestination` was sound at 30 and fell apart above it, and a route answer was lost 9 times in 120 at 30 against 4 or 5 at 62. So a frame-rate effect is a live explanation for the late orders, in either direction. The agents on `claude/late_orders`, `claude/alarm_strides`, `claude/first_contact` and `claude/fire_effect` were told on 23 December to state the frame rate beside their findings and, queue time allowing, to repeat a headline case at 60.
+
+**Commissioned: `claude/harness_speed`**, the sixth agent, built on `claude/teamfight_harness` at `9dcc7c4` so that it sits on both pending harness changes. Its first commit carries the contributor's two reports and probes. It then adds the cap as a recorded option and measures the four things above on dev2, prototypes a deterministic shard plan with the Headless Client work divided, measures boot contention here, and writes an assessment of acceleration without building it. Nothing under `addons/` changes and every default stays. The brief is `tmp/ov/briefs/harness_speed.md` in the main checkout.
+
+**Before those reports reach master,** the maintainer should decide whether they may name the Antistasi deployment, its launch settings and its frame-rate log.
