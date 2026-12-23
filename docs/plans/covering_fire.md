@@ -8,7 +8,7 @@ Branch `claude/covering_fire_volume`, base `67a037c` (v1.29). The first prototyp
 
 ### What counts, written before the measured run
 
-**The run.** `bench_covering_fire`, scenes `screened` (170 m) and `screened_close` (90 m), where reeds hide the settled soldiers and the enemy from each other and the runner stays in the enemy's view. Two comparisons start together in one script: `67a037c` against this branch, and `67a037c` against itself. 22 repeats a side, each in a fresh mission, in random order, about 170 crossings a side and scene. Crossings in which the enemy never fired (`contact` 0) are left out on both sides.
+**The run.** `bench_covering_fire`, scenes `screened` (170 m) and `screened_close` (90 m), where reeds hide the settled soldiers and the enemy from each other and the runner stays in the enemy's view. Two comparisons run side by side at the same time: `67a037c` against this branch, and `67a037c` against itself. 22 repeats a side, each in a fresh mission, in random order, about 170 crossings a side and scene. Each comparison is split into two halves of 11 repeats with different order seeds, because the queue had no room for one run of eight servers. The halves are pooled. Crossings in which the enemy never fired (`contact` 0) are left out on both sides.
 
 **The unit** is the pair of missions with the same repeat number: the mean over the crossings of one against the mean of the other. A difference counts at three standard errors over the pairs with nine of ten pairs on its side, or at three standard errors here and in the same direction at two or more in a second run. The same difference in the same-build comparison must stay under two.
 

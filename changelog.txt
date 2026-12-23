@@ -1,7 +1,7 @@
 v1.29
 -----
 
-* Experimental, on in this playtest build: when an AI soldier runs 12 m or more to cover, a squadmate who sees him go and sees the enemy watching that ground can fire on that enemy until the run ends. A soldier who is already firing carries on. No burst is laid close to a friendly or across the runner's way, and a burst stops as soon as anyone steps near its line. In tests at 170 m it added few rounds and did not reduce hits on the runner. Turn it off with **Experimental: Covering Fire** under **Combat & Fire**.
+* Experimental, on in this playtest build: when an AI soldier runs 12 m or more to cover, a squadmate who sees him go and knows of an enemy watching that ground can fire on that enemy until the run ends, for eight seconds at most. A rifleman who has lost sight of the enemy fires at the place he remembers. A soldier who is already firing carries on. No burst is laid close to a friendly or across the runner's way, and a burst stops as soon as anyone steps near its line. Turn it off with **Experimental: Covering Fire** under **Combat & Fire**.
 
 * Soldiers keep moving to cover under fire. When a new enemy opens fire, Arma often holds a soldier upright in the open for several seconds. Soldiers now run the whole way along a planned route, round walls and past squadmates, and take over a walk that Arma holds. New orders, waypoint edits and movement locks still stop them. It works outdoors and up to 60 m. Turn it off with **Keep Moving Under Fire** under **Cover & Stance**. It needs **Direct Cover Hops**. Known limit: while a route round an obstacle is planned, Arma places a hidden civilian where the soldier stands for a few frames. A **Civilian present** trigger over a firefight can fire because of it.
 

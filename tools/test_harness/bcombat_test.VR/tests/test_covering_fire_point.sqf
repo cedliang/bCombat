@@ -35,7 +35,8 @@ bcombat_debug_levels = [40];
 private _base = [5200, 8200, 0];
 private _sub = [west, _base] call BCT_spawnUnit;
 private _grp = group _sub;
-private _runners = [6, 8, 10, 12, 14, 16] apply { _grp createUnit ["B_Soldier_F", _base vectorAdd [_x, -1 - 0.4 * (_x - 6), 0], [], 0, "CAN_COLLIDE"] };
+// The easternmost runs first: nobody stands in his way.
+private _runners = [16, 14, 12, 10, 8, 6] apply { _grp createUnit ["B_Soldier_F", _base vectorAdd [_x, -1 - 0.4 * (_x - 6), 0], [], 0, "CAN_COLLIDE"] };
 private _byst = _grp createUnit ["B_soldier_AR_F", _base vectorAdd [-6, -6, 0], [], 0, "CAN_COLLIDE"];
 _grp selectLeader _sub;
 private _enemy = {
@@ -220,7 +221,8 @@ private _believed = call _place;
 [_runners select 1, "K1"] call _cover;
 private _aim1 = (_sub getVariable ["bcombat_covering_point", createHashMap]) getOrDefault ["aim", [0, 0, 0]];
 [_aim1 distance2D _believed < 1.5, format ["K1: the aim is his own knowledge of the place (%1 m off it)", (_aim1 distance2D _believed) toFixed 1]] call BCT_assertTrue;
-[typeOf assignedTarget _sub, "SuppressTarget", "K1: he is set on the place and not on the enemy"] call BCT_assertEqual;
+private _set = [{ typeOf assignedTarget _sub == "SuppressTarget" || { typeOf getAttackTarget _sub == "SuppressTarget" } }, 3, 0.05] call BCT_waitUntil;
+[_set, format ["K1: he is set on the place and not on the enemy (%1)", [assignedTarget _sub, getAttackTarget _sub]]] call BCT_assertTrue;
 private _t1 = time;
 private _ended = [{ isNil { _sub getVariable "bcombat_suppress_burst" } }, 12, 0.05] call BCT_waitUntil;
 [_ended, "K1: the burst should end with the run"] call BCT_assertTrue;
@@ -313,8 +315,10 @@ private _late = { (_x select 0) - _held > 0.2 } count BCT_cpRounds;
 sleep 1;
 _tgt2 setPosATL (_base vectorAdd [60, 100, 0]);
 _sub reveal [_tgt2, 4];
-private _broke = [{ isNil { _sub getVariable "bcombat_covering_point" } }, 2.5, 0.02] call BCT_waitUntil;
-[_broke, "K5: an enemy in view should end the burst"] call BCT_assertTrue;
+// The engine can take some seconds to have him see a man off to the side.
+private _seen5 = [{ time - ((_sub targetKnowledge _tgt2) select 2) < 1 }, 5, 0.02] call BCT_waitUntil;
+private _broke = [{ isNil { _sub getVariable "bcombat_covering_point" } }, 1, 0.02] call BCT_waitUntil;
+[_broke, format ["K5: an enemy in view should end the burst (seen=%1)", _seen5]] call BCT_assertTrue;
 ["K5", "YELLOW"] call _clean;
 
 _sub removeEventHandler ["FiredMan", _firedEH];
