@@ -1,6 +1,7 @@
 // A walk to cover is run along a planned route (lib/route.sqf, lib/hop.sqf) when an enemy never seen before turns up in
 // the frame of the order. It stays out of the walls on the way, and gives way at once to any order, lock or end of the
-// task that comes in the middle of it.
+// task that comes in the middle of it. The shortening of a planned route, tried on one of 40 points, checks at most
+// bcombat_route_shorten_checks lanes and keeps a way from one end to the other over clear lanes or the engine's legs.
 //   open, wall      he gets there, round a wall across the way in the second. Turning on the run, he is drawn moving on
 //                   every frame: the engine moves him 5 to 10 times a second and draws him in between, and a command that
 //                   drops the frames in between, such as setDir, leaves him standing still on most of them
@@ -241,6 +242,48 @@ sleep 3;
 
 private _asker = [west, [2400, 3000, 0]] call BCT_spawnUnit;
 [[_asker] call BCT_waitUnitInit, "asker initialised"] call BCT_assertTrue;
+// _reach is how far apart two points may be for the lane between them to count as clear.
+private _oldChecks = bcombat_route_shorten_checks;
+bcombat_route_shorten_checks = 32;
+BCT_laneClear = bcombat_fnc_route_lane_clear;
+{
+	_x params ["_name", "_reach", "_most", "_kept"];
+	private _points = [];
+	for "_i" from 0 to 39 do { _points pushBack [2400 + _i, 3100, 0] };
+	private _route = [];
+	BCT_lanes = [];
+	BCT_reach = _reach;
+	isNil {
+		bcombat_fnc_route_lane_clear = {
+			params ["", "_from", "_to"];
+			private _clear = _from distance2D _to < BCT_reach + 0.5;
+			BCT_lanes pushBack [_from, _to, _clear];
+			_clear
+		};
+		_route = [_asker, _points, []] call bcombat_fnc_route_shorten;
+		bcombat_fnc_route_lane_clear = BCT_laneClear;
+	};
+	diag_log format ["[BCOMBAT_TEST] INFO shortening %1: %2 lane checks, %3 of 40 points kept", _name, count BCT_lanes, count _route];
+	[count BCT_lanes <= _most, format ["%1: at most %2 lane checks (%3)", _name, _most, count BCT_lanes]] call BCT_assertTrue;
+	[count _route, _kept, _name + ": points kept"] call BCT_assertEqual;
+	[[_route select 0, _route select -1], [_points select 0, _points select -1], _name + ": both ends kept"] call BCT_assertEqual;
+	private _legs = [];
+	for "_i" from 1 to count _route - 1 do {
+		private _leg = [_route select (_i - 1), _route select _i];
+		private _step = (_points find (_leg select 1)) - (_points find (_leg select 0));
+		if (_step != 1 && { _step < 1 || { !((_leg + [true]) in BCT_lanes) } }) then { _legs pushBack _leg };
+	};
+	[_legs, [], _name + ": every leg is the engine's own or was found clear"] call BCT_assertEqual;
+} forEach [
+	["open", 39, 1, 2],
+	["nothing to skip", 1, 32, 40],
+	// He sees eight points on. The 32nd check is the first clear one and skips seven points, the rest stands.
+	["short view", 8, 32, 33]
+];
+bcombat_route_shorten_checks = _oldChecks;
+BCT_laneClear = nil;
+BCT_lanes = nil;
+BCT_reach = nil;
 private _screen = createVehicle ["Land_CncWall4_F", [2406, 3000, 0], [], 0, "CAN_COLLIDE"];
 _screen setDir 90;
 private _planners = { (agents apply { agent _x }) select { !isNil { _x getVariable "bcombat_route_agent" } } };
