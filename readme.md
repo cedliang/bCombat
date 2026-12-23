@@ -1,4 +1,4 @@
-# bCombat v1.28
+# bCombat v1.29
 
 bCombat gives individual AI soldiers in Arma 3 more say in how they carry out their orders. A rifleman under fire can duck behind a low wall, rise to fire over it and catch up when the squad moves on. Another soldier crossing the same ground may see a better chance of reaching safety by pressing on.
 
@@ -12,14 +12,14 @@ You'll need **Arma 3 2.22 or later** and **CBA_A3**. bCombat works in single-pla
 
 1. Extract the release ZIP. Keep the `@bcombat` folder intact. If you're upgrading, replace the previous folder so that an old `bcombat.pbo` can't load alongside `addons/bcombat_main.pbo`.
 2. Add `@bcombat` as a local mod in the Arma 3 Launcher. Enable both CBA_A3 and bCombat.
-3. Start a mission. Look for the **bcombat v1.28 started** hint or open **Addon Options** and look for **bCombat** and **bCombat Advanced**. No editor module or mission script is required.
+3. Start a mission. Look for the **bcombat v1.29 started** hint or open **Addon Options** and look for **bCombat** and **bCombat Advanced**. No editor module or mission script is required.
 
 **Multiplayer.** Load the same versions on the server, headless clients and players' machines. Include both mods in your server and headless client startup parameters. For example, use `"-mod=@CBA_A3;@bcombat"` if those are your folder names. Restart each instance after updating.
 
 Search the Arma log (RPT) on each machine for `[bcombat] role=`. On a dedicated server with the defaults, look for this entry.
 
 ```text
-[bcombat] role=DEDICATED version=1.28 config=CBA enable=true detector=native
+[bcombat] role=DEDICATED version=1.29 config=CBA enable=true detector=native
 ```
 
 A headless client reports `role=HC`. The same line lists the local logging and chat settings.
@@ -28,7 +28,7 @@ A headless client reports `role=HC`. The same line lists the local logging and c
 
 Play a familiar mission with the defaults. Watch a squad come under fire near a wall. Soldiers weigh smoke alongside nearby cover. You may see a short dash to shelter, a pause until the threat eases, then a return to the squad's route. If a patrol investigates a shot, watch where it searches after the shooter moves away.
 
-**In the development build**, since v1.28:
+**New in v1.29:**
 
 - **[A better place to fight](docs/plans/voluntary_positioning_synthesis.md).** A soldier holding cover without a view can move to another position nearby, and again after a new sighting. At a settled AI-led halt with no active waypoint, a soldier behind a blind fence can seek a new firing angle even without an earlier cover order. The default search reaches 40 m for objects and 25 m for buildings. A shorter crossing through open ground can lose to a longer sheltered route. An exposed wall end can win when no sheltered angle is available. Watch the body at the shot and the return to orders. These moves need **Initiative in Lulls** and, for the free start, **Halt Cover**. **Experimental: Contact Cover** stays off, so a moving formation gains no new detour before it is fired on.
 - **[Long strides in combat](docs/plans/long_strides.md).** On a Move waypoint in COMBAT, soldiers in AI-led squads walk longer stretches instead of stopping at every piece of cover. Try a squad through a dense town, then move its waypoint while it is under way. Squads spread out more, and nothing changes during contact. With **Long Strides in Combat** off, eligible followers can still [advance through a leader's pause](docs/plans/movement_fluidity.md).

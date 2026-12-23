@@ -124,6 +124,9 @@ once.
 Distance alone ends a cover hold once a soldier is more than 80 m from
 the squadmate they are due to rejoin. The leader moving away, a new
 order or the end of the threat can still bring them back sooner.
+An AI-led soldier who reaches the usual time limit in cover can stay
+up to ten more seconds to recover from suppression or to use a
+screened view. A leader who stays can delay the squad.
 
 At the wall, watch the soldier's stance. They may duck below the top when
 a round passes, rise briefly to see over it and settle back down. In close
@@ -182,6 +185,14 @@ and rising to look over the obstacle. A blocked view alone leaves the
 soldier ready to take a later opportunity. A remembered position can be
 wrong. Looking there does not guarantee a sighting or a shot.
 
+A soldier in an AI-led squad who holds cover without a view can cross
+to another position nearby, and again after a new sighting. At a halt
+with no active waypoint, a free soldier can make the same choice
+without an earlier cover order. The soldier weighs the crossing and
+the protection left when rising to shoot. Reaching an opening can
+increase exposure or delay the squad. These moves need Initiative in
+Lulls and Halt Cover.
+
 At an AI-led halt with no active waypoint, a crouched rifleman who
 cannot see over the wall may try one short walk to the right edge.
 A clear shot from there can also expose the soldier to return fire.
@@ -205,10 +216,21 @@ followers can still investigate a sound or pursue a contact within the
 waypoint limits. HOLD, GUARD and SENTRY prevent those searches, but can
 still allow short moves to cover within the assigned area.
 
-On a long advance, followers can renew their formation orders while the
-leader moves. A leader leaving cover can rejoin the shared route and
-follow later waypoint edits. You may see several soldiers catch up at
-once, even though each decided separately when to move.
+Long Strides in Combat lets an AI-led squad on a MOVE waypoint in
+COMBAT plan longer stretches of its route instead of stopping at every
+piece of cover. The squad crosses a town much faster and spreads out
+more. The waypoint stays the only destination and a moved waypoint is
+still followed. Nothing changes during contact. Followers plan a long
+stride as soon as they stop. The leader keeps Arma's own stops until
+he has stood for the Long Strides Leader Pause, 20 seconds by default.
+Raise it in the Advanced menu for a tighter, slower squad. Turn Long
+Strides in Combat off for Arma's own pace.
+
+With Long Strides in Combat off, followers can renew their formation
+orders while the leader moves or pauses briefly. You may see several
+soldiers catch up at once, even though each decided separately when to
+move. In either case a leader leaving cover can rejoin the shared
+route and follow later waypoint edits.
 
 For squad movement, give the group an editable MOVE waypoint. An AI
 leader can resume that route even while the last follower is away in

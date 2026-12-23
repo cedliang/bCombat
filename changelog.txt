@@ -1,5 +1,5 @@
-Unreleased
-----------
+v1.29
+-----
 
 * Soldiers keep moving to cover under fire. When a new enemy opens fire, Arma often holds a soldier upright in the open for several seconds. Soldiers now run the whole way along a planned route, round walls and past squadmates, and take over a walk that Arma holds. New orders, waypoint edits and movement locks still stop them. It works outdoors and up to 60 m. Turn it off with **Keep Moving Under Fire** under **Cover & Stance**. It needs **Direct Cover Hops**. Known limit: while a route round an obstacle is planned, Arma places a hidden civilian where the soldier stands for a few frames. A **Civilian present** trigger over a firefight can fire because of it.
 
@@ -20,6 +20,8 @@ Unreleased
 * An AI-led soldier at the ordinary cover time limit can keep a screened position for up to ten more seconds to recover from suppression or use a personal view. This may delay the squad or cost return fire.
 
 * A soldier who starts returning fire while already stopped in cover can take a new Move sooner. Following the order can cost some return fire, especially on withdrawal. Overwatch and voluntary looks from cover keep their current rules.
+
+* Known issue, present since v1.24: a soldier's aiming accuracy and spotting distance can stay lowered after suppression for the rest of the mission. It affects a few soldiers in a large fight.
 
 v1.28
 -----
