@@ -61,6 +61,7 @@ While the `ATTACK` is off, the command below it shows.
 
 - **A cover move that times out under an `ATTACK` still walks on.** 23 of 25 soldiers in the probe went on to the spot after bCombat had given it up. The same interruption would probably end it (*inferred*, not tried). It is a separate change: how often runs time out in a fight, and what more interruptions would cost, was not measured.
 - **About a fifth of cover moves under an `ATTACK` do not arrive**, on v1.29 (227 of 288 arrived) and with the fix (228 of 288). `test_attack_cover` K1 prints the count.
+- **The end of a cover hold can wipe a mission's order** *(found 24 December, on v1.29 and the branch alike, not fixed)*. While an `ATTACK` covers a personal `doMove`, `bcombat_fnc_task_rejoin` still takes the soldier for one standing on bCombat's own `STOP`. Its `doFollow` clears the order underneath ([counts](#results-and-handoff)). The branch asks what the `ATTACK` covers only when it calls off a run.
 - Where a guard refuses the interruption, the old behaviour stays: in a player's squad, under a waypoint that is not followable, in a hold-fire mode, or with a speed limit from elsewhere.
 - Moves given by `doMove` are not affected, and neither is a run that has planned its way elsewhere by the time it is called off.
 
@@ -71,22 +72,28 @@ All on Arma 3 2.22.154089, Linux dedicated, 23 and 24 December 2026.
 | Check | v1.29 | With the fix |
 | --- | --- | --- |
 | `test_attack_cover` as corrected, sixteen fresh missions at once | 0 of 16 passed, each on K2 | 16 of 16 passed |
-| Soldiers called off who came within 6 m of the spot in 14 s (same missions) | 87 of 106 | 0 of 102, the nearest 7.6 m |
 | The same, on the branch with master `d8aa46d` merged in | not run | 63 of 64 passed; one failure [not explained](../research/suite_reliability.md#full-runs-of-23-december) |
+| Soldiers called off who came within 6 m of the spot in 14 s (the missions of the first row) | 87 of 106 | 0 of 102, the nearest 7.6 m |
 | `test_attack_cover` as released, sixteen missions | 8 of 16 passed | not run |
 | Full suites at `--hc -j 4` | [see the reliability report](../research/suite_reliability.md#full-runs-of-23-december) | the same |
 
 Deliberate breaks, two missions each: without the guard for a player's squad K2p fails, and with the soldier's own order ignored K2o fails. With `doMove` in place of `moveTo` K1 fails. With halt cover refusing soldiers under an `ATTACK` K3 fails.
 
-**Behaviour comparison**, v1.29 against the branch, two `ab` runs, no control run of v1.29 against itself yet:
+**Behaviour comparison**, v1.29 against the branch. **Where counted, the benchmarks never reach the changed code, so they show neither gain nor harm.** The behaviour shows in `test_attack_cover` alone.
 
-- `ab1-3be52f9ea357`, the attack benchmarks, 6 repeats, 135 comparable metrics: changes in both directions and no large one. The largest are `attack_openings_codex/gain` 15.58 → 13.31 (lower in 6 of 6 repeats), `attack_red/wCovMove` 1.04 → 0.51 (lower in 5, higher in 1) and `attack_red_damage/wAlive` 4.83 → 4.08 (lower in 5, equal in 1, 12 fights a side).
+- `ab1-3be52f9ea357`, the attack benchmarks, 6 repeats, 135 comparable metrics: changes in both directions. The largest are `attack_openings_codex/gain` 15.58 → 13.31 (lower in 6 of 6 repeats), `attack_red/wCovMove` 1.04 → 0.51 (lower in 5, higher in 1) and `attack_red_damage/wAlive` 4.83 → 4.08 (lower in 5, equal in 1, 12 fights a side).
 - `ab1-79a967af04fd`, the attack openings only, 12 repeats, 96 trials a side: `gain` 18.56 → 17.36, lower in 9 repeats and higher in 3. Everything else level.
-- Both runs together, 144 trials a side: `gain` 17.56 → 16.01, p = 0.25 by permutation over the 18 missions of each side.
-- In three more missions of the attack openings, with a counter around it, `bcombat_fnc_cover_end_leg` was **never called** in 24 trials. The rest of the change to the mod adds two bookkeeping fields and one optional argument, so the fix cannot be what lowers `gain` there. Noise or the order in which the two sides start is the likely cause (*inferred*).
+- `ab1-69fb8bdccec1`, the attack, contact, advance and successive-cover benchmarks, 3 repeats, the branch with master merged in and a log line for every ended cover task. 573 cover tasks ended. 25 of them had run as a `moveTo` under an `ATTACK`, and **none of the 25 was called off**. So the fault this change mends is rare in fights of this size.
 
-These benchmarks show that the attack openings do not reach the changed code. They do not show how often a fight does.
+**`gain` measures something else, and points at another fault.** It is the ground a soldier makes on an order the benchmark gives him 22 s after his cover hold began. The hold may last 20 s, and bCombat's maintenance looks every 3 s, so in some missions the hand-back comes after the order. An `ATTACK` still covers that order, and the hand-back's `doFollow` then wipes it.
+
+| Hand-back of the hold | v1.29: order lost (gain under 5 m) | Branch |
+| --- | --- | --- |
+| Before the order | 1 of 99 | 5 of 106 |
+| After the order | 5 of 6 | 19 of 20 |
+
+In `ab1-69fb8bdccec1` the hand-back came after the order in all three missions of the branch and in none of v1.29, and `gain` read 18.47 → 2.10. It depends on where in its 3 s round the maintenance is when the hold begins, not on the build. The table takes `ab1-79a967af04fd`, `ab1-69fb8bdccec1` and three single runs of the attack openings. It leaves out the trials whose hand-back came 22 to 23 s after the start, too close to the order to say which was first.
 
 **Not checked.** No human playtest. Nothing at 60 fps, on a client machine, or with another mod that gives orders under an `ATTACK`.
 
-**Next.** Coordinator's review. Then decide whether the timed-out run deserves the same treatment, with a benchmark that counts how often it happens in a fight.
+**Next.** Coordinator's review. Then the two faults under [known limits](#known-limits) that stay: the hand-back that wipes a mission's order, which costs a mission more, and the timed-out run. In `bench_attack_codex` give the order either before the hold can expire or well after, so that `gain` stops depending on the maintenance round.

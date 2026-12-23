@@ -248,6 +248,8 @@ All at `-j 4` with the headless client unless noted, zero script errors.
 | `fn2` | branch, `c750b0f` | FAIL | peek_arrival |
 | `fn3` | branch, `c750b0f` | **PASS** | |
 | `fn4` | branch, `b176183` | **PASS** | |
+| `fn5` | branch with master `d8aa46d`, `ed45e0b`, 95 tests | **PASS** | |
+| `fnx` | the same on the written shard plan (`--fixed-shards`) | **PASS** | |
 
 **Each test alone, sixteen fresh missions at once** (passed / run). The last column is the branch with master `d8aa46d` merged in: the skill fix, the framework guards, the route cap and the faster harness.
 
