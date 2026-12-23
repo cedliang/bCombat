@@ -219,3 +219,18 @@ An independent contributor on `dev` studied how to shorten the feedback cycle an
 **Commissioned: `claude/harness_speed`**, the sixth agent, built on `claude/teamfight_harness` at `9dcc7c4` so that it sits on both pending harness changes. Its first commit carries the contributor's two reports and probes. It then adds the cap as a recorded option and measures the four things above on dev2, prototypes a deterministic shard plan with the Headless Client work divided, measures boot contention here, and writes an assessment of acceleration without building it. Nothing under `addons/` changes and every default stays. The brief is `tmp/ov/briefs/harness_speed.md` in the main checkout.
 
 **Before those reports reach master,** the maintainer should decide whether they may name the Antistasi deployment, its launch settings and its frame-rate log.
+
+### What dev2 itself costs, and the run queue
+
+Measured by the coordinator on 23 December between 14:20 and 14:45, with one comparison on the machine: eight no-client servers of one contact benchmark.
+
+| | Measured |
+| --- | --- |
+| Ordinary phases | 2 to 4 of 32 logical CPUs for all eight servers, median 2.5. About 1.03 GiB resident each |
+| Memory | 13.4 to 14.5 GiB available with eight running, 22 GiB with none. Swap is zram. The scheduler's admission leaves room for about 15 processes |
+| Booting eight at once | No peak at five-second resolution, 5 to 8 CPUs. On `dev` booting was the peak |
+| One scene | A prone squad facing an enemy it cannot see: each server climbed to about 3.3 CPUs over a minute, the eight reached 26 of 32, tasks waited for CPU 34% of the time, and the benchmark's own record shows the frame rate falling from 30 to a minimum of 18 |
+
+So the host idles at about 90% through most of a run, memory is the standing limit, and the CPU limit is a property of particular fights. A worker count that suits a small scene starves a costly one, with nothing else on the machine. That last row also means part of `claude/first_contact`'s evidence ran starved, and its agent was told.
+
+**The queue was changed to match.** Until 14:50 the wrapper gave every run larger than two servers the machine to itself, and four agents waited up to two and a half hours behind one long run. It now has four kinds: `small` (two processes, three at a time), `big` (up to eight in ordinary scenes), `heavy` (more than eight, 24 against 24 panels, repeats with a Headless Client) and `solo` (nothing else runs, for measuring the machine). A small, a big and a heavy run share the machine. The harness's own admission is host-wide and keeps memory safe. Each agent was told to compare the frame rate of a run that shared the machine with one that did not, and to repeat a starved case before counting it. Runs queued before the change keep the old behaviour until their agent resubmits them. The host log is `tmp/overnight/hostcpu.csv` in the main checkout.
