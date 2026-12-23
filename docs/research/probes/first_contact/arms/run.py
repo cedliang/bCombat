@@ -30,7 +30,7 @@ SETS = {
     # Cover setting off, as in the study's comparison at rest: one thing cut at a time.
     "C": (False, ["B", "N", "B-skill", "B-stance", "B-fire", "B-danger", "B-level", "B-all", "B-b02", "XB", "B"]),
 }
-SCENES = {"cover_200": ("cover", 200), "cover_80": ("cover", 80), "hidden_120": ("hidden", 120), "open_200": ("open", 200),
+SCENES = {"cover_200": ("cover", 200), "cover_80": ("cover", 80), "hidden_120": ("hidden", 120), "open_200": ("open", 200), "cover_300_lethal": ("cover", 300),
           # The ambushers can be killed.
           "cover_200_lethal": ("cover", 200), "cover_80_lethal": ("cover", 80), "open_200_lethal": ("open", 200),
           # They can be killed, and they advance on the squad.

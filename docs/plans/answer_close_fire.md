@@ -70,3 +70,13 @@ The scenes are those of the [arms probe](../research/probes/first_contact/arms/a
 **The recommendation follows from these:** worth a playtest if 1 succeeds and 2 to 5 hold. If 1 succeeds and one of 3 or 4 fails, I say where it must not be used and do not recommend it as it is.
 
 **The fire order beside it.** Taking the fire task away cost 0.35 ±0.14 kills at 80 m, a lead by the study's rule. A separate panel gives the lead its second run and tests the fire task with `doTarget` in place of `doFire`, the change on `claude/fire_order_release`: `B,B,N` and two squads each for *doTarget*, *no fire task* and one *prototype with doTarget*, 96 missions at 80 m. *doTarget* **holds** if it loses neither kills nor lives beyond 2 SE.
+
+### A second round, written after questions 1 and 2 were read and before its runs
+
+At 80 m the rule brought back the whole gap. At 200 m it changed nothing, because its limit of range switches it off there, and the exploratory arm without the limit gained 0.72 ±0.10 kills for no more deaths (−0.01 ±0.02). So the limit that was meant to protect him costs the gain. The remaining reason to keep it is the enemy who cannot be beaten quickly. Three runs decide, all with the arm *wide*, which is the same rule with no limit but the reach of the weapon:
+
+6. **What survival is given up at 200 m?** `cover_200`, ambushers who take no damage, 20 s, 48 missions of one wave, two squads of *wide* beside two shipped. Shipped halves the deaths of Arma's handling here (0.14 against 0.24 in the contact-posture panels). **Holds** if *wide* keeps at least three quarters of the saving, or if its deaths are within 2 SE of shipped and at most 0.04 higher. **Fails** if it keeps less than half.
+7. **Does it still pay farther off?** `cover_300_lethal`, 60 s, 64 missions. **Holds** by the rule of question 2, **pays** if the kills are higher by more than 2 SE.
+8. **24 against 24,** as question 5, with the limit gone.
+
+**If 6, 7 and 8 hold, the limit goes** from the prototype. If 6 fails, it stays, and the maintainer gets both figures: what the wide rule wins when the enemy can be killed, and what it costs when he cannot.

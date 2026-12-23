@@ -107,11 +107,11 @@ A run lasts 2.50 s in the mean, 1.14 s of it under 1 m/s. Where that goes, over 
 | A route answer lost or late (`claude/sweep_and_routes`) | 102 of 4,460 runs waited more than 0.25 s for their first order, 20 more than 0.5 s | Not here. The median wait is 0.03 s |
 | A run called off under Arma's attack order (`claude/test_reliability`) | 123 runs began under an ATTACK, 44 of them dead. Two were called off for it | Not here |
 | The turn before a direct hop, slower at low frame rates | 0.25 s a run at 30 fps, 0.29 s at 60 | Real, 5% of the deaths on a run, and no slower at 30 fps |
-| A squad whose leader is dead | The first leader was dead when 1,411 runs were asked for. 265 of their men died on them, 24% of the deaths on a run | Not what kills on the run: 19% of these runs end in death against 24% while the leader lives. But 30% of them are called off as *order replaced*, and 45% of soldiers called off are dead within 10 s, against 23% of those who reach a hold |
+| A squad whose leader is dead (`claude/sweep_and_routes`) | Counted in `P5`, whose samples carry the leader's state, 128 missions. 260 of 1,821 runs were asked for while the leader was dead. 35 men died on them, **7%** of the 468 deaths on a run. At the moment of death the leader was dead for 69 of the 468, 15% | A small part here. Such a run ends in death less often (13% against 20%), but it is called off as *order replaced* twice as often: 44% against 22% |
 | The leader himself | 707 runs, **54%** dead, 34% of the deaths on a run | He walks in front, and gets the fire |
 | The ten-second limit for a wounded man (`claude/wounded_cover_time`) | 65 walks of the wounded timed out. 20 soldiers were dead within 10 s of a timeout, of 2,314 dead | It could touch 1% of the deaths at 80 m |
 
-*Whether a dead man still led is inferred from the death of soldier 0.* A new leader takes over after some seconds, which the logs of these panels do not show.
+**A soldier called off in mid-run often dies.** 1,038 of the 4,481 runs end that way, and 45% of those soldiers are dead within ten seconds, against 23% of those who reach a hold. *Whether the new order or the open ground kills him was not examined.*
 
 So the still second is mostly the body: starting to walk, turning and getting up. No single fault in the code holds him there. Removing it would shorten a run that should not have started.
 
