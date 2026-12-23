@@ -7,7 +7,7 @@ After v1.29 the maintainer asked for six pieces of work, each by a contributor i
 | Branch | The question | What can end it early | State |
 | --- | --- | --- | --- |
 | `claude/skill_baseline_fix` | Fix the fault by which a soldier's skill stays lowered after suppression, with a test that fails on master every time, then measure what it cost in fights | Nothing: a fix is wanted | Running |
-| `claude/follower_bound` | Does a follower in a quiet hold, or standing near his slot late in a fight, have protected ground ahead that he could choose? If so, build that move behind a setting and measure it | A count that finds nothing to choose | Running |
+| `claude/follower_bound` | Does a follower in a quiet hold, or standing near his slot late in a fight, have protected ground ahead that he could choose? If so, build that move behind a setting and measure it | A count that finds nothing to choose | **Ended at the count**: nothing to choose. Writing up |
 | `claude/covering_fire_volume` | Review the study of what incoming fire does. Can a soldier fire at a position he remembers while the enemy is out of sight, and can that fire be owned and ended? If so, reopen the covering-fire prototype | The review, or no usable command | Running |
 | `claude/test_reliability` | Four tests fail by turns. For each: a real fault, a fixture too tight, or a dependence on load? Fix what can be shown | Nothing | Running |
 | `claude/first_contact_review` | Review the study of the first ten seconds of contact. What does a switched-off bCombat run, and why does a soldier at rest fire half as fast as Arma's? Research only | Nothing | Running |
@@ -66,6 +66,31 @@ Each contributor recounted the numbers its brief rests on. All of them reproduce
 - **Away from the server it is every suppressed soldier.** On a machine that is not the server the second application comes back through the server, later if the server is slow, and rounded to a step of 1/254. That error is up to 0.002 and the rule's tolerance is 0.001, so bCombat takes its own penalty for the soldier's normal skill, again and again. One suppression and no further fire: 12 of 12 soldiers on a Headless Client lost skill for good, eight of them from 0.5 to 0.10, and 0 of 12 on the server. A player's own squad on his client should be the same. That is inferred and not run.
 - **What follows**: the note in v1.29's changelog, "a few soldiers in a large fight", is true of soldiers local to the server only. Any measurement with soldiers local to a Headless Client has crippled aim and spotting after first contact. The 24 against 24 panels are local to the server and carry the small version.
 - **The fix it is building**: remember bCombat's own recent writes and treat a reading that matches one of them, within the rounding, as its own. A mission's change matches none and is still adopted. Tests on the server and on a Headless Client. A lowered skill written by another mod, such as ACE's flashbang, cannot be told apart this way and stays a written limit.
+
+## The follower's bound ends at its count
+
+The contributor's statement, 23 December about 21:25, not yet recounted. Limits were committed before the first run (`1ea366d`). The runs trace master `67a037c` and change no behaviour: 20 missions each on the panel scene at caps 30 and 60 (`ab1-9bc9f71e714d`, `ab1-e63eb89fafa3`) and in Sofia at 30 (`ab1-de3824691e63`). Candidates come from the mod's own geometry, protection, occupancy and reservation checks, searched to 55 m.
+
+| Moment, lasting 4 s or more | Panel scene, cap 30 and 60 | Sofia |
+| --- | --- | --- |
+| Quiet hold with protected ground ahead, within 40 m of the man and of his leader | 1 of 249 and 0 of 224. The next belt of cover is about 48 m away | 48 of 100 |
+| Standing free near the slot after 90 s, the same | 61 of 168 and 76 of 189. Within 25 m, 21% and 16% | 9 of 19 |
+| How often a mission | Quiet holds 12.4 and 11.2. Late standing 8.4 and 9.4. Median 6 s each | 5.0 and 0.9 |
+
+- **Why it stops.** One move to the nearest such place at every one of those moments would add walking worth 0.008 and 0.011 of follower time, and 0.004 in Sofia. If every second of those states became walking it is 0.025 and 0.033. The gap to v1.25 is about 0.08 and ten pairs resolve 0.05. A perfect version could not be shown to work on this measure.
+- **What the ground loses to today.** In late standing on the panel scene, 17 of 61 and 20 of 76 places beat the worth of advancing in the voluntary position score, and only 9 and 12 of those have a contact recent enough for that comparison to run at all: 21 moves in 40 fights. Metres in the open and no shot from the new place decide the rest. The reactive cover score charges for coming closer to the threat (median −26) and for travel (−23 to −30).
+- **The wider version** (55 m search, 50 m leash) finds ground in 63% of quiet holds and lifts the ceiling to about 0.06. It is a 48 m dash with 26 to 32 m in the open, out of cover he already has. The contributor does not recommend it and the coordinator agreed not to try it.
+
+**What the coordinator takes from it.** The follower is not static because he refuses ground within his leash. On open ground there is none, and in a village the moments are few. The standing gap to v1.25 therefore lies where the late-stall study put it: followers who used to walk on toward the waypoint on a plan of their own. Asked for in the write-up: the finding in terms a player would see (moves a mission), the same breakdown for Sofia, the closer-to-threat charge written down precisely, and the leash named as deliberate.
+
+## The framework guards reproduce, and one rule of the brief changes
+
+The contributor's probe counts on its working tree, about 21:27. Both conflicts reproduce on `67a037c`.
+
+- **The brief's rule would have left him running.** "A captive or animation-locked soldier gets no animation from bCombat" sounds right and is wrong: bCombat's run cycle goes on by itself when nothing replaces it. A bare captive ran 18 to 21 m, and a soldier under an `ANIM` lock 59 m in 20 s and was still running. The released build stops the bare captive in about 1.3 m, by playing its brake over whatever the framework played.
+- **What it is building**: the dash ends at once with no animation. Half a second later one stop is played only if his body is still in bCombat's own run. Poses played with `playMoveNow`, `playActionNow` or the Surrender action then stand, 4 of 4 each, against 0 of 4 on `67a037c`. An unposed soldier stops within about 2.4 m.
+- **What it gets wrong**: a pose sent about 0.3 s after the claim was lost in 2 of 4 runs, where `67a037c` keeps 4 of 4. The coordinator asked for the half second to be watched by animation events instead of sampled once, and for the trade to be stated if that cannot close it.
+- **Also reproduced**: the prone drop under fire overrides a locked animation (6 of 6). A suppressed soldier who goes to the Headless Client and back stays prone or crouched with no suppression left (3 of 3). The second gets a commit of its own.
 
 ## The benchmark mission forces riflemen's bursts to 0.2 s
 
