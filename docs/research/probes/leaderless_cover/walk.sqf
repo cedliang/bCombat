@@ -4,6 +4,7 @@
 //   run    the same, 10 m to his side while he is running after his formation
 //   nohop  the same as near with direct hops switched off
 //   mid    direct hops off, 14 m: a doMove under a living leader, who dies 1.5 s later
+//   native as near, but his squad is outside bCombat's allowed groups: what Arma does with him by itself
 //   led    as route, but the leader lives. He walks on 100 m after 10 s
 // The mate who will lead stands 40 m past the cover. Logged: how each walk ended, whether he stood at the spot until the
 // promotion, the way he made towards the dead man, how long the STOP took after the promotion and when he left the spot.
@@ -47,11 +48,13 @@ private _lanes = [];
 		{ _x disableAI "PATH" } forEach [_u, _l, _m];
 		_u setVariable ["LL_nohop", _kind in ["nohop", "mid"]];
 		_lanes pushBack createHashMapFromArray [
-			["u", _u], ["l", _l], ["m", _m], ["s", _s], ["g", _g], ["kind", _kind], ["way", [14, 9] select (_kind in ["near", "nohop"])], ["asked", -1], ["dead", -1],
+			["u", _u], ["l", _l], ["m", _m], ["s", _s], ["g", _g], ["kind", _kind], ["way", [14, 9] select (_kind in ["near", "nohop", "native"])], ["asked", -1], ["dead", -1],
 			["there", -1], ["held", -1], ["stood", 0], ["towards", 0], ["named", -1], ["stop", -1], ["left", -1], ["end", ""], ["speed", 0], ["seen", 0]
 		];
 	};
-} forEach ["near", "route", "run", "nohop", "mid", "led"];
+} forEach ["near", "route", "run", "nohop", "mid", "led", "native"];
+private _allowed = bcombat_allowed_groups;
+bcombat_allowed_groups = (_lanes select { (_x get "kind") != "native" }) apply { _x get "g" };
 { [[_x get "u"] call BCT_waitUnitInit, "walker initialized"] call BCT_assertTrue } forEach _lanes;
 sleep 5;
 private _dies = time;
@@ -139,6 +142,7 @@ waitUntil { sleep 1; time - _dies > 100 };
 } forEach _lanes;
 [LL_all] call BCT_cleanup;
 bcombat_fnc_hop_eligibility = LL_eligible;
+bcombat_allowed_groups = _allowed;
 bcombat_allow_smoke_grenades = _saved select 0;
 bcombat_degradation_distance = _saved select 1;
 ["walk"] call CM_reply;
