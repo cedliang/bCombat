@@ -136,7 +136,8 @@ The teamfight successor split the late follower standing by what the real leader
 - **It is mostly not a knock-on from the leader standing.** A follower stands almost as much behind a walking leader as behind a standing one, so the leader standing more accounts for 16% of the late follower gap at cap 30 and 21% at cap 60, and under a tenth of the sustained part.
 - **What changed is the follower's destination.** Follower time free on a move order with a planned destination over 25 m away fell from 0.42 to 0.21 at cap 30 and from 0.48 to 0.21 at cap 60. All of master's extra sustained standing after 90 s is men whose destination is within 25 m, about half of them within 5 m of it. The same-build control is flat in every row.
 - **Its reading, inferred:** late in the fight master's followers are in formation with a slot close by, where v1.25's were more often on a far destination of their own. The late-stall predecessor saw the same from the other side: v1.25's followers plan to the waypoint themselves in 0.376 of frames against 0.053.
-- **The holds may come from the same change.** It reports that under a formation plan a hold is tied to the formation leader and capped at 30 s, and under a plan of his own the cap is 15 s and he resumes as soon as it is quiet. The coordinator asked for the file and line.
+- **The holds may come from the same change.** Read in `addons/main/lib/task.sqf` at `c95a855` by the successor, not by the coordinator: a soldier in formation when his cover move starts has his hold tied to the formation leader (lines 2078 to 2080), capped at 30 s (line 2859), and released while the enemy is fresh only once the leader is 5 m farther off, or 10 m under fire. A soldier on a move of his own keeps his planned destination (2082 to 2097), is capped at 15 s and resumes as soon as it is quiet (1203). The text of that rule is the same on v1.25.
+- **What differs in code between the builds:** v1.25 limits the distance to the leader to 25 m where master allows 80 m (`990c240`, v1.27.1); master can extend a hold at its cap; and after cover v1.25 re-issues the remembered destination as a personal move where master sends a soldier on a shared route back with `doFollow` (`a676d6a`, `912483d`). That last one fits v1.25 pulling men out of formation. Nobody has shown that it causes it.
 
 **What this would mean, if the experiments confirm it.** v1.25 kept soldiers moving by taking each of them out of the formation with a personal move to the waypoint. Master keeps them in formation, where under Arma's alarm a man stands at his slot. The leader was never the point. Then the product question is not how to restart a leader. It is how far a soldier in contact should leave his formation, which the charter's leash hierarchy (orders, then formation, then initiative) already frames, and which the maintainer decides. Two measurements bear on it and both are commissioned: master with v1.25's routine restored for every soldier (`claude/late_stall_origin`, on the panel), and **plain Arma on the same panel**, which nobody has measured and which says whether master's standing is simply Arma's formation behaviour. The teamfight successor runs the second with its new observer.
 
@@ -151,7 +152,23 @@ A soldier who stands because he is firing is not stalled. The alarm-strides succ
 | Idle | 33% | 29% | 56% | 78% |
 | Pairs with the idle part higher on master | 7 of 10 | 5 of 10 | 8 of 10 | 7 of 10 |
 
-**The size of the gap is solid. Its split into shooting and idling is not.** It differs between the caps and holds in barely more than half the pairs. Until it is settled, nobody should describe the whole gap as stalling. The alarm-strides successor is running the same split with its own reader before it hands back.
+On every standing sample the split is unsteady: it differs between the caps and the idle part is higher on master in barely more than half the pairs.
+
+**On sustained standing the idle part is solid.** The alarm-strides successor ran the same split with its own reader, `standing.py` on `claude/alarm_strides`, and its figures for every standing sample match the table above. It then restricted the count to stands of four seconds or more:
+
+| Sustained standing, gap as a share of living attacker time (pairs with master higher) | Gap | Fired in the last 3 s | Idle |
+| --- | ---: | ---: | ---: |
+| Cap 30, after 20 s | +0.107 | +0.059 (9) | +0.042 (10) |
+| Cap 60, after 20 s | +0.117 | +0.048 (9) | +0.054 (10) |
+| Cap 30, after 90 s | +0.124 | +0.066 (8) | +0.064 (10) |
+| Cap 60, after 90 s | +0.125 | +0.035 (8) | +0.081 (9) |
+
+- **About half of master's extra sustained standing at 30, and a third at 60, is soldiers who have just fired.** Master's attackers also fire more overall, standing or not.
+- **The idle part is real**: 0.06 to 0.08 of attacker time after 90 s, higher on master in 9 or 10 of 10 pairs at both caps. A follower's own sustained idle time is 0.172 against 0.237 at cap 30 and 0.167 against 0.248 at cap 60.
+- **Almost none of the followers standing free on a move order is only watching an enemy.**
+- **A cure should aim at the idle part and leave the firing part alone.**
+- **Leader stalls of ten seconds or more**, seconds in ten missions, v1.25 and master: at cap 30, firing 140 and 401, idle 54 and 205. At cap 60, firing 214 and 200, idle 78 and 337, and standing more than 25 m ahead of the squad 20 and 217. So at 60 none of the leader's difference is firing: it is idling and waiting ahead of the squad.
+- "Fired" is what he was doing, not why he stood. The log cannot say whether he would have moved had he not been shooting.
 
 ### `claude/late_stall_origin`
 
@@ -186,5 +203,7 @@ A soldier who stands because he is firing is not stalled. The alarm-strides succ
 
 - The headline rows reproduce: sustained stops 0.29 against 0.39 in 10 of 10 pairs, the same-build control at +0.00, leader stalls 17 (232 s) against 40 (769 s). Both builds ran the same mission digest and the unit is the mission pair throughout.
 - **Would not sign "leaders carry it"**, nor "the extra stillness is late, on a move order without a task" as a summary of the +0.10, nor either at 60. See above.
-- **`fpsmin` is likely a harness artefact and not starvation.** The observer's own minimum also reads 4 to 5 in all 20 missions of each 30 fps panel checked, including those that had the machine alone, with no frame of the fight over 85 ms. The hypothesis is that the engine's 16-frame window still holds slow frames from before the mission started. Unproven: the first test of an ordinary suite rarely shows it, 4 of 321. A probe is planned. Until then `fpsmin` on a panel says little, and the average rate and `ratiomin` carry the check.
+- **`fpsmin` is settled as a harness artefact.** The engine reports the longest of its last 16 frames and the harness first reads it 0.5 s after the start. At 30 frames a second that is 15 or 16 frames, so the reading either just includes the mission's loading frame (about 4) or just misses it (about 17). At 60 it misses it. A value near 4 with normal `fps` and `ratiomin` means nothing. The harness-speed successor was asked to make the harness skip the first second and report the longest frame in milliseconds with its time.
+- **Merge readiness so far.** The observer's timer is opt-in: one new calibration scenario installs it. The trial merge with master `39c1998` has no conflicts and changes nothing under `addons/`. An ordinary `ab` run gives the same plan, mod, PBO and server configuration digests on master and on the merge. The mission digest differs, because the mission folder gains five benchmark files. `hemtt check`, the build, the self-test and both tool test files pass. **The full suite on the merge failed**: 89 passed, 2 failed, zero script errors, `test_hc_locality` passed. The two are `test_initiative` and `test_c3_hop_guards`, both of which have failed at a low rate on master before. The successor is repeating each alone on the base and on the merge.
+- **With `claude/harness_speed`:** no conflicts, and the same tree in either order. This branch goes in first, because that one already contains most of it.
 
