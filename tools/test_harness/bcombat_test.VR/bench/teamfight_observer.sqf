@@ -30,6 +30,18 @@ BTF_stanceCode = {
 	}
 };
 
+// Behaviour names as numbers for the squad line: CARELESS 0, SAFE 1, AWARE 2, COMBAT 3, STEALTH 4, other 5.
+BTF_behCode = {
+	switch (_this) do {
+		case "CARELESS": { 0 };
+		case "SAFE": { 1 };
+		case "AWARE": { 2 };
+		case "COMBAT": { 3 };
+		case "STEALTH": { 4 };
+		default { 5 };
+	}
+};
+
 BTF_cmdCode = {
 	switch (currentCommand _this) do {
 		case "": { 0 };
@@ -946,6 +958,24 @@ BTF_runObservedFight = {
 			private _tuples = _uids apply { (BTF_uStats select _x) get "lastTickTuple" };
 			["BTF_TICK", str [_relSec, _sqIdx, _tuples]] call BTF_emitTag;
 		} forEach _squads;
+		// Per squad: Arma's alarm ("combatBehaviour group"), the leader's order ("combatBehaviour unit"), how many
+		// living members are ordered COMBAT, how many live, and whether a group record "bcombat_combat_order" exists
+		// (a build that hands its COMBAT order back keeps one while it holds that order). Read only.
+		private _beh = _squads apply {
+			private _grp = _x get "group";
+			private _live = (_x get "units") select { alive _x };
+			private _ldr = leader _grp;
+			if (isNull _grp || { _live isEqualTo [] }) then { [-1, -1, 0, 0, 0] } else {
+				[
+					(combatBehaviour _grp) call BTF_behCode,
+					if (!isNull _ldr && { alive _ldr }) then { (combatBehaviour _ldr) call BTF_behCode } else { -1 },
+					{ combatBehaviour _x == "COMBAT" } count _live,
+					count _live,
+					[0, 1] select (!isNil { _grp getVariable "bcombat_combat_order" })
+				]
+			}
+		};
+		["BTF_SQBEH", str [_relSec, _beh]] call BTF_emitTag;
 	};
 
 	while { time - BTF_t0 < _window } do {
