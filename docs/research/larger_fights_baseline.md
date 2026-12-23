@@ -1,6 +1,6 @@
 # Larger fights on current master: does the advance still stall?
 
-[Research queue](README.md) · Last updated 2026-12-23 · Tested refs master `c95a855`, v1.25 `527e4d9`, control `5f6d839`, hand-back `28bd50b` · Fixture: the teamfight harness on `claude/teamfight_harness` (`944039d`, then `6f3fa60`) · [Replay kit](probes/larger_fights_baseline/README.md) · [Harness record](../plans/teamfight_benchmarks.md)
+[Research queue](README.md) · Last updated 2026-12-23 · Tested refs master `c95a855`, v1.25 `527e4d9`, control `5f6d839`, hand-back `28bd50b`, advance under contact `707a734`, formation-refresh control `5e0656f` · Fixture: the teamfight harness on `claude/teamfight_harness` (`944039d`, then `6f3fa60`) · [Replay kit](probes/larger_fights_baseline/README.md) · [Harness record](../plans/teamfight_benchmarks.md)
 
 ## Answer
 
@@ -48,17 +48,22 @@ python3 tools/run_tests.py ab --base c95a855 --head 28bd50b -k bench_teamfight -
   --repeat 3 -j 4 --fresh-missions --randomize-order --order-seed 20261225     # ab1-cde2b6ef98fa
 python3 tools/run_tests.py ab --base 5f6d839 --head c95a855 -k bench_teamfight --scenario $SC \
   --repeat 5 -j 4 --fresh-missions --randomize-order --order-seed 20261226     # ab1-c5369f37c142
+python3 tools/run_tests.py ab --base c95a855 --head 707a734 -k bench_teamfight --scenario $SC \
+  --repeat 5 -j 4 --fresh-missions --randomize-order --order-seed 20261227     # ab1-cfaf130d8e2b, follow-up
+python3 tools/run_tests.py ab --base c95a855 --head 5e0656f -k bench_teamfight --scenario $SC \
+  --repeat 3 -j 4 --fresh-missions --randomize-order --order-seed 20261228     # ab1-6011643155d6, follow-up
 
 # Readers, for each run directory
 python3 tools/analyze_benchmarks.py .hemttout/test/ab/<run_id>
 python3 tools/teamfight_analysis.py .hemttout/test/ab/<run_id> --report <paired>.md --json <paired>.json
 python3 -I docs/research/probes/larger_fights_baseline/recount.py .hemttout/test/ab/<run_id> --json <recount>.json
+python3 -I docs/research/probes/larger_fights_baseline/bounds.py .hemttout/test/ab/<run_id> --list late   # follow-up runs
 ```
 
 Raw run directories, kept in the study's worktree `/home/ced/Projects/bCombat/.claude/worktrees/agent-a35d4d84388214fc2` and ignored by Git:
 
 - `.hemttout/test/ab/ab1-f6a503c2a9af` (v1.25 against master) and `.hemttout/test/ab/ab1-56e41edb9bf2` (same-build control), run from the worktree at `944039d`.
-- `tmp/runner/.hemttout/test/ab/ab1-cde2b6ef98fa` (hand-back) and `tmp/runner/.hemttout/test/ab/ab1-c5369f37c142` (`5f6d839`), run from a detached checkout of `6f3fa60` at `tmp/runner`, so that commits in the worktree could not touch a run in progress.
+- `tmp/runner/.hemttout/test/ab/ab1-cde2b6ef98fa` (hand-back) and `tmp/runner/.hemttout/test/ab/ab1-c5369f37c142` (`5f6d839`), run from a detached checkout of `6f3fa60` at `tmp/runner`, so that commits in the worktree could not touch a run in progress. The follow-up runs `tmp/runner/.hemttout/test/ab/ab1-cfaf130d8e2b` (advance under contact) and `tmp/runner/.hemttout/test/ab/ab1-6011643155d6` (formation-refresh control) came from the same checkout, as `heavy` runs that shared the machine.
 
 The second pair of runs used `6f3fa60`, whose observer also writes the squad line `BTF_SQBEH` (Arma's alarm, the leader's order, members ordered COMBAT, the hand-back record). Its other outputs are unchanged, but the mission digest differs, so the first two runs and the last two are separate fixtures for `analyze_benchmarks.py`.
 
@@ -204,6 +209,80 @@ From the recount, attackers after 20 s, pooled: standing still 0.71 against 0.74
 With the alarm up throughout, the branch's code differs from master only in bookkeeping: it notes the squad's earlier orders when bCombat escalates, marks each close shot as a stir and checks the record once per maintenance pass. None of that issues an order. I read the differences in casualties and objective arrival as the spread between runs of the same behaviour, with six pairs and descriptive intervals. Whether the leader was ordered COMBAT at all is itself a race: bCombat's first escalation and Arma's alarm both arrive in the first 8 s, and A3 Support got bCombat's order in 2 of 6 missions on master and 3 of 6 on the branch.
 
 **The stall happens under Arma's alarm.** In the six master missions of this run, Arma's alarm was up in every leader second after 20 s, early and late, still or moving, and in every second of all 20 leader stall episodes. The control run agrees on both builds: in its ten master and ten `5f6d839` missions the alarm was up in every leader second after 20 s and throughout all 47 and 29 stall episodes, and it never lapsed for any squad (0 lapses in 120 squad-fights). Long strides and the hand-back both wait for Arma's alarm to be down, so on this scene neither can reach the leader who stalls. v1.25's alarm was not logged: its two runs used the observer before the squad line.
+
+## Follow-up: prototypes that aim at the late stall
+
+Added 23 December, at the coordinator's request, after the baseline above. Same scene, invocation and readers, from the runner checkout at `6f3fa60`, whose mission is the one used for the hand-back and `5f6d839` runs.
+
+**Answer: (a), the advance-under-contact prototype rarely acts here either.** It bounded 19 times in ten fights, nine of them by attacking leaders, and ended 6 of the 36 leader stalls of 10 s or more. The late-fight leader rows and sustained stops stay within the same-build spread. When it does act it does what it was written to do: the leader runs about 24 m forward to a screened slot, unhit, and ends about 20 m further ahead of the squad, then stands again. FORMATION_REFRESH_ANSWER
+
+### The advance-under-contact prototype
+
+`ab1-cfaf130d8e2b`: master `c95a855` against `claude/advance_under_contact` `707a734`, ten mission pairs, seed 20261227, 834 s, all healthy. A soldier on the squad's live MOVE route who has stood without gaining 4 m toward the waypoint for 10 s (a leader) or 8 s (a follower), is not under fire and perceives an enemy is offered a screened cover slot farther along the route in the shared voluntary comparison. If chosen, it runs as a cover task with the trigger `advance`, on by default on that branch. [bounds.py](probes/larger_fights_baseline/bounds.py) counts these bounds from the owner-log entries the observer already logs, so both builds ran the same mission file and master simply logs none.
+
+**How often.** Launched bounds, ten fights, by who and when:
+
+| Who | Bounds | 13+ / 7–12 / 6 or fewer defenders alive | 0–30 / 30–90 / after 90 s |
+| --- | ---: | :---: | :---: |
+| Attacking leaders | 9 | 0 / 4 / 5 | 0 / 4 / 5 |
+| Attacking followers | 7 | 1 / 3 / 3 | 0 / 3 / 4 |
+| Defenders | 3 | 1 / 1 / 1 | 0 / 0 / 3 |
+
+It reaches the soldier it was written for: each of the nine leaders had stood free for 6 to 18 s before bounding, and six of the bounds ended a stall episode of 10 s or more. But the prototype's leaders had 36 such episodes, so five in six ended without one. Why the others got no bound is not in these logs. The searches and offers are logged only at bCombat's debug level 30.
+
+**Late-fight rows.** Master / prototype, ten pairs (seven reached six or fewer defenders on both sides). The control is the same-build run of master ([above](#v125-against-master-with-a-same-build-control)).
+
+| Measure | Master | Prototype | Pairs | Control |
+| --- | ---: | ---: | :---: | :---: |
+| Leader stall episodes of 10 s or more after 20 s, ten missions | 37 (610 s) | 36 (533 s) | 5/0/5 by seconds | 33 (574 s) / 34 (554 s), 3/0/7 |
+| Leader still on MOVE without a task, six or fewer defenders | 0.48 | 0.42 | 4/0/3 | 0.56 / 0.51, 6/0/1 |
+| Follower still on MOVE without a task, six or fewer defenders | 0.53 | 0.49 | 4/0/3 | 0.52 / 0.52, 4/0/3 |
+| Leader still on MOVE without a task, after 90 s | 0.44 | 0.39 | 6/0/4 | 0.52 / 0.49, 7/0/3 |
+| Follower still on MOVE without a task, after 90 s | 0.45 | 0.44 | 5/0/5 | 0.50 / 0.47, 5/0/5 |
+| Sustained stops | 0.39 | 0.38 | 7/1/2 | 0.38 / 0.39, 6/1/3 |
+| Attackers moving after 90 s | 0.29 | 0.30 | 3/0/7 | 0.31 / 0.29, 6/0/4 |
+| Four or more of a squad advancing at once | 0.07 | 0.09 | 3/2/5 | Δ −0.01, 5/1/4 |
+
+Shares are means over missions, from the recount's pair table, so they differ a little from the pooled figures earlier in this report. Late leader stillness pooled fell from 0.50 to 0.43. But across the seven pairs that reached six or fewer defenders on both sides, the difference averages −0.00, and the two sides of the same-build run differed by 0.07. Nothing in this table separates from the control.
+
+**Cost side.**
+
+| Measure | Master | Prototype | Δ | 95% interval | Pairs | Control Δ (pairs) |
+| --- | ---: | ---: | ---: | ---: | :---: | :---: |
+| Attackers alive at 150 s | 0.77 | 0.77 | −0.00 | −0.14 to +0.14 | 4/0/6 | −0.05 (5/0/5) |
+| Defenders alive at 150 s | 0.18 | 0.18 | +0.00 | −0.11 to +0.16 | 8/0/2 | +0.06 (3/2/5) |
+| Attacker gain along the axis, m | 58.8 | 66.5 | +7.8 | −3.3 to +18.6 | 4/0/6 | −3.3 (4/0/6) |
+| Exposed idle | 0.12 | 0.12 | −0.00 | −0.01 to +0.01 | 5/1/4 | −0.01 (5/3/2) |
+| Blind stationary behind cover | 0.12 | 0.15 | +0.03 | +0.01 to +0.05 | 1/1/8 | −0.01 (5/0/5) |
+| Rounds from protected positions with a confirmed sighting, per soldier | 13.8 | 11.9 | −1.9 | −3.4 to −0.3 | 8/0/2 | −0.3 (5/0/5) |
+| Hits from those positions, per soldier | 0.95 | 0.89 | −0.07 | −0.19 to +0.07 | 6/1/3 | −0.00 (6/0/4) |
+| Cover moves abandoned, per mission | 12.0 | 9.2 | −2.8 | −5.7 to +0.1 | 6/1/3 | −2.4 (6/2/2) |
+| Leader's lead over the squad's mean position, m | 9.0 | 10.7 | +1.7 | | 3/0/7 | −1.3 (6/0/4) |
+| Leader more than 5 m ahead | 0.61 | 0.63 | +0.02 | | 5/0/5 | −0.03 (6/0/4) |
+| Leader's lead, six or fewer defenders, m | 13.7 | 13.7 | +0.8 | | 3/0/4 | +1.6 (3/0/4) |
+
+Two measures moved against the prototype beyond the control: blind stationary time (8 of 10 pairs) and rounds from protected positions with a confirmed sighting (8 of 10). Nineteen bounds cannot carry them by their own time. Sixteen attacker bounds of about 10 s, with the holds after them, are about 1% of attacker time at most. Two readings remain, and this panel cannot separate them. One is chance across the forty-odd measures. The other is the offers: a soldier who gets one also has ordinary travel valued lower in the comparison, so an offer that loses can still change what wins. The lead over the squad did not change overall.
+
+**What a bound looks like.**
+
+| Bounds by attacking leaders | All (9) | Six or fewer defenders (5) |
+| --- | ---: | ---: |
+| Run, m | 24 | 18 |
+| Gain toward the waypoint, m | 23 | 18 |
+| Seconds to landing | 9.7 | 7.6 |
+| Reached a hold (others abandoned on the way) | 6 of 9 | 2 of 5 |
+| Lead over the squad at start and landing, m | 12 → 32 | 10 → 25 |
+| Screened, two or more torso points, at landing | 9 of 9 | 5 of 5 |
+| An enemy with a line of sight at landing | 2 of 9 | 2 of 5 |
+| Hit or killed during the bound or the next 10 s | 0 | 0 |
+| Further gain in the next 10 s, m | 3 | 5 |
+| On MOVE without a task 10 s after landing | 7 of 9 | 3 of 5 |
+
+The leader runs forward, lands screened and is not hit. Then it stands again, now far ahead of its squad, and the squad does not close the gap. Twenty seconds after landing the lead was still 12 to 48 m (median about 35) in the eight bounds whose squad was still fighting. Followers' bounds (7) ran 22 m but gained only 7 m toward their slots, and kept their place in the squad (lead −2 → +1 m). Example: `ab1-cfaf130d8e2b` `head-s10.log`, leader uid 0 bounding at 82 s with six defenders left. It covered 28 m in 17 s, from 18 m to 44 m ahead of its squad, screened, with no enemy in sight, then stayed there on MOVE, 45 m ahead 20 s later.
+
+**Frame rate.** This panel shared the machine with other agents' runs; the earlier ones had it alone. Mean server frame rate 30.1 in every mission, `ratiomin` 0.90 to 0.93 (alone 0.91 to 0.92), `simWall` 1.00. Frame time at the 95th percentile averaged 45 to 46 ms (alone 42) and the observer's step 6.0 ms (alone 4.5 to 5.1). `fpsmin` fell to 3.7 to 4.5 in 10 of 20 missions, 6 master and 4 prototype, against 14.9 to 17.9 in all 72 missions run alone. The observer's own frame-time count in those fights has no frame over 85 ms. That does not fit a 16-frame average of 4 fps, so the dip is unexplained. The host had 3 to 16 of 32 logical CPUs busy and 8 to 14 GiB free (`hostcpu.csv`, 15:29 to 15:43). I judged no pair starved, because simulation kept real time and no observed frame was long. I counted every pair: the dipped missions fall on both builds and their measures do not sit apart from the others. REFRESH_PERF
+
+FORMATION_REFRESH_SECTION
 
 ## Implications
 
