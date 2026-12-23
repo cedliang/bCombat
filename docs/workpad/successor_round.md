@@ -158,6 +158,28 @@ The teamfight successor split the late follower standing by what the real leader
 
 **What this would mean, if the experiments confirm it.** v1.25 kept soldiers moving by taking each of them out of the formation with a personal move to the waypoint. Master keeps them in formation, where under Arma's alarm a man stands at his slot. The leader was never the point. Then the product question is not how to restart a leader. It is how far a soldier in contact should leave his formation, which the charter's leash hierarchy (orders, then formation, then initiative) already frames, and which the maintainer decides. Two measurements bear on it and both are commissioned: master with v1.25's routine restored for every soldier (`claude/late_stall_origin`, on the panel), and **plain Arma on the same panel**, which nobody has measured and which says whether master's standing is simply Arma's formation behaviour. The teamfight successor runs the second with its new observer.
 
+### Plain Arma: master stands about as much, and v1.25 is the outlier
+
+Master against master's own code with bCombat off and Arma's danger FSM restored (`2e7063c`, a local instrument), ten pairs per cap, new observer, healthy: `ab1-1124d144f0c0` at cap 30 and `ab1-e10d20edb2b3` at cap 60 in the teamfight successor's `tmp/runner_off`. Each fight runs one build on both sides, so these are differences between whole fights.
+
+**The coordinator's count**, standing share of living attackers between 20 and 60 s (`tmp/ov/coord_check/window_stand.py`):
+
+| | Cap 30 | Cap 60 |
+| --- | --- | --- |
+| Plain Arma and master | 0.799 and 0.773, master higher in 4 of 10 pairs | 0.807 and 0.760, master higher in 1 of 10 |
+| v1.25 and master, the rerun | 0.741 and 0.780, 7 of 10 | 0.751 and 0.781, 8 of 10 |
+
+**The successor's count** of sustained stops in the same window agrees: 0.52 and 0.54 at cap 30, 0.52 and 0.51 at cap 60, against 0.48 and 0.55, and 0.47 and 0.57, for v1.25 and master.
+
+- **Master stands about as much as Arma without the mod, a little less. v1.25 is the build that stands less.** "Too static" is true beside v1.25 and not beside plain Arma.
+- **The kind of standing differs.** A plain soldier stands free on a move order in the open. Master's stands in cover or in a fire pause: still in the open with no fire and no cover move, 0.26 against 0.13 and 0.12.
+- **Formation is Arma's normal state.** Plain followers are on a formation plan 86% to 89% of the time. v1.25's personal destinations are the exception.
+- **The stalling leader is there without the mod.** Counted from 20 s until the fight ends, plain leaders stall 3.2 times as much as master's at cap 30 and 1.6 times at cap 60.
+- **What master gives up and gets.** Attackers alive at the end 0.37 against 0.78 at cap 30 and 0.52 against 0.86 at cap 60. Attackers within 35 m of the objective 0.33 against 0.03, and 0.40 against 0.05. So plain Arma reaches the objective in 150 s and loses most of the squad doing it, and master keeps about twice as many alive and does not arrive.
+- **Rows after 90 s cannot be compared on this panel.** Three quarters of plain attackers' time after 90 s comes after the last defender has died. The successor's `while_fighting.py` counts only while a defender lives. By that count the gap to v1.25 after 90 s stands (0.287 against 0.449 at cap 30, 0.250 against 0.454 at cap 60).
+
+**Where this leaves the three builds on this scene.** Plain Arma walks onto the objective and dies. v1.25 moved almost as freely, took more ground and killed more than master for the same losses, with squads that broke formation and ignored a moved waypoint. Master survives best, obeys its waypoints, fights from cover, and does not close the last distance in the time. None of this has been played.
+
 ### Standing and firing
 
 A soldier who stands because he is firing is not stalled. The alarm-strides successor found that about half of a master leader's stall seconds have a shot of his in the last 3 s. The coordinator counted the same for every attacker on the reference panel from the shot events (`tmp/ov/coord_check/stand_fire.py`: fired in the last 3 s first, then an enemy in personal sight, then idle).
