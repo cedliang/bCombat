@@ -295,6 +295,18 @@ if (!_bootReady) then {
 			if (count BCT_groundCells > 0) then {
 				diag_log text format ["[BCOMBAT_TEST] GROUND %1 %2", _testName, ((keys BCT_groundCells) joinString " ") select [0, 900]];
 			};
+			// A smoke grenade burns on for about a minute after its test, and AI on that ground cannot see through the
+			// cloud: a later test's soldiers never find their enemy. Delete what still burns (the cloud goes within
+			// seconds) and name the cells.
+			private _smoke = [];
+			{
+				private _p = getPosATL _x;
+				_smoke pushBackUnique format ["%1:%2", floor ((_p select 0) / BCT_groundCell), floor ((_p select 1) / BCT_groundCell)];
+				deleteVehicle _x;
+			} forEach ([4096, 4096, 0] nearObjects ["SmokeShell", 7000]);
+			if (_smoke isNotEqualTo []) then {
+				diag_log text format ["[BCOMBAT_TEST] SMOKE %1 left burning, deleted: %2", _testName, (_smoke joinString " ") select [0, 900]];
+			};
 			if (BCT_dragUnits isNotEqualTo []) then {
 				diag_log text format ["[BCOMBAT_TEST] POSE %1 drag=%2 first=%3 units=%4", _testName, count BCT_dragUnits, BCT_dragFirst toFixed 1,
 					(BCT_dragUnits apply { [str _x, side _x, animationState _x, (_x in BCT_groundStanding)] }) select [0, 12]];
