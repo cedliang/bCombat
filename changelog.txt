@@ -1,3 +1,8 @@
+Unreleased
+----------
+
+* A soldier under fire whose run to cover is broken off by Arma's own attack order looks for cover once more about two seconds later. One long server frame, as when a mission saves or spawns units, no longer makes him forget it and stay in the open.
+
 v1.29
 -----
 
