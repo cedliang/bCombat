@@ -38,6 +38,7 @@ The [current gameplay investigations](../README.md#current-gameplay-investigatio
 - [Full-suite reliability](suite_reliability/README.md): engine probes, archive reader and shard replay
 - [How a soldier's skill reads back](skill_readback/README.md) after a write, on the server and a client
 - [Firing range](skill_hit_curve/README.md): hits and spotting by sub-skill, difficulty and the engine's own suppression, and every round of the fire-effect lanes, with its own launchers
+- [What ends a fire order](fire_order_release/README.md): `doFire` against `doTarget` under hold fire, ways to take an order back, and fire delivered in whole fights
 - [Fire at an enemy out of sight](unseen_fire/README.md): what makes a soldier fire at a remembered place, how to end it, and readers for the covering-fire panels and whole fights
 - [Late pose after a claim](framework_compatibility/README.md), for the framework guards
 

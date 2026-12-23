@@ -117,6 +117,13 @@ def compare(n, half):
     return lanes
 
 
+def mission(n):
+    """The mission's own order to fire while bCombat's fire task runs: at another enemy, and together with hold fire."""
+    return [["second enemy, YELLOW", n, [[0.1, "task"], [2.5, "second", "fireSecond"], [8, "BLUE"]]],
+            ["second enemy, BLUE at once", n, [[0.1, "task"], [2.4, "second"], [2.5, "BLUE", "fireSecond"]]],
+            ["same enemy, BLUE at once", n, [[0.1, "task"], [2.5, "BLUE", "doFire"]]]]
+
+
 def main():
     name = sys.argv[1]
     if name == "native1":
@@ -130,9 +137,17 @@ def main():
         waves = [[28, helpers(6)], [16, opening(10)]]
     elif name == "native5":
         waves = [[16, compare(10, 0)], [20, compare(10, 1)], [28, width("doTarget", 6)[:7]]]
+    elif name == "safety":
+        # bcombat_allow_lof_safety is off by default. After the six seconds of its own lock, hold fire, then a free lane.
+        waves = [[34, [["friend, over, friend gone, BLUE", 8, [[0.1, "task"], [2.5, "friend"], [5, "clear", "mute"], [14, "friendGone", "BLUE"]]],
+                       ["friend, over, BLUE, friend gone", 8, [[0.1, "task"], [2.5, "friend"], [5, "clear", "mute"], [14, "BLUE"], [15, "friendGone"]]],
+                       ["friend stays, task runs", 8, [[0.1, "task"], [2.5, "friend"]]],
+                       ["no friend", 8, [[0.1, "task"]]]]]]
+    elif name == "mission":
+        waves = [[20, mission(24)]]
     elif name == "mod1":
         waves = [[28, width("task", 6)], [30, blocked(8)], [90, life("task", 6)]]
-    print(json.dumps([waves, []]))
+    print(json.dumps([waves, [["bcombat_allow_lof_safety", True]] if name == "safety" else []]))
 
 
 if __name__ == "__main__":
