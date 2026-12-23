@@ -1,6 +1,6 @@
 # Cover while a squad has no leader
 
-State: prototype on `claude/leaderless_cover`, cut from `claude/sweep_and_routes` (`9d67a09`). Experimental. The maintainer decides whether it merges. Switch: `bcombat_leaderless_cover` in [task.sqf](../../addons/main/lib/task.sqf), a script variable without a CBA setting.
+State: prototype on `claude/leaderless_cover`, cut from `claude/sweep_and_routes` (`9d67a09`), built and measured. Experimental. The maintainer decides whether it merges. Switch: `bcombat_leaderless_cover` in [task.sqf](../../addons/main/lib/task.sqf), a script variable without a CBA setting. 0 is off, 1 is the default, 2 lets a man rejoin at once when a leader is named.
 
 ## The problem
 
@@ -71,4 +71,110 @@ Runs: 80 m YELLOW at 60 frames a second, 64 missions, for value 1 and again for 
 
 ## Evidence
 
-To follow.
+**In short.** A soldier now stays in the cover he reached after his leader fell, and nobody runs after the dead man from there. That he survives more often because of it is not shown: at 80 m the deaths come out the same, a little lower under YELLOW and not under RED. The criteria above are met, so the switch is on with value 1.
+
+### Does he get there and stay
+
+[walk.sqf](../research/probes/leaderless_cover/walk.sqf) on a server at 60 (twice) and 30 and on a Headless Client, six men a case and run. The numbers are men in cover when Arma names the next leader.
+
+| Way into cover | Branch, values 1 and 2 alike | Base |
+| --- | --- | --- |
+| Hop, planned route, running man | 6 of 6 in every run | 0 |
+| Leader falls while he is on his way | 6 of 6, once 5 of 6: released for a grenade 1.8 m away | 0 |
+| Walked towards the dead man | 0 to 1.5 m | 20 to 84 m |
+| No hop possible | Not in cover, drifts 40 to 64 m | The same. A squad outside bCombat drifts 45 to 68 m, so this is Arma's own |
+
+- **After the promotion** (value 1) the STOP comes within 0.02 to 0.23 s. He leaves the spot 2.1 to 4.8 s after it, when the hold ends by its own rules.
+- **The probe that showed the fault**, `dead_walk`, five runs: with a hop 30 of 30 held, base 0 of 30. With hops off nobody is held on either build, and he drifts 21 m against 35 m. With a living leader both builds are alike.
+
+### Fights at 80 m, where the effect was expected
+
+Per squad whose leader fell, new path minus both references, 90% interval. *Window* is the time without a leader and the 5 s after it.
+
+| Run, missions | Deaths in the window | Deaths in the whole fight | Ambushers killed | Seconds in view, window |
+| --- | --- | --- | --- | --- |
+| YELLOW at 60, value 1, 64 | -0.23 (-0.44 to -0.03) | -0.34 (-0.61 to -0.07) | +0.18 (-0.04 to +0.39) | -1.6 (-3.3 to +0.2) |
+| RED at 30, value 1, 48 | +0.02 (-0.21 to +0.25) | +0.31 (+0.02 to +0.59) | -0.22 (-0.47 to +0.02) | -1.4 (-3.4 to +0.7) |
+| **Both, as planned, 112** | **-0.13 (-0.29 to +0.02)** | -0.07 (-0.28 to +0.13) | +0.01 (-0.16 to +0.17) | -1.5 (-2.8 to -0.1) |
+| RED again, value 1, 48 fresh | +0.04 (-0.15 to +0.24) | +0.18 (-0.14 to +0.49) | -0.15 (-0.40 to +0.10) | -0.4 (-2.4 to +1.7) |
+| RED together, value 1, 96 | +0.03 (-0.12 to +0.18) | +0.24 (+0.02 to +0.45) | -0.19 (-0.36 to -0.01) | -0.8 (-2.2 to +0.6) |
+| All of value 1, 160 | -0.08 (-0.20 to +0.04) | +0.01 (-0.16 to +0.17) | -0.04 (-0.18 to +0.09) | -1.1 (-2.3 to -0.1) |
+| YELLOW at 60, value 2, 64 | -0.20 (-0.39 to -0.01) | -0.07 (-0.32 to +0.18) | -0.03 (-0.24 to +0.19) | -2.3 (-4.3 to -0.3) |
+| RED at 30, value 2, 64, not planned | -0.02 (-0.24 to +0.20) | -0.19 (-0.47 to +0.09) | +0.14 (-0.08 to +0.35) | +1.7 (-0.3 to +3.6) |
+
+The references have 1.3 to 1.6 deaths in the window, 3.9 to 4.2 in the whole fight and 1.3 to 1.6 kills.
+
+**How far to trust one interval.** The two references are the same thing, and their interval misses 0 in 5 of 70 comparisons. Before the first leader falls all three arms are the same, and the new path's interval misses 0 in 2 of 7 runs. So single rows here are weak evidence in both directions.
+
+**The doubt: RED.** Over 96 missions the new path has 0.24 more deaths and 0.19 fewer kills a squad. After the leader's fall it is +0.18 (-0.04 to +0.38) and -0.16 (-0.33 to +0.01). In the window itself there is no difference. A cost of men who stay in cover instead of fighting cannot be ruled out. The repeat alone does not show it, and by the rule set before it the switch stays on.
+
+### Against the criteria
+
+| | Result |
+| --- | --- |
+| 1 Lives | *No worse.* -0.13 (-0.29 to +0.02). Not *fewer* |
+| 2 Kills, then seconds in view | Kills +0.01 (-0.16 to +0.17). In view 1.5 s less |
+| 3 The lock does its job | 439 of the 451 seen alive after 5 s are still held, 97% |
+| 4 Default | On |
+| 5 Value | 1. Value 2 is not clearly better: -0.11 (-0.25 to +0.04) over 128 missions, against -0.08 (-0.20 to +0.04) |
+| 6 The two extras | Neither shows a cost, below |
+| 7 200 m and 24 against 24 | No worse, below |
+| 8 Leaders who cannot be hurt, 16 missions | The new path ran 0 times, no soldier was locked |
+
+### How often it runs, and what each part buys
+
+Under a dead leader soldiers ask for 16% of their cover moves at 80 m YELLOW (604 of 3829), 18% under RED (549 of 3106) and 2% at 200 m (42 of 2336, the first 32 missions). In the 160 missions of value 1 at 80 m the lock held a man 557 times. 454 of these ended because a leader was named, 82 with his death or the end of the scene, 17 were released earlier, and 4 gave way to a new claim. A lock lasts 1.7 s in the median and 31 s at most. Arma names the next leader no later than before, after 4.3 s against 4.1 and 4.0.
+
+| Part, all of value 1 at 80 m | New path: used, dead within 5 s | References: refused for the same reason, dead within 5 s |
+| --- | --- | --- |
+| Hop although the dead leader was moving to cover | 96, 28 (29%) | 128, 42 (33%) |
+| Running man braked first | 95, 30 (32%) | 193, 88 (46%) |
+
+Either can be dropped alone. Braking looks like the more useful one. The men are not the same men, so this is a hint and no comparison.
+
+**The moves "noted as holding".** The base notes a hold and has none. What became of the holds noted under a dead leader at 80 m:
+
+| | New path, 550 | References, 465 |
+| --- | --- | --- |
+| Held after 1 s | 504 | 62 |
+| Seen alive after 5 s | 451 | 332 |
+| of these held | 439 | 45 |
+| at the spot, hold over | 6 | 258 |
+| gone from the spot | 6 | 29 |
+
+So about six in seven such lines in a log of the base are no hold. Most of those men still stand at the spot, because the next leader is often named within two seconds of the arrival. The scene looks at 1 s and 5 s only.
+
+### Where nothing should change
+
+**200 m**, 96 missions. The first 32 had fewer kills on the new path. The 64 fresh ones do not: +0.08 (-0.21 to +0.38) after the leader's fall, and deaths in the window -0.14 (-0.26 to -0.01). Together: deaths in the whole fight +0.05 (-0.20 to +0.31), kills -0.20 (-0.42 to +0.05).
+
+**24 against 24**, village and broken ground, eight pairs a cap, at the harness's own settings. Each cell is base to second arm.
+
+| | Base against itself | Base against branch |
+| --- | --- | --- |
+| At 60: attackers alive, standing share, ground | 0.73 to 0.76, 0.40 to 0.38, 60 to 66 m | 0.64 to 0.67, 0.41 to 0.38, 45 to 54 m |
+| At 30 | 0.57 to 0.71, 0.37 to 0.37, 46 to 56 m | 0.62 to 0.70, 0.36 to 0.39, 45 to 53 m |
+
+Runs `ab1-64bff99c5fe2` and `ab1-8c294d501be8` at 60, `ab1-b4c8de4db1aa` and `ab1-97083292aa04` at 30. No difference beyond what the base has with itself.
+
+### Tests
+
+- `test_leaderless_cover` is new, 15 lanes: a living leader, a new AI leader, a player who becomes leader and in the same frame orders Move, Stop or return to formation, a mission's `PATH` lock before and during the hold, its walking pace before and `forceSpeed` during it, `ANIM` off, a throw, a second cover, death, the switch off in mid-hold, and a man with a MOVE on his squad's waypoint. Passes at 60 and 30, fails on `9d67a09` in nearly every lane.
+- `test_hc_framework_guards` has a lane for a held man who changes machine and comes back. Nothing is left on him on either side.
+- `e43d269`, whose code and tests are those of the branch's end: tier 1 and 2 pass. Tier 3 with a Headless Client 95 of 96, no script errors, `test_hc_locality` passed. The one failure is `test_cover_launch_waypoints` ("hop/opening pending plan at actual first issue"). Alone at 30 it failed 1 of 3 on the branch and 1 of 3 on the base.
+- The fights and the panel ran on `a700e93`. Since then `cover_lock` has one more line, which gives back a pause in cover that is still open before it takes the snapshot. The suite ran with it, the fights did not.
+
+### Not checked
+
+- No person has played it. In the tests a player as leader is imitated: the test makes bCombat's own check answer that the new leader is a player.
+- Fights on a Headless Client. The probes and the suite ran there.
+- How often the new path runs in the 24 against 24. At a similar range about 3% of the cover moves are asked for under a dead leader.
+- Mission frameworks that name a leader themselves or change groups in that moment.
+
+### In a playtest
+
+A squad that walks into fire at close range and loses its leader in the first seconds.
+
+- *Working:* men who reach cover stay there, turn and shoot. Nobody runs on alone to where the leader fell. Within a few seconds of the new leader they move again.
+- *Wrong:* a man jumps several metres in one frame. A man stands frozen or creeps after somebody else has taken over. You become the leader and somebody does not follow your first order.
+- *The open question:* squads under RED. Do they fight on after their leader falls, or do too many sit in cover? Compare with `bcombat_leaderless_cover = 0`.

@@ -93,6 +93,8 @@ for key, lane in lanes.items():
         "seconds in view in the whole fight": seen,
         "seconds without a leader": sum(e - s for s, e in gaps),
     }))
+if not rows:
+    sys.exit("no leader fell")
 missions = sorted({r[0] for r in rows})
 by = defaultdict(lambda: defaultdict(list))
 for mission, arm, values in rows:
