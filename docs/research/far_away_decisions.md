@@ -188,6 +188,7 @@ The large fights are the shipped arms and the 0.2 s arms of `ab1-7408d2f73d58`, 
 
 - **The fire pause is the scene's own.** On open ground with an enemy in view, a soldier who has stopped gets the full pause, 3 to 10 s, and again at the next round. In a large fight walls end that (inferred).
 - **The posture is common to both.** In the large fight, too, two thirds of the moving is done crouched or prone at 0.9 to 2.2 m/s. What that costs there has not been measured.
+
 ## Other decisions that rest on these scenes
 
 All 45 benchmarks were checked. Ten never set the detail distance in their own file. Four of those (`bench_peek_arrival`, `bench_peek_completion`, `bench_peek_return`, `bench_search_return`) set full detail through a shared helper. The other six are the five known scenes and `bench_cover_waypoint`, which sets it only in `route_shelter` and `return_shelter`. No scene had full detail in one version and lost it in another (read in the history). The two older scenes `bench_close_awareness` and `bench_contact_loss` set it through a list.
