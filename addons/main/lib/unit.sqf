@@ -180,6 +180,7 @@ bcombat_fnc_on_unit_local = {
 	[_unit, "bcombat_task_ai_state"] call bcombat_fnc_restore_ai_state;
 	[_unit, "bcombat_lof_ai_state"] call bcombat_fnc_restore_ai_state;
 	[_unit, "bcombat_hop_ai_state"] call bcombat_fnc_restore_ai_state;
+	[_unit, "bcombat_stride_ai_state"] call bcombat_fnc_restore_ai_state;
 	private _peek = _unit getVariable ["bcombat_peek_restore", ""];
 	if (_peek != "") then {
 		_unit setVariable ["bcombat_peek_restore", nil];

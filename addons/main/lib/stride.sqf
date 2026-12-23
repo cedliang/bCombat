@@ -9,11 +9,18 @@
 // nothing from us. Only his behaviour is borrowed, and every exit gives it back.
 //
 // "behaviour unit" is the stronger of two things: what somebody ordered ("combatBehaviour unit") and Arma's own alarm for
-// the squad ("combatBehaviour group"), which lapses by itself after a quiet spell. Only an order can be borrowed. Under the
-// alarm he reads COMBAT whatever we do, and giving COMBAT back to a soldier who was never ordered it would keep him there.
+// the squad ("combatBehaviour group"), which lapses by itself after a quiet spell. Only an order can be borrowed. Giving
+// COMBAT back to a soldier who was never ordered it would keep him there after the alarm.
+//
+// Under the alarm he reads COMBAT whatever he was ordered, because AUTOCOMBAT lifts him to it. With the experimental
+// setting a stopped leader also switches AUTOCOMBAT off for the same moment, so his order shows and the path comes out
+// long. AUTOCOMBAT is a lock a mission may set: it is touched only while it is on, through save_ai_state, and given back
+// at the end of the moment, at the first incoming round or hit, or by whichever machine owns him next.
 
 // Seconds to wait for a path before giving his behaviour back anyway.
 bcombat_stride_window = 1;
+// Under the alarm: seconds without an incoming round, a hit or a sighting of his own before a leader may plan.
+bcombat_stride_alarm_quiet = 5;
 
 // Seconds since a pass first found him free on this spot. One that finds him more than a metre away starts over.
 bcombat_fnc_stride_stood = {
@@ -26,13 +33,32 @@ bcombat_fnc_stride_stood = {
 	time - (_stood select 0)
 };
 
+// Under the alarm the soldier must have had a quiet moment by what he perceived himself: no round past him, no hit and
+// no enemy in his own sight for bcombat_stride_alarm_quiet seconds, and suppression that has nearly worn off.
+bcombat_fnc_stride_alarm_quiet = {
+	params ["_unit"];
+	private _since = time - bcombat_stride_alarm_quiet;
+	(_unit getVariable ["bcombat_suppression_time", -1e6]) < _since
+		&& { (_unit getVariable ["bcombat_last_hit", -1e6]) < _since }
+		&& { (_unit getVariable ["bcombat_suppression_level", 0]) <= 10 }
+		&& { (_unit targets [true, 800]) findIf {
+			((_unit targetKnowledge _x) params ["", "_personal", "_seen"]);
+			_personal && { _seen > _since }
+		} < 0 }
+};
+
 // A soldier standing still on the squad's live MOVE route, free of tasks, holds, orders and an engagement.
 bcombat_fnc_can_stride = {
 	params [["_unit", objNull, [objNull]]];
 
-	if (!bcombat_allow_long_strides || { isNull _unit } || { currentCommand _unit != "MOVE" }
-		|| { vectorMagnitude velocity _unit > 0.3 } || { combatBehaviour _unit != "COMBAT" }
-		|| { combatBehaviour group _unit == "COMBAT" } || { !local group _unit }
+	if (!bcombat_allow_long_strides || { isNull _unit }) exitWith { false };
+	private _alarm = combatBehaviour group _unit == "COMBAT";
+	private _order = combatBehaviour _unit;
+	if (currentCommand _unit != "MOVE"
+		|| { vectorMagnitude velocity _unit > 0.3 }
+		// Without the alarm only an order of COMBAT holds him there. Under it, an order of COMBAT or AWARE does.
+		|| { _order != "COMBAT" && { !_alarm || { _order != "AWARE" } } }
+		|| { _alarm && { !bcombat_allow_alarm_strides } } || { !local group _unit }
 		|| { !(_unit checkAIFeature "AUTOCOMBAT") } || { getForcedSpeed _unit >= 0 }
 		|| { (_unit getVariable ["bcombat_suppression_level", 0]) > 25 }
 		|| { !isNil { _unit getVariable "bcombat_stride" } }) exitWith { false };
@@ -42,6 +68,8 @@ bcombat_fnc_can_stride = {
 	(expectedDestination _unit) params [["_plan", []], ["_mode", ""]];
 	if (count _plan < 2) exitWith { false };
 	private _leads = _unit == leader _unit;
+	// Under the alarm followers keep Arma's own trips from cover to cover. Only the leader's long stops are cut short.
+	if (_alarm && { !_leads }) exitWith { false };
 	// A follower in his slot has nothing to plan. A plan to anywhere but the live waypoint is somebody else's order.
 	private _travels = if (_mode == "FORMATION PLANNED") then {
 		!_leads && { _unit distance2D _plan > 3 }
@@ -55,11 +83,13 @@ bcombat_fnc_can_stride = {
 		&& { [_unit, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act }
 		&& { !([_unit] call bcombat_fnc_formation_engaged) }
 		// The squad catches up during the leader's stops. Leave them to Arma and only cut the long ones short.
-		&& { !_leads || { ([_unit] call bcombat_fnc_stride_stood) >= bcombat_stride_leader_pause } }
-		// An order for the whole squad can land while he plans. One squadmate has to stay in COMBAT to show it.
-		&& { (units _unit) findIf {
+		&& { !_leads || { ([_unit] call bcombat_fnc_stride_stood) >= ([bcombat_stride_leader_pause, bcombat_stride_alarm_pause] select _alarm) } }
+		&& { !_alarm || { [_unit] call bcombat_fnc_stride_alarm_quiet } }
+		// An order for the whole squad can land while he plans. One squadmate has to stay in COMBAT to show it. Under
+		// the alarm an order of AWARE is not borrowed, so nothing needs showing.
+		&& { _order != "COMBAT" || { (units _unit) findIf {
 			_x != _unit && { alive _x } && { combatBehaviour _x == "COMBAT" } && { isNil { _x getVariable "bcombat_stride" } }
-		} >= 0 }
+		} >= 0 } }
 };
 
 bcombat_fnc_stride_try = {
@@ -67,19 +97,26 @@ bcombat_fnc_stride_try = {
 	params ["_unit"];
 	if !([_unit] call bcombat_fnc_can_stride) exitWith { false };
 
+	private _alarm = combatBehaviour group _unit == "COMBAT";
+	private _borrow = combatBehaviour _unit == "COMBAT";
 	private _handler = _unit addEventHandler ["PathCalculated", {
 		private _stride = (_this select 0) getVariable "bcombat_stride";
 		if (!isNil "_stride") then { _stride set [2, true] };
 	}];
-	private _stride = [time + bcombat_stride_window, _handler, false];
+	// [deadline, handler, path seen, AUTOCOMBAT switched off, AWARE borrowed]
+	private _stride = [time + bcombat_stride_window, _handler, false, _alarm, _borrow];
 	_unit setVariable ["bcombat_stride", _stride];
-	_unit setCombatBehaviour "AWARE";
+	if (_alarm) then {
+		[_unit, "bcombat_stride_ai_state", ["AUTOCOMBAT"]] call bcombat_fnc_save_ai_state;
+		[_unit, "stride", "planning", "", ["follower", "leader"] select (_unit == leader _unit), "alarm"] call bcombat_fnc_owner_log;
+	};
+	if (_borrow) then { _unit setCombatBehaviour "AWARE" };
 	[
 		{ params ["", "_stride"]; (_stride select 2) || { time > (_stride select 0) } },
 		{
 			params ["_unit", "_stride"];
 			// Locality loss ends it early.
-			if ((_unit getVariable ["bcombat_stride", []]) isEqualRef _stride) then { [_unit] call bcombat_fnc_stride_end };
+			if ((_unit getVariable ["bcombat_stride", []]) isEqualRef _stride) then { [_unit, ["timeout", "path"] select (_stride select 2)] call bcombat_fnc_stride_end };
 		},
 		[_unit, _stride]
 	] call CBA_fnc_waitUntilAndExecute;
@@ -87,13 +124,26 @@ bcombat_fnc_stride_try = {
 };
 
 bcombat_fnc_stride_end = {
-	params ["_unit"];
+	params ["_unit", ["_why", ""]];
 	private _stride = _unit getVariable "bcombat_stride";
 	if (isNil "_stride") exitWith {};
 	_unit removeEventHandler ["PathCalculated", _stride select 1];
 	_unit setVariable ["bcombat_stride", nil];
-	_unit setVariable ["bcombat_stride_ended", time];
-	[_unit] call bcombat_fnc_stride_restore;
+	if (_stride select 3) then {
+		[_unit, "bcombat_stride_ai_state"] call bcombat_fnc_restore_ai_state;
+		[_unit, "stride", "walking", "", _why, "alarm"] call bcombat_fnc_owner_log;
+	};
+	if (_stride select 4) then {
+		_unit setVariable ["bcombat_stride_ended", time];
+		[_unit] call bcombat_fnc_stride_restore;
+	};
+};
+
+// A round past him or a hit ends the planning moment under the alarm at once, so Arma's own reaction is not held back.
+bcombat_fnc_stride_interrupt = {
+	params ["_unit"];
+	private _stride = _unit getVariable "bcombat_stride";
+	if (!isNil "_stride" && { _stride select 3 }) then { [_unit, "fire"] call bcombat_fnc_stride_end };
 };
 
 // Any order but AWARE is newer than ours. AWARE is ours only while the squad around him is still ordered to COMBAT.
@@ -107,7 +157,8 @@ bcombat_fnc_stride_restore = {
 };
 
 // The new owner can receive AWARE even when it was already given back here, and this machine is the only one that knows
-// it was borrowed. So it says so, and whoever ends up with the soldier puts it right.
+// it was borrowed. So it says so, and whoever ends up with the soldier puts it right. A switched-off AUTOCOMBAT stays in
+// bcombat_stride_ai_state on this machine, which gives it back if the soldier returns (on_unit_local).
 bcombat_fnc_stride_lost = {
 	params ["_unit"];
 	private _stride = _unit getVariable "bcombat_stride";
@@ -115,7 +166,7 @@ bcombat_fnc_stride_lost = {
 	{ _unit setVariable [_x, nil] } forEach ["bcombat_stride", "bcombat_stride_ended", "bcombat_stride_stood"];
 	if (!isNil "_stride") then {
 		_unit removeEventHandler ["PathCalculated", _stride select 1];
-		_recent = true;
+		_recent = _recent || { _stride select 4 };
 	};
 	if (_recent) then { ["bcombat_strideLeft", [_unit]] call CBA_fnc_globalEvent };
 };

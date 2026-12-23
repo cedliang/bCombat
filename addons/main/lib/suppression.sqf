@@ -461,6 +461,7 @@ bcombat_fnc_bullet_incoming = {
 		["_projectile", objNull, [objNull]]
 	];
 
+	if (_proximity >= 0) then { [_unit] call bcombat_fnc_stride_interrupt };
 	if !(
 		_proximity >= 0
 		&& { [_unit] call bcombat_fnc_is_ai_unit }

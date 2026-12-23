@@ -459,11 +459,29 @@ private _catCoverAdv = ["bCombat Advanced", "Cover & Stance"];
 ] call CBA_fnc_addSetting;
 
 [
+	"bcombat_allow_alarm_strides",
+	"CHECKBOX",
+	["Experimental: Long Strides Under Alarm", "While Arma's own alarm holds an AI-led squad in COMBAT, a leader who has stood on his Move route for the Long Strides Under Alarm Pause, with no round, hit or enemy in his own sight for 5 s, plans the next stretch of the route as he would after the alarm. His AI feature AUTOCOMBAT is off for that moment, about a quarter of a second, and never touched when a mission has switched it off. Followers keep Arma's own trips. Requires Long Strides in Combat."],
+	_catCover,
+	true,
+	1
+] call CBA_fnc_addSetting;
+
+[
 	"bcombat_stride_leader_pause",
 	"SLIDER",
 	["Long Strides Leader Pause (s)", "Followers plan a long stride as soon as they stop. The leader keeps Arma's own stops until he has stood this long. Shorter moves the squad faster and spreads it out. Longer keeps it tighter and slower."],
 	_catCoverAdv,
 	[10, 30, 20, 0],
+	1
+] call CBA_fnc_addSetting;
+
+[
+	"bcombat_stride_alarm_pause",
+	"SLIDER",
+	["Long Strides Under Alarm Pause (s)", "Experimental. While Arma's alarm is up, a leader plans the route ahead once he has stood this long on his Move route in a quiet moment. Shorter keeps assaults moving and exposes leaders more often. Longer leaves more of Arma's own caution."],
+	_catCoverAdv,
+	[5, 30, 10, 0],
 	1
 ] call CBA_fnc_addSetting;
 
