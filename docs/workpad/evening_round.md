@@ -205,6 +205,44 @@ Each contributor recounted the numbers its brief rests on. All of them reproduce
 
 The corrections the study lists for master's documents are made, with their date, in the roadmap, [the overnight batch](overnight_batch.md) and two older records. Those on `claude/combat_handback` and `claude/fallback_scope` are for their branches.
 
+## Two contact postures: one earns a playtest, one stops
+
+`claude/contact_posture` at `883316b`, handed back 24 December about 03:35. It contains master `710a18a` and the whole of `claude/first_contact_review`. Not merged. Both settings are off by default.
+
+**What it builds**, from the first-contact review, each behind an experimental setting under Cover & Stance:
+
+- **Fight From Cover.** A soldier holding cover without a view may rise and fire while rounds are still coming in, where today he waits for a lull that steady fire never gives. It is the existing comparison of options with the pressure as the cost of rising. Heavy suppression or a recent hit keeps him down, he rests a few seconds between rises, and a kneeling soldier with a shot stays up for at most 8 s at a stretch.
+- **Look Before Lying Down.** The first close round after a quiet spell gives a soldier who is up six seconds on one knee before he goes flat. A hit, a round within a metre, heavy suppression or a blocked view puts him down.
+
+**Recounted by the coordinator.** His own script (`tmp/ov/coord_check/fc_post.py`) reads the raw event lines, leaves out missions that lost their frame rate by the rule written beforehand, and pairs each arm with shipped inside each mission. **Every cell of the table below equals the contributor's**, means and standard errors. The criteria were committed in `04672d8` before the panels ran.
+
+Difference from bCombat as shipped, ± one standard error over missions, first 60 s unless noted:
+
+| Scene | Measure | Shipped | Fight | Look | Reactive Cover off | Arma's handling |
+| --- | --- | ---: | --- | --- | --- | --- |
+| 200 m, low walls, YELLOW, 83 missions | Kills of 3 | 1.93 | **+0.39 ±0.08** | +0.13 ±0.08 | +0.73 ±0.08 | +0.77 ±0.08 |
+| | Deaths a soldier | 0.22 | −0.05 ±0.01 | −0.01 ±0.02 | −0.03 ±0.01 | +0.01 ±0.02 |
+| The same in RED, 41 missions | Kills | 1.85 | +0.30 ±0.13 | +0.12 ±0.15 | +0.80 ±0.13 | +0.91 ±0.10 |
+| Enemy cannot be killed, 20 s, 40 missions | Deaths | 0.14 | −0.02 ±0.01 | −0.01 ±0.01 | +0.06 ±0.01 | +0.10 ±0.02 |
+| 80 m, 32 missions | Kills | 2.04 | +0.33 ±0.12 | −0.25 ±0.14 | +0.24 ±0.15 | +0.80 ±0.12 |
+| | Deaths | 0.55 | −0.10 ±0.03 | +0.04 ±0.04 | −0.07 ±0.04 | −0.25 ±0.04 |
+| 200 m, open ground, 32 missions | Kills | 2.52 | −0.04 ±0.10 | +0.21 ±0.10 | −0.07 ±0.11 | +0.31 ±0.07 |
+| | Deaths | 0.26 | −0.01 ±0.02 | −0.05 ±0.03 | +0.01 ±0.02 | −0.05 ±0.03 |
+
+- **Fight From Cover wins back about half of what Reactive Cover costs, and costs no lives.** It clears its mark of +0.36 kills only just, and the higher mark of +0.5 is not reached. It keeps the whole of bCombat's saving in the first twenty seconds. It holds at 80 m, where it also saves lives. On open ground it does nothing, as expected: nobody there is in a hold.
+- **Look Before Lying Down does not earn its place.** Nothing at 200 m with cover, the wrong way at 80 m, and +0.21 on open ground against the +0.3 asked for.
+- **No difference between RED and YELLOW**, so no mode switch.
+- **In 24 against 24** with both on, 20 pairs, the contributor reports no script error and everything within the control's spread. Not recounted.
+- **The read of the code.** With both settings off every new path returns at once, so shipped behaviour is unchanged apart from one cheap call a second for a suppressed soldier. The rise is decided by the same utility comparison as every other opening, through the existing owner.
+
+- **The suite on the tip**, both settings off as shipped: `hemtt check`, `hemtt build --no-bin` and the self-test pass. Full suite with a Headless Client **96 of 97, no script error, `test_hc_locality` passed**. The one failure is `test_attack_codex` on its fixture's own precondition, "native engagement present": Arma's attack order did not arise within 16 s. It ran as the 24th test of its mission on ground two earlier tests had used. Alone it passed 16 of 16 missions on the branch and 16 of 16 on master at the same moment, so it is put down to the suite's conditions and added to the list of tests that fail by turns.
+
+**Not checked.** Nobody has played either. Taller cover, a moving enemy, night, machine guns and a Headless Client are not measured. A gap the contributor names: a soldier who stood up and then finds one knee is enough goes flat for 1 to 4 s instead of firing from the knee.
+
+**A finding that matters more than either prototype.** At 80 m bCombat as shipped loses 0.80 kills of three **and 0.25 more of each soldier's life** against Arma's own danger handling: 0.55 deaths a soldier against 0.30. Reactive Cover explains under a third of either. It is the first scene in which shipped bCombat gets its own soldiers killed, at the range where fights in villages and woods are decided. A study of it by arms is the next task for this contributor (`claude/close_contact`).
+
+**For the maintainer.** Play Fight From Cover: addon options, Cover & Stance, *Experimental: Fight From Cover*, with Reactive Cover and Initiative in Lulls on. An AI-led squad of six in YELLOW crossing towards low walls, three riflemen 150 to 250 m behind them, then 80 to 100 m, then a village. It works if a pinned soldier waits a few seconds, takes a knee, fires for up to 8 s and goes down, and the fight ends sooner. It has gone wrong if he bobs every second or two, the whole wall rises together, he rises into machine-gun fire or within 5 s of a hit, or the squad sticks at the wall longer than with the setting off. **A merge has to be a squash**: one commit of the first-contact study in the branch's history carries a private path.
+
 ## Rate of fire, not accuracy, is what a suppressed bCombat rifleman loses
 
 The covering-fire contributor's recount of the fire-effect study's one case with hits counted, about 22:50. Barrier lanes at 50 to 200 m, 20 to 40 s under fire, 18 cells of four lanes, each against the no-fire control at its range. Brackets are 95% bootstrap intervals. Its statement, not recounted.
