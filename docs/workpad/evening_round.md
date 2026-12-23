@@ -19,7 +19,7 @@ A seventh piece followed at 21:50, in the place the follower's bound left free:
 
 | Branch | The question | What can end it early | State |
 | --- | --- | --- | --- |
-| `claude/clock_margins` | The frame-rate audit on `claude/frame_rate_audit` predicts three faults that no test at a steady frame rate can see: a cover retry dropped after one long frame, a landing review deferred by up to 3 s, and route answers lost when their request is replaced. Reproduce each with an injected long frame, and fix and test the ones that are real | A finding that does not reproduce | Running |
+| `claude/clock_margins` | The frame-rate audit on `claude/frame_rate_audit` predicts three faults that no test at a steady frame rate can see: a cover retry dropped after one long frame, a landing review deferred by up to 3 s, and route answers lost when their request is replaced. Reproduce each with an injected long frame, and fix and test the ones that are real | A finding that does not reproduce | Running. Two of three reproduce |
 
 ## What the first checks found
 
@@ -88,6 +88,19 @@ Each contributor recounted the numbers its brief rests on. All of them reproduce
 **Still owed before a merge is put to the maintainer**: the contributor's twenty repeats of the two new tests on the fix and on v1.29's addons, which show that they fail without the fix every time. The fights are not a condition: the fault is proved by the tests.
 
 **Limits the maintainer should know**: a mission's change that lands within the tolerance of one of bCombat's writes of the last two seconds is lost (estimated 0.1% a remembered write on the server, 1% on a client). Another mod that calculates from a lowered skill, as ACE's flashbang does, can still set a lowered normal. Soldiers who lost skill in a running mission are not repaired.
+
+## The clock faults: two reproduce, one is something else
+
+The contributor's first check on `claude/clock_margins`, 23 December about 22:10. Server without a client so far. Its measurements, not recounted.
+
+- **Mission time gains exactly 100 ms in any longer frame**: 30 of 30 long frames of 0.12 to 1 s. `CBA_missionTime`, `serverTime` and `diag_tickTime` gain the whole length and nothing catches up afterwards. The audit had inferred this.
+- **The cover retry is lost to one long frame.** At 30 fps, 120 of 120 retries acted with no long frame. With one frame of 0.2 s during the wait, 0 of 120 acted, and with 0.5 s, 0 of 120. Eight soldiers share each long frame, so the independent count is 15 an arm.
+- **The landing review arrives before its own deadline** in 240 of 240 with a long frame, and then waits for the next sweep. It applies only after a voluntary move or a second position in one hold. Every other landing waits for the sweep by design.
+- **Route answers are not lost the way the audit says.** In a clean lane at 30 fps, 0 of 160 walks went without an answer. Above about 33 fps the planner is deleted in the frame its request can be replaced, so no late answer exists.
+- **The "9 in 120" has a source, and the audit cites the wrong one.** It is on `claude/route_planner_agent`, in `docs/research/movement_execution.md`: a planner that needed longer than its life of 0.15 s and five frames, in dense clutter and in towns, 9 of 120 at 30 fps and 4 of 120 at 62. The workpad of the overnight batch repeated the figure without that source. The contributor will measure it on master in ground that makes planning slow and write down the candidate, a longer minimum life in frames. No route fix tonight: that branch touches the same lines and waits for a playtest.
+- **Not known**: how often a live server has a frame over 0.15 s.
+
+The fixes under way: wake the retry and the landing review on mission time.
 
 ## The follower's bound ends at its count
 
