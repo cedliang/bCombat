@@ -90,6 +90,49 @@ bcombat_fnc_unstuck_unit = {
 	};
 };
 
+// Measurement build only, never merge. bcombat_debug_leader_resume: 0 off, 1 doMove to his planned point, 2 doFollow
+// himself, which names no destination and leaves the route with the group. Unlike v1.25's recovery it touches nobody
+// but the squad's leader, and only on the group's own live MOVE waypoint.
+bcombat_fnc_leader_resume_uid = {
+	params ["_who"];
+	if (isNull _who) then { -1 } else { _who getVariable ["BTF_uid", -1] }
+};
+
+// Who leads whose formation: [uid, formLeader's uid] per living member in group order.
+bcombat_fnc_leader_resume_forms = {
+	params ["_grp"];
+	((units _grp) select { alive _x }) apply { [[_x] call bcombat_fnc_leader_resume_uid, [formLeader _x] call bcombat_fnc_leader_resume_uid] }
+};
+
+bcombat_fnc_leader_resume_time = { (round ((time - (missionNamespace getVariable ["BTF_t0", 0])) * 100)) / 100 };
+
+bcombat_fnc_leader_resume = {
+	if (canSuspend) exitWith { [bcombat_fnc_leader_resume, _this] call CBA_fnc_directCall };
+	params ["_unit"];
+
+	if (_unit != leader _unit || { formLeader _unit != _unit } || { currentCommand _unit != "MOVE" }
+		|| { !([_unit] call bcombat_fnc_is_ai_unit) } || { !local group _unit } || { [_unit] call bcombat_fnc_is_player_led }
+		|| { [_unit] call bcombat_fnc_has_task } || { !([_unit] call bcombat_fnc_can_reposition) }
+		|| { vectorMagnitude velocity _unit != 0 } || { (_unit getVariable ["bcombat_suppression_level", 0]) > 25 }
+		|| { !([_unit, bcombat_owner_prio_background, "move"] call bcombat_fnc_owner_may_act) }) exitWith {};
+	private _target = assignedTarget _unit;
+	if (!isNull _target && { [_unit, _target] call bcombat_fnc_is_visible }) exitWith {};
+
+	(expectedDestination _unit) params [["_plan", []], ["_mode", ""]];
+	((group _unit) call bcombat_fnc_group_get_waypoint) params ["_goal", "", "_type"];
+	if (_mode != "LEADER PLANNED" || { _type != "MOVE" } || { _plan distance2D _goal > 10 } || { _unit distance _plan <= 25 }) exitWith {};
+
+	private _dist = _unit distance _plan;
+	private _before = [group _unit] call bcombat_fnc_leader_resume_forms;
+	private _what = "move";
+	if (bcombat_debug_leader_resume == 1) then { _unit doMove _plan; } else { _unit doFollow _unit; _what = "follow"; };
+	private _uid = [_unit] call bcombat_fnc_leader_resume_uid;
+	diag_log format ["leader resume issue %1", str [
+		call bcombat_fnc_leader_resume_time, _uid, _what, [_uid, -1] select (_what == "move"), round _dist, _mode, "MOVE", 1,
+		_before apply { _x select 1 }, ([group _unit] call bcombat_fnc_leader_resume_forms) apply { _x select 1 }
+	]];
+};
+
 bcombat_fnc_can_chase_pos = {
 	params ["_unit", "_pos"];
 	if (!bcombat_allow_pursuit) exitWith { false };
@@ -281,6 +324,10 @@ bcombat_fnc_maintenance_tick = {
 				private _holdingCover = [_unit, "move"] call bcombat_fnc_owner_holds;
 				private _enemy = _unit findNearestEnemy _unit;
 
+				if (bcombat_debug_leader_resume > 0 && { _unit == leader _unit }) then {
+					diag_log format ["leader resume forms %1", str [call bcombat_fnc_leader_resume_time, [group _unit] call bcombat_fnc_leader_resume_forms]];
+					if (!_releasedNow && { !_holdingCover }) then { [_unit] call bcombat_fnc_leader_resume; };
+				};
 				if (_unit == leader _unit) then { _unit call bcombat_fnc_cover_blacklist_purge; };
 				[_unit, _enemy, _holdingCover, _releasedNow] call bcombat_fnc_try_combat_actions;
 				if (!_releasedNow && { !_holdingCover } && { isNull _enemy }) then { [_unit] call bcombat_fnc_unstuck_unit; };

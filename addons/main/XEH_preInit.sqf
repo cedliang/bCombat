@@ -38,6 +38,9 @@ if (isNil "bcombat_allowed_sides") then { bcombat_allowed_sides = []; };
 if (isNil "bcombat_allowed_groups") then { bcombat_allowed_groups = []; };
 if (isNil "bcombat_allowed_units") then { bcombat_allowed_units = []; };
 
+// Measurement build only: the squad leader resumes his own route, see lib/maintenance.sqf.
+if (isNil "bcombat_debug_leader_resume") then { bcombat_debug_leader_resume = 0; };
+
 // Compile all core libraries unconditionally so runtime false -> true toggling works
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\debug.sqf";
 call compile preprocessFileLineNumbers "\x\bcombat\addons\main\lib\predicates.sqf";
