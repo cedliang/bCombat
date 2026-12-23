@@ -6,7 +6,7 @@ Written 23 December 2026, 16:10–16:40, before the host's memory upgrade. Broug
 
 - **Question 1, the harness.** Is it ready to merge? **Yes.** The one open decision is settled: the timer on `bcombat_fnc_cover_evaluate` runs only in the scenario that asks for it. The coordinator reviewed it for merge at `1616093`. Merge it before `claude/harness_speed`.
 - **Question 2, the baseline.** Does master `c95a855` still stand still more than v1.25 `527e4d9`? **Yes, at 30 and 60 fps, 10 of 10 pairs or 9 of 10 on every ten-pair panel.** The first version of this handoff said "leaders first". That is withdrawn: leaders are 15% of the men and 12 to 17% of the gap. It is cover holds that last longer between 20 and 90 s, and followers free on a move order after that.
-- **What causes it.** Much of the late part is the loss of v1.25's recovery routine, shown by an experiment of the late-stall study. The holds point to `990c240` (distance limit 25 → 80 m), which is so far only counted.
+- **What causes it.** At 30 fps much of the late part is the loss of v1.25's recovery routine, shown by an experiment of the late-stall study. At 60 fps its effect on standing is within the same-build floor. The holds point to `990c240` (distance limit 25 → 80 m), which is so far only counted.
 - **Question 3, the prototypes.** Does `claude/advance_under_contact` `707a734` reach the late stall? **(a), it rarely acts:** 19 bounds in 10 fights, 6 of 36 leader stalls ended by one, no late row beyond the same-build spread. Fairly sure on 10 pairs from a shared machine. The formation-refresh control `5e0656f` acts on 6 pairs: sustained stops 0.40 → 0.36 (5/0/1, twice the same-build spread), through followers. Its leaders stood on MOVE more late in the fight (4 of 5). Descriptive, shared machine.
 
 ## Results
@@ -79,7 +79,7 @@ Planned and never run:
 ## The remaining plan
 
 1. *Done:* plain Arma against master. Up to 60 s master stands about as much as plain Arma, and v1.25 less than either. The late phase cannot be compared.
-2. **The hold limit back at 25 m against master**, both caps, ten pairs each. `claude/hold_limit_25` (`c2518ba`), an instrument, never to be merged. Its commit message says what counts as confirmed. Script `tmp/p2/limit.sh`, seeds 20270511 and 20270512, from `tmp/runner_new`. Read with `holds.py`: held seconds without fire, holds given up on arrival, then sustained stops and losses.
+2. **The hold limit back at 25 m against master**, both caps, ten pairs each. `claude/hold_limit_25` (`c2518ba`), an instrument, never to be merged. Its commit message says what counts as confirmed. Script `tmp/p2/limit.sh`, seeds 20270511 and 20270512, from `tmp/runner_new`. Read with `paired_floor.py` and `holds.py`, by the criteria the [report](../../larger_fights_baseline.md#the-25-m-limit-put-back-how-the-run-will-be-read) fixed before the run.
 3. **Formation-refresh control `5e0656f`**, ten pairs a cap, if the queue allows. Six earlier pairs lowered sustained stops through the followers.
 4. **The harness's `fpsmin`:** skip the first second, report the longest frame in milliseconds and when it happened. Not changed here.
 

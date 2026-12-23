@@ -8,6 +8,7 @@ The scene, observer and paired tables are the teamfight harness on `claude/teamf
 
 | File | Question |
 | --- | --- |
+| [paired_floor.py](paired_floor.py) | Is a difference more than two sides of one build give? Every measure the report rests on, per mission pair, with its standard error. **Run it first, on a same-build control.** `python3 -I paired_floor.py CONTROL_RUN PANEL_RUN ...` |
 | [recount.py](recount.py) | Where in the fight, and in whom, does attacker stillness differ? Pools by defenders alive and by time, splits leaders from followers, lists leader stall episodes, counts per mission pair, and reads the squad line for Arma's alarm and the hand-back record. Reads worker logs, writes nothing but an optional JSON. |
 | [who_stands.py](who_stands.py) | Who stands still, leader or follower, and in what state: cover hold, fire pause, free on MOVE, other? Splits the gap between two builds so the parts add up, per mission pair, after 20 s, from 20 to 90 s and after 90 s. Checks every mission's frame rate first. Uses the real leader. `python3 -I who_stands.py RUN_DIR` |
 | [followers_by_leader.py](followers_by_leader.py) | When a follower stands free on a move order late in the fight, what is his leader doing, how far away is his planned destination, and what kind of plan does he hold? Separates a knock-on from the leader from the rest. `python3 -I followers_by_leader.py RUN_DIR [--since 90] [--until S]` |
@@ -73,6 +74,8 @@ The evening of 23 December, after the host's memory upgrade. Directories are rel
 | --- | --- | ---: | --- | ---: | --- |
 | `ab1-8555fe01baf0` | v1.25 / master, the coordinator's reference panel, observer 1 | 30 | 20270111 | 10 | `tmp/ov/runner_hs/.hemttout/test/ab/` |
 | `ab1-f9be1517fd04` | the same | 60 | 20270112 | 10 | same |
+| `ab1-c8d34a056de8` | master / master, the coordinator's same-build control, observer 1 | 30 | 20270113 | 10 | same |
+| `ab1-c0f857f2c312` | the same | 60 | 20270114 | 10 | same |
 | `ab1-ddcb1da8c53e` | v1.25 / master, observer 2 | 30 | 20270311 | 10 | `W/runner_new/.hemttout/test/ab/` |
 | `ab1-c2d2978bc8f4` | the same | 60 | 20270312 | 10 | same |
 | `ab1-1124d144f0c0` | plain Arma `2e7063c` / master, observer 2 | 30 | 20270411 | 10 | `W/runner_off/.hemttout/test/ab/` |

@@ -205,6 +205,16 @@ On the original host and branch, before the re-application. For the current bran
 
 **Open, none of it blocking.** Nobody has opened the editor scenes in this review. The Altis scene was not run on this host. The replay's controls are tested only where node or a headless browser is available.
 
+### Reading a panel
+
+Run a same-build control first, at each frame cap, with the panel's host, mission and number of pairs. Without one, chance reads as a finding. On 23 December two sides of master at 60 fps differed by +0.075 in late sustained stops and by 19 m in ground gained. In another same-build run, held seconds without fire rose in 6 of 6 pairs at nearly 4 standard errors.
+
+- **What ten pairs resolve:** sustained stops from about 0.05 to 0.1 (more late in the fight), mean hold length from about 4 s, and where followers are sent.
+- **What they do not:** attackers and defenders alive, ground gained (one standard error is 8 to 11 m), leader stalls, and how much standing is soldiers who have just fired.
+- **The rule used so far:** 3 standard errors with at least nine pairs in ten on one side, or a second panel that repeats the result. Fix the criteria before the run.
+
+The numbers are in the [baseline report](../research/larger_fights_baseline.md#same-build-floor), the reader is [paired_floor.py](../research/probes/larger_fights_baseline/paired_floor.py).
+
 ### Trial merges
 
 | Check | Result |
