@@ -72,6 +72,7 @@ Keep candidate evaluation free of commands, new claims, reservations and action 
 - Synchronous entry points that may be called from scheduled code begin with `if (canSuspend) exitWith { [fnc, _this] call CBA_fnc_directCall };`.
 - Shared read-modify-write state, such as group cover reservations, is wrapped in `isNil { … }` so it runs atomically.
 - Prefer CBA per-frame handlers that stop themselves when idle (see the suppression and LOF PFHs) over new `spawn`+`while` loops. New per-unit spawned threads need a justification.
+- Judge a decision and wake it by the same clock. A frame adds at most 0.1 s to `time`, while `CBA_fnc_waitAndExecute` runs on real time and comes early after a long frame. For anything compared with `time`, use `CBA_fnc_waitUntilAndExecute` with a condition on `time`. A wake-up that comes early must wait on, never drop the decision.
 - Store task-local state in one HashMap (as `bcombat_fire_state` does), not in a dozen loose `setVariable` keys. Name every new unit variable with the `bcombat_` prefix and clear it on cleanup and locality loss.
 
 ## Performance

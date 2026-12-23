@@ -139,6 +139,7 @@ All mission test fixtures live in `tools/test_harness/bcombat_test.VR/`:
   - `BCT_assertTrue`, `BCT_assertFalse`, `BCT_assertEqual`, `BCT_assertNear`
   - `BCT_fail`, `BCT_skip`
   - `BCT_waitUntil` (scheduled polling with `diag_tickTime` deadline)
+  - `BCT_longFrame` (holds one frame for the given seconds, for anything timed: mission time then lags behind real time)
   - `BCT_spawnUnit`, `BCT_waitUnitInit`, `BCT_cleanup`
 
 To add a new test:
