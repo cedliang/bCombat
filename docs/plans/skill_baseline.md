@@ -1,6 +1,6 @@
 # A soldier's normal skill after suppression
 
-[Roadmap](../decision_roadmap.md#what-to-do-next) · In progress, 23 December 2026 · Base `67a037c` (v1.29) · Work `claude/skill_baseline_fix`
+[Roadmap](../decision_roadmap.md#what-to-do-next) · Awaiting integration and playtest, 23 December 2026 · Base `67a037c` (v1.29) · Work `claude/skill_baseline_fix`
 
 ## Decision and scope
 
@@ -147,8 +147,18 @@ After 30 s it was already 197 of 223.
 
 **What this can show.** Ten fights a side would show about 4.5 men more or fewer alive, or a hit rate changed by about two fifths. Anything smaller stays hidden. In this scene, losing more than half of the normal aim cost less than that. The fights last 150 s and the loss lasts the mission, so this says nothing about a second or third fight. How much `aimingAccuracy` alone changes hits at a given range was not measured.
 
-### Repeats
+### Tests
 
-To be filled in when the last runs are back.
+Alone, twenty repeats each, no script errors on either build.
 
-**Next action** — The twenty repeats of both new tests with the handover case, on both builds, and of `test_suppression_fsm` on v1.29.
+| Test | v1.29's addons | Fix |
+| --- | --- | --- |
+| `test_skill_baseline` | 0 of 20 in each of two runs | 20 of 20 in each of three runs |
+| `test_hc_skill_baseline`, with both handovers under fire | 0 of 20 | 20 of 20 |
+| `test_suppression_fsm` | 20 of 20 | 20 of 20 |
+
+On v1.29 the same twelve checks of the server test failed in all twenty repeats of the run at 30 fps: the cases N1, N2, N3, N5 and M4. The cases M1 to M3, a mission's own change, pass on v1.29 as they should.
+
+The full suite with the client passed 93 of 93 on `6660bef`, before the handover case was added to `test_hc_skill_baseline`. The addons are the same since.
+
+**Next action** — Review and integration by the coordinator, then a playtest. Open: a handover over a real connection, the ACE flashbang, and how much `aimingAccuracy` alone changes hits at a given range.
