@@ -40,6 +40,8 @@ def read(path):
             row = pairs(words[4:])
             mission[kind].append({"at": float(words[1]), "man": words[2], "role": words[3], **{
                 k: v if k in ("why", "shadow", "answer") else float(v) for k, v in row.items()}})
+        elif kind == "orphan":
+            mission[kind].append({k: float(v) for k, v in (part.split("=") for part in words[5].split(";"))})
         elif kind == "act":
             mission[kind].append({"at": float(words[1]), "man": words[2], "role": words[3], "what": words[4]})
         elif kind == "stop":
@@ -121,9 +123,16 @@ for (name, fps), missions in sorted(groups.items()):
           round(st.mean([r["late"] for r in looks]), 2) if looks else "-",
           " spacing in one hold:", quantiles([r["gap"] for r in looks if r["gap"] >= 0], (0.1, 0.5, 0.9, 1.0)),
           f"over {sum(r['gap'] >= 0 for r in looks)}, over 5 s {sum(r['gap'] > 5 for r in looks)}")
-    dead = rows("leader")
+    # A squad with nobody left has no leader to name.
+    dead = [r for r in rows("leader") if r["alive"]]
     print(f"squads under a dead leader {len(dead)}, seconds until another was named {quantiles([r['seconds'] for r in dead if not r['open']])},"
           f" still dead at the end {[r['seconds'] for r in dead if r['open']]}")
+    does = collections.Counter()
+    for man in rows("orphan"):
+        does.update(man)
+    total = sum(does.values())
+    print(f"  men under them {len(rows('orphan'))}, {total:.0f} s in all, seconds each {quantiles([sum(m.values()) for m in rows('orphan')])}:",
+          {k: f"{100 * v / total:.0f}%" for k, v in does.most_common()} if total else "")
     acts = rows("act")
     print("actions from the sweep:", dict(collections.Counter(a["what"] for a in acts)), f"= {len(acts) / alive:.2f} a soldier minute")
     print("shadow check, ms a mission:", [m["shadow"] for m in missions])

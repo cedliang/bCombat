@@ -10,6 +10,8 @@
 // [SW] man       one line a soldier: seconds sampled, in a hold, in a hold already due, gaps between two visits
 // [SW] leader    a squad whose leader was dead: seconds until the engine named another, men alive, 1 when it had not by the end
 //
+// [SW] orphan    one line a soldier who was led by a dead man: seconds in each state (SW_orphanDoes), quarter seconds apart
+//
 // Late is split in two. "pace": due, and the sweep has not asked since. "kept": the sweep has asked and did not let him
 // go, and "by" says why, with what his leader was doing at that moment.
 //
@@ -85,6 +87,10 @@ SW_sample = {
 		if (isNil "_since") then { _g setVariable ["SW_leaderless", time]; };
 	};
 	private _dt = (time - (_m get "at")) min 1;
+	if !(alive leader _g) then {
+		private _does = [_u] call SW_orphanDoes;
+		(_m get "orphan") set [_does, ((_m get "orphan") getOrDefault [_does, 0]) + _dt];
+	};
 	_m set ["at", time];
 	_m set ["sampled", (_m get "sampled") + _dt];
 	private _why = [_u] call SW_dueWhy;
@@ -115,6 +121,22 @@ SW_sample = {
 	} else { _m set ["ready", -1]; };
 };
 
+// What a man led by a dead man is doing: whose he is, and whether he moves (0.5 m/s) or has fired in the last 2 s.
+SW_orphanDoes = {
+	params ["_u"];
+	private _whose = switch (true) do {
+		case ([_u] call bcombat_fnc_has_task): { "task" };
+		case (([_u] call bcombat_fnc_cover_hold) isNotEqualTo []): {
+			["hold,due", "hold"] select (([_u] call SW_dueWhy) in ["", "none", "task", "extended", "wait"])
+		};
+		case (currentCommand _u == "STOP"): { "stopped" };
+		default { "free" };
+	};
+	_whose + (if (vectorMagnitude velocity _u >= 0.5) then { ",moves" } else {
+		[",stands", ",fires"] select (time - (_u getVariable ["bcombat_fire_time", -1e6]) < 2)
+	})
+};
+
 SW_named = {
 	params ["_g", "_open"];
 	["leader", (time - SW_t0) call SW_r, 0, "g", "seconds", (time - (_g getVariable "SW_leaderless")) call SW_r, "alive", { alive _x } count units _g, "stopped",
@@ -130,7 +152,7 @@ SW_start = {
 	{
 		_x setVariable ["SW_id", _forEachIndex];
 		SW_men set [_forEachIndex, createHashMapFromArray [["at", time], ["sampled", 0], ["hold", 0], ["task", 0], ["late", 0], ["lateLed", 0],
-			["due", -1], ["why", ""], ["waiting", 0], ["ext", 0], ["lapsed", 0], ["ready", -1], ["reviewed", -1], ["reviewHold", []], ["visit", -1], ["gaps", []], ["asks", []], ["by", "?"], ["kept", createHashMap], ["role", _x call SW_role]]];
+			["due", -1], ["why", ""], ["waiting", 0], ["ext", 0], ["lapsed", 0], ["ready", -1], ["reviewed", -1], ["reviewHold", []], ["visit", -1], ["gaps", []], ["asks", []], ["by", "?"], ["kept", createHashMap], ["orphan", createHashMap], ["role", _x call SW_role]]];
 	} forEach SW_all;
 	SW_next = 0;
 
@@ -265,6 +287,8 @@ SW_stop = {
 		private _m = SW_men get _forEachIndex;
 		["man", _forEachIndex, _m get "role", "sampled", (_m get "sampled") call SW_r, "hold", (_m get "hold") call SW_r, "task", (_m get "task") call SW_r,
 			"late", (_m get "late") call SW_r, "lateLed", (_m get "lateLed") call SW_r, "waiting", (_m get "waiting") call SW_r, "lapsed", _m get "lapsed", "kept", ((keys (_m get "kept")) apply { _x + "=" + str (((_m get "kept") get _x) call SW_r) }) joinString ";", "gaps", (_m get "gaps") joinString ","] call SW_say;
+		private _o = _m get "orphan";
+		if (count _o > 0) then { ["orphan", 0, _forEachIndex, _m get "role", "does", ((keys _o) apply { _x + "=" + str ((_o get _x) call SW_r) }) joinString ";"] call SW_say; };
 	} forEach SW_all;
 	{ if (!isNil { _x getVariable "SW_leaderless" }) then { [_x, 1] call SW_named; }; } forEach allGroups;
 	["stop", _name, "seconds", (time - SW_t0) call SW_r, "sweeps", SW_n, "shadowMs", round SW_cost, "fps", round diag_fps] call SW_say;
