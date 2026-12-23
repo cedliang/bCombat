@@ -5,13 +5,13 @@
 BCT_beginCoverLaunch = {
 	// What each hop start answered, with the plan's age, the soldier's travel since the plan and the last frame's
 	// length. A plan older than half a second, or left behind by more than 0.3 to 0.65 m, is refused as "stale plan".
-	BCT_launchStart = bcombat_fnc_hop_start;
+	BCT_launchHopStart = bcombat_fnc_hop_start;
 	bcombat_fnc_hop_start = {
 		params ["_u", "_plan"];
 		private _age = time - (_plan getOrDefault ["at", time]);
 		private _moved = (getPosASL _u) distance2D (_plan getOrDefault ["from", getPosASL _u]);
 		private _seen = [canSuspend, _age toFixed 2, _moved toFixed 2, diag_deltaTime toFixed 3];
-		private _hop = _this call BCT_launchStart;
+		private _hop = _this call BCT_launchHopStart;
 		_u setVariable ["BCT_hopStarts", (_u getVariable ["BCT_hopStarts", []]) + [[_hop getOrDefault ["result", "?"]] + _seen]];
 		_hop
 	};
@@ -49,8 +49,8 @@ BCT_beginCoverLaunch = {
 BCT_endCoverLaunch = {
 	bcombat_fnc_hop_probe = BCT_launchProbe;
 	BCT_launchProbe = nil;
-	bcombat_fnc_hop_start = BCT_launchStart;
-	BCT_launchStart = nil;
+	bcombat_fnc_hop_start = BCT_launchHopStart;
+	BCT_launchHopStart = nil;
 };
 
 BCT_submitCoverLaunch = {
