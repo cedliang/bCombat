@@ -1,0 +1,99 @@
+"""One fire-effect probe mission on a disposable dedicated server, with bCombat or with plain Arma.
+
+    python3 docs/research/probes/fire_effect/run.py ARM PROBE [--case NAME] [--params SQF] [--log PATH]
+
+ARM is `bcombat` (CBA and the bCombat build of --ref, mod defaults: the test mission's settings file is dropped)
+or `native` (no mods at all: no CBA, no bCombat, the game's own danger FSM). PROBE is a .sqf file in this folder.
+The mission is the test harness's VR mission with its initServer replaced by server.sqf from this folder, which
+loads common.sqf and the probe. --params is an SQF array literal handed to the probe as `FE_params`.
+
+Run every launch through the shared queue: tmp/overnight/arma_run.sh small python3 ... (one container).
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import sys
+import tempfile
+import uuid
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[2] / "tools"))
+import run_tests as harness  # noqa: E402
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("arm", choices=["bcombat", "native"])
+    parser.add_argument("probe", help="probe file in this folder, e.g. curve.sqf")
+    parser.add_argument("--case", default="pilot")
+    parser.add_argument("--params", default="[]", help="SQF array literal, available to the probe as FE_params")
+    parser.add_argument("--ref", default="c1302e7", help="bCombat build for the bcombat arm (cached by commit)")
+    parser.add_argument("--log", type=Path)
+    parser.add_argument("--timeout", type=int, default=900)
+    args = parser.parse_args()
+
+    probe = (HERE / args.probe).resolve()
+    if probe.parent != HERE or probe.suffix != ".sqf" or not probe.is_file():
+        parser.error("probe must be a .sqf file in this folder")
+    files = {
+        "initServer.sqf": (HERE / "server.sqf").read_bytes(),
+        "fe_common.sqf": (HERE / "common.sqf").read_bytes(),
+        "fe_probe.sqf": probe.read_bytes(),
+        "fe_params.sqf": f'["{args.arm}", "{args.case}", {args.params}]'.encode(),
+        "cba_settings.sqf": b"",
+    }
+    # Every probe of this folder, so that a batch probe can run several in one mission: fe\<name>.sqf
+    files.update({f"fe/{p.name}": p.read_bytes() for p in HERE.glob("*.sqf") if p.name != "server.sqf"})
+    # Drop the test-only init probe, which reads bCombat globals, and the settings override.
+    desc = (harness.MISSION_SRC_DIR / "description.ext").read_bytes()
+    files["description.ext"] = desc.split(b"class Extended_InitPost_EventHandlers")[0]
+
+    native = args.arm == "native"
+    launch = harness.CONTAINER_LAUNCH_SCRIPT
+    if native:
+        mods = 'MODS="workshop/450814997;mods/@bcombat"'
+        assert launch.count(mods) == 1
+        launch = launch.replace(mods, 'MODS=""')
+    harness.CONTAINER_LAUNCH_SCRIPT = launch
+
+    run_id = "fe-" + uuid.uuid4().hex[:8]
+    log = args.log or harness.TEST_OUT_DIR / "fire_effect" / f"{probe.stem}-{args.arm}-{args.case}-{run_id}.rpt"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    if log.exists():
+        parser.error(f"{log} exists")
+    digest = hashlib.sha256()
+    for name, blob in sorted(files.items()):
+        digest.update(name.encode() + b"\0" + blob)
+    ns = argparse.Namespace(image=harness.DEFAULT_IMAGE, volume=harness.DEFAULT_VOLUME, verbose=False,
+                            timeout=args.timeout, jobs="1")
+    harness.check_docker_available()
+    with tempfile.TemporaryDirectory(prefix="bcombat-fe-") as temp:
+        root = Path(temp)
+        if native:
+            mod = root / "empty"
+            mod.mkdir()
+            build = "none"
+        else:
+            built = harness._prepare_ab_build("bcombat", args.ref, root, harness.ab_checkout(), no_build=False)
+            mod, build = built.mod_dir, built.sha
+        meta = dict(probe=probe.name, arm=args.arm, case=args.case, params=args.params, build=build,
+                    overlays=digest.hexdigest(), checkout=harness._git("rev-parse", "HEAD"), run_id=run_id)
+        print(f"Log {log}\n{meta}", flush=True)
+        pbo = root / "probe.VR.pbo"
+        harness.pack_pbo(harness.MISSION_SRC_DIR, pbo, overrides=files)
+        spec = harness.ShardSpec(1, ["test_probe"], False, args.timeout / 2)
+        result, = harness.dispatch(ns, run_id, [(spec, pbo, None, mod)])
+    log.write_text(json.dumps(meta) + "\n" + "".join(result.captured_lines))
+    report = harness.merge_reports([result], expected_tests=spec.tests)
+    ok = report.is_success() and report.passed == spec.tests and not report.skipped
+    print(f"{result.elapsed:.0f}s, boot {result.boot_seconds}, {len(report.script_errors)} RPT script errors, "
+          f"{'PASS' if ok else 'FAIL'}")
+    if not ok:
+        print(report)
+        print("".join(result.captured_lines[-15:]))
+    return int(not ok)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
