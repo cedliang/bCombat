@@ -18,8 +18,8 @@ All five branches start from master `c95a855` and are on origin.
 
 | Branch | Tip | Outcome | Coordinator's verdict |
 | --- | --- | --- | --- |
-| `claude/suite_reliability` | `c1302e7` | Why the suite fails by turns, with fixes. Tests and tools only | Merge. Waits for the maintainer |
-| `claude/route_planner_agent` | `13f1b20` | Route planning no longer puts a civilian into the mission. Planning cost in towns bounded | Merge. Waits for the maintainer |
+| `claude/suite_reliability` | `c1302e7` | Why the suite fails by turns, with fixes. Tests and tools only | **Merged on 23 December in `a238276`** |
+| `claude/route_planner_agent` | `13f1b20` | Route planning no longer puts a civilian into the mission. Planning cost in towns bounded | Held on 23 December for [three questions](#the-planning-agent) |
 | `claude/combat_handback` | `28bd50b` | bCombat gives its COMBAT order back after a fight. Squads walk on at about plain Arma's pace | Playtest |
 | `claude/advance_under_contact` | `707a734` | A bound to cover farther along the route. Rarely chosen, no gain | Not merged. Keep the benchmark and the diagnosis |
 | `claude/covering_fire` | `8273776` | Covering fire for a squadmate's run. Almost nobody to recruit, no help to the runner | Not merged. Keep the findings |
@@ -62,6 +62,13 @@ The branch also adds a conditions line for each failed test, a history file with
 What it costs: `createAgent` makes the agent on every machine for a few frames, where `calculatePath`'s civilian lived on one. A **Game Logic present** trigger now sees him. Other mods' init handlers for men run for him on the owning machine unless they exclude the class, as bCombat's do. The contributor did not check Zeus or a spectator, and nobody has run it beside ACE. Check both before a release.
 
 The second half is a plain gain: shortening a planned route cost up to 88 ms in one call in Kavala and is now capped at 32 lane checks, 8.6 ms at most, with 165 of 187 town routes unchanged and the rest at most 3.2 m longer.
+
+**Held on 23 December.** The maintainer questioned the merge and was right to. The coordinator's first verdict called this a small change to merge at once. It is a trade, and one option was never tried.
+
+- *What the contributor did establish.* Thirteen carriers compared. The same routes in the same frames, 104 of 104. **Anybody present** sees both planners. **Game Logic present** sees only the new one, 78 of 78 evaluated every frame and 6 of 78 at the default half second, where **Civilian present** saw the old one 78 of 78 and 5 of 78. The agent is deleted in the handler that receives the route and is never on the cover. It answers sooner, so fewer answers are lost: over 0.15 s in 7 of 507 town runs against 33. `bench_steady_travel` was level over five repeats, 97% of walks reaching cover against 99%, without a same-build control.
+- *What nobody tried.* `calculatePath` takes a class: "man" is only a preset for `C_man_1`, and the wiki says any other name is used as given. All thirteen arms passed "man". `calculatePath ["VirtualMan_F", …]` might remove the civilian with a one-argument change and keep the planner on one machine.
+- *Why one machine matters.* The maintainer's server runs three Headless Clients. A planner made off the server is hidden only on the machine that made it, which the contributor inferred and did not measure. Everywhere else he is an unhidden man with collision geometry on the soldier's spot for three to five frames.
+- *Asked of the contributor,* resumed on the same branch: the exact-class carrier through the same table, what a server sees of a Headless Client's planner, a same-build control, what a headless run can say about Zeus and ACE, and a recommendation between keeping `calculatePath`, giving it a class, and the branch as it stands. The cap on shortening looks independent of the carrier and may be worth merging alone.
 
 ### The COMBAT hand-back
 
@@ -123,8 +130,8 @@ The squadmate who could add fire is the one who knows where the enemy is and can
 
 ## Waiting on the maintainer
 
-- **Merge `claude/suite_reliability`.** Recommended. Nothing under `addons/` changes.
-- **Merge `claude/route_planner_agent`.** Recommended, with the ACE and Zeus checks owed before a release.
+- `claude/suite_reliability` is merged (`a238276`).
+- `claude/route_planner_agent` is held until the contributor's follow-up reports. See [the planning agent](#the-planning-agent).
 - **Play `claude/combat_handback_playtest`** and decide on the hand-back.
 - Whether `bench_advance_contact` should go to master by itself.
 
