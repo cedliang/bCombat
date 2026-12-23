@@ -116,8 +116,10 @@ All panels ran on build `04672d8`, before the branch took in `master`'s later ch
 
 **Verdicts**
 
-- **Fight From Cover earns its place.** It wins back about half of what Reactive Cover costs at 200 m, costs no lives, and holds at 80 m and on open ground. The higher mark, "most of it back", was not reached.
-- **Look Before Lying Down does not, by the mark set beforehand.** It adds nothing at 200 m with cover and leans the wrong way at 80 m. On open ground it gains 0.2 kills, below the 0.3 asked for.
+*Corrected on 24 December after 704 clean missions. [What was wrong and how it was found](#read-again-by-wave-and-by-field).*
+
+- **Fight From Cover is worth a playtest.** At 200 m it wins back about half of the gap to Arma's handling (+0.31 ±0.08 kills), a little below the mark of 0.36, and loses slightly fewer men. It holds at 80 m and on open ground, without a gain shown there.
+- **Look Before Lying Down misses its mark.** It adds nothing at 200 m with cover, and on open ground 0.2 kills where 0.3 were asked for. At 80 m it does no harm: the losses in the table of question 3 came from the fields it stood on.
 - **Neither gets a mode switch.** The runs show no difference between RED and YELLOW.
 
 ### 1. Is the fight won again? Half of it
@@ -235,7 +237,7 @@ The fight steadies him: fewer of his rounds follow a change, and more of them hi
 
 *Added on 24 December from `claude/close_contact`, after the hand-back. The tables above stay as they were measured.*
 
-**The panels fought three waves a mission on ground 60 m apart, and a squad does better where a fight has already been.** At 80 m shipped bCombat kills 1.62 of the three in its first wave and 2.42 in its third, while Arma's handling stays level. So I read every panel again by wave. Kills, difference from shipped, first wave and then the later two:
+**The panels fought three waves a mission on ground 60 m apart, and a shipped squad does better where a fight has already been.** At 80 m shipped bCombat kills 1.62 of the three in its first wave and 2.42 in its third, while Arma's handling stays level. So I read every panel again by wave. Kills, difference from shipped, first wave and then the later two:
 
 | Scene | Fight: first | Later | Look: first | Later | Arma's: first | Later |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -250,7 +252,23 @@ Deaths a soldier at 80 m in the first wave: Fight −0.20 ±0.05, Look +0.23 ±0
 
 **So both prototypes were run again on clean missions:** one wave each, every arm on every field equally often [`.hemttout/test/close_contact/`].
 
-@@CLEAN@@
+| Scene | Missions | Squads | Kills of 3 | Deaths a soldier |
+| --- | --- | --- | --- | --- |
+| 200 m, low walls [`P3a`, `P3b`, `P6a`, `P6b`] | 256 | Shipped | 2.02 | 0.22 |
+| | | Fight | **+0.31 ±0.08** | **−0.04 ±0.02** |
+| | | Arma's handling | +0.56 ±0.08 | +0.07 ±0.02 |
+| 80 m, low walls [`P1`, `P2`, `P4`, `P5`] | 448 | Shipped | 1.80 | 0.60 |
+| | 256 | Fight | +0.13 ±0.10 | −0.04 ±0.03 |
+| | 128 | Look | +0.34 ±0.14 | −0.07 ±0.04 |
+| | 448 | Arma's handling | +0.94 ±0.06 | −0.25 ±0.02 |
+
+**What changes in the verdicts**
+
+- **Fight From Cover at 200 m: a gain of about 0.3 kills and a small one in lives.** It is a little below the mark of 0.36, so by the criterion *in between* and no longer *success*. It is well beyond chance, and it keeps its case for a playtest.
+- **Fight From Cover at 80 m: it holds, and its gain is not shown.** The +0.33 of the table above and the +0.77 of the first waves do not come back. Few soldiers there live long enough behind a wall to rise from it.
+- **Look Before Lying Down at 80 m: the harm was an artefact.** It came from first waves on the worst fields. On clean missions it leans the other way. It still does not reach the mark set for it, which asked for 0.3 kills at 200 m or on open ground.
+- **Where this differs from the coordinator's recount** (`docs/workpad/evening_round.md`, *Two contact postures*): the first-wave figures are the same to the last digit. The reading is not. The recount takes them as the clean figures and concludes that Fight is well above its mark at 80 m and that Look is harmful there. Neither holds up. Its gap to Arma's handling at 80 m, 1.28 kills and 0.40 lives, is too large for the same reason: 0.94 and 0.25 on clean missions.
+- **For close range there is now a better candidate,** which changes the decision that costs the lives there: [Answer Close Fire](answer_close_fire.md).
 
 ## What to try in a playtest
 
@@ -259,7 +277,7 @@ Deaths a soldier at 80 m in the first wave: Fight −0.20 ±0.05, Look +0.23 ±0
 **Turn on *Experimental: Fight From Cover* alone first.** Leave Reactive Cover Under Fire and Initiative in Lulls on, as they are by default.
 
 1. Send an AI squad of six across open ground towards a line of low walls or sandbags, with three riflemen 150 to 250 m behind it in the other side's hands. YELLOW and any speed will do. Watch from Zeus or join as a rifleman of another group.
-2. Play the same scene at 80 to 100 m, where it saved lives in the tests.
+2. Play the same scene at 80 to 100 m, where it did no harm in the tests and changed little.
 3. Then a village: windows, corners and low garden walls together.
 
 | Look for | It works | It has gone wrong |
