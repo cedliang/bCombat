@@ -58,6 +58,7 @@ def main():
                 params = json.dumps([[[name, list(opt.items())] for name, opt in order],
                                      [["bcombat_allow_direct_hop", args.hops == "on"]]])
                 files = {"initServer.sqf": (HERE / "server.sqf").read_bytes(), "cua_lanes.sqf": (HERE / "lanes.sqf").read_bytes(),
+                         "cua_candidates.sqf": (HERE / "candidates.sqf").read_bytes(),
                          "cua_params.sqf": params.encode(), "cba_settings.sqf": b"", "description.ext": desc}
                 pbo = root / f"m{number}" / "probe.VR.pbo"
                 harness.pack_pbo(harness.MISSION_SRC_DIR, pbo, overrides=files)

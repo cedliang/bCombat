@@ -26,28 +26,7 @@ bcombat_allow_cover = true;
 bcombat_cover_mode = 1;
 { missionNamespace setVariable _x; } forEach _settings;
 
-// The candidates wrap bCombat's functions. SQF hands the caller's _unit down to the two that do not take it.
-CUA_travel = bcombat_fnc_cover_travel;
-bcombat_fnc_cover_travel = {
-	params ["_unit", "_pos"];
-	if ((_unit getVariable ["CUA_change", ""]) == "pulse" && { !canSuspend } && { [_unit] call bcombat_fnc_in_engine_attack }) then {
-		if ([_unit, _pos] call bcombat_fnc_can_interrupt_attack) then {
-			private _below = [_unit] call bcombat_fnc_attack_pulse;
-			(_unit getVariable "CUA_events") pushBack [time, "pulse", [_below, currentCommand _unit]];
-		} else {
-			(_unit getVariable "CUA_events") pushBack [time, "pulse refused", []];
-		};
-	};
-	_this call CUA_travel
-};
-CUA_due = bcombat_fnc_cover_reissue_due;
-bcombat_fnc_cover_reissue_due = {
-	if ((_unit getVariable ["CUA_change", ""]) != "again") exitWith { _this call CUA_due };
-	private _plan = (expectedDestination _unit) param [0, [0, 0, 0]];
-	if (_plan distance2D _pos <= 2.5) exitWith { false };
-	(_unit getVariable "CUA_events") pushBack [time, "again", []];
-	true
-};
+call compile preprocessFileLineNumbers "cua_candidates.sqf";
 
 CUA_watch = [];
 CUA_see = {
