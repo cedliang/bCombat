@@ -32,6 +32,13 @@ for "_i" from 0 to 5 do {
 { [[_x] call BCT_waitUnitInit, "soldier initialized"] call BCT_assertTrue } forEach _team;
 _g setBehaviour "AWARE";
 _g setCombatMode "YELLOW";
+// With rounds to fire, a leader on his way past the walls can pause to shoot at them or be sent to attack.
+_g enableAttack false;
+{
+	private _u = _x;
+	{ _u removeMagazine _x } forEach magazines _u;
+	_u setAmmo [currentWeapon _u, 0];
+} forEach _team;
 private _wp = _g addWaypoint [_base vectorAdd [0, 350, 0], 0];
 _wp setWaypointType "MOVE";
 
@@ -148,38 +155,42 @@ if (_seen) then {
 call _vanish;
 sleep (bcombat_stride_alarm_quiet + 1);
 
-// S1, S2: the moment itself.
+// S1, S2: the moment itself. About one moment in five gives no path at all (docs/plans/alarm_strides.md), so each order
+// gets up to four. Everything else must hold in every one of them.
 BCT_alarmPaths = [];
 {
 	private _order = _x;
 	private _subject = objNull;
-	private _planned = [format ["S %1 a leader who plans", _order], {
-		_subject = _this;
-		BCT_alarmPaths = [];
-		_this setVariable ["BCT_pathEh", _this addEventHandler ["PathCalculated", {
-			params ["_u", "_path"];
-			if (!isNil { _u getVariable "bcombat_stride" }) then { BCT_alarmPaths pushBack (_u distance2D (_path select -1)) };
-		}]];
-		private _before = [currentCommand _this, expectedDestination _this];
-		[[_this] call bcombat_fnc_stride_try, "stride starts under the alarm"] call BCT_assertTrue;
-		[_this checkAIFeature "AUTOCOMBAT", "AUTOCOMBAT off for the moment"] call BCT_assertFalse;
-		[combatBehaviour _this, "AWARE", "his order reads AWARE"] call BCT_assertEqual;
-		[[currentCommand _this, expectedDestination _this], _before, "no order given"] call BCT_assertEqual;
-		[(units _g) findIf { _x != _subject && { !(_x checkAIFeature "AUTOCOMBAT") } }, -1, "nobody else is touched"] call BCT_assertEqual;
-	}, _order] call _with;
-	if (!_planned) then { continue };
-	[[{ isNil { _subject getVariable "bcombat_stride" } }, 2, 0.01] call BCT_waitUntil, "stride ends"] call BCT_assertTrue;
-	[_subject checkAIFeature "AUTOCOMBAT", format ["S %1 AUTOCOMBAT given back", _order]] call BCT_assertTrue;
-	[isNil { _subject getVariable "bcombat_stride_ai_state" }, "nothing left to restore"] call BCT_assertTrue;
-	[combatBehaviour _subject, _order, format ["S %1 his order is as it was", _order]] call BCT_assertEqual;
-	[behaviour _subject, "COMBAT", "the alarm applies to him again"] call BCT_assertEqual;
+	for "_try" from 1 to 4 do {
+		private _planned = [format ["S %1 a leader who plans", _order], {
+			_subject = _this;
+			BCT_alarmPaths = [];
+			_this setVariable ["BCT_pathEh", _this addEventHandler ["PathCalculated", {
+				params ["_u", "_path"];
+				if (!isNil { _u getVariable "bcombat_stride" }) then { BCT_alarmPaths pushBack (_u distance2D (_path select -1)) };
+			}]];
+			private _before = [currentCommand _this, expectedDestination _this];
+			[[_this] call bcombat_fnc_stride_try, "stride starts under the alarm"] call BCT_assertTrue;
+			[_this checkAIFeature "AUTOCOMBAT", "AUTOCOMBAT off for the moment"] call BCT_assertFalse;
+			[combatBehaviour _this, "AWARE", "his order reads AWARE"] call BCT_assertEqual;
+			[[currentCommand _this, expectedDestination _this], _before, "no order given"] call BCT_assertEqual;
+			[(units _g) findIf { _x != _subject && { !(_x checkAIFeature "AUTOCOMBAT") } }, -1, "nobody else is touched"] call BCT_assertEqual;
+		}, _order] call _with;
+		if (!_planned) then { break };
+		[[{ isNil { _subject getVariable "bcombat_stride" } }, 2, 0.01] call BCT_waitUntil, "stride ends"] call BCT_assertTrue;
+		[_subject checkAIFeature "AUTOCOMBAT", format ["S %1 AUTOCOMBAT given back", _order]] call BCT_assertTrue;
+		[isNil { _subject getVariable "bcombat_stride_ai_state" }, "nothing left to restore"] call BCT_assertTrue;
+		[combatBehaviour _subject, _order, format ["S %1 his order is as it was", _order]] call BCT_assertEqual;
+		[behaviour _subject, "COMBAT", "the alarm applies to him again"] call BCT_assertEqual;
+		private _logged = ((_subject getVariable ["bcombat_owner_log", []]) select { (_x select 1) == "stride" }) apply { _x select 2 };
+		[_logged select [count _logged - 2, 2], ["planning", "walking"], "the decision log names both steps"] call BCT_assertEqual;
+		_subject removeEventHandler ["PathCalculated", _subject getVariable "BCT_pathEh"];
+		_subject setVariable ["bcombat_stride_stood", nil];
+		// Give his walk time to end before the next case needs him standing.
+		sleep 1;
+		if (BCT_alarmPaths isNotEqualTo []) then { break };
+	};
 	[BCT_alarmPaths isNotEqualTo [] && { selectMax BCT_alarmPaths > 60 }, format ["S %1 planned well beyond the next cover %2", _order, BCT_alarmPaths]] call BCT_assertTrue;
-	private _logged = ((_subject getVariable ["bcombat_owner_log", []]) select { (_x select 1) == "stride" }) apply { _x select 2 };
-	[_logged select [count _logged - 2, 2], ["planning", "walking"], "the decision log names both steps"] call BCT_assertEqual;
-	_subject removeEventHandler ["PathCalculated", _subject getVariable "BCT_pathEh"];
-	_subject setVariable ["bcombat_stride_stood", nil];
-	// Give his walk time to end before the next case needs him standing.
-	sleep 1;
 } forEach ["AWARE", "COMBAT"];
 
 // E1-E4: exits that must give the lock back.

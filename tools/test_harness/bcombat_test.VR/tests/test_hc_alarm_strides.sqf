@@ -31,6 +31,13 @@ private _team = [];
 } forEach [[0, 0, 0], [5, -5, 0], [-5, -5, 0], [10, -10, 0]];
 { [[_x] call BCT_waitUnitInit, "soldier initialized"] call BCT_assertTrue } forEach _team;
 _g setBehaviour "AWARE";
+// With rounds to fire, a leader on his way past the walls can pause to shoot at them or be sent to attack.
+_g enableAttack false;
+{
+	private _u = _x;
+	{ _u removeMagazine _x } forEach magazines _u;
+	_u setAmmo [currentWeapon _u, 0];
+} forEach _team;
 private _wp = _g addWaypoint [_base vectorAdd [0, 350, 0], 0];
 _wp setWaypointType "MOVE";
 private _enemy = [east, _base vectorAdd [10, 60, 0]] call BCT_spawnUnit;
