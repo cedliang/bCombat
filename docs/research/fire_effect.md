@@ -40,7 +40,7 @@
   It decays about 1.35 points a second behind cover, starting 1 s after the last window. One rifleman firing only at him at 175 m gave 3.3 passes a 10 s and a level of 12. A level of 5–10 under a squad's fire therefore means fewer close passes per enemy than one dedicated rifleman delivers. It does not mean lost events. That is an inference: the covering-fire run did not count passes per enemy.
 - **Fire at a place (Q4).**
   - **`doSuppressiveFire` at a remembered position works.** It fired 14–20 rounds in 15 s at an enemy hidden behind a wall, in both arms. The rifleman aimed within 2 m of the remembered point, or at a bare point 25 m away when ordered there.
-  - **`doWatch` or `doTarget` followed by `suppressFor` fired 0–1 rounds** (n = 4 per arm). That is how bCombat's own suppressive burst works, so **bCombat's burst does nothing once its target is out of sight**.
+  - **`doWatch` or `doTarget` followed by `suppressFor` fired 0–1 rounds** (n = 4 per arm). These are the commands bCombat's own burst issues for an enemy it cannot see (`bcombat_fnc_suppress`): `doWatch` on the perceived position, then `suppressFor`. So **bCombat's suppressive burst very likely fires nothing once its target is out of sight**. The probe issued the commands directly, not through bCombat's function.
   - The `Suppress` command ends by itself 10–15.5 s after it starts. In bCombat it then became `ATTACK` in 10 of 13 lanes, native 5 of 14. In `ATTACK` the soldier mostly kept firing at the place, and `doFollow` did not move him.
   - Ending or handing back the command earlier: *see the resume* (follow-up F2).
 
@@ -213,7 +213,7 @@ The cover factor is 0.55 when hard cover blocks the line from the shooter's aim 
 | 2 | 38 / 65 | 21 / 40 | 21 / 40 | 21 / 40 | 26 / 51 |
 | 4 | 62 / 100 | 41 / 81 | 41 / 81 | 41 / 81 | 48 / 91 |
 
-Beyond about 1 m the distance of the pass hardly matters: almost every pass is worth the minimum point. Range does not enter at all, except through how many rounds pass within 6 m and through the stance windows (below). The model under-predicts what was measured: a mean of 15–17 at 1 m and beyond rather than 6, because the soldier does not stay behind hard cover (see the curve).
+Beyond about 1 m the distance of the pass hardly matters: almost every pass is worth the minimum point. Range does not enter at all, except through how many rounds pass within 6 m and through the stance windows (below). The model under-predicts what was measured at one pass a second: 15–17 at 1.5 m, 14–15 at 3 m and 9–12 at 6 m, rather than 6. The likely reason is that he does not stay behind hard cover (see the curve), so many passes are priced as in the open.
 
 **What the level does.**
 - **Accuracy and spotting.** `aimingAccuracy` and `spotDistance` are scaled by `((100 − L)/100)^1.33`: 0.87 at 10, 0.68 at 25, 0.40 at 50. The accuracy part is softened by half of `getSuppression`.
@@ -244,8 +244,9 @@ The scripted round must produce the same engine events as a real one. Case A1's 
   - Of the scripted rounds aimed within 1.5 m, those that flew on past him produced `Suppressed` in 1517 of 1517 cases (bCombat) and 660 of 660 (native).
   - Those that struck something within 3 m of his eyes produced it in 1 of 1495 and 0 of 649. That something was the barrier or, for a prone man in the open, the ground or the man himself.
   - The event's distance is close to the measured pass: a 0.25 m pass reported 1.11 m, and 1.5 m reported 1.41–1.46 m.
-  - The radius is 6 m, as configured: in the open table lane a 5.99 m pass arrived and a 6.98 m pass did not.
-  - *Verify:* the role of `suppressionRadiusHit = 8`. No impact within 8 m produced `Suppressed` here.
+  - The radius is about 6 m, as configured. In the open table lane a 5.99 m pass arrived and a 6.98 m pass did not.
+  - Behind the barrier a pass 7.0 m from his crouched eyes arrived, reported at 7.47 m. The engine seems to measure from another point of the body (*verify*).
+  - *Verify:* what `suppressionRadiusHit = 8` does. No impact within 3 m of his eyes produced `Suppressed` here.
 - **A strike on his barrier is an explosion-class danger event.** For a crouched soldier behind the barrier, each strike gave no `Suppressed`. It gave about one danger-queue event of the explosion cause within 1–2 m, worth 2 points of bCombat level. So 1 round a second on the barrier holds the level at about 10 (max 18) without touching his posture or fire.
 - **The same response from both sources.** Both were aimed to pass 1.5 m away, the scripted one exactly and the real one as fired.
 
@@ -265,7 +266,7 @@ The scripted round must produce the same engine events as a real one. Case A1's 
 
 ### The cost of one pass
 
-The calibration's table lane fired one scripted round at each distance at an open, standing bCombat soldier at 100 m who knew the shooter. The cover-table lane did the same behind hard cover.
+The calibration's table lane fired one scripted round at each distance at a bCombat soldier in the open at 100 m who knew the shooter and held fire. The cover-table lane did the same behind hard cover.
 
 | Pass (measured) | 0.25 | 0.5 | 1.0 | 1.5 | 2.0 | 3.0 | 4.0 | 5.0 | 6.0 | 7.0 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -273,7 +274,7 @@ The calibration's table lane fired one scripted round at each distance at an ope
 | Penalty, behind cover | 3 | 2 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
 | `getSuppression` step, open | 0.052 | 0.066 | 0.056 | 0.044 | 0.032 | 0.031 | 0 | 0 | 0 | 0 |
 
-The penalties are the code's (`model.py` predicts 5 4 3 3 2 2 2 1 1 in the open; the soldier's own bearing term lowers the first). `getSuppression` steps by about 0.03–0.07 for passes within 3 m and by nothing beyond, so plain Arma registers only the closest rounds.
+The penalties follow the code, priced at the event's reported distance rather than the true pass. The 0.25 m pass was reported at 1.11 m and so cost 3 rather than the 5 a true 0.25 m would. `getSuppression` steps by about 0.03–0.07 for passes within 3 m and by nothing beyond, so plain Arma registers only the closest rounds.
 
 ### The response curve with bCombat behind the barrier
 
@@ -472,10 +473,10 @@ The answer to "why is the response flat?" is therefore partly the giving end. Th
 ## Implications
 
 **Findings.**
-1. With bCombat, close passes do reduce a covered soldier's fire, strongly and at every range from 50 to 300 m. One pass a second cuts it by 56–78 %, and four a second nearly silences him. bCombat's response is far stronger than plain Arma's, which needs two or more passes a second to lose a quarter of its fire.
+1. With bCombat, close passes do reduce a covered soldier's fire, strongly and at every range from 50 to 300 m. One pass a second cuts it by 56–78 %. About three a second (the mix at four rounds a second) nearly silences him. bCombat's response is far stronger than plain Arma's, which needs about 2.5 passes a second to lose a quarter of its fire.
 2. The reduction runs through posture and position (ducking below the barrier, lying down, short moves), not through the level. His hit rate on his target under fire (accuracy, which the level does scale) is not yet measured.
 3. Rounds that strike a soldier's cover do not suppress him in either arm. They give no `Suppressed`, and in bCombat only the 2-point explosion cause.
-4. bCombat's own suppressive burst (`doWatch` or `doTarget` then `suppressFor`) fires nothing once the enemy is out of sight. `doSuppressiveFire` at the perceived position does fire, at the position, in both arms.
+4. The commands of bCombat's own suppressive burst for an unseen enemy (`doWatch` on the perceived position, then `suppressFor`) fire nothing once the enemy is out of sight. `doSuppressiveFire` at the perceived position does fire, at the position, in both arms.
 5. A suppressed bCombat soldier's fire is reduced for 10–25 s after the stream stops: little at 50 m, more at 100 m, and most at 200–300 m.
 
 **Where a change belongs.**
@@ -499,7 +500,7 @@ The answer to "why is the response flat?" is therefore partly the giving end. Th
 **What would change the conclusion.**
 - **His accuracy.** If his hit rate on his target under fire falls much further than his rate (F1, the [resume](#resume)), the level matters more than this report credits.
 - **Other cover.** Other cover shapes (walls, windows, rocks) may give different posture effects. This study used one low barrier.
-- **Damage.** With damage on, the 0.5–1.7 hits a 10 s from real shooters would wound or kill him, which changes the comparison entirely.
+- **Damage.** With damage on, the 0.1–1.7 hits a 10 s from real shooters would wound or kill him, which changes the comparison entirely.
 
 ## Limits
 
