@@ -537,14 +537,22 @@ The answer to "why is the response flat?" is therefore partly the giving end. Th
 - **Fire at a place.**
   - The leader confound: about 1 lane in 4 got the leader's `ATTACK` before the command.
   - The `Gone` hide did not hide him from the engine.
-  - n = 2 per arm and command.
+  - n = 2 per arm and command in A1, and 2–3 per end method in F2.
+  - F2's ending and hand-back results are bCombat only, because its native run froze.
 
 ## Resume
 
-**Last verified (15:15, 23 December):** cases pilot, A1, B1 and K60, as above. Raw logs are in `tmp/fe/` (ignored) and the reader output in `tmp/fe/tables-*.md`. There are no temporary changes outside the branch.
+**Last verified (15:40, 23 December):**
+- cases pilot, A1, B1 and K60
+- F2's bCombat arm
 
-**Pending** (both submitted through `arma_run.sh small` and waiting in the queue when this was written):
-- **F1** (`cases/F1-*.txt`). The curve and the 175 m cells again, 4 lanes per cell, both arms, with the hits count fixed. It gives his hits on target before and under fire, a replication, and the per-wave minimum frame rate.
-- **F2** (`cases/F2-*.txt`). `doSuppressiveFire` at the remembered position ended at 18 s by each method, the rifleman handed back with `doFollow` at 30 s, and `/noattack` lanes. Read with `read.py place`.
+Raw logs are in `tmp/fe/` (ignored) and the reader output in `tmp/fe/tables-*.md`. There are no temporary changes outside the branch.
 
-**Next action:** run `read.py curve` and `read.py place` on the F1 and F2 logs, add the hits and end-method results to this report, and compare their `fpsmin` and `ratiomin` with the 30 fps snapshots.
+**Pending.** Both runs go in one `arma_run.sh small` slot, queued at 14:52 (`tmp/fe/f1.sh`):
+- **F2b.** F2's native arm again (`cases/F2-native.txt`, logged as `F2b-native`). The first native run froze: in all 24 lanes nobody moved and the rifleman did not fire before the command. The cause is unknown; that server shared the machine with other runs.
+- **F1** (`cases/F1-*.txt`). The curve and the 175 m cells again, 4 lanes per cell, both arms, with the hits count fixed. It gives his hits on target before and under fire (accuracy), a replication, and the per-wave minimum frame rate.
+
+**Next action:**
+1. Run `read.py place` on `F2b-native.rpt` and `read.py curve` on the F1 logs.
+2. Add plain Arma's end-method result and his hits on target to this report.
+3. Compare F1's `fpsmin` and `ratiomin` with the main run's 30 fps snapshots, and repeat any starved case.
