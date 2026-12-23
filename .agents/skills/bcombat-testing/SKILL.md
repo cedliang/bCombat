@@ -95,6 +95,7 @@ python3 tools/run_tests.py ab --base master --head my_branch -k evasive --report
 - Worker pairs balance scenarios across repeats. `plan.json` maps each pair to the original repeat numbers. `--scenario` matches comma-separated substrings of benchmark/scenario IDs.
 - The benchmark scenarios always come from the current checkout, so both builds receive identical stimuli.
 - Output: a markdown table per benchmark (base, head, Δ = head − base) and raw rows as CSV, plus each container's log, under `.hemttout/test/ab/<run_id>/`. The command exits non-zero if any container timed out, failed a fixture assertion or logged a script error.
+- Benchmarks run the shipped defaults. `--force-setting bcombat_NAME=VALUE` forces a setting for the run. The report and the manifest record both that and what each scenario changed itself.
 - Benchmarks live in `tools/test_harness/bcombat_test.VR/bench/` and are registered in the `_bench` array of `initServer.sqf`, so the default suite never runs them. See `tools/AGENTS.md` for how to write one.
 - Live scenarios are noisy. Run an A/A comparison (same ref on both sides) to see the noise before reading a difference.
 
