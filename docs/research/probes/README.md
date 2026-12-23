@@ -33,6 +33,7 @@ The [current gameplay investigations](../README.md#current-gameplay-investigatio
 - [Same-batch competing contact opportunities](contact_opportunities/README.md)
 - [Squad movement in towns](town_fluidity/README.md) on Altis streets, with its own launcher
 - [Full-suite reliability](suite_reliability/README.md): engine probes, archive reader and shard replay
+- [Late pose after a claim](framework_compatibility/README.md), for the framework guards
 
 ## Reproduction
 
