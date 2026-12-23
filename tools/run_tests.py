@@ -154,6 +154,7 @@ DEFAULT_TEST_WEIGHTS: dict[str, float] = {
     "test_ownership_rules": 15.0,
     "test_cover_launch": 22.0,
     "test_cover_cooldown": 6.0,
+    "test_wounded_cover_time": 45.0,
     "test_cover_launch_waypoints": 35.0,
     "test_cover_convention": 31.0,
     "test_cover_followers": 12.0,

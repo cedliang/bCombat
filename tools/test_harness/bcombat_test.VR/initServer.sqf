@@ -26,6 +26,7 @@ private _tests = [
 	["test_tasks", "tests\test_tasks.sqf"],
 	["test_cover_launch", "tests\test_cover_launch.sqf"],
 	["test_cover_cooldown", "tests\test_cover_cooldown.sqf"],
+	["test_wounded_cover_time", "tests\test_wounded_cover_time.sqf"],
 	["test_cover_launch_waypoints", "tests\test_cover_launch_waypoints.sqf"],
 	["test_cover_convention", "tests\test_cover_convention.sqf"],
 	["test_cover_followers", "tests\test_cover_followers.sqf"],
