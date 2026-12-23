@@ -47,6 +47,7 @@ def main():
         "uf_probe.sqf": probe.read_bytes(),
         "uf_params.sqf": f'["{args.arm}", "{args.case}", {args.params}, {"true" if args.hc else "false"}]'.encode(),
         "cba_settings.sqf": b"",
+        "uf_watch.sqf": (HERE / "burst_watch.sqf").read_bytes(),
     }
     # Drop the test-only init probe, which reads bCombat globals, and the settings override.
     desc = (harness.MISSION_SRC_DIR / "description.ext").read_bytes()
