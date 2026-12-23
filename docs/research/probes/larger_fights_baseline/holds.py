@@ -1,7 +1,7 @@
 """How long an attacking follower is held in cover, what lets him go, what he does next, and whether the hold outlasts
 the threat.
 
-    python3 -I holds.py RUN_DIR [RUN_DIR ...] [--role follower|leader|all] [--json OUT]
+    python3 -I holds.py RUN_DIR [RUN_DIR ...] [--role follower|leader|all] [--since S] [--leash M] [--json OUT]
 
 Reads worker logs of `tools/run_tests.py ab` teamfight runs, any observer version, and writes nothing but the
 optional JSON. Runs are reported separately. A hold is the span from the owner log's "cover holding" to the same
@@ -20,6 +20,11 @@ minimum hold is one quiet window (4 to 6 s), so a tail shorter than that is not 
 Held seconds are also split by what the soldier has to do there: an enemy near miss or hit in the last 6 s ("under
 fire"), else his own shot in the last 6 s ("shooting"), else an own sight in the last 10 s ("saw an enemy"), else
 "nothing". Shots are logged at most every 1.2 s.
+
+"Beyond 25 m" counts the held seconds from the first moment he is more than --leash metres from his leader to the end
+of the hold: what a 25 m limit on that distance would have cut, had nothing else changed. "Over 15 s" counts the
+seconds beyond the fifteenth: what the shorter cap would have cut. The leader is the squad's, not always the man the
+hold is tied to.
 
 The soldier's own record of when he last saw or was endangered by each enemy is not logged. The exit rule reads that,
 and it can be fresher than these three signs.
@@ -44,7 +49,7 @@ def tail_bin(s):
     return TAILS[0] if s <= 6 else TAILS[1] if s <= 10 else TAILS[2] if s <= 20 else TAILS[3]
 
 
-def mission(log, role, since):
+def mission(log, role, since, leash=25):
     ticks = rc.load(log)
     times = sorted(ticks)
     lead, _ = rc.real_leaders(log, ticks)
@@ -101,6 +106,10 @@ def mission(log, role, since):
              'tail': t1 - max(known[-1], t0) if known else t1 - t0,
              'since_shot': t1 - shots[-1] if shots else None,
              'since_open': t1 - opened[-1] if opened else None}
+        far = next((t for t in inside if (w := lead[t].get(uid // 8)) is not None and w in ticks[t]
+                    and math.dist(ticks[t][uid][1:3], ticks[t][w][1:3]) > leash), None)
+        h['beyond'] = 0.0 if far is None else t1 - far
+        h['either'] = max(h['beyond'], h['s'] - 15, 0.0)
         frame0 = ticks[near[-1]]
         ldr = frame0.get(who)
         at = [t for t in times if t <= t1 + 0.6]
@@ -145,11 +154,12 @@ def main():
     ap.add_argument('runs', nargs='+', type=Path)
     ap.add_argument('--role', choices=('follower', 'leader', 'all'), default='follower')
     ap.add_argument('--since', type=float, default=0)
+    ap.add_argument('--leash', type=float, default=25)
     ap.add_argument('--json', type=Path)
     args = ap.parse_args()
     dump = {}
     for run in args.runs:
-        pairs = [(i, sc, {b: mission(run / f'{b}-s{i}.log', args.role, args.since) for b in ('base', 'head')})
+        pairs = [(i, sc, {b: mission(run / f'{b}-s{i}.log', args.role, args.since, args.leash) for b in ('base', 'head')})
                  for i, sc, _ in rc.missions_of(run)]
         print(f'===== {run.name}: {len(pairs)} mission pairs, attacking {args.role}s')
         for b in ('base', 'head'):
@@ -169,6 +179,9 @@ def main():
             print('     held seconds by time since the last near miss or own sight: '
                   + ', '.join(f'{k} {sec[k]:.0f} ({sec[k] / tot:.0%})' for k in TAILS))
             print('     held seconds by what he had to do: ' + ', '.join(f'{k} {sec[k]:.0f} ({sec[k] / tot:.0%})' for k in DUTY))
+            for key, label in (('beyond', f'beyond {args.leash:.0f} m of the leader'), ('over', 'over 15 s'), ('either', 'either')):
+                v = [max(h['s'] - 15, 0.0) if key == 'over' else h[key] for h in hs]
+                print(f"     held seconds {label}: {sum(v):.0f} ({sum(v) / max(1, held):.0%}), in {sum(x > 0 for x in v)} holds; without them {held - sum(v):.0f} s, mean {(held - sum(v)) / max(1, len(hs)):.1f}")
             tails = [h['tail'] for h in hs if h['why'] not in ('died', 'fight ended')]
             print(f"     holds that ended more than 10 s after the last threat: {sum(t > 10 for t in tails)} of {len(tails)} ({sum(t > 10 for t in tails) / max(1, len(tails)):.0%}); more than 20 s: {sum(t > 20 for t in tails)}")
             nx = [h['next'] for h in hs if 'next' in h]
