@@ -15,6 +15,7 @@ A soldier under fire whose way to cover is blocked asks a hidden planner for a r
 - **Measured** on `67a037c`, 120 walks each (audit on `claude/clock_margins`, "Route answers"). Walks without an answer in 0.4 s: dense ground 34 at 20 fps, 27 at 25, 23 at 30, 15 at 60. Open ground 27 at 20, 15 at 25, none from 30 up. The lines concerned are the same on `00bf89f`.
 - **Read in code and history: the short life is deliberate.** `calculatePath` plans on a hidden civilian. One without an answer used to stay 8 to 25 frames and could set off a mission's presence trigger, so he was given 0.15 s and five frames ([steady travel](steady_travel.md#after-the-first-playtest)). A longer life gives some of that back. While he plans he stands on the soldier's own spot, so **Anybody** is already true there, and only a **Civilian present** trigger over a firefight is concerned.
 - **Read in code: asking again costs planners too.** Within one wait of 0.4 s master creates up to three, one after another.
+- **Measured here: many first requests are lost for another reason.** Under fire the task asks from a scheduled script. Master creates the planner, sets three variables and then adds the handler that receives the answer. The scheduler can stop the script in between for longer than the two frames an answer takes, and the answer then finds no handler. With ten busy scripts beside it master loses 30 to 37 of 40 requests (four runs). A request from unscheduled code never lost one, 0 of 576 beside up to 60 busy scripts, on the server and on a Headless Client.
 - **Open:** how long planners stand about in all, on either build. Measured here.
 
 ## Proposed change
@@ -22,11 +23,13 @@ A soldier under fire whose way to cover is blocked asks a hidden planner for a r
 1. **A request is replaced only when its planner is gone.** While he lives, the same question returns the same request.
 2. **The planner lives for 20 frames and at least 0.15 s.** The seconds keep the life on fast machines, where 20 frames are 20 ms.
 3. **A soldier has one planner at a time.** A question about another place deletes the old planner, whose answer nobody would read.
+4. **The planner and his handler come about in one unscheduled go.** Added after the first walks, in which a crowd on a Headless Client did worse than master: 4 walks of 120 without an answer against none. Master asks again after 0.15 s and so often makes up for the lost answer. The scan of the ground before it stays scheduled, so no frame gets longer.
 
 | Situation | Expected result | Reason |
 | --- | --- | --- |
 | Clear lane | No planner, answer at once | Unchanged |
 | Answer after 3 frames | The same route at the same moment as before | Neither limit is reached |
+| The scheduler stops the asking script for 10 frames | The answer arrives all the same | 4 |
 | Answer after 0.2 s at 20 fps | It reaches the request being polled | 1 |
 | Answer after 12 frames at 30 or 60 fps | It reaches the request being polled | 2 |
 | No answer at all | The soldier gives up after 0.4 s as before. The planner goes after 20 frames | 2 |
@@ -41,14 +44,15 @@ No new command, claim or setting. `bcombat_route` gets one more entry, `planner`
 - *Two planners in parallel, the first answer wins.* The same run gives the same frame count each time, so a second planner that starts later cannot win.
 - *Only the first change.* It removes the loss at 20 and 25 in the open, and nothing in dense ground at 30 and 60, where the planner is deleted too early.
 
-**With `claude/route_planner_agent`** (held for a playtest). That branch replaces the `calculatePath` line by `createAgent` and `setDestination` and keeps the deletion line below it. This change edits the test for reuse above and the deletion line below. The merge keeps that branch's creation and this branch's `planner` entry, reuse test and deletion. Its planner is no civilian, so the price above falls away with it.
+**With `claude/route_planner_agent`** (held for a playtest). That branch replaces the `calculatePath` line by `createAgent` and `setDestination` and keeps the deletion line below it. This change edits the test for reuse above and the deletion line below. The merge keeps that branch's creation and this branch's `planner` entry, reuse test and deletion. That branch adds the handler before it sends the planner off, so change 4 falls away there. Its planner is no civilian, so the price above falls away with it.
 
 ## Implementation and verification
 
 | Step | Functions or files | Check and expected outcome |
 | --- | --- | --- |
 | Change | `bcombat_fnc_route_request` in `route.sqf` | Tier 1 |
-| Test | `test_steady_travel`: an answer held back for 12 frames | Fails on `00bf89f` at 30 fps every time, passes here |
+| Test | `test_steady_travel`: a row of 25 walls, for which the engine always plans 11 frames | Fails on `00bf89f` at 30 fps every time, passes here |
+| Test | `test_steady_travel`: 40 questions from a scheduled script beside ten busy ones | Fails on `00bf89f` every time, passes here |
 | Existing case | `test_steady_travel`: a planner without an answer goes within 22 frames or 0.2 s | Passes |
 | Walks | Open, crowd and dense scenes, both builds at the same moment, 20, 30 and 60 fps and a Headless Client | Below |
 | The other planner | The same dense scene with `VirtualMan_F` from `claude/route_planner_agent` at `a2c5ee9`, with and without the change | Measured only |

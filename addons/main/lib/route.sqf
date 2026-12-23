@@ -152,15 +152,19 @@ bcombat_fnc_route_request = {
 	private _boxes = [_unit, ASLToAGL ((_from vectorAdd _to) vectorMultiply 0.5), _dist / 2 + 8] call bcombat_fnc_hop_boxes_collect;
 	_request set ["boxes", _boxes];
 	if ([_unit, _from, _to, _boxes] call bcombat_fnc_route_lane_clear) exitWith { _request set ["points", [_from, _to]]; _request };
-	private _agent = calculatePath ["man", "CARELESS", ASLToATL _from, ASLToATL _to];
-	// It is a man to whoever looks for one in the way, stands on the spot, and stays until the frame after its deletion.
-	_agent setVariable ["bcombat_route_agent", true];
-	_agent setVariable ["bcombat_route_for", [_unit, _request]];
-	_request set ["planner", _agent];
-	_agent addEventHandler ["PathCalculated", { _this call bcombat_fnc_route_on_path; }];
-	// It is a civilian standing on the cover, whom a mission's trigger can see. Without an answer the engine would leave
-	// him there a while. He cannot wait elsewhere: the route starts from where he is.
-	_agent allowDamage false;
+	private _agent = objNull;
+	// In one go: a busy scheduler can stop the asking script at any line, and the answer may come two frames later.
+	isNil {
+		_agent = calculatePath ["man", "CARELESS", ASLToATL _from, ASLToATL _to];
+		_agent addEventHandler ["PathCalculated", { _this call bcombat_fnc_route_on_path; }];
+		// It is a man to whoever looks for one in the way, stands on the spot, and stays until the frame after its deletion.
+		_agent setVariable ["bcombat_route_agent", true];
+		_agent setVariable ["bcombat_route_for", [_unit, _request]];
+		_request set ["planner", _agent];
+		// It is a civilian standing on the cover, whom a mission's trigger can see. Without an answer the engine would leave
+		// him there a while. He cannot wait elsewhere: the route starts from where he is.
+		_agent allowDamage false;
+	};
 	[{ isNull (_this select 0) || { time >= (_this select 1) && { diag_frameNo >= (_this select 2) } } }, { deleteVehicle (_this select 0); },
 		[_agent, time + (bcombat_route_planner_life select 0), diag_frameNo + (bcombat_route_planner_life select 1)]] call CBA_fnc_waitUntilAndExecute;
 	_request
