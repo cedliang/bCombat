@@ -22,7 +22,7 @@ A seventh piece followed at 21:50, in the place the follower's bound left free:
 | `claude/clock_margins` | The frame-rate audit on `claude/frame_rate_audit` predicts three faults that no test at a steady frame rate can see: a cover retry dropped after one long frame, a landing review deferred by up to 3 s, and route answers lost when their request is replaced. Reproduce each with an injected long frame, and fix and test the ones that are real | A finding that does not reproduce | **Handed back** at `9dad491`, about 01:15 on 24 December: two of three reproduce and are fixed, the third is something else. [Recounted](#the-clock-fixes-under-review). Waits for the maintainer |
 | `claude/skill_hit_curve` | Research only, from the skill fix's review: on a firing range, what `aimingAccuracy` and `spotDistance` do to hits and to spotting, and so what suppression's penalty costs a soldier | Nothing | **Handed back** at `f02249c`, about 00:35. [Recounted](#what-aim-buys-on-a-range) and merged into master in `db17356`, research and probes only. Its follow-up at `43f8d23` is [recounted](#the-follow-up-his-change-of-posture-is-the-largest-named-cause) and merged in `7669cfb` |
 | `claude/fallback_scope` | From the first-contact review, by the same contributor reopened: a soldier bCombat does not run gets no stop and no gesture, so "off" is Arma. A fix with a test | Nothing: a fix is wanted | **Handed back** at `73df3ae`, about 01:00 on 24 December. [Recounted](#the-fallback-fix-under-review-switched-off-now-means-arma), suite 94 of 94 on a trial merge. Waits for the maintainer |
-| `claude/contact_posture` | The same contributor: two prototypes behind experimental settings, default off. A soldier crouches and looks before he lies down. A soldier in a hold may rise to fire under moderate fire | Measurements that say a prototype does not earn its place | Running since 23:40 |
+| `claude/contact_posture` | The same contributor: two prototypes behind experimental settings, default off. A soldier crouches and looks before he lies down. A soldier in a hold may rise to fire under moderate fire | Measurements that say a prototype does not earn its place | **Handed back** at `883316b`, about 03:35 on 24 December. [Recounted](#two-contact-postures-one-earns-a-playtest-one-stops): Fight From Cover wins back half the kills at no cost in lives, Look Before Lying Down does not earn its place. Waits for the maintainer's playtest |
 
 **The night of 23 to 24 December.** The maintainer asked for the pipeline to stay filled while he slept, five or six contributors at a time, a new task whenever one handed back. Nothing but research and documents goes into master without him. Their rules are in `tmp/ov/briefs/RULES_ROUND4.md`. From about 02:00 new contributors run at high effort and resumed ones keep their earlier setting, by his instruction.
 
@@ -194,6 +194,42 @@ Each contributor recounted the numbers its brief rests on. All of them reproduce
 - **The hand-back's squad fires 62% of what Arma's own does**, 42% in the first ten seconds. It hits as often and loses about one man fewer. The record said half the rounds and less than half the hits.
 - **What the playtest weighs is unchanged and sharper**: v1.29's squad, still standing in its alarm, hits the second ambush seven times as often and loses 2.7 men where the hand-back loses 3.9, and it gains 204 m where the hand-back gains 481 m. The hand-back walks like Arma and is caught like Arma.
 - **A trap in the old benchmark**: a scene that ran after another ambush on the same ground in one mission made 14 of 24 plain squads turn round, with or without the stop. In fresh missions 0 of 32 did. The record's plain-Arma ambush row mixed the two.
+
+## Two contact postures: one earns a playtest, one stops
+
+`claude/contact_posture` at `883316b`, handed back 24 December about 03:35. It contains master `710a18a` and the whole of `claude/first_contact_review`. Not merged. Both settings are off by default.
+
+**What it builds**, from the first-contact review, each behind an experimental setting under Cover & Stance:
+
+- **Fight From Cover.** A soldier holding cover without a view may rise and fire while rounds are still coming in, where today he waits for a lull that steady fire never gives. It is the existing comparison of options with the pressure as the cost of rising. Heavy suppression or a recent hit keeps him down, he rests a few seconds between rises, and a kneeling soldier with a shot stays up for at most 8 s at a stretch.
+- **Look Before Lying Down.** The first close round after a quiet spell gives a soldier who is up six seconds on one knee before he goes flat. A hit, a round within a metre, heavy suppression or a blocked view puts him down.
+
+**Recounted by the coordinator.** His own script (`tmp/ov/coord_check/fc_post.py`) reads the raw event lines, leaves out missions that lost their frame rate by the rule written beforehand, and pairs each arm with shipped inside each mission. **Every cell of the table below equals the contributor's**, means and standard errors. The criteria were committed in `04672d8` before the panels ran.
+
+Difference from bCombat as shipped, ± one standard error over missions, first 60 s unless noted:
+
+| Scene | Measure | Shipped | Fight | Look | Reactive Cover off | Arma's handling |
+| --- | --- | ---: | --- | --- | --- | --- |
+| 200 m, low walls, YELLOW, 83 missions | Kills of 3 | 1.93 | **+0.39 ±0.08** | +0.13 ±0.08 | +0.73 ±0.08 | +0.77 ±0.08 |
+| | Deaths a soldier | 0.22 | −0.05 ±0.01 | −0.01 ±0.02 | −0.03 ±0.01 | +0.01 ±0.02 |
+| The same in RED, 41 missions | Kills | 1.85 | +0.30 ±0.13 | +0.12 ±0.15 | +0.80 ±0.13 | +0.91 ±0.10 |
+| Enemy cannot be killed, 20 s, 40 missions | Deaths | 0.14 | −0.02 ±0.01 | −0.01 ±0.01 | +0.06 ±0.01 | +0.10 ±0.02 |
+| 80 m, 32 missions | Kills | 2.04 | +0.33 ±0.12 | −0.25 ±0.14 | +0.24 ±0.15 | +0.80 ±0.12 |
+| | Deaths | 0.55 | −0.10 ±0.03 | +0.04 ±0.04 | −0.07 ±0.04 | −0.25 ±0.04 |
+| 200 m, open ground, 32 missions | Kills | 2.52 | −0.04 ±0.10 | +0.21 ±0.10 | −0.07 ±0.11 | +0.31 ±0.07 |
+| | Deaths | 0.26 | −0.01 ±0.02 | −0.05 ±0.03 | +0.01 ±0.02 | −0.05 ±0.03 |
+
+- **Fight From Cover wins back about half of what Reactive Cover costs, and costs no lives.** It clears its mark of +0.36 kills only just, and the higher mark of +0.5 is not reached. It keeps the whole of bCombat's saving in the first twenty seconds. It holds at 80 m, where it also saves lives. On open ground it does nothing, as expected: nobody there is in a hold.
+- **Look Before Lying Down does not earn its place.** Nothing at 200 m with cover, the wrong way at 80 m, and +0.21 on open ground against the +0.3 asked for.
+- **No difference between RED and YELLOW**, so no mode switch.
+- **In 24 against 24** with both on, 20 pairs, the contributor reports no script error and everything within the control's spread. Not recounted.
+- **The read of the code.** With both settings off every new path returns at once, so shipped behaviour is unchanged apart from one cheap call a second for a suppressed soldier. The rise is decided by the same utility comparison as every other opening, through the existing owner.
+
+**Not checked.** Nobody has played either. Taller cover, a moving enemy, night, machine guns and a Headless Client are not measured. A gap the contributor names: a soldier who stood up and then finds one knee is enough goes flat for 1 to 4 s instead of firing from the knee.
+
+**A finding that matters more than either prototype.** At 80 m bCombat as shipped loses 0.80 kills of three **and 0.25 more of each soldier's life** against Arma's own danger handling: 0.55 deaths a soldier against 0.30. Reactive Cover explains under a third of either. It is the first scene in which shipped bCombat gets its own soldiers killed, at the range where fights in villages and woods are decided. A study of it by arms is the next task for this contributor (`claude/close_contact`).
+
+**For the maintainer.** Play Fight From Cover: addon options, Cover & Stance, *Experimental: Fight From Cover*, with Reactive Cover and Initiative in Lulls on. An AI-led squad of six in YELLOW crossing towards low walls, three riflemen 150 to 250 m behind them, then 80 to 100 m, then a village. It works if a pinned soldier waits a few seconds, takes a knee, fires for up to 8 s and goes down, and the fight ends sooner. It has gone wrong if he bobs every second or two, the whole wall rises together, he rises into machine-gun fire or within 5 s of a hit, or the squad sticks at the wall longer than with the setting off. **A merge has to be a squash**: one commit of the first-contact study in the branch's history carries a private path.
 
 ## Rate of fire, not accuracy, is what a suppressed bCombat rifleman loses
 
