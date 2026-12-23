@@ -87,11 +87,21 @@ BCT_handbackSoldier = {
 	_u setVariable ["bcombat_owner_log", []];
 	private _hold = [];
 	if (_case in ["pause", "own"]) then {
-		if (_case == "pause") then { isNil {
-			[_u, "bcombat_stop_ai_state", ["TARGET"], true, 0] call bcombat_fnc_save_ai_state;
-			_u forceSpeed 0;
-			_u setVariable ["bcombat_stop_overwatch", true];
-		}; };
+		// As task_fire_engage does, never over a pause that already stands: the second snapshot would keep its speed of 0.
+		if (_case == "pause") then {
+			private _set = false;
+			[{
+				isNil {
+					if (isNil { _u getVariable "bcombat_stop_ai_state" } && { !([_u] call bcombat_fnc_has_task) }) then {
+						[_u, "bcombat_stop_ai_state", ["TARGET"], true, 0] call bcombat_fnc_save_ai_state;
+						_u forceSpeed 0;
+						_u setVariable ["bcombat_stop_overwatch", true];
+						_set = true;
+					};
+				};
+				_set
+			}, 20, 0.05] call BCT_waitUntil;
+		};
 	} else {
 		isNil {
 			private _p = getPosATL _u;
@@ -140,7 +150,14 @@ BCT_handbackSoldier = {
 			sleep 0.5;
 			deleteVehicle _grenade;
 		};
-		case "pause": { isNil { _last = currentCommand _u; [_u] call bcombat_fnc_stop_clear; [_u] call bcombat_fnc_attack_pulse; }; };
+		case "pause": { 
+			isNil {
+				_last = currentCommand _u;
+				_row set ["paused", _u getVariable ["bcombat_stop_overwatch", false]];
+				[_u] call bcombat_fnc_stop_clear;
+				[_u] call bcombat_fnc_attack_pulse;
+			};
+		};
 		case "leader": { if (_index == 0) then { _leader setPosATL ((_slot get "base") vectorAdd [-100, 20, 0]); }; };
 		default { _hold set [4, time - 1]; };
 	};
@@ -182,7 +199,7 @@ BCT_handbackLane = {
 			// The nearest he came: once there he goes back to his formation.
 			_x set ["left", (_x getOrDefault ["left", 1e6]) min (_u distance2D _goal)];
 			private _trace = _x getOrDefault ["trace", [], true];
-			private _now = [currentCommand _u, [_u] call bcombat_fnc_task_get_name];
+			private _now = [currentCommand _u, [_u] call bcombat_fnc_task_get_name, getForcedSpeed _u, _u checkAIFeature "PATH" && { _u checkAIFeature "MOVE" }];
 			if (_trace isEqualTo [] || { (_trace select -1) select 1 isNotEqualTo _now }) then { _trace pushBack [time toFixed 1, _now, (_u distance2D _goal) toFixed 1]; };
 		} forEach _rows;
 		time > _until || {
@@ -209,12 +226,16 @@ bcombat_allow_player_group_cover = _savedPlayerCover;
 		(units (_x get "grp")) apply { [currentCommand _x, behaviour _x] }]] call BCT_assertTrue;
 	{
 		private _log = _x get "log";
-		private _state = format ["%1, soldier %2: before/after the release %3/%4, nearest %5 m, last command %6, log=%7, seconds/command/task/metres left after it=%8", _case, _forEachIndex,
+		private _state = format ["%1, soldier %2: before/after the release %3/%4, nearest %5 m, last command %6, log=%7, seconds/[command, task, forced speed, free to move]/metres left after it=%8", _case, _forEachIndex,
 			_x get "before", _x get "after", (_x get "left") toFixed 1, _x get "last", _log, _x get "trace"];
 		private _release = _log select { (_x select 1) == "cover" && { (_x select 2) == "released" } };
 		private _pulsed = _log findIf { (_x select 1) == "attack" && { (_x select 2) in ["interrupted", "yielded"] } } >= 0;
 		diag_log format ["[BCOMBAT_TEST] INFO hand-back %1", _state];
-		[_x get "released" && { _case == "pause" || { count _release > 0 } }, format ["The hold should end (%1)", _state]] call BCT_assertTrue;
+		if (_case == "pause") then {
+			[_x getOrDefault ["paused", false], format ["The overwatch pause should stand until the test ends it (%1)", _state]] call BCT_assertTrue;
+		} else {
+			[_x get "released" && { count _release > 0 }, format ["The hold should end (%1)", _state]] call BCT_assertTrue;
+		};
 		if (_case in ["none", "own", "player", "waypoint"]) then {
 			[((_release param [0, ["", "", "", "", ""]]) select 4) find "doFollow" == 0, format ["The ordinary hand-back should be given (%1)", _state]] call BCT_assertTrue;
 			[_x getOrDefault ["free", false] && { (_x get "last") != "STOP" }, format ["He must not be left in bCombat's STOP (%1)", _state]] call BCT_assertTrue;
