@@ -284,6 +284,23 @@ So v1.25's squads largely ignored a moved waypoint, and the restored routine bri
 
 The successor does not recommend the arm as it stands and the coordinator agrees. The next arms separate "the leader gets going" from "the formation breaks": the routine on followers only, then the leader given `doFollow` on himself, then the leader alone given `doMove`. The coordinator asked for fight outcomes, hits after an issue and the waypoint-edit check beside the movement measures.
 
+**Final hand-back at `827c118`, 23 December. The research record is on master**, squashed, because four earlier commits of the branch carried absolute home paths. The coordinator ran the successor's `floor.py` on all four arms at both caps and his own standing-share count agrees to the third decimal.
+
+| Arm against master, ten pairs per cap | Sustained stops, cap 30 | Sustained stops, cap 60 | Leader stall, s a mission, cap 30 | Leader stall, cap 60 |
+| --- | --- | --- | --- | --- |
+| Master against itself | +0.004 (SE 0.015) | +0.034 (0.019) | −22.6 (15.7), lower in 7 | −31.1 (24.2), lower in 7 |
+| Routine for everybody | **−0.063 (0.008), lower in 10** | −0.040 (0.022), lower in 7 | −48.5 (12.9), lower in 9 | −17.0 (12.3), lower in 5 |
+| Routine for followers only | −0.010 (0.012) | −0.010 (0.015) | −35.7 (22.6) | +24.5 (10.5) |
+| Leader alone given `doMove` | −0.023 (0.016) | −0.006 (0.014) | −33.4 (17.4), lower in 8 | **−60.5 (9.1), lower in 10** |
+| Leader alone given `doFollow` | −0.016 (0.023) | +0.023 (0.015) | +20.6 (15.4) | −14.8 (15.1) |
+
+- **Restoring the routine for everybody recovers about 70% of v1.25's advantage at cap 30** (−0.063 of −0.089) **and is unproven at cap 60** (−0.040 of −0.101, the size of the control's own difference).
+- **Each half alone is inside the floor.** The effect on the whole attack appears only with the leader and the followers both commanded. The successor's reading, an inference: the routine acts on men who lead themselves, and it is the leader's `doMove` that makes them. Followers planning to the waypoint go from 0.06 to 0.25 of their time with everybody commanded, at 18 and 7 standard errors.
+- **The command that gets the leader going is `doMove`.** It throws every man out of his formation in the same frame (229 of 229 commands). Against all sixty of master's missions the leader's stall falls from 72 to 23 s a mission at cap 30 and from 61 to 17 s at cap 60. On pairs alone cap 30 does not clear the floor (8 of 10, 1.9 standard errors). `doFollow` on himself changes nothing in 524 commands.
+- **The costs are cohesion and obedience.** With the leader alone commanded he is 50 m or more ahead for 21.6 s a mission against 1.0. Men still planning to the old goal after a moved waypoint: v1.25 111 of 133, everybody 36 of 120, leader `doMove` 24 of 117, followers only 10 of 116, `doFollow` 0 of 126, master 1 or 2.
+- **Losses and ground gained are inside the floor for every arm.**
+- **No arm is to be merged and no more leader arms are worth building.** `doFollow` is the only version within the charter and it does nothing. The successor sketches one for followers, a single hop to protected ground toward the live waypoint on a leash of about 40 m to the leader. It is not built, and no arm shows it would make a squad stand less.
+
 ### `claude/alarm_strides`
 
 - **Would not sign the 10 s pause.** The clock starts at the first maintenance pass that finds the leader free, so he acts 12 to 15 s after stopping. Replayed on master's own stands with every stride assumed to work, stall seconds fall only from 769, 574 and 554 to about 557, 440 and 473, which is inside the same-build error. At 6 s the best case is 261, 163 and 223. The successor is building 6 s. The coordinator asked for the pause to be a setting and for the 10 s arm to be measured beside it if the budget allows.
@@ -314,6 +331,16 @@ The alarm-strides suite failed `test_suppression_fsm` once, with a soldier's aim
 
 - **Would not sign:** that the make-up of the gap does not survive at 60 (p = 0.09 by a post hoc permutation test across a harness change); the written shard plan's 2.2 times as a result (one run per arm, and the faster run failed three tests); the explanation of those three failures; and 60 as the baseline for decisions yet, since the same-build spread at 60 is known for the panel only.
 - **Errors found:** the report's timing table gives the client shard 20 tests where it ran 8.
+
+**Final hand-back at `dc89e17`, 23 December, not yet reviewed by the coordinator.** Tools and documents only. It merges into master `a6e1bad` without conflict and leaves the mod's PBO digest unchanged. It changes the mission digest, for the corrected lowest-frame-rate reading. The successor's statements:
+
+- **Benchmark frame rate: 60.** A quarter more CPU per server and no more time or memory. No conclusion changed between 30 and 60. The first round's claim that the late leader stall fades at 60 was wrong.
+- **Queue widths stay.** The scheduler keeps free the smaller of a fifth of memory and 8 GiB, which allows 31 servers here against 27.
+- **The written shard plan is ready to become the default for a full run with a Headless Client**: about 166 s against 336 s when fifteen processes fit, after moving `test_hc_long_strides` late in its shard. Five runs on the corrected order are few. It did not switch the default.
+- **No arm asymmetry** in same-build runs, and ten pairs give ±0.035 on sustained stops. Ten pairs are too few for the leader measures.
+- **Only 22 of 46 full runs were clean.** `test_attack_cover` and `test_hc_locality` cause half the failures.
+
+To do: the coordinator's review and trial merge, then the maintainer's decision. After a merge the first series needs a fresh same-build control.
 
 ### `claude/route_planner_agent`
 
@@ -403,8 +430,9 @@ The coordinator's count of why followers' holds are released, from the same owne
 
 - **"Order resumed" is the difference the limit does not explain.** `bcombat_fnc_cover_exit_reason` gives that answer to a soldier who has been left alone by fire for the quiet window, has no formation leader to return to and has an ordered move to resume. It ignores whether he still perceives a threat. The rule is the same in v1.25 and master.
 - **On master almost only leaders qualify.** A follower in formation leaves his hold when he perceives no fresh threat (two thirds of holds, after 12 to 14 s), at the time cap (after 31 to 34 s), or when his leader has gained 5 m, which is rare.
-- **On v1.25 a quarter of the followers' holds end that way, after about 7 s.** Those are the followers the recovery routine's re-issued move had taken out of the formation. With the routine restored on master the share triples at both caps, and at cap 30 the mean hold falls by 2.8 s.
-- **So the shorter holds on v1.25 are a symptom of followers leading themselves, and the 25 m panel shows that a shorter hold alone moves nobody.** What moved v1.25's attack was where the released man went: toward the squad's waypoint on a plan of his own, for 0.56 of his time after 90 s against 0.23 and 0.18 on master.
+- **On v1.25 a quarter of the followers' holds end that way, after about 7 s.** Those are the followers the recovery routine's re-issued move had taken out of the formation. With the routine restored on master the share triples at both caps. **The late-stall successor checked this and corrected the coordinator:** its own count agrees (10 of 268 to 39 of 272 at cap 30, 15 of 252 to 30 of 231 at cap 60, most of them men who led themselves when the cover move began), but the route accounts for only 0.6 of the 2.8 s by which the mean hold falls at cap 30, that fall is itself 2.5 standard errors in 6 of 10 pairs, and at cap 60 the mean does not move. So the route is real and the restored routine is not shown to shorten holds.
+- **On v1.25 itself the two early endings make up most of the difference by arithmetic.** If its holds ended by the limit (21%, 3.9 s) and by a resumed order (22%, 7.7 s) had lasted as long as master's average hold, its mean at cap 30 would be 15.4 s against master's 16.0 s: about 2.5 s from the limit and 1.8 s from the resumed order. That is composition, not an experiment.
+- **The 25 m panel shows that a shorter hold alone moves nobody.** What moved v1.25's attack was where the released man went: toward the squad's waypoint on a plan of his own, for 0.56 of his time after 90 s against 0.23 and 0.18 on master.
 - **This sharpens the question for the maintainer.** Under master's rule a follower who is no longer being shot at stays in cover while he remembers the enemy and his leader has not advanced. That is the stillness the maintainer described: static after taking cover, without incoming fire. The rule is deliberate, because his formation slot is the open ground he left. A change would have to give him somewhere better to go than his slot, and two attempts at that (`claude/advance_under_contact`, `claude/cover_ahead`) found little cover ahead to choose.
 - **Still open:** "threat lost" comes 3 s sooner on v1.25 and its time cap about 9 s sooner. Not looked at.
 - **Hold counts do not lean to an arm.** Over 34 same-build pairs the number of holds is higher on the second arm in 16, and by launch order in 16 (`tmp/ov/coord_check/hold_lean.py`). The successor's worry about a lean rested on the mean, which a few pairs pull.
