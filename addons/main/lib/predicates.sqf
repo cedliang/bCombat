@@ -444,9 +444,13 @@ bcombat_fnc_in_engine_attack = {
 // Only an AI-led reactive trip can interrupt engagement. TARGET and
 // AUTOTARGET must have been free when this task borrowed them.
 // _ownCap: also under the speed cap this task set itself, while it is still set.
+// _handBack: for a soldier leaving a hold, where no task has borrowed anything: TARGET and AUTOTARGET must be free now.
+// The hold's own pause of the attack and a fire task's pause are bCombat's caps, and a grenade is a reason to hand him
+// back, not to wait.
 bcombat_fnc_can_interrupt_attack = {
-	params ["_unit", "_pos", ["_ownCap", false]];
+	params ["_unit", "_pos", ["_ownCap", false], ["_handBack", false]];
 	private _saved = (_unit getVariable ["bcombat_task_ai_state", [[]]]) select 0;
+	if (_handBack) then { _saved = _saved + (["TARGET", "AUTOTARGET"] select { _unit checkAIFeature _x }); };
 	private _waypoint = group _unit call bcombat_fnc_group_get_waypoint;
 	private _leader = leader _unit;
 	local group _unit && { [_unit] call bcombat_fnc_is_ai_unit }
@@ -455,12 +459,14 @@ bcombat_fnc_can_interrupt_attack = {
 		&& { !([_unit] call bcombat_fnc_is_player_led) && { [_unit] call bcombat_fnc_may_open_fire } }
 		&& { [_unit, _pos, _waypoint] call bcombat_fnc_can_move_to_cover }
 		&& { _waypoint select 3 || { (_waypoint select 2) in ["MOVE", "SAD", "DESTROY"] } }
-		&& { [_unit] call bcombat_fnc_is_in_detail_range && { !([_unit] call bcombat_fnc_grenade_evading) } }
+		&& { [_unit] call bcombat_fnc_is_in_detail_range && { _handBack || { !([_unit] call bcombat_fnc_grenade_evading) } } }
 		&& { "TARGET" in _saved && { "AUTOTARGET" in _saved } }
 		&& { ["AUTOCOMBAT", "SUPPRESSION", "FIREWEAPON"] findIf { !(_unit checkAIFeature _x) } < 0 }
 		&& { getForcedSpeed _unit < 0 || { getForcedSpeed _unit == 20 && { [_unit] call bcombat_fnc_hop_active }
 			&& { ((_unit getVariable ["bcombat_hop_ai_state", []]) param [2, -1]) == 20 } }
-			|| { _ownCap && { getForcedSpeed _unit == ((_unit getVariable ["bcombat_task_ai_state", []]) param [2, -1]) } } }
+			|| { _ownCap && { getForcedSpeed _unit == ((_unit getVariable ["bcombat_task_ai_state", []]) param [2, -1]) } }
+			|| { _handBack && { (getForcedSpeed _unit == 0 && { [_unit] call bcombat_fnc_is_stopped })
+				|| { getForcedSpeed _unit == bcombat_cover_pause_speed && { !isNil { _unit getVariable "bcombat_cover_pause" } } } } } }
 };
 
 bcombat_fnc_is_command_busy = {

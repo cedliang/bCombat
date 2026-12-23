@@ -79,13 +79,22 @@ BCT_handbackSoldier = {
 	_goal set [2, 0];
 	_row set ["goal", _goal];
 	_u setVariable ["bcombat_owner_log", []];
-	isNil {
-		private _p = getPosATL _u;
-		[_u, _leader, _p, []] call bcombat_fnc_cover_claim_move;
-		[_u, _p, "STOP"] call bcombat_fnc_owner_move_order;
-		[_u, time + 60, time + 60, 60, _enemy] call bcombat_fnc_cover_hold_begin;
+	private _hold = [];
+	if (_case == "pause") then {
+		isNil {
+			[_u, "bcombat_stop_ai_state", ["TARGET"], true, 0] call bcombat_fnc_save_ai_state;
+			_u forceSpeed 0;
+			_u setVariable ["bcombat_stop_overwatch", true];
+		};
+	} else {
+		isNil {
+			private _p = getPosATL _u;
+			[_u, _leader, _p, []] call bcombat_fnc_cover_claim_move;
+			[_u, _p, "STOP"] call bcombat_fnc_owner_move_order;
+			[_u, time + 60, time + 60, 60, _enemy] call bcombat_fnc_cover_hold_begin;
+		};
+		_hold = [_u] call bcombat_fnc_cover_hold;
 	};
-	private _hold = [_u] call bcombat_fnc_cover_hold;
 	sleep 0.5;
 	// The doStop can end the ATTACK for a moment. Give the order while it stands.
 	private _under = false;
@@ -96,12 +105,11 @@ BCT_handbackSoldier = {
 				if (_case != "none") then { _u doMove _goal; };
 			};
 		};
-		_under || { !([_u, "move"] call bcombat_fnc_owner_holds) }
+		_under || { _case != "pause" && { !([_u, "move"] call bcombat_fnc_owner_holds) } }
 	}, 12, 0.05] call BCT_waitUntil;
 	_row set ["under", _under];
-	if (!_under) exitWith { _row set ["log", [_u] call BCT_ownerEntries]; };
+	if (!_under) exitWith {};
 	sleep 0.5;
-	_row set ["held", ([_u] call bcombat_fnc_cover_hold) isEqualRef _hold];
 	private _last = currentCommand _u;
 	switch (_case) do {
 		case "reassessment": {
@@ -120,16 +128,17 @@ BCT_handbackSoldier = {
 			sleep 0.5;
 			deleteVehicle _grenade;
 		};
+		case "pause": { isNil { _last = currentCommand _u; [_u] call bcombat_fnc_stop_clear; [_u] call bcombat_fnc_attack_pulse; }; };
 		case "leader": { if (_index == 0) then { _leader setPosATL ((_slot get "base") vectorAdd [-100, 20, 0]); }; };
 		default { _hold set [4, time - 1]; };
 	};
+	// A fire task he is in runs on past the cap: one took 10 s.
 	private _released = [{
 		if ([_u, "move"] call bcombat_fnc_owner_holds) then { _last = currentCommand _u; false } else { true }
-	}, 10, 0] call BCT_waitUntil;
+	}, 30, 0] call BCT_waitUntil;
 	_row set ["released", _released];
 	_row set ["before", _last];
 	_row set ["after", currentCommand _u];
-	_row set ["log", [_u] call BCT_ownerEntries];
 };
 
 BCT_handbackLane = {
@@ -158,13 +167,20 @@ BCT_handbackLane = {
 			private _goal = _x get "goal";
 			if (currentCommand _u == "MOVE" && { ((expectedDestination _u) param [0, [0,0,0]]) distance2D _goal < 2 }) then { _x set ["shown", true]; };
 			if (currentCommand _u != "STOP" && { !([_u] call bcombat_fnc_in_engine_attack) }) then { _x set ["free", true]; };
-			_x set ["left", _u distance2D _goal];
+			// The nearest he came: once there he goes back to his formation.
+			_x set ["left", (_x getOrDefault ["left", 1e6]) min (_u distance2D _goal)];
+			private _trace = _x getOrDefault ["trace", [], true];
+			private _now = [currentCommand _u, [_u] call bcombat_fnc_task_get_name];
+			if (_trace isEqualTo [] || { (_trace select -1) select 1 isNotEqualTo _now }) then { _trace pushBack [time toFixed 1, _now, (_u distance2D _goal) toFixed 1]; };
 		} forEach _rows;
 		time > _until || {
 			if (_slot get "case" in ["none", "player", "waypoint"]) then { _rows findIf { !("free" in _x) } < 0 } else { _rows findIf { (_x get "left") > 5 } < 0 }
 		}
 	};
-	{ _x set ["last", currentCommand (_x get "unit")]; } forEach _rows;
+	{
+		_x set ["last", currentCommand (_x get "unit")];
+		_x set ["log", [_x get "unit"] call BCT_ownerEntries];
+	} forEach _rows;
 };
 
 private _lanes = _slots apply { [_x] spawn BCT_handbackLane };
@@ -181,12 +197,12 @@ bcombat_allow_player_group_cover = _savedPlayerCover;
 		(units (_x get "grp")) apply { [currentCommand _x, behaviour _x] }]] call BCT_assertTrue;
 	{
 		private _log = _x get "log";
-		private _state = format ["%1, soldier %2: before/after the release %3/%4, metres left %5, last command %6, log=%7", _case, _forEachIndex,
-			_x get "before", _x get "after", (_x get "left") toFixed 1, _x get "last", _log];
+		private _state = format ["%1, soldier %2: before/after the release %3/%4, nearest %5 m, last command %6, log=%7, seconds/command/task/metres left after it=%8", _case, _forEachIndex,
+			_x get "before", _x get "after", (_x get "left") toFixed 1, _x get "last", _log, _x get "trace"];
 		private _release = _log select { (_x select 1) == "cover" && { (_x select 2) == "released" } };
 		private _pulsed = _log findIf { (_x select 1) == "attack" && { (_x select 2) in ["interrupted", "yielded"] } } >= 0;
 		diag_log format ["[BCOMBAT_TEST] INFO hand-back %1", _state];
-		[_x get "released" && { count _release > 0 }, format ["The hold should end (%1)", _state]] call BCT_assertTrue;
+		[_x get "released" && { _case == "pause" || { count _release > 0 } }, format ["The hold should end (%1)", _state]] call BCT_assertTrue;
 		if (_case in ["none", "player", "waypoint"]) then {
 			[((_release param [0, ["", "", "", "", ""]]) select 4) find "doFollow" == 0, format ["The ordinary hand-back should be given (%1)", _state]] call BCT_assertTrue;
 			[_x getOrDefault ["free", false] && { (_x get "last") != "STOP" }, format ["He must not be left in bCombat's STOP (%1)", _state]] call BCT_assertTrue;

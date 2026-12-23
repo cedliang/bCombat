@@ -111,6 +111,8 @@ bcombat_fnc_owner_note_issued = {
 	_claim set [3, diag_frameNo];
 	_claims set [_resource, _claim];
 	if ((_value param [0, ""]) == "STOP") then {
+		// Whatever move of bCombat's an ATTACK had buried is gone with it.
+		(_record get "cover") deleteAt "ownMove";
 		[group _unit] call bcombat_fnc_owner_watch_group;
 	};
 };
@@ -135,6 +137,7 @@ bcombat_fnc_owner_release = {
 	if (_resource == "move") then {
 		[_unit, "release"] call bcombat_fnc_cover_unpause;
 		private _cover = _record get "cover";
+		_cover deleteAt "ownMove";
 		_cover deleteAt "hold";
 		_cover deleteAt "episode";
 		_cover deleteAt "holdAt";
@@ -903,7 +906,8 @@ bcombat_fnc_cover_issue_move = {
 	_cover set ["issuedMove", _pos];
 	_cover set ["moveStance", _stance];
 	_cover set ["via", _via];
-	// An ATTACK can bury this doMove, and a later moveTo then runs above it (bcombat_fnc_cover_end_leg).
+	// An ATTACK can bury this doMove, and a later moveTo then runs above it. Kept until the next doStop or the release
+	// of the claim (bcombat_fnc_attack_covers_order).
 	if (_via == "doMove") then { _cover set ["ownMove", true]; };
 	_cover deleteAt "inHop";
 };
@@ -1017,12 +1021,13 @@ bcombat_fnc_cover_end_move = {
 	_cover deleteAt "issuedMove";
 	_cover deleteAt "moveStance";
 	_cover deleteAt "via";
-	_cover deleteAt "ownMove";
 	_cover deleteAt "hopStance";
 	_cover deleteAt "inHop";
 	// A pending replacement might end before taking over the prior hold.
 	private _policy = _cover deleteAt "heldPolicy";
 	private _held = "move" in (_record get "claims");
+	// Under an ATTACK the task's own doMove can outlive the task. The hand-back must know it (task_rejoin).
+	if (!_held) then { _cover deleteAt "ownMove"; };
 	if (!_held || { !isNil "_policy" }) then {
 		_cover deleteAt "trigger";
 		_cover deleteAt "contactGroup";

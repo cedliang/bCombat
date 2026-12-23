@@ -1377,6 +1377,9 @@ bcombat_fnc_cover_expire = {
 	};
 };
 
+// Off: the hand-back does not ask what an engine ATTACK covers. A script switch for comparisons, not a setting.
+bcombat_handback_keeps_order = true;
+
 // Runs unscheduled, so a decision to release cannot interleave with the release of a hold by a new order
 // (lib/owner.sqf).
 bcombat_fnc_task_rejoin = {
@@ -1555,6 +1558,20 @@ bcombat_fnc_task_rejoin = {
 	// a later tick, when the squad moves again, rather than leave the soldier in a STOP nobody releases.
 	if (_nobodyToFollow && { _inScope }) exitWith {
 		[_unit, "squad stopped"] call bcombat_fnc_cover_log_retained;
+	};
+	// Under an engine ATTACK his command does not show an order given during the hold, and the hand-back would clear it.
+	// Where the ATTACK must not be interrupted (a player's squad, a mission's locks or a waypoint that ties him) nothing can
+	// tell, and he gets the ordinary hand-back: without it he would keep bCombat's STOP once the ATTACK ends.
+	if (
+		bcombat_handback_keeps_order && { _issued != "none" } && { [_unit] call bcombat_fnc_in_engine_attack }
+		&& { [_unit, _destination, false, true] call bcombat_fnc_can_interrupt_attack }
+		&& { [_unit, "hold ended"] call bcombat_fnc_attack_covers_order }
+	) exitWith {
+		// The command that surfaced can already have released the claim (bcombat_fnc_owner_on_command_changed).
+		if !([_unit, "move"] call bcombat_fnc_owner_holds) exitWith {};
+		[_unit, "cover", "released", "none", "order under attack"] call bcombat_fnc_owner_log;
+		[_unit, "move"] call bcombat_fnc_owner_release;
+		[_unit] call bcombat_fnc_cover_blacklist_release;
 	};
 	[_unit, "cover", "released", _issued, _releaseWhy] call bcombat_fnc_owner_log;
 	[_unit, "move"] call bcombat_fnc_owner_release;
@@ -1965,6 +1982,19 @@ bcombat_fnc_attack_pulse = {
 	_below
 };
 
+// Interrupts the ATTACK to see whether it covers an order that is not bCombat's. True: the caller gives no command and
+// drops its claim. Nothing else tells of such an order. Given under an ATTACK it fires no CommandChanged, and his plan,
+// his formation leader and his readiness stay as they were (VR probe, December 2026). bCombat's own are the STOP of a hold
+// and the doMove of the same cover move. The plan does not tell whose MOVE it is, it reports where he stands.
+bcombat_fnc_attack_covers_order = {
+	params ["_unit", "_why"];
+	private _below = [_unit] call bcombat_fnc_attack_pulse;
+	private _foreign = !(_below in (["", "STOP"] + bcombat_engine_attack_commands))
+		&& { _below != "MOVE" || { !([_unit, "ownMove", false] call bcombat_fnc_cover_field) } };
+	[_unit, "attack", ["interrupted", "yielded"] select _foreign, _below, _why] call bcombat_fnc_owner_log;
+	_foreign
+};
+
 // A doStop alone does not end a moveTo given under the ATTACK. The soldier stands, but the plan stays on the spot, and
 // 3 to 7 s later the ATTACK walks him there after all (VR probe, December 2026: 40 of 42 reached it within 20 s, none of 48
 // after the pulse). Called before that doStop, so that the ATTACK plans afresh from where he stands. Returns true
@@ -1980,13 +2010,7 @@ bcombat_fnc_cover_end_leg = {
 		|| { ((expectedDestination _unit) select 0) distance2D _spot > 2.5 }
 		|| { !([_unit, _spot, true] call bcombat_fnc_can_interrupt_attack) }
 	) exitWith { false };
-	private _below = [_unit] call bcombat_fnc_attack_pulse;
-	// The doStop that follows clears what may be bCombat's own: the STOP of the hold he was leaving, and the first
-	// doMove of this same move. The plan does not tell whose MOVE it is, it reports where he stands.
-	private _foreign = !(_below in (["", "STOP"] + bcombat_engine_attack_commands))
-		&& { _below != "MOVE" || { !([_unit, "ownMove", false] call bcombat_fnc_cover_field) } };
-	[_unit, "attack", ["interrupted", "yielded"] select _foreign, _below, "cover leg ended"] call bcombat_fnc_owner_log;
-	_foreign
+	[_unit, "cover leg ended"] call bcombat_fnc_attack_covers_order
 };
 
 // Only the first planner leg of a fresh reaction can cancel ATTACK.
