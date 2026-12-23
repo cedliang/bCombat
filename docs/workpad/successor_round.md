@@ -34,6 +34,17 @@ Host samples every ten seconds are in `tmp/overnight/hostcpu_after.csv`.
 
 **A server costs 1.1 to 1.2 GiB**, in an ordinary test and in a 24 against 24 fight alike, and about 2.1 GiB with its client, by the harness-speed successor's sampler. With about 24 servers up, free memory sat at the harness's reserve of a fifth of total memory and servers were held back, while the host's CPU stayed between 8 and 17 of 32. So memory is still what limits concurrency, and the reserve rule is what binds.
 
+**The harness-speed successor re-measured the machine alone** from 17:57 to 18:15. Its statements, not recounted:
+
+- **Memory per server:** 1.02 GiB after boot, 1.08 in an ordinary test (median of 27 servers), 1.10 to 1.16 in a 24 against 24 fight, and 2.4 GiB at the peak for a server with its Headless Client. Free memory plus what the servers hold stayed at 48 to 49 GiB from 1 to 27 servers, so that is the whole cost.
+- **CPU per server:** about 0.1 in the ordinary suite. In a 24 against 24 fight at 60 frames a second, 0.44 on average with four servers and 0.59 with sixteen.
+- **Sixteen 24 against 24 servers at once hold 60**: 61.6 to 62.1 in all sixteen missions, the host 30% busy at the median.
+- **Boots are unchanged**: 6.6, 7.2, 8.4 and 9.3 s for one, four, eight and twelve at once, against 6.2, 6.9, 8.3 and 9.3 before.
+- **What the upgrade bought is room**, from about 15 servers at once to about 27. Speed per server did not change, and the second memory channel shows only in the costly scene.
+- **The queue widths stay** at six small, two big and two heavy. More width would only make runs wait at the memory gate while holding a slot. A panel that is the only heavy run can use `-j 16`. A costly scene stays at `-j 4`.
+- **The scheduler's reserve** of a fifth of total memory is 12.5 GiB here and nothing needs that much. The proposal is the smaller of a fifth and 8 GiB: unchanged on hosts up to 40 GiB, three more servers here. It goes on `claude/harness_speed` as a commit of its own and reaches master with that branch, if the maintainer agrees.
+- **The written shard plan** at the automatic worker count took 170 s against 326 s for the default, one run each, both failing only `test_attack_cover`. The default now starts 27 servers and 26 are done by 84 s, so the client shard alone sets the time.
+
 **The harness's `fpsmin` will change.** It is read from a sampler in the mission's own start-up script, so correcting it changes the mission digest. The coordinator allowed it as a commit of its own on `claude/harness_speed`, to go to the maintainer together with the teamfight harness, so that the mission digest changes once on master.
 
 ### The run queue
