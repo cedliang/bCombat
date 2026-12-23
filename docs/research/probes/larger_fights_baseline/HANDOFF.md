@@ -1,11 +1,12 @@
 # Handoff: teamfight harness review and the larger-fights baseline
 
-Written 23 December 2026, 16:10–16:40, before the host's memory upgrade. Report: [larger_fights_baseline.md](../../larger_fights_baseline.md). Harness review: [teamfight_benchmarks.md](../../../plans/teamfight_benchmarks.md#integration-on-current-master-and-merge-review). Replay kit and readers: [README.md](README.md).
+Written 23 December 2026, 16:10–16:40, before the host's memory upgrade. Brought up to date that evening by the successor. Paths are relative to the main checkout unless they start with `tmp/`. Report: [larger_fights_baseline.md](../../larger_fights_baseline.md). Harness review: [teamfight_benchmarks.md](../../../plans/teamfight_benchmarks.md#integration-on-current-master-and-merge-review). Replay kit and readers: [README.md](README.md).
 
 ## Where it stands
 
-- **Question 1, the harness.** Is the teamfight harness (`bcfa7f0`), re-applied on master, ready to merge? **Yes, after the small fixes on this branch.** One decision first: the observer's only write into the mod is a pass-through timer on `bcombat_fnc_cover_evaluate`. Fairly sure; reviewed in full, and ordinary runs were shown unaffected.
-- **Question 2, the baseline.** Does master `c95a855` still stand still more than v1.25 `527e4d9` in a 24 v 24 assault? **Yes:** +0.10 in sustained stops in 10 of 10 pairs, late in the fight, leaders first, on MOVE with no task, under Arma's alarm. It was already there on `5f6d839`. Sure of the direction at 30 fps on this one scene.
+- **Question 1, the harness.** Is it ready to merge? **Yes.** The one open decision is settled: the timer on `bcombat_fnc_cover_evaluate` runs only in the scenario that asks for it. The coordinator reviewed it for merge at `1616093`. Merge it before `claude/harness_speed`.
+- **Question 2, the baseline.** Does master `c95a855` still stand still more than v1.25 `527e4d9`? **Yes, at 30 and 60 fps, 10 of 10 pairs or 9 of 10 on every ten-pair panel.** The first version of this handoff said "leaders first". That is withdrawn: leaders are 15% of the men and 12 to 17% of the gap. It is cover holds that last longer between 20 and 90 s, and followers free on a move order after that.
+- **What causes it.** Much of the late part is the loss of v1.25's recovery routine, shown by an experiment of the late-stall study. The holds point to `990c240` (distance limit 25 → 80 m), which is so far only counted.
 - **Question 3, the prototypes.** Does `claude/advance_under_contact` `707a734` reach the late stall? **(a), it rarely acts:** 19 bounds in 10 fights, 6 of 36 leader stalls ended by one, no late row beyond the same-build spread. Fairly sure on 10 pairs from a shared machine. The formation-refresh control `5e0656f` acts on 6 pairs: sustained stops 0.40 → 0.36 (5/0/1, twice the same-build spread), through followers. Its leaders stood on MOVE more late in the fight (4 of 5). Descriptive, shared machine.
 
 ## Results
@@ -16,7 +17,7 @@ Written 23 December 2026, 16:10–16:40, before the host's memory upgrade. Repor
 | Same-build spread ±0.02 (+0.00, 6/1/3) | `ab1-56e41edb9bf2` (10 pairs) | as above | Clean |
 | Extra stillness late: ≤6 defenders still 0.68 vs 0.56 (8/8), MOVE no task 0.57 vs 0.46 | `recount.py ab1-f6a503c2a9af`, pooled attacker samples after 20 s; per-pair table | as above | Clean |
 | Early extra stillness is cover holds (0.30 vs 0.15, 13+ defenders) | same | as above | Clean |
-| Leaders carry it: leader stall episodes ≥10 s 40 (769 s) vs 17 (232 s), 10/10 by seconds | `recount.py`; episode = lowest living uid of squad, still <0.3 m/s, task 0, destination >25 m | as above | Clean; the leader is inferred from uid, not logged |
+| *Withdrawn as "leaders carry it"; the count stands:* leader stall episodes ≥10 s 40 (769 s) vs 17 (232 s), 10/10 by seconds | `recount.py`; episode = lowest living uid of squad, still <0.3 m/s, task 0, destination >25 m | as above | Clean, 30 fps; leader inferred from uid. With the real leader, two ten-pair panels a cap: see the report |
 | Still leader: not suppressed more than walking, knows an enemy, mostly no sighting, screened, ahead of squad | `leader_profile.py` on 46 master missions vs v1.25 side | as above | Descriptive; "waiting for the squad" is an inference |
 | Gap predates this week: `5f6d839` 0.39 vs master 0.41 (8/10, −0.01..+0.04) | `ab1-c5369f37c142` (10 pairs) | 30.1, `fpsmin` 16.1–17.9 | Clean |
 | Arma's alarm up 4–11 s in, never lapses (0 in 192 squad-fights), up through every stall | `BTF_SQBEH`, runs `cde2…`, `c536…`; `recount.py` squad section, `tmp/analysis/episodes_alarm.py` | 30.1 | Clean; v1.25's alarm not logged |
@@ -42,11 +43,11 @@ Written 23 December 2026, 16:10–16:40, before the host's memory upgrade. Repor
 - **zsh `$V:head` is a history modifier** (`:h`). Write `"${V}:head"`.
 - **Observer frames are every ~1.25 s, not 1 s,** at 30 fps (eight `sleep 0.125` steps). About one second in five has no frame; durations are nominal.
 - **The observer already logs every owner-log entry** as `BTF_EVT … "own"` with the trigger. Count bounds or any cover trigger from those; no observer change is needed.
-- **Harness `fpsmin` (`diag_fpsMin`)** is 15–18 in these fights even with the machine alone. On the shared machine it dropped to ~4 in half the missions, while the observer's own frame-time histogram showed no frame over 85 ms. The two disagree. I did not resolve which one is right.
+- **Harness `fpsmin` near 4** is the loading frame of about 230 ms still inside `diag_fpsMin`'s window of 16 frames at the first reading. It is not a slow fight. Judge by `fps` and `ratiomin`. The [report](../../larger_fights_baseline.md#fpsmin) has the probe.
 
 ## Runs
 
-Finished and usable, all under `/home/ced/Projects/bCombat/.claude/worktrees/agent-a35d4d84388214fc2/`. Leave them in place: other agents read them.
+The evening's runs are in the [run table](README.md#runs-of-this-study). The first study's, finished and usable, are all under `.claude/worktrees/agent-a35d4d84388214fc2/`. Leave them in place: other agents read them.
 
 | Run id | Path | What | Pairs | Seed | Machine |
 | --- | --- | --- | ---: | --- | --- |
@@ -64,7 +65,7 @@ Each panel ran from `tmp/runner` as one `heavy` run (13–15 min for 10 pairs, ~
 ```sh
 cd tmp/runner   # detached checkout of 6f3fa60; same mission as the runs above
 SC=broken_ground_24v24_w,broken_ground_24v24_e
-/home/ced/Projects/bCombat/tmp/overnight/arma_run.sh heavy \
+<main checkout>/tmp/overnight/arma_run.sh heavy \
   python3 tools/run_tests.py ab --base <base> --head <head> -k bench_teamfight --scenario $SC \
   --repeat 5 -j 4 --fresh-missions --randomize-order --order-seed <seed>
 ```
@@ -77,22 +78,21 @@ Planned and never run:
 
 ## The remaining plan
 
-1. **Check the headline numbers against the raw runs**, using the commands in the report's Reproduction section.
-2. **Reconcile two results from elsewhere** (the coordinator's note; both open):
-   - At 60 fps the overall gap to v1.25 held in 6 of 6 pairs, but the leader-stall measure separated the builds in only 2 of 5. The 30 fps panel's `fpsmin` was 15.6–17.5. If leader stalls are frame-rate sensitive, then this report's "leaders first" is a 30 fps result. Rerun `recount.py` on the 60 fps run, and compare leader still-on-MOVE-no-task with ≤6 defenders, and episodes, per pair, before relying on the leader claim.
-   - A static study on `claude/late_stall_origin` attributes v1.25's shorter stands to its recovery routine re-issuing the leader's move every three seconds. That fits what this panel shows: v1.25's leaders stand less, its stands are shorter, and the alarm doesn't differ. If true, the decisive test is a panel of master plus a re-issued leader move (or the old recovery on leaders only) against master. Expect the leader-stall seconds to fall toward v1.25's 232 s per ten missions.
-3. **On the prototype.** It acts too rarely here to judge its effect. If the debug probe shows that most searches find no screened slot, the lane or screening rule is the limit, not the trigger. If most offers lose, the comparison's values are the limit.
-4. **On the formation-refresh control.** Six pairs suggest it moves the squad and not the stalled leader. Run ten pairs on an unshared machine: `heavy`, ~15 min, `--base c95a855 --head 5e0656f --repeat 5 --order-seed 20261230`. If sustained stops still fall by ≥0.03 in ≥8 of 10 while leader rows rise, then it is a follower fix. Pair it with something aimed at the leader (the re-issued leader move from `claude/late_stall_origin`), and test both together against master. If the drop shrinks to within ±0.02, then drop it.
+1. **Plain Arma against master**, both caps, ten pairs each: base `2e7063c` (local commit, bCombat off by default and Arma's own danger FSM), head `c95a855`, seeds 20270411 and 20270412, from `tmp/runner_off`. Read with `perf.py --each`, `who_stands.py` and `followers_by_leader.py`. It says whether v1.25 or master is the unusual one.
+2. **The hold limit back at 25 m against master**, both caps, ten pairs each. An instrument on its own branch, never to be merged. Read with `holds.py`: held seconds without fire, holds given up on arrival, then sustained stops and losses.
+3. **Formation-refresh control `5e0656f`**, ten pairs a cap, if the queue allows. Six earlier pairs lowered sustained stops through the followers.
+4. **The harness's `fpsmin`:** skip the first second, report the longest frame in milliseconds and when it happened. Not changed here.
 
 ## Where I would doubt this work
 
-- **"Leaders carry it"** rests on the lowest living uid standing in for the leader, and on a 30 fps panel. The 60 fps result above already weakens the leader-stall measure. Check: log the real leader (`leader group`) in the observer, and rerun the recount at 60 fps.
-- **"The still leader is waiting for its squad"** is an inference from position, screening and suppression. Moving leaders are as often ahead. Check: watch the replay of `ab1-f6a503c2a9af` `head-s10.log` A1 from 115 s, and a few late stalls.
-- **The prototype's two cost measures** (blind stationary, rounds from protected positions) might be chance among ~40 measures, from a shared machine. Check: the second unshared panel above.
+- **`990c240` as the cause of the longer holds** rests on counting how v1.25's holds ended. Step 2 settles it.
+- **The plan split** (own destination on v1.25, formation on master) is logged on one panel per cap. The destination distances behind it agree on all four.
+- **The knock-on figure** is an accounting split by the leader's state in the same frame. It would miss a squad that slows because its leader has been slow for a minute.
+- **One scene, no playtest.** Everything here is broken ground on VR, 24 against 24, on a dedicated server.
 
 ## State
 
-- Branch `claude/teamfight_harness`, from `c1302e7`, pushed to origin. Its tip is the commit that added this line, the one after `1ac9894`. Nothing changed under `addons/`, `docs/workpad/` or the roadmap.
-- Worktree `/home/ced/Projects/bCombat/.claude/worktrees/agent-a35d4d84388214fc2`. Inside it are two registered detached git worktrees, `tmp/runner` (`6f3fa60`) and `tmp/base_c1302e7` (`c1302e7`), holding raw runs. Remove them only with `git worktree remove`, after the runs are no longer read.
-- Committed readers in this folder: `recount.py`, `bounds.py`, `leader_profile.py`, `episodes_alarm.py` (alarm through leader stalls: `python3 -I episodes_alarm.py RUN_DIR base|head`), `perf.py` (harness `PERF` line per mission: `python3 -I perf.py RUN_DIR [--each]`), `controller_in_chromium.py`.
-- Scratch, ignored by Git: `tmp/analysis/` (reader outputs `*_recount.txt`, `*.md`, `*_bounds.txt`, `*_alarm.txt`; `pairtable.py`, `analyze_run.sh`), `tmp/drafts/`, `tmp/runs/` (run scripts and console logs, e.g. `b3_advance.log`, `b4_refresh.log`).
+- Branch `claude/teamfight_harness`, from `c1302e7`, pushed. Nothing changed under `addons/`, `docs/workpad/` or the roadmap.
+- The successor's worktree is `.claude/worktrees/agent-a5948a8db8696755f`. Its `tmp/` holds seven detached git worktrees with raw runs or trial merges: `runner_new`, `runner_old`, `runner_off`, `runner_probe`, `base_master`, `merge_master` and `merge_both`. Scripts and reader outputs are in `tmp/p2/`.
+- The first study's worktree is `.claude/worktrees/agent-a35d4d84388214fc2`, with `tmp/runner` (`6f3fa60`) and `tmp/base_c1302e7` (`c1302e7`) inside it. Its scratch is in `tmp/analysis/`, `tmp/drafts/` and `tmp/runs/`.
+- Remove any of these only with `git worktree remove`, after the runs are no longer read.

@@ -9,7 +9,7 @@ The scene, observer and paired tables are the teamfight harness on `claude/teamf
 | File | Question |
 | --- | --- |
 | [recount.py](recount.py) | Where in the fight, and in whom, does attacker stillness differ? Pools by defenders alive and by time, splits leaders from followers, lists leader stall episodes, counts per mission pair, and reads the squad line for Arma's alarm and the hand-back record. Reads worker logs, writes nothing but an optional JSON. |
-| [who_stands.py](who_stands.py) | Who stands still, leader or follower, and in what state: cover hold, fire pause, free on MOVE, other? Splits the gap between two builds so the parts add up, per mission pair, after 20 s and after 90 s. Checks every mission's frame rate first. Uses the real leader. `python3 -I who_stands.py RUN_DIR` |
+| [who_stands.py](who_stands.py) | Who stands still, leader or follower, and in what state: cover hold, fire pause, free on MOVE, other? Splits the gap between two builds so the parts add up, per mission pair, after 20 s, from 20 to 90 s and after 90 s. Checks every mission's frame rate first. Uses the real leader. `python3 -I who_stands.py RUN_DIR` |
 | [followers_by_leader.py](followers_by_leader.py) | When a follower stands free on a move order late in the fight, what is his leader doing, how far away is his planned destination, and what kind of plan does he hold? Separates a knock-on from the leader from the rest. `python3 -I followers_by_leader.py RUN_DIR [--since 90] [--until S]` |
 | [holds.py](holds.py) | How long is a soldier held in cover, what lets him go, does the hold outlast the threat, what does he do next, and how much of it lies beyond the old leash and the short cap? `python3 -I holds.py RUN_DIR [--role follower\|leader\|all]` |
 | [leader_profile.py](leader_profile.py) | What does a leader standing on MOVE without a task late in the fight look like, against one walking? Stance, suppression, knowledge, sight, screening, followers and position in the squad. `python3 -I leader_profile.py LABEL RUN_DIR:head RUN_DIR:base ...` |
@@ -64,4 +64,18 @@ Positional. The observer's version is the eighth element of `BTF_META`; logs wit
 | `ab1-cfaf130d8e2b` | master `c95a855` / advance under contact `707a734` | 20261227 | `6f3fa60`, shared machine |
 | `ab1-6011643155d6` | master `c95a855` / formation-refresh control `5e0656f`, `--repeat 3` | 20261228 | `6f3fa60`, shared machine |
 
-The raw directories stay in the study's worktree, ignored by Git: the first two under `.hemttout/test/ab/`, the last two under `tmp/runner/.hemttout/test/ab/` (a detached checkout of `6f3fa60`). Copy a run before the worktree is removed if it should outlive it.
+The raw directories stay in the first study's worktree, ignored by Git: the first two under `.hemttout/test/ab/`, the other four under `tmp/runner/.hemttout/test/ab/` (a detached checkout of `6f3fa60`). Copy a run before the worktree is removed if it should outlive it.
+
+The evening of 23 December, after the host's memory upgrade. Directories are relative to the main checkout, and `W` stands for `.claude/worktrees/agent-a5948a8db8696755f/tmp`.
+
+| Run | Base / head | Cap | Seed | Pairs | Directory |
+| --- | --- | ---: | --- | ---: | --- |
+| `ab1-8555fe01baf0` | v1.25 / master, the coordinator's reference panel, observer 1 | 30 | 20270111 | 10 | `tmp/ov/runner_hs/.hemttout/test/ab/` |
+| `ab1-f9be1517fd04` | the same | 60 | 20270112 | 10 | same |
+| `ab1-ddcb1da8c53e` | v1.25 / master, observer 2 | 30 | 20270311 | 10 | `W/runner_new/.hemttout/test/ab/` |
+| `ab1-c2d2978bc8f4` | the same | 60 | 20270312 | 10 | same |
+| `ab1-8e0a0abade74` | master / master, observer 1 | 60 | 20270301 | 6 | `W/runner_old/.hemttout/test/ab/` |
+| `ab1-2e830a394da9` | master / master, observer 2 | 60 | 20270301 | 6 | `W/runner_new/.hemttout/test/ab/` |
+| `ab1-7087aae34849` | first run of observer 2, `searches_w` | 30 | | 1 | same |
+| `ab1-00ffb1cf3614`, `ab1-87e871ebff55` | frame-rate probe, 8 against 8 | 30, 60 | | 1 | `W/runner_probe/.hemttout/test/ab/` |
+| `ab1-409c3e9e59c7`, `ab1-ce60b9070ce2` | frame-rate probe, 24 against 24 | 30, 60 | | 1 | same |

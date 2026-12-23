@@ -73,7 +73,7 @@ def mission(log, since, late):
             if uid >= 24 or not u[11] or lead[b].get(uid // 8) is None:
                 continue
             role = 'leader' if lead[b][uid // 8] == uid else 'follower'
-            for win in ('all', 'late') if a >= late else ('all',):
+            for win in ('all', 'late' if a >= late else 'early'):
                 c[win, 'n', role] += b - a
                 if u[4] < 0.3:
                     c[win, 'still', role, state_of(u)] += b - a
@@ -125,7 +125,7 @@ def main():
             print(f"        fps {fps[0]:.1f}..{fps[-1]:.1f}, harness fpsmin {fmin[0]:.1f}..{fmin[-1]:.1f}, "
                   f"longest fight frame {ftmax[-1]:.0f} ms, simulated against real time at least {sim:.2f}")
         rows = {}
-        for win, label in (('all', f'after {args.since:g} s'), ('late', f'after {args.late:g} s')):
+        for win, label in (('all', f'after {args.since:g} s'), ('early', f'{args.since:g} to {args.late:g} s'), ('late', f'after {args.late:g} s')):
             for kind in ('still', 'sustained'):
                 tot = {b: sum((p[3][b]['c'] for p in pairs), collections.Counter()) for b in ('base', 'head')}
                 gap = part(tot['head'], win, kind) - part(tot['base'], win, kind)
