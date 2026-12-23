@@ -72,6 +72,7 @@ All on Arma 3 2.22.154089, Linux dedicated, 23 and 24 December 2026.
 | --- | --- | --- |
 | `test_attack_cover` as corrected, sixteen fresh missions at once | 0 of 16 passed, each on K2 | 16 of 16 passed |
 | Soldiers called off who came within 6 m of the spot in 14 s (same missions) | 87 of 106 | 0 of 102, the nearest 7.6 m |
+| The same, on the branch with master `d8aa46d` merged in | not run | 63 of 64 passed; one failure [not explained](../research/suite_reliability.md#full-runs-of-23-december) |
 | `test_attack_cover` as released, sixteen missions | 8 of 16 passed | not run |
 | Full suites at `--hc -j 4` | [see the reliability report](../research/suite_reliability.md#full-runs-of-23-december) | the same |
 

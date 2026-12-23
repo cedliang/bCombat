@@ -1,10 +1,10 @@
 # Late orders after a hand-back, and a cover moveTo that runs on under ATTACK
 
-[Research queue](README.md) · Last updated 2026-12-23 · Tested ref: branch `claude/late_orders` from `c1302e7` (`claude/suite_reliability`, master `c95a855` + test fixes), addon unchanged · [Arma 3 2.22.154089](engine_builds/2.22.154089.md) Linux x64 dedicated, CBA 3.20.0.261124 · [Probes and reader](probes/late_orders/README.md)
+[Research queue](README.md) · Last updated 2026-12-24 · Tested ref: branch `claude/late_orders` from `c1302e7` (`claude/suite_reliability`, master `c95a855` + test fixes), addon unchanged · [Arma 3 2.22.154089](engine_builds/2.22.154089.md) Linux x64 dedicated, CBA 3.20.0.261124 · [Probes and reader](probes/late_orders/README.md)
 
 ## Answer
 
-> **Reviewed and corrected on 23 December 2026** on branch `claude/test_reliability` (addon v1.29, `67a037c`). Part 1 stands. K2 is settled and fixed, and its cause is not the one suspected below: see [K2 explained](#k2-explained-23-december). Corrections in the text are marked *(corrected)*. The four other tests that failed by turns are in [Four more tests](#four-more-tests).
+> **Reviewed and corrected on 23 December 2026** on branch `claude/test_reliability` (addon v1.29, `67a037c`). Part 1 stands. K2 is settled and fixed, and its cause is not the one suspected below: see [K2 explained](#k2-explained-23-december). Corrections in the text are marked *(corrected)*. Five other tests that failed by turns are in [Five more tests](#five-more-tests).
 
 **`test_hc_locality`'s late walk after the hand-back is the engine's, not bCombat's.** bCombat issues nothing on the returned soldier, and the fixture's check fails almost only when the round trip is slow. Three steps add up:
 
@@ -198,7 +198,7 @@ A second `moveTo` makes no difference, nor does a `doFollow`, `doMove`, `setDest
 
 The released K1 accepted "dragged off" but failed on "timed out". The test now sends nine, asks each one who does not arrive to say why, and asks for four arrivals. By chance fewer than four would arrive in at most one mission of 135. In 64 missions the least was four. A build that gives a `doMove` instead of the `moveTo` had none (2 of 2 missions). The test prints the count in every run, so the shortfall stays visible.
 
-## Four more tests
+## Five more tests
 
 The coordinator's count below is of 75 missions on five builds, all with the released tests, in one fixed order: `test_hc_cover_launch` first, `test_lean` and `test_edge_response` last. The builds did not differ.
 
@@ -239,6 +239,14 @@ The same cause probably explains the edge start of `test_hc_locality` that "neve
 **`test_lean`, "the neutral eye already sees": the lane stood on the edge of sight.** The "view" lane expects a kneeling soldier to see past the wall without a lean. He was placed 2.72 m along it. Probe [`test_zz_eye_line.sqf`](probes/late_orders/test_zz_eye_line.sqf) shows that his eye settles anywhere from 2.71 to 2.84 m, and that the wall hides the enemy up to 2.72 m. Of 78 such soldiers 9 were blind: 4 of 39 with a headless client, 5 of 39 without. So the frame rate is not the cause, and `bcombat_fnc_cover_rises` was right to offer them a lean. In the 75 missions `test_lean` failed 6 times, each time with this message. The lane now stands at 3.02 m.
 
 Run again in the same mission, `test_lean` also failed 11 of 12 times because soldiers did not see their enemy or were offered no lean. That fits the smoke of the round before (*likely*: not every lane was traced).
+
+**`test_perception`, "pacified squadmate should have no personal sighting": he was alone for two frames.** *(added 24 December)* The test creates a squadmate, then a wall before him, then turns him away and locks him. A test script can wait between any two lines. Once in about twenty suites it waited there, and he saw the enemy 34 m off. The second message of that failure, an unwanted first-contact penalty, follows from the first.
+
+- Probe [`test_zz_screen.sqf`](probes/late_orders/test_zz_screen.sqf) gives the wall and the locks a chosen number of frames after the soldiers. With none or one, no squadmate of 60 saw the enemy. With two it was 6 of 30, with three 12 of 30, with ten 30 of 30. Either the wall or the locks in the first frame were nearly always enough: 0 of 60, and 1 of 80 in a first version with 35 lanes at once.
+- In the failing suite both soldiers had their sighting 0.04 s after the test began.
+- With a wait of 0.07 s put into the released test it failed 8 of 8 missions, with the two messages of the suite. The corrected test, with the same wait, passed 8 of 8.
+
+He now appears, is walled off, turned and locked in one frame. On a build that applies the penalty without a sighting of his own the test still fails.
 
 ## What the test and the docs should say
 
