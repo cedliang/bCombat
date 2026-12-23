@@ -174,7 +174,35 @@ On every standing sample the split is unsteady: it differs between the caps and 
 
 - **Would not sign:** the effect at 60; the 0.04 against 0.40 share as an effect size, since v1.25 has about twice as many such stands per mission (per ten missions the long ones are 3 against 20 at 30 and 12 against 18 at 60); and the split formation as the mark of the recovery routine, since 209 of 720 follower switches to a waypoint plan come within 1.5 s of that follower's own release from cover.
 - **The thresholds were checked for power** by resampling the old panels. An arm that behaves exactly like v1.25 passes all three 82% of the time at 30 and 47% at 60. So a miss at 60 alone counts as weak evidence. This was fixed before the run.
-- The control arm logs who leads whose formation as well as each command it issues, so the split is read directly. Its panel started at 17:15.
+- The control arm logs who leads whose formation as well as each command it issues, so the split is read directly.
+
+**The experiment came back, and it answers the question the study was commissioned for.** Master with v1.25's recovery routine restored for every soldier (arm A, local commit `343083a` on `claude/late_stall_legacy_recovery`, never to be merged) against master `c95a855`, ten pairs per cap: `ab1-e1f3d1e1a562` at cap 30 and `ab1-b8560240b10e` at cap 60 in the successor's `tmp/runner`. Same mission digest as the reference panel. No mission starved.
+
+The coordinator's own count, standing share of living attacker samples:
+
+| | Master | Arm A | Arm lower in | v1.25 on the reference panel |
+| --- | --- | --- | --- | --- |
+| Cap 30, after 20 s | 0.727 | 0.665 | 10 of 10 | 0.651 |
+| Cap 30, after 90 s | 0.694 | 0.593 | 10 of 10 | 0.591 |
+| Cap 60, after 20 s | 0.724 | 0.689 | 7 of 10 | 0.633 |
+| Cap 60, after 90 s | 0.686 | 0.616 | 8 of 10 | 0.571 |
+
+The successor's count on its own thresholds, master and arm:
+
+| | Cap 30 | Cap 60 |
+| --- | --- | --- |
+| Lagging stands from a walk that last 10 s | 16 of 44 and 6 of 70 | 17 of 63 and 4 of 68 |
+| Leader stall seconds per ten missions | 713 and 228, arm lower in 9 of 10 | 450 and 280, arm lower in 5 of 10, a miss |
+| Sustained stops | 0.383 and 0.320, 10 of 10 | 0.406 and 0.366, 7 of 10 |
+| Free follower time with a destination over 25 m away, after 90 s | 0.18 and 0.37 | 0.19 and 0.39 |
+| Leader seconds 50 m ahead of the squad, per mission | 0.3 and 8.2 | 2.6 and 13.0 |
+
+- **Restoring the routine restores v1.25's movement**: all of it after 90 s at cap 30, about two thirds at cap 60. Every bit comes out of free standing. The holds do not move, so v1.25's shorter holds have another cause.
+- **It works by breaking up the formation, not by restarting the leader.** Every `doMove` to a leader with men in his formation took all of them out of it in the same frame, 114 of 114 at cap 30 and 115 of 115 at cap 60. The leader stands for the first two or three seconds after the command as long as master's does. What goes is the long tail. Followers then lead themselves for over half their time, with a fifth in the leader's formation, and do not close on him.
+- **Commands per mission:** 21 and 20 to leaders, 77 and 64 to followers, hardly any to a man in a hold.
+- **The cost is cohesion**, as the alarm-strides probe showed on open ground, and by an earlier study a squad on personal moves no longer follows a waypoint edit.
+
+The successor does not recommend the arm as it stands and the coordinator agrees. The next arms separate "the leader gets going" from "the formation breaks": the routine on followers only, then the leader given `doFollow` on himself, then the leader alone given `doMove`. The coordinator asked for fight outcomes, hits after an issue and the waypoint-edit check beside the movement measures.
 
 ### `claude/alarm_strides`
 
