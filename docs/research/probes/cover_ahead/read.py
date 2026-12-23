@@ -72,8 +72,10 @@ def classify(step, route):
 
 
 def protection(opt):
-    """Protection value of a candidate: its base term (45 low, 55 full, 18 soft) and the approach bonus."""
-    return fnum(opt.get("base"), 0) + fnum(opt.get("bonus"), 0)
+    """Protection rank of a candidate: 2 for full-height hard cover, 1 for low hard cover, 0 for soft."""
+    if opt.get("cls") != "hard":
+        return 0
+    return 2 if opt.get("h") == "full" else 1
 
 
 def pre_route(opt):
@@ -81,13 +83,13 @@ def pre_route(opt):
     return fnum(opt["s"], 0) - fnum(opt.get("path"), 0) - fnum(opt.get("engage"), 0)
 
 
-def load(run_dirs):
+def load(run_dirs, side=""):
     decisions = []
     logs = defaultdict(list)
     objects = defaultdict(list)
     bases = {}
     for run in run_dirs:
-        for path in sorted(Path(run).glob("*.log")):
+        for path in sorted(Path(run).glob(f"{side}*.log")):
             key = f"{Path(run).name}/{path.stem}"
             current = {}
             for kind, f in read_log(path):
@@ -206,8 +208,8 @@ def fmt_share(counter, keys):
     return ", ".join(f"{k} {counter[k]} ({counter[k] / total:.0%})" for k in keys if total) + f" of {total}"
 
 
-def report(run_dirs):
-    decisions, logs, objects, bases = load(run_dirs)
+def report(run_dirs, side=""):
+    decisions, logs, objects, bases = load(run_dirs, side)
     s = summarise(decisions, logs, objects, bases)
     print(f"Decisions logged: {s['decisions']}; reactive (incoming fire or hit): {s['reactive']}")
     print(f"Triggers: {dict(s['triggers'])}")
@@ -241,6 +243,7 @@ def report(run_dirs):
         as_well = 0
         gaps = []
         dir_gaps = []
+        bests = []
         for m in sel:
             pool = m["cands"] if src == "opt" else m["shadow"] + [c for c in m["cands"] if c["cls"] == "forward"]
             fwd = [c for c in pool if c["cls"] == "forward" and c["along"] >= 2]
@@ -254,6 +257,7 @@ def report(run_dirs):
             best = max(good, key=lambda c: c["score"])
             gaps.append(m["score"] - best["score"])
             dir_gaps.append(m["dir"] - best["dir"])
+            bests.append(best)
         label = "scored options" if src == "opt" else "shadow search (all candidates in reach)"
         print(f"  {label}: {len(sel)} side/back moves; forward candidate (>= 2 m ahead) in {found}; "
               f"one protecting as well in {as_well}")
@@ -263,6 +267,76 @@ def report(run_dirs):
                   f"quartiles {[round(x, 1) for x in q]}, within 5: {sum(g <= 5 for g in gaps)}, within 10: {sum(g <= 10 for g in gaps)}, "
                   f"within 20: {sum(g <= 20 for g in gaps)}")
             print(f"    of which the direction term: median {statistics.median(dir_gaps):.1f}")
+            print(f"    best forward candidate: length median {statistics.median(c['len'] for c in bests):.1f} m, "
+                  f"along median {statistics.median(c['along'] for c in bests):+.1f} m, travel median "
+                  f"{statistics.median(c['travel'] for c in bests):.1f}, exposure median "
+                  f"{statistics.median(c['exposure'] for c in bests):.1f}, direction median "
+                  f"{statistics.median(c['dir'] for c in bests):.1f}, slot median {statistics.median(c['slot'] for c in bests):.1f}")
+
+    # Fixture geometry: what lay ahead of the soldier when he went sideways or back, inside and outside his reach.
+    sel = [m for m in moves if m["cls"] in ("side", "back")]
+    if sel:
+        nearest, inside, outside, total_in = [], 0, 0, []
+        for m in sel:
+            d = m["d"]
+            objs = objects.get((d["key"], d["sc"], d.get("tr")), [])
+            if not objs:
+                continue
+            base, wp = parse_pos(d["base"]), parse_pos(d["wp"])
+            route = (wp[0] - base[0], wp[1] - base[1])
+            reach = fnum(d["reach"], 40)
+            ahead = []
+            within = 0
+            for o in objs:
+                p = parse_pos(o["pos"])
+                c, a, ln = classify((p[0] - base[0], p[1] - base[1]), route)
+                if ln <= reach:
+                    within += 1
+                if c == "forward" and a >= 2:
+                    ahead.append(ln)
+            total_in.append(within)
+            if ahead:
+                nearest.append(min(ahead))
+                inside += any(x <= reach for x in ahead)
+                outside += not any(x <= reach for x in ahead)
+        print(f"  fixture objects (centres) for {len(total_in)} side/back moves: some ahead inside reach {inside}, "
+              f"ahead only beyond reach {outside}, none ahead {len(total_in) - inside - outside}")
+        if nearest:
+            print(f"    nearest object ahead: median {statistics.median(nearest):.1f} m, quartiles "
+                  f"{[round(x, 1) for x in statistics.quantiles(nearest, n=4)] if len(nearest) >= 4 else nearest}")
+        if total_in:
+            print(f"    objects inside reach: median {statistics.median(total_in):.0f}, max {max(total_in)}, "
+                  f"above the 16-object limit {sum(x > 16 for x in total_in)}")
+
+    # Every reactive decision with a duty, by how near the nearest fixture object ahead was: what won?
+    print("  winners by the nearest fixture object ahead (every reactive decision with a route duty):")
+    buckets = defaultdict(Counter)
+    for d in decisions:
+        if d["trig"] not in ("incoming fire", "hit") or not route_duty(d):
+            continue
+        objs = objects.get((d["key"], d["sc"], d.get("tr")), [])
+        if not objs:
+            continue
+        base, wp = parse_pos(d["base"]), parse_pos(d["wp"])
+        route = (wp[0] - base[0], wp[1] - base[1])
+        ahead = []
+        for o in objs:
+            p = parse_pos(o["pos"])
+            c, a, ln = classify((p[0] - base[0], p[1] - base[1]), route)
+            if c == "forward" and a >= 2:
+                ahead.append(ln)
+        near = min(ahead) if ahead else 999
+        bucket = "<= 15 m" if near <= 15 else ("15-25 m" if near <= 25 else "> 25 m")
+        win = int(d["win"])
+        opt = next((o for o in d["opts"] if int(o["i"]) == win), None)
+        kind = opt["k"] if opt else "?"
+        if kind == "cover":
+            pos = parse_pos(opt["pos"])
+            kind = "cover " + classify((pos[0] - base[0], pos[1] - base[1]), route)[0]
+        buckets[bucket][kind] += 1
+    for bucket in ("<= 15 m", "15-25 m", "> 25 m"):
+        if buckets[bucket]:
+            print(f"    {bucket}: {sum(buckets[bucket].values())} decisions, {dict(buckets[bucket].most_common())}")
 
     print("\n== 3. Holds after cover moves ==")
     rows = hold_records(logs)
@@ -297,8 +371,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("runs", nargs="+")
     ap.add_argument("--json")
+    ap.add_argument("--side", default="", help="only worker logs whose name starts with this (base or head)")
     args = ap.parse_args(argv)
-    s, rows = report(args.runs)
+    s, rows = report(args.runs, args.side)
     if args.json:
         Path(args.json).write_text(json.dumps({"moves": [{k: v for k, v in m.items() if k != "d"} for m in s["moves"]],
                                                "holds": rows}, default=str, indent=1))

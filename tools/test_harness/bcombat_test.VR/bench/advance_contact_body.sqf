@@ -1,6 +1,7 @@
 // Fixture and sampling shared by bench_advance_contact and bench_cover_ahead. The caller declares _scenarios
-// ([id, window (s), trials, damage, edit time (s) or -1] per row) and _trace (log every cover decision with
-// bench\cover_trace.sqf), and documents the metrics.
+// ([id, window (s), trials, damage, edit time (s) or -1, optional dense] per row) and _trace (log every cover decision
+// with bench\cover_trace.sqf), and documents the metrics. A dense row adds a copy of the first three belts 11 m east and
+// 21 m north, so that a belt lies about every 20 m instead of every 40 m.
 call compile preprocessFileLineNumbers "bench\helpers.sqf";
 call compile preprocessFileLineNumbers "bench\recovery.sqf";
 
@@ -32,9 +33,16 @@ private _layout = [
 ];
 
 {
-	_x params ["_name", "_window", "_trials", "_damage", "_editAt"];
+	_x params ["_name", "_window", "_trials", "_damage", "_editAt", ["_dense", false]];
 	if !([_name] call BCB_runScenario) then { continue; };
 	private _row = _forEachIndex;
+	private _rowLayout = +_layout;
+	if (_dense) then {
+		{
+			_x params ["_cls", "_dx", "_dy", "_dir"];
+			if (_dy < 150) then { _rowLayout pushBack [_cls, _dx + 11, _dy + 21, -_dir]; };
+		} forEach _layout;
+	};
 
 	call BCB_beginIsolationCheck;
 	private _cases = [];
@@ -50,7 +58,7 @@ private _layout = [
 				diag_log format ["[BCA] obj sc=%1 tr=%2 cls=%3 pos=%4 dir=%5 bbox=%6", _name, _t, _cls, [getPosASL _o] call BCB_tracePos,
 					_dir, ((boundingBoxReal _o) select [0, 2]) apply { _x apply { _x toFixed 2 } }];
 			};
-		} forEach _layout;
+		} forEach _rowLayout;
 		if (_trace) then { diag_log format ["[BCA] trial sc=%1 tr=%2 base=%3", _name, _t, [_base] call BCB_tracePos]; };
 
 		private _squads = [];
