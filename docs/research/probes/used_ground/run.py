@@ -44,6 +44,12 @@ PANELS = {  # panel: (cases, offsets, resets), a mission of each arm for each re
                ("fullkilledstay1", "full", "killedstay"), ("fullkilledstay2", "full", "killedstay"), ("fullgonestay", "full", "gonestay"),
                ("silentkilledstay", "silent", "killedstay"), ("silentgonestay", "silent", "gonestay"),
                ("silentmovedstay1", "silent", "movedstay"), ("silentmovedstay2", "silent", "movedstay")]], NEAR, ["none"]),
+    "release": ([(f"{c}{s}", "silent", c, "west", [0, 60], "AWARE", s) for c, s in [("kill", 1), ("kill", 5), ("kill", 15), ("kill", 30),
+                 ("killall", 15), ("widow", 15), ("join", 15), ("bury", 15)]] + [("silent", "silent", "bench", "west", [0, 60])], NEAR, ["none"]),
+    "witness": ([(n, f, c, side, [0, 60], "AWARE", s) for n, f, c, side, s in [
+        ("silent", "silent", "bench", "west", 0), ("witness5", "silent", "witness", "west", 5), ("both5", "silent", "both", "west", 5),
+        ("both5east", "silent", "both", "east", 5), ("kill5east", "silent", "kill", "east", 5), ("fullkill5", "full", "kill", "west", 5),
+        ("fullkill15", "full", "kill", "west", 15), ("captive15", "silent", "captive", "west", 15), ("join60", "silent", "join", "west", 60)]], NEAR, ["none"]),
     "distance": (same("none1 none2 full1 full2 full3 full4 silent1 silent2 silent3", [0]), FAR, ["none"]),
     "long": (same("none1 none2 full1 full2 east1 silent1 silent2 silent3 contact", [0, 600, 1200, 1800]), NEAR, ["none"]),
 }

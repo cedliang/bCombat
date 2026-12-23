@@ -33,6 +33,20 @@ def describe_frame(meta: dict) -> str:
     return f"idle cap {idle} · -limitFPS {limit}{' · step trace' if frame['step_trace'] else ''}"
 
 
+# plan.json lists the scenes of every mission in the order they ran. A later scene can meet what an earlier one left: Arma
+# plans a squad's route around places where its side has known an enemy, for the rest of the mission (docs/research/used_ground.md).
+def chained(plan: list) -> bool:
+    return any(len(mission) > 1 for mission in plan)
+
+
+def describe_missions(plan: list) -> str:
+    if not chained(plan):
+        return "missions · fresh, one scene each"
+    later = sum(len(mission) - 1 for mission in plan)
+    return (f"missions · chained, up to {max(map(len, plan))} scenes in one, {later} of {sum(map(len, plan))} scene runs came after another "
+            "scene. Squads may walk differently on ground where their side met an enemy earlier")
+
+
 def file_digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 

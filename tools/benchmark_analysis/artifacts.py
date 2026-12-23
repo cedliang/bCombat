@@ -12,6 +12,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from .manifest import frame_settings, read_manifest
+from .manifest import chained, describe_missions
 from .tables import comparison_cells
 
 SIDES = ("base", "head")
@@ -51,6 +52,7 @@ class Run:
     sides: tuple[str, str] = SIDES  # original labels in analysis order
     manifest: dict | None = None
     fixture_problems: int = 0
+    plan: list[list[str]] = field(default_factory=list)  # each mission's scenes in the order they ran
 
     @property
     def ids(self) -> tuple[str, str]:
@@ -152,6 +154,9 @@ def read_plan(path: Path, run: Run, pair_count: int | None) -> None:
             if rep in case.workers:
                 run.problems.append(f"duplicate assignment for {key} rep {rep}")
             case.workers[rep] = index
+        run.plan.append(list(pair))
+    if chained(run.plan):
+        run.notes.append(describe_missions(run.plan))
 
 
 def read_rows(path: Path, run: Run) -> None:
@@ -370,6 +375,17 @@ def identify(runs: list[Run], assignments: list[str]) -> None:
                 raise ValueError(f"conflicting Git descriptions for {build.identity}, use distinct --identify labels")
 
 
+def check_missions(runs: list[Run]) -> None:
+    """A scene that ran after others is not the same measurement as one in a fresh mission."""
+    kinds = {}
+    for run in runs:
+        if run.plan:
+            kinds.setdefault(chained(run.plan), run.name)
+    if len(kinds) > 1:
+        raise ValueError(f"incompatible missions: {kinds[True]} chained several scenes in one mission and {kinds[False]} "
+                         "ran each scene in a fresh one, analyse separately")
+
+
 def check_compatibility(runs: list[Run]) -> None:
     if not any(run.manifest for run in runs):
         return
@@ -421,6 +437,7 @@ def load_inputs(paths: list[Path], noise: list[Path], labels: list[str]) -> list
         first, *others = sorted(matching, key=lambda r: r.name)
         for run in others:
             run.notes.append(f"identical rows.csv to {first.name}, verify independent collection")
+    check_missions(runs)
     check_compatibility(runs)
     identify(runs, labels)
     for run in runs:

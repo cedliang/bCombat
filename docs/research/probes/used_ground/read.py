@@ -19,6 +19,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("paths", nargs="+", type=Path)
     parser.add_argument("--routes", action="store_true", help="every route's farthest point off the line instead of counts")
+    parser.add_argument("--cases", action="store_true", help="keep a case's number, where it is not a repeat but the seconds of its cleanup")
     args = parser.parse_args()
     cells, before, changed, missions = defaultdict(list), {}, defaultdict(list), defaultdict(set)
     for path in sorted(f for p in args.paths for f in (p.glob("*.rpt") if p.is_dir() else [p])):
@@ -33,7 +34,7 @@ def main():
                 print(path.parent.name, path.name, line[line.index("[UG]") + 5:])
             if not (m := WALK.search(line)):
                 continue
-            case, wait, at = m[2].rstrip("0123456789"), int(m[3]), (int(m[4]), int(m[5]))
+            case, wait, at = (m[2] if args.cases else m[2].rstrip("0123456789")), int(m[3]), (int(m[4]), int(m[5]))
             planned = int(m[9]) > 0
             dev = float(m[8]) if planned else None
             cells[arm, case, wait].append((at, dev, float(m[6])))

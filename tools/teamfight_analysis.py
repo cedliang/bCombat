@@ -710,10 +710,12 @@ def select_showcases(pairs: Sequence[dict[str, Any]]) -> dict[str, Any]:
 
 def check_poolable(runs: Sequence[dict[str, Any]]) -> None:
     """Refuse to pool runs whose fights were not made under the same conditions: another observer (it logs and costs
-    something else) or another server config (the frame cap). Comparing two such runs needs two reports."""
+    something else) or another server config (the frame cap). Comparing two such runs needs two reports. The same goes for
+    fights that followed another in one mission and fights in fresh ones."""
     for what, value in (
         ("teamfight observer", lambda r: sorted({m["log"]["meta"].get("observer", 1) for m in r["missions"]
                                                  if m.get("log") and m["log"].get("meta")})),
+        ("kind of mission", lambda r: "several scenes chained" if ba_manifest.chained(r["plan"]) else "one scene each"),
         ("server config", lambda r: (r.get("manifest") or {}).get("metadata", {}).get("server_cfg_sha256")),
     ):
         seen = {}

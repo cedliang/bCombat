@@ -1,5 +1,5 @@
 // What an earlier fight leaves on a piece of ground. Written by docs/research/probes/used_ground/run.py into the mission as a benchmark.
-// Up to nine lanes, 2.6 km or more apart, each with its own case: [name, first scene, cleanup, second side, [seconds after the cleanup, ...], behaviour of the walkers].
+// Up to nine lanes, 2.6 km or more apart, each with its own case: [name, first scene, cleanup, second side, [seconds after the cleanup, ...], behaviour of the walkers, seconds].
 // First scene (75 s): six riflemen walk north on a MOVE waypoint. Two enemies 170 m north-east fire on them for 25 s, nobody can be
 // hurt. At 40 s three enemies open fire from 110 m, 35 degrees right of the route, and the squad can be hurt.
 //   full      as above                       nodeath  the squad cannot be hurt
@@ -12,6 +12,12 @@
 //   killed    the enemies die first, 3 s before they are deleted            dead   the same, and their bodies stay
 //   moved     the enemies are put 500 m further east and deleted 0.5 s later       movedseen  the same, revealed to the squad there first
 //   killedstay, gonestay, movedstay   the enemies die, are deleted or are put 500 m further east, and the squad lives on for 90 s
+//   The next ones last the case's seconds. With them the first two enemies of a full scene die as well and are not deleted alive.
+//   kill      the enemies die, the squad lives on, then all are deleted     killall  everybody dies first
+//   bury      the enemies die and are deleted at once, the squad lives on   widow    the squad is deleted, then the enemies die
+//   join      the enemies join a side friendly to the squad's               captive  the enemies are made captive
+//   witness   as widow, but a new soldier of the squad's side is told of the enemies before they die and lives on
+//   both      one new soldier of each side is told of everybody on the other, then everybody but the two dies
 //   forget    every squad member forgets every enemy first (forgetTarget)
 // Then, after each wait, soldiers of the second side get a MOVE waypoint 1,400 m north: a squad of six on the squad's old start and
 // single riflemen at offsets. Nobody meets anybody. For each: the first planned route (its farthest point left or right of the
@@ -49,7 +55,8 @@ if (["ug"] call BCB_runScenario) then {
 	};
 	UG_lane = {
 		params ["_id", "_case", "_base"];
-		_case params ["_name", "_first", "_clean", "_second", "_waits", ["_mood", "AWARE"]];
+		_case params ["_name", "_first", "_clean", "_second", "_waits", ["_mood", "AWARE"], ["_secs", 0]];
+		private _bodies = [];
 		private _team = [];
 		private _foes = [];
 		private _known = -1;
@@ -75,7 +82,10 @@ if (["ug"] call BCB_runScenario) then {
 			};
 			sleep 25;
 			private _long = _first in ["full", "nodeath"];
-			if (_long) then { { deleteVehicle _x } forEach _foes; _foes = [] };
+			if (_long) then {
+				if (_secs > 0) then { { _x allowDamage true; _x setDamage 1 } forEach _foes; _bodies = _foes } else { { deleteVehicle _x } forEach _foes };
+				_foes = [];
+			};
 			sleep 15;
 			if (_long) then {
 				private _spot = (leader _g) getPos [110, 35];
@@ -100,9 +110,29 @@ if (["ug"] call BCB_runScenario) then {
 			if (_clean == "gonestay") then { { deleteVehicle _x } forEach _foes };
 			if (_clean == "movedstay") then { { _x setPosATL ((getPosATL _x) vectorAdd [500, 0, 0]) } forEach _foes };
 			if (_clean in ["killedstay", "gonestay", "movedstay"]) then { sleep 90 };
+			if (_secs > 0) then {
+				if (_clean in ["witness", "both"]) then {
+					{
+						_x params ["_side", "_class", "_dx", "_others"];
+						private _new = ([_side, _class, [_base vectorAdd [_dx, -300, 0]], false] call UG_men) select 0;
+						_new setCaptive true;
+						_new disableAI "PATH";
+						{ _new reveal [_x, 4] } forEach _others;
+						_bodies pushBack _new;
+					} forEach ([[west, "B_Soldier_F", -300, _foes]] + ([[], [[east, "O_Soldier_F", 300, _team]]] select (_clean == "both")));
+				};
+				if (_clean in ["widow", "witness"]) then { { deleteVehicle _x } forEach _team; sleep 1 };
+				switch (_clean) do {
+					case "join": { private _friends = createGroup [resistance, true]; _foes joinSilent _friends };
+					case "captive": { { _x setCaptive true } forEach _foes };
+					default { { _x allowDamage true; _x setDamage 1 } forEach ([_foes, _foes + _team] select (_clean in ["killall", "both"])) };
+				};
+				if (_clean == "bury") then { sleep 0.5; { deleteVehicle _x } forEach (_foes + _bodies) };
+				sleep _secs;
+			};
 			private _old = [_team + _foes, _team] select (_clean == "dead");
 			private _groups = (_team + _foes) apply { group _x };
-			{ deleteVehicle _x } forEach (_old + _wall);
+			{ deleteVehicle _x } forEach (_old + _wall + _bodies);
 			sleep 0.1;
 			{ if (!isNull _x && { units _x isEqualTo [] }) then { deleteGroup _x } } forEach _groups;
 			if (_clean == "all") then {
