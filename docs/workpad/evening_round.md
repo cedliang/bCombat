@@ -472,6 +472,16 @@ Left for the maintainer to choose: 60 frames a second as the benchmarks' default
   | Written, 12 shards | 90 of 95 | 202 s | Passed | `test_hc_cover_launch` first in its mission, `test_initiative`, `test_cover_launch_waypoints`, `test_cover_followers` on "brief follower also started", `test_c3_hop_guards` G9 on "squad leader should assign ATTACK before cover hop" |
 
   Three names are new to the list of tests that fail by turns: `test_perception`, `test_cover_followers` and `test_c3_hop_guards`. Each failed once. `test_perception` passed in about twenty other suite logs of the last days. The contributor on `claude/test_reliability` has the first of them. One run a plan cannot rank the plans. It does say that twelve servers on a host this loaded do not give a cleaner suite, so **the coordinator would not make the written plan the default before the reliability fixes are in and both plans have run on a quiet host.**
-- **Owed**: the fresh same-build control for the 24 against 24 panel at 30 and 60, running.
+- **The fresh same-build control**, master `d8aa46d` against itself on master's own tools, ten mirrored pairs a cap, both caps in one batch: `ab1-df6797743508` at 30 and `ab1-88598576db22` at 60, in `tmp/ov/master_hs/.hemttout/test/ab/` of the main checkout. All twenty pairs healthy, at 29.9 and 59.6 frames a second. Read with `tools/teamfight_analysis.py`, second copy minus first, with the 95% interval:
+
+  | Measure | At 30 | At 60 |
+  | --- | --- | --- |
+  | Share of time in a sustained stop (`aSustStp`) | 0.36, −0.00 (−0.03 to +0.03) | 0.41, −0.01 (−0.04 to +0.03) |
+  | Ground gained (`aFwdM`) | 70 m, +6.4 m (−7.5 to +19.4) | 66 m, −3.3 m (−18.0 to +11.1) |
+  | Attackers alive (`aAlive`) | 0.83, **+0.06 (+0.01 to +0.11)** | 0.86, −0.08 (−0.18 to +0.03) |
+  | Defenders alive (`dAlive`) | 0.12, −0.02 (−0.08 to +0.04) | 0.11, +0.08 (−0.01 to +0.17) |
+  | Attackers at the objective (`aObjArr`) | 0.03, +0.06 (−0.00 to +0.13) | 0.02, +0.02 (−0.02 to +0.07) |
+
+  One build against itself moved attackers alive by 0.06 with an interval that excludes zero. So at ten pairs: under 0.05 in standing share, under about 20 m of ground and under 0.1 in survivors is not evidence, and an interval that just clears zero on one measure of many is not either. These two runs replace `ab1-c8d34a056de8` and `ab1-c0f857f2c312` as the control for panels run from master's tools.
 
 **At the squash**: one sentence of `tools/AGENTS.md` from master's side of the merge is out of date and is corrected by hand ("Judge a run's health by `fps`, `ratiomin` and `maxms`, the longest frame. In records without `maxms`, an `fpsmin` near 4 is the mission's loading frame, not a slow fight."). A test added to master after the branch, such as the skill fix's two, needs `python3 tools/run_tests.py shard-plan --write`. The mission digest changes, so the first panel series afterwards needs its own same-build control.
