@@ -54,9 +54,12 @@ PHASES = {"before": range(1, 4), "under": range(4, 8), "after1": range(8, 10), "
 
 
 def lanes_of(paths):
+    """Response-curve lanes only (their cell starts with the range)."""
     lanes = {}
     for path in paths:
         for head, kind, v in rows(path):
+            if kind not in ("bin", "lane") or not v.get("cell", "").split("/")[0].isdigit():
+                continue
             key = (path, v.get("lane"))
             if kind == "bin":
                 lane = lanes.setdefault(key, {"arm": head["arm"], "cell": v["cell"], "bins": {}})
@@ -100,8 +103,8 @@ def curve(paths):
     print("| Arm | Range m | Fire | n | Rounds/10 s before | under | 0-10 s after | 10-25 s after | Under/before | Hits/10 s before | under |"
           " Near passes/10 s under | Level under (max) | getSuppression under | Prone/crouch/stand under | Head exposed before / under |")
     print("|" + " --- |" * 16)
-    for (arm, cell), ls in sorted(groups.items(), key=lambda kv: (kv[0][0], cell_key(kv[0][1]))):
-        rng, fire = cell.split("/")[:2]
+    for (arm, cell), ls in sorted(groups.items(), key=lambda kv: (kv[0][0], cell_key(kv[0][1]), kv[0][1])):
+        rng, fire = cell.split("/", 1)
         b = [phase(l, "before", "shots") for l in ls]
         u = [phase(l, "under", "shots") for l in ls]
         a1 = [phase(l, "after1", "shots") for l in ls]
@@ -125,21 +128,20 @@ def curve(paths):
 
 
 def recovery(paths):
-    """Rounds and level per 5 s bin, per arm and fire, pooled over ranges."""
+    """Rounds and level per 5 s bin, per arm and cell."""
     lanes = lanes_of(paths)
     groups = defaultdict(list)
     for lane in lanes.values():
-        rng, fire = lane["cell"].split("/")[:2]
-        groups[(lane["arm"], rng, fire)].append(lane)
-    print("| Arm | Range | Fire | n | " + " | ".join(f"{5*b}-{5*b+5}" for b in range(13)) + " |")
-    print("|" + " --- |" * 17)
-    for (arm, rng, fire), ls in sorted(groups.items(), key=lambda kv: (kv[0][0], int(kv[0][1]), cell_key(kv[0][1] + "/" + kv[0][2]))):
+        groups[(lane["arm"], lane["cell"])].append(lane)
+    print("| Arm | Cell | n | " + " | ".join(f"{5*b}-{5*b+5}" for b in range(13)) + " |")
+    print("|" + " --- |" * 16)
+    for (arm, cell), ls in sorted(groups.items(), key=lambda kv: (kv[0][0], cell_key(kv[0][1]), kv[0][1])):
         cells = []
         for b in range(13):
             shots = mean([num(l["bins"][b]["shots"]) for l in ls if b in l["bins"]])
             lv = mean([num(l["bins"][b]["level"]) for l in ls if b in l["bins"]])
             cells.append(f"{shots:.1f}" + ("" if arm == "native" else f" ({lv:.0f})"))
-        print(f"| {arm} | {rng} | {fire} | {len(ls)} | " + " | ".join(cells) + " |")
+        print(f"| {arm} | {cell} | {len(ls)} | " + " | ".join(cells) + " |")
 
 
 def rounds(paths):
@@ -189,18 +191,19 @@ def calib(paths):
                 danger[(head["arm"], v["lane"])].append(v["causes"])
             elif kind == "bin" and v["cell"].split("/")[0] in ("real", "script", "table", "tableCover"):
                 out[(head["arm"], v["cell"])]["bins"].append(v)
-    print("| Arm | Lane | Rounds | Arrived | Pass m (mean, sd) | EH distance | getSuppression max | Level max | knowsAbout | Danger causes |")
-    print("|" + " --- |" * 10)
+    print("| Arm | Lane | n lanes | Rounds | Arrived | Pass m (mean, sd) | EH distance | getSuppression max | Level max | knowsAbout | Behaviour (COMBAT at s) |")
+    print("|" + " --- |" * 11)
     for (arm, cell), d in sorted(out.items()):
         rs = d["rounds"]
         passes = [num(r["pass"]) for r in rs]
         arrived = [r for r in rs if num(r["supD"]) >= 0]
         supmax = max((num(r["sup1"]) for r in rs), default=float("nan"))
         lvmax = max((num(r["lv1"]) for r in rs), default=float("nan"))
-        lane = d["lane"][0] if d["lane"] else {}
-        causes = "-"
-        print(f"| {arm} | {cell} | {len(rs)} | {len(arrived)} | {mean(passes):.2f}, {sd(passes):.2f} |"
-              f" {mean([num(r['supD']) for r in arrived]):.2f} | {supmax:.3f} | {lvmax:.0f} | {lane.get('knows', '')} | {causes} |")
+        ls = d["lane"]
+        knows = "/".join(l.get("knows", "") for l in ls)
+        beh = "/".join(f"{l.get('behaviour', '')} ({l.get('combatAt', '')})" for l in ls)
+        print(f"| {arm} | {cell} | {len(ls)} | {len(rs)} | {len(arrived)} | {mean(passes):.2f}, {sd(passes):.2f} |"
+              f" {mean([num(r['supD']) for r in arrived]):.2f} | {supmax:.3f} | {lvmax:.0f} | {knows} | {beh} |")
     for key, cs in sorted(danger.items()):
         print("danger", key, " ".join(cs))
     print()
