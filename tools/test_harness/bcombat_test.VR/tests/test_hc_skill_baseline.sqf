@@ -3,6 +3,8 @@
 //   T1  soldiers written to in neighbouring frames up to the moment they go to the client: it starts from the same normal
 //       skill, keeps it through a suppression of its own, and the server gets it back
 //   T2  a mission changes the skill on the client in the middle of that suppression: the server takes the change over
+//   T3  both hand-overs happen while the old owner writes a lowered skill on every frame: the new owner still holds the
+//       normal skill after his own next write, so no late write of the old owner passed for a change by the mission
 if !([{ !isNil "HC1" && { !isNull HC1 } && { owner HC1 > 2 } }, 10, 0.2] call BCT_waitUntil) exitWith {
 	["HC1 not connected"] call BCT_skip;
 };
@@ -57,6 +59,7 @@ BCT_sbReply = nil;
 	private _normal = { _units apply { [_x getVariable ["bcombat_skill_ac", -1], _x getVariable ["bcombat_skill_sd", -1]] } };
 	private _first = call _normal;
 	sleep 1;
+	isNil { { [_x, 0] call bcombat_fnc_suppression_apply_skills } forEach _units; };
 	private _rested = call _normal;
 	private _skill = _units apply { [_x skill "aimingAccuracy", _x skill "spotDistance"] };
 	isNil { { [_x, 1, 40, time + 1, time + 2, time + 3, objNull] call bcombat_fnc_fsm_trigger; } forEach _units; };
@@ -71,7 +74,7 @@ BCT_sbReply = nil;
 if (!isNil "BCT_sbReply") then {
 	BCT_sbReply params ["_first", "_rested", "_skill", "_after"];
 	{ [[_x, [0.62, 0.74], 0.0001] call _isNear, format ["T1: normal on arrival at the client %1", _x]] call BCT_assertTrue; } forEach _first;
-	{ [[_x, [0.62, 0.74], 0.0001] call _isNear, format ["T1: normal a second later %1", _x]] call BCT_assertTrue; } forEach _rested;
+	{ [[_x, [0.62, 0.74], 0.0001] call _isNear, format ["T1, T3: normal a second and a write later %1", _x]] call BCT_assertTrue; } forEach _rested;
 	{ [[_x, [0.62, 0.74], 0.0045] call _isNear, format ["T1: skill a second after arrival %1", _x]] call BCT_assertTrue; } forEach _skill;
 	{
 		private _want = [[0.62, 0.74], [0.45, 0.88]] select (_forEachIndex > 3);
@@ -80,13 +83,33 @@ if (!isNil "BCT_sbReply") then {
 };
 BCT_sbReply = nil;
 
+// The client writes on every frame until it loses them.
+[[_units], {
+	BCT_sbMove = _this select 0;
+	BCT_sbWrites = 0;
+	BCT_sbEf = addMissionEventHandler ["EachFrame", {
+		{ if (local _x) then { [_x, 1, 12, time + 1, time + 2, time + 3, objNull] call bcombat_fnc_fsm_trigger; BCT_sbWrites = BCT_sbWrites + 1; }; } forEach BCT_sbMove;
+	}];
+}] remoteExec ["call", _owner];
+sleep 0.5;
 { (group _x) setGroupOwner 2; } forEach _units;
 [[{ _units findIf { !(local _x) || { !(_x getVariable ["bcombat_init_done", false]) } } < 0 }, 10, 0.1] call BCT_waitUntil, "handed back"] call BCT_assertTrue;
 sleep 1;
+BCT_sbReply = nil;
+[[], {
+	removeMissionEventHandler ["EachFrame", BCT_sbEf];
+	BCT_sbReply = BCT_sbWrites;
+	publicVariableServer "BCT_sbReply";
+}] remoteExec ["call", _owner];
+[{ !isNil "BCT_sbReply" }, 10, 0.1] call BCT_waitUntil;
+[!isNil "BCT_sbReply" && { BCT_sbReply >= 30 }, format ["T3: the client wrote up to the hand-over, %1 times", if (isNil "BCT_sbReply") then { -1 } else { BCT_sbReply }]] call BCT_assertTrue;
+BCT_sbReply = nil;
+isNil { { [_x, 0] call bcombat_fnc_suppression_apply_skills } forEach _units; };
+sleep 0.5;
 {
 	private _want = [[0.62, 0.74], [0.45, 0.88]] select (_forEachIndex > 3);
 	private _case = ["T1", "T2"] select (_forEachIndex > 3);
-	[[[_x] call _normal, _want, 0.0021] call _isNear, format ["%1: normal back on the server %2, expected %3", _case, [_x] call _normal, _want]] call BCT_assertTrue;
+	[[[_x] call _normal, _want, 0.0021] call _isNear, format ["%1, T3: normal back on the server %2, expected %3", _case, [_x] call _normal, _want]] call BCT_assertTrue;
 	private _skill = [_x skill "aimingAccuracy", _x skill "spotDistance"];
 	[[_skill, _want, 0.0045] call _isNear, format ["%1: skill back on the server %2, expected %3", _case, _skill, _want]] call BCT_assertTrue;
 } forEach _units;
