@@ -223,7 +223,14 @@ BCT_routePanel = {
 				};
 				private _trigger = ["request","incoming fire"] select (_opening || _route);
 				private _origin = getPosATL _u;
-				private _spot = _origin vectorAdd ([[_leg,0,0], [0,_leg,0]] select _forward);
+				private _ahead = [0,_leg,0];
+				// "Forward" is the way he runs. Where earlier tests have fought the engine bends his route north by up to
+				// 48 degrees, and the mod rightly refuses a hop that far off his stride.
+				if (!_bench && { vectorMagnitude velocity _u > 1 }) then {
+					private _run = [0,0,0] getDir velocity _u;
+					_ahead = [_leg * sin _run, _leg * cos _run, 0];
+				};
+				private _spot = _origin vectorAdd ([[_leg,0,0], _ahead] select _forward);
 				_spot set [2,0];
 				_u setVariable ["BCT_routePair", _pair];
 				_u setVariable ["BCT_editCase", _case];

@@ -265,7 +265,7 @@ BCT_attackLane = {
 	_slot set ["k2over", !([_k2] call bcombat_fnc_cover_moving) && { _k2 checkAIFeature "MOVE" } && { _k2 checkAIFeature "PATH" }
 		&& { ((_k2 getVariable ["bcombat_task", []]) param [1, ""]) != "bcombat_fnc_task_move_to_cover" }];
 	// The ATTACK has him again and may send him anywhere but on to the spot he was called off. Without
-	// bcombat_fnc_cover_end_leg he stands and sets off for it again 3.7 to 7.9 s later: 68 of 69 soldiers came within
+	// bcombat_fnc_cover_end_leg he stands and sets off for it again 3.7 to 7.9 s later: 84 of 106 soldiers came within
 	// 4 m of it in 14 s (docs/plans/cover_leg_end.md). With it none of 102 came within 7 m, though the attack itself
 	// takes some of them a few metres that way. A window of 6 s missed half of those who go on.
 	private _nearest = _k2 distance2D _dest;
@@ -331,13 +331,13 @@ private _late = [];
 } forEach _taken;
 diag_log format ["[BCOMBAT_TEST] INFO K1 %1 of %2 arrived (sent at, arrived, metres left: %3)", count _taken - count _late, count _taken,
 	_taken apply { [_x getOrDefault ["k1at", ""], _x getOrDefault ["k1arrived", false], _x getOrDefault ["k1left", ""]] }];
-// 24 in a hundred do not arrive, so fewer than four of nine would be chance in one mission of 135. In 32 missions the least
-// was five. A build that gives a doMove under the ATTACK instead gets none there.
+// 21 to 24 in a hundred do not arrive, so fewer than four of nine would be chance in at most one mission of 135. In 64
+// missions the least was four. A build that gives a doMove under the ATTACK instead gets none there.
 [count _taken - count _late >= 4, format ["K1 at least four soldiers should arrive (%1 of %2 did; the others: %3)", count _taken - count _late, count _taken, _late]] call BCT_assertTrue;
 
 private _ran = _taken select { _x getOrDefault ["k2running", false] };
 // The engine's attack keeps some soldiers from setting off within 16 s, which is no concern of this check. Three
-// runners are enough for it: without the fix 68 of 69 walk on.
+// runners are enough for it: without the fix four in five walk on (87 of 106 came within 6 m).
 [{ (_x get "case") == "" } count _ran >= 3, format ["K2 the moveTo should get at least three soldiers running (%1 of 7, logs=%2)", { (_x get "case") == "" } count _ran, (_taken - _ran) apply { _x getOrDefault ["k2log", []] }]] call BCT_assertTrue;
 {
 	private _slot = _x;
