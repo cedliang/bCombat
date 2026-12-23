@@ -65,6 +65,8 @@ Runs: 80 m YELLOW at 60 frames a second, 64 missions, for value 1 and again for 
 7. 200 m and 24 against 24: deaths in the whole fight must not lie wholly above 0 beyond what the reference differs from itself.
 8. Leaders who cannot be hurt: the new path must run 0 times.
 
+**Added after the planned runs of value 1 and before the next one.** Both 80 m runs together meet 1 to 3. In the 48 RED missions alone, though, deaths in the whole fight lie above the reference, +0.31 (+0.02 to +0.59), while in the 64 YELLOW ones they lie below it, -0.34 (-0.61 to -0.07). So the RED run is repeated with 48 fresh missions, 100 to 147, at the same settings. If the whole-fight deaths of the repeat again lie wholly above 0, the switch is recommended off. If they do not, both RED runs are reported together and the doubt is stated.
+
 ## Evidence
 
 To follow.
