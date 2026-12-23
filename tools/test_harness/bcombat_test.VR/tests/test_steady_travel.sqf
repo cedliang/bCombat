@@ -1,6 +1,7 @@
 // A walk to cover is run along a planned route (lib/route.sqf, lib/hop.sqf) when an enemy never seen before turns up in
 // the frame of the order. It stays out of the walls on the way, and gives way at once to any order, lock or end of the
-// task that comes in the middle of it.
+// task that comes in the middle of it. The shortening of a planned route, tried on one of 40 points, checks at most
+// bcombat_route_shorten_checks lanes and keeps a way from one end to the other over clear lanes or the engine's legs.
 //   open, wall      he gets there, round a wall across the way in the second. Turning on the run, he is drawn moving on
 //                   every frame: the engine moves him 5 to 10 times a second and draws him in between, and a command that
 //                   drops the frames in between, such as setDir, leaves him standing still on most of them
@@ -17,8 +18,6 @@
 //   alarm           like "held", but only Arma's own alarm puts him in COMBAT: his orders say AWARE
 //   quiet           no enemy about, and he has to turn right round first: the engine keeps its walk
 //   disable         bCombat switched off (last, on its own)
-// Then the shortening of a planned route of 40 points: it checks at most bcombat_route_shorten_checks lanes, and what it
-// keeps still leads from one end to the other over the engine's own legs and lanes it found clear.
 // At the end, a planning agent whose request gets no answer has to be gone within seven frames or 0.2 s.
 private _oldAllow = bcombat_allow_steady_travel;
 private _oldSmoke = bcombat_allow_smoke_grenades;
