@@ -1,6 +1,6 @@
 # Two contact postures to try: look before lying down, and fight from cover
 
-[Roadmap](../decision_roadmap.md) · 24 December 2026 · Base `fe3461f`, whose `addons/` is v1.29 (`67a037c`) · Work `claude/contact_posture` · Prototypes, both off by default
+[Roadmap](../decision_roadmap.md) · 24 December 2026 · Base `fe3461f`, whose `addons/` is v1.29 (`67a037c`) · Work `claude/contact_posture` · Prototypes, both off by default · Measured, waiting for a playtest
 
 ## Decision and scope
 
@@ -109,3 +109,155 @@ The scenes are those of the review's [arms probe](../research/probes/first_conta
 ### 5. A larger fight
 
 One standard 24 against 24 batch, both settings on, ten pairs, against the same-build control. A difference in standing share below 0.05 is no evidence at this size. It passes if there is no script error, no soldier is left in a hold or a forced stance, and standing share, losses and rounds lie within the control's spread.
+
+## Results
+
+All panels ran on build `04672d8`, before the branch took in `master`'s later changes. Differences are from shipped, with the standard error over missions. The numbers come from [`read_postures.py`](../research/probes/first_contact/arms/read_postures.py) on the logs under `.claude/worktrees/agent-aa9a55ef847646ee3/.hemttout/test/first_contact_arms/`, folder names in brackets.
+
+**Verdicts**
+
+- **Fight From Cover earns its place.** It wins back about half of what Reactive Cover costs at 200 m, costs no lives, and holds at 80 m and on open ground. The higher mark, "most of it back", was not reached.
+- **Look Before Lying Down does not, by the mark set beforehand.** It adds nothing at 200 m with cover and leans the wrong way at 80 m. On open ground it gains 0.2 kills, below the 0.3 asked for.
+- **Neither gets a mode switch.** The runs show no difference between RED and YELLOW.
+
+### 1. Is the fight won again? Half of it
+
+83 missions at 60 and 30 fps [`BL60`, `BL60b`, `BL30`], 60 s, ambushers who can be killed.
+
+| Squads | Kills of 3 | All three killed | Deaths a soldier | Hits taken a soldier | Rounds a soldier | Lying still, cannot see (s) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Shipped | 1.93 | 0.52 | 0.22 | 1.32 | 14.2 | 12.1 |
+| **Fight** | 2.32 (**+0.39 ±0.08**) | 0.68 (+0.16 ±0.03) | 0.17 (−0.05 ±0.01) | 1.15 (−0.17 ±0.06) | +0.9 ±0.4 | 8.3 |
+| **Look** | 2.06 (**+0.13 ±0.08**) | 0.57 (+0.05 ±0.04) | 0.21 (−0.01 ±0.02) | 1.26 (−0.07 ±0.08) | −0.3 ±0.5 | 11.9 |
+| **Both** | 2.35 (**+0.41 ±0.08**) | 0.69 (+0.17 ±0.03) | 0.17 (−0.05 ±0.01) | 1.12 (−0.20 ±0.06) | +0.9 ±0.4 | 8.3 |
+| Reactive Cover off | 2.66 (+0.73 ±0.08) | 0.84 (+0.32 ±0.03) | 0.20 (−0.03 ±0.01) | 1.50 (+0.17 ±0.09) | +2.0 ±0.5 | 1.4 |
+| Arma's handling | 2.71 (+0.77 ±0.08) | 0.88 (+0.36 ±0.03) | 0.23 (+0.01 ±0.02) | 1.43 (+0.11 ±0.08) | +1.4 ±0.5 | 1.1 |
+
+- **Fight: success,** just over the mark of 0.36. By frame rate +0.46 ±0.10 at 60 fps and +0.31 ±0.11 at 30 fps. Using both arms that have the setting against both that do not: +0.34 ±0.06 kills and −0.04 ±0.01 deaths, which puts the true size *close to the mark, on either side of it*.
+- **Look: failure** by the mark of 0.2 kills. The four-arm contrast gives +0.08 ±0.06.
+- **8 s blind remain.** That is what separates the prototype from a squad without Reactive Cover. He still goes flat for the first burst, rests between rises, and stays down under heavy fire.
+
+**A deviation from the plan.** I had read the 60 fps run before I noticed that 13 of its 40 missions ran at 52 to 55 fps, because my own larger fight was running beside it. They were left out and 16 new missions added. The full first run gave the fight +0.43 ±0.11.
+
+### 2. What survival is given up? None
+
+32 missions at 60 and 30 fps [`BU60b`, `BU30`, `BU30b`], the first 20 s, ambushers who cannot be killed.
+
+| Squads | Deaths a soldier | Hits taken a soldier | Rounds a soldier |
+| --- | --- | --- | --- |
+| Shipped | 0.14 | 0.99 | 5.6 |
+| Fight | −0.01 ±0.01 | −0.03 ±0.04 | +1.8 ±0.3 |
+| Look | −0.01 ±0.02 | +0.03 ±0.05 | +0.2 ±0.3 |
+| Both | −0.00 ±0.01 | +0.02 ±0.05 | +1.6 ±0.3 |
+| Reactive Cover off | +0.06 ±0.02 | +0.44 ±0.08 | +4.0 ±0.4 |
+| Arma's handling | **+0.12 ±0.02** | +0.72 ±0.08 | +4.4 ±0.3 |
+
+**Success for both.** The saving of 0.12 deaths a soldier is kept whole, and a loss of a quarter of it lies outside two standard errors.
+
+The first run at 60 fps [`BU60`] was starved in all 24 missions, and 8 of the 24 repeats again. So 60 fps rests on 16 missions instead of 24. The starved missions agree with the clean ones.
+
+### 3. Does it hold beyond this scene? The fight does
+
+32 missions each, 60 and 30 fps, 60 s.
+
+| Scene | Squads | Kills of 3 | Deaths a soldier |
+| --- | --- | --- | --- |
+| 80 m, low walls [`E60`, `E30`] | Shipped | 2.04 | 0.55 |
+| | Fight | **+0.33 ±0.12** | **−0.10 ±0.03** |
+| | Look | −0.25 ±0.14 | +0.04 ±0.04 |
+| | Both | +0.26 ±0.11 | −0.07 ±0.04 |
+| | Reactive Cover off | +0.24 ±0.15 | −0.07 ±0.04 |
+| | Arma's handling | +0.80 ±0.12 | −0.25 ±0.04 |
+| 200 m, open ground [`O60`, `O30`] | Shipped | 2.52 | 0.26 |
+| | Fight | −0.04 ±0.10 | −0.01 ±0.02 |
+| | Look | +0.21 ±0.10 | −0.05 ±0.03 |
+| | Both | +0.18 ±0.09 | −0.05 ±0.02 |
+| | Reactive Cover off | −0.07 ±0.11 | +0.01 ±0.02 |
+| | Arma's handling | +0.31 ±0.07 | −0.05 ±0.03 |
+
+- **Fight holds in both.** At 80 m, where a rise was most likely to be punished, it saves lives as well: the ambushers die sooner. On open ground nobody holds cover, so it does nothing.
+- **Look holds in both,** since neither loss at 80 m is beyond two standard errors. It does not gain the 0.3 kills it needed to earn its place.
+- **Exploratory, not a criterion:** with both arms that look against both that do not, open ground gives +0.21 ±0.06 kills, +0.09 ±0.03 squads that kill all three and −0.045 ±0.018 deaths. The effect is probably real and small. The whole gap to Arma's handling there is only 0.31. At 80 m the same contrast gives −0.16 ±0.09 kills.
+- **At 80 m bCombat costs lives as well as kills,** and Reactive Cover is only a part of it: 0.24 of the 0.80 kills and 0.07 of the 0.25 deaths. *What the rest is was not examined.* It is a question for the first-contact work, not for these settings.
+
+An enemy who advances was tried in one pilot mission. Nearly every squad killed all three, so the scene cannot tell the arms apart and was not run.
+
+### 4. RED against YELLOW: no switch
+
+@@RED@@
+
+### 5. A larger fight: nothing breaks
+
+One batch of ten pairs of 24 against 24 at each frame rate, both settings on [`tmp/runner_tf/.hemttout/test/ab/ab1-8dc73fb19ff7` at 30 fps, `ab1-e57052019547` at 60 fps]. No script error, every mission finished. Pooled differences, with the same-build control beside them:
+
+| Measure | Both settings on | Same build against itself |
+| --- | --- | --- |
+| Attackers' time in stops of 4 s or more, share | +0.009 ±0.010 | +0.019 ±0.012 |
+| Attackers alive at the end | −0.016 ±0.046 | −0.014 ±0.050 |
+| Defenders alive at the end | −0.007 ±0.034 | +0.002 ±0.048 |
+| Cover holds | +3.6 ±5.1 | +12.5 ±5.2 |
+| Attackers' blind time behind cover, share | −0.003 ±0.018 | −0.026 ±0.019 |
+
+Everything lies within the control's spread. The runner has no count of rounds fired. The nearest measure, the time from sight to fire, moved by −0.2 ±1.1 s. **This shows that nothing breaks, and no gain either:** ten pairs a rate could not have shown the size of effect found at 200 m.
+
+### Changes of stance
+
+A bCombat rifleman loses most of his accuracy in the seconds after a change of stance, so I counted both.
+
+| Scene | Squads | Changes a soldier in 60 s | Rounds within 2 s of a change | Hits a round |
+| --- | --- | --- | --- | --- |
+| 200 m, low walls | Shipped | 10.4 | 32% | 0.131 |
+| | Fight | −0.5 ±0.1 | 27% | 0.146 |
+| | Look | +0.1 ±0.2 | 34% | 0.139 |
+| 80 m | Shipped | 7.1 | 40% | 0.215 |
+| | Fight | +0.6 ±0.3 | 35% | 0.257 |
+| | Look | +0.1 ±0.4 | 39% | 0.203 |
+| 200 m, open ground | Shipped | 8.8 | 16% | 0.145 |
+| | Fight | +0.3 ±0.3 | 17% | 0.150 |
+| | Look | **+1.2 ±0.4** | 21% | 0.150 |
+
+The fight steadies him: fewer of his rounds follow a change, and more of them hit. So its gain comes from better rounds as well as more of them. The look adds a change on open ground, from standing to one knee and then to prone, without a loss in hits a round.
+
+## What to try in a playtest
+
+*Nobody has played either prototype.* Both settings are on the addon options page under **Cover & Stance**. The server decides them, and a change takes effect at once, also in a running mission. Stay within bCombat's detail distance of the squad you watch: soldiers farther from every player do not weigh a rise.
+
+**Turn on *Experimental: Fight From Cover* alone first.** Leave Reactive Cover Under Fire and Initiative in Lulls on, as they are by default.
+
+1. Send an AI squad of six across open ground towards a line of low walls or sandbags, with three riflemen 150 to 250 m behind it in the other side's hands. YELLOW and any speed will do. Watch from Zeus or join as a rifleman of another group.
+2. Play the same scene at 80 to 100 m, where it saved lives in the tests.
+3. Then a village: windows, corners and low garden walls together.
+
+| Look for | It works | It has gone wrong |
+| --- | --- | --- |
+| Rising | A man goes flat, waits a few seconds, comes to one knee, fires a burst of up to 8 s and goes down | He bobs up and down every second or two, or the whole wall rises at the same moment |
+| Heavy fire | A machine gun on his wall keeps him flat | He rises into it |
+| After a hit | He stays down for at least 5 s | He is up again at once |
+| Orders | A new waypoint, a hold-fire order or a mission stance takes effect at once | He stays on his knee at the wall |
+| The squad | The fight ends sooner | It gets stuck at the wall for longer than with the setting off |
+
+**Then *Look Before Lying Down*, alone, on open ground** without walls nearby. A man who is shot at should take a knee, turn to the fire and shoot, and lie down after about six seconds. It has gone wrong if he kneels there while rounds strike around him, or kneels where he cannot see anything. Few will notice it behind cover, and the measurements say it does nothing there.
+
+To see the decisions, turn on **Enable Debug Logging** with **Debug Levels** `7,70` and look for `opening`, `peek enter` and `peek clear`.
+
+## Known limits
+
+- **A gap to close if the fight is kept.** When a soldier who rose to his full height finds that one knee is enough, the old rule ends the rise. The prototype then counts him as having come down, and he goes flat for one to four seconds with a shot he could have taken from his knee. I saw it in the trace and left it, so that all panels ran on one build.
+- **8 s of blind time are left** of the 12 s. The largest parts seen in the trace were the rest after a rise and heavy fire.
+- **The fight is for AI-led squads only,** like the voluntary rise it extends. The look also applies to AI soldiers in a player's squad, like the prone stance it delays.
+- **Not measured:** taller cover, an enemy who moves, night, machine guns against the wall, soldiers on a headless client in a fight. The guards are tested on the server.
+- The look asks for his stance in the weak form, which Arma takes back within a frame when his group's behaviour is not COMBAT. bCombat's other stances under fire have the same limit.
+
+## Checks
+
+| Check | Build | Result |
+| --- | --- | --- |
+| Panels for questions 1 to 5 | `04672d8`, before the merge of `master` | Above |
+| Full suite with a headless client, both settings off | `04672d8`, before the merge | 90 of 93, no script error, `test_hc_locality` passed. @@HALT@@ |
+| `hemtt check`, `hemtt build --no-bin`, self-test | `67b7684`, after the merge | Pass |
+| `test_hold_fight` | After the merge | @@HF@@ |
+| `test_contact_look` | After the merge | @@CL@@ |
+| `test_opening`, `test_initiative_guards`, `test_settings_init`, `test_t9_suppression`, `test_phase2_cover_stance`, `test_framework_guards` | After the merge | Pass |
+| Full suite after the merge | | @@SUITE@@ |
+
+Both tests failed now and then when first written, each time because of the scene and not the prototype: no COMBAT behaviour, a wall as high as a kneeling man's muzzle, a sighting 20 s old, and a magazine that ran empty in the middle of the burst. `test_hold_fight` and `test_contact_look` now set all four.

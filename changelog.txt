@@ -13,6 +13,10 @@ Unreleased
 
 * A suppressed soldier who moves to another machine and back, for example to a headless client, no longer stays prone or crouched for good.
 
+* New experimental setting, off by default: **Experimental: Fight From Cover** under **Cover & Stance**. AI-led soldiers pinned behind low cover rise and fire between bursts instead of waiting for the shooting to stop. Heavy fire or a recent hit still keeps them down. In tests, squads ambushed at 200 m won back about half of the kills that taking cover costs them, and lost no more soldiers. It needs **Initiative in Lulls**.
+
+* New experimental setting, off by default: **Experimental: Look Before Lying Down** under **Cover & Stance**. The first close round puts a standing or crouching soldier on one knee for up to six seconds, so he can find the shooter before he goes prone. A hit, a very close round or heavy fire puts him down at once. It helped a little on open ground and made no difference behind cover.
+
 v1.29
 -----
 
