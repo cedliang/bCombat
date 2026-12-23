@@ -25,8 +25,8 @@ The host was shut down at about 16:20 for a second memory stick and came back at
 | Run | Before | After | Reading |
 | --- | --- | --- | --- |
 | The costly first-contact scene, eight servers with the machine to themselves, same mission and build digests (`ab1-d97f0124a23d` before, `ab1-3a3991edbff3` after in `tmp/ov/calib_fc`) | `fpsmin` 15.9 to 19.2. Host peak 26 of 32 logical CPUs. CPU pressure 34% | `fpsmin` 17.2 to 20.4. Host peak 23 of 32, 3.5 CPUs per server. CPU pressure 21%. About 1.3 GiB per server | **Still limited by CPU.** Two channels helped a little. Eight of these at once remains the ceiling for that scene |
-| Same-build `bench_steady_travel`, five repeats (`ab1-a344fc27500b` before) | Reached cover 0.98 and 0.95 | Running | |
-| v1.25 against master on the 24 against 24 panel at caps 30 and 60 in one batch, ten pairs each, from `tmp/ov/runner_hs` at `7f4778e` | The baseline at 30, and six pairs at 60 | Running, sharing the machine with another panel | The reference for every successor |
+| Same-build `bench_steady_travel`, five repeats, same mission and build digests (`ab1-a344fc27500b` before, `ab1-0f5cb41d1860` after in `tmp/ov/calib_pl`), sharing the machine both times | Reached cover 0.98 and 0.95. Timed out 0 and 0.02. Walks 9.9 and 10.6 | Reached cover 0.98 and 0.97. Timed out 0 and 0. Walks 11.3 and 10.7 | **Outcomes unchanged.** The same build behaves the same on the new machine, within the spread of one run |
+| v1.25 against master on the 24 against 24 panel at caps 30 and 60 in one batch, ten pairs each, from `tmp/ov/runner_hs` at `7f4778e` (`ab1-8555fe01baf0` at 30, `ab1-f9be1517fd04` at 60) | The baseline at 30, and six pairs at 60 | Done at 17:40. All 40 missions passed. 30.1 frames a second in every mission at cap 30 and 61.7 to 62.0 at cap 60, while sharing the machine with two other panel batches | **The reference for every successor.** See [the reference panel](#the-reference-panel) |
 
 Host samples every ten seconds are in `tmp/overnight/hostcpu_after.csv`.
 
@@ -71,7 +71,7 @@ The baseline said the extra standing on master is late, on a move order without 
 | Master against itself at 30, ten pairs (`ab1-56e41edb9bf2`), after 20 s | 0.715 and 0.729 | +0.014, 6 of 10 | | | | |
 
 - Leaders are 14% of living attacker samples, so at 30 their part of the gap is their share of the soldiers and no more.
-- **The make-up of the gap differs between the caps.** At 30 the late gap is soldiers standing free on a move order, followers above all (0.372 against 0.444 of samples). At 60, on six pairs, the gap is in cover holds throughout and free standing does not differ. The size of the gap is the same at both.
+- **On these old panels the make-up of the gap differs between the caps.** At 30 the late gap is soldiers standing free on a move order, followers above all (0.372 against 0.444 of samples). At 60, on six pairs, the gap is in cover holds throughout and free standing does not differ. **Ten pairs per cap on one harness do not repeat that difference**: see [the reference panel](#the-reference-panel).
 - A single pair of the same build differs by −0.07 to +0.15 on this measure, so only the count of pairs and the pooled figure carry weight.
 - The parts do not sum to 100% because other states (fire pauses, and tasks v1.25 names differently) move too.
 
@@ -90,6 +90,32 @@ Two successors reached the same reading independently, from different measures.
 - **The sustained-stop measure is about 10% easier to meet at 60**, because a replay frame comes every 1.14 s there against 1.27 s and the rule counts eight samples. Compare builds within a cap, never levels across caps.
 
 The reference panel now running decides this with ten pairs per cap on one harness.
+
+### The reference panel
+
+v1.25 against master at both caps in one batch, ten mirrored pairs each, on the upgraded machine: `ab1-8555fe01baf0` (cap 30) and `ab1-f9be1517fd04` (cap 60) under `tmp/ov/runner_hs/.hemttout/test/ab/` in the main checkout.
+
+**The coordinator's count**, standing share of living attacker samples, `role_split.py` as above:
+
+| | Cap 30, after 20 s | Cap 30, after 90 s | Cap 60, after 20 s | Cap 60, after 90 s |
+| --- | --- | --- | --- | --- |
+| v1.25 and master | 0.651 and 0.726 | 0.591 and 0.681 | 0.633 and 0.716 | 0.571 and 0.672 |
+| Gap, pairs with master higher | +0.075, 9 of 10 | +0.090, 9 of 10 | +0.083, 10 of 10 | +0.101, 10 of 10 |
+| Leaders' part | 13% | 11% | 16% | 18% |
+| In cover holds | 93% | 26% | 86% | 35% |
+| Free on a move order | −20% | 58% | −10% | 66% |
+
+**The teamfight successor's count**, sustained stops with the real leader, from its committed reader `who_stands.py`, agrees: 0.376 against 0.483 at cap 30 and 0.344 against 0.461 at cap 60, master higher in 10 of 10 pairs at each. Leaders are 14% to 18% of the gap and 15% of attacker time. After 90 s, 74% of the gap at both caps is soldiers free on a move order. Leader stalls of ten seconds or more are 19 (243 s) against 40 (710 s) at cap 30 and 26 (344 s) against 40 (769 s) at cap 60, 9 of 10 pairs by seconds at each.
+
+What the panel settles:
+
+- **The gap to v1.25 is not an artefact of 30 frames a second.** It is the same size at 60, in every pair.
+- **Its make-up is the same at both caps.** The six-pair result that put the whole gap at 60 into cover holds was the sample.
+- **The leader stall is real at both caps and is a small part of the total.** Leaders and followers rise by about the same amount. A leader is one soldier in seven.
+- **There are two follower problems at different times.** Between 20 and 90 s it is cover holds. After 90 s it is soldiers standing free on a move order. Whether the second is a knock-on from a standing leader is not yet known: the teamfight successor was asked to split it by what the leader is doing at that moment.
+- **Followers are held longer than the fire lasts.** Its first answer on the holds: followers make somewhat more holds on master (228 against 281 at cap 30, 209 against 253 at cap 60) and each lasts longer (mean 10.5 s against 15.9 s, and 8.5 s against 14.9 s). Seconds held with no near miss or hit in the last six seconds double (1,170 against 2,429, and 972 against 1,938), in 10 of 10 pairs. The rule that sets the length is to come.
+
+`fpsmin` near 4 in two missions at cap 30 is most likely the mission's loading frame caught in the engine's 16-frame window, not the fight. A probe on a small scene showed that. The 24 against 24 probe is still running.
 
 ### `claude/late_stall_origin`
 
