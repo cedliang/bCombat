@@ -76,6 +76,11 @@ for "_w" from 0 to (_waves - 1) do {
 	private _real0 = diag_tickTime;
 	{ [_x] call FE_reveal } forEach FE_lanes;
 	private _realOn = false;
+	// Load check: the lowest frame rate and the lowest ratio of mission to wall time over any 0.5 s step.
+	private _fpsMin = 1000;
+	private _ratioMin = 10;
+	private _stepT = time;
+	private _stepReal = diag_tickTime;
 	while { time - FE_t0 < _end } do {
 		// Real shooters hold fire outside the window, as the scripted stream does.
 		private _on = (time - FE_t0) >= _from && { (time - FE_t0) < _to };
@@ -86,9 +91,13 @@ for "_w" from 0 to (_waves - 1) do {
 		call FE_sample;
 		private _next = time + 0.5;
 		waitUntil { time >= _next };
+		_fpsMin = _fpsMin min diag_fps;
+		_ratioMin = _ratioMin min ((time - _stepT) / ((diag_tickTime - _stepReal) max 0.001));
+		_stepT = time;
+		_stepReal = diag_tickTime;
 	};
 	private _ratio = (time - FE_t0) / ((diag_tickTime - _real0) max 0.001);
-	{ [_x, [["wave", _wave], ["simRatio", _ratio toFixed 2], ["fps", round diag_fps]]] call FE_emit } forEach FE_lanes;
+	{ [_x, [["wave", _wave], ["simRatio", _ratio toFixed 2], ["fps", round diag_fps], ["fpsmin", round _fpsMin], ["ratiomin", _ratioMin toFixed 2]]] call FE_emit } forEach FE_lanes;
 	FE_t0 = nil;
 	call FE_clear;
 	sleep 1;

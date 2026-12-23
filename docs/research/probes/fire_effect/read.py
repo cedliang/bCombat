@@ -15,6 +15,9 @@ import sys
 from collections import defaultdict
 
 ROW = re.compile(r"\[FE\] (\w[\w-]*) (.*)$")
+# Probe revisions whose bin rows logged the rounds that struck the subject under both "hits" and "hitS" (SQF names
+# are case-blind): their "hits" (his rounds that struck an east soldier) is unknown.
+HITS_UNKNOWN = ("cda2c9f", "146a0e8", "5acb875", "a4397ad", "e0114eb", "a4b3305")
 
 
 def rows(path):
@@ -30,6 +33,8 @@ def rows(path):
                 if "=" in tok:
                     k, v = tok.split("=", 1)
                     vals[k] = v
+            if kind == "bin" and head.get("checkout", "")[:7] in HITS_UNKNOWN:
+                vals["hits"] = "nan"
             yield head, kind, vals
 
 
@@ -103,8 +108,8 @@ def curve(paths):
         groups[(lane["arm"], lane["cell"])].append(lane)
     print("| Arm | Range m | Fire | n | Rounds/10 s before | under | 0-10 s after | 10-25 s after | Under/before | Hits/10 s before | under |"
           " Near passes/10 s under | Level under (max) | getSuppression under | Prone/crouch/stand under | Head exposed before / under |"
-          " Own-cover strikes/10 s before / under | Moved > 3 m |")
-    print("|" + " --- |" * 18)
+          " Own-cover strikes/10 s before / under | Moved > 3 m | Struck him/10 s under |")
+    print("|" + " --- |" * 19)
     for (arm, cell), ls in sorted(groups.items(), key=lambda kv: (kv[0][0], cell_key(kv[0][1]), kv[0][1])):
         rng, fire = cell.split("/", 1)
         b = [phase(l, "before", "shots") for l in ls]
@@ -129,7 +134,8 @@ def curve(paths):
         moved = sum(1 for l in ls if num(l.get("summary", {}).get("disp")) is not None and num(l["summary"]["disp"]) > 3)
         print(f"| {arm} | {rng} | {fire} | {len(ls)} | {mean(b):.1f} ± {sd(b):.1f} | {mean(u):.1f} ± {sd(u):.1f} | {mean(a1):.1f} | {mean(a2):.1f} |"
               f" {ratio:.2f} | {mean(hb):.2f} | {mean(hu):.2f} | {mean(near):.1f} | {lvtxt} | {mean(sup):.2f} |"
-              f" {pr:.2f}/{cr:.2f}/{stn:.2f} | {eb:.2f} / {eu:.2f} | {mean(ob):.1f} / {mean(ou):.1f} | {moved}/{len(ls)} |")
+              f" {pr:.2f}/{cr:.2f}/{stn:.2f} | {eb:.2f} / {eu:.2f} | {mean(ob):.1f} / {mean(ou):.1f} | {moved}/{len(ls)} |"
+              f" {mean([phase(l, 'under', 'hitS') for l in ls]):.1f} |")
 
 
 def recovery(paths):

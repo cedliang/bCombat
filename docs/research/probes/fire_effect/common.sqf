@@ -327,10 +327,10 @@ FE_emit = {
 	private _s = _lane get "subject";
 	private _id = _lane get "id";
 	{
-		_x params ["_shots", "_hits", "_near", "_nearSum", "_n", "_lv", "_sup", "_pr", "_cr", "_stn", "_eh", "_ec", "_sent", "_hitS", "_burst",
+		_x params ["_shots", "_hits", "_near", "_nearSum", "_n", "_lv", "_sup", "_pr", "_cr", "_stn", "_eh", "_ec", "_sent", "_struckHim", "_burst",
 			"_own", "_else", "_foreign", "_d4", "_d2"];
 		["bin", [["lane", _id], ["cell", _lane get "cell"], ["bin", _forEachIndex], ["shots", _shots], ["hits", _hits],
-			["near", _near], ["nearD", [-1, (_nearSum / (_near max 1)) toFixed 2] select (_near > 0)], ["sent", _sent], ["hitS", _hitS],
+			["near", _near], ["nearD", [-1, (_nearSum / (_near max 1)) toFixed 2] select (_near > 0)], ["sent", _sent], ["hitS", _struckHim],
 			["n", _n], ["level", (_lv / (_n max 1)) toFixed 1], ["sup", (_sup / (_n max 1)) toFixed 3],
 			["prone", _pr], ["crouch", _cr], ["stand", _stn], ["expHead", _eh], ["expChest", _ec], ["burst", _burst],
 			["ownCover", _own], ["elsewhere", _else], ["foreign", _foreign], ["d4", _d4], ["d2", _d2]]] call FE_row;
