@@ -8,7 +8,7 @@
 
 - **Sustained stops** (living attackers below 0.3 m/s for eight samples running, nominally 4 s, about 5 s at this host's frame rate): 0.29 on v1.25 and 0.39 on master, higher on master in **10 of 10** mirrored mission pairs. Paired 95% interval +0.08 to +0.12. The same-build control on master moved 0.38 to 0.39 (6 lower, 1 equal, 3 higher). The playtest build `a08a80d` showed +0.09 in 10 of 10 on 22 December.
 - **When.** With 13 or more defenders alive master stands still a little more (0.79 against 0.73 of samples), and the whole difference is soldiers in a recorded cover hold (0.30 against 0.15). With six or fewer defenders left master stands still 0.68 against 0.56, higher in **8 of 8** pairs that reached that phase, and the extra is soldiers on MOVE with no task (0.57 against 0.46). After 90 s, fewer attackers move at walking pace on master in **10 of 10** pairs (0.30 against 0.40).
-- **Who.** Leaders first. With six or fewer defenders left, a leader stands on MOVE without a task in 0.54 of its samples against 0.39 (8 of 8 pairs), a follower 0.57 against 0.47 (7 of 8). Leaders free and still for 10 s or more with their destination over 25 m away: 40 episodes and 769 s across ten missions against 17 and 232 s, more stall time in **10 of 10** pairs. No one squad carries it.
+- **Who.** Leaders first. With six or fewer defenders left, a leader stands on MOVE without a task in 0.54 of its samples against 0.39 (8 of 8 pairs), a follower 0.57 against 0.47 (7 of 8). Leaders free and still for 10 s or more with their destination over 25 m away: 40 episodes and 769 s across ten missions against 17 and 232 s, more stall time in **10 of 10** pairs. No one squad carries it. The leader who stands is not pinned (suppressed no more often than one walking), knows where an enemy is, mostly sees none, is screened and is ahead of its squad.
 - **What else moved.** In master's favour: cover moves that make progress (0.82 against 0.68 of moves, 10 of 10), screened landings, fewer abandoned cover moves (11 against 34 a mission, 10 of 10), more rounds and hits from protected positions with a confirmed sighting (8 of 10 each), less exposed idling (7 of 10) and fewer stragglers (6 of 10). Against it: more blind stationary time (0.17 against 0.10, 8 of 10; soldiers in a blind stretch of 12 s or more 0.14 against 0.04, 9 of 10), fewer squads with four soldiers advancing at once (8 of 10), and defenders who survive the 150 s (0.18 against 0.09 of them, 8 of 10). Gain toward the objective fell from 81 to 67 m in 7 of 10 pairs, inside the same-build spread. Attacker losses did not change.
 - **Since when.** Before this week. `5f6d839`, master on 22 December before voluntary positioning, long strides and Keep Moving Under Fire, reads 0.39 against master's 0.41 in the same panel (+0.02, higher on master in 8 of 10, interval −0.01 to +0.04). This week's merges did not reduce the stall. Master's leaders may stand a little more late in the fight than on `5f6d839` (7 of 8 pairs, about twice the same-build swing), which ten pairs do not settle. The week's clearest gain is more hits from protected positions with a confirmed sighting (10 of 10).
 - **Under Arma's alarm.** In every mission that logged it (16 on master, 10 on `5f6d839`, 6 on the hand-back branch), Arma's alarm came up 4 to 11 s into the fight and never lapsed for any squad: 0 lapses in 192 squad-fights. It was up in every leader second after 20 s and through every leader stall. The COMBAT hand-back of `claude/combat_handback` waits for the alarm to lapse, so it never acted: no order given back in 36 squad-fights over six pairs. Its differences from master there have no mechanism, since the branch issued no order master did not.
@@ -142,6 +142,22 @@ Attackers only, after 20 s, pooled over the ten missions of each build, from the
 - In all 40 of master's stall episodes the leader's planned destination was one of the squad's own waypoints, 27 to 138 m away. At the start of 20 the leader was screened with no confirmed sighting (observer state 6) and in 7 exposed and idle. On v1.25 that was 3 and 4 of 17. Example: `ab1-f6a503c2a9af` `head-s10.log`, squad A1, leader uid 0, still from 115 to 143 s at 96 m along the axis with the waypoint 86 m ahead and two defenders alive. Inspect it in the replay next to a good restart.
 - Followers move less late in the fight whether their leader stands or walks, so the leader is not the whole story. But the leader's share rises most, and the stall episodes are the leaders'.
 - No squad carries it: standing on MOVE without a task over the whole fight is level for each of A1 (5/0/5), A2 (5/0/5) and A3 (4/0/6).
+
+**What the still leader looks like.** Leader samples on MOVE without a task, six or fewer defenders alive, after 20 s, from [leader_profile.py](probes/larger_fights_baseline/leader_profile.py). Master pools all 46 master missions of the four runs (both sides of the same-build run).
+
+| Leader on MOVE, no task | Master still | Master moving | v1.25 still | v1.25 moving |
+| --- | ---: | ---: | ---: | ---: |
+| Samples | 2,919 | 1,587 | 482 | 519 |
+| Crouched / prone | 0.64 / 0.27 | 0.50 / 0.02 | 0.70 / 0.22 | 0.59 / 0.03 |
+| Suppressed (above 0.1) | 0.10 | 0.12 | 0.14 | 0.12 |
+| Knows an enemy position | 0.98 | 0.96 | 0.98 | 0.98 |
+| Confirmed sighting | 0.17 | 0.11 | 0.23 | 0.09 |
+| Screened, three or more torso points | 0.92 | 0.92 | 0.85 | 0.90 |
+| Followers still | 0.67 | 0.68 | 0.60 | 0.56 |
+| More than 5 m ahead / behind the followers | 0.83 / 0.02 | 0.77 / 0.07 | 0.64 / 0.21 | 0.68 / 0.16 |
+| Planned destination, m | 74 | 82 | 66 | 69 |
+
+The leader who stands is not pinned: suppression is no higher than when moving. It knows where an enemy is, mostly does not see one, is screened, crouched or prone, and is ahead of its squad, all but never behind it. That reads like a COMBAT leader waiting for the squad rather than reacting to fire, but moving leaders are as often ahead, so position alone does not show a wait. This is inference from the observer's fields. The replay of a few such episodes would show it directly.
 
 ### The control build without this week's movement changes
 

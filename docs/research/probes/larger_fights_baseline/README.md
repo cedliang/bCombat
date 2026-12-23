@@ -9,6 +9,7 @@ The scene, observer and paired tables are the teamfight harness on `claude/teamf
 | File | Question |
 | --- | --- |
 | [recount.py](recount.py) | Where in the fight, and in whom, does attacker stillness differ? Pools by defenders alive and by time, splits leaders from followers, lists leader stall episodes, counts per mission pair, and reads the squad line for Arma's alarm and the hand-back record. Reads worker logs, writes nothing but an optional JSON. |
+| [leader_profile.py](leader_profile.py) | What does a leader standing on MOVE without a task late in the fight look like, against one walking? Stance, suppression, knowledge, sight, screening, followers and position in the squad. `python3 -I leader_profile.py LABEL RUN_DIR:head RUN_DIR:base ...` |
 | [controller_in_chromium.py](controller_in_chromium.py) | The replay controller assertions of `tools/test_teamfight_tools.py`, run in a headless Chromium where node is missing. Needs Docker and the `ghcr.io/flaresolverr/flaresolverr` image; runs without network. |
 
 ## Run the panels
