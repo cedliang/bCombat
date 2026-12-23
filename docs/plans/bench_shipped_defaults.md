@@ -102,7 +102,9 @@ The expected rise in rounds did not come. A change of about 12% in the attackers
 
 In the team scenes a soldier asked for a burst about once in four 45 s meetings. That is why a sevenfold change of the setting is so hard to see.
 
-PENDING_CONTACT2
+**The repeat found nothing.** `ab1-59dd4d6ce363` shipped, `ab1-687ab545a954` at 0.2 s, 32 missions each. In `vanilla_200m` the west's accuracy went from 20.3 to 19.2% (−0.7 standard errors) and its hits from 13.6 to 12.9 (−0.8), survivors 3.0 to 2.9 (−0.6). The criterion asked for −2 on accuracy and hits, so the first reading stands as noise. None of the 40 measures of the two scenes passed the bar. A drop of about 3 points in accuracy or 1.7 hits would have shown.
+
+**A caution about `vanilla_200m`.** Four of the 80 same-build comparisons in the repeat passed 3 standard errors, all in this scene, on the shipped arm, and on measures that go together. The head side's plain-Arma soldiers hit 8.4 times against 4.6 (4.9 standard errors by pairs, 4.0 without pairing), with one and the same build on both sides. The 0.2 s run beside it had −0.9 hits, the first two runs +2.1 and +1.9. The two servers of a pair started within a millisecond of each other and booted in the same time, so launch order is an unlikely cause. Chance is the best reading. One run of this scene is not proof of a difference, even at 4 standard errors.
 
 ### The five scenes in far-away mode
 
@@ -139,7 +141,7 @@ In full detail the squad takes cover and reacts while it is shot at, so it cover
 
 ### What recorded conclusions rest on
 
-**The burst.** Every recorded comparison ran 0.2 s on both arms. A difference between two builds therefore does not depend on it, unless the change was to the bursts themselves. The two closed [covering-fire prototypes](../research/closed_contact_prototypes.md#covering-fire-from-individual-decisions) are the nearest case. Their covering burst lasts as long as the squadmate's run and not as long as the setting (read in code), so their result does not hang on it. The studies of [fire at an unseen enemy](../research/unseen_fire.md) and of [the unseen burst](../research/unseen_suppress.md) already ran shipped lengths. What could shift is the level a scene reads, and in the 24 against 24 fights no level moved: standing, holds, ground gained, losses and rounds. The conclusions that rest on them stand ([larger fights](../research/larger_fights_baseline.md), [harness speed](../research/harness_speed.md), [skill baseline](skill_baseline.md), [teamfight benchmarks](teamfight_benchmarks.md)). PENDING_VANILLA
+**The burst.** Every recorded comparison ran 0.2 s on both arms. A difference between two builds therefore does not depend on it, unless the change was to the bursts themselves. The two closed [covering-fire prototypes](../research/closed_contact_prototypes.md#covering-fire-from-individual-decisions) are the nearest case. Their covering burst lasts as long as the squadmate's run and not as long as the setting (read in code), so their result does not hang on it. The studies of [fire at an unseen enemy](../research/unseen_fire.md) and of [the unseen burst](../research/unseen_suppress.md) already ran shipped lengths. What could shift is the level a scene reads, and in the 24 against 24 fights no level moved: standing, holds, ground gained, losses and rounds. The conclusions that rest on them stand ([larger fights](../research/larger_fights_baseline.md), [harness speed](../research/harness_speed.md), [skill baseline](skill_baseline.md), [teamfight benchmarks](teamfight_benchmarks.md)). The one small-fight level that looked lower, bCombat's shooting against plain Arma in `bench_contact`, did not repeat.
 
 **The five scenes.**
 
@@ -160,4 +162,19 @@ A fix on `claude/fallback_scope` narrows who gets the fallback's stop to fire. I
 
 ## Handoff
 
-PENDING_HANDOFF
+**State.** Built and tested on `claude/bench_shipped_defaults`, not merged. Tier 1 and the self-test, analyzer and teamfight tool tests pass. The full suite passes 95 of 95 under both plans on the branch merged with master (`3a611d6`), no script errors and `test_hc_locality` passed: 478 s with `--hc -j 4`, 504 s with `--fixed-shards` added. Tools and addon are unchanged since, apart from two guide files. The suite still runs with 0.2 s.
+
+**When it merges**
+
+- Every control made with an earlier mission is void for new panels, the one of 24 December (`ab1-df6797743508`, `ab1-88598576db22`) included. The shipped arm of the 24 against 24 comparison above can serve as the new control at cap 60: `ab1-4cc8e21933ed`, build `d8aa46d` on both sides, mission `1117841425645a84`. That holds as long as no other mission change and no addon change merges first.
+- A branch keeps running 0.2 s until it takes master in. Its earlier runs cannot be pooled with later ones.
+
+**For the maintainer: should the five scenes run in full detail?** Recommended: yes, all five, as part of the merge, one line in each scene. Three of them give the same results either way. `bench_stride` in contact would then show what a player sees nearby, and its yellow lane reads about half the ground it used to. The mission digest changes with this merge anyway, so the old series ends whatever is chosen. Far-away behaviour deserves a scene of its own if it is to be measured. The scenes are unchanged here. Until the choice is made, `--force-setting bcombat_degradation_distance=-1` runs them in full detail.
+
+**Open**
+
+- The cost of voluntary positioning and of steady travel to a squad travelling in contact, in full detail (`bench_stride` with the option above, old build against new).
+- The settings of a real server's difficulty and a connected player's view distance are not reproduced by any benchmark.
+- Settings are recorded on the server alone. No benchmark uses a Headless Client today.
+
+**Next action** — Review and merge, then decide on the five scenes.
