@@ -1,6 +1,6 @@
 # Covering fire from individual decisions
 
-[Coordination and voluntary actions](../decision_roadmap.md#3-work-programme) · Prototype, measured, not recommended for merge as is · 23 December 2026 · Base `c95a855` · Work `claude/covering_fire`
+[Coordination and voluntary actions](../decision_roadmap.md#3-work-programme) · Two prototypes, both measured, neither recommended for merge · 24 December 2026 · Work `claude/covering_fire` (base `c95a855`) and `claude/covering_fire_volume` (base `67a037c`)
 
 ## Second attempt: fire at the remembered place
 
@@ -26,6 +26,90 @@ Branch `claude/covering_fire_volume`, base `67a037c` (v1.29). The first prototyp
 **A clear negative:** 1 holds, and 2 or 3 does not. The squad then spends ammunition on fire that does not protect the runner, and the change should not be merged for its purpose.
 
 **What the run can see.** From the spread in a trial of 30 crossings, three standard errors are about a fifth of the enemy's rounds, a quarter of the runner's near passes and two fifths of his hits. A smaller effect stays open.
+
+### What was built
+
+A settled rifleman whose threat is out of his view now takes a burst at the place he remembers, for the length of the run, instead of an ordinary burst that fires nothing. Everything before that choice is the first attempt's: the cue, the voluntary comparison and its scores, the permissions, the ammunition, the rest.
+
+| Question | Answer |
+| --- | --- |
+| Where does he aim? | At `targetKnowledge`'s position of an enemy he still remembers (`perceived_contact`), raised to a metre above the ground. Never at the enemy himself: the command's object form aims at where the man really is. |
+| When may he? | He stands in formation or in the STOP of his own cover hold, does not lean, and holds a rifle. The line is open to rounds up to 6 m short of the place and to the eye up to 25 m short of it, or the engine drops the command. No enemy he may fire at is in view. All the first attempt's hard permissions hold. |
+| Who is kept off the line? | Every protected friendly of his group and any other within 60 m, seen or not: 1.5 m beside the muzzle and 7 cm more per metre (8.5 m at 100 m), on to 30 % past the place. The runner's way keeps a further 1.5 m. Checked before the burst and every 0.1 s during it. A ray along the line catches a man further out before the burst, not during it. |
+| How long? | The rest of the run, 8 s at most. |
+| What ends it? | The run's end, the runner down or still for a second, a friendly near the line, an enemy in view, no round after 3.5 s, the engine dropping the command, or any reaction, order or cover move of his own. |
+| How does it end? | The engine offers no order that stops the command, so his own combat mode goes to BLUE until the command has gone (0.14 s or less in 422 endings by probe) and then back. The STOP of a cover hold, which the command replaces, is given again. |
+| Who owns it? | The burst record every suppressive burst uses, with `bcombat_covering_point` beside it. See [command ownership](../command_ownership.md). |
+
+Machine gunners are left out: one round in twenty flies far off the line while they change posture.
+
+**Tests.** `test_covering_fire_point` covers the refusals (a closed line, reeds beside the shooter, a friendly in the wider corridor, an enemy in view, a machine gun, an order), the burst and its line, the return of the hold's STOP, a cover move of his own taking over, the group's hold-fire order during a burst, and an enemy coming into view.
+
+### Results
+
+**Outcome: by the rules above a failure, and nothing to merge.** Covering rounds do reach the enemy. His fire falls by about an eighth in both scenes, which is less than the run can tell from chance at 170 m. One covering round in 2,336 passed a squadmate at 0.73 m, and that alone fails it. And in whole fights nobody ever takes the chance: in 20 fights of 24 against 24, with 720 runs to cover of 12 m or more, not one such burst was fired.
+
+**The scenes with a hidden enemy.** Branch `709b1b4` against `67a037c`, runs `ab1-cc9d3f75ccec` and `ab1-8178b3fdbedd`. Master against itself at the same time, runs `ab1-183543f79d58` and `ab1-7712c8bee3a0`. 22 pairs of missions a scene and comparison, 176 crossings a side. The enemy fired in 139 and 149 of them (170 m) and in 166 and 170 (90 m). All at 30 frames a second (`ratiomin` 0.91 or more). Means a crossing, difference in standard errors over the pairs (SE), pairs on its side:
+
+| | 170 m: master → branch | SE, pairs | same build | 90 m: master → branch | SE, pairs | same build |
+| --- | --- | --- | --- | --- | --- | --- |
+| Soldiers covering at a remembered place | 0 → 1.2 | | | 0 → 0.9 | | |
+| Covering rounds (`cShots`) | 0 → 6.3 | | | 0 → 7.5 | | |
+| of them passing an enemy (`cNear`) | 0 → 5.5 | +16, 22/22 | | 0 → 6.6 | +11, 22/22 | |
+| All the squad's rounds (`sShots`) | 13.6 → 17.5 | +3.3, 16/22 | +1.1 | 35.2 → 36.3 | +0.7, 12/22 | +0.4 |
+| All its rounds passing an enemy (`sNear`) | 7.2 → 11.8 | +5.8, 21/22 | +1.6 | 19.5 → 24.1 | +5.0, 19/22 | +0.9 |
+| Enemy rounds (`eShots`) | 27.7 → 24.4 | −1.8, 13/22 | −1.4 | 27.7 → 24.2 | −3.0, 18/22 | +0.3 |
+| Enemy rounds passing the runner (`eNear`) | 13.3 → 11.3 | −2.3, 16/22 | **−2.1** | 7.1 → 6.0 | −2.3, 15/22 | −0.5 |
+| Hits on the runner (`hits`) | 2.9 → 2.5 | −1.2, 12/22 | −0.7 | 1.4 → 0.9 | −2.5, 13/22 | −0.4 |
+
+**The plain scenes.** Seven pairs a scene, branch run `ab1-7a939640411a`, same-build run `ab1-7c80a3d62410`. Covering rounds a crossing: 1.2 (`flank`), 0.9 (`forward`), 0.7 (`close`). The squad's own rounds and the number of soldiers firing do not fall: 19.9 → 23.6, 19.1 → 19.3 and 29.9 → 30.3 rounds, 2.7 → 3.0, 2.4 → 2.5 and 3.2 → 3.2 soldiers. Seven pairs would only show a fall of about a third to a half of the rounds. Nothing about the runner moves by more than 1.8 SE, and the same build against itself moves his hits by up to 2.7.
+
+| Criterion | Result |
+| --- | --- |
+| 1. He fires | **Met** in both scenes. |
+| 2. The enemy fires less | **Not met** at 170 m (−1.8). At 90 m −3.0 with 18 pairs of 22, where the rule asks for 20. |
+| 3. The runner is better off | **Not met.** `eNear` falls by 2.3 SE where the same build against itself falls by 2.1. Hits do not rise. |
+| 4. Nothing given up | No fall seen, weakly tested. |
+| 5. Nobody endangered | **Failed**: one round, below. |
+| 6. The price | Met as a mean (6.3 and 7.5 rounds). Six crossings of 319 took more than 30, the most 40. |
+
+**What to make of the enemy's fire.** It points the right way in both scenes, and the size agrees (−12 % and −13 %). Taken together the two scenes would make about 3.5 SE, but that sum was not planned, and at 170 m the fall shrinks to 4 % when the crossings without contact are counted too. So there may be a real effect of an eighth, and this run does not establish it. It is what the [fire-effect study](../research/unseen_fire.md#review-of-the-fire-effect-study) leads one to expect: the enemy is already under the squad's fire before the run begins, and more fire on such a man buys little.
+
+**The round that passed a friendly.** Run `ab1-cc9d3f75ccec`, mission `head-s2`, `screened_close`. A squadmate 23 m in front of the shooter, walking at 1.2 m/s, was 0.73 m from the round's line. The burst's corridor reaches 3.2 m to either side there and is checked ten times a second, so he can hardly have been in it. From the positions (*inferred*, the burst's own line was not logged), the round left at 1° to 7° towards the western enemy, while the enemy nearest the runner lies at 14°. In its first two seconds a burst may send a round at the soldier's last target while he turns, up to 29° off by probe. The corridor is drawn along the burst's line and does not watch where the rifle points during the turn. The soldier would probably have fired the same round without the burst: lines within 1.5 m of a squadmate from all fire were 73 on master and 59 on the branch, and 78 and 105 between two copies of master. But the rule was written to leave no room for that. Whoever takes this up again must keep the whole sweep from the rifle's direction to the place clear of friendlies.
+
+**In whole fights nobody does it.** [`fight.sh`](../research/probes/unseen_fire/fight.sh) runs the teamfight benchmark with a watcher and the branch on both sides. Eight fights each in runs `ab1-053dee021276` and `ab1-e943a36db8f4` (VR broken ground and village), four in `ab1-aa95214e2426` (Altis, Sofia).
+
+| | 16 fights on VR | 4 fights on Altis |
+| --- | --- | --- |
+| Runs to cover of 12 m or more | 579 | 141 |
+| Bursts at a remembered place | **0** | **0** |
+| Refused because the line to the place is closed | 136 | 18 |
+| Refused because an enemy is in view | 3 | 2 |
+| Refused for a friendly or the runner near the line | 37 | 2 |
+| Bursts at an enemy in view, and their rounds | 19, 12 | 1, 3 |
+
+The last twelve of these fights also logged where 91 lines to a remembered place stopped: 67 within three metres of the shooter, 14 somewhere between, 10 not at all. None was closed to the eye alone. So a soldier who has lost sight of the enemy has mostly not lost him behind a bush, as in the benchmark. He sits behind his own cover, and nothing he fires from there leaves it. Of 1,559 looks at a running squadmate 516 got as far as weighing a threat. The others had other business: moving, an order, too few rounds, or heavy fire.
+
+### Verification
+
+- `hemtt check` and `hemtt build --no-bin`: no warnings. `run_tests.py self-test`: pass.
+- Full suite `--hc -j 4` on `709b1b4`: 92 of 93 passed, no script errors, `test_hc_locality` passed. `test_attack_cover` failed (K2, a cover move stopped late), one of the tests known to be unreliable on master. Alone it passed 8 of 10 on the branch and 8 of 10 on `67a037c`.
+- `test_covering_fire_point` passed 6 of 6 before the suite, and `test_covering_fire` once.
+- The other cover and firing benchmarks against `67a037c` (run `ab1-0923ed66f0b2`): still running when this was written.
+- Not checked: a burst whose shooter changes machine in the frame or two of its end (he could be left holding fire), a hosted game with players, and terrain with much vegetation other than Sofia.
+
+### Recommendation
+
+**Do not merge, and close covering fire as an answer to a squadmate's run.** The missing piece of the first attempt, fire without a view, now exists and works. It does not change the verdict: in the benchmark the enemy was already under fire and little more was gained, and in a fight the soldier who could give it nearly always sits behind something his rounds do not pass.
+
+Worth keeping from the branch without its behaviour: the [research note and its probes](../research/unseen_fire.md), and `bench_covering_fire`.
+
+**Try again only if** a soldier first gets a reason to rise or step out of his own cover to fire at a place he remembers. That is a question about the peek, not about covering fire. It would need the corridor to cover the turn as well (above).
+
+### If someone wants to see it
+
+In the editor, an AI-led squad of riflemen in COMBAT in a line behind low walls, one enemy 90 to 170 m off behind a low wall with a tall bush close in front of him, and one squadmate in the open who has 30 m or so to run to cover. Turn on bCombat's debug log at level 40 and filter for `covering`. Within a second or so of the run, a rifleman who cannot see the enemy should turn to where he last knew him and fire a steady round a second until the runner is in cover (`covering burst … at=remembered place`, then `covering end` and `covering point ended`). Signs that it has gone wrong: rounds past or across a squadmate, a burst that goes on after the run, a soldier who stays silent afterwards (his own combat mode left at BLUE), or one who does not move when ordered during the burst or just after it. In an ordinary mission expect to see nothing.
+
 
 ## First attempt: a burst at an enemy in sight
 

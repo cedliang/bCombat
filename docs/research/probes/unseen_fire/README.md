@@ -30,3 +30,10 @@ In lanes with the `low` screen the engine sometimes went on seeing the enemy alt
 ## The review of the fire-effect study
 
 `fire_effect_recount.py LOG...` recounts that study's rates from the raw shot times. `fire_effect_mechanism.py FOLDER` splits them by posture, exposure, dose and time since the last pass. `fire_effect_channel.py FOLDER` separates rate of fire from accuracy. The logs are that study's own (`claude/fire_effect`) and are not in Git.
+
+## Whole fights
+
+`fight.sh REF SCENARIOS [BENCH WORLD]` runs the 24 against 24 benchmark in a clone under `tmp/` with `fight_watch.sqf` executed first, and `fight_read.py RUN_FOLDER/*-s*.log` counts what covering fire did: every squadmate's look at a run and what kept him from covering it, where his line to a remembered place stops, every burst and every covering round's distance from a friendly. It needs a build with `lib/covering.sqf`. The runs behind the plan's table:
+
+    fight.sh 709b1b4 bench_teamfight/broken_ground_24v24,bench_teamfight/village_24v24
+    fight.sh 709b1b4 altis_village_24v24 bench_teamfight_altis Altis

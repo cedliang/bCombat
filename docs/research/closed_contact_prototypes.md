@@ -10,7 +10,7 @@ The code and the full records stay on the branches. Read a record with `git show
 | --- | --- | --- | --- |
 | [A bound along the route](#a-bound-to-cover-farther-along-the-route) | `claude/advance_under_contact` `707a734` | A soldier who has gained no ground for a while is offered protected cover farther along the squad's route | Chosen about once per squad in a two-minute fight. No change in the advance beyond the spread of one build against itself |
 | [Cover ahead](#a-preference-for-cover-ahead) | `claude/cover_ahead` `8749645` | Progress along the route counts in the choice of reactive cover | Cover choices moved forward. The squad advanced no farther, because there is rarely protected ground near ahead |
-| [Covering fire](#covering-fire-from-individual-decisions) | `claude/covering_fire` `8273776` | A settled soldier chooses to fire on the enemy who can see a squadmate running to cover | Almost nobody to recruit. The enemy's fire at the runner did not follow the squad's fire at 170 m |
+| [Covering fire](#covering-fire-from-individual-decisions) | `claude/covering_fire` `8273776` | A settled soldier chooses to fire on the enemy who can see a squadmate running to cover | Almost nobody to recruit. The enemy's fire at the runner did not follow the squad's fire at 170 m. A [second attempt](#second-attempt-fire-at-a-remembered-place) with fire that works without a view was never used in 20 whole fights |
 | [Long strides under the alarm](#long-strides-while-armas-alarm-is-up) | `claude/alarm_strides` `b7fd837` | A stopped leader plans a long stretch of his route even while Arma's alarm is up | The mechanism works. Strides are rare in a real fight, the stall hardly moves and the squad does not follow |
 
 ## How far these negatives reach
@@ -86,7 +86,18 @@ Read each result as "this rule, in this scene, did not help", and no further.
 - **Result.** No measured effect on the runner at either range. At 170 m a covering burst fires no faster than Arma already does, and half the bursts began on an enemy who had gone out of sight, where `suppressFor` fires nothing. At 90 m three of four settled soldiers are already firing and the fourth is usually pinned.
 - **Safety.** In 158 crossings no round fired during a covering burst passed within 1.5 m of a friendly. Only 47 such rounds were fired, so this is thin.
 - **What outlives it.** In every run at 170 m the enemy's fire at the runner was independent of the squad's fire at the enemy. The enemy's bCombat suppression level averaged 4 to 10 of 100 there, and bCombat's own responses to suppression begin at 35. At 90 m the two did go together (r = −0.41 over 64 crossings, a correlation).
-- **Try again if** either holds: incoming fire at 100 to 200 m is shown to change what the receiving soldier does, or `doSuppressiveFire` is shown to fire at a remembered position and to be cleanly owned and ended. The second would let a soldier without a current view cover a run. The prototype is built and small, and could be picked up as it is. [Fire at an enemy out of sight](unseen_fire.md) has since answered the second with yes, and [a second attempt](../plans/covering_fire.md#second-attempt-fire-at-the-remembered-place) builds on it.
+- **It was to be tried again if** incoming fire at 100 to 200 m was shown to change what the receiving soldier does, or `doSuppressiveFire` was shown to fire at a remembered position and to be cleanly owned and ended. [Both were shown](unseen_fire.md), so it was.
+
+### Second attempt: fire at a remembered place
+
+`claude/covering_fire_volume`, base `67a037c`. Record: [the plan](../plans/covering_fire.md#second-attempt-fire-at-the-remembered-place).
+
+- **What was built.** The same decision, but a rifleman who has lost sight of the threat fires at the place he remembers with `doSuppressiveFire`, for the length of the run, and bCombat ends the command cleanly.
+- **Measurement.** `bench_covering_fire`, scenes with the enemy behind reeds at 170 m and 90 m, 22 pairs of missions a scene with master against itself beside them, judged by rules written beforehand (runs `ab1-cc9d3f75ccec`, `ab1-8178b3fdbedd`, control `ab1-183543f79d58`, `ab1-7712c8bee3a0`).
+- **Result.** 6.3 and 7.5 covering rounds a crossing, nearly all close to the enemy. His fire fell by 12 % and 13 % (−1.8 and −3.0 standard errors), short of the rule. The runner's near passes at 170 m fell no more than between two copies of master.
+- **Safety.** One covering round of 2,336 passed 0.73 m from a squadmate, probably while the shooter was still turning. By the rules that is a failure.
+- **Reach.** None. In 20 whole fights with 720 runs to cover, no soldier fired such a burst. 67 of 91 lines to a remembered place stopped within three metres of the shooter, at his own cover.
+- **Try again if** a soldier first gets a reason to rise or step out of his cover to fire at a place he remembers. More ways to fire from where he sits will not help.
 
 ## Long strides while Arma's alarm is up
 

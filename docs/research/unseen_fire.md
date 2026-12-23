@@ -1,6 +1,6 @@
 # Fire at an enemy who has gone out of sight
 
-[Research queue](README.md) · Last updated 2026-12-23 · Tested ref `67a037c` (v1.29) and plain Arma · Arma 3 2.22 Linux x64 dedicated, CBA 3.20 · [Probes, parameters and readers](probes/unseen_fire/README.md)
+[Research queue](README.md) · Last updated 2026-12-24 · Tested ref `67a037c` (v1.29) and plain Arma · Arma 3 2.22 Linux x64 dedicated, CBA 3.20 · [Probes, parameters and readers](probes/unseen_fire/README.md)
 
 ## Answer
 
@@ -132,8 +132,9 @@ The study on `claude/fire_effect` was recounted from its raw logs with [separate
 
 ## Implications
 
-- A soldier without a view can add fire, from his own knowledge, in a burst that bCombat can own. [The plan](../plans/covering_fire.md#second-attempt-fire-at-the-remembered-place) carries the prototype and what it did for the runner.
-- Any use has to check the locks, the line and the friendlies near it by itself, because the engine checks none of them. It has to be short, because an order given meanwhile is lost.
+- A soldier without a view can add fire, from his own knowledge, in a burst that bCombat can own. [The plan](../plans/covering_fire.md#second-attempt-fire-at-the-remembered-place) carries a prototype that covers a squadmate's run with it.
+- **It is seldom of use from where he sits.** In 12 whole fights 67 of 91 lines from a settled soldier to the place he remembered stopped within three metres of him, at his own cover, and none was closed to the eye alone. In 20 fights the prototype never fired one such burst.
+- Any use has to check the locks, the line and the friendlies near it by itself, because the engine checks none of them. That includes the sweep from where the rifle points to the place: in the first two seconds a round may still go to his last target. It has to be short, because an order given meanwhile is lost.
 - The gain can only be large against an enemy nobody is firing at yet, behind something that rounds pass through or over.
 
 ## Not settled
