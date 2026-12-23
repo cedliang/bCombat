@@ -1,6 +1,6 @@
 """Reads the records of observe.sqf from the worker logs of a benchmark run.
 
-    python3 -I fights.py [LABEL=]RUN_DIR|LOG ... [--split trigger|distance|scene] [--list] [--mission-mean]
+    python3 -I fights.py [LABEL=]RUN_DIR|LOG ... [--split trigger|distance|scene] [--list] [--ends]
 
 "under ATTACK" means that the soldier's command was Arma's attack order when bCombat asked for the move. "By moveTo" means
 that at least one leg went out as a moveTo, which bCombat gives only under an ATTACK. "Late" is no first metre within 3 s.
@@ -88,6 +88,7 @@ def main():
     parser.add_argument("runs", nargs="+")
     parser.add_argument("--split", choices=["trigger", "distance", "log"])
     parser.add_argument("--list", action="store_true")
+    parser.add_argument("--ends", action="store_true", help="how the moves ended, by whether the squad leader was alive when they were asked for")
     args = parser.parse_args()
     ms, missions = [], 0
     for item in args.runs:
@@ -97,6 +98,12 @@ def main():
             got = list(moves(log, label or path.name))
             missions += bool(got)
             ms += got
+    if args.ends:
+        ends = collections.Counter((m.outcome, m.leader) for m in ms)
+        print(f"{missions} missions, {len(ms)} cover moves\nend | leader alive | leader dead")
+        for end in sorted({e for e, _ in ends}, key=lambda e: -ends[e, True] - ends[e, False]):
+            print(f"{end} | {ends[end, True]} | {ends[end, False]}")
+        return
     if args.list:
         for m in ms:
             if m.by_moveto or m.attack:

@@ -3,7 +3,8 @@
 // ATTACK is no order that replaces it.
 // K1 and K2 run in nine squads side by side. One soldier's moveTo under an ATTACK is no promise: here the engine's attack
 // took the leg back in 68 of 288 squads, on v1.29 and with later changes alike, and the move then ran out of time or was
-// given up as dragged off (docs/research/late_orders.md).
+// given up as dragged off. The ATTACK has a point of its own beyond the enemy and leads him there. In fights this
+// happens to about 1% of cover moves (docs/research/cover_under_attack.md).
 //   K1: a RED subordinate in ATTACK, sent to a spot 16 m off (no hop), walks toward it by moveTo, is not abandoned as
 //       "order replaced", and gives TARGET/AUTOTARGET back; a hold's hand-back (doFollow) leaves no STOP. Four of the
 //       nine arrive; the others say why they gave up.
